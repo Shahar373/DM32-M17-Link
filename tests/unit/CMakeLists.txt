@@ -15,3 +15,8 @@ if(TARGET m17link_onair AND NOT WIN32)
   add_dependencies(test_onair_host m17link_onair)
   add_test(NAME onair_plugin_abi COMMAND test_onair_host $<TARGET_FILE:m17link_onair>)
 endif()
+add_executable(test_m17link_port test_m17link_port.c ${PROJECT_SOURCE_DIR}/firmware/host_interface/m17link_port.c
+  ${PROJECT_SOURCE_DIR}/firmware/host_interface/m17_tnc.c)
+target_include_directories(test_m17link_port PRIVATE ${PROJECT_SOURCE_DIR}/firmware/host_interface)
+target_link_libraries(test_m17link_port PRIVATE m17link_kiss)
+add_test(NAME m17link_port_unit COMMAND test_m17link_port)

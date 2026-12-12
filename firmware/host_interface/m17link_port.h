@@ -1,0 +1,98 @@
+/* SPDX-License-Identifier: MIT */
+/*
+ * M17Link host port: the part of the firmware integration that does not depend on RadioFoundry.
+ *
+ *   radio RX path (any task)  --m17l_port_rx_*()-->  record ring (bounded, drops counted)
+ *   host link task            --m17l_port_feed()-->  m17_tnc (KISS decode, control, TX rules)
+ *   host link task            <--m17l_port_output()-- staging buffer <-- ring records (only while a host session is open)
+ *   m17_tnc TX                --ops->submit_packet()-> radio (RadioFoundry: the M17 message TX pipeline with CSMA,
+ *                                                      the central TX gate, TOT and the packet air-time limit)
+ *
+ * The binding (firmware/rf_tree/core/m17link/m17link_rf.c) supplies m17l_ops_t. Everything here is tested on the
+ * host (tests/unit/test_m17link_port.c).
+ */
+#ifndef M17LINK_PORT_H
+#define M17LINK_PORT_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "m17_tnc.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#ifndef M17L_RING_BYTES
+#define M17L_RING_BYTES 2048u          /* holds two maximum-size packets, or ~60 stream frames */
+#endif
+#define M17L_OUT_BYTES 1800u           /* one escaped port-1 frame of the largest packet: 2 * 855 + 3 */
+#define M17L_SESSION_MS 30000u         /* RX goes to the host only this long after its last valid KISS frame */
+#define M17L_TRUST_MAX_ERRS 18         /* stream frames with more Viterbi corrections are not forwarded */
+#define M17L_PACKET_MAX 823u           /* type byte + data, CRC excluded (spec 2.2.0: 33 frames x 25 - 2) */
+
+typedef struct {
+    /* lock/unlock around ring pushes and pops (the binding: a short critical section). NULL: single task */
+    void (*lock)(void *ctx);
+    void (*unlock)(void *ctx);
+    uint32_t (*now_ms)(void *ctx);
+    /* queue one packet for transmission: the radio adds its own CSMA, TX gate, TOT and air-time limit.
+     * type is the M17 packet type specifier, data/len the rest (no CRC). False: refused now. */
+    bool (*submit_packet)(void *ctx, uint64_t dst, uint8_t type, const uint8_t *data, size_t len);
+    /* the radio's M17 context: callsign (0 if none), channel CAN, and a generation that changes on any channel,
+     * zone or codeplug change (host arming is dropped when it changes) */
+    void (*station)(void *ctx, uint64_t *own_src, uint8_t *can, uint32_t *generation);
+    void *ctx;
+} m17l_ops_t;
+
+typedef struct {
+    uint32_t rx_lsf, rx_stream, rx_packets, rx_end;
+    uint32_t ring_drops;          /* radio produced faster than the host link drained */
+    uint32_t untrusted_drops;     /* stream frames not forwarded: LICH failed or too many corrections */
+    uint32_t no_session_drops;    /* decoded while no host session was open (normal; not an error) */
+    uint32_t tx_submitted, tx_rejected_lsf, tx_refused_radio;
+} m17l_port_counters_t;
+
+typedef struct {
+    m17_tnc_t tnc;
+    m17l_ops_t ops;
+    m17l_port_counters_t c;
+    /* ring of records: [kind][len_hi][len_lo][payload...] */
+    uint8_t ring[M17L_RING_BYTES];
+    volatile uint32_t head, tail;  /* free-running byte counters */
+    uint8_t out[M17L_OUT_BYTES];
+    size_t out_len, out_pos;
+    uint32_t last_host_ms, last_frames_in;
+    bool session;
+    uint32_t generation;
+    bool confirm_request, confirmed;
+} m17l_port_t;
+
+void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_t *cfg);
+
+/* producer side, any task: what the radio decoded */
+void m17l_port_rx_lsf(m17l_port_t *p, const uint8_t lsf[30]);                 /* CRC passed */
+void m17l_port_rx_stream(m17l_port_t *p, uint8_t lich_cnt, const uint8_t chunk[5], uint16_t fn_raw,
+                         const uint8_t payload[16], int errs, bool lich_bad);
+void m17l_port_rx_packet(m17l_port_t *p, const uint8_t lsf[30], const uint8_t *type_and_data, size_t len);
+void m17l_port_rx_end(m17l_port_t *p);
+/* cheap check before decoding work on the radio side */
+bool m17l_port_session(const m17l_port_t *p);
+
+/* host link task */
+void m17l_port_feed(m17l_port_t *p, const uint8_t *buf, size_t len);
+size_t m17l_port_output(m17l_port_t *p, uint8_t *buf, size_t max);
+bool m17l_port_in_frame(const m17l_port_t *p);
+void m17l_port_poll(m17l_port_t *p);
+
+/* UI: the host asked to arm TX; the operator answers on the radio */
+bool m17l_port_confirm_pending(const m17l_port_t *p);
+void m17l_port_confirm(m17l_port_t *p, bool allow);
+void m17l_port_disarm(m17l_port_t *p);
+bool m17l_port_armed(const m17l_port_t *p);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

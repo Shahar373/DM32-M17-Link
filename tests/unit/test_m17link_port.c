@@ -1,0 +1,231 @@
+/* SPDX-License-Identifier: MIT */
+/* Host tests for firmware/host_interface/m17link_port.c: the radio-independent half of the firmware integration.
+ * SIMULATION only: the "radio" here is a fake m17l_ops_t. */
+#include "m17link_port.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int fails, checks;
+#define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); } } while (0)
+
+static struct {
+    uint32_t now, generation;
+    uint64_t own; uint8_t can;
+    int submits; bool refuse;
+    uint64_t dst; uint8_t type; uint8_t data[900]; size_t len;
+    int locks;
+} R;
+
+static void lk(void *c) { (void)c; R.locks++; }
+static void ul(void *c) { (void)c; R.locks--; }
+static uint32_t now_ms(void *c) { (void)c; return R.now; }
+static bool submit(void *c, uint64_t dst, uint8_t type, const uint8_t *d, size_t n)
+{ (void)c; if (R.refuse) return false; R.submits++; R.dst = dst; R.type = type; memcpy(R.data, d, n); R.len = n; return true; }
+static void station(void *c, uint64_t *own, uint8_t *can, uint32_t *gen) { (void)c; *own = R.own; *can = R.can; *gen = R.generation; }
+static const m17l_ops_t OPS = {lk, ul, now_ms, submit, station, NULL};
+
+static uint64_t enc(const char *s) { uint64_t v = 0; size_t n = strlen(s);
+    for (size_t i = n; i-- > 0;) { char ch = s[i]; int k = ch >= 'A' && ch <= 'Z' ? ch - 'A' + 1 : ch >= '0' && ch <= '9' ? ch - '0' + 27 : 39; v = v * 40 + (uint64_t)k; } return v; }
+
+static m17l_port_t P;   /* static: it is the size the firmware reserves */
+
+static void host(uint8_t port, uint8_t cmd, const uint8_t *p, size_t n)
+{
+    static uint8_t buf[KISS_ENCODED_MAX(1100)];
+    size_t k = kiss_encode(port, cmd, p, n, buf, sizeof buf);
+    /* the UART delivers in odd-sized chunks */
+    for (size_t off = 0; off < k;) { size_t c = 1 + (size_t)(rand() % 37); if (c > k - off) c = k - off; m17l_port_feed(&P, buf + off, c); off += c; }
+}
+
+static void ctl(uint8_t op)
+{
+    uint8_t b[16]; size_t k = m17l_ctl_build(op, 7, NULL, 0, b, sizeof b); host(0, KISS_CMD_SETHARDWARE, b, k);
+}
+
+/* drain the host side through a small UART-sized buffer and decode every KISS frame */
+static uint8_t F[256][KISS_MAX_FRAME]; static size_t L[256];
+static int drain(void)
+{
+    static kiss_decoder_t d; static bool init;
+    if (!init) { kiss_decoder_init(&d); init = true; }
+    uint8_t buf[64]; size_t n; int k = 0;
+    while ((n = m17l_port_output(&P, buf, sizeof buf)) > 0) {
+        size_t off = 0;
+        while (off < n) { size_t u = 0;
+            if (kiss_decoder_feed(&d, buf + off, n - off, &u) == KISS_DEC_FRAME && k < 256) { memcpy(F[k], d.frame, d.frame_len); L[k++] = d.frame_len; }
+            off += u; }
+    }
+    return k;
+}
+
+static void make_lsf(uint8_t lsf[30], uint64_t dst, uint64_t src, uint8_t can, uint8_t meta0)
+{
+    memset(lsf, 0, 30);
+    for (int i = 0; i < 6; i++) { lsf[i] = (uint8_t)(dst >> (40 - 8 * i)); lsf[6 + i] = (uint8_t)(src >> (40 - 8 * i)); }
+    uint16_t type = (uint16_t)((can & 0xF) << 7) | 0x0002;
+    lsf[12] = (uint8_t)(type >> 8); lsf[13] = (uint8_t)type; lsf[14] = meta0;
+    uint16_t c = m17kiss_crc16(lsf, 28); lsf[28] = (uint8_t)(c >> 8); lsf[29] = (uint8_t)c;
+}
+
+static void full_packet(const uint8_t lsf[30], const uint8_t *td, size_t n)
+{
+    static uint8_t b[1000]; memcpy(b, lsf, 30); memcpy(b + 30, td, n);
+    uint16_t c = m17kiss_crc16(td, n); b[30 + n] = (uint8_t)(c >> 8); b[31 + n] = (uint8_t)c;
+    host(1, 0, b, n + 32);
+}
+
+int main(void)
+{
+    srand(1);
+    memset(&R, 0, sizeof R);
+    R.own = enc("N0CALL"); R.can = 3; R.generation = 1;
+    m17_tnc_config_t cfg = {0, 0, M17L_CAP_RX_STREAM | M17L_CAP_RX_PACKET | M17L_CAP_TX_PACKET | M17L_CAP_TX_STREAM, 10,
+                            "test", "daily"};
+    m17l_port_init(&P, &OPS, &cfg);
+    CHECK(P.tnc.cfg.own_src == R.own && P.tnc.cfg.can == 3);
+    CHECK(!(P.tnc.cfg.capabilities & M17L_CAP_TX_STREAM));   /* not offered by this firmware yet */
+
+    /* 1. no host session: decoded traffic is not queued, nothing goes out */
+    uint8_t lsf[30], pay[16] = {0}, chunk[5] = {1, 2, 3, 4, 5};
+    make_lsf(lsf, 0xFFFFFFFFFFFFull, enc("AB1CD"), 3, 0);
+    uint8_t slsf[30];   /* a voice stream's LSF: TYPE stream bit and data type 2 */
+    memcpy(slsf, lsf, 30); slsf[13] = (uint8_t)((slsf[13] & 0x80) | 0x05);
+    { uint16_t c = m17kiss_crc16(slsf, 28); slsf[28] = (uint8_t)(c >> 8); slsf[29] = (uint8_t)c; }
+    m17l_port_rx_lsf(&P, slsf);
+    CHECK(P.c.no_session_drops == 1 && drain() == 0);
+
+    /* 2. host opens a session with GET_INFO: reply, capabilities exclude TX_STREAM */
+    ctl(M17L_OP_GET_INFO);
+    int k = drain();
+    CHECK(k == 1 && F[0][0] == 0x06 && F[0][6] == (M17L_OP_GET_INFO | 0x80));
+    CHECK(m17l_port_session(&P) && R.locks == 0);
+
+    /* 3. RX: LSF, trusted and untrusted stream frames, packet, end of call */
+    m17l_port_rx_lsf(&P, slsf);
+    m17l_port_rx_stream(&P, 2, chunk, 7, pay, 3, false);
+    m17l_port_rx_stream(&P, 3, chunk, 8, pay, 40, false);      /* too many corrections */
+    m17l_port_rx_stream(&P, 4, chunk, 9, pay, 2, true);        /* LICH failed */
+    m17l_port_rx_stream(&P, 4, chunk, 0x800A, pay, 0, false);  /* end of stream */
+    uint8_t td[] = {0x05, 'h', 'i', 0};
+    m17l_port_rx_packet(&P, lsf, td, sizeof td);
+    m17l_port_rx_end(&P);
+    CHECK(P.c.untrusted_drops == 2);
+    k = drain();
+    if (k != 5) printf("k=%d lsf=%u st=%u pk=%u end=%u drops=%u head=%u tail=%u\n", k, P.c.rx_lsf, P.c.rx_stream, P.c.rx_packets, P.c.rx_end, P.c.ring_drops, P.head, P.tail);
+    CHECK(k == 5);
+    CHECK(k > 0 && F[0][0] == 0x20 && L[0] == 31 && memcmp(F[0] + 1, slsf, 30) == 0);   /* port 2 LSF */
+    m17kiss_stream_frame_t sf;
+    CHECK(k > 1 && F[1][0] == 0x20 && m17kiss_stream_frame_parse(F[1] + 1, L[1] - 1, &sf) && sf.fn == 7 &&
+          sf.lich_cnt == 2 && !sf.eos);
+    CHECK(k > 2 && m17kiss_stream_frame_parse(F[2] + 1, L[2] - 1, &sf) && sf.eos && sf.fn == 10);
+    CHECK(k > 3 && F[3][0] == 0x10 && L[3] == 1 + 30 + 4 + 2 && m17kiss_crc16(F[3] + 31, 6) == 0);   /* port 1 */
+    CHECK(k > 4 && F[4][0] == 0x20 && L[4] == 1);                                                     /* loss */
+
+    /* 4. queue saturation: the radio outruns the host; drops are counted, every frame that goes out is whole */
+    static uint8_t big[823]; for (size_t i = 0; i < sizeof big; i++) big[i] = (uint8_t)(0xC0 + (i & 1)); /* all escaped */
+    big[0] = 0x07;   /* not RAW: one frame per packet (RAW is mirrored to port 0 as well) */
+    for (int i = 0; i < 10; i++) m17l_port_rx_packet(&P, lsf, big, sizeof big);
+    CHECK(P.c.ring_drops >= 8);
+    k = drain();
+    CHECK(k == (int)(10 - P.c.ring_drops));
+    for (int i = 0; i < k; i++) CHECK(L[i] == 1 + 30 + 823 + 2 && memcmp(F[i] + 31, big, 823) == 0);
+
+    /* 5. ring wrap-around with mixed record sizes: 20000 random records, interleaved draining. Every data frame
+     * that comes out is intact (stream frames parse, packet CRCs hold), and sent == delivered + dropped exactly. */
+    uint32_t sent = 0, got = 0, bad = 0, drops0 = P.c.ring_drops;
+    for (int it = 0; it < 20000; it++) {
+        int r = rand() % 4;
+        if (r == 0) { m17l_port_rx_stream(&P, (uint8_t)(it % 6), chunk, (uint16_t)(it & 0x7FFF), pay, 0, false); sent++; }
+        else if (r == 1) { size_t n = 1 + (size_t)(rand() % 822); big[0] = (uint8_t)(1 + it % 200); m17l_port_rx_packet(&P, lsf, big, n); sent++; }
+        else if (r == 2) { m17l_port_rx_lsf(&P, slsf); sent++; }
+        if (r == 3 || it % 500 == 0) {
+            if (it % 500 == 0) ctl(M17L_OP_PING);   /* keeps the session open */
+            int n = drain();
+            for (int i = 0; i < n; i++) {
+                if (F[i][0] == 0x06) continue;     /* control reply */
+                got++;
+                if (F[i][0] == 0x10) bad += m17kiss_crc16(F[i] + 31, L[i] - 31) != 0;
+                else if (F[i][0] == 0x20 && L[i] == 27) bad += !m17kiss_stream_frame_parse(F[i] + 1, 26, &sf);
+                else if (!(F[i][0] == 0x20 && L[i] == 31)) bad++;
+            }
+        }
+    }
+    { int n = drain(); for (int i = 0; i < n; i++) got += F[i][0] != 0x06; }
+    CHECK(bad == 0);
+    CHECK(got + (P.c.ring_drops - drops0) == sent);
+    CHECK(P.head == P.tail);
+
+    /* 6. TX before arming: refused by the TNC, nothing reaches the radio */
+    uint8_t hello[] = "hello";
+    host(0, 0, hello, 5);
+    CHECK(R.submits == 0);
+    /* arming needs the operator: pending until confirmed on the radio */
+    ctl(M17L_OP_TX_ARM_REQUEST); (void)drain();
+    m17l_port_poll(&P);
+    CHECK(m17l_port_confirm_pending(&P) && !m17l_port_armed(&P));
+    m17l_port_confirm(&P, false);                       /* operator says no */
+    m17l_port_poll(&P);
+    CHECK(!m17l_port_armed(&P) && !m17l_port_confirm_pending(&P));
+    ctl(M17L_OP_TX_ARM_REQUEST); (void)drain(); m17l_port_poll(&P);
+    m17l_port_confirm(&P, true); m17l_port_poll(&P);
+    CHECK(m17l_port_armed(&P));
+
+    /* 7. port 0: RAW type, broadcast, channel CAN */
+    host(0, 0, hello, 5);
+    CHECK(R.submits == 1 && R.type == 0x00 && R.len == 5 && memcmp(R.data, hello, 5) == 0 && R.dst == 0xFFFFFFFFFFFFull);
+    /* port 1: binary payload with its own type, to a station */
+    uint8_t bin[300]; for (int i = 0; i < 300; i++) bin[i] = (uint8_t)i; bin[0] = 0x07;
+    make_lsf(lsf, enc("AB1CD"), R.own, 3, 0);
+    full_packet(lsf, bin, sizeof bin);
+    CHECK(R.submits == 2 && R.type == 0x07 && R.len == 299 && R.dst == enc("AB1CD") && memcmp(R.data, bin + 1, 299) == 0);
+    /* refused: CAN differs from the channel's, META not zero, foreign SRC, reserved DST */
+    make_lsf(lsf, enc("AB1CD"), R.own, 5, 0); full_packet(lsf, bin, 10);
+    make_lsf(lsf, enc("AB1CD"), R.own, 3, 1); full_packet(lsf, bin, 10);
+    make_lsf(lsf, enc("AB1CD"), enc("OTHER"), 3, 0); full_packet(lsf, bin, 10);
+    make_lsf(lsf, 0xEE6B28000001ull, R.own, 3, 0); full_packet(lsf, bin, 10);
+    CHECK(R.submits == 2 && P.c.tx_rejected_lsf == 3 && P.tnc.c.src_mismatch == 1);
+    /* the radio refusing (busy, wrong mode) is counted, not retried */
+    R.refuse = true; host(0, 0, hello, 5); R.refuse = false;
+    CHECK(P.c.tx_refused_radio == 1 && R.submits == 2);
+    /* stream from the host: refused (no capability in this firmware) */
+    make_lsf(lsf, 0xFFFFFFFFFFFFull, R.own, 3, 0); lsf[13] |= 0x01; { uint16_t c = m17kiss_crc16(lsf, 28); lsf[28] = (uint8_t)(c >> 8); lsf[29] = (uint8_t)c; }
+    host(2, 0, lsf, 30);
+    CHECK(P.tnc.state == M17_TNC_IDLE && R.submits == 2);
+
+    /* 8. channel change disarms */
+    R.generation = 2; m17l_port_poll(&P);
+    CHECK(!m17l_port_armed(&P));
+    host(0, 0, hello, 5);
+    CHECK(R.submits == 2);
+    /* callsign change disarms too */
+    ctl(M17L_OP_TX_ARM_REQUEST); (void)drain(); m17l_port_poll(&P); m17l_port_confirm(&P, true); m17l_port_poll(&P);
+    CHECK(m17l_port_armed(&P));
+    R.own = enc("N0CALL-2"); m17l_port_poll(&P);
+    CHECK(!m17l_port_armed(&P));
+    /* no callsign: arming refused */
+    R.own = 0; m17l_port_poll(&P);
+    ctl(M17L_OP_TX_ARM_REQUEST); (void)drain(); m17l_port_poll(&P);
+    CHECK(!m17l_port_confirm_pending(&P) && !m17l_port_armed(&P));
+    R.own = enc("N0CALL"); m17l_port_poll(&P);
+
+    /* 9. host silent for 30 s: session closes, queue dropped, TX rights dropped */
+    ctl(M17L_OP_TX_ARM_REQUEST); (void)drain(); m17l_port_poll(&P); m17l_port_confirm(&P, true); m17l_port_poll(&P);
+    CHECK(m17l_port_armed(&P));
+    m17l_port_rx_lsf(&P, lsf);
+    R.now += M17L_SESSION_MS + 1; m17l_port_poll(&P);
+    CHECK(!m17l_port_session(&P) && !m17l_port_armed(&P) && drain() == 0);
+
+    /* 10. RX-only profile: the host can never arm */
+    m17_tnc_config_t ro = cfg; ro.capabilities = M17L_CAP_RX_STREAM | M17L_CAP_RX_PACKET;
+    m17l_port_init(&P, &OPS, &ro);
+    ctl(M17L_OP_TX_ARM_REQUEST); k = drain();
+    m17l_port_poll(&P); m17l_port_confirm(&P, true); m17l_port_poll(&P);
+    CHECK(!m17l_port_armed(&P) && k == 1 && F[0][6] == (M17L_OP_ERROR | 0x80));
+    host(0, 0, hello, 5);
+    CHECK(R.submits == 2);
+
+    printf("m17link_port: %d checks, %d failures; sizeof(m17l_port_t)=%zu bytes\n", checks, fails, sizeof(m17l_port_t));
+    return fails != 0;
+}

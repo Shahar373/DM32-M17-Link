@@ -14,6 +14,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Inside a RadioFoundry firmware image (which defines CONFIG_M17LINK_KISS for every unit) the APRS TNC already owns
+ * the kiss_* names, so the generic codec gets an m17l_ prefix there. Host builds keep the plain exported names. */
+#ifdef CONFIG_M17LINK_KISS
+#define kiss_encode		m17l_kiss_encode
+#define kiss_decoder_init	m17l_kiss_decoder_init
+#define kiss_decoder_feed	m17l_kiss_decoder_feed
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif

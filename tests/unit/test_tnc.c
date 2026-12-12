@@ -78,7 +78,7 @@ static void arm(m17_tnc_t *t)
 int main(void)
 {
     uint64_t me = enc("N0CALL");
-    m17_tnc_config_t cfg = {me, ALLCAPS, 10, "m17link-fw-test", "m17-voice-packet"};
+    m17_tnc_config_t cfg = {me, 0, ALLCAPS, 10, "m17link-fw-test", "m17-voice-packet"};
 
     /* 1. power-up: disarmed, data refused */
     memset(&R, 0, sizeof R);

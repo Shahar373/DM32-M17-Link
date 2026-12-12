@@ -318,3 +318,15 @@ def test_client_rejects_malformed_tnc_output():
         evs = list(c.events(timeout=0.3))
         assert len(evs) == 1 and isinstance(evs[0], RxLoss)
         assert c.stats.rx_malformed == 3
+
+
+def test_client_keepalive_keeps_firmware_session():
+    # The firmware drops the host session after 30 s of silence; the client pings before that
+    sim = SimulatedTNC(SimConfig())
+    with KissClient(SimTransport(sim), keepalive=0.05) as c:
+        time.sleep(0.3)
+        assert c.stats.keepalives >= 2
+        assert c.ping()                     # the fire-and-forget replies did not confuse the control channel
+    with KissClient(SimTransport(SimulatedTNC(SimConfig())), keepalive=None) as c:
+        time.sleep(0.1)
+        assert c.stats.keepalives == 0

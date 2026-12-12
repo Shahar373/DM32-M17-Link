@@ -1,0 +1,17 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Copy DM32-M17-Link's own firmware sources into a RadioFoundry tree (single source of truth in this repository):
+#   host/kiss            -> core/m17link/kiss.[ch]           (KISS codec, M17Link control extension)
+#   firmware/host_interface -> core/m17link/m17_tnc.[ch], m17link_port.[ch]   (TNC, port layer; host-tested here)
+#   firmware/rf_tree     -> the tree as is                    (RadioFoundry bindings)
+#   firmware/scripts/sync_tree.sh [tree]
+set -eu
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+ROOT=$(cd "$HERE/.." && pwd)
+DST=${1:-${M17LINK_FW_TREE:-$HERE/_work/pr}}
+mkdir -p "$DST/core/m17link"
+cp "$ROOT/host/kiss/src/kiss.c" "$DST/core/m17link/kiss.c"
+cp "$ROOT/host/kiss/include/m17link/kiss.h" "$DST/core/m17link/kiss.h"
+for f in m17_tnc.c m17_tnc.h m17link_port.c m17link_port.h; do cp "$HERE/host_interface/$f" "$DST/core/m17link/$f"; done
+(cd "$HERE/rf_tree" && find . -type f) | while read -r f; do mkdir -p "$DST/$(dirname "$f")"; cp "$HERE/rf_tree/$f" "$DST/$f"; done
+echo "synced DM32-M17-Link sources into $DST"

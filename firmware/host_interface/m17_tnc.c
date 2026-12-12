@@ -79,6 +79,13 @@ static void stream_stop(m17_tnc_t *t, bool aborted, bool notify_host)
     if (notify_host) out_frame(t, M17KISS_PORT_STREAM, KISS_CMD_DATA, NULL, 0, NULL, 0);
 }
 
+void m17_tnc_set_station(m17_tnc_t *t, uint64_t own_src, uint8_t can)
+{
+    if (own_src != t->cfg.own_src) m17_tnc_disarm(t);
+    t->cfg.own_src = own_src;
+    t->cfg.can = (uint8_t)(can & 0x0F);
+}
+
 void m17_tnc_disarm(m17_tnc_t *t)
 {
     t->armed = false;
@@ -127,7 +134,8 @@ static void on_basic(m17_tnc_t *t, const uint8_t *p, size_t n)
     static const uint8_t raw = 0x00;                       /* RAW type specifier */
     memset(lsf, 0xFF, 6);                                  /* DST @ALL */
     for (int i = 0; i < 6; i++) lsf[6 + i] = (uint8_t)(t->cfg.own_src >> (40 - 8 * i));
-    lsf[12] = 0; lsf[13] = 0x02;                           /* packet mode, data type "data" */
+    lsf[12] = (uint8_t)((t->cfg.can & 0x0F) >> 1);         /* CAN in TYPE bits 7..10 */
+    lsf[13] = (uint8_t)(((t->cfg.can & 0x01) << 7) | 0x02); /* packet mode, data type "data" */
     memset(lsf + 14, 0, 14);
     uint16_t c = m17kiss_crc16(lsf, 28);
     lsf[28] = (uint8_t)(c >> 8); lsf[29] = (uint8_t)c;

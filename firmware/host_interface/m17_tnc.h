@@ -50,6 +50,7 @@ typedef struct {
 
 typedef struct {
     uint64_t own_src;          /* base-40 encoded callsign of this radio (required for TX) */
+    uint8_t can;               /* channel access number used in LSFs the TNC builds (port 0) */
     uint32_t capabilities;     /* M17L_CAP_* of this build profile */
     uint16_t max_tx_seconds;   /* <= firmware TOT */
     const char *firmware;
@@ -81,6 +82,8 @@ void m17_tnc_init(m17_tnc_t *t, const m17_tnc_hal_t *hal, const m17_tnc_config_t
 void m17_tnc_host_bytes(m17_tnc_t *t, const uint8_t *data, size_t len);
 /* call every few ms: arming confirmation and watchdogs */
 void m17_tnc_poll(m17_tnc_t *t);
+/* the radio's callsign or channel CAN changed: a new callsign disarms (arming was for the old one) */
+void m17_tnc_set_station(m17_tnc_t *t, uint64_t own_src, uint8_t can);
 /* operator or UI: immediate disarm (also on channel change, menu exit, low battery...) */
 void m17_tnc_disarm(m17_tnc_t *t);
 

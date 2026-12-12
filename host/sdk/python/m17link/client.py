@@ -59,6 +59,7 @@ class ClientStats:
     tx_frames: int = 0
     reconnects: int = 0
     transport_errors: int = 0
+    keepalives: int = 0
 
 
 class ControlError(RuntimeError):
@@ -69,7 +70,9 @@ class ControlError(RuntimeError):
 
 class KissClient:
     def __init__(self, transport: Transport, rx_queue: int = 512, reconnect_attempts: int = 5,
-                 reconnect_backoff: float = 0.2, read_timeout: float = 0.05):
+                 reconnect_backoff: float = 0.2, read_timeout: float = 0.05, keepalive: float | None = 10.0):
+        """keepalive: seconds of host silence after which a PING is sent. The DM32 firmware closes the host
+        session (and disarms host TX) after 30 s with no valid KISS frame from the host; None turns it off."""
         self.t = transport
         self.stats = ClientStats()
         self._q: queue.Queue = queue.Queue(maxsize=rx_queue)
@@ -85,6 +88,8 @@ class KissClient:
         self.read_timeout = read_timeout
         self._thread: threading.Thread | None = None
         self.connected = threading.Event()
+        self.keepalive = keepalive
+        self._last_tx = time.monotonic()
 
     # ---- lifecycle ---------------------------------------------------------
     def start(self) -> "KissClient":
@@ -135,10 +140,23 @@ class KissClient:
                 if not self._reconnect():
                     return
                 continue
+            if self.keepalive is not None and time.monotonic() - self._last_tx >= self.keepalive:
+                self._send_keepalive()
             if not data:
                 continue
             for f in self._dec.feed(data):
                 self._dispatch(f)
+
+    def _send_keepalive(self) -> None:
+        # Fire and forget: the reply's sequence number is not pending, so _dispatch drops it
+        with self._pcond:
+            self._seq = (self._seq + 1) & 0xFF
+            seq = self._seq
+        try:
+            self._write(K.Control(K.OP_PING, seq, b"ka").frame())
+            self.stats.keepalives += 1
+        except TransportError:
+            self.stats.transport_errors += 1
 
     def _put(self, ev) -> None:
         while True:
@@ -216,6 +234,7 @@ class KissClient:
                     raise
                 self.t.write(data)
             self.stats.tx_frames += 1
+            self._last_tx = time.monotonic()
 
     def send_frame(self, port: int, payload: bytes, cmd: int = K.CMD_DATA) -> None:
         self._write(K.encode(port, cmd, payload))

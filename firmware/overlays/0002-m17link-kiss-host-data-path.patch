@@ -1,0 +1,610 @@
+diff --git a/Makefile b/Makefile
+index 4df682fc..3a452bb2 100644
+--- a/Makefile
++++ b/Makefile
+@@ -145,6 +145,9 @@ CORE_DIRS += core/nxdn
+ endif
+ ifeq ($(CONFIG_M17),y)
+ CORE_DIRS += core/m17
++ifeq ($(CONFIG_M17LINK_KISS),y)
++CORE_DIRS += core/m17link
++endif
+ endif
+ ifeq ($(CONFIG_MBE),y)
+ CORE_DIRS += core/mbe
+diff --git a/config/features.mk b/config/features.mk
+index d5d5c8f7..56322716 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -614,6 +614,11 @@ CONFIG_POSITION := $(if $(strip $(foreach f,GPS APRS DMR_LRRP DMR_GPS,$(call fea
+ # core's TX hold, the board's tx() and the PA select line
+ CONFIG_M17LINK_RX_ONLY ?= n
+ FEATURES += M17LINK_RX_ONLY
++# DM32-M17-Link host data path: the M17 KISS TNC (M17_KISS v0.1 plus the M17Link control extension) as a host link
++# personality beside the CPS, the debug link and PPP (core/m17link). Needs M17 and the host link. When APRS is built
++# too, the operator picks which TNC the KISS byte 0xC0 reaches (M17 by default)
++CONFIG_M17LINK_KISS ?= n
++FEATURES += M17LINK_KISS
+ FEATURE_DEFS := $(foreach f,$(FEATURES) DMR_DATA_CORE POSITION AIR IMBE MBE,-DCONFIG_$(f)=$(if $(call feature_on,$(f)),1,0))
+ 
+ ## Numeric build values (board config.mk sets the defaults; the command line overrides)
+diff --git a/core/config.h b/core/config.h
+index 486a01e1..749c3002 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -338,6 +338,9 @@
+ #ifndef CONFIG_M17LINK_RX_ONLY
+ #define CONFIG_M17LINK_RX_ONLY		0
+ #endif
++#ifndef CONFIG_M17LINK_KISS
++#define CONFIG_M17LINK_KISS		0
++#endif
+ 
+ #ifndef CONFIG_AM_RX
+ #define CONFIG_AM_RX			CONFIG_FM
+diff --git a/core/hostlink/hostlink.c b/core/hostlink/hostlink.c
+index f3568027..4984ce49 100644
+--- a/core/hostlink/hostlink.c
++++ b/core/hostlink/hostlink.c
+@@ -34,6 +34,9 @@
+ #if CONFIG_APRS
+ #include "aprs/aprs_host.h"
+ #endif
++#if CONFIG_M17LINK_KISS
++#include "m17link/m17link_rf.h"
++#endif
+ #if CONFIG_NET_LOCAL
+ #include "net/net.h"
+ #endif
+@@ -829,7 +832,9 @@ void hostlink_start(void)
+ #elif CONFIG_STUB_ENTRY
+ 	stub_entry_start();	// the stub entry's own listener on the same framing (docs/spec/stub-entry.md)
+ #endif
+-#if CONFIG_APRS
++#if CONFIG_M17LINK_KISS
++	m17link_host_start();	// registers the M17 KISS TNC (and, with APRS built too, lets the operator pick)
++#elif CONFIG_APRS
+ 	aprs_host_start();	// registers the KISS TNC
+ #endif
+ 	xTaskCreate(hostlink_task, "host", HOSTLINK_TASK_STACK, NULL, HOSTLINK_TASK_PRIORITY, NULL);
+diff --git a/core/hostlink/hostlink_policy.c b/core/hostlink/hostlink_policy.c
+index 772c59a5..ea654e98 100644
+--- a/core/hostlink/hostlink_policy.c
++++ b/core/hostlink/hostlink_policy.c
+@@ -65,6 +65,12 @@ hostlink_probe_verdict_t hostlink_probe_feed(hostlink_probe_t *p, const uint8_t
+ 
+ bool hostlink_kiss_second(uint8_t b)
+ {
++#if CONFIG_M17LINK_KISS
++	// M17 KISS also uses ports 1 (packet with LSF) and 2 (stream): commands 0..6 on ports 0..2
++	if (((b >> 4) <= 2) && ((b & 0x0F) <= 0x06)) {
++		return true;
++	}
++#endif
+ 	return (b == 0xC0) || (b <= 0x06);
+ }
+ 
+diff --git a/core/m17/m17_air.c b/core/m17/m17_air.c
+index 7b741a70..37ee1cd7 100644
+--- a/core/m17/m17_air.c
++++ b/core/m17/m17_air.c
+@@ -14,6 +14,9 @@
+ #include "../air/air_syms.h"
+ #include "../fec/golay.h"
+ #include "../../hal/hal_radio.h"
++#if CONFIG_M17LINK_KISS
++#include "../m17link/m17link_rf.h"
++#endif
+ 
+ // How many frame-starts with no sync drop the lock when the head hook was not asked. While a stream call or a
+ // BERT run is on, a frame with no sync is kept: the framer is coasting (spec 5.5) and the frame hook reports it.
+@@ -165,8 +168,13 @@ static bool give_packet(m17_rx_t *rx)
+ 		rx->pkt_stats.can_reject++;
+ 	else if (packet_encrypted(rx))
+ 		return true;	// spec 3.1.2: discarded here, for every consumer
+-	else if (rx->hooks && rx->hooks->rx_packet)
+-		rx->hooks->rx_packet(rx->pkt, (uint16_t)(rx->pkt_len - 2), rx->ctx);
++	else {
++#if CONFIG_M17LINK_KISS
++		m17link_tap_packet(rx->lsf, rx->pkt, (uint16_t)(rx->pkt_len - 2));	// CRC checked above
++#endif
++		if (rx->hooks && rx->hooks->rx_packet)
++			rx->hooks->rx_packet(rx->pkt, (uint16_t)(rx->pkt_len - 2), rx->ctx);
++	}
+ 	return true;
+ }
+ 
+@@ -366,11 +374,25 @@ static void rx_frame(const air_frame_t *f, void *ctx)
+ 		int errs;
+ 
+ 		// Voice off keeps the success-only callback, so a default image does not carry this dispatch
+-		if (hk == NULL || !m17_rx_can_passes(rx))
++		if (!m17_rx_can_passes(rx))
++			return;
++#if CONFIG_M17LINK_KISS
++		// The host's copy of the stream (core/m17link): decoded once, for both consumers
++		bool tap = m17link_tap_wanted();
++		if (!tap && (hk == NULL || (hk->rx_voice == NULL && hk->rx_voice_fec == NULL)))
++			return;
++		errs = m17_stream_decode(payload_of(f), &rx->work, &lich, chunk, &fn, pl, &lich_errs);
++		if (tap)
++			m17link_tap_stream(lich, chunk, fn, pl, errs, rx->lich_bad || lich_errs < 0);
++		if (hk == NULL || (hk->rx_voice == NULL && hk->rx_voice_fec == NULL))
++			return;
++#else
++		if (hk == NULL)
+ 			return;
+ 		if (hk->rx_voice == NULL && hk->rx_voice_fec == NULL)
+ 			return;
+ 		errs = m17_stream_decode(payload_of(f), &rx->work, &lich, chunk, &fn, pl, &lich_errs);
++#endif
+ 		// A failed decode's frame number and payload are not meaningful
+ 		if (hk->rx_voice_fec != NULL) {
+ 			bool lich_bad = rx->lich_bad || lich_errs < 0;
+@@ -383,6 +405,16 @@ static void rx_frame(const air_frame_t *f, void *ctx)
+ 		if (errs >= 0 && hk->rx_voice != NULL)
+ 			hk->rx_voice(pl, fn, rx->ctx);
+ #else
++#if CONFIG_M17LINK_KISS
++		if (m17_rx_can_passes(rx) && m17link_tap_wanted()) {
++			int errs = m17_stream_decode(payload_of(f), &rx->work, &lich, chunk, &fn, pl, &lich_errs);
++
++			m17link_tap_stream(lich, chunk, fn, pl, errs, rx->lich_bad || lich_errs < 0);
++			if (errs >= 0 && rx->hooks && rx->hooks->rx_voice)
++				rx->hooks->rx_voice(pl, fn, rx->ctx);
++			return;
++		}
++#endif
+ 		if (!rx->hooks || !rx->hooks->rx_voice || !m17_rx_can_passes(rx))
+ 			return;
+ 		if (m17_stream_decode(payload_of(f), &rx->work, &lich, chunk, &fn, pl, &lich_errs) >= 0)
+diff --git a/core/m17/m17_rx.c b/core/m17/m17_rx.c
+index 4bb0b46b..cd7e63b8 100644
+--- a/core/m17/m17_rx.c
++++ b/core/m17/m17_rx.c
+@@ -9,9 +9,16 @@
+ #if CONFIG_M17
+ 
+ #include <string.h>
++#if CONFIG_M17LINK_KISS
++#include "../m17link/m17link_rf.h"
++#endif
+ 
+ static void call_end(m17_rx_t *rx)
+ {
++#if CONFIG_M17LINK_KISS
++	if (m17_rx_can_passes(rx))
++		m17link_tap_end();	// a 0-byte stream frame to the host (M17_KISS: loss of signal)
++#endif
+ 	if (rx->hooks && rx->hooks->rx_end)
+ 		rx->hooks->rx_end(rx->ctx);
+ }
+@@ -135,6 +142,10 @@ void m17_rx_on_lsf(m17_rx_t *rx, const uint8_t lsf[M17_LSF_BYTES])
+ 	rx->in_call = true;
+ 	rx->link = true;
+ 	accept_meta(rx);
++#if CONFIG_M17LINK_KISS
++	if (m17_rx_can_passes(rx))
++		m17link_tap_lsf(rx->lsf);
++#endif
+ 	call_start(rx);
+ }
+ 
+@@ -185,6 +196,10 @@ void m17_rx_on_lich(m17_rx_t *rx, uint8_t counter, const uint8_t chunk[5])
+ 	memcpy(rx->lsf, rx->lich, sizeof rx->lsf);
+ 	rx->crc_ok = true;
+ 	accept_meta(rx);
++#if CONFIG_M17LINK_KISS
++	if (m17_rx_can_passes(rx))
++		m17link_tap_lsf(rx->lsf);	// late entry: the LSF rebuilt from six LICH chunks, CRC 0
++#endif
+ 	if (new_link)
+ 		call_start(rx);
+ 	else
+diff --git a/core/radio/radio.h b/core/radio/radio.h
+index f88d4fda..6366064a 100644
+--- a/core/radio/radio.h
++++ b/core/radio/radio.h
+@@ -763,6 +763,11 @@ bool radio_req_m17_vfo_can(uint32_t generation, bool squelch, uint8_t value);
+ uint64_t radio_req_m17_msg_send(uint32_t generation, uint64_t destination, const char *text, size_t length);
+ // text is handset display encoding. The UTF-8 copy uses the request slot, not a second buffer.
+ uint64_t radio_req_m17_msg_send_display(uint32_t generation, uint64_t destination, const char *text);
++#if CONFIG_M17LINK_KISS
++// A binary packet from the host (DM32-M17-Link M17 KISS): the same slot, CSMA and transmit checks as a message
++uint64_t radio_req_m17_packet_send(uint32_t generation, uint64_t destination, uint8_t type, const uint8_t *data,
++				   size_t length);
++#endif
+ // Copies the latest terminal result; false until a request has completed.
+ bool radio_get_m17_msg_tx_result(radio_m17_msg_tx_result_t *out);
+ #endif
+diff --git a/core/radio/radio_m17.c b/core/radio/radio_m17.c
+index 6cdfaa47..7f8c2c05 100644
+--- a/core/radio/radio_m17.c
++++ b/core/radio/radio_m17.c
+@@ -478,6 +478,31 @@ bool radio_m17_packet_tx_prepare(uint64_t dst, const uint8_t *data, uint16_t len
+ 	return true;
+ }
+ 
++#if CONFIG_M17LINK_KISS
++bool radio_m17_packet_tx_prepare_raw(uint64_t dst, uint8_t type, const uint8_t *data, uint16_t len)
++{
++	m17_block_t *b = blk;
++
++	if (b == NULL || !air_session_is_open(&b->session) || !(b->session.fit & AIR_FIT_TX) ||
++	    air_session_tx_state(&b->session) != AIR_TX_IDLE || b->tx.cfg.tx_kind != M17_TX_VOICE ||
++	    radio_m17_packet_tx_source() == 0 || dst == 0 ||
++	    (dst >= M17_CP_ADDR_RESERVED && dst != M17_ADDR_BROADCAST) ||
++	    type == 0x05 || data == NULL || len == 0 || len > RADIO_M17_MSG_TEXT_MAX + 1)
++		return false;
++
++	b->tx.cfg.dst = dst;
++	b->tx.cfg.tx_kind = M17_TX_PACKET;
++	if (!m17_engine_tx_start(&b->tx, type, data, len)) {
++		packet_tx_restore(b);
++		return false;
++	}
++	b->packet_started_base = b->session.stats.tx_chunks_started;
++	b->packet_underruns_base = b->session.stats.tx_underruns;
++	packet_tx_status = RADIO_M17_PACKET_TX_PENDING;
++	return true;
++}
++#endif
++
+ radio_m17_packet_tx_status_t radio_m17_packet_tx_status(void)
+ {
+ 	m17_block_t *b = blk;
+diff --git a/core/radio/radio_m17.h b/core/radio/radio_m17.h
+index b53ad312..c1b55c74 100644
+--- a/core/radio/radio_m17.h
++++ b/core/radio/radio_m17.h
+@@ -161,6 +161,10 @@ bool radio_m17_packet_tx_prepare(uint64_t dst, const uint8_t *data, uint16_t len
+ // Last armed packet's status, retained across clear and teardown until the next arm or init.
+ // The radio owner must drop carrier before reporting DRAINED as sent.
+ radio_m17_packet_tx_status_t radio_m17_packet_tx_status(void);
++#if CONFIG_M17LINK_KISS
++// The same, for a binary packet from the host (DM32-M17-Link): type is not 0x05, data 1..822 bytes
++bool radio_m17_packet_tx_prepare_raw(uint64_t dst, uint8_t type, const uint8_t *data, uint16_t len);
++#endif
+ 
+ typedef struct {
+ 	radio_m17_msg_summary_t summary;
+diff --git a/core/radio/radio_m17_msg_tx.c b/core/radio/radio_m17_msg_tx.c
+index 34cd4717..3a9d9b54 100644
+--- a/core/radio/radio_m17_msg_tx.c
++++ b/core/radio/radio_m17_msg_tx.c
+@@ -41,6 +41,9 @@ static uint64_t reserve_commit(radio_m17_msg_tx_t *s, uint32_t generation,
+ 	s->request.generation = generation;
+ 	s->request.length = (uint16_t)length;
+ 	s->request.text[length] = '\0';
++#if CONFIG_M17LINK_KISS
++	s->request.type = 0x05;
++#endif
+ 	s->state = PENDING;
+ 	return s->request.serial;
+ }
+@@ -68,6 +71,23 @@ uint64_t radio_m17_msg_tx_reserve_display(radio_m17_msg_tx_t *s, uint32_t genera
+ 	return reserve_commit(s, generation, destination, n);
+ }
+ 
++#if CONFIG_M17LINK_KISS
++uint64_t radio_m17_msg_tx_reserve_raw(radio_m17_msg_tx_t *s, uint32_t generation,
++		uint64_t destination, uint8_t type, const uint8_t *data, size_t length)
++{
++	uint64_t serial;
++
++	if (type == 0x05 || !data || length == 0 || length > RADIO_M17_MSG_TX_RAW_MAX ||
++	    !reserve_slot(s, generation, destination))
++		return 0;
++	memcpy(s->request.text, data, length);
++	serial = reserve_commit(s, generation, destination, length);
++	if (serial)
++		s->request.type = type;
++	return serial;
++}
++#endif
++
+ bool radio_m17_msg_tx_rollback(radio_m17_msg_tx_t *s, uint64_t serial)
+ {
+ 	if (!s || !serial || s->state != PENDING || s->request.serial != serial)
+diff --git a/core/radio/radio_m17_msg_tx.h b/core/radio/radio_m17_msg_tx.h
+index d6bf49a3..ff6a1658 100644
+--- a/core/radio/radio_m17_msg_tx.h
++++ b/core/radio/radio_m17_msg_tx.h
+@@ -18,7 +18,12 @@ typedef struct {
+ 	uint64_t destination;
+ 	uint32_t generation;
+ 	uint16_t length;
++#if CONFIG_M17LINK_KISS
++	uint8_t type;			// M17 packet type specifier: 0x05 SMS (text below), else binary data (DM32-M17-Link)
++	char text[RADIO_M17_MSG_TX_TEXT_MAX + 2];	// binary: up to 822 bytes, the type byte comes on top
++#else
+ 	char text[RADIO_M17_MSG_TX_TEXT_MAX + 1];
++#endif
+ } radio_m17_msg_tx_request_t;
+ 
+ typedef enum {
+@@ -60,6 +65,12 @@ uint64_t radio_m17_msg_tx_reserve(radio_m17_msg_tx_t *store, uint32_t generation
+ // Same slot, but text is handset display encoding (ASCII and ISO-8859-1). Converted in place.
+ uint64_t radio_m17_msg_tx_reserve_display(radio_m17_msg_tx_t *store, uint32_t generation,
+ 		uint64_t destination, const char *text);
++#if CONFIG_M17LINK_KISS
++// Same slot, binary packet: type is the packet type specifier (not 0x05), data 1..RADIO_M17_MSG_TX_RAW_MAX bytes
++#define RADIO_M17_MSG_TX_RAW_MAX (RADIO_M17_MSG_TX_TEXT_MAX + 1)
++uint64_t radio_m17_msg_tx_reserve_raw(radio_m17_msg_tx_t *store, uint32_t generation,
++		uint64_t destination, uint8_t type, const uint8_t *data, size_t length);
++#endif
+ bool radio_m17_msg_tx_rollback(radio_m17_msg_tx_t *store, uint64_t serial);
+ // Pointer remains valid until completion. Owner must copy payload before completing.
+ const radio_m17_msg_tx_request_t *radio_m17_msg_tx_consume(radio_m17_msg_tx_t *store, uint64_t serial);
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index fc15ec1e..bb1b79cb 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -7523,8 +7523,17 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
+ 		m17_csma_init(&sm->m17_msg.csma);
+ 		return;
+ 	}
++#if CONFIG_M17LINK_KISS
++	bool prepared = request->type == 0x05 ?
++		radio_m17_packet_tx_prepare(request->destination, (const uint8_t *)request->text,
++					    (uint16_t)(request->length + 1u)) :
++		radio_m17_packet_tx_prepare_raw(request->destination, request->type, (const uint8_t *)request->text,
++						request->length);
++	if (!prepared) {
++#else
+ 	if (!radio_m17_packet_tx_prepare(request->destination, (const uint8_t *)request->text,
+ 					  (uint16_t)(request->length + 1u))) {
++#endif
+ 		m17_msg_finish(sm, RADIO_M17_MSG_TX_REFUSED);
+ 		return;
+ 	}
+diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
+index 3b3e43f3..014bee98 100644
+--- a/core/radio/radio_task.c
++++ b/core/radio/radio_task.c
+@@ -905,6 +905,19 @@ uint64_t radio_req_m17_msg_send(uint32_t generation, uint64_t destination, const
+ 	return m17_msg_submit(serial);
+ }
+ 
++#if CONFIG_M17LINK_KISS
++uint64_t radio_req_m17_packet_send(uint32_t generation, uint64_t destination, uint8_t type, const uint8_t *data,
++				   size_t length)
++{
++	if (requests == NULL)
++		return 0;
++	vTaskSuspendAll();
++	uint64_t serial = radio_m17_msg_tx_reserve_raw(&m17_msg_tx, generation, destination, type, data, length);
++	(void)xTaskResumeAll();
++	return m17_msg_submit(serial);
++}
++#endif
++
+ uint64_t radio_req_m17_msg_send_display(uint32_t generation, uint64_t destination, const char *text)
+ {
+ 	if (requests == NULL)
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index f5463cf3..8b27586b 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -211,6 +211,21 @@ m17MessageTxAdapterTest: m17MessageTxAdapterTest.c $(M17RX) $(M17MSG_HEADERS) $(
+ 	$(CC) $(CFLAGS) $(M17MSG_FLAGS) -DCONFIG_P25=1 -DCONFIG_AM_RX=0 -DCONFIG_BCAST_FM=0 \
+ 		-o $@ m17MessageTxAdapterTest.c $(M17RX) -lm
+ 
++# DM32-M17-Link host data path (CONFIG_M17LINK_KISS): binary requests through the same slot and adapter
++TESTS   += m17MessageTxRequestKissTest m17MessageTxAdapterKissTest m17MessageRxKissTest
++m17MessageTxRequestKissTest: m17MessageTxRequestTest.c $(CORE)/radio/radio_m17_msg_tx.c $(CORE)/radio/radio_m17_msg_tx.h $(CORE)/m17/m17_text.h $(M17MSG_HEADERS)
++	$(CC) $(CFLAGS) $(M17MSG_FLAGS) -DCONFIG_M17LINK_KISS=1 -o $@ m17MessageTxRequestTest.c $(CORE)/radio/radio_m17_msg_tx.c
++
++m17MessageRxKissTest: m17MessageRxTest.c $(M17RX) $(M17MSG_HEADERS) $(CORE)/radio/radio_m17.h \
++                  $(wildcard $(CORE)/m17/*.h) $(CORE)/air/air_session.h
++	$(CC) $(CFLAGS) $(M17MSG_FLAGS) -DCONFIG_M17LINK_KISS=1 -DCONFIG_P25=1 -DCONFIG_AM_RX=0 -DCONFIG_BCAST_FM=0 \
++		-o $@ m17MessageRxTest.c $(M17RX) -lm
++
++m17MessageTxAdapterKissTest: m17MessageTxAdapterTest.c $(M17RX) $(M17MSG_HEADERS) $(CORE)/radio/radio_m17.h \
++                         $(wildcard $(CORE)/m17/*.h) $(CORE)/air/air_session.h
++	$(CC) $(CFLAGS) $(M17MSG_FLAGS) -DCONFIG_M17LINK_KISS=1 -DCONFIG_P25=1 -DCONFIG_AM_RX=0 -DCONFIG_BCAST_FM=0 \
++		-o $@ m17MessageTxAdapterTest.c $(M17RX) -lm
++
+ TESTS   += airSessionTxEndTest
+ airSessionTxEndTest: airSessionTxEndTest.c $(CORE)/air/air_session.c $(CORE)/air/air_session.h \
+                      $(CORE)/air/air_framer.c $(CORE)/air/air_framer.h
+@@ -463,6 +478,9 @@ run: $(TESTS)
+ 	./m17MessageRxTest
+ 	./m17MessageTxRequestTest
+ 	./m17MessageTxAdapterTest
++	./m17MessageTxRequestKissTest
++	./m17MessageTxAdapterKissTest
++	./m17MessageRxKissTest
+ 	./airSessionTxEndTest
+ 	./nxdnEngineTest > nxdnEngineTest.out; status=$$?; grep -E "^FAIL" nxdnEngineTest.out; tail -1 nxdnEngineTest.out; exit $$status
+ 	./nxdnEngineTestNxdnRx > nxdnEngineTestNxdnRx.out; status=$$?; grep -E "^FAIL" nxdnEngineTestNxdnRx.out; tail -1 nxdnEngineTestNxdnRx.out; exit $$status
+diff --git a/tests/host/m17MessageRxTest.c b/tests/host/m17MessageRxTest.c
+index 63d4ef55..0aee326d 100644
+--- a/tests/host/m17MessageRxTest.c
++++ b/tests/host/m17MessageRxTest.c
+@@ -140,6 +140,30 @@ bool m17_callsign_load(const char *name, char out[M17_CP_CALL_LEN])
+ 	return false;
+ }
+ 
++#if CONFIG_M17LINK_KISS
++// DM32-M17-Link receiver taps, recorded: only CRC-good, own-CAN, unencrypted packets may reach the host
++static unsigned tap_packets, tap_lsfs, tap_ends;
++static uint8_t tap_last[RADIO_M17_MSG_TEXT_MAX + 2];
++static uint16_t tap_last_len;
++bool m17link_tap_wanted(void) { return true; }
++void m17link_tap_lsf(const uint8_t lsf[30]) { (void)lsf; tap_lsfs++; }
++void m17link_tap_stream(uint8_t lich_cnt, const uint8_t chunk[5], uint16_t fn_raw, const uint8_t payload[16], int errs,
++			bool lich_bad) { (void)lich_cnt; (void)chunk; (void)fn_raw; (void)payload; (void)errs; (void)lich_bad; }
++void m17link_tap_end(void) { tap_ends++; }
++void m17link_tap_packet(const uint8_t lsf[30], const uint8_t *type_and_data, uint16_t len)
++{
++	uint16_t type = (uint16_t)((lsf[M17_LSF_TYPE_OFFSET] << 8) | lsf[M17_LSF_TYPE_OFFSET + 1]);
++
++	CHECK(m17_crc16(lsf, M17_LSF_BYTES) == 0);
++	CHECK(((type >> M17_TYPE_CAN_SHIFT) & 0x0F) == 5);
++	CHECK(((type >> M17_TYPE_ENC_SHIFT) & 0x03) == 0);
++	CHECK(len >= 1 && len <= sizeof tap_last);
++	memcpy(tap_last, type_and_data, len);
++	tap_last_len = len;
++	tap_packets++;
++}
++#endif
++
+ int main(void)
+ {
+ 	static const radio_m17_inbox_ops_t ops = { lock, unlock, clock_ms };
+@@ -192,6 +216,9 @@ int main(void)
+ 		CHECK(radio_m17_inbox_copy_at(0, &entry) && entry.message.text_octets == len);
+ 		CHECK(strlen(entry.message.text) == RADIO_M17_MSG_DISPLAY_MAX);
+ 		CHECK(entry.message.cut == (len > RADIO_M17_MSG_DISPLAY_MAX));
++#if CONFIG_M17LINK_KISS
++		CHECK(tap_last_len == len + 2 && tap_last[0] == 5 && tap_last[1] == 'a' && tap_last[len + 1] == 0);
++#endif
+ 	}
+ 	CHECK(!radio_m17_inbox_copy(first, &entry) && !radio_m17_inbox_copy(second, &entry));
+ 
+@@ -215,6 +242,11 @@ int main(void)
+ 	radio_m17_packet_stats(&stats);
+ 	CHECK(stats.crc_ok == 11 && stats.can_reject == 1 && stats.crc_fail == 1 && stats.fec_reject == 1);
+ 	CHECK(stats.fec_peak == 21);
++#if CONFIG_M17LINK_KISS
++	// every CRC-good packet but the CAN mismatch and the encrypted one; the broken CRC and the FEC reject never
++	printf("taps: %u packets, crc_ok %u, can_reject %u\n", tap_packets, (unsigned)stats.crc_ok, (unsigned)stats.can_reject);
++	CHECK(tap_packets == stats.crc_ok - stats.can_reject - 1);
++#endif
+ 	// The encrypted packet never reaches the consumer: the shared receiver discards it (M17 3.1.2)
+ 	CHECK(stats.unsupported_type == 1 && stats.bad_address == 1 && stats.malformed_text == 1);
+ 
+diff --git a/tests/host/m17MessageTxAdapterTest.c b/tests/host/m17MessageTxAdapterTest.c
+index e0eb60d9..d42463fa 100644
+--- a/tests/host/m17MessageTxAdapterTest.c
++++ b/tests/host/m17MessageTxAdapterTest.c
+@@ -278,6 +278,73 @@ static void send_and_check(uint64_t dst, uint16_t len)
+ 	CHECK(radio_m17_packet_tx_status() == RADIO_M17_PACKET_TX_DRAINED);
+ }
+ 
++#if CONFIG_M17LINK_KISS
++// The receiver taps (core/m17link) are not part of this test
++bool m17link_tap_wanted(void) { return false; }
++void m17link_tap_lsf(const uint8_t lsf[30]) { (void)lsf; }
++void m17link_tap_stream(uint8_t lich_cnt, const uint8_t chunk[5], uint16_t fn_raw, const uint8_t payload[16], int errs,
++			bool lich_bad) { (void)lich_cnt; (void)chunk; (void)fn_raw; (void)payload; (void)errs; (void)lich_bad; }
++void m17link_tap_end(void) {}
++void m17link_tap_packet(const uint8_t lsf[30], const uint8_t *type_and_data, uint16_t len) { (void)lsf; (void)type_and_data; (void)len; }
++
++// DM32-M17-Link: a host's binary packet (any type but SMS) through the same adapter, engine and framer
++static uint8_t blob[RADIO_M17_MSG_TEXT_MAX + 1];
++
++static void raw_send_and_check(uint64_t dst, uint8_t ptype, uint16_t len)
++{
++	unsigned packet_bytes = len + 3u;
++	unsigned frames = (packet_bytes + M17_PACKET_FRAME_BYTES - 1) / M17_PACKET_FRAME_BYTES;
++	uint8_t lsf[M17_LSF_BYTES];
++
++	for (unsigned i = 0; i < len; i++)
++		blob[i] = (uint8_t)(i * 7u + ptype);
++	CHECK(radio_m17_packet_tx_prepare_raw(dst, ptype, blob, len));
++	CHECK(!radio_m17_packet_tx_prepare_raw(dst, ptype, blob, len));	// one at a time
++	blob[0] ^= 0xFF;	// the engine owns a copy
++	prime();
++	keyed = true;
++	CHECK(radio_m17_air.tx_go());
++	radio_m17_air.tx_stop();
++	drain();
++	blob[0] ^= 0xFF;
++	CHECK(nsyms == (frames + 3) * M17_FRAME_SYMS);
++	const uint8_t *f = wire + FRAME_BYTES;
++	CHECK(m17_lsf_decode(f + 2, &work, lsf) == 0 && m17_crc16(lsf, sizeof lsf) == 0);
++	CHECK(addr(lsf) == dst && addr(lsf + M17_ADDR_BYTES) == M17_ADDR_AB1CD);
++	CHECK(((lsf[M17_LSF_TYPE_OFFSET] << 8) | lsf[M17_LSF_TYPE_OFFSET + 1]) == (base.can << M17_TYPE_CAN_SHIFT));
++	m17_packet_gather_init(&gathered);
++	for (unsigned i = 0; i < frames; i++) {
++		bool last;
++		uint8_t data[M17_PACKET_FRAME_BYTES], valid, number;
++
++		f += FRAME_BYTES;
++		CHECK(m17_packet_decode(f + 2, &work, data, &number, &last, &valid) == 0);
++		CHECK(m17_packet_gather_frame(&gathered, data, last, valid, number) == (last ? 1 : 0));
++	}
++	CHECK(gathered.len == packet_bytes && gathered.buf[0] == ptype);
++	CHECK(memcmp(gathered.buf + 1, blob, len) == 0);
++	CHECK(m17_crc16(gathered.buf, packet_bytes) == 0);
++	CHECK(radio_m17_packet_tx_status() == RADIO_M17_PACKET_TX_DRAINED);
++	keyed = false;
++	radio_m17_air.tx_clear();
++	restored();
++}
++
++static void raw_packets(void)
++{
++	raw_send_and_check(PRIVATE_DST, 0x07, 1);
++	raw_send_and_check(M17_ADDR_BROADCAST, 0x00, 100);
++	raw_send_and_check(PRIVATE_DST, 0x45, RADIO_M17_MSG_TEXT_MAX + 1);	// 825 bytes: all 33 frames
++	CHECK(!radio_m17_packet_tx_prepare_raw(PRIVATE_DST, 0x05, blob, 10));	// SMS keeps its own checked path
++	CHECK(!radio_m17_packet_tx_prepare_raw(PRIVATE_DST, 0x07, blob, 0));
++	CHECK(!radio_m17_packet_tx_prepare_raw(PRIVATE_DST, 0x07, blob, RADIO_M17_MSG_TEXT_MAX + 2));
++	CHECK(!radio_m17_packet_tx_prepare_raw(PRIVATE_DST, 0x07, NULL, 4));
++	CHECK(!radio_m17_packet_tx_prepare_raw(0, 0x07, blob, 4));
++	CHECK(!radio_m17_packet_tx_prepare_raw(M17_CP_ADDR_RESERVED, 0x07, blob, 4));
++	restored();
++}
++#endif
++
+ static void refused_or_cancelled(void)
+ {
+ 	unsigned n = begins;
+@@ -442,6 +509,9 @@ int main(void)
+ 	text[sizeof text - 1] = 0;
+ 	lock_and_routes();
+ 	send_and_check(M17_ADDR_BROADCAST, sizeof text);
++#if CONFIG_M17LINK_KISS
++	raw_packets();
++#endif
+ 	refused_or_cancelled();
+ 	failed_on_air();
+ 
+@@ -449,6 +519,9 @@ int main(void)
+ 	fit_flags = AIR_FIT_RX;
+ 	CHECK(radio_m17_begin(&base, 0));
+ 	CHECK(!radio_m17_packet_tx_prepare(PRIVATE_DST, text, sizeof text));
++#if CONFIG_M17LINK_KISS
++	CHECK(!radio_m17_packet_tx_prepare_raw(PRIVATE_DST, 0x07, text, 4));	// RX-only fit: no TX
++#endif
+ 	radio_m17_end();
+ 	CHECK(!radio_m17_rx_locked() && radio_m17_packet_tx_source() == 0);
+ 	CHECK(!radio_m17_packet_tx_prepare(PRIVATE_DST, text, sizeof text));
+diff --git a/tests/host/m17MessageTxRequestTest.c b/tests/host/m17MessageTxRequestTest.c
+index afb1ea23..0b3ce5e9 100644
+--- a/tests/host/m17MessageTxRequestTest.c
++++ b/tests/host/m17MessageTxRequestTest.c
+@@ -64,5 +64,30 @@ int main(void)
+ 	assert(!radio_m17_msg_tx_reserve_display(&s, 5, 1, ""));
+ 	assert(!radio_m17_msg_tx_reserve_display(&s, 5, 1, NULL));
+ 	puts("m17 message TX request: ok");
++#if CONFIG_M17LINK_KISS
++	{	// DM32-M17-Link binary requests share the single slot with SMS
++		static radio_m17_msg_tx_t r;
++		static uint8_t bin[RADIO_M17_MSG_TX_RAW_MAX + 1];
++		for (size_t i = 0; i < sizeof bin; i++)
++			bin[i] = (uint8_t)i;
++		assert(!radio_m17_msg_tx_reserve_raw(&r, 1, 1, 0x05, bin, 4));
++		assert(!radio_m17_msg_tx_reserve_raw(&r, 1, 1, 0x07, bin, 0));
++		assert(!radio_m17_msg_tx_reserve_raw(&r, 1, 1, 0x07, bin, sizeof bin));
++		assert(!radio_m17_msg_tx_reserve_raw(&r, 0, 1, 0x07, bin, 4));
++		assert(!radio_m17_msg_tx_reserve_raw(&r, 1, 0, 0x07, bin, 4));
++		uint64_t a = radio_m17_msg_tx_reserve_raw(&r, 9, 1, 0x07, bin, RADIO_M17_MSG_TX_RAW_MAX);
++		assert(a && !radio_m17_msg_tx_reserve(&r, 9, 1, "hi", 2) && !radio_m17_msg_tx_reserve_raw(&r, 9, 1, 7, bin, 1));
++		bin[0] = 0xEE;
++		const radio_m17_msg_tx_request_t *q = radio_m17_msg_tx_consume(&r, a);
++		assert(q && q->type == 0x07 && q->length == RADIO_M17_MSG_TX_RAW_MAX && (uint8_t)q->text[0] == 0);
++		assert(memcmp(q->text + 1, bin + 1, RADIO_M17_MSG_TX_RAW_MAX - 1) == 0);
++		assert(radio_m17_msg_tx_complete(&r, a, RADIO_M17_MSG_TX_SENT));
++		uint64_t b = radio_m17_msg_tx_reserve(&r, 9, 1, "hi", 2);
++		q = radio_m17_msg_tx_consume(&r, b);
++		assert(b && q->type == 0x05 && q->length == 2 && !strcmp(q->text, "hi"));
++		assert(radio_m17_msg_tx_complete(&r, b, RADIO_M17_MSG_TX_SENT));
++		printf("m17MessageTxRequestTest: binary requests OK\n");
++	}
++#endif
+ 	return 0;
+ }

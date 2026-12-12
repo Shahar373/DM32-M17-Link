@@ -1,0 +1,270 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 The DM32-M17-Link Authors
+// RadioFoundry binding of the M17Link host port (m17link_rf.h). The protocol, ring and TX rules are in m17link_port.c
+// and m17_tnc.c, shared with DM32-M17-Link's host tests; this file only connects them to RadioFoundry.
+#include "config.h"
+
+#if CONFIG_M17LINK_KISS
+
+#include <string.h>
+
+#include "FreeRTOS.h"
+#include "task.h"
+
+#include "m17link/m17link_rf.h"
+#include "m17link/m17link_port.h"
+#include "hostlink/hostlink.h"
+#include "hal_time.h"
+#include "radio/radio.h"
+#include "radio/radio_m17.h"
+#include "m17/m17.h"
+#if CONFIG_APRS
+#include "aprs/aprs_host.h"
+#endif
+
+#if !CONFIG_M17 || !CONFIG_HOSTLINK
+#error "CONFIG_M17LINK_KISS needs CONFIG_M17 and CONFIG_HOSTLINK"
+#endif
+
+#define POLL_MS 20u
+
+static m17l_port_t port;
+static radio_view_t view;		// the host link task's copy (too large for its stack)
+static volatile bool ui_disarm, ui_allow, ui_deny;
+static uint8_t personality;
+static uint32_t last_poll;
+static uint32_t cached_generation;
+
+static void lock(void *ctx)
+{
+	(void)ctx;
+	taskENTER_CRITICAL();
+}
+
+static void unlock(void *ctx)
+{
+	(void)ctx;
+	taskEXIT_CRITICAL();
+}
+
+static uint32_t now_ms(void *ctx)
+{
+	(void)ctx;
+	return hal_millis();
+}
+
+static uint64_t addr48(const uint8_t a[M17_ADDR_BYTES])
+{
+	uint64_t v = 0;
+
+	for (unsigned i = 0; i < M17_ADDR_BYTES; i++)
+		v = (v << 8) | a[i];
+	return v;
+}
+
+// The radio's M17 station: callsign only on an M17 channel (elsewhere the host cannot arm), its CAN, and the selection
+// generation, which the radio core bumps on every channel, zone and codeplug change
+static void station(void *ctx, uint64_t *own, uint8_t *can, uint32_t *generation)
+{
+	radio_m17_settings_t s;
+	uint8_t a[M17_ADDR_BYTES];
+
+	(void)ctx;
+	radio_get_view(&view);
+	radio_m17_settings(&s);
+	*own = 0;
+	if (view.ch.mode == RADIO_MODE_M17 && s.callsign[0] != '\0' && m17_addr_encode_station(s.callsign, a))
+		*own = addr48(a);
+	*can = view.m17.can;
+	*generation = view.m17_selected.generation;
+	cached_generation = view.m17_selected.generation;
+}
+
+static bool submit_packet(void *ctx, uint64_t dst, uint8_t type, const uint8_t *data, size_t len)
+{
+	(void)ctx;
+#if CONFIG_M17_PACKET && !CONFIG_M17LINK_RX_ONLY
+	if (cached_generation == 0)
+		return false;
+	if (type == 0x05) {	// SMS: the radio's own text path (UTF-8 checks, sent history); text ends in one NUL
+		if (len < 2 || data[len - 1] != 0)
+			return false;
+		return radio_req_m17_msg_send(cached_generation, dst, (const char *)data, len - 1) != 0;
+	}
+	return radio_req_m17_packet_send(cached_generation, dst, type, data, len) != 0;
+#else
+	(void)dst; (void)type; (void)data; (void)len;
+	return false;
+#endif
+}
+
+static uint32_t capabilities(void)
+{
+	uint32_t c = M17L_CAP_RX_STREAM;
+
+#if CONFIG_M17_PACKET
+	c |= M17L_CAP_RX_PACKET;
+#if !CONFIG_M17LINK_RX_ONLY
+	c |= M17L_CAP_TX_PACKET;
+#endif
+#endif
+#if CONFIG_M17_VOICE
+	c |= M17L_CAP_VOICE_3200;
+#endif
+	return c;
+}
+
+// ---- receiver taps --------------------------------------------------------------------------------------------------
+bool m17link_tap_wanted(void)
+{
+	return personality == M17LINK_PERSONALITY_M17 && m17l_port_session(&port);
+}
+
+void m17link_tap_lsf(const uint8_t lsf[30])
+{
+	if (m17link_tap_wanted())
+		m17l_port_rx_lsf(&port, lsf);
+}
+
+void m17link_tap_stream(uint8_t lich_cnt, const uint8_t chunk[5], uint16_t fn_raw, const uint8_t payload[16], int errs,
+			bool lich_bad)
+{
+	if (m17link_tap_wanted())
+		m17l_port_rx_stream(&port, lich_cnt, chunk, fn_raw, payload, errs, lich_bad);
+}
+
+void m17link_tap_packet(const uint8_t lsf[30], const uint8_t *type_and_data, uint16_t len)
+{
+	if (m17link_tap_wanted())
+		m17l_port_rx_packet(&port, lsf, type_and_data, len);
+}
+
+void m17link_tap_end(void)
+{
+	if (m17link_tap_wanted())
+		m17l_port_rx_end(&port);
+}
+
+// ---- host link task -------------------------------------------------------------------------------------------------
+static void poll(void)
+{
+	uint32_t t = hal_millis();
+
+	if (ui_disarm) {
+		ui_disarm = false;
+		m17l_port_disarm(&port);
+	}
+	if (ui_deny) {
+		ui_deny = false;
+		m17l_port_confirm(&port, false);
+	}
+	if (ui_allow) {
+		ui_allow = false;
+		m17l_port_confirm(&port, true);
+	}
+	if ((uint32_t)(t - last_poll) < POLL_MS)
+		return;
+	last_poll = t;
+	m17l_port_poll(&port);
+}
+
+static bool tnc_claims(uint8_t b)
+{
+	return b == 0xC0;
+}
+
+static void tnc_feed(const uint8_t *buf, size_t len, uint32_t now)
+{
+	(void)now;
+	poll();
+	m17l_port_feed(&port, buf, len);
+}
+
+static bool tnc_in_frame(void)
+{
+	return m17l_port_in_frame(&port);
+}
+
+static size_t tnc_output(uint8_t *buf, size_t max)
+{
+	poll();
+	return m17l_port_output(&port, buf, max);
+}
+
+static const hostlink_tnc_t tnc = {
+	.claims = tnc_claims,
+	.feed = tnc_feed,
+	.in_frame = tnc_in_frame,
+	.output = tnc_output,
+};
+
+void m17link_host_start(void)
+{
+	static const m17l_ops_t ops = {
+		.lock = lock, .unlock = unlock, .now_ms = now_ms, .submit_packet = submit_packet, .station = station,
+	};
+	m17_tnc_config_t cfg = {
+		.own_src = 0, .can = 0, .capabilities = capabilities(), .max_tx_seconds = 10,
+		.firmware = "RadioFoundry+M17Link",
+#if CONFIG_M17LINK_RX_ONLY
+		.profile = "lab-rx-only",
+#else
+		.profile = "m17link",
+#endif
+	};
+
+	m17l_port_init(&port, &ops, &cfg);
+	personality = M17LINK_PERSONALITY_M17;
+	hostlink_set_tnc(&tnc);
+}
+
+// ---- UI -------------------------------------------------------------------------------------------------------------
+void m17link_host_status(m17link_host_status_t *out)
+{
+	memset(out, 0, sizeof *out);
+	out->personality = personality;
+	out->session = m17l_port_session(&port);
+	out->armed = m17l_port_armed(&port);
+	out->confirm_pending = m17l_port_confirm_pending(&port);
+	out->tx_capable = (capabilities() & M17L_CAP_TX_PACKET) != 0;
+	out->rx_frames = port.c.rx_stream + port.c.rx_lsf;
+	out->rx_packets = port.c.rx_packets;
+	out->ring_drops = port.c.ring_drops;
+	out->untrusted_drops = port.c.untrusted_drops;
+	out->tx_submitted = port.c.tx_submitted;
+	out->tx_refused = port.c.tx_refused_radio + port.c.tx_rejected_lsf + port.tnc.c.tx_refused;
+}
+
+void m17link_host_confirm(bool allow)
+{
+	if (allow)
+		ui_allow = true;
+	else
+		ui_deny = true;
+}
+
+void m17link_host_disarm(void)
+{
+	ui_disarm = true;
+}
+
+bool m17link_host_select(m17link_personality_t p)
+{
+	if (p == M17LINK_PERSONALITY_M17) {
+		ui_disarm = true;
+		personality = M17LINK_PERSONALITY_M17;
+		hostlink_set_tnc(&tnc);
+		return true;
+	}
+#if CONFIG_APRS
+	if (p == M17LINK_PERSONALITY_APRS) {
+		ui_disarm = true;
+		personality = M17LINK_PERSONALITY_APRS;
+		aprs_host_start();	// registers the APRS KISS TNC in our place
+		return true;
+	}
+#endif
+	return false;
+}
+
+#endif	// CONFIG_M17LINK_KISS
