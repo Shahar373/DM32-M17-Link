@@ -39,7 +39,7 @@ jobs:
       - name: Integration tests (synthetic signals, simulated TNC, offscreen Qt)
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m pytest -q tests/integration
+        run: python -m pytest -q tests/integration tests/sdk
       - name: M17 conformance suite (m17-conformance, pinned submodule)
         run: tests/conformance/run.sh build/conformance.json
       - name: KISS self-test against the simulated TNC
