@@ -158,6 +158,39 @@ index 7b741a70..37ee1cd7 100644
  		if (!rx->hooks || !rx->hooks->rx_voice || !m17_rx_can_passes(rx))
  			return;
  		if (m17_stream_decode(payload_of(f), &rx->work, &lich, chunk, &fn, pl, &lich_errs) >= 0)
+diff --git a/core/m17/m17_engine.c b/core/m17/m17_engine.c
+index 986dfc9d..f70de793 100644
+--- a/core/m17/m17_engine.c
++++ b/core/m17/m17_engine.c
+@@ -87,7 +87,13 @@ static void build_lsf(m17_engine_t *e)
+ 
+ 	// Encryption, META subtype and signature bits are zero in both modes.
+ 	if (e->cfg.tx_kind == M17_TX_VOICE)
++#if CONFIG_M17LINK_KISS
++		type |= M17_TYPE_STREAM | (e->cfg.stream_data != 0 ?
++					   (uint16_t)((e->cfg.stream_data << M17_TYPE_DATA_SHIFT) & M17_TYPE_DATA_MASK) :
++					   M17_TYPE_VOICE);
++#else
+ 		type |= M17_TYPE_STREAM | M17_TYPE_VOICE;
++#endif
+ 
+ 	memset(e->lsf, 0, sizeof e->lsf);
+ 	put_addr(e->lsf, e->cfg.dst);
+diff --git a/core/m17/m17_engine.h b/core/m17/m17_engine.h
+index 7e4dff70..e8089da1 100644
+--- a/core/m17/m17_engine.h
++++ b/core/m17/m17_engine.h
+@@ -57,6 +57,10 @@ typedef struct {
+ 	uint8_t tx_kind;		// M17_TX_VOICE, M17_TX_PACKET, M17_TX_BERT
+ 	bool tx_inhibit;
+ 	const uint8_t *silence;		// one codec frame, 8 bytes; NULL sends zeros
++#if CONFIG_M17LINK_KISS
++	// DM32-M17-Link host stream: the LSF's data type (1 data, 2 voice, 3 voice+data); 0 is the radio's own voice
++	uint8_t stream_data;
++#endif
+ } m17_engine_cfg_t;
+ 
+ typedef enum {
 diff --git a/core/m17/m17_rx.c b/core/m17/m17_rx.c
 index 4bb0b46b..cd7e63b8 100644
 --- a/core/m17/m17_rx.c
@@ -202,10 +235,10 @@ index 4bb0b46b..cd7e63b8 100644
  		call_start(rx);
  	else
 diff --git a/core/radio/radio.h b/core/radio/radio.h
-index f88d4fda..6366064a 100644
+index f88d4fda..7aebaf60 100644
 --- a/core/radio/radio.h
 +++ b/core/radio/radio.h
-@@ -763,6 +763,11 @@ bool radio_req_m17_vfo_can(uint32_t generation, bool squelch, uint8_t value);
+@@ -763,6 +763,14 @@ bool radio_req_m17_vfo_can(uint32_t generation, bool squelch, uint8_t value);
  uint64_t radio_req_m17_msg_send(uint32_t generation, uint64_t destination, const char *text, size_t length);
  // text is handset display encoding. The UTF-8 copy uses the request slot, not a second buffer.
  uint64_t radio_req_m17_msg_send_display(uint32_t generation, uint64_t destination, const char *text);
@@ -213,15 +246,18 @@ index f88d4fda..6366064a 100644
 +// A binary packet from the host (DM32-M17-Link M17 KISS): the same slot, CSMA and transmit checks as a message
 +uint64_t radio_req_m17_packet_send(uint32_t generation, uint64_t destination, uint8_t type, const uint8_t *data,
 +				   size_t length);
++// A stream from the host: the same slot and checks, without CSMA (a stream keys like PTT) but refused on a busy
++// channel; the frames come through radio_m17_host_stream_push (radio_m17.h). data_type 1 data, 2 voice, 3 voice+data
++uint64_t radio_req_m17_stream_send(uint32_t generation, uint64_t destination, uint8_t data_type);
 +#endif
  // Copies the latest terminal result; false until a request has completed.
  bool radio_get_m17_msg_tx_result(radio_m17_msg_tx_result_t *out);
  #endif
 diff --git a/core/radio/radio_m17.c b/core/radio/radio_m17.c
-index 6cdfaa47..7f8c2c05 100644
+index 6cdfaa47..d29d9627 100644
 --- a/core/radio/radio_m17.c
 +++ b/core/radio/radio_m17.c
-@@ -478,6 +478,31 @@ bool radio_m17_packet_tx_prepare(uint64_t dst, const uint8_t *data, uint16_t len
+@@ -478,6 +478,165 @@ bool radio_m17_packet_tx_prepare(uint64_t dst, const uint8_t *data, uint16_t len
  	return true;
  }
  
@@ -250,39 +286,286 @@ index 6cdfaa47..7f8c2c05 100644
 +}
 +#endif
 +
++#if CONFIG_M17LINK_KISS
++// ---- DM32-M17-Link host stream (radio_m17.h): stream frames from the host link task, read by the engine in the
++// provider task. One producer, one consumer: the producer owns hs_head, the consumer hs_tail ----
++static uint8_t hs_ring[RADIO_M17_HOST_STREAM_FRAMES][16];
++static volatile uint8_t hs_head, hs_tail;
++static volatile bool hs_open, hs_eos, hs_cancel, hs_on_air;
++static volatile uint32_t hs_underruns;
++static m17_engine_hooks_t hs_saved;	// the session's own tx_voice / tx_voice_more while a host stream runs
++
++static uint8_t hs_count(void)
++{
++	return (uint8_t)(hs_head - hs_tail);
++}
++
++// The engine's stop marks the next frame it builds as the last unless tx_voice_more says otherwise, and it drains at
++// most M17_TX_DRAIN_FRAMES after a stop: so stop only when the end frame is the one still queued
++static void hs_stop_if_last(void)
++{
++	if (hs_on_air && hs_eos && hs_count() <= 1u && blk != NULL)
++		m17_engine_tx_stop(&blk->tx);
++}
++
++void radio_m17_host_stream_open(void)
++{
++	hs_tail = hs_head;
++	hs_eos = hs_cancel = false;
++	hs_open = true;
++}
++
++bool radio_m17_host_stream_push(const uint8_t payload[16], bool eos)
++{
++	uint8_t h = hs_head;
++
++	if (!hs_open || hs_eos || hs_cancel || (uint8_t)(h - hs_tail) >= RADIO_M17_HOST_STREAM_FRAMES)
++		return false;
++	memcpy(hs_ring[h % RADIO_M17_HOST_STREAM_FRAMES], payload, 16);
++	__atomic_store_n(&hs_head, (uint8_t)(h + 1u), __ATOMIC_RELEASE);
++	if (eos) {
++		hs_eos = true;
++		hs_stop_if_last();
++	}
++	return true;
++}
++
++void radio_m17_host_stream_cancel(void)
++{
++	hs_cancel = true;
++	hs_open = false;
++	if (hs_on_air && blk != NULL)
++		m17_engine_tx_stop(&blk->tx);	// tx_voice_more is false from now on: one more frame, then the end
++}
++
++bool radio_m17_host_stream_ready(void)
++{
++	return hs_open && !hs_cancel && (hs_count() >= 2u || hs_eos);
++}
++
++bool radio_m17_host_stream_ended_well(void)
++{
++	return hs_eos && !hs_cancel && hs_count() == 0;
++}
++
++uint32_t radio_m17_host_stream_underruns(void)
++{
++	return hs_underruns;
++}
++
++// Provider task. An empty ring sends zeros, never the codec's silence: the payload is the host's data
++static bool hs_tx_voice(uint8_t c2[2][8], void *ctx)
++{
++	uint8_t t = hs_tail;
++
++	(void)ctx;
++	if (hs_cancel || (uint8_t)(__atomic_load_n(&hs_head, __ATOMIC_ACQUIRE) - t) == 0) {
++		if (!hs_cancel && !hs_eos)
++			hs_underruns++;
++		memset(c2, 0, 16);
++		return true;
++	}
++	memcpy(c2, hs_ring[t % RADIO_M17_HOST_STREAM_FRAMES], 16);
++	hs_tail = (uint8_t)(t + 1u);
++	hs_stop_if_last();
++	return true;
++}
++
++// After the engine's stop: another frame follows the next one only while more than the end frame is queued
++static bool hs_tx_voice_more(void *ctx)
++{
++	(void)ctx;
++	return !hs_cancel && hs_count() > 1u;
++}
++
++static void hs_restore(m17_block_t *b)
++{
++	if (!hs_on_air)
++		return;
++	b->tx.hooks.tx_voice = hs_saved.tx_voice;
++	b->tx.hooks.tx_voice_more = hs_saved.tx_voice_more;
++	b->tx.cfg.stream_data = 0;
++	b->tx.cfg.dst = applied.dst;
++	hs_on_air = false;
++	hs_open = false;
++}
++
++bool radio_m17_stream_tx_prepare(uint64_t dst, uint8_t data_type)
++{
++	m17_block_t *b = blk;
++
++	if (b == NULL || !air_session_is_open(&b->session) || !(b->session.fit & AIR_FIT_TX) ||
++	    air_session_tx_state(&b->session) != AIR_TX_IDLE || b->tx.cfg.tx_kind != M17_TX_VOICE ||
++	    radio_m17_packet_tx_source() == 0 || dst == 0 ||
++	    (dst >= M17_CP_ADDR_RESERVED && dst != M17_ADDR_BROADCAST) ||
++	    data_type < 1u || data_type > 3u || !radio_m17_host_stream_ready() || hs_on_air)
++		return false;
++	hs_saved = b->tx.hooks;
++	b->tx.hooks.tx_voice = hs_tx_voice;
++	b->tx.hooks.tx_voice_more = hs_tx_voice_more;
++	b->tx.cfg.stream_data = data_type;
++	b->tx.cfg.dst = dst;
++	hs_on_air = true;
++	if (!m17_engine_tx_start(&b->tx, 0, NULL, 0)) {
++		hs_restore(b);
++		return false;
++	}
++	hs_stop_if_last();
++	return true;
++}
++
++bool radio_m17_host_stream_active(void)
++{
++	return hs_on_air;
++}
++#endif
++
  radio_m17_packet_tx_status_t radio_m17_packet_tx_status(void)
  {
  	m17_block_t *b = blk;
+@@ -772,6 +931,10 @@ void radio_m17_end(void)
+ 	}
+ #endif
+ 	air_session_close(&b->session);
++#if CONFIG_M17LINK_KISS
++	hs_restore(b);
++	hs_open = false;
++#endif
+ #if CONFIG_M17_VOICE
+ 	// The provider is closed, so no hook runs. Stop the stream before the pointers go
+ 	m17VoiceEnd();
+@@ -1105,6 +1268,14 @@ static bool m17_tx_prepare(void)
+ 		m17_tx_abort();
+ 		return false;
+ 	}
++#endif
++#if CONFIG_M17LINK_KISS
++	if (hs_on_air) {	// radio_m17_stream_tx_prepare started the engine; the vocoder stays out of it
++		if (callsign_ok() && air_session_tx_prime(&b->session))
++			return true;
++		m17_tx_abort();
++		return false;
++	}
+ #endif
+ 	if (b->tx.cfg.tx_kind != M17_TX_BERT && !callsign_ok()) {
+ 		prepare_deny = M17_PREPARE_DENY_CALL;
+@@ -1150,6 +1321,14 @@ static bool m17_tx_go(void)
+ 		return false;
+ 	}
+ #endif
++#if CONFIG_M17LINK_KISS
++	if (hs_on_air) {
++		if (blk != NULL && air_session_tx_go(&blk->session))
++			return true;
++		radio_m17_host_stream_cancel();
++		return false;
++	}
++#endif
+ #if CONFIG_M17_STATIC_CODEC
+ 	m17VoiceTxKeyed();	// the board keyed before this call: its mic route is set (m17Voice.h)
+ #endif
+@@ -1167,6 +1346,12 @@ static void m17_tx_stop(void)
+ 	if (blk != NULL && blk->tx.cfg.tx_kind == M17_TX_PACKET)
+ 		return;	// a PTT release must not truncate a packet
+ #endif
++#if CONFIG_M17LINK_KISS
++	if (hs_on_air) {
++		radio_m17_host_stream_cancel();
++		return;
++	}
++#endif
+ #if CONFIG_M17_STATIC_CODEC
+ 	// Before the engine's stop: the speech already captured goes out ahead of the end (m17Voice.h). The voice path
+ 	// stops at the transmission's end (m17_tx_clear)
+@@ -1188,6 +1373,29 @@ static void m17_tx_abort(void)
+ 		}
+ 		packet_tx_fail_active(blk);
+ 	}
++#endif
++#if CONFIG_M17LINK_KISS
++	if (hs_on_air) {
++		radio_m17_host_stream_cancel();
++		if (air_session_tx_state(&blk->session) <= AIR_TX_PRIMING) {
++			// Never keyed: like an unstarted packet, the provider drops the queued chunks and there is no DONE event
++			if (air_session_tx_state(&blk->session) != AIR_TX_IDLE) {
++				blk->session.air->tx_abort();
++				blk->session.tx = AIR_TX_DONE;
++			}
++			hs_restore(blk);
++			return;
++		}
++		// On air: a deferred SPACE event may precede the abort's DONE, so stop refills before the flush (as for a
++		// packet). The DONE ends it; tx_clear restores the session
++		inbox_lock();
++		if (air_session_tx_state(&blk->session) == AIR_TX_ON)
++			blk->session.tx = AIR_TX_ENDING;
++		inbox_unlock();
++		m17_engine_tx_stop(&blk->tx);
++		air_session_tx_abort(&blk->session);
++		return;
++	}
+ #endif
+ 	m17_engine_tx_stop(&blk->tx);
+ #if CONFIG_M17_STATIC_CODEC
+@@ -1204,6 +1412,9 @@ static uint8_t m17_tx_state(void)
+ static void m17_tx_clear(void)
+ {
+ 	if (blk != NULL) {
++#if CONFIG_M17LINK_KISS
++		hs_restore(blk);
++#endif
+ #if CONFIG_M17_STATIC_CODEC
+ 		if (blk->tx.cfg.tx_kind == M17_TX_VOICE && air_session_tx_state(&blk->session) == AIR_TX_DONE)
+ 			m17VoiceTxStop();
 diff --git a/core/radio/radio_m17.h b/core/radio/radio_m17.h
-index b53ad312..c1b55c74 100644
+index b53ad312..3cef6819 100644
 --- a/core/radio/radio_m17.h
 +++ b/core/radio/radio_m17.h
-@@ -161,6 +161,10 @@ bool radio_m17_packet_tx_prepare(uint64_t dst, const uint8_t *data, uint16_t len
+@@ -161,6 +161,28 @@ bool radio_m17_packet_tx_prepare(uint64_t dst, const uint8_t *data, uint16_t len
  // Last armed packet's status, retained across clear and teardown until the next arm or init.
  // The radio owner must drop carrier before reporting DRAINED as sent.
  radio_m17_packet_tx_status_t radio_m17_packet_tx_status(void);
 +#if CONFIG_M17LINK_KISS
 +// The same, for a binary packet from the host (DM32-M17-Link): type is not 0x05, data 1..822 bytes
 +bool radio_m17_packet_tx_prepare_raw(uint64_t dst, uint8_t type, const uint8_t *data, uint16_t len);
++
++// A stream from the host (DM32-M17-Link M17 KISS port 2): the host link task opens it and pushes 16-byte payloads,
++// the engine reads them in the provider task. Nothing goes on air until the radio core keys through its own
++// checks (radio_sm: the message slot's route, guard, TX gate, TOT and the stream time limit)
++#define RADIO_M17_HOST_STREAM_FRAMES	8u	// 320 ms of frames ahead of the modem
++void radio_m17_host_stream_open(void);
++// False: not open, ended, cancelled or full (the host sends too fast)
++bool radio_m17_host_stream_push(const uint8_t payload[16], bool eos);
++// Host gone, aborted or underrun: the transmission ends after at most one more frame
++void radio_m17_host_stream_cancel(void);
++// Two frames queued, or the whole short stream: the radio core may key
++bool radio_m17_host_stream_ready(void);
++bool radio_m17_host_stream_ended_well(void);
++bool radio_m17_host_stream_active(void);
++uint32_t radio_m17_host_stream_underruns(void);
++// Radio task: arm the idle voice session for the queued host stream; LSF type = stream, data_type (1 data, 2 voice,
++// 3 voice+data). On success use the normal air prepare/go path
++bool radio_m17_stream_tx_prepare(uint64_t dst, uint8_t data_type);
 +#endif
  
  typedef struct {
  	radio_m17_msg_summary_t summary;
 diff --git a/core/radio/radio_m17_msg_tx.c b/core/radio/radio_m17_msg_tx.c
-index 34cd4717..3a9d9b54 100644
+index 34cd4717..75e8837a 100644
 --- a/core/radio/radio_m17_msg_tx.c
 +++ b/core/radio/radio_m17_msg_tx.c
-@@ -41,6 +41,9 @@ static uint64_t reserve_commit(radio_m17_msg_tx_t *s, uint32_t generation,
+@@ -41,6 +41,10 @@ static uint64_t reserve_commit(radio_m17_msg_tx_t *s, uint32_t generation,
  	s->request.generation = generation;
  	s->request.length = (uint16_t)length;
  	s->request.text[length] = '\0';
 +#if CONFIG_M17LINK_KISS
 +	s->request.type = 0x05;
++	s->request.stream_data = 0;
 +#endif
  	s->state = PENDING;
  	return s->request.serial;
  }
-@@ -68,6 +71,23 @@ uint64_t radio_m17_msg_tx_reserve_display(radio_m17_msg_tx_t *s, uint32_t genera
+@@ -68,6 +72,38 @@ uint64_t radio_m17_msg_tx_reserve_display(radio_m17_msg_tx_t *s, uint32_t genera
  	return reserve_commit(s, generation, destination, n);
  }
  
@@ -301,21 +584,37 @@ index 34cd4717..3a9d9b54 100644
 +		s->request.type = type;
 +	return serial;
 +}
++
++uint64_t radio_m17_msg_tx_reserve_stream(radio_m17_msg_tx_t *s, uint32_t generation,
++		uint64_t destination, uint8_t data_type)
++{
++	uint64_t serial;
++
++	if (data_type < 1 || data_type > 3 || !reserve_slot(s, generation, destination))
++		return 0;
++	serial = reserve_commit(s, generation, destination, 0);
++	if (serial) {
++		s->request.type = 0;
++		s->request.stream_data = data_type;
++	}
++	return serial;
++}
 +#endif
 +
  bool radio_m17_msg_tx_rollback(radio_m17_msg_tx_t *s, uint64_t serial)
  {
  	if (!s || !serial || s->state != PENDING || s->request.serial != serial)
 diff --git a/core/radio/radio_m17_msg_tx.h b/core/radio/radio_m17_msg_tx.h
-index d6bf49a3..ff6a1658 100644
+index d6bf49a3..c68a69d0 100644
 --- a/core/radio/radio_m17_msg_tx.h
 +++ b/core/radio/radio_m17_msg_tx.h
-@@ -18,7 +18,12 @@ typedef struct {
+@@ -18,7 +18,13 @@ typedef struct {
  	uint64_t destination;
  	uint32_t generation;
  	uint16_t length;
 +#if CONFIG_M17LINK_KISS
 +	uint8_t type;			// M17 packet type specifier: 0x05 SMS (text below), else binary data (DM32-M17-Link)
++	uint8_t stream_data;		// non-zero: a host stream of this LSF data type (1..3), no payload here
 +	char text[RADIO_M17_MSG_TX_TEXT_MAX + 2];	// binary: up to 822 bytes, the type byte comes on top
 +#else
  	char text[RADIO_M17_MSG_TX_TEXT_MAX + 1];
@@ -323,7 +622,7 @@ index d6bf49a3..ff6a1658 100644
  } radio_m17_msg_tx_request_t;
  
  typedef enum {
-@@ -60,6 +65,12 @@ uint64_t radio_m17_msg_tx_reserve(radio_m17_msg_tx_t *store, uint32_t generation
+@@ -60,6 +66,15 @@ uint64_t radio_m17_msg_tx_reserve(radio_m17_msg_tx_t *store, uint32_t generation
  // Same slot, but text is handset display encoding (ASCII and ISO-8859-1). Converted in place.
  uint64_t radio_m17_msg_tx_reserve_display(radio_m17_msg_tx_t *store, uint32_t generation,
  		uint64_t destination, const char *text);
@@ -332,20 +631,99 @@ index d6bf49a3..ff6a1658 100644
 +#define RADIO_M17_MSG_TX_RAW_MAX (RADIO_M17_MSG_TX_TEXT_MAX + 1)
 +uint64_t radio_m17_msg_tx_reserve_raw(radio_m17_msg_tx_t *store, uint32_t generation,
 +		uint64_t destination, uint8_t type, const uint8_t *data, size_t length);
++// Same slot, a host stream (radio_m17_host_stream_*): data_type 1 data, 2 voice, 3 voice+data
++uint64_t radio_m17_msg_tx_reserve_stream(radio_m17_msg_tx_t *store, uint32_t generation,
++		uint64_t destination, uint8_t data_type);
 +#endif
  bool radio_m17_msg_tx_rollback(radio_m17_msg_tx_t *store, uint64_t serial);
  // Pointer remains valid until completion. Owner must copy payload before completing.
  const radio_m17_msg_tx_request_t *radio_m17_msg_tx_consume(radio_m17_msg_tx_t *store, uint64_t serial);
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index fc15ec1e..bb1b79cb 100644
+index fc15ec1e..15dd5b9d 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
-@@ -7523,8 +7523,17 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
+@@ -118,6 +118,12 @@ enum { M17_MSG_IDLE, M17_MSG_WAIT, M17_MSG_READY, M17_MSG_SENDING };
+ #define M17_MSG_SAMPLE_GAP_MS	(3u * RADIO_POLL_MS)
+ // A maximum packet takes under 1.5 s on air. Allow provider lead, tail and scheduling before closing a stalled session.
+ #define M17_MSG_MAX_TX_MS	2500u
++#if CONFIG_M17LINK_KISS
++// A host stream (DM32-M17-Link): its frames must be queued this soon after the request, and it may not run longer
++// than the host link's 10 s limit plus the key-up and the end marker
++#define M17_HOST_STREAM_FILL_MS	400u
++#define M17_HOST_STREAM_MAX_MS	10500u
++#endif
+ #define M17_MSG_RX_SETTLE_MS	RADIO_SAVE_SETTLE_MS
+ 
+ static void m17_msg_finish(radio_sm_t *sm, uint8_t reason)
+@@ -128,6 +134,10 @@ static void m17_msg_finish(radio_sm_t *sm, uint8_t reason)
+ 	sm->m17_msg.phase = M17_MSG_IDLE;
+ 	sm->m17_msg.request = NULL;
+ 	sm->m17_msg.complete = NULL;
++#if CONFIG_M17LINK_KISS
++	if (request->stream_data != 0)
++		radio_m17_host_stream_cancel();	// nothing more is taken from the host for this request
++#endif
+ 	complete(request->serial, reason);
+ }
+ #endif
+@@ -7429,6 +7439,10 @@ void __attribute__((noinline)) radio_sm_m17_msg_accept(radio_sm_t *sm, const rad
+ 		sm->m17_msg.sampled = false;
+ 		sm->m17_msg.reason = 0;
+ 		sm->m17_msg.phase = M17_MSG_WAIT;
++#if CONFIG_M17LINK_KISS
++		if (request->stream_data != 0)
++			sm->m17_msg.phase = M17_MSG_READY;	// no CSMA: a stream keys like PTT (busy is checked at key-up)
++#endif
+ 		m17_csma_init(&sm->m17_msg.csma);
+ 		return;
+ 	}
+@@ -7458,6 +7472,10 @@ static void __attribute__((noinline)) m17_msg_sample(radio_sm_t *sm, const radio
+ 	uint32_t age = now_ms - sm->m17_msg.start_ms;
+ 	if (age >= M17_MSG_WAIT_MS)
+ 		return;		// tick also enforces this when status polling exits early
++#if CONFIG_M17LINK_KISS
++	if (sm->m17_msg.request != NULL && sm->m17_msg.request->stream_data != 0)
++		return;		// a host stream does not wait for a CSMA slot
++#endif
+ 
+ 	if (sm->m17_msg.phase == M17_MSG_READY ||
+ 	    (sm->m17_msg.sampled && now_ms - sm->m17_msg.sample_ms > M17_MSG_SAMPLE_GAP_MS)) {
+@@ -7507,6 +7525,15 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
+ 	else if (sending && now_ms - sm->tx_start_ms >= M17_MSG_MAX_TX_MS &&
+ 		 radio_m17_packet_tx_status() == RADIO_M17_PACKET_TX_PENDING)
+ 		reason = RADIO_M17_MSG_TX_FAILED;
++#if CONFIG_M17LINK_KISS
++	else if (request->stream_data != 0 && sending && now_ms - sm->tx_start_ms >= M17_HOST_STREAM_MAX_MS)
++		reason = RADIO_M17_MSG_TX_TIMEOUT;
++	else if (request->stream_data != 0 && !sending && radio_m17_rx_locked())
++		reason = RADIO_M17_MSG_TX_BUSY;
++	else if (request->stream_data != 0 && !sending && !radio_m17_host_stream_ready() &&
++		 now_ms - sm->m17_msg.start_ms >= M17_HOST_STREAM_FILL_MS)
++		reason = RADIO_M17_MSG_TX_FAILED;	// the host did not send its first frames in time
++#endif
+ 
+ 	if (reason != 0) {
+ 		if (sending)
+@@ -7518,13 +7545,31 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
+ 
+ 	if (sm->m17_msg.phase != M17_MSG_READY)
+ 		return;
++#if CONFIG_M17LINK_KISS
++	if (request->stream_data != 0 && !radio_m17_host_stream_ready())
++		return;		// waiting for the host's first frames (bounded above)
++	if (request->stream_data == 0 &&
++	    (now_ms - sm->m17_msg.sample_ms >= RADIO_POLL_MS || radio_m17_rx_locked())) {
++#else
+ 	if (now_ms - sm->m17_msg.sample_ms >= RADIO_POLL_MS || radio_m17_rx_locked()) {
++#endif
+ 		sm->m17_msg.phase = M17_MSG_WAIT;
  		m17_csma_init(&sm->m17_msg.csma);
  		return;
  	}
 +#if CONFIG_M17LINK_KISS
-+	bool prepared = request->type == 0x05 ?
++	bool prepared = request->stream_data != 0 ?
++		radio_m17_stream_tx_prepare(request->destination, request->stream_data) :
++		request->type == 0x05 ?
 +		radio_m17_packet_tx_prepare(request->destination, (const uint8_t *)request->text,
 +					    (uint16_t)(request->length + 1u)) :
 +		radio_m17_packet_tx_prepare_raw(request->destination, request->type, (const uint8_t *)request->text,
@@ -358,11 +736,24 @@ index fc15ec1e..bb1b79cb 100644
  		m17_msg_finish(sm, RADIO_M17_MSG_TX_REFUSED);
  		return;
  	}
+@@ -7691,6 +7736,12 @@ static void air_tick(radio_sm_t *sm, uint32_t now_ms)
+ 			if (reason == 0)
+ 				reason = keyed && radio_m17_packet_tx_status() == RADIO_M17_PACKET_TX_DRAINED ?
+ 					 RADIO_M17_MSG_TX_SENT : RADIO_M17_MSG_TX_FAILED;
++#if CONFIG_M17LINK_KISS
++			if (sm->m17_msg.request != NULL && sm->m17_msg.request->stream_data != 0 &&
++			    sm->m17_msg.reason == 0)
++				reason = keyed && !failed && radio_m17_host_stream_ended_well() ?
++					 RADIO_M17_MSG_TX_SENT : RADIO_M17_MSG_TX_FAILED;
++#endif
+ 			m17_msg_finish(sm, reason);
+ 			if (sm->view.state == RS_TX_DENIED)
+ 				fm_tx_end(sm, true, now_ms);
 diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
-index 3b3e43f3..014bee98 100644
+index 3b3e43f3..eba3ca7c 100644
 --- a/core/radio/radio_task.c
 +++ b/core/radio/radio_task.c
-@@ -905,6 +905,19 @@ uint64_t radio_req_m17_msg_send(uint32_t generation, uint64_t destination, const
+@@ -905,6 +905,29 @@ uint64_t radio_req_m17_msg_send(uint32_t generation, uint64_t destination, const
  	return m17_msg_submit(serial);
  }
  
@@ -374,6 +765,16 @@ index 3b3e43f3..014bee98 100644
 +		return 0;
 +	vTaskSuspendAll();
 +	uint64_t serial = radio_m17_msg_tx_reserve_raw(&m17_msg_tx, generation, destination, type, data, length);
++	(void)xTaskResumeAll();
++	return m17_msg_submit(serial);
++}
++
++uint64_t radio_req_m17_stream_send(uint32_t generation, uint64_t destination, uint8_t data_type)
++{
++	if (requests == NULL)
++		return 0;
++	vTaskSuspendAll();
++	uint64_t serial = radio_m17_msg_tx_reserve_stream(&m17_msg_tx, generation, destination, data_type);
 +	(void)xTaskResumeAll();
 +	return m17_msg_submit(serial);
 +}
@@ -731,7 +1132,7 @@ index 40a5cc9d..f984bc42 100644
 +WEAK bool ui_svc_m17link_select(uint8_t personality) { (void)personality; return false; }
 +#endif
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index f5463cf3..9fa7c710 100644
+index f5463cf3..a90f278f 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -211,6 +211,21 @@ m17MessageTxAdapterTest: m17MessageTxAdapterTest.c $(M17RX) $(M17MSG_HEADERS) $(
@@ -766,7 +1167,39 @@ index f5463cf3..9fa7c710 100644
  	./airSessionTxEndTest
  	./nxdnEngineTest > nxdnEngineTest.out; status=$$?; grep -E "^FAIL" nxdnEngineTest.out; tail -1 nxdnEngineTest.out; exit $$status
  	./nxdnEngineTestNxdnRx > nxdnEngineTestNxdnRx.out; status=$$?; grep -E "^FAIL" nxdnEngineTestNxdnRx.out; tail -1 nxdnEngineTestNxdnRx.out; exit $$status
-@@ -1128,7 +1146,7 @@ uiFlowTestSatellite: uiFlowTest.c $(UIDEPS)
+@@ -636,6 +654,14 @@ m17MessageRadioTest: m17MessageRadioTest.c $(RCM17) $(wildcard $(CORE)/radio/*.h
+ 		-DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 -DHAL_VOCODER_LEND_BYTES=0x1C00 -o $@ m17MessageRadioTest.c $(filter-out radioCoreTest.c,$(RCM17)) -lm
+ 
+ TESTS   += m17MessageDebugTest m17MessageDebugTestNoPacket
++# DM32-M17-Link: host streams through the real radio core (CONFIG_M17LINK_KISS)
++TESTS   += m17MessageRadioKissTest
++m17MessageRadioKissTest: m17MessageRadioTest.c $(RCM17) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h \
++                     $(CORE)/ui/ui_svc.h $(wildcard $(CORE)/m17/*.h) $(wildcard $(CORE)/air/*.h)
++	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
++		-DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 -DCONFIG_M17LINK_KISS=1 -DHAL_VOCODER_LEND_BYTES=0x1C00 \
++		-o $@ m17MessageRadioTest.c $(filter-out radioCoreTest.c,$(RCM17)) -lm
++
+ M17DBG  := $(filter-out radioCoreTest.c,$(RCM17))
+ m17MessageDebugTest: m17MessageDebugTest.c $(M17DBG) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/m17/*.h)
+ 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
+@@ -822,7 +848,7 @@ run-m17-lend: m17LendTestDecoder4504 m17LendTestEncoder5392 m17LendTestStatic
+ run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestNxdn radioCoreTestNxdnModemVoice \
+           radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest \
+           serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest adcPcmTest sampleTapTest lineTapTest rx2LinkTest rx2DmrTest dlMemTest keyassignTest volumePotTest powerSwitchTest powerKeyTest \
+-          boardBandTest batteryTest afskTonegenTest radioCoreTestM17 m17MessageRadioTest m17MessageDebugTest m17MessageDebugTestNoPacket thermalTest
++          boardBandTest batteryTest afskTonegenTest radioCoreTestM17 m17MessageRadioTest m17MessageRadioKissTest m17MessageDebugTest m17MessageDebugTestNoPacket thermalTest
+ 	./aprsRadioTest
+ 	./afskTonegenTest
+ 	./radioCoreTest
+@@ -836,6 +862,7 @@ run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreT
+ 	./radioCoreTestP25Nxdn
+ 	./radioCoreTestM17
+ 	./m17MessageRadioTest
++	./m17MessageRadioKissTest
+ 	./m17MessageDebugTest
+ 	./m17MessageDebugTestNoPacket
+ 	./radioCoreTestP25T
+@@ -1128,7 +1155,7 @@ uiFlowTestSatellite: uiFlowTest.c $(UIDEPS)
  # off by default: make -B uiSim UI_LANG=fr (docs/dev/translating.md). The CJK face compiles to nothing without Chinese
  UI_LANG_FLAG := $(if $(UI_LANG),-DCONFIG_LANG_$(shell echo '$(UI_LANG)' | tr a-z A-Z)=1)
  uiSim: uiSim.c $(UIDEPS) $(CJK)
@@ -775,7 +1208,7 @@ index f5463cf3..9fa7c710 100644
  
  # The beep reel (tools/beep_reel.py). BEEP_DIR picks the beep.c and beep.h to build with, so CI can build the base
  # commit's beeps for a before and after comparison. We copy that beep.h into out/beep/radio/ and put out/beep first on
-@@ -1175,6 +1193,16 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault
+@@ -1175,6 +1202,16 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault
  	./uiFlowTestNoColor
  	./uiFlowTestSatellite
  	./uiSim --layout
@@ -792,6 +1225,145 @@ index f5463cf3..9fa7c710 100644
  	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run
  .PHONY: run-ui ui-gallery ui-sheets
  
+diff --git a/tests/host/m17MessageRadioTest.c b/tests/host/m17MessageRadioTest.c
+index d584f534..724d31f4 100644
+--- a/tests/host/m17MessageRadioTest.c
++++ b/tests/host/m17MessageRadioTest.c
+@@ -267,6 +267,124 @@ static void test_packet_completion(void)
+ 	CHECK(sm.view.state == RS_IDLE && radio_m17_running());
+ }
+ 
++#if CONFIG_M17LINK_KISS
++// The receiver taps (core/m17link) are not part of this test
++bool m17link_tap_wanted(void) { return false; }
++void m17link_tap_lsf(const uint8_t lsf[30]) { (void)lsf; }
++void m17link_tap_stream(uint8_t lich_cnt, const uint8_t chunk[5], uint16_t fn_raw, const uint8_t payload[16], int errs,
++			bool lich_bad) { (void)lich_cnt; (void)chunk; (void)fn_raw; (void)payload; (void)errs; (void)lich_bad; }
++void m17link_tap_end(void) {}
++void m17link_tap_packet(const uint8_t lsf[30], const uint8_t *type_and_data, uint16_t len) { (void)lsf; (void)type_and_data; (void)len; }
++
++// DM32-M17-Link host streams through the real radio core: the same slot, route and guards as a message, no CSMA wait,
++// keyed only once the host's first frames are queued, ended by the end frame, a cancel, the 10.5 s limit or the TOT
++static void stream_submit(uint8_t dtype)
++{
++	message = (radio_m17_msg_tx_request_t){
++		.serial = ++next_serial, .destination = m17_destination("INFO"),
++		.generation = sm.view.m17_selected.generation, .stream_data = dtype,
++	};
++	completions = 0;
++	radio_sm_m17_msg_accept(&sm, &message, packet_complete, now);
++}
++
++static void stream_frames(unsigned n, bool eos)
++{
++	uint8_t p[16];
++
++	for (unsigned i = 0; i < n; i++) {
++		memset(p, (int)(i + 1), sizeof p);
++		CHECK(radio_m17_host_stream_push(p, eos && i + 1 == n));
++	}
++}
++
++static void test_host_streams(void)
++{
++	// a short data stream: keyed on the next tick (no CSMA slot needed), sent in full
++	packet_setup();
++	radio_m17_host_stream_open();
++	stream_frames(3, true);
++	stream_submit(1);
++	CHECK(completions == 0 && !hw.keyed);
++	packet_tick(5);
++	CHECK(hw.keyed && fair[0].on && sm.view.state == RS_TX && completions == 0);
++	const m17_engine_t *engine = radio_m17_engine_mem();
++	CHECK(((engine->lsf[M17_LSF_TYPE_OFFSET] << 8 | engine->lsf[M17_LSF_TYPE_OFFSET + 1]) & 0x0007) == 0x0003);
++	packet_provider_done(AIR_TX_END_DRAINED, false);
++	packet_result(RADIO_M17_MSG_TX_SENT);
++	CHECK(sm.view.state == RS_IDLE && !radio_m17_host_stream_active());
++	CHECK(((engine->lsf[M17_LSF_TYPE_OFFSET] << 8 | engine->lsf[M17_LSF_TYPE_OFFSET + 1]) & 0x0007) == 0x0003);
++
++	// the host never sends its frames: refused after 400 ms, never keyed, and later frames are not taken
++	packet_setup();
++	radio_m17_host_stream_open();
++	stream_submit(1);
++	packet_tick(100);
++	CHECK(!hw.keyed && completions == 0);
++	packet_tick(300);
++	packet_result(RADIO_M17_MSG_TX_FAILED);
++	CHECK(!hw.keyed && !radio_m17_host_stream_push((const uint8_t[16]){ 0 }, false));
++
++	// the host goes quiet mid-stream (its link's 80 ms watchdog cancels): ends early, reported as failed
++	packet_setup();
++	radio_m17_host_stream_open();
++	stream_frames(2, false);
++	stream_submit(3);
++	packet_tick(5);
++	CHECK(hw.keyed);
++	radio_m17_host_stream_cancel();
++	packet_provider_done(AIR_TX_END_DRAINED, false);
++	packet_result(RADIO_M17_MSG_TX_FAILED);
++	CHECK(sm.view.state == RS_IDLE);
++
++	// a stream that never ends: the 10.5 s limit stops it even with no TOT
++	packet_setup();
++	sm.view.tot_s = 0;
++	radio_m17_host_stream_open();
++	stream_frames(2, false);
++	stream_submit(1);
++	packet_tick(5);
++	CHECK(hw.keyed);
++	packet_tick(10600);
++	packet_result(RADIO_M17_MSG_TX_TIMEOUT);
++	CHECK(!hw.keyed && sm.view.state == RS_IDLE && radio_m17_running());
++
++	// and the radio's TOT first when it is shorter
++	packet_setup();
++	sm.view.tot_s = 1;
++	radio_m17_host_stream_open();
++	stream_frames(2, false);
++	stream_submit(1);
++	packet_tick(5);
++	CHECK(hw.keyed);
++	packet_tick(1000);
++	packet_result(RADIO_M17_MSG_TX_TIMEOUT);
++	CHECK(!hw.keyed && sm.view.state == RS_IDLE);
++
++	// the board refusing to key: refused, nothing on air
++	packet_setup();
++	radio_m17_host_stream_open();
++	stream_frames(2, true);
++	stream_submit(1);
++	tx_fail = true;
++	packet_tick(5);
++	tx_fail = false;
++	packet_result(RADIO_M17_MSG_TX_REFUSED);
++	CHECK(!hw.keyed && sm.view.state == RS_IDLE && radio_m17_running());
++
++	// a stale generation (channel changed after the host's request): context, never keyed
++	packet_setup();
++	radio_m17_host_stream_open();
++	stream_frames(2, true);
++	message = (radio_m17_msg_tx_request_t){ .serial = ++next_serial, .destination = m17_destination("INFO"),
++		.generation = sm.view.m17_selected.generation + 7, .stream_data = 1 };
++	completions = 0;
++	radio_sm_m17_msg_accept(&sm, &message, packet_complete, now);
++	packet_result(RADIO_M17_MSG_TX_CONTEXT);
++	CHECK(!hw.keyed);
++}
++#endif
++
+ int main(void)
+ {
+ 	test_packet_poll_jitter_clear();
+@@ -274,6 +392,9 @@ int main(void)
+ 	test_packet_carrier();
+ 	test_packet_context_and_guards();
+ 	test_packet_completion();
++#if CONFIG_M17LINK_KISS
++	test_host_streams();
++#endif
+ 	printf("# m17MessageRadioTest: %d checks, %s\n", checks, failures ? "FAILED" : "PASSED");
+ 	return failures != 0;
+ }
 diff --git a/tests/host/m17MessageRxTest.c b/tests/host/m17MessageRxTest.c
 index 63d4ef55..0aee326d 100644
 --- a/tests/host/m17MessageRxTest.c
@@ -850,10 +1422,10 @@ index 63d4ef55..0aee326d 100644
  	CHECK(stats.unsupported_type == 1 && stats.bad_address == 1 && stats.malformed_text == 1);
  
 diff --git a/tests/host/m17MessageTxAdapterTest.c b/tests/host/m17MessageTxAdapterTest.c
-index e0eb60d9..d42463fa 100644
+index e0eb60d9..cbcaba7b 100644
 --- a/tests/host/m17MessageTxAdapterTest.c
 +++ b/tests/host/m17MessageTxAdapterTest.c
-@@ -278,6 +278,73 @@ static void send_and_check(uint64_t dst, uint16_t len)
+@@ -278,6 +278,221 @@ static void send_and_check(uint64_t dst, uint16_t len)
  	CHECK(radio_m17_packet_tx_status() == RADIO_M17_PACKET_TX_DRAINED);
  }
  
@@ -909,6 +1481,154 @@ index e0eb60d9..d42463fa 100644
 +	restored();
 +}
 +
++// DM32-M17-Link: a host stream (KISS port 2) through radio_m17's host queue, the engine and the framer. The LSF says
++// stream + the host's data type, the frames carry the host's payloads in order, the last one the end bit
++static uint8_t spay[RADIO_M17_HOST_STREAM_FRAMES][16];
++
++static unsigned stream_frames_on_wire(uint8_t dtype, uint64_t dst, unsigned *eos_at, bool check_payloads)
++{
++	uint8_t lsf[M17_LSF_BYTES];
++	const uint8_t *f = wire + FRAME_BYTES;
++	unsigned n = 0;
++
++	CHECK(f[0] == 0x55 && f[1] == 0xF7);
++	CHECK(m17_lsf_decode(f + 2, &work, lsf) == 0 && m17_crc16(lsf, sizeof lsf) == 0);
++	CHECK(addr(lsf) == dst && addr(lsf + M17_ADDR_BYTES) == M17_ADDR_AB1CD);
++	CHECK((unsigned)((lsf[M17_LSF_TYPE_OFFSET] << 8) | lsf[M17_LSF_TYPE_OFFSET + 1]) ==
++	      ((base.can << M17_TYPE_CAN_SHIFT) | M17_TYPE_STREAM | (dtype << M17_TYPE_DATA_SHIFT)));
++	*eos_at = 0;
++	for (f += FRAME_BYTES; f + FRAME_BYTES <= wire + nsyms / 4 && f[0] == 0xFF && f[1] == 0x5D; f += FRAME_BYTES) {
++		uint8_t cnt, chunk[5], pl[16];
++		uint16_t fn;
++		int lerr;
++
++		CHECK(m17_stream_decode(f + 2, &work, &cnt, chunk, &fn, pl, &lerr) == 0 && lerr == 0);
++		CHECK((unsigned)(fn & 0x7FFF) == n && cnt == n % 6);
++		if (check_payloads && n < RADIO_M17_HOST_STREAM_FRAMES)
++			CHECK(memcmp(pl, spay[n], 16) == 0);
++		n++;
++		if (fn & 0x8000) {
++			*eos_at = n;
++			break;
++		}
++	}
++	return n;
++}
++
++static void stream_push(unsigned n, bool eos_last)
++{
++	for (unsigned i = 0; i < n; i++) {
++		for (unsigned k = 0; k < 16; k++)
++			spay[i][k] = (uint8_t)(i * 16u + k + 1u);
++		CHECK(radio_m17_host_stream_push(spay[i], eos_last && i + 1 == n));
++	}
++}
++
++static unsigned stream_aborts;	// provider aborts the host stream cases cause, kept out of the packet tally
++
++static void host_streams(void)
++{
++	unsigned eos_at, n, a0 = aborts;
++	uint8_t z[16] = { 0 };
++
++	// nothing is taken before open, or after the end frame, or past the queue's size
++	CHECK(!radio_m17_host_stream_push(z, false));
++	radio_m17_host_stream_open();
++	CHECK(!radio_m17_host_stream_ready());
++	CHECK(!radio_m17_stream_tx_prepare(PRIVATE_DST, 1));	// not ready: fewer than two frames queued
++	stream_push(5, true);
++	CHECK(!radio_m17_host_stream_push(z, false));		// after the end frame
++	CHECK(radio_m17_host_stream_ready());
++	CHECK(!radio_m17_stream_tx_prepare(PRIVATE_DST, 0) && !radio_m17_stream_tx_prepare(PRIVATE_DST, 4));
++	CHECK(!radio_m17_stream_tx_prepare(0, 1) && !radio_m17_stream_tx_prepare(M17_CP_ADDR_RESERVED, 1));
++	// a whole data stream (type 1): LSF, five frames, end bit on the fifth, end marker
++	CHECK(radio_m17_stream_tx_prepare(PRIVATE_DST, 1));
++	CHECK(!radio_m17_stream_tx_prepare(PRIVATE_DST, 1));	// one at a time
++	CHECK(radio_m17_host_stream_active());
++	prime();
++	keyed = true;
++	CHECK(radio_m17_air.tx_go());
++	drain();
++	n = stream_frames_on_wire(1, PRIVATE_DST, &eos_at, true);
++	CHECK(n == 5 && eos_at == 5);
++	CHECK(radio_m17_host_stream_ended_well() && radio_m17_host_stream_underruns() == 0);
++	keyed = false;
++	radio_m17_air.tx_clear();
++	CHECK(!radio_m17_host_stream_active());
++	restored();
++
++	// voice+data (type 3), broadcast: frames still arriving after the prepare, one per frame read, the queue filled
++	radio_m17_host_stream_open();
++	stream_push(2, false);
++	CHECK(radio_m17_stream_tx_prepare(M17_ADDR_BROADCAST, 3));
++	for (unsigned i = 2; i < RADIO_M17_HOST_STREAM_FRAMES; i++) {
++		for (unsigned k = 0; k < 16; k++)
++			spay[i][k] = (uint8_t)(0xA0 + i + k);
++		CHECK(radio_m17_host_stream_push(spay[i], i + 1 == RADIO_M17_HOST_STREAM_FRAMES));
++	}
++	CHECK(!radio_m17_host_stream_push(z, false));	// full (and ended)
++	prime();
++	keyed = true;
++	CHECK(radio_m17_air.tx_go());
++	drain();
++	n = stream_frames_on_wire(3, M17_ADDR_BROADCAST, &eos_at, true);
++	if (n != RADIO_M17_HOST_STREAM_FRAMES || eos_at != n) printf("n=%u eos=%u und=%u nsyms=%u\n", n, eos_at, (unsigned)radio_m17_host_stream_underruns(), nsyms);
++	CHECK(n == RADIO_M17_HOST_STREAM_FRAMES && eos_at == n);
++	CHECK(radio_m17_host_stream_ended_well());
++	keyed = false;
++	radio_m17_air.tx_clear();
++	restored();
++
++	// the host stops sending: zeros go out (never the codec's silence) and are counted; the host link's cancel ends
++	// the transmission after at most one more frame, and it does not count as a good end
++	radio_m17_host_stream_open();
++	stream_push(2, false);
++	CHECK(radio_m17_stream_tx_prepare(PRIVATE_DST, 1));
++	prime();
++	keyed = true;
++	CHECK(radio_m17_air.tx_go());
++	for (unsigned i = 0; i < 24; i++)
++		CHECK(!next_chunk());
++	CHECK(radio_m17_host_stream_underruns() > 0);
++	radio_m17_host_stream_cancel();
++	CHECK(!radio_m17_host_stream_push(z, false));
++	drain();
++	n = stream_frames_on_wire(1, PRIVATE_DST, &eos_at, false);
++	CHECK(eos_at == n && n >= 3);
++	CHECK(!radio_m17_host_stream_ended_well());
++	keyed = false;
++	radio_m17_air.tx_clear();
++	restored();
++
++	// an abort (the radio core's stop: TOT, guard, channel change) before the go: nothing keyed, session restored
++	radio_m17_host_stream_open();
++	stream_push(3, false);
++	CHECK(radio_m17_stream_tx_prepare(PRIVATE_DST, 1));
++	prime();
++	radio_m17_air.tx_abort();
++	CHECK(radio_m17_air.tx_state() == AIR_TX_DONE && !radio_m17_host_stream_ended_well());
++	radio_m17_air.tx_clear();
++	CHECK(!radio_m17_host_stream_active());
++	restored();
++
++	// an abort on air (TOT, the 10.5 s limit, a guard): the provider's DONE ends it, the session comes back
++	radio_m17_host_stream_open();
++	stream_push(4, false);
++	CHECK(radio_m17_stream_tx_prepare(PRIVATE_DST, 1));
++	prime();
++	keyed = true;
++	CHECK(radio_m17_air.tx_go());
++	CHECK(!next_chunk());
++	radio_m17_air.tx_abort();
++	CHECK(!transmitting && radio_m17_air.tx_state() == AIR_TX_DONE && !radio_m17_host_stream_ended_well());
++	keyed = false;
++	radio_m17_air.tx_clear();
++	restored();
++	CHECK(engine()->cfg.stream_data == 0);	// the radio's own voice is voice again (LSF data type 2)
++	stream_aborts = aborts - a0;
++	CHECK(stream_aborts == 2);	// the unstarted and the on-air abort; cancels end through the engine, not an abort
++}
++
 +static void raw_packets(void)
 +{
 +	raw_send_and_check(PRIVATE_DST, 0x07, 1);
@@ -927,17 +1647,18 @@ index e0eb60d9..d42463fa 100644
  static void refused_or_cancelled(void)
  {
  	unsigned n = begins;
-@@ -442,6 +509,9 @@ int main(void)
+@@ -442,6 +657,10 @@ int main(void)
  	text[sizeof text - 1] = 0;
  	lock_and_routes();
  	send_and_check(M17_ADDR_BROADCAST, sizeof text);
 +#if CONFIG_M17LINK_KISS
 +	raw_packets();
++	host_streams();
 +#endif
  	refused_or_cancelled();
  	failed_on_air();
  
-@@ -449,6 +519,9 @@ int main(void)
+@@ -449,9 +668,15 @@ int main(void)
  	fit_flags = AIR_FIT_RX;
  	CHECK(radio_m17_begin(&base, 0));
  	CHECK(!radio_m17_packet_tx_prepare(PRIVATE_DST, text, sizeof text));
@@ -947,6 +1668,12 @@ index e0eb60d9..d42463fa 100644
  	radio_m17_end();
  	CHECK(!radio_m17_rx_locked() && radio_m17_packet_tx_source() == 0);
  	CHECK(!radio_m17_packet_tx_prepare(PRIVATE_DST, text, sizeof text));
++#if CONFIG_M17LINK_KISS
++	aborts -= stream_aborts;
++#endif
+ 	CHECK(aborts == 5);
+ 	printf("m17MessageTxAdapterTest passed, engine %zu bytes\n", radio_m17_engine_bytes());
+ 	return 0;
 diff --git a/tests/host/m17MessageTxRequestTest.c b/tests/host/m17MessageTxRequestTest.c
 index afb1ea23..0b3ce5e9 100644
 --- a/tests/host/m17MessageTxRequestTest.c

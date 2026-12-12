@@ -99,6 +99,48 @@ static bool submit_packet(void *ctx, uint64_t dst, uint8_t type, const uint8_t *
 #endif
 }
 
+// Host streams (KISS port 2): the radio core keys through its message slot (route, guards, TX gate, TOT, busy channel,
+// 10.5 s limit); the frames wait in radio_m17's host stream queue, which the engine reads in the provider task
+static bool stream_begin(void *ctx, uint64_t dst, uint8_t data_type)
+{
+	(void)ctx;
+#if CONFIG_M17_PACKET && !CONFIG_M17LINK_RX_ONLY
+	if (cached_generation == 0)
+		return false;
+	radio_m17_host_stream_open();
+	if (radio_req_m17_stream_send(cached_generation, dst, data_type) == 0) {
+		radio_m17_host_stream_cancel();
+		return false;
+	}
+	return true;
+#else
+	(void)dst; (void)data_type;
+	return false;
+#endif
+}
+
+static bool stream_frame(void *ctx, const uint8_t payload[16], bool eos)
+{
+	(void)ctx;
+#if CONFIG_M17_PACKET && !CONFIG_M17LINK_RX_ONLY
+	return radio_m17_host_stream_push(payload, eos);
+#else
+	(void)payload; (void)eos;
+	return false;
+#endif
+}
+
+static void stream_end(void *ctx, bool aborted)
+{
+	(void)ctx;
+#if CONFIG_M17_PACKET && !CONFIG_M17LINK_RX_ONLY
+	if (aborted)
+		radio_m17_host_stream_cancel();
+#else
+	(void)aborted;
+#endif
+}
+
 static uint32_t capabilities(void)
 {
 	uint32_t c = M17L_CAP_RX_STREAM;
@@ -106,7 +148,7 @@ static uint32_t capabilities(void)
 #if CONFIG_M17_PACKET
 	c |= M17L_CAP_RX_PACKET;
 #if !CONFIG_M17LINK_RX_ONLY
-	c |= M17L_CAP_TX_PACKET;
+	c |= M17L_CAP_TX_PACKET | M17L_CAP_TX_STREAM;
 #endif
 #endif
 #if CONFIG_M17_VOICE
@@ -203,6 +245,7 @@ void m17link_host_start(void)
 {
 	static const m17l_ops_t ops = {
 		.lock = lock, .unlock = unlock, .now_ms = now_ms, .submit_packet = submit_packet, .station = station,
+		.stream_begin = stream_begin, .stream_frame = stream_frame, .stream_end = stream_end,
 	};
 	m17_tnc_config_t cfg = {
 		.own_src = 0, .can = 0, .capabilities = capabilities(), .max_tx_seconds = 10,
@@ -234,6 +277,13 @@ void m17link_host_status(m17link_host_status_t *out)
 	out->untrusted_drops = port.c.untrusted_drops;
 	out->tx_submitted = port.c.tx_submitted;
 	out->tx_refused = port.c.tx_refused_radio + port.c.tx_rejected_lsf + port.tnc.c.tx_refused;
+	out->tx_streams = port.c.tx_streams;
+	out->tx_stream_frames = port.c.tx_stream_frames;
+	out->tx_stream_aborts = port.c.tx_stream_aborts;
+	out->host_dropped_frames = port.tnc.c.dropped_host_frames;
+#if CONFIG_M17_PACKET && !CONFIG_M17LINK_RX_ONLY
+	out->stream_underruns = radio_m17_host_stream_underruns();
+#endif
 }
 
 void m17link_host_confirm(bool allow)

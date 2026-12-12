@@ -128,10 +128,46 @@ static bool hal_tx_packet(void *ctx, const uint8_t lsf[30], const uint8_t *head,
     return true;
 }
 
+/* The same rules for a stream LSF: the radio builds its own LSF from dst, its callsign, the channel's CAN and the data
+ * type, so an LSF asking for anything else (encryption, signature, META, another CAN) is refused, not changed */
 static bool hal_stream_begin(void *ctx, const uint8_t lsf[30])
 {
-    (void)ctx; (void)lsf;
-    return false;   /* host-originated streams: not in this firmware yet (no M17L_CAP_TX_STREAM) */
+    m17l_port_t *p = ctx;
+    uint64_t dst = addr48(lsf);
+    uint16_t type = (uint16_t)((lsf[12] << 8) | lsf[13]);
+    uint8_t can = (uint8_t)((type >> 7) & 0x0F);
+    uint8_t dtype = (uint8_t)((type >> 1) & 0x03);
+    bool meta_zero = true;
+
+    for (int i = 14; i < 28; i++) meta_zero = meta_zero && lsf[i] == 0;
+    if (!p->ops.stream_begin || dst == 0 || (dst >= ADDR_RESERVED && dst != ADDR_BROADCAST) ||
+        !(type & 0x0001) || dtype == 0 || (type & 0x0018) || (type & 0x0060) || (type & 0x0800) ||
+        (type & 0xF000) || can != p->tnc.cfg.can || !meta_zero) {
+        p->c.tx_rejected_lsf++;
+        return false;
+    }
+    if (!p->ops.stream_begin(p->ops.ctx, dst, dtype)) {
+        p->c.tx_refused_radio++;
+        return false;
+    }
+    p->c.tx_streams++;
+    return true;
+}
+
+static bool hal_stream_frame(void *ctx, uint16_t fn, bool eos, const uint8_t payload[16])
+{
+    m17l_port_t *p = ctx;
+    (void)fn;               /* the radio numbers its own frames from 0 */
+    if (!p->ops.stream_frame || !p->ops.stream_frame(p->ops.ctx, payload, eos)) return false;
+    p->c.tx_stream_frames++;
+    return true;
+}
+
+static void hal_stream_end(void *ctx, bool aborted)
+{
+    m17l_port_t *p = ctx;
+    if (aborted) p->c.tx_stream_aborts++;
+    if (p->ops.stream_end) p->ops.stream_end(p->ops.ctx, aborted);
 }
 
 static bool hal_confirmed(void *ctx)
@@ -148,10 +184,11 @@ void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_
     p->ops = *ops;
     m17_tnc_hal_t hal = {
         .now_ms = hal_now, .host_write = hal_write, .tx_packet = hal_tx_packet,
-        .tx_stream_begin = hal_stream_begin, .operator_confirmed = hal_confirmed, .ctx = p,
+        .tx_stream_begin = hal_stream_begin, .tx_stream_frame = hal_stream_frame, .tx_stream_end = hal_stream_end,
+        .operator_confirmed = hal_confirmed, .ctx = p,
     };
     m17_tnc_config_t c = *cfg;
-    c.capabilities &= ~M17L_CAP_TX_STREAM;
+    if (!ops->stream_begin || !ops->stream_frame) c.capabilities &= ~M17L_CAP_TX_STREAM;
     m17_tnc_init(&p->tnc, &hal, &c);
     if (p->ops.station) {
         uint64_t own = 0; uint8_t can = 0;

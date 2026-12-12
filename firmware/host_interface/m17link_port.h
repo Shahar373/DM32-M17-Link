@@ -40,6 +40,12 @@ typedef struct {
     /* queue one packet for transmission: the radio adds its own CSMA, TX gate, TOT and air-time limit.
      * type is the M17 packet type specifier, data/len the rest (no CRC). False: refused now. */
     bool (*submit_packet)(void *ctx, uint64_t dst, uint8_t type, const uint8_t *data, size_t len);
+    /* a host stream (NULL: streams are refused and TX_STREAM is not offered). begin: dst and the LSF data type
+     * (1 data, 2 voice, 3 voice+data); the radio keys only through its own checks. frame: one 16-byte payload,
+     * false when its queue is full. end: aborted (host gone, underrun, time limit) or after the EOS frame */
+    bool (*stream_begin)(void *ctx, uint64_t dst, uint8_t data_type);
+    bool (*stream_frame)(void *ctx, const uint8_t payload[16], bool eos);
+    void (*stream_end)(void *ctx, bool aborted);
     /* the radio's M17 context: callsign (0 if none), channel CAN, and a generation that changes on any channel,
      * zone or codeplug change (host arming is dropped when it changes) */
     void (*station)(void *ctx, uint64_t *own_src, uint8_t *can, uint32_t *generation);
@@ -52,6 +58,7 @@ typedef struct {
     uint32_t untrusted_drops;     /* stream frames not forwarded: LICH failed or too many corrections */
     uint32_t no_session_drops;    /* decoded while no host session was open (normal; not an error) */
     uint32_t tx_submitted, tx_rejected_lsf, tx_refused_radio;
+    uint32_t tx_streams, tx_stream_frames, tx_stream_aborts;
 } m17l_port_counters_t;
 
 typedef struct {

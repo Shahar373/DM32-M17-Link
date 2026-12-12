@@ -39,6 +39,7 @@ typedef struct {
 	bool confirm_pending;		// the host asked: the radio must show the question
 	bool tx_capable;		// the build can transmit packets (not lab-rx-only, M17 packet built)
 	uint32_t rx_frames, rx_packets, ring_drops, untrusted_drops, tx_submitted, tx_refused;
+	uint32_t tx_streams, tx_stream_frames, tx_stream_aborts, stream_underruns, host_dropped_frames;
 } m17link_host_status_t;
 
 // UI task (any task): a snapshot, the operator's answer, disarm, and the TNC choice when APRS is built too

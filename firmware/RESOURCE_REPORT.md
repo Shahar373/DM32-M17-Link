@@ -13,14 +13,20 @@ The application region is 880 KB (901,120 B) of flash and 211,456 B of RAM. Targ
 | **Before:** m17-full-exp (all features, phase 1) | 864,800 B (95.97 %) | 36,320 B (4.0 %) | 199,912 B (94.54 %) | 11,544 B (5.5 %) | every task fits |
 | baseline (PR tree, M17 off) | 794,800 B (88.20 %) | 106,320 B | 188,632 B (89.21 %) | 22,824 B | – |
 | daily-no-kiss (approved removals only) | 582,700 B (64.66 %) | 318,420 B | 166,704 B (78.84 %) | 44,752 B | every task fits |
-| **After: daily** (approved removals + M17 KISS + its UI) | **591,316 B (65.62 %)** | **309,804 B (34.4 %)** | **172,904 B (81.77 %)** | **38,552 B (18.2 %)** | every task fits; least free: idle task 120 B (unchanged from upstream) |
-| daily-rx-only (daily, cannot key) | 584,208 B (64.83 %) | 316,912 B | 172,872 B (81.75 %) | 38,584 B | every task fits |
-| daily-aprs (daily with APRS kept) | 628,772 B (69.78 %) | 272,348 B (30.2 %) | 179,216 B (84.75 %) | 32,240 B (15.2 %) | every task fits |
+| **After: daily** (approved removals + M17 KISS + its UI) | **593,320 B (65.84 %)** | **307,800 B (34.2 %)** | **173,112 B (81.87 %)** | **38,344 B (18.1 %)** | every task fits; least free: idle task 120 B (unchanged from upstream) |
+| daily-rx-only (daily, cannot key) | 585,104 B (64.93 %) | 316,016 B | 172,944 B (81.79 %) | 38,512 B | every task fits |
+| daily-aprs (daily with APRS kept) | 630,772 B (70.00 %) | 270,348 B (30.0 %) | 179,424 B (84.85 %) | 32,032 B (15.1 %) | every task fits |
 
 Both targets are met by `daily`, `daily-rx-only` and `daily-aprs`. The 10 % target was not reached by removing or
 weakening anything outside the operator-approved list: no protection, watchdog, TX gate or stack was touched.
 
-The M17 KISS host data path with its UI costs 8,616 B of flash and 6,200 B of RAM (daily minus daily-no-kiss): the TNC
+Phase 3 added the host stream source (host data streams and host-encoded voice+data, `radio_m17.c` `hs_*`, an
+8-frame 128 B ring) and the stream request path in `radio_sm.c`: +2,004 B flash and +208 B RAM in `daily`
+(591,316 / 172,904 before). The stack check still passes for daily and daily-rx-only (idle task 120 B free, as
+upstream). The module tables below are from the Phase 2 maps and do not include this delta.
+
+The M17 KISS host data path with its UI cost 8,616 B of flash and 6,200 B of RAM in Phase 2 (daily minus
+daily-no-kiss; 10,620 B / 6,408 B with the Phase 3 stream source): the TNC
 6,388 B / 5,776 B, the Tools > M17 host link screens 2,228 B / 424 B (two 200 B text buffers). Builds without
 `CONFIG_M17LINK_KISS` are unchanged, except that RadioFoundry's generated translation catalog indexes every `TR()` key in
 the sources whether compiled or not, so profiles with the Spanish catalog (baseline, m17-*) carry 88 – 92 B more than in
@@ -50,7 +56,7 @@ talker alias, roaming and emergency, AM_RX (airband, RX only), BCAST_FM (RX only
 `core/net/kiss_tcp.c` is the APRS TNC's KISS port on TCP: it hands AX.25 frames to `aprs_host_kiss_bytes()` and has no
 function without the APRS engine (`config/features.mk` refuses NET_KISS without APRS_AFSK). The serial KISS port is
 kept in `daily` and now carries M17 KISS. If KISS over TCP must stay, use **`daily-aprs`**, which keeps APRS, NET_KISS
-and NET_APRSIS at 69.78 % flash and 84.75 % RAM. In daily-aprs the serial KISS personality is M17 by default; the operator
+and NET_APRSIS at 70.00 % flash and 84.85 % RAM. In daily-aprs the serial KISS personality is M17 by default; the operator
 switches it to the APRS TNC in Tools > M17 host link > "Host link serves" (`m17link_host_select`; see
 docs/ui-ux/FIRMWARE_UI.md), so the APRS host TNC is reachable and linked in that image. M17 KISS over TCP does not exist and is not claimed (see "Common IP transport").
 

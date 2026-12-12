@@ -11,8 +11,8 @@ Specification: **M17 2.2.0** (M17_spec 02ea095). Physical layer:
 | Mode | What | Per 40 ms frame | Rate | Core (host) | DM32 firmware (PR 1593) | KISS |
 |---|---|---|---|---|---|---|
 | **A** voice | Stream, Codec 2 3200 | 16 B voice | 3200 bit/s | HOST_VERIFIED (encode/decode, bit-exact over IQ) | IMPLEMENTED upstream, upstream on-air report | port 2 |
-| **B** voice + data | Stream, Codec 2 1600 + 8 B data | 8 B voice + 8 B data | 1600 + 1600 bit/s | HOST_VERIFIED | RX: stream frames passed raw to the host over KISS (overlay 0002); the radio itself does not play 1600. TX: **not written** | port 2 (payload carried transparently) |
-| **C** data stream | Stream, 16 B data | 16 B | 3200 bit/s | HOST_VERIFIED | RX: to the host over KISS (overlay 0002). TX: **not written** (engine takes frames only from the local vocoder) | port 2 |
+| **B** voice + data | Stream, Codec 2 1600 + 8 B data | 8 B voice + 8 B data | 1600 + 1600 bit/s | HOST_VERIFIED | RX: stream frames passed raw to the host over KISS (overlay 0002); the radio itself does not play 1600 (see below). TX: host-encoded frames over KISS port 2 (Phase 3, host-tested, HARDWARE_UNVERIFIED) | port 2 (payload carried transparently) |
+| **C** data stream | Stream, 16 B data | 16 B | 3200 bit/s | HOST_VERIFIED | RX: to the host over KISS (overlay 0002). TX: host frames over KISS port 2 after local arming (Phase 3 host stream source, host-tested, HARDWARE_UNVERIFIED) | port 2 |
 | **D** packet | Packet frames, 25 B each, CRC-16 over the whole packet | 25 B | 5000 bit/s raw | HOST_VERIFIED | Upstream: SMS (type 0x05). Overlay 0002: every type RX to the host, TX of host packets after local arming | ports 0 and 1 |
 
 Overlay 0002 rows are BUILD_VERIFIED and HOST_VERIFIED, not hardware verified. "Not written" means the code does not exist. The UI and CPS must not offer such a mode as working; the UI design
@@ -69,3 +69,27 @@ See [HARDWARE_PROFILE](../hardware/HARDWARE_PROFILE.md#multi-mode-capability-mat
 
 - FM, DMR Tier II, airband RX and broadcast RX are upstream RadioFoundry features. They are preserved as they are.
 - Airband and broadcast TX are refused in every layer.
+
+## Host streams and Codec 2 1600 on the radio (Phase 3)
+
+The firmware engine used to take stream payload only from the radio's own 3200 vocoder. Overlay 0002 now adds a host
+stream source (`radio_m17.c`, `hs_*`): a stream request from the KISS port (LSF type: stream, data type 1 = data or
+3 = voice+data) goes through the same message TX pipeline as packets (generation check, central TX gate, TOT,
+RX-busy check), and the engine pulls its 16-byte payloads from an 8-frame ring that the TNC fills. Limits and
+behaviour, all tested in RadioFoundry's host harness (`m17MessageRadioKissTest`, `m17MessageTxAdapterKissTest`) and in
+`tests/unit/test_m17link_port.c`:
+
+- The radio only keys once two frames are queued (or the whole stream, if shorter); 400 ms without them: FAILED, never
+  keyed.
+- A stream longer than 10.5 s is ended (TIMEOUT); the channel TOT applies first if it is shorter.
+- An underrun sends a zero payload and is counted; a cancel, an empty port-2 frame, disarming or the radio's own abort
+  end the stream at once.
+- The LSF from the host is checked: no encryption, no signature, no subtype bits, META zero, the channel's CAN, a
+  valid destination. Anything else is refused.
+- RX-only builds (`CONFIG_M17LINK_RX_ONLY`) have no stream TX code and do not offer `TX_STREAM`.
+
+**Codec 2 1600 is not played by the radio.** RadioFoundry's c2fx is a fixed-point port of the 3200 mode only. A 1600
+decoder would have to be written from Codec 2's LGPL tables and quantisers and measured on the target; that is not
+done. Voice+data (mode B) therefore works end to end through the host: the host encodes 1600 (Codec 2 via the SDK),
+the radio relays the stream frames over the air, and the receiving host decodes them. On the radio's own speaker,
+mode B voice is silent. This is a documented limitation of Alpha 0.1, not a removed feature.
