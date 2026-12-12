@@ -1,0 +1,222 @@
+/* SPDX-License-Identifier: MIT */
+/* Host tests for the firmware TNC state machine (firmware/host_interface). SIMULATION only. */
+#include "m17_tnc.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static int fails, checks;
+#define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); } } while (0)
+
+/* ---- fake radio ---- */
+static struct {
+    uint32_t now;
+    uint8_t out[8192]; size_t out_len;
+    int packets, stream_begin, stream_frames, stream_end, stream_aborted;
+    uint8_t last_head[4]; size_t last_nhead; uint8_t last_data[900]; size_t last_len; uint8_t last_lsf[30];
+    bool confirm, modem_full, rx_inv, tx_inv;
+    uint16_t last_fn; bool last_eos;
+} R;
+
+static uint32_t now_ms(void *c) { (void)c; return R.now; }
+static void host_write(void *c, const uint8_t *d, size_t n) { (void)c; if (R.out_len + n <= sizeof R.out) { memcpy(R.out + R.out_len, d, n); R.out_len += n; } }
+static bool tx_packet(void *c, const uint8_t lsf[30], const uint8_t *h, size_t nh, const uint8_t *d, size_t n)
+{ (void)c; R.packets++; memcpy(R.last_lsf, lsf, 30); if (nh) memcpy(R.last_head, h, nh); R.last_nhead = nh; memcpy(R.last_data, d, n); R.last_len = n; return true; }
+static bool tx_begin(void *c, const uint8_t lsf[30]) { (void)c; (void)lsf; R.stream_begin++; return true; }
+static bool tx_frame(void *c, uint16_t fn, bool eos, const uint8_t p[16]) { (void)c; (void)p; if (R.modem_full) return false; R.stream_frames++; R.last_fn = fn; R.last_eos = eos; return true; }
+static void tx_end(void *c, bool aborted) { (void)c; R.stream_end++; if (aborted) R.stream_aborted++; }
+static bool confirmed(void *c) { (void)c; return R.confirm; }
+static void polarity(void *c, bool r, bool t) { (void)c; R.rx_inv = r; R.tx_inv = t; }
+
+static const m17_tnc_hal_t HAL = {now_ms, host_write, tx_packet, tx_begin, tx_frame, tx_end, confirmed, polarity, NULL};
+/* "N0CALL" in base-40 */
+static uint64_t enc(const char *s) { uint64_t v = 0; size_t n = strlen(s);
+    for (size_t i = n; i-- > 0;) { char ch = s[i]; int k = ch >= 'A' && ch <= 'Z' ? ch - 'A' + 1 : ch >= '0' && ch <= '9' ? ch - '0' + 27 : ch == '-' ? 37 : ch == '/' ? 38 : 39; v = v * 40 + (uint64_t)k; } return v; }
+
+static void send(m17_tnc_t *t, uint8_t port, uint8_t cmd, const uint8_t *p, size_t n)
+{
+    static uint8_t buf[KISS_ENCODED_MAX(1100)];
+    size_t k = kiss_encode(port, cmd, p, n, buf, sizeof buf);
+    m17_tnc_host_bytes(t, buf, k);
+}
+
+static int out_frames(uint8_t frames[][KISS_MAX_FRAME], size_t *lens, int max)
+{
+    kiss_decoder_t d; kiss_decoder_init(&d);
+    int k = 0; size_t off = 0;
+    while (off < R.out_len) { size_t u = 0;
+        if (kiss_decoder_feed(&d, R.out + off, R.out_len - off, &u) == KISS_DEC_FRAME && k < max) { memcpy(frames[k], d.frame, d.frame_len); lens[k++] = d.frame_len; }
+        off += u; }
+    R.out_len = 0;
+    return k;
+}
+static uint8_t F[16][KISS_MAX_FRAME]; static size_t L[16];
+
+static void make_lsf(uint8_t lsf[30], uint64_t src, bool stream, uint8_t extra13)
+{
+    memset(lsf, 0, 30); memset(lsf, 0xFF, 6);
+    for (int i = 0; i < 6; i++) lsf[6 + i] = (uint8_t)(src >> (40 - 8 * i));
+    lsf[13] = (uint8_t)((stream ? 0x05 : 0x02) | extra13);
+    uint16_t c = m17kiss_crc16(lsf, 28); lsf[28] = (uint8_t)(c >> 8); lsf[29] = (uint8_t)c;
+}
+
+static void ctl(m17_tnc_t *t, uint8_t op, const uint8_t *a, size_t n)
+{
+    uint8_t b[80]; size_t k = m17l_ctl_build(op, 1, a, n, b, sizeof b); send(t, 0, KISS_CMD_SETHARDWARE, b, k);
+}
+
+static m17_tnc_t T;
+static const uint32_t ALLCAPS = M17L_CAP_RX_STREAM | M17L_CAP_RX_PACKET | M17L_CAP_TX_STREAM | M17L_CAP_TX_PACKET;
+
+static void arm(m17_tnc_t *t)
+{
+    ctl(t, M17L_OP_TX_ARM_REQUEST, NULL, 0);
+    R.confirm = true; m17_tnc_poll(t); R.confirm = false;
+    R.out_len = 0;
+}
+
+int main(void)
+{
+    uint64_t me = enc("N0CALL");
+    m17_tnc_config_t cfg = {me, ALLCAPS, 10, "m17link-fw-test", "m17-voice-packet"};
+
+    /* 1. power-up: disarmed, data refused */
+    memset(&R, 0, sizeof R);
+    m17_tnc_init(&T, &HAL, &cfg);
+    uint8_t hello[] = "hello";
+    send(&T, 0, 0, hello, 5);
+    CHECK(R.packets == 0 && T.c.tx_refused == 1 && !T.armed);
+    /* arm request without confirmation stays pending */
+    ctl(&T, M17L_OP_TX_ARM_REQUEST, NULL, 0);
+    int k = out_frames(F, L, 16);
+    CHECK(k == 1 && F[0][0] == 0x06 && F[0][6] == (M17L_OP_TX_ARM_REQUEST | 0x80) && F[0][8] == 0);
+    m17_tnc_poll(&T);
+    CHECK(!T.armed && T.arm_pending);
+    R.confirm = true; m17_tnc_poll(&T); R.confirm = false;
+    CHECK(T.armed);
+
+    /* 2. basic packet: LSF built with own callsign, RAW prefix in a separate segment */
+    send(&T, 0, 0, hello, 5);
+    CHECK(R.packets == 1 && R.last_nhead == 1 && R.last_head[0] == 0 && R.last_len == 5);
+    CHECK(m17kiss_lsf_valid(R.last_lsf, 30) && !m17kiss_lsf_is_stream(R.last_lsf));
+    uint64_t src = 0; for (int i = 6; i < 12; i++) src = (src << 8) | R.last_lsf[i];
+    CHECK(src == me);
+
+    /* 3. full packet: foreign SRC refused (no impersonation), encrypted refused, bad CRC refused */
+    uint8_t lsf[30], body[64];
+    uint8_t td[] = {0x05, 'h', 'i', 0};
+    make_lsf(lsf, enc("OTHER"), false, 0);
+    size_t n = 0; memcpy(body, lsf, 30); n = 30; memcpy(body + n, td, 4); n += 4;
+    uint16_t c = m17kiss_crc16(td, 4); body[n++] = (uint8_t)(c >> 8); body[n++] = (uint8_t)c;
+    send(&T, 1, 0, body, n);
+    CHECK(R.packets == 1 && T.c.src_mismatch == 1);
+    make_lsf(lsf, me, false, 0); memcpy(body, lsf, 30);
+    send(&T, 1, 0, body, n);
+    CHECK(R.packets == 2 && R.last_nhead == 0 && R.last_len == 4 && R.last_data[0] == 0x05);
+    make_lsf(lsf, me, false, 0x08); memcpy(body, lsf, 30);
+    send(&T, 1, 0, body, n);
+    CHECK(R.packets == 2 && T.c.protocol_violations == 1);
+    make_lsf(lsf, me, false, 0); memcpy(body, lsf, 30); body[n - 1] ^= 1;
+    send(&T, 1, 0, body, n);
+    CHECK(R.packets == 2 && T.c.protocol_violations == 2);
+
+    /* 4. stream: LSF, frames, EOS */
+    make_lsf(lsf, me, true, 0);
+    send(&T, 2, 0, lsf, 30);
+    CHECK(R.stream_begin == 1 && T.state == M17_TNC_STREAM);
+    m17kiss_stream_frame_t f; memset(&f, 0, sizeof f);
+    uint8_t fb[26];
+    for (int i = 0; i < 5; i++) {
+        R.now += 40; f.fn = (uint16_t)i; f.eos = i == 4; f.lich_cnt = (uint8_t)(i % 6); memcpy(f.lich, lsf + 5 * (i % 6), 5);
+        m17kiss_stream_frame_pack(&f, fb); send(&T, 2, 0, fb, 26);
+    }
+    CHECK(R.stream_frames == 5 && R.last_eos && R.last_fn == 4 && R.stream_end == 1 && R.stream_aborted == 0);
+    CHECK(T.state == M17_TNC_IDLE);
+
+    /* 5. underrun -> stop + 0-byte frame */
+    send(&T, 2, 0, lsf, 30);
+    f.eos = false; f.fn = 0; m17kiss_stream_frame_pack(&f, fb); R.now += 40; send(&T, 2, 0, fb, 26);
+    R.now += 81; m17_tnc_poll(&T);
+    k = out_frames(F, L, 16);
+    CHECK(T.c.underruns == 1 && R.stream_aborted == 1 && k == 1 && L[0] == 1 && F[0][0] == 0x20);
+
+    /* 6. corrupted stream frame on the cable is not transmitted; foreign port aborts stream */
+    send(&T, 2, 0, lsf, 30);
+    m17kiss_stream_frame_pack(&f, fb); fb[12] ^= 1; R.now += 40; send(&T, 2, 0, fb, 26);
+    CHECK(T.c.protocol_violations == 3 && T.state == M17_TNC_STREAM);
+    send(&T, 0, 0, hello, 5);
+    CHECK(T.state == M17_TNC_IDLE && T.c.protocol_violations == 4 && R.packets == 2);
+
+    /* 7. max duration: 10 s limit -> stops after ~248 frames even if host keeps feeding */
+    send(&T, 2, 0, lsf, 30);
+    int before = R.stream_frames;
+    for (int i = 0; i < 400; i++) { R.now += 40; f.fn = (uint16_t)i; m17kiss_stream_frame_pack(&f, fb); send(&T, 2, 0, fb, 26); }
+    CHECK(T.c.max_duration_stops == 1 && R.stream_frames - before <= 250 && T.state == M17_TNC_IDLE);
+    /* oversize packet duration refused: 10 s limit, 800 bytes ~ 1.4 s is fine; use a 1 s limit config */
+    m17_tnc_t T2; m17_tnc_config_t cfg2 = cfg; cfg2.max_tx_seconds = 1;
+    m17_tnc_init(&T2, &HAL, &cfg2); arm(&T2);
+    static uint8_t big[800]; memset(big, 'x', sizeof big);
+    int pk = R.packets; send(&T2, 0, 0, big, sizeof big);
+    CHECK(R.packets == pk && T2.c.max_duration_stops == 1);
+
+    /* 8. modem queue full -> host frame dropped and counted */
+    send(&T, 2, 0, lsf, 30);
+    R.modem_full = true; R.now += 40; send(&T, 2, 0, fb, 26); R.modem_full = false;
+    CHECK(T.c.dropped_host_frames == 1);
+
+    /* 9. disarm always works and aborts the stream */
+    ctl(&T, M17L_OP_TX_DISARM, NULL, 0);
+    CHECK(!T.armed && T.state == M17_TNC_IDLE);
+    send(&T, 0, 0, hello, 5);
+    CHECK(R.packets == pk);
+
+    /* 10. RX-only profile: arm refused; no callsign: arm refused */
+    m17_tnc_t T3; m17_tnc_config_t cfg3 = cfg; cfg3.capabilities = M17L_CAP_RX_STREAM | M17L_CAP_RX_PACKET;
+    m17_tnc_init(&T3, &HAL, &cfg3); R.out_len = 0;
+    ctl(&T3, M17L_OP_TX_ARM_REQUEST, NULL, 0);
+    k = out_frames(F, L, 16);
+    CHECK(k == 1 && F[0][6] == 0xFF && F[0][8] == M17L_OP_TX_ARM_REQUEST && F[0][9] == M17L_ERR_NOT_ALLOWED);
+    R.confirm = true; m17_tnc_poll(&T3); R.confirm = false;
+    CHECK(!T3.armed);
+    cfg3 = cfg; cfg3.own_src = 0; m17_tnc_init(&T3, &HAL, &cfg3);
+    ctl(&T3, M17L_OP_TX_ARM_REQUEST, NULL, 0); R.confirm = true; m17_tnc_poll(&T3); R.confirm = false;
+    CHECK(!T3.armed);
+    R.out_len = 0;
+
+    /* 11. control: info, status, ping, polarity, unknown, foreign SetHardware ignored */
+    ctl(&T, M17L_OP_GET_INFO, NULL, 0);
+    ctl(&T, M17L_OP_GET_STATUS, NULL, 0);
+    uint8_t pl[3] = {1, 2, 3}; ctl(&T, M17L_OP_PING, pl, 3);
+    uint8_t pol[2] = {1, 0}; ctl(&T, M17L_OP_SET_POLARITY, pol, 2);
+    ctl(&T, 0x55, NULL, 0);
+    uint8_t mob[2] = {0xC1, 0x81}; send(&T, 0, KISS_CMD_SETHARDWARE, mob, 2);
+    k = out_frames(F, L, 16);
+    CHECK(k == 5);
+    CHECK(F[0][6] == 0x82 && F[0][8] == 1 && strncmp((char *)F[0] + 16, "m17link-fw-test", 15) == 0);
+    CHECK(F[1][6] == 0x83 && L[1] == 8 + 27);
+    CHECK(F[2][6] == 0x81 && L[2] == 11 && F[2][10] == 3);
+    CHECK(R.rx_inv && !R.tx_inv);
+    CHECK(F[4][6] == 0xFF && F[4][9] == M17L_ERR_UNKNOWN_OPCODE);
+
+    /* 12. RX path */
+    make_lsf(lsf, enc("W1AW"), true, 0);
+    m17_tnc_rx_lsf(&T, lsf);
+    uint8_t lich6[6]; memcpy(lich6, lsf + 10, 5); lich6[5] = 2 << 5;
+    uint8_t pay[16]; for (int i = 0; i < 16; i++) pay[i] = (uint8_t)(0xC0 + i);  /* needs escaping */
+    m17_tnc_rx_stream(&T, lich6, 0x8007, pay);
+    m17_tnc_rx_lost(&T);
+    uint8_t raw[] = {0x00, 0xC0, 0xDB, 0x42};
+    make_lsf(lsf, enc("W1AW"), false, 0);
+    m17_tnc_rx_packet(&T, lsf, raw, sizeof raw);
+    k = out_frames(F, L, 16);
+    CHECK(k == 5);
+    CHECK(F[0][0] == 0x20 && L[0] == 31);
+    m17kiss_stream_frame_t g;
+    CHECK(F[1][0] == 0x20 && m17kiss_stream_frame_parse(F[1] + 1, L[1] - 1, &g) && g.crc_ok && g.eos && g.fn == 7 && g.lich_cnt == 2 && memcmp(g.payload, pay, 16) == 0);
+    CHECK(L[2] == 1);
+    CHECK(F[3][0] == 0x10 && L[3] == 1 + 30 + 4 + 2 && m17kiss_crc16(F[3] + 31, 6) == 0);
+    CHECK(F[4][0] == 0x00 && L[4] == 4 && F[4][1] == 0xC0 && F[4][2] == 0xDB);
+
+    printf("tnc: %d checks, %d failures; sizeof(m17_tnc_t)=%zu bytes\n", checks, fails, sizeof(m17_tnc_t));
+    return fails ? 1 : 0;
+}

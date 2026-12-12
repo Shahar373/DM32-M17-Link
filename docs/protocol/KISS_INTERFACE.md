@@ -15,7 +15,7 @@ We also escape the type byte, which only matters for ports 12 and 13; M17 never 
 
 | Port | Type | Content, host → TNC | Content, TNC → host |
 |---|---|---|---|
-| 0 basic packet | `0x00` | Application payload, 1–822 bytes. The TNC prepends RAW `0x00` and builds the LSF (SRC = TNC id `M17LINK`, DST = `@ALL`) and the CRC. | Payload of a received **RAW** packet with a valid CRC, without the specifier or CRC. |
+| 0 basic packet | `0x00` | Application payload, 1–822 bytes. The TNC prepends RAW `0x00` and builds the LSF (SRC = **the radio's own callsign**, DST = `@ALL`; v0.1 says "TNC identifier", but on air the station must identify itself) and the CRC. | Payload of a received **RAW** packet with a valid CRC, without the specifier or CRC. |
 | 1 full packet | `0x10` | 30-byte LSF (CRC valid, packet mode) + type specifier + data + 2-byte packet CRC. | Same layout. Sent for every received packet with a valid CRC. |
 | 2 stream | `0x20` | A 30-byte stream LSF, then 26-byte frames: LICH chunk (5), `cnt<<5` (1), FN with EOS in bit 15 (2), payload (16), CRC over bytes 6–23 (2). | Same. A **0-byte** frame means the signal was lost before EOS, or a TX underrun or early stop. |
 
@@ -73,7 +73,11 @@ never reported as a hardware result.
 5. During a stream, data on another port terminates the stream (as v0.1 specifies) and is counted as a protocol violation.
 6. Frequency, power and mode are **not** settable over KISS. Airband (108–136 MHz) and broadcast FM are RX-only in the
    radio's core and board code, and nothing in this interface can change that.
-7. DM32-specific: the programming cable's serial line is also the PTT line. The firmware's `sharedptt` gate must stay
+7. **No impersonation, no encryption.** The SRC of every LSF the host supplies (ports 1 and 2) must equal the
+   callsign configured on the radio. If it does not, the TNC refuses and counts `src_mismatch`. With no callsign
+   configured, arming is refused. Packets with encryption-type bits set are refused. RadioFoundry likewise refuses M17
+   TX without a callsign.
+8. DM32-specific: the programming cable's serial line is also the PTT line. The firmware's `sharedptt` gate must stay
    enabled. The host never drives DTR or RTS (`SerialTransport` holds them low).
 
 ## 4. Implementation map
@@ -85,6 +89,7 @@ never reported as a hardware result.
 | Transports: serial, TCP, simulator | `host/sdk/python/m17link/transport.py` | Serial/TCP: IMPLEMENTED, HARDWARE_UNVERIFIED. Simulator: SIMULATION_VERIFIED |
 | Client: reader thread, bounded queue, control with seq/timeout, reconnect, paced stream TX, cancel | `host/sdk/python/m17link/client.py` | SIMULATION_VERIFIED |
 | Simulated TNC (real core TX → baseband → real core RX) | `host/sdk/python/m17link/tnc_sim.py` | SIMULATION_VERIFIED |
+| Firmware TNC state machine (portable C, fake-HAL tested, 1,232 B RAM, no 823 B stack copies) | `firmware/host_interface/m17_tnc.{h,c}` | IMPLEMENTED, HOST_VERIFIED (37 checks, ASan/UBSan clean). Not yet linked into RadioFoundry: HARDWARE_UNVERIFIED |
 | Diagnostics CLI | `tools/diagnostics/m17kiss.py` | SIMULATION_VERIFIED |
 | Tests | `tests/unit/test_kiss.c`, `tests/integration/test_kiss.py` | 18 pytest + C unit pass |
 

@@ -1,0 +1,91 @@
+diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
+index cbe103df..f906583b 100644
+--- a/boards/dm32/radio_dm32.c
++++ b/boards/dm32/radio_dm32.c
+@@ -177,6 +177,9 @@ static void lna(uint32_t hz, bool on)
+ 
+ static void pa_select(void)
+ {
++#if CONFIG_M17LINK_RX_ONLY
++	return;		// lab RX-only build: the PA is never selected
++#endif
+ 	hrc_pin_write(tx_uhf ? PIN_UHF_PA : PIN_VHF_PA, true);
+ }
+ 
+@@ -585,6 +588,10 @@ static void keyup_plan(uint32_t hz)
+ 
+ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
+ {
++#if CONFIG_M17LINK_RX_ONLY
++	(void)hz; (void)bw; (void)power; (void)tone;
++	return false;
++#endif
+ 	if (!board_in_band(hz, true) || rf_unlocked) {
+ 		return false;
+ 	}
+diff --git a/config/features.mk b/config/features.mk
+index f4e553c5..d5d5c8f7 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -609,6 +609,11 @@ CONFIG_DMR_DATA_CORE := $(if $(strip $(foreach f,DMR_SMS DMR_ARS DMR_LRRP DMR_SI
+ # Derived: the position service (core/position) is built for the GPS and for everything that reports our position
+ CONFIG_POSITION := $(if $(strip $(foreach f,GPS APRS DMR_LRRP DMR_GPS,$(call feature_on,$(f)))),y,n)
+ 
++# DM32-M17-Link lab profile: the radio can never transmit (docs/hardware/HARDWARE_PROFILE.md). Off by default here;
++# DM32-M17-Link's build_profiles.sh turns it on for the lab-rx-only profile. Enforced in three places: the radio
++# core's TX hold, the board's tx() and the PA select line
++CONFIG_M17LINK_RX_ONLY ?= n
++FEATURES += M17LINK_RX_ONLY
+ FEATURE_DEFS := $(foreach f,$(FEATURES) DMR_DATA_CORE POSITION AIR IMBE MBE,-DCONFIG_$(f)=$(if $(call feature_on,$(f)),1,0))
+ 
+ ## Numeric build values (board config.mk sets the defaults; the command line overrides)
+diff --git a/core/config.h b/core/config.h
+index 5ea39663..486a01e1 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -335,6 +335,10 @@
+ #ifndef CONFIG_NAND_STORAGE
+ #define CONFIG_NAND_STORAGE		0
+ #endif
++#ifndef CONFIG_M17LINK_RX_ONLY
++#define CONFIG_M17LINK_RX_ONLY		0
++#endif
++
+ #ifndef CONFIG_AM_RX
+ #define CONFIG_AM_RX			CONFIG_FM
+ #endif
+diff --git a/core/m17/m17_engine.c b/core/m17/m17_engine.c
+index a4585458..986dfc9d 100644
+--- a/core/m17/m17_engine.c
++++ b/core/m17/m17_engine.c
+@@ -231,7 +231,7 @@ void m17_engine_init(m17_engine_t *e, const m17_engine_cfg_t *cfg, const m17_eng
+ 
+ bool m17_engine_tx_start(m17_engine_t *e, uint8_t type, const uint8_t *data, uint16_t len)
+ {
+-	if (e->cfg.tx_inhibit)
++	if (CONFIG_M17LINK_RX_ONLY || e->cfg.tx_inhibit)
+ 		return false;
+ 	e->active = false;
+ 	e->stop = false;
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index a56b4f93..fc15ec1e 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -1733,7 +1733,7 @@ static bool tx_held(const radio_sm_t *sm)
+ #if CONFIG_THERMAL
+ 	hot = sm->thermal.level == THERM_HALT;	// for good, until a reset
+ #endif
+-	return sm->set.tx_inhibit || (board_hwopt_pending() != NULL) || (sm->batt.level == BATT_CRITICAL) || hot;
++	return CONFIG_M17LINK_RX_ONLY || sm->set.tx_inhibit || (board_hwopt_pending() != NULL) || (sm->batt.level == BATT_CRITICAL) || hot;
+ }
+ 
+ static bool key_tx(const radio_sm_t *sm, uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
+@@ -1753,7 +1753,7 @@ static uint8_t tx_check(const radio_sm_t *sm)
+ 	const channel_t *ch = &sm->view.ch;
+ 	// A trunked channel's frequencies are the system's: checked when it keys (p25t_tick, p25t_burst)
+ 	bool trunk = ch->kind == CODEPLUG_KIND_P25_TRUNK;
+-	if (sm->set.tx_inhibit || (!trunk && !tx_limit_allows(ch->tx_hz))) {
++	if (CONFIG_M17LINK_RX_ONLY || sm->set.tx_inhibit || (!trunk && !tx_limit_allows(ch->tx_hz))) {
+ 		return TXDENY_INHIBIT;		// the test TX limit denies PTT as the inhibit does
+ 	}
+ #if CONFIG_AM_RX

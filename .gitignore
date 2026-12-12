@@ -9,3 +9,4 @@ captures/synthetic/*.f32
 captures/synthetic/*.cf32
 !captures/synthetic/*.sigmf-meta
 .venv/
+firmware/_work/
