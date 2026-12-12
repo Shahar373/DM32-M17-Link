@@ -179,6 +179,19 @@ jobs:
           done
       - name: RadioFoundry host tests with the overlays
         run: make -C firmware/_work/pr/tests/host -j"$(nproc)"
+      - name: UI flows, including the on-radio apps in uiSimApps (Messages, Link test, Health, Band scope)
+        run: make -C firmware/_work/pr/tests/host -j"$(nproc)" run-ui
+      - name: Stack check of the RX+TX images (static worst case per task)
+        run: |
+          set -o pipefail
+          for p in m17link-daily m17link-experimental; do
+            (cd firmware/_work/pr && make -s BOARD=dm32 BUILD=build/m17link-$p \
+              CSKY_GCC_DIR="$GITHUB_WORKSPACE/firmware/_work/toolchain/opt/csky-elf/bin/" \
+              $(../../scripts/build_profiles.sh --vars $p) stack-check) | tee stack-$p.txt
+            grep -q "every task fits" stack-$p.txt
+          done
+      - name: LGPL relink kit for m17link-daily (relinked image must be identical; the kit is not uploaded)
+        run: firmware/scripts/make_relink_kit.sh m17link-daily "$RUNNER_TEMP/relink-kit"
       - name: Offline preflight on the released image (RX-only proofs from the image, flags and map)
         run: |
           python tools/preflight/m17link_preflight.py --firmware firmware/_work/pr/build/m17link-daily-rx-only-novoice --release-only --json fw_preflight.json | tee fw_preflight.txt
