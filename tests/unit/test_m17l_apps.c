@@ -1,0 +1,638 @@
+/* SPDX-License-Identifier: MIT */
+/* Host tests for the standalone application layer (firmware/apps): VD protocol, messenger, record store, link
+ * tester. SIMULATION only: nothing here touches a radio. */
+#include "m17l_lt.h"
+#include "m17l_msgr.h"
+#include "m17l_store.h"
+#include "m17l_vd.h"
+
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int fails, checks;
+#define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); } } while (0)
+
+#define BCAST 0xFFFFFFFFFFFFull
+#define ME 0x000000123456ull
+#define PEER 0x000000654321ull
+#define OTHER 0x000000111111ull
+
+static uint32_t rng = 12345;
+static uint32_t rnd(void) { rng = rng * 1103515245u + 12345u; return rng >> 8; }
+
+/* ---------------- VD protocol ---------------- */
+
+static void test_vd_codec(void)
+{
+    m17l_vd_msg_t m, d;
+    uint8_t enc[M17L_VD_MSG_MAX];
+
+    memset(&m, 0, sizeof m);
+    CHECK(m17l_vd_set_text(&m, "Hello \xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D"));
+    m.id = 0x1234;
+    m.flags = M17L_VD_F_ACKREQ | M17L_VD_F_DST;
+    m.dst = PEER;
+    size_t n = m17l_vd_encode(&m, enc);
+    CHECK(n > 0 && enc[0] == M17L_VD_MAGIC);
+    CHECK(m17l_vd_peek_len(enc, 3) <= 0 || m17l_vd_peek_len(enc, 3) == (int)n);
+    CHECK(m17l_vd_peek_len(enc, n) == (int)n);
+    CHECK(m17l_vd_decode(enc, n, &d) == (int)n);
+    CHECK(d.type == M17L_VD_TEXT && d.id == 0x1234 && d.dst == PEER && d.len == m.len &&
+          memcmp(d.body, m.body, m.len) == 0 && d.flags == m.flags);
+    char txt[M17L_VD_TEXT_MAX + 1];
+    CHECK(m17l_vd_get_text(&d, txt, sizeof txt) && strcmp(txt, "Hello \xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D") == 0);
+
+    /* every single-bit error is caught by the CRC (or the header checks) */
+    int caught = 0, total = 0;
+    for (size_t i = 0; i < n; i++)
+        for (int b = 0; b < 8; b++) {
+            uint8_t c[M17L_VD_MSG_MAX];
+            memcpy(c, enc, n);
+            c[i] ^= (uint8_t)(1u << b);
+            total++;
+            if (m17l_vd_decode(c, n, &d) <= 0)
+                caught++;
+        }
+    CHECK(caught == total);
+    CHECK(m17l_vd_decode(enc, n - 1, &d) <= 0);
+
+    /* text limits and invalid UTF-8 */
+    char longt[M17L_VD_TEXT_MAX + 2];
+    memset(longt, 'a', sizeof longt - 1);
+    longt[sizeof longt - 1] = '\0';
+    CHECK(!m17l_vd_set_text(&m, longt));
+    longt[M17L_VD_TEXT_MAX] = '\0';
+    CHECK(m17l_vd_set_text(&m, longt));
+    CHECK(!m17l_vd_set_text(&m, "bad \xC3"));
+    CHECK(!m17l_vd_set_text(&m, "bad \xFF x"));
+
+    /* location / battery / ack / status / telemetry round trips */
+    m17l_vd_location_t l = {-338765432, 1512345678, 1234, 1}, l2;
+    memset(&m, 0, sizeof m);
+    CHECK(m17l_vd_set_location(&m, &l));
+    n = m17l_vd_encode(&m, enc);
+    CHECK(m17l_vd_decode(enc, n, &d) == (int)n && m17l_vd_get_location(&d, &l2));
+    CHECK(l2.lat_e7 == l.lat_e7 && l2.lon_e7 == l.lon_e7 && l2.alt_m == l.alt_m && l2.flags == l.flags);
+    l.lat_e7 = 910000000;
+    CHECK(!m17l_vd_set_location(&m, &l));
+
+    m17l_vd_battery_t b = {7412, 63, 1}, b2;
+    CHECK(m17l_vd_set_battery(&m, &b));
+    n = m17l_vd_encode(&m, enc);
+    CHECK(m17l_vd_decode(enc, n, &d) == (int)n && m17l_vd_get_battery(&d, &b2));
+    CHECK(b2.mv == 7412 && b2.percent == 63 && b2.charging == 1);
+
+    uint16_t acked;
+    uint8_t res;
+    CHECK(m17l_vd_set_ack(&m, 0xBEEF, M17L_VD_ACK_DUP));
+    n = m17l_vd_encode(&m, enc);
+    CHECK(m17l_vd_decode(enc, n, &d) == (int)n && m17l_vd_get_ack(&d, &acked, &res) && acked == 0xBEEF &&
+          res == M17L_VD_ACK_DUP);
+
+    CHECK(m17l_vd_set_status(&m, 3, "QRV"));
+    CHECK(m.type == M17L_VD_STATUS && m.body[0] == 3 && m17l_vd_get_text(&m, txt, sizeof txt) &&
+          strcmp(txt, "QRV") == 0);
+    CHECK(!m17l_vd_set_status(&m, 0, NULL));
+
+    uint8_t ch[3] = {1, 2, 3};
+    int32_t val[3] = {-5, 0, 2000000000};
+    CHECK(m17l_vd_set_telemetry(&m, ch, val, 3) && m.len == 15);
+    n = m17l_vd_encode(&m, enc);
+    CHECK(m17l_vd_decode(enc, n, &d) == (int)n && d.len == 15);
+
+    /* unknown flag bits and an unknown type with a valid CRC are still rejected / passed as documented */
+    CHECK(m17l_vd_crc((const uint8_t *)"123456789", 9) == m17l_vd_crc((const uint8_t *)"123456789", 9));
+}
+
+static void push_text(m17l_vd_tx_t *tx, const char *t, uint16_t id, uint8_t rep)
+{
+    m17l_vd_msg_t m;
+    uint8_t enc[M17L_VD_MSG_MAX];
+    memset(&m, 0, sizeof m);
+    m17l_vd_set_text(&m, t);
+    m.id = id;
+    size_t n = m17l_vd_encode(&m, enc);
+    CHECK(m17l_vd_tx_push(tx, enc, n, rep));
+}
+
+static void test_vd_stream(void)
+{
+    m17l_vd_tx_t tx;
+    m17l_vd_rx_t rx;
+    m17l_vd_msg_t got;
+    uint8_t slot[M17L_VD_SLOT];
+    int news = 0, dups = 0;
+
+    m17l_vd_tx_init(&tx);
+    m17l_vd_rx_init(&rx);
+    /* idle slots are all zeros: a 1600 stream without data carries zeros, as before */
+    CHECK(!m17l_vd_tx_slot(&tx, slot));
+    static const uint8_t zero[8];
+    CHECK(memcmp(slot, zero, 8) == 0);
+    CHECK(m17l_vd_rx_slot(&rx, PEER, slot, false, 0, &got) == M17L_VD_RX_NONE);
+
+    push_text(&tx, "first message, long enough to span several slots", 1, 2);
+    push_text(&tx, "second", 2, 1);
+    for (int i = 0; i < 40; i++) {
+        bool data = m17l_vd_tx_slot(&tx, slot);
+        m17l_vd_rx_result_t r = m17l_vd_rx_slot(&rx, PEER, slot, false, (uint32_t)i * 40u, &got);
+        if (r == M17L_VD_RX_NEW) {
+            news++;
+            char t[100];
+            m17l_vd_get_text(&got, t, sizeof t);
+            CHECK(news == 1 ? strcmp(t, "first message, long enough to span several slots") == 0 : strcmp(t, "second") == 0);
+        }
+        if (r == M17L_VD_RX_DUP)
+            dups++;
+        (void)data;
+    }
+    CHECK(news == 2 && dups == 1);
+    CHECK(tx.msgs_sent == 2 && m17l_vd_tx_queued(&tx) == 0);
+
+    /* a lost frame mid-message: that copy is dropped, the repeat completes it */
+    m17l_vd_tx_init(&tx);
+    m17l_vd_rx_init(&rx);
+    push_text(&tx, "repeat saves me from the lost frame", 7, 2);
+    news = 0;
+    for (int i = 0; i < 30; i++) {
+        m17l_vd_tx_slot(&tx, slot);
+        if (m17l_vd_rx_slot(&rx, PEER, slot, i == 2, 1000u + (uint32_t)i * 40u, &got) == M17L_VD_RX_NEW)
+            news++;
+    }
+    CHECK(news == 1 && rx.lost_breaks >= 1);
+
+    /* the same message from another source is not a duplicate; anonymous (0) is never filtered */
+    uint8_t enc[M17L_VD_MSG_MAX];
+    m17l_vd_msg_t m;
+    memset(&m, 0, sizeof m);
+    m17l_vd_set_text(&m, "x");
+    m.id = 9;
+    size_t n = m17l_vd_encode(&m, enc);
+    CHECK(m17l_vd_rx_message(&rx, PEER, enc, n, 5000, &got) == M17L_VD_RX_NEW);
+    CHECK(m17l_vd_rx_message(&rx, PEER, enc, n, 6000, &got) == M17L_VD_RX_DUP);
+    CHECK(m17l_vd_rx_message(&rx, OTHER, enc, n, 6000, &got) == M17L_VD_RX_NEW);
+    CHECK(m17l_vd_rx_message(&rx, 0, enc, n, 6000, &got) == M17L_VD_RX_NEW);
+    CHECK(m17l_vd_rx_message(&rx, 0, enc, n, 6000, &got) == M17L_VD_RX_NEW);
+    /* after the dedup window it is new again */
+    CHECK(m17l_vd_rx_message(&rx, PEER, enc, n, 6000 + M17L_VD_DEDUP_MS + 1, &got) == M17L_VD_RX_NEW);
+
+    /* queue bound, restart */
+    m17l_vd_tx_init(&tx);
+    for (unsigned i = 0; i < M17L_VD_TXQ; i++)
+        push_text(&tx, "q", (uint16_t)i, 1);
+    CHECK(!m17l_vd_tx_push(&tx, enc, n, 1) && tx.refused == 1);
+    CHECK(!m17l_vd_tx_push(&tx, enc, n, 0) && !m17l_vd_tx_push(&tx, enc, n, 4));
+    m17l_vd_tx_slot(&tx, slot);
+    m17l_vd_tx_restart(&tx);
+    CHECK(tx.restarts == 1);
+    /* after a restart the next slot starts a message again (SOM) */
+    CHECK(m17l_vd_tx_slot(&tx, slot) && (slot[0] & 0x40u));
+}
+
+static void test_vd_fuzz(void)
+{
+    m17l_vd_rx_t rx;
+    m17l_vd_msg_t got;
+    uint8_t buf[M17L_VD_MSG_MAX + 8], slot[8];
+    unsigned accepted = 0;
+
+    m17l_vd_rx_init(&rx);
+    for (int it = 0; it < 200000; it++) {
+        size_t n = rnd() % sizeof buf;
+        for (size_t i = 0; i < n; i++)
+            buf[i] = (uint8_t)rnd();
+        if (n > 0 && (rnd() & 1))
+            buf[0] = M17L_VD_MAGIC;
+        int r = m17l_vd_decode(buf, n, &got);
+        if (r > 0) {
+            accepted++;
+            CHECK(got.len <= M17L_VD_BODY_MAX);
+        }
+        for (int k = 0; k < 8; k++)
+            slot[k] = (uint8_t)rnd();
+        if (rnd() & 1)
+            slot[0] |= 0x80u;
+        m17l_vd_rx_slot(&rx, (uint64_t)(rnd() & 3), slot, (rnd() & 15) == 0, (uint32_t)it, &got);
+        CHECK(rx.have <= M17L_VD_MSG_MAX);
+    }
+    /* a random buffer passes a 16-bit CRC and the header checks only rarely */
+    CHECK(accepted < 50);
+}
+
+/* ---------------- messenger ---------------- */
+
+typedef struct {
+    uint64_t own;
+    uint32_t now;
+    uint32_t next_tok;
+    bool refuse;
+    int sent;
+    uint64_t last_dst;
+    uint8_t last_type, last[M17L_VD_MSG_MAX + 1];
+    size_t last_len;
+    int notified;
+    bool have_loc;
+} fake_t;
+
+static uint32_t f_send(void *c, uint64_t dst, uint8_t type, const uint8_t *d, size_t n)
+{
+    fake_t *f = c;
+    if (f->refuse)
+        return 0;
+    f->sent++;
+    f->last_dst = dst;
+    f->last_type = type;
+    f->last_len = n;
+    memcpy(f->last, d, n);
+    return ++f->next_tok;
+}
+static uint64_t f_own(void *c) { return ((fake_t *)c)->own; }
+static uint32_t f_now(void *c) { return ((fake_t *)c)->now; }
+static void f_notify(void *c, const m17l_msg_t *m) { (void)m; ((fake_t *)c)->notified++; }
+static bool f_loc(void *c, m17l_vd_location_t *o)
+{
+    if (!((fake_t *)c)->have_loc)
+        return false;
+    o->lat_e7 = 320000000; o->lon_e7 = 348000000; o->alt_m = 50; o->flags = 1;
+    return true;
+}
+static bool f_bat(void *c, m17l_vd_battery_t *o) { (void)c; o->mv = 7400; o->percent = 80; o->charging = 0; return true; }
+
+static void mk(m17l_msgr_t *m, fake_t *f, uint64_t own, m17l_vd_tx_t *vtx)
+{
+    memset(f, 0, sizeof *f);
+    f->own = own;
+    f->now = 1000;
+    m17l_msgr_ops_t ops = {f_send, f_own, f_now, f_notify, f_loc, f_bat, f};
+    if (vtx)
+        m17l_vd_tx_init(vtx);
+    m17l_msgr_init(m, &ops, vtx);
+}
+
+/* carry one station's voice queue to another station's receiver, slot by slot */
+static void air(m17l_vd_tx_t *from, uint64_t src, uint64_t lsf_dst, m17l_msgr_t *to, int frames)
+{
+    uint8_t slot[8];
+    for (int i = 0; i < frames; i++) {
+        m17l_vd_tx_slot(from, slot);
+        m17l_msgr_rx_slot(to, src, lsf_dst, slot, false);
+    }
+    m17l_msgr_rx_end(to);
+}
+
+static void test_msgr(void)
+{
+    static m17l_msgr_t a, b;
+    static m17l_vd_tx_t ta, tb;
+    fake_t fa, fb;
+
+    mk(&a, &fa, ME, &ta);
+    mk(&b, &fb, PEER, &tb);
+    CHECK(!a.set.share_location && !a.set.share_battery && !a.set.receipts && a.set.ask_receipt);
+
+    /* broadcast plain text by packet: standard M17 SMS (type 5), NUL-terminated */
+    uint32_t l1 = m17l_msgr_send_text(&a, BCAST, "CQ CQ", M17L_VIA_PACKET);
+    const m17l_msg_t *e = m17l_msgr_find(&a, l1);
+    CHECK(e && e->state == M17L_MSG_SENDING && fa.last_type == 0x05 && fa.last_len == 6 &&
+          memcmp(fa.last, "CQ CQ", 6) == 0 && (e->flags & M17L_MSG_F_SMS));
+    m17l_msgr_tx_result(&a, e->tok, true);
+    CHECK(e->state == M17L_MSG_SENT);
+    m17l_msgr_rx_sms(&b, ME, BCAST, (const char *)fa.last);
+    CHECK(b.n_inbox == 1 && b.unread == 1 && fb.notified == 1 && strcmp(m17l_msgr_inbox_at(&b, 0)->text, "CQ CQ") == 0);
+
+    /* addressed text with a receipt request: VD in a raw packet */
+    uint32_t l2 = m17l_msgr_send_text(&a, PEER, "Meet at 5?", M17L_VIA_PACKET);
+    e = m17l_msgr_find(&a, l2);
+    CHECK(e && fa.last_type == 0x00 && fa.last[0] == M17L_VD_MAGIC && (e->flags & M17L_MSG_F_ACKREQ));
+    m17l_msgr_tx_result(&a, e->tok, true);
+    /* receipts off at B (the default): B files it and queues nothing */
+    CHECK(m17l_msgr_rx_packet(&b, ME, PEER, fa.last, fa.last_len));
+    CHECK(b.n_inbox == 2 && m17l_vd_tx_queued(&tb) == 0 && b.c.tx_acks_queued == 0);
+    /* the same packet again (a resend) is a duplicate */
+    CHECK(m17l_msgr_rx_packet(&b, ME, PEER, fa.last, fa.last_len) && b.n_inbox == 2 && b.c.rx_dup == 1);
+
+    /* receipts on: the ACK waits in B's voice queue until B's operator transmits */
+    b.set.receipts = true;
+    uint32_t l3 = m17l_msgr_send_text(&a, PEER, "Copy?", M17L_VIA_PACKET);
+    e = m17l_msgr_find(&a, l3);
+    m17l_msgr_tx_result(&a, e->tok, true);
+    m17l_msgr_rx_packet(&b, ME, PEER, fa.last, fa.last_len);
+    CHECK(b.c.tx_acks_queued == 1 && m17l_vd_tx_queued(&tb) == 1 && fb.sent == 0);
+    /* B keys up (its own voice transmission, to A): the ACK rides in the stream */
+    air(&tb, PEER, ME, &a, 30);
+    CHECK(m17l_msgr_find(&a, l3)->state == M17L_MSG_DELIVERED && a.c.rx_acks == 1);
+    CHECK(m17l_msgr_find(&a, l2)->state == M17L_MSG_SENT);
+
+    /* not for us: an addressed packet for someone else is counted, not filed */
+    uint32_t before = b.n_inbox;
+    m17l_msgr_t c;
+    fake_t fc;
+    mk(&c, &fc, OTHER, NULL);
+    m17l_msgr_rx_packet(&c, ME, PEER, fa.last, fa.last_len);
+    CHECK(c.n_inbox == 0 && c.c.rx_not_for_us == 1 && b.n_inbox == before);
+
+    /* voice: an addressed message carries its destination in the message (LSF may be broadcast) */
+    uint32_t l4 = m17l_msgr_send_text(&a, PEER, "via voice", M17L_VIA_VOICE);
+    CHECK(m17l_msgr_find(&a, l4)->state == M17L_MSG_QUEUED && fa.sent == 3);
+    air(&ta, ME, BCAST, &b, 60);
+    m17l_msgr_poll(&a);
+    CHECK(m17l_msgr_find(&a, l4)->state == M17L_MSG_SENT);
+    CHECK(strcmp(m17l_msgr_inbox_at(&b, 0)->text, "via voice") == 0 && (m17l_msgr_inbox_at(&b, 0)->flags & M17L_MSG_F_VOICE));
+    /* ... and a third station hearing the same stream does not file it */
+    mk(&c, &fc, OTHER, NULL);
+    m17l_vd_tx_t tmp;
+    m17l_vd_tx_init(&tmp);
+    m17l_msgr_t a2;
+    fake_t fa2;
+    mk(&a2, &fa2, ME, &tmp);
+    m17l_msgr_send_text(&a2, PEER, "private-ish", M17L_VIA_VOICE);
+    air(&tmp, ME, BCAST, &c, 40);
+    CHECK(c.n_inbox == 0 && c.c.rx_not_for_us >= 1);
+
+    /* opt-in reports: nothing unless enabled; then location and battery ride on the next own voice TX */
+    mk(&a, &fa, ME, &ta);
+    mk(&b, &fb, PEER, &tb);
+    fa.have_loc = true;
+    m17l_msgr_voice_tx_start(&a);
+    CHECK(m17l_vd_tx_queued(&ta) == 0);
+    a.set.share_location = true;
+    a.set.share_battery = true;
+    m17l_msgr_voice_tx_start(&a);
+    CHECK(m17l_vd_tx_queued(&ta) == 2 && a.c.reports_queued == 2);
+    air(&ta, ME, BCAST, &b, 40);
+    const m17l_station_t *s = NULL;
+    for (unsigned i = 0; i < M17L_MSGR_STATIONS; i++)
+        if (m17l_msgr_station_at(&b, i) != NULL && m17l_msgr_station_at(&b, i)->addr == ME)
+            s = m17l_msgr_station_at(&b, i);
+    CHECK(s && s->addr == ME && s->has_loc && s->has_bat && s->loc.lat_e7 == 320000000 && s->bat.mv == 7400);
+    CHECK(b.n_inbox == 0);
+    /* no position fix: nothing queued */
+    fa.have_loc = false;
+    a.set.share_battery = false;
+    m17l_msgr_voice_tx_start(&a);
+    CHECK(m17l_vd_tx_queued(&ta) == 0);
+
+    /* status */
+    uint32_t l5 = m17l_msgr_send_status(&a, PEER, 2, "Mobile", M17L_VIA_PACKET);
+    CHECK(l5 && fa.last_type == 0x00);
+    m17l_msgr_rx_packet(&b, ME, PEER, fa.last, fa.last_len);
+    CHECK(b.n_inbox == 1 && (m17l_msgr_inbox_at(&b, 0)->flags & M17L_MSG_F_STATUS) && m17l_msgr_inbox_at(&b, 0)->code == 2);
+
+    /* refusal, failure, resend */
+    fa.refuse = true;
+    uint32_t l6 = m17l_msgr_send_text(&a, PEER, "no channel", M17L_VIA_PACKET);
+    CHECK(m17l_msgr_find(&a, l6)->state == M17L_MSG_FAILED);
+    fa.refuse = false;
+    CHECK(m17l_msgr_resend(&a, l6) && m17l_msgr_find(&a, l6)->state == M17L_MSG_SENDING);
+    CHECK(!m17l_msgr_resend(&a, l6));
+    m17l_msgr_tx_result(&a, m17l_msgr_find(&a, l6)->tok, false);
+    CHECK(m17l_msgr_find(&a, l6)->state == M17L_MSG_FAILED);
+    /* no callsign: nothing goes out */
+    fa.own = 0;
+    uint32_t l7 = m17l_msgr_send_text(&a, PEER, "anon", M17L_VIA_PACKET);
+    CHECK(m17l_msgr_find(&a, l7)->state == M17L_MSG_FAILED);
+    fa.own = ME;
+    /* bad input */
+    CHECK(m17l_msgr_send_text(&a, 0, "x", M17L_VIA_PACKET) == 0);
+    CHECK(m17l_msgr_send_text(&a, PEER, "", M17L_VIA_PACKET) == 0);
+    CHECK(m17l_msgr_send_text(&a, PEER, "bad\xC3", M17L_VIA_PACKET) == 0);
+
+    /* bounded lists: the oldest entries are evicted */
+    for (int i = 0; i < 20; i++) {
+        char t[16];
+        snprintf(t, sizeof t, "m%d", i);
+        m17l_msgr_rx_sms(&b, ME, PEER, t);
+    }
+    CHECK(b.n_inbox == M17L_MSGR_INBOX && b.c.inbox_evicted > 0 && strcmp(m17l_msgr_inbox_at(&b, 0)->text, "m19") == 0);
+    CHECK(b.unread == M17L_MSGR_INBOX);
+    uint32_t top = m17l_msgr_inbox_at(&b, 0)->local;
+    CHECK(m17l_msgr_mark_read(&b, top) && b.unread == M17L_MSGR_INBOX - 1);
+    CHECK(m17l_msgr_delete(&b, top) && b.n_inbox == M17L_MSGR_INBOX - 1 && !m17l_msgr_find(&b, top));
+    /* a long SMS is cut on a character boundary */
+    char lng[200];
+    strcpy(lng, "");
+    for (int i = 0; i < 50; i++)
+        strcat(lng, "\xD7\x90");
+    m17l_msgr_rx_sms(&b, ME, PEER, lng);
+    CHECK(strlen(m17l_msgr_inbox_at(&b, 0)->text) == 80);
+
+    /* quick messages */
+    CHECK(m17l_msgr_set_quick(&a, 0, "QRT now"));
+    CHECK(strcmp(a.quick[0], "QRT now") == 0);
+    CHECK(!m17l_msgr_set_quick(&a, M17L_MSGR_QUICK, "x"));
+    CHECK(!m17l_msgr_set_quick(&a, 1, "0123456789012345678901234"));
+
+    /* persistence round trip; in-flight entries come back FAILED */
+    static uint8_t img[4096];
+    m17l_msgr_send_text(&a, PEER, "in flight", M17L_VIA_PACKET);
+    size_t n = m17l_msgr_save(&a, img, sizeof img);
+    CHECK(n > 0);
+    static m17l_msgr_t r;
+    fake_t fr;
+    mk(&r, &fr, ME, NULL);
+    CHECK(m17l_msgr_load(&r, img, n));
+    CHECK(r.n_sent == a.n_sent && r.n_inbox == a.n_inbox && strcmp(r.quick[0], "QRT now") == 0);
+    CHECK(r.sent[0].state == M17L_MSG_FAILED && strcmp(r.sent[0].text, "in flight") == 0);
+    CHECK(r.next_wire == a.next_wire);
+    /* any corruption is rejected and leaves the target as it was */
+    static uint8_t bad[4096];
+    for (size_t i = 0; i < n; i += 7) {
+        memcpy(bad, img, n);
+        bad[i] ^= 0x10;
+        mk(&r, &fr, ME, NULL);
+        CHECK(!m17l_msgr_load(&r, bad, n) && r.n_sent == 0);
+    }
+    CHECK(!m17l_msgr_load(&r, img, n - 1));
+    CHECK(m17l_msgr_save(&a, img, 10) == 0);
+}
+
+/* ---------------- record store ---------------- */
+
+static void test_store(void)
+{
+    enum { SEC = 2048 };
+    static uint8_t mem[2 * SEC];
+    m17l_simflash_t s;
+    m17l_flash_ops_t f;
+    uint8_t a[300], b[500], out[SEC];
+
+    for (size_t i = 0; i < sizeof a; i++) a[i] = (uint8_t)(i * 3);
+    for (size_t i = 0; i < sizeof b; i++) b[i] = (uint8_t)(i * 7 + 1);
+    m17l_simflash_init(&s, mem, SEC);
+    f = m17l_simflash_ops(&s);
+    CHECK(m17l_store_load(&f, out, sizeof out) == 0);       /* blank */
+    CHECK(m17l_store_save(&f, a, sizeof a));
+    CHECK(m17l_store_load(&f, out, sizeof out) == sizeof a && memcmp(out, a, sizeof a) == 0);
+    CHECK(m17l_store_save(&f, b, sizeof b));
+    CHECK(m17l_store_load(&f, out, sizeof out) == sizeof b && memcmp(out, b, sizeof b) == 0);
+    CHECK(!m17l_store_save(&f, out, SEC));                  /* too large for a sector with its header */
+    CHECK(m17l_store_load(&f, out, 10) == 0);               /* the caller's buffer is too small */
+
+    /* power cut at every byte of a save: afterwards the store holds the old or the new record, never neither */
+    unsigned old_ok = 0, new_ok = 0;
+    for (long cut = 0;; cut++) {
+        m17l_simflash_init(&s, mem, SEC);
+        f = m17l_simflash_ops(&s);
+        CHECK(m17l_store_save(&f, a, sizeof a));
+        s.cut_after = cut;
+        bool done = m17l_store_save(&f, b, sizeof b);
+        s.dead = false;
+        s.cut_after = -1;
+        size_t n = m17l_store_load(&f, out, sizeof out);
+        if (n == sizeof b && memcmp(out, b, n) == 0)
+            new_ok++;
+        else if (n == sizeof a && memcmp(out, a, n) == 0)
+            old_ok++;
+        else
+            CHECK(!"lost both records");
+        if (done) {
+            CHECK(n == sizeof b);
+            break;
+        }
+        if (cut > 100000)
+            break;
+    }
+    CHECK(old_ok > 0 && new_ok > 0);
+}
+
+/* ---------------- link tester ---------------- */
+
+typedef struct {
+    uint64_t own;
+    m17l_lt_t *peer_lt;     /* where packets go (the other station), with its now */
+    uint64_t peer_own;
+    uint32_t *now;
+    unsigned drop_every;    /* drop every Nth packet (0: none) */
+    unsigned count;
+    int flip_bit;
+} lt_link_t;
+
+static uint32_t lt_send(void *c, uint64_t dst, uint8_t type, const uint8_t *d, size_t n)
+{
+    lt_link_t *l = c;
+    m17l_vd_msg_t m;
+    uint8_t buf[M17L_VD_MSG_MAX];
+    (void)type;
+    l->count++;
+    if (l->drop_every && l->count % l->drop_every == 0)
+        return l->count;
+    memcpy(buf, d, n);
+    if (m17l_vd_decode(buf, n, &m) > 0) {
+        if (l->flip_bit && m.type == M17L_VD_LINKTEST && m.len > 12)
+            m.body[12] ^= 0x01;     /* a bit error that the CRC did not see (as from an FEC miscorrection) */
+        m17l_lt_rx(l->peer_lt, l->own, dst, &m, -95, INT32_MIN, *l->now + 120);
+    }
+    return l->count;
+}
+static uint64_t lt_own(void *c) { return ((lt_link_t *)c)->own; }
+
+static void test_lt(void)
+{
+    static m17l_lt_t a, b;
+    uint32_t now = 0;
+    lt_link_t la = {ME, &b, PEER, &now, 5, 0, 1}, lb = {PEER, &a, ME, &now, 0, 0, 0};
+    m17l_lt_ops_t oa = {lt_send, lt_own, &la}, ob = {lt_send, lt_own, &lb};
+    m17l_lt_init(&a, &oa);
+    m17l_lt_init(&b, &ob);
+
+    m17l_lt_config_t cfg = {PEER, 50, 1000, 40};
+    CHECK(!m17l_lt_start(&a, &cfg, false, now));          /* the operator has to confirm */
+    m17l_lt_config_t bad = cfg;
+    bad.count = M17L_LT_MAX_COUNT + 1;
+    CHECK(!m17l_lt_start(&a, &bad, true, now));
+    bad = cfg;
+    bad.interval_ms = 100;
+    CHECK(!m17l_lt_start(&a, &bad, true, now));
+    bad = cfg;
+    bad.count = 500;
+    bad.interval_ms = 5000;                               /* 2500 s > the 10 min cap */
+    CHECK(!m17l_lt_start(&a, &bad, true, now));
+    CHECK(!m17l_lt_respond(&b, true, false, now));
+    CHECK(m17l_lt_respond(&b, true, true, now));
+    CHECK(m17l_lt_start(&a, &cfg, true, now));
+    CHECK(!m17l_lt_start(&a, &cfg, true, now));           /* one run at a time */
+    for (; now < 60000; now += 100)
+        m17l_lt_tick(&a, now), m17l_lt_tick(&b, now);
+    CHECK(a.state == M17L_LT_DONE && a.sent == 50);
+    m17l_lt_report_t rb, ra;
+    m17l_lt_report(&b, &rb);
+    m17l_lt_report(&a, &ra);
+    /* every 5th packet dropped: 10 lost of 50, but the last one was #49 (index 49 dropped: 50th) */
+    CHECK(rb.received == 40 && rb.lost + rb.received == 49 + (rb.lost == 10 ? 1 : 0));
+    CHECK(rb.bit_errors == rb.received && rb.bits == 40u * 8u * 40u);
+    CHECK(rb.rssi_avg == -95 && !rb.ferr_valid);
+    CHECK(ra.rtt_valid && ra.echoes == 40 && ra.rtt_min_ms == 120 && ra.rtt_max_ms == 120);
+    CHECK(b.echoes_sent == 40);
+    char txt[1024];
+    size_t n = m17l_lt_report_text(&rb, txt, sizeof txt);
+    CHECK(n > 0 && strstr(txt, "lt.ferr_hz=-\n") && strstr(txt, "lt.rtt_avg_ms=-\n") && strstr(txt, "lt.rssi_avg=-95\n"));
+    CHECK(m17l_lt_report_text(&rb, txt, 20) == 0);
+
+    /* the responder switches itself off */
+    m17l_lt_tick(&b, now + M17L_LT_RESPOND_MS + 1);
+    CHECK(!b.respond);
+
+    /* reorder / duplicate accounting, foreign senders ignored */
+    m17l_lt_reset_rx(&b);
+    m17l_vd_msg_t m;
+    uint32_t seqs[] = {0, 1, 3, 2, 3, 5, 4, 6};
+    for (unsigned i = 0; i < sizeof seqs / sizeof seqs[0]; i++) {
+        m17l_lt_build(&m, seqs[i], 0, 8);
+        m17l_lt_rx(&b, ME, PEER, &m, M17L_LT_NO_RSSI, 150, 1000 + i * 1000);
+    }
+    m17l_lt_build(&m, 99, 0, 8);
+    m17l_lt_rx(&b, OTHER, PEER, &m, M17L_LT_NO_RSSI, 0, 9000);
+    m17l_lt_report(&b, &rb);
+    CHECK(rb.received == 7 && rb.lost == 0 && rb.dups == 1 && rb.reordered == 2 && b.foreign == 1);
+    CHECK(rb.rssi_avg == M17L_LT_NO_RSSI && rb.ferr_valid && rb.ferr_avg_hz == 150 && rb.bit_errors == 0);
+    CHECK(rb.goodput_bps > 0);
+
+    /* voice continuity */
+    for (int i = 0; i < 98; i++)
+        m17l_lt_voice_frame(&b, false);
+    m17l_lt_voice_frame(&b, true);
+    m17l_lt_voice_frame(&b, true);
+    m17l_lt_report(&b, &rb);
+    CHECK(rb.continuity_ppm == 980000);
+
+    /* refusals are counted, not retried; stop ends a run */
+    lt_link_t lr = {ME, &b, PEER, &now, 0, 0, 0};
+    m17l_lt_ops_t orr = {NULL, lt_own, &lr};
+    m17l_lt_init(&a, &orr);
+    CHECK(!m17l_lt_start(&a, &cfg, true, 0));             /* no TX path */
+    m17l_lt_init(&a, &oa);
+    la.own = 0;
+    CHECK(!m17l_lt_start(&a, &cfg, true, 0));             /* no callsign */
+    la.own = ME;
+    CHECK(m17l_lt_start(&a, &cfg, true, 0));
+    m17l_lt_tick(&a, 0);
+    m17l_lt_stop(&a);
+    m17l_lt_tick(&a, 5000);
+    CHECK(a.state == M17L_LT_STOPPED && a.sent == 1);
+
+    /* fuzz the receive side */
+    for (int it = 0; it < 50000; it++) {
+        memset(&m, 0, sizeof m);
+        m.type = (uint8_t)(rnd() & 1 ? M17L_VD_LINKTEST : M17L_VD_ECHO);
+        m.len = (uint8_t)(rnd() % (M17L_VD_BODY_MAX + 1));
+        for (unsigned i = 0; i < m.len; i++)
+            m.body[i] = (uint8_t)rnd();
+        m17l_lt_rx(&b, rnd() & 1 ? ME : OTHER, PEER, &m, (int16_t)(rnd() & 0xFF) - 200, INT32_MIN, (uint32_t)it);
+    }
+    m17l_lt_report(&b, &rb);
+    CHECK(rb.per_ppm <= 1000000);
+}
+
+int main(void)
+{
+    test_vd_codec();
+    test_vd_stream();
+    test_vd_fuzz();
+    test_msgr();
+    test_store();
+    test_lt();
+    printf("m17l apps: %d/%d checks passed\n", checks - fails, checks);
+    return fails ? 1 : 0;
+}

@@ -1,0 +1,167 @@
+/* SPDX-License-Identifier: MIT */
+/*
+ * M17Link Radio Messenger: the message store and rules behind the radio's Messenger screens, independent of
+ * RadioFoundry (the binding is firmware/rf_tree/core/m17link/m17link_apps.c). Spec: docs/architecture/MESSENGER.md.
+ *
+ *   send (UI) --packet--> ops.send_packet: one M17 packet through the radio's own TX path (central TX gate, CSMA,
+ *                         TOT). Plain text without a receipt goes as standard M17 SMS (type 0x05) so that other M17
+ *                         radios read it; with a receipt as an M17Link VD message (RAW, m17l_vd.h)
+ *             --voice---> the VD queue: sent in the data half of the operator's next Codec 2 1600 transmission
+ *   receive   standard SMS packets, VD packets and VD messages from voice+data streams -> inbox; ACK -> delivered;
+ *             location, battery, status and telemetry -> the station table (and status texts to the inbox)
+ *
+ * The messenger never keys the transmitter by itself. Delivery receipts (opt-in) and opt-in location/battery reports
+ * only ride on transmissions the operator starts (the VD queue); failed sends are resent only on the operator's ask.
+ * Storage is RAM; m17l_msgr_save/load give a versioned, CRC-checked image for a persistent store (m17l_store.h) that
+ * stays simulated until a flash region is approved (docs/architecture/MESSENGER.md, "Storage").
+ */
+#ifndef M17L_MSGR_H
+#define M17L_MSGR_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "m17l_vd.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#ifndef M17L_MSGR_INBOX
+#define M17L_MSGR_INBOX 12u
+#endif
+#ifndef M17L_MSGR_SENT
+#define M17L_MSGR_SENT 8u
+#endif
+#define M17L_MSGR_QUICK 8u
+#define M17L_MSGR_QUICK_LEN 24u
+#define M17L_MSGR_STATIONS 6u
+#define M17L_MSGR_TEXT M17L_VD_TEXT_MAX
+
+typedef enum {
+    M17L_MSG_QUEUED = 0,    /* voice: waits for the operator's next 1600 voice+data transmission */
+    M17L_MSG_SENDING,       /* packet: handed to the radio, result not yet known */
+    M17L_MSG_SENT,          /* on air (packet sent, or the whole message went out in a voice transmission) */
+    M17L_MSG_DELIVERED,     /* the peer's receipt (ACK) arrived */
+    M17L_MSG_FAILED         /* the radio refused (TX inhibit, busy channel, no callsign, ...): Resend is manual */
+} m17l_msg_state_t;
+
+typedef enum { M17L_VIA_PACKET = 0, M17L_VIA_VOICE = 1 } m17l_via_t;
+
+#define M17L_MSG_F_UNREAD 0x01u
+#define M17L_MSG_F_ACKREQ 0x02u
+#define M17L_MSG_F_STATUS 0x04u     /* a status message (its code in `code`) */
+#define M17L_MSG_F_SMS 0x08u        /* received/sent as standard M17 SMS (not VD) */
+#define M17L_MSG_F_VOICE 0x10u      /* received in a voice+data stream */
+
+typedef struct {
+    uint32_t local;             /* nonzero, stable while the entry exists */
+    uint16_t wire_id;           /* the VD message id (0 for standard SMS) */
+    uint64_t peer;              /* sent: the destination; inbox: the source (48-bit M17 address) */
+    uint32_t at_ms;
+    uint32_t tok;               /* sent by packet: the radio's token while SENDING */
+    uint8_t state, via, flags, code;
+    char text[M17L_MSGR_TEXT + 1];  /* UTF-8 */
+} m17l_msg_t;
+
+typedef struct {
+    uint64_t addr;
+    uint32_t at_ms;
+    bool has_loc, has_bat, has_status;
+    m17l_vd_location_t loc;
+    m17l_vd_battery_t bat;
+    uint8_t status;
+    uint8_t tele_n;
+    uint8_t tele_ch[4];
+    int32_t tele_val[4];
+} m17l_station_t;
+
+typedef struct {
+    bool share_location;        /* opt-in: a position report with each 1600 voice transmission. Default off */
+    bool share_battery;         /* opt-in: a battery report with each 1600 voice transmission. Default off */
+    bool receipts;              /* opt-in: answer receipt requests (rides on the next own transmission). Off */
+    bool ask_receipt;           /* request receipts for own messages. Default on */
+    uint8_t via;                /* default route for new messages (m17l_via_t) */
+} m17l_msgr_settings_t;
+
+typedef struct {
+    /* one M17 packet to dst: m17_type 0x05 (SMS, data = text + NUL) or 0x00 (RAW, data = a VD message).
+     * The radio applies its own TX gate. Returns a nonzero token (m17l_msgr_tx_result reports it) or 0: refused */
+    uint32_t (*send_packet)(void *ctx, uint64_t dst, uint8_t m17_type, const uint8_t *data, size_t len);
+    uint64_t (*own)(void *ctx);         /* own M17 address (0: no callsign set) */
+    uint32_t (*now_ms)(void *ctx);
+    void (*notify)(void *ctx, const m17l_msg_t *m);    /* a new inbox message (UI notification), may be NULL */
+    /* the current own position and battery, for opt-in reports (false: not available) */
+    bool (*location)(void *ctx, m17l_vd_location_t *out);
+    bool (*battery)(void *ctx, m17l_vd_battery_t *out);
+    void *ctx;
+} m17l_msgr_ops_t;
+
+typedef struct {
+    uint32_t rx_sms, rx_vd, rx_dup, rx_acks, rx_reports, rx_not_for_us;
+    uint32_t tx_packets, tx_refused, tx_voice_queued, tx_voice_sent, tx_acks_queued, reports_queued;
+    uint32_t inbox_evicted, sent_evicted;
+} m17l_msgr_counts_t;
+
+typedef struct {
+    m17l_msg_t inbox[M17L_MSGR_INBOX];  /* newest first */
+    uint8_t n_inbox, unread;
+    m17l_msg_t sent[M17L_MSGR_SENT];    /* newest first */
+    uint8_t n_sent;
+    char quick[M17L_MSGR_QUICK][M17L_MSGR_QUICK_LEN + 1];
+    m17l_station_t stations[M17L_MSGR_STATIONS];
+    m17l_msgr_settings_t set;
+    m17l_vd_rx_t rx;
+    m17l_vd_tx_t *vtx;                  /* the stream queue (shared with the audio path), may be NULL */
+    uint32_t vtx_sent_seen;             /* vtx->msgs_sent already accounted for */
+    uint32_t vq[M17L_VD_TXQ];           /* what each queued VD message is: a sent entry's local id, or 0 */
+    uint8_t vq_head, vq_tail;
+    uint32_t next_local;
+    uint16_t next_wire;
+    m17l_msgr_counts_t c;
+    m17l_msgr_ops_t ops;
+} m17l_msgr_t;
+
+void m17l_msgr_init(m17l_msgr_t *m, const m17l_msgr_ops_t *ops, m17l_vd_tx_t *vtx);
+
+/* ---- sending (UI task). Each returns the sent entry's local id, or 0 when refused (empty or invalid text, no
+ * callsign, VD queue full, radio refused: the entry then exists as FAILED, so the operator can resend it) -------- */
+uint32_t m17l_msgr_send_text(m17l_msgr_t *m, uint64_t dst, const char *utf8, m17l_via_t via);
+uint32_t m17l_msgr_send_status(m17l_msgr_t *m, uint64_t dst, uint8_t code, const char *utf8, m17l_via_t via);
+bool m17l_msgr_resend(m17l_msgr_t *m, uint32_t local);
+/* The radio's verdict on a packet token from send_packet */
+void m17l_msgr_tx_result(m17l_msgr_t *m, uint32_t token, bool sent);
+/* A locally initiated 1600 voice+data transmission starts: queue the opt-in reports (location, battery) */
+void m17l_msgr_voice_tx_start(m17l_msgr_t *m);
+/* Housekeeping (UI task, any rate): voice messages the stream has carried become SENT */
+void m17l_msgr_poll(m17l_msgr_t *m);
+
+/* ---- receiving (one task: the binding serialises) ---------------------------------------------------------------- */
+void m17l_msgr_rx_sms(m17l_msgr_t *m, uint64_t src, uint64_t dst, const char *utf8);
+/* An M17 packet of type 0x00 whose data may be a VD message (false: not ours) */
+bool m17l_msgr_rx_packet(m17l_msgr_t *m, uint64_t src, uint64_t dst, const uint8_t *data, size_t len);
+/* One stream data slot of a voice+data transmission from src to dst (lost: frame lost) */
+void m17l_msgr_rx_slot(m17l_msgr_t *m, uint64_t src, uint64_t dst, const uint8_t slot[8], bool lost);
+void m17l_msgr_rx_end(m17l_msgr_t *m);
+
+/* ---- the screens ------------------------------------------------------------------------------------------------- */
+const m17l_msg_t *m17l_msgr_inbox_at(const m17l_msgr_t *m, unsigned i);
+const m17l_msg_t *m17l_msgr_sent_at(const m17l_msgr_t *m, unsigned i);
+const m17l_msg_t *m17l_msgr_find(const m17l_msgr_t *m, uint32_t local);
+bool m17l_msgr_mark_read(m17l_msgr_t *m, uint32_t local);
+bool m17l_msgr_delete(m17l_msgr_t *m, uint32_t local);
+const m17l_station_t *m17l_msgr_station_at(const m17l_msgr_t *m, unsigned i);
+bool m17l_msgr_set_quick(m17l_msgr_t *m, unsigned i, const char *text);
+const char *m17l_state_name(uint8_t state);
+
+/* ---- persistence: a versioned image (magic, version, length, CRC-32) of the inbox, sent list, quick messages and
+ * settings. save returns its size (0: cap too small); load accepts only a whole, valid image of this version ------ */
+size_t m17l_msgr_save(const m17l_msgr_t *m, uint8_t *out, size_t cap);
+bool m17l_msgr_load(m17l_msgr_t *m, const uint8_t *in, size_t len);
+uint32_t m17l_crc32(const uint8_t *data, size_t len);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

@@ -15,6 +15,9 @@ SRC=${M17LINK_FW_TREE:-$W/pr}
 DAILY="CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n \
 CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n \
 CONFIG_LANG_ES=n"
+# Phase 6 application features (overlay 0006); empty until they land
+APPS=${M17LINK_APPS-""}
+EXPERIMENTAL=${M17LINK_EXPERIMENTAL-""}
 # profile -> make variables (see firmware/profiles.md)
 vars() {
 	case "$1" in
@@ -26,12 +29,17 @@ vars() {
 	# Daily: every network service kept (DMR IP gateway, PPP, TCP/IP, HTTP, web control, SNMP, TFTP, mDNS, rig control,
 	# CPS, debug link); the operator-approved removals off (firmware/profiles.md); M17 KISS host data path on
 	daily)         echo "$DAILY CONFIG_M17LINK_KISS=y" ;;
-	# RX+TX release profiles (firmware/profiles.md). Both keep normal local PTT and every TX protection; the TX guard
+	# RX+TX profiles (firmware/profiles.md). All keep normal local PTT and every TX protection; the TX guard
 	# (overlay 0004) adds one local "Remote TX" permission that every host-originated TX path needs, keeps host input
 	# from clearing TX inhibit, and refuses debug-link register/memory/pin/hwopt writes. No RAM-stub entry.
-	m17link-daily) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n" ;;
-	# Experimental: Daily plus the research features (DMR trunking kept, experimental codec work lands here first)
-	m17link-experimental) echo "$(echo "$DAILY" | sed 's/CONFIG_DMR_TRUNK=n/CONFIG_DMR_TRUNK=y/') CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y" ;;
+	# Phase 6: the primary candidate. Daily (no DMR trunking, no P25/NXDN) + native Codec 2 1600 + the M17Link
+	# applications (voice+data, messenger, link tester, health)
+	m17link-daily) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS" ;;
+	# Experimental: the primary candidate plus features still under investigation (Band Scope). No DMR trunking
+	m17link-experimental) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS $EXPERIMENTAL" ;;
+	# Historical (Phase 5B), kept for reproducibility: daily without 1600 and apps; experimental with DMR trunking
+	m17link-daily-5b) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n" ;;
+	m17link-experimental-5b) echo "$(echo "$DAILY" | sed 's/CONFIG_DMR_TRUNK=n/CONFIG_DMR_TRUNK=y/') CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y" ;;
 	daily-rx-only) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_RX_ONLY=y CONFIG_STUB_ENTRY=n" ;;
 	# RX-only profiles also drop the debug link's jump to a RAM stub (CONFIG_STUB_ENTRY): host code loaded there could
 	# drive any pin. Installs use the boot ROM route, which does not need it (DM32-Trunking research/16, 09)
@@ -44,7 +52,9 @@ vars() {
 	*) echo "unknown profile $1" >&2; exit 2 ;;
 	esac
 }
-[ $# -gt 0 ] || set -- m17link-daily m17link-experimental baseline lab-rx-only m17-voice m17-voice-packet m17-full-exp daily-no-kiss daily daily-rx-only daily-aprs \
+# --vars PROFILE: print the profile's make variables and stop (for make stack-check and other targets by hand)
+if [ "${1-}" = "--vars" ]; then vars "$2"; exit 0; fi
+[ $# -gt 0 ] || set -- m17link-daily m17link-experimental m17link-daily-5b m17link-experimental-5b baseline lab-rx-only m17-voice m17-voice-packet m17-full-exp daily-no-kiss daily daily-rx-only daily-aprs \
 	daily-rx-only-novoice
 # DM32-M17-Link's own sources (TNC, port layer, KISS codec, RadioFoundry bindings) into core/m17link
 "$HERE/scripts/sync_tree.sh" "$SRC"
