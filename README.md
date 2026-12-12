@@ -1,0 +1,111 @@
+# DM32-M17-Link
+
+An open M17 digital voice, data and SDR research platform for the Baofeng DM-32UV, with an independent M17 decoder
+in C, a desktop Studio, a CPS, an OnAir plugin and a Python SDK.
+
+> **Status (2026-12-12): host-verified and build-verified. Nothing has run on a physical radio yet.**
+> No firmware was flashed and no RF was transmitted. Every number in this repository comes from host tests,
+> simulation or builds, unless a line says otherwise. See [STATUS.md](STATUS.md).
+
+## תקציר מנהלים (עברית)
+
+**מה זה?** פלטפורמה פתוחה ל-M17 (קול ונתונים דיגיטליים) עבור מכשיר הקשר Baofeng DM-32UV, עם מפענח SDR עצמאי.
+
+**מה עובד כבר (על המחשב, לא על המכשיר):**
+- ספריית ליבה ב-C שכתבנו מאפס (רישיון MIT). היא מקודדת ומפענחת M17 לפי התקן 2.2.0.
+  - עוברת את חבילת הבדיקות הרשמית: 969 מעברים, 0 כישלונות.
+- ממשק KISS למחשב: לפי התקן הרשמי, ובנוסף הרחבת בקרה נפרדת עם גרסה.
+  - כולל TNC מדומה שמריץ את המקודד והמפענח האמיתיים.
+- קושחה: בסיס RadioFoundry (MIT), עם ענף ה-M17 של PR 1593.
+  - כל חמשת פרופילי הבנייה נבנו עם המהדר האמיתי של המכשיר.
+  - בפרופיל "מעבדה – קליטה בלבד" השידור חסום בארבע נקודות בקוד. בדקנו בקובץ הבינארי שפונקציית השידור ריקה.
+- Studio (Qt) לניתוח אותות ו-CPS לתכנות ערוצים.
+  - אין כתיבה למכשיר בלי אישור מפורש.
+- תוסף ל-OnAir, ו-SDK בפייתון.
+- מתאמי SDR: הקלטת SigMF בקליטה בלבד, והשמעה חוזרת של הקלטות.
+
+**מה עוד לא נבדק:** שום דבר עדיין לא רץ על המכשיר עצמו או על SDR אמיתי. כדי להמשיך צריך מפעיל אנושי:
+- לאשר צריבת קושחה
+- להריץ בדיקת ספסל לתוך עומס דמה
+- להקליט אותות במעבדה
+
+**בטיחות:**
+- ברירת המחדל היא ללא שידור.
+- שידור באוויר-ים (airband) ובשידורי FM לעולם אינו מתאפשר.
+- אין התחזות לאות קריאה אחרת, ואין שידור מוצפן מהמחשב.
+- הפרויקט DM32-Trunking לא נגע ולא שונה.
+
+## Components
+
+| Component | Path | Status |
+|---|---|---|
+| **Core**: M17 PHY/FEC/frames, receiver, IQ front end, Codec 2 glue (C, MIT) | `core/` | HOST_VERIFIED, conformance 969/0 |
+| **KISS**: M17 KISS v0.1 codec plus the M17Link control extension v1 (C and Python) | `host/kiss/`, `host/sdk/python/m17link/kiss.py` | HOST_VERIFIED |
+| **TNC state machine** (portable C, for the firmware) | `firmware/host_interface/` | HOST_VERIFIED, not integrated into the firmware |
+| **Firmware** (RadioFoundry plus PR 1593, overlay and profiles) | `firmware/` | BUILD_VERIFIED, HARDWARE_UNVERIFIED |
+| **DM32 UI design simulator** | `tools/ui_mock/` | SIMULATION_VERIFIED |
+| **Studio** (PySide6) plus CPS | `studio/`, `host/sdk/python/m17link/cps.py` | HOST_VERIFIED, offline/synthetic only |
+| **OnAir plugin** (ABI v1, RX only) | `plugins/onair/` | HOST_VERIFIED against a stand-in host, not loaded in OnAir |
+| **Python SDK** and diagnostics | `host/sdk/python/`, `tools/diagnostics/` | HOST_VERIFIED |
+| **SDR adapters** (SigMF replay; SoapySDR receive-only) | `adapters/` | replay HOST_VERIFIED; Soapy HARDWARE_UNVERIFIED |
+
+## Quick start (Linux)
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
+```
+
+```bash
+ctest --test-dir build
+```
+
+```bash
+tools/scripts/build_codec2.sh && python3 -m pytest -q tests/integration
+```
+
+```bash
+python3 tools/diagnostics/m17kiss.py --sim selftest
+```
+
+```bash
+python3 -m m17link_studio --demo
+```
+
+(Run the Studio command from `studio/`, with `host/sdk/python` on `PYTHONPATH`.) Full instructions, Windows and
+firmware builds: [docs/development/BUILD_GUIDE.md](docs/development/BUILD_GUIDE.md).
+
+## Documents
+
+- [STATUS.md](STATUS.md): per-phase and per-component status labels
+- [ROADMAP.md](ROADMAP.md)
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+- Architecture: [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md)
+- Hardware: [docs/hardware/HARDWARE_PROFILE.md](docs/hardware/HARDWARE_PROFILE.md)
+- Protocol:
+  - [docs/protocol/PROTOCOL_CAPABILITIES.md](docs/protocol/PROTOCOL_CAPABILITIES.md)
+  - [docs/protocol/KISS_INTERFACE.md](docs/protocol/KISS_INTERFACE.md)
+  - [docs/protocol/SDR_DECODER.md](docs/protocol/SDR_DECODER.md)
+- Development:
+  - [docs/development/UPSTREAM_AUDIT.md](docs/development/UPSTREAM_AUDIT.md)
+  - [docs/development/BUILD_GUIDE.md](docs/development/BUILD_GUIDE.md)
+  - [docs/development/ONAIR_INTEGRATION.md](docs/development/ONAIR_INTEGRATION.md)
+  - [docs/development/TEST_REPORT.md](docs/development/TEST_REPORT.md)
+- UI: [docs/ui-ux/UI_UX_SPEC.md](docs/ui-ux/UI_UX_SPEC.md)
+- [docs/LICENSES.md](docs/LICENSES.md)
+
+## Safety rules (summary)
+
+1. The firmware defaults to a non-transmitting state. The first hardware profile, `lab-rx-only`, cannot key the
+   transmitter.
+2. No flashing, programming mode, radio-setting change or RF transmission without an explicit operator approval gate
+   ([BUILD_GUIDE §5](docs/development/BUILD_GUIDE.md#5-hardware-gate)).
+3. Airband (108–136 MHz) and broadcast FM (65–108 MHz) are receive-only everywhere: firmware, UI, CPS and SDK.
+4. Host-initiated TX:
+   - is disarmed at power-up
+   - needs a local confirmation on the radio
+   - must use the radio's own callsign as the source
+   - is never encrypted
+   - is bounded by watchdogs and a maximum duration
+5. There is no interception of private communications, no encryption bypass and no impersonation.
+
+License: MIT (see [LICENSE](LICENSE) and [docs/LICENSES.md](docs/LICENSES.md)).

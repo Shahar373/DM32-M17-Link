@@ -1,0 +1,28 @@
+# Third-party notices
+
+Binary packages built from this repository may contain or load the following. Include this file with them.
+
+## OnAir plugin SDK header (CC0-1.0)
+`plugins/onair/sdk/onair_plugin.h` from OnAir (https://github.com/adswill/OnAir), unchanged.
+- sha256 `88ca92640144c55370c51080c0165aea766657f5541baf9efdb060c9b4077c0d`.
+- Dedicated to the public domain under CC0-1.0 by its authors.
+- "OnAir" and "OnAir SDR" are names of that project. This plugin works with OnAir SDR and is not affiliated with it.
+
+## Codec 2 (LGPL-2.1)
+https://github.com/drowe67/codec2 at c7d739e5d3b1f3dd90a5324c20e016715c204865.
+- Copyright David Rowe and contributors.
+- Loaded at run time as a separate shared library. Its license text is in the Codec 2 source tree (`COPYING`). If
+  you redistribute the library, include that text and offer its source.
+
+## M17 conformance vectors (CC0-1.0) and harness (MIT)
+https://github.com/M17-Project/m17-conformance at f11283b. Used for testing only.
+
+## RadioFoundry (MIT): firmware images only
+https://github.com/RadioFoundry/RadioFoundry, and the PR 1593 branch at 56417e3e.
+- Copyright The RadioFoundry Authors.
+- MIT License; see `LICENSE` and `AUTHORS` in that tree.
+- Firmware images also contain FreeRTOS (MIT) and newlib (BSD), as listed in RadioFoundry's
+  `platform/hrc7000/THIRD_PARTY`, and c2fx (MIT, with Codec 2-derived tables; see docs/LICENSES.md).
+
+## M17 specification
+The M17 Project's specification, version 2.2.0, was the reference for the implementation.

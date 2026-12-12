@@ -1,0 +1,107 @@
+# SDR decoder (M17Link Core)
+
+A clean-room C11 implementation of the M17 2.2.0 receiver and transmitter. MIT licensed, no dependencies. Codec 2
+is optional and loaded at run time.
+
+## Inputs
+| Input | API | Notes |
+|---|---|---|
+| Symbols (−3/−1/+1/+3) | `m17_rx_feed` with sps = 1 | |
+| FM discriminator baseband (deviation in Hz, 48 kHz) | `m17_rx_feed`, sps = 10 | Same tap as a radio's discriminator output |
+| Complex IQ (any rate; tested 48 k, 240 k, 1.92 M) | `m17_iq_rx_*` | Tune, low-pass, decimate, discriminate, resample to 48 k |
+| Synthetic | `m17link gen`, `core.synth_*` | Always tagged synthetic |
+| Recordings | `adapters/replay/m17_replay.py` | SigMF datatypes `cf32_le`, `ci16_le`, `ci8`, `cu8`, `rf32_le`, or raw files |
+| Live SDR | `adapters/soapy/m17_soapy_rx.py` | Receive only. RSP1B and PLUTO through SoapySDR. HARDWARE_UNVERIFIED |
+| WAV | `m17link decode --format wav` | Discriminator audio |
+
+## Receiver
+1. Optional RRC matched filter (α = 0.5, span 8).
+2. Sync search: least-squares fit of the 8-symbol sync word to the samples. This gives gain, DC offset, timing and
+   fit error. Candidates are accepted below a threshold, then confirmed by decoding.
+3. Tracking: the timing is refined at each frame's sync, with parabolic interpolation. If a sync is damaged, the
+   flywheel coasts for at most two frames, and only frames that pass a quality check are kept.
+4. Decoding:
+   - de-randomize, de-interleave, de-puncture
+   - soft Viterbi
+   - Golay for LICH
+   - CRC for LSF and packets
+5. **Trust.** Stream frames have no CRC. A stream frame is marked `trusted` only if all of these hold:
+   - the LICH Golay decode succeeds, its counter is 0–5 and its reserved bits are zero
+   - the LICH chunk matches the known LSF, once one is known
+   - the Viterbi decoder changed at most 18 type-3 bits
+   - the frame number follows on from the last trusted frame
+
+   Untrusted frames are still reported. Studio, the OnAir plugin and the TNC simulator only act on trusted frames.
+6. Late entry: an LSF is assembled from six consecutive LICH chunks.
+
+## Statistics: estimated vs measured
+- **Estimated raw BER**: the type-3 bits that the Viterbi decoder changed. It is labelled "an estimate, not a
+  measurement" in every output.
+- **Measured BER**: only with known data, using BERT (PRBS9) frames.
+- **CRC**: LSF and packet CRC pass/fail counters.
+- **PER**: from known payloads in tests.
+
+## Conformance
+- **Official harness** `M17-Project/m17-conformance` f11283b, run through `tests/conformance/run.sh` (Go ≥ 1.24):
+  **969 pass, 0 fail, 0 skip, 0 error, 17 info**. Layers 1–5: 608 / 163 / 21 / 57 / 120. Results are in
+  `tests/conformance/results/`. Re-run on 2026-12-12 at HEAD with the same totals.
+- **Independent implementation:** RadioFoundry PR 1593's own M17 code passes the same suite, according to its
+  docs. The planned cross-check runs mobilinkd `m17-cxx-demod` as a separate program on the same files (ROADMAP 3).
+  **Not done yet.**
+
+## Simulation results (synthetic AWGN, not hardware)
+From `tools/benchmark/sweep.py` and `tests/simulation/sweep_results.md`. Signal: FM IQ at 48 kS/s; CNR in 9 kHz.
+
+**Packet error rate, 100-byte packets, 40 per point:**
+
+| CNR dB | 4 | 6 | 8 | 10 | 12 | 15 | 20 |
+|---|---|---|---|---|---|---|---|
+| PER | 1.000 | 1.000 | 0.250 | 0 | 0 | 0 | 0 |
+
+**Frequency offset** −3 … +3 kHz at CNR 20 dB: 20/20 packets at every point.
+
+**BERT after FEC, measured with PRBS9:**
+
+| CNR dB | Bits | Errors | BER |
+|---|---|---|---|
+| 4 | 108 | 9 | 8.3e-2 |
+| 6 | 3574 | 31 | 8.7e-3 |
+| 8 | 39176 | 0 | 0 |
+| 10 | 39373 | 0 | 0 |
+| 12 | 39373 | 0 | 0 |
+
+**False trusted payloads in AWGN** (15 seeds × 60 frames per point):
+
+| CNR dB | Wrong trusted payloads |
+|---|---|
+| 6 | 35 of 408 |
+| 7 | 17 of 831 |
+| 8 | 4 of 891 |
+| 9 | 0 |
+| 10 | 0 |
+
+Below 9 dB, "trusted" is not proof of correctness. Use packet mode or application CRCs for data.
+
+**Noise only:** no trusted output (test_pipeline).
+
+## Performance (host CPU, measured)
+Hardware: Intel Xeon @ 2.1 GHz (container, 4 vCPU). Signal: 60.5 s BERT stream. The `m17link decode` CLI runs on
+one thread.
+
+| Input | CPU time | Speed | Share of one core | Peak RSS |
+|---|---|---|---|---|
+| Baseband 48 kHz | 0.25 s | 243× real time | 0.4 % | 14 MB |
+| IQ 48 kS/s | 0.41 s | 148× | 0.7 % | 14 MB |
+| IQ 240 kS/s | 0.88 s | 68× | 1.5 % | 14 MB |
+| IQ 1.92 MS/s | 3.2 s | 19× | 5.3 % | 14 MB |
+
+**Processing latency:** one 40 ms frame plus filter delay. Events are emitted when a frame's last symbol arrives.
+
+On a Raspberry Pi 5 these numbers will be lower. **Not measured.**
+
+## Known limitations
+- Rates of 2 MS/s and above use a single-stage decimator. A two-stage one is planned.
+- No AFC beyond the offset estimate. Offsets of ±3 kHz are tested.
+- Tested against 20 % over-deviation followed by hard clipping at ±2600 Hz (all frames trusted). Under-deviation is
+  not swept yet.
+- Codec 2 1600 audio is not bit-exact across Codec 2 builds. The tests compare bits, not audio.
