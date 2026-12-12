@@ -45,9 +45,35 @@ is optional and loaded at run time.
 - **Official harness** `M17-Project/m17-conformance` f11283b, run through `tests/conformance/run.sh` (Go ≥ 1.24):
   **969 pass, 0 fail, 0 skip, 0 error, 17 info**. Layers 1–5: 608 / 163 / 21 / 57 / 120. Results are in
   `tests/conformance/results/`. Re-run on 2026-12-12 at HEAD with the same totals.
-- **Independent implementation:** RadioFoundry PR 1593's own M17 code passes the same suite, according to its
-  docs. The planned cross-check runs mobilinkd `m17-cxx-demod` as a separate program on the same files (ROADMAP 3).
-  **Not done yet.**
+- **Independent implementation:** SP5WWP's `M17_Implementations` (GPL-2.0, run as separate processes, nothing
+  linked) at the commits in [CROSSCHECK.md](../development/CROSSCHECK.md). Four checks pass: stream mode in both
+  directions at symbol level; packet mode their encoder → our analyzer (48 kHz baseband, and IQ at 240 kS/s 25 kHz
+  off centre with noise, FM-modulated by numpy rather than by our core); packet mode our generator → their decoder.
+  Voice frames and 1600 voice+data are not cross-checked against another implementation yet. mobilinkd
+  `m17-cxx-demod` was not used.
+
+## Recording analyzer (`tools/analyzer/m17analyze.py`)
+Receive and decode only, on the shared core (`adapters/replay/m17_replay.py`). One record per transmission:
+source, destination, mode (packet, data stream, voice 3200, voice+data 1600, BERT), CAN, encryption and signature
+bits (reported, never decrypted), frames, first and last FN, FN gaps, EOS, LICH failures, untrusted frames,
+FEC-corrected bits, packets, packet CRC failures, payload bytes, SMS text.
+
+| Output | Option |
+|---|---|
+| Every decoder event and every transmission, JSON lines | `--jsonl FILE` |
+| One row per transmission | `--csv FILE` |
+| Payloads: data `.bin`, packets `.bin`, Codec 2 `.c2`, decoded `.wav` (when Codec 2 loads) | `--payload-dir DIR` |
+| Retry at the usual SDR rates when nothing decodes | `--rate-scan` |
+
+Inputs: SigMF (RSP1B, PLUTO and OnAir exports with `core:sample_rate` and `core:frequency`), raw `cf32`/`ci16`/
+`ci8`/`cu8` IQ, `rf32` baseband. A capture labelled `m17link:synthetic` is reported as SYNTHETIC everywhere.
+
+Tested on SYNTHETIC captures (`tests/integration/test_analyzer.py`): every mode; exports identical to the CLI
+decoder; channel offset; a declared rate of 240,000 for a 288,000 S/s capture (no sync, then `--rate-scan` names
+288,000); a truncated file (partial last sample trimmed, warning); a damaged burst; empty, noise-only, missing and
+rate-less files. Studio's **SDR research** tab runs the same analyzer and exports, and adds a raw-bits view and
+voice playback. **No real RSP1B or PLUTO capture has been analysed yet** (hardware gate H-SDR in
+`docs/release/READINESS_MATRIX.md`).
 
 ## Simulation results (synthetic AWGN, not hardware)
 From `tools/benchmark/sweep.py` and `tests/simulation/sweep_results.md`. Signal: FM IQ at 48 kS/s; CNR in 9 kHz.

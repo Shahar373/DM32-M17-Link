@@ -1,16 +1,19 @@
 # Independent cross-check (separate process)
 
-**Status: HOST_VERIFIED / SIMULATION_VERIFIED (2026-12-12).** Both directions pass against SP5WWP's tools at the
+**Status: HOST_VERIFIED / SIMULATION_VERIFIED (2026-12-12).** All four checks pass against SP5WWP's tools at the
 commits below:
 
 ```
 A ours->theirs: PASS  (their decoder: 8/8 payloads match, callsigns ('@ALL', 'N0CALL'))
 B theirs->ours: PASS  (our decoder: LSF N0CALL->@ALL, 8/8 payloads match)
-SIMULATION only: synthetic symbols, no RF, no hardware.
+C theirs->ours (packet, analyzer, baseband+IQ): PASS  (our analyzer: baseband match, IQ (+25 kHz, noise) match)
+D ours->theirs (packet): PASS  (their packet decoder: text 'shalom from M17Link', 2 CRC match lines, callsigns found)
+SIMULATION only: synthetic symbols and baseband, no RF, no hardware.
 ```
 
-This sits beside the official m17-conformance suite (969 pass, 0 fail). It covers the stream mode (LSF, LICH,
-payloads) at symbol level; packets, voice and IQ-level paths are not cross-checked with this harness yet.
+This sits beside the official m17-conformance suite (969 pass, 0 fail). It covers stream mode (LSF, LICH,
+payloads) at symbol level both ways, and packet mode both ways, including the recording analyzer at baseband and at
+IQ level (C, Phase 3). Voice frames are not cross-checked with this harness yet.
 
 ## What is compared
 
@@ -18,6 +21,8 @@ payloads) at symbol level; packets, voice and IQ-level paths are not cross-check
 |---|---|---|
 | A | our `m17link gen --mode stream` symbols → SP5WWP `m17-decoder-sym -c -v` | their decoder prints our SRC/DST and all 16-byte payloads, in order |
 | B | SP5WWP `m17-coder-sym` (LSF + payloads we choose) → our `m17link decode --format sym` | our LSF CRC passes, callsigns match, payloads match |
+| C | SP5WWP `m17-packet-encode -r` (SMS, AB1CD → N0CALL, CAN 3) → our `tools/analyzer/m17analyze.py`, as 48 kHz baseband and as 240 kS/s IQ (+25 kHz, noise; FM by numpy in the harness) | one transmission each, callsigns, CAN, text, packet CRC OK |
+| D | our `m17link gen --mode packet` symbols → SP5WWP `m17-packet-decode -c` | their decoder prints our text, LSF CRC and payload CRC match |
 
 Our `sym` format is int8 symbols (±1, ±3); theirs is float32. The harness converts in Python. All signals are
 synthetic; nothing touches RF or a radio.

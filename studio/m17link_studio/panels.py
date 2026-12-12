@@ -414,7 +414,7 @@ class ResearchView(QtWidgets.QWidget):
         self.rate.setPlaceholderText("sample rate (blank: from metadata)")
         self.rate.setMaximumWidth(200)
         self.freq = QtWidgets.QLineEdit()
-        self.freq.setPlaceholderText("channel offset Hz")
+        self.freq.setPlaceholderText("channel offset from IQ centre, Hz")
         self.freq.setMaximumWidth(140)
         row.addWidget(self.path, 1)
         row.addWidget(self.rate)
@@ -455,8 +455,8 @@ class ResearchView(QtWidgets.QWidget):
             return None
         self.path.setText(path)
         rate = float(self.rate.text()) if self.rate.text().strip() else None
-        freq = float(self.freq.text()) if self.freq.text().strip() else None
-        self.res = self.mod.analyze(path, rate=rate, freq=freq, rate_scan=True)
+        tune = float(self.freq.text()) if self.freq.text().strip() else None
+        self.res = self.mod.analyze(path, rate=rate, tune=tune, rate_scan=True)
         s = self.res.get("summary") or {}
         msg = [self.res.get("error") or ""] + list(self.res.get("warnings", []))
         label = s.get("source", "")
