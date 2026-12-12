@@ -509,6 +509,7 @@ typedef struct {
     unsigned drop_every;    /* drop every Nth packet (0: none) */
     unsigned count;
     int flip_bit;
+    unsigned echo_errs;     /* bit errors reported by the last echo sent */
 } lt_link_t;
 
 static uint32_t lt_send(void *c, uint64_t dst, uint8_t type, const uint8_t *d, size_t n)
@@ -524,6 +525,8 @@ static uint32_t lt_send(void *c, uint64_t dst, uint8_t type, const uint8_t *d, s
     if (m17l_vd_decode(buf, n, &m) > 0) {
         if (l->flip_bit && m.type == M17L_VD_LINKTEST && m.len > 12)
             m.body[12] ^= 0x01;     /* a bit error that the CRC did not see (as from an FEC miscorrection) */
+        if (m.type == M17L_VD_ECHO && m.len == 12)
+            l->echo_errs = (unsigned)(m.body[10] << 8 | m.body[11]);
         m17l_lt_rx(l->peer_lt, l->own, dst, &m, -95, INT32_MIN, *l->now + 120);
     }
     return l->count;
@@ -534,7 +537,7 @@ static void test_lt(void)
 {
     static m17l_lt_t a, b;
     uint32_t now = 0;
-    lt_link_t la = {ME, &b, PEER, &now, 5, 0, 1}, lb = {PEER, &a, ME, &now, 0, 0, 0};
+    lt_link_t la = {ME, &b, PEER, &now, 5, 0, 1, 0}, lb = {PEER, &a, ME, &now, 0, 0, 0, 0};
     m17l_lt_ops_t oa = {lt_send, lt_own, &la}, ob = {lt_send, lt_own, &lb};
     m17l_lt_init(&a, &oa);
     m17l_lt_init(&b, &ob);
@@ -567,6 +570,7 @@ static void test_lt(void)
     CHECK(rb.rssi_avg == -95 && !rb.ferr_valid);
     CHECK(ra.rtt_valid && ra.echoes == 40 && ra.rtt_min_ms == 120 && ra.rtt_max_ms == 120);
     CHECK(b.echoes_sent == 40);
+    CHECK(lb.echo_errs == 1);                             /* the echo reports the bit error it found */
     char txt[1024];
     size_t n = m17l_lt_report_text(&rb, txt, sizeof txt);
     CHECK(n > 0 && strstr(txt, "lt.ferr_hz=-\n") && strstr(txt, "lt.rtt_avg_ms=-\n") && strstr(txt, "lt.rssi_avg=-95\n"));
@@ -600,7 +604,7 @@ static void test_lt(void)
     CHECK(rb.continuity_ppm == 980000);
 
     /* refusals are counted, not retried; stop ends a run */
-    lt_link_t lr = {ME, &b, PEER, &now, 0, 0, 0};
+    lt_link_t lr = {ME, &b, PEER, &now, 0, 0, 0, 0};
     m17l_lt_ops_t orr = {NULL, lt_own, &lr};
     m17l_lt_init(&a, &orr);
     CHECK(!m17l_lt_start(&a, &cfg, true, 0));             /* no TX path */

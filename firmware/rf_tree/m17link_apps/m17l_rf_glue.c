@@ -301,8 +301,14 @@ void m17l_rf_health(m17l_kv_fn kv, void *ctx)
 	kvf(kv, ctx, "health.audio_overruns", "%lu", (unsigned long)(vc.rx_dropped + vc.tx_dropped));
 #if CONFIG_TASK_STACKS
 	{
-		static task_stack_t ts[TASK_STACK_MAX];	// not on the caller's stack (the UI task's is small)
-		unsigned untracked = 0, n = task_stack_snapshot(ts, TASK_STACK_MAX, &untracked);
+		// not on the caller's stack (the UI task's is small). The UI (health screen) and the host task (debug link)
+		// both call this: a call that finds the buffer in use reports the value as unavailable rather than torn
+		static task_stack_t ts[TASK_STACK_MAX];
+		static volatile bool ts_busy;
+		bool mine = !ts_busy;
+		if (mine)
+			ts_busy = true;
+		unsigned untracked = 0, n = mine ? task_stack_snapshot(ts, TASK_STACK_MAX, &untracked) : 0;
 		uint32_t least = UINT32_MAX;
 		for (unsigned i = 0; i < n; i++)
 			if (ts[i].free_bytes < least)
@@ -311,6 +317,8 @@ void m17l_rf_health(m17l_kv_fn kv, void *ctx)
 			kvf(kv, ctx, "health.stack_min_free", "%lu", least);
 		else
 			kv(ctx, "health.stack_min_free", "-");
+		if (mine)
+			ts_busy = false;
 		uint32_t now_free, least_free;
 		task_stack_heap(&now_free, &least_free);
 		kvf(kv, ctx, "health.heap_min_free", "%lu", least_free);

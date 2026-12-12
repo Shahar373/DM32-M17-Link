@@ -199,9 +199,10 @@ bool m17l_lt_rx(m17l_lt_t *t, uint64_t src, uint64_t dst, const m17l_vd_msg_t *m
     }
     uint32_t seq = get32(m->body), bits;
     uint32_t before = p->received;
+    uint32_t errs = m17l_lt_pattern_errors(m, &bits);     /* this packet's: also reported in the echo */
     account(p, seq, NULL);
     if (p->received != before) {
-        p->bit_errors += m17l_lt_pattern_errors(m, &bits);
+        p->bit_errors += errs;
         p->bits += bits;
         p->payload_bytes += bits / 8u;
         if (p->first_ms == 0 && before == 0)
@@ -234,8 +235,9 @@ bool m17l_lt_rx(m17l_lt_t *t, uint64_t src, uint64_t dst, const m17l_vd_msg_t *m
         int16_t r = rssi_dbm;
         e.body[8] = (uint8_t)((uint16_t)r >> 8);
         e.body[9] = (uint8_t)r;
-        e.body[10] = 0;
-        e.body[11] = 0;
+        uint16_t ec = errs > 0xFFFFu ? 0xFFFFu : (uint16_t)errs;
+        e.body[10] = (uint8_t)(ec >> 8);
+        e.body[11] = (uint8_t)ec;
         e.len = 12;
         size_t n = m17l_vd_encode(&e, enc);
         if (n != 0 && t->ops.send_packet(t->ops.ctx, src, 0x00, enc, n) != 0)

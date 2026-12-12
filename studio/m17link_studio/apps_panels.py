@@ -153,7 +153,7 @@ class MessengerView(QtWidgets.QWidget):
             return
         self.hex.setText(raw.hex())
         n = len(V.slots_for(raw))
-        self.out.setPlainText(f"{len(raw)} bytes; {n} voice+data slots of 6 bytes = {n * 40} ms of 1600 voice "
+        self.out.setPlainText(f"{len(raw)} bytes; {n} voice+data slots (7 message bytes each) = {n * 40} ms of 1600 voice "
                               f"(once; the radio repeats short messages). As a packet: one M17 packet, type 0x00.")
 
     def decode(self) -> None:

@@ -317,7 +317,7 @@ index f04b97ec..1449173f 100644
  	SCR_OVERHEAT,			// halted for heat: "Overheating, powering off" until the power goes (CONFIG_THERMAL)
  	SCR_COUNT
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 73587c53..c21eb005 100644
+index 73587c53..5d890275 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -1173,6 +1173,16 @@ UI_LANG_FLAG := $(if $(UI_LANG),-DCONFIG_LANG_$(shell echo '$(UI_LANG)' | tr a-z
@@ -346,7 +346,7 @@ index 73587c53..c21eb005 100644
  	./gfxTest
  	./gfxTestZh
  	./gfxFbEdgeTest
-@@ -1237,6 +1247,34 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault
+@@ -1237,6 +1247,35 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault
  	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:host ok 6 0 expect:screen=m17link expect:shows=KISS expect:hides=Streams" > /dev/null
  	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:stream ok 6 0 expect:shows=Streams expect:shows=250" > /dev/null
  	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:ppp ok 6 0 expect:shows=PPP expect:shows=none" > /dev/null
@@ -359,6 +359,7 @@ index 73587c53..c21eb005 100644
 +	./uiSimApps --geom 240x320i10x5 --out out/m17a/compose.png --script "ok 6 0 ok ok expect:screen=m17a-write expect:focusvalue=Everyone" > /dev/null
 +	./uiSimApps --geom 240x320i10x5 --out out/m17a/quick.png --script "ok 6 0 ok down ok expect:screen=m17a-quick ok expect:screen=m17a-write down down down down ok expect:m17a_sends=1 expect:m17a_type=5 expect:m17a_state=sent" > /dev/null
 +	./uiSimApps --geom 240x320i10x5 --out out/m17a/reply.png --script "m17apps:msg,N0PEER,Are_you_on? ok 6 0 ok down down down down down ok down ok ok down down down down ok expect:m17a_sends=1 expect:m17a_type=0 expect:m17a_state=delivered" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/sent.png --script "m17apps:msg,N0PEER,Are_you_on? ok 6 0 ok down down down down down ok down ok ok down down down down ok back up up up up up down down ok expect:screen=m17a-sent expect:focusvalue=delivered" > /dev/null
 +	./uiSimApps --geom 240x320i10x5 --out out/m17a/refused.png --script "m17apps:refuse ok 6 0 ok down ok ok down down down down ok expect:m17a_sends=0 expect:m17a_state=failed expect:shows=refused" > /dev/null
 +	./uiSimApps --geom 240x320i10x5 --out out/m17a/nocall.png --script "m17apps:nocall ok 6 0 ok down ok ok down down down down ok expect:m17a_sends=0 expect:screen=m17a-write" > /dev/null
 +	./uiSimApps --geom 240x320i10x5 --out out/m17a/voice.png --script "ok 6 0 ok down ok ok down down ok down down ok expect:m17a_state=queued expect:m17a_sends=0 m17apps:ptt wait:2000 m17apps:unptt expect:m17a_state=sent expect:m17a_sends=0" > /dev/null
