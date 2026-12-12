@@ -213,7 +213,7 @@ jobs:
           python3 research/codec2/bench/pitch_test.py --bench research/codec2/_work/host/c2bench --out pitch.json --gate
       - name: Per-call and per-function instruction profile on the soft-float ARM proxy (not a C-SKY timing)
         run: |
-          sudo apt-get install -y -q --no-install-recommends qemu-user gcc-arm-linux-gnueabi
+          sudo apt-get install -y -q --no-install-recommends qemu-user gcc-arm-linux-gnueabi libc6-dev-armel-cross
           FRAMES=10 OPS="DEC1600 ENC1600 DEC3200" PROF_OUT=$PWD/arm-profile research/codec2/cross/arm_profile.sh
           head -12 arm-profile/profile-DEC1600.tsv
       - name: CK803S size and static stack builds (linked only, never run or flashed)
