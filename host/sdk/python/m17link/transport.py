@@ -1,0 +1,173 @@
+# SPDX-License-Identifier: MIT
+"""Byte transports for the KISS link: serial (CH340 cable), TCP, simulator.
+
+All transports have the same small interface: open(), close(), write(bytes),
+read(timeout) -> bytes (may be empty), and `is_open`. Errors are raised as
+TransportError so the client can reconnect.
+"""
+from __future__ import annotations
+
+import socket
+import time
+
+
+class TransportError(OSError):
+    pass
+
+
+class Transport:
+    is_open = False
+
+    def open(self) -> None: ...
+    def close(self) -> None: ...
+    def write(self, data: bytes) -> None: ...
+    def read(self, timeout: float) -> bytes: ...
+    def describe(self) -> str: return type(self).__name__
+
+
+class SerialTransport(Transport):
+    """UART link. DM32: 115200 8N1 on the programming cable.
+
+    Warning for the DM32: the cable's serial line doubles as the PTT line.
+    The firmware gates this (RadioFoundry 'sharedptt'); the host must never
+    rely on line states to key the radio.
+    """
+
+    def __init__(self, port: str, baudrate: int = 115200, write_timeout: float = 1.0):
+        self.port, self.baudrate, self.write_timeout = port, baudrate, write_timeout
+        self._s = None
+
+    def open(self) -> None:
+        try:
+            import serial  # pyserial, optional dependency
+        except ImportError as e:  # pragma: no cover - depends on the environment
+            raise TransportError("pyserial is not installed (pip install pyserial)") from e
+        try:
+            self._s = serial.Serial(self.port, self.baudrate, timeout=0, write_timeout=self.write_timeout,
+                                    rtscts=False, dsrdtr=False)
+            # keep modem-control lines in a defined, inactive state
+            self._s.dtr = False
+            self._s.rts = False
+        except Exception as e:
+            raise TransportError(f"cannot open {self.port}: {e}") from e
+        self.is_open = True
+
+    def close(self) -> None:
+        if self._s is not None:
+            try:
+                self._s.close()
+            finally:
+                self._s = None
+        self.is_open = False
+
+    def write(self, data: bytes) -> None:
+        if self._s is None:
+            raise TransportError("not open")
+        try:
+            self._s.write(data)
+        except Exception as e:
+            raise TransportError(str(e)) from e
+
+    def read(self, timeout: float) -> bytes:
+        if self._s is None:
+            raise TransportError("not open")
+        self._s.timeout = timeout
+        try:
+            first = self._s.read(1)
+            if not first:
+                return b""
+            return first + self._s.read(self._s.in_waiting or 0)
+        except Exception as e:
+            raise TransportError(str(e)) from e
+
+    def describe(self) -> str:
+        return f"serial:{self.port}@{self.baudrate}"
+
+
+class TcpTransport(Transport):
+    """KISS over TCP (for example a TNC exposed by another program)."""
+
+    def __init__(self, host: str, port: int, connect_timeout: float = 3.0):
+        self.host, self.port, self.connect_timeout = host, port, connect_timeout
+        self._s: socket.socket | None = None
+
+    def open(self) -> None:
+        try:
+            self._s = socket.create_connection((self.host, self.port), timeout=self.connect_timeout)
+        except OSError as e:
+            raise TransportError(f"cannot connect to {self.host}:{self.port}: {e}") from e
+        self.is_open = True
+
+    def close(self) -> None:
+        if self._s is not None:
+            try:
+                self._s.close()
+            finally:
+                self._s = None
+        self.is_open = False
+
+    def write(self, data: bytes) -> None:
+        if self._s is None:
+            raise TransportError("not open")
+        try:
+            self._s.sendall(data)
+        except OSError as e:
+            raise TransportError(str(e)) from e
+
+    def read(self, timeout: float) -> bytes:
+        if self._s is None:
+            raise TransportError("not open")
+        self._s.settimeout(timeout)
+        try:
+            b = self._s.recv(4096)
+        except socket.timeout:
+            return b""
+        except OSError as e:
+            raise TransportError(str(e)) from e
+        if not b:
+            raise TransportError("connection closed")
+        return b
+
+    def describe(self) -> str:
+        return f"tcp:{self.host}:{self.port}"
+
+
+class SimTransport(Transport):
+    """In-process link to a SimulatedTNC (synthetic)."""
+
+    def __init__(self, tnc=None, fail_after_writes: int | None = None):
+        from .tnc_sim import SimulatedTNC
+        self.tnc = tnc or SimulatedTNC()
+        self.fail_after_writes = fail_after_writes  # fault injection for reconnect tests
+        self.writes = 0
+        import threading
+        self._lock = threading.Lock()  # SimulatedTNC is not thread-safe
+
+    def open(self) -> None:
+        self.is_open = True
+
+    def close(self) -> None:
+        self.is_open = False
+
+    def write(self, data: bytes) -> None:
+        if not self.is_open:
+            raise TransportError("not open")
+        self.writes += 1
+        if self.fail_after_writes is not None and self.writes > self.fail_after_writes:
+            self.fail_after_writes = None
+            self.is_open = False
+            raise TransportError("simulated cable unplug")
+        with self._lock:
+            self.tnc.write(data)
+
+    def read(self, timeout: float) -> bytes:
+        if not self.is_open:
+            raise TransportError("not open")
+        with self._lock:
+            b = self.tnc.read()
+        if not b and timeout > 0:
+            time.sleep(min(timeout, 0.005))
+        return b
+
+    def describe(self) -> str:
+        return "sim:synthetic"

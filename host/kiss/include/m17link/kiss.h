@@ -1,0 +1,171 @@
+/* SPDX-License-Identifier: MIT */
+/*
+ * M17Link KISS layer: standard KISS framing plus the M17 port map from
+ * "M17 KISS Protocol" v0.1 (M17-Project/M17_KISS @ 86e9b5d3), and the
+ * separately versioned M17Link control extension (docs/protocol/KISS_INTERFACE.md).
+ *
+ * Freestanding C11: no heap, no libc beyond memcpy/memset, bounded buffers.
+ * The same file is meant to build for the host and for the DM32 firmware.
+ */
+#ifndef M17LINK_KISS_H
+#define M17LINK_KISS_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* --- standard KISS bytes ------------------------------------------------ */
+#define KISS_FEND  0xC0
+#define KISS_FESC  0xDB
+#define KISS_TFEND 0xDC
+#define KISS_TFESC 0xDD
+
+/* commands (low nibble of the type byte) */
+#define KISS_CMD_DATA        0x0
+#define KISS_CMD_TXDELAY     0x1
+#define KISS_CMD_P           0x2
+#define KISS_CMD_SLOTTIME    0x3
+#define KISS_CMD_TXTAIL      0x4
+#define KISS_CMD_FULLDUPLEX  0x5
+#define KISS_CMD_SETHARDWARE 0x6
+#define KISS_TYPE_RETURN     0xFF
+
+/* M17 KISS v0.1 port map */
+#define M17KISS_PORT_PACKET_BASIC 0
+#define M17KISS_PORT_PACKET_FULL  1
+#define M17KISS_PORT_STREAM       2
+
+#define M17KISS_LSF_LEN           30
+#define M17KISS_STREAM_FRAME_LEN  26   /* LICH 5 + cnt 1 + FN 2 + payload 16 + CRC 2 */
+#define M17KISS_STREAM_FRAME_LEN_LEGACY 24 /* Mobilinkd style, accepted on input only */
+#define M17KISS_BASIC_MAX         823
+#define M17KISS_FULL_MAX          (M17KISS_LSF_LEN + 825)
+
+/* Largest unescaped frame we accept (type byte + payload). Port 1 maximum
+ * is 1 + 855 bytes; leave headroom for the control extension. */
+#define KISS_MAX_FRAME 1024
+
+/* --- encoder -------------------------------------------------------------- */
+/* Encode one frame: FEND type escaped(payload) FEND.
+ * Returns bytes written or 0 if out_cap is too small or args invalid.
+ * Worst case output size is 3 + 2*len + 1. */
+size_t kiss_encode(uint8_t port, uint8_t cmd, const uint8_t *payload, size_t len,
+                   uint8_t *out, size_t out_cap);
+#define KISS_ENCODED_MAX(len) (2u * (size_t)(len) + 4u)
+
+/* --- incremental decoder -------------------------------------------------- */
+typedef enum {
+    KISS_DEC_NONE = 0,     /* need more bytes */
+    KISS_DEC_FRAME = 1,    /* a frame is available in dec->frame / frame_len */
+} kiss_dec_result_t;
+
+typedef struct {
+    uint32_t frames;        /* complete frames delivered */
+    uint32_t empty;         /* back-to-back FENDs (ignored, normal) */
+    uint32_t overflow;      /* frames dropped because longer than KISS_MAX_FRAME */
+    uint32_t bad_escape;    /* FESC followed by something other than TFEND/TFESC */
+    uint32_t noise_bytes;   /* bytes outside any frame (before first FEND) */
+} kiss_dec_stats_t;
+
+typedef struct {
+    uint8_t frame[KISS_MAX_FRAME]; /* frame[0] = type byte */
+    size_t frame_len;
+    size_t len;
+    bool in_frame;
+    bool escaped;
+    bool discard;   /* current frame is broken; drop until next FEND */
+    kiss_dec_stats_t stats;
+} kiss_decoder_t;
+
+void kiss_decoder_init(kiss_decoder_t *d);
+/* Feed bytes. Consumes up to n bytes and stops right after a completed
+ * frame; *used tells how many were consumed. Call again with the rest. */
+kiss_dec_result_t kiss_decoder_feed(kiss_decoder_t *d, const uint8_t *data, size_t n, size_t *used);
+
+static inline uint8_t kiss_type_port(uint8_t type) { return (uint8_t)(type >> 4); }
+static inline uint8_t kiss_type_cmd(uint8_t type) { return (uint8_t)(type & 0x0F); }
+
+/* --- M17 helpers ---------------------------------------------------------- */
+uint16_t m17kiss_crc16(const uint8_t *data, size_t len); /* poly 0x5935 init 0xFFFF */
+bool m17kiss_lsf_valid(const uint8_t *lsf, size_t len);   /* 30 bytes and CRC checks */
+bool m17kiss_lsf_is_stream(const uint8_t lsf[M17KISS_LSF_LEN]);
+
+typedef struct {
+    uint8_t lich[5];
+    uint8_t lich_cnt;   /* 0..5 */
+    uint16_t fn;        /* 15-bit frame number */
+    bool eos;
+    uint8_t payload[16];
+    bool crc_present;   /* 26-byte form */
+    bool crc_ok;        /* only meaningful if crc_present */
+} m17kiss_stream_frame_t;
+
+/* Packs a 26-byte stream data frame with the KISS-link CRC over bytes 6..23. */
+void m17kiss_stream_frame_pack(const m17kiss_stream_frame_t *f, uint8_t out[M17KISS_STREAM_FRAME_LEN]);
+/* Parses 24- or 26-byte frames. Returns false on wrong length or lich_cnt > 5
+ * or non-zero reserved bits. The CRC result is reported, not enforced. */
+bool m17kiss_stream_frame_parse(const uint8_t *data, size_t len, m17kiss_stream_frame_t *f);
+
+/* --- M17Link control extension v1 (SetHardware, port 0) ------------------- */
+/* Payload: 'M' '1' '7' 'L' version opcode [seq] args...
+ * Responses carry opcode | 0x80. Unknown magic must be ignored by both ends. */
+#define M17L_CTL_MAGIC0 'M'
+#define M17L_CTL_MAGIC1 '1'
+#define M17L_CTL_MAGIC2 '7'
+#define M17L_CTL_MAGIC3 'L'
+#define M17L_CTL_VERSION 1
+#define M17L_CTL_HDR 7     /* magic 4 + version + opcode + seq */
+#define M17L_CTL_RESPONSE 0x80
+
+enum {
+    M17L_OP_PING = 0x01,        /* echo args */
+    M17L_OP_GET_INFO = 0x02,    /* -> protocol/firmware version, capabilities, profile */
+    M17L_OP_GET_STATUS = 0x03,  /* -> state, tx_armed, counters */
+    M17L_OP_TX_DISARM = 0x04,   /* always honoured, immediately */
+    M17L_OP_TX_ARM_REQUEST = 0x05, /* asks the radio; the operator must confirm on the radio */
+    M17L_OP_SET_POLARITY = 0x06,/* args: rx_invert, tx_invert */
+    M17L_OP_ABORT = 0x07,       /* cancel current TX and flush queues */
+    M17L_OP_ERROR = 0x7F,       /* response only: args = original opcode, error code */
+};
+
+enum {
+    M17L_ERR_NONE = 0,
+    M17L_ERR_UNKNOWN_OPCODE = 1,
+    M17L_ERR_BAD_LENGTH = 2,
+    M17L_ERR_NOT_ALLOWED = 3,   /* e.g. TX in an RX-only build profile */
+    M17L_ERR_BUSY = 4,
+    M17L_ERR_VERSION = 5,
+};
+
+/* capability bits returned by GET_INFO */
+#define M17L_CAP_RX_STREAM   (1u << 0)
+#define M17L_CAP_RX_PACKET   (1u << 1)
+#define M17L_CAP_TX_STREAM   (1u << 2)
+#define M17L_CAP_TX_PACKET   (1u << 3)
+#define M17L_CAP_BERT        (1u << 4)
+#define M17L_CAP_VOICE_3200  (1u << 5)
+#define M17L_CAP_VOICE_1600  (1u << 6)
+#define M17L_CAP_SIMULATION  (1u << 15)  /* the far end is a simulator, not a radio */
+
+typedef struct {
+    uint8_t version;
+    uint8_t opcode;   /* including M17L_CTL_RESPONSE bit */
+    uint8_t seq;
+    const uint8_t *args;
+    size_t args_len;
+} m17l_ctl_t;
+
+/* Builds the SetHardware payload (not KISS-encoded). Returns length or 0. */
+size_t m17l_ctl_build(uint8_t opcode, uint8_t seq, const uint8_t *args, size_t args_len,
+                      uint8_t *out, size_t out_cap);
+/* Parses a SetHardware payload. Returns false if it is not ours. */
+bool m17l_ctl_parse(const uint8_t *payload, size_t len, m17l_ctl_t *out);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

@@ -1,0 +1,307 @@
+# SPDX-License-Identifier: MIT
+"""M17 KISS client: threads, bounded queues, control requests, reconnect.
+
+    from m17link.client import KissClient
+    from m17link.transport import SerialTransport
+    with KissClient(SerialTransport("/dev/ttyUSB0")) as c:
+        print(c.get_info())
+        for ev in c.events(timeout=5):
+            print(ev)
+
+The client never keys a transmitter by itself. Any data frame it sends is
+only transmitted if the radio is armed, and arming needs the operator's
+confirmation on the radio (control extension v1, TX_ARM_REQUEST).
+"""
+from __future__ import annotations
+
+import queue
+import threading
+import time
+from dataclasses import dataclass, field
+
+from . import kiss as K
+from .transport import Transport, TransportError
+
+
+@dataclass
+class RxLsf:
+    lsf: bytes
+
+
+@dataclass
+class RxStream:
+    frame: K.StreamFrame
+
+
+@dataclass
+class RxLoss:
+    """0-byte port-2 frame: signal lost before EOS, or TX underrun."""
+
+
+@dataclass
+class RxPacket:
+    port: int
+    data: bytes              # port 0: application payload; port 1: type specifier + data (CRC checked, removed)
+    lsf: bytes | None = None
+    crc_ok: bool = True
+
+
+@dataclass
+class RxRaw:
+    frame: K.Frame
+
+
+@dataclass
+class ClientStats:
+    rx_frames: int = 0
+    rx_dropped: int = 0          # bounded queue overflow (oldest dropped)
+    rx_malformed: int = 0
+    tx_frames: int = 0
+    reconnects: int = 0
+    transport_errors: int = 0
+
+
+class ControlError(RuntimeError):
+    def __init__(self, opcode: int, code: int):
+        super().__init__(f"control opcode {opcode:#x} failed with error {code}")
+        self.opcode, self.code = opcode, code
+
+
+class KissClient:
+    def __init__(self, transport: Transport, rx_queue: int = 512, reconnect_attempts: int = 5,
+                 reconnect_backoff: float = 0.2, read_timeout: float = 0.05):
+        self.t = transport
+        self.stats = ClientStats()
+        self._q: queue.Queue = queue.Queue(maxsize=rx_queue)
+        self._dec = K.Decoder()
+        self._wlock = threading.Lock()
+        self._stop = threading.Event()
+        self._cancel = threading.Event()
+        self._pending: dict[int, list] = {}
+        self._pcond = threading.Condition()
+        self._seq = 0
+        self.reconnect_attempts = reconnect_attempts
+        self.reconnect_backoff = reconnect_backoff
+        self.read_timeout = read_timeout
+        self._thread: threading.Thread | None = None
+        self.connected = threading.Event()
+
+    # ---- lifecycle ---------------------------------------------------------
+    def start(self) -> "KissClient":
+        self.t.open()
+        self.connected.set()
+        self._stop.clear()
+        self._thread = threading.Thread(target=self._reader, name="m17link-kiss-rx", daemon=True)
+        self._thread.start()
+        return self
+
+    def close(self) -> None:
+        self._stop.set()
+        self._cancel.set()
+        if self._thread:
+            self._thread.join(timeout=2)
+        self.t.close()
+        self.connected.clear()
+
+    def __enter__(self):
+        return self.start()
+
+    def __exit__(self, *exc):
+        self.close()
+
+    def _reconnect(self) -> bool:
+        self.connected.clear()
+        for i in range(self.reconnect_attempts):
+            if self._stop.is_set():
+                return False
+            try:
+                self.t.close()
+                self.t.open()
+                self._dec = K.Decoder()  # partial frame from before the break is discarded
+                self.stats.reconnects += 1
+                self.connected.set()
+                return True
+            except TransportError:
+                time.sleep(self.reconnect_backoff * (2 ** i))
+        return False
+
+    # ---- receive -------------------------------------------------------------
+    def _reader(self) -> None:
+        while not self._stop.is_set():
+            try:
+                data = self.t.read(self.read_timeout)
+            except TransportError:
+                self.stats.transport_errors += 1
+                if not self._reconnect():
+                    return
+                continue
+            if not data:
+                continue
+            for f in self._dec.feed(data):
+                self._dispatch(f)
+
+    def _put(self, ev) -> None:
+        while True:
+            try:
+                self._q.put_nowait(ev)
+                return
+            except queue.Full:
+                try:
+                    self._q.get_nowait()
+                    self.stats.rx_dropped += 1
+                except queue.Empty:
+                    pass
+
+    def _dispatch(self, f: K.Frame) -> None:
+        self.stats.rx_frames += 1
+        if f.cmd == K.CMD_SETHARDWARE:
+            ctl = K.Control.parse(f.payload)
+            if ctl is not None and ctl.is_response:
+                with self._pcond:
+                    if ctl.seq in self._pending:
+                        self._pending[ctl.seq].append(ctl)
+                        self._pcond.notify_all()
+                return
+            return self._put(RxRaw(f))
+        if f.cmd != K.CMD_DATA:
+            return self._put(RxRaw(f))
+        p = f.payload
+        if f.port == K.PORT_STREAM:
+            if len(p) == 0:
+                return self._put(RxLoss())
+            if len(p) == K.LSF_LEN:
+                if K.lsf_valid(p):
+                    return self._put(RxLsf(p))
+                self.stats.rx_malformed += 1
+                return
+            try:
+                return self._put(RxStream(K.StreamFrame.parse(p)))
+            except ValueError:
+                self.stats.rx_malformed += 1
+                return
+        if f.port == K.PORT_FULL:
+            if len(p) < K.LSF_LEN + 3 or not K.lsf_valid(p[:K.LSF_LEN]):
+                self.stats.rx_malformed += 1
+                return
+            body = p[K.LSF_LEN:]
+            return self._put(RxPacket(1, body[:-2], p[:K.LSF_LEN], K.crc16(body) == 0))
+        if f.port == K.PORT_BASIC:
+            return self._put(RxPacket(0, p))
+        self._put(RxRaw(f))
+
+    def events(self, timeout: float | None = None, max_events: int | None = None):
+        """Yield received events until `timeout` seconds pass with nothing new."""
+        n = 0
+        while max_events is None or n < max_events:
+            try:
+                yield self._q.get(timeout=timeout)
+                n += 1
+            except queue.Empty:
+                return
+
+    def get_event(self, timeout: float | None = None):
+        try:
+            return self._q.get(timeout=timeout)
+        except queue.Empty:
+            return None
+
+    # ---- transmit -----------------------------------------------------------
+    def _write(self, data: bytes) -> None:
+        with self._wlock:
+            try:
+                self.t.write(data)
+            except TransportError:
+                self.stats.transport_errors += 1
+                if not self._reconnect():
+                    raise
+                self.t.write(data)
+            self.stats.tx_frames += 1
+
+    def send_frame(self, port: int, payload: bytes, cmd: int = K.CMD_DATA) -> None:
+        self._write(K.encode(port, cmd, payload))
+
+    def send_basic_packet(self, payload: bytes) -> None:
+        if not 0 < len(payload) <= K.BASIC_MAX:
+            raise ValueError(f"basic packet payload must be 1..{K.BASIC_MAX} bytes")
+        self.send_frame(K.PORT_BASIC, payload)
+
+    def send_full_packet(self, lsf: bytes, type_and_data: bytes) -> None:
+        self.send_frame(K.PORT_FULL, K.full_packet(lsf, type_and_data))
+
+    def send_stream(self, lsf: bytes, payloads: list[bytes], interval: float = 0.040) -> int:
+        """Send a stream paced at `interval`. Returns frames sent; cancel() stops early."""
+        if not K.lsf_valid(lsf) or not K.lsf_is_stream(lsf):
+            raise ValueError("stream needs a valid stream LSF")
+        self._cancel.clear()
+        self.send_frame(K.PORT_STREAM, lsf)
+        t0 = time.monotonic()
+        sent = 0
+        for i, fr in enumerate(K.stream_frames(lsf, payloads)):
+            if self._cancel.is_set():
+                break
+            delay = t0 + (i + 1) * interval - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            self.send_frame(K.PORT_STREAM, fr)
+            sent += 1
+        return sent
+
+    def cancel(self) -> None:
+        self._cancel.set()
+
+    def set_txdelay(self, tens_of_ms: int) -> None:
+        self.send_frame(0, bytes([tens_of_ms & 0xFF]), K.CMD_TXDELAY)
+
+    def set_full_duplex(self, on: bool) -> None:
+        self.send_frame(0, bytes([int(on)]), K.CMD_FULLDUPLEX)
+
+    # ---- control extension v1 ------------------------------------------------
+    def control(self, opcode: int, args: bytes = b"", timeout: float = 1.0) -> bytes:
+        with self._pcond:
+            self._seq = (self._seq + 1) & 0xFF
+            seq = self._seq
+            self._pending[seq] = []
+        try:
+            self._write(K.Control(opcode, seq, args).frame())
+            deadline = time.monotonic() + timeout
+            with self._pcond:
+                while not self._pending[seq]:
+                    left = deadline - time.monotonic()
+                    if left <= 0:
+                        raise TimeoutError(f"no response to control opcode {opcode:#x} "
+                                           "(the far end may not implement the M17Link extension)")
+                    self._pcond.wait(left)
+                resp = self._pending[seq][0]
+        finally:
+            with self._pcond:
+                self._pending.pop(seq, None)
+        if resp.opcode == (K.OP_ERROR | K.CTL_RESPONSE):
+            raise ControlError(resp.args[0] if resp.args else opcode, resp.args[1] if len(resp.args) > 1 else -1)
+        return resp.args
+
+    def ping(self, data: bytes = b"m17") -> bool:
+        return self.control(K.OP_PING, data) == data
+
+    def get_info(self) -> K.TncInfo:
+        return K.TncInfo.unpack(self.control(K.OP_GET_INFO))
+
+    def get_status(self) -> dict:
+        b = self.control(K.OP_GET_STATUS)
+        names = ["tx_bursts", "tx_refused", "underruns", "dropped_host_frames", "dropped_rx_frames",
+                 "protocol_violations"]
+        d = {"armed": bool(b[0]), "arm_pending": bool(b[1]), "stream_active": bool(b[2])}
+        for i, n in enumerate(names):
+            d[n] = int.from_bytes(b[3 + 4 * i:7 + 4 * i], "big")
+        return d
+
+    def request_tx_arm(self) -> bool:
+        """Ask the radio to arm TX. Returns True only if it is already armed;
+        normally the operator must confirm on the radio first."""
+        return bool(self.control(K.OP_TX_ARM_REQUEST)[:1] == b"\x01")
+
+    def disarm_tx(self) -> None:
+        self.control(K.OP_TX_DISARM)
+
+    def abort(self) -> None:
+        self.cancel()
+        self.control(K.OP_ABORT)

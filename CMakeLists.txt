@@ -24,6 +24,7 @@ else()
 endif()
 
 add_subdirectory(core)
+add_subdirectory(host/kiss)
 add_subdirectory(tools/cli)
 if(M17LINK_TESTS)
   enable_testing()
