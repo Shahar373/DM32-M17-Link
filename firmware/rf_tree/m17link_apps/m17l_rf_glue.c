@@ -16,6 +16,7 @@
 #include "m17/m17Voice.h"
 #include "ui/ui_svc.h"
 #include "ui/ui_screens.h"
+#include "ui/ui_nav.h"	// ui_view(): the UI task's copy of the radio view (health reads it from the host task: a snapshot that can be one tick stale)
 #include "m17link/m17link_rf.h"
 #if CONFIG_M17LINK_TX_GUARD
 #include "radio/m17link_tx_guard.h"

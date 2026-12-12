@@ -26,6 +26,9 @@
 #include "m17/m17Voice.h"
 #endif
 #include "ui/ui_svc.h"
+#if CONFIG_M17LINK_APPS
+#include "../../m17link_apps/m17l_rf_apps.h"
+#endif
 #if CONFIG_NET_PPP
 #include "net/ppp.h"
 #endif
@@ -298,6 +301,13 @@ void m17link_host_status(m17link_host_status_t *out)
 
 // Read only: what the Debug Link (view section "m17link") and the HTTP server's /api/view show. Nothing here can arm,
 // key or change the personality; that stays on the radio's keypad
+#if CONFIG_M17LINK_APPS
+static void view_kv(void *ctx, const char *k, const char *v)
+{
+	dl_text((dl_text_t *)ctx, "%s=%s\n", k, v);
+}
+#endif
+
 void m17link_view(dl_text_t *t)
 {
 	m17link_host_status_t s;
@@ -342,6 +352,13 @@ void m17link_view(dl_text_t *t)
 		"m17link.c1600_enc_us_peak=%lu\nm17link.c1600_late=%lu\n", (unsigned long)c.dec_us_avg,
 		(unsigned long)c.dec_us_peak, (unsigned long)c.enc_us_avg, (unsigned long)c.enc_us_peak,
 		(unsigned long)c.late);
+#endif
+#if CONFIG_M17LINK_APPS
+	// Radio health (health.*: one place for the values above and the tasks/watchdog/m17v views; "-" where this radio
+	// has no measurement) and the on-radio applications' counters (apps.*, lt.*, scope.*)
+	m17l_rf_health(view_kv, t);
+	if (m17l_rf_apps() != NULL)
+		m17l_apps_view(m17l_rf_apps(), view_kv, t);
 #endif
 }
 

@@ -24,6 +24,9 @@ void ui_menus_m17a_text(char *target, uint8_t max, bool address, void (*done)(vo
 
 #define BCAST 0xFFFFFFFFFFFFull
 
+// One screen draws at a time: the screens' bodies share one buffer
+static char body_text[400];
+
 static m17l_apps_t *apps(void) { return m17l_rf_apps(); }
 
 static bool local_keys(void)
@@ -183,19 +186,18 @@ static void ms_select(uint16_t i, bool hold)
 
 static const char *ms_body(void)
 {
-	static char t[160];
 	m17l_apps_t *a = apps();
 	sbuf_t b;
-	sb_init(&b, t, sizeof t);
+	sb_init(&b, body_text, sizeof body_text);
 	if (a == NULL)
-		return t;
+		return body_text;
 	sb_str(&b, TR(M17A_BODY_INBOX, "Inbox "));
 	sb_u32(&b, a->msgr.n_inbox, 1);
 	sb_str(&b, TR(M17A_BODY_UNREAD, ", unread "));
 	sb_u32(&b, a->msgr.unread, 1);
 	sb_chr(&b, '\n');
 	sb_str(&b, TR(M17A_BODY_RAM, "Kept until power-off (RAM)"));
-	return t;
+	return body_text;
 }
 
 const ui_scr_def_t m17a_msgs_screen = {
@@ -233,7 +235,7 @@ static void rd_item(uint16_t i, ui_item_t *it)
 	if (i == 0)
 		str_copy(it->label, sizeof it->label, sent ? TR(M17A_ROW_RESEND, "Send again") : TR(M17A_ROW_REPLY, "Reply"));
 	else if (i == 1)
-		str_copy(it->label, sizeof it->label, TR(M17A_ROW_REPLY_QUICK, "Reply with a quick message"));
+		str_copy(it->label, sizeof it->label, TR(M17A_ROW_REPLY_QUICK, "Quick reply"));
 	else
 		str_copy(it->label, sizeof it->label, TR(M17A_ROW_DELETE, "Delete"));
 	if (i == 1 && sent)
@@ -266,15 +268,14 @@ static void rd_select(uint16_t i, bool hold)
 
 static const char *rd_body(void)
 {
-	static char t[200];
 	bool sent;
 	const m17l_msg_t *m = cur(&sent);
 	sbuf_t b;
 	char call[12], disp[M17L_MSGR_TEXT + 1];
-	sb_init(&b, t, sizeof t);
+	sb_init(&b, body_text, sizeof body_text);
 	if (m == NULL) {
 		sb_str(&b, TR(M17A_GONE, "This message is gone"));
-		return t;
+		return body_text;
 	}
 	m17l_addr_text(m->peer, call);
 	sb_str(&b, sent ? TR(M17A_TO, "To ") : TR(M17A_FROM, "From "));
@@ -296,7 +297,7 @@ static const char *rd_body(void)
 	}
 	m17l_utf8_to_display(m->text, disp, sizeof disp);
 	sb_str(&b, disp);
-	return t;
+	return body_text;
 }
 
 const ui_scr_def_t m17a_read_screen = {
@@ -769,13 +770,12 @@ static void sb_ppm_pct(sbuf_t *b, uint32_t ppm)
 
 static const char *lt_body(void)
 {
-	static char t[220];
 	m17l_apps_t *a = apps();
 	m17l_lt_report_t r;
 	sbuf_t b;
-	sb_init(&b, t, sizeof t);
+	sb_init(&b, body_text, sizeof body_text);
 	if (a == NULL)
-		return t;
+		return body_text;
 	m17l_lt_report(&a->lt, &r);
 	sb_str(&b, TR(M17A_LT_TX, "TX "));
 	sb_u32(&b, r.sent, 1);
@@ -789,15 +789,24 @@ static const char *lt_body(void)
 	if (r.rtt_valid) {
 		sb_str(&b, TR(M17A_LT_RTT, "  RTT "));
 		sb_u32(&b, r.rtt_avg_ms, 1);
-		sb_str(&b, " ms");
+		sb_str(&b, "ms");
+	}
+	if (r.sent != 0) {	// this radio's run: what did not come back (either direction)
+		sb_chr(&b, '\n');
+		sb_str(&b, TR(M17A_LT_RT_LOSS, "Round-trip loss "));
+		sb_ppm_pct(&b, (uint32_t)((uint64_t)(r.sent - (r.echoes < r.sent ? r.echoes : r.sent)) * 1000000u / r.sent));
 	}
 	sb_chr(&b, '\n');
 	sb_str(&b, TR(M17A_LT_RX, "RX "));
-	sb_u32(&b, r.received, 1);
-	sb_str(&b, TR(M17A_LT_LOST, " lost "));
-	sb_u32(&b, r.lost, 1);
-	sb_str(&b, " PER ");
-	sb_ppm_pct(&b, r.per_ppm);
+	if (r.received + r.lost == 0) {
+		sb_chr(&b, '-');	// nothing addressed to this radio's tester yet
+	} else {
+		sb_u32(&b, r.received, 1);
+		sb_str(&b, TR(M17A_LT_LOST, " lost "));
+		sb_u32(&b, r.lost, 1);
+		sb_str(&b, " PER ");
+		sb_ppm_pct(&b, r.per_ppm);
+	}
 	sb_chr(&b, '\n');
 	sb_str(&b, "BER ");
 	if (r.bits) {
@@ -821,7 +830,7 @@ static const char *lt_body(void)
 		sb_ppm_pct(&b, r.continuity_ppm);
 	else
 		sb_chr(&b, '-');
-	return t;
+	return body_text;
 }
 
 const ui_scr_def_t m17a_lt_screen = {
@@ -861,10 +870,9 @@ static void lta_select(uint16_t i, bool hold)
 
 static const char *lta_body(void)
 {
-	static char t[220];
 	sbuf_t b;
 	char call[12];
-	sb_init(&b, t, sizeof t);
+	sb_init(&b, body_text, sizeof body_text);
 	if (ui_frame()->arg == 0) {
 		m17l_addr_text(lt_peer, call);
 		sb_str(&b, TR(M17A_LTA_RUN, "Transmit "));
@@ -879,7 +887,7 @@ static const char *lta_body(void)
 	}
 	sb_chr(&b, '\n');
 	sb_str(&b, TR(M17A_LTA_RULES, "Only with a cooperating station, on a frequency you may use. TX checks stay."));
-	return t;
+	return body_text;
 }
 
 const ui_scr_def_t m17a_lt_ask_screen = {
@@ -889,48 +897,55 @@ const ui_scr_def_t m17a_lt_ask_screen = {
 };
 
 // ======================= radio health =======================
-typedef struct { sbuf_t *b; uint8_t n; } hctx_t;
+// One row per value: the radio's (m17l_rf_health) and the applications' (m17l_apps_view); "-" where nothing measures it
 static const char *const h_show[][2] = {
-	{"health.battery_v", "Battery V"}, {"health.uptime_s", "Up s"}, {"health.mode", "Mode"},
-	{"health.rssi_dbm", "RSSI"}, {"health.hostlink", "Host link"}, {"health.deadline_misses", "Late 1600"},
-	{"health.codec_dec_us_avg", "Dec us"}, {"health.codec_enc_us_avg", "Enc us"},
+	{"health.battery_v", "Battery V"}, {"health.uptime_s", "Uptime s"}, {"health.mode", "Mode"},
+	{"health.rssi_dbm", "RSSI dBm"}, {"health.hostlink", "Host link"}, {"health.deadline_misses", "1600 late"},
+	{"health.codec_dec_us_avg", "Decode us"}, {"health.codec_enc_us_avg", "Encode us"},
 	{"health.audio_underruns", "Underruns"}, {"health.audio_overruns", "Overruns"},
-	{"health.stack_min_free", "Stack min"}, {"health.heap_min_free", "Heap min"},
-	{"health.watchdog_max_gap_ms", "WDT gap ms"}, {"health.remote_tx", "Remote TX"},
-	{"apps.rx_vd", "VD in"}, {"apps.vd_crc_fail", "VD CRC bad"}, {"apps.pkts_dropped", "Pkt drops"},
+	{"health.stack_min_free", "Stack min free"}, {"health.heap_min_free", "Heap min free"},
+	{"health.watchdog_max_gap_ms", "Watchdog gap ms"}, {"health.remote_tx", "Remote TX"},
+	{"apps.rx_vd", "VD messages in"}, {"apps.vd_crc_fail", "VD CRC errors"}, {"apps.pkts_dropped", "Packets dropped"},
 };
+#define H_ROWS (sizeof h_show / sizeof h_show[0])
+static char h_val[H_ROWS][12];
 
 static void h_kv(void *ctx, const char *k, const char *v)
 {
-	hctx_t *h = ctx;
-	for (unsigned i = 0; i < sizeof h_show / sizeof h_show[0]; i++) {
-		if (strcmp(k, h_show[i][0]) != 0)
-			continue;
-		sb_str(h->b, h_show[i][1]);
-		sb_chr(h->b, ' ');
-		sb_str(h->b, v);
-		sb_str(h->b, (++h->n & 1u) ? "   " : "\n");
-	}
+	(void)ctx;
+	for (unsigned i = 0; i < H_ROWS; i++)
+		if (strcmp(k, h_show[i][0]) == 0)
+			str_copy(h_val[i], sizeof h_val[i], v);
+}
+
+static uint16_t he_count(void)
+{
+	for (unsigned i = 0; i < H_ROWS; i++)
+		str_copy(h_val[i], sizeof h_val[i], "-");
+	m17l_rf_health(h_kv, NULL);
+	if (apps() != NULL)
+		m17l_apps_view(apps(), h_kv, NULL);
+	return (uint16_t)H_ROWS;
+}
+
+static void he_item(uint16_t i, ui_item_t *it)
+{
+	if (i >= H_ROWS)
+		return;
+	str_copy(it->label, sizeof it->label, h_show[i][1]);
+	str_copy(it->value, sizeof it->value, h_val[i]);
+	if (h_val[i][0] == '-' && h_val[i][1] == '\0')
+		it->flags |= UI_ITEM_DIM;
 }
 
 static const char *he_body(void)
 {
-	static char t[400];
-	sbuf_t b;
-	hctx_t h = {&b, 0};
-	sb_init(&b, t, sizeof t);
-	m17l_rf_health(h_kv, &h);
-	if (apps() != NULL)
-		m17l_apps_view(apps(), h_kv, &h);
-	sb_str(&b, TR(M17A_HEALTH_FOOT, "\n- : not measured on this radio"));
-	return t;
+	return TR(M17A_HEALTH_FOOT, "- : not measured on this radio. Debug Link and Web Control show all values.");
 }
-
-static uint16_t he_count(void) { return 0; }
 
 const ui_scr_def_t m17a_health_screen = {
 	.name = "m17a-health", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_HEALTH, "Radio health"),
-	.hint = TRN(HINT_BACK, "Back"), .count = he_count, .body = he_body,
+	.hint = TRN(HINT_BACK, "Back"), .count = he_count, .item = he_item, .body = he_body,
 };
 
 #if CONFIG_M17LINK_SCOPE
@@ -1014,16 +1029,19 @@ static void sc_draw(void)
 	if (why != NULL) {
 		sb_str(&b, why);
 	} else {
-		sb_str(&b, m17l_scope_active(s) ? TR(M17A_SC_SWEEP, "sweeping ") : TR(M17A_SC_IDLE, "stopped "));
+		sb_str(&b, m17l_scope_active(s) ? TR(M17A_SC_SWEEP, "Run ") : TR(M17A_SC_IDLE, "Stop "));
 		sb_u32(&b, sc_steps[sc_span] / 100u / 10u, 1);
 		sb_chr(&b, '.');
 		sb_u32(&b, sc_steps[sc_span] / 100u % 10u, 1);
-		sb_str(&b, TR(M17A_SC_KHZ, " kHz steps, "));
-		sb_u32(&b, s->last_sweep_ms, 1);
-		sb_str(&b, " ms");
+		sb_str(&b, TR(M17A_SC_KHZ, " kHz/step "));
+		if (s->last_sweep_ms != 0) {
+			sb_u32(&b, s->last_sweep_ms, 1);
+			sb_str(&b, " ms");
+		}
 	}
 	gfx_text(ui_layout.small, 2, base + 3 + ui_layout.small->h, t, why != NULL ? ui_col.warn : ui_col.dim);
-	ui_draw_bottom(&ui_st, TR(M17A_SC_HINT, "OK run  1 once  # step  0 peaks  hold OK tune"));
+	ui_draw_bottom(&ui_st, !m17l_scope_active(s) && s->cfg.step_hz != 0 ? TR(M17A_SC_HINT_TUNE, "Hold OK tune  0 clear") :
+		TR(M17A_SC_HINT, "OK run  1 once  # step"));
 	ui_draw_banner(&ui_st);
 }
 

@@ -1,0 +1,752 @@
+diff --git a/Makefile b/Makefile
+index d55d3fbf..c5d4d52c 100644
+--- a/Makefile
++++ b/Makefile
+@@ -147,6 +147,9 @@ ifeq ($(CONFIG_M17),y)
+ CORE_DIRS += core/m17
+ ifeq ($(CONFIG_M17LINK_KISS),y)
+ CORE_DIRS += core/m17link
++ifeq ($(CONFIG_M17LINK_APPS),y)
++CORE_DIRS += m17link_apps
++endif
+ endif
+ endif
+ ifeq ($(CONFIG_MBE),y)
+diff --git a/config/features.mk b/config/features.mk
+index d8453d19..a1784d93 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -636,6 +636,24 @@ $(error CONFIG_M17LINK_C2_1600=y needs CONFIG_M17_STATIC_CODEC=y and CONFIG_M17L
+ endif
+ endif
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_C2_1600)),-DCONFIG_M17LINK_C2_1600=1)
++# DM32-M17-Link standalone applications (m17link_apps/, copied in by M17Link's sync_tree.sh): the radio messenger, the
++# RF link tester and the radio health view, on the 1600 voice+data path and M17 packets. Messages stay in RAM (no flash
++# region is approved for them). CONFIG_M17LINK_SCOPE adds the receive-only band scope (experimental). Neither is in
++# FEATURES: other images keep their build-info string
++CONFIG_M17LINK_APPS ?= n
++CONFIG_M17LINK_SCOPE ?= n
++ifeq ($(CONFIG_M17LINK_APPS),y)
++ifneq ($(CONFIG_M17LINK_C2_1600)$(CONFIG_M17_PACKET),yy)
++$(error CONFIG_M17LINK_APPS=y needs CONFIG_M17LINK_C2_1600=y and CONFIG_M17_PACKET=y)
++endif
++endif
++ifeq ($(CONFIG_M17LINK_SCOPE),y)
++ifneq ($(CONFIG_M17LINK_APPS)$(CONFIG_VFO),yy)
++$(error CONFIG_M17LINK_SCOPE=y needs CONFIG_M17LINK_APPS=y and CONFIG_VFO=y)
++endif
++endif
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_APPS)),-DCONFIG_M17LINK_APPS=1 -DM17L_APPS_NO_PERSIST=1 -Im17link_apps)
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_SCOPE)),-DCONFIG_M17LINK_SCOPE=1 -DM17L_APPS_SCOPE=1)
+ 
+ ## Numeric build values (board config.mk sets the defaults; the command line overrides)
+ # Display safe area in pixels: edges hidden by the bezel or lens. CONFIG_DISPLAY_INSET sets all four
+diff --git a/core/config.h b/core/config.h
+index efebe9b5..cd345a81 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -347,6 +347,12 @@
+ #ifndef CONFIG_M17LINK_C2_1600
+ #define CONFIG_M17LINK_C2_1600		0
+ #endif
++#ifndef CONFIG_M17LINK_APPS
++#define CONFIG_M17LINK_APPS		0
++#endif
++#ifndef CONFIG_M17LINK_SCOPE
++#define CONFIG_M17LINK_SCOPE		0
++#endif
+ 
+ #ifndef CONFIG_AM_RX
+ #define CONFIG_AM_RX			CONFIG_FM
+diff --git a/core/m17/m17Voice.c b/core/m17/m17Voice.c
+index 8624547f..0cc1213d 100644
+--- a/core/m17/m17Voice.c
++++ b/core/m17/m17Voice.c
+@@ -246,6 +246,9 @@ static uint8_t cb_tx_half;		// audio callback: the next 20 ms block is the frame
+ static bool cb_pair_drop;		// the pair being encoded is dropped (the queue had no room for both at its start)
+ static bool cb_rel_h0;			// after PTT release, a first half was encoded: the delayed frame is out
+ static m17_voice_data_t tx_data;
++#if CONFIG_M17LINK_APPS
++static m17_voice_rx_data_t rx_data;	// DM32-M17-Link apps: each received frame's data half (provider task)
++#endif
+ static uint32_t c1600_rx_frames, c1600_rx_lost, c1600_tx_frames, c1600_tx_data;
+ // Diagnostics (m17VoiceGet1600Counts): time of each 20 ms half of the 1600 codec, from hal_micros. The averages are
+ // running ones with a 1/16 weight, kept as 16 times the microseconds; the peaks are since start; late counts halves of
+@@ -434,6 +437,11 @@ static void rx_voice_fec(const uint8_t *voice, uint16_t fn, int errs, bool lich_
+ 		rx_flag = ENTRY_1600;
+ 		queue_one(seq, lost, lost ? NULL : voice);	// voice + 8 is the data half: the M17Link tap has it
+ 		rx_flag = 0;
++#if CONFIG_M17LINK_APPS
++		m17_voice_rx_data_t rd = LOAD(rx_data);
++		if (rd != NULL)
++			rd(LOAD(rx_bound)->lsf, lost ? NULL : voice + 8);	// a bounded copy into the apps' ring
++#endif
+ 		return;
+ 	}
+ #endif
+@@ -1396,6 +1404,13 @@ void m17VoiceSetTxData(m17_voice_data_t src)
+ 	STORE(tx_data, src);
+ }
+ 
++#if CONFIG_M17LINK_APPS
++void m17VoiceSetRxData(m17_voice_rx_data_t sink)
++{
++	STORE(rx_data, sink);
++}
++#endif
++
+ void m17VoiceGet1600Counts(m17_voice_1600_counts_t *out)
+ {
+ 	out->rx_frames = LOAD(c1600_rx_frames);
+diff --git a/core/m17/m17Voice.h b/core/m17/m17Voice.h
+index 264af2c5..77f4d33d 100644
+--- a/core/m17/m17Voice.h
++++ b/core/m17/m17Voice.h
+@@ -188,6 +188,12 @@ bool m17VoiceTx1600(void);
+ // false: zeros
+ typedef bool (*m17_voice_data_t)(uint8_t out[8]);
+ void m17VoiceSetTxData(m17_voice_data_t src);
++#if CONFIG_M17LINK_APPS
++// DM32-M17-Link apps: each received 1600 voice+data frame's data half, with the stream's LSF (NULL: the frame was
++// lost). Called in the provider task after the voice is queued: it must only copy (m17link_apps/m17l_rf_apps.h)
++typedef void (*m17_voice_rx_data_t)(const uint8_t lsf[30], const uint8_t *data8);
++void m17VoiceSetRxData(m17_voice_rx_data_t sink);
++#endif
+ typedef struct {
+ 	uint32_t rx_frames;	// 1600 frames decoded (40 ms each)
+ 	uint32_t rx_lost;	// given to the decoder as lost
+diff --git a/core/m17/m17_air.c b/core/m17/m17_air.c
+index 37ee1cd7..fb4ae595 100644
+--- a/core/m17/m17_air.c
++++ b/core/m17/m17_air.c
+@@ -16,6 +16,9 @@
+ #include "../../hal/hal_radio.h"
+ #if CONFIG_M17LINK_KISS
+ #include "../m17link/m17link_rf.h"
++#if CONFIG_M17LINK_APPS
++#include "../../m17link_apps/m17l_rf_apps.h"
++#endif
+ #endif
+ 
+ // How many frame-starts with no sync drop the lock when the head hook was not asked. While a stream call or a
+@@ -171,6 +174,9 @@ static bool give_packet(m17_rx_t *rx)
+ 	else {
+ #if CONFIG_M17LINK_KISS
+ 		m17link_tap_packet(rx->lsf, rx->pkt, (uint16_t)(rx->pkt_len - 2));	// CRC checked above
++#if CONFIG_M17LINK_APPS
++		m17l_rf_apps_rx_packet(rx->lsf, rx->pkt, (uint16_t)(rx->pkt_len - 2));	// SMS and VD only, else nothing
++#endif
+ #endif
+ 		if (rx->hooks && rx->hooks->rx_packet)
+ 			rx->hooks->rx_packet(rx->pkt, (uint16_t)(rx->pkt_len - 2), rx->ctx);
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index b17cd1bc..67f0b650 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -67,6 +67,11 @@ extern const ui_scr_def_t ui_aprs_screen, ui_aprs_heard_screen, ui_aprs_station_
+ extern const ui_scr_def_t ui_fixed_pos_screen;	// ui_position.c
+ #endif
+ extern const ui_scr_def_t ui_gps_screen;	// ui_gps.c
++#if CONFIG_M17LINK_APPS	// core/m17link/m17link_ui.c
++extern const ui_scr_def_t m17a_msgs_screen, m17a_read_screen, m17a_sent_screen, m17a_compose_screen, m17a_to_screen,
++	m17a_quick_screen, m17a_stations_screen, m17a_set_screen, m17a_lt_screen, m17a_lt_ask_screen, m17a_health_screen,
++	m17a_scope_screen;
++#endif
+ #if CONFIG_SATELLITE_TLE
+ extern const ui_scr_def_t ui_satellite_screen;	// ui_satellite.c
+ extern const ui_scr_def_t ui_satellite_passes_screen;	// ui_satellite.c
+@@ -2709,6 +2714,18 @@ static void message_text_kept(void)
+ 	send_text(message_buffer, compose_aprs(), -1);
+ }
+ 
++#if CONFIG_M17LINK_APPS
++// DM32-M17-Link Messages (core/m17link/m17link_ui.c): the radio's editor for a message body, or for an M17 address
++// (checked as the M17 message destination is)
++void ui_menus_m17a_text(char *target, uint8_t max, bool address, void (*done)(void));
++void ui_menus_m17a_text(char *target, uint8_t max, bool address, void (*done)(void))
++{
++	m17_composing = false;
++	text_open(target, max, address ? SCR_M17_MESSAGE_TO : SCR_MESSAGE_TEXT);
++	text_done = done;
++}
++#endif
++
+ static void ui_text_open_message(bool aprs)
+ {
+ 	message_buffer[0] = '\0';
+@@ -5861,9 +5878,13 @@ static const ui_scr_def_t info_screen = {
+ // only "Yes, allow" on the question screen arms it, and a channel, zone, codeplug or callsign change, 30 s without
+ // the host, or Disarm drops it. An RX-only build never asks: the TNC refuses and the radio's TX gate stays shut.
+ 
+-enum { ML_ROW_ARM, ML_ROW_TNC, ML_ROW_REMOTE, ML_ROW_CODEC };
++enum { ML_ROW_ARM, ML_ROW_TNC, ML_ROW_REMOTE, ML_ROW_CODEC, ML_ROW_MSGS, ML_ROW_LT, ML_ROW_HEALTH, ML_ROW_SCOPE };
+ static ui_m17link_t ml;
+-#if CONFIG_M17LINK_C2_1600
++#if CONFIG_M17LINK_APPS
++static uint8_t ml_rows[8], ml_n;
++uint8_t ui_m17a_unread(void);	// core/m17link/m17link_ui.c
++void ui_m17a_tick(void);
++#elif CONFIG_M17LINK_C2_1600
+ static uint8_t ml_rows[4], ml_n;
+ #elif CONFIG_M17LINK_TX_GUARD
+ static uint8_t ml_rows[3], ml_n;
+@@ -5876,6 +5897,14 @@ static void ml_read(void)
+ 	ml_n = 0;
+ 	if (!ui_svc_m17link(&ml))
+ 		return;
++#if CONFIG_M17LINK_APPS
++	ml_rows[ml_n++] = ML_ROW_MSGS;		// the radio's own M17 applications (they need no host)
++	ml_rows[ml_n++] = ML_ROW_LT;
++#if CONFIG_M17LINK_SCOPE
++	ml_rows[ml_n++] = ML_ROW_SCOPE;
++#endif
++	ml_rows[ml_n++] = ML_ROW_HEALTH;
++#endif
+ #if CONFIG_M17LINK_TX_GUARD
+ 	ml_rows[ml_n++] = ML_ROW_REMOTE;	// rig control, Web Control, the IP gateway, the debug link: one permission
+ #endif
+@@ -5952,6 +5981,25 @@ static void ml_item(uint16_t i, ui_item_t *it)
+ {
+ 	if (i >= ml_n)
+ 		return;
++#if CONFIG_M17LINK_APPS
++	switch (ml_rows[i]) {
++	case ML_ROW_MSGS: {
++		uint8_t u = ui_m17a_unread();
++		str_copy(it->label, sizeof it->label, TR(M17A_ROW_MESSAGES, "Messages"));
++		if (u) {
++			sbuf_t b;
++			sb_init(&b, it->value, sizeof it->value);
++			sb_u32(&b, u, 1);
++			sb_str(&b, TR(M17A_VALUE_NEW_N, " new"));
++		}
++		return;
++	}
++	case ML_ROW_LT: str_copy(it->label, sizeof it->label, TR(M17A_ROW_LT, "Link test")); return;
++	case ML_ROW_HEALTH: str_copy(it->label, sizeof it->label, TR(M17A_ROW_HEALTH, "Radio health")); return;
++	case ML_ROW_SCOPE: str_copy(it->label, sizeof it->label, TR(M17A_ROW_SCOPE, "Band scope (RX only)")); return;
++	default: break;
++	}
++#endif
+ #if CONFIG_M17LINK_TX_GUARD
+ 	if (ml_rows[i] == ML_ROW_REMOTE) {
+ 		str_copy(it->label, sizeof it->label, TR(M17L_ROW_REMOTE, "Remote TX"));
+@@ -5984,6 +6032,17 @@ static void ml_select(uint16_t i, bool hold)
+ 	(void)hold;
+ 	if (i >= ml_n)
+ 		return;
++#if CONFIG_M17LINK_APPS
++	switch (ml_rows[i]) {
++	case ML_ROW_MSGS: ui_push(SCR_M17A_MSGS, 0); return;
++	case ML_ROW_LT: ui_push(SCR_M17A_LT, 0); return;
++	case ML_ROW_HEALTH: ui_push(SCR_M17A_HEALTH, 0); return;
++#if CONFIG_M17LINK_SCOPE
++	case ML_ROW_SCOPE: ui_push(SCR_M17A_SCOPE, 0); return;
++#endif
++	default: break;
++	}
++#endif
+ #if CONFIG_M17LINK_TX_GUARD
+ 	if (ml_rows[i] == ML_ROW_REMOTE) {
+ 		if (ml.remote_tx) {
+@@ -6124,6 +6183,9 @@ void ui_m17link_tick(void)
+ {
+ 	static bool asked;
+ 	ui_m17link_t s;
++#if CONFIG_M17LINK_APPS
++	ui_m17a_tick();
++#endif
+ 	bool pending = ui_svc_m17link(&s) && s.pending;
+ 	if (!pending) {
+ 		asked = false;
+@@ -7785,6 +7847,13 @@ static void tools_item(uint16_t row, ui_item_t *it)
+ #if CONFIG_M17LINK_KISS
+ 	case T_M17LINK: {
+ 		ui_m17link_t m;
++#if CONFIG_M17LINK_APPS
++		if (ui_m17a_unread()) {
++			sb_u32(&b, ui_m17a_unread(), 1);
++			sb_str(&b, TR(M17A_VALUE_NEW_N, " new"));
++			break;
++		}
++#endif
+ 		if (ui_svc_m17link(&m))
+ 			sb_str(&b, m.personality ? tr(TRX(WORD_APRS, "APRS")) : m.armed ? TR(M17L_VALUE_ARMED, "TX armed") :
+ 				m.session ? TR(M17L_VALUE_HOST, "Host") : TR(VALUE_OFF, "Off"));
+@@ -10033,6 +10102,15 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ #if CONFIG_M17LINK_TX_GUARD
+ 	[SCR_M17LINK_REMOTE] = &m17link_remote_screen,
+ #endif
++#if CONFIG_M17LINK_APPS
++	[SCR_M17A_MSGS] = &m17a_msgs_screen, [SCR_M17A_READ] = &m17a_read_screen, [SCR_M17A_SENT] = &m17a_sent_screen,
++	[SCR_M17A_COMPOSE] = &m17a_compose_screen, [SCR_M17A_TO] = &m17a_to_screen, [SCR_M17A_QUICK] = &m17a_quick_screen,
++	[SCR_M17A_STATIONS] = &m17a_stations_screen, [SCR_M17A_SET] = &m17a_set_screen, [SCR_M17A_LT] = &m17a_lt_screen,
++	[SCR_M17A_LT_ASK] = &m17a_lt_ask_screen, [SCR_M17A_HEALTH] = &m17a_health_screen,
++#if CONFIG_M17LINK_SCOPE
++	[SCR_M17A_SCOPE] = &m17a_scope_screen,
++#endif
++#endif
+ #endif
+ #if CONFIG_DMR_TRUNK
+ 	[SCR_INCOMING_CALL] = &incoming_call_screen,
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index f04b97ec..1449173f 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -62,6 +62,22 @@ typedef enum {
+ #if CONFIG_M17LINK_TX_GUARD
+ 	SCR_M17LINK_REMOTE,		// Remote TX: allow the connected computer to transmit (defaults to No)
+ #endif
++#if CONFIG_M17LINK_APPS
++	SCR_M17A_MSGS,			// M17 host link > Messages: inbox and the ways to write (core/m17link/m17link_ui.c)
++	SCR_M17A_READ,			// one message: reply, quick reply, delete, send again
++	SCR_M17A_SENT,			// sent messages and their delivery state
++	SCR_M17A_COMPOSE,		// write: to, text, route, receipt, send
++	SCR_M17A_TO,			// pick a destination (everyone, stations heard, a callsign)
++	SCR_M17A_QUICK,			// predefined messages
++	SCR_M17A_STATIONS,		// stations heard: their battery, position and status reports
++	SCR_M17A_SET,			// sharing and receipts (all off at power-up)
++	SCR_M17A_LT,			// RF link tester
++	SCR_M17A_LT_ASK,		// transmit for a link test? (defaults to No, the radio's own keys only)
++	SCR_M17A_HEALTH,		// radio health
++#if CONFIG_M17LINK_SCOPE
++	SCR_M17A_SCOPE,			// band scope, receive only (experimental)
++#endif
++#endif
+ #endif
+ 	SCR_OVERHEAT,			// halted for heat: "Overheating, powering off" until the power goes (CONFIG_THERMAL)
+ 	SCR_COUNT
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 73587c53..c21eb005 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1173,6 +1173,16 @@ UI_LANG_FLAG := $(if $(UI_LANG),-DCONFIG_LANG_$(shell echo '$(UI_LANG)' | tr a-z
+ uiSim: uiSim.c $(UIDEPS) $(CJK)
+ 	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 -DCONFIG_M17LINK_KISS=1 -DCONFIG_M17LINK_TX_GUARD=1 -DCONFIG_M17LINK_C2_1600=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
+ 
++# DM32-M17-Link's on-radio applications (CONFIG_M17LINK_APPS, CONFIG_M17LINK_SCOPE): Messages, Link test, Radio health
++# and Band scope on the M17 host link screen, with the real service (m17link_apps/) on uiSim's fakes
++# (sim/m17l_apps_sim.c). Its own binary: the host link screen's rows move down by four here
++M17APPS_SRC := $(wildcard $(ROOT)/m17link_apps/m17l_*.c) $(CORE)/m17link/m17link_ui.c
++uiSimApps: uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(wildcard $(ROOT)/m17link_apps/*.h) sim/m17l_apps_sim.c
++	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 -DCONFIG_M17LINK_KISS=1 \
++		-DCONFIG_M17LINK_TX_GUARD=1 -DCONFIG_M17LINK_C2_1600=1 -DCONFIG_M17LINK_APPS=1 -DCONFIG_M17LINK_SCOPE=1 \
++		-DM17L_APPS_SCOPE=1 -DM17L_APPS_NO_PERSIST=1 -I$(ROOT)/m17link_apps -Isim -o $@ uiSim.c $(UIAPP) \
++		$(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(CJK) -lz
++
+ # The beep reel (tools/beep_reel.py). BEEP_DIR picks the beep.c and beep.h to build with, so CI can build the base
+ # commit's beeps for a before and after comparison. We copy that beep.h into out/beep/radio/ and put out/beep first on
+ # the include path, so beep.c and beepReel.c both use it instead of core/radio/beep.h, and beep_names.awk makes the
+@@ -1207,7 +1217,7 @@ ui-sheets: uiSim
+ 	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --sheets out/sheets $(GEOM)
+ 
+ run: run-ui
+-run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiSim beepReel
++run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiSim uiSimApps beepReel
+ 	./gfxTest
+ 	./gfxTestZh
+ 	./gfxFbEdgeTest
+@@ -1237,6 +1247,34 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault
+ 	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:host ok 6 0 expect:screen=m17link expect:shows=KISS expect:hides=Streams" > /dev/null
+ 	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:stream ok 6 0 expect:shows=Streams expect:shows=250" > /dev/null
+ 	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:ppp ok 6 0 expect:shows=PPP expect:shows=none" > /dev/null
++	# DM32-M17-Link on-radio applications (uiSimApps: Messages, Link test, Radio health, Band scope)
++	mkdir -p out/m17a
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/hub.png --script "ok 6 0 expect:screen=m17link expect:focus=Messages" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/msgs.png --script "m17apps:msg,N0PEER,Meet_at_the_repeater_at_6 ok 6 0 expect:focusvalue=1_new ok expect:screen=m17a-msgs expect:m17a_unread=1" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/read.png --script "m17apps:msg,N0PEER,Meet_at_the_repeater_at_6 ok 6 0 ok down down down down down ok expect:screen=m17a-read expect:shows=repeater expect:m17a_unread=0" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/sms_dup.png --script "m17apps:sms,N0PEER,Hello ok 6 0 expect:m17a_inbox=1" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/compose.png --script "ok 6 0 ok ok expect:screen=m17a-write expect:focusvalue=Everyone" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/quick.png --script "ok 6 0 ok down ok expect:screen=m17a-quick ok expect:screen=m17a-write down down down down ok expect:m17a_sends=1 expect:m17a_type=5 expect:m17a_state=sent" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/reply.png --script "m17apps:msg,N0PEER,Are_you_on? ok 6 0 ok down down down down down ok down ok ok down down down down ok expect:m17a_sends=1 expect:m17a_type=0 expect:m17a_state=delivered" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/refused.png --script "m17apps:refuse ok 6 0 ok down ok ok down down down down ok expect:m17a_sends=0 expect:m17a_state=failed expect:shows=refused" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/nocall.png --script "m17apps:nocall ok 6 0 ok down ok ok down down down down ok expect:m17a_sends=0 expect:screen=m17a-write" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/voice.png --script "ok 6 0 ok down ok ok down down ok down down ok expect:m17a_state=queued expect:m17a_sends=0 m17apps:ptt wait:2000 m17apps:unptt expect:m17a_state=sent expect:m17a_sends=0" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/stations.png --script "m17apps:report,N0PEER ok 6 0 ok down down down ok expect:screen=m17a-stations expect:shows=N0PEER expect:focusvalue=7.42V_pos_S4_1s" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/settings.png --script "ok 6 0 ok down down down down ok expect:screen=m17a-settings expect:focusvalue=Off ok expect:focusvalue=ON" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/lt_ask.png --script "m17apps:msg,N0PEER,ready ok 6 0 down ok expect:screen=m17a-linktest ok ok expect:focusvalue=N0PEER down down down down ok expect:screen=m17a-linktest-ask expect:focus=No" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/lt_no.png --script "m17apps:msg,N0PEER,ready ok 6 0 down ok ok ok down down down down ok ok expect:m17a_lt=0 expect:m17a_sends=0" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/lt_back.png --script "m17apps:msg,N0PEER,ready ok 6 0 down ok ok ok down down down down ok back expect:m17a_lt=0 expect:m17a_sends=0" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/lt_hostkeys.png --script "m17apps:msg,N0PEER,ready ok 6 0 down ok ok ok down down down down ok m17host:hostkeys down ok expect:m17a_lt=0 expect:m17a_sends=0" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/lt_run.png --script "m17apps:echo m17apps:msg,N0PEER,ready ok 6 0 down ok ok ok down down down down ok down ok expect:m17a_lt=1 wait:45000 expect:m17a_lt=0 expect:m17a_lt_sent=20 expect:shows=Round-trip_loss_0.00%" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/lt_resp_no.png --script "ok 6 0 down ok down down down down down ok ok expect:m17a_respond=0" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/lt_resp.png --script "ok 6 0 down ok down down down down down ok down ok expect:m17a_respond=1 ok expect:m17a_respond=0" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/health.png --script "ok 6 0 down down down ok expect:screen=m17a-health expect:focus=Battery_V expect:focusvalue=7.65" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_novfo.png --script "ok 6 0 down down ok expect:screen=m17a-scope ok expect:m17a_scope=0" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_run.png --script "dlvfo:145500000 ok 6 0 down down ok ok expect:m17a_scope=1 wait:8000 expect:m17a_scope=1" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_once.png --script "dlvfo:145500000 ok 6 0 down down ok 1 wait:8000 expect:m17a_scope=0 expect:shows=Stop" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_tune.png --script "dlvfo:145500000 ok 6 0 down down ok 1 wait:8000 down down long:ok expect:m17a_tuned=145525000" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_tx.png --script "dlvfo:145500000 ok 6 0 down down ok ok wait:500 ptt expect:m17a_scope=0" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_back.png --script "dlvfo:145500000 ok 6 0 down down ok ok wait:500 back expect:m17a_scope=0 expect:screen=m17link" > /dev/null
+ 	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:cps ok 6 0 expect:shows=CPS" > /dev/null
+ 	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "ok 6 0 expect:shows=idle" > /dev/null
+ 	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run
+diff --git a/tests/host/sim/m17l_apps_sim.c b/tests/host/sim/m17l_apps_sim.c
+new file mode 100644
+index 00000000..0a0259e2
+--- /dev/null
++++ b/tests/host/sim/m17l_apps_sim.c
+@@ -0,0 +1,314 @@
++// SPDX-License-Identifier: MIT
++// DM32-M17-Link on-radio applications in uiSim (CONFIG_M17LINK_APPS), included by ui_sim.c: the real service
++// (m17link_apps/m17l_apps.c and friends) on fake radio ops, so the screens of core/m17link/m17link_ui.c run as on the
++// radio. Packets "sent" complete at the next poll (or are refused with m17apps:refuse); a sent text to N0PEER is
++// answered with a receipt when it asked for one. Nothing here is a measurement: the health values are fixed fakes,
++// and the band scope reads a made-up spectrum.
++//   m17apps:msg,<call>,<text>   a voice+data text message from call (_ = space)
++//   m17apps:sms,<call>,<text>   a standard M17 SMS from call
++//   m17apps:report,<call>       call's battery, position and status report (as in its voice transmission)
++//   m17apps:nocall              not on an M17 channel / no callsign: sends are refused before the radio
++//   m17apps:refuse              the radio core refuses the next packets (a TX check)
++//   m17apps:ptt|unptt           a local 1600 voice transmission starts / ends
++//   m17apps:echo                the peer answers every link-test packet
++#include "m17l_rf_apps.h"
++
++static m17l_apps_t as_app;
++static struct {
++	bool started, nocall, refuse, ptt, echo;
++	uint32_t token, done;
++	unsigned sends, refused, voice_slots;
++	uint64_t last_dst;
++	uint8_t last_type;
++	uint8_t last[M17L_APPS_PKT_MAX];
++	size_t last_len;
++	uint32_t tuned_hz, scope_hz;
++} as_sim;
++
++static uint64_t as_addr(const char *c)
++{
++	uint64_t a = 0;
++	(void)m17l_addr_parse(c, &a);
++	return a;
++}
++
++static uint32_t as_send(void *ctx, uint64_t dst, uint8_t type, const uint8_t *data, size_t len)
++{
++	(void)ctx;
++	if (as_sim.refuse || as_sim.done != 0) {
++		as_sim.refused++;
++		return 0;
++	}
++	as_sim.sends++;
++	as_sim.last_dst = dst;
++	as_sim.last_type = type;
++	as_sim.last_len = len < sizeof as_sim.last ? len : sizeof as_sim.last;
++	memcpy(as_sim.last, data, as_sim.last_len);
++	as_sim.done = ++as_sim.token;
++	return as_sim.token;
++}
++
++static bool as_result(void *ctx, uint32_t *token, bool *sent)
++{
++	(void)ctx;
++	if (as_sim.done == 0)
++		return false;
++	*token = as_sim.done;
++	*sent = true;
++	as_sim.done = 0;
++	// the peer's side: a receipt for a VD text that asked for one, an echo for a link-test packet
++	if (as_sim.last_type == 0x00 && as_sim.last_dst == as_addr("N0PEER")) {
++		m17l_vd_msg_t m;
++		if (m17l_vd_decode(as_sim.last, as_sim.last_len, &m) > 0) {
++			m17l_vd_msg_t r;
++			uint8_t enc[M17L_VD_MSG_MAX];
++			memset(&r, 0, sizeof r);
++			r.id = (uint16_t)(m.id + 1000u);
++			if (m.type == M17L_VD_TEXT && (m.flags & M17L_VD_F_ACKREQ))
++				r.type = M17L_VD_ACK, (void)m17l_vd_set_ack(&r, m.id, M17L_VD_ACK_OK);
++			else if (m.type == M17L_VD_LINKTEST && as_sim.echo && m.len >= 8) {
++				r.type = M17L_VD_ECHO;
++				memcpy(r.body, m.body, 8);
++				r.body[8] = (uint8_t)((uint16_t)-92 >> 8), r.body[9] = (uint8_t)(uint16_t)-92;
++				r.body[10] = 0, r.body[11] = 0;
++				r.len = 12;
++			}
++			if (r.type != 0) {
++				size_t n = m17l_vd_encode(&r, enc);
++				m17l_apps_rx_packet(&as_app, as_sim.last_dst, as_app.ops.own(NULL), 0x00, enc, n);
++			}
++		}
++	}
++	return true;
++}
++
++static uint64_t as_own(void *ctx) { (void)ctx; return as_sim.nocall ? 0 : as_addr("N0SIM"); }
++static uint32_t as_now(void *ctx) { (void)ctx; return now_ms; }
++
++static bool as_location(void *ctx, m17l_vd_location_t *o)
++{
++	(void)ctx;
++	o->lat_e7 = 515007000;	// a made-up fix
++	o->lon_e7 = -1246000;
++	o->alt_m = 0;
++	o->flags = 0;
++	return true;
++}
++
++static bool as_battery(void *ctx, m17l_vd_battery_t *o)
++{
++	(void)ctx;
++	o->mv = 7650;
++	o->percent = 80;
++	o->charging = 0;
++	return true;
++}
++
++static bool as_voice(void *ctx) { (void)ctx; return as_sim.ptt; }
++static int16_t as_rssi(void *ctx) { (void)ctx; return -97; }
++
++#if CONFIG_M17LINK_SCOPE
++static bool as_tune(void *ctx, uint32_t hz) { (void)ctx; as_sim.scope_hz = hz; return true; }
++static bool as_srssi(void *ctx, int16_t *dbm)
++{
++	(void)ctx;
++	// a made-up band: noise around -121 dBm, one carrier 50 kHz above the channel, a weaker one 175 kHz below
++	int32_t d = (int32_t)as_sim.scope_hz - (int32_t)view.ch.rx_hz;
++	int16_t v = (int16_t)(-121 + (int)((as_sim.scope_hz / 6250u) % 3u));
++	if (d > 40000 && d < 60000)
++		v = (int16_t)(-70 - (d > 50000 ? d - 50000 : 50000 - d) / 1000);
++	if (d > -185000 && d < -165000)
++		v = -100;
++	*dbm = v;
++	return true;
++}
++static bool as_band(void *ctx, uint32_t hz) { (void)ctx; return hz >= 136000000u && hz <= 480000000u; }
++static uint32_t as_cur(void *ctx) { (void)ctx; return view.ch.rx_hz; }
++static bool as_busy(void *ctx) { (void)ctx; return m17l_rf_scope_why() != 0; }
++#endif
++
++m17l_apps_t *m17l_rf_apps(void) { return as_sim.started ? &as_app : NULL; }
++
++void m17l_rf_apps_poll(void)
++{
++	if (!as_sim.started) {
++		m17l_apps_ops_t o;
++		memset(&o, 0, sizeof o);
++		o.send_packet = as_send;
++		o.packet_result = as_result;
++		o.own = as_own;
++		o.now_ms = as_now;
++		o.location = as_location;
++		o.battery = as_battery;
++		o.voice_tx_1600 = as_voice;
++		o.rssi = as_rssi;
++#if CONFIG_M17LINK_SCOPE
++		o.scope.tune_rx = as_tune;
++		o.scope.rssi = as_srssi;
++		o.scope.band_ok = as_band;
++		o.scope.current_rx = as_cur;
++		o.scope_busy = as_busy;
++#endif
++		m17l_apps_init(&as_app, &o);
++		as_sim.started = true;
++	}
++	// m17apps:ptt: the audio callback's 1600 frames (one each 40 ms) take the voice+data queue's slots
++	static uint32_t frame_ms;
++	if (!as_sim.ptt)
++		frame_ms = now_ms;
++	for (unsigned n = 0; as_sim.ptt && now_ms - frame_ms >= 40u && n < 100u; n++) {
++		uint8_t d[8];
++		frame_ms += 40u;
++		if (m17l_apps_tx_data(&as_app, d, frame_ms))
++			as_sim.voice_slots++;
++	}
++	m17l_apps_poll(&as_app);
++}
++
++void m17l_rf_apps_rx_packet(const uint8_t lsf[30], const uint8_t *td, uint16_t len) { (void)lsf; (void)td; (void)len; }
++
++void m17l_rf_health(m17l_kv_fn kv, void *ctx)
++{
++	char b[16];
++	kv(ctx, "health.firmware", "uisim");
++	snprintf(b, sizeof b, "%lu", (unsigned long)(now_ms / 1000u));
++	kv(ctx, "health.uptime_s", b);
++	kv(ctx, "health.battery_v", "7.65");
++	kv(ctx, "health.mode", "M17");
++	kv(ctx, "health.rssi_dbm", "-97");
++	kv(ctx, "health.hostlink", "m17");
++	kv(ctx, "health.deadline_misses", "-");	// uiSim measures nothing: shown as not measured
++	kv(ctx, "health.codec_dec_us_avg", "-");
++	kv(ctx, "health.codec_enc_us_avg", "-");
++	kv(ctx, "health.audio_underruns", "0");
++	kv(ctx, "health.audio_overruns", "0");
++	kv(ctx, "health.stack_min_free", "-");
++	kv(ctx, "health.heap_min_free", "-");
++	kv(ctx, "health.watchdog_max_gap_ms", "-");
++	kv(ctx, "health.remote_tx", ml_sim.s.remote_tx ? "1" : "0");
++}
++
++#if CONFIG_M17LINK_SCOPE
++uint8_t m17l_rf_scope_why(void)
++{
++	if (view.state == RS_TX || view.state == RS_TX_DENIED)
++		return 1;
++	if (view.state == RS_RX)
++		return 2;
++	if (!view.vfo)
++		return 3;
++	if (view.scan != 0)
++		return 4;
++	if (hotspot_on)
++		return 5;
++	return 0;
++}
++
++void m17l_rf_scope_tune(uint32_t hz) { as_sim.tuned_hz = hz; }
++#endif
++
++// ---- script ----
++static void as_text(const char *in, char *out, size_t cap)
++{
++	size_t i = 0;
++	for (; in[i] != '\0' && i + 1 < cap; i++)
++		out[i] = in[i] == '_' ? ' ' : in[i];
++	out[i] = '\0';
++}
++
++static bool m17apps_token(const char *arg)
++{
++	char a[160], *call = NULL, *text = NULL;
++	snprintf(a, sizeof a, "%s", arg);
++	call = strchr(a, ',');
++	if (call != NULL) {
++		*call++ = '\0';
++		text = strchr(call, ',');
++		if (text != NULL)
++			*text++ = '\0';
++	}
++	m17l_rf_apps_poll();	// started
++	if (strcmp(a, "nocall") == 0)
++		as_sim.nocall = true;
++	else if (strcmp(a, "refuse") == 0)
++		as_sim.refuse = true;
++	else if (strcmp(a, "ptt") == 0)
++		as_sim.ptt = true;
++	else if (strcmp(a, "unptt") == 0)
++		as_sim.ptt = false;
++	else if (strcmp(a, "echo") == 0)
++		as_sim.echo = true;
++	else if ((strcmp(a, "msg") == 0 || strcmp(a, "sms") == 0) && call != NULL && text != NULL) {
++		char t[100];
++		as_text(text, t, sizeof t);
++		if (a[1] == 'm') {	// sms
++			size_t n = strlen(t) + 1u;
++			m17l_apps_rx_packet(&as_app, as_addr(call), as_own(NULL), 0x05, (const uint8_t *)t, n);
++		} else {
++			m17l_vd_msg_t m;
++			uint8_t enc[M17L_VD_MSG_MAX];
++			static uint16_t id = 100;
++			memset(&m, 0, sizeof m);
++			m.type = M17L_VD_TEXT;
++			m.id = id++;
++			if (!m17l_vd_set_text(&m, t))
++				return false;
++			m17l_apps_rx_packet(&as_app, as_addr(call), as_own(NULL), 0x00, enc, m17l_vd_encode(&m, enc));
++		}
++	} else if (strcmp(a, "report") == 0 && call != NULL) {
++		static uint16_t id = 500;
++		m17l_vd_msg_t m;
++		uint8_t enc[M17L_VD_MSG_MAX];
++		m17l_vd_battery_t bat = {7420, 64, 0};
++		m17l_vd_location_t loc = {515012000, -1251000, 0, 0};
++		memset(&m, 0, sizeof m);
++		m.type = M17L_VD_BATTERY, m.id = id++, (void)m17l_vd_set_battery(&m, &bat);
++		m17l_apps_rx_packet(&as_app, as_addr(call), BCAST_SIM, 0x00, enc, m17l_vd_encode(&m, enc));
++		m17l_rf_apps_poll();
++		memset(&m, 0, sizeof m);
++		m.type = M17L_VD_LOCATION, m.id = id++, (void)m17l_vd_set_location(&m, &loc);
++		m17l_apps_rx_packet(&as_app, as_addr(call), BCAST_SIM, 0x00, enc, m17l_vd_encode(&m, enc));
++		m17l_rf_apps_poll();
++		memset(&m, 0, sizeof m);
++		m.type = M17L_VD_STATUS, m.id = id++, (void)m17l_vd_set_status(&m, M17L_VD_STATUS_MOBILE, NULL);
++		m17l_apps_rx_packet(&as_app, as_addr(call), BCAST_SIM, 0x00, enc, m17l_vd_encode(&m, enc));
++	} else {
++		return false;
++	}
++	return true;
++}
++
++static bool m17apps_expect(const char *key, char *got, size_t cap)
++{
++	m17l_apps_t *a = m17l_rf_apps();
++	if (strcmp(key, "m17a_unread") == 0)
++		snprintf(got, cap, "%u", a != NULL ? a->msgr.unread : 0u);
++	else if (strcmp(key, "m17a_inbox") == 0)
++		snprintf(got, cap, "%u", a != NULL ? a->msgr.n_inbox : 0u);
++	else if (strcmp(key, "m17a_sends") == 0)
++		snprintf(got, cap, "%u", as_sim.sends);
++	else if (strcmp(key, "m17a_refused") == 0)
++		snprintf(got, cap, "%u", as_sim.refused);
++	else if (strcmp(key, "m17a_slots") == 0)
++		snprintf(got, cap, "%u", as_sim.voice_slots);
++	else if (strcmp(key, "m17a_type") == 0)
++		snprintf(got, cap, "%u", as_sim.last_type);
++	else if (strcmp(key, "m17a_state") == 0) {	// the newest sent message's state
++		const m17l_msg_t *m = a != NULL ? m17l_msgr_sent_at(&a->msgr, 0) : NULL;
++		snprintf(got, cap, "%s", m != NULL ? m17l_state_name(m->state) : "none");
++	} else if (strcmp(key, "m17a_lt") == 0)
++		snprintf(got, cap, "%u", a != NULL ? (unsigned)a->lt.state : 0u);
++	else if (strcmp(key, "m17a_lt_sent") == 0)
++		snprintf(got, cap, "%lu", a != NULL ? (unsigned long)a->lt.sent : 0ul);
++	else if (strcmp(key, "m17a_respond") == 0)
++		snprintf(got, cap, "%u", a != NULL ? (unsigned)a->lt.respond : 0u);
++#if CONFIG_M17LINK_SCOPE
++	else if (strcmp(key, "m17a_scope") == 0)
++		snprintf(got, cap, "%u", a != NULL ? (unsigned)m17l_scope_active(&a->scope) : 0u);
++	else if (strcmp(key, "m17a_tuned") == 0)
++		snprintf(got, cap, "%lu", (unsigned long)as_sim.tuned_hz);
++#endif
++	else
++		return false;
++	return true;
++}
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index a7ad84b1..35def2bf 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -60,6 +60,7 @@
+ //   chhz:<n>,<hz>       stored channel n is an FM channel on hz (the air band with "am": received in AM)
+ //   hotspot:on|off      the host link enters / leaves hotspot mode
+ //   usbnet:off|on|up    USB a serial port, a network adapter, or a network adapter the computer has brought up
++//   m17apps:...         the on-radio M17 applications (CONFIG_M17LINK_APPS): see sim/m17l_apps_sim.c
+ //   m17host:host|ask|armed|stream|ppp|cps|off|rxonly|aprs  the M17 host link (CONFIG_M17LINK_KISS): a host speaks M17 KISS, it asks
+ //                       to transmit, host TX is armed, no host; rxonly: an RX-only build; aprs: APRS KISS built too
+ //   timeout             the TX timeout cuts the transmission off while PTT is still held (shows the timeout deny)
+@@ -3557,6 +3558,11 @@ static const char *screen(void)
+ 	return s.screen;
+ }
+ 
++#if CONFIG_M17LINK_APPS
++#define BCAST_SIM 0xFFFFFFFFFFFFull
++#include "m17l_apps_sim.c"
++#endif
++
+ static bool check(const char *kv, char *err, size_t len)
+ {
+ 	char key[32], want[64], got[64];
+@@ -3575,6 +3581,9 @@ static bool check(const char *kv, char *err, size_t len)
+ 	ui_app_status(&s);
+ 	bool prefix = false;
+ 	if (strcmp(key, "screen") == 0) snprintf(got, sizeof got, "%s", s.screen);
++#if CONFIG_M17LINK_APPS
++	else if (strncmp(key, "m17a_", 5) == 0 && m17apps_expect(key, got, sizeof got)) { }
++#endif
+ 	else if (strcmp(key, "focus") == 0) { snprintf(got, sizeof got, "%s", ui_app_focus_label()); prefix = true; }
+ #if CONFIG_M17
+ 	else if (strcmp(key, "focusvalue") == 0) {
+@@ -4663,6 +4672,14 @@ static bool run_token(char *t, char *err, size_t len)
+ 		}
+ 		return true;
+ 	}
++#if CONFIG_M17LINK_APPS
++	if (strcmp(t, "m17apps") == 0 && arg != NULL) {
++		if (!m17apps_token(arg))
++			return false;
++		advance(300);	// the UI's tick polls the service
++		return true;
++	}
++#endif
+ 	if (strcmp(t, "crashtx") == 0 && arg != NULL) {	// crashtx:ok, crashtx:refuse, crashtx:fail (see crash_sim)
+ 		crash_sim.tx_mode = strcmp(arg, "refuse") == 0 ? CRASH_TX_SIM_REFUSE :
+ 				    strcmp(arg, "fail") == 0 ? CRASH_TX_SIM_FAIL : CRASH_TX_SIM_OK;

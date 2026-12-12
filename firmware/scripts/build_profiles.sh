@@ -15,9 +15,10 @@ SRC=${M17LINK_FW_TREE:-$W/pr}
 DAILY="CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n \
 CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n \
 CONFIG_LANG_ES=n"
-# Phase 6 application features (overlay 0006); empty until they land
-APPS=${M17LINK_APPS-""}
-EXPERIMENTAL=${M17LINK_EXPERIMENTAL-""}
+# Phase 6 on-radio applications (overlay 0006): Messages, Link test, Radio health in both RX+TX profiles; the
+# receive-only Band scope in the experimental one only. M17LINK_APPS= / M17LINK_EXPERIMENTAL= (empty) build without.
+APPS=${M17LINK_APPS-"CONFIG_M17LINK_APPS=y"}
+EXPERIMENTAL=${M17LINK_EXPERIMENTAL-"CONFIG_M17LINK_SCOPE=y"}
 # profile -> make variables (see firmware/profiles.md)
 vars() {
 	case "$1" in
