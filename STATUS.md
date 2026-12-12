@@ -23,13 +23,13 @@ Last updated: 2026-12-12, branch `claude/stoic-goldberg-go1z0c`.
 | 3 | Host-side packet and stream decoding | **HOST_VERIFIED** | test_core (1233 checks), test_pipeline |
 | 4 | Synthetic IQ generation and offline SDR decoding | **SIMULATION_VERIFIED** | `m17link gen`, SigMF, replay adapter, sweep in `tests/simulation/sweep_results.md`. No real capture decoded yet: HARDWARE_UNVERIFIED |
 | 5 | Codec 2 integration and voice decoding | **HOST_VERIFIED** | Codec 2 c7d739e via dlopen; 3200 and 1600 round trips in test_pipeline |
-| 6 | Firmware M17 capability and KISS host interface | **IMPLEMENTED** (host side HOST_VERIFIED) | KISS codec, control extension, SDK, simulated TNC, portable TNC state machine (test_tnc). **Not yet wired into RadioFoundry**: see ROADMAP |
-| 7 | Firmware UI/UX and simulator | **SIMULATION_VERIFIED** | Design simulator: 22 screens × 2 themes, 51 tests with screenshot regression. RadioFoundry's own `uiSim` gallery renders 27 M17 screens for the DM32 class. The new screens are not yet ported to the firmware |
+| 6 | Firmware M17 capability and KISS host interface | **BUILD_VERIFIED** (firmware), HOST_VERIFIED, HARDWARE_UNVERIFIED | M17 KISS TNC integrated into RadioFoundry PR 1593 by overlay 0002 (`CONFIG_M17LINK_KISS`, in the `daily*` profiles): RX streams and packets to the host, host packet TX only after local arming. Image links and passes the stack check; firmware-tree host tests pass. Stream TX from the host: not written |
+| 7 | Firmware UI/UX and simulator | **SIMULATION_VERIFIED** | Design simulator: 22 screens × 2 themes, 51 tests. Firmware UI: Tools > M17 host link and the "Host TX?" question (default No) in RadioFoundry's UI, 9 `uiSim` navigation checks in `run-ui`, screenshots in `docs/ui-ux/firmware/`. The 22-scenario mapping is in [FIRMWARE_UI.md](docs/ui-ux/FIRMWARE_UI.md) |
 | 8 | M17Link Studio | **HOST_VERIFIED** | PySide6 app, 8 tests offscreen; screenshots in `docs/ui-ux/studio/` |
-| 9 | OnAir plugin | **HOST_VERIFIED** (stand-in host) | ABI v1 header verified byte-identical across OnAir v4.3.0, v5.1 and HEAD. Not loaded in real OnAir: HARDWARE_UNVERIFIED |
-| 10 | Hardware validation, DM32 + RSP1B | **BLOCKED** (operator) | Needs the operator gate: flash approval for `lab-rx-only`, then RX-only captures |
+| 9 | OnAir plugin | **HOST_VERIFIED** (stand-in host) | ABI v1 header verified byte-identical across OnAir v4.3.0, v5.1 and HEAD. Reproducible `.onairplugin` with Linux and Windows libraries; [ONAIR.md](docs/install/ONAIR.md). **Not loaded in real OnAir yet** |
+| 10 | Hardware validation, DM32 + RSP1B | **BLOCKED** (operator) | Readiness kit ready ([READINESS_KIT.md](docs/hardware/READINESS_KIT.md)): first image `daily-rx-only`, backup/recovery checklist, bench checklist. Needs the operator's approval to flash |
 | 11 | Bidirectional lab validation with PLUTO | **BLOCKED** (operator) | Needs licensed operator, dummy load or attenuated cable, own frequency |
-| 12 | Reliable application-layer communication | **BLOCKED** (on 6 and 10) | Port-1 packets and stream data exist host-side only |
+| 12 | Reliable application-layer communication | **BLOCKED** (on 10) | Firmware carries packets both ways and streams RX only; measured goodput in [THROUGHPUT.md](docs/development/THROUGHPUT.md) is simulated |
 | 13 | Second DM32 interoperability | **BLOCKED** | Only one DM32 exists |
 | 14 | Android and future | not started | |
 
@@ -41,14 +41,17 @@ Last updated: 2026-12-12, branch `claude/stoic-goldberg-go1z0c`.
 | `core/` IQ front end | SIMULATION_VERIFIED | Synthetic 240 kS/s and 1.92 MS/s, ±3 kHz offsets |
 | `host/kiss` + Python KISS/SDK | HOST_VERIFIED | 13,841 C checks (fuzz included), 18 Python tests |
 | `host/sdk/.../tnc_sim.py` | SIMULATION_VERIFIED | Clearly labelled SIMULATION in GET_INFO capabilities |
-| `firmware/host_interface/m17_tnc.c` | HOST_VERIFIED | 37 checks; not compiled into a firmware image yet |
-| Firmware profiles | BUILD_VERIFIED, HARDWARE_UNVERIFIED | See firmware/profiles.md |
+| `firmware/host_interface/m17_tnc.c`, `m17link_port.c` | HOST_VERIFIED, BUILD_VERIFIED | 37 + 37 checks; compiled into the `daily*` images through overlay 0002 |
+| Firmware profiles | BUILD_VERIFIED, HARDWARE_UNVERIFIED | 9 profiles; `daily` 65.62 % flash / 81.77 % RAM (target ≤ 90 % met). See [RESOURCE_REPORT.md](firmware/RESOURCE_REPORT.md) |
 | `lab-rx-only` TX lock-out | BUILD_VERIFIED | Board `tx` is 4 bytes (`movi r0,0; rts`) in the binary; `pa_select` and `key_tx` are eliminated |
-| FM, DMR Tier II, airband RX, broadcast RX preservation | HOST_VERIFIED (upstream host tests), HARDWARE_UNVERIFIED | Overlay leaves them untouched when `CONFIG_M17LINK_RX_ONLY=n`; host tests identical to the unpatched PR |
+| FM, DMR Tier II, airband RX, broadcast RX, networking stack preservation | HOST_VERIFIED (upstream host tests), HARDWARE_UNVERIFIED | Every profile keeps them; [REGRESSION.md](docs/development/REGRESSION.md) |
 | UI design simulator | SIMULATION_VERIFIED | |
 | Studio + CPS | HOST_VERIFIED | `write_to_radio` is gated and not implemented (raises) |
 | OnAir plugin | HOST_VERIFIED | Only `onair_plugin_entry` exported |
 | Replay adapter | HOST_VERIFIED | cf32/ci16/ci8/cu8/rf32 |
+| Synthetic SigMF recordings | SIMULATION_VERIFIED | 9 recordings, all decode as expected; `captures/synthetic/MANIFEST.md` |
+| Voice quality | HOST_VERIFIED | Concealment and trust fixes; regression gate in CI; [VOICE_QUALITY.md](docs/development/VOICE_QUALITY.md) |
+| Independent cross-check (SP5WWP, separate process) | IMPLEMENTED, not run | [CROSSCHECK.md](docs/development/CROSSCHECK.md) |
 | Soapy adapter | IMPLEMENTED, HARDWARE_UNVERIFIED | Receive only |
-| Windows build | BUILD_VERIFIED (MinGW cross) | Not executed (Wine in the container crashes on any exe); MSVC job in CI not yet run |
+| Windows build | BUILD_VERIFIED (MinGW cross) | x64 zip package with SHA-256 (`package_windows.sh`), [WINDOWS.md](docs/install/WINDOWS.md). Not executed here; the CI MSVC job runs a CLI round trip on GitHub |
 | CI | IMPLEMENTED | `.github/workflows/ci.yml`; first run happens on GitHub |

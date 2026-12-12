@@ -3,45 +3,50 @@
 Ordered by dependency. Items marked **(operator)** need a human at the bench and the hardware gate in
 [BUILD_GUIDE §5](docs/development/BUILD_GUIDE.md#5-hardware-gate).
 
+## Done in Phase 2 (no hardware)
+- M17 KISS TNC integrated into RadioFoundry PR 1593 (overlay 0002), `daily*` profiles with ≥ 10 % flash and RAM
+  headroom and the full networking stack kept ([RESOURCE_REPORT.md](firmware/RESOURCE_REPORT.md)).
+- Tools > M17 host link and the "Host TX?" question in the firmware UI, with `uiSim` tests.
+- Voice concealment and stream-trust fixes, voice-quality regression gate.
+- Windows x64 package, reproducible OnAir plugin package, synthetic SigMF recordings, hardware readiness kit.
+
 ## Next (host side, no hardware)
-1. **Integrate the TNC state machine into RadioFoundry** as a setting-selected host-link personality.
-   - Needed because 0xC0 KISS on UART0 already belongs to the APRS TNC.
-   - Map `tx_packet` to `radio_m17_packet_tx_prepare()`.
-   - Map stream TX to the M17 engine.
-   - `operator_confirmed` must come from a UI dialog equivalent to the simulator's `host_confirm` screen.
-   - Propose it upstream in an issue first, as RadioFoundry's AGENTS rules ask.
-2. **Port the new DM32 screens** (mode selector, host link, host TX confirm, M17 BERT and stream) from the design
-   simulator to RadioFoundry's UI framework, with `uiSim` gallery entries.
-3. **Independent cross-check decoder.** Run mobilinkd `m17-cxx-demod` (GPL-3) as a separate process on the same
-   synthetic files, and compare decoded LSF and payloads. No GPL code is linked.
-4. **Decimator** for rates of 2 MS/s and above. This avoids the CPU cost of the single-stage FIR at the RSP1B's
-   higher rates.
-5. **Run CI on GitHub** and fix whatever the Windows MSVC job reports.
-6. **Codec 2 1600 (voice+data)** on the firmware side. It is not written in PR 1593.
+1. **Run the independent cross-check** ([CROSSCHECK.md](docs/development/CROSSCHECK.md)) and record the result.
+2. **Host stream TX** in the firmware: the PR's engine pulls Codec 2 frames from the local vocoder; it needs a source
+   switch so KISS port 2 can feed it. Then Codec 2 1600 / data-stream TX.
+3. **Codec 2 1600 playback** on the radio (today it is classified and passed to the host, not played).
+4. **Share the APRS host TNC buffers with the M17 KISS ring** in `daily-aprs` once exclusivity is proven (≈ 2 KB).
+5. **Decimator** for rates of 2 MS/s and above.
+6. **Run CI on GitHub** and fix whatever the Windows MSVC job reports.
+7. **Load the plugin in real OnAir 4.3.0** and walk through the acceptance table in [ONAIR.md](docs/install/ONAIR.md).
+8. Propose the KISS personality upstream in a RadioFoundry issue first, as its AGENTS rules ask.
 
 ## Hardware (operator)
-7. **Phase 10a: flash `lab-rx-only`.**
+9. **Phase 10a: flash `daily-rx-only`** following [READINESS_KIT.md](docs/hardware/READINESS_KIT.md).
    - Record the bootloader install log.
    - Check that FM RX, DMR RX, airband RX and broadcast RX still work, and that every PTT shows "TX inhibited".
-8. **Phase 10b: RSP1B captures**
+10. **Phase 10b: RSP1B captures**
    - authorized M17 signals only (own lab signal or a licensed amateur M17 channel)
    - record SigMF, run replay, compare with Studio
-9. **Bench H1: spectrum check into a dummy load** with a TX-capable profile.
+11. **Bench H1: spectrum check into a dummy load** with a TX-capable profile.
    - deviation
    - occupied bandwidth
    - RRC 0.2 approximation cost
    - mic route (GPIO 0x2E)
-10. **Phase 11: PLUTO**. Bidirectional M17 in a shielded or attenuated setup on the operator's licensed frequency.
-11. **Phase 12**: reliable packet layer (acknowledgements, retries) on top of KISS port 1, measured goodput.
+12. **Bench H2: host TX via KISS** into a dummy load (`daily`).
+13. **Phase 11: PLUTO**. Bidirectional M17 in a shielded or attenuated setup on the operator's licensed frequency.
+14. **Phase 12**: reliable packet layer (acknowledgements, retries) on top of KISS port 1, measured goodput.
 
 ## Later
-12. Phase 13: second DM32 (none available).
-13. Phase 14: Android client over the KISS/TCP transport.
-14. qdmr export verification against a real qdmr import.
+15. Phase 13: second DM32 (none available).
+16. Phase 14: Android client over the KISS/TCP transport.
+17. qdmr export verification against a real qdmr import.
 
 ## Open engineering questions
-- Root cause of the "robotic" speech in the PR 1593 on-air report. Candidates: c2fx on C-SKY, the soft modem, or
-  the old-call gate.
+- The "robotic" speech in the PR 1593 on-air report. Host measurements ([VOICE_QUALITY.md](docs/development/VOICE_QUALITY.md)):
+  Codec 2 3200's own timbre (c2fx adds only 0.17 dB), occasional c2fx octave jumps (upstream), and on weak signals
+  the handling of lost frames. Audio underruns on the radio are the open question: the firmware has no RX audio
+  underrun counter, so it needs the bench.
 - c2fx's quantizer tables come from LGPL Codec 2, and the MIT grant request is unanswered. This matters for
   distributing a firmware image with the `STATIC_CODEC` profiles.
 - PR 1593 has 28 conflicting files against RadioFoundry `main`. When it will merge is unknown.
