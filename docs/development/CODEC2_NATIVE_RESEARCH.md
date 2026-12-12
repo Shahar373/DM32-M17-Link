@@ -1,4 +1,4 @@
-# Native Codec 2 on the DM-32UV: Phase 5A research
+# Native Codec 2 on the DM-32UV: Phase 5A research and Phase 5B integration
 
 **Status: research. No firmware profile, release artifact or CI release input changed.** Alpha 0.2 still ships
 `daily-rx-only-novoice` (no codec on the radio) and the host-assisted voice + data mode. Everything below was measured
@@ -124,6 +124,9 @@ speech: STOI (0–1, higher is better) and log-mel spectral distance (dB, lower 
   voicing agrees on 94–95 % of frames, energy on 98 % and LSPs on 94–99 %, but **pitch only on 49–51 %**. That is
   c2fx's documented pitch-tracker gap (its README: octave errors 4.9–5.9 % against a 2 % bar), which c2x1600 inherits.
   It does not show in STOI, but it matters for TX quality, and it must be closed upstream before on-radio TX.
+  **Phase 5B correction:** 49–51 % counted *exact* index equality without aligning the two encoders' timing. With the
+  timing aligned, the pitch is within ±2 index steps on 72–97 % of voiced sub-frames and octave disagreements are
+  0–4 %; on synthetic voices with known pitch c2x1600 is as accurate as the reference encoder (section 10.3).
 - **Negative controls** (`hts1a`, 1600) show that the metrics react to the fields that matter. Randomising the LSP
   fields drops STOI from 0.90 to 0.55 (ref) and 0.54 (c2x1600), and the mel distance rises from 5.2 to 11.8 dB.
   Randomising pitch drops STOI to 0.79 for both decoders.
@@ -259,3 +262,123 @@ needs the operator's approval. Neither was done in this phase.
 5. Only after 1–4 pass: a profile with on-radio 1600, with `install_ready` decided at release time.
 
 The host-assisted voice + data mode stays the supported path in the meantime.
+
+## 10. Phase 5B: optimisation, pitch, diagnostics
+
+Phase 5B integrated c2x1600 into `m17link-experimental` (overlay 0005; [profiles](../../firmware/profiles.md)) and
+worked on CPU cost and encoder pitch. **Every figure below is from a PC, an ARM emulator or a C-SKY build that was
+not run. None is a radio measurement.** Status labels per item are in the
+[readiness matrix](../release/READINESS_MATRIX.md) (rows X1, X8–X10).
+
+### 10.1 Profile (ARM proxy, per function)
+
+`research/codec2/cross/arm_profile.sh` runs the same soft-float Thumb-2 build as `arm_proxy.sh` under `qemu-arm` with
+an instruction trace, counts every executed instruction by address between begin/end markers around each codec call,
+and maps the addresses to functions with `nm`. Input: 11 s of real speech, 1600 decode and encode in 20 ms halves (the
+unit the firmware's audio task runs), 3200 per 20 ms frame. Tables: `research/codec2/results/arm_profile/`.
+
+| Per 20 ms of audio (instructions) | Before (4a93292) avg / peak | After avg / peak |
+|---|---|---|
+| Decode 1600 (one half) | 787,284 / 822,632 | **689,522 / 724,572 (−12.4 % / −11.9 %)** |
+| Encode 1600 (one half) | 388,795 / 410,048 | unchanged (encoder not changed) |
+| Decode 3200 (frame, reference point) | 789,690 / 822,928 | unchanged |
+| Encode 3200 | 391,166 / 411,016 | unchanged |
+
+Where the 1600 decoder's time went (share of the instructions per half):
+
+| Function | Before | After | What it is |
+|---|---|---|---|
+| `cfft` (c2fx's FFT) | 33.8 % | 38.9 % | 512-point FFT for synthesis and minimum phase |
+| envelope DFT (`dft_log_power2` → `dft_paired`) | 29.9 % | 16.4 % | LPC envelope: |A(e^jω)|² on 256 bins |
+| `log_power_of`, `exp2`, `log2_sum` | ≈ 10 % | ≈ 18 % | log-power per bin (now a larger share of a smaller total) |
+
+### 10.2 The optimisation
+
+The envelope evaluated the order-10 LPC polynomial at 256 frequencies with a cosine/sine pair per term. `c2x1600_env.c`
+(a copy of c2fx's `c2fx_envelope.c`, MIT, attributed) instead evaluates bins *b* and *256 − b* together: their terms
+share |cos| and |sin| and differ only in sign by parity, so the even and odd sums are computed once and combined
+twice. The cosines come from one 512-entry Q30 table (2 KB of flash; every entry at least 0.01 LSB from a rounding
+edge, so the table is reproducible).
+
+- Cost: about −98k instructions per half (−12 %). Flash: C-SKY `-O2` text of the full 1600 codec 34,854 → 38,858 B
+  (the table and the paired loop); the firmware image grew 2,484 B.
+- Output: not bit-exact with c2fx's envelope (the sums are rounded in another order). On 11 s of speech the decoder's
+  output differs by at most 4 LSB (81.1 dB SNR against the previous output, 96 % of samples identical). The new unit
+  check 9 compares the two envelopes on 20,000 random sub-frames: harmonic counts equal, amplitudes within 7 Q11,
+  spectra within 131 (bounds 8 and 192). The golden decode digest moved from `f9a0285d` to `98eb96fd`.
+- Quality: STOI and mel distance against the reference are unchanged to the printed digits (section 4 table).
+- Tried and dropped: a 20 KB bit-exact table of every cos/sin product (−11 %, too much flash for the gain).
+- Not touched: the FFT. In the firmware the FFT is RadioFoundry's `mbe_rfft` (`-DC2FX_EXTERNAL_DSP`), not `cfft`, so
+  its real share on the radio can only be learned there (the debug-link bench's `c2.rfft_cycles` already reports it
+  for 3200).
+
+### 10.3 Estimate for the radio and the target
+
+Scaled by the same method as section 6 (c2fx's authors' DM-32UV measurement of 3200: 14.7 ms average and 18.7 ms peak
+per 20 ms frame, against the proxy's 789,690 / 822,928 instructions). **This is an estimate, not a measurement.**
+
+| 1600 decode | Before | After |
+|---|---|---|
+| Average per 40 ms frame | ≈ 29.3 ms | **≈ 25.7 ms** |
+| Peak per 20 ms half (the real deadline: the audio task runs one half per 20 ms block) | ≈ 18.7 ms (93 %) | **≈ 16.5 ms (82 %)** |
+| Worst case per 40 ms frame (two peak halves) | ≈ 37.4 ms | ≈ 32.9 ms |
+| Encode, per 40 ms frame (average / two peak halves) | ≈ 11.3 / 12.0 ms | unchanged |
+
+The Phase 5B target was 25–30 ms worst-case per 40 ms. The average is now inside it; **the worst case, by estimate,
+is not** (≈ 32.9 ms). The estimate assumes C-SKY scales like the ARM proxy and that the firmware's FFT costs what
+c2fx's does; both are unproven. Only the radio decides (C1 below), and the firmware now measures it itself
+(section 10.5). The processor is not overclocked, and nothing here should be read as C-SKY timing.
+
+Next candidates if C1 shows too little margin, in order of expected gain: a radix-4 or split-radix real FFT for the
+512-point transforms (the largest share), a cheaper per-bin log power (one `log2` per bin pair), and an envelope on
+fewer bins for high-pitched voices (fewer harmonics need fewer bins).
+
+### 10.4 Encoder pitch
+
+`research/codec2/bench/pitch_test.py` builds voiced signals with a known pitch (Rosenberg glottal pulses through three
+formants cycling /a/ /i/ /u/, f0 60–390 Hz) in three cases: clean, noisy (15 dB SNR) and telephone band. It runs
+both encoders (c2x1600 and the reference Codec 2), finds each encoder's analysis delay (c2x1600 −160 samples,
+reference +160), and scores every sub-frame:
+
+| Case | c2x1600 gross / octave / fine | Reference gross / octave / fine |
+|---|---|---|
+| Clean | 3.1 % / 0.3 % / 0.62 % | 2.4 % / 0.3 % / 0.69 % |
+| Noisy 15 dB | 11.7 % / 2.6 % / 0.68 % | 11.4 % / 2.9 % / 0.77 % |
+| Phone band | 5.5 % / 2.9 % / 0.64 % | 6.2 % / 2.9 % / 0.68 % |
+
+(gross: more than 20 % off; octave: half or double; fine: mean error of the rest.) On real speech, against the
+reference encoder at the aligned timing, the pitch index is within ±2 steps on 72–97 % of sub-frames voiced in both,
+within 10 % on 83–98 %, and an octave apart on 0–4 %.
+
+**Conclusion: no tracker change is justified by these tests.** c2x1600's pitch is as accurate as the reference
+encoder's on signals of known pitch, and Phase 5A's 49–51 % was a timing artefact (section 4 correction). The test is
+a CI gate (`--gate`: octave/gross at most 2 %/6 % clean, 5 %/16 % noisy, 5 %/9 % phone), so a later change cannot make
+it worse unnoticed. Synthetic signals are not speech and this is not a listening test: C5 and a TX listening test (C6
+with a receiver on a dummy load) remain.
+
+### 10.5 Diagnostics in the experimental firmware
+
+| What | Where (debug link) | Source |
+|---|---|---|
+| 1600 decode time per half: average (1/16 IIR) and peak, µs | `m17link.c1600_dec_us_avg`, `m17link.c1600_dec_us_peak` | overlay 0005 (new) |
+| 1600 encode time per half: average and peak, µs | `m17link.c1600_enc_us_avg`, `m17link.c1600_enc_us_peak` | new |
+| Missed deadlines: halves that took ≥ 20 ms | `m17link.c1600_late` | new |
+| 1600 frames, losses, flushes | `m17link.c1600_*` (existing counters) | overlay 0005 |
+| Codec bench with no RF: 1600 decode of a worst-case frame (all voiced, lowest pitch) and encode, 40 halves each, cycles peak and mean | `c2.c1600_dec_cycles`, `c2.c1600_dec_mean`, `c2.c1600_enc_cycles`, `c2.c1600_enc_mean`, `c2.c1600_dec_crc` (the m17 cal view, after the bench command) | new, `m17_bench.c` |
+| 3200 codec bench (cycles, FFT and math hooks) | `c2.*` | RadioFoundry |
+| Audio queue: RX underruns and lost frames, TX drops and underruns | `m17v.rx_underruns`, `m17v.rx_lost`, `m17v.last_dropped` (section `m17`); `m17v.tx_dropped`, `m17v.tx_underruns` (section `m17_cal`) | RadioFoundry |
+| Watchdog gaps | view `watchdog` (`max_gap_ms`) | RadioFoundry |
+| Stack high-water per task, least free heap | view `tasks` (stack free per task, `heap_free`, `heap_min_free`) | RadioFoundry |
+| KISS queue | `m17link.ring_drops`, `host_dropped_frames`, `stream_underruns` | M17Link |
+
+The timing wrappers cost two `hal_micros()` reads per half. Host tests drive them with a fake clock
+(`m17VoiceC1600Test`: averages, peak, a 21 ms half counted late) and the bench stage with real c2x1600 code
+(`m17BenchC1600Test`: 40+40 halves, a yield after each, encodes with the scheduler held, the first half's CRC pinned).
+
+### 10.6 Remaining radio tests, updated
+
+C1–C6 (section 8) stand, with two changes: C1 can now start with **no RF at all** (the debug-link codec bench, then
+the `c1600_*` timing lines during reception), and the C1 pass condition is per 20 ms half (peak < 20 ms, with the
+margin agreed beforehand; `c1600_late` must stay 0). The operator procedure is in
+[RXTX_OPERATOR_TEST_PLAN.md](../release/RXTX_OPERATOR_TEST_PLAN.md).
+

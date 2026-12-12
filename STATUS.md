@@ -18,6 +18,14 @@ and the TX gates H1/H2 are open. Next operator action: G0 (Windows validation an
   ([RXTX_OPERATOR_TEST_PLAN.md](docs/release/RXTX_OPERATOR_TEST_PLAN.md)).
 - `m17link-experimental` now plays and sends Codec 2 1600 voice+data on the radio itself (overlay 0005).
   IMPLEMENTED, BUILD_VERIFIED, HOST_VERIFIED. Its real-time behaviour on the DM32 is unmeasured.
+- 1600 decoder optimised (−12 % ARM-proxy instructions, quality unchanged); estimate for the radio ≈ 25.7 ms
+  average and ≈ 32.9 ms worst case per 40 ms frame. That is an estimate, not a measurement; the 25–30 ms worst-case
+  target is not met by estimate. The firmware now times every 1600 half and the codec bench times 1600 with no RF
+  ([CODEC2_NATIVE_RESEARCH.md §10](docs/development/CODEC2_NATIVE_RESEARCH.md)).
+- Encoder pitch tested against known-pitch signals: as accurate as the reference encoder; CI gate added.
+- Licence paths: [CODEC2_LICENCE_PATHS.md](docs/development/CODEC2_LICENCE_PATHS.md). Standalone voice+data design:
+  [STANDALONE_VOICE_DATA.md](docs/architecture/STANDALONE_VOICE_DATA.md) (not implemented).
+- Next operator action: R0 (build and preflight on the PC) and G0/HW0, then R1–R3 receive-only on `m17link-daily`.
 - Alpha 0.2 (RX-only) is unchanged.
 
 **Status labels:**

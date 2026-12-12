@@ -8,7 +8,7 @@ guard of overlay 0004 ([TX_AUTHORIZATION.md](../docs/architecture/TX_AUTHORIZATI
 | Profile | Make variables (besides `BOARD=dm32`) | Flash | RAM | Purpose |
 |---|---|---|---|---|
 | **m17link-daily** ("M17Link-Daily") | Daily set `CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n` | 594,432 B (65.97 %) | 173,256 B (81.93 %) | Normal operation. RX+TX: FM and DMR Tier II simplex and repeaters, DMR SMS, DMR IP Gateway, M17 voice 3200 (on the radio), M17 packets, M17 KISS host link (packets, data streams, host-encoded 1600 voice+data). Airband AM and broadcast FM stay RX-only. All network services |
-| **m17link-experimental** ("M17Link-Experimental") | as m17link-daily, plus `CONFIG_DMR_TRUNK=y CONFIG_M17LINK_C2_1600=y` | 640,176 B (71.04 %) | 179,600 B (84.93 %) | Daily plus the development features: DMR trunking and native Codec 2 1600 (overlay 0005: voice+data streams played on the radio's speaker, and "My voice codec: 1600+data" for local PTT). Diagnostics and other experiments land here first |
+| **m17link-experimental** ("M17Link-Experimental") | as m17link-daily, plus `CONFIG_DMR_TRUNK=y CONFIG_M17LINK_C2_1600=y` | 644,976 B (71.57 %) | 179,640 B (84.95 %) | Daily plus the development features: DMR trunking and native Codec 2 1600 (overlay 0005: voice+data streams played on the radio's speaker, and "My voice codec: 1600+data" for local PTT). Diagnostics and other experiments land here first |
 
 Both are **BUILD_VERIFIED** (2026-12-12, sizes above; the build checks below pass) and **HARDWARE_UNVERIFIED**.
 Both link c2fx, whose Codec 2 tables' licence is unresolved ([LICENSES.md](../docs/LICENSES.md)). So no binary of
@@ -27,13 +27,22 @@ either is published: CI builds and checks them, and the operator builds them loc
   `m17link_preflight.py --rxtx` repeats these from the linker map and flags. On m17link-experimental the script also
   checks that `c2x1600_decode_half`, `c2x1600_encode_half`, `c2x1600_dec_flush`, `m17VoiceSetTx1600` and
   `m17link_codec/c2x1600.o` are linked.
-- **Native Codec 2 1600 (overlay 0005, m17link-experimental only).** It costs 4,220 B flash and 536 B RAM over the
-  same image without it. The research decoder and encoder (`research/codec2/c2x1600`, copied to `m17link_codec/` by
+- **Native Codec 2 1600 (overlay 0005, m17link-experimental only).** It costs 9,020 B flash and 576 B RAM over the
+  same image without it (Phase 5B: 4,220 / 536 at integration, then +2,484 B for the faster envelope and
+  +2,316 B / +40 B for the timing diagnostics and the codec-bench stage). The research decoder and encoder (`research/codec2/c2x1600`, copied to `m17link_codec/` by
   `sync_tree.sh`) run in two 20 ms halves per 40 ms frame, so no audio block carries a whole frame's work. The
-  output is bit-identical to the whole-frame calls (golden digest `f9a0285d`). The decoder shares c2fx's memory; the
+  output is bit-identical to the whole-frame calls (golden digest `98eb96fd` since the Phase 5B envelope; it was
+  `f9a0285d`). The decoder shares c2fx's memory; the
   3200 and 1600 encoders share one union. Status: IMPLEMENTED, BUILD_VERIFIED, HOST_VERIFIED (`m17VoiceC1600Test`,
-  1,711 checks; uiSim codec row), HARDWARE_UNVERIFIED. Whether it meets the 40 ms frame deadline on the radio is
+  1,716 checks; `m17BenchC1600Test`; uiSim codec row), HARDWARE_UNVERIFIED. Whether it meets the 40 ms frame deadline on the radio is
   **not known** until C1 and C6. On local 1600 TX the data half is zeros: no data source is wired to it yet.
+- **Codec diagnostics (m17link-experimental).** The debug link's `m17link` view reports each 1600 half's decode and
+  encode time (`c1600_dec_us_avg`/`_peak`, `c1600_enc_us_avg`/`_peak`, µs) and `c1600_late` (halves of 20 ms or
+  more). The codec bench command, which needs no RF, now also times 40 decode halves of a worst-case frame and 40
+  encode halves (`c2.c1600_*` in the m17 cal view). Stack, heap, watchdog gaps and audio queue under/overruns come
+  from RadioFoundry's `tasks` and `watchdog` sections and the `m17v.*` lines. List:
+  [CODEC2_NATIVE_RESEARCH.md §10.5](../docs/development/CODEC2_NATIVE_RESEARCH.md). Stack check with all of it:
+  every task fits; the audio task has 1,620 B of 6,144 B free.
 - **Overlay 0004 leaves the other profiles byte-identical.** Built at one commit time, `daily-rx-only-novoice` and
   `daily` give the same SHA-256 with and without it. The guard's input hook is a macro, so `input_task.c`'s line
   numbers, which `configASSERT` reports, do not move. Overlay 0005 leaves `m17link-daily`, `daily-rx-only-novoice`

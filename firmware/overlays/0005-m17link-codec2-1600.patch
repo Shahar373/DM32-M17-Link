@@ -1299,3 +1299,31 @@ index 064eec42..a7ad84b1 100644
  #endif
  	else if (strcmp(key, "aprs_sent") == 0) snprintf(got, sizeof got, "%u", (unsigned)aprs_sim.sent);
  	else if (strcmp(key, "zs_sends") == 0) snprintf(got, sizeof got, "%u", zs_sim.sends);
+diff --git a/tools/rfoundry_debug.py b/tools/rfoundry_debug.py
+index dacc37ad..d436a77b 100644
+--- a/tools/rfoundry_debug.py
++++ b/tools/rfoundry_debug.py
+@@ -1704,7 +1704,10 @@ class DebugLink:
+                 "c2.exp2_cycles", "c2.exp2_calls", "c2.log2_cycles", "c2.log2_calls", "c2.rfft_cycles",
+                 "c2.rfft_calls", "c2.irfft_cycles", "c2.irfft_calls", "m17.voice_mem")
+         result = {key: v[key] for key in keys}
+-        for key in ("c2.loop_cycles", "c2.dec_nosched", "c2.dec_masked", "c2.enc_cycles", "c2.enc_mean", "c2.enc_frame"):
++        # DM32-M17-Link: the Codec 2 1600 stage (m17link-experimental) when the image has it
++        for key in ("c2.loop_cycles", "c2.dec_nosched", "c2.dec_masked", "c2.enc_cycles", "c2.enc_mean", "c2.enc_frame",
++                    "c2.c1600_dec_cycles", "c2.c1600_dec_mean", "c2.c1600_dec_crc", "c2.c1600_enc_cycles",
++                    "c2.c1600_enc_mean"):
+             if key in v:
+                 result[key] = v[key]
+         return result
+@@ -3614,6 +3617,11 @@ def self_test():
+     check(BenchRadio(b"c2.loop_cycles=5\nc2.dec_nosched=3\nc2.dec_masked=2\n", bench_in_cal=True).m17_bench() ==
+           dict(legacy, **{"c2.loop_cycles": "5", "c2.dec_nosched": "3", "c2.dec_masked": "2"}),
+           "M17 bench reads its result from the m17_cal view when the m17 view lacks it")
++    c16 = b"c2.c1600_dec_cycles=9\nc2.c1600_dec_mean=8\nc2.c1600_dec_crc=0xdf13a4ab\nc2.c1600_enc_cycles=4\nc2.c1600_enc_mean=3\n"
++    check(BenchRadio(c16).m17_bench() == dict(legacy, **{"c2.c1600_dec_cycles": "9", "c2.c1600_dec_mean": "8",
++                                                          "c2.c1600_dec_crc": "0xdf13a4ab", "c2.c1600_enc_cycles": "4",
++                                                          "c2.c1600_enc_mean": "3"}),
++          "M17 bench reads the Codec 2 1600 stage (DM32-M17-Link) when the image has it")
+ 
+     # A detour's steps (debuglink.md 7.4): the RADIO and PTT requests the radio command would make, and waits
+     items = detour_steps(["radio freq 461.0875", "wait 500", "ptt 2"])

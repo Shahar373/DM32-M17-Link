@@ -12,13 +12,16 @@ Ordered by dependency. Items marked **(operator)** need a human at the bench and
   - RX-then-TX operator plan with a dummy load ([RXTX_OPERATOR_TEST_PLAN.md](docs/release/RXTX_OPERATOR_TEST_PLAN.md));
   - native Codec 2 1600 decode and encode in `m17link-experimental` (overlay 0005; split into 20 ms halves,
     bit-exact; c2fx stays for 3200). Host-verified and build-verified, not timed on the radio.
+  - 1600 decoder optimisation from a per-function profile (−12 % on the ARM proxy, quality unchanged);
+  - encoder pitch tests against known pitch, with a CI gate (no tracker change needed);
+  - runtime diagnostics: 1600 decode/encode time per half, deadline misses, 1600 codec bench with no RF;
+  - licence paths ([CODEC2_LICENCE_PATHS.md](docs/development/CODEC2_LICENCE_PATHS.md)) and the standalone
+    voice+data design ([STANDALONE_VOICE_DATA.md](docs/architecture/STANDALONE_VOICE_DATA.md)).
 - **Next:**
-  - a data source for the 1600 data half on local TX (now zeros);
-  - CPU profiling and optimisation of the decoder (target 25–30 ms worst case per 40 ms frame, to be confirmed on the
-    radio);
-  - encoder pitch-tracker tests and fixes;
-  - runtime diagnostics (decode time, audio queue, deadlines, stack and heap);
-  - licence path (formula quantisers with provenance, or LGPL-compliant distribution).
+  - C1 on the radio decides whether more CPU work is needed (estimate: ≈ 32.9 ms worst case per 40 ms, above the
+    25–30 ms target); candidates: a faster 512-point real FFT, one log per bin pair, fewer envelope bins;
+  - standalone voice+data: RX data sink, then text and position sources;
+  - the licence decision (operator, with advice).
 - **Hardware (operator):** R0–R4 receive-only on `m17link-daily`, then the separately approved T steps into a dummy
   load; C1–C6 on `m17link-experimental`.
 

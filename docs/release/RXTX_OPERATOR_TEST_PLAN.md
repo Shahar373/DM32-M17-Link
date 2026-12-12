@@ -170,8 +170,22 @@ Same pattern as T5:
 
 ## Experimental image: codec timing C1–C6
 
-For `m17link-experimental`, after R0–R4 on that image, run C1–C6 of
-[CODEC2_NATIVE_RESEARCH.md](../development/CODEC2_NATIVE_RESEARCH.md) section 8. C1–C5 are receive-only. C6 (encode
-timing) is a T step: it needs its own **[TX APPROVAL]** and the dummy load.
+For `m17link-experimental`, after R0–R4 on that image (install it as R1, with its own **[APPROVAL]**). Background and
+pass conditions: [CODEC2_NATIVE_RESEARCH.md](../development/CODEC2_NATIVE_RESEARCH.md) sections 8 and 10. The figures
+there are estimates (≈ 16.5 ms peak per 20 ms half); these steps are the measurement. C1–C5 are receive-only; C6 is a
+T step. Read every value with `tools/rfoundry_debug.py` (the RadioFoundry debug link over the CH340 cable) and write
+it down as read, with the image's SHA-256.
 
+| Step | Action | Record | Pass |
+|---|---|---|---|
+| C0 | Select an M17 channel on a licensed frequency, receive only, TX inhibit on. `rfoundry_debug.py view --section S` for S = `m17link`, `tasks`, `watchdog`, `m17` | the starting values | `m17link.c1600=1`, `c1600_late=0` |
+| C1a | **No RF needed.** `rfoundry_debug.py m17 bench` (runs on the audio task for a few seconds; the radio keeps receiving) | `c2.dec_cycles`, `c2.dec_mean` (3200) and `c2.c1600_dec_cycles`, `c2.c1600_dec_mean`, `c2.c1600_enc_cycles`, `c2.c1600_enc_mean`, `c2.c1600_dec_crc`; `c2.loop_cycles` to convert cycles to time | `c2.c1600_dec_crc=0xdf13a4ab`, the host tests' value (a different value means the radio decodes differently from the PC: stop and report); 1600 decode peak per half below 20 ms with the margin agreed beforehand |
+| C1b | Receive real M17 1600 voice+data from a second station or an SDR transmitter feeding the radio through attenuation (that transmitter's own licence and approvals apply), for 10 min; then 3200 | `m17link.c1600_dec_us_avg`, `c1600_dec_us_peak`, `c1600_late`, `c1600_rx_frames`, `c1600_rx_lost` | peak < 20,000 µs with margin; `c1600_late` stays 0 |
+| C2 | During C1b: section `tasks` | audio task stack free, every task's free | audio ≥ 1 KB of 6,144 B (stack check predicts 1,620 B) |
+| C3 | During C1b: section `tasks` | `heap_min_free` | above 2,048 B and unchanged from C0 |
+| C4 | During C1b, with the KISS host link active and receiving packets: sections `watchdog`, `m17`, `m17link` | `max_gap_ms`, under/overruns, `ring_drops`, `host_dropped_frames`, `stream_underruns` | no watchdog reset; no KISS loss beyond C0's baseline; UI responsive |
+| C5 | Listen: the same 1600 transmission on the radio's speaker and decoded on the PC (`libcodec2` through the SDK) | the operator's judgement, in words | equal or close |
+| C6 | **[TX APPROVAL]**, dummy load, SDR behind ≥ 40 dB: set "My voice codec: 1600+data", PTT 30 s, speak | `c1600_enc_us_avg`, `c1600_enc_us_peak`, `c1600_late`, `c1600_tx_frames`; decode the SDR capture on the PC and listen | encode peak per half well under 20 ms together with the modulator; `c1600_late=0`; intelligible on the PC |
+
+Stop at the first failure and report the values. A failed C1 does not affect `m17link-daily` (no 1600 code in it).
 **Status of this plan: no step has been run.** No M17Link image has been on the radio yet.
