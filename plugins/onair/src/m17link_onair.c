@@ -22,6 +22,8 @@ typedef struct {
     int invert, audio;
     m17_voice_t *voice;
     int voice_rate;          /* 3200 / 1600 of the current stream, 0 = not voice */
+    int voice_open_rate;     /* the rate s->voice was made for */
+    int last_fn;             /* -1: no voice frame of this call yet */
     char src[12], dst[12];
     unsigned long long lsf_ok, lsf_bad, stream_frames, packets_ok, packets_bad, bert_bits, bert_errors;
     double last_status;
@@ -75,21 +77,33 @@ static void on_event(const m17_event_t *e, void *user)
         break;
     }
     case M17_EV_STREAM:
-        if (!e->trusted) break;
-        s->stream_frames++;
+        if (e->trusted) s->stream_frames++;
         if (s->audio && s->voice_rate && s->h->audio_out && m17_voice_available()) {
-            if (!s->voice) s->voice = m17_voice_new(s->voice_rate);
+            if (s->voice && s->voice_open_rate != s->voice_rate) { m17_voice_free(s->voice); s->voice = NULL; }
+            if (!s->voice) { s->voice = m17_voice_new(s->voice_rate); s->voice_open_rate = s->voice_rate; s->last_fn = -1; }
             int16_t pcm[M17_VOICE_SAMPLES];
             float f[M17_VOICE_SAMPLES];
-            if (s->voice && m17_voice_decode(s->voice, e->stream.payload, pcm) == 0) {
+            /* An untrusted frame's number is not meaningful: it takes the next number */
+            int fn = e->trusted || s->last_fn < 0 ? e->stream.fn & 0x7FFF : (s->last_fn + 1) & 0x7FFF;
+            /* Frames never delivered, and frames not trusted, keep their 40 ms: concealed as the radio does
+             * (m17_voice_conceal). Dropping them compressed the audio and starved OnAir's audio output. A gap
+             * longer than 1 s is not filled */
+            int missing = s->last_fn < 0 ? 0 : ((fn - s->last_fn - 1) & 0x7FFF);
+            if (missing > 25) missing = 0;
+            for (int k = 0; s->voice && k <= missing; k++) {
+                int ok = k == missing && e->trusted ? m17_voice_decode(s->voice, e->stream.payload, pcm)
+                                                    : m17_voice_conceal(s->voice, pcm);
+                if (ok != M17_VOICE_SAMPLES) break;
                 for (int i = 0; i < M17_VOICE_SAMPLES; i++) f[i] = pcm[i] / 32768.0f;
                 s->h->audio_out(s->h->ctx, f, M17_VOICE_SAMPLES, 8000.0);
             }
+            s->last_fn = fn;
         }
         if (e->stream.fn & 0x8000) {
             snprintf(d, sizeof d, "end of stream, %llu frames", s->stream_frames);
             row(s, "EOS", d);
             if (s->voice) { m17_voice_free(s->voice); s->voice = NULL; }
+            s->last_fn = -1;
         }
         break;
     case M17_EV_PACKET: {
@@ -113,6 +127,10 @@ static void on_event(const m17_event_t *e, void *user)
     }
     case M17_EV_BERT:
         s->bert_bits = e->bert_bits; s->bert_errors = e->bert_errors;
+        break;
+    case M17_EV_EOT:
+        if (s->voice) { m17_voice_free(s->voice); s->voice = NULL; }
+        s->last_fn = -1;
         break;
     case M17_EV_LOST:
         if (s->h->status) s->h->status(s->h->ctx, "sync", "signal lost", ONAIR_LAMP_WARN);

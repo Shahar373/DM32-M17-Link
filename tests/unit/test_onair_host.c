@@ -11,6 +11,7 @@
 #include "onair_plugin.h"
 #include "m17link/m17.h"
 #include "m17link/tx.h"
+#include "m17link/voice.h"
 
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); } } while (0)
@@ -34,7 +35,9 @@ static int32_t h_plot(void *c, const char *a, const char *b, int32_t k, const fl
 static int32_t h_img(void *c, const char *a, int32_t f, uint32_t w, uint32_t h, const uint8_t *d, uint32_t s) { (void)c; (void)a; (void)f; (void)w; (void)h; (void)d; (void)s; return 0; }
 static int32_t h_map(void *c, const char *a, const char *b, double la, double lo) { (void)c; (void)a; (void)b; (void)la; (void)lo; return 0; }
 static int32_t h_emit(void *c, const char *t, uint32_t n, const OnAirField *f) { (void)c; (void)n; (void)f; if (!strcmp(t, "m17.lsf")) events_lsf++; if (!strcmp(t, "m17.packet")) events_packet++; return 0; }
-static int32_t h_audio(void *c, const float *p, uint32_t n, double r) { (void)c; (void)p; (void)n; (void)r; return 0; }
+static unsigned long audio_samples, audio_nonzero;
+static int32_t h_audio(void *c, const float *p, uint32_t n, double r)
+{ (void)c; if (r == 8000.0) { audio_samples += n; for (uint32_t i = 0; i < n; i++) audio_nonzero += p[i] != 0.0f; } return 0; }
 static int32_t h_dir(void *c, char *o, uint32_t cap) { (void)c; (void)o; (void)cap; return -1; }
 
 int main(int argc, char **argv)
@@ -88,8 +91,51 @@ int main(int argc, char **argv)
     CHECK(events_lsf == 1 && events_packet == 1 && logs_result == 1);
     CHECK(strcmp(last_result, "W1AW -> @ALL: Hello OnAir host") == 0);
     CHECK(strcmp(status_station, "W1AW -> @ALL") == 0);
-    vt->destroy(inst);
     free(bb); free(iq);
+
+    /* Voice: a 3200 stream of 50 frames (2 s). Every frame must reach OnAir's audio output, 320 samples each; one
+     * frame cut out of the IQ must be concealed in place, not dropped. Needs libcodec2 (M17LINK_CODEC2) */
+    if (m17_voice_load(NULL) == 0) {
+        enum { NF = 50 };
+        uint8_t vl[30] = {0}, pay[NF * 16];
+        m17_addr_to_bytes(dst, vl); m17_addr_to_bytes(src, vl + 6);
+        vl[13] = 0x05;                                     /* stream, voice 3200 */
+        uint16_t vc = m17_crc16(vl, 28); vl[28] = (uint8_t)(vc >> 8); vl[29] = (uint8_t)vc;
+        m17_voice_t *ve = m17_voice_new(3200);
+        CHECK(ve != NULL);
+        int16_t pcm[M17_VOICE_SAMPLES];
+        for (int k = 0; k < NF; k++) {
+            for (int i = 0; i < M17_VOICE_SAMPLES; i++)
+                pcm[i] = (int16_t)(8000 * sin(2 * M_PI * 220 * (k * M17_VOICE_SAMPLES + i) / 8000.0));
+            m17_voice_encode(ve, pcm, NULL, pay + 16 * k);
+        }
+        m17_voice_free(ve);
+        static int8_t vs[(NF + 4) * 192];
+        size_t vn = m17_tx_stream_symbols(vl, pay, NF, vs, sizeof vs);
+        CHECK(vn > 0);
+        /* frame 20 (LSF is frame 0 of the symbols, preamble before it) is replaced by noise-like zeros */
+        size_t cut0 = (size_t)(192 * (1 + 1 + 20)), cut1 = cut0 + 192;
+        for (size_t i = cut0; i < cut1 && i < vn; i++) vs[i] = (int8_t)((i * 7) % 3 == 0 ? 3 : -1);
+        size_t vb = (vn + 8) * 50;
+        float *b2 = calloc(vb, sizeof *b2), *q2 = calloc(2 * (vb + 2 * 48000), sizeof *q2);
+        CHECK(m17_modulate_baseband(vs, vn, 50, b2, vb) == vb);
+        ph = 0;
+        m17_fm_iq(b2, vb, fs, 0.0, &ph, q2 + 2 * 48000);
+        for (size_t i = 0; i < 48000; i++) { q2[2 * i] = 1.0f; q2[2 * (vb + 48000 + i)] = 1.0f; }
+        size_t tot2 = vb + 2 * 48000;
+        for (size_t off = 0; off < tot2; off += 4096) {
+            uint32_t n = (uint32_t)(tot2 - off < 4096 ? tot2 - off : 4096);
+            meta.first_sample_index = total + off;
+            vt->process_iq(inst, q2 + 2 * off, n, &meta);
+        }
+        printf("  voice: %lu samples to OnAir's audio (%lu not zero), %d frames sent\n", audio_samples, audio_nonzero, NF);
+        CHECK(audio_samples == (unsigned long)NF * M17_VOICE_SAMPLES);   /* the cut frame is concealed in place */
+        CHECK(audio_nonzero > audio_samples / 2);
+        free(b2); free(q2);
+    } else {
+        printf("  voice: libcodec2 not found, voice output not checked (set M17LINK_CODEC2)\n");
+    }
+    vt->destroy(inst);
     dlclose(so);
     printf("onair host: %d checks, %d failures\n", checks, fails);
     return fails ? 1 : 0;

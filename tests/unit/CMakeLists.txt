@@ -14,6 +14,10 @@ if(TARGET m17link_onair AND NOT WIN32)
   target_link_libraries(test_onair_host PRIVATE m17link_core_static ${CMAKE_DL_LIBS})
   add_dependencies(test_onair_host m17link_onair)
   add_test(NAME onair_plugin_abi COMMAND test_onair_host $<TARGET_FILE:m17link_onair>)
+  if(EXISTS ${PROJECT_SOURCE_DIR}/build/codec2/install/lib/libcodec2.so)
+    set_tests_properties(onair_plugin_abi PROPERTIES
+      ENVIRONMENT "M17LINK_CODEC2=${PROJECT_SOURCE_DIR}/build/codec2/install/lib/libcodec2.so")
+  endif()
 endif()
 add_executable(test_m17link_port test_m17link_port.c ${PROJECT_SOURCE_DIR}/firmware/host_interface/m17link_port.c
   ${PROJECT_SOURCE_DIR}/firmware/host_interface/m17_tnc.c)

@@ -26,6 +26,11 @@ m17_voice_t *m17_voice_new(int bitrate /* 3200 or 1600 */);
 void m17_voice_free(m17_voice_t *v);
 /* payload (16 bytes) -> 320 PCM samples. Returns 320 or -1. */
 int m17_voice_decode(m17_voice_t *v, const uint8_t payload[16], int16_t pcm[M17_VOICE_SAMPLES]);
+/* A frame that was lost or not trusted -> 320 samples, as the radio conceals it (c2fx's rule): the last good frame
+ * again, 3.125 dB quieter each 20 ms, for up to 80 ms, then silence. Keeps the audio's timing. Returns 320 or -1. */
+int m17_voice_conceal(m17_voice_t *v, int16_t pcm[M17_VOICE_SAMPLES]);
+/* A new call: forget the last frame (no concealment across calls). */
+void m17_voice_reset(m17_voice_t *v);
 /* 320 PCM samples -> payload. For 1600, data8 (may be NULL = zeros) fills bytes 8-15. */
 int m17_voice_encode(m17_voice_t *v, const int16_t pcm[M17_VOICE_SAMPLES], const uint8_t *data8,
                      uint8_t payload[16]);

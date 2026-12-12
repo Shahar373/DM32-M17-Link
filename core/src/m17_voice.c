@@ -3,6 +3,7 @@
 #include "m17link/voice.h"
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #ifdef _WIN32
 #include <windows.h>
 #define DLOPEN(p) ((void *)LoadLibraryA(p))
@@ -25,7 +26,7 @@ static struct {
     const char *err;
 } c2;
 
-struct m17_voice { struct CODEC2 *st; int bitrate, spf; };
+struct m17_voice { struct CODEC2 *st; int bitrate, spf; uint8_t last[16]; int have_last, run; };
 
 int m17_voice_load(const char *path)
 {
@@ -84,7 +85,35 @@ int m17_voice_decode(m17_voice_t *v, const uint8_t payload[16], int16_t pcm[M17_
         c2.decode(v->st, pcm, payload);
         c2.decode(v->st, pcm + 160, payload + 8);
     } else c2.decode(v->st, pcm, payload);
+    memcpy(v->last, payload, 16);
+    v->have_last = 1;
+    v->run = 0;
     return M17_VOICE_SAMPLES;
+}
+
+/* The radio's rule for a lost frame (c2fx, which the DM32 firmware runs): the last frame again, 3.125 dB quieter each
+ * 20 ms, for up to 80 ms (four 3200 frames, two stream frames), then silence. */
+#define CONCEAL_STREAM_FRAMES 2
+
+int m17_voice_conceal(m17_voice_t *v, int16_t pcm[M17_VOICE_SAMPLES])
+{
+    if (!v) return -1;
+    memset(pcm, 0, M17_VOICE_SAMPLES * sizeof pcm[0]);
+    if (!v->have_last || v->run >= CONCEAL_STREAM_FRAMES) return M17_VOICE_SAMPLES;
+    int run = v->run;
+    m17_voice_decode(v, v->last, pcm);   /* resets run and keeps last: restore the run below */
+    v->run = run + 1;
+    double g = 1.0;
+    for (int i = 0; i < M17_VOICE_SAMPLES; i++) {
+        if (i % 160 == 0) g = pow(10.0, -3.125 * (2 * run + 1 + i / 160) / 20.0);
+        pcm[i] = (int16_t)(pcm[i] * g);
+    }
+    return M17_VOICE_SAMPLES;
+}
+
+void m17_voice_reset(m17_voice_t *v)
+{
+    if (v) { v->have_last = 0; v->run = 0; }
 }
 
 int m17_voice_encode(m17_voice_t *v, const int16_t pcm[M17_VOICE_SAMPLES], const uint8_t *data8, uint8_t payload[16])

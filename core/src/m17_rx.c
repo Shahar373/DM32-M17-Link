@@ -63,6 +63,7 @@ struct m17_rx {
     int lich_cnt_hist[6];
     int lich_run;
     bool lich_lsf_done;
+    int  call_dtype;    /* data type of the current call, -1 unknown; survives resyncs */
     uint32_t stream_index;
     m17_packet_rx_t prx;
     m17_bert_rx_t brx;
@@ -163,6 +164,7 @@ void m17_rx_reset(m17_rx_t *rx)
     memset(rx->hist, 0, sizeof rx->hist);
     rx->hpos = 0; rx->t = 0;
     rx->state = ST_SEARCH; rx->cand = false;
+    rx->call_dtype = -1;
     session_reset(rx);
 }
 
@@ -243,6 +245,7 @@ static void lich_track(m17_rx_t *rx, const m17_stream_frame_t *sf)
     }
     rx->lich_cnt_hist[rx->lich_run % 6] = c;
     memcpy(rx->lich_chunk[c], sf->lich, 5);
+    if (c == 2) rx->call_dtype = (sf->lich[3] >> 1) & 3;   /* LSF byte 13 */
     rx->lich_run++;
     if (rx->lich_run >= 6 && !rx->lsf_ok && !rx->lich_lsf_done) {
         uint8_t l[M17_LSF_BYTES];
@@ -278,12 +281,22 @@ static bool coast_quality_ok(const m17_rx_t *rx, const uint16_t soft[M17_PAYLOAD
 
 /* A stream frame has no CRC: deliver its payload as trusted only when the
  * LICH is consistent (Golay-correctable, valid counter, reserved bits zero,
- * and matching the known LSF) and the convolutional decoder changed fewer
- * than ~12 % of the type-3 bits. Untrusted frames are still reported. */
+ * and matching the known LSF) and the convolutional decoder corrected few
+ * bits. How few depends on the stream: measured at 5.5-8 dB CNR over 7,648
+ * frames with a valid LICH (docs/development/VOICE_QUALITY.md), accepting
+ * <= 18 corrected bits lets 4.4 % wrong frames through, <= 9 only 0.13 %, at
+ * the cost of rejecting more good ones. Voice keeps 18 (a few wrong codec bits
+ * sound better than a gap); a data-only stream (type 1) uses 9. Untrusted
+ * frames are still reported. */
+#define STREAM_TRUST_VOICE 18
+#define STREAM_TRUST_DATA 9
+
 static bool stream_trusted(const m17_rx_t *rx, const m17_stream_frame_t *f)
 {
     if (!f->lich_ok || f->lich_cnt > 5 || (f->lich[5] & 0x1Fu)) return false;
-    if (f->fec.corrected_bits > 18) return false;
+    int dt = rx->lsf_ok ? (rx->lsf[13] >> 1) & 3 : rx->call_dtype;
+    bool data_only = dt == (int)M17_TYPE_DT_DATA;
+    if (f->fec.corrected_bits > (data_only ? STREAM_TRUST_DATA : STREAM_TRUST_VOICE)) return false;
     /* frame numbers count up by one; a jump right after a trusted frame is
      * suspicious (a lost frame in between is fine: coasting keeps the count) */
     if (rx->last_fn >= 0 && ((rx->last_fn + 1) & 0x7FFF) != (f->fn & 0x7FFF)) return false;
@@ -317,7 +330,7 @@ static bool decode_frame(m17_rx_t *rx, bool have_end, double t_end, float g_end,
         ev_init(rx, &ev, M17_EV_LSF);
         ev.lsf_crc_ok = m17_decode_lsf(soft, ev.lsf, &ev.fec);
         account_fec(rx, &ev.fec, 368);
-        if (ev.lsf_crc_ok) { memcpy(rx->lsf, ev.lsf, sizeof rx->lsf); rx->lsf_ok = true; }
+        if (ev.lsf_crc_ok) { memcpy(rx->lsf, ev.lsf, sizeof rx->lsf); rx->lsf_ok = true; rx->call_dtype = (ev.lsf[13] >> 1) & 3; }
         else rx->cnt.lsf_crc_fail++;
         ev.lsf_complete_frame = -1;
         emit(rx, &ev);
@@ -453,6 +466,7 @@ static void step(m17_rx_t *rx)
         if (bt == M17_FT_EOT) {
             rx->t0 = bpos; rx->t0f = bposf; rx->sync_e = be; rx->ftype = M17_FT_EOT;
             rx->cnt.frames[M17_FT_EOT]++;
+            rx->call_dtype = -1;
             m17_event_t ev; ev_init(rx, &ev, M17_EV_EOT);
             emit(rx, &ev);
             rx->state = ST_SEARCH; rx->cand = false;

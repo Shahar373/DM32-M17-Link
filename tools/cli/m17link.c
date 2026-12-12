@@ -248,9 +248,31 @@ typedef struct {
     m17_voice_t *v3200, *v1600;
     uint32_t wav_samples;
     int voice_mode; /* 0 none, 3200, 1600 */
+    int last_fn;                /* -1: no stream frame in this call yet */
+    uint64_t last_frame_sample; /* a call survives a resync within CALL_GAP_SAMPLES */
     bool lsf_ok;
     uint64_t trusted_frames, voice_frames, packets;
 } dec_ctx_t;
+
+#define CALL_GAP_SAMPLES (2 * 48000)   /* 2 s at the receiver's 48 kS/s: a resync after longer starts a new call */
+#define MAX_FILL_FRAMES 25             /* at most 1 s of missing frames is filled */
+
+static void call_reset(dec_ctx_t *c)
+{
+    c->voice_mode = 0; c->lsf_ok = false; c->last_fn = -1;
+    m17_voice_reset(c->v3200); m17_voice_reset(c->v1600);
+}
+
+/* One stream frame (40 ms) of audio to the WAV: decoded, or concealed (m17_voice_conceal) when payload is NULL, lost
+ * or untrusted. Silence at once was measured to mute far more of a weak signal (docs/development/VOICE_QUALITY.md) */
+static void voice_out(dec_ctx_t *c, const uint8_t *payload)
+{
+    m17_voice_t *v = c->voice_mode == 3200 ? c->v3200 : c->v1600;
+    int16_t pcm[M17_VOICE_SAMPLES] = {0};
+    if (v) { if (payload) m17_voice_decode(v, payload, pcm); else m17_voice_conceal(v, pcm); }
+    fwrite(pcm, 2, M17_VOICE_SAMPLES, c->wav);
+    c->wav_samples += M17_VOICE_SAMPLES; c->voice_frames++;
+}
 
 static void hexs(FILE *f, const uint8_t *b, size_t n) { for (size_t i = 0; i < n; i++) fprintf(f, "%02x", b[i]); }
 
@@ -263,7 +285,12 @@ static void on_event(const m17_event_t *e, void *u)
     if (j) fprintf(j, "{\"event\":\"%s\",\"frame\":\"%s\",\"sample\":%llu,\"sync_err\":%.4f,\"offset\":%.1f",
                    names[e->type], ft[e->frame_type], (unsigned long long)e->sample_index, e->sync_error, e->offset);
     switch (e->type) {
-    case M17_EV_SYNC: c->voice_mode = 0; c->lsf_ok = false; break;
+    case M17_EV_SYNC:
+        /* A resync inside a call (a fade, a burst of noise) keeps the call's LSF: dropping it lost every frame until
+         * the LSF was rebuilt from LICH, 240 ms or more each time. Only a long gap starts afresh */
+        if (c->last_fn < 0 || e->sample_index - c->last_frame_sample > CALL_GAP_SAMPLES) call_reset(c);
+        break;
+    case M17_EV_EOT: call_reset(c); break;
     case M17_EV_LSF: {
         m17_lsf_t l; m17_lsf_from_bytes(e->lsf, &l);
         char s[16], d[16]; m17_addr_decode(l.src, s, sizeof s); m17_addr_decode(l.dst, d, sizeof d);
@@ -299,11 +326,15 @@ static void on_event(const m17_event_t *e, void *u)
         if (c->c2out && c->voice_mode && e->trusted)
             fwrite(s->payload, 1, c->voice_mode == 3200 ? 16 : 8, c->c2out);
         if (c->wav && c->voice_mode) {
-            m17_voice_t *v = c->voice_mode == 3200 ? c->v3200 : c->v1600;
-            int16_t pcm[M17_VOICE_SAMPLES] = {0};
-            if (v && e->trusted) m17_voice_decode(v, s->payload, pcm); /* untrusted: silence keeps timing */
-            fwrite(pcm, 2, M17_VOICE_SAMPLES, c->wav);
-            c->wav_samples += M17_VOICE_SAMPLES; c->voice_frames++;
+            /* An untrusted frame's number is not meaningful: it takes the next number */
+            int fn = e->trusted || c->last_fn < 0 ? s->fn & 0x7FFF : (c->last_fn + 1) & 0x7FFF;
+            if (c->last_fn >= 0) {   /* frames the receiver never delivered keep their 40 ms */
+                int missing = (fn - c->last_fn - 1) & 0x7FFF;
+                if (missing <= MAX_FILL_FRAMES)
+                    for (int k = 0; k < missing; k++) voice_out(c, NULL);
+            }
+            voice_out(c, e->trusted ? s->payload : NULL);
+            c->last_fn = fn; c->last_frame_sample = e->sample_index;
         }
         break;
     }
@@ -355,6 +386,7 @@ static int cmd_decode(int argc, char **argv)
         fmt = !d ? "f32" : !strcmp(d, ".cf32") ? "cf32" : !strcmp(d, ".sym") ? "sym" : !strcmp(d, ".wav") ? "wav" : "f32";
     }
     dec_ctx_t c = {0};
+    c.last_fn = -1;
     c.json = !strcmp(json, "-") ? stdout : !strcmp(json, "none") ? NULL : fopen(json, "w");
     if (wav) {
         c.wav = fopen(wav, "wb");

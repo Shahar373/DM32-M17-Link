@@ -117,6 +117,25 @@ def test_truncated_transmission(tmp_path):
     assert of(ev, "lost") and not of(ev, "eot")
 
 
+def test_data_stream_trust_survives_resyncs(tmp_path):
+    """At 6 dB CNR a data stream (type 1) resyncs many times. The receiver must remember the call's type across
+    resyncs so the stricter data limit (9 corrected bits) still applies; before that fix this case gave dozens of
+    trusted-but-wrong frames (docs/development/VOICE_QUALITY.md, "Trusted stream frames at low CNR")."""
+    wrong = trusted = 0
+    for seed in (1, 2, 3, 4):
+        out = tmp_path / f"d{seed}.cf32"
+        run("gen", "--mode", "stream", "--frames", "250", "--format", "cf32", "--rate", "48000", "--cnr", "6",
+            "--seed", seed, "--out", out)
+        ev, _ = decode(out, "--rate", "48000")
+        for s in of(ev, "stream"):
+            if s["trusted"]:
+                trusted += 1
+                f = s["fn"]
+                wrong += s["payload"] != bytes((16 * f + b) & 0xFF for b in range(16)).hex()
+    assert trusted > 50, trusted
+    assert wrong <= 2, (wrong, trusted)
+
+
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_awgn_cnr10_no_wrong_trusted_payload(tmp_path, seed):
     """Stream mode has no CRC; the integrity gate is a heuristic. On an AWGN
@@ -238,3 +257,31 @@ def test_voice_bits_exact_over_iq(tmp_path, mode, codec, c2mode):
     if mode == "voice-data":
         data = (tmp_path / "data.bin").read_bytes()
         assert data == bytes((8 * f + b) & 0xFF for f in range(frames) for b in range(8))
+
+
+@pytest.mark.skipif(not C2.exists(), reason="run tools/scripts/build_codec2.sh")
+def test_voice_continuity_on_a_weak_signal(tmp_path):
+    """At 6 dB CNR the receiver loses and regains sync many times inside one call. The decoder must keep the call
+    across those resyncs and keep the audio's timing (lost and untrusted frames concealed in place). Before this
+    was fixed, a 10 s call at 6 dB gave 27 voice frames of 250; see docs/development/VOICE_QUALITY.md."""
+    pcm = _speechlike(8000 * 10)
+    src = tmp_path / "in.wav"
+    _wav(src, pcm)
+    env = dict(os.environ, M17LINK_CODEC2=str(C2))
+    out = {}
+    for cnr in (6, 30):
+        iq = tmp_path / f"v{cnr}.cf32"
+        subprocess.run([str(CLI), "gen", "--mode", "voice", "--codec", "3200", "--voice-wav", str(src), "--format",
+                        "cf32", "--rate", "48000", "--cnr", str(cnr), "--seed", "3", "--out", str(iq)],
+                       check=True, env=env, capture_output=True)
+        w = tmp_path / f"o{cnr}.wav"
+        p = subprocess.run([str(CLI), "decode", "--in", str(iq), "--rate", "48000", "--wav", str(w), "--json",
+                            str(tmp_path / f"e{cnr}.json")], check=True, env=env, capture_output=True, text=True)
+        out[cnr] = (len(_read_wav(w)), tmp_path / f"e{cnr}.json")
+    clean = out[30][0]
+    assert clean == 250 * 320
+    weak = out[6][0]
+    syncs = sum(1 for line in open(out[6][1]) if '"event":"sync"' in line)
+    assert syncs > 5, "the test needs a signal that loses sync inside the call"
+    # at least 80 % of the call is played, in its own time (no more than the call itself)
+    assert 0.8 * clean <= weak <= clean, (weak, clean, syncs)
