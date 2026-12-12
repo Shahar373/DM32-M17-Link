@@ -17,6 +17,9 @@ an explicit approval gate; see [docs/development/BUILD_GUIDE.md](../docs/develop
 |---|---|---|
 | `upstream.lock` | pinned SHAs, URLs, toolchain digest | verified 2026-12-12 |
 | `overlays/0001-dm32-lab-rx-only.patch` | `CONFIG_M17LINK_RX_ONLY`: the transmitter cannot key (four enforcement points) | BUILD_VERIFIED (binary check), RadioFoundry host tests pass with it, HARDWARE_UNVERIFIED |
+| `overlays/0002-m17link-kiss-host-data-path.patch` | M17 KISS TNC, host data path, Tools > M17 host link | BUILD_VERIFIED, HOST_VERIFIED, HARDWARE_UNVERIFIED |
+| `overlays/0003-rx-only-no-host-register-writes.patch` | RX-only: no debug-link register, memory or pin writes | BUILD_VERIFIED, HOST_VERIFIED |
+| `overlays/0004-m17link-rxtx-tx-guard.patch` + `rf_tree/core/radio/m17link_tx_guard.[ch]` | RX+TX profiles: `CONFIG_M17LINK_TX_GUARD`, one local Remote TX permission for every host TX path ([TX_AUTHORIZATION.md](../docs/architecture/TX_AUTHORIZATION.md)) | BUILD_VERIFIED, HOST_VERIFIED, HARDWARE_UNVERIFIED |
 | `host_interface/m17_tnc.{h,c}` | M17 KISS TNC state machine (portable C, HAL-based) | HOST_VERIFIED. **Not yet linked** into RadioFoundry |
 | `profiles.md` | build profiles with measured Flash/RAM/stack | BUILD_VERIFIED |
 | `board/`, `m17/`, `ui/`, `safety/` | integration notes per area | design |

@@ -1,0 +1,722 @@
+diff --git a/config/features.mk b/config/features.mk
+index 56322716..0ab67a6f 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -620,6 +620,12 @@ FEATURES += M17LINK_RX_ONLY
+ CONFIG_M17LINK_KISS ?= n
+ FEATURES += M17LINK_KISS
+ FEATURE_DEFS := $(foreach f,$(FEATURES) DMR_DATA_CORE POSITION AIR IMBE MBE,-DCONFIG_$(f)=$(if $(call feature_on,$(f)),1,0))
++# DM32-M17-Link RX+TX profiles (M17Link-Daily, M17Link-Experimental): host transmissions need the operator's Remote TX
++# permission given on the radio, the host can't switch the TX inhibit off, and host register, memory, pin and hardware
++# option writes are refused (core/radio/m17link_tx_guard.h). Defined only when on and kept out of FEATURES, so that
++# images built without it (the RX-only profiles, Alpha 0.2) stay byte for byte as before
++CONFIG_M17LINK_TX_GUARD ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_TX_GUARD)),-DCONFIG_M17LINK_TX_GUARD=1)
+ 
+ ## Numeric build values (board config.mk sets the defaults; the command line overrides)
+ # Display safe area in pixels: edges hidden by the bezel or lens. CONFIG_DISPLAY_INSET sets all four
+diff --git a/core/config.h b/core/config.h
+index 749c3002..128d8efa 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -341,6 +341,9 @@
+ #ifndef CONFIG_M17LINK_KISS
+ #define CONFIG_M17LINK_KISS		0
+ #endif
++#ifndef CONFIG_M17LINK_TX_GUARD
++#define CONFIG_M17LINK_TX_GUARD		0
++#endif
+ 
+ #ifndef CONFIG_AM_RX
+ #define CONFIG_AM_RX			CONFIG_FM
+diff --git a/core/debuglink/debuglink_chipreg.c b/core/debuglink/debuglink_chipreg.c
+index f0746648..baac0859 100644
+--- a/core/debuglink/debuglink_chipreg.c
++++ b/core/debuglink/debuglink_chipreg.c
+@@ -125,7 +125,7 @@ static size_t mem(const uint8_t *req, uint16_t len, uint8_t *out, size_t cap)
+ }
+ #endif
+ 
+-#if CONFIG_M17LINK_RX_ONLY
++#if CONFIG_M17LINK_RX_ONLY || CONFIG_M17LINK_TX_GUARD
+ // Every request that would write: a SoC register write, a memory write, set or clear, a pin change, an RF chip write
+ static bool rx_only_write(const uint8_t *req, uint16_t len)
+ {
+@@ -146,8 +146,8 @@ size_t debuglink_cmd_chip_reg(const uint8_t *req, uint16_t len, uint8_t *out, si
+ 	if (cap < 5u) {
+ 		return answer(out, DL_ST_BAD_ARG, 0);
+ 	}
+-#if CONFIG_M17LINK_RX_ONLY
+-	// DM32-M17-Link RX-only build: the host may read registers, memory and pins but never write them. A SoC register
++#if CONFIG_M17LINK_RX_ONLY || CONFIG_M17LINK_TX_GUARD
++	// DM32-M17-Link RX-only and RX+TX builds: the host may read registers, memory and pins but never write them. A SoC register
+ 	// or pin write could raise a PA select (GPIO B) and an FD6818 write could start its transmitter, both past the
+ 	// board's tx() stub. Ported from DM32-Trunking patch 0001 (RFOUNDRY_LAB_NO_RF), which refused the same writes
+ 	if (len >= 1u && rx_only_write(req, len)) {
+diff --git a/core/debuglink/debuglink_dmr_data.c b/core/debuglink/debuglink_dmr_data.c
+index c7533be8..47fa0899 100644
+--- a/core/debuglink/debuglink_dmr_data.c
++++ b/core/debuglink/debuglink_dmr_data.c
+@@ -14,6 +14,10 @@
+ #endif
+ #if CONFIG_DMR_IP_GATEWAY
+ #include "dmr/ipGateway.h"
++#if CONFIG_M17LINK_TX_GUARD
++#include "hal_time.h"
++#include "radio/m17link_tx_guard.h"
++#endif
+ #endif
+ 
+ #if CONFIG_DMR_DATA_CORE
+@@ -174,6 +178,15 @@ size_t debuglink_cmd_dmr_data(const uint8_t *req, uint16_t len, uint8_t *out, si
+ 	const uint8_t *a = req + 1;
+ 	uint16_t n = (uint16_t)(len - 1u);
+ 
++#if CONFIG_M17LINK_TX_GUARD
++	// DM32-M17-Link: what would transmit needs the operator's Remote TX permission (an emergency cancel never does)
++	bool tx_op = req[0] == DL_DATA_OP_SMS || req[0] == DL_DATA_OP_CALL_ALERT || req[0] == DL_DATA_OP_RADIO_CHECK ||
++		     req[0] == DL_DATA_OP_IP_SEND || (req[0] == DL_DATA_OP_EMERGENCY && n >= 1 && a[0] == 1);
++	if (tx_op && !m17link_remote_tx_use(M17L_TXSRC_DL_DATA, hal_millis())) {
++		out[0] = DL_ST_REFUSED;
++		return 1;
++	}
++#endif
+ 	switch (req[0]) {
+ 	case DL_DATA_OP_SMS: {
+ 		char text[DL_REQ_MAX];
+diff --git a/core/debuglink/debuglink_hwopt.c b/core/debuglink/debuglink_hwopt.c
+index c472bfb3..e5c08b2a 100644
+--- a/core/debuglink/debuglink_hwopt.c
++++ b/core/debuglink/debuglink_hwopt.c
+@@ -42,6 +42,10 @@ size_t debuglink_cmd_hwopt(const uint8_t *req, uint16_t len, uint8_t *out, size_
+ 			out[0] = DL_ST_BAD_ARG;
+ 			return 1;
+ 		}
++#if CONFIG_M17LINK_TX_GUARD
++		out[0] = DL_ST_REFUSED;	// DM32-M17-Link RX+TX builds: the hardware options are set on the radio only
++		return 1;
++#endif
+ 		if (radio_get_state() == RS_TX) {	// the state alone: no view copy on the host task's stack
+ 			out[0] = DL_ST_REFUSED;		// never change the hardware's description under a transmission
+ 			return 1;
+diff --git a/core/dmr/ipGateway.c b/core/dmr/ipGateway.c
+index fd796dba..434e21ba 100644
+--- a/core/dmr/ipGateway.c
++++ b/core/dmr/ipGateway.c
+@@ -14,6 +14,10 @@
+ #include <string.h>
+ #include "dmr/ipGateway.h"
+ #include "dmr/dmrData.h"
++#if CONFIG_M17LINK_TX_GUARD
++#include "hal_time.h"
++#include "radio/m17link_tx_guard.h"
++#endif
+ 
+ #define ETH_HEADER			14
+ #define ETHERTYPE_IPV4		0x0800
+@@ -702,6 +706,12 @@ void ipGatewayEthernetIn(const uint8_t *frame, int length)
+ 	{
+ 		return;
+ 	}
++#if CONFIG_M17LINK_TX_GUARD
++	if (!m17link_remote_tx_use(M17L_TXSRC_IPGW, hal_millis()))
++	{
++		return;// DM32-M17-Link: the host's packets go on the air only with the operator's Remote TX permission
++	}
++#endif
+ 	if ((ip[9] == IP_PROTO_UDP) && (dstPort == IPGW_RAW_PORT))
+ 	{
+ 		ipGatewayRawToAir(group, id, &l4[8], l4Length - 8);
+diff --git a/core/input/input.h b/core/input/input.h
+index d269ef39..34deb97f 100644
+--- a/core/input/input.h
++++ b/core/input/input.h
+@@ -90,5 +90,13 @@ uint32_t input_injected_keys(void);
+ input_source_t input_last_source(void);
+ // Count as key activity now without any key (wakes the backlight through input_idle_ms; no event)
+ void input_inject_wake(void);
++// DM32-M17-Link TX guard (radio/m17link_tx_guard.h) learns when the radio's own keys and the host last gave input. A
++// macro, so builds without the guard keep input_task.c's line numbers (configASSERT reports them)
++#if CONFIG_M17LINK_TX_GUARD
++void m17link_input_seen(bool host, uint32_t now_ms);
++#define INPUT_TX_GUARD_SEEN(host, now_ms) m17link_input_seen((host), (now_ms))
++#else
++#define INPUT_TX_GUARD_SEEN(host, now_ms) ((void)0)
++#endif
+ 
+ #endif
+diff --git a/core/input/input_task.c b/core/input/input_task.c
+index 018b3c62..abcedc58 100644
+--- a/core/input/input_task.c
++++ b/core/input/input_task.c
+@@ -149,9 +149,9 @@ static void input_task(void *arg)
+ 		raw_keys = keys;
+ 		enc_total += enc;
+ 		if ((keys != 0) || (enc != 0)) {
+-			last_source = INPUT_SRC_KEYS;
++			last_source = INPUT_SRC_KEYS; INPUT_TX_GUARD_SEEN(false, now);
+ 		} else if ((inj_keys != 0) || (ienc != 0)) {
+-			last_source = INPUT_SRC_HOST;
++			last_source = INPUT_SRC_HOST; INPUT_TX_GUARD_SEEN(true, now);
+ 		}
+ 		uint32_t tm = timing;
+ 		input_engine_set_timing(&engine, (uint16_t)(tm >> 16), (uint16_t)tm);
+@@ -305,6 +305,30 @@ bool input_bt_stats(hal_bt_stats_t *st)
+ 
+ // --- Injection ---
+ 
++#if CONFIG_M17LINK_TX_GUARD
++#include "radio/m17link_tx_guard.h"
++
++// An action that keys the transmitter, or may (a side or home key can be assigned to the emergency or a call)
++static bool tx_action(uint8_t a)
++{
++	return a == ACT_PTT || a == ACT_EMERGENCY || a == ACT_TONE_BURST || (a >= ACT_USER_1 && a <= ACT_USER_4) ||
++	       (a >= ACT_HOME_KEY_1 && a <= ACT_HOME_KEY_4);
++}
++
++// Injected keys that would transmit need the operator's Remote TX permission
++static bool tx_keys_refused(uint32_t mask, uint32_t now)
++{
++	for (uint8_t i = 0; i < engine.keymap_len; i++) {
++		const keymap_entry_t *m = &keymap_live[i];
++		if (m->bit < 32 && (mask & (1u << m->bit)) != 0 && (tx_action(m->short_action) || tx_action(m->long_action))) {
++			return !m17link_remote_tx_use(M17L_TXSRC_INJECT, now);
++		}
++	}
++	return false;
++}
++
++#endif
++
+ static const keymap_entry_t *key_for(uint8_t action, bool long_action)
+ {
+ 	for (uint8_t i = 0; i < engine.keymap_len; i++) {
+@@ -324,6 +348,11 @@ input_inject_t input_inject_keys(uint32_t mask, uint32_t hold_ms)
+ 	if (mask == 0) {
+ 		return INPUT_INJ_BAD;
+ 	}
++#if CONFIG_M17LINK_TX_GUARD
++	if (tx_keys_refused(mask, now)) {
++		return INPUT_INJ_BAD;
++	}
++#endif
+ 	if (hold_ms > INPUT_INJECT_MAX_MS) {
+ 		hold_ms = INPUT_INJECT_MAX_MS;
+ 	}
+@@ -358,6 +387,11 @@ static input_inject_t post_direct(uint8_t action, uint8_t gesture, int8_t value)
+ 	if (events == NULL) {
+ 		return INPUT_INJ_NO_KEY;
+ 	}
++#if CONFIG_M17LINK_TX_GUARD
++	if (tx_action(action) && !m17link_remote_tx_use(M17L_TXSRC_INJECT, now)) {
++		return INPUT_INJ_BAD;
++	}
++#endif
+ 	taskENTER_CRITICAL();
+ 	if (!input_inj_ready(&inj, now, INPUT_INJECT_GAP_MS)) {
+ 		r = INPUT_INJ_BUSY;
+@@ -370,6 +404,7 @@ static input_inject_t post_direct(uint8_t action, uint8_t gesture, int8_t value)
+ 	if (r == INPUT_INJ_OK) {
+ 		input_event_t ev = { .action = action, .gesture = gesture, .value = value };
+ 		last_source = INPUT_SRC_HOST;
++		INPUT_TX_GUARD_SEEN(true, now);
+ 		xQueueSend(events, &ev, 0);
+ 	}
+ 	return r;
+@@ -460,6 +495,11 @@ input_inject_t input_inject_ptt(bool down, uint32_t max_ms)
+ 	if (max_ms == 0 || max_ms > INPUT_INJECT_MAX_MS) {
+ 		max_ms = INPUT_INJECT_MAX_MS;
+ 	}
++#if CONFIG_M17LINK_TX_GUARD
++	if (down && !m17link_remote_tx_use(M17L_TXSRC_INJECT, hal_millis())) {
++		return INPUT_INJ_BAD;
++	}
++#endif
+ 	taskENTER_CRITICAL();
+ 	if (down) {
+ 		ptt_mask = 1u << m->bit;
+diff --git a/core/net/rigctld.c b/core/net/rigctld.c
+index dcb15764..ee20ca67 100644
+--- a/core/net/rigctld.c
++++ b/core/net/rigctld.c
+@@ -16,6 +16,9 @@
+ #include "radio/radio.h"
+ #include "dmr/ipGateway.h"
+ #include "debuglink/dl_fmt.h"
++#if CONFIG_M17LINK_TX_GUARD
++#include "radio/m17link_tx_guard.h"
++#endif
+ 
+ #define LINE_MAX		64
+ // The longest answer (dump_state: 134 bytes and up to 48 a band line) is built here. At most half the
+@@ -166,6 +169,11 @@ static int set_ptt(int c, const char *arg)
+ 		return -RIG_ERJCTED;	// transmit only from the computer the radio is plugged into
+ 	}
+ 	if (v != 0) {
++#if CONFIG_M17LINK_TX_GUARD
++		if (!m17link_remote_tx_use(M17L_TXSRC_RIGCTL, now)) {
++			return -RIG_ERJCTED;	// DM32-M17-Link: the operator has not allowed Remote TX on the radio
++		}
++#endif
+ 		if ((ptt_owner < 0) && (ptt_up_ms != 0) && ((now - ptt_up_ms) < PTT_GAP_MS)) {
+ 			return -RIG_ERJCTED;	// rate limit
+ 		}
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 15dd5b9d..179fe437 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -97,6 +97,7 @@ static void cw_cancel(radio_sm_t *sm);
+ #if CONFIG_BCAST_FM
+ #include "radio/radio_bcast.h"	// broadcast FM receive (docs/spec/airband-and-broadcast.md 4)
+ #endif
++#include "radio/m17link_tx_guard.h"	// DM32-M17-Link: host transmissions need the operator's permission
+ #include "radio/radio_bands.h"	// the listen bands, never DMR
+ #if CONFIG_APRS_AFSK
+ #include "aprs/afsk.h"			// AFSK_BAUD, the tones
+@@ -1743,7 +1744,8 @@ static bool tx_held(const radio_sm_t *sm)
+ #if CONFIG_THERMAL
+ 	hot = sm->thermal.level == THERM_HALT;	// for good, until a reset
+ #endif
+-	return CONFIG_M17LINK_RX_ONLY || sm->set.tx_inhibit || (board_hwopt_pending() != NULL) || (sm->batt.level == BATT_CRITICAL) || hot;
++	return CONFIG_M17LINK_RX_ONLY || sm->set.tx_inhibit || (board_hwopt_pending() != NULL) || (sm->batt.level == BATT_CRITICAL) || hot ||
++	       m17link_tx_menu_hold(false);	// DM32-M17-Link: a host drove the keys and has no permission
+ }
+ 
+ static bool key_tx(const radio_sm_t *sm, uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
+@@ -1766,6 +1768,11 @@ static uint8_t tx_check(const radio_sm_t *sm)
+ 	if (CONFIG_M17LINK_RX_ONLY || sm->set.tx_inhibit || (!trunk && !tx_limit_allows(ch->tx_hz))) {
+ 		return TXDENY_INHIBIT;		// the test TX limit denies PTT as the inhibit does
+ 	}
++#if CONFIG_M17LINK_TX_GUARD
++	if (m17link_tx_menu_hold(true)) {
++		return TXDENY_REFUSED;	// the last input came from a host without the operator's Remote TX permission
++	}
++#endif
+ #if CONFIG_AM_RX
+ 	if (sm->view.am || radio_am_tx_refused(ch->tx_hz)) {
+ 		return TXDENY_AM;	// the air band is receive only, whatever the codeplug says
+@@ -9021,8 +9028,21 @@ static void use_settings(radio_sm_t *sm, const radio_settings_t *s, uint32_t now
+ 		|| s->sig_dmr[SIG_EV_BEGIN] != sm->set.sig_dmr[SIG_EV_BEGIN]
+ #endif
+ 		;
++#endif
++#if CONFIG_M17LINK_TX_GUARD
++	// DM32-M17-Link: the TX inhibit is switched off only from the radio's own keys, never by a host (CPS, TFTP, the
++	// debug link, injected menu keys); switching it on also withdraws the Remote TX permission
++	bool keep_inhibit = sm->set.tx_inhibit && !s->tx_inhibit && !m17link_inhibit_clear_allowed(now_ms);
++	if (s->tx_inhibit) {
++		m17link_remote_tx_revoke();
++	}
+ #endif
+ 	sm->set = *s;
++#if CONFIG_M17LINK_TX_GUARD
++	if (keep_inhibit) {
++		sm->set.tx_inhibit = true;	// counted in m17link_inhibit_clear_allowed
++	}
++#endif
+ 	clamp_settings(&sm->set);
+ 	apply_tot(sm);
+ #if CONFIG_DMR_ROAMING
+@@ -9848,6 +9868,11 @@ static void vfo_step_size_request(radio_sm_t *sm, const radio_req_t *req, uint32
+ 
+ static void ptt_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+ {
++#if CONFIG_M17LINK_TX_GUARD
++	if (req->arg == 2 && !m17link_remote_tx_use(M17L_TXSRC_HOST_PTT, now_ms)) {
++		return;	// radio_req_ptt_host (USB / network audio): only with the operator's Remote TX permission
++	}
++#endif
+ #if CONFIG_SATELLITE_TLE && CONFIG_FM_TX_TONES
+ 	if (sm->satellite_arm_active) {
+ 		return;	// Keep the operator-requested arm burst at its full duration
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index ed9538a1..267a4aa4 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -5861,15 +5861,22 @@ static const ui_scr_def_t info_screen = {
+ // only "Yes, allow" on the question screen arms it, and a channel, zone, codeplug or callsign change, 30 s without
+ // the host, or Disarm drops it. An RX-only build never asks: the TNC refuses and the radio's TX gate stays shut.
+ 
+-enum { ML_ROW_ARM, ML_ROW_TNC };
++enum { ML_ROW_ARM, ML_ROW_TNC, ML_ROW_REMOTE };
+ static ui_m17link_t ml;
++#if CONFIG_M17LINK_TX_GUARD
++static uint8_t ml_rows[3], ml_n;
++#else
+ static uint8_t ml_rows[2], ml_n;
++#endif
+ 
+ static void ml_read(void)
+ {
+ 	ml_n = 0;
+ 	if (!ui_svc_m17link(&ml))
+ 		return;
++#if CONFIG_M17LINK_TX_GUARD
++	ml_rows[ml_n++] = ML_ROW_REMOTE;	// rig control, Web Control, the IP gateway, the debug link: one permission
++#endif
+ 	if (ml.personality == 0 && ml.tx_capable && (ml.armed || ml.pending))
+ 		ml_rows[ml_n++] = ML_ROW_ARM;
+ 	if (ml.aprs_built)
+@@ -5939,6 +5946,15 @@ static void ml_item(uint16_t i, ui_item_t *it)
+ {
+ 	if (i >= ml_n)
+ 		return;
++#if CONFIG_M17LINK_TX_GUARD
++	if (ml_rows[i] == ML_ROW_REMOTE) {
++		str_copy(it->label, sizeof it->label, TR(M17L_ROW_REMOTE, "Remote TX"));
++		str_copy(it->value, sizeof it->value, ml.remote_tx ? TR(M17L_VALUE_ON, "ON") : TR(M17L_VALUE_OFF, "Off"));
++		if (ml.remote_tx)
++			it->flags |= UI_ITEM_WARN;
++		return;
++	}
++#endif
+ 	if (ml_rows[i] == ML_ROW_ARM) {
+ 		str_copy(it->label, sizeof it->label, ml.armed ? TR(M17L_ROW_DISARM, "Disarm host TX") :
+ 			TR(M17L_ROW_ANSWER, "Answer the host"));
+@@ -5955,6 +5971,17 @@ static void ml_select(uint16_t i, bool hold)
+ 	(void)hold;
+ 	if (i >= ml_n)
+ 		return;
++#if CONFIG_M17LINK_TX_GUARD
++	if (ml_rows[i] == ML_ROW_REMOTE) {
++		if (ml.remote_tx) {
++			(void)ui_svc_m17link_remote(false);
++			ui_toast(TR(M17L_TOAST_REMOTE_OFF, "Remote TX off"));
++		} else {
++			ui_push(SCR_M17LINK_REMOTE, 0);
++		}
++		return;
++	}
++#endif
+ 	if (ml_rows[i] == ML_ROW_ARM) {
+ 		if (ml.armed) {
+ 			ui_svc_m17link_disarm();
+@@ -5991,6 +6018,9 @@ static void mla_select(uint16_t i, bool hold)
+ 	(void)hold;
+ 	ui_m17link_t s;
+ 	bool ok = ui_svc_m17link(&s) && s.tx_capable && s.personality == 0;
++#if CONFIG_M17LINK_TX_GUARD
++	ok = ok && ui_svc_m17link_local();	// an injected key answers No (the service call refuses it too)
++#endif
+ 	ui_svc_m17link_answer(i == 1 && ok);
+ 	ui_pop();
+ 	ui_toast(i == 1 && ok ? TR(M17L_TOAST_ARMED, "Host TX armed") : TR(M17L_TOAST_REFUSED, "Host TX refused"));
+@@ -6029,6 +6059,45 @@ static const ui_scr_def_t m17link_ask_screen = {
+ 	.count = mla_count, .item = mla_item, .select = mla_select, .key = mla_key, .body = mla_body,
+ };
+ 
++#if CONFIG_M17LINK_TX_GUARD
++// Remote TX: the operator's permission for the computer's transmissions (radio/m17link_tx_guard.h). No is first and the
++// focus; only the radio's own keys can say yes (an injected key is refused by the service call)
++static uint16_t mlr_count(void) { return 2; }
++
++static void mlr_item(uint16_t i, ui_item_t *it)
++{
++	str_copy(it->label, sizeof it->label, i == 0 ? TR(M17L_ASK_NO, "No") : TR(M17L_REMOTE_YES, "Yes, allow Remote TX"));
++	if (i == 1)
++		it->flags |= UI_ITEM_WARN;
++}
++
++static void mlr_select(uint16_t i, bool hold)
++{
++	(void)hold;
++	bool ok = i == 1 && ui_svc_m17link_remote(true);
++	ui_pop();
++	ui_toast(ok ? TR(M17L_TOAST_REMOTE_ON, "Remote TX allowed") :
++		i == 1 ? TR(M17L_TOAST_REMOTE_KEYS, "Use the radio's own keys") : TR(M17L_TOAST_REMOTE_NO, "Remote TX stays off"));
++}
++
++static const char *mlr_body(void)
++{
++	static char t[220];
++	sbuf_t b;
++	sb_init(&b, t, sizeof t);
++	sb_str(&b, TR(M17L_REMOTE_ASK, "Let the connected computer transmit (rig control, Web Control, IP gateway, debug link)?"));
++	sb_chr(&b, '\n');
++	sb_str(&b, TR(M17L_REMOTE_LAPSES, "Off after 10 min unused, with TX inhibit, or Off. Limits, TOT and BCL stay."));
++	return t;
++}
++
++static const ui_scr_def_t m17link_remote_screen = {
++	.name = "m17link-remote", .flags = SF_LIST, .prefix = TRN(M17L_REMOTE_TITLE, "Remote TX?"),
++	.hint = TRN(HINT_OK_CHOOSE_BACK_CANCELS, "OK choose  Back cancel"),
++	.count = mlr_count, .item = mlr_item, .select = mlr_select, .body = mlr_body,
++};
++#endif
++
+ // Every UI tick: a new request from the host opens the question once; a request that goes away (the host gave up or
+ // went quiet) closes it unanswered
+ void ui_m17link_tick(void)
+@@ -9941,6 +10010,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ 	[SCR_PICKER] = &picker_screen, [SCR_INFO] = &info_screen, [SCR_CONFIRM] = &confirm_screen,
+ #if CONFIG_M17LINK_KISS
+ 	[SCR_M17LINK] = &m17link_screen, [SCR_M17LINK_ASK] = &m17link_ask_screen,
++#if CONFIG_M17LINK_TX_GUARD
++	[SCR_M17LINK_REMOTE] = &m17link_remote_screen,
++#endif
+ #endif
+ #if CONFIG_DMR_TRUNK
+ 	[SCR_INCOMING_CALL] = &incoming_call_screen,
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index e875b994..f04b97ec 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -59,6 +59,9 @@ typedef enum {
+ #if CONFIG_M17LINK_KISS
+ 	SCR_M17LINK,			// Tools > M17 host link: the link's state, host TX, which KISS TNC (DM32-M17-Link)
+ 	SCR_M17LINK_ASK,		// the host asks to transmit: only an OK here arms host TX (defaults to No)
++#if CONFIG_M17LINK_TX_GUARD
++	SCR_M17LINK_REMOTE,		// Remote TX: allow the connected computer to transmit (defaults to No)
++#endif
+ #endif
+ 	SCR_OVERHEAT,			// halted for heat: "Overheating, powering off" until the power goes (CONFIG_THERMAL)
+ 	SCR_COUNT
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index 3d06ec34..61c729e8 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -598,12 +598,19 @@ typedef struct {
+ 	uint32_t rx_frames, rx_packets, drops, tx_sent, tx_refused;
+ 	uint32_t tx_streams, tx_stream_frames;	// host data / voice+data streams keyed, and their frames
+ 	uint8_t port_mode;		// what the shared serial port carries now: UI_M17L_PORT_*
++#if CONFIG_M17LINK_TX_GUARD
++	bool remote_tx;			// the operator's Remote TX permission is on (radio/m17link_tx_guard.h)
++#endif
+ } ui_m17link_t;
+ enum { UI_M17L_PORT_IDLE, UI_M17L_PORT_KISS, UI_M17L_PORT_PPP, UI_M17L_PORT_CPS, UI_M17L_PORT_HOTSPOT };
+ bool ui_svc_m17link(ui_m17link_t *out);		// false: no M17 host link in this build
+ void ui_svc_m17link_answer(bool allow);
+ void ui_svc_m17link_disarm(void);
+ bool ui_svc_m17link_select(uint8_t personality);	// false: not in this build
++#if CONFIG_M17LINK_TX_GUARD
++bool ui_svc_m17link_remote(bool on);	// on: false when refused (the last input did not come from the radio's own keys)
++bool ui_svc_m17link_local(void);	// the last input came from the radio's own keys (not injected by a host)
++#endif
+ #endif
+ 
+ #endif
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 9835e3e2..8e4f3732 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1155,7 +1155,7 @@ uiFlowTestSatellite: uiFlowTest.c $(UIDEPS)
+ # off by default: make -B uiSim UI_LANG=fr (docs/dev/translating.md). The CJK face compiles to nothing without Chinese
+ UI_LANG_FLAG := $(if $(UI_LANG),-DCONFIG_LANG_$(shell echo '$(UI_LANG)' | tr a-z A-Z)=1)
+ uiSim: uiSim.c $(UIDEPS) $(CJK)
+-	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 -DCONFIG_M17LINK_KISS=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
++	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 -DCONFIG_M17LINK_KISS=1 -DCONFIG_M17LINK_TX_GUARD=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
+ 
+ # The beep reel (tools/beep_reel.py). BEEP_DIR picks the beep.c and beep.h to build with, so CI can build the base
+ # commit's beeps for a before and after comparison. We copy that beep.h into out/beep/radio/ and put out/beep first on
+@@ -1208,10 +1208,15 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault
+ 	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:ask down ok expect:m17l_armed=1 expect:m17l_allows=1" > /dev/null
+ 	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:ask back expect:m17l_armed=0 expect:m17l_answers=1" > /dev/null
+ 	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:rxonly m17host:ask expect:screen=home expect:m17l_answers=1 expect:m17l_allows=0" > /dev/null
+-	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:armed ok 6 0 ok expect:m17l_armed=0" > /dev/null
+-	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:aprs ok 6 0 ok expect:m17l_tnc=1" > /dev/null
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:armed ok 6 0 down ok expect:m17l_armed=0" > /dev/null
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:aprs ok 6 0 down ok expect:m17l_tnc=1" > /dev/null
+ 	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "ok 6 0 ok expect:m17l_tnc=0" > /dev/null
+ 	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:ask m17host:off expect:screen=home expect:m17l_answers=0" > /dev/null
++	# DM32-M17-Link RX+TX (overlay 0004): Remote TX defaults to No, the radio's own keys allow it, host keys can't
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "ok 6 0 ok expect:screen=m17link-remote ok expect:m17l_remote=0" > /dev/null
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "ok 6 0 ok down ok expect:m17l_remote=1 ok expect:m17l_remote=0" > /dev/null
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:hostkeys ok 6 0 ok down ok expect:m17l_remote=0" > /dev/null
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:hostkeys m17host:ask down ok expect:m17l_armed=0 expect:m17l_allows=0" > /dev/null
+ 	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:host ok 6 0 expect:screen=m17link expect:shows=KISS expect:hides=Streams" > /dev/null
+ 	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:stream ok 6 0 expect:shows=Streams expect:shows=250" > /dev/null
+ 	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:ppp ok 6 0 expect:shows=PPP expect:shows=none" > /dev/null
+@@ -1653,6 +1658,17 @@ run-debuglinkChipRegRxOnly: debuglinkChipRegRxOnlyTest
+ 	./debuglinkChipRegRxOnlyTest
+ .PHONY: run-debuglinkChipRegRxOnly
+ 
++# DM32-M17-Link RX+TX profiles: the operator's Remote TX permission, the radio core's hold after host keys, the TX
++# inhibit only the radio's own keys switch off (core/radio/m17link_tx_guard.c, overlay 0004)
++TESTS   += m17linkTxGuardTest
++m17linkTxGuardTest: m17linkTxGuardTest.c $(CORE)/radio/m17link_tx_guard.c $(CORE)/radio/m17link_tx_guard.h
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -DCONFIG_M17LINK_TX_GUARD=1 -o $@ m17linkTxGuardTest.c $(CORE)/radio/m17link_tx_guard.c
++
++run: run-m17linkTxGuard
++run-m17linkTxGuard: m17linkTxGuardTest
++	./m17linkTxGuardTest
++.PHONY: run-m17linkTxGuard
++
+ # DL_CMD_DMR_DATA's IP operations (core/debuglink/debuglink_dmr_data.c): the settings' gateway ID and IP_SEND's parsing
+ DLDATA  := debuglinkDmrDataTest.c $(CORE)/debuglink/debuglink_dmr_data.c $(CORE)/codeplug/codeplug_keys.c $(CORE)/debuglink/dl_fmt.c $(DATA)
+ TESTS   += debuglinkDmrDataTest
+diff --git a/tests/host/m17linkTxGuardTest.c b/tests/host/m17linkTxGuardTest.c
+new file mode 100644
+index 00000000..c1573e84
+--- /dev/null
++++ b/tests/host/m17linkTxGuardTest.c
+@@ -0,0 +1,109 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The DM32-M17-Link Authors
++// DM32-M17-Link TX guard (core/radio/m17link_tx_guard.c): the operator's Remote TX permission, its lapse, the radio
++// core's hold after host-injected keys, and the TX inhibit that only the radio's own keys switch off
++#include <stdio.h>
++#include <stdlib.h>
++
++#include "radio/m17link_tx_guard.h"
++#include "input/input.h"
++
++static int fails, checks;
++#define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); } } while (0)
++
++// The input task and clock as the guard sees them
++static uint32_t now;
++static input_source_t source = INPUT_SRC_KEYS;
++static uint32_t injected;
++uint32_t hal_millis(void) { return now; }
++input_source_t input_last_source(void) { return source; }
++uint32_t input_injected_keys(void) { return injected; }
++
++static void local_key(void) { source = INPUT_SRC_KEYS; m17link_input_seen(false, now); }
++static void host_key(void) { source = INPUT_SRC_HOST; m17link_input_seen(true, now); }
++
++int main(void)
++{
++	m17l_tx_guard_stats_t s;
++
++	now = 1000;
++	// Off at power-up: every host source is refused and counted
++	for (int i = 0; i < M17L_TXSRC_COUNT; i++)
++		CHECK(!m17link_remote_tx_use((m17l_txsrc_t)i, now));
++	m17link_tx_guard_stats(&s, now);
++	CHECK(!s.allowed && s.refused[M17L_TXSRC_RIGCTL] == 1 && s.used[M17L_TXSRC_IPGW] == 0);
++
++	// A host cannot grant itself: an injected key, or one still held, is refused
++	host_key();
++	CHECK(!m17link_remote_tx_grant(now));
++	local_key();
++	injected = 1u << 3;
++	CHECK(!m17link_remote_tx_grant(now));
++	injected = 0;
++	m17link_tx_guard_stats(&s, now);
++	CHECK(s.refused_grants == 2 && !s.allowed);
++
++	// The radio's own keys grant it; each allowed use keeps it alive
++	local_key();
++	CHECK(m17link_remote_tx_grant(now));
++	CHECK(m17link_remote_tx_use(M17L_TXSRC_RIGCTL, now));
++	now += M17LINK_REMOTE_TX_IDLE_MS - 1;
++	CHECK(m17link_remote_tx_use(M17L_TXSRC_IPGW, now));	// refreshed
++	now += M17LINK_REMOTE_TX_IDLE_MS - 1;
++	CHECK(m17link_remote_tx_allowed(now));
++	now += 1;
++	CHECK(!m17link_remote_tx_allowed(now));		// lapsed after the idle time
++	CHECK(!m17link_remote_tx_use(M17L_TXSRC_INJECT, now));
++	m17link_tx_guard_stats(&s, now);
++	CHECK(s.expiries == 1 && s.grants == 1);
++
++	// Revoke (Off, TX inhibit on)
++	local_key();
++	CHECK(m17link_remote_tx_grant(now));
++	m17link_remote_tx_revoke();
++	CHECK(!m17link_remote_tx_allowed(now));
++
++	// The radio core's hold: after a host key, while the permission is off, for M17LINK_INJECT_HOLD_MS
++	now += 100000;
++	host_key();
++	CHECK(m17link_tx_injected_hold(now));
++	CHECK(m17link_tx_menu_hold(true));
++	now += M17LINK_INJECT_HOLD_MS - 1;
++	CHECK(m17link_tx_injected_hold(now));
++	now += 1;
++	CHECK(!m17link_tx_injected_hold(now));		// the hold ends
++	host_key();
++	local_key();					// the operator pressed a key since: their own transmission
++	CHECK(!m17link_tx_injected_hold(now));
++	host_key();
++	CHECK(m17link_remote_tx_grant(now) == false);
++	source = INPUT_SRC_KEYS;
++	CHECK(m17link_remote_tx_grant(now));
++	host_key();
++	CHECK(!m17link_tx_injected_hold(now));		// with the permission, host keys may lead to a transmission
++	m17link_remote_tx_revoke();
++	m17link_tx_guard_stats(&s, now);
++	CHECK(s.refused[M17L_TXSRC_MENU] == 2);		// one from the power-up loop, one from the hold
++
++	// The TX inhibit: switched off only from the radio's own keys, pressed in the last 5 s
++	local_key();
++	CHECK(m17link_inhibit_clear_allowed(now));
++	CHECK(m17link_inhibit_clear_allowed(now + 4999));
++	CHECK(!m17link_inhibit_clear_allowed(now + 5000));	// a CPS or TFTP write long after the last key
++	host_key();
++	CHECK(!m17link_inhibit_clear_allowed(now));		// injected menu keys
++	m17link_tx_guard_stats(&s, now);
++	CHECK(s.inhibit_kept == 2);
++
++	// The M17 host TX ask: local input only
++	local_key();
++	CHECK(m17link_local_input());
++	injected = 1;
++	CHECK(!m17link_local_input());
++	injected = 0;
++	host_key();
++	CHECK(!m17link_local_input());
++
++	printf("m17linkTxGuardTest: %d checks, %d failed\n", checks, fails);
++	return fails ? EXIT_FAILURE : EXIT_SUCCESS;
++}
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index e3bb5384..064eec42 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -546,7 +546,7 @@ void hostlink_hotspot_exit(void) { hotspot_on = false; }
+ static bool usb_net;	// the USB personality (Tools > USB network)
+ #if CONFIG_M17LINK_KISS
+ // The M17 host link as the UI sees it (core/m17link in the radio): answers and disarms are counted for expect:
+-static struct { ui_m17link_t s; unsigned answers, allows; } ml_sim;
++static struct { ui_m17link_t s; unsigned answers, allows; bool host_keys; } ml_sim;
+ static void ml_sim_reset(void)
+ {
+ 	memset(&ml_sim, 0, sizeof ml_sim);
+@@ -555,6 +555,9 @@ static void ml_sim_reset(void)
+ bool ui_svc_m17link(ui_m17link_t *out) { *out = ml_sim.s; return true; }
+ void ui_svc_m17link_answer(bool allow)
+ {
++#if CONFIG_M17LINK_TX_GUARD
++	allow = allow && !ml_sim.host_keys;
++#endif
+ 	ml_sim.answers++;
+ 	ml_sim.allows += allow;
+ 	if (ml_sim.s.pending)
+@@ -562,6 +565,17 @@ void ui_svc_m17link_answer(bool allow)
+ 	ml_sim.s.pending = false;
+ }
+ void ui_svc_m17link_disarm(void) { ml_sim.s.armed = false; }
++#if CONFIG_M17LINK_TX_GUARD
++// As m17link_remote_tx_grant: refused when the keys came from a host (script "m17host:hostkeys")
++bool ui_svc_m17link_local(void) { return !ml_sim.host_keys; }
++bool ui_svc_m17link_remote(bool on)
++{
++	if (on && ml_sim.host_keys)
++		return false;
++	ml_sim.s.remote_tx = on;
++	return true;
++}
++#endif
+ bool ui_svc_m17link_select(uint8_t personality)
+ {
+ 	if (personality > 1 || (personality == 1 && !ml_sim.s.aprs_built))
+@@ -3750,6 +3764,9 @@ static bool check(const char *kv, char *err, size_t len)
+ 	else if (strcmp(key, "m17l_answers") == 0) snprintf(got, sizeof got, "%u", ml_sim.answers);
+ 	else if (strcmp(key, "m17l_allows") == 0) snprintf(got, sizeof got, "%u", ml_sim.allows);
+ 	else if (strcmp(key, "m17l_tnc") == 0) snprintf(got, sizeof got, "%u", ml_sim.s.personality);
++#if CONFIG_M17LINK_TX_GUARD
++	else if (strcmp(key, "m17l_remote") == 0) snprintf(got, sizeof got, "%u", ml_sim.s.remote_tx);
++#endif
+ #endif
+ 	else if (strcmp(key, "aprs_sent") == 0) snprintf(got, sizeof got, "%u", (unsigned)aprs_sim.sent);
+ 	else if (strcmp(key, "zs_sends") == 0) snprintf(got, sizeof got, "%u", zs_sim.sends);
+@@ -4649,6 +4666,8 @@ static bool run_token(char *t, char *err, size_t len)
+ 			m->tx_capable = false;
+ 		} else if (strcmp(arg, "aprs") == 0) {
+ 			m->aprs_built = true;
++		} else if (strcmp(arg, "hostkeys") == 0) {
++			ml_sim.host_keys = true;	// the following keys count as injected by a host
+ 		} else if (strcmp(arg, "off") == 0) {
+ 			m->session = m->pending = m->armed = false;
+ 		} else {

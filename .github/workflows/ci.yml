@@ -155,7 +155,10 @@ jobs:
           if ($out -notmatch "packets ok=1") { throw "packet not decoded" }
 
   firmware:
-    # Builds the RX-only images from the pinned RadioFoundry tree. Never flashes anything.
+    # Builds the firmware images from the pinned RadioFoundry tree. Never flashes anything.
+    # The RX+TX profiles (m17link-daily, m17link-experimental) link c2fx, whose Codec 2 table licence is unresolved:
+    # they are built and checked here, but no binary of theirs is uploaded (a public artifact is distribution).
+    # The operator builds them locally (docs/release/RXTX_OPERATOR_TEST_PLAN.md).
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -166,7 +169,15 @@ jobs:
         run: firmware/scripts/fetch_radiofoundry.sh && firmware/scripts/fetch_toolchain.sh
       - name: Build the RX-only profiles (images only; nothing is flashed)
         run: set -o pipefail; firmware/scripts/build_profiles.sh daily-rx-only-novoice daily-rx-only | tee build-checks.txt
-      - name: RadioFoundry host tests with the overlay
+      - name: Build and check the RX+TX profiles (TX guard proofs; images are not uploaded)
+        run: |
+          set -o pipefail
+          firmware/scripts/build_profiles.sh m17link-daily m17link-experimental | tee build-checks-rxtx.txt
+          for p in m17link-daily m17link-experimental; do
+            python tools/preflight/m17link_preflight.py --rxtx --release-only --firmware firmware/_work/pr/build/m17link-$p --json pf-$p.json
+            python tools/preflight/check_fw_report.py pf-$p.json
+          done
+      - name: RadioFoundry host tests with the overlays
         run: make -C firmware/_work/pr/tests/host -j"$(nproc)"
       - name: Offline preflight on the released image (RX-only proofs from the image, flags and map)
         run: |

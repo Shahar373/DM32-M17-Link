@@ -26,6 +26,12 @@ vars() {
 	# Daily: every network service kept (DMR IP gateway, PPP, TCP/IP, HTTP, web control, SNMP, TFTP, mDNS, rig control,
 	# CPS, debug link); the operator-approved removals off (firmware/profiles.md); M17 KISS host data path on
 	daily)         echo "$DAILY CONFIG_M17LINK_KISS=y" ;;
+	# RX+TX release profiles (firmware/profiles.md). Both keep normal local PTT and every TX protection; the TX guard
+	# (overlay 0004) adds one local "Remote TX" permission that every host-originated TX path needs, keeps host input
+	# from clearing TX inhibit, and refuses debug-link register/memory/pin/hwopt writes. No RAM-stub entry.
+	m17link-daily) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n" ;;
+	# Experimental: Daily plus the research features (DMR trunking kept, experimental codec work lands here first)
+	m17link-experimental) echo "$(echo "$DAILY" | sed 's/CONFIG_DMR_TRUNK=n/CONFIG_DMR_TRUNK=y/') CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n" ;;
 	daily-rx-only) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_RX_ONLY=y CONFIG_STUB_ENTRY=n" ;;
 	# RX-only profiles also drop the debug link's jump to a RAM stub (CONFIG_STUB_ENTRY): host code loaded there could
 	# drive any pin. Installs use the boot ROM route, which does not need it (DM32-Trunking research/16, 09)
@@ -38,7 +44,7 @@ vars() {
 	*) echo "unknown profile $1" >&2; exit 2 ;;
 	esac
 }
-[ $# -gt 0 ] || set -- baseline lab-rx-only m17-voice m17-voice-packet m17-full-exp daily-no-kiss daily daily-rx-only daily-aprs \
+[ $# -gt 0 ] || set -- m17link-daily m17link-experimental baseline lab-rx-only m17-voice m17-voice-packet m17-full-exp daily-no-kiss daily daily-rx-only daily-aprs \
 	daily-rx-only-novoice
 # DM32-M17-Link's own sources (TNC, port layer, KISS codec, RadioFoundry bindings) into core/m17link
 "$HERE/scripts/sync_tree.sh" "$SRC"
@@ -81,6 +87,18 @@ for p in "$@"; do
 		echo "$p: no RAM-stub entry (debug-link jump to RAM code) in the image: OK"
 		if "${TC}csky-elf-nm" "$elf" | grep -q " radio_req_m17_packet_send$"; then
 			echo "$p: host packet TX path present in an RX-only image: DO NOT USE THIS IMAGE" >&2; exit 1; fi ;;
+	esac
+	case "$v" in *CONFIG_M17LINK_TX_GUARD=y*)
+		# an RX+TX image: the board can key, and every host TX path must go through the guard
+		sz=$("${TC}csky-elf-nm" -S "$elf" | awk '$3 == "t" && $4 == "tx" { print $2 }')
+		[ "$sz" != "00000004" ] || { echo "$p: board tx() is the RX-only stub in an RX+TX profile" >&2; exit 1; }
+		for s in m17link_remote_tx_use m17link_remote_tx_grant m17link_tx_menu_hold m17link_inhibit_clear_allowed \
+			m17link_tx_injected_hold; do
+			"${TC}csky-elf-nm" "$elf" | grep -q " $s$" || { echo "$p: TX guard $s not linked: DO NOT USE THIS IMAGE" >&2; exit 1; }
+		done
+		if "${TC}csky-elf-nm" "$elf" | grep -q " stub_entry_request$"; then
+			echo "$p: RAM-stub entry linked into an RX+TX image: DO NOT USE THIS IMAGE" >&2; exit 1; fi
+		echo "$p: RX+TX image, TX guard linked, no RAM-stub entry: OK" ;;
 	esac
 	case "$v" in *CONFIG_M17LINK_KISS=y*)
 		# the M17 KISS TNC must be linked into the image, not just compiled

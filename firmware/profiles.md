@@ -1,7 +1,41 @@
 # DM32 firmware build profiles
 
+## Primary profiles: RX+TX (Phase 5B)
+
+The release line is RX+TX from the first release. Two user-facing profiles, both with every protection kept and the TX
+guard of overlay 0004 ([TX_AUTHORIZATION.md](../docs/architecture/TX_AUTHORIZATION.md)):
+
+| Profile | Make variables (besides `BOARD=dm32`) | Flash | RAM | Purpose |
+|---|---|---|---|---|
+| **m17link-daily** ("M17Link-Daily") | Daily set `CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n` | 594,432 B (65.97 %) | 173,256 B (81.93 %) | Normal operation. RX+TX: FM and DMR Tier II simplex and repeaters, DMR SMS, DMR IP Gateway, M17 voice 3200 (on the radio), M17 packets, M17 KISS host link (packets, data streams, host-encoded 1600 voice+data). Airband AM and broadcast FM stay RX-only. All network services |
+| **m17link-experimental** ("M17Link-Experimental") | as m17link-daily, plus `CONFIG_DMR_TRUNK=y` | 635,956 B (70.57 %) | 179,064 B (84.68 %) | Daily plus the development features: DMR trunking, and the place where native Codec 2 1600 encode and decode, diagnostics and other experiments land first |
+
+Both are **BUILD_VERIFIED** (2026-12-12, sizes above; the build checks below pass) and **HARDWARE_UNVERIFIED**.
+Both link c2fx, whose Codec 2 tables' licence is unresolved ([LICENSES.md](../docs/LICENSES.md)). So no binary of
+either is published: CI builds and checks them, and the operator builds them locally
+([RXTX_OPERATOR_TEST_PLAN.md](../docs/release/RXTX_OPERATOR_TEST_PLAN.md)).
+
+- **Runtime TX inhibit**: RadioFoundry's persisted TX inhibit (Settings) works in both. The guard makes it one-way for
+  the host: a host can never switch it off, and switching it on drops the Remote TX permission.
+- **Checks made by `build_profiles.sh` on each RX+TX image:**
+  - the board's `tx()` is the real one;
+  - `m17link_remote_tx_use`, `_grant`, `m17link_tx_menu_hold`, `m17link_inhibit_clear_allowed` and
+    `m17link_tx_injected_hold` are linked;
+  - `stub_entry_request` is absent;
+  - the KISS TNC is linked.
+
+  `m17link_preflight.py --rxtx` repeats these from the linker map and flags.
+- **Overlay 0004 leaves the other profiles byte-identical.** Built at one commit time, `daily-rx-only-novoice` and
+  `daily` give the same SHA-256 with and without it. The guard's input hook is a macro, so `input_task.c`'s line
+  numbers, which `configASSERT` reports, do not move.
+
+## Historical and reference profiles
+
+The profiles below are kept, with their tests, for reproducibility (Alpha 0.1 and 0.2 were built from
+`daily-rx-only-novoice`). They are no longer the primary deployment path.
+
 Base: RadioFoundry PR 1593 head `56417e3e` (pskillen `feat/m17`) with `overlays/0001-dm32-lab-rx-only.patch` and
-`overlays/0002-m17link-kiss-host-data-path.patch`, plus this repository's own sources copied in by
+`overlays/0002-m17link-kiss-host-data-path.patch` (and 0003, 0004 since Phases 4 and 5B), plus this repository's own sources copied in by
 `firmware/scripts/sync_tree.sh` (`core/m17link/`).
 Toolchain: csky-elf-gcc 14.2.0 from RadioFoundry's `rfoundry-csky-gcc14:20261011b` image (layer sha256
 `1375ddea…c6b0`). Board: `dm32`. Built on 2026-12-12 with `firmware/scripts/build_profiles.sh`.

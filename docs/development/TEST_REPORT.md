@@ -117,6 +117,16 @@ lost), so such a message only failed after its retries. It now resends in full
 | ctest (5), pytest integration/sdk/tools/simulation (185) | all pass |
 | Windows package on a GitHub `windows-2022` runner | see the CI run; `evidence/selftest_report.json` in the release |
 
+## Phase 5B results: RX+TX profiles (host and build; not hardware)
+
+| Test | Result |
+|---|---|
+| RadioFoundry host suite with overlays 0001–0004 (`make -C tests/host run`) | rc 0, including `m17linkTxGuardTest` (36 checks, 0 failed) and `run-ui` with the guard on (11,975 screens, 0 problems; four new Remote TX scripts) |
+| `build_profiles.sh m17link-daily m17link-experimental` | both build; real `tx()`, guard linked, no RAM stub, KISS linked |
+| `make stack-check`, m17link-daily and m17link-experimental | every task fits; least free idle task 120 B (as upstream) |
+| Overlay 0004 against the other profiles | `daily-rx-only-novoice` and `daily` byte-identical with and without it (same commit time) |
+| Preflight `--rxtx` (`tests/tools`, 26 tests in all) | correct RX+TX image passes; guard off, stub entry on, RX-only flags, stub `tx`, missing guard symbol and RAM stub each FAIL; c2fx gives the local-build licence WARN |
+
 ## Not tested (needs hardware or the operator)
 - anything on the DM-32UV
 - RSP1B or PLUTO captures

@@ -95,14 +95,18 @@ firmware builds: [docs/development/BUILD_GUIDE.md](docs/development/BUILD_GUIDE.
 
 ## Safety rules (summary)
 
-1. The firmware defaults to a non-transmitting state. The first hardware profile, `lab-rx-only`, cannot key the
-   transmitter.
+1. The primary profiles `m17link-daily` and `m17link-experimental` are RX+TX. Local PTT works as normal on supported,
+   authorized channels. Every protection is kept: band limits, power limits, busy-channel lockout, time-out,
+   watchdog and runtime TX inhibit. Every host-originated transmission needs the local Remote TX permission
+   ([TX_AUTHORIZATION.md](docs/architecture/TX_AUTHORIZATION.md)). The historical RX-only profiles
+   (`daily-rx-only-novoice`, `lab-rx-only`) cannot key the transmitter. Hardware validation starts receive-only
+   ([RXTX_OPERATOR_TEST_PLAN.md](docs/release/RXTX_OPERATOR_TEST_PLAN.md)).
 2. No flashing, programming mode, radio-setting change or RF transmission without an explicit operator approval gate
    ([BUILD_GUIDE §5](docs/development/BUILD_GUIDE.md#5-hardware-gate)).
 3. Airband (108–136 MHz) and broadcast FM (65–108 MHz) are receive-only everywhere: firmware, UI, CPS and SDK.
 4. Host-initiated TX:
    - is disarmed at power-up
-   - needs a local confirmation on the radio
+   - needs a local confirmation on the radio (only the radio's own keys can give it)
    - must use the radio's own callsign as the source
    - is never encrypted
    - is bounded by watchdogs and a maximum duration

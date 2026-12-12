@@ -18,6 +18,9 @@
 #include "hal_time.h"
 #include "radio/radio.h"
 #include "radio/radio_m17.h"
+#if CONFIG_M17LINK_TX_GUARD
+#include "radio/m17link_tx_guard.h"
+#endif
 #include "m17/m17.h"
 #include "ui/ui_svc.h"
 #if CONFIG_NET_PPP
@@ -310,6 +313,18 @@ void m17link_view(dl_text_t *t)
 		"m17link.host_dropped_frames=%lu\n", (unsigned long)s.tx_submitted, (unsigned long)s.tx_refused,
 		(unsigned long)s.tx_streams, (unsigned long)s.tx_stream_frames, (unsigned long)s.tx_stream_aborts,
 		(unsigned long)s.stream_underruns, (unsigned long)s.host_dropped_frames);
+#if CONFIG_M17LINK_TX_GUARD
+	// The operator's Remote TX permission and what it let through or refused, by source (radio/m17link_tx_guard.h)
+	m17l_tx_guard_stats_t g;
+	static const char *const src[M17L_TXSRC_COUNT] = { "inject", "rigctl", "ipgw", "dl_data", "host_ptt", "menu" };
+	m17link_tx_guard_stats(&g, hal_millis());
+	dl_text(t, "m17link.tx_guard=1\nm17link.remote_tx=%u\nm17link.remote_grants=%lu\nm17link.remote_refused_grants=%lu\n"
+		"m17link.remote_revokes=%lu\nm17link.remote_expiries=%lu\nm17link.inhibit_kept=%lu\n", g.allowed ? 1u : 0u,
+		(unsigned long)g.grants, (unsigned long)g.refused_grants, (unsigned long)g.revokes, (unsigned long)g.expiries,
+		(unsigned long)g.inhibit_kept);
+	for (unsigned i = 0; i < M17L_TXSRC_COUNT; i++)
+		dl_text(t, "m17link.remote_%s=%lu/%lu\n", src[i], (unsigned long)g.used[i], (unsigned long)g.refused[i]);
+#endif
 }
 
 void m17link_host_confirm(bool allow)
@@ -363,6 +378,9 @@ bool ui_svc_m17link(ui_m17link_t *out)
 	out->tx_refused = s.tx_refused;
 	out->tx_streams = s.tx_streams;
 	out->tx_stream_frames = s.tx_stream_frames;
+#if CONFIG_M17LINK_TX_GUARD
+	out->remote_tx = m17link_remote_tx_allowed(hal_millis());
+#endif
 	// what the shared serial port carries now (one protocol at a time: core/hostlink/hostlink.c decides)
 	switch (hostlink_mode()) {
 	case HOSTLINK_TNC: out->port_mode = UI_M17L_PORT_KISS; break;
@@ -377,7 +395,21 @@ bool ui_svc_m17link(ui_m17link_t *out)
 	return true;
 }
 
+#if CONFIG_M17LINK_TX_GUARD
+// Only the radio's own keys arm host TX: a key injected over the debug link or Web Control answers No
+void ui_svc_m17link_answer(bool allow) { m17link_host_confirm(allow && m17link_local_input()); }
+bool ui_svc_m17link_local(void) { return m17link_local_input(); }
+bool ui_svc_m17link_remote(bool on)
+{
+	if (!on) {
+		m17link_remote_tx_revoke();
+		return true;
+	}
+	return m17link_remote_tx_grant(hal_millis());
+}
+#else
 void ui_svc_m17link_answer(bool allow) { m17link_host_confirm(allow); }
+#endif
 void ui_svc_m17link_disarm(void) { m17link_host_disarm(); }
 bool ui_svc_m17link_select(uint8_t p) { return m17link_host_select((m17link_personality_t)p); }
 

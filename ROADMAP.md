@@ -3,6 +3,23 @@
 Ordered by dependency. Items marked **(operator)** need a human at the bench and the hardware gate in
 [BUILD_GUIDE §5](docs/development/BUILD_GUIDE.md#5-hardware-gate).
 
+## Phase 5B: RX+TX from the first release (in progress, no hardware)
+- **Done:**
+  - profiles `m17link-daily` and `m17link-experimental` (RX+TX, all networking, every protection);
+  - TX guard (overlay 0004): one local Remote TX permission for every host-originated TX path, host can never clear TX
+    inhibit, no debug-link register writes, no RAM stub;
+  - preflight `--rxtx`; CI builds and checks both without publishing binaries;
+  - RX-then-TX operator plan with a dummy load ([RXTX_OPERATOR_TEST_PLAN.md](docs/release/RXTX_OPERATOR_TEST_PLAN.md)).
+- **Next:**
+  - native Codec 2 1600 decode and encode in `m17link-experimental` (P5A prototype; c2fx 3200 stays for 3200);
+  - CPU profiling and optimisation of the decoder (target 25–30 ms worst case per 40 ms frame, to be confirmed on the
+    radio);
+  - encoder pitch-tracker tests and fixes;
+  - runtime diagnostics (decode time, audio queue, deadlines, stack and heap);
+  - licence path (formula quantisers with provenance, or LGPL-compliant distribution).
+- **Hardware (operator):** R0–R4 receive-only on `m17link-daily`, then the separately approved T steps into a dummy
+  load; C1–C6 on `m17link-experimental`.
+
 ## Done in Phase 2 (no hardware)
 - M17 KISS TNC integrated into RadioFoundry PR 1593 (overlay 0002), `daily*` profiles with ≥ 10 % flash and RAM
   headroom and the full networking stack kept ([RESOURCE_REPORT.md](firmware/RESOURCE_REPORT.md)).

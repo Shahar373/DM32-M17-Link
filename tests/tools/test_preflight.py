@@ -151,3 +151,48 @@ def test_readback(tmp_path):
     rb.write_bytes(bytes(pm))
     _, r = run(tmp_path, "--backup", str(b), "--merged", str(merged), "--readback", str(rb))
     assert statuses(r, "readback").count("FAIL") == 2
+
+
+# ---- RX+TX profiles (--rxtx): the TX guard replaces the RX-only proofs ----
+FLAGS_RXTX = " ".join(["-DCONFIG_%s=1" % k for k in pf.MUST_BE_ON] +
+                      ["-DCONFIG_%s=%s" % kv for kv in pf.RXTX.items()]) + ' -DRFOUNDRY_BOARD_ID=\\"dm32\\"'
+MAP_RXTX = ("Linker script and memory map\n .text.tx       0x03061158      0x29c build/x/boards/dm32/radio_dm32.o\n"
+            " .text.hostlink_mode 0x03000000 0x10 h.o\n"
+            + "".join(" .text.%s 0x03001000 0x20 core/radio/m17link_tx_guard.o\n" % f for f in pf.RXTX_GUARD_FUNCS))
+IMAGE_RXTX = image(off=b"AIR_RAW,APRS,NXDN,P25,SFR,VIBRATE")
+
+
+def test_rxtx_image_passes(tmp_path):
+    fw(tmp_path, img=IMAGE_RXTX, flags=FLAGS_RXTX, mp=MAP_RXTX)
+    _, r = run(tmp_path, "--rxtx")
+    assert "FAIL" not in statuses(r, "firmware") + statuses(r, "profile")
+    assert statuses(r, "licence") == ["PASS"]
+
+
+def test_rxtx_with_c2fx_is_a_local_build_warning(tmp_path):
+    fw(tmp_path, img=IMAGE_RXTX, flags=FLAGS_RXTX, mp=MAP_RXTX + " .text.c2 0x0 0x1 third_party/c2fx/codec2.o\n")
+    _, r = run(tmp_path, "--rxtx")
+    assert statuses(r, "licence") == ["WARN"]
+    assert any("must not be redistributed" in i["check"] for i in r["items"])
+
+
+@pytest.mark.parametrize("bad", [
+    dict(flags=FLAGS_RXTX.replace("M17LINK_TX_GUARD=1", "M17LINK_TX_GUARD=0")),
+    dict(flags=FLAGS_RXTX.replace("STUB_ENTRY=0", "STUB_ENTRY=1")),
+    dict(flags=FLAGS_RXTX + " -DCONFIG_M17LINK_RX_ONLY=1"),
+    dict(mp=MAP_RXTX.replace("0x29c build", "0x4 build")),
+    dict(mp=MAP_RXTX.replace(" .text.m17link_remote_tx_use ", " .text.other ")),
+    dict(mp=MAP_RXTX + " .text.stub 0x0 0x1 core/stubentry/stub.o\n"),
+])
+def test_each_wrong_rxtx_firmware_fails(tmp_path, bad):
+    kw = dict(img=IMAGE_RXTX, flags=FLAGS_RXTX, mp=MAP_RXTX)
+    kw.update(bad)
+    fw(tmp_path, **kw)
+    _, r = run(tmp_path, "--rxtx")
+    assert "FAIL" in statuses(r, "profile")
+
+
+def test_rx_only_image_is_not_an_rxtx_image(tmp_path):
+    fw(tmp_path)
+    _, r = run(tmp_path, "--rxtx")
+    assert "FAIL" in statuses(r, "profile")

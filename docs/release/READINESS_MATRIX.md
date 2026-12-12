@@ -43,6 +43,18 @@ Gate status words: **PASS**, **OPEN**, **PARTIAL** (the rest is named), **BLOCKE
 | S18 | Offline preflight (`m17link_preflight.py`): a wrong image, wrong flags, two calibration pages, a changed backup, the generic stock file, an unapproved ID stage, a report inside the backup folder and a read-back mismatch each give NO-GO | PASS: `tests/tools` 17 tests; the release itself is checked with `--release-only` in CI | [WINDOWS_VALIDATION.md](WINDOWS_VALIDATION.md) |
 | S19 | Reproducible release from CI (artifact `M17Link-alpha-0.2`, `install_ready: false`) | Built by the `release` job | [ALPHA_0.2.md](ALPHA_0.2.md) |
 
+## Phase 5B: RX+TX profiles (software gates)
+
+| ID | Gate | Status | Evidence |
+|---|---|---|---|
+| X1 | `m17link-daily` and `m17link-experimental` build for `dm32`; ≥ 10 % flash and RAM free | PASS: 594,432 B (65.97 %) / 173,256 B (81.93 %); 635,956 B (70.57 %) / 179,064 B (84.68 %). BUILD_VERIFIED | [profiles.md](../../firmware/profiles.md), CI `firmware` job `build-checks-rxtx.txt` |
+| X2 | TX guard: Remote TX off at power-up, granted only from the keypad, 10 min lapse, dropped by TX inhibit; host cannot clear TX inhibit; injected-input hold | PASS: `m17linkTxGuardTest` 36 checks. HOST_VERIFIED | [TX_AUTHORIZATION.md](../architecture/TX_AUTHORIZATION.md) |
+| X3 | Every host TX path gated (injected PTT and keys, rigctl, USB-audio PTT, DMR IP Gateway, debug-link DMR data, M17 KISS arming) | IMPLEMENTED; UI paths SIMULATION_VERIFIED (`run-ui`); network paths reviewed, not exercised on a radio | TX_AUTHORIZATION.md |
+| X4 | RX+TX image proofs in the binary (real `tx()`, guard linked, no RAM stub, KISS linked) | PASS in `build_profiles.sh` and `m17link_preflight.py --rxtx` (`tests/tools`, 26 tests) | CI `firmware` job |
+| X5 | Overlay 0004 changes no other profile | PASS: `daily-rx-only-novoice` and `daily` byte-identical with and without it | profiles.md |
+| X6 | Distribution | **BLOCKED** for the binaries: both link c2fx (table licence unresolved). Built locally by the operator; not in any release artifact | [LICENSES.md](../LICENSES.md) |
+| X7 | RX+TX on the radio (R0–R4, T1–T7, C1–C6) | not started; each step needs the operator's approval, T steps a dummy load in an isolated lab | [RXTX_OPERATOR_TEST_PLAN.md](RXTX_OPERATOR_TEST_PLAN.md) |
+
 ## Facts reused from DM32-Trunking (HISTORICALLY_VERIFIED, other firmware)
 
 These describe the radio. They are reused so the operator does not repeat the work. None passes an M17Link gate.

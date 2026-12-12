@@ -56,6 +56,10 @@ MUST_BE_ON = ["FM", "DMR", "DMR_IP_GATEWAY", "M17", "M17_PACKET", "M17LINK_KISS"
               "DEBUGLINK", "WATCHDOG"]
 RX_ONLY = {"M17LINK_RX_ONLY": "1", "M17_VOICE": "0", "M17_STATIC_CODEC": "0", "DMR_TRUNK_TX": "0",
            "HOTSPOT": "0", "AIR_RAW": "0", "STUB_ENTRY": "0"}
+# RX+TX profiles (m17link-daily, m17link-experimental): the TX guard (overlay 0004) on, no RAM-stub entry, no raw air
+RXTX = {"M17LINK_TX_GUARD": "1", "STUB_ENTRY": "0", "AIR_RAW": "0", "HOTSPOT": "0"}
+RXTX_GUARD_FUNCS = ("m17link_remote_tx_use", "m17link_remote_tx_grant", "m17link_tx_menu_hold",
+                    "m17link_inhibit_clear_allowed", "m17link_input_seen")
 READ_ONLY_COMMANDS = ("ping", "version", "diag")
 
 
@@ -160,7 +164,7 @@ def live_map(text):
     return text[i:] if i >= 0 else ""
 
 
-def check_image(rep, fw):
+def check_image(rep, fw, rxtx=False):
     binp = os.path.join(fw, "rfoundry_dm32.bin")
     img = read(binp)
     rep.add("firmware", "INFO", f"image {binp}: {len(img):,} bytes, SHA-256 {sha(img)}", False)
@@ -179,10 +183,13 @@ def check_image(rep, fw):
     lists = [x.decode().split(",") for x in re.findall(rb"[A-Z0-9_]{2,}(?:,[A-Z0-9_]{2,}){5,}", img)]
     on = [x for x in lists if x[0] == "FM"]
     off = [x for x in lists if x[0] != "FM"]
-    ok = (on and off and "M17_VOICE" in off[0] and "M17_STATIC_CODEC" in off[0]
-          and "M17_VOICE" not in on[0])
-    rep.add("firmware", "PASS" if ok else "FAIL",
-            "the image's own feature lists put M17_VOICE and M17_STATIC_CODEC in the off list (no on-radio Codec 2)")
+    if rxtx:
+        rep.add("firmware", "PASS" if on and off else "FAIL", "the image carries its feature lists (on and off)")
+    else:
+        ok = (on and off and "M17_VOICE" in off[0] and "M17_STATIC_CODEC" in off[0]
+              and "M17_VOICE" not in on[0])
+        rep.add("firmware", "PASS" if ok else "FAIL",
+                "the image's own feature lists put M17_VOICE and M17_STATIC_CODEC in the off list (no on-radio Codec 2)")
 
     flags_p = os.path.join(fw, "flags")
     if os.path.isfile(flags_p):
@@ -191,15 +198,18 @@ def check_image(rep, fw):
             rep.add("profile", "PASS", "board ID is dm32")
         else:
             rep.add("profile", "FAIL", "board ID dm32 not found in the build flags")
-        wrong = {k: fl.get(k) for k, v in RX_ONLY.items() if fl.get(k) != v}
+        want, kind = (RXTX, "RX+TX (TX guard)") if rxtx else (RX_ONLY, "RX-only")
+        wrong = {k: fl.get(k) for k, v in want.items() if fl.get(k) != v}
         rep.add("profile", "PASS" if not wrong else "FAIL",
-                "RX-only build switches: " + (", ".join(f"{k}={v}" for k, v in RX_ONLY.items()) if not wrong
+                f"{kind} build switches: " + (", ".join(f"{k}={v}" for k, v in want.items()) if not wrong
                                               else "wrong: " + ", ".join(f"{k}={v}" for k, v in wrong.items())))
+        if rxtx and fl.get("M17LINK_RX_ONLY") == "1":
+            rep.add("profile", "FAIL", "--rxtx given, but this is an RX-only build (M17LINK_RX_ONLY=1)")
         off_needed = [k for k in MUST_BE_ON if fl.get(k) != "1"]
         rep.add("profile", "PASS" if not off_needed else "FAIL",
                 f"required features on ({len(MUST_BE_ON)})" if not off_needed else "required features missing: " + ", ".join(off_needed))
     else:
-        rep.add("profile", "FAIL", "build flags file is missing: cannot prove the RX-only switches")
+        rep.add("profile", "FAIL", "build flags file is missing: cannot prove the build switches")
 
     map_p = os.path.join(fw, "rfoundry_dm32.map")
     if not os.path.isfile(map_p):
@@ -210,6 +220,9 @@ def check_image(rep, fw):
         rep.add("profile", "FAIL", "the linker map has no 'Linker script and memory map' part")
         return
     t = re.search(r"^ \.text\.tx\s+0x[0-9a-f]+\s+0x([0-9a-f]+)\s+\S*radio_dm32\.o", mp, re.M)
+    if rxtx:
+        check_rxtx_map(rep, mp, t)
+        return
     rep.add("profile", "PASS" if t and int(t.group(1), 16) <= 4 else "FAIL",
             "radio TX entry is a stub (.text.tx " + (f"0x{t.group(1)} bytes" if t else "not found") + "; RX-only is 0x4)")
     live_send = re.search(r"^ \.text\.radio_req_m17_packet_send\b", mp, re.M)
@@ -220,6 +233,25 @@ def check_image(rep, fw):
             "no RAM-stub entry from the debug link (CONFIG_STUB_ENTRY off)")
     rep.add("profile", "FAIL" if "third_party/c2fx" in mp or "c2fx/" in mp else "PASS",
             "no c2fx object in the image (on-radio Codec 2 port; its table licence is unresolved)")
+
+
+def check_rxtx_map(rep, mp, t):
+    """An RX+TX image: it can key, so every host TX path must go through the TX guard."""
+    rep.add("profile", "PASS" if t and int(t.group(1), 16) > 4 else "FAIL",
+            "radio TX entry is the real one (.text.tx " + (f"0x{t.group(1)} bytes" if t else "not found") + ")")
+    missing = [f for f in RXTX_GUARD_FUNCS if not re.search(r"^ \.text\.%s\b" % f, mp, re.M)]
+    rep.add("profile", "PASS" if not missing else "FAIL",
+            "TX guard linked (operator's Remote TX permission, injected-input hold, TX-inhibit keep)"
+            + ("" if not missing else ": missing " + ", ".join(missing)))
+    rep.add("profile", "PASS" if re.search(r"^ \.text\.hostlink_", mp, re.M) else "FAIL", "host link (KISS TNC) code is linked")
+    rep.add("profile", "FAIL" if "core/stubentry/" in mp else "PASS",
+            "no RAM-stub entry from the debug link (CONFIG_STUB_ENTRY off)")
+    c2 = "third_party/c2fx" in mp or "c2fx/" in mp
+    rep.add("licence", "WARN" if c2 else "PASS",
+            "c2fx (on-radio Codec 2) is linked: its table licence is unresolved, so this image is for the operator's own"
+            " local build only and must not be redistributed" if c2 else "no c2fx object in the image", False)
+    rep.add("scope", "INFO", "RX+TX image: physical tests start with reception only; transmission needs its own"
+            " approval, a dummy load and an isolated lab (docs/release/RXTX_OPERATOR_TEST_PLAN.md)", False)
 
 
 # ---- Stock file, backups, identity -----------------------------------------------------------------
@@ -421,6 +453,9 @@ def main(argv=None):
     ap.add_argument("--json", help="also write the report as JSON to this file")
     ap.add_argument("--release-only", action="store_true",
                     help="check only the release files (CI, or before the backups are at hand); never a hardware GO")
+    ap.add_argument("--rxtx", action="store_true",
+                    help="the image is an RX+TX profile (m17link-daily, m17link-experimental): check the TX guard instead"
+                         " of the RX-only proofs")
     ap.add_argument("--read-only-id", action="store_true", help="optional: ask the radio who it is (read only)")
     ap.add_argument("--approve-read-only-id", action="store_true", help="separate approval for --read-only-id")
     ap.add_argument("--port", default="COM4")
@@ -437,7 +472,7 @@ def main(argv=None):
         check_sums(rep, a.release)
         check_manifest(rep, a.release, fw)
     if fw:
-        check_image(rep, fw)
+        check_image(rep, fw, a.rxtx)
     else:
         rep.add("firmware", "FAIL", "no firmware folder (firmware/<profile>/rfoundry_dm32.bin) found")
     pm = None

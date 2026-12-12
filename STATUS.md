@@ -10,6 +10,14 @@ same radio are labelled HISTORICALLY_VERIFIED (other firmware) and pass no M17Li
 and the TX gates H1/H2 are open. Next operator action: G0 (Windows validation and the offline preflight), then HW0
 (read-only identification).
 
+**Phase 5B (in progress): RX+TX is now the primary line.**
+- `m17link-daily` and `m17link-experimental` are BUILD_VERIFIED, with the TX guard of overlay 0004
+  ([TX_AUTHORIZATION.md](docs/architecture/TX_AUTHORIZATION.md)).
+- Neither is published, because both link c2fx.
+- The operator plan is receive first, then separately approved transmission into a dummy load
+  ([RXTX_OPERATOR_TEST_PLAN.md](docs/release/RXTX_OPERATOR_TEST_PLAN.md)).
+- Alpha 0.2 (RX-only) is unchanged.
+
 **Status labels:**
 - **IMPLEMENTED**: the code exists.
 - **HOST_VERIFIED**: automated tests ran on a PC and passed.
