@@ -315,12 +315,13 @@ size_t m17l_lt_report_text(const m17l_lt_report_t *r, char *out, size_t cap)
         snprintf(cont, sizeof cont, "-");
     int n = snprintf(out, cap,
                      "lt.sent=%lu\nlt.refused=%lu\nlt.received=%lu\nlt.lost=%lu\nlt.dups=%lu\nlt.reordered=%lu\n"
-                     "lt.per_ppm=%lu\nlt.bits=%llu\nlt.bit_errors=%llu\nlt.goodput_bps=%lu\nlt.rssi_avg=%s\n"
+                     "lt.per_ppm=%lu\nlt.bits=%lu\nlt.bit_errors=%lu\nlt.goodput_bps=%lu\nlt.rssi_avg=%s\n"
                      "lt.ferr_hz=%s\nlt.echoes=%lu\nlt.rtt_avg_ms=%s\nlt.voice_frames=%lu\nlt.voice_lost=%lu\n"
                      "lt.continuity_ppm=%s\n",
                      (unsigned long)r->sent, (unsigned long)r->refused, (unsigned long)r->received,
                      (unsigned long)r->lost, (unsigned long)r->dups, (unsigned long)r->reordered,
-                     (unsigned long)r->per_ppm, (unsigned long long)r->bits, (unsigned long long)r->bit_errors,
+                     (unsigned long)r->per_ppm, (unsigned long)(r->bits > 0xFFFFFFFFu ? 0xFFFFFFFFu : r->bits),
+                     (unsigned long)(r->bit_errors > 0xFFFFFFFFu ? 0xFFFFFFFFu : r->bit_errors),
                      (unsigned long)r->goodput_bps, rssi, ferr, (unsigned long)r->echoes, rtt,
                      (unsigned long)r->voice_frames, (unsigned long)r->voice_lost, cont);
     return n < 0 || (size_t)n >= cap ? 0 : (size_t)n;

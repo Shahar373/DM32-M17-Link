@@ -1,0 +1,336 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 The DM32-M17-Link Authors
+// DM32-M17-Link applications bound to RadioFoundry (m17l_rf_apps.h). Firmware only; uiSim has its own fakes
+// (tests/host/sim/m17l_apps_sim.c)
+#include "config.h"
+
+#if CONFIG_M17LINK_APPS
+#include <stdio.h>
+#include <string.h>
+#include "m17l_rf_apps.h"
+#include "hal_time.h"
+#include "board.h"
+#include "radio/radio.h"
+#include "radio/radio_m17.h"
+#include "m17/m17.h"
+#include "m17/m17Voice.h"
+#include "ui/ui_svc.h"
+#include "ui/ui_screens.h"
+#include "m17link/m17link_rf.h"
+#if CONFIG_M17LINK_TX_GUARD
+#include "radio/m17link_tx_guard.h"
+#endif
+#if CONFIG_POSITION
+#include "position/position.h"
+#endif
+#if CONFIG_TASK_STACKS
+#include "app/task_stack.h"
+#endif
+#if CONFIG_WATCHDOG
+#include "app/watchdog.h"
+#endif
+#ifndef RFOUNDRY_GIT
+#define RFOUNDRY_GIT "unknown"
+#endif
+
+static m17l_apps_t app;
+static bool started;
+static uint64_t pending_serial, seen_serial;
+
+static uint64_t addr48(const uint8_t *a)
+{
+	uint64_t v = 0;
+	for (unsigned i = 0; i < M17_ADDR_BYTES; i++)
+		v = (v << 8) | a[i];
+	return v;
+}
+
+// ---- radio ops (UI task) ----
+static uint64_t g_own(void *ctx)
+{
+	(void)ctx;
+	const radio_view_t *v = ui_view();
+	radio_m17_settings_t s;
+	uint8_t a[M17_ADDR_BYTES];
+	radio_m17_settings(&s);
+	if (v->ch.mode != RADIO_MODE_M17 || s.callsign[0] == '\0' || !m17_addr_encode_station(s.callsign, a))
+		return 0;
+	return addr48(a);
+}
+
+static uint32_t g_now(void *ctx) { (void)ctx; return hal_millis(); }
+
+static uint32_t g_send(void *ctx, uint64_t dst, uint8_t type, const uint8_t *data, size_t len)
+{
+	(void)ctx;
+#if CONFIG_M17_PACKET && !CONFIG_M17LINK_RX_ONLY
+	uint32_t gen = ui_view()->m17_selected.generation;
+	uint64_t serial;
+	if (gen == 0 || pending_serial != 0)
+		return 0;			// the radio core has one message slot: one request at a time
+	if (type == 0x05) {
+		if (len < 2 || data[len - 1] != 0)
+			return 0;
+		serial = radio_req_m17_msg_send(gen, dst, (const char *)data, len - 1);
+	} else {
+		serial = radio_req_m17_packet_send(gen, dst, type, data, len);
+	}
+	pending_serial = serial;
+	return (uint32_t)serial;
+#else
+	(void)dst; (void)type; (void)data; (void)len;
+	return 0;
+#endif
+}
+
+static bool g_result(void *ctx, uint32_t *token, bool *sent)
+{
+	(void)ctx;
+#if CONFIG_M17_PACKET && !CONFIG_M17LINK_RX_ONLY
+	radio_m17_msg_tx_result_t r;
+	if (pending_serial == 0 || !radio_get_m17_msg_tx_result(&r) || r.serial != pending_serial || r.serial == seen_serial)
+		return false;
+	seen_serial = r.serial;
+	pending_serial = 0;
+	*token = (uint32_t)r.serial;
+	*sent = r.reason == RADIO_M17_MSG_TX_SENT;
+	return true;
+#else
+	(void)token; (void)sent;
+	return false;
+#endif
+}
+
+static bool g_location(void *ctx, m17l_vd_location_t *out)
+{
+	(void)ctx;
+#if CONFIG_POSITION
+	int32_t lat, lon;
+	uint32_t err;
+	bool dmr_gps;
+	if (!position_now(&lat, &lon, &err, &dmr_gps, hal_millis()))
+		return false;
+	out->lat_e7 = lat;
+	out->lon_e7 = lon;
+	out->alt_m = 0;
+	out->flags = 0;
+	return true;
+#else
+	(void)out;
+	return false;
+#endif
+}
+
+static bool g_battery(void *ctx, m17l_vd_battery_t *out)
+{
+	(void)ctx;
+	const radio_view_t *v = ui_view();
+	if (v->battery_mv == 0)
+		return false;
+	out->mv = v->battery_mv;
+	out->percent = v->battery_pct != 0 && v->battery_pct <= 100 ? v->battery_pct : 255;
+	out->charging = 0;
+	return true;
+}
+
+static bool g_voice_tx(void *ctx)
+{
+	(void)ctx;
+	const radio_view_t *v = ui_view();
+	return v->state == RS_TX && !v->tx_auto && v->ch.mode == RADIO_MODE_M17 && m17VoiceTx1600Setting();
+}
+
+static int16_t g_rssi(void *ctx)
+{
+	(void)ctx;
+	int16_t r = ui_view()->rssi_dbm;
+	return r != 0 ? r : (int16_t)M17L_LT_NO_RSSI;
+}
+
+#if CONFIG_M17LINK_SCOPE
+// The scope steps the VFO through the radio core's own request (the VFO scan's path): the radio core keeps its
+// checks, refuses while transmitting, and the receiver's RSSI comes from the view
+static bool s_tune(void *ctx, uint32_t hz)
+{
+	(void)ctx;
+	if (!ui_view()->vfo || !board_in_band(hz, false))
+		return false;
+	radio_req_vfo_set(hz);
+	return true;
+}
+
+static bool s_rssi(void *ctx, int16_t *dbm)
+{
+	(void)ctx;
+	const radio_view_t *v = ui_view();
+	if (v->rssi_dbm == 0)
+		return false;
+	*dbm = v->rssi_dbm;
+	return true;
+}
+
+static bool s_band(void *ctx, uint32_t hz) { (void)ctx; return board_in_band(hz, false); }
+static uint32_t s_current(void *ctx) { (void)ctx; return ui_view()->ch.rx_hz; }
+
+uint8_t m17l_rf_scope_why(void)
+{
+	const radio_view_t *v = ui_view();
+	if (v->state == RS_TX || v->state == RS_TX_DENIED)
+		return 1;
+	if (v->state == RS_RX)
+		return 2;
+	if (!v->vfo)
+		return 3;
+	if (v->scan != 0)
+		return 4;
+	if (v->hotspot)
+		return 5;
+	return 0;
+}
+
+void m17l_rf_scope_tune(uint32_t hz)
+{
+	if (m17l_rf_scope_why() == 0 && board_in_band(hz, false))
+		radio_req_vfo_set(hz);
+}
+
+static bool s_busy(void *ctx) { (void)ctx; const radio_view_t *v = ui_view(); return v->state == RS_TX || v->state == RS_TX_DENIED || v->scan != 0 || !v->vfo; }
+#else
+uint8_t m17l_rf_scope_why(void) { return 6; }
+void m17l_rf_scope_tune(uint32_t hz) { (void)hz; }
+#endif
+
+// ---- the real-time paths ----
+// M17 provider task: a 1600 voice+data frame's data half (NULL: lost). A bounded copy into the ring
+static void rx_data(const uint8_t lsf[30], const uint8_t *data8)
+{
+	if (!started)
+		return;
+	m17l_apps_rx_slot(&app, addr48(lsf + 6), addr48(lsf), data8);
+}
+
+void m17l_rf_apps_rx_packet(const uint8_t lsf[30], const uint8_t *td, uint16_t len)
+{
+	if (!started || len < 1)
+		return;
+	m17l_apps_rx_packet(&app, addr48(lsf + 6), addr48(lsf), td[0], td + 1, (size_t)len - 1u);
+}
+
+// Audio callback: O(1)
+static bool tx_data(uint8_t out[8])
+{
+	return started && m17l_apps_tx_data(&app, out, hal_millis());
+}
+
+// ---- UI task ----
+m17l_apps_t *m17l_rf_apps(void) { return started ? &app : NULL; }
+
+void m17l_rf_apps_poll(void)
+{
+	if (!started) {
+		m17l_apps_ops_t o;
+		memset(&o, 0, sizeof o);
+		o.send_packet = g_send;
+		o.packet_result = g_result;
+		o.own = g_own;
+		o.now_ms = g_now;
+		o.location = g_location;
+		o.battery = g_battery;
+		o.voice_tx_1600 = g_voice_tx;
+		o.rssi = g_rssi;
+#if CONFIG_M17LINK_SCOPE
+		o.scope.tune_rx = s_tune;
+		o.scope.rssi = s_rssi;
+		o.scope.band_ok = s_band;
+		o.scope.current_rx = s_current;
+		o.scope_busy = s_busy;
+#endif
+		m17l_apps_init(&app, &o);
+		started = true;
+		m17VoiceSetTxData(tx_data);
+		m17VoiceSetRxData(rx_data);
+	}
+	m17l_apps_poll(&app);
+}
+
+// ---- health ----
+static void kvf(m17l_kv_fn kv, void *ctx, const char *k, const char *fmt, unsigned long v)
+{
+	char b[16];
+	snprintf(b, sizeof b, fmt, v);
+	kv(ctx, k, b);
+}
+
+void m17l_rf_health(m17l_kv_fn kv, void *ctx)
+{
+	const radio_view_t *v = ui_view();
+	char b[24];
+	kv(ctx, "health.firmware", RFOUNDRY_GIT);
+	kvf(kv, ctx, "health.uptime_s", "%lu", (unsigned long)(hal_millis() / 1000u));
+	if (v->battery_mv != 0) {
+		snprintf(b, sizeof b, "%u.%02u", v->battery_mv / 1000u, (v->battery_mv % 1000u) / 10u);
+		kv(ctx, "health.battery_v", b);
+	} else {
+		kv(ctx, "health.battery_v", "-");
+	}
+	kv(ctx, "health.mode", ui_mode_name(v->ch.mode));
+	kv(ctx, "health.state", v->state == RS_TX ? "tx" : v->state == RS_RX ? "rx" : v->state == RS_TX_DENIED ? "tx_denied" : "idle");
+	if (v->rssi_dbm != 0)
+		{ snprintf(b, sizeof b, "%d", v->rssi_dbm); kv(ctx, "health.rssi_dbm", b); }
+	else
+		kv(ctx, "health.rssi_dbm", "-");
+	m17link_host_status_t h;
+	m17link_host_status(&h);
+	kv(ctx, "health.hostlink", h.personality ? "aprs" : "m17");
+	kv(ctx, "health.host_session", h.session ? "1" : "0");
+	kvf(kv, ctx, "health.rx_packets", "%lu", h.rx_packets);
+	kvf(kv, ctx, "health.ring_drops", "%lu", h.ring_drops);
+#if CONFIG_M17LINK_C2_1600
+	m17_voice_1600_counts_t c;
+	m17VoiceGet1600Counts(&c);
+	kvf(kv, ctx, "health.codec_dec_us_avg", "%lu", c.dec_us_avg);
+	kvf(kv, ctx, "health.codec_enc_us_avg", "%lu", c.enc_us_avg);
+	kvf(kv, ctx, "health.codec_dec_us_peak", "%lu", c.dec_us_peak);
+	kvf(kv, ctx, "health.codec_enc_us_peak", "%lu", c.enc_us_peak);
+	kvf(kv, ctx, "health.deadline_misses", "%lu", c.late);
+#endif
+	m17_voice_counts_t vc;
+	m17VoiceGetCounts(&vc);
+	kvf(kv, ctx, "health.audio_underruns", "%lu", (unsigned long)(vc.rx_underruns + vc.tx_underruns));
+	kvf(kv, ctx, "health.audio_overruns", "%lu", (unsigned long)(vc.rx_dropped + vc.tx_dropped));
+#if CONFIG_TASK_STACKS
+	{
+		static task_stack_t ts[TASK_STACK_MAX];	// not on the caller's stack (the UI task's is small)
+		unsigned untracked = 0, n = task_stack_snapshot(ts, TASK_STACK_MAX, &untracked);
+		uint32_t least = UINT32_MAX;
+		for (unsigned i = 0; i < n; i++)
+			if (ts[i].free_bytes < least)
+				least = ts[i].free_bytes;
+		if (n)
+			kvf(kv, ctx, "health.stack_min_free", "%lu", least);
+		else
+			kv(ctx, "health.stack_min_free", "-");
+		uint32_t now_free, least_free;
+		task_stack_heap(&now_free, &least_free);
+		kvf(kv, ctx, "health.heap_min_free", "%lu", least_free);
+	}
+#else
+	kv(ctx, "health.stack_min_free", "-");
+	kv(ctx, "health.heap_min_free", "-");
+#endif
+#if CONFIG_WATCHDOG
+	kvf(kv, ctx, "health.watchdog_max_gap_ms", "%lu", watchdog_state()->max_gap_ms);
+#else
+	kv(ctx, "health.watchdog_max_gap_ms", "-");
+#endif
+	kvf(kv, ctx, "health.tx_elapsed_ms", "%lu", v->state == RS_TX ? v->tx_elapsed_ms : 0u);
+	kvf(kv, ctx, "health.tot_s", "%lu", v->tot_s);
+	kv(ctx, "health.tot_warning", v->tot_warning ? "1" : "0");
+	kv(ctx, "health.host_tx_armed", h.armed ? "1" : "0");
+#if CONFIG_M17LINK_TX_GUARD
+	kv(ctx, "health.remote_tx", m17link_remote_tx_allowed(hal_millis()) ? "1" : "0");
+#else
+	kv(ctx, "health.remote_tx", "-");
+#endif
+}
+#endif

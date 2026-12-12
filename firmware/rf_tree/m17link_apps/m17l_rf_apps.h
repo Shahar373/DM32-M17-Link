@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 The DM32-M17-Link Authors
+// DM32-M17-Link applications inside RadioFoundry (CONFIG_M17LINK_APPS): the messenger, the link tester and the
+// voice+data queue of DM32-M17-Link's firmware/apps, bound to the radio (m17l_rf_glue.c) or, in uiSim, to fakes.
+//   M17 receiver (m17Voice.c, m17_air.c) --m17l_rf_apps_rx_*--> bounded rings --m17l_rf_apps_poll (UI task)--> apps
+//   UI task --> radio_req_m17_msg_send / radio_req_m17_packet_send: the radio core's own message slot and TX checks
+//   audio callback --> m17l_apps_tx_data --> the data half of the radio's own 1600 voice frames
+// Messages live in RAM: no flash region is approved for them yet (docs/architecture/MESSENGER.md, storage)
+#ifndef M17L_RF_APPS_H
+#define M17L_RF_APPS_H
+
+#include <stdbool.h>
+#include <stdint.h>
+#include "config.h"
+
+#if CONFIG_M17LINK_APPS
+#include "m17l_apps.h"
+
+// The UI task's instance (NULL before the first poll)
+m17l_apps_t *m17l_rf_apps(void);
+// UI task, every tick
+void m17l_rf_apps_poll(void);
+// M17 receiver task: a packet that passed its CRC (lsf: the frame's LSF; td: type byte, then data; len: both)
+void m17l_rf_apps_rx_packet(const uint8_t lsf[30], const uint8_t *td, uint16_t len);
+// Radio health (key=value, "-" when unavailable): battery, firmware, uptime, mode, RSSI, codec time, deadline misses,
+// voice queue under/overruns, stacks, heap, watchdog gap, TX timeout and permission. For the debug link, HTTP and the
+// Health screen
+void m17l_rf_health(m17l_kv_fn kv, void *ctx);
+// Band scope (CONFIG_M17LINK_SCOPE): why it cannot run now (0 it can, 1 transmitting, 2 receiving a signal, 3 not in
+// the VFO, 4 scan or dual watch, 5 hotspot, 6 not built), and the VFO tuned to a frequency the operator picked on it
+uint8_t m17l_rf_scope_why(void);
+void m17l_rf_scope_tune(uint32_t hz);
+#endif
+#endif

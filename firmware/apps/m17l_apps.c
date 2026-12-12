@@ -332,19 +332,37 @@ void m17l_apps_view(const m17l_apps_t *a, m17l_kv_fn kv, void *ctx)
     kv(ctx, "lt.state", lts[a->lt.state & 3u]);
     kv(ctx, "lt.responder", a->lt.respond ? "1" : "0");
     m17l_lt_report_t r;
-    char txt[640];
+    char b[24];
     m17l_lt_report(&a->lt, &r);
-    size_t n = m17l_lt_report_text(&r, txt, sizeof txt);
-    char *p = txt;
-    while (n > 0 && *p != '\0') {
-        char *nl = strchr(p, '\n'), *eq = strchr(p, '=');
-        if (nl == NULL || eq == NULL || eq > nl)
-            break;
-        *nl = '\0';
-        *eq = '\0';
-        kv(ctx, p, eq + 1);
-        p = nl + 1;
-    }
+    kvu(kv, ctx, "lt.sent", r.sent);
+    kvu(kv, ctx, "lt.refused", r.refused);
+    kvu(kv, ctx, "lt.received", r.received);
+    kvu(kv, ctx, "lt.lost", r.lost);
+    kvu(kv, ctx, "lt.dups", r.dups);
+    kvu(kv, ctx, "lt.reordered", r.reordered);
+    kvu(kv, ctx, "lt.per_ppm", r.per_ppm);
+    snprintf(b, sizeof b, "%lu", (unsigned long)(r.bits > 0xFFFFFFFFu ? 0xFFFFFFFFu : r.bits));
+    kv(ctx, "lt.bits", b);
+    snprintf(b, sizeof b, "%lu", (unsigned long)(r.bit_errors > 0xFFFFFFFFu ? 0xFFFFFFFFu : r.bit_errors));
+    kv(ctx, "lt.bit_errors", b);
+    kvu(kv, ctx, "lt.goodput_bps", r.goodput_bps);
+    if (r.rssi_avg == M17L_LT_NO_RSSI)
+        b[0] = '-', b[1] = '\0';
+    else
+        snprintf(b, sizeof b, "%ld", (long)r.rssi_avg);
+    kv(ctx, "lt.rssi_avg", b);
+    if (r.ferr_valid)
+        snprintf(b, sizeof b, "%ld", (long)r.ferr_avg_hz);
+    else
+        b[0] = '-', b[1] = '\0';
+    kv(ctx, "lt.ferr_hz", b);
+    kvu(kv, ctx, "lt.echoes", r.echoes);
+    if (r.rtt_valid)
+        kvu(kv, ctx, "lt.rtt_avg_ms", r.rtt_avg_ms);
+    else
+        kv(ctx, "lt.rtt_avg_ms", "-");
+    kvu(kv, ctx, "lt.voice_frames", r.voice_frames);
+    kvu(kv, ctx, "lt.voice_lost", r.voice_lost);
 #if M17L_APPS_SCOPE
     static const char *const sst[] = {"idle", "tune", "settle", "read", "restore"};
     kv(ctx, "scope.state", sst[a->scope.state % 5u]);

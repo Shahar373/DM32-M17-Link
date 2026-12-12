@@ -1,0 +1,1137 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 The DM32-M17-Link Authors
+// DM32-M17-Link standalone applications on the radio's screen (CONFIG_M17LINK_APPS): Messages (inbox, sent, write,
+// quick messages, stations, settings), the RF Link Tester, Radio Health and, in the experimental build
+// (CONFIG_M17LINK_SCOPE), the receive-only Band Scope. Reached from Tools > M17Link. The screens only read and drive
+// m17link_apps (m17l_rf_apps.h); every transmission goes through the radio core's own checks, and the two that are
+// not a message the operator writes (a link test run, the link test responder) ask first and accept only the radio's
+// own keys.
+#include "config.h"
+
+#if CONFIG_M17LINK_APPS
+#include <string.h>
+#include "ui/ui_nav.h"
+#include "ui/ui_screens.h"
+#include "ui/ui_svc.h"
+#include "ui/fmt.h"
+#include "ui/i18n.h"
+#include "ui/gfx.h"
+#include "m17/m17_text.h"
+#include "../../m17link_apps/m17l_rf_apps.h"
+
+// ui_menus.c: the radio's text editor for a message body (display text) or an M17 address
+void ui_menus_m17a_text(char *target, uint8_t max, bool address, void (*done)(void));
+
+#define BCAST 0xFFFFFFFFFFFFull
+
+static m17l_apps_t *apps(void) { return m17l_rf_apps(); }
+
+static bool local_keys(void)
+{
+#if CONFIG_M17LINK_TX_GUARD
+	return ui_svc_m17link_local();
+#else
+	return true;
+#endif
+}
+
+static const char *state_word(uint8_t st)
+{
+	switch (st) {
+	case M17L_MSG_QUEUED: return TR(M17A_ST_QUEUED, "waits for PTT");
+	case M17L_MSG_SENDING: return TR(M17A_ST_SENDING, "sending");
+	case M17L_MSG_SENT: return TR(M17A_ST_SENT, "sent");
+	case M17L_MSG_DELIVERED: return TR(M17A_ST_DELIVERED, "delivered");
+	case M17L_MSG_FAILED: return TR(M17A_ST_FAILED, "not sent");
+	default: return "";
+	}
+}
+
+static void age_text(sbuf_t *b, uint32_t at_ms)
+{
+	uint32_t s = (m17l_rf_apps() ? (apps()->ops.now_ms(apps()->ops.ctx) - at_ms) : 0) / 1000u;
+	if (s < 60) {
+		sb_u32(b, s, 1);
+		sb_chr(b, 's');
+	} else if (s < 3600) {
+		sb_u32(b, s / 60u, 1);
+		sb_chr(b, 'm');
+	} else {
+		sb_u32(b, s / 3600u, 1);
+		sb_chr(b, 'h');
+	}
+}
+
+// ======================= compose state =======================
+static uint64_t c_dst = BCAST;
+static char c_text[M17L_MSGR_TEXT + 1];		// UTF-8
+static char c_edit[UI_MSG_TEXT_MAX + 1];		// the editor's display text
+static char c_dst_edit[12];
+static uint8_t c_via;				// m17l_via_t
+static uint32_t cur_local;			// the message the read screen shows
+static uint8_t to_for;				// SCR_M17A_TO: 0 compose, 1 link test peer
+static uint64_t lt_peer;
+static uint16_t lt_count = 20, lt_interval_s = 2;
+static uint8_t lt_payload = 40;
+
+static void compose_open(uint64_t dst, const char *utf8)
+{
+	m17l_apps_t *a = apps();
+	c_dst = dst;
+	str_copy(c_text, sizeof c_text, utf8 != NULL ? utf8 : "");
+	c_via = a != NULL ? a->msgr.set.via : M17L_VIA_PACKET;
+	ui_push(SCR_M17A_COMPOSE, 0);
+}
+
+static void text_kept(void)
+{
+	char u[M17L_MSGR_TEXT * 2 + 2];
+	size_t n = m17_text_from_display(c_edit, u, sizeof u);
+	if (n == 0) {
+		ui_toast(TR(M17A_TOAST_TOO_LONG, "Too long: 80 bytes at most"));
+		return;
+	}
+	if (n > M17L_MSGR_TEXT) {
+		ui_toast(TR(M17A_TOAST_TOO_LONG, "Too long: 80 bytes at most"));
+		return;
+	}
+	str_copy(c_text, sizeof c_text, u);
+	ui_dirty();
+}
+
+static void dst_kept(void)
+{
+	uint64_t d;
+	if (!m17l_addr_parse(c_dst_edit, &d)) {
+		ui_toast(TR(M17A_TOAST_BAD_CALL, "Not an M17 callsign"));
+		return;
+	}
+	if (to_for == 1)
+		lt_peer = d;
+	else
+		c_dst = d;
+	ui_pop();	// the picker
+	ui_dirty();
+}
+
+// ======================= Messages =======================
+enum { MS_WRITE, MS_QUICK, MS_SENT, MS_STATIONS, MS_SETTINGS, MS_FIXED };
+
+static uint16_t ms_count(void)
+{
+	m17l_apps_t *a = apps();
+	return (uint16_t)(MS_FIXED + (a != NULL ? a->msgr.n_inbox : 0));
+}
+
+static void ms_item(uint16_t i, ui_item_t *it)
+{
+	m17l_apps_t *a = apps();
+	sbuf_t b;
+	switch (i) {
+	case MS_WRITE: str_copy(it->label, sizeof it->label, TR(M17A_ROW_WRITE, "Write message")); return;
+	case MS_QUICK: str_copy(it->label, sizeof it->label, TR(M17A_ROW_QUICK, "Quick message")); return;
+	case MS_SENT:
+		str_copy(it->label, sizeof it->label, TR(M17A_ROW_SENT, "Sent"));
+		sb_init(&b, it->value, sizeof it->value);
+		sb_u32(&b, a != NULL ? a->msgr.n_sent : 0, 1);
+		return;
+	case MS_STATIONS:
+		str_copy(it->label, sizeof it->label, TR(M17A_ROW_STATIONS, "Stations heard"));
+		return;
+	case MS_SETTINGS: str_copy(it->label, sizeof it->label, TR(M17A_ROW_SETTINGS, "Sharing and receipts")); return;
+	default: break;
+	}
+	const m17l_msg_t *m = a != NULL ? m17l_msgr_inbox_at(&a->msgr, (unsigned)(i - MS_FIXED)) : NULL;
+	if (m == NULL)
+		return;
+	char call[12], disp[40];
+	m17l_addr_text(m->peer, call);
+	sb_init(&b, it->label, sizeof it->label);
+	sb_str(&b, call);
+	sb_str(&b, ": ");
+	m17l_utf8_to_display((m->flags & M17L_MSG_F_STATUS) && m->text[0] == '\0' ? "(status)" : m->text, disp, sizeof disp);
+	sb_str(&b, disp);
+	it->flags |= UI_ITEM_PREVIEW;
+	sb_init(&b, it->value, sizeof it->value);
+	if (m->flags & M17L_MSG_F_UNREAD)
+		sb_str(&b, TR(M17A_VALUE_NEW, "new"));
+	else
+		age_text(&b, m->at_ms);
+}
+
+static void ms_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	m17l_apps_t *a = apps();
+	if (a == NULL)
+		return;
+	switch (i) {
+	case MS_WRITE: compose_open(BCAST, ""); return;
+	case MS_QUICK: c_dst = BCAST; c_text[0] = '\0'; ui_push(SCR_M17A_QUICK, 0); return;
+	case MS_SENT: ui_push(SCR_M17A_SENT, 0); return;
+	case MS_STATIONS: ui_push(SCR_M17A_STATIONS, 0); return;
+	case MS_SETTINGS: ui_push(SCR_M17A_SET, 0); return;
+	default: break;
+	}
+	const m17l_msg_t *m = m17l_msgr_inbox_at(&a->msgr, (unsigned)(i - MS_FIXED));
+	if (m == NULL)
+		return;
+	cur_local = m->local;
+	m17l_msgr_mark_read(&a->msgr, m->local);
+	ui_push(SCR_M17A_READ, 0);
+}
+
+static const char *ms_body(void)
+{
+	static char t[160];
+	m17l_apps_t *a = apps();
+	sbuf_t b;
+	sb_init(&b, t, sizeof t);
+	if (a == NULL)
+		return t;
+	sb_str(&b, TR(M17A_BODY_INBOX, "Inbox "));
+	sb_u32(&b, a->msgr.n_inbox, 1);
+	sb_str(&b, TR(M17A_BODY_UNREAD, ", unread "));
+	sb_u32(&b, a->msgr.unread, 1);
+	sb_chr(&b, '\n');
+	sb_str(&b, TR(M17A_BODY_RAM, "Kept until power-off (RAM)"));
+	return t;
+}
+
+const ui_scr_def_t m17a_msgs_screen = {
+	.name = "m17a-msgs", .flags = SF_LIST | SF_FIELD, .prefix = TRN(M17A_TITLE_MSGS, "Messages"),
+	.hint = TRN(HINT_BACK, "Back"), .count = ms_count, .item = ms_item, .select = ms_select, .body = ms_body,
+};
+
+// ======================= one message =======================
+static const m17l_msg_t *cur(bool *sent)
+{
+	m17l_apps_t *a = apps();
+	if (a == NULL)
+		return NULL;
+	for (unsigned i = 0; i < a->msgr.n_sent; i++)
+		if (a->msgr.sent[i].local == cur_local) {
+			*sent = true;
+			return &a->msgr.sent[i];
+		}
+	*sent = false;
+	return m17l_msgr_find(&a->msgr, cur_local);
+}
+
+static uint16_t rd_count(void)
+{
+	bool sent;
+	return cur(&sent) != NULL ? 3 : 0;
+}
+
+static void rd_item(uint16_t i, ui_item_t *it)
+{
+	bool sent;
+	const m17l_msg_t *m = cur(&sent);
+	if (m == NULL)
+		return;
+	if (i == 0)
+		str_copy(it->label, sizeof it->label, sent ? TR(M17A_ROW_RESEND, "Send again") : TR(M17A_ROW_REPLY, "Reply"));
+	else if (i == 1)
+		str_copy(it->label, sizeof it->label, TR(M17A_ROW_REPLY_QUICK, "Reply with a quick message"));
+	else
+		str_copy(it->label, sizeof it->label, TR(M17A_ROW_DELETE, "Delete"));
+	if (i == 1 && sent)
+		str_copy(it->label, sizeof it->label, TR(M17A_ROW_WRITE_TO, "Write to this station"));
+}
+
+static void rd_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	bool sent;
+	m17l_apps_t *a = apps();
+	const m17l_msg_t *m = cur(&sent);
+	if (m == NULL || a == NULL)
+		return;
+	if (i == 0 && sent) {
+		ui_toast(m17l_msgr_resend(&a->msgr, m->local) ? TR(M17A_TOAST_RESENT, "Sending again") :
+			TR(M17A_TOAST_NO_RESEND, "Not now: it is under way or delivered"));
+	} else if (i == 0) {
+		compose_open(m->peer, "");
+	} else if (i == 1) {
+		c_dst = m->peer;
+		c_text[0] = '\0';
+		ui_push(sent ? SCR_M17A_COMPOSE : SCR_M17A_QUICK, 0);
+	} else {
+		m17l_msgr_delete(&a->msgr, m->local);
+		ui_pop();
+		ui_toast(TR(M17A_TOAST_DELETED, "Deleted"));
+	}
+}
+
+static const char *rd_body(void)
+{
+	static char t[200];
+	bool sent;
+	const m17l_msg_t *m = cur(&sent);
+	sbuf_t b;
+	char call[12], disp[M17L_MSGR_TEXT + 1];
+	sb_init(&b, t, sizeof t);
+	if (m == NULL) {
+		sb_str(&b, TR(M17A_GONE, "This message is gone"));
+		return t;
+	}
+	m17l_addr_text(m->peer, call);
+	sb_str(&b, sent ? TR(M17A_TO, "To ") : TR(M17A_FROM, "From "));
+	sb_str(&b, call);
+	sb_str(&b, ", ");
+	age_text(&b, m->at_ms);
+	sb_str(&b, TR(M17A_AGO, " ago"));
+	sb_str(&b, m->via == M17L_VIA_VOICE || (m->flags & M17L_MSG_F_VOICE) ? TR(M17A_VIA_VOICE, ", in voice") :
+		(m->flags & M17L_MSG_F_SMS) ? TR(M17A_VIA_SMS, ", M17 SMS") : TR(M17A_VIA_PACKET, ", packet"));
+	if (sent) {
+		sb_str(&b, ", ");
+		sb_str(&b, state_word(m->state));
+	}
+	sb_chr(&b, '\n');
+	if (m->flags & M17L_MSG_F_STATUS) {
+		sb_str(&b, TR(M17A_STATUS, "Status "));
+		sb_u32(&b, m->code, 1);
+		sb_str(&b, ": ");
+	}
+	m17l_utf8_to_display(m->text, disp, sizeof disp);
+	sb_str(&b, disp);
+	return t;
+}
+
+const ui_scr_def_t m17a_read_screen = {
+	.name = "m17a-read", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_READ, "Message"),
+	.hint = TRN(HINT_BACK, "Back"), .count = rd_count, .item = rd_item, .select = rd_select, .body = rd_body,
+};
+
+// ======================= sent =======================
+static uint16_t se_count(void)
+{
+	m17l_apps_t *a = apps();
+	return a != NULL ? a->msgr.n_sent : 0;
+}
+
+static void se_item(uint16_t i, ui_item_t *it)
+{
+	m17l_apps_t *a = apps();
+	const m17l_msg_t *m = a != NULL ? m17l_msgr_sent_at(&a->msgr, i) : NULL;
+	if (m == NULL)
+		return;
+	char call[12], disp[40];
+	sbuf_t b;
+	m17l_addr_text(m->peer, call);
+	sb_init(&b, it->label, sizeof it->label);
+	sb_str(&b, call);
+	sb_str(&b, ": ");
+	m17l_utf8_to_display(m->text, disp, sizeof disp);
+	sb_str(&b, disp);
+	it->flags |= UI_ITEM_PREVIEW;
+	str_copy(it->value, sizeof it->value, state_word(m->state));
+	if (m->state == M17L_MSG_FAILED)
+		it->flags |= UI_ITEM_WARN;
+}
+
+static void se_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	m17l_apps_t *a = apps();
+	const m17l_msg_t *m = a != NULL ? m17l_msgr_sent_at(&a->msgr, i) : NULL;
+	if (m == NULL)
+		return;
+	cur_local = m->local;
+	ui_push(SCR_M17A_READ, 0);
+}
+
+const ui_scr_def_t m17a_sent_screen = {
+	.name = "m17a-sent", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_SENT, "Sent"), .empty = TRN(M17A_EMPTY_SENT, "Nothing sent yet"),
+	.hint = TRN(HINT_BACK, "Back"), .count = se_count, .item = se_item, .select = se_select,
+};
+
+// ======================= write =======================
+enum { CO_TO, CO_TEXT, CO_ROUTE, CO_RECEIPT, CO_SEND, CO_N };
+
+static uint16_t co_count(void) { return CO_N; }
+
+static void co_item(uint16_t i, ui_item_t *it)
+{
+	m17l_apps_t *a = apps();
+	char call[12], disp[44];
+	switch (i) {
+	case CO_TO:
+		str_copy(it->label, sizeof it->label, TR(M17A_ROW_TO, "To"));
+		m17l_addr_text(c_dst, call);
+		str_copy(it->value, sizeof it->value, c_dst == BCAST ? TR(M17A_EVERYONE, "Everyone") : call);
+		break;
+	case CO_TEXT:
+		str_copy(it->label, sizeof it->label, TR(M17A_ROW_TEXT, "Text"));
+		m17l_utf8_to_display(c_text[0] ? c_text : "-", disp, sizeof disp);
+		str_copy(it->value, sizeof it->value, disp);
+		break;
+	case CO_ROUTE:
+		str_copy(it->label, sizeof it->label, TR(M17A_ROW_ROUTE, "Send"));
+		str_copy(it->value, sizeof it->value, c_via == M17L_VIA_VOICE ? TR(M17A_ROUTE_VOICE, "with my next PTT") :
+			TR(M17A_ROUTE_PACKET, "now, as a packet"));
+		break;
+	case CO_RECEIPT:
+		str_copy(it->label, sizeof it->label, TR(M17A_ROW_RECEIPT, "Ask for a receipt"));
+		str_copy(it->value, sizeof it->value, c_dst == BCAST ? "-" : a != NULL && a->msgr.set.ask_receipt ?
+			TR(M17A_VALUE_YES, "Yes") : TR(M17A_VALUE_NO, "No"));
+		break;
+	default:
+		str_copy(it->label, sizeof it->label, TR(M17A_ROW_SEND, "Send"));
+		if (c_text[0] == '\0')
+			it->flags |= UI_ITEM_DIM;
+		break;
+	}
+}
+
+static void co_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	m17l_apps_t *a = apps();
+	if (a == NULL)
+		return;
+	switch (i) {
+	case CO_TO: to_for = 0; ui_push(SCR_M17A_TO, 0); return;
+	case CO_TEXT:
+		m17l_utf8_to_display(c_text, c_edit, sizeof c_edit);
+		ui_menus_m17a_text(c_edit, 60, false, text_kept);
+		return;
+	case CO_ROUTE: c_via = c_via == M17L_VIA_VOICE ? M17L_VIA_PACKET : M17L_VIA_VOICE; ui_dirty(); return;
+	case CO_RECEIPT: a->msgr.set.ask_receipt = !a->msgr.set.ask_receipt; ui_dirty(); return;
+	default: break;
+	}
+	if (c_text[0] == '\0') {
+		ui_toast(TR(M17A_TOAST_EMPTY, "Write the text first"));
+		return;
+	}
+	if (a->ops.own(a->ops.ctx) == 0) {
+		ui_toast(TR(M17A_TOAST_NOT_M17, "Needs an M17 channel and your callsign"));
+		return;
+	}
+	uint32_t l = m17l_msgr_send_text(&a->msgr, c_dst, c_text, (m17l_via_t)c_via);
+	const m17l_msg_t *m = l ? m17l_msgr_find(&a->msgr, l) : NULL;
+	ui_pop();
+	if (m == NULL || m->state == M17L_MSG_FAILED)
+		ui_toast(TR(M17A_TOAST_NOT_SENT, "Not sent: the radio refused (Sent > Send again)"));
+	else if (m->state == M17L_MSG_QUEUED)
+		ui_toast(TR(M17A_TOAST_QUEUED, "Goes out with your next 1600 PTT"));
+	else
+		ui_toast(TR(M17A_TOAST_SENDING, "Sending"));
+	c_text[0] = '\0';
+}
+
+static const char *co_body(void)
+{
+	return c_via == M17L_VIA_VOICE ? TR(M17A_BODY_VOICE, "Rides in the data half of your next M17 1600 voice transmission.") :
+		TR(M17A_BODY_PACKET, "A packet now, after a clear-channel check. Plain text without receipt is M17 SMS.");
+}
+
+const ui_scr_def_t m17a_compose_screen = {
+	.name = "m17a-write", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_WRITE, "Write"),
+	.hint = TRN(HINT_BACK, "Back"), .count = co_count, .item = co_item, .select = co_select, .body = co_body,
+};
+
+// ======================= destination picker =======================
+// Everyone, the stations of the inbox and the stations heard (each once), then a callsign typed in
+static uint64_t to_list[M17L_MSGR_INBOX + M17L_MSGR_STATIONS];
+static uint16_t to_n;
+
+static void to_build(void)
+{
+	m17l_apps_t *a = apps();
+	to_n = 0;
+	if (to_for == 0)
+		to_list[to_n++] = BCAST;
+	if (a == NULL)
+		return;
+	for (unsigned i = 0; i < a->msgr.n_inbox + M17L_MSGR_STATIONS; i++) {
+		uint64_t ad = 0;
+		if (i < a->msgr.n_inbox)
+			ad = a->msgr.inbox[i].peer;
+		else if (m17l_msgr_station_at(&a->msgr, i - a->msgr.n_inbox) != NULL)
+			ad = m17l_msgr_station_at(&a->msgr, i - a->msgr.n_inbox)->addr;
+		if (ad == 0 || ad == BCAST)
+			continue;
+		bool dup = false;
+		for (unsigned k = 0; k < to_n; k++)
+			dup = dup || to_list[k] == ad;
+		if (!dup && to_n < sizeof to_list / sizeof to_list[0])
+			to_list[to_n++] = ad;
+	}
+}
+
+static uint16_t to_count(void)
+{
+	to_build();
+	return (uint16_t)(to_n + 1u);
+}
+
+static void to_item(uint16_t i, ui_item_t *it)
+{
+	char call[12];
+	if (i >= to_n) {
+		str_copy(it->label, sizeof it->label, TR(M17A_ROW_TYPE_CALL, "Type a callsign"));
+		return;
+	}
+	m17l_addr_text(to_list[i], call);
+	str_copy(it->label, sizeof it->label, to_list[i] == BCAST ? TR(M17A_EVERYONE_ALL, "Everyone (ALL)") : call);
+}
+
+static void to_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	if (i >= to_n) {
+		c_dst_edit[0] = '\0';
+		ui_menus_m17a_text(c_dst_edit, 9, true, dst_kept);
+		return;
+	}
+	if (to_for == 1)
+		lt_peer = to_list[i];
+	else
+		c_dst = to_list[i];
+	ui_pop();
+}
+
+const ui_scr_def_t m17a_to_screen = {
+	.name = "m17a-to", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_TO, "Send to"),
+	.hint = TRN(HINT_BACK, "Back"), .count = to_count, .item = to_item, .select = to_select,
+};
+
+// ======================= quick messages =======================
+static uint16_t qk_count(void) { return M17L_MSGR_QUICK; }
+
+static void qk_item(uint16_t i, ui_item_t *it)
+{
+	m17l_apps_t *a = apps();
+	char disp[M17L_MSGR_QUICK_LEN + 1];
+	if (a == NULL)
+		return;
+	item_num_set(it, (uint16_t)(i + 1u));
+	m17l_utf8_to_display(a->msgr.quick[i][0] ? a->msgr.quick[i] : "-", disp, sizeof disp);
+	str_copy(it->label, sizeof it->label, disp);
+}
+
+static void qk_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	m17l_apps_t *a = apps();
+	if (a == NULL || a->msgr.quick[i][0] == '\0')
+		return;
+	uint64_t d = c_dst;
+	ui_pop();
+	compose_open(d, a->msgr.quick[i]);
+}
+
+const ui_scr_def_t m17a_quick_screen = {
+	.name = "m17a-quick", .flags = SF_LIST | SF_NUMBERED, .prefix = TRN(M17A_TITLE_QUICK, "Quick message"),
+	.hint = TRN(HINT_BACK, "Back"), .count = qk_count, .item = qk_item, .select = qk_select,
+};
+
+// ======================= stations heard =======================
+static uint16_t st_count(void)
+{
+	m17l_apps_t *a = apps();
+	uint16_t n = 0;
+	for (unsigned i = 0; a != NULL && i < M17L_MSGR_STATIONS; i++)
+		n = (uint16_t)(n + (m17l_msgr_station_at(&a->msgr, i) != NULL));
+	return n;
+}
+
+static const m17l_station_t *st_at(uint16_t row)
+{
+	m17l_apps_t *a = apps();
+	for (unsigned i = 0; a != NULL && i < M17L_MSGR_STATIONS; i++) {
+		const m17l_station_t *s = m17l_msgr_station_at(&a->msgr, i);
+		if (s != NULL && row-- == 0)
+			return s;
+	}
+	return NULL;
+}
+
+static void st_item(uint16_t i, ui_item_t *it)
+{
+	const m17l_station_t *s = st_at(i);
+	char call[12];
+	sbuf_t b;
+	if (s == NULL)
+		return;
+	m17l_addr_text(s->addr, call);
+	str_copy(it->label, sizeof it->label, call);
+	sb_init(&b, it->value, sizeof it->value);
+	if (s->has_bat) {
+		sb_u32(&b, s->bat.mv / 1000u, 1);
+		sb_chr(&b, '.');
+		sb_u32(&b, (s->bat.mv % 1000u) / 10u, 2);
+		sb_str(&b, "V ");
+	}
+	if (s->has_loc)
+		sb_str(&b, TR(M17A_VALUE_POS, "pos "));
+	if (s->has_status) {
+		sb_chr(&b, 'S');
+		sb_u32(&b, s->status, 1);
+		sb_chr(&b, ' ');
+	}
+	age_text(&b, s->at_ms);
+}
+
+static void st_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	const m17l_station_t *s = st_at(i);
+	static char t[48];
+	sbuf_t b;
+	if (s == NULL)
+		return;
+	if (!s->has_loc) {
+		compose_open(s->addr, "");
+		return;
+	}
+	sb_init(&b, t, sizeof t);
+	sb_i32(&b, s->loc.lat_e7 / 10000000);
+	sb_chr(&b, '.');
+	sb_u32(&b, (uint32_t)((s->loc.lat_e7 < 0 ? -s->loc.lat_e7 : s->loc.lat_e7) % 10000000) / 1000u, 4);
+	sb_str(&b, " ");
+	sb_i32(&b, s->loc.lon_e7 / 10000000);
+	sb_chr(&b, '.');
+	sb_u32(&b, (uint32_t)((s->loc.lon_e7 < 0 ? -s->loc.lon_e7 : s->loc.lon_e7) % 10000000) / 1000u, 4);
+	ui_toast(t);
+}
+
+const ui_scr_def_t m17a_stations_screen = {
+	.name = "m17a-stations", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_STATIONS, "Stations heard"),
+	.empty = TRN(M17A_EMPTY_STATIONS, "No reports heard yet"),
+	.hint = TRN(HINT_BACK, "Back"), .count = st_count, .item = st_item, .select = st_select,
+};
+
+// ======================= sharing and receipts =======================
+enum { SE_LOC, SE_BAT, SE_RECEIPTS, SE_ASK, SE_ROUTE, SE_N };
+
+static uint16_t set_count(void) { return SE_N; }
+
+static void set_item(uint16_t i, ui_item_t *it)
+{
+	m17l_apps_t *a = apps();
+	bool v = false;
+	if (a == NULL)
+		return;
+	switch (i) {
+	case SE_LOC: str_copy(it->label, sizeof it->label, TR(M17A_SET_LOC, "Share my position")); v = a->msgr.set.share_location; break;
+	case SE_BAT: str_copy(it->label, sizeof it->label, TR(M17A_SET_BAT, "Share my battery")); v = a->msgr.set.share_battery; break;
+	case SE_RECEIPTS: str_copy(it->label, sizeof it->label, TR(M17A_SET_RECEIPTS, "Send receipts")); v = a->msgr.set.receipts; break;
+	case SE_ASK: str_copy(it->label, sizeof it->label, TR(M17A_SET_ASK, "Ask for receipts")); v = a->msgr.set.ask_receipt; break;
+	default:
+		str_copy(it->label, sizeof it->label, TR(M17A_SET_ROUTE, "New messages go"));
+		str_copy(it->value, sizeof it->value, a->msgr.set.via == M17L_VIA_VOICE ? TR(M17A_ROUTE_VOICE, "with my next PTT") :
+			TR(M17A_ROUTE_PACKET, "now, as a packet"));
+		return;
+	}
+	str_copy(it->value, sizeof it->value, v ? TR(M17L_VALUE_ON, "ON") : TR(M17L_VALUE_OFF, "Off"));
+	if (v && (i == SE_LOC))
+		it->flags |= UI_ITEM_WARN;
+}
+
+static void set_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	m17l_apps_t *a = apps();
+	if (a == NULL)
+		return;
+	switch (i) {
+	case SE_LOC: a->msgr.set.share_location = !a->msgr.set.share_location; break;
+	case SE_BAT: a->msgr.set.share_battery = !a->msgr.set.share_battery; break;
+	case SE_RECEIPTS: a->msgr.set.receipts = !a->msgr.set.receipts; break;
+	case SE_ASK: a->msgr.set.ask_receipt = !a->msgr.set.ask_receipt; break;
+	default: a->msgr.set.via = a->msgr.set.via == M17L_VIA_VOICE ? M17L_VIA_PACKET : M17L_VIA_VOICE; break;
+	}
+	ui_dirty();
+}
+
+static const char *set_body(void)
+{
+	return TR(M17A_SET_BODY, "Position and battery go only inside your own 1600 voice transmissions, and only while on. "
+		  "Receipts too: the radio never transmits by itself. All off at power-up.");
+}
+
+const ui_scr_def_t m17a_set_screen = {
+	.name = "m17a-settings", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_SET, "Sharing"),
+	.hint = TRN(HINT_BACK, "Back"), .count = set_count, .item = set_item, .select = set_select, .body = set_body,
+};
+
+// ======================= RF link tester =======================
+enum { LT_PEER, LT_COUNT, LT_INTERVAL, LT_PAYLOAD, LT_START, LT_RESPOND, LT_CLEAR, LT_N };
+
+static uint16_t lt_rows(void) { return LT_N; }
+
+static void lt_item(uint16_t i, ui_item_t *it)
+{
+	m17l_apps_t *a = apps();
+	char call[12];
+	sbuf_t b;
+	if (a == NULL)
+		return;
+	sb_init(&b, it->value, sizeof it->value);
+	switch (i) {
+	case LT_PEER:
+		str_copy(it->label, sizeof it->label, TR(M17A_LT_PEER, "Peer station"));
+		m17l_addr_text(lt_peer, call);
+		sb_str(&b, lt_peer ? call : TR(M17A_LT_PICK, "pick one"));
+		break;
+	case LT_COUNT: str_copy(it->label, sizeof it->label, TR(M17A_LT_COUNT, "Packets")); sb_u32(&b, lt_count, 1); break;
+	case LT_INTERVAL:
+		str_copy(it->label, sizeof it->label, TR(M17A_LT_INTERVAL, "Every"));
+		sb_u32(&b, lt_interval_s, 1);
+		sb_str(&b, " s");
+		break;
+	case LT_PAYLOAD:
+		str_copy(it->label, sizeof it->label, TR(M17A_LT_PAYLOAD, "Test bytes"));
+		sb_u32(&b, lt_payload, 1);
+		break;
+	case LT_START:
+		str_copy(it->label, sizeof it->label, a->lt.state == M17L_LT_RUNNING ? TR(M17A_LT_STOP, "Stop the test") :
+			TR(M17A_LT_START, "Start test (transmits)"));
+		it->flags |= UI_ITEM_WARN;
+		break;
+	case LT_RESPOND:
+		str_copy(it->label, sizeof it->label, TR(M17A_LT_RESPOND, "Answer a peer's test"));
+		sb_str(&b, a->lt.respond ? TR(M17L_VALUE_ON, "ON") : TR(M17L_VALUE_OFF, "Off"));
+		if (a->lt.respond)
+			it->flags |= UI_ITEM_WARN;
+		break;
+	default: str_copy(it->label, sizeof it->label, TR(M17A_LT_CLEAR, "Clear results")); break;
+	}
+}
+
+static void lt_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	m17l_apps_t *a = apps();
+	static const uint16_t counts[] = {10, 20, 50, 100, 200};
+	static const uint16_t ivals[] = {1, 2, 5, 10};
+	static const uint8_t pays[] = {8, 40, 80};
+	if (a == NULL)
+		return;
+	switch (i) {
+	case LT_PEER: to_for = 1; ui_push(SCR_M17A_TO, 0); return;
+	case LT_COUNT: {
+		unsigned k = 0;
+		while (k < 5 && counts[k] != lt_count) k++;
+		lt_count = counts[(k + 1) % 5];
+		break;
+	}
+	case LT_INTERVAL: {
+		unsigned k = 0;
+		while (k < 4 && ivals[k] != lt_interval_s) k++;
+		lt_interval_s = ivals[(k + 1) % 4];
+		break;
+	}
+	case LT_PAYLOAD: {
+		unsigned k = 0;
+		while (k < 3 && pays[k] != lt_payload) k++;
+		lt_payload = pays[(k + 1) % 3];
+		break;
+	}
+	case LT_START:
+		if (a->lt.state == M17L_LT_RUNNING) {
+			m17l_lt_stop(&a->lt);
+			ui_toast(TR(M17A_LT_STOPPED, "Test stopped"));
+		} else if (lt_peer == 0 || lt_peer == BCAST) {
+			ui_toast(TR(M17A_LT_NEED_PEER, "Pick the peer station first"));
+		} else {
+			ui_push(SCR_M17A_LT_ASK, 0);
+		}
+		return;
+	case LT_RESPOND:
+		if (a->lt.respond) {
+			m17l_lt_respond(&a->lt, false, false, 0);
+			ui_toast(TR(M17A_LT_RESP_OFF, "No longer answering"));
+		} else {
+			ui_push(SCR_M17A_LT_ASK, 1);
+		}
+		return;
+	default:
+		m17l_lt_reset_rx(&a->lt);
+		a->lt.sent = a->lt.refused = a->lt.echoes = 0;
+		break;
+	}
+	if (lt_count * lt_interval_s > M17L_LT_MAX_RUN_MS / 1000u)
+		lt_interval_s = (uint16_t)(M17L_LT_MAX_RUN_MS / 1000u / lt_count);
+	ui_dirty();
+}
+
+static void sb_ppm_pct(sbuf_t *b, uint32_t ppm)
+{
+	sb_u32(b, ppm / 10000u, 1);
+	sb_chr(b, '.');
+	sb_u32(b, (ppm % 10000u) / 100u, 2);
+	sb_chr(b, '%');
+}
+
+static const char *lt_body(void)
+{
+	static char t[220];
+	m17l_apps_t *a = apps();
+	m17l_lt_report_t r;
+	sbuf_t b;
+	sb_init(&b, t, sizeof t);
+	if (a == NULL)
+		return t;
+	m17l_lt_report(&a->lt, &r);
+	sb_str(&b, TR(M17A_LT_TX, "TX "));
+	sb_u32(&b, r.sent, 1);
+	if (r.refused) {
+		sb_str(&b, " (");
+		sb_u32(&b, r.refused, 1);
+		sb_str(&b, TR(M17A_LT_REFUSED, " refused)"));
+	}
+	sb_str(&b, TR(M17A_LT_ECHO, "  echo "));
+	sb_u32(&b, r.echoes, 1);
+	if (r.rtt_valid) {
+		sb_str(&b, TR(M17A_LT_RTT, "  RTT "));
+		sb_u32(&b, r.rtt_avg_ms, 1);
+		sb_str(&b, " ms");
+	}
+	sb_chr(&b, '\n');
+	sb_str(&b, TR(M17A_LT_RX, "RX "));
+	sb_u32(&b, r.received, 1);
+	sb_str(&b, TR(M17A_LT_LOST, " lost "));
+	sb_u32(&b, r.lost, 1);
+	sb_str(&b, " PER ");
+	sb_ppm_pct(&b, r.per_ppm);
+	sb_chr(&b, '\n');
+	sb_str(&b, "BER ");
+	if (r.bits) {
+		uint64_t ppm = r.bit_errors * 1000000u / r.bits;
+		sb_ppm_pct(&b, (uint32_t)ppm);
+	} else {
+		sb_chr(&b, '-');
+	}
+	sb_str(&b, "  RSSI ");
+	if (r.rssi_avg != M17L_LT_NO_RSSI) {
+		sb_i32(&b, r.rssi_avg);
+		sb_str(&b, " dBm");
+	} else {
+		sb_chr(&b, '-');
+	}
+	sb_chr(&b, '\n');
+	sb_str(&b, TR(M17A_LT_GOODPUT, "Goodput "));
+	sb_u32(&b, r.goodput_bps, 1);
+	sb_str(&b, TR(M17A_LT_VOICE, " bit/s  voice "));
+	if (r.voice_frames + r.voice_lost)
+		sb_ppm_pct(&b, r.continuity_ppm);
+	else
+		sb_chr(&b, '-');
+	return t;
+}
+
+const ui_scr_def_t m17a_lt_screen = {
+	.name = "m17a-linktest", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_LT, "Link test"),
+	.hint = TRN(HINT_BACK, "Back"), .count = lt_rows, .item = lt_item, .select = lt_select, .body = lt_body,
+};
+
+// The question before the radio transmits for a test (arg 0: a run; 1: the responder). No is first and the focus;
+// only the radio's own keys can say yes
+static uint16_t lta_count(void) { return 2; }
+
+static void lta_item(uint16_t i, ui_item_t *it)
+{
+	str_copy(it->label, sizeof it->label, i == 0 ? TR(M17L_ASK_NO, "No") : TR(M17A_LTA_YES, "Yes, transmit"));
+	if (i == 1)
+		it->flags |= UI_ITEM_WARN;
+}
+
+static void lta_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	m17l_apps_t *a = apps();
+	bool yes = i == 1 && local_keys() && a != NULL;
+	uint16_t what = ui_frame()->arg;
+	bool ok = false;
+	if (yes && what == 0) {
+		m17l_lt_config_t c = {lt_peer, lt_count, (uint32_t)lt_interval_s * 1000u, lt_payload};
+		ok = m17l_lt_start(&a->lt, &c, true, a->ops.now_ms(a->ops.ctx));
+	} else if (yes) {
+		ok = m17l_lt_respond(&a->lt, true, true, a->ops.now_ms(a->ops.ctx));
+	}
+	ui_pop();
+	ui_toast(ok ? (what == 0 ? TR(M17A_LTA_STARTED, "Test running") : TR(M17A_LTA_RESPONDING, "Answering for 10 min")) :
+		i == 1 && !local_keys() ? TR(M17L_TOAST_REMOTE_KEYS, "Use the radio's own keys") :
+		i == 1 ? TR(M17A_LTA_REFUSED, "Not started: M17 channel and callsign?") : TR(M17A_LTA_NO, "Nothing sent"));
+}
+
+static const char *lta_body(void)
+{
+	static char t[220];
+	sbuf_t b;
+	char call[12];
+	sb_init(&b, t, sizeof t);
+	if (ui_frame()->arg == 0) {
+		m17l_addr_text(lt_peer, call);
+		sb_str(&b, TR(M17A_LTA_RUN, "Transmit "));
+		sb_u32(&b, lt_count, 1);
+		sb_str(&b, TR(M17A_LTA_PACKETS_TO, " test packets to "));
+		sb_str(&b, call);
+		sb_str(&b, TR(M17A_LTA_OVER, " over "));
+		sb_u32(&b, (uint32_t)lt_count * lt_interval_s, 1);
+		sb_str(&b, " s?");
+	} else {
+		sb_str(&b, TR(M17A_LTA_RESP, "Answer each test packet addressed to you, for 10 minutes (500 at most)?"));
+	}
+	sb_chr(&b, '\n');
+	sb_str(&b, TR(M17A_LTA_RULES, "Only with a cooperating station, on a frequency you may use. TX checks stay."));
+	return t;
+}
+
+const ui_scr_def_t m17a_lt_ask_screen = {
+	.name = "m17a-linktest-ask", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_LTA, "Transmit?"),
+	.hint = TRN(HINT_OK_CHOOSE_BACK_CANCELS, "OK choose  Back cancel"),
+	.count = lta_count, .item = lta_item, .select = lta_select, .body = lta_body,
+};
+
+// ======================= radio health =======================
+typedef struct { sbuf_t *b; uint8_t n; } hctx_t;
+static const char *const h_show[][2] = {
+	{"health.battery_v", "Battery V"}, {"health.uptime_s", "Up s"}, {"health.mode", "Mode"},
+	{"health.rssi_dbm", "RSSI"}, {"health.hostlink", "Host link"}, {"health.deadline_misses", "Late 1600"},
+	{"health.codec_dec_us_avg", "Dec us"}, {"health.codec_enc_us_avg", "Enc us"},
+	{"health.audio_underruns", "Underruns"}, {"health.audio_overruns", "Overruns"},
+	{"health.stack_min_free", "Stack min"}, {"health.heap_min_free", "Heap min"},
+	{"health.watchdog_max_gap_ms", "WDT gap ms"}, {"health.remote_tx", "Remote TX"},
+	{"apps.rx_vd", "VD in"}, {"apps.vd_crc_fail", "VD CRC bad"}, {"apps.pkts_dropped", "Pkt drops"},
+};
+
+static void h_kv(void *ctx, const char *k, const char *v)
+{
+	hctx_t *h = ctx;
+	for (unsigned i = 0; i < sizeof h_show / sizeof h_show[0]; i++) {
+		if (strcmp(k, h_show[i][0]) != 0)
+			continue;
+		sb_str(h->b, h_show[i][1]);
+		sb_chr(h->b, ' ');
+		sb_str(h->b, v);
+		sb_str(h->b, (++h->n & 1u) ? "   " : "\n");
+	}
+}
+
+static const char *he_body(void)
+{
+	static char t[400];
+	sbuf_t b;
+	hctx_t h = {&b, 0};
+	sb_init(&b, t, sizeof t);
+	m17l_rf_health(h_kv, &h);
+	if (apps() != NULL)
+		m17l_apps_view(apps(), h_kv, &h);
+	sb_str(&b, TR(M17A_HEALTH_FOOT, "\n- : not measured on this radio"));
+	return t;
+}
+
+static uint16_t he_count(void) { return 0; }
+
+const ui_scr_def_t m17a_health_screen = {
+	.name = "m17a-health", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_HEALTH, "Radio health"),
+	.hint = TRN(HINT_BACK, "Back"), .count = he_count, .body = he_body,
+};
+
+#if CONFIG_M17LINK_SCOPE
+// ======================= band scope (experimental, receive only) =======================
+static uint16_t sc_cursor;
+static uint8_t sc_span = 1;		// index into spans
+static const uint32_t sc_steps[] = {6250u, 12500u, 25000u, 100000u};
+
+static void sc_config(m17l_scope_config_t *c)
+{
+	const radio_view_t *v = ui_view();
+	c->step_hz = sc_steps[sc_span];
+	c->bins = 48;
+	c->settle_ms = 60;		// placeholder until measured on the radio (BAND_SCOPE.md)
+	c->reads = 1;
+	uint32_t half = c->step_hz * (c->bins / 2u);
+	c->start_hz = v->ch.rx_hz > half ? v->ch.rx_hz - half : v->ch.rx_hz;
+	m17l_apps_t *a = apps();
+	if (a != NULL && m17l_scope_active(&a->scope))
+		c->start_hz = a->scope.cfg.start_hz;
+}
+
+static const char *sc_blocked(void)
+{
+	switch (m17l_rf_scope_why()) {
+	case 0: return NULL;
+	case 1: return TR(M17A_SC_TX, "Not while transmitting");
+	case 2: return TR(M17A_SC_RX, "Not while a signal is received");
+	case 3: return TR(M17A_SC_VFO, "Open the VFO first");
+	case 4: return TR(M17A_SC_SCAN, "Stop scan or dual watch first");
+	case 5: return TR(M17A_SC_HOTSPOT, "Not in hotspot mode");
+	default: return TR(M17A_SC_NONE, "Not in this build");
+	}
+}
+
+static void sc_draw(void)
+{
+	m17l_apps_t *a = apps();
+	gfx_clear(ui_col.bg);
+	int y = ui_draw_top(ui_view(), &ui_st, TR(M17A_TITLE_SCOPE, "Band scope"), NULL) + 2;
+	int w = gfx_width(), h = ui_layout.hint_y - y - ui_layout.small->h * 2 - 6;
+	if (a == NULL || h < 20) {
+		ui_draw_bottom(&ui_st, TR(HINT_BACK, "Back"));
+		return;
+	}
+	const m17l_scope_t *s = &a->scope;
+	unsigned n = s->cfg.bins ? s->cfg.bins : 48u;
+	int bw = (w - 4) / (int)n;
+	int x0 = (w - bw * (int)n) / 2, base = y + h;
+	gfx_hline(x0, base, bw * (int)n, ui_col.line);
+	for (unsigned i = 0; i < n && i < M17L_SCOPE_BINS; i++) {
+		int16_t lv = s->level[i], pk = s->peak[i];
+		int x = x0 + (int)i * bw;
+		if (lv != M17L_SCOPE_NO_RSSI) {
+			int hh = (lv + 130) * h / 80;		// -130 .. -50 dBm
+			hh = hh < 1 ? 1 : hh > h ? h : hh;
+			gfx_fill(x, base - hh, bw > 1 ? bw - 1 : 1, hh, i == sc_cursor ? ui_col.focus : ui_col.rx);
+		}
+		if (pk != M17L_SCOPE_NO_RSSI) {
+			int ph = (pk + 130) * h / 80;
+			ph = ph < 1 ? 1 : ph > h ? h : ph;
+			gfx_hline(x, base - ph, bw > 1 ? bw - 1 : 1, ui_col.warn);
+		}
+	}
+	gfx_vline(x0 + (int)sc_cursor * bw + bw / 2, y, h, ui_col.dim);
+	char t[64];
+	sbuf_t b;
+	sb_init(&b, t, sizeof t);
+	uint32_t hz = s->cfg.step_hz ? m17l_scope_bin_hz(s, sc_cursor) : ui_view()->ch.rx_hz;
+	sb_u32(&b, hz / 1000000u, 1);
+	sb_chr(&b, '.');
+	sb_u32(&b, (hz % 1000000u) / 1000u, 3);
+	sb_str(&b, " MHz ");
+	if (s->level[sc_cursor] != M17L_SCOPE_NO_RSSI) {
+		sb_i32(&b, s->level[sc_cursor]);
+		sb_str(&b, " dBm");
+	}
+	gfx_text(ui_layout.small, 2, base + 3, t, ui_col.fg);
+	sb_init(&b, t, sizeof t);
+	const char *why = m17l_scope_active(s) ? NULL : sc_blocked();
+	if (why != NULL) {
+		sb_str(&b, why);
+	} else {
+		sb_str(&b, m17l_scope_active(s) ? TR(M17A_SC_SWEEP, "sweeping ") : TR(M17A_SC_IDLE, "stopped "));
+		sb_u32(&b, sc_steps[sc_span] / 100u / 10u, 1);
+		sb_chr(&b, '.');
+		sb_u32(&b, sc_steps[sc_span] / 100u % 10u, 1);
+		sb_str(&b, TR(M17A_SC_KHZ, " kHz steps, "));
+		sb_u32(&b, s->last_sweep_ms, 1);
+		sb_str(&b, " ms");
+	}
+	gfx_text(ui_layout.small, 2, base + 3 + ui_layout.small->h, t, why != NULL ? ui_col.warn : ui_col.dim);
+	ui_draw_bottom(&ui_st, TR(M17A_SC_HINT, "OK run  1 once  # step  0 peaks  hold OK tune"));
+	ui_draw_banner(&ui_st);
+}
+
+static bool sc_key(const input_event_t *ev)
+{
+	m17l_apps_t *a = apps();
+	if (a == NULL)
+		return false;
+	m17l_scope_t *s = &a->scope;
+	uint32_t now = a->ops.now_ms(a->ops.ctx);
+	if (ev->gesture != GESTURE_PRESS && ev->gesture != GESTURE_REPEAT && ev->gesture != GESTURE_LONG &&
+	    ev->action != ACT_ENC_STEP)
+		return false;
+	int dir = 0;
+	if (ev->action == ACT_ENC_STEP)
+		dir = ev->value > 0 ? 1 : -1;
+	else if (ev->action == ACT_NAV_RIGHT || ev->action == ACT_NAV_DOWN)
+		dir = 1;
+	else if (ev->action == ACT_NAV_LEFT || ev->action == ACT_NAV_UP)
+		dir = -1;
+	if (dir != 0) {
+		unsigned n = s->cfg.bins ? s->cfg.bins : 48u;
+		sc_cursor = (uint16_t)((sc_cursor + n + (unsigned)(dir + (int)n)) % n);
+		ui_dirty();
+		return true;
+	}
+	if (ev->action == ACT_SELECT && ev->gesture == GESTURE_LONG) {
+		// VFO integration: tune the VFO to the cursor's frequency (receive; PTT keeps every check)
+		if (s->cfg.step_hz != 0 && !m17l_scope_active(s) && m17l_rf_scope_why() == 0) {
+			m17l_rf_scope_tune(m17l_scope_bin_hz(s, sc_cursor));
+			ui_toast(TR(M17A_SC_TUNED, "VFO tuned"));
+		}
+		return true;
+	}
+	if (ev->gesture != GESTURE_PRESS)
+		return false;
+	if (ev->action == ACT_SELECT || ev->action == ACT_DIGIT_1) {
+		if (m17l_scope_active(s)) {
+			m17l_scope_cancel(s);
+		} else {
+			const char *why = sc_blocked();
+			m17l_scope_config_t c;
+			sc_config(&c);
+			if (why != NULL || !m17l_scope_start(s, &c, ev->action == ACT_SELECT, false, now))
+				ui_toast(why != NULL ? why : TR(M17A_SC_RANGE, "Out of the receive range"));
+		}
+		ui_dirty();
+		return true;
+	}
+	if (ev->action == ACT_QUICK || ev->action == ACT_CONTEXT) {	// '#': the step
+		if (!m17l_scope_active(s))
+			sc_span = (uint8_t)((sc_span + 1u) % 4u);
+		ui_dirty();
+		return true;
+	}
+	if (ev->action == ACT_DIGIT_0) {
+		m17l_scope_clear_peaks(s);
+		ui_dirty();
+		return true;
+	}
+	if (ev->action == ACT_BACK)
+		m17l_scope_cancel(s);
+	return false;
+}
+
+static void sc_enter(void)
+{
+	sc_cursor = 24;
+}
+
+const ui_scr_def_t m17a_scope_screen = {
+	.name = "m17a-scope", .flags = 0, .key = sc_key, .draw = sc_draw, .enter = sc_enter,
+};
+#endif
+
+// ======================= the hub's rows and the tick =======================
+uint8_t ui_m17a_unread(void)
+{
+	m17l_apps_t *a = apps();
+	return a != NULL ? a->msgr.unread : 0;
+}
+
+// Every UI tick (ui_m17link_tick): run the service, and say when a message came that the radio's own M17 messages
+// did not already announce (VD messages; standard M17 SMS is announced by RadioFoundry's own inbox)
+void ui_m17a_tick(void)
+{
+	static uint32_t seen_vd;
+	m17l_rf_apps_poll();
+	m17l_apps_t *a = apps();
+	if (a == NULL)
+		return;
+	if (a->msgr.c.rx_vd != seen_vd) {
+		const m17l_msg_t *m = m17l_msgr_inbox_at(&a->msgr, 0);
+		static char t[40];
+		char call[12];
+		seen_vd = a->msgr.c.rx_vd;
+		if (m != NULL && (m->flags & M17L_MSG_F_UNREAD) && !(m->flags & M17L_MSG_F_SMS)) {
+			sbuf_t b;
+			sb_init(&b, t, sizeof t);
+			m17l_addr_text(m->peer, call);
+			sb_str(&b, TR(M17A_TOAST_FROM, "Message from "));
+			sb_str(&b, call);
+			ui_toast(t);
+		}
+	}
+	if (a->lt.state == M17L_LT_DONE) {
+		a->lt.state = M17L_LT_IDLE;
+		ui_toast(TR(M17A_LT_DONE, "Link test done"));
+	}
+}
+#endif
