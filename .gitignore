@@ -1,0 +1,11 @@
+build/
+build-*/
+out/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+captures/synthetic/*.f32
+captures/synthetic/*.cf32
+!captures/synthetic/*.sigmf-meta
+.venv/

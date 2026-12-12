@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MIT
+cmake_minimum_required(VERSION 3.16)
+project(M17Link VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+option(M17LINK_WITH_CODEC2 "Build Codec 2 voice support (LGPL-2.1, dynamically linked)" OFF)
+option(M17LINK_SANITIZE "Build with address/undefined sanitizers" OFF)
+option(M17LINK_TESTS "Build C unit tests" ON)
+
+if(MSVC)
+  add_compile_options(/W4)
+else()
+  add_compile_options(-Wall -Wextra -Wshadow -Wno-unused-parameter)
+  if(M17LINK_SANITIZE)
+    add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address,undefined)
+  endif()
+endif()
+
+add_subdirectory(core)
+add_subdirectory(tools/cli)
+if(M17LINK_TESTS)
+  enable_testing()
+  add_subdirectory(tests/unit)
+endif()

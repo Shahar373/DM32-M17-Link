@@ -1,0 +1,3 @@
+[submodule "upstream/m17-conformance"]
+	path = upstream/m17-conformance
+	url = https://github.com/M17-Project/m17-conformance
