@@ -3,6 +3,7 @@
  * tester. SIMULATION only: nothing here touches a radio. */
 #include "m17l_lt.h"
 #include "m17l_msgr.h"
+#include "m17l_scope.h"
 #include "m17l_store.h"
 #include "m17l_vd.h"
 
@@ -625,6 +626,95 @@ static void test_lt(void)
     CHECK(rb.per_ppm <= 1000000);
 }
 
+
+/* ---------------- band scope ---------------- */
+
+typedef struct {
+    uint32_t rx_hz, home;
+    int tunes, reads;
+    bool fail_tune, no_rssi;
+    uint32_t sig_hz;
+} fscope_t;
+
+static bool sc_tune(void *c, uint32_t hz) { fscope_t *f = c; if (f->fail_tune) return false; f->rx_hz = hz; f->tunes++; return true; }
+static bool sc_rssi(void *c, int16_t *d)
+{
+    fscope_t *f = c;
+    if (f->no_rssi)
+        return false;
+    f->reads++;
+    uint32_t off = f->rx_hz > f->sig_hz ? f->rx_hz - f->sig_hz : f->sig_hz - f->rx_hz;
+    *d = (int16_t)(off < 6250 ? -60 : off < 20000 ? -90 : -120);
+    return true;
+}
+static bool sc_band(void *c, uint32_t hz) { (void)c; return hz >= 136000000u && hz <= 174000000u; }
+static uint32_t sc_cur(void *c) { return ((fscope_t *)c)->home; }
+
+static void test_scope(void)
+{
+    static m17l_scope_t s;
+    fscope_t f = {145550000u, 145550000u, 0, 0, false, false, 145500000u};
+    m17l_scope_ops_t ops = {sc_tune, sc_rssi, sc_band, sc_cur, &f};
+    m17l_scope_init(&s, &ops);
+    m17l_scope_config_t c = {145400000u, 12500u, 17, 10, 2};
+
+    m17l_scope_config_t bad = c;
+    bad.step_hz = 1000;
+    CHECK(!m17l_scope_start(&s, &bad, false, false, 0));
+    bad = c;
+    bad.bins = M17L_SCOPE_BINS + 1;
+    CHECK(!m17l_scope_start(&s, &bad, false, false, 0));
+    bad = c;
+    bad.start_hz = 173900000u;                  /* runs out of the receive range */
+    CHECK(!m17l_scope_start(&s, &bad, false, false, 0));
+    CHECK(!m17l_scope_start(&s, &c, false, true, 0));     /* busy: TX or a call */
+
+    CHECK(m17l_scope_start(&s, &c, false, false, 0));
+    uint32_t t = 0;
+    while (m17l_scope_active(&s) && t < 100000) {
+        m17l_scope_tick(&s, t, false);
+        t += 1;
+    }
+    CHECK(s.stop_reason == M17L_SCOPE_STOP_SINGLE && s.sweeps == 1 && f.rx_hz == f.home);
+    CHECK(f.reads == 17 * 2 && f.tunes == 17 + 1);
+    int best = m17l_scope_strongest(&s, false);
+    CHECK(best == 8 && m17l_scope_bin_hz(&s, (unsigned)best) == 145500000u);
+    CHECK(s.level[8] == -60 && s.level[0] == -120);
+    /* the sweep time is about bins x (settle + reads) with this 1 ms tick */
+    CHECK(s.last_sweep_ms >= 17u * 10u && s.last_sweep_ms <= 17u * 14u);
+    CHECK(m17l_scope_sweep_ms(&c, 2, 1) == 17u * (2u + 10u + 2u));
+
+    /* continuous with peak hold; the signal moves; a PTT press stops it at once */
+    CHECK(m17l_scope_start(&s, &c, true, false, t));
+    for (int i = 0; i < 400; i++, t++)
+        m17l_scope_tick(&s, t, false);
+    f.sig_hz = 145450000u;
+    for (int i = 0; i < 800; i++, t++)
+        m17l_scope_tick(&s, t, false);
+    CHECK(s.sweeps >= 3 && m17l_scope_strongest(&s, false) == 4);
+    CHECK(s.peak[8] == -60 && s.peak[4] == -60);
+    m17l_scope_tick(&s, t, true);
+    CHECK(!m17l_scope_active(&s) && s.stop_reason == M17L_SCOPE_STOP_BUSY && f.rx_hz == f.home);
+    m17l_scope_clear_peaks(&s);
+    CHECK(m17l_scope_strongest(&s, true) == -1);
+
+    /* cancel; tune failure; no RSSI */
+    CHECK(m17l_scope_start(&s, &c, true, false, t));
+    m17l_scope_tick(&s, t++, false);
+    m17l_scope_cancel(&s);
+    CHECK(s.stop_reason == M17L_SCOPE_STOP_USER && f.rx_hz == f.home);
+    f.fail_tune = true;
+    CHECK(m17l_scope_start(&s, &c, false, false, t));
+    m17l_scope_tick(&s, t++, false);
+    CHECK(s.stop_reason == M17L_SCOPE_STOP_TUNE_FAIL && !m17l_scope_active(&s));
+    f.fail_tune = false;
+    f.no_rssi = true;
+    CHECK(m17l_scope_start(&s, &c, false, false, t));
+    while (m17l_scope_active(&s))
+        m17l_scope_tick(&s, t++, false);
+    CHECK(s.rssi_missing == 17 && m17l_scope_strongest(&s, false) == -1);
+}
+
 int main(void)
 {
     test_vd_codec();
@@ -633,6 +723,7 @@ int main(void)
     test_msgr();
     test_store();
     test_lt();
+    test_scope();
     printf("m17l apps: %d/%d checks passed\n", checks - fails, checks);
     return fails ? 1 : 0;
 }

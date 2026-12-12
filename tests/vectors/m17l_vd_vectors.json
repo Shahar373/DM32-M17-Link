@@ -1,0 +1,10 @@
+{"crc_123456789": 30507, "vectors": [
+  {"name": "text", "type": 1, "flags": 0, "id": 1, "dst": 0, "body": "4351204351206465204e3043414c4c", "encoded": "d1010000010f4351204351206465204e3043414c4c21d7", "slots": ["f0d1010000010f43", "b151204351206465", "b2204e3043414c4c", "8b21d70000000000"]},
+  {"name": "text_utf8_dst_ackreq", "type": 1, "flags": 3, "id": 43981, "dst": 6636321, "body": "d7a9d79cd795d79d203733", "encoded": "d10103abcd0000006543210bd7a9d79cd795d79d2037333ec6", "slots": ["f0d10103abcd0000", "b1006543210bd7a9", "b2d79cd795d79d20", "9b37333ec6000000"]},
+  {"name": "location", "type": 2, "flags": 0, "id": 7, "dst": 0, "body": "1325a68714c9bcf8fff401", "encoded": "d1020000070b1325a68714c9bcf8fff401cc24", "slots": ["f0d1020000070b13", "b125a68714c9bcf8", "a2fff401cc240000"]},
+  {"name": "battery", "type": 3, "flags": 0, "id": 8, "dst": 0, "body": "1cf43f01", "encoded": "d103000008041cf43f01fc5b", "slots": ["f0d103000008041c", "a1f43f01fc5b0000"]},
+  {"name": "status", "type": 4, "flags": 0, "id": 9, "dst": 0, "body": "03515256203134352e353030", "encoded": "d1040000090c03515256203134352e353030a692", "slots": ["f0d1040000090c03", "b151525620313435", "aa2e353030a69200"]},
+  {"name": "telemetry", "type": 5, "flags": 0, "id": 10, "dst": 0, "body": "01ffffffd6c8075bcd15", "encoded": "d10500000a0a01ffffffd6c8075bcd151987", "slots": ["f0d10500000a0a01", "b1ffffffd6c8075b", "9acd151987000000"]},
+  {"name": "ack", "type": 6, "flags": 2, "id": 11, "dst": 1193046, "body": "abcd00", "encoded": "d10602000b00000012345603abcd00c153", "slots": ["f0d10602000b0000", "b10012345603abcd", "9200c15300000000"]},
+  {"name": "linktest", "type": 7, "flags": 0, "id": 5, "dst": 0, "body": "000000050001e24005afaa814af2ee073a4f5d448670bdb343", "encoded": "d10700000519000000050001e24005afaa814af2ee073a4f5d448670bdb3430481", "slots": ["f0d1070000051900", "b10000050001e240", "b205afaa814af2ee", "b3073a4f5d448670", "a4bdb34304810000"]}
+]}
