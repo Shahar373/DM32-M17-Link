@@ -22,6 +22,9 @@
 #include "radio/m17link_tx_guard.h"
 #endif
 #include "m17/m17.h"
+#if CONFIG_M17LINK_C2_1600
+#include "m17/m17Voice.h"
+#endif
 #include "ui/ui_svc.h"
 #if CONFIG_NET_PPP
 #include "net/ppp.h"
@@ -325,6 +328,14 @@ void m17link_view(dl_text_t *t)
 	for (unsigned i = 0; i < M17L_TXSRC_COUNT; i++)
 		dl_text(t, "m17link.remote_%s=%lu/%lu\n", src[i], (unsigned long)g.used[i], (unsigned long)g.refused[i]);
 #endif
+#if CONFIG_M17LINK_C2_1600
+	// Codec 2 1600 on the radio (experimental): the setting for the radio's own transmissions, and what was coded
+	m17_voice_1600_counts_t c;
+	m17VoiceGet1600Counts(&c);
+	dl_text(t, "m17link.c1600=1\nm17link.tx_codec=%s\nm17link.c1600_rx_frames=%lu\nm17link.c1600_rx_lost=%lu\n"
+		"m17link.c1600_tx_frames=%lu\nm17link.c1600_tx_data=%lu\n", m17VoiceTx1600Setting() ? "1600" : "3200",
+		(unsigned long)c.rx_frames, (unsigned long)c.rx_lost, (unsigned long)c.tx_frames, (unsigned long)c.tx_data);
+#endif
 }
 
 void m17link_host_confirm(bool allow)
@@ -381,6 +392,10 @@ bool ui_svc_m17link(ui_m17link_t *out)
 #if CONFIG_M17LINK_TX_GUARD
 	out->remote_tx = m17link_remote_tx_allowed(hal_millis());
 #endif
+#if CONFIG_M17LINK_C2_1600
+	out->c1600_built = true;
+	out->c1600_tx = m17VoiceTx1600Setting();
+#endif
 	// what the shared serial port carries now (one protocol at a time: core/hostlink/hostlink.c decides)
 	switch (hostlink_mode()) {
 	case HOSTLINK_TNC: out->port_mode = UI_M17L_PORT_KISS; break;
@@ -409,6 +424,11 @@ bool ui_svc_m17link_remote(bool on)
 }
 #else
 void ui_svc_m17link_answer(bool allow) { m17link_host_confirm(allow); }
+#endif
+#if CONFIG_M17LINK_C2_1600
+// The codec of the radio's own M17 voice: 3200, or 1600 with 8 data bytes a frame (voice+data). Not a TX action: it
+// keys nothing, and it takes effect at the next PTT
+void ui_svc_m17link_codec(bool c1600) { m17VoiceSetTx1600(c1600); }
 #endif
 void ui_svc_m17link_disarm(void) { m17link_host_disarm(); }
 bool ui_svc_m17link_select(uint8_t p) { return m17link_host_select((m17link_personality_t)p); }

@@ -125,6 +125,9 @@ lost), so such a message only failed after its retries. It now resends in full
 | `build_profiles.sh m17link-daily m17link-experimental` | both build; real `tx()`, guard linked, no RAM stub, KISS linked |
 | `make stack-check`, m17link-daily and m17link-experimental | every task fits; least free idle task 120 B (as upstream) |
 | Overlay 0004 against the other profiles | `daily-rx-only-novoice` and `daily` byte-identical with and without it (same commit time) |
+| RadioFoundry host suite with overlays 0001–0005 | rc 0; `m17VoiceC1600Test` 1,711 checks (1600 RX queue and halves, TX pairs, drop of a whole pair, release, codec switch), `m17VoiceTest` 248, `m17VoiceTxTest` 1,564; `run-ui` 11,975 screens, 0 problems, with the new codec-row script |
+| `research/codec2` `test_c2x1600` (and the ASan/UBSan build) | PASS; check 7 golden digest `f9a0285d` over 300 frames unchanged by the half-frame split; check 8 halves equal whole frames with the scratch overwritten between halves |
+| `build_profiles.sh` with overlay 0005 | m17link-experimental 640,176 B / 179,600 B, 1600 symbols linked; `m17link-daily`, `daily-rx-only-novoice`, `daily` byte-identical with and without 0005; stack check: every task fits, least free idle task 120 B |
 | Preflight `--rxtx` (`tests/tools`, 26 tests in all) | correct RX+TX image passes; guard off, stub entry on, RX-only flags, stub `tx`, missing guard symbol and RAM stub each FAIL; c2fx gives the local-build licence WARN |
 
 ## Not tested (needs hardware or the operator)

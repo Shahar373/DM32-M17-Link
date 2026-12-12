@@ -16,6 +16,8 @@ and the TX gates H1/H2 are open. Next operator action: G0 (Windows validation an
 - Neither is published, because both link c2fx.
 - The operator plan is receive first, then separately approved transmission into a dummy load
   ([RXTX_OPERATOR_TEST_PLAN.md](docs/release/RXTX_OPERATOR_TEST_PLAN.md)).
+- `m17link-experimental` now plays and sends Codec 2 1600 voice+data on the radio itself (overlay 0005).
+  IMPLEMENTED, BUILD_VERIFIED, HOST_VERIFIED. Its real-time behaviour on the DM32 is unmeasured.
 - Alpha 0.2 (RX-only) is unchanged.
 
 **Status labels:**

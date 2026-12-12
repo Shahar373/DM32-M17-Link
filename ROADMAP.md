@@ -9,9 +9,11 @@ Ordered by dependency. Items marked **(operator)** need a human at the bench and
   - TX guard (overlay 0004): one local Remote TX permission for every host-originated TX path, host can never clear TX
     inhibit, no debug-link register writes, no RAM stub;
   - preflight `--rxtx`; CI builds and checks both without publishing binaries;
-  - RX-then-TX operator plan with a dummy load ([RXTX_OPERATOR_TEST_PLAN.md](docs/release/RXTX_OPERATOR_TEST_PLAN.md)).
+  - RX-then-TX operator plan with a dummy load ([RXTX_OPERATOR_TEST_PLAN.md](docs/release/RXTX_OPERATOR_TEST_PLAN.md));
+  - native Codec 2 1600 decode and encode in `m17link-experimental` (overlay 0005; split into 20 ms halves,
+    bit-exact; c2fx stays for 3200). Host-verified and build-verified, not timed on the radio.
 - **Next:**
-  - native Codec 2 1600 decode and encode in `m17link-experimental` (P5A prototype; c2fx 3200 stays for 3200);
+  - a data source for the 1600 data half on local TX (now zeros);
   - CPU profiling and optimisation of the decoder (target 25–30 ms worst case per 40 ms frame, to be confirmed on the
     radio);
   - encoder pitch-tracker tests and fixes;

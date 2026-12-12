@@ -252,6 +252,10 @@ needs the operator's approval. Neither was done in this phase.
    - route voice+data (type 3) frames to `c2x1600_decode`;
    - keep the 1600 data half on the existing KISS path;
    - use the lend pool as above.
+
+   Phase 5B status: done in overlay 0005 (`m17link-experimental`). The decoder shares c2fx's memory instead of a lend
+   pool, and decode and encode run as two 20 ms halves per frame (bit-exact with the whole-frame calls).
+   Build-verified and host-verified; C1–C6 still open.
 5. Only after 1–4 pass: a profile with on-radio 1600, with `install_ready` decided at release time.
 
 The host-assisted voice + data mode stays the supported path in the meantime.

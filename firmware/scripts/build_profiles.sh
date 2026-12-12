@@ -31,7 +31,7 @@ vars() {
 	# from clearing TX inhibit, and refuses debug-link register/memory/pin/hwopt writes. No RAM-stub entry.
 	m17link-daily) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n" ;;
 	# Experimental: Daily plus the research features (DMR trunking kept, experimental codec work lands here first)
-	m17link-experimental) echo "$(echo "$DAILY" | sed 's/CONFIG_DMR_TRUNK=n/CONFIG_DMR_TRUNK=y/') CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n" ;;
+	m17link-experimental) echo "$(echo "$DAILY" | sed 's/CONFIG_DMR_TRUNK=n/CONFIG_DMR_TRUNK=y/') CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y" ;;
 	daily-rx-only) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_RX_ONLY=y CONFIG_STUB_ENTRY=n" ;;
 	# RX-only profiles also drop the debug link's jump to a RAM stub (CONFIG_STUB_ENTRY): host code loaded there could
 	# drive any pin. Installs use the boot ROM route, which does not need it (DM32-Trunking research/16, 09)
@@ -99,6 +99,14 @@ for p in "$@"; do
 		if "${TC}csky-elf-nm" "$elf" | grep -q " stub_entry_request$"; then
 			echo "$p: RAM-stub entry linked into an RX+TX image: DO NOT USE THIS IMAGE" >&2; exit 1; fi
 		echo "$p: RX+TX image, TX guard linked, no RAM-stub entry: OK" ;;
+	esac
+	case "$v" in *CONFIG_M17LINK_C2_1600=y*)
+		# Codec 2 1600 on the radio: both halves of the decoder and the encoder linked, from m17link_codec/
+		for s in c2x1600_decode_half c2x1600_encode_half c2x1600_dec_flush m17VoiceSetTx1600; do
+			"${TC}csky-elf-nm" "$elf" | grep -q " $s$" || { echo "$p: $s not linked" >&2; exit 1; }
+		done
+		grep -q "m17link_codec/c2x1600.o" "build/m17link-$p/rfoundry_dm32.map" || { echo "$p: c2x1600 not in the map" >&2; exit 1; }
+		echo "$p: Codec 2 1600 decoder and encoder linked: OK" ;;
 	esac
 	case "$v" in *CONFIG_M17LINK_KISS=y*)
 		# the M17 KISS TNC must be linked into the image, not just compiled

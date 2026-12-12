@@ -93,3 +93,8 @@ decoder would have to be written from Codec 2's LGPL tables and quantisers and m
 done. Voice+data (mode B) therefore works end to end through the host: the host encodes 1600 (Codec 2 via the SDK),
 the radio relays the stream frames over the air, and the receiving host decodes them. On the radio's own speaker,
 mode B voice is silent. This is a documented limitation of Alpha 0.1, not a removed feature.
+
+**Phase 5B:** `m17link-experimental` (overlay 0005) decodes mode B voice on the radio with the native fixed-point
+1600 decoder and can send it from local PTT ("My voice codec: 1600+data"). The stream is still forwarded to the host
+as before. This is IMPLEMENTED, BUILD_VERIFIED and HOST_VERIFIED only; real-time behaviour on the DM32 is unmeasured.
+`m17link-daily` and Alpha 0.2 keep the behaviour above.

@@ -200,13 +200,14 @@ void c2x1600_dec_init(c2x1600_dec_t *d)
     c2fx_dec_init(&d->fx);
 }
 
-static void flush(c2x1600_dec_t *d, int16_t pcm[C2X1600_FRAME_LEN])
+/* the OLA tail, then silence, over one half; the decoder restarts (keeping the noise generator and background) */
+static void flush_half(c2x1600_dec_t *d, int16_t pcm[C2X1600_HALF_LEN])
 {
     uint32_t rng = d->fx.rng;
     int16_t bg = d->fx.bg_log2_q11;
 
     c2fx_ola_tail(d->fx.ola, pcm);
-    for (int n = C2FX_PRIV_HOP; n < C2X1600_FRAME_LEN; n++) {
+    for (int n = C2FX_PRIV_HOP; n < C2X1600_HALF_LEN; n++) {
         pcm[n] = 0;
     }
     c2x1600_dec_init(d);
@@ -214,45 +215,67 @@ static void flush(c2x1600_dec_t *d, int16_t pcm[C2X1600_FRAME_LEN])
     d->fx.bg_log2_q11 = bg;
 }
 
-void c2x1600_decode(c2x1600_dec_t *d, const uint8_t *bits, int16_t pcm[C2X1600_FRAME_LEN], c2fx_scratch_t *scratch)
+void c2x1600_decode_half(c2x1600_dec_t *d, const uint8_t *bits, int16_t pcm[C2X1600_HALF_LEN], c2fx_scratch_t *scratch)
 {
     struct c2fx_priv_dec_scratch *sc = &scratch->dec;
     c2x1600_idx x;
     int16_t cur_q1[C2FX_PRIV_LSP_ORDER];
     uint32_t rng;
-    int lost = bits == NULL;
+    int k0;
 
-    if (lost) {
-        /* two repeats (80 ms) with the energy down 3.1 dB each, then the tail and silence (as c2fx at 3200) */
-        if (!d->front.ready || ++d->lost_run > 2) {
-            flush(d, pcm);
-            return;
+    if (d->half == 2) {
+        for (int n = 0; n < C2X1600_HALF_LEN; n++) {
+            pcm[n] = 0;
         }
-        x = d->prev_idx;
-        x.v[0] = x.v[1] = x.v[2] = x.v[3] = d->front.prev_voiced;
-        for (int h = 0; h < 2; h++) {
-            x.e[h] = x.e[h] >= 2 ? x.e[h] - 2 : 0;
-        }
-    } else {
-        d->lost_run = 0;
-        c2x1600_unpack(bits, &x);
+        d->half = 0;
+        return;
     }
-    d->prev_idx = x;
+    if (d->half == 0) {
+        int lost = bits == NULL;
+
+        if (lost) {
+            /* two repeats (80 ms) with the energy down 3.1 dB each, then the tail and silence (as c2fx at 3200) */
+            if (!d->front.ready || ++d->lost_run > 2) {
+                flush_half(d, pcm);
+                d->half = 2;
+                return;
+            }
+            x = d->prev_idx;
+            x.v[0] = x.v[1] = x.v[2] = x.v[3] = d->front.prev_voiced;
+            for (int h = 0; h < 2; h++) {
+                x.e[h] = x.e[h] >= 2 ? x.e[h] - 2 : 0;
+            }
+        } else {
+            d->lost_run = 0;
+            c2x1600_unpack(bits, &x);
+        }
+        d->prev_idx = x;
+        d->half_lost = (uint8_t)lost;
+        k0 = 0;
+    } else {
+        x = d->prev_idx;
+        k0 = 2;
+    }
     lsp_dequant(x.l, cur_q1);
 
     rng = d->fx.rng ^ C2FX_PHASE_SEED;
-    for (int k = 0; k < 4; k++) {
+    for (int k = k0; k < k0 + 2; k++) {
         c2fx_priv_subframe *s = &sc->sub[k & 1];
         int32_t floor_q11;
 
         dequant_sub(&d->front, &x, cur_q1, k, s);
         c2fx_envelope(s, sc->buffers.envelope.log_den, sc->buffers.envelope.log_num, sc->buffers.envelope.log_p);
-        floor_q11 = c2fx_bg_step(&d->fx.bg_log2_q11, s, lost, sc->buffers.synth.spec);
+        floor_q11 = c2fx_bg_step(&d->fx.bg_log2_q11, s, d->half_lost, sc->buffers.synth.spec);
         c2fx_synth_hop(s, sc->buffers.synth.work, sc->buffers.synth.spec, &d->fx.phi1, &rng, floor_q11, d->fx.ola,
-                       pcm + k * C2FX_PRIV_HOP);
+                       pcm + (k - k0) * C2FX_PRIV_HOP);
     }
     d->fx.rng = rng ^ C2FX_PHASE_SEED;
 
+    if (k0 == 0) {
+        d->half = 1;
+        return;
+    }
+    d->half = 0;
     d->front.ready = 1;
     d->front.prev_voiced = (uint8_t)x.v[3];
     d->front.prev_i = (uint8_t)x.i[1];
@@ -260,6 +283,17 @@ void c2x1600_decode(c2x1600_dec_t *d, const uint8_t *bits, int16_t pcm[C2X1600_F
     for (int j = 0; j < C2FX_PRIV_LSP_ORDER; j++) {
         d->front.prev_lsp_q1[j] = cur_q1[j];
     }
+}
+
+void c2x1600_dec_flush(c2x1600_dec_t *d, int16_t pcm[C2X1600_HALF_LEN])
+{
+    flush_half(d, pcm);
+}
+
+void c2x1600_decode(c2x1600_dec_t *d, const uint8_t *bits, int16_t pcm[C2X1600_FRAME_LEN], c2fx_scratch_t *scratch)
+{
+    c2x1600_decode_half(d, bits, pcm, scratch);
+    c2x1600_decode_half(d, NULL, pcm + C2X1600_HALF_LEN, scratch);
 }
 
 /* ---- encoder ---------------------------------------------------------------------------------------------------- */
@@ -305,16 +339,20 @@ static int32_t row_voicing(c2x1600_enc_t *e, const int16_t *x, int *base, c2fx_v
     return hz;
 }
 
-void c2x1600_encode(c2x1600_enc_t *e, const int16_t pcm[C2X1600_FRAME_LEN], uint8_t bits[C2X1600_BITS_BYTES],
-                    c2fx_scratch_t *scratch)
+void c2x1600_encode_half(c2x1600_enc_t *e, const int16_t pcm[C2X1600_HALF_LEN], uint8_t bits[C2X1600_BITS_BYTES],
+                         c2fx_scratch_t *scratch)
 {
     struct c2fx_priv_enc_scratch *s = &scratch->enc;
-    c2x1600_idx cur = {0};
+    int r0 = e->half ? 2 : 0;
 
-    for (int j = 0; j < C2X1600_FRAME_LEN; j++) {
-        e->pcm[HISTORY + j] = pcm[j];
+    /* rows r0 and r0 + 1 read the history and the new samples up to 80 * (r0 + 2): this half's */
+    for (int j = 0; j < C2X1600_HALF_LEN; j++) {
+        e->pcm[HISTORY + r0 * C2FX_PRIV_HOP + j] = pcm[j];
     }
-    for (int r = 0; r < 4; r++) {
+    if (r0 == 0) {
+        e->cur = (c2x1600_idx){0};
+    }
+    for (int r = r0; r < r0 + 2; r++) {
         const int16_t *x = e->pcm + r * C2FX_PRIV_HOP;
         c2fx_voicing_tilt_band tilt;
         int base;
@@ -334,17 +372,17 @@ void c2x1600_encode(c2x1600_enc_t *e, const int16_t pcm[C2X1600_FRAME_LEN], uint
                 e->ready = 1;
             }
         } else {
-            cur.v[r - 1] = fin;
+            e->cur.v[r - 1] = fin;
         }
         if (r & 1) {
             c2fx_enc_row row;
 
             c2fx_lpc_analyze(x + WINDOW_OFFSET, &row, s);
-            cur.i[r >> 1] = c2fx_quant_w0_index(hz);
-            cur.e[r >> 1] = c2fx_quant_energy_index(&row);
+            e->cur.i[r >> 1] = c2fx_quant_w0_index(hz);
+            e->cur.e[r >> 1] = c2fx_quant_energy_index(&row);
             if (r == 3) {
                 for (int j = 0; j < C2FX_PRIV_LSP_ORDER; j++) {
-                    cur.l[j] = lsp_index(j, row.lsp_hz_q16[j]);
+                    e->cur.l[j] = lsp_index(j, row.lsp_hz_q16[j]);
                 }
             }
         }
@@ -352,9 +390,21 @@ void c2x1600_encode(c2x1600_enc_t *e, const int16_t pcm[C2X1600_FRAME_LEN], uint
         e->base_m1 = (uint8_t)base;
         e->tilt_m1 = (uint8_t)tilt;
     }
-    e->pending = cur;
+    if (r0 == 0) {
+        e->half = 1;
+        return;
+    }
+    e->half = 0;
+    e->pending = e->cur;
     for (int j = 0; j < HISTORY; j++) {
         e->pcm[j] = e->pcm[j + C2X1600_FRAME_LEN];
     }
+}
+
+void c2x1600_encode(c2x1600_enc_t *e, const int16_t pcm[C2X1600_FRAME_LEN], uint8_t bits[C2X1600_BITS_BYTES],
+                    c2fx_scratch_t *scratch)
+{
+    c2x1600_encode_half(e, pcm, bits, scratch);
+    c2x1600_encode_half(e, pcm + C2X1600_HALF_LEN, bits, scratch);
 }
 #endif

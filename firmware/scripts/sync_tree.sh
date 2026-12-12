@@ -4,6 +4,7 @@
 #   host/kiss            -> core/m17link/kiss.[ch]           (KISS codec, M17Link control extension)
 #   firmware/host_interface -> core/m17link/m17_tnc.[ch], m17link_port.[ch]   (TNC, port layer; host-tested here)
 #   firmware/rf_tree     -> the tree as is                    (RadioFoundry bindings)
+#   research/codec2/c2x1600 -> m17link_codec/c2x1600.[ch]   (Codec 2 1600 on c2fx; built only with CONFIG_M17LINK_C2_1600)
 #   firmware/scripts/sync_tree.sh [tree]
 set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)
@@ -13,5 +14,7 @@ mkdir -p "$DST/core/m17link"
 cp "$ROOT/host/kiss/src/kiss.c" "$DST/core/m17link/kiss.c"
 cp "$ROOT/host/kiss/include/m17link/kiss.h" "$DST/core/m17link/kiss.h"
 for f in m17_tnc.c m17_tnc.h m17link_port.c m17link_port.h; do cp "$HERE/host_interface/$f" "$DST/core/m17link/$f"; done
+mkdir -p "$DST/m17link_codec"
+for f in c2x1600.c c2x1600.h; do cp "$ROOT/research/codec2/c2x1600/$f" "$DST/m17link_codec/$f"; done
 (cd "$HERE/rf_tree" && find . -type f) | while read -r f; do mkdir -p "$DST/$(dirname "$f")"; cp "$HERE/rf_tree/$f" "$DST/$f"; done
 echo "synced DM32-M17-Link sources into $DST"

@@ -7,12 +7,45 @@
 //   4. lost frames: two repeats, then the tail and exact silence
 //   5. the decoder is deterministic (same bits, same samples)
 //   6. encoder: silence encodes, a frame later, to energy index 0 and unvoiced
+//   7. golden: 300 frames of synthetic voiced, noise and silent input, encoded and decoded with lost frames, give the
+//      recorded FNV-1a digest (any change to the bitstream or the samples shows here; update it only on purpose)
+//   8. the half-frame calls (20 ms each) give exactly the whole-frame output, with the scratch overwritten between halves
 //   test_c2x1600 <codec2 source dir>
 #include "c2x1600.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* Synthetic input for the golden and half-frame checks: 25-frame segments of a voiced harmonic series with a
+ * gliding pitch, white noise, and silence */
+static uint32_t gr;
+static double gph;
+static void gen_reset(void) { gr = 1; gph = 0; }
+static uint32_t gx(void) { gr ^= gr << 13; gr ^= gr >> 17; gr ^= gr << 5; return gr; }
+static void gen_frame(int f, int16_t pcm[320])
+{
+    for (int n = 0; n < 320; n++) {
+        int t = f * 320 + n, seg = (f / 25) % 3;
+        double f0 = 110 + 60 * sin(t / 8000.0 * 1.3), v = 0;
+
+        gph += 2 * 3.14159265358979 * f0 / 8000;
+        if (seg == 0) {
+            for (int k = 1; k < 20; k++) v += sin(k * gph) / k;
+        } else if (seg == 1) {
+            v = ((int)(gx() % 2001) - 1000) / 1000.0 * 0.5;
+        }
+        pcm[n] = (int16_t)(seg == 2 ? 0.0 : v * 3000);
+    }
+}
+static int gen_lost(int f) { return f % 37 == 5 || f % 37 == 6 || f % 91 == 20 || f % 91 == 21 || f % 91 == 22; }
+static uint32_t fnv(uint32_t h, const void *p, size_t n)
+{
+    const uint8_t *b = p;
+    while (n--) { h ^= *b++; h *= 16777619u; }
+    return h;
+}
 
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); \
@@ -108,6 +141,56 @@ int main(int argc, char **argv)
     c2x1600_unpack(out, &x);
     CHECK(x.e[0] == 0 && x.e[1] == 0 && !x.v[0] && !x.v[1] && !x.v[2] && !x.v[3], "silence: e %d %d v %d%d%d%d",
           x.e[0], x.e[1], x.v[0], x.v[1], x.v[2], x.v[3]);
+
+    /* 7 */
+    {
+        static c2x1600_enc_t ge;
+        static c2x1600_dec_t gd;
+        int16_t in[320], o[320];
+        uint8_t b[8];
+        uint32_t h = 2166136261u;
+
+        gen_reset();
+        c2x1600_enc_init(&ge);
+        c2x1600_dec_init(&gd);
+        for (int f = 0; f < 300; f++) {
+            gen_frame(f, in);
+            c2x1600_encode(&ge, in, b, &sc);
+            h = fnv(h, b, 8);
+            c2x1600_decode(&gd, gen_lost(f) ? NULL : b, o, &sc);
+            h = fnv(h, o, sizeof o);
+        }
+        CHECK(h == 0xf9a0285du, "golden digest %08x, recorded f9a0285d", (unsigned)h);
+    }
+
+    /* 8 */
+    {
+        static c2x1600_enc_t e1, e2;
+        static c2x1600_dec_t d1, d2;
+        int16_t in[320], o1[320], o2[320];
+        uint8_t b1[8], b2[8];
+        int same_bits = 1, same_pcm = 1;
+
+        gen_reset();
+        c2x1600_enc_init(&e1); c2x1600_enc_init(&e2);
+        c2x1600_dec_init(&d1); c2x1600_dec_init(&d2);
+        for (int f = 0; f < 300; f++) {
+            gen_frame(f, in);
+            c2x1600_encode(&e1, in, b1, &sc);
+            memset(b2, 0, sizeof b2);
+            c2x1600_encode_half(&e2, in, b2, &sc);
+            memset(&sc, 0xa5, sizeof sc);
+            c2x1600_encode_half(&e2, in + 160, b2, &sc);
+            same_bits &= !memcmp(b1, b2, 8);
+            c2x1600_decode(&d1, gen_lost(f) ? NULL : b1, o1, &sc);
+            c2x1600_decode_half(&d2, gen_lost(f) ? NULL : b1, o2, &sc);
+            memset(&sc, 0x5a, sizeof sc);
+            c2x1600_decode_half(&d2, b1, o2 + 160, &sc); /* bits ignored in the second half */
+            same_pcm &= !memcmp(o1, o2, sizeof o1);
+        }
+        CHECK(same_bits, "half-frame encode differs from whole-frame encode");
+        CHECK(same_pcm, "half-frame decode differs from whole-frame decode");
+    }
 
     fprintf(stderr, "%s\n", fails ? "test_c2x1600: FAILED" : "test_c2x1600: PASS");
     return fails != 0;
