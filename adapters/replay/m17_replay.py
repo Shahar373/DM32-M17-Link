@@ -41,6 +41,7 @@ def iter_blocks(data: pathlib.Path, dtype: str, block: int):
     with open(data, "rb") as f:
         while True:
             b = f.read(block * item)
+            b = b[: len(b) - len(b) % item]      # a truncated capture can end inside a sample: drop the stray bytes
             if not b:
                 return
             x = (np.frombuffer(b, dtype=np_t).astype(np.float32) - off) / scale

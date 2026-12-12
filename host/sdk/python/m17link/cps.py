@@ -1,9 +1,13 @@
 # SPDX-License-Identifier: MIT
 """Codeplug model for the DM-32UV (Studio's CPS): versioned schema, validation, CSV/JSON, qdmr export.
 
-Schema "m17link-cps" version 1. Files are plain JSON:
-  {"schema": "m17link-cps", "version": 1, "radio": "DM-32UV", "callsign": "...",
-   "channels": [...], "zones": [...], "contacts": [...], "talkgroups": [...]}
+Schema "m17link-cps" version 2. Files are plain JSON:
+  {"schema": "m17link-cps", "version": 2, "radio": "DM-32UV", "callsign": "...",
+   "channels": [...], "zones": [...], "contacts": [...], "talkgroups": [...], "scan_lists": [...]}
+Version 1 files (no scan lists) are read and upgraded; newer versions are refused.
+
+Backups (`make_backup` / `read_backup`) wrap the codeplug with its SHA-256 digest, a
+timestamp and a note; reading a backup verifies the digest before returning anything.
 
 Writing to a radio is NOT implemented. `write_to_radio()` exists only to enforce the
 gate: it refuses unless the codeplug validates with no errors AND an explicit
@@ -18,7 +22,9 @@ import io
 import json
 from dataclasses import asdict, dataclass, field
 
-SCHEMA, VERSION = "m17link-cps", 1
+SCHEMA, VERSION = "m17link-cps", 2
+READABLE_VERSIONS = (1, 2)
+BACKUP_SCHEMA = "m17link-cps-backup"
 MODES = ("FM", "DMR", "M17", "AM-RX", "WFM-RX")
 RX_ONLY_MODES = ("AM-RX", "WFM-RX")
 AIRBAND = (108_000_000, 136_000_000)
@@ -54,12 +60,13 @@ class Codeplug:
     contacts: list[dict] = field(default_factory=list)    # {"name", "kind": "M17"|"DMR", "address"}
     talkgroups: list[dict] = field(default_factory=list)  # {"name", "id", "timeslot"}
     radio: str = "DM-32UV"
+    scan_lists: list[dict] = field(default_factory=list)  # {"name", "channels": [names], "priority": name|None}
 
     # ---- serialisation ------------------------------------------------------
     def to_json(self) -> str:
         d = {"schema": SCHEMA, "version": VERSION, "radio": self.radio, "callsign": self.callsign,
              "dmr_id": self.dmr_id, "channels": [asdict(c) for c in self.channels], "zones": self.zones,
-             "contacts": self.contacts, "talkgroups": self.talkgroups}
+             "contacts": self.contacts, "talkgroups": self.talkgroups, "scan_lists": self.scan_lists}
         return json.dumps(d, indent=2, ensure_ascii=False, sort_keys=False)
 
     @classmethod
@@ -67,11 +74,13 @@ class Codeplug:
         d = json.loads(text)
         if d.get("schema") != SCHEMA:
             raise ValueError("not an m17link-cps file")
-        if d.get("version") != VERSION:
-            raise ValueError(f"unsupported schema version {d.get('version')} (this build reads {VERSION})")
+        if d.get("version") not in READABLE_VERSIONS:
+            raise ValueError(f"unsupported schema version {d.get('version')} (this build reads "
+                             f"{', '.join(map(str, READABLE_VERSIONS))})")
         return cls(callsign=d.get("callsign", ""), dmr_id=d.get("dmr_id"),
                    channels=[Channel(**c) for c in d.get("channels", [])], zones=d.get("zones", []),
-                   contacts=d.get("contacts", []), talkgroups=d.get("talkgroups", []), radio=d.get("radio", "DM-32UV"))
+                   contacts=d.get("contacts", []), talkgroups=d.get("talkgroups", []), radio=d.get("radio", "DM-32UV"),
+                   scan_lists=d.get("scan_lists", []) if d.get("version", 1) >= 2 else [])
 
     def digest(self) -> str:
         return hashlib.sha256(self.to_json().encode()).hexdigest()
@@ -108,6 +117,36 @@ class Codeplug:
             except (ValueError, TypeError) as e:
                 errs.append(f"line {i}: {e}")
         self.channels = chans
+        return errs
+
+    # ---- CSV (contacts, talkgroups) ---------------------------------------------------
+    LIST_FIELDS = {"contacts": ["name", "kind", "address"], "talkgroups": ["name", "id", "timeslot"]}
+
+    def list_to_csv(self, kind: str) -> str:
+        out = io.StringIO()
+        w = csv.DictWriter(out, fieldnames=self.LIST_FIELDS[kind], lineterminator="\n", extrasaction="ignore")
+        w.writeheader()
+        for row in getattr(self, kind):
+            w.writerow({k: ("" if row.get(k) is None else row.get(k)) for k in self.LIST_FIELDS[kind]})
+        return out.getvalue()
+
+    def list_from_csv(self, kind: str, text: str) -> list[str]:
+        """Replace contacts or talkgroups from CSV; returns per-row errors (bad rows skipped)."""
+        errs, rows = [], []
+        for i, row in enumerate(csv.DictReader(io.StringIO(text)), start=2):
+            r = {k: (row.get(k) or "").strip() for k in self.LIST_FIELDS[kind]}
+            if not r["name"]:
+                errs.append(f"line {i}: name is required")
+                continue
+            if kind == "talkgroups":
+                try:
+                    r["id"] = int(r["id"])
+                    r["timeslot"] = int(r["timeslot"]) if r["timeslot"] else None
+                except ValueError as e:
+                    errs.append(f"line {i}: {e}")
+                    continue
+            rows.append(r)
+        setattr(self, kind, rows)
         return errs
 
     # ---- qdmr (experimental, not verified against qdmr) --------------------------
@@ -203,10 +242,89 @@ def validate(cp: Codeplug) -> list[Issue]:
         for n in z.get("channels", []):
             if n not in names:
                 out.append(Issue("error", f"zone '{z.get('name')}'", f"unknown channel '{n}'"))
+    tg_names = set()
     for t in cp.talkgroups:
-        if not 1 <= int(t.get("id", 0)) <= 16_777_215:
-            out.append(Issue("error", f"talkgroup '{t.get('name')}'", "talkgroup id must be 1-16777215"))
+        w = f"talkgroup '{t.get('name')}'"
+        try:
+            tid = int(t.get("id", 0))
+        except (TypeError, ValueError):
+            tid = 0
+        if not 1 <= tid <= 16_777_215:
+            out.append(Issue("error", w, "talkgroup id must be 1-16777215"))
+        if t.get("timeslot") not in (None, 1, 2):
+            out.append(Issue("error", w, "talkgroup timeslot must be 1 or 2"))
+        if t.get("name") in tg_names:
+            out.append(Issue("error", w, "duplicate talkgroup name"))
+        tg_names.add(t.get("name"))
+    ct_names = set()
+    for c in cp.contacts:
+        w = f"contact '{c.get('name')}'"
+        kind, addr = c.get("kind"), str(c.get("address", ""))
+        if not c.get("name"):
+            out.append(Issue("error", w, "contact needs a name"))
+        if c.get("name") in ct_names:
+            out.append(Issue("error", w, "duplicate contact name"))
+        ct_names.add(c.get("name"))
+        if kind == "M17":
+            if not (addr.upper() == "@ALL" or valid_callsign(addr) or (addr.startswith("#") and valid_callsign(addr[1:]))):
+                out.append(Issue("error", w, "M17 destination must be a callsign, @ALL or #NAME"))
+        elif kind == "DMR":
+            if not addr.isdigit() or not 1 <= int(addr) <= 16_777_215:
+                out.append(Issue("error", w, "DMR contact address must be a DMR ID 1-16777215"))
+        else:
+            out.append(Issue("error", w, "contact kind must be M17 or DMR"))
+    for c in cp.channels:
+        if c.mode == "DMR" and c.contact and c.contact not in tg_names and c.contact not in ct_names:
+            out.append(Issue("warning", f"channel '{c.name}'", f"DMR contact '{c.contact}' is not a talkgroup or contact"))
+    sl_names = set()
+    for sl in cp.scan_lists:
+        w = f"scan list '{sl.get('name')}'"
+        chans = sl.get("channels", [])
+        if not sl.get("name") or len(sl.get("name", "")) > 16:
+            out.append(Issue("error", w, "name must be 1-16 characters"))
+        if sl.get("name") in sl_names:
+            out.append(Issue("error", w, "duplicate scan list name"))
+        sl_names.add(sl.get("name"))
+        if not chans:
+            out.append(Issue("warning", w, "scan list is empty"))
+        if len(chans) > 64:
+            out.append(Issue("error", w, "at most 64 channels per scan list"))
+        if len(set(chans)) != len(chans):
+            out.append(Issue("error", w, "channel listed twice"))
+        for n in chans:
+            if n not in names:
+                out.append(Issue("error", w, f"unknown channel '{n}'"))
+        pr = sl.get("priority")
+        if pr is not None and pr not in chans:
+            out.append(Issue("error", w, "priority channel must be a member of the list"))
     return out
+
+
+# ---- verified backups ----------------------------------------------------------------
+class BackupCorrupt(ValueError):
+    pass
+
+
+def make_backup(cp: Codeplug, note: str = "", when: str | None = None) -> str:
+    import datetime
+    when = when or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    body = json.loads(cp.to_json())
+    return json.dumps({"schema": BACKUP_SCHEMA, "version": 1, "created": when, "note": note,
+                       "sha256": cp.digest(), "codeplug": body}, indent=2, ensure_ascii=False)
+
+
+def read_backup(text: str) -> tuple[Codeplug, dict]:
+    """Parse and verify a backup. Raises BackupCorrupt if the digest does not match the content."""
+    try:
+        d = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise BackupCorrupt(f"not JSON: {e}") from e
+    if d.get("schema") != BACKUP_SCHEMA or d.get("version") != 1:
+        raise BackupCorrupt("not an m17link-cps backup (version 1)")
+    cp = Codeplug.from_json(json.dumps(d.get("codeplug")))
+    if cp.digest() != d.get("sha256"):
+        raise BackupCorrupt("digest mismatch: the backup was modified or damaged")
+    return cp, {"created": d.get("created"), "note": d.get("note"), "sha256": d.get("sha256")}
 
 
 class WriteRefused(PermissionError):
@@ -243,4 +361,6 @@ def demo_codeplug() -> Codeplug:
         zones=[{"name": "Lab", "channels": ["Local FM", "M17 Lab", "DMR Local"]},
                {"name": "Listen", "channels": ["Tower 118.1", "FM 100.0"]}],
         contacts=[{"name": "W1AW", "kind": "M17", "address": "W1AW"}, {"name": "@ALL", "kind": "M17", "address": "@ALL"}],
-        talkgroups=[{"name": "Local", "id": 2420, "timeslot": 2}, {"name": "Worldwide", "id": 91, "timeslot": 1}])
+        talkgroups=[{"name": "Local", "id": 2420, "timeslot": 2}, {"name": "Worldwide", "id": 91, "timeslot": 1}],
+        scan_lists=[{"name": "Lab scan", "channels": ["Local FM", "VHF RPT", "M17 Lab"], "priority": "M17 Lab"},
+                    {"name": "Listen scan", "channels": ["Tower 118.1", "FM 100.0"], "priority": None}])

@@ -14,9 +14,10 @@ import time
 import numpy as np
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from m17link import cps
 from . import __version__
 from . import engine as E
+from . import panels as P
+from .panels import CpsView  # noqa: F401  (kept importable from app)
 
 DARK = {"bg": "#14171c", "panel": "#1c2028", "fg": "#e1e6eb", "dim": "#7c8594", "acc": "#40aaff", "warn": "#ffbe28",
         "bad": "#f04646", "ok": "#50c878", "grid": "#2a303a"}
@@ -145,122 +146,6 @@ class HistView(Plot):
         p.end()
 
 
-class CpsView(QtWidgets.QWidget):
-    COLS = ["name", "rx_hz", "tx_hz", "mode", "power", "bandwidth_khz", "ctcss_tx", "color_code", "timeslot", "contact", "can"]
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.cp = cps.demo_codeplug()
-        lay = QtWidgets.QVBoxLayout(self)
-        top = QtWidgets.QHBoxLayout()
-        self.callsign = QtWidgets.QLineEdit(self.cp.callsign)
-        self.callsign.setMaximumWidth(140)
-        top.addWidget(QtWidgets.QLabel("Callsign"))
-        top.addWidget(self.callsign)
-        for text, fn in (("Validate", self.validate), ("Open JSON…", self.open_json), ("Save JSON…", self.save_json),
-                         ("Import CSV…", self.import_csv), ("Export CSV…", self.export_csv),
-                         ("Export qdmr YAML (experimental)…", self.export_qdmr), ("Write to radio…", self.write_radio)):
-            b = QtWidgets.QPushButton(text)
-            b.clicked.connect(fn)
-            top.addWidget(b)
-        top.addStretch()
-        lay.addLayout(top)
-        self.table = QtWidgets.QTableWidget(0, len(self.COLS))
-        self.table.setHorizontalHeaderLabels(self.COLS)
-        self.table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeToContents)
-        lay.addWidget(self.table, 3)
-        self.issues = QtWidgets.QPlainTextEdit()
-        self.issues.setReadOnly(True)
-        self.issues.setMaximumHeight(140)
-        lay.addWidget(self.issues, 1)
-        self.load_table()
-
-    def load_table(self):
-        self.table.setRowCount(len(self.cp.channels))
-        for r, ch in enumerate(self.cp.channels):
-            for c, k in enumerate(self.COLS):
-                v = getattr(ch, k)
-                self.table.setItem(r, c, QtWidgets.QTableWidgetItem("" if v is None else str(v)))
-
-    def read_table(self):
-        chans = []
-        for r in range(self.table.rowCount()):
-            row = {k: (self.table.item(r, c).text().strip() if self.table.item(r, c) else "") for c, k in enumerate(self.COLS)}
-            conv = {"rx_hz": int, "tx_hz": int, "bandwidth_khz": float, "ctcss_tx": float, "color_code": int,
-                    "timeslot": int, "can": int}
-            kw = {k: (None if v == "" and k not in ("name", "mode", "power") else conv[k](v) if k in conv else v)
-                  for k, v in row.items()}
-            chans.append(cps.Channel(**kw))
-        self.cp.channels = chans
-        self.cp.callsign = self.callsign.text().strip().upper()
-
-    def validate(self) -> list:
-        try:
-            self.read_table()
-        except ValueError as e:
-            self.issues.setPlainText(f"error: cannot parse table: {e}")
-            return [cps.Issue("error", "table", str(e))]
-        iss = cps.validate(self.cp)
-        self.issues.setPlainText("\n".join(f"{i.level.upper():7} {i.where}: {i.message}" for i in iss)
-                                 or "No issues. (Validation only; nothing was written anywhere.)")
-        return iss
-
-    def _file(self, save, filt):
-        f = (QtWidgets.QFileDialog.getSaveFileName if save else QtWidgets.QFileDialog.getOpenFileName)(self, "", "", filt)[0]
-        return f or None
-
-    def open_json(self):
-        f = self._file(False, "Codeplug (*.json)")
-        if f:
-            self.cp = cps.Codeplug.from_json(open(f, encoding="utf-8").read())
-            self.callsign.setText(self.cp.callsign)
-            self.load_table()
-
-    def save_json(self):
-        self.read_table()
-        f = self._file(True, "Codeplug (*.json)")
-        if f:
-            open(f, "w", encoding="utf-8").write(self.cp.to_json())
-
-    def import_csv(self):
-        f = self._file(False, "CSV (*.csv)")
-        if f:
-            errs = self.cp.channels_from_csv(open(f, encoding="utf-8").read())
-            self.load_table()
-            self.issues.setPlainText("\n".join(errs) or "CSV imported")
-
-    def export_csv(self):
-        self.read_table()
-        f = self._file(True, "CSV (*.csv)")
-        if f:
-            open(f, "w", encoding="utf-8").write(self.cp.channels_to_csv())
-
-    def export_qdmr(self):
-        self.read_table()
-        f = self._file(True, "YAML (*.yaml)")
-        if f:
-            open(f, "w", encoding="utf-8").write(self.cp.to_qdmr_yaml())
-
-    def write_radio(self):
-        """Hardware write gate: validation, then an explicit typed approval. The write itself is not implemented."""
-        iss = [i for i in self.validate() if i.level == "error"]
-        if iss:
-            QtWidgets.QMessageBox.warning(self, "Write refused", f"{len(iss)} validation errors. Nothing was written.")
-            return
-        text, ok = QtWidgets.QInputDialog.getText(
-            self, "Approve hardware write",
-            "Writing changes the radio's memory. Type WRITE and your callsign to approve this exact codeplug\n"
-            f"(digest {self.cp.digest()[:16]}…):")
-        if not ok or text.strip().upper() != f"WRITE {self.cp.callsign}":
-            QtWidgets.QMessageBox.information(self, "Not approved", "Approval not given. Nothing was written.")
-            return
-        try:
-            cps.write_to_radio(self.cp, port="", operator=self.cp.callsign,
-                               token=cps.approval_token(self.cp, self.cp.callsign))
-        except NotImplementedError as e:
-            QtWidgets.QMessageBox.information(self, "Not available", str(e))
-
-
 class MainWindow(QtWidgets.QMainWindow):
     def __init__(self, theme="dark"):
         super().__init__()
@@ -296,11 +181,19 @@ class MainWindow(QtWidgets.QMainWindow):
         sig = QtWidgets.QWidget()
         g = QtWidgets.QGridLayout(sig)
         self.spec, self.eye, self.hist = SpectrumView(self.t), EyeView(self.t), HistView(self.t)
+        self.wf = P.WaterfallView(self.t)
         g.addWidget(self.spec, 0, 0, 1, 2)
-        g.addWidget(self.eye, 1, 0)
-        g.addWidget(self.hist, 1, 1)
+        g.addWidget(self.wf, 1, 0, 1, 2)
+        g.addWidget(self.eye, 2, 0)
+        g.addWidget(self.hist, 2, 1)
         self.tabs.addTab(sig, "Signal")
-        self.cps = CpsView()
+        self.research = P.ResearchView(self.t)
+        self.tabs.addTab(self.research, "SDR research")
+        self.comm = P.CommView()
+        self.tabs.addTab(self.comm, "Communication")
+        self.net = P.NetView()
+        self.tabs.addTab(self.net, "Networking")
+        self.cps = P.CpsView()
         self.tabs.addTab(self.cps, "CPS")
         self.timeline.itemSelectionChanged.connect(self.inspect)
         self.packet_table.itemSelectionChanged.connect(self.inspect_packet)
@@ -362,7 +255,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def toggle_theme(self):
         self.t = LIGHT if self.t is DARK else DARK
         apply_theme(QtWidgets.QApplication.instance(), self.t)
-        for v in (self.spec, self.eye, self.hist):
+        for v in (self.spec, self.eye, self.hist, self.wf):
             v.t = self.t
             v.update()
 
@@ -392,12 +285,16 @@ class MainWindow(QtWidgets.QMainWindow):
         scope, spec = self.engine.snapshot()
         if np.any(spec):
             fs = getattr(src, "rate", E.FS) if src and src.kind == "iq" else E.FS
-            self.spec.update_data(*E.spectrum_db(spec, fs))
+            freqs, db = E.spectrum_db(spec, fs)
+            self.spec.update_data(freqs, db)
+            if self.engine.running:
+                self.wf.push(np.asarray(db))
         if np.any(scope):
             self.eye.traces = E.eye_traces(scope[-24000:])
             self.hist.h = E.symbol_histogram(scope)[0]
             self.eye.update()
             self.hist.update()
+        self.comm.tick()
         self.status.showMessage(f"{self.engine.samples} samples processed")
 
     def add_event(self, d: dict):
@@ -457,6 +354,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def closeEvent(self, e):
         self.engine.stop()
+        self.comm.close_link()
         super().closeEvent(e)
 
 

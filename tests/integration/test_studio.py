@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 """M17Link Studio: headless (offscreen Qt) tests of engine, views and CPS. SYNTHETIC data only."""
+import json
 import os
 import pathlib
 import sys
@@ -107,7 +108,7 @@ def test_cps_roundtrip_csv_json_and_versioning():
     errs = cp2.channels_from_csv("name,rx_hz\nok,145000000\n,1\nx,notanumber\n")
     assert len(cp2.channels) == 1 and len(errs) == 2
     with pytest.raises(ValueError):
-        cps.Codeplug.from_json(j.replace('"version": 1', '"version": 2'))
+        cps.Codeplug.from_json(j.replace('"version": 2', '"version": 3'))
     y = cp.to_qdmr_yaml()
     assert "rxOnly: true" in y and "Tower 118.1" in y
 
@@ -158,3 +159,174 @@ def test_main_window_offscreen(tmp_path):
             qapp.processEvents()
             w.grab().save(f"{out}/studio_{i}_{w.tabs.tabText(i).replace(' ', '_').lower()}.png")
     w.close()
+
+
+# ---- Phase 3: extended CPS, communication, networking, research panels ------------------------------------------------
+def _qapp():
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+def test_cps_v2_scan_lists_contacts_talkgroups_and_v1_upgrade():
+    cp = cps.demo_codeplug()
+    assert cps.validate(cp) == [] and cp.scan_lists
+    j = cp.to_json()
+    assert cps.Codeplug.from_json(j).to_json() == j
+    v1 = j.replace('"version": 2', '"version": 1')
+    assert cps.Codeplug.from_json(v1).scan_lists == []          # v1 has no scan lists: read, upgraded on save
+    with pytest.raises(ValueError):
+        cps.Codeplug.from_json(j.replace('"version": 2', '"version": 3'))
+    cp.scan_lists.append({"name": "Bad", "channels": ["Local FM", "Local FM", "Nope"], "priority": "VHF RPT"})
+    cp.contacts.append({"name": "Bad M17", "kind": "M17", "address": "not a call!"})
+    cp.contacts.append({"name": "Bad DMR", "kind": "DMR", "address": "0"})
+    cp.contacts.append({"name": "W1AW", "kind": "M17", "address": "W1AW"})          # duplicate name
+    cp.talkgroups.append({"name": "Huge", "id": 99_999_999, "timeslot": 3})
+    cp.channels[2].contact = "Nowhere"
+    iss = cps.validate(cp)
+    msgs = [i.message for i in iss if i.level == "error"]
+    for frag in ("channel listed twice", "unknown channel 'Nope'", "priority channel", "M17 destination",
+                 "DMR ID", "duplicate contact", "talkgroup id", "talkgroup timeslot"):
+        assert any(frag in m for m in msgs), frag
+    assert any(i.level == "warning" and "Nowhere" in i.message for i in iss)
+
+
+def test_cps_list_csv_and_verified_backup(tmp_path):
+    cp = cps.demo_codeplug()
+    cp2 = cps.Codeplug()
+    for kind in ("contacts", "talkgroups"):
+        assert cp2.list_from_csv(kind, cp.list_to_csv(kind)) == []
+    assert cp2.talkgroups == cp.talkgroups and cp2.contacts == cp.contacts
+    assert len(cp2.list_from_csv("talkgroups", "name,id,timeslot\nA,1,1\n,2,1\nB,x,1\n")) == 2
+    b = cps.make_backup(cp, "lab", when="2026-01-01T00:00:00Z")
+    got, meta = cps.read_backup(b)
+    assert got.digest() == cp.digest() and meta["note"] == "lab"
+    with pytest.raises(cps.BackupCorrupt):
+        cps.read_backup(b.replace("Local FM", "Lokal FM"))
+    with pytest.raises(cps.BackupCorrupt):
+        cps.read_backup(b[:-20])
+    with pytest.raises(cps.BackupCorrupt):
+        cps.read_backup(cp.to_json())                            # a plain codeplug is not a backup
+
+
+def test_cps_panel_editors_backup_restore(tmp_path):
+    from m17link_studio import panels as P
+    _qapp()
+    v = P.CpsView()
+    assert v.validate() == [] and v.scans.table.rowCount() == 2 and v.sub.count() == 5
+    v.add_template("FM RPT", 145_600_000, 145_000_000, "FM")
+    v.add_template("AIR", 118_000_000, None, "AM-RX")
+    v.scans.add_row()
+    r = v.scans.table.rowCount() - 1
+    for c, val in enumerate(("Mine", "Local FM, AIR 8", "AIR 8")):
+        v.scans.table.setItem(r, c, QtWidgets.QTableWidgetItem(val))
+    assert [i for i in v.validate() if i.level == "error"] == [], v.issues.toPlainText()
+    f = tmp_path / "cp.m17bak.json"
+    v.backup(str(f))
+    assert "verified" in v.issues.toPlainText()
+    v.cp = cps.demo_codeplug()
+    v.load_table()
+    v.restore(str(f))
+    assert v.scans.table.rowCount() == 3 and v.table.rowCount() == 8
+    f.write_text(f.read_text().replace("Mine", "Mime"))
+    v.restore(str(f))
+    assert "NOT restored" in v.issues.toPlainText()
+    # an airband channel with a TX frequency stays an error through the panel too
+    v.table.setItem(7, 2, QtWidgets.QTableWidgetItem("118000000"))
+    assert any("receive-only" in i.message for i in v.validate() if i.level == "error")
+
+
+def test_comm_panel_text_file_progress_cancel(tmp_path):
+    from m17link_studio import panels as P
+    qapp = _qapp()
+    v = P.CommView()
+    try:
+        v.text.setText("shalom from Studio")
+        v.send_text()
+        f = tmp_path / "blob.bin"
+        f.write_bytes(bytes(range(256)) * 40)                    # 10 KiB: 13 fragments
+        v.send_file(str(f))
+        t0 = time.time()
+        while time.time() - t0 < 20 and not all(m.done for m in v.out):
+            qapp.processEvents()
+            v.tick()
+            time.sleep(0.02)
+        assert [m.state for m in v.out] == [P.A.MsgState.DELIVERED] * 2
+        for _ in range(50):                                       # the simulated peer's reply
+            v.tick()
+            if v.history.rowCount() >= 3:
+                break
+            time.sleep(0.05)
+        rows = [[v.history.item(r, c).text() for c in range(6)] for r in range(v.history.rowCount())]
+        assert any(r[1] == "received" and "got 18 B" in r[5] for r in rows)
+        assert any(r[1] == "sent" and r[5] == "blob.bin" for r in rows)
+        assert v.queue.item(1, 6).text() == "100%" and "SIMULATION" in v.stats.text()
+        assert v.link.peer_log[1].data == f.read_bytes()
+        # cancel a long transfer mid-way
+        v.link.set_loss(0.0)
+        f2 = tmp_path / "big.bin"
+        f2.write_bytes(bytes(200_000))
+        v.send_file(str(f2))
+        v.queue.setRowCount(len(v.out))
+        v.tick()
+        v.queue.selectRow(2)
+        v.cancel_sel()
+        assert v.out[2].wait(5) and v.out[2].state == P.A.MsgState.CANCELLED
+    finally:
+        v.close_link()
+
+
+def test_net_panel_sim_model_unavailable_and_ip_sim():
+    from m17link_studio import panels as P
+    _qapp()
+    v = P.NetView()
+    v.read_sim()
+    assert v.sim_banner.isHidden() is False or v.model["simulated"]
+    vals = {(v.status.item(r, 0).text(), v.status.item(r, 1).text()): v.status.item(r, 2).text()
+            for r in range(v.status.rowCount())}
+    assert vals[("M17 host link", "rx_only_image")] == "1"
+    assert vals[("Power", "supply_mv")] == "unavailable"
+    v.url.setText("http://127.0.0.1:9")                           # nothing listens: every value unavailable
+    v.read_radio()
+    vals = [v.status.item(r, 2).text() for r in range(v.status.rowCount())]
+    assert set(vals) == {"unavailable"} and not v.model["simulated"]
+    v.ip_size.setValue(3000)
+    v.run_ip_sim()
+    assert "delivered intact" in v.ip_out.text() and "4 IP fragment" in v.ip_out.text()
+
+
+def test_research_panel_analyze_export_raw_bits(tmp_path):
+    from m17link_studio import panels as P
+    cli = ROOT / "build" / "tools" / "cli" / "m17link"
+    if not cli.exists():
+        pytest.skip("m17link CLI not built")
+    import subprocess
+    cap = tmp_path / "p.cf32"
+    subprocess.run([str(cli), "gen", "--format", "cf32", "--rate", "240000", "--out", str(cap), "--mode", "packet",
+                    "--text", "research", "--dst", "AB1CD"], check=True, capture_output=True)
+    _qapp()
+    v = P.ResearchView(dict(fg="#fff"))
+    assert v.mod is not None
+    v.rate.setText("240000")
+    res = v.run(str(cap))
+    assert len(res["transmissions"]) == 1 and v.txt.item(0, 14).text() == "research"
+    assert "SYNTHETIC" in v.label.text()
+    v.txt.selectRow(0)
+    raw = v.raw.toPlainText()
+    assert "packet 0" in raw and "01110010" in raw              # 'r' = 0x72 in the bit view
+    v.export_jsonl(str(tmp_path / "e.jsonl"))
+    v.export_csv(str(tmp_path / "t.csv"))
+    v.export_payloads(str(tmp_path / "pay"))
+    assert (tmp_path / "t.csv").read_text().count("\n") == 2
+    assert any(json.loads(x).get("transmission") for x in (tmp_path / "e.jsonl").read_text().splitlines())
+    assert list((tmp_path / "pay").glob("*_packet0.bin"))
+    assert P.bits_text(b"\x00\xff") == "000000  00 ff                    00000000 11111111"
+
+
+def test_waterfall_push_bounded():
+    from m17link_studio import panels as P
+    _qapp()
+    w = P.WaterfallView({"fg": "#fff"}, rows=50, bins=64)
+    for i in range(120):
+        w.push(np.linspace(-120, 0, 1024) + i % 3)
+    assert w.img.shape == (50, 64) and w.lines == 120 and w.img[0, -1] == 255 and w.img[0, 0] == 0
+    w.resize(200, 100)
+    w.grab()
