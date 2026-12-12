@@ -14,6 +14,7 @@
 #include "m17link/m17link_rf.h"
 #include "m17link/m17link_port.h"
 #include "hostlink/hostlink.h"
+#include "debuglink/dl_fmt.h"
 #include "hal_time.h"
 #include "radio/radio.h"
 #include "radio/radio_m17.h"
@@ -284,6 +285,28 @@ void m17link_host_status(m17link_host_status_t *out)
 #if CONFIG_M17_PACKET && !CONFIG_M17LINK_RX_ONLY
 	out->stream_underruns = radio_m17_host_stream_underruns();
 #endif
+}
+
+// Read only: what the Debug Link (view section "m17link") and the HTTP server's /api/view show. Nothing here can arm,
+// key or change the personality; that stays on the radio's keypad
+void m17link_view(dl_text_t *t)
+{
+	m17link_host_status_t s;
+	static const char *const names[] = { "m17", "aprs" };
+
+	m17link_host_status(&s);
+	dl_text(t, "m17link.built=1\nm17link.rx_only=%u\nm17link.tx_capable=%u\nm17link.personality=%s\n",
+		CONFIG_M17LINK_RX_ONLY ? 1u : 0u, s.tx_capable ? 1u : 0u, names[s.personality & 1u]);
+	dl_text(t, "m17link.session=%u\nm17link.armed=%u\nm17link.confirm_pending=%u\nm17link.hostlink_mode=%u\n",
+		s.session ? 1u : 0u, s.armed ? 1u : 0u, s.confirm_pending ? 1u : 0u, (unsigned)hostlink_mode());
+	dl_text(t, "m17link.rx_frames=%lu\nm17link.rx_packets=%lu\nm17link.ring_drops=%lu\nm17link.untrusted_drops=%lu\n",
+		(unsigned long)s.rx_frames, (unsigned long)s.rx_packets, (unsigned long)s.ring_drops,
+		(unsigned long)s.untrusted_drops);
+	dl_text(t, "m17link.tx_submitted=%lu\nm17link.tx_refused=%lu\nm17link.tx_streams=%lu\n"
+		"m17link.tx_stream_frames=%lu\nm17link.tx_stream_aborts=%lu\nm17link.stream_underruns=%lu\n"
+		"m17link.host_dropped_frames=%lu\n", (unsigned long)s.tx_submitted, (unsigned long)s.tx_refused,
+		(unsigned long)s.tx_streams, (unsigned long)s.tx_stream_frames, (unsigned long)s.tx_stream_aborts,
+		(unsigned long)s.stream_underruns, (unsigned long)s.host_dropped_frames);
 }
 
 void m17link_host_confirm(bool allow)

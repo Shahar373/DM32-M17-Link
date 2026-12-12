@@ -48,5 +48,9 @@ void m17link_host_confirm(bool allow);
 void m17link_host_disarm(void);
 bool m17link_host_select(m17link_personality_t p);	// false: not available in this build
 
+// The read-only status as view keys (Debug Link section "m17link", HTTP GET /api/view?section=m17link)
+#include "debuglink/dl_fmt.h"
+void m17link_view(dl_text_t *t);
+
 #endif
 #endif

@@ -42,6 +42,48 @@ index 486a01e1..749c3002 100644
  
  #ifndef CONFIG_AM_RX
  #define CONFIG_AM_RX			CONFIG_FM
+diff --git a/core/debuglink/debuglink.h b/core/debuglink/debuglink.h
+index 7d4e0393..647c23e6 100644
+--- a/core/debuglink/debuglink.h
++++ b/core/debuglink/debuglink.h
+@@ -69,7 +69,8 @@ void debuglink_start(void);
+ 	X(M17, 42, "m17")		/* M17 on the channel: the call, CAN, BERT counters (debuglink_view_m17.c) */ \
+ 	X(M17_CAL, 43, "m17_cal")	/* M17 codec bench calibration and the mic level (debuglink_m17_bench.c) */ \
+ 	X(TASKS_CPU, 44, "tasks_cpu")	/* task run-time counters and window shares, CONFIG_TASK_CPU (debuglink_view_tasks.c) */ \
+-	X(M17_RX, 45, "m17_rx")		/* M17 voice receive FEC: Viterbi corrections, LICH failures, LSFs (debuglink_view_m17_rx.c) */
++	X(M17_RX, 45, "m17_rx")		/* M17 voice receive FEC: Viterbi corrections, LICH failures, LSFs (debuglink_view_m17_rx.c) */ \
++	X(M17LINK, 46, "m17link")	/* the M17 KISS host link: personality, session, arming, counters (core/m17link, read only) */
+ 
+ typedef enum {
+ #define DL_VIEW_ID(id, n, name)	DL_VIEW_##id = (n),
+diff --git a/core/debuglink/debuglink_view.c b/core/debuglink/debuglink_view.c
+index 392f4c53..9ecffab9 100644
+--- a/core/debuglink/debuglink_view.c
++++ b/core/debuglink/debuglink_view.c
+@@ -9,6 +9,9 @@
+ #include "hal_time.h"
+ #include "debuglink/debuglink.h"
+ #include "debuglink/debuglink_m17_bench.h"
++#if CONFIG_M17LINK_KISS
++#include "m17link/m17link_rf.h"
++#endif
+ #include "hostlink/hostlink.h"
+ #include "input/input.h"
+ #include "ui/ui.h"
+@@ -870,6 +873,13 @@ void debuglink_view_section(uint8_t section, const radio_view_t *v, dl_text_t *t
+ 	case DL_VIEW_M17_RX:
+ 		debuglink_view_m17_rx(t);
+ 		break;
++	case DL_VIEW_M17LINK:
++#if CONFIG_M17LINK_KISS
++		m17link_view(t);
++#else
++		dl_text(t, "m17link.built=0\n");
++#endif
++		break;
+ 	case DL_VIEW_USRP:
+ #if CONFIG_NET_USRP
+ 		usrp_net_view(t);
 diff --git a/core/hostlink/hostlink.c b/core/hostlink/hostlink.c
 index f3568027..4984ce49 100644
 --- a/core/hostlink/hostlink.c
@@ -1132,7 +1174,7 @@ index 40a5cc9d..f984bc42 100644
 +WEAK bool ui_svc_m17link_select(uint8_t personality) { (void)personality; return false; }
 +#endif
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index f5463cf3..a90f278f 100644
+index f5463cf3..6eca8cea 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -211,6 +211,21 @@ m17MessageTxAdapterTest: m17MessageTxAdapterTest.c $(M17RX) $(M17MSG_HEADERS) $(
@@ -1225,6 +1267,435 @@ index f5463cf3..a90f278f 100644
  	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run
  .PHONY: run-ui ui-gallery ui-sheets
  
+@@ -1373,6 +1410,18 @@ run-rxchain: dmrRxChainTest dmrDataChainTest hrc7000RxChainTest
+ 	./dmrDataChainTest
+ .PHONY: run-rxchain
+ 
++# The host link's protocol selection on a UART host port with the M17 KISS TNC beside CPS, PPP and the debug link:
++# the real host link task against a scripted port and fake protocol ends (DM32-M17-Link)
++HLMODE  := hostlinkModeTest.c $(CORE)/hostlink/hostlink_policy.c
++TESTS   += hostlinkModeTest
++
++hostlinkModeTest: $(HLMODE) $(CORE)/hostlink/hostlink.c $(wildcard $(CORE)/hostlink/*.h) stubs/hostlink_rtos/FreeRTOS.h
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -Istubs/hostlink_rtos -DHAL_HOST_PORT_UART=1 -DCONFIG_HOTSPOT=0 -DCONFIG_DEBUGLINK=0 -DCONFIG_STUB_ENTRY=0 -DCONFIG_CPS_FAST=0 -DCONFIG_DMR_IP_GATEWAY=1 -DCONFIG_SNMP=0 -DCONFIG_APRS=0 -DCONFIG_M17LINK_KISS=1 -DCONFIG_NET_PPP=1 -DCONFIG_WATCHDOG=0 -DCONFIG_USB_NETWORK=0 -DCONFIG_NET_TCP=0 -DCONFIG_MDNS=0 -DCONFIG_TFTP=0 -DCONFIG_NET_USRP=0 -DCONFIG_DEBUGLINK_DMRIP=0 -o $@ $(HLMODE)
++
++run: run-hlmode
++run-hlmode: hostlinkModeTest
++	./hostlinkModeTest
++
+ # The MMDVM protocol and the simplex hotspot engine (core/hotspot), against a fake DMR modem and radio core, and the
+ # host link's rule for leaving hotspot mode (core/hostlink/hostlink_policy.c)
+ MMDVM   := mmdvmTest.c $(CORE)/hotspot/mmdvm.c $(CORE)/hotspot/hotspot.c $(CORE)/hotspot/hotspotUplink.c \
+diff --git a/tests/host/hostlinkModeTest.c b/tests/host/hostlinkModeTest.c
+new file mode 100644
+index 00000000..800b1cb4
+--- /dev/null
++++ b/tests/host/hostlinkModeTest.c
+@@ -0,0 +1,404 @@
++// SPDX-License-Identifier: MIT
++// The host link's protocol selection with the M17 KISS TNC beside CPS, PPP and the debug link, on the DM32's UART
++// (the CH340 programming cable): RadioFoundry's real host link task (core/hostlink/hostlink.c, policy in
++// hostlink_policy.c) runs against a scripted serial port and fake protocol ends. What it checks:
++//
++//   * one protocol owns the port at a time, chosen deterministically by the first byte at a request boundary
++//     (KISS 0xC0 + a plausible second byte: TNC; 0x7E: PPP; 0xA5: the debug link, which never changes the mode;
++//     an ASCII letter: CPS), and kept until that protocol's idle time-out or its own end
++//   * bytes of one protocol never reach another (in particular nothing but a KISS session reaches the M17 TNC, the
++//     only one of them that can ask for a transmission, and it still needs the operator's arming on the radio)
++//   * line noise (lone 0xC0, 0xC0 + junk, stray letters mid-burst) opens no session and is counted
++//   * a random byte stream (fuzz) never crashes, never leaves an impossible mode, and every session it opens ends
++//   * start-up is idle, and returning to idle after each time-out
++//
++// The fake PPP stands for core/net/ppp.c's documented behaviour (ppp.h: the link ends on a Terminate, or on a frame
++// that starts with another protocol's first byte, ppp_foreign_start); PPP itself has its own tests (pppTest).
++#include <assert.h>
++#include <setjmp.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++#include "../../core/hostlink/hostlink.c"
++
++static int checks, fails;
++#define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
++
++// ---- time, RTOS, board ---------------------------------------------------------------------------------------------
++static uint32_t now_ms;
++uint32_t hal_millis(void) { return now_ms; }
++void hal_delay_ms(uint32_t ms) { now_ms += ms; }
++int xTaskCreate(TaskFunction_t fn, const char *name, uint32_t stack, void *arg, int prio, TaskHandle_t *h)
++{ (void)fn; (void)name; (void)stack; (void)arg; (void)prio; (void)h; return 1; }
++void vTaskDelete(TaskHandle_t h) { (void)h; }
++void vTaskDelay(uint32_t t) { now_ms += t; }
++// The IP gateway is built (PPP needs it) but never in network mode here: the USB adapter doesn't exist on the DM32
++void hostlink_net_init(hostlink_net_serial_fn fn) { (void)fn; }
++void hostlink_net_poll(uint32_t now) { (void)now; }
++size_t hostlink_net_write(const uint8_t *buf, size_t len) { (void)buf; return len; }
++void hostlink_net_set_control(bool passthrough, uint32_t ip) { (void)passthrough; (void)ip; }
++void hostlink_net_control_poll(void) {}
++uint32_t settings_read_field(size_t offset, size_t size) { (void)offset; (void)size; return 0; }
++void m17link_host_start(void) {}
++
++// The scripted UART: a list of chunks, each delivered at its time; when the script is done the task is left
++static struct { const uint8_t *b; size_t n; uint32_t at; } script[4096];
++static size_t nscript, cur, curoff;
++static jmp_buf out;
++static uint8_t to_host[4096];
++static size_t to_host_n;
++
++static bool p_start(void) { return true; }
++static bool p_connected(void) { return true; }
++static size_t p_read(uint8_t *buf, size_t max)
++{
++	if ((cur >= nscript) || (script[cur].at > now_ms)) {
++		return 0;
++	}
++	size_t n = script[cur].n - curoff;
++
++	n = n > max ? max : n;
++	memcpy(buf, script[cur].b + curoff, n);
++	curoff += n;
++	if (curoff == script[cur].n) {
++		cur++;
++		curoff = 0;
++	}
++	return n;
++}
++static bool p_wait_rx(uint32_t timeout_ms)
++{
++	if (cur >= nscript) {
++		longjmp(out, 1);
++	}
++	if (script[cur].at <= now_ms) {
++		return true;
++	}
++	uint32_t step = script[cur].at - now_ms;
++
++	now_ms += step < timeout_ms ? step : timeout_ms;
++	return script[cur].at <= now_ms;
++}
++static size_t p_write(const uint8_t *buf, size_t len)
++{
++	size_t n = len < sizeof(to_host) - to_host_n ? len : sizeof(to_host) - to_host_n;
++
++	memcpy(to_host + to_host_n, buf, n);
++	to_host_n += n;
++	return len;
++}
++static const hal_stream_t port = { p_start, p_connected, p_read, p_wait_rx, p_write, NULL };
++const board_t board = { .host_port = &port };
++
++// ---- fake protocol ends --------------------------------------------------------------------------------------------
++enum { P_TNC, P_CPS, P_SIDE, P_PPP, P_N };
++static size_t got[P_N];
++static uint8_t last_owner = 0xFF;
++static int owner_switches;
++static void owned(uint8_t p)
++{
++	if (p != last_owner) {
++		owner_switches++;
++		last_owner = p;
++	}
++}
++
++// M17 KISS TNC: claims FEND (as m17link_rf.c does)
++static uint8_t tnc_buf[8192];
++static bool tnc_claims(uint8_t b) { return b == 0xC0; }
++static bool tnc_framing, tnc_content;	// as the port's KISS decoder: inside a frame between FENDs
++static void tnc_feed(const uint8_t *buf, size_t len, uint32_t now)
++{
++	(void)now;
++	for (size_t i = 0; i < len; i++) {
++		if (buf[i] == 0xC0) {
++			if (tnc_framing && tnc_content) {
++				tnc_framing = false;
++			} else {
++				tnc_framing = true;
++			}
++			tnc_content = false;
++		} else if (tnc_framing) {
++			tnc_content = true;
++		}
++	}
++	if (got[P_TNC] + len <= sizeof(tnc_buf)) {
++		memcpy(tnc_buf + got[P_TNC], buf, len);
++	}
++	got[P_TNC] += len;
++	owned(P_TNC);
++}
++static bool tnc_in_frame(void) { return tnc_framing && tnc_content; }
++static size_t tnc_output(uint8_t *buf, size_t max) { (void)buf; (void)max; return 0; }
++static const hostlink_tnc_t tnc_ops = { tnc_claims, tnc_feed, tnc_in_frame, tnc_output };
++
++// CPS: requests start with a letter; one request answered per chunk that starts with one
++static uint32_t cps_answered_n;
++static void cps(const uint8_t *buf, size_t len, uint32_t now)
++{
++	(void)now;
++	if (len == 0) {
++		return;
++	}
++	if (((buf[0] | 0x20) >= 'a') && ((buf[0] | 0x20) <= 'z')) {
++		cps_answered_n++;
++	}
++	got[P_CPS] += len;
++	owned(P_CPS);
++}
++static bool cps_mid(void) { return false; }
++static bool cps_start(uint8_t b) { uint8_t l = (uint8_t)(b | 0x20); return (l >= 'a') && (l <= 'z'); }
++static uint32_t cps_answered(void) { return cps_answered_n; }
++
++// Debug link: A5 len payload
++static size_t side_need;
++static size_t side_feed(const uint8_t *buf, size_t len, uint32_t now)
++{
++	size_t k = 0;
++
++	if (side_need == 0) {
++		if (buf[0] != 0xA5 || len < 2) {
++			return 0;
++		}
++		side_need = 2u + buf[1];
++	}
++	k = len < side_need ? len : side_need;
++	side_need -= k;
++	got[P_SIDE] += k;
++	if (side_need == 0) {
++		hostlink_side_frame(now);
++	}
++	return k;
++}
++static bool side_in_frame(uint32_t now) { (void)now; return side_need != 0; }
++static const hostlink_side_t side_ops = { 0xA5, side_feed, side_in_frame };
++
++// PPP (fake, see the top)
++static bool ppp_run;
++static uint8_t ppp_prev = 0x7E;
++void hostlink_ppp_begin(bool active, uint32_t now) { (void)active; (void)now; ppp_run = true; ppp_prev = 0x7E; }
++bool ppp_running(void) { return ppp_run; }
++void ppp_close(uint32_t now) { (void)now; ppp_run = false; }
++size_t ppp_input(const uint8_t *buf, size_t len, uint32_t now)
++{
++	(void)now;
++	for (size_t i = 0; i < len; i++) {
++		if ((ppp_prev == 0x7E) && (buf[i] != 0x7E) && ppp_foreign_start(buf[i])) {
++			ppp_run = false;
++			return i;
++		}
++		if ((i + 1 < len) && (buf[i] == 0xFF) && (buf[i + 1] == 0x05)) {	// stands for LCP Terminate
++			ppp_run = false;
++			got[P_PPP] += i + 2;
++			return i + 2;
++		}
++		ppp_prev = buf[i];
++		got[P_PPP]++;
++		owned(P_PPP);
++	}
++	return len;
++}
++
++// ---- driver ----------------------------------------------------------------------------------------------------------
++static uint8_t pool[1 << 20];
++static size_t pool_n;
++static void at(uint32_t t, const void *b, size_t n)
++{
++	assert(nscript < 4096 && pool_n + n <= sizeof(pool));
++	memcpy(pool + pool_n, b, n);
++	script[nscript].b = pool + pool_n;
++	script[nscript].n = n;
++	script[nscript].at = t;
++	pool_n += n;
++	nscript++;
++}
++static void run(void)
++{
++	if (setjmp(out) == 0) {
++		hostlink_task(NULL);
++	}
++}
++static void reset(void)
++{
++	nscript = cur = curoff = pool_n = 0;
++	memset(got, 0, sizeof(got));
++	owner_switches = 0;
++	last_owner = 0xFF;
++	mode = HOSTLINK_IDLE;
++	ppp_on = ppp_run = false;
++	side_need = 0;
++	tnc_framing = tnc_content = false;
++	noise_bytes = 0;
++	memset(&sniff, 0, sizeof(sniff));
++	side_ended = false;
++	hostlink_side_hold(false, 0);
++	now_ms += 100000;
++	last_byte_ms = last_main_ms = now_ms - 1000;
++}
++
++static const uint8_t KISS_PKT[] = { 0xC0, 0x10, 'h', 'i', 0xC0 };		// port 1 data frame
++static const uint8_t KISS_STREAM[] = { 0xC0, 0x20, 1, 2, 3, 0xC0 };		// port 2
++static const uint8_t CPS_REQ[] = "Rinfo\r";
++static const uint8_t PPP_LCP[] = { 0x7E, 0xFF, 0x03, 0xC0, 0x21, 0x01, 0x01, 0x00, 0x04, 0x7E };
++static const uint8_t PPP_TERM[] = { 0x7E, 0xFF, 0x05, 0x7E };
++static const uint8_t DL_FRAME[] = { 0xA5, 3, 0x01, 0x02, 0x03 };
++
++static void test_startup_idle_and_each_protocol(void)
++{
++	reset();
++	CHECK(hostlink_mode() == HOSTLINK_IDLE);
++	uint32_t t = now_ms;
++
++	at(t + 10, KISS_PKT, sizeof(KISS_PKT));
++	at(t + 20, KISS_STREAM, sizeof(KISS_STREAM));
++	run();
++	CHECK(hostlink_mode() == HOSTLINK_TNC);
++	CHECK(got[P_TNC] == sizeof(KISS_PKT) + sizeof(KISS_STREAM) && got[P_CPS] == 0 && got[P_PPP] == 0);
++	// a CPS request while the TNC owns the port is the TNC's data, not a mode change
++	at(now_ms + 50, CPS_REQ, 6);
++	run();
++	CHECK(hostlink_mode() == HOSTLINK_TNC && got[P_CPS] == 0 && got[P_TNC] == sizeof(KISS_PKT) + sizeof(KISS_STREAM) + 6);
++	// 30 s without a byte: idle again, and then CPS can have it
++	at(now_ms + HOSTLINK_TNC_IDLE_MS + 100, CPS_REQ, 6);
++	run();
++	CHECK(hostlink_mode() == HOSTLINK_CPS && got[P_CPS] == 6);
++	// a KISS frame inside a CPS session is CPS data
++	at(now_ms + 1, KISS_PKT, sizeof(KISS_PKT));
++	run();
++	CHECK(hostlink_mode() == HOSTLINK_CPS && got[P_CPS] == 6 + sizeof(KISS_PKT));
++	at(now_ms + HOSTLINK_CPS_IDLE_MS + 100, PPP_LCP, sizeof(PPP_LCP));
++	run();
++	CHECK(ppp_on && got[P_PPP] == sizeof(PPP_LCP) && hostlink_mode() == HOSTLINK_IDLE);
++	// KISS bytes in the PPP link are PPP's (not at a frame start)... until a frame starts with FEND: the link ends and
++	// the bytes go to the TNC at once
++	at(now_ms + 20, PPP_LCP, sizeof(PPP_LCP));
++	at(now_ms + 40, KISS_PKT, sizeof(KISS_PKT));
++	size_t tnc0 = got[P_TNC];
++	run();
++	CHECK(!ppp_on && hostlink_mode() == HOSTLINK_TNC && got[P_TNC] == tnc0 + sizeof(KISS_PKT));
++}
++
++static void test_debug_link_beside_every_mode(void)
++{
++	reset();
++	uint32_t t = now_ms;
++
++	at(t + 10, DL_FRAME, sizeof(DL_FRAME));
++	run();
++	CHECK(hostlink_mode() == HOSTLINK_IDLE && got[P_SIDE] == sizeof(DL_FRAME));
++	at(now_ms + 10, KISS_PKT, sizeof(KISS_PKT));
++	at(now_ms + 20, DL_FRAME, sizeof(DL_FRAME));
++	at(now_ms + 30, KISS_PKT, sizeof(KISS_PKT));
++	run();
++	// between KISS frames a debug link frame is the debug link's, and the TNC session goes on
++	CHECK(hostlink_mode() == HOSTLINK_TNC);
++	CHECK(got[P_TNC] == 2 * sizeof(KISS_PKT) && got[P_SIDE] == 2 * sizeof(DL_FRAME));
++	// inside a KISS frame 0xA5 is payload, even in a separate chunk after a gap
++	static const uint8_t k1[] = { 0xC0, 0x10, 'a' }, k2[] = { 0xA5, 3, 1, 2, 3 }, k3[] = { 'b', 0xC0 };
++	at(now_ms + 10, k1, 3);
++	at(now_ms + 30, k2, 5);
++	at(now_ms + 50, k3, 2);
++	run();
++	CHECK(hostlink_mode() == HOSTLINK_TNC && got[P_TNC] == 2 * sizeof(KISS_PKT) + 10 && got[P_SIDE] == 2 * sizeof(DL_FRAME));
++	reset();
++	at(now_ms + 10, CPS_REQ, 6);
++	at(now_ms + 20, DL_FRAME, sizeof(DL_FRAME));
++	at(now_ms + 30, CPS_REQ, 6);
++	run();
++	CHECK(hostlink_mode() == HOSTLINK_CPS && got[P_CPS] == 12 && got[P_SIDE] == sizeof(DL_FRAME));
++}
++
++static void test_line_noise_opens_nothing(void)
++{
++	static const uint8_t lone[] = { 0xC0 };
++	static const uint8_t junk[] = { 0xC0, 0x99, 0x42 };
++	reset();
++	at(now_ms + 10, lone, 1);
++	at(now_ms + 100, lone, 1);	// a FEND then nothing within HOSTLINK_PROBE_MS
++	at(now_ms + 300, junk, 3);	// FEND + a byte no KISS frame starts with
++	run();
++	CHECK(hostlink_mode() != HOSTLINK_TNC && got[P_TNC] == 0);
++	CHECK(noise_bytes >= 2);
++	// a byte that starts no request on an idle port is noise, not a CPS session
++	static const uint8_t bin[] = { 0x00, 0x13, 0x88 };
++	reset();
++	at(now_ms + 10, bin, 3);
++	run();
++	CHECK(hostlink_mode() == HOSTLINK_IDLE && got[P_CPS] == 0 && noise_bytes == 3);
++	// a held FEND followed in time by a plausible command byte opens the TNC, both bytes delivered
++	static const uint8_t a[] = { 0xC0 }, b[] = { 0x10, 'x', 0xC0 };
++	reset();
++	at(now_ms + 10, a, 1);
++	at(now_ms + 15, b, 3);
++	run();
++	CHECK(hostlink_mode() == HOSTLINK_TNC && got[P_TNC] == 4 && tnc_buf[0] == 0xC0 && tnc_buf[1] == 0x10);
++}
++
++static void test_ppp_terminate_and_back(void)
++{
++	reset();
++	at(now_ms + 10, PPP_LCP, sizeof(PPP_LCP));
++	at(now_ms + 20, PPP_TERM, sizeof(PPP_TERM));
++	at(now_ms + 30, CPS_REQ, 6);
++	run();
++	CHECK(!ppp_on && hostlink_mode() == HOSTLINK_CPS && got[P_CPS] == 6 && got[P_TNC] == 0);
++	// 0x7E inside a CPS session is CPS data, PPP does not start
++	at(now_ms + 1, PPP_LCP, sizeof(PPP_LCP));
++	run();
++	CHECK(!ppp_on && got[P_CPS] == 6 + sizeof(PPP_LCP));
++}
++
++static void test_fuzz(void)
++{
++	uint32_t seed = 12345;
++	size_t total = 0;
++
++	for (int round = 0; round < 200; round++) {
++		reset();
++		uint32_t t = now_ms;
++		for (int c = 0; c < 20; c++) {
++			uint8_t b[64];
++			size_t n = 1 + (seed = seed * 1103515245u + 12345u) % 64;
++
++			for (size_t i = 0; i < n; i++) {
++				seed = seed * 1103515245u + 12345u;
++				uint8_t r = (uint8_t)(seed >> 16);
++				// bias towards the start bytes so every protocol gets opened and interrupted
++				static const uint8_t starts[] = { 0xC0, 0x7E, 0xA5, 'R', 0x10, 0x20, 0xFF, 0x05 };
++				b[i] = (r & 0x80) ? starts[r & 7] : (uint8_t)(seed >> 8);
++			}
++			t += 1 + (seed >> 20) % 50;
++			at(t, b, n);
++			total += n;
++		}
++		run();
++		CHECK(hostlink_mode() <= HOSTLINK_TNC);
++		size_t used = got[P_TNC] + got[P_CPS] + got[P_SIDE] + got[P_PPP];
++		(void)used;
++		// every session ends: after the longest time-out (PPP's own end aside) the port is idle again
++		static const uint8_t term[] = { 0x7E, 0xFF, 0x05 };
++		if (ppp_on) {
++			at(now_ms + 1, term, 3);
++			run();
++		}
++		at(now_ms + HOSTLINK_TNC_IDLE_MS + HOSTLINK_CPS_IDLE_MS + 1000, DL_FRAME, sizeof(DL_FRAME));
++		run();
++		CHECK(hostlink_mode() == HOSTLINK_IDLE);
++	}
++	printf("# fuzz: 200 rounds, %zu bytes, every round back to idle\n", total);
++}
++
++int main(void)
++{
++	hostlink_set_tnc(&tnc_ops);
++	hostlink_set_cps_handler(cps, cps_mid, cps_start, cps_answered);
++	hostlink_set_side_protocol(&side_ops);
++	test_startup_idle_and_each_protocol();
++	test_debug_link_beside_every_mode();
++	test_line_noise_opens_nothing();
++	test_ppp_terminate_and_back();
++	test_fuzz();
++	printf("# hostlinkModeTest: %d checks, %s\n", checks, fails ? "FAILED" : "PASSED");
++	return fails != 0;
++}
 diff --git a/tests/host/m17MessageRadioTest.c b/tests/host/m17MessageRadioTest.c
 index d584f534..724d31f4 100644
 --- a/tests/host/m17MessageRadioTest.c
@@ -1811,6 +2282,35 @@ index 5fa0c217..84624961 100644
  	if (strcmp(t, "usbnet") == 0 && arg != NULL) {
  		usb_net = strcmp(arg, "off") != 0;
  		usb_up = strcmp(arg, "up") == 0;
+diff --git a/tests/host/stubs/hostlink_rtos/FreeRTOS.h b/tests/host/stubs/hostlink_rtos/FreeRTOS.h
+new file mode 100644
+index 00000000..0411d1d1
+--- /dev/null
++++ b/tests/host/stubs/hostlink_rtos/FreeRTOS.h
+@@ -0,0 +1,12 @@
++// SPDX-License-Identifier: MIT
++// Host stand-in for FreeRTOS.h, for hostlinkModeTest only: the host link task runs in the test's own thread
++#ifndef HOSTLINK_STUB_FREERTOS_H
++#define HOSTLINK_STUB_FREERTOS_H
++#include <stdint.h>
++typedef void (*TaskFunction_t)(void *);
++typedef void *TaskHandle_t;
++#define pdMS_TO_TICKS(ms)	(ms)
++int xTaskCreate(TaskFunction_t fn, const char *name, uint32_t stack, void *arg, int prio, TaskHandle_t *h);
++void vTaskDelete(TaskHandle_t h);
++void vTaskDelay(uint32_t ticks);
++#endif
+diff --git a/tests/host/stubs/hostlink_rtos/task.h b/tests/host/stubs/hostlink_rtos/task.h
+new file mode 100644
+index 00000000..8dbb0da2
+--- /dev/null
++++ b/tests/host/stubs/hostlink_rtos/task.h
+@@ -0,0 +1,5 @@
++// SPDX-License-Identifier: MIT
++#ifndef HOSTLINK_STUB_TASK_H
++#define HOSTLINK_STUB_TASK_H
++#include "FreeRTOS.h"
++#endif
 diff --git a/tests/host/uiSim.c b/tests/host/uiSim.c
 index 0ce2a625..e30d73e9 100644
 --- a/tests/host/uiSim.c
@@ -1831,6 +2331,19 @@ index 0ce2a625..e30d73e9 100644
  #endif
  	{ "volume_muted", "softvol volkey down down down down down down down down" },
  	{ "hotspot", "hotspot:on" },
+diff --git a/tools/rfoundry_debug.py b/tools/rfoundry_debug.py
+index f04aa5f6..dacc37ad 100644
+--- a/tools/rfoundry_debug.py
++++ b/tools/rfoundry_debug.py
+@@ -243,7 +243,7 @@ VIEW_SECTIONS = ["core", "channel", "dmr", "dmr_call", "dmr_stats", "hotspot", "
+                  "storage", "dmr_ext", "dmr_data_stats", "roam", "aprs", "aprs_set", "dmr_ip", "net", "snmp", "usrp",
+                  "sfr", "tasks", "crash", "watchdog", "reset", "air", "net_svc", "net_link", "cps", "board", "audio", "t3",
+                  "t3_svc", "t3_roam", "voice_cap", "t3_msg", "t3_ra", "p25", "p25_trunk", "nxdn", "power", "dmrip",
+-                 "sensors", "m17", "m17_cal", "tasks_cpu", "m17_rx"]
++                 "sensors", "m17", "m17_cal", "tasks_cpu", "m17_rx", "m17link"]
+ 
+ OP_CHANNEL_STEP, OP_ZONE_POS, OP_ZONE, OP_VFO, OP_VFO_SET, OP_VFO_STEP, OP_POWER, OP_SQUELCH, OP_BANDWIDTH, \
+     OP_TONE, OP_MONITOR, OP_CLEAR_TEMP, OP_REPLY_CANCEL, OP_HOTSPOT_EXIT, OP_DMR_TARGET, OP_DMR_CONTACT, \
 diff --git a/tools/stack_check_edges.txt b/tools/stack_check_edges.txt
 index 23e6dbfe..c73ac62b 100644
 --- a/tools/stack_check_edges.txt
