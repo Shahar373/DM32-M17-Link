@@ -11,13 +11,14 @@ The application region is 880 KB (901,120 B) of flash and 211,456 B of RAM. Targ
 | Image | Flash | Flash free | RAM | RAM free | Stack check |
 |---|---|---|---|---|---|
 | **Before:** m17-full-exp (all features, phase 1) | 864,800 B (95.97 %) | 36,320 B (4.0 %) | 199,912 B (94.54 %) | 11,544 B (5.5 %) | every task fits |
-| baseline (PR tree, M17 off) | 794,800 B (88.20 %) | 106,320 B | 188,632 B (89.21 %) | 22,824 B | – |
+| baseline (PR tree, M17 off) | 794,864 B (88.21 %) | 106,256 B | 188,632 B (89.21 %) | 22,824 B | – |
 | daily-no-kiss (approved removals only) | 582,744 B (64.67 %) | 318,376 B | 166,704 B (78.84 %) | 44,752 B | every task fits |
 | **After: daily** (approved removals + M17 KISS + its UI) | **594,204 B (65.94 %)** | **306,916 B (34.1 %)** | **173,128 B (81.87 %)** | **38,328 B (18.1 %)** | every task fits; least free: idle task 120 B (unchanged from upstream) |
-| daily-rx-only (daily, cannot key) | 585,988 B (65.03 %) | 315,132 B | 172,960 B (81.80 %) | 38,496 B | every task fits |
+| daily-rx-only (daily, cannot key) | 585,988 B (65.03 %) | 315,132 B | 172,960 B (81.79 %) | 38,496 B | every task fits |
+| daily-rx-only-novoice (daily-rx-only without on-radio M17 voice; no c2fx) | 547,672 B (60.78 %) | 353,448 B (39.2 %) | 164,976 B (78.02 %) | 46,480 B (22.0 %) | every task fits |
 | daily-aprs (daily with APRS kept) | 631,656 B (70.10 %) | 269,464 B (29.9 %) | 179,432 B (84.86 %) | 32,024 B (15.1 %) | every task fits |
 
-Both targets are met by `daily`, `daily-rx-only` and `daily-aprs`. The 10 % target was not reached by removing or
+Both targets are met by `daily`, `daily-rx-only`, `daily-rx-only-novoice` and `daily-aprs`. The 10 % target was not reached by removing or
 weakening anything outside the operator-approved list: no protection, watchdog, TX gate or stack was touched.
 
 Phase 3 added the host stream source (host data streams and host-encoded voice+data, `radio_m17.c` `hs_*`, an

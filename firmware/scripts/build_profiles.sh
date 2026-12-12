@@ -27,22 +27,33 @@ vars() {
 	# CPS, debug link); the operator-approved removals off (firmware/profiles.md); M17 KISS host data path on
 	daily)         echo "$DAILY CONFIG_M17LINK_KISS=y" ;;
 	daily-rx-only) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_RX_ONLY=y" ;;
+	# Daily RX-only without on-radio M17 voice: no c2fx (whose Codec 2 tables' MIT grant is unanswered) is linked.
+	# The radio still receives M17 streams and packets and forwards them to the host, which decodes voice itself
+	daily-rx-only-novoice) echo "$(echo "$DAILY" | sed 's/CONFIG_M17_VOICE=y/CONFIG_M17_VOICE=n/; s/CONFIG_M17_STATIC_CODEC=y/CONFIG_M17_STATIC_CODEC=n/') CONFIG_M17LINK_KISS=y CONFIG_M17LINK_RX_ONLY=y" ;;
 	daily-no-kiss) echo "$DAILY" ;;                                      # the Daily set alone: the KISS path's cost
 	# Daily with APRS kept: keeps KISS over TCP (port 8001) and the APRS-IS gateway, which need the APRS engine
 	daily-aprs)    echo "$(echo "$DAILY" | sed 's/CONFIG_APRS=n/CONFIG_APRS=y/') CONFIG_M17LINK_KISS=y" ;;
 	*) echo "unknown profile $1" >&2; exit 2 ;;
 	esac
 }
-[ $# -gt 0 ] || set -- baseline lab-rx-only m17-voice m17-voice-packet m17-full-exp daily-no-kiss daily daily-rx-only daily-aprs
+[ $# -gt 0 ] || set -- baseline lab-rx-only m17-voice m17-voice-packet m17-full-exp daily-no-kiss daily daily-rx-only daily-aprs \
+	daily-rx-only-novoice
 # DM32-M17-Link's own sources (TNC, port layer, KISS codec, RadioFoundry bindings) into core/m17link
 "$HERE/scripts/sync_tree.sh" "$SRC"
 cd "$SRC"
-# overlays (firmware/overlays/*.patch) are applied once, idempotently
-for o in "$HERE"/overlays/*.patch; do
-	if git apply --check "$o" 2>/dev/null; then git apply "$o" && echo "applied $(basename "$o")";
-	elif git apply --reverse --check "$o" 2>/dev/null; then :;
-	else echo "overlay $(basename "$o") does not apply to $(git rev-parse --short HEAD)" >&2; exit 1; fi
-done
+# overlays (firmware/overlays/*.patch) are applied once. A stamp records which overlay set the tree carries, so a
+# second run on the same tree skips them (a reverse check cannot tell: later overlays change earlier overlays' lines)
+stamp=.m17link-overlays
+want=$(cat "$HERE"/overlays/*.patch | sha256sum | cut -d' ' -f1)
+if [ -f "$stamp" ]; then
+	[ "$(cat "$stamp")" = "$want" ] || { echo "the tree carries a different overlay set: reset it (git checkout -- . && git clean -fdx)" >&2; exit 1; }
+else
+	for o in "$HERE"/overlays/*.patch; do
+		git apply --check "$o" 2>/dev/null || { echo "overlay $(basename "$o") does not apply to $(git rev-parse --short HEAD)" >&2; exit 1; }
+		git apply "$o" && echo "applied $(basename "$o")"
+	done
+	echo "$want" > "$stamp"
+fi
 for p in "$@"; do
 	v=$(vars "$p")
 	elf="build/m17link-$p/rfoundry_dm32.elf"
@@ -64,6 +75,12 @@ for p in "$@"; do
 			"${TC}csky-elf-nm" "$elf" | grep -q " $s$" || { echo "$p: $s not linked" >&2; exit 1; }
 		done
 		echo "$p: M17 KISS TNC linked into the image: OK" ;;
+	esac
+	case "$v" in *CONFIG_M17_VOICE=n*)
+		# licence check: no c2fx object may be linked into a no-voice image
+		if grep -q "third_party/c2fx" "build/m17link-$p/rfoundry_dm32.map"; then
+			echo "$p: c2fx linked into a no-voice image: DO NOT USE THIS IMAGE" >&2; exit 1; fi
+		echo "$p: no c2fx in the image (linker map): OK" ;;
 	esac
 	sha256sum "build/m17link-$p/rfoundry_dm32.bin" | sed "s|build/m17link-$p/||;s|^|$p: sha256 |"
 done

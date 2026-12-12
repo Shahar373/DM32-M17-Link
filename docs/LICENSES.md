@@ -11,7 +11,7 @@
 | PySide6 / Qt 6 (Studio dependency, not shipped here) | LGPL-3.0 | Dynamically linked Python modules |
 | numpy, Pillow, pyserial (dependencies, not shipped) | BSD-3 / HPND / BSD-3 | |
 | RadioFoundry (fetched at build time, not in this repository) | MIT | Firmware base. Our overlays are MIT |
-| c2fx (fetched as a RadioFoundry submodule) | MIT, with an open question | Its quantizer tables come from Codec 2 (LGPL-2.1); an MIT grant was requested upstream and is unanswered. This affects firmware images built with `CONFIG_M17_STATIC_CODEC=y` |
+| c2fx (fetched as a RadioFoundry submodule) | MIT, with an open question | Its quantizer tables come from Codec 2 (LGPL-2.1); an MIT grant was requested upstream and is unanswered. It is linked into every image with on-radio M17 voice (`CONFIG_M17_VOICE=y`: `daily`, `daily-rx-only`, the `m17-*` profiles); `CONFIG_M17_STATIC_CODEC=n` only drops the encoder. `daily-rx-only-novoice` links no c2fx (the build checks its linker map) |
 | FreeRTOS, newlib (in firmware images) | MIT, BSD | |
 | AMBE+2 (DMR vocoder on the DM32) | Proprietary | **Never in this repository.** RadioFoundry merges it from the user's own stock firmware file at install time |
 | C-SKY GCC toolchain | GPL-3 (tool) | Build tool only; outputs are not affected |
@@ -21,8 +21,9 @@
 These are GPL/AGPL M17 implementations: libm17 and M17_Implementations (GPL-2), m17-tools, gr-m17, m17-fme and
 m17-cxx-demod (GPL-3), and pyM17 (AGPL).
 - No code was copied from any of them.
-- A future cross-check with m17-cxx-demod will run it as a separate program, which does not create a derivative
-  work.
+- The cross-check against SP5WWP's tools ([CROSSCHECK.md](development/CROSSCHECK.md)) builds them in a scratch
+  directory outside this repository and runs them as separate programs that exchange files and pipes. That does not
+  create a derivative work, and nothing of theirs is shipped.
 - OnAir's native M17 decoder (GPL-3) was not read for implementation.
 
 See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) for notices that must travel with binaries.

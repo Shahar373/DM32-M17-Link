@@ -57,4 +57,4 @@ protocol ends. 419 checks, also clean under ASan and UBSan:
 
 The fake PPP stands for the documented behaviour of `core/net/ppp.c`, which has its own tests (`pppTest`: 434,795
 checks, including 3,000 fuzzed sessions). It is all host simulation; on the radio, the same selection has not yet been
-exercised with a real CH340 cable (hardware gate H3 in `docs/release/READINESS_MATRIX.md`).
+exercised with a real CH340 cable (hardware gate HW5 in `docs/release/READINESS_MATRIX.md`).

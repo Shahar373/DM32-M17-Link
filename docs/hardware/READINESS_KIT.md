@@ -36,21 +36,22 @@ BUILD_LOG=build/profiles.log firmware/scripts/make_readiness_kit.sh
 
 ## 2. Artifacts and SHA-256 (build of 2026-12-12)
 
-Built from RadioFoundry PR 1593 at `56417e3e` with overlays 0001 and 0002, csky-elf-gcc 14.2.0. The images say
+Built (Phase 3) from RadioFoundry PR 1593 at `56417e3e` with overlays 0001 and 0002, csky-elf-gcc 14.2.0. The images say
 `56417e3e-dirty` as their version because the overlays are applied on top. A rebuild with the same inputs should give
 the same hashes; check that before a bench session.
 
 | Profile | Use | Flash / RAM | SHA-256 of `rfoundry_dm32.bin` |
 |---|---|---|---|
-| **daily-rx-only** | **First image on the radio.** The daily feature set, cannot key (TX stub checked in the binary) | 584,208 / 172,872 | `a7960c362a04e422c81776c34e3e8cf61cf36a7d2cd105d8310e9c83b62f11a1` |
-| daily | Daily use after H1/H2 pass. Host TX only after local arming | 591,316 / 172,904 | `21c65808c37f57ce6124636b6d69f5a2da7ecaacba2f1b2f5ff392330518beae` |
-| daily-aprs | daily + APRS (host link personality selectable) | 628,772 / 179,216 | `8bdcb8e76192eddb4cb16b7fd1b0e40e2b40faf7bcfccdd9d6de00fe1e8e60ff` |
-| daily-no-kiss | daily without M17 KISS (reference for the KISS cost) | 582,700 / 166,704 | `7c49926ba22ace927cd66456c41505f5637e2b95e3427ef45d16430385e9ad11` |
-| lab-rx-only | Full upstream feature set, cannot key | 797,932 / 186,112 | `65f89d76df7cae80e0bc6bd0888cff55e771d073b93c731d476667772c050156` |
-| baseline | Upstream PR 1593, M17 off (regression reference) | 794,800 / 188,632 | `5ed5040b0f4b81ad7bedc19cb21c1354003395c7c99df4e3e2a97299cb927c32` |
-| m17-voice | Upstream + M17 voice | 812,304 / 192,064 | `8dc73dabc926d79d060a03b1c2dd3bc78762e7e2fa9c8ee978c50e320be13860` |
-| m17-voice-packet | Upstream + M17 voice and packet | 823,412 / 194,136 | `f8e446c20675311a4e1fb7e91cb3b8125f07f57f2830ae39b36d1c247da57e63` |
-| m17-full-exp | Everything on (over the 10 % headroom target; not for the radio) | 864,800 / 199,912 | `739ff048d09ee31f9fb6741796564d4a4038f1f2a1b19eb1a06d20354e2d18b3` |
+| **daily-rx-only-novoice** | **First image on the radio (Alpha 0.1).** The daily feature set, cannot key (TX stub checked in the binary), no on-radio M17 voice and no c2fx | 547,672 / 164,976 | `b8dea97720a324c091aeb792b1799e69b3d01c3bc2269afef9f1e993ea197cfe` |
+| daily-rx-only | The same with on-radio M17 voice (links c2fx, licence question open) | 585,988 / 172,960 | `abbd16fe4215db87aa3567d1facbf2b4ccf98d51eba6e544b7e20c5195528b69` |
+| daily | Daily use after TX gates H1/H2 pass. Host TX only after local arming | 594,204 / 173,128 | `f59de63fce93b41ae79b9d2e57c969f9ffaaf14f00d9da8943b6ea31f76f6482` |
+| daily-aprs | daily + APRS (host link personality selectable) | 631,656 / 179,432 | `34cb0360a268913a805f1c77f5abd8273d3ee1c1ad4a5b84af991b1e72576e57` |
+| daily-no-kiss | daily without M17 KISS (reference for the KISS cost) | 582,744 / 166,704 | `01a622b74fae9928e61df287a0accdc7d6345e49fb0a2a7edb24de1406266ecd` |
+| lab-rx-only | Full upstream feature set, cannot key | 797,992 / 186,112 | `1c46629a8ec0f1a73c0be5464b8b48261a610c904afb2cd50cdfffdeffdca76f` |
+| baseline | Upstream PR 1593, M17 off (regression reference) | 794,864 / 188,632 | `15bb9b37b178f634069d682cf94789585c40e5a2de551e126fcd62d5542f56c1` |
+| m17-voice | Upstream + M17 voice | 812,360 / 192,064 | `588e2c7bef61d1695702e5a1ad6e29a7c5240e3a7cfbdff53c20f6c3744d0d55` |
+| m17-voice-packet | Upstream + M17 voice and packet | 823,476 / 194,136 | `bcb99e31308686a9f2f4292af703dec790aa22c5686f9fd8e3b090494545c0b0` |
+| m17-full-exp | Everything on (over the 10 % headroom target; not for the radio) | 864,856 / 199,912 | `b6b6391010a9956d39dcd9f953ce36bfb7dc238680cc9f2cf5d66c5c72fa9ab0` |
 
 Limits: 901,120 B flash (app area), 211,456 B RAM. The `daily*` profiles keep the full networking stack (PPP, TCP/IP,
 HTTP, web control, SNMP, TFTP, TFTP ID DB, mDNS, rig control, DMR IP gateway), CPS and the debug link
@@ -92,7 +93,7 @@ The host link shares the programming cable's serial line (UART0) with PPP and CP
 
 1. First run it with `--dry-run` (touches nothing).
 2. **[GATE]** Flash through the Baofeng bootloader (about 2.5 min), merging the codec slot from the operator's own
-   stock file: `dm32_migrate.py flash --image images/daily-rx-only/rfoundry_dm32.bin --codec-from DM32.01.01.049.bin`.
+   stock file: `dm32_migrate.py flash --image images/daily-rx-only-novoice/rfoundry_dm32.bin --codec-from DM32.01.01.049.bin`.
    The bootloader erases the codec slot on every install, so every install re-merges it. Record the loader log and the
    image SHA-256.
 3. Power on. `rfoundry_debug.py version` must match section 2.
@@ -114,15 +115,15 @@ signal source of the operator's own for RX tests.
 
 | # | Step | Profile | Acceptance | Result |
 |---|---|---|---|---|
-| R0 | Identification | daily-rx-only | `version` matches section 2; Tools > M17 host link opens | ☐ |
-| R1 | FM RX, CTCSS / DCS | daily-rx-only | Own FM source opens squelch only with the right tone/code | ☐ |
-| R2 | DMR Tier II RX | daily-rx-only | Own repeater or hotspot, both timeslots, talkgroup shown, audio clean | ☐ |
-| R3 | Airband RX | daily-rx-only | AM audio on a local ATIS/tower frequency. PTT shows refusal; SDR sees no carrier | ☐ |
-| R4 | Broadcast FM RX | daily-rx-only | RDA5807M audio and station | ☐ |
-| R5 | PTT refused | daily-rx-only | PTT on FM, DMR and M17 channels: "TX inhibited", SDR waterfall shows no carrier | ☐ |
-| R6 | M17 RX | daily-rx-only | Own licensed M17 signal: voice heard, callsign shown | ☐ |
-| R7 | Host link RX | daily-rx-only | `m17kiss.py monitor` shows the frames of R6; radio page shows RX counters rising; host TX request is auto-refused (RX-only never asks) | ☐ |
-| R8 | Networking | daily-rx-only | PPP up over the cable, web control page, SNMP get, TFTP ID DB fetch | ☐ |
+| R0 | Identification | daily-rx-only-novoice | `version` matches section 2; Tools > M17 host link opens | ☐ |
+| R1 | FM RX, CTCSS / DCS | daily-rx-only-novoice | Own FM source opens squelch only with the right tone/code | ☐ |
+| R2 | DMR Tier II RX | daily-rx-only-novoice | Own repeater or hotspot, both timeslots, talkgroup shown, audio clean | ☐ |
+| R3 | Airband RX | daily-rx-only-novoice | AM audio on a local ATIS/tower frequency. PTT shows refusal; SDR sees no carrier | ☐ |
+| R4 | Broadcast FM RX | daily-rx-only-novoice | RDA5807M audio and station | ☐ |
+| R5 | PTT refused | daily-rx-only-novoice | PTT on FM, DMR and M17 channels: "TX inhibited", SDR waterfall shows no carrier | ☐ |
+| R6 | M17 RX | daily-rx-only-novoice | Own licensed M17 signal: frames and callsign reach the host (R7); voice decoded on the host. Whether the radio itself shows the caller with voice off is to be observed, not assumed. On-radio voice only with daily-rx-only, after the c2fx licence is settled | ☐ |
+| R7 | Host link RX | daily-rx-only-novoice | `m17kiss.py monitor` shows the frames of R6; radio page shows RX counters rising; host TX request is auto-refused (RX-only never asks) | ☐ |
+| R8 | Networking | daily-rx-only-novoice | PPP up over the cable, web control page, SNMP get, TFTP ID DB fetch | ☐ |
 | H1 | **[GATE]** Bench TX | daily | Dummy load, licensed frequency, lowest power. Record deviation (±2400/±800 Hz), occupied bandwidth, ACP, 4800 sym/s, TX stops at TOT and the M17 packet cap ([HARDWARE_PROFILE.md](HARDWARE_PROFILE.md#bench-test-h1-operator-not-done)) | ☐ |
 | H2 | **[GATE]** Host TX via KISS | daily | `request_tx_arm()`, the radio asks "Host TX?" (default No), operator answers Yes, one packet into the dummy load, SDR decode matches, Disarm works, and closing the host tool disarms (session timeout) | ☐ |
 

@@ -32,7 +32,8 @@ import struct
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "adapters" / "replay"), str(ROOT / "host" / "sdk" / "python")]
+# repository layout (host/sdk/python) or the Windows package layout (sdk/python)
+sys.path[:0] = [str(ROOT / "adapters" / "replay"), str(ROOT / "host" / "sdk" / "python"), str(ROOT / "sdk" / "python")]
 import m17_replay  # noqa: E402
 from m17link import core  # noqa: E402
 

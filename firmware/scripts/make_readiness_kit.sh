@@ -17,7 +17,7 @@ TC=$W/toolchain/opt/csky-elf/bin/
 OUT=${OUT_DIR:-$ROOT/build/readiness-kit}
 . "$HERE/upstream.lock"
 
-profiles=${*:-"baseline lab-rx-only m17-voice m17-voice-packet m17-full-exp daily-no-kiss daily daily-rx-only daily-aprs"}
+profiles=${*:-"baseline lab-rx-only m17-voice m17-voice-packet m17-full-exp daily-no-kiss daily daily-rx-only daily-aprs daily-rx-only-novoice"}
 rm -rf "$OUT"
 mkdir -p "$OUT/images" "$OUT/docs"
 for p in $profiles; do

@@ -72,7 +72,7 @@ Tested on SYNTHETIC captures (`tests/integration/test_analyzer.py`): every mode;
 decoder; channel offset; a declared rate of 240,000 for a 288,000 S/s capture (no sync, then `--rate-scan` names
 288,000); a truncated file (partial last sample trimmed, warning); a damaged burst; empty, noise-only, missing and
 rate-less files. Studio's **SDR research** tab runs the same analyzer and exports, and adds a raw-bits view and
-voice playback. **No real RSP1B or PLUTO capture has been analysed yet** (hardware gate H-SDR in
+voice playback. **No real RSP1B or PLUTO capture has been analysed yet** (hardware gate HW7 in
 `docs/release/READINESS_MATRIX.md`).
 
 ## Simulation results (synthetic AWGN, not hardware)

@@ -54,6 +54,10 @@ cp "$ROOT/host/sdk/python/pyproject.toml" "$P/sdk/python/"
 cp "$DLL" "$P/sdk/python/m17link/"	# core.py looks beside itself first
 cp -r "$ROOT/studio/m17link_studio" "$P/studio/"
 cp "$ROOT/tools/diagnostics/m17kiss.py" "$P/tools/"
+# the recording analyzer (Studio's SDR research tab and a CLI of its own) and the replay adapter it reads with
+mkdir -p "$P/tools/analyzer" "$P/adapters/replay"
+cp "$ROOT/tools/analyzer/m17analyze.py" "$P/tools/analyzer/"
+cp "$ROOT/adapters/replay/m17_replay.py" "$P/adapters/replay/"
 find "$P" -name __pycache__ -prune -exec rm -rf {} +
 
 LIB_WINDOWS="$PLUG" OUT_DIR="$OUT" BUILD_DIR="${BUILD_DIR:-$ROOT/build}" "$ROOT/tools/scripts/package_onair.sh" > /dev/null
@@ -72,9 +76,15 @@ py -3 -m m17link_studio %*
 BAT
 cat > "$P/m17kiss.bat" <<'BAT'
 @echo off
-rem Read-only M17 KISS diagnostics: m17kiss.bat --port COM5 status (never transmits; see docs\WINDOWS.md)
+rem Read-only M17 KISS diagnostics: m17kiss.bat --serial COM5 info   (no --allow-tx: sends nothing to the air)
 set PYTHONPATH=%~dp0sdk\python;%PYTHONPATH%
 py -3 "%~dp0tools\m17kiss.py" %*
+BAT
+cat > "$P/m17analyze.bat" <<'BAT'
+@echo off
+rem Recording analyzer (receive and decode only): m17analyze.bat capture.sigmf-meta --csv tx.csv --jsonl events.jsonl
+set PYTHONPATH=%~dp0sdk\python;%PYTHONPATH%
+py -3 "%~dp0tools\analyzer\m17analyze.py" %*
 BAT
 cat > "$P/README.txt" <<EOF
 M17Link $ver for Windows x64 (C core built with MinGW-w64 or MSVC; tested with synthetic signals only).
@@ -84,6 +94,7 @@ sdk\\c                     C headers, libm17link.dll and its import library
 sdk\\python                Python SDK (ctypes; libm17link.dll is bundled inside sdk\\python\\m17link)
 studio\\ + run_studio.bat  M17Link Studio (Python 3.9+, PySide6)
 m17kiss.bat               read-only diagnostics against a TNC on a COM port
+m17analyze.bat            recording analyzer: SigMF / raw IQ -> per-transmission JSONL, CSV, payloads (receive only)
 onair\\*.onairplugin       OnAir SDR plugin package: NOT yet verified in a real OnAir install
 docs\\                     install guides
 
