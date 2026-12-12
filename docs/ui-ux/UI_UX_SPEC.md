@@ -15,8 +15,10 @@ There are two user interfaces:
 **Status:**
 - The design simulator (`tools/ui_mock/dm32ui.py`) is **SIMULATION_VERIFIED**. It renders with Pillow and drives
   every screen through the same key handler that the tests use.
-- **These screens are not yet in the firmware.** RadioFoundry PR 1593 already has 27 M17 screens, which we reuse. The
-  new screens here are the specification for porting (ROADMAP item 2).
+- RadioFoundry PR 1593 already has most of these screens (27 of them M17), which we reuse. The two it lacked,
+  `host_link` and `host_tx_confirm`, are now firmware screens in overlay 0002 (SIMULATION_VERIFIED in RadioFoundry's
+  `uiSim`, not yet seen on a radio): see [FIRMWARE_UI.md](FIRMWARE_UI.md) for the screenshots, tests and the map of
+  all 22 scenarios.
 
 ### Keys
 | Key | Home | Lists | Dialogs |

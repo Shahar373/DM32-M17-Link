@@ -382,8 +382,356 @@ index 3b3e43f3..014bee98 100644
  uint64_t radio_req_m17_msg_send_display(uint32_t generation, uint64_t destination, const char *text)
  {
  	if (requests == NULL)
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+index 21ffd287..159e66c6 100644
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -2776,6 +2776,9 @@ __attribute__((noinline)) bool ui_app_tick(const radio_view_t *v, uint32_t now_m
+ #if CONFIG_CRASH_SCREEN
+ 	ui_crash_tick(now_ms);
+ #endif
++#if CONFIG_M17LINK_KISS
++	ui_m17link_tick();
++#endif
+ #if CONFIG_DMR_TRUNK
+ 	if (stack[sp].scr == SCR_INCOMING_CALL) {
+ 		if (v->t3.ring_src == 0)
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 63aefa90..d87591b1 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -5855,6 +5855,189 @@ static const ui_scr_def_t info_screen = {
+ 	.select = info_select, .title = info_title, .body = info_body,
+ };
+ 
++#if CONFIG_M17LINK_KISS
++// ======================= M17 host link (DM32-M17-Link, core/m17link) =======================
++// What the host link is doing, and the operator's control over host TX. Host TX starts disarmed at every power-up;
++// only "Yes, allow" on the question screen arms it, and a channel, zone, codeplug or callsign change, 30 s without
++// the host, or Disarm drops it. An RX-only build never asks: the TNC refuses and the radio's TX gate stays shut.
++
++enum { ML_ROW_ARM, ML_ROW_TNC };
++static ui_m17link_t ml;
++static uint8_t ml_rows[2], ml_n;
++
++static void ml_read(void)
++{
++	ml_n = 0;
++	if (!ui_svc_m17link(&ml))
++		return;
++	if (ml.personality == 0 && ml.tx_capable && (ml.armed || ml.pending))
++		ml_rows[ml_n++] = ML_ROW_ARM;
++	if (ml.aprs_built)
++		ml_rows[ml_n++] = ML_ROW_TNC;
++}
++
++static const char *ml_body(void)
++{
++	static char t[200];
++	sbuf_t b;
++	sb_init(&b, t, sizeof t);
++	ml_read();
++	if (ml.personality != 0) {
++		sb_str(&b, TR(M17L_BODY_APRS, "The host link serves APRS KISS. M17 KISS is off until you pick it below."));
++		return t;
++	}
++	sb_str(&b, ml.session ? TR(M17L_BODY_HOST_ON, "Host: connected, M17 KISS") :
++		TR(M17L_BODY_HOST_OFF, "Host: none in the last 30 s"));
++	sb_chr(&b, '\n');
++	sb_str(&b, !ml.tx_capable ? TR(M17L_BODY_TX_NEVER, "Host TX: never (RX-only build)") :
++		ml.armed ? TR(M17L_BODY_TX_ARMED, "Host TX: ARMED") :
++		ml.pending ? TR(M17L_BODY_TX_ASKED, "Host TX: asked, waiting for you") :
++		TR(M17L_BODY_TX_OFF, "Host TX: off"));
++	sb_chr(&b, '\n');
++	sb_str(&b, TR(M17L_BODY_RX, "RX "));
++	sb_u32(&b, ml.rx_frames, 1);
++	sb_str(&b, TR(M17L_BODY_FRAMES, " frames, "));
++	sb_u32(&b, ml.rx_packets, 1);
++	sb_str(&b, TR(M17L_BODY_PACKETS, " packets"));
++	sb_chr(&b, '\n');
++	sb_str(&b, TR(M17L_BODY_TX, "TX "));
++	sb_u32(&b, ml.tx_sent, 1);
++	sb_str(&b, TR(M17L_BODY_SENT, " sent, "));
++	sb_u32(&b, ml.tx_refused, 1);
++	sb_str(&b, TR(M17L_BODY_REFUSED, " refused"));
++	if (ml.drops) {
++		sb_str(&b, ", ");
++		sb_u32(&b, ml.drops, 1);
++		sb_str(&b, TR(M17L_BODY_DROPPED, " dropped"));
++	}
++	return t;
++}
++
++static uint16_t ml_count(void)
++{
++	ml_read();
++	return ml_n;
++}
++
++static void ml_item(uint16_t i, ui_item_t *it)
++{
++	if (i >= ml_n)
++		return;
++	if (ml_rows[i] == ML_ROW_ARM) {
++		str_copy(it->label, sizeof it->label, ml.armed ? TR(M17L_ROW_DISARM, "Disarm host TX") :
++			TR(M17L_ROW_ANSWER, "Answer the host"));
++		if (ml.armed)
++			it->flags |= UI_ITEM_WARN;
++		return;
++	}
++	str_copy(it->label, sizeof it->label, TR(M17L_ROW_TNC, "Host link serves"));
++	str_copy(it->value, sizeof it->value, ml.personality ? tr(TRX(WORD_APRS, "APRS")) : "M17");
++}
++
++static void ml_select(uint16_t i, bool hold)
++{
++	(void)hold;
++	if (i >= ml_n)
++		return;
++	if (ml_rows[i] == ML_ROW_ARM) {
++		if (ml.armed) {
++			ui_svc_m17link_disarm();
++			ui_toast(TR(M17L_TOAST_DISARMED, "Host TX disarmed"));
++		} else {
++			ui_push(SCR_M17LINK_ASK, 0);
++		}
++		return;
++	}
++	if (!ui_svc_m17link_select(ml.personality ? 0 : 1))
++		ui_toast(TR(M17L_WHY_NO_APRS, "APRS KISS: not in this build"));
++	else
++		ui_toast(ml.personality ? TR(M17L_TOAST_M17, "Host link: M17 KISS") :
++			TR(M17L_TOAST_APRS, "Host link: APRS KISS"));
++}
++
++static const ui_scr_def_t m17link_screen = {
++	.name = "m17link", .flags = SF_LIST | SF_FIELD, .prefix = TRN(M17L_TITLE, "M17 Host Link"),
++	.hint = TRN(HINT_BACK, "Back"), .count = ml_count, .item = ml_item, .select = ml_select, .body = ml_body,
++};
++
++// The question. No is the first row and the focus; BACK is No too
++static uint16_t mla_count(void) { return 2; }
++
++static void mla_item(uint16_t i, ui_item_t *it)
++{
++	str_copy(it->label, sizeof it->label, i == 0 ? TR(M17L_ASK_NO, "No") : TR(M17L_ASK_YES, "Yes, allow host TX"));
++	if (i == 1)
++		it->flags |= UI_ITEM_WARN;
++}
++
++static void mla_select(uint16_t i, bool hold)
++{
++	(void)hold;
++	ui_m17link_t s;
++	bool ok = ui_svc_m17link(&s) && s.tx_capable && s.personality == 0;
++	ui_svc_m17link_answer(i == 1 && ok);
++	ui_pop();
++	ui_toast(i == 1 && ok ? TR(M17L_TOAST_ARMED, "Host TX armed") : TR(M17L_TOAST_REFUSED, "Host TX refused"));
++}
++
++static bool mla_key(const input_event_t *ev)
++{
++	if (ev->action == ACT_BACK && ev->gesture == GESTURE_PRESS)
++		ui_svc_m17link_answer(false);	// and the list pops as usual
++	return false;
++}
++
++static const char *mla_body(void)
++{
++	static char t[200];
++	sbuf_t b;
++	sb_init(&b, t, sizeof t);
++	sb_str(&b, TR(M17L_ASK, "Allow the connected computer to transmit M17 packets with this radio?"));
++#if CONFIG_M17
++	char call[10];
++	bool stored = false;
++	if (ui_svc_m17_call_show(call, &stored) && call[0]) {
++		sb_str(&b, TR(M17L_ASK_AS, " As "));
++		sb_str(&b, call);
++		sb_chr(&b, '.');
++	}
++#endif
++	sb_chr(&b, '\n');
++	sb_str(&b, TR(M17L_ASK_DISARMS, "Disarms on a channel change, 30 s without the host, or Disarm."));
++	return t;
++}
++
++static const ui_scr_def_t m17link_ask_screen = {
++	.name = "m17link-ask", .flags = SF_LIST, .prefix = TRN(M17L_ASK_TITLE, "Host TX?"),
++	.hint = TRN(HINT_OK_CHOOSE_BACK_CANCELS, "OK choose  Back cancel"),
++	.count = mla_count, .item = mla_item, .select = mla_select, .key = mla_key, .body = mla_body,
++};
++
++// Every UI tick: a new request from the host opens the question once; a request that goes away (the host gave up or
++// went quiet) closes it unanswered
++void ui_m17link_tick(void)
++{
++	static bool asked;
++	ui_m17link_t s;
++	bool pending = ui_svc_m17link(&s) && s.pending;
++	if (!pending) {
++		asked = false;
++		if (ui_frame()->scr == SCR_M17LINK_ASK)
++			ui_pop();
++		return;
++	}
++	if (asked)
++		return;
++	asked = true;
++	if (!s.tx_capable || s.personality != 0) {
++		ui_svc_m17link_answer(false);
++		return;
++	}
++	if (ui_frame()->scr != SCR_M17LINK_ASK && ui_stack_room(1))
++		ui_push(SCR_M17LINK_ASK, 0);
++}
++#endif
++
+ // ======================= My radio: DMR ID and names (Settings > My radio) =======================
+ // The radio's own DMR ID (CONFIG_DMR) and the codeplug's name fields: the radio name and the two boot screen lines,
+ // all saved in the codeplug (a CPS read shows them). On the ID row digits type a new one, OK writes it. Typed as the
+@@ -7370,7 +7553,13 @@ void ui_crash_tick(uint32_t now_ms)
+ 
+ // Every tool keeps its number on every radio and build, so a key path (OK 6 7: Diagnostics; tests/hil/test_ui.py and the
+ // user guide) is the same everywhere. A build without diagnostics skips 7, and one without satellite skips 9.
+-enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_SATELLITE, T_ZONE_OFFER, T_COUNT };
++// T_M17LINK (DM32-M17-Link) comes after the zone offer so every other tool keeps its number; it takes the 0 key only
++// while no zone offer waits
++enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_SATELLITE, T_ZONE_OFFER,
++#if CONFIG_M17LINK_KISS
++	T_M17LINK,
++#endif
++	T_COUNT };
+ 
+ // A tool this build doesn't have is left out of the list
+ static bool tool_shown(uint16_t i)
+@@ -7425,11 +7614,20 @@ static void tools_item(uint16_t row, ui_item_t *it)
+ 	static const tr_id_t names[] = { TRN(WORD_SCAN, "Scan"), TRN(TITLE_POSITION, "Position"), TRN(TITLE_HOTSPOT, "Hotspot"),
+ 					 TRN(TOOLS_ROW_USB_NETWORK, "USB network"), TRN(TOOLS_ROW_SFR, "Single-freq repeater"),
+ 					 TRN(TITLE_ROAMING, "Roaming"), TRN(TITLE_DIAGNOSTICS, "Diagnostics"), TRX(WORD_APRS, "APRS"),
+-					 TRN(SATELLITE_2, "Satellite"), TRN(TOOLS_ROW_SHARES_RECEIVED, "Zones/Chs Received") };
++					 TRN(SATELLITE_2, "Satellite"), TRN(TOOLS_ROW_SHARES_RECEIVED, "Zones/Chs Received"),
++#if CONFIG_M17LINK_KISS
++					 TRN(TOOLS_ROW_M17_HOST_LINK, "M17 host link"),
++#endif
++				       };
+ 	uint16_t i = tools_row(row);
+ 	if (i >= T_COUNT)
+ 		return;
+ 	str_copy(it->label, sizeof it->label, tr(names[i]));
++#if CONFIG_M17LINK_KISS
++	if (i == T_M17LINK)
++		item_num(it, tool_shown(T_ZONE_OFFER) ? 0u : 10u);	// the 0 key while no zone offer waits
++	else
++#endif
+ 	item_num(it, (uint16_t)(i + 1u));	// the tool's own number, not its row (see the enum)
+ 	sbuf_t b;
+ 	sb_init(&b, it->value, sizeof it->value);
+@@ -7479,6 +7677,15 @@ static void tools_item(uint16_t row, ui_item_t *it)
+ 		if (!CONFIG_APRS)
+ 			it->flags |= UI_ITEM_DIM;
+ 		break;
++#if CONFIG_M17LINK_KISS
++	case T_M17LINK: {
++		ui_m17link_t m;
++		if (ui_svc_m17link(&m))
++			sb_str(&b, m.personality ? tr(TRX(WORD_APRS, "APRS")) : m.armed ? TR(M17L_VALUE_ARMED, "TX armed") :
++				m.session ? TR(M17L_VALUE_HOST, "Host") : TR(VALUE_OFF, "Off"));
++		break;
++	}
++#endif
+ #if CONFIG_ZONE_SHARE
+ 	case T_ZONE_OFFER: {
+ 		ui_zone_offer_t o;
+@@ -7516,6 +7723,9 @@ static void tools_select(uint16_t row, bool hold)
+ 	case T_APRS: ui_push(SCR_APRS, 0); break;
+ 	case T_ZONE_OFFER: ui_push(SCR_OFFER, 0); break;
+ 	case T_SATELLITE: ui_push(SCR_SATELLITE_PASSES, 0); break;
++#if CONFIG_M17LINK_KISS
++	case T_M17LINK: ui_push(SCR_M17LINK, 0); break;
++#endif
+ 	default: break;
+ 	}
+ }
+@@ -9713,6 +9923,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ 	[SCR_RECENT] = &recent_screen, [SCR_ZONES] = &channels_screen, [SCR_ZONE] = &zone_screen,
+ 	[SCR_TOOLS] = &tools_screen, [SCR_SETTINGS] = &settings_screen, [SCR_GROUP] = &group_screen,
+ 	[SCR_PICKER] = &picker_screen, [SCR_INFO] = &info_screen, [SCR_CONFIRM] = &confirm_screen,
++#if CONFIG_M17LINK_KISS
++	[SCR_M17LINK] = &m17link_screen, [SCR_M17LINK_ASK] = &m17link_ask_screen,
++#endif
+ #if CONFIG_DMR_TRUNK
+ 	[SCR_INCOMING_CALL] = &incoming_call_screen,
+ #endif
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index 51ff58a3..e875b994 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -56,6 +56,10 @@ typedef enum {
+ 	SCR_M17_CAN,			// Quick settings: the M17 VFO's CAN (CONFIG_M17)
+ 	SCR_M17_CAN_SQUELCH,		// Quick settings: the M17 VFO's CAN filter (CONFIG_M17)
+ 	SCR_M17_MESSAGE_TO,		// M17 message destination (Messages; CONFIG_M17_PACKET)
++#if CONFIG_M17LINK_KISS
++	SCR_M17LINK,			// Tools > M17 host link: the link's state, host TX, which KISS TNC (DM32-M17-Link)
++	SCR_M17LINK_ASK,		// the host asks to transmit: only an OK here arms host TX (defaults to No)
++#endif
+ 	SCR_OVERHEAT,			// halted for heat: "Overheating, powering off" until the power goes (CONFIG_THERMAL)
+ 	SCR_COUNT
+ } ui_scr_t;
+@@ -288,6 +292,9 @@ bool ui_volume_key(const input_event_t *ev);
+ // report's end as a toast. reset at ui_app_init, tick every UI tick
+ void ui_crash_reset(void);
+ void ui_crash_tick(uint32_t now_ms);
++#if CONFIG_M17LINK_KISS
++void ui_m17link_tick(void);	// asks the operator when the host wants to transmit
++#endif
+ 
+ // Text helpers
+ void ui_sb_target(char *buf, size_t len, const ui_target_t *t);	// "TG 91 World", "Joe 9991234"
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index 9ac90270..eca41eff 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -585,4 +585,22 @@ uint8_t ui_svc_home_key(uint8_t action, uint8_t gesture, bool home);
+ // Settings > Keys: value may go in the setting id's slot (a home key's role can't hold Monitor or Tone burst)
+ bool ui_svc_key_offered(uint8_t id, int32_t value);
+ 
++#if CONFIG_M17LINK_KISS
++// The M17 host link (DM32-M17-Link's KISS TNC, core/m17link): a snapshot for Tools > M17 host link, the operator's
++// answer to a host's request to transmit, disarm, and which KISS TNC the host link serves when APRS is built too
++typedef struct {
++	uint8_t personality;		// 0: M17 KISS, 1: APRS KISS
++	bool session;			// a host spoke M17 KISS in the last 30 s
++	bool armed;			// host TX allowed now
++	bool pending;			// the host asked to transmit: the radio shows the question
++	bool tx_capable;		// the build can transmit M17 packets (not an RX-only build)
++	bool aprs_built;		// the APRS KISS TNC can be picked instead
++	uint32_t rx_frames, rx_packets, drops, tx_sent, tx_refused;
++} ui_m17link_t;
++bool ui_svc_m17link(ui_m17link_t *out);		// false: no M17 host link in this build
++void ui_svc_m17link_answer(bool allow);
++void ui_svc_m17link_disarm(void);
++bool ui_svc_m17link_select(uint8_t personality);	// false: not in this build
++#endif
++
+ #endif
+diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
+index 40a5cc9d..f984bc42 100644
+--- a/core/ui/ui_svc_stub.c
++++ b/core/ui/ui_svc_stub.c
+@@ -257,3 +257,10 @@ bool ui_svc_ram_set(uint8_t id, int32_t value)
+ 
+ WEAK int32_t ui_svc_setting_get(uint8_t id) { return ui_svc_ram_get(id); }
+ WEAK bool ui_svc_setting_set(uint8_t id, int32_t value) { return ui_svc_ram_set(id, value); }
++
++#if CONFIG_M17LINK_KISS
++WEAK bool ui_svc_m17link(ui_m17link_t *out) { memset(out, 0, sizeof *out); return false; }
++WEAK void ui_svc_m17link_answer(bool allow) { (void)allow; }
++WEAK void ui_svc_m17link_disarm(void) { }
++WEAK bool ui_svc_m17link_select(uint8_t personality) { (void)personality; return false; }
++#endif
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index f5463cf3..8b27586b 100644
+index f5463cf3..9fa7c710 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -211,6 +211,21 @@ m17MessageTxAdapterTest: m17MessageTxAdapterTest.c $(M17RX) $(M17MSG_HEADERS) $(
@@ -418,6 +766,32 @@ index f5463cf3..8b27586b 100644
  	./airSessionTxEndTest
  	./nxdnEngineTest > nxdnEngineTest.out; status=$$?; grep -E "^FAIL" nxdnEngineTest.out; tail -1 nxdnEngineTest.out; exit $$status
  	./nxdnEngineTestNxdnRx > nxdnEngineTestNxdnRx.out; status=$$?; grep -E "^FAIL" nxdnEngineTestNxdnRx.out; tail -1 nxdnEngineTestNxdnRx.out; exit $$status
+@@ -1128,7 +1146,7 @@ uiFlowTestSatellite: uiFlowTest.c $(UIDEPS)
+ # off by default: make -B uiSim UI_LANG=fr (docs/dev/translating.md). The CJK face compiles to nothing without Chinese
+ UI_LANG_FLAG := $(if $(UI_LANG),-DCONFIG_LANG_$(shell echo '$(UI_LANG)' | tr a-z A-Z)=1)
+ uiSim: uiSim.c $(UIDEPS) $(CJK)
+-	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
++	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 -DCONFIG_M17LINK_KISS=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
+ 
+ # The beep reel (tools/beep_reel.py). BEEP_DIR picks the beep.c and beep.h to build with, so CI can build the base
+ # commit's beeps for a before and after comparison. We copy that beep.h into out/beep/radio/ and put out/beep first on
+@@ -1175,6 +1193,16 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault
+ 	./uiFlowTestNoColor
+ 	./uiFlowTestSatellite
+ 	./uiSim --layout
++	# DM32-M17-Link host link: host TX only by the operator's OK, BACK and RX-only builds refuse, a dropped request closes
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "ok 6 0 expect:screen=m17link" > /dev/null
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:ask expect:screen=m17link-ask ok expect:m17l_armed=0 expect:m17l_answers=1" > /dev/null
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:ask down ok expect:m17l_armed=1 expect:m17l_allows=1" > /dev/null
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:ask back expect:m17l_armed=0 expect:m17l_answers=1" > /dev/null
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:rxonly m17host:ask expect:screen=home expect:m17l_answers=1 expect:m17l_allows=0" > /dev/null
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:armed ok 6 0 ok expect:m17l_armed=0" > /dev/null
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:aprs ok 6 0 ok expect:m17l_tnc=1" > /dev/null
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "ok 6 0 ok expect:m17l_tnc=0" > /dev/null
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:ask m17host:off expect:screen=home expect:m17l_answers=0" > /dev/null
+ 	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run
+ .PHONY: run-ui ui-gallery ui-sheets
+ 
 diff --git a/tests/host/m17MessageRxTest.c b/tests/host/m17MessageRxTest.c
 index 63d4ef55..0aee326d 100644
 --- a/tests/host/m17MessageRxTest.c
@@ -608,6 +982,128 @@ index afb1ea23..0b3ce5e9 100644
 +#endif
  	return 0;
  }
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 5fa0c217..84624961 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -60,6 +60,8 @@
+ //   chhz:<n>,<hz>       stored channel n is an FM channel on hz (the air band with "am": received in AM)
+ //   hotspot:on|off      the host link enters / leaves hotspot mode
+ //   usbnet:off|on|up    USB a serial port, a network adapter, or a network adapter the computer has brought up
++//   m17host:host|ask|armed|off|rxonly|aprs  the M17 host link (CONFIG_M17LINK_KISS): a host speaks M17 KISS, it asks
++//                       to transmit, host TX is armed, no host; rxonly: an RX-only build; aprs: APRS KISS built too
+ //   timeout             the TX timeout cuts the transmission off while PTT is still held (shows the timeout deny)
+ //   pttlocked:on|off    turns Settings > Key lock > PTT when locked on or off
+ //   autolock:<s>        Settings > Keys > Auto lock: s seconds, 0 off
+@@ -542,6 +544,33 @@ static bool hotspot_on;
+ hostlink_mode_t hostlink_mode(void) { return hotspot_on ? HOSTLINK_HOTSPOT : HOSTLINK_IDLE; }
+ void hostlink_hotspot_exit(void) { hotspot_on = false; }
+ static bool usb_net;	// the USB personality (Tools > USB network)
++#if CONFIG_M17LINK_KISS
++// The M17 host link as the UI sees it (core/m17link in the radio): answers and disarms are counted for expect:
++static struct { ui_m17link_t s; unsigned answers, allows; } ml_sim;
++static void ml_sim_reset(void)
++{
++	memset(&ml_sim, 0, sizeof ml_sim);
++	ml_sim.s.tx_capable = true;
++}
++bool ui_svc_m17link(ui_m17link_t *out) { *out = ml_sim.s; return true; }
++void ui_svc_m17link_answer(bool allow)
++{
++	ml_sim.answers++;
++	ml_sim.allows += allow;
++	if (ml_sim.s.pending)
++		ml_sim.s.armed = allow && ml_sim.s.tx_capable;
++	ml_sim.s.pending = false;
++}
++void ui_svc_m17link_disarm(void) { ml_sim.s.armed = false; }
++bool ui_svc_m17link_select(uint8_t personality)
++{
++	if (personality > 1 || (personality == 1 && !ml_sim.s.aprs_built))
++		return false;
++	ml_sim.s.personality = personality;
++	ml_sim.s.armed = ml_sim.s.pending = false;
++	return true;
++}
++#endif
+ static bool usb_up;	// the computer has brought the network adapter up (hal_netif_t.up)
+ 
+ // APRS (Tools > APRS, core/ui/ui_aprs.c): a small stand-in for the engine's view and configuration
+@@ -3270,6 +3299,9 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+ 	sim_m17_result = 0;
+ #endif
+ 	hotspot_on = rx_on = usb_net = usb_up = false;
++#if CONFIG_M17LINK_KISS
++	ml_sim_reset();
++#endif
+ 	board.netif = &sim_netif;
+ 	aprs_sim_reset();
+ #if CONFIG_DMR_TRUNK
+@@ -3712,6 +3744,13 @@ static bool check(const char *kv, char *err, size_t len)
+ 	else if (strcmp(key, "depth") == 0) snprintf(got, sizeof got, "%u", s.depth);
+ 	else if (strcmp(key, "hotspot") == 0) snprintf(got, sizeof got, "%u", hotspot_on);
+ 	else if (strcmp(key, "usbnet") == 0) snprintf(got, sizeof got, "%u", usb_net);
++#if CONFIG_M17LINK_KISS
++	else if (strcmp(key, "m17l_armed") == 0) snprintf(got, sizeof got, "%u", ml_sim.s.armed);
++	else if (strcmp(key, "m17l_pending") == 0) snprintf(got, sizeof got, "%u", ml_sim.s.pending);
++	else if (strcmp(key, "m17l_answers") == 0) snprintf(got, sizeof got, "%u", ml_sim.answers);
++	else if (strcmp(key, "m17l_allows") == 0) snprintf(got, sizeof got, "%u", ml_sim.allows);
++	else if (strcmp(key, "m17l_tnc") == 0) snprintf(got, sizeof got, "%u", ml_sim.s.personality);
++#endif
+ 	else if (strcmp(key, "aprs_sent") == 0) snprintf(got, sizeof got, "%u", (unsigned)aprs_sim.sent);
+ 	else if (strcmp(key, "zs_sends") == 0) snprintf(got, sizeof got, "%u", zs_sim.sends);
+ 	else if (strcmp(key, "zs_one") == 0) snprintf(got, sizeof got, "%u", zs_sim.sent_one);
+@@ -4603,6 +4642,30 @@ static bool run_token(char *t, char *err, size_t len)
+ 				    strcmp(arg, "fail") == 0 ? CRASH_TX_SIM_FAIL : CRASH_TX_SIM_OK;
+ 		return true;
+ 	}
++#if CONFIG_M17LINK_KISS
++	if (strcmp(t, "m17host") == 0 && arg != NULL) {
++		ui_m17link_t *m = &ml_sim.s;
++		if (strcmp(arg, "rxonly") == 0) {
++			m->tx_capable = false;
++		} else if (strcmp(arg, "aprs") == 0) {
++			m->aprs_built = true;
++		} else if (strcmp(arg, "off") == 0) {
++			m->session = m->pending = m->armed = false;
++		} else {
++			m->session = true;
++			m->rx_frames = 1250;
++			m->rx_packets = 4;
++			if (strcmp(arg, "ask") == 0)
++				m->pending = true;
++			else if (strcmp(arg, "armed") == 0)
++				m->armed = true, m->tx_sent = 2;
++			else if (strcmp(arg, "host") != 0)
++				return false;
++		}
++		advance(100);	// the UI's own tick sees it
++		return true;
++	}
++#endif
+ 	if (strcmp(t, "usbnet") == 0 && arg != NULL) {
+ 		usb_net = strcmp(arg, "off") != 0;
+ 		usb_up = strcmp(arg, "up") == 0;
+diff --git a/tests/host/uiSim.c b/tests/host/uiSim.c
+index 0ce2a625..e30d73e9 100644
+--- a/tests/host/uiSim.c
++++ b/tests/host/uiSim.c
+@@ -262,6 +262,15 @@ static const struct { const char *name, *script; } gallery[] = {
+ 	{ "m17_message_to", SIM_M17_MSG_SETUP " ok 2 ok ok" },
+ 	{ "m17_message_talk_to", SIM_M17_MSG_SETUP " m17contacts ok 2 ok" },
+ 	{ "m17_message_reply", SIM_M17_MSG_SETUP " m17msg:AB1CD,Hello,0 wait:9000 ok 2 ctx" },
++#if CONFIG_M17LINK_KISS
++	// DM32-M17-Link's host link: Tools > M17 host link and the host TX question
++	{ "m17link_idle", "ok 6 0" },
++	{ "m17link_host", "m17host:host ok 6 0" },
++	{ "m17link_ask", "m17host:ask" },
++	{ "m17link_armed", "m17host:armed ok 6 0" },
++	{ "m17link_rx_only", "m17host:rxonly m17host:host ok 6 0" },
++	{ "m17link_aprs", "m17host:aprs m17host:host ok 6 0" },
++#endif
+ #endif
+ 	{ "volume_muted", "softvol volkey down down down down down down down down" },
+ 	{ "hotspot", "hotspot:on" },
 diff --git a/tools/stack_check_edges.txt b/tools/stack_check_edges.txt
 index 23e6dbfe..c73ac62b 100644
 --- a/tools/stack_check_edges.txt

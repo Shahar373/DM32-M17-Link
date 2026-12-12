@@ -14,14 +14,14 @@ The DM32 application region is 880 KB of flash (0x0300C000) and 211,456 B of RAM
 | Profile | Make variables (besides `BOARD=dm32`) | Flash | RAM | Stack check | Purpose |
 |---|---|---|---|---|---|
 | **simulation** | – (no image) | – | – | – | Host only: `tnc_sim.py`, RadioFoundry's `tests/host` and the UI simulator. **SIMULATION_VERIFIED** |
-| **baseline** | `CONFIG_M17=n` | 794,712 B (88.19 %) | 188,632 B (89.21 %) | – | PR tree with M17 compiled out (regression reference for FM, DMR, airband and broadcast) |
-| **lab-rx-only** | `CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=n CONFIG_DMR_TRUNK=n CONFIG_M17LINK_RX_ONLY=y` | 797,844 B (88.54 %) | 186,112 B (88.01 %) | every task fits; least free: idle task, 120 B | **First hardware profile.** It cannot key the transmitter: see below |
-| **m17-voice** | `CONFIG_M17=y CONFIG_M17_PACKET=n CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n` | 812,212 B (90.13 %) | 192,064 B (90.83 %) | – | M17 voice (Codec 2 3200 on the radio, c2fx) |
-| **m17-voice-packet** | `… CONFIG_M17_PACKET=y …` (same as m17-voice) | 823,324 B (91.37 %) | 194,136 B (91.81 %) | every task fits (idle task 120 B free) | Voice + SMS packets |
-| **m17-full-exp** | `CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=y` | 864,708 B (95.96 %) | 199,912 B (94.54 %) | every task fits (idle task 120 B free) | Everything, including DMR trunking. Under the 10 % headroom target |
-| **daily** | Daily set (below) `CONFIG_M17LINK_KISS=y` | 589,088 B (65.37 %) | 172,480 B (81.57 %) | every task fits (idle task 120 B free) | **Recommended everyday image.** All networking, FM, DMR Tier II, airband/broadcast RX, M17 voice and packet, M17 KISS host data path |
-| **daily-rx-only** | Daily set `CONFIG_M17LINK_KISS=y CONFIG_M17LINK_RX_ONLY=y` | 581,976 B (64.58 %) | 172,448 B (81.55 %) | every task fits | **First hardware image for the host path:** receives and forwards to the host, cannot key (tx() stub checked, host TX path absent) |
-| **daily-aprs** | Daily set with `CONFIG_APRS=y`, `CONFIG_M17LINK_KISS=y` | 626,020 B (69.47 %) | 178,696 B (84.51 %) | every task fits | Daily plus APRS, KISS over TCP and APRS-IS (see RESOURCE_REPORT.md) |
+| **baseline** | `CONFIG_M17=n` | 794,800 B (88.20 %) | 188,632 B (89.21 %) | – | PR tree with M17 compiled out (regression reference for FM, DMR, airband and broadcast) |
+| **lab-rx-only** | `CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=n CONFIG_DMR_TRUNK=n CONFIG_M17LINK_RX_ONLY=y` | 797,932 B (88.55 %) | 186,112 B (88.01 %) | every task fits; least free: idle task, 120 B | **First hardware profile.** It cannot key the transmitter: see below |
+| **m17-voice** | `CONFIG_M17=y CONFIG_M17_PACKET=n CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n` | 812,304 B (90.14 %) | 192,064 B (90.83 %) | – | M17 voice (Codec 2 3200 on the radio, c2fx) |
+| **m17-voice-packet** | `… CONFIG_M17_PACKET=y …` (same as m17-voice) | 823,412 B (91.38 %) | 194,136 B (91.81 %) | every task fits (idle task 120 B free) | Voice + SMS packets |
+| **m17-full-exp** | `CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=y` | 864,800 B (95.97 %) | 199,912 B (94.54 %) | every task fits (idle task 120 B free) | Everything, including DMR trunking. Under the 10 % headroom target |
+| **daily** | Daily set (below) `CONFIG_M17LINK_KISS=y` | 591,316 B (65.62 %) | 172,904 B (81.77 %) | every task fits (idle task 120 B free) | **Recommended everyday image.** All networking, FM, DMR Tier II, airband/broadcast RX, M17 voice and packet, M17 KISS host data path, Tools > M17 host link |
+| **daily-rx-only** | Daily set `CONFIG_M17LINK_KISS=y CONFIG_M17LINK_RX_ONLY=y` | 584,208 B (64.83 %) | 172,872 B (81.75 %) | every task fits | **First hardware image for the host path:** receives and forwards to the host, cannot key (tx() stub checked, host TX path absent) |
+| **daily-aprs** | Daily set with `CONFIG_APRS=y`, `CONFIG_M17LINK_KISS=y` | 628,772 B (69.78 %) | 179,216 B (84.75 %) | every task fits | Daily plus APRS, KISS over TCP and APRS-IS (see RESOURCE_REPORT.md) |
 | **daily-no-kiss** | Daily set | 582,700 B (64.66 %) | 166,704 B (78.84 %) | every task fits | Reference: the cost of the M17 KISS path |
 
 Daily set: `CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n

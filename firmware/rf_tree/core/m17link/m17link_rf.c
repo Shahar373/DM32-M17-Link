@@ -18,6 +18,7 @@
 #include "radio/radio.h"
 #include "radio/radio_m17.h"
 #include "m17/m17.h"
+#include "ui/ui_svc.h"
 #if CONFIG_APRS
 #include "aprs/aprs_host.h"
 #endif
@@ -266,5 +267,29 @@ bool m17link_host_select(m17link_personality_t p)
 #endif
 	return false;
 }
+
+// ---- The UI's service calls (core/ui/ui_svc.h): Tools > M17 host link and the host TX question ----------------------
+bool ui_svc_m17link(ui_m17link_t *out)
+{
+	m17link_host_status_t s;
+	m17link_host_status(&s);
+	memset(out, 0, sizeof *out);
+	out->personality = s.personality;
+	out->session = s.session;
+	out->armed = s.armed;
+	out->pending = s.confirm_pending;
+	out->tx_capable = s.tx_capable;
+	out->aprs_built = CONFIG_APRS != 0;
+	out->rx_frames = s.rx_frames;
+	out->rx_packets = s.rx_packets;
+	out->drops = s.ring_drops;
+	out->tx_sent = s.tx_submitted;
+	out->tx_refused = s.tx_refused;
+	return true;
+}
+
+void ui_svc_m17link_answer(bool allow) { m17link_host_confirm(allow); }
+void ui_svc_m17link_disarm(void) { m17link_host_disarm(); }
+bool ui_svc_m17link_select(uint8_t p) { return m17link_host_select((m17link_personality_t)p); }
 
 #endif	// CONFIG_M17LINK_KISS
