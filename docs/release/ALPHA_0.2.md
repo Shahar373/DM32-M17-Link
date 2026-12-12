@@ -31,7 +31,7 @@ replaces [ALPHA_0.1.md](ALPHA_0.1.md), whose install and recovery steps were wro
 | `RELEASE_MANIFEST.json`, `SHA256SUMS.txt` | Every file with its SHA-256 and labels; `install_ready: false` | |
 
 **Firmware image:** `daily-rx-only-novoice`, RadioFoundry 56417e3e (PR 1593) + overlays 0001–0003, board `dm32`.
-546,032 B (60.59 % of 901,120 B) flash, 164,800 B (77.94 % of 211,456 B) RAM, every task fits its stack.
+546,044 B (60.60 % of 901,120 B) flash, 164,800 B (77.94 % of 211,456 B) RAM, every task fits its stack.
 Features on: FM and repeaters, DMR Tier II, airband AM RX, broadcast FM RX, GPS, scan and dual watch, CPS, KISS
 host link (M17 RX to the PC), PPP, DMR IP gateway, TCP/IP, HTTP and Web Control, SNMP, TFTP and ID DB, mDNS,
 Debug Link (register, memory and pin writes refused in this build), watchdog, RF safety. It cannot transmit: `tx()` is a 4-byte stub.

@@ -56,6 +56,12 @@ else
 	done
 	echo "$want" > "$stamp"
 fi
+# Reproducible identity: the overlays make the tree "dirty", for which RadioFoundry stamps the build time. Stamp the
+# M17Link commit's time instead, and name this repository as the build's source ("fork", as RadioFoundry's own
+# tools/build_source.py calls any build outside its repository), so CI and local builds of one commit are identical.
+ROOT=$(cd "$HERE/.." && pwd)
+GIT_TIME=$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || echo 0)
+IDV="RFOUNDRY_GIT_TIME=$GIT_TIME BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link"
 for p in "$@"; do
 	v=$(vars "$p")
 	elf="build/m17link-$p/rfoundry_dm32.elf"
@@ -63,7 +69,7 @@ for p in "$@"; do
 	# a failed make must not leave the previous image to be checked and shipped
 	rm -f "$elf" "build/m17link-$p/rfoundry_dm32.bin" "build/m17link-$p/rfoundry_dm32.map"
 	# shellcheck disable=SC2086
-	make -s BOARD=dm32 BUILD="build/m17link-$p" CSKY_GCC_DIR="$TC" $v -j"$(nproc)" 2>&1 | grep -E "FLASH:|RAM:|^image |error|warning|\*\*\*" || true
+	make -s BOARD=dm32 BUILD="build/m17link-$p" CSKY_GCC_DIR="$TC" $IDV $v -j"$(nproc)" 2>&1 | grep -E "FLASH:|RAM:|^image |error|warning|\*\*\*" || true
 	[ -f "$elf" ] || { echo "$p: no image" >&2; exit 1; }
 	case "$v" in *CONFIG_M17LINK_RX_ONLY=y*)
 		# prove the RX-only build cannot key: the board's tx() must be 'return false' (2 instructions)

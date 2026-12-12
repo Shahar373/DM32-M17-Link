@@ -104,6 +104,19 @@ lost), so such a message only failed after its retries. It now resends in full
 - **Goodput:** [THROUGHPUT.md](THROUGHPUT.md) (simulated).
 - **Conventional regression:** [REGRESSION.md](REGRESSION.md).
 
+## Phase 4 results (host and CI; not hardware)
+
+| Test | Result |
+|---|---|
+| RadioFoundry host suite with overlays 0001–0003 (`make -C tests/host run`) | rc 0, 123 programs PASSED, including `debuglinkChipRegRxOnlyTest` (12 checks: every write form refused in RX-only builds) |
+| `make stack-check`, daily-rx-only and daily-rx-only-novoice | every task fits; least free idle task 120 B |
+| Preflight (`tests/tools`, 17 tests) | each wrong image, flag set, calibration layout, changed backup, generic stock file, unapproved ID stage, report path in the backup folder and read-back mismatch gives NO-GO |
+| Release preflight `--release-only` on the built release | GO (release files only) |
+| IQ front end at 2.016, 2.4 and 6 MS/s with a neighbour 25 kHz away, 40 dB stronger | packet decoded, neighbour rejected; before the two-stage decimator, 6 MS/s failed with the neighbour 20 dB up |
+| Same under ASan/UBSan | clean |
+| ctest (5), pytest integration/sdk/tools/simulation (185) | all pass |
+| Windows package on a GitHub `windows-2022` runner | see the CI run; `evidence/selftest_report.json` in the release |
+
 ## Not tested (needs hardware or the operator)
 - anything on the DM-32UV
 - RSP1B or PLUTO captures

@@ -64,7 +64,7 @@ KISS tap) runs on other tasks in the same 40 ms.
 | Item | Size | Source |
 |---|---|---|
 | c2fx in the linked `daily` image (flash) | 24,722 B | RESOURCE_REPORT.md (`third_party/c2fx` row) |
-| `daily-rx-only` − `daily-rx-only-novoice` (everything on-radio voice adds: c2fx, its `-mdsp` objects, the playback path) | +38,312 B flash, +7,984 B RAM (584,344 − 546,032; 172,784 − 164,800, Phase 4 builds) | build_profiles.sh output, 2026-12-12 |
+| `daily-rx-only` − `daily-rx-only-novoice` (everything on-radio voice adds: c2fx, its `-mdsp` objects, the playback path) | +38,312 B flash, +7,984 B RAM (584,352 − 546,044; 172,784 − 164,800, Phase 4 builds) | build_profiles.sh output, 2026-12-12 |
 | c2fx object limits (1.x) | `c2fx_dec_t` 412 B, `c2fx_scratch_t` 4,504 B decoder-only (5,392 B with encoder) | c2fx README |
 | c2fx stack | decode about 440 B, encode about 425 B (Cortex-M4 analysis; C-SKY not analysed) | c2fx `docs/integration.md` |
 | Audio task headroom on this radio | 5,820 B free without the AMBE codec, 3,700 B with it (of 6,144 B) | DM32-Trunking research/19, 25 (HW-fw) |

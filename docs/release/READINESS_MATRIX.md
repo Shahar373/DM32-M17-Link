@@ -24,7 +24,7 @@ Gate status words: **PASS**, **OPEN**, **PARTIAL** (the rest is named), **BLOCKE
 |---|---|---|---|
 | S1 | M17 conformance (official `m17-conformance` f11283b) | PASS: 969 pass, 0 fail | `tests/conformance/results/`, [SDR_DECODER.md](../protocol/SDR_DECODER.md) |
 | S2 | Independent cross-check against SP5WWP's tools | PASS: stream and packet both ways, analyzer at baseband and IQ | [CROSSCHECK.md](../development/CROSSCHECK.md) |
-| S3 | Firmware profiles build; at least 10 % flash and RAM free in the Daily images | PASS: daily 594,204 B (65.94 %) / 173,128 B (81.87 %); daily-rx-only-novoice 546,032 B (60.59 %) / 164,800 B (77.94 %) | [RESOURCE_REPORT.md](../../firmware/RESOURCE_REPORT.md) |
+| S3 | Firmware profiles build; at least 10 % flash and RAM free in the Daily images | PASS: daily 594,204 B (65.94 %) / 173,128 B (81.87 %); daily-rx-only-novoice 546,044 B (60.60 %) / 164,800 B (77.94 %) | [RESOURCE_REPORT.md](../../firmware/RESOURCE_REPORT.md) |
 | S4 | Static stack check of every task | PASS: daily, daily-rx-only, daily-rx-only-novoice (least free: idle task 120 B, as upstream) | RESOURCE_REPORT.md |
 | S5 | RX-only images cannot key: board `tx()` is the 4-byte stub, the host packet TX path is absent | PASS (checked in the binary by `build_profiles.sh` and by the preflight) | CI `firmware` job, `build-checks.txt` |
 | S5b | RX-only images refuse host register, memory and pin writes over the debug link and have no RAM-stub entry (overlay 0003, `CONFIG_STUB_ENTRY=n`; ported from DM32-Trunking's no-RF patch) | PASS: `debuglinkChipRegRxOnlyTest` 12 checks; `stub_entry_request` absent from the image | [DM32_TRUNKING_KNOWLEDGE_TRANSFER.md](../hardware/DM32_TRUNKING_KNOWLEDGE_TRANSFER.md) |

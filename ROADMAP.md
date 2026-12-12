@@ -10,6 +10,14 @@ Ordered by dependency. Items marked **(operator)** need a human at the bench and
 - Voice concealment and stream-trust fixes, voice-quality regression gate.
 - Windows x64 package, reproducible OnAir plugin package, synthetic SigMF recordings, hardware readiness kit.
 
+## Done in Phase 4 (no hardware)
+- Docs corrected for the operator's radio (NRF 049, boot-ROM route with read-back, calibration page 0x0B3000,
+  existing backups); DM32-Trunking knowledge transfer; overlay 0003 (RX-only: no debug-link register writes, no
+  RAM-stub entry).
+- Offline preflight GO/NO-GO, Windows validation kit, Windows package run on a CI Windows runner, CI release
+  artifact `M17Link-alpha-0.2`.
+- Two-stage IQ decimator for 2–10 MS/s; Codec 2 firmware study.
+
 ## Done in Phase 3 (no hardware)
 - Host data streams and host-encoded voice+data TX in the firmware (overlay 0002), behind the same TX gate.
 - Host-link mode test for UART0 (KISS, PPP, CPS, Debug Link), `m17link` Debug Link view, read-only Web status page.
@@ -27,7 +35,7 @@ Ordered by dependency. Items marked **(operator)** need a human at the bench and
 6. Propose the KISS personality upstream in a RadioFoundry issue first, as its AGENTS rules ask.
 
 ## Hardware (operator)
-9. **Alpha 0.1 validation, gates HW0–HW8** following [OPERATOR_VALIDATION.md](docs/release/OPERATOR_VALIDATION.md):
+9. **Alpha 0.2 validation, gates G0 and HW0–HW9** following [OPERATOR_VALIDATION.md](docs/release/OPERATOR_VALIDATION.md):
    identification, two backups, revision check, then (with approval) `daily-rx-only-novoice`, RX-only checks,
    host link on the CH340, conventional RX, SDR decoder validation and the first real OnAir run.
 10. **Phase 10b: RSP1B captures**

@@ -14,14 +14,14 @@ The application region is 880 KB (901,120 B) of flash and 211,456 B of RAM. Targ
 | baseline (PR tree, M17 off) | 794,864 B (88.21 %) | 106,256 B | 188,632 B (89.21 %) | 22,824 B | – |
 | daily-no-kiss (approved removals only) | 582,744 B (64.67 %) | 318,376 B | 166,704 B (78.84 %) | 44,752 B | every task fits |
 | **After: daily** (approved removals + M17 KISS + its UI) | **594,204 B (65.94 %)** | **306,916 B (34.1 %)** | **173,128 B (81.87 %)** | **38,328 B (18.1 %)** | every task fits; least free: idle task 120 B (unchanged from upstream) |
-| daily-rx-only (daily, cannot key; Phase 4: no host register writes, no RAM-stub entry) | 584,344 B (64.85 %) | 316,776 B | 172,784 B (81.71 %) | 38,672 B | every task fits |
-| daily-rx-only-novoice (daily-rx-only without on-radio M17 voice; no c2fx; Phase 4 as above) | 546,032 B (60.59 %) | 355,088 B (39.4 %) | 164,800 B (77.94 %) | 46,656 B (22.1 %) | every task fits |
+| daily-rx-only (daily, cannot key; Phase 4: no host register writes, no RAM-stub entry) | 584,352 B (64.85 %) | 316,768 B | 172,784 B (81.71 %) | 38,672 B | every task fits |
+| daily-rx-only-novoice (daily-rx-only without on-radio M17 voice; no c2fx; Phase 4 as above) | 546,044 B (60.60 %) | 355,076 B (39.4 %) | 164,800 B (77.94 %) | 46,656 B (22.1 %) | every task fits |
 | daily-aprs (daily with APRS kept) | 631,656 B (70.10 %) | 269,464 B (29.9 %) | 179,432 B (84.86 %) | 32,024 B (15.1 %) | every task fits |
 
 Both targets are met by `daily`, `daily-rx-only`, `daily-rx-only-novoice` and `daily-aprs`. The 10 % target was not reached by removing or
 weakening anything outside the operator-approved list: no protection, watchdog, TX gate or stack was touched.
 
-Phase 4 (2026-12-12) made the RX-only profiles stricter, ported from DM32-Trunking's no-RF patch: overlay 0003 refuses every debug-link register, memory and pin write in `CONFIG_M17LINK_RX_ONLY` builds, and the RX-only profiles set `CONFIG_STUB_ENTRY=n` (no jump from the debug link to code loaded into RAM). Together (the RAM-stub entry removed, the small refusal check added) they save 1,640 B flash and 176 B RAM in `daily-rx-only-novoice` (547,672 → 546,032 B; 164,976 → 164,800 B) and 1,644 B / 176 B in `daily-rx-only`. `make stack-check`: every task fits in both, least free idle task 120 B. Only the RX-only rows above changed.
+Phase 4 (2026-12-12) made the RX-only profiles stricter, ported from DM32-Trunking's no-RF patch: overlay 0003 refuses every debug-link register, memory and pin write in `CONFIG_M17LINK_RX_ONLY` builds, and the RX-only profiles set `CONFIG_STUB_ENTRY=n` (no jump from the debug link to code loaded into RAM). Together (the RAM-stub entry removed, the small refusal check added) they save 1,628 B flash and 176 B RAM in `daily-rx-only-novoice` (547,672 → 546,044 B; 164,976 → 164,800 B) and 1,636 B / 176 B in `daily-rx-only`. Sizes are those of the CI build, whose version stamp names this repository as the source; a few bytes of the image are that label. `make stack-check`: every task fits in both, least free idle task 120 B. Only the RX-only rows above changed.
 
 Phase 3 added the host stream source (host data streams and host-encoded voice+data, `radio_m17.c` `hs_*`, an
 8-frame 128 B ring) and the stream request path in `radio_sm.c`: +2,004 B flash and +208 B RAM in `daily`

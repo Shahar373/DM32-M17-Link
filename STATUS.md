@@ -1,11 +1,14 @@
 # Status
 
-Last updated: 2026-12-12 (Phase 3, Alpha 0.1), branch `claude/stoic-goldberg-go1z0c`.
+Last updated: 2026-12-12 (Phase 4, Alpha 0.2), branch `claude/stoic-goldberg-go1z0c`.
 
-**Alpha 0.1** is packaged for operator-assisted hardware validation and is **not install-ready**
-([ALPHA_0.1.md](docs/release/ALPHA_0.1.md)). Software and hardware gates are kept apart in
-[READINESS_MATRIX.md](docs/release/READINESS_MATRIX.md): software S1–S16 pass, S17 (licences) is partial because of
-c2fx; hardware HW0–HW8 and the TX gates H1/H2 are all open.
+**Alpha 0.2** is the hardware-validation candidate for the operator's DM-32UV (DM32.NRF.01.049, RF Rev. A) and is
+**not install-ready** ([ALPHA_0.2.md](docs/release/ALPHA_0.2.md)); it supersedes Alpha 0.1, whose install and
+recovery steps were wrong for this radio. CI builds it as the `M17Link-alpha-0.2` artifact. Software and hardware
+gates are kept apart in [READINESS_MATRIX.md](docs/release/READINESS_MATRIX.md); results from DM32-Trunking on the
+same radio are labelled HISTORICALLY_VERIFIED (other firmware) and pass no M17Link gate. Hardware gates G0, HW0–HW9
+and the TX gates H1/H2 are open. Next operator action: G0 (Windows validation and the offline preflight), then HW0
+(read-only identification).
 
 **Status labels:**
 - **IMPLEMENTED**: the code exists.
