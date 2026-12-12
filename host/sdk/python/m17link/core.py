@@ -314,3 +314,93 @@ _sig("m17_fm_iq", None, C.POINTER(C.c_float), C.c_size_t, C.c_double, C.c_double
      C.POINTER(C.c_double), C.POINTER(C.c_float))
 _sig("m17_fm_discriminate", None, C.POINTER(C.c_float), C.c_size_t, C.c_double, C.POINTER(C.c_float),
      C.POINTER(C.c_float))
+
+
+# ---- complex IQ front end (iq.h) ------------------------------------------------
+class IqConfig(C.Structure):
+    _fields_ = [("sample_rate", C.c_double), ("tune_offset_hz", C.c_double), ("channel_bw_hz", C.c_double)]
+
+
+_sig("m17_iq_rx_new", C.c_void_p, C.POINTER(IqConfig), C.POINTER(RxConfig), EventCB, C.c_void_p)
+_sig("m17_iq_rx_free", None, C.c_void_p)
+_sig("m17_iq_rx_feed", None, C.c_void_p, C.POINTER(C.c_float), C.c_size_t)
+_sig("m17_iq_rx_flush", None, C.c_void_p)
+_sig("m17_iq_rx_inner", C.c_void_p, C.c_void_p)
+_sig("m17_iq_rx_channel_power", C.c_double, C.c_void_p)
+
+
+class IqReceiver(Receiver):
+    """Complex IQ (interleaved float32) -> tune, filter, decimate, discriminate -> M17 receiver."""
+
+    def __init__(self, sample_rate: float, tune_offset_hz: float = 0.0, channel_bw_hz: float = 0.0,
+                 invert=False, on_event=None):
+        qc = IqConfig(sample_rate, tune_offset_hz, channel_bw_hz)
+        rc = RxConfig()
+        lib.m17_rx_default_config(C.byref(rc), 48000.0)
+        rc.invert = invert
+        self.events = []
+        self._user = on_event
+
+        def _cb(ev, _u):
+            d = event_to_dict(ev.contents)
+            if self._user:
+                self._user(d, ev.contents)
+            self.events.append(d)
+
+        self._cb = EventCB(_cb)
+        self._q = lib.m17_iq_rx_new(C.byref(qc), C.byref(rc), self._cb, None)
+        if not self._q:
+            raise ValueError("invalid IQ configuration")
+        self._h = lib.m17_iq_rx_inner(self._q)
+
+    def feed(self, iq):
+        """iq: array of interleaved float32 I,Q values (length 2*n)."""
+        import array
+        a = iq if isinstance(iq, array.array) else array.array("f", iq)
+        n = len(a) // 2
+        if n:
+            lib.m17_iq_rx_feed(self._q, (C.c_float * len(a)).from_buffer(a), n)
+
+    def flush(self):
+        lib.m17_iq_rx_flush(self._q)
+
+    def channel_power(self) -> float:
+        return lib.m17_iq_rx_channel_power(self._q)
+
+    def close(self):
+        if getattr(self, "_q", None):
+            lib.m17_iq_rx_free(self._q)
+            self._q = None
+            self._h = None
+
+
+# ---- synthetic signal helpers (used by Studio's offline demo and tests) ----------
+def synth_packet_baseband(lsf: bytes, type_and_data: bytes, sps: int = 10) -> "array.array":
+    import array
+    n = ((len(type_and_data) + 2 + 24) // 25 + 3) * 192
+    syms = (C.c_int8 * n)()
+    k = lib.m17_tx_packet_symbols(buf(lsf), buf(type_and_data), len(type_and_data), syms, n)
+    m = (k + 8) * sps
+    out = (C.c_float * m)()
+    lib.m17_modulate_baseband(syms, k, sps, out, m)
+    return array.array("f", out)
+
+
+def synth_stream_baseband(lsf: bytes, payloads: bytes, nframes: int, sps: int = 10) -> "array.array":
+    import array
+    n = (nframes + 3) * 192
+    syms = (C.c_int8 * n)()
+    k = lib.m17_tx_stream_symbols(buf(lsf), buf(payloads), nframes, syms, n)
+    m = (k + 8) * sps
+    out = (C.c_float * m)()
+    lib.m17_modulate_baseband(syms, k, sps, out, m)
+    return array.array("f", out)
+
+_sig("m17_rrc_taps", C.c_int, C.c_int, C.c_int, C.POINTER(C.c_float), C.c_int)
+
+
+def rrc_taps(sps: int = 10, span: int = 8) -> list[float]:
+    n = span * sps + 1
+    t = (C.c_float * n)()
+    k = lib.m17_rrc_taps(sps, span, t, n)
+    return list(t[:k])

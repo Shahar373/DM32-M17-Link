@@ -1,0 +1,6 @@
+M17Link M17 decoder for OnAir SDR (MIT, see LICENSE.txt). It is a separate work that uses only the OnAir plugin ABI header.
+
+- onair_plugin.h: CC0-1.0 (public domain dedication), from OnAir SDR's sdk/include. It is used for the ABI only; no OnAir code is included.
+- Codec 2 (LGPL-2.1): NOT bundled. If libcodec2 is installed, it is loaded at run time to play voice. Set M17LINK_CODEC2 to its path.
+
+Not affiliated with or endorsed by OnAir SDR.

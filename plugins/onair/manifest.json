@@ -1,0 +1,23 @@
+{
+  "id": "m17link-m17",
+  "name": "M17Link M17 decoder",
+  "version": "0.1.0",
+  "author": "DM32-M17-Link authors",
+  "license": "MIT",
+  "homepage": "https://github.com/Shahar373/DM32-M17-Link",
+  "description": "Independent M17 (spec 2.2.0) receiver from M17Link Core: LSF, late entry, stream frames, packets with CRC, SMS, BERT bit-error counting, optional Codec 2 voice (libcodec2 loaded at run time). Receive only. Works with OnAir SDR; not affiliated with it.",
+  "kind": "mode",
+  "abi_version": 1,
+  "minimum_onair": "4.3.0",
+  "library": {"macos": "m17link-m17.dylib", "linux": "m17link-m17.so", "windows": "m17link-m17.dll"},
+  "permissions": ["audio-out"],
+  "modes": [
+    {"id": "m17", "name": "M17 (M17Link)", "group": "Digital voice", "default_frequency_hz": 433475000, "bandwidth_hz": 25000,
+     "sample_rates": [240000]}
+  ],
+  "settings": [
+    {"key": "tune_offset_hz", "label": "Channel offset (Hz)", "type": "slider", "min": -100000, "max": 100000, "step": 100, "default": 0},
+    {"key": "invert", "label": "Invert polarity", "type": "checkbox", "default": false},
+    {"key": "audio", "label": "Play Codec 2 voice (needs libcodec2)", "type": "checkbox", "default": true}
+  ]
+}
