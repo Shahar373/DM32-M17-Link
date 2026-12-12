@@ -44,7 +44,7 @@ struct m17_rx {
     /* candidate during search */
     bool cand;
     uint64_t cand_t, cand_end;
-    float cand_e, cand_g, cand_dc;
+    float cand_e, cand_g, cand_dc, cand_score;
     int cand_type;
 
     /* locked */
@@ -52,6 +52,8 @@ struct m17_rx {
     double t0f;           /* same, refined to a fraction of a sample */
     float g, dc;
     int ftype;
+    int last_fn;          /* last trusted frame number, -1 if none */
+    int coast;            /* frames decoded without a sync burst (flywheel) */
     float sync_e;
 
     /* session */
@@ -111,8 +113,8 @@ void m17_rx_default_config(m17_rx_config_t *c, double sample_rate)
     if (c->sps < 1) c->sps = 1;
     c->matched_filter = c->sps > 1;
     c->rrc_span = 8;
-    c->sync_threshold = 0.10f;
-    c->track_threshold = 0.30f;
+    c->sync_threshold = 0.12f;
+    c->track_threshold = 0.60f;
 }
 
 m17_rx_t *m17_rx_new(const m17_rx_config_t *c, m17_event_cb cb, void *user)
@@ -122,8 +124,8 @@ m17_rx_t *m17_rx_new(const m17_rx_config_t *c, m17_event_cb cb, void *user)
     if (!rx) return NULL;
     rx->cfg = *c;
     if (rx->cfg.rrc_span <= 0) rx->cfg.rrc_span = 8;
-    if (rx->cfg.sync_threshold <= 0) rx->cfg.sync_threshold = 0.10f;
-    if (rx->cfg.track_threshold <= 0) rx->cfg.track_threshold = 0.30f;
+    if (rx->cfg.sync_threshold <= 0) rx->cfg.sync_threshold = 0.12f;
+    if (rx->cfg.track_threshold <= 0) rx->cfg.track_threshold = 0.60f;
     rx->cb = cb; rx->user = user;
     if (rx->cfg.matched_filter) {
         rx->ntaps = m17_rrc_taps(rx->cfg.sps, rx->cfg.rrc_span, rx->taps, MAX_TAPS);
@@ -137,7 +139,7 @@ m17_rx_t *m17_rx_new(const m17_rx_config_t *c, m17_event_cb cb, void *user)
     add_pattern(rx, M17_FT_STREAM, M17_SYNC_STREAM, 0, false);
     add_pattern(rx, M17_FT_PACKET, M17_SYNC_PACKET, 0, false);
     add_pattern(rx, M17_FT_EOT, M17_EOT_WORD, 0, false);
-    add_pattern(rx, M17_FT_BERT, M17_SYNC_BERT, 0, true);    /* tracking only */
+    add_pattern(rx, M17_FT_BERT, M17_SYNC_BERT, 0, true);    /* late entry into BERT */
     m17_rx_reset(rx);
     return rx;
 }
@@ -150,6 +152,7 @@ static void session_reset(m17_rx_t *rx)
     rx->lich_run = 0;
     rx->lich_lsf_done = false;
     rx->stream_index = 0;
+    rx->last_fn = -1;
     m17_packet_rx_reset(&rx->prx);
     m17_bert_rx_init(&rx->brx);
 }
@@ -259,6 +262,20 @@ static void lich_track(m17_rx_t *rx, const m17_stream_frame_t *sf)
 /* Sample the 184 payload symbols between this sync (t0f) and the next one
  * (t_end, fractional) so symbol clock error is absorbed; gain and offset are
  * interpolated between the two sync fits. Without a next sync, nominal. */
+/* A frame decoded without its sync burst (flywheel) is accepted only if the
+ * convolutional decoder had to change few bits: noise changes about half. */
+static bool coast_quality_ok(const m17_rx_t *rx, const uint16_t soft[M17_PAYLOAD_BITS])
+{
+    m17_fec_stats_t fs = {0};
+    switch (rx->ftype) {
+    case M17_FT_STREAM: { m17_stream_frame_t f; m17_decode_stream(soft, &f); return f.lich_ok && f.fec.corrected_bits <= 14; }
+    case M17_FT_PACKET: { m17_packet_frame_t f; m17_decode_packet_frame(soft, &f); fs = f.fec; break; }
+    case M17_FT_BERT: { uint8_t b[M17_BERT_BITS]; m17_decode_bert_frame(soft, b, &fs); break; }
+    default: return false;
+    }
+    return fs.corrected_bits <= 25;
+}
+
 /* A stream frame has no CRC: deliver its payload as trusted only when the
  * LICH is consistent (Golay-correctable, valid counter, reserved bits zero,
  * and matching the known LSF) and the convolutional decoder changed fewer
@@ -266,12 +283,15 @@ static void lich_track(m17_rx_t *rx, const m17_stream_frame_t *sf)
 static bool stream_trusted(const m17_rx_t *rx, const m17_stream_frame_t *f)
 {
     if (!f->lich_ok || f->lich_cnt > 5 || (f->lich[5] & 0x1Fu)) return false;
-    if (f->fec.corrected_bits > 32) return false;
+    if (f->fec.corrected_bits > 18) return false;
+    /* frame numbers count up by one; a jump right after a trusted frame is
+     * suspicious (a lost frame in between is fine: coasting keeps the count) */
+    if (rx->last_fn >= 0 && ((rx->last_fn + 1) & 0x7FFF) != (f->fn & 0x7FFF)) return false;
     if (rx->lsf_ok && memcmp(f->lich, rx->lsf + 5 * f->lich_cnt, 5) != 0) return false;
     return true;
 }
 
-static void decode_frame(m17_rx_t *rx, bool have_end, double t_end, float g_end, float dc_end)
+static bool decode_frame(m17_rx_t *rx, bool have_end, double t_end, float g_end, float dc_end, bool coasting)
 {
     int sps = rx->cfg.sps;
     float sgn = rx->cfg.invert ? -1.0f : 1.0f;
@@ -289,6 +309,7 @@ static void decode_frame(m17_rx_t *rx, bool have_end, double t_end, float g_end,
         onair[2 * k + 1] = to_soft(0.5f + (fabsf(u) - 2.0f) / 2.0f);
     }
     m17_payload_soft_prepare(onair, soft);
+    if (coasting && !coast_quality_ok(rx, soft)) return false;
     rx->cnt.frames[rx->ftype]++;
     m17_event_t ev;
     switch (rx->ftype) {
@@ -309,6 +330,7 @@ static void decode_frame(m17_rx_t *rx, bool have_end, double t_end, float g_end,
         account_fec(rx, &ev.fec, 272);
         ev.stream_index = rx->stream_index;
         ev.trusted = stream_trusted(rx, &ev.stream);
+        rx->last_fn = ev.trusted ? (int)(ev.stream.fn & 0x7FFF) : -1;
         if (!ev.trusted) rx->cnt.frames_untrusted++;
         emit(rx, &ev);
         lich_track(rx, &ev.stream);
@@ -356,6 +378,7 @@ static void decode_frame(m17_rx_t *rx, bool have_end, double t_end, float g_end,
     }
     default: break;
     }
+    return true;
 }
 
 /* parabolic refinement of the sync position from the fit error at c-1, c, c+1 */
@@ -382,6 +405,7 @@ static void lock(m17_rx_t *rx, int type, uint64_t t, float g, float dc, float e)
 {
     bool fresh = rx->state == ST_SEARCH;
     rx->state = ST_LOCKED;
+    if (fresh) rx->coast = 0;
     rx->ftype = type; rx->t0 = t; rx->g = g; rx->dc = dc; rx->sync_e = e;
     if (fresh) {
         const pattern_t *p = NULL;
@@ -414,8 +438,18 @@ static void step(m17_rx_t *rx)
         }
         bool found = bt >= 0 && be <= rx->cfg.track_threshold;
         double bposf = found ? (double)bpos + refine(rx, &rx->pat[bi], bpos) : 0.0;
-        decode_frame(rx, found, bposf, bg, bd);
-        if (!found) { lose(rx); return; }
+        if (!found) {
+            /* flywheel: up to two missing sync bursts at nominal timing */
+            if (rx->coast < 2 && rx->ftype != M17_FT_LSF && decode_frame(rx, false, 0, 0, 0, true)) {
+                rx->coast++; rx->cnt.coasted_frames++;
+                rx->t0 = next; rx->t0f += 192.0 * sps;
+                return;
+            }
+            if (rx->coast == 0 || rx->ftype == M17_FT_LSF) decode_frame(rx, false, 0, 0, 0, false);
+            lose(rx); return;
+        }
+        decode_frame(rx, true, bposf, bg, bd, false);
+        rx->coast = 0;
         if (bt == M17_FT_EOT) {
             rx->t0 = bpos; rx->t0f = bposf; rx->sync_e = be; rx->ftype = M17_FT_EOT;
             rx->cnt.frames[M17_FT_EOT]++;
@@ -428,28 +462,28 @@ static void step(m17_rx_t *rx)
         lock(rx, bt, bpos, bg, bd, be);
         return;
     }
-    /* search */
-    if (rx->cand) {
-        if (t <= rx->cand_end) {
-            const pattern_t *p = NULL;
-            for (int i = 0; i < rx->npat; i++) if (rx->pat[i].type == rx->cand_type) { p = &rx->pat[i]; break; }
-            float g, d, e = fit(rx, p, t, &g, &d);
-            if (e < rx->cand_e) { rx->cand_e = e; rx->cand_t = t; rx->cand_g = g; rx->cand_dc = d; }
-            if (t < rx->cand_end) return;
-        }
+    /* search: every acquisition pattern is scored as error / threshold; the
+     * 16-symbol (preamble + sync) patterns get a looser threshold because a
+     * random match over 16 symbols is far less likely. Once a candidate
+     * appears, the best score over the next 8 symbols wins, so a noisy
+     * partial match cannot pre-empt the real burst. */
+    int best = -1; float bs = 1.0f, bg = 0, bd = 0, be = 0;
+    for (int i = 0; i < rx->npat; i++) {
+        const pattern_t *p = &rx->pat[i];
+        if (p->type == M17_FT_EOT) continue;
+        float thr = p->pre_len ? rx->cfg.sync_threshold * 1.5f : rx->cfg.sync_threshold;
+        float g, d, e = fit(rx, p, t, &g, &d);
+        float sc = e / thr;
+        if (sc < bs) { bs = sc; best = i; bg = g; bd = d; be = e; }
+    }
+    if (best >= 0 && (!rx->cand || bs < rx->cand_score)) {
+        if (!rx->cand) rx->cand_end = t + 8u * (uint64_t)sps;
+        rx->cand = true; rx->cand_type = rx->pat[best].type; rx->cand_t = t; rx->cand_e = be;
+        rx->cand_g = bg; rx->cand_dc = bd; rx->cand_score = bs;
+    }
+    if (rx->cand && t >= rx->cand_end) {
         rx->cand = false;
         lock(rx, rx->cand_type, rx->cand_t, rx->cand_g, rx->cand_dc, rx->cand_e);
-        return;
-    }
-    for (int i = 0; i < 4; i++) {
-        const pattern_t *p = &rx->pat[i];
-        float g, d, e = fit(rx, p, t, &g, &d);
-        if (e < rx->cfg.sync_threshold) {
-            rx->cand = true; rx->cand_type = p->type; rx->cand_t = t; rx->cand_e = e;
-            rx->cand_g = g; rx->cand_dc = d; rx->cand_end = t + (uint64_t)(sps > 1 ? sps - 1 : 0);
-            if (sps == 1) { rx->cand = false; lock(rx, p->type, t, g, d, e); }
-            return;
-        }
     }
 }
 
@@ -483,7 +517,7 @@ void m17_rx_flush(m17_rx_t *rx)
     while (pad > 0) { int k = pad > 64 ? 64 : pad; m17_rx_feed(rx, z, (size_t)k); pad -= k; }
     if (rx->state == ST_LOCKED) {
         uint64_t need = rx->t0 + 184u * (uint64_t)rx->cfg.sps;
-        if (rx->t >= need) decode_frame(rx, false, 0, 0, 0);
+        if (rx->t >= need) decode_frame(rx, false, 0, 0, 0, rx->coast > 0);
         lose(rx);
     }
 }

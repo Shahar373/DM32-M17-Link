@@ -216,7 +216,7 @@ class RxCounters(C.Structure):
     _fields_ = [("samples", C.c_uint64), ("syncs_acquired", C.c_uint64), ("sync_lost", C.c_uint64),
                 ("frames", C.c_uint64 * 6), ("lsf_crc_fail", C.c_uint64), ("lich_fail", C.c_uint64),
                 ("packets_ok", C.c_uint64), ("packets_crc_fail", C.c_uint64),
-                ("packets_seq_error", C.c_uint64), ("packets_discarded", C.c_uint64), ("frames_untrusted", C.c_uint64), ("fec_corrected_bits", C.c_uint64),
+                ("packets_seq_error", C.c_uint64), ("packets_discarded", C.c_uint64), ("frames_untrusted", C.c_uint64), ("coasted_frames", C.c_uint64), ("fec_corrected_bits", C.c_uint64),
                 ("fec_total_bits", C.c_uint64)]
 
 

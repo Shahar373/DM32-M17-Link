@@ -73,7 +73,8 @@ typedef struct {
     uint64_t lsf_crc_fail, lich_fail;
     uint64_t packets_ok, packets_crc_fail, packets_seq_error;
     uint64_t packets_discarded;
-    uint64_t frames_untrusted;   /* stream frames that failed the integrity gate */  /* e.g. encrypted packet mode (spec 3.1.2) */
+    uint64_t frames_untrusted;
+    uint64_t coasted_frames;     /* decoded at nominal timing after a missed sync burst */   /* stream frames that failed the integrity gate */  /* e.g. encrypted packet mode (spec 3.1.2) */
     uint64_t fec_corrected_bits; /* type-3 hard bits the decoder changed */
     uint64_t fec_total_bits;     /* type-3 bits examined: ratio = estimated raw BER */
 } m17_rx_counters_t;
@@ -83,8 +84,8 @@ typedef struct {
     int    sps;          /* samples per symbol (integer: 1, 5, 10, 20...) */
     bool   matched_filter; /* apply the RRC (alpha 0.5) receive filter */
     int    rrc_span;     /* symbols, default 8 */
-    float  sync_threshold;   /* acquisition threshold on the normalised residual, default 0.10 */
-    float  track_threshold;  /* tracking threshold, default 0.30 */
+    float  sync_threshold;   /* acquisition threshold on the normalised residual, default 0.12 */
+    float  track_threshold;  /* tracking threshold, default 0.60 */
     bool   invert;       /* compensate a known inverted baseband */
 } m17_rx_config_t;
 

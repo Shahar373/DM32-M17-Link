@@ -6,13 +6,15 @@ set(M17LINK_CORE_SOURCES
   src/m17_packet.c
   src/m17_rx.c
   src/m17_tx.c
+  src/m17_iq.c
+  src/m17_voice.c
 )
 add_library(m17link_core_static STATIC ${M17LINK_CORE_SOURCES})
 add_library(m17link_core SHARED ${M17LINK_CORE_SOURCES})
 foreach(t m17link_core_static m17link_core)
   target_include_directories(${t} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
   if(NOT MSVC)
-    target_link_libraries(${t} PUBLIC m)
+    target_link_libraries(${t} PUBLIC m ${CMAKE_DL_LIBS})
   endif()
   set_target_properties(${t} PROPERTIES POSITION_INDEPENDENT_CODE ON)
 endforeach()
