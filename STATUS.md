@@ -51,7 +51,7 @@ Last updated: 2026-12-12, branch `claude/stoic-goldberg-go1z0c`.
 | Replay adapter | HOST_VERIFIED | cf32/ci16/ci8/cu8/rf32 |
 | Synthetic SigMF recordings | SIMULATION_VERIFIED | 9 recordings, all decode as expected; `captures/synthetic/MANIFEST.md` |
 | Voice quality | HOST_VERIFIED | Concealment and trust fixes; regression gate in CI; [VOICE_QUALITY.md](docs/development/VOICE_QUALITY.md) |
-| Independent cross-check (SP5WWP, separate process) | IMPLEMENTED, not run | [CROSSCHECK.md](docs/development/CROSSCHECK.md) |
+| Independent cross-check (SP5WWP, separate process) | HOST_VERIFIED (synthetic): stream mode both directions PASS, 8/8 payloads | [CROSSCHECK.md](docs/development/CROSSCHECK.md) |
 | Soapy adapter | IMPLEMENTED, HARDWARE_UNVERIFIED | Receive only |
 | Windows build | BUILD_VERIFIED (MinGW cross) | x64 zip package with SHA-256 (`package_windows.sh`), [WINDOWS.md](docs/install/WINDOWS.md). Not executed here; the CI MSVC job runs a CLI round trip on GitHub |
 | CI | IMPLEMENTED | `.github/workflows/ci.yml`; first run happens on GitHub |

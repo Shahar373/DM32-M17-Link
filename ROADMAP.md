@@ -11,7 +11,7 @@ Ordered by dependency. Items marked **(operator)** need a human at the bench and
 - Windows x64 package, reproducible OnAir plugin package, synthetic SigMF recordings, hardware readiness kit.
 
 ## Next (host side, no hardware)
-1. **Run the independent cross-check** ([CROSSCHECK.md](docs/development/CROSSCHECK.md)) and record the result.
+1. **Extend the independent cross-check** ([CROSSCHECK.md](docs/development/CROSSCHECK.md), stream mode passes both ways) to packets and voice.
 2. **Host stream TX** in the firmware: the PR's engine pulls Codec 2 frames from the local vocoder; it needs a source
    switch so KISS port 2 can feed it. Then Codec 2 1600 / data-stream TX.
 3. **Codec 2 1600 playback** on the radio (today it is classified and passed to the host, not played).

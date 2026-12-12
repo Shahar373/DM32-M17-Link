@@ -1,8 +1,16 @@
 # Independent cross-check (separate process)
 
-**Status: IMPLEMENTED, not yet run.** The harness is written and the other project's tools were built in the
-development container, but running them was not allowed in that session, so there is no result yet. The only
-independent evidence so far is the official m17-conformance suite (969 pass, 0 fail), which is unchanged.
+**Status: HOST_VERIFIED / SIMULATION_VERIFIED (2026-12-12).** Both directions pass against SP5WWP's tools at the
+commits below:
+
+```
+A ours->theirs: PASS  (their decoder: 8/8 payloads match, callsigns ('@ALL', 'N0CALL'))
+B theirs->ours: PASS  (our decoder: LSF N0CALL->@ALL, 8/8 payloads match)
+SIMULATION only: synthetic symbols, no RF, no hardware.
+```
+
+This sits beside the official m17-conformance suite (969 pass, 0 fail). It covers the stream mode (LSF, LICH,
+payloads) at symbol level; packets, voice and IQ-level paths are not cross-checked with this harness yet.
 
 ## What is compared
 

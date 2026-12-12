@@ -30,7 +30,7 @@
 | Firmware profiles (csky-elf-gcc 14.2.0) | 9/9 built, 0 warnings; stack check passes; TX-stub check (RX-only) and KISS-link check (KISS profiles) pass | BUILD_VERIFIED |
 | Voice quality regression (`voice_quality.py --quick`) | pass (c2fx vs reference within 0.5 dB; CNR ≥ 10 bit-exact) | HOST_VERIFIED |
 | Synthetic SigMF recordings (`make_recordings.py --check`) | 9/9 decode as expected | SIMULATION_VERIFIED |
-| Independent cross-check vs SP5WWP tools (separate process) | **not run** ([CROSSCHECK.md](CROSSCHECK.md)) | IMPLEMENTED |
+| Independent cross-check vs SP5WWP tools (separate process, stream mode) | both directions PASS, 8/8 payloads, callsigns match ([CROSSCHECK.md](CROSSCHECK.md)) | HOST_VERIFIED (synthetic) |
 | Windows (MinGW cross) | core DLL, CLI, tests and plugin DLL built, 0 warnings; x64 zip package, imports checked; **not executed** | BUILD_VERIFIED |
 | Windows MSVC (CLI round trip), CI on GitHub | not run yet | IMPLEMENTED |
 
