@@ -49,6 +49,30 @@ when APRS is not built (the `m17host:aprs` scripts). Each row's BACK is defined 
 uiSim's `--layout` check (every gallery screen, every display class and theme) passes with the new screens: 11,975
 screens, 0 problems (Phase 3; 11,825 in Phase 2). RadioFoundry's `uiFlowTest` (Tools numbering, zone offer on 0) still passes.
 
+## Phase 6 screens (overlay 0006): Messages, Link test, Radio health, Band scope
+
+Reached from Tools > M17 host link; the four rows come first there, and the Tools value shows "N new" for unread
+messages. Built by `tests/host` target `uiSimApps` (uiSim plus the applications service and a simulated peer,
+N0PEER, which answers receipts and echoes). Screenshots, 240×320: `docs/ui-ux/firmware/m17a_*.png`.
+
+| Screen | Screenshot | What it shows |
+|---|---|---|
+| Hub rows | `m17a_hub.png` | Messages (unread count), Link test, Band scope, Radio health above the host-link rows |
+| Inbox / read | `m17a_msgs.png`, `m17a_read.png` | newest first, unread marked; reading clears it; Reply and Quick reply |
+| Compose / quick | `m17a_compose.png`, `m17a_quick.png` | explicit destination (Everyone or a callsign), "Ask for a receipt", Send "now, as a packet" or "with my next PTT" |
+| Sent | `m17a_sent.png` | delivery state: queued, sent, delivered, failed |
+| Voice insertion | `m17a_voice.png` | message queued for the next 1600 voice TX, sent in the data half without delaying voice |
+| Stations | `m17a_stations.png` | heard stations with battery, position flag, signal and age |
+| Settings | `m17a_settings.png` | what this radio reports (position is off until switched on) |
+| Link test | `m17a_lt_ask.png`, `m17a_lt_run.png` | peer station and packets; "Start test (transmits)" opens a question that defaults to No ("Yes, transmit" to go); results on screen: round-trip loss, RX count, RTT, goodput; BER, frequency error and audio continuity in the SDK report |
+| Radio health | `m17a_health.png` | battery, uptime, mode, RSSI, host link, 1600 timing and late halves, audio under/overruns, least stack and heap, watchdog gap, Remote TX, VD counters; unavailable values show "-" |
+| Band scope (experimental) | `m17a_scope_tune.png`, `m17a_scope_novfo.png` | stepped RSSI around the VFO; refuses outside the VFO and during TX, RX, scan, dual watch |
+
+27 navigation flows run in `make run-ui` (RadioFoundry CI and this repository's CI), among them: refusal when TX is
+not authorized (`refused`), a missing callsign, the link-test question answered No or Back or pressed by the host's
+keys (no transmission in every case), the responder switched on and off, and the band scope stopping on PTT and on
+Back. They are simulations, not hardware results.
+
 ## The 22 design scenarios and their firmware screens
 
 | design scenario | firmware screen (uiSim gallery name) | port |
@@ -80,6 +104,14 @@ used as evidence either way. The airband regression evidence is the radio-core h
 
 ```bash
 make -C firmware/_work/pr/tests/host uiSim
+```
+
+```bash
+make -C firmware/_work/pr/tests/host uiSimApps
+```
+
+```bash
+cd firmware/_work/pr/tests/host && ./uiSimApps --geom 240x320i10x5 --script "ok 6 0 down down down ok" --out health.png --scale 2
 ```
 
 ```bash

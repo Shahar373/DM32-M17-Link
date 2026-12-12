@@ -7,6 +7,24 @@ Phase 3 (Alpha 0.1) results are in this report; rows marked *(Phase 3)* are new 
 
 **Every result here is HOST, SIMULATION or BUILD. No hardware measurements exist yet.**
 
+## Phase 6 (2026-12-12): unified RX+TX firmware and standalone apps
+
+| Suite | Result | Label |
+|---|---|---|
+| `test_m17l_apps` (C, ASan + UBSan: VD protocol incl. fuzzed decoder, messenger, record store, link tester, band scope, service rings, the responder's confirmation and rate limits) | 200,729 checks, 0 failures | HOST_VERIFIED |
+| ctest | 7/7 passed | HOST_VERIFIED |
+| pytest `tests` (incl. `tests/sdk/test_health.py`, `test_vdata.py`, Studio apps panels) | **212 passed, 0 failed** | HOST/SIMULATION_VERIFIED |
+| RadioFoundry host tests, PR 1593 + overlays 0001–0006, incl. the TX-authorization regression `m17linkTxGuardTest` (host can never clear TX inhibit, one Remote TX permission for every host path, no register writes) | exit 0, 0 failures | HOST_VERIFIED (upstream tests) |
+| RadioFoundry `run-ui` incl. 27 new `uiSimApps` flows (Messages, compose, quick reply, stations, Link test with the responder question, Radio health, Band scope), all earlier M17 host link checks; `uiSim --layout` | pass; 11,975 screens, 0 layout problems | SIMULATION_VERIFIED |
+| `m17link-daily` (csky-elf-gcc 14.2.0, fresh tree) | 655,884 B flash (72.79 %), 181,088 B RAM (85.64 %); stack check: every task fits (free: host 880, radio 680, UI 412, audio 1,620 B); TX guard, Codec 2 1600 and KISS link checks OK | BUILD_VERIFIED |
+| `m17link-experimental` (+ Band scope) | 658,860 B (73.12 %), 181,576 B (85.87 %); same stack and link checks | BUILD_VERIFIED |
+| Before the apps (`m17link-daily`, Phase 5B consolidation) | 603,448 B, 173,832 B; free host 1,016 B, UI 428 B | BUILD_VERIFIED |
+| `m17link_preflight.py --rxtx --release-only` + `check_fw_report` on both images | GO | BUILD_VERIFIED |
+| LGPL relink kit (`make_relink_kit.sh m17link-daily`) | 317 objects; relinked image byte-identical to the built one | BUILD_VERIFIED |
+
+Stack figures are static (call graph + `-fstack-usage`), not measured on the radio. Nothing was flashed or
+transmitted; no result above is a hardware measurement, and none says anything about real-time behaviour on the DM32.
+
 ## Summary
 | Suite | Result | Label |
 |---|---|---|

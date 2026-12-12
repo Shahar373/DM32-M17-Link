@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-12 (Phase 4, Alpha 0.2), branch `claude/stoic-goldberg-go1z0c`.
+Last updated: 2026-12-12 (Phase 6; Alpha 0.2 host package kept), branch `claude/stoic-goldberg-go1z0c`.
 
 **Alpha 0.2** is the hardware-validation candidate for the operator's DM-32UV (DM32.NRF.01.049, RF Rev. A) and is
 **not install-ready** ([ALPHA_0.2.md](docs/release/ALPHA_0.2.md)); it supersedes Alpha 0.1, whose install and
@@ -10,23 +10,33 @@ same radio are labelled HISTORICALLY_VERIFIED (other firmware) and pass no M17Li
 and the TX gates H1/H2 are open. Next operator action: G0 (Windows validation and the offline preflight), then HW0
 (read-only identification).
 
-**Phase 5B (in progress): RX+TX is now the primary line.**
-- `m17link-daily` and `m17link-experimental` are BUILD_VERIFIED, with the TX guard of overlay 0004
-  ([TX_AUTHORIZATION.md](docs/architecture/TX_AUTHORIZATION.md)).
-- Neither is published, because both link c2fx.
-- The operator plan is receive first, then separately approved transmission into a dummy load
-  ([RXTX_OPERATOR_TEST_PLAN.md](docs/release/RXTX_OPERATOR_TEST_PLAN.md)).
-- `m17link-experimental` now plays and sends Codec 2 1600 voice+data on the radio itself (overlay 0005).
-  IMPLEMENTED, BUILD_VERIFIED, HOST_VERIFIED. Its real-time behaviour on the DM32 is unmeasured.
-- 1600 decoder optimised (−12 % ARM-proxy instructions, quality unchanged); estimate for the radio ≈ 25.7 ms
-  average and ≈ 32.9 ms worst case per 40 ms frame. That is an estimate, not a measurement; the 25–30 ms worst-case
-  target is not met by estimate. The firmware now times every 1600 half and the codec bench times 1600 with no RF
-  ([CODEC2_NATIVE_RESEARCH.md §10](docs/development/CODEC2_NATIVE_RESEARCH.md)).
-- Encoder pitch tested against known-pitch signals: as accurate as the reference encoder; CI gate added.
-- Licence paths: [CODEC2_LICENCE_PATHS.md](docs/development/CODEC2_LICENCE_PATHS.md). Standalone voice+data design:
-  [STANDALONE_VOICE_DATA.md](docs/architecture/STANDALONE_VOICE_DATA.md) (not implemented).
-- Next operator action: R0 (build and preflight on the PC) and G0/HW0, then R1–R3 receive-only on `m17link-daily`.
-- Alpha 0.2 (RX-only) is unchanged.
+**Phase 6: one RX+TX firmware line and standalone communication (host and build verified only).**
+- **Primary image `m17link-daily`**: RX+TX with runtime TX inhibit and every protection, native Codec 2 1600 and
+  3200 on the radio, no DMR Tier III trunking. `m17link-experimental` is the same plus the receive-only Band scope
+  (no trunking either). There is no RX-only primary image any more; the historical profiles (`daily-rx-only-novoice`
+  for Alpha 0.1/0.2, the `-5b` profiles) stay buildable. Sizes: daily 655,884 B flash (72.79 %), 181,088 B RAM
+  (85.64 %); experimental 658,860 B / 181,576 B; every task fits the stack check
+  ([firmware/profiles.md](firmware/profiles.md)). BUILD_VERIFIED, HARDWARE_UNVERIFIED.
+- **Standalone voice+data** (overlay 0006): a versioned application protocol in the 1600 data half (text,
+  opt-in position, battery, status, telemetry, IDs, fragmentation, CRC, duplicate filter, optional receipt) with a
+  real source and sink on the radio; data never delays voice ([M17LINK_VD.md](docs/protocol/M17LINK_VD.md),
+  [STANDALONE_VOICE_DATA.md](docs/architecture/STANDALONE_VOICE_DATA.md)).
+- **Messages** (inbox, sent, stations, compose, quick replies, delivery state, unread count, notifications), **Link
+  test** (BERT, sequence numbers, PER, BER, RSSI, goodput, RTT, frequency error, audio continuity; reports from the
+  SDK), **Radio health** (debug link `m17link` view, HTTP, Studio, CSV/JSONL logs on the host) and **Band scope**
+  (experimental). Overview: [STANDALONE_APPS.md](docs/architecture/STANDALONE_APPS.md). IMPLEMENTED,
+  HOST_VERIFIED, SIMULATION_VERIFIED (27 `uiSimApps` flows, screenshots in `docs/ui-ux/firmware/m17a_*.png`).
+- The firmware never keys by itself. Receipts and reports ride on the operator's own 1600 voice TX; the link-test
+  echo responder needs local confirmation, is time- and count-limited and goes through the same TX guard.
+  Messages are kept in RAM only until a flash area is proven safe ([MESSENGER.md](docs/architecture/MESSENGER.md)).
+- **Licensing**: LGPL relink kit generator and exact Windows/WSL build steps
+  ([LGPL_RELINK_KIT.md](docs/development/LGPL_RELINK_KIT.md), [WSL_BUILD.md](docs/development/WSL_BUILD.md)). No
+  licence clearance is claimed; no firmware binary is published; `install_ready` stays false.
+- **Codec 2 1600 timing on the radio is unmeasured.** No more ARM-proxy optimisation: the next step is the on-radio
+  bench C1a ([RXTX_OPERATOR_TEST_PLAN.md](docs/release/RXTX_OPERATOR_TEST_PLAN.md)).
+- **Next operator action**: R0 (build and preflight on the PC), G0/HW0, then receive-only steps on `m17link-daily`
+  with runtime TX inhibit on. Any transmission is a separately approved step into a dummy load.
+- Alpha 0.2 (RX-only host package and its operator kit) is unchanged and stays available for testing.
 
 **Status labels:**
 - **IMPLEMENTED**: the code exists.
@@ -68,7 +78,7 @@ and the TX gates H1/H2 are open. Next operator action: G0 (Windows validation an
 | `host/kiss` + Python KISS/SDK | HOST_VERIFIED | 13,841 C checks (fuzz included), 18 Python tests |
 | `host/sdk/.../tnc_sim.py` | SIMULATION_VERIFIED | Clearly labelled SIMULATION in GET_INFO capabilities |
 | `firmware/host_interface/m17_tnc.c`, `m17link_port.c` | HOST_VERIFIED, BUILD_VERIFIED | 37 + 52 checks; compiled into the `daily*` images through overlay 0002 |
-| Firmware profiles | BUILD_VERIFIED, HARDWARE_UNVERIFIED | 10 profiles; `daily` 65.94 % flash / 81.87 % RAM, `daily-rx-only-novoice` 60.78 % / 78.02 % (target ≤ 90 % met). See [RESOURCE_REPORT.md](firmware/RESOURCE_REPORT.md) |
+| Firmware profiles | BUILD_VERIFIED, HARDWARE_UNVERIFIED | Primary `m17link-daily` 72.79 % flash / 85.64 % RAM, `m17link-experimental` 73.12 % / 85.87 %; historical `daily-rx-only-novoice` 60.78 % / 78.02 % (target ≤ 90 % met). See [profiles.md](firmware/profiles.md), [RESOURCE_REPORT.md](firmware/RESOURCE_REPORT.md) |
 | `lab-rx-only` TX lock-out | BUILD_VERIFIED | Board `tx` is 4 bytes (`movi r0,0; rts`) in the binary; `pa_select` and `key_tx` are eliminated |
 | FM, DMR Tier II, airband RX, broadcast RX, networking stack preservation | HOST_VERIFIED (upstream host tests), HARDWARE_UNVERIFIED | Every profile keeps them; [REGRESSION.md](docs/development/REGRESSION.md) |
 | UI design simulator | SIMULATION_VERIFIED | |
@@ -86,4 +96,7 @@ and the TX gates H1/H2 are open. Next operator action: G0 (Windows validation an
 | Soak / fuzz / leak harness | SIMULATION | All phases pass; [TEST_REPORT.md](docs/development/TEST_REPORT.md) |
 | Alpha 0.1 package (`tools/scripts/package_alpha.sh`) | BUILD_VERIFIED | `manifest.json` with `install_ready: false` and the reasons |
 | Windows build | BUILD_VERIFIED (MinGW cross) | x64 zip package with SHA-256 (`package_windows.sh`), [WINDOWS.md](docs/install/WINDOWS.md). Not executed here; the CI MSVC job runs a CLI round trip on GitHub |
+| Standalone apps: VD protocol, Messages, Link test, Radio health, Band scope (`firmware/apps/`, overlay 0006) | IMPLEMENTED, HOST_VERIFIED, SIMULATION_VERIFIED, BUILD_VERIFIED, HARDWARE_UNVERIFIED | 200,729 C checks under ASan/UBSan; 27 uiSim flows; [STANDALONE_APPS.md](docs/architecture/STANDALONE_APPS.md) |
+| SDK health monitor (`host/sdk/python/m17link/health.py`), Studio Health / Messages / Link test tabs | HOST_VERIFIED | CSV/JSONL logs, link-test reports, offline replay; read-only towards the radio |
+| LGPL relink kit (`firmware/scripts/make_relink_kit.sh`) | BUILD_VERIFIED | Relinked image byte-identical; not a licence clearance |
 | CI | IMPLEMENTED | `.github/workflows/ci.yml`; first run happens on GitHub |

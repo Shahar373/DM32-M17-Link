@@ -11,7 +11,7 @@ Specification: **M17 2.2.0** (M17_spec 02ea095). Physical layer:
 | Mode | What | Per 40 ms frame | Rate | Core (host) | DM32 firmware (PR 1593) | KISS |
 |---|---|---|---|---|---|---|
 | **A** voice | Stream, Codec 2 3200 | 16 B voice | 3200 bit/s | HOST_VERIFIED (encode/decode, bit-exact over IQ) | IMPLEMENTED upstream, upstream on-air report | port 2 |
-| **B** voice + data | Stream, Codec 2 1600 + 8 B data | 8 B voice + 8 B data | 1600 + 1600 bit/s | HOST_VERIFIED | RX: stream frames passed raw to the host over KISS (overlay 0002); the radio itself does not play 1600 (see below). TX: host-encoded frames over KISS port 2 (Phase 3, host-tested, HARDWARE_UNVERIFIED) | port 2 (payload carried transparently) |
+| **B** voice + data | Stream, Codec 2 1600 + 8 B data | 8 B voice + 8 B data | 1600 + 1600 bit/s | HOST_VERIFIED | RX: played on the radio (native 1600, both primary images since Phase 6) and passed raw to the host over KISS; data half parsed by the VD application layer. TX: local PTT with "My voice codec: 1600+data" (data half from the apps queue) or host-encoded frames over KISS port 2. Host- and build-verified, HARDWARE_UNVERIFIED | port 2 (payload carried transparently) |
 | **C** data stream | Stream, 16 B data | 16 B | 3200 bit/s | HOST_VERIFIED | RX: to the host over KISS (overlay 0002). TX: host frames over KISS port 2 after local arming (Phase 3 host stream source, host-tested, HARDWARE_UNVERIFIED) | port 2 |
 | **D** packet | Packet frames, 25 B each, CRC-16 over the whole packet | 25 B | 5000 bit/s raw | HOST_VERIFIED | Upstream: SMS (type 0x05). Overlay 0002: every type RX to the host, TX of host packets after local arming | ports 0 and 1 |
 
@@ -98,3 +98,24 @@ mode B voice is silent. This is a documented limitation of Alpha 0.1, not a remo
 1600 decoder and can send it from local PTT ("My voice codec: 1600+data"). The stream is still forwarded to the host
 as before. This is IMPLEMENTED, BUILD_VERIFIED and HOST_VERIFIED only; real-time behaviour on the DM32 is unmeasured.
 `m17link-daily` and Alpha 0.2 keep the behaviour above.
+
+
+## Capability matrix, Phase 6 (`m17link-daily` / `m17link-experimental`)
+
+Every row is HARDWARE_UNVERIFIED: nothing has run on the radio. "Kept" means compiled in, with RadioFoundry's own host
+tests passing on the overlay tree.
+
+| Capability | daily | experimental | Status |
+|---|---|---|---|
+| FM, DMR Tier II (simplex, repeaters), DMR SMS, DMR IP Gateway | yes | yes | kept; HOST_VERIFIED (upstream tests) |
+| DMR Tier III trunking | no | no | removed from both in Phase 6 (`-5b` profiles keep the old set) |
+| M17 voice 3200 / native 1600 on the radio | yes / yes | yes / yes | BUILD_VERIFIED, HOST_VERIFIED; 1600 timing on the radio unmeasured |
+| M17 voice+data, packets, data streams, KISS host link | yes | yes | HOST_VERIFIED, BUILD_VERIFIED |
+| Standalone VD application protocol ([M17LINK_VD.md](M17LINK_VD.md)) | yes | yes | HOST_VERIFIED |
+| Messages (RAM storage only) | yes | yes | HOST_VERIFIED, SIMULATION_VERIFIED (uiSim) |
+| Link test (BERT, PER, BER, RSSI, goodput, RTT, frequency error, audio continuity) | yes | yes | HOST_VERIFIED, SIMULATION_VERIFIED |
+| Radio health (debug link, HTTP; host CSV/JSONL) | yes | yes | HOST_VERIFIED |
+| Band scope (receive-only stepped RSSI) | no | yes | HOST_VERIFIED, SIMULATION_VERIFIED; no performance claim |
+| Airband AM, broadcast FM | RX only | RX only | kept |
+| GPS, PPP, TCP/IP, HTTP, Web Control, SNMP, TFTP, ID database, mDNS, rig control, CPS, Debug Link, watchdog | yes | yes | kept |
+| Runtime TX inhibit, TX guard (overlay 0004) | yes | yes | BUILD_VERIFIED, `m17linkTxGuardTest` |

@@ -1,20 +1,34 @@
 # DM32 firmware build profiles
 
-## Primary profiles: RX+TX (Phase 5B)
+## Primary profiles: RX+TX (Phase 6)
 
-The release line is RX+TX from the first release. Two user-facing profiles, both with every protection kept and the TX
-guard of overlay 0004 ([TX_AUTHORIZATION.md](../docs/architecture/TX_AUTHORIZATION.md)):
+The release line is RX+TX from the first release; there is no RX-only primary image. Two user-facing profiles, both
+with every protection kept, the TX guard of overlay 0004 ([TX_AUTHORIZATION.md](../docs/architecture/TX_AUTHORIZATION.md))
+and RadioFoundry's runtime TX inhibit. Neither has DMR Tier III trunking (Phase 6 took it out of experimental too).
 
-| Profile | Make variables (besides `BOARD=dm32`) | Flash | RAM | Purpose |
+| Profile | Make variables (besides `BOARD=dm32`) | Flash (of 880 KB) | RAM (of 206.5 KB) | Purpose |
 |---|---|---|---|---|
-| **m17link-daily** ("M17Link-Daily") | Daily set `CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n` | 594,432 B (65.97 %) | 173,256 B (81.93 %) | Normal operation. RX+TX: FM and DMR Tier II simplex and repeaters, DMR SMS, DMR IP Gateway, M17 voice 3200 (on the radio), M17 packets, M17 KISS host link (packets, data streams, host-encoded 1600 voice+data). Airband AM and broadcast FM stay RX-only. All network services |
-| **m17link-experimental** ("M17Link-Experimental") | as m17link-daily, plus `CONFIG_DMR_TRUNK=y CONFIG_M17LINK_C2_1600=y` | 644,976 B (71.57 %) | 179,640 B (84.95 %) | Daily plus the development features: DMR trunking and native Codec 2 1600 (overlay 0005: voice+data streams played on the radio's speaker, and "My voice codec: 1600+data" for local PTT). Diagnostics and other experiments land here first |
+| **m17link-daily** ("M17Link-Daily") | Daily set `CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y CONFIG_M17LINK_APPS=y` | 655,884 B (72.79 %) | 181,088 B (85.64 %) | Normal operation. RX+TX: FM and DMR Tier II simplex and repeaters, DMR SMS, DMR IP Gateway, M17 voice 3200 and native Codec 2 1600 (voice+data) on the radio, M17 packets, KISS host link. Standalone apps: Messages, Link test, Radio health. Airband AM and broadcast FM stay RX-only. All network services |
+| **m17link-experimental** ("M17Link-Experimental") | as m17link-daily, plus `CONFIG_M17LINK_SCOPE=y` | 658,860 B (73.12 %) | 181,576 B (85.87 %) | Daily plus experiments: the receive-only Band scope. New diagnostics land here first |
+
+Least free stack (static, `make stack-check`), both images: host 880 B, radio 680 B, UI 412 B, audio 1,620 B; every
+task fits. Before the Phase 6 apps `m17link-daily` was 603,448 B / 173,832 B (host 1,016 B, UI 428 B free); details in
+[STANDALONE_APPS.md §3](../docs/architecture/STANDALONE_APPS.md). The Phase 5B images stay buildable as
+`m17link-daily-5b` (no 1600, no apps) and `m17link-experimental-5b` (with trunking) for comparison.
 
 Both are **BUILD_VERIFIED** (2026-12-12, sizes above; the build checks below pass) and **HARDWARE_UNVERIFIED**.
-Both link c2fx, whose Codec 2 tables' licence is unresolved ([LICENSES.md](../docs/LICENSES.md)). So no binary of
-either is published: CI builds and checks them, and the operator builds them locally
-([RXTX_OPERATOR_TEST_PLAN.md](../docs/release/RXTX_OPERATOR_TEST_PLAN.md)).
+Both link c2fx and Codec 2 1600, whose licence questions are open ([LICENSES.md](../docs/LICENSES.md),
+[CODEC2_LICENCE_PATHS.md](../docs/development/CODEC2_LICENCE_PATHS.md)). So no binary of either is published: CI
+builds and checks them and generates the LGPL relink kit ([LGPL_RELINK_KIT.md](../docs/development/LGPL_RELINK_KIT.md)),
+and the operator builds them locally ([WSL_BUILD.md](../docs/development/WSL_BUILD.md),
+[RXTX_OPERATOR_TEST_PLAN.md](../docs/release/RXTX_OPERATOR_TEST_PLAN.md)). The first physical candidate is
+`m17link-daily` with runtime TX inhibit on.
 
+- **Standalone apps (overlay 0006, `CONFIG_M17LINK_APPS`).** Messages, Link test and Radio health under Tools > M17
+  host link, plus the Band scope (`CONFIG_M17LINK_SCOPE`, experimental). The firmware never keys by itself: receipts
+  and reports ride only on the operator's 1600 voice TX; the link-test echo responder is the only exception and needs
+  local confirmation, keys only within limits (≤ 10 min, ≤ 500 echoes, ≥ 500 ms apart) and goes through the same TX
+  guard. Messages are kept in RAM only. [STANDALONE_APPS.md](../docs/architecture/STANDALONE_APPS.md).
 - **Runtime TX inhibit**: RadioFoundry's persisted TX inhibit (Settings) works in both. The guard makes it one-way for
   the host: a host can never switch it off, and switching it on drops the Remote TX permission.
 - **Checks made by `build_profiles.sh` on each RX+TX image:**
@@ -24,10 +38,11 @@ either is published: CI builds and checks them, and the operator builds them loc
   - `stub_entry_request` is absent;
   - the KISS TNC is linked.
 
-  `m17link_preflight.py --rxtx` repeats these from the linker map and flags. On m17link-experimental the script also
-  checks that `c2x1600_decode_half`, `c2x1600_encode_half`, `c2x1600_dec_flush`, `m17VoiceSetTx1600` and
+  `m17link_preflight.py --rxtx` repeats the TX-guard and RAM-stub checks from the linker map and flags. On images
+  with `CONFIG_M17LINK_C2_1600=y` (both primary profiles) `build_profiles.sh` also checks that
+  `c2x1600_decode_half`, `c2x1600_encode_half`, `c2x1600_dec_flush`, `c2x1600_envelope`, `m17VoiceSetTx1600` and
   `m17link_codec/c2x1600.o` are linked.
-- **Native Codec 2 1600 (overlay 0005, m17link-experimental only).** It costs 9,020 B flash and 576 B RAM over the
+- **Native Codec 2 1600 (overlay 0005, both primary profiles since Phase 6).** It costs 9,020 B flash and 576 B RAM over the
   same image without it (Phase 5B: 4,220 / 536 at integration, then +2,484 B for the faster envelope and
   +2,316 B / +40 B for the timing diagnostics and the codec-bench stage). The research decoder and encoder (`research/codec2/c2x1600`, copied to `m17link_codec/` by
   `sync_tree.sh`) run in two 20 ms halves per 40 ms frame, so no audio block carries a whole frame's work. The
@@ -35,8 +50,8 @@ either is published: CI builds and checks them, and the operator builds them loc
   `f9a0285d`). The decoder shares c2fx's memory; the
   3200 and 1600 encoders share one union. Status: IMPLEMENTED, BUILD_VERIFIED, HOST_VERIFIED (`m17VoiceC1600Test`,
   1,716 checks; `m17BenchC1600Test`; uiSim codec row), HARDWARE_UNVERIFIED. Whether it meets the 40 ms frame deadline on the radio is
-  **not known** until C1 and C6. On local 1600 TX the data half is zeros: no data source is wired to it yet.
-- **Codec diagnostics (m17link-experimental).** The debug link's `m17link` view reports each 1600 half's decode and
+  **not known** until C1 and C6. On local 1600 TX the data half carries the Phase 6 application data (messages, receipts, reports) when any is queued, else zeros.
+- **Codec diagnostics (both primary profiles).** The debug link's `m17link` view reports each 1600 half's decode and
   encode time (`c1600_dec_us_avg`/`_peak`, `c1600_enc_us_avg`/`_peak`, µs) and `c1600_late` (halves of 20 ms or
   more). The codec bench command, which needs no RF, now also times 40 decode halves of a worst-case frame and 40
   encode halves (`c2.c1600_*` in the m17 cal view). Stack, heap, watchdog gaps and audio queue under/overruns come

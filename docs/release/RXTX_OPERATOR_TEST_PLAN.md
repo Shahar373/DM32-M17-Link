@@ -8,6 +8,11 @@ For the operator's radio only:
 
 The licensed operator does every step in person.
 
+**Phase 6:** the first physical candidate is `m17link-daily` (RX+TX, native Codec 2 1600, standalone apps) installed
+and first run with **runtime TX inhibit on**. The NRF-049 identification, backup and recovery procedure below is
+unchanged. There is no RX-only primary image any more; Alpha 0.2's `daily-rx-only-novoice` stays available as the
+historical reference.
+
 > **Firmware capability and permission to operate hardware are separate matters.** That an image can transmit does
 > not authorize any transmission. A successful build, host test or preflight says nothing about safe or correct RF
 > behaviour. No automation, CI job or AI agent flashes, keys or changes the radio.
@@ -168,9 +173,10 @@ Same pattern as T5:
 - FM and DMR repeaters, M17 on a licensed channel, KISS between two stations: only after T1–T6 pass.
 - Only on frequencies and repeaters the operator is licensed and authorized to use.
 
-## Experimental image: codec timing C1–C6
+## Codec timing C1–C6 (both primary images since Phase 6)
 
-For `m17link-experimental`, after R0–R4 on that image (install it as R1, with its own **[APPROVAL]**). Background and
+On `m17link-daily` after R0–R4 (the same steps hold for `m17link-experimental`, installed as R1 with its own
+**[APPROVAL]**). C1a needs no RF and is the first thing to run once R2 passes. Background and
 pass conditions: [CODEC2_NATIVE_RESEARCH.md](../development/CODEC2_NATIVE_RESEARCH.md) sections 8 and 10. The figures
 there are estimates (≈ 16.5 ms peak per 20 ms half); these steps are the measurement. C1–C5 are receive-only; C6 is a
 T step. Read every value with `tools/rfoundry_debug.py` (the RadioFoundry debug link over the CH340 cable) and write
@@ -187,5 +193,21 @@ it down as read, with the image's SHA-256.
 | C5 | Listen: the same 1600 transmission on the radio's speaker and decoded on the PC (`libcodec2` through the SDK) | the operator's judgement, in words | equal or close |
 | C6 | **[TX APPROVAL]**, dummy load, SDR behind ≥ 40 dB: set "My voice codec: 1600+data", PTT 30 s, speak | `c1600_enc_us_avg`, `c1600_enc_us_peak`, `c1600_late`, `c1600_tx_frames`; decode the SDR capture on the PC and listen | encode peak per half well under 20 ms together with the modulator; `c1600_late=0`; intelligible on the PC |
 
-Stop at the first failure and report the values. A failed C1 does not affect `m17link-daily` (no 1600 code in it).
+Stop at the first failure and report the values. If C1 fails, keep 1600 off the radio ("My voice codec" stays 3200)
+and use the host-assisted voice+data mode over KISS, which is unchanged; the decision on the image is made from the
+measured values, not from estimates.
+
+## Standalone apps A1–A4 (Phase 6, after R3)
+
+Receive-only, TX inhibit stays on. Background: [STANDALONE_APPS.md](../architecture/STANDALONE_APPS.md).
+
+| Step | Action | Pass |
+|---|---|---|
+| A1 | Tools > M17 host link: open Messages, Link test, Radio health (and Band scope on experimental) | each screen opens and returns; no reset |
+| A2 | Radio health and `rfoundry_debug.py view --section m17link`: compare with `python -m m17link.health --radio http://<radio IP>` on the PC (HTTP, read-only) | values agree; values the radio lacks show "-" |
+| A3 | Receive a text message sent as M17 1600 voice+data from a second, separately licensed station (or an SDR transmitter through attenuation, under its own approvals) | appears in the inbox with the right sender; unread count and toast |
+| A4 | Band scope (experimental only), VFO, a band the operator may receive | sweeps and stops; refuses during RX, scan and dual watch; never keys |
+
+Sending a message, a receipt or a link-test echo is transmission: each is a **[TX APPROVAL]** step into the dummy
+load, after T4, with the same rules as C6. The link-test responder asks on the radio before it may key.
 **Status of this plan: no step has been run.** No M17Link image has been on the radio yet.
