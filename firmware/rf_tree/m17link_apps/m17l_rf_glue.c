@@ -35,7 +35,7 @@
 #endif
 
 static m17l_apps_t app;
-static bool started;
+static volatile bool started;	// set once by the UI task after init; read by the receiver and audio tasks
 static uint64_t pending_serial, seen_serial;
 
 static uint64_t addr48(const uint8_t *a)

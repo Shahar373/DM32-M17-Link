@@ -330,3 +330,36 @@ def test_waterfall_push_bounded():
     assert w.img.shape == (50, 64) and w.lines == 120 and w.img[0, -1] == 255 and w.img[0, 0] == 0
     w.resize(200, 100)
     w.grab()
+
+
+def test_apps_panels_health_messenger_linktest(tmp_path):
+    from PySide6 import QtWidgets
+    from m17link_studio import apps_panels as AP
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    h = AP.HealthView()
+    h.pick_csv(str(tmp_path / "h.csv"))
+    h.read_sim()
+    assert h.banner.isVisibleTo(h) and h.table.rowCount() > 20
+    vals = {h.table.item(r, 0).text(): h.table.item(r, 1).text() for r in range(h.table.rowCount())}
+    assert vals["Battery (V)"] == "7.65" and vals["Least free task stack (B)"] == "unavailable"
+    h.close_logs()
+    assert "simulation" in (tmp_path / "h.csv").read_text()
+    m = AP.MessengerView()
+    m.dst.setText("N0PEER")
+    m.ack.setChecked(True)
+    m.encode()
+    assert "voice+data slots" in m.out.toPlainText()
+    m.decode()
+    assert "Meet at the repeater" in m.out.toPlainText()
+    m.hex.setText("d1ff")
+    m.decode()
+    assert "not a valid" in m.out.toPlainText()
+    lt = AP.LinkTestView()
+    d = tmp_path / "dump.txt"
+    d.write_text("lt.state=done\nlt.sent=10\nlt.echoes=9\nlt.rtt_avg_ms=-\n")
+    lt.replay(str(d))
+    rows = {lt.table.item(r, 0).text(): lt.table.item(r, 1).text() for r in range(lt.table.rowCount())}
+    assert rows["round_trip_loss"] == "0.1" and rows["rtt_avg_ms"] == "unavailable" and rows["source"] == "replay"
+    lt.export(str(tmp_path / "r.csv"))
+    assert (tmp_path / "r.csv").read_text().startswith("state,")
+    del app

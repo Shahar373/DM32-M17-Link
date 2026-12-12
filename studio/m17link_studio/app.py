@@ -16,6 +16,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from . import __version__
 from . import engine as E
+from . import apps_panels as AP
 from . import panels as P
 from .panels import CpsView  # noqa: F401  (kept importable from app)
 
@@ -195,6 +196,12 @@ class MainWindow(QtWidgets.QMainWindow):
         self.tabs.addTab(self.net, "Networking")
         self.cps = P.CpsView()
         self.tabs.addTab(self.cps, "CPS")
+        self.health = AP.HealthView()
+        self.tabs.addTab(self.health, "Radio health")
+        self.messenger = AP.MessengerView()
+        self.tabs.addTab(self.messenger, "Messenger")
+        self.linktest = AP.LinkTestView()
+        self.tabs.addTab(self.linktest, "Link test")
         self.timeline.itemSelectionChanged.connect(self.inspect)
         self.packet_table.itemSelectionChanged.connect(self.inspect_packet)
         self.events_by_row: list[dict] = []
