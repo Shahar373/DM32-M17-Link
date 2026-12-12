@@ -1,6 +1,8 @@
 # DM32 firmware build profiles
 
-Base: RadioFoundry PR 1593 head `56417e3e` (pskillen `feat/m17`) with `overlays/0001-dm32-lab-rx-only.patch`.
+Base: RadioFoundry PR 1593 head `56417e3e` (pskillen `feat/m17`) with `overlays/0001-dm32-lab-rx-only.patch` and
+`overlays/0002-m17link-kiss-host-data-path.patch`, plus this repository's own sources copied in by
+`firmware/scripts/sync_tree.sh` (`core/m17link/`).
 Toolchain: csky-elf-gcc 14.2.0 from RadioFoundry's `rfoundry-csky-gcc14:20261011b` image (layer sha256
 `1375ddea…c6b0`). Board: `dm32`. Built on 2026-12-12 with `firmware/scripts/build_profiles.sh`.
 
@@ -12,11 +14,23 @@ The DM32 application region is 880 KB of flash (0x0300C000) and 211,456 B of RAM
 | Profile | Make variables (besides `BOARD=dm32`) | Flash | RAM | Stack check | Purpose |
 |---|---|---|---|---|---|
 | **simulation** | – (no image) | – | – | – | Host only: `tnc_sim.py`, RadioFoundry's `tests/host` and the UI simulator. **SIMULATION_VERIFIED** |
-| **baseline** | `CONFIG_M17=n` | 794,696 B (88.19 %) | 188,632 B (89.21 %) | – | PR tree with M17 compiled out (regression reference for FM, DMR, airband and broadcast) |
-| **lab-rx-only** | `CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=n CONFIG_DMR_TRUNK=n CONFIG_M17LINK_RX_ONLY=y` | 797,832 B (88.54 %) | 186,112 B (88.01 %) | every task fits; least free: idle task, 120 B | **First hardware profile.** It cannot key the transmitter: see below |
-| **m17-voice** | `CONFIG_M17=y CONFIG_M17_PACKET=n CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n` | 812,196 B (90.13 %) | 192,064 B (90.83 %) | – | M17 voice (Codec 2 3200 on the radio, c2fx) |
-| **m17-voice-packet** | `… CONFIG_M17_PACKET=y …` (same as m17-voice) | 823,308 B (91.36 %) | 194,136 B (91.81 %) | every task fits (idle task 120 B free) | Voice + SMS packets |
-| **m17-full-exp** | `CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=y` | 864,696 B (95.96 %) | 199,912 B (94.54 %) | every task fits (idle task 120 B free) | Everything, including DMR trunking. 11.5 KB of RAM is left |
+| **baseline** | `CONFIG_M17=n` | 794,712 B (88.19 %) | 188,632 B (89.21 %) | – | PR tree with M17 compiled out (regression reference for FM, DMR, airband and broadcast) |
+| **lab-rx-only** | `CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=n CONFIG_DMR_TRUNK=n CONFIG_M17LINK_RX_ONLY=y` | 797,844 B (88.54 %) | 186,112 B (88.01 %) | every task fits; least free: idle task, 120 B | **First hardware profile.** It cannot key the transmitter: see below |
+| **m17-voice** | `CONFIG_M17=y CONFIG_M17_PACKET=n CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n` | 812,212 B (90.13 %) | 192,064 B (90.83 %) | – | M17 voice (Codec 2 3200 on the radio, c2fx) |
+| **m17-voice-packet** | `… CONFIG_M17_PACKET=y …` (same as m17-voice) | 823,324 B (91.37 %) | 194,136 B (91.81 %) | every task fits (idle task 120 B free) | Voice + SMS packets |
+| **m17-full-exp** | `CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=y` | 864,708 B (95.96 %) | 199,912 B (94.54 %) | every task fits (idle task 120 B free) | Everything, including DMR trunking. Under the 10 % headroom target |
+| **daily** | Daily set (below) `CONFIG_M17LINK_KISS=y` | 589,088 B (65.37 %) | 172,480 B (81.57 %) | every task fits (idle task 120 B free) | **Recommended everyday image.** All networking, FM, DMR Tier II, airband/broadcast RX, M17 voice and packet, M17 KISS host data path |
+| **daily-rx-only** | Daily set `CONFIG_M17LINK_KISS=y CONFIG_M17LINK_RX_ONLY=y` | 581,976 B (64.58 %) | 172,448 B (81.55 %) | every task fits | **First hardware image for the host path:** receives and forwards to the host, cannot key (tx() stub checked, host TX path absent) |
+| **daily-aprs** | Daily set with `CONFIG_APRS=y`, `CONFIG_M17LINK_KISS=y` | 626,020 B (69.47 %) | 178,696 B (84.51 %) | every task fits | Daily plus APRS, KISS over TCP and APRS-IS (see RESOURCE_REPORT.md) |
+| **daily-no-kiss** | Daily set | 582,700 B (64.66 %) | 166,704 B (78.84 %) | every task fits | Reference: the cost of the M17 KISS path |
+
+Daily set: `CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n
+CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n
+CONFIG_LANG_ES=n` (the operator-approved removals). Full analysis, retained-feature check and stacks:
+[RESOURCE_REPORT.md](RESOURCE_REPORT.md).
+
+With overlay 0002 applied but `CONFIG_M17LINK_KISS=n`, every phase-1 image grows by 12–16 B: the build-info string of
+features that are off now names `M17LINK_KISS`. The code is identical. `build_profiles.sh` prints each image's SHA256.
 
 Reference builds without the overlay, from the upstream audit: PR default 794,656 B; RadioFoundry main 606f3fe default
 800,472 B. The baseline differs from the PR default by +40 B, which is the "-dirty" version string.
@@ -34,8 +48,9 @@ are refused by RadioFoundry's core (`radio_am_tx_refused`, `TXDENY_AM/BCAST`) an
 4. `boards/dm32/radio_dm32.c` `tx()` returns false, and `pa_select()` returns without writing the PA select pins.
    `pa_select()` is the only code that drives `PIN_UHF_PA`/`PIN_VHF_PA` high (checked with grep).
 
-`build_profiles.sh` checks the result in the binary itself: the board's `tx` symbol must be 4 bytes long
-(`movi r0, 0; rts`), otherwise the script fails. Measured: `tx` is 4 bytes, `m17_engine_tx_start` is 4 bytes, and
+`build_profiles.sh` checks the result in the binary itself for every RX-only profile: the board's `tx` symbol must be
+4 bytes long (`movi r0, 0; rts`), and `radio_req_m17_packet_send` (the host packet TX path) must be absent, otherwise
+the script fails. Measured: `tx` is 4 bytes, `m17_engine_tx_start` is 4 bytes, and
 `key_tx` and `pa_select` are eliminated as dead code. Compare 590 bytes (`tx`) and 102 bytes (`m17_engine_tx_start`)
 in the same configuration without the overlay.
 

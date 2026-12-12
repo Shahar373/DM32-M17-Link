@@ -27,11 +27,13 @@ vars() {
 	# CPS, debug link); the operator-approved removals off (firmware/profiles.md); M17 KISS host data path on
 	daily)         echo "$DAILY CONFIG_M17LINK_KISS=y" ;;
 	daily-rx-only) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_RX_ONLY=y" ;;
-	daily-no-kiss) echo "$DAILY" ;;                                       # the Daily set alone: the KISS path's cost
+	daily-no-kiss) echo "$DAILY" ;;                                      # the Daily set alone: the KISS path's cost
+	# Daily with APRS kept: keeps KISS over TCP (port 8001) and the APRS-IS gateway, which need the APRS engine
+	daily-aprs)    echo "$(echo "$DAILY" | sed 's/CONFIG_APRS=n/CONFIG_APRS=y/') CONFIG_M17LINK_KISS=y" ;;
 	*) echo "unknown profile $1" >&2; exit 2 ;;
 	esac
 }
-[ $# -gt 0 ] || set -- baseline lab-rx-only m17-voice m17-voice-packet m17-full-exp daily-no-kiss daily daily-rx-only
+[ $# -gt 0 ] || set -- baseline lab-rx-only m17-voice m17-voice-packet m17-full-exp daily-no-kiss daily daily-rx-only daily-aprs
 # DM32-M17-Link's own sources (TNC, port layer, KISS codec, RadioFoundry bindings) into core/m17link
 "$HERE/scripts/sync_tree.sh" "$SRC"
 cd "$SRC"

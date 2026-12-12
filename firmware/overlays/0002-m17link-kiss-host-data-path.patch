@@ -608,3 +608,14 @@ index afb1ea23..0b3ce5e9 100644
 +#endif
  	return 0;
  }
+diff --git a/tools/stack_check_edges.txt b/tools/stack_check_edges.txt
+index 23e6dbfe..c73ac62b 100644
+--- a/tools/stack_check_edges.txt
++++ b/tools/stack_check_edges.txt
+@@ -52,3 +52,6 @@ lib _dtoa_r 0
+ # The SCT modem's PCM stream (sct_dmr.c pcm_start) calls the P25 voice path's block callback, on the board's task
+ # (sct_dmr_pcm_run) or the modem's
+ ptr pcm_cb p25VoiceAudioBlock
++
++# DM32-M17-Link (core/m17link): the TNC writes KISS bytes through its HAL's host_write, inside the PUTB/FLUSH macros
++call out_frame3 core/m17link/m17link_port.c:hal_write
