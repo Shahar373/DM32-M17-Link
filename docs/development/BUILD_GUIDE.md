@@ -106,20 +106,18 @@ RFOUNDRY_THIRD_PARTY=firmware/_work/third_party make -C firmware/_work/pr/tests/
 - `sanitizers`: ASan/UBSan
 - `windows-mingw-cross`
 - `windows-msvc`
-- `firmware`: manual dispatch only; builds the profiles and runs RadioFoundry host tests, never flashes
+- `windows-validation`: unpacks the Windows package on a Windows runner and runs the self-test
+- `firmware`: on every push; builds the RX-only profiles, runs RadioFoundry host tests and the release preflight, never flashes
+- `release`: assembles `M17Link-alpha-0.2` (install_ready false)
 
 ## 5. Hardware gate
 **No step below may be done by automation or by an AI agent.** Each step needs the licensed operator to be present
 and to approve it explicitly, in writing, in the session log. Stop at any unexpected result.
 
-| Step | Pre-conditions | Operator action | Record |
-|---|---|---|---|
-| G0 Backup | Radio on stock DM32.NRF.01.049 | Read and save the stock codeplug and calibration with the vendor CPS. Note the board revision | File hashes |
-| G1 Flash `daily-rx-only` (or `lab-rx-only`) | G0 done; image built by `build_profiles.sh`, `tx` stub check passed; RadioFoundry's flashing procedure read (bootloader: PTT+SK1 at power-on; protected flash regions untouched) | Flash with RadioFoundry's loader. Keep the stock firmware file for recovery | Loader log, image sha256 |
-| G2 RX regression | G1 | Check FM RX, DMR RX (repeater/hotspot), airband RX, broadcast RX. Press PTT on each: it must show "TX inhibited" and the SDR must see no carrier | Checklist, SDR waterfall screenshots |
-| G3 SDR captures | RSP1B, authorized signals only | `adapters/soapy/m17_soapy_rx.py --record` on own or licensed M17 signals | SigMF files (`m17link:synthetic: false`) |
-| H1 Bench TX | Licensed operator; dummy load + attenuator; own licensed frequency; lowest power; TX-capable profile built | Key briefly into the dummy load only | Deviation, occupied bandwidth, ACP, TX stop at watchdog and maximum duration |
-| H2 Host TX via KISS | H1 passed; `daily` image (TNC integrated, overlay 0002) | `KissClient.request_tx_arm()`, confirm on the radio, send one test packet into the dummy load | TNC counters, SDR decode |
+The hardware procedure for the operator's DM-32UV (NRF 049, RF Rev. A) is
+[OPERATOR_VALIDATION.md](../release/OPERATOR_VALIDATION.md) (gates G0, HW0–HW9) with recovery in
+[RECOVERY.md](../hardware/RECOVERY.md). The earlier G0–G2 table here (vendor CPS backup, Baofeng bootloader) was
+written for a stock radio and is withdrawn. TX gates H1/H2 stay later and separate.
 
 The full checklist, artifacts and recovery steps are in [READINESS_KIT.md](../hardware/READINESS_KIT.md).
 Airband and broadcast TX are never tested. Those frequencies are refused in every profile.

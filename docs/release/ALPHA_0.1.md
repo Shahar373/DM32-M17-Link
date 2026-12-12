@@ -1,5 +1,10 @@
 # M17Link Alpha 0.1
 
+> **Superseded by [ALPHA_0.2.md](ALPHA_0.2.md).** Kept as a record. Its install and recovery instructions
+> (`dm32_migrate.py`, the generic `DM32.01.01.049.bin`, the Baofeng bootloader) are **wrong for the operator's
+> radio** (DM32.NRF.01.049, already moved off stock) and must not be used. Use
+> [OPERATOR_VALIDATION.md](OPERATOR_VALIDATION.md) and [RECOVERY.md](../hardware/RECOVERY.md).
+
 **Purpose:** operator-assisted hardware validation on one DM-32UV, following
 [OPERATOR_VALIDATION.md](OPERATOR_VALIDATION.md). **Status: NOT install-ready** (reasons below). Every result in this
 package comes from builds, host tests and simulation; none comes from a radio.

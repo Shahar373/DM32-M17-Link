@@ -93,6 +93,26 @@ def test_iq_tuned_off_centre(tmp_path):
     assert of(ev, "packet")[0]["sms"] == "tuned"
 
 
+@pytest.mark.parametrize("rate,tune", [(2016000, 0), (2400000, 150000), (6000000, -400000)])
+def test_sdr_rates_reject_strong_adjacent_channel(tmp_path, rate, tune):
+    """RSP1B/PLUTO-style rates with a signal 25 kHz away, 40 dB stronger. The two-stage decimator must keep it out
+    (the earlier single stage, capped at 511 taps, lost the packet at 6 MS/s with the neighbour only 20 dB up)."""
+    np = pytest.importorskip("numpy")
+    want, other = tmp_path / "w.cf32", tmp_path / "o.cf32"
+    run("gen", "--mode", "packet", "--text", "wanted", "--format", "cf32", "--rate", rate, "--offset", tune,
+        "--cnr", "30", "--seed", "1", "--out", want)
+    run("gen", "--mode", "packet", "--text", "NEIGHBOUR", "--format", "cf32", "--rate", rate,
+        "--offset", tune + 25000, "--cnr", "300", "--seed", "2", "--out", other)
+    a, b = np.fromfile(want, np.complex64), np.fromfile(other, np.complex64)
+    n = min(len(a), len(b))
+    mix = tmp_path / "m.cf32"
+    (a[:n] + 100.0 * b[:n]).astype(np.complex64).tofile(mix)
+    ev, _ = decode(mix, "--rate", rate, "--tune", tune)
+    assert [e["sms"] for e in of(ev, "packet")] == ["wanted"]
+    ev, _ = decode(want, "--rate", rate, "--tune", tune)
+    assert [e["sms"] for e in of(ev, "packet")] == ["wanted"]
+
+
 def test_deviation_scale_and_clipping(tmp_path):
     # 20 % over-deviation then hard clipping of the baseband at +-2600 Hz
     out = tmp_path / "c.f32"

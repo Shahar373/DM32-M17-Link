@@ -57,21 +57,21 @@ Limits: 901,120 B flash (app area), 211,456 B RAM. The `daily*` profiles keep th
 HTTP, web control, SNMP, TFTP, TFTP ID DB, mDNS, rig control, DMR IP gateway), CPS and the debug link
 ([REGRESSION.md](../development/REGRESSION.md)).
 
-## 3. Backup and recovery checklist
+## 3. Backup and recovery (this radio: already done)
 
-Do all of it before the first flash, and keep the files off the radio, with their SHA-256.
+> **Corrected in Alpha 0.2.** The Alpha 0.1 text here (`dm32_migrate.py`, the generic `DM32.01.01.049.bin`, the
+> Baofeng bootloader with PTT + SK1) does not apply to the operator's radio and must not be used. The radio is a
+> DM-32UV with **DM32.NRF.01.049**, RF Revision A, already moved off stock during DM32-Trunking.
 
-| # | Item | How | Done |
+| # | Item | State | M17Link does |
 |---|---|---|---|
-| B1 | Identify the radio | Model, serial, board revision (inside the battery compartment / boot screen), stock firmware version (expected DM32.NRF.01.049) | ☐ |
-| B2 | Stock codeplug | `dm32_migrate.py backup` (reads with `dmrconf --radio dm32uv`; read-only) or the vendor CPS read | ☐ |
-| B3 | Stock firmware file | The vendor's `BFUV32-V2` file for this radio and its SHA-256. It is both the recovery image and the codec source (section 5) | ☐ |
-| B4 | Data flash incl. calibration | `dm32_migrate.py backup` saves pages 0x000000–0x0C9000, which hold the factory calibration page. Check that the calibration page is in the file. Never write this region by hand | ☐ |
-| B5 | Recovery path known | **[GATE]** `dm32_migrate.py flash --image <stock file> --stock-image` writes the stock file back through the Baofeng bootloader (PTT + SK1 at power-on). Practise the bootloader entry once without flashing | ☐ |
-| B6 | Last-resort path | ROM serial boot recovery (RadioFoundry `hardware-dm32.md` 13.3). **Unverified upstream**; do not rely on it | ☐ |
-| B7 | Dry run | `dm32_migrate.py all --image … --dry-run` prints every step without touching the radio | ☐ |
+| B1 | Identify the radio | Recorded in [dm32_identity.json](dm32_identity.json): NRF 049, RF Rev. A, program flash `C8 40 14`, data flash `85 20 18` (Puya), CH340 on COM4, stub v7. **Which firmware is installed now is not confirmed** | HW0, read only |
+| B2 | Program flash (1 MB) and data flash (16 MB), two identical reads | Done, in `C:\dm32\backup` with `SHA256SUMS.txt` | Verify offline: `m17link_preflight.py` |
+| B3 | Stock file | `DM32_NRF_049_20251017.bin`, SHA-256 `aff6b4dc…52dd`; source of the DMR codec slot and of recovery | Hash checked offline by the preflight |
+| B4 | Calibration | One factory page at **0x0B3000**, extracted as `cal_page.bin`. Never written by any M17Link step | Preflight checks it is the only one and equals the extract |
+| B5 | Recovery | Boot-ROM route on COM4 with `--slow-cable`, validated on this radio by DM32-Trunking | [RECOVERY.md](RECOVERY.md) |
 
-`dm32_migrate.py` refuses writes below 0x700000, so the calibration area is protected by the tool as well.
+Backups and the stock file are private: they are never copied into this repository, a release or a CI log.
 
 ## 4. Read-only diagnostics
 
@@ -91,12 +91,11 @@ The host link shares the programming cable's serial line (UART0) with PPP and CP
 
 ## 5. Install (operator only)
 
-1. First run it with `--dry-run` (touches nothing).
-2. **[GATE]** Flash through the Baofeng bootloader (about 2.5 min), merging the codec slot from the operator's own
-   stock file: `dm32_migrate.py flash --image images/daily-rx-only-novoice/rfoundry_dm32.bin --codec-from DM32.01.01.049.bin`.
-   The bootloader erases the codec slot on every install, so every install re-merges it. Record the loader log and the
-   image SHA-256.
-3. Power on. `rfoundry_debug.py version` must match section 2.
+Follow [OPERATOR_VALIDATION.md](../release/OPERATOR_VALIDATION.md) HW0–HW3. In short: offline preflight GO, HW0
+read-only identification, then **[APPROVAL]** HW2: merge the codec slot from the operator's own NRF 049 file with
+RadioFoundry's `hrc7000_codec.py --board dm32`, check the merged file with `m17link_preflight.py --merged`, write it
+over the boot-ROM route (`dm32-stubtool.py … --slow-cable --write-app`), read it back and check with `--readback`.
+The Baofeng bootloader route is not used: it erases the codec slot and gives no read-back.
 
 Host-side tools: [WINDOWS.md](../install/WINDOWS.md) (Windows x64 package), [ONAIR.md](../install/ONAIR.md) (OnAir
 plugin, not yet verified in OnAir).

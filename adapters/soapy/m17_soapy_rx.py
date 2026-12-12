@@ -25,7 +25,8 @@ import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "host" / "sdk" / "python"))
 
-MAX_RATE = 2_400_000      # keep within what the IQ front end's integer decimator handles comfortably
+MIN_RATE = 48_000
+MAX_RATE = 10_000_000     # RSP1B's highest rate; the core decimates in two stages above 384 kS/s
 
 
 def open_rx(driver_args: str, rate: float, centre: float, gain: float | None, antenna: str | None):
@@ -68,8 +69,9 @@ def main(argv=None):
     ap.add_argument("--record", help="also write SigMF (path without extension)")
     ap.add_argument("--invert", action="store_true")
     a = ap.parse_args(argv)
-    if not (0 < a.rate <= MAX_RATE):
-        raise SystemExit(f"--rate must be in (0, {MAX_RATE}]")
+    if not (MIN_RATE <= a.rate <= MAX_RATE):
+        raise SystemExit(f"--rate {a.rate:.0f} is outside {MIN_RATE}..{MAX_RATE} S/s. For the RSP1B use 2000000 "
+                         "(or 2048000/6000000); for the PLUTO 1920000 or 2400000")
     from m17link import core
     centre = a.freq - a.offset
     started = datetime.datetime.now(datetime.timezone.utc).isoformat()

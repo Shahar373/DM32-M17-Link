@@ -48,7 +48,7 @@ Sources:
 | RX-only bands | 108–136 MHz airband AM and 65–108 MHz broadcast FM (RDA5807M) |
 | Mic route | GPIO 0x2E must be 0 for digital TX (*upstream*: with it at 1, the M17 eye fell from 0.61 to 0.07) |
 
-**Bootloader:** hold PTT + SK1 at power-on (green LED).
+**Baofeng bootloader** (*not used by M17Link on the operator's radio*, see [RECOVERY.md](RECOVERY.md)): hold PTT + SK1 at power-on (green LED).
 - 1 KB blocks, CRC16-XMODEM, ID `BFUV32-V2`.
 - The loader erases the whole app area, codec slot included, so every install re-merges the codec.
 - About 2.5 min per install (*upstream*).

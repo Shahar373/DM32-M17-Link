@@ -119,14 +119,19 @@ one thread.
 | Baseband 48 kHz | 0.25 s | 243× real time | 0.4 % | 14 MB |
 | IQ 48 kS/s | 0.41 s | 148× | 0.7 % | 14 MB |
 | IQ 240 kS/s | 0.88 s | 68× | 1.5 % | 14 MB |
-| IQ 1.92 MS/s | 3.2 s | 19× | 5.3 % | 14 MB |
+| IQ 1.92 MS/s (single stage, Phase 3) | 3.2 s | 19× | 5.3 % | 14 MB |
+
+Phase 4 two-stage decimator, wall time including file reading, 15.1 s BERT stream, same machine: 1.92 MS/s 0.57–0.64 s (about 25× real time); 6 MS/s 1.5–2.0 s (about 8–10×). BERT errors 0 in both.
 
 **Processing latency:** one 40 ms frame plus filter delay. Events are emitted when a frame's last symbol arrives.
 
 On a Raspberry Pi 5 these numbers will be lower. **Not measured.**
 
 ## Known limitations
-- Rates of 2 MS/s and above use a single-stage decimator. A two-stage one is planned.
+- Above 384 kS/s the front end decimates in two stages (wide anti-alias FIR to 192–384 kS/s, then the 8 kHz channel
+  filter). Before Phase 4 a single stage capped at 511 taps let a neighbour 25 kHz away and 20 dB stronger block
+  decoding at 6 MS/s; now 2.016, 2.4 and 6 MS/s decode next to a neighbour 40 dB stronger (`test_sdr_rates_reject_strong_adjacent_channel`,
+  synthetic). Rates up to 100 MS/s are accepted. Not yet run on RSP1B or PLUTO captures (gate HW8).
 - No AFC beyond the offset estimate. Offsets of ±3 kHz are tested.
 - Tested against 20 % over-deviation followed by hard clipping at ±2600 Hz (all frames trusted). Under-deviation is
   not swept yet.

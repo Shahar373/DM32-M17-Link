@@ -1,0 +1,111 @@
+diff --git a/core/debuglink/debuglink_chipreg.c b/core/debuglink/debuglink_chipreg.c
+index f4fdecb9..f0746648 100644
+--- a/core/debuglink/debuglink_chipreg.c
++++ b/core/debuglink/debuglink_chipreg.c
+@@ -125,11 +125,35 @@ static size_t mem(const uint8_t *req, uint16_t len, uint8_t *out, size_t cap)
+ }
+ #endif
+ 
++#if CONFIG_M17LINK_RX_ONLY
++// Every request that would write: a SoC register write, a memory write, set or clear, a pin change, an RF chip write
++static bool rx_only_write(const uint8_t *req, uint16_t len)
++{
++	if (req[0] == DL_CHIP_SOC) {
++		return len == 9u;
++	}
++	if (req[0] == DL_CHIP_MEM) {
++		uint8_t op = len >= 2u ? req[1] : 0xFFu;
++		return op == DL_MEM_OP_WRITE || op == DL_MEM_OP_SET || op == DL_MEM_OP_CLEAR ||
++		       (op == DL_MEM_OP_PIN && len >= 4u && req[3] != DL_MEM_PIN_READ);
++	}
++	return len == 7u || (len >= 5u && (req[3] & DL_CHIP_REG_WRITE) != 0u);
++}
++#endif
++
+ size_t debuglink_cmd_chip_reg(const uint8_t *req, uint16_t len, uint8_t *out, size_t cap)
+ {
+ 	if (cap < 5u) {
+ 		return answer(out, DL_ST_BAD_ARG, 0);
+ 	}
++#if CONFIG_M17LINK_RX_ONLY
++	// DM32-M17-Link RX-only build: the host may read registers, memory and pins but never write them. A SoC register
++	// or pin write could raise a PA select (GPIO B) and an FD6818 write could start its transmitter, both past the
++	// board's tx() stub. Ported from DM32-Trunking patch 0001 (RFOUNDRY_LAB_NO_RF), which refused the same writes
++	if (len >= 1u && rx_only_write(req, len)) {
++		return answer(out, DL_ST_REFUSED, 0);
++	}
++#endif
+ 	if (len >= 1u && req[0] == DL_CHIP_SOC) {
+ 		return soc_reg(req, len, out);
+ 	}
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 24a7fd77..9835e3e2 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1642,6 +1642,17 @@ run-debuglinkChipReg: debuglinkChipRegTest
+ 	./debuglinkChipRegTest
+ .PHONY: run-debuglinkChipReg
+ 
++# DM32-M17-Link: the RX-only build refuses every host register, memory and pin write (overlay 0003)
++TESTS   += debuglinkChipRegRxOnlyTest
++debuglinkChipRegRxOnlyTest: $(CHIPREG) $(ROOT)/hal/board.h $(ROOT)/hal/hal_system.h $(CORE)/debuglink/debuglink.h \
++		$(CORE)/debuglink/debuglink_proto.h
++	$(CC) $(CFLAGS) -Iwatchdog_stub -I$(ROOT)/hal -Wshadow -DCONFIG_DEBUG_MEM=1 -DCONFIG_M17LINK_RX_ONLY=1 -o $@ $(CHIPREG)
++
++run: run-debuglinkChipRegRxOnly
++run-debuglinkChipRegRxOnly: debuglinkChipRegRxOnlyTest
++	./debuglinkChipRegRxOnlyTest
++.PHONY: run-debuglinkChipRegRxOnly
++
+ # DL_CMD_DMR_DATA's IP operations (core/debuglink/debuglink_dmr_data.c): the settings' gateway ID and IP_SEND's parsing
+ DLDATA  := debuglinkDmrDataTest.c $(CORE)/debuglink/debuglink_dmr_data.c $(CORE)/codeplug/codeplug_keys.c $(CORE)/debuglink/dl_fmt.c $(DATA)
+ TESTS   += debuglinkDmrDataTest
+diff --git a/tests/host/debuglinkChipRegTest.c b/tests/host/debuglinkChipRegTest.c
+index 1c6a1c32..af568b7d 100644
+--- a/tests/host/debuglinkChipRegTest.c
++++ b/tests/host/debuglinkChipRegTest.c
+@@ -332,8 +332,44 @@ static void test_write_bytes(void)
+ 	CHECK(cmd(req, 6) == 1 && out[0] == DL_ST_UNAVAILABLE);
+ }
+ 
++#if CONFIG_M17LINK_RX_ONLY
++// DM32-M17-Link RX-only build: every write form refused before any hook runs; every read form still answers
++static void test_rx_only(void)
++{
++	reset();
++	uint8_t chip_wr[7] = { 0, 0, 0x05, 0x34, 0x12, 0, 0 }, chip_rd[3] = { 0, 0, 0x05 };
++	CHECK(cmd(chip_wr, 7) == 1 && out[0] == DL_ST_REFUSED && chip0[0][5] == 0 && logs == 0);
++	CHECK(cmd(chip_rd, 3) == 5 && out[0] == DL_ST_OK);
++	uint8_t soc_wr[9] = { DL_CHIP_SOC, 0x08, 0x00, 0x00, 0x17, 0x40, 0x00, 0x00, 0x00 };
++	uint8_t soc_rd[5] = { DL_CHIP_SOC, 0x08, 0x00, 0x00, 0x17 };
++	CHECK(cmd(soc_wr, 9) == 1 && out[0] == DL_ST_REFUSED && soc_calls == 0);
++	CHECK(cmd(soc_rd, 5) == 5 && out[0] == DL_ST_OK);
++	uint8_t mem_wr[11] = { DL_CHIP_MEM, DL_MEM_OP_WRITE, 4, 0x00, 0x00, 0x00, 0x20, 0x01, 0x00, 0x00, 0x00 };
++	for (uint8_t op = DL_MEM_OP_WRITE; op <= DL_MEM_OP_CLEAR; op++) {
++		if (op == DL_MEM_OP_WRITE || op == DL_MEM_OP_SET || op == DL_MEM_OP_CLEAR) {
++			mem_wr[1] = op;
++			CHECK(cmd(mem_wr, 11) == 1 && out[0] == DL_ST_REFUSED && mem_calls == 0);
++		}
++	}
++	uint8_t pin[4] = { DL_CHIP_MEM, DL_MEM_OP_PIN, 7, DL_MEM_PIN_HIGH };
++	CHECK(cmd(pin, 4) == 1 && out[0] == DL_ST_REFUSED && mem_calls == 0);
++	pin[3] = DL_MEM_PIN_LOW;
++	CHECK(cmd(pin, 4) == 1 && out[0] == DL_ST_REFUSED && mem_calls == 0);
++	pin[3] = DL_MEM_PIN_READ;
++	CHECK(cmd(pin, 4) == 2 && out[0] == DL_ST_OK && mem_calls == 1);
++	uint8_t bytes_wr[6] = { 0, 0, 0x10, DL_CHIP_REG_WRITE | 2u, 0xAA, 0x55 };
++	CHECK(cmd(bytes_wr, 6) == 1 && out[0] == DL_ST_REFUSED);
++	CHECK(logs == 0);
++}
++#endif
++
+ int main(void)
+ {
++#if CONFIG_M17LINK_RX_ONLY
++	test_rx_only();
++	printf("debuglinkChipRegTest (RX-only): %d checks, %d failures\n", checks, failures);
++	return failures != 0;
++#endif
+ 	test_bytes();
+ 	test_write_bytes();
+ 	test_chip();

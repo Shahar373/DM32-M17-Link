@@ -1,0 +1,28 @@
+{
+ "_comment": "Recorded identity of the operator's DM-32UV. Sources: the Phase 4 brief and DM32-Trunking hardware/DEVICE_PROFILE.md and research/18 at 1d2c4734. Facts only; no backup bytes.",
+ "model": "DM-32UV",
+ "original_firmware": "DM32.NRF.01.049",
+ "rf_section_revision": "A",
+ "rf_section_source": "RadioFoundry diagnostics ('rf A'), DM32-Trunking research/18",
+ "program_flash_jedec": "C8 40 14",
+ "data_flash_jedec": "85 20 18",
+ "data_flash_vendor": "Puya",
+ "cable": "CH340 USB-serial",
+ "last_known_port": "COM4",
+ "boot_rom_stub_protocol": 7,
+ "stock_file": "DM32_NRF_049_20251017.bin",
+ "stock_sha256": "aff6b4dc09dcce45847173defba26e94157cc628af86826e21e5af227bdc52dd",
+ "stock_size": 873964,
+ "calibration_page": "0x0B3000",
+ "backups": {
+  "location": "C:\\dm32\\backup (private, never in this repository)",
+  "program_flash_bytes": 1048576,
+  "data_flash_bytes": 16777216,
+  "reads": 2,
+  "reads_identical": true,
+  "files": ["read1/progmem.bin", "read1/q128.bin", "read2/progmem.bin", "read2/q128.bin", "cal_page.bin", "SHA256SUMS.txt"]
+ },
+ "historical_firmware": "RadioFoundry RX-only images from DM32-Trunking (FM RX and DMR RX worked); not M17Link",
+ "installed_firmware_confirmed": false,
+ "installed_firmware_note": "Unknown until the operator confirms it (read-only 'rfoundry_debug.py version'). Do not assume the earlier image is still installed."
+}

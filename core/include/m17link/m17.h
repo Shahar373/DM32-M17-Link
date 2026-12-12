@@ -24,7 +24,7 @@
 extern "C" {
 #endif
 
-#define M17LINK_VERSION_STRING "0.1.0"
+#define M17LINK_VERSION_STRING "0.2.0"
 #define M17LINK_SPEC_VERSION   "2.2.0"
 
 /* ---- physical constants ---------------------------------------------- */

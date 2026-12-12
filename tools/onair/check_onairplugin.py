@@ -16,7 +16,7 @@ only; no OnAir code is used here):
 On top, M17Link's own expectations: the Windows DLL exports only onair_plugin_entry (checked when objdump exists),
 libcodec2.dll travels with its LGPL licence, and the installed copy matches the package byte for byte.
 
-    python check_onairplugin.py m17link-m17-0.1.0.onairplugin [--platform windows] [--installed DIR | --find-installed]
+    python check_onairplugin.py m17link-m17-0.2.0.onairplugin [--platform windows] [--installed DIR | --find-installed]
 
 Exit 0: PASS. Exit 1: FAIL (each problem printed). This never starts OnAir and never touches a radio or an SDR.
 """

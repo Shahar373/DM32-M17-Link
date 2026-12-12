@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The DM32-M17-Link Authors
- * Complex IQ front end: tune -> channel low-pass + integer decimation ->
+ * Complex IQ front end: tune -> channel low-pass + integer decimation (two stages above 384 kS/s) ->
  * FM quadrature discriminator -> fractional resampling to 48 kHz -> m17_rx. */
 #ifndef M17LINK_IQ_H
 #define M17LINK_IQ_H

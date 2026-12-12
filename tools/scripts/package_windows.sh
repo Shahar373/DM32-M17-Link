@@ -78,7 +78,7 @@ if ls "$REC"/*.sigmf-meta > /dev/null 2>&1; then
 else
 	echo "warning: no synthetic recordings in $REC: the package has none" >&2
 fi
-cp "$ROOT/docs/release/WINDOWS_VALIDATION.md" "$P/docs/" 2>/dev/null || true
+cp "$ROOT/docs/release/WINDOWS_VALIDATION.md" "$P/docs/"
 find "$P" -name __pycache__ -prune -exec rm -rf {} +
 if [ -f "$C2/libcodec2.dll" ]; then
 	for d in "$P/bin" "$P/sdk/python/m17link" "$P/sdk/c/lib"; do cp "$C2/libcodec2.dll" "$d/"; done

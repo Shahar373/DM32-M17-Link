@@ -1,7 +1,7 @@
 {
   "id": "m17link-m17",
   "name": "M17Link M17 decoder",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "DM32-M17-Link authors",
   "license": "MIT",
   "homepage": "https://github.com/Shahar373/DM32-M17-Link",

@@ -1,10 +1,10 @@
 # Pinned firmware upstreams (read by firmware/scripts/*.sh). Verified 2026-12-12.
 RF_URL=https://github.com/RadioFoundry/RadioFoundry
-RF_MAIN_SHA=606f3fe3            # main: "DM-32UV: DMR AF level in the FD6818 table (#1763)", MIT, no M17
+RF_MAIN_SHA=606f3fe3a963dd30a3a56be5a435a959af53a0da            # main: "DM-32UV: DMR AF level in the FD6818 table (#1763)", MIT, no M17
 RF_PR=1593
 RF_PR_URL=https://github.com/pskillen/RadioFoundry
 RF_PR_BRANCH=feat/m17
-RF_PR_SHA=56417e3e              # PR 1593 head: M17 voice/packet/BERT, off by default
+RF_PR_SHA=56417e3ea1660122d5911e94bd4f761efbc46b74              # PR 1593 head: M17 voice/packet/BERT, off by default
 RF_PR_MERGE_BASE=3326a29b4842360a0bcd12a3f8d79817bcd5b1bb
 CSKY_IMAGE=ghcr.io/radiofoundry/rfoundry-csky-gcc14:20261011b
 CSKY_LAYER_SHA256=1375ddea5d102e07053d7b1989e717e1ad5a6c8889742e5be470f82db4f2c6b0

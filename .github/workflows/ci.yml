@@ -4,11 +4,6 @@ on:
   push:
   pull_request:
   workflow_dispatch:
-    inputs:
-      firmware:
-        description: "Also build the DM32 firmware profiles (downloads the C-SKY toolchain; never flashes)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -39,7 +34,7 @@ jobs:
       - name: Integration tests (synthetic signals, simulated TNC, offscreen Qt)
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m pytest -q tests/integration tests/sdk
+        run: python -m pytest -q tests/integration tests/sdk tests/tools
       - name: M17 conformance suite (m17-conformance, pinned submodule)
         run: tests/conformance/run.sh build/conformance.json
       - name: KISS self-test against the simulated TNC
@@ -75,6 +70,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -q && sudo apt-get install -y -q gcc-mingw-w64-x86-64
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy
       - name: Cross-build for Windows x64
         run: |
           cat > mingw.cmake <<'TC'
@@ -82,10 +81,16 @@ jobs:
           set(CMAKE_C_COMPILER x86_64-w64-mingw32-gcc)
           TC
           cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=mingw.cmake && cmake --build build-win -j
-      - name: Linux build (for the plugin package's .so)
+      - name: Linux build (for the plugin package's .so and the synthetic recordings)
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
-      - name: Windows x64 package (zip + SHA-256; the OnAir package carries the DLL and the .so)
+      - name: Codec 2 for Windows (LGPL-2.1, DLL and complete source)
+        run: tools/scripts/build_codec2_windows.sh
+      - name: Codec 2 for Linux (to check the recordings)
+        run: tools/scripts/build_codec2.sh
+      - name: Windows x64 package (zip + SHA-256; the OnAir package carries the DLLs and the .so)
         run: WIN_BUILD=$PWD/build-win tools/scripts/package_windows.sh
+      - name: OnAir package against the OnAir 4.3.0 install rules
+        run: python tools/onair/check_onairplugin.py build/packages/*.onairplugin
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
@@ -93,6 +98,42 @@ jobs:
             build/packages/M17Link-*-windows-x64.zip
             build/packages/M17Link-*-windows-x64.zip.sha256
             build/packages/*.onairplugin
+
+  windows-validation:
+    # The Windows package on a real Windows machine: unzip, then the same self-test the operator runs.
+    needs: windows-mingw-cross
+    runs-on: windows-2022
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+          path: dl
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install numpy PySide6
+      - name: Unzip and run the host self-test (synthetic signals only)
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $zip = Get-ChildItem dl -Filter "M17Link-*-windows-x64.zip" | Select-Object -First 1
+          $want = (Get-Content "$($zip.FullName).sha256").Split(" ")[0]
+          $got = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
+          if ($want -ne $got) { throw "zip SHA-256 $got does not match $want" }
+          Expand-Archive $zip.FullName -DestinationPath pkg
+          $root = (Get-ChildItem pkg -Directory | Select-Object -First 1).FullName
+          $env:PYTHONPATH = "$root\sdk\python;$root\studio"
+          python "$root\tools\selftest\m17link_selftest.py" --json selftest_report.json
+          if ($LASTEXITCODE -ne 0) { throw "self-test failed" }
+          $plugin = (Get-ChildItem dl -Filter *.onairplugin | Select-Object -First 1).FullName
+          python "$root\tools\onair\check_onairplugin.py" $plugin
+          if ($LASTEXITCODE -ne 0) { throw "OnAir package check failed" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-selftest
+          path: selftest_report.json
 
   windows-msvc:
     runs-on: windows-2022
@@ -114,20 +155,67 @@ jobs:
           if ($out -notmatch "packets ok=1") { throw "packet not decoded" }
 
   firmware:
-    if: github.event_name == 'workflow_dispatch' && inputs.firmware
+    # Builds the RX-only images from the pinned RadioFoundry tree. Never flashes anything.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Fetch pinned RadioFoundry + PR 1593 and the toolchain
         run: firmware/scripts/fetch_radiofoundry.sh && firmware/scripts/fetch_toolchain.sh
-      - name: Build the profiles (images only; nothing is flashed)
-        run: firmware/scripts/build_profiles.sh
+      - name: Build the RX-only profiles (images only; nothing is flashed)
+        run: set -o pipefail; firmware/scripts/build_profiles.sh daily-rx-only-novoice daily-rx-only | tee build-checks.txt
       - name: RadioFoundry host tests with the overlay
         run: make -C firmware/_work/pr/tests/host -j"$(nproc)"
-      - name: Voice quality regression (firmware c2fx against the reference Codec 2; synthetic air path)
+      - name: Offline preflight on the released image (RX-only proofs from the image, flags and map)
         run: |
-          pip install numpy
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
-          tools/scripts/build_codec2.sh
-          make -C tools/voice_quality C2FX="$PWD/firmware/_work/pr/third_party/c2fx"
-          python tools/voice_quality/voice_quality.py --quick --out build/voice_quality_quick.md
+          python tools/preflight/m17link_preflight.py --firmware firmware/_work/pr/build/m17link-daily-rx-only-novoice --release-only --json fw_preflight.json | tee fw_preflight.txt
+          python tools/preflight/check_fw_report.py fw_preflight.json
+      - name: "Collect the released image: daily-rx-only-novoice only (no c2fx, no stock codec bytes)"
+        run: |
+          d=fw-out/daily-rx-only-novoice; mkdir -p $d
+          b=firmware/_work/pr/build/m17link-daily-rx-only-novoice
+          cp $b/rfoundry_dm32.bin $b/rfoundry_dm32.map $b/flags $b/version $d/
+          cp build-checks.txt fw_preflight.txt $d/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-daily-rx-only-novoice
+          path: fw-out/daily-rx-only-novoice
+
+  release:
+    # Alpha 0.2 hardware-validation candidate: collects the tested artifacts; install_ready stays false.
+    needs: [linux, windows-validation, firmware]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+          path: in/win
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware-daily-rx-only-novoice
+          path: in/fw
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-selftest
+          path: in/evidence
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-results
+          path: in/linux
+      - name: Assemble and check the release
+        run: |
+          cp in/linux/conformance.json in/fw/fw_preflight.txt in/fw/build-checks.txt in/evidence/
+          WIN_DIR=in/win FW_DIR=in/fw EVIDENCE_DIR=in/evidence tools/scripts/package_release.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: M17Link-alpha-0.2
+          path: |
+            build/M17Link-alpha-0.2.zip
+            build/M17Link-alpha-0.2.zip.sha256
+            build/release_preflight.json

@@ -19,17 +19,19 @@ CONFIG_LANG_ES=n"
 vars() {
 	case "$1" in
 	baseline)      echo "CONFIG_M17=n" ;;                                    # PR tree, M17 compiled out
-	lab-rx-only)   echo "CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=n CONFIG_DMR_TRUNK=n CONFIG_M17LINK_RX_ONLY=y" ;;
+	lab-rx-only)   echo "CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=n CONFIG_DMR_TRUNK=n CONFIG_M17LINK_RX_ONLY=y CONFIG_STUB_ENTRY=n" ;;
 	m17-voice)     echo "CONFIG_M17=y CONFIG_M17_PACKET=n CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n" ;;
 	m17-voice-packet) echo "CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n" ;;
 	m17-full-exp)  echo "CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=y" ;;
 	# Daily: every network service kept (DMR IP gateway, PPP, TCP/IP, HTTP, web control, SNMP, TFTP, mDNS, rig control,
 	# CPS, debug link); the operator-approved removals off (firmware/profiles.md); M17 KISS host data path on
 	daily)         echo "$DAILY CONFIG_M17LINK_KISS=y" ;;
-	daily-rx-only) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_RX_ONLY=y" ;;
+	daily-rx-only) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_RX_ONLY=y CONFIG_STUB_ENTRY=n" ;;
+	# RX-only profiles also drop the debug link's jump to a RAM stub (CONFIG_STUB_ENTRY): host code loaded there could
+	# drive any pin. Installs use the boot ROM route, which does not need it (DM32-Trunking research/16, 09)
 	# Daily RX-only without on-radio M17 voice: no c2fx (whose Codec 2 tables' MIT grant is unanswered) is linked.
 	# The radio still receives M17 streams and packets and forwards them to the host, which decodes voice itself
-	daily-rx-only-novoice) echo "$(echo "$DAILY" | sed 's/CONFIG_M17_VOICE=y/CONFIG_M17_VOICE=n/; s/CONFIG_M17_STATIC_CODEC=y/CONFIG_M17_STATIC_CODEC=n/') CONFIG_M17LINK_KISS=y CONFIG_M17LINK_RX_ONLY=y" ;;
+	daily-rx-only-novoice) echo "$(echo "$DAILY" | sed 's/CONFIG_M17_VOICE=y/CONFIG_M17_VOICE=n/; s/CONFIG_M17_STATIC_CODEC=y/CONFIG_M17_STATIC_CODEC=n/') CONFIG_M17LINK_KISS=y CONFIG_M17LINK_RX_ONLY=y CONFIG_STUB_ENTRY=n" ;;
 	daily-no-kiss) echo "$DAILY" ;;                                      # the Daily set alone: the KISS path's cost
 	# Daily with APRS kept: keeps KISS over TCP (port 8001) and the APRS-IS gateway, which need the APRS engine
 	daily-aprs)    echo "$(echo "$DAILY" | sed 's/CONFIG_APRS=n/CONFIG_APRS=y/') CONFIG_M17LINK_KISS=y" ;;
@@ -58,14 +60,19 @@ for p in "$@"; do
 	v=$(vars "$p")
 	elf="build/m17link-$p/rfoundry_dm32.elf"
 	echo "=== $p: make BOARD=dm32 $v"
+	# a failed make must not leave the previous image to be checked and shipped
+	rm -f "$elf" "build/m17link-$p/rfoundry_dm32.bin" "build/m17link-$p/rfoundry_dm32.map"
 	# shellcheck disable=SC2086
-	make -s BOARD=dm32 BUILD="build/m17link-$p" CSKY_GCC_DIR="$TC" $v -j"$(nproc)" 2>&1 | grep -E "FLASH:|RAM:|^image |error|warning" || true
+	make -s BOARD=dm32 BUILD="build/m17link-$p" CSKY_GCC_DIR="$TC" $v -j"$(nproc)" 2>&1 | grep -E "FLASH:|RAM:|^image |error|warning|\*\*\*" || true
 	[ -f "$elf" ] || { echo "$p: no image" >&2; exit 1; }
 	case "$v" in *CONFIG_M17LINK_RX_ONLY=y*)
 		# prove the RX-only build cannot key: the board's tx() must be 'return false' (2 instructions)
 		sz=$("${TC}csky-elf-nm" -S "$elf" | awk '$3 == "t" && $4 == "tx" { print $2 }')
 		if [ "$sz" = "00000004" ]; then echo "$p: board tx() is a 4-byte stub (movi r0,0; rts): OK"
 		else echo "$p: board tx() is not the stub (size '$sz'): DO NOT USE THIS IMAGE" >&2; exit 1; fi
+		if "${TC}csky-elf-nm" "$elf" | grep -q " stub_entry_request$"; then
+			echo "$p: RAM-stub entry linked into an RX-only image: DO NOT USE THIS IMAGE" >&2; exit 1; fi
+		echo "$p: no RAM-stub entry (debug-link jump to RAM code) in the image: OK"
 		if "${TC}csky-elf-nm" "$elf" | grep -q " radio_req_m17_packet_send$"; then
 			echo "$p: host packet TX path present in an RX-only image: DO NOT USE THIS IMAGE" >&2; exit 1; fi ;;
 	esac
