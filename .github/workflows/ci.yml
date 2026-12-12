@@ -195,7 +195,8 @@ jobs:
           path: fw-out/daily-rx-only-novoice
 
   codec2-research:
-    # Phase 5A research (research/codec2): host unit tests of the 1600 prototype and CK803S size/stack builds.
+    # Codec 2 research (research/codec2, Phases 5A and 5B): host unit tests of c2x1600, the encoder pitch gate, the ARM
+    # instruction profile and CK803S size/stack builds.
     # Not a release input: the release job does not depend on it and nothing from it is packaged.
     runs-on: ubuntu-24.04
     steps:
@@ -206,13 +207,22 @@ jobs:
         run: |
           research/codec2/_work/host/test_c2x1600 research/codec2/_work/codec2
           research/codec2/_work/host/test_c2x1600_san research/codec2/_work/codec2
+      - name: Encoder pitch gate (synthetic vowels with known f0; c2x1600 against reference Codec 2)
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends python3-numpy python3-scipy
+          python3 research/codec2/bench/pitch_test.py --bench research/codec2/_work/host/c2bench --out pitch.json --gate
+      - name: Per-call and per-function instruction profile on the soft-float ARM proxy (not a C-SKY timing)
+        run: |
+          sudo apt-get install -y -q --no-install-recommends qemu-user gcc-arm-linux-gnueabi
+          FRAMES=10 OPS="DEC1600 ENC1600 DEC3200" PROF_OUT=$PWD/arm-profile research/codec2/cross/arm_profile.sh
+          head -12 arm-profile/profile-DEC1600.tsv
       - name: CK803S size and static stack builds (linked only, never run or flashed)
         run: |
           firmware/scripts/fetch_toolchain.sh
           research/codec2/cross/build_csky.sh
           for c in fx1600-full ref-full; do
             python3 research/codec2/cross/stack_depth.py --objdump firmware/_work/toolchain/opt/csky-elf/bin/csky-elf-objdump \
-              research/codec2/_work/csky/$c-O2/$c.elf c2fx_decode c2x1600_decode c2x1600_encode codec2_decode_1600 codec2_encode_1600
+              research/codec2/_work/csky/$c-O2/$c.elf c2fx_decode c2x1600_decode_half c2x1600_encode_half codec2_decode_1600 codec2_encode_1600
           done
 
   release:

@@ -2,8 +2,8 @@
 == fx1600-full
 c2fx_decode: 800 B  via c2fx_decode(124) > c2fx_envelope(444) > c2fx_lsp_to_lpc(172) > sin_quadrant_q30(60)
 c2fx_encode: 924 B  via c2fx_encode(84) > c2fx_lpc_analyze(364) > c2fx_levinson_q52(476)
-c2x1600_decode: 920 B  via c2x1600_decode(244) > c2fx_envelope(444) > c2fx_lsp_to_lpc(172) > sin_quadrant_q30(60)
-c2x1600_encode: 1100 B  via c2x1600_encode(260) > c2fx_lpc_analyze(364) > c2fx_levinson_q52(476)
+c2x1600_decode_half: 776 B  via c2x1600_decode_half(240) > c2x1600_envelope(304) > c2fx_lsp_to_lpc(172) > sin_quadrant_q30(60)
+c2x1600_encode_half: 1036 B  via c2x1600_encode_half(196) > c2fx_lpc_analyze(364) > c2fx_levinson_q52(476)
 == ref-full
 codec2_create: 8936 B  via codec2_create(72) > make_analysis_window(8264) > cosf(16) > __ieee754_rem_pio2f(64) > __kernel_rem_pio2f(428) > scalbnf(8) > __mulsf3(72) > __muldi3(12)
    indirect calls not followed in: __sflush_r, __sfvwrite_r

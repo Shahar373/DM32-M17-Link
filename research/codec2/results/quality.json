@@ -122,42 +122,42 @@
  "host_timing": {
   "enc ref 3200": {
    "host_us_avg": 33.89,
-   "host_us_max": 96.88,
+   "host_us_max": 82.32,
    "frame_ms": 20
   },
   "enc fx 3200": {
-   "host_us_avg": 28.93,
-   "host_us_max": 144.38,
+   "host_us_avg": 27.22,
+   "host_us_max": 60.42,
    "frame_ms": 20
   },
   "dec ref 3200": {
-   "host_us_avg": 21.35,
-   "host_us_max": 76.68,
+   "host_us_avg": 22.96,
+   "host_us_max": 197.32,
    "frame_ms": 20
   },
   "dec fx 3200": {
-   "host_us_avg": 50.86,
-   "host_us_max": 137.81,
+   "host_us_avg": 52.08,
+   "host_us_max": 152.33,
    "frame_ms": 20
   },
   "enc ref 1600": {
-   "host_us_avg": 66.6,
-   "host_us_max": 131.64,
+   "host_us_avg": 72.72,
+   "host_us_max": 197.66,
    "frame_ms": 40
   },
   "enc fx 1600": {
-   "host_us_avg": 54.3,
-   "host_us_max": 149.47,
+   "host_us_avg": 55.69,
+   "host_us_max": 125.43,
    "frame_ms": 40
   },
   "dec ref 1600": {
-   "host_us_avg": 40.75,
-   "host_us_max": 111.72,
+   "host_us_avg": 44.7,
+   "host_us_max": 112.86,
    "frame_ms": 40
   },
   "dec fx 1600": {
-   "host_us_avg": 101.81,
-   "host_us_max": 325.8,
+   "host_us_avg": 91.6,
+   "host_us_max": 174.66,
    "frame_ms": 40
   }
  },
@@ -176,7 +176,7 @@
   },
   "LSP fields randomised, fx decoder": {
    "stoi": 0.5439,
-   "mel_dist_db_to_input": 11.845
+   "mel_dist_db_to_input": 11.846
   },
   "w0 fields randomised, ref decoder": {
    "stoi": 0.793,
@@ -271,7 +271,7 @@
     "ref->fx": {
      "delay_samples": 171,
      "stoi": 0.8257,
-     "mel_dist_db_to_input": 8.252
+     "mel_dist_db_to_input": 8.251
     },
     "fx->ref": {
      "delay_samples": 488,
@@ -285,7 +285,7 @@
     }
    },
    "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.716,
-   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.502,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.501,
    "encoder_agreement": {
     "frame_offset": 1,
     "frames": 49,
@@ -716,8 +716,8 @@
      "mel_dist_db_to_input": 8.19
     }
    },
-   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.495,
-   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.702,
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.496,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.704,
    "encoder_agreement": {
     "frame_offset": 1,
     "frames": 267,
@@ -856,11 +856,11 @@
     },
     "fx->fx": {
      "delay_samples": 498,
-     "stoi": 0.903,
+     "stoi": 0.9031,
      "mel_dist_db_to_input": 5.315
     }
    },
-   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.686,
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.685,
    "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.569,
    "encoder_agreement": {
     "frame_offset": 1,
@@ -990,7 +990,7 @@
     },
     "ref->fx": {
      "delay_samples": 152,
-     "stoi": 0.8525,
+     "stoi": 0.8524,
      "mel_dist_db_to_input": 5.853
     },
     "fx->ref": {
@@ -1000,12 +1000,12 @@
     },
     "fx->fx": {
      "delay_samples": 464,
-     "stoi": 0.8405,
+     "stoi": 0.8404,
      "mel_dist_db_to_input": 5.919
     }
    },
-   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.684,
-   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.712,
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.685,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.715,
    "encoder_agreement": {
     "frame_offset": 1,
     "frames": 72,
@@ -1148,8 +1148,8 @@
      "mel_dist_db_to_input": 7.098
     }
    },
-   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.491,
-   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.239,
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.49,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.24,
    "encoder_agreement": {
     "frame_offset": 1,
     "frames": 122,

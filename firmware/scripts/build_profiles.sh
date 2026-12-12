@@ -102,7 +102,7 @@ for p in "$@"; do
 	esac
 	case "$v" in *CONFIG_M17LINK_C2_1600=y*)
 		# Codec 2 1600 on the radio: both halves of the decoder and the encoder linked, from m17link_codec/
-		for s in c2x1600_decode_half c2x1600_encode_half c2x1600_dec_flush m17VoiceSetTx1600; do
+		for s in c2x1600_decode_half c2x1600_encode_half c2x1600_dec_flush c2x1600_envelope m17VoiceSetTx1600; do
 			"${TC}csky-elf-nm" "$elf" | grep -q " $s$" || { echo "$p: $s not linked" >&2; exit 1; }
 		done
 		grep -q "m17link_codec/c2x1600.o" "build/m17link-$p/rfoundry_dm32.map" || { echo "$p: c2x1600 not in the map" >&2; exit 1; }

@@ -21,7 +21,7 @@ print:
 	@echo \$($1)
 MK
 ); }
-FX="$(for s in $(list C2FX_SRCS_DECODER) $(list C2FX_SRCS_DSP) $(list C2FX_SRCS_ENCODER); do echo "$C/$s"; done) $HERE/c2x1600/c2x1600.c"
+FX="$(for s in $(list C2FX_SRCS_DECODER) $(list C2FX_SRCS_DSP) $(list C2FX_SRCS_ENCODER); do echo "$C/$s"; done) $HERE/c2x1600/c2x1600.c $HERE/c2x1600/c2x1600_env.c"
 REF="$(for s in codec2.c lpc.c nlp.c postfilter.c sine.c codec2_fft.c kiss_fft.c kiss_fftr.c interp.c lsp.c mbest.c newamp1.c phase.c quantise.c pack.c; do echo "$R/$s"; done) $(ls "$W"/codec2-build/src/codebook*.c)"
 INC="-I$C/include -I$C/src -I$C/src/dsp -I$C/src/tables -I$HERE/c2x1600 -I$R -I$W/codec2-build -I$W/codec2-build/codec2"
 FL="-static -O2 -mthumb -march=armv7-a -mfloat-abi=soft -std=gnu99 -w -DINPUT_FILES -DNDEBUG"

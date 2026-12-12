@@ -54,9 +54,9 @@ for opt in O2 Os; do
 	build fx3200-dec "$opt" "-DCFG_FX3200 -DC2FX_NO_ENCODER -DRUN_DEC3200" $(for s in $FX_DEC; do echo "$C/$s"; done)
 	build fx3200-full "$opt" "-DCFG_FX3200 -DRUN_DEC3200 -DRUN_ENC3200" $(for s in $FX_DEC $FX_ENC; do echo "$C/$s"; done)
 	build fx1600-dec "$opt" "-DCFG_FX1600 -DC2FX_NO_ENCODER -DRUN_DEC3200 -DRUN_DEC1600" \
-		$(for s in $FX_DEC; do echo "$C/$s"; done) "$HERE/c2x1600/c2x1600.c"
+		$(for s in $FX_DEC; do echo "$C/$s"; done) "$HERE/c2x1600/c2x1600.c" "$HERE/c2x1600/c2x1600_env.c"
 	build fx1600-full "$opt" "-DCFG_FX1600 -DRUN_DEC3200 -DRUN_ENC3200 -DRUN_DEC1600 -DRUN_ENC1600" \
-		$(for s in $FX_DEC $FX_ENC; do echo "$C/$s"; done) "$HERE/c2x1600/c2x1600.c"
+		$(for s in $FX_DEC $FX_ENC; do echo "$C/$s"; done) "$HERE/c2x1600/c2x1600.c" "$HERE/c2x1600/c2x1600_env.c"
 	build ref-full "$opt" "-DCFG_REF $REFDEF -DRUN_DEC3200 -DRUN_ENC3200 -DRUN_DEC1600 -DRUN_ENC1600" \
 		$(for s in $REF; do echo "$R/$s"; done) $REFCB
 done

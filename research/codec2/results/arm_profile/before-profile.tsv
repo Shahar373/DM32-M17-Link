@@ -1,0 +1,5 @@
+tag	op	calls	insn_avg	insn_peak
+before	DEC1600	200	787284	822632
+before	ENC1600	200	388795	410048
+before	DEC3200	100	789690	822928
+before	ENC3200	100	391166	411016

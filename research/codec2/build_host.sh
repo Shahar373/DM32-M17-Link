@@ -25,14 +25,14 @@ MK
 mkdir -p "$W/host"
 CFL="-O2 -std=c99 -D_POSIX_C_SOURCE=199309L -Wall -Wextra -I$C/include -I$C/src -I$C/src/dsp -I$C/src/tables -I$HERE/c2x1600"
 # shellcheck disable=SC2086
-cc $CFL -o "$W/host/c2bench" "$HERE/bench/c2bench.c" "$HERE/c2x1600/c2x1600.c" \
+cc $CFL -o "$W/host/c2bench" "$HERE/bench/c2bench.c" "$HERE/c2x1600/c2x1600.c" "$HERE/c2x1600/c2x1600_env.c" \
 	$(for s in $SRCS; do echo "$C/$s"; done) -I"$W/codec2-inst/include" "$LIB" -lm
 # shellcheck disable=SC2086
-cc $CFL -o "$W/host/test_c2x1600" "$HERE/bench/test_c2x1600.c" "$HERE/c2x1600/c2x1600.c" \
+cc $CFL -o "$W/host/test_c2x1600" "$HERE/bench/test_c2x1600.c" "$HERE/c2x1600/c2x1600.c" "$HERE/c2x1600/c2x1600_env.c" \
 	$(for s in $SRCS; do echo "$C/$s"; done) -lm
 if [ "${SANITIZE:-0}" = 1 ]; then
 	# shellcheck disable=SC2086
 	cc $CFL -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -o "$W/host/test_c2x1600_san" \
-		"$HERE/bench/test_c2x1600.c" "$HERE/c2x1600/c2x1600.c" $(for s in $SRCS; do echo "$C/$s"; done) -lm
+		"$HERE/bench/test_c2x1600.c" "$HERE/c2x1600/c2x1600.c" "$HERE/c2x1600/c2x1600_env.c" $(for s in $SRCS; do echo "$C/$s"; done) -lm
 fi
 echo "built $W/host/c2bench and $W/host/test_c2x1600 (run: test_c2x1600 $W/codec2)"

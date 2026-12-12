@@ -85,6 +85,16 @@ static void make_bits_m(int mode) { (void)mode; for (int j = 0; j < 8; j++) bits
 
 volatile uint32_t sink;
 
+/* -DPROFILE_MARKS (arm_profile.sh): an empty call before and after each timed codec call, so that a trace can count
+ * the instructions of each call, here each 20 ms half, and find the peak, not only the average. */
+#ifdef PROFILE_MARKS
+__attribute__((noinline)) void prof_mark_begin(void) { __asm__ volatile(""); }
+__attribute__((noinline)) void prof_mark_end(void) { __asm__ volatile(""); }
+#define TIMED(call) do { prof_mark_begin(); call; prof_mark_end(); } while (0)
+#else
+#define TIMED(call) call
+#endif
+
 static void consume(const void *p, int n)
 {
     const uint8_t *b = p;
@@ -119,10 +129,10 @@ int main(int argc, char **argv)
     c2fx_enc_init(&fxe);
 #endif
 #ifdef RUN_DEC3200
-    for (int f = 0; f < FRAMES; f++) { make_bits_m(3200); c2fx_decode(&fxd, bits, pcm, &scratch); consume(pcm, 320); }
+    for (int f = 0; f < FRAMES; f++) { make_bits_m(3200); TIMED(c2fx_decode(&fxd, bits, pcm, &scratch)); consume(pcm, 320); }
 #endif
 #if defined(RUN_ENC3200) && !defined(C2FX_NO_ENCODER)
-    for (int f = 0; f < FRAMES; f++) { make_pcm(160); c2fx_encode(&fxe, pcm, bits, &scratch); consume(bits, 8); }
+    for (int f = 0; f < FRAMES; f++) { make_pcm(160); TIMED(c2fx_encode(&fxe, pcm, bits, &scratch)); consume(bits, 8); }
 #endif
 #endif
 #ifdef CFG_FX1600
@@ -131,10 +141,20 @@ int main(int argc, char **argv)
     c2x1600_enc_init(&xe);
 #endif
 #ifdef RUN_DEC1600
-    for (int f = 0; f < FRAMES; f++) { make_bits_m(1600); c2x1600_decode(&xd, bits, pcm, &scratch); consume(pcm, 640); }
+    for (int f = 0; f < FRAMES; f++) {
+        make_bits_m(1600);
+        TIMED(c2x1600_decode_half(&xd, bits, pcm, &scratch));
+        TIMED(c2x1600_decode_half(&xd, bits, pcm + C2X1600_HALF_LEN, &scratch));
+        consume(pcm, 640);
+    }
 #endif
 #if defined(RUN_ENC1600) && !defined(C2FX_NO_ENCODER)
-    for (int f = 0; f < FRAMES; f++) { make_pcm(320); c2x1600_encode(&xe, pcm, bits, &scratch); consume(bits, 8); }
+    for (int f = 0; f < FRAMES; f++) {
+        make_pcm(320);
+        TIMED(c2x1600_encode_half(&xe, pcm, bits, &scratch));
+        TIMED(c2x1600_encode_half(&xe, pcm + C2X1600_HALF_LEN, bits, &scratch));
+        consume(bits, 8);
+    }
 #endif
 #endif
 #ifdef CFG_REF

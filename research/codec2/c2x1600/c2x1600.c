@@ -8,6 +8,7 @@
 #include "c2x1600.h"
 
 #include "c2fx_internal.h"
+#include "c2x1600_env.h"
 
 #include <stddef.h>
 
@@ -264,7 +265,7 @@ void c2x1600_decode_half(c2x1600_dec_t *d, const uint8_t *bits, int16_t pcm[C2X1
         int32_t floor_q11;
 
         dequant_sub(&d->front, &x, cur_q1, k, s);
-        c2fx_envelope(s, sc->buffers.envelope.log_den, sc->buffers.envelope.log_num, sc->buffers.envelope.log_p);
+        c2x1600_envelope(s, sc->buffers.envelope.log_den, sc->buffers.envelope.log_num, sc->buffers.envelope.log_p);
         floor_q11 = c2fx_bg_step(&d->fx.bg_log2_q11, s, d->half_lost, sc->buffers.synth.spec);
         c2fx_synth_hop(s, sc->buffers.synth.work, sc->buffers.synth.spec, &d->fx.phi1, &rng, floor_q11, d->fx.ola,
                        pcm + (k - k0) * C2FX_PRIV_HOP);

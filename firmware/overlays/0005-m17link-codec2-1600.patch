@@ -1,5 +1,5 @@
 diff --git a/Makefile b/Makefile
-index 3a452bb2..f30bde07 100644
+index 3a452bb2..d55d3fbf 100644
 --- a/Makefile
 +++ b/Makefile
 @@ -398,6 +398,11 @@ ifeq ($(CONFIG_M17_VOICE),y)
@@ -8,7 +8,7 @@ index 3a452bb2..f30bde07 100644
  	$(if $(filter y,$(CONFIG_M17_STATIC_CODEC)),$(C2FX_SRCS_ENCODER)))
 +# DM32-M17-Link: Codec 2 1600 on c2fx's kernels (m17link_codec/, copied in by M17Link's sync_tree.sh); built as c2fx is
 +ifeq ($(CONFIG_M17LINK_C2_1600),y)
-+M17_CODEC_SRC += m17link_codec/c2x1600.c
++M17_CODEC_SRC += m17link_codec/c2x1600.c m17link_codec/c2x1600_env.c
 +M17_CODEC_FLAGS += -Im17link_codec
 +endif
  M17_CODEC_OBJ := $(patsubst %.c,$(BUILD)/%.o,$(M17_CODEC_SRC))
@@ -60,21 +60,43 @@ index 128d8efa..efebe9b5 100644
  
  #ifndef CONFIG_AM_RX
  #define CONFIG_AM_RX			CONFIG_FM
+diff --git a/core/debuglink/debuglink_m17_bench.c b/core/debuglink/debuglink_m17_bench.c
+index 49a211a3..4ae1da7f 100644
+--- a/core/debuglink/debuglink_m17_bench.c
++++ b/core/debuglink/debuglink_m17_bench.c
+@@ -136,6 +136,16 @@ void debuglink_m17_cal_view(dl_text_t *t)
+ 	dl_text(t, "c2.loop_cycles=%u\nc2.dec_nosched=%u\nc2.dec_masked=%u\n"
+ 		"c2.enc_cycles=%u\nc2.enc_mean=%u\nc2.enc_frame=%08x%08x\n",
+ 		loop_cycles, dec_nosched, dec_masked, enc_cycles, enc_mean, enc_hi, enc_lo);
++#if CONFIG_M17LINK_C2_1600 && CONFIG_M17_STATIC_CODEC
++	// DM32-M17-Link: Codec 2 1600 per 20 ms half (m17_bench.h)
++	taskENTER_CRITICAL();
++	m17_bench_result_t c16 = last;
++	taskEXIT_CRITICAL();
++	dl_text(t, "c2.c1600_dec_cycles=%u\nc2.c1600_dec_mean=%u\nc2.c1600_dec_crc=0x%08x\n"
++		"c2.c1600_enc_cycles=%u\nc2.c1600_enc_mean=%u\n",
++		(unsigned)c16.c16_dec_cycles, (unsigned)c16.c16_dec_mean, (unsigned)c16.c16_dec_crc,
++		(unsigned)c16.c16_enc_cycles, (unsigned)c16.c16_enc_mean);
++#endif
+ 	dl_text(t, "m17v.tx_encoded=%u\nm17v.tx_dropped=%u\nm17v.tx_underruns=%u\n",
+ 		(unsigned)counts.tx_encoded, (unsigned)counts.tx_dropped, (unsigned)counts.tx_underruns);
+ 	// The latest transmission's mic, as DMR's voice.tx_mic_*: raw peak (before the high-pass), the encoder's peak
 diff --git a/core/m17/m17Voice.c b/core/m17/m17Voice.c
-index 5eb1d900..d4f39e6a 100644
+index 5eb1d900..8624547f 100644
 --- a/core/m17/m17Voice.c
 +++ b/core/m17/m17Voice.c
-@@ -11,6 +11,9 @@
+@@ -11,6 +11,10 @@
  #include <stdint.h>
  #include <string.h>
  #include "c2fx.h"
 +#if CONFIG_M17LINK_C2_1600
 +#include "c2x1600.h"
++#include "hal_time.h"
 +#endif
  #include "m17_rx.h"
  #include "dsp/miclimit.h"
  #if CONFIG_M17_STATIC_CODEC
-@@ -216,9 +219,39 @@ static bool plain_voice(const m17_rx_t *rx)
+@@ -216,10 +220,72 @@ static bool plain_voice(const m17_rx_t *rx)
  	if (rx == NULL || !rx->type_known)
  		return false;
  	type = m17_rx_type(rx);
@@ -105,16 +127,49 @@ index 5eb1d900..d4f39e6a 100644
 +static bool cb_rel_h0;			// after PTT release, a first half was encoded: the delayed frame is out
 +static m17_voice_data_t tx_data;
 +static uint32_t c1600_rx_frames, c1600_rx_lost, c1600_tx_frames, c1600_tx_data;
++// Diagnostics (m17VoiceGet1600Counts): time of each 20 ms half of the 1600 codec, from hal_micros. The averages are
++// running ones with a 1/16 weight, kept as 16 times the microseconds; the peaks are since start; late counts halves of
++// 20 ms or more, the audio block's own period. One writer (the audio task)
++static uint32_t c1600_dec_avg16, c1600_dec_peak, c1600_enc_avg16, c1600_enc_peak, c1600_late;
 +
++static void c1600_timed(uint32_t *avg16, uint32_t *peak, uint32_t start)
++{
++	uint32_t us = hal_micros() - start;
++	uint32_t a = LOAD(*avg16);
++
++	STORE(*avg16, a == 0 ? us << 4 : a - (a >> 4) + us);
++	if (us > LOAD(*peak))
++		STORE(*peak, us);
++	if (us >= 20000u)
++		count_add(&c1600_late);
++}
++
++static void dec_half(void *dec16, const uint8_t *bits, int16_t *spk, void *sc)
++{
++	uint32_t t0 = hal_micros();
++
++	c2x1600_decode_half(dec16, bits, spk, sc);
++	c1600_timed(&c1600_dec_avg16, &c1600_dec_peak, t0);
++}
++
++static void enc_half(void *enc, const int16_t *pcm, uint8_t *out, void *sc)
++{
++	uint32_t t0 = hal_micros();
++
++	c2x1600_encode_half(enc, pcm, out, sc);
++	c1600_timed(&c1600_enc_avg16, &c1600_enc_peak, t0);
+ }
+ 
 +static bool voice_data(const m17_rx_t *rx)
 +{
 +	return rx != NULL && rx->type_known && (m17_rx_type(rx) & M17_TYPE_DATA_MASK) == M17_TYPE_VOICE_DATA;
- }
++}
 +#endif
- 
++
  // Bit 15 marks the last voice frame. A signed stream's signature frames are the low 15 bits, 0x7FFB through 0x7FFF
  // (M17 3.2.4). An unsigned stream's frame counter passes through those numbers as it wraps: they are voice
-@@ -243,7 +276,11 @@ static void queue_one(uint8_t seq, bool lost, const uint8_t *bits)
+ static bool signature_fn(const m17_rx_t *rx, uint16_t fn)
+@@ -243,7 +309,11 @@ static void queue_one(uint8_t seq, bool lost, const uint8_t *bits)
  	}
  	m17_voice_entry_t *e = &q->q[h & MASK];
  	e->seq = seq;
@@ -126,7 +181,7 @@ index 5eb1d900..d4f39e6a 100644
  	if (!lost)
  		memcpy(e->bits, bits, 8);
  	STORE(rx_head, (uint8_t)(h + 1));
-@@ -326,6 +363,14 @@ static void rx_lost(void *ctx)
+@@ -326,6 +396,14 @@ static void rx_lost(void *ctx)
  	}
  	open_call_if_idle();
  	seq = LOAD(rx_seq);
@@ -141,7 +196,7 @@ index 5eb1d900..d4f39e6a 100644
  	queue_one(seq, true, NULL);
  	queue_one(seq, true, NULL);
  }
-@@ -351,6 +396,14 @@ static void rx_voice_fec(const uint8_t *voice, uint16_t fn, int errs, bool lich_
+@@ -351,6 +429,14 @@ static void rx_voice_fec(const uint8_t *voice, uint16_t fn, int errs, bool lich_
  	open_call_if_idle();
  	seq = LOAD(rx_seq);
  	lost = errs > M17_VOICE_ERR_MAX;
@@ -156,7 +211,7 @@ index 5eb1d900..d4f39e6a 100644
  	queue_one(seq, lost, lost ? NULL : voice);
  	queue_one(seq, lost, lost ? NULL : voice + 8);
  }
-@@ -491,6 +544,64 @@ static void queued_one(uint8_t h)
+@@ -491,6 +577,64 @@ static void queued_one(uint8_t h)
  		STORE(tx_paired, true);
  }
  
@@ -176,12 +231,12 @@ index 5eb1d900..d4f39e6a 100644
 +	uint8_t voice[C2X1600_BITS_BYTES];
 +
 +	if (cb_tx_half == 0) {
-+		c2x1600_encode_half(enc, pcm, slot, scratch);
++		enc_half(enc, pcm, slot, scratch);
 +		count_add(&c1600_tx_frames);
 +	} else {
 +		m17_voice_data_t src = LOAD(tx_data);
 +
-+		c2x1600_encode_half(enc, pcm, voice, scratch);	// writes nothing at the second half
++		enc_half(enc, pcm, voice, scratch);	// writes nothing at the second half
 +		// A dropped pair takes no data: the source's bytes go with the next pair that is sent
 +		if (!cb_pair_drop && src != NULL && src(slot))
 +			count_add(&c1600_tx_data);
@@ -221,7 +276,7 @@ index 5eb1d900..d4f39e6a 100644
  // After PTT release: no more mic. One zero block brings out the encoder's delayed frame (c2fx.h), and one more makes
  // the queue whole pairs: the engine takes frames in pairs from 0, so the head's parity is the queue's. A full queue
  // waits for the engine to take a pair. One encode a block, as in transmit
-@@ -517,16 +628,34 @@ static void tx_block(m17_voice_queue_t *q, c2fx_enc_t *enc, const int16_t *mic,
+@@ -517,16 +661,34 @@ static void tx_block(m17_voice_queue_t *q, c2fx_enc_t *enc, const int16_t *mic,
  	voice_speaker(false);
  	if (voice_codec()) {
  		uint8_t h = tx_head;
@@ -256,7 +311,7 @@ index 5eb1d900..d4f39e6a 100644
  			c2fx_enc_init(enc);
  			miclimit_reset(&cb_limit, gain);
  			mic_reset_stats();
-@@ -579,6 +708,11 @@ static void tx_block(m17_voice_queue_t *q, c2fx_enc_t *enc, const int16_t *mic,
+@@ -579,6 +741,11 @@ static void tx_block(m17_voice_queue_t *q, c2fx_enc_t *enc, const int16_t *mic,
  			silence(spk);
  		}
  		// Even a discarded frame advances the encoder's lookahead.
@@ -268,7 +323,7 @@ index 5eb1d900..d4f39e6a 100644
  		c2fx_encode(enc, spk, full ? discarded : q->tx[h & TX_MASK], scratch);
  		count_add(&q->tx_encoded);
  		if (full)
-@@ -674,11 +808,21 @@ static void rx_block(int16_t *spk)
+@@ -674,11 +841,21 @@ static void rx_block(int16_t *spk)
  		cb_lead = 0;
  		if (LOAD(dec_init_due)) {
  			STORE(dec_init_due, false);	// first: a retarget from now on is for the next call
@@ -290,14 +345,14 @@ index 5eb1d900..d4f39e6a 100644
  			c2fx_dec_flush(dec, spk);
  			cb_dec_dirty = false;
  		}
-@@ -723,9 +867,22 @@ static void rx_block(int16_t *spk)
+@@ -723,9 +900,22 @@ static void rx_block(int16_t *spk)
  		silence(spk);
  		return;
  	}
 +#if CONFIG_M17LINK_C2_1600
 +	if (cb_c1600 && DEC16->half != 0) {
 +		// The second 20 ms of a 1600 frame: its entry was taken with the first
-+		c2x1600_decode_half(DEC16, NULL, spk, scratch);
++		dec_half(DEC16, NULL, spk, scratch);
 +		cb_dec_dirty = true;
 +		return;
 +	}
@@ -313,13 +368,13 @@ index 5eb1d900..d4f39e6a 100644
  			c2fx_dec_flush(dec, spk);
  			cb_dec_dirty = false;
  			return;
-@@ -738,15 +895,38 @@ static void rx_block(int16_t *spk)
+@@ -738,15 +928,38 @@ static void rx_block(int16_t *spk)
  			return;
  		}
  		count_add(&q->rx_underruns);
 +#if CONFIG_M17LINK_C2_1600
 +		if (cb_c1600)
-+			c2x1600_decode_half(DEC16, NULL, spk, scratch);
++			dec_half(DEC16, NULL, spk, scratch);
 +		else
 +#endif
  		c2fx_decode(dec, NULL, spk, scratch);
@@ -341,7 +396,7 @@ index 5eb1d900..d4f39e6a 100644
 +				c2fx_dec_init(dec);
 +		}
 +		if (c16) {
-+			c2x1600_decode_half(DEC16, lost ? NULL : e->bits, spk, scratch);
++			dec_half(DEC16, lost ? NULL : e->bits, spk, scratch);
 +			count_add(lost ? &c1600_rx_lost : &c1600_rx_frames);
 +		} else if (lost)
 +#else
@@ -352,7 +407,7 @@ index 5eb1d900..d4f39e6a 100644
  			c2fx_decode(dec, NULL, spk, scratch);
  		else
  			c2fx_decode(dec, e->bits, spk, scratch);
-@@ -935,6 +1115,9 @@ bool m17VoiceTxStart(void *encoder)
+@@ -935,6 +1148,9 @@ bool m17VoiceTxStart(void *encoder)
  	halt_rx();
  	tx_head = tx_tail = 0;
  	cb_tx_ready = false;
@@ -362,7 +417,7 @@ index 5eb1d900..d4f39e6a 100644
  	cb_flushed = false;
  	STORE(tx_paired, false);
  	STORE(tx_release, false);
-@@ -1158,3 +1341,33 @@ void m17VoiceBenchLeave(void)
+@@ -1158,3 +1374,38 @@ void m17VoiceBenchLeave(void)
  }
  
  #endif
@@ -394,13 +449,18 @@ index 5eb1d900..d4f39e6a 100644
 +	out->rx_lost = LOAD(c1600_rx_lost);
 +	out->tx_frames = LOAD(c1600_tx_frames);
 +	out->tx_data = LOAD(c1600_tx_data);
++	out->dec_us_avg = LOAD(c1600_dec_avg16) >> 4;
++	out->dec_us_peak = LOAD(c1600_dec_peak);
++	out->enc_us_avg = LOAD(c1600_enc_avg16) >> 4;
++	out->enc_us_peak = LOAD(c1600_enc_peak);
++	out->late = LOAD(c1600_late);
 +}
 +#endif
 diff --git a/core/m17/m17Voice.h b/core/m17/m17Voice.h
-index 1304bfd4..8dd4cd0b 100644
+index 1304bfd4..264af2c5 100644
 --- a/core/m17/m17Voice.h
 +++ b/core/m17/m17Voice.h
-@@ -177,6 +177,26 @@ void m17VoiceFecReset(void);
+@@ -177,6 +177,29 @@ void m17VoiceFecReset(void);
  bool m17VoiceBenchEnter(void);
  void m17VoiceBenchLeave(void);
  
@@ -420,6 +480,9 @@ index 1304bfd4..8dd4cd0b 100644
 +	uint32_t rx_lost;	// given to the decoder as lost
 +	uint32_t tx_frames;	// encoded
 +	uint32_t tx_data;	// data halves filled from the data source
++	// Time of one 20 ms half (hal_micros): running average (1/16 weight) and peak since start, decode and encode;
++	// late: halves that took 20 ms or more (each one is a missed audio deadline)
++	uint32_t dec_us_avg, dec_us_peak, enc_us_avg, enc_us_peak, late;
 +} m17_voice_1600_counts_t;
 +void m17VoiceGet1600Counts(m17_voice_1600_counts_t *out);
 +#endif
@@ -427,6 +490,135 @@ index 1304bfd4..8dd4cd0b 100644
  // The audio block callback (exposed for tests)
  void m17VoiceAudioBlock(const int16_t *mic, int16_t *spk, void *ctx);
  
+diff --git a/core/m17/m17_bench.c b/core/m17/m17_bench.c
+index d8ed1f66..d7b45798 100644
+--- a/core/m17/m17_bench.c
++++ b/core/m17/m17_bench.c
+@@ -9,6 +9,9 @@
+ #include "task.h"
+ #include "mbe/m17_codec_port.h"
+ #include "hal_time.h"
++#if CONFIG_M17LINK_C2_1600 && CONFIG_M17_STATIC_CODEC
++#include "c2x1600.h"
++#endif
+ 
+ volatile uint32_t m17_bench_loop_sink;
+ 
+@@ -81,6 +84,75 @@ static void store_hook_means(m17_bench_result_t *result)
+ 	result->irfft_calls = m17_codec_port_calls[M17_CODEC_HOOK_IRFFT] / PROFILE_DECODES;
+ }
+ 
++#if CONFIG_M17LINK_C2_1600 && CONFIG_M17_STATIC_CODEC
++// DM32-M17-Link: Codec 2 1600 in the halves the audio task runs. C16_FRAMES frames are two halves each; a tick's
++// sleep after every timed half, as above. About 80 halves of at most ~20 ms each fit in BENCH_WAIT_MS with the
++// 3200 stages
++enum { C16_FRAMES = 20 };
++
++_Static_assert(C2X1600_HALF_LEN == C2FX_FRAME_LEN, "a 1600 half is one 3200 frame of PCM");
++
++static void bench_1600(c2fx_dec_t *dec, void *encoder, c2fx_scratch_t *scratch, int16_t pcm[C2X1600_HALF_LEN],
++		       m17_bench_result_t *result)
++{
++	c2x1600_dec_t *d = (c2x1600_dec_t *)(void *)dec;
++	// The worst case for the decode: every sub-frame voiced at the lowest pitch (w0 index 0: the most harmonics),
++	// a middle energy and LSPs at the middle of their grids
++	c2x1600_idx idx = { .v = { 1, 1, 1, 1 }, .i = { 0, 0 }, .e = { 16, 16 } };
++	uint8_t bits[C2X1600_BITS_BYTES];
++	uint64_t sum = 0;
++
++	for (int j = 0; j < C2FX_PRIV_LSP_ORDER; j++)
++		idx.l[j] = (1 << c2x1600_lsp_bits(j)) / 2;
++	c2x1600_pack(&idx, bits);
++	c2x1600_dec_init(d);
++	for (unsigned i = 0; i < 2u * C16_FRAMES; i++) {
++		uint32_t start = hal_cycles();
++
++		c2x1600_decode_half(d, (i & 1u) == 0 ? bits : NULL, pcm, scratch);
++		uint32_t cycles = hal_cycles() - start;
++		sum += cycles;
++		if (cycles > result->c16_dec_cycles)
++			result->c16_dec_cycles = cycles;
++		if (i == 0)
++			result->c16_dec_crc = pcm_crc32(pcm);
++		bench_yield();
++	}
++	result->c16_dec_mean = (uint32_t)(sum / (2u * C16_FRAMES));
++	// The voice path initialises the decoder at each call; leave it as a fresh one
++	c2x1600_dec_init(d);
++
++#ifndef C2FX_NO_ENCODER
++	if (encoder != NULL) {
++		c2x1600_enc_t *e = encoder;
++
++		// The 3200 stage's triangular wave: voiced, a repeatable pitch and voicing search
++		for (unsigned i = 0; i < C2X1600_HALF_LEN; i++) {
++			int32_t phase = (int32_t)(i % 40u);
++			pcm[i] = (int16_t)((phase < 20 ? phase : 40 - phase) * 1000 - 10000);
++		}
++		sum = 0;
++		c2x1600_enc_init(e);
++		for (unsigned i = 0; i < 2u * C16_FRAMES; i++) {
++			vTaskSuspendAll();
++			uint32_t start = hal_cycles();
++			c2x1600_encode_half(e, pcm, bits, scratch);
++			uint32_t cycles = hal_cycles() - start;
++			xTaskResumeAll();
++			bench_yield();
++			sum += cycles;
++			if (cycles > result->c16_enc_cycles)
++				result->c16_enc_cycles = cycles;
++		}
++		result->c16_enc_mean = (uint32_t)(sum / (2u * C16_FRAMES));
++		memset(pcm, 0, C2X1600_HALF_LEN * sizeof(*pcm));
++	}
++#else
++	(void)encoder;
++#endif
++}
++#endif
++
+ bool m17_bench_run(c2fx_dec_t *dec, void *encoder, c2fx_scratch_t *scratch, int16_t pcm[C2FX_FRAME_LEN],
+ 		   m17_bench_result_t *result)
+ {
+@@ -185,6 +257,9 @@ bool m17_bench_run(c2fx_dec_t *dec, void *encoder, c2fx_scratch_t *scratch, int1
+ 	}
+ #else
+ 	(void)encoder;
++#endif
++#if CONFIG_M17LINK_C2_1600 && CONFIG_M17_STATIC_CODEC
++	bench_1600(dec, encoder, scratch, pcm, result);
+ #endif
+ 	result->audio_free = (uint32_t)uxTaskGetStackHighWaterMark(NULL) * sizeof(StackType_t);
+ 	return true;
+diff --git a/core/m17/m17_bench.h b/core/m17/m17_bench.h
+index 112ee9c2..38fc1a47 100644
+--- a/core/m17/m17_bench.h
++++ b/core/m17/m17_bench.h
+@@ -33,12 +33,24 @@ typedef struct {
+ 	uint32_t enc_mean;
+ 	uint32_t enc_frame_hi;
+ 	uint32_t enc_frame_lo;
++#if CONFIG_M17LINK_C2_1600 && CONFIG_M17_STATIC_CODEC
++	// DM32-M17-Link: Codec 2 1600, per 20 ms half (the unit the audio task runs): longest and mean cycles of the
++	// decode (a voiced frame at the lowest pitch, the most harmonics) and of the encode, and the CRC of the
++	// first decoded half
++	uint32_t c16_dec_cycles;
++	uint32_t c16_dec_mean;
++	uint32_t c16_dec_crc;
++	uint32_t c16_enc_cycles;
++	uint32_t c16_enc_mean;
++#endif
+ } m17_bench_result_t;
+ 
+ // Retains the calibration loop's final value for the host test.
+ extern volatile uint32_t m17_bench_loop_sink;
+ 
+ // Run from the audio task with exclusive use of the lent decoder state and scratch.
++// DM32-M17-Link: with Codec 2 1600 (static codec only) dec points at a c2x1600_dec_t, whose first member is c2fx's,
++// and encoder at the shared 3200/1600 encoder reservation.
+ // The caller supplies temporary PCM storage. False means no codec memory.
+ bool m17_bench_run(c2fx_dec_t *dec, void *encoder, c2fx_scratch_t *scratch, int16_t pcm[C2FX_FRAME_LEN],
+ 		   m17_bench_result_t *result);
 diff --git a/core/radio/radio_m17.c b/core/radio/radio_m17.c
 index d29d9627..08546d28 100644
 --- a/core/radio/radio_m17.c
@@ -599,10 +791,27 @@ index 61c729e8..ef6c54b7 100644
  
  #endif
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 8e4f3732..e1fc4374 100644
+index 8e4f3732..73587c53 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -326,16 +326,20 @@ p25VoiceTest: p25VoiceTest.c $(CORE)/p25/p25Voice.c $(CORE)/p25/p25Voice.h $(MBE
+@@ -290,6 +290,16 @@ m17BenchEncoderTest: m17BenchTest.c $(M17BENCH) $(M17_CODEC_SRC) $(M17_CODEC_ENC
+ 		-Istubs/m17_bench_rtos -I$(ROOT)/hal -I$(CORE)/mbe $(M17_CODEC_INC) \
+ 		-o $@ m17BenchTest.c $(M17BENCH) $(M17_CODEC_DSP) $(M17_CODEC_SRC) $(M17_CODEC_ENC_SRC)
+ 
++# DM32-M17-Link: the bench with Codec 2 1600 built in (the static codec), its real decoder and encoder halves timed
++TESTS += m17BenchC1600Test
++M17BENCH_C1600 := $(ROOT)/m17link_codec/c2x1600.c $(ROOT)/m17link_codec/c2x1600_env.c
++m17BenchC1600Test: m17BenchTest.c $(M17BENCH) $(M17BENCH_C1600) $(wildcard $(ROOT)/m17link_codec/*.h) $(M17_CODEC_SRC) \
++                   $(M17_CODEC_ENC_SRC) $(M17_CODEC_DSP)
++	$(CC) $(CFLAGS) -Wshadow -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 -DCONFIG_M17_STATIC_CODEC=1 -DCONFIG_M17LINK_C2_1600=1 \
++		-DC2FX_EXTERNAL_DSP \
++		-Istubs/m17_bench_rtos -I$(ROOT)/hal -I$(CORE)/mbe -I$(ROOT)/m17link_codec $(M17_CODEC_INC) \
++		-o $@ m17BenchTest.c $(M17BENCH) $(M17BENCH_C1600) $(M17_CODEC_DSP) $(M17_CODEC_SRC) $(M17_CODEC_ENC_SRC)
++
+ # The 2400 bit/s front end (core/mbe/mbe2400*): its frame, FEC and quantizer, and the test voice set through it
+ TESTS   += mbe2400Test
+ mbe2400Test: mbe2400Test.c $(MBE) $(MBE2400) $(FEC) $(wildcard $(CORE)/mbe/*.h) $(CORE)/dsp/fxp.h
+@@ -326,16 +336,20 @@ p25VoiceTest: p25VoiceTest.c $(CORE)/p25/p25Voice.c $(CORE)/p25/p25Voice.h $(MBE
  		p25VoiceTest.c $(CORE)/p25/p25Voice.c $(MBE) -lm
  
  # M17 voice through the RX and TX PCM callbacks, with fake codecs
@@ -626,7 +835,15 @@ index 8e4f3732..e1fc4374 100644
                              $(CORE)/air/air_framer.h $(CORE)/debuglink/debuglink_view_m17_rx.h
  	$(CC) $(CFLAGS) -I$(ROOT)/hal -I$(M17_CODEC_DIR)/include -Wshadow -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 \
  		-DCONFIG_M17_PACKET=0 $(M17VOICE_TEST_FLAGS) -o $@ $(M17VOICE_TEST_SRC) $(M17VOICE_TEST_GAIN) -lm
-@@ -488,6 +492,7 @@ run: $(TESTS)
+@@ -458,6 +472,7 @@ run: $(TESTS)
+ 	./c2fxSeamTest
+ 	./m17BenchTest
+ 	./m17BenchEncoderTest
++	./m17BenchC1600Test
+ 	./imbeEncTest > imbeEncTest.out; status=$$?; grep -E "^FAIL" imbeEncTest.out; tail -1 imbeEncTest.out; exit $$status
+ 	./mbe2400Test > mbe2400Test.out; status=$$?; grep -E "^FAIL" mbe2400Test.out; tail -1 mbe2400Test.out; exit $$status
+ 	for v in $(VOICE_SETS); do ./imbeVoiceGen --check $(VOICE)/$$v.pcm $(VOICE)/$$v.imbe || exit 1; done
+@@ -488,6 +503,7 @@ run: $(TESTS)
  	./p25VoiceTest
  	./m17VoiceTest
  	./m17VoiceTxTest
@@ -634,7 +851,7 @@ index 8e4f3732..e1fc4374 100644
  	./m17VoiceHpfTest
  	./m17VoiceBeepTest
  	./hrc6000AirTest
-@@ -1155,7 +1160,7 @@ uiFlowTestSatellite: uiFlowTest.c $(UIDEPS)
+@@ -1155,7 +1171,7 @@ uiFlowTestSatellite: uiFlowTest.c $(UIDEPS)
  # off by default: make -B uiSim UI_LANG=fr (docs/dev/translating.md). The CJK face compiles to nothing without Chinese
  UI_LANG_FLAG := $(if $(UI_LANG),-DCONFIG_LANG_$(shell echo '$(UI_LANG)' | tr a-z A-Z)=1)
  uiSim: uiSim.c $(UIDEPS) $(CJK)
@@ -643,7 +860,7 @@ index 8e4f3732..e1fc4374 100644
  
  # The beep reel (tools/beep_reel.py). BEEP_DIR picks the beep.c and beep.h to build with, so CI can build the base
  # commit's beeps for a before and after comparison. We copy that beep.h into out/beep/radio/ and put out/beep first on
-@@ -1217,6 +1222,7 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault
+@@ -1217,6 +1233,7 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault
  	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "ok 6 0 ok down ok expect:m17l_remote=1 ok expect:m17l_remote=0" > /dev/null
  	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:hostkeys ok 6 0 ok down ok expect:m17l_remote=0" > /dev/null
  	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:hostkeys m17host:ask down ok expect:m17l_armed=0 expect:m17l_allows=0" > /dev/null
@@ -651,8 +868,93 @@ index 8e4f3732..e1fc4374 100644
  	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:host ok 6 0 expect:screen=m17link expect:shows=KISS expect:hides=Streams" > /dev/null
  	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:stream ok 6 0 expect:shows=Streams expect:shows=250" > /dev/null
  	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:ppp ok 6 0 expect:shows=PPP expect:shows=none" > /dev/null
+diff --git a/tests/host/m17BenchTest.c b/tests/host/m17BenchTest.c
+index 2863efd4..ccf1cf63 100644
+--- a/tests/host/m17BenchTest.c
++++ b/tests/host/m17BenchTest.c
+@@ -13,6 +13,9 @@
+ #include "m17/m17Voice.h"
+ #include "radio/radio.h"
+ #include "task.h"
++#if CONFIG_M17LINK_C2_1600
++#include "c2x1600.h"
++#endif
+ 
+ static const char EXPECTED_VIEW_PREFIX[] =
+ 	"c2.dec_cycles=5\nc2.dec_crc=0xa64ba7a2\nc2.audio_free=68\n"
+@@ -34,6 +37,21 @@ static uint32_t now;
+ static uint8_t flags;
+ static bool audio_scheduled;
+ static unsigned audio_wakes, audio_jobs;
++#if CONFIG_M17LINK_C2_1600
++// DM32-M17-Link: the static codec's layout with Codec 2 1600 (radio_m17.c): the 1600 decoder, led by c2fx's, and one
++// encoder reservation shared by 3200 and 1600
++static struct {
++	c2x1600_dec_t dec16;
++	union {
++		c2fx_enc_t enc;
++		c2x1600_enc_t enc1600;
++	} tx;
++} state;
++#define dec state.dec16.fx
++#define ENC (&state.tx.enc)
++#define C16_HALVES 40u	// m17_bench.c C16_FRAMES, two halves each: decodes, and encodes with the scheduler held
++#define C16_CRC "df13a4ab"
++#else
+ static struct {
+ 	c2fx_dec_t dec;
+ #ifndef C2FX_NO_ENCODER
+@@ -46,6 +64,8 @@ static struct {
+ #else
+ #define ENC NULL
+ #endif
++#define C16_HALVES 0u
++#endif
+ static c2fx_scratch_t *scratch;
+ static int16_t pcm[C2FX_FRAME_LEN];
+ static int16_t first_frame_pcm[C2FX_FRAME_LEN];
+@@ -295,7 +315,7 @@ static bool calibration_checks(void)
+ 	bool ran = m17_bench_run(&dec, ENC, scratch, pcm, &result);
+ 	check_calibration = false;
+ 	if (!ran || result.dec_crc != 0xa64ba7a2u ||
+-	    suspends != 1 + TIMED_ENCODES || resumes != 1 + TIMED_ENCODES || critical_enters != 1 || critical_exits != 1 ||
++	    suspends != 1 + TIMED_ENCODES + C16_HALVES || resumes != 1 + TIMED_ENCODES + C16_HALVES || critical_enters != 1 || critical_exits != 1 ||
+ 	    result.loop_cycles != 1 || result.dec_nosched != 1 || result.dec_masked != 1 ||
+ 	    m17_bench_loop_sink != 0x3988c820u)
+ 		return false;
+@@ -314,6 +334,12 @@ static bool calibration_checks(void)
+ 	       strstr(buf, "m17v.mic_pcm_db=18\nm17v.tx_mic_low_db=-\n") != NULL &&
+ 	       strncmp(buf, "c2.loop_cycles=1\nc2.dec_nosched=1\nc2.dec_masked=1\n",
+ 		       sizeof("c2.loop_cycles=1\nc2.dec_nosched=1\nc2.dec_masked=1\n") - 1) == 0 &&
++#if CONFIG_M17LINK_C2_1600
++	       // Each timed 1600 half reads the counter twice (one cycle apart); the CRC pins the worst-case frame's
++	       // first decoded half
++	       strstr(buf, "c2.c1600_dec_cycles=1\nc2.c1600_dec_mean=1\nc2.c1600_dec_crc=0x" C16_CRC "\n"
++			   "c2.c1600_enc_cycles=1\nc2.c1600_enc_mean=1\n") != NULL &&
++#endif
+ #ifndef C2FX_NO_ENCODER
+ 	       strstr(buf, "c2.enc_cycles=1\nc2.enc_mean=1\nc2.enc_frame=000009439ce42108\n") != NULL;
+ #else
+@@ -327,7 +353,7 @@ static bool calibration_checks(void)
+ static bool bench_yields(void)
+ {
+ 	m17_bench_result_t result;
+-	unsigned want = 50u + 10u + 2u + TIMED_ENCODES;
++	unsigned want = 50u + 10u + 2u + TIMED_ENCODES + 2u * C16_HALVES;
+ 
+ 	yields = yields_suspended = 0;
+ 	if (!m17_bench_run(&dec, ENC, scratch, pcm, &result) || yields < want || yields_suspended != 0 || held != 0) {
+@@ -354,5 +380,8 @@ int main(void)
+ 	puts("m17BenchTest: PCM CRC a64ba7a2, 50 timed decodes, missing scratch refused, command and view passed");
+ 	puts("m17BenchTest: bit-exact calibration decodes, balanced RTOS calls, loop result 3988c820, separate view keys passed");
+ 	puts("m17BenchTest: a yield after every timed codec call, encodes timed with the scheduler held");
++#if CONFIG_M17LINK_C2_1600
++	puts("m17BenchTest: Codec 2 1600 stage: 40 decode and 40 encode halves timed, first half CRC " C16_CRC);
++#endif
+ 	return 0;
+ }
 diff --git a/tests/host/m17VoiceTest.c b/tests/host/m17VoiceTest.c
-index 4eb9c50f..51de7c97 100644
+index 4eb9c50f..0f0aba6a 100644
 --- a/tests/host/m17VoiceTest.c
 +++ b/tests/host/m17VoiceTest.c
 @@ -14,6 +14,9 @@
@@ -680,7 +982,7 @@ index 4eb9c50f..51de7c97 100644
  	set_type((uint16_t)((M17_TYPE_STREAM | M17_TYPE_VOICE) | M17_TYPE_SIGNED_MASK));
  	play_one(0x91, 0x92, 0x93, 0x94);
  	m17VoiceEnd();
-@@ -1469,6 +1475,232 @@ static void test_lich_bad_plays(void *scratch, void *state, void *queues)
+@@ -1469,6 +1475,258 @@ static void test_lich_bad_plays(void *scratch, void *state, void *queues)
  	m17VoiceEnd();
  }
  
@@ -693,6 +995,10 @@ index 4eb9c50f..51de7c97 100644
 +static bool c16_last_lost;
 +static uint8_t c16_played[32];
 +static int c16_nplayed;
++// The diagnostics' clock: each fake half advances it by its cost in microseconds
++static uint32_t fake_us, c16_dec_cost = 9000, c16_enc_cost = 4000;
++
++uint32_t hal_micros(void) { return fake_us; }
 +
 +void c2x1600_dec_init(c2x1600_dec_t *d)
 +{
@@ -705,6 +1011,7 @@ index 4eb9c50f..51de7c97 100644
 +	int16_t level;
 +
 +	(void)sc;
++	fake_us += c16_dec_cost;
 +	c16_halves++;
 +	if (d->half == 0) {
 +		c16_last_lost = bits == NULL;
@@ -746,6 +1053,7 @@ index 4eb9c50f..51de7c97 100644
 +	(void)e;
 +	(void)pcm;
 +	(void)sc;
++	fake_us += c16_enc_cost;
 +	CHECK(in_callback, "1600 encoder ran outside its audio callback");
 +	if ((c16_enc_halves++ & 1) == 0) {
 +		c16_frame++;
@@ -795,6 +1103,19 @@ index 4eb9c50f..51de7c97 100644
 +	m17VoiceGet1600Counts(&c1);
 +	CHECK(c1.rx_frames - c0.rx_frames == 4 && c1.rx_lost - c0.rx_lost == 1, "1600 counts %u/%u",
 +	      (unsigned)(c1.rx_frames - c0.rx_frames), (unsigned)(c1.rx_lost - c0.rx_lost));
++	// Diagnostics: every half so far cost 9 ms: the average and peak say so, nothing was late
++	CHECK(c1.dec_us_avg == 9000 && c1.dec_us_peak == 9000 && c1.late == c0.late, "1600 decode time %u/%u late %u",
++	      (unsigned)c1.dec_us_avg, (unsigned)c1.dec_us_peak, (unsigned)(c1.late - c0.late));
++	// One slow half (21 ms): the peak and the late count show it, the running average moves by a sixteenth
++	c16_dec_cost = 21000;
++	feed(6, 0, 6, 0xDA);
++	CHECK(block() && spk[0] == 106, "1600 frame 6: %d", spk[0]);
++	c16_dec_cost = 9000;
++	CHECK(block() && spk[0] == 206, "1600 frame 6 second half: %d", spk[0]);
++	m17VoiceGet1600Counts(&c1);
++	CHECK(c1.dec_us_peak == 21000 && c1.late - c0.late == 1 && c1.dec_us_avg > 9000 && c1.dec_us_avg < 10000,
++	      "1600 slow half: avg %u peak %u late %u", (unsigned)c1.dec_us_avg, (unsigned)c1.dec_us_peak,
++	      (unsigned)(c1.late - c0.late));
 +	// The end: the 1600 decoder's tail, then the call closes
 +	hk->rx_end(NULL);
 +	CHECK(block() && spk[0] == FLUSH_TAIL && spk[AUDIO_BLOCK_SAMPLES - 1] == 0, "1600 end: no tail");
@@ -855,6 +1176,13 @@ index 4eb9c50f..51de7c97 100644
 +		tx_block(100);
 +	CHECK(c16_enc_inits >= 1 && encodes == e0, "1600 TX used the 3200 encoder");
 +	CHECK(c16_enc_halves == 4, "1600 halves encoded: %d", c16_enc_halves);
++	{
++		m17_voice_1600_counts_t ct;
++
++		m17VoiceGet1600Counts(&ct);
++		CHECK(ct.enc_us_avg == 4000 && ct.enc_us_peak == 4000, "1600 encode time %u/%u", (unsigned)ct.enc_us_avg,
++		      (unsigned)ct.enc_us_peak);
++	}
 +	// No data source: zeros. The encoder's first frame is its delay frame
 +	expect_c1600_pair(1, 0);
 +	expect_c1600_pair(2, 0);
@@ -913,7 +1241,7 @@ index 4eb9c50f..51de7c97 100644
  int main(void)
  {
  	static uint64_t scratch[8];
-@@ -1507,11 +1739,22 @@ int main(void)
+@@ -1507,11 +1765,22 @@ int main(void)
  	test_tx_mic_level(scratch, state, queues);
  	test_tx_priming(scratch, state, queues);
  	test_tx_release(scratch, state, queues);

@@ -335,6 +335,13 @@ void m17link_view(dl_text_t *t)
 	dl_text(t, "m17link.c1600=1\nm17link.tx_codec=%s\nm17link.c1600_rx_frames=%lu\nm17link.c1600_rx_lost=%lu\n"
 		"m17link.c1600_tx_frames=%lu\nm17link.c1600_tx_data=%lu\n", m17VoiceTx1600Setting() ? "1600" : "3200",
 		(unsigned long)c.rx_frames, (unsigned long)c.rx_lost, (unsigned long)c.tx_frames, (unsigned long)c.tx_data);
+	// The codec's time per 20 ms half on this radio (hal_micros, the audio task): running average and peak, and the
+	// halves that took 20 ms or more (each a missed audio deadline). The test plan's C1 and C6 read these. Stacks,
+	// heap and the watchdog's longest gap are in the "tasks" and "watchdog" views; voice queue under/overruns in "m17v"
+	dl_text(t, "m17link.c1600_dec_us_avg=%lu\nm17link.c1600_dec_us_peak=%lu\nm17link.c1600_enc_us_avg=%lu\n"
+		"m17link.c1600_enc_us_peak=%lu\nm17link.c1600_late=%lu\n", (unsigned long)c.dec_us_avg,
+		(unsigned long)c.dec_us_peak, (unsigned long)c.enc_us_avg, (unsigned long)c.enc_us_peak,
+		(unsigned long)c.late);
 #endif
 }
 

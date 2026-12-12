@@ -10,8 +10,13 @@
 //   7. golden: 300 frames of synthetic voiced, noise and silent input, encoded and decoded with lost frames, give the
 //      recorded FNV-1a digest (any change to the bitstream or the samples shows here; update it only on purpose)
 //   8. the half-frame calls (20 ms each) give exactly the whole-frame output, with the scratch overwritten between halves
+//   9. c2x1600_envelope (paired, table-driven DFT) against c2fx_envelope over 20,000 random sub-frames, closely spaced
+//      LSPs included: the same harmonic counts, amplitudes within 8 counts of log2 in Q11 (0.024 dB), spectra within 192
+//      (single bins at deep nulls)
 //   test_c2x1600 <codec2 source dir>
 #include "c2x1600.h"
+#include "c2x1600_env.h"
+#include "c2fx_fxp.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -160,7 +165,8 @@ int main(int argc, char **argv)
             c2x1600_decode(&gd, gen_lost(f) ? NULL : b, o, &sc);
             h = fnv(h, o, sizeof o);
         }
-        CHECK(h == 0xf9a0285du, "golden digest %08x, recorded f9a0285d", (unsigned)h);
+        /* f9a0285d until Phase 5B changed the envelope DFT (c2x1600_env.c); speech decoded either way: 81 dB SNR, 4 LSB */
+        CHECK(h == 0x98eb96fdu, "golden digest %08x, recorded 98eb96fd", (unsigned)h);
     }
 
     /* 8 */
@@ -190,6 +196,52 @@ int main(int argc, char **argv)
         }
         CHECK(same_bits, "half-frame encode differs from whole-frame encode");
         CHECK(same_pcm, "half-frame decode differs from whole-frame decode");
+    }
+
+    {   /* 9: c2x1600_envelope against c2fx_envelope */
+        static int32_t a_den[256], a_num[256], a_p[256], b_den[256], b_num[256], b_p[256];
+        long d_spec = 0, d_amp = 0, n_amp = 0, n_diff = 0, same_count = 1;
+
+        for (int t = 0; t < 20000; t++) {
+            c2fx_priv_subframe a, b;
+            int gap = t % 4 == 0 ? 1 + (int)(xr() % 8) : 40 + (int)(xr() % 300); /* every 4th: very sharp */
+            int f = 2 + (int)(xr() % 200);
+
+            memset(&a, 0, sizeof a);
+            a.voiced = (int)(xr() & 1);
+            a.pitch_mid = (int)(xr() & 1);
+            a.pitch_key = (int)(xr() % (a.pitch_mid ? 255 : 128));
+            a.w0 = xr();
+            a.energy_log2_q11 = (int16_t)((int32_t)(xr() % 60000) - 30000);
+            for (int j = 0; j < 10; j++) {
+                f += gap + (int)(xr() % (unsigned)gap);
+                a.lsp_q1[j] = (int16_t)(f < 7990 ? f : 7990 - (10 - j));
+            }
+            b = a;
+            c2fx_envelope(&a, a_den, a_num, a_p);
+            c2x1600_envelope(&b, b_den, b_num, b_p);
+            for (int k = 0; k < 256; k++) {
+                long d = labs((long)a_den[k] - b_den[k]);
+                long e = labs((long)a_num[k] - b_num[k]);
+
+                if (d > d_spec) d_spec = d;
+                if (e > d_spec) d_spec = e;
+            }
+            same_count &= a.count == b.count;
+            for (int m = 0; m < a.count; m++) {
+                long d = labs((long)a.amp_log2_q11[m] - b.amp_log2_q11[m]);
+
+                n_amp++;
+                n_diff += d != 0;
+                if (d > d_amp) d_amp = d;
+            }
+        }
+        fprintf(stderr, "envelope vs c2fx: spectra max |diff| %ld Q11, amplitudes max |diff| %ld Q11, %ld of %ld differ\n",
+                d_spec, d_amp, n_diff, n_amp);
+        CHECK(same_count, "harmonic counts differ");
+        /* Measured: amplitudes 7, spectra 131 (in single bins at the deep nulls of the sharpest random envelopes). */
+        CHECK(d_amp <= 8, "harmonic amplitudes differ from c2fx_envelope by %ld Q11 (bound 8, 0.024 dB)", d_amp);
+        CHECK(d_spec <= 192, "spectra differ from c2fx_envelope by %ld Q11 (bound 192)", d_spec);
     }
 
     fprintf(stderr, "%s\n", fails ? "test_c2x1600: FAILED" : "test_c2x1600: PASS");
