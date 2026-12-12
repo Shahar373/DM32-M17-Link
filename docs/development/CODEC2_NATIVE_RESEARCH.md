@@ -188,9 +188,9 @@ encoder's own bit-streams of it, and subtracts an init-only run.
 | Operation | c2fx / c2x1600 | Reference | Reference ÷ fixed |
 |---|---|---|---|
 | Decode 3200, per 20 ms frame | 782,184 | 4,453,740 | 5.7 |
-| Encode 3200, per 20 ms frame | 390,809 | pending (run in progress) | — |
-| Decode 1600, per 40 ms frame | 1,570,687 | pending (run in progress) | — |
-| Encode 1600, per 40 ms frame | 780,711 | pending (run in progress) | — |
+| Encode 3200, per 20 ms frame | 390,809 | 5,205,772 | 13.3 |
+| Decode 1600, per 40 ms frame | 1,570,687 | 9,037,141 | 5.8 |
+| Encode 1600, per 40 ms frame | 780,711 | 10,389,478 | 13.3 |
 
 - Per second of audio, **1600 decoding costs 1.004× what 3200 decoding costs**, and 1600 encoding costs 0.999× what
   3200 encoding costs. The added dequantisation and interpolation are small next to synthesis.
@@ -199,6 +199,8 @@ encoder's own bit-streams of it, and subtracts an init-only run.
   1600 would take about **29.5 ms average and 37.6 ms peak per 40 ms frame to decode (74 % / 94 %)**, and about
   11.4 ms to encode. That is the same margin as 3200, so it is equally tight. It holds only if C-SKY scales like the
   ARM proxy between the two modes, which is plausible because they run the same kernels, but it is unproven.
+- On the same proxy the reference needs 5.7–5.8× c2fx's instructions to decode and 13.3× to encode. Scaled the
+  same way, it would take several times the 40 ms frame on the radio.
 - The reference's ratio on ARM *understates* its cost on the radio: ARM's soft float is hand-written assembly, while
   the CK803S uses generic C soft float. The reference is out of the running on memory alone (section 5).
 
