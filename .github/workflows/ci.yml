@@ -183,6 +183,27 @@ jobs:
           name: firmware-daily-rx-only-novoice
           path: fw-out/daily-rx-only-novoice
 
+  codec2-research:
+    # Phase 5A research (research/codec2): host unit tests of the 1600 prototype and CK803S size/stack builds.
+    # Not a release input: the release job does not depend on it and nothing from it is packaged.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned c2fx and Codec 2, build the host bench and tests (ASan/UBSan too)
+        run: research/codec2/fetch.sh && SANITIZE=1 research/codec2/build_host.sh
+      - name: c2x1600 unit tests
+        run: |
+          research/codec2/_work/host/test_c2x1600 research/codec2/_work/codec2
+          research/codec2/_work/host/test_c2x1600_san research/codec2/_work/codec2
+      - name: CK803S size and static stack builds (linked only, never run or flashed)
+        run: |
+          firmware/scripts/fetch_toolchain.sh
+          research/codec2/cross/build_csky.sh
+          for c in fx1600-full ref-full; do
+            python3 research/codec2/cross/stack_depth.py --objdump firmware/_work/toolchain/opt/csky-elf/bin/csky-elf-objdump \
+              research/codec2/_work/csky/$c-O2/$c.elf c2fx_decode c2x1600_decode c2x1600_encode codec2_decode_1600 codec2_encode_1600
+          done
+
   release:
     # Alpha 0.2 hardware-validation candidate: collects the tested artifacts; install_ready stays false.
     needs: [linux, windows-validation, firmware]

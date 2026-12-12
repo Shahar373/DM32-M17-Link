@@ -1,0 +1,1345 @@
+{
+ "speech": [
+  {
+   "file": "c2fx/tests/data/voice/test_transmission.pcm",
+   "desc": "synth, RadioFoundry phrase"
+  },
+  {
+   "file": "c2fx/tests/data/voice/low_voice.pcm",
+   "desc": "synth, low pitch"
+  },
+  {
+   "file": "c2fx/tests/data/voice/high_voice.pcm",
+   "desc": "synth, high pitch"
+  },
+  {
+   "file": "c2fx/tests/data/voice/ten_second_countdown.pcm",
+   "desc": "synth, countdown"
+  },
+  {
+   "file": "codec2/raw/hts1a.raw",
+   "desc": "natural, male"
+  },
+  {
+   "file": "codec2/raw/hts2a.raw",
+   "desc": "natural, male"
+  },
+  {
+   "file": "codec2/raw/kristoff.raw",
+   "desc": "natural, male"
+  },
+  {
+   "file": "codec2/raw/ve9qrp_10s.raw",
+   "desc": "natural, off-air HF voice"
+  }
+ ],
+ "summary": {
+  "3200": {
+   "ref->ref": {
+    "stoi_mean": 0.864,
+    "stoi_min": 0.7861,
+    "mel_dist_db_mean": 6.16
+   },
+   "ref->fx": {
+    "stoi_mean": 0.8641,
+    "stoi_min": 0.7827,
+    "mel_dist_db_mean": 6.312
+   },
+   "fx->ref": {
+    "stoi_mean": 0.8704,
+    "stoi_min": 0.8164,
+    "mel_dist_db_mean": 6.18
+   },
+   "fx->fx": {
+    "stoi_mean": 0.868,
+    "stoi_min": 0.8033,
+    "mel_dist_db_mean": 6.31
+   },
+   "decoder_mel_dist_db_fx_vs_ref_mean": 1.746,
+   "encoder_frames_identical_mean": 0.3921,
+   "encoder_field_equal_mean": {
+    "v0": 0.9491,
+    "v1": 0.9368,
+    "w0": 0.4948,
+    "e": 0.9848,
+    "lsp0": 0.9498,
+    "lsp1": 0.9363,
+    "lsp2": 0.9674,
+    "lsp3": 0.9796,
+    "lsp4": 0.9708,
+    "lsp5": 0.9661,
+    "lsp6": 0.9577,
+    "lsp7": 0.9485,
+    "lsp8": 0.9582,
+    "lsp9": 0.9419
+   }
+  },
+  "1600": {
+   "ref->ref": {
+    "stoi_mean": 0.8216,
+    "stoi_min": 0.7532,
+    "mel_dist_db_mean": 6.984
+   },
+   "ref->fx": {
+    "stoi_mean": 0.8224,
+    "stoi_min": 0.7489,
+    "mel_dist_db_mean": 7.082
+   },
+   "fx->ref": {
+    "stoi_mean": 0.8229,
+    "stoi_min": 0.7702,
+    "mel_dist_db_mean": 7.034
+   },
+   "fx->fx": {
+    "stoi_mean": 0.8267,
+    "stoi_min": 0.7649,
+    "mel_dist_db_mean": 7.082
+   },
+   "decoder_mel_dist_db_fx_vs_ref_mean": 1.617,
+   "encoder_frames_identical_mean": 0.2525,
+   "encoder_field_equal_mean": {
+    "v0": 0.9474,
+    "v1": 0.9344,
+    "w0a": 0.5064,
+    "ea": 0.9869,
+    "v2": 0.9496,
+    "v3": 0.9375,
+    "w0b": 0.4904,
+    "eb": 0.9822,
+    "lsp0": 0.9776,
+    "lsp1": 0.9896,
+    "lsp2": 0.9943,
+    "lsp3": 0.9942,
+    "lsp4": 0.9924,
+    "lsp5": 0.9937,
+    "lsp6": 0.9878,
+    "lsp7": 0.9948,
+    "lsp8": 0.9928,
+    "lsp9": 0.986
+   }
+  }
+ },
+ "host_timing": {
+  "enc ref 3200": {
+   "host_us_avg": 33.89,
+   "host_us_max": 96.88,
+   "frame_ms": 20
+  },
+  "enc fx 3200": {
+   "host_us_avg": 28.93,
+   "host_us_max": 144.38,
+   "frame_ms": 20
+  },
+  "dec ref 3200": {
+   "host_us_avg": 21.35,
+   "host_us_max": 76.68,
+   "frame_ms": 20
+  },
+  "dec fx 3200": {
+   "host_us_avg": 50.86,
+   "host_us_max": 137.81,
+   "frame_ms": 20
+  },
+  "enc ref 1600": {
+   "host_us_avg": 66.6,
+   "host_us_max": 131.64,
+   "frame_ms": 40
+  },
+  "enc fx 1600": {
+   "host_us_avg": 54.3,
+   "host_us_max": 149.47,
+   "frame_ms": 40
+  },
+  "dec ref 1600": {
+   "host_us_avg": 40.75,
+   "host_us_max": 111.72,
+   "frame_ms": 40
+  },
+  "dec fx 1600": {
+   "host_us_avg": 101.81,
+   "host_us_max": 325.8,
+   "frame_ms": 40
+  }
+ },
+ "controls": {
+  "intact, ref decoder": {
+   "stoi": 0.8997,
+   "mel_dist_db_to_input": 5.16
+  },
+  "intact, fx decoder": {
+   "stoi": 0.9092,
+   "mel_dist_db_to_input": 5.286
+  },
+  "LSP fields randomised, ref decoder": {
+   "stoi": 0.548,
+   "mel_dist_db_to_input": 11.808
+  },
+  "LSP fields randomised, fx decoder": {
+   "stoi": 0.5439,
+   "mel_dist_db_to_input": 11.845
+  },
+  "w0 fields randomised, ref decoder": {
+   "stoi": 0.793,
+   "mel_dist_db_to_input": 5.8
+  },
+  "w0 fields randomised, fx decoder": {
+   "stoi": 0.7872,
+   "mel_dist_db_to_input": 5.957
+  }
+ },
+ "rows": [
+  {
+   "file": "c2fx/tests/data/voice/test_transmission.pcm",
+   "desc": "synth, RadioFoundry phrase",
+   "sha256": "8e14b486dee612c1f31ee7c3745ec7fb47b92e92e1c44940844d238b20c9557d",
+   "seconds": 2.08,
+   "mode": 3200,
+   "chains": {
+    "ref->ref": {
+     "delay_samples": 138,
+     "stoi": 0.891,
+     "mel_dist_db_to_input": 6.628
+    },
+    "ref->fx": {
+     "delay_samples": 168,
+     "stoi": 0.8954,
+     "mel_dist_db_to_input": 6.65
+    },
+    "fx->ref": {
+     "delay_samples": 326,
+     "stoi": 0.8984,
+     "mel_dist_db_to_input": 6.524
+    },
+    "fx->fx": {
+     "delay_samples": 322,
+     "stoi": 0.8981,
+     "mel_dist_db_to_input": 6.705
+    }
+   },
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.986,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.635,
+   "encoder_agreement": {
+    "frame_offset": 1,
+    "frames": 101,
+    "frames_identical": 0.32673267326732675,
+    "field_equal": {
+     "v0": 0.9801980198019802,
+     "v1": 0.9603960396039604,
+     "w0": 0.4752475247524752,
+     "e": 0.9504950495049505,
+     "lsp0": 0.9108910891089109,
+     "lsp1": 0.9108910891089109,
+     "lsp2": 0.9306930693069307,
+     "lsp3": 0.9603960396039604,
+     "lsp4": 0.9108910891089109,
+     "lsp5": 0.8910891089108911,
+     "lsp6": 0.8811881188118812,
+     "lsp7": 0.8415841584158416,
+     "lsp8": 0.9108910891089109,
+     "lsp9": 0.8316831683168316
+    },
+    "field_mean_abs_index_diff": {
+     "v0": 0.019801980198019802,
+     "v1": 0.039603960396039604,
+     "w0": 2.900990099009901,
+     "e": 0.0891089108910891,
+     "lsp0": 0.0891089108910891,
+     "lsp1": 0.09900990099009901,
+     "lsp2": 0.07920792079207921,
+     "lsp3": 0.0594059405940594,
+     "lsp4": 0.15841584158415842,
+     "lsp5": 0.19801980198019803,
+     "lsp6": 0.21782178217821782,
+     "lsp7": 0.5841584158415841,
+     "lsp8": 0.1782178217821782,
+     "lsp9": 0.44554455445544555
+    }
+   }
+  },
+  {
+   "file": "c2fx/tests/data/voice/test_transmission.pcm",
+   "desc": "synth, RadioFoundry phrase",
+   "sha256": "8e14b486dee612c1f31ee7c3745ec7fb47b92e92e1c44940844d238b20c9557d",
+   "seconds": 2.08,
+   "mode": 1600,
+   "chains": {
+    "ref->ref": {
+     "delay_samples": 182,
+     "stoi": 0.8164,
+     "mel_dist_db_to_input": 8.209
+    },
+    "ref->fx": {
+     "delay_samples": 171,
+     "stoi": 0.8257,
+     "mel_dist_db_to_input": 8.252
+    },
+    "fx->ref": {
+     "delay_samples": 488,
+     "stoi": 0.8247,
+     "mel_dist_db_to_input": 8.12
+    },
+    "fx->fx": {
+     "delay_samples": 483,
+     "stoi": 0.8248,
+     "mel_dist_db_to_input": 8.231
+    }
+   },
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.716,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.502,
+   "encoder_agreement": {
+    "frame_offset": 1,
+    "frames": 49,
+    "frames_identical": 0.14285714285714285,
+    "field_equal": {
+     "v0": 0.9591836734693877,
+     "v1": 0.9387755102040817,
+     "w0a": 0.5306122448979592,
+     "ea": 0.9591836734693877,
+     "v2": 1.0,
+     "v3": 0.9795918367346939,
+     "w0b": 0.42857142857142855,
+     "eb": 0.9387755102040817,
+     "lsp0": 0.9183673469387755,
+     "lsp1": 1.0,
+     "lsp2": 1.0,
+     "lsp3": 0.9795918367346939,
+     "lsp4": 0.9795918367346939,
+     "lsp5": 0.9795918367346939,
+     "lsp6": 0.9387755102040817,
+     "lsp7": 1.0,
+     "lsp8": 0.9795918367346939,
+     "lsp9": 0.9795918367346939
+    },
+    "field_mean_abs_index_diff": {
+     "v0": 0.04081632653061224,
+     "v1": 0.061224489795918366,
+     "w0a": 1.4489795918367347,
+     "ea": 0.08163265306122448,
+     "v2": 0.0,
+     "v3": 0.02040816326530612,
+     "w0b": 4.122448979591836,
+     "eb": 0.10204081632653061,
+     "lsp0": 0.08163265306122448,
+     "lsp1": 0.0,
+     "lsp2": 0.0,
+     "lsp3": 0.02040816326530612,
+     "lsp4": 0.02040816326530612,
+     "lsp5": 0.04081632653061224,
+     "lsp6": 0.061224489795918366,
+     "lsp7": 0.0,
+     "lsp8": 0.061224489795918366,
+     "lsp9": 0.02040816326530612
+    }
+   }
+  },
+  {
+   "file": "c2fx/tests/data/voice/low_voice.pcm",
+   "desc": "synth, low pitch",
+   "sha256": "1ab90121f31d1b99b86dd329b59efaac4d9e36cb80ba223330148e7ac89aecce",
+   "seconds": 6.14,
+   "mode": 3200,
+   "chains": {
+    "ref->ref": {
+     "delay_samples": 184,
+     "stoi": 0.8636,
+     "mel_dist_db_to_input": 7.245
+    },
+    "ref->fx": {
+     "delay_samples": 179,
+     "stoi": 0.871,
+     "mel_dist_db_to_input": 7.096
+    },
+    "fx->ref": {
+     "delay_samples": 284,
+     "stoi": 0.8633,
+     "mel_dist_db_to_input": 7.476
+    },
+    "fx->fx": {
+     "delay_samples": 335,
+     "stoi": 0.8741,
+     "mel_dist_db_to_input": 7.113
+    }
+   },
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.609,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.579,
+   "encoder_agreement": {
+    "frame_offset": 1,
+    "frames": 304,
+    "frames_identical": 0.5131578947368421,
+    "field_equal": {
+     "v0": 0.9605263157894737,
+     "v1": 0.9638157894736842,
+     "w0": 0.5822368421052632,
+     "e": 0.9967105263157895,
+     "lsp0": 0.9901315789473685,
+     "lsp1": 0.9671052631578947,
+     "lsp2": 0.9638157894736842,
+     "lsp3": 0.993421052631579,
+     "lsp4": 0.9868421052631579,
+     "lsp5": 0.993421052631579,
+     "lsp6": 0.9835526315789473,
+     "lsp7": 0.9868421052631579,
+     "lsp8": 0.9901315789473685,
+     "lsp9": 0.9901315789473685
+    },
+    "field_mean_abs_index_diff": {
+     "v0": 0.039473684210526314,
+     "v1": 0.03618421052631579,
+     "w0": 3.5789473684210527,
+     "e": 0.003289473684210526,
+     "lsp0": 0.009868421052631578,
+     "lsp1": 0.03289473684210526,
+     "lsp2": 0.03618421052631579,
+     "lsp3": 0.006578947368421052,
+     "lsp4": 0.013157894736842105,
+     "lsp5": 0.006578947368421052,
+     "lsp6": 0.01644736842105263,
+     "lsp7": 0.013157894736842105,
+     "lsp8": 0.009868421052631578,
+     "lsp9": 0.02631578947368421
+    }
+   }
+  },
+  {
+   "file": "c2fx/tests/data/voice/low_voice.pcm",
+   "desc": "synth, low pitch",
+   "sha256": "1ab90121f31d1b99b86dd329b59efaac4d9e36cb80ba223330148e7ac89aecce",
+   "seconds": 6.14,
+   "mode": 1600,
+   "chains": {
+    "ref->ref": {
+     "delay_samples": 189,
+     "stoi": 0.8372,
+     "mel_dist_db_to_input": 8.061
+    },
+    "ref->fx": {
+     "delay_samples": 181,
+     "stoi": 0.8435,
+     "mel_dist_db_to_input": 7.966
+    },
+    "fx->ref": {
+     "delay_samples": 539,
+     "stoi": 0.8139,
+     "mel_dist_db_to_input": 8.353
+    },
+    "fx->fx": {
+     "delay_samples": 496,
+     "stoi": 0.8448,
+     "mel_dist_db_to_input": 7.953
+    }
+   },
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.53,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.54,
+   "encoder_agreement": {
+    "frame_offset": 1,
+    "frames": 150,
+    "frames_identical": 0.38666666666666666,
+    "field_equal": {
+     "v0": 0.9533333333333334,
+     "v1": 0.9733333333333334,
+     "w0a": 0.6,
+     "ea": 1.0,
+     "v2": 0.9666666666666667,
+     "v3": 0.9533333333333334,
+     "w0b": 0.5666666666666667,
+     "eb": 0.9933333333333333,
+     "lsp0": 0.9866666666666667,
+     "lsp1": 0.9866666666666667,
+     "lsp2": 0.9933333333333333,
+     "lsp3": 1.0,
+     "lsp4": 1.0,
+     "lsp5": 1.0,
+     "lsp6": 0.9933333333333333,
+     "lsp7": 1.0,
+     "lsp8": 1.0,
+     "lsp9": 0.9933333333333333
+    },
+    "field_mean_abs_index_diff": {
+     "v0": 0.04666666666666667,
+     "v1": 0.02666666666666667,
+     "w0a": 3.92,
+     "ea": 0.0,
+     "v2": 0.03333333333333333,
+     "v3": 0.04666666666666667,
+     "w0b": 3.2933333333333334,
+     "eb": 0.006666666666666667,
+     "lsp0": 0.013333333333333334,
+     "lsp1": 0.013333333333333334,
+     "lsp2": 0.006666666666666667,
+     "lsp3": 0.0,
+     "lsp4": 0.0,
+     "lsp5": 0.0,
+     "lsp6": 0.006666666666666667,
+     "lsp7": 0.0,
+     "lsp8": 0.0,
+     "lsp9": 0.006666666666666667
+    }
+   }
+  },
+  {
+   "file": "c2fx/tests/data/voice/high_voice.pcm",
+   "desc": "synth, high pitch",
+   "sha256": "c230590d5056d892d153d4f3d21e7cc69897932d2da22b1e06bf5a59a0ee9d60",
+   "seconds": 6.18,
+   "mode": 3200,
+   "chains": {
+    "ref->ref": {
+     "delay_samples": 159,
+     "stoi": 0.81,
+     "mel_dist_db_to_input": 7.374
+    },
+    "ref->fx": {
+     "delay_samples": 172,
+     "stoi": 0.8087,
+     "mel_dist_db_to_input": 7.438
+    },
+    "fx->ref": {
+     "delay_samples": 313,
+     "stoi": 0.8164,
+     "mel_dist_db_to_input": 7.457
+    },
+    "fx->fx": {
+     "delay_samples": 316,
+     "stoi": 0.8115,
+     "mel_dist_db_to_input": 7.535
+    }
+   },
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.861,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.613,
+   "encoder_agreement": {
+    "frame_offset": 1,
+    "frames": 306,
+    "frames_identical": 0.565359477124183,
+    "field_equal": {
+     "v0": 0.9444444444444444,
+     "v1": 0.9444444444444444,
+     "w0": 0.6601307189542484,
+     "e": 1.0,
+     "lsp0": 0.9869281045751634,
+     "lsp1": 0.9640522875816994,
+     "lsp2": 0.9640522875816994,
+     "lsp3": 0.9836601307189542,
+     "lsp4": 0.9934640522875817,
+     "lsp5": 0.9934640522875817,
+     "lsp6": 0.9771241830065359,
+     "lsp7": 0.9803921568627451,
+     "lsp8": 0.9803921568627451,
+     "lsp9": 0.9803921568627451
+    },
+    "field_mean_abs_index_diff": {
+     "v0": 0.05555555555555555,
+     "v1": 0.05555555555555555,
+     "w0": 4.879084967320262,
+     "e": 0.0,
+     "lsp0": 0.013071895424836602,
+     "lsp1": 0.03594771241830065,
+     "lsp2": 0.03594771241830065,
+     "lsp3": 0.0196078431372549,
+     "lsp4": 0.006535947712418301,
+     "lsp5": 0.006535947712418301,
+     "lsp6": 0.02287581699346405,
+     "lsp7": 0.0196078431372549,
+     "lsp8": 0.0196078431372549,
+     "lsp9": 0.0196078431372549
+    }
+   }
+  },
+  {
+   "file": "c2fx/tests/data/voice/high_voice.pcm",
+   "desc": "synth, high pitch",
+   "sha256": "c230590d5056d892d153d4f3d21e7cc69897932d2da22b1e06bf5a59a0ee9d60",
+   "seconds": 6.18,
+   "mode": 1600,
+   "chains": {
+    "ref->ref": {
+     "delay_samples": 158,
+     "stoi": 0.7678,
+     "mel_dist_db_to_input": 8.035
+    },
+    "ref->fx": {
+     "delay_samples": 176,
+     "stoi": 0.7629,
+     "mel_dist_db_to_input": 8.146
+    },
+    "fx->ref": {
+     "delay_samples": 472,
+     "stoi": 0.7702,
+     "mel_dist_db_to_input": 8.137
+    },
+    "fx->fx": {
+     "delay_samples": 469,
+     "stoi": 0.7649,
+     "mel_dist_db_to_input": 8.188
+    }
+   },
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.756,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.574,
+   "encoder_agreement": {
+    "frame_offset": 1,
+    "frames": 151,
+    "frames_identical": 0.4370860927152318,
+    "field_equal": {
+     "v0": 0.9470198675496688,
+     "v1": 0.9403973509933775,
+     "w0a": 0.6291390728476821,
+     "ea": 1.0,
+     "v2": 0.9403973509933775,
+     "v3": 0.9470198675496688,
+     "w0b": 0.7019867549668874,
+     "eb": 1.0,
+     "lsp0": 0.9867549668874173,
+     "lsp1": 0.9735099337748344,
+     "lsp2": 1.0,
+     "lsp3": 1.0,
+     "lsp4": 1.0,
+     "lsp5": 1.0,
+     "lsp6": 1.0,
+     "lsp7": 1.0,
+     "lsp8": 1.0,
+     "lsp9": 0.9933774834437086
+    },
+    "field_mean_abs_index_diff": {
+     "v0": 0.052980132450331126,
+     "v1": 0.059602649006622516,
+     "w0a": 3.205298013245033,
+     "ea": 0.0,
+     "v2": 0.059602649006622516,
+     "v3": 0.052980132450331126,
+     "w0b": 6.662251655629139,
+     "eb": 0.0,
+     "lsp0": 0.013245033112582781,
+     "lsp1": 0.026490066225165563,
+     "lsp2": 0.0,
+     "lsp3": 0.0,
+     "lsp4": 0.0,
+     "lsp5": 0.0,
+     "lsp6": 0.0,
+     "lsp7": 0.0,
+     "lsp8": 0.0,
+     "lsp9": 0.006622516556291391
+    }
+   }
+  },
+  {
+   "file": "c2fx/tests/data/voice/ten_second_countdown.pcm",
+   "desc": "synth, countdown",
+   "sha256": "de0c72b175162e4580edd6bee71b50b5e74b50122521f01127597ab67ff21b0f",
+   "seconds": 10.8,
+   "mode": 3200,
+   "chains": {
+    "ref->ref": {
+     "delay_samples": 174,
+     "stoi": 0.8922,
+     "mel_dist_db_to_input": 7.21
+    },
+    "ref->fx": {
+     "delay_samples": 181,
+     "stoi": 0.8848,
+     "mel_dist_db_to_input": 7.479
+    },
+    "fx->ref": {
+     "delay_samples": 317,
+     "stoi": 0.896,
+     "mel_dist_db_to_input": 7.151
+    },
+    "fx->fx": {
+     "delay_samples": 320,
+     "stoi": 0.8955,
+     "mel_dist_db_to_input": 7.288
+    }
+   },
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.987,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 2.1,
+   "encoder_agreement": {
+    "frame_offset": 1,
+    "frames": 537,
+    "frames_identical": 0.2905027932960894,
+    "field_equal": {
+     "v0": 0.9236499068901304,
+     "v1": 0.9292364990689013,
+     "w0": 0.4506517690875233,
+     "e": 0.9459962756052142,
+     "lsp0": 0.931098696461825,
+     "lsp1": 0.9180633147113594,
+     "lsp2": 0.9478584729981379,
+     "lsp3": 0.9385474860335196,
+     "lsp4": 0.925512104283054,
+     "lsp5": 0.9031657355679702,
+     "lsp6": 0.9106145251396648,
+     "lsp7": 0.9068901303538175,
+     "lsp8": 0.8957169459962756,
+     "lsp9": 0.8659217877094972
+    },
+    "field_mean_abs_index_diff": {
+     "v0": 0.07635009310986965,
+     "v1": 0.07076350093109869,
+     "w0": 3.7001862197392925,
+     "e": 0.08752327746741155,
+     "lsp0": 0.08752327746741155,
+     "lsp1": 0.10986964618249534,
+     "lsp2": 0.1340782122905028,
+     "lsp3": 0.12290502793296089,
+     "lsp4": 0.21042830540037244,
+     "lsp5": 0.2569832402234637,
+     "lsp6": 0.2774674115456238,
+     "lsp7": 0.3426443202979516,
+     "lsp8": 0.3165735567970205,
+     "lsp9": 0.44320297951582865
+    }
+   }
+  },
+  {
+   "file": "c2fx/tests/data/voice/ten_second_countdown.pcm",
+   "desc": "synth, countdown",
+   "sha256": "de0c72b175162e4580edd6bee71b50b5e74b50122521f01127597ab67ff21b0f",
+   "seconds": 10.8,
+   "mode": 1600,
+   "chains": {
+    "ref->ref": {
+     "delay_samples": 136,
+     "stoi": 0.8341,
+     "mel_dist_db_to_input": 8.2
+    },
+    "ref->fx": {
+     "delay_samples": 133,
+     "stoi": 0.8307,
+     "mel_dist_db_to_input": 8.283
+    },
+    "fx->ref": {
+     "delay_samples": 470,
+     "stoi": 0.8401,
+     "mel_dist_db_to_input": 8.132
+    },
+    "fx->fx": {
+     "delay_samples": 473,
+     "stoi": 0.8393,
+     "mel_dist_db_to_input": 8.19
+    }
+   },
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.495,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.702,
+   "encoder_agreement": {
+    "frame_offset": 1,
+    "frames": 267,
+    "frames_identical": 0.1760299625468165,
+    "field_equal": {
+     "v0": 0.9250936329588015,
+     "v1": 0.9438202247191011,
+     "w0a": 0.45692883895131087,
+     "ea": 0.9438202247191011,
+     "v2": 0.9213483146067416,
+     "v3": 0.9138576779026217,
+     "w0b": 0.44569288389513106,
+     "eb": 0.947565543071161,
+     "lsp0": 0.9925093632958801,
+     "lsp1": 0.9962546816479401,
+     "lsp2": 0.9925093632958801,
+     "lsp3": 0.9737827715355806,
+     "lsp4": 0.9737827715355806,
+     "lsp5": 0.9700374531835206,
+     "lsp6": 0.9700374531835206,
+     "lsp7": 0.9662921348314607,
+     "lsp8": 0.9625468164794008,
+     "lsp9": 0.9438202247191011
+    },
+    "field_mean_abs_index_diff": {
+     "v0": 0.0749063670411985,
+     "v1": 0.056179775280898875,
+     "w0a": 3.6104868913857677,
+     "ea": 0.06741573033707865,
+     "v2": 0.07865168539325842,
+     "v3": 0.08614232209737828,
+     "w0b": 3.808988764044944,
+     "eb": 0.10861423220973783,
+     "lsp0": 0.011235955056179775,
+     "lsp1": 0.003745318352059925,
+     "lsp2": 0.00749063670411985,
+     "lsp3": 0.0299625468164794,
+     "lsp4": 0.03745318352059925,
+     "lsp5": 0.04119850187265917,
+     "lsp6": 0.03745318352059925,
+     "lsp7": 0.04868913857677903,
+     "lsp8": 0.0599250936329588,
+     "lsp9": 0.06741573033707865
+    }
+   }
+  },
+  {
+   "file": "codec2/raw/hts1a.raw",
+   "desc": "natural, male",
+   "sha256": "95c1671d643dfb8c3cdda31ba552635742807b491fab816a198092437e9dbfae",
+   "seconds": 3.0,
+   "mode": 3200,
+   "chains": {
+    "ref->ref": {
+     "delay_samples": 161,
+     "stoi": 0.9293,
+     "mel_dist_db_to_input": 4.462
+    },
+    "ref->fx": {
+     "delay_samples": 175,
+     "stoi": 0.9329,
+     "mel_dist_db_to_input": 4.567
+    },
+    "fx->ref": {
+     "delay_samples": 329,
+     "stoi": 0.918,
+     "mel_dist_db_to_input": 4.419
+    },
+    "fx->fx": {
+     "delay_samples": 324,
+     "stoi": 0.9309,
+     "mel_dist_db_to_input": 4.592
+    }
+   },
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.675,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.554,
+   "encoder_agreement": {
+    "frame_offset": 1,
+    "frames": 147,
+    "frames_identical": 0.40816326530612246,
+    "field_equal": {
+     "v0": 0.9659863945578231,
+     "v1": 0.9183673469387755,
+     "w0": 0.4897959183673469,
+     "e": 1.0,
+     "lsp0": 0.9319727891156463,
+     "lsp1": 0.9251700680272109,
+     "lsp2": 0.9863945578231292,
+     "lsp3": 0.9795918367346939,
+     "lsp4": 0.9659863945578231,
+     "lsp5": 0.9795918367346939,
+     "lsp6": 0.9727891156462585,
+     "lsp7": 0.9727891156462585,
+     "lsp8": 0.9795918367346939,
+     "lsp9": 0.9863945578231292
+    },
+    "field_mean_abs_index_diff": {
+     "v0": 0.034013605442176874,
+     "v1": 0.08163265306122448,
+     "w0": 5.843537414965986,
+     "e": 0.0,
+     "lsp0": 0.06802721088435375,
+     "lsp1": 0.07482993197278912,
+     "lsp2": 0.013605442176870748,
+     "lsp3": 0.02040816326530612,
+     "lsp4": 0.047619047619047616,
+     "lsp5": 0.02040816326530612,
+     "lsp6": 0.027210884353741496,
+     "lsp7": 0.027210884353741496,
+     "lsp8": 0.02040816326530612,
+     "lsp9": 0.013605442176870748
+    }
+   }
+  },
+  {
+   "file": "codec2/raw/hts1a.raw",
+   "desc": "natural, male",
+   "sha256": "95c1671d643dfb8c3cdda31ba552635742807b491fab816a198092437e9dbfae",
+   "seconds": 3.0,
+   "mode": 1600,
+   "chains": {
+    "ref->ref": {
+     "delay_samples": 163,
+     "stoi": 0.8997,
+     "mel_dist_db_to_input": 5.16
+    },
+    "ref->fx": {
+     "delay_samples": 183,
+     "stoi": 0.9092,
+     "mel_dist_db_to_input": 5.286
+    },
+    "fx->ref": {
+     "delay_samples": 498,
+     "stoi": 0.895,
+     "mel_dist_db_to_input": 5.208
+    },
+    "fx->fx": {
+     "delay_samples": 498,
+     "stoi": 0.903,
+     "mel_dist_db_to_input": 5.315
+    }
+   },
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.686,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.569,
+   "encoder_agreement": {
+    "frame_offset": 1,
+    "frames": 72,
+    "frames_identical": 0.2222222222222222,
+    "field_equal": {
+     "v0": 0.9583333333333334,
+     "v1": 0.9027777777777778,
+     "w0a": 0.4722222222222222,
+     "ea": 1.0,
+     "v2": 0.9722222222222222,
+     "v3": 0.9305555555555556,
+     "w0b": 0.5138888888888888,
+     "eb": 1.0,
+     "lsp0": 0.9583333333333334,
+     "lsp1": 0.9861111111111112,
+     "lsp2": 0.9861111111111112,
+     "lsp3": 1.0,
+     "lsp4": 0.9861111111111112,
+     "lsp5": 1.0,
+     "lsp6": 1.0,
+     "lsp7": 1.0,
+     "lsp8": 1.0,
+     "lsp9": 1.0
+    },
+    "field_mean_abs_index_diff": {
+     "v0": 0.041666666666666664,
+     "v1": 0.09722222222222222,
+     "w0a": 2.4583333333333335,
+     "ea": 0.0,
+     "v2": 0.027777777777777776,
+     "v3": 0.06944444444444445,
+     "w0b": 9.11111111111111,
+     "eb": 0.0,
+     "lsp0": 0.041666666666666664,
+     "lsp1": 0.013888888888888888,
+     "lsp2": 0.013888888888888888,
+     "lsp3": 0.0,
+     "lsp4": 0.013888888888888888,
+     "lsp5": 0.0,
+     "lsp6": 0.0,
+     "lsp7": 0.0,
+     "lsp8": 0.0,
+     "lsp9": 0.0
+    }
+   }
+  },
+  {
+   "file": "codec2/raw/hts2a.raw",
+   "desc": "natural, male",
+   "sha256": "8121879571101c459e82a4e89d8c1ce2d58a66609b14d2e240348289aacdbb70",
+   "seconds": 3.0,
+   "mode": 3200,
+   "chains": {
+    "ref->ref": {
+     "delay_samples": 169,
+     "stoi": 0.8806,
+     "mel_dist_db_to_input": 5.142
+    },
+    "ref->fx": {
+     "delay_samples": 157,
+     "stoi": 0.8914,
+     "mel_dist_db_to_input": 5.495
+    },
+    "fx->ref": {
+     "delay_samples": 326,
+     "stoi": 0.8855,
+     "mel_dist_db_to_input": 5.142
+    },
+    "fx->fx": {
+     "delay_samples": 308,
+     "stoi": 0.8748,
+     "mel_dist_db_to_input": 5.467
+    }
+   },
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.668,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.646,
+   "encoder_agreement": {
+    "frame_offset": 1,
+    "frames": 147,
+    "frames_identical": 0.3469387755102041,
+    "field_equal": {
+     "v0": 0.9727891156462585,
+     "v1": 0.9455782312925171,
+     "w0": 0.42857142857142855,
+     "e": 0.9931972789115646,
+     "lsp0": 0.9523809523809523,
+     "lsp1": 0.9387755102040817,
+     "lsp2": 0.9863945578231292,
+     "lsp3": 0.9931972789115646,
+     "lsp4": 1.0,
+     "lsp5": 0.9863945578231292,
+     "lsp6": 0.9727891156462585,
+     "lsp7": 0.9455782312925171,
+     "lsp8": 0.9455782312925171,
+     "lsp9": 0.9591836734693877
+    },
+    "field_mean_abs_index_diff": {
+     "v0": 0.027210884353741496,
+     "v1": 0.05442176870748299,
+     "w0": 5.35374149659864,
+     "e": 0.006802721088435374,
+     "lsp0": 0.047619047619047616,
+     "lsp1": 0.061224489795918366,
+     "lsp2": 0.013605442176870748,
+     "lsp3": 0.006802721088435374,
+     "lsp4": 0.0,
+     "lsp5": 0.013605442176870748,
+     "lsp6": 0.027210884353741496,
+     "lsp7": 0.05442176870748299,
+     "lsp8": 0.05442176870748299,
+     "lsp9": 0.04081632653061224
+    }
+   }
+  },
+  {
+   "file": "codec2/raw/hts2a.raw",
+   "desc": "natural, male",
+   "sha256": "8121879571101c459e82a4e89d8c1ce2d58a66609b14d2e240348289aacdbb70",
+   "seconds": 3.0,
+   "mode": 1600,
+   "chains": {
+    "ref->ref": {
+     "delay_samples": 135,
+     "stoi": 0.8447,
+     "mel_dist_db_to_input": 5.6
+    },
+    "ref->fx": {
+     "delay_samples": 152,
+     "stoi": 0.8525,
+     "mel_dist_db_to_input": 5.853
+    },
+    "fx->ref": {
+     "delay_samples": 448,
+     "stoi": 0.8297,
+     "mel_dist_db_to_input": 5.665
+    },
+    "fx->fx": {
+     "delay_samples": 464,
+     "stoi": 0.8405,
+     "mel_dist_db_to_input": 5.919
+    }
+   },
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.684,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.712,
+   "encoder_agreement": {
+    "frame_offset": 1,
+    "frames": 72,
+    "frames_identical": 0.16666666666666666,
+    "field_equal": {
+     "v0": 0.9861111111111112,
+     "v1": 0.9305555555555556,
+     "w0a": 0.5,
+     "ea": 1.0,
+     "v2": 0.9583333333333334,
+     "v3": 0.9583333333333334,
+     "w0b": 0.375,
+     "eb": 0.9861111111111112,
+     "lsp0": 0.9861111111111112,
+     "lsp1": 0.9861111111111112,
+     "lsp2": 0.9861111111111112,
+     "lsp3": 1.0,
+     "lsp4": 1.0,
+     "lsp5": 1.0,
+     "lsp6": 1.0,
+     "lsp7": 1.0,
+     "lsp8": 1.0,
+     "lsp9": 0.9861111111111112
+    },
+    "field_mean_abs_index_diff": {
+     "v0": 0.013888888888888888,
+     "v1": 0.06944444444444445,
+     "w0a": 5.430555555555555,
+     "ea": 0.0,
+     "v2": 0.041666666666666664,
+     "v3": 0.041666666666666664,
+     "w0b": 5.055555555555555,
+     "eb": 0.013888888888888888,
+     "lsp0": 0.013888888888888888,
+     "lsp1": 0.013888888888888888,
+     "lsp2": 0.013888888888888888,
+     "lsp3": 0.0,
+     "lsp4": 0.0,
+     "lsp5": 0.0,
+     "lsp6": 0.0,
+     "lsp7": 0.0,
+     "lsp8": 0.0,
+     "lsp9": 0.013888888888888888
+    }
+   }
+  },
+  {
+   "file": "codec2/raw/kristoff.raw",
+   "desc": "natural, male",
+   "sha256": "d1a955308fd4fc08157e19a20322cd51074c74542b9184c6f49394d5e8bc87d7",
+   "seconds": 5.0,
+   "mode": 3200,
+   "chains": {
+    "ref->ref": {
+     "delay_samples": 148,
+     "stoi": 0.7861,
+     "mel_dist_db_to_input": 6.328
+    },
+    "ref->fx": {
+     "delay_samples": 139,
+     "stoi": 0.7827,
+     "mel_dist_db_to_input": 6.812
+    },
+    "fx->ref": {
+     "delay_samples": 320,
+     "stoi": 0.8229,
+     "mel_dist_db_to_input": 6.305
+    },
+    "fx->fx": {
+     "delay_samples": 303,
+     "stoi": 0.8033,
+     "mel_dist_db_to_input": 6.723
+    }
+   },
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.612,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.328,
+   "encoder_agreement": {
+    "frame_offset": 1,
+    "frames": 247,
+    "frames_identical": 0.2793522267206478,
+    "field_equal": {
+     "v0": 0.97165991902834,
+     "v1": 0.9676113360323887,
+     "w0": 0.3603238866396761,
+     "e": 0.9919028340080972,
+     "lsp0": 0.9271255060728745,
+     "lsp1": 0.9149797570850202,
+     "lsp2": 0.9838056680161943,
+     "lsp3": 0.9919028340080972,
+     "lsp4": 0.9919028340080972,
+     "lsp5": 0.9838056680161943,
+     "lsp6": 0.9757085020242915,
+     "lsp7": 0.9676113360323887,
+     "lsp8": 0.979757085020243,
+     "lsp9": 0.9554655870445344
+    },
+    "field_mean_abs_index_diff": {
+     "v0": 0.02834008097165992,
+     "v1": 0.032388663967611336,
+     "w0": 4.732793522267206,
+     "e": 0.008097165991902834,
+     "lsp0": 0.0728744939271255,
+     "lsp1": 0.08502024291497975,
+     "lsp2": 0.016194331983805668,
+     "lsp3": 0.008097165991902834,
+     "lsp4": 0.008097165991902834,
+     "lsp5": 0.016194331983805668,
+     "lsp6": 0.03643724696356275,
+     "lsp7": 0.032388663967611336,
+     "lsp8": 0.020242914979757085,
+     "lsp9": 0.044534412955465584
+    }
+   }
+  },
+  {
+   "file": "codec2/raw/kristoff.raw",
+   "desc": "natural, male",
+   "sha256": "d1a955308fd4fc08157e19a20322cd51074c74542b9184c6f49394d5e8bc87d7",
+   "seconds": 5.0,
+   "mode": 1600,
+   "chains": {
+    "ref->ref": {
+     "delay_samples": 151,
+     "stoi": 0.7532,
+     "mel_dist_db_to_input": 6.991
+    },
+    "ref->fx": {
+     "delay_samples": 142,
+     "stoi": 0.7489,
+     "mel_dist_db_to_input": 7.168
+    },
+    "fx->ref": {
+     "delay_samples": 485,
+     "stoi": 0.7946,
+     "mel_dist_db_to_input": 6.968
+    },
+    "fx->fx": {
+     "delay_samples": 476,
+     "stoi": 0.7819,
+     "mel_dist_db_to_input": 7.098
+    }
+   },
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.491,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.239,
+   "encoder_agreement": {
+    "frame_offset": 1,
+    "frames": 122,
+    "frames_identical": 0.19672131147540983,
+    "field_equal": {
+     "v0": 0.9754098360655737,
+     "v1": 0.9672131147540983,
+     "w0a": 0.3524590163934426,
+     "ea": 0.9918032786885246,
+     "v2": 0.9672131147540983,
+     "v3": 0.9672131147540983,
+     "w0b": 0.3770491803278688,
+     "eb": 0.9918032786885246,
+     "lsp0": 1.0,
+     "lsp1": 0.9918032786885246,
+     "lsp2": 1.0,
+     "lsp3": 1.0,
+     "lsp4": 1.0,
+     "lsp5": 1.0,
+     "lsp6": 1.0,
+     "lsp7": 0.9918032786885246,
+     "lsp8": 1.0,
+     "lsp9": 0.9918032786885246
+    },
+    "field_mean_abs_index_diff": {
+     "v0": 0.02459016393442623,
+     "v1": 0.03278688524590164,
+     "w0a": 4.704918032786885,
+     "ea": 0.00819672131147541,
+     "v2": 0.03278688524590164,
+     "v3": 0.03278688524590164,
+     "w0b": 4.729508196721311,
+     "eb": 0.00819672131147541,
+     "lsp0": 0.0,
+     "lsp1": 0.00819672131147541,
+     "lsp2": 0.0,
+     "lsp3": 0.0,
+     "lsp4": 0.0,
+     "lsp5": 0.0,
+     "lsp6": 0.0,
+     "lsp7": 0.00819672131147541,
+     "lsp8": 0.0,
+     "lsp9": 0.00819672131147541
+    }
+   }
+  },
+  {
+   "file": "codec2/raw/ve9qrp_10s.raw",
+   "desc": "natural, off-air HF voice",
+   "sha256": "b5554e78d9a5d34e886df2142d3e9327c11688b9aacb6404dea2de67d20df13b",
+   "seconds": 10.0,
+   "mode": 3200,
+   "chains": {
+    "ref->ref": {
+     "delay_samples": 147,
+     "stoi": 0.8591,
+     "mel_dist_db_to_input": 4.895
+    },
+    "ref->fx": {
+     "delay_samples": 138,
+     "stoi": 0.8463,
+     "mel_dist_db_to_input": 4.963
+    },
+    "fx->ref": {
+     "delay_samples": 316,
+     "stoi": 0.8625,
+     "mel_dist_db_to_input": 4.968
+    },
+    "fx->fx": {
+     "delay_samples": 302,
+     "stoi": 0.8559,
+     "mel_dist_db_to_input": 5.061
+    }
+   },
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.57,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.551,
+   "encoder_agreement": {
+    "frame_offset": 1,
+    "frames": 497,
+    "frames_identical": 0.40643863179074446,
+    "field_equal": {
+     "v0": 0.8732394366197183,
+     "v1": 0.8651911468812877,
+     "w0": 0.5110663983903421,
+     "e": 1.0,
+     "lsp0": 0.9678068410462777,
+     "lsp1": 0.9517102615694165,
+     "lsp2": 0.9758551307847082,
+     "lsp3": 0.9959758551307847,
+     "lsp4": 0.9919517102615694,
+     "lsp5": 0.9979879275653923,
+     "lsp6": 0.9879275653923542,
+     "lsp7": 0.9859154929577465,
+     "lsp8": 0.9839034205231388,
+     "lsp9": 0.96579476861167
+    },
+    "field_mean_abs_index_diff": {
+     "v0": 0.1267605633802817,
+     "v1": 0.13480885311871227,
+     "w0": 4.496981891348089,
+     "e": 0.0,
+     "lsp0": 0.03219315895372234,
+     "lsp1": 0.0482897384305835,
+     "lsp2": 0.02414486921529175,
+     "lsp3": 0.004024144869215292,
+     "lsp4": 0.008048289738430584,
+     "lsp5": 0.002012072434607646,
+     "lsp6": 0.012072434607645875,
+     "lsp7": 0.014084507042253521,
+     "lsp8": 0.01609657947686117,
+     "lsp9": 0.03420523138832998
+    }
+   }
+  },
+  {
+   "file": "codec2/raw/ve9qrp_10s.raw",
+   "desc": "natural, off-air HF voice",
+   "sha256": "b5554e78d9a5d34e886df2142d3e9327c11688b9aacb6404dea2de67d20df13b",
+   "seconds": 10.0,
+   "mode": 1600,
+   "chains": {
+    "ref->ref": {
+     "delay_samples": 147,
+     "stoi": 0.8193,
+     "mel_dist_db_to_input": 5.613
+    },
+    "ref->fx": {
+     "delay_samples": 137,
+     "stoi": 0.8058,
+     "mel_dist_db_to_input": 5.703
+    },
+    "fx->ref": {
+     "delay_samples": 477,
+     "stoi": 0.8154,
+     "mel_dist_db_to_input": 5.692
+    },
+    "fx->fx": {
+     "delay_samples": 462,
+     "stoi": 0.8146,
+     "mel_dist_db_to_input": 5.765
+    }
+   },
+   "decoder_mel_dist_db_fx_vs_ref_on_ref_bits": 1.579,
+   "decoder_mel_dist_db_fx_vs_ref_on_fx_bits": 1.581,
+   "encoder_agreement": {
+    "frame_offset": 1,
+    "frames": 247,
+    "frames_identical": 0.291497975708502,
+    "field_equal": {
+     "v0": 0.8744939271255061,
+     "v1": 0.8785425101214575,
+     "w0a": 0.5101214574898786,
+     "ea": 1.0,
+     "v2": 0.8704453441295547,
+     "v3": 0.8502024291497976,
+     "w0b": 0.5141700404858299,
+     "eb": 1.0,
+     "lsp0": 0.9919028340080972,
+     "lsp1": 0.9959514170040485,
+     "lsp2": 0.9959514170040485,
+     "lsp3": 1.0,
+     "lsp4": 1.0,
+     "lsp5": 1.0,
+     "lsp6": 1.0,
+     "lsp7": 1.0,
+     "lsp8": 1.0,
+     "lsp9": 1.0
+    },
+    "field_mean_abs_index_diff": {
+     "v0": 0.12550607287449392,
+     "v1": 0.1214574898785425,
+     "w0a": 3.97165991902834,
+     "ea": 0.0,
+     "v2": 0.12955465587044535,
+     "v3": 0.14979757085020243,
+     "w0b": 5.004048582995951,
+     "eb": 0.0,
+     "lsp0": 0.008097165991902834,
+     "lsp1": 0.004048582995951417,
+     "lsp2": 0.004048582995951417,
+     "lsp3": 0.0,
+     "lsp4": 0.0,
+     "lsp5": 0.0,
+     "lsp6": 0.0,
+     "lsp7": 0.0,
+     "lsp8": 0.0,
+     "lsp9": 0.0
+    }
+   }
+  }
+ ],
+ "note": "objective measures on the host; not a listening test and not a radio measurement"
+}

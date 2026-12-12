@@ -1,0 +1,17 @@
+# cross/stack_depth.py on the O2 CK803S links (static estimate, never run)
+== fx1600-full
+c2fx_decode: 800 B  via c2fx_decode(124) > c2fx_envelope(444) > c2fx_lsp_to_lpc(172) > sin_quadrant_q30(60)
+c2fx_encode: 924 B  via c2fx_encode(84) > c2fx_lpc_analyze(364) > c2fx_levinson_q52(476)
+c2x1600_decode: 920 B  via c2x1600_decode(244) > c2fx_envelope(444) > c2fx_lsp_to_lpc(172) > sin_quadrant_q30(60)
+c2x1600_encode: 1100 B  via c2x1600_encode(260) > c2fx_lpc_analyze(364) > c2fx_levinson_q52(476)
+== ref-full
+codec2_create: 8936 B  via codec2_create(72) > make_analysis_window(8264) > cosf(16) > __ieee754_rem_pio2f(64) > __kernel_rem_pio2f(428) > scalbnf(8) > __mulsf3(72) > __muldi3(12)
+   indirect calls not followed in: __sflush_r, __sfvwrite_r
+codec2_decode_3200: 14752 B  via codec2_decode_3200(7016) > aks_to_M2(2148) > lpc_post_filter(5180) > kiss_fftr(64) > kiss_fft(28) > kf_work(148) > __muldf3(140) > __pack_d(28)
+   non-static frames (.su): decode_lspds_scalar, lsp_to_lpc
+codec2_decode_1600: 17524 B  via codec2_decode_1600(9788) > aks_to_M2(2148) > lpc_post_filter(5180) > kiss_fftr(64) > kiss_fft(28) > kf_work(148) > __muldf3(140) > __pack_d(28)
+   non-static frames (.su): decode_lsps_scalar, lsp_to_lpc
+codec2_encode_3200: 14232 B  via codec2_encode_3200(1460) > analyse_one_frame(4144) > nlp(4176) > codec2_fft_inplace(4108) > kiss_fft(28) > kf_work(148) > __muldf3(140) > __pack_d(28)
+   non-static frames (.su): cheb_poly_eva, encode_lspds_scalar, levinson_durbin, lpc_to_lsp, nlp, speech_to_uq_lsps
+codec2_encode_1600: 14240 B  via codec2_encode_1600(1468) > analyse_one_frame(4144) > nlp(4176) > codec2_fft_inplace(4108) > kiss_fft(28) > kf_work(148) > __muldf3(140) > __pack_d(28)
+   non-static frames (.su): cheb_poly_eva, encode_lsps_scalar, levinson_durbin, lpc_to_lsp, nlp, speech_to_uq_lsps

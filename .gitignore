@@ -11,3 +11,4 @@ captures/synthetic/*.cf32
 .venv/
 firmware/_work/
 captures/synthetic/*.sigmf-data
+research/codec2/_work/
