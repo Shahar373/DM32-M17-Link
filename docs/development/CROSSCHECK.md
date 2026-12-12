@@ -1,0 +1,45 @@
+# Independent cross-check (separate process)
+
+**Status: IMPLEMENTED, not yet run.** The harness is written and the other project's tools were built in the
+development container, but running them was not allowed in that session, so there is no result yet. The only
+independent evidence so far is the official m17-conformance suite (969 pass, 0 fail), which is unchanged.
+
+## What is compared
+
+| Check | Direction | Pass condition |
+|---|---|---|
+| A | our `m17link gen --mode stream` symbols → SP5WWP `m17-decoder-sym -c -v` | their decoder prints our SRC/DST and all 16-byte payloads, in order |
+| B | SP5WWP `m17-coder-sym` (LSF + payloads we choose) → our `m17link decode --format sym` | our LSF CRC passes, callsigns match, payloads match |
+
+Our `sym` format is int8 symbols (±1, ±3); theirs is float32. The harness converts in Python. All signals are
+synthetic; nothing touches RF or a radio.
+
+## The other implementation
+
+| Project | License | Commit |
+|---|---|---|
+| [M17-Project/libm17](https://github.com/M17-Project/libm17) | GPL-2.0 | `c749bb409c624baf3c189156c1c930630e981db1` |
+| [M17-Project/M17_Implementations](https://github.com/M17-Project/M17_Implementations) (SP5WWP tools) | GPL-2.0 | `92630c350573ee80d4c47888b0e15b53e9e41110` (with submodules) |
+
+**License boundary:** no GPL code is copied into this repository, linked or imported. The harness only starts their
+programs as separate processes and parses their text output. The M17 address encoding in the harness is written from
+the specification.
+
+## Running it
+
+Build their tools outside this repository (libm17 as a shared library, then `m17-coder-sym` and `m17-decoder-sym`
+against it, e.g. with `-Wl,-rpath,<libm17 dir>`), then:
+
+```bash
+python3 tools/crosscheck/crosscheck.py --ours build/tools/cli/m17link --sp5wwp <M17_Implementations>/SP5WWP
+```
+
+Exit status 0 means both checks passed. Record the output and both commits in TEST_REPORT.md.
+
+## Trusted-frame errors at low CNR
+
+Investigated in Phase 2 ([VOICE_QUALITY.md](VOICE_QUALITY.md), [THROUGHPUT.md](THROUGHPUT.md)): the data-stream trust
+threshold was not applied after a resync because the LSF state was cleared. The call's data type is now kept across
+resyncs (from the LSF, or from LICH chunk 2), and data-only streams are trusted only with ≤ 9 corrected bits (voice
+≤ 18). Wrong trusted frames over the CNR 5–8 dB sweep went from 270 to 14 (CNR 6: 83 → 0); regression test
+`test_data_stream_trust_survives_resyncs`.
