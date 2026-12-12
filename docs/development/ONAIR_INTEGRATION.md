@@ -56,7 +56,10 @@ the plugin ABI has no custom widgets.
 
 ## Packaging
 `tools/scripts/package_onair.sh` produces `build/packages/m17link-m17-0.1.0.onairplugin`, a zip with `manifest.json`,
-the library, `LICENSE.txt` and `THIRD_PARTY.txt`.
+the library, `LICENSE.txt` and `THIRD_PARTY.txt`; the zip is reproducible (fixed time stamps). `tools/scripts/package_windows.sh`
+adds the Windows DLL to the same package, so one file carries Linux and Windows (the CI artifact `windows-x64`). Install
+steps and the acceptance checks for a real OnAir: [docs/install/ONAIR.md](../install/ONAIR.md); synthetic 240 kS/s SigMF
+inputs: `captures/synthetic/` (`tools/recordings/make_recordings.py`).
 
 | Platform | Library | Status |
 |---|---|---|

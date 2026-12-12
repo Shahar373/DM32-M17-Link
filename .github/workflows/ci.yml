@@ -46,12 +46,18 @@ jobs:
         run: python tools/diagnostics/m17kiss.py --sim selftest
       - name: OnAir plugin package
         run: tools/scripts/package_onair.sh
+      - name: Synthetic SigMF recordings (generated, then decoded back and checked)
+        run: python tools/recordings/make_recordings.py --out build/recordings
       - uses: actions/upload-artifact@v4
         with:
           name: linux-results
           path: |
             build/conformance.json
             build/packages/*.onairplugin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-recordings
+          path: build/recordings
 
   sanitizers:
     runs-on: ubuntu-24.04
@@ -76,6 +82,17 @@ jobs:
           set(CMAKE_C_COMPILER x86_64-w64-mingw32-gcc)
           TC
           cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=mingw.cmake && cmake --build build-win -j
+      - name: Linux build (for the plugin package's .so)
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
+      - name: Windows x64 package (zip + SHA-256; the OnAir package carries the DLL and the .so)
+        run: WIN_BUILD=$PWD/build-win tools/scripts/package_windows.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: |
+            build/packages/M17Link-*-windows-x64.zip
+            build/packages/M17Link-*-windows-x64.zip.sha256
+            build/packages/*.onairplugin
 
   windows-msvc:
     runs-on: windows-2022
@@ -87,6 +104,14 @@ jobs:
           cmake --build build --config Release
       - name: C unit tests
         run: ctest --test-dir build -C Release --output-on-failure
+      - name: CLI round trip on Windows (synthetic packet, generated and decoded)
+        shell: pwsh
+        run: |
+          $cli = "build/tools/cli/Release/m17link.exe"
+          & $cli gen --mode packet --text hello --format cf32 --rate 48000 --out t.cf32
+          $out = (& $cli decode --in t.cf32 --rate 48000 --json none 2>&1) -join "`n"
+          Write-Output $out
+          if ($out -notmatch "packets ok=1") { throw "packet not decoded" }
 
   firmware:
     if: github.event_name == 'workflow_dispatch' && inputs.firmware

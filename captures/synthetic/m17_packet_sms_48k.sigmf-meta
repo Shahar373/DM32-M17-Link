@@ -1,0 +1,20 @@
+{
+  "global": {
+    "core:datatype": "cf32_le",
+    "core:sample_rate": 48000.0,
+    "core:version": "1.0.0",
+    "core:description": "M17 packet, synthetic FM IQ, offset 0.0 Hz, CNR 200.0 dB/9kHz, clock 0 ppm",
+    "core:recorder": "m17link 0.1.0",
+    "m17link:synthetic": true,
+    "m17link:spec_version": "2.2.0",
+    "m17link:generator": "m17link gen --mode packet --src N0CALL --text M17Link synthetic test packet. Not a real station. --format cf32 --rate 48000 --seed 1",
+    "core:author": "DM32-M17-Link synthetic generator (no radio, no antenna)"
+  },
+  "captures": [
+    {
+      "core:sample_start": 0,
+      "core:frequency": 0.0
+    }
+  ],
+  "annotations": []
+}

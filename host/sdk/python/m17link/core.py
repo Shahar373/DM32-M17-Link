@@ -3,7 +3,8 @@
 
 All protocol work happens in C; this module only marshals data.
 Set M17LINK_LIB to the shared library path, otherwise the build tree is
-searched (build/core/libm17link.so, .dylib or m17link.dll).
+searched (build/core/libm17link.so, .dylib or m17link.dll), after the package's own
+directory (the Windows package puts libm17link.dll there).
 """
 from __future__ import annotations
 
@@ -21,6 +22,10 @@ def _find_lib() -> str:
         return env
     names = {"win32": ["m17link.dll", "libm17link.dll"], "darwin": ["libm17link.dylib"]}.get(
         sys.platform, ["libm17link.so"])
+    here = pathlib.Path(__file__).resolve().parent     # a packaged SDK carries the library beside it
+    for n in names:
+        if (here / n).exists():
+            return str(here / n)
     for b in ("build", "build-release", "build/Release", "out"):
         for n in names:
             for sub in ("core", "core/Release", ""):

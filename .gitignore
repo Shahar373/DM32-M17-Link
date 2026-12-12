@@ -10,3 +10,4 @@ captures/synthetic/*.cf32
 !captures/synthetic/*.sigmf-meta
 .venv/
 firmware/_work/
+captures/synthetic/*.sigmf-data

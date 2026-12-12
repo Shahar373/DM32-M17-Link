@@ -17,6 +17,13 @@ for f in "$B/plugins/onair/m17link-m17.so" "${LIB_WINDOWS:-}" "${LIB_MACOS:-}"; 
 done
 mkdir -p "$OUT"
 rm -f "$OUT/$id-$ver.onairplugin"
-(cd "$st" && python3 -c "import zipfile,os,sys; z=zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED); [z.write(f) for f in sorted(os.listdir('.'))]" "$OUT/$id-$ver.onairplugin")
+# fixed time stamps and modes: the same inputs give the same package (and SHA-256)
+(cd "$st" && python3 -c "
+import zipfile, os, sys
+z = zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED)
+for f in sorted(os.listdir('.')):
+    i = zipfile.ZipInfo(f, (2026, 1, 1, 0, 0, 0)); i.compress_type = zipfile.ZIP_DEFLATED; i.external_attr = 0o644 << 16
+    z.writestr(i, open(f, 'rb').read())
+" "$OUT/$id-$ver.onairplugin")
 rm -rf "$st"
 echo "$OUT/$id-$ver.onairplugin"
