@@ -626,6 +626,7 @@ class SimBearer(Bearer):
         super().__init__(**kw)
         self.name, self.ch, self.time_scale = name.upper(), channel or SimChannel(), time_scale
         self.peer: SimBearer | None = None
+        self.medium: SimMedium | None = None
         self.rng = random.Random(self.ch.seed)
         self.capabilities = Capabilities(
             Protocol.SIMULATION, mtu=mtu, can_transmit=can_transmit, can_receive=True, integrity="crc16",
@@ -652,25 +653,44 @@ class SimBearer(Bearer):
         if t._cancel.is_set():
             return
         t.bytes_sent = t.size
-        peer = self.peer
-        if peer is None or peer.state == LinkState.CLOSED:
-            return
-        if self.rng.random() < self.ch.loss:
-            self.lost += 1
-            return
-        if self.rng.random() < self.ch.corrupt:
-            self.corrupted += 1
-            peer.stats.rx_rejected += 1
-            return
-        copies = 2 if self.rng.random() < self.ch.duplicate else 1
-        self.duplicated += copies - 1
-        d = Datagram(self.name, t.dst.upper(), t.payload, Protocol.SIMULATION, time.time(), {"simulated": True})
-        if self.ch.delay_s:
-            for _ in range(copies):
-                threading.Timer(self.ch.delay_s / self.time_scale, peer._deliver, args=(d,)).start()
-        else:
-            for _ in range(copies):
-                peer._deliver(d)
+        peers = self.medium.others(self) if self.medium is not None else [self.peer]
+        for peer in peers:
+            if peer is None or peer.state == LinkState.CLOSED:
+                continue
+            if self.rng.random() < self.ch.loss:
+                self.lost += 1
+                continue
+            if self.rng.random() < self.ch.corrupt:
+                self.corrupted += 1
+                peer.stats.rx_rejected += 1
+                continue
+            copies = 2 if self.rng.random() < self.ch.duplicate else 1
+            self.duplicated += copies - 1
+            d = Datagram(self.name, t.dst.upper(), t.payload, Protocol.SIMULATION, time.time(), {"simulated": True})
+            if self.ch.delay_s:
+                for _ in range(copies):
+                    threading.Timer(self.ch.delay_s / self.time_scale, peer._deliver, args=(d,)).start()
+            else:
+                for _ in range(copies):
+                    peer._deliver(d)
+
+
+class SimMedium:
+    """A shared simulated channel: what one member sends, every other member hears (each filters by destination),
+    like stations on one simplex frequency. SIMULATION only."""
+
+    def __init__(self, channel: SimChannel | None = None, **kw):
+        self.ch, self.kw = channel or SimChannel(), kw
+        self.members: list[SimBearer] = []
+
+    def join(self, name: str) -> SimBearer:
+        b = SimBearer(name, SimChannel(**{**self.ch.__dict__, "seed": self.ch.seed + len(self.members)}), **self.kw)
+        b.medium = self
+        self.members.append(b)
+        return b
+
+    def others(self, b: "SimBearer") -> list["SimBearer"]:
+        return [m for m in self.members if m is not b]
 
 
 # ---- replay ---------------------------------------------------------------------------------------------------------
