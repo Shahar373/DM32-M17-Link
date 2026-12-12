@@ -83,7 +83,7 @@ M17 engine, 3,784 B, asks `radio_p25_idle_mem()` for its memory). That mechanism
 
 | Candidate | Saving | Decision |
 |---|---|---|
-| M17 KISS ring + staging (3,848 B) with the APRS host TNC buffers | ≈ 2 KB in daily-aprs | **Not done.** Exclusive only through the personality selector, which has no UI yet; no proof of exclusivity |
+| M17 KISS ring + staging (3,848 B) with the APRS host TNC buffers | ≈ 2 KB in daily-aprs | **Not done.** Exclusive only through the personality selector (now on Tools > M17 host link in daily-aprs); no proof yet that no APRS buffer is live after a switch |
 | M17 KISS buffers with the DMR IP gateway / PPP buffers | ≈ 3.8 KB | **Rejected.** Both run on the host link task and can alternate within a session (PPP 0x7E and KISS 0xC0 share UART0); they are concurrently live |
 | Output staging buffer (1,800 B): encode straight into the host link's output buffer | 1,800 B | **Candidate.** Safe by construction (single task) but changes the port API; needs its own host tests. Not needed for the target |
 | `view` copy (628 B) | 628 B | Keep: the host link task's stack has 1,016 B free; moving it there would cut that to under 400 B |

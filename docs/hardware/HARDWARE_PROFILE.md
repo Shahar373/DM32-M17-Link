@@ -62,13 +62,14 @@ Sources:
 | Analogue FM (12.5/25 kHz, CTCSS/DCS) | yes | yes (136–174, 400–480) | upstream, preserved | HOST_VERIFIED (upstream host tests), HARDWARE_UNVERIFIED |
 | DMR Tier II (both timeslots, talkgroups, contacts) | yes | yes | upstream (HR_C7000 + AMBE+2 from the stock image, merged at install) | as above |
 | M17 voice 3200 | yes | yes | PR 1593 (`CONFIG_M17_VOICE`, `STATIC_CODEC`) | BUILD_VERIFIED |
-| M17 voice+data 1600 | – | – | not written | – |
+| M17 voice+data 1600 | classified, not played | – | upstream decodes the LSF type; the radio does not play 1600 audio or send it. Host side: ours (encode/decode, SIMULATION_VERIFIED) | SIMULATION_VERIFIED (host only) |
 | M17 packet (SMS) | yes | yes | PR 1593 | BUILD_VERIFIED; upstream on-air: not verified |
-| M17 host data (KISS) | – | – | ours, not yet integrated | HOST_VERIFIED (TNC state machine) |
+| M17 host data (KISS) | yes | yes, only after local arming on the radio | ours, overlay 0002 (`CONFIG_M17LINK_KISS`, in `daily*`), Tools > M17 host link page | BUILD_VERIFIED (image links), HOST_VERIFIED (port + TNC in the firmware tree's host tests), SIMULATION_VERIFIED (uiSim), HARDWARE_UNVERIFIED |
 | Airband AM 108–136 MHz | yes (upstream: the demodulator path is a hypothesis) | **never** | RX only; TX refused in core, board band table and board `tx()` | HARDWARE_UNVERIFIED |
 | Broadcast FM 65–108 MHz | yes (RDA5807M) | **never** | RX only | HARDWARE_UNVERIFIED |
 
-A regression in FM, DMR, airband RX or broadcast RX blocks a release. Overlay 0001 changes nothing unless
+A regression in FM, DMR, airband RX or broadcast RX blocks a release ([REGRESSION.md](../development/REGRESSION.md)).
+The operator's kit for the first bench session is [READINESS_KIT.md](READINESS_KIT.md). Overlay 0001 changes nothing unless
 `CONFIG_M17LINK_RX_ONLY=y`. With it, only TX is blocked, and the RX paths are unchanged.
 
 ## Bench test H1 (operator, not done)

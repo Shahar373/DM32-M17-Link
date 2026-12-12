@@ -11,11 +11,11 @@ Specification: **M17 2.2.0** (M17_spec 02ea095). Physical layer:
 | Mode | What | Per 40 ms frame | Rate | Core (host) | DM32 firmware (PR 1593) | KISS |
 |---|---|---|---|---|---|---|
 | **A** voice | Stream, Codec 2 3200 | 16 B voice | 3200 bit/s | HOST_VERIFIED (encode/decode, bit-exact over IQ) | IMPLEMENTED upstream, upstream on-air report | port 2 |
-| **B** voice + data | Stream, Codec 2 1600 + 8 B data | 8 B voice + 8 B data | 1600 + 1600 bit/s | HOST_VERIFIED | **not written** | port 2 (payload carried transparently) |
-| **C** data stream | Stream, 16 B data | 16 B | 3200 bit/s | HOST_VERIFIED | **not written** | port 2 |
-| **D** packet | Packet frames, 25 B each, CRC-16 over the whole packet | 25 B | 5000 bit/s raw | HOST_VERIFIED | SMS (type 0x05) only; other types not written | ports 0 and 1 |
+| **B** voice + data | Stream, Codec 2 1600 + 8 B data | 8 B voice + 8 B data | 1600 + 1600 bit/s | HOST_VERIFIED | RX: stream frames passed raw to the host over KISS (overlay 0002); the radio itself does not play 1600. TX: **not written** | port 2 (payload carried transparently) |
+| **C** data stream | Stream, 16 B data | 16 B | 3200 bit/s | HOST_VERIFIED | RX: to the host over KISS (overlay 0002). TX: **not written** (engine takes frames only from the local vocoder) | port 2 |
+| **D** packet | Packet frames, 25 B each, CRC-16 over the whole packet | 25 B | 5000 bit/s raw | HOST_VERIFIED | Upstream: SMS (type 0x05). Overlay 0002: every type RX to the host, TX of host packets after local arming | ports 0 and 1 |
 
-"Not written" means the code does not exist. The UI and CPS must not offer such a mode as working; the UI design
+Overlay 0002 rows are BUILD_VERIFIED and HOST_VERIFIED, not hardware verified. "Not written" means the code does not exist. The UI and CPS must not offer such a mode as working; the UI design
 simulator shows it greyed out.
 
 ## Theoretical throughput (from the frame structures)
