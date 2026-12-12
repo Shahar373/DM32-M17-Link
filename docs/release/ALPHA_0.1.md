@@ -4,8 +4,9 @@
 [OPERATOR_VALIDATION.md](OPERATOR_VALIDATION.md). **Status: NOT install-ready** (reasons below). Every result in this
 package comes from builds, host tests and simulation; none comes from a radio.
 
-Built by `tools/scripts/package_alpha.sh` into `build/M17Link-alpha-0.1.zip` (with `.sha256`). The zip is
-reproducible: its entries carry fixed times and are sorted. `manifest.json` lists every file with its SHA-256 and status
+Built by `BUILD_LOG=<build_profiles.sh output> tools/scripts/package_alpha.sh` into `build/M17Link-alpha-0.1.zip`
+(with `.sha256`). The zip is reproducible: its entries carry fixed times and are sorted, and two builds from the same
+commit gave the same SHA-256. `manifest.json` records the commit, so the zip's hash changes with every commit. `manifest.json` lists every file with its SHA-256 and status
 labels; `SHA256SUMS.txt` has the same hashes in `sha256sum -c` form.
 
 ## Contents
