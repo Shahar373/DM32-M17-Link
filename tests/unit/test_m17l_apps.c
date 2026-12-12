@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /* Host tests for the standalone application layer (firmware/apps): VD protocol, messenger, record store, link
  * tester. SIMULATION only: nothing here touches a radio. */
+#include "m17l_apps.h"
 #include "m17l_lt.h"
 #include "m17l_msgr.h"
 #include "m17l_scope.h"
@@ -715,6 +716,210 @@ static void test_scope(void)
     CHECK(s.rssi_missing == 17 && m17l_scope_strongest(&s, false) == -1);
 }
 
+/* ---------------- apps service: two simulated radios ---------------- */
+
+typedef struct radio_sim {
+    struct radio_sim *peer;
+    m17l_apps_t *apps;
+    uint64_t own;
+    uint32_t *now;
+    uint32_t next_tok, pending_tok;
+    bool pending, refuse, in_tx;
+    int packets, notified;
+    size_t saved_len;
+    uint8_t store[4096];
+} radio_sim_t;
+
+static uint32_t rs_send(void *c, uint64_t dst, uint8_t type, const uint8_t *d, size_t n)
+{
+    radio_sim_t *r = c;
+    if (r->refuse || r->pending)
+        return 0;               /* one request slot, as the radio core's */
+    r->packets++;
+    r->pending = true;
+    r->pending_tok = ++r->next_tok;
+    if (r->peer != NULL)
+        m17l_apps_rx_packet(r->peer->apps, r->own, dst, type, d, n);
+    return r->pending_tok;
+}
+static bool rs_result(void *c, uint32_t *tok, bool *sent)
+{
+    radio_sim_t *r = c;
+    if (!r->pending)
+        return false;
+    r->pending = false;
+    *tok = r->pending_tok;
+    *sent = true;
+    return true;
+}
+static uint64_t rs_own(void *c) { return ((radio_sim_t *)c)->own; }
+static uint32_t rs_now(void *c) { return *((radio_sim_t *)c)->now; }
+static bool rs_vtx(void *c) { return ((radio_sim_t *)c)->in_tx; }
+static int16_t rs_rssi(void *c) { (void)c; return -101; }
+static void rs_notify(void *c, const m17l_msg_t *m) { (void)m; ((radio_sim_t *)c)->notified++; }
+static bool rs_bat(void *c, m17l_vd_battery_t *o) { (void)c; o->mv = 7100; o->percent = 55; o->charging = 0; return true; }
+static bool rs_save(void *c, const uint8_t *img, size_t n)
+{
+    radio_sim_t *r = c;
+    if (n > sizeof r->store)
+        return false;
+    memcpy(r->store, img, n);
+    r->saved_len = n;
+    return true;
+}
+static bool rs_load(void *c, uint8_t *img, size_t cap, size_t *n)
+{
+    radio_sim_t *r = c;
+    if (r->saved_len == 0 || r->saved_len > cap)
+        return false;
+    memcpy(img, r->store, r->saved_len);
+    *n = r->saved_len;
+    return true;
+}
+
+static void rs_init(radio_sim_t *r, m17l_apps_t *a, uint64_t own, uint32_t *now)
+{
+    m17l_apps_ops_t o;
+    memset(&o, 0, sizeof o);
+    o.send_packet = rs_send;
+    o.packet_result = rs_result;
+    o.own = rs_own;
+    o.now_ms = rs_now;
+    o.battery = rs_bat;
+    o.voice_tx_1600 = rs_vtx;
+    o.rssi = rs_rssi;
+    o.notify = rs_notify;
+    o.save = rs_save;
+    o.load = rs_load;
+    o.ctx = r;
+    r->apps = a;
+    r->own = own;
+    r->now = now;
+    m17l_apps_init(a, &o);
+}
+
+/* A keys up for `frames` 1600 frames; B hears them (lose: frame index to lose, -1 none) */
+static void rs_talk(radio_sim_t *a, radio_sim_t *b, uint64_t lsf_dst, int frames, int lose)
+{
+    uint8_t d[8];
+    a->in_tx = true;
+    m17l_apps_poll(a->apps);
+    for (int i = 0; i < frames; i++) {
+        *a->now += 40;
+        m17l_apps_tx_data(a->apps, d, *a->now);
+        m17l_apps_rx_slot(b->apps, a->own, lsf_dst, i == lose ? NULL : d);
+        if (i % 4 == 3) {
+            m17l_apps_poll(a->apps);
+            m17l_apps_poll(b->apps);
+        }
+    }
+    a->in_tx = false;
+    *a->now += 1000;
+    m17l_apps_poll(a->apps);
+    m17l_apps_poll(b->apps);
+}
+
+static void kv_count(void *ctx, const char *k, const char *v) { (void)k; (void)v; (*(int *)ctx)++; }
+
+static void test_apps_service(void)
+{
+    static m17l_apps_t A, B;
+    static radio_sim_t ra, rb;
+    uint32_t now = 1000;
+    memset(&ra, 0, sizeof ra);
+    memset(&rb, 0, sizeof rb);
+    rs_init(&ra, &A, ME, &now);
+    rs_init(&rb, &B, PEER, &now);
+    ra.peer = &rb;
+    rb.peer = &ra;
+
+    /* packet text, receipts on at B: the ACK rides on B's next voice transmission */
+    B.msgr.set.receipts = true;
+    uint32_t l = m17l_msgr_send_text(&A.msgr, PEER, "Packet hello", M17L_VIA_PACKET);
+    m17l_apps_poll(&A);
+    m17l_apps_poll(&B);
+    CHECK(m17l_msgr_find(&A.msgr, l)->state == M17L_MSG_SENT);
+    CHECK(B.msgr.n_inbox == 1 && rb.notified == 1 && m17l_vd_tx_queued(&B.vtx) == 1);
+    rs_talk(&rb, &ra, ME, 25, -1);
+    CHECK(m17l_msgr_find(&A.msgr, l)->state == M17L_MSG_DELIVERED);
+
+    /* voice: a message queued, sent in A's next transmission; one lost frame, the repeat delivers */
+    uint32_t v = m17l_msgr_send_text(&A.msgr, PEER, "Voice text with a lost frame", M17L_VIA_VOICE);
+    rs_talk(&ra, &rb, BCAST, 25, 3);
+    CHECK(m17l_msgr_find(&A.msgr, v)->state == M17L_MSG_SENT);
+    CHECK(B.msgr.n_inbox == 2 && strcmp(m17l_msgr_inbox_at(&B.msgr, 0)->text, "Voice text with a lost frame") == 0);
+    CHECK(B.lt.voice_lost == 1 && B.lt.voice_frames == 24);
+
+    /* a transmission ends mid-message: it starts over in the next one */
+    m17l_msgr_send_text(&A.msgr, PEER, "This one is cut by the end of the transmission", M17L_VIA_VOICE);
+    rs_talk(&ra, &rb, BCAST, 3, -1);
+    CHECK(B.msgr.n_inbox == 2);
+    rs_talk(&ra, &rb, BCAST, 25, -1);
+    CHECK(B.msgr.n_inbox == 3 && A.c.tx_restarts == 1);
+
+    /* opt-in battery report rides on the next transmission */
+    A.msgr.set.share_battery = true;
+    rs_talk(&ra, &rb, BCAST, 10, -1);
+    CHECK(B.msgr.c.rx_reports == 1);
+
+    /* the link tester through the service: B responds, A measures */
+    m17l_lt_respond(&B.lt, true, true, now);
+    m17l_lt_config_t cfg = {PEER, 5, 1000, 20};
+    CHECK(m17l_lt_start(&A.lt, &cfg, true, now));
+    for (int i = 0; i < 200; i++) {
+        now += 50;
+        m17l_apps_poll(&A);
+        m17l_apps_poll(&B);
+    }
+    m17l_lt_report_t rep;
+    m17l_lt_report(&B.lt, &rep);
+    CHECK(rep.received == 5 && rep.rssi_avg == -101);
+    CHECK(A.lt.echoes == 5 && A.lt.state == M17L_LT_DONE);
+
+    /* ring overflow is counted, never blocks */
+    for (int i = 0; i < 40; i++)
+        m17l_apps_rx_slot(&B, ME, PEER, NULL);
+    CHECK(B.c.slots_dropped == 40 - M17L_APPS_SLOT_RING);
+    uint8_t big[200] = {0};
+    m17l_apps_rx_packet(&B, ME, PEER, 0x00, big, sizeof big);
+    CHECK(B.c.pkts_too_long == 1);
+    m17l_apps_poll(&B);
+
+    /* persistence after the save delay, then a reload */
+    now += 6000;
+    m17l_apps_poll(&B);
+    CHECK(rb.saved_len > 0 && B.c.saves >= 1);
+    static m17l_apps_t B2;
+    radio_sim_t rb2 = rb;
+    rs_init(&rb2, &B2, PEER, &now);
+    CHECK(B2.c.loads == 1 && B2.msgr.n_inbox == B.msgr.n_inbox);
+
+    int keys = 0;
+    m17l_apps_view(&B, kv_count, &keys);
+    CHECK(keys > 30);
+
+    /* addresses and display text */
+    uint64_t ad;
+    char t[12];
+    CHECK(m17l_addr_parse("N0CALL", &ad) && (m17l_addr_text(ad, t), strcmp(t, "N0CALL") == 0));
+    CHECK(m17l_addr_parse("ab1cd-7", &ad) && (m17l_addr_text(ad, t), strcmp(t, "AB1CD-7") == 0));
+    CHECK(m17l_addr_parse("ALL", &ad) && ad == BCAST && (m17l_addr_text(ad, t), strcmp(t, "ALL") == 0));
+    CHECK(!m17l_addr_parse("TOOLONGCALL", &ad) && !m17l_addr_parse("A B", &ad) && !m17l_addr_parse("", &ad));
+    char disp[40];
+    m17l_utf8_to_display("Caf\xC3\xA9 \xD7\xA9 \xF0\x9F\x98\x80!", disp, sizeof disp);
+    CHECK(strcmp(disp, "Caf\xE9 ? ?!") == 0);
+
+    /* responder rate limit */
+    m17l_lt_respond(&B.lt, true, true, now);
+    m17l_vd_msg_t m;
+    for (int i = 0; i < 10; i++) {
+        m17l_lt_build(&m, (uint32_t)i, now, 4);
+        m17l_lt_rx(&B.lt, ME, PEER, &m, -90, INT32_MIN, now + (uint32_t)i * 100u);
+        rb.pending = false;
+    }
+    CHECK(B.lt.echoes_sent == 2 && B.lt.echoes_limited == 8);
+}
+
 int main(void)
 {
     test_vd_codec();
@@ -724,6 +929,7 @@ int main(void)
     test_store();
     test_lt();
     test_scope();
+    test_apps_service();
     printf("m17l apps: %d/%d checks passed\n", checks - fails, checks);
     return fails ? 1 : 0;
 }

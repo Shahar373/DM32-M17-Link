@@ -1,0 +1,133 @@
+/* SPDX-License-Identifier: MIT */
+/*
+ * M17Link applications service (docs/architecture/STANDALONE_APPS.md): the messenger, the link tester, the voice+data
+ * queue and (experimental) the band scope, owned by the UI task, with bounded hand-over rings for the two real-time
+ * paths. Portable: the firmware binds it to RadioFoundry (m17link_apps/m17l_rf_glue.c), uiSim and the host tests to
+ * fakes.
+ *
+ *   M17 receiver task --m17l_apps_rx_slot/_rx_packet--> SPSC rings (drop when full, counted) --poll (UI task)-->
+ *       messenger, link tester
+ *   UI task --messenger/link tester--> m17l_vd_tx_t queue --m17l_apps_tx_data (audio callback, O(1))--> 1600 data half
+ *   UI task --messenger/link tester--> ops.send_packet --> the radio core's own M17 message slot and TX checks
+ *
+ * The real-time entry points never block, never wait for the UI task and do a bounded copy: voice is never delayed
+ * for data. Nothing here keys the transmitter by itself except the link-test responder, which the operator turns on
+ * explicitly for at most 10 minutes (m17l_lt.h).
+ */
+#ifndef M17L_APPS_H
+#define M17L_APPS_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "m17l_lt.h"
+#include "m17l_msgr.h"
+#include "m17l_vd.h"
+#ifndef M17L_APPS_SCOPE
+#define M17L_APPS_SCOPE 0
+#endif
+#if M17L_APPS_SCOPE
+#include "m17l_scope.h"
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define M17L_APPS_SLOT_RING 16u         /* 640 ms of 1600 frames */
+#define M17L_APPS_PKT_RING 2u
+#define M17L_APPS_PKT_MAX 128u
+#define M17L_APPS_STREAM_GAP_MS 400u    /* no slot for this long: the stream ended */
+
+typedef struct {
+    /* M17 packet through the radio core's message slot: a nonzero token, 0 when refused now */
+    uint32_t (*send_packet)(void *ctx, uint64_t dst, uint8_t m17_type, const uint8_t *data, size_t len);
+    /* The result of the last packet, once: true with *token and *sent when one completed since the last call */
+    bool (*packet_result)(void *ctx, uint32_t *token, bool *sent);
+    uint64_t (*own)(void *ctx);                 /* own M17 address on an M17 channel, 0 otherwise */
+    uint32_t (*now_ms)(void *ctx);
+    bool (*location)(void *ctx, m17l_vd_location_t *out);
+    bool (*battery)(void *ctx, m17l_vd_battery_t *out);
+    bool (*voice_tx_1600)(void *ctx);           /* the radio is in a 1600 voice transmission now */
+    int16_t (*rssi)(void *ctx);                 /* the receiver's RSSI now, M17L_LT_NO_RSSI when unknown */
+    void (*notify)(void *ctx, const m17l_msg_t *m);     /* a new message for the UI (toast), may be NULL */
+    bool (*load)(void *ctx, uint8_t *img, size_t cap, size_t *len);    /* persistent store, may be NULL */
+    bool (*save)(void *ctx, const uint8_t *img, size_t len);
+#if M17L_APPS_SCOPE
+    m17l_scope_ops_t scope;
+    bool (*scope_busy)(void *ctx);              /* TX, a call, scan or dual watch: the scope must not run */
+#endif
+    void *ctx;
+} m17l_apps_ops_t;
+
+typedef struct {
+    uint64_t src, dst;
+    uint8_t data[8];
+    uint8_t lost;
+} m17l_apps_slot_t;
+
+typedef struct {
+    uint64_t src, dst;
+    uint8_t type, len;
+    uint8_t data[M17L_APPS_PKT_MAX];
+} m17l_apps_pkt_t;
+
+typedef struct {
+    uint32_t slots_in, slots_dropped, pkts_in, pkts_dropped, pkts_too_long;
+    uint32_t tx_data_calls, tx_data_filled, tx_restarts;
+    uint32_t saves, save_fail, loads;
+} m17l_apps_counts_t;
+
+typedef struct {
+    m17l_msgr_t msgr;
+    m17l_lt_t lt;
+    m17l_vd_tx_t vtx;
+#if M17L_APPS_SCOPE
+    m17l_scope_t scope;
+#endif
+    m17l_apps_ops_t ops;
+    /* receiver task -> UI task */
+    m17l_apps_slot_t slot_ring[M17L_APPS_SLOT_RING];
+    volatile uint8_t slot_head, slot_tail;
+    m17l_apps_pkt_t pkt_ring[M17L_APPS_PKT_RING];
+    volatile uint8_t pkt_head, pkt_tail;
+    /* audio callback */
+    uint32_t tx_last_ms;
+    /* UI task */
+    bool in_voice_tx, stream_open;
+    uint64_t stream_src;
+    uint32_t last_slot_ms;
+    bool dirty;
+    uint32_t dirty_ms;
+    m17l_apps_counts_t c;
+} m17l_apps_t;
+
+void m17l_apps_init(m17l_apps_t *a, const m17l_apps_ops_t *ops);
+
+/* M17 receiver task: one 1600 voice+data stream frame's data half (NULL: the frame was lost) */
+void m17l_apps_rx_slot(m17l_apps_t *a, uint64_t src, uint64_t dst, const uint8_t *data8);
+/* M17 receiver task: a packet that passed its CRC (type, then data with any SMS NUL; no CRC) */
+void m17l_apps_rx_packet(m17l_apps_t *a, uint64_t src, uint64_t dst, uint8_t type, const uint8_t *data, size_t len);
+/* Audio callback, each 1600 TX frame: the 8 data bytes. True when filled (else zeros) */
+bool m17l_apps_tx_data(m17l_apps_t *a, uint8_t out[8], uint32_t now_ms);
+
+/* UI task, every tick */
+void m17l_apps_poll(m17l_apps_t *a);
+/* Persist now if there are unsaved changes (power-off hook) */
+void m17l_apps_flush(m17l_apps_t *a);
+
+/* Station addresses (M17 base-40): text <-> 48-bit. "ALL" / "@ALL" is broadcast */
+bool m17l_addr_parse(const char *text, uint64_t *addr);
+void m17l_addr_text(uint64_t addr, char out[12]);
+/* UTF-8 -> the handset's ISO-8859-1 display text ('?' for what it cannot show) */
+size_t m17l_utf8_to_display(const char *utf8, char *out, size_t cap);
+
+/* Status lines (key=value, "-" when unavailable) for the debug link and HTTP: apps.* and lt.* */
+typedef void (*m17l_kv_fn)(void *ctx, const char *key, const char *value);
+void m17l_apps_view(const m17l_apps_t *a, m17l_kv_fn kv, void *ctx);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

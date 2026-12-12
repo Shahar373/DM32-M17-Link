@@ -140,6 +140,8 @@ bool m17l_lt_respond(m17l_lt_t *t, bool on, bool confirmed, uint32_t now_ms)
         return false;
     t->respond = true;
     t->respond_until = now_ms + M17L_LT_RESPOND_MS;
+    t->echoes_sent = t->echoes_refused = t->echoes_limited = 0;
+    t->last_echo_ms = now_ms - M17L_LT_ECHO_SPACING_MS;
     return true;
 }
 
@@ -216,7 +218,13 @@ bool m17l_lt_rx(m17l_lt_t *t, uint64_t src, uint64_t dst, const m17l_vd_msg_t *m
             p->ferr_n++;
         }
     }
-    if (t->respond && me != 0 && dst == me && t->ops.send_packet != NULL) {
+    if (t->respond && (int32_t)(now_ms - t->respond_until) >= 0)
+        t->respond = false;
+    if (t->respond && me != 0 && dst == me && t->ops.send_packet != NULL &&
+        (t->echoes_sent >= M17L_LT_MAX_ECHOES || (uint32_t)(now_ms - t->last_echo_ms) < M17L_LT_ECHO_SPACING_MS)) {
+        t->echoes_limited++;
+    } else if (t->respond && me != 0 && dst == me && t->ops.send_packet != NULL) {
+        t->last_echo_ms = now_ms;
         m17l_vd_msg_t e;
         uint8_t enc[M17L_VD_MSG_MAX];
         memset(&e, 0, sizeof e);

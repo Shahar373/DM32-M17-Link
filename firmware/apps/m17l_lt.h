@@ -32,6 +32,8 @@ extern "C" {
 #define M17L_LT_MIN_INTERVAL_MS 1000u
 #define M17L_LT_MAX_RUN_MS 600000u      /* 10 min */
 #define M17L_LT_RESPOND_MS 600000u      /* the responder switches itself off after 10 min */
+#define M17L_LT_MAX_ECHOES 500u        /* a responder session answers at most this many */
+#define M17L_LT_ECHO_SPACING_MS 500u    /* and at most one every this long */
 #define M17L_LT_PAYLOAD_MAX 80u
 #define M17L_LT_RTT_SLOTS 16u
 #define M17L_LT_NO_RSSI (-32768)
@@ -80,7 +82,7 @@ typedef struct {
     uint32_t voice_frames, voice_lost;
     /* responder */
     bool respond;
-    uint32_t respond_until, echoes_sent, echoes_refused;
+    uint32_t respond_until, echoes_sent, echoes_refused, echoes_limited, last_echo_ms;
     m17l_lt_ops_t ops;
 } m17l_lt_t;
 
