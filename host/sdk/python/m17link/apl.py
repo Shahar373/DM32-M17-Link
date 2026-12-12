@@ -354,7 +354,11 @@ class Endpoint:
 
     def _on_ack(self, src: str, mid: int, flags: int, count: int, bm: bytes) -> None:
         m = self._out.get(mid)
-        if m is None or m.done or not m.confirmed or src != m.dst or count != m.count:
+        if m is None or m.done or not m.confirmed or src != m.dst:
+            return
+        # UNKNOWN ("I have nothing of this message") carries count 0: it must still trigger a full resend, or a
+        # message whose every fragment was lost would wait for an ACK that never comes (found by the soak test).
+        if count != m.count and not flags & F_UNKNOWN:
             return
         if flags & F_COMPLETE:
             m.acked = set(range(m.count))

@@ -13,9 +13,9 @@ The application region is 880 KB (901,120 B) of flash and 211,456 B of RAM. Targ
 | **Before:** m17-full-exp (all features, phase 1) | 864,800 B (95.97 %) | 36,320 B (4.0 %) | 199,912 B (94.54 %) | 11,544 B (5.5 %) | every task fits |
 | baseline (PR tree, M17 off) | 794,800 B (88.20 %) | 106,320 B | 188,632 B (89.21 %) | 22,824 B | – |
 | daily-no-kiss (approved removals only) | 582,744 B (64.67 %) | 318,376 B | 166,704 B (78.84 %) | 44,752 B | every task fits |
-| **After: daily** (approved removals + M17 KISS + its UI) | **593,952 B (65.91 %)** | **307,168 B (34.1 %)** | **173,112 B (81.87 %)** | **38,344 B (18.1 %)** | every task fits; least free: idle task 120 B (unchanged from upstream) |
-| daily-rx-only (daily, cannot key) | 585,736 B (65.00 %) | 315,384 B | 172,944 B (81.79 %) | 38,512 B | every task fits |
-| daily-aprs (daily with APRS kept) | 631,408 B (70.07 %) | 269,712 B (29.9 %) | 179,424 B (84.85 %) | 32,032 B (15.1 %) | every task fits |
+| **After: daily** (approved removals + M17 KISS + its UI) | **594,204 B (65.94 %)** | **306,916 B (34.1 %)** | **173,128 B (81.87 %)** | **38,328 B (18.1 %)** | every task fits; least free: idle task 120 B (unchanged from upstream) |
+| daily-rx-only (daily, cannot key) | 585,988 B (65.03 %) | 315,132 B | 172,960 B (81.80 %) | 38,496 B | every task fits |
+| daily-aprs (daily with APRS kept) | 631,656 B (70.10 %) | 269,464 B (29.9 %) | 179,432 B (84.86 %) | 32,024 B (15.1 %) | every task fits |
 
 Both targets are met by `daily`, `daily-rx-only` and `daily-aprs`. The 10 % target was not reached by removing or
 weakening anything outside the operator-approved list: no protection, watchdog, TX gate or stack was touched.
@@ -29,6 +29,11 @@ Phase 3 then added the Debug Link `m17link` view section (`m17link_view()`, read
 and by the Web Control status page): +632 B flash, 0 B RAM in `daily` (593,952 B). In builds without the TNC the
 section reports `m17link.built=0` (+44 B in daily-no-kiss). The host-link mode selector itself is RadioFoundry's
 existing `core/hostlink/hostlink.c`, unchanged; Phase 3 only added a host test for it.
+
+Last, the Tools > M17 host link page gained the serial port's current protocol (KISS, PPP, CPS, hotspot or idle)
+and the host stream counters: +252 B flash, +16 B RAM in `daily` (**594,204 B / 173,128 B**, the figures in the
+table above). Stack check after this change: every task fits, least free idle task 120 B, for daily and
+daily-rx-only.
 
 The M17 KISS host data path with its UI cost 8,616 B of flash and 6,200 B of RAM in Phase 2 (daily minus
 daily-no-kiss; 10,620 B / 6,408 B with the Phase 3 stream source): the TNC

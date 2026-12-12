@@ -14,7 +14,7 @@ been seen on a radio.
 | screen (uiSim name) | where | what it does | screenshot |
 |---|---|---|---|
 | Tools row "M17 host link" | Hub > Tools, row 0 (the 0 key while no zone offer waits) | Value: Off, Host, TX armed, or APRS | [m17link_tools](firmware/m17link_tools.png) |
-| `m17link` | Tools > M17 host link | Host connected or not (30 s), host TX off / asked / ARMED / never (RX-only build), RX frames and packets, TX sent / refused / dropped | [idle](firmware/m17link_idle.png), [host](firmware/m17link_host.png), [armed](firmware/m17link_armed.png), [RX-only](firmware/m17link_rx_only.png) |
+| `m17link` | Tools > M17 host link | Host connected or not (30 s); **Port:** what the shared serial port carries now (KISS, PPP (IP gateway), CPS (programming), hotspot, idle; Phase 3); host TX off / asked / ARMED / never (RX-only build); RX frames and packets; TX sent / refused / dropped; **Streams** keyed and their frames (host data and voice+data streams, Phase 3) | [idle](firmware/m17link_idle.png), [host](firmware/m17link_host.png), [armed](firmware/m17link_armed.png), [stream](firmware/m17link_stream.png), [PPP](firmware/m17link_ppp.png), [CPS](firmware/m17link_cps.png), [RX-only](firmware/m17link_rx_only.png) |
 | `m17link` row "Disarm host TX" | while armed | Disarms at once | [armed](firmware/m17link_armed.png) |
 | `m17link` row "Host link serves M17 / APRS" | only when APRS KISS is built too (`daily-aprs`) | Picks which KISS TNC the host link serves (`m17link_host_select`); switching disarms | [aprs](firmware/m17link_aprs.png) |
 | `m17link-ask` | opens by itself when the host asks to transmit | "Allow the connected computer to transmit M17 packets with this radio? As <callsign>. Disarms on a channel change, 30 s without the host, or Disarm." Focus on **No**; BACK is No; only "Yes, allow host TX" arms | [ask](firmware/m17link_ask.png) |
@@ -37,9 +37,17 @@ Rules the code enforces:
 | `m17host:armed ok 6 0 ok` | Disarm works |
 | `m17host:aprs ok 6 0 ok` / `ok 6 0 ok` | the TNC can be switched only when APRS is built |
 | `m17host:ask m17host:off` | a withdrawn request closes the question |
+| `m17host:host ok 6 0` | the page says Port: KISS and shows no stream line before a stream |
+| `m17host:stream ok 6 0` | stream count and frames shown |
+| `m17host:ppp ok 6 0` / `m17host:cps ok 6 0` / `ok 6 0` | PPP, CPS and idle named on the page (why the TNC is silent) |
 
-uiSim's `--layout` check (every gallery screen, every display class and theme) passes with the new screens: 11,825
-screens, 0 problems. RadioFoundry's `uiFlowTest` (Tools numbering, zone offer on 0) still passes.
+Persistence and invalid input: the arming state lives only in RAM (no setting stores it), so host TX starts disarmed
+at every power-up; `tests/unit/test_m17link_port.c` checks that a freshly initialised port refuses host TX (nothing reaches the radio) and that a
+request only becomes "pending" until the operator answers. The TNC pick is the only choice on the page and is refused
+when APRS is not built (the `m17host:aprs` scripts). Each row's BACK is defined by RadioFoundry's list screen.
+
+uiSim's `--layout` check (every gallery screen, every display class and theme) passes with the new screens: 11,975
+screens, 0 problems (Phase 3; 11,825 in Phase 2). RadioFoundry's `uiFlowTest` (Tools numbering, zone offer on 0) still passes.
 
 ## The 22 design scenarios and their firmware screens
 

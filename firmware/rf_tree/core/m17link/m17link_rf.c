@@ -20,6 +20,9 @@
 #include "radio/radio_m17.h"
 #include "m17/m17.h"
 #include "ui/ui_svc.h"
+#if CONFIG_NET_PPP
+#include "net/ppp.h"
+#endif
 #if CONFIG_APRS
 #include "aprs/aprs_host.h"
 #endif
@@ -358,6 +361,19 @@ bool ui_svc_m17link(ui_m17link_t *out)
 	out->drops = s.ring_drops;
 	out->tx_sent = s.tx_submitted;
 	out->tx_refused = s.tx_refused;
+	out->tx_streams = s.tx_streams;
+	out->tx_stream_frames = s.tx_stream_frames;
+	// what the shared serial port carries now (one protocol at a time: core/hostlink/hostlink.c decides)
+	switch (hostlink_mode()) {
+	case HOSTLINK_TNC: out->port_mode = UI_M17L_PORT_KISS; break;
+	case HOSTLINK_CPS: out->port_mode = UI_M17L_PORT_CPS; break;
+	case HOSTLINK_HOTSPOT: out->port_mode = UI_M17L_PORT_HOTSPOT; break;
+	default: out->port_mode = UI_M17L_PORT_IDLE; break;
+	}
+#if CONFIG_NET_PPP
+	if (ppp_running())
+		out->port_mode = UI_M17L_PORT_PPP;
+#endif
 	return true;
 }
 

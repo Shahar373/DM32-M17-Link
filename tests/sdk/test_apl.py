@@ -201,3 +201,24 @@ def test_goodput_model():
     assert 3500 < g["app_bps"] < 5000          # packet mode: 25 B per 40 ms frame, at most 5000 bit/s
     small = A.m17_packet_goodput(20)
     assert small["app_bps"] < 1000             # a short message is dominated by preamble/LSF/EOT and the ACK
+
+
+def test_all_fragments_lost_then_unknown_triggers_resend():
+    """Regression (soak): every fragment lost -> the QUERY gets UNKNOWN (count 0) -> the sender must resend."""
+    x, y, ea, eb = pair()
+    try:
+        orig = x._transmit
+        dropped = []
+
+        def drop_first_data(t):
+            if not dropped and t.payload[0] & 15 == A.T_DATA:
+                dropped.append(t.payload)
+                t.bytes_sent = t.size
+                return
+            orig(t)
+        x._transmit = drop_first_data
+        m = ea.send("AB1CD", b"lost once")
+        assert m.wait(5) and m.state == A.MsgState.DELIVERED, m.error
+        assert dropped and eb.receive(1).data == b"lost once"
+    finally:
+        close(ea, eb, x, y)

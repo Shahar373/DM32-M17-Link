@@ -1,0 +1,14 @@
+{
+ "label": "host CPU, offscreen Qt, SIMULATION load; not a hardware or Windows measurement",
+ "seconds": 60.0,
+ "ticks": 430,
+ "tick_ms_p50": 35.94,
+ "tick_ms_p95": 60.66,
+ "tick_ms_p99": 75.77,
+ "tick_ms_max": 93.2,
+ "timeline_rows": 5000,
+ "samples_processed": 181301200,
+ "events_dropped": 0,
+ "budget_ms": 100,
+ "pass": true
+}

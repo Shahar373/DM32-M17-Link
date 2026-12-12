@@ -840,10 +840,10 @@ index 21ffd287..159e66c6 100644
  	if (stack[sp].scr == SCR_INCOMING_CALL) {
  		if (v->t3.ring_src == 0)
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 63aefa90..d87591b1 100644
+index 63aefa90..ed9538a1 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -5855,6 +5855,189 @@ static const ui_scr_def_t info_screen = {
+@@ -5855,6 +5855,205 @@ static const ui_scr_def_t info_screen = {
  	.select = info_select, .title = info_title, .body = info_body,
  };
  
@@ -881,6 +881,14 @@ index 63aefa90..d87591b1 100644
 +	sb_str(&b, ml.session ? TR(M17L_BODY_HOST_ON, "Host: connected, M17 KISS") :
 +		TR(M17L_BODY_HOST_OFF, "Host: none in the last 30 s"));
 +	sb_chr(&b, '\n');
++	// the serial port carries one protocol at a time: say which, so a PPP or CPS session explains a silent TNC
++	sb_str(&b, TR(M17L_BODY_PORT, "Port: "));
++	sb_str(&b, ml.port_mode == UI_M17L_PORT_KISS ? TR(M17L_PORT_KISS, "KISS") :
++		ml.port_mode == UI_M17L_PORT_PPP ? TR(M17L_PORT_PPP, "PPP (IP gateway)") :
++		ml.port_mode == UI_M17L_PORT_CPS ? TR(M17L_PORT_CPS, "CPS (programming)") :
++		ml.port_mode == UI_M17L_PORT_HOTSPOT ? TR(M17L_PORT_HOTSPOT, "hotspot") :
++		TR(M17L_PORT_IDLE, "idle"));
++	sb_chr(&b, '\n');
 +	sb_str(&b, !ml.tx_capable ? TR(M17L_BODY_TX_NEVER, "Host TX: never (RX-only build)") :
 +		ml.armed ? TR(M17L_BODY_TX_ARMED, "Host TX: ARMED") :
 +		ml.pending ? TR(M17L_BODY_TX_ASKED, "Host TX: asked, waiting for you") :
@@ -901,6 +909,14 @@ index 63aefa90..d87591b1 100644
 +		sb_str(&b, ", ");
 +		sb_u32(&b, ml.drops, 1);
 +		sb_str(&b, TR(M17L_BODY_DROPPED, " dropped"));
++	}
++	if (ml.tx_streams) {
++		sb_chr(&b, '\n');
++		sb_str(&b, TR(M17L_BODY_STREAMS, "Streams "));
++		sb_u32(&b, ml.tx_streams, 1);
++		sb_str(&b, ", ");
++		sb_u32(&b, ml.tx_stream_frames, 1);
++		sb_str(&b, TR(M17L_BODY_STREAM_FRAMES, " frames"));
 +	}
 +	return t;
 +}
@@ -1033,7 +1049,7 @@ index 63aefa90..d87591b1 100644
  // ======================= My radio: DMR ID and names (Settings > My radio) =======================
  // The radio's own DMR ID (CONFIG_DMR) and the codeplug's name fields: the radio name and the two boot screen lines,
  // all saved in the codeplug (a CPS read shows them). On the ID row digits type a new one, OK writes it. Typed as the
-@@ -7370,7 +7553,13 @@ void ui_crash_tick(uint32_t now_ms)
+@@ -7370,7 +7569,13 @@ void ui_crash_tick(uint32_t now_ms)
  
  // Every tool keeps its number on every radio and build, so a key path (OK 6 7: Diagnostics; tests/hil/test_ui.py and the
  // user guide) is the same everywhere. A build without diagnostics skips 7, and one without satellite skips 9.
@@ -1048,7 +1064,7 @@ index 63aefa90..d87591b1 100644
  
  // A tool this build doesn't have is left out of the list
  static bool tool_shown(uint16_t i)
-@@ -7425,11 +7614,20 @@ static void tools_item(uint16_t row, ui_item_t *it)
+@@ -7425,11 +7630,20 @@ static void tools_item(uint16_t row, ui_item_t *it)
  	static const tr_id_t names[] = { TRN(WORD_SCAN, "Scan"), TRN(TITLE_POSITION, "Position"), TRN(TITLE_HOTSPOT, "Hotspot"),
  					 TRN(TOOLS_ROW_USB_NETWORK, "USB network"), TRN(TOOLS_ROW_SFR, "Single-freq repeater"),
  					 TRN(TITLE_ROAMING, "Roaming"), TRN(TITLE_DIAGNOSTICS, "Diagnostics"), TRX(WORD_APRS, "APRS"),
@@ -1070,7 +1086,7 @@ index 63aefa90..d87591b1 100644
  	item_num(it, (uint16_t)(i + 1u));	// the tool's own number, not its row (see the enum)
  	sbuf_t b;
  	sb_init(&b, it->value, sizeof it->value);
-@@ -7479,6 +7677,15 @@ static void tools_item(uint16_t row, ui_item_t *it)
+@@ -7479,6 +7693,15 @@ static void tools_item(uint16_t row, ui_item_t *it)
  		if (!CONFIG_APRS)
  			it->flags |= UI_ITEM_DIM;
  		break;
@@ -1086,7 +1102,7 @@ index 63aefa90..d87591b1 100644
  #if CONFIG_ZONE_SHARE
  	case T_ZONE_OFFER: {
  		ui_zone_offer_t o;
-@@ -7516,6 +7723,9 @@ static void tools_select(uint16_t row, bool hold)
+@@ -7516,6 +7739,9 @@ static void tools_select(uint16_t row, bool hold)
  	case T_APRS: ui_push(SCR_APRS, 0); break;
  	case T_ZONE_OFFER: ui_push(SCR_OFFER, 0); break;
  	case T_SATELLITE: ui_push(SCR_SATELLITE_PASSES, 0); break;
@@ -1096,7 +1112,7 @@ index 63aefa90..d87591b1 100644
  	default: break;
  	}
  }
-@@ -9713,6 +9923,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+@@ -9713,6 +9939,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
  	[SCR_RECENT] = &recent_screen, [SCR_ZONES] = &channels_screen, [SCR_ZONE] = &zone_screen,
  	[SCR_TOOLS] = &tools_screen, [SCR_SETTINGS] = &settings_screen, [SCR_GROUP] = &group_screen,
  	[SCR_PICKER] = &picker_screen, [SCR_INFO] = &info_screen, [SCR_CONFIRM] = &confirm_screen,
@@ -1132,10 +1148,10 @@ index 51ff58a3..e875b994 100644
  // Text helpers
  void ui_sb_target(char *buf, size_t len, const ui_target_t *t);	// "TG 91 World", "Joe 9991234"
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 9ac90270..eca41eff 100644
+index 9ac90270..3d06ec34 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
-@@ -585,4 +585,22 @@ uint8_t ui_svc_home_key(uint8_t action, uint8_t gesture, bool home);
+@@ -585,4 +585,25 @@ uint8_t ui_svc_home_key(uint8_t action, uint8_t gesture, bool home);
  // Settings > Keys: value may go in the setting id's slot (a home key's role can't hold Monitor or Tone burst)
  bool ui_svc_key_offered(uint8_t id, int32_t value);
  
@@ -1150,7 +1166,10 @@ index 9ac90270..eca41eff 100644
 +	bool tx_capable;		// the build can transmit M17 packets (not an RX-only build)
 +	bool aprs_built;		// the APRS KISS TNC can be picked instead
 +	uint32_t rx_frames, rx_packets, drops, tx_sent, tx_refused;
++	uint32_t tx_streams, tx_stream_frames;	// host data / voice+data streams keyed, and their frames
++	uint8_t port_mode;		// what the shared serial port carries now: UI_M17L_PORT_*
 +} ui_m17link_t;
++enum { UI_M17L_PORT_IDLE, UI_M17L_PORT_KISS, UI_M17L_PORT_PPP, UI_M17L_PORT_CPS, UI_M17L_PORT_HOTSPOT };
 +bool ui_svc_m17link(ui_m17link_t *out);		// false: no M17 host link in this build
 +void ui_svc_m17link_answer(bool allow);
 +void ui_svc_m17link_disarm(void);
@@ -1174,7 +1193,7 @@ index 40a5cc9d..f984bc42 100644
 +WEAK bool ui_svc_m17link_select(uint8_t personality) { (void)personality; return false; }
 +#endif
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index f5463cf3..6eca8cea 100644
+index f5463cf3..24a7fd77 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -211,6 +211,21 @@ m17MessageTxAdapterTest: m17MessageTxAdapterTest.c $(M17RX) $(M17MSG_HEADERS) $(
@@ -1250,7 +1269,7 @@ index f5463cf3..6eca8cea 100644
  
  # The beep reel (tools/beep_reel.py). BEEP_DIR picks the beep.c and beep.h to build with, so CI can build the base
  # commit's beeps for a before and after comparison. We copy that beep.h into out/beep/radio/ and put out/beep first on
-@@ -1175,6 +1202,16 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault
+@@ -1175,6 +1202,21 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault
  	./uiFlowTestNoColor
  	./uiFlowTestSatellite
  	./uiSim --layout
@@ -1264,10 +1283,15 @@ index f5463cf3..6eca8cea 100644
 +	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:aprs ok 6 0 ok expect:m17l_tnc=1" > /dev/null
 +	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "ok 6 0 ok expect:m17l_tnc=0" > /dev/null
 +	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:ask m17host:off expect:screen=home expect:m17l_answers=0" > /dev/null
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:host ok 6 0 expect:screen=m17link expect:shows=KISS expect:hides=Streams" > /dev/null
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:stream ok 6 0 expect:shows=Streams expect:shows=250" > /dev/null
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:ppp ok 6 0 expect:shows=PPP expect:shows=none" > /dev/null
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:cps ok 6 0 expect:shows=CPS" > /dev/null
++	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "ok 6 0 expect:shows=idle" > /dev/null
  	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run
  .PHONY: run-ui ui-gallery ui-sheets
  
-@@ -1373,6 +1410,18 @@ run-rxchain: dmrRxChainTest dmrDataChainTest hrc7000RxChainTest
+@@ -1373,6 +1415,18 @@ run-rxchain: dmrRxChainTest dmrDataChainTest hrc7000RxChainTest
  	./dmrDataChainTest
  .PHONY: run-rxchain
  
@@ -2181,14 +2205,14 @@ index afb1ea23..0b3ce5e9 100644
  	return 0;
  }
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index 5fa0c217..84624961 100644
+index 5fa0c217..e3bb5384 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
 @@ -60,6 +60,8 @@
  //   chhz:<n>,<hz>       stored channel n is an FM channel on hz (the air band with "am": received in AM)
  //   hotspot:on|off      the host link enters / leaves hotspot mode
  //   usbnet:off|on|up    USB a serial port, a network adapter, or a network adapter the computer has brought up
-+//   m17host:host|ask|armed|off|rxonly|aprs  the M17 host link (CONFIG_M17LINK_KISS): a host speaks M17 KISS, it asks
++//   m17host:host|ask|armed|stream|ppp|cps|off|rxonly|aprs  the M17 host link (CONFIG_M17LINK_KISS): a host speaks M17 KISS, it asks
 +//                       to transmit, host TX is armed, no host; rxonly: an RX-only build; aprs: APRS KISS built too
  //   timeout             the TX timeout cuts the transmission off while PTT is still held (shows the timeout deny)
  //   pttlocked:on|off    turns Settings > Key lock > PTT when locked on or off
@@ -2251,7 +2275,7 @@ index 5fa0c217..84624961 100644
  	else if (strcmp(key, "aprs_sent") == 0) snprintf(got, sizeof got, "%u", (unsigned)aprs_sim.sent);
  	else if (strcmp(key, "zs_sends") == 0) snprintf(got, sizeof got, "%u", zs_sim.sends);
  	else if (strcmp(key, "zs_one") == 0) snprintf(got, sizeof got, "%u", zs_sim.sent_one);
-@@ -4603,6 +4642,30 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4603,6 +4642,38 @@ static bool run_token(char *t, char *err, size_t len)
  				    strcmp(arg, "fail") == 0 ? CRASH_TX_SIM_FAIL : CRASH_TX_SIM_OK;
  		return true;
  	}
@@ -2272,8 +2296,16 @@ index 5fa0c217..84624961 100644
 +				m->pending = true;
 +			else if (strcmp(arg, "armed") == 0)
 +				m->armed = true, m->tx_sent = 2;
++			else if (strcmp(arg, "stream") == 0)
++				m->armed = true, m->tx_sent = 2, m->tx_streams = 1, m->tx_stream_frames = 250;
++			else if (strcmp(arg, "ppp") == 0)
++				m->port_mode = UI_M17L_PORT_PPP, m->session = false;
++			else if (strcmp(arg, "cps") == 0)
++				m->port_mode = UI_M17L_PORT_CPS, m->session = false;
 +			else if (strcmp(arg, "host") != 0)
 +				return false;
++			if (m->session)
++				m->port_mode = UI_M17L_PORT_KISS;
 +		}
 +		advance(100);	// the UI's own tick sees it
 +		return true;
@@ -2312,10 +2344,10 @@ index 00000000..8dbb0da2
 +#include "FreeRTOS.h"
 +#endif
 diff --git a/tests/host/uiSim.c b/tests/host/uiSim.c
-index 0ce2a625..e30d73e9 100644
+index 0ce2a625..b4a494e8 100644
 --- a/tests/host/uiSim.c
 +++ b/tests/host/uiSim.c
-@@ -262,6 +262,15 @@ static const struct { const char *name, *script; } gallery[] = {
+@@ -262,6 +262,18 @@ static const struct { const char *name, *script; } gallery[] = {
  	{ "m17_message_to", SIM_M17_MSG_SETUP " ok 2 ok ok" },
  	{ "m17_message_talk_to", SIM_M17_MSG_SETUP " m17contacts ok 2 ok" },
  	{ "m17_message_reply", SIM_M17_MSG_SETUP " m17msg:AB1CD,Hello,0 wait:9000 ok 2 ctx" },
@@ -2327,6 +2359,9 @@ index 0ce2a625..e30d73e9 100644
 +	{ "m17link_armed", "m17host:armed ok 6 0" },
 +	{ "m17link_rx_only", "m17host:rxonly m17host:host ok 6 0" },
 +	{ "m17link_aprs", "m17host:aprs m17host:host ok 6 0" },
++	{ "m17link_stream", "m17host:stream ok 6 0" },
++	{ "m17link_ppp", "m17host:ppp ok 6 0" },
++	{ "m17link_cps", "m17host:cps ok 6 0" },
 +#endif
  #endif
  	{ "volume_muted", "softvol volkey down down down down down down down down" },
