@@ -10,21 +10,26 @@ Ordered by dependency. Items marked **(operator)** need a human at the bench and
 - Voice concealment and stream-trust fixes, voice-quality regression gate.
 - Windows x64 package, reproducible OnAir plugin package, synthetic SigMF recordings, hardware readiness kit.
 
+## Done in Phase 3 (no hardware)
+- Host data streams and host-encoded voice+data TX in the firmware (overlay 0002), behind the same TX gate.
+- Host-link mode test for UART0 (KISS, PPP, CPS, Debug Link), `m17link` Debug Link view, read-only Web status page.
+- SDK: unified bearer API, application-layer protocol, IPv4/UDP over M17 packets (simulation).
+- Studio: SDR research, Communication, Networking and full CPS tabs; SigMF analyzer (CLI + Studio).
+- Cross-check extended to packet mode; soak, fuzz, leak and UI responsiveness runs; aarch64 under qemu.
+- `daily-rx-only-novoice` profile (no c2fx); Alpha 0.1 package, readiness matrix, operator kit.
+
 ## Next (host side, no hardware)
-1. **Extend the independent cross-check** ([CROSSCHECK.md](docs/development/CROSSCHECK.md), stream mode passes both ways) to packets and voice.
-2. **Host stream TX** in the firmware: the PR's engine pulls Codec 2 frames from the local vocoder; it needs a source
-   switch so KISS port 2 can feed it. Then Codec 2 1600 / data-stream TX.
-3. **Codec 2 1600 playback** on the radio (today it is classified and passed to the host, not played).
-4. **Share the APRS host TNC buffers with the M17 KISS ring** in `daily-aprs` once exclusivity is proven (≈ 2 KB).
-5. **Decimator** for rates of 2 MS/s and above.
-6. **Run CI on GitHub** and fix whatever the Windows MSVC job reports.
-7. **Load the plugin in real OnAir 4.3.0** and walk through the acceptance table in [ONAIR.md](docs/install/ONAIR.md).
-8. Propose the KISS personality upstream in a RadioFoundry issue first, as its AGENTS rules ask.
+1. **c2fx licence**: follow up the MIT grant request; until then on-radio M17 voice images stay PARTIAL.
+2. **Codec 2 1600 playback** on the radio would need a 1600 decoder in c2fx (it is 3200 only).
+3. **Share the APRS host TNC buffers with the M17 KISS ring** in `daily-aprs` once exclusivity is proven (≈ 2 KB).
+4. **Decimator** for rates of 2 MS/s and above.
+5. **Run CI on GitHub** and fix whatever the Windows MSVC job reports.
+6. Propose the KISS personality upstream in a RadioFoundry issue first, as its AGENTS rules ask.
 
 ## Hardware (operator)
-9. **Phase 10a: flash `daily-rx-only`** following [READINESS_KIT.md](docs/hardware/READINESS_KIT.md).
-   - Record the bootloader install log.
-   - Check that FM RX, DMR RX, airband RX and broadcast RX still work, and that every PTT shows "TX inhibited".
+9. **Alpha 0.1 validation, gates HW0–HW8** following [OPERATOR_VALIDATION.md](docs/release/OPERATOR_VALIDATION.md):
+   identification, two backups, revision check, then (with approval) `daily-rx-only-novoice`, RX-only checks,
+   host link on the CH340, conventional RX, SDR decoder validation and the first real OnAir run.
 10. **Phase 10b: RSP1B captures**
    - authorized M17 signals only (own lab signal or a licensed amateur M17 channel)
    - record SigMF, run replay, compare with Studio
@@ -35,7 +40,7 @@ Ordered by dependency. Items marked **(operator)** need a human at the bench and
    - mic route (GPIO 0x2E)
 12. **Bench H2: host TX via KISS** into a dummy load (`daily`).
 13. **Phase 11: PLUTO**. Bidirectional M17 in a shielded or attenuated setup on the operator's licensed frequency.
-14. **Phase 12**: reliable packet layer (acknowledgements, retries) on top of KISS port 1, measured goodput.
+14. **Phase 12 on air**: the application-layer protocol (done in simulation) between two stations, measured goodput.
 
 ## Later
 15. Phase 13: second DM32 (none available).
@@ -48,7 +53,7 @@ Ordered by dependency. Items marked **(operator)** need a human at the bench and
   the handling of lost frames. Audio underruns on the radio are the open question: the firmware has no RX audio
   underrun counter, so it needs the bench.
 - c2fx's quantizer tables come from LGPL Codec 2, and the MIT grant request is unanswered. This matters for
-  distributing a firmware image with the `STATIC_CODEC` profiles.
+  distributing any firmware image with on-radio M17 voice (`CONFIG_M17_VOICE=y`); `daily-rx-only-novoice` avoids it.
 - PR 1593 has 28 conflicting files against RadioFoundry `main`. When it will merge is unknown.
 - UART0 shares the PTT line. Is a host link safe enough during TX? The `sharedptt` gate exists; it needs measuring.
 - The airband AM demodulator path in the FD6818 is a hypothesis in the upstream docs. So are the RDA5807M wiring

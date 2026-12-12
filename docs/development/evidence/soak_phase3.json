@@ -1,0 +1,344 @@
+{
+ "label": "SIMULATION / host only: no radio, no RF. Not hardware measurements.",
+ "host": {
+  "python": "3.13.18",
+  "cpus": 4
+ },
+ "phases": {
+  "apl": {
+   "simulated_air_hours": 24.0,
+   "wall_s": 968.4,
+   "cpu_s": 49.9,
+   "channel": {
+    "loss": 0.05,
+    "duplicate": 0.02,
+    "corrupt": 0.02,
+    "bps": 4800.0,
+    "overhead_s": 0.12
+   },
+   "messages": {
+    "sent": 12360,
+    "delivered": 9842,
+    "sent_unconfirmed": 2518,
+    "failed": 0,
+    "resumed": 0,
+    "content_mismatches": 0,
+    "acked_but_not_delivered": 0
+   },
+   "reconnects": 24,
+   "wire_bytes_both_directions": 45768970,
+   "packet_goodput_bps": 4237.8,
+   "application_goodput_bps": 3163.2,
+   "memory": {
+    "rss_first_hour_kb": 45168,
+    "rss_last_kb": 57548,
+    "py_heap_kb_per_hour": [
+     6572,
+     6476,
+     6708,
+     7012,
+     6680,
+     6478,
+     6970,
+     6182,
+     6558,
+     6403,
+     6762,
+     6599,
+     5995,
+     6441,
+     6673,
+     6532,
+     6440,
+     6617,
+     6498,
+     6711,
+     6801,
+     6617,
+     6117,
+     6703
+    ],
+    "py_heap_growth_second_half_kb": 806,
+    "py_heap_peak_kb": 13720,
+    "threads_start": 1,
+    "threads_max": 5,
+    "partials_left": {
+     "partials": 0,
+     "partial_bytes": 0,
+     "dedup_entries": 0,
+     "outgoing": 0
+    }
+   },
+   "hourly": [
+    {
+     "sim_hour": 1,
+     "rss_kb": 45184,
+     "py_heap_kb": 6572,
+     "threads": 5,
+     "sent": 512
+    },
+    {
+     "sim_hour": 2,
+     "rss_kb": 54760,
+     "py_heap_kb": 6476,
+     "threads": 5,
+     "sent": 1004
+    },
+    {
+     "sim_hour": 3,
+     "rss_kb": 55764,
+     "py_heap_kb": 6708,
+     "threads": 5,
+     "sent": 1537
+    },
+    {
+     "sim_hour": 4,
+     "rss_kb": 57308,
+     "py_heap_kb": 7012,
+     "threads": 5,
+     "sent": 2119
+    },
+    {
+     "sim_hour": 5,
+     "rss_kb": 57388,
+     "py_heap_kb": 6680,
+     "threads": 5,
+     "sent": 2628
+    },
+    {
+     "sim_hour": 6,
+     "rss_kb": 57400,
+     "py_heap_kb": 6478,
+     "threads": 5,
+     "sent": 3145
+    },
+    {
+     "sim_hour": 7,
+     "rss_kb": 57464,
+     "py_heap_kb": 6970,
+     "threads": 5,
+     "sent": 3691
+    },
+    {
+     "sim_hour": 8,
+     "rss_kb": 57472,
+     "py_heap_kb": 6182,
+     "threads": 5,
+     "sent": 4167
+    },
+    {
+     "sim_hour": 9,
+     "rss_kb": 57472,
+     "py_heap_kb": 6558,
+     "threads": 5,
+     "sent": 4680
+    },
+    {
+     "sim_hour": 10,
+     "rss_kb": 57484,
+     "py_heap_kb": 6403,
+     "threads": 5,
+     "sent": 5180
+    },
+    {
+     "sim_hour": 11,
+     "rss_kb": 57484,
+     "py_heap_kb": 6762,
+     "threads": 5,
+     "sent": 5738
+    },
+    {
+     "sim_hour": 12,
+     "rss_kb": 57484,
+     "py_heap_kb": 6599,
+     "threads": 5,
+     "sent": 6251
+    },
+    {
+     "sim_hour": 13,
+     "rss_kb": 57484,
+     "py_heap_kb": 5995,
+     "threads": 5,
+     "sent": 6670
+    },
+    {
+     "sim_hour": 14,
+     "rss_kb": 57484,
+     "py_heap_kb": 6441,
+     "threads": 5,
+     "sent": 7165
+    },
+    {
+     "sim_hour": 15,
+     "rss_kb": 57484,
+     "py_heap_kb": 6673,
+     "threads": 5,
+     "sent": 7695
+    },
+    {
+     "sim_hour": 16,
+     "rss_kb": 57484,
+     "py_heap_kb": 6532,
+     "threads": 5,
+     "sent": 8218
+    },
+    {
+     "sim_hour": 17,
+     "rss_kb": 57484,
+     "py_heap_kb": 6440,
+     "threads": 5,
+     "sent": 8715
+    },
+    {
+     "sim_hour": 18,
+     "rss_kb": 57484,
+     "py_heap_kb": 6617,
+     "threads": 5,
+     "sent": 9221
+    },
+    {
+     "sim_hour": 19,
+     "rss_kb": 57488,
+     "py_heap_kb": 6498,
+     "threads": 5,
+     "sent": 9759
+    },
+    {
+     "sim_hour": 20,
+     "rss_kb": 57488,
+     "py_heap_kb": 6711,
+     "threads": 5,
+     "sent": 10282
+    },
+    {
+     "sim_hour": 21,
+     "rss_kb": 57532,
+     "py_heap_kb": 6801,
+     "threads": 5,
+     "sent": 10844
+    },
+    {
+     "sim_hour": 22,
+     "rss_kb": 57532,
+     "py_heap_kb": 6617,
+     "threads": 5,
+     "sent": 11382
+    },
+    {
+     "sim_hour": 23,
+     "rss_kb": 57532,
+     "py_heap_kb": 6117,
+     "threads": 5,
+     "sent": 11826
+    },
+    {
+     "sim_hour": 24,
+     "rss_kb": 57548,
+     "py_heap_kb": 6703,
+     "threads": 5,
+     "sent": 12360
+    }
+   ],
+   "pass": true,
+   "phase_wall_s": 968.4
+  },
+  "saturate": {
+   "queue_limit": 4,
+   "accepted": 4,
+   "refused_queue_full": 196,
+   "works_afterwards": true,
+   "after_delivered": true,
+   "pass": true,
+   "phase_wall_s": 1.7
+  },
+  "fuzz": {
+   "apl": {
+    "inputs": 200000,
+    "exceptions": 0,
+    "malformed_counted": 100891,
+    "partials_after": {
+     "partials": 16,
+     "partial_bytes": 10712,
+     "dedup_entries": 1,
+     "outgoing": 0
+    },
+    "s": 1.1,
+    "pass": true
+   },
+   "ipv4": {
+    "inputs": 200000,
+    "parsed": 94826,
+    "exceptions": 0,
+    "pending_after": 1,
+    "pending_bytes": 1408,
+    "pass": true
+   },
+   "kiss": {
+    "inputs": 20000,
+    "frames": 35064,
+    "exceptions": 0,
+    "pass": true
+   },
+   "noise": {
+    "seconds": 600,
+    "syncs": 33,
+    "trusted_stream_frames": 0,
+    "packets_crc_ok": 0,
+    "pass": true
+   },
+   "pass": true,
+   "phase_wall_s": 9.6
+  },
+  "iq": {
+   "input": "60 min synthetic FM IQ at 48 kS/s (+noise), streamed, never stored",
+   "packets_expected": 1666,
+   "packets_decoded": 1666,
+   "cpu_s": 52.0,
+   "real_time_factor": 69.2,
+   "wall_s": 52.3,
+   "rss_start_kb": 58980,
+   "rss_max_kb": 65196,
+   "rss_end_kb": 65196,
+   "pass": true,
+   "phase_wall_s": 52.3
+  },
+  "voice": {
+   "seconds": 600.0,
+   "frames_sent": 15000,
+   "frames_received": 15000,
+   "fn_gaps": 0,
+   "trusted": 15000,
+   "payload_identical": true,
+   "decode_cpu_s": 2.27,
+   "codec2_3200_host": {
+    "frames": 1500,
+    "pcm_bytes": 960000,
+    "ms_per_40ms_frame": 0.053,
+    "budget_ms": 40.0
+   },
+   "pass": true,
+   "phase_wall_s": 5.6
+  },
+  "modes": {
+   "sequence": [
+    "packet",
+    "data stream",
+    "voice 3200",
+    "voice+data 1600",
+    "packet",
+    "data stream"
+   ],
+   "classified": [
+    "packet",
+    "data stream",
+    "voice 3200",
+    "voice+data 1600",
+    "packet",
+    "data stream"
+   ],
+   "pass": true,
+   "phase_wall_s": 0.1
+  }
+ },
+ "pass": true
+}

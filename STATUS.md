@@ -1,6 +1,11 @@
 # Status
 
-Last updated: 2026-12-12, branch `claude/stoic-goldberg-go1z0c`.
+Last updated: 2026-12-12 (Phase 3, Alpha 0.1), branch `claude/stoic-goldberg-go1z0c`.
+
+**Alpha 0.1** is packaged for operator-assisted hardware validation and is **not install-ready**
+([ALPHA_0.1.md](docs/release/ALPHA_0.1.md)). Software and hardware gates are kept apart in
+[READINESS_MATRIX.md](docs/release/READINESS_MATRIX.md): software S1–S16 pass, S17 (licences) is partial because of
+c2fx; hardware HW0–HW8 and the TX gates H1/H2 are all open.
 
 **Status labels:**
 - **IMPLEMENTED**: the code exists.
@@ -23,13 +28,13 @@ Last updated: 2026-12-12, branch `claude/stoic-goldberg-go1z0c`.
 | 3 | Host-side packet and stream decoding | **HOST_VERIFIED** | test_core (1233 checks), test_pipeline |
 | 4 | Synthetic IQ generation and offline SDR decoding | **SIMULATION_VERIFIED** | `m17link gen`, SigMF, replay adapter, sweep in `tests/simulation/sweep_results.md`. No real capture decoded yet: HARDWARE_UNVERIFIED |
 | 5 | Codec 2 integration and voice decoding | **HOST_VERIFIED** | Codec 2 c7d739e via dlopen; 3200 and 1600 round trips in test_pipeline |
-| 6 | Firmware M17 capability and KISS host interface | **BUILD_VERIFIED** (firmware), HOST_VERIFIED, HARDWARE_UNVERIFIED | M17 KISS TNC integrated into RadioFoundry PR 1593 by overlay 0002 (`CONFIG_M17LINK_KISS`, in the `daily*` profiles): RX streams and packets to the host, host packet TX only after local arming. Image links and passes the stack check; firmware-tree host tests pass. Stream TX from the host: not written |
-| 7 | Firmware UI/UX and simulator | **SIMULATION_VERIFIED** | Design simulator: 22 screens × 2 themes, 51 tests. Firmware UI: Tools > M17 host link and the "Host TX?" question (default No) in RadioFoundry's UI, 9 `uiSim` navigation checks in `run-ui`, screenshots in `docs/ui-ux/firmware/`. The 22-scenario mapping is in [FIRMWARE_UI.md](docs/ui-ux/FIRMWARE_UI.md) |
-| 8 | M17Link Studio | **HOST_VERIFIED** | PySide6 app, 8 tests offscreen; screenshots in `docs/ui-ux/studio/` |
+| 6 | Firmware M17 capability and KISS host interface | **BUILD_VERIFIED** (firmware), HOST_VERIFIED, HARDWARE_UNVERIFIED | M17 KISS TNC integrated into RadioFoundry PR 1593 by overlay 0002 (`CONFIG_M17LINK_KISS`, in the `daily*` profiles): RX streams and packets to the host, host packet TX only after local arming. Phase 3: host data streams and host-encoded voice+data (1600) TX through the same TX gate, TOT and 10.5 s cap; Codec 2 1600 is relayed to the host, not played on the radio (c2fx is 3200 only). Images link and pass the stack check; firmware-tree host tests pass |
+| 7 | Firmware UI/UX and simulator | **SIMULATION_VERIFIED** | Design simulator: 22 screens × 2 themes, 51 tests. Firmware UI: Tools > M17 host link and the "Host TX?" question (default No) in RadioFoundry's UI, 14 `uiSim` checks in `run-ui` (Phase 3: the page shows the serial port's protocol and host stream counters), screenshots in `docs/ui-ux/firmware/`. The 22-scenario mapping is in [FIRMWARE_UI.md](docs/ui-ux/FIRMWARE_UI.md) |
+| 8 | M17Link Studio | **HOST_VERIFIED** | PySide6 app with nine tabs (Phase 3: SDR research, Communication, Networking, full CPS with backup/restore), 15 tests offscreen; UI responsiveness under load p95 61 ms; gallery in `docs/ui-ux/studio/` |
 | 9 | OnAir plugin | **HOST_VERIFIED** (stand-in host) | ABI v1 header verified byte-identical across OnAir v4.3.0, v5.1 and HEAD. Reproducible `.onairplugin` with Linux and Windows libraries; [ONAIR.md](docs/install/ONAIR.md). **Not loaded in real OnAir yet** |
-| 10 | Hardware validation, DM32 + RSP1B | **BLOCKED** (operator) | Readiness kit ready ([READINESS_KIT.md](docs/hardware/READINESS_KIT.md)): first image `daily-rx-only`, backup/recovery checklist, bench checklist. Needs the operator's approval to flash |
+| 10 | Hardware validation, DM32 + RSP1B | **BLOCKED** (operator) | Operator kit ready ([OPERATOR_VALIDATION.md](docs/release/OPERATOR_VALIDATION.md), [READINESS_KIT.md](docs/hardware/READINESS_KIT.md)): gates HW0–HW8, first image `daily-rx-only-novoice`. Needs the operator's approval to flash |
 | 11 | Bidirectional lab validation with PLUTO | **BLOCKED** (operator) | Needs licensed operator, dummy load or attenuated cable, own frequency |
-| 12 | Reliable application-layer communication | **BLOCKED** (on 10) | Firmware carries packets both ways and streams RX only; measured goodput in [THROUGHPUT.md](docs/development/THROUGHPUT.md) is simulated |
+| 12 | Reliable application-layer communication | **SIMULATION_VERIFIED**; on air BLOCKED (on 10) | SDK application-layer protocol (fragments, ACK/NACK, resume, CRC-32) and IPv4/UDP over M17 packets, simulation only. 24 simulated hours: 0 failed, 0 mismatches; packet goodput 4,238 bit/s, application goodput 3,163 bit/s (simulated, not on air) |
 | 13 | Second DM32 interoperability | **BLOCKED** | Only one DM32 exists |
 | 14 | Android and future | not started | |
 
@@ -41,8 +46,8 @@ Last updated: 2026-12-12, branch `claude/stoic-goldberg-go1z0c`.
 | `core/` IQ front end | SIMULATION_VERIFIED | Synthetic 240 kS/s and 1.92 MS/s, ±3 kHz offsets |
 | `host/kiss` + Python KISS/SDK | HOST_VERIFIED | 13,841 C checks (fuzz included), 18 Python tests |
 | `host/sdk/.../tnc_sim.py` | SIMULATION_VERIFIED | Clearly labelled SIMULATION in GET_INFO capabilities |
-| `firmware/host_interface/m17_tnc.c`, `m17link_port.c` | HOST_VERIFIED, BUILD_VERIFIED | 37 + 37 checks; compiled into the `daily*` images through overlay 0002 |
-| Firmware profiles | BUILD_VERIFIED, HARDWARE_UNVERIFIED | 9 profiles; `daily` 65.62 % flash / 81.77 % RAM (target ≤ 90 % met). See [RESOURCE_REPORT.md](firmware/RESOURCE_REPORT.md) |
+| `firmware/host_interface/m17_tnc.c`, `m17link_port.c` | HOST_VERIFIED, BUILD_VERIFIED | 37 + 52 checks; compiled into the `daily*` images through overlay 0002 |
+| Firmware profiles | BUILD_VERIFIED, HARDWARE_UNVERIFIED | 10 profiles; `daily` 65.94 % flash / 81.87 % RAM, `daily-rx-only-novoice` 60.78 % / 78.02 % (target ≤ 90 % met). See [RESOURCE_REPORT.md](firmware/RESOURCE_REPORT.md) |
 | `lab-rx-only` TX lock-out | BUILD_VERIFIED | Board `tx` is 4 bytes (`movi r0,0; rts`) in the binary; `pa_select` and `key_tx` are eliminated |
 | FM, DMR Tier II, airband RX, broadcast RX, networking stack preservation | HOST_VERIFIED (upstream host tests), HARDWARE_UNVERIFIED | Every profile keeps them; [REGRESSION.md](docs/development/REGRESSION.md) |
 | UI design simulator | SIMULATION_VERIFIED | |
@@ -51,7 +56,13 @@ Last updated: 2026-12-12, branch `claude/stoic-goldberg-go1z0c`.
 | Replay adapter | HOST_VERIFIED | cf32/ci16/ci8/cu8/rf32 |
 | Synthetic SigMF recordings | SIMULATION_VERIFIED | 9 recordings, all decode as expected; `captures/synthetic/MANIFEST.md` |
 | Voice quality | HOST_VERIFIED | Concealment and trust fixes; regression gate in CI; [VOICE_QUALITY.md](docs/development/VOICE_QUALITY.md) |
-| Independent cross-check (SP5WWP, separate process) | HOST_VERIFIED (synthetic): stream mode both directions PASS, 8/8 payloads | [CROSSCHECK.md](docs/development/CROSSCHECK.md) |
+| Independent cross-check (SP5WWP, separate process) | HOST_VERIFIED (synthetic): stream and packet modes, both directions PASS | [CROSSCHECK.md](docs/development/CROSSCHECK.md) |
 | Soapy adapter | IMPLEMENTED, HARDWARE_UNVERIFIED | Receive only |
+| Host-link mode selection (UART0: KISS, PPP, CPS, Debug Link) | HOST_VERIFIED | RadioFoundry's `hostlink.c` unchanged; `hostlinkModeTest` 419 checks; one protocol at a time ([HOSTLINK_MODES.md](docs/architecture/HOSTLINK_MODES.md)) |
+| Web Control status page | HOST_VERIFIED | Read-only, values the radio lacks shown as unavailable, no PTT ([WEB_CONTROL.md](docs/architecture/WEB_CONTROL.md)) |
+| SDK bearer, application layer, IP over M17 | SIMULATION_VERIFIED | M17 IP exists only in simulation; no on-radio M17 IP routing and no interoperability claimed |
+| SigMF analyzer (`tools/analyzer/m17analyze.py`) | SIMULATION_VERIFIED | CLI and Studio tab; JSONL/CSV; cross-checked against SP5WWP's packet encoder |
+| Soak / fuzz / leak harness | SIMULATION | All phases pass; [TEST_REPORT.md](docs/development/TEST_REPORT.md) |
+| Alpha 0.1 package (`tools/scripts/package_alpha.sh`) | BUILD_VERIFIED | `manifest.json` with `install_ready: false` and the reasons |
 | Windows build | BUILD_VERIFIED (MinGW cross) | x64 zip package with SHA-256 (`package_windows.sh`), [WINDOWS.md](docs/install/WINDOWS.md). Not executed here; the CI MSVC job runs a CLI round trip on GitHub |
 | CI | IMPLEMENTED | `.github/workflows/ci.yml`; first run happens on GitHub |

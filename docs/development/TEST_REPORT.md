@@ -2,7 +2,8 @@
 
 **Date:** 2026-12-12. **Commit:** branch `claude/stoic-goldberg-go1z0c`.
 
-**Host:** Linux container with 4 vCPU (Intel Xeon @ 2.1 GHz), gcc 13, Python 3.12, PySide6 6.12.1 offscreen.
+**Host:** Linux container with 4 vCPU (Intel Xeon @ 2.1 GHz), gcc 13, Python 3.12/3.13, PySide6 6.12.1 offscreen.
+Phase 3 (Alpha 0.1) results are in this report; rows marked *(Phase 3)* are new or re-run.
 
 **Every result here is HOST, SIMULATION or BUILD. No hardware measurements exist yet.**
 
@@ -13,24 +14,31 @@
 | `test_kiss` (C, includes fuzzing of the decoder and stream/control parsers) | 13,841 checks, 0 failures | HOST_VERIFIED |
 | `test_tnc` (C, TNC state machine) | 37 checks, 0 failures | HOST_VERIFIED |
 | `test_onair_host` (C, plugin loaded with dlopen by a stand-in host; 50 voice frames → 50 × 320 samples) | 17 checks, 0 failures | HOST_VERIFIED |
-| `test_m17link_port` (C, the firmware host port: sessions, arming, queues) | 37 checks, 0 failures | HOST_VERIFIED |
+| `test_m17link_port` (C, the firmware host port: sessions, arming, queues, host streams) *(Phase 3)* | 52 checks, 0 failures | HOST_VERIFIED |
 | ctest | 5/5 passed | |
-| ASan + UBSan (core, KISS, TNC) | clean | HOST_VERIFIED |
-| pytest `tests/integration` | **110 passed, 0 failed** | |
+| ASan + UBSan (core, KISS, TNC, port, plugin) *(Phase 3: ctest 5/5)* | clean | HOST_VERIFIED |
+| Valgrind memcheck *(Phase 3)*: CLI decode of stream and packet IQ, test_tnc, test_m17link_port, test_kiss, test_core | 0 errors, no leaks | HOST_VERIFIED |
+| Valgrind on test_onair_host *(Phase 3)* | 80 reports from one context, all inside the **system** `libcodec2` `codec2_encode_3200` (uninitialised read on its own stack); none in this project's code | external finding |
+| aarch64 (Pi 5 stand-in: cross gcc + qemu-user) *(Phase 3)* | ctest 5/5; decode of 3 synthetic captures byte-identical to x86-64 | SIMULATION_VERIFIED (emulated) |
+| pytest `tests` *(Phase 3)* | **165 passed, 0 failed** | |
 | ↳ test_pipeline | 22 (CLI gen → decode, IQ, voice 3200/1600, AWGN, sync loss, voice continuity, data trust across resyncs) | HOST/SIMULATION_VERIFIED |
 | ↳ test_kiss | 19 (SDK, simulated TNC, safety rules) | SIMULATION_VERIFIED |
 | ↳ test_ui_mock | 51 (navigation, safety, screenshot regression) | SIMULATION_VERIFIED |
-| ↳ test_studio | 8 | HOST_VERIFIED |
+| ↳ test_studio | 15 (all nine tabs, CPS v2, backup/restore) | HOST_VERIFIED |
+| ↳ test_analyzer *(Phase 3)* | 8 (SigMF analyzer: modes, damaged files, wrong sample rate detected, offset, noise) | SIMULATION_VERIFIED |
+| ↳ tests/sdk *(Phase 3)* | 40: test_apl 12, test_bearer 13, test_ipnet 11, test_webstatus 4 | SIMULATION_VERIFIED |
 | ↳ test_onair_manifest | 3 | HOST_VERIFIED |
 | ↳ test_replay | 7 (SigMF cf32/ci16/ci8/cu8, 1.92 MS/s, centre-frequency tuning) | SIMULATION_VERIFIED |
 | Official m17-conformance f11283b | **969 pass, 0 fail, 0 skip, 0 error, 17 info** | HOST_VERIFIED |
 | `m17kiss.py --sim selftest` | PASS | SIMULATION_VERIFIED |
-| RadioFoundry host tests on PR 1593 + overlays 0001 + 0002 (Phase 2 final run) | full suite incl. the new KISS port tests, exit 0, 0 failures | HOST_VERIFIED (upstream tests) |
-| RadioFoundry `run-ui` (uiSim) incl. 9 M17 host link checks; `uiSim --layout` | pass; 11,825 screens, 0 layout problems | SIMULATION_VERIFIED |
-| Firmware profiles (csky-elf-gcc 14.2.0) | 9/9 built, 0 warnings; stack check passes; TX-stub check (RX-only) and KISS-link check (KISS profiles) pass | BUILD_VERIFIED |
+| RadioFoundry host tests on PR 1593 + overlays 0001 + 0002 *(Phase 3 final run)* | full suite incl. the KISS port tests and the new `hostlinkModeTest` (419 checks: KISS, PPP, CPS and Debug Link on one UART), exit 0, 0 failures | HOST_VERIFIED (upstream tests) |
+| RadioFoundry `run-ui` (uiSim) incl. 14 M17 host link checks (port protocol, streams); `uiSim --layout` *(Phase 3)* | pass; 11,975 screens, 0 layout problems; a planted wrong expectation fails as it should | SIMULATION_VERIFIED |
+| Firmware profiles (csky-elf-gcc 14.2.0) *(Phase 3)* | 10/10 built (new: daily-rx-only-novoice), 0 warnings; stack check passes; TX-stub check (RX-only), KISS-link check and no-c2fx check (novoice) pass | BUILD_VERIFIED |
 | Voice quality regression (`voice_quality.py --quick`) | pass (c2fx vs reference within 0.5 dB; CNR ≥ 10 bit-exact) | HOST_VERIFIED |
 | Synthetic SigMF recordings (`make_recordings.py --check`) | 9/9 decode as expected | SIMULATION_VERIFIED |
-| Independent cross-check vs SP5WWP tools (separate process, stream mode) | both directions PASS, 8/8 payloads, callsigns match ([CROSSCHECK.md](CROSSCHECK.md)) | HOST_VERIFIED (synthetic) |
+| Independent cross-check vs SP5WWP tools (separate process) *(Phase 3: + packet mode)* | A, B (stream, both directions), C, D (packet, both directions, baseband and IQ) PASS ([CROSSCHECK.md](CROSSCHECK.md)) | HOST_VERIFIED (synthetic) |
+| Soak, fuzz, saturation, leaks *(Phase 3, `tools/soak/soak.py`)* | all six phases PASS (below) | SIMULATION |
+| UI responsiveness under load *(Phase 3)* | p95 60.7 ms, max 93.2 ms (budget 100 ms), 0 events dropped | HOST (offscreen Qt) |
 | Windows (MinGW cross) | core DLL, CLI, tests and plugin DLL built, 0 warnings; x64 zip package, imports checked; **not executed** | BUILD_VERIFIED |
 | Windows MSVC (CLI round trip), CI on GitHub | not run yet | IMPLEMENTED |
 
@@ -67,6 +75,26 @@
 - **Processing latency:** one frame (40 ms) plus filter delay. Not measured end to end on hardware.
 - **Queue overruns:** counted everywhere. None occurred in the tests, except where a test provokes them on purpose.
 
+## Soak, fuzz and long runs *(Phase 3; SIMULATION, not hardware)*
+Evidence: [soak_phase3.json](evidence/soak_phase3.json), [ui_responsiveness_phase3.json](evidence/ui_responsiveness_phase3.json).
+
+| Phase | What ran | Result |
+|---|---|---|
+| apl | 24 simulated air hours of the application-layer protocol over a 4800 bit/s simulated bearer (5 % loss, 2 % duplicates, 2 % corruption, 0.12 s per-packet overhead), 80 % confirmed / 20 % unconfirmed messages of 0–20,000 B, one reconnect per hour | 12,360 sent; 9,842 delivered and confirmed; 2,518 sent unconfirmed (by design, no ACK); **0 failed, 0 content mismatches, 0 acked-but-not-delivered**; nothing left in reassembly at the end; Python heap flat (6.0–7.0 MB each hour); RSS 45 → 57.5 MB in the first 4 h, then flat |
+| goodput | same run | packet goodput 4,238 bit/s; application goodput 3,163 bit/s (after headers, ACKs, retries and repeats). Simulated, not on air |
+| saturate | 200 sends into a 4-message queue | 4 accepted, 196 refused with "queue full", the endpoint works afterwards |
+| fuzz | 200,000 random APL packets, 200,000 random IPv4 datagrams, 20,000 random KISS byte strings, 600 s of pure noise into the decoder | 0 exceptions; bounded partial state; noise: 33 false syncs, **0 trusted stream frames, 0 CRC-good packets** |
+| iq | 60 min of synthetic FM IQ (48 kS/s, noise), streamed through the decoder | 1,666 / 1,666 packets; 69× real time; RSS 59 → 65 MB |
+| voice | 600 s voice stream, 15,000 frames | 0 frame-number gaps, all trusted, payload identical; host Codec 2 3200 decode 0.053 ms per 40 ms frame |
+| modes | packet → data stream → voice 3200 → voice+data 1600 → packet → data stream | each classified correctly |
+
+Stream modes carry no packet CRC: their goodput is not comparable with packet mode, and the soak's data integrity
+checks run on the application layer's own CRC-32.
+
+A bug found by the soak and fixed: the APL sender ignored an UNKNOWN acknowledgement with count 0 (all fragments
+lost), so such a message only failed after its retries. It now resends in full
+(`tests/sdk/test_apl.py::test_all_fragments_lost_then_unknown_triggers_resend`, which fails without the fix).
+
 ## Simulation results (synthetic, see SDR_DECODER.md)
 - **PER, 100-byte packets:** 1.0 at 6 dB CNR, 0.25 at 8 dB, 0 at 10 dB and above.
 - **Frequency offset:** −3 … +3 kHz at 20 dB CNR, every packet OK.
@@ -81,7 +109,8 @@
 - RSP1B or PLUTO captures
 - OnAir load in the real application (4.3.0)
 - Windows execution
-- Raspberry Pi 5 performance
+- Raspberry Pi 5 (only qemu-emulated)
+- the SoapySDR adapter against real devices
 - on-air goodput, audio continuity on a real link
 
 ## Failures
@@ -96,3 +125,5 @@ Problems found and fixed during development (details in the git history):
 - the data-stream trust limit lost after a resync (Phase 2)
 - the CLI starting a new call on every resync, and the OnAir plugin never playing audio (Phase 2)
 - the firmware Tools menu losing the zone-offer shortcut when the host link entry was added (caught by uiFlowTest)
+- the APL sender ignoring an UNKNOWN acknowledgement with count 0 (Phase 3, caught by the soak)
+- Studio's SDR research tab passing an absolute frequency where a tuning offset was meant (Phase 3)

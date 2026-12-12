@@ -22,9 +22,9 @@ Status words: **PASS** (done, evidence linked), **OPEN** (not done), **PARTIAL**
 | S9 | Firmware UI: navigation, invalid input, layout on every display class | PASS: `run-ui`, uiSim layout 11,975 screens, 0 problems | [FIRMWARE_UI.md](../ui-ux/FIRMWARE_UI.md) |
 | S10 | Host SDK: bearer, application layer, IP-over-M17 simulation, web status | PASS: `tests/sdk` | TEST_REPORT.md |
 | S11 | Studio, analyzer, replay, KISS simulator (offscreen Qt, synthetic signals) | PASS: `tests/integration` | TEST_REPORT.md |
-| S12 | Soak, fuzz, leaks, saturation, long IQ replay, voice continuity, mode transitions (accelerated simulation) | see TEST_REPORT.md for the run's verdict | `docs/development/evidence/soak_phase3.json` |
+| S12 | Soak, fuzz, leaks, saturation, long IQ replay, voice continuity, mode transitions (accelerated simulation) | PASS (simulation): 24 sim. hours APL, 0 failed / 0 mismatches; 420,000 fuzz inputs, 0 exceptions; 60 min IQ 1,666/1,666; 15,000 voice frames, 0 gaps; memory flat after warm-up | `docs/development/evidence/soak_phase3.json` |
 | S13 | Sanitizers and valgrind on the C core and tools | PASS for our code; one uninitialised read inside the distribution's libcodec2 (external, not on the radio path) | TEST_REPORT.md |
-| S14 | Windows x64 cross-build: PE32+ x86-64, imports only system DLLs | PASS (build); running is CI's `ctest` on Windows and the operator's | [WINDOWS.md](../install/WINDOWS.md) |
+| S14 | Windows x64 cross-build: PE32+ x86-64, imports only system DLLs | PASS (build); not yet run on Windows (gate HW8) | [WINDOWS.md](../install/WINDOWS.md) |
 | S15 | Raspberry Pi 5 class (aarch64 Linux): core, CLI, tests | PASS **under qemu emulation only**: 5/5 unit tests, decode output byte-identical to x86-64 | TEST_REPORT.md |
 | S16 | OnAir plugin ABI against a stand-in host | PASS | [ONAIR_INTEGRATION.md](../development/ONAIR_INTEGRATION.md) |
 | S17 | Licences of everything in the package | **PARTIAL**: all resolved except c2fx (Codec 2 tables; MIT grant requested upstream, unanswered). `daily-rx-only-novoice` contains no c2fx | [LICENSES.md](../LICENSES.md) |
