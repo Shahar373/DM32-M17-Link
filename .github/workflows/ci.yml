@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: MIT
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      firmware:
+        description: "Also build the DM32 firmware profiles (downloads the C-SKY toolchain; never flashes)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: System packages
+        run: sudo apt-get update -q && sudo apt-get install -y -q libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - name: Python packages
+        run: pip install pytest numpy pillow pyside6
+      - name: Configure and build
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
+      - name: C unit tests
+        run: ctest --test-dir build --output-on-failure
+      - name: Codec 2 (LGPL, dynamic) for the voice tests
+        run: tools/scripts/build_codec2.sh
+      - name: Integration tests (synthetic signals, simulated TNC, offscreen Qt)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest -q tests/integration
+      - name: M17 conformance suite (m17-conformance, pinned submodule)
+        run: tests/conformance/run.sh build/conformance.json
+      - name: KISS self-test against the simulated TNC
+        run: python tools/diagnostics/m17kiss.py --sim selftest
+      - name: OnAir plugin package
+        run: tools/scripts/package_onair.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-results
+          path: |
+            build/conformance.json
+            build/packages/*.onairplugin
+
+  sanitizers:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build with ASan + UBSan
+        run: cmake -S . -B build-asan -DM17LINK_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug && cmake --build build-asan -j
+      - name: C unit tests under sanitizers
+        env:
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: ctest --test-dir build-asan --output-on-failure -E onair_plugin_abi
+
+  windows-mingw-cross:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q gcc-mingw-w64-x86-64
+      - name: Cross-build for Windows x64
+        run: |
+          cat > mingw.cmake <<'TC'
+          set(CMAKE_SYSTEM_NAME Windows)
+          set(CMAKE_C_COMPILER x86_64-w64-mingw32-gcc)
+          TC
+          cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=mingw.cmake && cmake --build build-win -j
+
+  windows-msvc:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure and build (MSVC)
+        run: |
+          cmake -S . -B build
+          cmake --build build --config Release
+      - name: C unit tests
+        run: ctest --test-dir build -C Release --output-on-failure
+
+  firmware:
+    if: github.event_name == 'workflow_dispatch' && inputs.firmware
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned RadioFoundry + PR 1593 and the toolchain
+        run: firmware/scripts/fetch_radiofoundry.sh && firmware/scripts/fetch_toolchain.sh
+      - name: Build the profiles (images only; nothing is flashed)
+        run: firmware/scripts/build_profiles.sh
+      - name: RadioFoundry host tests with the overlay
+        run: make -C firmware/_work/pr/tests/host -j"$(nproc)"

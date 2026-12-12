@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 cmake_minimum_required(VERSION 3.16)
-project(M17Link VERSION 0.1.0 LANGUAGES C CXX)
+project(M17Link VERSION 0.1.0 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -25,9 +25,7 @@ endif()
 
 add_subdirectory(core)
 add_subdirectory(host/kiss)
-if(NOT WIN32 OR MSVC)
-  add_subdirectory(plugins/onair)
-endif()
+add_subdirectory(plugins/onair)
 add_subdirectory(tools/cli)
 if(M17LINK_TESTS)
   enable_testing()

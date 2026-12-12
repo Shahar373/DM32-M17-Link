@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # Run the M17 Project conformance suite (pinned submodule) against M17Link Core.
-# Requires: Go >= 1.26 (harness), a built libm17link (cmake --build build), Python 3.
+# Requires: Go >= 1.24 (harness), a built libm17link (cmake --build build), Python 3.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 CONF="$ROOT/upstream/m17-conformance"
