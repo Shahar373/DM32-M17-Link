@@ -362,7 +362,14 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="m17link-studio")
     ap.add_argument("--demo", action="store_true", help="start the SYNTHETIC offline demo")
     ap.add_argument("--light", action="store_true")
+    ap.add_argument("--open", metavar="RECORDING", help="analyze this recording (SigMF, raw IQ) in the SDR research tab")
+    ap.add_argument("--selftest", metavar="RECORDING",
+                    help="headless check for the validation kit: open the main window, analyze RECORDING in the SDR "
+                         "research tab, decode its voice, export JSONL and CSV next to --out, then exit 0 (PASS) or 1")
+    ap.add_argument("--out", default=".", help="folder for --selftest's exports")
     a = ap.parse_args(argv)
+    if a.selftest:
+        return selftest(a.selftest, a.out)
     app = QtWidgets.QApplication(sys.argv[:1])
     theme = "light" if a.light else "dark"
     apply_theme(app, LIGHT if a.light else DARK)
@@ -370,4 +377,42 @@ def main(argv=None):
     w.show()
     if a.demo:
         w.start_demo()
+    if a.open:
+        w.tabs.setCurrentWidget(w.research)
+        w.research.run(a.open)
     return app.exec()
+
+
+def selftest(recording: str, out: str) -> int:
+    """What an operator does in the SDR research tab, without a display: one line per check, PASS or FAIL."""
+    import os
+    import pathlib
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv[:1])
+    w = MainWindow("dark")
+    ok = True
+
+    def check(name, cond, detail=""):
+        nonlocal ok
+        ok &= bool(cond)
+        print(f"{'PASS' if cond else 'FAIL'}  studio: {name}" + (f"  ({detail})" if detail else ""))
+
+    r = w.research
+    res = r.run(recording)
+    check("SDR research tab analyzes the recording", res and not res.get("error") and res["transmissions"],
+          (res or {}).get("error") or f"{len((res or {}).get('transmissions', []))} transmission(s)")
+    if res and res["transmissions"]:
+        t = r._sel(voice=True)
+        if t:
+            v = r.mod.Voice()
+            wav = r.voice_wav(t) if v.ok else None
+            check("Codec 2 voice decoded to audio", wav and len(wav) > 44 + 8000, v.error or f"{len(wav or b'')} B WAV")
+        outp = pathlib.Path(out)
+        outp.mkdir(parents=True, exist_ok=True)
+        r.export_jsonl(str(outp / "studio_events.jsonl"))
+        r.export_csv(str(outp / "studio_transmissions.csv"))
+        check("JSONL and CSV exported", (outp / "studio_events.jsonl").stat().st_size > 0 and
+              (outp / "studio_transmissions.csv").stat().st_size > 0, str(outp))
+    w.close()
+    app.processEvents()
+    return 0 if ok else 1

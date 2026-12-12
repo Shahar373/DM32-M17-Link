@@ -15,6 +15,10 @@ cp "$ROOT/plugins/onair/THIRD_PARTY.txt" "$st/"
 for f in "$B/plugins/onair/m17link-m17.so" "${LIB_WINDOWS:-}" "${LIB_MACOS:-}"; do
 	[ -n "$f" ] && [ -f "$f" ] && cp "$f" "$st/"
 done
+# EXTRA_FILES: libcodec2.dll and its COPYING (LGPL-2.1; the plugin finds the DLL next to itself)
+for f in ${EXTRA_FILES:-}; do
+	case "$f" in */COPYING) cp "$f" "$st/CODEC2_COPYING.txt" ;; *) cp "$f" "$st/" ;; esac
+done
 mkdir -p "$OUT"
 rm -f "$OUT/$id-$ver.onairplugin"
 # fixed time stamps and modes: the same inputs give the same package (and SHA-256)

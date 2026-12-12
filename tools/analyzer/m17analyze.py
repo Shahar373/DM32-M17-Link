@@ -77,8 +77,12 @@ class Voice:
         lib.m17_voice_free.argtypes = [C.c_void_p]
         lib.m17_voice_decode.restype = C.c_int
         lib.m17_voice_decode.argtypes = [C.c_void_p, C.POINTER(C.c_uint8), C.POINTER(C.c_int16)]
+        lib.m17_voice_error.restype = C.c_char_p
+        lib.m17_voice_error.argtypes = []
         self.lib = lib
         self.ok = lib.m17_voice_load(None) == 0
+        # why there is no audio, in words an operator can act on (empty when Codec 2 loaded)
+        self.error = "" if self.ok else (lib.m17_voice_error() or b"").decode(errors="replace")
 
     def decode(self, frames: list[bytes], bitrate: int) -> bytes:
         if not self.ok:
@@ -181,6 +185,8 @@ class Analyzer:
         elif ev == "bert":
             c["frames"] += 1
             c["bert_bits"], c["bert_errors"] = d.get("bert_bits", 0), d.get("bert_errors", 0)
+            if c["mode"] == "unknown (no LSF)":      # a BERT run has no LSF by design (spec 2.2.0)
+                c["mode"] = "BERT"
         elif ev in ("eot", "lost"):
             c["eos"] = c["eos"] or ev == "eot"
 

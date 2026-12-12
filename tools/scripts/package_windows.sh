@@ -6,6 +6,9 @@
 #                                       onair/ (the OnAir plugin package), docs, licences, SHA256SUMS.txt
 #   m17link-m17-<ver>.onairplugin       the OnAir plugin package with the Windows DLL
 #   M17Link-<ver>-windows-x64.zip.sha256
+# Codec 2 (LGPL-2.1) for voice: tools/scripts/build_codec2_windows.sh builds libcodec2.dll; it is put next to every
+# module that loads it (bin\, sdk\python\m17link\, sdk\c\lib\, the OnAir package) with COPYING and its exact source.
+# CODEC2_WIN=<dir> uses an existing build; without one the package has no voice decoding and says so.
 # Nothing here runs the binaries: a Linux host can only check that they are PE32+ x86-64 images that import nothing
 # but KERNEL32 and the C runtime. Running them is the Windows CI job's (ctest) and the operator's job.
 set -eu
@@ -40,6 +43,8 @@ if command -v x86_64-w64-mingw32-objdump > /dev/null; then
 	done
 fi
 
+C2=${CODEC2_WIN:-$ROOT/build/codec2/win}
+[ -f "$C2/libcodec2.dll" ] || "$ROOT/tools/scripts/build_codec2_windows.sh" > /dev/null || true
 st=$(mktemp -d)
 P="$st/M17Link-$ver-windows-x64"
 mkdir -p "$P/bin" "$P/sdk/c/include" "$P/sdk/c/lib" "$P/sdk/python" "$P/studio" "$P/tools" "$P/onair" "$P/docs"
@@ -58,9 +63,35 @@ cp "$ROOT/tools/diagnostics/m17kiss.py" "$P/tools/"
 mkdir -p "$P/tools/analyzer" "$P/adapters/replay"
 cp "$ROOT/tools/analyzer/m17analyze.py" "$P/tools/analyzer/"
 cp "$ROOT/adapters/replay/m17_replay.py" "$P/adapters/replay/"
+# the Windows validation kit: host self-test, OnAir package checker, synthetic recordings (generated and checked
+# by tools/recordings/make_recordings.py with the Linux build when not already in build/recordings)
+mkdir -p "$P/tools/selftest" "$P/tools/onair" "$P/recordings"
+cp "$ROOT/tools/selftest/m17link_selftest.py" "$P/tools/selftest/"
+cp "$ROOT/tools/onair/check_onairplugin.py" "$P/tools/onair/"
+REC=${RECORDINGS_DIR:-$ROOT/build/recordings}
+if [ ! -f "$REC/m17_voice_data_1600_48k.sigmf-meta" ] && [ -x "$ROOT/build/tools/cli/m17link" ]; then
+	python3 "$ROOT/tools/recordings/make_recordings.py" --out "$REC" > /dev/null
+fi
+if ls "$REC"/*.sigmf-meta > /dev/null 2>&1; then
+	cp "$REC"/*.sigmf-meta "$REC"/*.sigmf-data "$P/recordings/"
+	cp "$ROOT/captures/synthetic/MANIFEST.md" "$P/recordings/"
+else
+	echo "warning: no synthetic recordings in $REC: the package has none" >&2
+fi
+cp "$ROOT/docs/release/WINDOWS_VALIDATION.md" "$P/docs/" 2>/dev/null || true
 find "$P" -name __pycache__ -prune -exec rm -rf {} +
+if [ -f "$C2/libcodec2.dll" ]; then
+	for d in "$P/bin" "$P/sdk/python/m17link" "$P/sdk/c/lib"; do cp "$C2/libcodec2.dll" "$d/"; done
+	mkdir -p "$P/third_party/codec2"
+	cp "$C2/COPYING" "$P/third_party/codec2/COPYING.txt"
+	cp "$C2"/codec2-*-source.tar.gz "$P/third_party/codec2/"
+	c2note="libcodec2.dll           Codec 2 (LGPL-2.1, loaded at run time, replaceable): licence and exact source in third_party\\codec2"
+else
+	echo "warning: no Windows Codec 2 build: the package will not decode voice" >&2
+	c2note="Codec 2 is NOT included in this build: voice is not decoded (set M17LINK_CODEC2 to a libcodec2.dll)"
+fi
 
-LIB_WINDOWS="$PLUG" OUT_DIR="$OUT" BUILD_DIR="${BUILD_DIR:-$ROOT/build}" "$ROOT/tools/scripts/package_onair.sh" > /dev/null
+EXTRA_FILES="$( [ -f "$C2/libcodec2.dll" ] && echo "$C2/libcodec2.dll $C2/COPYING" )" LIB_WINDOWS="$PLUG" OUT_DIR="$OUT" BUILD_DIR="${BUILD_DIR:-$ROOT/build}" "$ROOT/tools/scripts/package_onair.sh" > /dev/null
 plugin=$(ls "$OUT"/*-"$ver".onairplugin)
 cp "$plugin" "$P/onair/"
 
@@ -86,6 +117,12 @@ rem Recording analyzer (receive and decode only): m17analyze.bat capture.sigmf-m
 set PYTHONPATH=%~dp0sdk\python;%PYTHONPATH%
 py -3 "%~dp0tools\analyzer\m17analyze.py" %*
 BAT
+cat > "$P/selftest.bat" <<'BAT'
+@echo off
+rem Host self-test (SYNTHETIC signals; no radio, no SDR, nothing transmitted). Add --onair-installed after installing the plugin in OnAir.
+set PYTHONPATH=%~dp0sdk\python;%~dp0studio;%PYTHONPATH%
+py -3 "%~dp0tools\selftest\m17link_selftest.py" --json "%~dp0selftest_report.json" %*
+BAT
 cat > "$P/README.txt" <<EOF
 M17Link $ver for Windows x64 (C core built with MinGW-w64 or MSVC; tested with synthetic signals only).
 
@@ -94,9 +131,12 @@ sdk\\c                     C headers, libm17link.dll and its import library
 sdk\\python                Python SDK (ctypes; libm17link.dll is bundled inside sdk\\python\\m17link)
 studio\\ + run_studio.bat  M17Link Studio (Python 3.9+, PySide6)
 m17kiss.bat               read-only diagnostics against a TNC on a COM port
+selftest.bat              host self-test: every check PASS/FAIL with what was expected (docs\\WINDOWS_VALIDATION.md)
+recordings\\               synthetic SigMF recordings (labelled SYNTHETIC; never to be transmitted)
 m17analyze.bat            recording analyzer: SigMF / raw IQ -> per-transmission JSONL, CSV, payloads (receive only)
 onair\\*.onairplugin       OnAir SDR plugin package: NOT yet verified in a real OnAir install
 docs\\                     install guides
+$c2note
 
 None of this transmits on its own. Host TX through a radio needs the operator's OK on the radio itself.
 Verify the download: SHA256SUMS.txt (inside) and the .sha256 file next to the zip.

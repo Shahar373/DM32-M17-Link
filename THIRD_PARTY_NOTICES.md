@@ -11,8 +11,10 @@ Binary packages built from this repository may contain or load the following. In
 ## Codec 2 (LGPL-2.1)
 https://github.com/drowe67/codec2 at c7d739e5d3b1f3dd90a5324c20e016715c204865.
 - Copyright David Rowe and contributors.
-- Loaded at run time as a separate shared library. Its license text is in the Codec 2 source tree (`COPYING`). If
-  you redistribute the library, include that text and offer its source.
+- Loaded at run time as a separate shared library; never linked into M17Link's code, and replaceable by the user.
+- The Windows package and the OnAir plugin package bundle `libcodec2.dll`, built unmodified from that commit by
+  `tools/scripts/build_codec2_windows.sh`, with the licence (`COPYING`, LGPL-2.1) and the complete source of that
+  commit (`third_party/codec2/codec2-<sha>-source.tar.gz`), as LGPL-2.1 section 6 requires.
 
 ## M17 conformance vectors (CC0-1.0) and harness (MIT)
 https://github.com/M17-Project/m17-conformance at f11283b. Used for testing only.

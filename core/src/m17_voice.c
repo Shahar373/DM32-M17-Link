@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The DM32-M17-Link Authors */
+#if !defined(_WIN32) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE     /* dladdr, before any system header */
+#endif
 #include "m17link/voice.h"
 #include <stdlib.h>
 #include <string.h>
@@ -13,6 +16,7 @@
 #define DLOPEN(p) dlopen(p, RTLD_NOW | RTLD_LOCAL)
 #define DLSYM(h, s) dlsym(h, s)
 #endif
+#include <stdio.h>
 
 struct CODEC2;
 static struct {
@@ -28,19 +32,57 @@ static struct {
 
 struct m17_voice { struct CODEC2 *st; int bitrate, spf; uint8_t last[16]; int have_last, run; };
 
+/* The directory of the module this code is linked into (m17link.dll / libm17link.so, the OnAir plugin, or the CLI),
+ * with a trailing separator, so a Codec 2 library shipped next to it is found even when the process's own directory
+ * (python.exe, OnAir.exe) is elsewhere. Empty if unknown. */
+static void own_dir(char *buf, size_t n)
+{
+    buf[0] = 0;
+#ifdef _WIN32
+    HMODULE m = NULL;
+    if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            (LPCSTR)(void *)own_dir, &m))
+        return;
+    DWORD len = GetModuleFileNameA(m, buf, (DWORD)n);
+    if (len == 0 || len >= n) { buf[0] = 0; return; }
+    char *sl = strrchr(buf, '\\');
+    if (sl) sl[1] = 0; else buf[0] = 0;
+#else
+    Dl_info di;
+    if (!dladdr((void *)own_dir, &di) || !di.dli_fname || strlen(di.dli_fname) >= n) return;
+    strcpy(buf, di.dli_fname);
+    char *sl = strrchr(buf, '/');
+    if (sl) sl[1] = 0; else buf[0] = 0;
+#endif
+}
+
 int m17_voice_load(const char *path)
 {
     if (c2.h) return 0;
-    const char *cands[] = { path, getenv("M17LINK_CODEC2"),
 #ifdef _WIN32
-        "libcodec2.dll", "codec2.dll",
+    static const char *names[] = { "libcodec2.dll", "codec2.dll" };
 #elif defined(__APPLE__)
-        "libcodec2.dylib", "libcodec2.1.2.dylib",
+    static const char *names[] = { "libcodec2.dylib", "libcodec2.1.2.dylib" };
 #else
-        "libcodec2.so.1.2", "libcodec2.so", "build/codec2/install/lib/libcodec2.so",
+    static const char *names[] = { "libcodec2.so.1.2", "libcodec2.so" };
 #endif
-    };
-    for (size_t i = 0; i < sizeof cands / sizeof cands[0]; i++) {
+    enum { NN = sizeof names / sizeof names[0] };
+    static char beside[NN][1024];
+    char dir[960];
+    own_dir(dir, sizeof dir);
+    for (size_t i = 0; i < NN; i++)
+        snprintf(beside[i], sizeof beside[i], "%s%s", dir, dir[0] ? names[i] : "");
+    const char *cands[2 + 2 * NN + 1];
+    size_t nc = 0;
+    cands[nc++] = path;
+    cands[nc++] = getenv("M17LINK_CODEC2");
+    for (size_t i = 0; i < NN; i++) cands[nc++] = beside[i];      /* next to this module */
+    for (size_t i = 0; i < NN; i++) cands[nc++] = names[i];       /* the system's search order */
+#if !defined(_WIN32) && !defined(__APPLE__)
+    cands[nc++] = "build/codec2/install/lib/libcodec2.so";        /* tools/scripts/build_codec2.sh, from the repo */
+#endif
+    const char *bad = NULL;
+    for (size_t i = 0; i < nc; i++) {
         if (!cands[i] || !*cands[i]) continue;
         void *h = DLOPEN(cands[i]);
         if (!h) continue;
@@ -51,8 +93,17 @@ int m17_voice_load(const char *path)
         c2.spf = (int (*)(struct CODEC2 *))DLSYM(h, "codec2_samples_per_frame");
         c2.bpf = (int (*)(struct CODEC2 *))DLSYM(h, "codec2_bytes_per_frame");
         if (c2.create && c2.destroy && c2.encode && c2.decode && c2.spf && c2.bpf) { c2.h = h; return 0; }
+        bad = cands[i];          /* not Codec 2, or a damaged build: keep looking */
     }
-    c2.err = "libcodec2 not found (set M17LINK_CODEC2 or run tools/scripts/build_codec2.sh)";
+    if (bad) {
+        c2.err = "a library named like Codec 2 was found but lacks the codec2_* functions (wrong or damaged file)";
+        return -1;
+    }
+#ifdef _WIN32
+    c2.err = "libcodec2.dll not found: it ships next to m17link.dll in the Windows package; or set M17LINK_CODEC2 to its full path";
+#else
+    c2.err = "libcodec2 not found: install your distribution's codec2 package, run tools/scripts/build_codec2.sh, or set M17LINK_CODEC2";
+#endif
     return -1;
 }
 

@@ -466,18 +466,29 @@ class ResearchView(QtWidgets.QWidget):
                            ("; " + "; ".join(m for m in msg if m) if any(msg) else ""))
         self.label.setStyleSheet("background: #ffbe28; color: black; padding: 3px;" if synthetic else "")
         tx = self.res["transmissions"]
+        if not tx and not self.res.get("error"):
+            self.label.setText(self.label.text() + " — nothing decoded: check the sample rate and the channel offset "
+                               "(an M17 signal must sit within a few kHz of the offset given)")
         self.txt.setRowCount(len(tx))
         for r, t in enumerate(tx):
             _set_row(self.txt, r, (t["n"], t.get("start_s"), t.get("duration_s"), t["src"], t["dst"], t["mode"],
                                    t["can"], t["frames"], t["fn_gaps"], t["eos"], t["packets"], t["packet_crc_fail"],
                                    t["payload_bytes"], t["voice_frames"], t["text"]))
+        if tx:
+            self.txt.selectRow(0)
         return self.res
 
-    def _sel(self):
-        rows = self.txt.selectionModel().selectedRows()
-        if not rows or not self.res:
+    def _sel(self, voice=False):
+        if not self.res:
             return None
-        return self.res["analyzer"].tx[rows[0].row()]
+        txs = self.res["analyzer"].tx
+        rows = self.txt.selectionModel().selectedRows()
+        if rows and rows[0].row() < len(txs):
+            t = txs[rows[0].row()]
+            if not voice or t["_voice"]:
+                return t
+        # Play voice with no voice row selected: take the first transmission that carries voice
+        return next((t for t in txs if t["_voice"]), None) if voice else None
 
     def show_raw(self):
         t = self._sel()
@@ -515,9 +526,18 @@ class ResearchView(QtWidgets.QWidget):
         return self.mod.wav_bytes(pcm) if pcm else None
 
     def play(self):
-        wav = self.voice_wav(self._sel())
+        t = self._sel(voice=True)
+        if not t:
+            self.label.setText("No voice in this recording: Analyze a recording with a voice (3200) or voice+data "
+                               "(1600) transmission first.")
+            return
+        v = self.mod.Voice()
+        if not v.ok:
+            self.label.setText("Codec 2 is not available, so voice cannot be decoded: " + (v.error or "unknown reason"))
+            return
+        wav = self.voice_wav(t)
         if not wav:
-            self.label.setText("Select a voice transmission (Codec 2 must be available to decode it).")
+            self.label.setText("Codec 2 loaded but produced no audio for this transmission.")
             return
         f = pathlib.Path(QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.TempLocation)) / "m17link_play.wav"
         f.write_bytes(wav)
