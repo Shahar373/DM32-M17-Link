@@ -17,7 +17,9 @@ physical hardware operation).**
     networking.
   - The receive-only **Band scope is now in daily but off at every power-on**. Only the radio's own keys switch it
     on, until power-off. `m17link-experimental` differs only in that default.
-  - 659,596 B flash (73.20 %), 181,616 B RAM (85.89 %).
+  - 659,576 B flash (73.20 %), 181,616 B RAM (85.89 %).
+  - Phase 7 tested commit `cfffec6`: daily sha256 `ae0c5284…14c79dcf3`, experimental `010e4c47…2b31e1c1`
+    (full values in [TEST_REPORT.md](docs/development/TEST_REPORT.md)).
   - Static stack free: UI 428 B, host 968 B, radio 680 B, audio 1,620 B.
   - BUILD_VERIFIED, HARDWARE_UNVERIFIED.
 - **End-to-end test** ([E2E_VOICE_DATA.md](docs/development/E2E_VOICE_DATA.md)):
@@ -45,8 +47,10 @@ physical hardware operation).**
   - `tools/diagnostics/c1a_report.py`: the C1a/C2–C4 pass/fail page.
 - **Licensing unchanged:** the c2fx table licence is unresolved. No firmware binary is published, `install_ready`
   stays false, and the relink kit still reproduces the image bit for bit.
-- **Next operator action:** the NRF-049 backups, then build with the kit at the tested commit and compare the
-  SHA-256. Then R0–R2 receive-only with TX inhibit on, then **C1a** (codec bench, no RF), with the report tool.
+- **Next operator action:** build with the kit at the tested commit `cfffec6` on your PC and compare the SHA-256
+  (no radio involved). Then, each with your approval, the NRF-049 backups, R1–R2 receive-only with TX inhibit on,
+  then **C1a** (codec bench, no RF), with the report tool.
+- Hebrew report: [PHASE7_REPORT_HE.md](docs/release/PHASE7_REPORT_HE.md).
 
 **Phase 6: one RX+TX firmware line and standalone communication (host and build verified only).**
 - **Primary image `m17link-daily`**: RX+TX with runtime TX inhibit and every protection, native Codec 2 1600 and

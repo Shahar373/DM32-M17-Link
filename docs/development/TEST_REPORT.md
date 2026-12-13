@@ -1,11 +1,45 @@
 # Test report
 
-**Date:** 2026-12-12. **Commit:** branch `claude/stoic-goldberg-go1z0c`.
+**Date:** 2026-12-13. **Commit:** branch `claude/stoic-goldberg-go1z0c`.
 
 **Host:** Linux container with 4 vCPU (Intel Xeon @ 2.1 GHz), gcc 13, Python 3.12/3.13, PySide6 6.12.1 offscreen.
 Phase 3 (Alpha 0.1) results are in this report; rows marked *(Phase 3)* are new or re-run.
 
 **Every result here is HOST, SIMULATION or BUILD. No hardware measurements exist yet.**
+
+## Phase 7 (2026-12-13): integration closure, first operational candidate
+
+**Phase 7 tested commit: `cfffec67003bd5f938c8f85a3bb946b813d25bb7`** (`cfffec6`). The later commit `6155763` changes
+only the top-level `CMakeLists.txt` (no E2E harness on Windows); no firmware source changed after `cfffec6`.
+
+Images built by `firmware/scripts/wsl_build_kit.sh --commit cfffec6… --relink --export` on a clean clone. They are
+build results, not hardware results:
+
+| Image | Size | sha256 (at `cfffec6`) |
+|---|---|---|
+| `m17link-daily/rfoundry_dm32.bin` | 659,576 B flash (73.20 %), 181,616 B RAM (85.89 %) | `ae0c52840217ab072335f872d17a5d6ea56ec6d1d1fbb2119d5f36b14c79dcf3` |
+| `m17link-experimental/rfoundry_dm32.bin` | 659,580 B (73.20 %), 181,616 B (85.89 %) | `010e4c4777deb308bacc88302f2545d640024dddced3aa2158a227152b31e1c1` |
+
+A build at another commit gives another hash: the build stamps the commit's time.
+
+| Suite | Result | Label |
+|---|---|---|
+| Build kit (`wsl_build_kit.sh`, clean clone, pinned toolchain and RadioFoundry) | rc 0: both images, TX guard / 1600 / KISS link checks OK, `SHA256SUMS.txt`, stack check, offline preflight `--release-only --rxtx` GO for both, relink kit 319 objects rebuilt identical | BUILD_VERIFIED |
+| Static stack check (both images) | every task fits; free: start-up 1,544, host 968, input 396, radio 680, UI 428, audio 1,620, dmr 708, dmrrf 452, gps 988, timer 532, idle 120, irq 1,496 B | BUILD_VERIFIED |
+| `test_m17l_apps` (C, also under ASan + UBSan): adds the log-structured store (600 saves, wear 63–64 erases per sector; 2,487 power cuts at every write and erase step: 2,467 kept the old image, 20 the new, none lost both; migration; foreign data; the area guard) and the ring high-water marks | 226,718 checks, 0 failures | HOST_VERIFIED |
+| ctest, release build with SP5WWP and Codec 2 (incl. `m17l_e2e`) | 8/8 passed | HOST_VERIFIED |
+| ctest, ASan + UBSan | 6/6 passed | HOST_VERIFIED |
+| End-to-end voice+data (`tests/e2e/m17l_e2e.c` → IQ → independent decoders SP5WWP and `tools/e2e/indep_rx.py`) at CNR 30, 15 and 10 dB | 38 checks, 0 failures | SIMULATION_VERIFIED |
+| pytest `tests` (incl. Messenger live client, history schema 2 with migration and damaged-file recovery, Studio Messenger view, `c1a_report.py`) | **229 passed, 0 failed** | HOST/SIMULATION_VERIFIED |
+| M17 conformance harness | 969 pass, 0 fail, 0 skip, 0 error, 17 info | HOST_VERIFIED |
+| RadioFoundry host tests, PR 1593 + overlays 0001–0006 (`make run`) | rc 0, 0 failures | HOST_VERIFIED (upstream tests) |
+| RadioFoundry `run-ui` (30 M17Link app flows incl. the scope-off screen) and `uiSim --layout` | pass; 11,975 screens, 0 layout problems | SIMULATION_VERIFIED |
+
+Known build warning: `-Wformat-truncation` at `m17l_rf_glue.c:306` (the per-task health key). The `snprintf` is
+bounded and task names fit the buffer; the warning is GCC's worst case for the name field.
+
+CI: Windows jobs failed from P7-2 to `cfffec6` because `tests/e2e` uses POSIX `clock_gettime`; `6155763` builds it on
+POSIX hosts only. The linux, firmware, sanitizer and codec2-research jobs passed at `bfbd40e`.
 
 ## Phase 6 (2026-12-12): unified RX+TX firmware and standalone apps
 
