@@ -233,6 +233,27 @@ static void test_status_ext(uint64_t me)
     CHECK(out_frames(F, L, 16) == 1 && L[0] == 8 + 7 + 3 + 5);
 }
 
+/* DATA ONLY (Phase 8): the largest datagram, 3836 bytes, is one type 1 (data) stream of 240 frames, 9.6 s. It must
+ * reach the radio whole under the 10 s limit, as data, with its EOS frame, and not be stopped for air time. */
+static void test_data_only_max(uint64_t me)
+{
+    m17_tnc_config_t cfg = {me, 0, ALLCAPS, 10, "fw", "prof"};
+    static m17_tnc_t D;
+    uint8_t lsf[30];
+
+    memset(&R, 0, sizeof R);
+    m17_tnc_init(&D, &HAL, &cfg);
+    arm(&D);
+    make_lsf(lsf, me, true, 0);
+    lsf[13] = 0x03;                               /* stream, data type 1 (data only) */
+    uint16_t c = m17kiss_crc16(lsf, 28); lsf[28] = (uint8_t)(c >> 8); lsf[29] = (uint8_t)c;
+    CHECK(m17kiss_lsf_valid(lsf, 30) && m17kiss_lsf_is_stream(lsf));
+    stream_burst(&D, lsf, 240);
+    CHECK(R.stream_begin == 1 && R.stream_frames == 240 && R.last_eos && R.last_fn == 239);
+    CHECK(R.stream_end == 1 && R.stream_aborted == 0 && D.c.max_duration_stops == 0 && D.c.underruns == 0);
+    CHECK(D.state == M17_TNC_IDLE);
+}
+
 int main(void)
 {
     uint64_t me = enc("N0CALL");
@@ -380,6 +401,9 @@ int main(void)
 
     /* 13. status extension (CR-003..006): GET_INFO/GET_STATUS layouts, completion, refusals, zero fill */
     test_status_ext(me);
+
+    /* 14. DATA ONLY maximum: 240 data frames in one stream */
+    test_data_only_max(me);
 
     printf("tnc: %d checks, %d failures; sizeof(m17_tnc_t)=%zu bytes\n", checks, fails, sizeof(m17_tnc_t));
     return fails ? 1 : 0;
