@@ -3,6 +3,28 @@
 Ordered by dependency. Items marked **(operator)** need a human at the bench and the hardware gate in
 [BUILD_GUIDE §5](docs/development/BUILD_GUIDE.md#5-hardware-gate).
 
+## Phase 7: integration closure, first operational candidate (done on the host, no hardware)
+- **Done:**
+  - Band scope in `m17link-daily`, off at power-on;
+  - end-to-end voice+data test through synthetic IQ and SP5WWP's independent decoders (CI);
+  - the Studio Messenger live client;
+  - the log-structured store (host-tested; the flash backend disabled) and safer Studio history;
+  - the resource and concurrency audit, with one race fixed, larger UI and host stack margins and new runtime
+    counters;
+  - the WSL build kit, the C1a report tool, and the host SDK wheel as a CI artifact.
+- **Next (host side):**
+  - a flash area for the store, which RadioFoundry has to allocate (a map field or settings records) and the NRF-049
+    backup has to show unused;
+  - the Band scope's settle time from measurements;
+  - the licence decision.
+- **Hardware (operator), in this order:**
+  1. NRF-049 backups;
+  2. a kit build at the tested commit, with the SHA-256 compared;
+  3. R0–R2 receive-only with TX inhibit on;
+  4. **C1a**, with `c1a_report.py`;
+  5. C1b–C5 and A1–A4, receive-only;
+  6. the T steps and C6, only with separate authorization, a dummy load and an isolated lab.
+
 ## Phase 6: one RX+TX firmware and standalone communication (done on the host, no hardware)
 - **Done:**
   - `m17link-daily` is the single primary image: RX+TX, runtime TX inhibit, every protection, native Codec 2 1600

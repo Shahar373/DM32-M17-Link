@@ -13,6 +13,13 @@ and first run with **runtime TX inhibit on**. The NRF-049 identification, backup
 unchanged. There is no RX-only primary image any more; Alpha 0.2's `daily-rx-only-novoice` stays available as the
 historical reference.
 
+**Phase 7 (first operational candidate):** the same `m17link-daily`, built locally with
+`firmware/scripts/wsl_build_kit.sh --commit <tested commit>` ([WSL_BUILD.md](../development/WSL_BUILD.md)). The
+image's SHA-256 must equal the one in [TEST_REPORT.md](../development/TEST_REPORT.md) for that commit. The Band scope
+is in the image but **off at every power-on**. **C1a, the codec bench without RF, is the first measurement after the
+receive-only start (R2)**, and `tools/diagnostics/c1a_report.py` turns its readings into the report. Physical
+transmission (T steps, C6) needs its own authorization, a dummy load and an isolated lab.
+
 > **Firmware capability and permission to operate hardware are separate matters.** That an image can transmit does
 > not authorize any transmission. A successful build, host test or preflight says nothing about safe or correct RF
 > behaviour. No automation, CI job or AI agent flashes, keys or changes the radio.
@@ -192,6 +199,17 @@ it down as read, with the image's SHA-256.
 | C4 | During C1b, with the KISS host link active and receiving packets: sections `watchdog`, `m17`, `m17link` | `max_gap_ms`, under/overruns, `ring_drops`, `host_dropped_frames`, `stream_underruns` | no watchdog reset; no KISS loss beyond C0's baseline; UI responsive |
 | C5 | Listen: the same 1600 transmission on the radio's speaker and decoded on the PC (`libcodec2` through the SDK) | the operator's judgement, in words | equal or close |
 | C6 | **[TX APPROVAL]**, dummy load, SDR behind ≥ 40 dB: set "My voice codec: 1600+data", PTT 30 s, speak | `c1600_enc_us_avg`, `c1600_enc_us_peak`, `c1600_late`, `c1600_tx_frames`; decode the SDR capture on the PC and listen | encode peak per half well under 20 ms together with the modulator; `c1600_late=0`; intelligible on the PC |
+
+**Report (Phase 7):** save what `rfoundry_debug.py` printed for C1a and the C2–C4 views, as text, into files. Then:
+
+```bash
+python tools/diagnostics/c1a_report.py bench.txt tasks.txt health.jsonl --sha256 <the image's SHA-256> -o c1a_report.md
+```
+
+It writes one page with PASS, FAIL or INCOMPLETE for each value: codec time per 20 ms half (converted at 84 MHz,
+RadioFoundry's `hal_cycles` rate), the CRC, deadline misses, audio stack, every task's stack, least heap, watchdog
+gap, under/overruns and the queue high-water marks. Exit code 0 means C1a passed, 1 means stop and report, and 2
+means values are missing. The tool measures nothing: its page is only as true as the values it was given.
 
 Stop at the first failure and report the values. If C1 fails, keep 1600 off the radio ("My voice codec" stays 3200)
 and use the host-assisted voice+data mode over KISS, which is unchanged; the decision on the image is made from the

@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-12 (Phase 6; Alpha 0.2 host package kept), branch `claude/stoic-goldberg-go1z0c`.
+Last updated: 2026-12-13 (Phase 7; Alpha 0.2 host package kept), branch `claude/stoic-goldberg-go1z0c`.
 
 **Alpha 0.2** is the hardware-validation candidate for the operator's DM-32UV (DM32.NRF.01.049, RF Rev. A) and is
 **not install-ready** ([ALPHA_0.2.md](docs/release/ALPHA_0.2.md)); it supersedes Alpha 0.1, whose install and
@@ -9,6 +9,44 @@ gates are kept apart in [READINESS_MATRIX.md](docs/release/READINESS_MATRIX.md);
 same radio are labelled HISTORICALLY_VERIFIED (other firmware) and pass no M17Link gate. Hardware gates G0, HW0–HW9
 and the TX gates H1/H2 are open. Next operator action: G0 (Windows validation and the offline preflight), then HW0
 (read-only identification).
+
+**Phase 7: integration closure, first operational candidate (host and build verified only; stopped before any
+physical hardware operation).**
+- **`m17link-daily` is the candidate.**
+  - RX+TX, with runtime TX inhibit and every protection; native Codec 2 3200/1600; Messages, Link test, Health,
+    networking.
+  - The receive-only **Band scope is now in daily but off at every power-on**. Only the radio's own keys switch it
+    on, until power-off. `m17link-experimental` differs only in that default.
+  - 659,596 B flash (73.20 %), 181,616 B RAM (85.89 %).
+  - Static stack free: UI 428 B, host 968 B, radio 680 B, audio 1,620 B.
+  - BUILD_VERIFIED, HARDWARE_UNVERIFIED.
+- **End-to-end test** ([E2E_VOICE_DATA.md](docs/development/E2E_VOICE_DATA.md)):
+  - path: firmware apps → native 1600 voice+data → modulation → synthetic IQ (AWGN) → our own demodulator plus
+    SP5WWP's independent decoders → voice and messages;
+  - both directions, lost and corrupt frames, fragmentation, duplicates, receipts, a full queue;
+  - 38 checks, 0 failures, at CNR 30/15/10 dB; voice bits identical with and without data.
+  - SIMULATION_VERIFIED; no real RF interoperability is claimed.
+- **Studio Messenger is a live client** over the KISS SDK and the VD protocol: connection and recovery, incoming
+  events, history, outgoing queue, explicit operator submit, delivery states, contacts, progress, offline
+  simulation. The radio-side TX authorization is unchanged
+  ([MESSENGER.md §6](docs/architecture/MESSENGER.md#6-studio-as-a-live-client-phase-7)).
+- **Storage** ([STORAGE.md](docs/architecture/STORAGE.md)):
+  - a log-structured store with wear levelling, power-cut recovery (2,487 cuts, none lost both images), schema
+    migration and a foreign-data guard;
+  - a RadioFoundry adapter that stays **disabled**: the DM-32UV map has no free area, and none is assumed;
+  - Studio history: checksum, a backup copy, migration.
+- **Resource and concurrency audit** ([RESOURCE_CONCURRENCY_AUDIT.md](docs/development/RESOURCE_CONCURRENCY_AUDIT.md)):
+  - one race fixed (the health snapshot flag);
+  - the health screen split, so the UI and host stack margins grew;
+  - new runtime counters: per-task stack high-water marks and queue high-water marks.
+- **Operator tools**:
+  - `firmware/scripts/wsl_build_kit.sh`: pinned-commit build, SHA-256, stack check, offline preflight, relink kit,
+    export. Never flashes.
+  - `tools/diagnostics/c1a_report.py`: the C1a/C2–C4 pass/fail page.
+- **Licensing unchanged:** the c2fx table licence is unresolved. No firmware binary is published, `install_ready`
+  stays false, and the relink kit still reproduces the image bit for bit.
+- **Next operator action:** the NRF-049 backups, then build with the kit at the tested commit and compare the
+  SHA-256. Then R0–R2 receive-only with TX inhibit on, then **C1a** (codec bench, no RF), with the report tool.
 
 **Phase 6: one RX+TX firmware line and standalone communication (host and build verified only).**
 - **Primary image `m17link-daily`**: RX+TX with runtime TX inhibit and every protection, native Codec 2 1600 and

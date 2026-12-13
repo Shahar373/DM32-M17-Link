@@ -977,7 +977,7 @@ static const char *sc_blocked(void)
 	case 3: return TR(M17A_SC_VFO, "Open the VFO first");
 	case 4: return TR(M17A_SC_SCAN, "Stop scan or dual watch first");
 	case 5: return TR(M17A_SC_HOTSPOT, "Not in hotspot mode");
-	case 7: return TR(M17A_SC_OFF, "Trial feature, off. Receive only");
+	case 7: return TR(M17A_SC_OFF, "Trial: off. RX only");
 	default: return TR(M17A_SC_NONE, "Not in this build");
 	}
 }
@@ -1041,7 +1041,7 @@ static void sc_draw(void)
 		}
 	}
 	gfx_text(ui_layout.small, 2, base + 3 + ui_layout.small->h, t, why != NULL ? ui_col.warn : ui_col.dim);
-	ui_draw_bottom(&ui_st, !m17l_rf_scope_enabled() ? TR(M17A_SC_HINT_ON, "OK switch on until power-off") :
+	ui_draw_bottom(&ui_st, !m17l_rf_scope_enabled() ? TR(M17A_SC_HINT_ON, "OK: on till power-off") :
 		!m17l_scope_active(s) && s->cfg.step_hz != 0 ? TR(M17A_SC_HINT_TUNE, "Hold OK tune  0 clear") :
 		TR(M17A_SC_HINT, "OK run  1 once  # step"));
 	ui_draw_banner(&ui_st);

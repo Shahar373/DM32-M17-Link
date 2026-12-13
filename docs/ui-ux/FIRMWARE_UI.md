@@ -66,9 +66,10 @@ N0PEER, which answers receipts and echoes). Screenshots, 240×320: `docs/ui-ux/f
 | Settings | `m17a_settings.png` | what this radio reports (position is off until switched on) |
 | Link test | `m17a_lt_ask.png`, `m17a_lt_run.png` | peer station and packets; "Start test (transmits)" opens a question that defaults to No ("Yes, transmit" to go); results on screen: round-trip loss, RX count, RTT, goodput; BER, frequency error and audio continuity in the SDK report |
 | Radio health | `m17a_health.png` | battery, uptime, mode, RSSI, host link, 1600 timing and late halves, audio under/overruns, least stack and heap, watchdog gap, Remote TX, VD counters; unavailable values show "-" |
-| Band scope (experimental) | `m17a_scope_tune.png`, `m17a_scope_novfo.png` | stepped RSSI around the VFO; refuses outside the VFO and during TX, RX, scan, dual watch |
+| Band scope (experimental) | `m17a_scope_tune.png`, `m17a_scope_novfo.png`, `m17a_scope_off.png` | stepped RSSI around the VFO; refuses outside the VFO and during TX, RX, scan, dual watch. Phase 7: in `m17link-daily` it is **off at every power-on** ("Trial: off. RX only"); OK on its screen, pressed on the radio, switches it on until power-off. A key injected by the host cannot. The hub row shows "Off (trial)" or "On" |
 
-27 navigation flows run in `make run-ui` (RadioFoundry CI and this repository's CI), among them: refusal when TX is
+30 navigation flows run in `make run-ui` (27 from Phase 6; Phase 7 added `scope_off`, `scope_hostkeys` and
+`scope_onrow`, and the earlier scope flows now switch it on first) (RadioFoundry CI and this repository's CI), among them: refusal when TX is
 not authorized (`refused`), a missing callsign, the link-test question answered No or Back or pressed by the host's
 keys (no transmission in every case), the responder switched on and off, and the band scope stopping on PTT and on
 Back. They are simulations, not hardware results.

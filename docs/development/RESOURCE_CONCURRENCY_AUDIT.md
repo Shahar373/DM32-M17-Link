@@ -15,9 +15,11 @@ and a 128 B margin that must stay free).
 |---|---|---|---|
 | Flash | 659,596 B of 880 KB (73.20 %) | 659,600 B | 659,176 B |
 | RAM (static) | 181,616 B of 211,456 B (85.89 %), 29,840 B free | 181,616 B | 181,576 B |
-| sha256 | `1f03badb…ec467927` | `468d7cd1…aefbd1141` | — |
+| sha256 at commit `bfbd40e` | `b18fb403…a452c7bc150c390c7882bcdf5d562a8` | `0e05ce22…cb9da6e08e0e2cb08f969c429aa4a87dbc0927e9d40882a0c4ad37fb` | — |
 
-The two images differ only in the Band Scope's power-on default.
+The two images differ only in the Band Scope's power-on default. The SHA-256 belongs to a commit: the build stamps
+the commit's time (`RFOUNDRY_GIT_TIME`), so the same sources at another commit give another hash with the same
+size.
 
 What Phase 7 added to the image:
 

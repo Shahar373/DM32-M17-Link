@@ -8,11 +8,12 @@ and RadioFoundry's runtime TX inhibit. Neither has DMR Tier III trunking (Phase 
 
 | Profile | Make variables (besides `BOARD=dm32`) | Flash (of 880 KB) | RAM (of 206.5 KB) | Purpose |
 |---|---|---|---|---|
-| **m17link-daily** ("M17Link-Daily") | Daily set `CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y CONFIG_M17LINK_APPS=y` | 655,884 B (72.79 %) | 181,088 B (85.64 %) | Normal operation. RX+TX: FM and DMR Tier II simplex and repeaters, DMR SMS, DMR IP Gateway, M17 voice 3200 and native Codec 2 1600 (voice+data) on the radio, M17 packets, KISS host link. Standalone apps: Messages, Link test, Radio health. Airband AM and broadcast FM stay RX-only. All network services |
-| **m17link-experimental** ("M17Link-Experimental") | as m17link-daily, plus `CONFIG_M17LINK_SCOPE=y` | 658,860 B (73.12 %) | 181,576 B (85.87 %) | Daily plus experiments: the receive-only Band scope. New diagnostics land here first |
+| **m17link-daily** ("M17Link-Daily") | Daily set `CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y CONFIG_M17LINK_APPS=y CONFIG_M17LINK_SCOPE=y` | 659,596 B (73.20 %) | 181,616 B (85.89 %) | Normal operation. RX+TX: FM and DMR Tier II simplex and repeaters, DMR SMS, DMR IP Gateway, M17 voice 3200 and native Codec 2 1600 (voice+data) on the radio, M17 packets, KISS host link. Standalone apps: Messages, Link test, Radio health, and the receive-only Band scope, **off at every power-on** (Phase 7: an experimental feature until hardware validation; OK on its screen switches it on until power-off, only with the radio's own keys). Airband AM and broadcast FM stay RX-only. All network services |
+| **m17link-experimental** ("M17Link-Experimental") | as m17link-daily, plus `CONFIG_M17LINK_SCOPE_ON=y` | 659,600 B (73.20 %) | 181,616 B (85.89 %) | Daily with the Band scope on at power-on. New diagnostics land here first |
 
-Least free stack (static, `make stack-check`), both images: host 880 B, radio 680 B, UI 412 B, audio 1,620 B; every
-task fits. Before the Phase 6 apps `m17link-daily` was 603,448 B / 173,832 B (host 1,016 B, UI 428 B free); details in
+Least free stack (static, `make stack-check`), both images (Phase 7): host 968 B, radio 680 B, UI 428 B, audio
+1,620 B; every task fits ([RESOURCE_CONCURRENCY_AUDIT.md](../docs/development/RESOURCE_CONCURRENCY_AUDIT.md); Phase 6:
+host 880 B, UI 412 B). Before the Phase 6 apps `m17link-daily` was 603,448 B / 173,832 B (host 1,016 B, UI 428 B free); details in
 [STANDALONE_APPS.md §3](../docs/architecture/STANDALONE_APPS.md). The Phase 5B images stay buildable as
 `m17link-daily-5b` (no 1600, no apps) and `m17link-experimental-5b` (with trunking) for comparison.
 

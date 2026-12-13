@@ -31,6 +31,9 @@ steps and stops at the first failure:
 9. Exports everything to `C:\m17link\build-<sha12>` (`/mnt/c/...`), with a `BUILD_INFO.txt` that says what the
    files are and are not.
 
+With `--relink`, set `CODEC2_COPYING` to Codec 2's `COPYING` file (the LGPL-2.1 text) if you will hand the kit to
+anyone. Without it, the kit says so and leaves the text out.
+
 It never flashes, never opens a serial port and never transmits. Before any install, do the NRF-049 backups first
 ([RECOVERY.md](../hardware/RECOVERY.md), DM32-Trunking's procedure), then follow
 [RXTX_OPERATOR_TEST_PLAN.md](../release/RXTX_OPERATOR_TEST_PLAN.md).
