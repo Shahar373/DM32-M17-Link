@@ -58,7 +58,23 @@ commit. A documentation commit changes the hashes only through that stamp.
 
 ### The Phase 9 candidate commit
 
-Built and recorded in the commit that follows the candidate commit.
+Commit `b8aa29b3e1111f48e57539e3a8e9fde5a0066865` (`b8aa29b`), built from a clean RadioFoundry tree (`git checkout -- . && git clean -fdx`, all 22
+overlays applied once), zero warnings, every check above OK. Sizes are identical to `6347dc8`: no firmware source
+changed between them. `m17link-daily` was built a second time from a removed build directory and gave the same hash.
+To reproduce: `git checkout --detach b8aa29b`, then `firmware/scripts/build_profiles.sh <profile>`.
+
+| Profile | Flash (B) | RAM (B) | SHA-256 of `rfoundry_dm32.bin` |
+|---|---:|---:|---|
+| m17link-daily | 678,776 | 183,536 | `530d2d97c328ec3eb42c05cdba1c9353230a1adda37b7ec290beb01f11999cfe` |
+| m17link-integration | 722,256 | 184,032 | `1724b7ddef465e0c5398edd45dd12ebca7c9dcafe26b8d3b19b1b5029608cb6b` |
+| m17link-experimental | 721,784 | 184,032 | `9e13a4466118c34826415061343a2d7ae3e6a43c819c2432232cf1b7c91f9534` |
+| m17link-c1a | 682,232 | 184,032 | `89f91d87831b7c5da8eacacb2392ab616f187a2bed7f9c339b35b41e4b2dc06b` |
+| m17link-c1a-ramfft | 682,228 | 185,192 | `bf305cbd3c1f431a615825e08b8bb68a70d777db552ac5fe13be12d7d924cdb7` |
+| m17link-msg-long | 679,528 | 186,456 | `8350539b818cfb348071031c7087df3449a3475bbf184ca35ca99c4426aa735a` |
+| daily-rx-only | 586,992 | 173,000 | `36d6ed4df4df8d15378b10c178d94f64cf7acc88c115e8b523b657a71a4b4f42` |
+
+These are local builds. They are listed in `tools/diagnostics/known_images.json` (role `phase9-candidate`), so
+`fw_identify.py` and `C_candidate.bat` recognize them on the radio.
 
 ## Recovery compatibility
 

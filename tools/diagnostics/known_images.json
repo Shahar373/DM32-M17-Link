@@ -120,6 +120,62 @@
    "size": 585476,
    "role": "Session 2 local build",
    "source": "docs/coordination/SESSION2_STATUS.md"
+  },
+  {
+   "profile": "m17link-daily",
+   "commit": "b8aa29b",
+   "sha256": "530d2d97c328ec3eb42c05cdba1c9353230a1adda37b7ec290beb01f11999cfe",
+   "size": 678776,
+   "role": "phase9-candidate: daily candidate",
+   "source": "docs/integration/BUILD_MATRIX.md"
+  },
+  {
+   "profile": "m17link-integration",
+   "commit": "b8aa29b",
+   "sha256": "1724b7ddef465e0c5398edd45dd12ebca7c9dcafe26b8d3b19b1b5029608cb6b",
+   "size": 722256,
+   "role": "phase9-candidate: integration test profile (home D)",
+   "source": "docs/integration/BUILD_MATRIX.md"
+  },
+  {
+   "profile": "m17link-experimental",
+   "commit": "b8aa29b",
+   "sha256": "9e13a4466118c34826415061343a2d7ae3e6a43c819c2432232cf1b7c91f9534",
+   "size": 721784,
+   "role": "phase9-candidate: experimental",
+   "source": "docs/integration/BUILD_MATRIX.md"
+  },
+  {
+   "profile": "m17link-c1a",
+   "commit": "b8aa29b",
+   "sha256": "89f91d87831b7c5da8eacacb2392ab616f187a2bed7f9c339b35b41e4b2dc06b",
+   "size": 682232,
+   "role": "phase9-candidate: CPU accounting",
+   "source": "docs/integration/BUILD_MATRIX.md"
+  },
+  {
+   "profile": "m17link-c1a-ramfft",
+   "commit": "b8aa29b",
+   "sha256": "bf305cbd3c1f431a615825e08b8bb68a70d777db552ac5fe13be12d7d924cdb7",
+   "size": 682228,
+   "role": "phase9-candidate: RAM FFT diagnostic only",
+   "source": "docs/integration/BUILD_MATRIX.md"
+  },
+  {
+   "profile": "m17link-msg-long",
+   "commit": "b8aa29b",
+   "sha256": "8350539b818cfb348071031c7087df3449a3475bbf184ca35ca99c4426aa735a",
+   "size": 679528,
+   "role": "phase9-candidate: extended messages, experimental",
+   "source": "docs/integration/BUILD_MATRIX.md"
+  },
+  {
+   "profile": "daily-rx-only",
+   "commit": "b8aa29b",
+   "sha256": "36d6ed4df4df8d15378b10c178d94f64cf7acc88c115e8b523b657a71a4b4f42",
+   "size": 586992,
+   "role": "phase9-candidate: cannot key",
+   "source": "docs/integration/BUILD_MATRIX.md"
   }
  ]
 }

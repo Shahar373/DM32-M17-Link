@@ -2,8 +2,8 @@
 # Phase 9 status: Alpha 0.3 integration candidate
 
 **Branch:** `claude/eloquent-meitner-ukhjdw` (the assigned writable branch; the brief preferred
-`integration/alpha-0.3`). **Pull request:** recorded in the commit that follows the candidate (draft, base `codex/c1a-timing`, not merged).
-**Candidate commit:** this commit; its hash is recorded in the commit that follows it (firmware images and tests refer to it; later commits only record results).
+`integration/alpha-0.3`). **Pull request:** [#2](https://github.com/Shahar373/DM32-M17-Link/pull/2) (draft, base `codex/c1a-timing`, not merged).
+**Candidate commit:** `b8aa29b3e1111f48e57539e3a8e9fde5a0066865` (firmware images and tests refer to it; later commits only record results).
 
 **Not ready for installation.** Everything below is IMPLEMENTED, BUILD_VERIFIED, HOST_VERIFIED or
 SIMULATION_VERIFIED. Nothing is HARDWARE_VERIFIED or FIELD_VERIFIED: no radio was flashed and nothing was transmitted.
@@ -46,7 +46,10 @@ SIMULATION_VERIFIED. Nothing is HARDWARE_VERIFIED or FIELD_VERIFIED: no radio wa
 
 `8d7c583` (baseline, fast-forward) → `11abf2a` (Session 2) → `46a0c6f` (Session 3) → `b6a2fdb` (Session 1) →
 `07bd7bf` → `cf80e4e` → `f6ea3d2` → `279cdc3` → `9c1acf8` → `03368ab` → `4e249b8` → `6347dc8` → `03aadfd` →
-`2e8e7e7` → `4beb1a3` → documentation and results.
+`2e8e7e7` → `4beb1a3` → `b8aa29b` (documents, **candidate**) → the recorded hashes and the Hebrew report.
+
+Image hashes at the candidate: [BUILD_MATRIX.md](BUILD_MATRIX.md). Hebrew report:
+[PHASE9_REPORT_HE.md](../release/PHASE9_REPORT_HE.md).
 
 ## Exact next operator action
 
