@@ -1,0 +1,210 @@
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -605,7 +605,24 @@
+ 	bool c1600_built;		// Codec 2 1600 runs on the radio (experimental)
+ 	bool c1600_tx;			// the radio's own M17 voice goes out as 1600 voice+data (else 3200)
+ #endif
++	// Host TX state (DM32-M17-Link Phase 9.6, overlay 0300). A value counts only with its UI_M17L_TXV_* bit in
++	// tx_valid; without it the screen says the value is unavailable (a build or a simulator that does not report it)
++	uint8_t tx_valid;
++	bool tx_inhibit;		// UI_M17L_TXV_INHIBIT: the radio refuses every TX now (setting, RX-only channel or build)
++	bool on_air;			// UI_M17L_TXV_ON_AIR: a host stream is open, queued or still on air
++	uint8_t queued, capacity;	// UI_M17L_TXV_QUEUE: host stream frames waiting for the modem, and the queue's size
++	bool cancel_pending;		// UI_M17L_TXV_CANCEL: a stop from the radio's keys waits for the host link
++	uint8_t last_result;		// UI_M17L_TXV_RESULT: UI_M17L_RES_*, what became of the latest host TX
+ } ui_m17link_t;
++#define UI_M17L_TXV_INHIBIT	0x01u
++#define UI_M17L_TXV_ON_AIR	0x02u
++#define UI_M17L_TXV_QUEUE	0x04u
++#define UI_M17L_TXV_CANCEL	0x08u
++#define UI_M17L_TXV_RESULT	0x10u
++// the TNC's result codes (DM32-M17-Link firmware/host_interface/m17_tnc.h M17_TNC_RESULT_*), in the same order
++enum { UI_M17L_RES_NONE, UI_M17L_RES_SENT, UI_M17L_RES_SENT_ZERO_FILL, UI_M17L_RES_ABORTED, UI_M17L_RES_UNDERRUN,
++	UI_M17L_RES_MAX_TIME, UI_M17L_RES_REFUSED, UI_M17L_RES_RADIO_ENDED, UI_M17L_RES_PACKET_QUEUED,
++	UI_M17L_RES_HANDED_OFF };
+ enum { UI_M17L_PORT_IDLE, UI_M17L_PORT_KISS, UI_M17L_PORT_PPP, UI_M17L_PORT_CPS, UI_M17L_PORT_HOTSPOT };
+ bool ui_svc_m17link(ui_m17link_t *out);		// false: no M17 host link in this build
+ void ui_svc_m17link_answer(bool allow);
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -5953,9 +5953,59 @@
+ #endif
+ }
+ 
++// Host TX state (overlay 0300): only what the binding reports; anything else is shown as unavailable, never guessed
++static void ml_tx_state(sbuf_t *b)
++{
++	const char *na = TR(M17L_TX_NA, "unavailable");
++	sb_chr(b, '\n');
++	sb_str(b, TR(M17L_TX_INHIBIT, "TX inhibit: "));
++	sb_str(b, !(ml.tx_valid & UI_M17L_TXV_INHIBIT) ? na :
++		ml.tx_inhibit ? TR(M17L_TX_INHIBIT_ON, "on, the radio refuses to transmit") : TR(M17L_TX_INHIBIT_OFF, "off"));
++	if (!ml.tx_capable)
++		return;
++	sb_chr(b, '\n');
++	sb_str(b, TR(M17L_TX_STREAM, "Host stream: "));
++	if (!(ml.tx_valid & UI_M17L_TXV_ON_AIR))
++		sb_str(b, na);
++	else if (!ml.on_air)
++		sb_str(b, TR(M17L_TX_STREAM_IDLE, "idle"));
++	else {
++		sb_str(b, TR(M17L_TX_STREAM_BUSY, "busy"));
++		if (ml.tx_valid & UI_M17L_TXV_QUEUE) {
++			sb_str(b, TR(M17L_TX_QUEUE, ", queue "));
++			sb_u32(b, ml.queued, 1);
++			sb_chr(b, '/');
++			sb_u32(b, ml.capacity, 1);
++		}
++	}
++	if ((ml.tx_valid & UI_M17L_TXV_CANCEL) && ml.cancel_pending) {
++		sb_chr(b, '\n');
++		sb_str(b, TR(M17L_TX_CANCEL, "Stopping the host transmission"));
++	}
++	sb_chr(b, '\n');
++	sb_str(b, TR(M17L_TX_LAST, "Last host TX: "));
++	if (!(ml.tx_valid & UI_M17L_TXV_RESULT)) {
++		sb_str(b, na);
++		return;
++	}
++	switch (ml.last_result) {
++	case UI_M17L_RES_NONE: sb_str(b, TR(M17L_RES_NONE, "none yet")); break;
++	case UI_M17L_RES_SENT: sb_str(b, TR(M17L_RES_SENT, "sent")); break;
++	case UI_M17L_RES_SENT_ZERO_FILL: sb_str(b, TR(M17L_RES_GAPS, "sent with gaps")); break;
++	case UI_M17L_RES_ABORTED: sb_str(b, TR(M17L_RES_ABORTED, "stopped")); break;
++	case UI_M17L_RES_UNDERRUN: sb_str(b, TR(M17L_RES_UNDERRUN, "ended, the host was too slow")); break;
++	case UI_M17L_RES_MAX_TIME: sb_str(b, TR(M17L_RES_MAX_TIME, "ended at the time limit")); break;
++	case UI_M17L_RES_REFUSED: sb_str(b, TR(M17L_RES_REFUSED, "refused")); break;
++	case UI_M17L_RES_RADIO_ENDED: sb_str(b, TR(M17L_RES_RADIO_ENDED, "ended by the radio")); break;
++	case UI_M17L_RES_PACKET_QUEUED: sb_str(b, TR(M17L_RES_PACKET, "packet handed to the radio")); break;
++	case UI_M17L_RES_HANDED_OFF: sb_str(b, TR(M17L_RES_HANDED_OFF, "handed to the radio")); break;
++	default: sb_str(b, na); break;
++	}
++}
++
+ static const char *ml_body(void)
+ {
+-	static char t[200];
++	static char t[360];
+ 	sbuf_t b;
+ 	sb_init(&b, t, sizeof t);
+ 	ml_read();
+@@ -6003,6 +6053,7 @@
+ 		sb_u32(&b, ml.tx_stream_frames, 1);
+ 		sb_str(&b, TR(M17L_BODY_STREAM_FRAMES, " frames"));
+ 	}
++	ml_tx_state(&b);
+ 	return t;
+ }
+ 
+diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -4435,6 +4435,106 @@
+ msgstr ""
+ 
+ #: core/ui/ui_menus.c
++msgctxt "M17L_TX_NA"
++msgid "unavailable"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_TX_INHIBIT"
++msgid "TX inhibit: "
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_TX_INHIBIT_ON"
++msgid "on, the radio refuses to transmit"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_TX_INHIBIT_OFF"
++msgid "off"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_TX_STREAM"
++msgid "Host stream: "
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_TX_STREAM_IDLE"
++msgid "idle"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_TX_STREAM_BUSY"
++msgid "busy"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_TX_QUEUE"
++msgid ", queue "
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_TX_CANCEL"
++msgid "Stopping the host transmission"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_TX_LAST"
++msgid "Last host TX: "
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_RES_NONE"
++msgid "none yet"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_RES_SENT"
++msgid "sent"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_RES_GAPS"
++msgid "sent with gaps"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_RES_ABORTED"
++msgid "stopped"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_RES_UNDERRUN"
++msgid "ended, the host was too slow"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_RES_MAX_TIME"
++msgid "ended at the time limit"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_RES_REFUSED"
++msgid "refused"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_RES_RADIO_ENDED"
++msgid "ended by the radio"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_RES_PACKET"
++msgid "packet handed to the radio"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_RES_HANDED_OFF"
++msgid "handed to the radio"
++msgstr ""
++
++#: core/ui/ui_menus.c
+ msgctxt "M17L_BODY_APRS"
+ msgid "The host link serves APRS KISS. M17 KISS is off until you pick it below."
+ msgstr ""

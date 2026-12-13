@@ -56,6 +56,12 @@ vars() {
 	# Experimental: the primary candidate with the Band scope on at power-on; new diagnostics land here first. No DMR
 	# trunking
 	m17link-experimental) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS $EXPERIMENTAL $UI3 $UI3_EXP" ;;
+	# Phase 9 integration candidate (Alpha 0.3): the primary candidate with every reviewed radio UI addition, for
+	# testing, not a design approval. English by default, Hebrew selectable; home design D (A, B and C stay
+	# selectable at build time for comparison); keypad layout A at start-up, B selectable on the radio; the combined
+	# inbox as an extra view (the separate DMR and M17 inboxes stay); the placeholder start-up logo; the Band scope off
+	# at power-on. Standard message store (80-byte texts, 8 x 24 quick replies). Does not replace m17link-daily
+	m17link-integration) echo "$(vars m17link-daily) $(echo "$UI3_EXP" | sed 's/CONFIG_M17LINK_HOME=3/CONFIG_M17LINK_HOME=4/') CONFIG_M17LINK_INPUT_LAYOUT=0" ;;
 	# Historical (Phase 5B), kept for reproducibility: daily without 1600 and apps; experimental with DMR trunking
 	m17link-daily-5b) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n" ;;
 	m17link-experimental-5b) echo "$(echo "$DAILY" | sed 's/CONFIG_DMR_TRUNK=n/CONFIG_DMR_TRUNK=y/') CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y" ;;
@@ -81,7 +87,7 @@ IDV="RFOUNDRY_GIT_TIME=$GIT_TIME BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/D
 # other targets by hand). Without the identity, a later make relinks the image with another stamp and it no longer
 # matches the objects (the relink kit then reports a different image)
 if [ "${1-}" = "--vars" ]; then echo "$IDV $(vars "$2")"; exit 0; fi
-[ $# -gt 0 ] || set -- m17link-daily m17link-experimental m17link-daily-5b m17link-experimental-5b baseline lab-rx-only m17-voice m17-voice-packet m17-full-exp daily-no-kiss daily daily-rx-only daily-aprs \
+[ $# -gt 0 ] || set -- m17link-daily m17link-integration m17link-experimental m17link-daily-5b m17link-experimental-5b baseline lab-rx-only m17-voice m17-voice-packet m17-full-exp daily-no-kiss daily daily-rx-only daily-aprs \
 	daily-rx-only-novoice
 # DM32-M17-Link's own sources (TNC, port layer, KISS codec, RadioFoundry bindings) into core/m17link
 "$HERE/scripts/sync_tree.sh" "$SRC"
@@ -160,5 +166,9 @@ for p in "$@"; do
 			echo "$p: c2fx linked into a no-voice image: DO NOT USE THIS IMAGE" >&2; exit 1; fi
 		echo "$p: no c2fx in the image (linker map): OK" ;;
 	esac
+	# no simulator source may reach a radio image: the UI's fixtures live only in tests/host/sim (uiSim)
+	if grep -q "tests/host/sim\|m17l_apps_sim" "build/m17link-$p/rfoundry_dm32.map"; then
+		echo "$p: simulator code in the linker map: DO NOT USE THIS IMAGE" >&2; exit 1; fi
+	echo "$p: no simulator code in the image (linker map): OK"
 	sha256sum "build/m17link-$p/rfoundry_dm32.bin" | sed "s|build/m17link-$p/||;s|^|$p: sha256 |"
 done

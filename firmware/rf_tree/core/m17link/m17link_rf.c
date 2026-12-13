@@ -26,6 +26,7 @@
 #include "m17/m17Voice.h"
 #endif
 #include "ui/ui_svc.h"
+#include "ui/ui_nav.h"	// ui_view(): the UI task's copy of the radio view (ui_svc_m17link runs in the UI task)
 #if CONFIG_M17LINK_APPS
 #include "../../m17link_apps/m17l_rf_apps.h"
 #endif
@@ -506,6 +507,11 @@ bool m17link_host_select(m17link_personality_t p)
 	return false;
 }
 
+// The UI shows the TNC's result codes by name (overlay 0300): the two lists must stay in step
+_Static_assert(UI_M17L_RES_SENT == M17_TNC_RESULT_SENT && UI_M17L_RES_ABORTED == M17_TNC_RESULT_ABORTED &&
+	UI_M17L_RES_REFUSED == M17_TNC_RESULT_REFUSED && UI_M17L_RES_HANDED_OFF == M17_TNC_RESULT_HANDED_OFF,
+	"ui_svc.h UI_M17L_RES_* and m17_tnc.h M17_TNC_RESULT_* differ");
+
 // ---- The UI's service calls (core/ui/ui_svc.h): Tools > M17 host link and the host TX question ----------------------
 bool ui_svc_m17link(ui_m17link_t *out)
 {
@@ -531,6 +537,18 @@ bool ui_svc_m17link(ui_m17link_t *out)
 #if CONFIG_M17LINK_C2_1600
 	out->c1600_built = true;
 	out->c1600_tx = m17VoiceTx1600Setting();
+#endif
+	// Host TX state (overlay 0300, Phase 9.6). TX inhibit is read fresh (S2-10's accessor, the rule the TNC applies);
+	// the rest are the TNC's and the radio queue's own byte-sized fields, a snapshot that can be one poll old
+	out->tx_inhibit = m17link_tx_inhibited(ui_view()->ch.rx_only);
+	out->tx_valid = UI_M17L_TXV_INHIBIT | UI_M17L_TXV_CANCEL | UI_M17L_TXV_RESULT;
+	out->cancel_pending = ui_cancel || ui_disarm;
+	out->last_result = port.tnc.last_result;
+#if CONFIG_M17_PACKET && !CONFIG_M17LINK_RX_ONLY
+	out->on_air = s.stream_active || s.stream_draining || s.stream_on_air;
+	out->queued = s.stream_queued;
+	out->capacity = s.stream_capacity;
+	out->tx_valid |= UI_M17L_TXV_ON_AIR | UI_M17L_TXV_QUEUE;
 #endif
 	// what the shared serial port carries now (one protocol at a time: core/hostlink/hostlink.c decides)
 	switch (hostlink_mode()) {
