@@ -60,7 +60,9 @@ def test_hebrew_text_reaches_the_peer_and_stops_at_submitted(session):
     xid = session.send("N0PEER", PL.make("hebrew", text))
     r = final(session, xid)
     assert r.state == "SUBMITTED", r.error
-    assert set(r.milestones) == {"accepted", "sdk_submitted", "radio_submitted", "radio_completed"}
+    assert set(r.milestones) == {"accepted", "sdk_submitted", "radio_accepted", "radio_submitted", "radio_eos",
+                                 "radio_completed"}
+    assert r.completion == "estimated" and r.pacing["frames"] == r.frames
     assert "remote_confirmed" not in r.milestones
     assert r.radio_delta["tx_bursts"] == 1 and r.radio_delta["tx_refused"] == 0
     assert r.bytes_submitted == r.size == len(text.encode()) and r.frames_submitted == r.frames

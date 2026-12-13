@@ -247,22 +247,19 @@ class KissClient:
     def send_full_packet(self, lsf: bytes, type_and_data: bytes) -> None:
         self.send_frame(K.PORT_FULL, K.full_packet(lsf, type_and_data))
 
-    def send_stream(self, lsf: bytes, payloads: list[bytes], interval: float = 0.040) -> int:
-        """Send a stream paced at `interval`. Returns frames sent; cancel() stops early."""
+    def send_stream(self, lsf: bytes, payloads: list[bytes], interval: float = 0.040, lead: int = 3) -> int:
+        """Send a stream on absolute 40 ms deadlines with `lead` frames written up front (CR-001, see
+        m17link.pacing). Returns frames sent; cancel() stops early (the caller then sends abort()). The last run's
+        pacing metrics are in self.last_pacing."""
+        from .pacing import StreamPacer
         if not K.lsf_valid(lsf) or not K.lsf_is_stream(lsf):
             raise ValueError("stream needs a valid stream LSF")
         self._cancel.clear()
         self.send_frame(K.PORT_STREAM, lsf)
-        t0 = time.monotonic()
-        sent = 0
-        for i, fr in enumerate(K.stream_frames(lsf, payloads)):
-            if self._cancel.is_set():
-                break
-            delay = t0 + (i + 1) * interval - time.monotonic()
-            if delay > 0:
-                time.sleep(delay)
-            self.send_frame(K.PORT_STREAM, fr)
-            sent += 1
+        pacer = StreamPacer(lambda f: self.send_frame(K.PORT_STREAM, f), lead=lead, interval=interval,
+                            cancelled=self._cancel.is_set)
+        sent = pacer.run(list(K.stream_frames(lsf, payloads)))
+        self.last_pacing = pacer.stats.summary()
         return sent
 
     def cancel(self) -> None:
@@ -304,14 +301,10 @@ class KissClient:
     def get_info(self) -> K.TncInfo:
         return K.TncInfo.unpack(self.control(K.OP_GET_INFO))
 
-    def get_status(self) -> dict:
-        b = self.control(K.OP_GET_STATUS)
-        names = ["tx_bursts", "tx_refused", "underruns", "dropped_host_frames", "dropped_rx_frames",
-                 "protocol_violations"]
-        d = {"armed": bool(b[0]), "arm_pending": bool(b[1]), "stream_active": bool(b[2])}
-        for i, n in enumerate(names):
-            d[n] = int.from_bytes(b[3 + 4 * i:7 + 4 * i], "big")
-        return d
+    def get_status(self, timeout: float = 1.0) -> dict:
+        """GET_STATUS. The 27-byte v1 answer always; the proposed extension (docs/coordination/
+        HOST_FIRMWARE_API_PROPOSAL.md) only when the radio appends it, so keys like on_air exist only then."""
+        return K.parse_status(self.control(K.OP_GET_STATUS, timeout=timeout))
 
     def request_tx_arm(self) -> bool:
         """Ask the radio to arm TX. Returns True only if it is already armed;

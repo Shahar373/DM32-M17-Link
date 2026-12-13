@@ -10,8 +10,8 @@ from .transport import SerialTransport, SimTransport
 
 
 class DataOnly(B.M17StreamBearer):
-    def __init__(self, client, own_call, can=0):
-        super().__init__(client, own_call, can=can, data_type=1)
+    def __init__(self, client, own_call, can=0, **kw):
+        super().__init__(client, own_call, can=can, data_type=1, **kw)
 
     def _on_event(self, ev):
         from .client import RxLsf, RxStream

@@ -207,6 +207,16 @@ ERR_NONE, ERR_UNKNOWN_OPCODE, ERR_BAD_LENGTH, ERR_NOT_ALLOWED, ERR_BUSY, ERR_VER
 CAP_RX_STREAM, CAP_RX_PACKET, CAP_TX_STREAM, CAP_TX_PACKET = 1, 2, 4, 8
 CAP_BERT, CAP_VOICE_3200, CAP_VOICE_1600 = 16, 32, 64
 CAP_SIMULATION = 1 << 15
+# PROPOSED (docs/coordination/HOST_FIRMWARE_API_PROPOSAL.md), not in any firmware yet: the radio appends extended
+# fields to GET_STATUS and GET_INFO. Hosts key on the appended length, so old firmware and old hosts keep working.
+CAP_STATUS_EXT = 1 << 8
+STATUS_V1_LEN = 27
+STATUS_EXT_VERSION = 1
+STATUS_EXT_LEN = 12                # ext_version, flags, zero_fill u32, tx_completed u32, channel_can, last_refusal
+ST_ON_AIR, ST_TX_INHIBIT, ST_CHANNEL_BUSY, ST_RX_ACTIVE = 1, 2, 4, 8
+REFUSAL_REASONS = {0: "none", 1: "not armed", 2: "TX inhibit", 3: "busy channel", 4: "source callsign mismatch",
+                   5: "not an M17 channel", 6: "encryption requested", 7: "previous transmission still on air",
+                   8: "TX not supported by this profile", 9: "maximum TX time"}
 
 
 @dataclass
@@ -240,11 +250,16 @@ class TncInfo:
     capabilities: int
     profile: str
     max_tx_seconds: int
+    channel_can: int | None = None     # proposed extension only; None = not reported
+    own_src: int | None = None         # proposed extension only (encoded M17 address)
 
     def pack(self) -> bytes:
         fw, pr = self.firmware.encode()[:32], self.profile.encode()[:32]
         return (bytes([self.protocol_version]) + self.capabilities.to_bytes(4, "big")
-                + self.max_tx_seconds.to_bytes(2, "big") + bytes([len(fw)]) + fw + bytes([len(pr)]) + pr)
+                + self.max_tx_seconds.to_bytes(2, "big") + bytes([len(fw)]) + fw + bytes([len(pr)]) + pr
+                + (b"" if self.channel_can is None and self.own_src is None else
+                   bytes([1, 0xFF if self.channel_can is None else self.channel_can & 0xF])
+                   + (self.own_src or 0).to_bytes(6, "big")))
 
     @classmethod
     def unpack(cls, b: bytes) -> "TncInfo":
@@ -257,4 +272,43 @@ class TncInfo:
         if o >= len(b) or o + 1 + b[o] > len(b):
             raise ValueError("GET_INFO response truncated")
         pr = b[o + 1:o + 1 + b[o]].decode(errors="replace")
-        return cls(pv, fw, caps, pr, mx)
+        info = cls(pv, fw, caps, pr, mx)
+        e = b[o + 1 + b[o]:]
+        # PROPOSED extension (CR-006): info_ext_version, channel_can (0xFF unknown), own source address (6 B)
+        if len(e) >= 8 and e[0] >= 1:
+            info.channel_can = None if e[1] == 0xFF else e[1] & 0xF
+            info.own_src = int.from_bytes(e[2:8], "big") or None
+        return info
+
+
+STATUS_COUNTERS = ("tx_bursts", "tx_refused", "underruns", "dropped_host_frames", "dropped_rx_frames",
+                   "protocol_violations")
+
+
+def parse_status(b: bytes) -> dict:
+    """GET_STATUS answer -> dict. v1 (27 bytes) always; the proposed extension only when present and of a known
+    version. Unknown trailing bytes are ignored (forward compatible)."""
+    if len(b) < STATUS_V1_LEN:
+        raise ValueError(f"GET_STATUS answer too short ({len(b)} B)")
+    d = {"armed": bool(b[0]), "arm_pending": bool(b[1]), "stream_active": bool(b[2])}
+    for i, n in enumerate(STATUS_COUNTERS):
+        d[n] = int.from_bytes(b[3 + 4 * i:7 + 4 * i], "big")
+    e = b[STATUS_V1_LEN:]
+    if len(e) >= STATUS_EXT_LEN and e[0] >= STATUS_EXT_VERSION:
+        f = e[1]
+        d.update(status_ext=e[0], on_air=bool(f & ST_ON_AIR), tx_inhibit=bool(f & ST_TX_INHIBIT),
+                 channel_busy=bool(f & ST_CHANNEL_BUSY), rx_active=bool(f & ST_RX_ACTIVE),
+                 zero_fill=int.from_bytes(e[2:6], "big"), tx_completed=int.from_bytes(e[6:10], "big"),
+                 channel_can=None if e[10] == 0xFF else e[10] & 0xF,
+                 last_refusal=REFUSAL_REASONS.get(e[11], f"code {e[11]}"))
+    return d
+
+
+def pack_status_ext(on_air: bool, tx_inhibit: bool, channel_busy: bool, rx_active: bool, zero_fill: int,
+                    tx_completed: int, channel_can: int | None, last_refusal: int) -> bytes:
+    """The proposed extension's bytes (for simulators and the firmware reference test vectors)."""
+    flags = (ST_ON_AIR * on_air) | (ST_TX_INHIBIT * tx_inhibit) | (ST_CHANNEL_BUSY * channel_busy) | \
+        (ST_RX_ACTIVE * rx_active)
+    return bytes([STATUS_EXT_VERSION, flags]) + (zero_fill & 0xFFFFFFFF).to_bytes(4, "big") + \
+        (tx_completed & 0xFFFFFFFF).to_bytes(4, "big") + bytes([0xFF if channel_can is None else channel_can & 0xF,
+                                                                  last_refusal & 0xFF])

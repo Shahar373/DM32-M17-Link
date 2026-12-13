@@ -27,6 +27,7 @@ prove: anything about RF, the real modem's timing, or the real radio's buffering
 """
 from __future__ import annotations
 
+import math
 import random
 import threading
 import time
@@ -73,6 +74,10 @@ class RadioConfig:
     lead_in_slots: int = 2         # preamble + LSF on air before the first data frame (2 x 40 ms)
     firmware: str = "m17link-peer-sim 1.0"
     profile: str = "simulation"
+    # SIMULATION FIXTURE for the proposed firmware telemetry (docs/coordination/HOST_FIRMWARE_API_PROPOSAL.md):
+    # False = today's firmware (27-byte GET_STATUS, plain GET_INFO); True = the proposed appended fields
+    ext_status: bool = False
+    control_ext: bool = True       # False = a plain KISS TNC without the M17Link control extension (no answers)
 
 
 @dataclass
@@ -84,6 +89,8 @@ class RadioCounters:
     dropped_rx_frames: int = 0
     protocol_violations: int = 0
     zero_fill: int = 0             # empty ring at a modem slot (firmware hs_underruns; NOT reported over KISS)
+    tx_completed: int = 0          # bursts whose last frame went on air (proposed telemetry)
+    last_refusal: int = 0          # reason code of the last refusal (proposed telemetry, kiss.REFUSAL_REASONS)
     max_duration_stops: int = 0
     aborts: int = 0
     frames_aired: int = 0
@@ -205,12 +212,14 @@ class VirtualRadio:
         self.inhibit = False               # TX inhibit (operator / profile): every TX refused
         self.refuse_tx = False             # fault: the radio refuses every TX (e.g. not an M17 channel)
         self.refuse_when_busy = True       # the radio does not key over another station
+        self.stuck_tx = False              # fault: the transmitter never ends a burst on its own (only ABORT stops it)
         self.unplugged = False
         self.burst: _Burst | None = None
         self.rx_open = False
         self.rx_lsf: bytes | None = None
         self.rx_last = 0.0
         self.rx_bad_frames = 0
+        self.ring_min, self.ring_max = 1 << 30, 0     # true ring depth seen by the modem (simulation insight)
 
     # ---- operator / fault controls (each stands for something done on the radio or to the cable) ------------------
     def operator_confirm(self) -> bool:
@@ -293,7 +302,7 @@ class VirtualRadio:
     def _on_frame(self, f: K.Frame, now: float) -> None:
         if f.cmd == K.CMD_SETHARDWARE:
             req = K.Control.parse(f.payload)
-            if req is not None and not req.is_response:
+            if req is not None and not req.is_response and self.cfg.control_ext:
                 self._on_control(req, now)
             return
         if f.cmd != K.CMD_DATA:
@@ -316,14 +325,26 @@ class VirtualRadio:
         if op == K.OP_PING:
             return self._reply(req, req.args)
         if op == K.OP_GET_INFO:
-            return self._reply(req, K.TncInfo(K.CTL_VERSION, self.cfg.firmware, self._caps(), self.cfg.profile,
-                                              int(self.cfg.max_tx_seconds)).pack())
+            info = K.TncInfo(K.CTL_VERSION, self.cfg.firmware, self._caps(), self.cfg.profile,
+                             int(self.cfg.max_tx_seconds))
+            if self.cfg.ext_status:
+                info.channel_can, info.own_src = self.cfg.can, self.own_addr
+                info.capabilities |= K.CAP_STATUS_EXT
+            return self._reply(req, info.pack())
         if op == K.OP_GET_STATUS:
             c = self.c
-            st = bytes([int(self.armed), int(self.arm_pending), int(self.burst is not None)])
+            # byte 2 is m17_tnc.c's `t->state == M17_TNC_STREAM`: it drops when the TNC takes the EOS frame, while
+            # the modem may still be airing the ring (hs_on_air). Only the proposed extension reports on_air.
+            b = self.burst
+            st = bytes([int(self.armed), int(self.arm_pending),
+                        int(b is not None and not b.eos_queued and not b.ends_at)])
             nums = [c.tx_bursts, c.tx_refused, c.underruns, c.dropped_host_frames, c.dropped_rx_frames,
                     c.protocol_violations]
-            return self._reply(req, st + b"".join(n.to_bytes(4, "big") for n in nums))
+            body = st + b"".join(n.to_bytes(4, "big") for n in nums)
+            if self.cfg.ext_status:
+                body += K.pack_status_ext(b is not None, self.inhibit, self.medium.busy(exclude=self), self.rx_open,
+                                          c.zero_fill, c.tx_completed, self.cfg.can, c.last_refusal)
+            return self._reply(req, body)
         if op == K.OP_TX_DISARM:
             self.armed = self.arm_pending = False
             self._stop_burst(cancel=True)
@@ -344,12 +365,13 @@ class VirtualRadio:
 
     def _tx_allowed(self, lsf: bytes) -> bool:
         src = int.from_bytes(lsf[6:12], "big")
-        ok = (self.cfg.tx_capable and self.armed and not self.inhibit and not self.refuse_tx and
-              src == self.own_addr and not (lsf[13] & 0x18) and
-              not (self.refuse_when_busy and self.medium.busy(exclude=self)))
-        if not ok:
+        why = (8 if not self.cfg.tx_capable else 1 if not self.armed else 2 if self.inhibit else
+               5 if self.refuse_tx else 4 if src != self.own_addr else 6 if lsf[13] & 0x18 else
+               3 if self.refuse_when_busy and self.medium.busy(exclude=self) else 0)
+        if why:
             self.c.tx_refused += 1
-        return ok
+            self.c.last_refusal = why
+        return not why
 
     def _air_lsf(self, host_lsf: bytes) -> bytes:
         """The radio's own LSF: its callsign, the host's DST and data type, the channel's CAN."""
@@ -365,6 +387,7 @@ class VirtualRadio:
             # a new stream LSF is refused (radio_m17_stream_tx_prepare: hs_on_air), other frames are violations
             if len(p) == K.LSF_LEN:
                 self.c.tx_refused += 1
+                self.c.last_refusal = 7
             else:
                 self.c.protocol_violations += 1
             return
@@ -394,6 +417,7 @@ class VirtualRadio:
             self.c.dropped_host_frames += 1
             return
         b.ring.append(f.payload)
+        self.ring_max = max(self.ring_max, len(b.ring))
         b.eos_queued = f.eos
         if not b.on_air and (len(b.ring) >= self.cfg.start_frames or b.eos_queued):
             b.on_air = True
@@ -429,7 +453,7 @@ class VirtualRadio:
                 self._on_frame(f, t)
         b = self.burst
         if b is not None and b.ends_at:
-            if now >= b.ends_at:
+            if now >= b.ends_at and not self.stuck_tx:
                 self.burst = None
             b = None
         if b is not None:
@@ -441,9 +465,11 @@ class VirtualRadio:
                 while self.burst is b and not b.ends_at and now >= b.next_slot:
                     if b.ring:
                         payload = b.ring.popleft()
+                        self.ring_min = min(self.ring_min, len(b.ring) + 1)   # depth seen at the slot
                     else:
                         payload = bytes(16)
                         self.c.zero_fill += 1
+                        self.ring_min = 0
                     last = b.eos_queued and not b.ring
                     self.medium._air(self, "frame", b.next_slot, fn=b.fn, eos=last, payload=payload, lsf=b.lsf)
                     self.c.frames_aired += 1
@@ -451,6 +477,7 @@ class VirtualRadio:
                     b.next_slot += fs
                     if last:
                         b.ends_at = b.next_slot
+                        self.c.tx_completed += 1
                     elif (b.fn + 1) * fs > self.cfg.max_tx_seconds:
                         self.c.max_duration_stops += 1
                         self._stop_burst(cancel=True)
@@ -619,6 +646,59 @@ class ProtocolHarness:
 
     def write(self, port: int, payload: bytes) -> None:
         self.a.write(K.encode(port, K.CMD_DATA, payload))
+
+    def send_paced(self, data: bytes, pacer: str = "sdk", lead: int = 3, overshoot_s: float = 0.0,
+                   jitter_s: float = 0.0, granularity_s: float = 0.0, stalls: dict | None = None,
+                   settle_s: float = 0.6, cancel_at: int | None = None) -> tuple[bytes | None, dict]:
+        """Send one datagram with the SDK's real pacer code (m17link.pacing) on this harness's manual clock.
+
+        The host scheduler is modelled on every sleep() call: the sleep lasts the requested time rounded up to
+        `granularity_s` (e.g. 0.015625 for a coarse Windows timer), plus `overshoot_s`, plus uniform 0..`jitter_s`,
+        plus a one-off stall from `stalls` ({frames_written: seconds}) the first time the pacer sleeps after that many
+        frames. pacer="legacy" runs the pre-CR-001 algorithm. Returns (delivered payload or None, metrics)."""
+        from . import pacing as PC
+        from .bearer import make_lsf, stream_frame_payloads
+        lsf = make_lsf(self.peer, self.own, stream=True, data_type=1, can=self.can)
+        raw = K.stream_frames(lsf, stream_frame_payloads(data))
+        stalls = dict(stalls or {})
+        written = {"n": 0}
+
+        def write(f):
+            self.write(K.PORT_STREAM, f)
+            written["n"] += 1
+
+        def sleep(sec):
+            d = sec
+            if granularity_s:
+                d = max(1, math.ceil(d / granularity_s - 1e-9)) * granularity_s
+            d += overshoot_s + (self.rng.random() * jitter_s if jitter_s else 0.0)
+            d += stalls.pop(written["n"], 0.0)
+            self.run(self.clock() + d)
+
+        cancelled = (lambda: written["n"] >= cancel_at) if cancel_at is not None else (lambda: False)
+        cls = PC.LegacyRelativePacer if pacer == "legacy" else PC.StreamPacer
+        z0, d0, u0 = self.a.c.zero_fill, self.a.c.dropped_host_frames, self.a.c.underruns
+        self.a.ring_min, self.a.ring_max = 1 << 30, 0
+        self.write(K.PORT_STREAM, lsf)
+        p = cls(write, lead=lead, clock=self.clock, sleep=sleep, cancelled=cancelled)
+        p.start()
+        p.run(raw)
+        t_end_host = self.clock()
+        # let the radio finish: until its burst is gone, then settle
+        while self.a.burst is not None and self.clock() < t_end_host + 15:
+            self.run(self.clock() + self.step_s)
+        t_air_end = self.clock()
+        self.run(self.clock() + settle_s)
+        d = self.rx.receive(0)
+        st = p.stats
+        m = st.summary()
+        m.update(radio_zero_fill=self.a.c.zero_fill - z0, radio_dropped=self.a.c.dropped_host_frames - d0,
+                 radio_underruns=self.a.c.underruns - u0,
+                 radio_ring_min=None if self.a.ring_max == 0 else min(self.a.ring_min, self.a.ring_max),
+                 radio_ring_max=self.a.ring_max, completion_s=round(t_air_end - st.started, 4),
+                 ok=d is not None and d.payload == data)
+        m["goodput_bps"] = round(8 * len(data) / m["completion_s"], 1) if m["ok"] and m["completion_s"] else 0.0
+        return (d.payload if d else None), m
 
     def send(self, data: bytes, dst: str | None = None, data_type: int = 1, frames: list[bytes] | None = None,
              host_lsf: bytes | None = None, settle_s: float = 0.6) -> bytes | None:

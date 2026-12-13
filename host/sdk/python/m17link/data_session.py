@@ -124,6 +124,9 @@ class TransferRecord:
     error: str = ""
     radio_delta: dict = field(default_factory=dict)
     warnings: list = field(default_factory=list)
+    completion: str = ""            # how the end of the radio's transmission is known: confirmed / estimated (CR-005)
+    pacing: dict = field(default_factory=dict)    # host pacing metrics of the last attempt (CR-001)
+    abort: str = ""                 # result of the last abort (CR-002)
 
     @property
     def progress(self) -> float:
@@ -512,9 +515,10 @@ class DataOnlySession:
                 rec.elapsed_s = round(now - self._t_start, 3)
                 self._emit("progress", rec.to_dict())
                 if t.done:
+                    self._copy_bearer(rec, t)
                     if t.state == B.TransferState.SENT:
                         rec.bytes_submitted, rec.frames_submitted = rec.size, rec.frames
-                        rec.milestones["radio_submitted"] = time.time()
+                        rec.milestones.setdefault("radio_submitted", time.time())
                         self._phase = "drain"
                         self._deadline = now + self.drain_timeout_s
                         self._drain_t = now
@@ -548,6 +552,25 @@ class DataOnlySession:
         rec.error = ""
         self._set_state(rec, XState.TRANSMITTING)
 
+    @staticmethod
+    def _copy_bearer(rec: TransferRecord, t) -> None:
+        """The bearer's own milestones (monotonic) as wall-clock times, its completion type and metrics."""
+        off = time.time() - time.monotonic()
+        names = {"frames_handed": "radio_submitted", "radio_accepted": "radio_accepted", "radio_eos": "radio_eos",
+                 "radio_finished": "radio_completed", "aborted": "aborted"}
+        for k, v in getattr(t, "milestones", {}).items():
+            if k in names:
+                rec.milestones[names[k]] = v + off
+        rec.completion = getattr(t, "completion", None) or ""
+        info = getattr(t, "info", {})
+        rec.pacing = info.get("pacing", {})
+        rec.abort = info.get("abort", "")
+        if rec.completion.startswith("estimated"):
+            note = ("the end of the radio's transmission is estimated (this firmware does not report on_air; "
+                    "see HOST_FIRMWARE_API_PROPOSAL.md)")
+            if note not in rec.warnings:
+                rec.warnings.append(note)
+
     def _evaluate(self, rec: TransferRecord, now: float, timed_out: bool) -> None:
         self._poll(force=True)
         keys = ("tx_bursts", "tx_refused", "underruns", "dropped_host_frames", "protocol_violations")
@@ -572,13 +595,15 @@ class DataOnlySession:
                                         ", ".join(f"{k} +{v}" for k, v in bad.items()))
         if delta["tx_bursts"] <= 0:
             return self._finish_current(XState.FAILED, "the radio did not report a transmission")
-        rec.milestones["radio_completed"] = time.time()
+        rec.milestones.setdefault("radio_completed", time.time())
         self._finish_current(XState.SUBMITTED, "")
 
     def _finish_current(self, st: XState, error: str, abort: bool = False) -> None:
         rec = self.current
         if rec is None:
             return
+        if self._t is not None and self._t.done:
+            self._copy_bearer(rec, self._t)
         if self._t is not None and not self._t.done:
             self._t.cancel()
         if abort and self.client is not None:
