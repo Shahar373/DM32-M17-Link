@@ -33,3 +33,8 @@ add_executable(gen_m17l_vectors gen_m17l_vectors.c ${M17L_APPS}/m17l_vd.c ${M17L
 target_include_directories(gen_m17l_vectors PRIVATE ${M17L_APPS})
 add_test(NAME m17l_vd_vectors COMMAND ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:gen_m17l_vectors>
   -DREF=${PROJECT_SOURCE_DIR}/tests/vectors/m17l_vd_vectors.json -P ${CMAKE_CURRENT_SOURCE_DIR}/compare_output.cmake)
+# Radio UI (Session 3): the Hebrew text layer of the DM32 screen, plus the --visual filter the Python differential
+# test drives (tests/sdk/test_m17h_diff.py)
+add_executable(test_m17h_text test_m17h_text.c ${PROJECT_SOURCE_DIR}/firmware/rf_tree/core/ui/m17h_text.c)
+target_include_directories(test_m17h_text PRIVATE ${PROJECT_SOURCE_DIR}/firmware/rf_tree/core/ui)
+add_test(NAME m17h_text_unit COMMAND test_m17h_text)

@@ -21,6 +21,9 @@ CONFIG_LANG_ES=n"
 # build without.
 APPS=${M17LINK_APPS-"CONFIG_M17LINK_APPS=y CONFIG_M17LINK_SCOPE=y"}
 EXPERIMENTAL=${M17LINK_EXPERIMENTAL-"CONFIG_M17LINK_SCOPE_ON=y"}
+# Radio UI (Session 3, overlays 0200-0299): Hebrew on the screen in both RX+TX profiles (about 11 KB of flash and
+# 0.6 KB of RAM, docs/architecture/HEBREW_SUPPORT.md). M17LINK_UI= (empty) builds without
+UI3=${M17LINK_UI-"CONFIG_M17LINK_HEBREW=y"}
 # profile -> make variables (see firmware/profiles.md)
 vars() {
 	case "$1" in
@@ -37,11 +40,11 @@ vars() {
 	# from clearing TX inhibit, and refuses debug-link register/memory/pin/hwopt writes. No RAM-stub entry.
 	# Phase 6: the primary candidate. Daily (no DMR trunking, no P25/NXDN) + native Codec 2 1600 + the M17Link
 	# applications (voice+data, messenger, link tester, health, band scope off by default)
-	m17link-daily) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS" ;;
+	m17link-daily) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS $UI3" ;;
 	m17link-c1a) echo "$(vars m17link-daily) CONFIG_TASK_CPU=y" ;;
 	# Experimental: the primary candidate with the Band scope on at power-on; new diagnostics land here first. No DMR
 	# trunking
-	m17link-experimental) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS $EXPERIMENTAL" ;;
+	m17link-experimental) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS $EXPERIMENTAL $UI3" ;;
 	# Historical (Phase 5B), kept for reproducibility: daily without 1600 and apps; experimental with DMR trunking
 	m17link-daily-5b) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n" ;;
 	m17link-experimental-5b) echo "$(echo "$DAILY" | sed 's/CONFIG_DMR_TRUNK=n/CONFIG_DMR_TRUNK=y/') CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y" ;;

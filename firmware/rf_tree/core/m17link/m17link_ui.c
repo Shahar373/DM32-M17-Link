@@ -18,6 +18,15 @@
 #include "ui/gfx.h"
 #include "m17/m17_text.h"
 #include "../../m17link_apps/m17l_rf_apps.h"
+#if CONFIG_M17LINK_HEBREW
+#include "ui/m17h_text.h"
+// Hebrew messages keep their letters on screen (core/ui/m17h_text.h); without it they show as '?'
+#define TO_DISPLAY(u, o, n)	m17h_utf8_to_display((u), (o), (n))
+#define FROM_DISPLAY(d, o, n)	m17h_display_to_utf8((d), (o), (n))
+#else
+#define TO_DISPLAY(u, o, n)	m17l_utf8_to_display((u), (o), (n))
+#define FROM_DISPLAY(d, o, n)	m17_text_from_display((d), (o), (n))
+#endif
 
 // ui_menus.c: the radio's text editor for a message body (display text) or an M17 address
 void ui_menus_m17a_text(char *target, uint8_t max, bool address, void (*done)(void));
@@ -89,7 +98,7 @@ static void compose_open(uint64_t dst, const char *utf8)
 static void text_kept(void)
 {
 	char u[M17L_MSGR_TEXT * 2 + 2];
-	size_t n = m17_text_from_display(c_edit, u, sizeof u);
+	size_t n = FROM_DISPLAY(c_edit, u, sizeof u);
 	if (n == 0) {
 		ui_toast(TR(M17A_TOAST_TOO_LONG, "Too long: 80 bytes at most"));
 		return;
@@ -152,7 +161,7 @@ static void ms_item(uint16_t i, ui_item_t *it)
 	sb_init(&b, it->label, sizeof it->label);
 	sb_str(&b, call);
 	sb_str(&b, ": ");
-	m17l_utf8_to_display((m->flags & M17L_MSG_F_STATUS) && m->text[0] == '\0' ? "(status)" : m->text, disp, sizeof disp);
+	TO_DISPLAY((m->flags & M17L_MSG_F_STATUS) && m->text[0] == '\0' ? "(status)" : m->text, disp, sizeof disp);
 	sb_str(&b, disp);
 	it->flags |= UI_ITEM_PREVIEW;
 	sb_init(&b, it->value, sizeof it->value);
@@ -295,7 +304,7 @@ static const char *rd_body(void)
 		sb_u32(&b, m->code, 1);
 		sb_str(&b, ": ");
 	}
-	m17l_utf8_to_display(m->text, disp, sizeof disp);
+	TO_DISPLAY(m->text, disp, sizeof disp);
 	sb_str(&b, disp);
 	return body_text;
 }
@@ -324,7 +333,7 @@ static void se_item(uint16_t i, ui_item_t *it)
 	sb_init(&b, it->label, sizeof it->label);
 	sb_str(&b, call);
 	sb_str(&b, ": ");
-	m17l_utf8_to_display(m->text, disp, sizeof disp);
+	TO_DISPLAY(m->text, disp, sizeof disp);
 	sb_str(&b, disp);
 	it->flags |= UI_ITEM_PREVIEW;
 	str_copy(it->value, sizeof it->value, state_word(m->state));
@@ -365,7 +374,7 @@ static void co_item(uint16_t i, ui_item_t *it)
 		break;
 	case CO_TEXT:
 		str_copy(it->label, sizeof it->label, TR(M17A_ROW_TEXT, "Text"));
-		m17l_utf8_to_display(c_text[0] ? c_text : "-", disp, sizeof disp);
+		TO_DISPLAY(c_text[0] ? c_text : "-", disp, sizeof disp);
 		str_copy(it->value, sizeof it->value, disp);
 		break;
 	case CO_ROUTE:
@@ -395,7 +404,14 @@ static void co_select(uint16_t i, bool hold)
 	switch (i) {
 	case CO_TO: to_for = 0; ui_push(SCR_M17A_TO, 0); return;
 	case CO_TEXT:
-		m17l_utf8_to_display(c_text, c_edit, sizeof c_edit);
+		TO_DISPLAY(c_text, c_edit, sizeof c_edit);
+#if CONFIG_M17LINK_HEBREW
+		// The radio's editor types Latin letters only and moves a byte at a time: it must not cut a Hebrew letter
+		if (m17h_disp_has_rtl(c_edit)) {
+			ui_toast(TR(M17A_TOAST_HEB_EDIT, "Hebrew text cannot be edited on the radio. Send it, or write a new one"));
+			return;
+		}
+#endif
 		ui_menus_m17a_text(c_edit, 60, false, text_kept);
 		return;
 	case CO_ROUTE: c_via = c_via == M17L_VIA_VOICE ? M17L_VIA_PACKET : M17L_VIA_VOICE; ui_dirty(); return;
@@ -500,28 +516,51 @@ const ui_scr_def_t m17a_to_screen = {
 };
 
 // ======================= quick messages =======================
-static uint16_t qk_count(void) { return M17L_MSGR_QUICK; }
+#if CONFIG_M17LINK_HEBREW
+// The standard replies in Hebrew, first in the list (flash, not editable); the radio's eight editable quick messages
+// follow them. UTF-8, as they are sent
+static const char *const qk_he[] = {
+	"התקבל", "בדרך", "הגעתי", "הכול תקין", "ממתין", "חזור שנית", "צור קשר", "שלח מיקום", "לא זמין", "אצור קשר בהמשך",
+};
+#define QK_HE	((uint16_t)(sizeof qk_he / sizeof qk_he[0]))
+#else
+#define QK_HE	0u
+#endif
+
+// Row i's text (UTF-8), or "" for an empty editable slot
+static const char *qk_text(uint16_t i)
+{
+	m17l_apps_t *a = apps();
+#if CONFIG_M17LINK_HEBREW
+	if (i < QK_HE)
+		return qk_he[i];
+#endif
+	i = (uint16_t)(i - QK_HE);
+	return a != NULL && i < M17L_MSGR_QUICK ? a->msgr.quick[i] : "";
+}
+
+static uint16_t qk_count(void) { return (uint16_t)(QK_HE + M17L_MSGR_QUICK); }
 
 static void qk_item(uint16_t i, ui_item_t *it)
 {
-	m17l_apps_t *a = apps();
-	char disp[M17L_MSGR_QUICK_LEN + 1];
-	if (a == NULL)
+	char disp[M17L_MSGR_TEXT + 1];
+	if (apps() == NULL)
 		return;
 	item_num_set(it, (uint16_t)(i + 1u));
-	m17l_utf8_to_display(a->msgr.quick[i][0] ? a->msgr.quick[i] : "-", disp, sizeof disp);
+	const char *t = qk_text(i);
+	TO_DISPLAY(t[0] ? t : "-", disp, sizeof disp);
 	str_copy(it->label, sizeof it->label, disp);
 }
 
 static void qk_select(uint16_t i, bool hold)
 {
 	(void)hold;
-	m17l_apps_t *a = apps();
-	if (a == NULL || a->msgr.quick[i][0] == '\0')
+	const char *t = qk_text(i);
+	if (apps() == NULL || t[0] == '\0')
 		return;
 	uint64_t d = c_dst;
 	ui_pop();
-	compose_open(d, a->msgr.quick[i]);
+	compose_open(d, t);	// Write shows it with its destination: Send there is the confirmation
 }
 
 const ui_scr_def_t m17a_quick_screen = {

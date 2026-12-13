@@ -1,0 +1,445 @@
+diff --git a/config/features.mk b/config/features.mk
+index 6befad80..5bffc0be 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -657,6 +657,12 @@ endif
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_APPS)),-DCONFIG_M17LINK_APPS=1 -DM17L_APPS_NO_PERSIST=1 -Im17link_apps)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_SCOPE)),-DCONFIG_M17LINK_SCOPE=1 -DM17L_APPS_SCOPE=1)
+ FEATURE_DEFS += $(if $(filter yy,$(CONFIG_M17LINK_SCOPE)$(CONFIG_M17LINK_SCOPE_ON)),-DCONFIG_M17LINK_SCOPE_ON=1)
++# DM32-M17-Link (Session 3, overlay 0200): Hebrew on the radio's screen. Received and stored messages, quick replies
++# and contact text keep their Hebrew letters (two UTF-8 bytes, one cell each), drawn right to left by a bounded UAX #9
++# subset (core/ui/m17h_text.c) in the M17Link Hebrew bitmap face (core/ui/m17h_font.c, OFL-1.1). About 9 KB of flash,
++# no static RAM. Not in FEATURES: other images are unchanged
++CONFIG_M17LINK_HEBREW ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_HEBREW)),-DCONFIG_M17LINK_HEBREW=1)
+ 
+ ## Numeric build values (board config.mk sets the defaults; the command line overrides)
+ # Display safe area in pixels: edges hidden by the bezel or lens. CONFIG_DISPLAY_INSET sets all four
+diff --git a/core/config.h b/core/config.h
+index bbffb550..e6256b1c 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -356,6 +356,13 @@
+ #ifndef CONFIG_M17LINK_SCOPE_ON
+ #define CONFIG_M17LINK_SCOPE_ON		0
+ #endif
++// DM32-M17-Link (Session 3, overlay 0200): Hebrew in the display text (core/ui/m17h_text.h): two-byte Hebrew letters,
++// one cell each, a bounded UAX #9 subset that draws them right to left, and the M17Link Hebrew bitmap face
++#ifndef CONFIG_M17LINK_HEBREW
++#define CONFIG_M17LINK_HEBREW		0
++#endif
++// The text layer steps a character at a time (several bytes for one) when a build has Chinese or Hebrew
++#define GFX_MULTIBYTE			(CONFIG_LANG_ZH || CONFIG_M17LINK_HEBREW)
+ 
+ #ifndef CONFIG_AM_RX
+ #define CONFIG_AM_RX			CONFIG_FM
+diff --git a/core/ui/fmt.c b/core/ui/fmt.c
+index 81b78d8d..2cc1e052 100644
+--- a/core/ui/fmt.c
++++ b/core/ui/fmt.c
+@@ -5,6 +5,12 @@
+ #include "font.h"
+ #include "i18n.h"
+ #include "gfx.h"
++#if CONFIG_M17LINK_HEBREW
++#include "m17h_text.h"
++#define M17H_ONE_CELL(cp)	m17h_drawn(cp)	// a Hebrew letter is one cell, as a Latin one
++#else
++#define M17H_ONE_CELL(cp)	0
++#endif
+ 
+ void sb_init(sbuf_t *b, char *buf, size_t len)
+ {
+@@ -31,12 +37,12 @@ void sb_chr(sbuf_t *b, char c)
+ 
+ void sb_str(sbuf_t *b, const char *s)
+ {
+-#if CONFIG_LANG_ZH
+-	// A CJK catalog's text is UTF-8 (tools/i18n.py): when the buffer has no room for a whole character, drop it whole
+-	// rather than leave half of it for the text layer to draw as a box
++#if GFX_MULTIBYTE
++	// A CJK catalog's text is UTF-8 (tools/i18n.py), and Hebrew is two bytes a letter: when the buffer has no room for a
++	// whole character, drop it whole rather than leave half of it for the text layer to draw as a box
+ 	while (*s) {
+-		const uint8_t *p = (const uint8_t *)s;
+-		int seq = ((p[0] & 0xF0) == 0xE0 && (p[1] & 0xC0) == 0x80 && (p[2] & 0xC0) == 0x80) ? 3 : 1;
++		int seq;
++		gfx_utf8_next(s, &seq);
+ 		if ((size_t)(b->end - b->p) < (size_t)seq)
+ 			return;
+ 		while (seq--)
+@@ -240,9 +246,9 @@ size_t ui_text_cells(const char *s)
+ 	size_t cells = 0;
+ 	for (const char *p = s; *p; ) {
+ 		int seq;
+-#if CONFIG_LANG_ZH
++#if GFX_MULTIBYTE
+ 		uint32_t cp = gfx_utf8_next(p, &seq);
+-		cells += (cp > 0xFF) ? 2 : seq;
++		cells += (cp > 0xFF && !M17H_ONE_CELL(cp)) ? 2 : 1;
+ #else
+ 		seq = 1;
+ 		cells += 1;
+@@ -260,9 +266,9 @@ void sb_cut_text(sbuf_t *b, const char *s, size_t max_cells)
+ 	for (const char *p = s; *p; ) {
+ 		int seq;
+ 		size_t cw;
+-#if CONFIG_LANG_ZH
++#if GFX_MULTIBYTE
+ 		uint32_t cp = gfx_utf8_next(p, &seq);
+-		cw = (cp > 0xFF) ? 2 : seq;
++		cw = (cp > 0xFF && !M17H_ONE_CELL(cp)) ? 2 : 1;
+ #else
+ 		seq = 1;
+ 		cw = 1;
+diff --git a/core/ui/gfx.c b/core/ui/gfx.c
+index 3fecb44c..66477552 100644
+--- a/core/ui/gfx.c
++++ b/core/ui/gfx.c
+@@ -4,6 +4,10 @@
+ #include <string.h>
+ #include "gfx.h"
+ #include "cjk_font.h"
++#if CONFIG_M17LINK_HEBREW
++#include "m17h_text.h"
++#include "m17h_font.h"
++#endif
+ 
+ // Words for the alignment, but rounded up: gfx_init accepts a frame buffer of up to GFX_FB_BYTES, which need not be a
+ // multiple of 4 (a board that holds only its safe area sizes it from the insets: 111 B rows x 310 with
+@@ -565,7 +569,7 @@ size_t gfx_text_alt(const char *s, int level, char *out, size_t cap, bool *more)
+ 	return alt_expand(s, level, out, cap, more);
+ }
+ 
+-#if CONFIG_LANG_ZH
++#if GFX_MULTIBYTE
+ // A CJK catalog's text is UTF-8 (tools/i18n.py), so the text layer steps a character at a time. Only a three-byte
+ // sequence is UTF-8: a Chinese catalog has nothing below U+0800, so every other byte is one character the Latin font
+ // draws (ASCII, one of font.h's glyphs, or a Latin-1 letter: a channel name, a received message and the Spanish and
+@@ -574,6 +578,13 @@ size_t gfx_text_alt(const char *s, int level, char *out, size_t cap, bool *more)
+ uint32_t gfx_utf8_next(const char *s, int *len)
+ {
+ 	const uint8_t *b = (const uint8_t *)s;
++#if CONFIG_M17LINK_HEBREW
++	// The Hebrew letters (two bytes) and the sheqel sign (three) of the display encoding (m17h_text.h)
++	uint32_t h = m17h_disp_next(s, len);
++	if (*len > 1)
++		return h;
++#endif
++#if GFX_MULTIBYTE
+ 	if ((b[0] & 0xF0) == 0xE0 && (b[1] & 0xC0) == 0x80 && (b[2] & 0xC0) == 0x80) {
+ 		uint32_t cp = ((uint32_t)(b[0] & 0x0Fu) << 12) | ((uint32_t)(b[1] & 0x3Fu) << 6) | (uint32_t)(b[2] & 0x3Fu);
+ 		if (cp >= 0x800) {	// not an overlong form
+@@ -581,6 +592,7 @@ uint32_t gfx_utf8_next(const char *s, int *len)
+ 			return cp;
+ 		}
+ 	}
++#endif
+ 	*len = 1;			// ASCII, a glyph byte (0x80..0x88), or Latin-1 text
+ 	return b[0];
+ }
+@@ -588,9 +600,31 @@ uint32_t gfx_utf8_next(const char *s, int *len)
+ // How far a character moves the pen in a font: its Latin cell, or a CJK glyph's 16 (a missing one is a box as wide)
+ static int char_w(const font_t *f, uint32_t cp)
+ {
++#if CONFIG_M17LINK_HEBREW
++	if (m17h_drawn(cp))
++		return f->w;		// a Hebrew letter takes a Latin cell
++#endif
+ 	return cp > 0xFF ? CJK_FONT_W : f->w;
+ }
+ 
++#if CONFIG_M17LINK_HEBREW
++// The paragraph level for the next texts drawn: -1 each text's own (gfx_text_base)
++static int8_t text_base = -1;
++
++void gfx_text_base(int level)
++{
++	text_base = (int8_t)(level < 0 ? -1 : level > 0);
++}
++#endif
++
++// A glyph pixel's coverage 0..3: 2 bits a pixel (anti-aliased fonts, the Hebrew face) or 1
++static unsigned coverage(const uint8_t *g, int col, int depth)
++{
++	if (depth == 2)
++		return (g[col >> 2] >> (6 - 2 * (col & 3))) & 3u;
++	return (g[col >> 3] & (0x80u >> (col & 7))) ? 3u : 0;
++}
++
+ static int text_w(const font_t *f, const char *s)
+ {
+ 	int w = 0;
+@@ -616,7 +650,17 @@ static int text(const font_t *f, int x, int y, const char *s, color_t fg, bool o
+ 	const char *s0 = s;
+ 	int x0 = x;
+ #endif
+-#if CONFIG_LANG_ZH
++#if CONFIG_M17LINK_HEBREW
++	// Text with Hebrew is drawn in visual order (UAX #9 subset, m17h_text.c): the same bytes, reordered, so its width
++	// and every cell stay what the logical text measured. The reordered copy is static, as m17h_visual's work arrays:
++	// the UI task has no stack to spare, and only it draws text
++	static char vis[160];
++	if (m17h_disp_has_rtl(s)) {
++		m17h_visual(s, text_base, vis, sizeof vis);
++		s = vis;
++	}
++#endif
++#if GFX_MULTIBYTE
+ 	while (*s) {
+ 		int seq;
+ 		uint32_t cp = gfx_utf8_next(s, &seq);
+@@ -632,8 +676,19 @@ static int text(const font_t *f, int x, int y, const char *s, color_t fg, bool o
+ 		if (opaque)
+ 			gfx_fill(x, y, adv, f->h, bg);
+ 		const uint8_t *g;
+-		int top = 0, rows = 0;
++		int top = 0, rows = 0, gbpp = f->bpp, bytes = (f->w * f->bpp + 7) / 8;
++#if CONFIG_M17LINK_HEBREW
++		if (m17h_drawn(cp)) {
++			g = m17h_glyph(f, cp, &top, &rows);	// the Hebrew face, in this font's cell
++			gbpp = 2;
++			bytes = (f->w * 2 + 7) / 8;
++			if (g == NULL)
++				gfx_rect(x + 1, y + 1, adv - 2, f->h - 2, fg);	// no face for this cell size: a box
++		} else
++#endif
+ 		if (cp > 0xFF) {
++			gbpp = 1;
++			bytes = CJK_FONT_ROW_BYTES;
+ 			g = cjk_font_glyph(cp);
+ 			top = f->h - CJK_FONT_H;	// the bottom of the cell: on the Latin baseline
+ 			rows = CJK_FONT_H;
+@@ -651,18 +706,14 @@ static int text(const font_t *f, int x, int y, const char *s, color_t fg, bool o
+ 				fallback_glyph(f, x, y, (uint8_t)cp, fg);
+ 		}
+ 		if (g != NULL) {
+-			int bytes = cp > 0xFF ? CJK_FONT_ROW_BYTES : (f->w * f->bpp + 7) / 8;
+ 			for (int r = 0; r < rows; r++, g += bytes) {
+ 				int yy = py + top + r;
+ 				if (yy < clip_y0 || yy >= clip_y1)
+ 					continue;
+ 				for (int col = 0; col < adv; col++) {
+-#if CONFIG_FONT_AA
+-					unsigned a = (cp <= 0xFF && f->bpp == 2) ?
+-						     (g[col >> 2] >> (6 - 2 * (col & 3))) & 3u :
+-						     (g[col >> 3] & (0x80u >> (col & 7))) ? 3u : 0;
+-#else
+-					unsigned a = (g[col >> 3] & (0x80u >> (col & 7))) ? 3u : 0;
++					unsigned a = coverage(g, col, gbpp);
++#if !CONFIG_FONT_AA
++					a = a >= 2 ? 3u : 0;	// no blending: the face's half-covered pixels are ink or not
+ #endif
+ 					int xx = px + col;
+ 					if (a == 0 || xx < clip_x0 || xx >= clip_x1)
+@@ -742,7 +793,7 @@ int gfx_text_bg(const font_t *f, int x, int y, const char *s, color_t fg, color_
+ 
+ int gfx_text_width(const font_t *f, const char *s)
+ {
+-#if CONFIG_LANG_ZH
++#if GFX_MULTIBYTE
+ 	char first[ALT_TEXT_MAX];
+ 	if (strchr(s, TEXT_ALT_OPEN[0])) {
+ 		bool more;
+@@ -783,7 +834,7 @@ static void fit_latin(const font_t *f, const char *s, int max_w, char *out, size
+ 	out[fit] = 0;
+ }
+ 
+-#if CONFIG_LANG_ZH
++#if GFX_MULTIBYTE
+ // True when the text holds a character only the CJK face can draw
+ static bool has_wide(const char *s)
+ {
+@@ -891,7 +942,7 @@ void gfx_text_fit(const font_t *f, const char *src, int max_w, char *out, size_t
+ 			alt_expand(src, level, alt, sizeof alt, &next);
+ 			more = next;
+ 			// It has to fit the space and the buffer: out_len - 1 bytes, whatever their width
+-#if CONFIG_LANG_ZH
++#if GFX_MULTIBYTE
+ 			if (text_w(f, alt) <= max_w && strlen(alt) <= out_len - 1)
+ #else
+ 			if ((int)strlen(alt) * f->w <= max_w && strlen(alt) <= out_len - 1)
+@@ -900,7 +951,7 @@ void gfx_text_fit(const font_t *f, const char *src, int max_w, char *out, size_t
+ 		}
+ 		s = alt;
+ 	}
+-#if CONFIG_LANG_ZH
++#if GFX_MULTIBYTE
+ 	// A line with Chinese is cut at the end; a line of Latin keeps the middle cut every other language has
+ 	if (has_wide(s))
+ 		fit_cjk(f, s, max_w, out, out_len);
+diff --git a/core/ui/gfx.h b/core/ui/gfx.h
+index 5fda768b..12673000 100644
+--- a/core/ui/gfx.h
++++ b/core/ui/gfx.h
+@@ -98,7 +98,7 @@ int gfx_text_width(const font_t *f, const char *s);
+ size_t gfx_text_alt(const char *s, int level, char *out, size_t cap, bool *more);
+ // Copy s into out, shortened from the middle with an ellipsis so it is at most max_w pixels wide
+ void gfx_text_fit(const font_t *f, const char *s, int max_w, char *out, size_t out_len);
+-#if CONFIG_LANG_ZH
++#if GFX_MULTIBYTE
+ // A CJK catalog's text is UTF-8 (tools/i18n.py): the code point at s and its length in bytes. Only a three-byte
+ // sequence is UTF-8; any other byte is a character of its own (ASCII, one of font.h's glyphs, or a Latin-1 letter a
+ // name, a message or another catalog carries), so Latin text keeps working in a build with the CJK face. gfx.c decodes
+@@ -107,6 +107,12 @@ uint32_t gfx_utf8_next(const char *s, int *len);
+ // The end cut (keep the start): by whole characters when the text has a wide character, at a word for Latin text
+ void gfx_text_fit_end(const font_t *f, const char *s, int max_w, char *out, size_t out_len);
+ #endif
++#if CONFIG_M17LINK_HEBREW
++// Hebrew (core/ui/m17h_text.h): text holding a Hebrew letter is drawn in visual order, its paragraph level from its first
++// strong character, unless a wrapped paragraph's caller sets it here for each of its lines (0 left to right, 1 right to
++// left, -1 back to each text's own). Measuring and cutting work on the logical text, as stored
++void gfx_text_base(int level);
++#endif
+ #ifdef GFX_FIT_TRACE
+ // Host builds only: called whenever gfx_text_fit had to shorten a text (the simulator lists them per screen)
+ void gfx_fit_trace(const char *src, const char *out);
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index 4b22ad91..e6ef108f 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -642,6 +642,22 @@ void ui_draw_title(const font_t *f, int x, int y, int max_w, const char *prefix,
+ static const char *wrap_line(const font_t *f, const char *t, int max_w, char *line, size_t cap);
+ static int wrap_lines(const font_t *f, const char *t, int max_w, int max, char lines[][64], bool preview);
+ static void fit_end(const font_t *f, const char *s, int max_w, char *out, size_t len);
++#if CONFIG_M17LINK_HEBREW
++#include "m17h_text.h"
++#define M17H_IN_WORD(cp)	m17h_drawn(cp)	// Hebrew letters break at spaces, as Latin ones
++// The level of the paragraph that starts at t (up to its line break)
++static int para_level(const char *t)
++{
++	char p[64];
++	size_t n = strcspn(t, "\n");
++	n = m17h_disp_cut(t, n < sizeof p - 1 ? n : sizeof p - 1);
++	memcpy(p, t, n);
++	p[n] = 0;
++	return m17h_disp_level(p);
++}
++#else
++#define M17H_IN_WORD(cp)	0
++#endif
+ 
+ // An overlay's top edge (banner, two-line toast) moved up to a gap between lines of what is under it, so it never
+ // cuts a line of text in half: the first row at or above y whose row above is all one color (background, or the
+@@ -3363,7 +3379,7 @@ static int list_bottom(const ui_state_t *s)
+ // word longer than the line, never shortening), returns where the next line starts
+ static const char *wrap_line(const font_t *f, const char *t, int max_w, char *line, size_t cap)
+ {
+-#if CONFIG_LANG_ZH
++#if GFX_MULTIBYTE
+ 	// A character at a time: a CJK character may end a line as well as a space, and the width is measured on whole
+ 	// characters, so a line never holds half of one
+ 	int n = 0, cut = 0;
+@@ -3380,8 +3396,8 @@ static const char *wrap_line(const font_t *f, const char *t, int max_w, char *li
+ 			line[n] = 0;
+ 			break;
+ 		}
+-		if (t[n - seq] == ' ' || cp > 0xFF)
+-			cut = n;
++		if (t[n - seq] == ' ' || (cp > 0xFF && !M17H_IN_WORD(cp)))
++			cut = n;		// after a space, or after a CJK character; a Hebrew word breaks at spaces only
+ 	}
+ 	bool fits_all = t[n] == 0 || t[n] == '\n';
+ 	if (!fits_all && cut > 0)
+@@ -3430,13 +3446,29 @@ static const char *wrap_line(const font_t *f, const char *t, int max_w, char *li
+ static int wrap_text(const font_t *f, const char *t, int y, int y_end, bool draw, color_t c)
+ {
+ 	char line[64];
++#if CONFIG_M17LINK_HEBREW
++	int level = 0;
++	const char *start = t;
++#endif
+ 	while (*t && y + f->h <= y_end) {
++#if CONFIG_M17LINK_HEBREW
++		// A paragraph's level comes from its first strong character: a line wrapped from it keeps it (m17h_text.h)
++		if (t == start || t[-1] == '\n')
++			level = para_level(t);
++#endif
+ 		const char *next = wrap_line(f, t, gfx_width(), line, sizeof line);
+ 		if (*next && y + 2 * f->h > y_end)
+ 			fit_end(f, t, gfx_width(), line, sizeof line);	// the last line that fits: never drop text silently
+ 		t = next;
+-		if (draw)
++		if (draw) {
++#if CONFIG_M17LINK_HEBREW
++			gfx_text_base(level);
++			gfx_text(f, level ? gfx_width() - gfx_text_width(f, line) : 0, y, line, c);	// right to left: on the right
++			gfx_text_base(-1);
++#else
+ 			gfx_text(f, 0, y, line, c);
++#endif
++		}
+ 		y += f->h;
+ 	}
+ 	return y;
+@@ -3475,10 +3507,17 @@ int ui_draw_text_page(const radio_view_t *v, const ui_state_t *s, const char *ti
+ 	if (*first > max_first)
+ 		*first = (uint16_t)max_first;
+ 	const char *t = text;
++#if CONFIG_M17LINK_HEBREW
++	int level = 0;
++#endif
+ 	for (int i = 0; *t; i++) {
+ 		// a label only where a line of the text starts, never on a wrapped value's next line
+ 		bool starts = t == text || t[-1] == '\n';
+ 		size_t lab = starts && labels ? label_len(t) : 0;
++#if CONFIG_M17LINK_HEBREW
++		if (starts)
++			level = para_level(t);
++#endif
+ 		t = wrap_line(f, t, w, line, sizeof line);
+ 		int r = i - *first;
+ 		if (r < 0)
+@@ -3498,7 +3537,13 @@ int ui_draw_text_page(const radio_view_t *v, const ui_state_t *s, const char *ti
+ 		} else if (lab > 0 && lab == len) {
+ 			gfx_text(f, 0, y + r * f->h, line, dim);
+ 		} else {
++#if CONFIG_M17LINK_HEBREW
++			gfx_text_base(level);
++			gfx_text(f, level ? w - gfx_text_width(f, line) : 0, y + r * f->h, line, ui_col.fg);
++			gfx_text_base(-1);
++#else
+ 			gfx_text(f, 0, y + r * f->h, line, ui_col.fg);
++#endif
+ 		}
+ 	}
+ 	if (*first > 0)
+@@ -3514,7 +3559,7 @@ int ui_draw_text_page(const radio_view_t *v, const ui_state_t *s, const char *ti
+ // message), where the start is what matters
+ static void fit_end(const font_t *f, const char *s, int max_w, char *out, size_t len)
+ {
+-#if CONFIG_LANG_ZH
++#if GFX_MULTIBYTE
+ 	// Chinese has no spaces to break at, and a character is not one byte: a line with a wide character is cut by whole
+ 	// characters at the end; Latin text keeps the word cut below
+ 	gfx_text_fit_end(f, s, max_w, out, len);
+@@ -3544,7 +3589,7 @@ static void fit_end(const font_t *f, const char *s, int max_w, char *out, size_t
+ #ifdef GFX_FIT_TRACE
+ 	gfx_fit_trace(s, out);
+ #endif
+-#endif	// CONFIG_LANG_ZH
++#endif	// GFX_MULTIBYTE
+ }
+ 
+ // A row's label (left) and value (right, may hold text alternates). The label says what the row is, so it is kept
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 04080e0d..8659e71e 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1183,6 +1183,16 @@ uiSimApps: uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(wildcard $(ROOT)/m17link_ap
+ 		-DM17L_APPS_SCOPE=1 -DM17L_APPS_NO_PERSIST=1 -I$(ROOT)/m17link_apps -Isim -o $@ uiSim.c $(UIAPP) \
+ 		$(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(CJK) -lz
+ 
++# DM32-M17-Link Session 3 (overlay 0200): uiSimApps with the radio UI work on top: Hebrew text (CONFIG_M17LINK_HEBREW,
++# core/ui/m17h_*.c). uiSimApps stays the "before" build for screenshots
++M17H_SRC := $(CORE)/ui/m17h_text.c $(CORE)/ui/m17h_font.c
++uiSimM17L: uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(M17H_SRC) $(CORE)/ui/m17h_font_data.inc \
++		$(wildcard $(ROOT)/m17link_apps/*.h) sim/m17l_apps_sim.c
++	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 -DCONFIG_M17LINK_KISS=1 \
++		-DCONFIG_M17LINK_TX_GUARD=1 -DCONFIG_M17LINK_C2_1600=1 -DCONFIG_M17LINK_APPS=1 -DCONFIG_M17LINK_SCOPE=1 \
++		-DM17L_APPS_SCOPE=1 -DM17L_APPS_NO_PERSIST=1 -DCONFIG_M17LINK_HEBREW=1 -I$(ROOT)/m17link_apps -Isim -o $@ uiSim.c \
++		$(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
++
+ # The beep reel (tools/beep_reel.py). BEEP_DIR picks the beep.c and beep.h to build with, so CI can build the base
+ # commit's beeps for a before and after comparison. We copy that beep.h into out/beep/radio/ and put out/beep first on
+ # the include path, so beep.c and beepReel.c both use it instead of core/radio/beep.h, and beep_names.awk makes the
