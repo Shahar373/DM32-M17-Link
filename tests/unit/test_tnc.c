@@ -134,7 +134,7 @@ static void test_status_ext(uint64_t me)
     a = status(&X, &n);
     CHECK(n == M17_TNC_STATUS_V1_LEN + M17_TNC_STATUS_EXT_LEN);
     e = a + M17_TNC_STATUS_V1_LEN;
-    CHECK(e[0] == 2 && e[1] == 0 && be32(e + 2) == 7 && be32(e + 6) == 0 && e[10] == 5 && e[11] == 0);
+    CHECK(e[0] == M17_TNC_STATUS_EXT_VERSION && e[1] == 0 && be32(e + 2) == 7 && be32(e + 6) == 0 && e[10] == 5 && e[11] == 0);
     CHECK(e[12] == M17_TNC_RESULT_NONE && e[13] == 0 && e[14] == 0 && e[15] == 8 && e[16] == RS.valid);
 
     /* not armed: refused, and the reason says so */
@@ -338,6 +338,139 @@ static void test_reliability(uint64_t me)
     CHECK(e[11] == M17_TNC_REFUSE_NOT_ARMED);
 }
 
+
+/* S2-B (Phase 9): result ownership. v3 status bytes 17..23 carry one result per stream transaction (stream_id) and
+ * one per packet transaction (packet_id). A packet, a queue-full frame or a second LSF refused while a stream is on
+ * air must never become that stream's result */
+#define V3_SID 17
+#define V3_SRES 18
+#define V3_SREF 19
+#define V3_SDROP 20
+#define V3_PID 21
+#define V3_PRES 22
+#define V3_PREF 23
+static void test_result_ownership(uint64_t me)
+{
+    m17_tnc_hal_t hal = HAL;
+    hal.tx_stream_begin = rel_begin;
+    hal.radio_status = radio_status;
+    m17_tnc_config_t cfg = {me, 5, ALLCAPS | M17L_CAP_STATUS_EXT, 10, "fw", "prof"};
+    static m17_tnc_t X;
+    size_t n;
+    const uint8_t *e;
+    uint8_t lsf[30], fb[26];
+    m17kiss_stream_frame_t f;
+
+    memset(&R, 0, sizeof R);
+    memset(&RS, 0, sizeof RS);
+    refuse_begin = 0;
+    RS.valid = M17_TNC_RS_ZERO_FILL | M17_TNC_RS_BUSY | M17_TNC_RS_QUEUE | M17_TNC_RS_INHIBIT | M17_TNC_RS_DENY;
+    RS.capacity = 8;
+    m17_tnc_init(&X, &hal, &cfg);
+    make_lsf(lsf, me, true, 0);
+
+    /* the layout: 24 extension bytes, version 3, v2 bytes in their places; nothing yet */
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(n == M17_TNC_STATUS_V1_LEN + 24 && e[0] == 3);
+    CHECK(e[V3_SID] == 0 && e[V3_SRES] == M17_TNC_RESULT_NONE && e[V3_PID] == 0 && e[V3_PRES] == M17_TNC_RESULT_NONE);
+
+    /* a refused stream (not armed) is a stream transaction with its own id and result */
+    send(&X, 2, 0, lsf, 30);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[V3_SID] == 1 && e[V3_SRES] == M17_TNC_RESULT_REFUSED && e[V3_SREF] == M17_TNC_REFUSE_NOT_ARMED);
+    CHECK(e[V3_PID] == 0);
+    arm(&X);
+
+    /* a stream in progress reads NONE (open), then NONE while draining, then its own result */
+    send(&X, 2, 0, lsf, 30);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[V3_SID] == 2 && e[V3_SRES] == M17_TNC_RESULT_NONE && X.state == M17_TNC_STREAM);
+
+    /* queue full during the stream: counted against it, never a result (v2's result_seq still moves, as before) */
+    memset(&f, 0, sizeof f);
+    uint8_t seq0 = X.result_seq;
+    R.modem_full = true;
+    for (int i = 0; i < 2; i++) { f.fn = (uint16_t)i; R.now += 40; m17kiss_stream_frame_pack(&f, fb); send(&X, 2, 0, fb, 26); }
+    R.modem_full = false;
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[V3_SID] == 2 && e[V3_SRES] == M17_TNC_RESULT_NONE && e[V3_SDROP] == 2);
+    CHECK(e[13] == (uint8_t)(seq0 + 2) && e[11] == M17_TNC_REFUSE_QUEUE_FULL);
+    f.fn = 2; f.eos = true; R.now += 40; m17kiss_stream_frame_pack(&f, fb); send(&X, 2, 0, fb, 26);
+    CHECK(X.draining);
+
+    /* while it drains: a packet is its own transaction, and a second LSF is refused without taking the stream's id */
+    send(&X, 0, 0, (const uint8_t *)"hi", 2);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[V3_PID] == 1 && e[V3_PRES] == M17_TNC_RESULT_PACKET_QUEUED);
+    CHECK(e[V3_SID] == 2 && e[V3_SRES] == M17_TNC_RESULT_NONE);
+    CHECK(e[12] == M17_TNC_RESULT_PACKET_QUEUED);      /* v2: the shared field shows the packet (the S2-B hazard) */
+    send(&X, 2, 0, lsf, 30);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[V3_SID] == 2 && e[V3_SRES] == M17_TNC_RESULT_NONE && e[11] == M17_TNC_REFUSE_STILL_ON_AIR);
+
+    /* the drain ends: the stream's own result; then a packet refusal (inhibit) does not overwrite it */
+    RS.busy = false; RS.ended_well = true;
+    m17_tnc_poll(&X);
+    RS.inhibit = true;
+    send(&X, 0, 0, (const uint8_t *)"hi", 2);
+    RS.inhibit = false;
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[V3_SID] == 2 && e[V3_SRES] == M17_TNC_RESULT_SENT && e[V3_SDROP] == 2);
+    CHECK(e[V3_PID] == 2 && e[V3_PRES] == M17_TNC_RESULT_REFUSED && e[V3_PREF] == M17_TNC_REFUSE_INHIBIT);
+    CHECK(e[12] == M17_TNC_RESULT_REFUSED);            /* v2 would read the packet's refusal */
+
+    /* an encrypted full packet: a packet refusal */
+    {
+        uint8_t plsf[30], body[64];
+        uint8_t td[] = {0x05, 'h', 'i', 0};
+        make_lsf(plsf, me, false, 0x08);
+        memcpy(body, plsf, 30); memcpy(body + 30, td, 4);
+        uint16_t c = m17kiss_crc16(td, 4); body[34] = (uint8_t)(c >> 8); body[35] = (uint8_t)c;
+        send(&X, 1, 0, body, 36);
+        e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+        CHECK(e[V3_PID] == 3 && e[V3_PRES] == M17_TNC_RESULT_REFUSED && e[V3_PREF] == M17_TNC_REFUSE_ENCRYPTED);
+        CHECK(e[V3_SRES] == M17_TNC_RESULT_SENT);
+    }
+
+    /* the next stream gets a new id and a clean drop count; aborted mid-stream -> ABORTED for that id only */
+    send(&X, 2, 0, lsf, 30);
+    ctl(&X, M17L_OP_ABORT, NULL, 0);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[V3_SID] == 3 && e[V3_SRES] == M17_TNC_RESULT_ABORTED && e[V3_SDROP] == 0);
+    RS.busy = false;
+
+    /* the radio refusing begin is that stream's refusal */
+    refuse_begin = 1;
+    send(&X, 2, 0, lsf, 30);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[V3_SID] == 4 && e[V3_SRES] == M17_TNC_RESULT_REFUSED && e[V3_SREF] == M17_TNC_REFUSE_RADIO);
+
+    /* stream_id wraps (u8), and a stream ended by the radio before its EOS frame reports RADIO_ENDED */
+    X.stream_id = 255;
+    send(&X, 2, 0, lsf, 30);
+    CHECK(X.state == M17_TNC_STREAM);
+    RS.busy = false;
+    m17_tnc_poll(&X);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[V3_SID] == 0 && e[V3_SRES] == M17_TNC_RESULT_RADIO_ENDED);
+
+    /* drops saturate at 255 */
+    send(&X, 2, 0, lsf, 30);
+    R.modem_full = true;
+    memset(&f, 0, sizeof f);
+    for (int i = 0; i < 300; i++) { f.fn = (uint16_t)(i & 0x7FFF); R.now += 1; m17kiss_stream_frame_pack(&f, fb); send(&X, 2, 0, fb, 26); }
+    R.modem_full = false;
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[V3_SDROP] == 255 && e[V3_SRES] == M17_TNC_RESULT_NONE);
+    ctl(&X, M17L_OP_ABORT, NULL, 0);
+    RS.busy = false;
+
+    /* a fresh TNC (radio restart): ids back to 0, no stale results */
+    m17_tnc_init(&X, &hal, &cfg);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[V3_SID] == 0 && e[V3_SRES] == 0 && e[V3_PID] == 0 && e[V3_PRES] == 0 && e[V3_SDROP] == 0);
+}
+
 /* DATA ONLY (Phase 8): the largest datagram, 3836 bytes, is one type 1 (data) stream of 240 frames, 9.6 s. It must
  * reach the radio whole under the 10 s limit, as data, with its EOS frame, and not be stopped for air time. */
 static void test_data_only_max(uint64_t me)
@@ -512,6 +645,7 @@ int main(void)
 
     /* 15. reliability: drain cancel, abort and restart, refusals, queue saturation, counter wrap */
     test_reliability(me);
+    test_result_ownership(me);
 
     printf("tnc: %d checks, %d failures; sizeof(m17_tnc_t)=%zu bytes\n", checks, fails, sizeof(m17_tnc_t));
     return fails ? 1 : 0;

@@ -67,6 +67,12 @@ def decode_status_ext(b: bytes) -> dict:
         if valid & 0x20:
             d["channel_busy"] = bool(flags & 4)
             d["rx_active"] = bool(flags & 8)
+    if ext[0] >= 3 and len(ext) >= 24:          # v3 (Phase 9, S2-B): per-transaction results
+        d.update({"stream_id": ext[17], "stream_result": ext[18], "stream_result_text": _name(RESULTS, ext[18]),
+                  "stream_refusal": ext[19], "stream_refusal_text": _name(REFUSALS, ext[19]),
+                  "stream_drops": ext[20], "packet_id": ext[21], "packet_result": ext[22],
+                  "packet_result_text": _name(RESULTS, ext[22]), "packet_refusal": ext[23],
+                  "packet_refusal_text": _name(REFUSALS, ext[23])})
     return d
 
 

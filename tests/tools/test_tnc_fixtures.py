@@ -50,7 +50,7 @@ def test_info_extension():
 
 def test_status_sequence():
     idle = ext("status_idle")
-    assert idle["status_ext_version"] == 2 and idle["last_result"] == 0 and idle["result_seq"] == 0
+    assert idle["status_ext_version"] == 3 and idle["last_result"] == 0 and idle["result_seq"] == 0
     assert idle["zero_fill"] == 0 and idle["capacity"] == 8 and idle["channel_can"] == 5
     assert ext("status_refused_not_armed")["last_refusal"] == 1
     inh = ext("status_inhibit")
@@ -75,3 +75,10 @@ def test_rx_only_reports_unknown_not_zero():
     r = ext("status_rx_only")
     assert r["zero_fill"] is None and r["queued"] is None and r["capacity"] is None and r["tx_inhibit"]
     assert r["valid_text"] == "inhibit,refusal"
+
+
+def test_status_v3_per_transaction_fields():
+    """Phase 9 (S2-B): the read-only decoder shows each transaction's own result."""
+    sent = ext("status_sent")
+    assert sent["stream_result"] == 1 and sent["stream_result_text"] and sent["stream_drops"] == 0
+    assert ext("status_idle")["stream_id"] == 0 and ext("status_idle")["packet_id"] == 0

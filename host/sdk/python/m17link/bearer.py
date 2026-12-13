@@ -614,7 +614,9 @@ class M17StreamBearer(_KissBearer):
         return any(st.get(k) is not None and base.get(k) is not None and st[k] < base[k] for k in keys)
 
     @staticmethod
-    def _refusal_text(st: dict | None) -> str:
+    def _refusal_text(st: dict | None, v3: bool = False) -> str:
+        if v3 and st and st.get("stream_refusal_code"):
+            return f"the radio refused the stream: {st['stream_refusal']}"
         if st and st.get("last_refusal_code"):
             return f"the radio refused the stream: {st['last_refusal']}"
         return ("the radio refused the stream (not armed, TX inhibit, busy channel, callsign mismatch or not an M17 "
@@ -670,7 +672,8 @@ class M17StreamBearer(_KissBearer):
             base = self._wait_radio_idle(t, base)
             if t._cancel.is_set():
                 return
-            t.info["telemetry"] = ("firmware v2 (result_seq)" if "result_seq" in base else
+            t.info["telemetry"] = ("firmware v3 (stream_id)" if "stream_id" in base else
+                                   "firmware v2 (result_seq)" if "result_seq" in base else
                                    "extended" if "on_air" in base else "basic")
         elif self.completion:
             t.info["telemetry"] = "none"
@@ -679,6 +682,13 @@ class M17StreamBearer(_KissBearer):
         def probe():                              # early refusal check, off the pacing thread
             st = self._status()
             if st is not None and base is not None:
+                own = self._v3_own(st, base)
+                if own is not None:                   # v3: only this stream's own transaction counts
+                    if own == "mine" and st.get("stream_result_code") == K.RESULT_REFUSED:
+                        refused["why"] = self._refusal_text(st, v3=True)
+                    elif own == "mine":
+                        t.milestones.setdefault("radio_accepted", self._clock())
+                    return
                 d = self._delta(st, base)
                 if d.get("tx_refused", 0) > 0:
                     refused["why"] = self._refusal_text(st)
@@ -742,7 +752,21 @@ class M17StreamBearer(_KissBearer):
                 raise BearerError("the radio restarted during the transfer (its counters went back): outcome unknown")
             d = self._delta(st, base)
             t.info["radio_delta"] = d
-            if d.get("tx_refused", 0) > 0:
+            own = self._v3_own(st, base)
+            if own is not None:
+                # v3 (S2-B): another host's packet refusal or queue-full event is not this stream's; its own frames
+                # refused for a full queue are stream_drops
+                if own == "foreign":
+                    t.completion = "unknown"
+                    raise BearerError("another stream transaction reached the radio during this one: its result "
+                                      "cannot be attributed (stream_id moved by more than one)")
+                if own == "mine" and st.get("stream_result_code") == K.RESULT_REFUSED:
+                    raise BearerError(self._refusal_text(st, v3=True))
+                if own == "mine" and st.get("stream_drops"):
+                    d["dropped_host_frames"] = st["stream_drops"]
+                else:
+                    d.pop("dropped_host_frames", None)
+            elif d.get("tx_refused", 0) > 0:
                 raise BearerError(self._refusal_text(st))
             bad = {k: v for k, v in d.items() if k in ("underruns", "dropped_host_frames", "protocol_violations",
                                                          "zero_fill") and v > 0}
@@ -757,7 +781,10 @@ class M17StreamBearer(_KissBearer):
                     t.milestones["radio_eos"] = now
                     if d.get("tx_bursts", 0) <= 0:
                         raise BearerError("the radio did not report a transmission")
-                if "result_seq" in st and "result_seq" in base:
+                if "stream_id" in st and "stream_id" in base:
+                    if self._v3_result(t, st, base, now, air_end):
+                        return
+                elif "result_seq" in st and "result_seq" in base:
                     if self._v2_result(t, st, base, now, air_end):
                         return
                 elif "on_air" in st:
@@ -778,6 +805,42 @@ class M17StreamBearer(_KissBearer):
                 raise BearerError(f"the radio was still transmitting {self.margin:.1f} s after the expected end")
             wait = 0.05 if "on_air" in st or not eos_seen else max(0.0, min(0.05, air_end - now))
             self._sleep(wait)
+
+    @staticmethod
+    def _v3_own(st: dict, base: dict) -> str | None:
+        """Status v3: whose stream transaction the radio reports. None: no v3 fields; "pending": the radio has not
+        taken this stream's LSF yet; "mine": stream_id moved by exactly one since `base`; "foreign": by more."""
+        if "stream_id" not in st or "stream_id" not in base:
+            return None
+        moved = K.seq_advanced(base["stream_id"], st["stream_id"])
+        return "pending" if moved == 0 else "mine" if moved == 1 else "foreign"
+
+    def _v3_result(self, t: Transfer, st: dict, base: dict, now: float, air_end: float) -> bool:
+        """Firmware status v3 (S2-B): the result of this stream's own transaction. stream_result stays NONE while the
+        stream is open or draining; packets and queue-full events have no effect on it. True when settled."""
+        if self._v3_own(st, base) != "mine" or st.get("stream_result_code", 0) == K.RESULT_NONE:
+            return False
+        code = st["stream_result_code"]
+        t.info["radio_result"] = st.get("stream_result")
+        t.info["stream_id"] = st.get("stream_id")
+        if st.get("stream_drops"):
+            raise BearerError(f"the radio's queue refused {st['stream_drops']} frame(s) of this stream: the datagram "
+                              "is damaged")
+        if code == K.RESULT_SENT:
+            t.milestones["radio_finished"] = now
+            t.completion = "confirmed"
+            return True
+        if code == K.RESULT_HANDED_OFF:
+            if now < air_end:
+                return False
+            t.milestones["radio_finished"] = now
+            t.completion = "estimated (the radio reports no end)"
+            return True
+        if code == K.RESULT_SENT_ZERO_FILL:
+            raise BearerError("the radio aired the stream with zero-filled frames: the datagram is damaged")
+        if code == K.RESULT_REFUSED:
+            raise BearerError(self._refusal_text(st, v3=True))
+        raise BearerError(f"the radio reported: {st.get('stream_result')}")
 
     def _v2_result(self, t: Transfer, st: dict, base: dict, now: float, air_end: float) -> bool:
         """Firmware status v2 (KISS_INTERFACE.md 2.1): the stream is over when on_air is 0 AND result_seq moved since

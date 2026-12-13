@@ -249,6 +249,30 @@ int main(void)
     frames(&T, 0, 3, true);
     status(&T, "v2_no_radio", "handed_off");
 
+    /* S2-B (Phase 9): result ownership with status v3. A stream drains while a packet is queued and another
+     * packet is refused; a queue-full frame during the stream; the stream's own result stays its own */
+    boot(true, true, me);
+    arm(&T);
+    status(&T, "v3_owner", "idle");
+    make_lsf(lsf, me, 5, 0);
+    send(&T, 2, 0, lsf, 30);
+    frames(&T, 0, 2, false);
+    R.modem_full = true;
+    frames(&T, 2, 1, false);
+    R.modem_full = false;
+    status(&T, "v3_owner", "stream_queue_full");
+    frames(&T, 3, 2, true);
+    status(&T, "v3_owner", "draining");
+    send(&T, 0, 0, (const uint8_t *)"hi", 2);                 /* a packet while the stream drains */
+    status(&T, "v3_owner", "packet_during_drain");
+    radio_drained(true);
+    R.now += 20; m17_tnc_poll(&T);
+    status(&T, "v3_owner", "stream_sent");
+    RS.inhibit = true;                                        /* a packet refused after the stream's result */
+    send(&T, 0, 0, (const uint8_t *)"hi", 2);
+    RS.inhibit = false;
+    status(&T, "v3_owner", "packet_refused_after");
+
     /* restart: a fresh TNC, counters from zero */
     boot(true, true, me);
     status(&T, "v2", "after_restart");

@@ -70,8 +70,11 @@ enum {
     M17_TNC_RESULT_HANDED_OFF,                         /* stream handed over; this radio reports no end */
 };
 #define M17_TNC_STATUS_V1_LEN 27
-#define M17_TNC_STATUS_EXT_VERSION 2   /* v1: 12 bytes (Session 1's proposal); v2 appends 5 */
-#define M17_TNC_STATUS_EXT_LEN 17
+/* v1: 12 bytes (Session 1's proposal); v2 appends 5; v3 (Phase 9, S2-B) appends 7 more: per-transaction results.
+ * Bytes 0..16 keep their v2 meaning byte for byte, so a v2 host reads a v3 answer unchanged */
+#define M17_TNC_STATUS_EXT_VERSION 3
+#define M17_TNC_STATUS_EXT_LEN 24
+#define M17_TNC_STATUS_EXT_V2_LEN 17
 /* extension flag bits (byte 1) */
 #define M17_TNC_ST_ON_AIR       0x01u
 #define M17_TNC_ST_TX_INHIBIT   0x02u
@@ -128,6 +131,12 @@ typedef struct {
     bool full_duplex;
     /* status extension: the latest TX's outcome, and a stream the radio is still airing after its EOS frame */
     uint8_t last_refusal, last_result, result_seq;
+    /* v3 (S2-B): result ownership per transaction. stream_id moves once per stream LSF the TNC handles (accepted or
+     * refused); stream_result is that stream's outcome, M17_TNC_RESULT_NONE while it is open or draining; stream_drops
+     * counts its frames the radio's queue refused (saturates at 255). Packets keep their own id and result, so a
+     * packet can never overwrite a stream's result, and a queue-full event is never a result */
+    uint8_t stream_id, stream_result, stream_refusal, stream_drops;
+    uint8_t packet_id, packet_result, packet_refusal;
     bool draining;
     uint32_t drain_zero_fill;
 } m17_tnc_t;

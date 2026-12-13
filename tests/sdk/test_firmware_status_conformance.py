@@ -68,9 +68,10 @@ EXPECT = {   # what: (on_air, last_result_code, last_refusal_code, result_seq)
 @pytest.mark.parametrize("what", list(EXPECT))
 def test_v2_status_fields_decode_as_the_firmware_wrote_them(what):
     d = st("v2", what)
-    assert len(V[("v2", what)]) == K.STATUS_V1_LEN + K.STATUS_EXT_V2_LEN
+    # the integrated firmware answers v3 (24 bytes); bytes 0..16 keep their v2 meaning, checked here
+    assert len(V[("v2", what)]) == K.STATUS_V1_LEN + K.STATUS_EXT_V3_LEN
     assert (d["on_air"], d["last_result_code"], d["last_refusal_code"], d["result_seq"]) == EXPECT[what]
-    assert d["status_ext"] == 2 and d["valid"] == 0x1F and d["capacity"] == 8 and d["channel_can"] == 5
+    assert d["status_ext"] == 3 and d["valid"] == 0x1F and d["capacity"] == 8 and d["channel_can"] == 5
     assert d["channel_busy"] is None and d["rx_active"] is None          # valid bit 0x20 is never set
     assert d["last_result"] == K.TX_RESULTS[d["last_result_code"]]
 
@@ -95,20 +96,26 @@ def test_sequence_wraparound():
         == 300 & 0xFF
 
 
+def v3_fields(d):
+    return {k: d[k + "_code"] if k + "_code" in d else d[k] for k in
+            ("stream_id", "stream_result", "stream_refusal", "stream_drops", "packet_id", "packet_result",
+             "packet_refusal")}
+
+
 def test_the_sdk_packer_writes_the_firmware_bytes():
     for what in ("idle", "draining", "sent", "queue_full", "after_300_refusals"):
         raw = V[("v2", what)]
         d = K.parse_status(raw)
         ext = K.pack_status_ext(d["on_air"], d["tx_inhibit"], False, False, d["zero_fill"], d["tx_completed"],
-                                d["channel_can"], d["last_refusal_code"], version=2,
+                                d["channel_can"], d["last_refusal_code"], version=3,
                                 last_result=d["last_result_code"], result_seq=d["result_seq"], queued=d["queued"],
-                                capacity=d["capacity"], valid=d["valid"])
+                                capacity=d["capacity"], valid=d["valid"], **v3_fields(d))
         assert ext == raw[K.STATUS_V1_LEN:], what
     d = st("v2_no_radio", "handed_off")
     assert d["tx_inhibit"] is None and d["radio_refusals"] is False     # valid = 0: not "not inhibited"
     ext = K.pack_status_ext(d["on_air"], d["tx_inhibit"], False, False, None, d["tx_completed"], d["channel_can"],
-                            d["last_refusal_code"], version=2, last_result=d["last_result_code"],
-                            result_seq=d["result_seq"], valid=0)
+                            d["last_refusal_code"], version=3, last_result=d["last_result_code"],
+                            result_seq=d["result_seq"], valid=0, **v3_fields(d))
     assert ext == V[("v2_no_radio", "handed_off")][K.STATUS_V1_LEN:]
 
 
@@ -176,11 +183,18 @@ def test_stale_status_is_not_taken_for_a_result():
     # The stream was accepted and on_air is 0, but result_seq never moved (an answer from before the result, or a
     # radio that stopped updating): the outcome is unknown, never "confirmed". Built from the firmware's "sent"
     # answer with result_seq set back to the base's.
-    stale = bytearray(V[("v2_clean", "sent")])
+    stale = bytearray(as_v2(V[("v2_clean", "sent")]))
     stale[K.STATUS_V1_LEN + 13] = V[("v2_clean", "idle")][K.STATUS_V1_LEN + 13]
     V[("synthetic", "stale")] = bytes(stale)
+    V[("synthetic", "idle_v2")] = as_v2(V[("v2_clean", "idle")])
     with pytest.raises(BearerError, match="stale"):
-        settle(("v2_clean", "idle"), [("synthetic", "stale")], margin=0.3)
+        settle(("synthetic", "idle_v2"), [("synthetic", "stale")], margin=0.3)
+    # v3: the same with stream_id not moved (the radio never took this stream's LSF): unknown, never confirmed
+    stale3 = bytearray(V[("v2_clean", "sent")])
+    stale3[K.STATUS_V1_LEN + 17] = V[("v2_clean", "idle")][K.STATUS_V1_LEN + 17]
+    V[("synthetic", "stale3")] = bytes(stale3)
+    with pytest.raises(BearerError, match="stale"):
+        settle(("v2_clean", "idle"), [("synthetic", "stale3")], margin=0.3)
 
 
 def test_radio_restart_during_the_transfer_is_reported():
@@ -348,3 +362,110 @@ def test_end_to_end_on_v2_sim_and_on_legacy_sim():
         finally:
             for x in (la, lb, ca, cb):
                 x.close()
+
+
+# ---- S2-B (Phase 9): result ownership, status v3 -------------------------------------------------------------------
+def as_v2(raw: bytes) -> bytes:
+    """What a v2 firmware would have answered: the first 17 extension bytes, version 2 (the v3 bytes 0..16 are v2's)."""
+    e = bytearray(raw[K.STATUS_V1_LEN:K.STATUS_V1_LEN + K.STATUS_EXT_V2_LEN])
+    e[0] = 2
+    return raw[:K.STATUS_V1_LEN] + bytes(e)
+
+
+def test_v3_keeps_every_v2_byte_so_a_v2_reader_is_unaffected():
+    for (scenario, what), raw in V.items():
+        if scenario.startswith("legacy") or what == "info":
+            continue
+        full, v2 = K.parse_status(raw), K.parse_status(as_v2(raw))
+        assert "stream_id" not in v2
+        for k, val in v2.items():
+            if k != "status_ext":
+                assert full[k] == val, (scenario, what, k)
+    # unknown trailing bytes after v3 are ignored (forward compatible)
+    assert K.parse_status(V[("v3_owner", "stream_sent")] + b"\x00\x01")["stream_result_code"] == K.RESULT_SENT
+
+
+def test_v3_fixture_shows_the_s2b_hazard_and_its_fix():
+    q = st("v3_owner", "stream_queue_full")
+    # v2: result_seq moved while last_result did not change (the queue-full event looks like a result)
+    assert q["result_seq"] == 1 and q["last_result_code"] == K.RESULT_NONE and q["last_refusal_code"] == 11
+    # v3: the stream is still in progress, with one dropped frame counted against it
+    assert q["stream_id"] == 1 and q["stream_result_code"] == K.RESULT_NONE and q["stream_drops"] == 1
+    p = st("v3_owner", "packet_during_drain")
+    assert p["last_result_code"] == K.RESULT_PACKET_QUEUED                       # v2's shared field: the packet
+    assert p["stream_result_code"] == K.RESULT_NONE and p["packet_id"] == 1      # v3: each its own
+    after = st("v3_owner", "packet_refused_after")
+    assert after["last_result_code"] == K.RESULT_REFUSED and after["last_refusal_code"] == 2   # v2: overwritten
+    assert after["stream_result_code"] == K.RESULT_SENT and after["packet_refusal_code"] == 2  # v3: kept apart
+
+
+def _clean_v3(what):
+    """v3_owner answers with the queue-full drop removed: a clean stream around the same packet events."""
+    raw = bytearray(V[("v3_owner", what)])
+    raw[K.STATUS_V1_LEN + 20] = 0                             # v3 stream_drops
+    raw[15:19] = bytes(4)                                     # v1 dropped_host_frames
+    return bytes(raw)
+
+
+def settle_raw(base, answers, air_end=100.0, margin=1.0):
+    c = Clock()
+    b = M17StreamBearer(Replay(answers), "N0AAA", clock=c, sleep=c.sleep, completion_margin_s=margin)
+    t = Transfer("N0BBB", b"x")
+    b._await_completion(t, K.parse_status(base), air_end)
+    return t
+
+
+def test_v3_bearer_takes_the_streams_own_result_not_a_later_packet_refusal():
+    # The stream is sent, then another client's packet is refused before the host polls: v2 would read REFUSED
+    t = settle_raw(_clean_v3("idle"), [_clean_v3("draining"), _clean_v3("packet_during_drain"),
+                                       _clean_v3("packet_refused_after")])
+    assert t.completion == "confirmed" and t.info["radio_result"] == K.TX_RESULTS[K.RESULT_SENT]
+    assert t.info["stream_id"] == 1
+
+
+def test_v2_reader_misattributes_the_same_sequence():
+    """The documented S2-B failure, on the firmware's own bytes read as v2: the packet's refusal is taken for the
+    stream's result. Kept as a regression record of why v3 exists (Studio's TX lease prevents it in practice)."""
+    with pytest.raises(BearerError, match="TX inhibit"):
+        settle_raw(as_v2(_clean_v3("idle")), [as_v2(_clean_v3("draining")), as_v2(_clean_v3("packet_refused_after"))])
+
+
+def test_v3_queue_full_during_the_stream_is_reported_as_damage_of_that_stream():
+    with pytest.raises(BearerError, match="frame"):
+        settle_raw(V[("v3_owner", "idle")], [V[("v3_owner", "stream_queue_full")], V[("v3_owner", "draining")],
+                                              V[("v3_owner", "stream_sent")]])
+
+
+def test_v3_a_queue_full_bump_is_never_a_completion():
+    # result_seq moved and on_air is 1 in "stream_queue_full": no completion may be drawn from it alone; with the
+    # drop cleared the bearer keeps waiting (then the status goes stale: unknown, never confirmed)
+    q = bytearray(V[("v3_owner", "stream_queue_full")])
+    q[K.STATUS_V1_LEN + 20] = 0
+    q[K.STATUS_V1_LEN + 1] &= ~K.ST_ON_AIR                    # even with on_air 0, stream_result NONE is not an end
+    q[2] = 0
+    with pytest.raises(BearerError, match="stale|still transmitting"):
+        settle_raw(_clean_v3("idle"), [bytes(q)], margin=0.3)
+
+
+def test_v3_another_stream_transaction_in_between_is_unknown_not_a_result():
+    later = bytearray(_clean_v3("stream_sent"))
+    later[K.STATUS_V1_LEN + 17] = 2                           # stream_id moved by two: not ours alone
+    with pytest.raises(BearerError, match="cannot be attributed"):
+        settle_raw(_clean_v3("idle"), [bytes(later)])
+
+
+def test_v3_stream_id_wraps():
+    base = bytearray(_clean_v3("idle"))
+    base[K.STATUS_V1_LEN + 17] = 255
+    sent = bytearray(_clean_v3("stream_sent"))
+    sent[K.STATUS_V1_LEN + 17] = 0
+    t = settle_raw(bytes(base), [bytes(sent)])
+    assert t.completion == "confirmed"
+
+
+def test_simulator_v3_matches_the_firmware_v3_fields():
+    _medium, ra, _rb = S.pair("N0AAA", "N0BBB", ext_status=True, can=5)
+    d = sim_status(ra)
+    f = st("v3_owner", "idle")
+    for k in ("status_ext", "stream_id", "stream_result_code", "stream_drops", "packet_id", "packet_result_code"):
+        assert d[k] == f[k], k

@@ -219,6 +219,10 @@ STATUS_EXT_VERSION = 1             # the oldest extension layout this parser acc
 STATUS_EXT_LEN = 12                # v1: ext_version, flags, zero_fill u32, tx_completed u32, channel_can, last_refusal
 STATUS_EXT_V2 = 2
 STATUS_EXT_V2_LEN = 17             # v2 adds last_result, result_seq, queued, capacity, valid
+# v3 (Phase 9, S2-B) adds per-transaction results: stream_id, stream_result, stream_refusal, stream_drops, packet_id,
+# packet_result, packet_refusal. Bytes 0..16 keep their v2 meaning, so a v2 reader reads a v3 answer unchanged
+STATUS_EXT_V3 = 3
+STATUS_EXT_V3_LEN = 24
 ST_ON_AIR, ST_TX_INHIBIT, ST_CHANNEL_BUSY, ST_RX_ACTIVE = 1, 2, 4, 8
 # `valid` (v2 byte 16): which radio-side fields the radio filled
 V_ZERO_FILL, V_ON_AIR, V_QUEUE, V_INHIBIT, V_REFUSAL, V_CHANNEL = 0x01, 0x02, 0x04, 0x08, 0x10, 0x20
@@ -337,6 +341,14 @@ def parse_status(b: bytes) -> dict:
             d["radio_refusals"] = bool(v & V_REFUSAL)
             if not v & V_CHANNEL:                       # reserved: no firmware reports channel activity yet
                 d["channel_busy"] = d["rx_active"] = None
+        if e[0] >= STATUS_EXT_V3 and len(e) >= STATUS_EXT_V3_LEN:
+            # one result per transaction: stream_result is NONE (0) while stream `stream_id` is open or draining; a
+            # packet or a queue-full frame never changes it (stream_drops counts that stream's refused frames)
+            d.update(stream_id=e[17], stream_result_code=e[18], stream_result=TX_RESULTS.get(e[18], f"code {e[18]}"),
+                     stream_refusal_code=e[19], stream_refusal=REFUSAL_REASONS.get(e[19], f"code {e[19]}"),
+                     stream_drops=e[20], packet_id=e[21], packet_result_code=e[22],
+                     packet_result=TX_RESULTS.get(e[22], f"code {e[22]}"), packet_refusal_code=e[23],
+                     packet_refusal=REFUSAL_REASONS.get(e[23], f"code {e[23]}"))
     return d
 
 
@@ -350,9 +362,12 @@ def seq_advanced(old: int | None, new: int | None) -> int:
 def pack_status_ext(on_air: bool, tx_inhibit: bool, channel_busy: bool, rx_active: bool, zero_fill: int | None,
                     tx_completed: int, channel_can: int | None, last_refusal: int, *, version: int = STATUS_EXT_VERSION,
                     last_result: int = 0, result_seq: int = 0, queued: int | None = None,
-                    capacity: int | None = None, valid: int = 0x1F) -> bytes:
+                    capacity: int | None = None, valid: int = 0x1F, stream_id: int = 0, stream_result: int = 0,
+                    stream_refusal: int = 0, stream_drops: int = 0, packet_id: int = 0, packet_result: int = 0,
+                    packet_refusal: int = 0) -> bytes:
     """The extension bytes GET_STATUS appends, as m17_tnc.c writes them (simulators, conformance vectors). version 1
-    is the 12-byte proposed layout; version 2 the firmware's 17 bytes. With version 2 the flags and fields whose
+    is the 12-byte proposed layout; version 2 the firmware's 17 bytes; version 3 the 24 bytes with per-transaction
+    results (Phase 9). With version 2 the flags and fields whose
     `valid` bit is clear are written as the firmware writes them (0xFF / 0xFFFFFFFF, flags off)."""
     if version >= STATUS_EXT_V2 and not valid & V_CHANNEL:
         channel_busy = rx_active = False
@@ -370,4 +385,7 @@ def pack_status_ext(on_air: bool, tx_inhibit: bool, channel_busy: bool, rx_activ
         out += bytes([last_result & 0xFF, result_seq & 0xFF,
                       queued & 0xFF if q_ok and queued is not None else UNKNOWN8,
                       capacity & 0xFF if q_ok and capacity is not None else UNKNOWN8, valid & 0xFF])
+    if version >= STATUS_EXT_V3:
+        out += bytes([stream_id & 0xFF, stream_result & 0xFF, stream_refusal & 0xFF, min(stream_drops, 255),
+                      packet_id & 0xFF, packet_result & 0xFF, packet_refusal & 0xFF])
     return out

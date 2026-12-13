@@ -68,12 +68,14 @@ are byte for byte the v1 answers above. A host reads what it knows and ignores t
 **GET_INFO** appends, after the profile string: `info_ext_version` (1), `channel_can` (u8, 0..15; 0xFF unknown), own
 address (6 bytes, base-40 big-endian, 0 when the radio has no callsign or is not on an M17 channel).
 
-**GET_STATUS** appends 17 bytes after the 27 v1 bytes. Bytes 0..11 are the layout Session 1 proposed (and its
-`kiss.parse_status` reads); bytes 12..16 are added by `status_ext_version` 2.
+**GET_STATUS** appends 24 bytes after the 27 v1 bytes (`status_ext_version` 3, Phase 9). Bytes 0..11 are the layout
+Session 1 proposed (and its `kiss.parse_status` reads); bytes 12..16 are added by version 2; bytes 17..23 by version 3.
+Bytes 0..16 have the same meaning in versions 2 and 3, so a version 2 host reads a version 3 answer unchanged. Images
+built before Phase 9 (for example the `fef59f1` diagnostic package) answer version 2 with 17 bytes.
 
 | Byte | Field | Meaning |
 |---|---|---|
-| 0 | status_ext_version | 2 |
+| 0 | status_ext_version | 3 (2 in images before Phase 9) |
 | 1 | flags | bit 0 `on_air`: a host stream is in the TNC or still queued or on air in the radio (after the EOS frame too). bit 1 `tx_inhibit`: the profile has no TX or the radio refuses every TX now (TX inhibit setting, RX-only channel or build). bit 2 `channel_busy`, bit 3 `rx_active`: reserved, valid only when byte 16 has bit 0x20 (no radio reports them yet) |
 | 2..5 | zero_fill (u32) | stream frames the radio filled with zeros because the host's frame was late (since boot). 0xFFFFFFFF unknown |
 | 6..9 | tx_completed (u32) | host streams the radio aired to their EOS frame |
@@ -83,11 +85,27 @@ address (6 bytes, base-40 big-endian, 0 when the radio has no callsign or is not
 | 13 | result_seq | increments with every new result or refusal (wraps): a host sees that something happened even when the code repeats |
 | 14, 15 | queued, capacity | host stream frames waiting in the radio, and its ring size (8). 0xFF unknown |
 | 16 | valid | which radio-side fields the radio filled: 0x01 zero_fill, 0x02 on_air/end, 0x04 queue, 0x08 inhibit, 0x10 refusal, 0x20 channel activity |
+| 17 | stream_id | v3: moves by one for each stream LSF the TNC handles (accepted or refused; wraps). An LSF refused because the previous stream is still on air does not move it |
+| 18 | stream_result | v3: the outcome of stream `stream_id`, codes as byte 12. 0 (none) while that stream is open or draining |
+| 19 | stream_refusal | v3: the refusal code of stream `stream_id` (byte 11's codes), 0 none |
+| 20 | stream_drops | v3: frames of stream `stream_id` the radio's queue refused (saturates at 255). Never a result |
+| 21 | packet_id | v3: moves by one for each packet submission (queued or refused; wraps) |
+| 22 | packet_result | v3: 8 (queued) or 6 (refused) for packet `packet_id` |
+| 23 | packet_refusal | v3: its refusal code, 0 none |
 
 Completion (CR-005): `stream_active` (v1 byte 2) drops when the TNC takes the EOS frame, while up to 8 frames may still
 be in the radio's ring. A host that must not start the next transmission early waits until `on_air` is 0, then reads
 `last_result` with a new `result_seq`. SENT means the radio aired every frame to the EOS frame; it does not confirm
 reception at the far end.
+
+Result ownership (S2-B, version 3): `last_result` and `result_seq` are shared by every transmission, and a stream
+frame refused for a full queue moves `result_seq` without a new `last_result`. A host that sends packets while a
+stream drains, or that shares the TNC with another client, can therefore read another transmission's outcome as its
+stream's. A version 3 host instead reads `stream_id` before sending the LSF, expects it to move by exactly one, and waits
+until `stream_result` is not 0. If it moves by more than one, another stream reached the radio and the outcome is
+unknown. `stream_drops` > 0 means the stream's datagram is damaged. Packets report through `packet_id` and
+`packet_result` and never change the stream fields. Version 2 fields are unchanged, so version 2 hosts keep
+their behaviour, and Studio's TX lease (CR-007) still serializes its own transmissions.
 
 ## 3. Safety rules the TNC must enforce (firmware requirements)
 
