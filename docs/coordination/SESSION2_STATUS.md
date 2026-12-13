@@ -89,4 +89,4 @@ The hardware package stays at `fef59f1`: its images are the ones to flash for C1
 | ctest | 9/9 (`m17l_apps_unit` and `m17l_apps_long_unit` included) |
 | pytest | 211 passed, 41 skipped (new: `test_quick_replies` 18, `test_hw_collect` 4, `test_tnc_fixtures`) |
 | RadioFoundry host suite (Session 2 alone) | exit 0, zero warnings |
-| RadioFoundry host suite (combined with Session 3) | running when this was committed; result follows in the next commit |
+| RadioFoundry host suite (combined with Session 3) | exit 0, zero warnings |

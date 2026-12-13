@@ -159,7 +159,7 @@ stays out of daily until hardware stack readings exist.
 | repository `ctest` | 11/11 |
 | repository `pytest` | 225 passed, 43 skipped (hardware/optional) |
 | firmware builds, six profiles | pass, **zero warnings** (the old `m17l_rf_glue.c` warning is fixed) |
-| RadioFoundry host suite | see SESSION2_STATUS.md (run after this report was written) |
+| RadioFoundry host suite | exit 0, zero warnings |
 
 ### 10.6 To the sessions
 
