@@ -1,0 +1,23 @@
+[
+ {
+  "size_px": 12,
+  "glyphs": 27,
+  "max_w": 9,
+  "max_h": 10,
+  "bytes_1bpp": 332
+ },
+ {
+  "size_px": 16,
+  "glyphs": 27,
+  "max_w": 11,
+  "max_h": 12,
+  "bytes_1bpp": 566
+ },
+ {
+  "size_px": 20,
+  "glyphs": 27,
+  "max_w": 14,
+  "max_h": 15,
+  "bytes_1bpp": 684
+ }
+]
