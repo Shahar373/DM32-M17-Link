@@ -4,6 +4,7 @@
 
 #include <string.h>
 
+#include "m17l_log.h"   /* m17l_simflash_init_n */
 #include "m17l_msgr.h"  /* m17l_crc32 */
 
 #define REC_MAGIC 0x4D313753u   /* "M17S" */
@@ -83,17 +84,27 @@ bool m17l_store_save(const m17l_flash_ops_t *f, const uint8_t *img, size_t len)
 static bool sim_erase(void *ctx, unsigned sector)
 {
     m17l_simflash_t *s = ctx;
-    if (s->dead || sector > 1)
+    if (s->dead || sector >= s->nsec)
         return false;
-    memset(s->mem + sector * s->sector_size, 0xFF, s->sector_size);
+    uint8_t *p = s->mem + sector * s->sector_size;
+    if (s->cut_after == 0) {            /* the power goes during the erase: half of it done */
+        memset(p, 0xFF, s->sector_size / 2);
+        s->dead = true;
+        return false;
+    }
+    if (s->cut_after > 0)
+        s->cut_after--;
+    memset(p, 0xFF, s->sector_size);
     s->erases++;
+    if (sector < 16)
+        s->sec_erases[sector]++;
     return true;
 }
 
 static bool sim_program(void *ctx, unsigned sector, size_t off, const uint8_t *data, size_t len)
 {
     m17l_simflash_t *s = ctx;
-    if (s->dead || sector > 1 || off + len > s->sector_size)
+    if (s->dead || sector >= s->nsec || off + len > s->sector_size)
         return false;
     uint8_t *p = s->mem + sector * s->sector_size + off;
     for (size_t i = 0; i < len; i++) {
@@ -112,19 +123,30 @@ static bool sim_program(void *ctx, unsigned sector, size_t off, const uint8_t *d
 static bool sim_read(void *ctx, unsigned sector, size_t off, uint8_t *data, size_t len)
 {
     m17l_simflash_t *s = ctx;
-    if (sector > 1 || off + len > s->sector_size)
+    if (sector >= s->nsec || off + len > s->sector_size)
         return false;
     memcpy(data, s->mem + sector * s->sector_size + off, len);
     return true;
 }
 
-void m17l_simflash_init(m17l_simflash_t *s, uint8_t *mem, size_t sector_size)
+void m17l_simflash_init_n(m17l_simflash_t *s, uint8_t *mem, size_t sector_size, unsigned nsec)
 {
     memset(s, 0, sizeof *s);
     s->mem = mem;
     s->sector_size = sector_size;
+    s->nsec = nsec;
     s->cut_after = -1;
-    memset(mem, 0xFF, 2 * sector_size);
+    memset(mem, 0xFF, nsec * sector_size);
+}
+
+void m17l_simflash_init(m17l_simflash_t *s, uint8_t *mem, size_t sector_size)
+{
+    m17l_simflash_init_n(s, mem, sector_size, 2);
+}
+
+uint32_t m17l_simflash_erases(const m17l_simflash_t *s, unsigned sector)
+{
+    return sector < 16 ? s->sec_erases[sector] : 0;
 }
 
 m17l_flash_ops_t m17l_simflash_ops(m17l_simflash_t *s)

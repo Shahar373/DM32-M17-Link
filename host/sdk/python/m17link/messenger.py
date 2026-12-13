@@ -26,6 +26,7 @@ is labelled as a simulation in `status()`; it proves nothing about RF.
 from __future__ import annotations
 
 import enum
+import hashlib
 import json
 import os
 import tempfile
@@ -42,6 +43,47 @@ from .transport import SimTransport, Transport, TransportError
 
 OUTBOX_MAX = 32
 HISTORY_MAX = 1000
+HISTORY_SCHEMA = 2      # the history file's layout (Messenger.save)
+
+
+def _history_hash(d: dict) -> str:
+    body = json.dumps({k: v for k, v in d.items() if k != "sha256"}, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()
+
+
+def _migrate_1_to_2(d: dict) -> dict:
+    """Schema 1 (Phase 7 first cut) had the same fields and no checksum: only the number changes."""
+    d["version"] = 2
+    return d
+
+
+_HISTORY_STEPS = {1: _migrate_1_to_2}
+
+
+def _migrate_history(d: dict) -> dict:
+    """Upgrade a history object step by step to HISTORY_SCHEMA (a missing step raises ValueError)."""
+    ver = int(d.get("version", 1))
+    while ver < HISTORY_SCHEMA:
+        step = _HISTORY_STEPS.get(ver)
+        if step is None:
+            raise ValueError(f"no upgrade from history schema {ver}")
+        d = step(d)
+        ver = int(d["version"])
+    return d
+
+
+def _fsync_dir(folder: str) -> None:
+    """Make the rename durable where the OS allows it (POSIX); a no-op elsewhere."""
+    try:
+        fd = os.open(folder, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
 SMS, VD_RAW = 0x05, 0x00
 DT_VOICE_DATA = 3
 
@@ -118,6 +160,7 @@ class MessengerStats:
     tx_failed: int = 0
     reconnects: int = 0
     link_losses: int = 0
+    saves: int = 0
 
 
 class Messenger:
@@ -138,6 +181,7 @@ class Messenger:
         self.simulated = False
         self.radio: dict = {}
         self.last_error = ""
+        self._readonly = ""
         self._listeners: dict[str, list[Callable]] = {}
         self._client: KissClient | None = None
         self._factory: Callable[[], Transport] | None = None
@@ -581,16 +625,55 @@ class Messenger:
         self._dirty = True
         self._emit("message_state", m)
 
-    # ---- persistence: one JSON file, written atomically --------------------------------------------------------------
+    # ---- persistence: one JSON file, written atomically ----------------------------------------------------------------
+    # Schema 2 (HISTORY_SCHEMA): {"version": 2, ..., "sha256": hash of the rest}. Schema 1 (no hash) is upgraded on
+    # load. Each save writes a temporary file, fsyncs it, keeps the previous file as <name>.bak and renames the new one
+    # in: a power cut leaves the old file, the new one, or (between the two renames) the .bak, which is read next.
+    # A damaged file is moved aside to <name>.damaged-<time> (never overwritten) and the .bak is tried. A file of a
+    # newer schema (written by a newer Studio) is read but never written over: saving is refused until it is moved.
+    def _read_history(self, path: str) -> Optional[dict]:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        if not isinstance(d, dict):
+            raise ValueError("not a history object")
+        ver = int(d.get("version", 1))
+        if ver > HISTORY_SCHEMA:
+            return d
+        if ver >= 2:
+            want = d.pop("sha256", None)
+            if want != _history_hash(d):
+                raise ValueError("checksum mismatch")
+        return _migrate_history(d)
+
     def _load(self) -> None:
-        if not self.history_path or not os.path.exists(self.history_path):
+        if not self.history_path:
             return
-        try:
-            with open(self.history_path, encoding="utf-8") as f:
-                d = json.load(f)
-        except (OSError, ValueError) as e:
-            self.last_error = f"history not loaded ({e}); starting empty, the file is kept"
+        d = None
+        problems = []
+        for path in (self.history_path, self.history_path + ".bak"):
+            if not os.path.exists(path):
+                continue
+            try:
+                d = self._read_history(path)
+                if path != self.history_path:
+                    problems.append("restored from the backup copy")
+                break
+            except (OSError, ValueError, TypeError) as e:
+                aside = f"{path}.damaged-{time.strftime('%Y%m%d%H%M%S')}"
+                try:
+                    os.replace(path, aside)
+                    problems.append(f"{os.path.basename(path)} not loaded ({e}); kept as {os.path.basename(aside)}")
+                except OSError:
+                    problems.append(f"{os.path.basename(path)} not loaded ({e})")
+                    self._readonly = f"{path} is damaged and could not be moved aside"
+        if problems:
+            self.last_error = "history: " + "; ".join(problems)
+        if d is None:
             return
+        if int(d.get("version", 1)) > HISTORY_SCHEMA:
+            self._readonly = (f"history file is schema {d.get('version')}, newer than this program's "
+                              f"{HISTORY_SCHEMA}: not changed")
+            self.last_error = self._readonly
         self._next_local = int(d.get("next_local", 1))
         self._next_wire = int(d.get("next_wire", 1))
         for x in d.get("messages", []):
@@ -606,17 +689,30 @@ class Messenger:
     def save(self) -> None:
         if not self.history_path:
             return
-        d = {"version": 1, "own": self.own, "next_local": self._next_local, "next_wire": self._next_wire,
+        if self._readonly:
+            self.last_error = self._readonly
+            return
+        d = {"version": HISTORY_SCHEMA, "own": self.own, "next_local": self._next_local, "next_wire": self._next_wire,
              "messages": [m.to_dict() for m in self.messages],
              "contacts": [asdict(c) for c in self.contacts.values()]}
+        d["sha256"] = _history_hash(d)
         folder = os.path.dirname(self.history_path) or "."
         os.makedirs(folder, exist_ok=True)
         fd, tmp = tempfile.mkstemp(prefix=".messages-", dir=folder)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(d, f, ensure_ascii=False, indent=1)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, self.history_path)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(d, f, ensure_ascii=False, indent=1)
+                f.flush()
+                os.fsync(f.fileno())
+            if os.path.exists(self.history_path):
+                os.replace(self.history_path, self.history_path + ".bak")
+            os.replace(tmp, self.history_path)
+        except BaseException:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+            raise
+        _fsync_dir(folder)
+        self.stats.saves += 1
         self._dirty = False
 
     def _save_if_dirty(self) -> None:

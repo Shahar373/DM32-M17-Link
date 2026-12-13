@@ -73,6 +73,9 @@ allocates and documents (or a record type in its existing settings store), a che
 backup that it is unused there, and a hardware test that power cuts behave like the simulation. Until all three exist,
 the messenger stays in RAM. The two-sector store needs two erase sectors; a saved image is at most 4 KB (`IMG_MAX`).
 
+Phase 7 added a log-structured store with wear levelling, schema migration and a foreign-data guard, plus a
+RadioFoundry adapter that stays disabled: [STORAGE.md](STORAGE.md).
+
 ## 5. SDK and Studio
 
 `m17link.vdata` builds and parses the same messages (`Message.text(...)`, `decode`, `slot_stream`, `SlotReceiver`);

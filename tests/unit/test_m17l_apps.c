@@ -6,6 +6,7 @@
 #include "m17l_msgr.h"
 #include "m17l_scope.h"
 #include "m17l_store.h"
+#include "m17l_log.h"
 #include "m17l_vd.h"
 
 #include <limits.h>
@@ -924,6 +925,207 @@ static void test_apps_service(void)
     CHECK(B.lt.echoes_sent == 2 && B.lt.echoes_limited == 8);
 }
 
+/* ---- log-structured store (m17l_log) ------------------------------------------------------------------------- */
+static uint32_t lrand_state = 12345u;
+static uint32_t lrand(void) { lrand_state = lrand_state * 1103515245u + 12345u; return lrand_state >> 8; }
+static size_t make_img(uint8_t *b, unsigned k, size_t maxlen)
+{
+    size_t n = 1 + (k * 37u + 11u) % maxlen;
+    for (size_t i = 0; i < n; i++) b[i] = (uint8_t)(k * 13u + i);
+    return n;
+}
+
+static bool log_has(const m17l_flash_ops_t *f, unsigned nsec, uint16_t schema, const uint8_t *img, size_t n)
+{
+    m17l_log_t l;
+    uint8_t out[1024];
+    size_t got = 0;
+    uint16_t sc = 0;
+    return m17l_log_open(&l, f, nsec, schema) && m17l_log_load(&l, out, sizeof out, &got, &sc) == M17L_LOG_OK &&
+           got == n && memcmp(out, img, n) == 0;
+}
+
+static size_t step_0_1(uint8_t *b, size_t len, size_t cap)      /* schema 1 added a trailing flags byte */
+{
+    if (len + 1 > cap) return 0;
+    b[len] = 0x5A;
+    return len + 1;
+}
+static size_t step_1_2(uint8_t *b, size_t len, size_t cap)      /* schema 2 put a length byte in front */
+{
+    if (len + 1 > cap || len > 255) return 0;
+    memmove(b + 1, b, len);
+    b[0] = (uint8_t)len;
+    return len + 1;
+}
+
+static void test_log(void)
+{
+    enum { SEC = 512, NMAX = 4 };
+    static uint8_t mem[NMAX * SEC];
+    m17l_simflash_t s;
+    m17l_flash_ops_t f;
+    m17l_log_t l;
+    uint8_t a[400], out[1024];
+    size_t n = 0;
+    uint16_t sc = 0;
+
+    /* geometry */
+    m17l_simflash_init_n(&s, mem, SEC, NMAX);
+    f = m17l_simflash_ops(&s);
+    CHECK(!m17l_log_open(&l, &f, 1, 1));
+    CHECK(!m17l_log_open(&l, &f, 17, 1));
+    CHECK(m17l_log_open(&l, &f, NMAX, 1));
+    CHECK(m17l_log_load(&l, out, sizeof out, &n, &sc) == M17L_LOG_EMPTY);
+    CHECK(!l.foreign);
+    CHECK(m17l_log_save(&l, a, SEC) == M17L_LOG_TOO_BIG);
+
+    /* many saves: always the newest back, across reopenings; an unchanged image writes nothing */
+    for (unsigned k = 0; k < 600; k++) {
+        size_t len = make_img(a, k, 300);
+        CHECK(m17l_log_save(&l, a, len) == M17L_LOG_OK);
+        if (k % 50 == 0) {
+            unsigned before = s.programs;
+            CHECK(m17l_log_save(&l, a, len) == M17L_LOG_OK && s.programs == before);
+        }
+        if (k % 7 == 0)
+            CHECK(log_has(&f, NMAX, 1, a, len));
+        CHECK(m17l_log_load(&l, out, sizeof out, &n, &sc) == M17L_LOG_OK && n == len && memcmp(out, a, n) == 0 &&
+              sc == 1);
+    }
+    CHECK(l.skipped == 12);
+    CHECK(m17l_log_load(&l, out, 10, &n, &sc) == M17L_LOG_TOO_BIG);
+
+    /* wear: the ring spreads the erases evenly (counts in the sector headers agree with the flash model) */
+    uint32_t lo, hi, slo = 0xFFFFFFFFu, shi = 0;
+    CHECK(m17l_log_open(&l, &f, NMAX, 1));
+    m17l_log_wear(&l, &lo, &hi);
+    for (unsigned i = 0; i < NMAX; i++) {
+        uint32_t e = m17l_simflash_erases(&s, i);
+        if (e < slo) slo = e;
+        if (e > shi) shi = e;
+    }
+    CHECK(shi - slo <= 1 && hi - lo <= 1 && shi > 20);
+    printf("log store: 600 saves on %u x %u B sectors: erases per sector %u..%u (header counts %u..%u)\n", NMAX, SEC,
+           (unsigned)slo, (unsigned)shi, (unsigned)lo, (unsigned)hi);
+
+    /* power cut at every byte (and in every erase) of one save, after 0..9 earlier saves so the cut also falls in a
+     * sector change; for 2 and 3 sectors. Afterwards: the old or the new image, never neither, and the next save works */
+    unsigned cases = 0, olds = 0, news = 0;
+    for (unsigned nsec = 2; nsec <= 3; nsec++)
+        for (unsigned pre = 0; pre < 10; pre++)
+            for (long cut = 0;; cut++) {
+                uint8_t prev[400], next[400], third[400];
+                size_t pl = 0, nl, tl;
+                m17l_simflash_init_n(&s, mem, SEC, nsec);
+                f = m17l_simflash_ops(&s);
+                CHECK(m17l_log_open(&l, &f, nsec, 1));
+                for (unsigned k = 0; k < pre; k++) {
+                    pl = make_img(prev, 100 + k, 200);
+                    CHECK(m17l_log_save(&l, prev, pl) == M17L_LOG_OK);
+                }
+                nl = make_img(next, 500 + pre, 200);
+                s.cut_after = cut;
+                bool done = m17l_log_save(&l, next, nl) == M17L_LOG_OK;
+                s.dead = false;
+                s.cut_after = -1;
+                CHECK(m17l_log_open(&l, &f, nsec, 1));
+                CHECK(!l.foreign);
+                m17l_log_result_t r = m17l_log_load(&l, out, sizeof out, &n, &sc);
+                if (r == M17L_LOG_OK && n == nl && memcmp(out, next, n) == 0)
+                    news++;
+                else if (pre > 0 && r == M17L_LOG_OK && n == pl && memcmp(out, prev, n) == 0)
+                    olds++;
+                else if (pre == 0 && r == M17L_LOG_EMPTY)
+                    olds++;
+                else
+                    CHECK(!"log store lost both images");
+                tl = make_img(third, 900 + pre, 200);
+                CHECK(m17l_log_save(&l, third, tl) == M17L_LOG_OK);
+                CHECK(log_has(&f, nsec, 1, third, tl));
+                cases++;
+                if (done) {
+                    CHECK(r == M17L_LOG_OK && n == nl);
+                    break;
+                }
+                CHECK(cut < 5000);
+                if (cut >= 5000) break;
+            }
+    CHECK(olds > 0 && news > 0);
+    printf("log store: %u power cuts, %u kept the old image, %u the new one, none lost both\n", cases, olds, news);
+
+    /* schema migration: written as schema 1, read by schema 2 firmware; a downgrade is read only */
+    static const m17l_log_step_t steps[] = { step_0_1, step_1_2 };
+    m17l_simflash_init_n(&s, mem, SEC, 3);
+    f = m17l_simflash_ops(&s);
+    CHECK(m17l_log_open(&l, &f, 3, 1));
+    memcpy(a, "hello", 5);
+    a[5] = 0x5A;
+    CHECK(m17l_log_save(&l, a, 6) == M17L_LOG_OK);
+    CHECK(m17l_log_open(&l, &f, 3, 2));
+    CHECK(m17l_log_load(&l, out, sizeof out, &n, &sc) == M17L_LOG_OK && sc == 1 && n == 6);
+    CHECK(m17l_log_migrate(steps, 2, sc, 2, out, &n, sizeof out) == M17L_LOG_OK && n == 7 && out[0] == 6 &&
+          memcmp(out + 1, "hello\x5A", 6) == 0);
+    CHECK(m17l_log_save(&l, out, n) == M17L_LOG_OK);
+    CHECK(m17l_log_open(&l, &f, 3, 2));
+    CHECK(m17l_log_load(&l, out, sizeof out, &n, &sc) == M17L_LOG_OK && sc == 2 && n == 7);
+    memcpy(a, "abc", 3);
+    CHECK(m17l_log_migrate(steps, 2, 0, 2, a, &(size_t){3}, sizeof a) == M17L_LOG_OK);
+    CHECK(m17l_log_migrate(steps, 1, 0, 2, a, &(size_t){3}, sizeof a) == M17L_LOG_MIGRATE);  /* a step missing */
+    CHECK(m17l_log_migrate(steps, 2, 0, 2, a, &(size_t){3}, 3) == M17L_LOG_MIGRATE);         /* no room */
+    CHECK(m17l_log_migrate(steps, 2, 3, 2, a, &(size_t){3}, sizeof a) == M17L_LOG_NEWER);
+    unsigned before = s.programs + s.erases;
+    CHECK(m17l_log_open(&l, &f, 3, 1));                     /* the old firmware again */
+    CHECK(m17l_log_load(&l, out, sizeof out, &n, &sc) == M17L_LOG_NEWER && sc == 2);
+    CHECK(m17l_log_save(&l, a, 4) == M17L_LOG_NEWER);
+    CHECK(s.programs + s.erases == before);
+
+    /* foreign data: nothing written until a claim; a header of ours cut short on a blank sector is not foreign */
+    m17l_simflash_init_n(&s, mem, SEC, 3);
+    f = m17l_simflash_ops(&s);
+    for (unsigned i = 0; i < 3 * SEC; i++) mem[i] = (uint8_t)lrand();
+    CHECK(m17l_log_open(&l, &f, 3, 1) && l.foreign);
+    CHECK(m17l_log_load(&l, out, sizeof out, &n, &sc) == M17L_LOG_EMPTY);
+    CHECK(m17l_log_save(&l, a, 4) == M17L_LOG_FOREIGN && s.programs == 0 && s.erases == 0);
+    CHECK(m17l_log_claim(&l) && m17l_log_save(&l, a, 4) == M17L_LOG_OK);
+    CHECK(log_has(&f, 3, 1, a, 4));
+    m17l_simflash_init_n(&s, mem, SEC, 3);
+    f = m17l_simflash_ops(&s);
+    mem[0] = 0x4D;
+    mem[1] = 0x31;
+    CHECK(m17l_log_open(&l, &f, 3, 1) && !l.foreign && !m17l_log_claim(&l));
+    mem[SEC + 100] = 0x00;
+    CHECK(m17l_log_open(&l, &f, 3, 1) && l.foreign);
+
+    /* area guard: the DM-32UV data flash as RadioFoundry maps it (boards/dm32/board.c) and the vendor areas */
+    static const m17l_range_t keep[] = {
+        { 0x001000u, 0x0C8000u, "factory calibration area" },
+        { 0x700000u, 0x010000u, "open-firmware EEPROM image" },
+        { 0x710000u, 0x001000u, "calibration copy" },
+        { 0x711000u, 0x008000u, "settings ring" },
+        { 0x719000u, 0x002000u, "sector journal" },
+        { 0x71B000u, 0x003000u, "satellite snapshots" },
+        { 0x71E000u, 0x002000u, "stub write test" },
+        { 0x720000u, 0x7E0000u, "open-firmware flash image" },
+        { 0xF00000u, 0x100000u, "native codeplug" },
+    };
+    const unsigned nk = sizeof keep / sizeof keep[0];
+    CHECK(strcmp(m17l_area_check(0, 0, 4096, 0x700000u, keep, nk), "no area allocated") == 0);
+    CHECK(strcmp(m17l_area_check(0x0B3000u, 0x2000u, 4096, 0x700000u, keep, nk), "below the write floor") == 0);
+    CHECK(strcmp(m17l_area_check(0x71E000u, 0x2000u, 4096, 0x700000u, keep, nk), "stub write test") == 0);
+    CHECK(strcmp(m17l_area_check(0x711000u, 0x2000u, 4096, 0x700000u, keep, nk), "settings ring") == 0);
+    CHECK(strcmp(m17l_area_check(0x71E800u, 0x2000u, 4096, 0x700000u, keep, nk), "not aligned to the erase unit") == 0);
+    CHECK(strcmp(m17l_area_check(0x71E000u, 0x1000u, 4096, 0x700000u, keep, nk), "needs 2 to 16 erase units") == 0);
+    CHECK(strcmp(m17l_area_check(0x0B3000u, 0x2000u, 4096, 0, keep, nk), "factory calibration area") == 0);
+    /* every 4 KB-aligned 3-sector window of the 16 MB chip: none is free on this map */
+    unsigned free_windows = 0;
+    for (uint32_t addr = 0; addr + 0x3000u <= 0x1000000u; addr += 0x1000u)
+        if (m17l_area_check(addr, 0x3000u, 4096, 0x700000u, keep, nk) == NULL)
+            free_windows++;
+    CHECK(free_windows == 0);
+    CHECK(m17l_area_check(0x2000000u, 0x3000u, 4096, 0x700000u, keep, nk) == NULL);   /* a made-up free area */
+}
+
 int main(void)
 {
     test_vd_codec();
@@ -931,6 +1133,7 @@ int main(void)
     test_vd_fuzz();
     test_msgr();
     test_store();
+    test_log();
     test_lt();
     test_scope();
     test_apps_service();

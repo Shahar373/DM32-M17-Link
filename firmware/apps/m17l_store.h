@@ -36,11 +36,13 @@ size_t m17l_store_load(const m17l_flash_ops_t *f, uint8_t *img, size_t cap);
 
 /* ---- the RAM flash model --------------------------------------------------------------------------------------- */
 typedef struct {
-    uint8_t *mem;           /* 2 * sector_size bytes */
+    uint8_t *mem;           /* nsec * sector_size bytes */
     size_t sector_size;
+    unsigned nsec;          /* 2 from m17l_simflash_init; m17l_simflash_init_n (m17l_log.h) sets others */
     long cut_after;         /* < 0: never; else the byte writes left before the power goes */
     bool dead;              /* the power went: every later operation fails */
     unsigned erases, programs;
+    uint32_t sec_erases[16];
 } m17l_simflash_t;
 
 void m17l_simflash_init(m17l_simflash_t *s, uint8_t *mem, size_t sector_size);
