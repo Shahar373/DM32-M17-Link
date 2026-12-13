@@ -25,10 +25,11 @@ EXPERIMENTAL=${M17LINK_EXPERIMENTAL-"CONFIG_M17LINK_SCOPE_ON=y"}
 # docs/architecture/HEBREW_SUPPORT.md) and the tidied menus (M17 messages on the Hub, no dead-end Tools rows) in both
 # RX+TX profiles. The experimental image also gets home layout C and the M17LINK start-up screen with the placeholder
 # logo, the Hebrew and English keypad editor (overlay 0204, docs/architecture/HEBREW_INPUT.md) and the Messages
-# additions (overlay 0205: notification list, link quality, quick reply editing, all messages in one list), for review
+# additions (overlay 0205: notification list, link quality, quick reply editing, all messages in one list) and Hebrew
+# menus (overlay 0206, English stays the default: Settings > Display > Language), for review
 # (docs/architecture/RADIO_UI_REDESIGN.md, BOOT_LOGO.md). M17LINK_UI= / M17LINK_UI_EXP= (empty) build without
 UI3=${M17LINK_UI-"CONFIG_M17LINK_HEBREW=y CONFIG_M17LINK_MENU=y"}
-UI3_EXP=${M17LINK_UI_EXP-"CONFIG_M17LINK_HOME=3 CONFIG_M17LINK_SPLASH=y CONFIG_M17LINK_INPUT=y CONFIG_M17LINK_NOTICES=y CONFIG_M17LINK_LINKQ=y CONFIG_M17LINK_QUICK_EDIT=y CONFIG_M17LINK_INBOX_ALL=y"}
+UI3_EXP=${M17LINK_UI_EXP-"CONFIG_M17LINK_HOME=3 CONFIG_M17LINK_SPLASH=y CONFIG_M17LINK_INPUT=y CONFIG_M17LINK_NOTICES=y CONFIG_M17LINK_LINKQ=y CONFIG_M17LINK_QUICK_EDIT=y CONFIG_M17LINK_INBOX_ALL=y CONFIG_LANG_HE=y"}
 # profile -> make variables (see firmware/profiles.md)
 vars() {
 	case "$1" in
