@@ -17,7 +17,7 @@ from __future__ import annotations
 import queue
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from . import kiss as K
 from .transport import Transport, TransportError
@@ -62,6 +62,96 @@ class ClientStats:
     keepalives: int = 0
 
 
+class TxBusy(RuntimeError):
+    """Another user of a shared connection holds the transmitter (CR-007)."""
+
+
+class TxLease:
+    """Exclusive right to transmit on one radio connection, shared by several applications (CR-007).
+
+    One owner at a time. A lease carries an expiry, so an owner that dies or forgets to release cannot block the
+    others for ever; holders extend it while they transmit. Re-entrant for the same owner."""
+
+    def __init__(self, clock=time.monotonic):
+        self._cv = threading.Condition()
+        self.owner: str | None = None
+        self._until = 0.0
+        self._depth = 0
+        self.clock = clock
+        self.grants = 0
+        self.expired = 0
+
+    def _free(self, now: float) -> bool:
+        if self.owner is not None and now >= self._until:
+            self.owner, self._depth = None, 0
+            self.expired += 1
+        return self.owner is None
+
+    def acquire(self, owner: str, hold_s: float = 15.0, timeout: float = 0.0) -> bool:
+        end = self.clock() + timeout
+        with self._cv:
+            while True:
+                now = self.clock()
+                if self.owner == owner or self._free(now):
+                    if self.owner != owner:
+                        self.grants += 1
+                    self.owner, self._until = owner, max(self._until if self.owner == owner else 0.0, now + hold_s)
+                    self._depth += 1
+                    return True
+                left = min(end - now, self._until - now)
+                if end - now <= 0:
+                    return False
+                self._cv.wait(max(0.001, left))
+
+    def extend(self, owner: str, hold_s: float) -> None:
+        with self._cv:
+            if self.owner == owner:
+                self._until = max(self._until, self.clock() + hold_s)
+
+    def release(self, owner: str) -> None:
+        with self._cv:
+            if self.owner == owner:
+                self._depth -= 1
+                if self._depth <= 0:
+                    self.owner, self._depth, self._until = None, 0, 0.0
+                    self._cv.notify_all()
+
+    def holder(self) -> str | None:
+        with self._cv:
+            self._free(self.clock())
+            return self.owner
+
+
+class Subscription:
+    """One consumer's own bounded event queue (oldest dropped when full)."""
+
+    def __init__(self, client: "KissClient", maxsize: int = 512, name: str = ""):
+        self.client, self.name = client, name
+        self.q: queue.Queue = queue.Queue(maxsize=maxsize)
+        self.dropped = 0
+
+    def _put(self, ev) -> None:
+        while True:
+            try:
+                self.q.put_nowait(ev)
+                return
+            except queue.Full:
+                try:
+                    self.q.get_nowait()
+                    self.dropped += 1
+                except queue.Empty:
+                    pass
+
+    def get_event(self, timeout: float | None = None):
+        try:
+            return self.q.get(timeout=timeout)
+        except queue.Empty:
+            return None
+
+    def close(self) -> None:
+        self.client.unsubscribe(self)
+
+
 class ControlError(RuntimeError):
     def __init__(self, opcode: int, code: int):
         super().__init__(f"control opcode {opcode:#x} failed with error {code}")
@@ -88,8 +178,12 @@ class KissClient:
         self.read_timeout = read_timeout
         self._thread: threading.Thread | None = None
         self.connected = threading.Event()
+        self._reconnecting = threading.Event()
         self.keepalive = keepalive
         self._last_tx = time.monotonic()
+        self._subs: list[Subscription] = []
+        self._subs_lock = threading.Lock()
+        self.tx = TxLease()
 
     # ---- lifecycle ---------------------------------------------------------
     def start(self) -> "KissClient":
@@ -114,21 +208,27 @@ class KissClient:
     def __exit__(self, *exc):
         self.close()
 
-    def _reconnect(self) -> bool:
+    def _reconnect(self, attempts: int | None = None) -> bool:
         self.connected.clear()
-        for i in range(self.reconnect_attempts):
-            if self._stop.is_set():
-                return False
-            try:
-                self.t.close()
-                self.t.open()
-                self._dec = K.Decoder()  # partial frame from before the break is discarded
-                self.stats.reconnects += 1
-                self.connected.set()
-                return True
-            except TransportError:
-                time.sleep(self.reconnect_backoff * (2 ** i))
-        return False
+        if attempts is None:
+            self._reconnecting.set()
+        try:
+            for i in range(self.reconnect_attempts if attempts is None else attempts):
+                if self._stop.is_set():
+                    return False
+                try:
+                    self.t.close()
+                    self.t.open()
+                    self._dec = K.Decoder()  # partial frame from before the break is discarded
+                    self.stats.reconnects += 1
+                    self.connected.set()
+                    return True
+                except TransportError:
+                    time.sleep(self.reconnect_backoff * (2 ** i))
+            return False
+        finally:
+            if attempts is None:
+                self._reconnecting.clear()
 
     # ---- receive -------------------------------------------------------------
     def _reader(self) -> None:
@@ -158,7 +258,26 @@ class KissClient:
         except TransportError:
             self.stats.transport_errors += 1
 
+    def subscribe(self, maxsize: int = 512, name: str = "") -> Subscription:
+        """A separate event queue for one consumer (CR-007). Every received event goes to every subscription. Once a
+        client has subscriptions, its own queue (get_event/events) only fills if someone reads it."""
+        sub = Subscription(self, maxsize, name)
+        with self._subs_lock:
+            self._subs.append(sub)
+        return sub
+
+    def unsubscribe(self, sub: Subscription) -> None:
+        with self._subs_lock:
+            if sub in self._subs:
+                self._subs.remove(sub)
+
     def _put(self, ev) -> None:
+        with self._subs_lock:
+            subs = list(self._subs)
+        for sub in subs:
+            sub._put(ev)
+        if subs and not getattr(self, "_legacy_reader", False):
+            return
         while True:
             try:
                 self._q.put_nowait(ev)
@@ -209,6 +328,7 @@ class KissClient:
 
     def events(self, timeout: float | None = None, max_events: int | None = None):
         """Yield received events until `timeout` seconds pass with nothing new."""
+        self._legacy_reader = True
         n = 0
         while max_events is None or n < max_events:
             try:
@@ -218,6 +338,7 @@ class KissClient:
                 return
 
     def get_event(self, timeout: float | None = None):
+        self._legacy_reader = True
         try:
             return self._q.get(timeout=timeout)
         except queue.Empty:
@@ -226,11 +347,15 @@ class KissClient:
     # ---- transmit -----------------------------------------------------------
     def _write(self, data: bytes) -> None:
         with self._wlock:
+            if self._reconnecting.is_set():
+                # The reader is already reconnecting: fail now rather than block the caller (a transfer, a cancel,
+                # a shutdown) for the whole reconnect schedule
+                raise TransportError("link down: reconnecting")
             try:
                 self.t.write(data)
             except TransportError:
                 self.stats.transport_errors += 1
-                if not self._reconnect():
+                if not self._reconnect(attempts=1):       # one immediate reopen; the reader keeps trying after
                     raise
                 self.t.write(data)
             self.stats.tx_frames += 1
@@ -247,22 +372,19 @@ class KissClient:
     def send_full_packet(self, lsf: bytes, type_and_data: bytes) -> None:
         self.send_frame(K.PORT_FULL, K.full_packet(lsf, type_and_data))
 
-    def send_stream(self, lsf: bytes, payloads: list[bytes], interval: float = 0.040) -> int:
-        """Send a stream paced at `interval`. Returns frames sent; cancel() stops early."""
+    def send_stream(self, lsf: bytes, payloads: list[bytes], interval: float = 0.040, lead: int = 3) -> int:
+        """Send a stream on absolute 40 ms deadlines with `lead` frames written up front (CR-001, see
+        m17link.pacing). Returns frames sent; cancel() stops early (the caller then sends abort()). The last run's
+        pacing metrics are in self.last_pacing."""
+        from .pacing import StreamPacer
         if not K.lsf_valid(lsf) or not K.lsf_is_stream(lsf):
             raise ValueError("stream needs a valid stream LSF")
         self._cancel.clear()
         self.send_frame(K.PORT_STREAM, lsf)
-        t0 = time.monotonic()
-        sent = 0
-        for i, fr in enumerate(K.stream_frames(lsf, payloads)):
-            if self._cancel.is_set():
-                break
-            delay = t0 + (i + 1) * interval - time.monotonic()
-            if delay > 0:
-                time.sleep(delay)
-            self.send_frame(K.PORT_STREAM, fr)
-            sent += 1
+        pacer = StreamPacer(lambda f: self.send_frame(K.PORT_STREAM, f), lead=lead, interval=interval,
+                            cancelled=self._cancel.is_set)
+        sent = pacer.run(list(K.stream_frames(lsf, payloads)))
+        self.last_pacing = pacer.stats.summary()
         return sent
 
     def cancel(self) -> None:
@@ -304,14 +426,10 @@ class KissClient:
     def get_info(self) -> K.TncInfo:
         return K.TncInfo.unpack(self.control(K.OP_GET_INFO))
 
-    def get_status(self) -> dict:
-        b = self.control(K.OP_GET_STATUS)
-        names = ["tx_bursts", "tx_refused", "underruns", "dropped_host_frames", "dropped_rx_frames",
-                 "protocol_violations"]
-        d = {"armed": bool(b[0]), "arm_pending": bool(b[1]), "stream_active": bool(b[2])}
-        for i, n in enumerate(names):
-            d[n] = int.from_bytes(b[3 + 4 * i:7 + 4 * i], "big")
-        return d
+    def get_status(self, timeout: float = 1.0) -> dict:
+        """GET_STATUS. The 27-byte v1 answer always; the proposed extension (docs/coordination/
+        HOST_FIRMWARE_API_PROPOSAL.md) only when the radio appends it, so keys like on_air exist only then."""
+        return K.parse_status(self.control(K.OP_GET_STATUS, timeout=timeout))
 
     def request_tx_arm(self) -> bool:
         """Ask the radio to arm TX. Returns True only if it is already armed;

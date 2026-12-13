@@ -31,7 +31,7 @@ import struct
 import threading
 import time
 import zlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from .bearer import Bearer, BearerError, packet_air_time
 
@@ -96,6 +96,7 @@ class Stats:
     malformed: int = 0
     evicted_partials: int = 0
     rejected_storage: int = 0
+    acks_held: int = 0               # answers kept for the operator (ack_mode="manual")
 
     def overhead(self) -> float | None:
         """Wire bytes per application byte, minus 1 (0.10 = 10 % overhead). None before anything was sent."""
@@ -120,8 +121,17 @@ class OutMessage:
         self.created = time.monotonic()
         self.finished: float | None = None
         self.wire_bytes = 0
+        self.fragments_sent = 0          # every fragment handed to the bearer, repeats included
+        self.fragments_resent = 0        # of those, fragments sent before (selective retransmission)
+        self.sent_once: set[int] = set()
+        self.ack_rounds = 0              # acknowledgements received for this message
         self._done = threading.Event()
         self._xfer = None
+
+    @property
+    def missing(self) -> list[int]:
+        """Fragments the receiver has not confirmed (all of them until the first acknowledgement)."""
+        return [i for i in range(self.count) if i not in self.acked]
 
     @property
     def progress(self) -> float:
@@ -180,16 +190,36 @@ class Endpoint:
     def __init__(self, bearer: Bearer, own: str, *, ack_timeout: float = 3.0, max_retries: int = 4,
                  max_message: int = 1 << 20, max_partials: int = 16, max_partial_bytes: int = 4 << 20,
                  partial_ttl: float = 600.0, dedup_window: int = 256, rx_only: bool = False, seed: int | None = None,
-                 tick: float = 0.01):
+                 tick: float = 0.01, tx_gap: float = 0.0, ack_mode: str = "auto", fragment_mtu: int | None = None):
+        """tx_gap: half-duplex guard in seconds. When > 0, nothing is submitted until tx_gap has passed since our
+        previous transmission was handed over AND since the last datagram we received. A stream bearer reports a
+        datagram sent when its last frame is written, while the radio still airs a few buffered frames, and the far
+        radio needs time to switch from receive to transmit; without the guard the next fragment or the receiver's
+        ACK collides with that tail (docs/architecture/FILE_TRANSFER.md). 0 keeps the original behaviour. With the
+        stream bearer's CR-005 completion wait and its listen-before-talk (turnaround_s), 0 is the recommended value.
+
+        ack_mode: who decides that this station transmits acknowledgements (Q-4).
+          "auto"    answer at once (the original behaviour; simulations, unattended links the owner allowed)
+          "manual"  keep each answer in pending_acks() until the operator calls send_pending_acks(): no automatic
+                    transmission; the far end's ack_timeout must leave the operator time to press Send
+          "never"   receive only: never answer (as rx_only, but the endpoint can still send its own messages)
+
+        fragment_mtu: send fragments of at most this many bytes instead of the bearer's MTU (smaller fragments
+        survive frame loss better; tools/benchmark/adaptive_transport.py). Receivers need no setting."""
+        if ack_mode not in ("auto", "manual", "never"):
+            raise ValueError("ack_mode is auto, manual or never")
+        self.ack_mode = ack_mode
+        self._held: collections.deque = collections.deque(maxlen=64)
         self.b, self.own = bearer, own.upper()
         self.ack_timeout, self.max_retries = ack_timeout, max_retries
         self.max_message, self.max_partials, self.max_partial_bytes = max_message, max_partials, max_partial_bytes
         self.partial_ttl, self.dedup_window = partial_ttl, dedup_window
         self.rx_only = rx_only or not bearer.capabilities.can_transmit
         self.stats = Stats()
-        self.frag_payload = bearer.capabilities.mtu - DATA_HDR
+        mtu = bearer.capabilities.mtu if fragment_mtu is None else min(fragment_mtu, bearer.capabilities.mtu)
+        self.frag_payload = mtu - DATA_HDR
         if not self.rx_only and self.frag_payload < FIRST_HDR - DATA_HDR + MAX_NAME + 16:
-            raise BearerError(f"bearer MTU {bearer.capabilities.mtu} B is too small for this layer")
+            raise BearerError(f"fragment MTU {mtu} B is too small for this layer")
         # An ACK bitmap must fit one bearer payload: that bounds the fragments of one message.
         self.max_fragments = min(0xFFFF, (bearer.capabilities.mtu - 6) * 8) if bearer.capabilities.mtu > 6 else 0
         self._ids = itertools.count(random.Random(seed).randrange(1 << 16))
@@ -205,6 +235,10 @@ class Endpoint:
         self._ctl: collections.deque[tuple[str, bytes]] = collections.deque(maxlen=64)
         self._stop = threading.Event()
         self._tick = tick
+        self.tx_gap = tx_gap
+        self._last_xfer = None
+        self._last_tx_end = 0.0
+        self._last_rx = 0.0
         bearer.on_receive(self._on_datagram)
         self._thread = threading.Thread(target=self._run, name="m17link-apl", daemon=True)
         self._thread.start()
@@ -284,6 +318,7 @@ class Endpoint:
 
     def _submit(self, dst: str, payload: bytes, m: OutMessage | None = None):
         t = self.b.submit(dst, payload)
+        self._last_xfer, self._last_tx_end = t, 0.0
         self.stats.wire_bytes_sent += len(payload)
         self.stats.wire_packets_sent += 1
         if m is not None:
@@ -294,8 +329,24 @@ class Endpoint:
     def _busy(self) -> bool:
         return any(o._xfer is not None and not o._xfer.done for o in self._out.values())
 
+    def _guard(self, now: float) -> bool:
+        """True while the half-duplex guard (tx_gap) forbids a new transmission."""
+        if self.tx_gap <= 0:
+            return False
+        t = self._last_xfer
+        if t is not None:
+            if not t.done:
+                return True
+            if not self._last_tx_end:
+                self._last_tx_end = now
+            if now < self._last_tx_end + self.tx_gap:
+                return True
+        return now < self._last_rx + self.tx_gap
+
     def _step_sender(self) -> None:
         now = time.monotonic()
+        if self._guard(now):
+            return
         if self._ctl and not self._busy():
             dst, p = self._ctl.popleft()
             try:
@@ -338,6 +389,10 @@ class Endpoint:
                 m.pending.popleft()
                 m.state = MsgState.SENDING
                 self.stats.fragments_sent += 1
+                m.fragments_sent += 1
+                if idx in m.sent_once:
+                    m.fragments_resent += 1
+                m.sent_once.add(idx)
                 return
             if m.state == MsgState.WAITING_ACK and now >= m.deadline:
                 if m.retries >= self.max_retries:
@@ -360,6 +415,7 @@ class Endpoint:
         # message whose every fragment was lost would wait for an ACK that never comes (found by the soak test).
         if count != m.count and not flags & F_UNKNOWN:
             return
+        m.ack_rounds += 1
         if flags & F_COMPLETE:
             m.acked = set(range(m.count))
             self.stats.app_bytes_sent += len(m.data)
@@ -378,9 +434,45 @@ class Endpoint:
 
     # ---- receiving ------------------------------------------------------------------------------------------------
     def _answer(self, dst: str, payload: bytes) -> None:
-        if not self.rx_only:
-            self._ctl.append((dst, payload))
-            self.stats.acks_sent += 1
+        if self.rx_only or self.ack_mode == "never":
+            return
+        if self.ack_mode == "manual":
+            # one pending answer per (peer, message): a newer bitmap replaces an older one
+            for i, (d, p) in enumerate(self._held):
+                if d == dst and p[2:4] == payload[2:4]:
+                    del self._held[i]
+                    break
+            self._held.append((dst, payload))
+            self.stats.acks_held += 1
+            return
+        self._ctl.append((dst, payload))
+        self.stats.acks_sent += 1
+
+    def pending_acks(self) -> list[dict]:
+        """Answers waiting for the operator (ack_mode="manual")."""
+        with self._lock:
+            out = []
+            for dst, p in self._held:
+                flags, mid, count = p[1], *struct.unpack(">HH", p[2:6])
+                have = len(_bitmap_set(p[6:], count)) if count else 0
+                out.append({"to": dst, "id": mid, "complete": bool(flags & F_COMPLETE), "have": have,
+                            "count": count, "unknown": bool(flags & F_UNKNOWN), "rejected": bool(flags & F_REJECTED)})
+            return out
+
+    def send_pending_acks(self) -> int:
+        """The operator's go-ahead: transmit every waiting answer. Returns how many were queued."""
+        with self._lock:
+            n = len(self._held)
+            while self._held:
+                self._ctl.append(self._held.popleft())
+                self.stats.acks_sent += 1
+            return n
+
+    def discard_pending_acks(self) -> int:
+        with self._lock:
+            n = len(self._held)
+            self._held.clear()
+            return n
 
     def _ack(self, p: _Partial | None, src: str, mid: int, count: int, flags: int, bm: bytes = b"") -> None:
         if p is not None:
@@ -390,6 +482,7 @@ class Endpoint:
     def _on_datagram(self, d) -> None:
         if d.dst not in (self.own, "@ALL", "local", "?") and not d.dst.startswith("#"):
             return
+        self._last_rx = time.monotonic()
         p = d.payload
         try:
             if len(p) < 4 or p[0] >> 4 != VERSION:

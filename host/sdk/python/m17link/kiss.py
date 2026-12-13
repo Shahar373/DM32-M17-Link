@@ -207,6 +207,34 @@ ERR_NONE, ERR_UNKNOWN_OPCODE, ERR_BAD_LENGTH, ERR_NOT_ALLOWED, ERR_BUSY, ERR_VER
 CAP_RX_STREAM, CAP_RX_PACKET, CAP_TX_STREAM, CAP_TX_PACKET = 1, 2, 4, 8
 CAP_BERT, CAP_VOICE_3200, CAP_VOICE_1600 = 16, 32, 64
 CAP_SIMULATION = 1 << 15
+# TNC status extension (capability STATUS_EXT, bit 8): implemented in the firmware by Session 2 (CR-003..006,
+# firmware/host_interface/m17_tnc.c at fef59f1; docs/protocol/KISS_INTERFACE.md section 2.1). GET_INFO appends
+# info_ext_version, channel_can, own address; GET_STATUS appends 17 bytes (status_ext_version 2). Bytes 0..11 are the
+# layout first proposed by Session 1 (version 1, 12 bytes, still parsed); bytes 12..16 are v2's. Without bit 8 both
+# answers are the v1 bytes. A field the radio does not fill is unknown (its `valid` bit clear, or 0xFF/0xFFFFFFFF),
+# never a zero: parse_status() returns None for it.
+CAP_STATUS_EXT = 1 << 8
+STATUS_V1_LEN = 27
+STATUS_EXT_VERSION = 1             # the oldest extension layout this parser accepts
+STATUS_EXT_LEN = 12                # v1: ext_version, flags, zero_fill u32, tx_completed u32, channel_can, last_refusal
+STATUS_EXT_V2 = 2
+STATUS_EXT_V2_LEN = 17             # v2 adds last_result, result_seq, queued, capacity, valid
+ST_ON_AIR, ST_TX_INHIBIT, ST_CHANNEL_BUSY, ST_RX_ACTIVE = 1, 2, 4, 8
+# `valid` (v2 byte 16): which radio-side fields the radio filled
+V_ZERO_FILL, V_ON_AIR, V_QUEUE, V_INHIBIT, V_REFUSAL, V_CHANNEL = 0x01, 0x02, 0x04, 0x08, 0x10, 0x20
+UNKNOWN8, UNKNOWN32 = 0xFF, 0xFFFFFFFF
+REFUSAL_REASONS = {0: "none", 1: "not armed", 2: "TX inhibit", 3: "busy channel", 4: "source callsign mismatch",
+                   5: "not an M17 channel", 6: "encryption requested", 7: "previous transmission still on air",
+                   8: "TX not supported by this profile", 9: "maximum TX time",
+                   10: "the radio declined (its own checks, e.g. a CAN other than the channel's)",
+                   11: "the radio's stream queue was full (frame dropped)"}
+# last_result (v2 byte 12): what became of the latest host TX
+RESULT_NONE, RESULT_SENT, RESULT_SENT_ZERO_FILL, RESULT_ABORTED, RESULT_UNDERRUN, RESULT_MAX_TIME, RESULT_REFUSED, \
+    RESULT_RADIO_ENDED, RESULT_PACKET_QUEUED, RESULT_HANDED_OFF = range(10)
+TX_RESULTS = {0: "none", 1: "sent (aired to its EOS frame)", 2: "sent with zero-filled frames", 3: "aborted",
+              4: "underrun (80 ms watchdog)", 5: "maximum TX time", 6: "refused",
+              7: "the radio ended it before the EOS frame", 8: "packet handed to the radio (air time not confirmed)",
+              9: "stream handed off (this radio reports no end)"}
 
 
 @dataclass
@@ -240,11 +268,16 @@ class TncInfo:
     capabilities: int
     profile: str
     max_tx_seconds: int
+    channel_can: int | None = None     # proposed extension only; None = not reported
+    own_src: int | None = None         # proposed extension only (encoded M17 address)
 
     def pack(self) -> bytes:
         fw, pr = self.firmware.encode()[:32], self.profile.encode()[:32]
         return (bytes([self.protocol_version]) + self.capabilities.to_bytes(4, "big")
-                + self.max_tx_seconds.to_bytes(2, "big") + bytes([len(fw)]) + fw + bytes([len(pr)]) + pr)
+                + self.max_tx_seconds.to_bytes(2, "big") + bytes([len(fw)]) + fw + bytes([len(pr)]) + pr
+                + (b"" if self.channel_can is None and self.own_src is None else
+                   bytes([1, 0xFF if self.channel_can is None else self.channel_can & 0xF])
+                   + (self.own_src or 0).to_bytes(6, "big")))
 
     @classmethod
     def unpack(cls, b: bytes) -> "TncInfo":
@@ -257,4 +290,84 @@ class TncInfo:
         if o >= len(b) or o + 1 + b[o] > len(b):
             raise ValueError("GET_INFO response truncated")
         pr = b[o + 1:o + 1 + b[o]].decode(errors="replace")
-        return cls(pv, fw, caps, pr, mx)
+        info = cls(pv, fw, caps, pr, mx)
+        e = b[o + 1 + b[o]:]
+        # PROPOSED extension (CR-006): info_ext_version, channel_can (0xFF unknown), own source address (6 B)
+        if len(e) >= 8 and e[0] >= 1:
+            info.channel_can = None if e[1] == 0xFF else e[1] & 0xF
+            info.own_src = int.from_bytes(e[2:8], "big") or None
+        return info
+
+
+STATUS_COUNTERS = ("tx_bursts", "tx_refused", "underruns", "dropped_host_frames", "dropped_rx_frames",
+                   "protocol_violations")
+
+
+def parse_status(b: bytes) -> dict:
+    """GET_STATUS answer -> dict. v1 (27 bytes) always; the proposed extension only when present and of a known
+    version. Unknown trailing bytes are ignored (forward compatible)."""
+    if len(b) < STATUS_V1_LEN:
+        raise ValueError(f"GET_STATUS answer too short ({len(b)} B)")
+    d = {"armed": bool(b[0]), "arm_pending": bool(b[1]), "stream_active": bool(b[2])}
+    for i, n in enumerate(STATUS_COUNTERS):
+        d[n] = int.from_bytes(b[3 + 4 * i:7 + 4 * i], "big")
+    e = b[STATUS_V1_LEN:]
+    if len(e) >= STATUS_EXT_LEN and e[0] >= STATUS_EXT_VERSION:
+        f = e[1]
+        zf = int.from_bytes(e[2:6], "big")
+        d.update(status_ext=e[0], on_air=bool(f & ST_ON_AIR), tx_inhibit=bool(f & ST_TX_INHIBIT),
+                 channel_busy=bool(f & ST_CHANNEL_BUSY), rx_active=bool(f & ST_RX_ACTIVE),
+                 zero_fill=None if zf == UNKNOWN32 else zf, tx_completed=int.from_bytes(e[6:10], "big"),
+                 channel_can=None if e[10] == UNKNOWN8 else e[10] & 0xF,
+                 last_refusal=REFUSAL_REASONS.get(e[11], f"code {e[11]}"), last_refusal_code=e[11])
+        if e[0] >= STATUS_EXT_V2 and len(e) >= STATUS_EXT_V2_LEN:
+            v = e[16]
+            d.update(last_result_code=e[12], last_result=TX_RESULTS.get(e[12], f"code {e[12]}"), result_seq=e[13],
+                     queued=e[14] if v & V_QUEUE and e[14] != UNKNOWN8 else None,
+                     capacity=e[15] if v & V_QUEUE and e[15] != UNKNOWN8 else None, valid=v,
+                     # on_air comes from the TNC itself too (stream open or draining); 0x02 says the radio's end of
+                     # the stream is known, so a v2 completion can be "confirmed" rather than "handed off"
+                     on_air_radio=bool(v & V_ON_AIR))
+            if not v & V_ZERO_FILL:
+                d["zero_fill"] = None
+            if not v & V_INHIBIT:                       # e.g. no radio service: the flag bit is 0 but means "unknown"
+                d["tx_inhibit"] = None
+            # refusals the TNC makes itself (not armed, still on air...) are always reported; 0x10 says the radio's
+            # own refusal reasons (inhibit, encryption, radio declined) are reported too
+            d["radio_refusals"] = bool(v & V_REFUSAL)
+            if not v & V_CHANNEL:                       # reserved: no firmware reports channel activity yet
+                d["channel_busy"] = d["rx_active"] = None
+    return d
+
+
+def seq_advanced(old: int | None, new: int | None) -> int:
+    """How far result_seq moved (u8, wraps). The host polls far faster than 256 results can happen."""
+    if old is None or new is None:
+        return 0
+    return (new - old) & 0xFF
+
+
+def pack_status_ext(on_air: bool, tx_inhibit: bool, channel_busy: bool, rx_active: bool, zero_fill: int | None,
+                    tx_completed: int, channel_can: int | None, last_refusal: int, *, version: int = STATUS_EXT_VERSION,
+                    last_result: int = 0, result_seq: int = 0, queued: int | None = None,
+                    capacity: int | None = None, valid: int = 0x1F) -> bytes:
+    """The extension bytes GET_STATUS appends, as m17_tnc.c writes them (simulators, conformance vectors). version 1
+    is the 12-byte proposed layout; version 2 the firmware's 17 bytes. With version 2 the flags and fields whose
+    `valid` bit is clear are written as the firmware writes them (0xFF / 0xFFFFFFFF, flags off)."""
+    if version >= STATUS_EXT_V2 and not valid & V_CHANNEL:
+        channel_busy = rx_active = False
+    if version >= STATUS_EXT_V2 and not valid & V_ZERO_FILL:
+        zero_fill = None
+    if version >= STATUS_EXT_V2 and not valid & V_INHIBIT:
+        tx_inhibit = False
+    flags = (ST_ON_AIR * bool(on_air)) | (ST_TX_INHIBIT * bool(tx_inhibit)) | (ST_CHANNEL_BUSY * bool(channel_busy)) \
+        | (ST_RX_ACTIVE * bool(rx_active))
+    out = bytes([version, flags]) + (UNKNOWN32 if zero_fill is None else zero_fill & 0xFFFFFFFF).to_bytes(4, "big") + \
+        (tx_completed & 0xFFFFFFFF).to_bytes(4, "big") + bytes([UNKNOWN8 if channel_can is None else channel_can & 0xF,
+                                                                  last_refusal & 0xFF])
+    if version >= STATUS_EXT_V2:
+        q_ok = valid & V_QUEUE
+        out += bytes([last_result & 0xFF, result_seq & 0xFF,
+                      queued & 0xFF if q_ok and queued is not None else UNKNOWN8,
+                      capacity & 0xFF if q_ok and capacity is not None else UNKNOWN8, valid & 0xFF])
+    return out

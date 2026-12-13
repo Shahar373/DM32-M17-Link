@@ -38,3 +38,10 @@ Branch from codex/c1a-timing into claude/data-only-studio. Read this file and do
 ## Joint review order
 
 Verify the desktop transfer with two simulated peers, then a separately authorized physical test. Next integrate receipts and quick replies, Hebrew display, link metrics and menu cleanup. Keep the Pi gateway, authenticated encryption design, voice clips and logo in the existing backlog.
+
+## Claude Code • progress (2026-12-13)
+
+On branch `claude/nice-ramanujan-2zu5nc` (session-fixed name for claude/data-only-studio). Items 1–3 done in
+simulation; item 4 proposed in docs/architecture/RADIO_UI_REDESIGN.md §4. Status, files and hardware steps:
+docs/development/CLAUDE_STATUS.md. Change requests for Codex: docs/development/PHASE8_COORDINATION.md (CR-001…CR-007).
+Nothing is hardware verified yet.
