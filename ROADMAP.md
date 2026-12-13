@@ -2,7 +2,7 @@
 
 ## Phase 8 (in progress)
 
-[Codec timing, DATA ONLY host mode and proposed Claude Studio work](docs/development/PHASE8.md). Hardware timing remains open.
+[Codec timing, DATA ONLY host mode and proposed Claude Studio work](docs/development/PHASE8.md). Hardware timing remains open. Claude's DATA ONLY Studio work, simulation and change requests: [CLAUDE_STATUS.md](docs/development/CLAUDE_STATUS.md), [PHASE8_COORDINATION.md](docs/development/PHASE8_COORDINATION.md).
 
 Ordered by dependency. Items marked **(operator)** need a human at the bench and the hardware gate in
 [BUILD_GUIDE §5](docs/development/BUILD_GUIDE.md#5-hardware-gate).
