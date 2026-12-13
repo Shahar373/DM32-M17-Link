@@ -19,6 +19,19 @@ static void sat32(uint32_t *v, uint32_t add)
     *v = *v > 0xFFFFFFFFu - add ? 0xFFFFFFFFu : *v + add;
 }
 
+/* a long transmission: halve every counter together, so ratios hold and new frames keep counting (Phase 9.7) */
+static void rescale(m17l_lq_tx_t *c)
+{
+    c->frames >>= 1;
+    c->frames_bad >>= 1;            /* floor on both: frames_bad <= frames still holds */
+    c->lich_bad >>= 1;
+    c->fn_missing >>= 1;
+    c->bits_corrected >>= 1;
+    c->rssi_sum /= 2;
+    c->rssi_n >>= 1;
+    c->flags |= M17L_LQ_F_SCALED;
+}
+
 static void wbegin(m17l_lq_t *q) { q->seq++; BARRIER(); }
 static void wend(m17l_lq_t *q) { BARRIER(); q->seq++; }
 
@@ -144,19 +157,13 @@ void m17l_lq_frame(m17l_lq_t *q, uint16_t fn_raw, int errs, bool lich_bad, int16
     if (!(c->flags & M17L_LQ_F_OPEN))
         open_cur(q, now);           /* frames before any LSF: the source is unknown until one comes */
     c->last_ms = now;
-    /* a transmission of 65535 frames (44 minutes) keeps its statistics as they were: ratios stay consistent */
-    bool full = c->frames == 0xFFFFu;
     if (c->flags & M17L_LQ_F_SRC) {
         m17l_lq_station_t *s = find(q, c->src);
         if (s != NULL)
             s->heard_ms = now ? now : 1u;
     }
-    if (full) {
-        if (errs >= 0 && (fn_raw & 0x8000u))
-            close_cur(q, true);
-        wend(q);
-        return;
-    }
+    if (c->frames == 0xFFFFu || c->rssi_n == 0xFFFFu)
+        rescale(c);                 /* 44 minutes of frames: halve, then go on counting */
     c->frames++;
     if (lich_bad)
         sat16(&c->lich_bad, 1);
@@ -166,7 +173,7 @@ void m17l_lq_frame(m17l_lq_t *q, uint16_t fn_raw, int errs, bool lich_bad, int16
         if (c->rssi_n == 0 || rssi > c->rssi_max)
             c->rssi_max = rssi;
         c->rssi_last = rssi;
-        c->rssi_sum += rssi;    /* rssi_n <= frames < 65535 here */
+        c->rssi_sum += rssi;    /* rssi_n < 65535 here (rescaled above) */
         c->rssi_n++;
     }
     if (errs < 0) {
@@ -197,7 +204,9 @@ void m17l_lq_packet(m17l_lq_t *q, uint64_t src, int16_t rssi, uint32_t now)
     if ((c->flags & M17L_LQ_F_OPEN) && (c->flags & M17L_LQ_F_SRC) && c->src == src) {
         c->flags |= M17L_LQ_F_PACKET;
         c->last_ms = now;
-        if (rssi != M17L_LQ_RSSI_NONE && c->rssi_n < 0xFFFFu) {
+        if (rssi != M17L_LQ_RSSI_NONE && c->rssi_n == 0xFFFFu)
+            rescale(c);
+        if (rssi != M17L_LQ_RSSI_NONE) {
             if (c->rssi_n == 0 || rssi < c->rssi_min)
                 c->rssi_min = rssi;
             if (c->rssi_n == 0 || rssi > c->rssi_max)

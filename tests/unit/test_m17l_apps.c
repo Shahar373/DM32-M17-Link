@@ -1519,19 +1519,46 @@ static void test_lq(void)
     CHECK(n == M17L_LQ_STATIONS && !m17l_lq_station(&q, Bs, &s));
     CHECK(m17l_lq_heard(&q, 0, &s) && s.last.src == 0x100000ull + M17L_LQ_STATIONS + 1u);
 
-    /* saturation: counters stop at their maximum, they never wrap */
+    /* a long transmission (Phase 9.7): at 65535 frames every counter is halved together and SCALED set; the
+     * ratios hold and keep following the link instead of freezing (the old behavior stopped counting at 44 min) */
     m17l_lq_lsf(&q, A, now);
-    for (uint32_t i = 0; i < 70000u; i++)
-        m17l_lq_frame(&q, (uint16_t)(i & 0x7FFF), 200, false, -50, now += 1);
-    CHECK(m17l_lq_current(&q, &c) && c.frames == 0xFFFF && c.bits_corrected == 0xFFFFu * 200u && c.rssi_n == 0xFFFF);
-    CHECK(m17l_lq_rssi_avg(&c) == -50 && m17l_lq_cbr_ppm(&c) == 200u * 1000000u / 272u);    /* consistent */
-    CHECK(m17l_lq_active(&c, now));
+    for (uint32_t i = 0; i < 65535u; i++)
+        m17l_lq_frame(&q, (uint16_t)(i & 0x7FFF), 200, (i % 4u) == 0, -50, now += 1);
+    CHECK(m17l_lq_current(&q, &c) && c.frames == 0xFFFF && !(c.flags & M17L_LQ_F_SCALED));
+    CHECK(c.bits_corrected == 0xFFFFu * 200u && c.rssi_n == 0xFFFF && c.lich_bad == 16384);
+    m17l_lq_frame(&q, 0x7FFF, 200, false, -50, now += 1);
+    CHECK(m17l_lq_current(&q, &c) && (c.flags & M17L_LQ_F_SCALED) && c.frames == 32768 && c.rssi_n == 32768);
+    CHECK(c.lich_bad == 8192 && c.bits_corrected == 0xFFFFu * 100u + 200u);
+    CHECK(m17l_lq_rssi_avg(&c) == -50);
+    uint32_t cbr = m17l_lq_cbr_ppm(&c), want = 200u * 1000000u / 272u;
+    CHECK(cbr + want / 5000u >= want && cbr <= want + want / 5000u);   /* the ratio holds across the halving (0.02%) */
+    /* the link gets worse after 44 minutes: the ratio follows it (frozen counters would still say 200) */
+    for (uint32_t i = 0; i < 40000u; i++)
+        m17l_lq_frame(&q, (uint16_t)(i & 0x7FFF), 0, false, -90, now += 1);
+    CHECK(m17l_lq_current(&q, &c) && c.frames < 0xFFFF && m17l_lq_cbr_ppm(&c) < want / 2u);
+    CHECK(m17l_lq_rssi_avg(&c) < -60 && c.rssi_min == -90 && c.rssi_max == -50);
+    CHECK(c.frames_bad <= c.frames && m17l_lq_active(&c, now));
+    /* many halvings: counts stay bounded, never wrap */
+    for (uint32_t i = 0; i < 300000u; i++)
+        m17l_lq_frame(&q, 0, (i & 1u) ? -1 : 10, true, -70, now += 1);
+    CHECK(m17l_lq_current(&q, &c) && c.frames >= 32768 && c.frames_bad <= c.frames && c.lich_bad <= c.frames);
+    CHECK(c.frames_bad * 3u >= c.frames && c.frames_bad * 3u <= c.frames * 2u);  /* about half bad, as sent */
     m17l_lq_frame(&q, 0x8000u, 0, false, -50, now += 1);  /* the end still ends it */
-    CHECK(m17l_lq_current(&q, &c) && (c.flags & M17L_LQ_F_EOS));
+    CHECK(m17l_lq_current(&q, &c) && (c.flags & M17L_LQ_F_EOS) && (c.flags & M17L_LQ_F_SCALED));
+    CHECK(m17l_lq_station(&q, A, &s) && (s.last.flags & M17L_LQ_F_SCALED) && s.cbr_avg_ppm != 0xFFFF);
+    /* a new transmission starts unscaled */
     for (uint32_t i = 0; i < 70000u; i++)
         m17l_lq_frame(&q, 0, -1, false, M17L_LQ_RSSI_NONE, now += 1);
-    CHECK(m17l_lq_current(&q, &c) && c.frames_bad == 0xFFFF && c.frames == 0xFFFF);
+    CHECK(m17l_lq_current(&q, &c) && c.frames_bad == c.frames && (c.flags & M17L_LQ_F_SCALED));
     CHECK(m17l_lq_cbr_ppm(&c) == UINT32_MAX);           /* no decoded frame */
+    /* RSSI samples from packets alone can reach the limit too: halved, never wrapped */
+    m17l_lq_end(&q, now);
+    m17l_lq_lsf(&q, A, now += 2000u);
+    m17l_lq_frame(&q, 1, 0, false, -40, now += 1);
+    for (uint32_t i = 0; i < 70000u; i++)
+        m17l_lq_packet(&q, A, -60, now);
+    CHECK(m17l_lq_current(&q, &c) && c.rssi_n > 0 && c.rssi_n < 0xFFFF && (c.flags & M17L_LQ_F_SCALED));
+    CHECK(m17l_lq_rssi_avg(&c) <= -59 && m17l_lq_rssi_avg(&c) >= -60);
     /* a reader during a write (odd sequence) never gets a torn copy: it reports failure */
     q.seq |= 1u;
     CHECK(!m17l_lq_current(&q, &c) && !m17l_lq_station(&q, A, &s));

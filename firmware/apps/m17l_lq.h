@@ -21,7 +21,11 @@
  *   bits_corrected  coded bits the Viterbi decoder corrected, summed over decoded frames (272 coded bits each):
  *                   a corrected-bit ratio, bits_corrected / (272 x decoded frames), estimates the channel's raw bit
  *                   errors only while the decodes are right
- * Counters saturate; they never wrap. A transmission's statistics stop at 65535 frames (44 minutes), all together.
+ * Counters never wrap. When a transmission reaches 65535 frames (44 minutes) or 65535 RSSI samples, all its counters
+ * are halved together (frames, frames_bad, lich_bad, fn_missing, bits_corrected, the RSSI sum and count) and
+ * M17L_LQ_F_SCALED is set: the ratios stay consistent and keep following the link, with older frames weighing less
+ * at each halving. The counts are then no longer the number of frames received; a reader shows ratios, or says the
+ * counts are scaled. Totals over all transmissions (transmissions, unattributed, packets) saturate at UINT32_MAX.
  */
 #ifndef M17L_LQ_H
 #define M17L_LQ_H
@@ -47,6 +51,7 @@ extern "C" {
 #define M17L_LQ_F_OPEN 0x04u            /* not ended yet (the reader also checks M17L_LQ_ACTIVE_MS) */
 #define M17L_LQ_F_EOS 0x08u             /* ended by the end-of-stream frame (else: loss of signal, gap, new source) */
 #define M17L_LQ_F_PACKET 0x10u          /* a packet (with a valid CRC) came in this transmission */
+#define M17L_LQ_F_SCALED 0x20u          /* the counters were halved at least once (a transmission over 65535 frames) */
 
 typedef struct {
     uint64_t src;                       /* 48-bit M17 address, with M17L_LQ_F_SRC */

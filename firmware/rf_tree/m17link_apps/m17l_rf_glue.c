@@ -478,6 +478,7 @@ HEALTH_PART health_lq(m17l_kv_fn kv, void *ctx)
 	kv(ctx, "lq.src", (c.flags & M17L_LQ_F_SRC) ? b : "-");
 	kv(ctx, "lq.active", m17l_lq_active(&c, hal_millis()) ? "1" : "0");
 	kv(ctx, "lq.late", (c.flags & M17L_LQ_F_LATE) ? "1" : "0");
+	kv(ctx, "lq.scaled", (c.flags & M17L_LQ_F_SCALED) ? "1" : "0");	// counts halved (over 65535 frames): ratios only
 	snprintf(b, sizeof b, "%u", (unsigned)c.frames);
 	kv(ctx, "lq.frames", b);
 	snprintf(b, sizeof b, "%u", (unsigned)c.frames_bad);

@@ -23,8 +23,14 @@ no BER claim.
 | `m17l_lq_cbr_ppm` | `bits_corrected / (272 × decoded frames)` | **corrected-bit ratio**, an estimate of the raw channel error rate that holds only while the decodes are right | `UINT32_MAX`: no decoded frame |
 | `packets`, `M17L_LQ_F_PACKET` | M17 packets that passed their CRC | | packet CRC failures have no trustworthy source: counted only by the receiver's own `pkt_stats`, not per station |
 
-Counters saturate, never wrap. A transmission stops counting at 65,535 frames (44 min), all fields together, so its
-ratios stay consistent.
+Counters never wrap. When a transmission reaches 65,535 frames (44 min) or 65,535 RSSI samples, every counter of
+that transmission is halved together (frames, frames_bad, lich_bad, fn_missing, bits_corrected, RSSI sum and
+count), and `M17L_LQ_F_SCALED` is set (Phase 9.7). The ratios stay consistent to within 0.02 % across a halving and
+keep following the link: older frames weigh less at each halving. Before Phase 9.7 the counters froze at 65,535, so a
+link that got worse after 44 minutes still showed its first 44 minutes. After a halving the counts are weights, not
+frames received: the debug link reports `lq.scaled=1`, and the radio's Link quality screen still prints the counts
+(its percentages are right; marking the counts as scaled on that screen is open, see KNOWN_ISSUES). Totals across
+transmissions (`transmissions`, `unattributed`, `packets`) saturate at UINT32_MAX and per-station counts at 65,535.
 
 ## 2. Attribution and transitions
 
@@ -75,7 +81,7 @@ Suggested wording (the UI decides): "RSSI −93 dBm", "Frames lost 2 of 250", "F
 
 ## 6. Debug link / kit
 
-`m17l_rf_health` adds: `lq.src`, `lq.active`, `lq.late`, `lq.frames`, `lq.frames_bad`, `lq.lich_bad`,
+`m17l_rf_health` adds: `lq.src`, `lq.active`, `lq.late`, `lq.scaled`, `lq.frames`, `lq.frames_bad`, `lq.lich_bad`,
 `lq.fn_missing`, `lq.bits_corrected`, `lq.corrected_ppm`, `lq.rssi_avg_dbm`, `lq.unattributed` ("-" when
 unavailable).
 
