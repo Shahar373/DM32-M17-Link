@@ -1,0 +1,82 @@
+diff --git a/core/debuglink/debuglink_m17_bench.c b/core/debuglink/debuglink_m17_bench.c
+index 806eca11..96ac2d45 100644
+--- a/core/debuglink/debuglink_m17_bench.c
++++ b/core/debuglink/debuglink_m17_bench.c
+@@ -120,6 +120,10 @@ void debuglink_m17_bench_view(dl_text_t *t)
+ 		(unsigned)result.cos_calls, (unsigned)result.exp2_cycles, (unsigned)result.exp2_calls,
+ 		(unsigned)result.log2_cycles, (unsigned)result.log2_calls, (unsigned)result.rfft_cycles,
+ 		(unsigned)result.rfft_calls, (unsigned)result.irfft_cycles, (unsigned)result.irfft_calls);
++#if CONFIG_M17LINK_C2_1600 && CONFIG_M17_STATIC_CODEC && CONFIG_TASK_CPU
++	dl_text(t, "c2.dq40=%u\nc2.env40=%u\nc2.syn40=%u\n",
++		(unsigned)result.c16_dsp[0], (unsigned)result.c16_dsp[1], (unsigned)result.c16_dsp[2]);
++#endif
+ }
+ 
+ void debuglink_m17_cal_view(dl_text_t *t)
+diff --git a/core/m17/m17_bench.c b/core/m17/m17_bench.c
+index 06ee6d99..75b3d29f 100644
+--- a/core/m17/m17_bench.c
++++ b/core/m17/m17_bench.c
+@@ -131,6 +131,12 @@ static void bench_1600(c2fx_dec_t *dec, void *encoder, c2fx_scratch_t *scratch,
+ 		xTaskResumeAll();
+ 		bench_yield();
+ 	}
++	// Separate scheduled replay; keep probe reads out of both timing populations.
++	c2x1600_dec_init(d);
++	for (unsigned i = 0; i < 2; i++) {
++		c2x1600_profile_half(d, i == 0 ? bits : NULL, pcm, scratch, result->c16_dsp);
++		bench_yield();
++	}
+ #endif
+ 	// The voice path initialises the decoder at each call; leave it as a fresh one
+ 	c2x1600_dec_init(d);
+diff --git a/core/m17/m17_bench.h b/core/m17/m17_bench.h
+index 40a7366c..7089fb5e 100644
+--- a/core/m17/m17_bench.h
++++ b/core/m17/m17_bench.h
+@@ -41,6 +41,7 @@ typedef struct {
+ 	uint32_t c16_dec_mean;
+ #if CONFIG_TASK_CPU
+ 	uint32_t c16_ns[2];
++	uint32_t c16_dsp[3];
+ #endif
+ 	uint32_t c16_dec_crc;
+ 	uint32_t c16_enc_cycles;
+diff --git a/tests/host/m17BenchTest.c b/tests/host/m17BenchTest.c
+index cffea768..11fbdd56 100644
+--- a/tests/host/m17BenchTest.c
++++ b/tests/host/m17BenchTest.c
+@@ -332,7 +332,11 @@ static bool calibration_checks(void)
+ 	const char *line = strstr(buf, "c2.irfft_calls=");
+ 	const char *end = line != NULL ? strchr(line, '\n') : NULL;
+ 
++	#if CONFIG_M17LINK_C2_1600 && CONFIG_TASK_CPU
++	if (text.full || end == NULL || strcmp(end + 1, "c2.dq40=4\nc2.env40=4\nc2.syn40=4\n") != 0)
++#else
+ 	if (text.full || end == NULL || end[1] != '\0')
++#endif
+ 		return false;
+ 	dl_text_init(&text, buf, sizeof buf);
+ 	debuglink_m17_cal_view(&text);
+@@ -363,7 +367,7 @@ static bool calibration_checks(void)
+ static bool bench_yields(void)
+ {
+ 	m17_bench_result_t result;
+-	unsigned want = 50u + 10u + 2u + TIMED_ENCODES + 2u * C16_HALVES + C16_REPLAY;
++	unsigned want = 50u + 10u + 2u + TIMED_ENCODES + 2u * C16_HALVES + 2u * C16_REPLAY;
+ 
+ 	yields = yields_suspended = 0;
+ 	if (!m17_bench_run(&dec, ENC, scratch, pcm, &result) || yields < want || yields_suspended != 0 || held != 0) {
+diff --git a/tools/rfoundry_debug.py b/tools/rfoundry_debug.py
+index 497df09b..0e4a4fa7 100644
+--- a/tools/rfoundry_debug.py
++++ b/tools/rfoundry_debug.py
+@@ -1707,7 +1707,7 @@ class DebugLink:
+         # DM32-M17-Link: the Codec 2 1600 stage (m17link-experimental) when the image has it
+         for key in ("c2.loop_cycles", "c2.dec_nosched", "c2.dec_masked", "c2.enc_cycles", "c2.enc_mean", "c2.enc_frame",
+                     "c2.c1600_dec_cycles", "c2.c1600_dec_mean", "c2.c1600_dec_crc", "c2.c1600_enc_cycles",
+-                    "c2.c1600_enc_mean", "c2.c1600_ns0", "c2.c1600_ns1"):
++                    "c2.c1600_enc_mean", "c2.c1600_ns0", "c2.c1600_ns1", "c2.dq40", "c2.env40", "c2.syn40"):
+             if key in v:
+                 result[key] = v[key]
+         return result

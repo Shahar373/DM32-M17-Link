@@ -149,6 +149,12 @@ class Report:
                          "PASS" if t < limit else "FAIL")
             else:
                 self.add("C1a", what, val, "-", "INFO")
+        for key, stage in (("dq40", "dequantization"), ("env40", "spectral envelope"),
+                           ("syn40", "background and synthesis")):
+            duration = self.ms(_num(self.v.get("c2." + key)))
+            if duration is not None:
+                self.add("DSP", stage, f"{duration:.3f} ms per 40 ms frame",
+                         "scheduled replay, includes interruptions", "INFO")
         late = _num(self.get("late"))
         self.add("C1b", "deadline misses (late halves)", "-" if late is None else f"{int(late)}", "0",
                  "INFO" if late is None else "PASS" if late == 0 else "FAIL")

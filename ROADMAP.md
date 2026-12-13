@@ -1,5 +1,9 @@
 # Roadmap
 
+## Phase 8 (in progress)
+
+[Codec timing, DATA ONLY host mode and proposed Claude Studio work](docs/development/PHASE8.md). Hardware timing remains open.
+
 Ordered by dependency. Items marked **(operator)** need a human at the bench and the hardware gate in
 [BUILD_GUIDE §5](docs/development/BUILD_GUIDE.md#5-hardware-gate).
 

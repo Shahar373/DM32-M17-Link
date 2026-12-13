@@ -77,6 +77,10 @@ void c2x1600_encode(c2x1600_enc_t *e, const int16_t pcm[C2X1600_FRAME_LEN], uint
  * Encode: half 0 takes the first 160 samples and writes the 8 output bytes; half 1 takes the next 160. */
 #define C2X1600_HALF_LEN (C2X1600_FRAME_LEN / 2)
 void c2x1600_decode_half(c2x1600_dec_t *d, const uint8_t *bits, int16_t pcm[C2X1600_HALF_LEN], c2fx_scratch_t *scratch);
+#if defined(CONFIG_TASK_CPU) && CONFIG_TASK_CPU
+/* Accumulates dequantisation, envelope and synthesis (including background) ticks. */
+void c2x1600_profile_half(c2x1600_dec_t *d, const uint8_t *bits, int16_t pcm[C2X1600_HALF_LEN], c2fx_scratch_t *scratch, uint32_t stages[3]);
+#endif
 /* End of a call: the last 10 ms still in the overlap, then silence, over one half (160 samples). The decoder starts
  * over (the next frame is a first half) and keeps its noise generator and learned background level */
 void c2x1600_dec_flush(c2x1600_dec_t *d, int16_t pcm[C2X1600_HALF_LEN]);

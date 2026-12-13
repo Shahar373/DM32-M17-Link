@@ -216,7 +216,18 @@ static void flush_half(c2x1600_dec_t *d, int16_t pcm[C2X1600_HALF_LEN])
     d->fx.bg_log2_q11 = bg;
 }
 
+#if defined(CONFIG_TASK_CPU) && CONFIG_TASK_CPU
+#include "hal_time.h"
+#define BEGIN_STAGE() uint32_t tick = stages ? hal_cycles() : 0
+#define END_STAGE(i) do { if (stages) stages[i] += hal_cycles() - tick; } while (0)
+#define NEXT_STAGE() do { if (stages) tick = hal_cycles(); } while (0)
+static inline void decode_inner(c2x1600_dec_t *d, const uint8_t *bits, int16_t pcm[C2X1600_HALF_LEN], c2fx_scratch_t *scratch, uint32_t stages[3])
+#else
+#define BEGIN_STAGE() ((void)0)
+#define END_STAGE(i) ((void)0)
+#define NEXT_STAGE() ((void)0)
 void c2x1600_decode_half(c2x1600_dec_t *d, const uint8_t *bits, int16_t pcm[C2X1600_HALF_LEN], c2fx_scratch_t *scratch)
+#endif
 {
     struct c2fx_priv_dec_scratch *sc = &scratch->dec;
     c2x1600_idx x;
@@ -264,11 +275,17 @@ void c2x1600_decode_half(c2x1600_dec_t *d, const uint8_t *bits, int16_t pcm[C2X1
         c2fx_priv_subframe *s = &sc->sub[k & 1];
         int32_t floor_q11;
 
+        BEGIN_STAGE();
         dequant_sub(&d->front, &x, cur_q1, k, s);
+        END_STAGE(0);
+        NEXT_STAGE();
         c2x1600_envelope(s, sc->buffers.envelope.log_den, sc->buffers.envelope.log_num, sc->buffers.envelope.log_p);
+        END_STAGE(1);
+        NEXT_STAGE();
         floor_q11 = c2fx_bg_step(&d->fx.bg_log2_q11, s, d->half_lost, sc->buffers.synth.spec);
         c2fx_synth_hop(s, sc->buffers.synth.work, sc->buffers.synth.spec, &d->fx.phi1, &rng, floor_q11, d->fx.ola,
                        pcm + (k - k0) * C2FX_PRIV_HOP);
+        END_STAGE(2);
     }
     d->fx.rng = rng ^ C2FX_PHASE_SEED;
 
@@ -285,6 +302,21 @@ void c2x1600_decode_half(c2x1600_dec_t *d, const uint8_t *bits, int16_t pcm[C2X1
         d->front.prev_lsp_q1[j] = cur_q1[j];
     }
 }
+
+#undef BEGIN_STAGE
+#undef NEXT_STAGE
+#undef END_STAGE
+#if defined(CONFIG_TASK_CPU) && CONFIG_TASK_CPU
+void c2x1600_decode_half(c2x1600_dec_t *d, const uint8_t *bits, int16_t pcm[C2X1600_HALF_LEN], c2fx_scratch_t *scratch)
+{
+    decode_inner(d, bits, pcm, scratch, NULL);
+}
+
+void c2x1600_profile_half(c2x1600_dec_t *d, const uint8_t *bits, int16_t pcm[C2X1600_HALF_LEN], c2fx_scratch_t *scratch, uint32_t stages[3])
+{
+    decode_inner(d, bits, pcm, scratch, stages);
+}
+#endif
 
 void c2x1600_dec_flush(c2x1600_dec_t *d, int16_t pcm[C2X1600_HALF_LEN])
 {

@@ -76,3 +76,8 @@ def test_windows_bom_and_invalid_readings(tmp_path):
         assert C.main([str(p)]) == 0
     for bad in ("0", "-1", "NaN", "inf"):
         assert run(tmp_path, GOOD.replace("1176000", bad), TASKS)[0] == 2
+
+
+def test_dsp_full_frame_is_not_a_half_deadline(tmp_path):
+    rc, md = run(tmp_path, GOOD + "c2.dq40=84000\nc2.env40=1680000\nc2.syn40=420000\n", TASKS)
+    assert rc == 0 and "20.000 ms per 40 ms frame" in md and "5.000 ms" in md
