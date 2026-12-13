@@ -1208,13 +1208,26 @@ void ui_m17a_tick(void)
 	m17l_apps_t *a = apps();
 	if (a == NULL)
 		return;
-	if (a->msgr.c.rx_vd != seen_vd) {
+#if CONFIG_M17LINK_MENU
+	static uint32_t seen_sms;
+	bool new_msg = a->msgr.c.rx_vd != seen_vd || a->msgr.c.rx_sms != seen_sms;
+	seen_sms = a->msgr.c.rx_sms;
+#else
+	bool new_msg = a->msgr.c.rx_vd != seen_vd;
+#endif
+	static char t[40];
+	char call[12];
+	sbuf_t b;
+	if (new_msg) {
 		const m17l_msg_t *m = m17l_msgr_inbox_at(&a->msgr, 0);
-		static char t[40];
-		char call[12];
 		seen_vd = a->msgr.c.rx_vd;
+#if CONFIG_M17LINK_MENU
+		// A standard M17 SMS is announced too (Session 3, RADIO_NOTIFICATIONS.md): it came in silently, and Home
+		// kept "No new messages" until the next key
+		if (m != NULL && (m->flags & M17L_MSG_F_UNREAD)) {
+#else
 		if (m != NULL && (m->flags & M17L_MSG_F_UNREAD) && !(m->flags & M17L_MSG_F_SMS)) {
-			sbuf_t b;
+#endif
 			sb_init(&b, t, sizeof t);
 			m17l_addr_text(m->peer, call);
 			sb_str(&b, TR(M17A_TOAST_FROM, "Message from "));
@@ -1222,6 +1235,32 @@ void ui_m17a_tick(void)
 			ui_toast(t);
 		}
 	}
+#if CONFIG_M17LINK_MENU
+	// A sent message's outcome, once the messenger knows it: "delivered" only on the peer's receipt, never on "sent"
+	static uint32_t was_local[M17L_MSGR_SENT];
+	static uint8_t was_state[M17L_MSGR_SENT], was_n;
+	uint32_t now_local[M17L_MSGR_SENT];
+	uint8_t now_state[M17L_MSGR_SENT], n = 0;
+	for (const m17l_msg_t *m; n < M17L_MSGR_SENT && (m = m17l_msgr_sent_at(&a->msgr, n)) != NULL; n++) {
+		now_local[n] = m->local;
+		now_state[n] = m->state;
+		for (uint8_t j = 0; j < was_n; j++) {
+			if (was_local[j] != m->local || was_state[j] == m->state)
+				continue;
+			if (m->state == M17L_MSG_DELIVERED || m->state == M17L_MSG_FAILED) {
+				sb_init(&b, t, sizeof t);
+				m17l_addr_text(m->peer, call);
+				sb_str(&b, m->state == M17L_MSG_DELIVERED ? TR(M17A_TOAST_DELIVERED_TO, "Delivered to ") :
+					TR(M17A_TOAST_NOT_SENT_TO, "Not sent to "));
+				sb_str(&b, call);
+				ui_toast(t);
+			}
+		}
+	}
+	memcpy(was_local, now_local, sizeof now_local[0] * n);
+	memcpy(was_state, now_state, n);
+	was_n = n;
+#endif
 	if (a->lt.state == M17L_LT_DONE) {
 		a->lt.state = M17L_LT_IDLE;
 		ui_toast(TR(M17A_LT_DONE, "Link test done"));
