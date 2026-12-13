@@ -278,7 +278,10 @@ int main(void)
     send(&T, 1, 0, body, n);
     CHECK(R.packets == 2 && T.c.protocol_violations == 2);
 
-    /* 4. stream: LSF, frames, EOS */
+    /* 4. stream: an encrypted LSF is refused with the encryption reason, then LSF, frames, EOS */
+    make_lsf(lsf, me, true, 0x08);
+    send(&T, 2, 0, lsf, 30);
+    CHECK(R.stream_begin == 0 && T.state == M17_TNC_IDLE && T.last_refusal == M17_TNC_REFUSE_ENCRYPTED);
     make_lsf(lsf, me, true, 0);
     send(&T, 2, 0, lsf, 30);
     CHECK(R.stream_begin == 1 && T.state == M17_TNC_STREAM);

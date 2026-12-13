@@ -212,6 +212,10 @@ static void on_stream(m17_tnc_t *t, const uint8_t *p, size_t n)
             return;
         }
         if (!tx_allowed(t, M17L_CAP_TX_STREAM, 0, p)) return;
+        if (p[13] & 0x18) {                      /* encryption type bits: the radio would refuse it, say why */
+            refuse(t, M17_TNC_REFUSE_ENCRYPTED);
+            return;
+        }
         m17_tnc_radio_t r;
         radio_get(t, &r);
         if (t->draining || ((r.valid & M17_TNC_RS_BUSY) && r.busy)) {   /* the previous one is still on air */
