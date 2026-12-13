@@ -20,6 +20,7 @@ from . import __version__
 from . import engine as E
 from . import apps_panels as AP
 from . import messenger_view as MV
+from . import data_only_view as DV
 from . import panels as P
 from .panels import CpsView  # noqa: F401  (kept importable from app)
 
@@ -207,6 +208,8 @@ class MainWindow(QtWidgets.QMainWindow):
         msg_tabs = QtWidgets.QTabWidget()
         msg_tabs.addTab(self.messenger_client, "Conversations")
         msg_tabs.addTab(self.messenger, "Protocol tools")
+        self.data_only = DV.DataOnlyView()
+        msg_tabs.addTab(self.data_only, "DATA ONLY")
         self.tabs.addTab(msg_tabs, "Messenger")
         self.linktest = AP.LinkTestView()
         self.tabs.addTab(self.linktest, "Link test")
@@ -370,6 +373,10 @@ class MainWindow(QtWidgets.QMainWindow):
     def closeEvent(self, e):
         self.engine.stop()
         self.comm.close_link()
+        self.data_only.shutdown()
+        if self.messenger_client.m is not None:
+            self.messenger_client.m.disconnect()
+            self.messenger_client.release_port()
         super().closeEvent(e)
 
 

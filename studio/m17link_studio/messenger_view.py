@@ -13,6 +13,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from m17link import vdata as V
 from m17link.messenger import Conn, Messenger, MessengerError, State
+from m17link.ports import REGISTRY, PortBusy
 from m17link.transport import SerialTransport, TcpTransport
 
 from .panels import _banner
@@ -35,6 +36,7 @@ class MessengerClientView(QtWidgets.QWidget):
         self.history = history
         self.m: Messenger | None = None
         self._own = own
+        self._claimed = ""               # the port this view holds in the shared registry (exclusive with DATA ONLY)
         self._shown: list[int] = []
         lay = QtWidgets.QVBoxLayout(self)
         self.banner = _banner("Not connected. Messages are sent only when you press Send, and only after Host TX "
@@ -169,10 +171,17 @@ class MessengerClientView(QtWidgets.QWidget):
         m = self._messenger()
         if m.conn != Conn.DISCONNECTED:
             m.disconnect()
+            self.release_port()
             self.simbox.setVisible(False)
             self.refresh_status()
             return
         target = self.port.currentText().strip()
+        try:
+            REGISTRY.claim(target, "Conversations")
+        except PortBusy as e:
+            self.info.setText(f"cannot connect: {e}")
+            return
+        self._claimed = target
         try:
             if target == "simulation":
                 m.connect_simulation()
@@ -183,10 +192,17 @@ class MessengerClientView(QtWidgets.QWidget):
                 m.connect(lambda: SerialTransport(target))
         except Exception as e:  # noqa: BLE001  (shown to the operator)
             self.info.setText(f"cannot connect: {e}")
+            if m.conn == Conn.DISCONNECTED:
+                self.release_port()
         self.simbox.setVisible(m.simulated)
         self.refresh_status()
         self.refresh_contacts()
         self.refresh_messages()
+
+    def release_port(self) -> None:
+        if self._claimed:
+            REGISTRY.release(self._claimed, "Conversations")
+            self._claimed = ""
 
     def ask_arm(self) -> None:
         try:
@@ -361,4 +377,5 @@ class MessengerClientView(QtWidgets.QWidget):
     def closeEvent(self, ev):  # noqa: N802
         if self.m is not None:
             self.m.disconnect()
+        self.release_port()
         super().closeEvent(ev)
