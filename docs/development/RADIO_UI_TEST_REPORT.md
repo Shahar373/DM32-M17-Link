@@ -18,7 +18,7 @@ transmitted.
 | 6 | Firmware build, daily | `build_profiles.sh m17link-daily` | 671,088 B flash (74.47 %), 182,256 B RAM (86.19 %). TX guard, 1600 codec and KISS TNC checks OK. Only warning: `m17l_rf_glue.c:306` (Session 2's, S2-7) |
 | 7 | Firmware build, experimental | `build_profiles.sh m17link-experimental` | 671,976 B, 182,264 B, the same checks OK |
 | 8 | Stack, static worst case | `make stack-check` (daily, experimental) | every task fits. UI task 400 B free, start-up 640 B |
-| 9 | Each switch off | daily with `CONFIG_M17LINK_MENU=n`; `M17LINK_UI=` | builds clean (670,712 B with the menus off) |
+| 9 | Each switch off | daily with `CONFIG_M17LINK_MENU=n`; `M17LINK_UI=` | builds clean: 670,712 B with the menus off. With every Session 3 switch off, 659,616 B flash and 181,616 B RAM, the same size as before Session 3 |
 | 10 | Reproducibility | fresh worktree at 56417e3e, `M17LINK_FW_TREE=<fresh> build_profiles.sh` | all 12 overlays apply, sizes identical to the working tree |
 | 11 | Notices in the simulator | scripts in RADIO_NOTIFICATIONS.md | SMS toast, "Delivered to" on a receipt only, no duplicate on a refusal |
 | 12 | Screenshots | `tools/radio_ui/session3_gallery.sh` | 32 PNGs and `index.html`, reviewed |
