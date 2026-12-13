@@ -46,8 +46,8 @@ Also aligned: encrypted LSF → 6, early stream → 7, CAN mismatch → 10, queu
 - **Adaptive transport research** (`docs/development/ADAPTIVE_TRANSPORT.md`): the packet bearer carries 25 B per 40 ms
   frame against 16 B for the stream, so the stream wins only when the overhead per transmission exceeds about 0.76–0.79 s
   (no loss) or 1.5–1.7 s (0.1 % loss). The policy is experimental and the manual choice stays.
-- **Fault campaign** (`docs/development/FAULT_CAMPAIGN.md`): 1000 transfers, 16 faults. Successful 556, rejected 186,
-  detected corrupt 173, **undetected corrupt 0**, timeouts 23, cancelled 62, zero-fill 0, queue overflows 0, watchdog
+- **Fault campaign** (`docs/development/FAULT_CAMPAIGN.md`): 1000 transfers, 16 faults. Successful 558, rejected 186,
+  detected corrupt 171, **undetected corrupt 0**, timeouts 23, cancelled 62, zero-fill 0, queue overflows 0, watchdog
   stops 91, violations 0.
 - **DATA ONLY receiver**: an exact duplicate frame (same number, same payload) is dropped, not fatal. A repeated number
   with other content is still rejected.
