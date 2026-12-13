@@ -378,9 +378,16 @@ static void co_item(uint16_t i, ui_item_t *it)
 		str_copy(it->value, sizeof it->value, disp);
 		break;
 	case CO_ROUTE:
+#if CONFIG_M17LINK_MENU
+		// Not "Send": that is the last row's action (Session 3 menu audit)
+		str_copy(it->label, sizeof it->label, TR(M17A_ROW_DELIVERY, "Deliver"));
+		str_copy(it->value, sizeof it->value, c_via == M17L_VIA_VOICE ? TR(M17A_DELIVERY_VOICE, "With my next PTT") :
+			TR(M17A_DELIVERY_PACKET, "Now, as data"));
+#else
 		str_copy(it->label, sizeof it->label, TR(M17A_ROW_ROUTE, "Send"));
 		str_copy(it->value, sizeof it->value, c_via == M17L_VIA_VOICE ? TR(M17A_ROUTE_VOICE, "with my next PTT") :
 			TR(M17A_ROUTE_PACKET, "now, as a packet"));
+#endif
 		break;
 	case CO_RECEIPT:
 		str_copy(it->label, sizeof it->label, TR(M17A_ROW_RECEIPT, "Ask for a receipt"));
