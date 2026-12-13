@@ -363,3 +363,65 @@ def test_apps_panels_health_messenger_linktest(tmp_path):
     lt.export(str(tmp_path / "r.csv"))
     assert (tmp_path / "r.csv").read_text().startswith("state,")
     del app
+
+
+def test_messenger_client_view_simulation(tmp_path):
+    """The live Messenger tab against the offline SIMULATION: nothing leaves without Send and the radio's own
+    confirmation; receipts, incoming messages, contacts and history."""
+    import time as _t
+    from PySide6 import QtWidgets
+    from m17link_studio import messenger_view as MV
+    from m17link.messenger import State
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    v = MV.MessengerClientView(history=str(tmp_path / "m.json"), timer_ms=0)
+    v.port.setCurrentText("simulation")
+    v.toggle_connection()
+    assert "SIMULATION" in v.banner.text() and v.simbox.isVisibleTo(v)
+
+    def spin(sec, cond=None):
+        end = _t.monotonic() + sec
+        while _t.monotonic() < end:
+            v.tick()
+            app.processEvents()
+            if cond is not None and cond():
+                return True
+            _t.sleep(0.01)
+        return cond() if cond else True
+
+    v.to.setText("N0PEER")
+    v.text.setText("x" * 81)
+    v.queue_message()
+    assert "too long" in v.info.text()
+    v.text.setText("Meet at 6")
+    v.queue_message()
+    m = v.m
+    local = m.messages[-1].local
+    spin(0.3)
+    assert m.find(local).state == State.QUEUED and m.sim.heard == []
+    v.table.selectRow(v._shown.index(local))
+    v.send_selected()
+    assert spin(1.0, lambda: m.find(local).state == State.FAILED)      # not armed on the radio
+    assert m.sim.heard == []
+    v.ask_arm()
+    assert "answer it on the radio" in v.info.text()
+    m.sim.confirm()
+    v.table.selectRow(v._shown.index(local))
+    v.resend_selected()
+    v.table.selectRow(v._shown.index(local))
+    v.send_selected()
+    assert spin(3.0, lambda: m.find(local).state == State.DELIVERED)
+    m.sim.say("Hello from the simulated peer")
+    assert spin(2.0, lambda: m.unread() == 1)
+    v.c_call.setText("AB1CD")
+    v.c_name.setText("Dana")
+    v.add_contact()
+    assert any("AB1CD" in v.contacts.item(i).text() for i in range(v.contacts.count()))
+    v.resize(1100, 560)
+    v.show()
+    spin(0.2)
+    out = os.path.join(os.path.dirname(__file__), "..", "..", "docs", "ui-ux", "studio", "messenger_live.png")
+    if os.environ.get("M17LINK_SCREENSHOTS"):
+        v.grab().save(out)
+    v.toggle_connection()
+    assert (tmp_path / "m.json").exists()
+    v.close()

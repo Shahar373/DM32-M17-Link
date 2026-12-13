@@ -78,3 +78,28 @@ the messenger stays in RAM. The two-sector store needs two erase sectors; a save
 `m17link.vdata` builds and parses the same messages (`Message.text(...)`, `decode`, `slot_stream`, `SlotReceiver`);
 Studio's *Messenger* tab encodes/decodes and shows the slot count. Neither sends: sending from a PC goes through the
 KISS TNC, where the radio's TX checks and the Remote TX permission apply.
+
+## 6. Studio as a live client (Phase 7)
+
+`m17link.messenger.Messenger` is a host-side message client over the KISS SDK and the VD protocol, and Studio's
+*Messenger → Conversations* tab is its window.
+
+| Feature | How |
+|---|---|
+| Connection | `connect(transport)` for a serial port or `tcp:host:port`; `connect_simulation()` for an offline stand-in |
+| Recovery | on a lost link the state becomes RECONNECTING with back-off; a message in flight becomes FAILED, never silently resent |
+| Outbox | `compose()` checks the 80-byte limit and the callsign and holds up to 32 messages as DRAFT |
+| Explicit send | only `submit()` (the operator's *Send selected*) moves a message to the radio; one transmission at a time |
+| States | DRAFT → QUEUED → SENDING → SENT → DELIVERED, or FAILED / CANCELLED, decided from `get_status` (`tx_bursts`, `tx_refused`) and the peer's ACK |
+| Incoming | SMS packets (0x05), VD RAW packets and voice+data stream slots; ACK, battery, location and status go to the contact |
+| Receipts | off by default; when on, a receipt is *queued* in the outbox for the operator to send, never transmitted by itself |
+| History | atomic JSON (`~/.m17link/messages.json` in Studio); a damaged file is kept aside and reported; messages caught mid-send come back QUEUED with "interrupted: submit again" |
+| Progress | `progress` events while a burst is on air |
+
+The radio-side TX rule is unchanged. *Ask radio for host TX* only asks; the operator confirms on the radio's own
+keys, and the radio refuses host TX that is not armed. The client never arms itself and never resends a
+FAILED message without the operator.
+
+The simulation (`SimRadio`) plays the radio and one peer in memory. It marks itself SIMULATION in the window
+and says nothing about RF. Tests: `tests/sdk/test_messenger.py`, `tests/integration/test_studio.py`.
+Screenshot: `docs/ui-ux/studio/messenger_live.png`.

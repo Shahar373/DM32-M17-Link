@@ -6,6 +6,8 @@ Run:  python -m m17link_studio            (from studio/, with host/sdk/python on
 """
 from __future__ import annotations
 
+import os
+
 import argparse
 import json
 import sys
@@ -17,6 +19,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from . import __version__
 from . import engine as E
 from . import apps_panels as AP
+from . import messenger_view as MV
 from . import panels as P
 from .panels import CpsView  # noqa: F401  (kept importable from app)
 
@@ -198,8 +201,13 @@ class MainWindow(QtWidgets.QMainWindow):
         self.tabs.addTab(self.cps, "CPS")
         self.health = AP.HealthView()
         self.tabs.addTab(self.health, "Radio health")
+        self.messenger_client = MV.MessengerClientView(
+            history=os.path.join(os.path.expanduser("~"), ".m17link", "messages.json"))
         self.messenger = AP.MessengerView()
-        self.tabs.addTab(self.messenger, "Messenger")
+        msg_tabs = QtWidgets.QTabWidget()
+        msg_tabs.addTab(self.messenger_client, "Conversations")
+        msg_tabs.addTab(self.messenger, "Protocol tools")
+        self.tabs.addTab(msg_tabs, "Messenger")
         self.linktest = AP.LinkTestView()
         self.tabs.addTab(self.linktest, "Link test")
         self.timeline.itemSelectionChanged.connect(self.inspect)
