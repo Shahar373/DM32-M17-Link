@@ -135,6 +135,23 @@ static uint16_t ms_count(void)
 	return (uint16_t)(MS_FIXED + (a != NULL ? a->msgr.n_inbox : 0));
 }
 
+// A message's text after "CALL: " in a list row's label, as a preview. With Hebrew, only the label's room left is
+// converted: Hebrew takes two bytes a letter and fills the label before the row's width does, so the conversion cuts
+// it and marks the cut with an ellipsis (sb_str would cut it silently)
+static void label_preview(ui_item_t *it, sbuf_t *b, const char *utf8)
+{
+	char disp[40];
+	size_t cap = sizeof disp;
+#if CONFIG_M17LINK_HEBREW
+	size_t room = sizeof it->label - strlen(it->label);
+	if (room < cap)
+		cap = room;
+#endif
+	TO_DISPLAY(utf8, disp, cap);
+	sb_str(b, disp);
+	it->flags |= UI_ITEM_PREVIEW;
+}
+
 static void ms_item(uint16_t i, ui_item_t *it)
 {
 	m17l_apps_t *a = apps();
@@ -156,14 +173,12 @@ static void ms_item(uint16_t i, ui_item_t *it)
 	const m17l_msg_t *m = a != NULL ? m17l_msgr_inbox_at(&a->msgr, (unsigned)(i - MS_FIXED)) : NULL;
 	if (m == NULL)
 		return;
-	char call[12], disp[40];
+	char call[12];
 	m17l_addr_text(m->peer, call);
 	sb_init(&b, it->label, sizeof it->label);
 	sb_str(&b, call);
 	sb_str(&b, ": ");
-	TO_DISPLAY((m->flags & M17L_MSG_F_STATUS) && m->text[0] == '\0' ? "(status)" : m->text, disp, sizeof disp);
-	sb_str(&b, disp);
-	it->flags |= UI_ITEM_PREVIEW;
+	label_preview(it, &b, (m->flags & M17L_MSG_F_STATUS) && m->text[0] == '\0' ? "(status)" : m->text);
 	sb_init(&b, it->value, sizeof it->value);
 	if (m->flags & M17L_MSG_F_UNREAD)
 		sb_str(&b, TR(M17A_VALUE_NEW, "new"));
@@ -327,15 +342,13 @@ static void se_item(uint16_t i, ui_item_t *it)
 	const m17l_msg_t *m = a != NULL ? m17l_msgr_sent_at(&a->msgr, i) : NULL;
 	if (m == NULL)
 		return;
-	char call[12], disp[40];
+	char call[12];
 	sbuf_t b;
 	m17l_addr_text(m->peer, call);
 	sb_init(&b, it->label, sizeof it->label);
 	sb_str(&b, call);
 	sb_str(&b, ": ");
-	TO_DISPLAY(m->text, disp, sizeof disp);
-	sb_str(&b, disp);
-	it->flags |= UI_ITEM_PREVIEW;
+	label_preview(it, &b, m->text);
 	str_copy(it->value, sizeof it->value, state_word(m->state));
 	if (m->state == M17L_MSG_FAILED)
 		it->flags |= UI_ITEM_WARN;

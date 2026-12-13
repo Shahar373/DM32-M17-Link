@@ -53,7 +53,9 @@ uint32_t m17h_mirror(uint32_t cp);
 uint32_t m17h_utf8_decode(const char *s, size_t avail, int *len);
 // A received or stored UTF-8 text in the display encoding (above): control characters become spaces, Hebrew points
 // and bidi formatting marks are dropped, a code point the display cannot draw becomes '?'. A character is never
-// cut: out ends before one that does not fit. Returns the length written
+// cut: when the text does not fit, out ends with the ellipsis glyph (M17H_ELLIPSIS) after the last whole character
+// that leaves room for it. Returns the length written
+#define M17H_ELLIPSIS	'\x80'	// GLYPH_ELLIPSIS of RadioFoundry's core/ui/font.h
 size_t m17h_utf8_to_display(const char *utf8, char *out, size_t cap);
 // The inverse, for text the operator edited: Latin-1 bytes become their two UTF-8 bytes, Hebrew stays as it is, other
 // glyph codes become '?'. Returns 0 when it does not fit (or for an empty text), as m17_text_from_display does

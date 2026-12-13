@@ -96,9 +96,15 @@ static void test_utf8(void)
 	// Latin-1 letters keep their one byte, as RadioFoundry draws them
 	m17h_utf8_to_display("caf\xC3\xA9", d, sizeof d);
 	CHECK(strcmp(d, "caf\xE9") == 0);
-	// never half a letter at the buffer's end: 3 bytes of room hold one letter, not one and a half
+	// never half a letter at the buffer's end, and a cut text ends in the ellipsis glyph (0x80)
 	m17h_utf8_to_display("\xD7\x90\xD7\x91", d, 4);
-	CHECK(strcmp(d, "\xD7\x90") == 0);
+	CHECK(strcmp(d, "\xD7\x90\x80") == 0);
+	m17h_utf8_to_display("\xD7\x90\xD7\x91", d, 3);	// the letter gives way to the ellipsis
+	CHECK(strcmp(d, "\x80") == 0);
+	m17h_utf8_to_display("abcdef", d, 4);
+	CHECK(strcmp(d, "ab\x80") == 0);
+	m17h_utf8_to_display("abc", d, 4);			// fits: no ellipsis
+	CHECK(strcmp(d, "abc") == 0);
 	m17h_utf8_to_display("abc", d, 1);
 	CHECK(d[0] == 0);
 	CHECK(m17h_utf8_to_display("", d, sizeof d) == 0 && d[0] == 0);

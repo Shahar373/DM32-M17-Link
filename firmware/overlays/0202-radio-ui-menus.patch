@@ -183,24 +183,26 @@ index d88d19cf..bf67ebb2 100644
  				       };
  	uint16_t i = tools_row(row);
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 51d011cb..d65f715c 100644
+index 51d011cb..0e5e5fde 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -1187,10 +1187,12 @@ uiSimApps: uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(wildcard $(ROOT)/m17link_ap
+@@ -1187,10 +1187,13 @@ uiSimApps: uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(wildcard $(ROOT)/m17link_ap
  # core/ui/m17h_*.c). uiSimApps stays the "before" build for screenshots
  M17H_SRC := $(CORE)/ui/m17h_text.c $(CORE)/ui/m17h_font.c $(CORE)/ui/m17l_home.c
  M17L_HOME ?= 3
 +M17L_MENU ?= 1
++M17L_HEBREW ?= 1
 +M17L_MAIN ?= uiSim.c
  M17L_SIM = $(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 \
  		-DCONFIG_M17LINK_KISS=1 -DCONFIG_M17LINK_TX_GUARD=1 -DCONFIG_M17LINK_C2_1600=1 -DCONFIG_M17LINK_APPS=1 \
- 		-DCONFIG_M17LINK_SCOPE=1 -DM17L_APPS_SCOPE=1 -DM17L_APPS_NO_PERSIST=1 -DCONFIG_M17LINK_HEBREW=1 \
+-		-DCONFIG_M17LINK_SCOPE=1 -DM17L_APPS_SCOPE=1 -DM17L_APPS_NO_PERSIST=1 -DCONFIG_M17LINK_HEBREW=1 \
 -		-I$(ROOT)/m17link_apps -Isim -o $@ uiSim.c $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
++		-DCONFIG_M17LINK_SCOPE=1 -DM17L_APPS_SCOPE=1 -DM17L_APPS_NO_PERSIST=1 -DCONFIG_M17LINK_HEBREW=$(M17L_HEBREW) \
 +		-DCONFIG_M17LINK_MENU=$(M17L_MENU) -I$(ROOT)/m17link_apps -Isim -o $@ $(M17L_MAIN) $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
  M17L_SIM_DEPS := uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(M17H_SRC) $(CORE)/ui/m17h_font_data.inc \
  		$(wildcard $(ROOT)/m17link_apps/*.h) sim/m17l_apps_sim.c
  # the recommended layout (C), and A and B for the review gallery (docs/development/ui-previews/session3)
-@@ -1200,6 +1202,16 @@ uiSimHomeA: $(M17L_SIM_DEPS)
+@@ -1200,6 +1203,16 @@ uiSimHomeA: $(M17L_SIM_DEPS)
  	$(M17L_SIM) -DCONFIG_M17LINK_HOME=1
  uiSimHomeB: $(M17L_SIM_DEPS)
  	$(M17L_SIM) -DCONFIG_M17LINK_HOME=2
@@ -217,7 +219,7 @@ index 51d011cb..d65f715c 100644
  
  # The beep reel (tools/beep_reel.py). BEEP_DIR picks the beep.c and beep.h to build with, so CI can build the base
  # commit's beeps for a before and after comparison. We copy that beep.h into out/beep/radio/ and put out/beep first on
-@@ -1503,7 +1515,7 @@ HLMODE  := hostlinkModeTest.c $(CORE)/hostlink/hostlink_policy.c
+@@ -1503,7 +1516,7 @@ HLMODE  := hostlinkModeTest.c $(CORE)/hostlink/hostlink_policy.c
  TESTS   += hostlinkModeTest
  
  hostlinkModeTest: $(HLMODE) $(CORE)/hostlink/hostlink.c $(wildcard $(CORE)/hostlink/*.h) stubs/hostlink_rtos/FreeRTOS.h
@@ -226,7 +228,7 @@ index 51d011cb..d65f715c 100644
  
  run: run-hlmode
  run-hlmode: hostlinkModeTest
-@@ -2080,14 +2092,14 @@ PPPT    := $(CORE)/net/ppp.c $(CORE)/hostlink/hostlink_ppp.c $(CORE)/dmr/ipGatew
+@@ -2080,14 +2093,14 @@ PPPT    := $(CORE)/net/ppp.c $(CORE)/hostlink/hostlink_ppp.c $(CORE)/dmr/ipGatew
  TESTS   += pppTest
  
  pppTest: pppTest.c fuzz.h $(PPPT) $(CORE)/net/ppp.h $(CORE)/hostlink/hostlink_ppp.h $(CORE)/dmr/ipGateway.h
@@ -243,7 +245,7 @@ index 51d011cb..d65f715c 100644
  
  run: run-ppp
  run-ppp: pppTest pppPeer
-@@ -2504,7 +2516,7 @@ NETSVC  := netSvcTest.c netSvcCases.c $(CORE)/net/net.c $(CORE)/hostlink/hostlin
+@@ -2504,7 +2517,7 @@ NETSVC  := netSvcTest.c netSvcCases.c $(CORE)/net/net.c $(CORE)/hostlink/hostlin
  TESTS   += netSvcTest
  
  netSvcTest: $(NETSVC) netSvcFakes.h $(wildcard $(CORE)/net/*.h) $(CORE)/dmr/ipGateway.h gen/gz/http_assets_gen.h

@@ -1,0 +1,512 @@
+[hub] depth=1 rows=7 parent=home path="ok" field
+   1. Contacts
+   2. Messages
+   3. Recent
+   4. Zones
+   5. Channels
+   6. Tools
+   7. Settings
+  [contacts] depth=2 rows=31 parent=hub path="ok ok" field
+     1. New contact
+     2. USA
+     3. World
+    [contactedit] depth=3 rows=5 parent=contacts path="ok ok ok" field
+       1. Name
+       2. ID
+       3. Type
+       4. Timeslot
+       5. Save
+      [text] depth=4 rows=0 parent=contactedit path="ok ok ok ok"
+        -> row 2 acts in place (contactedit)
+        -> row 3 acts in place (contactedit)
+        -> row 4 acts in place (contactedit)
+        -> row 5 acts in place (contactedit), toast: Give it a name first
+      -> row 2 acts in place (home), toast: Talking to TG 3100 USA
+  [messages] depth=2 rows=0 parent=hub path="ok down ok" field
+  [recent] depth=2 rows=0 parent=hub path="ok down down ok" field
+  [zones] depth=2 rows=5 parent=hub path="ok down down down ok" field
+     1. Local repeaters
+     2. Simplex
+     3. Hotspots
+      -> row 1 acts in place (home), toast: Zone: Local repeaters
+      -> row 2 acts in place (home), toast: Zone: Simplex
+  [channels] depth=2 rows=41 parent=hub path="ok down down down down ok" field
+     1. 3 COUNTY DMR
+     2. 4 County fire
+     3. 5 Metro DMR
+    [channel] depth=3 rows=22 parent=channels path="ok down down down down ok ok" field
+       1. Name
+       2. Number
+       3. Mode
+       4. RX
+       5. TX
+       6. Power
+       7. RX only
+       8. Color code
+       9. Timeslot
+      10. TX contact
+      11. RX group list
+      12. Own ID
+      13. Direct mode
+      14. Talk permit beeps
+      15. Talker alias TS1
+      16. Talker alias TS2
+      17. TX time-out
+      18. Scan
+      19. Battery saver
+      20. Zones
+      21. Tune to this ch
+      22. Save as new channel
+      [text] depth=4 rows=0 parent=channel path="ok down down down down ok ok ok"
+        -> row 2 acts in place (channel), toast: Save as new channel to use another number
+        -> row 3 acts in place (channel)
+        -> row 4 acts in place (channel)
+        -> row 5 acts in place (channel)
+        -> row 6 acts in place (channel)
+        -> row 7 acts in place (channel)
+        -> row 8 acts in place (channel)
+        -> row 9 acts in place (channel)
+      [chpick] depth=4 rows=31 parent=channel path="ok down down down down ok ok down down down down down down down down down ok"
+         1. USA
+         2. World
+         3. N.Amer
+          -> row 1 acts in place (channel)
+          -> row 2 acts in place (channel)
+      [chpick] depth=4 rows=2 parent=channel path="ok down down down down ok ok down down down down down down down down down down ok"
+         1. County
+         2. None
+          -> row 1 acts in place (channel)
+          -> row 2 acts in place (channel)
+        -> row 12 acts in place (channel)
+        -> row 13 acts in place (channel)
+        -> row 14 acts in place (channel)
+        -> row 15 acts in place (channel)
+        -> row 16 acts in place (channel)
+        -> row 17 acts in place (channel)
+        -> row 18 acts in place (channel)
+        -> row 19 acts in place (channel)
+      [chzones] depth=4 rows=3 parent=channel path="ok down down down down ok ok down down down down down down down down down down down down down down down down down down down ok"
+         1. Local repeaters
+         2. Simplex
+         3. Hotspots
+          -> row 1 acts in place (chzones), toast: Removed from Local repeaters
+          -> row 2 acts in place (chzones), toast: Added to Simplex
+          -> row 3 acts in place (chzones), toast: Added to Hotspots
+        -> row 21 acts in place (home)
+        -> row 22 acts in place (channel), toast: Saved as channel 41
+    [channel] depth=3 rows=18 parent=channels path="ok down down down down ok down ok" field
+       1. Name
+       2. Number
+       3. Mode
+       4. RX
+       5. TX
+       6. Power
+       7. RX only
+       8. Bandwidth
+       9. RX CTCSS/DCS
+      10. TX CTCSS/DCS
+      11. VOX
+      12. Tone burst
+      13. TX time-out
+      14. Scan
+      15. Battery saver
+      16. Zones
+      17. Tune to this ch
+      18. Save as new channel
+      [text] depth=4 rows=0 parent=channel path="ok down down down down ok down ok ok"
+        -> row 2 acts in place (channel), toast: Save as new channel to use another number
+        -> row 3 acts in place (channel)
+        -> row 4 acts in place (channel)
+        -> row 5 acts in place (channel)
+        -> row 6 acts in place (channel)
+        -> row 7 acts in place (channel)
+        -> row 8 acts in place (channel)
+        -> row 9 acts in place (channel)
+        -> row 10 acts in place (channel)
+        -> row 11 acts in place (channel)
+        -> row 12 acts in place (channel)
+        -> row 13 acts in place (channel)
+        -> row 14 acts in place (channel)
+        -> row 15 acts in place (channel)
+      [chzones] depth=4 rows=3 parent=channel path="ok down down down down ok down ok down down down down down down down down down down down down down down down ok"
+         1. Local repeaters
+         2. Simplex
+         3. Hotspots
+          -> row 1 acts in place (chzones), toast: Removed from Local repeaters
+          -> row 2 acts in place (chzones), toast: Added to Simplex
+          -> row 3 acts in place (chzones), toast: Added to Hotspots
+        -> row 17 acts in place (home)
+        -> row 18 acts in place (channel), toast: Saved as channel 41
+  [tools] depth=2 rows=9 parent=hub path="ok down down down down down ok" field
+     1. Scan
+     2. Position
+     3. Hotspot
+     4. USB network
+     5. Single-freq repeater
+     6. Roaming
+     7. Diagnostics
+     8. APRS
+     9. M17 host link
+      -> row 1 acts in place (home), toast: Scanning this zone
+    [gps] depth=3 rows=0 parent=tools path="ok down down down down down ok down ok" field
+    [info] depth=3 rows=0 parent=tools path="ok down down down down down ok down down ok" field
+    [info] depth=3 rows=0 parent=tools path="ok down down down down down ok down down down ok" field
+    [info] depth=3 rows=0 parent=tools path="ok down down down down down ok down down down down ok" field
+    [roaming] depth=3 rows=7 parent=tools path="ok down down down down down ok down down down down down ok" field
+       1. Roam in this zone
+       2. Roam now
+       3. Lock to this site
+       4. Site survey
+       5. Beacon interval
+       6. Beacon length
+       7. Wake probe
+        -> row 1 acts in place (roaming), toast: Roaming on for Local repeaters
+        -> row 2 acts in place (roaming), toast: Turn roaming on first
+        -> row 3 acts in place (roaming), toast: Turn roaming on first
+        -> row 4 acts in place (roaming)
+        -> row 5 acts in place (roaming), toast: Must match the repeaters
+        -> row 6 acts in place (roaming), toast: Must match the repeaters
+        -> row 7 acts in place (roaming), toast: Wake probe on: transmits on silent sites
+    [diag] depth=3 rows=0 parent=tools path="ok down down down down down ok down down down down down down ok"
+    [aprs] depth=3 rows=5 parent=tools path="ok down down down down down ok down down down down down down down ok" field
+       1. Send position now
+       2. Automatic beacons
+       3. Interval
+       4. SmartBeaconing
+       5. NMEA on USB
+        -> row 1 acts in place (aprs), toast: Sending position
+        -> row 2 acts in place (aprs), toast: Beacons on
+        -> row 3 acts in place (aprs)
+        -> row 4 acts in place (aprs)
+        -> row 5 acts in place (aprs)
+    [m17link] depth=3 rows=6 parent=tools path="ok down down down down down ok down down down down down down down down ok" field
+       1. Messages
+       2. Link test
+       3. Band scope (RX only)
+       4. Radio health
+       5. Remote TX
+       6. My voice codec
+      [m17a-msgs] depth=4 rows=5 parent=m17link path="ok down down down down down ok down down down down down down down down ok ok" field
+         1. Write message
+         2. Quick message
+         3. Sent
+         4. Stations heard
+         5. Sharing and receipts
+        [m17a-write] depth=5 rows=5 parent=m17a-msgs path="ok down down down down down ok down down down down down down down down ok ok ok"
+        [m17a-quick] depth=5 rows=18 parent=m17a-msgs path="ok down down down down down ok down down down down down down down down ok ok down ok"
+        [m17a-sent] depth=5 rows=0 parent=m17a-msgs path="ok down down down down down ok down down down down down down down down ok ok down down ok"
+        [m17a-stations] depth=5 rows=0 parent=m17a-msgs path="ok down down down down down ok down down down down down down down down ok ok down down down ok"
+        [m17a-settings] depth=5 rows=5 parent=m17a-msgs path="ok down down down down down ok down down down down down down down down ok ok down down down down ok"
+      [m17a-linktest] depth=4 rows=7 parent=m17link path="ok down down down down down ok down down down down down down down down ok down ok"
+         1. Peer station
+         2. Packets
+         3. Every
+         4. Test bytes
+         5. Start test (transmits)
+         6. Answer a peer's test
+         7. Clear results
+        [m17a-to] depth=5 rows=1 parent=m17a-linktest path="ok down down down down down ok down down down down down down down down ok down ok ok"
+          -> row 2 acts in place (m17a-linktest)
+          -> row 3 acts in place (m17a-linktest)
+          -> row 4 acts in place (m17a-linktest)
+          -> row 5 acts in place (m17a-linktest), toast: Pick the peer station first
+        [m17a-linktest-ask] depth=5 rows=2 parent=m17a-linktest path="ok down down down down down ok down down down down down down down down ok down ok down down down down down ok"
+          -> row 7 acts in place (m17a-linktest)
+      [m17a-scope] depth=4 rows=0 parent=m17link path="ok down down down down down ok down down down down down down down down ok down down ok"
+      [m17a-health] depth=4 rows=17 parent=m17link path="ok down down down down down ok down down down down down down down down ok down down down ok"
+         1. Battery V
+         2. Uptime s
+         3. Mode
+         4. RSSI dBm
+         5. Host link
+         6. 1600 late
+         7. Decode us
+         8. Encode us
+         9. Underruns
+        10. Overruns
+        11. Stack min free
+        12. Heap min free
+        13. Watchdog gap ms
+        14. Remote TX
+          -> row 1 acts in place (m17a-health), toast: Nothing to open
+          -> row 2 acts in place (m17a-health), toast: Nothing to open
+          -> row 3 acts in place (m17a-health), toast: Nothing to open
+          -> row 4 acts in place (m17a-health), toast: Nothing to open
+          -> row 5 acts in place (m17a-health), toast: Nothing to open
+          -> row 6 acts in place (m17a-health), toast: Nothing to open
+          -> row 7 acts in place (m17a-health), toast: Nothing to open
+          -> row 8 acts in place (m17a-health), toast: Nothing to open
+          -> row 9 acts in place (m17a-health), toast: Nothing to open
+          -> row 10 acts in place (m17a-health), toast: Nothing to open
+          -> row 11 acts in place (m17a-health), toast: Nothing to open
+          -> row 12 acts in place (m17a-health), toast: Nothing to open
+          -> row 13 acts in place (m17a-health), toast: Nothing to open
+          -> row 14 acts in place (m17a-health), toast: Nothing to open
+      [m17link-remote] depth=4 rows=2 parent=m17link path="ok down down down down down ok down down down down down down down down ok down down down down ok"
+         1. No
+         2. Yes, allow Remote TX
+          -> row 1 acts in place (m17link), toast: Remote TX stays off
+          -> row 2 acts in place (m17link), toast: Remote TX allowed
+        -> row 6 acts in place (m17link), toast: M17 voice: 1600+data
+  [settings] depth=2 rows=12 parent=hub path="ok down down down down down down ok"
+     1. Sound
+     2. Display
+     3. Talk & listen
+     4. Privacy
+     5. Location
+     6. Connections
+     7. Power saving
+     8. Keys
+     9. Key lock
+    10. My radio
+    11. Signaling tones
+    12. Advanced
+    [group] depth=3 rows=11 parent=settings path="ok down down down down down down ok ok"
+       1. Key tones
+       2. Tone volume
+       3. Talk permit tone
+       4. Call end tone
+       5. TOT warning tone
+       6. Battery tone
+       7. TX denied tone
+       8. Scan stop tone
+       9. Emergency tone
+      10. Voice prompts
+      11. Message tone
+        -> row 1 acts in place (group)
+        -> row 2 acts in place (group)
+        -> row 3 acts in place (group)
+        -> row 4 acts in place (group)
+        -> row 5 acts in place (group)
+        -> row 6 acts in place (group)
+        -> row 7 acts in place (group)
+        -> row 8 acts in place (group)
+        -> row 9 acts in place (group)
+        -> row 10 acts in place (group), toast: Voice prompts: not in this build
+        -> row 11 acts in place (group)
+    [group] depth=3 rows=9 parent=settings path="ok down down down down down down ok down ok"
+       1. Brightness
+       2. Backlight Dim/Off
+       3. Theme
+       4. Highlight color
+       5. Filled status bar
+       6. Large text
+       7. Hint row
+       8. Talkgroup name first
+       9. Language
+        -> row 1 acts in place (group)
+        -> row 2 acts in place (group)
+        -> row 3 acts in place (group)
+        -> row 4 acts in place (group)
+        -> row 5 acts in place (group)
+        -> row 6 acts in place (group)
+        -> row 7 acts in place (group)
+        -> row 8 acts in place (group)
+      [language] depth=4 rows=5 parent=group path="ok down down down down down down ok down ok down down down down down down down down ok"
+         1. English
+         2. Español
+         3. Français
+         4. Italiano
+         5. Chinese
+          -> row 1 acts in place (group)
+          -> row 2 acts in place (language), toast: Not in this build
+          -> row 3 acts in place (language), toast: Not in this build
+          -> row 4 acts in place (language), toast: Not in this build
+          -> row 5 acts in place (language), toast: Not in this build
+    [group] depth=3 rows=12 parent=settings path="ok down down down down down down ok down down ok"
+       1. Reply window
+       2. TX timeout
+       3. Default squelch
+       4. Default power
+       5. VFO step
+       6. Mic gain
+       7. Mic AGC
+       8. Mic noise reduction
+       9. Monitor by default
+      10. Show talker alias
+      11. Dual watch talk back
+      12. Dual watch delay
+        -> row 1 acts in place (group)
+        -> row 2 acts in place (group)
+        -> row 3 acts in place (group)
+        -> row 4 acts in place (group)
+        -> row 5 acts in place (group)
+        -> row 6 acts in place (group)
+        -> row 7 acts in place (group)
+        -> row 8 acts in place (group)
+        -> row 9 acts in place (group)
+        -> row 10 acts in place (group)
+        -> row 11 acts in place (group)
+        -> row 12 acts in place (group)
+    [group] depth=3 rows=2 parent=settings path="ok down down down down down down ok down down down ok"
+       1. Key type
+       2. Key
+        -> row 1 acts in place (group)
+        -> row 2 acts in place (group), toast: Pick a key type first
+    [group] depth=3 rows=7 parent=settings path="ok down down down down down down ok down down down down ok"
+       1. Answer GPS requests
+       2. Position source
+       3. Fixed position
+       4. Send in DMR calls
+       5. GPS
+       6. Position format
+       7. Send position
+        -> row 1 acts in place (group)
+        -> row 2 acts in place (group)
+      [fixed-pos] depth=4 rows=2 parent=group path="ok down down down down down down ok down down down down ok down down ok" field
+         1. Latitude
+         2. Longitude
+          -> row 1 acts in place (fixed-pos)
+          -> row 2 acts in place (fixed-pos)
+        -> row 4 acts in place (group)
+        -> row 5 acts in place (group), toast: No GPS on this radio
+        -> row 6 acts in place (group), toast: No GPS on this radio
+        -> row 7 acts in place (group), toast: No GPS on this radio
+    [group] depth=3 rows=8 parent=settings path="ok down down down down down down ok down down down down down ok"
+       1. Hotspot allowed
+       2. Answer radio checks
+       3. Answer call alerts
+       4. TFTP codeplug write
+       5. Message format
+       6. PC answers data
+       7. USB address
+       8. Data services
+        -> row 1 acts in place (group)
+        -> row 2 acts in place (group)
+        -> row 3 acts in place (group)
+        -> row 4 acts in place (group)
+        -> row 5 acts in place (group)
+        -> row 6 acts in place (group)
+        -> row 7 acts in place (group)
+      [data-services] depth=4 rows=2 parent=group path="ok down down down down down down ok down down down down down ok down down down down down down down ok"
+         1. ARS server
+         2. IP gateway
+          -> row 1 acts in place (data-services)
+          -> row 2 acts in place (data-services)
+    [group] depth=3 rows=3 parent=settings path="ok down down down down down down ok down down down down down down ok"
+       1. Battery saver
+       2. Auto power off
+       3. Low battery warning
+        -> row 1 acts in place (group)
+        -> row 2 acts in place (group)
+        -> row 3 acts in place (group)
+    [group] depth=3 rows=9 parent=settings path="ok down down down down down down ok down down down down down down down ok"
+       1. Long press time
+       2. Key repeat
+       3. Up/Down on Home
+       4. SK1
+       5. SK1 hold
+       6. SK2
+       7. SK2 hold
+       8. SK3
+       9. SK3 hold
+        -> row 1 acts in place (group)
+        -> row 2 acts in place (group)
+        -> row 3 acts in place (group)
+        -> row 4 acts in place (group)
+        -> row 5 acts in place (group)
+        -> row 6 acts in place (group)
+        -> row 7 acts in place (group)
+        -> row 8 acts in place (group)
+        -> row 9 acts in place (group)
+    [group] depth=3 rows=2 parent=settings path="ok down down down down down down ok down down down down down down down down ok"
+       1. Auto lock
+       2. PTT when locked
+        -> row 1 acts in place (group)
+        -> row 2 acts in place (group)
+    [group] depth=3 rows=3 parent=settings path="ok down down down down down down ok down down down down down down down down down ok"
+       1. DMR ID and name
+       2. About
+       3. M17 callsignM17 call
+      [dmr-id] depth=4 rows=4 parent=group path="ok down down down down down down ok down down down down down down down down down ok ok" field
+         1. DMR ID
+         2. Radio name
+         3. Boot 1
+         4. Boot 2
+          -> row 1 acts in place (dmr-id)
+        [text] depth=5 rows=0 parent=dmr-id path="ok down down down down down down ok down down down down down down down down down ok ok down ok"
+        [text] depth=5 rows=0 parent=dmr-id path="ok down down down down down down ok down down down down down down down down down ok ok down down ok"
+        [text] depth=5 rows=0 parent=dmr-id path="ok down down down down down down ok down down down down down down down down down ok ok down down down ok"
+      [about] depth=4 rows=0 parent=group path="ok down down down down down down ok down down down down down down down down down ok down ok" field
+        -> row 3 acts in place (group), toast: M17: not on this radio
+    [group] depth=3 rows=9 parent=settings path="ok down down down down down down ok down down down down down down down down down down ok"
+       1. DMR start tone
+       2. DMR end tone
+       3. DMR idle tone
+       4. FM start tone
+       5. FM end tone
+       6. FM idle tone
+       7. Start steps
+       8. End steps
+       9. Idle steps
+        -> row 1 acts in place (group)
+        -> row 2 acts in place (group)
+        -> row 3 acts in place (group)
+        -> row 4 acts in place (group)
+        -> row 5 acts in place (group)
+        -> row 6 acts in place (group)
+      [sig-chain] depth=4 rows=10 parent=group path="ok down down down down down down ok down down down down down down down down down down ok down down down down down down ok"
+         1. Step 1
+         2. Step 2
+         3. Step 3
+         4. Step 4
+         5. Step 5
+         6. Step 6
+         7. Step 7
+         8. Step 8
+          -> row 1 acts in place (sig-chain)
+          -> row 2 acts in place (sig-chain)
+          -> row 3 acts in place (sig-chain)
+          -> row 4 acts in place (sig-chain)
+          -> row 5 acts in place (sig-chain)
+          -> row 6 acts in place (sig-chain)
+          -> row 7 acts in place (sig-chain)
+          -> row 8 acts in place (sig-chain)
+      [sig-chain] depth=4 rows=10 parent=group path="ok down down down down down down ok down down down down down down down down down down ok down down down down down down down ok"
+         1. Step 1
+         2. Step 2
+         3. Step 3
+         4. Step 4
+         5. Step 5
+         6. Step 6
+         7. Step 7
+          -> row 1 acts in place (sig-chain)
+          -> row 2 acts in place (sig-chain)
+          -> row 3 acts in place (sig-chain)
+          -> row 4 acts in place (sig-chain)
+          -> row 5 acts in place (sig-chain)
+          -> row 6 acts in place (sig-chain)
+          -> row 7 acts in place (sig-chain)
+      [sig-chain] depth=4 rows=10 parent=group path="ok down down down down down down ok down down down down down down down down down down ok down down down down down down down down ok"
+         1. Step 1
+         2. Step 2
+         3. Step 3
+         4. Step 4
+         5. Step 5
+         6. Step 6
+          -> row 1 acts in place (sig-chain)
+          -> row 2 acts in place (sig-chain)
+          -> row 3 acts in place (sig-chain)
+          -> row 4 acts in place (sig-chain)
+          -> row 5 acts in place (sig-chain)
+          -> row 6 acts in place (sig-chain)
+    [group] depth=3 rows=5 parent=settings path="ok down down down down down down ok down down down down down down down down down down down ok"
+       1. About
+       2. Codeplug
+       3. Diagnostics
+       4. Factory reset
+       5. Crash log
+      [about] depth=4 rows=0 parent=group path="ok down down down down down down ok down down down down down down down down down down down ok ok" field
+      [info] depth=4 rows=0 parent=group path="ok down down down down down down ok down down down down down down down down down down down ok down ok" field
+      [diag] depth=4 rows=0 parent=group path="ok down down down down down down ok down down down down down down down down down down down ok down down ok"
+      [confirm] depth=4 rows=2 parent=group path="ok down down down down down down ok down down down down down down down down down down down ok down down down ok"
+      [crash] depth=4 rows=4 parent=group path="ok down down down down down down ok down down down down down down down down down down down ok down down down down ok"
+         1. Send to
+         2. After a crash
+         3. Clear
+         4. Send report
+        [crash_to] depth=5 rows=30 parent=crash path="ok down down down down down down ok down down down down down down down down down down down ok down down down down ok ok"
+          -> row 2 acts in place (crash), toast: Pick Send to as well
+          -> row 3 acts in place (crash)
+          -> row 4 acts in place (crash), toast: No crash recorded
+# 67 screens

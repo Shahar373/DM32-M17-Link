@@ -186,7 +186,8 @@ static int disp_bytes(uint32_t cp, char *o)
 
 size_t m17h_utf8_to_display(const char *utf8, char *out, size_t cap)
 {
-	size_t n = 0, left = strlen(utf8);
+	size_t n = 0, prev = 0, left = strlen(utf8);
+	bool cut = false;
 	if (cap == 0)
 		return 0;
 	while (left > 0) {
@@ -209,10 +210,20 @@ size_t m17h_utf8_to_display(const char *utf8, char *out, size_t cap)
 				m = 1;
 			}
 		}
-		if (n + (size_t)m + 1 > cap)
-			break;			// never half a character
+		if (n + (size_t)m + 1 > cap) {
+			cut = true;		// never half a character
+			break;
+		}
+		prev = n;
 		memcpy(out + n, o, (size_t)m);
 		n += (size_t)m;
+	}
+	if (cut && cap >= 2) {
+		// A cut text ends in the ellipsis glyph, so the reader sees there is more: Hebrew takes two bytes a letter,
+		// so a buffer can fill before the screen's width does and the list's own ellipsis never comes
+		if (n + 2 > cap)
+			n = prev;		// the last character makes room (it was at least one byte)
+		out[n++] = M17H_ELLIPSIS;
 	}
 	out[n] = '\0';
 	return n;
