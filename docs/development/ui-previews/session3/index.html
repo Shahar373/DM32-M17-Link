@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en"><head><meta charset="utf-8">
+<title>DM32-M17-Link radio UI, Session 3</title><style>
+body{font-family:system-ui,sans-serif;background:#111;color:#ddd;margin:24px}
+h1,h2{font-weight:600}section{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+figure{margin:0}img{width:240px;image-rendering:pixelated;border:1px solid #444}
+figcaption{font-size:13px;max-width:240px}p.note{max-width:760px;color:#aaa}
+</style></head><body>
+<h1>DM32-M17-Link radio UI, Session 3</h1>
+<p class="note">Every image was rendered by the radio's own UI code in the host simulator (240x320, DM32 daily feature set, tools/radio_ui/session3_gallery.sh). "Before" is the same build with overlays 0200-0202 switched off. Simulated data: a GPS fix, three stations, three messages.</p>
+<h2>Before and after</h2>
+<h3>Hub</h3><p class="note">Hub row 8 opens M17 messages. Row 2 reads &quot;DMR messages&quot; beside it.</p><section>
+<figure><img src="before_hub.png" alt="Before"><figcaption>Before</figcaption></figure>
+<figure><img src="after_hub.png" alt="After"><figcaption>After</figcaption></figure>
+</section>
+<h3>Tools</h3><p class="note">Hotspot, USB network and Single-freq repeater are gone from a build without them (they were dead ends).</p><section>
+<figure><img src="before_tools.png" alt="Before"><figcaption>Before</figcaption></figure>
+<figure><img src="after_tools.png" alt="After"><figcaption>After</figcaption></figure>
+</section>
+<h3>M17 apps &amp; link</h3><p class="note">Renamed from &quot;M17 host link&quot;. The codec row is now &quot;M17 mode: Voice 3200&quot;.</p><section>
+<figure><img src="before_m17.png" alt="Before"><figcaption>Before</figcaption></figure>
+<figure><img src="after_m17.png" alt="After"><figcaption>After</figcaption></figure>
+</section>
+<h3>M17 messages</h3><p class="note">Two presses from Home (OK 8). It was four (OK 6 0 OK).</p><section>
+<figure><img src="before_msgs.png" alt="Before"><figcaption>Before</figcaption></figure>
+<figure><img src="after_msgs.png" alt="After"><figcaption>After</figcaption></figure>
+</section>
+<h3>Write a message</h3><p class="note">The route row is &quot;Deliver&quot;. Before, the screen had two rows named &quot;Send&quot;.</p><section>
+<figure><img src="before_write.png" alt="Before"><figcaption>Before</figcaption></figure>
+<figure><img src="after_write.png" alt="After"><figcaption>After</figcaption></figure>
+</section>
+<h3>Quick replies</h3><p class="note">Ten Hebrew replies come first (overlay 0200).</p><section>
+<figure><img src="before_quick.png" alt="Before"><figcaption>Before</figcaption></figure>
+<figure><img src="after_quick.png" alt="After"><figcaption>After</figcaption></figure>
+</section>
+<h3>Inbox with Hebrew</h3><p class="note">Before: Hebrew letters show as &#x27;?&#x27;. After: right to left, per UAX #9.</p><section>
+<figure><img src="before_inbox.png" alt="Before"><figcaption>Before</figcaption></figure>
+<figure><img src="after_inbox.png" alt="After"><figcaption>After</figcaption></figure>
+</section>
+<h3>Reading a message</h3><p class="note">RTL paragraphs are right-aligned and wrap at spaces.</p><section>
+<figure><img src="before_read.png" alt="Before"><figcaption>Before</figcaption></figure>
+<figure><img src="after_read.png" alt="After"><figcaption>After</figcaption></figure>
+</section>
+<h3>Home, M17 channel</h3><p class="note">Before: RadioFoundry&#x27;s home. After: layout C (balanced).</p><section>
+<figure><img src="before_home_m17.png" alt="Before"><figcaption>Before</figcaption></figure>
+<figure><img src="after_home_m17.png" alt="After"><figcaption>After</figcaption></figure>
+</section>
+<h3>Home, FM channel</h3><p class="note">The same layouts on an FM channel.</p><section>
+<figure><img src="before_home_fm.png" alt="Before"><figcaption>Before</figcaption></figure>
+<figure><img src="after_home_fm.png" alt="After"><figcaption>After</figcaption></figure>
+</section>
+<h3>Start-up screen</h3><p class="note">The M17LINK name and a placeholder logo (overlay 0203). The owner&#x27;s boot lines stay, and the footer still credits RadioFoundry.</p><section>
+<figure><img src="before_splash.png" alt="Before"><figcaption>Before</figcaption></figure>
+<figure><img src="after_splash.png" alt="After"><figcaption>After</figcaption></figure>
+</section>
+<h2>Home screen designs (UI-3)</h2><section>
+<figure><img src="home_homeA_m17.png" alt="A minimal, M17"><figcaption>A minimal, M17</figcaption></figure>
+<figure><img src="home_homeB_m17.png" alt="B technical, M17"><figcaption>B technical, M17</figcaption></figure>
+<figure><img src="home_after_m17.png" alt="C balanced (recommended), M17"><figcaption>C balanced (recommended), M17</figcaption></figure>
+<figure><img src="home_homeRF_m17.png" alt="RadioFoundry&#x27;s own, M17"><figcaption>RadioFoundry&#x27;s own, M17</figcaption></figure>
+</section><section>
+<figure><img src="home_homeA_fm.png" alt="A minimal, FM"><figcaption>A minimal, FM</figcaption></figure>
+<figure><img src="home_homeB_fm.png" alt="B technical, FM"><figcaption>B technical, FM</figcaption></figure>
+<figure><img src="home_after_fm.png" alt="C balanced (recommended), FM"><figcaption>C balanced (recommended), FM</figcaption></figure>
+<figure><img src="home_homeRF_fm.png" alt="RadioFoundry&#x27;s own, FM"><figcaption>RadioFoundry&#x27;s own, FM</figcaption></figure>
+</section>
+<h2>Session 1's Pillow prototype, for comparison with the inbox and read screens above</h2><section>
+<figure><img src="../../../ui-ux/screens/hebrew/hebrew_inbox.png" alt="hebrew_inbox.png"><figcaption>prototype: hebrew_inbox.png</figcaption></figure>
+<figure><img src="../../../ui-ux/screens/hebrew/hebrew_read_mixed.png" alt="hebrew_read_mixed.png"><figcaption>prototype: hebrew_read_mixed.png</figcaption></figure>
+<figure><img src="../../../ui-ux/screens/hebrew/hebrew_read_wrap.png" alt="hebrew_read_wrap.png"><figcaption>prototype: hebrew_read_wrap.png</figcaption></figure>
+</section>
+</body></html>

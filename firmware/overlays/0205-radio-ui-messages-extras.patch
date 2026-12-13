@@ -1,0 +1,266 @@
+diff --git a/config/features.mk b/config/features.mk
+index e0a990f3..a7ca0154 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -664,7 +664,7 @@ FEATURE_DEFS += $(if $(filter yy,$(CONFIG_M17LINK_SCOPE)$(CONFIG_M17LINK_SCOPE_O
+ CONFIG_M17LINK_HEBREW ?= n
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_HEBREW)),-DCONFIG_M17LINK_HEBREW=1)
+ # DM32-M17-Link (Session 3, overlay 0201): the idle home screen's layout (core/ui/m17l_home.c): 0 RadioFoundry's own,
+-# 1 A minimal, 2 B technical, 3 C balanced. Only the idle screen changes; calls, TX and the status strip stay
++# 1 A minimal, 2 B technical, 3 C balanced, 4 D communication first. Only the idle screen changes; calls, TX and the status strip stay
+ CONFIG_M17LINK_HOME ?= 0
+ # DM32-M17-Link (Session 3, overlay 0202): M17 messages on the Hub, no dead-end Tools rows (core/ui/ui_menus.c)
+ CONFIG_M17LINK_MENU ?= n
+@@ -678,6 +678,16 @@ FEATURE_DEFS += $(if $(filter-out 0,$(CONFIG_M17LINK_HOME)),-DCONFIG_M17LINK_HOM
+ CONFIG_M17LINK_INPUT ?= n
+ CONFIG_M17LINK_INPUT_LAYOUT ?= 0
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_INPUT)),-DCONFIG_M17LINK_INPUT=1 -DCONFIG_M17LINK_INPUT_LAYOUT=$(CONFIG_M17LINK_INPUT_LAYOUT))
++# DM32-M17-Link (Session 3, overlay 0205): M17 Messages additions: notification list, link quality screens, quick reply
++# editing (needs CONFIG_M17LINK_INPUT), one list of M17 and DMR messages
++CONFIG_M17LINK_NOTICES ?= n
++CONFIG_M17LINK_LINKQ ?= n
++CONFIG_M17LINK_QUICK_EDIT ?= n
++CONFIG_M17LINK_INBOX_ALL ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_NOTICES)),-DCONFIG_M17LINK_NOTICES=1)
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_LINKQ)),-DCONFIG_M17LINK_LINKQ=1)
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_QUICK_EDIT)),-DCONFIG_M17LINK_QUICK_EDIT=1)
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_INBOX_ALL)),-DCONFIG_M17LINK_INBOX_ALL=1)
+ 
+ ## Numeric build values (board config.mk sets the defaults; the command line overrides)
+ # Display safe area in pixels: edges hidden by the bezel or lens. CONFIG_DISPLAY_INSET sets all four
+diff --git a/core/config.h b/core/config.h
+index 5445a4e1..14f5fb08 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -362,7 +362,7 @@
+ #define CONFIG_M17LINK_HEBREW		0
+ #endif
+ // DM32-M17-Link (Session 3, overlay 0201): the idle home screen's layout: 0 RadioFoundry's, 1 A minimal, 2 B technical,
+-// 3 C balanced (core/ui/m17l_home.c)
++// 3 C balanced, 4 D communication first (core/ui/m17l_home.c)
+ // DM32-M17-Link (Session 3, overlay 0202): the tidied menus: M17 messages on the Hub (8), Tools without the rows of
+ // features this build leaves out, M17 host link named for what it holds
+ // DM32-M17-Link (Session 3, overlay 0203): the M17LINK start-up screen (core/ui/m17l_splash.c)
+@@ -387,6 +387,27 @@
+ #if CONFIG_M17LINK_INPUT && !(CONFIG_M17LINK_HEBREW && CONFIG_M17LINK_APPS)
+ #error "CONFIG_M17LINK_INPUT needs CONFIG_M17LINK_HEBREW and CONFIG_M17LINK_APPS"
+ #endif
++// DM32-M17-Link (Session 3, overlay 0205), M17 Messages additions, each needs CONFIG_M17LINK_APPS: the notification
++// list (NOTICES), the link quality screens (LINKQ, over ui_svc_m17_linkq), editing the quick replies (QUICK_EDIT, needs
++// CONFIG_M17LINK_INPUT) and one list of M17 and DMR messages (INBOX_ALL)
++#ifndef CONFIG_M17LINK_NOTICES
++#define CONFIG_M17LINK_NOTICES		0
++#endif
++#ifndef CONFIG_M17LINK_LINKQ
++#define CONFIG_M17LINK_LINKQ		0
++#endif
++#ifndef CONFIG_M17LINK_QUICK_EDIT
++#define CONFIG_M17LINK_QUICK_EDIT	0
++#endif
++#ifndef CONFIG_M17LINK_INBOX_ALL
++#define CONFIG_M17LINK_INBOX_ALL	0
++#endif
++#if (CONFIG_M17LINK_NOTICES || CONFIG_M17LINK_LINKQ || CONFIG_M17LINK_INBOX_ALL) && !CONFIG_M17LINK_APPS
++#error "CONFIG_M17LINK_NOTICES, _LINKQ and _INBOX_ALL need CONFIG_M17LINK_APPS"
++#endif
++#if CONFIG_M17LINK_QUICK_EDIT && !CONFIG_M17LINK_INPUT
++#error "CONFIG_M17LINK_QUICK_EDIT needs CONFIG_M17LINK_INPUT"
++#endif
+ // The text layer steps a character at a time (several bytes for one) when a build has Chinese or Hebrew
+ #define GFX_MULTIBYTE			(CONFIG_LANG_ZH || CONFIG_M17LINK_HEBREW)
+ 
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 3395abc0..cc9c1f99 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -70,7 +70,8 @@ extern const ui_scr_def_t ui_gps_screen;	// ui_gps.c
+ #if CONFIG_M17LINK_APPS	// core/m17link/m17link_ui.c
+ extern const ui_scr_def_t m17a_msgs_screen, m17a_read_screen, m17a_sent_screen, m17a_compose_screen, m17a_to_screen,
+ 	m17a_quick_screen, m17a_stations_screen, m17a_set_screen, m17a_lt_screen, m17a_lt_ask_screen, m17a_health_screen,
+-	m17a_scope_screen, m17a_input_screen;
++	m17a_scope_screen, m17a_input_screen, m17a_notices_screen, m17a_linkq_screen, m17a_linkq_station_screen,
++	m17a_quick_act_screen, m17a_all_screen;
+ #endif
+ #if CONFIG_SATELLITE_TLE
+ extern const ui_scr_def_t ui_satellite_screen;	// ui_satellite.c
+@@ -10173,6 +10174,18 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ #if CONFIG_M17LINK_INPUT
+ 	[SCR_M17A_INPUT] = &m17a_input_screen,
+ #endif
++#if CONFIG_M17LINK_NOTICES
++	[SCR_M17A_NOTICES] = &m17a_notices_screen,
++#endif
++#if CONFIG_M17LINK_LINKQ
++	[SCR_M17A_LINKQ] = &m17a_linkq_screen, [SCR_M17A_LQ_STATION] = &m17a_linkq_station_screen,
++#endif
++#if CONFIG_M17LINK_QUICK_EDIT
++	[SCR_M17A_QK_ACT] = &m17a_quick_act_screen,
++#endif
++#if CONFIG_M17LINK_INBOX_ALL
++	[SCR_M17A_ALL] = &m17a_all_screen,
++#endif
+ #if CONFIG_M17LINK_SCOPE
+ 	[SCR_M17A_SCOPE] = &m17a_scope_screen,
+ #endif
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index 12562d6b..1a954474 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -76,6 +76,8 @@ typedef enum {
+ 	SCR_M17A_HEALTH,		// radio health
+ #if CONFIG_M17LINK_INPUT
+ 	SCR_M17A_INPUT,			// the keypad editor: Hebrew and English multi-tap with a cursor (overlay 0204)
++	SCR_M17A_NOTICES, SCR_M17A_LINKQ, SCR_M17A_LQ_STATION,	// notification list, link quality (overlay 0205)
++	SCR_M17A_QK_ACT, SCR_M17A_ALL,	// a quick reply's actions; all messages, M17 and DMR (overlay 0205)
+ #endif
+ #if CONFIG_M17LINK_SCOPE
+ 	SCR_M17A_SCOPE,			// band scope, receive only (experimental)
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index ef6c54b7..6f87cb06 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -618,6 +618,24 @@ bool ui_svc_m17link_local(void);	// the last input came from the radio's own key
+ #if CONFIG_M17LINK_C2_1600
+ void ui_svc_m17link_codec(bool c1600);	// the codec of the radio's own M17 voice, from the next PTT
+ #endif
++#if CONFIG_M17LINK_LINKQ
++// What the radio measured of one station's recent reception (DM32-M17-Link, overlay 0205). Each value counts only
++// with its UI_LQ_* bit in valid: the radio fills what its receiver measures (Session 2's metrics); the weak stub
++// fills nothing and answers false, so every screen says "not reported". No distance is ever derived from these
++#define UI_LQ_RSSI	0x01u	// rssi_dbm: the last frame's signal level
++#define UI_LQ_RSSI_AVG	0x02u	// rssi_avg_dbm: the recent average
++#define UI_LQ_BITS	0x04u	// bits, bits_corrected: the decoder's corrections over the recent frames
++#define UI_LQ_FRAMES	0x08u	// frames, frames_lost: the recent frames, and those missing (frame number gaps)
++#define UI_LQ_AGE	0x10u	// age_ms: since the station was last heard
++typedef struct {
++	uint8_t valid;		// UI_LQ_*
++	int16_t rssi_dbm, rssi_avg_dbm;
++	uint32_t bits, bits_corrected;
++	uint32_t frames, frames_lost;
++	uint32_t age_ms;
++} ui_linkq_t;
++bool ui_svc_m17_linkq(uint64_t addr, ui_linkq_t *out);	// false: nothing measured for this station
++#endif
+ #endif
+ 
+ #endif
+diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
+index f984bc42..230d178b 100644
+--- a/core/ui/ui_svc_stub.c
++++ b/core/ui/ui_svc_stub.c
+@@ -263,4 +263,8 @@ WEAK bool ui_svc_m17link(ui_m17link_t *out) { memset(out, 0, sizeof *out); retur
+ WEAK void ui_svc_m17link_answer(bool allow) { (void)allow; }
+ WEAK void ui_svc_m17link_disarm(void) { }
+ WEAK bool ui_svc_m17link_select(uint8_t personality) { (void)personality; return false; }
++#if CONFIG_M17LINK_LINKQ
++// Nothing measured until the radio reports it (Session 2's per-station metrics): the screens say "not reported"
++WEAK bool ui_svc_m17_linkq(uint64_t addr, ui_linkq_t *out) { (void)addr; memset(out, 0, sizeof *out); return false; }
++#endif
+ #endif
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 5e8193fd..406ae649 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1193,12 +1193,15 @@ M17L_HEBREW ?= 1
+ M17L_SPLASH ?= 1
+ M17L_INPUT ?= 1
+ M17L_LAYOUT ?= 0
++M17L_EXTRAS ?= 1
+ M17L_MAIN ?= uiSim.c
+ M17L_SIM = $(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 \
+ 		-DCONFIG_M17LINK_KISS=1 -DCONFIG_M17LINK_TX_GUARD=1 -DCONFIG_M17LINK_C2_1600=1 -DCONFIG_M17LINK_APPS=1 \
+ 		-DCONFIG_M17LINK_SCOPE=1 -DM17L_APPS_SCOPE=1 -DM17L_APPS_NO_PERSIST=1 -DCONFIG_M17LINK_HEBREW=$(M17L_HEBREW) \
+ 		-DCONFIG_M17LINK_MENU=$(M17L_MENU) -DCONFIG_M17LINK_SPLASH=$(M17L_SPLASH) \
+-		-DCONFIG_M17LINK_INPUT=$(M17L_INPUT) -DCONFIG_M17LINK_INPUT_LAYOUT=$(M17L_LAYOUT) -I$(ROOT)/m17link_apps -Isim -o $@ $(M17L_MAIN) $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
++		-DCONFIG_M17LINK_INPUT=$(M17L_INPUT) -DCONFIG_M17LINK_INPUT_LAYOUT=$(M17L_LAYOUT) \
++		-DCONFIG_M17LINK_NOTICES=$(M17L_EXTRAS) -DCONFIG_M17LINK_LINKQ=$(M17L_EXTRAS) \
++		-DCONFIG_M17LINK_QUICK_EDIT=$(if $(filter 1,$(M17L_INPUT)),$(M17L_EXTRAS),0) -DCONFIG_M17LINK_INBOX_ALL=$(M17L_EXTRAS) -I$(ROOT)/m17link_apps -Isim -o $@ $(M17L_MAIN) $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
+ M17L_SIM_DEPS := uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(M17H_SRC) $(CORE)/ui/m17h_font_data.inc \
+ 		$(wildcard $(ROOT)/m17link_apps/*.h) sim/m17l_apps_sim.c
+ # the recommended layout (C), and A and B for the review gallery (docs/development/ui-previews/session3)
+@@ -1208,6 +1211,8 @@ uiSimHomeA: $(M17L_SIM_DEPS)
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=1
+ uiSimHomeB: $(M17L_SIM_DEPS)
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=2
++uiSimHomeD: $(M17L_SIM_DEPS)
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=4
+ # The DM32's daily feature set (firmware/scripts/build_profiles.sh m17link-daily): what its menus really hold. uiSimDM32
+ # draws them; m17lMenuAudit walks them (docs/development/RADIO_MENU_AUDIT.md). M17L_MENU=0 gives the "before"
+ M17L_DM32 := -UCONFIG_SATELLITE_TLE -DCONFIG_SATELLITE_TLE=0 -DCONFIG_APRS=0 -DCONFIG_SFR=0 -DCONFIG_HOTSPOT=0 \
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index c746ad6c..f90ae24f 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -61,6 +61,8 @@
+ //   hotspot:on|off      the host link enters / leaves hotspot mode
+ //   usbnet:off|on|up    USB a serial port, a network adapter, or a network adapter the computer has brought up
+ //   m17apps:...         the on-radio M17 applications (CONFIG_M17LINK_APPS): see sim/m17l_apps_sim.c
++//   m17lq:full|partial|none  link quality fixtures (CONFIG_M17LINK_LINKQ, the simulator's only)
++//   m17host:xfer|xferdone  a host transfer with frames waiting, or over (CONFIG_M17LINK_NOTICES)
+ //   m17host:host|ask|armed|stream|ppp|cps|off|rxonly|aprs  the M17 host link (CONFIG_M17LINK_KISS): a host speaks M17 KISS, it asks
+ //                       to transmit, host TX is armed, no host; rxonly: an RX-only build; aprs: APRS KISS built too
+ //   timeout             the TX timeout cuts the transmission off while PTT is still held (shows the timeout deny)
+@@ -563,7 +565,38 @@ void hostlink_hotspot_exit(void) { hotspot_on = false; }
+ static bool usb_net;	// the USB personality (Tools > USB network)
+ #if CONFIG_M17LINK_KISS
+ // The M17 host link as the UI sees it (core/m17link in the radio): answers and disarms are counted for expect:
+-static struct { ui_m17link_t s; unsigned answers, allows; bool host_keys; } ml_sim;
++static struct { ui_m17link_t s; unsigned answers, allows; bool host_keys; uint8_t xfer_queued, lq_mode; } ml_sim;
++#if CONFIG_M17LINK_NOTICES
++// Session 2's host stream getters (core/radio/radio_m17.c is not in the simulator): script "m17host:xfer" queues
++// frames, "m17host:xferdone" ends the transfer
++bool radio_m17_host_stream_busy(void) { return ml_sim.xfer_queued > 0; }
++uint8_t radio_m17_host_stream_queued(void) { return ml_sim.xfer_queued; }
++#endif
++#if CONFIG_M17LINK_LINKQ
++// Link quality fixtures, the simulator's only (script "m17lq:full|partial|none"): full reports every value, partial
++// only the signal level, none nothing. The values follow the station's address so each station differs. Never in a
++// radio build: the radio's own ui_svc_m17_linkq reports, or the weak stub reports nothing
++enum { LQ_SIM_NONE, LQ_SIM_FULL, LQ_SIM_PARTIAL };
++bool ui_svc_m17_linkq(uint64_t addr, ui_linkq_t *out)
++{
++	memset(out, 0, sizeof *out);
++	if (ml_sim.lq_mode == LQ_SIM_NONE)
++		return false;
++	unsigned k = (unsigned)(addr % 7u);
++	out->valid = UI_LQ_RSSI;
++	out->rssi_dbm = (int16_t)(-71 - 6 * (int)k);
++	if (ml_sim.lq_mode == LQ_SIM_FULL) {
++		out->valid |= UI_LQ_RSSI_AVG | UI_LQ_BITS | UI_LQ_FRAMES | UI_LQ_AGE;
++		out->rssi_avg_dbm = (int16_t)(out->rssi_dbm - 2);
++		out->frames = 250;
++		out->frames_lost = k;
++		out->bits = 250u * 368u;
++		out->bits_corrected = 40u + 55u * k;
++		out->age_ms = 12000u + 30000u * k;
++	}
++	return true;
++}
++#endif
+ static void ml_sim_reset(void)
+ {
+ 	memset(&ml_sim, 0, sizeof ml_sim);
+@@ -4702,12 +4735,23 @@ static bool run_token(char *t, char *err, size_t len)
+ 		return true;
+ 	}
+ #if CONFIG_M17LINK_KISS
++#if CONFIG_M17LINK_LINKQ
++	if (strcmp(t, "m17lq") == 0 && arg != NULL) {
++		ml_sim.lq_mode = strcmp(arg, "full") == 0 ? LQ_SIM_FULL : strcmp(arg, "partial") == 0 ? LQ_SIM_PARTIAL : LQ_SIM_NONE;
++		ui_dirty();
++		return true;
++	}
++#endif
+ 	if (strcmp(t, "m17host") == 0 && arg != NULL) {
+ 		ui_m17link_t *m = &ml_sim.s;
+ 		if (strcmp(arg, "rxonly") == 0) {
+ 			m->tx_capable = false;
+ 		} else if (strcmp(arg, "aprs") == 0) {
+ 			m->aprs_built = true;
++		} else if (strcmp(arg, "xfer") == 0) {
++			ml_sim.xfer_queued = 6;		// a host transfer: frames waiting (Session 2's getters, overlay 0101)
++		} else if (strcmp(arg, "xferdone") == 0) {
++			ml_sim.xfer_queued = 0;
+ 		} else if (strcmp(arg, "hostkeys") == 0) {
+ 			ml_sim.host_keys = true;	// the following keys count as injected by a host
+ 		} else if (strcmp(arg, "off") == 0) {

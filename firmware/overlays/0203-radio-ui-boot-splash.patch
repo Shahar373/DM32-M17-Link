@@ -1,0 +1,77 @@
+diff --git a/config/features.mk b/config/features.mk
+index 2676e063..a71203a4 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -668,6 +668,9 @@ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_HEBREW)),-DCONFIG_M17LINK_HEBRE
+ CONFIG_M17LINK_HOME ?= 0
+ # DM32-M17-Link (Session 3, overlay 0202): M17 messages on the Hub, no dead-end Tools rows (core/ui/ui_menus.c)
+ CONFIG_M17LINK_MENU ?= n
++# DM32-M17-Link (Session 3, overlay 0203): the M17LINK start-up screen and logo (core/ui/m17l_splash.c), about 1.5 KB
++CONFIG_M17LINK_SPLASH ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_SPLASH)),-DCONFIG_M17LINK_SPLASH=1)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_MENU)),-DCONFIG_M17LINK_MENU=1)
+ FEATURE_DEFS += $(if $(filter-out 0,$(CONFIG_M17LINK_HOME)),-DCONFIG_M17LINK_HOME=$(CONFIG_M17LINK_HOME))
+ 
+diff --git a/core/config.h b/core/config.h
+index f0e4ca32..4ab01c40 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -365,6 +365,10 @@
+ // 3 C balanced (core/ui/m17l_home.c)
+ // DM32-M17-Link (Session 3, overlay 0202): the tidied menus: M17 messages on the Hub (8), Tools without the rows of
+ // features this build leaves out, M17 host link named for what it holds
++// DM32-M17-Link (Session 3, overlay 0203): the M17LINK start-up screen (core/ui/m17l_splash.c)
++#ifndef CONFIG_M17LINK_SPLASH
++#define CONFIG_M17LINK_SPLASH		0
++#endif
+ #ifndef CONFIG_M17LINK_MENU
+ #define CONFIG_M17LINK_MENU		0
+ #endif
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index c435953e..776d7f8a 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -16,6 +16,9 @@
+ #include "m17/m17.h"
+ #include "m17/m17_codeplug.h"
+ #include "m17/m17_contact.h"
++#if CONFIG_M17LINK_SPLASH
++#include "m17l_splash.h"	// DM32-M17-Link's start-up screen (overlay 0203)
++#endif
+ #if CONFIG_M17LINK_HOME
+ #include "m17l_home.h"	// DM32-M17-Link's idle home layouts (overlay 0201)
+ #endif
+@@ -943,6 +946,10 @@ static int draw_wordmark(const font_t *f, int y)
+ 
+ void ui_draw_splash(const char *board_name, const char *version, const char *line1, const char *line2)
+ {
++#if CONFIG_M17LINK_SPLASH
++	m17l_splash_draw(board_name, version, line1, line2);	// DM32-M17-Link's start-up screen (overlay 0203)
++	return;
++#endif
+ 	int w = gfx_width(), h = gfx_height();
+ 	const ui_layout_t *L = &ui_layout;
+ 	gfx_clear(ui_col.bg);
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 0e5e5fde..a5504cf8 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1185,15 +1185,16 @@ uiSimApps: uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(wildcard $(ROOT)/m17link_ap
+ 
+ # DM32-M17-Link Session 3 (overlay 0200): uiSimApps with the radio UI work on top: Hebrew text (CONFIG_M17LINK_HEBREW,
+ # core/ui/m17h_*.c). uiSimApps stays the "before" build for screenshots
+-M17H_SRC := $(CORE)/ui/m17h_text.c $(CORE)/ui/m17h_font.c $(CORE)/ui/m17l_home.c
++M17H_SRC := $(CORE)/ui/m17h_text.c $(CORE)/ui/m17h_font.c $(CORE)/ui/m17l_home.c $(CORE)/ui/m17l_splash.c
+ M17L_HOME ?= 3
+ M17L_MENU ?= 1
+ M17L_HEBREW ?= 1
++M17L_SPLASH ?= 1
+ M17L_MAIN ?= uiSim.c
+ M17L_SIM = $(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 \
+ 		-DCONFIG_M17LINK_KISS=1 -DCONFIG_M17LINK_TX_GUARD=1 -DCONFIG_M17LINK_C2_1600=1 -DCONFIG_M17LINK_APPS=1 \
+ 		-DCONFIG_M17LINK_SCOPE=1 -DM17L_APPS_SCOPE=1 -DM17L_APPS_NO_PERSIST=1 -DCONFIG_M17LINK_HEBREW=$(M17L_HEBREW) \
+-		-DCONFIG_M17LINK_MENU=$(M17L_MENU) -I$(ROOT)/m17link_apps -Isim -o $@ $(M17L_MAIN) $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
++		-DCONFIG_M17LINK_MENU=$(M17L_MENU) -DCONFIG_M17LINK_SPLASH=$(M17L_SPLASH) -I$(ROOT)/m17link_apps -Isim -o $@ $(M17L_MAIN) $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
+ M17L_SIM_DEPS := uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(M17H_SRC) $(CORE)/ui/m17h_font_data.inc \
+ 		$(wildcard $(ROOT)/m17link_apps/*.h) sim/m17l_apps_sim.c
+ # the recommended layout (C), and A and B for the review gallery (docs/development/ui-previews/session3)

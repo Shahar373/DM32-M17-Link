@@ -26,5 +26,13 @@ https://github.com/RadioFoundry/RadioFoundry, and the PR 1593 branch at 56417e3e
 - Firmware images also contain FreeRTOS (MIT) and newlib (BSD), as listed in RadioFoundry's
   `platform/hrc7000/THIRD_PARTY`, and c2fx (MIT, with Codec 2-derived tables; see docs/LICENSES.md).
 
+## Liberation Mono Bold 2.1 (OFL-1.1): Hebrew glyphs in firmware images
+The radio's Hebrew letters (`firmware/rf_tree/core/ui/m17h_font_data.inc`, overlay 0200, `CONFIG_M17LINK_HEBREW`) are
+bitmaps rasterized by `tools/radio_ui/hebfont.py` from Liberation Mono Bold 2.1.
+- Digitized data copyright (c) 2010 Google Corporation, with Reserved Font Arimo, Tinos and Cousine.
+- Copyright (c) 2012 Red Hat, Inc., with Reserved Font Name Liberation.
+- SIL Open Font License 1.1. The full license text is in the generated file's header. The bitmap face is a
+  derivative and is not called Liberation. The code that draws it is MIT.
+
 ## M17 specification
 The M17 Project's specification, version 2.2.0, was the reference for the implementation.

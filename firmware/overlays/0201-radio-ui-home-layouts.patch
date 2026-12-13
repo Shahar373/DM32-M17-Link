@@ -1,0 +1,88 @@
+diff --git a/config/features.mk b/config/features.mk
+index 5bffc0be..b4418038 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -663,6 +663,10 @@ FEATURE_DEFS += $(if $(filter yy,$(CONFIG_M17LINK_SCOPE)$(CONFIG_M17LINK_SCOPE_O
+ # no static RAM. Not in FEATURES: other images are unchanged
+ CONFIG_M17LINK_HEBREW ?= n
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_HEBREW)),-DCONFIG_M17LINK_HEBREW=1)
++# DM32-M17-Link (Session 3, overlay 0201): the idle home screen's layout (core/ui/m17l_home.c): 0 RadioFoundry's own,
++# 1 A minimal, 2 B technical, 3 C balanced. Only the idle screen changes; calls, TX and the status strip stay
++CONFIG_M17LINK_HOME ?= 0
++FEATURE_DEFS += $(if $(filter-out 0,$(CONFIG_M17LINK_HOME)),-DCONFIG_M17LINK_HOME=$(CONFIG_M17LINK_HOME))
+ 
+ ## Numeric build values (board config.mk sets the defaults; the command line overrides)
+ # Display safe area in pixels: edges hidden by the bezel or lens. CONFIG_DISPLAY_INSET sets all four
+diff --git a/core/config.h b/core/config.h
+index e6256b1c..35cb9f92 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -361,6 +361,11 @@
+ #ifndef CONFIG_M17LINK_HEBREW
+ #define CONFIG_M17LINK_HEBREW		0
+ #endif
++// DM32-M17-Link (Session 3, overlay 0201): the idle home screen's layout: 0 RadioFoundry's, 1 A minimal, 2 B technical,
++// 3 C balanced (core/ui/m17l_home.c)
++#ifndef CONFIG_M17LINK_HOME
++#define CONFIG_M17LINK_HOME		0
++#endif
+ // The text layer steps a character at a time (several bytes for one) when a build has Chinese or Hebrew
+ #define GFX_MULTIBYTE			(CONFIG_LANG_ZH || CONFIG_M17LINK_HEBREW)
+ 
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index e6ef108f..c435953e 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -16,6 +16,9 @@
+ #include "m17/m17.h"
+ #include "m17/m17_codeplug.h"
+ #include "m17/m17_contact.h"
++#if CONFIG_M17LINK_HOME
++#include "m17l_home.h"	// DM32-M17-Link's idle home layouts (overlay 0201)
++#endif
+ #endif
+ #if CONFIG_DMR_TRUNK
+ #include "dmr/trunk/t3_ms.h"	// the engine's states, for the trunked status words
+@@ -2689,6 +2692,10 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
+ #endif
+ 	if (s->large_text) {
+ 		draw_home_large(v, s);
++#if CONFIG_M17LINK_HOME
++	} else if (m17l_home_draw(v, s)) {
++		// DM32-M17-Link's layout of the quiet idle channel (core/ui/m17l_home.c)
++#endif
+ 	} else {
+ 		draw_place(v, s);
+ 		draw_talk(v, s->label_first);
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 8659e71e..51d011cb 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1185,13 +1185,21 @@ uiSimApps: uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(wildcard $(ROOT)/m17link_ap
+ 
+ # DM32-M17-Link Session 3 (overlay 0200): uiSimApps with the radio UI work on top: Hebrew text (CONFIG_M17LINK_HEBREW,
+ # core/ui/m17h_*.c). uiSimApps stays the "before" build for screenshots
+-M17H_SRC := $(CORE)/ui/m17h_text.c $(CORE)/ui/m17h_font.c
+-uiSimM17L: uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(M17H_SRC) $(CORE)/ui/m17h_font_data.inc \
++M17H_SRC := $(CORE)/ui/m17h_text.c $(CORE)/ui/m17h_font.c $(CORE)/ui/m17l_home.c
++M17L_HOME ?= 3
++M17L_SIM = $(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 \
++		-DCONFIG_M17LINK_KISS=1 -DCONFIG_M17LINK_TX_GUARD=1 -DCONFIG_M17LINK_C2_1600=1 -DCONFIG_M17LINK_APPS=1 \
++		-DCONFIG_M17LINK_SCOPE=1 -DM17L_APPS_SCOPE=1 -DM17L_APPS_NO_PERSIST=1 -DCONFIG_M17LINK_HEBREW=1 \
++		-I$(ROOT)/m17link_apps -Isim -o $@ uiSim.c $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
++M17L_SIM_DEPS := uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(M17H_SRC) $(CORE)/ui/m17h_font_data.inc \
+ 		$(wildcard $(ROOT)/m17link_apps/*.h) sim/m17l_apps_sim.c
+-	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 -DCONFIG_M17LINK_KISS=1 \
+-		-DCONFIG_M17LINK_TX_GUARD=1 -DCONFIG_M17LINK_C2_1600=1 -DCONFIG_M17LINK_APPS=1 -DCONFIG_M17LINK_SCOPE=1 \
+-		-DM17L_APPS_SCOPE=1 -DM17L_APPS_NO_PERSIST=1 -DCONFIG_M17LINK_HEBREW=1 -I$(ROOT)/m17link_apps -Isim -o $@ uiSim.c \
+-		$(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
++# the recommended layout (C), and A and B for the review gallery (docs/development/ui-previews/session3)
++uiSimM17L: $(M17L_SIM_DEPS)
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=$(M17L_HOME)
++uiSimHomeA: $(M17L_SIM_DEPS)
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=1
++uiSimHomeB: $(M17L_SIM_DEPS)
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=2
+ 
+ # The beep reel (tools/beep_reel.py). BEEP_DIR picks the beep.c and beep.h to build with, so CI can build the base
+ # commit's beeps for a before and after comparison. We copy that beep.h into out/beep/radio/ and put out/beep first on

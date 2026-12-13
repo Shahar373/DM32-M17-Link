@@ -179,6 +179,8 @@ const m17l_station_t *m17l_msgr_station_at(const m17l_msgr_t *m, unsigned i);
  * set_quick: a text keeps the slot's id or takes the lowest free one; "" empties the slot. False: refused, unchanged */
 bool m17l_msgr_set_quick(m17l_msgr_t *m, unsigned i, const char *text);
 uint8_t m17l_msgr_quick_id(const m17l_msgr_t *m, unsigned i);   /* 0: an empty slot */
+/* Put the built-in quick replies back (ids 1..8 in slot order; the radio's settings screen "Restore my replies").
+ * Bounded by both the slot count and the 8 built-ins: slots past them stay empty (M17L_MSGR_QUICK may be 12) */
 void m17l_msgr_quick_defaults(m17l_msgr_t *m);
 bool m17l_quick_text_ok(const char *t, size_t n, size_t max);
 const char *m17l_state_name(uint8_t state);

@@ -1,0 +1,194 @@
+diff --git a/config/features.mk b/config/features.mk
+index a71203a4..e0a990f3 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -673,6 +673,11 @@ CONFIG_M17LINK_SPLASH ?= n
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_SPLASH)),-DCONFIG_M17LINK_SPLASH=1)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_MENU)),-DCONFIG_M17LINK_MENU=1)
+ FEATURE_DEFS += $(if $(filter-out 0,$(CONFIG_M17LINK_HOME)),-DCONFIG_M17LINK_HOME=$(CONFIG_M17LINK_HOME))
++# DM32-M17-Link (Session 3, overlay 0204): the keypad editor for M17 messages, Hebrew and English (core/ui/m17h_input.c);
++# needs CONFIG_M17LINK_HEBREW. CONFIG_M17LINK_INPUT_LAYOUT: 0 alphabetical (A), 1 Israeli phone keypad (B)
++CONFIG_M17LINK_INPUT ?= n
++CONFIG_M17LINK_INPUT_LAYOUT ?= 0
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_INPUT)),-DCONFIG_M17LINK_INPUT=1 -DCONFIG_M17LINK_INPUT_LAYOUT=$(CONFIG_M17LINK_INPUT_LAYOUT))
+ 
+ ## Numeric build values (board config.mk sets the defaults; the command line overrides)
+ # Display safe area in pixels: edges hidden by the bezel or lens. CONFIG_DISPLAY_INSET sets all four
+diff --git a/core/config.h b/core/config.h
+index 4ab01c40..5445a4e1 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -375,6 +375,18 @@
+ #ifndef CONFIG_M17LINK_HOME
+ #define CONFIG_M17LINK_HOME		0
+ #endif
++// DM32-M17-Link (Session 3, overlay 0204): type M17 messages in Hebrew and English on the keypad (multi-tap, a cursor,
++// final letters; core/ui/m17h_input.c). Needs CONFIG_M17LINK_HEBREW and CONFIG_M17LINK_APPS. The layout the radio
++// starts with: 0 A alphabetical, 1 B the Israeli phone keypad
++#ifndef CONFIG_M17LINK_INPUT
++#define CONFIG_M17LINK_INPUT		0
++#endif
++#ifndef CONFIG_M17LINK_INPUT_LAYOUT
++#define CONFIG_M17LINK_INPUT_LAYOUT	0
++#endif
++#if CONFIG_M17LINK_INPUT && !(CONFIG_M17LINK_HEBREW && CONFIG_M17LINK_APPS)
++#error "CONFIG_M17LINK_INPUT needs CONFIG_M17LINK_HEBREW and CONFIG_M17LINK_APPS"
++#endif
+ // The text layer steps a character at a time (several bytes for one) when a build has Chinese or Hebrew
+ #define GFX_MULTIBYTE			(CONFIG_LANG_ZH || CONFIG_M17LINK_HEBREW)
+ 
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+index 159e66c6..2a50b39f 100644
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -2369,6 +2369,9 @@ void ui_app_key(const input_event_t *ev)
+ 	bool typing = stack[sp].scr == SCR_TEXT || stack[sp].scr == SCR_APRS_TO ||
+ 		stack[sp].scr == SCR_MESSAGE_TEXT || stack[sp].scr == SCR_M17_CALL ||
+ 		stack[sp].scr == SCR_M17_CHAN_DST;
++#if CONFIG_M17LINK_INPUT
++	typing = typing || stack[sp].scr == SCR_M17A_INPUT;	// * inserts a quick reply there (DM32-M17-Link, overlay 0204)
++#endif
+ 	bool lock_key = has_quick_key ? (ev->action == ACT_QUICK && ev->gesture == GESTURE_LONG && (sp == 0 || ui_st.locked)) :
+ 		(ev->action == ACT_BACK && ev->gesture == GESTURE_LONG && ui_st.locked);
+ 	// A board whose OK hold is held OK locks with long BACK from Home instead (board.lock_on_back)
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index bf67ebb2..3395abc0 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -70,7 +70,7 @@ extern const ui_scr_def_t ui_gps_screen;	// ui_gps.c
+ #if CONFIG_M17LINK_APPS	// core/m17link/m17link_ui.c
+ extern const ui_scr_def_t m17a_msgs_screen, m17a_read_screen, m17a_sent_screen, m17a_compose_screen, m17a_to_screen,
+ 	m17a_quick_screen, m17a_stations_screen, m17a_set_screen, m17a_lt_screen, m17a_lt_ask_screen, m17a_health_screen,
+-	m17a_scope_screen;
++	m17a_scope_screen, m17a_input_screen;
+ #endif
+ #if CONFIG_SATELLITE_TLE
+ extern const ui_scr_def_t ui_satellite_screen;	// ui_satellite.c
+@@ -10170,6 +10170,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ 	[SCR_M17A_COMPOSE] = &m17a_compose_screen, [SCR_M17A_TO] = &m17a_to_screen, [SCR_M17A_QUICK] = &m17a_quick_screen,
+ 	[SCR_M17A_STATIONS] = &m17a_stations_screen, [SCR_M17A_SET] = &m17a_set_screen, [SCR_M17A_LT] = &m17a_lt_screen,
+ 	[SCR_M17A_LT_ASK] = &m17a_lt_ask_screen, [SCR_M17A_HEALTH] = &m17a_health_screen,
++#if CONFIG_M17LINK_INPUT
++	[SCR_M17A_INPUT] = &m17a_input_screen,
++#endif
+ #if CONFIG_M17LINK_SCOPE
+ 	[SCR_M17A_SCOPE] = &m17a_scope_screen,
+ #endif
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index 1449173f..12562d6b 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -74,6 +74,9 @@ typedef enum {
+ 	SCR_M17A_LT,			// RF link tester
+ 	SCR_M17A_LT_ASK,		// transmit for a link test? (defaults to No, the radio's own keys only)
+ 	SCR_M17A_HEALTH,		// radio health
++#if CONFIG_M17LINK_INPUT
++	SCR_M17A_INPUT,			// the keypad editor: Hebrew and English multi-tap with a cursor (overlay 0204)
++#endif
+ #if CONFIG_M17LINK_SCOPE
+ 	SCR_M17A_SCOPE,			// band scope, receive only (experimental)
+ #endif
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index a5504cf8..5e8193fd 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1185,16 +1185,20 @@ uiSimApps: uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(wildcard $(ROOT)/m17link_ap
+ 
+ # DM32-M17-Link Session 3 (overlay 0200): uiSimApps with the radio UI work on top: Hebrew text (CONFIG_M17LINK_HEBREW,
+ # core/ui/m17h_*.c). uiSimApps stays the "before" build for screenshots
+-M17H_SRC := $(CORE)/ui/m17h_text.c $(CORE)/ui/m17h_font.c $(CORE)/ui/m17l_home.c $(CORE)/ui/m17l_splash.c
++M17H_SRC := $(CORE)/ui/m17h_text.c $(CORE)/ui/m17h_font.c $(CORE)/ui/m17l_home.c $(CORE)/ui/m17l_splash.c \
++		$(CORE)/ui/m17h_input.c
+ M17L_HOME ?= 3
+ M17L_MENU ?= 1
+ M17L_HEBREW ?= 1
+ M17L_SPLASH ?= 1
++M17L_INPUT ?= 1
++M17L_LAYOUT ?= 0
+ M17L_MAIN ?= uiSim.c
+ M17L_SIM = $(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 \
+ 		-DCONFIG_M17LINK_KISS=1 -DCONFIG_M17LINK_TX_GUARD=1 -DCONFIG_M17LINK_C2_1600=1 -DCONFIG_M17LINK_APPS=1 \
+ 		-DCONFIG_M17LINK_SCOPE=1 -DM17L_APPS_SCOPE=1 -DM17L_APPS_NO_PERSIST=1 -DCONFIG_M17LINK_HEBREW=$(M17L_HEBREW) \
+-		-DCONFIG_M17LINK_MENU=$(M17L_MENU) -DCONFIG_M17LINK_SPLASH=$(M17L_SPLASH) -I$(ROOT)/m17link_apps -Isim -o $@ $(M17L_MAIN) $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
++		-DCONFIG_M17LINK_MENU=$(M17L_MENU) -DCONFIG_M17LINK_SPLASH=$(M17L_SPLASH) \
++		-DCONFIG_M17LINK_INPUT=$(M17L_INPUT) -DCONFIG_M17LINK_INPUT_LAYOUT=$(M17L_LAYOUT) -I$(ROOT)/m17link_apps -Isim -o $@ $(M17L_MAIN) $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
+ M17L_SIM_DEPS := uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(M17H_SRC) $(CORE)/ui/m17h_font_data.inc \
+ 		$(wildcard $(ROOT)/m17link_apps/*.h) sim/m17l_apps_sim.c
+ # the recommended layout (C), and A and B for the review gallery (docs/development/ui-previews/session3)
+@@ -1214,6 +1218,10 @@ uiSimDM32: $(M17L_SIM_DEPS)
+ m17lMenuAudit: M17L_MAIN = m17lMenuAudit.c
+ m17lMenuAudit: m17lMenuAudit.c $(M17L_SIM_DEPS)
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=$(M17L_HOME) $(M17L_DM32)
++# The keypad editor typed end to end (overlay 0204, docs/development/KEYPAD_INPUT_TESTS.md)
++m17lInputTest: M17L_MAIN = m17lInputTest.c
++m17lInputTest: m17lInputTest.c $(M17L_SIM_DEPS) $(CORE)/ui/m17h_input.h
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=$(M17L_HOME) $(M17L_DM32)
+ 
+ # The beep reel (tools/beep_reel.py). BEEP_DIR picks the beep.c and beep.h to build with, so CI can build the base
+ # commit's beeps for a before and after comparison. We copy that beep.h into out/beep/radio/ and put out/beep first on
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 35def2bf..c746ad6c 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -437,6 +437,21 @@ static const keymap_entry_t map_s[] = {	// side keys only, no display to navigat
+ 	{ K_SK1, ACT_MONITOR, ACT_MONITOR, true, false, 0 }, { K_SK2, ACT_USER_1, ACT_USER_2, false, false, 0 },
+ 	{ K_PTT, ACT_PTT, ACT_PTT, true, false, 0 },
+ };
++// The DM-32UV as boards/dm32/board.c maps it (DM32-M17-Link, Session 3): Left / Right are held for USER_1 / USER_4,
++// SK1 monitor, SK2 A/B (held: USER_2), the keypad and the channel knob
++static const keymap_entry_t map_d[] = {
++	{ K_GREEN, ACT_SELECT, ACT_SELECT, false, false, 0 }, { K_RED, ACT_BACK, ACT_BACK, false, false, 0 },
++	{ K_UP, ACT_NAV_UP, ACT_NAV_UP, false, true, 0 }, { K_DOWN, ACT_NAV_DOWN, ACT_NAV_DOWN, false, true, 0 },
++	{ K_LEFT, ACT_NAV_LEFT, ACT_USER_1, false, true, 0 }, { K_RIGHT, ACT_NAV_RIGHT, ACT_USER_4, false, true, 0 },
++	{ K_STAR, ACT_QUICK, ACT_QUICK, false, false, '*' }, { K_HASH, ACT_CONTEXT, ACT_CONTEXT, false, false, '#' },
++	{ K_0, ACT_DIGIT_0, ACT_DIGIT_0, false, false, 0 }, { K_0 + 1, ACT_DIGIT_1, ACT_DIGIT_1, false, false, 0 },
++	{ K_0 + 2, ACT_DIGIT_2, ACT_DIGIT_2, false, false, 0 }, { K_0 + 3, ACT_DIGIT_3, ACT_DIGIT_3, false, false, 0 },
++	{ K_0 + 4, ACT_DIGIT_4, ACT_DIGIT_4, false, false, 0 }, { K_0 + 5, ACT_DIGIT_5, ACT_DIGIT_5, false, false, 0 },
++	{ K_0 + 6, ACT_DIGIT_6, ACT_DIGIT_6, false, false, 0 }, { K_0 + 7, ACT_DIGIT_7, ACT_DIGIT_7, false, false, 0 },
++	{ K_0 + 8, ACT_DIGIT_8, ACT_DIGIT_8, false, false, 0 }, { K_0 + 9, ACT_DIGIT_9, ACT_DIGIT_9, false, false, 0 },
++	{ K_SK1, ACT_MONITOR, ACT_MONITOR, true, false, 0 }, { K_SK2, ACT_AB, ACT_USER_2, false, false, 0 },
++	{ K_PTT, ACT_PTT, ACT_PTT, true, false, 0 },
++};
+ static const uint8_t side_k[] = { K_SK1, K_SK2, K_SK3 }, side_m[] = { K_SK1, K_SK2 };	// board.side_keys
+ static const char *const side_names[] = { "SK1", "SK2", "SK3" };
+ static const char *const side_names_p[] = { "P3", "P4", "Orange" };	// the MD-9600 (boards/md9600/board.c)
+@@ -454,6 +469,7 @@ static const struct {
+ 	{ map_f, sizeof map_f / sizeof map_f[0], CAP_ENCODER | CAP_DMR, NULL, 0, NULL },
+ 	{ map_p, sizeof map_p / sizeof map_p[0], CAP_ENCODER | CAP_DMR, side_k, 3, side_names_p },
+ 	{ map_s, sizeof map_s / sizeof map_s[0], 0, side_m, 2, side_names },
++	{ map_d, sizeof map_d / sizeof map_d[0], CAP_KEYPAD | CAP_ENCODER | CAP_DMR, side_m, 2, side_names },
+ };
+ 
+ static void d_init(void) {}
+diff --git a/tests/host/sim/ui_sim.h b/tests/host/sim/ui_sim.h
+index 741b416d..0c689ac8 100644
+--- a/tests/host/sim/ui_sim.h
++++ b/tests/host/sim/ui_sim.h
+@@ -27,7 +27,7 @@ typedef struct {
+ 
+ // K full keypad, M navigation keys, V a mobile's front panel + hand-mic keypad, F few keys, P that front panel
+ // alone, S side keys only
+-typedef enum { SIM_MAP_K, SIM_MAP_M, SIM_MAP_V, SIM_MAP_F, SIM_MAP_P, SIM_MAP_S, SIM_MAP_COUNT } sim_map_t;
++typedef enum { SIM_MAP_K, SIM_MAP_M, SIM_MAP_V, SIM_MAP_F, SIM_MAP_P, SIM_MAP_S, SIM_MAP_D, SIM_MAP_COUNT } sim_map_t;
+ 
+ extern const sim_geom_t sim_geoms[];
+ extern const int sim_geom_count;
+diff --git a/tests/host/uiSim.c b/tests/host/uiSim.c
+index b4a494e8..b1867d6f 100644
+--- a/tests/host/uiSim.c
++++ b/tests/host/uiSim.c
+@@ -740,8 +740,13 @@ int main(int argc, char **argv)
+ 		} else if (strcmp(a, "--map") == 0 && v != NULL) {
+ 			const char *maps = "KMVFP";
+ 			const char *p = strchr(maps, v[0]);
++			if (v[0] == 'D') {		// the DM-32UV (DM32-M17-Link)
++				map = SIM_MAP_D;
++				i++;
++				continue;
++			}
+ 			if (p == NULL || v[0] == 0) {
+-				fprintf(stderr, "key map is one of K M V F P\n");
++				fprintf(stderr, "key map is one of K M V F P D\n");
+ 				return 2;
+ 			}
+ 			map = (sim_map_t)(p - maps);

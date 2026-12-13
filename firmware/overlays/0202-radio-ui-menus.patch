@@ -1,0 +1,256 @@
+diff --git a/config/features.mk b/config/features.mk
+index b4418038..2676e063 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -666,6 +666,9 @@ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_HEBREW)),-DCONFIG_M17LINK_HEBRE
+ # DM32-M17-Link (Session 3, overlay 0201): the idle home screen's layout (core/ui/m17l_home.c): 0 RadioFoundry's own,
+ # 1 A minimal, 2 B technical, 3 C balanced. Only the idle screen changes; calls, TX and the status strip stay
+ CONFIG_M17LINK_HOME ?= 0
++# DM32-M17-Link (Session 3, overlay 0202): M17 messages on the Hub, no dead-end Tools rows (core/ui/ui_menus.c)
++CONFIG_M17LINK_MENU ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_MENU)),-DCONFIG_M17LINK_MENU=1)
+ FEATURE_DEFS += $(if $(filter-out 0,$(CONFIG_M17LINK_HOME)),-DCONFIG_M17LINK_HOME=$(CONFIG_M17LINK_HOME))
+ 
+ ## Numeric build values (board config.mk sets the defaults; the command line overrides)
+diff --git a/core/config.h b/core/config.h
+index 35cb9f92..f0e4ca32 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -363,6 +363,11 @@
+ #endif
+ // DM32-M17-Link (Session 3, overlay 0201): the idle home screen's layout: 0 RadioFoundry's, 1 A minimal, 2 B technical,
+ // 3 C balanced (core/ui/m17l_home.c)
++// DM32-M17-Link (Session 3, overlay 0202): the tidied menus: M17 messages on the Hub (8), Tools without the rows of
++// features this build leaves out, M17 host link named for what it holds
++#ifndef CONFIG_M17LINK_MENU
++#define CONFIG_M17LINK_MENU		0
++#endif
+ #ifndef CONFIG_M17LINK_HOME
+ #define CONFIG_M17LINK_HOME		0
+ #endif
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index d88d19cf..bf67ebb2 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -92,14 +92,24 @@ void item_num_set(ui_item_t *it, uint16_t n)
+ 
+ // ======================= Hub =======================
+ 
+-enum { HUB_LAST_CALLER, HUB_CONTACTS, HUB_MESSAGES, HUB_RECENT, HUB_ZONES, HUB_CHANNELS, HUB_TOOLS, HUB_SETTINGS };
++// DM32-M17-Link (overlay 0202): the Hub's eighth row opens M17 messages
++#define HUB_M17_ROW	(CONFIG_M17LINK_MENU && CONFIG_M17LINK_APPS)
++#if HUB_M17_ROW
++uint8_t ui_m17a_unread(void);	// core/m17link/m17link_ui.c
++#endif
++
++enum { HUB_LAST_CALLER, HUB_CONTACTS, HUB_MESSAGES, HUB_RECENT, HUB_ZONES, HUB_CHANNELS, HUB_TOOLS, HUB_SETTINGS,
++#if HUB_M17_ROW
++       HUB_M17,		// DM32-M17-Link: M17 messages one key from the Hub (8), not Tools > M17 > Messages
++#endif
++};
+ 
+ static bool hub_has_last(void)
+ {
+ 	return !ui_has_action(ACT_CONTEXT);	// few-key boards: "Last caller" stands in for CONTEXT (7.5)
+ }
+ 
+-static uint16_t hub_count(void) { return hub_has_last() ? 8 : 7; }
++static uint16_t hub_count(void) { return (uint16_t)((hub_has_last() ? 8 : 7) + HUB_M17_ROW); }
+ 
+ static uint8_t hub_entry(uint16_t i)
+ {
+@@ -109,8 +119,17 @@ static uint8_t hub_entry(uint16_t i)
+ static void hub_item(uint16_t i, ui_item_t *it)
+ {
+ 	static const tr_id_t names[] = { TRN(HUB_ROW_LAST_CALLER, "Last caller"), TRN(TITLE_CONTACTS, "Contacts"),
+-		TRN(TITLE_MESSAGES, "Messages"), TRN(TITLE_RECENT, "Recent"), TRN(TITLE_ZONES, "Zones"),
+-		TRN(TITLE_CHANNELS, "Channels"), TRN(TITLE_TOOLS, "Tools"), TRN(TITLE_SETTINGS, "Settings") };
++#if HUB_M17_ROW && !CONFIG_APRS
++		TRN(HUB_ROW_DMR_MESSAGES, "DMR messages"),	// beside M17 messages: without APRS this inbox is DMR's
++#else
++		TRN(TITLE_MESSAGES, "Messages"),
++#endif
++		TRN(TITLE_RECENT, "Recent"), TRN(TITLE_ZONES, "Zones"),
++		TRN(TITLE_CHANNELS, "Channels"), TRN(TITLE_TOOLS, "Tools"), TRN(TITLE_SETTINGS, "Settings"),
++#if HUB_M17_ROW
++		TRN(HUB_ROW_M17_MESSAGES, "M17 messages"),
++#endif
++	};
+ 	uint8_t e = hub_entry(i);
+ 	str_copy(it->label, sizeof it->label, tr(names[e]));
+ 	item_num(it, e);
+@@ -120,6 +139,12 @@ static void hub_item(uint16_t i, ui_item_t *it)
+ 		sb_u32(&b, ui_st.unread, 1);
+ 		sb_str(&b, TR(HUB_VALUE_NEW, " new"));
+ 		it->flags |= UI_ITEM_WARN;
++#if HUB_M17_ROW
++	} else if (e == HUB_M17 && ui_m17a_unread()) {
++		sb_u32(&b, ui_m17a_unread(), 1);
++		sb_str(&b, TR(HUB_VALUE_NEW, " new"));
++		it->flags |= UI_ITEM_WARN;
++#endif
+ 	} else if (e == HUB_ZONES) {
+ 		// The zone (or VFO), left out where it doesn't fit beside the label (an empty last alternate)
+ 		sb_str(&b, TEXT_ALT_OPEN);
+@@ -133,7 +158,11 @@ static void hub_item(uint16_t i, ui_item_t *it)
+ static void hub_select(uint16_t i, bool hold)
+ {
+ 	static const uint8_t scr[] = { SCR_RECENT, SCR_CONTACTS, SCR_MESSAGES, SCR_RECENT, SCR_ZONES, SCR_CHANNELS,
+-				       SCR_TOOLS, SCR_SETTINGS };
++				       SCR_TOOLS, SCR_SETTINGS,
++#if HUB_M17_ROW
++				       SCR_M17A_MSGS,
++#endif
++	};
+ 	(void)hold;
+ 	uint8_t e = hub_entry(i);
+ 	if (e == HUB_LAST_CALLER) {
+@@ -155,7 +184,11 @@ static void hub_select(uint16_t i, bool hold)
+ }
+ 
+ static const ui_scr_def_t hub_screen = {
++#if HUB_M17_ROW
++	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(HINT_1_8_OPEN_BACK, "1-8 open  Back"),
++#else
+ 	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(HINT_1_7_OPEN_BACK, "1-7 open  Back"),
++#endif
+ 	.count = hub_count, .item = hub_item, .select = hub_select,
+ };
+ 
+@@ -6016,8 +6049,15 @@ static void ml_item(uint16_t i, ui_item_t *it)
+ #endif
+ #if CONFIG_M17LINK_C2_1600
+ 	if (ml_rows[i] == ML_ROW_CODEC) {
++#if CONFIG_M17LINK_MENU
++		// DM32-M17-Link (overlay 0202): the mode by what it carries. Data only has no radio control yet
++		str_copy(it->label, sizeof it->label, TR(M17L_ROW_COMM_MODE, "M17 mode"));
++		str_copy(it->value, sizeof it->value, ml.c1600_tx ? TR(M17L_VALUE_VOICE_DATA, "Voice + data 1600") :
++			TR(M17L_VALUE_VOICE, "Voice 3200"));
++#else
+ 		str_copy(it->label, sizeof it->label, TR(M17L_ROW_CODEC, "My voice codec"));
+ 		str_copy(it->value, sizeof it->value, ml.c1600_tx ? TR(M17L_VALUE_1600, "1600+data") : "3200");
++#endif
+ 		return;
+ 	}
+ #endif
+@@ -6062,7 +6102,12 @@ static void ml_select(uint16_t i, bool hold)
+ #if CONFIG_M17LINK_C2_1600
+ 	if (ml_rows[i] == ML_ROW_CODEC) {
+ 		ui_svc_m17link_codec(!ml.c1600_tx);
++#if CONFIG_M17LINK_MENU
++		ui_toast(ml.c1600_tx ? TR(M17L_TOAST_MODE_VOICE, "M17 mode: voice 3200") :
++			TR(M17L_TOAST_MODE_VOICE_DATA, "M17 mode: voice and data 1600, experimental"));
++#else
+ 		ui_toast(ml.c1600_tx ? TR(M17L_TOAST_3200, "M17 voice: 3200") : TR(M17L_TOAST_1600, "M17 voice: 1600+data"));
++#endif
+ 		return;
+ 	}
+ #endif
+@@ -6083,7 +6128,11 @@ static void ml_select(uint16_t i, bool hold)
+ }
+ 
+ static const ui_scr_def_t m17link_screen = {
++#if CONFIG_M17LINK_MENU
++	.name = "m17link", .flags = SF_LIST | SF_FIELD, .prefix = TRN(M17L_TITLE_APPS, "M17 Apps & Link"),
++#else
+ 	.name = "m17link", .flags = SF_LIST | SF_FIELD, .prefix = TRN(M17L_TITLE, "M17 Host Link"),
++#endif
+ 	.hint = TRN(HINT_BACK, "Back"), .count = ml_count, .item = ml_item, .select = ml_select, .body = ml_body,
+ };
+ 
+@@ -7739,6 +7788,11 @@ static bool tool_shown(uint16_t i)
+ #if CONFIG_ZONE_SHARE
+ 	if (i == T_ZONE_OFFER)
+ 		return offer_waiting();	// 0 on the keypad: only while another radio's zone waits
++#endif
++#if CONFIG_M17LINK_MENU
++	// DM32-M17-Link (overlay 0202): no row that only says "not in this build" (a dead end)
++	if ((i == T_HOTSPOT && !CONFIG_HOTSPOT) || (i == T_USB_NET && !CONFIG_USB_NETWORK) || (i == T_SFR && !CONFIG_SFR))
++		return false;
+ #endif
+ 	return (i != T_DIAG || CONFIG_DIAG) && i != T_ZONE_OFFER && (i != T_SATELLITE || CONFIG_SATELLITE_TLE);
+ }
+@@ -7788,7 +7842,11 @@ static void tools_item(uint16_t row, ui_item_t *it)
+ 					 TRN(TITLE_ROAMING, "Roaming"), TRN(TITLE_DIAGNOSTICS, "Diagnostics"), TRX(WORD_APRS, "APRS"),
+ 					 TRN(SATELLITE_2, "Satellite"), TRN(TOOLS_ROW_SHARES_RECEIVED, "Zones/Chs Received"),
+ #if CONFIG_M17LINK_KISS
++#if CONFIG_M17LINK_MENU
++					 TRN(TOOLS_ROW_M17_APPS, "M17 apps & link"),
++#else
+ 					 TRN(TOOLS_ROW_M17_HOST_LINK, "M17 host link"),
++#endif
+ #endif
+ 				       };
+ 	uint16_t i = tools_row(row);
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 51d011cb..0e5e5fde 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1187,10 +1187,13 @@ uiSimApps: uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(wildcard $(ROOT)/m17link_ap
+ # core/ui/m17h_*.c). uiSimApps stays the "before" build for screenshots
+ M17H_SRC := $(CORE)/ui/m17h_text.c $(CORE)/ui/m17h_font.c $(CORE)/ui/m17l_home.c
+ M17L_HOME ?= 3
++M17L_MENU ?= 1
++M17L_HEBREW ?= 1
++M17L_MAIN ?= uiSim.c
+ M17L_SIM = $(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 \
+ 		-DCONFIG_M17LINK_KISS=1 -DCONFIG_M17LINK_TX_GUARD=1 -DCONFIG_M17LINK_C2_1600=1 -DCONFIG_M17LINK_APPS=1 \
+-		-DCONFIG_M17LINK_SCOPE=1 -DM17L_APPS_SCOPE=1 -DM17L_APPS_NO_PERSIST=1 -DCONFIG_M17LINK_HEBREW=1 \
+-		-I$(ROOT)/m17link_apps -Isim -o $@ uiSim.c $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
++		-DCONFIG_M17LINK_SCOPE=1 -DM17L_APPS_SCOPE=1 -DM17L_APPS_NO_PERSIST=1 -DCONFIG_M17LINK_HEBREW=$(M17L_HEBREW) \
++		-DCONFIG_M17LINK_MENU=$(M17L_MENU) -I$(ROOT)/m17link_apps -Isim -o $@ $(M17L_MAIN) $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
+ M17L_SIM_DEPS := uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(M17H_SRC) $(CORE)/ui/m17h_font_data.inc \
+ 		$(wildcard $(ROOT)/m17link_apps/*.h) sim/m17l_apps_sim.c
+ # the recommended layout (C), and A and B for the review gallery (docs/development/ui-previews/session3)
+@@ -1200,6 +1203,16 @@ uiSimHomeA: $(M17L_SIM_DEPS)
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=1
+ uiSimHomeB: $(M17L_SIM_DEPS)
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=2
++# The DM32's daily feature set (firmware/scripts/build_profiles.sh m17link-daily): what its menus really hold. uiSimDM32
++# draws them; m17lMenuAudit walks them (docs/development/RADIO_MENU_AUDIT.md). M17L_MENU=0 gives the "before"
++M17L_DM32 := -UCONFIG_SATELLITE_TLE -DCONFIG_SATELLITE_TLE=0 -DCONFIG_APRS=0 -DCONFIG_SFR=0 -DCONFIG_HOTSPOT=0 \
++		-DCONFIG_ZONE_SHARE=0 -DCONFIG_USB=0 -DCONFIG_USB_NETWORK=0 -DCONFIG_NET_PPP=1 -DCONFIG_HOSTLINK=1 -DCONFIG_DMR_IP_GATEWAY=1 -DCONFIG_LANG_ES=0 -DCONFIG_DMR_TRUNK=0 \
++		-DCONFIG_P25=0 -DCONFIG_P25_TRUNK=0 -DCONFIG_NXDN=0 -DCONFIG_VIBRATE=0
++uiSimDM32: $(M17L_SIM_DEPS)
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=$(M17L_HOME) $(M17L_DM32)
++m17lMenuAudit: M17L_MAIN = m17lMenuAudit.c
++m17lMenuAudit: m17lMenuAudit.c $(M17L_SIM_DEPS)
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=$(M17L_HOME) $(M17L_DM32)
+ 
+ # The beep reel (tools/beep_reel.py). BEEP_DIR picks the beep.c and beep.h to build with, so CI can build the base
+ # commit's beeps for a before and after comparison. We copy that beep.h into out/beep/radio/ and put out/beep first on
+@@ -1503,7 +1516,7 @@ HLMODE  := hostlinkModeTest.c $(CORE)/hostlink/hostlink_policy.c
+ TESTS   += hostlinkModeTest
+ 
+ hostlinkModeTest: $(HLMODE) $(CORE)/hostlink/hostlink.c $(wildcard $(CORE)/hostlink/*.h) stubs/hostlink_rtos/FreeRTOS.h
+-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Istubs/hostlink_rtos -DHAL_HOST_PORT_UART=1 -DCONFIG_HOTSPOT=0 -DCONFIG_DEBUGLINK=0 -DCONFIG_STUB_ENTRY=0 -DCONFIG_CPS_FAST=0 -DCONFIG_DMR_IP_GATEWAY=1 -DCONFIG_SNMP=0 -DCONFIG_APRS=0 -DCONFIG_M17LINK_KISS=1 -DCONFIG_NET_PPP=1 -DCONFIG_WATCHDOG=0 -DCONFIG_USB_NETWORK=0 -DCONFIG_NET_TCP=0 -DCONFIG_MDNS=0 -DCONFIG_TFTP=0 -DCONFIG_NET_USRP=0 -DCONFIG_DEBUGLINK_DMRIP=0 -o $@ $(HLMODE)
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -Istubs/hostlink_rtos -DHAL_HOST_PORT_UART=1 -DCONFIG_HOTSPOT=0 -DCONFIG_DEBUGLINK=0 -DCONFIG_STUB_ENTRY=0 -DCONFIG_CPS_FAST=0 -DCONFIG_DMR_IP_GATEWAY=1 -DCONFIG_SNMP=0 -DCONFIG_APRS=0 -DCONFIG_M17LINK_KISS=1 -DCONFIG_NET_PPP=1 -DCONFIG_HOSTLINK=1 -DCONFIG_DMR_IP_GATEWAY=1 -DCONFIG_WATCHDOG=0 -DCONFIG_USB_NETWORK=0 -DCONFIG_NET_TCP=0 -DCONFIG_MDNS=0 -DCONFIG_TFTP=0 -DCONFIG_NET_USRP=0 -DCONFIG_DEBUGLINK_DMRIP=0 -o $@ $(HLMODE)
+ 
+ run: run-hlmode
+ run-hlmode: hostlinkModeTest
+@@ -2080,14 +2093,14 @@ PPPT    := $(CORE)/net/ppp.c $(CORE)/hostlink/hostlink_ppp.c $(CORE)/dmr/ipGatew
+ TESTS   += pppTest
+ 
+ pppTest: pppTest.c fuzz.h $(PPPT) $(CORE)/net/ppp.h $(CORE)/hostlink/hostlink_ppp.h $(CORE)/dmr/ipGateway.h
+-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_NET_PPP=1 -o $@ pppTest.c $(PPPT)
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_NET_PPP=1 -DCONFIG_HOSTLINK=1 -DCONFIG_DMR_IP_GATEWAY=1 -o $@ pppTest.c $(PPPT)
+ 
+ PPPPEER := pppPeer.c $(PPPT) $(CORE)/net/tcp.c $(CORE)/debuglink/dl_frame.c $(CORE)/snmp/snmp.c \
+            $(CORE)/snmp/snmpBer.c $(CORE)/snmp/snmpMib.c
+ TESTS   += pppPeer
+ 
+ pppPeer: $(PPPPEER) $(CORE)/net/ppp.h $(CORE)/net/tcp.h $(CORE)/hostlink/hostlink_ppp.h $(wildcard $(CORE)/snmp/*.h)
+-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_NET_PPP=1 -o $@ $(PPPPEER)
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_NET_PPP=1 -DCONFIG_HOSTLINK=1 -DCONFIG_DMR_IP_GATEWAY=1 -o $@ $(PPPPEER)
+ 
+ run: run-ppp
+ run-ppp: pppTest pppPeer
+@@ -2504,7 +2517,7 @@ NETSVC  := netSvcTest.c netSvcCases.c $(CORE)/net/net.c $(CORE)/hostlink/hostlin
+ TESTS   += netSvcTest
+ 
+ netSvcTest: $(NETSVC) netSvcFakes.h $(wildcard $(CORE)/net/*.h) $(CORE)/dmr/ipGateway.h gen/gz/http_assets_gen.h
+-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Igen/gz -Wshadow -DCONFIG_MDNS=0 -DCONFIG_TFTP=0 -DCONFIG_NET_USRP=1 -DCONFIG_NET_PPP=1 -DGFX_INDEXED=1 -o $@ $(NETSVC)
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -Igen/gz -Wshadow -DCONFIG_MDNS=0 -DCONFIG_TFTP=0 -DCONFIG_NET_USRP=1 -DCONFIG_NET_PPP=1 -DCONFIG_HOSTLINK=1 -DCONFIG_DMR_IP_GATEWAY=1 -DGFX_INDEXED=1 -o $@ $(NETSVC)
+ 
+ run: run-netsvc
+ run-netsvc: netSvcTest
