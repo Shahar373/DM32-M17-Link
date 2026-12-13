@@ -20,6 +20,7 @@ from m17link import payloads as PL
 from m17link.data_session import ACTIVE, DataOnlySession, SessionError, SimOptions, XState, estimate_air_s, frames_for
 from m17link.ports import PortBusy
 
+from . import shared_link
 from .messenger_view import serial_ports
 from .panels import _banner
 
@@ -119,6 +120,8 @@ class DataOnlyView(QtWidgets.QWidget):
         r3.addWidget(self.arm_btn)
         r3.addStretch(1)
         f.addRow(r3)
+        self.share_cb = shared_link.checkbox()
+        f.addRow(self.share_cb)
         self.lab = {}
         for k in ("Status", "Firmware", "Capabilities", "TX armed", "TX inhibit", "Link health", "Connected for",
                   "Last error"):
@@ -369,6 +372,7 @@ class DataOnlyView(QtWidgets.QWidget):
         sim = SimOptions(loss=self.sim_loss.value() / 100, corrupt=self.sim_corrupt.value() / 100,
                          duplicate=self.sim_dup.value() / 100, seed=self.sim_seed.value())
         try:
+            self.session.hub = shared_link.hub_for(self.port.currentText())
             self.session.connect(self.port.currentText(), self.own.text(), self.can.value(), sim)
         except (SessionError, PortBusy, ValueError) as e:
             self.info.setText(f"cannot connect: {e}")

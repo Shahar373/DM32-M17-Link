@@ -389,11 +389,29 @@ def packet_air_time(nbytes: int) -> float:
 
 
 class _KissBearer(Bearer):
-    def __init__(self, client, own_call: str, can: int = 0, pace: bool = True, **kw):
+    def __init__(self, client, own_call: str, can: int = 0, pace: bool = True, tx_wait_s: float = 30.0, **kw):
         super().__init__(**kw)
         self.client, self.own, self.can, self.pace = client, own_call.upper(), can & 0xF, pace
+        self.tx_wait_s = tx_wait_s
         encode_callsign(self.own)
         self._rx_thread: threading.Thread | None = None
+
+    def _lease(self, hold_s: float):
+        """The connection's TX lease (CR-007), held for one transmission. A plain, unshared KissClient has one too,
+        so two bearers on one client are serialised as well."""
+        lease = getattr(self.client, "tx", None)
+        owner = getattr(self.client, "owner", None) or f"{type(self).__name__}@{id(self):x}"
+
+        class _L:
+            def __enter__(s):
+                if lease is not None and not lease.acquire(owner, hold_s=hold_s, timeout=self.tx_wait_s):
+                    raise BearerError(f"the radio is transmitting for {lease.holder()}; waited {self.tx_wait_s:.0f} s")
+                return s
+
+            def __exit__(s, *exc):
+                if lease is not None:
+                    lease.release(owner)
+        return _L()
 
     def open(self):
         super().open()
@@ -440,11 +458,13 @@ class M17PacketBearer(_KissBearer):
 
     def _transmit(self, t: Transfer) -> None:
         lsf = make_lsf(t.dst, self.own, stream=False, data_type=1, can=self.can)
-        self.client.send_full_packet(lsf, bytes([self.packet_type]) + t.payload)
-        if self.pace:   # the radio sends one transmission at a time: do not queue ahead of the air
-            end = time.monotonic() + packet_air_time(t.size)
-            while time.monotonic() < end and not t._cancel.is_set():
-                time.sleep(0.01)
+        with self._lease(packet_air_time(t.size) + 5.0):
+            self.client.send_full_packet(lsf, bytes([self.packet_type]) + t.payload)
+            t.milestones["frames_handed"] = time.monotonic()
+            if self.pace:   # the radio sends one transmission at a time: do not queue ahead of the air
+                end = time.monotonic() + packet_air_time(t.size)
+                while time.monotonic() < end and not t._cancel.is_set():
+                    time.sleep(0.01)
         t.bytes_sent = t.size
 
     def _on_event(self, ev) -> None:
@@ -555,8 +575,10 @@ class M17StreamBearer(_KissBearer):
     # ---- transmit --------------------------------------------------------------------------------------------------
     def _transmit(self, t: Transfer) -> None:
         from .transport import TransportError
+        frames = -(-(len(t.payload) + 4) // 16)
         try:
-            self._transmit_stream(t)
+            with self._lease((P.LEAD_IN_SLOTS + frames) * P.FRAME_S + self.margin + 5.0):
+                self._transmit_stream(t)
         except TransportError as e:
             t.info["abort"] = "not possible: the link is down"
             raise BearerError(f"radio link lost during the transfer: {e}") from e

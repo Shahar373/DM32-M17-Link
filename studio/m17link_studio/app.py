@@ -377,6 +377,8 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.messenger_client.m is not None:
             self.messenger_client.m.disconnect()
             self.messenger_client.release_port()
+        from m17link.connection import HUB
+        HUB.close_all()                       # CR-007: any shared connection left open
         super().closeEvent(e)
 
 

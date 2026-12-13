@@ -14,6 +14,8 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from m17link import vdata as V
 from m17link.messenger import Conn, Messenger, MessengerError, State
 from m17link.ports import REGISTRY, PortBusy
+
+from . import shared_link
 from m17link.transport import SerialTransport, TcpTransport
 
 from .panels import _banner
@@ -64,6 +66,8 @@ class MessengerClientView(QtWidgets.QWidget):
             bar.addWidget(w)
         bar.addStretch(1)
         lay.addLayout(bar)
+        self.share_cb = shared_link.checkbox()
+        lay.addWidget(self.share_cb)
 
         split = QtWidgets.QSplitter()
         # contacts
@@ -176,8 +180,9 @@ class MessengerClientView(QtWidgets.QWidget):
             self.refresh_status()
             return
         target = self.port.currentText().strip()
+        hub = shared_link.hub_for(target)
         try:
-            REGISTRY.claim(target, "Conversations")
+            REGISTRY.claim(target, "Conversations", shared=hub is not None)
         except PortBusy as e:
             self.info.setText(f"cannot connect: {e}")
             return
@@ -185,11 +190,14 @@ class MessengerClientView(QtWidgets.QWidget):
         try:
             if target == "simulation":
                 m.connect_simulation()
-            elif target.startswith("tcp:"):
-                _, host, port = target.split(":")
-                m.connect(lambda: TcpTransport(host, int(port)))
             else:
-                m.connect(lambda: SerialTransport(target))
+                if target.startswith("tcp:"):
+                    _, host, port = target.split(":")
+                    factory = lambda: TcpTransport(host, int(port))  # noqa: E731
+                else:
+                    factory = lambda: SerialTransport(target)  # noqa: E731
+                cf = (lambda: hub.acquire(target, "Conversations", factory)) if hub is not None else None
+                m.connect(factory, client_factory=cf)
         except Exception as e:  # noqa: BLE001  (shown to the operator)
             self.info.setText(f"cannot connect: {e}")
             if m.conn == Conn.DISCONNECTED:

@@ -33,38 +33,52 @@ def needs_claim(target: str) -> bool:
 
 
 class PortRegistry:
+    """Exclusive by default. shared=True claims (CR-007, one ConnectionHub connection used by several applications)
+    coexist with each other, never with an exclusive claim."""
+
     def __init__(self):
         self._lock = threading.Lock()
-        self._owners: dict[str, str] = {}
+        self._owners: dict[str, dict[str, bool]] = {}      # port -> {owner: shared}
 
-    def claim(self, port: str, owner: str) -> None:
+    def claim(self, port: str, owner: str, shared: bool = False) -> None:
         if not needs_claim(port):
             return
         key = normalize(port)
         with self._lock:
-            cur = self._owners.get(key)
-            if cur is not None and cur != owner:
-                raise PortBusy(port, cur)
-            self._owners[key] = owner
+            cur = self._owners.get(key, {})
+            others = {o: sh for o, sh in cur.items() if o != owner}
+            if others and not (shared and all(others.values())):
+                raise PortBusy(port, ", ".join(others))
+            self._owners.setdefault(key, {})[owner] = shared
 
     def release(self, port: str, owner: str) -> None:
         key = normalize(port)
         with self._lock:
-            if self._owners.get(key) == owner:
-                del self._owners[key]
+            cur = self._owners.get(key)
+            if cur and owner in cur:
+                del cur[owner]
+                if not cur:
+                    del self._owners[key]
 
     def release_all(self, owner: str) -> None:
         with self._lock:
-            for k in [k for k, v in self._owners.items() if v == owner]:
-                del self._owners[k]
+            for k in list(self._owners):
+                self._owners[k].pop(owner, None)
+                if not self._owners[k]:
+                    del self._owners[k]
 
     def owner(self, port: str) -> str | None:
         with self._lock:
-            return self._owners.get(normalize(port))
+            cur = self._owners.get(normalize(port))
+            return ", ".join(cur) if cur else None
+
+    def owners(self, port: str) -> dict[str, bool]:
+        with self._lock:
+            return dict(self._owners.get(normalize(port), {}))
 
     def snapshot(self) -> dict[str, str]:
         with self._lock:
-            return dict(self._owners)
+            return {k: ", ".join(v) for k, v in self._owners.items()}
 
 
 REGISTRY = PortRegistry()

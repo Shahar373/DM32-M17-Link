@@ -181,3 +181,64 @@ def test_main_window_has_the_data_only_tab(app):
         w.close()
         app.processEvents()
         assert not w.data_only.session._worker.is_alive()
+
+
+def test_shared_mode_conversations_and_data_only_on_one_radio(app, view, monkeypatch):
+    """CR-007 in Studio: with the switch on, both tabs connect to the same (simulated) serial port through one
+    connection and both can transmit; the radio never sees a packet inside a stream."""
+    from m17link import peer_sim as S, transport as T
+    from m17link.connection import HUB
+    from m17link.messenger import State
+    from m17link_studio import messenger_view as MV, shared_link
+    medium, ra, rb = S.pair("N0AAA", "N0BBB")
+    ra.armed = True
+    opened = []
+
+    def fake_serial(port, *a, **k):
+        opened.append(port)
+        return S.PeerTransport(ra)
+    monkeypatch.setattr(T, "SerialTransport", fake_serial)
+    monkeypatch.setattr(MV, "SerialTransport", fake_serial)
+    v = view
+    m = MV.MessengerClientView(history=None, timer_ms=0)
+    try:
+        v.share_cb.setChecked(True)
+        assert shared_link.mode().enabled and m.share_cb.isChecked()       # one Studio-wide switch
+        v.port.setCurrentText("COM77")
+        v.own.setText("N0AAA")
+        v.toggle_connection()
+        assert pump(app, lambda: v.session.snapshot()["connection"] == "connected", 5)
+        m.own.setText("N0AAA")
+        m.port.setCurrentText("COM77")
+        m.toggle_connection()
+        assert "cannot connect" not in m.info.text(), m.info.text()
+        assert len(opened) == 1 and sorted(HUB.users("COM77")) == ["Conversations", "DATA ONLY"]
+        assert REGISTRY.owners("COM77") == {"DATA ONLY": True, "Conversations": True}
+        v.kind.setCurrentIndex(v.kind.findData("hebrew"))
+        v.dest.setCurrentText("N0BBB")
+        v.text.setPlainText("שלום " * 60)
+        assert pump(app, v.send_btn.isEnabled, 3)
+        v.send()
+        assert v.session.snapshot()["current"] is not None, v.info.text()
+        local = m.m.compose("N0BBB", "hello while DATA ONLY sends", receipt=False)
+        m.m.submit(local)
+
+        def done():
+            m.m.process()
+            cur = v.session.snapshot()["current"]
+            return cur and cur["state"] in ("SUBMITTED", "FAILED", "TIMEOUT") and \
+                m.m.find(local).state in (State.SENT, State.FAILED)
+        ok = pump(app, done, 25)
+        assert ok, (v.session.snapshot()["current"], m.m.find(local).state, m.m.find(local).error, v.info.text(),
+                    m.m.last_error)
+        assert v.session.snapshot()["current"]["state"] == "SUBMITTED", v.session.snapshot()["current"]["error"]
+        assert m.m.find(local).state == State.SENT
+        assert ra.c.protocol_violations == 0 and ra.c.tx_refused == 0
+    finally:
+        m.m and m.m.disconnect()
+        m.release_port()
+        m.close()
+        v.session.disconnect()
+        pump(app, lambda: v.session.snapshot()["connection"] == "disconnected", 3)
+        shared_link.mode().set(False)
+        assert HUB.users("COM77") == []

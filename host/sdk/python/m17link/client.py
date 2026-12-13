@@ -62,6 +62,96 @@ class ClientStats:
     keepalives: int = 0
 
 
+class TxBusy(RuntimeError):
+    """Another user of a shared connection holds the transmitter (CR-007)."""
+
+
+class TxLease:
+    """Exclusive right to transmit on one radio connection, shared by several applications (CR-007).
+
+    One owner at a time. A lease carries an expiry, so an owner that dies or forgets to release cannot block the
+    others for ever; holders extend it while they transmit. Re-entrant for the same owner."""
+
+    def __init__(self, clock=time.monotonic):
+        self._cv = threading.Condition()
+        self.owner: str | None = None
+        self._until = 0.0
+        self._depth = 0
+        self.clock = clock
+        self.grants = 0
+        self.expired = 0
+
+    def _free(self, now: float) -> bool:
+        if self.owner is not None and now >= self._until:
+            self.owner, self._depth = None, 0
+            self.expired += 1
+        return self.owner is None
+
+    def acquire(self, owner: str, hold_s: float = 15.0, timeout: float = 0.0) -> bool:
+        end = self.clock() + timeout
+        with self._cv:
+            while True:
+                now = self.clock()
+                if self.owner == owner or self._free(now):
+                    if self.owner != owner:
+                        self.grants += 1
+                    self.owner, self._until = owner, max(self._until if self.owner == owner else 0.0, now + hold_s)
+                    self._depth += 1
+                    return True
+                left = min(end - now, self._until - now)
+                if end - now <= 0:
+                    return False
+                self._cv.wait(max(0.001, left))
+
+    def extend(self, owner: str, hold_s: float) -> None:
+        with self._cv:
+            if self.owner == owner:
+                self._until = max(self._until, self.clock() + hold_s)
+
+    def release(self, owner: str) -> None:
+        with self._cv:
+            if self.owner == owner:
+                self._depth -= 1
+                if self._depth <= 0:
+                    self.owner, self._depth, self._until = None, 0, 0.0
+                    self._cv.notify_all()
+
+    def holder(self) -> str | None:
+        with self._cv:
+            self._free(self.clock())
+            return self.owner
+
+
+class Subscription:
+    """One consumer's own bounded event queue (oldest dropped when full)."""
+
+    def __init__(self, client: "KissClient", maxsize: int = 512, name: str = ""):
+        self.client, self.name = client, name
+        self.q: queue.Queue = queue.Queue(maxsize=maxsize)
+        self.dropped = 0
+
+    def _put(self, ev) -> None:
+        while True:
+            try:
+                self.q.put_nowait(ev)
+                return
+            except queue.Full:
+                try:
+                    self.q.get_nowait()
+                    self.dropped += 1
+                except queue.Empty:
+                    pass
+
+    def get_event(self, timeout: float | None = None):
+        try:
+            return self.q.get(timeout=timeout)
+        except queue.Empty:
+            return None
+
+    def close(self) -> None:
+        self.client.unsubscribe(self)
+
+
 class ControlError(RuntimeError):
     def __init__(self, opcode: int, code: int):
         super().__init__(f"control opcode {opcode:#x} failed with error {code}")
@@ -90,6 +180,9 @@ class KissClient:
         self.connected = threading.Event()
         self.keepalive = keepalive
         self._last_tx = time.monotonic()
+        self._subs: list[Subscription] = []
+        self._subs_lock = threading.Lock()
+        self.tx = TxLease()
 
     # ---- lifecycle ---------------------------------------------------------
     def start(self) -> "KissClient":
@@ -158,7 +251,26 @@ class KissClient:
         except TransportError:
             self.stats.transport_errors += 1
 
+    def subscribe(self, maxsize: int = 512, name: str = "") -> Subscription:
+        """A separate event queue for one consumer (CR-007). Every received event goes to every subscription. Once a
+        client has subscriptions, its own queue (get_event/events) only fills if someone reads it."""
+        sub = Subscription(self, maxsize, name)
+        with self._subs_lock:
+            self._subs.append(sub)
+        return sub
+
+    def unsubscribe(self, sub: Subscription) -> None:
+        with self._subs_lock:
+            if sub in self._subs:
+                self._subs.remove(sub)
+
     def _put(self, ev) -> None:
+        with self._subs_lock:
+            subs = list(self._subs)
+        for sub in subs:
+            sub._put(ev)
+        if subs and not getattr(self, "_legacy_reader", False):
+            return
         while True:
             try:
                 self._q.put_nowait(ev)
@@ -209,6 +321,7 @@ class KissClient:
 
     def events(self, timeout: float | None = None, max_events: int | None = None):
         """Yield received events until `timeout` seconds pass with nothing new."""
+        self._legacy_reader = True
         n = 0
         while max_events is None or n < max_events:
             try:
@@ -218,6 +331,7 @@ class KissClient:
                 return
 
     def get_event(self, timeout: float | None = None):
+        self._legacy_reader = True
         try:
             return self._q.get(timeout=timeout)
         except queue.Empty:

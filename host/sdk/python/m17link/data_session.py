@@ -141,8 +141,11 @@ class TransferRecord:
 class DataOnlySession:
     def __init__(self, owner: str = "DATA ONLY", on_event: Callable[[str, dict], None] | None = None,
                  registry: PortRegistry = REGISTRY, poll_s: float = 0.25, auth_timeout_s: float = 60.0,
-                 drain_timeout_s: float = 3.0, clock: Callable[[], float] = time.monotonic):
+                 drain_timeout_s: float = 3.0, clock: Callable[[], float] = time.monotonic, hub=None):
+        """hub: a m17link.connection.ConnectionHub to share the radio connection with other applications (CR-007);
+        None (default) opens the port exclusively."""
         self.owner = owner
+        self.hub = hub
         self.on_event = on_event
         self.registry = registry
         self.poll_s, self.auth_timeout_s, self.drain_timeout_s = poll_s, auth_timeout_s, drain_timeout_s
@@ -186,7 +189,9 @@ class DataOnlySession:
     # ================================================================================================================
     # public API: thread-safe, never blocks on radio I/O
     # ================================================================================================================
-    def connect(self, target: str, own: str, can: int = 0, sim: SimOptions | None = None) -> None:
+    def connect(self, target: str, own: str, can: int = 0, sim: SimOptions | None = None,
+                transport_factory: Callable[[], object] | None = None) -> None:
+        """transport_factory: open this transport instead of the one `target` names (tests, special links)."""
         own = own.strip().upper()
         B.encode_callsign(own)
         if B.encode_callsign(own) == B.ADDR_BROADCAST:
@@ -199,9 +204,9 @@ class DataOnlySession:
         with self._lock:
             if self.conn in (LinkConn.CONNECTED, LinkConn.CONNECTING):
                 raise SessionError("already connected: disconnect first")
-            self.registry.claim(target, self.owner)          # raises PortBusy, before any I/O
+            self.registry.claim(target, self.owner, shared=self.hub is not None)   # raises PortBusy, before I/O
             self.conn = LinkConn.CONNECTING
-        self._q.put(("connect", target, own, int(can), sim or SimOptions()))
+        self._q.put(("connect", target, own, int(can), sim or SimOptions(), transport_factory))
 
     def disconnect(self) -> None:
         self._q.put(("disconnect",))
@@ -368,23 +373,29 @@ class DataOnlySession:
             self._do_sim(cmd[1], *cmd[2:])
 
     # ---- connection ----------------------------------------------------------------------------------------------
-    def _do_connect(self, target: str, own: str, can: int, sim: SimOptions) -> None:
+    def _do_connect(self, target: str, own: str, can: int, sim: SimOptions, transport_factory=None) -> None:
         from .client import KissClient
         from .data_only import DataOnly
         self.target, self.own, self.can = target, own, can
         self.simulated = target.lower() == "simulation"
         try:
-            if self.simulated:
-                transport = self._make_sim(own, can, sim)
+            if transport_factory is not None:
+                factory = transport_factory
+            elif self.simulated:
+                t = self._make_sim(own, can, sim)
+                factory = lambda: t  # noqa: E731
             elif target.lower().startswith("tcp:"):
                 from .transport import TcpTransport
                 _, host, port = target.split(":")
-                transport = TcpTransport(host, int(port))
+                factory = lambda: TcpTransport(host, int(port))  # noqa: E731
             else:
                 from .transport import SerialTransport
-                transport = SerialTransport(target)
-            client = KissClient(transport, reconnect_attempts=3, reconnect_backoff=0.1)
-            client.start()
+                factory = lambda: SerialTransport(target)  # noqa: E731
+            if self.hub is not None and not self.simulated:
+                client = self.hub.acquire(target, self.owner, factory)
+            else:
+                client = KissClient(factory(), reconnect_attempts=3, reconnect_backoff=0.1)
+                client.start()
             try:
                 self.info = client.get_info()
             except Exception as e:  # noqa: BLE001
@@ -516,6 +527,13 @@ class DataOnlySession:
                 self._emit("progress", rec.to_dict())
                 if t.done:
                     self._copy_bearer(rec, t)
+                    if t.state == B.TransferState.SENT and "radio_delta" in t.info:
+                        # CR-005: the bearer already watched the radio to the end of this transmission, with
+                        # counters read while it held the transmitter (no other user's burst in the delta)
+                        rec.bytes_submitted, rec.frames_submitted = rec.size, rec.frames
+                        self._base = {k: 0 for k in t.info["radio_delta"]} | {"_zero_fill": self._base.get(
+                            "_zero_fill", 0)}
+                        return self._evaluate(rec, now, timed_out=False, delta=dict(t.info["radio_delta"]))
                     if t.state == B.TransferState.SENT:
                         rec.bytes_submitted, rec.frames_submitted = rec.size, rec.frames
                         rec.milestones.setdefault("radio_submitted", time.time())
@@ -571,10 +589,13 @@ class DataOnlySession:
             if note not in rec.warnings:
                 rec.warnings.append(note)
 
-    def _evaluate(self, rec: TransferRecord, now: float, timed_out: bool) -> None:
-        self._poll(force=True)
+    def _evaluate(self, rec: TransferRecord, now: float, timed_out: bool, delta: dict | None = None) -> None:
         keys = ("tx_bursts", "tx_refused", "underruns", "dropped_host_frames", "protocol_violations")
-        delta = {k: self.radio.get(k, 0) - self._base.get(k, 0) for k in keys}
+        if delta is None:
+            self._poll(force=True)
+            delta = {k: self.radio.get(k, 0) - self._base.get(k, 0) for k in keys}
+        delta = {k: delta.get(k, 0) for k in keys} | ({"zero_fill": delta["zero_fill"]} if "zero_fill" in delta
+                                                       else {})
         rec.radio_delta = delta
         rec.elapsed_s = round(now - self._t_start, 3)
         rec.measured_bps = round(8 * rec.size / rec.elapsed_s, 1) if rec.elapsed_s > 0 else 0.0
@@ -588,8 +609,8 @@ class DataOnlySession:
         if delta["tx_refused"] > 0:
             return self._finish_current(XState.FAILED, "the radio refused the transmission (not armed, TX inhibit, "
                                         "busy channel, callsign mismatch or not an M17 channel)")
-        bad = {k: v for k, v in delta.items() if k in ("underruns", "dropped_host_frames", "protocol_violations")
-               and v > 0}
+        bad = {k: v for k, v in delta.items() if k in ("underruns", "dropped_host_frames", "protocol_violations",
+                                                         "zero_fill") and v > 0}
         if bad:
             return self._finish_current(XState.FAILED, "the radio reported a stream error, the data is incomplete: " +
                                         ", ".join(f"{k} +{v}" for k, v in bad.items()))

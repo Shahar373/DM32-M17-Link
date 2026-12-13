@@ -214,11 +214,16 @@ class Messenger:
                 pass
 
     # ---- connection ------------------------------------------------------------------------------------------------
-    def connect(self, transport: Transport | Callable[[], Transport], simulated: bool = False) -> None:
-        """Open the radio's KISS link. A callable makes a fresh transport for each reconnection."""
+    def connect(self, transport: Transport | Callable[[], Transport], simulated: bool = False,
+                client_factory: Callable[[], KissClient] | None = None) -> None:
+        """Open the radio's KISS link. A callable makes a fresh transport for each reconnection.
+
+        client_factory (CR-007): makes the client instead, e.g. lambda: HUB.acquire(port, "Conversations", ...), so
+        the link is shared with other applications; transmissions then take the connection's TX lease."""
         self.disconnect()
         self._factory = transport if callable(transport) and not isinstance(transport, Transport) else \
             (lambda t=transport: t)
+        self._client_factory = client_factory
         self.simulated = simulated
         self._set_conn(Conn.CONNECTING)
         self._open()
@@ -244,7 +249,8 @@ class Messenger:
 
     def _open(self) -> bool:
         try:
-            c = KissClient(self._factory(), reconnect_attempts=2, reconnect_backoff=0.05)
+            cf = getattr(self, "_client_factory", None)
+            c = cf() if cf else KissClient(self._factory(), reconnect_attempts=2, reconnect_backoff=0.05)
             c.start()
             self._client = c
             self._retries = 0
@@ -403,6 +409,7 @@ class Messenger:
                 return self._fail(m, why)
             if st.get("tx_bursts", 0) > base.get("tx_bursts", 0):
                 self._inflight = None
+                self._release_tx()
                 m.state = State.SENT
                 m.progress = 1.0
                 self.stats.tx_sent += 1
@@ -434,6 +441,17 @@ class Messenger:
             payload, ptype = m.text.encode("utf-8") + b"\x00", SMS
             m.kind = "sms" if m.kind == "text" else m.kind
         lsf = make_lsf(dst, self.own, stream=False, data_type=1)
+        lease = getattr(self._client, "tx", None)
+        owner = self._tx_owner()
+        if lease is not None and not lease.acquire(owner, hold_s=packet_air_time(len(payload)) + 6.0):
+            # a shared connection's other user is transmitting (CR-007): stay queued, try again on the next tick
+            if self.last_error != f"waiting: the radio is transmitting for {lease.holder()}":
+                self.last_error = f"waiting: the radio is transmitting for {lease.holder()}"
+                self._emit("error", self.last_error)
+            return
+        if lease is not None:
+            # a fresh reading taken while we hold the transmitter, so no other user's burst is in our baseline
+            self.radio = self._client.get_status()
         self._inflight_base = dict(self.radio)
         self._client.send_full_packet(lsf, bytes([ptype]) + payload)
         self._inflight = m
@@ -444,9 +462,18 @@ class Messenger:
         m.progress = 0.0
         self._changed(m)
 
+    def _tx_owner(self) -> str:
+        return getattr(self._client, "owner", None) or "Messenger"
+
+    def _release_tx(self) -> None:
+        lease = getattr(self._client, "tx", None) if self._client is not None else None
+        if lease is not None:
+            lease.release(self._tx_owner())
+
     def _fail(self, m: HostMessage, why: str) -> None:
         if self._inflight is m:
             self._inflight = None
+            self._release_tx()
         m.state = State.FAILED
         m.error = why
         m.progress = 0.0
