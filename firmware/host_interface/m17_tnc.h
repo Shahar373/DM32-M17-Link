@@ -31,6 +31,53 @@ extern "C" {
 #define M17_TNC_UNDERRUN_MS 80
 #define M17_TNC_FRAME_MS 40
 
+/* What the radio reports about its own side of host transmissions (CR-003..006). The radio fills what it knows and
+ * sets the matching M17_TNC_RS_* bit in `valid`; a field without its bit is reported as unknown, never as zero. */
+#define M17_TNC_RS_ZERO_FILL  0x01u   /* zero_fill */
+#define M17_TNC_RS_BUSY       0x02u   /* busy, ended_well */
+#define M17_TNC_RS_QUEUE      0x04u   /* queued, capacity */
+#define M17_TNC_RS_INHIBIT    0x08u   /* inhibit */
+#define M17_TNC_RS_DENY       0x10u   /* deny */
+#define M17_TNC_RS_CHANNEL    0x20u   /* channel_busy, rx_active */
+typedef struct m17_tnc_radio {
+    uint8_t valid;
+    bool busy;                 /* a host stream is queued in the radio or on air (TX not finished) */
+    bool ended_well;           /* the last host stream ended after its EOS frame, nothing cut */
+    bool inhibit;              /* the radio refuses every TX now (TX inhibit setting, RX-only channel or build) */
+    bool channel_busy, rx_active;
+    uint8_t queued, capacity;  /* host stream frames waiting in the radio, and room */
+    uint8_t deny;              /* M17_TNC_REFUSE_* of a TX the radio is refusing now, 0 none */
+    uint32_t zero_fill;        /* stream frames the radio filled with zeros (empty ring), since boot */
+} m17_tnc_radio_t;
+
+/* GET_STATUS extension, last_refusal (the codes host/sdk/python/m17link/kiss.py REFUSAL_REASONS names) */
+enum {
+    M17_TNC_REFUSE_NONE, M17_TNC_REFUSE_NOT_ARMED, M17_TNC_REFUSE_INHIBIT, M17_TNC_REFUSE_BUSY_CHANNEL,
+    M17_TNC_REFUSE_SRC_MISMATCH, M17_TNC_REFUSE_NOT_M17, M17_TNC_REFUSE_ENCRYPTED, M17_TNC_REFUSE_STILL_ON_AIR,
+    M17_TNC_REFUSE_NO_TX_PROFILE, M17_TNC_REFUSE_MAX_TIME,
+    M17_TNC_REFUSE_RADIO,          /* 10: the radio declined for a reason of its own */
+    M17_TNC_REFUSE_QUEUE_FULL,     /* 11: a stream frame found the radio's queue full (frame dropped) */
+};
+/* GET_STATUS extension, last_result: what became of the latest host TX */
+enum {
+    M17_TNC_RESULT_NONE, M17_TNC_RESULT_SENT,          /* stream aired to its EOS, nothing zero-filled */
+    M17_TNC_RESULT_SENT_ZERO_FILL,                     /* aired to its EOS, with frames the radio zero-filled */
+    M17_TNC_RESULT_ABORTED,                            /* ABORT, disarm or another port during the stream */
+    M17_TNC_RESULT_UNDERRUN,                           /* the 80 ms watchdog ended it */
+    M17_TNC_RESULT_MAX_TIME, M17_TNC_RESULT_REFUSED,   /* see last_refusal */
+    M17_TNC_RESULT_RADIO_ENDED,                        /* the radio ended it before the EOS frame aired */
+    M17_TNC_RESULT_PACKET_QUEUED,                      /* a packet handed to the radio's TX pipeline */
+    M17_TNC_RESULT_HANDED_OFF,                         /* stream handed over; this radio reports no end */
+};
+#define M17_TNC_STATUS_V1_LEN 27
+#define M17_TNC_STATUS_EXT_VERSION 2   /* v1: 12 bytes (Session 1's proposal); v2 appends 5 */
+#define M17_TNC_STATUS_EXT_LEN 17
+/* extension flag bits (byte 1) */
+#define M17_TNC_ST_ON_AIR       0x01u
+#define M17_TNC_ST_TX_INHIBIT   0x02u
+#define M17_TNC_ST_CHANNEL_BUSY 0x04u
+#define M17_TNC_ST_RX_ACTIVE    0x08u
+
 typedef struct {
     /* time and host link */
     uint32_t (*now_ms)(void *ctx);
@@ -46,6 +93,9 @@ typedef struct {
     bool (*operator_confirmed)(void *ctx);   /* operator pressed "allow host TX" on the radio */
     void (*set_polarity)(void *ctx, bool rx_invert, bool tx_invert);
     void *ctx;
+    /* optional (NULL: the status extension reports what the TNC itself knows). Last, so older positional
+     * initializers stay valid */
+    void (*radio_status)(void *ctx, struct m17_tnc_radio *out);
 } m17_tnc_hal_t;
 
 typedef struct {
@@ -60,6 +110,7 @@ typedef struct {
 typedef struct {
     uint32_t frames_in, tx_bursts, tx_refused, tx_aborted, underruns, max_duration_stops;
     uint32_t dropped_host_frames, dropped_rx_frames, protocol_violations, src_mismatch;
+    uint32_t tx_completed;     /* host streams the radio aired to their EOS frame */
 } m17_tnc_counters_t;
 
 typedef enum { M17_TNC_IDLE, M17_TNC_STREAM } m17_tnc_state_t;
@@ -75,6 +126,10 @@ typedef struct {
     uint32_t stream_frames;
     uint8_t txdelay;
     bool full_duplex;
+    /* status extension: the latest TX's outcome, and a stream the radio is still airing after its EOS frame */
+    uint8_t last_refusal, last_result, result_seq;
+    bool draining;
+    uint32_t drain_zero_fill;
 } m17_tnc_t;
 
 void m17_tnc_init(m17_tnc_t *t, const m17_tnc_hal_t *hal, const m17_tnc_config_t *cfg);

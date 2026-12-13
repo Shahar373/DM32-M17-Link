@@ -1,0 +1,36 @@
+diff --git a/core/radio/radio_m17.c b/core/radio/radio_m17.c
+index 08546d2..a408ab4 100644
+--- a/core/radio/radio_m17.c
++++ b/core/radio/radio_m17.c
+@@ -600,6 +600,18 @@ uint32_t radio_m17_host_stream_underruns(void)
+ 	return hs_underruns;
+ }
+ 
++// DM32-M17-Link (Session 2, CR-005): the host's stream is still the radio's, queued or on air (open until the engine
++// hands the slot back, or cancelled), and the frames still waiting. Any task: single reads of the ring's indexes
++bool radio_m17_host_stream_busy(void)
++{
++	return hs_open || hs_on_air;
++}
++
++uint8_t radio_m17_host_stream_queued(void)
++{
++	return hs_count();
++}
++
+ // Provider task. An empty ring sends zeros, never the codec's silence: the payload is the host's data
+ static bool hs_tx_voice(uint8_t c2[2][8], void *ctx)
+ {
+diff --git a/core/radio/radio_m17.h b/core/radio/radio_m17.h
+index 3cef681..99d6811 100644
+--- a/core/radio/radio_m17.h
++++ b/core/radio/radio_m17.h
+@@ -179,6 +179,8 @@ bool radio_m17_host_stream_ready(void);
+ bool radio_m17_host_stream_ended_well(void);
+ bool radio_m17_host_stream_active(void);
+ uint32_t radio_m17_host_stream_underruns(void);
++bool radio_m17_host_stream_busy(void);		// queued or on air: the host's transmission is not over
++uint8_t radio_m17_host_stream_queued(void);	// frames waiting, of RADIO_M17_HOST_STREAM_FRAMES
+ // Radio task: arm the idle voice session for the queued host stream; LSF type = stream, data_type (1 data, 2 voice,
+ // 3 voice+data). On success use the normal air prepare/go path
+ bool radio_m17_stream_tx_prepare(uint64_t dst, uint8_t data_type);

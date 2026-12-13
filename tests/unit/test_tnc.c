@@ -28,7 +28,7 @@ static void tx_end(void *c, bool aborted) { (void)c; R.stream_end++; if (aborted
 static bool confirmed(void *c) { (void)c; return R.confirm; }
 static void polarity(void *c, bool r, bool t) { (void)c; R.rx_inv = r; R.tx_inv = t; }
 
-static const m17_tnc_hal_t HAL = {now_ms, host_write, tx_packet, tx_begin, tx_frame, tx_end, confirmed, polarity, NULL};
+static const m17_tnc_hal_t HAL = {now_ms, host_write, tx_packet, tx_begin, tx_frame, tx_end, confirmed, polarity, NULL, NULL};
 /* "N0CALL" in base-40 */
 static uint64_t enc(const char *s) { uint64_t v = 0; size_t n = strlen(s);
     for (size_t i = n; i-- > 0;) { char ch = s[i]; int k = ch >= 'A' && ch <= 'Z' ? ch - 'A' + 1 : ch >= '0' && ch <= '9' ? ch - '0' + 27 : ch == '-' ? 37 : ch == '/' ? 38 : 39; v = v * 40 + (uint64_t)k; } return v; }
@@ -73,6 +73,164 @@ static void arm(m17_tnc_t *t)
     ctl(t, M17L_OP_TX_ARM_REQUEST, NULL, 0);
     R.confirm = true; m17_tnc_poll(t); R.confirm = false;
     R.out_len = 0;
+}
+
+/* ---- the radio's side of the status extension, faked ---- */
+static m17_tnc_radio_t RS;
+static void radio_status(void *c, m17_tnc_radio_t *o) { (void)c; *o = RS; }
+static bool ext_begin(void *c, const uint8_t lsf[30]) { (void)c; (void)lsf; R.stream_begin++; RS.busy = true; return true; }
+
+static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
+
+/* GET_STATUS through the cable; returns the answer's argument bytes (after the 8-byte control header) */
+static const uint8_t *status(m17_tnc_t *t, size_t *len)
+{
+    R.out_len = 0;
+    ctl(t, M17L_OP_GET_STATUS, NULL, 0);
+    int k = out_frames(F, L, 16);
+    CHECK(k == 1 && F[0][6] == (M17L_OP_GET_STATUS | 0x80));
+    *len = L[0] - 8;
+    return F[0] + 8;
+}
+
+static void stream_burst(m17_tnc_t *t, const uint8_t lsf[30], int frames)
+{
+    uint8_t fb[26];
+    m17kiss_stream_frame_t f; memset(&f, 0, sizeof f);
+    send(t, 2, 0, lsf, 30);
+    for (int i = 0; i < frames; i++) {
+        f.fn = (uint16_t)i; f.eos = i == frames - 1; R.now += 40;
+        m17kiss_stream_frame_pack(&f, fb); send(t, 2, 0, fb, 26);
+    }
+}
+
+static void test_status_ext(uint64_t me)
+{
+    m17_tnc_hal_t hal = HAL;
+    hal.tx_stream_begin = ext_begin;
+    hal.radio_status = radio_status;
+    m17_tnc_config_t cfg = {me, 5, ALLCAPS | M17L_CAP_STATUS_EXT, 10, "fw", "prof"};
+    static m17_tnc_t X;
+    size_t n;
+    const uint8_t *a;
+    uint8_t lsf[30];
+
+    memset(&R, 0, sizeof R);
+    memset(&RS, 0, sizeof RS);
+    RS.valid = M17_TNC_RS_ZERO_FILL | M17_TNC_RS_BUSY | M17_TNC_RS_QUEUE | M17_TNC_RS_INHIBIT | M17_TNC_RS_DENY;
+    RS.zero_fill = 7; RS.capacity = 8;
+    m17_tnc_init(&X, &hal, &cfg);
+
+    /* GET_INFO: v1 fields, then version 1, CAN, own address */
+    R.out_len = 0;
+    ctl(&X, M17L_OP_GET_INFO, NULL, 0);
+    CHECK(out_frames(F, L, 16) == 1);
+    const uint8_t *e = F[0] + 8 + 7 + 1 + 2 + 1 + 4;   /* version, caps, max s, "fw", "prof" */
+    CHECK(L[0] == 8 + 7 + 3 + 5 + 8 && e[0] == 1 && e[1] == 5);
+    uint64_t own = 0; for (int i = 0; i < 6; i++) own = (own << 8) | e[2 + i];
+    CHECK(own == me);
+
+    /* GET_STATUS before any TX: 27 + 17 bytes, the radio's zero-fill count, no result */
+    a = status(&X, &n);
+    CHECK(n == M17_TNC_STATUS_V1_LEN + M17_TNC_STATUS_EXT_LEN);
+    e = a + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[0] == 2 && e[1] == 0 && be32(e + 2) == 7 && be32(e + 6) == 0 && e[10] == 5 && e[11] == 0);
+    CHECK(e[12] == M17_TNC_RESULT_NONE && e[13] == 0 && e[14] == 0 && e[15] == 8 && e[16] == RS.valid);
+
+    /* not armed: refused, and the reason says so */
+    make_lsf(lsf, me, true, 0);
+    send(&X, 2, 0, lsf, 30);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(R.stream_begin == 0 && e[11] == M17_TNC_REFUSE_NOT_ARMED && e[12] == M17_TNC_RESULT_REFUSED && e[13] == 1);
+    arm(&X);
+
+    /* TX inhibit on the radio: refused before the radio is asked, and the flag is up */
+    RS.inhibit = true;
+    send(&X, 2, 0, lsf, 30);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(R.stream_begin == 0 && e[11] == M17_TNC_REFUSE_INHIBIT && (e[1] & M17_TNC_ST_TX_INHIBIT));
+    RS.inhibit = false;
+
+    /* a stream to its EOS: on air until the radio has finished, then SENT and counted (CR-005) */
+    stream_burst(&X, lsf, 3);
+    CHECK(X.state == M17_TNC_IDLE && X.draining);
+    a = status(&X, &n);
+    e = a + M17_TNC_STATUS_V1_LEN;
+    CHECK(a[2] == 0 && (e[1] & M17_TNC_ST_ON_AIR) && be32(e + 6) == 0);   /* stream_active 0, still on air */
+    send(&X, 2, 0, lsf, 30);                                               /* the next one waits for it */
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(R.stream_begin == 1 && e[11] == M17_TNC_REFUSE_STILL_ON_AIR);
+    RS.busy = false; RS.ended_well = true;
+    m17_tnc_poll(&X);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(!X.draining && !(e[1] & M17_TNC_ST_ON_AIR) && be32(e + 6) == 1 && e[12] == M17_TNC_RESULT_SENT);
+    uint8_t seq = e[13];
+
+    /* the radio zero-filled during the next one (CR-003): aired, but reported */
+    stream_burst(&X, lsf, 2);
+    RS.zero_fill += 2; RS.busy = false; RS.ended_well = true;
+    m17_tnc_poll(&X);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(be32(e + 2) == 9 && be32(e + 6) == 2 && e[12] == M17_TNC_RESULT_SENT_ZERO_FILL && e[13] == (uint8_t)(seq + 1));
+
+    /* the radio refuses on its own (busy channel) while the host streams: the TNC stops taking frames */
+    send(&X, 2, 0, lsf, 30);
+    CHECK(X.state == M17_TNC_STREAM);
+    RS.busy = false; RS.ended_well = false; RS.deny = M17_TNC_REFUSE_BUSY_CHANNEL;
+    m17_tnc_poll(&X);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(X.state == M17_TNC_IDLE && e[12] == M17_TNC_RESULT_REFUSED && e[11] == M17_TNC_REFUSE_BUSY_CHANNEL);
+    CHECK(be32(e + 6) == 2);
+    RS.deny = 0;
+
+    /* the radio ends a stream after its EOS without airing it all: not SENT */
+    stream_burst(&X, lsf, 2);
+    RS.busy = false; RS.ended_well = false;
+    m17_tnc_poll(&X);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[12] == M17_TNC_RESULT_RADIO_ENDED && be32(e + 6) == 2);
+
+    /* ABORT and the watchdog report as such */
+    send(&X, 2, 0, lsf, 30);
+    ctl(&X, M17L_OP_ABORT, NULL, 0);
+    RS.busy = false;
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[12] == M17_TNC_RESULT_ABORTED);
+    send(&X, 2, 0, lsf, 30);
+    R.now += 200; m17_tnc_poll(&X);
+    RS.busy = false;
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[12] == M17_TNC_RESULT_UNDERRUN);
+
+    /* a full radio queue drops the frame and says so */
+    send(&X, 2, 0, lsf, 30);
+    R.modem_full = true;
+    uint8_t fb[26]; m17kiss_stream_frame_t f; memset(&f, 0, sizeof f); m17kiss_stream_frame_pack(&f, fb);
+    send(&X, 2, 0, fb, 26); R.modem_full = false;
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[11] == M17_TNC_REFUSE_QUEUE_FULL);
+    m17_tnc_disarm(&X);
+    RS.busy = false;
+
+    /* a packet handed to the radio */
+    arm(&X);
+    send(&X, 0, 0, (const uint8_t *)"hi", 2);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[12] == M17_TNC_RESULT_PACKET_QUEUED);
+
+    /* fields the radio does not report are unknown, not zero */
+    RS.valid = M17_TNC_RS_BUSY;
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(be32(e + 2) == 0xFFFFFFFFu && e[14] == 0xFF && e[15] == 0xFF && e[16] == M17_TNC_RS_BUSY);
+
+    /* without the capability: exactly the v1 answers */
+    cfg.capabilities = ALLCAPS;
+    m17_tnc_init(&X, &hal, &cfg);
+    status(&X, &n);
+    CHECK(n == M17_TNC_STATUS_V1_LEN);
+    R.out_len = 0;
+    ctl(&X, M17L_OP_GET_INFO, NULL, 0);
+    CHECK(out_frames(F, L, 16) == 1 && L[0] == 8 + 7 + 3 + 5);
 }
 
 int main(void)
@@ -216,6 +374,9 @@ int main(void)
     CHECK(L[2] == 1);
     CHECK(F[3][0] == 0x10 && L[3] == 1 + 30 + 4 + 2 && m17kiss_crc16(F[3] + 31, 6) == 0);
     CHECK(F[4][0] == 0x00 && L[4] == 4 && F[4][1] == 0xC0 && F[4][2] == 0xDB);
+
+    /* 13. status extension (CR-003..006): GET_INFO/GET_STATUS layouts, completion, refusals, zero fill */
+    test_status_ext(me);
 
     printf("tnc: %d checks, %d failures; sizeof(m17_tnc_t)=%zu bytes\n", checks, fails, sizeof(m17_tnc_t));
     return fails ? 1 : 0;

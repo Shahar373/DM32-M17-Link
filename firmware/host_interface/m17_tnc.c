@@ -70,13 +70,51 @@ static bool tx_capable(const m17_tnc_t *t)
     return (t->cfg.capabilities & (M17L_CAP_TX_STREAM | M17L_CAP_TX_PACKET)) != 0;
 }
 
-static void stream_stop(m17_tnc_t *t, bool aborted, bool notify_host)
+/* ---- status extension (CR-003..006): what became of the latest host TX ---- */
+static void radio_get(const m17_tnc_t *t, m17_tnc_radio_t *r)
+{
+    memset(r, 0, sizeof *r);
+    if (t->hal.radio_status) t->hal.radio_status(t->hal.ctx, r);
+}
+
+static void set_result(m17_tnc_t *t, uint8_t result, uint8_t refusal)
+{
+    t->last_result = result;
+    if (refusal != M17_TNC_REFUSE_NONE) t->last_refusal = refusal;
+    t->result_seq++;
+}
+
+static void refuse(m17_tnc_t *t, uint8_t refusal)
+{
+    t->c.tx_refused++;
+    set_result(t, M17_TNC_RESULT_REFUSED, refusal);
+}
+
+/* result: what to report for an aborted stream; after the EOS frame (not aborted) the stream drains in the radio and
+ * m17_tnc_poll reports its end, or HANDED_OFF when the radio reports none */
+static void stream_stop_as(m17_tnc_t *t, bool aborted, bool notify_host, uint8_t result, uint8_t refusal)
 {
     if (t->state != M17_TNC_STREAM) return;
     t->state = M17_TNC_IDLE;
-    if (aborted) t->c.tx_aborted++;
+    if (aborted) {
+        t->c.tx_aborted++;
+        set_result(t, result, refusal);
+    } else {
+        m17_tnc_radio_t r;
+        radio_get(t, &r);
+        if (r.valid & M17_TNC_RS_BUSY) {
+            t->draining = true;     /* drain_zero_fill: the radio's count when the stream began */
+        } else {
+            set_result(t, M17_TNC_RESULT_HANDED_OFF, M17_TNC_REFUSE_NONE);
+        }
+    }
     if (t->hal.tx_stream_end) t->hal.tx_stream_end(t->hal.ctx, aborted);
     if (notify_host) out_frame(t, M17KISS_PORT_STREAM, KISS_CMD_DATA, NULL, 0, NULL, 0);
+}
+
+static void stream_stop(m17_tnc_t *t, bool aborted, bool notify_host)
+{
+    stream_stop_as(t, aborted, notify_host, M17_TNC_RESULT_ABORTED, M17_TNC_REFUSE_NONE);
 }
 
 void m17_tnc_set_station(m17_tnc_t *t, uint64_t own_src, uint8_t can)
@@ -96,18 +134,25 @@ void m17_tnc_disarm(m17_tnc_t *t)
 /* every TX passes here */
 static bool tx_allowed(m17_tnc_t *t, uint32_t cap, uint32_t duration_ms, const uint8_t *lsf)
 {
+    m17_tnc_radio_t r;
+    radio_get(t, &r);
     if (!t->armed || !(t->cfg.capabilities & cap) || t->cfg.own_src == 0) {
-        t->c.tx_refused++;
+        refuse(t, !(t->cfg.capabilities & cap) ? M17_TNC_REFUSE_NO_TX_PROFILE :
+                  t->cfg.own_src == 0 ? M17_TNC_REFUSE_NOT_M17 : M17_TNC_REFUSE_NOT_ARMED);
+        return false;
+    }
+    if ((r.valid & M17_TNC_RS_INHIBIT) && r.inhibit) {     /* the radio would refuse it anyway: say why now */
+        refuse(t, M17_TNC_REFUSE_INHIBIT);
         return false;
     }
     if (lsf && lsf_src(lsf) != t->cfg.own_src) {   /* no transmissions under another callsign */
         t->c.src_mismatch++;
-        t->c.tx_refused++;
+        refuse(t, M17_TNC_REFUSE_SRC_MISMATCH);
         return false;
     }
     if (duration_ms > (uint32_t)t->cfg.max_tx_seconds * 1000u) {
         t->c.max_duration_stops++;
-        t->c.tx_refused++;
+        refuse(t, M17_TNC_REFUSE_MAX_TIME);
         return false;
     }
     return true;
@@ -123,8 +168,12 @@ static void tx_packet(m17_tnc_t *t, const uint8_t lsf[30], const uint8_t *head, 
                       const uint8_t *data, size_t len)
 {
     if (!tx_allowed(t, M17L_CAP_TX_PACKET, packet_ms(nhead + len), lsf)) return;
-    if (t->hal.tx_packet && t->hal.tx_packet(t->hal.ctx, lsf, head, nhead, data, len)) t->c.tx_bursts++;
-    else t->c.tx_refused++;
+    if (t->hal.tx_packet && t->hal.tx_packet(t->hal.ctx, lsf, head, nhead, data, len)) {
+        t->c.tx_bursts++;
+        set_result(t, M17_TNC_RESULT_PACKET_QUEUED, M17_TNC_REFUSE_NONE);
+    } else {
+        refuse(t, M17_TNC_REFUSE_RADIO);
+    }
 }
 
 static void on_basic(m17_tnc_t *t, const uint8_t *p, size_t n)
@@ -148,6 +197,7 @@ static void on_full(m17_tnc_t *t, const uint8_t *p, size_t n)
         m17kiss_lsf_is_stream(p) || m17kiss_crc16(p + 30, n - 30) != 0 || (p[13] & 0x18)) {
         /* (p[13] & 0x18): encryption type bits; this TNC never transmits encrypted packets */
         t->c.protocol_violations++;
+        if (n >= M17KISS_LSF_LEN && (p[13] & 0x18)) set_result(t, M17_TNC_RESULT_REFUSED, M17_TNC_REFUSE_ENCRYPTED);
         return;
     }
     tx_packet(t, p, NULL, 0, p + 30, n - 32);
@@ -162,7 +212,14 @@ static void on_stream(m17_tnc_t *t, const uint8_t *p, size_t n)
             return;
         }
         if (!tx_allowed(t, M17L_CAP_TX_STREAM, 0, p)) return;
-        if (!t->hal.tx_stream_begin || !t->hal.tx_stream_begin(t->hal.ctx, p)) { t->c.tx_refused++; return; }
+        m17_tnc_radio_t r;
+        radio_get(t, &r);
+        if (t->draining || ((r.valid & M17_TNC_RS_BUSY) && r.busy)) {   /* the previous one is still on air */
+            refuse(t, M17_TNC_REFUSE_STILL_ON_AIR);
+            return;
+        }
+        if (!t->hal.tx_stream_begin || !t->hal.tx_stream_begin(t->hal.ctx, p)) { refuse(t, M17_TNC_REFUSE_RADIO); return; }
+        t->drain_zero_fill = r.zero_fill;
         t->state = M17_TNC_STREAM;
         t->stream_start_ms = t->last_frame_ms = now;
         t->stream_frames = 0;
@@ -177,11 +234,13 @@ static void on_stream(m17_tnc_t *t, const uint8_t *p, size_t n)
     t->last_frame_ms = now;
     if ((t->stream_frames + 2u) * M17_TNC_FRAME_MS > (uint32_t)t->cfg.max_tx_seconds * 1000u) {
         t->c.max_duration_stops++;
-        stream_stop(t, true, true);
+        stream_stop_as(t, true, true, M17_TNC_RESULT_MAX_TIME, M17_TNC_REFUSE_MAX_TIME);
         return;
     }
     if (!t->hal.tx_stream_frame(t->hal.ctx, f.fn, f.eos, f.payload)) {
         t->c.dropped_host_frames++;          /* modem queue full: host sends too fast */
+        t->last_refusal = M17_TNC_REFUSE_QUEUE_FULL;
+        t->result_seq++;
         return;
     }
     t->stream_frames++;
@@ -210,6 +269,11 @@ static void on_control(m17_tnc_t *t, const m17l_ctl_t *r)
             size_t l = strlen(s[i]); if (l > 24) l = 24;
             a[k++] = (uint8_t)l; memcpy(a + k, s[i], l); k += l;
         }
+        if (t->cfg.capabilities & M17L_CAP_STATUS_EXT) {   /* CR-006: the channel's CAN and own address */
+            a[k++] = 1;
+            a[k++] = (uint8_t)(t->cfg.can & 0x0F);
+            for (int i = 0; i < 6; i++) a[k++] = (uint8_t)(t->cfg.own_src >> (40 - 8 * i));
+        }
         ctl_reply(t, r, a, k);
         return;
     }
@@ -218,7 +282,31 @@ static void on_control(m17_tnc_t *t, const m17l_ctl_t *r)
         uint32_t v[6] = {t->c.tx_bursts, t->c.tx_refused, t->c.underruns, t->c.dropped_host_frames,
                          t->c.dropped_rx_frames, t->c.protocol_violations};
         for (int i = 0; i < 6; i++) put_u32(a + 3 + 4 * i, v[i]);
-        ctl_reply(t, r, a, 27);
+        if (!(t->cfg.capabilities & M17L_CAP_STATUS_EXT)) {
+            ctl_reply(t, r, a, M17_TNC_STATUS_V1_LEN);
+            return;
+        }
+        /* CR-003..006, appended (a v1 host reads the first 27 bytes): kiss.py parse_status's layout, then v2's */
+        m17_tnc_radio_t rs;
+        radio_get(t, &rs);
+        uint8_t *e = a + M17_TNC_STATUS_V1_LEN, f = 0;
+        bool known = (rs.valid & M17_TNC_RS_BUSY) != 0;
+        if (t->state == M17_TNC_STREAM || t->draining || (known && rs.busy)) f |= M17_TNC_ST_ON_AIR;
+        if (!tx_capable(t) || ((rs.valid & M17_TNC_RS_INHIBIT) && rs.inhibit)) f |= M17_TNC_ST_TX_INHIBIT;
+        if ((rs.valid & M17_TNC_RS_CHANNEL) && rs.channel_busy) f |= M17_TNC_ST_CHANNEL_BUSY;
+        if ((rs.valid & M17_TNC_RS_CHANNEL) && rs.rx_active) f |= M17_TNC_ST_RX_ACTIVE;
+        e[0] = M17_TNC_STATUS_EXT_VERSION;
+        e[1] = f;
+        put_u32(e + 2, (rs.valid & M17_TNC_RS_ZERO_FILL) ? rs.zero_fill : 0xFFFFFFFFu);
+        put_u32(e + 6, t->c.tx_completed);
+        e[10] = (uint8_t)(t->cfg.can & 0x0F);
+        e[11] = t->last_refusal;
+        e[12] = t->last_result;
+        e[13] = t->result_seq;
+        e[14] = (rs.valid & M17_TNC_RS_QUEUE) ? rs.queued : 0xFF;
+        e[15] = (rs.valid & M17_TNC_RS_QUEUE) ? rs.capacity : 0xFF;
+        e[16] = rs.valid;
+        ctl_reply(t, r, a, M17_TNC_STATUS_V1_LEN + M17_TNC_STATUS_EXT_LEN);
         return;
     }
     case M17L_OP_TX_DISARM:
@@ -295,12 +383,31 @@ void m17_tnc_poll(m17_tnc_t *t)
         uint32_t now = t->hal.now_ms(t->hal.ctx);
         if ((uint32_t)(now - t->last_frame_ms) > M17_TNC_UNDERRUN_MS) {
             t->c.underruns++;
-            stream_stop(t, true, true);
+            stream_stop_as(t, true, true, M17_TNC_RESULT_UNDERRUN, M17_TNC_REFUSE_NONE);
         } else if ((uint32_t)(now - t->stream_start_ms) > (uint32_t)t->cfg.max_tx_seconds * 1000u + 200u) {
             t->c.max_duration_stops++;
-            stream_stop(t, true, true);
+            stream_stop_as(t, true, true, M17_TNC_RESULT_MAX_TIME, M17_TNC_REFUSE_MAX_TIME);
         }
     }
+    if (t->state != M17_TNC_STREAM && !t->draining) return;
+    /* CR-005: the radio's side. It may end a stream on its own (its TX checks, busy channel, TOT): stop taking frames
+     * then. After the EOS frame, the stream is over only when the radio has aired (or dropped) what it queued */
+    m17_tnc_radio_t r;
+    radio_get(t, &r);
+    if (!(r.valid & M17_TNC_RS_BUSY) || r.busy) return;
+    uint8_t deny = (r.valid & M17_TNC_RS_DENY) ? r.deny : M17_TNC_REFUSE_NONE;
+    if (t->state == M17_TNC_STREAM) {
+        stream_stop_as(t, true, true, deny ? M17_TNC_RESULT_REFUSED : M17_TNC_RESULT_RADIO_ENDED, deny);
+        return;
+    }
+    t->draining = false;
+    if (!r.ended_well) {
+        set_result(t, deny ? M17_TNC_RESULT_REFUSED : M17_TNC_RESULT_RADIO_ENDED, deny);
+        return;
+    }
+    t->c.tx_completed++;
+    bool filled = (r.valid & M17_TNC_RS_ZERO_FILL) && r.zero_fill != t->drain_zero_fill;
+    set_result(t, filled ? M17_TNC_RESULT_SENT_ZERO_FILL : M17_TNC_RESULT_SENT, M17_TNC_REFUSE_NONE);
 }
 
 /* ---- receive path -------------------------------------------------------- */

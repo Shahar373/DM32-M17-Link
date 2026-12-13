@@ -50,6 +50,9 @@ typedef struct {
      * zone or codeplug change (host arming is dropped when it changes) */
     void (*station)(void *ctx, uint64_t *own_src, uint8_t *can, uint32_t *generation);
     void *ctx;
+    /* optional: the radio's side of host TX (m17_tnc_radio_t: zero-filled frames, still on air, TX inhibit, refusal).
+     * Set, the TNC offers M17L_CAP_STATUS_EXT (CR-003..006). Last, so older positional initializers stay valid */
+    void (*radio_status)(void *ctx, m17_tnc_radio_t *out);
 } m17l_ops_t;
 
 typedef struct {
