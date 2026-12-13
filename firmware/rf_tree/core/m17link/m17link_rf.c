@@ -508,8 +508,9 @@ bool m17link_host_select(m17link_personality_t p)
 }
 
 // The UI shows the TNC's result codes by name (overlay 0300): the two lists must stay in step
-_Static_assert(UI_M17L_RES_SENT == M17_TNC_RESULT_SENT && UI_M17L_RES_ABORTED == M17_TNC_RESULT_ABORTED &&
-	UI_M17L_RES_REFUSED == M17_TNC_RESULT_REFUSED && UI_M17L_RES_HANDED_OFF == M17_TNC_RESULT_HANDED_OFF,
+_Static_assert((int)UI_M17L_RES_SENT == (int)M17_TNC_RESULT_SENT && (int)UI_M17L_RES_ABORTED == (int)M17_TNC_RESULT_ABORTED &&
+	(int)UI_M17L_RES_REFUSED == (int)M17_TNC_RESULT_REFUSED &&
+	(int)UI_M17L_RES_HANDED_OFF == (int)M17_TNC_RESULT_HANDED_OFF,
 	"ui_svc.h UI_M17L_RES_* and m17_tnc.h M17_TNC_RESULT_* differ");
 
 // ---- The UI's service calls (core/ui/ui_svc.h): Tools > M17 host link and the host TX question ----------------------
