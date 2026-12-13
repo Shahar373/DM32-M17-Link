@@ -106,3 +106,28 @@ def test_quick_replies_tab_counts_bytes_and_saves_only_what_fits(app, tmp_path):
         assert "Loaded with problems" in v.status.text()
     finally:
         v.close()
+
+
+def test_quick_replies_tab_reads_and_writes_the_simulated_radio(app):
+    """Phase 9.5: Write sends QR_SET to the radio (the simulated one here), waits until it is applied and compares
+    the readback; Read takes the list and the limits the radio reports. Firmware without the capability is named."""
+    from m17link import peer_sim as S
+    from m17link_studio.quick_replies_view import QuickRepliesView
+    v = QuickRepliesView()
+    try:
+        assert v.target.currentText() == "simulation"
+        assert v.read_radio() and v.table.rowCount() == 8 and v.texts()[0] == "QSL"
+        assert v.status.text().startswith("SIMULATION:") and "24 bytes, 8 replies" in v.limits.currentText()
+        v.set_texts(["התקבל", "בדרך"], [4, 9])
+        assert v.write_radio(), v.status.text()
+        assert "read them back unchanged" in v.status.text() and "until it is turned off" in v.status.text()
+        assert v._sim.quick == [(4, "התקבל".encode()), (9, "בדרך".encode())]
+        v.set_texts(["x"])
+        assert v.read_radio() and v.texts() == ["התקבל", "בדרך"] and v.ids() == [4, 9]
+        v.set_texts(["אצור קשר בהמשך"])                                    # 26 bytes: refused before sending
+        seq = v._sim.qr_seq
+        assert not v.write_radio() and v._sim.qr_seq == seq and "Write failed" in v.status.text()
+        _, v._sim, _ = S.pair("N0SIM", "N0PEER")                           # firmware without QR_GET / QR_SET
+        assert not v.read_radio() and "cannot exchange quick replies" in v.status.text()
+    finally:
+        v.close()

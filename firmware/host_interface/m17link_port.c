@@ -176,6 +176,18 @@ static void hal_radio_status(void *ctx, m17_tnc_radio_t *out)
     p->ops.radio_status(p->ops.ctx, out);
 }
 
+static size_t hal_quick_get(void *ctx, const uint8_t **out)
+{
+    m17l_port_t *p = ctx;
+    return p->ops.quick_get(p->ops.ctx, out);
+}
+
+static uint8_t hal_quick_set(void *ctx, const uint8_t *rec, size_t len, uint8_t *seq)
+{
+    m17l_port_t *p = ctx;
+    return p->ops.quick_set(p->ops.ctx, rec, len, seq);
+}
+
 static bool hal_confirmed(void *ctx)
 {
     m17l_port_t *p = ctx;
@@ -200,6 +212,13 @@ void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_
         c.capabilities |= M17L_CAP_STATUS_EXT;
     } else {
         c.capabilities &= ~M17L_CAP_STATUS_EXT;
+    }
+    if (ops->quick_get && ops->quick_set) {
+        hal.quick_get = hal_quick_get;
+        hal.quick_set = hal_quick_set;
+        c.capabilities |= M17L_CAP_QUICK_REPLIES;
+    } else {
+        c.capabilities &= ~M17L_CAP_QUICK_REPLIES;
     }
     m17_tnc_init(&p->tnc, &hal, &c);
     if (p->ops.station) {

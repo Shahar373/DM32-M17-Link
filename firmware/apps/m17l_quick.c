@@ -97,6 +97,7 @@ m17l_quick_status_t m17l_quick_apply(m17l_msgr_t *m, const uint8_t *rec, size_t 
         m->quick[k][n] = '\0';
         at += 2u + n;
     }
+    m->quick_gen++;
     return M17L_QUICK_OK;
 }
 

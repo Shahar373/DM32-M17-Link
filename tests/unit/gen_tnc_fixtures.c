@@ -30,7 +30,7 @@ static bool confirmed(void *c) { (void)c; return true; }
 static void radio_status(void *c, m17_tnc_radio_t *o) { (void)c; *o = RS; }
 
 static const m17_tnc_hal_t HAL = {now_ms, host_write, tx_packet, tx_begin, tx_frame, tx_end, confirmed, NULL, NULL,
-                                  radio_status};
+                                  radio_status, NULL, NULL};
 
 static uint64_t enc(const char *s)
 {

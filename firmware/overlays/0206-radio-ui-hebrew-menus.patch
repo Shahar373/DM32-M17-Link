@@ -70,10 +70,10 @@ index 14f5fb08..146118d1 100644
  #endif
 diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
 new file mode 100644
-index 00000000..f8c54fb8
+index 00000000..5d6aed0e
 --- /dev/null
 +++ b/core/ui/lang/he.po
-@@ -0,0 +1,7540 @@
+@@ -0,0 +1,7580 @@
 +# SPDX-License-Identifier: MIT
 +# Copyright (c) 2026 The RadioFoundry Authors
 +#
@@ -116,9 +116,9 @@ index 00000000..f8c54fb8
 +msgstr "לא נשלחה"
 +
 +#: core/m17link/m17link_ui.c
-+msgctxt "M17A_TOAST_TOO_LONG"
-+msgid "Too long: 80 bytes at most"
-+msgstr "ארוך מדי: 80 בתים לכל היותר"
++msgctxt "M17A_TOAST_LIMIT"
++msgid "The text is too long. The limit in bytes is "
++msgstr "הטקסט ארוך מדי. המגבלה בבתים היא "
 +
 +#: core/m17link/m17link_ui.c
 +msgctxt "M17A_TOAST_BAD_CALL"
@@ -341,6 +341,11 @@ index 00000000..f8c54fb8
 +msgstr "כל ההודעות, M17 ו-DMR"
 +
 +#: core/m17link/m17link_ui.c
++msgctxt "M17A_MARK_CUT"
++msgid "cut "
++msgstr "קטועה "
++
++#: core/m17link/m17link_ui.c
 +msgctxt "M17A_VALUE_NEW"
 +msgid "new"
 +msgstr "חדשה"
@@ -441,6 +446,16 @@ index 00000000..f8c54fb8
 +msgstr "מצב "
 +
 +#: core/m17link/m17link_ui.c
++msgctxt "M17A_READ_CUT"
++msgid "The end of this message is missing because it was longer than this radio stores."
++msgstr "סוף ההודעה חסר, כי היא ארוכה ממה שהמכשיר שומר."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_READ_LONG"
++msgid "Sent as M17 SMS because it is over 80 bytes, so no delivery receipt can arrive."
++msgstr "נשלחה כ-M17 SMS כי היא מעל 80 בתים, ולכן לא יגיע אישור מסירה."
++
++#: core/m17link/m17link_ui.c
 +msgctxt "M17A_LQ_MSG_NR"
 +msgid "Reception of this message: not reported"
 +msgstr "קליטת ההודעה הזאת: לא דווחה"
@@ -464,6 +479,11 @@ index 00000000..f8c54fb8
 +msgctxt "M17A_HINT_ALL"
 +msgid "OK open  # M17/DMR  Back"
 +msgstr "OK פתיחה  # M17/DMR  חזרה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MARK_SMS"
++msgid "SMS "
++msgstr "SMS "
 +
 +#: core/m17link/m17link_ui.c
 +msgctxt "M17A_TITLE_SENT"
@@ -556,6 +576,16 @@ index 00000000..f8c54fb8
 +msgstr "צריך ערוץ M17 ואות קריאה"
 +
 +#: core/m17link/m17link_ui.c
++msgctxt "M17A_TOAST_LONG_VOICE"
++msgid "Voice carries 80 bytes at most. Choose Deliver now, as data, to send it as SMS"
++msgstr "קול נושא 80 בתים לכל היותר. בחרו מסירה עכשיו כנתונים כדי לשלוח כ-SMS"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_TOAST_LONG_CONFIRM"
++msgid "Over 80 bytes goes as M17 SMS without a receipt. Select Send again to send it"
++msgstr "מעל 80 בתים נשלחת כ-M17 SMS ללא אישור מסירה. בחרו שליחה שוב כדי לשלוח"
++
++#: core/m17link/m17link_ui.c
 +msgctxt "M17A_TOAST_NOT_SENT"
 +msgid "Not sent: the radio refused (Sent > Send again)"
 +msgstr "לא נשלחה: המכשיר סירב (יוצאות > שליחה חוזרת)"
@@ -579,6 +609,16 @@ index 00000000..f8c54fb8
 +msgctxt "M17A_BODY_PACKET"
 +msgid "A packet now, after a clear-channel check. Plain text without receipt is M17 SMS."
 +msgstr "חבילה עכשיו, אחרי בדיקה שהערוץ פנוי. טקסט פשוט בלי אישור מסירה הוא M17 SMS."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_BODY_BYTES"
++msgid " bytes"
++msgstr " בתים"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_BODY_LONG"
++msgid "Over 80 bytes goes as M17 SMS, without a delivery receipt."
++msgstr "מעל 80 בתים נשלחת כ-M17 SMS, ללא אישור מסירה."
 +
 +#: core/m17link/m17link_ui.c
 +msgctxt "M17A_TITLE_WRITE"

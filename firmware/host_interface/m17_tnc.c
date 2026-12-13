@@ -392,9 +392,34 @@ static void on_control(m17_tnc_t *t, const m17l_ctl_t *r)
         stream_stop(t, true, false);
         ctl_reply(t, r, NULL, 0);
         return;
-    default:
-        ctl_error(t, r, M17L_ERR_UNKNOWN_OPCODE);
+    case M17L_OP_QR_GET: {
+        /* the binding copies the snapshot under its lock; the record goes out as the reply's second segment */
+        const uint8_t *q = NULL;
+        size_t n;
+        if (!(t->cfg.capabilities & M17L_CAP_QUICK_REPLIES) || !t->hal.quick_get) break;
+        if (r->args_len != 0) { ctl_error(t, r, M17L_ERR_BAD_LENGTH); return; }
+        n = t->hal.quick_get(t->hal.ctx, &q);
+        if (n == 0 || q == NULL) { ctl_error(t, r, M17L_ERR_BUSY); return; }
+        ctl_reply(t, r, q, n);
+        return;
     }
+    case M17L_OP_QR_SET: {
+        /* checked whole before anything is queued; a refused record changes nothing. Status 0 means accepted for
+         * applying, not applied: the host reads QR_GET until set_seq matches and set_status says what happened */
+        uint8_t seq = 0, st;
+        if (!(t->cfg.capabilities & M17L_CAP_QUICK_REPLIES) || !t->hal.quick_set) break;
+        if (r->args_len == 0) { ctl_error(t, r, M17L_ERR_BAD_LENGTH); return; }
+        st = t->hal.quick_set(t->hal.ctx, r->args, r->args_len, &seq);
+        if (st == M17_TNC_QR_BUSY) { ctl_error(t, r, M17L_ERR_BUSY); return; }
+        a[0] = st;
+        a[1] = st == 0 ? seq : 0;
+        ctl_reply(t, r, a, 2);
+        return;
+    }
+    default:
+        break;
+    }
+    ctl_error(t, r, M17L_ERR_UNKNOWN_OPCODE);
 }
 
 static void on_frame(m17_tnc_t *t, const uint8_t *f, size_t n)

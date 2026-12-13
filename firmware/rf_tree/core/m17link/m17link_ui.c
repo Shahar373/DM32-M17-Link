@@ -117,19 +117,30 @@ static void compose_open(uint64_t dst, const char *utf8)
 #endif
 }
 
+// The limit in the toast is this build's store (M17L_MSGR_TEXT: 80, or 160 with CONFIG_M17LINK_MSG_LONG), never a
+// fixed number. ui_toast keeps the pointer, so the text lives in a static buffer
+static char toast_buf[64];
+static void toast_too_long(void)
+{
+	sbuf_t b;
+	sb_init(&b, toast_buf, sizeof toast_buf);
+	sb_str(&b, TR(M17A_TOAST_LIMIT, "The text is too long. The limit in bytes is "));
+	sb_u32(&b, M17L_MSGR_TEXT, 1);
+	ui_toast(toast_buf);
+}
+
+static bool c_long_ok;			// the operator chose the receipt-less SMS route for this text (Send twice)
+
 static void text_kept(void)
 {
 	char u[M17L_MSGR_TEXT * 2 + 2];
 	size_t n = FROM_DISPLAY(c_edit, u, sizeof u);
-	if (n == 0) {
-		ui_toast(TR(M17A_TOAST_TOO_LONG, "Too long: 80 bytes at most"));
-		return;
-	}
-	if (n > M17L_MSGR_TEXT) {
-		ui_toast(TR(M17A_TOAST_TOO_LONG, "Too long: 80 bytes at most"));
+	if (n == 0 || n > M17L_MSGR_TEXT) {
+		toast_too_long();
 		return;
 	}
 	str_copy(c_text, sizeof c_text, u);
+	c_long_ok = false;
 	ui_dirty();
 }
 
@@ -541,6 +552,8 @@ static void ms_item(uint16_t i, ui_item_t *it)
 	sb_str(&b, ": ");
 	label_preview(it, &b, (m->flags & M17L_MSG_F_STATUS) && m->text[0] == '\0' ? "(status)" : m->text);
 	sb_init(&b, it->value, sizeof it->value);
+	if (m->flags & M17L_MSG_F_CUT)
+		sb_str(&b, TR(M17A_MARK_CUT, "cut "));
 	if (m->flags & M17L_MSG_F_UNREAD)
 		sb_str(&b, TR(M17A_VALUE_NEW, "new"));
 	else
@@ -697,6 +710,14 @@ static const char *rd_body(void)
 	}
 	TO_DISPLAY(m->text, disp, sizeof disp);
 	sb_str(&b, disp);
+	if (m->flags & M17L_MSG_F_CUT) {
+		sb_chr(&b, '\n');
+		sb_str(&b, TR(M17A_READ_CUT, "The end of this message is missing because it was longer than this radio stores."));
+	}
+	if (m->flags & M17L_MSG_F_LONG) {
+		sb_chr(&b, '\n');
+		sb_str(&b, TR(M17A_READ_LONG, "Sent as M17 SMS because it is over 80 bytes, so no delivery receipt can arrive."));
+	}
 #if CONFIG_M17LINK_LINKQ
 	// The messenger keeps no reception figures per message yet (SESSION3_REQUESTS S2-11): said, not guessed
 	if (!sent) {
@@ -802,6 +823,8 @@ static void ia_item(uint16_t i, ui_item_t *it)
 	sb_str(&b, ": ");
 	label_preview(it, &b, (m->flags & M17L_MSG_F_STATUS) && m->text[0] == '\0' ? "(status)" : m->text);
 	sb_init(&b, it->value, sizeof it->value);
+	if (m->flags & M17L_MSG_F_CUT)
+		sb_str(&b, TR(M17A_MARK_CUT, "cut "));
 	if (m->flags & M17L_MSG_F_UNREAD)
 		sb_str(&b, TR(M17A_VALUE_NEW, "new"));
 	else
@@ -876,7 +899,10 @@ static void se_item(uint16_t i, ui_item_t *it)
 	sb_str(&b, call);
 	sb_str(&b, ": ");
 	label_preview(it, &b, m->text);
-	str_copy(it->value, sizeof it->value, state_word(m->state));
+	sb_init(&b, it->value, sizeof it->value);
+	if (m->flags & M17L_MSG_F_LONG)
+		sb_str(&b, TR(M17A_MARK_SMS, "SMS "));
+	sb_str(&b, state_word(m->state));
 	if (m->state == M17L_MSG_FAILED)
 		it->flags |= UI_ITEM_WARN;
 }
@@ -977,7 +1003,27 @@ static void co_select(uint16_t i, bool hold)
 		ui_toast(TR(M17A_TOAST_NOT_M17, "Needs an M17 channel and your callsign"));
 		return;
 	}
-	uint32_t l = m17l_msgr_send_text(&a->msgr, c_dst, c_text, (m17l_via_t)c_via);
+	// Over the VD limit (80 bytes; only with the long store): plain M17 SMS, which cannot ask for a receipt. Never
+	// dropped silently: the operator is told, and a requested receipt needs a second Send to go without one
+	switch (m17l_msgr_route(&a->msgr, c_dst, c_text, (m17l_via_t)c_via)) {
+	case M17L_ROUTE_TOO_LONG:
+		toast_too_long();
+		return;
+	case M17L_ROUTE_LONG_NO_VOICE:
+		ui_toast(TR(M17A_TOAST_LONG_VOICE, "Voice carries 80 bytes at most. Choose Deliver now, as data, to send it as SMS"));
+		return;
+	case M17L_ROUTE_LONG_NEEDS_OK:
+		if (!c_long_ok) {
+			c_long_ok = true;
+			ui_toast(TR(M17A_TOAST_LONG_CONFIRM, "Over 80 bytes goes as M17 SMS without a receipt. Select Send again to send it"));
+			return;
+		}
+		break;
+	default:
+		break;
+	}
+	uint32_t l = m17l_msgr_send_text_opts(&a->msgr, c_dst, c_text, (m17l_via_t)c_via, c_long_ok ? M17L_SEND_NO_RECEIPT_OK : 0u);
+	c_long_ok = false;
 	const m17l_msg_t *m = l ? m17l_msgr_find(&a->msgr, l) : NULL;
 	ui_pop();
 	if (m == NULL || m->state == M17L_MSG_FAILED)
@@ -991,8 +1037,22 @@ static void co_select(uint16_t i, bool hold)
 
 static const char *co_body(void)
 {
-	return c_via == M17L_VIA_VOICE ? TR(M17A_BODY_VOICE, "Rides in the data half of your next M17 1600 voice transmission.") :
-		TR(M17A_BODY_PACKET, "A packet now, after a clear-channel check. Plain text without receipt is M17 SMS.");
+	sbuf_t b;
+	sb_init(&b, body_text, sizeof body_text);
+	sb_str(&b, c_via == M17L_VIA_VOICE ? TR(M17A_BODY_VOICE, "Rides in the data half of your next M17 1600 voice transmission.") :
+		TR(M17A_BODY_PACKET, "A packet now, after a clear-channel check. Plain text without receipt is M17 SMS."));
+	// The size, against this build's limits: the VD message (80) and the store (M17L_MSGR_TEXT)
+	size_t n = strlen(c_text);
+	sb_chr(&b, '\n');
+	sb_u32(&b, (uint32_t)n, 1);
+	sb_chr(&b, '/');
+	sb_u32(&b, M17L_MSGR_TEXT, 1);
+	sb_str(&b, TR(M17A_BODY_BYTES, " bytes"));
+	if (n > M17L_VD_TEXT_MAX) {
+		sb_chr(&b, '\n');
+		sb_str(&b, TR(M17A_BODY_LONG, "Over 80 bytes goes as M17 SMS, without a delivery receipt."));
+	}
+	return body_text;
 }
 
 const ui_scr_def_t m17a_compose_screen = {
@@ -1017,7 +1077,6 @@ static uint8_t in_lv[M17H_LINE_MAX], in_ord[M17H_LINE_MAX], in_off[M17H_LINE_MAX
 
 #if CONFIG_M17LINK_QUICK_EDIT
 static int8_t in_quick = -1;		// the editor writes this quick reply (its own byte limit), not the message
-static void qa_delete(m17l_msgr_t *m, unsigned s);
 #define IN_QUICK()	(in_quick >= 0)
 #else
 #define IN_QUICK()	false
@@ -1278,8 +1337,9 @@ static bool in_key(const input_event_t *ev)
 			if (IN_QUICK() && qa != NULL) {
 				// The editor never holds more than the reply's limit, and only whole characters
 				if (in_ed.len == 0) {
-					qa_delete(&qa->msgr, (unsigned)in_quick);	// emptied: the reply goes
-					ui_toast(TR(M17A_TOAST_DELETED, "Deleted"));
+					// emptied: the reply goes (an empty new slot has nothing to delete)
+					if (m17l_msgr_quick_delete(&qa->msgr, (unsigned)in_quick))
+						ui_toast(TR(M17A_TOAST_DELETED, "Deleted"));
 				} else if (m17l_msgr_set_quick(&qa->msgr, (unsigned)in_quick, in_ed.buf)) {
 					ui_toast(TR(M17A_QA_SAVED, "Reply saved"));
 				}
@@ -1473,22 +1533,8 @@ static void qa_item(uint16_t i, ui_item_t *it)
 	}
 }
 
-// Moves and deletes copy the messenger's own, already checked texts (m17l_msgr_set_quick takes no empty text, and
-// a deleted reply leaves an empty place at the end)
-static void qa_swap(m17l_msgr_t *m, unsigned a, unsigned b)
-{
-	char t[M17L_MSGR_QUICK_LEN + 1];
-	str_copy(t, sizeof t, m->quick[a]);
-	str_copy(m->quick[a], sizeof m->quick[a], m->quick[b]);
-	str_copy(m->quick[b], sizeof m->quick[b], t);
-}
-
-static void qa_delete(m17l_msgr_t *m, unsigned s)
-{
-	for (; s + 1u < M17L_MSGR_QUICK; s++)
-		str_copy(m->quick[s], sizeof m->quick[s], m->quick[s + 1u]);
-	m->quick[M17L_MSGR_QUICK - 1u][0] = '\0';
-}
+// Moves and deletes go through the messenger (m17l_msgr_quick_move / _delete), which keeps each reply's stable id
+// with its text: an empty slot must have id 0, or the saved store would not load again (Phase 9 integration fix)
 
 static void qa_select(uint16_t i, bool hold)
 {
@@ -1514,9 +1560,9 @@ static void qa_select(uint16_t i, bool hold)
 		break;
 	}
 	case QA_EDIT: input_open_quick(s); break;
-	case QA_UP: if (s > 0) qa_swap(m, s, s - 1u); break;
-	case QA_TOP: while (s > 0) { qa_swap(m, s, s - 1u); s--; } break;
-	case QA_DELETE: qa_delete(m, s); ui_toast(TR(M17A_TOAST_DELETED, "Deleted")); break;
+	case QA_UP: if (s > 0) (void)m17l_msgr_quick_move(m, s, s - 1u); break;
+	case QA_TOP: if (s > 0) (void)m17l_msgr_quick_move(m, s, 0); break;
+	case QA_DELETE: if (m17l_msgr_quick_delete(m, s)) ui_toast(TR(M17A_TOAST_DELETED, "Deleted")); break;
 	default: m17l_msgr_quick_defaults(m); ui_toast(TR(M17A_QA_RESTORED, "Replies restored")); break;
 	}
 	ui_dirty();

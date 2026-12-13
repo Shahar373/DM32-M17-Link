@@ -36,10 +36,14 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from . import kiss as K
+from . import quick_replies as QR
 from .bearer import decode_callsign, encode_callsign
 from .transport import TransportError
 
 FRAME_S = 0.040
+# m17l_msgr.c default_quick, ids 1..8
+DEFAULT_QUICK = ("QSL", "On my way", "Call me", "OK", "Standing by", "QRT for now", "Where are you?",
+                 "Test, please reply")
 RING_FRAMES = 8            # RADIO_M17_HOST_STREAM_FRAMES (overlay 0002)
 START_FRAMES = 2           # radio_m17_host_stream_ready(): hs_count() >= 2
 UNDERRUN_S = 0.080         # M17_TNC_UNDERRUN_MS
@@ -83,6 +87,13 @@ class RadioConfig:
     report_channel: bool = False   # valid bit 0x20: the firmware reports no channel activity (flags reserved)
     watchdog_poll_s: float = 0.020 # m17_tnc_poll runs every 20 ms: the 80 ms watchdog fires after 80-100 ms
     control_ext: bool = True       # False = a plain KISS TNC without the M17Link control extension (no answers)
+    # SIMULATION FIXTURE for quick reply sync (QR_GET / QR_SET, capability bit 9; firmware/apps/m17l_qsync.h).
+    # False = firmware without it (ERR_UNKNOWN_OPCODE). The limits are the radio's (8 x 24 daily, 12 x 48 msg-long);
+    # a SET is applied quick_apply_s later, as the radio's UI task does on its next tick. RAM only, as the radio
+    quick_replies: bool = False
+    quick_slots: int = 8
+    quick_max_bytes: int = 24
+    quick_apply_s: float = 0.02
 
 
 @dataclass
@@ -236,6 +247,11 @@ class VirtualRadio:
         self.rx_bad_frames = 0
         self.ring_min, self.ring_max = 1 << 30, 0     # true ring depth seen by the modem (simulation insight)
         self._next_poll = 0.0
+        # quick replies (m17l_msgr defaults, ids 1..8) and the QR exchange: RAM only, so a restart brings them back
+        self.quick = [(i + 1, t.encode()) for i, t in enumerate(DEFAULT_QUICK[:cfg.quick_slots])]
+        self.qr_pending: tuple | None = None   # (due time, record)
+        self.qr_seq = 0
+        self.qr_status = QR.STATUS_NONE
 
     # ---- operator / fault controls (each stands for something done on the radio or to the cable) ------------------
     def operator_confirm(self) -> bool:
@@ -313,6 +329,8 @@ class VirtualRadio:
         c = K.CAP_RX_STREAM | K.CAP_RX_PACKET | K.CAP_SIMULATION
         if self.cfg.tx_capable:
             c |= K.CAP_TX_STREAM | K.CAP_TX_PACKET
+        if self.cfg.quick_replies:
+            c |= K.CAP_QUICK_REPLIES
         return c
 
     def _on_frame(self, f: K.Frame, now: float) -> None:
@@ -384,7 +402,44 @@ class VirtualRadio:
             return self._reply(req)
         if op == K.OP_SET_POLARITY:
             return self._reply(req) if len(req.args) == 2 else self._reply(req, error=K.ERR_BAD_LENGTH)
+        if op in (K.OP_QR_GET, K.OP_QR_SET) and self.cfg.quick_replies:
+            return self._on_quick(req, now)
         return self._reply(req, error=K.ERR_UNKNOWN_OPCODE)
+
+    def _quick_record(self) -> bytes:
+        """m17l_quick_encode: the list in slot order with this radio's limits."""
+        body = bytearray(QR.RECORD_MAGIC + bytes([QR.RECORD_VERSION, len(self.quick), self.cfg.quick_max_bytes,
+                                                  self.cfg.quick_slots]))
+        for rid, raw in self.quick:
+            body += bytes([rid, len(raw)]) + raw
+        return bytes(body) + QR.crc16(bytes(body)).to_bytes(2, "big")
+
+    def _on_quick(self, req: K.Control, now: float) -> None:
+        """m17_tnc.c QR_GET / QR_SET over m17l_qsync: checked whole at SET, applied later, read back by GET."""
+        if req.opcode == K.OP_QR_GET:
+            if req.args:
+                return self._reply(req, error=K.ERR_BAD_LENGTH)
+            flags = QR.F_PENDING if self.qr_pending else 0
+            head = bytes([QR.QSYNC_VERSION, flags, self.qr_seq, self.qr_status])
+            return self._reply(req, head if self.qr_pending else head + self._quick_record())
+        if not req.args:
+            return self._reply(req, error=K.ERR_BAD_LENGTH)
+        st = QR.check_record(req.args, self.cfg.quick_slots, self.cfg.quick_max_bytes)
+        if st:
+            return self._reply(req, bytes([st, 0]))
+        if self.qr_pending:
+            return self._reply(req, error=K.ERR_BUSY)
+        self.qr_seq = (self.qr_seq + 1) & 0xFF
+        self.qr_pending = (now + self.cfg.quick_apply_s, bytes(req.args))
+        return self._reply(req, bytes([0, self.qr_seq]))
+
+    def _quick_apply(self) -> None:
+        _, rec = self.qr_pending
+        self.qr_pending = None
+        self.qr_status = QR.check_record(rec, self.cfg.quick_slots, self.cfg.quick_max_bytes)
+        if self.qr_status == 0:
+            doc = QR.from_record(rec)
+            self.quick = [(r["id"], r["text"].encode()) for r in doc["replies"]]
 
     def _result(self, code: int, refusal: int = 0) -> None:
         """m17_tnc.c set_result(): the latest TX's outcome, and a new result_seq (u8, wraps)."""
@@ -509,6 +564,8 @@ class VirtualRadio:
         self.burst = None
 
     def _advance(self, now: float) -> None:
+        if self.qr_pending and now >= self.qr_pending[0]:
+            self._quick_apply()
         # host bytes delayed by the simulated serial line
         while self.inbox and self.inbox[0][0] <= now:
             t, data = self.inbox.popleft()

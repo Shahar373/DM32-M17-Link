@@ -25,7 +25,7 @@ target_include_directories(test_m17link_port PRIVATE ${PROJECT_SOURCE_DIR}/firmw
 target_link_libraries(test_m17link_port PRIVATE m17link_kiss)
 add_test(NAME m17link_port_unit COMMAND test_m17link_port)
 set(M17L_APPS ${PROJECT_SOURCE_DIR}/firmware/apps)
-set(M17L_APPS_SRC test_m17l_apps.c ${M17L_APPS}/m17l_vd.c ${M17L_APPS}/m17l_msgr.c ${M17L_APPS}/m17l_quick.c ${M17L_APPS}/m17l_lq.c
+set(M17L_APPS_SRC test_m17l_apps.c ${M17L_APPS}/m17l_vd.c ${M17L_APPS}/m17l_msgr.c ${M17L_APPS}/m17l_quick.c ${M17L_APPS}/m17l_qsync.c ${M17L_APPS}/m17l_lq.c
   ${M17L_APPS}/m17l_store.c ${M17L_APPS}/m17l_log.c ${M17L_APPS}/m17l_lt.c ${M17L_APPS}/m17l_scope.c ${M17L_APPS}/m17l_apps.c)
 add_executable(test_m17l_apps ${M17L_APPS_SRC})
 target_include_directories(test_m17l_apps PRIVATE ${M17L_APPS})

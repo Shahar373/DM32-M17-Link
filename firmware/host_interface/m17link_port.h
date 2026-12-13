@@ -53,6 +53,10 @@ typedef struct {
     /* optional: the radio's side of host TX (m17_tnc_radio_t: zero-filled frames, still on air, TX inhibit, refusal).
      * Set, the TNC offers M17L_CAP_STATUS_EXT (CR-003..006). Last, so older positional initializers stay valid */
     void (*radio_status)(void *ctx, m17_tnc_radio_t *out);
+    /* optional, both or neither: quick reply sync (m17_tnc_hal_t quick_get/quick_set, in the host task). Set, the
+     * TNC offers M17L_CAP_QUICK_REPLIES (QR_GET / QR_SET) */
+    size_t (*quick_get)(void *ctx, const uint8_t **out);
+    uint8_t (*quick_set)(void *ctx, const uint8_t *rec, size_t len, uint8_t *seq);
 } m17l_ops_t;
 
 typedef struct {

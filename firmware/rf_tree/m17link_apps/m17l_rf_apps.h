@@ -10,6 +10,7 @@
 #define M17L_RF_APPS_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include "config.h"
 
@@ -21,6 +22,10 @@
 m17l_apps_t *m17l_rf_apps(void);
 // UI task, every tick
 void m17l_rf_apps_poll(void);
+// Quick reply sync for the TNC (host task; m17_tnc_hal_t quick_get / quick_set, m17l_qsync.h). Volatile: a SET lasts
+// until power-off. quick_set returns 0xFE (M17_TNC_QR_BUSY) while an earlier SET waits for the UI task
+size_t m17l_rf_quick_get(const uint8_t **out);
+uint8_t m17l_rf_quick_set(const uint8_t *rec, size_t len, uint8_t *seq);
 // M17 receiver task: a packet that passed its CRC (lsf: the frame's LSF; td: type byte, then data; len: both)
 void m17l_rf_apps_rx_packet(const uint8_t lsf[30], const uint8_t *td, uint16_t len);
 // Radio health (key=value, "-" when unavailable): battery, firmware, uptime, mode, RSSI, codec time, deadline misses,

@@ -133,6 +133,7 @@ typedef struct {
     uint8_t n_sent;
     char quick[M17L_MSGR_QUICK][M17L_MSGR_QUICK_LEN + 1];
     uint8_t quick_id[M17L_MSGR_QUICK];  /* stable id of each quick reply (1..99), 0 for an empty slot */
+    uint8_t quick_gen;                  /* moves on every change to the quick replies (m17l_qsync refreshes on it) */
     m17l_station_t stations[M17L_MSGR_STATIONS];
     m17l_msgr_settings_t set;
     m17l_vd_rx_t rx;
@@ -151,6 +152,21 @@ void m17l_msgr_init(m17l_msgr_t *m, const m17l_msgr_ops_t *ops, m17l_vd_tx_t *vt
 /* ---- sending (UI task). Each returns the sent entry's local id, or 0 when refused (empty or invalid text, no
  * callsign, VD queue full, radio refused: the entry then exists as FAILED, so the operator can resend it) -------- */
 uint32_t m17l_msgr_send_text(m17l_msgr_t *m, uint64_t dst, const char *utf8, m17l_via_t via);
+/* Texts over the VD limit (80 bytes, only with M17L_MSGR_TEXT > 80) go as standard M17 SMS, which carries no
+ * receipt request. With a receipt asked for (settings) and a station as destination, m17l_msgr_send_text refuses
+ * such a text (0): the receipt is never dropped silently. M17L_SEND_NO_RECEIPT_OK is the operator's explicit choice
+ * of the receipt-less SMS route */
+#define M17L_SEND_NO_RECEIPT_OK 0x01u
+uint32_t m17l_msgr_send_text_opts(m17l_msgr_t *m, uint64_t dst, const char *utf8, m17l_via_t via, unsigned opts);
+/* What sending this text would do, for the compose screen to tell the operator before Send */
+typedef enum {
+    M17L_ROUTE_OK = 0,              /* fits a VD message: packet (with receipt if asked) or voice */
+    M17L_ROUTE_LONG_SMS,            /* over 80 bytes: plain M17 SMS, no receipt asked anyway */
+    M17L_ROUTE_LONG_NEEDS_OK,       /* over 80 bytes and a receipt is asked: needs M17L_SEND_NO_RECEIPT_OK */
+    M17L_ROUTE_LONG_NO_VOICE,       /* over 80 bytes by voice: refused (voice carries VD, 80 bytes) */
+    M17L_ROUTE_TOO_LONG,            /* empty or over this radio's store (M17L_MSGR_TEXT) */
+} m17l_route_t;
+m17l_route_t m17l_msgr_route(const m17l_msgr_t *m, uint64_t dst, const char *utf8, m17l_via_t via);
 uint32_t m17l_msgr_send_status(m17l_msgr_t *m, uint64_t dst, uint8_t code, const char *utf8, m17l_via_t via);
 bool m17l_msgr_resend(m17l_msgr_t *m, uint32_t local);
 /* The radio's verdict on a packet token from send_packet */
@@ -179,6 +195,10 @@ const m17l_station_t *m17l_msgr_station_at(const m17l_msgr_t *m, unsigned i);
  * set_quick: a text keeps the slot's id or takes the lowest free one; "" empties the slot. False: refused, unchanged */
 bool m17l_msgr_set_quick(m17l_msgr_t *m, unsigned i, const char *text);
 uint8_t m17l_msgr_quick_id(const m17l_msgr_t *m, unsigned i);   /* 0: an empty slot */
+/* Reorder and delete keep each text with its id (slots that hold a reply only; false: refused, unchanged). The UI
+ * must use these, not copy texts itself: an empty text with a nonzero id makes the save image invalid */
+bool m17l_msgr_quick_move(m17l_msgr_t *m, unsigned from, unsigned to);
+bool m17l_msgr_quick_delete(m17l_msgr_t *m, unsigned i);
 /* Put the built-in quick replies back (ids 1..8 in slot order; the radio's settings screen "Restore my replies").
  * Bounded by both the slot count and the 8 built-ins: slots past them stay empty (M17L_MSGR_QUICK may be 12) */
 void m17l_msgr_quick_defaults(m17l_msgr_t *m);

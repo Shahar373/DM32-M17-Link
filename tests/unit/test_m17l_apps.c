@@ -6,6 +6,7 @@
 #include "m17l_lt.h"
 #include "m17l_msgr.h"
 #include "m17l_quick.h"
+#include "m17l_qsync.h"
 #include "m17l_scope.h"
 #include "m17l_store.h"
 #include "m17l_log.h"
@@ -1261,11 +1262,18 @@ static void test_msg_sizes(void)
     memset(t, 'x', 80); t[80] = '\0';
     uint32_t l = m17l_msgr_send_text(&a, PEER, t, M17L_VIA_PACKET);
     CHECK(l != 0 && fa.last_type == 0x00 && (m17l_msgr_find(&a, l)->flags & M17L_MSG_F_ACKREQ));
-    /* 81 bytes: refused by default; with the long store: standard SMS, no receipt, F_LONG, the whole text on air */
+    /* 81 bytes: refused by default. With the long store and a receipt asked for (the default setting), refused too
+     * unless the operator chose the receipt-less SMS route (Phase 9: a receipt is never dropped silently); then
+     * standard SMS, no receipt, F_LONG, the whole text on air */
     memset(t, 'x', 81); t[81] = '\0';
-    l = m17l_msgr_send_text(&a, PEER, t, M17L_VIA_PACKET);
+    CHECK(a.set.ask_receipt);
+    CHECK(m17l_msgr_route(&a, PEER, t, M17L_VIA_PACKET) == (lng ? M17L_ROUTE_LONG_NEEDS_OK : M17L_ROUTE_TOO_LONG));
+    CHECK(m17l_msgr_send_text(&a, PEER, t, M17L_VIA_PACKET) == 0);
+    l = m17l_msgr_send_text_opts(&a, PEER, t, M17L_VIA_PACKET, M17L_SEND_NO_RECEIPT_OK);
     CHECK((l != 0) == lng);
     if (lng) {
+        CHECK(m17l_msgr_route(&a, BCAST, t, M17L_VIA_PACKET) == M17L_ROUTE_LONG_SMS);
+        CHECK(m17l_msgr_route(&a, PEER, t, M17L_VIA_VOICE) == M17L_ROUTE_LONG_NO_VOICE);
         const m17l_msg_t *e = m17l_msgr_find(&a, l);
         CHECK(e->flags & M17L_MSG_F_LONG && e->flags & M17L_MSG_F_SMS && !(e->flags & M17L_MSG_F_ACKREQ));
         CHECK(fa.last_type == 0x05 && fa.last_len == 82 && fa.last[81] == 0 && memcmp(fa.last, t, 81) == 0);
@@ -1653,6 +1661,243 @@ static void test_quick(void)
     CHECK(strcmp(m17l_quick_status_name(M17L_QUICK_E_DUP_ID), "dup_id") == 0);
 }
 
+
+/* ---- Phase 9 integration regressions (both builds: 80 / 8 x 24 and 160 / 12 x 48) ------------------------------- */
+/* n bytes of mixed text ending exactly on a multi-byte character: ASCII, then 2-, 3- and 4-byte characters */
+static void mixed(char *o, size_t n, unsigned tail_len)
+{
+    static const char *const tail[] = { "", "a", "\xD7\x90", "\xE2\x82\xAA", "\xF0\x9F\x93\xBB" };   /* a, alef, shekel, radio */
+    size_t k = strlen(tail[tail_len]);
+    size_t at = 0;
+    while (at + k < n) {
+        if ((at & 3u) == 0 && at + 2 <= n - k) { o[at++] = '\xD7'; o[at++] = '\xA9'; }   /* shin */
+        else o[at++] = 'm';
+    }
+    memcpy(o + at, tail[tail_len], k);
+    o[n] = '\0';
+}
+
+static void test_phase9_quick(void)
+{
+    static m17l_msgr_t a;
+    static uint8_t img[M17L_MSGR_IMG_MAX];
+    fake_t fa;
+    mk(&a, &fa, ME, NULL);
+
+    /* defaults: exactly the 8 built-ins with ids 1..8; slots past them (12-slot build) empty with id 0. The old
+     * Session 3 copy read default_quick[8..11] here (out of bounds) */
+    unsigned filled = 0;
+    for (unsigned i = 0; i < M17L_MSGR_QUICK; i++) {
+        if (i < 8u) CHECK(a.quick[i][0] != '\0' && m17l_msgr_quick_id(&a, i) == i + 1u);
+        else CHECK(a.quick[i][0] == '\0' && m17l_msgr_quick_id(&a, i) == 0);
+        filled += a.quick[i][0] != '\0';
+    }
+    CHECK(filled == (M17L_MSGR_QUICK < 8u ? M17L_MSGR_QUICK : 8u));
+    CHECK(m17l_msgr_quick_id(&a, M17L_MSGR_QUICK) == 0 && m17l_msgr_quick_id(&a, 1000) == 0);
+
+    /* invalid indices are refused and change nothing */
+    static m17l_msgr_t keep;
+    memcpy(&keep, &a, sizeof keep);
+    CHECK(!m17l_msgr_set_quick(&a, M17L_MSGR_QUICK, "x"));
+    CHECK(!m17l_msgr_quick_move(&a, M17L_MSGR_QUICK, 0) && !m17l_msgr_quick_move(&a, 0, M17L_MSGR_QUICK));
+    CHECK(!m17l_msgr_quick_delete(&a, M17L_MSGR_QUICK) && !m17l_msgr_quick_delete(&a, (unsigned)-1));
+    CHECK(memcmp(a.quick, keep.quick, sizeof a.quick) == 0 && memcmp(a.quick_id, keep.quick_id, sizeof a.quick_id) == 0);
+
+    /* fill every slot (12 in the long build), then the 99-id ceiling is never reached by a full list */
+    for (unsigned i = 8; i < M17L_MSGR_QUICK; i++)
+        CHECK(m17l_msgr_set_quick(&a, i, "extra") && m17l_msgr_quick_id(&a, i) == i + 1u);
+
+    /* maximum UTF-8 lengths: exactly QUICK_LEN (ending on a 2-, 3- or 4-byte character) fits, one more does not; a
+     * cut character never does */
+    char t[M17L_MSGR_TEXT + 8];
+    for (unsigned k = 2; k <= 4; k++) {
+        mixed(t, M17L_MSGR_QUICK_LEN, k);
+        CHECK(m17l_msgr_set_quick(&a, 0, t) && strlen(a.quick[0]) == M17L_MSGR_QUICK_LEN && m17l_msgr_quick_id(&a, 0) == 1);
+        mixed(t, M17L_MSGR_QUICK_LEN + 1u, k);
+        CHECK(!m17l_msgr_set_quick(&a, 0, t));
+        mixed(t, M17L_MSGR_QUICK_LEN, k);
+        t[M17L_MSGR_QUICK_LEN - 1u] = '\0';                  /* the last character cut: invalid UTF-8 */
+        CHECK(!m17l_msgr_set_quick(&a, 0, t));
+    }
+    CHECK(!m17l_msgr_set_quick(&a, 0, "a\x01" "b") && !m17l_msgr_set_quick(&a, 0, "\xE2\x80\x8F" "x"));   /* control, RLM */
+
+    /* reorder keeps each text with its id */
+    char t2[M17L_MSGR_QUICK_LEN + 1];
+    memcpy(t2, a.quick[2], sizeof t2);
+    uint8_t id2 = m17l_msgr_quick_id(&a, 2), id0 = m17l_msgr_quick_id(&a, 0);
+    CHECK(m17l_msgr_quick_move(&a, 2, 0));
+    CHECK(strcmp(a.quick[0], t2) == 0 && m17l_msgr_quick_id(&a, 0) == id2 && m17l_msgr_quick_id(&a, 1) == id0);
+    CHECK(m17l_msgr_quick_move(&a, 0, 2) && strcmp(a.quick[2], t2) == 0 && m17l_msgr_quick_id(&a, 2) == id2);
+    CHECK(m17l_msgr_quick_move(&a, 1, 1));               /* to itself: no change */
+
+    /* delete: later replies move up with their ids; the last slot is empty with id 0; deleting an empty slot fails */
+    uint8_t id_last = m17l_msgr_quick_id(&a, M17L_MSGR_QUICK - 1u);
+    CHECK(m17l_msgr_quick_delete(&a, 1));
+    CHECK(a.quick[M17L_MSGR_QUICK - 1u][0] == '\0' && m17l_msgr_quick_id(&a, M17L_MSGR_QUICK - 1u) == 0);
+    CHECK(m17l_msgr_quick_id(&a, M17L_MSGR_QUICK - 2u) == id_last);
+    CHECK(!m17l_msgr_quick_delete(&a, M17L_MSGR_QUICK - 1u));
+    CHECK(!m17l_msgr_quick_move(&a, 0, M17L_MSGR_QUICK - 1u));   /* to an empty slot: refused */
+    /* empty entries: "" empties a slot (id 0); a new text there takes the lowest free id */
+    CHECK(m17l_msgr_set_quick(&a, 3, "") && a.quick[3][0] == '\0' && m17l_msgr_quick_id(&a, 3) == 0);
+
+    /* the store saves and loads after delete, reorder and empty slots (the Session 3 copy-only delete left an
+     * empty text with an id, which made the whole store image invalid) */
+    size_t n = m17l_msgr_save(&a, img, sizeof img);
+    static m17l_msgr_t b;
+    fake_t fb;
+    mk(&b, &fb, ME, NULL);
+    CHECK(n > 0 && m17l_msgr_load(&b, img, n));
+    for (unsigned i = 0; i < M17L_MSGR_QUICK; i++)
+        CHECK(strcmp(a.quick[i], b.quick[i]) == 0 && a.quick_id[i] == b.quick_id[i]);
+    /* and an image with the broken state (as the old UI delete made it) is refused whole, as before */
+    a.quick_id[M17L_MSGR_QUICK - 1u] = 77;
+    n = m17l_msgr_save(&a, img, sizeof img);
+    CHECK(n > 0 && !m17l_msgr_load(&b, img, n));
+    a.quick_id[M17L_MSGR_QUICK - 1u] = 0;
+
+    /* restore defaults */
+    m17l_msgr_quick_defaults(&a);
+    CHECK(memcmp(a.quick, keep.quick, sizeof a.quick) == 0 && memcmp(a.quick_id, keep.quick_id, sizeof a.quick_id) == 0);
+}
+
+static void test_phase9_sizes(void)
+{
+    static m17l_msgr_t a, r;
+    fake_t fa, fr;
+    char t[300];
+    static const unsigned sizes[] = { 1, 24, 48, 79, 80, 81, 159, 160, 161 };
+    mk(&a, &fa, ME, NULL);
+    mk(&r, &fr, PEER, NULL);
+    a.set.ask_receipt = false;                          /* plain text: SMS for any size this build stores */
+    for (unsigned s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
+        unsigned n = sizes[s];
+        for (unsigned k = 1; k <= 4; k++) {             /* the text ends on a 1-, 2-, 3- or 4-byte character */
+            if (n < k)
+                continue;
+            mixed(t, n, k);
+            CHECK(strlen(t) == n && m17l_utf8_ok((const uint8_t *)t, n));
+            bool fits = n <= M17L_MSGR_TEXT;
+            m17l_route_t rt = m17l_msgr_route(&a, PEER, t, M17L_VIA_PACKET);
+            CHECK(rt == (!fits ? M17L_ROUTE_TOO_LONG : n <= 80u ? M17L_ROUTE_OK : M17L_ROUTE_LONG_SMS));
+            uint32_t l = m17l_msgr_send_text(&a, PEER, t, M17L_VIA_PACKET);
+            CHECK((l != 0) == fits);
+            if (l != 0) {
+                const m17l_msg_t *e = m17l_msgr_find(&a, l);
+                CHECK(strcmp(e->text, t) == 0 && ((e->flags & M17L_MSG_F_LONG) != 0) == (n > 80u));
+                /* voice: VD only, 80 bytes at most */
+                CHECK((m17l_msgr_send_text(&a, PEER, t, M17L_VIA_VOICE) != 0) == (n <= 80u));
+            }
+            /* receive the same text as M17 SMS: whole when it fits, else cut on a character boundary and flagged */
+            m17l_msgr_rx_sms(&r, ME, PEER, t);
+            const m17l_msg_t *in = m17l_msgr_inbox_at(&r, 0);
+            CHECK(in != NULL);
+            if (in != NULL) {
+                size_t got = strlen(in->text);
+                CHECK(m17l_utf8_ok((const uint8_t *)in->text, got));
+                if (fits)
+                    CHECK(got == n && !(in->flags & M17L_MSG_F_CUT));
+                else
+                    CHECK(got <= M17L_MSGR_TEXT && got + 4u > M17L_MSGR_TEXT && (in->flags & M17L_MSG_F_CUT) &&
+                          memcmp(in->text, t, got) == 0);
+            }
+        }
+    }
+    /* with a receipt asked for, over 80 bytes needs the explicit choice; up to 80 keeps the receipt request */
+    a.set.ask_receipt = true;
+    mixed(t, 80, 2);
+    uint32_t l = m17l_msgr_send_text(&a, PEER, t, M17L_VIA_PACKET);
+    CHECK(l != 0 && (m17l_msgr_find(&a, l)->flags & M17L_MSG_F_ACKREQ));
+    mixed(t, 81, 3);
+    CHECK(m17l_msgr_send_text(&a, PEER, t, M17L_VIA_PACKET) == 0);
+    l = m17l_msgr_send_text_opts(&a, PEER, t, M17L_VIA_PACKET, M17L_SEND_NO_RECEIPT_OK);
+    CHECK((l != 0) == (M17L_MSGR_TEXT > 80u));
+    if (l != 0)
+        CHECK(!(m17l_msgr_find(&a, l)->flags & M17L_MSG_F_ACKREQ) && (m17l_msgr_find(&a, l)->flags & M17L_MSG_F_LONG));
+}
+
+/* ---- QR_GET / QR_SET exchange (m17l_qsync): host task in, UI task applies, snapshot out ---- */
+static int qs_locks, qs_depth, qs_nested;
+static void qs_lock(void *c) { (void)c; qs_locks++; if (qs_depth++) qs_nested++; }
+static void qs_unlock(void *c) { (void)c; qs_depth--; }
+
+static void test_qsync(void)
+{
+    static m17l_msgr_t m;
+    static m17l_qsync_t q;
+    fake_t f;
+    uint8_t rec[M17L_QUICK_REC_MAX + 8], out[M17L_QSYNC_HDR + M17L_QUICK_REC_MAX], seq = 0;
+    bool busy;
+    m17l_qsync_ops_t ops = {qs_lock, qs_unlock, NULL};
+
+    mk(&m, &f, ME, NULL);
+    m17l_qsync_init(&q, &ops);
+    /* before the UI task ran: the header alone, no snapshot, no SET yet */
+    CHECK(m17l_qsync_get(&q, out, sizeof out) == M17L_QSYNC_HDR);
+    CHECK(out[0] == M17L_QSYNC_VERSION && out[1] == M17L_QSYNC_F_NO_SNAPSHOT && out[2] == 0 && out[3] == M17L_QSYNC_STATUS_NONE);
+    /* the UI task's first tick: the defaults as a record, readable whole; volatile (F_PERSISTENT clear) */
+    m17l_qsync_service(&q, &m);
+    size_t n = m17l_qsync_get(&q, out, sizeof out);
+    size_t e = m17l_quick_encode(&m, rec, sizeof rec);
+    CHECK(n == M17L_QSYNC_HDR + e && out[1] == 0 && memcmp(out + M17L_QSYNC_HDR, rec, e) == 0);
+    CHECK(!(out[1] & M17L_QSYNC_F_PERSISTENT));
+    CHECK(m17l_quick_check(out + M17L_QSYNC_HDR, n - M17L_QSYNC_HDR) == M17L_QUICK_OK);
+    CHECK(m17l_qsync_get(&q, out, M17L_QSYNC_HDR + e - 1) == 0);      /* too small: nothing, never a cut record */
+    /* a refused SET (CRC broken): its status at once, nothing queued, the list and the snapshot unchanged */
+    static const char *const he[] = { "\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D", "QSL 73" };
+    static const uint8_t ids[] = { 7, 2 };
+    size_t r = qrec(rec, 1, 2, ids, he);
+    rec[r - 1] ^= 0xFF;
+    uint8_t gen = m.quick_gen;
+    CHECK(m17l_qsync_set(&q, rec, r, &seq, &busy) == M17L_QUICK_E_CRC && !busy && q.set_seq == 0);
+    m17l_qsync_service(&q, &m);
+    CHECK(m.quick_gen == gen && strcmp(m.quick[0], "QSL") == 0);
+    rec[r - 1] ^= 0xFF;
+    /* an accepted SET: queued as seq 1, GET says pending (no record) until the UI task applies it */
+    CHECK(m17l_qsync_set(&q, rec, r, &seq, &busy) == M17L_QUICK_OK && !busy && seq == 1);
+    CHECK(m17l_qsync_get(&q, out, sizeof out) == M17L_QSYNC_HDR && out[1] == M17L_QSYNC_F_PENDING && out[2] == 1);
+    /* a second SET while the first waits: busy, nothing replaced */
+    uint8_t seq2 = 0;
+    CHECK(m17l_qsync_set(&q, rec, r, &seq2, &busy) == M17L_QUICK_OK && busy && seq2 == 0 && q.set_seq == 1);
+    CHECK(strcmp(m.quick[0], "QSL") == 0);                          /* the host task never wrote the messenger */
+    m17l_qsync_service(&q, &m);
+    CHECK(strcmp(m.quick[0], he[0]) == 0 && m17l_msgr_quick_id(&m, 0) == 7 && m17l_msgr_quick_id(&m, 1) == 2);
+    CHECK(m.quick[2][0] == '\0' && m17l_msgr_quick_id(&m, 2) == 0);
+    /* readback: seq 1 applied OK, the record is the one sent (count, ids, texts), with the radio's limits */
+    n = m17l_qsync_get(&q, out, sizeof out);
+    CHECK(out[1] == 0 && out[2] == 1 && out[3] == M17L_QUICK_OK);
+    CHECK(n == M17L_QSYNC_HDR + r && out[M17L_QSYNC_HDR + 3] == 2 && out[M17L_QSYNC_HDR + 4] == M17L_MSGR_QUICK_LEN);
+    CHECK(memcmp(out + M17L_QSYNC_HDR + 6, rec + 6, r - 8) == 0);
+    /* an edit on the radio moves quick_gen: the next tick refreshes the snapshot, the SET result stays */
+    CHECK(m17l_msgr_quick_move(&m, 1, 0));
+    m17l_qsync_service(&q, &m);
+    n = m17l_qsync_get(&q, out, sizeof out);
+    CHECK(out[M17L_QSYNC_HDR + 6] == 2 && out[2] == 1 && out[3] == M17L_QUICK_OK);
+    CHECK(m17l_msgr_quick_delete(&m, 0) && m17l_msgr_set_quick(&m, 3, "new"));
+    m17l_msgr_quick_defaults(&m);
+    m17l_qsync_service(&q, &m);
+    n = m17l_qsync_get(&q, out, sizeof out);
+    e = m17l_quick_encode(&m, rec, sizeof rec);
+    CHECK(n == M17L_QSYNC_HDR + e && memcmp(out + M17L_QSYNC_HDR, rec, e) == 0);
+    /* too many replies for this radio: refused at SET (E_COUNT), the list stays */
+    static const char *const many[33] = { "a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q",
+                                          "r","s","t","u","v","w","x","y","z","0","1","2","3","4","5","6" };
+    uint8_t mids[33];
+    for (unsigned i = 0; i < 33; i++) mids[i] = (uint8_t)(i + 1u);
+    static uint8_t big[40 + 33 * 3];
+    r = qrec(big, 1, M17L_MSGR_QUICK + 1u, mids, many);
+    CHECK(m17l_qsync_set(&q, big, r, &seq, &busy) == M17L_QUICK_E_COUNT && q.set_seq == 1);
+    /* sequence numbers wrap; each SET's own result is reported */
+    for (unsigned i = 0; i < 300; i++) {
+        r = qrec(rec, 1, 2, ids, he);
+        CHECK(m17l_qsync_set(&q, rec, r, &seq, &busy) == M17L_QUICK_OK && !busy);
+        m17l_qsync_service(&q, &m);
+    }
+    m17l_qsync_get(&q, out, sizeof out);
+    CHECK(out[2] == (uint8_t)301 && out[3] == M17L_QUICK_OK && seq == (uint8_t)301);
+    /* the lock is never taken twice (no nesting), and every take is released */
+    CHECK(qs_nested == 0 && qs_depth == 0 && qs_locks > 0);
+}
+
 int main(void)
 {
     test_vd_codec();
@@ -1662,6 +1907,9 @@ int main(void)
     test_msg_sizes();
     test_msg_sizes_apps();
     test_quick();
+    test_phase9_quick();
+    test_phase9_sizes();
+    test_qsync();
     test_lq();
     test_store();
     test_log();

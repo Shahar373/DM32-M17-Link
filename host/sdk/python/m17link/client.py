@@ -20,6 +20,7 @@ import time
 from dataclasses import dataclass
 
 from . import kiss as K
+from . import quick_replies as QR
 from .transport import Transport, TransportError
 
 
@@ -442,3 +443,47 @@ class KissClient:
     def abort(self) -> None:
         self.cancel()
         self.control(K.OP_ABORT)
+
+    # ---- quick reply sync (capability QUICK_REPLIES; Phase 9.5) ------------------------------------------------
+    def quick_replies_get(self, timeout: float = 1.0) -> "QR.QrState":
+        """QR_GET: the radio's quick replies (state.document) and the last SET's sequence and status. Raises
+        ControlError(ERR_UNKNOWN_OPCODE) on firmware without the capability."""
+        return QR.parse_qr_get(self.control(K.OP_QR_GET, timeout=timeout))
+
+    def quick_replies_set(self, doc: dict, limits: "QR.Limits | None" = None, timeout: float = 2.0,
+                          poll_s: float = 0.05) -> dict:
+        """Replace the radio's whole quick reply list and read it back.
+
+        Reads the radio's limits first (QR_GET) unless given, validates against them, sends QR_SET, then reads
+        QR_GET until the radio's UI task applied this SET (set_seq) and compares the list it now holds with the
+        document. Raises RecordError for a document the radio would refuse (nothing is sent), and RuntimeError if
+        the radio refuses it, does not apply it in time, or reads back something else. Volatile: the radio keeps
+        the list in RAM until power-off (result["persistent"] False)."""
+        if limits is None:
+            st = self.quick_replies_get(timeout=timeout)
+            if st.record:
+                limits = QR.radio_limits(st.document)
+        rec = QR.to_record(doc, limits or QR.FIRMWARE)
+        ans = self.control(K.OP_QR_SET, rec, timeout=timeout)
+        if len(ans) < 2:
+            raise RuntimeError(f"QR_SET answer of {len(ans)} bytes")
+        if ans[0] != 0:
+            name = QR.STATUS_NAMES[ans[0]] if ans[0] < len(QR.STATUS_NAMES) else str(ans[0])
+            raise RuntimeError(f"the radio refused the quick replies: {name}")
+        seq = ans[1]
+        deadline = time.monotonic() + timeout
+        while True:
+            st = self.quick_replies_get(timeout=timeout)
+            if st.set_seq == seq and not st.pending and st.record:
+                break
+            if st.set_seq != seq and not st.pending:
+                raise RuntimeError(f"another QR_SET (seq {st.set_seq}) replaced seq {seq}: result unknown")
+            if time.monotonic() > deadline:
+                raise RuntimeError(f"the radio did not apply QR_SET seq {seq} within {timeout} s")
+            time.sleep(poll_s)
+        if st.set_status != 0:
+            raise RuntimeError(f"the radio did not apply the quick replies: {st.set_status_name}")
+        back = st.document
+        if not QR.same_list(doc, back):
+            raise RuntimeError("readback differs from what was sent")
+        return {"seq": seq, "persistent": st.persistent, "readback": back, "limits": QR.radio_limits(back)}

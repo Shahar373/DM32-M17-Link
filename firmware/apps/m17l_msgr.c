@@ -34,6 +34,7 @@ void m17l_msgr_quick_defaults(m17l_msgr_t *m)
             strcpy(m->quick[i], default_quick[i]);
             m->quick_id[i] = (uint8_t)(i + 1u);
         }
+    m->quick_gen++;
 }
 
 void m17l_msgr_init(m17l_msgr_t *m, const m17l_msgr_ops_t *ops, m17l_vd_tx_t *vtx)
@@ -169,6 +170,7 @@ bool m17l_msgr_set_quick(m17l_msgr_t *m, unsigned i, const char *text)
     if (text[0] == '\0') {
         m->quick[i][0] = '\0';
         m->quick_id[i] = 0;
+        m->quick_gen++;
         return true;
     }
     if (!m17l_quick_text_ok(text, strlen(text), M17L_MSGR_QUICK_LEN))
@@ -183,6 +185,43 @@ bool m17l_msgr_set_quick(m17l_msgr_t *m, unsigned i, const char *text)
         m->quick_id[i] = id;            /* at most 32 slots, so an id <= 32 is always free */
     }
     strcpy(m->quick[i], text);
+    m->quick_gen++;
+    return true;
+}
+
+/* Move a reply (text and id together) from slot `from` to slot `to`, shifting the ones between; both must hold a
+ * reply. Ids stay with their texts, so they stay stable across reordering */
+bool m17l_msgr_quick_move(m17l_msgr_t *m, unsigned from, unsigned to)
+{
+    if (from >= M17L_MSGR_QUICK || to >= M17L_MSGR_QUICK || m->quick[from][0] == '\0' || m->quick[to][0] == '\0')
+        return false;
+    char t[M17L_MSGR_QUICK_LEN + 1];
+    uint8_t id = m->quick_id[from];
+    memcpy(t, m->quick[from], sizeof t);
+    while (from != to) {
+        unsigned nx = to > from ? from + 1u : from - 1u;
+        memcpy(m->quick[from], m->quick[nx], sizeof t);
+        m->quick_id[from] = m->quick_id[nx];
+        from = nx;
+    }
+    memcpy(m->quick[to], t, sizeof t);
+    m->quick_id[to] = id;
+    m->quick_gen++;
+    return true;
+}
+
+/* Delete the reply in slot i: the later ones move up with their ids, the last slot becomes empty (id 0) */
+bool m17l_msgr_quick_delete(m17l_msgr_t *m, unsigned i)
+{
+    if (i >= M17L_MSGR_QUICK || m->quick[i][0] == '\0')
+        return false;
+    for (; i + 1u < M17L_MSGR_QUICK; i++) {
+        memcpy(m->quick[i], m->quick[i + 1u], sizeof m->quick[i]);
+        m->quick_id[i] = m->quick_id[i + 1u];
+    }
+    memset(m->quick[M17L_MSGR_QUICK - 1u], 0, sizeof m->quick[0]);
+    m->quick_id[M17L_MSGR_QUICK - 1u] = 0;
+    m->quick_gen++;
     return true;
 }
 
@@ -319,7 +358,8 @@ static bool transmit(m17l_msgr_t *m, m17l_msg_t *e)
     return true;
 }
 
-static uint32_t send_new(m17l_msgr_t *m, uint64_t dst, const char *utf8, bool status, uint8_t code, m17l_via_t via)
+static uint32_t send_new(m17l_msgr_t *m, uint64_t dst, const char *utf8, bool status, uint8_t code, m17l_via_t via,
+                         unsigned opts)
 {
     if (dst == 0 || dst > BROADCAST || (via != M17L_VIA_PACKET && via != M17L_VIA_VOICE))
         return 0;
@@ -329,6 +369,10 @@ static uint32_t send_new(m17l_msgr_t *m, uint64_t dst, const char *utf8, bool st
     /* longer than a VD message (only with a store limit above 80): standard SMS by packet, never by voice */
     bool long_text = !status && strlen(utf8) > M17L_VD_TEXT_MAX;
     if (long_text && via != M17L_VIA_PACKET)
+        return 0;
+    /* a receipt was asked for, but the VD message that carries the request holds 80 bytes: never drop it silently.
+     * The caller must choose the receipt-less SMS route explicitly (the UI asks the operator first) */
+    if (long_text && m->set.ask_receipt && dst != BROADCAST && !(opts & M17L_SEND_NO_RECEIPT_OK))
         return 0;
     m17l_msg_t *e = list_push(m->sent, &m->n_sent, M17L_MSGR_SENT, &m->c.sent_evicted);
     e->local = m->next_local++;
@@ -354,12 +398,29 @@ static uint32_t send_new(m17l_msgr_t *m, uint64_t dst, const char *utf8, bool st
 
 uint32_t m17l_msgr_send_text(m17l_msgr_t *m, uint64_t dst, const char *utf8, m17l_via_t via)
 {
-    return send_new(m, dst, utf8, false, 0, via);
+    return send_new(m, dst, utf8, false, 0, via, 0);
+}
+
+uint32_t m17l_msgr_send_text_opts(m17l_msgr_t *m, uint64_t dst, const char *utf8, m17l_via_t via, unsigned opts)
+{
+    return send_new(m, dst, utf8, false, 0, via, opts);
+}
+
+m17l_route_t m17l_msgr_route(const m17l_msgr_t *m, uint64_t dst, const char *utf8, m17l_via_t via)
+{
+    size_t n = utf8 != NULL ? strlen(utf8) : 0;
+    if (n == 0 || n > M17L_MSGR_TEXT)
+        return M17L_ROUTE_TOO_LONG;
+    if (n <= M17L_VD_TEXT_MAX)
+        return M17L_ROUTE_OK;
+    if (via != M17L_VIA_PACKET)
+        return M17L_ROUTE_LONG_NO_VOICE;
+    return m->set.ask_receipt && dst != BROADCAST ? M17L_ROUTE_LONG_NEEDS_OK : M17L_ROUTE_LONG_SMS;
 }
 
 uint32_t m17l_msgr_send_status(m17l_msgr_t *m, uint64_t dst, uint8_t code, const char *utf8, m17l_via_t via)
 {
-    return send_new(m, dst, utf8, true, code, via);
+    return send_new(m, dst, utf8, true, code, via, 0);
 }
 
 bool m17l_msgr_resend(m17l_msgr_t *m, uint32_t local)
@@ -776,6 +837,7 @@ static bool parse(m17l_msgr_t *m, const uint8_t *in, size_t len)
     if (m != NULL) {
         memset(m->quick, 0, sizeof m->quick);
         memset(m->quick_id, 0, sizeof m->quick_id);
+        m->quick_gen++;
     }
     for (unsigned i = 0; i < qn; i++) {
         bool cut = false, keep = i < M17L_MSGR_QUICK;

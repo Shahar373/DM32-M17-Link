@@ -320,12 +320,30 @@ static const hostlink_tnc_t tnc = {
 	.output = tnc_output,
 };
 
+#if CONFIG_M17LINK_APPS
+// Quick reply sync: the messenger's list, through the exchange in m17l_rf_glue.c (the TNC runs in this, the host task)
+static size_t quick_get(void *ctx, const uint8_t **out)
+{
+	(void)ctx;
+	return m17l_rf_quick_get(out);
+}
+
+static uint8_t quick_set(void *ctx, const uint8_t *rec, size_t len, uint8_t *seq)
+{
+	(void)ctx;
+	return m17l_rf_quick_set(rec, len, seq);
+}
+
+#endif
 void m17link_host_start(void)
 {
 	static const m17l_ops_t ops = {
 		.lock = lock, .unlock = unlock, .now_ms = now_ms, .submit_packet = submit_packet, .station = station,
 		.stream_begin = stream_begin, .stream_frame = stream_frame, .stream_end = stream_end,
 		.radio_status = radio_status,
+#if CONFIG_M17LINK_APPS
+		.quick_get = quick_get, .quick_set = quick_set,
+#endif
 	};
 	m17_tnc_config_t cfg = {
 		.own_src = 0, .can = 0, .capabilities = capabilities(), .max_tx_seconds = 10,

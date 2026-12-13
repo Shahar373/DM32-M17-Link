@@ -60,7 +60,15 @@ HE = {
     "M17L_ROW_DISARM": "ביטול TX של המחשב", "M17L_ROW_ANSWER": "מענה למחשב", "M17L_ROW_TNC": "קישור המחשב משמש ל",
     # M17 messages: states and toasts
     "M17A_ST_QUEUED": "ממתינה ל-PTT", "M17A_ST_SENDING": "נשלחת", "M17A_ST_SENT": "נשלחה", "M17A_ST_DELIVERED": "נמסרה",
-    "M17A_ST_FAILED": "לא נשלחה", "M17A_TOAST_TOO_LONG": "ארוך מדי: 80 בתים לכל היותר",
+    "M17A_ST_FAILED": "לא נשלחה", "M17A_TOAST_LIMIT": "הטקסט ארוך מדי. המגבלה בבתים היא ",
+    # Phase 9 (message size limits, SMS without a receipt, cut messages)
+    "M17A_TOAST_LONG_VOICE": "קול נושא 80 בתים לכל היותר. בחרו מסירה עכשיו כנתונים כדי לשלוח כ-SMS",
+    "M17A_TOAST_LONG_CONFIRM": "מעל 80 בתים נשלחת כ-M17 SMS ללא אישור מסירה. בחרו שליחה שוב כדי לשלוח",
+    "M17A_BODY_BYTES": " בתים",
+    "M17A_BODY_LONG": "מעל 80 בתים נשלחת כ-M17 SMS, ללא אישור מסירה.",
+    "M17A_MARK_CUT": "קטועה ", "M17A_MARK_SMS": "SMS ",
+    "M17A_READ_CUT": "סוף ההודעה חסר, כי היא ארוכה ממה שהמכשיר שומר.",
+    "M17A_READ_LONG": "נשלחה כ-M17 SMS כי היא מעל 80 בתים, ולכן לא יגיע אישור מסירה.",
     "M17A_TOAST_BAD_CALL": "זה לא אות קריאה של M17",
     # Notifications
     "M17A_NT_MSG": "הודעה מאת ", "M17A_NT_DELIVERED": "נמסרה אל ", "M17A_NT_FAILED": "לא נשלחה אל ",

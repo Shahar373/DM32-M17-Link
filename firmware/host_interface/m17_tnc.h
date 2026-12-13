@@ -99,7 +99,15 @@ typedef struct {
     /* optional (NULL: the status extension reports what the TNC itself knows). Last, so older positional
      * initializers stay valid */
     void (*radio_status)(void *ctx, struct m17_tnc_radio *out);
+    /* optional, both or neither (NULL: QR_GET/QR_SET answer ERR_UNKNOWN_OPCODE, as older firmware). Called in the
+     * TNC's task. quick_get: the QR_GET answer (version, flags, set_seq, set_status, record) in a buffer the binding
+     * owns until the next call; its length, 0 if there is none. quick_set: M17_TNC_QR_BUSY while an earlier SET is
+     * still pending, otherwise the m17l_quick_status_t of the check (0: accepted, *seq set) */
+    size_t (*quick_get)(void *ctx, const uint8_t **out);
+    uint8_t (*quick_set)(void *ctx, const uint8_t *rec, size_t len, uint8_t *seq);
 } m17_tnc_hal_t;
+
+#define M17_TNC_QR_BUSY 0xFEu
 
 typedef struct {
     uint64_t own_src;          /* base-40 encoded callsign of this radio (required for TX) */

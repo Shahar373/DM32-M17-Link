@@ -54,10 +54,12 @@ error   : 'M' '1' '7' 'L'  version(1)  0xFF       seq    original_opcode  error_
 | 0x05 | TX_ARM_REQUEST | – → armed(u8). This only *requests* arming. The radio arms only after the **operator confirms on the radio**. RX-only builds answer `ERR_NOT_ALLOWED`. |
 | 0x06 | SET_POLARITY | rx_invert, tx_invert → – |
 | 0x07 | ABORT | – → –. Cancels TX and flushes queues. Does not change the armed state. |
+| 0x08 | QR_GET | – → version, flags, set_seq, set_status, quick reply record. Only with QUICK_REPLIES (section 2.3). |
+| 0x09 | QR_SET | quick reply record → status, set_seq. Only with QUICK_REPLIES (section 2.3). |
 
 Error codes: 1 unknown opcode, 2 bad length, 3 not allowed, 4 busy, 5 version.
 Capability bits: RX_STREAM 0, RX_PACKET 1, TX_STREAM 2, TX_PACKET 3, BERT 4, VOICE_3200 5, VOICE_1600 6,
-STATUS_EXT 8, **SIMULATION 15**. A simulator always sets bit 15. Tools print a warning when it is set, so that a simulated result is
+STATUS_EXT 8, QUICK_REPLIES 9, **SIMULATION 15**. A simulator always sets bit 15. Tools print a warning when it is set, so that a simulated result is
 never reported as a hardware result.
 
 ### 2.1 Status extension (capability STATUS_EXT, bit 8)
@@ -106,6 +108,41 @@ until `stream_result` is not 0. If it moves by more than one, another stream rea
 unknown. `stream_drops` > 0 means the stream's datagram is damaged. Packets report through `packet_id` and
 `packet_result` and never change the stream fields. Version 2 fields are unchanged, so version 2 hosts keep
 their behaviour, and Studio's TX lease (CR-007) still serializes its own transmissions.
+
+### 2.3 Quick reply sync (capability QUICK_REPLIES, bit 9; Phase 9.5)
+
+Reads and replaces the radio's whole quick reply list. The record is `m17link.quick_replies` v1
+(docs/architecture/QUICK_REPLY_BACKEND.md section 2). Firmware without the capability answers both opcodes with
+`ERR_UNKNOWN_OPCODE`. Quick replies are configuration: QR_SET never keys the transmitter, needs no arming and works
+with TX inhibited. Nothing goes on the air.
+
+QR_GET answer:
+
+| Byte | Field | Meaning |
+|---:|---|---|
+| 0 | version | 1 (`M17L_QSYNC_VERSION`) |
+| 1 | flags | 0x01 PERSISTENT: the list survives a power cycle (0 on every image today: RAM only). 0x02 PENDING: a SET waits for the radio's UI task, so no record follows. 0x04 NO_SNAPSHOT: the messenger has not started, so no record follows |
+| 2 | set_seq | the sequence number of the latest SET accepted for applying (u8, wraps) |
+| 3 | set_status | that SET's result once applied (0 ok, otherwise the record status codes), 0xFF before the first SET |
+| 4.. | record | the list as the radio holds it, with the radio's limits in bytes 4 (max_bytes) and 5 (slots) |
+
+QR_SET answer: `status, set_seq`. Status 0 means accepted for applying, not yet applied. Any other status means
+the radio refused the record whole: nothing is queued and set_seq is 0. Status codes are
+`m17l_quick_status_t`: 1 format, 2 crc, 3 version, 4 count, 5 long, 6 text, 7 id, 8 dup_id. `ERR_BUSY` means an
+earlier SET has not been applied yet. `ERR_BAD_LENGTH` means an empty QR_SET, or a QR_GET with arguments.
+
+Sequence for a host:
+
+1. Send QR_GET. The record's bytes 4 and 5 give the radio's limits, so validate against them.
+2. Send QR_SET and keep the returned set_seq.
+3. Repeat QR_GET until set_seq matches and PENDING is clear, then check set_status and compare the record with
+   what was sent. A different set_seq without PENDING means another client replaced it, and the result is unknown.
+
+In the firmware the TNC runs in the host task and the messenger in the UI task. QR_SET checks the record
+(`m17l_quick_check`, a pure function) in the host task and copies it into a one-slot exchange
+(`firmware/apps/m17l_qsync.h`). The UI task applies it on its next tick, so no task writes another task's data.
+The critical section covers only the exchange's state changes; copies and the CRC run outside it.
+`KissClient.quick_replies_get` and `quick_replies_set` implement the host side.
 
 ## 3. Safety rules the TNC must enforce (firmware requirements)
 

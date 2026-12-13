@@ -202,6 +202,10 @@ CTL_MAGIC = b"M17L"
 CTL_VERSION = 1
 CTL_RESPONSE = 0x80
 OP_PING, OP_GET_INFO, OP_GET_STATUS, OP_TX_DISARM, OP_TX_ARM_REQUEST, OP_SET_POLARITY, OP_ABORT = range(1, 8)
+# Quick reply sync (capability QUICK_REPLIES, bit 9; Phase 9.5, docs/protocol/KISS_INTERFACE.md 2.3). Firmware
+# without it answers ERR_UNKNOWN_OPCODE. QR_GET -> version, flags, set_seq, set_status, record;
+# QR_SET(record) -> status, set_seq. The codec and parser are in quick_replies.py
+OP_QR_GET, OP_QR_SET = 0x08, 0x09
 OP_ERROR = 0x7F
 ERR_NONE, ERR_UNKNOWN_OPCODE, ERR_BAD_LENGTH, ERR_NOT_ALLOWED, ERR_BUSY, ERR_VERSION = range(6)
 CAP_RX_STREAM, CAP_RX_PACKET, CAP_TX_STREAM, CAP_TX_PACKET = 1, 2, 4, 8
@@ -214,6 +218,7 @@ CAP_SIMULATION = 1 << 15
 # answers are the v1 bytes. A field the radio does not fill is unknown (its `valid` bit clear, or 0xFF/0xFFFFFFFF),
 # never a zero: parse_status() returns None for it.
 CAP_STATUS_EXT = 1 << 8
+CAP_QUICK_REPLIES = 1 << 9
 STATUS_V1_LEN = 27
 STATUS_EXT_VERSION = 1             # the oldest extension layout this parser accepts
 STATUS_EXT_LEN = 12                # v1: ext_version, flags, zero_fill u32, tx_completed u32, channel_can, last_refusal

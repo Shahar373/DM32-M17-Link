@@ -8,6 +8,9 @@
 #include <stdio.h>
 #include <string.h>
 #include "m17l_rf_apps.h"
+#include "m17l_qsync.h"
+#include "FreeRTOS.h"
+#include "task.h"
 #include "hal_time.h"
 #include "board.h"
 #include "radio/radio.h"
@@ -303,6 +306,31 @@ static bool tx_data(uint8_t out[8])
 	return started && m17l_apps_tx_data(&app, out, hal_millis());
 }
 
+// ---- quick reply sync (QR_GET / QR_SET, m17l_qsync.h): the host task's TNC and the UI task's messenger meet here.
+// The critical section covers only the exchange's state changes; copies and the CRC run outside it
+static void q_lock(void *ctx) { (void)ctx; taskENTER_CRITICAL(); }
+static void q_unlock(void *ctx) { (void)ctx; taskEXIT_CRITICAL(); }
+static m17l_qsync_t qsync = {
+	.ops = {.lock = q_lock, .unlock = q_unlock},
+	.state = M17L_QSYNC_EMPTY,
+	.set_status = M17L_QSYNC_STATUS_NONE,
+};
+static uint8_t qsync_out[M17L_QSYNC_HDR + M17L_QUICK_REC_MAX];	// host task only
+
+size_t m17l_rf_quick_get(const uint8_t **out)
+{
+	size_t n = m17l_qsync_get(&qsync, qsync_out, sizeof qsync_out);
+	*out = qsync_out;
+	return n;
+}
+
+uint8_t m17l_rf_quick_set(const uint8_t *rec, size_t len, uint8_t *seq)
+{
+	bool busy;
+	m17l_quick_status_t st = m17l_qsync_set(&qsync, rec, len, seq, &busy);
+	return busy ? 0xFEu : (uint8_t)st;
+}
+
 // ---- UI task ----
 m17l_apps_t *m17l_rf_apps(void) { return started ? &app : NULL; }
 
@@ -332,6 +360,7 @@ void m17l_rf_apps_poll(void)
 		m17VoiceSetRxData(rx_data);
 	}
 	m17l_apps_poll(&app);
+	m17l_qsync_service(&qsync, &app.msgr);
 }
 
 // ---- health ----

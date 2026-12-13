@@ -28,7 +28,7 @@ static void tx_end(void *c, bool aborted) { (void)c; R.stream_end++; if (aborted
 static bool confirmed(void *c) { (void)c; return R.confirm; }
 static void polarity(void *c, bool r, bool t) { (void)c; R.rx_inv = r; R.tx_inv = t; }
 
-static const m17_tnc_hal_t HAL = {now_ms, host_write, tx_packet, tx_begin, tx_frame, tx_end, confirmed, polarity, NULL, NULL};
+static const m17_tnc_hal_t HAL = {now_ms, host_write, tx_packet, tx_begin, tx_frame, tx_end, confirmed, polarity, NULL, NULL, NULL, NULL};
 /* "N0CALL" in base-40 */
 static uint64_t enc(const char *s) { uint64_t v = 0; size_t n = strlen(s);
     for (size_t i = n; i-- > 0;) { char ch = s[i]; int k = ch >= 'A' && ch <= 'Z' ? ch - 'A' + 1 : ch >= '0' && ch <= '9' ? ch - '0' + 27 : ch == '-' ? 37 : ch == '/' ? 38 : 39; v = v * 40 + (uint64_t)k; } return v; }
@@ -492,6 +492,83 @@ static void test_data_only_max(uint64_t me)
     CHECK(D.state == M17_TNC_IDLE);
 }
 
+/* ---- QR_GET / QR_SET (Phase 9.5): the TNC passes the record through; the binding checks and queues ---- */
+static struct { uint8_t ans[700]; size_t ans_len; uint8_t set_ret, seq; size_t set_len; int sets, gets; } Q;
+static size_t q_get(void *c, const uint8_t **o) { (void)c; Q.gets++; *o = Q.ans; return Q.ans_len; }
+static uint8_t q_set(void *c, const uint8_t *rec, size_t n, uint8_t *seq)
+{
+    (void)c; (void)rec; Q.sets++; Q.set_len = n;
+    if (Q.set_ret == 0) *seq = ++Q.seq;
+    return Q.set_ret;
+}
+
+static void ctl_big(m17_tnc_t *t, uint8_t op, const uint8_t *a, size_t n)
+{
+    static uint8_t b[M17L_CTL_HDR + 700]; size_t k = m17l_ctl_build(op, 9, a, n, b, sizeof b); send(t, 0, KISS_CMD_SETHARDWARE, b, k);
+}
+
+static void test_quick_sync(uint64_t me)
+{
+    m17_tnc_t X;
+    m17_tnc_hal_t h = HAL;
+    m17_tnc_config_t c = {me, 0, ALLCAPS | M17L_CAP_QUICK_REPLIES, 10, "t", "p"};
+    uint8_t rec[610];
+
+    /* without the hal callbacks (older bindings): unknown opcode, whatever the capability word says */
+    memset(&R, 0, sizeof R);
+    m17_tnc_init(&X, &h, &c);
+    ctl_big(&X, M17L_OP_QR_GET, NULL, 0);
+    CHECK(out_frames(F, L, 16) == 1 && F[0][6] == (M17L_OP_ERROR | 0x80) && F[0][8] == M17L_OP_QR_GET &&
+          F[0][9] == M17L_ERR_UNKNOWN_OPCODE);
+    /* callbacks but no capability (the profile switched it off): also unknown */
+    h.quick_get = q_get; h.quick_set = q_set;
+    c.capabilities = ALLCAPS;
+    m17_tnc_init(&X, &h, &c);
+    ctl_big(&X, M17L_OP_QR_SET, rec, 8);
+    CHECK(out_frames(F, L, 16) == 1 && F[0][9] == M17L_ERR_UNKNOWN_OPCODE && Q.sets == 0);
+
+    c.capabilities = ALLCAPS | M17L_CAP_QUICK_REPLIES;
+    m17_tnc_init(&X, &h, &c);
+    /* GET: the binding's answer, byte for byte, even a 608-byte record (the long store's largest) with FEND/FESC */
+    memset(&Q, 0, sizeof Q);
+    for (size_t i = 0; i < 612; i++) Q.ans[i] = (uint8_t)(i * 37u);
+    Q.ans[5] = KISS_FEND; Q.ans[6] = KISS_FESC;
+    Q.ans_len = 612;
+    ctl_big(&X, M17L_OP_QR_GET, NULL, 0);
+    CHECK(out_frames(F, L, 16) == 1 && F[0][6] == (M17L_OP_QR_GET | 0x80) && F[0][7] == 9);
+    CHECK(L[0] == 8 + 612 && memcmp(F[0] + 8, Q.ans, 612) == 0);
+    /* GET with arguments: bad length, the binding not asked */
+    ctl_big(&X, M17L_OP_QR_GET, rec, 1);
+    CHECK(out_frames(F, L, 16) == 1 && F[0][9] == M17L_ERR_BAD_LENGTH && Q.gets == 1);
+    /* no answer from the binding: busy (never an empty success) */
+    Q.ans_len = 0;
+    ctl_big(&X, M17L_OP_QR_GET, NULL, 0);
+    CHECK(out_frames(F, L, 16) == 1 && F[0][9] == M17L_ERR_BUSY);
+
+    /* SET accepted: [0, seq]; the whole argument reaches the binding */
+    memset(rec, 0x41, sizeof rec);
+    ctl_big(&X, M17L_OP_QR_SET, rec, 606);
+    CHECK(out_frames(F, L, 16) == 1 && F[0][6] == (M17L_OP_QR_SET | 0x80) && L[0] == 10);
+    CHECK(F[0][8] == 0 && F[0][9] == 1 && Q.set_len == 606);
+    /* SET refused by the check: [status, 0], the sequence does not move */
+    Q.set_ret = 6;   /* M17L_QUICK_E_TEXT */
+    ctl_big(&X, M17L_OP_QR_SET, rec, 20);
+    CHECK(out_frames(F, L, 16) == 1 && F[0][8] == 6 && F[0][9] == 0 && Q.seq == 1);
+    /* SET while one is pending: ERR_BUSY */
+    Q.set_ret = M17_TNC_QR_BUSY;
+    ctl_big(&X, M17L_OP_QR_SET, rec, 20);
+    CHECK(out_frames(F, L, 16) == 1 && F[0][6] == (M17L_OP_ERROR | 0x80) && F[0][9] == M17L_ERR_BUSY);
+    /* an empty SET: bad length, not passed on */
+    int sets = Q.sets;
+    ctl_big(&X, M17L_OP_QR_SET, NULL, 0);
+    CHECK(out_frames(F, L, 16) == 1 && F[0][9] == M17L_ERR_BAD_LENGTH && Q.sets == sets);
+    /* the opcode after QR_SET is still unknown */
+    ctl_big(&X, 0x0A, NULL, 0);
+    CHECK(out_frames(F, L, 16) == 1 && F[0][8] == 0x0A && F[0][9] == M17L_ERR_UNKNOWN_OPCODE);
+    /* quick sync never arms or keys anything */
+    CHECK(!X.armed && R.packets == 0 && R.stream_begin == 0);
+}
+
 int main(void)
 {
     uint64_t me = enc("N0CALL");
@@ -646,6 +723,7 @@ int main(void)
     /* 15. reliability: drain cancel, abort and restart, refusals, queue saturation, counter wrap */
     test_reliability(me);
     test_result_ownership(me);
+    test_quick_sync(me);
 
     printf("tnc: %d checks, %d failures; sizeof(m17_tnc_t)=%zu bytes\n", checks, fails, sizeof(m17_tnc_t));
     return fails ? 1 : 0;

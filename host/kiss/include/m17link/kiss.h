@@ -137,6 +137,8 @@ enum {
     M17L_OP_TX_ARM_REQUEST = 0x05, /* asks the radio; the operator must confirm on the radio */
     M17L_OP_SET_POLARITY = 0x06,/* args: rx_invert, tx_invert */
     M17L_OP_ABORT = 0x07,       /* cancel current TX and flush queues */
+    M17L_OP_QR_GET = 0x08,      /* quick replies (M17L_CAP_QUICK_REPLIES): -> version, flags, set_seq, set_status, record */
+    M17L_OP_QR_SET = 0x09,      /* args: a m17link.quick_replies v1 record -> status, set_seq (KISS_INTERFACE.md 2.3) */
     M17L_OP_ERROR = 0x7F,       /* response only: args = original opcode, error code */
 };
 
@@ -158,6 +160,7 @@ enum {
 #define M17L_CAP_VOICE_3200  (1u << 5)
 #define M17L_CAP_VOICE_1600  (1u << 6)
 #define M17L_CAP_STATUS_EXT  (1u << 8)  /* GET_STATUS/GET_INFO carry the extension (KISS_INTERFACE.md, CR-003..006) */
+#define M17L_CAP_QUICK_REPLIES (1u << 9) /* QR_GET / QR_SET: read and replace the radio's quick replies (volatile) */
 #define M17L_CAP_SIMULATION  (1u << 15)  /* the far end is a simulator, not a radio */
 
 typedef struct {
