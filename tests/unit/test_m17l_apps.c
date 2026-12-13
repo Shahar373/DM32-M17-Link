@@ -1435,7 +1435,7 @@ static void test_lq(void)
     lq_tx(&q, &now, 10, 15, 3, -94, true);
     CHECK(m17l_lq_current(&q, &c) && !m17l_lq_active(&c, now) && (c.flags & M17L_LQ_F_EOS) && !(c.flags & M17L_LQ_F_LATE));
     CHECK(c.frames == 25 && c.frames_bad == 0 && c.bits_corrected == 75 && c.fn_missing == 0);
-    CHECK(c.rssi_min == -94 && c.rssi_max == -90 && m17l_lq_rssi_avg(&c) == (int16_t)((10 * -90 + 15 * -94) / 25));
+    CHECK(c.rssi_min == -94 && c.rssi_max == -90 && c.rssi_last == -94 && m17l_lq_rssi_avg(&c) == (int16_t)((10 * -90 + 15 * -94) / 25));
     CHECK(m17l_lq_cbr_ppm(&c) == 75u * 1000000u / (272u * 25u));
     CHECK(m17l_lq_station(&q, A, &s) && s.transmissions == 1 && s.rssi_avg == m17l_lq_rssi_avg(&c));
     const int16_t a_avg1 = s.rssi_avg;
@@ -1472,6 +1472,7 @@ static void test_lq(void)
     m17l_lq_end(&q, now);
     CHECK(q.unattributed == un + 1 && m17l_lq_current(&q, &c) && !(c.flags & M17L_LQ_F_SRC));
     CHECK(m17l_lq_rssi_avg(&c) == M17L_LQ_RSSI_NONE && c.rssi_n == 0 && c.rssi_min == M17L_LQ_RSSI_NONE);
+    CHECK(c.rssi_last == M17L_LQ_RSSI_NONE);
 
     /* frame numbers: 2 missing; a large jump is a resync, not losses; a failed decode counts as bad */
     m17l_lq_lsf(&q, A, now);

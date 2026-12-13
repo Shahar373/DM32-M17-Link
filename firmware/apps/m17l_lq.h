@@ -12,7 +12,8 @@
  * transmission. A transmission whose source never became known is counted (unattributed), never given to a station.
  *
  * Metric semantics (all from this radio's receiver; none is SNR, none is a BER measured against known data):
- *   rssi_*          dBm as the radio reported it while the frames arrived (M17L_LQ_RSSI_NONE: none reported)
+ *   rssi_*          dBm as the radio reported it while the frames arrived (M17L_LQ_RSSI_NONE: none reported);
+ *                   rssi_last is the latest frame's or packet's
  *   frames          stream frames whose payload the decoder accepted or rejected (both counted)
  *   frames_bad      frames whose payload did not decode (Viterbi failure)
  *   lich_bad        frames whose LICH chunk failed its Golay check
@@ -54,7 +55,7 @@ typedef struct {
     uint32_t bits_corrected;
     int32_t rssi_sum;
     uint16_t rssi_n;                    /* frames with an RSSI */
-    int16_t rssi_min, rssi_max;         /* M17L_LQ_RSSI_NONE when rssi_n == 0 */
+    int16_t rssi_min, rssi_max, rssi_last;  /* M17L_LQ_RSSI_NONE when rssi_n == 0; last: the latest sample */
     uint8_t flags;
 } m17l_lq_tx_t;
 

@@ -260,6 +260,43 @@ void m17l_rf_lq_packet(const uint8_t lsf[30]) { m17l_lq_packet(lq_w(), addr48(ls
 void m17l_rf_lq_end(void) { m17l_lq_end(lq_w(), hal_millis()); }
 const m17l_lq_t *m17l_rf_lq(void) { return lq_ready ? &lq : NULL; }
 
+#if defined(CONFIG_M17LINK_LINKQ) && CONFIG_M17LINK_LINKQ
+// Session 3's link quality screens (overlay 0205, ui_svc.h): this radio's measurements of one station, each value
+// with its flag; it replaces the weak stub that reports nothing. bits counts the coded bits the decoder saw (272 per
+// decoded frame), so bits_corrected / bits is the corrected-bit ratio, not a BER. frames_lost is the frame-number gaps
+bool ui_svc_m17_linkq(uint64_t addr, ui_linkq_t *out)
+{
+	m17l_lq_station_t s;
+	const m17l_lq_t *q = m17l_rf_lq();
+	memset(out, 0, sizeof *out);
+	if (q == NULL || !m17l_lq_station(q, addr, &s))
+		return false;
+	const m17l_lq_tx_t *t = &s.last;
+	if (t->rssi_last != M17L_LQ_RSSI_NONE) {
+		out->rssi_dbm = t->rssi_last;
+		out->valid |= UI_LQ_RSSI;
+	}
+	if (s.rssi_avg != M17L_LQ_RSSI_NONE) {
+		out->rssi_avg_dbm = s.rssi_avg;
+		out->valid |= UI_LQ_RSSI_AVG;
+	}
+	uint32_t good = (uint32_t)t->frames - t->frames_bad;
+	if (good != 0) {
+		out->bits = good * M17L_LQ_CODED_BITS;
+		out->bits_corrected = t->bits_corrected;
+		out->valid |= UI_LQ_BITS;
+	}
+	if (t->frames != 0) {
+		out->frames = t->frames;
+		out->frames_lost = t->fn_missing;
+		out->valid |= UI_LQ_FRAMES;
+	}
+	out->age_ms = hal_millis() - s.heard_ms;
+	out->valid |= UI_LQ_AGE;
+	return true;
+}
+#endif
+
 // Audio callback: O(1)
 static bool tx_data(uint8_t out[8])
 {

@@ -51,7 +51,7 @@ static m17l_lq_station_t *find_or_add(m17l_lq_t *q, uint64_t src, uint32_t now)
     memset(s, 0, sizeof *s);
     s->last.src = src;
     s->last.flags = M17L_LQ_F_SRC;
-    s->last.rssi_min = s->last.rssi_max = M17L_LQ_RSSI_NONE;
+    s->last.rssi_min = s->last.rssi_max = s->last.rssi_last = M17L_LQ_RSSI_NONE;
     s->rssi_avg = M17L_LQ_RSSI_NONE;
     s->cbr_avg_ppm = NO_CBR;
     s->heard_ms = now ? now : 1u;   /* 0 marks an empty slot */
@@ -103,7 +103,7 @@ static void open_cur(m17l_lq_t *q, uint32_t now)
 {
     memset(&q->cur, 0, sizeof q->cur);
     q->cur.start_ms = q->cur.last_ms = now;
-    q->cur.rssi_min = q->cur.rssi_max = M17L_LQ_RSSI_NONE;
+    q->cur.rssi_min = q->cur.rssi_max = q->cur.rssi_last = M17L_LQ_RSSI_NONE;
     q->cur.flags = M17L_LQ_F_OPEN;
     q->have_fn = false;
 }
@@ -165,6 +165,7 @@ void m17l_lq_frame(m17l_lq_t *q, uint16_t fn_raw, int errs, bool lich_bad, int16
             c->rssi_min = rssi;
         if (c->rssi_n == 0 || rssi > c->rssi_max)
             c->rssi_max = rssi;
+        c->rssi_last = rssi;
         c->rssi_sum += rssi;    /* rssi_n <= frames < 65535 here */
         c->rssi_n++;
     }
@@ -201,6 +202,7 @@ void m17l_lq_packet(m17l_lq_t *q, uint64_t src, int16_t rssi, uint32_t now)
                 c->rssi_min = rssi;
             if (c->rssi_n == 0 || rssi > c->rssi_max)
                 c->rssi_max = rssi;
+            c->rssi_last = rssi;
             c->rssi_sum += rssi;
             c->rssi_n++;
         }
