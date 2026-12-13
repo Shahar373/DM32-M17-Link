@@ -24,10 +24,10 @@ EXPERIMENTAL=${M17LINK_EXPERIMENTAL-"CONFIG_M17LINK_SCOPE_ON=y"}
 # Radio UI (Session 3, overlays 0200-0299): Hebrew on the screen (about 11 KB of flash and 0.6 KB of RAM,
 # docs/architecture/HEBREW_SUPPORT.md) and the tidied menus (M17 messages on the Hub, no dead-end Tools rows) in both
 # RX+TX profiles. The experimental image also gets home layout C and the M17LINK start-up screen with the placeholder
-# logo, for review (docs/architecture/RADIO_UI_REDESIGN.md, BOOT_LOGO.md). M17LINK_UI= / M17LINK_UI_EXP= (empty)
-# build without
+# logo, and the Hebrew and English keypad editor (overlay 0204, docs/architecture/HEBREW_INPUT.md), for review
+# (docs/architecture/RADIO_UI_REDESIGN.md, BOOT_LOGO.md). M17LINK_UI= / M17LINK_UI_EXP= (empty) build without
 UI3=${M17LINK_UI-"CONFIG_M17LINK_HEBREW=y CONFIG_M17LINK_MENU=y"}
-UI3_EXP=${M17LINK_UI_EXP-"CONFIG_M17LINK_HOME=3 CONFIG_M17LINK_SPLASH=y"}
+UI3_EXP=${M17LINK_UI_EXP-"CONFIG_M17LINK_HOME=3 CONFIG_M17LINK_SPLASH=y CONFIG_M17LINK_INPUT=y"}
 # profile -> make variables (see firmware/profiles.md)
 vars() {
 	case "$1" in

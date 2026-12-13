@@ -17,6 +17,10 @@
 #include "ui/i18n.h"
 #include "ui/gfx.h"
 #include "m17/m17_text.h"
+#if CONFIG_M17LINK_INPUT
+#include "ui/m17h_input.h"
+#include "hal_time.h"
+#endif
 #include "../../m17link_apps/m17l_rf_apps.h"
 #if CONFIG_M17LINK_HEBREW
 #include "ui/m17h_text.h"
@@ -86,6 +90,14 @@ static uint64_t lt_peer;
 static uint16_t lt_count = 20, lt_interval_s = 2;
 static uint8_t lt_payload = 40;
 
+#if CONFIG_M17LINK_INPUT
+static bool qk_into_editor;			// the quick message picker inserts into the editor (opened by *)
+static void input_open(void);
+#define QK_FOR_MESSAGE()	(qk_into_editor = false)
+#else
+#define QK_FOR_MESSAGE()	((void)0)
+#endif
+
 static void compose_open(uint64_t dst, const char *utf8)
 {
 	m17l_apps_t *a = apps();
@@ -93,6 +105,11 @@ static void compose_open(uint64_t dst, const char *utf8)
 	str_copy(c_text, sizeof c_text, utf8 != NULL ? utf8 : "");
 	c_via = a != NULL ? a->msgr.set.via : M17L_VIA_PACKET;
 	ui_push(SCR_M17A_COMPOSE, 0);
+#if CONFIG_M17LINK_INPUT
+	// A new message opens straight in the keypad editor (one press less); Back there returns to Write
+	if (c_text[0] == '\0')
+		input_open();
+#endif
 }
 
 static void text_kept(void)
@@ -194,7 +211,7 @@ static void ms_select(uint16_t i, bool hold)
 		return;
 	switch (i) {
 	case MS_WRITE: compose_open(BCAST, ""); return;
-	case MS_QUICK: c_dst = BCAST; c_text[0] = '\0'; ui_push(SCR_M17A_QUICK, 0); return;
+	case MS_QUICK: c_dst = BCAST; c_text[0] = '\0'; QK_FOR_MESSAGE(); ui_push(SCR_M17A_QUICK, 0); return;
 	case MS_SENT: ui_push(SCR_M17A_SENT, 0); return;
 	case MS_STATIONS: ui_push(SCR_M17A_STATIONS, 0); return;
 	case MS_SETTINGS: ui_push(SCR_M17A_SET, 0); return;
@@ -282,6 +299,7 @@ static void rd_select(uint16_t i, bool hold)
 	} else if (i == 1) {
 		c_dst = m->peer;
 		c_text[0] = '\0';
+		QK_FOR_MESSAGE();
 		ui_push(sent ? SCR_M17A_COMPOSE : SCR_M17A_QUICK, 0);
 	} else {
 		m17l_msgr_delete(&a->msgr, m->local);
@@ -424,6 +442,10 @@ static void co_select(uint16_t i, bool hold)
 	switch (i) {
 	case CO_TO: to_for = 0; ui_push(SCR_M17A_TO, 0); return;
 	case CO_TEXT:
+#if CONFIG_M17LINK_INPUT
+		input_open();	// Hebrew and English, the cursor anywhere (m17h_input.h)
+		return;
+#endif
 		TO_DISPLAY(c_text, c_edit, sizeof c_edit);
 #if CONFIG_M17LINK_HEBREW
 		// The radio's editor types Latin letters only and moves a byte at a time: it must not cut a Hebrew letter
@@ -468,6 +490,270 @@ const ui_scr_def_t m17a_compose_screen = {
 	.name = "m17a-write", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_WRITE, "Write"),
 	.hint = TRN(HINT_BACK, "Back"), .count = co_count, .item = co_item, .select = co_select, .body = co_body,
 };
+
+#if CONFIG_M17LINK_INPUT
+// ======================= the keypad editor (Hebrew and English) =======================
+// Multi-tap typing with a cursor (core/ui/m17h_input.h). The text stays logical UTF-8 from the first key to the
+// messenger: only this screen's drawing reorders a copy of each line. One editor, used by the UI task only, so its
+// state and work arrays are static (the UI task's stack has about 400 bytes to spare)
+#define IN_CAP		(M17L_MSGR_TEXT < M17H_IN_CAP_MAX ? M17L_MSGR_TEXT : M17H_IN_CAP_MAX)
+#define IN_LINES	24		// more than the longest text can wrap to (160 bytes over 25-column lines)
+static m17h_in_t in_ed;
+static uint8_t in_lang = M17H_LANG_HE;	// the language the next editor starts in: the last one used
+static uint8_t in_layout = CONFIG_M17LINK_INPUT_LAYOUT;	// M17H_LAYOUT_*: the Messages settings can change it
+static bool in_auto_final = true;	// final letters at word ends, written by the editor
+static uint8_t in_at[IN_LINES + 1];	// each drawn line's first byte, and the end
+static uint16_t in_cp[M17H_LINE_MAX];
+static uint8_t in_lv[M17H_LINE_MAX], in_ord[M17H_LINE_MAX], in_off[M17H_LINE_MAX + 1];
+
+static void input_open(void)
+{
+	if (!m17h_in_init(&in_ed, c_text, IN_CAP, in_layout))
+		m17h_in_init(&in_ed, NULL, IN_CAP, in_layout);	// cannot happen: c_text holds at most IN_CAP bytes
+	in_ed.lang = in_lang;
+	in_ed.auto_final = in_auto_final;
+	ui_push(SCR_M17A_INPUT, 0);
+}
+
+// The paragraph's direction: its first strong character's, else the input language's (an empty Hebrew text starts
+// at the right)
+static int in_base(void)
+{
+	for (uint8_t i = 0; i < in_ed.len; ) {
+		int n;
+		uint32_t cp = m17h_utf8_decode(in_ed.buf + i, in_ed.len - i, &n);
+		uint8_t c = m17h_class(cp);
+		if (c == M17H_L)
+			return 0;
+		if (c == M17H_R)
+			return 1;
+		i = (uint8_t)(i + n);
+	}
+	return in_ed.lang == M17H_LANG_HE;
+}
+
+// Wrap the text into lines of cols characters, breaking after the last space that fits. Returns the line count
+static uint8_t in_wrap(uint8_t cols)
+{
+	uint8_t lines = 0, i = 0;
+	in_at[0] = 0;
+	while (i < in_ed.len && lines < IN_LINES) {
+		uint8_t start = i, chars = 0, brk = 0;
+		while (i < in_ed.len && chars < cols) {
+			int n;
+			m17h_utf8_decode(in_ed.buf + i, in_ed.len - i, &n);
+			i = (uint8_t)(i + n);
+			chars++;
+			if (in_ed.buf[i - n] == ' ')
+				brk = i;
+		}
+		if (i < in_ed.len && brk > start)
+			i = brk;
+		in_at[++lines] = i;
+	}
+	if (lines == 0)
+		in_at[++lines] = 0;
+	// A cursor at the end of a full line goes to the start of a new one
+	if (in_ed.cur == in_ed.len && in_ed.len > 0 && lines < IN_LINES) {
+		uint8_t chars = 0;
+		for (uint8_t k = in_at[lines - 1]; k < in_ed.len; chars++) {
+			int n;
+			m17h_utf8_decode(in_ed.buf + k, in_ed.len - k, &n);
+			k = (uint8_t)(k + n);
+		}
+		if (chars >= cols)
+			in_at[++lines] = in_ed.len;
+	}
+	return lines;
+}
+
+// One line, cell by cell in visual order: the open character on the focus color, the cursor as a bar. Drawing each
+// cell where the levels put it keeps the cursor and the letters in step whatever the line mixes
+static void in_line(const font_t *f, int x_left, int x_right, int y, uint8_t from, uint8_t to, int base, bool caret)
+{
+	int n = 0;
+	for (uint8_t i = from; i < to && n < M17H_LINE_MAX; n++) {
+		int l;
+		in_off[n] = i;
+		uint32_t cp = m17h_utf8_decode(in_ed.buf + i, to - i, &l);
+		in_cp[n] = cp > 0xFFFFu ? (uint16_t)M17H_REPLACEMENT : (uint16_t)cp;
+		i = (uint8_t)(i + l);
+	}
+	in_off[n] = to;
+	m17h_levels(in_cp, n, base, in_lv);
+	m17h_order(in_lv, n, in_ord);
+	int ox = base ? x_right - n * f->w : x_left;
+	int cx = -1;
+	for (int v = 0; v < n; v++) {
+		int k = in_ord[v], x = ox + v * f->w;
+		char u[5], d[8];
+		uint8_t len = (uint8_t)(in_off[k + 1] - in_off[k]);
+		memcpy(u, in_ed.buf + in_off[k], len);
+		u[len] = '\0';
+		if (len == 1 && (in_lv[k] & 1u))
+			u[0] = (char)m17h_mirror((uint8_t)u[0]);	// L4: a bracket in a right-to-left run
+		m17h_utf8_to_display(u, d, sizeof d);
+		if (in_ed.key >= 0 && in_off[k] == in_ed.pend)
+			gfx_text_bg(f, x, y, d, ui_col.focus_fg, ui_col.focus);
+		else
+			gfx_text(f, x, y, d, ui_col.fg);
+		if (caret && in_off[k] == in_ed.cur)		// before this character: its leading edge
+			cx = (in_lv[k] & 1u) ? x + f->w - 1 : x;
+	}
+	if (caret && cx < 0) {					// after the line's last character
+		if (n == 0) {
+			cx = base ? x_right - 2 : x_left;
+		} else {
+			int last = n - 1, v = 0;
+			while (in_ord[v] != last)
+				v++;
+			cx = (in_lv[last] & 1u) ? ox + v * f->w - 1 : ox + (v + 1) * f->w;
+		}
+	}
+	if (caret)
+		gfx_fill(cx < x_left ? x_left : cx > x_right - 2 ? x_right - 2 : cx, y, 2, f->h, ui_col.focus);
+}
+
+static void in_draw(void)
+{
+	const ui_layout_t *L = &ui_layout;
+	const font_t *f = L->small;
+	char t[48], call[12];
+	sbuf_t b;
+	gfx_clear(ui_col.bg);
+	int y = ui_draw_top(ui_view(), &ui_st, TR(M17A_TITLE_WRITE, "Write"), m17h_in_lang_name(in_ed.lang)) + 2;
+	int w = gfx_width();
+	// The destination, so the operator sees who gets it while typing
+	sb_init(&b, t, sizeof t);
+	sb_str(&b, TR(M17A_IN_LABEL_TO, "To: "));
+	m17l_addr_text(c_dst, call);
+	sb_str(&b, c_dst == BCAST ? TR(M17A_EVERYONE, "Everyone") : call);
+	gfx_text(f, 4, y, t, ui_col.dim);
+	y += f->h + 2;
+	// The text box: as many lines as fit above the three lines below it
+	int bottom = L->hint_y - 2 * f->h - 6;
+	int rows = (bottom - y - 4) / f->h;
+	uint8_t cols = (uint8_t)((w - 12) / f->w);
+	if (cols > M17H_LINE_MAX)
+		cols = M17H_LINE_MAX;
+	gfx_rect(2, y, w - 4, rows * f->h + 4, ui_col.line);
+	uint8_t lines = in_wrap(cols);
+	uint8_t at = 0;
+	while (at + 1u < lines && in_ed.cur >= in_at[at + 1] && !(in_ed.cur == in_at[at + 1] && in_ed.cur == in_ed.len &&
+			at + 2u > lines))
+		at++;
+	uint8_t first = at >= rows ? (uint8_t)(at - rows + 1) : 0;
+	int base = in_base();
+	for (int r = 0; r < rows && first + r < lines; r++) {
+		uint8_t li = (uint8_t)(first + r);
+		in_line(f, 6, w - 6, y + 2 + r * f->h, in_at[li], in_at[li + 1], base, li == at);
+	}
+	y = bottom;
+	// The open key's characters, the current one marked; otherwise the keypad and the final-letter rule
+	if (in_ed.key >= 0) {
+		const char *set = m17h_in_keyset(&in_ed, (uint8_t)in_ed.key);
+		int x = 4;
+		sb_init(&b, t, sizeof t);
+		sb_chr(&b, (char)('0' + in_ed.key));
+		sb_str(&b, ": ");
+		x += gfx_text(f, x, y, t, ui_col.dim) - x;
+		const char *open = in_ed.buf + in_ed.pend;
+		for (const char *p = set; *p; ) {
+			int n;
+			m17h_utf8_decode(p, strlen(p), &n);
+			char u[5], d[8];
+			memcpy(u, p, (size_t)n);
+			u[n] = '\0';
+			m17h_utf8_to_display(u, d, sizeof d);
+			bool now = memcmp(open, p, (size_t)n) == 0;
+			if (u[0] == ' ')
+				str_copy(d, sizeof d, GLYPH_DOT);	// the space, as a visible mark
+			if (now)
+				gfx_text_bg(f, x, y, d, ui_col.focus_fg, ui_col.focus);
+			else
+				gfx_text(f, x, y, d, ui_col.fg);
+			x += f->w + 2;
+			p += n;
+		}
+	} else {
+		sb_init(&b, t, sizeof t);
+		sb_str(&b, in_layout == M17H_LAYOUT_PHONE ? TR(M17A_IN_LAYOUT_B, "Keypad B (phone)") :
+			TR(M17A_IN_LAYOUT_A, "Keypad A (alphabet)"));
+		gfx_text(f, 4, y, t, ui_col.dim);
+	}
+	y += f->h + 2;
+	// Bytes used of the budget, bytes left and lines: a Hebrew letter takes two
+	sb_init(&b, t, sizeof t);
+	sb_u32(&b, in_ed.len, 1);
+	sb_chr(&b, '/');
+	sb_u32(&b, in_ed.cap, 1);
+	sb_str(&b, TR(M17A_IN_UNIT_BYTES, " B  "));
+	sb_u32(&b, (uint32_t)(in_ed.cap - in_ed.len), 1);
+	sb_str(&b, TR(M17A_IN_UNIT_LEFT, " left  "));
+	uint8_t shown = in_ed.len ? lines : 0;
+	sb_u32(&b, shown, 1);
+	sb_str(&b, shown == 1 ? TR(M17A_IN_UNIT_LINE, " line") : TR(M17A_IN_UNIT_LINES, " lines"));
+	gfx_text(f, 4, y, t, in_ed.cap - in_ed.len < 2 ? ui_col.warn : ui_col.dim);
+	ui_draw_hint(tr(TRN(M17A_IN_HINT, TEXT_ALT_OPEN "OK done  Back del  # lang  * quick" TEXT_ALT_NEXT
+		"OK done  # lang  * quick" TEXT_ALT_CLOSE)), false);
+}
+
+static bool in_key(const input_event_t *ev)
+{
+	bool press = ev->gesture == GESTURE_PRESS, held = ev->gesture == GESTURE_LONG;
+	uint8_t r = M17H_IN_DONE;
+	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9 && (press || held)) {
+		r = m17h_in_key(&in_ed, (uint8_t)(ev->action - ACT_DIGIT_0), held, hal_millis());
+	} else if (ev->action == ACT_CONTEXT && press) {
+		m17h_in_lang_next(&in_ed);
+		in_lang = in_ed.lang;
+	} else if (ev->action == ACT_QUICK && held) {
+		// Hold * clears (a held # is the talk target picker on every screen, a held Back goes Home; a held * locks
+		// the keys only from Home)
+		m17h_in_clear(&in_ed);
+		ui_toast(TR(M17A_IN_TOAST_CLEARED, "Text cleared"));
+	} else if (ev->action == ACT_QUICK && press) {
+		m17h_in_confirm(&in_ed);
+		qk_into_editor = true;
+		ui_push(SCR_M17A_QUICK, 0);
+	} else if ((ev->action == ACT_NAV_LEFT || ev->action == ACT_NAV_RIGHT) && press) {
+		// The arrows move the way the paragraph reads: in Hebrew, Left goes on and Right goes back
+		int dir = ev->action == ACT_NAV_RIGHT ? 1 : -1;
+		r = m17h_in_move(&in_ed, in_base() ? -dir : dir);
+	} else if (ev->action == ACT_NAV_UP && press) {
+		m17h_in_home(&in_ed);
+	} else if (ev->action == ACT_NAV_DOWN && press) {
+		m17h_in_end(&in_ed);
+	} else if (ev->action == ACT_SELECT && press) {
+		// OK closes an open character first; with none open it keeps the text and returns to Write (nothing is
+		// sent from here: Write's Send row sends)
+		if (!m17h_in_confirm(&in_ed)) {
+			m17h_in_finish(&in_ed);
+			str_copy(c_text, sizeof c_text, in_ed.buf);
+			ui_pop();
+		}
+	} else if (ev->action == ACT_BACK && press) {
+		if (in_ed.len == 0)
+			ui_pop();		// an empty editor: leave, the message as it was
+		else
+			r = m17h_in_backspace(&in_ed);
+	} else if (ev->action == ACT_BACK && held) {
+		ui_pop();			// cancel: the message as it was before the editor opened
+		ui_toast(TR(M17A_IN_TOAST_CANCELLED, "Changes not kept"));
+	} else {
+		return false;
+	}
+	if (r == M17H_IN_FULL)
+		ui_toast(TR(M17A_IN_TOAST_FULL, "The message is full"));
+	ui_dirty();
+	return true;
+}
+
+const ui_scr_def_t m17a_input_screen = {
+	.name = "m17a-input", .flags = 0, .prefix = TRN(M17A_TITLE_WRITE, "Write"),
+	.key = in_key, .draw = in_draw,
+};
+#endif
 
 // ======================= destination picker =======================
 // Everyone, the stations of the inbox and the stations heard (each once), then a callsign typed in
@@ -578,6 +864,15 @@ static void qk_select(uint16_t i, bool hold)
 	const char *t = qk_text(i);
 	if (apps() == NULL || t[0] == '\0')
 		return;
+#if CONFIG_M17LINK_INPUT
+	if (qk_into_editor) {
+		qk_into_editor = false;
+		ui_pop();
+		if (m17h_in_insert(&in_ed, t) == M17H_IN_FULL)
+			ui_toast(TR(M17A_IN_TOAST_NO_ROOM, "This reply does not fit in the message"));
+		return;
+	}
+#endif
 	uint64_t d = c_dst;
 	ui_pop();
 	compose_open(d, t);	// Write shows it with its destination: Send there is the confirmation
@@ -665,7 +960,13 @@ const ui_scr_def_t m17a_stations_screen = {
 };
 
 // ======================= sharing and receipts =======================
+#if CONFIG_M17LINK_INPUT
+// The keypad editor's two choices: until the messenger's saved settings hold them (SESSION3_REQUESTS S2-9), they
+// last until power-off
+enum { SE_LOC, SE_BAT, SE_RECEIPTS, SE_ASK, SE_ROUTE, SE_KEYPAD, SE_FINALS, SE_N };
+#else
 enum { SE_LOC, SE_BAT, SE_RECEIPTS, SE_ASK, SE_ROUTE, SE_N };
+#endif
 
 static uint16_t set_count(void) { return SE_N; }
 
@@ -680,6 +981,14 @@ static void set_item(uint16_t i, ui_item_t *it)
 	case SE_BAT: str_copy(it->label, sizeof it->label, TR(M17A_SET_BAT, "Share my battery")); v = a->msgr.set.share_battery; break;
 	case SE_RECEIPTS: str_copy(it->label, sizeof it->label, TR(M17A_SET_RECEIPTS, "Send receipts")); v = a->msgr.set.receipts; break;
 	case SE_ASK: str_copy(it->label, sizeof it->label, TR(M17A_SET_ASK, "Ask for receipts")); v = a->msgr.set.ask_receipt; break;
+#if CONFIG_M17LINK_INPUT
+	case SE_KEYPAD:
+		str_copy(it->label, sizeof it->label, TR(M17A_SET_KEYPAD, "Hebrew keypad"));
+		str_copy(it->value, sizeof it->value, in_layout == M17H_LAYOUT_PHONE ? TR(M17A_SET_KEYPAD_B, "B, phone") :
+			TR(M17A_SET_KEYPAD_A, "A, alphabet"));
+		return;
+	case SE_FINALS: str_copy(it->label, sizeof it->label, TR(M17A_SET_FINALS, "Final letters by themselves")); v = in_auto_final; break;
+#endif
 	default:
 		str_copy(it->label, sizeof it->label, TR(M17A_SET_ROUTE, "New messages go"));
 		str_copy(it->value, sizeof it->value, a->msgr.set.via == M17L_VIA_VOICE ? TR(M17A_ROUTE_VOICE, "with my next PTT") :
@@ -702,6 +1011,10 @@ static void set_select(uint16_t i, bool hold)
 	case SE_BAT: a->msgr.set.share_battery = !a->msgr.set.share_battery; break;
 	case SE_RECEIPTS: a->msgr.set.receipts = !a->msgr.set.receipts; break;
 	case SE_ASK: a->msgr.set.ask_receipt = !a->msgr.set.ask_receipt; break;
+#if CONFIG_M17LINK_INPUT
+	case SE_KEYPAD: in_layout = in_layout == M17H_LAYOUT_PHONE ? M17H_LAYOUT_ALPHA : M17H_LAYOUT_PHONE; break;
+	case SE_FINALS: in_auto_final = !in_auto_final; break;
+#endif
 	default: a->msgr.set.via = a->msgr.set.via == M17L_VIA_VOICE ? M17L_VIA_PACKET : M17L_VIA_VOICE; break;
 	}
 	ui_dirty();
@@ -1204,6 +1517,11 @@ uint8_t ui_m17a_unread(void)
 void ui_m17a_tick(void)
 {
 	static uint32_t seen_vd;
+#if CONFIG_M17LINK_INPUT
+	// The open character closes when its tap time passes: draw it closed
+	if (ui_frame()->scr == SCR_M17A_INPUT && m17h_in_tick(&in_ed, hal_millis()))
+		ui_dirty();
+#endif
 	m17l_rf_apps_poll();
 	m17l_apps_t *a = apps();
 	if (a == NULL)

@@ -38,3 +38,8 @@ add_test(NAME m17l_vd_vectors COMMAND ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:gen_m
 add_executable(test_m17h_text test_m17h_text.c ${PROJECT_SOURCE_DIR}/firmware/rf_tree/core/ui/m17h_text.c)
 target_include_directories(test_m17h_text PRIVATE ${PROJECT_SOURCE_DIR}/firmware/rf_tree/core/ui)
 add_test(NAME m17h_text_unit COMMAND test_m17h_text)
+# Multi-tap Hebrew input: the brief's sentences typed key by key (docs/development/KEYPAD_INPUT_TESTS.md)
+add_executable(test_m17h_input test_m17h_input.c ${PROJECT_SOURCE_DIR}/firmware/rf_tree/core/ui/m17h_input.c
+	${PROJECT_SOURCE_DIR}/firmware/rf_tree/core/ui/m17h_text.c)
+target_include_directories(test_m17h_input PRIVATE ${PROJECT_SOURCE_DIR}/firmware/rf_tree/core/ui)
+add_test(NAME m17h_input_unit COMMAND test_m17h_input)
