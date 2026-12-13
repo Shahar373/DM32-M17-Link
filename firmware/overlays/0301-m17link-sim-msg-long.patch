@@ -1,0 +1,22 @@
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1207,6 +1207,9 @@
+ M17L_INPUT ?= 1
+ M17L_LAYOUT ?= 0
+ M17L_EXTRAS ?= 1
++# The extended message store (firmware/scripts/build_profiles.sh m17link-msg-long, overlay 0104)
++M17L_MSG_LONG ?= 0
++M17L_MSG_LONG_FLAGS := $(if $(filter 1,$(M17L_MSG_LONG)),-DCONFIG_M17LINK_MSG_LONG=1 -DM17L_MSGR_TEXT=160u -DM17L_MSGR_QUICK=12u -DM17L_MSGR_QUICK_LEN=48u)
+ M17L_MAIN ?= uiSim.c
+ M17L_SIM = $(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 \
+ 		-DCONFIG_M17LINK_KISS=1 -DCONFIG_M17LINK_TX_GUARD=1 -DCONFIG_M17LINK_C2_1600=1 -DCONFIG_M17LINK_APPS=1 \
+@@ -1214,7 +1217,7 @@
+ 		-DCONFIG_M17LINK_MENU=$(M17L_MENU) -DCONFIG_M17LINK_SPLASH=$(M17L_SPLASH) \
+ 		-DCONFIG_M17LINK_INPUT=$(M17L_INPUT) -DCONFIG_M17LINK_INPUT_LAYOUT=$(M17L_LAYOUT) \
+ 		-DCONFIG_M17LINK_NOTICES=$(M17L_EXTRAS) -DCONFIG_M17LINK_LINKQ=$(M17L_EXTRAS) \
+-		-DCONFIG_M17LINK_QUICK_EDIT=$(if $(filter 1,$(M17L_INPUT)),$(M17L_EXTRAS),0) -DCONFIG_M17LINK_INBOX_ALL=$(M17L_EXTRAS) -I$(ROOT)/m17link_apps -Isim -o $@ $(M17L_MAIN) $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
++		-DCONFIG_M17LINK_QUICK_EDIT=$(if $(filter 1,$(M17L_INPUT)),$(M17L_EXTRAS),0) -DCONFIG_M17LINK_INBOX_ALL=$(M17L_EXTRAS) $(M17L_MSG_LONG_FLAGS) -I$(ROOT)/m17link_apps -Isim -o $@ $(M17L_MAIN) $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
+ M17L_SIM_DEPS := uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(M17H_SRC) $(CORE)/ui/m17h_font_data.inc \
+ 		$(wildcard $(ROOT)/m17link_apps/*.h) sim/m17l_apps_sim.c
+ # the recommended layout (C), and A and B for the review gallery (docs/development/ui-previews/session3)

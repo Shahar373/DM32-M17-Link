@@ -208,3 +208,46 @@ diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
  msgctxt "M17L_BODY_APRS"
  msgid "The host link serves APRS KISS. M17 KISS is off until you pick it below."
  msgstr ""
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -63,6 +63,7 @@
+ //   m17apps:...         the on-radio M17 applications (CONFIG_M17LINK_APPS): see sim/m17l_apps_sim.c
+ //   m17lq:full|partial|none  link quality fixtures (CONFIG_M17LINK_LINKQ, the simulator's only)
+ //   m17host:xfer|xferdone  a host transfer with frames waiting, or over (CONFIG_M17LINK_NOTICES)
++//   m17host:txidle|txbusy|txstop|inhibit  host TX state values (overlay 0300); without them "unavailable"
+ //   m17host:host|ask|armed|stream|ppp|cps|off|rxonly|aprs  the M17 host link (CONFIG_M17LINK_KISS): a host speaks M17 KISS, it asks
+ //                       to transmit, host TX is armed, no host; rxonly: an RX-only build; aprs: APRS KISS built too
+ //   timeout             the TX timeout cuts the transmission off while PTT is still held (shows the timeout deny)
+@@ -4754,6 +4755,17 @@
+ 			ml_sim.xfer_queued = 0;
+ 		} else if (strcmp(arg, "hostkeys") == 0) {
+ 			ml_sim.host_keys = true;	// the following keys count as injected by a host
++		} else if (strcmp(arg, "txidle") == 0 || strcmp(arg, "txbusy") == 0 || strcmp(arg, "txstop") == 0 ||
++			   strcmp(arg, "inhibit") == 0) {
++			// Host TX state (overlay 0300) as the radio reports it; without these the screen says "unavailable"
++			m->tx_valid = UI_M17L_TXV_INHIBIT | UI_M17L_TXV_ON_AIR | UI_M17L_TXV_QUEUE | UI_M17L_TXV_CANCEL |
++				      UI_M17L_TXV_RESULT;
++			m->tx_inhibit = strcmp(arg, "inhibit") == 0;
++			m->on_air = strcmp(arg, "txbusy") == 0 || strcmp(arg, "txstop") == 0;
++			m->queued = m->on_air ? 3 : 0;
++			m->capacity = 8;
++			m->cancel_pending = strcmp(arg, "txstop") == 0;
++			m->last_result = m->tx_inhibit ? UI_M17L_RES_REFUSED : UI_M17L_RES_SENT;
+ 		} else if (strcmp(arg, "off") == 0) {
+ 			m->session = m->pending = m->armed = false;
+ 		} else {
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1301,6 +1301,10 @@
+ 	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "ok 6 0 ok down ok expect:m17l_remote=1 ok expect:m17l_remote=0" > /dev/null
+ 	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:hostkeys ok 6 0 ok down ok expect:m17l_remote=0" > /dev/null
+ 	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:hostkeys m17host:ask down ok expect:m17l_armed=0 expect:m17l_allows=0" > /dev/null
++	./uiSim --geom 240x320 --out out/m17link.png --script "m17host:host ok 6 0 expect:screen=m17link expect:shows=unavailable" > /dev/null
++	./uiSim --geom 240x320 --out out/m17link.png --script "m17host:host m17host:txbusy ok 6 0 expect:screen=m17link expect:shows=3/8 expect:hides=unavailable" > /dev/null
++	./uiSim --geom 240x320 --out out/m17link.png --script "m17host:host m17host:txstop ok 6 0 expect:screen=m17link expect:shows=Stopping" > /dev/null
++	./uiSim --geom 240x320 --out out/m17link.png --script "m17host:host m17host:inhibit ok 6 0 expect:screen=m17link expect:shows=refuses expect:shows=idle" > /dev/null
+ 	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "ok 6 0 expect:m17l_codec=3200 down ok expect:m17l_codec=1600 ok expect:m17l_codec=3200" > /dev/null
+ 	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:host ok 6 0 expect:screen=m17link expect:shows=KISS expect:hides=Streams" > /dev/null
+ 	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:stream ok 6 0 expect:shows=Streams expect:shows=250" > /dev/null

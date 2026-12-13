@@ -32,6 +32,9 @@ HOST = os.path.join(RF, "tests", "host")
 OUT_DIR = os.path.join(ROOT, "docs", "development", "ui-previews", "session3")
 OUT = os.path.join(OUT_DIR, "review")
 BIN = os.path.join(HOST, "out", "s3review")
+# The page's title and heading; tools/radio_ui/phase9_review.py reuses this module with its own
+HTML_TITLE = "DM32-M17-Link radio UI review, Session 3 cycle 2"
+HTML_H1 = "סקירה חזותית של ממשק המכשיר — Session 3, מחזור 2"
 
 # Builds: name -> (make target, make variables). "c" is the default sim build of the overlays (home C, menus,
 # Hebrew text, keypad editor, Messages additions); the others change one thing
@@ -259,8 +262,8 @@ def page(manifest):
            "p.note{max-width:900px;color:#aaa}.rtl{direction:rtl;text-align:right}"
            "table{border-collapse:collapse}td,th{border:1px solid #444;padding:2px 6px;font-size:12px}")
     out = ["<!DOCTYPE html>", "<!-- SPDX-License-Identifier: MIT -->", '<html lang="he"><head><meta charset="utf-8">',
-           "<title>DM32-M17-Link radio UI review, Session 3 cycle 2</title>", f"<style>{css}</style></head><body>",
-           '<h1 class="rtl">סקירה חזותית של ממשק המכשיר — Session 3, מחזור 2</h1>',
+           f"<title>{html.escape(HTML_TITLE)}</title>", f"<style>{css}</style></head><body>",
+           f'<h1 class="rtl">{html.escape(HTML_H1)}</h1>',
            '<p class="note rtl">כל תמונה צוירה בקוד הממשק של המכשיר עצמו בסימולטור (uiSim, ‏240x320, מפת המקשים של '
            "DM32). אף תמונה לא צוירה ביד. הנתונים מדומים: תחנות, הודעות, ונתוני איכות קישור שקיימים רק בסימולטור. "
            "לכל תמונה: תצורת הבנייה ורצף המקשים (פתחו \"build\").</p>",

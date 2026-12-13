@@ -122,6 +122,9 @@ def test_quick_replies_tab_reads_and_writes_the_simulated_radio(app):
         assert v.write_radio(), v.status.text()
         assert "read them back unchanged" in v.status.text() and "until it is turned off" in v.status.text()
         assert v._sim.quick == [(4, "התקבל".encode()), (9, "בדרך".encode())]
+        if os.environ.get("M17LINK_SCREENSHOTS"):
+            v.resize(860, 460)
+            v.grab().save(str(ROOT / "docs/ui-ux/studio/quick_replies_radio_sync.png"))
         v.set_texts(["x"])
         assert v.read_radio() and v.texts() == ["התקבל", "בדרך"] and v.ids() == [4, 9]
         v.set_texts(["אצור קשר בהמשך"])                                    # 26 bytes: refused before sending
