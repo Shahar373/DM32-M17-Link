@@ -77,6 +77,10 @@ class RadioConfig:
     # SIMULATION FIXTURE for the proposed firmware telemetry (docs/coordination/HOST_FIRMWARE_API_PROPOSAL.md):
     # False = today's firmware (27-byte GET_STATUS, plain GET_INFO); True = the proposed appended fields
     ext_status: bool = False
+    status_ext_version: int = 2    # with ext_status: 2 = the firmware's 17-byte extension (Session 2, fef59f1);
+                                   # 1 = the 12-byte layout Session 1 first proposed
+    report_channel: bool = False   # valid bit 0x20: the firmware reports no channel activity (flags reserved)
+    watchdog_poll_s: float = 0.020 # m17_tnc_poll runs every 20 ms: the 80 ms watchdog fires after 80-100 ms
     control_ext: bool = True       # False = a plain KISS TNC without the M17Link control extension (no answers)
 
 
@@ -90,7 +94,9 @@ class RadioCounters:
     protocol_violations: int = 0
     zero_fill: int = 0             # empty ring at a modem slot (firmware hs_underruns; NOT reported over KISS)
     tx_completed: int = 0          # bursts whose last frame went on air (proposed telemetry)
-    last_refusal: int = 0          # reason code of the last refusal (proposed telemetry, kiss.REFUSAL_REASONS)
+    last_refusal: int = 0          # reason code of the last refusal (kiss.REFUSAL_REASONS)
+    last_result: int = 0           # kiss.TX_RESULTS: what became of the latest host TX (status extension v2)
+    result_seq: int = 0            # u8, wraps: bumps with every result or refusal
     max_duration_stops: int = 0
     aborts: int = 0
     frames_aired: int = 0
@@ -112,6 +118,7 @@ class _Burst:
     started: float = 0.0
     cancelled: bool = False
     ends_at: float = 0.0           # set when the last frame went out: on air until the end of its slot
+    zero_fill0: int = 0            # the radio's zero_fill when the stream began (SENT vs SENT with zero fill)
 
 
 class Medium:
@@ -220,12 +227,13 @@ class VirtualRadio:
         self.rx_last = 0.0
         self.rx_bad_frames = 0
         self.ring_min, self.ring_max = 1 << 30, 0     # true ring depth seen by the modem (simulation insight)
+        self._next_poll = 0.0
 
     # ---- operator / fault controls (each stands for something done on the radio or to the cable) ------------------
     def operator_confirm(self) -> bool:
         """The operator answers Yes to the radio's Host TX question."""
         with self.medium.lock:
-            if self.arm_pending and self.cfg.tx_capable and not self.inhibit:
+            if self.arm_pending and self.cfg.tx_capable:
                 self.armed, self.arm_pending = True, False
                 return True
             return False
@@ -338,12 +346,17 @@ class VirtualRadio:
             b = self.burst
             st = bytes([int(self.armed), int(self.arm_pending),
                         int(b is not None and not b.eos_queued and not b.ends_at)])
+            # (byte 2 as the firmware: the TNC leaves STREAM when it takes the EOS frame)
             nums = [c.tx_bursts, c.tx_refused, c.underruns, c.dropped_host_frames, c.dropped_rx_frames,
                     c.protocol_violations]
             body = st + b"".join(n.to_bytes(4, "big") for n in nums)
             if self.cfg.ext_status:
-                body += K.pack_status_ext(b is not None, self.inhibit, self.medium.busy(exclude=self), self.rx_open,
-                                          c.zero_fill, c.tx_completed, self.cfg.can, c.last_refusal)
+                body += K.pack_status_ext(
+                    b is not None, self.inhibit or not self.cfg.tx_capable, self.medium.busy(exclude=self),
+                    self.rx_open, c.zero_fill, c.tx_completed, self.cfg.can, c.last_refusal,
+                    version=self.cfg.status_ext_version, last_result=c.last_result, result_seq=c.result_seq,
+                    queued=len(b.ring) if b is not None else 0, capacity=self.cfg.ring_frames,
+                    valid=0x1F | (0x20 if self.cfg.report_channel else 0))
             return self._reply(req, body)
         if op == K.OP_TX_DISARM:
             self.armed = self.arm_pending = False
@@ -363,14 +376,28 @@ class VirtualRadio:
             return self._reply(req) if len(req.args) == 2 else self._reply(req, error=K.ERR_BAD_LENGTH)
         return self._reply(req, error=K.ERR_UNKNOWN_OPCODE)
 
+    def _result(self, code: int, refusal: int = 0) -> None:
+        """m17_tnc.c set_result(): the latest TX's outcome, and a new result_seq (u8, wraps)."""
+        self.c.last_result = code
+        if refusal:
+            self.c.last_refusal = refusal
+        self.c.result_seq = (self.c.result_seq + 1) & 0xFF
+
+    def _refuse(self, why: int) -> None:
+        self.c.tx_refused += 1
+        self._result(6, why)
+
     def _tx_allowed(self, lsf: bytes) -> bool:
+        """In the firmware's order: TNC checks (profile, armed, callsign), TX inhibit (arming is still accepted), source
+        callsign, encryption, then the radio's own checks (CAN of the channel, busy channel)."""
         src = int.from_bytes(lsf[6:12], "big")
-        why = (8 if not self.cfg.tx_capable else 1 if not self.armed else 2 if self.inhibit else
-               5 if self.refuse_tx else 4 if src != self.own_addr else 6 if lsf[13] & 0x18 else
+        can = (int.from_bytes(lsf[12:14], "big") >> 7) & 0xF
+        why = (8 if not self.cfg.tx_capable else 1 if not self.armed else 5 if self.refuse_tx else
+               2 if self.inhibit else 4 if src != self.own_addr else 6 if lsf[13] & 0x18 else
+               10 if can != self.cfg.can else
                3 if self.refuse_when_busy and self.medium.busy(exclude=self) else 0)
         if why:
-            self.c.tx_refused += 1
-            self.c.last_refusal = why
+            self._refuse(why)
         return not why
 
     def _air_lsf(self, host_lsf: bytes) -> bytes:
@@ -386,8 +413,7 @@ class VirtualRadio:
             # m17_tnc.c returns to IDLE when it takes the EOS frame, but the modem is still airing the ring:
             # a new stream LSF is refused (radio_m17_stream_tx_prepare: hs_on_air), other frames are violations
             if len(p) == K.LSF_LEN:
-                self.c.tx_refused += 1
-                self.c.last_refusal = 7
+                self._refuse(7)
             else:
                 self.c.protocol_violations += 1
             return
@@ -397,7 +423,7 @@ class VirtualRadio:
                 return
             if not self._tx_allowed(p):
                 return
-            self.burst = _Burst(self._air_lsf(p), last_host=now, started=now)
+            self.burst = _Burst(self._air_lsf(p), last_host=now, started=now, zero_fill0=self.c.zero_fill)
             self.c.tx_bursts += 1
             return
         try:
@@ -411,10 +437,12 @@ class VirtualRadio:
         b.last_host = now
         if (b.fn + len(b.ring) + 2) * self.medium.frame_s > self.cfg.max_tx_seconds:
             self.c.max_duration_stops += 1
-            self._stop_burst(cancel=True)
+            self._stop_burst(cancel=True, result=5, refusal=9)
             return
         if b.eos_queued or len(b.ring) >= self.cfg.ring_frames:
             self.c.dropped_host_frames += 1
+            self.c.last_refusal = 11                       # queue full: result_seq moves, last_result does not
+            self.c.result_seq = (self.c.result_seq + 1) & 0xFF
             return
         b.ring.append(f.payload)
         self.ring_max = max(self.ring_max, len(b.ring))
@@ -433,12 +461,16 @@ class VirtualRadio:
             return
         self.c.tx_bursts += 1
         self.c.packets_aired += 1
+        self._result(8)                                     # packet handed to the TX pipeline
         self.medium._air(self, "packet", now, lsf=self._air_lsf(p[:K.LSF_LEN]), body=p[K.LSF_LEN:-2])
 
-    def _stop_burst(self, cancel: bool) -> None:
+    def _stop_burst(self, cancel: bool, result: int = 3, refusal: int = 0) -> None:
         b = self.burst
         if b is None:
             return
+        if cancel:
+            # during the stream: its result; after the EOS frame (draining) the radio ended it early: 7
+            self._result(result, refusal) if not (b.ends_at or b.eos_queued) else self._result(7)
         if b.on_air and cancel:
             # the engine sends one more (zero) frame marked EOS, then stops
             self.medium._air(self, "frame", self.medium.clock(), fn=b.fn, eos=True, payload=bytes(16), lsf=b.lsf)
@@ -455,11 +487,17 @@ class VirtualRadio:
         if b is not None and b.ends_at:
             if now >= b.ends_at and not self.stuck_tx:
                 self.burst = None
+                self.c.tx_completed += 1                    # the drain is over: m17_tnc_poll reports the end
+                self._result(2 if self.c.zero_fill != b.zero_fill0 else 1)
             b = None
+        poll = self.cfg.watchdog_poll_s
+        polled = not poll or now >= self._next_poll
+        if polled and poll:
+            self._next_poll = now - (now % poll) + poll
         if b is not None:
-            if not b.eos_queued and now - b.last_host > UNDERRUN_S:
+            if polled and not b.eos_queued and now - b.last_host > UNDERRUN_S:
                 self.c.underruns += 1
-                self._stop_burst(cancel=True)
+                self._stop_burst(cancel=True, result=4)
             elif b.on_air:
                 fs = self.medium.frame_s
                 while self.burst is b and not b.ends_at and now >= b.next_slot:
@@ -477,10 +515,9 @@ class VirtualRadio:
                     b.next_slot += fs
                     if last:
                         b.ends_at = b.next_slot
-                        self.c.tx_completed += 1
                     elif (b.fn + 1) * fs > self.cfg.max_tx_seconds:
                         self.c.max_duration_stops += 1
-                        self._stop_burst(cancel=True)
+                        self._stop_burst(cancel=True, result=5, refusal=9)
         # frames arriving from the air
         if self.air_pending:
             self.air_pending.sort(key=lambda x: (x[0], x[1]))

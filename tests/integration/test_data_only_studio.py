@@ -242,3 +242,14 @@ def test_shared_mode_conversations_and_data_only_on_one_radio(app, view, monkeyp
         pump(app, lambda: v.session.snapshot()["connection"] == "disconnected", 3)
         shared_link.mode().set(False)
         assert HUB.users("COM77") == []
+
+
+def test_status_fields_name_their_source():
+    """S1-7 (Session 2): a field the radio does not report is never shown as a value."""
+    from m17link_studio.data_only_view import inhibit_text, result_text
+    assert "KISS control v1" in inhibit_text({"status_ext": None, "tx_inhibit": None})
+    assert "valid bit clear" in inhibit_text({"status_ext": 2, "tx_inhibit": None})
+    assert inhibit_text({"status_ext": 2, "tx_inhibit": False}) == "off (radio reports)"
+    assert inhibit_text({"status_ext": 2, "tx_inhibit": True}).startswith("ON")
+    assert "needs status extension v2" in result_text({"status_ext": 1})
+    assert result_text({"status_ext": 2, "last_result": "sent", "result_seq": 3}) == "sent (radio reports, seq 3)"

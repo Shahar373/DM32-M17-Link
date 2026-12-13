@@ -76,9 +76,26 @@ def test_corrupted_payload_fails_the_end_to_end_crc():
     assert h.rx.stats.rx_rejected >= 1
 
 
-def test_duplicated_frames_break_the_sequence_and_are_rejected():
+def test_exact_duplicate_frames_are_dropped_and_the_datagram_kept():
+    # Fault campaign finding: one repeated frame used to throw the whole datagram away. An exact copy (same frame
+    # number, same bytes) carries nothing new; the datagram's CRC still covers every byte that is kept.
     h = ProtocolHarness(channel=ChannelModel(duplicate=1.0))
-    assert h.send(payload(64)) is None
+    assert h.send(payload(64)) == payload(64)
+    assert h.rx.stats.rx_duplicates >= 1 and h.rx.stats.rx_rejected == 0
+
+
+def test_a_repeated_frame_number_with_other_content_is_still_rejected():
+    from m17link import kiss as K
+    from m17link.bearer import make_lsf, stream_frame_payloads
+    h = ProtocolHarness()
+    lsf = make_lsf("N0BBB", "N0AAA", stream=True)
+    raw = K.stream_frames(lsf, stream_frame_payloads(payload(64)))
+    other = bytearray(payload(64))
+    other[20] ^= 0xFF                               # inside frame 1
+    fake = K.stream_frames(lsf, stream_frame_payloads(bytes(other)))
+    assert fake[1] != raw[1]
+    assert h.send(b"", frames=[raw[0], raw[1], fake[1]] + raw[2:]) is None
+    assert h.rx.stats.rx_rejected >= 1
 
 
 def test_wrong_callsign_wrong_can_and_wrong_stream_type_are_ignored():

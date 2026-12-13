@@ -7,6 +7,8 @@ import random
 import sys
 import time
 
+import pytest
+
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "host/sdk/python"))
 from m17link import apl as A, pacing as P, peer_sim as S  # noqa: E402
 from m17link.client import KissClient  # noqa: E402
@@ -99,14 +101,15 @@ def test_cr005_back_to_back_datagrams_wait_for_the_radio():
             x.close()
 
 
-def test_cr005_extended_telemetry_confirms_the_end():
-    medium, ra, rb = S.pair("N0AAA", "N0BBB", ext_status=True)
+@pytest.mark.parametrize("version,label", [(1, "extended"), (2, "firmware v2 (result_seq)")])
+def test_cr005_extended_telemetry_confirms_the_end(version, label):
+    medium, ra, rb = S.pair("N0AAA", "N0BBB", ext_status=True, status_ext_version=version)
     ca, la = station(ra, "N0AAA", 600)
     cb, lb = station(rb, "N0BBB", 600)
     try:
         t = la.submit("N0BBB", bytes(300))
         assert t.wait(10) and t.state == TransferState.SENT, t.error
-        assert t.completion == "confirmed" and t.info["telemetry"] == "extended"
+        assert t.completion == "confirmed" and t.info["telemetry"] == label
         assert t.info["radio_delta"]["zero_fill"] == 0
         assert lb.receive(1.0).payload == bytes(300)
     finally:

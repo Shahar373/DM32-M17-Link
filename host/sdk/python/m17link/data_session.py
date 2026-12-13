@@ -99,6 +99,9 @@ class SimOptions:
     jitter_s: float = 0.0
     serial_latency_s: float = 0.0
     seed: int = 1
+    # which firmware the simulated radio answers like: 0 = the base firmware (27-byte GET_STATUS), 2 = Session 2's
+    # TNC with status extension v2 (result_seq, valid, channel CAN in GET_INFO), 1 = Session 1's first proposal
+    status_ext: int = 0
 
 
 @dataclass
@@ -288,7 +291,11 @@ class DataOnlySession:
                 "max_tx_seconds": info.max_tx_seconds if info else 0,
                 "armed": self.radio.get("armed"), "arm_pending": self.radio.get("arm_pending"),
                 "stream_active": self.radio.get("stream_active"),
-                "tx_inhibit": None,     # not reported by the KISS control extension v1 (see CR-004)
+                # None = not reported (firmware without the status extension, or a v2 radio whose `valid` byte
+                # lacks the bit); the view labels each with its source (S1-7)
+                "tx_inhibit": self.radio.get("tx_inhibit"), "status_ext": self.radio.get("status_ext"),
+                "last_result": self.radio.get("last_result"), "result_seq": self.radio.get("result_seq"),
+                "channel_can": self.radio.get("channel_can"),
                 "radio": dict(self.radio), "last_error": self.last_error,
                 "connected_for_s": round(self.clock() - self.connected_at, 1) if self.conn == LinkConn.CONNECTED
                 else 0.0,
@@ -403,6 +410,10 @@ class DataOnlySession:
                 raise SessionError(f"the radio did not answer the M17Link control extension ({e}). Is it in KISS "
                                    "host mode, and is this the right port?") from None
             link = DataOnly(client, own, can).open()
+            if link.can != can:
+                can = self.can = link.can
+            if link.can_note:
+                self._emit("log", {"message": f"{link.can_note} (the radio's CAN is authoritative)."})
             link.on_receive(lambda d: self._rx.append(d))
         except Exception as e:  # noqa: BLE001  shown to the user
             self.registry.release(target, self.owner)
@@ -670,7 +681,8 @@ class DataOnlySession:
         from .data_only import DataOnly
         ch = S.ChannelModel(loss=o.loss, burst_start=o.burst_start, burst_len=o.burst_len, corrupt=o.corrupt,
                             duplicate=o.duplicate, jitter_s=o.jitter_s, seed=o.seed)
-        medium, local, peer = S.pair(own, o.peer.upper(), ch, can=can, serial_latency_s=o.serial_latency_s)
+        ext = {"ext_status": True, "status_ext_version": o.status_ext} if o.status_ext else {}
+        medium, local, peer = S.pair(own, o.peer.upper(), ch, can=can, serial_latency_s=o.serial_latency_s, **ext)
         pc = KissClient(S.PeerTransport(peer)).start()
         pl = DataOnly(pc, o.peer.upper(), can).open()
         self.sim = (medium, local, peer, pc, pl)

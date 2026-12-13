@@ -327,6 +327,8 @@ class FileTransferSession:
             if not info.capabilities & (K.CAP_TX_STREAM if bearer == "stream" else K.CAP_TX_PACKET):
                 self._emit("log", {"message": f"this radio/profile cannot transmit {bearer}s: receive only"})
             link = self._make_link(client, own, can, bearer)
+            if getattr(link, "can_note", ""):
+                self._emit("log", {"message": f"{link.can_note} (the radio's CAN is authoritative)."})
             ep = A.Endpoint(link, own, ack_timeout=ack_timeout, max_retries=4, ack_mode=ack_mode,
                             fragment_mtu=self.fragment_mtu)
             ep.on_message(self._on_message)

@@ -50,8 +50,21 @@ def test_connection_snapshot_reports_simulation(session):
     snap = session.snapshot()
     assert snap["simulated"] and snap["label"] == "SIMULATION"
     assert "SIMULATION" in snap["capabilities"] and "TX stream" in snap["capabilities"]
-    assert snap["tx_inhibit"] is None and snap["mtu"] == 3836
+    # the default simulated radio answers like the base firmware: no status extension, so inhibit is not reported
+    assert snap["mtu"] == 3836 and snap["status_ext"] is None and snap["tx_inhibit"] is None
     assert snap["armed"] is False
+
+
+def test_a_v2_simulated_radio_reports_inhibit_result_and_its_channel_can():
+    s = DataOnlySession(on_event=lambda k, d: None, registry=PortRegistry(), auth_timeout_s=3.0)
+    s.connect("simulation", "N0AAA", 5, SimOptions(seed=5, status_ext=2))
+    try:
+        assert wait(lambda: s.snapshot()["status_ext"] == 2, 5)
+        snap = s.snapshot()
+        assert snap["tx_inhibit"] is False and snap["last_result"] == "none" and snap["result_seq"] == 0
+        assert snap["channel_can"] == 5 and snap["can"] == 5
+    finally:
+        assert s.shutdown(5)
 
 
 def test_hebrew_text_reaches_the_peer_and_stops_at_submitted(session):

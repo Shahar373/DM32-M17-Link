@@ -37,6 +37,21 @@ def _default_settings() -> str:
     return os.path.join(os.path.expanduser("~"), ".m17link", "data_only.json")
 
 
+def inhibit_text(s: dict) -> str:
+    """S1-7: every value says where it comes from; "unknown" is never shown as "off"."""
+    if s.get("status_ext") is None:
+        return "not reported by this firmware (KISS control v1)"
+    if s.get("tx_inhibit") is None:
+        return "not reported by the radio (status v2, valid bit clear)"
+    return "ON: the radio refuses every TX (radio reports)" if s["tx_inhibit"] else "off (radio reports)"
+
+
+def result_text(s: dict) -> str:
+    if s.get("status_ext") is None or s.get("status_ext", 0) < 2:
+        return "not reported by this firmware (needs status extension v2)"
+    return f"{s.get('last_result')} (radio reports, seq {s.get('result_seq')})"
+
+
 class DataOnlyView(QtWidgets.QWidget):
     event = QtCore.Signal(str, object)
 
@@ -104,11 +119,17 @@ class DataOnlyView(QtWidgets.QWidget):
         self.can = QtWidgets.QSpinBox()
         self.can.setRange(0, 15)
         self.can.setValue(int(self.settings.get("can", 0)))
-        self.can.setToolTip("Channel Access Number used to filter what you receive. The radio transmits with its own "
-                            "channel's CAN, so set this to the radio channel's CAN.")
+        self.can.setToolTip("Channel Access Number used to filter what you receive. A radio that reports its channel "
+                            "CAN (firmware with the GET_INFO extension) overrides this, and the log says so; with "
+                            "older firmware set it to the radio channel's CAN.")
+        self.sim_fw = QtWidgets.QComboBox()
+        self.sim_fw.addItem("simulate: base firmware (status v1)", 0)
+        self.sim_fw.addItem("simulate: TNC status v2 (Session 2)", 2)
+        self.sim_fw.setToolTip("Only for the 'simulation' link: which firmware the virtual radios answer like")
         r2.addWidget(self.own)
         r2.addWidget(QtWidgets.QLabel("CAN"))
         r2.addWidget(self.can)
+        r2.addWidget(self.sim_fw)
         f.addRow("Own callsign:", r2)
         r3 = QtWidgets.QHBoxLayout()
         self.connect_btn = QtWidgets.QPushButton("Connect")
@@ -123,8 +144,8 @@ class DataOnlyView(QtWidgets.QWidget):
         self.share_cb = shared_link.checkbox()
         f.addRow(self.share_cb)
         self.lab = {}
-        for k in ("Status", "Firmware", "Capabilities", "TX armed", "TX inhibit", "Link health", "Connected for",
-                  "Last error"):
+        for k in ("Status", "Firmware", "Capabilities", "TX armed", "TX inhibit", "Last TX result", "Link health",
+                  "Connected for", "Last error"):
             lab = QtWidgets.QLabel("-")
             lab.setWordWrap(True)
             lab.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
@@ -370,7 +391,8 @@ class DataOnlyView(QtWidgets.QWidget):
             self.session.disconnect()
             return
         sim = SimOptions(loss=self.sim_loss.value() / 100, corrupt=self.sim_corrupt.value() / 100,
-                         duplicate=self.sim_dup.value() / 100, seed=self.sim_seed.value())
+                         duplicate=self.sim_dup.value() / 100, seed=self.sim_seed.value(),
+                         status_ext=self.sim_fw.currentData() or 0)
         try:
             self.session.hub = shared_link.hub_for(self.port.currentText())
             self.session.connect(self.port.currentText(), self.own.text(), self.can.value(), sim)
@@ -624,7 +646,7 @@ class DataOnlyView(QtWidgets.QWidget):
         conn = s["connection"]
         connected = conn == "connected"
         self.connect_btn.setText("Disconnect" if conn in ("connected", "connecting") else "Connect")
-        for w in (self.port, self.own, self.can, self.refresh_btn):
+        for w in (self.port, self.own, self.can, self.sim_fw, self.refresh_btn):
             w.setEnabled(conn not in ("connected", "connecting"))
         self.arm_btn.setEnabled(connected)
         self.simbox.setVisible(s["simulated"] and connected)
@@ -635,7 +657,8 @@ class DataOnlyView(QtWidgets.QWidget):
         armed = s["armed"]
         self.lab["TX armed"].setText("-" if armed is None else "ARMED on the radio" if armed else
                                      "question shown on the radio" if s["arm_pending"] else "not armed")
-        self.lab["TX inhibit"].setText("not reported by this firmware (KISS control v1)" if connected else "-")
+        self.lab["TX inhibit"].setText(inhibit_text(s) if connected else "-")
+        self.lab["Last TX result"].setText(result_text(s) if connected else "-")
         self.lab["Link health"].setText(s["link_health"])
         self.lab["Connected for"].setText(f"{s['connected_for_s']:.0f} s" if connected else "-")
         self.lab["Last error"].setText(s["last_error"] or "-")
