@@ -153,6 +153,8 @@ bool m17l_msgr_mark_read(m17l_msgr_t *m, uint32_t local);
 bool m17l_msgr_delete(m17l_msgr_t *m, uint32_t local);
 const m17l_station_t *m17l_msgr_station_at(const m17l_msgr_t *m, unsigned i);
 bool m17l_msgr_set_quick(m17l_msgr_t *m, unsigned i, const char *text);
+// Put the eight built-in quick replies back (the radio's settings screen "Restore my replies")
+void m17l_msgr_quick_defaults(m17l_msgr_t *m);
 const char *m17l_state_name(uint8_t state);
 
 /* ---- persistence: a versioned image (magic, version, length, CRC-32) of the inbox, sent list, quick messages and

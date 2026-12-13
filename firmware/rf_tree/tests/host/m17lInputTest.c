@@ -4,7 +4,8 @@
 // DM32 keypad from Hub > 8 M17 messages > Write, as key presses 150 ms apart (fast) or with a 1.1 s pause between
 // characters (slow), finished with OK and sent with Write's Send row through the messenger's own API. The test reads
 // the message back from the Sent list: it must be the intended UTF-8, byte for byte, in logical order. It also checks
-// a preview that is not sent, Back, the cursor keys, the language key, a full buffer and cancelling.
+// a preview that is not sent, Back, the cursor keys, the language key, a full buffer and cancelling; with overlay
+// 0205, editing, moving, copying and restoring quick replies, the All messages filter, notifications and link quality.
 // The simulator has no radio: "sent" here is the simulated peer's packet path (sim/m17l_apps_sim.c), nothing else.
 //   m17lInputTest [--layout 0|1] [--shots DIR]     DIR: a PNG of the editor before OK for each sentence
 #include <stdio.h>
@@ -220,6 +221,73 @@ int main(int argc, char **argv)
 		CHECK(last_sent() != NULL && strlen(last_sent()->text) == 80, "full: %zu bytes sent",
 			last_sent() != NULL ? strlen(last_sent()->text) : 0u);
 	}
+#if CONFIG_M17LINK_QUICK_EDIT
+	// Quick replies (overlay 0205): # on one of the radio's own replies (rows after the ten built-in ones) opens its
+	// actions; Edit uses the same editor with the reply's own limit (M17L_MSGR_QUICK_LEN). The messenger's list is the
+	// only store: the test reads it back
+	{
+		m17l_apps_t *a = m17l_rf_apps();
+		static char s[400];
+		const char *own = "ok 8 down ok down down down down down down down down down down";	// row 11: my first reply
+		snprintf(s, sizeof s, "%s ctx ok back back back", own);
+		keys_for("ב", true, s, sizeof s);
+		strcat(s, " wait:1100 ok");
+		run_flow("quick edit", s, "m17a-quick");
+		CHECK(a != NULL && strcmp(a->msgr.quick[0], "ב") == 0, "quick edit: \"%s\"", a ? a->msgr.quick[0] : "");
+		// A reply holds 24 bytes: the 13th Hebrew letter does not fit and is refused whole
+		snprintf(s, sizeof s, "%s ctx ok back", own);
+		for (int i = 0; i < 13; i++)
+			strcat(s, " 2 ok");		// the 13th is refused; its OK, with nothing open, saves the 12
+		run_flow("quick full", s, "m17a-quick");
+		CHECK(a != NULL && strlen(a->msgr.quick[0]) == M17L_MSGR_QUICK_LEN, "quick full: %zu bytes",
+			a ? strlen(a->msgr.quick[0]) : 0u);
+		// Move the second reply up, then restore the eight built-in replies
+		snprintf(s, sizeof s, "%s down ctx down ok", own);
+		run_flow("quick move up", s, "m17a-quick");
+		CHECK(a != NULL && strcmp(a->msgr.quick[0], "On my way") == 0, "move up: \"%s\"", a ? a->msgr.quick[0] : "");
+		snprintf(s, sizeof s, "%s ctx down down down down ok", own);
+		run_flow("quick restore", s, "m17a-quick");
+		CHECK(a != NULL && strcmp(a->msgr.quick[0], "QSL") == 0 && strcmp(a->msgr.quick[1], "On my way") == 0,
+			"restore: \"%s\", \"%s\"", a ? a->msgr.quick[0] : "", a ? a->msgr.quick[1] : "");
+		// A built-in reply copied into my replies needs a free place: delete the last, copy, restore
+		snprintf(s, sizeof s, "%s down down down down down down down ctx down down down ok up up up up up up up up up up up up up up up up up ctx ok", own);
+		run_flow("quick copy", s, "m17a-quick");
+		CHECK(a != NULL && strcmp(a->msgr.quick[M17L_MSGR_QUICK - 1u], "התקבל") == 0, "copy: \"%s\"",
+			a ? a->msgr.quick[M17L_MSGR_QUICK - 1u] : "");
+		if (a != NULL)
+			m17l_msgr_quick_defaults(&a->msgr);
+	}
+#endif
+#if CONFIG_M17LINK_INBOX_ALL
+	// All messages: M17 and DMR in one list, # filters, OK opens a DMR message in RadioFoundry's own screen. One run
+	// (the simulator keeps both inboxes between runs)
+	{
+		ui_app_status_t st;
+		char err[300];
+		run_flow("all", "m17apps:msg,4X1ABC,הגעתי msg:4251234,Net_check wait:2000 back back back ok 8 up ok", "m17a-all");
+		status(&st);
+		unsigned all = st.count;
+		CHECK(sim_run("ctx", err, sizeof err), "all, M17: %s", err);
+		status(&st);
+		unsigned m17 = st.count;
+		CHECK(sim_run("ctx", err, sizeof err), "all, DMR: %s", err);
+		status(&st);
+		CHECK(st.count >= 1 && m17 >= 1 && all == m17 + st.count, "all %u = M17 %u + DMR %u", all, m17, st.count);
+		CHECK(sim_run("ok", err, sizeof err), "all, open DMR: %s", err);
+		status(&st);
+		CHECK(strcmp(st.screen, "message") == 0, "all, open DMR: on %s", st.screen);
+	}
+#endif
+#if CONFIG_M17LINK_NOTICES
+	// Notifications: a computer link and two messages from the same station; a host transfer is listed only
+	run_flow("notices", "m17host:host m17apps:msg,4X1ABC,א m17apps:msg,4X1ABC,ב m17host:xfer ok 8 up up up ok",
+		"m17a-notices");
+#endif
+#if CONFIG_M17LINK_LINKQ
+	// Link quality with nothing reported: the screens open and say so (no fixture: as the radio until Session 2's
+	// metrics exist)
+	run_flow("link quality", "m17apps:report,4X1ABC ok 8 up up ok ok", "m17a-linkq-station");
+#endif
 	printf("%u checks, %u failed\n", checks, fails);
 	return fails != 0;
 }

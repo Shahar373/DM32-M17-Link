@@ -5,6 +5,9 @@
 //   1  A, minimal: the channel, its frequency and one mode line, large and centered
 //   2  B, technical: every value the radio has, as label and value rows
 //   3  C, balanced (recommended): the channel large, frequency and mode chips, then last heard and messages
+//   4  D, communication first (Session 3 cycle 2): a large frequency, the channel and its state as chips, then a
+//      messages panel (unread, the last message with its sender and age, the last station heard) and the signal and
+//      link quality, the latter "not reported" until Session 2's metrics exist
 // Only the idle screen changes. Receiving, transmitting, a refusal, the monitor, scan, hotspot, dual watch and the
 // large-text home keep RadioFoundry's own screens (m17l_home_draw returns false), and the status strip with its
 // TX / RX pill, signal and battery is RadioFoundry's in every design. Values the radio does not have are not shown,
@@ -29,6 +32,7 @@ uint8_t ui_m17a_unread(void);	// core/m17link/m17link_ui.c
 typedef struct {
 	const char *mode;		// FM, AM, DMR, M17
 	char codec[24];			// M17: the radio's own voice, "Voice 3200" or "Voice + Data 1600"; else ""
+	bool vd1600;			// that voice is 1600 voice+data
 	bool host;			// a computer speaks M17 KISS (last 30 s)
 	bool host_armed;		// it may transmit now
 	bool remote_tx;			// the operator's Remote TX permission
@@ -37,6 +41,10 @@ typedef struct {
 	int inbox;
 	char heard[12];			// the last station heard (M17 applications), "" none
 	uint32_t heard_age_ms;
+#if CONFIG_M17LINK_HOME == 4
+	const m17l_msg_t *last;		// the newest inbox message, NULL none
+	uint32_t last_age_ms;
+#endif
 } home_info_t;
 
 static void gather(const radio_view_t *v, home_info_t *h)
@@ -55,6 +63,7 @@ static void gather(const radio_view_t *v, home_info_t *h)
 		h->remote_tx = l.remote_tx;
 #endif
 #if CONFIG_M17LINK_C2_1600
+		h->vd1600 = l.c1600_built && l.c1600_tx;
 		if (v->ch.mode == RADIO_MODE_M17)
 			str_copy(h->codec, sizeof h->codec, l.c1600_built && l.c1600_tx ?
 				TR(M17H_HOME_VD1600, "Voice + Data 1600") : TR(M17H_HOME_V3200, "Voice 3200"));
@@ -76,6 +85,11 @@ static void gather(const radio_view_t *v, home_info_t *h)
 			m17l_addr_text(best->addr, h->heard);
 			h->heard_age_ms = a->ops.now_ms(a->ops.ctx) - best->at_ms;
 		}
+#if CONFIG_M17LINK_HOME == 4
+		h->last = m17l_msgr_inbox_at(&a->msgr, 0);
+		if (h->last != NULL)
+			h->last_age_ms = a->ops.now_ms(a->ops.ctx) - h->last->at_ms;
+#endif
 	}
 #endif
 }
@@ -91,6 +105,7 @@ static void center(const font_t *f, int y, const char *s, color_t c)
 
 #endif
 
+#if CONFIG_M17LINK_HOME != 4
 static void freq_text(const radio_view_t *v, char *buf, size_t cap)
 {
 	sbuf_t b;
@@ -98,6 +113,7 @@ static void freq_text(const radio_view_t *v, char *buf, size_t cap)
 	sb_freq(&b, v->ch.rx_hz);
 	sb_str(&b, " MHz");
 }
+#endif
 
 // The TX state in a word when transmitting is not normal, else NULL: what the operator must know before PTT
 static const char *tx_word(const home_info_t *h)
@@ -326,6 +342,132 @@ static void draw_c(const radio_view_t *v, const ui_state_t *s, const home_info_t
 
 #endif
 
+// ---------------------------------------------------------------- D: communication first
+#if CONFIG_M17LINK_HOME == 4
+#if CONFIG_M17LINK_HEBREW
+#include "m17h_text.h"
+#endif
+
+static int chip_d(int x, int y, const char *s, color_t fg, color_t bg)
+{
+	const font_t *f = ui_layout.small;
+	if (x + gfx_text_width(f, s) + 8 > gfx_width())
+		return x;		// no room: left out rather than cut
+	return x + gfx_pill(f, x, y, f->h + 4, s, fg, bg) + 4;
+}
+
+static void draw_d(const radio_view_t *v, const ui_state_t *s, const home_info_t *h)
+{
+	const ui_layout_t *L = &ui_layout;
+	int w = gfx_width(), y = L->strip_h + 2;
+	char buf[48], fit[48];
+	sbuf_t b;
+	// zone and position, small and dim: where the channel knob is
+	sb_init(&b, buf, sizeof buf);
+	sb_str(&b, v->vfo ? "VFO" : v->zone_name);
+	gfx_text_fit(L->tiny, buf, w - 6 * L->tiny->w, fit, sizeof fit);
+	gfx_text(L->tiny, 0, y, fit, ui_col.dim);
+	if (!v->vfo) {
+		sb_init(&b, buf, sizeof buf);
+		sb_u32(&b, v->zone_pos + 1u, 1);
+		sb_chr(&b, '/');
+		sb_u32(&b, v->zone_size, 1);
+		gfx_text(L->tiny, w - gfx_text_width(L->tiny, buf), y, buf, ui_col.dim);
+	}
+	y += L->tiny->h + 2;
+	// the frequency, the largest thing on the screen, then the channel's name
+	sb_init(&b, buf, sizeof buf);
+	sb_freq(&b, v->ch.rx_hz);
+	int fw = gfx_text_width(L->large, buf);
+	gfx_text(L->large, 0, y, buf, ui_col.fg);
+	gfx_text(L->tiny, fw + 4, y + L->large->h - L->tiny->h - 2, "MHz", ui_col.dim);
+	y += L->large->h + 2;
+	gfx_text_fit(L->medium, v->ch.name, w, fit, sizeof fit);
+	gfx_text(L->medium, 0, y, fit, ui_col.fg);
+	y += L->medium->h + 4;
+	// state chips: mode, M17 voice mode, the computer link, and what is not the normal local PTT
+	int x = chip_d(0, y, h->mode, ui_col.pill_fg, ui_col.idle);
+	if (h->codec[0])
+		x = chip_d(x, y, h->vd1600 ? TR(M17H_HOME_VD1600_SHORT, "V+D 1600") : TR(M17H_HOME_V3200_SHORT, "V 3200"),
+			ui_col.fg, ui_col.line);
+	if (h->host)
+		x = chip_d(x, y, TR(M17H_HOME_PC, "PC"), ui_col.fg, ui_col.line);
+	const char *tw = tx_word(h);
+	if (tw != NULL)
+		x = chip_d(x, y, tw, ui_col.pill_fg, ui_col.warn);
+	(void)x;
+	y += L->small->h + 10;
+	// the messages panel
+	gfx_hline(0, y, w, ui_col.line);
+	y += 4;
+	if (h->unread >= 0) {
+		sb_init(&b, buf, sizeof buf);
+		sb_u32(&b, (uint32_t)h->unread, 1);
+		int bw = h->unread > 0 ? gfx_pill(L->medium, 0, y, L->medium->h + 2, buf, ui_col.pill_fg, ui_col.rx) + 6 : 0;
+		sb_init(&b, buf, sizeof buf);
+		if (h->unread > 0)
+			sb_str(&b, h->unread == 1 ? TR(M17H_HOME_NEW1_D, "new message") : TR(M17H_HOME_NEWN_D, "new messages"));
+		else
+			sb_str(&b, TR(M17H_HOME_NONEW, "No new messages"));
+		gfx_text(L->small, bw, y + (L->medium->h + 2 - L->small->h) / 2, buf, h->unread > 0 ? ui_col.rx : ui_col.dim);
+		y += L->medium->h + 6;
+		if (h->last != NULL) {
+			// who and when, then the text itself (Hebrew drawn right to left by the text layer)
+			char call[12];
+			m17l_addr_text(h->last->peer, call);
+			sb_init(&b, buf, sizeof buf);
+			sb_str(&b, call);
+			sb_str(&b, ", ");
+			sb_age_long(&b, h->last_age_ms);
+			gfx_text(L->tiny, 0, y, buf, ui_col.dim);
+			y += L->tiny->h;
+#if CONFIG_M17LINK_HEBREW
+			m17h_utf8_to_display(h->last->text, fit, (size_t)(w / L->small->w) * 2u + 1u < sizeof fit ?
+				(size_t)(w / L->small->w) * 2u + 1u : sizeof fit);
+#else
+			m17l_utf8_to_display(h->last->text, fit, sizeof fit);
+#endif
+			char line[48];
+			gfx_text_fit(L->small, fit, w, line, sizeof line);
+#if CONFIG_M17LINK_HEBREW
+			if (m17h_disp_level(line))	// a Hebrew text starts at the right
+				gfx_text(L->small, w - gfx_text_width(L->small, line), y, line, ui_col.fg);
+			else
+#endif
+				gfx_text(L->small, 0, y, line, ui_col.fg);
+			y += L->small->h + 4;
+		}
+	}
+	// the last station heard
+	sb_init(&b, buf, sizeof buf);
+	sb_str(&b, TR(M17H_HOME_HEARD_D, "Heard "));
+	if (h->heard[0]) {
+		sb_str(&b, h->heard);
+		sb_str(&b, ", ");
+		sb_age_long(&b, h->heard_age_ms);
+	} else {
+		sb_chr(&b, '-');
+	}
+	gfx_text_fit(L->small, buf, w, fit, sizeof fit);
+	gfx_text(L->small, 0, y, fit, h->heard[0] ? ui_col.fg : ui_col.dim);
+	y += L->small->h + 2;
+	// signal and link quality: the radio's reading, or a plain "not reported"; never a guess or a distance
+	sb_init(&b, buf, sizeof buf);
+	sb_str(&b, TR(M17H_HOME_SIGNAL_D, "Signal "));
+	if (v->rssi_dbm != 0) {
+		sb_i32(&b, v->rssi_dbm);
+		sb_str(&b, " dBm");
+	} else {
+		sb_chr(&b, '-');
+	}
+	sb_str(&b, TR(M17H_HOME_LINKQ_D, "  Link "));
+	sb_str(&b, TR(M17H_HOME_LINK_NR, "not reported"));
+	gfx_text_fit(L->tiny, buf, w, fit, sizeof fit);
+	gfx_text(L->tiny, 0, y, fit, ui_col.dim);
+	(void)s;
+}
+#endif
+
 bool m17l_home_draw(const radio_view_t *v, const ui_state_t *s)
 {
 	if (v->state != RS_IDLE || v->monitor || v->scan != 0 || v->hotspot)
@@ -336,6 +478,8 @@ bool m17l_home_draw(const radio_view_t *v, const ui_state_t *s)
 	draw_a(v, s, &h);
 #elif CONFIG_M17LINK_HOME == 2
 	draw_b(v, s, &h);
+#elif CONFIG_M17LINK_HOME == 4
+	draw_d(v, s, &h);
 #else
 	draw_c(v, s, &h);
 #endif

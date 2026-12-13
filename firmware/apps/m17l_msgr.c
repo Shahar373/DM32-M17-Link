@@ -34,6 +34,11 @@ void m17l_msgr_init(m17l_msgr_t *m, const m17l_msgr_ops_t *ops, m17l_vd_tx_t *vt
     m->set.via = M17L_VIA_PACKET;
     m->next_local = 1;
     m->next_wire = 1;
+    m17l_msgr_quick_defaults(m);
+}
+
+void m17l_msgr_quick_defaults(m17l_msgr_t *m)
+{
     for (unsigned i = 0; i < M17L_MSGR_QUICK; i++)
         m17l_msgr_set_quick(m, i, default_quick[i]);
 }
