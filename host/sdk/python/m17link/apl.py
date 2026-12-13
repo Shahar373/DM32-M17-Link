@@ -180,7 +180,12 @@ class Endpoint:
     def __init__(self, bearer: Bearer, own: str, *, ack_timeout: float = 3.0, max_retries: int = 4,
                  max_message: int = 1 << 20, max_partials: int = 16, max_partial_bytes: int = 4 << 20,
                  partial_ttl: float = 600.0, dedup_window: int = 256, rx_only: bool = False, seed: int | None = None,
-                 tick: float = 0.01):
+                 tick: float = 0.01, tx_gap: float = 0.0):
+        """tx_gap: half-duplex guard in seconds. When > 0, nothing is submitted until tx_gap has passed since our
+        previous transmission was handed over AND since the last datagram we received. A stream bearer reports a
+        datagram sent when its last frame is written, while the radio still airs a few buffered frames, and the far
+        radio needs time to switch from receive to transmit; without the guard the next fragment or the receiver's
+        ACK collides with that tail (docs/architecture/FILE_TRANSFER.md). 0 keeps the original behaviour."""
         self.b, self.own = bearer, own.upper()
         self.ack_timeout, self.max_retries = ack_timeout, max_retries
         self.max_message, self.max_partials, self.max_partial_bytes = max_message, max_partials, max_partial_bytes
@@ -205,6 +210,10 @@ class Endpoint:
         self._ctl: collections.deque[tuple[str, bytes]] = collections.deque(maxlen=64)
         self._stop = threading.Event()
         self._tick = tick
+        self.tx_gap = tx_gap
+        self._last_xfer = None
+        self._last_tx_end = 0.0
+        self._last_rx = 0.0
         bearer.on_receive(self._on_datagram)
         self._thread = threading.Thread(target=self._run, name="m17link-apl", daemon=True)
         self._thread.start()
@@ -284,6 +293,7 @@ class Endpoint:
 
     def _submit(self, dst: str, payload: bytes, m: OutMessage | None = None):
         t = self.b.submit(dst, payload)
+        self._last_xfer, self._last_tx_end = t, 0.0
         self.stats.wire_bytes_sent += len(payload)
         self.stats.wire_packets_sent += 1
         if m is not None:
@@ -294,8 +304,24 @@ class Endpoint:
     def _busy(self) -> bool:
         return any(o._xfer is not None and not o._xfer.done for o in self._out.values())
 
+    def _guard(self, now: float) -> bool:
+        """True while the half-duplex guard (tx_gap) forbids a new transmission."""
+        if self.tx_gap <= 0:
+            return False
+        t = self._last_xfer
+        if t is not None:
+            if not t.done:
+                return True
+            if not self._last_tx_end:
+                self._last_tx_end = now
+            if now < self._last_tx_end + self.tx_gap:
+                return True
+        return now < self._last_rx + self.tx_gap
+
     def _step_sender(self) -> None:
         now = time.monotonic()
+        if self._guard(now):
+            return
         if self._ctl and not self._busy():
             dst, p = self._ctl.popleft()
             try:
@@ -390,6 +416,7 @@ class Endpoint:
     def _on_datagram(self, d) -> None:
         if d.dst not in (self.own, "@ALL", "local", "?") and not d.dst.startswith("#"):
             return
+        self._last_rx = time.monotonic()
         p = d.payload
         try:
             if len(p) < 4 or p[0] >> 4 != VERSION:

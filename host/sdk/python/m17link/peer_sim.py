@@ -360,8 +360,9 @@ class VirtualRadio:
 
     def _host_stream(self, p: bytes, now: float) -> None:
         b = self.burst
-        if b is not None and b.ends_at:
-            # the previous burst's last frame is still on air: the TNC is idle again but the modem is busy
+        if b is not None and (b.ends_at or b.eos_queued):
+            # m17_tnc.c returns to IDLE when it takes the EOS frame, but the modem is still airing the ring:
+            # a new stream LSF is refused (radio_m17_stream_tx_prepare: hs_on_air), other frames are violations
             if len(p) == K.LSF_LEN:
                 self.c.tx_refused += 1
             else:
