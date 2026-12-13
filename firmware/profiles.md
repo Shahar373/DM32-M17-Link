@@ -170,3 +170,19 @@ half of the 1600 decode's instructions, runs from RAM instead of execute-in-plac
 flash. The code and its output are the same (bit-exact); RAM use rises about 1.2 KB
 (86.68 %). It exists only to compare with `m17link-c1a` on the same radio: if the
 own decode time drops clearly, the decode waits on flash. Not a release image.
+
+### m17link-msg-long (experimental)
+
+`m17link-daily` plus `CONFIG_M17LINK_MSG_LONG` (overlay 0104): 160-byte message store, 12 quick replies of 48 bytes.
+The VD protocol stays at 80 bytes: a longer text goes as an M17 SMS only when the user chooses it, and the radio says
+that this route has no delivery receipt. 679,528 B flash, 186,456 B RAM at Phase 9; UI stack 332 B free.
+
+### m17link-integration (Phase 9 test candidate)
+
+`m17link-daily` plus every reviewed radio UI switch: home design D, English by default with Hebrew selectable
+(`CONFIG_LANG_HE`), keypad layout A at start-up (B selectable), the combined inbox as an extra view next to the
+separate M17 and DMR inboxes, notifications, link quality screens, the quick reply editor, the placeholder boot logo
+and the Band scope off at power-on. Standard message store. It exists to test those switches together on the radio;
+it does not replace `m17link-daily`. 722,256 B flash, 184,032 B RAM at Phase 9. The build refuses an image whose
+linker map contains simulator code. Overlays 0300 (host TX state on Tools > M17 host link) and 0301 (a simulator
+build switch, no image change) are in every profile's tree. Sizes and hashes: docs/integration/BUILD_MATRIX.md.

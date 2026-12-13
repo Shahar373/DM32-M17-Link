@@ -3,9 +3,11 @@
 An open M17 digital voice, data and SDR research platform for the Baofeng DM-32UV, with an independent M17 decoder
 in C, a desktop Studio, a CPS, an OnAir plugin and a Python SDK.
 
-> **Status (2026-12-12): host-verified and build-verified. Nothing has run on a physical radio yet.**
-> No firmware was flashed and no RF was transmitted. Every number in this repository comes from host tests,
-> simulation or builds, unless a line says otherwise. See [STATUS.md](STATUS.md).
+> **Status (2026-12-13, Phase 9): Alpha 0.3 integration candidate. Host-verified, simulation-verified and
+> build-verified. Nothing has run on a physical radio yet.** No firmware was flashed and no RF was transmitted. The
+> three development sessions (firmware, radio UI, Studio/SDK) are integrated on one branch
+> ([docs/integration/PHASE9_STATUS.md](docs/integration/PHASE9_STATUS.md)). Every number in this repository comes
+> from host tests, simulation or builds, unless a line says otherwise. See [STATUS.md](STATUS.md).
 
 ## תקציר מנהלים (עברית)
 
@@ -77,6 +79,8 @@ firmware builds: [docs/development/BUILD_GUIDE.md](docs/development/BUILD_GUIDE.
 ## Documents
 
 - [STATUS.md](STATUS.md): per-phase and per-component status labels
+- Phase 9 integration: [docs/integration/PHASE9_STATUS.md](docs/integration/PHASE9_STATUS.md) (build matrix, API
+  compatibility, memory, regression, known issues, hardware readiness, Windows kit)
 - [ROADMAP.md](ROADMAP.md)
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 - Architecture: [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md)

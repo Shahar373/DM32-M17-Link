@@ -1,6 +1,21 @@
 # Roadmap
 
-## Phase 8 (in progress)
+## Phase 9: full integration and stabilization, Alpha 0.3 integration candidate (done on the host, no hardware)
+
+[PHASE9_STATUS.md](docs/integration/PHASE9_STATUS.md). Sessions 1, 2 and 3 integrated on one branch; S2-B, quick
+reply ids, link quality saturation and the message size limits fixed; QR_GET/QR_SET, host TX state on the radio and
+`m17link-integration` added; complete regression; review package; Windows kit.
+
+Next, in order:
+1. **(operator)** Part A: identify the firmware on the radio (read only).
+2. **(operator)** Part B: the Codec 2 A/B diagnostic at `fef59f1`, unchanged. Decide the 1600 timing path from its
+   numbers (KNOWN_ISSUES.md K1).
+3. **(operator)** Part C: the Phase 9 candidate, receive-only first, TX inhibit on.
+4. Review decisions in [CHATGPT_HANDOFF.md](docs/integration/CHATGPT_HANDOFF.md): S2-C, quick reply persistence,
+   link quality "scaled" mark, memory candidate 1.
+5. After hardware results: promote reviewed UI switches from `m17link-integration` to daily, or drop them.
+
+## Phase 8 (merged into Phase 9)
 
 [Codec timing, DATA ONLY host mode and proposed Claude Studio work](docs/development/PHASE8.md). Hardware timing remains open. Claude's DATA ONLY Studio work, simulation and change requests: [CLAUDE_STATUS.md](docs/development/CLAUDE_STATUS.md), [PHASE8_COORDINATION.md](docs/development/PHASE8_COORDINATION.md).
 

@@ -113,12 +113,13 @@ shot("ntf_list", "notifications", "מרכז ההתראות", "c",
      f"m17host:host {MSGS} m17host:xfer {REPLY} wait:2000 long:back ok 8 up up up ok",
      "Bounded list (8), newest first, de-duplicated; the live line uses Session 2's host-stream getters.")
 shot("linkq", "link", "איכות קישור: תחנות", "c", f"m17lq:full {MSGS} ok 8 up up ok",
-     "Simulator fixture only (m17lq:full); the radio's stub reports nothing until Session 2's metrics.")
+     "Simulator fixture (m17lq:full). On the radio the values come from m17l_lq (m17l_rf_glue.c); the "
+     "fixture is never linked into an image.")
 shot("linkq_station", "link", "איכות קישור: פרטי תחנה", "c", f"m17lq:full {MSGS} ok 8 up up ok ok", "")
 shot("linkq_partial", "link", "איכות קישור: חלק מהערכים", "c", f"m17lq:partial {MSGS} ok 8 up up ok down ok",
      "Only RSSI valid: the rest says 'not reported'.")
 shot("linkq_none", "link", "איכות קישור: אין נתונים", "c", f"{MSGS} ok 8 up up ok ok",
-     "As the radio shows it today: nothing measured, nothing estimated.")
+     "A station with nothing measured: nothing is estimated.")
 
 shot("splash", "boot", "מסך פתיחה ולוגו", "c", "splash", "Placeholder logo (overlay 0203).")
 

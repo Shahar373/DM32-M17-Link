@@ -1,6 +1,27 @@
 # Status
 
-Last updated: 2026-12-13 (Phase 7; Alpha 0.2 host package kept), branch `claude/stoic-goldberg-go1z0c`.
+Last updated: 2026-12-13 (Phase 9, Alpha 0.3 integration candidate), branch `claude/eloquent-meitner-ukhjdw`.
+
+**Phase 9: full integration and stabilization (host, simulation and build verified; no hardware operation).**
+Details: [docs/integration/PHASE9_STATUS.md](docs/integration/PHASE9_STATUS.md).
+- **One integration branch** holds the shared baseline `8d7c583` and Sessions 1 (`aec3eab`), 2 (`95d3310`) and 3
+  (`c081445`); the mirror `claude/gifted-dirac-wcmwbj` was not merged twice; no Session 4 branch exists. Conflicts
+  and the six known issues are resolved ([CONFLICT_RESOLUTION.md](docs/integration/CONFLICT_RESOLUTION.md)).
+- **Fixed:** S2-B stream/packet result misattribution (TNC status extension v3); quick reply ids lost by the UI's
+  delete/reorder (saved image refused); link quality frozen after 65535 frames (now halved, SCALED flag); the
+  hard-coded 80-byte UI limit; a silently dropped receipt on long texts; colliding test module names.
+- **New:** QR_GET/QR_SET quick reply sync (capability bit 9, volatile, read back); host TX state on the radio
+  (overlay 0300); profile `m17link-integration` (home D, English default, Hebrew selectable, keypad A; daily
+  unchanged); simulator-code map check; read-only firmware identification and the Windows validation kit.
+- **Builds:** 7 profiles BUILD_VERIFIED, zero warnings, two identical builds; daily 678,776 B flash / 183,536 B RAM;
+  every task fits the static stack check (UI 392 B free, msg-long 332 B)
+  ([BUILD_MATRIX.md](docs/integration/BUILD_MATRIX.md), [MEMORY_REPORT.md](docs/integration/MEMORY_REPORT.md)).
+- **Regression:** CTest 11/11 (also under ASan/UBSan), the full pytest suite, RadioFoundry host suite, uiSim, Hebrew
+  differential, Codec 2 golden, conformance and fault injection
+  ([REGRESSION_REPORT.md](docs/integration/REGRESSION_REPORT.md)). The campaign discrepancy was an uncommitted tree.
+- **Not solved:** Codec 2 1600 timing on the radio (BLOCKED on part B). c2fx licence open: no image is published.
+- **Next operator action:** part A of [HARDWARE_READINESS.md](docs/integration/HARDWARE_READINESS.md), the read-only
+  identification of the firmware now on the radio (`windows\A_identify.bat COM4`).
 
 **Alpha 0.2** is the hardware-validation candidate for the operator's DM-32UV (DM32.NRF.01.049, RF Rev. A) and is
 **not install-ready** ([ALPHA_0.2.md](docs/release/ALPHA_0.2.md)); it supersedes Alpha 0.1, whose install and
@@ -142,3 +163,10 @@ physical hardware operation).**
 | SDK health monitor (`host/sdk/python/m17link/health.py`), Studio Health / Messages / Link test tabs | HOST_VERIFIED | CSV/JSONL logs, link-test reports, offline replay; read-only towards the radio |
 | LGPL relink kit (`firmware/scripts/make_relink_kit.sh`) | BUILD_VERIFIED | Relinked image byte-identical; not a licence clearance |
 | CI | IMPLEMENTED | `.github/workflows/ci.yml`; first run happens on GitHub |
+| TNC status extension v3 (S2-B result ownership) | HOST_VERIFIED, BUILD_VERIFIED, HARDWARE_UNVERIFIED | `test_result_ownership` (34 checks), six v3 conformance tests on the firmware's own bytes |
+| Quick reply sync QR_GET/QR_SET (Phase 9.5) | HOST_VERIFIED, SIMULATION_VERIFIED, BUILD_VERIFIED, HARDWARE_UNVERIFIED | Volatile (RAM only); C, SDK and tools records byte-identical; Studio read/write |
+| Radio UI: host TX state, message sizes, cut/long marks (Phase 9.4/9.6) | SIMULATION_VERIFIED, BUILD_VERIFIED | uiSim checks; [phase9 review](docs/development/ui-previews/phase9/RADIO_UI_REVIEW.html) |
+| `m17link-integration` profile | BUILD_VERIFIED, HARDWARE_UNVERIFIED | Test candidate; does not replace daily |
+| Link quality counters (`m17l_lq`, halving) | HOST_VERIFIED | 300,000-frame test |
+| Phase 9 Windows kit, `fw_identify.py` | IMPLEMENTED, HOST_VERIFIED (Linux) | Read-only; Windows run is the operator's ([WINDOWS_VALIDATION.md](docs/integration/WINDOWS_VALIDATION.md)) |
+| Codec 2 1600 timing on the radio | BLOCKED | Peaks 24.04 / 18.37 ms measured earlier; fef59f1 A/B diagnostic pending |

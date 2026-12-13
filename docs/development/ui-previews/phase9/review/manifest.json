@@ -319,7 +319,7 @@
    "build": "c",
    "make": "",
    "script": "m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC ok 8 up up ok",
-   "note": "Simulator fixture only (m17lq:full); the radio's stub reports nothing until Session 2's metrics."
+   "note": "Simulator fixture (m17lq:full). On the radio the values come from m17l_lq (m17l_rf_glue.c); the fixture is never linked into an image."
   },
   {
    "id": "linkq_station",
@@ -346,7 +346,7 @@
    "build": "c",
    "make": "",
    "script": "m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC ok 8 up up ok ok",
-   "note": "As the radio shows it today: nothing measured, nothing estimated."
+   "note": "A station with nothing measured: nothing is estimated."
   },
   {
    "id": "splash",
