@@ -107,6 +107,11 @@ Ordered by dependency. Items marked **(operator)** need a human at the bench and
 - [ ] **Raspberry Pi ↔ Telegram messaging gateway.** Bridge text messages in both directions through the DM32 host link. A Telegram bot forwards messages to the radio, and messages received from the radio are delivered to the configured Telegram chat. Radio transmission follows the existing [Remote TX authorization](docs/architecture/TX_AUTHORIZATION.md).
 - [ ] **AES-256 encryption for message contents.** Add an option to encrypt the text payload. Define key provisioning and whether encrypted messages can be forwarded through the Telegram gateway. The [current host TX policy](docs/architecture/TX_AUTHORIZATION.md) permits only unencrypted transmissions.
 - [ ] **Custom DM32 startup logo.** Design a personalized logo for DM32-M17-Link and display it on the DM32 startup screen at power-on.
+- [ ] **Message delivery acknowledgements.** Have the receiving DM32 acknowledge message receipt and show delivery status to the sender.
+- [ ] **Quick replies from the radio.** Let the operator select and send a preset reply from the DM32 messaging screen.
+- [ ] **Hebrew text on the DM32.** Display Hebrew messages right to left, including messages that mix Hebrew with English and numbers.
+- [ ] **Per-message reception metrics and radio-to-radio link quality.** Show the receiving radio's RSSI and available decode-quality metrics next to each message. Summarize link quality for each pair of radios in both directions during normal use. Measure performance at known distances to estimate usable range.
+- [ ] **Short voice messages.** Record a short clip on the DM32, send it as a message, and let the recipient replay it on the radio.
 
 ## Open engineering questions
 - The "robotic" speech in the PR 1593 on-air report. Host measurements ([VOICE_QUALITY.md](docs/development/VOICE_QUALITY.md)):
