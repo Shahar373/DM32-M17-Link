@@ -17,7 +17,7 @@ from __future__ import annotations
 import queue
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from . import kiss as K
 from .transport import Transport, TransportError
@@ -178,6 +178,7 @@ class KissClient:
         self.read_timeout = read_timeout
         self._thread: threading.Thread | None = None
         self.connected = threading.Event()
+        self._reconnecting = threading.Event()
         self.keepalive = keepalive
         self._last_tx = time.monotonic()
         self._subs: list[Subscription] = []
@@ -207,21 +208,27 @@ class KissClient:
     def __exit__(self, *exc):
         self.close()
 
-    def _reconnect(self) -> bool:
+    def _reconnect(self, attempts: int | None = None) -> bool:
         self.connected.clear()
-        for i in range(self.reconnect_attempts):
-            if self._stop.is_set():
-                return False
-            try:
-                self.t.close()
-                self.t.open()
-                self._dec = K.Decoder()  # partial frame from before the break is discarded
-                self.stats.reconnects += 1
-                self.connected.set()
-                return True
-            except TransportError:
-                time.sleep(self.reconnect_backoff * (2 ** i))
-        return False
+        if attempts is None:
+            self._reconnecting.set()
+        try:
+            for i in range(self.reconnect_attempts if attempts is None else attempts):
+                if self._stop.is_set():
+                    return False
+                try:
+                    self.t.close()
+                    self.t.open()
+                    self._dec = K.Decoder()  # partial frame from before the break is discarded
+                    self.stats.reconnects += 1
+                    self.connected.set()
+                    return True
+                except TransportError:
+                    time.sleep(self.reconnect_backoff * (2 ** i))
+            return False
+        finally:
+            if attempts is None:
+                self._reconnecting.clear()
 
     # ---- receive -------------------------------------------------------------
     def _reader(self) -> None:
@@ -340,11 +347,15 @@ class KissClient:
     # ---- transmit -----------------------------------------------------------
     def _write(self, data: bytes) -> None:
         with self._wlock:
+            if self._reconnecting.is_set():
+                # The reader is already reconnecting: fail now rather than block the caller (a transfer, a cancel,
+                # a shutdown) for the whole reconnect schedule
+                raise TransportError("link down: reconnecting")
             try:
                 self.t.write(data)
             except TransportError:
                 self.stats.transport_errors += 1
-                if not self._reconnect():
+                if not self._reconnect(attempts=1):       # one immediate reopen; the reader keeps trying after
                     raise
                 self.t.write(data)
             self.stats.tx_frames += 1

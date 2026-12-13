@@ -210,6 +210,9 @@ class MainWindow(QtWidgets.QMainWindow):
         msg_tabs.addTab(self.messenger, "Protocol tools")
         self.data_only = DV.DataOnlyView()
         msg_tabs.addTab(self.data_only, "DATA ONLY")
+        from . import file_view as FV
+        self.files = FV.FileTransferView()
+        msg_tabs.addTab(self.files, "Files")
         self.tabs.addTab(msg_tabs, "Messenger")
         self.linktest = AP.LinkTestView()
         self.tabs.addTab(self.linktest, "Link test")
@@ -374,6 +377,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.engine.stop()
         self.comm.close_link()
         self.data_only.shutdown()
+        self.files.shutdown()
         if self.messenger_client.m is not None:
             self.messenger_client.m.disconnect()
             self.messenger_client.release_port()

@@ -389,12 +389,50 @@ def packet_air_time(nbytes: int) -> float:
 
 
 class _KissBearer(Bearer):
-    def __init__(self, client, own_call: str, can: int = 0, pace: bool = True, tx_wait_s: float = 30.0, **kw):
+    def __init__(self, client, own_call: str, can: int = 0, pace: bool = True, tx_wait_s: float = 30.0,
+                 turnaround_s: float = 0.15, busy_wait_s: float = 10.0, **kw):
+        """turnaround_s / busy_wait_s: host-side listen-before-talk (Q-1). A transmission starts only after the
+        channel has been quiet (nothing received, no stream open) for turnaround_s; after busy_wait_s of busy channel
+        the transfer fails with "channel busy" instead of keying over another station. The radio's own busy-channel
+        refusal stays in force on top. turnaround_s=0 turns the host-side wait off."""
         super().__init__(**kw)
         self.client, self.own, self.can, self.pace = client, own_call.upper(), can & 0xF, pace
-        self.tx_wait_s = tx_wait_s
+        self.tx_wait_s, self.turnaround_s, self.busy_wait_s = tx_wait_s, turnaround_s, busy_wait_s
         encode_callsign(self.own)
         self._rx_thread: threading.Thread | None = None
+        self._rx_last = 0.0               # monotonic time of the last received event
+        self._rx_open = False             # a received stream has started and not ended
+
+    def _note_rx(self, ev) -> None:
+        from .client import RxLoss, RxLsf, RxPacket, RxStream
+        if isinstance(ev, (RxLsf, RxStream, RxLoss, RxPacket)):
+            self._rx_last = time.monotonic()
+            if isinstance(ev, RxLsf):
+                self._rx_open = True
+            elif isinstance(ev, RxLoss) or (isinstance(ev, RxStream) and ev.frame.eos):
+                self._rx_open = False
+
+    def channel_quiet(self, now: float | None = None) -> bool:
+        now = time.monotonic() if now is None else now
+        quiet_for = now - self._rx_last
+        if self._rx_open and quiet_for < 1.0:          # a stream is coming in (1 s without frames = lost)
+            return False
+        return quiet_for >= self.turnaround_s
+
+    def _wait_channel(self, t: "Transfer") -> None:
+        if self.turnaround_s <= 0:
+            return
+        end = time.monotonic() + self.busy_wait_s
+        waited = False
+        while not self.channel_quiet():
+            if t._cancel.is_set():
+                return
+            if time.monotonic() > end:
+                raise BearerError(f"channel busy: still receiving after {self.busy_wait_s:.0f} s, nothing sent")
+            waited = True
+            time.sleep(0.01)
+        if waited:
+            t.info["waited_for_channel"] = True
 
     def _lease(self, hold_s: float):
         """The connection's TX lease (CR-007), held for one transmission. A plain, unshared KissClient has one too,
@@ -436,6 +474,7 @@ class _KissBearer(Bearer):
         while not self._stop.is_set():
             ev = self.client.get_event(timeout=0.1)
             if ev is not None:
+                self._note_rx(ev)
                 self._on_event(ev)
 
     def _on_event(self, ev) -> None:
@@ -458,6 +497,9 @@ class M17PacketBearer(_KissBearer):
 
     def _transmit(self, t: Transfer) -> None:
         lsf = make_lsf(t.dst, self.own, stream=False, data_type=1, can=self.can)
+        self._wait_channel(t)
+        if t._cancel.is_set():
+            return
         with self._lease(packet_air_time(t.size) + 5.0):
             self.client.send_full_packet(lsf, bytes([self.packet_type]) + t.payload)
             t.milestones["frames_handed"] = time.monotonic()
@@ -577,6 +619,9 @@ class M17StreamBearer(_KissBearer):
         from .transport import TransportError
         frames = -(-(len(t.payload) + 4) // 16)
         try:
+            self._wait_channel(t)
+            if t._cancel.is_set():
+                return
             with self._lease((P.LEAD_IN_SLOTS + frames) * P.FRAME_S + self.margin + 5.0):
                 self._transmit_stream(t)
         except TransportError as e:
