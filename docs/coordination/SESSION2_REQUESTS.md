@@ -22,6 +22,23 @@
 | S3-3 | No new work on the audio task or at priority 5 or above | The 1600 decode budget is the open problem |
 | S3-4 | Report the RAM cost of each menu (`build_profiles.sh` prints it); the daily profile is at 85.90 % | Memory audit |
 
+## Cycle 2 additions
+
+| # | To | Request | Why |
+|---|---|---|---|
+| S3-C2-1 | Session 3 | Compose limit and the "too long" toast must use `M17L_MSGR_TEXT` (the toast says "80 bytes") | 160 in `m17link-msg-long` |
+| S3-C2-2 | Session 3 | Drop your copy of `m17l_msgr_quick_defaults` (same function exists in Session 2's `m17l_msgr.c`; yours reads past the 8 built-ins when `M17L_MSGR_QUICK` is 12) | merge conflict, out-of-bounds read |
+| S3-C2-3 | Session 3 | Mark `M17L_MSG_F_CUT` ("cut") and `M17L_MSG_F_LONG` ("no receipt") in the message list | the operator must know |
+| S3-C2-4 | Session 3 | Link quality on screens only through `ui_svc_m17_linkq`; label corrected bits as "corrected bits", never BER; `bits` counts 272 payload bits per frame (LICH bits are not in it) | no invented metrics |
+| S3-C2-5 | Session 3 | Watch UI stack: 340 B free combined with msg-long | stack margin |
+| S1-C2-1 | Session 1 | Use `tests/fixtures/tnc_status_fixtures.json` in the decoder tests | one source of truth |
+| S1-C2-2 | Session 1 | Store quick replies as `m17link.quick_replies` v1 JSON; convert with `tools/quick_replies.py` | one format |
+| D-1 | ChatGPT | Decide: long texts (81-160 B) go as plain SMS without a receipt, or are refused | receipts need the 80 B VD wire limit |
+| D-2 | ChatGPT | Decide the quick-reply transport (`QR_GET`/`QR_SET` proposal) before Session 2 builds it | no wire change without a decision |
+| D-3 | ChatGPT | `m17link-msg-long` stays out of daily until hardware stack readings exist | +2.1 KB RAM, UI stack 340 B |
+
 ## To the project owner (hardware)
 
-Run [NEXT_HARDWARE_TEST.md](../development/NEXT_HARDWARE_TEST.md) and send the files back. No RF is needed.
+Run [NEXT_HARDWARE_TEST.md](../development/NEXT_HARDWARE_TEST.md) and send the files back. No RF is needed. Section
+3.0 gives one command (`tools/diagnostics/hw_collect.py collect --port COM4 ...`) that runs every read-only bench and
+writes a folder to send back.

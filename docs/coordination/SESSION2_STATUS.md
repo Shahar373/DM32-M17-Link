@@ -42,4 +42,51 @@ valid for the hardware package.
 
 - C1a cause: waits for the radio (NEXT_HARDWARE_TEST.md).
 - RAM 85.90 %: above the 82 % aspiration; needs heap and ring high-water readings first.
-- Known warning (pre-existing, not Session 2): `m17l_rf_glue.c:306 -Wformat-truncation`.
+- ~~Known warning `m17l_rf_glue.c:306 -Wformat-truncation`~~: fixed in cycle 2 (`dea440b`); every profile builds with
+  zero warnings.
+
+## Cycle 2 (firmware backend, memory, integration readiness)
+
+| Item | Work | Status |
+|---|---|---|
+| D1 dmr task | Traced: on M17 it is the soft-modem receiver (10 ms poll, 256-sample halves every 32 ms). `air.rx_work_us` is only printed while the air bench is open. Alternatives in RTOS_TIMING_AUDIT.md section 7; **no priority changed** | code reading; radio needed |
+| D2 FFT in RAM | stays an A/B profile (`m17link-c1a-ramfft`, +1.2 KB); not in daily | waits for measurement |
+| D3 / P4 link quality | `m17l_lq` collector: frames, failures, LICH failures, gaps, Viterbi-corrected bits, RSSI; 8 stations, saturating; +480 B RAM in daily | BUILD + HOST verified |
+| P1 combined build | with Session 3 `337af06`: 21 overlays apply, six profiles zero warnings, ctest 11/11, pytest 225 | BUILD + HOST verified (SESSION2_INTEGRATION_REPORT.md section 10) |
+| P2 long messages | `m17link-msg-long`: TEXT 160, QUICK 12 × 48; +2,136 B RAM; UTF-8 safe cuts, flags LONG/CUT; VD wire stays 80 | BUILD + HOST verified; not in daily |
+| P3 quick replies | `m17link.quick_replies` v1 record (C + Python, shared test vector); transport is a proposal | HOST verified |
+| P5 UI APIs | host status fields, `m17link_host_cancel`, `m17link_tx_inhibited`, link quality readers, `ui_svc_m17_linkq` | BUILD + HOST verified |
+| P6 reliability | TNC abort during drain; refused host stream left a cancel pending (overlay 0103); glue format warning; TNC fixtures | HOST verified |
+| Hardware kit | `tools/diagnostics/hw_collect.py` (collect, compare, plan); read-only commands only | HOST verified with a fake radio; **not run on a radio** |
+
+### Cycle 2 commits
+
+| Commit | Content |
+|---|---|
+| `dea440b` | reliability fixes, overlay 0103, host status API, long messages (0104), quick reply record, TNC fixtures |
+| `40d1b3b` | link quality collector, quick reply tool, hardware kit, docs |
+| `c56dbef` | last RSSI, `ui_svc_m17_linkq` backing |
+| (docs) | this update |
+
+### Images at `c56dbef` (local builds, Session 2 alone; not for distribution)
+
+| Profile | Flash | RAM |
+|---|---:|---:|
+| m17link-daily | 663,384 | 182,136 (86.13 %) |
+| m17link-experimental | 663,388 | 182,136 |
+| m17link-c1a | 666,840 | 182,632 |
+| m17link-c1a-ramfft | 666,836 | 183,792 |
+| daily-rx-only | 585,696 | 172,808 (81.72 %) |
+| m17link-msg-long | 663,544 | 184,272 (87.14 %) |
+
+Stacks free (daily): audio 1,620, host 948, radio 680, ui 428, dmr 708, idle 120; msg-long: ui 400.
+The hardware package stays at `fef59f1`: its images are the ones to flash for C1a; nothing in cycle 2 is needed for it.
+
+### Tests at `c56dbef`
+
+| Suite | Result |
+|---|---|
+| ctest | 9/9 (`m17l_apps_unit` and `m17l_apps_long_unit` included) |
+| pytest | 211 passed, 41 skipped (new: `test_quick_replies` 18, `test_hw_collect` 4, `test_tnc_fixtures`) |
+| RadioFoundry host suite (Session 2 alone) | exit 0, zero warnings |
+| RadioFoundry host suite (combined with Session 3) | running when this was committed; result follows in the next commit |

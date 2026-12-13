@@ -96,9 +96,75 @@ codec 7,896, vocoder 7,168, apps 5,496, KISS port 5,176).
 Built from the local merge commit, so they are not reproducible from a pushed commit; listed only to show the build
 completed: daily `73fd3864…`, experimental `d6766b7c…`, c1a `dee24181…`, c1a-ramfft `7f45e9ee…`, rx-only `327cec08…`.
 
-## 9. To the sessions
+## 9. To the sessions (first pass; see section 10 for the current state)
 
-- Session 3: no change needed for this conflict. Please keep new switches next to their feature in `features.mk` and
-  `config.h`. Session 2's cycle 2 changes to `m17link_apps` (message sizes, link quality) are behind new switches,
-  default off, and do not touch `m17link_ui.c`; the UI accessors are listed in FIRMWARE_API_PROPOSAL.md.
+- Session 3: no change needed for the 0102 conflict. Please keep new switches next to their feature in `features.mk`
+  and `config.h`.
 - Session 1: nothing in this integration changes the host protocol.
+
+## 10. Second pass (cycle 2, after Session 2's backend work)
+
+| Side | Commit |
+|---|---|
+| Session 2 | `c56dbef` (cycle 2: reliability, host status, msg-long, quick replies, link quality) |
+| Session 3 | `337af06` (adds overlays 0204 keypad input, 0205 messages extras, 0206 Hebrew menus) |
+
+Same method (local merge, never pushed; separate RadioFoundry worktree). Overlay order 0001-0008, 0100-0104,
+0200-0206: **all 21 apply** with no fuzz error.
+
+### 10.1 Conflicts (resolved in the integration copy only; neither branch was changed by this)
+
+| File | What | Resolution in the integration copy | Owner action |
+|---|---|---|---|
+| `firmware/apps/m17l_msgr.[ch]` | both sessions added `m17l_msgr_quick_defaults` (same name, signature and meaning) | kept Session 2's: it also sets the quick ids and never reads past the 8 built-in replies when `M17L_MSGR_QUICK` is 12 (Session 3's loop would, with msg-long) | Session 3: drop its copy when rebasing (request S3-C2-2) |
+| `tests/unit/CMakeLists.txt` | adjacent additions (TNC fixtures vs Hebrew text/input tests) | kept both | none |
+| `firmware/overlays/0101-m17link-host-stream-status.patch` | Session 3 carries a copy of Session 2's overlay | identical: no conflict | keep identical; Session 2 owns it |
+
+### 10.2 Interfaces that met
+
+- Session 3's `ui_svc_m17_linkq` (0205, weak stub "not reported") is now backed by Session 2's collector
+  (`m17l_rf_glue.c`, built where `CONFIG_M17LINK_LINKQ` is on: the experimental profile). Mapping: `rssi_dbm` = last
+  frame, `rssi_avg_dbm` = the station's average over transmissions, `bits` = 272 × decoded frames, `bits_corrected`
+  from the Viterbi decoder, `frames_lost` = frame-number gaps, `age_ms` since last heard. Note: a stream frame holds 368 bits after
+  the sync word (96 LICH + 272 payload); `bits` counts only the 272 payload bits the convolutional decoder corrects. The screens
+  must not call the ratio BER.
+- `radio_m17_host_stream_busy/queued` (0101) are used by Session 3's notifications (0205).
+
+### 10.3 Sizes (combined)
+
+| Profile | FLASH | RAM | Δ RAM vs Session 2 alone |
+|---|---:|---:|---:|
+| m17link-daily | 675,068 | 182,816 (86.46%) | +680 |
+| m17link-experimental | 717,332 | 183,320 (86.69%) | |
+| m17link-c1a | 678,528 | 183,312 (86.69%) | +680 |
+| m17link-c1a-ramfft | 678,524 | 184,472 (87.24%) | |
+| daily-rx-only | 585,764 | 172,808 (81.72%) | 0 |
+| m17link-msg-long | 675,232 | 184,952 (87.47%) | +680 |
+
+### 10.4 Static stack margins (bytes free)
+
+| Profile | audio | ui | radio | host | dmr | idle |
+|---|---:|---:|---:|---:|---:|---:|
+| daily, experimental, c1a | 1,620 | 400 | 680 | 948 | 708 | 120 |
+| **msg-long** | 1,620 | **340** | 680 | 948 | 708 | 120 |
+| rx-only | 1,620 | 428 | 680 | 1,016 | 708 | 120 |
+
+With Session 3's UI the long store costs the UI task 60 B of margin (28 B with Session 2 alone): one more reason it
+stays out of daily until hardware stack readings exist.
+
+### 10.5 Tests on the combined tree
+
+| Suite | Result |
+|---|---|
+| repository `ctest` | 11/11 |
+| repository `pytest` | 225 passed, 43 skipped (hardware/optional) |
+| firmware builds, six profiles | pass, **zero warnings** (the old `m17l_rf_glue.c` warning is fixed) |
+| RadioFoundry host suite | see SESSION2_STATUS.md (run after this report was written) |
+
+### 10.6 To the sessions
+
+- Session 3: drop the duplicate `m17l_msgr_quick_defaults`; read link quality only through `ui_svc_m17_linkq`; for
+  msg-long, the compose limit and toast must follow `M17L_MSGR_TEXT`, and messages flagged `M17L_MSG_F_CUT` /
+  `M17L_MSG_F_LONG` need a mark ("cut", "no receipt").
+- Session 1: nothing here changes the host protocol. TNC status fixtures for the decoder:
+  `tests/fixtures/tnc_status_fixtures.json`.

@@ -51,6 +51,16 @@ Also `python3 firmware/_work/pr/tools/rfoundry_debug.py --self-test`, `tools/che
 3. If flash: move the FFT into RAM in the release profile (overlay 0102 already does it behind a switch); RAM +1.2 KB.
 4. If CPU-bound: FFT work reduction, one bit-exact change at a time against the golden gate.
 
+## Cycle 2 notes
+
+- Link quality (`m17l_lq`) is built wherever `CONFIG_M17LINK_APPS` is on, daily included (+480 B RAM). The RF taps
+  feed it even without a host session; the port only gets frames when a host session is open.
+- `m17link-msg-long` (overlay 0104) changes only sizes; at default sizes the message store image stays byte-identical
+  to v1, so daily images keep reading old stores.
+- The quick reply record is checked by the same hex string in `tests/unit/test_quick.c` and
+  `tests/tools/test_quick_replies.py`: change both or neither.
+- The integration with Session 3 is a local merge in a scratch worktree; nothing of it is on any branch.
+
 ## Traps
 
 - `hal_cycles` wraps after about 51 s: never measure across longer spans with it.
