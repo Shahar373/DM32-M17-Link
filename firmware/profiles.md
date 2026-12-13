@@ -127,3 +127,29 @@ in the same configuration without the overlay.
 Residual risk, unverified until hardware tests: the HR_C7000 and FD6818 are still initialised as upstream does it. A
 receive-only build cannot prove what the RF chips do. The bench test (HARDWARE_PROFILE.md, test H1) is a spectrum
 check, made with the SDR into a dummy load, that nothing is emitted while PTT is pressed.
+
+### m17link-c1a (diagnostics only)
+
+Build with `firmware/scripts/build_profiles.sh m17link-c1a` in a fresh pinned
+tree. This inherits m17link-daily including its TX guard and adds CONFIG_TASK_CPU.
+Keep TX inhibited and 3200 selected. No change to normal playback. CPU accounting
+adds overhead, so record the image and keep results separate from daily.
+
+Use the matching patched tools/rfoundry_debug.py from that tree. On Windows,
+with Studio disconnected, capture one run per file:
+
+```powershell
+py .\rfoundry_debug.py --port COM4 tasks cpu --window 2
+py .\rfoundry_debug.py --port COM4 m17 bench | Tee-Object bench1.txt
+py .\rfoundry_debug.py --port COM4 view --section tasks | Tee-Object tasks1.txt
+```
+
+The CPU window above is a baseline outside the benchmark. After 40 scheduled
+decode halves the benchmark resets the decoder and replays one frame. The two
+c2.c1600_ns0/ns1 readings suspend scheduling separately for each half with
+interrupts enabled and a yield between halves. They include interrupt time.
+They cannot establish the cause of an outlier or replace the scheduled peak.
+Only the diagnostic build adds this work. Compare several runs using
+`python tools/diagnostics/c1a_report.py bench1.txt tasks1.txt` from this repo.
+Keep the 16 ms target and 20 ms deadline separate. An isolated result above
+target warrants profiling the decoder and interrupts before changing priorities.

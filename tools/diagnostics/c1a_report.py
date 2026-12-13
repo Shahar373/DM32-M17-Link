@@ -22,6 +22,7 @@ import argparse
 import csv
 import io
 import json
+import math
 import sys
 from dataclasses import dataclass
 from typing import Dict, List, Optional
@@ -88,8 +89,9 @@ def _num(v: Optional[str]) -> Optional[float]:
     if v is None or v in ("", "-"):
         return None
     try:
-        return float(int(v, 0)) if v.lower().startswith("0x") else float(v)
-    except ValueError:
+        n = float(int(v, 0)) if v.lower().startswith("0x") else float(v)
+        return n if math.isfinite(n) else None
+    except (ValueError, OverflowError):
         return None
 
 
@@ -129,14 +131,16 @@ class Report:
         limit = HALF_MS * (1.0 - self.margin_pct / 100.0)
         crc = _num(self.v.get("c2.c1600_dec_crc"))
         self.add("C1a", "1600 decode CRC (radio = PC?)", "-" if crc is None else f"0x{int(crc):08x}",
-                 f"0x{REF_C1600_CRC:08x}", "MISSING" if crc is None else "PASS" if int(crc) == REF_C1600_CRC else "FAIL")
+                 f"0x{REF_C1600_CRC:08x}", "MISSING" if crc is None else "PASS" if crc == REF_C1600_CRC else "FAIL")
         for key, what, gate in (("c2.c1600_dec_cycles", "1600 decode, peak per 20 ms half", True),
+                                ("c2.c1600_ns0", "1600 first half, scheduler held (IRQs enabled)", False),
+                                ("c2.c1600_ns1", "1600 second half, scheduler held (IRQs enabled)", False),
                                 ("c2.c1600_dec_mean", "1600 decode, mean per half", False),
                                 ("c2.c1600_enc_cycles", "1600 encode, peak per half (bench, no RF)", False),
                                 ("c2.c1600_enc_mean", "1600 encode, mean per half", False),
                                 ("c2.dec_cycles", "3200 decode, peak (reference)", False)):
             t = self.ms(_num(self.v.get(key)))
-            if t is None:
+            if t is None or t <= 0:
                 self.add("C1a", what, "-", f"< {limit:.1f} ms" if gate else "-", "MISSING" if gate else "INFO")
                 continue
             val = f"{t:.2f} ms ({t / HALF_MS * 100:.0f} % of 20 ms; {int(_num(self.v[key]))} cycles)"
@@ -214,10 +218,16 @@ def main(argv=None) -> int:
     ap.add_argument("-o", "--output", help="write the report here (default: stdout)")
     ap.add_argument("--json", action="store_true", help="print the checks as JSON instead of Markdown")
     a = ap.parse_args(argv)
+    if not math.isfinite(a.tick_hz) or a.tick_hz <= 0 or not 0 <= a.margin_pct < 100:
+        ap.error("tick rate must be finite and positive and margin must be in [0, 100)")
     values: Dict[str, str] = {}
     for p in a.inputs:
-        with open(p, encoding="utf-8", errors="replace") as f:
-            values.update(parse_text(f.read()))
+        with open(p, "rb") as f:
+            raw = f.read()
+            if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+                values.update(parse_text(raw.decode("utf-16")))
+            else:
+                values.update(parse_text(raw.decode("utf-8-sig")))
     r = Report(values, a.tick_hz, a.margin_pct, a.sha256).run()
     out = (json.dumps({"verdict": r.verdict(), "checks": [c.__dict__ for c in r.checks]}, indent=1)
            if a.json else r.markdown())

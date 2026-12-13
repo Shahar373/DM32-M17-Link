@@ -1,0 +1,131 @@
+diff --git a/core/debuglink/debuglink_m17_bench.c b/core/debuglink/debuglink_m17_bench.c
+index 4ae1da7f..806eca11 100644
+--- a/core/debuglink/debuglink_m17_bench.c
++++ b/core/debuglink/debuglink_m17_bench.c
+@@ -145,6 +145,9 @@ void debuglink_m17_cal_view(dl_text_t *t)
+ 		"c2.c1600_enc_cycles=%u\nc2.c1600_enc_mean=%u\n",
+ 		(unsigned)c16.c16_dec_cycles, (unsigned)c16.c16_dec_mean, (unsigned)c16.c16_dec_crc,
+ 		(unsigned)c16.c16_enc_cycles, (unsigned)c16.c16_enc_mean);
++#if CONFIG_TASK_CPU
++	dl_text(t, "c2.c1600_ns0=%u\nc2.c1600_ns1=%u\n", (unsigned)c16.c16_ns[0], (unsigned)c16.c16_ns[1]);
++#endif
+ #endif
+ 	dl_text(t, "m17v.tx_encoded=%u\nm17v.tx_dropped=%u\nm17v.tx_underruns=%u\n",
+ 		(unsigned)counts.tx_encoded, (unsigned)counts.tx_dropped, (unsigned)counts.tx_underruns);
+diff --git a/core/m17/m17_bench.c b/core/m17/m17_bench.c
+index d7b45798..06ee6d99 100644
+--- a/core/m17/m17_bench.c
++++ b/core/m17/m17_bench.c
+@@ -119,6 +119,19 @@ static void bench_1600(c2fx_dec_t *dec, void *encoder, c2fx_scratch_t *scratch,
+ 		bench_yield();
+ 	}
+ 	result->c16_dec_mean = (uint32_t)(sum / (2u * C16_FRAMES));
++#if CONFIG_TASK_CPU
++	// Replay one frame from the same initial state. Keep interrupts enabled and
++	// resume between halves. These samples never enter the scheduled peak or mean.
++	c2x1600_dec_init(d);
++	for (unsigned i = 0; i < 2; i++) {
++		vTaskSuspendAll();
++		uint32_t start = hal_cycles();
++		c2x1600_decode_half(d, i == 0 ? bits : NULL, pcm, scratch);
++		result->c16_ns[i] = hal_cycles() - start;
++		xTaskResumeAll();
++		bench_yield();
++	}
++#endif
+ 	// The voice path initialises the decoder at each call; leave it as a fresh one
+ 	c2x1600_dec_init(d);
+ 
+diff --git a/core/m17/m17_bench.h b/core/m17/m17_bench.h
+index 38fc1a47..40a7366c 100644
+--- a/core/m17/m17_bench.h
++++ b/core/m17/m17_bench.h
+@@ -39,6 +39,9 @@ typedef struct {
+ 	// first decoded half
+ 	uint32_t c16_dec_cycles;
+ 	uint32_t c16_dec_mean;
++#if CONFIG_TASK_CPU
++	uint32_t c16_ns[2];
++#endif
+ 	uint32_t c16_dec_crc;
+ 	uint32_t c16_enc_cycles;
+ 	uint32_t c16_enc_mean;
+diff --git a/tests/host/m17BenchTest.c b/tests/host/m17BenchTest.c
+index ccf1cf63..cffea768 100644
+--- a/tests/host/m17BenchTest.c
++++ b/tests/host/m17BenchTest.c
+@@ -49,6 +49,11 @@ static struct {
+ } state;
+ #define dec state.dec16.fx
+ #define ENC (&state.tx.enc)
++#if CONFIG_TASK_CPU
++#define C16_REPLAY 2u
++#else
++#define C16_REPLAY 0u
++#endif
+ #define C16_HALVES 40u	// m17_bench.c C16_FRAMES, two halves each: decodes, and encodes with the scheduler held
+ #define C16_CRC "df13a4ab"
+ #else
+@@ -64,6 +69,7 @@ static struct {
+ #else
+ #define ENC NULL
+ #endif
++#define C16_REPLAY 0u
+ #define C16_HALVES 0u
+ #endif
+ static c2fx_scratch_t *scratch;
+@@ -315,7 +321,8 @@ static bool calibration_checks(void)
+ 	bool ran = m17_bench_run(&dec, ENC, scratch, pcm, &result);
+ 	check_calibration = false;
+ 	if (!ran || result.dec_crc != 0xa64ba7a2u ||
+-	    suspends != 1 + TIMED_ENCODES + C16_HALVES || resumes != 1 + TIMED_ENCODES + C16_HALVES || critical_enters != 1 || critical_exits != 1 ||
++	    suspends != 1 + TIMED_ENCODES + C16_HALVES + C16_REPLAY ||
++	    resumes != 1 + TIMED_ENCODES + C16_HALVES + C16_REPLAY || critical_enters != 1 || critical_exits != 1 ||
+ 	    result.loop_cycles != 1 || result.dec_nosched != 1 || result.dec_masked != 1 ||
+ 	    m17_bench_loop_sink != 0x3988c820u)
+ 		return false;
+@@ -335,6 +342,9 @@ static bool calibration_checks(void)
+ 	       strncmp(buf, "c2.loop_cycles=1\nc2.dec_nosched=1\nc2.dec_masked=1\n",
+ 		       sizeof("c2.loop_cycles=1\nc2.dec_nosched=1\nc2.dec_masked=1\n") - 1) == 0 &&
+ #if CONFIG_M17LINK_C2_1600
++#if CONFIG_TASK_CPU
++	       strstr(buf, "c2.c1600_ns0=1\nc2.c1600_ns1=1\n") != NULL &&
++#endif
+ 	       // Each timed 1600 half reads the counter twice (one cycle apart); the CRC pins the worst-case frame's
+ 	       // first decoded half
+ 	       strstr(buf, "c2.c1600_dec_cycles=1\nc2.c1600_dec_mean=1\nc2.c1600_dec_crc=0x" C16_CRC "\n"
+@@ -353,7 +363,7 @@ static bool calibration_checks(void)
+ static bool bench_yields(void)
+ {
+ 	m17_bench_result_t result;
+-	unsigned want = 50u + 10u + 2u + TIMED_ENCODES + 2u * C16_HALVES;
++	unsigned want = 50u + 10u + 2u + TIMED_ENCODES + 2u * C16_HALVES + C16_REPLAY;
+ 
+ 	yields = yields_suspended = 0;
+ 	if (!m17_bench_run(&dec, ENC, scratch, pcm, &result) || yields < want || yields_suspended != 0 || held != 0) {
+diff --git a/tools/rfoundry_debug.py b/tools/rfoundry_debug.py
+index d436a77b..497df09b 100644
+--- a/tools/rfoundry_debug.py
++++ b/tools/rfoundry_debug.py
+@@ -1707,7 +1707,7 @@ class DebugLink:
+         # DM32-M17-Link: the Codec 2 1600 stage (m17link-experimental) when the image has it
+         for key in ("c2.loop_cycles", "c2.dec_nosched", "c2.dec_masked", "c2.enc_cycles", "c2.enc_mean", "c2.enc_frame",
+                     "c2.c1600_dec_cycles", "c2.c1600_dec_mean", "c2.c1600_dec_crc", "c2.c1600_enc_cycles",
+-                    "c2.c1600_enc_mean"):
++                    "c2.c1600_enc_mean", "c2.c1600_ns0", "c2.c1600_ns1"):
+             if key in v:
+                 result[key] = v[key]
+         return result
+@@ -3617,10 +3617,10 @@ def self_test():
+     check(BenchRadio(b"c2.loop_cycles=5\nc2.dec_nosched=3\nc2.dec_masked=2\n", bench_in_cal=True).m17_bench() ==
+           dict(legacy, **{"c2.loop_cycles": "5", "c2.dec_nosched": "3", "c2.dec_masked": "2"}),
+           "M17 bench reads its result from the m17_cal view when the m17 view lacks it")
+-    c16 = b"c2.c1600_dec_cycles=9\nc2.c1600_dec_mean=8\nc2.c1600_dec_crc=0xdf13a4ab\nc2.c1600_enc_cycles=4\nc2.c1600_enc_mean=3\n"
++    c16 = b"c2.c1600_dec_cycles=9\nc2.c1600_dec_mean=8\nc2.c1600_dec_crc=0xdf13a4ab\nc2.c1600_enc_cycles=4\nc2.c1600_enc_mean=3\nc2.c1600_ns0=7\nc2.c1600_ns1=6\n"
+     check(BenchRadio(c16).m17_bench() == dict(legacy, **{"c2.c1600_dec_cycles": "9", "c2.c1600_dec_mean": "8",
+                                                           "c2.c1600_dec_crc": "0xdf13a4ab", "c2.c1600_enc_cycles": "4",
+-                                                          "c2.c1600_enc_mean": "3"}),
++                                                          "c2.c1600_enc_mean": "3", "c2.c1600_ns0": "7", "c2.c1600_ns1": "6"}),
+           "M17 bench reads the Codec 2 1600 stage (DM32-M17-Link) when the image has it")
+ 
+     # A detour's steps (debuglink.md 7.4): the RADIO and PTT requests the radio command would make, and waits

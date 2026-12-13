@@ -38,6 +38,7 @@ vars() {
 	# Phase 6: the primary candidate. Daily (no DMR trunking, no P25/NXDN) + native Codec 2 1600 + the M17Link
 	# applications (voice+data, messenger, link tester, health, band scope off by default)
 	m17link-daily) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS" ;;
+	m17link-c1a) echo "$(vars m17link-daily) CONFIG_TASK_CPU=y" ;;
 	# Experimental: the primary candidate with the Band scope on at power-on; new diagnostics land here first. No DMR
 	# trunking
 	m17link-experimental) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS $EXPERIMENTAL" ;;

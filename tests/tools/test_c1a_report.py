@@ -59,3 +59,20 @@ def test_jsonl_and_csv_inputs(tmp_path):
     assert C.parse_text(csv_text) == {"health.heap_min_free": "4000", "health.deadline_misses": "2"}
     rc, md = run(tmp_path, GOOD, csv_text)
     assert rc == 1                                      # 2 deadline misses
+
+
+def test_replay_does_not_override_scheduled_peak(tmp_path):
+    replay = "c2.c1600_ns0=840000\nc2.c1600_ns1=924000\n"
+    rc, md = run(tmp_path, GOOD.replace("1176000", "2019202") + replay, TASKS)
+    assert rc == 1 and "24.04 ms" in md and "10.00 ms" in md and "11.00 ms" in md
+    rc, md = run(tmp_path, GOOD + replay.replace("840000", "2019202"), TASKS)
+    assert rc == 0 and "24.04 ms" in md
+
+
+def test_windows_bom_and_invalid_readings(tmp_path):
+    p = tmp_path / "bench.txt"
+    for encoding in ("utf-16", "utf-8-sig"):
+        p.write_bytes((GOOD + "tasks.heap_min_free=4096\n").encode(encoding))
+        assert C.main([str(p)]) == 0
+    for bad in ("0", "-1", "NaN", "inf"):
+        assert run(tmp_path, GOOD.replace("1176000", bad), TASKS)[0] == 2
