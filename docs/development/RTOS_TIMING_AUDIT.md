@@ -58,3 +58,34 @@ accounting across a counter wrap.
 Not changed. Readings to collect on the radio: `watchdog` view (`max_gap_ms`, resets), `m17` view (under/overruns),
 `tasks` view (stack free per task, heap minimum). Stack margins from the static stack check are in
 FIRMWARE_MEMORY_AUDIT.md.
+
+## 7. The `dmr` task on an M17 channel (cycle 2, decision 1)
+
+Source read: `platform/hrc7000/dmr_glue.c` (`dmr_task`), `hrc7000_air.c`, `core/m17/m17_air.c`, `m17_rx.c`.
+STATIC_ANALYSIS only; no hardware timing yet.
+
+| Question | Finding |
+|---|---|
+| What it runs during M17 | `ulTaskNotifyTake(…, 10 ms)` then, with the air session on, `hrc7000_air_poll`: copy the sample half the ISR filled, then the M17 soft modem on it (`air_softmodem_rx`: sync search, demodulation, `m17_stream_decode` with the Viterbi decoder, LICH Golay, packet CRC) and the receiver's callbacks (the 1600 voice/data frame handed to the audio path, the host and link-quality taps) |
+| Essential M17 work? | Yes. It **is** the M17 receiver: on this radio M17 is demodulated in software in this task. The DMR engine's work (`hrc7000_dmr_poll`, the event pops) is skipped while the air session is on (`continue`) |
+| Avoidable polling | The 10 ms timeout wakes the task when no half arrived (≤ 100 wakeups/s, each a few µs: a notify check and `hrc7000_air_poll` finding nothing). Halves arrive every 32 ms (256 samples at 8 kHz), so about two of three wakeups are empty. Cost per empty wakeup is small but not measured |
+| Redundant processing | None found: the stream decode runs once per frame and is shared by voice and the taps (`m17link_tap_wanted`; cycle 2 keeps it so: the link-quality tap adds a call, not a decode) |
+| Blocking | None in the receive path; the ring is 512 samples (64 ms), so the task may be late by up to one half without loss (`air.rx_dropped` counts losses) |
+| Shared responsibilities | DMR and M17 share the task and the modem's ISRs; on an M17 channel only the air path runs |
+| Jitter source for audio | `dmr` and `audio` both have priority 5 with time slicing on: a half's demodulation that overlaps an audio half takes turns with the decoder at each 1 ms tick. This is the preemption hypothesis C1a's `c16.steal_by` is built to confirm or reject |
+
+Decision (as instructed): **no priority or scheduling change in daily** until the hardware names the task that takes
+the time. Measurements that will decide it: `tasks cpu` (the `dmr` share on an idle M17 channel and while receiving),
+`c16.steal_by`/`c16.steal_max` in the benches, `air.rx_dropped` in the m17link/air views.
+
+Prepared alternatives, in the order to try **only if** `steal_by` names `dmr`:
+
+1. Diagnostic image C: `m17link-c1a` with `configUSE_TIME_SLICING 0` (equal-priority tasks then run to their block
+   point instead of alternating each tick). One line in the FreeRTOS config, no code change; risk: a task that never
+   blocks starves its peers, so it stays a measurement image. Not built yet: no evidence asks for it.
+2. Drop the 10 ms poll timeout to the half period (or wake only on the ISR's notify) while the air session is on: fewer
+   empty wakeups. Needs the ISR notify path checked for every half, including overruns.
+3. Priorities: `dmr` above `audio` would make the decode the one preempted (it has a 20 ms deadline per half, the
+   modem has 64 ms of ring), so the likely order is the opposite: only with measurements of both.
+
+Not proposed: moving work out of the receiver (it is the radio's only M17 demodulator), or masking interrupts.

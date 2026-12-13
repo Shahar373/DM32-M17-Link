@@ -231,6 +231,35 @@ void m17l_rf_apps_rx_packet(const uint8_t lsf[30], const uint8_t *td, uint16_t l
 	m17l_apps_rx_packet(&app, addr48(lsf + 6), addr48(lsf), td[0], td + 1, (size_t)len - 1u);
 }
 
+// ---- link quality: the M17 receiver's task writes, any task reads (m17l_lq.h: a sequence count, no lock) ----
+static m17l_lq_t lq;
+static volatile bool lq_ready;
+
+static m17l_lq_t *lq_w(void)
+{
+	if (!lq_ready) {
+		m17l_lq_init(&lq);
+		__asm__ volatile("" ::: "memory");
+		lq_ready = true;
+	}
+	return &lq;
+}
+
+static int16_t lq_rssi(void)
+{
+	int16_t r = ui_view()->rssi_dbm;	// the radio view's: 0 = none reported
+	return r != 0 ? r : (int16_t)M17L_LQ_RSSI_NONE;
+}
+
+void m17l_rf_lq_lsf(const uint8_t lsf[30]) { m17l_lq_lsf(lq_w(), addr48(lsf + 6), hal_millis()); }
+void m17l_rf_lq_frame(uint16_t fn_raw, int errs, bool lich_bad)
+{
+	m17l_lq_frame(lq_w(), fn_raw, errs, lich_bad, lq_rssi(), hal_millis());
+}
+void m17l_rf_lq_packet(const uint8_t lsf[30]) { m17l_lq_packet(lq_w(), addr48(lsf + 6), lq_rssi(), hal_millis()); }
+void m17l_rf_lq_end(void) { m17l_lq_end(lq_w(), hal_millis()); }
+const m17l_lq_t *m17l_rf_lq(void) { return lq_ready ? &lq : NULL; }
+
 // Audio callback: O(1)
 static bool tx_data(uint8_t out[8])
 {
@@ -368,12 +397,48 @@ HEALTH_PART health_codec(m17l_kv_fn kv, void *ctx)
 	kvf(kv, ctx, "health.audio_overruns", "%lu", (unsigned long)(vc.rx_dropped + vc.tx_dropped));
 }
 
+// Link quality of the transmission in progress or the last one, raw (m17l_lq.h; "-" when unavailable)
+HEALTH_PART health_lq(m17l_kv_fn kv, void *ctx)
+{
+	m17l_lq_tx_t c;
+	char b[24];
+	const m17l_lq_t *q = m17l_rf_lq();
+	if (q == NULL || !m17l_lq_current(q, &c)) {
+		kv(ctx, "lq.frames", "-");
+		return;
+	}
+	if (c.flags & M17L_LQ_F_SRC)
+		m17l_addr_text(c.src, b);
+	kv(ctx, "lq.src", (c.flags & M17L_LQ_F_SRC) ? b : "-");
+	kv(ctx, "lq.active", m17l_lq_active(&c, hal_millis()) ? "1" : "0");
+	kv(ctx, "lq.late", (c.flags & M17L_LQ_F_LATE) ? "1" : "0");
+	snprintf(b, sizeof b, "%u", (unsigned)c.frames);
+	kv(ctx, "lq.frames", b);
+	snprintf(b, sizeof b, "%u", (unsigned)c.frames_bad);
+	kv(ctx, "lq.frames_bad", b);
+	snprintf(b, sizeof b, "%u", (unsigned)c.lich_bad);
+	kv(ctx, "lq.lich_bad", b);
+	snprintf(b, sizeof b, "%u", (unsigned)c.fn_missing);
+	kv(ctx, "lq.fn_missing", b);
+	snprintf(b, sizeof b, "%lu", (unsigned long)c.bits_corrected);
+	kv(ctx, "lq.bits_corrected", b);
+	uint32_t cbr = m17l_lq_cbr_ppm(&c);
+	snprintf(b, sizeof b, "%lu", (unsigned long)cbr);
+	kv(ctx, "lq.corrected_ppm", cbr != UINT32_MAX ? b : "-");
+	int16_t r = m17l_lq_rssi_avg(&c);
+	snprintf(b, sizeof b, "%d", r);
+	kv(ctx, "lq.rssi_avg_dbm", r != M17L_LQ_RSSI_NONE ? b : "-");
+	snprintf(b, sizeof b, "%lu", (unsigned long)q->unattributed);
+	kv(ctx, "lq.unattributed", b);
+}
+
 void m17l_rf_health(m17l_kv_fn kv, void *ctx)
 {
 	const radio_view_t *v = ui_view();
 	health_radio(kv, ctx, v);
 	health_host(kv, ctx, false);
 	health_codec(kv, ctx);
+	health_lq(kv, ctx);
 #if CONFIG_TASK_STACKS
 	health_stacks(kv, ctx);
 #else

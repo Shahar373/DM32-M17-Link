@@ -15,6 +15,7 @@
 
 #if CONFIG_M17LINK_APPS
 #include "m17l_apps.h"
+#include "m17l_lq.h"
 
 // The UI task's instance (NULL before the first poll)
 m17l_apps_t *m17l_rf_apps(void);
@@ -34,5 +35,15 @@ uint8_t m17l_rf_scope_why(void);
 bool m17l_rf_scope_enabled(void);
 void m17l_rf_scope_enable(bool on);
 void m17l_rf_scope_tune(uint32_t hz);
+
+// Link quality (m17l_lq.h, docs/architecture/LINK_QUALITY_BACKEND.md): the M17 receiver's taps write it (its task
+// only), whatever the host link does. RSSI is the radio view's, sampled with each frame
+void m17l_rf_lq_lsf(const uint8_t lsf[30]);
+void m17l_rf_lq_frame(uint16_t fn_raw, int errs, bool lich_bad);
+void m17l_rf_lq_packet(const uint8_t lsf[30]);
+void m17l_rf_lq_end(void);
+// For the UI and the debug link (any task): the collector, read only through m17l_lq_current / _heard / _station,
+// which copy consistently. NULL until the receiver heard anything since power-on
+const m17l_lq_t *m17l_rf_lq(void);
 #endif
 #endif

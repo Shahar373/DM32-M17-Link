@@ -213,33 +213,53 @@ static uint32_t capabilities(void)
 }
 
 // ---- receiver taps --------------------------------------------------------------------------------------------------
-bool m17link_tap_wanted(void)
+// The host's copy of what the M17 receiver hears, while a host session is open on the M17 personality
+static bool host_wants(void)
 {
 	return personality == M17LINK_PERSONALITY_M17 && m17l_port_session(&port);
 }
 
+// The stream decode for the taps: for the host, and (with the apps) for link quality on every M17 reception. A build
+// with the apps decodes each frame for 1600 voice anyway, so this adds a call, not a decode
+bool m17link_tap_wanted(void)
+{
+	return CONFIG_M17LINK_APPS || host_wants();
+}
+
 void m17link_tap_lsf(const uint8_t lsf[30])
 {
-	if (m17link_tap_wanted())
+#if CONFIG_M17LINK_APPS
+	m17l_rf_lq_lsf(lsf);
+#endif
+	if (host_wants())
 		m17l_port_rx_lsf(&port, lsf);
 }
 
 void m17link_tap_stream(uint8_t lich_cnt, const uint8_t chunk[5], uint16_t fn_raw, const uint8_t payload[16], int errs,
 			bool lich_bad)
 {
-	if (m17link_tap_wanted())
+#if CONFIG_M17LINK_APPS
+	m17l_rf_lq_frame(fn_raw, errs, lich_bad);
+#endif
+	if (host_wants())
 		m17l_port_rx_stream(&port, lich_cnt, chunk, fn_raw, payload, errs, lich_bad);
 }
 
 void m17link_tap_packet(const uint8_t lsf[30], const uint8_t *type_and_data, uint16_t len)
 {
-	if (m17link_tap_wanted())
+#if CONFIG_M17LINK_APPS
+	m17l_rf_lq_packet(lsf);
+#endif
+	if (host_wants())
 		m17l_port_rx_packet(&port, lsf, type_and_data, len);
 }
 
 void m17link_tap_end(void)
 {
-	if (m17link_tap_wanted())
+#if CONFIG_M17LINK_APPS
+	m17l_rf_lq_end();
+#endif
+	if (host_wants())
 		m17l_port_rx_end(&port);
 }
 

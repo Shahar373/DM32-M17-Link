@@ -2,6 +2,7 @@
 /* Host tests for the standalone application layer (firmware/apps): VD protocol, messenger, record store, link
  * tester. SIMULATION only: nothing here touches a radio. */
 #include "m17l_apps.h"
+#include "m17l_lq.h"
 #include "m17l_lt.h"
 #include "m17l_msgr.h"
 #include "m17l_quick.h"
@@ -1400,6 +1401,135 @@ static void test_msg_sizes(void)
 }
 
 
+/* ---------------- link quality ---------------- */
+
+static void lq_tx(m17l_lq_t *q, uint32_t *now, uint16_t fn0, int n, int errs, int16_t rssi, bool eos)
+{
+    for (int i = 0; i < n; i++) {
+        *now += 40;
+        uint16_t fn = (uint16_t)((fn0 + i) & 0x7FFF);
+        if (eos && i == n - 1)
+            fn |= 0x8000u;
+        m17l_lq_frame(q, fn, errs, false, rssi, *now);
+    }
+}
+
+static void test_lq(void)
+{
+    static m17l_lq_t q;
+    m17l_lq_tx_t c;
+    m17l_lq_station_t s;
+    uint32_t now = 5000;
+    const uint64_t A = 0x0000000A0001ull, Bs = 0x0000000B0002ull, Cs = 0x0000000C0003ull;
+
+    m17l_lq_init(&q);
+    printf("link quality: %u B for %u stations (%u B each, %u B a transmission)\n", (unsigned)sizeof q,
+           (unsigned)M17L_LQ_STATIONS, (unsigned)sizeof(m17l_lq_station_t), (unsigned)sizeof(m17l_lq_tx_t));
+    CHECK(!m17l_lq_current(&q, &c) && !m17l_lq_heard(&q, 0, &s) && !m17l_lq_station(&q, A, &s));
+
+    /* a normal transmission: LSF, 25 frames, end of stream */
+    m17l_lq_lsf(&q, A, now);
+    lq_tx(&q, &now, 0, 10, 3, -90, false);
+    CHECK(m17l_lq_current(&q, &c) && m17l_lq_active(&c, now) && c.src == A && c.frames == 10);
+    CHECK(m17l_lq_station(&q, A, &s) && s.last.frames == 10 && (s.last.flags & M17L_LQ_F_OPEN));   /* live */
+    lq_tx(&q, &now, 10, 15, 3, -94, true);
+    CHECK(m17l_lq_current(&q, &c) && !m17l_lq_active(&c, now) && (c.flags & M17L_LQ_F_EOS) && !(c.flags & M17L_LQ_F_LATE));
+    CHECK(c.frames == 25 && c.frames_bad == 0 && c.bits_corrected == 75 && c.fn_missing == 0);
+    CHECK(c.rssi_min == -94 && c.rssi_max == -90 && m17l_lq_rssi_avg(&c) == (int16_t)((10 * -90 + 15 * -94) / 25));
+    CHECK(m17l_lq_cbr_ppm(&c) == 75u * 1000000u / (272u * 25u));
+    CHECK(m17l_lq_station(&q, A, &s) && s.transmissions == 1 && s.rssi_avg == m17l_lq_rssi_avg(&c));
+    const int16_t a_avg1 = s.rssi_avg;
+    CHECK(s.cbr_avg_ppm == m17l_lq_cbr_ppm(&c) && q.transmissions == 1 && q.unattributed == 0);
+    CHECK(m17l_lq_covers(&s.last, now - 100) && !m17l_lq_covers(&s.last, now + 2000));
+
+    /* late entry: frames first, the LSF from the LICH later */
+    now += 3000;
+    lq_tx(&q, &now, 300, 6, 0, -100, false);
+    CHECK(m17l_lq_current(&q, &c) && !(c.flags & M17L_LQ_F_SRC));
+    m17l_lq_lsf(&q, Bs, now);
+    lq_tx(&q, &now, 306, 6, 0, -100, false);
+    m17l_lq_end(&q, now);                               /* loss of signal */
+    CHECK(m17l_lq_station(&q, Bs, &s) && s.last.frames == 12 && (s.last.flags & M17L_LQ_F_LATE));
+    CHECK(!(s.last.flags & M17L_LQ_F_EOS) && !(s.last.flags & M17L_LQ_F_OPEN));
+
+    /* a new source without an end in between: two transmissions, each to its own station */
+    now += 3000;
+    m17l_lq_lsf(&q, A, now);
+    lq_tx(&q, &now, 0, 5, 1, -80, false);
+    m17l_lq_lsf(&q, Cs, now);
+    lq_tx(&q, &now, 0, 7, 2, -70, true);
+    CHECK(m17l_lq_station(&q, A, &s) && s.last.frames == 5 && s.transmissions == 2 && !(s.last.flags & M17L_LQ_F_EOS));
+    CHECK(s.rssi_avg == (int16_t)(a_avg1 + (-80 - a_avg1) / 4));   /* the average over A's transmissions */
+    CHECK(m17l_lq_station(&q, Cs, &s) && s.last.frames == 7 && s.last.bits_corrected == 14);
+    /* recently heard: newest first */
+    CHECK(m17l_lq_heard(&q, 0, &s) && s.last.src == Cs);
+    CHECK(m17l_lq_heard(&q, 1, &s) && s.last.src == A);
+    CHECK(m17l_lq_heard(&q, 2, &s) && s.last.src == Bs && !m17l_lq_heard(&q, 3, &s));
+
+    /* never attributed: frames and an end, no LSF */
+    uint32_t un = q.unattributed;
+    lq_tx(&q, &now, 0, 4, 0, M17L_LQ_RSSI_NONE, false);
+    m17l_lq_end(&q, now);
+    CHECK(q.unattributed == un + 1 && m17l_lq_current(&q, &c) && !(c.flags & M17L_LQ_F_SRC));
+    CHECK(m17l_lq_rssi_avg(&c) == M17L_LQ_RSSI_NONE && c.rssi_n == 0 && c.rssi_min == M17L_LQ_RSSI_NONE);
+
+    /* frame numbers: 2 missing; a large jump is a resync, not losses; a failed decode counts as bad */
+    m17l_lq_lsf(&q, A, now);
+    m17l_lq_frame(&q, 0, 0, false, -90, now += 40);
+    m17l_lq_frame(&q, 1, 0, false, -90, now += 40);
+    m17l_lq_frame(&q, 4, 0, false, -90, now += 40);
+    m17l_lq_frame(&q, 2000, 0, false, -90, now += 40);
+    m17l_lq_frame(&q, 0, -1, true, -90, now += 40);
+    m17l_lq_frame(&q, 0x7FFF, 0, false, -90, now += 40);
+    m17l_lq_frame(&q, 1, 0, false, -90, now += 40);     /* wraps 0x7FFF -> 1: one missing */
+    CHECK(m17l_lq_current(&q, &c) && c.fn_missing == 3 && c.frames_bad == 1 && c.lich_bad == 1 && c.frames == 7);
+    /* a silence of more than M17L_LQ_GAP_MS ends it; the next frames start a new one */
+    now += 1500;
+    m17l_lq_frame(&q, 50, 0, false, -90, now);
+    CHECK(m17l_lq_current(&q, &c) && c.frames == 1 && !(c.flags & M17L_LQ_F_SRC));
+    CHECK(m17l_lq_station(&q, A, &s) && s.last.frames == 7 && s.transmissions == 3);
+    m17l_lq_end(&q, now);
+
+    /* packets: counted for the station, flag the current transmission when it is the same source */
+    m17l_lq_lsf(&q, Cs, now);
+    m17l_lq_packet(&q, Cs, -60, now += 100);
+    m17l_lq_end(&q, now);
+    CHECK(m17l_lq_station(&q, Cs, &s) && s.packets == 1 && (s.last.flags & M17L_LQ_F_PACKET));
+    m17l_lq_packet(&q, OTHER, M17L_LQ_RSSI_NONE, now += 100);  /* a packet alone still says who was heard */
+    CHECK(m17l_lq_station(&q, OTHER, &s) && s.packets == 1 && s.transmissions == 0 && q.packets == 2);
+
+    /* the cache: the station heard longest ago makes room */
+    for (unsigned i = 0; i < M17L_LQ_STATIONS + 2u; i++) {
+        now += 100;
+        m17l_lq_lsf(&q, 0x100000ull + i, now);
+        lq_tx(&q, &now, 0, 2, 0, -100, true);
+    }
+    unsigned n = 0;
+    while (m17l_lq_heard(&q, n, &s))
+        n++;
+    CHECK(n == M17L_LQ_STATIONS && !m17l_lq_station(&q, Bs, &s));
+    CHECK(m17l_lq_heard(&q, 0, &s) && s.last.src == 0x100000ull + M17L_LQ_STATIONS + 1u);
+
+    /* saturation: counters stop at their maximum, they never wrap */
+    m17l_lq_lsf(&q, A, now);
+    for (uint32_t i = 0; i < 70000u; i++)
+        m17l_lq_frame(&q, (uint16_t)(i & 0x7FFF), 200, false, -50, now += 1);
+    CHECK(m17l_lq_current(&q, &c) && c.frames == 0xFFFF && c.bits_corrected == 0xFFFFu * 200u && c.rssi_n == 0xFFFF);
+    CHECK(m17l_lq_rssi_avg(&c) == -50 && m17l_lq_cbr_ppm(&c) == 200u * 1000000u / 272u);    /* consistent */
+    CHECK(m17l_lq_active(&c, now));
+    m17l_lq_frame(&q, 0x8000u, 0, false, -50, now += 1);  /* the end still ends it */
+    CHECK(m17l_lq_current(&q, &c) && (c.flags & M17L_LQ_F_EOS));
+    for (uint32_t i = 0; i < 70000u; i++)
+        m17l_lq_frame(&q, 0, -1, false, M17L_LQ_RSSI_NONE, now += 1);
+    CHECK(m17l_lq_current(&q, &c) && c.frames_bad == 0xFFFF && c.frames == 0xFFFF);
+    CHECK(m17l_lq_cbr_ppm(&c) == UINT32_MAX);           /* no decoded frame */
+    /* a reader during a write (odd sequence) never gets a torn copy: it reports failure */
+    q.seq |= 1u;
+    CHECK(!m17l_lq_current(&q, &c) && !m17l_lq_station(&q, A, &s));
+    q.seq++;
+    CHECK(m17l_lq_current(&q, &c));
+}
+
 /* ---------------- quick replies: the compact record ---------------- */
 
 static size_t qrec(uint8_t *o, unsigned ver, unsigned count, const uint8_t *ids, const char *const *texts)
@@ -1439,6 +1569,11 @@ static void test_quick(void)
                                       "OK 73" };
     static const uint8_t ids[] = { 5, 3, 99 };
     n = qrec(rec, 1, 3, ids, he);
+    /* the same bytes as tools/quick_replies.py writes for this document (tests/tools/test_quick_replies.py) */
+    static const uint8_t py[] = { 0x51, 0x52, 0x01, 0x03, 0x30, 0x00, 0x05, 0x0a, 0xd7, 0x94, 0xd7, 0xaa, 0xd7, 0xa7,
+                                  0xd7, 0x91, 0xd7, 0x9c, 0x03, 0x08, 0xd7, 0x91, 0xd7, 0x93, 0xd7, 0xa8, 0xd7, 0x9a,
+                                  0x63, 0x05, 0x4f, 0x4b, 0x20, 0x37, 0x33, 0xc6, 0x03 };
+    CHECK(n == sizeof py && memcmp(rec, py, n) == 0);
     CHECK(m17l_quick_apply(&b, rec, n) == M17L_QUICK_OK);
     CHECK(strcmp(b.quick[0], he[0]) == 0 && m17l_msgr_quick_id(&b, 0) == 5 && m17l_msgr_quick_id(&b, 2) == 99);
     for (unsigned i = 3; i < M17L_MSGR_QUICK; i++)
@@ -1526,6 +1661,7 @@ int main(void)
     test_msg_sizes();
     test_msg_sizes_apps();
     test_quick();
+    test_lq();
     test_store();
     test_log();
     test_lt();

@@ -96,6 +96,45 @@ First boot: home screen within about 5 s; **switch TX inhibit on with the keypad
 
 ## 3. Measure (Windows PowerShell, Studio and every other COM4 user closed)
 
+### 3.0 One command (cycle 2 kit, recommended)
+
+Windows 11, Python 3.12 (`py`), CH340 cable on COM4. The kit is two host scripts from the branch head
+(`tools/diagnostics/hw_collect.py` and `tools/diagnostics/c1a_report.py`, copied together to
+`C:\dm32\m17link\kit\`). They run on the PC only: **the images stay the ones built at `fef59f1`** above (the
+message, quick reply and link quality work of cycle 2 is not in them, on purpose). The collector sends only an
+allowlist of read-only debug requests (version, tasks cpu, view tasks/tasks_cpu/watchdog/m17link/m17_c16/m17_cal/air,
+m17 bench): it **never transmits, never flashes, never writes a setting and never resets the radio**, and it refuses
+anything else before a process starts. See the plan without touching the radio:
+
+```powershell
+py C:\dm32\m17link\kit\hw_collect.py plan
+```
+
+Image A installed, TX inhibit on, an M17 channel selected, receive only, idle for 1 minute after boot:
+
+```powershell
+py C:\dm32\m17link\kit\hw_collect.py collect --port COM4 --client C:\dm32\m17link\tools-fef59f1\rfoundry_debug.py --label A --sha256 c03fd29a6761bf9e351bdc2fa01f7558cf1f3a1d9a439b5e80ea0d99294f976e --out C:\dm32\m17link\results\A
+```
+
+It takes about two minutes: version, tasks cpu, tasks, **five benches 10 s apart**, tasks again, tasks cpu again,
+watchdog, m17link, m17_c16, air. `results\A` then holds one file per request, `collect.json` (requests, exit codes,
+times, SHA-256 of each file), `stats.md` (mean/min/max/stdev of every numeric bench key over the five runs) and
+`summary.md` (`c1a_report.py` over the files). Exit 0: every request answered; 1: look at `collect.json`; 2: bad
+input (wrong port name, wrong client path, bad hash), nothing was sent.
+
+After image B (section 4), the same command with `--label B`, image B's hash and `--out ...\results\B`, then:
+
+```powershell
+py C:\dm32\m17link\kit\hw_collect.py compare C:\dm32\m17link\results\A C:\dm32\m17link\results\B -o C:\dm32\m17link\results\A_vs_B.md
+```
+
+The `dmr` soft-modem task's load during M17 reception shows in `cpu_before.txt`/`cpu_after.txt` (its CPU share)
+and in the benches' `c16.steal_by` (RTOS_TIMING_AUDIT.md section 7). `air.txt` prints `air.rx_work_us` only while the
+debug link's own air bench session is open, so on a normal M17 channel it is expected without those two keys. Send
+back the whole `results` folder. The manual steps below give the same files.
+
+### 3.1 By hand
+
 ```powershell
 cd C:\dm32\m17link\tools-fef59f1
 ```
