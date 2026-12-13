@@ -213,6 +213,9 @@ class MainWindow(QtWidgets.QMainWindow):
         from . import file_view as FV
         self.files = FV.FileTransferView()
         msg_tabs.addTab(self.files, "Files")
+        from . import quick_replies_view as QV
+        self.quick = QV.QuickRepliesView()
+        msg_tabs.addTab(self.quick, "Quick replies")
         self.tabs.addTab(msg_tabs, "Messenger")
         self.linktest = AP.LinkTestView()
         self.tabs.addTab(self.linktest, "Link test")

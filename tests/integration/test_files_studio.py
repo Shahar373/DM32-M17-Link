@@ -82,3 +82,27 @@ def test_main_window_has_the_files_tab(app):
         w.close()
         app.processEvents()
         assert not w.files.session._worker.is_alive()
+
+
+def test_quick_replies_tab_counts_bytes_and_saves_only_what_fits(app, tmp_path):
+    from m17link import quick_replies as Q
+    from m17link_studio.quick_replies_view import QuickRepliesView
+    v = QuickRepliesView()
+    try:
+        assert v.table.rowCount() == 6 and v.table.item(0, 2).text() == "10/24"
+        assert "fits" in v.status.text()
+        v.table.item(1, 1).setText("אצור קשר בהמשך")                      # 26 bytes (Session 3 doc says 28)
+        assert v.table.item(1, 2).text() == "26/24" and "26 bytes" in v.status.text()
+        if os.environ.get("M17LINK_SCREENSHOTS"):
+            v.resize(860, 460)
+            v.grab().save(str(ROOT / "docs/ui-ux/studio/quick_replies_tab.png"))
+        assert not v.save(str(tmp_path / "q.json")) and not (tmp_path / "q.json").exists()
+        v.limits.setCurrentIndex(1)                                        # proposed 48 B: fits
+        assert v.save(str(tmp_path / "q.json"))
+        doc = Q.loads((tmp_path / "q.json").read_bytes())
+        assert doc["replies"][1]["text"] == "אצור קשר בהמשך" and doc["max_bytes"] == 48
+        v.limits.setCurrentIndex(0)
+        v.load(str(tmp_path / "q.json"))
+        assert "Loaded with problems" in v.status.text()
+    finally:
+        v.close()
