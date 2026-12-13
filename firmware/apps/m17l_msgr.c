@@ -20,6 +20,21 @@ static uint64_t own(const m17l_msgr_t *m)
 static const char *const default_quick[] = {
     "QSL", "On my way", "Call me", "OK", "Standing by", "QRT for now", "Where are you?", "Test, please reply",
 };
+#define DEFAULT_QUICK (sizeof default_quick / sizeof default_quick[0])
+
+static bool text_fits(const char *t, size_t max);
+
+/* The default quick replies, ids 1..8 in order; slots past the defaults (M17L_MSGR_QUICK > 8) stay empty */
+void m17l_msgr_quick_defaults(m17l_msgr_t *m)
+{
+    memset(m->quick, 0, sizeof m->quick);
+    memset(m->quick_id, 0, sizeof m->quick_id);
+    for (unsigned i = 0; i < M17L_MSGR_QUICK && i < DEFAULT_QUICK; i++)
+        if (text_fits(default_quick[i], M17L_MSGR_QUICK_LEN)) {
+            strcpy(m->quick[i], default_quick[i]);
+            m->quick_id[i] = (uint8_t)(i + 1u);
+        }
+}
 
 void m17l_msgr_init(m17l_msgr_t *m, const m17l_msgr_ops_t *ops, m17l_vd_tx_t *vtx)
 {
@@ -34,8 +49,7 @@ void m17l_msgr_init(m17l_msgr_t *m, const m17l_msgr_ops_t *ops, m17l_vd_tx_t *vt
     m->set.via = M17L_VIA_PACKET;
     m->next_local = 1;
     m->next_wire = 1;
-    for (unsigned i = 0; i < M17L_MSGR_QUICK; i++)
-        m17l_msgr_set_quick(m, i, default_quick[i]);
+    m17l_msgr_quick_defaults(m);
 }
 
 const char *m17l_state_name(uint8_t state)
@@ -44,11 +58,27 @@ const char *m17l_state_name(uint8_t state)
     return state <= M17L_MSG_FAILED ? names[state] : "?";
 }
 
+/* 1..max bytes of strict UTF-8 */
+static bool text_fits(const char *t, size_t max)
+{
+    size_t n = t != NULL ? strlen(t) : 0;
+    return n >= 1 && n <= max && m17l_utf8_ok((const uint8_t *)t, n);
+}
+
+/* what the store keeps: M17L_MSGR_TEXT bytes (80, the VD limit, unless CONFIG_M17LINK_MSG_LONG) */
 static bool utf8_text_ok(const char *t)
 {
-    m17l_vd_msg_t probe;
-    memset(&probe, 0, sizeof probe);
-    return m17l_vd_set_text(&probe, t);
+    return text_fits(t, M17L_MSGR_TEXT);
+}
+
+/* The longest prefix of t (n bytes) that is at most max bytes of valid UTF-8 ending on a character boundary */
+static size_t utf8_prefix(const char *t, size_t n, size_t max)
+{
+    if (n > max)
+        n = max;
+    while (n > 0 && !m17l_utf8_ok((const uint8_t *)t, n))
+        n--;
+    return n;
 }
 
 /* ---- lists ------------------------------------------------------------------------------------------------------- */
@@ -131,11 +161,58 @@ const m17l_station_t *m17l_msgr_station_at(const m17l_msgr_t *m, unsigned i)
     return i < M17L_MSGR_STATIONS && m->stations[i].addr != 0 ? &m->stations[i] : NULL;
 }
 
+/* Slot i: a new text keeps the slot's id, or takes the lowest free one; "" empties the slot (id 0) */
 bool m17l_msgr_set_quick(m17l_msgr_t *m, unsigned i, const char *text)
 {
-    if (i >= M17L_MSGR_QUICK || text == NULL || strlen(text) > M17L_MSGR_QUICK_LEN || !utf8_text_ok(text))
+    if (i >= M17L_MSGR_QUICK || text == NULL)
         return false;
+    if (text[0] == '\0') {
+        m->quick[i][0] = '\0';
+        m->quick_id[i] = 0;
+        return true;
+    }
+    if (!m17l_quick_text_ok(text, strlen(text), M17L_MSGR_QUICK_LEN))
+        return false;
+    if (m->quick_id[i] == 0) {
+        uint8_t id = 1;
+        for (unsigned k = 0; k < M17L_MSGR_QUICK; k++)
+            if (m->quick_id[k] == id) {
+                id++;
+                k = (unsigned)-1;       /* rescan: ids are few (32 at most) */
+            }
+        m->quick_id[i] = id;            /* at most 32 slots, so an id <= 32 is always free */
+    }
     strcpy(m->quick[i], text);
+    return true;
+}
+
+uint8_t m17l_msgr_quick_id(const m17l_msgr_t *m, unsigned i)
+{
+    return i < M17L_MSGR_QUICK ? m->quick_id[i] : 0;
+}
+
+/* Text a quick reply may hold: 1..max bytes of strict UTF-8 without control characters (C0, DEL, C1) or bidi
+ * formatting marks (ALM, LRM, RLM, LRE..RLO, LRI..PDI). NFC is the desktop's check (it needs Unicode tables) */
+bool m17l_quick_text_ok(const char *t, size_t n, size_t max)
+{
+    const uint8_t *s = (const uint8_t *)t;
+    if (n == 0 || n > max || !m17l_utf8_ok(s, n))
+        return false;
+    for (size_t i = 0; i < n; i++) {
+        if (s[i] < 0x20u || s[i] == 0x7Fu)
+            return false;
+        if (s[i] == 0xC2u && i + 1 < n && s[i + 1] >= 0x80u && s[i + 1] <= 0x9Fu)
+            return false;                                       /* U+0080..U+009F */
+        if (s[i] == 0xD8u && i + 1 < n && s[i + 1] == 0x9Cu)
+            return false;                                       /* U+061C ALM */
+        if (s[i] == 0xE2u && i + 2 < n) {
+            uint8_t b1 = s[i + 1], b2 = s[i + 2];
+            if (b1 == 0x80u && (b2 == 0x8Eu || b2 == 0x8Fu || (b2 >= 0xAAu && b2 <= 0xAEu)))
+                return false;                                   /* U+200E/F, U+202A..U+202E */
+            if (b1 == 0x81u && b2 >= 0xA6u && b2 <= 0xA9u)
+                return false;                                   /* U+2066..U+2069 */
+        }
+    }
     return true;
 }
 
@@ -194,10 +271,16 @@ static void build_vd(const m17l_msgr_t *m, const m17l_msg_t *e, uint64_t dst, m1
 static bool transmit(m17l_msgr_t *m, m17l_msg_t *e)
 {
     m17l_vd_msg_t msg;
-    uint8_t buf[M17L_VD_MSG_MAX + 1];
+    /* SMS: the text and its NUL. A store limit above the VD one needs the larger buffer (UI task stack) */
+    uint8_t buf[(M17L_MSGR_TEXT > M17L_VD_MSG_MAX ? M17L_MSGR_TEXT : M17L_VD_MSG_MAX) + 1];
     size_t n;
 
     e->at_ms = now(m);
+    if (!(e->flags & M17L_MSG_F_SMS) && strlen(e->text) > M17L_VD_TEXT_MAX) {
+        e->state = M17L_MSG_FAILED;     /* a VD message (receipt, voice, status) holds 80 bytes: never cut silently */
+        m->c.tx_refused++;
+        return false;
+    }
     if (own(m) == 0) {
         e->state = M17L_MSG_FAILED;
         m->c.tx_refused++;
@@ -240,7 +323,12 @@ static uint32_t send_new(m17l_msgr_t *m, uint64_t dst, const char *utf8, bool st
 {
     if (dst == 0 || dst > BROADCAST || (via != M17L_VIA_PACKET && via != M17L_VIA_VOICE))
         return 0;
-    if (status ? (code == 0 || (utf8 != NULL && utf8[0] != '\0' && !utf8_text_ok(utf8))) : !utf8_text_ok(utf8))
+    if (status ? (code == 0 || (utf8 != NULL && utf8[0] != '\0' && !text_fits(utf8, M17L_VD_TEXT_MAX)))
+               : !utf8_text_ok(utf8))
+        return 0;
+    /* longer than a VD message (only with a store limit above 80): standard SMS by packet, never by voice */
+    bool long_text = !status && strlen(utf8) > M17L_VD_TEXT_MAX;
+    if (long_text && via != M17L_VIA_PACKET)
         return 0;
     m17l_msg_t *e = list_push(m->sent, &m->n_sent, M17L_MSGR_SENT, &m->c.sent_evicted);
     e->local = m->next_local++;
@@ -252,7 +340,9 @@ static uint32_t send_new(m17l_msgr_t *m, uint64_t dst, const char *utf8, bool st
     e->code = code;
     if (status)
         e->flags |= M17L_MSG_F_STATUS;
-    if (m->set.ask_receipt && dst != BROADCAST)
+    if (long_text)
+        e->flags |= M17L_MSG_F_SMS | M17L_MSG_F_LONG;  /* no receipt: the VD message that asks for one is 80 bytes */
+    else if (m->set.ask_receipt && dst != BROADCAST)
         e->flags |= M17L_MSG_F_ACKREQ;
     else if (!status && via == M17L_VIA_PACKET)
         e->flags |= M17L_MSG_F_SMS;     /* plain text, no receipt: standard M17 SMS, readable by any M17 radio */
@@ -458,16 +548,15 @@ void m17l_msgr_rx_sms(m17l_msgr_t *m, uint64_t src, uint64_t dst, const char *ut
         char cut[M17L_MSGR_TEXT + 1];
         if (utf8 == NULL || utf8[0] == '\0')
             return;
-        /* longer than our store: keep what fits, on a character boundary */
-        size_t n = strlen(utf8) > M17L_MSGR_TEXT ? M17L_MSGR_TEXT : strlen(utf8);
-        memcpy(cut, utf8, n);
-        cut[n] = '\0';
-        while (n > 0 && !utf8_text_ok(cut))
-            cut[--n] = '\0';
+        /* longer than our store (or invalid past some point): keep what fits, on a character boundary, and say so */
+        size_t n = utf8_prefix(utf8, strlen(utf8), M17L_MSGR_TEXT);
         if (n == 0)
             return;
+        memcpy(cut, utf8, n);
+        cut[n] = '\0';
         m->c.rx_sms++;
-        inbox_add(m, src, cut, M17L_MSG_F_SMS, 0);
+        m->c.rx_cut++;
+        inbox_add(m, src, cut, M17L_MSG_F_SMS | M17L_MSG_F_CUT, 0);
         return;
     }
     m->c.rx_sms++;
@@ -513,7 +602,11 @@ uint32_t m17l_crc32(const uint8_t *data, size_t len)
 }
 
 #define IMG_MAGIC 0x4D31374Du   /* "M17M" */
-#define IMG_VERSION 1u
+#define IMG_VERSION 1u         /* the default sizes (80 / 8 x 24) and quick ids 1..8 in slot order */
+#define IMG_VERSION_SIZES 2u   /* + text limit, quick count, quick length and one id per quick reply */
+#define V1_TEXT 80u
+#define V1_QUICK 8u
+#define V1_QUICK_LEN 24u
 
 typedef struct {
     uint8_t *p;
@@ -543,13 +636,22 @@ static uint8_t r8(rd_t *r) { if (r->at < r->len) return r->p[r->at++]; r->ok = f
 static uint16_t r16(rd_t *r) { uint16_t h = r8(r); return (uint16_t)((h << 8) | r8(r)); }
 static uint32_t r32(rd_t *r) { uint32_t h = r16(r); return (h << 16) | r16(r); }
 static uint64_t r48(rd_t *r) { uint64_t h = r16(r); return (h << 32) | r32(r); }
-static bool rstr(rd_t *r, char *out, size_t max)
+/* A string of at most `limit` bytes (the image's own limit) kept in out (max + 1 bytes, this build's limit). A longer
+ * one keeps its longest valid prefix of at most max bytes and sets *cut; invalid UTF-8 within max fails the image */
+static bool rstr(rd_t *r, char *out, size_t max, size_t limit, bool *cut)
 {
-    size_t n = r8(r);
-    if (n > max) { r->ok = false; return false; }
-    for (size_t i = 0; i < n; i++) out[i] = (char)r8(r);
-    out[n] = '\0';
-    return r->ok && (n == 0 || utf8_text_ok(out));
+    size_t n = r8(r), k = n > max ? max : n;
+    if (n > limit) { r->ok = false; return false; }
+    for (size_t i = 0; i < n; i++) {
+        uint8_t c = r8(r);
+        if (i < k) out[i] = (char)c;
+    }
+    if (n > k) {
+        k = utf8_prefix(out, k, max);
+        *cut = true;
+    }
+    out[k] = '\0';
+    return r->ok && m17l_utf8_ok((const uint8_t *)out, k) && (n == 0 || k > 0);
 }
 
 static void wmsg(wr_t *w, const m17l_msg_t *e)
@@ -565,8 +667,9 @@ static void wmsg(wr_t *w, const m17l_msg_t *e)
     wstr(w, e->text, M17L_MSGR_TEXT);
 }
 
-static bool rmsg(rd_t *r, m17l_msg_t *e)
+static bool rmsg(rd_t *r, m17l_msg_t *e, size_t text_limit)
 {
+    bool cut = false;
     memset(e, 0, sizeof *e);
     e->local = r32(r);
     e->wire_id = r16(r);
@@ -575,22 +678,46 @@ static bool rmsg(rd_t *r, m17l_msg_t *e)
     e->via = r8(r);
     e->flags = r8(r);
     e->code = r8(r);
-    return rstr(r, e->text, M17L_MSGR_TEXT) && e->local != 0 && e->state <= M17L_MSG_FAILED && e->via <= 1;
+    if (!rstr(r, e->text, M17L_MSGR_TEXT, text_limit, &cut))
+        return false;
+    if (cut)
+        e->flags |= M17L_MSG_F_CUT;
+    return e->local != 0 && e->state <= M17L_MSG_FAILED && e->via <= 1;
+}
+
+/* Version 1 holds the default sizes with ids 1..n in slot order (an empty slot has id 0); anything else needs 2 */
+static bool v1_enough(const m17l_msgr_t *m)
+{
+    if (!M17L_MSGR_SIZES_DEFAULT)
+        return false;
+    for (unsigned i = 0; i < M17L_MSGR_QUICK; i++)
+        if (m->quick_id[i] != (m->quick[i][0] != '\0' ? i + 1u : 0u))
+            return false;
+    return true;
 }
 
 size_t m17l_msgr_save(const m17l_msgr_t *m, uint8_t *out, size_t cap)
 {
     wr_t w = { out, 0, cap, true };
+    bool v1 = v1_enough(m);
 
     w32(&w, IMG_MAGIC);
-    w8(&w, IMG_VERSION);
+    w8(&w, v1 ? IMG_VERSION : IMG_VERSION_SIZES);
     w16(&w, 0);                         /* length, patched below */
     w8(&w, (uint8_t)((m->set.share_location ? 1 : 0) | (m->set.share_battery ? 2 : 0) | (m->set.receipts ? 4 : 0) |
                      (m->set.ask_receipt ? 8 : 0) | (m->set.via ? 16 : 0)));
     w32(&w, m->next_local);
     w16(&w, m->next_wire);
-    for (unsigned i = 0; i < M17L_MSGR_QUICK; i++)
+    if (!v1) {
+        w8(&w, (uint8_t)M17L_MSGR_TEXT);
+        w8(&w, (uint8_t)M17L_MSGR_QUICK);
+        w8(&w, (uint8_t)M17L_MSGR_QUICK_LEN);
+    }
+    for (unsigned i = 0; i < M17L_MSGR_QUICK; i++) {
+        if (!v1)
+            w8(&w, m->quick_id[i]);
         wstr(&w, m->quick[i], M17L_MSGR_QUICK_LEN);
+    }
     w8(&w, m->n_inbox);
     for (unsigned i = 0; i < m->n_inbox; i++)
         wmsg(&w, &m->inbox[i]);
@@ -613,8 +740,12 @@ static bool parse(m17l_msgr_t *m, const uint8_t *in, size_t len)
     rd_t r = { in, 0, len, true };
     m17l_msg_t scratch;
     char qbuf[M17L_MSGR_QUICK_LEN + 1];
+    uint8_t ids[M17L_MSGR_QUICK];
 
-    if (in == NULL || len < 11 || r32(&r) != IMG_MAGIC || r8(&r) != IMG_VERSION)
+    if (in == NULL || len < 11 || r32(&r) != IMG_MAGIC)
+        return false;
+    uint8_t ver = r8(&r);
+    if (ver != IMG_VERSION && ver != IMG_VERSION_SIZES)
         return false;
     size_t total = r16(&r);
     if (total != len || m17l_crc32(in, len - 4) !=
@@ -632,16 +763,46 @@ static bool parse(m17l_msgr_t *m, const uint8_t *in, size_t len)
         m->set.via = (f & 16) ? M17L_VIA_VOICE : M17L_VIA_PACKET;
         m->next_wire = next_wire;
     }
-    for (unsigned i = 0; i < M17L_MSGR_QUICK; i++)
-        if (!rstr(&r, m != NULL ? m->quick[i] : qbuf, M17L_MSGR_QUICK_LEN))
+    unsigned text_limit = V1_TEXT, qn = V1_QUICK, qlen = V1_QUICK_LEN;
+    if (ver == IMG_VERSION_SIZES) {
+        text_limit = r8(&r);
+        qn = r8(&r);
+        qlen = r8(&r);
+        if (text_limit < V1_TEXT || qn == 0 || qn > 32u || qlen == 0 || qlen > text_limit)
             return false;
+    }
+    /* quick replies: those past this build's count are dropped, missing ones stay empty; a cut one keeps its id */
+    memset(ids, 0, sizeof ids);
+    if (m != NULL) {
+        memset(m->quick, 0, sizeof m->quick);
+        memset(m->quick_id, 0, sizeof m->quick_id);
+    }
+    for (unsigned i = 0; i < qn; i++) {
+        bool cut = false, keep = i < M17L_MSGR_QUICK;
+        uint8_t id = ver == IMG_VERSION_SIZES ? r8(&r) : (uint8_t)(i + 1u);
+        char *dst = keep && m != NULL ? m->quick[i] : qbuf;
+        if (!rstr(&r, dst, M17L_MSGR_QUICK_LEN, qlen, &cut))
+            return false;
+        if (ver != IMG_VERSION_SIZES && dst[0] == '\0')
+            id = 0;
+        if (id > 99u || (id == 0) != (dst[0] == '\0'))
+            return false;               /* an id for each text, 1..99 */
+        if (!keep || id == 0)
+            continue;
+        for (unsigned k = 0; k < i; k++)
+            if (ids[k] == id)
+                return false;           /* ids are unique */
+        ids[i] = id;
+        if (m != NULL)
+            m->quick_id[i] = id;
+    }
     for (unsigned list = 0; list < 2; list++) {
         uint8_t n = r8(&r), cap = list == 0 ? M17L_MSGR_INBOX : M17L_MSGR_SENT;
         if (n > cap)
             return false;
         for (unsigned i = 0; i < n; i++) {
             m17l_msg_t *e = m == NULL ? &scratch : list == 0 ? &m->inbox[i] : &m->sent[i];
-            if (!rmsg(&r, e))
+            if (!rmsg(&r, e, text_limit))
                 return false;
             if (e->local >= next_local)
                 next_local = e->local + 1;   /* ids stay unique */

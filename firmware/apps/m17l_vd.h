@@ -99,6 +99,9 @@ int m17l_vd_decode(const uint8_t *in, size_t len, m17l_vd_msg_t *m);
 /* The total length a message that starts with these bytes will have once complete (0: not yet known, < 0: bad) */
 int m17l_vd_peek_len(const uint8_t *in, size_t have);
 
+/* Strict UTF-8 check of n bytes (no NUL, no overlong forms, no surrogates); n == 0 is valid */
+bool m17l_utf8_ok(const uint8_t *s, size_t n);
+
 /* Body builders (false: does not fit / invalid) and readers */
 bool m17l_vd_set_text(m17l_vd_msg_t *m, const char *utf8);
 bool m17l_vd_set_location(m17l_vd_msg_t *m, const m17l_vd_location_t *l);

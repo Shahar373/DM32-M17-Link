@@ -1,0 +1,68 @@
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 179fe437..6efd39bc 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -7453,6 +7453,14 @@ void __attribute__((noinline)) radio_sm_m17_msg_accept(radio_sm_t *sm, const rad
+ 		m17_csma_init(&sm->m17_msg.csma);
+ 		return;
+ 	}
++#if CONFIG_M17LINK_KISS
++	// DM32-M17-Link (Session 2, overlay 0103): a host stream refused here never reaches m17_msg_finish, which is where
++	// an accepted one gives its queue back. Without this the queue stayed open: radio_m17_host_stream_busy() held, and
++	// every later host stream was refused until the channel changed. The queue is shared: while another stream
++	// request is in flight it is that one's, and stays
++	if (request->stream_data != 0 && (sm->m17_msg.request == NULL || sm->m17_msg.request->stream_data == 0))
++		radio_m17_host_stream_cancel();
++#endif
+ 	complete(request->serial, reason);
+ }
+ 
+diff --git a/tests/host/m17MessageRadioTest.c b/tests/host/m17MessageRadioTest.c
+index 724d31f4..7c4e1f69 100644
+--- a/tests/host/m17MessageRadioTest.c
++++ b/tests/host/m17MessageRadioTest.c
+@@ -278,6 +278,16 @@ void m17link_tap_packet(const uint8_t lsf[30], const uint8_t *type_and_data, uin
+ 
+ // DM32-M17-Link host streams through the real radio core: the same slot, route and guards as a message, no CSMA wait,
+ // keyed only once the host's first frames are queued, ended by the end frame, a cancel, the 10.5 s limit or the TOT
++static unsigned second_completions;
++static uint8_t second_reason;
++
++static void second_complete(uint64_t serial, uint8_t reason)
++{
++	(void)serial;
++	second_reason = reason;
++	second_completions++;
++}
++
+ static void stream_submit(uint8_t dtype)
+ {
+ 	message = (radio_m17_msg_tx_request_t){
+@@ -382,6 +392,27 @@ static void test_host_streams(void)
+ 	radio_sm_m17_msg_accept(&sm, &message, packet_complete, now);
+ 	packet_result(RADIO_M17_MSG_TX_CONTEXT);
+ 	CHECK(!hw.keyed);
++	// and the queue is given back (Session 2, overlay 0103): a refusal at accept left it open, so the radio reported
++	// busy for good and refused every later host stream
++	CHECK(!radio_m17_host_stream_busy() && !radio_m17_host_stream_push((const uint8_t[16]){ 0 }, false));
++
++	// refused at accept for the guard (a second stream request while one is in flight): the first keeps the queue
++	packet_setup();
++	radio_m17_host_stream_open();
++	stream_frames(2, false);
++	stream_submit(1);
++	CHECK(sm.m17_msg.request != NULL);
++	radio_m17_msg_tx_request_t second = { .serial = next_serial + 1000u, .destination = m17_destination("INFO"),
++		.generation = sm.view.m17_selected.generation, .stream_data = 1 };
++	second_completions = 0;
++	radio_sm_m17_msg_accept(&sm, &second, second_complete, now);
++	CHECK(second_completions == 1 && second_reason == RADIO_M17_MSG_TX_GUARD);
++	CHECK(radio_m17_host_stream_busy() && radio_m17_host_stream_push((const uint8_t[16]){ 0 }, true));
++	packet_tick(5);
++	CHECK(hw.keyed);
++	packet_provider_done(AIR_TX_END_DRAINED, false);
++	packet_result(RADIO_M17_MSG_TX_SENT);
++	CHECK(!radio_m17_host_stream_busy());
+ }
+ #endif
+ 

@@ -3,7 +3,7 @@
 """C1a operator report: the no-RF codec bench and the resource readings, as a readable pass/fail page.
 
 The tool measures nothing. It reads values the operator saved from the radio (RadioFoundry's debug link:
-``rfoundry_debug.py m17 bench`` and ``view --section m17_cal/tasks/watchdog/m17link``, or a Studio Health
+``rfoundry_debug.py m17 bench`` and ``view --section m17_cal/m17_c16/tasks/watchdog/m17link``, or a Studio Health
 JSONL/CSV export). It checks them against the pass conditions in docs/release/RXTX_OPERATOR_TEST_PLAN.md (C1a, C2, C3,
 C4) and prints a Markdown report.
 
@@ -114,6 +114,7 @@ class Report:
         self.margin_pct = margin_pct
         self.sha256 = sha256 or self.get("sha256") or ""
         self.checks: List[Check] = []
+        self.rate_note = False
 
     def get(self, name: str) -> Optional[str]:
         for k in ALIASES.get(name, [name]):
@@ -155,6 +156,7 @@ class Report:
             if duration is not None:
                 self.add("DSP", stage, f"{duration:.3f} ms per 40 ms frame",
                          "scheduled replay, includes interruptions", "INFO")
+        self.diagnose(limit)
         late = _num(self.get("late"))
         self.add("C1b", "deadline misses (late halves)", "-" if late is None else f"{int(late)}", "0",
                  "INFO" if late is None else "PASS" if late == 0 else "FAIL")
@@ -184,6 +186,56 @@ class Report:
                      "INFO" if d is None or drop == "apps.tx_refused" else "PASS" if d == 0 else "FAIL")
         return self
 
+    def diagnose(self, limit: float) -> None:
+        """The m17_c16 breakdown (firmware overlay 0100, m17link-c1a): INFO rows only. The gate stays the scheduled
+        peak above; these say why it is what it is (own decode time vs time other tasks took)."""
+        v = self.v
+        rate = _num(v.get("c16.cyc_ms"))
+        if rate is not None and rate > 0:
+            dev = (rate * 1000.0 - self.tick_hz) / self.tick_hz * 100.0
+            self.rate_note = abs(dev) > 2.0
+            self.add("DIAG", "counter rate measured on the radio (hal_cycles vs hal_micros)",
+                     f"{rate * 1000.0 / 1e6:.3f} MHz ({dev:+.1f} % vs the rate used)", "within 2 % of --tick-hz",
+                     "INFO" if not self.rate_note else "CHECK")
+        rows = (("c16.cold", "first half after decoder init (cold)"),
+                ("c16.h0_max", "longest warm first half"), ("c16.h1_max", "longest second half"),
+                ("c16.p50", "median half"), ("c16.p90", "P90 half"), ("c16.p95", "P95 half"),
+                ("c16.own_max", "longest half, own time (other tasks' time removed)"),
+                ("c16.own_mean", "mean half, own time"),
+                ("c16.stolen_max", "most time other tasks took inside one half"),
+                ("c16.steal_longest", "longest single absence inside a half"),
+                ("c16.steal_slice", "longest single run of one task in it"))
+        for key, what in rows:
+            t = self.ms(_num(v.get(key)))
+            if t is not None:
+                self.add("DIAG", what, f"{t:.2f} ms", "-", "INFO")
+        for key, what in (("c16.preempted", "halves another task ran inside (of 40)"),
+                          ("c16.switches", "times another task ran inside a half"),
+                          ("c16.over16", "halves over 16 ms, wall"), ("c16.own_over16", "halves over 16 ms, own"),
+                          ("c16.over20", "halves over 20 ms (deadline), wall"),
+                          ("c16.miss_run", "longest run of consecutive halves over 20 ms")):
+            n = _num(v.get(key))
+            if n is not None:
+                self.add("DIAG", what, f"{int(n)}", "-", "INFO")
+        if v.get("c16.steal_by") not in (None, "", "-"):
+            self.add("DIAG", "task behind the longest absence", v["c16.steal_by"], "-", "INFO")
+        if v.get("c16.hist"):
+            self.add("DIAG", "halves by wall time (<10,10-12,12-14,14-16,16-18,18-20,20-22,>=22 ms)", v["c16.hist"],
+                     "-", "INFO")
+        wall, own = self.ms(_num(v.get("c2.c1600_dec_cycles"))), self.ms(_num(v.get("c16.own_max")))
+        if wall is None or own is None:
+            return
+        if wall < limit:
+            why = "the scheduled peak is inside the margin"
+        elif own < limit:
+            by = v.get("c16.steal_by") or "another task"
+            why = (f"the decode itself fits ({own:.2f} ms own); the peak is time other tasks took inside the half "
+                   f"(longest absence by {by}). Look at task priorities and time slicing before the codec")
+        else:
+            why = (f"the decode alone exceeds the margin ({own:.2f} ms own time): the codec (or flash cache "
+                   "misses) is too slow; preemption is not the cause")
+        self.add("DIAG", "diagnosis", why, "-", "INFO")
+
     def verdict(self) -> str:
         gating = [c for c in self.checks if c.step in ("C1a", "C2", "C3") and c.verdict in ("PASS", "FAIL", "MISSING")]
         if any(c.verdict == "FAIL" for c in self.checks):
@@ -204,6 +256,8 @@ class Report:
             f"- Image SHA-256: `{self.sha256 or 'NOT GIVEN (add --sha256)'}`",
             f"- Firmware: `{self.get('firmware') or '-'}`",
             f"- Cycle rate used: {self.tick_hz / 1e6:g} MHz (RadioFoundry hal_cycles; change with --tick-hz)",
+            *(["- **The radio's measured counter rate differs from the rate used by more than 2 %: run again with",
+                "  --tick-hz set to the DIAG row's rate.**"] if self.rate_note else []),
             "- Source: values the operator read from the radio and saved. This tool measures nothing. Without",
             "  such a file there is no hardware measurement.",
             "",
@@ -211,7 +265,8 @@ class Report:
             "|---|---|---|---|---|",
         ]
         lines += [c.row() for c in self.checks]
-        lines += ["", "INFO rows are recorded for comparison with C0 and later steps. They do not decide C1a.", ""]
+        lines += ["", "INFO, CHECK and DIAG rows are recorded for comparison with C0 and later steps. They do not decide "
+                  "C1a.", ""]
         return "\n".join(lines)
 
 

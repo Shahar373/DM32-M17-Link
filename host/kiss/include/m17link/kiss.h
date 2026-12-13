@@ -157,6 +157,7 @@ enum {
 #define M17L_CAP_BERT        (1u << 4)
 #define M17L_CAP_VOICE_3200  (1u << 5)
 #define M17L_CAP_VOICE_1600  (1u << 6)
+#define M17L_CAP_STATUS_EXT  (1u << 8)  /* GET_STATUS/GET_INFO carry the extension (KISS_INTERFACE.md, CR-003..006) */
 #define M17L_CAP_SIMULATION  (1u << 15)  /* the far end is a simulator, not a radio */
 
 typedef struct {

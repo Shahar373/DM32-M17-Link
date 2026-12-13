@@ -1,0 +1,92 @@
+diff --git a/config/features.mk b/config/features.mk
+index 6befad80..261810d1 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -636,6 +636,16 @@ $(error CONFIG_M17LINK_C2_1600=y needs CONFIG_M17_STATIC_CODEC=y and CONFIG_M17L
+ endif
+ endif
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_C2_1600)),-DCONFIG_M17LINK_C2_1600=1)
++# DM32-M17-Link diagnostic A/B (Session 2): the MBE real FFT (core/mbe/mbe_dsp.c) runs from RAM (.ramfunc) instead of
++# flash: bit-exact, about 1.2 KB of RAM. Only for the m17link-c1a-ramfft profile, which measures whether the Codec 2
++# 1600 decode waits on flash. Not in FEATURES
++CONFIG_M17LINK_FFT_RAM ?= n
++ifeq ($(CONFIG_M17LINK_FFT_RAM),y)
++ifneq ($(CONFIG_M17LINK_C2_1600)$(CONFIG_TASK_CPU),yy)
++$(error CONFIG_M17LINK_FFT_RAM=y is a diagnostic: it needs CONFIG_M17LINK_C2_1600=y and CONFIG_TASK_CPU=y)
++endif
++endif
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_FFT_RAM)),-DCONFIG_M17LINK_FFT_RAM=1)
+ # DM32-M17-Link standalone applications (m17link_apps/, copied in by M17Link's sync_tree.sh): the radio messenger, the
+ # RF link tester and the radio health view, on the 1600 voice+data path and M17 packets. Messages stay in RAM (no flash
+ # region is approved for them). CONFIG_M17LINK_SCOPE adds the receive-only band scope (experimental), switched off at
+diff --git a/core/config.h b/core/config.h
+index bbffb550..adcc1d77 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -347,6 +347,9 @@
+ #ifndef CONFIG_M17LINK_C2_1600
+ #define CONFIG_M17LINK_C2_1600		0
+ #endif
++#ifndef CONFIG_M17LINK_FFT_RAM
++#define CONFIG_M17LINK_FFT_RAM		0
++#endif
+ #ifndef CONFIG_M17LINK_APPS
+ #define CONFIG_M17LINK_APPS		0
+ #endif
+diff --git a/core/mbe/mbe_dsp.c b/core/mbe/mbe_dsp.c
+index 09fa9737..6faef949 100644
+--- a/core/mbe/mbe_dsp.c
++++ b/core/mbe/mbe_dsp.c
+@@ -5,6 +5,16 @@
+ #include "mbe_dsp.h"
+ #include "../dsp/fxp.h"
+ 
++// DM32-M17-Link (Session 2) diagnostic A/B, CONFIG_M17LINK_FFT_RAM (profile m17link-c1a-ramfft only): the FFT's code
++// in RAM instead of execute-in-place flash, the same instructions in the same order, so its output is bit for bit the
++// same. It tests one hypothesis about the Codec 2 1600 decode peaks: that the FFT (about half the decode's instructions)
++// waits on flash cache misses. ".ramfunc" is the RAM code section of the platform's linker script (hrc7000 common.ld)
++#if defined(CONFIG_M17LINK_FFT_RAM) && CONFIG_M17LINK_FFT_RAM
++#define MBE_FFT_PLACE	__attribute__((section(".ramfunc"), noinline))
++#else
++#define MBE_FFT_PLACE
++#endif
++
+ MBE_HOT int32_t mbe_cos_i(uint32_t ph)
+ {
+ 	uint32_t i = ph >> 22;
+@@ -77,7 +87,7 @@ MBE_INLINE void butterfly(int32_t *a, int32_t *b, int32_t tr, int32_t ti)
+ }
+ 
+ // Keep the twiddle and the two data cursors live across the butterflies that share them.
+-static MBE_HOT __attribute__((noinline)) void twiddled_butterflies(int32_t *a, int len, int32_t c, int32_t s)
++static MBE_HOT MBE_FFT_PLACE __attribute__((noinline)) void twiddled_butterflies(int32_t *a, int len, int32_t c, int32_t s)
+ {
+ 	int32_t *b = a + len;
+ 	int remaining = MBE_FFT_N;
+@@ -97,7 +107,7 @@ static MBE_HOT __attribute__((noinline)) void twiddled_butterflies(int32_t *a, i
+ }
+ 
+ // Complex FFT of N points, radix 2, decimation in time, no scaling; the inverse (e^{+i}) when inv.
+-static MBE_HOT void cfft(int32_t *z, int inv)
++static MBE_HOT MBE_FFT_PLACE void cfft(int32_t *z, int inv)
+ {
+ 	static const uint8_t reverse4[] = { 0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15 };
+ 	int32_t *end = z + 2 * MBE_FFT_N;
+@@ -165,7 +175,7 @@ static MBE_HOT void cfft(int32_t *z, int inv)
+ 	}
+ }
+ 
+-MBE_HOT void mbe_irfft(int32_t *buf)
++MBE_HOT MBE_FFT_PLACE void mbe_irfft(int32_t *buf)
+ {
+ 	// Fold X into Z, then IFFT(Z) gives x[2m] = Re z_m and x[2m+1] = Im z_m.
+ 	int32_t x0 = buf[0], xn = buf[1];
+@@ -194,7 +204,7 @@ MBE_HOT void mbe_irfft(int32_t *buf)
+ 	cfft(buf, 1);
+ }
+ 
+-MBE_HOT void mbe_rfft(int32_t *buf)
++MBE_HOT MBE_FFT_PLACE void mbe_rfft(int32_t *buf)
+ {
+ 	// FFT the even/odd sample pairs into Z, then unfold Z into the half spectrum X.
+ 	int32_t z0r, z0i;

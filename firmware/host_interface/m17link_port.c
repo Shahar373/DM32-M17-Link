@@ -170,6 +170,12 @@ static void hal_stream_end(void *ctx, bool aborted)
     if (p->ops.stream_end) p->ops.stream_end(p->ops.ctx, aborted);
 }
 
+static void hal_radio_status(void *ctx, m17_tnc_radio_t *out)
+{
+    m17l_port_t *p = ctx;
+    p->ops.radio_status(p->ops.ctx, out);
+}
+
 static bool hal_confirmed(void *ctx)
 {
     m17l_port_t *p = ctx;
@@ -189,6 +195,12 @@ void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_
     };
     m17_tnc_config_t c = *cfg;
     if (!ops->stream_begin || !ops->stream_frame) c.capabilities &= ~M17L_CAP_TX_STREAM;
+    if (ops->radio_status) {
+        hal.radio_status = hal_radio_status;
+        c.capabilities |= M17L_CAP_STATUS_EXT;
+    } else {
+        c.capabilities &= ~M17L_CAP_STATUS_EXT;
+    }
     m17_tnc_init(&p->tnc, &hal, &c);
     if (p->ops.station) {
         uint64_t own = 0; uint8_t can = 0;
@@ -326,4 +338,5 @@ void m17l_port_disarm(m17l_port_t *p)
     p->confirmed = false;
 }
 
+void m17l_port_abort(m17l_port_t *p) { m17_tnc_abort(&p->tnc); }
 bool m17l_port_armed(const m17l_port_t *p) { return p->tnc.armed; }

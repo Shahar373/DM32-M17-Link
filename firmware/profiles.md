@@ -153,3 +153,20 @@ Only the diagnostic build adds this work. Compare several runs using
 `python tools/diagnostics/c1a_report.py bench1.txt tasks1.txt` from this repo.
 Keep the 16 ms target and 20 ms deadline separate. An isolated result above
 target warrants profiling the decoder and interrupts before changing priorities.
+
+Since Session 2 (overlay 0100) the 1600 keys are in their own view section,
+`m17_c16`, which `m17 bench` reads too (in `m17_cal` they made the reply too long
+and the last block was cut off). The section breaks the same 40 scheduled halves
+down: `c16.own_*` is a half's time less the time other tasks ran in its place
+(from the scheduler's switch hooks), `c16.steal_by` names the task behind the
+longest absence, `c16.cyc_ms` is the counter rate measured against `hal_micros`,
+and `c16.hist` counts halves per 2 ms bin. The gate stays `c2.c1600_dec_cycles`.
+The test procedure is docs/development/NEXT_HARDWARE_TEST.md.
+
+### m17link-c1a-ramfft (diagnostics only, A/B)
+
+`m17link-c1a` plus `CONFIG_M17LINK_FFT_RAM` (overlay 0102): the MBE real FFT, about
+half of the 1600 decode's instructions, runs from RAM instead of execute-in-place
+flash. The code and its output are the same (bit-exact); RAM use rises about 1.2 KB
+(86.68 %). It exists only to compare with `m17link-c1a` on the same radio: if the
+own decode time drops clearly, the decode waits on flash. Not a release image.

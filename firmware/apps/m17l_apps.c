@@ -16,7 +16,8 @@
 #ifndef M17L_APPS_NO_PERSIST
 #define M17L_APPS_NO_PERSIST 0
 #endif
-#define IMG_MAX 4096u
+/* the save image's buffer: 4096 bytes, or what a larger messenger (CONFIG_M17LINK_MSG_LONG) can write */
+#define IMG_MAX (M17L_MSGR_IMG_MAX > 4096u ? M17L_MSGR_IMG_MAX : 4096u)
 
 /* ---- ops trampolines ---- */
 static uint32_t a_send(void *c, uint64_t dst, uint8_t t, const uint8_t *d, size_t n)
@@ -85,7 +86,11 @@ void m17l_apps_rx_packet(m17l_apps_t *a, uint64_t src, uint64_t dst, uint8_t typ
 {
     if (len > M17L_APPS_PKT_MAX) {
         a->c.pkts_too_long++;
-        return;
+        if (type != 0x05)
+            return;
+        /* an SMS longer than this radio stores (another radio may send up to 821 bytes): keep its start. The
+         * messenger cuts it on a character boundary and marks it M17L_MSG_F_CUT, so the UI can say so */
+        len = M17L_APPS_PKT_MAX;
     }
     if (type != 0x05 && !(type == 0x00 && len >= M17L_VD_HDR_MIN && data[0] == M17L_VD_MAGIC))
         return;                         /* only SMS and VD messages are ours: everything else costs nothing */

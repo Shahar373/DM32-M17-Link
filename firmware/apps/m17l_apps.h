@@ -37,7 +37,8 @@ extern "C" {
 
 #define M17L_APPS_SLOT_RING 16u         /* 640 ms of 1600 frames */
 #define M17L_APPS_PKT_RING 2u
-#define M17L_APPS_PKT_MAX 128u
+/* one received packet: an SMS (text + NUL) up to the messenger's limit, at least a whole VD message */
+#define M17L_APPS_PKT_MAX (M17L_MSGR_TEXT + 1u > 128u ? M17L_MSGR_TEXT + 1u : 128u)
 #define M17L_APPS_STREAM_GAP_MS 400u    /* no slot for this long: the stream ended */
 
 typedef struct {
@@ -74,7 +75,7 @@ typedef struct {
 } m17l_apps_pkt_t;
 
 typedef struct {
-    uint32_t slots_in, slots_dropped, pkts_in, pkts_dropped, pkts_too_long;
+    uint32_t slots_in, slots_dropped, pkts_in, pkts_dropped, pkts_too_long;   /* too long: an SMS is kept cut */
     uint32_t tx_data_calls, tx_data_filled, tx_restarts;
     uint32_t saves, save_fail, loads;
     /* high-water marks (the deepest each queue has been): runtime instrumentation for the resource audit */

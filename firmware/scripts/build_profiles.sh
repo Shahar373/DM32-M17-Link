@@ -39,6 +39,11 @@ vars() {
 	# applications (voice+data, messenger, link tester, health, band scope off by default)
 	m17link-daily) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS" ;;
 	m17link-c1a) echo "$(vars m17link-daily) CONFIG_TASK_CPU=y" ;;
+	# Session 2 diagnostic A/B: m17link-c1a with the MBE FFT's code in RAM (bit-exact; flash cache hypothesis)
+	m17link-c1a-ramfft) echo "$(vars m17link-c1a) CONFIG_M17LINK_FFT_RAM=y" ;;
+	# Session 2 experiment (cycle 2): daily with the messenger's long-message store (160-byte texts, 12 x 48 quick
+	# replies; docs/development/EXTENDED_MESSAGE_MEMORY.md). Not the daily image
+	m17link-msg-long) echo "$(vars m17link-daily) CONFIG_M17LINK_MSG_LONG=y" ;;
 	# Experimental: the primary candidate with the Band scope on at power-on; new diagnostics land here first. No DMR
 	# trunking
 	m17link-experimental) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS $EXPERIMENTAL" ;;
@@ -124,6 +129,14 @@ for p in "$@"; do
 		done
 		grep -q "m17link_codec/c2x1600.o" "build/m17link-$p/rfoundry_dm32.map" || { echo "$p: c2x1600 not in the map" >&2; exit 1; }
 		echo "$p: Codec 2 1600 decoder and encoder linked: OK" ;;
+	esac
+	case "$v" in *CONFIG_M17LINK_FFT_RAM=y*)
+		# the A/B is only meaningful if the FFT really left flash (XIP at 0x03000000): every function of it in RAM
+		for s in mbe_rfft mbe_irfft cfft twiddled_butterflies; do
+			a=$("${TC}csky-elf-nm" "$elf" | awk -v s="$s" '$3 == s { print $1 }')
+			case "$a" in 0[0-2]*) ;; *) echo "$p: $s at ${a:-nowhere}, not in RAM" >&2; exit 1 ;; esac
+		done
+		echo "$p: MBE FFT runs from RAM (.ramfunc): OK" ;;
 	esac
 	case "$v" in *CONFIG_M17LINK_KISS=y*)
 		# the M17 KISS TNC must be linked into the image, not just compiled

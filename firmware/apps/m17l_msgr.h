@@ -34,10 +34,28 @@ extern "C" {
 #ifndef M17L_MSGR_SENT
 #define M17L_MSGR_SENT 8u
 #endif
+#ifndef M17L_MSGR_QUICK
 #define M17L_MSGR_QUICK 8u
+#endif
+#ifndef M17L_MSGR_QUICK_LEN
 #define M17L_MSGR_QUICK_LEN 24u
+#endif
 #define M17L_MSGR_STATIONS 6u
+/* The store's text limit in UTF-8 bytes. The default is the VD wire limit (80): what other M17Link radios accept.
+ * A larger value (experimental: CONFIG_M17LINK_MSG_LONG) only changes what this radio stores and can send as
+ * standard M17 SMS (type 0x05, which carries up to 821 bytes): a VD message (receipts, voice+data, status) still
+ * holds 80 bytes at most, so a longer text goes as SMS without a receipt (M17L_MSG_F_LONG) and voice refuses it */
+#ifndef M17L_MSGR_TEXT
 #define M17L_MSGR_TEXT M17L_VD_TEXT_MAX
+#endif
+#if M17L_MSGR_TEXT < 80 || M17L_MSGR_TEXT > 250
+#error "M17L_MSGR_TEXT: 80..250 (the save image stores a length byte; the VD limit is 80)"
+#endif
+#if M17L_MSGR_QUICK < 1 || M17L_MSGR_QUICK > 32 || M17L_MSGR_QUICK_LEN < 1 || M17L_MSGR_QUICK_LEN > M17L_MSGR_TEXT
+#error "M17L_MSGR_QUICK: 1..32 entries of 1..M17L_MSGR_TEXT bytes"
+#endif
+/* true for the default sizes (80 / 8 x 24): the save image can then stay version 1, see m17l_msgr_save */
+#define M17L_MSGR_SIZES_DEFAULT (M17L_MSGR_TEXT == 80 && M17L_MSGR_QUICK == 8 && M17L_MSGR_QUICK_LEN == 24)
 
 typedef enum {
     M17L_MSG_QUEUED = 0,    /* voice: waits for the operator's next 1600 voice+data transmission */
@@ -54,6 +72,9 @@ typedef enum { M17L_VIA_PACKET = 0, M17L_VIA_VOICE = 1 } m17l_via_t;
 #define M17L_MSG_F_STATUS 0x04u     /* a status message (its code in `code`) */
 #define M17L_MSG_F_SMS 0x08u        /* received/sent as standard M17 SMS (not VD) */
 #define M17L_MSG_F_VOICE 0x10u      /* received in a voice+data stream */
+#define M17L_MSG_F_LONG 0x20u       /* sent: longer than a VD message, so standard M17 SMS without a receipt */
+#define M17L_MSG_F_CUT 0x40u        /* received (or loaded) longer than this radio stores: the end is cut, on a
+                                     * UTF-8 character boundary. The UI can show that the text is incomplete */
 
 typedef struct {
     uint32_t local;             /* nonzero, stable while the entry exists */
@@ -102,6 +123,7 @@ typedef struct {
     uint32_t rx_sms, rx_vd, rx_dup, rx_acks, rx_reports, rx_not_for_us;
     uint32_t tx_packets, tx_refused, tx_voice_queued, tx_voice_sent, tx_acks_queued, reports_queued;
     uint32_t inbox_evicted, sent_evicted;
+    uint32_t rx_cut;                    /* received texts stored with M17L_MSG_F_CUT */
 } m17l_msgr_counts_t;
 
 typedef struct {
@@ -110,6 +132,7 @@ typedef struct {
     m17l_msg_t sent[M17L_MSGR_SENT];    /* newest first */
     uint8_t n_sent;
     char quick[M17L_MSGR_QUICK][M17L_MSGR_QUICK_LEN + 1];
+    uint8_t quick_id[M17L_MSGR_QUICK];  /* stable id of each quick reply (1..99), 0 for an empty slot */
     m17l_station_t stations[M17L_MSGR_STATIONS];
     m17l_msgr_settings_t set;
     m17l_vd_rx_t rx;
@@ -152,11 +175,20 @@ const m17l_msg_t *m17l_msgr_find(const m17l_msgr_t *m, uint32_t local);
 bool m17l_msgr_mark_read(m17l_msgr_t *m, uint32_t local);
 bool m17l_msgr_delete(m17l_msgr_t *m, uint32_t local);
 const m17l_station_t *m17l_msgr_station_at(const m17l_msgr_t *m, unsigned i);
+/* Quick replies (stable ids 1..99, slot order = display order; see docs/architecture/QUICK_REPLY_BACKEND.md).
+ * set_quick: a text keeps the slot's id or takes the lowest free one; "" empties the slot. False: refused, unchanged */
 bool m17l_msgr_set_quick(m17l_msgr_t *m, unsigned i, const char *text);
+uint8_t m17l_msgr_quick_id(const m17l_msgr_t *m, unsigned i);   /* 0: an empty slot */
+void m17l_msgr_quick_defaults(m17l_msgr_t *m);
+bool m17l_quick_text_ok(const char *t, size_t n, size_t max);
 const char *m17l_state_name(uint8_t state);
 
 /* ---- persistence: a versioned image (magic, version, length, CRC-32) of the inbox, sent list, quick messages and
  * settings. save returns its size (0: cap too small); load accepts only a whole, valid image of this version ------ */
+/* The largest image m17l_msgr_save can write for this build's sizes (v2 adds 3 bytes and one id per quick entry) */
+#define M17L_MSGR_IMG_MSG (17u + M17L_MSGR_TEXT)   /* 16 fixed bytes, a length byte, the text */
+#define M17L_MSGR_IMG_MAX (14u + 3u + M17L_MSGR_QUICK * (2u + M17L_MSGR_QUICK_LEN) + 2u + \
+                           (M17L_MSGR_INBOX + M17L_MSGR_SENT) * M17L_MSGR_IMG_MSG + 4u)
 size_t m17l_msgr_save(const m17l_msgr_t *m, uint8_t *out, size_t cap);
 bool m17l_msgr_load(m17l_msgr_t *m, const uint8_t *in, size_t len);
 uint32_t m17l_crc32(const uint8_t *data, size_t len);

@@ -81,3 +81,50 @@ def test_windows_bom_and_invalid_readings(tmp_path):
 def test_dsp_full_frame_is_not_a_half_deadline(tmp_path):
     rc, md = run(tmp_path, GOOD + "c2.dq40=84000\nc2.env40=1680000\nc2.syn40=420000\n", TASKS)
     assert rc == 0 and "20.000 ms per 40 ms frame" in md and "5.000 ms" in md
+
+
+C16 = """c16.cyc_ms=84000
+c16.cold=1008000
+c16.h0_max=1680000
+c16.h1_max=1092000
+c16.p50=1008000
+c16.p90=1092000
+c16.p95=1176000
+c16.own_max=1092000
+c16.own_mean=1000000
+c16.stolen_max=672000
+c16.stolen_sum=700000
+c16.preempted=3
+c16.switches=5
+c16.steal_longest=588000
+c16.steal_slice=420000
+c16.steal_by=dmr
+c16.over16=1
+c16.over20=0
+c16.own_over16=0
+c16.miss_run=0
+c16.n=40
+c16.hist=0,10,28,1,0,1,0,0
+"""
+
+
+def test_breakdown_explains_a_slow_peak_without_changing_the_gate(tmp_path):
+    # A 20.0 ms scheduled peak of which 8 ms was another task: the gate still fails on the wall peak
+    rc, md = run(tmp_path, GOOD.replace("1176000", "1680000") + C16, TASKS)
+    assert rc == 1 and "**Result: FAIL**" in md
+    assert "the decode itself fits (13.00 ms own)" in md and "longest absence by dmr" in md
+    assert "84.000 MHz (+0.0 % vs the rate used)" in md and "0,10,28,1,0,1,0,0" in md
+    assert "| DIAG | halves another task ran inside (of 40) | 3 |" in md
+
+
+def test_breakdown_blames_the_codec_when_own_time_is_slow(tmp_path):
+    rc, md = run(tmp_path, GOOD.replace("1176000", "1680000") + C16.replace("own_max=1092000", "own_max=1600000"),
+                 TASKS)
+    assert rc == 1 and "the decode alone exceeds the margin (19.05 ms own time)" in md
+
+
+def test_breakdown_flags_a_counter_rate_mismatch(tmp_path):
+    rc, md = run(tmp_path, GOOD + C16.replace("cyc_ms=84000", "cyc_ms=168000"), TASKS)
+    assert rc == 0 and "**CHECK**" in md and "run again with" in md
+    rc, md = run(tmp_path, GOOD + C16.replace("cyc_ms=84000", "cyc_ms=168000"), TASKS, tick_hz=168e6)
+    assert "**CHECK**" not in md

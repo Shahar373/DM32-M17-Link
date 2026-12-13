@@ -1,0 +1,855 @@
+diff --git a/core/app/task_cpu.c b/core/app/task_cpu.c
+index 00ab845b..d898c90d 100644
+--- a/core/app/task_cpu.c
++++ b/core/app/task_cpu.c
+@@ -104,3 +104,74 @@ void task_cpu_snapshot(task_cpu_sample_t *sample)
+ 	}
+ 	(void)xTaskResumeAll();
+ }
++
++// --- DM32-M17-Link (Session 2, C1a): steal accounting (task_cpu.h) ---
++// Written by the watched task (arm, disarm) and by the switch hooks, which run with interrupts off. The task stores
++// the handle before the accumulator, and clears the accumulator first: a hook in between sees it disarmed.
++static task_cpu_steal_t *volatile watch_acc;
++static void *volatile watch_task;
++static bool away, other_ran;
++static uint32_t away_since, slice_since, slice_best;
++static void *slice_task, *slice_best_by;
++
++void task_cpu_watch(task_cpu_steal_t *acc, void *task)
++{
++	if (acc == NULL) {
++		watch_acc = NULL;
++		return;
++	}
++	away = false;
++	watch_task = task;
++	watch_acc = acc;
++}
++
++void task_cpu_switched_out(void *task)
++{
++	if (watch_acc == NULL)
++		return;
++	uint32_t now = hal_cycles();
++
++	if (task == watch_task) {
++		away = true;
++		other_ran = false;
++		away_since = now;
++		slice_best = 0;
++		slice_best_by = NULL;
++		slice_task = NULL;
++	} else if (away && task == slice_task) {
++		uint32_t slice = now - slice_since;
++
++		if (slice > slice_best) {
++			slice_best = slice;
++			slice_best_by = task;
++		}
++	}
++}
++
++void task_cpu_switched_in(void *task)
++{
++	task_cpu_steal_t *acc = watch_acc;
++
++	if (acc == NULL || !away)
++		return;
++	uint32_t now = hal_cycles();
++
++	if (task != watch_task) {
++		other_ran = true;
++		slice_task = task;
++		slice_since = now;
++		return;
++	}
++	away = false;
++	if (!other_ran)		// the scheduler picked the watched task again: nothing else ran
++		return;
++	uint32_t gone = now - away_since;
++
++	acc->stolen += gone;
++	acc->switches++;
++	if (gone > acc->longest) {
++		acc->longest = gone;
++		acc->longest_slice = slice_best;
++		acc->longest_by = slice_best_by;
++	}
++}
+diff --git a/core/app/task_cpu.h b/core/app/task_cpu.h
+index 6306974b..79693135 100644
+--- a/core/app/task_cpu.h
++++ b/core/app/task_cpu.h
+@@ -25,4 +25,23 @@ uint64_t task_cpu_clock(void);
+ // Capture live tasks and advance the shared baseline before returning.
+ void task_cpu_snapshot(task_cpu_sample_t *sample);
+ 
++// DM32-M17-Link (Session 2, C1a): the time other tasks take from one watched task, from the scheduler's switch hooks
++// (traceTASK_SWITCHED_OUT/IN, FreeRTOSConfig.h). A timed region arms it on its own task, runs, then disarms it: what
++// it adds up is the region's wall time spent in other tasks. Interrupts are not in it (they run inside whichever task
++// was current). Diagnostic builds only (CONFIG_TASK_CPU); each context switch then costs two compares, plus a counter
++// read while armed.
++typedef struct {
++	uint32_t stolen;		// hal_cycles the watched task spent switched out while another task ran
++	uint32_t switches;		// times another task ran in its place
++	uint32_t longest;		// the longest single absence
++	uint32_t longest_slice;		// within it, the longest run of one task ...
++	void *longest_by;		// ... and that task (a task handle, for its name)
++} task_cpu_steal_t;
++
++// Arm (acc and the watched task, normally the caller's own handle) or disarm (acc NULL). acc is zeroed by the caller.
++void task_cpu_watch(task_cpu_steal_t *acc, void *task);
++// The scheduler's hooks, with the task leaving or entering the CPU
++void task_cpu_switched_out(void *task);
++void task_cpu_switched_in(void *task);
++
+ #endif
+diff --git a/core/debuglink/debuglink.h b/core/debuglink/debuglink.h
+index 647c23e6..8b94d37d 100644
+--- a/core/debuglink/debuglink.h
++++ b/core/debuglink/debuglink.h
+@@ -70,7 +70,8 @@ void debuglink_start(void);
+ 	X(M17_CAL, 43, "m17_cal")	/* M17 codec bench calibration and the mic level (debuglink_m17_bench.c) */ \
+ 	X(TASKS_CPU, 44, "tasks_cpu")	/* task run-time counters and window shares, CONFIG_TASK_CPU (debuglink_view_tasks.c) */ \
+ 	X(M17_RX, 45, "m17_rx")		/* M17 voice receive FEC: Viterbi corrections, LICH failures, LSFs (debuglink_view_m17_rx.c) */ \
+-	X(M17LINK, 46, "m17link")	/* the M17 KISS host link: personality, session, arming, counters (core/m17link, read only) */
++	X(M17LINK, 46, "m17link")	/* the M17 KISS host link: personality, session, arming, counters (core/m17link, read only) */ \
++	X(M17_C16, 47, "m17_c16")	/* the Codec 2 1600 decode bench: per-half timing, preemption, histogram (debuglink_m17_bench.c) */
+ 
+ typedef enum {
+ #define DL_VIEW_ID(id, n, name)	DL_VIEW_##id = (n),
+diff --git a/core/debuglink/debuglink_m17_bench.c b/core/debuglink/debuglink_m17_bench.c
+index 96ac2d45..f9ce62a5 100644
+--- a/core/debuglink/debuglink_m17_bench.c
++++ b/core/debuglink/debuglink_m17_bench.c
+@@ -120,9 +120,43 @@ void debuglink_m17_bench_view(dl_text_t *t)
+ 		(unsigned)result.cos_calls, (unsigned)result.exp2_cycles, (unsigned)result.exp2_calls,
+ 		(unsigned)result.log2_cycles, (unsigned)result.log2_calls, (unsigned)result.rfft_cycles,
+ 		(unsigned)result.rfft_calls, (unsigned)result.irfft_cycles, (unsigned)result.irfft_calls);
+-#if CONFIG_M17LINK_C2_1600 && CONFIG_M17_STATIC_CODEC && CONFIG_TASK_CPU
+-	dl_text(t, "c2.dq40=%u\nc2.env40=%u\nc2.syn40=%u\n",
+-		(unsigned)result.c16_dsp[0], (unsigned)result.c16_dsp[1], (unsigned)result.c16_dsp[2]);
++}
++
++// DM32-M17-Link (Session 2): the Codec 2 1600 bench in a section of its own (DL_VIEW_M17_C16). In m17_cal, with the
++// 3200 bench keys after it, the C1a keys made the reply 1,007 bytes at the operator's own readings, over the 1,002 a
++// view has: the last block was cut off (truncated=1). This section is at most 1,002 bytes at every key's widest value
++// (m17BenchTest checks it with UINT32_MAX everywhere)
++void debuglink_m17_c16_view(dl_text_t *t)
++{
++#if CONFIG_M17LINK_C2_1600 && CONFIG_M17_STATIC_CODEC
++	taskENTER_CRITICAL();
++	m17_bench_result_t c16 = last;
++	taskEXIT_CRITICAL();
++	dl_text(t, "c2.c1600_dec_cycles=%u\nc2.c1600_dec_mean=%u\nc2.c1600_dec_crc=0x%08x\n"
++		"c2.c1600_enc_cycles=%u\nc2.c1600_enc_mean=%u\n",
++		(unsigned)c16.c16_dec_cycles, (unsigned)c16.c16_dec_mean, (unsigned)c16.c16_dec_crc,
++		(unsigned)c16.c16_enc_cycles, (unsigned)c16.c16_enc_mean);
++#if CONFIG_TASK_CPU
++	dl_text(t, "c2.c1600_ns0=%u\nc2.c1600_ns1=%u\nc2.dq40=%u\nc2.env40=%u\nc2.syn40=%u\n",
++		(unsigned)c16.c16_ns[0], (unsigned)c16.c16_ns[1], (unsigned)c16.c16_dsp[0], (unsigned)c16.c16_dsp[1],
++		(unsigned)c16.c16_dsp[2]);
++	dl_text(t, "c16.cyc_ms=%u\nc16.cold=%u\nc16.h0_max=%u\nc16.h1_max=%u\nc16.p50=%u\nc16.p90=%u\nc16.p95=%u\n",
++		(unsigned)c16.c16_cycles_per_ms, (unsigned)c16.c16_cold, (unsigned)c16.c16_h_max[0],
++		(unsigned)c16.c16_h_max[1], (unsigned)c16.c16_p50, (unsigned)c16.c16_p90, (unsigned)c16.c16_p95);
++	dl_text(t, "c16.own_max=%u\nc16.own_mean=%u\nc16.stolen_max=%u\nc16.stolen_sum=%u\nc16.preempted=%u\n"
++		"c16.switches=%u\nc16.steal_longest=%u\nc16.steal_slice=%u\n",
++		(unsigned)c16.c16_own_max, (unsigned)c16.c16_own_mean, (unsigned)c16.c16_stolen_max,
++		(unsigned)c16.c16_stolen_sum, (unsigned)c16.c16_preempted, (unsigned)c16.c16_switches,
++		(unsigned)c16.c16_steal_longest, (unsigned)c16.c16_steal_slice);
++	dl_text_kv_str(t, "c16.steal_by", c16.c16_steal_by[0] != '\0' ? c16.c16_steal_by : "-");
++	dl_text(t, "c16.over16=%u\nc16.over20=%u\nc16.own_over16=%u\nc16.miss_run=%u\nc16.n=%u\n"
++		"c16.hist=%u,%u,%u,%u,%u,%u,%u,%u\n",
++		(unsigned)c16.c16_over16, (unsigned)c16.c16_over20, (unsigned)c16.c16_own_over16,
++		(unsigned)c16.c16_miss_run, 40u, c16.c16_hist[0], c16.c16_hist[1], c16.c16_hist[2], c16.c16_hist[3],
++		c16.c16_hist[4], c16.c16_hist[5], c16.c16_hist[6], c16.c16_hist[7]);
++#endif
++#else
++	dl_text(t, "m17_c16.built=0\n");
+ #endif
+ }
+ 
+@@ -140,19 +174,6 @@ void debuglink_m17_cal_view(dl_text_t *t)
+ 	dl_text(t, "c2.loop_cycles=%u\nc2.dec_nosched=%u\nc2.dec_masked=%u\n"
+ 		"c2.enc_cycles=%u\nc2.enc_mean=%u\nc2.enc_frame=%08x%08x\n",
+ 		loop_cycles, dec_nosched, dec_masked, enc_cycles, enc_mean, enc_hi, enc_lo);
+-#if CONFIG_M17LINK_C2_1600 && CONFIG_M17_STATIC_CODEC
+-	// DM32-M17-Link: Codec 2 1600 per 20 ms half (m17_bench.h)
+-	taskENTER_CRITICAL();
+-	m17_bench_result_t c16 = last;
+-	taskEXIT_CRITICAL();
+-	dl_text(t, "c2.c1600_dec_cycles=%u\nc2.c1600_dec_mean=%u\nc2.c1600_dec_crc=0x%08x\n"
+-		"c2.c1600_enc_cycles=%u\nc2.c1600_enc_mean=%u\n",
+-		(unsigned)c16.c16_dec_cycles, (unsigned)c16.c16_dec_mean, (unsigned)c16.c16_dec_crc,
+-		(unsigned)c16.c16_enc_cycles, (unsigned)c16.c16_enc_mean);
+-#if CONFIG_TASK_CPU
+-	dl_text(t, "c2.c1600_ns0=%u\nc2.c1600_ns1=%u\n", (unsigned)c16.c16_ns[0], (unsigned)c16.c16_ns[1]);
+-#endif
+-#endif
+ 	dl_text(t, "m17v.tx_encoded=%u\nm17v.tx_dropped=%u\nm17v.tx_underruns=%u\n",
+ 		(unsigned)counts.tx_encoded, (unsigned)counts.tx_dropped, (unsigned)counts.tx_underruns);
+ 	// The latest transmission's mic, as DMR's voice.tx_mic_*: raw peak (before the high-pass), the encoder's peak
+diff --git a/core/debuglink/debuglink_m17_bench.h b/core/debuglink/debuglink_m17_bench.h
+index 7161b464..41666bd2 100644
+--- a/core/debuglink/debuglink_m17_bench.h
++++ b/core/debuglink/debuglink_m17_bench.h
+@@ -12,6 +12,7 @@ uint8_t debuglink_m17_bench_run(void);
+ bool debuglink_m17_bench_armed(void);
+ void debuglink_m17_bench_view(dl_text_t *t);
+ void debuglink_m17_cal_view(dl_text_t *t);
++void debuglink_m17_c16_view(dl_text_t *t);
+ 
+ // Call on the audio task while the active session owns these regions.
+ // PCM is temporary storage and must be discarded after the call returns true.
+diff --git a/core/debuglink/debuglink_view.c b/core/debuglink/debuglink_view.c
+index 9ecffab9..b2da5f57 100644
+--- a/core/debuglink/debuglink_view.c
++++ b/core/debuglink/debuglink_view.c
+@@ -873,6 +873,14 @@ void debuglink_view_section(uint8_t section, const radio_view_t *v, dl_text_t *t
+ 	case DL_VIEW_M17_RX:
+ 		debuglink_view_m17_rx(t);
+ 		break;
++	case DL_VIEW_M17_C16:
++#if CONFIG_M17_VOICE && CONFIG_DEBUGLINK
++		// Out of m17_cal: with the 3200 bench keys it outgrew a reply (debuglink_m17_c16_view)
++		debuglink_m17_c16_view(t);
++#else
++		dl_text(t, "m17_c16.built=0\n");
++#endif
++		break;
+ 	case DL_VIEW_M17LINK:
+ #if CONFIG_M17LINK_KISS
+ 		m17link_view(t);
+diff --git a/core/m17/m17_bench.c b/core/m17/m17_bench.c
+index 75b3d29f..d343cf50 100644
+--- a/core/m17/m17_bench.c
++++ b/core/m17/m17_bench.c
+@@ -12,6 +12,9 @@
+ #if CONFIG_M17LINK_C2_1600 && CONFIG_M17_STATIC_CODEC
+ #include "c2x1600.h"
+ #endif
++#if CONFIG_M17LINK_C2_1600 && CONFIG_M17_STATIC_CODEC && CONFIG_TASK_CPU
++#include "app/task_cpu.h"
++#endif
+ 
+ volatile uint32_t m17_bench_loop_sink;
+ 
+@@ -92,6 +95,89 @@ enum { C16_FRAMES = 20 };
+ 
+ _Static_assert(C2X1600_HALF_LEN == C2FX_FRAME_LEN, "a 1600 half is one 3200 frame of PCM");
+ 
++#if CONFIG_TASK_CPU
++// DM32-M17-Link (Session 2, C1a): the breakdown of the scheduled 1600 halves (m17_bench.h). Diagnostic builds only
++static uint32_t c16_wall[2u * C16_FRAMES];	// the 40 halves' wall times, for the percentiles (160 bytes)
++static uint32_t bench_c0, bench_us0;		// hal_cycles and hal_micros when the bench started
++
++// hal_cycles' rate in cycles per millisecond over the bench so far (seconds of 3200 decodes): the deadline counts
++// below use it, and the report shows it (84,000 on a radio whose counter runs at 84 MHz)
++static void c16_rate(m17_bench_result_t *result)
++{
++	uint32_t us = hal_micros() - bench_us0;
++	uint32_t c = hal_cycles() - bench_c0;
++
++	result->c16_cycles_per_ms = us >= 1000u ? (uint32_t)((uint64_t)c * 1000u / us) : 0;
++}
++
++static void c16_half(m17_bench_result_t *result, unsigned i, uint32_t cycles, const task_cpu_steal_t *steal,
++		     uint64_t *own_sum, unsigned *miss_run)
++{
++	uint32_t ms = result->c16_cycles_per_ms;
++	uint32_t stolen = steal->stolen < cycles ? steal->stolen : cycles;	// the arming can precede the start read
++	uint32_t own = cycles - stolen;
++
++	c16_wall[i] = cycles;
++	if (i == 0)
++		result->c16_cold = cycles;
++	else if ((i & 1u) == 0 && cycles > result->c16_h_max[0])
++		result->c16_h_max[0] = cycles;
++	if ((i & 1u) != 0 && cycles > result->c16_h_max[1])
++		result->c16_h_max[1] = cycles;
++	*own_sum += own;
++	if (own > result->c16_own_max)
++		result->c16_own_max = own;
++	if (stolen > result->c16_stolen_max)
++		result->c16_stolen_max = stolen;
++	result->c16_stolen_sum += stolen;
++	result->c16_switches += steal->switches;
++	if (steal->switches != 0)
++		result->c16_preempted++;
++	if (steal->longest > result->c16_steal_longest) {
++		result->c16_steal_longest = steal->longest;
++		result->c16_steal_slice = steal->longest_slice;
++		const char *name = steal->longest_by != NULL ? pcTaskGetName(steal->longest_by) : "-";
++
++		strncpy(result->c16_steal_by, name, sizeof(result->c16_steal_by) - 1);
++		result->c16_steal_by[sizeof(result->c16_steal_by) - 1] = '\0';
++	}
++	if (ms == 0)
++		return;		// no rate: no deadline counts
++	if (cycles > 16u * ms)
++		result->c16_over16++;
++	if (own > 16u * ms)
++		result->c16_own_over16++;
++	if (cycles > 20u * ms) {
++		result->c16_over20++;
++		if (++*miss_run > result->c16_miss_run)
++			result->c16_miss_run = *miss_run;
++	} else {
++		*miss_run = 0;
++	}
++	unsigned bin = cycles < 10u * ms ? 0u : (unsigned)((cycles - 10u * ms) / (2u * ms)) + 1u;
++
++	result->c16_hist[bin < 7u ? bin : 7u]++;
++}
++
++// Nearest-rank percentiles of the 40 halves (insertion sort in place: the array is not needed afterwards)
++static void c16_percentiles(m17_bench_result_t *result)
++{
++	enum { N = 2u * C16_FRAMES };
++
++	for (unsigned i = 1; i < N; i++) {
++		uint32_t v = c16_wall[i];
++		unsigned j = i;
++
++		for (; j > 0 && c16_wall[j - 1] > v; j--)
++			c16_wall[j] = c16_wall[j - 1];
++		c16_wall[j] = v;
++	}
++	result->c16_p50 = c16_wall[(N * 50u + 99u) / 100u - 1u];
++	result->c16_p90 = c16_wall[(N * 90u + 99u) / 100u - 1u];
++	result->c16_p95 = c16_wall[(N * 95u + 99u) / 100u - 1u];
++}
++#endif
++
+ static void bench_1600(c2fx_dec_t *dec, void *encoder, c2fx_scratch_t *scratch, int16_t pcm[C2X1600_HALF_LEN],
+ 		       m17_bench_result_t *result)
+ {
+@@ -106,11 +192,27 @@ static void bench_1600(c2fx_dec_t *dec, void *encoder, c2fx_scratch_t *scratch,
+ 		idx.l[j] = (1 << c2x1600_lsp_bits(j)) / 2;
+ 	c2x1600_pack(&idx, bits);
+ 	c2x1600_dec_init(d);
++#if CONFIG_TASK_CPU
++	c16_rate(result);
++	void *self = xTaskGetCurrentTaskHandle();
++	uint64_t own_sum = 0;
++	unsigned miss_run = 0;
++#endif
+ 	for (unsigned i = 0; i < 2u * C16_FRAMES; i++) {
++#if CONFIG_TASK_CPU
++		// Armed outside the timed region: the hooks only add what other tasks take from this half
++		task_cpu_steal_t steal = { 0 };
++
++		task_cpu_watch(&steal, self);
++#endif
+ 		uint32_t start = hal_cycles();
+ 
+ 		c2x1600_decode_half(d, (i & 1u) == 0 ? bits : NULL, pcm, scratch);
+ 		uint32_t cycles = hal_cycles() - start;
++#if CONFIG_TASK_CPU
++		task_cpu_watch(NULL, NULL);
++		c16_half(result, i, cycles, &steal, &own_sum, &miss_run);
++#endif
+ 		sum += cycles;
+ 		if (cycles > result->c16_dec_cycles)
+ 			result->c16_dec_cycles = cycles;
+@@ -119,6 +221,10 @@ static void bench_1600(c2fx_dec_t *dec, void *encoder, c2fx_scratch_t *scratch,
+ 		bench_yield();
+ 	}
+ 	result->c16_dec_mean = (uint32_t)(sum / (2u * C16_FRAMES));
++#if CONFIG_TASK_CPU
++	result->c16_own_mean = (uint32_t)(own_sum / (2u * C16_FRAMES));
++	c16_percentiles(result);
++#endif
+ #if CONFIG_TASK_CPU
+ 	// Replay one frame from the same initial state. Keep interrupts enabled and
+ 	// resume between halves. These samples never enter the scheduled peak or mean.
+@@ -178,6 +284,10 @@ bool m17_bench_run(c2fx_dec_t *dec, void *encoder, c2fx_scratch_t *scratch, int1
+ 	*result = (m17_bench_result_t){ 0 };
+ 	if (dec == NULL || scratch == NULL)
+ 		return false;
++#if CONFIG_M17LINK_C2_1600 && CONFIG_M17_STATIC_CODEC && CONFIG_TASK_CPU
++	bench_c0 = hal_cycles();
++	bench_us0 = hal_micros();
++#endif
+ 
+ 	c2fx_dec_init(dec);
+ 	m17_codec_port_profile = false;
+diff --git a/core/m17/m17_bench.h b/core/m17/m17_bench.h
+index 7089fb5e..90d22d78 100644
+--- a/core/m17/m17_bench.h
++++ b/core/m17/m17_bench.h
+@@ -42,6 +42,23 @@ typedef struct {
+ #if CONFIG_TASK_CPU
+ 	uint32_t c16_ns[2];
+ 	uint32_t c16_dsp[3];
++	// DM32-M17-Link (Session 2, C1a): the same 40 scheduled halves as c16_dec_cycles, broken down. "own" is a half's
++	// wall time less the time other tasks ran in its place (task_cpu.h); interrupts stay in both
++	uint32_t c16_cycles_per_ms;	// hal_cycles per millisecond, measured against hal_micros over the bench
++	uint32_t c16_cold;		// the first half after c2x1600_dec_init (the decoder's start-up state)
++	uint32_t c16_h_max[2];		// longest warm first half (frames 1..) and longest second half
++	uint32_t c16_p50, c16_p90, c16_p95;	// of all 40 halves (with 40 samples P99 is the maximum)
++	uint32_t c16_own_max, c16_own_mean;
++	uint32_t c16_stolen_max, c16_stolen_sum;
++	uint32_t c16_preempted;		// halves another task ran inside
++	uint32_t c16_switches;		// times another task ran inside a half, all halves
++	uint32_t c16_steal_longest;	// the longest single absence, and its longest single task run
++	uint32_t c16_steal_slice;
++	char c16_steal_by[16];		// that task's name ("-": none)
++	uint32_t c16_over16, c16_over20;	// halves over 16 ms (the target) and 20 ms (the deadline), wall time
++	uint32_t c16_own_over16;		// halves whose own time is over 16 ms
++	uint32_t c16_miss_run;		// the longest run of consecutive halves over 20 ms
++	uint8_t c16_hist[8];		// wall time per half: < 10, 10-12, 12-14, 14-16, 16-18, 18-20, 20-22, >= 22 ms
+ #endif
+ 	uint32_t c16_dec_crc;
+ 	uint32_t c16_enc_cycles;
+diff --git a/docs/spec/debuglink.md b/docs/spec/debuglink.md
+index e5dd6b28..f358baa3 100644
+--- a/docs/spec/debuglink.md
++++ b/docs/spec/debuglink.md
+@@ -398,6 +398,7 @@ short. View 5: the `cps.*` and `cpsf.*` keys moved from `storage` to `cps` (27),
+ | 43 | `m17_cal` | M17 codec bench measurements and live voice TX counters ([m17.md](m17.md#9-voice)). `c2.loop_cycles` times the integer loop, `c2.dec_nosched` times a decode with scheduling suspended, and `c2.dec_masked` times a decode under the FreeRTOS interrupt mask. `c2.enc_cycles` and `c2.enc_mean` are peak and mean cycles for 50 deterministic non-silent encodes, each timed with scheduling suspended; `c2.enc_frame` is the first packed frame as 16 hex digits. Encoder measurements are zero in a decoder-only build. Bench measurements are zero before the first run. The same view carries the bench result: `c2.dec_cycles` (maximum elapsed platform cycles over 50 plain decodes), `c2.dec_crc` (hex PCM CRC), `c2.audio_free` (audio task stack high-water mark in bytes free), `c2.scratch` and `c2.dec_bytes` (workspace and state sizes in bytes), `c2.enc` (1 with the encoder linked, 0 in a decoder-only build), `c2.dec_mean` (mean plain-decode cycle count), `c2.prof_total` (mean total cycles per profile decode), `c2.probe_cycles` (minimum empty `hal_cycles` pair cost), and per profile decode `c2.cos_cycles` `c2.cos_calls`, `c2.exp2_cycles` `c2.exp2_calls`, `c2.log2_cycles` `c2.log2_calls`, `c2.rfft_cycles` `c2.rfft_calls`, `c2.irfft_cycles` `c2.irfft_calls`. (They were in the `m17` view until the packet keys pushed them past a reply.) Live counters for the active M17 session are `m17v.tx_encoded` (20 ms blocks encoded), `m17v.tx_dropped` (encoded blocks dropped on a full queue), and `m17v.tx_underruns` (40 ms stream frames that needed fallback while capture was active, from the first pair on: the priming at key-up is not counted), and the latest transmission's mic: `m17v.tx_mic_peak` (largest raw sample, before the high-pass), `m17v.tx_enc_peak` (largest sample the encoder got after the gain, 0 at unity) and `m17v.tx_mic_low_db` (the limiter's lowest gain, `-` before one), with `m17v.mic_pcm_db` (the gain set now, dB, as `voice.mic_pcm_db`: a lowest gain under it comes with an encoder peak near 28000); `m17v.tx_mic_rms_db` (the live mic's speech level: RMS of the loudest 30 % of 100 ms windows, raw and AC only, dBFS, `-` before a window), `m17v.tx_mic_windows`, `m17v.tx_mic_dc` (the latest block's mean), `m17v.tx_mic_held` and `m17v.tx_mic_hold_peak` (the blocks held silent at key-up and their largest raw sample). TX counters are zero without an active voice workspace or in a decoder-only build. Without `CONFIG_M17_VOICE` or the debug link: `m17_cal.built=0`, and nothing else. |
+ | 44 | `tasks_cpu` | With `CONFIG_TASK_CPU=y`, `tcycles.<name>` is the low 32 bits of the task's accumulated run time and `tcpu.<name>` is its share in permille, rounded down. Names use the same key rules as `tasks`. `tasks_cpu.cycles` is the total number of platform cycles in the window, `tasks_cpu.idle` is the idle task's share, and `tasks_cpu.omitted` counts live tasks past the 16-row limit. Without the switch: `tasks_cpu.built=0`, and nothing else. |
+ | 45 | `m17_rx` | The receive FEC of M17 voice ([m17.md](m17.md#92-receive)), plain voice stream frames that passed CAN squelch. `m17v.fec_limit` is `M17_VOICE_ERR_MAX` (12): a frame with more Viterbi corrections is played as lost. The latest call's figures, zeroed when a call is heard from its link setup frame or its LICH (not by a BERT lock): `m17v.last_fec_frames` (frames decoded), `m17v.last_fec_sum` and `m17v.last_fec_peak` (their Viterbi corrections, summed and the most in one frame), `m17v.last_fec_hist` (frames by corrections, comma separated: 0, 1-2, 3-5, 6-11, 12 and over), `m17v.last_fec_over` (frames over the limit), `m17v.last_lich_bad` (frames whose LICH failed its Golay check and whose payload was decoded anyway), `m17v.last_lich_played` (of those, played), `m17v.last_lsf` `m17v.last_lsf_sum` `m17v.last_lsf_peak` (link setup frames whose CRC passed, and their corrections). The same keys without `last_` count since boot or RESET_COUNTERS. Without `CONFIG_M17_VOICE`: `m17_rx.built=0`, and nothing else. About 670 bytes at the widest values |
++| 47 | `m17_c16` | DM32-M17-Link: the Codec 2 1600 decode bench (`CONFIG_M17LINK_C2_1600` with the static codec), read after `radio m17` cmd 5. `c2.c1600_dec_cycles` `c2.c1600_dec_mean` (peak and mean elapsed `hal_cycles` over 40 scheduled 20 ms halves of a worst-case frame), `c2.c1600_dec_crc` (the first half's PCM CRC), `c2.c1600_enc_cycles` `c2.c1600_enc_mean` (40 encode halves, scheduling suspended). With `CONFIG_TASK_CPU`: `c2.c1600_ns0` `c2.c1600_ns1` (one frame replayed with scheduling suspended, interrupts on), `c2.dq40` `c2.env40` `c2.syn40` (dequantize, envelope and synthesis cycles over one 40 ms frame, two halves from init, replayed after the scheduled run), and the 40 scheduled halves broken down: `c16.cyc_ms` (counter cycles per ms, measured against `hal_micros`), `c16.cold` (the first half after init), `c16.h0_max` `c16.h1_max` (longest warm first half, longest second half), `c16.p50` `c16.p90` `c16.p95` (nearest rank), `c16.own_max` `c16.own_mean` (wall time less the time other tasks ran in its place, from the scheduler's switch hooks; interrupts stay in), `c16.stolen_max` `c16.stolen_sum`, `c16.preempted` (halves another task ran inside), `c16.switches`, `c16.steal_longest` `c16.steal_slice` `c16.steal_by` (the longest absence, its longest single task run and that task's name, `-` for none), `c16.over16` `c16.over20` `c16.own_over16` (halves over 16 and 20 ms), `c16.miss_run` (longest run over 20 ms), `c16.n` (40), `c16.hist` (halves by wall time, comma separated: under 10 ms, 10-12, 12-14, 14-16, 16-18, 18-20, 20-22, 22 and over). Without the 1600 codec: `m17_c16.built=0`. At most 683 bytes at the widest values. (These keys were in `m17_cal` until they pushed it past a reply.) |
+ 
+ Each `tasks_cpu` read advances a baseline shared by all readers, including HTTP and unfiltered view requests.
+ Read the section twice and use the second reply. `rfoundry_debug.py tasks cpu [--window S]` does this and sorts
+diff --git a/platform/hrc7000/FreeRTOSConfig.h b/platform/hrc7000/FreeRTOSConfig.h
+index 0abb53b2..4e235496 100644
+--- a/platform/hrc7000/FreeRTOSConfig.h
++++ b/platform/hrc7000/FreeRTOSConfig.h
+@@ -54,6 +54,9 @@
+ #define portCONFIGURE_TIMER_FOR_RUN_TIME_STATS()	task_cpu_clock_start()
+ #define portGET_RUN_TIME_COUNTER_VALUE()		task_cpu_clock()
+ #define INCLUDE_xTaskGetIdleTaskHandle		1
++// DM32-M17-Link (Session 2, C1a): the time other tasks take from a timed codec half (task_cpu.h, m17_bench.c)
++#define traceTASK_SWITCHED_OUT()		task_cpu_switched_out((void *)pxCurrentTCB)
++#define traceTASK_SWITCHED_IN()			task_cpu_switched_in((void *)pxCurrentTCB)
+ #endif
+ #define configUSE_STATS_FORMATTING_FUNCTIONS	0
+ 
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 04080e0d..e1490a3f 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -300,6 +300,16 @@ m17BenchC1600Test: m17BenchTest.c $(M17BENCH) $(M17BENCH_C1600) $(wildcard $(ROO
+ 		-Istubs/m17_bench_rtos -I$(ROOT)/hal -I$(CORE)/mbe -I$(ROOT)/m17link_codec $(M17_CODEC_INC) \
+ 		-o $@ m17BenchTest.c $(M17BENCH) $(M17BENCH_C1600) $(M17_CODEC_DSP) $(M17_CODEC_SRC) $(M17_CODEC_ENC_SRC)
+ 
++# DM32-M17-Link (Session 2): the same with CONFIG_TASK_CPU, as the m17link-c1a image builds it: the scheduler-held
++# replays and the per-half breakdown (own vs stolen time, deadline counts, percentiles) in the m17_c16 view
++TESTS += m17BenchC1aTest
++m17BenchC1aTest: m17BenchTest.c $(M17BENCH) $(M17BENCH_C1600) $(wildcard $(ROOT)/m17link_codec/*.h) $(M17_CODEC_SRC) \
++                 $(M17_CODEC_ENC_SRC) $(M17_CODEC_DSP) $(CORE)/app/task_cpu.h
++	$(CC) $(CFLAGS) -Wshadow -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 -DCONFIG_M17_STATIC_CODEC=1 -DCONFIG_M17LINK_C2_1600=1 \
++		-DCONFIG_TASK_CPU=1 -DC2FX_EXTERNAL_DSP \
++		-Istubs/m17_bench_rtos -I$(ROOT)/hal -I$(CORE)/mbe -I$(ROOT)/m17link_codec $(M17_CODEC_INC) \
++		-o $@ m17BenchTest.c $(M17BENCH) $(M17BENCH_C1600) $(M17_CODEC_DSP) $(M17_CODEC_SRC) $(M17_CODEC_ENC_SRC)
++
+ # The 2400 bit/s front end (core/mbe/mbe2400*): its frame, FEC and quantizer, and the test voice set through it
+ TESTS   += mbe2400Test
+ mbe2400Test: mbe2400Test.c $(MBE) $(MBE2400) $(FEC) $(wildcard $(CORE)/mbe/*.h) $(CORE)/dsp/fxp.h
+@@ -473,6 +483,7 @@ run: $(TESTS)
+ 	./m17BenchTest
+ 	./m17BenchEncoderTest
+ 	./m17BenchC1600Test
++	./m17BenchC1aTest
+ 	./imbeEncTest > imbeEncTest.out; status=$$?; grep -E "^FAIL" imbeEncTest.out; tail -1 imbeEncTest.out; exit $$status
+ 	./mbe2400Test > mbe2400Test.out; status=$$?; grep -E "^FAIL" mbe2400Test.out; tail -1 mbe2400Test.out; exit $$status
+ 	for v in $(VOICE_SETS); do ./imbeVoiceGen --check $(VOICE)/$$v.pcm $(VOICE)/$$v.imbe || exit 1; done
+diff --git a/tests/host/m17BenchTest.c b/tests/host/m17BenchTest.c
+index 11fbdd56..5da40f9a 100644
+--- a/tests/host/m17BenchTest.c
++++ b/tests/host/m17BenchTest.c
+@@ -16,6 +16,9 @@
+ #if CONFIG_M17LINK_C2_1600
+ #include "c2x1600.h"
+ #endif
++#if CONFIG_M17LINK_C2_1600 && CONFIG_TASK_CPU
++#include "app/task_cpu.h"
++#endif
+ 
+ static const char EXPECTED_VIEW_PREFIX[] =
+ 	"c2.dec_cycles=5\nc2.dec_crc=0xa64ba7a2\nc2.audio_free=68\n"
+@@ -145,9 +148,96 @@ void test_exit_critical(void)
+ 	}
+ }
+ 
++#if CONFIG_M17LINK_C2_1600 && CONFIG_TASK_CPU
++// DM32-M17-Link (Session 2): the C1a breakdown of the 40 scheduled 1600 halves. The counter runs at 10,000 cycles per
++// ms here (hal_micros below), each armed half takes c16_span() cycles, and two halves are "preempted" by a task
++// named dmr (task_cpu_watch below)
++#define C16_MS 10000u
++static task_cpu_steal_t *c16_acc;
++static bool c16_armed, c16_wide;
++static unsigned c16_index, c16_read;
++static uint32_t c16_c0, micros;
++static char c16_task_name[] = "dmr";
++static size_t c16_wide_len;		// the wide view's length plus the widths the run can't reach
++
++static uint32_t c16_span(unsigned i)
++{
++	if (c16_wide)
++		return UINT32_MAX;
++	switch (i) {
++	case 0:
++		return 15u * C16_MS;	// cold
++	case 5:
++		return 21u * C16_MS;	// 8 ms of it taken by dmr
++	case 6:
++		return 23u * C16_MS;	// all its own
++	case 7:
++		return 17u * C16_MS;	// 1 ms of it taken
++	default:
++		return 12u * C16_MS;
++	}
++}
++
++void task_cpu_watch(task_cpu_steal_t *acc, void *task)
++{
++	if (acc != NULL) {
++		if (task != (void *)c16_task_name)
++			abort();
++		c16_acc = acc;
++		c16_armed = true;
++		c16_read = 0;
++		return;
++	}
++	if (c16_acc == NULL || c16_read != 2)
++		abort();
++	if (c16_wide) {
++		*c16_acc = (task_cpu_steal_t){ UINT32_MAX, 99, UINT32_MAX, UINT32_MAX, c16_task_name };
++	} else if (c16_index == 5) {
++		*c16_acc = (task_cpu_steal_t){ 8u * C16_MS, 3, 5u * C16_MS, 3u * C16_MS, c16_task_name };
++	} else if (c16_index == 7) {
++		*c16_acc = (task_cpu_steal_t){ 1u * C16_MS, 1, 1u * C16_MS, 1u * C16_MS, c16_task_name };
++	}
++	c16_acc = NULL;
++	c16_armed = false;
++	c16_index++;
++}
++
++// Each bench run asks once, right after its rate reading: start counting halves
++TaskHandle_t xTaskGetCurrentTaskHandle(void)
++{
++	c16_index = 0;
++	return c16_task_name;
++}
++
++char *pcTaskGetName(TaskHandle_t task)
++{
++	return (char *)task;
++}
++
++// The bench's two rate readings: its start, then 1,000 us and exactly 10,000 cycles later
++uint32_t hal_micros(void)
++{
++	micros += 1000u;
++	if (micros % 2000u == 1000u) {
++		c16_c0 = cycles;		// the start: bench_c0 was the read just before
++		reads--;			// and is not one of the decodes' reads (the 64th must land in a decode)
++	}
++	else
++		cycles = c16_c0 + C16_MS - 1u;	// c16_rate reads the counter next (+1)
++	return micros;
++}
++#endif
++
+ // The 64th read lands inside the timed plain decodes (their 100 reads come first), so the longest decode is 5 cycles
+ uint32_t hal_cycles(void)
+ {
++#if CONFIG_M17LINK_C2_1600 && CONFIG_TASK_CPU
++	if (c16_armed) {
++		reads++;
++		cycles += ++c16_read == 2 ? c16_span(c16_index) : 1u;
++		return cycles;
++	}
++#endif
+ 	cycles += ++reads == 64 ? 5 : 1;
+ 	return cycles;
+ }
+@@ -332,11 +422,7 @@ static bool calibration_checks(void)
+ 	const char *line = strstr(buf, "c2.irfft_calls=");
+ 	const char *end = line != NULL ? strchr(line, '\n') : NULL;
+ 
+-	#if CONFIG_M17LINK_C2_1600 && CONFIG_TASK_CPU
+-	if (text.full || end == NULL || strcmp(end + 1, "c2.dq40=4\nc2.env40=4\nc2.syn40=4\n") != 0)
+-#else
+-	if (text.full || end == NULL || end[1] != '\0')
+-#endif
++	if (text.full || end == NULL || end[1] != '\0')	// the 1600 keys are in m17_c16 (c16_view_checks)
+ 		return false;
+ 	dl_text_init(&text, buf, sizeof buf);
+ 	debuglink_m17_cal_view(&text);
+@@ -345,15 +431,7 @@ static bool calibration_checks(void)
+ 	       strstr(buf, "m17v.mic_pcm_db=18\nm17v.tx_mic_low_db=-\n") != NULL &&
+ 	       strncmp(buf, "c2.loop_cycles=1\nc2.dec_nosched=1\nc2.dec_masked=1\n",
+ 		       sizeof("c2.loop_cycles=1\nc2.dec_nosched=1\nc2.dec_masked=1\n") - 1) == 0 &&
+-#if CONFIG_M17LINK_C2_1600
+-#if CONFIG_TASK_CPU
+-	       strstr(buf, "c2.c1600_ns0=1\nc2.c1600_ns1=1\n") != NULL &&
+-#endif
+-	       // Each timed 1600 half reads the counter twice (one cycle apart); the CRC pins the worst-case frame's
+-	       // first decoded half
+-	       strstr(buf, "c2.c1600_dec_cycles=1\nc2.c1600_dec_mean=1\nc2.c1600_dec_crc=0x" C16_CRC "\n"
+-			   "c2.c1600_enc_cycles=1\nc2.c1600_enc_mean=1\n") != NULL &&
+-#endif
++	       strstr(buf, "c2.c1600_") == NULL && strstr(buf, "c2.dq40") == NULL &&
+ #ifndef C2FX_NO_ENCODER
+ 	       strstr(buf, "c2.enc_cycles=1\nc2.enc_mean=1\nc2.enc_frame=000009439ce42108\n") != NULL;
+ #else
+@@ -361,6 +439,63 @@ static bool calibration_checks(void)
+ #endif
+ }
+ 
++// DM32-M17-Link (Session 2): the Codec 2 1600 bench's own view section (DL_VIEW_M17_C16), at most a view's 1,002 bytes
++// even at every key's widest value
++#define VIEW_CAP (1024u - 6u - 16u)	// DL_REPLY_MAX less the reply header and the section trailer
++
++static bool c16_view_checks(void)
++{
++	char buf[VIEW_CAP];
++	dl_text_t text;
++
++	dl_text_init(&text, buf, sizeof buf);
++	debuglink_m17_c16_view(&text);
++#if !CONFIG_M17LINK_C2_1600
++	return !text.full && strcmp(buf, "m17_c16.built=0\n") == 0;
++#else
++	// The CRC pins the worst-case frame's first decoded half
++	static const char want_c16[] =
++#if CONFIG_TASK_CPU
++		"c2.c1600_dec_cycles=230000\nc2.c1600_dec_mean=127000\nc2.c1600_dec_crc=0x" C16_CRC "\n"
++		"c2.c1600_enc_cycles=1\nc2.c1600_enc_mean=1\n"
++		"c2.c1600_ns0=1\nc2.c1600_ns1=1\nc2.dq40=4\nc2.env40=4\nc2.syn40=4\n"
++		"c16.cyc_ms=10000\nc16.cold=150000\nc16.h0_max=230000\nc16.h1_max=210000\n"
++		"c16.p50=120000\nc16.p90=120000\nc16.p95=170000\n"
++		"c16.own_max=230000\nc16.own_mean=124750\nc16.stolen_max=80000\nc16.stolen_sum=90000\n"
++		"c16.preempted=2\nc16.switches=4\nc16.steal_longest=50000\nc16.steal_slice=30000\nc16.steal_by=dmr\n"
++		"c16.over16=3\nc16.over20=2\nc16.own_over16=1\nc16.miss_run=2\nc16.n=40\n"
++		"c16.hist=0,0,36,1,1,0,1,1\n";
++#else
++		// Each timed 1600 half reads the counter twice (one cycle apart)
++		"c2.c1600_dec_cycles=1\nc2.c1600_dec_mean=1\nc2.c1600_dec_crc=0x" C16_CRC "\n"
++		"c2.c1600_enc_cycles=1\nc2.c1600_enc_mean=1\n";
++#endif
++	if (text.full || strcmp(buf, want_c16) != 0) {
++		fprintf(stderr, "m17BenchTest: m17_c16 view:\n%s", buf);
++		return false;
++	}
++#if CONFIG_TASK_CPU
++	// Every half at UINT32_MAX cycles, every steal at its widest, through the Debug Link command: still one reply.
++	// The keys this run can't widen (the two encode, two replay and three DSP counts at one-digit values here, the
++	// rate at five) get their widest ten digits added below
++	c16_wide = true;
++	audio_scheduled = true;
++	bool ran = debuglink_m17_bench_run() == DL_ST_OK;
++	c16_wide = false;
++	dl_text_init(&text, buf, sizeof buf);
++	debuglink_m17_c16_view(&text);
++	if (!ran || text.full || strlen(buf) + 7u * 9u + 5u >= VIEW_CAP || strstr(buf, "c16.over20=40\n") == NULL ||
++	    strstr(buf, "c16.own_max=0\n") == NULL || strstr(buf, "c16.hist=0,0,0,0,0,0,0,40\n") == NULL ||
++	    strstr(buf, "c16.p95=4294967295\n") == NULL) {
++		fprintf(stderr, "m17BenchTest: wide m17_c16 view (%zu bytes):\n%s", strlen(buf), buf);
++		return false;
++	}
++	c16_wide_len = strlen(buf) + 7u * 9u + 5u;
++#endif
++	return true;
++#endif
++}
++
+ // The bench sleeps between its codec calls, so the UI and idle tasks run and the hang check is fed (review 111
+ // finding 3): at least one yield per timed codec call (50 plain and 10 profile decodes, the two calibration decodes,
+ // the timed encodes), none with the scheduler held
+@@ -385,7 +520,7 @@ int main(void)
+ 		return 1;
+ 	reads = 0;
+ 	bool passed = measurements_match() && command_completes() && profile_checks();
+-	passed = passed && calibration_checks() && bench_yields();
++	passed = passed && calibration_checks() && c16_view_checks() && bench_yields();
+ 	free(scratch);
+ 	if (!passed) {
+ 		fputs("m17BenchTest: bench check failed\n", stderr);
+@@ -396,6 +531,10 @@ int main(void)
+ 	puts("m17BenchTest: a yield after every timed codec call, encodes timed with the scheduler held");
+ #if CONFIG_M17LINK_C2_1600
+ 	puts("m17BenchTest: Codec 2 1600 stage: 40 decode and 40 encode halves timed, first half CRC " C16_CRC);
++#endif
++#if CONFIG_M17LINK_C2_1600 && CONFIG_TASK_CPU
++	printf("m17BenchTest: C1a breakdown: own vs stolen time, deadline counts, percentiles, histogram; m17_c16 at most "
++	       "%zu of %u bytes\n", c16_wide_len, VIEW_CAP);
+ #endif
+ 	return 0;
+ }
+diff --git a/tests/host/stubs/m17_bench_rtos/task.h b/tests/host/stubs/m17_bench_rtos/task.h
+index 65f1c60d..5d6d6313 100644
+--- a/tests/host/stubs/m17_bench_rtos/task.h
++++ b/tests/host/stubs/m17_bench_rtos/task.h
+@@ -12,6 +12,9 @@ void vTaskSuspendAll(void);
+ void vTaskDelay(TickType_t ticks);
+ int xTaskResumeAll(void);
+ 
++TaskHandle_t xTaskGetCurrentTaskHandle(void);
++char *pcTaskGetName(TaskHandle_t task);
++
+ void test_enter_critical(void);
+ void test_exit_critical(void);
+ 
+diff --git a/tests/host/taskCpuTest.c b/tests/host/taskCpuTest.c
+index 6a067367..96a23316 100644
+--- a/tests/host/taskCpuTest.c
++++ b/tests/host/taskCpuTest.c
+@@ -131,6 +131,49 @@ int main(void)
+ 	assert(strstr(output, "tasks_cpu.omitted=1\n") != NULL);
+ 	assert(strstr(output, "tcpu.long_task15=1000\ntcycles.long_task15=4294967295\n") != NULL);
+ 
++	// DM32-M17-Link (Session 2): the steal accounting from the scheduler's switch hooks, across the counter's wrap
++	task_cpu_steal_t steal = { 0 };
++	void *audio = &tasks[1], *dmr = &tasks[2], *ui = &tasks[3];
++
++	timer = UINT32_MAX - 50;
++	task_cpu_switched_out(audio);		// not armed: nothing counts
++	task_cpu_switched_in(dmr);
++	task_cpu_switched_out(dmr);
++	task_cpu_switched_in(audio);
++	task_cpu_watch(&steal, audio);
++	timer += 10;
++	task_cpu_switched_out(audio);		// a yield that picks audio again: nothing else ran
++	task_cpu_switched_in(audio);
++	assert(steal.stolen == 0 && steal.switches == 0);
++	timer += 10;
++	task_cpu_switched_out(audio);		// preempted: dmr runs 30, ui 70, dmr 20, then audio is back
++	task_cpu_switched_in(dmr);
++	timer += 30;
++	task_cpu_switched_out(dmr);
++	task_cpu_switched_in(ui);
++	timer += 70;
++	task_cpu_switched_out(ui);
++	task_cpu_switched_in(dmr);
++	timer += 20;
++	task_cpu_switched_out(dmr);
++	task_cpu_switched_in(audio);
++	assert(steal.stolen == 120 && steal.switches == 1 && steal.longest == 120);
++	assert(steal.longest_slice == 70 && steal.longest_by == ui);
++	timer += 5;
++	task_cpu_switched_out(audio);		// a second, shorter absence keeps the longest
++	task_cpu_switched_in(dmr);
++	timer += 40;
++	task_cpu_switched_out(dmr);
++	task_cpu_switched_in(audio);
++	assert(steal.stolen == 160 && steal.switches == 2 && steal.longest == 120 && steal.longest_by == ui);
++	task_cpu_watch(NULL, NULL);
++	task_cpu_switched_out(audio);		// disarmed
++	task_cpu_switched_in(dmr);
++	timer += 1000;
++	task_cpu_switched_out(dmr);
++	task_cpu_switched_in(audio);
++	assert(steal.stolen == 160 && steal.switches == 2);
++
+ 	puts("taskCpuTest: passed");
+ 	return 0;
+ }
+diff --git a/tools/rfoundry_debug.py b/tools/rfoundry_debug.py
+index 0e4a4fa7..0db2647c 100644
+--- a/tools/rfoundry_debug.py
++++ b/tools/rfoundry_debug.py
+@@ -243,7 +243,7 @@ VIEW_SECTIONS = ["core", "channel", "dmr", "dmr_call", "dmr_stats", "hotspot", "
+                  "storage", "dmr_ext", "dmr_data_stats", "roam", "aprs", "aprs_set", "dmr_ip", "net", "snmp", "usrp",
+                  "sfr", "tasks", "crash", "watchdog", "reset", "air", "net_svc", "net_link", "cps", "board", "audio", "t3",
+                  "t3_svc", "t3_roam", "voice_cap", "t3_msg", "t3_ra", "p25", "p25_trunk", "nxdn", "power", "dmrip",
+-                 "sensors", "m17", "m17_cal", "tasks_cpu", "m17_rx", "m17link"]
++                 "sensors", "m17", "m17_cal", "tasks_cpu", "m17_rx", "m17link", "m17_c16"]
+ 
+ OP_CHANNEL_STEP, OP_ZONE_POS, OP_ZONE, OP_VFO, OP_VFO_SET, OP_VFO_STEP, OP_POWER, OP_SQUELCH, OP_BANDWIDTH, \
+     OP_TONE, OP_MONITOR, OP_CLEAR_TEMP, OP_REPLY_CANCEL, OP_HOTSPOT_EXIT, OP_DMR_TARGET, OP_DMR_CONTACT, \
+@@ -1674,11 +1674,22 @@ class DebugLink:
+         """The m17 and m17_cal views merged: the bench keys moved to m17_cal, older firmware has them in m17 and may
+         lack m17_cal"""
+         v = self.view(["m17"])
+-        try:
+-            v.update(self.view(["m17_cal"]))
+-        except DebugLinkError as e:
+-            if e.status not in (ST_BAD_ARG, ST_UNAVAILABLE):
+-                raise
++        # DM32-M17-Link: the Codec 2 1600 bench moved again, to m17_c16, when m17_cal outgrew a reply
++        # The m17 view itself outgrew a reply long ago (its bench keys moved out), so only the bench sections' own
++        # truncated=1 counts
++        v.pop("truncated", None)
++        truncated = False
++        for section in ("m17_cal", "m17_c16"):
++            try:
++                w = self.view([section])
++            except DebugLinkError as e:
++                if e.status not in (ST_BAD_ARG, ST_UNAVAILABLE):
++                    raise
++                continue
++            truncated |= w.pop("truncated", None) == "1"
++            v.update(w)
++        if truncated:
++            v["truncated"] = "1"
+         return v
+ 
+     def m17_bench(self):
+@@ -1703,6 +1714,10 @@ class DebugLink:
+                 "c2.dec_mean", "c2.prof_total", "c2.probe_cycles", "c2.cos_cycles", "c2.cos_calls",
+                 "c2.exp2_cycles", "c2.exp2_calls", "c2.log2_cycles", "c2.log2_calls", "c2.rfft_cycles",
+                 "c2.rfft_calls", "c2.irfft_cycles", "c2.irfft_calls", "m17.voice_mem")
++        missing = [key for key in keys if key not in v]
++        if missing:
++            why = " (the view was cut off: truncated=1)" if v.get("truncated") == "1" else ""
++            raise DebugLinkError("M17 codec bench result lacks " + ", ".join(missing) + why, ST_UNAVAILABLE)
+         result = {key: v[key] for key in keys}
+         # DM32-M17-Link: the Codec 2 1600 stage (m17link-experimental) when the image has it
+         for key in ("c2.loop_cycles", "c2.dec_nosched", "c2.dec_masked", "c2.enc_cycles", "c2.enc_mean", "c2.enc_frame",
+@@ -1710,6 +1725,10 @@ class DebugLink:
+                     "c2.c1600_enc_mean", "c2.c1600_ns0", "c2.c1600_ns1", "c2.dq40", "c2.env40", "c2.syn40"):
+             if key in v:
+                 result[key] = v[key]
++        # DM32-M17-Link (Session 2): the per-half statistics of the 1600 decode (view section m17_c16)
++        result.update({key: val for key, val in v.items() if key.startswith("c16.")})
++        if v.get("truncated") == "1":
++            result["truncated"] = "1"
+         return result
+ 
+     def vfo_sfr(self, role, inbound_ts=1, framing=0, hang=0):
+@@ -3584,9 +3603,10 @@ def self_test():
+     class BenchRadio(DebugLink):
+         timeout = 1.0
+ 
+-        def __init__(self, calibration, bench_in_cal=False):
++        def __init__(self, calibration, bench_in_cal=False, c16=None):
+             self.calibration = calibration
+             self.bench_in_cal = bench_in_cal
++            self.c16 = c16
+ 
+         def request(self, cmd, payload=b"", timeout=None):
+             if cmd == RADIO and payload == bytes([OP_M17, 5]):
+@@ -3600,6 +3620,10 @@ def self_test():
+             if payload == bytes([m17]):
+                 text = "m17.on=1\nm17.voice_mem=1\n" + ("truncated=1\n" if self.bench_in_cal else bench)
+                 return ST_OK, struct.pack("<IB", 0, m17_cal) + text.encode("ascii")
++            if payload == bytes([VIEW_SECTIONS.index("m17_c16")]):
++                if self.c16 is None:
++                    raise DebugLinkError("unknown view", ST_BAD_ARG)
++                return ST_OK, struct.pack("<IB", 0, 0xFF) + self.c16
+             assert payload == bytes([m17_cal])
+             if self.calibration is None:
+                 raise DebugLinkError("unknown view", ST_BAD_ARG)
+@@ -3622,6 +3646,15 @@ def self_test():
+                                                           "c2.c1600_dec_crc": "0xdf13a4ab", "c2.c1600_enc_cycles": "4",
+                                                           "c2.c1600_enc_mean": "3", "c2.c1600_ns0": "7", "c2.c1600_ns1": "6"}),
+           "M17 bench reads the Codec 2 1600 stage (DM32-M17-Link) when the image has it")
++    split = BenchRadio(b"c2.loop_cycles=5\n", c16=c16 + b"c16.own_max=5\nc16.hist=0,0,0,40,0,0,0,0\n").m17_bench()
++    check(split["c2.c1600_ns1"] == "6" and split["c16.own_max"] == "5" and split["c16.hist"] == "0,0,0,40,0,0,0,0"
++          and split["c2.loop_cycles"] == "5", "M17 bench reads the Codec 2 1600 stage from the m17_c16 view")
++    try:
++        BenchRadio(b"truncated=1\n", bench_in_cal=False).m17_bench_views()
++        cut = BenchRadio(b"c2.loop_cycles=5\ntruncated=1\n").m17_bench()
++    except DebugLinkError:
++        cut = None
++    check(cut is not None and cut.get("truncated") == "1", "M17 bench reports a cut-off view as truncated=1")
+ 
+     # A detour's steps (debuglink.md 7.4): the RADIO and PTT requests the radio command would make, and waits
+     items = detour_steps(["radio freq 461.0875", "wait 500", "ptt 2"])

@@ -34,6 +34,11 @@ static const m17l_ops_t OPS = {.lock = lk, .unlock = ul, .now_ms = now_ms, .subm
 static const m17l_ops_t OPS_S = {.lock = lk, .unlock = ul, .now_ms = now_ms, .submit_packet = submit, .station = station,
                                  .stream_begin = sbegin, .stream_frame = sframe, .stream_end = send_};
 
+static void rstatus(void *c, m17_tnc_radio_t *o) { (void)c; memset(o, 0, sizeof *o); o->valid = M17_TNC_RS_ZERO_FILL; o->zero_fill = 41; }
+static const m17l_ops_t OPS_X = {.lock = lk, .unlock = ul, .now_ms = now_ms, .submit_packet = submit, .station = station,
+                                 .stream_begin = sbegin, .stream_frame = sframe, .stream_end = send_,
+                                 .radio_status = rstatus};
+
 static uint64_t enc(const char *s) { uint64_t v = 0; size_t n = strlen(s);
     for (size_t i = n; i-- > 0;) { char ch = s[i]; int k = ch >= 'A' && ch <= 'Z' ? ch - 'A' + 1 : ch >= '0' && ch <= '9' ? ch - '0' + 27 : 39; v = v * 40 + (uint64_t)k; } return v; }
 
@@ -304,6 +309,17 @@ int main(void)
     /* RX-only build with stream ops: still never offered, never armed */
     m17l_port_init(&P, &OPS_S, &ro);
     CHECK(!(P.tnc.cfg.capabilities & M17L_CAP_TX_STREAM));
+
+    /* CR-003..006: the binding's radio status turns the extension on, and reaches the TNC as it is */
+    m17_tnc_radio_t rs_got;
+    CHECK(!(P.tnc.cfg.capabilities & M17L_CAP_STATUS_EXT) && P.tnc.hal.radio_status == NULL);
+    ro.capabilities |= M17L_CAP_STATUS_EXT;       /* a profile cannot claim it without the binding */
+    m17l_port_init(&P, &OPS_S, &ro);
+    CHECK(!(P.tnc.cfg.capabilities & M17L_CAP_STATUS_EXT));
+    m17l_port_init(&P, &OPS_X, &cfg);
+    CHECK((P.tnc.cfg.capabilities & M17L_CAP_STATUS_EXT) && P.tnc.hal.radio_status != NULL);
+    P.tnc.hal.radio_status(P.tnc.hal.ctx, &rs_got);
+    CHECK(rs_got.valid == M17_TNC_RS_ZERO_FILL && rs_got.zero_fill == 41);
 
     printf("m17link_port: %d checks, %d failures; sizeof(m17l_port_t)=%zu bytes\n", checks, fails, sizeof(m17l_port_t));
     return fails != 0;

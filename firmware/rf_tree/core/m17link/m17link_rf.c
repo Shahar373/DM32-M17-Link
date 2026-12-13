@@ -44,10 +44,12 @@
 
 static m17l_port_t port;
 static radio_view_t view;		// the host link task's copy (too large for its stack)
-static volatile bool ui_disarm, ui_allow, ui_deny;
+static volatile bool ui_disarm, ui_allow, ui_deny, ui_cancel;
 static uint8_t personality;
 static uint32_t last_poll;
 static uint32_t cached_generation;
+static bool cached_inhibit;		// the radio refuses every TX now (station(), each poll)
+static uint8_t cached_deny;		// M17_TNC_REFUSE_* of a refusal the radio shows now, 0 none
 
 static void lock(void *ctx)
 {
@@ -92,6 +94,41 @@ static void station(void *ctx, uint64_t *own, uint8_t *can, uint32_t *generation
 	*can = view.m17.can;
 	*generation = view.m17_selected.generation;
 	cached_generation = view.m17_selected.generation;
+
+	// For the status extension (radio_status below): what the radio's own TX checks will say. The settings' TX inhibit
+	// and the channel's RX-only refuse everything; a refusal on show (RS_TX_DENIED) names why the last request failed
+	radio_settings_t set;
+
+	radio_get_settings(&set);
+	cached_inhibit = CONFIG_M17LINK_RX_ONLY || set.tx_inhibit || view.ch.rx_only;
+	cached_deny = 0;
+	if (view.state == RS_TX_DENIED) {
+		switch (view.tx_deny) {
+		case TXDENY_BUSY: cached_deny = M17_TNC_REFUSE_BUSY_CHANNEL; break;
+		case TXDENY_RX_ONLY: case TXDENY_INHIBIT: cached_deny = M17_TNC_REFUSE_INHIBIT; break;
+		case TXDENY_TIMEOUT: cached_deny = M17_TNC_REFUSE_MAX_TIME; break;
+		case TXDENY_MODE: case TXDENY_M17_CALL: cached_deny = M17_TNC_REFUSE_NOT_M17; break;
+		default: cached_deny = M17_TNC_REFUSE_RADIO; break;
+		}
+	}
+}
+
+// The radio's side of host TX for GET_STATUS (CR-003..006): only what it knows. Channel activity (busy, receiving)
+// is not reported yet, so its bit stays clear and the host reads those flags as unknown
+static void radio_status(void *ctx, m17_tnc_radio_t *out)
+{
+	(void)ctx;
+	out->valid = M17_TNC_RS_INHIBIT | M17_TNC_RS_DENY;
+	out->inhibit = cached_inhibit;
+	out->deny = cached_deny;
+#if CONFIG_M17_PACKET && !CONFIG_M17LINK_RX_ONLY
+	out->valid |= M17_TNC_RS_ZERO_FILL | M17_TNC_RS_BUSY | M17_TNC_RS_QUEUE;
+	out->zero_fill = radio_m17_host_stream_underruns();
+	out->busy = radio_m17_host_stream_busy();
+	out->ended_well = radio_m17_host_stream_ended_well();
+	out->queued = radio_m17_host_stream_queued();
+	out->capacity = (uint8_t)RADIO_M17_HOST_STREAM_FRAMES;
+#endif
 }
 
 static bool submit_packet(void *ctx, uint64_t dst, uint8_t type, const uint8_t *data, size_t len)
@@ -119,6 +156,11 @@ static bool stream_begin(void *ctx, uint64_t dst, uint8_t data_type)
 	(void)ctx;
 #if CONFIG_M17_PACKET && !CONFIG_M17LINK_RX_ONLY
 	if (cached_generation == 0)
+		return false;
+	// The previous host stream may still be on air after its EOS frame: opening the queue now would reset it under
+	// the engine and cut that transmission's tail (Session 2 review of D-04). The TNC refuses this first
+	// (STILL_ON_AIR); this is the radio's own guard
+	if (radio_m17_host_stream_busy())
 		return false;
 	radio_m17_host_stream_open();
 	if (radio_req_m17_stream_send(cached_generation, dst, data_type) == 0) {
@@ -171,33 +213,53 @@ static uint32_t capabilities(void)
 }
 
 // ---- receiver taps --------------------------------------------------------------------------------------------------
-bool m17link_tap_wanted(void)
+// The host's copy of what the M17 receiver hears, while a host session is open on the M17 personality
+static bool host_wants(void)
 {
 	return personality == M17LINK_PERSONALITY_M17 && m17l_port_session(&port);
 }
 
+// The stream decode for the taps: for the host, and (with the apps) for link quality on every M17 reception. A build
+// with the apps decodes each frame for 1600 voice anyway, so this adds a call, not a decode
+bool m17link_tap_wanted(void)
+{
+	return CONFIG_M17LINK_APPS || host_wants();
+}
+
 void m17link_tap_lsf(const uint8_t lsf[30])
 {
-	if (m17link_tap_wanted())
+#if CONFIG_M17LINK_APPS
+	m17l_rf_lq_lsf(lsf);
+#endif
+	if (host_wants())
 		m17l_port_rx_lsf(&port, lsf);
 }
 
 void m17link_tap_stream(uint8_t lich_cnt, const uint8_t chunk[5], uint16_t fn_raw, const uint8_t payload[16], int errs,
 			bool lich_bad)
 {
-	if (m17link_tap_wanted())
+#if CONFIG_M17LINK_APPS
+	m17l_rf_lq_frame(fn_raw, errs, lich_bad);
+#endif
+	if (host_wants())
 		m17l_port_rx_stream(&port, lich_cnt, chunk, fn_raw, payload, errs, lich_bad);
 }
 
 void m17link_tap_packet(const uint8_t lsf[30], const uint8_t *type_and_data, uint16_t len)
 {
-	if (m17link_tap_wanted())
+#if CONFIG_M17LINK_APPS
+	m17l_rf_lq_packet(lsf);
+#endif
+	if (host_wants())
 		m17l_port_rx_packet(&port, lsf, type_and_data, len);
 }
 
 void m17link_tap_end(void)
 {
-	if (m17link_tap_wanted())
+#if CONFIG_M17LINK_APPS
+	m17l_rf_lq_end();
+#endif
+	if (host_wants())
 		m17l_port_rx_end(&port);
 }
 
@@ -209,6 +271,10 @@ static void poll(void)
 	if (ui_disarm) {
 		ui_disarm = false;
 		m17l_port_disarm(&port);
+	}
+	if (ui_cancel) {
+		ui_cancel = false;
+		m17l_port_abort(&port);
 	}
 	if (ui_deny) {
 		ui_deny = false;
@@ -259,6 +325,7 @@ void m17link_host_start(void)
 	static const m17l_ops_t ops = {
 		.lock = lock, .unlock = unlock, .now_ms = now_ms, .submit_packet = submit_packet, .station = station,
 		.stream_begin = stream_begin, .stream_frame = stream_frame, .stream_end = stream_end,
+		.radio_status = radio_status,
 	};
 	m17_tnc_config_t cfg = {
 		.own_src = 0, .can = 0, .capabilities = capabilities(), .max_tx_seconds = 10,
@@ -294,9 +361,36 @@ void m17link_host_status(m17link_host_status_t *out)
 	out->tx_stream_frames = port.c.tx_stream_frames;
 	out->tx_stream_aborts = port.c.tx_stream_aborts;
 	out->host_dropped_frames = port.tnc.c.dropped_host_frames;
+	out->tx_inhibit = cached_inhibit;	// as of the host link's last poll; m17link_tx_inhibited() reads it fresh
+	out->stream_capable = (capabilities() & M17L_CAP_TX_STREAM) != 0;
+	out->stream_active = port.tnc.state == M17_TNC_STREAM;
+	out->stream_draining = port.tnc.draining;
+	out->cancel_pending = ui_cancel;
+	out->last_result = port.tnc.last_result;
+	out->last_refusal = port.tnc.last_refusal;
+	out->result_seq = port.tnc.result_seq;
+	out->tx_completed = port.tnc.c.tx_completed;
 #if CONFIG_M17_PACKET && !CONFIG_M17LINK_RX_ONLY
 	out->stream_underruns = radio_m17_host_stream_underruns();
+	out->zero_fill = out->stream_underruns;
+	out->stream_on_air = radio_m17_host_stream_busy();
+	out->stream_queued = radio_m17_host_stream_queued();
+	out->stream_capacity = (uint8_t)RADIO_M17_HOST_STREAM_FRAMES;
 #endif
+}
+
+void m17link_host_cancel(void)
+{
+	ui_cancel = true;
+}
+
+bool m17link_tx_inhibited(bool channel_rx_only)
+{
+	// The same rule as the status extension's flag (station()), read fresh: the UI asks with no host connected too
+	radio_settings_t set;
+
+	radio_get_settings(&set);
+	return CONFIG_M17LINK_RX_ONLY || set.tx_inhibit || channel_rx_only;
 }
 
 // Read only: what the Debug Link (view section "m17link") and the HTTP server's /api/view show. Nothing here can arm,

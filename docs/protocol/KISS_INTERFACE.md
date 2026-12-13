@@ -57,8 +57,37 @@ error   : 'M' '1' '7' 'L'  version(1)  0xFF       seq    original_opcode  error_
 
 Error codes: 1 unknown opcode, 2 bad length, 3 not allowed, 4 busy, 5 version.
 Capability bits: RX_STREAM 0, RX_PACKET 1, TX_STREAM 2, TX_PACKET 3, BERT 4, VOICE_3200 5, VOICE_1600 6,
-**SIMULATION 15**. A simulator always sets bit 15. Tools print a warning when it is set, so that a simulated result is
+STATUS_EXT 8, **SIMULATION 15**. A simulator always sets bit 15. Tools print a warning when it is set, so that a simulated result is
 never reported as a hardware result.
+
+### 2.1 Status extension (capability STATUS_EXT, bit 8)
+
+Additive (CR-003..006). Only a TNC that sets capability bit 8 appends these bytes; without it, GET_INFO and GET_STATUS
+are byte for byte the v1 answers above. A host reads what it knows and ignores the rest, so a v1 host is unaffected.
+
+**GET_INFO** appends, after the profile string: `info_ext_version` (1), `channel_can` (u8, 0..15; 0xFF unknown), own
+address (6 bytes, base-40 big-endian, 0 when the radio has no callsign or is not on an M17 channel).
+
+**GET_STATUS** appends 17 bytes after the 27 v1 bytes. Bytes 0..11 are the layout Session 1 proposed (and its
+`kiss.parse_status` reads); bytes 12..16 are added by `status_ext_version` 2.
+
+| Byte | Field | Meaning |
+|---|---|---|
+| 0 | status_ext_version | 2 |
+| 1 | flags | bit 0 `on_air`: a host stream is in the TNC or still queued or on air in the radio (after the EOS frame too). bit 1 `tx_inhibit`: the profile has no TX or the radio refuses every TX now (TX inhibit setting, RX-only channel or build). bit 2 `channel_busy`, bit 3 `rx_active`: reserved, valid only when byte 16 has bit 0x20 (no radio reports them yet) |
+| 2..5 | zero_fill (u32) | stream frames the radio filled with zeros because the host's frame was late (since boot). 0xFFFFFFFF unknown |
+| 6..9 | tx_completed (u32) | host streams the radio aired to their EOS frame |
+| 10 | channel_can | the CAN the radio transmits with (its channel's, not the host's) |
+| 11 | last_refusal | 0 none, 1 not armed, 2 TX inhibit, 3 busy channel, 4 source callsign mismatch, 5 not an M17 channel or no callsign, 6 encryption requested, 7 previous transmission still on air, 8 TX not in this profile, 9 maximum TX time, 10 the radio declined (its own checks), 11 the radio's stream queue was full (frame dropped) |
+| 12 | last_result | 0 none, 1 SENT (aired to EOS), 2 SENT with zero-filled frames, 3 aborted (ABORT, disarm, another port), 4 underrun (80 ms watchdog), 5 maximum TX time, 6 refused (see byte 11), 7 the radio ended it before the EOS frame aired, 8 packet handed to the radio's TX pipeline (air time not confirmed), 9 stream handed off (this radio reports no end) |
+| 13 | result_seq | increments with every new result or refusal (wraps): a host sees that something happened even when the code repeats |
+| 14, 15 | queued, capacity | host stream frames waiting in the radio, and its ring size (8). 0xFF unknown |
+| 16 | valid | which radio-side fields the radio filled: 0x01 zero_fill, 0x02 on_air/end, 0x04 queue, 0x08 inhibit, 0x10 refusal, 0x20 channel activity |
+
+Completion (CR-005): `stream_active` (v1 byte 2) drops when the TNC takes the EOS frame, while up to 8 frames may still
+be in the radio's ring. A host that must not start the next transmission early waits until `on_air` is 0, then reads
+`last_result` with a new `result_seq`. SENT means the radio aired every frame to the EOS frame; it does not confirm
+reception at the far end.
 
 ## 3. Safety rules the TNC must enforce (firmware requirements)
 

@@ -1,0 +1,36 @@
+diff --git a/config/features.mk b/config/features.mk
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -654,6 +654,17 @@
+ CONFIG_M17LINK_APPS ?= n
+ CONFIG_M17LINK_SCOPE ?= n
+ CONFIG_M17LINK_SCOPE_ON ?= n
++# DM32-M17-Link (Session 2, overlay 0104), experimental: the messenger's long-message store. Texts of 160 UTF-8 bytes
++# (above 80, the VD limit, sent as standard M17 SMS without a receipt; never by voice) and 12 quick replies of 48
++# bytes. About 2 KB of static RAM and more UI-task stack (docs/development/EXTENDED_MESSAGE_MEMORY.md). In no profile
++# but m17link-msg-long: daily keeps 80 bytes
++CONFIG_M17LINK_MSG_LONG ?= n
++ifeq ($(CONFIG_M17LINK_MSG_LONG),y)
++ifneq ($(CONFIG_M17LINK_APPS),y)
++$(error CONFIG_M17LINK_MSG_LONG=y needs CONFIG_M17LINK_APPS=y)
++endif
++endif
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_MSG_LONG)),-DCONFIG_M17LINK_MSG_LONG=1 -DM17L_MSGR_TEXT=160u -DM17L_MSGR_QUICK=12u -DM17L_MSGR_QUICK_LEN=48u)
+ ifeq ($(CONFIG_M17LINK_APPS),y)
+ ifneq ($(CONFIG_M17LINK_C2_1600)$(CONFIG_M17_PACKET),yy)
+ $(error CONFIG_M17LINK_APPS=y needs CONFIG_M17LINK_C2_1600=y and CONFIG_M17_PACKET=y)
+diff --git a/core/config.h b/core/config.h
+--- a/core/config.h
++++ b/core/config.h
+@@ -353,6 +353,11 @@
+ #ifndef CONFIG_M17LINK_APPS
+ #define CONFIG_M17LINK_APPS		0
+ #endif
++// DM32-M17-Link (Session 2, overlay 0104), experimental: the messenger stores 160-byte texts and 12 x 48 quick
++// replies (M17L_MSGR_TEXT, M17L_MSGR_QUICK, M17L_MSGR_QUICK_LEN come from config/features.mk)
++#ifndef CONFIG_M17LINK_MSG_LONG
++#define CONFIG_M17LINK_MSG_LONG		0
++#endif
+ #ifndef CONFIG_M17LINK_SCOPE
+ #define CONFIG_M17LINK_SCOPE		0
+ #endif
