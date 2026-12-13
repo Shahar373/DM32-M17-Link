@@ -23,10 +23,11 @@ APPS=${M17LINK_APPS-"CONFIG_M17LINK_APPS=y CONFIG_M17LINK_SCOPE=y"}
 EXPERIMENTAL=${M17LINK_EXPERIMENTAL-"CONFIG_M17LINK_SCOPE_ON=y"}
 # Radio UI (Session 3, overlays 0200-0299): Hebrew on the screen (about 11 KB of flash and 0.6 KB of RAM,
 # docs/architecture/HEBREW_SUPPORT.md) and the tidied menus (M17 messages on the Hub, no dead-end Tools rows) in both
-# RX+TX profiles; the experimental image also gets home layout C (docs/architecture/RADIO_UI_REDESIGN.md).
-# M17LINK_UI= / M17LINK_HOME= (empty) build without
+# RX+TX profiles. The experimental image also gets home layout C and the M17LINK start-up screen with the placeholder
+# logo, for review (docs/architecture/RADIO_UI_REDESIGN.md, BOOT_LOGO.md). M17LINK_UI= / M17LINK_UI_EXP= (empty)
+# build without
 UI3=${M17LINK_UI-"CONFIG_M17LINK_HEBREW=y CONFIG_M17LINK_MENU=y"}
-HOME3=${M17LINK_HOME-"CONFIG_M17LINK_HOME=3"}
+UI3_EXP=${M17LINK_UI_EXP-"CONFIG_M17LINK_HOME=3 CONFIG_M17LINK_SPLASH=y"}
 # profile -> make variables (see firmware/profiles.md)
 vars() {
 	case "$1" in
@@ -47,7 +48,7 @@ vars() {
 	m17link-c1a) echo "$(vars m17link-daily) CONFIG_TASK_CPU=y" ;;
 	# Experimental: the primary candidate with the Band scope on at power-on; new diagnostics land here first. No DMR
 	# trunking
-	m17link-experimental) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS $EXPERIMENTAL $UI3 $HOME3" ;;
+	m17link-experimental) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS $EXPERIMENTAL $UI3 $UI3_EXP" ;;
 	# Historical (Phase 5B), kept for reproducibility: daily without 1600 and apps; experimental with DMR trunking
 	m17link-daily-5b) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n" ;;
 	m17link-experimental-5b) echo "$(echo "$DAILY" | sed 's/CONFIG_DMR_TRUNK=n/CONFIG_DMR_TRUNK=y/') CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y" ;;

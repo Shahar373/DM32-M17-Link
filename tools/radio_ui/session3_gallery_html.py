@@ -19,6 +19,8 @@ PAIRS = [
     ("Reading a message", "read", "RTL paragraphs are right-aligned and wrap at spaces."),
     ("Home, M17 channel", "home_m17", "Before: RadioFoundry's home. After: layout C (balanced)."),
     ("Home, FM channel", "home_fm", "The same layouts on an FM channel."),
+    ("Start-up screen", "splash", "The M17LINK name and a placeholder logo (overlay 0203). The owner's boot lines stay, "
+     "and the footer still credits RadioFoundry."),
 ]
 HOMES = [("A minimal", "homeA"), ("B technical", "homeB"), ("C balanced (recommended)", "after"),
          ("RadioFoundry's own", "homeRF")]

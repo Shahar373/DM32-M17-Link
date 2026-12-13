@@ -17,7 +17,7 @@ build() {	# name, make variables
 	make -s -C "$H" -B uiSimDM32 "$@" >/dev/null
 	mv "$H/uiSimDM32" "$H/out/s3/$n"
 }
-build before M17L_MENU=0 M17L_HOME=0 M17L_HEBREW=0
+build before M17L_MENU=0 M17L_HOME=0 M17L_HEBREW=0 M17L_SPLASH=0
 build after
 build homeA M17L_HOME=1
 build homeB M17L_HOME=2
@@ -41,5 +41,7 @@ shot before before_home_m17 "$M17";         shot after after_home_m17 "$M17"
 shot before before_home_fm "$FM";           shot after after_home_fm "$FM"
 # the three home designs and RadioFoundry's own
 for d in homeA homeB after homeRF; do shot $d "home_${d}_m17" "$M17"; shot $d "home_${d}_fm" "$FM"; done
+# the start-up screen (overlay 0203)
+shot before before_splash "splash";          shot after after_splash "splash"
 python3 "$ROOT/tools/radio_ui/session3_gallery_html.py" "$OUT"
 echo "gallery in $OUT"
