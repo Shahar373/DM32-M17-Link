@@ -1,0 +1,125 @@
+{
+ "_comment": "SPDX-License-Identifier: MIT. SHA-256 of rfoundry_dm32.bin (the application image the radio hashes, debuglink SUPPORT HASH) for builds this project recorded. Local builds only: none of these images is published. The image stamp follows the commit time, so a hash names one exact commit.",
+ "images": [
+  {
+   "profile": "daily-rx-only-novoice",
+   "commit": "Phase 3 readiness kit (RadioFoundry 56417e3e + overlays 0001-0002, 2026-12-12)",
+   "sha256": "b8dea97720a324c091aeb792b1799e69b3d01c3bc2269afef9f1e993ea197cfe",
+   "size": 547672,
+   "role": "Alpha 0.1 first image on the radio; cannot key",
+   "source": "docs/hardware/READINESS_KIT.md"
+  },
+  {
+   "profile": "daily-rx-only",
+   "commit": "Phase 3 readiness kit (RadioFoundry 56417e3e + overlays 0001-0002, 2026-12-12)",
+   "sha256": "abbd16fe4215db87aa3567d1facbf2b4ccf98d51eba6e544b7e20c5195528b69",
+   "size": 585988,
+   "role": "readiness kit",
+   "source": "docs/hardware/READINESS_KIT.md"
+  },
+  {
+   "profile": "daily",
+   "commit": "Phase 3 readiness kit (RadioFoundry 56417e3e + overlays 0001-0002, 2026-12-12)",
+   "sha256": "f59de63fce93b41ae79b9d2e57c969f9ffaaf14f00d9da8943b6ea31f76f6482",
+   "size": 594204,
+   "role": "readiness kit",
+   "source": "docs/hardware/READINESS_KIT.md"
+  },
+  {
+   "profile": "daily-aprs",
+   "commit": "Phase 3 readiness kit (RadioFoundry 56417e3e + overlays 0001-0002, 2026-12-12)",
+   "sha256": "34cb0360a268913a805f1c77f5abd8273d3ee1c1ad4a5b84af991b1e72576e57",
+   "size": 631656,
+   "role": "readiness kit",
+   "source": "docs/hardware/READINESS_KIT.md"
+  },
+  {
+   "profile": "daily-no-kiss",
+   "commit": "Phase 3 readiness kit (RadioFoundry 56417e3e + overlays 0001-0002, 2026-12-12)",
+   "sha256": "01a622b74fae9928e61df287a0accdc7d6345e49fb0a2a7edb24de1406266ecd",
+   "size": 582744,
+   "role": "readiness kit (reference)",
+   "source": "docs/hardware/READINESS_KIT.md"
+  },
+  {
+   "profile": "lab-rx-only",
+   "commit": "Phase 3 readiness kit (RadioFoundry 56417e3e + overlays 0001-0002, 2026-12-12)",
+   "sha256": "1c46629a8ec0f1a73c0be5464b8b48261a610c904afb2cd50cdfffdeffdca76f",
+   "size": 797992,
+   "role": "readiness kit (lab)",
+   "source": "docs/hardware/READINESS_KIT.md"
+  },
+  {
+   "profile": "baseline",
+   "commit": "Phase 3 readiness kit (RadioFoundry 56417e3e + overlays 0001-0002, 2026-12-12)",
+   "sha256": "15bb9b37b178f634069d682cf94789585c40e5a2de551e126fcd62d5542f56c1",
+   "size": 794864,
+   "role": "upstream regression reference",
+   "source": "docs/hardware/READINESS_KIT.md"
+  },
+  {
+   "profile": "m17-voice",
+   "commit": "Phase 3 readiness kit (RadioFoundry 56417e3e + overlays 0001-0002, 2026-12-12)",
+   "sha256": "588e2c7bef61d1695702e5a1ad6e29a7c5240e3a7cfbdff53c20f6c3744d0d55",
+   "size": 812360,
+   "role": "readiness kit (lab)",
+   "source": "docs/hardware/READINESS_KIT.md"
+  },
+  {
+   "profile": "m17-voice-packet",
+   "commit": "Phase 3 readiness kit (RadioFoundry 56417e3e + overlays 0001-0002, 2026-12-12)",
+   "sha256": "bcb99e31308686a9f2f4292af703dec790aa22c5686f9fd8e3b090494545c0b0",
+   "size": 823476,
+   "role": "readiness kit (lab)",
+   "source": "docs/hardware/READINESS_KIT.md"
+  },
+  {
+   "profile": "m17-full-exp",
+   "commit": "Phase 3 readiness kit (RadioFoundry 56417e3e + overlays 0001-0002, 2026-12-12)",
+   "sha256": "b6b6391010a9956d39dcd9f953ce36bfb7dc238680cc9f2cf5d66c5c72fa9ab0",
+   "size": 864856,
+   "role": "not for the radio",
+   "source": "docs/hardware/READINESS_KIT.md"
+  },
+  {
+   "profile": "m17link-c1a",
+   "commit": "fef59f1",
+   "sha256": "c03fd29a6761bf9e351bdc2fa01f7558cf1f3a1d9a439b5e80ea0d99294f976e",
+   "size": 664244,
+   "role": "Codec2 A/B diagnostic, image A (isolated baseline)",
+   "source": "docs/development/NEXT_HARDWARE_TEST.md"
+  },
+  {
+   "profile": "m17link-c1a-ramfft",
+   "commit": "fef59f1",
+   "sha256": "2dc9f39742944781ca94d240e24b5296ea4ea5f1905eb07e47f0089bafe8f0b1",
+   "size": 664240,
+   "role": "Codec2 A/B diagnostic, image B (RAM FFT, diagnostic only)",
+   "source": "docs/development/NEXT_HARDWARE_TEST.md"
+  },
+  {
+   "profile": "m17link-daily",
+   "commit": "fef59f1",
+   "sha256": "475195dd441e9997c1e2e9d014b2f25e381d355dd775cf68c2c5b3cd1c53f9b9",
+   "size": 660784,
+   "role": "Session 2 local build",
+   "source": "docs/coordination/SESSION2_STATUS.md"
+  },
+  {
+   "profile": "m17link-experimental",
+   "commit": "fef59f1",
+   "sha256": "8b7d333797198169674a598866e98cc37407eda7db1c6a9f2f98bad4c5fc0e9b",
+   "size": 660788,
+   "role": "Session 2 local build",
+   "source": "docs/coordination/SESSION2_STATUS.md"
+  },
+  {
+   "profile": "daily-rx-only",
+   "commit": "fef59f1",
+   "sha256": "c04b8b486bd66c95dae9a2ffa775ee0b325901ebcc47fe50ed047bd058ac48f4",
+   "size": 585476,
+   "role": "Session 2 local build",
+   "source": "docs/coordination/SESSION2_STATUS.md"
+  }
+ ]
+}
