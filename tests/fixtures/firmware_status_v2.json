@@ -1,7 +1,7 @@
 {
  "source": {
-  "ref": ".",
-  "commit": "",
+  "ref": "HEAD",
+  "commit": "cf80e4e",
   "files": [
    "firmware/host_interface/m17_tnc.c",
    "firmware/host_interface/m17_tnc.h",
