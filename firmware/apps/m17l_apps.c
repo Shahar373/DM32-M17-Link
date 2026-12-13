@@ -76,6 +76,9 @@ void m17l_apps_rx_slot(m17l_apps_t *a, uint64_t src, uint64_t dst, const uint8_t
     BARRIER();
     a->slot_head = (uint8_t)(h + 1);
     a->c.slots_in++;
+    uint8_t depth = (uint8_t)(h + 1 - a->slot_tail);
+    if (depth > a->c.slot_hwm)
+        a->c.slot_hwm = depth;
 }
 
 void m17l_apps_rx_packet(m17l_apps_t *a, uint64_t src, uint64_t dst, uint8_t type, const uint8_t *data, size_t len)
@@ -100,6 +103,9 @@ void m17l_apps_rx_packet(m17l_apps_t *a, uint64_t src, uint64_t dst, uint8_t typ
     BARRIER();
     a->pkt_head = (uint8_t)(h + 1);
     a->c.pkts_in++;
+    uint8_t depth = (uint8_t)(h + 1 - a->pkt_tail);
+    if (depth > a->c.pkt_hwm)
+        a->c.pkt_hwm = depth;
 }
 
 /* ---- audio callback ---- */
@@ -205,6 +211,9 @@ void m17l_apps_poll(m17l_apps_t *a)
     if (a->msgr.c.tx_voice_sent != before)
         a->dirty = true;
     m17l_lt_tick(&a->lt, now);
+    unsigned q = m17l_vd_tx_queued(&a->vtx);     /* sampled each tick: pushes come from this task */
+    if (q > a->c.txq_hwm)
+        a->c.txq_hwm = (uint8_t)q;
 #if M17L_APPS_SCOPE
     m17l_scope_tick(&a->scope, now, a->ops.scope_busy != NULL && a->ops.scope_busy(a->ops.ctx));
 #endif
@@ -324,6 +333,9 @@ void m17l_apps_view(const m17l_apps_t *a, m17l_kv_fn kv, void *ctx)
     kvu(kv, ctx, "apps.slots_dropped", a->c.slots_dropped);
     kvu(kv, ctx, "apps.pkts_in", a->c.pkts_in);
     kvu(kv, ctx, "apps.pkts_dropped", a->c.pkts_dropped);
+    kvu(kv, ctx, "apps.slot_ring_hwm", a->c.slot_hwm);
+    kvu(kv, ctx, "apps.pkt_ring_hwm", a->c.pkt_hwm);
+    kvu(kv, ctx, "apps.vd_txq_hwm", a->c.txq_hwm);
     kv(ctx, "apps.share_location", a->msgr.set.share_location ? "1" : "0");
     kv(ctx, "apps.share_battery", a->msgr.set.share_battery ? "1" : "0");
     kv(ctx, "apps.receipts", a->msgr.set.receipts ? "1" : "0");

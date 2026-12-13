@@ -77,6 +77,8 @@ typedef struct {
     uint32_t slots_in, slots_dropped, pkts_in, pkts_dropped, pkts_too_long;
     uint32_t tx_data_calls, tx_data_filled, tx_restarts;
     uint32_t saves, save_fail, loads;
+    /* high-water marks (the deepest each queue has been): runtime instrumentation for the resource audit */
+    uint8_t slot_hwm, pkt_hwm, txq_hwm;
 } m17l_apps_counts_t;
 
 typedef struct {

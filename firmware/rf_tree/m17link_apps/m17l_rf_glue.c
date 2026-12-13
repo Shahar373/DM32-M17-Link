@@ -26,6 +26,8 @@
 #endif
 #if CONFIG_TASK_STACKS
 #include "app/task_stack.h"
+#include "FreeRTOS.h"
+#include "task.h"
 #endif
 #if CONFIG_WATCHDOG
 #include "app/watchdog.h"
@@ -274,9 +276,50 @@ static void kvf(m17l_kv_fn kv, void *ctx, const char *k, const char *fmt, unsign
 	kv(ctx, k, b);
 }
 
-void m17l_rf_health(m17l_kv_fn kv, void *ctx)
+#if CONFIG_TASK_STACKS
+// Stack and heap rows: a part of its own (m17l_rf_health below)
+static __attribute__((noinline)) void health_stacks(m17l_kv_fn kv, void *ctx)
+	{
+		// not on the caller's stack (the UI task's is small). The UI (health screen) and the host task (debug link)
+		// both call this: a call that finds the buffer in use reports the value as unavailable rather than torn
+		static task_stack_t ts[TASK_STACK_MAX];
+		static volatile bool ts_busy;
+		// test and set as one step: without the critical section both tasks could see "free" and share the buffer
+		taskENTER_CRITICAL();
+		bool mine = !ts_busy;
+		if (mine)
+			ts_busy = true;
+		taskEXIT_CRITICAL();
+		unsigned untracked = 0, n = mine ? task_stack_snapshot(ts, TASK_STACK_MAX, &untracked) : 0;
+		uint32_t least = UINT32_MAX;
+		for (unsigned i = 0; i < n; i++)
+			if (ts[i].free_bytes < least)
+				least = ts[i].free_bytes;
+		if (n)
+			kvf(kv, ctx, "health.stack_min_free", "%lu", least);
+		else
+			kv(ctx, "health.stack_min_free", "-");
+		// each task's high-water mark (the build's stack check gives the static worst case to compare with). The key
+		// buffer is static, not on the UI task's small stack; n is 0 unless this call holds ts_busy
+		static char k[24 + TASK_STACK_NAME_LEN];
+		for (unsigned i = 0; i < n; i++) {
+			snprintf(k, sizeof k, "health.stack_free.%s", ts[i].name);
+			kvf(kv, ctx, k, "%lu", ts[i].free_bytes);
+		}
+		if (mine)
+			ts_busy = false;
+		uint32_t now_free, least_free;
+		task_stack_heap(&now_free, &least_free);
+		kvf(kv, ctx, "health.heap_min_free", "%lu", least_free);
+	}
+#endif
+
+// The rows come from small helpers that are not inlined, so their locals (the host status, the codec counters, a
+// text buffer) are never on the stack together: the health screen is the UI task's deepest path (the stack check)
+#define HEALTH_PART static __attribute__((noinline)) void
+
+HEALTH_PART health_radio(m17l_kv_fn kv, void *ctx, const radio_view_t *v)
 {
-	const radio_view_t *v = ui_view();
 	char b[24];
 	kv(ctx, "health.firmware", RFOUNDRY_GIT);
 	kvf(kv, ctx, "health.uptime_s", "%lu", (unsigned long)(hal_millis() / 1000u));
@@ -292,12 +335,24 @@ void m17l_rf_health(m17l_kv_fn kv, void *ctx)
 		{ snprintf(b, sizeof b, "%d", v->rssi_dbm); kv(ctx, "health.rssi_dbm", b); }
 	else
 		kv(ctx, "health.rssi_dbm", "-");
+}
+
+HEALTH_PART health_host(m17l_kv_fn kv, void *ctx, bool armed_only)
+{
 	m17link_host_status_t h;
 	m17link_host_status(&h);
+	if (armed_only) {
+		kv(ctx, "health.host_tx_armed", h.armed ? "1" : "0");
+		return;
+	}
 	kv(ctx, "health.hostlink", h.personality ? "aprs" : "m17");
 	kv(ctx, "health.host_session", h.session ? "1" : "0");
 	kvf(kv, ctx, "health.rx_packets", "%lu", h.rx_packets);
 	kvf(kv, ctx, "health.ring_drops", "%lu", h.ring_drops);
+}
+
+HEALTH_PART health_codec(m17l_kv_fn kv, void *ctx)
+{
 #if CONFIG_M17LINK_C2_1600
 	m17_voice_1600_counts_t c;
 	m17VoiceGet1600Counts(&c);
@@ -311,30 +366,16 @@ void m17l_rf_health(m17l_kv_fn kv, void *ctx)
 	m17VoiceGetCounts(&vc);
 	kvf(kv, ctx, "health.audio_underruns", "%lu", (unsigned long)(vc.rx_underruns + vc.tx_underruns));
 	kvf(kv, ctx, "health.audio_overruns", "%lu", (unsigned long)(vc.rx_dropped + vc.tx_dropped));
+}
+
+void m17l_rf_health(m17l_kv_fn kv, void *ctx)
+{
+	const radio_view_t *v = ui_view();
+	health_radio(kv, ctx, v);
+	health_host(kv, ctx, false);
+	health_codec(kv, ctx);
 #if CONFIG_TASK_STACKS
-	{
-		// not on the caller's stack (the UI task's is small). The UI (health screen) and the host task (debug link)
-		// both call this: a call that finds the buffer in use reports the value as unavailable rather than torn
-		static task_stack_t ts[TASK_STACK_MAX];
-		static volatile bool ts_busy;
-		bool mine = !ts_busy;
-		if (mine)
-			ts_busy = true;
-		unsigned untracked = 0, n = mine ? task_stack_snapshot(ts, TASK_STACK_MAX, &untracked) : 0;
-		uint32_t least = UINT32_MAX;
-		for (unsigned i = 0; i < n; i++)
-			if (ts[i].free_bytes < least)
-				least = ts[i].free_bytes;
-		if (n)
-			kvf(kv, ctx, "health.stack_min_free", "%lu", least);
-		else
-			kv(ctx, "health.stack_min_free", "-");
-		if (mine)
-			ts_busy = false;
-		uint32_t now_free, least_free;
-		task_stack_heap(&now_free, &least_free);
-		kvf(kv, ctx, "health.heap_min_free", "%lu", least_free);
-	}
+	health_stacks(kv, ctx);
 #else
 	kv(ctx, "health.stack_min_free", "-");
 	kv(ctx, "health.heap_min_free", "-");
@@ -347,7 +388,7 @@ void m17l_rf_health(m17l_kv_fn kv, void *ctx)
 	kvf(kv, ctx, "health.tx_elapsed_ms", "%lu", v->state == RS_TX ? v->tx_elapsed_ms : 0u);
 	kvf(kv, ctx, "health.tot_s", "%lu", v->tot_s);
 	kv(ctx, "health.tot_warning", v->tot_warning ? "1" : "0");
-	kv(ctx, "health.host_tx_armed", h.armed ? "1" : "0");
+	health_host(kv, ctx, true);
 #if CONFIG_M17LINK_TX_GUARD
 	kv(ctx, "health.remote_tx", m17link_remote_tx_allowed(hal_millis()) ? "1" : "0");
 #else

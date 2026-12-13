@@ -7,6 +7,39 @@ operator-approved procedure in [OPERATOR_VALIDATION.md](../release/OPERATOR_VALI
 The commands were run in a Linux container with the same Ubuntu packages (Phase 6). **They have not been run on a
 Windows machine with WSL yet**; report anything that differs.
 
+## 0. The one-command build kit (Phase 7)
+
+After steps 1–2 below, and a clone (step 3's first command), one script does the rest from a **pinned, tested
+commit**:
+
+```bash
+cd ~/DM32-M17-Link && firmware/scripts/wsl_build_kit.sh --commit TESTED_COMMIT --relink --install-deps
+```
+
+`TESTED_COMMIT` is the commit named in [TEST_REPORT.md](TEST_REPORT.md) ("Phase 7 tested commit"). The kit runs these
+steps and stops at the first failure:
+
+1. Checks out the branch `claude/stoic-goldberg-go1z0c` at that commit, detached. It refuses a dirty tree, or a
+   commit that is not on the branch.
+2. Checks the packages it needs (`--install-deps` installs them with `apt-get`).
+3. Fetches the pinned toolchain and RadioFoundry and checks their sha256.
+4. Builds both RX+TX images, with the link checks (TX guard, 1600, KISS).
+5. Writes `SHA256SUMS.txt`.
+6. Runs RadioFoundry's static stack check.
+7. Runs the offline preflight in files-only mode (`--release-only --rxtx`).
+8. With `--relink`, makes the LGPL relink kit and checks that it rebuilds the image bit for bit.
+9. Exports everything to `C:\m17link\build-<sha12>` (`/mnt/c/...`), with a `BUILD_INFO.txt` that says what the
+   files are and are not.
+
+It never flashes, never opens a serial port and never transmits. Before any install, do the NRF-049 backups first
+([RECOVERY.md](../hardware/RECOVERY.md), DM32-Trunking's procedure), then follow
+[RXTX_OPERATOR_TEST_PLAN.md](../release/RXTX_OPERATOR_TEST_PLAN.md).
+
+Two runs of the same commit give the same SHA-256. Compare yours with the one in TEST_REPORT.md: a different hash
+means a different toolchain, tree or commit. Stop and report it.
+
+Sections 1–7 below are the same steps done by hand.
+
 ## 1. Install WSL 2 and Ubuntu (Windows PowerShell, as administrator, once)
 
 ```powershell

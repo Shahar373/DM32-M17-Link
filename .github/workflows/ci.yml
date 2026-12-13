@@ -59,10 +59,19 @@ jobs:
             build/conformance.json
             build/tests/e2e/e2e.json
             build/packages/*.onairplugin
+      - name: Host SDK wheel (pure Python, MIT) and the operator tools
+        run: |
+          pip wheel --no-deps -w build/host host/sdk/python
+          cp tools/diagnostics/c1a_report.py tools/preflight/m17link_preflight.py build/host/
+          python -m pytest -q tests/tools/test_c1a_report.py
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-recordings
           path: build/recordings
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m17link-host-sdk
+          path: build/host
 
   sanitizers:
     runs-on: ubuntu-24.04

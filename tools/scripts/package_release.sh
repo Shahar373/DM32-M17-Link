@@ -30,7 +30,7 @@ done
 [ -f "$FW_DIR/build-checks.txt" ] && cp "$FW_DIR/build-checks.txt" "$OUT/firmware/$PROFILE/"
 cp "$ROOT/firmware/upstream.lock" "$OUT/firmware/REVISIONS.lock"
 cp "$ROOT/tools/preflight/m17link_preflight.py" "$ROOT/tools/preflight/preflight.bat" "$OUT/tools/"
-cp "$ROOT/tools/onair/check_onairplugin.py" "$ROOT/tools/selftest/m17link_selftest.py" "$OUT/tools/"
+cp "$ROOT/tools/onair/check_onairplugin.py" "$ROOT/tools/selftest/m17link_selftest.py" "$ROOT/tools/diagnostics/c1a_report.py" "$OUT/tools/"
 [ -n "${EVIDENCE_DIR:-}" ] && [ -d "$EVIDENCE_DIR" ] && cp -r "$EVIDENCE_DIR"/. "$OUT/evidence/"
 for f in docs/release/ALPHA_0.2.md docs/release/OPERATOR_VALIDATION.md docs/release/WINDOWS_VALIDATION.md \
 	docs/release/READINESS_MATRIX.md docs/release/HARDWARE_COMPATIBILITY.md docs/hardware/RECOVERY.md \

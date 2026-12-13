@@ -56,8 +56,16 @@ vars() {
 	*) echo "unknown profile $1" >&2; exit 2 ;;
 	esac
 }
-# --vars PROFILE: print the profile's make variables and stop (for make stack-check and other targets by hand)
-if [ "${1-}" = "--vars" ]; then vars "$2"; exit 0; fi
+# Reproducible identity: the overlays make the tree "dirty", for which RadioFoundry stamps the build time. Stamp the
+# M17Link commit's time instead, and name this repository as the build's source ("fork", as RadioFoundry's own
+# tools/build_source.py calls any build outside its repository), so CI and local builds of one commit are identical.
+ROOT=$(cd "$HERE/.." && pwd)
+GIT_TIME=$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || echo 0)
+IDV="RFOUNDRY_GIT_TIME=$GIT_TIME BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link"
+# --vars PROFILE: print the profile's make variables, with the identity above, and stop (for make stack-check and
+# other targets by hand). Without the identity, a later make relinks the image with another stamp and it no longer
+# matches the objects (the relink kit then reports a different image)
+if [ "${1-}" = "--vars" ]; then echo "$IDV $(vars "$2")"; exit 0; fi
 [ $# -gt 0 ] || set -- m17link-daily m17link-experimental m17link-daily-5b m17link-experimental-5b baseline lab-rx-only m17-voice m17-voice-packet m17-full-exp daily-no-kiss daily daily-rx-only daily-aprs \
 	daily-rx-only-novoice
 # DM32-M17-Link's own sources (TNC, port layer, KISS codec, RadioFoundry bindings) into core/m17link
@@ -76,12 +84,6 @@ else
 	done
 	echo "$want" > "$stamp"
 fi
-# Reproducible identity: the overlays make the tree "dirty", for which RadioFoundry stamps the build time. Stamp the
-# M17Link commit's time instead, and name this repository as the build's source ("fork", as RadioFoundry's own
-# tools/build_source.py calls any build outside its repository), so CI and local builds of one commit are identical.
-ROOT=$(cd "$HERE/.." && pwd)
-GIT_TIME=$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || echo 0)
-IDV="RFOUNDRY_GIT_TIME=$GIT_TIME BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link"
 for p in "$@"; do
 	v=$(vars "$p")
 	elf="build/m17link-$p/rfoundry_dm32.elf"

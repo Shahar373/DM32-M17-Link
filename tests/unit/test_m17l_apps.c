@@ -885,10 +885,15 @@ static void test_apps_service(void)
     for (int i = 0; i < 40; i++)
         m17l_apps_rx_slot(&B, ME, PEER, NULL);
     CHECK(B.c.slots_dropped == 40 - M17L_APPS_SLOT_RING);
+    CHECK(B.c.slot_hwm == M17L_APPS_SLOT_RING);         /* the high-water mark saw the full ring */
     uint8_t big[200] = {0};
     m17l_apps_rx_packet(&B, ME, PEER, 0x00, big, sizeof big);
     CHECK(B.c.pkts_too_long == 1);
     m17l_apps_poll(&B);
+    CHECK(B.c.pkt_hwm >= 1 && B.c.pkt_hwm <= M17L_APPS_PKT_RING);
+    CHECK(A.c.txq_hwm >= 1 && A.c.txq_hwm <= M17L_VD_TXQ);
+    printf("apps queues: slot ring hwm %u/%u, packet ring hwm %u/%u, VD TX queue hwm %u/%u\n", B.c.slot_hwm,
+           (unsigned)M17L_APPS_SLOT_RING, B.c.pkt_hwm, (unsigned)M17L_APPS_PKT_RING, A.c.txq_hwm, (unsigned)M17L_VD_TXQ);
 
     /* persistence after the save delay, then a reload */
     now += 6000;
