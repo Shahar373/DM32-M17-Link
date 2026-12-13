@@ -7,7 +7,7 @@ everywhere (storage, the air, the KISS link); only the display line is reordered
 
 Supported: paragraph direction from the first strong character (P2/P3) or forced; strong L and R (Hebrew, also
 Arabic letters as R); European numbers with their separators and terminators (W2-W7); neutrals and whitespace
-(N1/N2); implicit levels (I1/I2); reordering (L2) with bracket mirroring (L4). Not supported, by design: explicit
+(N1/N2) with paired brackets (N0); implicit levels (I1/I2); reordering (L2) with bracket mirroring (L4). Not supported, by design: explicit
 embeddings and isolates (LRE/RLE/LRI/RLI/PDF/PDI), Arabic shaping, combining marks reordering (Hebrew points are
 kept with their base letter because they are NSM and follow it, W1).
 
@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import unicodedata
 
+OPENING = {"(": ")", "[": "]", "{": "}"}
+CLOSING = {")", "]", "}"}
 MIRROR = {"(": ")", ")": "(", "[": "]", "]": "[", "{": "}", "}": "{", "<": ">", ">": "<", "«": "»", "»": "«"}
 
 
@@ -93,6 +95,45 @@ def levels(text: str, base: int | None = None) -> list[int]:
             last = t[i]
         elif t[i] == "EN" and last == "L":
             t[i] = "L"
+    # N0: paired brackets (BD16: ( ) [ ] { }, a stack of 63) take the direction of the strong text inside them; when
+    # only the other direction is inside, the context before the opening bracket decides (EN counts as R)
+    def strong0(x: str) -> str | None:
+        return "R" if x in ("R", "EN") else "L" if x == "L" else None
+    pairs = []
+    stack: list[tuple[str, int]] = []
+    for i in range(n):
+        if t[i] != "ON":
+            continue
+        ch = text[i]
+        if ch in OPENING:
+            if len(stack) == 63:
+                break
+            stack.append((OPENING[ch], i))
+        elif ch in CLOSING:
+            for k in range(len(stack) - 1, -1, -1):
+                if stack[k][0] == ch:
+                    pairs.append((stack[k][1], i))
+                    del stack[k:]
+                    break
+    for o, c in sorted(pairs):
+        inside = {strong0(t[k]) for k in range(o + 1, c)} - {None}
+        if e in inside:
+            res = e
+        elif inside:
+            before = e
+            for k in range(o - 1, -1, -1):
+                if strong0(t[k]) is not None:
+                    before = strong0(t[k])
+                    break
+            res = before if before != e else e
+        else:
+            continue
+        t[o] = t[c] = res
+        for k in (o, c):                                # NSM after a bracket follows its new type (W1 gave it ON)
+            j = k + 1
+            while j < n and unicodedata.bidirectional(text[j]) == "NSM":
+                t[j] = res
+                j += 1
     # N1/N2: runs of neutrals between strong types (EN counts as R) take that type, else the embedding direction
     def strong(x: str) -> str | None:
         return "R" if x in ("R", "EN") else "L" if x == "L" else None
@@ -164,6 +205,12 @@ def wrap(text: str, width: int, measure=len) -> list[str]:
             else:
                 lines.append(cur)
                 cur = word
+                while measure(cur) > width and len(cur) > 1:        # an over-long word after another word
+                    k = len(cur)
+                    while k > 1 and measure(cur[:k]) > width:
+                        k -= 1
+                    lines.append(cur[:k])
+                    cur = cur[k:]
         lines.append(cur)
     return lines
 
