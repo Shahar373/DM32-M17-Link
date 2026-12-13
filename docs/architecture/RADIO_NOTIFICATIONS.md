@@ -43,3 +43,30 @@ Rules:
 | A distinct tone for M17 messages | RadioFoundry's message tone is shared with DMR. A new tone needs a beep definition upstream |
 | Wake the backlight on an M17 message | uses `ui_app_take_wake`, which is RadioFoundry's for banners. Needs agreement on when a message should wake the screen at night |
 | LED blink for unread messages | the LED is driven by the radio task. A request to Session 2 / RadioFoundry |
+
+## Notification center (Session 3 cycle 2, overlay 0205, `CONFIG_M17LINK_NOTICES`)
+
+A list of recent events in Messages > Notifications. It is on in experimental and off in daily. It adds no backend
+state: every line comes from something the UI already sees.
+
+| Event | Line | Pop-up (toast) | Source |
+|---|---|---|---|
+| Incoming message (packet, SMS, voice+data) | "Message from CALL" | yes | `ui_m17a_tick`, as before |
+| Unread count | "Notifications 3 new" on the Messages row; Home's message line | — | the list's new count, the messenger's `unread` |
+| Delivery confirmation | "Delivered to CALL" | yes | the messenger's DELIVERED state, which is set only by the peer's receipt |
+| Failed message | "Not sent to CALL" (warning color) | yes | state FAILED |
+| Low battery | "Battery low" | no: RadioFoundry's own banner does that | `ui_st.battery_pct` at or below `low_batt_pct`, with 5 % hysteresis |
+| Host connection | "Computer connected" / "disconnected" | yes | `ui_svc_m17link().session` |
+| Transfer activity | "Computer transfer started" / "ended" | no: the TX screen shows it | Session 2's `radio_m17_host_stream_busy()` (overlay 0101) |
+| Radio busy | the list's live line: "Radio: transmitting / receiving / idle. Computer: linked, transfer with N frames waiting." | — | `radio_view_t.state`, `radio_m17_host_stream_queued()` |
+
+Rules:
+
+- **Non-blocking:** a line is added in the UI tick, and no screen is pushed. A toast never takes focus.
+- **No duplicates:** the same event from the same station within 10 s adds to the existing line ("2x") and does not
+  make a new one.
+- **Bounded:** 8 lines, newest first. The oldest is dropped. Static RAM: about 130 B.
+- **Presentation setting:** Messages > Sharing and receipts > Notifications: "Pop-up and list" (default) or "List
+  only". In RAM until persistence exists (S2-9).
+- OK on a message, delivery or failure line opens Messages. The last row, "Clear the list", empties it.
+- A line never transmits and never changes the radio's state. "Delivered" needs a receipt, as everywhere.

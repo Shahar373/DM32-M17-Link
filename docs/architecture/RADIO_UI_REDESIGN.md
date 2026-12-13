@@ -114,3 +114,83 @@ See [RADIO_NOTIFICATIONS.md](RADIO_NOTIFICATIONS.md).
 | + start-up screen (0203) | −256 B | +0 | — |
 
 Every task's stack fits in every build (`make stack-check`).
+
+## Cycle 2 (overlays 0204–0206)
+
+Every item below is behind its own `CONFIG_` switch and on in `m17link-experimental` only. `m17link-daily` changed by
+52 B (the name "עברית" in the language list). The daily home screen and logo are unchanged until Shahar has reviewed
+them ([RADIO_UI_REVIEW.html](../development/ui-previews/session3/RADIO_UI_REVIEW.html)).
+
+| Item | Switch | Doc |
+|---|---|---|
+| Hebrew and English keypad editor | `CONFIG_M17LINK_INPUT` (0204) | [HEBREW_INPUT.md](HEBREW_INPUT.md), [KEYPAD_INPUT_TESTS.md](../development/KEYPAD_INPUT_TESTS.md) |
+| Home design D | `CONFIG_M17LINK_HOME=4` (0205) | [HOME_SCREEN_COMPARISON.md](../development/HOME_SCREEN_COMPARISON.md) |
+| Notification center | `CONFIG_M17LINK_NOTICES` (0205) | [RADIO_NOTIFICATIONS.md](RADIO_NOTIFICATIONS.md) |
+| Link quality | `CONFIG_M17LINK_LINKQ` (0205) | below |
+| Quick reply editing | `CONFIG_M17LINK_QUICK_EDIT` (0205) | below |
+| All messages, M17 and DMR | `CONFIG_M17LINK_INBOX_ALL` (0205) | below |
+| Hebrew menus | `CONFIG_LANG_HE`, `CONFIG_LANG_DEFAULT_HE` (0206) | [RADIO_LOCALIZATION.md](RADIO_LOCALIZATION.md) |
+
+### Link quality (P6)
+
+Messages > Link quality lists the stations heard. Each station has a screen with the values the radio service
+reports through `ui_svc_m17_linkq(station, &q)`. `q.valid` holds one flag per value (RSSI, average RSSI, bit errors,
+frames, age). A value without its flag reads "not reported". It is never shown as 0. No distance is shown, and none
+is computed from RSSI.
+
+The radio side does not exist yet. The weak stub returns false, so on hardware every value reads "not reported" until
+Session 2 implements the call (S2-11). The simulator has three fixtures, `m17lq:full`, `m17lq:partial` and
+`m17lq:none`. They exist only in `ui_sim.c`, and nothing in a firmware build fills them. The read screen adds
+"Reception of this message: not reported". The messenger keeps no per-message metrics yet.
+
+### Quick reply editing (P7)
+
+Press # on a quick reply to open its actions. On a built-in Hebrew reply you get Copy to my replies and Restore the
+defaults. On one of your own replies you get Edit, Move up, Move to the top, Delete and Restore the defaults. Editing
+uses the keypad editor with the slot's byte limit, `M17L_MSGR_QUICK_LEN`. That is 24 B today and 48 B once S2-2 lands,
+with no UI change. Text that does not fit is refused, never cut. The replies stay in `m17l_msgr_t.quick`, the
+messenger's own list, saved with the messenger's image. There is no second store.
+`m17l_msgr_quick_defaults()` is the messenger's own reset.
+
+### Messages navigation (P8)
+
+There are two options. Both are built, and switch `CONFIG_M17LINK_INBOX_ALL` decides between them.
+
+| | Separate (today's daily) | Combined "All messages" (experimental) |
+|---|---|---|
+| Presses from Home to the M17 inbox | 2 (Menu, 8) | 2. Unchanged |
+| Presses to a list with both | — (DMR is the Hub "Messages" row) | 4 (Menu, 8, Up, OK) |
+| Filters | — | # cycles All / M17 / DMR. The title shows the filter |
+| Reply | each inbox replies on its own transport | opening a row opens that transport's own read screen, so a reply cannot go out on the wrong protocol |
+| Storage | messenger (M17) and RadioFoundry's message store (DMR) | the same two. The list is an index of 40 bytes, built when the screen opens |
+| Cost | 0 | 952 B flash, 40 B RAM |
+| Risk | low | DMR rows show a preview only, and their reply path is RadioFoundry's |
+
+Recommendation: keep the two inboxes as the main path and offer "All messages" as an extra view. The extra view
+never merges transports or stores anything. It also keeps the protocol visible on every row ("M17" / "DMR").
+
+A side-key shortcut: RadioFoundry's assignable key actions (`KEYFN_*` in `core/input/keyassign.h`,
+`CONFIG_KEY_ASSIGN`) have no messages action. Adding one is a local append to that enum and one case in its
+dispatcher (RF-1). It is not built and not sent upstream without Shahar's approval.
+
+### Cost of each cycle 2 switch
+
+Measured on `m17link-experimental` by turning switches off one at a time (csky-elf-gcc 14.2.0). The UI task stack has
+400 B free in every build, so the headroom is kept. `notices_tick` is `noinline` for that reason.
+
+| Switch | Flash | RAM |
+|---|---|---|
+| `CONFIG_M17LINK_NOTICES` | +1,496 B | +128 B |
+| `CONFIG_M17LINK_LINKQ` | +1,164 B | +8 B |
+| `CONFIG_M17LINK_QUICK_EDIT` | +1,284 B | +8 B |
+| `CONFIG_M17LINK_INBOX_ALL` | +952 B | +40 B |
+| `CONFIG_LANG_HE` (Hebrew menus; pulls in the translation layer the profile otherwise drops) | +31,312 B | +8 B |
+| `CONFIG_M17LINK_HOME=4` instead of 3 | +476 B | 0 |
+
+| Build | Flash | RAM |
+|---|---|---|
+| m17link-daily | 671,200 B (74.49 %) | 182,256 B (86.19 %) |
+| m17link-experimental | 712,872 B (79.11 %) | 182,768 B (86.43 %) |
+| experimental without the 0205 switches and Hebrew menus | 676,664 B | 182,576 B |
+
+The keypad editor (0204) is in all three experimental rows. Its own cost is in HEBREW_INPUT.md.

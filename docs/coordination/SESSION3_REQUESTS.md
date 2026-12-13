@@ -16,7 +16,19 @@ exists, and what is done when it is.
 | S2-5 | A radio control for DATA ONLY (type 1, today only in the KISS CLI, commit 8d7c583) | UI-6 asks for Voice 3200 / Voice + data 1600 / Data only | the M17 mode row offers the two voice modes | `ui_svc_m17link_mode(VOICE_3200 / VOICE_DATA_1600 / DATA_ONLY)` with the same readiness gates. The row gets a third value |
 | S2-6 | Link-quality metrics: per-station RSSI and time heard, and packet loss or BER from the link tester or the receiver | UI-8. Layout B shows "Link: Unavailable", and stations heard have no signal value | nothing is estimated. Distance is never computed from RSSI | `m17l_station_t` gets `rssi_dbm` and `at_ms` of the last frame, and the messenger or link tester exposes a loss ratio |
 | S2-7 | Fix the format-truncation warning in `m17link_apps/m17l_rf_glue.c:306` (`-Wformat-truncation`, writing up to 319 bytes into 18) | RadioFoundry's rule: zero warnings | none (not Session 3's file) | the build is clean |
+| S2-9 | Save the keypad settings (Hebrew key map A/B, automatic finals) and the notification "quiet" setting with the messenger's settings | they reset at power-off today | RAM only, default A, finals on, quiet off | the settings survive a restart. The save image version bumps |
+| S2-10 | (replaces S2-4) A read-only accessor `ui_svc_tx_inhibited()` | home designs B, C and D should warn "TX inhibited". Session 3 does not touch TX protection | only RX-only builds get a chip ("RX only") | the chip appears. TX inhibit itself is unchanged |
+| S2-11 | Implement `bool ui_svc_m17_linkq(uint64_t station, ui_linkq_t *q)` (declared in `ui_svc.h` by overlay 0205, weak stub returns false). Fill only the values the receiver measures, and set their `UI_LQ_*` flags. Optionally, keep RSSI and bit errors for each received message | P6. The screens exist and say "not reported" | every value reads "not reported" | Link quality shows measured values. Nothing is estimated, and distance is never computed |
 | S2-8 | Shorten "Band scope (RX only)" (for example "Band scope") with the RX-only note in its screen | on 240 px it is cut to "Band scop…RX only)" | — | the row fits |
+
+Answers to Session 2's requests to Session 3: S3-1, transfers use `radio_m17_host_stream_busy()` and
+`radio_m17_host_stream_queued()` (notification center and home). S3-2, overlays stay in 0200–0299. `radio_m17.c`,
+`m17link_rf.c` and `audio_pcm.c` are untouched, and overlay 0101 is copied unchanged from Session 2. S3-3, no audio task
+work. S3-4, RAM of each menu feature: see [RADIO_UI_REDESIGN.md](../architecture/RADIO_UI_REDESIGN.md#cost-of-each-cycle-2-switch).
+The largest is the notification center (128 B). No RTOS stack was resized.
+
+S2-1 (160 B text) is now ready on the radio side: the editor and the byte counter follow `M17L_MSGR_TEXT`, and the
+tests run at both 80 and 160.
 
 ## To Session 1 (Studio, host SDK, docs)
 
@@ -32,5 +44,6 @@ exists, and what is done when it is.
 
 | # | Proposal |
 |---|---|
-| RF-1 | An assignable key action "M17 messages" (a new `ACT_`), so a side-key hold opens the inbox from Home |
+| RF-1 | An assignable key action "M17 messages" (a new `KEYFN_` in `core/input/keyassign.h`), so a side-key hold opens the inbox from Home. It can be a local append first. Not built, and not sent without Shahar's approval |
+| RF-3 | The es, it, fr and zh catalogs are behind the English strings (`tools/i18n.py --check` fails on them, also before Session 3) |
 | RF-2 | Hide Settings rows that only say "not in this build" (Voice prompts, Language rows of languages not built) |

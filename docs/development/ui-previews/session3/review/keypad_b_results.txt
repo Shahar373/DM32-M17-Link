@@ -1,0 +1,16 @@
+layout B, typed on the DM32 keypad and sent (fast: 150 ms a press, OK between two letters of a key):
+  שלום עולם           17 B  19 presses  ok
+  התקבל                  10 B  12 presses  ok
+  בדרך                     8 B   6 presses  ok
+  מה המצב?              14 B  13 presses  ok
+  אני מגיע בעוד 10 דקות  36 B  35 presses  ok
+  בדיקת קשר 123       21 B  20 presses  ok
+  התקבל מ-RADIO A       21 B  33 presses  ok
+  סוללה 85%              14 B  29 presses  ok
+  נפגש בשעה 18:30     23 B  30 presses  ok
+  מלך                       6 B   7 presses  ok
+  שלום                     8 B   9 presses  ok
+  זמן                       6 B   5 presses  ok
+  סוף                       6 B   7 presses  ok
+  עץ                         4 B   3 presses  ok
+129 checks, 0 failed
