@@ -29,6 +29,13 @@ static uint16_t get16(const uint8_t *p) { return (uint16_t)((p[0] << 8) | p[1]);
 static uint32_t get32(const uint8_t *p) { return ((uint32_t)get16(p) << 16) | get16(p + 2); }
 
 /* Strict UTF-8 (no NUL, no overlong forms, no surrogates) */
+static bool utf8_ok(const uint8_t *s, size_t n);
+
+bool m17l_utf8_ok(const uint8_t *s, size_t n)
+{
+    return utf8_ok(s, n);
+}
+
 static bool utf8_ok(const uint8_t *s, size_t n)
 {
     size_t i = 0;

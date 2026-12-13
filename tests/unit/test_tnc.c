@@ -233,6 +233,111 @@ static void test_status_ext(uint64_t me)
     CHECK(out_frames(F, L, 16) == 1 && L[0] == 8 + 7 + 3 + 5);
 }
 
+/* Cycle 2 reliability (Session 2): cancel during drain, abort then a new LSF, repeated refusals, a full radio queue
+ * and recovery, counter wrap, and a TNC restart under a host */
+static int refuse_begin;
+static bool rel_begin(void *c, const uint8_t lsf[30])
+{
+    (void)c; (void)lsf;
+    if (refuse_begin > 0) { refuse_begin--; return false; }
+    R.stream_begin++; RS.busy = true; return true;
+}
+
+static void test_reliability(uint64_t me)
+{
+    m17_tnc_hal_t hal = HAL;
+    hal.tx_stream_begin = rel_begin;
+    hal.radio_status = radio_status;
+    m17_tnc_config_t cfg = {me, 5, ALLCAPS | M17L_CAP_STATUS_EXT, 10, "fw", "prof"};
+    static m17_tnc_t X;
+    size_t n;
+    const uint8_t *e;
+    uint8_t lsf[30];
+
+    memset(&R, 0, sizeof R);
+    memset(&RS, 0, sizeof RS);
+    RS.valid = M17_TNC_RS_ZERO_FILL | M17_TNC_RS_BUSY | M17_TNC_RS_QUEUE | M17_TNC_RS_INHIBIT | M17_TNC_RS_DENY;
+    RS.capacity = 8;
+    m17_tnc_init(&X, &hal, &cfg);
+    arm(&X);
+    make_lsf(lsf, me, true, 0);
+
+    /* ABORT after the EOS frame, while the radio drains: the radio is told to stop, the result is ABORTED */
+    stream_burst(&X, lsf, 3);
+    CHECK(X.draining && R.stream_end == 1 && R.stream_aborted == 0);
+    ctl(&X, M17L_OP_ABORT, NULL, 0);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(!X.draining && R.stream_aborted == 1 && e[12] == M17_TNC_RESULT_ABORTED && X.c.tx_aborted == 1);
+
+    /* ... and a new LSF while the radio still winds down is refused (7), then accepted once it is idle */
+    send(&X, 2, 0, lsf, 30);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(R.stream_begin == 1 && e[11] == M17_TNC_REFUSE_STILL_ON_AIR && X.state == M17_TNC_IDLE);
+    RS.busy = false;
+    m17_tnc_poll(&X);
+    send(&X, 2, 0, lsf, 30);
+    CHECK(R.stream_begin == 2 && X.state == M17_TNC_STREAM);
+    ctl(&X, M17L_OP_ABORT, NULL, 0);                 /* aborted mid-stream: the classic path */
+    CHECK(X.state == M17_TNC_IDLE && R.stream_aborted == 2);
+    RS.busy = false;
+
+    /* disarm during the drain stops it too */
+    stream_burst(&X, lsf, 2);
+    CHECK(X.draining);
+    ctl(&X, M17L_OP_TX_DISARM, NULL, 0);
+    CHECK(!X.draining && !X.armed && R.stream_aborted == 3);
+    RS.busy = false;
+    arm(&X);
+
+    /* the radio refusing begin, many times: each refused with 10, nothing left open, then a stream goes through */
+    uint32_t refused0 = X.c.tx_refused;
+    refuse_begin = 50;
+    for (int i = 0; i < 50; i++) send(&X, 2, 0, lsf, 30);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(X.c.tx_refused == refused0 + 50 && X.state == M17_TNC_IDLE && !X.draining && e[11] == M17_TNC_REFUSE_RADIO);
+    stream_burst(&X, lsf, 2);
+    RS.busy = false; RS.ended_well = true;
+    m17_tnc_poll(&X);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[12] == M17_TNC_RESULT_SENT);
+
+    /* the radio's queue full: those frames are refused (11) and dropped, the stream goes on, later frames pass */
+    uint8_t fb[26];
+    m17kiss_stream_frame_t f; memset(&f, 0, sizeof f);
+    send(&X, 2, 0, lsf, 30);
+    int before = R.stream_frames;
+    R.modem_full = true;
+    for (int i = 0; i < 3; i++) { f.fn = (uint16_t)i; R.now += 40; m17kiss_stream_frame_pack(&f, fb); send(&X, 2, 0, fb, 26); }
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(R.stream_frames == before && e[11] == M17_TNC_REFUSE_QUEUE_FULL && X.state == M17_TNC_STREAM);
+    R.modem_full = false;
+    f.fn = 3; f.eos = true; R.now += 40; m17kiss_stream_frame_pack(&f, fb); send(&X, 2, 0, fb, 26);
+    CHECK(R.stream_frames == before + 1 && X.draining);
+    RS.busy = false; RS.ended_well = true;
+    m17_tnc_poll(&X);
+
+    /* counters wrap: result_seq is a u8 and wraps to 0; zero_fill passes the radio's u32 through */
+    X.result_seq = 255;
+    RS.zero_fill = 0xFFFFFFFEu;
+    send(&X, 0, 0, (const uint8_t *)"hi", 2);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[13] == 0 && be32(e + 2) == 0xFFFFFFFEu);
+    X.c.tx_completed = 0xFFFFFFFFu;
+    stream_burst(&X, lsf, 1);
+    RS.busy = false; RS.ended_well = true; RS.zero_fill = 0xFFFFFFFEu;
+    m17_tnc_poll(&X);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(be32(e + 6) == 0 && e[12] == M17_TNC_RESULT_SENT);
+
+    /* the radio restarts (a fresh TNC) under a host: disarmed, idle, no stale result */
+    m17_tnc_init(&X, &hal, &cfg);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(!X.armed && X.state == M17_TNC_IDLE && !X.draining && e[12] == M17_TNC_RESULT_NONE && e[13] == 0);
+    send(&X, 2, 0, lsf, 30);
+    e = status(&X, &n) + M17_TNC_STATUS_V1_LEN;
+    CHECK(e[11] == M17_TNC_REFUSE_NOT_ARMED);
+}
+
 /* DATA ONLY (Phase 8): the largest datagram, 3836 bytes, is one type 1 (data) stream of 240 frames, 9.6 s. It must
  * reach the radio whole under the 10 s limit, as data, with its EOS frame, and not be stopped for air time. */
 static void test_data_only_max(uint64_t me)
@@ -404,6 +509,9 @@ int main(void)
 
     /* 14. DATA ONLY maximum: 240 data frames in one stream */
     test_data_only_max(me);
+
+    /* 15. reliability: drain cancel, abort and restart, refusals, queue saturation, counter wrap */
+    test_reliability(me);
 
     printf("tnc: %d checks, %d failures; sizeof(m17_tnc_t)=%zu bytes\n", checks, fails, sizeof(m17_tnc_t));
     return fails ? 1 : 0;

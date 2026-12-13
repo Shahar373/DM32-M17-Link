@@ -114,6 +114,15 @@ static void stream_stop_as(m17_tnc_t *t, bool aborted, bool notify_host, uint8_t
 
 static void stream_stop(m17_tnc_t *t, bool aborted, bool notify_host)
 {
+    if (aborted && t->state != M17_TNC_STREAM && t->draining) {
+        /* After the EOS frame the radio still airs what it queued (up to its ring). ABORT and disarm stop that too:
+         * the host asked for nothing more on air */
+        t->draining = false;
+        t->c.tx_aborted++;
+        set_result(t, M17_TNC_RESULT_ABORTED, M17_TNC_REFUSE_NONE);
+        if (t->hal.tx_stream_end) t->hal.tx_stream_end(t->hal.ctx, true);
+        return;
+    }
     stream_stop_as(t, aborted, notify_host, M17_TNC_RESULT_ABORTED, M17_TNC_REFUSE_NONE);
 }
 
@@ -122,6 +131,11 @@ void m17_tnc_set_station(m17_tnc_t *t, uint64_t own_src, uint8_t can)
     if (own_src != t->cfg.own_src) m17_tnc_disarm(t);
     t->cfg.own_src = own_src;
     t->cfg.can = (uint8_t)(can & 0x0F);
+}
+
+void m17_tnc_abort(m17_tnc_t *t)
+{
+    stream_stop(t, true, false);
 }
 
 void m17_tnc_disarm(m17_tnc_t *t)

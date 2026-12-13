@@ -44,7 +44,7 @@
 
 static m17l_port_t port;
 static radio_view_t view;		// the host link task's copy (too large for its stack)
-static volatile bool ui_disarm, ui_allow, ui_deny;
+static volatile bool ui_disarm, ui_allow, ui_deny, ui_cancel;
 static uint8_t personality;
 static uint32_t last_poll;
 static uint32_t cached_generation;
@@ -252,6 +252,10 @@ static void poll(void)
 		ui_disarm = false;
 		m17l_port_disarm(&port);
 	}
+	if (ui_cancel) {
+		ui_cancel = false;
+		m17l_port_abort(&port);
+	}
 	if (ui_deny) {
 		ui_deny = false;
 		m17l_port_confirm(&port, false);
@@ -337,9 +341,36 @@ void m17link_host_status(m17link_host_status_t *out)
 	out->tx_stream_frames = port.c.tx_stream_frames;
 	out->tx_stream_aborts = port.c.tx_stream_aborts;
 	out->host_dropped_frames = port.tnc.c.dropped_host_frames;
+	out->tx_inhibit = cached_inhibit;	// as of the host link's last poll; m17link_tx_inhibited() reads it fresh
+	out->stream_capable = (capabilities() & M17L_CAP_TX_STREAM) != 0;
+	out->stream_active = port.tnc.state == M17_TNC_STREAM;
+	out->stream_draining = port.tnc.draining;
+	out->cancel_pending = ui_cancel;
+	out->last_result = port.tnc.last_result;
+	out->last_refusal = port.tnc.last_refusal;
+	out->result_seq = port.tnc.result_seq;
+	out->tx_completed = port.tnc.c.tx_completed;
 #if CONFIG_M17_PACKET && !CONFIG_M17LINK_RX_ONLY
 	out->stream_underruns = radio_m17_host_stream_underruns();
+	out->zero_fill = out->stream_underruns;
+	out->stream_on_air = radio_m17_host_stream_busy();
+	out->stream_queued = radio_m17_host_stream_queued();
+	out->stream_capacity = (uint8_t)RADIO_M17_HOST_STREAM_FRAMES;
 #endif
+}
+
+void m17link_host_cancel(void)
+{
+	ui_cancel = true;
+}
+
+bool m17link_tx_inhibited(bool channel_rx_only)
+{
+	// The same rule as the status extension's flag (station()), read fresh: the UI asks with no host connected too
+	radio_settings_t set;
+
+	radio_get_settings(&set);
+	return CONFIG_M17LINK_RX_ONLY || set.tx_inhibit || channel_rx_only;
 }
 
 // Read only: what the Debug Link (view section "m17link") and the HTTP server's /api/view show. Nothing here can arm,

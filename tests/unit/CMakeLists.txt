@@ -25,11 +25,24 @@ target_include_directories(test_m17link_port PRIVATE ${PROJECT_SOURCE_DIR}/firmw
 target_link_libraries(test_m17link_port PRIVATE m17link_kiss)
 add_test(NAME m17link_port_unit COMMAND test_m17link_port)
 set(M17L_APPS ${PROJECT_SOURCE_DIR}/firmware/apps)
-add_executable(test_m17l_apps test_m17l_apps.c ${M17L_APPS}/m17l_vd.c ${M17L_APPS}/m17l_msgr.c
+set(M17L_APPS_SRC test_m17l_apps.c ${M17L_APPS}/m17l_vd.c ${M17L_APPS}/m17l_msgr.c ${M17L_APPS}/m17l_quick.c
   ${M17L_APPS}/m17l_store.c ${M17L_APPS}/m17l_log.c ${M17L_APPS}/m17l_lt.c ${M17L_APPS}/m17l_scope.c ${M17L_APPS}/m17l_apps.c)
+add_executable(test_m17l_apps ${M17L_APPS_SRC})
 target_include_directories(test_m17l_apps PRIVATE ${M17L_APPS})
 add_test(NAME m17l_apps_unit COMMAND test_m17l_apps)
+# The same tests with the experimental long-message store (CONFIG_M17LINK_MSG_LONG): 160-byte texts, 12 x 48 quick
+add_executable(test_m17l_apps_long ${M17L_APPS_SRC})
+target_include_directories(test_m17l_apps_long PRIVATE ${M17L_APPS})
+target_compile_definitions(test_m17l_apps_long PRIVATE M17L_MSGR_TEXT=160u M17L_MSGR_QUICK=12u M17L_MSGR_QUICK_LEN=48u)
+add_test(NAME m17l_apps_long_unit COMMAND test_m17l_apps_long)
 add_executable(gen_m17l_vectors gen_m17l_vectors.c ${M17L_APPS}/m17l_vd.c ${M17L_APPS}/m17l_lt.c)
 target_include_directories(gen_m17l_vectors PRIVATE ${M17L_APPS})
 add_test(NAME m17l_vd_vectors COMMAND ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:gen_m17l_vectors>
   -DREF=${PROJECT_SOURCE_DIR}/tests/vectors/m17l_vd_vectors.json -P ${CMAKE_CURRENT_SOURCE_DIR}/compare_output.cmake)
+
+# Serialized GET_INFO/GET_STATUS answers of the firmware TNC for hosts (Session 1): the committed file must match
+add_executable(gen_tnc_fixtures gen_tnc_fixtures.c ${PROJECT_SOURCE_DIR}/firmware/host_interface/m17_tnc.c)
+target_include_directories(gen_tnc_fixtures PRIVATE ${PROJECT_SOURCE_DIR}/firmware/host_interface)
+target_link_libraries(gen_tnc_fixtures PRIVATE m17link_kiss)
+add_test(NAME tnc_status_fixtures COMMAND ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:gen_tnc_fixtures>
+  -DREF=${PROJECT_SOURCE_DIR}/tests/fixtures/tnc_status_fixtures.json -P ${CMAKE_CURRENT_SOURCE_DIR}/compare_output.cmake)

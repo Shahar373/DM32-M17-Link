@@ -303,7 +303,7 @@ static __attribute__((noinline)) void health_stacks(m17l_kv_fn kv, void *ctx)
 		// buffer is static, not on the UI task's small stack; n is 0 unless this call holds ts_busy
 		static char k[24 + TASK_STACK_NAME_LEN];
 		for (unsigned i = 0; i < n; i++) {
-			snprintf(k, sizeof k, "health.stack_free.%s", ts[i].name);
+			snprintf(k, sizeof k, "health.stack_free.%.*s", (int)TASK_STACK_NAME_LEN, ts[i].name);
 			kvf(kv, ctx, k, "%lu", ts[i].free_bytes);
 		}
 		if (mine)

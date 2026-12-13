@@ -100,6 +100,7 @@ void m17l_port_poll(m17l_port_t *p);
 bool m17l_port_confirm_pending(const m17l_port_t *p);
 void m17l_port_confirm(m17l_port_t *p, bool allow);
 void m17l_port_disarm(m17l_port_t *p);
+void m17l_port_abort(m17l_port_t *p);          /* m17_tnc_abort: the stream or its drain stops, TX stays armed */
 bool m17l_port_armed(const m17l_port_t *p);
 
 #ifdef __cplusplus

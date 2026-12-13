@@ -141,6 +141,9 @@ void m17_tnc_poll(m17_tnc_t *t);
 void m17_tnc_set_station(m17_tnc_t *t, uint64_t own_src, uint8_t can);
 /* operator or UI: immediate disarm (also on channel change, menu exit, low battery...) */
 void m17_tnc_disarm(m17_tnc_t *t);
+/* What the ABORT opcode does, for a cancel on the radio itself: stops a stream under way, or the radio's drain of one
+ * after its EOS frame (result ABORTED). TX stays armed */
+void m17_tnc_abort(m17_tnc_t *t);
 
 /* receive path: what the radio decoded, sent to the host as M17 KISS */
 void m17_tnc_rx_lsf(m17_tnc_t *t, const uint8_t lsf[30]);       /* CRC already valid */

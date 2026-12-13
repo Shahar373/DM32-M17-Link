@@ -40,12 +40,34 @@ typedef struct {
 	bool tx_capable;		// the build can transmit packets (not lab-rx-only, M17 packet built)
 	uint32_t rx_frames, rx_packets, ring_drops, untrusted_drops, tx_submitted, tx_refused;
 	uint32_t tx_streams, tx_stream_frames, tx_stream_aborts, stream_underruns, host_dropped_frames;
+	// Session 2, cycle 2: host data transfers (DATA ONLY and other host streams) for the UI. A transfer is the host's
+	// (KISS port 2); the radio has no data mode of its own. Fields after this line were added at the end: older
+	// readers are unaffected
+	bool tx_inhibit;		// the radio refuses every TX now: settings TX inhibit, RX-only channel or build
+	bool stream_capable;		// this build can send host streams (KISS TX path, not RX-only)
+	bool stream_active;		// the TNC is taking a stream's frames from the host now
+	bool stream_on_air;		// the radio still holds a host stream: open, queued or on air (also after EOS)
+	bool stream_draining;		// after the EOS frame: the radio airs what it queued
+	bool cancel_pending;		// m17link_host_cancel() asked, not yet applied (next host link poll, <= 20 ms)
+	uint8_t stream_queued;		// frames waiting in the radio's host queue
+	uint8_t stream_capacity;	// its size; 0 when the build has no host stream TX
+	uint8_t last_result;		// M17_TNC_RESULT_* (KISS_INTERFACE.md 2.1), 0 none since power-up
+	uint8_t last_refusal;		// M17_TNC_REFUSE_*, 0 none
+	uint8_t result_seq;		// moves with every new result or refusal (wraps)
+	uint32_t tx_completed;		// host streams aired to their EOS frame since power-up
+	uint32_t zero_fill;		// stream frames the radio sent as zeros because the host was late
 } m17link_host_status_t;
 
 // UI task (any task): a snapshot, the operator's answer, disarm, and the TNC choice when APRS is built too
 void m17link_host_status(m17link_host_status_t *out);
 void m17link_host_confirm(bool allow);
 void m17link_host_disarm(void);
+// The operator cancels a host transfer on the radio: the stream stops, or its drain after the EOS frame; the result
+// reads ABORTED and host TX stays armed. Applied by the host link task within one poll (cancel_pending until then)
+void m17link_host_cancel(void);
+// The radio refuses every TX now: settings TX inhibit, RX-only build, or channel_rx_only (radio_view_t.ch.rx_only from
+// the caller's own view copy; the UI task has one). Any task
+bool m17link_tx_inhibited(bool channel_rx_only);
 bool m17link_host_select(m17link_personality_t p);	// false: not available in this build
 
 // The read-only status as view keys (Debug Link section "m17link", HTTP GET /api/view?section=m17link)

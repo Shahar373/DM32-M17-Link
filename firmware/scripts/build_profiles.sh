@@ -41,6 +41,9 @@ vars() {
 	m17link-c1a) echo "$(vars m17link-daily) CONFIG_TASK_CPU=y" ;;
 	# Session 2 diagnostic A/B: m17link-c1a with the MBE FFT's code in RAM (bit-exact; flash cache hypothesis)
 	m17link-c1a-ramfft) echo "$(vars m17link-c1a) CONFIG_M17LINK_FFT_RAM=y" ;;
+	# Session 2 experiment (cycle 2): daily with the messenger's long-message store (160-byte texts, 12 x 48 quick
+	# replies; docs/development/EXTENDED_MESSAGE_MEMORY.md). Not the daily image
+	m17link-msg-long) echo "$(vars m17link-daily) CONFIG_M17LINK_MSG_LONG=y" ;;
 	# Experimental: the primary candidate with the Band scope on at power-on; new diagnostics land here first. No DMR
 	# trunking
 	m17link-experimental) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS $EXPERIMENTAL" ;;

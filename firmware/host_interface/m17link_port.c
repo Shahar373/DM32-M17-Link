@@ -338,4 +338,5 @@ void m17l_port_disarm(m17l_port_t *p)
     p->confirmed = false;
 }
 
+void m17l_port_abort(m17l_port_t *p) { m17_tnc_abort(&p->tnc); }
 bool m17l_port_armed(const m17l_port_t *p) { return p->tnc.armed; }
