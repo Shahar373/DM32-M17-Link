@@ -1492,11 +1492,16 @@ static void test_lq(void)
     m17l_lq_frame(&q, 0x7FFF, 0, false, -90, now += 40);
     m17l_lq_frame(&q, 1, 0, false, -90, now += 40);     /* wraps 0x7FFF -> 1: one missing */
     CHECK(m17l_lq_current(&q, &c) && c.fn_missing == 3 && c.frames_bad == 1 && c.lich_bad == 1 && c.frames == 7);
+    /* a duplicate frame (the same number twice, Phase 9.7): counted as received, never as a loss, and it does not
+     * make the next step look like a resync */
+    m17l_lq_frame(&q, 1, 0, false, -90, now += 40);
+    m17l_lq_frame(&q, 2, 0, false, -90, now += 40);
+    CHECK(m17l_lq_current(&q, &c) && c.fn_missing == 3 && c.frames == 9);
     /* a silence of more than M17L_LQ_GAP_MS ends it; the next frames start a new one */
     now += 1500;
     m17l_lq_frame(&q, 50, 0, false, -90, now);
     CHECK(m17l_lq_current(&q, &c) && c.frames == 1 && !(c.flags & M17L_LQ_F_SRC));
-    CHECK(m17l_lq_station(&q, A, &s) && s.last.frames == 7 && s.transmissions == 3);
+    CHECK(m17l_lq_station(&q, A, &s) && s.last.frames == 9 && s.transmissions == 3);
     m17l_lq_end(&q, now);
 
     /* packets: counted for the station, flag the current transmission when it is the same source */
