@@ -27,8 +27,12 @@ void m17l_rf_apps_rx_packet(const uint8_t lsf[30], const uint8_t *td, uint16_t l
 // Health screen
 void m17l_rf_health(m17l_kv_fn kv, void *ctx);
 // Band scope (CONFIG_M17LINK_SCOPE): why it cannot run now (0 it can, 1 transmitting, 2 receiving a signal, 3 not in
-// the VFO, 4 scan or dual watch, 5 hotspot, 6 not built), and the VFO tuned to a frequency the operator picked on it
+// the VFO, 4 scan or dual watch, 5 hotspot, 6 not built, 7 switched off), and the VFO tuned to a frequency the
+// operator picked on it. The scope is off at power-on (experimental) unless built with CONFIG_M17LINK_SCOPE_ON=1;
+// only the operator's key on the scope screen switches it on, until power-off
 uint8_t m17l_rf_scope_why(void);
+bool m17l_rf_scope_enabled(void);
+void m17l_rf_scope_enable(bool on);
 void m17l_rf_scope_tune(uint32_t hz);
 #endif
 #endif

@@ -15,10 +15,12 @@ SRC=${M17LINK_FW_TREE:-$W/pr}
 DAILY="CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n \
 CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n \
 CONFIG_LANG_ES=n"
-# Phase 6 on-radio applications (overlay 0006): Messages, Link test, Radio health in both RX+TX profiles; the
-# receive-only Band scope in the experimental one only. M17LINK_APPS= / M17LINK_EXPERIMENTAL= (empty) build without.
-APPS=${M17LINK_APPS-"CONFIG_M17LINK_APPS=y"}
-EXPERIMENTAL=${M17LINK_EXPERIMENTAL-"CONFIG_M17LINK_SCOPE=y"}
+# On-radio applications (overlay 0006): Messages, Link test, Radio health and, since Phase 7, the receive-only Band
+# scope in both RX+TX profiles. The scope is experimental: off at every power-on until the operator switches it on
+# with the radio's own keys; the experimental image starts with it on. M17LINK_APPS= / M17LINK_EXPERIMENTAL= (empty)
+# build without.
+APPS=${M17LINK_APPS-"CONFIG_M17LINK_APPS=y CONFIG_M17LINK_SCOPE=y"}
+EXPERIMENTAL=${M17LINK_EXPERIMENTAL-"CONFIG_M17LINK_SCOPE_ON=y"}
 # profile -> make variables (see firmware/profiles.md)
 vars() {
 	case "$1" in
@@ -34,9 +36,10 @@ vars() {
 	# (overlay 0004) adds one local "Remote TX" permission that every host-originated TX path needs, keeps host input
 	# from clearing TX inhibit, and refuses debug-link register/memory/pin/hwopt writes. No RAM-stub entry.
 	# Phase 6: the primary candidate. Daily (no DMR trunking, no P25/NXDN) + native Codec 2 1600 + the M17Link
-	# applications (voice+data, messenger, link tester, health)
+	# applications (voice+data, messenger, link tester, health, band scope off by default)
 	m17link-daily) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS" ;;
-	# Experimental: the primary candidate plus features still under investigation (Band Scope). No DMR trunking
+	# Experimental: the primary candidate with the Band scope on at power-on; new diagnostics land here first. No DMR
+	# trunking
 	m17link-experimental) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS $EXPERIMENTAL" ;;
 	# Historical (Phase 5B), kept for reproducibility: daily without 1600 and apps; experimental with DMR trunking
 	m17link-daily-5b) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n" ;;

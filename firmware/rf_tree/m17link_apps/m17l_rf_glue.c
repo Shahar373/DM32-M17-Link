@@ -173,8 +173,18 @@ static bool s_rssi(void *ctx, int16_t *dbm)
 static bool s_band(void *ctx, uint32_t hz) { (void)ctx; return board_in_band(hz, false); }
 static uint32_t s_current(void *ctx) { (void)ctx; return ui_view()->ch.rx_hz; }
 
+// Off at every power-on unless the image is built with CONFIG_M17LINK_SCOPE_ON=1: an experimental feature until it is
+// validated on the radio. Only the operator's key on the scope screen turns it on; nothing from a host link can
+static bool scope_on = CONFIG_M17LINK_SCOPE_ON != 0;
+
+bool m17l_rf_scope_enabled(void) { return scope_on; }
+
+void m17l_rf_scope_enable(bool on) { scope_on = on; }
+
 uint8_t m17l_rf_scope_why(void)
 {
+	if (!scope_on)
+		return 7;
 	const radio_view_t *v = ui_view();
 	if (v->state == RS_TX || v->state == RS_TX_DENIED)
 		return 1;
@@ -195,8 +205,10 @@ void m17l_rf_scope_tune(uint32_t hz)
 		radio_req_vfo_set(hz);
 }
 
-static bool s_busy(void *ctx) { (void)ctx; const radio_view_t *v = ui_view(); return v->state == RS_TX || v->state == RS_TX_DENIED || v->scan != 0 || !v->vfo; }
+static bool s_busy(void *ctx) { (void)ctx; const radio_view_t *v = ui_view(); return !scope_on || v->state == RS_TX || v->state == RS_TX_DENIED || v->scan != 0 || !v->vfo; }
 #else
+bool m17l_rf_scope_enabled(void) { return false; }
+void m17l_rf_scope_enable(bool on) { (void)on; }
 uint8_t m17l_rf_scope_why(void) { return 6; }
 void m17l_rf_scope_tune(uint32_t hz) { (void)hz; }
 #endif
@@ -341,5 +353,6 @@ void m17l_rf_health(m17l_kv_fn kv, void *ctx)
 #else
 	kv(ctx, "health.remote_tx", "-");
 #endif
+	kv(ctx, "health.scope", CONFIG_M17LINK_SCOPE ? (m17l_rf_scope_enabled() ? "on" : "off") : "-");
 }
 #endif

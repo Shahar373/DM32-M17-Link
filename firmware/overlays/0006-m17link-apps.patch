@@ -13,19 +13,21 @@ index d55d3fbf..c5d4d52c 100644
  endif
  ifeq ($(CONFIG_MBE),y)
 diff --git a/config/features.mk b/config/features.mk
-index d8453d19..a1784d93 100644
+index d8453d19..6befad80 100644
 --- a/config/features.mk
 +++ b/config/features.mk
-@@ -636,6 +636,24 @@ $(error CONFIG_M17LINK_C2_1600=y needs CONFIG_M17_STATIC_CODEC=y and CONFIG_M17L
+@@ -636,6 +636,27 @@ $(error CONFIG_M17LINK_C2_1600=y needs CONFIG_M17_STATIC_CODEC=y and CONFIG_M17L
  endif
  endif
  FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_C2_1600)),-DCONFIG_M17LINK_C2_1600=1)
 +# DM32-M17-Link standalone applications (m17link_apps/, copied in by M17Link's sync_tree.sh): the radio messenger, the
 +# RF link tester and the radio health view, on the 1600 voice+data path and M17 packets. Messages stay in RAM (no flash
-+# region is approved for them). CONFIG_M17LINK_SCOPE adds the receive-only band scope (experimental). Neither is in
-+# FEATURES: other images keep their build-info string
++# region is approved for them). CONFIG_M17LINK_SCOPE adds the receive-only band scope (experimental), switched off at
++# every power-on until the operator turns it on, unless CONFIG_M17LINK_SCOPE_ON=y. Neither is in FEATURES: other images
++# keep their build-info string
 +CONFIG_M17LINK_APPS ?= n
 +CONFIG_M17LINK_SCOPE ?= n
++CONFIG_M17LINK_SCOPE_ON ?= n
 +ifeq ($(CONFIG_M17LINK_APPS),y)
 +ifneq ($(CONFIG_M17LINK_C2_1600)$(CONFIG_M17_PACKET),yy)
 +$(error CONFIG_M17LINK_APPS=y needs CONFIG_M17LINK_C2_1600=y and CONFIG_M17_PACKET=y)
@@ -38,14 +40,15 @@ index d8453d19..a1784d93 100644
 +endif
 +FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_APPS)),-DCONFIG_M17LINK_APPS=1 -DM17L_APPS_NO_PERSIST=1 -Im17link_apps)
 +FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_SCOPE)),-DCONFIG_M17LINK_SCOPE=1 -DM17L_APPS_SCOPE=1)
++FEATURE_DEFS += $(if $(filter yy,$(CONFIG_M17LINK_SCOPE)$(CONFIG_M17LINK_SCOPE_ON)),-DCONFIG_M17LINK_SCOPE_ON=1)
  
  ## Numeric build values (board config.mk sets the defaults; the command line overrides)
  # Display safe area in pixels: edges hidden by the bezel or lens. CONFIG_DISPLAY_INSET sets all four
 diff --git a/core/config.h b/core/config.h
-index efebe9b5..cd345a81 100644
+index efebe9b5..bbffb550 100644
 --- a/core/config.h
 +++ b/core/config.h
-@@ -347,6 +347,12 @@
+@@ -347,6 +347,15 @@
  #ifndef CONFIG_M17LINK_C2_1600
  #define CONFIG_M17LINK_C2_1600		0
  #endif
@@ -54,6 +57,9 @@ index efebe9b5..cd345a81 100644
 +#endif
 +#ifndef CONFIG_M17LINK_SCOPE
 +#define CONFIG_M17LINK_SCOPE		0
++#endif
++#ifndef CONFIG_M17LINK_SCOPE_ON
++#define CONFIG_M17LINK_SCOPE_ON		0
 +#endif
  
  #ifndef CONFIG_AM_RX
@@ -140,7 +146,7 @@ index 37ee1cd7..fb4ae595 100644
  		if (rx->hooks && rx->hooks->rx_packet)
  			rx->hooks->rx_packet(rx->pkt, (uint16_t)(rx->pkt_len - 2), rx->ctx);
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index b17cd1bc..67f0b650 100644
+index b17cd1bc..d88d19cf 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
 @@ -67,6 +67,11 @@ extern const ui_scr_def_t ui_aprs_screen, ui_aprs_heard_screen, ui_aprs_station_
@@ -174,7 +180,7 @@ index b17cd1bc..67f0b650 100644
  static void ui_text_open_message(bool aprs)
  {
  	message_buffer[0] = '\0';
-@@ -5861,9 +5878,13 @@ static const ui_scr_def_t info_screen = {
+@@ -5861,9 +5878,14 @@ static const ui_scr_def_t info_screen = {
  // only "Yes, allow" on the question screen arms it, and a channel, zone, codeplug or callsign change, 30 s without
  // the host, or Disarm drops it. An RX-only build never asks: the TNC refuses and the radio's TX gate stays shut.
  
@@ -185,12 +191,13 @@ index b17cd1bc..67f0b650 100644
 +#if CONFIG_M17LINK_APPS
 +static uint8_t ml_rows[8], ml_n;
 +uint8_t ui_m17a_unread(void);	// core/m17link/m17link_ui.c
++bool m17l_rf_scope_enabled(void);	// m17link_apps/m17l_rf_glue.c
 +void ui_m17a_tick(void);
 +#elif CONFIG_M17LINK_C2_1600
  static uint8_t ml_rows[4], ml_n;
  #elif CONFIG_M17LINK_TX_GUARD
  static uint8_t ml_rows[3], ml_n;
-@@ -5876,6 +5897,14 @@ static void ml_read(void)
+@@ -5876,6 +5898,14 @@ static void ml_read(void)
  	ml_n = 0;
  	if (!ui_svc_m17link(&ml))
  		return;
@@ -205,7 +212,7 @@ index b17cd1bc..67f0b650 100644
  #if CONFIG_M17LINK_TX_GUARD
  	ml_rows[ml_n++] = ML_ROW_REMOTE;	// rig control, Web Control, the IP gateway, the debug link: one permission
  #endif
-@@ -5952,6 +5981,25 @@ static void ml_item(uint16_t i, ui_item_t *it)
+@@ -5952,6 +5982,29 @@ static void ml_item(uint16_t i, ui_item_t *it)
  {
  	if (i >= ml_n)
  		return;
@@ -224,14 +231,18 @@ index b17cd1bc..67f0b650 100644
 +	}
 +	case ML_ROW_LT: str_copy(it->label, sizeof it->label, TR(M17A_ROW_LT, "Link test")); return;
 +	case ML_ROW_HEALTH: str_copy(it->label, sizeof it->label, TR(M17A_ROW_HEALTH, "Radio health")); return;
-+	case ML_ROW_SCOPE: str_copy(it->label, sizeof it->label, TR(M17A_ROW_SCOPE, "Band scope (RX only)")); return;
++	case ML_ROW_SCOPE:
++		str_copy(it->label, sizeof it->label, TR(M17A_ROW_SCOPE, "Band scope (RX only)"));
++		str_copy(it->value, sizeof it->value, m17l_rf_scope_enabled() ? TR(M17A_VALUE_ON, "On") :
++			TR(M17A_VALUE_TRIAL_OFF, "Off (trial)"));
++		return;
 +	default: break;
 +	}
 +#endif
  #if CONFIG_M17LINK_TX_GUARD
  	if (ml_rows[i] == ML_ROW_REMOTE) {
  		str_copy(it->label, sizeof it->label, TR(M17L_ROW_REMOTE, "Remote TX"));
-@@ -5984,6 +6032,17 @@ static void ml_select(uint16_t i, bool hold)
+@@ -5984,6 +6037,17 @@ static void ml_select(uint16_t i, bool hold)
  	(void)hold;
  	if (i >= ml_n)
  		return;
@@ -249,7 +260,7 @@ index b17cd1bc..67f0b650 100644
  #if CONFIG_M17LINK_TX_GUARD
  	if (ml_rows[i] == ML_ROW_REMOTE) {
  		if (ml.remote_tx) {
-@@ -6124,6 +6183,9 @@ void ui_m17link_tick(void)
+@@ -6124,6 +6188,9 @@ void ui_m17link_tick(void)
  {
  	static bool asked;
  	ui_m17link_t s;
@@ -259,7 +270,7 @@ index b17cd1bc..67f0b650 100644
  	bool pending = ui_svc_m17link(&s) && s.pending;
  	if (!pending) {
  		asked = false;
-@@ -7785,6 +7847,13 @@ static void tools_item(uint16_t row, ui_item_t *it)
+@@ -7785,6 +7852,13 @@ static void tools_item(uint16_t row, ui_item_t *it)
  #if CONFIG_M17LINK_KISS
  	case T_M17LINK: {
  		ui_m17link_t m;
@@ -273,7 +284,7 @@ index b17cd1bc..67f0b650 100644
  		if (ui_svc_m17link(&m))
  			sb_str(&b, m.personality ? tr(TRX(WORD_APRS, "APRS")) : m.armed ? TR(M17L_VALUE_ARMED, "TX armed") :
  				m.session ? TR(M17L_VALUE_HOST, "Host") : TR(VALUE_OFF, "Off"));
-@@ -10033,6 +10102,15 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+@@ -10033,6 +10107,15 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
  #if CONFIG_M17LINK_TX_GUARD
  	[SCR_M17LINK_REMOTE] = &m17link_remote_screen,
  #endif
@@ -317,7 +328,7 @@ index f04b97ec..1449173f 100644
  	SCR_OVERHEAT,			// halted for heat: "Overheating, powering off" until the power goes (CONFIG_THERMAL)
  	SCR_COUNT
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 73587c53..5d890275 100644
+index 73587c53..04080e0d 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -1173,6 +1173,16 @@ UI_LANG_FLAG := $(if $(UI_LANG),-DCONFIG_LANG_$(shell echo '$(UI_LANG)' | tr a-z
@@ -346,7 +357,7 @@ index 73587c53..5d890275 100644
  	./gfxTest
  	./gfxTestZh
  	./gfxFbEdgeTest
-@@ -1237,6 +1247,35 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault
+@@ -1237,6 +1247,38 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault
  	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:host ok 6 0 expect:screen=m17link expect:shows=KISS expect:hides=Streams" > /dev/null
  	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:stream ok 6 0 expect:shows=Streams expect:shows=250" > /dev/null
  	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:ppp ok 6 0 expect:shows=PPP expect:shows=none" > /dev/null
@@ -373,21 +384,24 @@ index 73587c53..5d890275 100644
 +	./uiSimApps --geom 240x320i10x5 --out out/m17a/lt_resp_no.png --script "ok 6 0 down ok down down down down down ok ok expect:m17a_respond=0" > /dev/null
 +	./uiSimApps --geom 240x320i10x5 --out out/m17a/lt_resp.png --script "ok 6 0 down ok down down down down down ok down ok expect:m17a_respond=1 ok expect:m17a_respond=0" > /dev/null
 +	./uiSimApps --geom 240x320i10x5 --out out/m17a/health.png --script "ok 6 0 down down down ok expect:screen=m17a-health expect:focus=Battery_V expect:focusvalue=7.65" > /dev/null
-+	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_novfo.png --script "ok 6 0 down down ok expect:screen=m17a-scope ok expect:m17a_scope=0" > /dev/null
-+	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_run.png --script "dlvfo:145500000 ok 6 0 down down ok ok expect:m17a_scope=1 wait:8000 expect:m17a_scope=1" > /dev/null
-+	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_once.png --script "dlvfo:145500000 ok 6 0 down down ok 1 wait:8000 expect:m17a_scope=0 expect:shows=Stop" > /dev/null
-+	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_tune.png --script "dlvfo:145500000 ok 6 0 down down ok 1 wait:8000 down down long:ok expect:m17a_tuned=145525000" > /dev/null
-+	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_tx.png --script "dlvfo:145500000 ok 6 0 down down ok ok wait:500 ptt expect:m17a_scope=0" > /dev/null
-+	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_back.png --script "dlvfo:145500000 ok 6 0 down down ok ok wait:500 back expect:m17a_scope=0 expect:screen=m17link" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_off.png --script "dlvfo:145500000 ok 6 0 down down expect:focusvalue=Off_(trial) ok 1 expect:m17a_scope_on=0 expect:m17a_scope=0 expect:shows=Trial" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_hostkeys.png --script "dlvfo:145500000 ok 6 0 down down ok m17host:hostkeys ok expect:m17a_scope_on=0 expect:m17a_scope=0" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_onrow.png --script "dlvfo:145500000 ok 6 0 down down ok ok back expect:focusvalue=On" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_novfo.png --script "ok 6 0 down down ok expect:screen=m17a-scope ok expect:m17a_scope_on=1 ok expect:m17a_scope=0" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_run.png --script "dlvfo:145500000 ok 6 0 down down ok ok ok expect:m17a_scope=1 wait:8000 expect:m17a_scope=1" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_once.png --script "dlvfo:145500000 ok 6 0 down down ok ok 1 wait:8000 expect:m17a_scope=0 expect:shows=Stop" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_tune.png --script "dlvfo:145500000 ok 6 0 down down ok ok 1 wait:8000 down down long:ok expect:m17a_tuned=145525000" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_tx.png --script "dlvfo:145500000 ok 6 0 down down ok ok ok wait:500 ptt expect:m17a_scope=0" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/scope_back.png --script "dlvfo:145500000 ok 6 0 down down ok ok ok wait:500 back expect:m17a_scope=0 expect:screen=m17link" > /dev/null
  	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "m17host:cps ok 6 0 expect:shows=CPS" > /dev/null
  	./uiSim --geom 240x320i10x5 --out out/m17link.png --script "ok 6 0 expect:shows=idle" > /dev/null
  	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run
 diff --git a/tests/host/sim/m17l_apps_sim.c b/tests/host/sim/m17l_apps_sim.c
 new file mode 100644
-index 00000000..0a0259e2
+index 00000000..af0b701d
 --- /dev/null
 +++ b/tests/host/sim/m17l_apps_sim.c
-@@ -0,0 +1,314 @@
+@@ -0,0 +1,327 @@
 +// SPDX-License-Identifier: MIT
 +// DM32-M17-Link on-radio applications in uiSim (CONFIG_M17LINK_APPS), included by ui_sim.c: the real service
 +// (m17link_apps/m17l_apps.c and friends) on fake radio ops, so the screens of core/m17link/m17link_ui.c run as on the
@@ -579,8 +593,16 @@ index 00000000..0a0259e2
 +}
 +
 +#if CONFIG_M17LINK_SCOPE
++static bool scope_on = CONFIG_M17LINK_SCOPE_ON != 0;	// as the glue: off at power-on
++
++bool m17l_rf_scope_enabled(void) { return scope_on; }
++
++void m17l_rf_scope_enable(bool on) { scope_on = on; }
++
 +uint8_t m17l_rf_scope_why(void)
 +{
++	if (!scope_on)
++		return 7;
 +	if (view.state == RS_TX || view.state == RS_TX_DENIED)
 +		return 1;
 +	if (view.state == RS_RX)
@@ -595,6 +617,9 @@ index 00000000..0a0259e2
 +}
 +
 +void m17l_rf_scope_tune(uint32_t hz) { as_sim.tuned_hz = hz; }
++#else
++bool m17l_rf_scope_enabled(void) { return false; }
++void m17l_rf_scope_enable(bool on) { (void)on; }
 +#endif
 +
 +// ---- script ----
@@ -695,6 +720,8 @@ index 00000000..0a0259e2
 +#if CONFIG_M17LINK_SCOPE
 +	else if (strcmp(key, "m17a_scope") == 0)
 +		snprintf(got, cap, "%u", a != NULL ? (unsigned)m17l_scope_active(&a->scope) : 0u);
++	else if (strcmp(key, "m17a_scope_on") == 0)
++		snprintf(got, cap, "%u", (unsigned)m17l_rf_scope_enabled());
 +	else if (strcmp(key, "m17a_tuned") == 0)
 +		snprintf(got, cap, "%lu", (unsigned long)as_sim.tuned_hz);
 +#endif

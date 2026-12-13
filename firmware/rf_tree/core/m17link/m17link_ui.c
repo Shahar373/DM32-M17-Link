@@ -977,6 +977,7 @@ static const char *sc_blocked(void)
 	case 3: return TR(M17A_SC_VFO, "Open the VFO first");
 	case 4: return TR(M17A_SC_SCAN, "Stop scan or dual watch first");
 	case 5: return TR(M17A_SC_HOTSPOT, "Not in hotspot mode");
+	case 7: return TR(M17A_SC_OFF, "Trial feature, off. Receive only");
 	default: return TR(M17A_SC_NONE, "Not in this build");
 	}
 }
@@ -1040,7 +1041,8 @@ static void sc_draw(void)
 		}
 	}
 	gfx_text(ui_layout.small, 2, base + 3 + ui_layout.small->h, t, why != NULL ? ui_col.warn : ui_col.dim);
-	ui_draw_bottom(&ui_st, !m17l_scope_active(s) && s->cfg.step_hz != 0 ? TR(M17A_SC_HINT_TUNE, "Hold OK tune  0 clear") :
+	ui_draw_bottom(&ui_st, !m17l_rf_scope_enabled() ? TR(M17A_SC_HINT_ON, "OK switch on until power-off") :
+		!m17l_scope_active(s) && s->cfg.step_hz != 0 ? TR(M17A_SC_HINT_TUNE, "Hold OK tune  0 clear") :
 		TR(M17A_SC_HINT, "OK run  1 once  # step"));
 	ui_draw_banner(&ui_st);
 }
@@ -1078,6 +1080,20 @@ static bool sc_key(const input_event_t *ev)
 	}
 	if (ev->gesture != GESTURE_PRESS)
 		return false;
+	if (!m17l_rf_scope_enabled()) {
+		// experimental and off: only this key, pressed by the operator on the radio, switches it on (until power-off)
+		if (ev->action == ACT_SELECT && !local_keys()) {
+			ui_toast(TR(M17A_SC_KEYS, "Use the radio's own keys"));
+			return true;
+		}
+		if (ev->action == ACT_SELECT) {
+			m17l_rf_scope_enable(true);
+			ui_toast(TR(M17A_SC_ON, "Band scope on (receive only)"));
+			ui_dirty();
+			return true;
+		}
+		return ev->action != ACT_BACK;
+	}
 	if (ev->action == ACT_SELECT || ev->action == ACT_DIGIT_1) {
 		if (m17l_scope_active(s)) {
 			m17l_scope_cancel(s);
