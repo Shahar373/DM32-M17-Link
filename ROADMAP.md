@@ -102,6 +102,12 @@ Ordered by dependency. Items marked **(operator)** need a human at the bench and
 16. Phase 14: Android client over the KISS/TCP transport.
 17. qdmr export verification against a real qdmr import.
 
+## Future feature backlog
+
+- [ ] **Raspberry Pi ↔ Telegram messaging gateway.** Bridge text messages in both directions through the DM32 host link. A Telegram bot forwards messages to the radio, and messages received from the radio are delivered to the configured Telegram chat. Radio transmission follows the existing [Remote TX authorization](docs/architecture/TX_AUTHORIZATION.md).
+- [ ] **AES-256 encryption for message contents.** Add an option to encrypt the text payload. Define key provisioning and whether encrypted messages can be forwarded through the Telegram gateway. The [current host TX policy](docs/architecture/TX_AUTHORIZATION.md) permits only unencrypted transmissions.
+- [ ] **Custom DM32 startup logo.** Design a personalized logo for DM32-M17-Link and display it on the DM32 startup screen at power-on.
+
 ## Open engineering questions
 - The "robotic" speech in the PR 1593 on-air report. Host measurements ([VOICE_QUALITY.md](docs/development/VOICE_QUALITY.md)):
   Codec 2 3200's own timbre (c2fx adds only 0.17 dB), occasional c2fx octave jumps (upstream), and on weak signals
