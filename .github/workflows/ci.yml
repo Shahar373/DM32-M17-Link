@@ -35,6 +35,15 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: python -m pytest -q tests/integration tests/sdk tests/tools
+      - name: End-to-end voice+data through IQ and SP5WWP's independent decoders, and the cross-check (simulation)
+        run: |
+          sudo apt-get install -y -q libsndfile1-dev
+          tools/e2e/build_sp5wwp.sh "$RUNNER_TEMP/sp5wwp"
+          SP="$RUNNER_TEMP/sp5wwp/M17_Implementations/SP5WWP"
+          cmake -S . -B build -DM17LINK_SP5WWP="$SP" && cmake --build build -j
+          export M17LINK_CODEC2="$(ls "$PWD"/build/codec2/install/lib*/libcodec2.so | head -1)"
+          ctest --test-dir build -R m17l_e2e --output-on-failure
+          python tools/crosscheck/crosscheck.py --ours build/tools/cli/m17link --sp5wwp "$SP"
       - name: M17 conformance suite (m17-conformance, pinned submodule)
         run: tests/conformance/run.sh build/conformance.json
       - name: KISS self-test against the simulated TNC
@@ -48,6 +57,7 @@ jobs:
           name: linux-results
           path: |
             build/conformance.json
+            build/tests/e2e/e2e.json
             build/packages/*.onairplugin
       - uses: actions/upload-artifact@v4
         with:
