@@ -24,7 +24,7 @@ The largest RAM objects in B00:
 | `up` (`core/hostlink/hostlink_net.o`) | 1,896 | PPP framing | gone in lean (MEASURED) |
 | `buf`, `hc` (`core/net/http.o`) | 1,536 + 1,080 | HTTP server | gone in lean (MEASURED) |
 | `ring` (`core/debuglink/dlog.o`) | 2,048 | DebugLink log ring | DebugLink is a preserved connectivity feature |
-| `ring` (`core/dmr/dmrAirQueue.o`) | 2,048 | DMR air queue (`CONFIG_DMR_AIR_QUEUE_BYTES`) | used by DMR voice and data |
+| `ring` (`core/dmr/dmrAirQueue.o`) | 2,048 | DMR air queue (`CONFIG_DMR_AIR_QUEUE_BYTES`) for data to air from the IP gateway | **MEASURED**: gone in lean (no IP gateway); kept in lean-net |
 
 ### Duplicate copies
 
