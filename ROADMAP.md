@@ -113,6 +113,7 @@ Ordered by dependency. Items marked **(operator)** need a human at the bench and
 - [ ] **Hebrew text on the DM32.** Display Hebrew messages right to left, including messages that mix Hebrew with English and numbers.
 - [ ] **Per-message reception metrics and radio-to-radio link quality.** Show the receiving radio's RSSI and available decode-quality metrics next to each message. Summarize link quality for each pair of radios in both directions during normal use. Measure performance at known distances to estimate usable range.
 - [ ] **Short voice messages.** Record a short clip on the DM32, send it as a message, and let the recipient replay it on the radio.
+- [ ] **Frequency hopping (experimental, lowest priority).** Measure DM32 retuning time and test whether two radios can stay synchronized and recover after missed hops. Start with text messages and compare delivery rates against a fixed channel before considering live voice.
 
 ## Open engineering questions
 - The "robotic" speech in the PR 1593 on-air report. Host measurements ([VOICE_QUALITY.md](docs/development/VOICE_QUALITY.md)):
