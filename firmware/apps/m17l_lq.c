@@ -4,8 +4,13 @@
 
 #include <string.h>
 
-/* One core: the reader only needs the compiler not to move its copy across the sequence reads */
+/* One core: the reader only needs the compiler not to move its copy across the sequence reads. The firmware is built
+   with GCC; other compilers (MSVC, for the host unit tests) get no barrier, which single-threaded tests do not need */
+#if defined(__GNUC__)
 #define BARRIER() __asm__ volatile("" ::: "memory")
+#else
+#define BARRIER() do { } while (0)
+#endif
 #define NO_CBR 0xFFFFu
 
 static void sat16(uint16_t *v, uint32_t add)
