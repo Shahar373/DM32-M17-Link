@@ -136,6 +136,26 @@ def main() -> int:
     meta = json.loads(Path(a.metrics).read_text(encoding="utf-8"))
     shots = sorted(meta["screenshots"], key=lambda s: Path(s["file"]).name)
     (DIR / "gallery.html").write_text(build_html(shots, meta), encoding="utf-8")
+    env = meta.get("environment", {})
+    rows = "\n".join(f"| [`{Path(x['file']).name}`]({Path(x['file']).name}) | {x['what']} |" for x in shots)
+    checks = "\n".join(f"- {'PASS' if c['ok'] else 'FAIL'} {c['name']}" for c in meta.get("checks", []))
+    (DIR / "README.md").write_text(f"""# Station Map screenshots (Phase 13A)
+
+Real screenshots of the running application, taken by `tools/station_map/ui_check.js` (headless Chromium,
+device scale 2) on {env.get('platform', '')}, {env.get('cpus', '')} CPUs, {meta.get('started_utc', '')[:16]} UTC.
+All stations are simulated (`SIM-…`) around a synthetic desert point; no real operator data. Base map: the bundled
+Natural Earth demonstration map (public domain).
+
+Open [`gallery.html`](gallery.html) (self-contained, works offline) or [`gallery.pdf`](gallery.pdf).
+
+| File | Shows |
+|---|---|
+{rows}
+
+Browser checks in the same run (`ui-metrics.json`):
+
+{checks}
+""", encoding="utf-8")
     print("wrote", DIR / "gallery.html", f"{(DIR / 'gallery.html').stat().st_size / 1e6:.1f} MB")
     if build_pdf(shots, meta, DIR / "gallery.pdf"):
         print("wrote", DIR / "gallery.pdf", f"{(DIR / 'gallery.pdf').stat().st_size / 1e6:.1f} MB")
