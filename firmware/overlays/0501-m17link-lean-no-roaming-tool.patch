@@ -1,0 +1,12 @@
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -7845,6 +7845,9 @@
+ 	// DM32-M17-Link (overlay 0202): no row that only says "not in this build" (a dead end)
+ 	if ((i == T_HOTSPOT && !CONFIG_HOTSPOT) || (i == T_USB_NET && !CONFIG_USB_NETWORK) || (i == T_SFR && !CONFIG_SFR))
+ 		return false;
++	// overlay 0501 (m17link-lean): without roaming, its screen holds only rows that say "not in this build"
++	if (i == T_ROAM && !CONFIG_DMR_ROAMING)
++		return false;
+ #endif
+ 	return (i != T_DIAG || CONFIG_DIAG) && i != T_ZONE_OFFER && (i != T_SATELLITE || CONFIG_SATELLITE_TLE);
+ }
