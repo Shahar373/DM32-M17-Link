@@ -1,6 +1,21 @@
 # Status
 
-Last updated: 2026-12-14 (Phase 10, offline development), branch `claude/eloquent-meitner-ukhjdw`.
+Last updated: 2026-12-14 (Phase 11, offline development), branch `claude/eloquent-meitner-ukhjdw`.
+
+**Phase 11: radio experience, Hebrew UI and standalone messaging (host, simulation and build verified; no hardware).**
+Details: [docs/phase11/](docs/phase11/), visual review
+[docs/development/ui-previews/phase11/RADIO_UI_REVIEW.html](docs/development/ui-previews/phase11/RADIO_UI_REVIEW.html).
+- SIMULATION_VERIFIED: minimal splash (0303); Hebrew for 1325 of 1325 applicable keys of m17link-integration (0304,
+  0307); conversations, threads, "awaiting receipt" / "delivery unknown", RAM draft, two-step Delete, Discard and
+  quick-reply Restore (0305); Home E in m17link-experimental; link-quality age per station.
+- HOST_VERIFIED: the brief's 20 bidi sentences against UAX #9; voice message store (`m17l_vmsg`, 43 checks) and
+  settings record (`m17l_settings`, 40 checks, power cuts at every byte), both host-only and kept out of every image
+  by a build check.
+- Gateway: `/approve all` removed; the ten gateway decisions recorded (GATEWAY_DECISIONS.md).
+- BUILD_VERIFIED: 7 profiles, zero warnings; integration 751,132 B flash / 184,200 B RAM (+168 B RAM, all
+  `CONFIG_M17LINK_MSG_UX`); daily, c1a-ramfft, msg-long and rx-only unchanged; UI task 392 B free (target 384,
+  now a CI gate); a fresh tree with the overlays gives byte-identical images.
+- Nothing is HARDWARE_VERIFIED.
 
 **Phase 10: the M17Link Gateway (host and simulation verified; no radio, no Pi, no real Telegram).**
 Details: [docs/phase10/STATUS.md](docs/phase10/STATUS.md).

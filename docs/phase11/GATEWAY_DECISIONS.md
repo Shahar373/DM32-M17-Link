@@ -11,7 +11,7 @@ Labels: **IMPLEMENTED** (in the code and tested), **PARTIAL**, **DESIGN_ONLY** (
 | 3 | Explicit radio identity confirmation; device identity is not the callsign | DESIGN_ONLY | `radio.py` reads `own_src` from GET_INFO; `devices.id` is the fixed `gateway-radio` |
 | 4 | DELIVERY_UNKNOWN | PARTIAL | radio UI: IMPLEMENTED (Phase 11.5); gateway: `SENT` with a detail |
 | 5 | No automatic retry of an uncertain send | IMPLEMENTED (since Phase 10) | `core.py` `retry()` is manual only |
-| 6 | A configurable allow-list of Host connections | DESIGN_ONLY | `config.py` `[radio] port` takes any path or host:port |
+| 6 | A configurable allow-list of HTTP `Host` headers | DESIGN_ONLY | `web/server.py` does not check `Host` today |
 | 7 | Bind to localhost by default | IMPLEMENTED (since Phase 10) | `config.py` `ApiCfg.bind`, `allow_public_bind` |
 | 8 | Gateway authorization is separate from the radio's Host TX authorization | IMPLEMENTED (since Phase 10) | `core.py` module notes; `/approve` answers say so |
 | 9 | Quick replies are restored only by hand | IMPLEMENTED (since Phase 10) | `qr_profiles.py` `restore()`, `web/qr_routes.py` (`confirm = true`) |
@@ -61,7 +61,13 @@ This needs a TNC protocol field. It is **BLOCKED_BY_HARDWARE** for the source of
 
 ## 6. Host allow-list (DESIGN_ONLY)
 
-Plan: `[radio] allowed_ports = ["/dev/serial/by-id/...", "127.0.0.1:7017"]`. The configured `port` must be in the list, and an empty list keeps today's behavior, with a warning in `check-config`. For `tcp`, loopback is the default and anything else needs the entry. Not built in Phase 11.
+This is Phase 10's question 5. The API and dashboard accept any HTTP `Host` header. On a loopback bind that leaves DNS rebinding: a web page can resolve its own name to 127.0.0.1 and reach the API from the operator's browser. Every API call still needs a token, except the unauthenticated liveness check (and the dashboard's static files). The plan:
+
+- `[api] allowed_hosts`, by default the loopback names and the bind address, with the port;
+- a request whose `Host` is not on the list gets `421 misdirected_request` before authentication;
+- Tailscale or reverse-proxy users add their name (`radio-gw.tailnet.ts.net`) once; `check-config` prints the list.
+
+It is not built in Phase 11. The tests' client uses its own host name, so the default list needs a test setting, and the change belongs with the token expiry work.
 
 ## 7. Localhost by default (IMPLEMENTED)
 

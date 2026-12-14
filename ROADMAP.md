@@ -1,5 +1,19 @@
 # Roadmap
 
+## Phase 11: radio experience, Hebrew UI and standalone messaging (done on the host, no hardware)
+
+[docs/phase11/](docs/phase11/). Splash, full Hebrew for the integration build, RTL and input, conversations and
+receipt-aware status, Home E, link-quality ages, DATA ONLY and standalone feasibility studies, voice message and
+settings prototypes (host only), the gateway decisions, a 58-screen visual review.
+
+Next, in order:
+1. **(operator)** The Phase 9 parts A-C still come first; then read the Hebrew screens on the real panel
+   (docs/phase11/HEBREW_LOCALIZATION.md: readability is BLOCKED_BY_HARDWARE).
+2. **(Shahar)** The decisions in docs/phase11/CHATGPT_HANDOFF.md (Home D or E, the receipt wait, a settings flash area,
+   the voice pool size, the "Stop this transfer" row).
+3. Phase 12 candidates: gateway DELIVERY_UNKNOWN, token expiry and the Host allow-list; settings persistence once an
+   area is approved; E's RTL-safe values in D; the M17 Apps screens in the `--ellipsis` sweep.
+
 ## Phase 10: offline development, M17Link Gateway (done on the host, no hardware)
 
 [docs/phase10/STATUS.md](docs/phase10/STATUS.md). A headless gateway for a Raspberry Pi 5 (radio <-> Telegram <->

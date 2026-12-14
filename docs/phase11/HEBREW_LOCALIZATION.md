@@ -15,7 +15,7 @@ Measured with the keys each source compiles into the image: make's `*.tr` scan f
 | m17link-experimental (Home E) | — | 1325 of 1325 (100%) |
 | he.po as a whole (every build's keys) | 308 of 1534 (20%) | 1361 of 1567 (87%) |
 
-The brief asked for at least 90% of applicable strings and 100% of reachable screens. Every string the integration and experimental builds compile has a Hebrew entry. Every screen the menu audit reaches (77 screens, 45 distinct, `m17lMenuAudit`) draws only Hebrew text plus the Latin terms of the glossary.
+The brief asked for at least 90% of applicable strings and 100% of reachable screens. Every string the integration and experimental builds compile has a Hebrew entry. Every screen the menu audit reaches (`m17lMenuAudit 6`, home D: 79 screens, 46 distinct) takes its fixed text from keys that all have Hebrew; callsigns, numbers and message text stay as they are, and the glossary's Latin terms stay Latin.
 
 The 206 keys of he.po that remain untranslated are keys that neither Hebrew profile compiles, mostly from features those profiles leave out: zone share (37), DMR trunking (28), SFR (22), satellite (16), APRS (10), hotspot (10), USB network (7). They would show in English if a later profile turned those features on. KNOWN_ISSUES lists them.
 

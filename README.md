@@ -3,13 +3,15 @@
 An open M17 digital voice, data and SDR research platform for the Baofeng DM-32UV, with an independent M17 decoder
 in C, a desktop Studio, a CPS, an OnAir plugin and a Python SDK.
 
-> **Status (2026-12-14, Phase 10): offline development. Host-verified, simulation-verified and build-verified.
-> Nothing has run on a physical radio, a Raspberry Pi or a real Telegram bot yet.** Phase 10 adds the **M17Link
-> Gateway**, a headless service for a Raspberry Pi 5 that relays between the radio, Telegram and a local web
-> dashboard ([docs/phase10/STATUS.md](docs/phase10/STATUS.md)). The Phase 9 Alpha 0.3 integration candidate is
-> unchanged ([docs/integration/PHASE9_STATUS.md](docs/integration/PHASE9_STATUS.md)). No firmware was flashed and no
-> RF was transmitted. Every number in this repository comes from host tests, simulation or builds, unless a line says
-> otherwise. See [STATUS.md](STATUS.md).
+> **Status (2026-12-14, Phase 11): offline development. Host-verified, simulation-verified and build-verified.
+> Nothing has run on a physical radio, a Raspberry Pi or a real Telegram bot yet.** Phase 11 works on the radio's own
+> experience: a minimal boot splash, Hebrew for every string the integration build uses, RTL-safe input and drafts,
+> conversations with receipt-aware delivery status, a new Home design (E), link-quality ages, and host-only prototypes
+> of voice messages and settings persistence ([docs/phase11/](docs/phase11/), [visual
+> review](docs/development/ui-previews/phase11/RADIO_UI_REVIEW.html)). Phase 10 added the **M17Link Gateway**
+> ([docs/phase10/STATUS.md](docs/phase10/STATUS.md)). No firmware was flashed and no RF was transmitted. Every number
+> in this repository comes from host tests, simulation or builds, unless a line says otherwise. See
+> [STATUS.md](STATUS.md).
 
 ## תקציר מנהלים (עברית)
 
@@ -87,6 +89,15 @@ firmware builds: [docs/development/BUILD_GUIDE.md](docs/development/BUILD_GUIDE.
 ## Documents
 
 - [STATUS.md](STATUS.md): per-phase and per-component status labels
+- Phase 11, radio experience and Hebrew: [baseline audit](docs/phase11/BASELINE_AUDIT.md),
+  [splash](docs/phase11/BOOT_SPLASH.md), [Hebrew](docs/phase11/HEBREW_LOCALIZATION.md),
+  [glossary](docs/phase11/HEBREW_GLOSSARY.md), [Home E](docs/phase11/HOME_SCREEN_DESIGN_E.md),
+  [messaging](docs/phase11/MESSAGING_EXPERIENCE.md), [link quality](docs/phase11/LINK_QUALITY_UI.md),
+  [DATA ONLY](docs/phase11/DATA_ONLY_RADIO_UI.md), [standalone data](docs/phase11/STANDALONE_DATA_ONLY_FEASIBILITY.md),
+  [voice messages](docs/phase11/STANDALONE_VOICE_MESSAGES.md), [settings](docs/phase11/SETTINGS_PERSISTENCE.md),
+  [gateway decisions](docs/phase11/GATEWAY_DECISIONS.md), [memory](docs/phase11/MEMORY_REPORT.md),
+  [regression](docs/phase11/REGRESSION_REPORT.md), [known issues](docs/phase11/KNOWN_ISSUES.md),
+  [handoff](docs/phase11/CHATGPT_HANDOFF.md), [Hebrew report](docs/release/PHASE11_REPORT_HE.md)
 - Phase 10, the M17Link Gateway: [status](docs/phase10/STATUS.md), [architecture](docs/phase10/ARCHITECTURE.md),
   [operation](docs/phase10/GATEWAY.md), [API](docs/phase10/API.md), [dashboard](docs/phase10/WEB_DASHBOARD.md),
   [Telegram](docs/phase10/TELEGRAM.md), [voice messages](docs/phase10/VOICE_MESSAGES.md),
