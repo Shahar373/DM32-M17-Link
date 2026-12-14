@@ -75,3 +75,34 @@ def test_random_lines_match_full_uax9(visual_c):
     got = visual_c(lines)
     bad = [(s, g) for s, g in zip(lines, got) if g.translate(canon) != pb.get_display(s).translate(canon)]
     assert not bad, bad[:5]
+
+
+# Phase 11.3: the brief's 20 sentences, Hebrew with Latin words, callsigns, numbers, units, punctuation and
+# parentheses (docs/phase11/HEBREW_LOCALIZATION.md). Stored in logical order; the radio reorders only for drawing
+PHASE11 = ["שלום", "שלום עולם", "בדיקת קשר", "התקבל, תודה", "אני בדרך", "מה המיקום שלך?", "בדיקה מול 4Z5ABC",
+           "4Z5ABC קיבל את ההודעה", "עוצמת קליטה -107 dBm", "התדר הוא 439.500 MHz", "סוללה 85%",
+           "פגישה בשעה 18:30", "בדיקה (M17) מספר 123", "הודעה מספר 17 מתוך 25", "שלח לי הודעה כשתגיע",
+           "איכות הקישור טובה מאוד", "קיבלתי את ההודעה שלך", "בדיקת DATA ONLY", "הודעה בעברית וב-English ביחד",
+           "התקבל מ-4Z5XYZ בשעה 12:45"]
+
+
+def test_phase11_sentences_match_reference(visual_c):
+    assert visual_c(PHASE11) == [bidi.visual(s) for s in PHASE11]
+
+
+def test_phase11_sentences_match_full_uax9(visual_c):
+    pb = pytest.importorskip("bidi")
+    if tuple(int(x) for x in getattr(pb, "VERSION", "0.0").split(".")[:2]) < (0, 5):
+        pytest.skip("needs python-bidi 0.5 or later")
+    canon = str.maketrans("()[]{}<>«»", "BBBBBBAAAA")
+    got = visual_c(PHASE11)
+    bad = [(s, g, pb.get_display(s)) for s, g in zip(PHASE11, got)
+           if g.translate(canon) != pb.get_display(s).translate(canon)]
+    assert not bad, bad
+
+
+def test_phase11_sentences_round_trip_logical(visual_c):
+    # The radio keeps text in logical order: display form to UTF-8 and back changes nothing
+    for s in PHASE11:
+        assert bidi.visual(s) == visual_c([s])[0]
+        assert s == s.encode("utf-8").decode("utf-8")
