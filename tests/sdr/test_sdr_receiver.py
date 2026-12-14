@@ -531,3 +531,36 @@ def test_checker_reports_core_and_sdrconnect(tmp_path, capsys):
     assert sdrc and sdrc[0]["level"] == "OK", sdrc
     assert all("token" not in i["detail"].lower() or "file" in i["detail"].lower() for i in items)
     assert rc in (0, 1)
+
+
+def test_bounded_recording_replays_with_its_label(tmp_path):
+    from m17link_sdr.recorder import IqRecorder
+    items = [{"kind": "sms", "text": t} for t in synth.FIELD_MESSAGES[:3]]
+    z = synth.scene(items, RATE, OFF)
+    r = IqRecorder(tmp_path / "cap", RATE, 433_425_000.0, label="SYNTHETIC", max_seconds=len(z) / RATE + 1)
+    for i in range(0, len(z), 30_000):
+        assert r.write(z[i:i + 30_000])
+    meta = r.close()
+    src = sources.FileSource(meta)
+    src.open()
+    assert (src.label, src.rate, src.centre_hz) == ("SYNTHETIC", RATE, 433_425_000.0)
+    out, d = [], decoder.Decoder(src.rate, OFF, label=src.label)
+    d.on_message = out.append
+    try:
+        while True:
+            d.feed(src.read().z)
+    except EOFError:
+        pass
+    d.flush()
+    src.close()
+    assert [m.text for m in out] == synth.FIELD_MESSAGES[:3] and all(m.label == "SYNTHETIC" for m in out)
+    live = IqRecorder(tmp_path / "live", RATE, None, label="LIVE", max_seconds=0.1)
+    assert not live.write(z[:100_000]) and live.samples == 25_000                  # stops at its limit
+    s2 = sources.FileSource(live.meta_path)
+    s2.open()
+    assert s2.label == "REPLAY"                                                    # never LIVE again
+    s2.close()
+    with pytest.raises(FileExistsError):
+        IqRecorder(tmp_path / "live", RATE, None, label="LIVE")                  # never overwrites
+    with pytest.raises(ValueError):
+        IqRecorder(tmp_path / "x", RATE, None, label="LIVE", max_seconds=601)

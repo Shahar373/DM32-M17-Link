@@ -193,6 +193,8 @@ jobs:
           $items = Get-Content sdr_check.json -Raw | ConvertFrom-Json
           $core = $items | Where-Object { $_.check -like "M17 decoder self-test*" }
           if ($core.level -ne "OK") { throw "CHECK_SDR.bat: decoder self-test not OK" }
+          # CHECK_SDR.bat exits 1 here by design: this runner has no configuration and no SDRconnect
+          $global:LASTEXITCODE = 0
       - uses: actions/checkout@v4
         with:
           path: src

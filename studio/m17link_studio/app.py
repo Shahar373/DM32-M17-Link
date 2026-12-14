@@ -194,6 +194,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.tabs.addTab(sig, "Signal")
         self.research = P.ResearchView(self.t)
         self.tabs.addTab(self.research, "SDR research")
+        from . import sdr_monitor_view as SMV
+        self.sdr_monitor = SMV.SdrMonitorView(self.t)
+        self.tabs.addTab(self.sdr_monitor, "SDR monitor (RX)")
         self.comm = P.CommView()
         self.tabs.addTab(self.comm, "Communication")
         self.net = P.NetView()
@@ -282,7 +285,8 @@ class MainWindow(QtWidgets.QMainWindow):
     def toggle_theme(self):
         self.t = LIGHT if self.t is DARK else DARK
         apply_theme(QtWidgets.QApplication.instance(), self.t)
-        for v in (self.spec, self.eye, self.hist, self.wf):
+        for v in (self.spec, self.eye, self.hist, self.wf, self.sdr_monitor, self.sdr_monitor.plot,
+                  self.sdr_monitor.wf):
             v.t = self.t
             v.update()
 
@@ -381,6 +385,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def closeEvent(self, e):
         self.engine.stop()
+        self.sdr_monitor.shutdown()
         self.comm.close_link()
         self.data_only.shutdown()
         self.files.shutdown()

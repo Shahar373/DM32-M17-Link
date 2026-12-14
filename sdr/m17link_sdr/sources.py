@@ -17,6 +17,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import pathlib
+import threading
 import time
 import zlib
 
@@ -102,6 +103,10 @@ def _soapy_err(S, code: int) -> str:
         return f"code {code}"
 
 
+# SDRconnect properties the operator may change from the monitor: RF gain (LNA state), antenna, centre
+CONTROL_PROPS = ("lna_state", "active_antenna", "device_center_frequency")   # API 1.0.3 has no IF-AGC property
+
+
 class SdrConnectSource(IqSource):
     kind = "sdrconnect"
 
@@ -120,6 +125,32 @@ class SdrConnectSource(IqSource):
         self._we_started = False
         self._last_iq: float | None = None
         self._pending_retune = False
+        self._requests: list[tuple[str, str]] = []
+        self._req_lock = threading.Lock()
+
+    # ---- operator controls while streaming (sent from the reading thread; answers arrive as property_changed) ----
+    def request(self, prop: str, value: str) -> None:
+        """Queue an operator-requested SDR setting. Only receive-path properties are accepted."""
+        if prop not in CONTROL_PROPS:
+            raise ValueError(f"{prop} is not a receive-path setting this tool changes")
+        if prop == "lna_state":
+            lo = int(float(self.props.get("lna_state_min", 0)))
+            hi = int(float(self.props.get("lna_state_max", 0)))
+            if not lo <= int(value) <= hi:
+                raise ValueError(f"LNA state {value} is outside {lo}..{hi} for this device")
+        if prop == "active_antenna":
+            valid = [a.strip() for a in self.props.get("valid_antennas", "").split(",") if a.strip()]
+            if valid and value not in valid:
+                raise ValueError(f"antenna {value!r} is not one of {valid}")
+        with self._req_lock:
+            self._requests.append((prop, str(value)))
+
+    def _flush_requests(self) -> None:
+        with self._req_lock:
+            reqs, self._requests = self._requests, []
+        for prop, value in reqs:
+            self._send("set_property", prop, value)
+            self._send("get_property", prop)
 
     # JSON envelope exactly as the API document's examples
     def _send(self, event_type: str, prop: str = "", value: str = "") -> None:
@@ -240,6 +271,8 @@ class SdrConnectSource(IqSource):
 
     def read(self, timeout: float = 1.0) -> Block | None:
         end = time.time() + timeout
+        if self._requests:
+            self._flush_requests()
         while time.time() < end:
             try:
                 kind, data = self.ws.recv()

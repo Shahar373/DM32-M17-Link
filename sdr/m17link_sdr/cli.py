@@ -349,12 +349,27 @@ def cmd_run(a) -> int:
     elif a.no_telegram:
         cfg.telegram.enabled = False
     src = make_source(cfg)
-    run = ReceiverRun(cfg, src, api)
+    rec = {}
+
+    def record(z):
+        r = rec.get("r")
+        if r is not None and not r.write(z):
+            print(f"IQ recording finished: {r.close()} ({r.seconds:.1f} s)", flush=True)
+            rec["r"] = None
+
+    run = ReceiverRun(cfg, src, api, on_block=record if a.record else None)
     try:
         run.open()
     except sources.SourceError as e:
         print(f"{e.status}: {e}")
         return 3
+    if a.record:
+        from .recorder import IqRecorder
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        rdir = pathlib.Path(a.record_dir) if a.record_dir else cfg.log_dir().parent / "recordings"
+        rec["r"] = IqRecorder(rdir / f"{stamp}-{src.label.lower()}", src.rate, src.centre_hz, label=src.label,
+                              max_seconds=a.record, channel_hz=run.channel_hz)
+        run.log.event("IQ_RECORDING", path=str(rec["r"].meta_path), max_seconds=a.record)
     clear = "\x1b[H\x1b[2J" if not a.plain else ""
 
     def tick(st):
@@ -364,6 +379,8 @@ def cmd_run(a) -> int:
         summary = run.run(a.seconds or None, on_tick=tick, tick_s=1.0)
     except KeyboardInterrupt:
         summary = run.close()
+    if rec.get("r") is not None:
+        print(f"IQ recording: {rec['r'].close()} ({rec['r'].seconds:.1f} s)")
     st = summary["status"]
     print(f"\nStopped. Messages decoded {st['stages'].get('message_decoded', 0)}, forwarded "
           f"{st['telegram'].get('api_accepted', 0)}. Log: {summary.get('log_dir')}")
@@ -398,6 +415,9 @@ def main(argv=None) -> int:
     p.add_argument("--seconds", type=float, default=0)
     p.add_argument("--no-telegram", action="store_true")
     p.add_argument("--plain", action="store_true", help="one JSON status line per second instead of the screen")
+    p.add_argument("--record", type=float, metavar="SECONDS", default=0,
+                   help="also record the first SECONDS of IQ to SigMF ci16 (at most 600; off by default)")
+    p.add_argument("--record-dir", help="where to put the recording (default: <config dir>/recordings)")
     p.set_defaults(f=cmd_run)
     a = ap.parse_args(argv)
     return a.f(a)

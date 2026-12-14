@@ -42,9 +42,11 @@ def make_source(cfg, *, label: str | None = None, items: list | None = None, rea
 
 
 class ReceiverRun:
-    def __init__(self, cfg, source, api=None, *, log_root=None, on_message=None, quiet_decoder=False):
+    def __init__(self, cfg, source, api=None, *, log_root=None, on_message=None, quiet_decoder=False,
+                 on_block=None):
         self.cfg, self.src, self.api = cfg, source, api
         self.on_message = on_message
+        self.on_block = on_block          # called with each IQ block after decoding (spectrum displays)
         self.log_root = log_root or cfg.log_dir()
         self.state = "STARTING"
         self.error = ""
@@ -128,6 +130,8 @@ class ReceiverRun:
             self.log.event("DISCONTINUITY", reason="samples lost before this block")
         rf = self.decoder.stages.c["rf_detected"]
         self.decoder.feed(b.z, b.wall)
+        if self.on_block:
+            self.on_block(b.z)
         if self.decoder.stages.c["rf_detected"] != rf:
             self.log.event("RF_DETECTED", level_dbfs=self.decoder.level.last_dbfs,
                            above_floor_db=self.decoder.level.last_above)
