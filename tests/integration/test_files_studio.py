@@ -59,7 +59,10 @@ def test_files_tab_sends_receives_and_shows_progress(app, tmp_path):
         assert cell(v, 0, 6) == "100%" and cell(v, 0, 2) == "photo.jpg" and cell(v, 0, 13) != "-"
         v.simbox.findChildren(QtWidgets.QPushButton)[1].click()        # the peer sends us a file
         assert pump(app, lambda: cell(v, 0, 1) == "in", 30)
-        assert (tmp_path / "rx" / "peer-notes.txt").exists() and "CRC-32 good" in v.info.text()
+        # the session lists the file before it emits "received", which reaches the label through a queued signal:
+        # the row can show one event earlier than the label (CI run 49302148605)
+        assert (tmp_path / "rx" / "peer-notes.txt").exists()
+        assert pump(app, lambda: "CRC-32 good" in v.info.text(), 30), v.info.text()
         assert "fragments sent" in v.totals.text()
         if os.environ.get("M17LINK_SCREENSHOTS"):
             v.grab().save(str(ROOT / "docs/ui-ux/studio/files_tab.png"))

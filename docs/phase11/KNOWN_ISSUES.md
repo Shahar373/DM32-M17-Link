@@ -52,6 +52,7 @@ Nothing in Phase 11 ran on a radio. Every item below is from the host tests, uiS
 | # | Issue | Plan |
 |---|---|---|
 | 21 | The pull_request run of `3620d9b` (49294222148) hung in the linux job's "Integration tests" step: still running after 30 minutes, where that step takes about 6 (the push run of the same commit took 6 min 13 s). The cause is unknown: GitHub gives a job's log only once it ends, and this session may not cancel runs (HTTP 403). The runs of `ff809d7` and `f99836b` passed, push and pull_request. Not retried to get a pass. The step now has `timeout-minutes: 20`, so a hang ends as a red job with its log. | Read the log once the run ends; if it recurs, add per-test timeouts to find the test |
+| 22 | **Fixed (test race).** The push run of `fddeb56` (49302148605; a ROADMAP-only commit) failed `tests/integration/test_files_studio.py::test_files_tab_sends_receives_and_shows_progress`: the received file was saved and listed, but the label still read "File #1 queued.". The SDK lists the file before it emits `received`, which reaches the label through a queued Qt signal, so the row can show one event before the label. The test asserted the label at once; it now waits for it (30 s, as for the row). Pre-existing since Phase 9; the pull_request run of the same commit passed. | Done |
 
 ## Environment
 
