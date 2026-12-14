@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Voice messages on the host: Codec2, the VMSG container, WAV and synthetic test audio (docs/phase10/VOICE_MESSAGES.md).
 
-Shared by the M17Link Gateway and Studio. 
+Shared by the M17Link Gateway and Studio.
 
 A voice message is recorded or imported on the gateway, encoded with Codec2 (3200 or 1600 bit/s, the reference
 libcodec2, LGPL, loaded at run time), wrapped in a small VMSG container and sent as an APL file transfer. The far end

@@ -112,6 +112,12 @@ class TransferService:
             self._close()
         while self._inq:
             self._incoming(self._inq.popleft())
+        if self.auto and self.ep is not None and self.ep._partials and not r.armed and not r.tx_inhibit:
+            # an incoming transfer: its acknowledgements need the radio armed (the simulated operator confirms)
+            try:
+                r.request_arm()
+            except Exception:  # noqa: BLE001
+                pass
         self._dispatch()
         self._track()
 
@@ -282,8 +288,13 @@ class TransferService:
         return self.ep.pending_acks() if self.ep is not None else []
 
     def send_acks(self, actor: str) -> int:
-        if self.ep is None:
+        """Send the acknowledgements a person authorized. They are transmissions: the radio must be armed; if it is
+        not, the radio is asked to show its Host TX question and nothing is sent (ask again after confirming)."""
+        if self.ep is None or not self.ep.pending_acks():
             return 0
+        if not self.core.radio.armed:
+            self.core.radio.request_arm()
+            raise ValueError("the radio is not armed: confirm Host TX on the radio, then send again")
         n = self.ep.send_pending_acks()
         self.core.db.audit(actor, "transfer.acks", "", {"sent": n})
         return n

@@ -127,4 +127,7 @@ def add_voice_routes(app, gw, viewer, operator, ApiError) -> None:
     @app.post("/api/v1/transfers/acks/send", tags=["transfers"])
     def send_acks(u: dict = Depends(operator)):
         """Authorize the acknowledgements this gateway owes (they are transmissions)."""
-        return {"sent": tr.send_acks(f"api:{u['name']}")}
+        try:
+            return {"sent": tr.send_acks(f"api:{u['name']}")}
+        except ValueError as e:
+            raise ApiError(409, "not_armed", str(e)) from None

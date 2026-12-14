@@ -3,6 +3,7 @@
 
   run           start the gateway (config: --config or /etc/m17link-gateway/gateway.toml)
   demo          the offline demo: simulated radios, mock Telegram, dashboard (nothing leaves this computer)
+  demo-check    every offline scenario, headless, with a pass/fail report
   check-config  validate a configuration file
   example-config  print a commented configuration
   init-db       create or migrate the database
@@ -52,11 +53,30 @@ def sd_notify(msg: str) -> None:
 
 
 def serve(gw, host: str, port: int, banner: str = "") -> int:
+    import contextlib
+    import signal
+
     import uvicorn
 
     from .web.server import create_app
+
+    class _Server(uvicorn.Server):
+        """SIGTERM/SIGINT end the serve loop and return here, so the gateway closes its database and radio
+        (uvicorn's own handler re-raises the signal after shutdown, which would skip that)."""
+
+        @contextlib.contextmanager
+        def capture_signals(self):
+            def stop(signum, frame):
+                self.should_exit = True
+            old = {sig: signal.signal(sig, stop) for sig in (signal.SIGTERM, signal.SIGINT)}
+            try:
+                yield
+            finally:
+                for sig, h in old.items():
+                    signal.signal(sig, h)
+
     app = create_app(gw)
-    server = uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_level="warning", access_log=False,
+    server = _Server(uvicorn.Config(app, host=host, port=port, log_level="warning", access_log=False,
                                            ws_ping_interval=None, lifespan="off"))
     stop_wd = threading.Event()
 
@@ -89,14 +109,9 @@ def cmd_run(a) -> int:
 
 def cmd_demo(a) -> int:
     from .app import Gateway
+    from .demo import demo_config
     data = a.data_dir or os.path.abspath("gateway-demo-data")
-    cfg = C.from_dict({"gateway": {"data_dir": data, "callsign": "4X1GW", "name": "M17Link demo gateway"},
-                       "radio": {"transport": "simulation"},
-                       "authorization": {"mode": "simulated-auto" if a.auto else "manual"},
-                       "telegram": {"enabled": True, "mode": "mock", "allowed_users": [1001, 1002],
-                                    "admins": [1001], "readonly": [1003], "notify_users": [1001]},
-                       "simulation": {"stations": ["4X1AAA", "4X1BBB", "4X1CCC"], "seed": 7},
-                       "api": {"port": a.port}})
+    cfg = demo_config(data, auto=a.auto, port=a.port)
     gw = Gateway(cfg)
     tok = A.create_token(gw.db, "demo-admin", "admin")
     url = f"http://127.0.0.1:{a.port}/#token={tok}"
@@ -178,6 +193,10 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--auto", action="store_true", help="simulated operators authorize every transmission")
     d.add_argument("--scenario", action="store_true", help="play the demo traffic")
     d.set_defaults(fn=cmd_demo)
+    dc = sub.add_parser("demo-check", help="run every offline scenario headless and report")
+    dc.add_argument("--json", action="store_true")
+    dc.add_argument("--keep", action="store_true", help="keep the scenario data directories")
+    dc.set_defaults(fn=lambda a: __import__("m17link_gateway.demo", fromlist=["check"]).check(a.json, a.keep))
     sub.add_parser("check-config").set_defaults(fn=cmd_check)
     sub.add_parser("example-config").set_defaults(fn=lambda a: print(C.EXAMPLE) or 0)
     sub.add_parser("init-db").set_defaults(fn=cmd_init_db)
