@@ -58,4 +58,8 @@ These were found by the tests, the demo and the screenshots, and fixed:
 * restore no longer stops the receiver;
 * demo `--seconds` timer delaying Ctrl+C;
 * a revoked token's open WebSocket now closes within about 5 s (it used to stay open until expiry);
-* the Telegram page labelled its configuration check "Station health".
+* the Telegram page labelled its configuration check "Station health";
+* receiver worker memory: RSS rose to a ~297 MB plateau because glibc kept memory freed by the receive path; it is
+  now trimmed every 60 s (PERFORMANCE.md, runs 1 and 2);
+* the receiver's systemd watchdog was fed whenever the state was "receiving", so a hung receive loop was never
+  restarted; it now needs a loop that keeps progressing.
