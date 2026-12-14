@@ -6,8 +6,8 @@ This module has no Qt dependency. Studio (Session 1) would:
 1. Start the map in a background thread with :class:`EmbeddedStationMap` (loopback only, its own data folder).
 2. Show ``embedded.url`` in a ``QWebEngineView`` tab (``?embed=1`` hides the top bar's application name).
 3. Push location events with :meth:`EmbeddedStationMap.push` from its messenger ``station`` signal (which today
-   carries only ``Contact.lat/lon``): use :func:`contact_event` to build the event, with ``None`` for everything the
-   contact does not know.
+   carries ``Contact.lat/lon`` and, since Phase 16D, ``Contact.loc_heard``): use :func:`from_contact`, which returns
+   ``None`` unless a location report was received, and dates the event by that report, never by the latest signal.
 
 Nothing here changes Studio's code: this is the contract Session 1 can adopt later.
 """
@@ -32,6 +32,17 @@ def contact_event(callsign: str, lat: float | None, lon: float | None, *, receiv
             "received_time_utc": iso(received_time if received_time is not None else now()),
             "receiver_id": receiver_id, "channel": channel, "protocol": "m17-vd-location-v1", "simulation": False,
             "consent_state": "shared" if has else "unknown"}
+
+
+def from_contact(contact, *, channel: str | None = None, receiver_id: str | None = "studio-tnc") -> dict | None:
+    """Phase 16D: the event for an SDK ``m17link.messenger.Contact``. Its ``loc_heard`` is the time the VD location
+    report arrived; without one (a battery or status report only) there is no position event, and a later battery
+    report never makes an old position look fresh."""
+    t = getattr(contact, "loc_heard", None)
+    if t is None or contact.lat is None or contact.lon is None:
+        return None
+    return contact_event(contact.callsign, contact.lat, contact.lon, received_time=t, channel=channel,
+                         receiver_id=receiver_id)
 
 
 class EmbeddedStationMap:

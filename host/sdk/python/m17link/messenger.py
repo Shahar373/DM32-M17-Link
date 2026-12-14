@@ -144,6 +144,7 @@ class Contact:
     lat: float | None = None
     lon: float | None = None
     status: int = 0
+    loc_heard: float | None = None  # when the last VD location report arrived (Phase 16D: freshness is per report)
 
 
 @dataclass
@@ -578,6 +579,7 @@ class Messenger:
             c.battery_mv, c.battery_pct, _ = msg.as_battery()
         elif msg.type == V.LOCATION:
             c.lat, c.lon, _ = msg.as_location()
+            c.loc_heard = self.clock()
         elif msg.type == V.STATUS:
             c.status = msg.body[0]
         self.stats.rx_reports += 1

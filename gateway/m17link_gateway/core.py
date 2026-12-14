@@ -74,6 +74,12 @@ TRANSITIONS = {
 VALIDATION_CODES = {"too_long", "bad_callsign", "empty", "invalid_text"}
 
 
+
+def _iso_utc(t: float) -> str:
+    """A wall-clock time (time.time()) in the database's UTC format."""
+    import datetime as _dt
+    return _dt.datetime.fromtimestamp(t, _dt.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
 class GatewayError(Exception):
     status = 400
     code = "bad_request"
@@ -687,8 +693,10 @@ class GatewayCore:
                     self.db.system_event("warning", "route", f"radio message not routed to {name}: {e}")
 
     def _on_station(self, c) -> None:
+        loc_heard = getattr(c, "loc_heard", None)
         self._contact_heard(c.callsign, battery_mv=c.battery_mv or None,
-                            battery_pct=None if c.battery_pct == 255 else c.battery_pct, lat=c.lat, lon=c.lon)
+                            battery_pct=None if c.battery_pct == 255 else c.battery_pct, lat=c.lat, lon=c.lon,
+                            loc_at=_iso_utc(loc_heard) if loc_heard else None)
         self.bus.publish("device.heard", {"callsign": c.callsign, "at": D.utcnow(), "simulated": self.simulated})
 
     def _on_radio_connection(self, state: str, detail: str) -> None:
@@ -837,7 +845,20 @@ class GatewayCore:
         rows = self.db.query("SELECT * FROM contacts ORDER BY last_heard DESC NULLS LAST, callsign")
         for r in rows:
             r["simulated"] = bool(r["simulated"])
+            r["location_v1"] = self._location_v1(r)
         return rows
+
+    def _location_v1(self, r: dict) -> dict | None:
+        """Phase 16D: the contact's last position as an m17link.location.v1 event (docs/protocol/M17LINK_VD.md §1.1).
+        A VD location v1 report carries no fix time and no position source: fix_time_utc is null and the time is the
+        time of reception, so a consumer never shows it as a fresh GPS fix."""
+        if r.get("lat") is None or r.get("lon") is None or not r.get("loc_at"):
+            return None
+        return {"schema_version": "m17link.location.v1", "source": "gateway", "callsign": r["callsign"],
+                "latitude": r["lat"], "longitude": r["lon"], "altitude_m": None, "fix_valid": True,
+                "fix_time_utc": None, "received_time_utc": r["loc_at"], "receiver_id": None, "channel": None,
+                "frequency_hz": None, "protocol": "m17-vd-location-v1", "link_quality": None,
+                "simulation": bool(r["simulated"]), "consent_state": "shared"}
 
     def radio_view(self) -> dict:
         snap = self.radio.snapshot()

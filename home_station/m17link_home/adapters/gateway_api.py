@@ -127,6 +127,15 @@ class GatewayApiAdapter(Adapter):
                 if c.get("battery_mv") or c.get("battery_pct") is not None:
                     records.append({"type": "station", "callsign": c["callsign"], "battery_mv": c.get("battery_mv"),
                                     "battery_pct": c.get("battery_pct"), "at": c.get("last_heard")})
+                ev = c.get("location_v1")         # Phase 16D (gateway schema 4): one record per received report
+                if ev and ev.get("received_time_utc"):
+                    records.append({"type": "location", "source": "gateway",
+                                    "ext_id": f"{c['callsign']}@{ev['received_time_utc']}", "callsign": c["callsign"],
+                                    "latitude": ev.get("latitude"), "longitude": ev.get("longitude"),
+                                    "fix_valid": bool(ev.get("fix_valid")), "position_source": None,
+                                    "fix_time": ev.get("fix_time_utc"), "received_at": ev["received_time_utc"],
+                                    "protocol": ev.get("protocol", ""),
+                                    "label": "SIMULATED" if ev.get("simulation") else "LIVE", "event": ev})
             if self.gap:
                 records.append({"type": "event", "level": "warning", "component": "gateway", "kind": "backlog",
                                 "text": f"more than {MAX_PAGES * PAGE} new gateway messages since the last read: "

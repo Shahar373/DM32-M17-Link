@@ -199,7 +199,7 @@ def test_schema_v2_database_migrates_and_keeps_tokens(tmp_path):
     raw.commit()
     raw.close()
     db = D.Database(path)                    # opening migrates to v3
-    assert db.version() == D.SCHEMA_VERSION == 3
+    assert db.version() == D.SCHEMA_VERSION == 4
     assert A.TokenCache(db).check(tok, 0.0)["role"] == "viewer"    # NULL expiry: still valid (documented)
     db.close()
 
@@ -299,3 +299,27 @@ def test_db_has_expires_column(tmp_path):
     cols = [r[1] for r in db.conn.execute("PRAGMA table_info(api_tokens)")]
     assert "expires_at" in cols
     db.close()
+
+
+# ---- Phase 16D: a contact's position carries the time it was received ----------------------------------------------
+def test_contact_location_v1_uses_the_report_time(tmp_path):
+    import time
+    from m17link import vdata as V
+    from m17link.messenger import Contact, Messenger
+    m = Messenger("4X1GW", history=None, clock=lambda: 1_800_000_000.0)
+    m._heard("4X1AAA", V.Message.location(-0.5, 34.75, id=3))          # the -1..0 band keeps its sign
+    c = m._contact("4X1AAA")
+    assert c.loc_heard == 1_800_000_000.0 and c.lat < 0
+    h = Harness(tmp_path)
+    try:
+        h.core._on_station(Contact("4X1BBB", battery_pct=255))           # heard, no position: no location
+        assert h.core.contacts()[0]["location_v1"] is None
+        t = time.time() - 3600
+        h.core._on_station(Contact("4X1BBB", lat=31.5, lon=34.8, loc_heard=t, battery_pct=255))
+        h.core._on_station(Contact("4X1BBB", lat=31.5, lon=34.8, loc_heard=t, battery_pct=80))   # a later battery report
+        ev = [c for c in h.core.contacts() if c["callsign"] == "4X1BBB"][0]["location_v1"]
+        assert ev["schema_version"] == "m17link.location.v1" and ev["fix_time_utc"] is None
+        assert ev["received_time_utc"].startswith(dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%Y-%m-%dT%H"))
+        assert ev["consent_state"] == "shared"
+    finally:
+        h.close()

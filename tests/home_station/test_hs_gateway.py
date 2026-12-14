@@ -148,3 +148,21 @@ def test_missing_token_file(tmp_path):
     hs.ingest_once()
     assert hs.receiver_status()["status"] == "REFUSED"
     hs.db.close()
+
+
+def test_gateway_contact_position_reaches_the_station_once(tmp_path, gw):
+    """Phase 16D: a position the gateway heard (gateway schema 4, location_v1) is stored once, with the time it was
+    received and no fix time: the dashboard never shows it as a fresh GPS fix."""
+    from m17link.messenger import Contact
+    t = time.time() - 7200
+    with gw.gw.core.lock:
+        gw.gw.core._on_station(Contact("4X1LOC", lat=31.77, lon=35.21, loc_heard=t, battery_pct=255))
+    hs, _ = station_for(tmp_path, gw, "viewer")
+    for _ in range(3):
+        hs.ingest_once()
+    rows = hs.db.query("SELECT * FROM locations WHERE callsign = '4X1LOC'")
+    assert len(rows) == 1 and rows[0]["source"] == "gateway" and rows[0]["fix_time"] is None
+    st = [s for s in hs.stations()["items"] if s["callsign"] == "4X1LOC"] if isinstance(hs.stations(), dict) else \
+        [s for s in hs.stations() if s["callsign"] == "4X1LOC"]
+    assert st and st[0]["location"]["fresh"] is False
+    hs.db.close()

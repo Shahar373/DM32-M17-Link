@@ -97,3 +97,17 @@ def test_position_without_fix_time_is_never_current(cfg, clock):
     assert eng.ingest_many([ev])[0].outcome == "position"
     v = eng.view(eng.stations["M17:SIM-A01"])
     assert v["status"] == "recent" and v["fix_time_unknown"] and v["position"]["fix_time_t"] is None
+
+
+def test_studio_from_contact_dates_the_position_by_its_report():
+    """Phase 16D: a Studio contact gives a position event only after a location report, dated by that report."""
+    import sys
+    import os
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "host", "sdk", "python"))
+    from m17link.messenger import Contact
+    from m17link_station_map.adapters import studio
+    assert studio.from_contact(Contact("4X1AAA", battery_pct=80)) is None
+    assert studio.from_contact(Contact("4X1AAA", lat=31.0, lon=34.0)) is None        # position without a report time
+    ev = studio.from_contact(Contact("4X1AAA", lat=-0.25, lon=34.0, loc_heard=1_800_000_000.0))
+    assert ev["received_time_utc"].startswith("2027-01-15T08:00") and ev["fix_time_utc"] is None
+    assert ev["latitude"] == -0.25 and ev["source"] == "studio"

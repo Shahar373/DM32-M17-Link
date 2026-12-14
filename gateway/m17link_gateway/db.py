@@ -20,7 +20,7 @@ import threading
 import uuid
 from typing import Any, Iterable, Iterator
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 def utcnow() -> str:
@@ -151,6 +151,11 @@ CREATE TABLE quick_reply_profiles (
     # Phase 16 IR-2: tokens may expire. NULL = no expiry (tokens made before v3 keep working; INTEGRATION_REQUESTS.md)
     (3, """
 ALTER TABLE api_tokens ADD COLUMN expires_at TEXT;
+"""),
+    # Phase 16D: when the contact's position was received (not when the contact was last heard), so a position is
+    # never shown fresher than its report
+    (4, """
+ALTER TABLE contacts ADD COLUMN loc_at TEXT;
 """),
 ]
 
