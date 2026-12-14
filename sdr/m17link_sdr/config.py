@@ -80,6 +80,7 @@ class Telegram:
     token_file: str = ""
     chat_id: int = 0
     queue_max: int = 200
+    format: str = "detailed"            # detailed (every field, the default) | compact (two lines + the text)
 
 
 @dataclasses.dataclass
@@ -195,6 +196,8 @@ def validate(cfg: Config, *, for_live: bool = True) -> list[str]:
             errs.append("[telegram] enabled, but token_file is not set")
     if not 1 <= t.queue_max <= 10000:
         errs.append("[telegram] queue_max must be 1..10000")
+    if t.format not in ("detailed", "compact"):
+        errs.append("[telegram] format must be detailed or compact")
     return errs
 
 

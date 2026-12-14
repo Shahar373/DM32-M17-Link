@@ -218,7 +218,7 @@ class SdrMonitorView(QtWidgets.QWidget):
         lv.addWidget(self.plot, 2)
         lv.addWidget(self.wf, 2)
         self.msgs = QtWidgets.QTableWidget(0, 7)
-        self.msgs.setHorizontalHeaderLabels(["time", "label", "from", "to", "format", "dBFS", "text"])
+        self.msgs.setHorizontalHeaderLabels(["time", "label", "from", "to", "format", "dBFS (uncal.)", "text"])
         self.msgs.horizontalHeader().setStretchLastSection(True)
         self.msgs.verticalHeader().setVisible(False)
         self.msgs.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
@@ -227,7 +227,8 @@ class SdrMonitorView(QtWidgets.QWidget):
         self.details = QtWidgets.QPlainTextEdit()
         self.details.setReadOnly(True)
         self.details.setFont(QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.FixedFont))
-        self.details.setMinimumWidth(330)
+        self.details.setMinimumWidth(360)
+        self.details.setLineWrapMode(QtWidgets.QPlainTextEdit.WidgetWidth)
         split.addWidget(self.details)
         split.setStretchFactor(0, 3)
         v.addWidget(split, 1)
@@ -304,6 +305,10 @@ class SdrMonitorView(QtWidgets.QWidget):
             self._close_recording()
             run.close()
 
+        i = ["synthetic", "sdrconnect", "pluto", "file"].index(cfg.receiver.source) \
+            if cfg.receiver.source in ("synthetic", "sdrconnect", "pluto", "file") else -1
+        if i >= 0:
+            self.source.setCurrentIndex(i)
         self.run = run
         self.thread = threading.Thread(target=work, name="sdr-monitor", daemon=True)
         self.thread.start()
@@ -430,17 +435,34 @@ class SdrMonitorView(QtWidgets.QWidget):
             f"Level        {s['level_dbfs']} dBFS, {s['above_floor_db']} dB above band median",
             "",
             f"RF detected  {st.get('rf_detected', 0)}",
-            f"M17 sync     {st.get('m17_sync', 0)}",
-            f"LSF ok/fail  {st.get('lsf_valid', 0)}/{st.get('lsf_fail', 0)}",
-            f"Packets      {st.get('packet_received', 0)}",
-            f"CRC ok/fail  {st.get('crc_valid', 0)}/{st.get('crc_fail', 0)}",
-            f"1600 frames  {st.get('stream_frames', 0)}",
-            f"Decoded      {st.get('message_decoded', 0)}",
-            f"Rejected     {st.get('message_rejected', 0)}   unsupported {st.get('unsupported', 0)}",
-            f"Duplicates   {st.get('duplicates', 0)}   discontinuities {st.get('discontinuities', 0)}",
+            "",
+            "CANDIDATES (noise can make these)",
+            f"  M17 sync locks   {st.get('m17_sync', 0)}",
+            f"  Packet frames    {st.get('packet_received', 0)}",
+            f"  1600 frames      {st.get('stream_frames', 0)}",
+            "VALIDATED",
+            f"  LSF CRC ok       {st.get('lsf_valid', 0)}",
+            f"  Packet CRC ok    {st.get('crc_valid', 0)}",
+            f"  with own LSF     {st.get('packet_validated', 0)}",
+            f"  1600 trusted     {st.get('stream_trusted', 0)}",
+            f"  MESSAGES         {st.get('message_decoded', 0)}",
+            "NOT VALIDATED",
+            f"  LSF CRC fail     {st.get('lsf_fail', 0)}",
+            f"  Packet CRC fail  {st.get('crc_fail', 0)}",
+            f"  no session LSF   {st.get('packet_no_session_lsf', 0)}",
+            f"  Rejected msgs    {st.get('message_rejected', 0)}   unsupported {st.get('unsupported', 0)}",
+            f"  Duplicates       {st.get('duplicates', 0)}   discontinuities {st.get('discontinuities', 0)}",
+            "",
+            "A failed CRC is a candidate that did not check",
+            "out, often noise: not a lost message.",
             "",
             "Telegram     TELEGRAM_DISABLED (Studio never forwards)",
         ]
+        sm = s.get("summary")
+        if ended and sm:
+            c, ok = sm["candidates"], sm["validated"]
+            lines += ["", f"SESSION SUMMARY: {ok['messages']} message(s) validated from {c['sync_locks']} sync "
+                          f"lock(s), {c['packets']} packet frame(s) and {c['stream_frames']} 1600 frame(s)."]
         if s["reject_reasons"]:
             lines += ["", "Rejected because:"] + [f"  {k}: {v}" for k, v in s["reject_reasons"].items()]
         rec = getattr(self, "_rec", None)

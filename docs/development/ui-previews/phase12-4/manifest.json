@@ -1,0 +1,290 @@
+{
+ "label": "SIMULATION (no hardware, no RF, no Telegram)",
+ "files": [
+  {
+   "file": "radio/before_en_detail_broadcast.png",
+   "sha256": "4fea15d1e190f38185715665738cb9a6d3904c5b11b62ada4af3865301aa3fe6",
+   "source": "uiSim built from the 5be7a85 sources (before Phase 12.2), same send sequence, m17apps:refuse"
+  },
+  {
+   "file": "radio/before_en_detail_failed.png",
+   "sha256": "144e85b27a3baab5b7e29dfd347dc808b98c8a3272cd157743995acd900bd374",
+   "source": "uiSim built from the 5be7a85 sources (before Phase 12.2), same send sequence, m17apps:refuse"
+  },
+  {
+   "file": "radio/before_en_refuse.png",
+   "sha256": "76fdce65808191078d7578235b9f049f864b9b2d9de12f629750a8ce22757120",
+   "source": "uiSim built from the 5be7a85 sources (before Phase 12.2), same send sequence, m17apps:refuse"
+  },
+  {
+   "file": "radio/before_en_sent_list_failed.png",
+   "sha256": "9b6336b73d0fa9d82a4a8eb9bc7732b25f7ef44c11b17c9d25ab62357c6e38e6",
+   "source": "uiSim built from the 5be7a85 sources (before Phase 12.2), same send sequence, m17apps:refuse"
+  },
+  {
+   "file": "radio/before_he_detail_broadcast.png",
+   "sha256": "97f1b0b9876f7ab9ec0a78b223621b95476ae8f5556767919d58fc850bc35720",
+   "source": "uiSim built from the 5be7a85 sources (before Phase 12.2), same send sequence, m17apps:refuse"
+  },
+  {
+   "file": "radio/before_he_detail_failed.png",
+   "sha256": "bcceff3450db1e968fc30b43764f0e7f726705099f7fc4ade0071b7bec1026bc",
+   "source": "uiSim built from the 5be7a85 sources (before Phase 12.2), same send sequence, m17apps:refuse"
+  },
+  {
+   "file": "radio/before_he_refuse.png",
+   "sha256": "e2170e97de8d17e64d20d6a0bc6d6caed689d1dff7821ba4e06e3dec552d727d",
+   "source": "uiSim built from the 5be7a85 sources (before Phase 12.2), same send sequence, m17apps:refuse"
+  },
+  {
+   "file": "radio/before_he_sent_list_failed.png",
+   "sha256": "30fb1aca07e2a21d47fe78d4ce0026b1533e84cd933505f83a96376ccd3b537c",
+   "source": "uiSim built from the 5be7a85 sources (before Phase 12.2), same send sequence, m17apps:refuse"
+  },
+  {
+   "file": "radio/en_detail_broadcast.png",
+   "sha256": "6f441887414f0210f33bb19baa8659218f433d1e2705de4e8419059bee04517c",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_detail_busy.png",
+   "sha256": "883e9b065a33c36ff2831b84048905a87c6225c802f73f5750d7078c5f30b9c5",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_fail_busy.png",
+   "sha256": "8df7982070aff0de350095221349e1696eeab5021922c4f1f04fa6fae37544ee",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_fail_config.png",
+   "sha256": "7c55ebc7cd001593998769917f9029fe9e986f00561fee1989bb47fecd57c3c7",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_fail_destination.png",
+   "sha256": "3374dcfbd778cce5bb148a13735bf37f8c43fa0ad104ddd0566a48957f796177",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_fail_identity.png",
+   "sha256": "b620cf115b492140eb8478a0bb498b47696242d9d237157a4d1ce511b41ba468",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_fail_inhibit.png",
+   "sha256": "97061e82c62b86b2aacde0b0f451d74ebd6d1deff3fc951f47e95fd27ec8d177",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_fail_mode.png",
+   "sha256": "111701ce634b1ba63edf4be94b9e9576be92da06c9c05920e4f2388323c7cf2b",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_fail_no_result.png",
+   "sha256": "4101dee5b4a54de418daa1f2100bb7729d2766f439836d8b48fb8584f114b686",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_fail_not_now.png",
+   "sha256": "6675b80e107a7c88b0d34bef5aeeefa147a8db1dc33a1a8a9c95673938e16df0",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_fail_prepare.png",
+   "sha256": "8999227d976be20c2aed59ccbfd99128700b40d3995def822837996c670a47dc",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_fail_refused.png",
+   "sha256": "ea612a0efe6c2a2b7d617b4a62984592d7fcfa9df007c7f50406520da63f55a7",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_fail_timeout.png",
+   "sha256": "fb42b0d683861d05eb26380a00de93319a9b45e29737b199f374cda347709047",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_fail_tx_failed.png",
+   "sha256": "7d58134459500d50d107b3ec0b7aeff025a9ad815c607f820334c1f723bfaac5",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_no_result.png",
+   "sha256": "4101dee5b4a54de418daa1f2100bb7729d2766f439836d8b48fb8584f114b686",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_refuse_identity.png",
+   "sha256": "971cad5fa00ea579c5c123fe9698ad391572b2a34cfaa3c6edeba163acba98c1",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_refuse_inhibit.png",
+   "sha256": "53bdb25a236f5633a8513d61d61d0019e409434a537ab8fad6fda107ddeb08b1",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_refuse_plain.png",
+   "sha256": "22432159942a074ba1f168defd22bb39281ca27ec08fcb746163b907bdd8b502",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_sent_list_busy.png",
+   "sha256": "d2a5b3a19f4cd0488b398b24170127e7759939d824ad184cf31ba7baa39a5639",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_slot.png",
+   "sha256": "bcca686dd0fb1cd3b963a5e4cac902944deda5a71dcccc8f0749b86325503dc1",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/en_waiting.png",
+   "sha256": "f0f2427bcc287dd92154077ad1af1b5fe40a178d25c7c15765405b87530519e7",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/he_detail_broadcast.png",
+   "sha256": "3ec7f53717ed35e7fae540c2decb228dbef23be6c287c9c493df87896ce84cb0",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/he_detail_busy.png",
+   "sha256": "de764e89be7d79d182f6d0def94b15f2e0b682ebd054e9919ee5afcec3f989fb",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/he_fail_busy.png",
+   "sha256": "481de30d444680f77b2aadea693a04830813853ff5d1ca5676fe2f20bfb4f620",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/he_fail_config.png",
+   "sha256": "04b6b028fbf00e1fd0eae5f8416dc748cfc6f12cae3ac7c49ccd9a5048a46bda",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/he_fail_destination.png",
+   "sha256": "b45a990539fb57e96a4bb829e2607d85128f044e28facfb6b42f3ad86016ef9a",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/he_fail_identity.png",
+   "sha256": "2384b5ddd4539cc3ed41903867c544dc19c6ad26045012c5f3de8e8ae2cafb06",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/he_fail_inhibit.png",
+   "sha256": "d3a8c8d5c0ba84f3125d83d647ac03fbf345ffdac27973668adbc5f7abb08acc",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/he_fail_mode.png",
+   "sha256": "a88b8e25f2dd2e198ed65e32791a5870c7075afc43ebc71ad03ea01f78ad4ee3",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/he_fail_no_result.png",
+   "sha256": "8340ea60d15742d4ddb06489e1276982ad798e77841e151d59356916515af206",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/he_fail_not_now.png",
+   "sha256": "396b30c583edb2e30357011c8fd6b10ef136d758f62d0ee0d1e34709c1de2add",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/he_fail_prepare.png",
+   "sha256": "a92f91c6d0ba66e53ffce79e72f1235d868e3eff0399c2304ca4db12fd119711",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/he_fail_refused.png",
+   "sha256": "d92670ca0b8168deb8bdf60d82521d912a0f1582a2c1b1e87cafc37a1fcc1a58",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/he_fail_timeout.png",
+   "sha256": "1ef4ba315ed795361e09cb361da647b6e4f7639d2ab062f44ec03dc0592493df",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/he_fail_tx_failed.png",
+   "sha256": "8ebb125673f3c148062a16c2e6f1c293b207c300419f2984f692b94dae5f012b",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/he_refuse_inhibit.png",
+   "sha256": "c169752d8cc9b5a298eb68267d5407d5a917ed3692549bb9a24f612c1d5d2552",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/he_refuse_not_now.png",
+   "sha256": "d9d89dc3a61bf844a05ba856b9cb4c1f1ef76639ce5227de2f3e532e979b9cdd",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/he_sent_list_busy.png",
+   "sha256": "1448412ecb1a13b26814b9b7dfb45da89a8f19e315f6a530ef3e1e574be17b3a",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "radio/he_waiting.png",
+   "sha256": "9928b96e54888417ac4ca06154e9bf86ca1a6e643496eeccb986feef5c3aca07",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
+   "file": "studio/after_sdr_monitor_experiment_two_msgs_SYNTHETIC_dark.png",
+   "sha256": "38efcc33ba6872671e13a6807215b0549b05c8ed3ec9c19dba0fc841e8488997",
+   "source": "Studio SDR monitor after Phase 12.4, tools/ui_previews/phase12_4_studio.py, SYNTHETIC dataset IQ"
+  },
+  {
+   "file": "studio/after_sdr_monitor_experiment_two_msgs_SYNTHETIC_light.png",
+   "sha256": "61d9cd0e148c2afdf0712c760ef9f7765997c1e3ab26afff994c9012d279fe64",
+   "source": "Studio SDR monitor after Phase 12.4, tools/ui_previews/phase12_4_studio.py, SYNTHETIC dataset IQ"
+  },
+  {
+   "file": "studio/after_sdr_monitor_lost_lsf_not_attributed_dark.png",
+   "sha256": "dfbe723423c35f8f2b1e3a960bcec1c93af1aef7636da2dbf94829f34b98007a",
+   "source": "Studio SDR monitor after Phase 12.4, tools/ui_previews/phase12_4_studio.py, SYNTHETIC dataset IQ"
+  },
+  {
+   "file": "studio/after_sdr_monitor_lost_lsf_not_attributed_light.png",
+   "sha256": "d0ac39bb4c98ad825627c9197ca02ef903b9c3c63bccb24d899321f0aa1aa73f",
+   "source": "Studio SDR monitor after Phase 12.4, tools/ui_previews/phase12_4_studio.py, SYNTHETIC dataset IQ"
+  },
+  {
+   "file": "studio/before_sdr_monitor_experiment_two_msgs_SYNTHETIC_dark.png",
+   "sha256": "173ec4819ccdb78e9932487b9cb752f3458d178881c79bfda0eee11d9bcc1d64",
+   "source": "Studio SDR monitor before Phase 12.4, tools/ui_previews/phase12_4_studio.py, SYNTHETIC dataset IQ"
+  },
+  {
+   "file": "studio/before_sdr_monitor_experiment_two_msgs_SYNTHETIC_light.png",
+   "sha256": "d43fadc57d3672d4d78f6f2b9b4292e1099722c3bd3f74d69096a332163701e3",
+   "source": "Studio SDR monitor before Phase 12.4, tools/ui_previews/phase12_4_studio.py, SYNTHETIC dataset IQ"
+  },
+  {
+   "file": "studio/before_sdr_monitor_lost_lsf_not_attributed_dark.png",
+   "sha256": "823b4f9298e32983a9c0edb6ff0681f9e8448db99cf73a33784ba509fb92f5c1",
+   "source": "Studio SDR monitor before Phase 12.4, tools/ui_previews/phase12_4_studio.py, SYNTHETIC dataset IQ"
+  },
+  {
+   "file": "studio/before_sdr_monitor_lost_lsf_not_attributed_light.png",
+   "sha256": "ca7b569f210c5ded1da20e574ca35980d9ff7c5c81ab10c22ec7499b2bf3f738",
+   "source": "Studio SDR monitor before Phase 12.4, tools/ui_previews/phase12_4_studio.py, SYNTHETIC dataset IQ"
+  },
+  {
+   "file": "telegram/compact.txt",
+   "sha256": "caad3907790c00275683a2ef039e4cd3cf9220ce5ee7ece59792755ad8b0c3a2",
+   "source": "output of: python -m m17link_sdr telegram-preview (SYNTHETIC fixtures, nothing sent)"
+  },
+  {
+   "file": "telegram/detailed.txt",
+   "sha256": "25b1124a895485a503604d072290e3694704ba1c3d7f93b1ad824ef438c95f35",
+   "source": "output of: python -m m17link_sdr telegram-preview (SYNTHETIC fixtures, nothing sent)"
+  }
+ ]
+}

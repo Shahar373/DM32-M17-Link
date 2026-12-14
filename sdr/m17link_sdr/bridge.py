@@ -32,7 +32,25 @@ TELEGRAM_DISABLED, TELEGRAM_READY, TELEGRAM_ERROR, TELEGRAM_SENDING = (
 SOURCE_NAMES = {"sdrconnect": "SDRconnect", "soapy": "SoapySDR", "file": "file", "synthetic": "synthetic"}
 
 
-def format_notification(m, receiver_name: str, source_kind: str = "", device: str = "") -> str:
+FORMATS = ("detailed", "compact")
+
+
+def format_compact(m) -> str:
+    """COMPACT (Phase 12.4): who, to whom, when, where, then the text. The level stays marked uncalibrated; a
+    message that is not from the air says so in its first line."""
+    ts = datetime.datetime.fromtimestamp(m.t_wall).astimezone().strftime("%H:%M:%S")
+    head = "📻" if m.label == "LIVE" else f"🧪 {m.label}"
+    meta = [ts]
+    if m.frequency_hz:
+        meta.append(f"{m.frequency_hz / 1e6:.4f} MHz")
+    if m.level_dbfs is not None:
+        meta.append(f"{m.level_dbfs:.0f} dBFS uncal.")
+    return f"{head} {m.src} → {m.dst}\n{' · '.join(meta)}\n{m.text}"
+
+
+def format_notification(m, receiver_name: str, source_kind: str = "", device: str = "", fmt: str = "detailed") -> str:
+    if fmt == "compact":
+        return format_compact(m)
     ts = datetime.datetime.fromtimestamp(m.t_wall).astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
     freq = f"{m.frequency_hz / 1e6:.6f} MHz" if m.frequency_hz else "not known"
     if m.level_dbfs is not None:
@@ -149,7 +167,8 @@ class Bridge:
     def send_one(self, item) -> float:
         """One attempt for the head of the queue; returns how long to wait before the next attempt."""
         m = item["m"]
-        text = format_notification(m, self.cfg.receiver.receiver_name, self.source_kind, self.device)
+        text = format_notification(m, self.cfg.receiver.receiver_name, self.source_kind, self.device,
+                                   getattr(self.cfg.telegram, "format", "detailed"))
         if item["uncertain"]:
             text = "⚠️ Possible repeat: the previous attempt's result is unknown.\n" + text
         item["attempts"] += 1

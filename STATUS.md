@@ -1,8 +1,31 @@
 # Status
 
-Last updated: 2026-12-14 (Phase 12.1, operator validation), branch `claude/eloquent-meitner-ukhjdw`.
+Last updated: 2026-12-14 (Phase 12.2–12.4, host, simulation and build), branch `claude/eloquent-meitner-ukhjdw`.
 
 **HARDWARE_VERIFIED for one path.** The operator installed integration `8636788` and verified readback and runtime SHA-256. With an empty session override, stored, applied and Messenger identities matched. Two of two broadcast SMS messages reached Telegram via Windows and RSP1A, including Hebrew. [Evidence and next tests](docs/phase12/VALIDATION_AND_NEXT_HE.md) · [Roadmap](ROADMAP.md). Field work deferred.
+
+**Phase 12.2–12.4: channel access diagnostics, reasons in Messages, SDR decoder audit, offline campaigns (host,
+simulation and build verified; nothing new on hardware).** Report: [docs/release/PHASE12_4_REPORT_HE.md](docs/release/PHASE12_4_REPORT_HE.md);
+handoff: [docs/phase12/CHATGPT_HANDOFF_12_4.md](docs/phase12/CHATGPT_HANDOFF_12_4.md).
+- 12.2 firmware: a per-request CSMA record (`view --section m17_csma`, `tools/diagnostics/m17_packet_report.py`, read
+  only) that counts which condition made each channel sample busy; channel access itself unchanged. Messages names
+  why a send failed (15 reasons) in the toast, Sent list and detail, EN and HE, and says broadcasts get no receipt.
+  SIMULATION_VERIFIED in uiSim at 240x320; a Hebrew toast that was cut off since Phase 11 now fits.
+- 12.3 SDR: a packet whose own LSF was lost was credited to the previous station (fixed, 4 regression tests).
+  Candidate and validated counters are separate; the field counters (15 syncs, 4 CRC failures, 3 1600 frames) are
+  explained as noise candidates, not lost messages ([audit](docs/phase12/SDR_DECODER_AUDIT.md)).
+- 12.4: 100/100 SYNTHETIC messages byte-exact at the decoder and in the offline mock chat; impairment sweeps; 60
+  simulated minutes of noise with no message; 15 recovery scenarios; Telegram COMPACT format (DETAILED stays the
+  default); a diagnostics ZIP without secrets; `TEST_CAMPAIGN`, `OPEN_SESSION_LOGS`, `EXPORT_DIAGNOSTICS` launchers;
+  Studio SDR monitor shows candidates apart from validated counts.
+- BUILD_VERIFIED at a6470c2: all profiles, 0 warnings; integration 758,560 B flash (+6,756) / 184,504 B RAM (+304),
+  SHA-256 `141da7a2…`; UI task 416 B free (was 392; experimental 404; gate 384); other stacks unchanged; preflight
+  passes. [Hashes and reproduction](docs/phase12/PERFORMANCE_REPORT_12_4.md).
+- Tests: pytest 615 passed / 46 skipped (gateway suite needs FastAPI, not installed here); CTest 13/13;
+  RadioFoundry host suites at a6470c2 (fresh worktree): `make`, `make run-ui`, `make run` all exit 0, 0 warnings.
+- Upstream: RadioFoundry main moved 21 commits, PR 1593 none; pin unchanged ([review](docs/phase12/UPSTREAM_REVIEW_12_4.md)).
+- BLOCKED_BY_HARDWARE: reading the CSMA record after a real VHF BUSY needs an image with the diagnostics on the radio
+  (the operator's decision); the radio still runs the Phase 12.1 baseline 84ef3207….
 
 **Phase 12.1: on-radio Messages refused a valid callsign (fixed, Messenger verified on DM32, physical host TNC pending).**
 The Messages and the host TNC read the empty session callsign instead of the one in force (Settings record). Both now

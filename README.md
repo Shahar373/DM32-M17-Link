@@ -5,6 +5,8 @@ in C, a desktop Studio, a CPS, an OnAir plugin and a Python SDK.
 
 > **2026-12-14 · Phase 12.1** — The operator verified two broadcast M17 SMS messages from a DM32 to a private Telegram chat via an RSP1A and SDRconnect on Windows. Both arrived once, including Hebrew. This test covers one direction. The Pi gateway, two-radio receipts and range still need validation.
 >
+> **Phase 12.2–12.4 (host, simulation and build only; nothing new on hardware)** — The radio can now record why an M17 message waited or ended BUSY (`view --section m17_csma`), and Messages names the reason in English and Hebrew. The SDR decoder no longer credits a packet to the previous station, and its counters separate noise candidates from validated messages. 100/100 synthetic messages pass byte-exact to a mock chat. Also new: a compact Telegram format, a secret-free diagnostics ZIP and new Windows launchers. [Report in Hebrew](docs/release/PHASE12_4_REPORT_HE.md)
+>
 > [Roadmap](ROADMAP.md) · [Status](STATUS.md) · [validation and test plan in Hebrew](docs/phase12/VALIDATION_AND_NEXT_HE.md)
 
 ## תקציר מנהלים (עברית)

@@ -272,6 +272,18 @@ static bool vpush(m17l_msgr_t *m, const m17l_vd_msg_t *msg, uint32_t local, uint
 
 void m17l_msgr_poll(m17l_msgr_t *m)
 {
+    /* A packet the radio never answered (the radio core ends every request well within this): the outcome is
+     * unknown, said as such. A late result for its token is then ignored; nothing is sent again by itself */
+    uint32_t t = now(m);
+    for (unsigned i = 0; i < m->n_sent; i++) {
+        m17l_msg_t *e = &m->sent[i];
+        if (e->state == M17L_MSG_SENDING && (uint32_t)(t - e->at_ms) >= M17L_MSGR_RESULT_WAIT_MS) {
+            e->state = M17L_MSG_FAILED;
+            e->why = M17L_WHY_NO_RESULT;
+            e->tok = 0;
+            m->c.tx_refused++;
+        }
+    }
     if (m->vtx == NULL)
         return;
     uint32_t sent = m->vtx->msgs_sent;
@@ -317,18 +329,28 @@ static bool transmit(m17l_msgr_t *m, m17l_msg_t *e)
     e->at_ms = now(m);
     if (!(e->flags & M17L_MSG_F_SMS) && strlen(e->text) > M17L_VD_TEXT_MAX) {
         e->state = M17L_MSG_FAILED;     /* a VD message (receipt, voice, status) holds 80 bytes: never cut silently */
+        e->why = M17L_WHY_TOO_LONG;
         m->c.tx_refused++;
         return false;
     }
     if (own(m) == 0) {
         e->state = M17L_MSG_FAILED;
+        e->why = M17L_WHY_IDENTITY;
         m->c.tx_refused++;
         return false;
     }
+    if (e->peer == 0) {
+        e->state = M17L_MSG_FAILED;
+        e->why = M17L_WHY_DESTINATION;
+        m->c.tx_refused++;
+        return false;
+    }
+    e->why = M17L_WHY_NONE;
     if (e->via == M17L_VIA_VOICE) {
         build_vd(m, e, e->peer, &msg);
         if (!vpush(m, &msg, e->local, 2)) {
             e->state = M17L_MSG_FAILED;
+            e->why = M17L_WHY_QUEUE_FULL;
             m->c.tx_refused++;
             return false;
         }
@@ -350,6 +372,8 @@ static bool transmit(m17l_msgr_t *m, m17l_msg_t *e)
     e->tok = n != 0 && m->ops.send_packet != NULL ? m->ops.send_packet(m->ops.ctx, e->peer, type, buf, n) : 0;
     if (e->tok == 0) {
         e->state = M17L_MSG_FAILED;
+        uint8_t w = m->ops.why != NULL ? m->ops.why(m->ops.ctx) : 0;
+        e->why = w != 0 && w < M17L_WHY_COUNT ? w : M17L_WHY_REFUSED;
         m->c.tx_refused++;
         return false;
     }
@@ -431,18 +455,40 @@ bool m17l_msgr_resend(m17l_msgr_t *m, uint32_t local)
     return transmit(m, e);   /* the same wire id: the peer's duplicate filter keeps one copy */
 }
 
-void m17l_msgr_tx_result(m17l_msgr_t *m, uint32_t token, bool sent)
+void m17l_msgr_tx_result_why(m17l_msgr_t *m, uint32_t token, bool sent, uint8_t why)
 {
     for (unsigned i = 0; i < m->n_sent; i++) {
         m17l_msg_t *e = &m->sent[i];
         if (e->tok == token && token != 0 && e->state == M17L_MSG_SENDING) {
             e->state = sent ? M17L_MSG_SENT : M17L_MSG_FAILED;
+            e->why = sent ? M17L_WHY_NONE : (why != 0 && why < M17L_WHY_COUNT ? why : M17L_WHY_REFUSED);
             e->tok = 0;
             if (!sent)
                 m->c.tx_refused++;
             return;
         }
     }
+}
+
+void m17l_msgr_tx_result(m17l_msgr_t *m, uint32_t token, bool sent)
+{
+    /* a failure's reason from the binding (ops.why) when it has one, else the plain "refused" */
+    uint8_t why = M17L_WHY_REFUSED;
+    if (!sent && m->ops.why != NULL) {
+        uint8_t w = m->ops.why(m->ops.ctx);
+        if (w != M17L_WHY_NONE)
+            why = w;
+    }
+    m17l_msgr_tx_result_why(m, token, sent, why);
+}
+
+const char *m17l_why_name(uint8_t why)
+{
+    static const char *const n[M17L_WHY_COUNT] = {
+        "none", "busy", "identity", "destination", "config", "inhibit", "not_now", "mode", "prepare", "tx_failed",
+        "timeout", "slot_busy", "too_long", "queue_full", "no_result", "refused",
+    };
+    return why < M17L_WHY_COUNT ? n[why] : "refused";
 }
 
 void m17l_msgr_voice_tx_start(m17l_msgr_t *m)

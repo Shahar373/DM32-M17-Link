@@ -87,6 +87,53 @@ static int msg_receipt_wait(const m17l_msg_t *m)
 }
 #endif
 
+#if CONFIG_M17LINK_MSG_UX
+// Why a message was not sent (Phase 12.2, m17l_why_t): a short word for lists and toasts. Only what the messenger or
+// the radio core reported; M17L_WHY_REFUSED is "the radio said no and gave no more"
+static const char *why_word(uint8_t why)
+{
+	switch (why) {
+	case M17L_WHY_BUSY: return TR(M17A_WHY_BUSY, "channel busy");
+	case M17L_WHY_IDENTITY: return TR(M17A_WHY_IDENTITY, "no valid callsign");
+	case M17L_WHY_DESTINATION: return TR(M17A_WHY_DEST, "invalid destination");
+	case M17L_WHY_CONFIG: return TR(M17A_WHY_CONFIG, "channel changed");
+	case M17L_WHY_INHIBIT: return TR(M17A_WHY_INHIBIT, "TX inhibited");
+	case M17L_WHY_NOT_NOW: return TR(M17A_WHY_NOT_NOW, "radio busy");
+	case M17L_WHY_MODE: return TR(M17A_WHY_MODE, "not M17 now");
+	case M17L_WHY_PREPARE: return TR(M17A_WHY_PREPARE, "not prepared");
+	case M17L_WHY_TX_FAILED: return TR(M17A_WHY_TX_FAILED, "TX failed");
+	case M17L_WHY_TIMEOUT: return TR(M17A_WHY_TIMEOUT, "timed out");
+	case M17L_WHY_SLOT_BUSY: return TR(M17A_WHY_SLOT, "one at a time");
+	case M17L_WHY_TOO_LONG: return TR(M17A_WHY_TOO_LONG, "too long");
+	case M17L_WHY_QUEUE_FULL: return TR(M17A_WHY_QUEUE, "queue full");
+	case M17L_WHY_NO_RESULT: return TR(M17A_WHY_NO_RESULT, "no result");
+	default: return TR(M17A_WHY_REFUSED, "refused");
+	}
+}
+
+// The same reason as a sentence for the details screen: what happened and what the operator can do
+static const char *why_detail(uint8_t why)
+{
+	switch (why) {
+	case M17L_WHY_BUSY: return TR(M17A_WHYD_BUSY, "Channel busy for 5 s. Nothing was transmitted.");
+	case M17L_WHY_IDENTITY: return TR(M17A_WHYD_IDENTITY, "No valid M17 callsign. Set one in M17Link.");
+	case M17L_WHY_DESTINATION: return TR(M17A_WHYD_DEST, "Not a valid M17 destination address.");
+	case M17L_WHY_CONFIG: return TR(M17A_WHYD_CONFIG, "The channel changed before it went out.");
+	case M17L_WHY_INHIBIT: return TR(M17A_WHYD_INHIBIT, "TX inhibited: setting, RX-only channel or build.");
+	case M17L_WHY_NOT_NOW: return TR(M17A_WHYD_NOT_NOW, "The radio could not transmit then (PTT, scan, other mode or a TX check).");
+	case M17L_WHY_MODE: return TR(M17A_WHYD_MODE, "Not on an M17 channel that can transmit.");
+	case M17L_WHY_PREPARE: return TR(M17A_WHYD_PREPARE, "The radio could not prepare it.");
+	case M17L_WHY_TX_FAILED: return TR(M17A_WHYD_TX_FAILED, "The transmission did not finish.");
+	case M17L_WHY_TIMEOUT: return TR(M17A_WHYD_TIMEOUT, "The radio did not finish in time.");
+	case M17L_WHY_SLOT_BUSY: return TR(M17A_WHYD_SLOT, "Another message was still sending.");
+	case M17L_WHY_TOO_LONG: return TR(M17A_WHYD_TOO_LONG, "Too long for this route.");
+	case M17L_WHY_QUEUE_FULL: return TR(M17A_WHYD_QUEUE, "The send queue was full.");
+	case M17L_WHY_NO_RESULT: return TR(M17A_WHYD_NO_RESULT, "No result in 15 s: unknown if it went out.");
+	default: return TR(M17A_WHYD_REFUSED, "The radio refused and gave no reason.");
+	}
+}
+#endif
+
 static const char *msg_status(const m17l_msg_t *m)
 {
 #if CONFIG_M17LINK_MSG_UX
@@ -95,6 +142,11 @@ static const char *msg_status(const m17l_msg_t *m)
 	case 1: return TR(M17A_ST_WAIT_RECEIPT, "awaiting receipt");
 	default: break;
 	}
+	// Handed to the radio: it listens for a clear channel first (CSMA), then transmits
+	if (m->state == M17L_MSG_SENDING && ui_view()->state != RS_TX)
+		return TR(M17A_ST_WAIT_CHANNEL, "waiting for channel");
+	if (m->state == M17L_MSG_FAILED && m->why != M17L_WHY_NONE)
+		return why_word(m->why);
 #endif
 	return state_word(m->state);
 }
@@ -901,6 +953,14 @@ static const char *rd_body(void)
 		sb_str(&b, msg_status(m));
 	}
 	sb_chr(&b, '\n');
+#if CONFIG_M17LINK_MSG_UX
+	// Why it was not sent first: the body is cut at the screen's end, and this is what the operator came to read
+	if (sent && m->state == M17L_MSG_FAILED) {
+		sb_str(&b, TR(M17A_DET_RESULT, "Result: "));
+		sb_str(&b, why_detail(m->why));
+		sb_chr(&b, '\n');
+	}
+#endif
 	if (m->flags & M17L_MSG_F_STATUS) {
 		sb_str(&b, TR(M17A_STATUS, "Status "));
 		sb_u32(&b, m->code, 1);
@@ -931,6 +991,12 @@ static const char *rd_body(void)
 		else
 			sb_str(&b, m->peer == BCAST ? TR(M17A_DET_RCPT_BCAST, "none for messages to everyone") :
 				TR(M17A_DET_RCPT_NONE, "not asked for"));
+		if (m->state == M17L_MSG_SENT && !(m->flags & M17L_MSG_F_ACKREQ)) {
+			// sent means the radio finished transmitting here, nothing more
+			sb_chr(&b, '\n');
+			sb_str(&b, m->peer == BCAST ? TR(M17A_DET_SENT_BCAST, "Transmitted. Messages to everyone get no receipt.") :
+				TR(M17A_DET_SENT_LOCAL, "Transmitted. No receipt was asked for, so delivery is not known."));
+		}
 		if (msg_receipt_wait(m) == 0) {
 			sb_chr(&b, '\n');
 			sb_str(&b, TR(M17A_DET_UNKNOWN, "No receipt so far. It can still arrive with the station's next transmission. The radio does not send the message again by itself."));
@@ -1500,6 +1566,20 @@ static void co_select(uint16_t i, bool hold)
 	c_long_ok = false;
 	const m17l_msg_t *m = l ? m17l_msgr_find(&a->msgr, l) : NULL;
 	ui_pop();
+#if CONFIG_M17LINK_MSG_UX
+	static char why_t[112];	// the toast keeps the pointer
+	if (m != NULL && m->state == M17L_MSG_FAILED && m->why != M17L_WHY_NONE) {
+		sbuf_t wb;
+		sb_init(&wb, why_t, sizeof why_t);
+		sb_str(&wb, TR(M17A_TOAST_NOT_SENT_WHY, "Not sent: "));
+		sb_str(&wb, why_word(m->why));
+		// sending again can help only when the cause may pass (as the old toast said); not for a setting or the text
+		if (m->why != M17L_WHY_IDENTITY && m->why != M17L_WHY_DESTINATION && m->why != M17L_WHY_INHIBIT &&
+		    m->why != M17L_WHY_MODE && m->why != M17L_WHY_TOO_LONG)
+			sb_str(&wb, TR(M17A_TOAST_RETRY, " (Sent > Send again)"));
+		ui_toast(why_t);
+	} else
+#endif
 	if (m == NULL || m->state == M17L_MSG_FAILED)
 		ui_toast(TR(M17A_TOAST_NOT_SENT, "Not sent: the radio refused (Sent > Send again)"));
 	else if (m->state == M17L_MSG_QUEUED)
@@ -2796,7 +2876,11 @@ void ui_m17a_tick(void)
 #else
 	bool new_msg = a->msgr.c.rx_vd != seen_vd;
 #endif
+#if CONFIG_M17LINK_MSG_UX
+	static char t[72];	// "Not sent to <call>: <reason>", Hebrew two bytes a letter
+#else
 	static char t[40];
+#endif
 	char call[12];
 	sbuf_t b;
 	if (new_msg) {
@@ -2835,6 +2919,12 @@ void ui_m17a_tick(void)
 				sb_str(&b, m->state == M17L_MSG_DELIVERED ? TR(M17A_TOAST_DELIVERED_TO, "Delivered to ") :
 					TR(M17A_TOAST_NOT_SENT_TO, "Not sent to "));
 				sb_str(&b, call);
+#if CONFIG_M17LINK_MSG_UX
+				if (m->state == M17L_MSG_FAILED && m->why != M17L_WHY_NONE) {
+					sb_str(&b, ": ");
+					sb_str(&b, why_word(m->why));
+				}
+#endif
 				if (NOTICE(m->state == M17L_MSG_DELIVERED ? NT_DELIVERED : NT_FAILED, m->peer))
 					ui_toast(t);
 			}

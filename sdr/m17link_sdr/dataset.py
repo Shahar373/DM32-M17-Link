@@ -40,6 +40,17 @@ CASES = [
      [{"kind": "raw", "text": "\x11binary"}, {"kind": "raw", "text": "\x05no terminator"},
       {"kind": "sms", "text": "TEST 001"}], {}, ["TEST 001"]),
     ("noise_only", 250_000, 50_000, [{"kind": "silence", "seconds": 3.0}], {"noise": 0.05}, []),
+    # Phase 12.3. SYNTHETIC, inspired by the operator's two-message experiment ("QSL", "הכול תקין", 186 s with SDRconnect
+    # and an RSP1A): the same two texts with stretches of noise between them. It is not that capture and does not
+    # reproduce its counters; no physical IQ of the experiment exists
+    ("experiment_two_msgs_SYNTHETIC", 250_000, 50_000,
+     [{"kind": "silence", "seconds": 2.0}, {"kind": "sms", "text": "QSL", "src": "N0CALL-1"},
+      {"kind": "silence", "seconds": 3.0}, {"kind": "sms", "text": "הכול תקין", "src": "N0CALL-1"},
+      {"kind": "silence", "seconds": 2.0}], {"noise": 0.03}, ["QSL", "הכול תקין"]),
+    # a packet whose own LSF was lost must not be reported under the previous station's callsign: dropped
+    ("lost_lsf_not_attributed", 250_000, 50_000,
+     [{"kind": "sms", "text": "first", "src": "N0CALL"}, {"kind": "sms_lost_lsf", "text": "second", "src": "N1TEST"},
+      {"kind": "sms", "text": "third", "src": "N1TEST"}], {}, ["first", "third"]),
 ]
 
 
@@ -98,18 +109,22 @@ def check(folder: str | pathlib.Path) -> dict:
         good = got == c["expect"] and sha_ok
         ok &= good
         rows.append({"name": c["name"], "pass": good, "expected": c["expect"], "got": got, "sha256_ok": sha_ok,
-                     "crc_ok": st["crc_valid"], "crc_fail": st["crc_fail"], "x_realtime": round(speed, 1)})
+                     "crc_ok": st["crc_valid"], "crc_fail": st["crc_fail"], "x_realtime": round(speed, 1),
+                     # Phase 12.3: candidates (noise included) beside what was validated
+                     "sync_candidates": st["m17_sync"], "packet_candidates": st["packet_received"],
+                     "packets_without_session_lsf": st.get("packet_no_session_lsf", 0)})
     return {"pass": ok, "cases": rows}
 
 
 def text_report(r: dict) -> str:
-    L = [f"{'case':<28} {'result':<6} {'msgs':>9} {'CRC ok/fail':>12} {'speed':>9}"]
+    L = [f"{'case':<30} {'result':<6} {'msgs':>9} {'CRC ok/fail':>12} {'syncs':>6} {'speed':>9}"]
     for c in r["cases"]:
-        L.append(f"{c['name']:<28} {'PASS' if c['pass'] else 'FAIL':<6} {len(c['got']):>3}/{len(c['expected']):<5} "
-                 f"{c['crc_ok']:>6}/{c['crc_fail']:<5} {c['x_realtime']:>7}x" +
+        L.append(f"{c['name']:<30} {'PASS' if c['pass'] else 'FAIL':<6} {len(c['got']):>3}/{len(c['expected']):<5} "
+                 f"{c['crc_ok']:>6}/{c['crc_fail']:<5} {c['sync_candidates']:>6} {c['x_realtime']:>7}x" +
                  ("" if c["sha256_ok"] else "  (file changed: SHA-256 differs)"))
         if not c["pass"]:
             L.append(f"    expected {c['expected']}\n    got      {c['got']}")
+    L.append("syncs: acquisition locks, noise included (candidates, not lost messages)")
     L.append("RESULT: " + ("PASS" if r["pass"] else "FAIL") + " (SYNTHETIC recordings)")
     return "\n".join(L)
 

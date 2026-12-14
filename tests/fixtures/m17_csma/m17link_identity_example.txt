@@ -1,0 +1,9 @@
+# Example values in the format of view --section m17link (station identity keys only). Not a radio capture.
+m17link.built=1
+m17link.id.session=
+m17link.id.stored=N0CALL-1
+m17link.id.in_force=N0CALL-1
+m17link.id.ui_m17=1
+m17link.id.own=N0CALL-1
+m17link.id.valid=1
+m17link.id.reason=ok

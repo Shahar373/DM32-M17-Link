@@ -34,6 +34,7 @@ static void a_notify(void *c, const m17l_msg_t *m)
     if (a->ops.notify != NULL)
         a->ops.notify(a->ops.ctx, m);
 }
+static uint8_t a_why(void *c) { m17l_apps_t *a = c; return a->ops.packet_why != NULL ? a->ops.packet_why(a->ops.ctx) : 0; }
 static bool a_loc(void *c, m17l_vd_location_t *o) { m17l_apps_t *a = c; return a->ops.location != NULL && a->ops.location(a->ops.ctx, o); }
 static bool a_bat(void *c, m17l_vd_battery_t *o) { m17l_apps_t *a = c; return a->ops.battery != NULL && a->ops.battery(a->ops.ctx, o); }
 
@@ -43,7 +44,7 @@ void m17l_apps_init(m17l_apps_t *a, const m17l_apps_ops_t *ops)
     if (ops != NULL)
         a->ops = *ops;
     m17l_vd_tx_init(&a->vtx);
-    m17l_msgr_ops_t mo = {a_send, a_own, a_now, a_notify, a_loc, a_bat, a};
+    m17l_msgr_ops_t mo = {a_send, a_own, a_now, a_notify, a_loc, a_bat, a, a_why};
     m17l_msgr_init(&a->msgr, &mo, &a->vtx);
     m17l_lt_ops_t lo = {a_send, a_own, a};
     m17l_lt_init(&a->lt, &lo);
@@ -203,7 +204,7 @@ void m17l_apps_poll(m17l_apps_t *a)
     uint32_t tok;
     bool sent;
     if (a->ops.packet_result != NULL && a->ops.packet_result(a->ops.ctx, &tok, &sent)) {
-        m17l_msgr_tx_result(&a->msgr, tok, sent);
+        m17l_msgr_tx_result(&a->msgr, tok, sent);     /* a failure's reason: the msgr asks a_why */
         a->dirty = true;
     }
     /* the operator's own 1600 voice transmission began: opt-in reports ride on it */

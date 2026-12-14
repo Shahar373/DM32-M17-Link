@@ -83,6 +83,7 @@ typedef struct {
     uint32_t at_ms;
     uint32_t tok;               /* sent by packet: the radio's token while SENDING */
     uint8_t state, via, flags, code;
+    uint8_t why;                /* sent: why it is FAILED (m17l_why_t), or 0; kept in RAM only, not in the store */
     char text[M17L_MSGR_TEXT + 1];  /* UTF-8 */
 } m17l_msg_t;
 
@@ -106,6 +107,32 @@ typedef struct {
     uint8_t via;                /* default route for new messages (m17l_via_t) */
 } m17l_msgr_settings_t;
 
+/* Why a sent message is not on its way (Phase 12.2, docs/phase12/CSMA_DIAGNOSTICS.md). Only what the radio or the
+ * messenger established; M17L_WHY_REFUSED when the binding gives no reason. Never a delivery statement */
+typedef enum {
+    M17L_WHY_NONE = 0,
+    M17L_WHY_BUSY,              /* the channel stayed busy for the whole wait (radio result 2) */
+    M17L_WHY_IDENTITY,          /* no valid own callsign: no source address */
+    M17L_WHY_DESTINATION,       /* the destination is not a valid station or broadcast address */
+    M17L_WHY_CONFIG,            /* the channel, CAN, callsign or M17 session changed before sending */
+    M17L_WHY_INHIBIT,           /* transmit inhibit is on */
+    M17L_WHY_NOT_NOW,           /* another radio activity (call, scan, transmit) or a transmit check */
+    M17L_WHY_MODE,              /* the selected channel cannot send M17 */
+    M17L_WHY_PREPARE,           /* the radio could not prepare the transmission */
+    M17L_WHY_TX_FAILED,         /* the transmission started but did not complete */
+    M17L_WHY_TIMEOUT,           /* the transmit time-out ended it */
+    M17L_WHY_SLOT_BUSY,         /* the radio is still sending the previous message */
+    M17L_WHY_TOO_LONG,          /* over what this route carries */
+    M17L_WHY_QUEUE_FULL,        /* the voice+data queue is full */
+    M17L_WHY_NO_RESULT,         /* the radio gave no result in time: the outcome is unknown */
+    M17L_WHY_REFUSED,           /* refused, no reason reported */
+    M17L_WHY_COUNT
+} m17l_why_t;
+const char *m17l_why_name(uint8_t why);     /* a stable token for logs and the host ("busy", "identity", ...) */
+/* A message waits this long for the radio's result before it reads failed with M17L_WHY_NO_RESULT (the radio
+ * core ends every request within its 5 s channel wait plus 2.5 s of transmission) */
+#define M17L_MSGR_RESULT_WAIT_MS 15000u
+
 typedef struct {
     /* one M17 packet to dst: m17_type 0x05 (SMS, data = text + NUL) or 0x00 (RAW, data = a VD message).
      * The radio applies its own TX gate. Returns a nonzero token (m17l_msgr_tx_result reports it) or 0: refused */
@@ -117,6 +144,7 @@ typedef struct {
     bool (*location)(void *ctx, m17l_vd_location_t *out);
     bool (*battery)(void *ctx, m17l_vd_battery_t *out);
     void *ctx;
+    uint8_t (*why)(void *ctx);  /* why the last send_packet returned 0 (m17l_why_t); may be NULL */
 } m17l_msgr_ops_t;
 
 typedef struct {
@@ -171,6 +199,8 @@ uint32_t m17l_msgr_send_status(m17l_msgr_t *m, uint64_t dst, uint8_t code, const
 bool m17l_msgr_resend(m17l_msgr_t *m, uint32_t local);
 /* The radio's verdict on a packet token from send_packet */
 void m17l_msgr_tx_result(m17l_msgr_t *m, uint32_t token, bool sent);
+/* The same, with the reason when it was not sent (m17l_why_t; 0 or out of range reads M17L_WHY_REFUSED) */
+void m17l_msgr_tx_result_why(m17l_msgr_t *m, uint32_t token, bool sent, uint8_t why);
 /* A locally initiated 1600 voice+data transmission starts: queue the opt-in reports (location, battery) */
 void m17l_msgr_voice_tx_start(m17l_msgr_t *m);
 /* Housekeeping (UI task, any rate): voice messages the stream has carried become SENT */

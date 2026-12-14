@@ -1,0 +1,4 @@
+Campaign endurance:noise_only (SYNTHETIC, seed 3)
+60.0 simulated minutes of noise: 0 messages, candidates {'sync_locks': 237, 'packets': 23, 'stream_frames': 79}, 16.0x real time
+RESULT: PASS
+Gaussian noise only. This does not represent every real interference condition.
