@@ -40,6 +40,12 @@ add_executable(test_m17l_vmsg test_m17l_vmsg.c ${M17L_APPS}/m17l_vmsg.c)
 target_include_directories(test_m17l_vmsg PRIVATE ${M17L_APPS})
 target_compile_definitions(test_m17l_vmsg PRIVATE M17L_VMSG_PROTOTYPE=1)
 add_test(NAME m17l_vmsg_unit COMMAND test_m17l_vmsg)
+# Settings record (Phase 11.9 prototype, docs/phase11/SETTINGS_PERSISTENCE.md): host only, on the RAM flash model
+add_executable(test_m17l_settings test_m17l_settings.c ${M17L_APPS}/m17l_settings.c ${M17L_APPS}/m17l_store.c
+  ${M17L_APPS}/m17l_log.c ${M17L_APPS}/m17l_msgr.c ${M17L_APPS}/m17l_vd.c ${M17L_APPS}/m17l_quick.c ${M17L_APPS}/m17l_lt.c)
+target_include_directories(test_m17l_settings PRIVATE ${M17L_APPS})
+target_compile_definitions(test_m17l_settings PRIVATE M17L_SETTINGS_PROTOTYPE=1)
+add_test(NAME m17l_settings_unit COMMAND test_m17l_settings)
 add_executable(gen_m17l_vectors gen_m17l_vectors.c ${M17L_APPS}/m17l_vd.c ${M17L_APPS}/m17l_lt.c)
 target_include_directories(gen_m17l_vectors PRIVATE ${M17L_APPS})
 add_test(NAME m17l_vd_vectors COMMAND ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:gen_m17l_vectors>

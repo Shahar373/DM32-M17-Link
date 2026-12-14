@@ -177,5 +177,10 @@ for p in "$@"; do
 	if "${TC}csky-elf-nm" "$elf" | grep -q " m17l_vmsg_"; then
 		echo "$p: voice message prototype in the image: DO NOT USE THIS IMAGE" >&2; exit 1; fi
 	echo "$p: no voice message prototype in the image: OK"
+	# The settings record is a Phase 11.9 prototype for the host tests only (m17l_settings.c builds empty without
+	# M17L_SETTINGS_PROTOTYPE): no symbol of it may reach a radio image, and the radio's flash is never written by it
+	if "${TC}csky-elf-nm" "$elf" | grep -q " m17l_set_"; then
+		echo "$p: settings record prototype in the image: DO NOT USE THIS IMAGE" >&2; exit 1; fi
+	echo "$p: no settings record prototype in the image: OK"
 	sha256sum "build/m17link-$p/rfoundry_dm32.bin" | sed "s|build/m17link-$p/||;s|^|$p: sha256 |"
 done
