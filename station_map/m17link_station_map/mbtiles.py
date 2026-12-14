@@ -1,0 +1,332 @@
+# SPDX-License-Identifier: MIT
+"""Offline raster maps in MBTiles files (https://github.com/mapbox/mbtiles-spec, 1.3).
+
+* Files are opened read-only. A file that is not SQLite, has no ``tiles`` table or view, or holds vector tiles is
+  listed as unavailable with the reason; it never stops the application.
+* MBTiles rows are TMS (``tile_row`` counts from the south). The web map asks for XYZ (``y`` counts from the north),
+  so ``tile_row = 2**z - 1 - y``. A file whose metadata says ``scheme = xyz`` (a common non-standard variant) is read
+  without the flip.
+* A small in-memory LRU cache (bounded in bytes) sits in front of every source.
+* No tile server is contacted: online sources exist only if the operator configures one.
+"""
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import sqlite3
+import threading
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Iterable
+
+RASTER_FORMATS = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp"}
+MAX_ZOOM = 24
+
+
+class MBTilesError(Exception):
+    pass
+
+
+def xyz_to_tms(z: int, y: int) -> int:
+    return (1 << z) - 1 - y
+
+
+def tile_in_range(z: int, x: int, y: int) -> bool:
+    if not 0 <= z <= MAX_ZOOM:
+        return False
+    n = 1 << z
+    return 0 <= x < n and 0 <= y < n
+
+
+def sniff_format(data: bytes) -> str | None:
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    if data.startswith(b"\x1f\x8b"):
+        return "pbf"
+    return None
+
+
+@dataclass
+class MBTilesSource:
+    id: str
+    path: Path
+    name: str = ""
+    format: str = "png"
+    minzoom: int = 0
+    maxzoom: int = 0
+    bounds: list[float] | None = None  # west, south, east, north
+    center: list[float] | None = None
+    attribution: str = ""
+    description: str = ""
+    scheme: str = "tms"
+    tile_count: int = 0
+    full_zoom: int | None = None  # highest zoom at which the file covers the whole world (fallback layer)
+    available: bool = True
+    reason: str = ""
+    bundled: bool = False
+    _conn: sqlite3.Connection | None = field(default=None, repr=False)
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def info(self) -> dict:
+        return {"id": self.id, "name": self.name or self.id, "format": self.format, "minzoom": self.minzoom,
+                "maxzoom": self.maxzoom, "bounds": self.bounds, "center": self.center,
+                "attribution": self.attribution, "description": self.description, "scheme": self.scheme,
+                "tile_count": self.tile_count, "full_zoom": self.full_zoom, "available": self.available, "reason": self.reason,
+                "bundled": self.bundled, "file": self.path.name, "size_bytes": _size(self.path)}
+
+    def tile(self, z: int, x: int, y: int) -> bytes | None:
+        if not self.available or self._conn is None or not tile_in_range(z, x, y):
+            return None
+        row = y if self.scheme == "xyz" else xyz_to_tms(z, y)
+        with self._lock:
+            r = self._conn.execute(
+                "SELECT tile_data FROM tiles WHERE zoom_level=? AND tile_column=? AND tile_row=?",
+                (z, x, row)).fetchone()
+        return bytes(r[0]) if r and r[0] is not None else None
+
+    def close(self) -> None:
+        if self._conn is not None:
+            self._conn.close()
+            self._conn = None
+
+
+def _size(p: Path) -> int | None:
+    try:
+        return p.stat().st_size
+    except OSError:
+        return None
+
+
+def _parse_floats(text: str | None, n: int) -> list[float] | None:
+    if not text:
+        return None
+    try:
+        vals = [float(v) for v in text.split(",")]
+    except ValueError:
+        return None
+    return vals if len(vals) == n else None
+
+
+def open_source(path: Path, source_id: str | None = None, bundled: bool = False) -> MBTilesSource:
+    """Open one file. Never raises for a bad file: the source comes back ``available = False`` with a reason."""
+    sid = source_id or safe_id(path.stem)
+    src = MBTilesSource(id=sid, path=path, bundled=bundled)
+    try:
+        conn = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, check_same_thread=False)
+        conn.execute("PRAGMA query_only=ON")
+        names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type IN ('table','view')")}
+        if "tiles" not in names:
+            raise MBTilesError("no tiles table")
+        meta = {}
+        if "metadata" in names:
+            meta = {str(k): (str(v) if v is not None else "") for k, v in
+                    conn.execute("SELECT name, value FROM metadata")}
+        zr = conn.execute("SELECT MIN(zoom_level), MAX(zoom_level), COUNT(*) FROM tiles").fetchone()
+        if not zr or zr[2] == 0:
+            raise MBTilesError("the file holds no tiles")
+        src.tile_count = int(zr[2])
+        per_zoom = dict(conn.execute("SELECT zoom_level, COUNT(*) FROM tiles WHERE zoom_level <= 8 GROUP BY zoom_level"))
+        full = [z for z, n in per_zoom.items() if n == 4 ** z]
+        z = 0
+        while z in full:
+            z += 1
+        src.full_zoom = z - 1 if z > 0 else None
+        src.minzoom = int(meta.get("minzoom", zr[0]) or zr[0])
+        src.maxzoom = int(meta.get("maxzoom", zr[1]) or zr[1])
+        fmt = (meta.get("format") or "").lower()
+        if not fmt:
+            first = conn.execute("SELECT tile_data FROM tiles LIMIT 1").fetchone()
+            sniffed = sniff_format(bytes(first[0])) if first and first[0] else None
+            fmt = sniffed or "png"
+        if fmt in ("pbf", "mvt"):
+            raise MBTilesError("vector tiles (pbf) are not supported; use a raster MBTiles file")
+        if fmt not in RASTER_FORMATS:
+            raise MBTilesError(f"unsupported tile format {fmt!r}")
+        src.format = "jpg" if fmt == "jpeg" else fmt
+        src.name = meta.get("name", "")[:128]
+        src.attribution = meta.get("attribution", "")[:512]
+        src.description = meta.get("description", "")[:512]
+        src.scheme = "xyz" if meta.get("scheme", "").lower() == "xyz" else "tms"
+        src.bounds = _parse_floats(meta.get("bounds"), 4)
+        src.center = _parse_floats(meta.get("center"), 3)
+        if src.bounds is None:
+            src.bounds = _bounds_from_tiles(conn, src.minzoom, src.scheme)
+        src._conn = conn
+    except (sqlite3.Error, MBTilesError, ValueError, OSError) as e:
+        src.available = False
+        src.reason = str(e) if isinstance(e, MBTilesError) else f"cannot read: {e.__class__.__name__}: {e}"
+        try:
+            conn.close()  # type: ignore[possibly-undefined]
+        except Exception:
+            pass
+    return src
+
+
+def _bounds_from_tiles(conn: sqlite3.Connection, z: int, scheme: str) -> list[float] | None:
+    import math
+    r = conn.execute("SELECT MIN(tile_column), MAX(tile_column), MIN(tile_row), MAX(tile_row) FROM tiles "
+                     "WHERE zoom_level=?", (z,)).fetchone()
+    if not r or r[0] is None:
+        return None
+    n = 1 << z
+
+    def lat(yxyz: float) -> float:
+        return math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * yxyz / n))))
+
+    if scheme == "tms":
+        ymin, ymax = n - 1 - r[3], n - 1 - r[2]
+    else:
+        ymin, ymax = r[2], r[3]
+    return [r[0] / n * 360 - 180, lat(ymax + 1), (r[1] + 1) / n * 360 - 180, lat(ymin)]
+
+
+_SAFE = re.compile(r"[^a-z0-9_-]+")
+
+
+def safe_id(stem: str) -> str:
+    s = _SAFE.sub("-", stem.lower()).strip("-")[:48]
+    return s or "map"
+
+
+class TileCache:
+    def __init__(self, max_bytes: int):
+        self.max_bytes = max_bytes
+        self._d: OrderedDict[tuple, bytes | None] = OrderedDict()
+        self.bytes = 0
+        self.hits = 0
+        self.misses = 0
+        self._lock = threading.Lock()
+
+    def get(self, key: tuple) -> tuple[bool, bytes | None]:
+        with self._lock:
+            if key in self._d:
+                self._d.move_to_end(key)
+                self.hits += 1
+                return True, self._d[key]
+            self.misses += 1
+            return False, None
+
+    def put(self, key: tuple, data: bytes | None) -> None:
+        size = len(data) if data else 16
+        if size > self.max_bytes:
+            return
+        with self._lock:
+            if key in self._d:
+                return
+            self._d[key] = data
+            self.bytes += size
+            while self.bytes > self.max_bytes and self._d:
+                _, old = self._d.popitem(last=False)
+                self.bytes -= len(old) if old else 16
+
+    def clear(self) -> None:
+        with self._lock:
+            self._d.clear()
+            self.bytes = 0
+
+    def stats(self) -> dict:
+        return {"entries": len(self._d), "bytes": self.bytes, "max_bytes": self.max_bytes, "hits": self.hits,
+                "misses": self.misses}
+
+
+class MapRegistry:
+    def __init__(self, dirs: Iterable[Path], cache_mb: int = 32, bundled_dir: Path | None = None):
+        self.dirs = [Path(d) for d in dirs]
+        self.bundled_dir = bundled_dir
+        self.cache = TileCache(cache_mb * 1024 * 1024)
+        self.sources: dict[str, MBTilesSource] = {}
+        self._lock = threading.Lock()
+        self.rescan()
+
+    def rescan(self) -> list[dict]:
+        with self._lock:
+            for s in self.sources.values():
+                s.close()
+            self.sources = {}
+            self.cache.clear()
+            for d in self.dirs:
+                if not d.is_dir():
+                    continue
+                for p in sorted(d.glob("*.mbtiles")):
+                    sid = safe_id(p.stem)
+                    base, i = sid, 2
+                    while sid in self.sources:
+                        sid = f"{base}-{i}"
+                        i += 1
+                    bundled = self.bundled_dir is not None and d.resolve() == self.bundled_dir.resolve()
+                    self.sources[sid] = open_source(p, sid, bundled=bundled)
+        return self.list()
+
+    def list(self) -> list[dict]:
+        return [s.info() for s in self.sources.values()]
+
+    def default_id(self) -> str | None:
+        avail = [s for s in self.sources.values() if s.available]
+        own = [s for s in avail if not s.bundled]
+        pick = own or avail
+        return pick[0].id if pick else None
+
+    def tile(self, source_id: str, z: int, x: int, y: int) -> tuple[bytes | None, str | None]:
+        src = self.sources.get(source_id)
+        if src is None or not src.available:
+            return None, None
+        key = (source_id, z, x, y)
+        hit, data = self.cache.get(key)
+        if not hit:
+            data = src.tile(z, x, y)
+            self.cache.put(key, data)
+        return data, RASTER_FORMATS.get(src.format, "application/octet-stream")
+
+
+def import_file(src_path: Path, map_dir: Path, name: str | None = None) -> MBTilesSource:
+    """Validate an MBTiles file and copy it into ``map_dir``. The original is not modified."""
+    src_path = Path(src_path)
+    if not src_path.is_file():
+        raise MBTilesError(f"{src_path} is not a file")
+    if src_path.suffix.lower() != ".mbtiles" and name is None:
+        raise MBTilesError("the file name must end in .mbtiles")
+    with open(src_path, "rb") as f:
+        if f.read(16) != b"SQLite format 3\x00":
+            raise MBTilesError("not an SQLite / MBTiles file")
+    probe = open_source(src_path)
+    probe.close()
+    if not probe.available:
+        raise MBTilesError(probe.reason)
+    map_dir.mkdir(parents=True, exist_ok=True)
+    dst = map_dir / (safe_id(name or src_path.stem) + ".mbtiles")
+    if dst.exists():
+        raise MBTilesError(f"{dst.name} already exists in the map folder")
+    tmp = dst.with_suffix(".mbtiles.part")
+    shutil.copyfile(src_path, tmp)
+    os.replace(tmp, dst)
+    return open_source(dst)
+
+
+def write_mbtiles(path: Path, metadata: dict, tiles: Iterable[tuple[int, int, int, bytes]],
+                  scheme_xyz_input: bool = True) -> int:
+    """Create an MBTiles file. ``tiles`` yields (z, x, y, data); y is XYZ unless ``scheme_xyz_input`` is False."""
+    if path.exists():
+        path.unlink()
+    conn = sqlite3.connect(path)
+    conn.executescript("""
+        CREATE TABLE metadata (name TEXT, value TEXT);
+        CREATE TABLE tiles (zoom_level INTEGER, tile_column INTEGER, tile_row INTEGER, tile_data BLOB);
+        CREATE UNIQUE INDEX tile_index ON tiles (zoom_level, tile_column, tile_row);
+        CREATE UNIQUE INDEX name ON metadata (name);
+    """)
+    conn.executemany("INSERT INTO metadata VALUES (?, ?)", [(k, str(v)) for k, v in metadata.items()])
+    n = 0
+    for z, x, y, data in tiles:
+        row = xyz_to_tms(z, y) if scheme_xyz_input else y
+        conn.execute("INSERT INTO tiles VALUES (?,?,?,?)", (z, x, row, sqlite3.Binary(data)))
+        n += 1
+    conn.commit()
+    conn.execute("VACUUM")
+    conn.close()
+    return n
