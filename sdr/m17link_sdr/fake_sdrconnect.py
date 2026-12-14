@@ -102,8 +102,14 @@ class FakeSdrConnect:
                 c.close()
 
     def _push(self, c, prop):
-        c.sendall(self._frame(1, json.dumps({"event_type": "property_changed", "property": prop,
-                                             "device": "primary", "value": self.props[prop]}).encode()))
+        # the client socket is non-blocking between reads: send in blocking mode, as the IQ path does, or a full
+        # send buffer (smaller on Windows) raises BlockingIOError and ends the stream
+        c.setblocking(True)
+        try:
+            c.sendall(self._frame(1, json.dumps({"event_type": "property_changed", "property": prop,
+                                                 "device": "primary", "value": self.props[prop]}).encode()))
+        finally:
+            c.setblocking(False)
 
     def _client(self, c: socket.socket):
         req = b""
@@ -141,8 +147,10 @@ class FakeSdrConnect:
                 self.log.append(m)
                 et, p, v = m.get("event_type"), m.get("property"), m.get("value")
                 if et == "get_property" and p in self.props:
+                    c.setblocking(True)
                     c.sendall(self._frame(1, json.dumps({"event_type": "get_property_response", "property": p,
                                                          "device": "primary", "value": self.props[p]}).encode()))
+                    c.setblocking(False)
                 elif et == "set_property" and p in self.props:
                     if p == "device_sample_rate" and int(float(v)) not in RATES:
                         continue                       # refused silently, as observed on real SDRconnect

@@ -48,7 +48,7 @@ def test_monitor_decodes_synthetic_and_never_forwards(app, tmp_path, monkeypatch
     v.start(cfg, realtime=False)
     assert pump(app, lambda: v.status.text() == "SOURCE ENDED")
     v.refresh()
-    texts = [v.msgs.item(r, 6).text().lstrip("‏") for r in range(v.msgs.rowCount())]
+    texts = [v.msgs.item(r, 6).text().strip("\u202b\u202c") for r in range(v.msgs.rowCount())]
     assert texts == synth.FIELD_MESSAGES
     assert all(v.msgs.item(r, 1).text() == "SYNTHETIC" for r in range(v.msgs.rowCount()))
     assert "TELEGRAM_DISABLED" in v.details.toPlainText() and v.run.api is None

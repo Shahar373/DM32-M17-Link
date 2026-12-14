@@ -575,11 +575,12 @@ def test_windows_acl_parser_is_language_neutral(tmp_path, monkeypatch):
     """icacls /save writes the DACL as SDDL (UTF-16): trustees are SIDs and aliases in every Windows language."""
     import subprocess
     sddl = "D:PAI(A;;FA;;;S-1-5-21-1-2-3-1001)(A;;FA;;;SY)(A;;0x1200a9;;;WD)(D;;FA;;;S-1-5-7)"
+    who = "S-1-5-21-1-2-3-1001"
 
     def fake_run(cmd, **kw):
         if cmd[0] == "icacls":
             pathlib.Path(cmd[3]).write_bytes(("t.txt\r\n" + sddl + "\r\n").encode("utf-16-le"))
-        out = '"PC\\\\shahar","S-1-5-21-1-2-3-1001"\r\n' if cmd[0] == "whoami" else ""
+        out = f'"PC\\\\shahar","{who}"\r\n' if cmd[0] == "whoami" else ""
         return subprocess.CompletedProcess(cmd, 0, out, "")
 
     monkeypatch.setattr(CFG.subprocess, "run", fake_run)
@@ -589,6 +590,13 @@ def test_windows_acl_parser_is_language_neutral(tmp_path, monkeypatch):
     assert CFG._user_sid() == "S-1-5-21-1-2-3-1001"
     probs = CFG._windows_acl_problems(p)
     assert len(probs) == 1 and "WD" in probs[0]
+    # the built-in Administrator account (RID 500, as on CI runners) appears as the alias LA, not as its SID
+    sddl = "D:PAI(A;;FA;;;LA)(A;;FA;;;SY)"
+    assert ["LA" in x for x in CFG._windows_acl_problems(p)] == [True]     # not you: another account
+    who = "S-1-5-21-1-2-3-500"
+    assert CFG._windows_acl_problems(p) == []
+    sddl = "D:PAI(A;;FA;;;LA)(A;;FA;;;SY)(A;;FA;;;LG)"
+    assert ["LG" in x for x in CFG._windows_acl_problems(p)] == [True]
 
 
 def test_campaign_report_needs_ground_truth_for_a_percentage(tmp_path, capsys):

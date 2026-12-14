@@ -305,8 +305,14 @@ def _windows_acl_problems(p: pathlib.Path) -> list[str]:
     if trustees is None:
         return ["could not read the token file's permissions (icacls /save)"]
     me = _user_sid()
+    mine = {me} if me else set()
+    # SDDL writes the built-in Administrator and Guest accounts (RID 500/501) as the aliases LA and LG
+    if me and me.endswith("-500"):
+        mine.add("LA")
+    if me and me.endswith("-501"):
+        mine.add("LG")
     return [f"the token file is readable by {t} (not only you): run SETUP_TELEGRAM.bat again to rewrite it"
-            for t in trustees if t not in _ACL_OK and t != me]
+            for t in trustees if t not in _ACL_OK and t not in mine]
 
 
 def token_file_problems(path: str | os.PathLike) -> list[str]:

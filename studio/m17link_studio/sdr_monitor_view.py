@@ -265,7 +265,7 @@ class SdrMonitorView(QtWidgets.QWidget):
         cfg.telegram.enabled = False                             # Studio never forwards
         return cfg
 
-    def start(self, cfg=None, realtime: bool = True):
+    def start(self, cfg=None, realtime: bool = True, label: str | None = None):
         if self.run is not None and self.thread is not None and not self.thread.is_alive():
             self.run, self.thread = None, None           # the previous source ended on its own
         if self.run is not None:
@@ -275,7 +275,7 @@ class SdrMonitorView(QtWidgets.QWidget):
         if cfg is None:
             return
         try:
-            src = runner.make_source(cfg, realtime=realtime)
+            src = runner.make_source(cfg, realtime=realtime, label=label)
         except (ValueError, OSError) as e:
             self._fail("CONFIG_ERROR", str(e))
             return
@@ -451,7 +451,8 @@ class SdrMonitorView(QtWidgets.QWidget):
                     "" if m.level_dbfs is None else f"{m.level_dbfs:.1f}", m.text]
             for c, val in enumerate(vals):
                 rtl = c == 6 and any("\u0590" <= ch <= "\u05ff" for ch in val)
-                it = QtWidgets.QTableWidgetItem("\u200f" + val if rtl else val)   # RLM: right-to-left paragraph
+                # Qt's item views lay text out in the widget's direction: embed Hebrew text right-to-left (RLE..PDF)
+                it = QtWidgets.QTableWidgetItem("\u202b" + val + "\u202c" if rtl else val)
                 if c == 6:
                     it.setTextAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter
                                         if any("֐" <= ch <= "׿" for ch in val) else

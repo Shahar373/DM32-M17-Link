@@ -22,6 +22,7 @@ packaged DLL (`windows-validation` job). `TEST_OFFLINE.bat` from the package als
 | Block sizes | 1, 7, 1000, 4096, random 1..200000, 1 M samples | pass |
 | Sample rates | 62.5k, 125k, 250k, 500k, 1M, 2M (every SDRconnect rate up to 2M) | pass |
 | Frequency error | ±1.5 kHz and ±3 kHz | pass |
+| Frequency error, measured once (not a test) | strong clean signal, 10 messages: all decoded from -7.5 to +7.5 kHz, none at ±8 kHz (channel filter edge). Weak signals lose margin sooner; the tests assert ±3 kHz | info |
 | int16 path | SDRconnect's S16 format: hard clipped (amplitude 2.5) and a few LSBs | pass |
 | Duplicates | the same text sent twice gives two messages; the same packet event seen twice gives one | pass |
 | Discontinuity | 40 ms cut in a transmission: that message dropped, the next decoded | pass |
