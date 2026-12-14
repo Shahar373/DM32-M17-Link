@@ -1567,12 +1567,16 @@ static void co_select(uint16_t i, bool hold)
 	const m17l_msg_t *m = l ? m17l_msgr_find(&a->msgr, l) : NULL;
 	ui_pop();
 #if CONFIG_M17LINK_MSG_UX
-	static char why_t[64];	// the toast keeps the pointer
+	static char why_t[112];	// the toast keeps the pointer
 	if (m != NULL && m->state == M17L_MSG_FAILED && m->why != M17L_WHY_NONE) {
 		sbuf_t wb;
 		sb_init(&wb, why_t, sizeof why_t);
 		sb_str(&wb, TR(M17A_TOAST_NOT_SENT_WHY, "Not sent: "));
 		sb_str(&wb, why_word(m->why));
+		// sending again can help only when the cause may pass (as the old toast said); not for a setting or the text
+		if (m->why != M17L_WHY_IDENTITY && m->why != M17L_WHY_DESTINATION && m->why != M17L_WHY_INHIBIT &&
+		    m->why != M17L_WHY_MODE && m->why != M17L_WHY_TOO_LONG)
+			sb_str(&wb, TR(M17A_TOAST_RETRY, " (Sent > Send again)"));
 		ui_toast(why_t);
 	} else
 #endif

@@ -198,13 +198,18 @@
  msgctxt "M17A_DET_UNKNOWN"
  msgid "No receipt so far. It can still arrive with the station's next transmission. The radio does not send the message again by itself."
  msgstr "עדיין לא הגיע אישור. הוא יכול להגיע עם השידור הבא של התחנה. המכשיר לא שולח את ההודעה שוב מעצמו."
-@@ -655,6 +825,11 @@
+@@ -655,6 +825,16 @@
  msgstr "מעל 80 בתים נשלחת כ-M17 SMS ללא אישור מסירה. בחרו שליחה שוב כדי לשלוח"
  
  #: core/m17link/m17link_ui.c
 +msgctxt "M17A_TOAST_NOT_SENT_WHY"
 +msgid "Not sent: "
 +msgstr "לא נשלחה: "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_TOAST_RETRY"
++msgid " (Sent > Send again)"
++msgstr " (יוצאות > שליחה חוזרת)"
 +
 +#: core/m17link/m17link_ui.c
  msgctxt "M17A_TOAST_NOT_SENT"
@@ -236,7 +241,7 @@
 +	./m17lReasonsEn --geom 240x320 --out out/m17r/en_refuse_inhibit.png --script "m17apps:refuse,inhibit $(M17R_SEND) expect:m17a_state=failed expect:m17a_why=inhibit expect:toast=Not_sent:_TX_inhibited" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
 +	UI_LANG=he ./m17lReasonsHe --geom 240x320 --out out/m17r/he_refuse_inhibit.png --script "m17apps:refuse,inhibit $(M17R_SEND) expect:m17a_why=inhibit expect:toast=לא_נשלחה:_השידור_חסום" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
 +	./m17lReasonsEn --geom 240x320 --out out/m17r/en_refuse_identity.png --script "m17apps:refuse,identity $(M17R_SEND) expect:m17a_why=identity expect:toast=Not_sent:_no_valid_callsign" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
-+	./m17lReasonsEn --geom 240x320 --out out/m17r/en_refuse_plain.png --script "m17apps:refuse $(M17R_SEND) expect:m17a_why=refused expect:toast=Not_sent:_refused" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./m17lReasonsEn --geom 240x320 --out out/m17r/en_refuse_plain.png --script "m17apps:refuse $(M17R_SEND) expect:m17a_why=refused expect:toast=Not_sent:_refused_(Sent_>_Send_again)" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
 +	./m17lReasonsEn --geom 240x320 --out out/m17r/en_waiting.png --script "m17apps:hold $(M17R_SEND) wait:500 down ok expect:screen=m17a-sent expect:focusvalue=waiting_for_channel" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
 +	UI_LANG=he ./m17lReasonsHe --geom 240x320 --out out/m17r/he_waiting.png --script "m17apps:hold $(M17R_SEND) wait:500 down ok expect:screen=m17a-sent expect:focusvalue=ממתין_לערוץ" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
 +	./m17lReasonsEn --geom 240x320 --out out/m17r/en_sent_list_busy.png --script "m17apps:fail,busy $(M17R_SEND) wait:500 down ok expect:screen=m17a-sent expect:focusvalue=channel_busy" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }

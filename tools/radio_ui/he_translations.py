@@ -184,6 +184,7 @@ HE = {
     "M17A_DET_SENT_BCAST": "שודרה. להודעות לכולם אין אישור מסירה.",
     "M17A_DET_SENT_LOCAL": "שודרה. לא התבקש אישור, ולכן המסירה לא ידועה.",
     "M17A_TOAST_NOT_SENT_WHY": "לא נשלחה: ",
+    "M17A_TOAST_RETRY": " (יוצאות > שליחה חוזרת)",
 }
 
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "he_phase11.json"), encoding="utf-8") as _f:
