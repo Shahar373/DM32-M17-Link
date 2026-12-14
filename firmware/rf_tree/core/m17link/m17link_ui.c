@@ -409,8 +409,14 @@ static void lq_item(uint16_t i, ui_item_t *it)
 	m17l_addr_text(s->addr, it->label);
 	sb_init(&b, it->value, sizeof it->value);
 	if (ui_svc_m17_linkq(s->addr, &q) && (q.valid & UI_LQ_RSSI)) {
+		// The station's last measured signal, with its age (Phase 11.6): a value from minutes ago must not read as
+		// the signal now
 		sb_i32(&b, q.rssi_dbm);
 		sb_str(&b, " dBm");
+		if (q.valid & UI_LQ_AGE) {
+			sb_str(&b, ", ");
+			age_text(&b, (apps() != NULL ? apps()->ops.now_ms(apps()->ops.ctx) : 0) - q.age_ms);
+		}
 	} else {
 		sb_str(&b, TR(M17A_LQ_NO_DATA, "no data"));
 		it->flags |= UI_ITEM_DIM;
