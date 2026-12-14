@@ -312,16 +312,27 @@ static bool tx_data(uint8_t out[8])
 // The critical section covers only the exchange's state changes; copies and the CRC run outside it
 static void q_lock(void *ctx) { (void)ctx; taskENTER_CRITICAL(); }
 static void q_unlock(void *ctx) { (void)ctx; taskEXIT_CRITICAL(); }
-static m17l_qsync_t qsync = {
-	.ops = {.lock = q_lock, .unlock = q_unlock},
-	.state = M17L_QSYNC_EMPTY,
-	.set_status = M17L_QSYNC_STATUS_NONE,
-};
+// Zero-initialized (.bss), so its ~236 bytes (628 with msg-long) are not copied from flash at boot. Both tasks reach it
+// only through qs(), which initializes it once inside the critical section: the UI task (started first) and the host
+// task (started later by hostlink_start) can each be the first user, and neither can see it half-initialized. Once
+// ops.lock is set it never changes, so the test outside the section is only a fast path
+static m17l_qsync_t qsync;
+static m17l_qsync_t *qs(void)
+{
+	if (qsync.ops.lock == NULL) {
+		static const m17l_qsync_ops_t ops = {.lock = q_lock, .unlock = q_unlock};
+		taskENTER_CRITICAL();
+		if (qsync.ops.lock == NULL)
+			m17l_qsync_init(&qsync, &ops);
+		taskEXIT_CRITICAL();
+	}
+	return &qsync;
+}
 static uint8_t qsync_out[M17L_QSYNC_HDR + M17L_QUICK_REC_MAX];	// host task only
 
 size_t m17l_rf_quick_get(const uint8_t **out)
 {
-	size_t n = m17l_qsync_get(&qsync, qsync_out, sizeof qsync_out);
+	size_t n = m17l_qsync_get(qs(), qsync_out, sizeof qsync_out);
 	*out = qsync_out;
 	return n;
 }
@@ -329,7 +340,7 @@ size_t m17l_rf_quick_get(const uint8_t **out)
 uint8_t m17l_rf_quick_set(const uint8_t *rec, size_t len, uint8_t *seq)
 {
 	bool busy;
-	m17l_quick_status_t st = m17l_qsync_set(&qsync, rec, len, seq, &busy);
+	m17l_quick_status_t st = m17l_qsync_set(qs(), rec, len, seq, &busy);
 	return busy ? 0xFEu : (uint8_t)st;
 }
 
@@ -362,7 +373,7 @@ void m17l_rf_apps_poll(void)
 		m17VoiceSetRxData(rx_data);
 	}
 	m17l_apps_poll(&app);
-	m17l_qsync_service(&qsync, &app.msgr);
+	m17l_qsync_service(qs(), &app.msgr);
 }
 
 // ---- health ----
