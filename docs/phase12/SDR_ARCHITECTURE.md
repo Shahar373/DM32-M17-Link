@@ -5,8 +5,8 @@ Receive only, from the antenna to an optional Telegram notification. Nothing in 
 no PTT, no acknowledgement, no network listener.
 
 ```
- RSP1B ─USB─ SDRplay API ─ SDRconnect ─ws://127.0.0.1:5454─┐
- ADALM-Pluto / RSP (SoapySDR, RX stream only) ─────────────┤   sources.py: IqSource.read() -> Block(z, wall, gap, retuned)
+ RSP1A/RSP1B ─USB─ SDRplay API ─ SDRconnect ─ws://127.0.0.1:5454─┐
+ ADALM-Pluto / RSP (SoapySDR, RX stream only) ─────────────┤   sources.py: IqSource.read() -> Block(z, wall, gap, retuned, device_changed)
  SigMF / raw recording (REPLAY or SYNTHETIC) ──────────────┤   stats: rate measured against wall clock, gaps, overflows,
  Synthetic scene (real M17 encoder) ───────────────────────┘          repeated buffers, overload reports
                                 │

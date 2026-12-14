@@ -105,7 +105,7 @@ cp "$ROOT/LICENSE" "$P/LICENSE.txt"
 cp "$ROOT/THIRD_PARTY_NOTICES.md" "$P/"
 cp "$ROOT/docs/install/WINDOWS.md" "$P/docs/" 2>/dev/null || true
 cp "$ROOT/docs/install/ONAIR.md" "$P/docs/" 2>/dev/null || true
-for f in FIELD_TEST_TODAY_HE.md RSP1B_WINDOWS_SETUP.md TELEGRAM_SETUP_WINDOWS.md PLUTO_WINDOWS_SETUP.md \
+for f in FIELD_TEST_TODAY_HE.md SDRPLAY_WINDOWS_SETUP.md TELEGRAM_SETUP_WINDOWS.md PLUTO_WINDOWS_SETUP.md \
 	DECODER_VALIDATION.md KNOWN_ISSUES.md; do
 	[ -f "$ROOT/docs/phase12/$f" ] && cp "$ROOT/docs/phase12/$f" "$P/docs/"
 done
@@ -149,7 +149,8 @@ TEST_OFFLINE.bat          SDR receiver: offline end-to-end test on SYNTHETIC IQ 
 CHECK_SDR.bat             SDR receiver: checks Python, core, SDRplay service, SDRconnect, config (read only)
 SETUP_TELEGRAM.bat        SDR receiver: setup wizard (channel, SDR, allowed callsigns, private Telegram chat)
 TEST_TELEGRAM.bat         SDR receiver: one labelled test notification to your private chat
-START_RSP1B_RX.bat        SDR receiver: RSP1B through SDRconnect, receive only (docs\\FIELD_TEST_TODAY_HE.md)
+START_SDRPLAY_RX.bat      SDR receiver: SDRplay RSP1A or RSP1B through SDRconnect (the active one), receive only
+                          (docs\\FIELD_TEST_TODAY_HE.md); START_RSP1B_RX.bat is the same, kept for older notes
 START_PLUTO_RX.bat        SDR receiver: ADALM-Pluto through SoapySDR, receive only
 onair\\*.onairplugin       OnAir SDR plugin package: NOT yet verified in a real OnAir install
 docs\\                     install guides

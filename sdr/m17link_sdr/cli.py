@@ -59,7 +59,8 @@ def render(st: dict) -> str:
         f"M17Link SDR receiver {__version__}   RECEIVE ONLY   [{st['label']}]   uptime {st['uptime_s']:.0f} s",
         "",
         f"  STATUS            {st['status']}" + (f"  ({st['error']})" if st["error"] else ""),
-        f"  Receiver          {st['source']}: {st['device']}" + (f"  serial {st['serial']}" if st["serial"] else ""),
+        f"  Receiver          {st['device'] or '(none)'} via {st['source']}"
+        + (f"  serial {st['serial']}" if st["serial"] else "") + _caps_text(st.get("caps") or {}),
         f"  Target channel    {ch}      SDR centre {cen}",
         f"  IQ                {st['rate'] or 0:.0f} S/s set, {st['measured_rate'] or '-'} S/s measured, "
         f"{st['iq_samples']:,} samples",
@@ -140,7 +141,7 @@ def cmd_setup(a) -> int:
         except ValueError:
             pass
         print("   That is not a frequency in MHz.")
-    r.source = _ask("   SDR source: sdrconnect (RSP1B through SDRconnect), soapy, pluto", r.source)
+    r.source = _ask("   SDR source: sdrconnect (SDRplay RSP1A / RSP1B through SDRconnect), soapy, pluto", r.source)
     if r.source == "sdrconnect":
         print("   SDRconnect must be running with Preferences -> WebSocket Server enabled (port 5454).")
         rep = checker.Report()
@@ -148,14 +149,19 @@ def cmd_setup(a) -> int:
         for it in rep.items:
             print(f"   [{it['level']}] {it['check']}: {it['detail']}")
         devs = [d.strip() for d in props.get("valid_devices", "").split(",") if d.strip()]
-        if len(devs) > 1:
-            print("   Devices: " + "; ".join(f"{i}: {d}" for i, d in enumerate(devs)))
-            r.device_serial = _ask("   Device serial to use (empty: SDRconnect's active device)", r.device_serial)
+        if devs:
+            print(f"   Receivers in SDRconnect: {'; '.join(devs)} (active: {props.get('active_device') or 'none'})")
+        print("   Leave the next two empty to use whichever receiver SDRconnect has active (recommended).")
+        r.device_name = _ask("   Receiver display name to insist on (exactly as listed)", r.device_name)
+        if r.device_name and devs and r.device_name not in devs:
+            print(f"   Note: {r.device_name!r} is not connected now; the receiver will say so when it starts.")
+        r.device_serial = _ask("   Or its serial number", r.device_serial)
         r.sample_rate = float(_ask("   IQ sample rate (250000 recommended)", f"{r.sample_rate:.0f}"))
     elif r.source in ("soapy", "pluto"):
         r.soapy_args = _ask("   SoapySDR device args", "driver=plutosdr" if r.source == "pluto" else r.soapy_args)
         r.sample_rate = float(_ask("   IQ sample rate", "2000000" if r.sample_rate < 1e6 else f"{r.sample_rate:.0f}"))
-    r.receiver_name = _ask("   Receiver name shown in notifications", r.receiver_name)
+    r.receiver_name = _ask("   Optional station label for notifications (the actual receiver is always shown)",
+                           r.receiver_name)
     f = cfg.filters
     while True:
         cs = _ask("   Your own callsign(s) to forward (comma separated): only these are ever forwarded",
@@ -233,14 +239,24 @@ def cmd_setup(a) -> int:
         print("\nNot saved, the configuration has problems:\n  " + "\n  ".join(errs))
         return 1
     p = C.save(cfg, path)
-    print(f"\nSaved {p}. Forwarding is {'ON' if t.enabled else 'OFF'}. Next: TEST_OFFLINE.bat, then START_RSP1B_RX.bat")
+    print(f"\nSaved {p}. Forwarding is {'ON' if t.enabled else 'OFF'}. Next: TEST_OFFLINE.bat, then START_SDRPLAY_RX.bat")
     return 0
+
+
+def _caps_text(c: dict) -> str:
+    out = ""
+    if c.get("lna_state_min") is not None and c.get("lna_state_max") is not None:
+        out += f"   LNA {c['lna_state_min']}..{c['lna_state_max']}"
+    if c.get("antennas"):
+        out += f"   antennas {', '.join(c['antennas'])}"
+    return out
 
 
 def test_text(cfg) -> str:
     now = datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
     return ("🧪 M17LINK — TELEGRAM TEST\n\nThis is a Telegram-only test from the M17Link SDR receiver setup. "
-            f"It was NOT received over the air.\nReceiver: {cfg.receiver.receiver_name}\nTime: {now}\n\n"
+            f"It was NOT received over the air.\nReceiver: {cfg.receiver.receiver_name or 'not used in this test'}\n"
+            f"Time: {now}\n\n"
             "בדיקת טלגרם בלבד: ההודעה לא התקבלה מהרדיו.")
 
 
@@ -279,7 +295,6 @@ def cmd_offline_test(a) -> int:
     ch = 433_475_000.0
     cfg = C.Config()
     cfg.receiver.channel_hz, cfg.receiver.sample_rate, cfg.receiver.lo_offset_hz = ch, a.rate, 50_000.0
-    cfg.receiver.receiver_name = "RSP1B (SIMULATED)"
     cfg.filters.allowed_sources = [me]
     cfg.telegram.enabled, cfg.telegram.chat_id, cfg.telegram.token_file = True, 12345, "(mock)"
     api = MockBotApi(chat_ids=[12345])
@@ -335,6 +350,10 @@ def cmd_run(a) -> int:
         return 2
     if a.source:
         cfg.receiver.source = a.source
+    if a.device_name is not None:
+        cfg.receiver.device_name = a.device_name
+    if a.device_serial is not None:
+        cfg.receiver.device_serial = a.device_serial
     errs = C.validate(cfg, for_live=cfg.receiver.source in ("sdrconnect", "soapy", "pluto"))
     if errs:
         print("Configuration problems:\n  " + "\n  ".join(errs))
@@ -459,6 +478,8 @@ def main(argv=None) -> int:
     p.add_argument("--source", choices=["sdrconnect", "soapy", "pluto", "file", "synthetic"])
     p.add_argument("--seconds", type=float, default=0)
     p.add_argument("--no-telegram", action="store_true")
+    p.add_argument("--device-name", help="SDRconnect receiver display name (default: the active one)")
+    p.add_argument("--device-serial", help="SDRconnect receiver serial number (default: the active one)")
     p.add_argument("--plain", action="store_true", help="one JSON status line per second instead of the screen")
     p.add_argument("--record", type=float, metavar="SECONDS", default=0,
                    help="also record the first SECONDS of IQ to SigMF ci16 (at most 600; off by default)")

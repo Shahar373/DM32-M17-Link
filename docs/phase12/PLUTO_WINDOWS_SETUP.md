@@ -31,4 +31,4 @@ run with the real SoapyPlutoSDR driver.
   correction, the receiver notes this, and you have to change `channel_hz` instead.
 
 `START_PLUTO_RX.bat` starts it. Everything else (status screen, Telegram, logs, `--record`) is the same as for the
-RSP1B.
+SDRplay receivers.

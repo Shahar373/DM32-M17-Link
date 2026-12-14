@@ -108,10 +108,11 @@ def check_sdrplay(rep: Report, procs: list[str]) -> None:
     others = [p for p in procs if p.lower() in {c.lower() for c in COMPETING}]
     if others:
         rep.add(INFO, "SDR programs running", ", ".join(sorted(set(others))),
-                "only ONE program may use the RSP1B. With source = sdrconnect keep SDRconnect and close the rest")
+                "only ONE program may use an SDRplay receiver. With source = sdrconnect keep SDRconnect and close the rest")
 
 
-def check_sdrconnect(rep: Report, host: str, port: int, procs: list[str]) -> dict:
+def check_sdrconnect(rep: Report, host: str, port: int, procs: list[str], device_name: str = "",
+                     device_serial: str = "") -> dict:
     running = [p for p in procs if p.lower().startswith("sdrconnect")]
     if os.name == "nt":
         if len(running) > 1:
@@ -119,7 +120,7 @@ def check_sdrconnect(rep: Report, host: str, port: int, procs: list[str]) -> dic
         elif running:
             rep.add(OK, "SDRconnect process", running[0])
         else:
-            rep.add(WARN, "SDRconnect process", "not running", "start SDRconnect (and connect the RSP1B)")
+            rep.add(WARN, "SDRconnect process", "not running", "start SDRconnect with the receiver (RSP1A, RSP1B) connected")
     from . import sources, wsclient
     src = sources.SdrConnectSource(host, port, control=False)
     props = {}
@@ -147,10 +148,33 @@ def check_sdrconnect(rep: Report, host: str, port: int, procs: list[str]) -> dic
         return {}
     rep.add(OK, f"SDRconnect WebSocket API ({host}:{port})", f"API {props.get('api_version', '?')}")
     dev = props.get("active_device") or ""
-    if dev or props.get("valid_devices"):
-        rep.add(OK, "SDR device in SDRconnect", f"active: {dev or '(none)'}; available: {props.get('valid_devices', '')}")
+    valid = [d.strip() for d in props.get("valid_devices", "").split(",") if d.strip()]
+    if dev:
+        rep.add(OK, "SDR receiver in SDRconnect", f"active: {dev}; connected: {', '.join(valid) or dev}")
+    elif valid:
+        rep.add(WARN if len(valid) == 1 else FAIL, "SDR receiver in SDRconnect",
+                f"none active; connected: {', '.join(valid)}",
+                "the receiver opens the only one by itself" if len(valid) == 1 else
+                "select one in SDRconnect, or set device_name in the configuration")
     else:
-        rep.add(FAIL, "SDR device in SDRconnect", "no device", "check the RSP1B's USB cable; SDRconnect must show it")
+        rep.add(FAIL, "SDR receiver in SDRconnect", "no receiver",
+                "check the receiver's USB cable (RSP1A, RSP1B); SDRconnect itself must show it")
+    if device_name:
+        if device_name == dev:
+            rep.add(OK, "Configured receiver", f"{device_name} is active")
+        elif device_name in valid:
+            rep.add(INFO, "Configured receiver", f"{device_name} is connected; the receiver will switch to it")
+        else:
+            rep.add(FAIL, "Configured receiver", f"{device_name!r} is not connected (connected: "
+                    f"{', '.join(valid) or 'none'})", "connect it, or clear device_name to use the active receiver")
+    elif device_serial:
+        rep.add(INFO, "Configured receiver", f"serial {device_serial}: SDRconnect's API reports names only, so it "
+                "is checked when the receiver starts", "device_name is easier to check")
+    else:
+        rep.add(INFO, "Configured receiver", "none: the receiver uses whichever one SDRconnect has active")
+    if props.get("lna_state_min") is not None:
+        rep.add(INFO, "Receiver capabilities", f"LNA state {props.get('lna_state_min')}..{props.get('lna_state_max')}"
+                f" at the current frequency; antennas: {props.get('valid_antennas') or 'not selectable'}")
     if props.get("can_control", "").lower() == "false":
         rep.add(WARN, "Device control", "SDRconnect cannot control the device (another client?)",
                 "close other SDR programs, or set control = false to use SDRconnect's current settings")
@@ -227,7 +251,8 @@ def run(path: str | None = None, *, online: bool = False, as_json: bool = False)
     src = getattr(getattr(cfg, "receiver", None), "source", "sdrconnect")
     check_sdrplay(rep, procs)
     if src == "sdrconnect":
-        check_sdrconnect(rep, cfg.receiver.host if cfg else "127.0.0.1", cfg.receiver.port if cfg else 5454, procs)
+        check_sdrconnect(rep, cfg.receiver.host if cfg else "127.0.0.1", cfg.receiver.port if cfg else 5454, procs,
+                         cfg.receiver.device_name if cfg else "", cfg.receiver.device_serial if cfg else "")
     if src in ("soapy", "pluto") or shutil.which("SoapySDRUtil"):
         check_soapy(rep, cfg.receiver.soapy_args if cfg and src == "soapy" else None)
     if as_json:

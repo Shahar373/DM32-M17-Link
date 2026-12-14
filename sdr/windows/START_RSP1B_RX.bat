@@ -1,9 +1,5 @@
 @echo off
 rem SPDX-License-Identifier: MIT
-rem Receive only: RSP1B through SDRconnect (WebSocket Server on port 5454). Forwards allowed messages to Telegram if enabled.
-call "%~dp0_m17sdr_env.bat" || goto :end
-%M17_PY% -m m17link_sdr run --source sdrconnect %*
-:end
-set M17_RC=%ERRORLEVEL%
-if not defined M17_NOPAUSE pause
-exit /b %M17_RC%
+rem Kept for older instructions: the same as START_SDRPLAY_RX.bat, which works with an RSP1A or an RSP1B
+rem (whichever SDRconnect has active). It does not insist on an RSP1B.
+call "%~dp0START_SDRPLAY_RX.bat" %*

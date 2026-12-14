@@ -47,14 +47,16 @@ class Receiver:
     channel_hz: float = 0.0             # the M17 channel the DM32 transmits on (required)
     sample_rate: float = 250_000.0
     lo_offset_hz: float = 50_000.0      # the SDR is tuned this far below the channel (keeps the DC spike out)
-    receiver_name: str = "RSP1B"
+    receiver_name: str = ""             # optional label for notifications; the actual device is always shown
     # SDRconnect
     host: str = "127.0.0.1"
     port: int = 5454
     control: bool = True                # set rate and centre in SDRconnect; false: use what SDRconnect is set to
     lna_state: int = -1                 # -1: leave SDRconnect's RF gain as it is
-    device_serial: str = ""
-    # SoapySDR (RSP1B through SoapySDRPlay3, PLUTO through SoapyPlutoSDR)
+    device_name: str = ""               # empty: SDRconnect's active receiver (RSP1A, RSP1B, ...)
+    device_serial: str = ""             # or choose one by serial number
+    reconnect_s: float = 5.0            # a lost receiver or SDRconnect is retried this often (0: stop instead)
+    # SoapySDR (SDRplay RSP1A / RSP1B through SoapySDRPlay3, PLUTO through SoapyPlutoSDR)
     soapy_args: str = "driver=sdrplay"
     gain_db: float = -1.0               # -1: AGC
     antenna: str = ""

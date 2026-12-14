@@ -3,8 +3,8 @@
 
 Everything here is **SYNTHETIC**. The transmissions are made by M17Link's own M17 encoder (`m17_tx_packet_symbols`,
 the code the DM32 firmware links), FM-modulated to complex IQ, and decoded by `m17_iq_rx_*` plus the
-`m17link_sdr.decoder` message layer. This proves the software chain. It does not prove the RF path, the RSP1B's
-sensitivity or SDRconnect's behaviour, so no sensitivity figure here is a measured RSP1B or Pluto figure.
+`m17link_sdr.decoder` message layer. This proves the software chain. It does not prove the RF path, the RSP1A's or RSP1B's
+sensitivity or SDRconnect's behaviour, so no sensitivity figure here is a measured RSP1A, RSP1B or Pluto figure.
 
 Suite: `tests/sdr/test_sdr_receiver.py`. It runs in CI on Linux (`linux` job) and on Windows, against the
 packaged DLL (`windows-validation` job). `TEST_OFFLINE.bat` from the package also runs on the Windows runner.
@@ -36,5 +36,5 @@ packaged DLL (`windows-validation` job). `TEST_OFFLINE.bat` from the package als
 | Config and secrets | validation messages; no token field in the config; token file mode 0600 (POSIX) or icacls (Windows); token absent from errors and logs | pass |
 | Event trail | RF_DETECTED, M17_SYNC, LSF_VALID, PACKET_RECEIVED, CRC_VALID, MESSAGE_DECODED, MESSAGE_ACCEPTED, TELEGRAM_QUEUED, TELEGRAM_API_ACCEPTED, MESSAGE_FILTERED | pass |
 
-Not covered yet: real RSP1B IQ (LIVE_SDR_UNVERIFIED), real SDRconnect timing and buffering, the Pluto through SoapySDR
+Not covered yet: real RSP1A / RSP1B IQ (LIVE_SDR_UNVERIFIED), real SDRconnect timing and buffering, the Pluto through SoapySDR
 path, and DM32 transmitter frequency error and deviation as measured.

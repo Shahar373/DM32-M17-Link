@@ -24,10 +24,10 @@ Built and tested on Linux. Built with MinGW and MSVC in CI.
 
 ## Running OnAir and the SDR receiver together
 
-Don't. OnAir and SDRconnect both want the RSP1B, and only one program at a time can own an SDRplay device. Use one
+Don't. OnAir and SDRconnect both want the RSP1A or RSP1B, and only one program at a time can own an SDRplay device. Use one
 of them:
 
-- **SDRconnect + M17Link SDR receiver** (`START_RSP1B_RX.bat`): the Telegram bridge, the session logs and the IQ
+- **SDRconnect + M17Link SDR receiver** (`START_SDRPLAY_RX.bat`): the Telegram bridge, the session logs and the IQ
   recorder.
 - **OnAir + M17Link plugin**: OnAir's display, with no Telegram.
 

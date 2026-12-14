@@ -2,10 +2,10 @@
 # Copyright (c) 2026 The DM32-M17-Link Authors
 """Studio "SDR monitor" tab (Phase 12, B1-B3): the receive-only SDR receiver inside Studio.
 
-Same engine as START_RSP1B_RX.bat (m17link_sdr.ReceiverRun): source -> M17 decoder -> session log, plus a live
+Same engine as START_SDRPLAY_RX.bat (m17link_sdr.ReceiverRun): source -> M17 decoder -> session log, plus a live
 spectrum and waterfall of the IQ around the channel, the stage counters and the decoded messages.
 
-Receive only. Studio never forwards to Telegram (use START_RSP1B_RX.bat for that), never transmits and never touches a
+Receive only. Studio never forwards to Telegram (use START_SDRPLAY_RX.bat for that), never transmits and never touches a
 radio. The SDR controls change only SDRconnect's receive path (LNA state, antenna), and only when the operator
 presses Apply. Levels are uncalibrated dBFS."""
 from __future__ import annotations
@@ -155,7 +155,7 @@ class SdrMonitorView(QtWidgets.QWidget):
         v = QtWidgets.QVBoxLayout(self)
         form = QtWidgets.QHBoxLayout()
         self.source = QtWidgets.QComboBox()
-        self.source.addItems(["SYNTHETIC demo (no hardware)", "RSP1B via SDRconnect", "Pluto via SoapySDR",
+        self.source.addItems(["SYNTHETIC demo (no hardware)", "SDRplay RSP1A / RSP1B via SDRconnect", "Pluto via SoapySDR",
                               "Recording (SigMF / raw)…"])
         self.channel = QtWidgets.QDoubleSpinBox()
         self.channel.setDecimals(6)
@@ -231,7 +231,7 @@ class SdrMonitorView(QtWidgets.QWidget):
         split.addWidget(self.details)
         split.setStretchFactor(0, 3)
         v.addWidget(split, 1)
-        note = QtWidgets.QLabel("RECEIVE ONLY. Studio never forwards to Telegram (START_RSP1B_RX.bat does, for "
+        note = QtWidgets.QLabel("RECEIVE ONLY. Studio never forwards to Telegram (START_SDRPLAY_RX.bat does, for "
                                 "allow-listed callsigns) and never transmits. Levels are uncalibrated dBFS.")
         note.setWordWrap(True)
         v.addWidget(note)
@@ -394,11 +394,17 @@ class SdrMonitorView(QtWidgets.QWidget):
         self._paint_status("SOURCE ENDED" if ended and s["status"] in ("IQ_STALLED", "PACKET_VALID", "M17_DETECTED",
                                                                        "RECEIVING_IQ", "NO_M17_SYNC")
                            else s["status"])
-        self.label.setText(f"[{s['label']}]  {s['source']}: {s['device']}")
+        self.label.setText(f"[{s['label']}]  {s['source']}: {s['device'] or '(no receiver)'}"
+                           + (f"  serial {s['serial']}" if s.get("serial") else ""))
         src = run.src
-        if hasattr(src, "props") and self.antenna.count() == 0:
-            ants = [a.strip() for a in src.props.get("valid_antennas", "").split(",") if a.strip()]
+        # the controls follow the receiver SDRconnect has active (RSP1A, RSP1B, ...): refilled when it changes
+        if hasattr(src, "props") and (self.antenna.count() == 0 or s["device"] != getattr(self, "_ctl_device", None)):
+            self._ctl_device = s["device"]
+            ants = list((s.get("caps") or {}).get("antennas") or
+                        [a.strip() for a in src.props.get("valid_antennas", "").split(",") if a.strip()])
+            self.antenna.clear()
             self.antenna.addItems(ants)
+            self.antenna.setEnabled(bool(ants))
             if src.props.get("active_antenna") in ants:
                 self.antenna.setCurrentText(src.props["active_antenna"])
             try:

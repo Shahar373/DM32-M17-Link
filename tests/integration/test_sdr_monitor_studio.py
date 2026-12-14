@@ -96,3 +96,26 @@ def test_monitor_lna_control_and_bounded_recording(app, tmp_path, monkeypatch):
     assert meta["global"]["m17link:label"] == "LIVE" and meta["global"]["core:datatype"] == "ci16_le"
     data = v.rec_path.with_name(v.rec_path.name.replace(".sigmf-meta", ".sigmf-data"))
     assert data.stat().st_size == 250_000 * 4                     # exactly the 1 s limit
+
+
+def test_monitor_follows_the_active_sdrplay_receiver(app, tmp_path, monkeypatch):
+    """RSP1A first, then the operator switches SDRconnect to an RSP1B: label, LNA range and antennas follow."""
+    from m17link_sdr import config
+    from m17link_sdr.fake_sdrconnect import FakeSdrConnect
+    monkeypatch.setattr(config.Config, "log_dir", lambda self: tmp_path / "sessions")
+    ch = 433_475_000.0
+    a, b = "RSP1A (SIMULATED)", "RSP1B (SIMULATED)"
+    caps = {a: {"lna_max": 9, "antennas": "", "serial": "SIM1"}, b: {"lna_max": 8, "antennas": "Antenna A,Antenna B",
+                                                                       "serial": "SIM2"}}
+    srv = FakeSdrConnect([{"kind": "silence", "seconds": 5.0}], channel_hz=ch, devices=f"{a},{b}", caps=caps,
+                         switch_device_after_s=(1.0, b))
+    try:
+        v = _view()
+        cfg = config.Config()
+        cfg.receiver.source, cfg.receiver.channel_hz, cfg.receiver.port = "sdrconnect", ch, srv.port
+        v.start(cfg)
+        assert pump(app, lambda: a in v.label.text() and v.lna.maximum() == 9 and not v.antenna.isEnabled())
+        assert pump(app, lambda: b in v.label.text() and v.lna.maximum() == 8 and v.antenna.count() == 2)
+        v.stop()
+    finally:
+        srv.close()

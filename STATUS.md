@@ -1,6 +1,26 @@
 # Status
 
-Last updated: 2026-12-14 (Phase 11, offline development), branch `claude/eloquent-meitner-ukhjdw`.
+Last updated: 2026-12-14 (Phase 12, offline development), branch `claude/eloquent-meitner-ukhjdw`.
+
+**Phase 12: live SDR receiver and Telegram bridge (receive only; host and Windows CI verified; LIVE_SDR_UNVERIFIED).**
+Details: [docs/phase12/](docs/phase12/), report [docs/release/PHASE12_REPORT_HE.md](docs/release/PHASE12_REPORT_HE.md).
+- `sdr/`: IQ from an SDRplay RSP1A or RSP1B through SDRconnect (WebSocket API 1.0.3; the active receiver by
+  default, or one chosen by name or serial; capabilities read from the device; reconnects after a loss), SoapySDR (sdrplay, plutosdr, RX only), a SigMF
+  file or a synthetic scene; M17 SMS, VD RAW and VD in Codec 2 1600 streams decoded with CRC, UTF-8 and duplicate
+  checks; staged status NO_DEVICE ... PACKET_VALID; per-session events.jsonl, messages.csv and summary.json.
+- Telegram: receive-only forwarding of LIVE messages from allow-listed callsigns to one private chat; synthetic and
+  replayed messages never reach a real chat; token in a user-only file, never in arguments, logs or reports.
+- Studio "SDR monitor (RX)" tab with spectrum, waterfall, LNA/antenna control and bounded SigMF recording; the OnAir
+  plugin now shows VD messages; campaign (TEST 001-100) analysis, a 9-case IQ regression dataset and a benchmark.
+- HOST_VERIFIED on SYNTHETIC IQ; WINDOWS_CI_VERIFIED (offline test, tests/sdr, dataset, bench); the OnAir plugin
+  CROSS_COMPILED. Nothing has been run against a real RSP1B, Pluto, SDRconnect or Telegram: LIVE_SDR_UNVERIFIED.
+- Nothing transmits: no TX path, no acknowledgements, no radio configuration changes.
+
+**Phase 11 firmware on the radio (operator-reported, 2026-12-14).** `m17link-integration` at `b07c0f6` (application
+SHA256 `38735cd8...38bb`) is installed on the operator's DM32: readback verified, bootloader and codec unchanged; boot
+splash, Home, Hebrew menus and input, quick replies, local messaging UI, DebugLink and both Codec 2 golden CRCs pass.
+Runtime: UI stack 724 B free (static estimate 392 B), heap 6776 B, watchdog max gap 2396 of 4000 ms, no crash. No RF
+message reception yet. Details: [docs/phase11/OPERATOR_HARDWARE_VALIDATION.md](docs/phase11/OPERATOR_HARDWARE_VALIDATION.md).
 
 **Phase 11: radio experience, Hebrew UI and standalone messaging (host, simulation and build verified; no hardware).**
 Details: [docs/phase11/](docs/phase11/), visual review
@@ -15,7 +35,7 @@ Details: [docs/phase11/](docs/phase11/), visual review
 - BUILD_VERIFIED: 7 profiles, zero warnings; integration 751,132 B flash / 184,200 B RAM (+168 B RAM, all
   `CONFIG_M17LINK_MSG_UX`); daily, c1a-ramfft, msg-long and rx-only unchanged; UI task 392 B free (target 384,
   now a CI gate); a fresh tree with the overlays gives byte-identical images.
-- Nothing is HARDWARE_VERIFIED.
+- Nothing was HARDWARE_VERIFIED in this phase itself; the operator has since verified the image on the radio (above).
 
 **Phase 10: the M17Link Gateway (host and simulation verified; no radio, no Pi, no real Telegram).**
 Details: [docs/phase10/STATUS.md](docs/phase10/STATUS.md).

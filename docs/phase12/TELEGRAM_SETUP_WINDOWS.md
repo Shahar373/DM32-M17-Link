@@ -41,7 +41,7 @@ The configuration is `%APPDATA%\M17Link\sdr_rx.toml`. `CHECK_SDR.bat --online` a
 
 From: 4Z5ABC
 To: @ALL
-Receiver: RSP1B via sdrconnect
+Receiver: RSP1A via SDRconnect
 Time: 2026-12-14 18:30:05 IST
 Frequency: 433.475000 MHz
 Signal: -31.2 dBFS (uncalibrated SDR level, 38 dB above the band median)

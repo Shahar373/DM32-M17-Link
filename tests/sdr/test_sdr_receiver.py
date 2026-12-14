@@ -2,7 +2,7 @@
 """Phase 12 Milestone A: the receive-only SDR receiver, end to end on SYNTHETIC IQ made by the real M17 encoder.
 
 Every test here is SYNTHETIC: it proves the software chain (encoder -> FM IQ -> receiver -> message -> Telegram
-mock), not the RF path, the RSP1B or SDRconnect itself."""
+mock), not the RF path, an SDRplay receiver (RSP1A, RSP1B) or SDRconnect itself."""
 from __future__ import annotations
 
 import ctypes as C
@@ -401,9 +401,12 @@ def test_synthetic_never_reaches_a_real_bot():
 
 
 def test_notification_text():
-    t = bridge.format_notification(_msg("בדיקת קשר"), "RSP1B", "sdrconnect")
+    # the receiver that actually delivered the IQ is named, whatever the configured label says
+    t = bridge.format_notification(_msg("בדיקת קשר"), "", "sdrconnect", "RSP1A")
     assert t.startswith("📻 M17LINK — New message") and t.endswith("\n\nבדיקת קשר")
-    assert "From: 4Z5ABC" in t and "To: @ALL" in t and "Receiver: RSP1B via sdrconnect" in t
+    assert "From: 4Z5ABC" in t and "To: @ALL" in t and "Receiver: RSP1A via SDRconnect" in t
+    t = bridge.format_notification(_msg(), "Home station", "sdrconnect", "RSP1B")
+    assert "Receiver: Home station (RSP1B) via SDRconnect" in t
     assert "Frequency: 433.475000 MHz" in t and "dBFS" in t and "dBm" not in t and "CRC: Valid" in t
     s = bridge.format_notification(_msg(label="SYNTHETIC"), "RSP1B")
     assert s.startswith("🧪 M17LINK — SYNTHETIC message (not from the air)")

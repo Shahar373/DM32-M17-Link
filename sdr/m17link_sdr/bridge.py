@@ -29,7 +29,10 @@ TELEGRAM_DISABLED, TELEGRAM_READY, TELEGRAM_ERROR, TELEGRAM_SENDING = (
     "TELEGRAM_DISABLED", "TELEGRAM_READY", "TELEGRAM_ERROR", "TELEGRAM_SENDING")
 
 
-def format_notification(m, receiver_name: str, source_kind: str = "") -> str:
+SOURCE_NAMES = {"sdrconnect": "SDRconnect", "soapy": "SoapySDR", "file": "file", "synthetic": "synthetic"}
+
+
+def format_notification(m, receiver_name: str, source_kind: str = "", device: str = "") -> str:
     ts = datetime.datetime.fromtimestamp(m.t_wall).astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
     freq = f"{m.frequency_hz / 1e6:.6f} MHz" if m.frequency_hz else "not known"
     if m.level_dbfs is not None:
@@ -37,7 +40,12 @@ def format_notification(m, receiver_name: str, source_kind: str = "") -> str:
         sig += f", {m.above_floor_db:.0f} dB above the band median)" if m.above_floor_db is not None else ")"
     else:
         sig = "not measured"
-    rx = receiver_name + (f" via {source_kind}" if source_kind else "")
+    # the receiver that actually delivered the IQ (as SDRconnect / SoapySDR name it), with the operator's label
+    if device and receiver_name and receiver_name != device:
+        rx = f"{receiver_name} ({device})"
+    else:
+        rx = device or receiver_name or "SDR receiver"
+    rx += f" via {SOURCE_NAMES.get(source_kind, source_kind)}" if source_kind else ""
     head = "📻 M17LINK — New message" if m.label == "LIVE" else f"🧪 M17LINK — {m.label} message (not from the air)"
     lines = [head, "", f"From: {m.src}", f"To: {m.dst}", f"Receiver: {rx}", f"Time: {ts}", f"Frequency: {freq}",
              f"Signal: {sig}", f"CRC: {CRC_NAMES.get(m.kind, 'Valid')}", f"Format: {FORMAT_NAMES.get(m.kind, m.kind)}",
@@ -46,9 +54,10 @@ def format_notification(m, receiver_name: str, source_kind: str = "") -> str:
 
 
 class Bridge:
-    def __init__(self, cfg, api=None, *, log=None, source_kind: str = "", start: bool = True,
+    def __init__(self, cfg, api=None, *, log=None, source_kind: str = "", device: str = "", start: bool = True,
                  backoff_max_s: float = 60.0):
         self.cfg, self.api, self.log, self.source_kind = cfg, api, log, source_kind
+        self.device = device              # updated by the runner when the receiver changes
         self.allow_src = {s.upper() for s in cfg.filters.allowed_sources}
         self.allow_dst = {s.upper() for s in cfg.filters.allowed_destinations}
         self.allow_can = set(cfg.filters.allowed_can)
@@ -140,7 +149,7 @@ class Bridge:
     def send_one(self, item) -> float:
         """One attempt for the head of the queue; returns how long to wait before the next attempt."""
         m = item["m"]
-        text = format_notification(m, self.cfg.receiver.receiver_name, self.source_kind)
+        text = format_notification(m, self.cfg.receiver.receiver_name, self.source_kind, self.device)
         if item["uncertain"]:
             text = "⚠️ Possible repeat: the previous attempt's result is unknown.\n" + text
         item["attempts"] += 1

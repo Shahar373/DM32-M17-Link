@@ -3,8 +3,10 @@
 """IQ sources for the receiver. RECEIVE ONLY: no source here opens a transmit stream or sets a TX parameter.
 
   sdrconnect  SDRplay's SDRconnect (GUI or headless) over its local WebSocket API 1.0.3 (port 5454): S16 IQ at
-              device_sample_rate, centred on device_center_frequency. The RSP1B is driven by SDRplay's own
-              software, so no driver ABI is re-implemented here.
+              device_sample_rate, centred on device_center_frequency. Any SDRplay receiver SDRconnect drives
+              (RSP1A, RSP1B, ...) works the same: by default the device SDRconnect has active, or one chosen by
+              display name or serial. SDRplay's own software drives it, so no driver ABI is re-implemented here and
+              SoapySDR is not needed.
   soapy       SoapySDR (driver=sdrplay through SoapySDRPlay3, driver=plutosdr through SoapyPlutoSDR), RX channel 0.
   file        a SigMF or raw recording (cf32_le, ci16_le, ci8, cu8): labelled REPLAY, or SYNTHETIC when the SigMF
               says so.
@@ -44,6 +46,7 @@ class Block:
     wall: float                   # time.time() when it arrived
     gap: bool = False             # samples were lost before this block
     retuned: bool = False         # rate or centre changed: read source.rate / source.centre_hz again
+    device_changed: str | None = None   # SDRconnect switched to another receiver (its display name)
 
 
 class IqSource:
@@ -55,6 +58,7 @@ class IqSource:
         self.centre_hz: float | None = None
         self.device = ""
         self.serial = ""
+        self.caps: dict = {}
         self.stats = {"samples": 0, "blocks": 0, "overflows": 0, "gaps": 0, "duplicate_buffers": 0,
                       "late_deliveries": 0, "overload_reports": 0, "measured_rate": None}
         self.notes: list[str] = []
@@ -72,7 +76,7 @@ class IqSource:
 
     def info(self) -> dict:
         return {"kind": self.kind, "label": self.label, "device": self.device, "serial": self.serial,
-                "rate": self.rate, "centre_hz": self.centre_hz, **self.stats, "notes": list(self.notes)}
+                "caps": dict(self.caps), "rate": self.rate, "centre_hz": self.centre_hz, **self.stats, "notes": list(self.notes)}
 
     def _account(self, z: np.ndarray, raw: bytes | None = None) -> bool:
         """Count a block; False for an exact repeat of the previous buffer (dropped, counted)."""
@@ -120,6 +124,8 @@ class SdrConnectSource(IqSource):
         self.lna_state, self.antenna = lna_state, antenna
         self.device_serial, self.device_name = device_serial, device_name
         self.gap_s = gap_s
+        self._pending_device: str | None = None
+        self._streaming = False
         self.props: dict[str, str] = {}
         self.ws: wsclient.WebSocket | None = None
         self._we_started = False
@@ -171,6 +177,24 @@ class SdrConnectSource(IqSource):
         if m.get("event_type") == "property_changed" and old is not None and old != str(v):
             if p in ("device_center_frequency", "device_sample_rate"):
                 self._pending_retune = True
+            elif p == "active_device":
+                # another receiver (or none) is now active in SDRconnect: re-read what it can do, rebuild on the
+                # next block; an empty name means the receiver went away (unplugged, released)
+                self._pending_device = str(v)
+                self._pending_retune = True
+                self.device = str(v)
+                self.notes.append(f"SDRconnect active device: {v or '(none)'}")
+                if v:
+                    for n in ("lna_state_min", "lna_state_max", "valid_antennas", "device_sample_rate",
+                              "device_center_frequency", "started"):
+                        self._send("get_property", n)
+        if p in ("lna_state_min", "lna_state_max", "valid_antennas"):
+            self._update_caps()
+        if (p == "started" and str(v).lower() == "false" and self.control and self._streaming
+                and self.props.get("active_device")):
+            # the device stream stopped under us (receiver switched or re-plugged in SDRconnect): start it again
+            self._send("device_stream_enable", "", "true")
+            self._we_started = True
         if p == "overload" and str(v).lower() == "true":
             self.stats["overload_reports"] += 1
 
@@ -206,6 +230,9 @@ class SdrConnectSource(IqSource):
         return self.props.get(prop)
 
     def open(self) -> None:
+        """Connect and configure. May be called again after a lost connection (the runner reconnects)."""
+        self.props, self._we_started, self._last_iq, self._streaming = {}, False, None, False
+        self._pending_retune, self._pending_device = False, None
         try:
             self.ws = wsclient.WebSocket(self.host, self.port, "/", timeout=3.0)
         except (ConnectionRefusedError, TimeoutError, OSError) as e:
@@ -219,21 +246,90 @@ class SdrConnectSource(IqSource):
             self.ws = None
             raise
 
-    def _configure(self) -> None:
-        if self.device_serial:
-            self._send("selected_device_serial", "", self.device_serial)
-        elif self.device_name:
+    def _update_caps(self) -> None:
+        def num(k):
+            try:
+                return int(float(self.props[k]))
+            except (KeyError, ValueError):
+                return None
+        self.caps = {"lna_state_min": num("lna_state_min"), "lna_state_max": num("lna_state_max"),
+                     "antennas": [a.strip() for a in self.props.get("valid_antennas", "").split(",") if a.strip()]}
+
+    def valid_devices(self) -> list[str]:
+        return [d.strip() for d in self.props.get("valid_devices", "").split(",") if d.strip()]
+
+    def _wait_active(self, want, wait: float = 6.0) -> str:
+        """Poll active_device until want(name) holds (SDRconnect needs a moment to open another receiver)."""
+        end = time.time() + wait
+        while True:
+            self.props.pop("active_device", None)
+            self._get(["active_device"], wait=1.0)
+            cur = self.props.get("active_device", "")
+            if want(cur) or time.time() >= end:
+                return cur
+            time.sleep(0.3)
+
+    def _select_device(self) -> None:
+        """Use SDRconnect's active receiver, or switch to the configured one (by serial or display name)."""
+        valid, cur = self.valid_devices(), self.props.get("active_device", "")
+        avail = ", ".join(valid) or "none"
+        if self.device_name and not self.device_serial:
+            if cur == self.device_name:
+                return
+            if self.device_name not in valid:
+                raise SourceError(NO_DEVICE, f"receiver {self.device_name!r} is not connected to SDRconnect "
+                                  f"(available: {avail}). Check its USB cable, or clear device_name to use the "
+                                  "active receiver")
+            if not self.control:
+                raise SourceError("CONFIG", f"SDRconnect has {cur or 'no receiver'} active, not "
+                                  f"{self.device_name!r}, and control is off: select it in SDRconnect")
             self._send("selected_device_name", "", self.device_name)
-        self._get(["api_version", "valid_devices", "active_device", "can_control", "started",
-                   "device_sample_rate", "device_center_frequency", "lna_state", "lna_state_min",
-                   "lna_state_max", "valid_antennas", "active_antenna"], wait=4.0)
+            got = self._wait_active(lambda n: n == self.device_name)
+            if got != self.device_name:
+                raise SourceError(DEVICE_BUSY, f"SDRconnect did not switch to {self.device_name!r} (active: "
+                                  f"{got or 'none'}): close other programs that use it")
+        elif self.device_serial:
+            # SDRconnect reports display names only, so the switch is checked by the name changing (or already
+            # carrying the serial); the serial itself cannot be read back through API 1.0.3
+            if self.device_serial in cur:
+                return
+            if not self.control:
+                raise SourceError("CONFIG", f"device serial {self.device_serial} was asked for and control is off: "
+                                  "select the receiver in SDRconnect, or turn control on")
+            self._send("selected_device_serial", "", self.device_serial)
+            got = self._wait_active(lambda n: bool(n) and (n != cur or self.device_serial in n))
+            if not got:
+                raise SourceError(NO_DEVICE, f"no receiver with serial {self.device_serial} in SDRconnect "
+                                  f"(available: {avail})")
+            if got == cur and self.device_serial not in got:
+                # nothing changed, and API 1.0.3 reports display names only: the serial cannot be confirmed
+                raise SourceError("CONFIG", f"SDRconnect kept {got} after selecting serial {self.device_serial}, "
+                                  "and its API does not report serial numbers, so this cannot be confirmed as that "
+                                  f"receiver. Use device_name = {got!r} instead, or select it in SDRconnect and "
+                                  "clear device_serial")
+        elif not cur:
+            if len(valid) == 1 and self.control:
+                self._send("selected_device_name", "", valid[0])
+                self._wait_active(lambda n: n == valid[0])
+            elif valid:
+                raise SourceError(NO_DEVICE, f"SDRconnect has no active receiver; select one in SDRconnect or set "
+                                  f"device_name (available: {avail})")
+
+    def _configure(self) -> None:
+        self._get(["api_version", "valid_devices", "active_device", "can_control"], wait=4.0)
+        if not self.valid_devices() and not self.props.get("active_device"):
+            raise SourceError(NO_DEVICE, "SDRconnect reports no SDR receiver: check the receiver's USB cable "
+                              "(RSP1A, RSP1B, ...) and that SDRconnect itself shows it")
+        self._select_device()
+        self._get(["active_device", "can_control", "started", "device_sample_rate", "device_center_frequency",
+                   "lna_state", "lna_state_min", "lna_state_max", "valid_antennas", "active_antenna"], wait=4.0)
         self.device = self.props.get("active_device", "")
-        if not self.props.get("valid_devices", "").strip() and not self.device:
-            raise SourceError(NO_DEVICE, "SDRconnect reports no SDR device: check the RSP1B's USB cable and that "
-                              "SDRconnect itself shows the device")
+        if not self.device:
+            raise SourceError(NO_DEVICE, "SDRconnect has no active receiver (available: "
+                              f"{', '.join(self.valid_devices()) or 'none'}); select one in SDRconnect")
         if self.props.get("can_control", "true").lower() != "true" and self.control:
-            raise SourceError(DEVICE_BUSY, "SDRconnect does not control the device (can_control is false): close "
-                              "other programs using the RSP1B, or run with control off to listen as configured")
+            raise SourceError(DEVICE_BUSY, f"SDRconnect does not control {self.device} (can_control is false): "
+                              "close other programs using it, or run with control off to listen as configured")
         if self.control:
             if int(self.want_rate) not in SDRCONNECT_RATES:
                 raise SourceError("CONFIG", f"sample rate {self.want_rate:.0f} is not one SDRconnect accepts: "
@@ -247,16 +343,25 @@ class SdrConnectSource(IqSource):
                 if got is None or not _same(got, str(int(round(self.want_centre)))):
                     raise SourceError("CONFIG", f"SDRconnect kept the centre frequency at {got} instead of "
                                       f"{self.want_centre:.0f}")
+                # the LNA range depends on the receiver model and the band: read it again at this frequency
+                for k in ("lna_state_min", "lna_state_max"):
+                    self.props.pop(k, None)
+                self._get(["lna_state_min", "lna_state_max", "valid_antennas"], wait=2.0)
+            self._update_caps()
             if self.lna_state is not None:
-                lo = int(float(self.props.get("lna_state_min", 0)))
-                hi = int(float(self.props.get("lna_state_max", 0)))
+                lo, hi = self.caps["lna_state_min"], self.caps["lna_state_max"]
+                if lo is None or hi is None:
+                    raise SourceError("CONFIG", f"{self.device} did not report its LNA range: leave lna_state at -1")
                 if not lo <= self.lna_state <= hi:
-                    raise SourceError("CONFIG", f"LNA state {self.lna_state} is outside {lo}..{hi} for this device")
+                    raise SourceError("CONFIG", f"LNA state {self.lna_state} is outside {lo}..{hi} for "
+                                      f"{self.device} at this frequency")
                 self._set_and_wait("lna_state", str(self.lna_state))
             if self.antenna:
-                valid = [a.strip() for a in self.props.get("valid_antennas", "").split(",") if a.strip()]
-                if valid and self.antenna not in valid:
-                    raise SourceError("CONFIG", f"antenna {self.antenna!r} is not one of {valid}")
+                valid = self.caps["antennas"]
+                if not valid:
+                    raise SourceError("CONFIG", f"{self.device} reports no selectable antenna: clear antenna")
+                if self.antenna not in valid:
+                    raise SourceError("CONFIG", f"antenna {self.antenna!r} is not one of {valid} on {self.device}")
                 self._set_and_wait("active_antenna", self.antenna)
             if self.props.get("started", "false").lower() != "true":
                 self._send("device_stream_enable", "", "true")
@@ -266,7 +371,9 @@ class SdrConnectSource(IqSource):
         if self.rate < 48000:
             raise SourceError("CONFIG", f"SDRconnect reports a sample rate of {self.rate}; need 48000 or more")
         self._send("iq_stream_enable", "", "true")
+        self._streaming = True
         self.ws.settimeout(2.0)
+        self._update_caps()
         self.serial = self.device_serial or ""
 
     def read(self, timeout: float = 1.0) -> Block | None:
@@ -301,14 +408,23 @@ class SdrConnectSource(IqSource):
                 self.stats["late_deliveries"] += 1
                 self.stats["gaps"] += 1
             self._last_iq = now
-            retuned = False
+            retuned, changed = False, None
+            if self._pending_device is not None:
+                changed, self._pending_device = self._pending_device, None
+                if self.control and changed:
+                    # the new receiver starts with its own settings: ask for ours again (answers arrive as
+                    # property_changed and retune the decoder once more)
+                    self._send("set_property", "device_sample_rate", str(int(self.want_rate)))
+                    if self.want_centre is not None:
+                        self._send("set_property", "device_center_frequency", str(int(round(self.want_centre))))
+                    self._send("iq_stream_enable", "", "true")
             if self._pending_retune:
                 self._pending_retune = False
                 self.rate = float(self.props.get("device_sample_rate") or self.rate)
                 self.centre_hz = float(self.props.get("device_center_frequency") or 0) or self.centre_hz
                 retuned = True
                 self.notes.append(f"SDRconnect retuned: {self.rate:.0f} S/s, centre {self.centre_hz:.0f} Hz")
-            return Block(z, now, gap=gap, retuned=retuned)
+            return Block(z, now, gap=gap, retuned=retuned, device_changed=changed)
         return None
 
     def close(self) -> None:
@@ -331,7 +447,7 @@ def _same(a: str, b: str) -> bool:
         return a == b
 
 
-# ---- SoapySDR (RSP1B via SoapySDRPlay3, PLUTO via SoapyPlutoSDR) --------------------------------------------------
+# ---- SoapySDR (SDRplay via SoapySDRPlay3, PLUTO via SoapyPlutoSDR) ------------------------------------------------
 class SoapySource(IqSource):
     kind = "soapy"
 
@@ -355,7 +471,7 @@ class SoapySource(IqSource):
             from SoapySDR import SOAPY_SDR_RX, SOAPY_SDR_CF32
         except ImportError:
             raise SourceError(NO_DEVICE, "SoapySDR's Python module is not installed (see "
-                              "docs/phase12/RSP1B_WINDOWS_SETUP.md; SDRconnect needs no SoapySDR)") from None
+                              "docs/phase12/SDRPLAY_WINDOWS_SETUP.md; SDRconnect needs no SoapySDR)") from None
         self._S = SoapySDR
         try:
             found = SoapySDR.Device.enumerate(self.args)

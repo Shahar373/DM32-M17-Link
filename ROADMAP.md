@@ -146,6 +146,9 @@ Ordered by dependency. Items marked **(operator)** need a human at the bench and
 12. **Bench H2: host TX via KISS** into a dummy load (`daily`).
 13. **Phase 11: PLUTO**. Bidirectional M17 in a shielded or attenuated setup on the operator's licensed frequency.
 14. **Phase 12 on air**: the application-layer protocol (done in simulation) between two stations, measured goodput.
+   - Receive side started: the SDR receiver (`sdr/`) and its Telegram bridge are host and Windows CI verified;
+     next is the operator's live RSP1B test (docs/phase12/FIELD_TEST_TODAY_HE.md), then the TEST 001-100 campaign
+     with ground truth, then Pluto RX.
 
 ## Later
 15. Phase 13: second DM32 (none available).

@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
-# ניסוי שטח היום: DM32 ← RSP1B ← טלגרם (קליטה בלבד)
+# ניסוי שטח היום: DM32 ← RSP1A / RSP1B ← טלגרם (קליטה בלבד)
 
 מצב: **LIVE_SDR_UNVERIFIED**. התוכנה נבדקה על IQ סינתטי שנוצר במקודד M17 האמיתי, דרך שרת דמה שמדבר בפרוטוקול
-SDRconnect המתועד, וגם על מכונת Windows ב-CI. היא עדיין לא קלטה RSP1B אמיתי. הניסוי של היום הוא הבדיקה הזו.
+SDRconnect המתועד, וגם על מכונת Windows ב-CI. היא עדיין לא קלטה מ-RSP1A או RSP1B אמיתיים. הניסוי של היום הוא הבדיקה הזו.
 
 כללים: התוכנה רק קולטת. היא לא משדרת, לא שולחת אישור קבלה, לא נוגעת ב-PTT ולא משנה את הגדרות הרדיו. רק אתה משדר,
 מהרדיו שלך ובערוץ שלך.
@@ -29,12 +29,14 @@ SDRconnect המתועד, וגם על מכונת Windows ב-CI. היא עדיין
 Manager מוודאים שאין `SDRuno.exe`, `SDRSharp.exe`, `HDSDR.exe`, `CubicSDR.exe` או `sdrpp.exe`, ושיש רק
 `SDRconnect.exe` אחד. `CHECK_SDR.bat` מציג את מה שהוא מוצא.
 
-## 4. SDRconnect ובחירת ה-RSP1B
+## 4. SDRconnect ובחירת המקלט (RSP1A או RSP1B)
 
-1. מחברים את ה-RSP1B, מפעילים SDRconnect, בוחרים את RSP1B ולוחצים Play.
+1. מחברים את ה-RSP1A (המחובר עכשיו) או את ה-RSP1B, מפעילים SDRconnect, בוחרים אותו ולוחצים Play. שני הדגמים
+   עובדים אותו דבר. בלי הגדרה מיוחדת נעשה שימוש במקלט הפעיל ב-SDRconnect. כדי לדרוש מקלט מסוים, נותנים את השם
+   שלו בדיוק כפי ש-`CHECK_SDR.bat` מציג אותו: `START_SDRPLAY_RX.bat --device-name "<השם>"`.
 2. ב-Preferences מפעילים את **WebSocket Server** על פורט **5454**. אם חומת האש שואלת, מאשרים Private בלבד.
 3. מריצים `CHECK_SDR.bat`. צריך לקבל OK על Python, numpy, הספרייה, בדיקת המפענח, שירות SDRplay
-   ו-`SDRconnect WebSocket API`, וה-RSP1B צריך להופיע ברשימת ההתקנים.
+   ו-`SDRconnect WebSocket API`, והשורה `SDR receiver in SDRconnect` צריכה להראות את המקלט הפעיל, למשל RSP1A, ואת טווח ה-LNA שלו.
 
 ## 5. טלגרם
 
@@ -64,12 +66,12 @@ Manager מוודאים שאין `SDRuno.exe`, `SDRSharp.exe`, `HDSDR.exe`, `Cubi
 משדר. לכן להיום עדיף לשלוח לכולם. הודעות VD בתוך קול Codec 2 1600 נתמכות גם הן. ה-composer של RadioFoundry
 המקורי ("New M17 message") לא מתאים לעברית (Latin-1). משתמשים בתפריט M17Link Messages.
 
-הרדיו צריך להיות ברמת הספק נמוכה, כמה מטרים מה-RSP1B, או עם אנטנה מנותקת או עומס דמה. רדיו צמוד ל-SDR יגרום לעומס
+הרדיו צריך להיות ברמת הספק נמוכה, כמה מטרים מה-SDR, או עם אנטנה מנותקת או עומס דמה. רדיו צמוד ל-SDR יגרום לעומס
 יתר.
 
 ## 7. הרצה
 
-מריצים `START_RSP1B_RX.bat` ובודקים:
+מריצים `START_SDRPLAY_RX.bat` ובודקים:
 
 - **IQ**: `250000 S/s set` וקצב measured דומה. `Gaps` צריך להישאר 0 או קרוב לו. אם זה התנאי, הזרם חי.
 - **Channel level**: כשלוחצים PTT ברדיו, הרמה עולה בעשרות dB. זה dBFS לא מכויל, לא dBm.
@@ -114,7 +116,9 @@ Manager מוודאים שאין `SDRuno.exe`, `SDRSharp.exe`, `HDSDR.exe`, `Cubi
 
 ## 10. מגבלות ידועות
 
-- לא נבדק עדיין מול RSP1B ו-SDRconnect אמיתיים (LIVE_SDR_UNVERIFIED).
+- לא נבדק עדיין מול RSP1A, RSP1B ו-SDRconnect אמיתיים (LIVE_SDR_UNVERIFIED).
+- אם מנתקים את המקלט או סוגרים את SDRconnect, המקלט מראה `DEVICE_LOST` ומנסה להתחבר שוב כל 5 שניות. שידור שהיה
+  באמצע באותו רגע הולך לאיבוד.
 - הרמה היא dBFS לא מכויל. אין RSSI ואין SNR.
 - קליטה מ-Pluto דרך SoapySDR קיימת אבל לא נבדקה (שלב B).
 - הקלטת IQ, מוניטור Studio וספקטרום עדיין לא קיימים (שלב B).
