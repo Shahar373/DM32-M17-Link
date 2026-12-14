@@ -78,8 +78,17 @@ static bool body_ok(uint8_t type, const uint8_t *b, uint8_t n)
     case M17L_VD_TEXT:
         return n >= 1 && n <= M17L_VD_TEXT_MAX && utf8_ok(b, n);
     case M17L_VD_LOCATION: {
-        if (n != 11)
+#if M17L_VD_LOC_V2
+        /* format B: source 0-4 or 7 (unknown is only for v1 bodies, never sent), dimension 0-2, bits 5-7 zero */
+        if (n == M17L_VD_LOC_V2_LEN && (M17L_VD_LOC_SRC(b[15]) > M17L_VD_LOC_SRC_HOST || M17L_VD_LOC_DIM(b[15]) > 2u ||
+                                         (b[15] & 0xE0u) != 0))
             return false;
+        if (n != M17L_VD_LOC_V1_LEN && n != M17L_VD_LOC_V2_LEN)
+            return false;
+#else
+        if (n != M17L_VD_LOC_V1_LEN)
+            return false;
+#endif
         int32_t lat = (int32_t)get32(b), lon = (int32_t)get32(b + 4);
         return lat >= -900000000 && lat <= 900000000 && lon >= -1800000000 && lon <= 1800000000;
     }
@@ -201,13 +210,74 @@ bool m17l_vd_set_location(m17l_vd_msg_t *m, const m17l_vd_location_t *l)
 
 bool m17l_vd_get_location(const m17l_vd_msg_t *m, m17l_vd_location_t *l)
 {
-    if (m->type != M17L_VD_LOCATION || m->len != 11)
+    if (m->type != M17L_VD_LOCATION || (m->len != M17L_VD_LOC_V1_LEN && !(M17L_VD_LOC_V2 && m->len == M17L_VD_LOC_V2_LEN)))
         return false;
     l->lat_e7 = (int32_t)get32(m->body);
     l->lon_e7 = (int32_t)get32(m->body + 4);
     l->alt_m = (int16_t)get16(m->body + 8);
     l->flags = m->body[10];
     return true;
+}
+
+#if M17L_VD_LOC_V2
+bool m17l_vd_set_location2(m17l_vd_msg_t *m, const m17l_vd_location2_t *l)
+{
+    uint8_t b[M17L_VD_LOC_V2_LEN];
+
+    put32(b, (uint32_t)l->loc.lat_e7);
+    put32(b + 4, (uint32_t)l->loc.lon_e7);
+    put16(b + 8, (uint16_t)l->loc.alt_m);
+    b[10] = l->loc.flags;
+    put32(b + 11, l->fix_time);
+    b[15] = l->src_q;
+    if (!body_ok(M17L_VD_LOCATION, b, sizeof b))
+        return false;
+    m->type = M17L_VD_LOCATION;
+    m->len = (uint8_t)sizeof b;
+    memcpy(m->body, b, sizeof b);
+    return true;
+}
+
+bool m17l_vd_get_location2(const m17l_vd_msg_t *m, m17l_vd_location2_t *l)
+{
+    if (!m17l_vd_get_location(m, &l->loc))
+        return false;
+    if (m->len == M17L_VD_LOC_V2_LEN) {
+        l->fix_time = get32(m->body + 11);
+        l->src_q = m->body[15];
+    } else {
+        l->fix_time = 0;
+        l->src_q = M17L_VD_LOC_SRC_UNKNOWN;
+    }
+    return true;
+}
+#endif
+
+size_t m17l_vd_coord_text(char *out, size_t cap, int32_t e7)
+{
+    char tmp[M17L_VD_COORD_TEXT];
+    size_t n = 0;
+    uint32_t a = e7 < 0 ? (uint32_t)0 - (uint32_t)e7 : (uint32_t)e7;  /* also INT32_MIN, without overflow */
+    uint32_t whole = a / 10000000u, frac = (a % 10000000u) / 1000u;
+    char digits[10];
+    unsigned nd = 0;
+
+    if (out == NULL || cap < M17L_VD_COORD_TEXT)
+        return 0;
+    if (e7 < 0)
+        tmp[n++] = '-';
+    do {
+        digits[nd++] = (char)('0' + whole % 10u);
+        whole /= 10u;
+    } while (whole != 0 && nd < sizeof digits);
+    while (nd > 0)
+        tmp[n++] = digits[--nd];
+    tmp[n++] = '.';
+    for (uint32_t d = 1000u; d > 0; d /= 10u)
+        tmp[n++] = (char)('0' + (frac / d) % 10u);
+    tmp[n] = '\0';
+    memcpy(out, tmp, n + 1);
+    return n;
 }
 
 bool m17l_vd_set_battery(m17l_vd_msg_t *m, const m17l_vd_battery_t *bat)

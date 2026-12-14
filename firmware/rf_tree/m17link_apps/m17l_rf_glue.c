@@ -150,13 +150,17 @@ static bool g_location(void *ctx, m17l_vd_location_t *out)
 {
 	(void)ctx;
 #if CONFIG_POSITION
-	int32_t lat, lon;
+	// Phase 16: only a live fix is shared. position_report() names the source (position_now() does not): a typed-in
+	// fixed position (POSITION_SRC_FIXED) is never sent, because the VD location body (v1) cannot say it is not GPS,
+	// and a receiver would show it as a GPS position. GPS and host NMEA fixes count only while fresh
+	// (POSITION_STALE_MS, upstream). The ambiguity setting is applied as before (the same report() path)
+	position_fix_t f;
 	uint32_t err;
-	bool dmr_gps;
-	if (!position_now(&lat, &lon, &err, &dmr_gps, hal_millis()))
+	uint8_t src = position_report(&f, &err, hal_millis());
+	if (src != POSITION_SRC_GPS && src != POSITION_SRC_HOST)
 		return false;
-	out->lat_e7 = lat;
-	out->lon_e7 = lon;
+	out->lat_e7 = f.lat;
+	out->lon_e7 = f.lon;
 	out->alt_m = 0;
 	out->flags = 0;
 	return true;

@@ -68,3 +68,13 @@ target_include_directories(gen_tnc_fixtures PRIVATE ${PROJECT_SOURCE_DIR}/firmwa
 target_link_libraries(gen_tnc_fixtures PRIVATE m17link_kiss)
 add_test(NAME tnc_status_fixtures COMMAND ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:gen_tnc_fixtures>
   -DREF=${PROJECT_SOURCE_DIR}/tests/fixtures/tnc_status_fixtures.json -P ${CMAKE_CURRENT_SOURCE_DIR}/compare_output.cmake)
+# Phase 16: location fixes (coordinate text, sharing off after restart) as the firmware builds them, and location
+# format B (M17L_VD_LOC_V2, host and simulation only)
+set(M17L_LOC_SRC test_m17l_location.c ${M17L_APPS}/m17l_vd.c ${M17L_APPS}/m17l_msgr.c ${M17L_APPS}/m17l_quick.c ${M17L_APPS}/m17l_lq.c)
+add_executable(test_m17l_location ${M17L_LOC_SRC})
+target_include_directories(test_m17l_location PRIVATE ${M17L_APPS})
+add_test(NAME m17l_location_unit COMMAND test_m17l_location)
+add_executable(test_m17l_location_v2 ${M17L_LOC_SRC})
+target_include_directories(test_m17l_location_v2 PRIVATE ${M17L_APPS})
+target_compile_definitions(test_m17l_location_v2 PRIVATE M17L_VD_LOC_V2=1)
+add_test(NAME m17l_location_v2_unit COMMAND test_m17l_location_v2)

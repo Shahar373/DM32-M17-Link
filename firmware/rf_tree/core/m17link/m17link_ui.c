@@ -2254,6 +2254,7 @@ static void st_select(uint16_t i, bool hold)
 	(void)hold;
 	const m17l_station_t *s = st_at(i);
 	static char t[48];
+	static char c[M17L_VD_COORD_TEXT];	// static: off the UI task's stack (docs/phase16/STACK_REPORT.md)
 	sbuf_t b;
 	if (s == NULL)
 		return;
@@ -2262,13 +2263,12 @@ static void st_select(uint16_t i, bool hold)
 		return;
 	}
 	sb_init(&b, t, sizeof t);
-	sb_i32(&b, s->loc.lat_e7 / 10000000);
-	sb_chr(&b, '.');
-	sb_u32(&b, (uint32_t)((s->loc.lat_e7 < 0 ? -s->loc.lat_e7 : s->loc.lat_e7) % 10000000) / 1000u, 4);
+	// the sign is written apart from the integer part (Phase 16: -0.5 used to show as 0.5000)
+	m17l_vd_coord_text(c, sizeof c, s->loc.lat_e7);
+	sb_str(&b, c);
 	sb_str(&b, " ");
-	sb_i32(&b, s->loc.lon_e7 / 10000000);
-	sb_chr(&b, '.');
-	sb_u32(&b, (uint32_t)((s->loc.lon_e7 < 0 ? -s->loc.lon_e7 : s->loc.lon_e7) % 10000000) / 1000u, 4);
+	m17l_vd_coord_text(c, sizeof c, s->loc.lon_e7);
+	sb_str(&b, c);
 	ui_toast(t);
 }
 

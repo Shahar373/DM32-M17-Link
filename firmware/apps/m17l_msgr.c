@@ -811,7 +811,7 @@ size_t m17l_msgr_save(const m17l_msgr_t *m, uint8_t *out, size_t cap)
     w32(&w, IMG_MAGIC);
     w8(&w, v1 ? IMG_VERSION : IMG_VERSION_SIZES);
     w16(&w, 0);                         /* length, patched below */
-    w8(&w, (uint8_t)((m->set.share_location ? 1 : 0) | (m->set.share_battery ? 2 : 0) | (m->set.receipts ? 4 : 0) |
+    w8(&w, (uint8_t)(0 /* bit 0 share_location: never stored (Phase 16) */ | (m->set.share_battery ? 2 : 0) | (m->set.receipts ? 4 : 0) |
                      (m->set.ask_receipt ? 8 : 0) | (m->set.via ? 16 : 0)));
     w32(&w, m->next_local);
     w16(&w, m->next_wire);
@@ -863,7 +863,9 @@ static bool parse(m17l_msgr_t *m, const uint8_t *in, size_t len)
     uint32_t next_local = r32(&r);
     uint16_t next_wire = r16(&r);
     if (m != NULL) {
-        m->set.share_location = (f & 1) != 0;
+        /* Phase 16: position sharing is off after every start, also when a stored image (or one written by an older
+         * version with bit 0 set) is restored: bit 0 is ignored and the setting is never stored */
+        m->set.share_location = false;
         m->set.share_battery = (f & 2) != 0;
         m->set.receipts = (f & 4) != 0;
         m->set.ask_receipt = (f & 8) != 0;
