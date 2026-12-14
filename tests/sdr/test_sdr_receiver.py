@@ -298,10 +298,15 @@ def test_server_side_drop_and_retune_are_detected():
         t0 = time.time()
         while time.time() - t0 < 15 and len(run.messages) < 2:
             run.step(0.5)
-        s = run.close()["status"]
+        summary = run.close()
+        s = summary["status"]
     finally:
         srv.close()
-    assert s["gaps"] >= 1 and s["stages"]["discontinuities"] >= 1 and s["stages"]["decoder_rebuilds"] >= 2
+    ev = [json.loads(ln)["event"] for ln in (pathlib.Path(summary["log_dir"]) / "events.jsonl").read_text(
+        "utf-8").splitlines()]
+    # a slow client can get the gap and the retune in one block: then one rebuild covers both (logged as both)
+    assert s["gaps"] >= 1 and s["stages"]["discontinuities"] >= 1 and s["stages"]["decoder_rebuilds"] >= 1
+    assert "RETUNED" in ev and "DISCONTINUITY" in ev
     assert [m.text for m in run.messages] == ["before", "after the gap and retune"]
 
 
@@ -564,3 +569,23 @@ def test_bounded_recording_replays_with_its_label(tmp_path):
         IqRecorder(tmp_path / "live", RATE, None, label="LIVE")                  # never overwrites
     with pytest.raises(ValueError):
         IqRecorder(tmp_path / "x", RATE, None, label="LIVE", max_seconds=601)
+
+
+def test_windows_acl_parser_is_language_neutral(tmp_path, monkeypatch):
+    """icacls /save writes the DACL as SDDL (UTF-16): trustees are SIDs and aliases in every Windows language."""
+    import subprocess
+    sddl = "D:PAI(A;;FA;;;S-1-5-21-1-2-3-1001)(A;;FA;;;SY)(A;;0x1200a9;;;WD)(D;;FA;;;S-1-5-7)"
+
+    def fake_run(cmd, **kw):
+        if cmd[0] == "icacls":
+            pathlib.Path(cmd[3]).write_bytes(("t.txt\r\n" + sddl + "\r\n").encode("utf-16-le"))
+        out = '"PC\\\\shahar","S-1-5-21-1-2-3-1001"\r\n' if cmd[0] == "whoami" else ""
+        return subprocess.CompletedProcess(cmd, 0, out, "")
+
+    monkeypatch.setattr(CFG.subprocess, "run", fake_run)
+    p = tmp_path / "t.txt"
+    p.write_text("x")
+    assert CFG._acl_trustees(p) == ["S-1-5-21-1-2-3-1001", "SY", "WD"]     # deny ACEs are not grants
+    assert CFG._user_sid() == "S-1-5-21-1-2-3-1001"
+    probs = CFG._windows_acl_problems(p)
+    assert len(probs) == 1 and "WD" in probs[0]

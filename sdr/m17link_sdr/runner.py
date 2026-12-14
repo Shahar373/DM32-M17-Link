@@ -117,6 +117,8 @@ class ReceiverRun:
         if b is None:
             return True
         if b.retuned:
+            if b.gap:       # lost samples too: the retune below rebuilds the decoder, which covers both
+                self.log.event("DISCONTINUITY", reason="samples lost before this block (with a retune)")
             off = self.channel_hz - (self.src.centre_hz or 0)
             try:
                 self.decoder.retune(self.src.rate, off, self.channel_hz)

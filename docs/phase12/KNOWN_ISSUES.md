@@ -13,5 +13,5 @@
 6. With `control = true`, the receiver changes SDRconnect's sample rate and centre frequency, and does not restore
    them on exit. It stops the device stream on exit only if it started it.
 7. A gap (SDRconnect drop, USB overflow) discards the transmission in progress. Nothing is guessed across a gap.
-8. The Windows token-file ACL check reads `icacls` output, which is localized on non-English Windows. Lines it
-   cannot parse are ignored, not reported.
+8. The Windows token-file ACL check reads the DACL as SDDL (`icacls /save`) and the user SID (`whoami /user`), which
+   do not depend on the display language. It was tested on the CI runner (English Windows Server) only.

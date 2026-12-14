@@ -15,6 +15,7 @@ from __future__ import annotations
 import dataclasses
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tomllib
@@ -228,18 +229,64 @@ def save(cfg: Config, path: str | os.PathLike | None = None) -> pathlib.Path:
 
 
 # ---- the token file ---------------------------------------------------------------------------------------------
+def _user_sid() -> str | None:
+    """The current Windows user's SID (whoami prints it the same in every language)."""
+    try:
+        out = subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"], capture_output=True, text=True,
+                             timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    m = re.search(r"S-1-[0-9-]+", out)
+    return m.group(0) if m else None
+
+
 def restrict_to_user(p: pathlib.Path) -> str:
     """Limit a file to the current user. Returns what was done (for the operator)."""
     if os.name == "nt":
-        user = os.environ.get("USERNAME", "")
-        if not user:
-            return "could not restrict the file: USERNAME is not set"
-        r = subprocess.run(["icacls", str(p), "/inheritance:r", "/grant:r", f"{user}:F"],
+        sid = _user_sid()
+        who = f"*{sid}" if sid else os.environ.get("USERNAME", "")
+        if not who:
+            return "could not restrict the file: the Windows user is unknown"
+        r = subprocess.run(["icacls", str(p), "/inheritance:r", "/grant:r", f"{who}:F"],
                            capture_output=True, text=True)
         return "limited to your Windows user (icacls)" if r.returncode == 0 else \
             f"icacls failed ({r.returncode}): the file keeps its inherited permissions"
     os.chmod(p, 0o600)
     return "mode 0600"
+
+
+# Trustees allowed on the token file besides the user: SYSTEM, Administrators, and OWNER RIGHTS (the file's owner,
+# i.e. the user). SDDL aliases and SIDs, so the check does not depend on the Windows display language.
+_ACL_OK = {"SY", "S-1-5-18", "BA", "S-1-5-32-544", "OW", "S-1-3-4"}
+
+
+def _acl_trustees(p: pathlib.Path) -> list[str] | None:
+    """SIDs (or SDDL aliases) granted access by the file's DACL, from `icacls /save` (SDDL, language-neutral)."""
+    import tempfile
+    fd, tmp = tempfile.mkstemp(suffix=".acl")
+    os.close(fd)
+    try:
+        r = subprocess.run(["icacls", str(p), "/save", tmp], capture_output=True, text=True, timeout=10)
+        if r.returncode != 0:
+            return None
+        raw = pathlib.Path(tmp).read_bytes()
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+    text = raw.decode("utf-16-le", errors="replace") if raw[:2] != b"\xff\xfe" else raw[2:].decode("utf-16-le")
+    m = re.search(r"D:[A-Z]*((?:\([^)]*\))*)", text)
+    if not m:
+        return None
+    out = []
+    for ace in re.findall(r"\(([^)]*)\)", m.group(1)):
+        f = ace.split(";")
+        if len(f) >= 6 and f[0] in ("A", "XA"):         # access-allowed ACEs
+            out.append(f[5])
+    return out
 
 
 def write_token(token: str, path: str | os.PathLike | None = None) -> tuple[pathlib.Path, str]:
@@ -253,27 +300,22 @@ def write_token(token: str, path: str | os.PathLike | None = None) -> tuple[path
     return p, restrict_to_user(p)
 
 
+def _windows_acl_problems(p: pathlib.Path) -> list[str]:
+    trustees = _acl_trustees(p)
+    if trustees is None:
+        return ["could not read the token file's permissions (icacls /save)"]
+    me = _user_sid()
+    return [f"the token file is readable by {t} (not only you): run SETUP_TELEGRAM.bat again to rewrite it"
+            for t in trustees if t not in _ACL_OK and t != me]
+
+
 def token_file_problems(path: str | os.PathLike) -> list[str]:
     p = pathlib.Path(path)
     if not p.exists():
         return [f"token file not found: {p}"]
     probs = []
     if os.name == "nt":
-        try:
-            out = subprocess.run(["icacls", str(p)], capture_output=True, text=True, timeout=10).stdout
-        except (OSError, subprocess.TimeoutExpired):
-            return ["could not check the token file's permissions (icacls)"]
-        user = os.environ.get("USERNAME", "").lower()
-        ok = {"nt authority\\system", "builtin\\administrators", user}
-        for line in out.splitlines():
-            if "processed" in line.lower() or not line.strip():
-                continue
-            line = line.replace(str(p), "").strip()
-            if ":" not in line:
-                continue
-            who = line.split(":")[0].strip().lower()
-            if who and who not in ok and not who.endswith("\\" + user):
-                probs.append(f"the token file is readable by {who!r}: run SETUP_TELEGRAM.bat again to rewrite it")
+        probs += _windows_acl_problems(p)
     else:
         st = p.stat()
         if st.st_mode & 0o077:
