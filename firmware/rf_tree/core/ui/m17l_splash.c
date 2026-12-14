@@ -11,9 +11,22 @@
 #include "fmt.h"
 #include "i18n.h"
 #include "m17l_splash.h"
+#if CONFIG_M17LINK_SPLASH_MIN
+// The minimal screen (Phase 11) links one badge bitmap, edge to edge, chosen by CONFIG_M17LINK_SPLASH_LOGO
+#if CONFIG_M17LINK_SPLASH_LOGO == 112
+#include "m17l_logo_badge112.inc"
+#elif CONFIG_M17LINK_SPLASH_LOGO == 96
+#include "m17l_logo_badge96.inc"
+#else
+#include "m17l_logo_badge84.inc"
+#endif
+#else
 #include "m17l_logo_data.inc"
+#endif
 
+#if !CONFIG_M17LINK_SPLASH_MIN
 static const color_t M17_BLUE = RGB565(30, 98, 214);
+#endif
 
 // The logo at scale k (1 or 2), its top left at x, y. A 1 bpp panel draws the first color as ink, the others as paper
 static void draw_logo(int x, int y, int k)
@@ -38,6 +51,39 @@ static void draw_logo(int x, int y, int k)
 	}
 }
 
+#if CONFIG_M17LINK_SPLASH_MIN
+// The signature under the logo: a name, not translated text
+#ifndef M17L_SPLASH_SIGNATURE
+#define M17L_SPLASH_SIGNATURE	"shahar"
+#endif
+
+// Phase 11 minimal screen (docs/phase11/BOOT_SPLASH.md): black, the badge centered both ways, and the signature small
+// and light gray near the bottom. Nothing else: no name, no owner lines, no version. The owner's lines stay in the
+// codeplug, and the credits and the version stay on the About page. A panel too small for the badge shows the
+// signature alone
+void m17l_splash_draw(const char *board_name, const char *version, const char *line1, const char *line2)
+{
+	(void)board_name;
+	(void)version;
+	(void)line1;
+	(void)line2;
+	int w = gfx_width(), h = gfx_height();
+	bool mono = gfx_bpp() == 1;
+	color_t bg = mono ? ui_col.bg : RGB565(0, 0, 0);
+	gfx_clear(bg);
+	const font_t *f = ui_layout.tiny;
+	int bottom = h >= 200 ? 10 : h >= 100 ? 5 : 2;	// the font cell's bottom above the screen's: the letters end 13 px up
+	int sig_y = h - bottom - f->h;
+	if (sig_y - 2 >= M17L_LOGO_H && w >= M17L_LOGO_W) {
+		int y = (h - M17L_LOGO_H) / 2;
+		if (y + M17L_LOGO_H > sig_y - 2)	// never over the signature
+			y = sig_y - 2 - M17L_LOGO_H;
+		draw_logo((w - M17L_LOGO_W) / 2, y, 1);
+	}
+	const char *sig = M17L_SPLASH_SIGNATURE;
+	gfx_text(f, (w - gfx_text_width(f, sig)) / 2, sig_y, sig, mono ? ui_col.fg : RGB565(176, 176, 176));
+}
+#else
 void m17l_splash_draw(const char *board_name, const char *version, const char *line1, const char *line2)
 {
 	int w = gfx_width(), h = gfx_height();
@@ -102,4 +148,5 @@ void m17l_splash_draw(const char *board_name, const char *version, const char *l
 	}
 	gfx_text(ff, (w - gfx_text_width(ff, foot)) / 2, foot_y, foot, ui_col.dim);
 }
+#endif	// CONFIG_M17LINK_SPLASH_MIN
 #endif

@@ -8,6 +8,7 @@ index 0 transparent), run-length encoded, at most 160x160 pixels. It prints the 
 of the application image only. The bootloader and the recovery screens are not touched.
 
   boot_logo.py --placeholder logo.png        draw the placeholder logo (no text, no third-party art)
+  boot_logo.py --placeholder logo.png --badge N   the same badge alone, N x N, no margin (splash alternatives)
   boot_logo.py logo.png [-o FILE] [--max N]  convert (default output: the firmware include above)
   boot_logo.py --preview out.png FILE.inc    decode an include back to a PNG (round-trip check)
 
@@ -26,12 +27,14 @@ DEFAULT_OUT = os.path.join(HERE, "..", "..", "firmware", "rf_tree", "core", "ui"
 MAX_SIDE = 160
 
 
-def placeholder(path, size=96):
-    """A badge with three signal arcs each side of a mast: flat colors, drawn from shapes."""
+def placeholder(path, size=96, badge=False):
+    """A badge with three signal arcs each side of a mast: flat colors, drawn from shapes. badge: the image is the
+    badge alone, edge to edge (size x size), with no transparent margin: the same drawing, cropped (Phase 11 splash
+    alternatives, docs/phase11/BOOT_SPLASH.md)"""
     s = 4  # supersample, then reduce with a 4-color palette
-    im = Image.new("RGBA", (size * s, size * s), (0, 0, 0, 0))
+    S = round(size * s / 0.88) if badge else size * s
+    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    S = size * s
     blue, white, cyan = (30, 98, 214, 255), (240, 244, 250, 255), (90, 200, 250, 255)
     d.rounded_rectangle((S * 0.06, S * 0.06, S * 0.94, S * 0.94), radius=S * 0.2, fill=blue)
     cx, cy = S * 0.5, S * 0.42
@@ -44,6 +47,8 @@ def placeholder(path, size=96):
     d.rounded_rectangle((cx - w, cy - S * 0.05, cx + w, S * 0.80), radius=w, fill=white)  # mast
     d.ellipse((cx - S * 0.055, cy - S * 0.055, cx + S * 0.055, cy + S * 0.055), fill=white)
     d.polygon([(cx - S * 0.16, S * 0.80), (cx + S * 0.16, S * 0.80), (cx, S * 0.62)], fill=white)  # base
+    if badge:
+        im = im.crop((round(S * 0.06), round(S * 0.06), round(S * 0.94), round(S * 0.94)))
     im = im.resize((size, size), Image.LANCZOS)
     im.save(path)
 
@@ -135,10 +140,14 @@ def main(argv=None):
     ap.add_argument("-o", "--out", default=DEFAULT_OUT)
     ap.add_argument("--max", type=int, default=96, help="longest side in pixels (at most 160)")
     ap.add_argument("--placeholder", metavar="PNG")
+    ap.add_argument("--badge", type=int, metavar="N", help="with --placeholder: the badge alone, N x N pixels")
     ap.add_argument("--preview", nargs=2, metavar=("PNG", "INC"))
     a = ap.parse_args(argv)
     if a.placeholder:
-        placeholder(a.placeholder)
+        if a.badge:
+            placeholder(a.placeholder, a.badge, badge=True)
+        else:
+            placeholder(a.placeholder)
         return 0
     if a.preview:
         w, h, pal, data = read_inc(a.preview[1])

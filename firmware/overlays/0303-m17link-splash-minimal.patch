@@ -1,0 +1,71 @@
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -698,6 +698,11 @@
+ # DM32-M17-Link (Session 3, overlay 0203): the M17LINK start-up screen and logo (core/ui/m17l_splash.c), about 1.5 KB
+ CONFIG_M17LINK_SPLASH ?= n
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_SPLASH)),-DCONFIG_M17LINK_SPLASH=1)
++# DM32-M17-Link (Phase 11, overlay 0303): the minimal start-up screen (black, the badge, the signature). Needs
++# CONFIG_M17LINK_SPLASH; off gives that screen back. CONFIG_M17LINK_SPLASH_LOGO: the badge's side, 84, 96 or 112 px
++CONFIG_M17LINK_SPLASH_MIN ?= n
++CONFIG_M17LINK_SPLASH_LOGO ?= 84
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_SPLASH)),$(if $(filter y,$(CONFIG_M17LINK_SPLASH_MIN)),-DCONFIG_M17LINK_SPLASH_MIN=1 -DCONFIG_M17LINK_SPLASH_LOGO=$(CONFIG_M17LINK_SPLASH_LOGO)))
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_MENU)),-DCONFIG_M17LINK_MENU=1)
+ FEATURE_DEFS += $(if $(filter-out 0,$(CONFIG_M17LINK_HOME)),-DCONFIG_M17LINK_HOME=$(CONFIG_M17LINK_HOME))
+ # DM32-M17-Link (Session 3, overlay 0204): the keypad editor for M17 messages, Hebrew and English (core/ui/m17h_input.c);
+--- a/core/config.h
++++ b/core/config.h
+@@ -384,6 +384,13 @@
+ #ifndef CONFIG_M17LINK_SPLASH
+ #define CONFIG_M17LINK_SPLASH		0
+ #endif
++// DM32-M17-Link (Phase 11, overlay 0303): the minimal start-up screen, and its badge's side (84, 96 or 112 px)
++#ifndef CONFIG_M17LINK_SPLASH_MIN
++#define CONFIG_M17LINK_SPLASH_MIN	0
++#endif
++#ifndef CONFIG_M17LINK_SPLASH_LOGO
++#define CONFIG_M17LINK_SPLASH_LOGO	84
++#endif
+ #ifndef CONFIG_M17LINK_MENU
+ #define CONFIG_M17LINK_MENU		0
+ #endif
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1204,6 +1204,9 @@
+ M17L_MENU ?= 1
+ M17L_HEBREW ?= 1
+ M17L_SPLASH ?= 1
++# The minimal start-up screen and its badge size (Phase 11, overlay 0303)
++M17L_SPLASH_MIN ?= 0
++M17L_SPLASH_LOGO ?= 84
+ M17L_INPUT ?= 1
+ M17L_LAYOUT ?= 0
+ M17L_EXTRAS ?= 1
+@@ -1215,10 +1218,11 @@
+ 		-DCONFIG_M17LINK_KISS=1 -DCONFIG_M17LINK_TX_GUARD=1 -DCONFIG_M17LINK_C2_1600=1 -DCONFIG_M17LINK_APPS=1 \
+ 		-DCONFIG_M17LINK_SCOPE=1 -DM17L_APPS_SCOPE=1 -DM17L_APPS_NO_PERSIST=1 -DCONFIG_M17LINK_HEBREW=$(M17L_HEBREW) \
+ 		-DCONFIG_M17LINK_MENU=$(M17L_MENU) -DCONFIG_M17LINK_SPLASH=$(M17L_SPLASH) \
++		-DCONFIG_M17LINK_SPLASH_MIN=$(M17L_SPLASH_MIN) -DCONFIG_M17LINK_SPLASH_LOGO=$(M17L_SPLASH_LOGO) \
+ 		-DCONFIG_M17LINK_INPUT=$(M17L_INPUT) -DCONFIG_M17LINK_INPUT_LAYOUT=$(M17L_LAYOUT) \
+ 		-DCONFIG_M17LINK_NOTICES=$(M17L_EXTRAS) -DCONFIG_M17LINK_LINKQ=$(M17L_EXTRAS) \
+ 		-DCONFIG_M17LINK_QUICK_EDIT=$(if $(filter 1,$(M17L_INPUT)),$(M17L_EXTRAS),0) -DCONFIG_M17LINK_INBOX_ALL=$(M17L_EXTRAS) $(M17L_MSG_LONG_FLAGS) -I$(ROOT)/m17link_apps -Isim -o $@ $(M17L_MAIN) $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
+-M17L_SIM_DEPS := uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(M17H_SRC) $(CORE)/ui/m17h_font_data.inc \
++M17L_SIM_DEPS := uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(M17H_SRC) $(CORE)/ui/m17h_font_data.inc $(wildcard $(CORE)/ui/m17l_logo_*.inc) \
+ 		$(wildcard $(ROOT)/m17link_apps/*.h) sim/m17l_apps_sim.c
+ # the recommended layout (C), and A and B for the review gallery (docs/development/ui-previews/session3)
+ uiSimM17L: $(M17L_SIM_DEPS)
+@@ -1235,6 +1239,15 @@
+ 	./uiSimM17L --geom 240x320 --out out/m17l-lq.png --script "m17lq:scaled m17apps:report,4X1ABC ok 8 up up ok ok expect:screen=m17a-linkq-station expect:shows=scaled expect:shows=accurate" > /dev/null
+ 	./uiSimM17L --geom 240x320 --out out/m17l-lq.png --script "m17lq:full m17apps:report,4X1ABC ok 8 up up ok ok expect:screen=m17a-linkq-station expect:hides=scaled" > /dev/null
+ 	./uiSimM17L --geom 240x320 --out out/m17l-lq.png --script "m17lq:none m17apps:report,4X1ABC ok 8 up up ok ok expect:screen=m17a-linkq-station expect:hides=scaled expect:shows=not" > /dev/null
++# The minimal start-up screen (Phase 11, overlay 0303): the signature and nothing of the M17LINK screen's text. The
++# badge is checked by its pixels in tools/radio_ui/phase11_review.py (docs/phase11/BOOT_SPLASH.md)
++uiSimSplashMin: $(M17L_SIM_DEPS)
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=$(M17L_HOME) -UCONFIG_M17LINK_SPLASH_MIN -DCONFIG_M17LINK_SPLASH_MIN=1
++run: run-m17l-splash
++run-m17l-splash: uiSimSplashMin uiSimM17L
++	./uiSimSplashMin --geom 240x320 --out out/m17l-splash.png --script "splash expect:shows=shahar expect:hides=LINK expect:hides=RadioFoundry expect:hides=a1b2c3d4" > /dev/null
++	./uiSimSplashMin --geom 128x64 --out out/m17l-splash-small.png --script "splash expect:shows=shahar" > /dev/null
++	./uiSimM17L --geom 240x320 --out out/m17l-splash-full.png --script "splash expect:shows=LINK expect:shows=RadioFoundry" > /dev/null
+ # The DM32's daily feature set (firmware/scripts/build_profiles.sh m17link-daily): what its menus really hold. uiSimDM32
+ # draws them; m17lMenuAudit walks them (docs/development/RADIO_MENU_AUDIT.md). M17L_MENU=0 gives the "before"
+ M17L_DM32 := -UCONFIG_SATELLITE_TLE -DCONFIG_SATELLITE_TLE=0 -DCONFIG_APRS=0 -DCONFIG_SFR=0 -DCONFIG_HOTSPOT=0 \
