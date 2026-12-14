@@ -51,4 +51,7 @@ rewrite, no merge, no hardware, no RF, no real Telegram.
   the host test `run-m17l-lq` ran without the change, and the CI `firmware` job failed from `c8ca061` on. The
   change now lives in `firmware/rf_tree/core/m17link/m17link_ui.c`, and the overlay keeps only upstream files.
   The source is the same, so the images are unchanged.
+- `b848b35`: the CI `windows-msvc` job had failed since Session 2, because `m17l_lq.c` used GCC's `__asm__` for
+  its compiler barrier unconditionally. It is now guarded with `__GNUC__`, like `m17l_apps.c`. GCC's preprocessed
+  source is byte-identical, so the images and hashes are unchanged. Every CI job is green at `b848b35`.
 - RTOS priorities unchanged; the FFT-in-RAM build stays diagnostic only (decision 3.3).
