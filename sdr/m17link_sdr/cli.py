@@ -511,13 +511,23 @@ def cmd_campaign_offline(a) -> int:
     else:
         r = oc.clean(a.count, seed=a.seed or 1)
         ok = r["accepted"]
+        if not a.no_mock_chat:            # the same set through the whole chain into the offline mock chat
+            r["mock_chat"] = oc.mock_chat(a.count)
+            ok = ok and r["mock_chat"]["accepted"]
     if a.output:
         out = pathlib.Path(a.output)
         out.mkdir(parents=True, exist_ok=True)
         (out / "campaign.json").write_text(json.dumps(r, indent=1, ensure_ascii=False, default=str) + "\n",
                                            encoding="utf-8")
-        (out / "campaign.txt").write_text(oc.text_report(r) + "\n", encoding="utf-8")
-    print(json.dumps(r, indent=1, ensure_ascii=False, default=str) if a.json else oc.text_report(r))
+        txt = oc.text_report(r) + ("\n\n" + oc.text_report(r["mock_chat"]) if "mock_chat" in r else "")
+        (out / "campaign.txt").write_text(txt + "\n", encoding="utf-8")
+    if a.json:
+        print(json.dumps(r, indent=1, ensure_ascii=False, default=str))
+    else:
+        print(oc.text_report(r))
+        if "mock_chat" in r:
+            print("\n" + oc.text_report(r["mock_chat"]))
+        print("\nOVERALL: " + ("PASS" if ok else "FAIL"))
     return 0 if ok else 1
 
 
@@ -604,6 +614,7 @@ def main(argv=None) -> int:
     p.add_argument("--impairment", choices=["noise", "weak", "cfo", "clip", "gaps", "bursts"],
                    help="--offline: one impairment at several levels")
     p.add_argument("--endurance-minutes", type=float, help="--offline: noise only for this many simulated minutes")
+    p.add_argument("--no-mock-chat", action="store_true", help="--offline clean set: skip the pass through the receive chain into the offline mock Telegram chat")
     p.add_argument("--seed", type=int, help="--offline: override the fixed seed")
     p.add_argument("--output", help="--offline: also write campaign.json and campaign.txt here")
     p.add_argument("--sent", type=int, help="ground truth: TEST 001..N were sent")

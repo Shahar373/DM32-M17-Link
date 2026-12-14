@@ -31,7 +31,30 @@
     stream if `started` goes false; the stand-in models one plausible behaviour. Verify in the field.
 14. The RSP1A and RSP1B LNA ranges shown by the stand-in are made up. The real ranges come from SDRconnect
     (`lna_state_min`/`lna_state_max`) and depend on the band.
-15. **Open observation, decoder.** Two real SMS messages arrived once each. The same session counted 15 syncs, four CRC failures and three 1600 frames. No evidence of four lost messages. Reproduce with noise and spaced SMS fixtures before attributing a cause.
-16. **Open, radio BUSY.** The VHF attempt timed out. Separate idle RSSI samples cannot establish the exact blocking condition. Capture per-request reasons in host tests. Keep the existing channel checks.
-17. **Open, radio UI.** A generic failure naming ALL obscures BUSY. Show the reason for the current request and test both languages.
+15. **Explained, decoder counters (Phase 12.3).** 15 syncs, 6 packet candidates (2 valid, 4 CRC failures) and three
+    1600 frames are candidate counts: in 60 simulated minutes of noise alone the decoder makes 237 sync locks, 23
+    packet candidates and 79 stream frames, and no message ([SDR_DECODER_AUDIT.md](SDR_DECODER_AUDIT.md)). They are
+    not evidence of lost messages. Not proven for that session: no physical IQ of it exists, and the SYNTHETIC case
+    `experiment_two_msgs_SYNTHETIC` is inspired by it, not a reproduction of its counters.
+16. **Open, radio BUSY on VHF (Phase 12.2: now measurable).** The radio now records, per request, which condition held
+    in each channel sample ([CSMA_DIAGNOSTICS.md](CSMA_DIAGNOSTICS.md); `view --section m17_csma`,
+    `tools/diagnostics/m17_packet_report.py`). The host simulation with RSSI −78 / noise 105 gives
+    `why=rssi_above_line`. Whether the operator's radio says the same is BLOCKED_BY_HARDWARE. The channel checks are
+    unchanged; any change to the busy line is a separate, explicit decision after that reading.
+17. **Resolved in simulation, radio UI (Phase 12.2).** The Messenger now names the reason a send failed, in the
+    toast, the Sent list and the message detail, in English and Hebrew, and says that broadcast messages get no
+    receipt. Verified in uiSim at 240x320 (`run-m17l-reasons`); not yet seen on the radio.
 18. **Resolved, Messenger callsign.** The [Phase 12.1 fix](CALLSIGN_FIX_12_1.md) was confirmed on a DM32 after reboot with a stored callsign and empty override. Physical host TNC validation remains open.
+19. **Fixed, SDR sender attribution (Phase 12.3).** A packet whose own LSF was lost could be reported under the
+    previous station's callsign. Now a packet is attributed only to the LSF of its own transmission, or dropped and
+    counted (`packet_no_session_lsf`). Found and verified on SYNTHETIC IQ; no field report of a wrong sender exists.
+20. **Limits of the synthetic campaigns (Phase 12.4).** Gaussian noise, synthetic CFO, clipping, gaps and bursts are
+    not every real interference condition. Losses appeared at amplitude 0.004 (11/20), 2 % lost samples (15/20) and
+    5 noise bursts per second (19/20); no wrong or invented message at any level
+    ([REGRESSION_CAMPAIGN.md](REGRESSION_CAMPAIGN.md)).
+21. **Upstream not updated.** RadioFoundry main moved 21 commits; PR 1593 did not. The PR conflicts with the new main
+    in 39 files and nothing upstream touches M17; the pin stays ([UPSTREAM_REVIEW_12_4.md](UPSTREAM_REVIEW_12_4.md)).
+22. **Build identity and hashes.** `build_profiles.sh` embeds the M17Link HEAD commit time (`RFOUNDRY_GIT_TIME`), so
+    an image's SHA-256 depends on the commit it was built at, even when no firmware source changed. A CI image of a
+    later docs-only commit therefore has a different hash from the same firmware built at the firmware commit. The
+    reproduction procedure names the commit ([PERFORMANCE_REPORT_12_4.md](PERFORMANCE_REPORT_12_4.md)).

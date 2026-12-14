@@ -41,3 +41,11 @@ def test_impairment_never_invents():
 
 def test_old_campaign_mode_still_needs_sessions(capsys):
     assert cli.main(["campaign"]) == 2
+
+
+def test_mock_chat_pass_reaches_the_offline_chat_byte_exact():
+    """Phase 12.4: the clean set through ReceiverRun and the Telegram bridge into MockBotApi (never real Telegram)."""
+    r = oc.mock_chat(12)
+    c = r["result"]
+    assert r["accepted"], c
+    assert c["in_chat"] == 12 and c["byte_exact_in_order"] and not c["duplicates"] and not c["unexpected"]

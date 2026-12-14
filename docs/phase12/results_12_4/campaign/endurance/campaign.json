@@ -1,0 +1,25 @@
+{
+ "campaign": "endurance:noise_only",
+ "label": "SYNTHETIC",
+ "seed": 3,
+ "simulated_minutes": 60.0,
+ "noise_sigma": 0.05,
+ "messages": 0,
+ "accepted": true,
+ "candidates": {
+  "sync_locks": 237,
+  "packets": 23,
+  "stream_frames": 79
+ },
+ "rejected": {
+  "lsf_crc_fail": 0,
+  "packet_crc_fail": 23,
+  "packet_without_session_lsf": 0,
+  "messages": 0,
+  "duplicates": 0
+ },
+ "x_realtime": 16.0,
+ "cpu_percent_of_one_core": 6.2,
+ "peak_rss_mb": 53.3,
+ "note": "Gaussian noise only. This does not represent every real interference condition."
+}

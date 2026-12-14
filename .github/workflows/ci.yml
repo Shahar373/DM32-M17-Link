@@ -195,6 +195,15 @@ jobs:
           if ($core.level -ne "OK") { throw "CHECK_SDR.bat: decoder self-test not OK" }
           # CHECK_SDR.bat exits 1 here by design: this runner has no configuration and no SDRconnect
           $global:LASTEXITCODE = 0
+          # Phase 12.4 launchers: the 100-message offline campaign and the diagnostics ZIP (nothing private in it)
+          & cmd.exe /d /c "`"$root\TEST_CAMPAIGN.bat`" --output `"$PWD\sdr-campaign`"" | Tee-Object sdr_campaign.txt
+          if ($LASTEXITCODE -ne 0) { throw "TEST_CAMPAIGN.bat failed ($LASTEXITCODE)" }
+          if (-not (Select-String -Path sdr_campaign.txt -Pattern "OVERALL: PASS" -Quiet)) { throw "campaign: no OVERALL PASS line" }
+          & cmd.exe /d /c "`"$root\EXPORT_DIAGNOSTICS.bat`" --output `"$PWD\sdr-diag.zip`"" | Tee-Object sdr_diag.txt
+          if ($LASTEXITCODE -ne 0) { throw "EXPORT_DIAGNOSTICS.bat failed ($LASTEXITCODE)" }
+          if (-not (Test-Path sdr-diag.zip)) { throw "no diagnostics ZIP" }
+          & cmd.exe /d /c "`"$root\OPEN_SESSION_LOGS.bat`"" | Tee-Object sdr_logs.txt
+          if ($LASTEXITCODE -ne 0) { throw "OPEN_SESSION_LOGS.bat failed ($LASTEXITCODE)" }
       - uses: actions/checkout@v4
         with:
           path: src

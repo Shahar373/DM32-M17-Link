@@ -1,0 +1,8 @@
+Campaign impairment:weak (SYNTHETIC, seed 2)
+level                                correct  unexpected  CRC fail
+amplitude 0.1                        20/20             0         0
+amplitude 0.03                       20/20             0         0
+amplitude 0.015                      20/20             0         0
+amplitude 0.008                      20/20             0         0
+amplitude 0.004                      11/20             0         0
+Synthetic impairment. Losses at a level are findings, not test failures. A wrong or invented message (unexpected) would be a defect.

@@ -1,0 +1,14 @@
+case                           result      msgs  CRC ok/fail  syncs     speed
+clean_10_250k                  PASS    10/10        10/0         11    19.6x
+clean_10_2M                    PASS     4/4          4/0          4     5.4x
+weak_noise                     PASS     5/5          5/0          6    19.1x
+cfo_plus_3k                    PASS     3/3          3/0          3    19.1x
+cfo_minus_3k                   PASS     3/3          3/0          3    18.3x
+clipped                        PASS     1/1          1/0          1    19.9x
+vd_packet_and_1600             PASS     2/2          1/0          3    21.3x
+unsupported_and_malformed      PASS     1/1          3/0          4    20.0x
+noise_only                     PASS     0/0          0/0          0    19.6x
+experiment_two_msgs_SYNTHETIC  PASS     2/2          2/0          3    19.6x
+lost_lsf_not_attributed        PASS     2/2          2/0          3    19.1x
+syncs: acquisition locks, noise included (candidates, not lost messages)
+RESULT: PASS (SYNTHETIC recordings)

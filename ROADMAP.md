@@ -8,10 +8,11 @@ Work in sequence. Phase numbers below are proposed planning labels. The older ph
 
 | Order | Deliverable | Exit check |
 |---|---|---|
-| 12.2 | Diagnose packet BUSY and report the actual failure in Messages | Reproduce busy, idle and stale samples in host tests. Correlate diagnostics with the request ID. Verify Hebrew and English messages in uiSim. Preserve CSMA and authorization checks. |
-| 12.3 | SDR decoder diagnostics | Replay noise, isolated sync, bad CRC and two valid SMS messages. Account for extra candidates and 1600 counters. Never forward invalid content. |
-| 12.4 | Offline regression campaign | 100 numbered messages to a mock chat, exact text and counts. Report loss, duplicates and filtering separately. Test reconnect and uncertain delivery separately. |
-| Next | GPS sharing and Studio map prototype | Simulated stations first. Default sharing off, stale fixes visible, one marker per station across channels. |
+| 12.2 | Diagnose packet BUSY and report the actual failure in Messages | **Done on the host (Phase 12.4 report).** Per-request CSMA record and `view --section m17_csma`, `m17_packet_report.py`; reason-specific Messenger results in EN/HE verified in uiSim. Open: read the record on the radio after a VHF BUSY (BLOCKED_BY_HARDWARE). |
+| 12.3 | SDR decoder diagnostics | **Done on SYNTHETIC IQ.** Counters explained (candidates vs validated); stale sender attribution fixed; dataset 11/11. No physical IQ of the field session exists. |
+| 12.4 | Offline regression campaign | **Done on SYNTHETIC IQ.** 100/100 byte-exact at the decoder and in the offline mock chat, impairment sweeps, 60 min noise endurance, 15 recovery scenarios, Telegram COMPACT/DETAILED, diagnostics ZIP, Windows launchers. [Report](docs/release/PHASE12_4_REPORT_HE.md). |
+| 12.5 | Field read of the CSMA record | Operator: one VHF send that ends BUSY, then `m17_packet_report.py` (read only). Decide on the busy line only from that reading. |
+| Next | GPS sharing and Studio map prototype | Design: [GPS_ARCHITECTURE.md](docs/phase13/GPS_ARCHITECTURE.md), [STATION_MAP_DESIGN.md](docs/phase13/STATION_MAP_DESIGN.md). Simulated stations first. No automatic or background sharing, coarse by default, stale fixes visible, one marker per station across channels. |
 | Then | Radio UI, persistence and gateway reliability | Track the backlog below and the linked acceptance tests. No field trip or second radio needed for the first three steps. |
 
 ## Phase history and earlier plans

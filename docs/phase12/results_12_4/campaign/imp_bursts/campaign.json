@@ -1,0 +1,93 @@
+{
+ "campaign": "impairment:bursts",
+ "label": "SYNTHETIC",
+ "seed": 2,
+ "count": 20,
+ "levels": [
+  {
+   "level": "0.5/s bursts",
+   "correct": 20,
+   "of": 20,
+   "unexpected": 0,
+   "duplicates": 0,
+   "candidates": {
+    "sync_locks": 20,
+    "packets": 20,
+    "stream_frames": 0
+   },
+   "crc_fail": 0,
+   "metrics": {
+    "iq_seconds": 12.2,
+    "wall_seconds": 0.64,
+    "decoder_seconds": 0.64,
+    "x_realtime": 19.0,
+    "cpu_percent_of_one_core": 5.2,
+    "peak_rss_mb": 118.5,
+    "messages_per_minute_of_iq": 98.1,
+    "latency_ms": {
+     "p50": 51.52,
+     "p95": 52.24,
+     "p99": 52.32,
+     "note": "end of the completing 50 ms block to the message callback, plus one block"
+    }
+   }
+  },
+  {
+   "level": "2.0/s bursts",
+   "correct": 20,
+   "of": 20,
+   "unexpected": 0,
+   "duplicates": 0,
+   "candidates": {
+    "sync_locks": 20,
+    "packets": 20,
+    "stream_frames": 0
+   },
+   "crc_fail": 0,
+   "metrics": {
+    "iq_seconds": 12.2,
+    "wall_seconds": 0.64,
+    "decoder_seconds": 0.64,
+    "x_realtime": 19.2,
+    "cpu_percent_of_one_core": 5.2,
+    "peak_rss_mb": 119.3,
+    "messages_per_minute_of_iq": 98.1,
+    "latency_ms": {
+     "p50": 51.53,
+     "p95": 52.22,
+     "p99": 52.45,
+     "note": "end of the completing 50 ms block to the message callback, plus one block"
+    }
+   }
+  },
+  {
+   "level": "5.0/s bursts",
+   "correct": 19,
+   "of": 20,
+   "unexpected": 0,
+   "duplicates": 0,
+   "candidates": {
+    "sync_locks": 20,
+    "packets": 20,
+    "stream_frames": 0
+   },
+   "crc_fail": 0,
+   "metrics": {
+    "iq_seconds": 12.2,
+    "wall_seconds": 0.64,
+    "decoder_seconds": 0.64,
+    "x_realtime": 19.1,
+    "cpu_percent_of_one_core": 5.2,
+    "peak_rss_mb": 119.3,
+    "messages_per_minute_of_iq": 93.2,
+    "latency_ms": {
+     "p50": 51.56,
+     "p95": 52.27,
+     "p99": 52.28,
+     "note": "end of the completing 50 ms block to the message callback, plus one block"
+    }
+   }
+  }
+ ],
+ "note": "Synthetic impairment. Losses at a level are findings, not test failures. A wrong or invented message (unexpected) would be a defect."
+}

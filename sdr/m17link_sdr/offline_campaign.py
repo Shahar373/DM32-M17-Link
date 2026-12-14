@@ -230,6 +230,46 @@ def endurance(minutes: float = 60.0, seed: int = 3, noise: float = 0.05, rate: f
             "note": "Gaussian noise only. This does not represent every real interference condition."}
 
 
+
+def mock_chat(count: int = 100) -> dict:
+    """The clean set through the whole receive chain the live receiver uses (ReceiverRun: decoder, filters, the
+    Telegram bridge) into the offline MockBotApi. Never contacts Telegram. Checks what reached the mock chat: every
+    text once, byte-exact, in order."""
+    from . import config as C
+    from .runner import ReceiverRun
+    from .sources import SyntheticSource
+    from .telegram import MockBotApi
+    items = clean_set(count)
+    cfg = C.Config()
+    cfg.receiver.channel_hz, cfg.receiver.sample_rate, cfg.receiver.lo_offset_hz = 433_475_000.0, RATE, OFFSET
+    cfg.filters.allowed_sources = list(SRC)
+    cfg.telegram.enabled, cfg.telegram.chat_id, cfg.telegram.token_file = True, 12345, "(mock)"
+    api = MockBotApi(chat_ids=[12345])
+    src = SyntheticSource(items, rate=RATE, offset_hz=OFFSET, centre_hz=433_475_000.0 - OFFSET, realtime=False)
+    src.label = LABEL
+    run = ReceiverRun(cfg, src, api)
+    t0 = time.perf_counter()
+    run.open()
+    while run.step(0.5):
+        pass
+    summary = run.close()
+    # the notification's last paragraph is the message text (DETAILED, the default format)
+    chat = [s["text"].split("\n\n", 2)[-1] for s in api.sent]
+    want = [it["text"] for it in items]
+    seen: dict[str, int] = {}
+    for t in chat:
+        seen[t] = seen.get(t, 0) + 1
+    res = {"expected": len(want), "in_chat": len(chat), "correct": sum(1 for w in want if w in seen),
+           "byte_exact_in_order": [t.encode("utf-8") for t in chat] == [w.encode("utf-8") for w in want],
+           "missing": [w for w in want if w not in seen], "unexpected": [t for t in chat if t not in set(want)],
+           "duplicates": sorted(t for t, n in seen.items() if n > 1),
+           "not_forwarded": len(summary.get("not_forwarded", []))}
+    ok = res["byte_exact_in_order"] and not res["duplicates"] and not res["unexpected"] and res["correct"] == count
+    return {"campaign": "mock_chat", "label": LABEL, "seed": "fixed (SyntheticSource)", "count": count, "result": res, "accepted": ok,
+            "seconds": round(time.perf_counter() - t0, 1),
+            "note": "SYNTHETIC IQ -> ReceiverRun -> Telegram bridge -> MockBotApi (offline). Not the real Telegram."}
+
+
 def text_report(r: dict) -> str:
     L = [f"Campaign {r['campaign']} ({r['label']}, seed {r['seed']})"]
     if r["campaign"] == "clean":
@@ -241,6 +281,13 @@ def text_report(r: dict) -> str:
               f"peak RSS {m['peak_rss_mb']} MB",
               f"Candidates {r['counters']['candidates']}",
               "RESULT: " + ("PASS" if r["accepted"] else "FAIL")]
+        if c["missing"]:
+            L.append("Missing: " + "; ".join(c["missing"][:20]))
+    elif r["campaign"] == "mock_chat":
+        c = r["result"]
+        L += [f"Sent {c['expected']}, in the mock chat {c['in_chat']}, correct {c['correct']}, byte-exact in order: "
+              f"{c['byte_exact_in_order']}, duplicates {len(c['duplicates'])}, unexpected {len(c['unexpected'])}",
+              r["note"], "RESULT: " + ("PASS" if r["accepted"] else "FAIL")]
         if c["missing"]:
             L.append("Missing: " + "; ".join(c["missing"][:20]))
     elif r["campaign"].startswith("impairment"):
