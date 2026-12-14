@@ -69,3 +69,23 @@ def test_retention_prunes_old_history(engine, clock):
     out = engine.maintenance()
     assert out["history_pruned"] == 1
     assert [h["lat"] for h in engine.store.history()] == [30.7]
+
+
+def test_simulated_reports_cannot_take_over_a_real_station(engine):
+    engine.allow_simulation = True
+    assert engine.ingest(ev(callsign="SIM-A01", simulation=False)).outcome == "position"
+    r = engine.ingest(ev(callsign="SIM-A01", source="simulator", simulation=True, lat=31.0, t=T0 + 5))
+    assert r.outcome == "rejected" and r.errors[0][0] == "simulation_mismatch"
+    st = engine.stations["M17:SIM-A01"]
+    assert st.simulation is False and st.position.latitude != 31.0
+    engine.clear_simulation()
+    assert "M17:SIM-A01" in engine.stations  # "clear simulation" never removes a real station
+
+
+def test_real_reports_cannot_land_on_a_simulated_station(engine):
+    engine.allow_simulation = True
+    engine.ingest(ev(callsign="SIM-B02", source="simulator", simulation=True))
+    r = engine.ingest(ev(callsign="SIM-B02", t=T0 + 5, simulation=False))
+    assert r.outcome == "rejected" and engine.stations["M17:SIM-B02"].simulation is True
+    engine.ingest(ev(callsign="SIM-C03", t=T0 + 6, simulation=False))
+    assert engine.merge_station("M17:SIM-B02", "M17:SIM-C03") is False

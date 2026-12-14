@@ -34,9 +34,8 @@ def test_lookup_uses_tms_rows(tmp_path):
     assert s.tile(2, 1, 0).endswith(b"2/1/0")   # XYZ y=0 (north) -> TMS row 3
     assert s.tile(2, 3, 3).endswith(b"2/3/3")
     with sqlite3.connect(tmp_path / "a.mbtiles") as c:
-        row = c.execute("SELECT tile_row FROM tiles WHERE zoom_level=2 AND tile_column=1 AND tile_data LIKE ?",
-                        (b"%2/1/0",)).fetchone()
-    assert row[0] == 3
+        rows = c.execute("SELECT tile_row, tile_data FROM tiles WHERE zoom_level=2 AND tile_column=1").fetchall()
+    assert [r for r, d in rows if bytes(d).endswith(b"2/1/0")] == [3]
     assert s.attribution == "test (c)"
     assert s.full_zoom == 2
 
@@ -116,3 +115,31 @@ def test_bundled_demo_map_present_and_valid():
     s = open_source(BUNDLED_MAP_DIR / "demo-natural-earth.mbtiles")
     assert s.available, s.reason
     assert "Natural Earth" in s.attribution and s.full_zoom is not None and s.maxzoom >= 9
+
+
+@pytest.mark.parametrize("scheme", ["xyz", "tms"])
+def test_tile_folder_conversion(tmp_path, scheme):
+    from m17link_station_map.mbtiles import from_tile_dir, xyz_to_tms
+    from m17link_station_map.synthetic_tiles import synthetic_tile as png_tile
+    d = tmp_path / "tiles"
+    for z, x, y in [(0, 0, 0), (1, 0, 0), (1, 1, 1), (2, 2, 1)]:
+        fy = y if scheme == "xyz" else xyz_to_tms(z, y)
+        (d / str(z) / str(x)).mkdir(parents=True, exist_ok=True)
+        (d / str(z) / str(x) / f"{fy}.png").write_bytes(png_tile(z, x, y))
+    (d / "README.txt").write_text("ignored")
+    s = from_tile_dir(d, tmp_path / "out.mbtiles", scheme=scheme, attribution="test")
+    assert s.available and s.tile_count == 4 and (s.minzoom, s.maxzoom) == (0, 2) and s.format == "png"
+    assert s.tile(2, 2, 1) == png_tile(2, 2, 1) and s.tile(1, 1, 1) == png_tile(1, 1, 1)
+    assert s.tile(1, 1, 0) is None
+    w, so, e, n = s.bounds
+    assert w == pytest.approx(0) and e == pytest.approx(90) and n == pytest.approx(66.51326, abs=1e-4) and so == pytest.approx(0, abs=1e-9)
+
+
+def test_tile_folder_conversion_refuses_bad_input(tmp_path):
+    from m17link_station_map.mbtiles import MBTilesError, from_tile_dir
+    with pytest.raises(MBTilesError):
+        from_tile_dir(tmp_path, tmp_path / "o.mbtiles")
+    (tmp_path / "0" / "0").mkdir(parents=True)
+    (tmp_path / "0" / "0" / "0.png").write_bytes(b"not an image")
+    with pytest.raises(MBTilesError):
+        from_tile_dir(tmp_path, tmp_path / "o.mbtiles")

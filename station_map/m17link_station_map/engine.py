@@ -56,7 +56,9 @@ def classify(st: Station, now: float, thr) -> tuple[str, float | None]:
     if st.gps_valid_now is False and (st.gps_state_time or 0) > st.position.received_time:
         return STATUS_NO_FIX, age
     if age < thr.current_s:
-        return STATUS_CURRENT, age
+        # Without a fix time the age is only the time since reception: the radio may have re-sent an old fix,
+        # so such a position is never shown as current (at best "recent", with "fix time unknown").
+        return (STATUS_RECENT if st.position.fix_time is None else STATUS_CURRENT), age
     if age < thr.recent_s:
         return STATUS_RECENT, age
     if age < thr.stale_s:
@@ -148,6 +150,16 @@ class Engine:
         sid = self.aliases.resolve(ev.station_id)
         ev.station_id = sid
         st = self.stations.get(sid)
+        if st is not None and st.simulation != ev.simulation:
+            # A station is real or simulated for life: simulated data must never update (or, through
+            # "clear simulation", delete) a real station, and real reports never land on a simulated one.
+            self.counters["accepted"] -= 1
+            src["events"] -= 1
+            self._reject("simulation_mismatch")
+            return IngestResult("rejected", sid, [("simulation_mismatch",
+                                                   "this station id is already used by "
+                                                   + ("simulated" if st.simulation else "real") + " reports")],
+                                ev.warnings)
         if st is None:
             st = Station(station_id=sid, first_heard=ev.received_time, simulation=ev.simulation)
             self.stations[sid] = st
@@ -265,7 +277,6 @@ class Engine:
             st.battery_percent = ev.battery_percent
         if ev.link_quality is not None:
             st.link_quality = ev.link_quality
-        st.simulation = ev.simulation
         if ev.callsign and ev.callsign != st.callsign:
             if st.callsign:
                 st.callsign_history = (st.callsign_history + [st.callsign])[-10:]
@@ -327,8 +338,10 @@ class Engine:
     def merge_station(self, old: str, new: str) -> bool:
         """Operator action for an identity change: ``old`` becomes an alias of ``new``; its marker goes away."""
         with self.lock, self.store.lock:
-            if old not in self.stations or new not in self.stations:
+            if old not in self.stations or new not in self.stations or old == new:
                 return False
+            if self.stations[old].simulation != self.stations[new].simulation:
+                return False  # never fold simulated data into a real station or the reverse
             self.aliases.add(old, new)
             self.store.set_alias(old, new)
             self.store.conn.execute("UPDATE positions SET station_id=? WHERE station_id=?", (new, old))
@@ -338,6 +351,8 @@ class Engine:
                                   + o.callsign_history)[-10:]
             for k, v in o.receivers.items():
                 n.receivers[k] = max(n.receivers.get(k, 0.0), v)
+            for k, v in o.channels.items():
+                n.channels[k] = max(n.channels.get(k, 0.0), v)
             if o.position and (n.position is None or o.position.time > n.position.time):
                 n.position = o.position
             self.store.conn.execute("DELETE FROM stations WHERE station_id=?", (old,))

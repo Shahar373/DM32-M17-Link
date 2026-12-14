@@ -17,7 +17,7 @@ const S = {
   lastAccepted: null, lastAcceptedAt: 0, evRate: 0, latency: { last: null, max: 0, samples: [] }, renderMs: 0,
   measure: null, refPick: false, trailPts: new Map(), selTrail: null, replay: null, settings: {},
 };
-const metrics = { firstRenderMs: null, renders: 0, markerUpdates: 0, latencies: [] };
+const metrics = { firstRenderMs: null, renders: 0, markerUpdates: 0, latencies: [], deltaMsMax: 0, deltaMsSum: 0 };
 window.__m17map = { S, metrics };
 const nowS = () => Date.now() / 1000 + S.timeOffset;
 
@@ -256,6 +256,8 @@ function onDelta(m) {
   if (S.follow && S.sel && S.mode === "live") followSel();
   S.renderMs = performance.now() - t0;
   metrics.renders++;
+  metrics.deltaMsSum += S.renderMs;
+  if (S.renderMs > metrics.deltaMsMax) metrics.deltaMsMax = S.renderMs;
   if (S.latency.samples.length > 200) S.latency.samples.splice(0, 100);
   metrics.latencies = S.latency.samples;
 }
@@ -427,6 +429,7 @@ function renderDetails() {
       <button class="text-btn" id="d-copy" ${p ? "" : "disabled"}><svg><use href="#i-copy"/></svg>${esc(t("copy"))}</button>
       <button class="text-btn" id="d-ref" ${p ? "" : "disabled"}><svg><use href="#i-ref"/></svg>${esc(t("set_ref"))}</button>
       <button class="text-btn" id="d-measure" ${p ? "" : "disabled"}><svg><use href="#i-ruler"/></svg>${esc(t("measure_from"))}</button>
+      <button class="text-btn" id="d-merge"><svg><use href="#i-merge"/></svg>${esc(t("merge"))}</button>
       <button class="text-btn danger" id="d-delhist"><svg><use href="#i-trash"/></svg>${esc(t("delete_history"))}</button>
     </div>
     <div class="sect"><h3>${esc(t("position"))}</h3><div class="kv">
@@ -456,6 +459,18 @@ function renderDetails() {
   $("#d-ref").onclick = () => p && setRef({ lat: p.lat, lon: p.lon });
   $("#d-measure").onclick = () => { if (p) { startMeasure(); addMeasurePoint(L.latLng(p.lat, p.lon), v.callsign); } };
   $("#d-fav").onclick = () => api(`/api/v1/stations/${encodeURIComponent(id)}/favorite`, { method: "POST", json: { favorite: !v.favorite } }).catch((e) => toast(e.message));
+  $("#d-merge").onclick = async () => {
+    const name = v.callsign || id;
+    const q = (prompt(t("merge_prompt", { s: name })) || "").trim().toUpperCase();
+    if (!q) return;
+    const target = [...S.views.values()].find((x) => x.station_id !== id && (x.station_id === q || x.station_id === "M17:" + q || (x.callsign || "") === q));
+    if (!target) { toast(t("merge_none", { s: q })); return; }
+    if (!confirm(t("merge_confirm", { a: name, b: target.callsign || target.station_id }))) return;
+    try {
+      await api("/api/v1/stations/merge", { method: "POST", json: { old: id, new: target.station_id } });
+      select(target.station_id, true);
+    } catch (e) { toast(e.message); }
+  };
   $("#d-delhist").onclick = async () => {
     if (!confirm(t("s_delete_one", { s: v.callsign || id }))) return;
     await api(`/api/v1/history?station_id=${encodeURIComponent(id)}&confirm=true`, { method: "DELETE" });
@@ -942,7 +957,7 @@ async function openSettings() {
   const info = await api("/api/v1/info");
   applyInfo(info);
   const th = info.thresholds, h = info.history, sh = info.sharing;
-  const maps = info.maps.map((m) => `<div class="form-row"><span>${m.available ? "✓" : "✗"} ${esc(m.name || m.id)}<br><small class="note">${ltr(m.file)} · z${m.minzoom}-${m.maxzoom} · ${m.tile_count} · ${esc(m.attribution || "")}${m.available ? "" : " · " + esc(m.reason)}</small></span></div>`).join("");
+  const maps = info.maps.map((m, i) => `<div class="form-row"><span>${m.available ? "✓" : "✗"} ${esc(m.name || m.id)}<br><small class="note">${ltr(m.file)} · z${m.minzoom}-${m.maxzoom}${m.full_zoom != null ? ` (${esc(t("s_full_cov"))} ≤ z${m.full_zoom})` : ""} · ${m.tile_count} · ${esc(m.attribution || "")}${m.available ? "" : " · " + esc(m.reason)}</small></span>${m.available && m.bounds ? `<button class="text-btn" data-cov="${i}">${esc(t("s_coverage"))}</button>` : ""}</div>`).join("");
   openModal(`<h2>${esc(t("settings"))}</h2>
     <fieldset><legend>${esc(t("s_thresholds"))}</legend>
       <div class="form-row"><label for="th-c">${esc(t("s_current"))}</label><input type="number" id="th-c" min="1" value="${th.current_s}"></div>
@@ -982,6 +997,15 @@ async function openSettings() {
     } else await api("/api/v1/sharing", { method: "POST", json: { enabled: false } });
   };
   $("#s-delall").onclick = async () => { if (confirm(t("s_delete_confirm"))) { const r = await api("/api/v1/history?confirm=true", { method: "DELETE" }); toast(`${r.deleted}`); S.trailPts.clear(); drawTrails(); } };
+  for (const b of document.querySelectorAll("[data-cov]")) {
+    b.onclick = () => {
+      const m = info.maps[+b.dataset.cov];
+      if ($("#map-source").value !== m.id) { $("#map-source").value = m.id; setMapSource(m.id); }
+      const [w, so, e, n] = m.bounds;
+      closeModal();
+      map.fitBounds([[so, w], [n, e]]);
+    };
+  }
   $("#s-rescan").onclick = async () => { await api("/api/v1/maps/rescan", { method: "POST" }); const i = await api("/api/v1/info"); applyInfo(i); fillSources(); openSettings(); };
   $("#s-mapfile").onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;

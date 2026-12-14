@@ -144,11 +144,13 @@ def test_never_reported_position(engine):
 
 
 def test_merge_station_identity_change(engine, clock):
-    engine.ingest(ev(callsign="SIM-OLD"))
+    engine.ingest(ev(callsign="SIM-OLD", channel="SIM-CH1", receiver_id="rx-a"))
     clock.t = T0 + 5
-    engine.ingest(ev(callsign="SIM-NEW", lat=30.7, t=T0 + 5))
+    engine.ingest(ev(callsign="SIM-NEW", lat=30.7, t=T0 + 5, channel="SIM-CH2"))
     assert engine.merge_station("M17:SIM-OLD", "M17:SIM-NEW")
     assert list(engine.stations) == ["M17:SIM-NEW"]
+    n = engine.stations["M17:SIM-NEW"]
+    assert set(n.channels) == {"SIM-CH1", "SIM-CH2"} and "rx-a" in n.receivers and n.callsign_history == ["SIM-OLD"]
     clock.t = T0 + 10
     engine.ingest(ev(callsign="SIM-OLD", lat=30.8, t=T0 + 10))  # old identity reports again: same marker
     assert list(engine.stations) == ["M17:SIM-NEW"]

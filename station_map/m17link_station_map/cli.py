@@ -5,7 +5,7 @@
   demo         run the map with the simulated network and open the browser
   replay       send a JSONL file (or - for stdin) to a running map, or into the database (--offline)
   validate     check a JSONL file against m17link.location.v1 without storing anything
-  maps         list the offline maps, or import an .mbtiles file
+  maps         list the offline maps, import an .mbtiles file, or pack a z/x/y tile folder (convert)
   export       write the stored history (CSV, JSON, GeoJSON, GPX, KML); needs --yes
   delete-history  delete the stored history of one station or all; needs --yes
   token        show where the ingest token is (and the token with --show)
@@ -108,8 +108,23 @@ def cmd_validate(a) -> int:
 
 
 def cmd_maps(a) -> int:
-    from .mbtiles import MapRegistry, MBTilesError, import_file, open_source
+    from .mbtiles import MapRegistry, MBTilesError, from_tile_dir, import_file, open_source
     cfg = _cfg(a)
+    if a.action == "convert":
+        if not a.file or not a.out:
+            print("maps convert needs a tile folder and --out file.mbtiles", file=sys.stderr)
+            return 2
+        try:
+            src = from_tile_dir(Path(a.file), Path(a.out), scheme=a.scheme, name=a.name,
+                                attribution=a.attribution or "")
+        except MBTilesError as e:
+            print(f"not converted: {e}", file=sys.stderr)
+            return 1
+        print(json.dumps(src.info(), indent=1))
+        if not a.attribution:
+            print("note: no --attribution given; add the licence holder's attribution if the licence requires it",
+                  file=sys.stderr)
+        return 0
     if a.action == "import":
         if not a.file:
             print("maps import needs a file", file=sys.stderr)
@@ -238,8 +253,12 @@ def main(argv=None) -> int:
     p.add_argument("file")
     p.add_argument("-v", "--verbose", action="store_true")
     p = common(sub.add_parser("maps"))
-    p.add_argument("action", nargs="?", default="list", choices=["list", "import", "info"])
-    p.add_argument("file", nargs="?")
+    p.add_argument("action", nargs="?", default="list", choices=["list", "import", "info", "convert"])
+    p.add_argument("file", nargs="?", help="an .mbtiles file (import, info) or a z/x/y tile folder (convert)")
+    p.add_argument("--out", help="convert: the .mbtiles file to write")
+    p.add_argument("--scheme", default="xyz", choices=["xyz", "tms"], help="convert: row order of the folder")
+    p.add_argument("--name", help="convert: map name")
+    p.add_argument("--attribution", help="convert: attribution text required by the tiles' licence")
     p = common(sub.add_parser("export"))
     p.add_argument("--format", default="geojson", choices=["csv", "json", "geojson", "gpx", "kml"])
     p.add_argument("--out", required=True)

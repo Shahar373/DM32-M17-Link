@@ -115,6 +115,7 @@ def _parse_floats(text: str | None, n: int) -> list[float] | None:
 
 def open_source(path: Path, source_id: str | None = None, bundled: bool = False) -> MBTilesSource:
     """Open one file. Never raises for a bad file: the source comes back ``available = False`` with a reason."""
+    path = Path(path)
     sid = source_id or safe_id(path.stem)
     src = MBTilesSource(id=sid, path=path, bundled=bundled)
     try:
@@ -330,3 +331,73 @@ def write_mbtiles(path: Path, metadata: dict, tiles: Iterable[tuple[int, int, in
     conn.execute("VACUUM")
     conn.close()
     return n
+
+
+def _tile_bounds(z: int, x: int, y: int) -> tuple[float, float, float, float]:
+    """West, south, east, north (degrees) of an XYZ tile."""
+    import math
+    n = 1 << z
+
+    def lat(yy: int) -> float:
+        return math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * yy / n))))
+    return x / n * 360 - 180, lat(y + 1), (x + 1) / n * 360 - 180, lat(y)
+
+
+def from_tile_dir(src_dir: Path, out: Path, scheme: str = "xyz", name: str | None = None,
+                  attribution: str = "", overwrite: bool = False) -> MBTilesSource:
+    """Pack a ``z/x/y.<ext>`` folder of raster tiles into an MBTiles file (stored with TMS rows, as MBTiles requires).
+
+    ``scheme`` says how the folder counts rows: ``xyz`` (row 0 at the north, as in most tile folders) or ``tms``
+    (row 0 at the south). Only PNG, JPEG and WebP tiles are accepted, and all must have the same format.
+    Nothing is downloaded: the folder must already hold tiles that you are licensed to use offline.
+    """
+    src_dir, out = Path(src_dir), Path(out)
+    if scheme not in ("xyz", "tms"):
+        raise MBTilesError("scheme must be xyz or tms")
+    if not src_dir.is_dir():
+        raise MBTilesError(f"{src_dir} is not a folder")
+    if out.exists() and not overwrite:
+        raise MBTilesError(f"{out} already exists")
+    found: list[tuple[int, int, int, Path]] = []
+    for zd in src_dir.iterdir():
+        if not (zd.is_dir() and zd.name.isdigit()):
+            continue
+        z = int(zd.name)
+        for xd in zd.iterdir():
+            if not (xd.is_dir() and xd.name.isdigit()):
+                continue
+            x = int(xd.name)
+            for f in xd.iterdir():
+                stem = f.name.split(".", 1)[0]
+                if f.is_file() and stem.isdigit() and f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
+                    y = int(stem)
+                    yx = y if scheme == "xyz" else xyz_to_tms(z, y)  # TMS -> XYZ is the same flip
+                    if tile_in_range(z, x, yx):
+                        found.append((z, x, yx, f))
+    if not found:
+        raise MBTilesError("no z/x/y tiles (.png, .jpg, .webp) found in the folder")
+    fmt = None
+    for _, _, _, f in found[:50]:
+        with open(f, "rb") as fh:
+            s = sniff_format(fh.read(16))
+        if s not in ("png", "jpg", "webp"):
+            raise MBTilesError(f"{f.name}: not a PNG, JPEG or WebP image")
+        if fmt and s != fmt:
+            raise MBTilesError("mixed tile formats in one folder")
+        fmt = s
+    zooms = sorted({z for z, *_ in found})
+    zmax = zooms[-1]
+    w = s_ = 180.0
+    e = n = -180.0
+    for z, x, y, _ in found:
+        if z == zmax:
+            bw, bs, be, bn = _tile_bounds(z, x, y)
+            w, s_, e, n = min(w, bw), min(s_, bs), max(e, be), max(n, bn)
+    meta = {"name": name or src_dir.name, "format": fmt, "type": "baselayer", "version": "1",
+            "minzoom": zooms[0], "maxzoom": zmax, "bounds": f"{w:.6f},{s_:.6f},{e:.6f},{n:.6f}",
+            "attribution": attribution, "description": f"packed from a {scheme.upper()} tile folder"}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(".mbtiles.part")
+    write_mbtiles(tmp, meta, ((z, x, y, f.read_bytes()) for z, x, y, f in sorted(found)), scheme_xyz_input=True)
+    os.replace(tmp, out)
+    return open_source(out)

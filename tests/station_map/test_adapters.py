@@ -85,3 +85,15 @@ def test_replay_adapter_realtime_pacing():
     t0 = time.monotonic()
     ad.run(lambda evs: None)
     assert 0.15 < time.monotonic() - t0 < 1.0
+
+
+def test_position_without_fix_time_is_never_current(cfg, clock):
+    from m17link_station_map.engine import Engine
+    from m17link_station_map.store import Store
+    cfg.allowed_sources = ["sdr-rsp1a"]
+    eng = Engine(cfg, Store(cfg.db_path), clock=clock)
+    body = struct.pack(">iihB", 306100000, 348000000, 0, 0)
+    ev = m17.vd_location_event(body, callsign="SIM-A01", source="sdr-rsp1a", received_time=clock())
+    assert eng.ingest_many([ev])[0].outcome == "position"
+    v = eng.view(eng.stations["M17:SIM-A01"])
+    assert v["status"] == "recent" and v["fix_time_unknown"] and v["position"]["fix_time_t"] is None

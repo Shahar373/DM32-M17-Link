@@ -51,6 +51,7 @@ def test_status_matches_python():
     cases = []
     for age in (0, 29.9, 30, 119, 120, 599, 600, 5000):
         cases.append((dict(consent="shared", pos=True, gps=True, gst=0), age))
+    cases += [(dict(consent="shared", pos=True, gps=True, gst=0, nofix_time=True), a) for a in (0, 29.9, 30, 700)]
     cases += [(dict(consent="withdrawn", pos=True, gps=True, gst=0), 1), (dict(consent="shared", pos=False, gps=None, gst=None), 1),
               (dict(consent="shared", pos=False, gps=False, gst=5), 1), (dict(consent="shared", pos=True, gps=False, gst=5), 10)]
     js_in, py_out = [], []
@@ -58,11 +59,12 @@ def test_status_matches_python():
         now = 1000.0 + age
         st = Station("X", consent_state=c["consent"], gps_valid_now=c["gps"], gps_state_time=None if c["gst"] is None else 1000.0 + c["gst"])
         if c["pos"]:
-            st.position = Position(1.0, 2.0, 1000.0, 1000.0)
+            st.position = Position(1.0, 2.0, None if c.get("nofix_time") else 1000.0, 1000.0)
         py_out.append(list(classify(st, now, thr)))
         js_in.append([{"consent_state": st.consent_state, "gps_valid_now": st.gps_valid_now,
                        "gps_state_time_t": st.gps_state_time,
-                       "position": {"time_t": 1000.0, "received_time_t": 1000.0} if c["pos"] else None}, now])
+                       "position": {"time_t": 1000.0, "received_time_t": 1000.0,
+                                    "fix_time_t": None if c.get("nofix_time") else 1000.0} if c["pos"] else None}, now])
     out = run_js(f"console.log(JSON.stringify({json.dumps(js_in)}.map(([s, n]) => S.classify(s, n, "
                  f"{{current_s:30, recent_s:120, stale_s:600}}))))")
     assert out == py_out

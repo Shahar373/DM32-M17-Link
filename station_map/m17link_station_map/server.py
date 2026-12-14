@@ -200,7 +200,7 @@ def create_app(cfg: Config, *, demo: bool = False, demo_scenario: str = "demo") 
             "maps": maps.list(), "default_map": maps.default_id(),
             "online_sources": [{"id": s.get("id"), "name": s.get("name"), "url": s.get("url"),
                                 "attribution": s.get("attribution", ""), "maxzoom": s.get("maxzoom", 19)}
-                               for s in cfg.online_tile_sources if s.get("url")],
+                               for s in cfg.online_tile_sources if str(s.get("url", "")).startswith("https://")],
             "sharing": sharing.to_dict(), "simulation": runner.status(),
             "settings": store.get_setting("ui", {}) or {},
             "allowed_sources": cfg.allowed_sources, "simulation_allowed": engine.allow_simulation,
@@ -254,7 +254,7 @@ def create_app(cfg: Config, *, demo: bool = False, demo_scenario: str = "demo") 
         except ValueError as e:
             raise HTTPException(400, str(e))
         if not ok:
-            raise HTTPException(404, "both stations must exist")
+            raise HTTPException(409, "both stations must exist, differ, and both be real or both simulated")
         return {"ok": True}
 
     @app.get("/api/v1/sources")
