@@ -308,7 +308,26 @@ python3 -m pytest -q tests/memory
 
 ## 27. ענף ו־hash של commits
 
-REPRO_TABLE
+- ענף: `claude/trusting-dirac-jdzh3t` (השם המועדף `feature/firmware-memory-optimization` לא התאפשר בסביבה). בסיס: `5be7a85`.
+- commits עיקריים:
+  - `ddb5711`: פרופילים ו־overlays 0500–0501 (קבצים משותפים);
+  - `4eeaad9`: overlay 0502 (משותף);
+  - `a34aa3f`: `profiles.md` (משותף);
+  - `e1f02ea`: כלים;
+  - `44c027a`: מקור המועמדים.
+- מועמדים: נבנו פעמיים מ־`44c027a` נקי, `RFOUNDRY_GIT_TIME=1797280052`. בשתי הבניות יצא אותו SHA-256:
+
+<div dir="ltr">
+
+| Profile | Size | sha256 |
+|---|---|---|
+| m17link-lean | 635,648 B | `f3c55f910016ace3ebd5b86efc78f2366c72a5e599f46c5e2240e999242a1f64` |
+| m17link-lean-net | 663,732 B | `5b43f35db89472cd1d08414fa1cbbe2636ddcd5af8327a7d944f573fa7cf60a9` |
+
+</div>
+
+- ה־commit שרושם את ה־hash האלה כולל רק מסמכים ובא אחרי `44c027a`. הוא אינו commit המקור של התמונות.
+- לא פורסם אף קובץ בינארי. לא בוצע merge, rebase או force push.
 
 ## 28. שאלות והחלטות לשחר
 

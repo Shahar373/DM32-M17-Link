@@ -36,7 +36,22 @@ All task stacks fit with the static 128 B margin intact in all three profiles. T
 
 ## 3. Candidate identities
 
-CANDIDATE_IDENTITIES
+Built by `firmware/lean/build_lean.sh --twice m17link-lean m17link-lean-net` from a clean checkout of source commit
+**`44c027ad7ed2a1b3eced9ada6ff76a5ec4508dc1`** (0 modified tracked files). The candidate identity uses that commit's time,
+`RFOUNDRY_GIT_TIME=1797280052` (2026-12-14 20:27:32 UTC). Each profile was built, its build tree wiped, and built again:
+
+| Profile | Size | sha256 (first build = clean second build) |
+|---|---|---|
+| m17link-lean | 635,648 B | `f3c55f910016ace3ebd5b86efc78f2366c72a5e599f46c5e2240e999242a1f64` |
+| m17link-lean-net | 663,732 B | `5b43f35db89472cd1d08414fa1cbbe2636ddcd5af8327a7d944f573fa7cf60a9` |
+
+- Sizes equal the measurement builds B18 and B19 byte for byte. Only the embedded time stamp differs, so the SHA-256 differs
+  from the matrix values (KNOWN_ISSUES K10).
+- The image version reads `56417e3e-dirty`: that is the RadioFoundry tree with the M17Link overlays applied, as for every
+  M17Link image.
+- The commit that records these hashes is a docs-only commit made afterwards. It does not change the firmware source, so
+  the identities above stay tied to `44c027a`. To reproduce them, check out `44c027a` and run the command above.
+- No binary is published.
 
 ## 4. Scripts (all host-only: nothing flashes, opens a serial port or transmits)
 
