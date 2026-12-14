@@ -1,0 +1,101 @@
+size,symbol,object,section,group,categories
+34100,fb_words,core/ui/gfx.o,.bss,UI,UI work areas
+33152,ucHeap,platform/hrc7000/main.o,.rtos_heap,RTOS,Heap
+7896,static_codec,core/radio/radio_m17.o,.bss,Codec2,Codec2 resources
+7168,state,platform/hrc7000/vocoder.o,.bss,Audio,Audio buffers
+5200,port,core/m17link/m17link_rf.o,.bss,M17,Protocol state
+5016,app,m17link_apps/m17l_rf_glue.o,.bss,Messenger,Protocol state
+2804,sm,core/radio/radio_task.o,.ram_lo,Radio core,
+2720,txBursts,core/dmr/dmrDataService.o,.ram_lo,DMR,Protocol state
+2352,eng,platform/hrc7000/dmr_glue.o,.bss,DMR,Protocol state
+2048,_Irq_Stack_Size,<linker script>,.ram_lo,RTOS,Task stacks
+2048,ring,core/debuglink/dlog.o,.bss,Diagnostics,Queue storage
+1872,dmrDataRxPacket,core/dmr/dmrData.o,.ram_lo,DMR,Network buffers Protocol state
+1448,boundary,drivers/modem/hrc7000/hrc7000_air.o,.ramfunc,Hardware drivers,
+1422,hrc7000_dmr_isr_sys,drivers/modem/hrc7000/hrc7000_dmr.o,.ramfunc,Hardware drivers,
+1280,row_hash,core/ui/gfx.o,.bss,UI,UI work areas
+1280,spk_q,platform/hrc7000/audio_pcm.o,.bss,Audio,Queue storage Audio buffers
+1238,hrc7000_dmr_isr_timeslot,drivers/modem/hrc7000/hrc7000_dmr.o,.ramfunc,Hardware drivers,
+1052,s,core/dmr/call/dmr_call.o,.bss,DMR,Protocol state
+1032,reply,core/debuglink/debuglink.o,.bss,Diagnostics,
+1024,fault_stack,platform/hrc7000/irq.o,.bss,Hardware drivers,Task stacks
+1024,rx_buf,platform/hrc7000/uart.o,.bss,HostLink,Protocol state
+872,m17_msg_tx,core/radio/radio_task.o,.bss,Radio core,
+832,ui_st,core/ui/ui_app.o,.bss,UI,UI work areas
+768,scan_blk,core/codeplug/codeplug.o,.bss,Storage,
+764,t.21,core/ui/ui_menus.o,.bss,UI,UI work areas
+672,inbox,core/radio/radio_m17.o,.bss,M17,Protocol state
+640,mic_blk,platform/hrc7000/audio_pcm.o,.bss,Audio,Audio buffers
+640,line,drivers/display/st7789/st7789.o,.bss,Hardware drivers,
+604,shared_view,core/radio/radio_task.o,.bss,Radio core,UI work areas
+604,view,core/ui/ui.o,.bss,UI,UI work areas
+604,mixed.5,core/ui/ui_dual.o,.bss,UI,UI work areas
+604,ui_svc_view,core/ui/ui_svc_storage.o,.bss,UI,UI work areas
+604,hostlink_view,core/hostlink/hostlink_view.o,.bss,HostLink,UI work areas Protocol state
+604,view,core/m17link/m17link_rf.o,.bss,M17,UI work areas Protocol state
+512,vectors,platform/hrc7000/irq.o,.vectors,Hardware drivers,
+512,lq,m17link_apps/m17l_rf_glue.o,.bss,Messenger,Protocol state
+500,arm,drivers/modem/hrc7000/hrc7000_dmr.o,.ramfunc,Hardware drivers,
+500,hrc7000_dmr_tx_begin,drivers/modem/hrc7000/hrc7000_dmr.o,.ramfunc,Hardware drivers,
+480,recent,core/ui/ui_app.o,.bss,UI,UI work areas
+480,evq,core/dmr/call/dmr_call.o,.bss,DMR,Queue storage Protocol state
+460,hrc_clock_init,platform/hrc7000/clock.o,.ramfunc,Hardware drivers,
+434,w,core/ui/m17h_text.o,.bss,Hebrew,UI work areas
+432,picks,core/ui/ui_menus.o,.bss,UI,UI work areas
+420,engine,core/input/input_task.o,.bss,UI,UI work areas
+412,st_copy,core/radio/radio_sm.o,.bss,Radio core,
+412,before,core/settings/settings.o,.bss,Storage,
+412,saved,core/settings/settings.o,.bss,Storage,
+412,live,core/settings/settings.o,.bss,Storage,
+408,rxq,core/dmr/ambe/ambeVoice.o,.bss,DMR,Queue storage Protocol state
+400,body_text,core/m17link/m17link_ui.o,.bss,UI,UI work areas
+384,zq,core/ui/ui_svc_storage.o,.bss,UI,UI work areas
+384,rx,platform/hrc7000/gps_hrc.o,.bss,GPS,GPS resources
+373,image,drivers/cal/baofeng/baofeng_cal.o,.bss,Hardware drivers,
+364,__global_locale,libc.a(libc_a-locale.o),.data,C runtime,
+360,t.49,core/ui/ui_menus.o,.bss,UI,UI work areas
+360,key_label,core/ui/ui_menus.o,.bss,UI,UI work areas
+344,settings,core/ui/ui_svc_stub.o,.data,UI,UI work areas
+320,scaled.1,core/dmr/ambe/ambeVoice.o,.bss,DMR,Protocol state
+320,ts.1,m17link_apps/m17l_rf_glue.o,.bss,Messenger,Protocol state
+320,mic.0,platform/hrc7000/audio_pcm.o,.bss,Audio,Audio buffers
+320,pcmbuf,platform/hrc7000/vocoder.o,.bss,Audio,Audio buffers
+316,__sf,libc.a(libc_a-findfp.o),.bss,C runtime,
+288,events,core/ui/ui_app.o,.bss,UI,UI work areas
+288,stats,core/dmr/dmrDataService.o,.bss,DMR,Protocol state
+280,snap,core/ui/ui_dual.o,.bss,UI,UI work areas
+256,filter_idx,core/ui/ui_app.o,.bss,UI,UI work areas
+256,r.1,core/settings/settings.o,.bss,Storage,
+256,slot_buf,core/settings/settings.o,.bss,Storage,
+256,region_slot,core/storage/storage.o,.bss,Storage,
+256,last,core/crash/crash.o,.bss,Diagnostics,
+256,soft_rec,core/crash/crash_capture.o,.bss,Diagnostics,
+256,r.0,platform/hrc7000/crash_hrc.o,.bss,Diagnostics,
+256,hrc_irq_table,platform/hrc7000/irq.o,.bss,Hardware drivers,
+252,,platform/hrc7000/freertos/portasm.o,.ramfunc,RTOS,
+238,hrc7000_dmr_poll,drivers/modem/hrc7000/hrc7000_dmr.o,.ramfunc,Hardware drivers,
+236,qsync,m17link_apps/m17l_rf_glue.o,.bss,Messenger,Protocol state
+232,p,core/position/position.o,.bss,GPS,GPS resources
+220,t.51,core/ui/ui_menus.o,.bss,UI,UI work areas
+220,qsync_out,m17link_apps/m17l_rf_glue.o,.bss,Messenger,Protocol state
+212,mailbox,core/dmr/dmrDataService.o,.bss,DMR,Protocol state
+207,message_buffer,core/ui/ui_menus.o,.bss,UI,UI work areas
+204,s,core/cps/cps_fast.o,.bss,HostLink,Protocol state
+204,h_val,core/m17link/m17link_ui.o,.bss,UI,UI work areas
+200,t.17,core/ui/ui_menus.o,.bss,UI,UI work areas
+200,t.50,core/ui/ui_menus.o,.bss,UI,UI work areas
+198,tx_finish,drivers/modem/hrc7000/hrc7000_dmr.o,.ramfunc,Hardware drivers,
+192,hrc7000_dmr_decode,drivers/modem/hrc7000/hrc7000_dmr.o,.ramfunc,Hardware drivers,
+192,keymap_next,core/input/input_task.o,.bss,UI,UI work areas
+192,keymap_live,core/input/input_task.o,.bss,UI,UI work areas
+188,ui_message_scratch,core/ui/ui_app.o,.bss,UI,UI work areas
+184,chip_rx_restart,drivers/modem/hrc7000/hrc7000_dmr.o,.ramfunc,Hardware drivers,Network buffers
+180,dual_zone_scratch,core/radio/radio_sm.o,.bss,Radio core,
+180,z.14,core/ui/ui_app.o,.bss,UI,UI work areas
+180,pick_z,core/ui/ui_dual.o,.bss,UI,UI work areas
+180,z,core/ui/ui_dual.o,.bss,UI,UI work areas
+180,zone,core/ui/ui_find.o,.bss,UI,UI work areas
+180,z.9,core/ui/ui_menus.o,.bss,UI,UI work areas
+180,z.11,core/ui/ui_menus.o,.bss,UI,UI work areas
+180,z.23,core/ui/ui_menus.o,.bss,UI,UI work areas
+180,z.28,core/ui/ui_menus.o,.bss,UI,UI work areas

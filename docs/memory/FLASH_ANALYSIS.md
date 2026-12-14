@@ -72,7 +72,7 @@ The analyzer counts every byte in its section, object and subsystem. It also rep
 | Row | Switch | FLASH Δ |
 |---|---|---|
 | B15 | `DMR_IP_GATEWAY=n` (all IP) | −73,340 |
-| B09 | all advanced DMR | −36,640 |
+| B09 | all advanced DMR | −36,644 |
 | B15a | `NET_TCP=n` | −31,336 |
 | B12 | SNMP + TFTP + mDNS | −25,832 |
 | B14 | `NET_HTTP=n` | −22,064 |

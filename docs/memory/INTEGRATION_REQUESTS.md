@@ -5,13 +5,14 @@ These are changes this session found useful but did not make, because another se
 
 ## Shared files this session changed
 
-They are isolated in one dedicated commit (`firmware: lean profiles and overlays 0500-0501`) so integration can review them on their own:
+They are isolated in dedicated commits (`firmware: lean profiles and overlays 0500-0501` and `firmware: overlay 0502 guards dmrDataSetClearedBitsRepair with DMR_DATA_CORE`) so integration can review them on their own:
 
 | File | Change | Effect on existing profiles |
 |---|---|---|
 | `firmware/scripts/build_profiles.sh` | adds `LEAN_OFF`, `LEAN_SED`, the profiles `m17link-lean` and `m17link-lean-net`, and a lean check block (forbidden and mandatory symbols). The new profiles are **not** in the default list | none: default list, daily, experimental and integration variables unchanged; the check block runs only for `m17link-lean*` |
 | `firmware/overlays/0500-m17link-lean-guard-includes.patch` | include guard fix in `core/debuglink/debuglink_dmr_data.c` | none: B00 is bit-identical (SHA 84ef3207… before and after) |
 | `firmware/overlays/0501-m17link-lean-no-roaming-tool.patch` | hides Tools > Roaming when `CONFIG_DMR_ROAMING=n`, extending overlay 0202's `tool_shown()` | none: B00 bit-identical |
+| `firmware/overlays/0502-m17link-lean-data-core-guard.patch` | guards the `dmrDataSetClearedBitsRepair()` call in `core/radio/radio_sm.c` with `CONFIG_DMR_DATA_CORE`, the condition `dmrData.c` is built under (U7) | none: B00, B18 and B19 are bit-identical before and after |
 | `firmware/profiles.md` | a short "Lean profiles" section | docs only |
 
 The overlay stamp (`.m17link-overlays`, the sha256 of all patches) changes, so each existing work tree re-applies the overlays once (`git checkout -- . && git clean -fdx` in `firmware/_work/pr`, as for any new overlay).
@@ -51,3 +52,4 @@ The overlay stamp (`.m17link-overlays`, the sha256 of all patches) changes, so e
 | U4 | A switch for the M17 1600 benchmark code (`m17_bench.o`, `debuglink_m17_bench.o`) | about 2.4 KB flash and 120 B RAM, needed only for the C1 timing gate | allows B17 to be measured |
 | U5 | Settings-store keys (RFKV) for M17Link settings, quick replies and the messenger store | [EXTERNAL_FLASH.md](EXTERNAL_FLASH.md) §6: no free data-flash range is documented | persistence without a second store mechanism |
 | U6 | None for gzip: `NET_HTTP_GZIP=n` grows the image by about 19 KB (B14a) because the HTTP server's static files (`core/net/http_assets`, and with web control `webctl_assets`) are then stored uncompressed (`Makefile:477-489`). Gzip is a saving, and both lean-net and integration keep it | recorded so nobody switches it off to save memory | |
+| U7 | Guard the `dmrDataSetClearedBitsRepair()` call in `core/radio/radio_sm.c` (in `radio_sm_init`, after `dmr_call_init`) with `CONFIG_DMR_DATA_CORE`. It is called under `CONFIG_DMR`, but `dmrData.c` is compiled only with the data core (`Makefile:235-236`), so any build with DMR on and every data-core service off fails to link (matrix row B20a). Overlay 0502 carries the fix until upstream takes it | a build-condition mismatch, not a size change | lets B20a link; no other image changes |

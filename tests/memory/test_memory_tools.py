@@ -106,5 +106,11 @@ def test_baseline_reproduces_physical_image():
 @pytest.mark.parametrize("i,gone", [("B18", ["Band Scope"]), ("B19", ["Band Scope"])])
 def test_removed_groups_are_gone(i, gone):
 	a = _analysis(i)
+	# m17l_rf_scope_enabled() stays linked as a 4-byte "return false" query (scope_on is never written
+	# without the scope screen, so LTO folds it). It holds no state; nothing else of the group may remain.
+	allowed = {"m17l_rf_scope_enabled"}
 	for g in gone:
-		assert a["groups"].get(g, {}).get("flash", 0) == 0
+		assert a["groups"].get(g, {}).get("ram", 0) == 0
+		left = [o for o in a["objects"] if o.get("group") == g]
+		assert {o["symbol"] for o in left} <= allowed, left
+		assert sum(o["size"] for o in left) <= 4

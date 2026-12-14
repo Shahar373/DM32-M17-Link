@@ -41,16 +41,16 @@ Sizes are the change in the linker's FLASH and RAM use against B00 (751,804 / 18
 | B04 | `DMR_ARS` `DMR_SIGNALING` | −2,384 | −40 | |
 | B04a | `DMR_ARS` | −1,552 | 0 | |
 | B04b | `DMR_SIGNALING` | −816 | −32 | |
-| B05 | `DMR_ROAMING` | −13,080 | −1,384 | largest single DMR service |
+| B05 | `DMR_ROAMING` | −13,084 | −1,384 | largest single DMR service |
 | B06 | `DMR_PRIVACY` (takes `DMR_AES`) | −7,708 | −920 | |
 | B06a | `DMR_AES` | −4,912 | −480 | |
 | B07 | `DMR_TALKER_ALIAS` | −1,036 | 0 | |
 | B08 | `IDDB_COMPACT` | −1,148 | −24 | DMR ID database falls back to format N |
-| B09 | all of the above together | −36,640 | −2,952 | bundle |
+| B09 | all of the above together | −36,644 | −2,952 | bundle |
 | B14b | `DMR_CONTROL_STATION` | −372 | 0 | |
 | B14c | `DMR_UDP_COMPRESS` | −688 | 0 | |
 
-The bundle B09 saves 36,640 B of flash. The sum of B02, B03, B04, B05, B06, B07 and B08 is 36,176 B, so the bundle saves 464 B more: helpers shared by several services drop only when all of them are off. For RAM the bundle saves 2,952 B against a 2,960 B sum, a difference of one 8-byte alignment step. RAM rounds to 8-byte steps, so single RAM figures below 8 B are not meaningful.
+The bundle B09 saves 36,644 B of flash. The sum of B02, B03, B04, B05, B06, B07 and B08 is 36,180 B, so the bundle saves 464 B more: helpers shared by several services drop only when all of them are off. For RAM the bundle saves 2,952 B against a 2,960 B sum, a difference of one 8-byte alignment step. RAM rounds to 8-byte steps, so single RAM figures below 8 B are not meaningful.
 
 ## 3. Why `DMR_DATA_CORE` stays on
 
@@ -63,8 +63,10 @@ Experiments on lean, not adopted:
 
 | Build | Off | ΔFLASH vs lean | ΔRAM vs lean | Why not adopted |
 |---|---|---|---|---|
-| B20c | `CRASH_REPORT` | see [BUILD_MATRIX.md](BUILD_MATRIX.md) | | crash reporting is a preserved safety feature |
-| B20a | `DMR_EMERGENCY` `CRASH_REPORT` | see [BUILD_MATRIX.md](BUILD_MATRIX.md) | | emergency is mandatory; this only measures the data core's cost |
+| B20c | `CRASH_REPORT` | −2,100 | −312 | crash reporting is a preserved safety feature |
+| B20a | `DMR_EMERGENCY` `CRASH_REPORT` (so `DMR_DATA_CORE` drops) | −26,240 | −6,616 | emergency is mandatory and crash logging is preserved; this only measures the data core's cost |
+
+B20a failed to link before overlay 0502 ([INTEGRATION_REQUESTS.md](INTEGRATION_REQUESTS.md) U7). With 0502 it links (sha256 ba620829…). Dropping the data core is worth 26,240 B of flash and 6,616 B of RAM. B20a is at 74.57 % RAM (53,768 B free), which meets the 75 % RAM stretch target and the 50 KiB free-RAM absolute stretch. Its flash, 67.63 % (291,712 B free), still misses the 65 % / 300 KiB stretch. It is the only measured row that reaches any stretch target, and it does so by removing two preserved features. Getting there takes a separate review of emergency over DMR and a crash-report path that does not use DMR data. The size is measured here so that review has the number; nothing was removed.
 
 ## 4. Buffers that stay
 

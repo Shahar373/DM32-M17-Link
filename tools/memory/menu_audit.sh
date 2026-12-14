@@ -39,8 +39,8 @@ import json, re, sys
 out = sys.argv[1]
 res = {}
 for p in ("integration", "lean", "lean-net"):
-	walk = open(f"{out}/menu-{p}.txt").read().splitlines()
-	check = open(f"{out}/menu-{p}-check.txt").read().splitlines()
+	walk = open(f"{out}/menu-{p}.txt", errors="replace").read().splitlines()
+	check = open(f"{out}/menu-{p}-check.txt", errors="replace").read().splitlines()
 	res[p] = {"screens": int(re.search(r"(\d+) screens", walk[-1]).group(1)),
 	          "na_rows": sum("not in this build" in l.lower() for l in walk),
 	          "check": check[-1].lstrip("# ")}

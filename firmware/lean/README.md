@@ -16,6 +16,7 @@ Both are **BUILD_VERIFIED** and **HARDWARE_UNVERIFIED**. As with the other profi
 
 - `0500-m17link-lean-guard-includes.patch` fixes a compile error with `CONFIG_DMR_IP_GATEWAY=n`. The TX guard headers in `debuglink_dmr_data.c` were included only with the IP gateway, while their use is under `CONFIG_DMR_DATA_CORE`. The integration image is bit-identical with and without it.
 - `0501-m17link-lean-no-roaming-tool.patch` hides Tools > Roaming when `CONFIG_DMR_ROAMING=n`. Without roaming, that screen only shows rows that say "not in this build". The integration image is bit-identical.
+- `0502-m17link-lean-data-core-guard.patch` guards the `dmrDataSetClearedBitsRepair()` call in `radio_sm.c` with `CONFIG_DMR_DATA_CORE`, the condition its definition is built under. Without it, a lean build that also turns off emergency and crash report (B20a) fails to link. B00, B18 and B19 are bit-identical.
 
 ## Build (Windows WSL 2, Ubuntu 24.04)
 
