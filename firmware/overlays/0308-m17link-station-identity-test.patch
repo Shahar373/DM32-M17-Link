@@ -1,0 +1,18 @@
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -2769,3 +2769,15 @@
+ run-hrc-pcm: hrc7000PcmTest
+ 	./hrc7000PcmTest
+ .PHONY: run-hrc-pcm
++
++# Phase 12.1 (overlay 0308): the station address of the on-radio Messages and the host TNC, against the real radio core
++TESTS   += m17lStationTest
++m17lStationTest: m17lStationTest.c $(M17DBG) $(CORE)/m17link/m17link_station.h $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/m17/*.h) \
++                 $(ROOT)/m17link_apps/m17l_rf_glue.c $(CORE)/m17link/m17link_rf.c
++	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
++		-DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 -DHAL_VOCODER_LEND_BYTES=0x1C00 -DM17L_SRC_ROOT='"$(ROOT)"' \
++		-o $@ m17lStationTest.c $(M17DBG) -lm
++run: run-m17l-station
++run-m17l-station: m17lStationTest
++	./m17lStationTest
++.PHONY: run-m17l-station

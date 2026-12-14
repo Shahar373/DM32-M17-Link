@@ -21,6 +21,7 @@
 #include "ui/ui_screens.h"
 #include "ui/ui_nav.h"	// ui_view(): the UI task's copy of the radio view (health reads it from the host task: a snapshot that can be one tick stale)
 #include "m17link/m17link_rf.h"
+#include "m17link/m17link_station.h"
 #if CONFIG_M17LINK_TX_GUARD
 #include "radio/m17link_tx_guard.h"
 #endif
@@ -52,16 +53,12 @@ static uint64_t addr48(const uint8_t *a)
 }
 
 // ---- radio ops (UI task) ----
+// The station address the engine transmits with (m17link_station.h): not radio_m17_settings(), whose callsign is only
+// the session override and stays empty when the operator set the callsign in Settings
 static uint64_t g_own(void *ctx)
 {
 	(void)ctx;
-	const radio_view_t *v = ui_view();
-	radio_m17_settings_t s;
-	uint8_t a[M17_ADDR_BYTES];
-	radio_m17_settings(&s);
-	if (v->ch.mode != RADIO_MODE_M17 || s.callsign[0] == '\0' || !m17_addr_encode_station(s.callsign, a))
-		return 0;
-	return addr48(a);
+	return m17link_own_station(ui_view()->ch.mode, NULL, NULL);
 }
 
 static uint32_t g_now(void *ctx) { (void)ctx; return hal_millis(); }

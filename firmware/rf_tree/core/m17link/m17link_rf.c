@@ -12,6 +12,9 @@
 #include "task.h"
 
 #include "m17link/m17link_rf.h"
+#include "m17link/m17link_station.h"
+#include "m17/m17_codeplug.h"
+#include "ui/ui_nav.h"
 #include "m17link/m17link_port.h"
 #include "hostlink/hostlink.h"
 #include "debuglink/dl_fmt.h"
@@ -70,28 +73,14 @@ static uint32_t now_ms(void *ctx)
 	return hal_millis();
 }
 
-static uint64_t addr48(const uint8_t a[M17_ADDR_BYTES])
-{
-	uint64_t v = 0;
-
-	for (unsigned i = 0; i < M17_ADDR_BYTES; i++)
-		v = (v << 8) | a[i];
-	return v;
-}
-
 // The radio's M17 station: callsign only on an M17 channel (elsewhere the host cannot arm), its CAN, and the selection
 // generation, which the radio core bumps on every channel, zone and codeplug change
 static void station(void *ctx, uint64_t *own, uint8_t *can, uint32_t *generation)
 {
-	radio_m17_settings_t s;
-	uint8_t a[M17_ADDR_BYTES];
-
 	(void)ctx;
 	radio_get_view(&view);
-	radio_m17_settings(&s);
-	*own = 0;
-	if (view.ch.mode == RADIO_MODE_M17 && s.callsign[0] != '\0' && m17_addr_encode_station(s.callsign, a))
-		*own = addr48(a);
+	// The address the engine transmits with, as the on-radio Messages use it (m17link_station.h)
+	*own = m17link_own_station(view.ch.mode, NULL, NULL);
 	*can = view.m17.can;
 	*generation = view.m17_selected.generation;
 	cached_generation = view.m17_selected.generation;
@@ -431,6 +420,26 @@ void m17link_view(dl_text_t *t)
 		CONFIG_M17LINK_RX_ONLY ? 1u : 0u, s.tx_capable ? 1u : 0u, names[s.personality & 1u]);
 	dl_text(t, "m17link.session=%u\nm17link.armed=%u\nm17link.confirm_pending=%u\nm17link.hostlink_mode=%u\n",
 		s.session ? 1u : 0u, s.armed ? 1u : 0u, s.confirm_pending ? 1u : 0u, (unsigned)hostlink_mode());
+	// Station identity (Phase 12.1): the session override, the stored record, the callsign in force, and what the
+	// Messages and the host TNC take from them, with the reason when there is none. Read only; the UI mode is the UI
+	// task's copy of the view (one tick stale at most)
+	{
+		radio_m17_settings_t ss, inf;
+		char stored[M17_CP_CALL_LEN], own[RADIO_M17_CALL_LEN];
+		uint8_t why, mode = ui_view()->ch.mode;
+		bool has_stored = m17_callsign_stored(stored);
+		bool running = radio_m17_in_force(&inf);
+		uint64_t me = m17link_own_station(mode, own, &why);
+
+		radio_m17_settings(&ss);
+		ss.callsign[sizeof ss.callsign - 1] = '\0';
+		inf.callsign[sizeof inf.callsign - 1] = '\0';
+		dl_text(t, "m17link.id.session=%s\nm17link.id.stored=%s\nm17link.id.in_force=%s\nm17link.id.ui_m17=%u\n",
+			ss.callsign, has_stored ? stored : "", running ? inf.callsign : "",
+			mode == RADIO_MODE_M17 ? 1u : 0u);
+		dl_text(t, "m17link.id.own=%s\nm17link.id.valid=%u\nm17link.id.reason=%s\n", me != 0 ? own : "",
+			me != 0 ? 1u : 0u, m17link_id_why_name(why));
+	}
 	dl_text(t, "m17link.rx_frames=%lu\nm17link.rx_packets=%lu\nm17link.ring_drops=%lu\nm17link.untrusted_drops=%lu\n",
 		(unsigned long)s.rx_frames, (unsigned long)s.rx_packets, (unsigned long)s.ring_drops,
 		(unsigned long)s.untrusted_drops);
