@@ -48,7 +48,7 @@ def main() -> int:
                            f'<figcaption>{html.escape(r)}</figcaption></figure>')
         return "\n".join(out)
 
-    pairs = [("before_en_refuse.png", "en_refuse_plain.png"), ("before_en_refuse.png", "en_refuse_inhibit.png"), ("before_he_refuse.png", "he_refuse_inhibit.png"),
+    pairs = [("before_en_refuse.png", "en_refuse_plain.png"), ("before_en_refuse.png", "en_refuse_inhibit.png"), ("before_he_refuse.png", "he_refuse_inhibit.png"), ("before_he_refuse.png", "he_refuse_not_now.png"),
              ("before_en_detail_failed.png", "en_detail_busy.png"),
              ("before_he_detail_failed.png", "he_detail_busy.png"),
              ("before_en_detail_broadcast.png", "en_detail_broadcast.png"),
@@ -71,7 +71,7 @@ host (uiSim, 240x320) and M17Link Studio (offscreen Qt, SYNTHETIC IQ). None is a
 physical RF capture, and nothing here was hardware-verified. manifest.json lists each file, its SHA-256 and how it
 was made.</p>
 <h2>Messenger send results: before and after (Phase 12.2)</h2>
-<p>Before, every refusal read the same. After, the screen names the reason the simulated radio gave: a plain refusal, TX inhibited, or channel busy. Where the after image uses another reason than the before image, its file name says which.</p><div class="radio">{ba}</div>
+<p>Before, every refusal read the same. After, the screen names the reason the simulated radio gave: a plain refusal, TX inhibited, or channel busy. Where the after image uses another reason than the before image, its file name says which. The old Hebrew refusal toast was cut at two lines; the after images show the shorter hint that fits.</p><div class="radio">{ba}</div>
 <h2>All reason screens, English</h2><div class="radio">{figs("radio/en_")}</div>
 <h2>All reason screens, Hebrew</h2><div class="radio">{figs("radio/he_")}</div>
 <h2>Studio SDR monitor: before</h2>{figs("studio/before_")}

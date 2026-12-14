@@ -106,7 +106,7 @@ HE = {
     "M17A_DELIVERY_VOICE": "עם ה-PTT הבא שלי", "M17A_DELIVERY_PACKET": "עכשיו, כנתונים", "M17A_ROW_ROUTE": "שליחה",
     "M17A_ROUTE_VOICE": "עם ה-PTT הבא שלי", "M17A_ROUTE_PACKET": "עכשיו, כחבילה", "M17A_ROW_RECEIPT": "בקשת אישור מסירה",
     "M17A_VALUE_YES": "כן", "M17A_VALUE_NO": "לא", "M17A_ROW_SEND": "שליחה", "M17A_TOAST_EMPTY": "קודם כותבים את הטקסט",
-    "M17A_TOAST_NOT_M17": "צריך ערוץ M17 ואות קריאה", "M17A_TOAST_NOT_SENT": "לא נשלחה: המכשיר סירב (יוצאות > שליחה חוזרת)",
+    "M17A_TOAST_NOT_M17": "צריך ערוץ M17 ואות קריאה", "M17A_TOAST_NOT_SENT": "לא נשלחה: המכשיר סירב (יוצאות > שוב)",
     "M17A_TOAST_QUEUED": "תצא עם ה-PTT הבא ב-1600", "M17A_TOAST_SENDING": "שולח", "M17A_TITLE_WRITE": "כתיבה",
     "M17A_BODY_VOICE": "נוסעת בחצי הנתונים של שידור הקול הבא שלך ב-M17 1600.",
     "M17A_BODY_PACKET": "חבילה עכשיו, אחרי בדיקה שהערוץ פנוי. טקסט פשוט בלי אישור מסירה הוא M17 SMS.",
@@ -184,7 +184,7 @@ HE = {
     "M17A_DET_SENT_BCAST": "שודרה. להודעות לכולם אין אישור מסירה.",
     "M17A_DET_SENT_LOCAL": "שודרה. לא התבקש אישור, ולכן המסירה לא ידועה.",
     "M17A_TOAST_NOT_SENT_WHY": "לא נשלחה: ",
-    "M17A_TOAST_RETRY": " (יוצאות > שליחה חוזרת)",
+    "M17A_TOAST_RETRY": " (יוצאות > שוב)",
 }
 
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "he_phase11.json"), encoding="utf-8") as _f:

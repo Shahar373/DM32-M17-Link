@@ -222,6 +222,11 @@
    "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
   },
   {
+   "file": "radio/he_refuse_not_now.png",
+   "sha256": "d9d89dc3a61bf844a05ba856b9cb4c1f1ef76639ce5227de2f3e532e979b9cdd",
+   "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
+  },
+  {
    "file": "radio/he_sent_list_busy.png",
    "sha256": "1448412ecb1a13b26814b9b7dfb45da89a8f19e315f6a530ef3e1e574be17b3a",
    "source": "uiSim from the Phase 12.2 tree, tests/host target run-m17l-reasons (each image passed its expect: checks)"
