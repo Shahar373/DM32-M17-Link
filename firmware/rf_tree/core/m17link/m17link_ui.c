@@ -1895,6 +1895,12 @@ static uint16_t qa_row;			// the quick list's row the actions are for
 enum { QA_EDIT, QA_UP, QA_TOP, QA_DELETE, QA_RESTORE, QA_N };
 enum { QA_COPY = QA_N };
 
+#if CONFIG_M17LINK_MSG_UX
+#define QA_NONE	0xFFu
+static uint8_t qa_armed = QA_NONE;	// the action selected once (Delete or Restore), until the second Select
+static void qa_enter(void) { qa_armed = QA_NONE; }
+#endif
+
 static bool qa_builtin(void) { return qa_row < QK_HE; }
 static unsigned qa_slot(void) { return (unsigned)(qa_row - QK_HE); }
 
@@ -1931,6 +1937,17 @@ static void qa_select(uint16_t i, bool hold)
 		return;
 	m17l_msgr_t *m = &a->msgr;
 	unsigned s = qa_slot();
+#if CONFIG_M17LINK_MSG_UX
+	// Delete and Restore (which replaces every reply of my own) take two Selects: one press never loses a reply
+	uint8_t act = qa_action(i);
+	if ((act == QA_DELETE || act == QA_RESTORE) && qa_armed != act) {
+		qa_armed = act;
+		ui_toast(act == QA_DELETE ? TR(M17A_QA_DELETE_ASK, "Select Delete again to delete this reply") :
+			TR(M17A_QA_RESTORE_ASK, "Select Restore again to replace my replies with the built-in ones"));
+		return;
+	}
+	qa_armed = QA_NONE;
+#endif
 	ui_pop();	// back to the list, which shows the result
 	switch (qa_action(i)) {
 	case QA_COPY: {
@@ -1974,6 +1991,9 @@ static const char *qa_body(void)
 const ui_scr_def_t m17a_quick_act_screen = {
 	.name = "m17a-quick-act", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_QA, "Reply"),
 	.hint = TRN(HINT_BACK, "Back"), .count = qa_count, .item = qa_item, .select = qa_select, .body = qa_body,
+#if CONFIG_M17LINK_MSG_UX
+	.enter = qa_enter,
+#endif
 };
 #endif
 

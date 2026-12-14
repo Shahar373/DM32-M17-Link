@@ -353,12 +353,27 @@ int main(int argc, char **argv)
 		snprintf(s, sizeof s, "%s down ctx down ok", own);
 		run_flow("quick move up", s, "m17a-quick");
 		CHECK(a != NULL && strcmp(a->msgr.quick[0], "On my way") == 0, "move up: \"%s\"", a ? a->msgr.quick[0] : "");
+#if CONFIG_M17LINK_MSG_UX
+		// Restore replaces every reply of my own: one Select only asks, and keeps them
 		snprintf(s, sizeof s, "%s ctx down down down down ok", own);
+		run_flow("quick restore once", s, "m17a-quick-act");
+		CHECK(a != NULL && strcmp(a->msgr.quick[0], "On my way") == 0, "restored after one Select: \"%s\"",
+			a ? a->msgr.quick[0] : "");
+		// The question is asked again on the next visit
+		snprintf(s, sizeof s, "%s ctx down down down down ok back ctx down down down down ok", own);
+		run_flow("quick restore, left", s, "m17a-quick-act");
+		CHECK(a != NULL && strcmp(a->msgr.quick[0], "On my way") == 0, "restored after leaving: \"%s\"",
+			a ? a->msgr.quick[0] : "");
+#define QA_AGAIN " ok"
+#else
+#define QA_AGAIN ""
+#endif
+		snprintf(s, sizeof s, "%s ctx down down down down ok" QA_AGAIN, own);
 		run_flow("quick restore", s, "m17a-quick");
 		CHECK(a != NULL && strcmp(a->msgr.quick[0], "QSL") == 0 && strcmp(a->msgr.quick[1], "On my way") == 0,
 			"restore: \"%s\", \"%s\"", a ? a->msgr.quick[0] : "", a ? a->msgr.quick[1] : "");
 		// A built-in reply copied into my replies needs a free place: delete the last, copy, restore
-		snprintf(s, sizeof s, "%s down down down down down down down ctx down down down ok up up up up up up up up up up up up up up up up up ctx ok", own);
+		snprintf(s, sizeof s, "%s down down down down down down down ctx down down down ok" QA_AGAIN " up up up up up up up up up up up up up up up up up ctx ok", own);
 		run_flow("quick copy", s, "m17a-quick");
 		CHECK(a != NULL && strcmp(a->msgr.quick[M17L_MSGR_QUICK - 1u], "התקבל") == 0, "copy: \"%s\"",
 			a ? a->msgr.quick[M17L_MSGR_QUICK - 1u] : "");
@@ -387,9 +402,10 @@ int main(int argc, char **argv)
 	}
 #endif
 #if CONFIG_M17LINK_NOTICES
-	// Notifications: a computer link and two messages from the same station; a host transfer is listed only
-	run_flow("notices", "m17host:host m17apps:msg,4X1ABC,א m17apps:msg,4X1ABC,ב m17host:xfer ok 8 up up up ok",
-		"m17a-notices");
+	// Notifications: a computer link and two messages from the same station; a host transfer is listed only. The
+	// two messages within 10 s are one line counted twice, not two lines and two pop-ups (no duplicates)
+	run_flow("notices", "m17host:host m17apps:msg,4X1ABC,א m17apps:msg,4X1ABC,ב m17host:xfer ok 8 up up up ok"
+		" expect:shows=2x", "m17a-notices");
 #endif
 #if CONFIG_M17LINK_LINKQ
 	// Link quality with nothing reported: the screens open and say so (no fixture: as the radio until Session 2's

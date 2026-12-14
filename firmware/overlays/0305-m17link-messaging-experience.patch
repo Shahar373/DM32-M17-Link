@@ -217,6 +217,23 @@
  msgctxt "M17A_IN_TOAST_CLEARED"
  msgid "Text cleared"
  msgstr "הטקסט נוקה"
+@@ -675,6 +770,16 @@
+ msgstr "שחזור התשובות שלי"
+ 
+ #: core/m17link/m17link_ui.c
++msgctxt "M17A_QA_DELETE_ASK"
++msgid "Select Delete again to delete this reply"
++msgstr "יש לבחור שוב מחיקה כדי למחוק את התשובה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_QA_RESTORE_ASK"
++msgid "Select Restore again to replace my replies with the built-in ones"
++msgstr "יש לבחור שוב שחזור כדי להחליף את התשובות שלי בתשובות המובנות"
++
++#: core/m17link/m17link_ui.c
+ msgctxt "M17A_QA_TOO_LONG"
+ msgid "Too long for a saved reply"
+ msgstr "ארוך מדי לתשובה שמורה"
 --- a/core/ui/ui_nav.h
 +++ b/core/ui/ui_nav.h
 @@ -78,6 +78,9 @@
