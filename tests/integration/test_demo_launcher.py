@@ -5,6 +5,11 @@ import socket
 import subprocess
 import sys
 
+import pytest
+
+pytest.importorskip("fastapi")      # the apps' own requirements: run in the CI "apps" job
+pytest.importorskip("uvicorn")
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 

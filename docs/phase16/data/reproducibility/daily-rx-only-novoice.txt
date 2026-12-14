@@ -1,0 +1,14 @@
+profile: daily-rx-only-novoice
+repository commit: 7cfe6965a78854955ec8b86cc6215e27c8d77147
+repository commit time: 1797290704 (2026-12-14 23:25:04 UTC)
+modified tracked files: 2
+RadioFoundry tree: 56417e3ea1660122d5911e94bd4f761efbc46b74
+compiler: csky-elf-gcc (GCC) 14.2.0
+build directory: /home/user/DM32-M17-Link/firmware/_work/pr/build/m17link-daily-rx-only-novoice
+command: firmware/scripts/build_profiles.sh daily-rx-only-novoice
+make variables: RFOUNDRY_GIT_TIME=1797290704 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=n CONFIG_M17_STATIC_CODEC=n CONFIG_DMR_TRUNK=n CONFIG_P25=n CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n CONFIG_LANG_ES=n CONFIG_M17LINK_KISS=y CONFIG_M17LINK_RX_ONLY=y CONFIG_STUB_ENTRY=n
+FLASH:      549220 B       880 KB     60.95%
+RAM:      165016 B     211456 B     78.04%
+sha256: 9579421e05eeed4e4873a66842854f4116ecd3290bb9c50e9a27d78df60c7673
+sha256 (clean second build): 9579421e05eeed4e4873a66842854f4116ecd3290bb9c50e9a27d78df60c7673
+reproducible: yes
