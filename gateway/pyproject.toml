@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "m17link-gateway"
+version = "0.1.0"
+description = "Headless M17Link Gateway: radio, Telegram, REST API, WebSocket and a web dashboard"
+requires-python = ">=3.11"
+dependencies = [
+  "m17link>=0.3.0",
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "pydantic>=2.5",
+  "pyserial>=3.5",
+  "numpy>=1.24",
+]
+
+[project.scripts]
+m17link-gateway = "m17link_gateway.cli:main"
+
+[tool.setuptools]
+packages = ["m17link_gateway", "m17link_gateway.web", "m17link_gateway.web.static"]
+
+[tool.setuptools.package-data]
+"m17link_gateway.web.static" = ["*.html", "*.css", "*.js"]

@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: MIT
+# M17Link Gateway (docs/phase10/RASPBERRY_PI_INSTALLATION.md). Installed by deploy/install.sh.
+[Unit]
+Description=M17Link Gateway
+Documentation=https://github.com/Shahar373/DM32-M17-Link/blob/main/docs/phase10/GATEWAY.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=m17gw
+Group=m17gw
+SupplementaryGroups=dialout
+ExecStartPre=/opt/m17link-gateway/venv/bin/m17link-gateway --config /etc/m17link-gateway/gateway.toml check-config
+ExecStart=/opt/m17link-gateway/venv/bin/m17link-gateway --config /etc/m17link-gateway/gateway.toml run
+Restart=on-failure
+RestartSec=5
+WatchdogSec=60
+TimeoutStopSec=20
+KillSignal=SIGTERM
+# directories (created by systemd, owned by the service user)
+StateDirectory=m17link-gateway
+StateDirectoryMode=0750
+RuntimeDirectory=m17link-gateway
+RuntimeDirectoryMode=0750
+ConfigurationDirectory=m17link-gateway
+LogsDirectory=m17link-gateway
+UMask=0027
+# hardening: the gateway needs its state directory, the serial port and the network, nothing else
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+DevicePolicy=closed
+DeviceAllow=char-ttyUSB rw
+DeviceAllow=char-ttyACM rw
+# the radio's serial port is opened exclusively; its lock file lives in the state directory
+
+[Install]
+WantedBy=multi-user.target

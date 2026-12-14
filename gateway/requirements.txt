@@ -1,0 +1,7 @@
+# Runtime dependencies of the M17Link Gateway (pure-Python or with aarch64 wheels; see RASPBERRY_PI_INSTALLATION.md).
+# Upper bounds are the versions tested in Phase 10.
+fastapi>=0.110,<1
+uvicorn>=0.29,<1
+pydantic>=2.5,<3
+pyserial>=3.5,<4
+numpy>=1.24,<3

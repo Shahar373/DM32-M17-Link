@@ -144,6 +144,12 @@ def create_app(gw) -> FastAPI:
                 "today": core.stats_today(), "telegram": gw.telegram.health() if gw.telegram else {"enabled": False},
                 "seq": core.bus.last_seq}
 
+    @app.get("/api/v1/livez", tags=["status"])
+    def livez():
+        """Unauthenticated liveness for local health checks: no details beyond alive or not."""
+        ok = bool(core.health()["pump_alive"])
+        return JSONResponse({"alive": ok}, status_code=200 if ok else 503)
+
     @app.get("/api/v1/health", tags=["status"])
     def health(u: dict = Depends(viewer)):
         h = core.health()
