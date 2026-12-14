@@ -64,6 +64,10 @@ class Config:
     online_tile_sources: list[dict] = field(default_factory=list)  # operator's own, licence is the operator's call
     ui_token_required: bool | None = None  # None: required automatically when not bound to loopback
     broadcast_interval_s: float = 0.25
+    # Extra Host names accepted (e.g. a reverse proxy on the home station that forwards to 127.0.0.1:8417).
+    extra_hosts: list[str] = field(default_factory=list)
+    # Origins allowed to show the page in an <iframe> (e.g. "http://homestation.local:8080"); default: none.
+    frame_ancestors: list[str] = field(default_factory=list)
 
     @property
     def data_path(self) -> Path:

@@ -155,3 +155,13 @@ def test_merge_station_identity_change(engine, clock):
     engine.ingest(ev(callsign="SIM-OLD", lat=30.8, t=T0 + 10))  # old identity reports again: same marker
     assert list(engine.stations) == ["M17:SIM-NEW"]
     assert engine.stations["M17:SIM-NEW"].position.latitude == 30.8
+
+
+def test_no_fix_in_the_same_batch_and_millisecond_wins_over_the_fix(engine):
+    """A position and then a no-fix report with the same receive time (one batch): the later report decides."""
+    res = engine.ingest_many([ev(callsign="SIM-A01"), ev(callsign="SIM-A01", lat=None, lon=None, fix_valid=False)])
+    assert [r.outcome for r in res] == ["position", "no_fix"]
+    v = engine.view(engine.stations["M17:SIM-A01"])
+    assert v["status"] == "no_fix" and v["position"] is not None
+    res = engine.ingest_many([ev(callsign="SIM-A01", lat=30.7, t=T0 + 1)])
+    assert engine.view(engine.stations["M17:SIM-A01"])["status"] == "current"

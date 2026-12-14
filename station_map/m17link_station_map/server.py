@@ -18,6 +18,7 @@ import contextlib
 import hmac
 import json
 import os
+import re
 import secrets
 import time
 from pathlib import Path
@@ -134,7 +135,9 @@ def create_app(cfg: Config, *, demo: bool = False, demo_scenario: str = "demo") 
     allowed_hosts = {"localhost", "127.0.0.1", "[::1]", "::1", "testserver"}
     if not cfg.is_loopback():
         allowed_hosts.add(cfg.host)
-        allowed_hosts.update(h.lower() for h in getattr(cfg, "extra_hosts", []) or [])
+    allowed_hosts.update(str(h).lower() for h in cfg.extra_hosts or [])
+    frame_ancestors = " ".join(o for o in (str(x).rstrip("/") for x in cfg.frame_ancestors or [])
+                               if re.fullmatch(r"https?://[A-Za-z0-9.\-]+(:\d{1,5})?", o))
     access_required = cfg.need_ui_token()
 
     @app.middleware("http")
@@ -154,7 +157,7 @@ def create_app(cfg: Config, *, demo: bool = False, demo_scenario: str = "demo") 
             resp.headers["Content-Security-Policy"] = (
                 "default-src 'self'; img-src 'self' data: blob:" + _online_img_src(cfg) +
                 "; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ws: wss:; "
-                "frame-ancestors 'self'")
+                "frame-ancestors 'self'" + (" " + frame_ancestors if frame_ancestors else ""))
         return resp
 
     def _has_access(request: Request) -> bool:

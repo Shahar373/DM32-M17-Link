@@ -7,7 +7,10 @@ import { classify, onMap, ORDER } from "./status.js";
 const UI_TOKEN = document.querySelector('meta[name="m17map-ui"]').content;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const ltr = (s) => `<bdi dir="ltr">${esc(s)}</bdi>`;
+// Callsigns, coordinates and numbers keep left-to-right order inside Hebrew text. A value that contains Hebrew (a
+// duration "2 שנ׳", a unit "5 מ׳") is isolated with automatic direction instead, so it is not read backwards.
+const ltr = (s) => (/[\u0590-\u05FF]/.test(String(s)) ? `<bdi>${esc(s)}</bdi>` : `<bdi dir="ltr">${esc(s)}</bdi>`);
+const iso = (s) => `\u2066${s}\u2069`; // left-to-right isolate for plain-text (textContent) numbers with units
 const params = new URLSearchParams(location.search);
 
 const S = {
@@ -123,7 +126,13 @@ function updateMarker(id) {
     metrics.markerUpdates++;
   }
 }
+// Many stations at a regional zoom: labels would overlap into an unreadable band, so they are hidden until the
+// operator zooms in (the callsign stays in the marker's tooltip, the list and the details panel).
+const DENSE_MARKERS = 150, DENSE_ZOOM = 12;
+function updateDensity() { $("#map").classList.toggle("dense", markers.size > DENSE_MARKERS && map.getZoom() < DENSE_ZOOM); }
+map.on("zoomend", updateDensity);
 function flushMarkers() {
+  updateDensity();
   if (pendingRemove.length) { markerLayer.removeLayers ? markerLayer.removeLayers(pendingRemove) : pendingRemove.forEach((m) => markerLayer.removeLayer(m)); }
   if (pendingAdd.length) { markerLayer.addLayers ? markerLayer.addLayers(pendingAdd) : pendingAdd.forEach((m) => markerLayer.addLayer(m)); }
   pendingAdd = []; pendingRemove = [];
@@ -539,7 +548,7 @@ function renderBars() {
   }
   const lat = S.latency.samples.length ? S.latency.samples.slice(-50).sort((a, b) => a - b) : [];
   const p50 = lat.length ? lat[Math.floor(lat.length / 2)] : null;
-  $("#bb-diag").textContent = `${S.evRate.toFixed(1)} ${t("events_s")} · ${t("latency")} ${p50 == null ? "—" : Math.round(p50) + " ms"} · ${t("render")} ${S.renderMs.toFixed(1)} ms` +
+  $("#bb-diag").textContent = `${iso(S.evRate.toFixed(1))} ${t("events_s")} · ${t("latency")} ${p50 == null ? "—" : iso(Math.round(p50) + " ms")} · ${t("render")} ${iso(S.renderMs.toFixed(1) + " ms")}` +
     (S.summary?.counters?.rejected ? ` · rejected ${S.summary.counters.rejected}` : "");
 }
 async function pollSlow() {
@@ -1111,3 +1120,6 @@ async function start() {
   renderAll();
 }
 start().catch((e) => { document.body.insertAdjacentHTML("beforeend", `<div class="toast">${esc(t("err"))}: ${esc(e.message)}</div>`); });
+// Hooks for the automated browser check (tools/station_map/ui_check.js); they change nothing by themselves.
+Object.assign(window.__m17map, { markers, select, startMeasure, addMeasurePoint, enterReplay, replaySeek, openSettings,
+  fitAll, classify, onMap, layerCount: () => markerLayer.getLayers().length });

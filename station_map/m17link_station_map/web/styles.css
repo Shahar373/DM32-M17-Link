@@ -4,19 +4,22 @@
   --font: "Segoe UI", "Noto Sans", "Noto Sans Hebrew", system-ui, -apple-system, "Arial Hebrew", Arial, sans-serif;
   --mono: "Cascadia Mono", "Consolas", "DejaVu Sans Mono", ui-monospace, monospace;
   --c-current: #22c55e; --c-recent: #38bdf8; --c-stale: #f59e0b; --c-old: #94a3b8;
-  --c-no_fix: #f43f5e; --c-never: #64748b; --c-sharing_disabled: #a78bfa;
+  --c-no_fix: #fb7185; --c-never: #64748b; --c-sharing_disabled: #a78bfa;
   --radius: 8px; --side-w: 320px; --det-w: 340px; --top-h: 48px; --bot-h: 30px;
 }
 .theme-dark {
   --bg: #0b1016; --panel: #111821; --panel2: #16202b; --raised: #1c2835; --border: #243243; --border2: #2f4155;
-  --text: #dbe5ef; --muted: #8fa1b5; --faint: #5f7186; --accent: #3fb6ff; --accent-2: #1f8fd6;
+  --text: #dbe5ef; --muted: #8fa1b5; --faint: #6f8399; --accent: #3fb6ff; --accent-2: #1f8fd6;
   --danger: #f87171; --sel: rgba(63, 182, 255, .14); --shadow: 0 8px 28px rgba(0, 0, 0, .45);
   --map-filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.55);
 }
 .theme-light {
   --bg: #eef2f6; --panel: #ffffff; --panel2: #f5f7fa; --raised: #ffffff; --border: #d8e0e8; --border2: #c5d0db;
-  --text: #17212b; --muted: #556677; --faint: #8a99a8; --accent: #0b74c4; --accent-2: #0a5e9f;
-  --danger: #c62828; --sel: rgba(11, 116, 196, .10); --shadow: 0 8px 24px rgba(20, 40, 60, .16);
+  --text: #17212b; --muted: #556677; --faint: #74859a; --accent: #0a66ad; --accent-2: #0a5e9f;
+  --danger: #c62828;
+  /* darker status colours on light backgrounds: they are also used as text (pills, warnings) */
+  --c-current: #166534; --c-recent: #0369a1; --c-stale: #a14a07; --c-old: #5f6f82;
+  --c-no_fix: #be123c; --c-never: #64748b; --c-sharing_disabled: #6d28d9; --sel: rgba(11, 116, 196, .10); --shadow: 0 8px 24px rgba(20, 40, 60, .16);
   --map-filter: none;
 }
 * { box-sizing: border-box; }
@@ -138,7 +141,8 @@ select { height: 28px; background: var(--panel2); border: 1px solid var(--border
 .mk-label { position: absolute; left: 12px; top: -9px; white-space: nowrap; font: 600 11.5px/1 var(--mono); padding: 3px 5px; border-radius: 4px;
   background: color-mix(in srgb, var(--panel) 88%, transparent); color: var(--text); border: 1px solid var(--border); direction: ltr; }
 .mk-label .age { font: 500 10.5px var(--font); color: var(--muted); margin-inline-start: 4px; }
-.labels-off .mk-label { display: none; }
+.labels-off .mk-label, .dense .mk-label { display: none; }
+.dense .mk.sel .mk-label { display: block; } /* the selected station keeps its label */
 .mk.sel .mk-dot { box-shadow: 0 0 0 3px var(--accent), 0 0 12px var(--accent); }
 .mk.sel .mk-label { border-color: var(--accent); }
 .cl { display: grid; place-items: center; border-radius: 50%; font: 700 12px/1 var(--mono); color: #fff;
@@ -255,3 +259,6 @@ kbd { font: 600 11px var(--mono); padding: 2px 6px; border: 1px solid var(--bord
   .measure-box { inset-block-start: auto; inset-block-end: 60px; }
 }
 @media print { .toolbar, .bottombar, .side-head { display: none; } }
+
+/* Leaflet controls hold numbers with units ("1 km"): keep them left-to-right in Hebrew */
+.leaflet-control-scale, .leaflet-control-attribution { direction: ltr; unicode-bidi: isolate; }

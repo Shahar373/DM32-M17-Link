@@ -216,3 +216,16 @@ def test_non_loopback_requires_access_token(tmp_path):
         assert tc.get("/login?key=wrong").status_code == 403
         assert tc.get(f"/login?key={app.state.ingest_token}").status_code == 200
         assert tc.get("/").status_code == 200
+
+
+def test_home_station_proxy_host_and_frame_ancestors(tmp_path):
+    c = cfgmod.Config(data_dir=str(tmp_path), extra_hosts=["homestation.local"],
+                      frame_ancestors=["http://homestation.local:8080/", "javascript:alert(1)", "http://a b"])
+    with TestClient(create_app(c), base_url="http://127.0.0.1:8417") as tc:
+        r = tc.get("/", headers={"Host": "homestation.local"})
+        assert r.status_code == 200
+        csp = r.headers["content-security-policy"]
+        assert "frame-ancestors 'self' http://homestation.local:8080;" in csp + ";" and "javascript" not in csp
+        assert tc.get("/", headers={"Host": "other.local"}).status_code == 421
+    with TestClient(create_app(cfgmod.Config(data_dir=str(tmp_path / "b"))), base_url="http://127.0.0.1:8417") as tc:
+        assert tc.get("/").headers["content-security-policy"].endswith("frame-ancestors 'self'")

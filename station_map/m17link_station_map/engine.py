@@ -53,7 +53,7 @@ def classify(st: Station, now: float, thr) -> tuple[str, float | None]:
     if st.position is None:
         return (STATUS_NO_FIX if st.gps_valid_now is False else STATUS_NEVER), None
     age = max(0.0, now - st.position.time)
-    if st.gps_valid_now is False and (st.gps_state_time or 0) > st.position.received_time:
+    if st.gps_valid_now is False and (st.gps_state_time or 0) >= st.position.received_time:
         return STATUS_NO_FIX, age
     if age < thr.current_s:
         # Without a fix time the age is only the time since reception: the radio may have re-sent an old fix,
