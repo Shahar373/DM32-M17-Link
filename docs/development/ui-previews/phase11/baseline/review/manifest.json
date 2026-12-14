@@ -1,0 +1,658 @@
+{
+ "common": "uiSimDM32: the DM32 daily feature set (M17L_DM32) with overlays 0200-0206; defaults M17L_HEBREW=1 M17L_MENU=1 M17L_SPLASH=1 M17L_INPUT=1 M17L_LAYOUT=0 M17L_EXTRAS=1 M17L_HOME=3; --geom 240x320 --map D; Phase 9 builds add overlays 0300 (host TX state) and 0301 (M17L_MSG_LONG sim switch). The m17link-integration firmware profile corresponds to build \"int\" (home D, English default, keypad A)",
+ "builds": {
+  "original": "M17L_MENU=0 M17L_HOME=0 M17L_HEBREW=0 M17L_SPLASH=0 M17L_INPUT=0 M17L_EXTRAS=0",
+  "rf": "M17L_HOME=0",
+  "a": "M17L_HOME=1",
+  "b": "M17L_HOME=2",
+  "c": "",
+  "d": "M17L_HOME=4",
+  "he": "UI_LANG=he UI_LANG_DEFAULT=he",
+  "he_d": "UI_LANG=he UI_LANG_DEFAULT=he M17L_HOME=4",
+  "he_en": "UI_LANG=he",
+  "keypad_b": "M17L_LAYOUT=1",
+  "int": "M17L_HOME=4",
+  "int_long": "M17L_HOME=4 M17L_MSG_LONG=1"
+ },
+ "shots": [
+  {
+   "id": "home_rf_m17",
+   "group": "home",
+   "title": "בית RadioFoundry's own, ערוץ M17",
+   "build": "rf",
+   "make": "M17L_HOME=0",
+   "script": "m17 dlmode:m17 m17tx:3,M17-M17_A m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC wait:4000",
+   "note": "Same state for every design: M17 channel, three messages (two unread), 4X1ABC heard with a report."
+  },
+  {
+   "id": "home_rf_fm",
+   "group": "home",
+   "title": "בית RadioFoundry's own, ערוץ FM",
+   "build": "rf",
+   "make": "M17L_HOME=0",
+   "script": "down m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC wait:4000",
+   "note": ""
+  },
+  {
+   "id": "home_rf_dmr",
+   "group": "home",
+   "title": "בית RadioFoundry's own, ערוץ DMR",
+   "build": "rf",
+   "make": "M17L_HOME=0",
+   "script": "m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC wait:4000",
+   "note": ""
+  },
+  {
+   "id": "home_a_m17",
+   "group": "home",
+   "title": "בית A minimal, ערוץ M17",
+   "build": "a",
+   "make": "M17L_HOME=1",
+   "script": "m17 dlmode:m17 m17tx:3,M17-M17_A m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC wait:4000",
+   "note": "Same state for every design: M17 channel, three messages (two unread), 4X1ABC heard with a report."
+  },
+  {
+   "id": "home_a_fm",
+   "group": "home",
+   "title": "בית A minimal, ערוץ FM",
+   "build": "a",
+   "make": "M17L_HOME=1",
+   "script": "down m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC wait:4000",
+   "note": ""
+  },
+  {
+   "id": "home_a_dmr",
+   "group": "home",
+   "title": "בית A minimal, ערוץ DMR",
+   "build": "a",
+   "make": "M17L_HOME=1",
+   "script": "m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC wait:4000",
+   "note": ""
+  },
+  {
+   "id": "home_b_m17",
+   "group": "home",
+   "title": "בית B technical, ערוץ M17",
+   "build": "b",
+   "make": "M17L_HOME=2",
+   "script": "m17 dlmode:m17 m17tx:3,M17-M17_A m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC wait:4000",
+   "note": "Same state for every design: M17 channel, three messages (two unread), 4X1ABC heard with a report."
+  },
+  {
+   "id": "home_b_fm",
+   "group": "home",
+   "title": "בית B technical, ערוץ FM",
+   "build": "b",
+   "make": "M17L_HOME=2",
+   "script": "down m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC wait:4000",
+   "note": ""
+  },
+  {
+   "id": "home_b_dmr",
+   "group": "home",
+   "title": "בית B technical, ערוץ DMR",
+   "build": "b",
+   "make": "M17L_HOME=2",
+   "script": "m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC wait:4000",
+   "note": ""
+  },
+  {
+   "id": "home_c_m17",
+   "group": "home",
+   "title": "בית C balanced (current), ערוץ M17",
+   "build": "c",
+   "make": "",
+   "script": "m17 dlmode:m17 m17tx:3,M17-M17_A m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC wait:4000",
+   "note": "Same state for every design: M17 channel, three messages (two unread), 4X1ABC heard with a report."
+  },
+  {
+   "id": "home_c_fm",
+   "group": "home",
+   "title": "בית C balanced (current), ערוץ FM",
+   "build": "c",
+   "make": "",
+   "script": "down m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC wait:4000",
+   "note": ""
+  },
+  {
+   "id": "home_c_dmr",
+   "group": "home",
+   "title": "בית C balanced (current), ערוץ DMR",
+   "build": "c",
+   "make": "",
+   "script": "m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC wait:4000",
+   "note": ""
+  },
+  {
+   "id": "home_d_m17",
+   "group": "home",
+   "title": "בית D communication first, ערוץ M17",
+   "build": "d",
+   "make": "M17L_HOME=4",
+   "script": "m17 dlmode:m17 m17tx:3,M17-M17_A m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC wait:4000",
+   "note": "Same state for every design: M17 channel, three messages (two unread), 4X1ABC heard with a report."
+  },
+  {
+   "id": "home_d_fm",
+   "group": "home",
+   "title": "בית D communication first, ערוץ FM",
+   "build": "d",
+   "make": "M17L_HOME=4",
+   "script": "down m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC wait:4000",
+   "note": ""
+  },
+  {
+   "id": "home_d_dmr",
+   "group": "home",
+   "title": "בית D communication first, ערוץ DMR",
+   "build": "d",
+   "make": "M17L_HOME=4",
+   "script": "m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC wait:4000",
+   "note": ""
+  },
+  {
+   "id": "inbox",
+   "group": "messages",
+   "title": "תיבת הודעות M17",
+   "build": "c",
+   "make": "",
+   "script": "m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC ok 8",
+   "note": "Messages list: inbox rows after the fixed rows."
+  },
+  {
+   "id": "read_he",
+   "group": "messages",
+   "title": "הודעה בעברית",
+   "build": "c",
+   "make": "",
+   "script": "m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC ok 8 down down down down down down ok",
+   "note": "A Hebrew message: right to left, wrapped at spaces."
+  },
+  {
+   "id": "read_mixed",
+   "group": "messages",
+   "title": "הודעה מעורבת עברית/אנגלית",
+   "build": "c",
+   "make": "",
+   "script": "m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC ok 8 down down down down down down down ok",
+   "note": "Mixed Latin and Hebrew with numbers and brackets (UAX #9)."
+  },
+  {
+   "id": "sent",
+   "group": "messages",
+   "title": "יוצאות",
+   "build": "c",
+   "make": "",
+   "script": "m17 dlmode:m17 m17tx:3,M17-M17_A m17apps:msg,N0PEER,בדיקת_קשר back back ok 8 down down down down down ok down ok 1 down down down down ok wait:2000 long:back ok 8 down down ok",
+   "note": "After a quick reply to N0PEER; the simulated peer answered with a receipt, so it reads delivered."
+  },
+  {
+   "id": "quick",
+   "group": "messages",
+   "title": "תשובות מהירות",
+   "build": "c",
+   "make": "",
+   "script": "ok 8 down ok",
+   "note": "Ten built-in Hebrew replies, then the radio's own."
+  },
+  {
+   "id": "quick_actions",
+   "group": "messages",
+   "title": "פעולות על תשובה מהירה",
+   "build": "c",
+   "make": "",
+   "script": "ok 8 down ok down down down down down down down down down down ctx",
+   "note": "# on one of my replies."
+  },
+  {
+   "id": "quick_edit",
+   "group": "messages",
+   "title": "עריכת תשובה מהירה",
+   "build": "c",
+   "make": "",
+   "script": "ok 8 down ok down down down down down down down down down down ctx ok",
+   "note": "The editor with the reply's 24-byte limit."
+  },
+  {
+   "id": "write",
+   "group": "messages",
+   "title": "מסך כתיבה",
+   "build": "c",
+   "make": "",
+   "script": "ok 8 ok 8 8 8 wait:1100 5 5 5 wait:1100 3 3 3 wait:1100 6 wait:1100 ok",
+   "note": "Write after typing שלום on keypad A (the final ם is set at the word end): To, Text, Deliver, Send."
+  },
+  {
+   "id": "all",
+   "group": "messages",
+   "title": "כל ההודעות: M17 ו-DMR",
+   "build": "c",
+   "make": "",
+   "script": "m17apps:msg,4X1ABC,הגעתי_לנקודה msg:4251234,Net_check_at_20:00 wait:2000 m17apps:sms,4Z5XYZ,Meeting_at_08:30 back back back ok 8 up ok",
+   "note": "The optional combined list (CONFIG_M17LINK_INBOX_ALL): each row tagged; # filters."
+  },
+  {
+   "id": "all_dmr",
+   "group": "messages",
+   "title": "כל ההודעות, מסנן DMR",
+   "build": "c",
+   "make": "",
+   "script": "m17apps:msg,4X1ABC,הגעתי_לנקודה msg:4251234,Net_check_at_20:00 wait:2000 back back back ok 8 up ok ctx ctx",
+   "note": "The DMR filter; OK opens RadioFoundry's own DMR message screen."
+  },
+  {
+   "id": "hub",
+   "group": "menus",
+   "title": "תפריט ראשי (Hub)",
+   "build": "c",
+   "make": "",
+   "script": "ok",
+   "note": ""
+  },
+  {
+   "id": "tools",
+   "group": "menus",
+   "title": "כלים",
+   "build": "c",
+   "make": "",
+   "script": "ok 6",
+   "note": ""
+  },
+  {
+   "id": "settings",
+   "group": "menus",
+   "title": "הגדרות",
+   "build": "c",
+   "make": "",
+   "script": "ok down down down down down down ok",
+   "note": ""
+  },
+  {
+   "id": "m17apps",
+   "group": "menus",
+   "title": "יישומי M17 וקישור",
+   "build": "c",
+   "make": "",
+   "script": "ok 6 0",
+   "note": ""
+  },
+  {
+   "id": "msg_settings",
+   "group": "menus",
+   "title": "הגדרות הודעות",
+   "build": "c",
+   "make": "",
+   "script": "ok 8 down down down down ok",
+   "note": "Sharing and receipts, the keypad layout, final letters, notifications."
+  },
+  {
+   "id": "ntf_incoming",
+   "group": "notifications",
+   "title": "התראה: הודעה נכנסת",
+   "build": "c",
+   "make": "",
+   "script": "m17 dlmode:m17 m17tx:3,M17-M17_A wait:500 m17apps:msg,4X1ABC,הגעתי_לנקודה",
+   "note": "The pop-up on Home when a message arrives."
+  },
+  {
+   "id": "ntf_delivered",
+   "group": "notifications",
+   "title": "התראה: אישור מסירה",
+   "build": "c",
+   "make": "",
+   "script": "m17 dlmode:m17 m17tx:3,M17-M17_A m17apps:msg,N0PEER,בדיקת_קשר back back ok 8 down down down down down ok down ok 1 down down down down ok wait:100",
+   "note": "Shown only after the peer's receipt arrived (the simulated N0PEER answers receipts)."
+  },
+  {
+   "id": "ntf_list",
+   "group": "notifications",
+   "title": "מרכז ההתראות",
+   "build": "c",
+   "make": "",
+   "script": "m17host:host m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC m17host:xfer m17 dlmode:m17 m17tx:3,M17-M17_A m17apps:msg,N0PEER,בדיקת_קשר back back ok 8 down down down down down ok down ok 1 down down down down ok wait:2000 long:back ok 8 up up up ok",
+   "note": "Bounded list (8), newest first, de-duplicated; the live line uses Session 2's host-stream getters."
+  },
+  {
+   "id": "linkq",
+   "group": "link",
+   "title": "איכות קישור: תחנות",
+   "build": "c",
+   "make": "",
+   "script": "m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC ok 8 up up ok",
+   "note": "Simulator fixture (m17lq:full). On the radio the values come from m17l_lq (m17l_rf_glue.c); the fixture is never linked into an image."
+  },
+  {
+   "id": "linkq_station",
+   "group": "link",
+   "title": "איכות קישור: פרטי תחנה",
+   "build": "c",
+   "make": "",
+   "script": "m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC ok 8 up up ok ok",
+   "note": ""
+  },
+  {
+   "id": "linkq_partial",
+   "group": "link",
+   "title": "איכות קישור: חלק מהערכים",
+   "build": "c",
+   "make": "",
+   "script": "m17lq:partial m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC ok 8 up up ok down ok",
+   "note": "Only RSSI valid: the rest says 'not reported'."
+  },
+  {
+   "id": "linkq_none",
+   "group": "link",
+   "title": "איכות קישור: אין נתונים",
+   "build": "c",
+   "make": "",
+   "script": "m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC ok 8 up up ok ok",
+   "note": "A station with nothing measured: nothing is estimated."
+  },
+  {
+   "id": "splash",
+   "group": "boot",
+   "title": "מסך פתיחה ולוגו",
+   "build": "c",
+   "make": "",
+   "script": "splash",
+   "note": "Placeholder logo (overlay 0203)."
+  },
+  {
+   "id": "he_hub",
+   "group": "hebrew",
+   "title": "תפריט ראשי בעברית",
+   "build": "he",
+   "make": "UI_LANG=he UI_LANG_DEFAULT=he",
+   "script": "ok",
+   "note": "CONFIG_LANG_HE, Hebrew chosen: lists mirrored."
+  },
+  {
+   "id": "he_settings",
+   "group": "hebrew",
+   "title": "הגדרות בעברית",
+   "build": "he",
+   "make": "UI_LANG=he UI_LANG_DEFAULT=he",
+   "script": "ok down down down down down down ok",
+   "note": ""
+  },
+  {
+   "id": "he_display",
+   "group": "hebrew",
+   "title": "תצוגה ושפה בעברית",
+   "build": "he",
+   "make": "UI_LANG=he UI_LANG_DEFAULT=he",
+   "script": "ok down down down down down down ok down ok",
+   "note": ""
+  },
+  {
+   "id": "he_msgs",
+   "group": "hebrew",
+   "title": "הודעות בעברית",
+   "build": "he",
+   "make": "UI_LANG=he UI_LANG_DEFAULT=he",
+   "script": "m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC ok 8",
+   "note": ""
+  },
+  {
+   "id": "he_quick",
+   "group": "hebrew",
+   "title": "תשובות מהירות בעברית",
+   "build": "he",
+   "make": "UI_LANG=he UI_LANG_DEFAULT=he",
+   "script": "ok 8 down ok",
+   "note": ""
+  },
+  {
+   "id": "he_notices",
+   "group": "hebrew",
+   "title": "התראות בעברית",
+   "build": "he",
+   "make": "UI_LANG=he UI_LANG_DEFAULT=he",
+   "script": "m17host:host m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC ok 8 up up up ok",
+   "note": ""
+  },
+  {
+   "id": "he_linkq",
+   "group": "hebrew",
+   "title": "איכות קישור בעברית",
+   "build": "he",
+   "make": "UI_LANG=he UI_LANG_DEFAULT=he",
+   "script": "m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC ok 8 up up ok ok",
+   "note": ""
+  },
+  {
+   "id": "he_home_c",
+   "group": "hebrew",
+   "title": "בית C בעברית",
+   "build": "he",
+   "make": "UI_LANG=he UI_LANG_DEFAULT=he",
+   "script": "m17 dlmode:m17 m17tx:3,M17-M17_A m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC wait:4000",
+   "note": ""
+  },
+  {
+   "id": "he_home_d",
+   "group": "hebrew",
+   "title": "בית D בעברית",
+   "build": "he_d",
+   "make": "UI_LANG=he UI_LANG_DEFAULT=he M17L_HOME=4",
+   "script": "m17 dlmode:m17 m17tx:3,M17-M17_A m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC wait:4000",
+   "note": ""
+  },
+  {
+   "id": "he_picker",
+   "group": "hebrew",
+   "title": "בחירת שפה (ברירת מחדל אנגלית)",
+   "build": "he_en",
+   "make": "UI_LANG=he",
+   "script": "ok down down down down down down ok down ok up ok",
+   "note": "English stays the default; Settings > Display > Language lists עברית."
+  },
+  {
+   "id": "orig_hub",
+   "group": "original",
+   "title": "המקור: תפריט ראשי",
+   "build": "original",
+   "make": "M17L_MENU=0 M17L_HOME=0 M17L_HEBREW=0 M17L_SPLASH=0 M17L_INPUT=0 M17L_EXTRAS=0",
+   "script": "ok",
+   "note": "The same build with every Session 3 switch off."
+  },
+  {
+   "id": "orig_msgs",
+   "group": "original",
+   "title": "המקור: הודעות M17",
+   "build": "original",
+   "make": "M17L_MENU=0 M17L_HOME=0 M17L_HEBREW=0 M17L_SPLASH=0 M17L_INPUT=0 M17L_EXTRAS=0",
+   "script": "m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC ok 6 0 ok",
+   "note": ""
+  },
+  {
+   "id": "orig_home_m17",
+   "group": "original",
+   "title": "המקור: בית M17",
+   "build": "original",
+   "make": "M17L_MENU=0 M17L_HOME=0 M17L_HEBREW=0 M17L_SPLASH=0 M17L_INPUT=0 M17L_EXTRAS=0",
+   "script": "m17 dlmode:m17 m17tx:3,M17-M17_A m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC wait:4000",
+   "note": "The same state (no link-quality fixture in that build)."
+  },
+  {
+   "id": "int_home_m17",
+   "group": "phase9",
+   "title": "פרופיל אינטגרציה: בית D, ערוץ M17",
+   "build": "int",
+   "make": "M17L_HOME=4",
+   "script": "m17 dlmode:m17 m17tx:3,M17-M17_A m17lq:full m17apps:msg,4X1ABC,הגעתי_לנקודה,_ממתין_ליד_השער m17apps:sms,4Z5XYZ,Meeting_at_08:30_(גבעה_3) m17apps:msg,4X1ABC,סוללה_85%_ומיקום_נשלח m17apps:report,4X1ABC wait:4000",
+   "note": "The m17link-integration profile's home (D), English, same radio state as the home comparison."
+  },
+  {
+   "id": "int_all",
+   "group": "phase9",
+   "title": "פרופיל אינטגרציה: כל ההודעות (תצוגה נוספת)",
+   "build": "int",
+   "make": "M17L_HOME=4",
+   "script": "m17apps:msg,4X1ABC,הגעתי_לנקודה msg:4251234,Net_check_at_20:00 wait:2000 m17apps:sms,4Z5XYZ,Meeting_at_08:30 back back back ok 8 up ok",
+   "note": "The combined inbox is an additional view; the M17 and DMR inboxes stay separate."
+  },
+  {
+   "id": "tx_unavailable",
+   "group": "phase9",
+   "title": "מצב שידור מהמחשב: לא זמין",
+   "build": "int",
+   "make": "M17L_HOME=4",
+   "script": "m17host:host ok 6 0",
+   "note": "A build or simulator that does not report the host TX state: every value says 'unavailable', nothing guessed."
+  },
+  {
+   "id": "tx_idle",
+   "group": "phase9",
+   "title": "מצב שידור מהמחשב: פנוי",
+   "build": "int",
+   "make": "M17L_HOME=4",
+   "script": "m17host:host m17host:txidle ok 6 0",
+   "note": "Simulator values (m17host:txidle): TX inhibit off, host stream idle, last host TX sent."
+  },
+  {
+   "id": "tx_busy",
+   "group": "phase9",
+   "title": "מצב שידור מהמחשב: זרם פעיל ותור",
+   "build": "int",
+   "make": "M17L_HOME=4",
+   "script": "m17host:host m17host:txbusy ok 6 0",
+   "note": "Simulator values (m17host:txbusy): a host stream is on air with 3 of 8 frames queued."
+  },
+  {
+   "id": "tx_stopping",
+   "group": "phase9",
+   "title": "מצב שידור מהמחשב: ביטול ממתין",
+   "build": "int",
+   "make": "M17L_HOME=4",
+   "script": "m17host:host m17host:txstop ok 6 0",
+   "note": "Simulator values (m17host:txstop): a stop from the radio's keys waits for the host link."
+  },
+  {
+   "id": "tx_inhibit",
+   "group": "phase9",
+   "title": "מצב שידור מהמחשב: חסימת שידור",
+   "build": "int",
+   "make": "M17L_HOME=4",
+   "script": "m17host:host m17host:inhibit ok 6 0",
+   "note": "Simulator values (m17host:inhibit): the radio refuses every TX; the last host TX was refused."
+  },
+  {
+   "id": "size_std_write",
+   "group": "phase9",
+   "title": "גודל הודעה רגיל: 80 בתים",
+   "build": "int",
+   "make": "M17L_HOME=4",
+   "script": "ok 8 ok 8 8 8 wait:1100 5 5 5 wait:1100 3 3 3 wait:1100 6 wait:1100 ok",
+   "note": "Write after typing שלום (8 UTF-8 bytes) in the standard build: the counter reads 8/80 bytes."
+  },
+  {
+   "id": "size_long_write",
+   "group": "phase9",
+   "title": "גודל הודעה מורחב: 160 בתים",
+   "build": "int_long",
+   "make": "M17L_HOME=4 M17L_MSG_LONG=1",
+   "script": "ok 8 ok 8 8 8 wait:1100 5 5 5 wait:1100 3 3 3 wait:1100 6 wait:1100 ok",
+   "note": "The same in the extended build (m17link-msg-long): 8/160 bytes."
+  },
+  {
+   "id": "cut_std_inbox",
+   "group": "phase9",
+   "title": "הודעה ארוכה ברשימה, אחסון רגיל: סימון cut",
+   "build": "int",
+   "make": "M17L_HOME=4",
+   "script": "m17apps:sms,4Z5XYZ,Long_message_test:_this_text_is_ninety-four_bytes_long_so_the_standard_store_cuts_it_at_80_ok! ok 8",
+   "note": "A 94-byte M17 SMS received by the standard build: the row carries the 'cut' mark."
+  },
+  {
+   "id": "cut_std_read",
+   "group": "phase9",
+   "title": "הודעה ארוכה, אחסון רגיל: הודעת קטיעה",
+   "build": "int",
+   "make": "M17L_HOME=4",
+   "script": "m17apps:sms,4Z5XYZ,Long_message_test:_this_text_is_ninety-four_bytes_long_so_the_standard_store_cuts_it_at_80_ok! ok 8 down down down down down ok",
+   "note": "The read screen says the end is missing because the message was longer than this radio stores."
+  },
+  {
+   "id": "long_inbox",
+   "group": "phase9",
+   "title": "הודעה ארוכה ברשימה, אחסון מורחב",
+   "build": "int_long",
+   "make": "M17L_HOME=4 M17L_MSG_LONG=1",
+   "script": "m17apps:sms,4Z5XYZ,Long_message_test:_this_text_is_ninety-four_bytes_long_so_the_standard_store_cuts_it_at_80_ok! ok 8",
+   "note": "The same SMS in the extended build: no cut mark."
+  },
+  {
+   "id": "long_read",
+   "group": "phase9",
+   "title": "הודעה ארוכה, אחסון מורחב: שלמה",
+   "build": "int_long",
+   "make": "M17L_HOME=4 M17L_MSG_LONG=1",
+   "script": "m17apps:sms,4Z5XYZ,Long_message_test:_this_text_is_ninety-four_bytes_long_so_the_standard_store_cuts_it_at_80_ok! ok 8 down down down down down ok",
+   "note": "The whole 94 bytes are kept and shown."
+  },
+  {
+   "id": "editor_a_00",
+   "group": "editor",
+   "title": "עורך, מקלדת A: \"שלום עולם\"",
+   "build": "m17lInputTest M17L_LAYOUT=0",
+   "make": "M17L_LAYOUT=0",
+   "script": "typed by m17lInputTest from the engine's key sets (fast: 150 ms a press)",
+   "note": "Before OK: the open character, the cursor, the key help line, bytes and lines."
+  },
+  {
+   "id": "editor_a_03",
+   "group": "editor",
+   "title": "עורך, מקלדת A: \"מה המצב?\"",
+   "build": "m17lInputTest M17L_LAYOUT=0",
+   "make": "M17L_LAYOUT=0",
+   "script": "typed by m17lInputTest from the engine's key sets (fast: 150 ms a press)",
+   "note": "Before OK: the open character, the cursor, the key help line, bytes and lines."
+  },
+  {
+   "id": "editor_a_06",
+   "group": "editor",
+   "title": "עורך, מקלדת A: \"התקבל מ-RADIO A\"",
+   "build": "m17lInputTest M17L_LAYOUT=0",
+   "make": "M17L_LAYOUT=0",
+   "script": "typed by m17lInputTest from the engine's key sets (fast: 150 ms a press)",
+   "note": "Before OK: the open character, the cursor, the key help line, bytes and lines."
+  },
+  {
+   "id": "editor_a_07",
+   "group": "editor",
+   "title": "עורך, מקלדת A: \"סוללה 85%\"",
+   "build": "m17lInputTest M17L_LAYOUT=0",
+   "make": "M17L_LAYOUT=0",
+   "script": "typed by m17lInputTest from the engine's key sets (fast: 150 ms a press)",
+   "note": "Before OK: the open character, the cursor, the key help line, bytes and lines."
+  },
+  {
+   "id": "editor_a_08",
+   "group": "editor",
+   "title": "עורך, מקלדת A: \"נפגש בשעה 18:30\"",
+   "build": "m17lInputTest M17L_LAYOUT=0",
+   "make": "M17L_LAYOUT=0",
+   "script": "typed by m17lInputTest from the engine's key sets (fast: 150 ms a press)",
+   "note": "Before OK: the open character, the cursor, the key help line, bytes and lines."
+  },
+  {
+   "id": "editor_b_00",
+   "group": "editor",
+   "title": "עורך, מקלדת B: \"שלום עולם\"",
+   "build": "m17lInputTest M17L_LAYOUT=1",
+   "make": "M17L_LAYOUT=1",
+   "script": "typed by m17lInputTest from the engine's key sets (fast: 150 ms a press)",
+   "note": "Before OK: the open character, the cursor, the key help line, bytes and lines."
+  },
+  {
+   "id": "editor_b_03",
+   "group": "editor",
+   "title": "עורך, מקלדת B: \"מה המצב?\"",
+   "build": "m17lInputTest M17L_LAYOUT=1",
+   "make": "M17L_LAYOUT=1",
+   "script": "typed by m17lInputTest from the engine's key sets (fast: 150 ms a press)",
+   "note": "Before OK: the open character, the cursor, the key help line, bytes and lines."
+  }
+ ]
+}
