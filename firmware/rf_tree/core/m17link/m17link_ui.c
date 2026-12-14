@@ -68,6 +68,37 @@ static const char *state_word(uint8_t st)
 	}
 }
 
+#if CONFIG_M17LINK_MSG_UX
+// A receipt rides on the peer's next own transmission, so it can be late. After this long without one, a message
+// that asked for a receipt reads "delivery unknown": nothing more is known, and nothing is sent again by itself
+#define M17A_RECEIPT_WAIT_MS	120000u
+#endif
+
+// What is known about a sent message (Phase 11 vocabulary, docs/phase11/MESSAGING_EXPERIENCE.md). "delivered" only
+// from the peer's receipt; a message that asked for none stays "sent"
+#if CONFIG_M17LINK_MSG_UX
+// Sent, asked for a receipt, none after M17A_RECEIPT_WAIT_MS (0), none yet (1), or not that case (-1)
+static int msg_receipt_wait(const m17l_msg_t *m)
+{
+	m17l_apps_t *a = apps();
+	if (m->state != M17L_MSG_SENT || !(m->flags & M17L_MSG_F_ACKREQ) || a == NULL)
+		return -1;
+	return a->ops.now_ms(a->ops.ctx) - m->at_ms >= M17A_RECEIPT_WAIT_MS ? 0 : 1;
+}
+#endif
+
+static const char *msg_status(const m17l_msg_t *m)
+{
+#if CONFIG_M17LINK_MSG_UX
+	switch (msg_receipt_wait(m)) {
+	case 0: return TR(M17A_ST_UNKNOWN, "delivery unknown");
+	case 1: return TR(M17A_ST_WAIT_RECEIPT, "awaiting receipt");
+	default: break;
+	}
+#endif
+	return state_word(m->state);
+}
+
 static void age_text(sbuf_t *b, uint32_t at_ms)
 {
 	uint32_t s = (m17l_rf_apps() ? (apps()->ops.now_ms(apps()->ops.ctx) - at_ms) : 0) / 1000u;
@@ -480,8 +511,11 @@ const ui_scr_def_t m17a_linkq_station_screen = {
 // ======================= Messages =======================
 enum { MS_WRITE, MS_QUICK, MS_SENT, MS_STATIONS, MS_SETTINGS, MS_FIXED };
 // Rows after the inbox (Session 3 cycle 2), so the messages stay as near the top as they were
-#define MS_EXTRAS	(CONFIG_M17LINK_NOTICES || CONFIG_M17LINK_LINKQ || CONFIG_M17LINK_INBOX_ALL)
+#define MS_EXTRAS	(CONFIG_M17LINK_NOTICES || CONFIG_M17LINK_LINKQ || CONFIG_M17LINK_INBOX_ALL || CONFIG_M17LINK_MSG_UX)
 enum {
+#if CONFIG_M17LINK_MSG_UX
+	MX_CONV,
+#endif
 #if CONFIG_M17LINK_NOTICES
 	MX_NOTICES,
 #endif
@@ -547,6 +581,11 @@ static void ms_item(uint16_t i, ui_item_t *it)
 	}
 #if MS_EXTRAS
 	switch (ms_extra(i)) {
+#if CONFIG_M17LINK_MSG_UX
+	case MX_CONV:
+		str_copy(it->label, sizeof it->label, TR(M17A_ROW_CONV, "Conversations"));
+		return;
+#endif
 #if CONFIG_M17LINK_NOTICES
 	case MX_NOTICES:
 		str_copy(it->label, sizeof it->label, TR(M17A_ROW_NOTICES, "Notifications"));
@@ -600,6 +639,9 @@ static void ms_select(uint16_t i, bool hold)
 	}
 #if MS_EXTRAS
 	switch (ms_extra(i)) {
+#if CONFIG_M17LINK_MSG_UX
+	case MX_CONV: ui_push(SCR_M17A_CONV, 0); return;
+#endif
 #if CONFIG_M17LINK_NOTICES
 	case MX_NOTICES: ui_push(SCR_M17A_NOTICES, 0); return;
 #endif
@@ -678,6 +720,10 @@ static void rd_item(uint16_t i, ui_item_t *it)
 		str_copy(it->label, sizeof it->label, TR(M17A_ROW_WRITE_TO, "Write to this station"));
 }
 
+#if CONFIG_M17LINK_MSG_UX
+static uint32_t rd_delete_ok;		// the message whose Delete was selected once
+#endif
+
 static void rd_select(uint16_t i, bool hold)
 {
 	(void)hold;
@@ -686,6 +732,10 @@ static void rd_select(uint16_t i, bool hold)
 	const m17l_msg_t *m = cur(&sent);
 	if (m == NULL || a == NULL)
 		return;
+#if CONFIG_M17LINK_MSG_UX
+	if (i != 2)
+		rd_delete_ok = 0;
+#endif
 	if (i == 0 && sent) {
 		ui_toast(m17l_msgr_resend(&a->msgr, m->local) ? TR(M17A_TOAST_RESENT, "Sending again") :
 			TR(M17A_TOAST_NO_RESEND, "Not now: it is under way or delivered"));
@@ -697,6 +747,15 @@ static void rd_select(uint16_t i, bool hold)
 		QK_FOR_MESSAGE();
 		ui_push(sent ? SCR_M17A_COMPOSE : SCR_M17A_QUICK, 0);
 	} else {
+#if CONFIG_M17LINK_MSG_UX
+		// Two Selects: one press never deletes a message
+		if (rd_delete_ok != m->local) {
+			rd_delete_ok = m->local;
+			ui_toast(TR(M17A_TOAST_DELETE_ASK, "Select Delete again to delete this message"));
+			return;
+		}
+		rd_delete_ok = 0;
+#endif
 		m17l_msgr_delete(&a->msgr, m->local);
 		ui_pop();
 		ui_toast(TR(M17A_TOAST_DELETED, "Deleted"));
@@ -724,7 +783,7 @@ static const char *rd_body(void)
 		(m->flags & M17L_MSG_F_SMS) ? TR(M17A_VIA_SMS, ", M17 SMS") : TR(M17A_VIA_PACKET, ", packet"));
 	if (sent) {
 		sb_str(&b, ", ");
-		sb_str(&b, state_word(m->state));
+		sb_str(&b, msg_status(m));
 	}
 	sb_chr(&b, '\n');
 	if (m->flags & M17L_MSG_F_STATUS) {
@@ -742,6 +801,27 @@ static const char *rd_body(void)
 		sb_chr(&b, '\n');
 		sb_str(&b, TR(M17A_READ_LONG, "Sent as M17 SMS because it is over 80 bytes, so no delivery receipt can arrive."));
 	}
+#if CONFIG_M17LINK_MSG_UX
+	// Details (Phase 11): the size, and what is known about the receipt. Only what the messenger records
+	sb_chr(&b, '\n');
+	sb_str(&b, TR(M17A_DET_SIZE, "Size: "));
+	sb_u32(&b, (uint32_t)strlen(m->text), 1);
+	sb_str(&b, TR(M17A_BODY_BYTES, " bytes"));
+	if (sent) {
+		sb_chr(&b, '\n');
+		sb_str(&b, TR(M17A_DET_RECEIPT, "Receipt: "));
+		if (m->flags & M17L_MSG_F_ACKREQ)
+			sb_str(&b, m->state == M17L_MSG_DELIVERED ? TR(M17A_DET_RCPT_GOT, "received from the station") :
+				TR(M17A_DET_RCPT_ASKED, "asked for, none yet"));
+		else
+			sb_str(&b, m->peer == BCAST ? TR(M17A_DET_RCPT_BCAST, "none for messages to everyone") :
+				TR(M17A_DET_RCPT_NONE, "not asked for"));
+		if (msg_receipt_wait(m) == 0) {
+			sb_chr(&b, '\n');
+			sb_str(&b, TR(M17A_DET_UNKNOWN, "No receipt so far. It can still arrive with the station's next transmission. The radio does not send the message again by itself."));
+		}
+	}
+#endif
 #if CONFIG_M17LINK_LINKQ
 	// The messenger keeps no reception figures per message yet (SESSION3_REQUESTS S2-11): said, not guessed
 	if (!sent) {
@@ -752,9 +832,17 @@ static const char *rd_body(void)
 	return body_text;
 }
 
+#if CONFIG_M17LINK_MSG_UX
+// Each visit asks again: a Delete selected once, then left, must not delete on the next visit's first Select
+static void rd_enter(void) { rd_delete_ok = 0; }
+#endif
+
 const ui_scr_def_t m17a_read_screen = {
 	.name = "m17a-read", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_READ, "Message"),
 	.hint = TRN(HINT_BACK, "Back"), .count = rd_count, .item = rd_item, .select = rd_select, .body = rd_body,
+#if CONFIG_M17LINK_MSG_UX
+	.enter = rd_enter,
+#endif
 };
 
 #if CONFIG_M17LINK_INBOX_ALL
@@ -903,6 +991,225 @@ const ui_scr_def_t m17a_all_screen = {
 #endif
 
 
+#if CONFIG_M17LINK_MSG_UX
+// ======================= conversations (Phase 11) =======================
+// One row per station, newest first: the newest message with it (sent or received), its unread count. A row is a
+// byte: the index of that newest message in the inbox, or in Sent with CV_SENT. Built when the list is counted; the
+// stores are short (12 + 8 messages). The M17 inbox and Sent stay as they are: this is another view of them
+#define CV_MAX		(M17L_MSGR_INBOX + M17L_MSGR_SENT)
+#define CV_SENT		0x80u
+static uint8_t cv_row[CV_MAX];
+static uint8_t cv_n;
+static uint64_t th_peer;			// the station the thread shows
+
+static const m17l_msg_t *cv_msg(uint8_t r)
+{
+	m17l_apps_t *a = apps();
+	if (a == NULL)
+		return NULL;
+	return (r & CV_SENT) ? m17l_msgr_sent_at(&a->msgr, r & 0x7Fu) : m17l_msgr_inbox_at(&a->msgr, r);
+}
+
+// m arrived or went out after n. A signed difference of the two stamps, not their ages: it holds across the
+// 32-bit wrap and when the clock is behind a stamp (the simulator restarts its clock between flows)
+static bool cv_newer(const m17l_msg_t *m, const m17l_msg_t *n)
+{
+	return (int32_t)(m->at_ms - n->at_ms) > 0;
+}
+
+static uint16_t cv_count(void)
+{
+	m17l_apps_t *a = apps();
+	cv_n = 0;
+	if (a == NULL)
+		return 0;
+	unsigned total = a->msgr.n_inbox + a->msgr.n_sent;
+	for (unsigned k = 0; k < total; k++) {
+		uint8_t r = k < a->msgr.n_inbox ? (uint8_t)k : (uint8_t)(CV_SENT | (k - a->msgr.n_inbox));
+		const m17l_msg_t *m = cv_msg(r);
+		if (m == NULL || m->peer == BCAST)
+			continue;
+		unsigned j = 0;
+		while (j < cv_n && cv_msg(cv_row[j])->peer != m->peer)
+			j++;
+		if (j == cv_n)
+			cv_row[cv_n++] = r;
+		else if (cv_newer(m, cv_msg(cv_row[j])))
+			cv_row[j] = r;
+	}
+	// Newest first (a few rows: insertion sort)
+	for (unsigned i = 1; i < cv_n; i++)
+		for (unsigned j = i; j > 0 && cv_newer(cv_msg(cv_row[j]), cv_msg(cv_row[j - 1])); j--) {
+			uint8_t t = cv_row[j];
+			cv_row[j] = cv_row[j - 1];
+			cv_row[j - 1] = t;
+		}
+	return cv_n;
+}
+
+static unsigned cv_unread(uint64_t peer)
+{
+	m17l_apps_t *a = apps();
+	unsigned n = 0;
+	for (unsigned i = 0; a != NULL && i < a->msgr.n_inbox; i++)
+		if (a->msgr.inbox[i].peer == peer && (a->msgr.inbox[i].flags & M17L_MSG_F_UNREAD))
+			n++;
+	return n;
+}
+
+static void cv_item(uint16_t i, ui_item_t *it)
+{
+	const m17l_msg_t *m = i < cv_n ? cv_msg(cv_row[i]) : NULL;
+	if (m == NULL)
+		return;
+	char call[12];
+	sbuf_t b;
+	m17l_addr_text(m->peer, call);
+	sb_init(&b, it->label, sizeof it->label);
+	sb_str(&b, call);
+	sb_str(&b, ": ");
+	if (cv_row[i] & CV_SENT)
+		sb_str(&b, TR(M17A_CV_ME, "Me: "));
+	label_preview(it, &b, (m->flags & M17L_MSG_F_STATUS) && m->text[0] == '\0' ? "(status)" : m->text);
+	sb_init(&b, it->value, sizeof it->value);
+	unsigned un = cv_unread(m->peer);
+	if (un > 0) {
+		sb_u32(&b, un, 1);
+		sb_str(&b, TR(M17A_VALUE_NEW_N, " new"));
+	} else if (cv_row[i] & CV_SENT) {
+		sb_str(&b, msg_status(m));
+		if (m->state == M17L_MSG_FAILED)
+			it->flags |= UI_ITEM_WARN;
+	} else {
+		age_text(&b, m->at_ms);
+	}
+}
+
+static void cv_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	const m17l_msg_t *m = i < cv_n ? cv_msg(cv_row[i]) : NULL;
+	if (m == NULL)
+		return;
+	th_peer = m->peer;
+	ui_push(SCR_M17A_THREAD, 0);
+}
+
+static const char *cv_body(void)
+{
+	sbuf_t b;
+	sb_init(&b, body_text, sizeof body_text);
+	if (cv_n == 0)
+		sb_str(&b, TR(M17A_CV_NONE, "No conversations yet. Messages to everyone are in the inbox and in Sent."));
+	return body_text;
+}
+
+const ui_scr_def_t m17a_conv_screen = {
+	.name = "m17a-conv", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_CONV, "Conversations"),
+	.hint = TRN(HINT_BACK, "Back"), .count = cv_count, .item = cv_item, .select = cv_select, .body = cv_body,
+};
+
+// ======================= one conversation =======================
+// Reply and Quick reply first, then every message with th_peer, oldest first (it reads like a chat). Rows after
+// the first two are bytes as in the conversation list
+#define TH_FIXED	2u
+static uint8_t th_row[CV_MAX];
+static uint8_t th_n;
+
+static uint16_t th_count(void)
+{
+	m17l_apps_t *a = apps();
+	th_n = 0;
+	if (a == NULL)
+		return TH_FIXED;
+	unsigned total = a->msgr.n_inbox + a->msgr.n_sent;
+	for (unsigned k = 0; k < total; k++) {
+		uint8_t r = k < a->msgr.n_inbox ? (uint8_t)k : (uint8_t)(CV_SENT | (k - a->msgr.n_inbox));
+		const m17l_msg_t *m = cv_msg(r);
+		if (m != NULL && m->peer == th_peer)
+			th_row[th_n++] = r;
+	}
+	// Oldest first
+	for (unsigned i = 1; i < th_n; i++)
+		for (unsigned j = i; j > 0 && cv_newer(cv_msg(th_row[j - 1]), cv_msg(th_row[j])); j--) {
+			uint8_t t = th_row[j];
+			th_row[j] = th_row[j - 1];
+			th_row[j - 1] = t;
+		}
+	return (uint16_t)(TH_FIXED + th_n);
+}
+
+static void th_item(uint16_t i, ui_item_t *it)
+{
+	if (i == 0) {
+		str_copy(it->label, sizeof it->label, TR(M17A_ROW_REPLY, "Reply"));
+		return;
+	}
+	if (i == 1) {
+		str_copy(it->label, sizeof it->label, TR(M17A_ROW_REPLY_QUICK, "Quick reply"));
+		return;
+	}
+	unsigned k = i - TH_FIXED;
+	const m17l_msg_t *m = k < th_n ? cv_msg(th_row[k]) : NULL;
+	if (m == NULL)
+		return;
+	sbuf_t b;
+	sb_init(&b, it->label, sizeof it->label);
+	if (th_row[k] & CV_SENT)
+		sb_str(&b, TR(M17A_CV_ME, "Me: "));
+	label_preview(it, &b, (m->flags & M17L_MSG_F_STATUS) && m->text[0] == '\0' ? "(status)" : m->text);
+	sb_init(&b, it->value, sizeof it->value);
+	if (th_row[k] & CV_SENT) {
+		sb_str(&b, msg_status(m));
+		if (m->state == M17L_MSG_FAILED)
+			it->flags |= UI_ITEM_WARN;
+	} else if (m->flags & M17L_MSG_F_UNREAD) {
+		sb_str(&b, TR(M17A_VALUE_NEW, "new"));
+	} else {
+		age_text(&b, m->at_ms);
+	}
+}
+
+static void th_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	m17l_apps_t *a = apps();
+	if (a == NULL)
+		return;
+	if (i == 0) {
+		compose_open(th_peer, "");
+		return;
+	}
+	if (i == 1) {
+		c_dst = th_peer;
+		c_text[0] = '\0';
+		QK_FOR_MESSAGE();
+		ui_push(SCR_M17A_QUICK, 0);
+		return;
+	}
+	unsigned k = i - TH_FIXED;
+	const m17l_msg_t *m = k < th_n ? cv_msg(th_row[k]) : NULL;
+	if (m == NULL)
+		return;
+	cur_local = m->local;
+	if (!(th_row[k] & CV_SENT))
+		m17l_msgr_mark_read(&a->msgr, m->local);
+	ui_push(SCR_M17A_READ, 0);
+}
+
+static const char *th_title(void)
+{
+	static char t[12];
+	m17l_addr_text(th_peer, t);
+	return t;
+}
+
+const ui_scr_def_t m17a_thread_screen = {
+	.name = "m17a-thread", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_CONV, "Conversations"),
+	.hint = TRN(HINT_BACK, "Back"), .count = th_count, .item = th_item, .select = th_select, .title = th_title,
+};
+#endif
+
 // ======================= sent =======================
 static uint16_t se_count(void)
 {
@@ -926,7 +1233,7 @@ static void se_item(uint16_t i, ui_item_t *it)
 	sb_init(&b, it->value, sizeof it->value);
 	if (m->flags & M17L_MSG_F_LONG)
 		sb_str(&b, TR(M17A_MARK_SMS, "SMS "));
-	sb_str(&b, state_word(m->state));
+	sb_str(&b, msg_status(m));
 	if (m->state == M17L_MSG_FAILED)
 		it->flags |= UI_ITEM_WARN;
 }

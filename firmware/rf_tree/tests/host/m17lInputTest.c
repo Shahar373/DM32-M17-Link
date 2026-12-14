@@ -166,6 +166,36 @@ static const char *const sentences[] = {
 	"סוללה 85%", "נפגש בשעה 18:30", "מלך", "שלום", "זמן", "סוף", "עץ",
 };
 
+#if CONFIG_M17LINK_MSG_UX
+// "ok 8" and the Downs to Messages > Conversations: the first row after the inbox (5 fixed rows, then the inbox as it
+// will be once `arriving` more messages are in)
+static const char *to_conv(unsigned arriving)
+{
+	static char k[200];
+	m17l_apps_t *a = m17l_rf_apps();
+	unsigned n = (a != NULL ? a->msgr.n_inbox : 0) + arriving;
+	if (n > M17L_MSGR_INBOX)
+		n = M17L_MSGR_INBOX;
+	strcpy(k, "ok 8");
+	for (unsigned i = 0; i < 5 + n; i++)
+		strcat(k, " down");
+	strcat(k, " ok expect:screen=m17a-conv");
+	return k;
+}
+
+// The simulator starts its clock again with each flow (sim_reset), but the messenger keeps its messages and their
+// stamps. A conversation flow first waits until the clock is where the last one ended, so "newest" and the
+// two-minute receipt wait read as they would on the radio, whose clock only goes forward
+static void conv_flow(const char *what, const char *script, const char *screen)
+{
+	static char t[1000];
+	m17l_apps_t *a = m17l_rf_apps();
+	uint32_t was = a != NULL ? a->ops.now_ms(a->ops.ctx) : 0;
+	snprintf(t, sizeof t, "wait:%u %s", was > 1000u ? (unsigned)(was - 1000u) : 0u, script);
+	run_flow(what, t, screen);
+}
+#endif
+
 int main(int argc, char **argv)
 {
 	for (int i = 1; i < argc; i++) {
@@ -254,6 +284,51 @@ int main(int argc, char **argv)
 		CHECK(last_sent() != NULL && strlen(last_sent()->text) == 80, "full: %zu bytes sent",
 			last_sent() != NULL ? strlen(last_sent()->text) : 0u);
 	}
+#if CONFIG_M17LINK_MSG_UX
+	// Conversations (Phase 11): Messages > Conversations lists each station once, newest first; OK opens the thread,
+	// Reply writes to that station. N0PEER (the simulator's peer) answers receipt requests, so the reply reads
+	// "delivered"; 4X1ABC does not, so its reply reads "awaiting receipt" and, two minutes later, "delivery unknown".
+	// Nothing is sent again by itself: the Sent list keeps one entry
+	{
+		static char s[900];
+		m17l_apps_t *a = m17l_rf_apps();
+		snprintf(s, sizeof s, "m17apps:msg,N0PEER,בדיקת_קשר wait:300 %s ok expect:screen=m17a-thread ok", to_conv(1));
+		keys_for("התקבל", true, s, sizeof s);
+		strcat(s, " wait:1100 ok down down down down ok wait:1500");
+		conv_flow("conversation reply", s, NULL);
+		const m17l_msg_t *m = last_sent();
+		CHECK(m != NULL && strcmp(m->text, "התקבל") == 0 && m->state == M17L_MSG_DELIVERED,
+			"reply to N0PEER: \"%s\" state %d", m != NULL ? m->text : "", m != NULL ? m->state : -1);
+		snprintf(s, sizeof s, "%s ok expect:screen=m17a-thread expect:shows=delivered", to_conv(0));
+		conv_flow("thread shows delivered", s, NULL);
+		// 4X1ABC's message is now the newest: its conversation is the first row
+		snprintf(s, sizeof s, "m17apps:msg,4X1ABC,אני_בדרך wait:300 %s ok expect:screen=m17a-thread ok", to_conv(1));
+		keys_for("סוללה 85%", true, s, sizeof s);
+		strcat(s, " wait:1100 ok down down down down ok wait:1500");
+		conv_flow("reply without receipt", s, NULL);
+		m = last_sent();
+		uint32_t mine = m != NULL ? m->local : 0;
+		CHECK(m != NULL && m->state == M17L_MSG_SENT && (m->flags & M17L_MSG_F_ACKREQ), "no receipt yet: state %d",
+			m != NULL ? m->state : -1);
+		snprintf(s, sizeof s, "%s ok expect:screen=m17a-thread expect:shows=awaiting", to_conv(0));
+		conv_flow("awaiting receipt", s, NULL);
+		snprintf(s, sizeof s, "wait:121000 %s ok expect:screen=m17a-thread expect:shows=unknown",
+			to_conv(0));
+		conv_flow("delivery unknown", s, NULL);
+		unsigned same = 0;
+		for (unsigned i = 0; a != NULL && i < a->msgr.n_sent; i++)
+			same += strcmp(a->msgr.sent[i].text, "סוללה 85%") == 0;
+		CHECK(same == 1, "delivery unknown resent by itself: %u copies", same);
+		// The read screen explains it; Delete asks first: one Select keeps the message, the second deletes it.
+		// The thread: Reply, Quick reply, 4X1ABC's message, then mine (oldest first)
+		snprintf(s, sizeof s, "%s ok down down down ok expect:screen=m17a-read expect:shows=next down down ok", to_conv(0));
+		conv_flow("delete once", s, "m17a-read");
+		CHECK(a != NULL && m17l_msgr_find(&a->msgr, mine) != NULL && a->msgr.sent[0].local == mine, "kept after one Delete");
+		strcat(s, " ok");
+		conv_flow("delete twice", s, "m17a-thread");
+		CHECK(a != NULL && a->msgr.sent[0].local != mine, "deleted after two");
+	}
+#endif
 #if CONFIG_M17LINK_QUICK_EDIT
 	// Quick replies (overlay 0205): # on one of the radio's own replies (rows after the ten built-in ones) opens its
 	// actions; Edit uses the same editor with the reply's own limit (M17L_MSGR_QUICK_LEN). The messenger's list is the
