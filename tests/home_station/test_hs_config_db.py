@@ -56,7 +56,8 @@ def test_wildcard_hosts_refused(tmp_path):
 @pytest.mark.parametrize("section,over,msg", [
     ("station", {"profile": "transmitter"}, "profile"),
     ("receiver", {"adapter": "rtl"}, "adapter"),
-    ("integrations", {"station_map": True}, "station_map"),
+    ("integrations", {"station_map_url": "http://user:pw@host/"}, "station_map_url"),
+    ("integrations", {"location_fresh_s": 5}, "location_fresh_s"),
     ("disk", {"warn_pct": 99, "critical_pct": 90}, "warn_pct"),
     ("retention", {"health_interval_s": 1}, "health_interval_s"),
     ("services", {"watch": ["evil; rm -rf /"]}, "unit name"),

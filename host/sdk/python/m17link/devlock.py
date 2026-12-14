@@ -1,0 +1,157 @@
+# SPDX-License-Identifier: MIT
+"""Device ownership, shared by every M17Link process (Phase 16 IR-9): one process per receiver or serial port.
+
+A lock is an flock() on <run_dir>/m17link-<key>.lock holding "<pid> <owner>". The kernel releases it when the owner
+dies (even on SIGKILL or a power cut), so a stale file never blocks a restart. The same directory, key and owner
+record are used by the Home Station worker, `m17link_sdr run --lock-dir` and the gateway's serial transport, so any
+of them refuses a busy device with the same message, and the Home Station's discovery can name the owner.
+
+Keys: key_for() — sdrconnect-<host>-<port>[-<serial|name>], soapy-<args>, the basename of a /dev path (the gateway's
+serial port, e.g. ttyACM0), or the source name.
+
+Default directory: $M17LINK_RUN_DIR, else /run/m17link when writable, else <tempdir>/m17link.
+On Windows (no flock) the lock is a msvcrt byte lock on the same file: the same exclusion, the same message.
+"""
+from __future__ import annotations
+
+import os
+import re
+import tempfile
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows
+    fcntl = None
+    import msvcrt
+
+
+def default_run_dir() -> str:
+    env = os.environ.get("M17LINK_RUN_DIR")
+    if env:
+        return env
+    if os.name == "posix" and os.access("/run", os.W_OK):
+        return "/run/m17link"
+    return os.path.join(tempfile.gettempdir(), "m17link")
+
+
+def _lock(fd: int, shared: bool = False) -> None:
+    if fcntl is not None:
+        fcntl.flock(fd, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | fcntl.LOCK_NB)
+    else:  # pragma: no cover - Windows: lock one byte past the owner record (msvcrt has no shared lock)
+        os.lseek(fd, 4096, 0)
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+
+
+def _unlock(fd: int) -> None:
+    if fcntl is not None:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+    else:  # pragma: no cover
+        os.lseek(fd, 4096, 0)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+
+
+def _read(fd: int) -> str:
+    os.lseek(fd, 0, 0)
+    return os.read(fd, 200).decode(errors="replace").strip()
+
+
+def _write(fd: int, text: str) -> None:
+    os.ftruncate(fd, 0)
+    os.lseek(fd, 0, 0)
+    os.write(fd, text.encode())
+
+
+class DeviceBusy(RuntimeError):
+    pass
+
+
+def key_for(source: str, *, host: str = "", port: int = 0, args: str = "", serial: str = "", name: str = "") -> str:
+    """A stable key for the physical receiver a configuration would open."""
+    if source == "sdrconnect":
+        k = f"sdrconnect-{host or '127.0.0.1'}-{port or 5454}"
+        if serial or name:
+            k += f"-{serial or name}"
+    elif source in ("soapy", "pluto"):
+        k = f"soapy-{args or source}"
+    elif source.startswith("/dev/"):
+        k = os.path.basename(os.path.realpath(source))
+    else:
+        k = source
+    return re.sub(r"[^A-Za-z0-9_.-]+", "_", k)[:80]
+
+
+def lock_path(run_dir: str, key: str) -> str:
+    return os.path.join(run_dir, f"m17link-{key}.lock")
+
+
+class DeviceLock:
+    def __init__(self, run_dir: str, key: str, owner: str):
+        self.path = lock_path(run_dir, key)
+        self.key, self.owner = key, owner
+        self.fd: int | None = None
+
+    def acquire(self) -> "DeviceLock":
+        os.makedirs(os.path.dirname(self.path), mode=0o750, exist_ok=True)
+        fd = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o640)
+        try:
+            _lock(fd)
+        except OSError:
+            holder = ""
+            try:
+                holder = _read(fd)
+            except OSError:
+                pass
+            os.close(fd)
+            raise DeviceBusy(f"{self.key} is already in use by {holder or 'another process'} ({self.path})") from None
+        _write(fd, f"{os.getpid()} {self.owner}\n")
+        self.fd = fd
+        return self
+
+    def release(self) -> None:
+        if self.fd is not None:
+            try:
+                _unlock(self.fd)
+            finally:
+                os.close(self.fd)
+                self.fd = None
+
+    def __enter__(self):
+        return self.acquire()
+
+    def __exit__(self, *exc):
+        self.release()
+
+
+def holder(path: str) -> dict | None:
+    """Who holds a lock file, read only: None when nobody does (the file may still exist)."""
+    try:
+        fd = os.open(path, os.O_RDONLY)
+    except OSError:
+        return None
+    try:
+        try:
+            _lock(fd, shared=True)
+        except OSError:
+            txt = _read(fd)
+            pid, _, owner = txt.partition(" ")
+            return {"pid": int(pid) if pid.isdigit() else None, "owner": owner, "path": path}
+        _unlock(fd)
+        return None
+    finally:
+        os.close(fd)
+
+
+def held_locks(run_dirs: list[str]) -> list[dict]:
+    out = []
+    for d in run_dirs:
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            continue
+        for n in names:
+            if n.startswith("m17link-") and n.endswith(".lock"):
+                h = holder(os.path.join(d, n))
+                if h:
+                    h["key"] = n[len("m17link-"):-len(".lock")]
+                    out.append(h)
+    return out

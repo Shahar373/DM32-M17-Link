@@ -7,7 +7,7 @@
   check-config  validate a configuration file
   example-config  print a commented configuration
   init-db       create or migrate the database
-  token create NAME ROLE | token list | token revoke PREFIX
+  token create NAME ROLE [--ttl-days N] | token list | token revoke PREFIX
   backup DEST | restore SRC (the gateway must be stopped)
 """
 from __future__ import annotations
@@ -153,12 +153,20 @@ def cmd_token(a) -> int:
             if not a.name or a.role not in A.ROLES:
                 print("token create NAME admin|operator|viewer", file=sys.stderr)
                 return 2
-            print(A.create_token(db, a.name, a.role))
+            cfg = _cfg(a.config)
+            ttl = cfg.api.token_ttl_days if a.ttl_days is None else a.ttl_days
+            try:
+                print(A.create_token(db, a.name, a.role, ttl_days=ttl or None,
+                                     max_ttl_days=cfg.api.token_max_ttl_days if ttl else None))
+            except A.AuthError as e:
+                print(f"token create: {e}", file=sys.stderr)
+                return 2
             print("Shown once: keep it somewhere safe.", file=sys.stderr)
         elif a.action == "list":
             for t in A.list_tokens(db):
+                state = ("  REVOKED" if t["revoked"] else "  EXPIRED" if A.expired(t["expires_at"]) else "")
                 print(f"{t['prefix']}  {t['name']:<16} {t['role']:<9} created {t['created_at']} last used "
-                      f"{t['last_used'] or '-'}{'  REVOKED' if t['revoked'] else ''}")
+                      f"{t['last_used'] or '-'} expires {t['expires_at'] or 'no expiry'}{state}")
         elif a.action == "revoke":
             print(f"revoked {A.revoke(db, a.name)} token(s)")
     finally:
@@ -205,6 +213,8 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("action", choices=["create", "list", "revoke"])
     t.add_argument("name", nargs="?")
     t.add_argument("role", nargs="?")
+    t.add_argument("--ttl-days", type=float, default=None,
+                   help="lifetime of a new token in days (default [api] token_ttl_days; 0 = no expiry)")
     t.set_defaults(fn=cmd_token)
     b = sub.add_parser("backup")
     b.add_argument("dest")

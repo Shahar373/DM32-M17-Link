@@ -22,7 +22,7 @@ from m17link_gateway.db import new_id, utc_after, utc_before, utcnow  # reused h
 
 __all__ = ["Database", "utcnow", "utc_after", "utc_before", "new_id", "SCHEMA_VERSION", "open_readonly"]
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 MIGRATIONS: list[tuple[int, str]] = [
     (1, """
@@ -83,6 +83,29 @@ CREATE TABLE audit (
     id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL,
     target TEXT NOT NULL DEFAULT '', data TEXT NOT NULL DEFAULT '{}');
 CREATE INDEX audit_at ON audit(at);
+"""),
+    # Phase 16 IR-8: m17link.location.v1 reports from the SDR receiver (receive only; nothing is sent anywhere)
+    (2, """
+CREATE TABLE locations (
+    id TEXT PRIMARY KEY,
+    source TEXT NOT NULL, ext_id TEXT NOT NULL, session TEXT NOT NULL DEFAULT '',
+    callsign TEXT NOT NULL,
+    latitude REAL, longitude REAL,
+    fix_valid INTEGER NOT NULL DEFAULT 0,  -- 0: no fix, or a typed-in position (never shown as GPS)
+    position_source TEXT,                  -- gps | host | fixed | dmr | other | NULL (format v1 does not say)
+    fix_time TEXT,                         -- only when the radio sent one (format B), never invented
+    received_at TEXT NOT NULL,
+    protocol TEXT NOT NULL DEFAULT '', label TEXT NOT NULL DEFAULT 'LIVE',
+    event TEXT NOT NULL DEFAULT '{}',      -- the m17link.location.v1 event as received
+    UNIQUE (source, ext_id));
+CREATE INDEX locations_callsign ON locations(callsign, received_at);
+CREATE INDEX locations_received ON locations(received_at);
+ALTER TABLE stations ADD COLUMN loc_lat REAL;
+ALTER TABLE stations ADD COLUMN loc_lon REAL;
+ALTER TABLE stations ADD COLUMN loc_fix_valid INTEGER;
+ALTER TABLE stations ADD COLUMN loc_source TEXT;
+ALTER TABLE stations ADD COLUMN loc_fix_time TEXT;
+ALTER TABLE stations ADD COLUMN loc_at TEXT;
 """),
 ]
 
@@ -213,6 +236,13 @@ class Database:
                 out["messages"] += c.execute("DELETE FROM messages WHERE id IN (SELECT id FROM messages ORDER BY "
                                              "received_at LIMIT ?)", (n - max_messages,)).rowcount
             out["events"] = c.execute("DELETE FROM events WHERE at < ?", (utc_before(events_days * 86400),)).rowcount
+            # location history follows the message retention (the last position stays on the station row)
+            out["locations"] = c.execute("DELETE FROM locations WHERE received_at < ?",
+                                         (utc_before(messages_days * 86400),)).rowcount
+            n = c.execute("SELECT COUNT(*) FROM locations").fetchone()[0]
+            if n > max_messages:
+                out["locations"] += c.execute("DELETE FROM locations WHERE id IN (SELECT id FROM locations ORDER BY "
+                                              "received_at LIMIT ?)", (n - max_messages,)).rowcount
             out["audit"] = c.execute("DELETE FROM audit WHERE at < ?", (utc_before(max(events_days, 90) * 86400),)
                                      ).rowcount
             out["health_samples"] = c.execute("DELETE FROM health_samples WHERE at < ?",

@@ -436,6 +436,27 @@ def cmd_run(a) -> int:
             cfg.telegram.enabled = False
     elif a.no_telegram:
         cfg.telegram.enabled = False
+    lock = None
+    if cfg.receiver.source in ("sdrconnect", "soapy", "pluto") and not a.no_lock:
+        # Phase 16 IR-9: the shared device lock (m17link/devlock.py), as the Home Station worker and the gateway
+        from m17link.devlock import DeviceBusy, DeviceLock, default_run_dir, key_for
+        r = cfg.receiver
+        key = key_for(r.source, host=r.host, port=r.port, args=r.soapy_args, serial=r.device_serial,
+                      name=r.device_name)
+        try:
+            lock = DeviceLock(a.lock_dir or default_run_dir(), key, "m17link_sdr run").acquire()
+        except (DeviceBusy, OSError) as e:
+            print(f"DEVICE_BUSY: {e}")
+            return 3
+    try:
+        return _run_locked(a, cfg, api)
+    finally:
+        if lock is not None:
+            lock.release()
+
+
+def _run_locked(a, cfg, api) -> int:
+    from .runner import ReceiverRun, make_source
     src = make_source(cfg)
     rec = {}
 
@@ -598,6 +619,9 @@ def main(argv=None) -> int:
     p.set_defaults(f=cmd_offline_test)
     p = sub.add_parser("run")
     p.add_argument("--status-file", help="write a JSON status snapshot here every second (IR-5; atomic replace)")
+    p.add_argument("--lock-dir", help="device lock directory (IR-9; default $M17LINK_RUN_DIR, /run/m17link or the "
+                                      "temp directory)")
+    p.add_argument("--no-lock", action="store_true", help="do not take the device lock (the caller holds it)")
     p.add_argument("--source", choices=["sdrconnect", "soapy", "pluto", "file", "synthetic"])
     p.add_argument("--seconds", type=float, default=0)
     p.add_argument("--no-telegram", action="store_true")

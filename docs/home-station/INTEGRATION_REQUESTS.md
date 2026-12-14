@@ -1,8 +1,23 @@
 # Integration requests
 
-Changes in other components that would help the home station. **None of them was made in this phase:** `gateway/`,
-`sdr/`, `firmware/`, `station_map/` and the Studio sources are unchanged. Each request says what the home station
-does meanwhile.
+Changes in other components that would help the home station. They were written in Phase 15 (Session 3), when the
+other components could not be changed; **Phase 16 implemented all nine** (status column, and
+[docs/phase16/HOME_STATION_INTEGRATION.md](../phase16/HOME_STATION_INTEGRATION.md) for the evidence). The "Meanwhile"
+paragraphs below describe the Phase 15 behaviour and are kept for history.
+
+| ID | Phase 16 status | Where | Test |
+|---|---|---|---|
+| IR-1 | DONE: explicit `UNCERTAIN` state; never re-sent automatically; operator re-sends, confirms (`POST .../confirm-sent`) or dismisses. No exactly-once claim | `gateway/m17link_gateway/core.py`, `telegram.py` | `tests/gateway/test_phase16_ir.py` |
+| IR-2 | DONE: `expires_at` (schema v3), `[api] token_ttl_days` / `token_max_ttl_days`, `token create --ttl-days`; revocation and expiry checked on every request and every WebSocket ping. Tokens made before v3 have no expiry until replaced (`token list` says "no expiry") | `gateway/m17link_gateway/auth.py` | same |
+| IR-3 | DONE: `[api] allowed_hosts` (421 `bad_host`, 403 `bad_origin`, WebSocket 4403) | `gateway/m17link_gateway/web/server.py` | same |
+| IR-4 | DONE: `next_cursor` / `?cursor=` over `(created_at, id)`; `before` kept for older clients. The Home Station uses the cursor when the gateway offers it | `core.list_messages`, `gateway_api.py` | same |
+| IR-5 | DONE: `m17link_sdr run --status-file` | `sdr/m17link_sdr/runner.py` | `tests/sdr/test_location.py` |
+| IR-6 | DONE: `SessionLog.abandon()` | `sdr/m17link_sdr/session.py` | `tests/sdr/test_location.py` |
+| IR-7 | DONE: `make_source(..., repeat=)` | `sdr/m17link_sdr/runner.py` | `tests/sdr/test_location.py` |
+| IR-8 | DONE: `LOCATION` session events carry the `m17link.location.v1` event; the Home Station stores positions (`locations`, schema v2), shows them in the Station Directory with freshness rules, links to the Station Map, exports them only on explicit request. Off by default (`[integrations] station_map`) | `home_station/m17link_home/store.py`, `station.py` | `tests/home_station/test_hs_locations.py` |
+| IR-9 | DONE: one module, `m17link/devlock.py` (SDK), used by the Home Station worker, `m17link_sdr run` (live sources) and the gateway's serial transport | `host/sdk/python/m17link/devlock.py` | `tests/sdk/test_devlock.py` |
+
+Original Phase 15 list:
 
 | ID | Component | Priority | Summary |
 |---|---|---|---|

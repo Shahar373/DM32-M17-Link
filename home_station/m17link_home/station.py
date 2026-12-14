@@ -161,6 +161,9 @@ class HomeStation:
             self.bus.publish("event.logged", {k: ev[k] for k in ("at", "level", "component", "text")})
         if changed["stations"]:
             self.bus.publish("stations.updated", {"callsigns": sorted(changed["stations"])[:50]})
+        if changed.get("locations"):
+            self.bus.publish("location.received", {"count": len(changed["locations"]),
+                                                   "callsigns": sorted({x["callsign"] for x in changed["locations"]})[:50]})
         self.ingest_ms_max = max(self.ingest_ms_max, (time.monotonic() - t0) * 1000)
         return len(changed["messages"])
 
@@ -412,7 +415,8 @@ class HomeStation:
                                     "DESC LIMIT 1", (r["callsign"],))
         return rows
 
-    def stations(self, *, q: str = "", favorites: bool = False, label: str = "") -> list[dict]:
+    def stations(self, *, q: str = "", favorites: bool = False, label: str = "",
+                 include_location: bool = True) -> list[dict]:
         sql, args = ["SELECT * FROM stations WHERE 1=1"], []
         if q:
             sql.append("AND (callsign LIKE ? OR alias LIKE ? OR notes LIKE ?)")
@@ -424,9 +428,43 @@ class HomeStation:
             args.append(f"%{label.upper()}%")
         sql.append("ORDER BY favorite DESC, last_seen DESC NULLS LAST, callsign LIMIT 1000")
         rows = self.db.query(" ".join(sql), args)
+        now = time.time()
         for r in rows:
             r["favorite"] = bool(r["favorite"])
             r["simulated"] = bool(r["labels"]) and "LIVE" not in r["labels"].split(",")
+            loc = self._location_of(r, now)
+            for k in ("loc_lat", "loc_lon", "loc_fix_valid", "loc_source", "loc_fix_time", "loc_at"):
+                r.pop(k, None)
+            if include_location:
+                r["location"] = loc
+        return rows
+
+    def _location_of(self, r: dict, now: float) -> dict | None:
+        """The station's last received position (Phase 16 IR-8). Freshness never comes from a missing fix or a typed-in
+        position, and is measured from the fix time when the radio sent one, else from the reception time (said so)."""
+        if not r.get("loc_at") or r.get("loc_lat") is None:
+            return None
+        basis = "fix_time" if r.get("loc_fix_time") else "received_at"
+        ref = r.get("loc_fix_time") or r["loc_at"]
+        try:
+            age = max(0.0, now - dt.datetime.fromisoformat(ref.replace("Z", "+00:00")).timestamp())
+        except ValueError:
+            age = None
+        valid = bool(r.get("loc_fix_valid"))
+        src = r.get("loc_source")
+        return {"latitude": r["loc_lat"], "longitude": r["loc_lon"], "fix_valid": valid,
+                "position_source": src or "unknown", "fix_time": r.get("loc_fix_time"), "received_at": r["loc_at"],
+                "age_s": round(age) if age is not None else None, "age_basis": basis,
+                "fresh": bool(valid and src != "fixed" and age is not None
+                              and age <= self.cfg.integrations.location_fresh_s)}
+
+    def location_history(self, callsign: str, limit: int = 100) -> list[dict]:
+        rows = self.db.query("SELECT callsign, latitude, longitude, fix_valid, position_source, fix_time, received_at, "
+                             "protocol, label FROM locations WHERE callsign = ? ORDER BY received_at DESC, id DESC "
+                             "LIMIT ?", (callsign.strip().upper(), max(1, min(1000, int(limit)))))
+        for r in rows:
+            r["fix_valid"] = bool(r["fix_valid"])
+            r["simulated"] = r["label"] != "LIVE"
         return rows
 
     def update_station(self, callsign: str, body: dict, actor: str) -> dict:

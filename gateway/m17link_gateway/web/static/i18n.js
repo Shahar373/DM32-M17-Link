@@ -101,6 +101,8 @@ window.I18N = { he: {
   "CREATED": "נוצרה", "QUEUED": "בתור", "WAITING_FOR_RADIO": "ממתינה למכשיר", "WAITING_FOR_AUTHORIZATION": "ממתינה לאישור",
   "SUBMITTED": "נמסרה ל-SDK", "TRANSMITTING": "בשידור", "SENT": "שודרה", "AWAITING_ACK": "ממתינה לאישור קבלה",
   "DELIVERED": "נמסרה", "FAILED": "נכשלה", "EXPIRED": "פגה", "CANCELLED": "בוטלה", "RECEIVED": "התקבלה",
+  "UNCERTAIN": "לא ודאית", "Failed, expired and uncertain": "נכשלו, פגו ולא ודאיות", "It arrived": "היא הגיעה",
+  "Dismiss": "בטל", "Marked as sent": "סומנה כנשלחה",
   "Quick reply profiles": "פרופילי תשובות מהירות", "Radio's quick replies": "התשובות המהירות במכשיר", "Read from the radio": "קרא מהמכשיר",
   "Save as profile": "שמור כפרופיל", "Compare": "השווה", "Restore to the radio": "שחזר למכשיר", "Export": "ייצוא", "Import": "ייבוא",
   "Delete": "מחק", "Profiles": "פרופילים", "Restore written and read back: identical": "השחזור נכתב ונקרא בחזרה: זהה",

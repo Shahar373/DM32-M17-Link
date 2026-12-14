@@ -185,6 +185,16 @@ class SdrSessionAdapter(Adapter):
                      "received_at": iso(t), "level_dbfs": ev.get("level_dbfs"),
                      "above_floor_db": ev.get("above_floor_db"), "frequency_hz": ev.get("frequency_hz"),
                      "fwd_state": FWD_NOT_CONFIGURED}]
+        if name == "LOCATION" and ev.get("loc_id"):
+            # Phase 16 IR-8: the receiver's m17link.location.v1 event; never forwarded anywhere from here
+            v1 = ev.get("location_v1") if isinstance(ev.get("location_v1"), dict) else {}
+            return [{"type": "location", "source": self.source, "ext_id": str(ev["loc_id"]), "session": session,
+                     "callsign": str(ev.get("src", "")), "latitude": v1.get("latitude", ev.get("latitude")),
+                     "longitude": v1.get("longitude", ev.get("longitude")),
+                     "fix_valid": bool(v1.get("fix_valid")) if v1 else False,
+                     "position_source": ev.get("position_source"), "fix_time": v1.get("fix_time_utc"),
+                     "received_at": iso(t), "protocol": str(ev.get("protocol", "")),
+                     "label": str(ev.get("label") or "LIVE").upper(), "event": v1}]
         if name == "MESSAGE_FILTERED" and mid:
             reason = str(ev.get("reason", ""))
             st = FWD_NOT_CONFIGURED if reason == "forwarding is disabled" else FWD_FILTERED

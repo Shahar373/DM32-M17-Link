@@ -146,11 +146,15 @@ class ReceiverRun:
         self.locations.append(r)
         del self.locations[:-200]
         loc = r.location
+        lc = getattr(self.cfg, "location", None)
+        ev = r.to_event(lc.station_id if lc is not None else "sdr", receiver_id=self.src.device or self.src.kind)
+        # the session log carries the m17link.location.v1 event itself: the Home Station reads it (IR-8)
         self.log.event("LOCATION", loc_id=r.id, kind=r.kind, src=r.src, protocol=r.protocol, vd_id=r.vd_id,
-                       frequency_hz=r.frequency_hz, level_dbfs=r.level_dbfs,
-                       latitude=loc.get("latitude", loc.get("lat_deg")), longitude=loc.get("longitude", loc.get("lon_deg")),
+                       label=r.label, frequency_hz=r.frequency_hz, level_dbfs=r.level_dbfs,
+                       latitude=loc.get("latitude", loc.get("lat_deg")),
+                       longitude=loc.get("longitude", loc.get("lon_deg")),
                        fix_time=loc.get("fix_time"), position_source=loc.get("position_source"),
-                       validity=loc.get("validity"))
+                       validity=loc.get("validity"), location_v1=ev)
         if self.loc_jsonl is not None:
             self.loc_jsonl.write(r.to_event(self.loc_jsonl.source, receiver_id=self.src.device or self.src.kind))
         if self.on_location:

@@ -4,9 +4,15 @@
 A token is shown once, when it is made: m17gw_<prefix>_<secret>. The database keeps the prefix (to find the row) and
 a salted PBKDF2-SHA256 hash of the whole token, never the token. Roles: admin (everything, including authorizing
 transmissions and restore), operator (send, cancel, retry, authorize), viewer (read only).
+
+Phase 16 IR-2: a token may carry expires_at (UTC ISO-8601). An expired token is refused like a revoked one. Tokens made
+before schema v3 have no expiry (NULL) and keep working until revoked: `token list` marks them "no expiry" so an
+operator can replace them. Revocation and expiry are checked on every request, also when the PBKDF2 result is cached:
+the cache saves the hash, never the decision.
 """
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import hmac
 import os
@@ -41,15 +47,33 @@ def create_user(db: D.Database, name: str, role: str) -> str:
     return uid
 
 
-def create_token(db: D.Database, name: str, role: str) -> str:
+def _iso(t: dt.datetime) -> str:
+    return t.astimezone(dt.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def create_token(db: D.Database, name: str, role: str, ttl_days: float | None = None,
+                 max_ttl_days: float | None = None) -> str:
+    """ttl_days None or 0: no expiry. max_ttl_days caps ttl_days (and then forbids "no expiry")."""
+    if ttl_days is not None and ttl_days < 0:
+        raise AuthError("ttl must not be negative")
+    if max_ttl_days is not None and (not ttl_days or ttl_days > max_ttl_days):
+        raise AuthError(f"ttl must be between 1 and {max_ttl_days:g} days")
     uid = create_user(db, name, role)
     prefix = secrets.token_hex(4)
     token = f"m17gw_{prefix}_{secrets.token_urlsafe(24)}"
     salt = os.urandom(16)
+    expires = _iso(dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=ttl_days)) if ttl_days else None
     db.insert("api_tokens", {"id": D.new_id(), "user_id": uid, "salt": salt, "hash": _hash(token, salt),
-                             "prefix": prefix, "created_at": D.utcnow()})
-    db.audit("cli", "token.create", name, {"prefix": prefix, "role": role})
+                             "prefix": prefix, "created_at": D.utcnow(), "expires_at": expires})
+    db.audit("cli", "token.create", name, {"prefix": prefix, "role": role, "expires_at": expires})
     return token
+
+
+def expired(expires_at: str | None, now: dt.datetime | None = None) -> bool:
+    if not expires_at:
+        return False
+    now = now or dt.datetime.now(dt.timezone.utc)
+    return dt.datetime.fromisoformat(expires_at.replace("Z", "+00:00")) <= now
 
 
 def revoke(db: D.Database, prefix: str) -> int:
@@ -59,16 +83,28 @@ def revoke(db: D.Database, prefix: str) -> int:
 
 
 def list_tokens(db: D.Database) -> list[dict]:
-    return db.query("SELECT t.prefix, u.name, u.role, t.created_at, t.last_used, t.revoked FROM api_tokens t JOIN "
-                    "users u ON u.id = t.user_id ORDER BY t.created_at")
+    return db.query("SELECT t.prefix, u.name, u.role, t.created_at, t.last_used, t.revoked, t.expires_at FROM "
+                    "api_tokens t JOIN users u ON u.id = t.user_id ORDER BY t.created_at")
 
 
 class TokenCache:
-    """PBKDF2 is slow on purpose: a verified token is remembered (by its SHA-256) for a minute."""
+    """PBKDF2 is slow on purpose: a verified hash match is remembered (by the token's SHA-256) for a minute. The
+    revocation, user and expiry state is read again on every check (one indexed row), so `token revoke` from another
+    process, or an expiry, takes effect on the next request."""
 
     def __init__(self, db: D.Database):
         self.db = db
-        self._ok: dict[bytes, tuple[float, dict]] = {}
+        self._ok: dict[bytes, tuple[float, str]] = {}
+
+    _STATE = ("SELECT t.id, t.revoked, t.expires_at, u.name, u.role, u.disabled FROM api_tokens t "
+              "JOIN users u ON u.id = t.user_id WHERE t.id = ?")
+
+    def _decide(self, r) -> dict:
+        if r["revoked"] or r["disabled"]:
+            raise AuthError("token revoked")
+        if expired(r["expires_at"]):
+            raise AuthError("token expired")
+        return {"name": r["name"], "role": r["role"]}
 
     def check(self, token: str | None, now: float) -> dict:
         if not token or not token.startswith("m17gw_") or token.count("_") < 2:
@@ -76,18 +112,19 @@ class TokenCache:
         k = hashlib.sha256(token.encode()).digest()
         hit = self._ok.get(k)
         if hit and now - hit[0] < 60:
-            return hit[1]
+            r = self.db.one(self._STATE, (hit[1],))
+            if r is None:
+                self._ok.pop(k, None)
+                raise AuthError("unknown token")
+            return self._decide(r)
         prefix = token.split("_")[1]
-        for r in self.db.query("SELECT t.id, t.salt, t.hash, t.revoked, u.name, u.role, u.disabled FROM api_tokens t "
-                               "JOIN users u ON u.id = t.user_id WHERE t.prefix = ?", (prefix,)):
+        for r in self.db.query("SELECT t.id, t.salt, t.hash FROM api_tokens t WHERE t.prefix = ?", (prefix,)):
             if hmac.compare_digest(_hash(token, r["salt"]), r["hash"]):
-                if r["revoked"] or r["disabled"]:
-                    raise AuthError("token revoked")
-                user = {"name": r["name"], "role": r["role"]}
+                user = self._decide(self.db.one(self._STATE, (r["id"],)))
                 self.db.execute("UPDATE api_tokens SET last_used = ? WHERE id = ?", (D.utcnow(), r["id"]))
                 if len(self._ok) > 256:
                     self._ok.clear()
-                self._ok[k] = (now, user)
+                self._ok[k] = (now, r["id"])
                 return user
         raise AuthError("unknown token")
 

@@ -96,7 +96,11 @@ class ServicesCfg:
 
 @dataclass
 class IntegrationsCfg:
-    station_map: bool = False             # m17link.location.v1 (Session 2): disabled placeholder in this phase
+    # Phase 16 IR-8: show received m17link.location.v1 positions in the Station Directory and link to the Station Map.
+    # Off by default. Nothing is sent to the map from here: the map reads the receiver's JSONL or its own ingest.
+    station_map: bool = False
+    station_map_url: str = "http://127.0.0.1:8417/"
+    location_fresh_s: int = 900           # a valid fix younger than this is "fresh"; never a missing or typed-in one
 
 
 @dataclass
@@ -272,9 +276,12 @@ def validate(c: Config) -> None:
     for u in c.services.watch:
         if not u.replace("-", "").replace("_", "").replace(".", "").replace("@", "").isalnum():
             raise ConfigError(f"[services] watch: {u!r} is not a systemd unit name")
-    if c.integrations.station_map:
-        raise ConfigError("[integrations] station_map: not available in this phase (Station Map is developed "
-                          "separately; see docs/home-station/INTEGRATION_REQUESTS.md)")
+    ig = c.integrations
+    u = ig.station_map_url
+    if not (u.startswith("http://") or u.startswith("https://")) or "@" in u.split("/", 3)[2] or " " in u:
+        raise ConfigError("[integrations] station_map_url: an http(s) URL without credentials")
+    if not 60 <= ig.location_fresh_s <= 86400:
+        raise ConfigError("[integrations] location_fresh_s: 60..86400")
 
 
 def read_secret_file(path: str) -> str:
@@ -336,4 +343,9 @@ interval_hours = 0                # the systemd timer m17link-home-backup.timer 
 
 [services]
 watch = ["m17link-home.service", "m17link-home-receiver.service"]
+
+[integrations]
+station_map = false               # show received positions (m17link.location.v1) and link to the Station Map
+station_map_url = "http://127.0.0.1:8417/"
+location_fresh_s = 900            # a valid fix younger than this is shown as fresh
 """

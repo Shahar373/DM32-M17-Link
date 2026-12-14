@@ -23,7 +23,8 @@ from .base import (FWD_FAILED, FWD_FORWARDED, FWD_NOT_CONFIGURED, FWD_PENDING, F
 
 # the gateway's Telegram copy of a radio message -> forwarding state
 TG_STATE = {"CREATED": FWD_PENDING, "QUEUED": FWD_PENDING, "SUBMITTED": FWD_PENDING, "TRANSMITTING": FWD_PENDING,
-            "SENT": FWD_FORWARDED, "FAILED": FWD_FAILED, "EXPIRED": FWD_FAILED, "CANCELLED": FWD_FAILED}
+            "SENT": FWD_FORWARDED, "FAILED": FWD_FAILED, "EXPIRED": FWD_FAILED, "CANCELLED": FWD_FAILED,
+            "UNCERTAIN": FWD_UNCERTAIN}     # Phase 16 IR-1: the gateway's own explicit state
 
 
 PAGE = 500
@@ -145,16 +146,20 @@ class GatewayApiAdapter(Adapter):
         the very first connection (no cursor) only the newest page is imported."""
         out: dict[str, dict] = {}
         seen: set[str] = set()
-        before = None
+        before = cursor = None
         for _ in range(MAX_PAGES):
-            page = self._get("/api/v1/messages", direction="in", limit=PAGE, before=before)
+            page = (self._get("/api/v1/messages", direction="in", limit=PAGE, cursor=cursor) if cursor else
+                    self._get("/api/v1/messages", direction="in", limit=PAGE, before=before))
             items = page.get("items", [])
             fresh = [m for m in items if m["id"] not in seen]
             seen.update(m["id"] for m in items)
             out.update((m["id"], m) for m in items if m.get("kind") in ("text", "status", "sms"))
             if not self.cursor or not page.get("next") or not items or items[-1]["created_at"] < self.cursor:
                 return list(out.values())
-            # the gateway pages with created_at < before: messages sharing the boundary millisecond would be skipped,
+            if page.get("next_cursor"):  # Phase 16 IR-4: (created_at, id) cursor, nothing skipped or repeated
+                cursor = page["next_cursor"]
+                continue
+            # an older gateway pages with created_at < before: messages sharing the boundary millisecond would be skipped,
             # so ask from 1 ms later and drop what was already seen (INTEGRATION_REQUESTS.md IR-5); if that page
             # brought nothing new (more than a page within one millisecond), step past the boundary
             nxt = page["next"]

@@ -238,9 +238,17 @@ def create_app(hs) -> FastAPI:
     @app.get("/api/v1/stations")
     def stations(q: str = Query("", max_length=64), favorites: bool = False, label: str = Query("", max_length=12),
                  u: dict = Depends(viewer)):
-        return {"items": hs.stations(q=q, favorites=favorites, label=label),
-                "location": {"enabled": False, "contract": "m17link.location.v1",
-                             "note": "Station Map integration is prepared but disabled in this phase"}}
+        ig = hs.cfg.integrations
+        return {"items": hs.stations(q=q, favorites=favorites, label=label, include_location=ig.station_map),
+                "location": {"enabled": ig.station_map, "contract": "m17link.location.v1",
+                             "map_url": ig.station_map_url if ig.station_map else None,
+                             "fresh_s": ig.location_fresh_s}}
+
+    @app.get("/api/v1/stations/{callsign}/locations")
+    def station_locations(callsign: str, limit: int = Query(100, ge=1, le=1000), u: dict = Depends(viewer)):
+        if not hs.cfg.integrations.station_map:
+            raise ApiError(404, "not_found", "locations are off ([integrations] station_map = false)")
+        return {"items": hs.location_history(callsign, limit)}
 
     @app.patch("/api/v1/stations/{callsign}")
     def patch_station(callsign: str, body: StationPatch, u: dict = Depends(admin)):
@@ -250,10 +258,11 @@ def create_app(hs) -> FastAPI:
             raise ApiError(422, "invalid_request", str(e)) from None
 
     @app.get("/api/v1/stations-export")
-    def stations_export(u: dict = Depends(viewer)):
-        hs.db.audit(f"api:{u['name']}", "stations.export", "")
+    def stations_export(include_locations: bool = False, u: dict = Depends(viewer)):
+        # positions leave the station only on an explicit request (the dashboard asks the operator to confirm)
+        hs.db.audit(f"api:{u['name']}", "stations.export.locations" if include_locations else "stations.export", "")
         return JSONResponse({"format": "m17link-home-stations/1", "exported": hs_now(),
-                             "stations": hs.stations()},
+                             "stations": hs.stations(include_location=include_locations)},
                             headers={"Content-Disposition": 'attachment; filename="m17link-stations.json"'})
 
     @app.post("/api/v1/stations/import")

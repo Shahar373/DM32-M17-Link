@@ -62,6 +62,11 @@ class ApiCfg:
     port: int = 8017
     rate_limit_per_min: int = 240
     allow_public_bind: bool = False     # binding to anything but loopback needs this set on purpose
+    # Phase 16 IR-3: the Host header must name one of these (DNS rebinding), and a browser Origin too
+    allowed_hosts: list = field(default_factory=lambda: ["127.0.0.1", "localhost", "::1"])
+    # Phase 16 IR-2: lifetime of new tokens (0 = no expiry) and the longest that `token create --ttl-days` allows
+    token_ttl_days: int = 90
+    token_max_ttl_days: int = 365
 
 
 @dataclass
@@ -199,6 +204,13 @@ def validate(c: Config) -> None:
                           "(see SECURITY.md; a private network does not replace authentication)")
     if not 1 <= c.api.port <= 65535:
         raise ConfigError("[api] port: 1..65535")
+    hosts = c.api.allowed_hosts
+    if not hosts or any(not isinstance(h, str) or not h or "*" in h or "/" in h for h in hosts):
+        raise ConfigError("[api] allowed_hosts: a list of host names or addresses, no wildcards")
+    if c.api.bind not in ("0.0.0.0", "::") and c.api.bind.lower() not in {h.lower() for h in hosts}:
+        raise ConfigError(f"[api] allowed_hosts must include the bind address {c.api.bind}")
+    if not 0 <= c.api.token_ttl_days <= c.api.token_max_ttl_days or c.api.token_max_ttl_days < 1:
+        raise ConfigError("[api] token_ttl_days: 0..token_max_ttl_days (0 = no expiry); token_max_ttl_days >= 1")
     t = c.telegram
     if t.mode not in ("mock", "bot"):
         raise ConfigError("[telegram] mode: mock or bot")
@@ -251,6 +263,9 @@ per_destination_limit = 50
 [api]
 bind = "127.0.0.1"                # loopback only (SECURITY.md)
 port = 8017
+allowed_hosts = ["127.0.0.1", "localhost", "::1"]   # Host / Origin allow-list (no wildcards)
+token_ttl_days = 90               # new tokens expire after this (0 = never); --ttl-days overrides, up to the max
+token_max_ttl_days = 365
 
 [telegram]
 enabled = false

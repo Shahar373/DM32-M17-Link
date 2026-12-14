@@ -20,7 +20,7 @@ import threading
 import uuid
 from typing import Any, Iterable, Iterator
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def utcnow() -> str:
@@ -147,6 +147,10 @@ CREATE TABLE quick_reply_profiles (
     id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, radio TEXT NOT NULL DEFAULT '', limits TEXT NOT NULL,
     doc TEXT NOT NULL, sha256 TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL);
+"""),
+    # Phase 16 IR-2: tokens may expire. NULL = no expiry (tokens made before v3 keep working; INTEGRATION_REQUESTS.md)
+    (3, """
+ALTER TABLE api_tokens ADD COLUMN expires_at TEXT;
 """),
 ]
 

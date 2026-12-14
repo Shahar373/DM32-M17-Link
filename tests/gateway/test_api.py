@@ -9,6 +9,8 @@ from m17link_gateway.app import Gateway
 from m17link_gateway.core import wait_until
 from m17link_gateway.web.server import create_app
 
+WSH = {"host": "127.0.0.1"}     # the WebSocket test client says Host: testserver; the gateway checks it (IR-3)
+
 
 @pytest.fixture
 def env(tmp_path):
@@ -16,7 +18,7 @@ def env(tmp_path):
                    api={"rate_limit_per_min": 1000})
     gw = Gateway(cfg)
     toks = {r: A.create_token(gw.db, f"u-{r}", r) for r in A.ROLES}
-    client = TestClient(create_app(gw))
+    client = TestClient(create_app(gw), base_url="http://127.0.0.1")
     yield gw, client, toks
     client.close()
     gw.stop()
@@ -46,7 +48,7 @@ def test_revoked_token(env):
     gw, c, toks = env
     A.revoke(gw.db, toks["viewer"].split("_")[1])
     c.app.state.gw  # same app; the cache keeps a verified token for a minute: a new client gets a new cache
-    c2 = TestClient(create_app(gw))
+    c2 = TestClient(create_app(gw), base_url="http://127.0.0.1")
     assert c2.get("/api/v1/status", headers=H(toks["viewer"])).status_code == 401
 
 
@@ -105,7 +107,7 @@ def test_rate_limit(tmp_path):
     gw = Gateway(cfg)
     try:
         tok = A.create_token(gw.db, "x", "viewer")
-        c = TestClient(create_app(gw))
+        c = TestClient(create_app(gw), base_url="http://127.0.0.1")
         codes = [c.get("/api/v1/queue", headers=H(tok)).status_code for _ in range(7)]
         assert codes[:5] == [200] * 5 and codes[5] == 429
     finally:
@@ -115,11 +117,11 @@ def test_rate_limit(tmp_path):
 def test_websocket_auth_events_and_resync(env):
     gw, c, toks = env
     with pytest.raises(Exception):
-        with c.websocket_connect("/api/v1/ws") as ws:
+        with c.websocket_connect("/api/v1/ws", headers=WSH) as ws:
             ws.send_json({"type": "auth", "token": "m17gw_x_y"})
             ws.receive_json()
             ws.receive_json()
-    with c.websocket_connect("/api/v1/ws") as ws:
+    with c.websocket_connect("/api/v1/ws", headers=WSH) as ws:
         ws.send_json({"type": "auth", "token": toks["viewer"]})
         hello = ws.receive_json()
         assert hello["type"] == "hello" and hello["simulated"] is True
@@ -135,7 +137,7 @@ def test_websocket_auth_events_and_resync(env):
         assert "message.queued" in names
     # reconnect: what was missed comes back from the ring
     gw.core.submit_message("web", "op", "radio", "4X1AAA", "while away", actor="t")
-    with c.websocket_connect("/api/v1/ws") as ws:
+    with c.websocket_connect("/api/v1/ws", headers=WSH) as ws:
         ws.send_json({"type": "auth", "token": toks["viewer"], "since": seq0})
         ws.receive_json()
         got = [ws.receive_json() for _ in range(3)]
@@ -143,7 +145,7 @@ def test_websocket_auth_events_and_resync(env):
     # a client too far behind is told to reload
     for i in range(1100):
         gw.core.bus.publish("test.flood", {"i": i})
-    with c.websocket_connect("/api/v1/ws") as ws:
+    with c.websocket_connect("/api/v1/ws", headers=WSH) as ws:
         ws.send_json({"type": "auth", "token": toks["viewer"], "since": 1})
         ws.receive_json()
         assert ws.receive_json()["type"] == "resync"

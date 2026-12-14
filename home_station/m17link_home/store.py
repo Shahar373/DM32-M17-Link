@@ -36,7 +36,7 @@ def _dedup_key(src: str, text: str, fmt: str) -> str:
 
 def apply(c, records: list[dict], events_ok: bool = True) -> dict:
     """Apply records on an open transaction `c`. Returns what changed (for the event bus)."""
-    out = {"messages": [], "forwarding": [], "events": [], "stations": set()}
+    out = {"messages": [], "forwarding": [], "events": [], "stations": set(), "locations": []}
     for r in records:
         t = r.get("type")
         if t == "message":
@@ -83,6 +83,11 @@ def apply(c, records: list[dict], events_ok: bool = True) -> dict:
             c.execute("INSERT INTO events (at, level, component, kind, text, data) VALUES (?,?,?,?,?,?)",
                       tuple(ev.values()))
             out["events"].append(ev)
+        elif t == "location":
+            loc = _location(c, r)
+            if loc:
+                out["locations"].append(loc)
+                out["stations"].add(loc["callsign"])
         elif t == "station":
             c.execute("INSERT INTO stations (callsign) VALUES (?) ON CONFLICT(callsign) DO NOTHING", (r["callsign"],))
             c.execute("UPDATE stations SET battery_mv = COALESCE(?, battery_mv), battery_pct = COALESCE(?, "
@@ -91,6 +96,35 @@ def apply(c, records: list[dict], events_ok: bool = True) -> dict:
                        r.get("at") or utcnow(), r["callsign"]))
             out["stations"].add(r["callsign"])
     return out
+
+
+def _location(c, r: dict) -> dict | None:
+    """Phase 16 IR-8: one location report. A repeat (same source and id) is ignored. The station's last position
+    moves only forward in received time (reports can be read out of order), and only to a valid position: a report
+    without a fix is kept in the history but never replaces a position."""
+    cs = str(r.get("callsign", "")).strip().upper()
+    if not cs or not r.get("ext_id"):
+        return None
+    lat, lon = r.get("latitude"), r.get("longitude")
+    ok = lat is not None and lon is not None and -90 <= lat <= 90 and -180 <= lon <= 180
+    row = {"id": new_id(), "source": r["source"], "ext_id": str(r["ext_id"]), "session": r.get("session", ""),
+           "callsign": cs, "latitude": lat if ok else None, "longitude": lon if ok else None,
+           "fix_valid": int(bool(r.get("fix_valid")) and ok), "position_source": r.get("position_source"),
+           "fix_time": r.get("fix_time"), "received_at": r["received_at"], "protocol": r.get("protocol", ""),
+           "label": str(r.get("label") or "LIVE").upper(),
+           "event": json.dumps(r.get("event") or {}, ensure_ascii=False, default=str)[:4000]}
+    cur = c.execute("INSERT OR IGNORE INTO locations (%s) VALUES (%s)" % (",".join(row), ",".join("?" * len(row))),
+                    tuple(row.values()))
+    if cur.rowcount == 0:
+        return None
+    c.execute("INSERT INTO stations (callsign) VALUES (?) ON CONFLICT(callsign) DO NOTHING", (cs,))
+    if ok:
+        c.execute("UPDATE stations SET loc_lat = ?, loc_lon = ?, loc_fix_valid = ?, loc_source = ?, loc_fix_time = ?, "
+                  "loc_at = ? WHERE callsign = ? AND (loc_at IS NULL OR loc_at <= ?)",
+                  (lat, lon, row["fix_valid"], row["position_source"], row["fix_time"], row["received_at"], cs,
+                   row["received_at"]))
+    return {k: row[k] for k in ("id", "callsign", "latitude", "longitude", "fix_valid", "position_source",
+                                "fix_time", "received_at", "label")}
 
 
 def _message(c, r: dict) -> dict | None:

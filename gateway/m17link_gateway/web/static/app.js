@@ -44,7 +44,7 @@ function note(s) { return h("p", { class: "note" }, t(s)); }
 function sim(on) { return on ? h("span", { class: "pill sim" }, t("SIMULATION")) : null; }
 const STATE_CLASS = { DELIVERED: "ok", RECEIVED: "info", SENT: "ok", AWAITING_ACK: "info", FAILED: "bad", EXPIRED: "bad",
   CANCELLED: "warn", WAITING_FOR_AUTHORIZATION: "warn", WAITING_FOR_RADIO: "warn", QUEUED: "info",
-  SUBMITTED: "info", TRANSMITTING: "info", CREATED: "info" };
+  SUBMITTED: "info", TRANSMITTING: "info", CREATED: "info", UNCERTAIN: "warn" };
 function statePill(s) { return h("span", { class: "pill " + (STATE_CLASS[s] || "") }, t(s)); }
 function toast(msg, bad) {
   const e = $("toast"); e.textContent = msg; e.classList.remove("hidden");
@@ -359,11 +359,13 @@ const RENDER = {
               ? h("button", { class: "btn small", onclick: () => auth(m.id) }, t("Authorize")) : null,
             !["TRANSMITTING", "AWAITING_ACK"].includes(m.state) ? h("button", { class: "btn small danger", onclick: () => act(() => api(`/messages/${m.id}/cancel`, { method: "POST" }), "Cancelled") }, t("Cancel")) : null)))))) : note("The queue is empty.")),
       h("div", { style: "height:12px" }),
-      card("Failed and expired", await (async () => {
-        const f = await api("/messages?state=FAILED,EXPIRED&limit=20");
+      card("Failed, expired and uncertain", await (async () => {
+        const f = await api("/messages?state=FAILED,EXPIRED,UNCERTAIN&limit=20");
         return f.items.length ? h("table", null, h("tbody", null, f.items.map((m) => h("tr", null, h("td", null, time(m.updated_at)), h("td", null, m.dst_ref),
           h("td", { dir: "auto" }, m.text), h("td", null, statePill(m.state), h("div", { class: "note", dir: "auto" }, m.detail)),
-          h("td", null, h("button", { class: "btn small", onclick: () => act(() => api(`/messages/${m.id}/retry`, { method: "POST" }), "Queued again") }, t("Retry"))))))) : note("None.");
+          h("td", { class: "row" }, h("button", { class: "btn small", onclick: () => act(() => api(`/messages/${m.id}/retry`, { method: "POST" }), "Queued again") }, t("Retry")),
+            m.state === "UNCERTAIN" ? h("button", { class: "btn small", onclick: () => act(() => api(`/messages/${m.id}/confirm-sent`, { method: "POST" }), "Marked as sent") }, t("It arrived")) : null,
+            m.state === "UNCERTAIN" ? h("button", { class: "btn small danger", onclick: () => act(() => api(`/messages/${m.id}/cancel`, { method: "POST" }), "Cancelled") }, t("Dismiss")) : null))))) : note("None.");
       })()));
   },
 
