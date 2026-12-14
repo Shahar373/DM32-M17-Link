@@ -94,10 +94,10 @@ The engine runs in a worker thread (`asyncio.to_thread`) so that ingest never bl
 
 | Table | Content |
 |---|---|
-| `meta` | `schema_version` of the database (refuses to open a newer one) |
+| `meta` | `schema_version` of the database (now 2; a version-1 database is upgraded on open by rebuilding `seen`; a newer one is refused) |
 | `stations` | `station_id`, `data` (JSON of the `Station`), `updated` |
 | `positions` | history: station, time, fix time, received time, lat, lon, alt, speed, heading, accuracy, receiver, channel, source, `simulation`, `late`; indexed by (station, time) and time |
-| `seen` | dedupe keys with the station and receivers (1 hour) |
+| `seen` | dedupe keys (16-byte BLAKE2b hash, `WITHOUT ROWID`) with the station and receivers, 1 hour; the last 2 minutes are also cached in memory |
 | `aliases` | old id → new id |
 | `bookmarks`, `settings` | user data |
 

@@ -90,4 +90,11 @@ None of these was possible in this session (no hardware may be used).
 * Session 1 requests and Session 3 options: [INTEGRATION_CONTRACT.md](INTEGRATION_CONTRACT.md) §7–§8.
 * Open decisions: [PRIVACY.md](PRIVACY.md) §7, [GPS_FIRMWARE_AUDIT.md](GPS_FIRMWARE_AUDIT.md) §7.
 * Limits: [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+* Measurements: [PERFORMANCE.md](PERFORMANCE.md). Final report in Hebrew: [REPORT_HE.md](REPORT_HE.md).
+
+## 7. State at handoff
+
+* `python -m pytest tests/station_map -q`: 143 passed (Python 3.13.18; Python 3.12.3 also run).
+* `tools/station_map/ui_check.js`: 21 of 21 browser checks passed (headless Chromium).
+* Database schema version 2 (hashed dedupe keys); version-1 files are upgraded on open.
 * Code map: [ARCHITECTURE.md](ARCHITECTURE.md).

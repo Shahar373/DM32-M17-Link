@@ -48,8 +48,12 @@ One transmission heard by three receivers is three reports. The engine derives *
 3. `fix:<station>:<fix time to 1 ms>:<lat to 1e-6>:<lon to 1e-6>` if it has a usable position with a real fix
    time (not one derived from `position_age_s`, which is not exact across receivers).
 
-If any key was seen in the last hour (kept in the `seen` table, so it survives a restart), the report is a
-**duplicate**: it adds its receiver to the receivers that heard the original and is otherwise ignored.
+If any key was seen in the last hour, the report is a **duplicate**: it adds its receiver to the receivers
+that heard the original and is otherwise ignored. Keys are kept in the `seen` table as 16-byte BLAKE2b hashes
+(so they survive a restart, at about 94 bytes per key on disk). The engine also keeps the keys of the last
+2 minutes (at most 20,000) in memory, so most duplicates are found without a query, and asks the database for
+anything older; memory therefore does not grow with the event rate (an earlier version kept one hour in memory
+and grew by ~40 MB in 30 minutes at 100 stations, see PERFORMANCE.md).
 
 A report with **no key at all** (for example today's VD type 2 location, which has no fix time and no
 sequence) is a duplicate only when the previous report of that station had *the same coordinates*, came from a
