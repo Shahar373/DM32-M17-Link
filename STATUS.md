@@ -2,6 +2,12 @@
 
 Last updated: 2026-12-14 (Phase 12, offline development), branch `claude/eloquent-meitner-ukhjdw`.
 
+**Phase 12.1: on-radio Messages refused a valid callsign (fixed; host and build verified; not yet on the radio).**
+The Messages and the host TNC read the empty session callsign instead of the one in force (Settings record). Both now
+use `m17link_own_station()`; validation and TX guards unchanged; new read-only `m17link.id.*` debug keys; regression
+test `m17lStationTest` on the real radio core. Integration image 751,804 B flash (+672 B), RAM unchanged. Details:
+[docs/phase12/CALLSIGN_FIX_12_1.md](docs/phase12/CALLSIGN_FIX_12_1.md).
+
 **Phase 12: live SDR receiver and Telegram bridge (receive only; host and Windows CI verified; LIVE_SDR_UNVERIFIED).**
 Details: [docs/phase12/](docs/phase12/), report [docs/release/PHASE12_REPORT_HE.md](docs/release/PHASE12_REPORT_HE.md).
 - `sdr/`: IQ from an SDRplay RSP1A or RSP1B through SDRconnect (WebSocket API 1.0.3; the active receiver by
