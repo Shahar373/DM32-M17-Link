@@ -77,7 +77,7 @@ Two additional memory-optimized profiles, built only when named (`build_profiles
 Both keep every mandatory feature and protection: M17 (3200/1600, packet, messenger, Hebrew), analog FM, broadcast FM and
 airband RX-only, basic DMR Tier II with emergency, GPS, KISS, DebugLink, CPS, crash log and report, TX guard and TX
 inhibit. `build_profiles.sh` checks the mandatory symbols and refuses any symbol of a removed service. Overlays 0500
-(an include guard fix) and 0501 (Tools > Roaming hidden without roaming) leave the other profiles bit-identical. Sizes,
+(an include guard fix), 0501 (Tools > Roaming hidden without roaming) and 0502 (a call guarded by its callee's build condition) leave the other profiles bit-identical. Sizes,
 the build matrix and the network compatibility table: [docs/memory/](../docs/memory/HANDOFF.md). Both are
 **BUILD_VERIFIED** and **HARDWARE_UNVERIFIED**; no binary is published.
 
