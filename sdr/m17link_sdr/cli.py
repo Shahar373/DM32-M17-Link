@@ -409,6 +409,11 @@ def cmd_run(a) -> int:
 
 
 def cmd_campaign(a) -> int:
+    if a.offline:
+        return cmd_campaign_offline(a)
+    if not a.sessions:
+        print("give session folder(s), or --offline for the SYNTHETIC regression campaign")
+        return 2
     from . import campaign
     dirs = [pathlib.Path(d) for d in a.sessions]
     for d in dirs:
@@ -423,6 +428,28 @@ def cmd_campaign(a) -> int:
     r = campaign.analyse(dirs, sent, a.source)
     print(json.dumps(r, indent=1, ensure_ascii=False) if a.json else campaign.text_report(r))
     return 0
+
+
+def cmd_campaign_offline(a) -> int:
+    """SYNTHETIC offline campaigns (Phase 12.4). Never transmits, never talks to Telegram or a radio."""
+    from . import offline_campaign as oc
+    if a.endurance_minutes:
+        r = oc.endurance(a.endurance_minutes, seed=a.seed or 3)
+        ok = r["accepted"]
+    elif a.impairment:
+        r = oc.impairment(a.impairment, a.count if a.count != 100 else 20, seed=a.seed or 2)
+        ok = r["levels"] and all(row["unexpected"] == 0 for row in r["levels"])
+    else:
+        r = oc.clean(a.count, seed=a.seed or 1)
+        ok = r["accepted"]
+    if a.output:
+        out = pathlib.Path(a.output)
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "campaign.json").write_text(json.dumps(r, indent=1, ensure_ascii=False, default=str) + "\n",
+                                           encoding="utf-8")
+        (out / "campaign.txt").write_text(oc.text_report(r) + "\n", encoding="utf-8")
+    print(json.dumps(r, indent=1, ensure_ascii=False, default=str) if a.json else oc.text_report(r))
+    return 0 if ok else 1
 
 
 def cmd_dataset(a) -> int:
@@ -486,7 +513,15 @@ def main(argv=None) -> int:
     p.add_argument("--record-dir", help="where to put the recording (default: <config dir>/recordings)")
     p.set_defaults(f=cmd_run)
     p = sub.add_parser("campaign", help="analyse a TEST 001..N field campaign from session logs")
-    p.add_argument("sessions", nargs="+", help="session folder(s) (%%APPDATA%%\\M17Link\\sessions\\...)")
+    p.add_argument("sessions", nargs="*", help="session folder(s) (%%APPDATA%%\\M17Link\\sessions\\...)")
+    p.add_argument("--offline", action="store_true",
+                   help="instead: the SYNTHETIC offline regression campaign (nothing is transmitted)")
+    p.add_argument("--count", type=int, default=100, help="--offline: messages (default 100; 20 per impairment level)")
+    p.add_argument("--impairment", choices=["noise", "weak", "cfo", "clip", "gaps", "bursts"],
+                   help="--offline: one impairment at several levels")
+    p.add_argument("--endurance-minutes", type=float, help="--offline: noise only for this many simulated minutes")
+    p.add_argument("--seed", type=int, help="--offline: override the fixed seed")
+    p.add_argument("--output", help="--offline: also write campaign.json and campaign.txt here")
     p.add_argument("--sent", type=int, help="ground truth: TEST 001..N were sent")
     p.add_argument("--sent-list", help="ground truth: the numbers sent, comma separated")
     p.add_argument("--source", help="only messages from this callsign")

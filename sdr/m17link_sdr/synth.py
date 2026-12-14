@@ -59,6 +59,13 @@ def baseband(kind: str, text: str, src: str, dst: str = "@ALL", can: int = 0, ms
         bb = core.synth_stream_baseband(lsf(src, dst, can, stream_type=3), pay, len(slots))
     elif kind == "raw":
         bb = core.synth_packet_baseband(lsf(src, dst, can), text.encode("latin-1"))
+    elif kind == "sms_lost_lsf":
+        # an SMS whose LSF frame is destroyed (40 ms of noise after the 40 ms preamble), its packet frames intact:
+        # the receiver must not name a sender for it (Phase 12.3 attribution case). Seeded by the text
+        x = np.frombuffer(core.synth_packet_baseband(lsf(src, dst, can), sms_payload(text)), np.float32).copy()
+        rng = np.random.default_rng(sum(text.encode("utf-8")))
+        x[1920:3840] = rng.normal(0, 800, 1920).astype(np.float32)
+        return x
     else:
         raise ValueError(kind)
     return np.frombuffer(bb, dtype=np.float32).copy()

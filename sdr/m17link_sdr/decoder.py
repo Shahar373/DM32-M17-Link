@@ -92,7 +92,16 @@ class Stages:
     """Where the signal path stops: one counter per stage, in order."""
     NAMES = ["iq_blocks", "iq_samples", "rf_detected", "m17_sync", "lsf_valid", "lsf_fail", "packet_received",
              "crc_valid", "crc_fail", "stream_frames", "stream_untrusted", "message_decoded", "message_rejected",
-             "unsupported", "duplicates", "discontinuities", "decoder_rebuilds"]
+             "unsupported", "duplicates", "discontinuities", "decoder_rebuilds",
+             # Phase 12.3: validated counts beside the candidate counts above (docs/phase12/SDR_DECODER_AUDIT.md).
+             # m17_sync, packet_received and stream_frames are CANDIDATES: a lock, a packet or a frame the demodulator
+             # assembled, noise included. The validated ones passed every check that applies to them
+             "packet_validated", "packet_no_session_lsf", "stream_trusted", "stream_voice_data", "lsf_expired",
+             "nonfinite_samples"]
+
+    # what each counter means, for the session summary and the Studio monitor
+    CANDIDATE = ("m17_sync", "packet_received", "stream_frames")
+    VALIDATED = ("lsf_valid", "crc_valid", "packet_validated", "stream_trusted", "stream_voice_data", "message_decoded")
 
     def __init__(self):
         self.c = {k: 0 for k in self.NAMES}
@@ -100,6 +109,25 @@ class Stages:
 
     def inc(self, k: str, n: int = 1) -> None:
         self.c[k] = self.c.get(k, 0) + n
+
+    def summary(self) -> dict:
+        """Candidates beside what was validated, with the reasons nothing became a message. A candidate is not a
+        lost message: a sync lock, a packet with a failed CRC or a stream frame can come from noise."""
+        c = self.c
+        return {
+            "candidates": {"sync_locks": c["m17_sync"], "packets": c["packet_received"],
+                           "stream_frames": c["stream_frames"]},
+            "validated": {"lsf": c["lsf_valid"], "packets_crc_ok": c["crc_valid"],
+                          "packets_with_session_lsf": c["packet_validated"],
+                          "stream_frames_trusted": c["stream_trusted"],
+                          "stream_frames_1600_voice_data": c["stream_voice_data"],
+                          "messages": c["message_decoded"]},
+            "rejected": {"lsf_crc_fail": c["lsf_fail"], "packet_crc_fail": c["crc_fail"],
+                         "packet_without_session_lsf": c["packet_no_session_lsf"],
+                         "messages": c["message_rejected"], "duplicates": c["duplicates"],
+                         "reasons": dict(self.reject_reasons)},
+            "note": "Candidates include noise: a failed CRC is not evidence of a lost message.",
+        }
 
     def reject(self, why: str) -> None:
         self.c["message_rejected"] += 1
@@ -227,6 +255,12 @@ class Decoder:
     def feed(self, z: np.ndarray, block_wall: float | None = None) -> None:
         """z: complex64 IQ at self.rate, full scale |z| = 1."""
         z = np.ascontiguousarray(z, dtype=np.complex64)
+        if len(z) and not np.isfinite(z.view(np.float32)).all():
+            # a broken source block (NaN or Inf): zeroed and counted, so neither the demodulator nor the level meter
+            # is poisoned (Phase 12.4 receiver recovery)
+            bad = ~np.isfinite(z.real) | ~np.isfinite(z.imag)
+            self.stages.inc("nonfinite_samples", int(bad.sum()))
+            z = np.where(bad, np.complex64(0), z).astype(np.complex64)
         self._block_wall = block_wall if block_wall is not None else time.time()
         self.stages.inc("iq_blocks")
         self.stages.inc("iq_samples", len(z))
@@ -251,11 +285,18 @@ class Decoder:
         elif ev == "lsf":
             if d.get("crc_ok"):
                 self.stages.inc("lsf_valid")
-                self._tx = lsf_fields(bytes.fromhex(d["lsf"])) | {"sample": d.get("sample", 0)}
+                self._tx = lsf_fields(bytes.fromhex(d["lsf"])) | {"lsf_hex": d["lsf"], "sample": d.get("sample", 0)}
             else:
                 self.stages.inc("lsf_fail")
         elif ev == "packet":
             self.stages.inc("packet_received")
+            if "lsf_crc_ok" in d:
+                # the packet's own session LSF (core.event_to_dict): an LSF from an earlier transmission can never
+                # name this packet's source
+                own = d.get("lsf") if d.get("lsf_crc_ok") else None
+                prev = self._tx if self._tx is not None and self._tx.get("lsf_hex") == own else None
+                self._tx = (lsf_fields(bytes.fromhex(own)) | {"lsf_hex": own,
+                            "sample": prev["sample"] if prev else d.get("sample", 0)} if own else None)
             if d.get("crc_ok"):
                 self.stages.inc("crc_valid")
                 self._packet(bytes.fromhex(d["data"]), d.get("sample", 0))
@@ -267,6 +308,9 @@ class Decoder:
         elif ev in ("eot", "lost"):
             if self._slots.active:
                 self._slots.end()
+            if self._tx is not None:
+                self.stages.inc("lsf_expired")      # the transmission ended: its LSF names nothing after this
+            self._tx = None
 
     def _accept(self, kind, text, payload, sample, vd=None) -> None:
         t = self._tx
@@ -307,8 +351,10 @@ class Decoder:
     def _packet(self, body: bytes, sample: int) -> None:
         t = self._tx
         if t is None:
+            self.stages.inc("packet_no_session_lsf")
             self.stages.reject("packet without a valid LSF (source unknown)")
             return
+        self.stages.inc("packet_validated")
         if t["stream"]:
             self.stages.reject("packet data under a stream LSF")
             return
@@ -354,10 +400,13 @@ class Decoder:
         t = self._tx
         if t is None or not t["stream"] or t["data_type"] != 3 or t["encryption"]:
             return              # only Codec 2 1600 voice+data streams carry VD slots
+        if d.get("trusted"):
+            self.stages.inc("stream_trusted")
         if not d.get("trusted"):
             self.stages.inc("stream_untrusted")
             self._slots.push(t["src_raw"], bytes(8), int(time.time() * 1000), lost=True)
             return
+        self.stages.inc("stream_voice_data")
         slot = bytes.fromhex(d["payload"])[8:16]
         m, dup = self._slots.push(t["src_raw"], slot, int(time.time() * 1000))
         if m is None:
