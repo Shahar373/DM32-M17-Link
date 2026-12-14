@@ -47,6 +47,12 @@ Nothing in Phase 11 ran on a radio. Every item below is from the host tests, uiS
 | 19 | Voice messages (`m17l_vmsg`) and the settings record (`m17l_settings`) are host-only prototypes. The firmware compiles both files empty, and `build_profiles.sh` fails an image that links them. |
 | 20 | The voice message screen exists only in the simulator build (`uiSimVmsg`). It records and plays nothing, and says so. |
 
+## CI
+
+| # | Issue | Plan |
+|---|---|---|
+| 21 | The pull_request run of `3620d9b` (49294222148) hung in the linux job's "Integration tests" step: still running after 30 minutes, where that step takes about 6 (the push run of the same commit took 6 min 13 s). The cause is unknown: GitHub gives a job's log only once it ends, and this session may not cancel runs (HTTP 403). The runs of `ff809d7` and `f99836b` passed, push and pull_request. Not retried to get a pass. The step now has `timeout-minutes: 20`, so a hang ends as a red job with its log. | Read the log once the run ends; if it recurs, add per-test timeouts to find the test |
+
 ## Environment
 
 - The Windows build is cross-compiled with MinGW, and its tests are built but not run here (no Wine). The `windows-validation` and `windows-msvc` CI jobs run them on Windows.

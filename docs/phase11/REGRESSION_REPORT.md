@@ -98,4 +98,5 @@ GitHub Actions `ci` at `ff809d7` (the Phase 11 docs commit), both the push run (
 
 - The firmware job now builds, preflights and stack-checks m17link-integration, and its new gate printed `ui ... free 392` (at least 384 required).
 - CI's m17link-integration image at `ff809d7` is sha256 `a15ffd70…`. A local `build_profiles.sh m17link-integration` at the same commit gave the same sha256: local and CI builds are byte-identical.
-- Earlier Phase 11 commits (`73cdf7a`, `495b410`, `3620d9b` push) were green as well.
+- Earlier Phase 11 commits (`73cdf7a`, `495b410`, `3620d9b` push) were green as well, and so was `f99836b` (push and pull_request).
+- **Not green:** the pull_request run of `3620d9b` hung in the linux job's integration tests (over 30 minutes; usually 6). Cause unknown, log not yet available, see KNOWN_ISSUES.md 21. The step now has a 20-minute timeout.

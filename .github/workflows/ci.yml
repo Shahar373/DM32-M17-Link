@@ -32,6 +32,9 @@ jobs:
       - name: Codec 2 (LGPL, dynamic) for the voice tests
         run: tools/scripts/build_codec2.sh
       - name: Integration tests (synthetic signals, simulated TNC, offscreen Qt)
+        # It takes about 6 minutes. One Phase 11 run hung here for over 30 (cause unknown, docs/phase11/KNOWN_ISSUES.md 21):
+        # end a hang as a visible failure rather than hold the runner for the 6-hour default
+        timeout-minutes: 20
         env:
           QT_QPA_PLATFORM: offscreen
         run: python -m pytest -q tests/integration tests/sdk tests/tools
