@@ -64,9 +64,9 @@ apps start-up moved out of the poll path (`apps_start()`, noinline) while adding
 
 | Check | Result |
 |---|---|
-| RadioFoundry host tests with the overlays (`make`, `run-ui`, `run`) | see STATUS for the final run; `make` and `run-ui` exit 0, 0 warnings |
+| RadioFoundry host tests with the overlays (`make`, `run-ui`, `run`) | all three exit 0, 0 warnings (fresh worktree at a6470c2) |
 | C unit tests (CTest) | 13/13 |
-| Python (`tests/` without the gateway, which needs FastAPI) | see STATUS |
+| Python (`tests/` without the gateway, which needs FastAPI) | 615 passed, 46 skipped |
 | Clean campaign, 100 messages | 100/100 byte-exact; p50/p95/p99 51.5/52.2/53.0 ms; 18.6× real time; 5.2 % of one core; 144 MB peak RSS |
 | Mock-chat pass, 100 messages | 100/100 byte-exact in order, 4.5 s |
 | Noise endurance | 60 simulated minutes, 0 messages, 16× real time |

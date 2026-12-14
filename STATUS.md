@@ -22,7 +22,7 @@ handoff: [docs/phase12/CHATGPT_HANDOFF_12_4.md](docs/phase12/CHATGPT_HANDOFF_12_
   SHA-256 `141da7a2…`; UI task 416 B free (was 392; experimental 404; gate 384); other stacks unchanged; preflight
   passes. [Hashes and reproduction](docs/phase12/PERFORMANCE_REPORT_12_4.md).
 - Tests: pytest 615 passed / 46 skipped (gateway suite needs FastAPI, not installed here); CTest 13/13;
-  RadioFoundry host suites RadioFoundry host suites at a6470c2: running when this was committed; the next commit records the result.
+  RadioFoundry host suites at a6470c2 (fresh worktree): `make`, `make run-ui`, `make run` all exit 0, 0 warnings.
 - Upstream: RadioFoundry main moved 21 commits, PR 1593 none; pin unchanged ([review](docs/phase12/UPSTREAM_REVIEW_12_4.md)).
 - BLOCKED_BY_HARDWARE: reading the CSMA record after a real VHF BUSY needs an image with the diagnostics on the radio
   (the operator's decision); the radio still runs the Phase 12.1 baseline 84ef3207….
