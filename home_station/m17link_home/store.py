@@ -8,6 +8,7 @@ from the same station heard again within DUP_WINDOW_S (two receivers, or a repea
 """
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import json
 
@@ -18,6 +19,15 @@ DUP_WINDOW_S = 10
 
 MESSAGE_COLS = ("source", "ext_id", "session", "receiver", "src", "dst", "can", "text", "format", "label", "validation",
                 "received_at", "level_dbfs", "above_floor_db", "frequency_hz", "rssi_dbm", "fwd_state", "fwd_detail")
+
+
+def _window(at: str) -> tuple[str, str]:
+    try:
+        t = dt.datetime.strptime(at, "%Y-%m-%dT%H:%M:%S.%fZ")
+    except (TypeError, ValueError):
+        return utc_before(DUP_WINDOW_S), utcnow()
+    f = "%Y-%m-%dT%H:%M:%S.%f"
+    return ((t - dt.timedelta(seconds=DUP_WINDOW_S)).strftime(f)[:-3] + "Z", at)
 
 
 def _dedup_key(src: str, text: str, fmt: str) -> str:
@@ -54,7 +64,9 @@ def apply(c, records: list[dict], events_ok: bool = True) -> dict:
                 c.execute("INSERT INTO events (at, level, component, kind, text, data) VALUES (?,?,?,?,?,?)",
                           tuple(ev.values()))
                 out["events"].append(ev)
-            else:
+            elif not c.execute("SELECT 1 FROM events WHERE kind = 'session_interrupted' AND data LIKE ?",
+                               (f'%"session": "{r["session"]}"%',)).fetchone():
+                # once per session, also across station restarts (the adapter's memory of it is not persistent)
                 ev = {"at": utcnow(), "level": "warning", "component": "receiver", "kind": "session_interrupted",
                       "text": f"receiver session {r['session']} ended without a clean stop (crash, kill or power "
                               "loss); no message was waiting for Telegram",
@@ -88,8 +100,11 @@ def _message(c, r: dict) -> dict | None:
     row["fwd_detail"] = row["fwd_detail"] or ""
     row["id"] = new_id()
     row["dedup_key"] = _dedup_key(row["src"], row["text"], row["format"] or "")
-    prev = c.execute("SELECT id FROM messages WHERE dedup_key = ? AND received_at > ? AND duplicate_of IS NULL "
-                     "ORDER BY received_at LIMIT 1", (row["dedup_key"], utc_before(DUP_WINDOW_S))).fetchone()
+    # the window is measured on the messages' own receive times, so a backlog read after a restart is judged the
+    # same way as live traffic
+    lo, hi = _window(row["received_at"])
+    prev = c.execute("SELECT id FROM messages WHERE dedup_key = ? AND received_at >= ? AND received_at <= ? AND "
+                     "duplicate_of IS NULL ORDER BY received_at LIMIT 1", (row["dedup_key"], lo, hi)).fetchone()
     row["duplicate_of"] = prev[0] if prev else None
     row["created_at"] = row["updated_at"] = utcnow()
     c.execute(f"INSERT INTO messages ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", tuple(row.values()))

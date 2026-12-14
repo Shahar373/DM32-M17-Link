@@ -18,9 +18,13 @@ V=$(git -C "$REPO" show "$REF:home_station/m17link_home/__init__.py" | sed -n 's
 NAME=m17link-home-$V
 T=$OUTDIR/$NAME.tar.gz
 trap '[ -s "$T" ] || rm -f "$T"' EXIT
-git -C "$REPO" archive --format=tar.gz --prefix="$NAME/" -o "$T" "$REF" -- CMakeLists.txt LICENSE \
-  THIRD_PARTY_NOTICES.md core host plugins/onair tools/cli tools/home_station tools/gateway_stress.py gateway \
-  sdr/m17link_sdr sdr/requirements.txt home_station docs/home-station
+PARTS=()
+for p in CMakeLists.txt LICENSE THIRD_PARTY_NOTICES.md core host plugins/onair tools/cli tools/home_station \
+         firmware/apps/m17l_vd.c firmware/apps/m17l_vd.h \
+         tools/gateway_stress.py gateway sdr/m17link_sdr sdr/requirements.txt home_station docs/home-station; do
+  git -C "$REPO" cat-file -e "$REF:$p" 2>/dev/null && PARTS+=("$p")
+done
+git -C "$REPO" archive --format=tar.gz --prefix="$NAME/" -o "$T" "$REF" -- "${PARTS[@]}"
 (cd "$OUTDIR" && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256")
 echo "$T"
 cat "$T.sha256"

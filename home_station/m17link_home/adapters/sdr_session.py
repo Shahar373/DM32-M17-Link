@@ -64,6 +64,7 @@ class SdrSessionAdapter(Adapter):
         self.parse_errors = 0
         self.last_poll = 0.0
         self._device = ""
+        self._start_t: dict[str, float] = {}
 
     # ---- reading ----------------------------------------------------------------------------------------------
     def _sessions(self) -> list[str]:
@@ -72,7 +73,34 @@ class SdrSessionAdapter(Adapter):
                            if os.path.isfile(os.path.join(self.sessions_dir, n, "events.jsonl")))
         except OSError:
             return []
-        return [os.path.join(self.sessions_dir, n) for n in names]
+        dirs = [os.path.join(self.sessions_dir, n) for n in names]
+        self._forget_missing(set(dirs))
+        # oldest first by the time of the log's first line (SESSION_START): names only have one-second resolution
+        return sorted(dirs, key=lambda d: (self._t0(d), d))
+
+    def _forget_missing(self, present: set[str]) -> None:
+        """Bounded memory on a station that runs for years: drop what is known about pruned session directories."""
+        for d in [d for d in self._start_t if d not in present]:
+            del self._start_t[d]
+        for d in [d for d in self._ended if d not in present]:
+            del self._ended[d]
+        self._reported_interrupted &= present
+        for p in [p for p in self.offsets if os.path.dirname(p) not in present]:
+            del self.offsets[p]
+
+    def _t0(self, d: str) -> float:
+        t = self._start_t.get(d)
+        if t is None:
+            t = 0.0
+            try:
+                with open(os.path.join(d, "events.jsonl"), "rb") as f:
+                    first = f.readline(4096)
+                if first.endswith(b"\n"):
+                    t = float(json.loads(first.decode("utf-8")).get("t") or 0.0)
+                    self._start_t[d] = t
+            except (OSError, ValueError, UnicodeDecodeError, AttributeError, TypeError):
+                pass
+        return t
 
     def poll(self) -> tuple[list[dict], dict]:
         self.last_poll = time.time()
@@ -208,9 +236,11 @@ class SdrSessionAdapter(Adapter):
     def heartbeat(self) -> dict | None:
         try:
             with open(self.status_file, encoding="utf-8") as f:
-                return json.load(f)
+                hb = json.load(f)
         except (OSError, ValueError):
             return None
+        # the worker never writes a secret here; redacted anyway, because everything from it reaches the dashboard
+        return redact.obj(hb) if isinstance(hb, dict) else None
 
     def status(self) -> dict:
         hb = self.heartbeat()

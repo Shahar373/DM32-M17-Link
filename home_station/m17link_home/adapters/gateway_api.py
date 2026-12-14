@@ -26,6 +26,20 @@ TG_STATE = {"CREATED": FWD_PENDING, "QUEUED": FWD_PENDING, "SUBMITTED": FWD_PEND
             "SENT": FWD_FORWARDED, "FAILED": FWD_FAILED, "EXPIRED": FWD_FAILED, "CANCELLED": FWD_FAILED}
 
 
+PAGE = 500
+
+
+def _plus_1ms(at: str) -> str:
+    import datetime as dt
+    try:
+        t = dt.datetime.strptime(at, "%Y-%m-%dT%H:%M:%S.%fZ") + dt.timedelta(milliseconds=1)
+    except ValueError:
+        return at
+    return t.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+MAX_PAGES = 200          # 100 000 messages in one catch-up
+
+
 class GatewayRefused(RuntimeError):
     pass
 
@@ -46,6 +60,7 @@ class GatewayApiAdapter(Adapter):
         self.last_error = ""
         self.last_ok: float | None = None
         self._tg: dict = {}
+        self.gap = False
 
     def _get(self, path: str, **params) -> dict:
         q = ("?" + urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})) if params else ""
@@ -79,12 +94,12 @@ class GatewayApiAdapter(Adapter):
             records: list[dict] = []
             sim = bool((st.get("gateway") or {}).get("simulated"))
             tg_on = bool((st.get("telegram") or {}).get("enabled"))
-            page = self._get("/api/v1/messages", direction="in", limit=200)
-            items = [m for m in page.get("items", []) if m.get("kind") in ("text", "status", "sms")]
+            self.gap = False
+            items = self._new_radio_messages()
             newest = self.cursor
             for m in sorted(items, key=lambda x: x["created_at"]):
-                if self.cursor and m["created_at"] <= self.cursor:
-                    continue
+                if self.cursor and m["created_at"] < self.cursor:
+                    continue            # equal times are read again: (source, ext_id) keeps them unique
                 label = "SIMULATED" if m.get("simulated") or sim else "LIVE"
                 records.append({"type": "message", "source": "gateway", "ext_id": m["id"], "session": "",
                                 "receiver": f"DM32 via gateway ({m.get('via') or 'radio'})", "src": m["src_ref"],
@@ -94,7 +109,7 @@ class GatewayApiAdapter(Adapter):
                                 "received_at": m["created_at"], "rssi_dbm": m.get("rssi_dbm"),
                                 "fwd_state": FWD_NOT_CONFIGURED if not tg_on else FWD_PENDING})
                 newest = m["created_at"] if not newest or m["created_at"] > newest else newest
-            tg = self._get("/api/v1/messages", channel="telegram", limit=200)
+            tg = self._get("/api/v1/messages", channel="telegram", limit=500)
             for m in tg.get("items", []):
                 if not m.get("parent_id") or m.get("dst_channel") != "telegram":
                     continue
@@ -111,6 +126,10 @@ class GatewayApiAdapter(Adapter):
                 if c.get("battery_mv") or c.get("battery_pct") is not None:
                     records.append({"type": "station", "callsign": c["callsign"], "battery_mv": c.get("battery_mv"),
                                     "battery_pct": c.get("battery_pct"), "at": c.get("last_heard")})
+            if self.gap:
+                records.append({"type": "event", "level": "warning", "component": "gateway", "kind": "backlog",
+                                "text": f"more than {MAX_PAGES * PAGE} new gateway messages since the last read: "
+                                        "older ones are in the gateway's own message list, not here"})
             self._tg = st.get("telegram") or {}
             self.last_ok, self.last_error = time.time(), ""
             return records, {"cursor": newest}
@@ -119,6 +138,29 @@ class GatewayApiAdapter(Adapter):
         except OSError as e:
             self.last_error = redact.text(str(e))
             raise
+
+    def _new_radio_messages(self) -> list[dict]:
+        """Every inbound radio message since the cursor: the gateway lists newest first, so page back (`before`)
+        until the cursor is reached. A burst larger than one page between two polls is caught up, not skipped. On
+        the very first connection (no cursor) only the newest page is imported."""
+        out: dict[str, dict] = {}
+        seen: set[str] = set()
+        before = None
+        for _ in range(MAX_PAGES):
+            page = self._get("/api/v1/messages", direction="in", limit=PAGE, before=before)
+            items = page.get("items", [])
+            fresh = [m for m in items if m["id"] not in seen]
+            seen.update(m["id"] for m in items)
+            out.update((m["id"], m) for m in items if m.get("kind") in ("text", "status", "sms"))
+            if not self.cursor or not page.get("next") or not items or items[-1]["created_at"] < self.cursor:
+                return list(out.values())
+            # the gateway pages with created_at < before: messages sharing the boundary millisecond would be skipped,
+            # so ask from 1 ms later and drop what was already seen (INTEGRATION_REQUESTS.md IR-5); if that page
+            # brought nothing new (more than a page within one millisecond), step past the boundary
+            nxt = page["next"]
+            before = _plus_1ms(nxt) if fresh and before != _plus_1ms(nxt) else nxt
+        self.gap = True             # reported as a warning event: never a silent gap
+        return list(out.values())
 
     def commit(self, cursor: dict) -> None:
         if cursor.get("cursor"):

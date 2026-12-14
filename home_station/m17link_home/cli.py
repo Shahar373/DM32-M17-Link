@@ -208,11 +208,16 @@ def cmd_demo(a) -> int:
               f"  Dashboard:  http://127.0.0.1:{port}/\n"
               f"  Admin token (random, valid 24 h, also in {data}/demo-admin.token):\n    {token}\n"
               f"  Data:       {data}\n  Stop with Ctrl+C.\n")
+    timer = None
     try:
         if a.seconds:
-            threading.Timer(a.seconds, lambda: os.kill(os.getpid(), signal.SIGINT)).start()
+            timer = threading.Timer(a.seconds, lambda: os.kill(os.getpid(), signal.SIGINT))
+            timer.daemon = True                  # Ctrl+C before the time is up must not wait for it
+            timer.start()
         return serve(hs, "127.0.0.1", port, banner)
     finally:
+        if timer:
+            timer.cancel()
         if sc:
             sc.stop_event.set()
 

@@ -12,8 +12,8 @@ import re
 _PATTERNS = [
     (re.compile(r"bot\d{5,}:[A-Za-z0-9_-]{20,}"), "bot<redacted>"),
     (re.compile(r"\b\d{5,}:[A-Za-z0-9_-]{30,}\b"), "<telegram-token-redacted>"),
-    (re.compile(r"\bm17gw_[0-9a-f]{8}_[A-Za-z0-9_-]+"), "m17gw_<redacted>"),
-    (re.compile(r"\bm17hs_[0-9a-f]{8}_[A-Za-z0-9_-]+"), "m17hs_<redacted>"),
+    (re.compile(r"m17gw_[A-Za-z0-9]{4,16}_[A-Za-z0-9_-]+"), "m17gw_<redacted>"),    # no word boundary: also inside a URL
+    (re.compile(r"m17hs_[A-Za-z0-9]{4,16}_[A-Za-z0-9_-]+"), "m17hs_<redacted>"),
     (re.compile(r"(?i)(authorization\s*[:=]\s*)(bearer\s+)?\S+"), r"\1<redacted>"),
     (re.compile(r"(?i)\b(token|password|passwd|secret|api[_-]?key)(\s*[=:]\s*)(\"[^\"]*\"|'[^']*'|\S+)"),
      r"\1\2<redacted>"),

@@ -86,8 +86,11 @@ run chmod 0750 "$ETC" "$VAR"
 
 # ---- 4. stage the release ---------------------------------------------------------------------------------------------
 REL_NAME="$VERSION-$(date -u +%Y%m%d%H%M%S)"
+n=1; base=$REL_NAME
+while [ -e "$OPT/releases/$REL_NAME" ]; do n=$((n + 1)); REL_NAME="$base-$n"; done   # two installs in one second
 REL=$OPT/releases/$REL_NAME
 SRC_PARTS=(CMakeLists.txt LICENSE THIRD_PARTY_NOTICES.md core host plugins/onair tools/cli tools/home_station
+           firmware/apps/m17l_vd.c firmware/apps/m17l_vd.h
            tools/gateway_stress.py gateway sdr/m17link_sdr sdr/requirements.txt home_station docs/home-station)
 run mkdir -p "$REL/src"
 for p in "${SRC_PARTS[@]}"; do
@@ -232,7 +235,7 @@ write_state version="$VERSION" release="releases/$REL_NAME" previous="${PREV:-}"
 if [ "$DRY" != 1 ]; then
   CURN=$(basename "$(current_release)")
   PREVN=$(basename "${PREV:-none}")
-  ls -1t "$OPT/releases" | grep -v -x -e "$CURN" -e "$PREVN" | tail -n +"$(( KEEP > 2 ? KEEP - 1 : 1 ))" | while read -r old; do
+  ls -1t "$OPT/releases" | { grep -v -x -e "$CURN" -e "$PREVN" || true; } | tail -n +"$(( KEEP > 2 ? KEEP - 1 : 1 ))" | while read -r old; do
     rm -rf "${OPT:?}/releases/$old"; say "removed old release $old"
   done
 fi

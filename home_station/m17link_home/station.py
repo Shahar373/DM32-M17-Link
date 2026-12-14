@@ -181,15 +181,18 @@ class HomeStation:
         s = self.host.sample()
         self._last_host = s
         level = self.disk.check()
+        if level in ("critical", "full") and self._last_status.get("disk") != level:
+            # logged before writes are paused, so that this last event is still stored
+            self.db.event("error", "disk", level, f"data disk {level}: {self.disk.pct}% used, "
+                          f"{self.disk.free_mb} MB free; " + ("ALL writes paused (messages wait in the receiver's "
+                          "session log and are stored when space returns)" if level == "full" else
+                          "non-essential writes stopped"))
         if level == "full":
             self.db.read_only_reason = (f"only {self.disk.free_mb} MB free on the data disk: writes paused until "
                                         "space is freed")
         elif self.db.read_only_reason:
             self.db.read_only_reason = ""
             self.db.event("info", "disk", "writes_resumed", "disk space recovered: writes resumed")
-        if level in ("critical", "full") and self._last_status.get("disk") != level:
-            self.db.event("error", "disk", level, f"data disk {level}: {self.disk.pct}% used, "
-                          f"{self.disk.free_mb} MB free; non-essential writes stopped")
         self._last_status["disk"] = level
         st = self.receiver_status()
         if level in ("ok", "warning"):
