@@ -194,6 +194,35 @@ int main(int argc, char **argv)
 	// Cancel: hold Back goes Home (RadioFoundry's rule for every screen); nothing is kept or sent
 	run_flow("cancel", "ok 8 ok 2 3 4 long:back", "home");
 	CHECK(last_sent() == NULL, "cancel sent something");
+#if CONFIG_M17LINK_MSG_UX
+	// Phase 11 draft (RAM only): the preview's and the cancelled text stay as a draft, so Write opens with it
+	// instead of the editor; Discard needs two Selects; then Write opens empty in the editor again
+	run_flow("draft restored", "ok 8 ok", "m17a-write");
+	run_flow("discard once", "ok 8 ok down down down down down ok", "m17a-write");
+	run_flow("discard twice", "ok 8 ok down down down down down ok ok", "m17a-msgs");
+	run_flow("no draft", "ok 8 ok", "m17a-input");
+	// The draft follows the typing: a held Back (Home, from every screen) keeps it, and sending it ends it. The
+	// open word gets its final letter when the draft comes back
+	{
+		static char s[600] = "ok 8 ok";
+		keys_for("שלום", true, s, sizeof s);
+		strcat(s, " long:back");
+		run_flow("draft typed", s, "home");
+		run_flow("draft sent", "ok 8 ok down down down down ok wait:500", NULL);
+		CHECK(last_sent() != NULL && strcmp(last_sent()->text, "שלום") == 0, "draft: \"%s\"",
+			last_sent() != NULL ? last_sent()->text : "");
+		run_flow("draft ended", "ok 8 ok", "m17a-input");
+	}
+	// Hold * deletes the word before the cursor: "שלום עולם" less its last word is "שלום " (the space stays)
+	{
+		static char s[600] = "ok 8 ok";
+		keys_for("שלום עולם", true, s, sizeof s);
+		strcat(s, " long:quick ok down down down down ok wait:500");
+		run_flow("word delete", s, NULL);
+		CHECK(last_sent() != NULL && strcmp(last_sent()->text, "שלום ") == 0, "word delete: \"%s\"",
+			last_sent() != NULL ? last_sent()->text : "");
+	}
+#endif
 	run_flow("back empty", "ok 8 ok back", "m17a-write");
 	// Back deletes; Left and Right move the cursor the way Hebrew reads (Left goes on)
 	{
@@ -217,7 +246,11 @@ int main(int argc, char **argv)
 			strcat(s, " 2 ok");
 		// the 41st was refused ("The message is full"); its OK keeps the 40
 		run_flow("full", s, "m17a-write");
+#if CONFIG_M17LINK_MSG_UX
+		run_flow("full", "ok 8 ok down down down down ok wait:500", NULL);	// the kept 80 bytes are the draft
+#else
 		run_flow("full", strcat(s, " down down down down ok wait:500"), NULL);
+#endif
 		CHECK(last_sent() != NULL && strlen(last_sent()->text) == 80, "full: %zu bytes sent",
 			last_sent() != NULL ? strlen(last_sent()->text) : 0u);
 	}

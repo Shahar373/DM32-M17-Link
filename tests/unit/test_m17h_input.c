@@ -340,8 +340,32 @@ static void test_malformed(void)
 	CHECK(m17h_in_key(&p.in, 10, false, 0) == M17H_IN_NOTHING, "key 10");
 }
 
+// Phase 11: word delete removes the word before the cursor and the spaces after it, keeps the rest in logical
+// order, and gives the word now at the end its final letter back
+static void test_delete_word(void)
+{
+	m17h_in_t in;
+	CHECK(m17h_in_init(&in, "שלום עולם ", 80, M17H_LAYOUT_ALPHA), "init");
+	CHECK(m17h_in_delete_word(&in) == M17H_IN_DONE && strcmp(in.buf, "שלום ") == 0, "word 1: \"%s\"", in.buf);
+	CHECK(m17h_in_delete_word(&in) == M17H_IN_DONE && strcmp(in.buf, "") == 0 && in.cur == 0, "word 2: \"%s\"", in.buf);
+	CHECK(m17h_in_delete_word(&in) == M17H_IN_NOTHING, "empty");
+	CHECK(m17h_in_init(&in, "התקבל מ-4Z5XYZ בשעה 12:45", 80, M17H_LAYOUT_ALPHA), "init mixed");
+	CHECK(m17h_in_delete_word(&in) == M17H_IN_DONE && strcmp(in.buf, "התקבל מ-4Z5XYZ בשעה ") == 0, "mixed: \"%s\"", in.buf);
+	CHECK(m17h_in_delete_word(&in) == M17H_IN_DONE && strcmp(in.buf, "התקבל מ-4Z5XYZ ") == 0, "mixed 2: \"%s\"", in.buf);
+	// In the middle: only the word before the cursor goes, the text after the cursor stays
+	CHECK(m17h_in_init(&in, "אני בדרך הביתה", 80, M17H_LAYOUT_ALPHA), "init mid");
+	for (int i = 0; i < 5; i++)		// back over "הביתה": the cursor after "בדרך "
+		m17h_in_move(&in, -1);
+	CHECK(m17h_in_delete_word(&in) == M17H_IN_DONE && strcmp(in.buf, "אני הביתה") == 0 &&
+		in.cur == strlen("אני "), "middle: \"%s\" cur %u", in.buf, in.cur);
+	// A word that loses its successor ends the text: its open letter becomes final (ש-ל-ו-מ typed, then a word)
+	CHECK(m17h_in_init(&in, "שלום אבג", 80, M17H_LAYOUT_ALPHA), "init final");
+	CHECK(m17h_in_delete_word(&in) == M17H_IN_DONE && strcmp(in.buf, "שלום ") == 0, "final kept: \"%s\"", in.buf);
+}
+
 int main(void)
 {
+	test_delete_word();
 	test_by_hand();
 	test_cursor_and_back();
 	test_lang_and_punct();

@@ -1,0 +1,104 @@
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -720,6 +720,11 @@
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_LINKQ)),-DCONFIG_M17LINK_LINKQ=1)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_QUICK_EDIT)),-DCONFIG_M17LINK_QUICK_EDIT=1)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_INBOX_ALL)),-DCONFIG_M17LINK_INBOX_ALL=1)
++# DM32-M17-Link (Phase 11, overlay 0305): the messaging experience: conversations by station, a RAM draft, message
++# details, the "delivery unknown" status, discard with confirmation (docs/phase11/MESSAGING_EXPERIENCE.md). Needs
++# CONFIG_M17LINK_INPUT and CONFIG_M17LINK_APPS
++CONFIG_M17LINK_MSG_UX ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_MSG_UX)),-DCONFIG_M17LINK_MSG_UX=1)
+ 
+ ## Numeric build values (board config.mk sets the defaults; the command line overrides)
+ # Display safe area in pixels: edges hidden by the bezel or lens. CONFIG_DISPLAY_INSET sets all four
+--- a/core/config.h
++++ b/core/config.h
+@@ -433,6 +433,13 @@
+ #if CONFIG_M17LINK_QUICK_EDIT && !CONFIG_M17LINK_INPUT
+ #error "CONFIG_M17LINK_QUICK_EDIT needs CONFIG_M17LINK_INPUT"
+ #endif
++// DM32-M17-Link (Phase 11, overlay 0305): conversations, the RAM draft, message details, "delivery unknown"
++#ifndef CONFIG_M17LINK_MSG_UX
++#define CONFIG_M17LINK_MSG_UX		0
++#endif
++#if CONFIG_M17LINK_MSG_UX && !(CONFIG_M17LINK_INPUT && CONFIG_M17LINK_APPS)
++#error "CONFIG_M17LINK_MSG_UX needs CONFIG_M17LINK_INPUT and CONFIG_M17LINK_APPS"
++#endif
+ // The text layer steps a character at a time (several bytes for one) when a build has Chinese or Hebrew
+ #define GFX_MULTIBYTE			(CONFIG_LANG_ZH || CONFIG_M17LINK_HEBREW)
+ 
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1210,6 +1210,8 @@
+ M17L_INPUT ?= 1
+ M17L_LAYOUT ?= 0
+ M17L_EXTRAS ?= 1
++# The Phase 11 messaging experience (overlay 0305): on with the keypad editor, as in m17link-integration
++M17L_MSG_UX ?= 1
+ # The extended message store (firmware/scripts/build_profiles.sh m17link-msg-long, overlay 0104)
+ M17L_MSG_LONG ?= 0
+ M17L_MSG_LONG_FLAGS := $(if $(filter 1,$(M17L_MSG_LONG)),-DCONFIG_M17LINK_MSG_LONG=1 -DM17L_MSGR_TEXT=160u -DM17L_MSGR_QUICK=12u -DM17L_MSGR_QUICK_LEN=48u)
+@@ -1221,7 +1223,8 @@
+ 		-DCONFIG_M17LINK_SPLASH_MIN=$(M17L_SPLASH_MIN) -DCONFIG_M17LINK_SPLASH_LOGO=$(M17L_SPLASH_LOGO) \
+ 		-DCONFIG_M17LINK_INPUT=$(M17L_INPUT) -DCONFIG_M17LINK_INPUT_LAYOUT=$(M17L_LAYOUT) \
+ 		-DCONFIG_M17LINK_NOTICES=$(M17L_EXTRAS) -DCONFIG_M17LINK_LINKQ=$(M17L_EXTRAS) \
+-		-DCONFIG_M17LINK_QUICK_EDIT=$(if $(filter 1,$(M17L_INPUT)),$(M17L_EXTRAS),0) -DCONFIG_M17LINK_INBOX_ALL=$(M17L_EXTRAS) $(M17L_MSG_LONG_FLAGS) -I$(ROOT)/m17link_apps -Isim -o $@ $(M17L_MAIN) $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
++		-DCONFIG_M17LINK_QUICK_EDIT=$(if $(filter 1,$(M17L_INPUT)),$(M17L_EXTRAS),0) -DCONFIG_M17LINK_INBOX_ALL=$(M17L_EXTRAS) \
++		-DCONFIG_M17LINK_MSG_UX=$(if $(filter 1,$(M17L_INPUT)),$(M17L_MSG_UX),0) $(M17L_MSG_LONG_FLAGS) -I$(ROOT)/m17link_apps -Isim -o $@ $(M17L_MAIN) $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
+ M17L_SIM_DEPS := uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(M17H_SRC) $(CORE)/ui/m17h_font_data.inc $(wildcard $(CORE)/ui/m17l_logo_*.inc) \
+ 		$(wildcard $(ROOT)/m17link_apps/*.h) sim/m17l_apps_sim.c
+ # the recommended layout (C), and A and B for the review gallery (docs/development/ui-previews/session3)
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -40,6 +40,11 @@
+ msgstr "לא נשלחה"
+ 
+ #: core/m17link/m17link_ui.c
++msgctxt "M17A_TOAST_DRAFT"
++msgid "Draft restored"
++msgstr "הטיוטה שוחזרה"
++
++#: core/m17link/m17link_ui.c
+ msgctxt "M17A_TOAST_LIMIT"
+ msgid "The text is too long. The limit in bytes is "
+ msgstr "הטקסט ארוך מדי. המגבלה בבתים היא "
+@@ -485,11 +490,26 @@
+ msgstr "לא"
+ 
+ #: core/m17link/m17link_ui.c
++msgctxt "M17A_ROW_DISCARD"
++msgid "Discard message"
++msgstr "מחיקת ההודעה"
++
++#: core/m17link/m17link_ui.c
+ msgctxt "M17A_ROW_SEND"
+ msgid "Send"
+ msgstr "שליחה"
+ 
+ #: core/m17link/m17link_ui.c
++msgctxt "M17A_TOAST_DISCARD_ASK"
++msgid "Select Discard again to delete this message"
++msgstr "יש לבחור שוב כדי למחוק את ההודעה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_TOAST_DISCARDED"
++msgid "Message discarded"
++msgstr "ההודעה נמחקה"
++
++#: core/m17link/m17link_ui.c
+ msgctxt "M17A_TOAST_HEB_EDIT"
+ msgid "Hebrew text cannot be edited on the radio. Send it, or write a new one"
+ msgstr "אי אפשר לערוך טקסט עברי במכשיר. יש לשלוח אותו או לכתוב חדש"
+@@ -605,6 +625,11 @@
+ msgstr "{OK סיום  חזרה מחיקה  # שפה  * מהיר|OK סיום  # שפה  * מהיר}"
+ 
+ #: core/m17link/m17link_ui.c
++msgctxt "M17A_IN_TOAST_WORD"
++msgid "Word deleted"
++msgstr "המילה נמחקה"
++
++#: core/m17link/m17link_ui.c
+ msgctxt "M17A_IN_TOAST_CLEARED"
+ msgid "Text cleared"
+ msgstr "הטקסט נוקה"

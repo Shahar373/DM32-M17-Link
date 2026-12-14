@@ -270,6 +270,23 @@ uint8_t m17h_in_backspace(m17h_in_t *in)
 	return M17H_IN_DONE;
 }
 
+uint8_t m17h_in_delete_word(m17h_in_t *in)
+{
+	in->key = -1;
+	if (in->cur == 0)
+		return M17H_IN_NOTHING;
+	// Back over the spaces before the cursor, then over the word: everything up to the previous space or the start
+	uint8_t p = in->cur;
+	while (p > 0 && in->buf[prev_off(in, p)] == ' ')
+		p = prev_off(in, p);
+	while (p > 0 && in->buf[prev_off(in, p)] != ' ')
+		p = prev_off(in, p);
+	del_at(in, p, (uint8_t)(in->cur - p));
+	in->cur = p;
+	norm_finals(in, false);
+	return M17H_IN_DONE;
+}
+
 void m17h_in_clear(m17h_in_t *in)
 {
 	in->len = in->cur = 0;

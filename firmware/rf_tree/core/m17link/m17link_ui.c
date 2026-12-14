@@ -103,11 +103,28 @@ static void input_open(void);
 #define QK_FOR_MESSAGE()	((void)0)
 #endif
 
+#if CONFIG_M17LINK_MSG_UX
+// One draft in RAM (Phase 11, docs/phase11/MESSAGING_EXPERIENCE.md): the text the editor last kept and its
+// destination. Write for the same destination opens with it; sending it or emptying it ends it. It is lost when the
+// radio turns off: nothing is written to flash
+static uint64_t d_dst;
+static char d_text[M17L_MSGR_TEXT + 1];
+static bool c_discard_ok;			// Discard was selected once: a second Select discards
+static void draft_restore(void);
+#endif
+
 static void compose_open(uint64_t dst, const char *utf8)
 {
 	m17l_apps_t *a = apps();
 	c_dst = dst;
 	str_copy(c_text, sizeof c_text, utf8 != NULL ? utf8 : "");
+#if CONFIG_M17LINK_MSG_UX
+	c_discard_ok = false;		// a Discard selected on an earlier visit asks again
+	if (c_text[0] == '\0' && d_text[0] != '\0' && d_dst == dst) {
+		draft_restore();
+		ui_toast(TR(M17A_TOAST_DRAFT, "Draft restored"));
+	}
+#endif
 	c_via = a != NULL ? a->msgr.set.via : M17L_VIA_PACKET;
 	ui_push(SCR_M17A_COMPOSE, 0);
 #if CONFIG_M17LINK_INPUT
@@ -933,7 +950,13 @@ const ui_scr_def_t m17a_sent_screen = {
 // ======================= write =======================
 enum { CO_TO, CO_TEXT, CO_ROUTE, CO_RECEIPT, CO_SEND, CO_N };
 
+#if CONFIG_M17LINK_MSG_UX
+// With text, a last row discards it (and the draft): two Selects, so one press never loses a message
+#define CO_DISCARD	CO_N
+static uint16_t co_count(void) { return CO_N + (c_text[0] != '\0'); }
+#else
 static uint16_t co_count(void) { return CO_N; }
+#endif
 
 static void co_item(uint16_t i, ui_item_t *it)
 {
@@ -967,6 +990,11 @@ static void co_item(uint16_t i, ui_item_t *it)
 		str_copy(it->value, sizeof it->value, c_dst == BCAST ? "-" : a != NULL && a->msgr.set.ask_receipt ?
 			TR(M17A_VALUE_YES, "Yes") : TR(M17A_VALUE_NO, "No"));
 		break;
+#if CONFIG_M17LINK_MSG_UX
+	case CO_DISCARD:
+		str_copy(it->label, sizeof it->label, TR(M17A_ROW_DISCARD, "Discard message"));
+		break;
+#endif
 	default:
 		str_copy(it->label, sizeof it->label, TR(M17A_ROW_SEND, "Send"));
 		if (c_text[0] == '\0')
@@ -981,6 +1009,23 @@ static void co_select(uint16_t i, bool hold)
 	m17l_apps_t *a = apps();
 	if (a == NULL)
 		return;
+#if CONFIG_M17LINK_MSG_UX
+	if (i == CO_DISCARD) {
+		if (!c_discard_ok) {
+			c_discard_ok = true;
+			ui_toast(TR(M17A_TOAST_DISCARD_ASK, "Select Discard again to delete this message"));
+			return;
+		}
+		c_discard_ok = false;
+		c_text[0] = '\0';
+		if (d_dst == c_dst)
+			d_text[0] = '\0';
+		ui_pop();
+		ui_toast(TR(M17A_TOAST_DISCARDED, "Message discarded"));
+		return;
+	}
+	c_discard_ok = false;
+#endif
 	switch (i) {
 	case CO_TO: to_for = 0; ui_push(SCR_M17A_TO, 0); return;
 	case CO_TEXT:
@@ -1039,6 +1084,10 @@ static void co_select(uint16_t i, bool hold)
 		ui_toast(TR(M17A_TOAST_QUEUED, "Goes out with your next 1600 PTT"));
 	else
 		ui_toast(TR(M17A_TOAST_SENDING, "Sending"));
+#if CONFIG_M17LINK_MSG_UX
+	if (m != NULL && d_dst == c_dst)
+		d_text[0] = '\0';	// the draft went out (a refused one stays in Sent, Send again)
+#endif
 	c_text[0] = '\0';
 }
 
@@ -1100,6 +1149,18 @@ static void input_open(void)
 	in_ed.auto_final = in_auto_final;
 	ui_push(SCR_M17A_INPUT, 0);
 }
+
+#if CONFIG_M17LINK_MSG_UX
+// The draft into Write's text, its words finished (final letters) by the editor, which is closed at this point
+static void draft_restore(void)
+{
+	if (m17h_in_init(&in_ed, d_text, IN_CAP, in_layout)) {
+		in_ed.auto_final = in_auto_final;
+		m17h_in_finish(&in_ed);
+		str_copy(c_text, sizeof c_text, in_ed.buf);
+	}
+}
+#endif
 
 #if CONFIG_M17LINK_QUICK_EDIT
 // Edit one of the radio's own quick replies: the same editor, with the messenger's quick reply limit
@@ -1318,10 +1379,10 @@ static bool in_key(const input_event_t *ev)
 		m17h_in_lang_next(&in_ed);
 		in_lang = in_ed.lang;
 	} else if (ev->action == ACT_QUICK && held) {
-		// Hold * clears (a held # is the talk target picker on every screen, a held Back goes Home; a held * locks
-		// the keys only from Home)
-		m17h_in_clear(&in_ed);
-		ui_toast(TR(M17A_IN_TOAST_CLEARED, "Text cleared"));
+		// Hold * deletes the word before the cursor (Phase 11; it cleared the whole text before). A held # is the
+		// talk target picker on every screen; a held * locks the keys only from Home
+		if (m17h_in_delete_word(&in_ed) == M17H_IN_DONE)
+			ui_toast(in_ed.len ? TR(M17A_IN_TOAST_WORD, "Word deleted") : TR(M17A_IN_TOAST_CLEARED, "Text cleared"));
 	} else if (ev->action == ACT_QUICK && press && !IN_QUICK()) {
 		m17h_in_confirm(&in_ed);
 		qk_into_editor = true;
@@ -1357,6 +1418,10 @@ static bool in_key(const input_event_t *ev)
 			}
 #endif
 			str_copy(c_text, sizeof c_text, in_ed.buf);
+#if CONFIG_M17LINK_MSG_UX
+			d_dst = c_dst;
+			str_copy(d_text, sizeof d_text, c_text);	// empty: no draft
+#endif
 			ui_pop();
 		}
 	} else if (ev->action == ACT_BACK && press) {
@@ -1372,6 +1437,14 @@ static bool in_key(const input_event_t *ev)
 	}
 	if (r == M17H_IN_FULL)
 		ui_toast(TR(M17A_IN_TOAST_FULL, "The message is full"));
+#if CONFIG_M17LINK_MSG_UX
+	// The draft follows the typing, so leaving any way (a held Back goes Home on every screen) keeps it. A quick
+	// reply being edited is not a draft. An open character is kept as typed; restoring finishes the words
+	if (!IN_QUICK() && ui_frame()->scr == SCR_M17A_INPUT) {
+		d_dst = c_dst;
+		str_copy(d_text, sizeof d_text, in_ed.buf);
+	}
+#endif
 	ui_dirty();
 	return true;
 }

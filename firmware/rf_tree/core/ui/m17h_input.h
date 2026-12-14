@@ -57,6 +57,8 @@ bool m17h_in_tick(m17h_in_t *in, uint32_t now);
 bool m17h_in_confirm(m17h_in_t *in);
 // Delete the character before the cursor
 uint8_t m17h_in_backspace(m17h_in_t *in);
+// Delete the word before the cursor and the spaces after it (Phase 11): back to the previous space or the start
+uint8_t m17h_in_delete_word(m17h_in_t *in);
 void m17h_in_clear(m17h_in_t *in);
 // Move the cursor one character in logical order (+1 later in the text, -1 earlier)
 uint8_t m17h_in_move(m17h_in_t *in, int dir);
