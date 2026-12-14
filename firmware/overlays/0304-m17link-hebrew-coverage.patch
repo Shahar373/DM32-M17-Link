@@ -1,0 +1,6464 @@
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -492,7 +492,7 @@
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_TOAST_HEB_EDIT"
+ msgid "Hebrew text cannot be edited on the radio. Send it, or write a new one"
+-msgstr ""
++msgstr "אי אפשר לערוך טקסט עברי במכשיר. יש לשלוח אותו או לכתוב חדש"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_TOAST_EMPTY"
+@@ -577,7 +577,7 @@
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_IN_UNIT_BYTES"
+ msgid " B  "
+-msgstr ""
++msgstr " B  "
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_IN_UNIT_LEFT"
+@@ -722,7 +722,7 @@
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_VALUE_POS"
+ msgid "pos "
+-msgstr ""
++msgstr "מיקום "
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_TITLE_STATIONS"
+@@ -792,17 +792,17 @@
+ #: core/m17link/m17link_ui.c core/ui/ui_menus.c
+ msgctxt "M17L_VALUE_ON"
+ msgid "ON"
+-msgstr ""
++msgstr "פועל"
+ 
+ #: core/m17link/m17link_ui.c core/ui/ui_menus.c
+ msgctxt "M17L_VALUE_OFF"
+ msgid "Off"
+-msgstr ""
++msgstr "כבוי"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SET_BODY"
+ msgid "Position and battery go only inside your own 1600 voice transmissions, and only while on. Receipts too: the radio never transmits by itself. All off at power-up."
+-msgstr ""
++msgstr "מיקום וסוללה נשלחים רק בתוך שידורי הקול שלך ב-1600, ורק כשהם פועלים. גם אישורי קבלה: המכשיר לעולם לא משדר מעצמו. הכול כבוי בהדלקה."
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_TITLE_SET"
+@@ -812,107 +812,107 @@
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_PEER"
+ msgid "Peer station"
+-msgstr ""
++msgstr "תחנה עמיתה"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_PICK"
+ msgid "pick one"
+-msgstr ""
++msgstr "בחירה"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_COUNT"
+ msgid "Packets"
+-msgstr ""
++msgstr "חבילות"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_INTERVAL"
+ msgid "Every"
+-msgstr ""
++msgstr "כל"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_PAYLOAD"
+ msgid "Test bytes"
+-msgstr ""
++msgstr "בתי בדיקה"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_STOP"
+ msgid "Stop the test"
+-msgstr ""
++msgstr "עצירת הבדיקה"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_START"
+ msgid "Start test (transmits)"
+-msgstr ""
++msgstr "התחלת בדיקה (משדר)"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_RESPOND"
+ msgid "Answer a peer's test"
+-msgstr ""
++msgstr "מענה לבדיקת עמית"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_CLEAR"
+ msgid "Clear results"
+-msgstr ""
++msgstr "ניקוי תוצאות"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_STOPPED"
+ msgid "Test stopped"
+-msgstr ""
++msgstr "הבדיקה נעצרה"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_NEED_PEER"
+ msgid "Pick the peer station first"
+-msgstr ""
++msgstr "יש לבחור קודם תחנה עמיתה"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_RESP_OFF"
+ msgid "No longer answering"
+-msgstr ""
++msgstr "המענה הופסק"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_TX"
+ msgid "TX "
+-msgstr ""
++msgstr "TX "
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_REFUSED"
+ msgid " refused)"
+-msgstr ""
++msgstr " נדחו)"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_ECHO"
+ msgid "  echo "
+-msgstr ""
++msgstr "  הד "
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_RTT"
+ msgid "  RTT "
+-msgstr ""
++msgstr "  RTT "
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_RT_LOSS"
+ msgid "Round-trip loss "
+-msgstr ""
++msgstr "אובדן הלוך-חזור "
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_RX"
+ msgid "RX "
+-msgstr ""
++msgstr "RX "
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_LOST"
+ msgid " lost "
+-msgstr ""
++msgstr " אבדו "
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_GOODPUT"
+ msgid "Goodput "
+-msgstr ""
++msgstr "תפוקה "
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_VOICE"
+ msgid " bit/s  voice "
+-msgstr ""
++msgstr " bit/s  קול "
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_TITLE_LT"
+@@ -922,7 +922,7 @@
+ #: core/m17link/m17link_ui.c core/ui/ui_menus.c
+ msgctxt "M17L_ASK_NO"
+ msgid "No"
+-msgstr ""
++msgstr "לא"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LTA_YES"
+@@ -932,22 +932,22 @@
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LTA_STARTED"
+ msgid "Test running"
+-msgstr ""
++msgstr "הבדיקה פועלת"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LTA_RESPONDING"
+ msgid "Answering for 10 min"
+-msgstr ""
++msgstr "עונה למשך 10 min"
+ 
+ #: core/m17link/m17link_ui.c core/ui/ui_menus.c
+ msgctxt "M17L_TOAST_REMOTE_KEYS"
+ msgid "Use the radio's own keys"
+-msgstr ""
++msgstr "יש להשתמש במקשי המכשיר"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LTA_REFUSED"
+ msgid "Not started: M17 channel and callsign?"
+-msgstr ""
++msgstr "לא הופעל: ערוץ M17 ואות קריאה?"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LTA_NO"
+@@ -957,27 +957,27 @@
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LTA_RUN"
+ msgid "Transmit "
+-msgstr ""
++msgstr "שידור "
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LTA_PACKETS_TO"
+ msgid " test packets to "
+-msgstr ""
++msgstr " חבילות בדיקה אל "
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LTA_OVER"
+ msgid " over "
+-msgstr ""
++msgstr " במשך "
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LTA_RESP"
+ msgid "Answer each test packet addressed to you, for 10 minutes (500 at most)?"
+-msgstr ""
++msgstr "לענות לכל חבילת בדיקה הממוענת אליך, למשך 10 דקות (עד 500)?"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LTA_RULES"
+ msgid "Only with a cooperating station, on a frequency you may use. TX checks stay."
+-msgstr ""
++msgstr "רק עם תחנה משתפת פעולה, בתדר מותר לך. בדיקות TX נשארות."
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_TITLE_LTA"
+@@ -992,7 +992,7 @@
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_HEALTH_FOOT"
+ msgid "- : not measured on this radio. Debug Link and Web Control show all values."
+-msgstr ""
++msgstr "- : לא נמדד במכשיר זה. Debug Link ו-Web Control מציגים הכול."
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_TITLE_HEALTH"
+@@ -1002,37 +1002,37 @@
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SC_TX"
+ msgid "Not while transmitting"
+-msgstr ""
++msgstr "לא בזמן שידור"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SC_RX"
+ msgid "Not while a signal is received"
+-msgstr ""
++msgstr "לא בזמן קליטת אות"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SC_VFO"
+ msgid "Open the VFO first"
+-msgstr ""
++msgstr "יש לפתוח קודם VFO"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SC_SCAN"
+ msgid "Stop scan or dual watch first"
+-msgstr ""
++msgstr "יש לעצור סריקה או האזנה כפולה"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SC_HOTSPOT"
+ msgid "Not in hotspot mode"
+-msgstr ""
++msgstr "לא במצב נקודה חמה"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SC_OFF"
+ msgid "Trial: off. RX only"
+-msgstr ""
++msgstr "ניסיון: כבוי. RX בלבד"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SC_NONE"
+ msgid "Not in this build"
+-msgstr ""
++msgstr "לא בגרסה זו"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_TITLE_SCOPE"
+@@ -1042,52 +1042,52 @@
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SC_SWEEP"
+ msgid "Run "
+-msgstr ""
++msgstr "הפעלה "
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SC_IDLE"
+ msgid "Stop "
+-msgstr ""
++msgstr "עצירה "
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SC_KHZ"
+ msgid " kHz/step "
+-msgstr ""
++msgstr " kHz/צעד "
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SC_HINT_ON"
+ msgid "OK: on till power-off"
+-msgstr ""
++msgstr "OK: פועל עד כיבוי"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SC_HINT_TUNE"
+ msgid "Hold OK tune  0 clear"
+-msgstr ""
++msgstr "החזקת OK כוונון  0 ניקוי"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SC_HINT"
+ msgid "OK run  1 once  # step"
+-msgstr ""
++msgstr "OK הפעלה  1 פעם  # צעד"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SC_TUNED"
+ msgid "VFO tuned"
+-msgstr ""
++msgstr "VFO כוונן"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SC_KEYS"
+ msgid "Use the radio's own keys"
+-msgstr ""
++msgstr "יש להשתמש במקשי המכשיר"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SC_ON"
+ msgid "Band scope on (receive only)"
+-msgstr ""
++msgstr "סורק תדרים פועל (קליטה בלבד)"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SC_RANGE"
+ msgid "Out of the receive range"
+-msgstr ""
++msgstr "מחוץ לתחום הקליטה"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_TOAST_FROM"
+@@ -1107,7 +1107,7 @@
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_LT_DONE"
+ msgid "Link test done"
+-msgstr ""
++msgstr "בדיקה הסתיימה"
+ 
+ #: core/satellite/ui.c
+ msgctxt "SATELLITE_ERR_TLE_SAVE"
+@@ -1127,67 +1127,67 @@
+ #: core/support/support_info.c
+ msgctxt "ABOUT_VALUE_SOURCE_OFFICIAL"
+ msgid "CI build"
+-msgstr ""
++msgstr "בניית CI"
+ 
+ #: core/support/support_info.c
+ msgctxt "ABOUT_VALUE_SOURCE_SERVICE"
+ msgid "Build service"
+-msgstr ""
++msgstr "שירות בנייה"
+ 
+ #: core/support/support_info.c
+ msgctxt "ABOUT_VALUE_SOURCE_PR"
+ msgid "Pull request"
+-msgstr ""
++msgstr "בקשת מיזוג"
+ 
+ #: core/support/support_info.c
+ msgctxt "ABOUT_VALUE_SOURCE_LOCAL"
+ msgid "Local build"
+-msgstr ""
++msgstr "בנייה מקומית"
+ 
+ #: core/support/support_info.c
+ msgctxt "ABOUT_VALUE_SOURCE_FORK"
+ msgid "Fork"
+-msgstr ""
++msgstr "פיצול"
+ 
+ #: core/support/support_info.c
+ msgctxt "ABOUT_VALUE_SOURCE_UNKNOWN"
+ msgid "Unknown"
+-msgstr ""
++msgstr "לא ידוע"
+ 
+ #: core/support/support_info.c
+ msgctxt "ABOUT_LABEL_MCU"
+ msgid "MCU: "
+-msgstr ""
++msgstr "מעבד: "
+ 
+ #: core/support/support_info.c
+ msgctxt "ABOUT_LABEL_FLASH"
+ msgid "Flash: "
+-msgstr ""
++msgstr "זיכרון: "
+ 
+ #: core/support/support_info.c
+ msgctxt "ABOUT_LABEL_DISPLAY"
+ msgid "Display: "
+-msgstr ""
++msgstr "תצוגה: "
+ 
+ #: core/support/support_info.c
+ msgctxt "ABOUT_LABEL_DMR_CHIP"
+ msgid "DMR chip: "
+-msgstr ""
++msgstr "שבב DMR: "
+ 
+ #: core/support/support_info.c
+ msgctxt "ABOUT_LABEL_RF_CHIP"
+ msgid "RF chip: "
+-msgstr ""
++msgstr "שבב RF: "
+ 
+ #: core/support/support_info.c
+ msgctxt "ABOUT_LABEL_HARDWARE"
+ msgid "Hardware: "
+-msgstr ""
++msgstr "חומרה: "
+ 
+ #: core/support/support_info.c
+ msgctxt "ABOUT_VALUE_HWOPT_UNSET"
+ msgid "not set"
+-msgstr ""
++msgstr "לא הוגדר"
+ 
+ #: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
+ msgctxt "VALUE_OFF"
+@@ -1197,7 +1197,7 @@
+ #: core/ui/fmt.c
+ msgctxt "PART_AGO"
+ msgid " ago"
+-msgstr ""
++msgstr " קודם"
+ 
+ #: core/ui/m17l_home.c
+ msgctxt "M17H_HOME_VD1600"
+@@ -1312,7 +1312,7 @@
+ #: core/ui/m17l_home.c
+ msgctxt "M17H_HOME_PC"
+ msgid "PC"
+-msgstr ""
++msgstr "PC"
+ 
+ #: core/ui/m17l_home.c
+ msgctxt "M17H_HOME_LAST"
+@@ -1372,152 +1372,152 @@
+ #: core/ui/m17l_splash.c
+ msgctxt "M17L_SPLASH_TAGLINE"
+ msgid "Digital Voice & Data"
+-msgstr ""
++msgstr "קול ומידע דיגיטליים"
+ 
+ #: core/ui/ui_app.c core/ui/ui_screens.c
+ msgctxt "HOME_HINT_MENU_QUICK"
+ msgid "OK Menu  * Quick"
+-msgstr ""
++msgstr "OK תפריט  * מהיר"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "HOME_HINT_MENU_HOLD_QUICK"
+ msgid "OK Menu  Hold OK Quick"
+-msgstr ""
++msgstr "OK תפריט  החזקת OK מהיר"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "CPLUG_TOAST_NOT_SAVED"
+ msgid "Not saved"
+-msgstr ""
++msgstr "לא נשמר"
+ 
+ #: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "VALUE_ALL_CALL"
+ msgid "All call"
+-msgstr ""
++msgstr "שיחה לכולם"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "TALK_TOAST_FOR_NOW_ONLY"
+ msgid "For now only: save it in qdmr"
+-msgstr ""
++msgstr "לעכשיו בלבד: יש לשמור ב-qdmr"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "WHY_TALK_TARGET_NOT_IN_BUILD"
+ msgid "Talk target: not in this build"
+-msgstr ""
++msgstr "יעד דיבור: לא בגרסה הזו"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "TALK_TOAST_DEFAULT_NOW"
+ msgid "Default now: "
+-msgstr ""
++msgstr "ברירת מחדל כעת: "
+ 
+ #: core/ui/ui_app.c
+ msgctxt "TALK_TOAST_TALKING_TO"
+ msgid "Talking to "
+-msgstr ""
++msgstr "מדבר אל "
+ 
+ #: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "EMPTY_NO_CALLS_HEARD"
+ msgid "No calls heard yet"
+-msgstr ""
++msgstr "עדיין לא נשמעו שיחות"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "MSG_BANNER_FROM"
+ msgid "Message from "
+-msgstr ""
++msgstr "הודעה מאת "
+ 
+ #: core/ui/ui_app.c
+ msgctxt "BANNER_SENT_TO"
+ msgid "Sent to "
+-msgstr ""
++msgstr "נשלחה אל "
+ 
+ #: core/ui/ui_app.c
+ msgctxt "MSG_BANNER_DELIVERED_TO"
+ msgid "Delivered to "
+-msgstr ""
++msgstr "נמסר אל "
+ 
+ #: core/ui/ui_app.c
+ msgctxt "SHARE_BANNER_NOT_SENT_TO"
+ msgid "Not sent to "
+-msgstr ""
++msgstr "לא נשלח אל "
+ 
+ #: core/ui/ui_app.c
+ msgctxt "BANNER_NO_ANSWER_FROM"
+ msgid "No answer from "
+-msgstr ""
++msgstr "אין מענה מאת "
+ 
+ #: core/ui/ui_app.c
+ msgctxt "MSG_BANNER_NOT_DELIVERED"
+ msgid "Not delivered: send again"
+-msgstr ""
++msgstr "לא נמסר: יש לשלוח שוב"
+ 
+ #: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "QUICK_VALUE_ALL"
+ msgid "All"
+-msgstr ""
++msgstr "הכל"
+ 
+ #: core/ui/ui_app.c core/ui/ui_menus.c
+ msgctxt "MSG_M17_RESULT_BUSY"
+ msgid "Channel busy: try again"
+-msgstr ""
++msgstr "ערוץ תפוס: יש לנסות שוב"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "MSG_M17_RESULT_REFUSED"
+ msgid "Radio refused the message"
+-msgstr ""
++msgstr "המכשיר דחה את ההודעה"
+ 
+ #: core/ui/ui_app.c core/ui/ui_menus.c
+ msgctxt "M17_TOAST_CHANNEL_CHANGED"
+ msgid "Channel changed"
+-msgstr ""
++msgstr "הערוץ שונה"
+ 
+ #: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "M17_DENY_CALLSIGN"
+ msgid "M17: set your callsign"
+-msgstr ""
++msgstr "M17: צריך אות קריאה"
+ 
+ #: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "M17_DENY_RX_ONLY"
+ msgid "M17: receive only"
+-msgstr ""
++msgstr "M17: קליטה בלבד"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "MSG_M17_RESULT_FAILED"
+ msgid "Message was not sent"
+-msgstr ""
++msgstr "ההודעה לא נשלחה"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "ALERT_BANNER_FROM"
+ msgid "Call alert from "
+-msgstr ""
++msgstr "התראת שיחה מאת "
+ 
+ #: core/ui/ui_app.c core/ui/ui_screens.c
+ msgctxt "HINT_PTT_REPLIES"
+ msgid "PTT replies"
+-msgstr ""
++msgstr "PTT למענה"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "CALL_BANNER_PRIVATE_FROM"
+ msgid "Private call from "
+-msgstr ""
++msgstr "שיחה פרטית מאת "
+ 
+ #: core/ui/ui_app.c
+ msgctxt "CHECK_BANNER_ANSWERED"
+ msgid "answered ("
+-msgstr ""
++msgstr "ענה ("
+ 
+ #: core/ui/ui_app.c
+ msgctxt "BANNER_OFF_OR_OUT_OF_RANGE"
+ msgid "Off or out of range: try later"
+-msgstr ""
++msgstr "כבוי או מחוץ לטווח: לנסות שוב"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "HOTSPOT_BANNER_STARTED_BY_HOST"
+ msgid "Hotspot started by host"
+-msgstr ""
++msgstr "נקודה חמה הופעלה מהמחשב"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "HOTSPOT_BANNER_OK_STOPS"
+ msgid "OK stops it"
+-msgstr ""
++msgstr "OK לעצירה"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "APRS_BANNER_MSG_FROM"
+@@ -1527,407 +1527,407 @@
+ #: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_svc_zone.c
+ msgctxt "TOAST_SAVE_FAILED"
+ msgid "Couldn't save: try again"
+-msgstr ""
++msgstr "השמירה נכשלה: נסו שוב"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "ALERT_BANNER_ANSWERED"
+ msgid " answered the alert"
+-msgstr ""
++msgstr " ענה להתראה"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "AUTOOFF_BANNER_FAILED"
+ msgid "Couldn't switch off"
+-msgstr ""
++msgstr "הכיבוי נכשל"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "AUTOOFF_BANNER_TURN_KNOB_OFF"
+ msgid "Turn the knob off"
+-msgstr ""
++msgstr "לכבות בכפתור"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "SHARE_BANNER_CHANNEL_FROM"
+ msgid "⤓ Channel from "
+-msgstr ""
++msgstr "⤓ ערוץ מאת "
+ 
+ #: core/ui/ui_app.c
+ msgctxt "SHARE_BANNER_ZONE_FROM"
+ msgid "⤓ Zone from "
+-msgstr ""
++msgstr "⤓ אזור מאת "
+ 
+ #: core/ui/ui_app.c core/ui/ui_screens.c
+ msgctxt "SHARE_BANNER_TRY_ON_DMR"
+ msgid "Try again on a DMR channel"
+-msgstr ""
++msgstr "יש לנסות שוב בערוץ DMR"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "SHARE_BANNER_UPDATED"
+ msgid "Updated "
+-msgstr ""
++msgstr "עודכן "
+ 
+ #: core/ui/ui_app.c
+ msgctxt "SHARE_BANNER_IMPORTED"
+ msgid "Imported "
+-msgstr ""
++msgstr "יובא "
+ 
+ #: core/ui/ui_app.c
+ msgctxt "SHARE_BANNER_SYSTEM_MISSING"
+ msgid " trunked: system not set up"
+-msgstr ""
++msgstr " טראנקינג: המערכת לא הוגדרה"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "SHARE_BANNER_CHANNEL_RX_ONLY"
+ msgid " channel, receive only"
+-msgstr ""
++msgstr " ערוץ, קליטה בלבד"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "SHARE_BANNER_CHANNELS_RX_ONLY"
+ msgid " channels, receive only"
+-msgstr ""
++msgstr " ערוצים, קליטה בלבד"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "SHARE_BANNER_NOT_IMPORTED"
+ msgid "Zone not imported"
+-msgstr ""
++msgstr "האזור לא יובא"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "FREQ_TOAST_BANDS"
+ msgid "Bands: "
+-msgstr ""
++msgstr "תחומים: "
+ 
+ #: core/ui/ui_app.c
+ msgctxt "FREQ_TOAST_TYPE_MHZ_DIGITS"
+ msgid "Type at least the MHz digits"
+-msgstr ""
++msgstr "יש להקליד לפחות את ספרות ה-MHz"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "FREQ_TOAST_NOT_IN_BAND"
+ msgid "Not in a band: type more digits"
+-msgstr ""
++msgstr "מחוץ לתחום: יש להקליד עוד ספרות"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "FREQ_TOAST_ALL_DIGITS_TYPED"
+ msgid "All digits typed: OK or # tunes"
+-msgstr ""
++msgstr "כל הספרות הוקלדו: OK או # לכוונון"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "DMON_TOAST_ON"
+ msgid "Digital monitor on"
+-msgstr ""
++msgstr "ניטור דיגיטלי פועל"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "DMON_TOAST_OFF"
+ msgid "Digital monitor off"
+-msgstr ""
++msgstr "ניטור דיגיטלי כבוי"
+ 
+ #: core/ui/ui_app.c core/ui/ui_screens.c
+ msgctxt "LOCK_HINT_HOLD_STAR"
+ msgid "{Keys locked: hold * to unlock|Locked: hold * to unlock}"
+-msgstr ""
++msgstr "{מקשים נעולים: להחזקת * לשחרור|נעול: להחזקת * לשחרור}"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "LOCK_HINT_HOLD_BACK"
+ msgid "{Keys locked: hold Back to unlock|Locked: hold Back to unlock}"
+-msgstr ""
++msgstr "{מקשים נעולים: להחזקת חזרה לשחרור|נעול: להחזקת חזרה לשחרור}"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "CHAN_TOAST_VFO_SAVES_ITSELF"
+ msgid "VFO settings save automatically"
+-msgstr ""
++msgstr "הגדרות VFO נשמרות אוטומטית"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "CHAN_TOAST_STOP_HOTSPOT_TO_SAVE"
+ msgid "Stop hotspot to save"
+-msgstr ""
++msgstr "לעצור נקודה חמה לשמירה"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "CHAN_TOAST_NOTHING_TO_SAVE"
+ msgid "Nothing to save"
+-msgstr ""
++msgstr "אין מה לשמור"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "CHAN_TOAST_PICK_SAVED_CHANNEL"
+ msgid "Pick a saved channel"
+-msgstr ""
++msgstr "יש לבחור ערוץ שמור"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "CHAN_TOAST_SAVING_UNAVAILABLE"
+ msgid "Channel saving unavailable"
+-msgstr ""
++msgstr "שמירת ערוצים לא זמינה"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "CHAN_TOAST_SAVED_TO_CHANNEL"
+ msgid "Saved to channel"
+-msgstr ""
++msgstr "נשמר לערוץ"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "CHAN_TOAST_SAVE_BUSY"
+ msgid "Save busy: try again"
+-msgstr ""
++msgstr "עסוק בשמירה: לנסות שוב"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "ZONE_TOAST_HOME_ZONE"
+ msgid "Home zone: "
+-msgstr ""
++msgstr "אזור בית: "
+ 
+ #: core/ui/ui_app.c core/ui/ui_menus.c
+ msgctxt "ZONE_TOAST_ZONE"
+ msgid "Zone: "
+-msgstr ""
++msgstr "אזור: "
+ 
+ #: core/ui/ui_app.c core/ui/ui_dual.c
+ msgctxt "ZONE_TOAST_ONLY_ONE"
+ msgid "Only one zone"
+-msgstr ""
++msgstr "יש רק אזור אחד"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "VFO_TOAST_COPIED"
+ msgid "Copied to VFO"
+-msgstr ""
++msgstr "הועתק ל-VFO"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "VFO_TOAST_ALREADY_IN_VFO"
+ msgid "Already in VFO"
+-msgstr ""
++msgstr "כבר ב-VFO"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "WHY_VFO_NO_DMR_IN_BUILD"
+ msgid "VFO: no DMR in this build"
+-msgstr ""
++msgstr "VFO: אין DMR בגרסה הזו"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "WHY_VFO_NO_FM_IN_BUILD"
+ msgid "VFO: no FM in this build"
+-msgstr ""
++msgstr "VFO: אין FM בגרסה הזו"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "VFO_WHY_OUTSIDE_BANDS"
+ msgid "VFO: frequency outside its bands"
+-msgstr ""
++msgstr "VFO: התדר מחוץ לפסים"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "WHY_VFO_NOT_IN_BUILD"
+ msgid "VFO: not in this build"
+-msgstr ""
++msgstr "VFO: לא בגרסה הזו"
+ 
+ #: core/ui/ui_app.c core/ui/ui_dual.c core/ui/ui_menus.c
+ msgctxt "VFO_TOAST_BACK_TO_CHANNELS"
+ msgid "Back to channels"
+-msgstr ""
++msgstr "חזרה לערוצים"
+ 
+ #: core/ui/ui_app.c core/ui/ui_menus.c
+ msgctxt "WHY_SCAN_NOT_IN_BUILD"
+ msgid "Scan: not in this build"
+-msgstr ""
++msgstr "סריקה: לא בגרסה הזו"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "SCAN_TOAST_STOPPED"
+ msgid "Scan stopped"
+-msgstr ""
++msgstr "הסריקה נעצרה"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "SCAN_TOAST_SCANNING_BAND"
+ msgid "Scanning the band"
+-msgstr ""
++msgstr "סריקת התחום"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "SCAN_TOAST_SCANNING_ZONE"
+ msgid "Scanning this zone"
+-msgstr ""
++msgstr "סריקת אזור זה"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "SCAN_TOAST_NOT_SCANNING"
+ msgid "Not scanning"
+-msgstr ""
++msgstr "אין סריקה"
+ 
+ #: core/ui/ui_app.c core/ui/ui_menus.c
+ msgctxt "SCAN_TOAST_SKIPPED_UNTIL_STOP"
+ msgid "Skipped until the scan stops"
+-msgstr ""
++msgstr "דולג עד סוף הסריקה"
+ 
+ #: core/ui/ui_app.c core/ui/ui_menus.c
+ msgctxt "SCAN_TOAST_NOTHING_TO_SKIP"
+ msgid "Nothing to skip yet"
+-msgstr ""
++msgstr "עוד אין על מה לדלג"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "TALK_TOAST_DEFAULT"
+ msgid "Default: "
+-msgstr ""
++msgstr "ברירת מחדל: "
+ 
+ #: core/ui/ui_app.c
+ msgctxt "DIAL_TOAST_SPEED_DIAL"
+ msgid "Speed dial "
+-msgstr ""
++msgstr "חיוג מקוצר "
+ 
+ #: core/ui/ui_app.c
+ msgctxt "DIAL_TOAST_IS_EMPTY"
+ msgid " is empty: set it in qdmr"
+-msgstr ""
++msgstr " ריק: יש להגדיר ב-qdmr"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "HOME_TOAST_REPLY_ENDED"
+ msgid "Reply ended"
+-msgstr ""
++msgstr "המענה הסתיים"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "HOME_TOAST_CHANGES_UNDONE"
+ msgid "Changes undone"
+-msgstr ""
++msgstr "השינויים בוטלו"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_CANT_TX_THERE"
+ msgid "Can't transmit there"
+-msgstr ""
++msgstr "אין אפשרות לשדר שם"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "WHY_COLOR_CODE_NOT_IN_BUILD"
+ msgid "Color code: not in this build"
+-msgstr ""
++msgstr "קוד צבע: לא בגרסה הזו"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_WHY_FM_ONLY_DMR_CHANNEL"
+ msgid "FM only: this is a DMR channel"
+-msgstr ""
++msgstr "רק FM: זה ערוץ DMR"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_WHY_FM_ONLY_P25_CHANNEL"
+ msgid "FM only: this is a P25 channel"
+-msgstr ""
++msgstr "רק FM: זה ערוץ P25"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_WHY_FM_ONLY_NXDN_CHANNEL"
+ msgid "FM only: this is NXDN"
+-msgstr ""
++msgstr "רק FM: זה NXDN"
+ 
+ #: core/ui/ui_app.c core/ui/ui_menus.c
+ msgctxt "WHY_NOT_IN_BUILD"
+ msgid "Not in this build"
+-msgstr ""
++msgstr "לא בגרסה הזו"
+ 
+ #: core/ui/ui_app.c core/ui/ui_menus.c
+ msgctxt "WHY_PRIVACY_NOT_IN_BUILD"
+ msgid "Privacy: not in this build"
+-msgstr ""
++msgstr "פרטיות: לא בגרסה הזו"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "WHY_VFO_ONE_MODE_IN_BUILD"
+ msgid "VFO: one mode in this build"
+-msgstr ""
++msgstr "VFO: מצב אחד בגרסה הזו"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
+ msgid "VOX: not on this radio yet"
+-msgstr ""
++msgstr "VOX: עוד לא במכשיר הזה"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "HOME_TOAST_KEY_NOT_USED"
+ msgid "Not used here"
+-msgstr ""
++msgstr "לא בשימוש כאן"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
+ msgid "Bandwidth 25 kHz"
+-msgstr ""
++msgstr "רוחב פס 25 kHz"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_BANDWIDTH_12_5_KHZ"
+ msgid "Bandwidth 12.5 kHz"
+-msgstr ""
++msgstr "רוחב פס 12.5 kHz"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_TONE_KEYS"
+ msgid "Up/Dn tone  # TX/RX"
+-msgstr ""
++msgstr "Up/Dn טון  # TX/RX"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_WHY_AM_ONLY_AIR_BAND"
+ msgid "AM only in the air band"
+-msgstr ""
++msgstr "רק AM בתחום התעופה"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_WHY_FM_ONLY_BROADCAST"
+ msgid "FM only in the broadcast band"
+-msgstr ""
++msgstr "רק FM בתחום השידורים"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_VOX_OFF"
+ msgid "VOX off"
+-msgstr ""
++msgstr "VOX כבוי"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_VOX_ON"
+ msgid "VOX on: speak to transmit"
+-msgstr ""
++msgstr "VOX פועל: דיבור משדר"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_TIMESLOT_1"
+ msgid "Timeslot 1"
+-msgstr ""
++msgstr "חריץ זמן 1"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_TIMESLOT_2"
+ msgid "Timeslot 2"
+-msgstr ""
++msgstr "חריץ זמן 2"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_TIMESLOT_1_FOR_NOW"
+ msgid "Timeslot 1 for now"
+-msgstr ""
++msgstr "חריץ זמן 1 זמנית"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_TIMESLOT_2_FOR_NOW"
+ msgid "Timeslot 2 for now"
+-msgstr ""
++msgstr "חריץ זמן 2 זמנית"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_PRIVACY_ON_FOR_NOW"
+ msgid "Privacy on for now"
+-msgstr ""
++msgstr "פרטיות פועלת זמנית"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_PRIVACY_OFF"
+ msgid "Privacy off"
+-msgstr ""
++msgstr "פרטיות כבויה"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_WHY_NO_PRIVACY_KEY"
+ msgid "No privacy key: set one in Settings > Privacy"
+-msgstr ""
++msgstr "אין מפתח פרטיות: יש להגדיר בהגדרות > פרטיות"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_POWER"
+ msgid "Power "
+-msgstr ""
++msgstr "הספק "
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_ALL_DIGITS_TYPED"
+ msgid "All digits typed: OK sets TX"
+-msgstr ""
++msgstr "כל הספרות הוקלדו: OK קובע TX"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_TONE_RX_AND_TX"
+ msgid "Tone for RX and TX"
+-msgstr ""
++msgstr "טון ל-RX ול-TX"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_TONE_TX_ONLY"
+ msgid "Tone for TX only"
+-msgstr ""
++msgstr "טון ל-TX בלבד"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_TONE_RX_ONLY"
+ msgid "Tone for RX only"
+-msgstr ""
++msgstr "טון ל-RX בלבד"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "TOAST_NO_ACTIONS_HERE"
+ msgid "No actions here"
+-msgstr ""
++msgstr "אין פעולות כאן"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "EMERG_TOAST_ACKNOWLEDGED"
+ msgid "Emergency acknowledged"
+-msgstr ""
++msgstr "החירום אושר"
+ 
+ #: core/ui/ui_app.c core/ui/ui_menus.c
+ msgctxt "HOTSPOT_TOAST_STOPPED"
+@@ -1942,117 +1942,117 @@
+ #: core/ui/ui_app.c
+ msgctxt "LIST_TOAST_NO_ITEM_NUMBER"
+ msgid "No item with that number"
+-msgstr ""
++msgstr "אין פריט עם מספר זה"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "LIST_TOAST_NOTHING_TO_SAVE"
+ msgid "Nothing to save here"
+-msgstr ""
++msgstr "אין מה לשמור כאן"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "LIST_TOAST_NOTHING_TO_OPEN"
+ msgid "Nothing to open"
+-msgstr ""
++msgstr "אין מה לפתוח"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "LIST_TITLE_FIND"
+ msgid "Find: "
+-msgstr ""
++msgstr "חיפוש: "
+ 
+ #: core/ui/ui_app.c core/ui/ui_find.c
+ msgctxt "LIST_EMPTY_NO_MATCH"
+ msgid "No match: Back deletes a key"
+-msgstr ""
++msgstr "אין התאמה: חזרה מוחקת תו"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "SET_TOAST_RX_PAST_BANDS"
+ msgid "Receive only. Sensitivity not rated"
+-msgstr ""
++msgstr "קליטה בלבד. הרגישות לא מדורגת"
+ 
+ #: core/ui/ui_app.c core/ui/ui_menus.c
+ msgctxt "WHY_EMERGENCY_NOT_IN_BUILD"
+ msgid "Emergency: not in this build"
+-msgstr ""
++msgstr "חירום: לא בגרסה הזו"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "EMERG_WHY_NEEDS_DMR_AND_ID"
+ msgid "Emergency needs a DMR channel and ID"
+-msgstr ""
++msgstr "חירום דורש ערוץ DMR ו-ID"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "EMERG_TOAST_SENT"
+ msgid "EMERGENCY sent: hold again to cancel"
+-msgstr ""
++msgstr "חירום נשלח: להחזקה שוב לביטול"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "EMERG_TOAST_CANCELED"
+ msgid "Emergency canceled"
+-msgstr ""
++msgstr "החירום בוטל"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "HOME_WHY_CALL_BACK_DMR_ONLY"
+ msgid "Call back: DMR only"
+-msgstr ""
++msgstr "חיוג חוזר: DMR בלבד"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "LOCK_TOAST_PTT_OFF_HOLD_STAR"
+ msgid "PTT is off while locked: hold * to unlock"
+-msgstr ""
++msgstr "PTT כבוי בנעילה: להחזקת * לשחרור"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "LOCK_TOAST_PTT_OFF_HOLD_BACK"
+ msgid "PTT is off while locked: hold Back to unlock"
+-msgstr ""
++msgstr "PTT כבוי בנעילה: להחזקת חזרה לשחרור"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "LOCK_TOAST_UNLOCKED"
+ msgid "Keys unlocked"
+-msgstr ""
++msgstr "המקשים שוחררו"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "TALK_WHY_DMR_CHANNELS_ONLY"
+ msgid "Talk target: DMR channels only"
+-msgstr ""
++msgstr "יעד דיבור: ערוצי DMR בלבד"
+ 
+ #: core/ui/ui_app.c core/ui/ui_menus.c
+ msgctxt "SET_LABEL_TG_NAME_FIRST"
+ msgid "Talkgroup name first"
+-msgstr ""
++msgstr "שם קבוצת דיבור קודם"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "HOME_TOAST_TG_NUMBER_FIRST"
+ msgid "Talkgroup number first"
+-msgstr ""
++msgstr "קודם מספר קבוצת דיבור"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "HOME_TOAST_VOLUME_USE_KNOB"
+ msgid "Volume: use the knob"
+-msgstr ""
++msgstr "עוצמה: בכפתור הסיבובי"
+ 
+ #: core/ui/ui_app.c core/ui/ui_menus.c
+ msgctxt "WHY_VOICE_PROMPTS_NOT_IN_BUILD"
+ msgid "Voice prompts: not in this build"
+-msgstr ""
++msgstr "הודעות קוליות: לא בגרסה הזו"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "AUTOOFF_BANNER_IN_1_MIN"
+ msgid "Switching off in 1 min"
+-msgstr ""
++msgstr "כיבוי בעוד 1 min"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "AUTOOFF_BANNER_ANY_KEY_KEEPS_ON"
+ msgid "Any key keeps it on"
+-msgstr ""
++msgstr "כל מקש משאיר פועל"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "BATT_BANNER_BATTERY"
+ msgid "Battery "
+-msgstr ""
++msgstr "סוללה "
+ 
+ #: core/ui/ui_app.c
+ msgctxt "BATT_PART_CHARGE_SOON"
+ msgid "%: charge soon"
+-msgstr ""
++msgstr "%: יש לטעון בקרוב"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "HEAT_BANNER_TOO_HOT"
+@@ -2072,37 +2072,37 @@
+ #: core/ui/ui_app.c
+ msgctxt "ZONE_TOAST_WAS_DELETED"
+ msgid "That zone was deleted"
+-msgstr ""
++msgstr "האזור הזה נמחק"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "ROAM_TOAST_MOVED_TO"
+ msgid "Moved to "
+-msgstr ""
++msgstr "עבר אל "
+ 
+ #: core/ui/ui_aprs.c core/ui/ui_menus.c
+ msgctxt "VALUE_1_MIN"
+ msgid "1 min"
+-msgstr ""
++msgstr "1 min"
+ 
+ #: core/ui/ui_aprs.c core/ui/ui_menus.c
+ msgctxt "VALUE_2_MIN"
+ msgid "2 min"
+-msgstr ""
++msgstr "2 min"
+ 
+ #: core/ui/ui_aprs.c core/ui/ui_menus.c
+ msgctxt "VALUE_5_MIN"
+ msgid "5 min"
+-msgstr ""
++msgstr "5 min"
+ 
+ #: core/ui/ui_aprs.c core/ui/ui_menus.c
+ msgctxt "VALUE_10_MIN"
+ msgid "10 min"
+-msgstr ""
++msgstr "10 min"
+ 
+ #: core/ui/ui_aprs.c core/ui/ui_menus.c
+ msgctxt "VALUE_30_MIN"
+ msgid "30 min"
+-msgstr ""
++msgstr "30 min"
+ 
+ #: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "VALUE_NONE"
+@@ -2112,117 +2112,117 @@
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_VALUE_BOTH"
+ msgid "Both"
+-msgstr ""
++msgstr "שניהם"
+ 
+ #: core/ui/ui_aprs.c core/ui/ui_menus.c
+ msgctxt "VALUE_AUTO"
+ msgid "Auto"
+-msgstr ""
++msgstr "אוטו׳"
+ 
+ #: core/ui/ui_aprs.c core/ui/ui_menus.c
+ msgctxt "POS_VALUE_COMPUTER"
+ msgid "Computer"
+-msgstr ""
++msgstr "מחשב"
+ 
+ #: core/ui/ui_aprs.c core/ui/ui_menus.c
+ msgctxt "POS_VALUE_FIXED"
+ msgid "Fixed"
+-msgstr ""
++msgstr "קבוע"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_VALUE_REGION_N_AMERICA"
+ msgid "N America"
+-msgstr ""
++msgstr "צפון אמריקה"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_VALUE_REGION_EUROPE"
+ msgid "Europe"
+-msgstr ""
++msgstr "אירופה"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_VALUE_REGION_AUSTRALIA"
+ msgid "Australia"
+-msgstr ""
++msgstr "אוסטרליה"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_VALUE_REGION_NEW_ZEALAND"
+ msgid "New Zealand"
+-msgstr ""
++msgstr "ניו זילנד"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_VALUE_REGION_JAPAN"
+ msgid "Japan"
+-msgstr ""
++msgstr "יפן"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_VALUE_REGION_CHINA"
+ msgid "China"
+-msgstr ""
++msgstr "סין"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_VALUE_REGION_CUSTOM"
+ msgid "Custom"
+-msgstr ""
++msgstr "מותאם"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_WHY_NO_CALLSIGN"
+ msgid "Set your callsign (the radio name) in qdmr."
+-msgstr ""
++msgstr "יש להגדיר אות קריאה (שם המכשיר) ב-qdmr."
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_WHY_NO_FREQUENCY"
+ msgid "No APRS frequency: pick a region."
+-msgstr ""
++msgstr "אין תדר APRS: יש לבחור אזור."
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_WHY_NOT_HAM_BAND"
+ msgid "Pick a frequency in a ham band this radio sends on."
+-msgstr ""
++msgstr "יש לבחור תדר בפס חובבים שהמכשיר משדר בו."
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_WHY_NO_TONES"
+ msgid "No APRS tones on this radio; DMR positions work."
+-msgstr ""
++msgstr "אין צלילי APRS במכשיר; מיקום DMR עובד."
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "WHY_APRS_NOT_IN_BUILD"
+ msgid "APRS: not in this build"
+-msgstr ""
++msgstr "APRS: לא בגרסה הזו"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_BODY_NO_CALLSIGN"
+ msgid "No callsign"
+-msgstr ""
++msgstr "אין אות קריאה"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_BODY_ON"
+ msgid " on "
+-msgstr ""
++msgstr " על "
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_BODY_SENDING"
+ msgid " (sending)"
+-msgstr ""
++msgstr " (בשליחה)"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_BODY_NO_POSITION"
+ msgid "No position"
+-msgstr ""
++msgstr "אין מיקום"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_BODY_NEXT_IN"
+ msgid "Next in "
+-msgstr ""
++msgstr "הבא בעוד "
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_BODY_SENT"
+ msgid "  Sent "
+-msgstr ""
++msgstr "  נשלחו "
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_HINT_TYPING"
+ msgid "0-9 type  OK set  Back"
+-msgstr ""
++msgstr "0-9 הקלדה  OK קביעה  חזרה"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "HINT_0_9_PICK_BACK"
+@@ -2232,62 +2232,62 @@
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_ROW_SEND_NOW"
+ msgid "Send position now"
+-msgstr ""
++msgstr "שליחת מיקום כעת"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_LABEL_BEACONS"
+ msgid "Automatic beacons"
+-msgstr ""
++msgstr "משואות אוטומטיות"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_LABEL_FREQUENCY"
+ msgid "Frequency"
+-msgstr ""
++msgstr "תדר"
+ 
+ #: core/ui/ui_aprs.c core/ui/ui_menus.c
+ msgctxt "LABEL_POWER"
+ msgid "Power"
+-msgstr ""
++msgstr "הספק"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_LABEL_PATH"
+ msgid "Path"
+-msgstr ""
++msgstr "נתיב"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_LABEL_INTERVAL"
+ msgid "Interval"
+-msgstr ""
++msgstr "מרווח"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_LABEL_SMARTBEACONING"
+ msgid "SmartBeaconing"
+-msgstr ""
++msgstr "SmartBeaconing"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_LABEL_SEND_VIA"
+ msgid "Send via"
+-msgstr ""
++msgstr "שליחה דרך"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_LABEL_KISS_ON_USB"
+ msgid "KISS on USB"
+-msgstr ""
++msgstr "KISS ב-USB"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_ROW_STATIONS_HEARD"
+ msgid "Stations heard"
+-msgstr ""
++msgstr "תחנות שנקלטו"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_LABEL_MUTE"
+ msgid "Mute APRS audio"
+-msgstr ""
++msgstr "השתקת שמע APRS"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_LABEL_NMEA_ON_USB"
+ msgid "NMEA on USB"
+-msgstr ""
++msgstr "NMEA ב-USB"
+ 
+ #: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "VALUE_ON"
+@@ -2297,52 +2297,52 @@
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_VALUE_AS_CHANNEL"
+ msgid "As channel"
+-msgstr ""
++msgstr "כמו בערוץ"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_TOAST_SENDING_POSITION"
+ msgid "Sending position"
+-msgstr ""
++msgstr "שליחת מיקום"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_TOAST_SET_CALLSIGN_FIRST"
+ msgid "Set your callsign first"
+-msgstr ""
++msgstr "יש להגדיר אות קריאה"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_TOAST_CANT_SEND_NOW"
+ msgid "Can't send now"
+-msgstr ""
++msgstr "אין אפשרות לשלוח"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_TOAST_BEACONS_ON"
+ msgid "Beacons on"
+-msgstr ""
++msgstr "משואות פועלות"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_TOAST_BEACONS_OFF"
+ msgid "Beacons off"
+-msgstr ""
++msgstr "משואות כבויות"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_WHY_CANT_RECEIVE"
+ msgid "This radio can't receive APRS"
+-msgstr ""
++msgstr "המכשיר לא יכול לקלוט APRS"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_TITLE_HEARD"
+ msgid "Heard"
+-msgstr ""
++msgstr "נקלטו"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_EMPTY_NOTHING_HEARD"
+ msgid "Nothing heard yet"
+-msgstr ""
++msgstr "לא נקלט דבר עדיין"
+ 
+ #: core/ui/ui_aprs.c core/ui/ui_menus.c
+ msgctxt "WORD_MESSAGE"
+ msgid "Message"
+-msgstr ""
++msgstr "הודעה"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_BODY_STATION_GONE"
+@@ -2372,7 +2372,7 @@
+ #: core/ui/ui_aprs.c core/ui/ui_gps.c
+ msgctxt "LABEL_SPEED"
+ msgid "Speed"
+-msgstr ""
++msgstr "מהירות"
+ 
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_LABEL_COURSE"
+@@ -2397,202 +2397,202 @@
+ #: core/ui/ui_dual.c core/ui/ui_screens.c
+ msgctxt "HOME_CHIP_AIR_BAND_AM"
+ msgid "Air Band AM"
+-msgstr ""
++msgstr "תעופה AM"
+ 
+ #: core/ui/ui_dual.c core/ui/ui_screens.c
+ msgctxt "CHIP_NO_TONE"
+ msgid "No tone"
+-msgstr ""
++msgstr "ללא טון"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_CANT_WATCH_CHANNEL"
+ msgid "{Can't watch that channel: pick another|Can't watch that channel}"
+-msgstr ""
++msgstr "{אי אפשר להאזין לערוץ: יש לבחור אחר|אי אפשר להאזין לערוץ}"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_B_IS_CURRENT"
+ msgid "B is the channel you are on: pick another"
+-msgstr ""
++msgstr "B הוא הערוץ הנוכחי: יש לבחור אחר"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_ON"
+ msgid "Dual watch on"
+-msgstr ""
++msgstr "בהאזנה כפולה"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_OFF_ON_B"
+ msgid "Dual watch off: on B"
+-msgstr ""
++msgstr "האזנה כפולה כבויה: B"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_OFF_ON_A"
+ msgid "Dual watch off: on A"
+-msgstr ""
++msgstr "האזנה כפולה כבויה: A"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_BACK_AGAIN_STOPS"
+ msgid "{Press Back again to stop dual watch|Back again: stop watch}"
+-msgstr ""
++msgstr "{לחיצה נוספת על חזרה תעצור האזנה כפולה|חזרה שוב: עצירה}"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_TALKING_ON_B"
+ msgid "Talking on B"
+-msgstr ""
++msgstr "דיבור ב-B"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_TALKING_ON_A"
+ msgid "Talking on A"
+-msgstr ""
++msgstr "דיבור ב-A"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_TALK_BACK_ON_B"
+ msgid "Talk back on B"
+-msgstr ""
++msgstr "מענה ב-B"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_TALK_BACK_ON_A"
+ msgid "Talk back on A"
+-msgstr ""
++msgstr "מענה ב-A"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_THAT_IS_A"
+ msgid "That is A: pick another"
+-msgstr ""
++msgstr "זה A: יש לבחור אחר"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_THAT_IS_B"
+ msgid "That is B: pick another"
+-msgstr ""
++msgstr "זה B: יש לבחור אחר"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_ONE_CHANNEL_IN_ZONE"
+ msgid "{Only one channel in this zone|One channel in zone}"
+-msgstr ""
++msgstr "{רק ערוץ אחד באזור זה|ערוץ אחד באזור}"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_A_HAS_OTHER_CHANNEL"
+ msgid "{No other channel here: A has it|A has the other channel}"
+-msgstr ""
++msgstr "{אין ערוץ אחר כאן: הוא ב-A|הערוץ האחר ב-A}"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_B_HAS_OTHER_CHANNEL"
+ msgid "{No other channel here: B has it|B has the other channel}"
+-msgstr ""
++msgstr "{אין ערוץ אחר כאן: הוא ב-B|הערוץ האחר ב-B}"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_TURN_ON_FIRST"
+ msgid "{Turn on dual watch first|Dual watch is off}"
+-msgstr ""
++msgstr "{יש להפעיל קודם האזנה כפולה|האזנה כפולה כבויה}"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_B_ZONE"
+ msgid "B zone: "
+-msgstr ""
++msgstr "אזור B: "
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_A_ZONE"
+ msgid "A zone: "
+-msgstr ""
++msgstr "אזור A: "
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_NO_OTHER_ZONE"
+ msgid "No other zone"
+-msgstr ""
++msgstr "אין אזור אחר"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_NO_OTHER_CHANNEL"
+ msgid "{No other channel to watch|No other channel}"
+-msgstr ""
++msgstr "{אין ערוץ אחר להאזנה|אין ערוץ אחר}"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_VALUE_DMR_CALL"
+ msgid "DMR call"
+-msgstr ""
++msgstr "שיחת DMR"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_VALUE_P25_CALL"
+ msgid "P25 call"
+-msgstr ""
++msgstr "שיחת P25"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_VALUE_NXDN_CALL"
+ msgid "NXDN call"
+-msgstr ""
++msgstr "שיחת NXDN"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_VALUE_AM_SIGNAL"
+ msgid "AM signal"
+-msgstr ""
++msgstr "אות AM"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_VALUE_FM_SIGNAL"
+ msgid "FM signal"
+-msgstr ""
++msgstr "אות FM"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_VALUE_TO_YOU"
+ msgid " to you"
+-msgstr ""
++msgstr " אליך"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_OFF_ON"
+ msgid "Dual watch off: on "
+-msgstr ""
++msgstr "האזנה כפולה כבויה: "
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_OFF_SCANNING"
+ msgid "Dual watch off: scanning"
+-msgstr ""
++msgstr "האזנה כפולה כבויה: סריקה"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_B_VFO"
+ msgid "B: VFO"
+-msgstr ""
++msgstr "B: VFO"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TOAST_A_VFO"
+ msgid "A: VFO"
+-msgstr ""
++msgstr "A: VFO"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_ROW_TALK_ON_B"
+ msgid "Talk on B"
+-msgstr ""
++msgstr "דיבור ב-B"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_ROW_TALK_ON_A"
+ msgid "Talk on A"
+-msgstr ""
++msgstr "דיבור ב-A"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_ROW_CHANGE_A"
+ msgid "Change A"
+-msgstr ""
++msgstr "שינוי A"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_ROW_CHANGE_B"
+ msgid "Change B"
+-msgstr ""
++msgstr "שינוי B"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_ROW_CALLER"
+ msgid "Caller"
+-msgstr ""
++msgstr "מתקשר"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_ROW_STOP_ON_B"
+ msgid "Stop, stay on B"
+-msgstr ""
++msgstr "עצירה, נשאר ב-B"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_ROW_STOP_ON_A"
+ msgid "Stop, stay on A"
+-msgstr ""
++msgstr "עצירה, נשאר ב-A"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TITLE"
+ msgid "Dual Watch"
+-msgstr ""
++msgstr "האזנה כפולה"
+ 
+ #: core/ui/ui_dual.c core/ui/ui_menus.c
+ msgctxt "HINT_1_5_PICK_BACK"
+@@ -2602,22 +2602,22 @@
+ #: core/ui/ui_dual.c core/ui/ui_menus.c
+ msgctxt "WORD_ZONE"
+ msgid "Zone"
+-msgstr ""
++msgstr "אזור"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TITLE_WATCH_ON"
+ msgid "Watch on"
+-msgstr ""
++msgstr "האזנה ב-"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_HINT_PICK"
+ msgid "{OK watch  0-9 find  Back|OK watch  Back}"
+-msgstr ""
++msgstr "{OK האזנה  0-9 חיפוש  חזרה|OK האזנה  חזרה}"
+ 
+ #: core/ui/ui_dual.c
+ msgctxt "DUAL_TITLE_ZONE_FOR"
+ msgid "Zone for"
+-msgstr ""
++msgstr "אזור עבור"
+ 
+ #: core/ui/ui_dual.c core/ui/ui_menus.c
+ msgctxt "HINT_OK_PICK_BACK"
+@@ -2662,197 +2662,197 @@
+ #: core/ui/ui_find.c
+ msgctxt "FIND_ROW_CH"
+ msgid "Ch "
+-msgstr ""
++msgstr "ערוץ "
+ 
+ #: core/ui/ui_find.c
+ msgctxt "FIND_CHIP_CHANNEL"
+ msgid "{Channel|}"
+-msgstr ""
++msgstr "{ערוץ|}"
+ 
+ #: core/ui/ui_find.c
+ msgctxt "FIND_CHIP_ZONE"
+ msgid "{Zone|}"
+-msgstr ""
++msgstr "{אזור|}"
+ 
+ #: core/ui/ui_find.c
+ msgctxt "FIND_CHIP_CONTACT"
+ msgid "{Contact|}"
+-msgstr ""
++msgstr "{איש קשר|}"
+ 
+ #: core/ui/ui_find.c
+ msgctxt "FIND_ROW_TALK_TO_TG"
+ msgid "Talk to TG "
+-msgstr ""
++msgstr "דיבור ל-TG "
+ 
+ #: core/ui/ui_find.c core/ui/ui_menus.c
+ msgctxt "CHIP_NOT_SAVED"
+ msgid "{Not saved|}"
+-msgstr ""
++msgstr "{לא נשמר|}"
+ 
+ #: core/ui/ui_find.c
+ msgctxt "FIND_ROW_PRIVATE_CALL"
+ msgid "Private call "
+-msgstr ""
++msgstr "שיחה פרטית "
+ 
+ #: core/ui/ui_find.c
+ msgctxt "FIND_ROW_TUNE_VFO_TO"
+ msgid "Tune VFO to "
+-msgstr ""
++msgstr "כוונון VFO אל "
+ 
+ #: core/ui/ui_find.c
+ msgctxt "FIND_ROW_CREATE_CONTACT"
+ msgid "Create contact "
+-msgstr ""
++msgstr "יצירת איש קשר "
+ 
+ #: core/ui/ui_find.c
+ msgctxt "TRUNK_ROW_PHONE_CALL"
+ msgid "Phone call "
+-msgstr ""
++msgstr "שיחת טלפון "
+ 
+ #: core/ui/ui_find.c
+ msgctxt "FIND_CHIP_MENU"
+ msgid "Menu"
+-msgstr ""
++msgstr "תפריט"
+ 
+ #: core/ui/ui_find.c
+ msgctxt "FIND_TOAST_NO_ACTIONS"
+ msgid "No actions for this result"
+-msgstr ""
++msgstr "אין פעולות לתוצאה זו"
+ 
+ #: core/ui/ui_find.c
+ msgctxt "FIND_HINT"
+ msgid "PTT talk  OK open  # more"
+-msgstr ""
++msgstr "PTT דיבור  OK פתיחה  # עוד"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_TITLE_STATUS"
+ msgid "Status"
+-msgstr ""
++msgstr "מצב"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_TITLE_SKY"
+ msgid "Sky"
+-msgstr ""
++msgstr "שמיים"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_TITLE_SIGNAL"
+ msgid "Signal"
+-msgstr ""
++msgstr "אות"
+ 
+ #: core/ui/ui_gps.c core/ui/ui_menus.c
+ msgctxt "WORD_GRID"
+ msgid "Grid"
+-msgstr ""
++msgstr "ריבוע"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_VALUE_GOOD"
+ msgid " good"
+-msgstr ""
++msgstr " טוב"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_VALUE_FAIR"
+ msgid " fair"
+-msgstr ""
++msgstr " סביר"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_VALUE_POOR"
+ msgid " poor"
+-msgstr ""
++msgstr " חלש"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_STATE_3D_FIX"
+ msgid "3D Fix"
+-msgstr ""
++msgstr "קיבוע 3D"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_STATE_2D_FIX"
+ msgid "2D Fix"
+-msgstr ""
++msgstr "קיבוע 2D"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_STATE_FIX"
+ msgid "Fix"
+-msgstr ""
++msgstr "קיבוע"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_STATE_SEARCHING"
+ msgid "Searching"
+-msgstr ""
++msgstr "מחפש"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_STATE_NO_SIGNAL"
+ msgid "No signal"
+-msgstr ""
++msgstr "אין אות"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_BODY_USED"
+ msgid " used, "
+-msgstr ""
++msgstr " בשימוש, "
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_BODY_SEEN"
+ msgid " seen"
+-msgstr ""
++msgstr " נראו"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_LABEL_SATS"
+ msgid "Sats"
+-msgstr ""
++msgstr "לוויין"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_LABEL_LAT"
+ msgid "Lat"
+-msgstr ""
++msgstr "רוחב"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_LABEL_LON"
+ msgid "Lon"
+-msgstr ""
++msgstr "אורך"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_LABEL_ALT"
+ msgid "Alt"
+-msgstr ""
++msgstr "גובה"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_EMPTY_NO_POSITIONS"
+ msgid "No positions yet"
+-msgstr ""
++msgstr "אין מיקומים עדיין"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_EMPTY_NO_SATELLITES"
+ msgid "No satellites yet"
+-msgstr ""
++msgstr "אין לוויינים עדיין"
+ 
+ #: core/ui/ui_gps.c core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "PART_OF"
+ msgid " of "
+-msgstr ""
++msgstr " מתוך "
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_BODY_IN_THE_FIX"
+ msgid " in the fix"
+-msgstr ""
++msgstr " בקיבוע"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_EMPTY_NO_FIX"
+ msgid "No fix yet"
+-msgstr ""
++msgstr "אין קיבוע"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_WHY_NO_GPS_OR_OFF"
+ msgid "No GPS, or it is off"
+-msgstr ""
++msgstr "אין GPS, או שהוא כבוי"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_FIX_SETTINGS_LOCATION"
+ msgid "Settings > Location"
+-msgstr ""
++msgstr "הגדרות > מיקום"
+ 
+ #: core/ui/ui_gps.c
+ msgctxt "GPS_HINT"
+ msgid "Up Down page  Back"
+-msgstr ""
++msgstr "למעלה/למטה דף  חזרה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "HUB_ROW_LAST_CALLER"
+@@ -2887,7 +2887,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_CHANNELS_NOT_IN_BUILD"
+ msgid "Channels: not in this build"
+-msgstr ""
++msgstr "ערוצים: לא בגרסה הזו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "HINT_1_8_OPEN_BACK"
+@@ -2902,22 +2902,22 @@
+ #: core/ui/ui_menus.c
+ msgctxt "ACT_ROW_TALK_TO"
+ msgid "Talk to "
+-msgstr ""
++msgstr "דיבור אל "
+ 
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "ACT_ROW_PRIVATE_CALL"
+ msgid "Private call"
+-msgstr ""
++msgstr "שיחה פרטית"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ACT_ROW_RADIO_CHECK"
+ msgid "Radio check"
+-msgstr ""
++msgstr "בדיקת קשר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ACT_ROW_CALL_ALERT"
+ msgid "Call alert"
+-msgstr ""
++msgstr "התראת שיחה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TITLE_POSITION"
+@@ -2927,77 +2927,77 @@
+ #: core/ui/ui_menus.c
+ msgctxt "ACT_ROW_IN_CONTACTS"
+ msgid "In contacts"
+-msgstr ""
++msgstr "באנשי הקשר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ACT_ROW_SAVE_AS_CONTACT"
+ msgid "Save as contact"
+-msgstr ""
++msgstr "שמירה כאיש קשר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ACT_ROW_SPEAK_STATUS"
+ msgid "Speak status"
+-msgstr ""
++msgstr "הקראת מצב"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ACT_ROW_SAVE_TO_CHANNEL"
+ msgid "Save to channel"
+-msgstr ""
++msgstr "שמירה לערוץ"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ACT_ROW_MAKE_CHANNEL_DEFAULT"
+ msgid "Make channel default"
+-msgstr ""
++msgstr "ברירת מחדל לערוץ"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TRUNK_ROW_POLL_SHORT_DATA"
+ msgid "Poll short data"
+-msgstr ""
++msgstr "תשאול נתונים קצרים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_MESSAGES_NOT_IN_BUILD"
+ msgid "Messages: not in this build"
+-msgstr ""
++msgstr "הודעות: לא בגרסה הזו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_RADIO_CHECK_NOT_IN_BUILD"
+ msgid "Radio check: not in this build"
+-msgstr ""
++msgstr "בדיקת מכשיר: לא בגרסה הזו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ACT_TOAST_CHECKING"
+ msgid "Checking "
+-msgstr ""
++msgstr "בודק "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_TOAST_SEND_FAILED"
+ msgid "Couldn't send: try again"
+-msgstr ""
++msgstr "השליחה נכשלה: שוב"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_CALL_ALERT_NOT_IN_BUILD"
+ msgid "Call alert: not in this build"
+-msgstr ""
++msgstr "התראת שיחה: לא בגרסה הזו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ACT_TOAST_CALL_ALERT_TO"
+ msgid "Call alert to "
+-msgstr ""
++msgstr "התראת שיחה אל "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_POS_REQUESTS_NOT_IN_BUILD"
+ msgid "Position requests: not in this build"
+-msgstr ""
++msgstr "בקשות מיקום: לא בגרסה הזו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ACT_TOAST_ALREADY_IN_CONTACTS"
+ msgid "Already in your contacts"
+-msgstr ""
++msgstr "כבר באנשי הקשר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ACT_TOAST_ADD_CONTACTS_IN_QDMR"
+ msgid "Add contacts in qdmr"
+-msgstr ""
++msgstr "הוספת אנשי קשר ב-qdmr"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TRUNK_TOAST_POLLING"
+@@ -3007,37 +3007,37 @@
+ #: core/ui/ui_menus.c
+ msgctxt "ACT_HINT"
+ msgid "1-9 pick  PTT talk  Back"
+-msgstr ""
++msgstr "1-9 בחירה  PTT דיבור  חזרה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_BODY_CANNED_OK"
+ msgid "OK"
+-msgstr ""
++msgstr "OK"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_BODY_CANNED_ON_MY_WAY"
+ msgid "On my way"
+-msgstr ""
++msgstr "בדרך"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_BODY_CANNED_CALL_ME"
+ msgid "Call me"
+-msgstr ""
++msgstr "התקשרו לי"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_BODY_CANNED_CANT_TALK"
+ msgid "Can't talk now"
+-msgstr ""
++msgstr "לא נוח לדבר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_LABEL_TO_CALLSIGN"
+ msgid "To callsign"
+-msgstr ""
++msgstr "לאות קריאה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_VALUE_ENTER"
+ msgid "Enter"
+-msgstr ""
++msgstr "הזנה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_ROW_WRITE"
+@@ -3047,22 +3047,22 @@
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_LABEL_REQUEST_ACK"
+ msgid "Request acknowledgment"
+-msgstr ""
++msgstr "בקשת אישור קבלה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_LABEL_INCLUDE_POSITION"
+ msgid "Include position"
+-msgstr ""
++msgstr "צירוף מיקום"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TOAST_SENDING_TO"
+ msgid "Sending to "
+-msgstr ""
++msgstr "שולח אל "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TEXT_TITLE_CALLSIGN"
+ msgid "Callsign"
+-msgstr ""
++msgstr "אות קריאה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_TITLE_TO"
+@@ -3072,22 +3072,22 @@
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_HINT_COMPOSE"
+ msgid "OK send  Back"
+-msgstr ""
++msgstr "OK שליחה  חזרה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17_TOAST_CONTACT_M17_ONLY"
+ msgid "M17 contact: M17 channels only"
+-msgstr ""
++msgstr "איש קשר M17: רק בערוצי M17"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17_TOAST_TALK_TO_FAILED"
+ msgid "Couldn't queue Talk to"
+-msgstr ""
++msgstr "דיבור אל לא נכנס לתור"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "VALUE_NO_NAME"
+ msgid "(no name)"
+-msgstr ""
++msgstr "(ללא שם)"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CONTACT_ROW_NEW"
+@@ -3097,17 +3097,17 @@
+ #: core/ui/ui_menus.c
+ msgctxt "CONTACT_HINT_LIST"
+ msgid "{0-9 find  OK talk  # more|0-9  OK talk  # more}"
+-msgstr ""
++msgstr "{0-9 חיפוש  OK דיבור  # עוד|0-9  OK דיבור  # עוד}"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CONTACT_EMPTY_NO_MATCH"
+ msgid "No contact matches"
+-msgstr ""
++msgstr "אין איש קשר תואם"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "EMPTY_NO_CONTACTS_USE_QDMR"
+ msgid "No contacts: add them in qdmr"
+-msgstr ""
++msgstr "אין אנשי קשר: יש להוסיף ב-qdmr"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_CONTACTS_NOT_IN_BUILD"
+@@ -3127,12 +3127,12 @@
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_HINT_LIST"
+ msgid "OK open  # reply  Back"
+-msgstr ""
++msgstr "OK פתיחה  # מענה  חזרה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_EMPTY"
+ msgid "No messages yet"
+-msgstr ""
++msgstr "אין הודעות עדיין"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_ROW_FULL_MESSAGE"
+@@ -3142,12 +3142,12 @@
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_ROW_REPLY_OK"
+ msgid "Reply \"OK\""
+-msgstr ""
++msgstr "תשובה \"OK\""
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_ROW_REPLY_ON_MY_WAY"
+ msgid "Reply \"On my way\""
+-msgstr ""
++msgstr "תשובה \"בדרך\""
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_ROW_CALL"
+@@ -3162,27 +3162,27 @@
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_TOAST_DELETED"
+ msgid "Message deleted"
+-msgstr ""
++msgstr "ההודעה נמחקה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_TOAST_DELETE_FAILED"
+ msgid "Couldn't delete: try again"
+-msgstr ""
++msgstr "המחיקה נכשלה: שוב"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_BODY_FROM"
+ msgid "From "
+-msgstr ""
++msgstr "מאת "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_BODY_TO"
+ msgid "To "
+-msgstr ""
++msgstr "אל "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_M17_BODY_STORED_CUT"
+ msgid "[Stored text truncated]"
+-msgstr ""
++msgstr "[הטקסט השמור קוצר]"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "HINT_OK_CHOOSE_MORE_BACK"
+@@ -3192,67 +3192,67 @@
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "CALL_VALUE_TO_YOU"
+ msgid "To you"
+-msgstr ""
++msgstr "אליך"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "VALUE_PRIVATE"
+ msgid "Private"
+-msgstr ""
++msgstr "פרטי"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "RECENT_HINT"
+ msgid "PTT talk  # more  Back"
+-msgstr ""
++msgstr "PTT דיבור  # עוד  חזרה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_ROW_CREATE"
+ msgid "Create New Zone"
+-msgstr ""
++msgstr "יצירת אזור חדש"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_VALUE_HERE_AND"
+ msgid "Here, "
+-msgstr ""
++msgstr "כאן, "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_VALUE_HERE"
+ msgid "Here"
+-msgstr ""
++msgstr "כאן"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_svc_zone.c
+ msgctxt "UNIT_CHANNEL"
+ msgid " channel"
+-msgstr ""
++msgstr " ערוץ"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_svc_zone.c
+ msgctxt "UNIT_CHANNELS"
+ msgid " channels"
+-msgstr ""
++msgstr " ערוצים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "UNIT_CH"
+ msgid " ch"
+-msgstr ""
++msgstr " ע׳"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TOAST_VFO_TYPE_FREQUENCY"
+ msgid "VFO: type a frequency"
+-msgstr ""
++msgstr "VFO: יש להקליד תדר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TOAST_VFO_NO_CHANNEL_LIST"
+ msgid "The VFO has no channel list"
+-msgstr ""
++msgstr "ל-VFO אין רשימת ערוצים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_HINT_LIST"
+ msgid "{OK go  # channels  0-9 find|OK go  # channels}"
+-msgstr ""
++msgstr "{OK מעבר  # ערוצים  0-9 חיפוש|OK מעבר  # ערוצים}"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_EMPTY_NO_ZONES"
+ msgid "No zones"
+-msgstr ""
++msgstr "אין אזורים"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "TRUNK_WHY_SYSTEM_NOT_SET_UP"
+@@ -3262,17 +3262,17 @@
+ #: core/ui/ui_menus.c
+ msgctxt "TOAST_CANT_SAVE_NOW"
+ msgid "Couldn't save now: try again"
+-msgstr ""
++msgstr "לא ניתן לשמור כעת: נסו שוב"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_ROW_ADD_CHANNEL"
+ msgid "Add channel"
+-msgstr ""
++msgstr "הוספת ערוץ"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_ROW_OPTIONS"
+ msgid "Zone options"
+-msgstr ""
++msgstr "אפשרויות אזור"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SHARE_ROW_ZONE_TO"
+@@ -3282,7 +3282,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SHARE_ROW_CHANNEL_TO"
+ msgid "⤒ Share channel to..."
+-msgstr ""
++msgstr "⤒ שיתוף ערוץ אל..."
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_ZONE_SHARING_NOT_IN_BUILD"
+@@ -3307,7 +3307,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "TOAST_CANT_SEND_NOW"
+ msgid "Can't send now: try again"
+-msgstr ""
++msgstr "לא ניתן לשלוח כעת: נסו שוב"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SHARE_TOAST_VIA"
+@@ -3357,7 +3357,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "TOAST_BUSY_SAVING"
+ msgid "Busy saving: try again"
+-msgstr ""
++msgstr "שמירה בתהליך: נסו שוב"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SHARE_TOAST_IMPORTING"
+@@ -3457,7 +3457,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_HINT_CHANNELS_EDIT"
+ msgid "{OK go  # edit  0-9 find|OK go  # edit}"
+-msgstr ""
++msgstr "{OK מעבר  # עריכה  0-9 חיפוש|OK מעבר  # עריכה}"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_HINT_CHANNELS_SHARE"
+@@ -3472,57 +3472,57 @@
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_EMPTY_NO_CHANNELS"
+ msgid "Empty zone"
+-msgstr ""
++msgstr "אזור ריק"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MSG_M17_TOAST_UNAVAILABLE"
+ msgid "M17 message: not available"
+-msgstr ""
++msgstr "הודעת M17: לא זמינה"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "DENY_WHY_RX_ONLY"
+ msgid "This channel is RX only"
+-msgstr ""
++msgstr "ערוץ זה ל-RX בלבד"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17_TOAST_DST"
+ msgid "Not an M17 address"
+-msgstr ""
++msgstr "לא כתובת M17"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TOAST_SAVED"
+ msgid "Saved"
+-msgstr ""
++msgstr "נשמר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TEXT_TOAST_FULL"
+ msgid "That's the most it can hold"
+-msgstr ""
++msgstr "זה המקסימום שנכנס"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17_TOAST_CHAR"
+ msgid "Letters, digits and - / ."
+-msgstr ""
++msgstr "אותיות, ספרות ו- - / ."
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "LABEL_NAME"
+ msgid "Name"
+-msgstr ""
++msgstr "שם"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_satellite.c
+ msgctxt "SATELLITE_2"
+ msgid "Satellite"
+-msgstr ""
++msgstr "לוויין"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17_LABEL_CALLSIGN"
+ msgid "{M17 callsign|M17 call}"
+-msgstr ""
++msgstr "{אות קריאה M17|אות M17}"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17_LABEL_TALK_TO"
+ msgid "Talk to"
+-msgstr ""
++msgstr "דיבור אל"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SATELLITE_TLE_TITLE_LINE1_UPPER"
+@@ -3557,192 +3557,192 @@
+ #: core/ui/ui_menus.c
+ msgctxt "TEXT_HINT_KEEP"
+ msgid "{Back delete  # ABC/123/abc  OK keep|Back del  # mode  OK}"
+-msgstr ""
++msgstr "{חזרה מחיקה  # ABC/123/abc  OK שמירה|חזרה מח׳  # מצב  OK}"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TEXT_HINT_SEND"
+ msgid "{Back delete  # ABC/123/abc  OK send|Back del  # mode  OK}"
+-msgstr ""
++msgstr "{חזרה מחיקה  # ABC/123/abc  OK שליחה|חזרה מח׳  # מצב  OK}"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_ROW_NEW_FROM_CURRENT"
+ msgid "New from current"
+-msgstr ""
++msgstr "חדש מהנוכחי"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_NOT_IN_ANY_ZONE"
+ msgid "Not in any zone: add it to one to use it"
+-msgstr ""
++msgstr "לא בשום אזור: יש להוסיף לאזור"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_svc_storage.c
+ msgctxt "TOAST_NO_FREE_CHANNEL"
+ msgid "No free channel"
+-msgstr ""
++msgstr "אין ערוץ פנוי"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_HINT_LIST"
+ msgid "{OK details  # go  0-9 find|OK details  # go}"
+-msgstr ""
++msgstr "{OK פרטים  # מעבר  0-9 חיפוש|OK פרטים  # מעבר}"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_EMPTY_NO_CHANNELS"
+ msgid "No channels"
+-msgstr ""
++msgstr "אין ערוצים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TITLE_NEW"
+ msgid "New Channel"
+-msgstr ""
++msgstr "ערוץ חדש"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_UNIT_ZONE"
+ msgid " zone"
+-msgstr ""
++msgstr " אזור"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_UNIT_ZONES"
+ msgid " zones"
+-msgstr ""
++msgstr " אזורים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_VALUE_RADIO_DEFAULT"
+ msgid "Radio's"
+-msgstr ""
++msgstr "של המכשיר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_NUMBER"
+ msgid "Number"
+-msgstr ""
++msgstr "מספר"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "LABEL_MODE"
+ msgid "Mode"
+-msgstr ""
++msgstr "מצב"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_RATE"
+ msgid "Rate"
+-msgstr ""
++msgstr "קצב"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "M17_LABEL_CAN"
+ msgid "CAN"
+-msgstr ""
++msgstr "CAN"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17_LABEL_CAN_SQUELCH"
+ msgid "CAN squelch"
+-msgstr ""
++msgstr "השתקת CAN"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "WORD_RX_ONLY"
+ msgid "RX only"
+-msgstr ""
++msgstr "RX בלבד"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_BANDWIDTH"
+ msgid "Bandwidth"
+-msgstr ""
++msgstr "רוחב פס"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_RX_TONE"
+ msgid "RX CTCSS/DCS"
+-msgstr ""
++msgstr "RX CTCSS/DCS"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_TX_TONE"
+ msgid "TX CTCSS/DCS"
+-msgstr ""
++msgstr "TX CTCSS/DCS"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WORD_TONE_BURST"
+ msgid "Tone burst"
+-msgstr ""
++msgstr "פרץ צליל"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_AES_KEY"
+ msgid "AES key"
+-msgstr ""
++msgstr "מפתח AES"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_COLOR_CODE"
+ msgid "Color code"
+-msgstr ""
++msgstr "קוד צבע"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "LABEL_TIMESLOT"
+ msgid "Timeslot"
+-msgstr ""
++msgstr "חריץ זמן"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_TX_CONTACT"
+ msgid "TX contact"
+-msgstr ""
++msgstr "איש קשר TX"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_RX_GROUP_LIST"
+ msgid "RX group list"
+-msgstr ""
++msgstr "רשימת קבוצות RX"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_OWN_ID"
+ msgid "Own ID"
+-msgstr ""
++msgstr "ID עצמי"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_DIRECT_MODE"
+ msgid "Direct mode"
+-msgstr ""
++msgstr "מצב ישיר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_TALK_PERMIT_BEEPS"
+ msgid "Talk permit beeps"
+-msgstr ""
++msgstr "צפצופי אישור דיבור"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_TALKER_ALIAS_TS1"
+ msgid "Talker alias TS1"
+-msgstr ""
++msgstr "כינוי דובר TS1"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_TALKER_ALIAS_TS2"
+ msgid "Talker alias TS2"
+-msgstr ""
++msgstr "כינוי דובר TS2"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_TX_TIMEOUT"
+ msgid "TX time-out"
+-msgstr ""
++msgstr "הגבלת זמן TX"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "WORD_SCAN"
+ msgid "Scan"
+-msgstr ""
++msgstr "סריקה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "LABEL_BATTERY_SAVER"
+ msgid "Battery saver"
+-msgstr ""
++msgstr "חיסכון בסוללה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_ROW_TUNE_TO"
+ msgid "Tune to this ch"
+-msgstr ""
++msgstr "כיוון לערוץ זה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROW_SAVE"
+ msgid "Save"
+-msgstr ""
++msgstr "שמירה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_ROW_SAVE_AS_NEW"
+ msgid "Save as new channel"
+-msgstr ""
++msgstr "שמירה כערוץ חדש"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_TALKAROUND"
+ msgid "Talkaround"
+-msgstr ""
++msgstr "עקיפת ממסר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "VALUE_YES"
+@@ -3757,37 +3757,37 @@
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_VALUE_SCAN_SKIPPED"
+ msgid "Skipped"
+-msgstr ""
++msgstr "מדולג"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_VALUE_SCANNED"
+ msgid "Scanned"
+-msgstr ""
++msgstr "בסריקה"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_svc_storage.c
+ msgctxt "TOAST_NAME_FIRST"
+ msgid "Give it a name first"
+-msgstr ""
++msgstr "יש לתת שם קודם"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_WHY_RX_OUTSIDE_BANDS"
+ msgid "RX is outside the radio's bands"
+-msgstr ""
++msgstr "RX מחוץ לפסי המכשיר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_WHY_TX_NOT_ALLOWED"
+ msgid "TX can't transmit there: set RX only"
+-msgstr ""
++msgstr "אין שידור שם: יש לבחור RX בלבד"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_WHY_RX_ONLY_BAND_SET_FM"
+ msgid "Receive only band: set FM"
+-msgstr ""
++msgstr "פס קליטה בלבד: לבחור FM"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_WHY_PICK_TX_CONTACT"
+ msgid "Pick a TX contact first"
+-msgstr ""
++msgstr "יש לבחור איש קשר TX"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_NXDN_ID_MAX"
+@@ -3797,32 +3797,32 @@
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_NO_CHANGES"
+ msgid "No changes to save"
+-msgstr ""
++msgstr "אין שינויים לשמירה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_SAVED_AS"
+ msgid "Saved as channel "
+-msgstr ""
++msgstr "נשמר כערוץ "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_SAVED"
+ msgid "Saved channel "
+-msgstr ""
++msgstr "נשמר ערוץ "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TOAST_ID_MAX_PRIVATE"
+ msgid "IDs go up to 16776415"
+-msgstr ""
++msgstr "ID עד 16776415"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_DCS_DIGITS"
+ msgid "DCS codes use digits 0-7"
+-msgstr ""
++msgstr "קודי DCS בספרות 0-7"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17_TOAST_CAN"
+ msgid "CAN is 0 to 15"
+-msgstr ""
++msgstr "CAN בין 0 ל-15"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_NAC_REPEATER"
+@@ -3832,42 +3832,42 @@
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_TIMEOUT_RANGE"
+ msgid "Not changed: 0 to 495, steps of 15"
+-msgstr ""
++msgstr "לא שונה: 0 עד 495, בצעדי 15"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_NOT_DCS_CODE"
+ msgid "Not a DCS code"
+-msgstr ""
++msgstr "לא קוד DCS"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_CTCSS_RANGE"
+ msgid "CTCSS goes 60.0 to 260.0"
+-msgstr ""
++msgstr "CTCSS בין 60.0 ל-260.0"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_SAVE_FIRST"
+ msgid "Save first: hold OK"
+-msgstr ""
++msgstr "יש לשמור: להחזיק OK"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "WHY_AIR_BAND_RX_ONLY"
+ msgid "Air band: receive only"
+-msgstr ""
++msgstr "פס תעופה: קליטה בלבד"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "WHY_BROADCAST_RX_ONLY"
+ msgid "Broadcast: receive only"
+-msgstr ""
++msgstr "שידורי רדיו: קליטה בלבד"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_TONES_NOT_IN_BUILD"
+ msgid "Tones: not in this build"
+-msgstr ""
++msgstr "צלילים: לא בגרסה הזו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_NUMBER_IS_FIXED"
+ msgid "Save as new channel to use another number"
+-msgstr ""
++msgstr "למספר אחר יש לשמור כערוץ חדש"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_ZONES_USE_QDMR"
+@@ -3877,7 +3877,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_EMPTY_CHANNEL"
+ msgid "Empty channel"
+-msgstr ""
++msgstr "ערוץ ריק"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "HINT_OK_CHANGE_HOLD_OK_SAVE"
+@@ -3892,167 +3892,167 @@
+ #: core/ui/ui_menus.c
+ msgctxt "DISCARD_ROW_KEEP_EDITING"
+ msgid "No, keep editing"
+-msgstr ""
++msgstr "לא, להמשיך"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "DISCARD_ROW_SAVE"
+ msgid "Yes, save"
+-msgstr ""
++msgstr "כן, לשמור"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "DISCARD_ROW_DISCARD"
+ msgid "Yes, discard"
+-msgstr ""
++msgstr "כן, לבטל"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "DISCARD_ASK_KIND"
+ msgid " settings will be removed"
+-msgstr ""
++msgstr " הגדרות יוסרו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "DISCARD_ASK_NEW_CONTACT"
+ msgid "Discard this new contact?"
+-msgstr ""
++msgstr "לבטל את איש הקשר החדש?"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "DISCARD_ASK_CHANNEL_CHANGES"
+ msgid "Discard the changes to this channel?"
+-msgstr ""
++msgstr "לבטל את השינויים בערוץ?"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "DISCARD_TITLE"
+ msgid "Unsaved Changes"
+-msgstr ""
++msgstr "שינויים לא שמורים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "DISCARD_TITLE_DMR"
+ msgid "Save as DMR?"
+-msgstr ""
++msgstr "לשמור כ-DMR?"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "DISCARD_TITLE_FM"
+ msgid "Save as FM?"
+-msgstr ""
++msgstr "לשמור כ-FM?"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "DISCARD_HINT"
+ msgid "{OK choose  Back keep editing|OK choose  Back}"
+-msgstr ""
++msgstr "{OK בחירה  חזרה להמשך עריכה|OK בחירה  חזרה}"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CONTACT_LABEL_TYPE"
+ msgid "Type"
+-msgstr ""
++msgstr "סוג"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CONTACT_VALUE_TALKGROUP"
+ msgid "Talkgroup"
+-msgstr ""
++msgstr "קבוצת דיבור"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CONTACT_VALUE_CHANNEL_DEFAULT"
+ msgid "Channel's"
+-msgstr ""
++msgstr "של הערוץ"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CONTACT_WHY_CALLSIGN_FIRST"
+ msgid "Type its callsign first"
+-msgstr ""
++msgstr "יש להקליד אות קריאה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CONTACT_WHY_NOT_ALL"
+ msgid "ALL can't be a contact"
+-msgstr ""
++msgstr "ALL אינו איש קשר אפשרי"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CONTACT_WHY_ID_FIRST"
+ msgid "Type its ID first"
+-msgstr ""
++msgstr "יש להקליד ID קודם"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CONTACT_WHY_PRIVATE_ID_MAX"
+ msgid "Private IDs go up to 16776415"
+-msgstr ""
++msgstr "ID פרטי עד 16776415"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CONTACT_WHY_TALKGROUP_MAX"
+ msgid "Talkgroups go up to 16777214"
+-msgstr ""
++msgstr "קבוצות דיבור עד 16777214"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CONTACT_WHY_ALREADY_EXISTS"
+ msgid "Already a contact: "
+-msgstr ""
++msgstr "כבר איש קשר: "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CONTACT_WHY_NO_ROOM"
+ msgid "No room for more contacts"
+-msgstr ""
++msgstr "אין מקום לעוד אנשי קשר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CONTACT_TOAST_SAVED"
+ msgid "Saved contact "
+-msgstr ""
++msgstr "נשמר איש קשר "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CONTACT_TOAST_ID_MAX"
+ msgid "IDs go up to 16777214"
+-msgstr ""
++msgstr "ID עד 16777214"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CONTACT_TITLE_NEW"
+ msgid "New Contact"
+-msgstr ""
++msgstr "איש קשר חדש"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_ROW_MOVE_UP"
+ msgid "Move up"
+-msgstr ""
++msgstr "הזזה למעלה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_ROW_MOVE_DOWN"
+ msgid "Move down"
+-msgstr ""
++msgstr "הזזה למטה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_ROW_COPY_HERE"
+ msgid "Copy here"
+-msgstr ""
++msgstr "העתקה לכאן"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_ROW_EDIT_CHANNEL"
+ msgid "Edit channel"
+-msgstr ""
++msgstr "עריכת ערוץ"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_ROW_REMOVE_CHANNEL"
+ msgid "Remove from zone"
+-msgstr ""
++msgstr "הסרה מהאזור"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TOAST_ALREADY_FIRST"
+ msgid "Already first"
+-msgstr ""
++msgstr "כבר ראשון"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TOAST_ALREADY_LAST"
+ msgid "Already last"
+-msgstr ""
++msgstr "כבר אחרון"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TOAST_POSITION"
+ msgid "Position "
+-msgstr ""
++msgstr "מיקום "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TOAST_FULL"
+ msgid "Zone full"
+-msgstr ""
++msgstr "האזור מלא"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TOAST_REMOVED_FROM"
+ msgid "Removed from "
+-msgstr ""
++msgstr "הוסר מאזור "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "HINT_1_6_PICK_BACK"
+@@ -4062,62 +4062,62 @@
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TOAST_ADDED_TO"
+ msgid "Added to "
+-msgstr ""
++msgstr "נוסף לאזור "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TITLE_ADD_CHANNEL"
+ msgid "Add Channel"
+-msgstr ""
++msgstr "הוספת ערוץ"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_HINT_ADD_CHANNEL"
+ msgid "{OK add  0-9 find  Back|OK add  Back}"
+-msgstr ""
++msgstr "{OK הוספה  0-9 חיפוש  חזרה|OK הוספה  חזרה}"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_EMPTY_ALL_CHANNELS_IN"
+ msgid "Every channel is in it"
+-msgstr ""
++msgstr "כל הערוצים כבר בו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_VALUE_IN"
+ msgid "In"
+-msgstr ""
++msgstr "בפנים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_ROW_RENAME"
+ msgid "Rename"
+-msgstr ""
++msgstr "שינוי שם"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_ROW_COPY_AS_NEW"
+ msgid "Copy as new zone"
+-msgstr ""
++msgstr "העתקה כאזור חדש"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_ROW_DELETE"
+ msgid "Delete zone"
+-msgstr ""
++msgstr "מחיקת אזור"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TOAST_RENAMED"
+ msgid "Renamed"
+-msgstr ""
++msgstr "השם שונה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TOAST_ADDED"
+ msgid "Added "
+-msgstr ""
++msgstr "נוסף "
+ 
+ #: core/ui/ui_menus.c core/ui/ui_svc_storage.c core/ui/ui_svc_zone.c
+ msgctxt "ZONE_ERR_NO_ROOM"
+ msgid "No room for another zone"
+-msgstr ""
++msgstr "אין מקום לאזור נוסף"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TOAST_COPIED_AS"
+ msgid "Copied as "
+-msgstr ""
++msgstr "הועתק בשם "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TOAST_EMPTY_NOTHING_TO_SEND"
+@@ -4127,7 +4127,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TOAST_HOLDS_EVERY_CHANNEL"
+ msgid "It holds every channel: it stays"
+-msgstr ""
++msgstr "יש בו כל הערוצים: הוא נשאר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "HINT_1_4_PICK_BACK"
+@@ -4142,42 +4142,42 @@
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_ROW_KEEP"
+ msgid "No, keep it"
+-msgstr ""
++msgstr "לא, להשאיר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_ROW_CONFIRM_DELETE"
+ msgid "Yes, delete"
+-msgstr ""
++msgstr "כן, למחוק"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TOAST_DELETED"
+ msgid "Deleted "
+-msgstr ""
++msgstr "נמחק "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_ASK_DELETE"
+ msgid "Delete "
+-msgstr ""
++msgstr "למחוק את "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_ASK_CHANNELS_STAY"
+ msgid "? Channels stay."
+-msgstr ""
++msgstr "? הערוצים נשארים."
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TITLE_DELETE"
+ msgid "Delete Zone"
+-msgstr ""
++msgstr "מחיקת אזור"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TITLE_TX_CONTACT"
+ msgid "TX Contact"
+-msgstr ""
++msgstr "איש קשר TX"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TITLE_RX_GROUP_LIST"
+ msgid "RX Group List"
+-msgstr ""
++msgstr "רשימת קבוצות RX"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "HINT_OK_PICK_FIND_BACK"
+@@ -4187,7 +4187,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_EMPTY_NONE_STORED"
+ msgid "None stored"
+-msgstr ""
++msgstr "אין שמורים"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "TITLE_HOTSPOT"
+@@ -4202,17 +4202,17 @@
+ #: core/ui/ui_menus.c
+ msgctxt "TITLE_CODEPLUG"
+ msgid "Codeplug"
+-msgstr ""
++msgstr "קודפלאג"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "USBNET_TITLE"
+ msgid "USB Network"
+-msgstr ""
++msgstr "רשת USB"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SFR_TITLE"
+ msgid "Single-Freq Repeater"
+-msgstr ""
++msgstr "ממסר תדר יחיד"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SFR_VALUE_USER"
+@@ -4237,27 +4237,27 @@
+ #: core/ui/ui_menus.c
+ msgctxt "POS_BODY_NO_GPS_OR_OFF"
+ msgid "No GPS, or it is off (Settings > Location)"
+-msgstr ""
++msgstr "אין GPS, או שהוא כבוי (הגדרות > מיקום)"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "POS_BODY_NO_FIX_GO_OUTSIDE"
+ msgid "No fix yet. Go outside, away from buildings."
+-msgstr ""
++msgstr "אין קיבוע. יש לצאת החוצה, הרחק מבניינים."
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "POS_BODY_FIX"
+ msgid "Fix, "
+-msgstr ""
++msgstr "קיבוע, "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "POS_UNIT_SATELLITES"
+ msgid " satellites"
+-msgstr ""
++msgstr " לוויינים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "POS_BODY_ALTITUDE"
+ msgid "Altitude "
+-msgstr ""
++msgstr "גובה "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "HOTSPOT_BODY_HOW_TO_START"
+@@ -4267,37 +4267,37 @@
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_HOTSPOT_NOT_IN_BUILD"
+ msgid "Hotspot: not in this build"
+-msgstr ""
++msgstr "נקודה חמה: לא בגרסה הזו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CPLUG_VALUE_NONE_BUILT_IN"
+ msgid "None: built-in channels"
+-msgstr ""
++msgstr "אין: ערוצים מובנים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CPLUG_VALUE_BUILT_IN"
+ msgid "Built-in channels"
+-msgstr ""
++msgstr "ערוצים מובנים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CPLUG_VALUE_WRITTEN_BY_CPS"
+ msgid "Written by the CPS"
+-msgstr ""
++msgstr "נכתב על ידי CPS"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CPLUG_BODY_OTHER_FIRMWARE"
+ msgid "Other firmware's codeplug: ignored"
+-msgstr ""
++msgstr "קודפלאג של קושחה אחרת: לא בשימוש"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CPLUG_BODY_ZONES"
+ msgid "Zones: "
+-msgstr ""
++msgstr "אזורים: "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CPLUG_BODY_CHANNELS_UP_TO"
+ msgid "Channels: up to "
+-msgstr ""
++msgstr "ערוצים: עד "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "USBNET_BODY_IS_NETWORK"
+@@ -4312,7 +4312,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_USB_NETWORK_NOT_IN_BUILD"
+ msgid "USB network: not in this build"
+-msgstr ""
++msgstr "רשת USB: לא בגרסה הזו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SFR_BODY_VFO_NO_ROLE"
+@@ -4392,7 +4392,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_SFR_NOT_IN_BUILD"
+ msgid "Single-freq repeater: not in this build"
+-msgstr ""
++msgstr "ממסר תדר יחיד: לא בגרסה הזו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SFR_LABEL_ROLE"
+@@ -4417,7 +4417,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "HOTSPOT_ROW_STOP"
+ msgid "Stop hotspot"
+-msgstr ""
++msgstr "עצירת נקודה חמה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SFR_TOAST_PICK_ROLE_FIRST"
+@@ -4442,212 +4442,212 @@
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TX_NA"
+ msgid "unavailable"
+-msgstr ""
++msgstr "לא זמין"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TX_INHIBIT"
+ msgid "TX inhibit: "
+-msgstr ""
++msgstr "חסימת TX: "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TX_INHIBIT_ON"
+ msgid "on, the radio refuses to transmit"
+-msgstr ""
++msgstr "פועל, המכשיר מסרב לשדר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TX_INHIBIT_OFF"
+ msgid "off"
+-msgstr ""
++msgstr "כבוי"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TX_STREAM"
+ msgid "Host stream: "
+-msgstr ""
++msgstr "זרם מחשב: "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TX_STREAM_IDLE"
+ msgid "idle"
+-msgstr ""
++msgstr "פנוי"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TX_STREAM_BUSY"
+ msgid "busy"
+-msgstr ""
++msgstr "תפוס"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TX_QUEUE"
+ msgid ", queue "
+-msgstr ""
++msgstr ", תור "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TX_CANCEL"
+ msgid "Stopping the host transmission"
+-msgstr ""
++msgstr "עצירת השידור מהמחשב"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TX_LAST"
+ msgid "Last host TX: "
+-msgstr ""
++msgstr "TX מחשב אחרון: "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_RES_NONE"
+ msgid "none yet"
+-msgstr ""
++msgstr "עדיין אין"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_RES_SENT"
+ msgid "sent"
+-msgstr ""
++msgstr "נשלח"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_RES_GAPS"
+ msgid "sent with gaps"
+-msgstr ""
++msgstr "נשלח עם פערים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_RES_ABORTED"
+ msgid "stopped"
+-msgstr ""
++msgstr "נעצר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_RES_UNDERRUN"
+ msgid "ended, the host was too slow"
+-msgstr ""
++msgstr "הסתיים, המחשב היה איטי מדי"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_RES_MAX_TIME"
+ msgid "ended at the time limit"
+-msgstr ""
++msgstr "הסתיים במגבלת הזמן"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_RES_REFUSED"
+ msgid "refused"
+-msgstr ""
++msgstr "נדחה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_RES_RADIO_ENDED"
+ msgid "ended by the radio"
+-msgstr ""
++msgstr "הסתיים ע״י המכשיר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_RES_PACKET"
+ msgid "packet handed to the radio"
+-msgstr ""
++msgstr "המנה הועברה למכשיר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_RES_HANDED_OFF"
+ msgid "handed to the radio"
+-msgstr ""
++msgstr "הועבר למכשיר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_BODY_APRS"
+ msgid "The host link serves APRS KISS. M17 KISS is off until you pick it below."
+-msgstr ""
++msgstr "קישור המחשב משרת APRS KISS. M17 KISS כבוי עד שייבחר למטה."
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_BODY_HOST_ON"
+ msgid "Host: connected, M17 KISS"
+-msgstr ""
++msgstr "מחשב: מחובר, M17 KISS"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_BODY_HOST_OFF"
+ msgid "Host: none in the last 30 s"
+-msgstr ""
++msgstr "מחשב: אין ב-30 s האחרונות"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_BODY_PORT"
+ msgid "Port: "
+-msgstr ""
++msgstr "פורט: "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_PORT_KISS"
+ msgid "KISS"
+-msgstr ""
++msgstr "KISS"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_PORT_PPP"
+ msgid "PPP (IP gateway)"
+-msgstr ""
++msgstr "PPP (שער IP)"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_PORT_CPS"
+ msgid "CPS (programming)"
+-msgstr ""
++msgstr "CPS (תכנות)"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_PORT_HOTSPOT"
+ msgid "hotspot"
+-msgstr ""
++msgstr "נקודה חמה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_PORT_IDLE"
+ msgid "idle"
+-msgstr ""
++msgstr "פנוי"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_BODY_TX_NEVER"
+ msgid "Host TX: never (RX-only build)"
+-msgstr ""
++msgstr "TX מחשב: אף פעם (גרסת RX)"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_BODY_TX_ARMED"
+ msgid "Host TX: ARMED"
+-msgstr ""
++msgstr "TX מחשב: חמוש"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_BODY_TX_ASKED"
+ msgid "Host TX: asked, waiting for you"
+-msgstr ""
++msgstr "TX מחשב: התבקש, ממתין לאישור"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_BODY_TX_OFF"
+ msgid "Host TX: off"
+-msgstr ""
++msgstr "TX מחשב: כבוי"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_BODY_RX"
+ msgid "RX "
+-msgstr ""
++msgstr "RX "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_BODY_FRAMES"
+ msgid " frames, "
+-msgstr ""
++msgstr " מסגרות, "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_BODY_PACKETS"
+ msgid " packets"
+-msgstr ""
++msgstr " מנות"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_BODY_TX"
+ msgid "TX "
+-msgstr ""
++msgstr "TX "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_BODY_SENT"
+ msgid " sent, "
+-msgstr ""
++msgstr " נשלחו, "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_BODY_REFUSED"
+ msgid " refused"
+-msgstr ""
++msgstr " נדחו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_BODY_DROPPED"
+ msgid " dropped"
+-msgstr ""
++msgstr " נזרקו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_BODY_STREAMS"
+ msgid "Streams "
+-msgstr ""
++msgstr "זרמים "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_BODY_STREAM_FRAMES"
+ msgid " frames"
+-msgstr ""
++msgstr " מסגרות"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17A_ROW_MESSAGES"
+@@ -4667,7 +4667,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "M17A_ROW_SCOPE"
+ msgid "Band scope (RX only)"
+-msgstr "סורק תדרים (RX בלבד)"
++msgstr "סורק (RX בלבד)"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17A_VALUE_ON"
+@@ -4692,12 +4692,12 @@
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_VALUE_VOICE_DATA"
+ msgid "Voice + data 1600"
+-msgstr ""
++msgstr "קול + נתונים 1600"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_VALUE_VOICE"
+ msgid "Voice 3200"
+-msgstr ""
++msgstr "קול 3200"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_ROW_CODEC"
+@@ -4727,17 +4727,17 @@
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TOAST_REMOTE_OFF"
+ msgid "Remote TX off"
+-msgstr ""
++msgstr "TX מרחוק כבוי"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TOAST_MODE_VOICE"
+ msgid "M17 mode: voice 3200"
+-msgstr ""
++msgstr "מצב M17: קול 3200"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TOAST_MODE_VOICE_DATA"
+ msgid "M17 mode: voice and data 1600, experimental"
+-msgstr ""
++msgstr "מצב M17: קול ונתונים 1600, ניסיוני"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TOAST_3200"
+@@ -4752,27 +4752,27 @@
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TOAST_DISARMED"
+ msgid "Host TX disarmed"
+-msgstr ""
++msgstr "TX מחשב נוטרל"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_WHY_NO_APRS"
+ msgid "APRS KISS: not in this build"
+-msgstr ""
++msgstr "APRS KISS: לא בגרסה זו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TOAST_M17"
+ msgid "Host link: M17 KISS"
+-msgstr ""
++msgstr "מחשב: M17 KISS"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TOAST_APRS"
+ msgid "Host link: APRS KISS"
+-msgstr ""
++msgstr "מחשב: APRS KISS"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TITLE_APPS"
+ msgid "M17 Apps & Link"
+-msgstr ""
++msgstr "יישומי M17 וקישור"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TITLE"
+@@ -4782,112 +4782,112 @@
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_ASK_YES"
+ msgid "Yes, allow host TX"
+-msgstr ""
++msgstr "כן, לאפשר TX מהמחשב"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TOAST_ARMED"
+ msgid "Host TX armed"
+-msgstr ""
++msgstr "TX מחשב חמוש"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TOAST_REFUSED"
+ msgid "Host TX refused"
+-msgstr ""
++msgstr "TX מחשב נדחה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_ASK"
+ msgid "Allow the connected computer to transmit M17 packets with this radio?"
+-msgstr ""
++msgstr "לאפשר למחשב המחובר לשדר חבילות M17 דרך מכשיר זה?"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_ASK_AS"
+ msgid " As "
+-msgstr ""
++msgstr " בתור "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_ASK_DISARMS"
+ msgid "Disarms on a channel change, 30 s without the host, or Disarm."
+-msgstr ""
++msgstr "מתנטרל בהחלפת ערוץ, 30 s ללא המחשב, או בנטרול."
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_ASK_TITLE"
+ msgid "Host TX?"
+-msgstr ""
++msgstr "TX מהמחשב?"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_REMOTE_YES"
+ msgid "Yes, allow Remote TX"
+-msgstr ""
++msgstr "כן, לאפשר TX מרחוק"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TOAST_REMOTE_ON"
+ msgid "Remote TX allowed"
+-msgstr ""
++msgstr "TX מרחוק מותר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_TOAST_REMOTE_NO"
+ msgid "Remote TX stays off"
+-msgstr ""
++msgstr "TX מרחוק נשאר כבוי"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_REMOTE_ASK"
+ msgid "Let the connected computer transmit (rig control, Web Control, IP gateway, debug link)?"
+-msgstr ""
++msgstr "לאפשר למחשב המחובר לשדר (שליטה במכשיר, Web Control, שער IP, קישור ניפוי)?"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_REMOTE_LAPSES"
+ msgid "Off after 10 min unused, with TX inhibit, or Off. Limits, TOT and BCL stay."
+-msgstr ""
++msgstr "כבוי אחרי 10 min ללא שימוש, עם חסימת TX, או כבוי. מגבלות, TOT ו-BCL נשארים."
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_REMOTE_TITLE"
+ msgid "Remote TX?"
+-msgstr ""
++msgstr "TX מרחוק?"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MYID_LABEL_DMR_ID"
+ msgid "DMR ID"
+-msgstr ""
++msgstr "DMR ID"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_position.c
+ msgctxt "VALUE_NOT_SET"
+ msgid "Not set"
+-msgstr ""
++msgstr "לא הוגדר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MYID_LABEL_RADIO_NAME"
+ msgid "Radio name"
+-msgstr ""
++msgstr "שם המכשיר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MYID_LABEL_BOOT_1"
+ msgid "Boot 1"
+-msgstr ""
++msgstr "אתחול 1"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MYID_LABEL_BOOT_2"
+ msgid "Boot 2"
+-msgstr ""
++msgstr "אתחול 2"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "BODY_SAVED_IN_CODEPLUG"
+ msgid "Saved in the codeplug"
+-msgstr ""
++msgstr "נשמר בקודפלאג"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "BODY_RADIO"
+ msgid "Radio: "
+-msgstr ""
++msgstr "מכשיר: "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MYID_TOAST_IDS_START_AT_1"
+ msgid "IDs start at 1"
+-msgstr ""
++msgstr "ID מתחיל ב-1"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "MYID_TOAST_SAVED"
+ msgid "DMR ID saved"
+-msgstr ""
++msgstr "DMR ID נשמר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_TYPING_NOT_IN_BUILD"
+@@ -4897,7 +4897,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_TITLE_MY_RADIO"
+ msgid "My Radio"
+-msgstr ""
++msgstr "המכשיר שלי"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "HINT_TYPE_OK_EDIT_SAVE_BACK"
+@@ -4912,142 +4912,142 @@
+ #: core/ui/ui_menus.c
+ msgctxt "DATA_LABEL_ARS_SERVER"
+ msgid "ARS server"
+-msgstr ""
++msgstr "שרת ARS"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "DATA_LABEL_IP_GATEWAY"
+ msgid "IP gateway"
+-msgstr ""
++msgstr "שער IP"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "DATA_STATE_REGISTERING"
+ msgid "Registering"
+-msgstr ""
++msgstr "ברישום"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "DATA_STATE_REGISTERED"
+ msgid "Registered"
+-msgstr ""
++msgstr "רשום"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "DATA_STATE_REFUSED"
+ msgid "Refused"
+-msgstr ""
++msgstr "נדחה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "DATA_STATE_NO_ANSWER"
+ msgid "No answer"
+-msgstr ""
++msgstr "אין מענה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "DATA_BODY_ARS"
+ msgid "ARS: "
+-msgstr ""
++msgstr "ARS: "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "DATA_TITLE"
+ msgid "Data Services"
+-msgstr ""
++msgstr "שירותי נתונים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TRIM_TITLE"
+ msgid "Freq Trim"
+-msgstr ""
++msgstr "כיול תדר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TRIM_BODY_AT"
+ msgid "At "
+-msgstr ""
++msgstr "בתדר "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TRIM_BODY_PLUS_RAISES"
+ msgid "+ to increase frequency"
+-msgstr ""
++msgstr "+ להגדלת התדר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TRIM_BODY_PLUS_RAISES_SHORT"
+ msgid "+ to increase freq"
+-msgstr ""
++msgstr "+ להגדלת תדר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TRIM_HINT_TYPING"
+ msgid "0-9 type  # +/-  OK set"
+-msgstr ""
++msgstr "0-9 הקלדה  # +/-  OK קביעה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TRIM_HINT"
+ msgid "Up Down  # +/-  OK done"
+-msgstr ""
++msgstr "למעלה למטה  # +/-  OK סיום"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TRIM_TOAST_MAX"
+ msgid "Up to 10.0 ppm"
+-msgstr ""
++msgstr "עד 10.0 ppm"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_LABEL_SOURCE"
+ msgid "Source: "
+-msgstr ""
++msgstr "מקור: "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_LABEL_IMAGE"
+ msgid "Image: "
+-msgstr ""
++msgstr "תמונה: "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_VALUE_IMAGE_CHECKING"
+ msgid "checking"
+-msgstr ""
++msgstr "בבדיקה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_FIRMWARE"
+ msgid "Firmware: "
+-msgstr ""
++msgstr "קושחה: "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_RELEASE"
+ msgid "Release: "
+-msgstr ""
++msgstr "גרסה: "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_BUILD"
+ msgid "Build: "
+-msgstr ""
++msgstr "בנייה: "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_DATE"
+ msgid "Date: "
+-msgstr ""
++msgstr "תאריך: "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_LICENSE"
+ msgid "License: "
+-msgstr ""
++msgstr "רישיון: "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_MAINTAINERS"
+ msgid "Maintainers:"
+-msgstr ""
++msgstr "מתחזקים:"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_MAINTAINER"
+ msgid "Maintainer:"
+-msgstr ""
++msgstr "מתחזק:"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_CONTRIBUTORS"
+ msgid "Contributors:"
+-msgstr ""
++msgstr "תורמים:"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_FONT_SPLEEN"
+ msgid "Spleen font: BSD-2-Clause"
+-msgstr ""
++msgstr "גופן Spleen: BSD-2-Clause"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_FONT_JETBRAINS"
+ msgid "JetBrains Mono font: OFL-1.1"
+-msgstr ""
++msgstr "גופן JetBrains Mono: OFL-1.1"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_FONT_NOTO_CJK"
+@@ -5057,72 +5057,72 @@
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_CODEC_AMBE"
+ msgid "AMBE+2 codec: DVSI (stock)"
+-msgstr ""
++msgstr "קודק AMBE+2: DVSI (מקורי)"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_VALUE_SYNCED"
+ msgid "Synced"
+-msgstr ""
++msgstr "מסונכרן"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_VALUE_PER_SITE"
+ msgid "Per site"
+-msgstr ""
++msgstr "לכל אתר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_WHY_CHANNELS_NOT_VFO"
+ msgid "Roaming works on channels, not the VFO."
+-msgstr ""
++msgstr "נדידה פועלת בערוצים, לא ב-VFO."
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_WHY_OFF_IN_ZONE"
+ msgid "Off in this zone. On, the radio moves between the zone's repeaters."
+-msgstr ""
++msgstr "כבוי באזור זה. כשפועל, המכשיר עובר בין ממסרי האזור."
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_WHY_NOT_A_SITE"
+ msgid "This channel is not a repeater site."
+-msgstr ""
++msgstr "ערוץ זה אינו אתר ממסר."
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_WHY_NEEDS_TWO_SITES"
+ msgid "Needs two sites in the zone with the same talkgroup."
+-msgstr ""
++msgstr "נדרשים שני אתרים באזור עם אותה קבוצת דיבור."
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_BODY_SEARCHING"
+ msgid "Searching sites..."
+-msgstr ""
++msgstr "חיפוש אתרים..."
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_BODY_SITE"
+ msgid "Site "
+-msgstr ""
++msgstr "אתר "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_BODY_SIGNAL"
+ msgid "Signal "
+-msgstr ""
++msgstr "אות "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_BODY_DBM_WEAK"
+ msgid " dBm, weak"
+-msgstr ""
++msgstr " dBm, חלש"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_BODY_LOCKED"
+ msgid "Locked to this site"
+-msgstr ""
++msgstr "נעול לאתר זה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_BODY_BEACONS_SURVEYING"
+ msgid "Beacons: surveying"
+-msgstr ""
++msgstr "משואות: סקירה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_BODY_BEACONS_LEARNING"
+ msgid "Beacons: learning"
+-msgstr ""
++msgstr "משואות: למידה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_ROAMING_NOT_IN_BUILD"
+@@ -5132,97 +5132,97 @@
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_LABEL_IN_THIS_ZONE"
+ msgid "Roam in this zone"
+-msgstr ""
++msgstr "נדידה באזור זה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_ROW_ROAM_NOW"
+ msgid "Roam now"
+-msgstr ""
++msgstr "נדידה עכשיו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_LABEL_LOCK_TO_SITE"
+ msgid "Lock to this site"
+-msgstr ""
++msgstr "נעילה לאתר זה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_LABEL_SITE_SURVEY"
+ msgid "Site survey"
+-msgstr ""
++msgstr "סקירת אתרים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_LABEL_BEACON_INTERVAL"
+ msgid "Beacon interval"
+-msgstr ""
++msgstr "מרווח משואה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_LABEL_BEACON_LENGTH"
+ msgid "Beacon length"
+-msgstr ""
++msgstr "אורך משואה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_LABEL_WAKE_PROBE"
+ msgid "Wake probe"
+-msgstr ""
++msgstr "גישוש השכמה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_TOAST_MUST_MATCH_REPEATERS"
+ msgid "Must match the repeaters"
+-msgstr ""
++msgstr "חייב להתאים לממסרים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_TOAST_WAKE_PROBE_ON"
+ msgid "Wake probe on: transmits on silent sites"
+-msgstr ""
++msgstr "גישוש השכמה פועל: משדר באתרים שקטים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_TOAST_WAKE_PROBE_OFF"
+ msgid "Wake probe off: listening only"
+-msgstr ""
++msgstr "גישוש השכמה כבוי: האזנה בלבד"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_TOAST_CHANNELS_ONLY"
+ msgid "Roaming works on channels"
+-msgstr ""
++msgstr "נדידה פועלת בערוצים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_TOAST_ON_FOR"
+ msgid "Roaming on for "
+-msgstr ""
++msgstr "נדידה פועלת עבור "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_TOAST_OFF"
+ msgid "Roaming off"
+-msgstr ""
++msgstr "נדידה כבויה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_TOAST_TURN_ON_FIRST"
+ msgid "Turn roaming on first"
+-msgstr ""
++msgstr "יש להפעיל נדידה קודם"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_TOAST_CANT_ON_CHANNEL"
+ msgid "Can't roam on this channel"
+-msgstr ""
++msgstr "אין נדידה בערוץ זה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_TOAST_ALREADY_SEARCHING"
+ msgid "Already searching"
+-msgstr ""
++msgstr "כבר בחיפוש"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_TOAST_SEARCHING"
+ msgid "Searching sites"
+-msgstr ""
++msgstr "חיפוש אתרים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_TOAST_LOCKED_TO"
+ msgid "Locked to "
+-msgstr ""
++msgstr "נעול אל "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "ROAM_TOAST_ROAMING_AGAIN"
+ msgid "Roaming again"
+-msgstr ""
++msgstr "נדידה שוב"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "HINT_1_7_PICK_BACK"
+@@ -5232,107 +5232,107 @@
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_VALUE_ASK"
+ msgid "Ask"
+-msgstr ""
++msgstr "לשאול"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_BODY_NONE"
+ msgid "No crash recorded."
+-msgstr ""
++msgstr "לא נרשמה קריסה."
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_BODY_RESTARTED_SEND_TO"
+ msgid "Restarted after a crash. Send the report to "
+-msgstr ""
++msgstr "הופעל מחדש אחרי קריסה. יש לשלוח את הדוח אל "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_BODY_REPORT_SENT"
+ msgid "Report sent"
+-msgstr ""
++msgstr "הדוח נשלח"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_BODY_IN_A_ROW"
+ msgid " crashes in a row"
+-msgstr ""
++msgstr " קריסות ברצף"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_BODY_RAN_FOR"
+ msgid "Ran for "
+-msgstr ""
++msgstr "פעל במשך "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_BODY_BUILD"
+ msgid ", build "
+-msgstr ""
++msgstr ", בנייה "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_ROW_SEND_REPORT"
+ msgid "Send report"
+-msgstr ""
++msgstr "שליחת דוח"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_LABEL_SEND_TO"
+ msgid "Send to"
+-msgstr ""
++msgstr "שליחה אל"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_LABEL_AFTER_A_CRASH"
+ msgid "After a crash"
+-msgstr ""
++msgstr "אחרי קריסה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_ROW_CLEAR"
+ msgid "Clear"
+-msgstr ""
++msgstr "ניקוי"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_ROW_NOT_NOW"
+ msgid "Not now"
+-msgstr ""
++msgstr "לא עכשיו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_TOAST_NONE"
+ msgid "No crash recorded"
+-msgstr ""
++msgstr "לא נרשמה קריסה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_TOAST_PICK_SEND_TO_FIRST"
+ msgid "Pick Send to first"
+-msgstr ""
++msgstr "יש לבחור שליחה אל"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_TOAST_SENDING"
+ msgid "Sending crash report"
+-msgstr ""
++msgstr "שליחת דוח קריסה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_TOAST_PICK_SEND_TO_AS_WELL"
+ msgid "Pick Send to as well"
+-msgstr ""
++msgstr "יש לבחור גם שליחה אל"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_TOAST_CLEARED"
+ msgid "Crash record cleared"
+-msgstr ""
++msgstr "רישום הקריסה נוקה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_TITLE"
+ msgid "Crash Log"
+-msgstr ""
++msgstr "יומן קריסות"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_TOAST_REPORTS_TO"
+ msgid "Crash reports to "
+-msgstr ""
++msgstr "דוחות קריסה אל "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_TOAST_THIS_CONTACT"
+ msgid "this contact"
+-msgstr ""
++msgstr "איש קשר זה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_TITLE_SEND_TO"
+ msgid "Send To"
+-msgstr ""
++msgstr "שליחה אל"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "HINT_FIND_OK_PICK_BACK"
+@@ -5342,17 +5342,17 @@
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_TOAST_SENT"
+ msgid "Crash report sent"
+-msgstr ""
++msgstr "דוח הקריסה נשלח"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CRASH_TOAST_NOT_SENT"
+ msgid "Crash report not sent"
+-msgstr ""
++msgstr "דוח הקריסה לא נשלח"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TOOLS_HINT_OPEN_BACK"
+ msgid " open  Back"
+-msgstr ""
++msgstr " פתיחה  חזרה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TOOLS_ROW_USB_NETWORK"
+@@ -5362,7 +5362,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "TOOLS_ROW_SFR"
+ msgid "Single-freq repeater"
+-msgstr ""
++msgstr "ממסר תדר יחיד"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "TITLE_DIAGNOSTICS"
+@@ -5372,7 +5372,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "TOOLS_ROW_SHARES_RECEIVED"
+ msgid "Zones/Chs Received"
+-msgstr ""
++msgstr "אזורים/ערוצים שהתקבלו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TOOLS_ROW_M17_APPS"
+@@ -5387,7 +5387,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "WORD_DUAL_WATCH"
+ msgid "Dual watch"
+-msgstr ""
++msgstr "האזנה כפולה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TOOLS_VALUE_USB_NETWORK"
+@@ -5402,32 +5402,32 @@
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_VALUE_ARMED"
+ msgid "TX armed"
+-msgstr ""
++msgstr "TX חמוש"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17L_VALUE_HOST"
+ msgid "Host"
+-msgstr ""
++msgstr "מחשב"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_BACKLIGHT_10S_DIM"
+ msgid "10s/dim"
+-msgstr ""
++msgstr "10s/עמעום"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_BACKLIGHT_30S_DIM"
+ msgid "30s/dim"
+-msgstr ""
++msgstr "30s/עמעום"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_BACKLIGHT_1M_DIM"
+ msgid "1m/dim"
+-msgstr ""
++msgstr "1m/עמעום"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_BACKLIGHT_2M_DIM"
+ msgid "2m/dim"
+-msgstr ""
++msgstr "2m/עמעום"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "VALUE_NEVER"
+@@ -5437,22 +5437,22 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_THEME_DARK"
+ msgid "Dark"
+-msgstr ""
++msgstr "כהה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_THEME_LIGHT"
+ msgid "Light"
+-msgstr ""
++msgstr "בהיר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_THEME_HIGH_CONTRAST"
+ msgid "High contrast"
+-msgstr ""
++msgstr "ניגודיות גבוהה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_THEME_NIGHT"
+ msgid "Night (red)"
+-msgstr ""
++msgstr "לילה (אדום)"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "VALUE_DEFAULT"
+@@ -5462,102 +5462,102 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_ACCENT_RED"
+ msgid "Red"
+-msgstr ""
++msgstr "אדום"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_ACCENT_ORANGE"
+ msgid "Orange"
+-msgstr ""
++msgstr "כתום"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_ACCENT_YELLOW"
+ msgid "Yellow"
+-msgstr ""
++msgstr "צהוב"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_ACCENT_TEAL"
+ msgid "Teal"
+-msgstr ""
++msgstr "טורקיז"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_ACCENT_LIGHT_BLUE"
+ msgid "Light blue"
+-msgstr ""
++msgstr "תכלת"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_ACCENT_PURPLE"
+ msgid "Purple"
+-msgstr ""
++msgstr "סגול"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_ACCENT_PINK"
+ msgid "Pink"
+-msgstr ""
++msgstr "ורוד"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "VALUE_3_MIN"
+ msgid "3 min"
+-msgstr ""
++msgstr "3 min"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_POSFMT_DEGREES"
+ msgid "Degrees"
+-msgstr ""
++msgstr "מעלות"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_POSFMT_DEG_MIN_SEC"
+ msgid "Deg min sec"
+-msgstr ""
++msgstr "מעלות דק׳ שנ׳"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "VALUE_15_MIN"
+ msgid "15 min"
+-msgstr ""
++msgstr "15 min"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "KEYFN_VALUE_NOTHING"
+ msgid "Nothing"
+-msgstr ""
++msgstr "כלום"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "KEYFN_VALUE_MONITOR"
+ msgid "Monitor"
+-msgstr ""
++msgstr "ניטור"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "KEYFN_VALUE_TALK_TARGET"
+ msgid "Talk target"
+-msgstr ""
++msgstr "יעד דיבור"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "KEYFN_VALUE_POWER_LEVEL"
+ msgid "Power level"
+-msgstr ""
++msgstr "רמת הספק"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "KEYFN_VALUE_NEXT_ZONE"
+ msgid "Next zone"
+-msgstr ""
++msgstr "אזור הבא"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "KEYFN_VALUE_PREV_ZONE"
+ msgid "Prev zone"
+-msgstr ""
++msgstr "אזור קודם"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "KEYFN_VALUE_SCAN_SKIP"
+ msgid "Scan skip"
+-msgstr ""
++msgstr "דילוג בסריקה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "KEYFN_VALUE_MONITOR_TOGGLE"
+ msgid "Monitor toggle"
+-msgstr ""
++msgstr "ניטור הפעלה/כיבוי"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "KEYFN_VALUE_TALKAROUND"
+ msgid "Talkaround/Rev"
+-msgstr ""
++msgstr "עקיפה/היפוך"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WORD_KEY_LOCK"
+@@ -5567,27 +5567,27 @@
+ #: core/ui/ui_menus.c
+ msgctxt "KEYFN_VALUE_HOME_ZONE"
+ msgid "Home zone"
+-msgstr ""
++msgstr "אזור בית"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "KEYFN_VALUE_COPY_TO_VFO"
+ msgid "Copy to VFO"
+-msgstr ""
++msgstr "העתקה ל-VFO"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "KEYFN_VALUE_VFO_CHANNEL"
+ msgid "VFO/Channel"
+-msgstr ""
++msgstr "VFO/ערוץ"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "KEYFN_VALUE_CALL_BACK"
+ msgid "Call back"
+-msgstr ""
++msgstr "חיוג חוזר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "KEYFN_VALUE_TG_NAME_NUMBER"
+ msgid "TG name / number"
+-msgstr ""
++msgstr "שם / מספר TG"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "TITLE_EMERGENCY"
+@@ -5597,22 +5597,22 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_UPDOWN_CHANNEL"
+ msgid "Channel"
+-msgstr ""
++msgstr "ערוץ"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_MSGFMT_AUTOMATIC"
+ msgid "Automatic"
+-msgstr ""
++msgstr "אוטומטי"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_MSGFMT_ETSI_SHORT"
+ msgid "ETSI short"
+-msgstr ""
++msgstr "ETSI קצר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_USB_ADDR_BY_DMR_ID"
+ msgid "By DMR ID"
+-msgstr ""
++msgstr "לפי DMR ID"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_SFR_RX_FIRST_COPY"
+@@ -5627,27 +5627,27 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_KEY_TYPE_8_BIT"
+ msgid "{8-bit (1-255)|8-bit}"
+-msgstr ""
++msgstr "{8 ביט (1-255)|8 ביט}"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_KEY_TYPE_16_BIT"
+ msgid "{16-bit (0-65535)|16-bit}"
+-msgstr ""
++msgstr "{16 ביט (0-65535)|16 ביט}"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_VALUE_SPEAKER"
+ msgid "Speaker"
+-msgstr ""
++msgstr "רמקול"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_VALUE_ON_AIR"
+ msgid "On air"
+-msgstr ""
++msgstr "בשידור"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_VALUE_SPEAKER_AIR"
+ msgid "Speaker + air"
+-msgstr ""
++msgstr "רמקול + שידור"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "TITLE_VOLUME"
+@@ -5677,7 +5677,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_TOT_WARNING_TONE"
+ msgid "TOT warning tone"
+-msgstr ""
++msgstr "צליל אזהרת TOT"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_BATTERY_TONE"
+@@ -5692,12 +5692,12 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_SCAN_STOP_TONE"
+ msgid "Scan stop tone"
+-msgstr ""
++msgstr "צליל עצירת סריקה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_EMERGENCY_TONE"
+ msgid "Emergency tone"
+-msgstr ""
++msgstr "צליל חירום"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_VOICE_PROMPTS"
+@@ -5717,47 +5717,47 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_ROW_DMR_START_TONE"
+ msgid "DMR start tone"
+-msgstr ""
++msgstr "צליל פתיחה DMR"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_ROW_DMR_END_TONE"
+ msgid "DMR end tone"
+-msgstr ""
++msgstr "צליל סיום DMR"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_ROW_DMR_IDLE_TONE"
+ msgid "DMR idle tone"
+-msgstr ""
++msgstr "צליל המתנה DMR"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_ROW_FM_START_TONE"
+ msgid "FM start tone"
+-msgstr ""
++msgstr "צליל פתיחה FM"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_ROW_FM_END_TONE"
+ msgid "FM end tone"
+-msgstr ""
++msgstr "צליל סיום FM"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_ROW_FM_IDLE_TONE"
+ msgid "FM idle tone"
+-msgstr ""
++msgstr "צליל המתנה FM"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_ROW_START_STEPS"
+ msgid "Start steps"
+-msgstr ""
++msgstr "צעדי פתיחה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_ROW_END_STEPS"
+ msgid "End steps"
+-msgstr ""
++msgstr "צעדי סיום"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_ROW_IDLE_STEPS"
+ msgid "Idle steps"
+-msgstr ""
++msgstr "צעדי המתנה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_BRIGHTNESS"
+@@ -5802,7 +5802,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_REPLY_WINDOW"
+ msgid "Reply window"
+-msgstr ""
++msgstr "חלון תשובה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_TX_TIMEOUT"
+@@ -5822,12 +5822,12 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_VFO_STEP"
+ msgid "VFO step"
+-msgstr ""
++msgstr "צעד VFO"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_FM_BROADCAST_STEP"
+ msgid "FM broadcast step"
+-msgstr ""
++msgstr "צעד שידורי FM"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_MIC_GAIN"
+@@ -5837,32 +5837,32 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_MIC_AGC"
+ msgid "Mic AGC"
+-msgstr ""
++msgstr "AGC מיק׳"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_MIC_NOISE_REDUCTION"
+ msgid "Mic noise reduction"
+-msgstr ""
++msgstr "הפחתת רעש מיקרופון"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_MONITOR_BY_DEFAULT"
+ msgid "Monitor by default"
+-msgstr ""
++msgstr "ניטור כברירת מחדל"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_SHOW_TALKER_ALIAS"
+ msgid "Show talker alias"
+-msgstr ""
++msgstr "הצגת כינוי דובר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_DUAL_TALK_BACK"
+ msgid "Dual watch talk back"
+-msgstr ""
++msgstr "מענה בהאזנה כפולה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_DUAL_DELAY"
+ msgid "Dual watch delay"
+-msgstr ""
++msgstr "השהיית האזנה כפולה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_SFR_RECEIVE"
+@@ -5877,12 +5877,12 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_PRIVACY_KEY_TYPE"
+ msgid "Key type"
+-msgstr ""
++msgstr "סוג מפתח"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_PRIVACY_KEY"
+ msgid "Key"
+-msgstr ""
++msgstr "מפתח"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_AUTO_LOCK"
+@@ -5892,12 +5892,12 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_PTT_WHEN_LOCKED"
+ msgid "PTT when locked"
+-msgstr ""
++msgstr "PTT בנעילה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_KNOB_WHEN_LOCKED"
+ msgid "Knob when locked"
+-msgstr ""
++msgstr "כפתור בזמן נעילה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_POSITION_FORMAT"
+@@ -5912,7 +5912,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_ANSWER_GPS_REQUESTS"
+ msgid "Answer GPS requests"
+-msgstr ""
++msgstr "מענה לבקשות GPS"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_POSITION_SOURCE"
+@@ -5927,7 +5927,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_SEND_IN_DMR_CALLS"
+ msgid "Send in DMR calls"
+-msgstr ""
++msgstr "שליחה בשיחות DMR"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SAVE_GPS_POSITION"
+@@ -5937,27 +5937,27 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_HOTSPOT_ALLOWED"
+ msgid "Hotspot allowed"
+-msgstr ""
++msgstr "נקודה חמה מותרת"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_ANSWER_RADIO_CHECKS"
+ msgid "Answer radio checks"
+-msgstr ""
++msgstr "מענה לבדיקות קשר"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_ANSWER_CALL_ALERTS"
+ msgid "Answer call alerts"
+-msgstr ""
++msgstr "מענה להתראות שיחה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_TFTP_CODEPLUG_WRITE"
+ msgid "TFTP codeplug write"
+-msgstr ""
++msgstr "כתיבת קודפלאג ב-TFTP"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_MESSAGE_FORMAT"
+ msgid "Message format"
+-msgstr ""
++msgstr "תבנית הודעה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_ACCEPT_ZONE_SHARES"
+@@ -5972,12 +5972,12 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_PC_ANSWERS_DATA"
+ msgid "PC answers data"
+-msgstr ""
++msgstr "מענה מחשב לנתונים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_USB_ADDRESS"
+ msgid "USB address"
+-msgstr ""
++msgstr "כתובת USB"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_ROW_DATA_SERVICES"
+@@ -5997,12 +5997,12 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_KEY_N"
+ msgid "Key "
+-msgstr ""
++msgstr "מקש "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_KEY_N_HOLD"
+ msgid " hold"
+-msgstr ""
++msgstr " החזקה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_LONG_PRESS_TIME"
+@@ -6017,7 +6017,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_UP_DOWN_ON_HOME"
+ msgid "Up/Down on Home"
+-msgstr ""
++msgstr "למעלה/למטה בבית"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_ROW_DMR_ID_AND_NAME"
+@@ -6037,7 +6037,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_RX_PAST_BANDS"
+ msgid "RX past bands"
+-msgstr ""
++msgstr "RX מחוץ לפסים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_ROW_FREQ_TRIM"
+@@ -6062,7 +6062,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_TITLE_TALK_LISTEN"
+ msgid "Talk & Listen"
+-msgstr ""
++msgstr "דיבור והאזנה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_ROW_PRIVACY"
+@@ -6087,7 +6087,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_TITLE_POWER_SAVING"
+ msgid "Power Saving"
+-msgstr ""
++msgstr "חיסכון בסוללה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_ROW_KEYS"
+@@ -6107,7 +6107,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_TITLE_SIGNALING_TONES"
+ msgid "Signaling Tones"
+-msgstr ""
++msgstr "צלילי איתות"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_ROW_ADVANCED"
+@@ -6122,162 +6122,162 @@
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "HOME_LABEL_STEP"
+ msgid "Step "
+-msgstr ""
++msgstr "צעד "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_VALUE_STANDARD_SOUND"
+ msgid "Standard sound"
+-msgstr ""
++msgstr "צליל רגיל"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_LABEL_LENGTH"
+ msgid "Length: "
+-msgstr ""
++msgstr "אורך: "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_TITLE_START_TONE"
+ msgid "Start Tone"
+-msgstr ""
++msgstr "צליל פתיחה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_TITLE_END_TONE"
+ msgid "End Tone"
+-msgstr ""
++msgstr "צליל סיום"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_TITLE_IDLE_TONE"
+ msgid "Idle Tone"
+-msgstr ""
++msgstr "צליל המתנה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_TOAST_NOT_CHANGED"
+ msgid "Not changed: "
+-msgstr ""
++msgstr "לא שונה: "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_TOAST_RANGE_TO"
+ msgid " to "
+-msgstr ""
++msgstr " עד "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_TOAST_STEPS_OF"
+ msgid ", steps of "
+-msgstr ""
++msgstr ", בצעדים של "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_HINT_TYPE_OK_NEXT_BACK"
+ msgid "0-9 type  OK next  Back"
+-msgstr ""
++msgstr "0-9 הקלדה  OK הבא  חזרה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_VALUE_STANDARD"
+ msgid "Standard"
+-msgstr ""
++msgstr "רגיל"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_UNIT_STEP"
+ msgid " step"
+-msgstr ""
++msgstr " צעד"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_UNIT_STEPS"
+ msgid " steps"
+-msgstr ""
++msgstr " צעדים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17_WHY_NOT_ON_RADIO"
+ msgid "M17: not on this radio"
+-msgstr ""
++msgstr "M17: לא במכשיר זה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_PERMIT_TONE_NOT_IN_BUILD"
+ msgid "Talk permit tone: not in this build"
+-msgstr ""
++msgstr "צליל היתר דיבור: לא בגרסה הזו"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "WHY_DMR_NOT_IN_BUILD"
+ msgid "DMR: not in this build"
+-msgstr ""
++msgstr "DMR: לא בגרסה הזו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_WHY_ONE_POWER_LEVEL"
+ msgid "This radio has one power level"
+-msgstr ""
++msgstr "למכשיר הזה רמת הספק אחת"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_WHY_NO_VIBRATION_MOTOR"
+ msgid "This radio has no vibration motor"
+-msgstr ""
++msgstr "אין מנוע רטט במכשיר הזה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_WHY_COLOR_SCREENS_ONLY"
+ msgid "Colors are for color screens"
+-msgstr ""
++msgstr "צבעים רק למסכים צבעוניים"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_WHY_NIGHT_RED_ONLY"
+ msgid "Night theme: red only"
+-msgstr ""
++msgstr "ערכת לילה: אדום בלבד"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_MIC_GAIN_NOT_IN_BUILD"
+ msgid "Mic gain: not in this build"
+-msgstr ""
++msgstr "הגבר מיקרופון: לא בגרסה הזו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_WHY_MIC_AGC_SETS_LEVEL"
+ msgid "Mic AGC sets the level"
+-msgstr ""
++msgstr "AGC המיקרופון קובע את הרמה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_NOISE_REDUCTION_NOT_IN_BUILD"
+ msgid "Noise reduction: not in this build"
+-msgstr ""
++msgstr "הפחתת רעש: לא בגרסה הזו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_NOT_ON_THIS_RADIO"
+ msgid "Not on this radio"
+-msgstr ""
++msgstr "לא במכשיר הזה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_MIC_AGC_NOT_IN_BUILD"
+ msgid "Mic AGC: not in this build"
+-msgstr ""
++msgstr "AGC מיקרופון: לא בגרסה הזו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_DMON_NOT_IN_BUILD"
+ msgid "Digital monitor: not in this build"
+-msgstr ""
++msgstr "ניטור דיגיטלי: לא בגרסה הזו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_TALKER_ALIAS_NOT_IN_BUILD"
+ msgid "Talker alias: not in this build"
+-msgstr ""
++msgstr "כינוי דובר: לא בגרסה הזו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_WHY_PICK_KEY_TYPE_FIRST"
+ msgid "Pick a key type first"
+-msgstr ""
++msgstr "יש לבחור קודם סוג מפתח"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_WHY_NO_GPS_ON_RADIO"
+ msgid "No GPS on this radio"
+-msgstr ""
++msgstr "אין GPS במכשיר הזה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_WHY_NO_BLUETOOTH_MODULE"
+ msgid "No Bluetooth module found"
+-msgstr ""
++msgstr "לא נמצא מודול Bluetooth"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_DMR_POSITION_NOT_IN_BUILD"
+ msgid "DMR position: not in this build"
+-msgstr ""
++msgstr "מיקום DMR: לא בגרסה הזו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_DIAGNOSTICS_NOT_IN_BUILD"
+ msgid "Diagnostics: not in this build"
+-msgstr ""
++msgstr "אבחון: לא בגרסה הזו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "GPS_POSITION_SAVED"
+@@ -6292,7 +6292,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "SET_TOAST_SAVED_AS_YOU_CHANGE"
+ msgid "Settings are saved as you change them"
+-msgstr ""
++msgstr "ההגדרות נשמרות עם כל שינוי"
+ 
+ #: core/ui/ui_menus.c core/ui/ui_position.c
+ msgctxt "HINT_OK_CHANGE_BACK"
+@@ -6302,32 +6302,32 @@
+ #: core/ui/ui_menus.c
+ msgctxt "RESET_ROW_KEEP"
+ msgid "No, keep settings"
+-msgstr ""
++msgstr "לא, לשמור"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "RESET_ROW_CONFIRM"
+ msgid "Yes, reset"
+-msgstr ""
++msgstr "כן, איפוס"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "RESET_TOAST_DONE"
+ msgid "Factory settings restored"
+-msgstr ""
++msgstr "הגדרות היצרן שוחזרו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_RESET_NOT_IN_BUILD"
+ msgid "Reset: not in this build"
+-msgstr ""
++msgstr "איפוס: לא בגרסה הזו"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "RESET_ASK"
+ msgid "Reset all settings to factory defaults? Channels stay. This can't be undone."
+-msgstr ""
++msgstr "לאפס את כל ההגדרות לברירת המחדל של היצרן? הערוצים נשמרים. אין אפשרות לבטל."
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "RESET_TITLE"
+ msgid "Factory Reset"
+-msgstr ""
++msgstr "איפוס יצרן"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_EMPTY_USE_QDMR"
+@@ -6337,67 +6337,67 @@
+ #: core/ui/ui_menus.c
+ msgctxt "PICKER_CHIP_CURRENT"
+ msgid "Current"
+-msgstr ""
++msgstr "נוכחי"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "PICKER_CHIP_REPLY"
+ msgid "Reply"
+-msgstr ""
++msgstr "תשובה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "PICKER_CHIP_LISTEN"
+ msgid "Listen"
+-msgstr ""
++msgstr "האזנה"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "PICKER_ROW_TYPE_NUMBER"
+ msgid "Type a number..."
+-msgstr ""
++msgstr "הקלדת מספר..."
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "PICKER_ROW_SELECT_CONTACT"
+ msgid "Select contact..."
+-msgstr ""
++msgstr "בחירת איש קשר..."
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "PICKER_TITLE"
+ msgid "Talk to"
+-msgstr ""
++msgstr "דיבור אל"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "PICKER_HINT"
+ msgid "{PTT once  OK use  Hold OK set|OK use  Hold OK set}"
+-msgstr ""
++msgstr "{PTT פעם  OK שימוש  OK ארוך קביעה|OK שימוש  OK ארוך קביעה}"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "M17_ROW_TYPE_CALLSIGN"
+ msgid "Type a callsign…"
+-msgstr ""
++msgstr "הקלדת אות קריאה..."
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SCAN_ROW_SKIP_FOR_NOW"
+ msgid "Skip channel for now"
+-msgstr ""
++msgstr "דילוג זמני על הערוץ"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SCAN_ROW_STAY_HERE"
+ msgid "Stay here"
+-msgstr ""
++msgstr "להישאר כאן"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SCAN_ROW_ALWAYS_SKIP"
+ msgid "Always skip"
+-msgstr ""
++msgstr "דילוג תמידי"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SCAN_TOAST_STOPPED_HERE"
+ msgid "Scan stopped here"
+-msgstr ""
++msgstr "הסריקה נעצרה כאן"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SCAN_TOAST_LISTS_USE_QDMR"
+ msgid "Edit scan lists in qdmr"
+-msgstr ""
++msgstr "רשימות סריקה ב-qdmr"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "LANG_VALUE_IN_USE"
+@@ -6407,52 +6407,52 @@
+ #: core/ui/ui_menus.c
+ msgctxt "CPLUG_ROW_CANCEL"
+ msgid "Cancel"
+-msgstr ""
++msgstr "ביטול"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CPLUG_ROW_START_NEW"
+ msgid "Start new"
+-msgstr ""
++msgstr "התחלה מחדש"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CPLUG_ROW_USE_ANYWAY"
+ msgid "Use anyway"
+-msgstr ""
++msgstr "שימוש בכל זאת"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CPLUG_TOAST_NEW_STARTED"
+ msgid "New codeplug started"
+-msgstr ""
++msgstr "נפתח קודפלאג חדש"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CPLUG_TOAST_OLD_KEPT"
+ msgid "Old codeplug kept: edit again"
+-msgstr ""
++msgstr "הקודפלאג הישן נשמר: לערוך שוב"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CPLUG_ASK_OTHER_FIRMWARE"
+ msgid "Another firmware's codeplug? Start new erases contacts, callsign and DMR ID. Back up first."
+-msgstr ""
++msgstr "קודפלאג של קושחה אחרת? התחלה מחדש מוחקת אנשי קשר, אות קריאה ו-DMR ID. יש לגבות קודם."
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CPLUG_TITLE_OLD"
+ msgid "Old codeplug"
+-msgstr ""
++msgstr "קודפלאג ישן"
+ 
+ #: core/ui/ui_position.c
+ msgctxt "POS_LABEL_LATITUDE"
+ msgid "Latitude"
+-msgstr ""
++msgstr "קו רוחב"
+ 
+ #: core/ui/ui_position.c
+ msgctxt "POS_LABEL_LONGITUDE"
+ msgid "Longitude"
+-msgstr ""
++msgstr "קו אורך"
+ 
+ #: core/ui/ui_position.c
+ msgctxt "POS_TOAST_RANGE"
+ msgid "Up to 90 N/S, 180 E/W"
+-msgstr ""
++msgstr "עד 90 N/S, 180 E/W"
+ 
+ #: core/ui/ui_satellite.c
+ msgctxt "SATELLITE_TLE_STALE"
+@@ -6602,42 +6602,42 @@
+ #: core/ui/ui_screens.c
+ msgctxt "TOP_CHIP_REPEAT"
+ msgid "RPT"
+-msgstr ""
++msgstr "ממסר"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "TOP_CHIP_TALKAROUND"
+ msgid "DIR"
+-msgstr ""
++msgstr "ישיר"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "TOP_CHIP_REVERSE"
+ msgid "RVS"
+-msgstr ""
++msgstr "הפוך"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "TOP_STATE_IDLE"
+ msgid "IDLE"
+-msgstr ""
++msgstr "פנוי"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "TOP_STATE_NO_TX"
+ msgid "NO TX"
+-msgstr ""
++msgstr "ללא TX"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "TOP_CHIP_DUAL"
+ msgid "DUAL"
+-msgstr ""
++msgstr "כפול"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "TOP_CHIP_SCAN"
+ msgid "SCAN"
+-msgstr ""
++msgstr "סריקה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "TOP_CHIP_ROAM"
+ msgid "ROAM"
+-msgstr ""
++msgstr "נדידה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_STATE_P25T_HUNT"
+@@ -6687,142 +6687,142 @@
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_STATE_NO_TX_FREQ"
+ msgid "No TX frequency"
+-msgstr ""
++msgstr "אין תדר TX"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_CHIP_BROADCAST_FM"
+ msgid "Broadcast FM"
+-msgstr ""
++msgstr "רדיו FM"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HW_BODY_RESTART_TO_APPLY"
+ msgid "Restart to apply"
+-msgstr ""
++msgstr "הפעלה מחדש להחלה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HW_BODY_SET"
+ msgid "Set: "
+-msgstr ""
++msgstr "הוגדר: "
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HW_FIX_POWER_CYCLE"
+ msgid "Turn the radio off and on"
+-msgstr ""
++msgstr "יש לכבות ולהדליק את המכשיר"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HW_FIX_SETTINGS_PATH"
+ msgid "Settings>Advanced>Hardware"
+-msgstr ""
++msgstr "הגדרות>מתקדם>חומרה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_BANDS"
+ msgid "Bands "
+-msgstr ""
++msgstr "פסים "
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_TIMEOUT"
+ msgid "TX time-out reached"
+-msgstr ""
++msgstr "הגבלת זמן TX הסתיימה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_SYSTEM_STOPPED"
+ msgid "System stopped TX"
+-msgstr ""
++msgstr "המערכת עצרה TX"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_NO_TX_FREQ"
+ msgid "No TX frequency set"
+-msgstr ""
++msgstr "לא הוגדר תדר TX"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "WHY_AES_KEY"
+ msgid "AES key or TX disabled"
+-msgstr ""
++msgstr "מפתח AES או TX מושבת"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "WHY_AES_WAIT"
+ msgid "AES: saving, try again"
+-msgstr ""
++msgstr "AES: שומר, נסו שוב"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "WHY_MODE_NOT_IN_BUILD"
+ msgid "Mode: not in this build"
+-msgstr ""
++msgstr "מצב: לא בגרסה הזו"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "WHY_NO_CODEC"
+ msgid "No codec: voice off"
+-msgstr ""
++msgstr "אין קודק: קול כבוי"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_MODEM_NOT_RUNNING"
+ msgid "DMR modem not running"
+-msgstr ""
++msgstr "מודם DMR לא פועל"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_CHANNEL_BUSY"
+ msgid "Channel busy"
+-msgstr ""
++msgstr "הערוץ תפוס"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_NO_REPEATER"
+ msgid "No repeater answered"
+-msgstr ""
++msgstr "אף ממסר לא ענה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_MODEM_REFUSED"
+ msgid "Modem refused to send"
+-msgstr ""
++msgstr "המודם סירב לשדר"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_MODEM_RESTARTING"
+ msgid "DMR modem is restarting"
+-msgstr ""
++msgstr "מודם DMR מופעל מחדש"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_BASEBAND_VERSION"
+ msgid "Unsupported baseband version"
+-msgstr ""
++msgstr "גרסת baseband לא נתמכת"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_HOTSPOT_MODE"
+ msgid "Hotspot mode: PTT off"
+-msgstr ""
++msgstr "נקודה חמה: PTT כבוי"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_NO_DMR_ID"
+ msgid "No DMR ID in codeplug"
+-msgstr ""
++msgstr "אין DMR ID בקודפלאג"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_REPEATER_CHANNEL"
+ msgid "Repeater channel: PTT off"
+-msgstr ""
++msgstr "ערוץ ממסר: PTT כבוי"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_RADIO_REFUSED"
+ msgid "Radio refused to send"
+-msgstr ""
++msgstr "המכשיר סירב לשדר"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_AIR_BENCH"
+ msgid "Air bench: PTT off"
+-msgstr ""
++msgstr "בדיקת RF: PTT כבוי"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_AIR_NO_TX"
+ msgid "This mode: receive only"
+-msgstr ""
++msgstr "מצב זה: קליטה בלבד"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_DATA_ENCRYPTED"
+ msgid "Encrypted channels can't send text"
+-msgstr ""
++msgstr "ערוץ מוצפן לא שולח טקסט"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "M17_STATE_NO_MEM"
+ msgid "No memory for voice"
+-msgstr ""
++msgstr "אין זיכרון לקול"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_P25T_NO_CC"
+@@ -6877,72 +6877,72 @@
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_NOT_ALLOWED"
+ msgid "Not allowed here"
+-msgstr ""
++msgstr "לא מותר כאן"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_FIX_TUNE_INTO_BAND"
+ msgid "Tune into a band, then PTT"
+-msgstr ""
++msgstr "לכוון לתוך פס, ואז PTT"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_FIX_PICK_ANOTHER_CHANNEL"
+ msgid "Pick another channel"
+-msgstr ""
++msgstr "יש לבחור ערוץ אחר"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_FIX_RELEASE_PTT"
+ msgid "Release PTT to talk again"
+-msgstr ""
++msgstr "לשחרר PTT כדי לדבר שוב"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_FIX_ADD_CODEC"
+ msgid "Add codec with rfoundry"
+-msgstr ""
++msgstr "להוסיף קודק עם rfoundry"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_FIX_WAIT_FOR_CALL_END"
+ msgid "Wait for the call to end"
+-msgstr ""
++msgstr "יש להמתין לסוף השיחה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_FIX_CHECK_CC_AND_RANGE"
+ msgid "Check CC and range"
+-msgstr ""
++msgstr "יש לבדוק CC וטווח"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_FIX_RELEASE_AND_RETRY"
+ msgid "Release PTT, try again"
+-msgstr ""
++msgstr "לשחרר PTT ולנסות שוב"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HOTSPOT_HINT_OK_STOPS"
+ msgid "OK stop hotspot"
+-msgstr ""
++msgstr "OK עצירת נק. חמה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_FIX_SET_DMR_ID"
+ msgid "Set your DMR ID in qdmr"
+-msgstr ""
++msgstr "יש להגדיר DMR ID ב-qdmr"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_FIX_TUNE_OUT_OF_BAND"
+ msgid "Tune out of the band"
+-msgstr ""
++msgstr "יש לכוון אל מחוץ לפס"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_FIX_PICK_USER_CHANNEL"
+ msgid "Pick a user channel to talk"
+-msgstr ""
++msgstr "לדיבור יש לבחור ערוץ משתמש"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_FIX_END_BENCH_ON_PC"
+ msgid "End the bench on the PC"
+-msgstr ""
++msgstr "לסיים את הבדיקה במחשב"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_FIX_REPORT_BASEBAND"
+ msgid "Report the baseband version"
+-msgstr ""
++msgstr "יש לדווח על גרסת ה-baseband"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_FIX_CHECK_SYSTEM"
+@@ -6962,32 +6962,32 @@
+ #: core/ui/ui_screens.c
+ msgctxt "CALL_VALUE_PRIVATE_TO_YOU"
+ msgid "Private to you"
+-msgstr ""
++msgstr "פרטית אליך"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "CALL_VALUE_PRIVATE_TO"
+ msgid "Private to "
+-msgstr ""
++msgstr "פרטית אל "
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_STATE_SFR_SENDING_ID"
+ msgid "Sending ID"
+-msgstr ""
++msgstr "שולח זיהוי"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_STATE_SFR_REPEATING"
+ msgid "Repeating"
+-msgstr ""
++msgstr "ממסר פעיל"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_STATE_SFR_REPEATER"
+ msgid "SFR repeater"
+-msgstr ""
++msgstr "ממסר SFR"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_STATE_DMR_MODEM_OFF"
+ msgid "DMR modem off"
+-msgstr ""
++msgstr "מודם DMR כבוי"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "TRUNK_TITLE_INCOMING_CALL"
+@@ -7052,27 +7052,27 @@
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_CHIP_ROAM_LOCK"
+ msgid "Lock"
+-msgstr ""
++msgstr "נעול"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_CHIP_ROAM_WEAK"
+ msgid "Roam?"
+-msgstr ""
++msgstr "נדידה?"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_CHIP_ROAM"
+ msgid "Roam"
+-msgstr ""
++msgstr "נדידה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_CHIP_DMON"
+ msgid "DMon"
+-msgstr ""
++msgstr "נ.דיג"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_CHIP_PRIVACY"
+ msgid "Priv"
+-msgstr ""
++msgstr "פרטי"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "TRUNK_OTHER_KIND"
+@@ -7132,142 +7132,142 @@
+ #: core/ui/ui_screens.c
+ msgctxt "CALL_BODY_PRIVATE_ID"
+ msgid "Private "
+-msgstr ""
++msgstr "פרטית "
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "STATE_TALKING"
+ msgid "TALKING"
+-msgstr ""
++msgstr "מדבר"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "CALL_STATE_WAKING_RPT"
+ msgid "WAKING RPT"
+-msgstr ""
++msgstr "מעיר ממסר"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "CALL_STATE_WAITING"
+ msgid "WAITING"
+-msgstr ""
++msgstr "בהמתנה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "CALL_STATE_ADMITTED"
+ msgid "ADMITTED"
+-msgstr ""
++msgstr "אושר"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "CALL_STATE_ENDING"
+ msgid "ENDING"
+-msgstr ""
++msgstr "מסתיים"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "CALL_BODY_TO_PRIVATE"
+ msgid " Private"
+-msgstr ""
++msgstr " פרטית"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "CALL_BODY_TO_GROUP"
+ msgid " Group"
+-msgstr ""
++msgstr " קבוצה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "CALL_HINT_FINISHING"
+ msgid "Finishing the call"
+-msgstr ""
++msgstr "סיום השיחה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "CALL_HINT_RELEASE_PTT"
+ msgid "Release PTT to stop"
+-msgstr ""
++msgstr "יש לשחרר PTT לעצירה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "CALL_CHIP_LATE"
+ msgid " late"
+-msgstr ""
++msgstr " באיחור"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "CALL_CHIP_EMERGENCY"
+ msgid " EMERGENCY"
+-msgstr ""
++msgstr " חירום"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "CALL_WHY_ENCRYPTED"
+ msgid "Encrypted: not played"
+-msgstr ""
++msgstr "מוצפן: לא הושמע"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "CALL_WHY_OTHER_TG"
+ msgid "Other TG: not played"
+-msgstr ""
++msgstr "TG אחר: לא הושמע"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "CALL_HINT_MON_DMON"
+ msgid "MON: digital monitor"
+-msgstr ""
++msgstr "MON: ניטור דיגיטלי"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "M17_STATE_OTHER_CAN"
+ msgid "Other CAN"
+-msgstr ""
++msgstr "CAN אחר"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "M17_STATE_ENCRYPTED"
+ msgid "Encrypted"
+-msgstr ""
++msgstr "מוצפן"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "M17_STATE_VOICE_DATA"
+ msgid "Voice + data"
+-msgstr ""
++msgstr "קול + נתונים"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "M17_STATE_DATA"
+ msgid "Data"
+-msgstr ""
++msgstr "נתונים"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "M17_STATE_VOICE"
+ msgid "Voice"
+-msgstr ""
++msgstr "קול"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "M17_BODY_VIA"
+ msgid "via "
+-msgstr ""
++msgstr "דרך "
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "ACTIVITY_STATE_SQUELCH_OPEN"
+ msgid "Squelch open"
+-msgstr ""
++msgstr "השתקה פתוחה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "STATE_RECEIVING"
+ msgid "Receiving"
+-msgstr ""
++msgstr "קולט"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "STATE_SENDING"
+ msgid "SENDING"
+-msgstr ""
++msgstr "שולח"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "ACTIVITY_BODY_LEFT_OF"
+ msgid " left of "
+-msgstr ""
++msgstr " נותרו מתוך "
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "ACTIVITY_BODY_NO_TIME_LIMIT"
+ msgid "No time limit"
+-msgstr ""
++msgstr "ללא הגבלת זמן"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "ACTIVITY_STATE_CANT_TRANSMIT"
+ msgid "Can't transmit"
+-msgstr ""
++msgstr "אין אפשרות לשדר"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "ACTIVITY_BODY_TX_WAITS"
+ msgid "Transmit waits for it"
+-msgstr ""
++msgstr "השידור ממתין לזה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "APRS_ACTIVITY_LAST_MSG"
+@@ -7277,142 +7277,142 @@
+ #: core/ui/ui_screens.c
+ msgctxt "ACTIVITY_BODY_LAST"
+ msgid "Last activity "
+-msgstr ""
++msgstr "פעילות אחרונה "
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "ACTIVITY_EMPTY"
+ msgid "No activity yet"
+-msgstr ""
++msgstr "אין פעילות עדיין"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "FREQ_HINT_ENTRY"
+ msgid "OK tune  Back delete"
+-msgstr ""
++msgstr "OK כוונון  חזרה מחיקה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_HINT_SCANNING"
+ msgid "# skip  Back stop scan"
+-msgstr ""
++msgstr "# דילוג  חזרה עצירת סריקה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_HINT_REPLY"
+ msgid "# caller  Back end reply"
+-msgstr ""
++msgstr "# מתקשר  חזרה סיום מענה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_HINT_DMON"
+ msgid "Digital monitor  Back off"
+-msgstr ""
++msgstr "ניטור דיגיטלי  חזרה כיבוי"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_HINT_UNSAVED"
+ msgid "Back undo  Hold OK save"
+-msgstr ""
++msgstr "חזרה ביטול  החזקת OK שמירה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_HINT_TALK_TARGET_VFO"
+ msgid "{Back: VFO's talk target|Back default target}"
+-msgstr ""
++msgstr "{חזרה: יעד הדיבור של ה-VFO|חזרה ליעד ברירת מחדל}"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_HINT_TALK_TARGET_CHANNEL"
+ msgid "{Back: channel's talkgroup|Back default target}"
+-msgstr ""
++msgstr "{חזרה: קבוצת הדיבור של הערוץ|חזרה ליעד ברירת מחדל}"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_HINT_VFO"
+ msgid "0-9 freq  * Quick  Up/Dn"
+-msgstr ""
++msgstr "0-9 תדר  * מהיר  למעלה/למטה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DUAL_BODY_HEARD"
+ msgid "Heard "
+-msgstr ""
++msgstr "נשמע "
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DUAL_STATE_BUSY"
+ msgid "Busy"
+-msgstr ""
++msgstr "תפוס"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DUAL_STATE_SENDING_ON"
+ msgid "SENDING on "
+-msgstr ""
++msgstr "שידור בערוץ "
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DUAL_STATE_TALKING_ON"
+ msgid "TALKING on "
+-msgstr ""
++msgstr "דיבור בערוץ "
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DUAL_STATE_RECEIVING_ON_BOTH"
+ msgid "Receiving on A and B"
+-msgstr ""
++msgstr "קליטה ב-A וב-B"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DUAL_STATE_RECEIVING_ON"
+ msgid "Receiving on "
+-msgstr ""
++msgstr "קליטה בערוץ "
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DUAL_STATE_MUTED"
+ msgid ", muted"
+-msgstr ""
++msgstr ", מושתק"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DUAL_HINT_BACK_TO_B"
+ msgid "{# 1 back to B  Back stop|# 1 back to B}"
+-msgstr ""
++msgstr "{# 1 חזרה ל-B  חזרה עצירה|# 1 חזרה ל-B}"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DUAL_HINT_BACK_TO_A"
+ msgid "{# 1 back to A  Back stop|# 1 back to A}"
+-msgstr ""
++msgstr "{# 1 חזרה ל-A  חזרה עצירה|# 1 חזרה ל-A}"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DUAL_HINT_TALK_ON_B"
+ msgid "{# 1 talk on B  Back stop|# 1 talk on B}"
+-msgstr ""
++msgstr "{# 1 דיבור ב-B  חזרה עצירה|# 1 דיבור ב-B}"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DUAL_HINT_TALK_ON_A"
+ msgid "{# 1 talk on A  Back stop|# 1 talk on A}"
+-msgstr ""
++msgstr "{# 1 דיבור ב-A  חזרה עצירה|# 1 דיבור ב-A}"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DUAL_HINT_OPTIONS"
+ msgid "# options  Back stop"
+-msgstr ""
++msgstr "# אפשרויות  חזרה עצירה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "BANNER_HINT_OPEN"
+ msgid "# Open"
+-msgstr ""
++msgstr "# פתיחה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "BANNER_HINT_ACTIONS"
+ msgid "# Actions"
+-msgstr ""
++msgstr "# פעולות"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "BANNER_HINT_HIDE"
+ msgid "Back hide"
+-msgstr ""
++msgstr "חזרה הסתרה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "PAGE_HINT_MORE"
+ msgid "Up/Dn more  Back"
+-msgstr ""
++msgstr "Up/Dn עוד  חזרה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "EMERG_STATE_EMERGENCY"
+ msgid "EMERGENCY"
+-msgstr ""
++msgstr "חירום"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "EMERG_HINT"
+ msgid "OK acknowledge  Back hide"
+-msgstr ""
++msgstr "OK אישור  חזרה הסתרה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HEAT_STATE_POWERING_OFF"
+@@ -7422,17 +7422,17 @@
+ #: core/ui/ui_screens.c
+ msgctxt "VOL_LABEL_SHORT"
+ msgid "Vol"
+-msgstr ""
++msgstr "עוצ׳"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "VOL_VALUE_MUTED"
+ msgid "Muted"
+-msgstr ""
++msgstr "מושתק"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "VOL_HINT"
+ msgid "Up Down change  OK done"
+-msgstr ""
++msgstr "למעלה למטה שינוי  OK סיום"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "HOTSPOT_STATE_STARTING"
+@@ -7472,192 +7472,192 @@
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_LABEL_POWER"
+ msgid "{Power|Pwr}"
+-msgstr ""
++msgstr "{הספק|הספק}"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_LABEL_SQUELCH"
+ msgid "{Squelch|SQL}"
+-msgstr ""
++msgstr "{השתקה|השתקה}"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_LABEL_TONE"
+ msgid "Tone"
+-msgstr ""
++msgstr "טון"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_LABEL_MONITOR"
+ msgid "{Monitor|MON}"
+-msgstr ""
++msgstr "{ניטור|ניטור}"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_LABEL_DUAL_WATCH"
+ msgid "{Dual watch|Dual}"
+-msgstr ""
++msgstr "{כפולה|כפול}"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_LABEL_WIDTH"
+ msgid "Width"
+-msgstr ""
++msgstr "רוחב"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_LABEL_BRIGHT"
+ msgid "Bright"
+-msgstr ""
++msgstr "תאורה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_LABEL_TIMESLOT"
+ msgid "{Timeslot|Slot}"
+-msgstr ""
++msgstr "{חריץ זמן|חריץ}"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_LABEL_COLOR"
+ msgid "Color"
+-msgstr ""
++msgstr "צבע"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_LABEL_DMON"
+ msgid "{Digital monitor|DMon}"
+-msgstr ""
++msgstr "{נטר D|DMon}"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_LABEL_PRIVACY"
+ msgid "{Privacy|Priv}"
+-msgstr ""
++msgstr "{פרטיות|פרטי}"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_LABEL_TALK_TO"
+ msgid "{Talk to|Talk}"
+-msgstr ""
++msgstr "{דיבור אל|דיבור}"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_LABEL_CAN_SQUELCH"
+ msgid "{CAN squelch|CAN sq}"
+-msgstr ""
++msgstr "{השתקת CAN|השתקה}"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_LABEL_COPY_TO_VFO"
+ msgid "{Copy to VFO|To VFO}"
+-msgstr ""
++msgstr "{העתקה ל-VFO|ל-VFO}"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_LABEL_TX_FREQ"
+ msgid "{TX freq|TXFreq}"
+-msgstr ""
++msgstr "{תדר TX|תדר TX}"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_LABEL_TONE_TX"
+ msgid "Tone TX"
+-msgstr ""
++msgstr "טון TX"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_LABEL_TONE_RX"
+ msgid "Tone RX"
+-msgstr ""
++msgstr "טון RX"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_VALUE_COPY"
+ msgid "Copy"
+-msgstr ""
++msgstr "העתקה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_HINT_SPLIT"
+ msgid "{Up/Dn: +/- offset  Type: TX freq|Up/Dn +/- offset  0-9 TX freq|Up/Dn offset  0-9 TX freq|Up/Dn +/-  0-9 TX freq}"
+-msgstr ""
++msgstr "{Up/Dn: +/- היסט  הקלדה: תדר TX|Up/Dn +/- היסט  0-9 תדר TX|Up/Dn היסט  0-9 תדר TX|Up/Dn +/-  0-9 תדר TX}"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_HINT_OK_SETS"
+ msgid "  OK sets"
+-msgstr ""
++msgstr "  OK קובע"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_TITLE"
+ msgid "Quick"
+-msgstr ""
++msgstr "מהיר"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_HINT"
+ msgid "1-9 change  Hold OK save"
+-msgstr ""
++msgstr "1-9 שינוי  OK ארוך שמירה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_HINT_ALL_SETTINGS"
+ msgid "0 All settings  Hold OK save"
+-msgstr ""
++msgstr "0 כל ההגדרות  OK ארוך שמירה"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DIAG_VARIANT_MISMATCH"
+ msgid "This firmware may be for another version of this radio"
+-msgstr ""
++msgstr "ייתכן שקושחה זו מיועדת לגרסה אחרת של המכשיר"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "DIAG_HINT"
+ msgid "* more  Back"
+-msgstr ""
++msgstr "* עוד  חזרה"
+ 
+ #: core/ui/ui_svc_storage.c
+ msgctxt "STORE_ERR_CODEPLUG_WRITE"
+ msgid "Couldn't write the codeplug: not saved"
+-msgstr ""
++msgstr "לא ניתן לכתוב קודפלאג: לא נשמר"
+ 
+ #: core/ui/ui_svc_storage.c
+ msgctxt "STORE_ERR_CHANNEL_READ"
+ msgid "Couldn't read the channel: not saved"
+-msgstr ""
++msgstr "לא ניתן לקרוא את הערוץ: לא נשמר"
+ 
+ #: core/ui/ui_svc_storage.c
+ msgctxt "STORE_ERR_ZONE_FULL"
+ msgid "Zone full: not saved"
+-msgstr ""
++msgstr "האזור מלא: לא נשמר"
+ 
+ #: core/ui/ui_svc_storage.c
+ msgctxt "STORE_ERR_ALREADY_IN_ZONE"
+ msgid "Already in this zone"
+-msgstr ""
++msgstr "כבר באזור הזה"
+ 
+ #: core/ui/ui_svc_storage.c
+ msgctxt "STORE_ERR_ALREADY_AT_END"
+ msgid "Already at the end"
+-msgstr ""
++msgstr "כבר בסוף"
+ 
+ #: core/ui/ui_svc_storage.c
+ msgctxt "STORE_ERR_ZONE_GONE"
+ msgid "That zone is gone"
+-msgstr ""
++msgstr "האזור הזה כבר לא קיים"
+ 
+ #: core/ui/ui_svc_storage.c
+ msgctxt "STORE_ERR_CHANNEL_GONE"
+ msgid "That channel is gone"
+-msgstr ""
++msgstr "הערוץ הזה כבר לא קיים"
+ 
+ #: core/ui/ui_svc_storage.c
+ msgctxt "STORE_ERR_TARGET_CHANNEL_READ"
+ msgid "Couldn't read the channel: for now only"
+-msgstr ""
++msgstr "לא ניתן לקרוא את הערוץ: לעכשיו בלבד"
+ 
+ #: core/ui/ui_svc_storage.c
+ msgctxt "STORE_ERR_TARGET_NOT_STORED"
+ msgid "Not a stored contact: for now only"
+-msgstr ""
++msgstr "איש קשר לא שמור: לעכשיו בלבד"
+ 
+ #: core/ui/ui_svc_storage.c
+ msgctxt "STORE_ERR_TARGET_NOT_WRITTEN"
+ msgid "Codeplug not written: for now only"
+-msgstr ""
++msgstr "הקודפלאג לא נכתב: לעכשיו בלבד"
+ 
+ #: core/ui/ui_svc_storage.c
+ msgctxt "STORE_ERR_RESET_SETTINGS"
+ msgid "Reset: the settings couldn't be saved"
+-msgstr ""
++msgstr "איפוס: לא ניתן לשמור את ההגדרות"
+ 
+ #: core/ui/ui_svc_storage.c
+ msgctxt "STORE_ERR_RESET_ERASE"
+ msgid "Reset: native area couldn't be erased"
+-msgstr ""
++msgstr "איפוס: לא ניתן למחוק את האזור המקומי"
+ 
+ #: core/ui/ui_svc_storage.c
+ msgctxt "STORE_ERR_KEYS_NOT_SAVED"
+ msgid "Couldn't save the keys: for now only"
+-msgstr ""
++msgstr "לא ניתן לשמור מפתחות: לעכשיו בלבד"
+ 
+ #: core/ui/ui_svc_zone.c
+ msgctxt "SHARE_ERR_ZONE_FULL"

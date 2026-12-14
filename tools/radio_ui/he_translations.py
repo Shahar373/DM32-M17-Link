@@ -5,6 +5,10 @@
 # CAN, OK, callsigns, numbers and units. Leading and trailing spaces belong to the string (the code joins pieces).
 #   python3 tools/radio_ui/he_translations.py PO       fills PO's empty msgstr lines for these keys
 #   python3 tools/radio_ui/he_translations.py --table  prints the review table (Markdown)
+# Phase 11 (overlay 0304): he_phase11.json holds the other strings the m17link-integration build uses (1020 keys,
+# docs/phase11/HEBREW_LOCALIZATION.md). It is merged in below; a key in both takes the table's text.
+import json
+import os
 import re
 import sys
 
@@ -129,7 +133,7 @@ HE = {
     "M17A_SET_ROUTE": "הודעות חדשות יוצאות", "M17A_TITLE_SET": "שיתוף",
     # M17 apps, health
     "M17A_ROW_MESSAGES": "הודעות", "M17A_ROW_LT": "בדיקת קישור", "M17A_ROW_HEALTH": "מצב המכשיר",
-    "M17A_ROW_SCOPE": "סורק תדרים (RX בלבד)", "M17A_VALUE_ON": "פועל", "M17A_VALUE_TRIAL_OFF": "כבוי (ניסיון)",
+    "M17A_ROW_SCOPE": "סורק (RX בלבד)", "M17A_VALUE_ON": "פועל", "M17A_VALUE_TRIAL_OFF": "כבוי (ניסיון)",
     "M17A_TITLE_LT": "בדיקת קישור", "M17A_TITLE_HEALTH": "מצב המכשיר", "M17A_TITLE_SCOPE": "סורק תדרים",
     "M17A_TOAST_FROM": "הודעה מאת ", "M17A_TOAST_DELIVERED_TO": "נמסרה אל ", "M17A_TOAST_NOT_SENT_TO": "לא נשלחה אל ",
     "M17A_LTA_YES": "כן, לשדר", "M17A_LTA_NO": "לא נשלח דבר", "M17A_TITLE_LTA": "לשדר?",
@@ -145,6 +149,9 @@ HE = {
     "M17H_HOME_HEARD_D": "נשמע ", "M17H_HOME_SIGNAL_D": "אות ", "M17H_HOME_LINKQ_D": "  קישור ",
     "M17H_HOME_LINK_NR": "לא דווח",
 }
+
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "he_phase11.json"), encoding="utf-8") as _f:
+    HE = {**json.load(_f), **HE}
 
 
 def po_escape(s):
