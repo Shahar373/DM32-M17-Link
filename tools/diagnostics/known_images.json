@@ -184,6 +184,62 @@
    "size": 751804,
    "role": "installed on the operator's DM32 (readback and runtime hash verified, 2026-12-14); same as CI push build 49350741321; the Phase 12.2 recoverable baseline",
    "source": "docs/phase12/VALIDATION_AND_NEXT_HE.md"
+  },
+  {
+   "profile": "m17link-daily",
+   "commit": "a6470c2 (Phase 12.2-12.4; RadioFoundry 56417e3e + overlays 0001-0310)",
+   "sha256": "4c49a365f5c9d8361d90e6e774f44bcf59b79a2a6349e7c2daa38e8bf61f4e1f",
+   "size": 683164,
+   "role": "Phase 12.4 local build (development container, RFOUNDRY_GIT_TIME 1797278757); not a CI artifact, not installed, not hardware verified",
+   "source": "docs/phase12/PERFORMANCE_REPORT_12_4.md"
+  },
+  {
+   "profile": "m17link-integration",
+   "commit": "a6470c2 (Phase 12.2-12.4; RadioFoundry 56417e3e + overlays 0001-0310)",
+   "sha256": "141da7a2f4eb207999649a7258612b5e78da9704ff8ff774c955c60781355a75",
+   "size": 758560,
+   "role": "Phase 12.4 local build (development container, RFOUNDRY_GIT_TIME 1797278757); not a CI artifact, not installed, not hardware verified",
+   "source": "docs/phase12/PERFORMANCE_REPORT_12_4.md"
+  },
+  {
+   "profile": "m17link-experimental",
+   "commit": "a6470c2 (Phase 12.2-12.4; RadioFoundry 56417e3e + overlays 0001-0310)",
+   "sha256": "fd575fab20637b104526de723af051e37bc2305c7440076b0506a5e35ae9602a",
+   "size": 759092,
+   "role": "Phase 12.4 local build (development container, RFOUNDRY_GIT_TIME 1797278757); not a CI artifact, not installed, not hardware verified",
+   "source": "docs/phase12/PERFORMANCE_REPORT_12_4.md"
+  },
+  {
+   "profile": "daily-rx-only",
+   "commit": "a6470c2 (Phase 12.2-12.4; RadioFoundry 56417e3e + overlays 0001-0310)",
+   "sha256": "6269d5dd6d08c1851ef96da81b370d42fbf20077e09dd4680aa22c0a64015da2",
+   "size": 587540,
+   "role": "Phase 12.4 local build (development container, RFOUNDRY_GIT_TIME 1797278757); not a CI artifact, not installed, not hardware verified",
+   "source": "docs/phase12/PERFORMANCE_REPORT_12_4.md"
+  },
+  {
+   "profile": "daily-rx-only-novoice",
+   "commit": "a6470c2 (Phase 12.2-12.4; RadioFoundry 56417e3e + overlays 0001-0310)",
+   "sha256": "e67c19943cfb0cb941e4f121278e96539ba54ab780c9f7a382da86ea4fabd57c",
+   "size": 549220,
+   "role": "Phase 12.4 local build (development container, RFOUNDRY_GIT_TIME 1797278757); not a CI artifact, not installed, not hardware verified",
+   "source": "docs/phase12/PERFORMANCE_REPORT_12_4.md"
+  },
+  {
+   "profile": "m17link-c1a-ramfft",
+   "commit": "a6470c2 (Phase 12.2-12.4; RadioFoundry 56417e3e + overlays 0001-0310)",
+   "sha256": "616cddc7677ad480ea204c461a1e5da787ecf5f8b8c785e21e7a5cfb8d89c203",
+   "size": 686620,
+   "role": "Phase 12.4 local build (development container, RFOUNDRY_GIT_TIME 1797278757); not a CI artifact, not installed, not hardware verified",
+   "source": "docs/phase12/PERFORMANCE_REPORT_12_4.md"
+  },
+  {
+   "profile": "m17link-msg-long",
+   "commit": "a6470c2 (Phase 12.2-12.4; RadioFoundry 56417e3e + overlays 0001-0310)",
+   "sha256": "6e291d19d6436b1d9d08074a687b69eedb446ef1714008a2da115b953531680b",
+   "size": 683524,
+   "role": "Phase 12.4 local build (development container, RFOUNDRY_GIT_TIME 1797278757); not a CI artifact, not installed, not hardware verified",
+   "source": "docs/phase12/PERFORMANCE_REPORT_12_4.md"
   }
  ]
 }
