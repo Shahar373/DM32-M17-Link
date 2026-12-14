@@ -1,1 +1,57 @@
-<!doctype html><title>x</title>
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="referrer" content="no-referrer">
+<title>M17Link Home Station</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div id="login" class="login hidden">
+  <form class="card" id="login-form" autocomplete="off">
+    <div class="brand"><div class="brand-mark">M17</div><div><div class="brand-name" data-t="product"></div>
+      <div class="brand-sub" data-t="sub"></div></div></div>
+    <h1 data-t="login_title"></h1>
+    <p class="muted small" data-t="login_text"></p>
+    <div class="field"><label for="tok" data-t="token"></label>
+      <input id="tok" class="input mono ltr" type="password" spellcheck="false" autocapitalize="off" required></div>
+    <label class="row small"><input type="checkbox" id="remember"> <span data-t="remember"></span></label>
+    <div class="err" id="login-err" role="alert"></div>
+    <div class="row between"><button class="btn primary" type="submit" data-t="sign_in"></button>
+      <span class="row"><button class="btn small" type="button" data-lang-toggle>עברית</button>
+      <button class="btn small" type="button" data-theme-toggle>◐</button></span></div>
+  </form>
+</div>
+<div id="app" class="app hidden">
+  <aside class="side" id="side">
+    <div class="brand"><div class="brand-mark">M17</div><div><div class="brand-name" id="station-name"></div>
+      <div class="brand-sub" data-t="sub"></div></div></div>
+    <nav class="nav" id="nav"></nav>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <button class="btn small menu-btn" id="menu" aria-label="menu">☰</button>
+      <h1 id="page-title"></h1>
+      <span id="health-pill"></span>
+      <span class="spacer"></span>
+      <span class="conn hide-sm" id="conn"></span>
+      <button class="btn small" data-lang-toggle>עברית</button>
+      <button class="btn small" data-theme-toggle aria-label="theme">◐</button>
+      <button class="btn small hide-sm" id="logout" data-t="sign_out"></button>
+    </header>
+    <div class="simbar hidden" id="simbar" role="status"><b>SIMULATED</b> · <span data-t="sim_banner"></span></div>
+    <main class="content" id="content" tabindex="-1"></main>
+  </div>
+</div>
+<dialog id="dlg"><form method="dialog" id="dlg-form"><h3 id="dlg-title"></h3><div id="dlg-body"></div>
+  <div class="row between section"><span></span><span class="row"><button class="btn" value="cancel" id="dlg-cancel"></button>
+  <button class="btn primary" value="ok" id="dlg-ok"></button></span></div></form></dialog>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script src="/static/i18n.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
