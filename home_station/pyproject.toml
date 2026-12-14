@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "m17link-home-station"
+version = "0.1.0"
+description = "M17Link Home Station: supervision, monitoring, message center and dashboard for a Raspberry Pi home appliance"
+requires-python = ">=3.11"
+# The gateway package is reused (EventBus, Monitor, BodyLimit, sd_notify, the gateway REST API contract); the SDR
+# receiver package (sdr/m17link_sdr) is used by the receiver worker in Profile A. Neither is modified.
+dependencies = [
+  "m17link-gateway>=0.1.0",
+  "fastapi>=0.110,<1",
+  "uvicorn>=0.29,<1",
+  "pydantic>=2.5,<3",
+]
+
+[project.scripts]
+m17link-home = "m17link_home.cli:main"
+
+[tool.setuptools]
+packages = ["m17link_home", "m17link_home.adapters", "m17link_home.web", "m17link_home.web.static"]
+
+[tool.setuptools.package-data]
+"m17link_home.web.static" = ["*.html", "*.css", "*.js", "*.svg"]
