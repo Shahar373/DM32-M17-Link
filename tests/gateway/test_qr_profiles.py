@@ -95,3 +95,20 @@ def test_radio_without_quick_replies(tmp_path):
             g.qr.read_radio()
     finally:
         g.stop()
+
+
+def test_readback_mismatch_is_a_failure(gw, monkeypatch):
+    """A radio that stores something other than what was sent: reported as a failure and audited, never success."""
+    p, _ = gw.qr.save("net", ["שלום", "73"], actor="t")
+    c = gw.qr.compare(p["id"])
+    real = gw.core.radio.quick_replies_set
+
+    def lossy(doc, lim=None):
+        bad = dict(doc, replies=[dict(r, text=r["text"][:1]) for r in doc["replies"]])
+        real(bad, lim)
+        return {"persistent": False}
+    monkeypatch.setattr(gw.core.radio, "quick_replies_set", lossy)
+    with pytest.raises(ProfileError, match="read back differs"):
+        gw.qr.restore(p["id"], expect_sha=p["sha256"], radio_sha=c["radio"]["sha256"], actor="t")
+    assert gw.core.db.scalar("SELECT COUNT(*) FROM audit_events WHERE action = 'qr.restore.mismatch'") == 1
+    assert gw.core.db.scalar("SELECT COUNT(*) FROM audit_events WHERE action = 'qr.restore.done'") == 0

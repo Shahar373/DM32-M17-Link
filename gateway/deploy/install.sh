@@ -42,6 +42,8 @@ mkdir -p "$OPT" "$ETC" "$VAR"
 "$OPT/venv/bin/pip" install --quiet --upgrade pip
 "$OPT/venv/bin/pip" install --quiet "$SRC/host/sdk/python" "$SRC/gateway"
 sh "$SRC/gateway/deploy/build-native.sh" "$OPT/venv"
+mkdir -p "$OPT/bin"
+install -m 0755 "$SRC/gateway/deploy/backup.sh" "$OPT/bin/backup.sh"
 
 if [ ! -f "$ETC/gateway.toml" ]; then
   "$OPT/venv/bin/m17link-gateway" example-config | \

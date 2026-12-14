@@ -167,7 +167,9 @@ def create_app(gw) -> FastAPI:
         resp.headers["Referrer-Policy"] = "no-referrer"
         resp.headers["X-Frame-Options"] = "DENY"
         resp.headers["Content-Security-Policy"] = ("default-src 'self'; img-src 'self' data:; style-src 'self'; "
-                                                   "script-src 'self'; connect-src 'self'; media-src 'self' blob:")
+                                                   "script-src 'self'; connect-src 'self'; media-src 'self' blob:; "
+                                                   "object-src 'none'; base-uri 'none'; form-action 'self'; "
+                                                   "frame-ancestors 'none'")
         if request.url.path.startswith("/api/"):
             resp.headers["Cache-Control"] = "no-store"
         return resp
@@ -462,8 +464,12 @@ def create_app(gw) -> FastAPI:
         finally:
             core.bus.unsubscribe_queue(q)
             for f in (locals().get("get"), locals().get("recv")):
-                if f is not None and not f.done():
+                if f is None:
+                    continue
+                if not f.done():
                     f.cancel()
+                elif not f.cancelled():
+                    f.exception()        # retrieved: a closed connection is not an unhandled error
 
     # ---- dashboard ----------------------------------------------------------------------------------------------
     @app.get("/", include_in_schema=False)
