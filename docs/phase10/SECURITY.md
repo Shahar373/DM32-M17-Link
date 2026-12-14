@@ -55,6 +55,6 @@ audit. Scope: the gateway (`gateway/`), its deployment (`gateway/deploy/`) and t
 - **Tokens do not expire.** Revoke with `token revoke`; consider expiry in a later phase.
 - **The Telegram production adapter has never talked to Telegram.** Review its first real run.
 - **The real radio's KISS stack under the gateway's load is untested.**
-- **One admin approves for everyone.** `/approve all` is convenient and powerful; it is audited.
+- **One admin approves for everyone.** Each approval is audited. `/approve all` existed in Phase 10 and was removed in Phase 11 (docs/phase11/GATEWAY_DECISIONS.md, decision 1).
 - **Backups contain the message history** (not tokens in clear). Treat them as personal data.
 - The SD card is the single store: take backups off the Pi.

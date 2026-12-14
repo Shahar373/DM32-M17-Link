@@ -13,7 +13,7 @@ ignored (Telegram redelivers after a timeout, and the mock can replay one on pur
 
 Commands: /start /help /status /radio /devices /contacts /lastheard /inbox /outbox /queue /history /link /health
 /cancel <id>, plus /send <CALLSIGN> <text> and a reply to a relayed radio message (it goes back to that station).
-Admins also have /approve <id|all>: the gateway authorization of a transmission. The radio's operator must still
+Admins also have /approve <id>: the gateway authorization of a transmission. The radio's operator must still
 confirm Host TX on the radio itself; nothing here can arm the radio.
 """
 from __future__ import annotations
@@ -412,10 +412,10 @@ class TelegramService:
         if cmd == "/approve":
             if role != "admin":
                 raise GatewayError("only admins authorize transmissions")
-            if arg == "all":
-                n = core.authorize_all(f"telegram:{uid}")
-                return self._reply(chat, f"Authorized {n} message(s). The radio's operator must still confirm Host TX "
-                                         "on the radio.")
+            if arg.strip().lower() == "all":
+                # Phase 11 gateway decision 1 (docs/phase11/GATEWAY_DECISIONS.md): each transmission is authorized on
+                # its own, never in bulk
+                return self._reply(chat, "/approve takes one message id: each transmission is authorized on its own.")
             mid = self._resolve(arg)
             if not mid:
                 return self._reply(chat, "No such message.")

@@ -80,6 +80,23 @@ def test_commands_and_roles(tg):
     pump(gw, lambda: "‎/send" in api.to(OPER)[-1])
 
 
+def test_no_bulk_approve(tg):
+    """Phase 11 gateway decision 1: an admin authorizes one transmission at a time; '/approve all' authorizes nothing"""
+    gw, api = tg
+    core = gw.core
+    assert pump(gw, lambda: core.radio.connected)
+    api.user_says(OPER, "/send 4X1AAA one")
+    api.user_says(OPER, "/send 4X1BBB two")
+    assert pump(gw, lambda: sum(1 for m in core.list_messages() if m["state"] == "WAITING_FOR_AUTHORIZATION") == 2)
+    for word in ("/approve all", "/approve ALL"):
+        n = len(api.to(ADMIN))
+        api.user_says(ADMIN, word)
+        assert pump(gw, lambda: len(api.to(ADMIN)) > n)
+        assert "one message id" in api.to(ADMIN)[-1]
+    assert all(m["authorized_by"] is None for m in core.list_messages() if m["dst_channel"] == "radio")
+    assert not hasattr(core, "authorize_all")
+
+
 def test_stranger_refused_once_and_audited(tg):
     gw, api = tg
     for _ in range(3):

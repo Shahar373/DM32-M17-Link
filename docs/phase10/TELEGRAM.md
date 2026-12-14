@@ -33,7 +33,7 @@ The production adapter (`BotApi`, long polling over HTTPS with the standard libr
 | `/send <CALLSIGN> <text>` | operator | queues a radio message (waits for authorization) |
 | a reply to a relayed radio message | operator | goes back to that station (waits for authorization) |
 | `/cancel <id>` | operator | |
-| `/approve <id>` \| `/approve all` | admin | the gateway's authorization. The answer says that the radio's operator must still confirm Host TX on the radio. |
+| `/approve <id>` | admin | the gateway's authorization, one message at a time (`/approve all` was removed in Phase 11, docs/phase11/GATEWAY_DECISIONS.md). The answer says that the radio's operator must still confirm Host TX on the radio. |
 
 Simulated data is marked `(SIMULATION)` in every answer.
 

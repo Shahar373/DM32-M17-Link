@@ -403,15 +403,6 @@ class GatewayCore:
         self.bus.publish("message.state", self._public(msg))
         return msg
 
-    def authorize_all(self, actor: str) -> int:
-        with self.lock:
-            ids = [r["id"] for r in self.db.query(
-                "SELECT id FROM messages WHERE dst_channel = 'radio' AND authorized_by IS NULL AND state IN (?,?,?)",
-                PENDING_RADIO)]
-            for mid in ids:
-                self.authorize(mid, actor)
-        return len(ids)
-
     def cancel(self, mid: str, actor: str) -> dict:
         with self.lock:
             msg = self._need(mid)
