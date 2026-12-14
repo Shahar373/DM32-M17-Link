@@ -1,18 +1,28 @@
 # Roadmap
 
-## Phase 11: radio experience, Hebrew UI and standalone messaging (done on the host, no hardware)
+## Current priorities (2026-12-14)
+
+**Phase 12.1 milestone reached.** One DM32 with the callsign fix sent two broadcast SMS messages, including Hebrew. Both reached a private Telegram chat through Windows, SDRconnect and an RSP1A. See the [validation and test plan in Hebrew](docs/phase12/VALIDATION_AND_NEXT_HE.md). This validates one receive-only bridge path. Two-radio receipts, range and the Pi gateway remain open.
+
+Work in sequence. Phase numbers below are proposed planning labels. The older phase notes and hardware checklist use their original numbering.
+
+| Order | Deliverable | Exit check |
+|---|---|---|
+| 12.2 | Diagnose packet BUSY and report the actual failure in Messages | Reproduce busy, idle and stale samples in host tests. Correlate diagnostics with the request ID. Verify Hebrew and English messages in uiSim. Preserve CSMA and authorization checks. |
+| 12.3 | SDR decoder diagnostics | Replay noise, isolated sync, bad CRC and two valid SMS messages. Account for extra candidates and 1600 counters. Never forward invalid content. |
+| 12.4 | Offline regression campaign | 100 numbered messages to a mock chat, exact text and counts. Report loss, duplicates and filtering separately. Test reconnect and uncertain delivery separately. |
+| Next | GPS sharing and Studio map prototype | Simulated stations first. Default sharing off, stale fixes visible, one marker per station across channels. |
+| Then | Radio UI, persistence and gateway reliability | Track the backlog below and the linked acceptance tests. No field trip or second radio needed for the first three steps. |
+
+## Phase history and earlier plans
+
+### Phase 11 radio experience, Hebrew UI and standalone messaging (host work followed by [operator checks](docs/phase11/OPERATOR_HARDWARE_VALIDATION.md))
 
 [docs/phase11/](docs/phase11/). Splash, full Hebrew for the integration build, RTL and input, conversations and
 receipt-aware status, Home E, link-quality ages, DATA ONLY and standalone feasibility studies, voice message and
 settings prototypes (host only), the gateway decisions, a 58-screen visual review.
 
-Next, in order:
-1. **(operator)** The Phase 9 parts A-C still come first; then read the Hebrew screens on the real panel
-   (docs/phase11/HEBREW_LOCALIZATION.md: readability is BLOCKED_BY_HARDWARE).
-2. **(Shahar)** The decisions in docs/phase11/CHATGPT_HANDOFF.md (Home D or E, the receipt wait, a settings flash area,
-   the voice pool size, the "Stop this transfer" row).
-3. Phase 12 candidates: gateway DELIVERY_UNKNOWN, token expiry and the Host allow-list; settings persistence once an
-   area is approved; E's RTL-safe values in D; the M17 Apps screens in the `--ellipsis` sweep.
+Remaining UI work includes Home E panel review, mixed-direction labels, M17 Apps clipping checks and persistence. See [known issues](docs/phase11/KNOWN_ISSUES.md).
 
 ## Phase 10: offline development, M17Link Gateway (done on the host, no hardware)
 
@@ -123,14 +133,14 @@ Ordered by dependency. Items marked **(operator)** need a human at the bench and
 - Cross-check extended to packet mode; soak, fuzz, leak and UI responsiveness runs; aarch64 under qemu.
 - `daily-rx-only-novoice` profile (no c2fx); Alpha 0.1 package, readiness matrix, operator kit.
 
-## Next (host side, no hardware)
+## Additional host engineering backlog
 1. **c2fx licence**: follow up the MIT grant request; until then on-radio M17 voice images stay unpublished.
 2. **Share the APRS host TNC buffers with the M17 KISS ring** in `daily-aprs` once exclusivity is proven (≈ 2 KB).
 3. **Decimator** for rates of 2 MS/s and above.
-4. **Run CI on GitHub** and fix whatever the Windows MSVC job reports.
+4. **Windows MSVC** restored in Phase 10. Keep the CI regression check.
 5. Propose the KISS personality upstream in a RadioFoundry issue first, as its AGENTS rules ask.
 
-## Hardware (operator)
+## Hardware checklist (original numbering, deferred)
 9. **G0 and HW0** following [OPERATOR_VALIDATION.md](docs/release/OPERATOR_VALIDATION.md): Windows validation,
    identification, two backups, revision check. Then the RX+TX plan above on `m17link-daily` with TX inhibit on
    (the Alpha 0.2 RX-only image remains a historical fallback, not the primary path), host link on the CH340, SDR
@@ -146,13 +156,11 @@ Ordered by dependency. Items marked **(operator)** need a human at the bench and
 12. **Bench H2: host TX via KISS** into a dummy load (`daily`).
 13. **Phase 11: PLUTO**. Bidirectional M17 in a shielded or attenuated setup on the operator's licensed frequency.
 14. **Phase 12 on air**: the application-layer protocol (done in simulation) between two stations, measured goodput.
-   - Receive side started: the SDR receiver (`sdr/`) and its Telegram bridge are host and Windows CI verified;
-     next is the operator's live RSP1B test (docs/phase12/FIELD_TEST_TODAY_HE.md), then the TEST 001-100 campaign
-     with ground truth, then Pluto RX.
+   - RSP1A to Telegram passed the two-message home test. RSP1B, Pluto and a larger live campaign remain separate checks. Field testing is deferred.
 
 ## Later
-15. Phase 13: second DM32 (none available).
-16. Phase 14: Android client over the KISS/TCP transport.
+15. Second DM32 when available. Verify bidirectional SMS, receipts and link quality.
+16. Android client over the KISS/TCP transport.
 17. qdmr export verification against a real qdmr import.
 
 ## Future feature backlog
@@ -160,15 +168,15 @@ Ordered by dependency. Items marked **(operator)** need a human at the bench and
 - [ ] **GPS position sharing between DM32 radios.** Let an operator explicitly share a valid GPS fix with another station. Include the station callsign and fix time. Show missing or stale fixes clearly. Verify GPS availability on the target hardware and test with simulated stations first.
 - [ ] **Station map in M17Link Studio.** Plot received GPS reports on the desktop by callsign. Update one marker per station across channels, show the time of the last fix and flag stale positions. Keep stations without coordinates off the map. Test with simulated reports before two-radio validation.
 
-- [ ] **DM32 menu cleanup and UI/UX optimization (daily firmware).** Audit the menu tree against enabled build features and runtime capabilities; hide unsupported, disabled, duplicate and irrelevant entries, including legacy trunking options. Keep all supported FM, conventional DMR, M17 and networking functions accessible, with advanced diagnostics and configuration grouped separately. Prioritize everyday actions (channel/mode selection, contacts, messages, link status and quick replies when implemented); reduce button presses and nesting, use consistent Back/Home behavior and configurable shortcuts, and improve display readability and response latency. Preserve TX inhibit, Remote TX permissions and explicit transmit confirmations. Acceptance: no dead menu entries, common tasks reachable in 1–3 actions where practical, UI responsiveness measured on the DM32 during radio activity, and uiSim regression flows plus physical operator validation. Schedule after the current baseline hardware validation; no firmware changes in this documentation update.
-- [ ] **Raspberry Pi ↔ Telegram messaging gateway.** Bridge text messages in both directions through the DM32 host link. A Telegram bot forwards messages to the radio, and messages received from the radio are delivered to the configured Telegram chat. Radio transmission follows the existing [Remote TX authorization](docs/architecture/TX_AUTHORIZATION.md).
+- [ ] **DM32 menu cleanup and UI/UX optimization (daily firmware).** Audit the menu tree against enabled build features and runtime capabilities; hide unsupported, disabled, duplicate and irrelevant entries, including legacy trunking options. Keep all supported FM, conventional DMR, M17 and networking functions accessible, with advanced diagnostics and configuration grouped separately. Prioritize everyday actions (channel/mode selection, contacts, messages, link status and quick replies); reduce button presses and nesting, use consistent Back/Home behavior and configurable shortcuts, and improve display readability and response latency. Preserve TX inhibit, Remote TX permissions and explicit transmit confirmations. Acceptance: no dead menu entries, common tasks reachable in 1–3 actions where practical, UI responsiveness measured on the DM32 during radio activity, and uiSim regression flows plus physical operator validation. Schedule after the current baseline hardware validation; no firmware changes in this documentation update.
+- [ ] **Raspberry Pi ↔ Telegram messaging gateway.** Simulated on host. Verify deployment, recovery and 24-hour memory trend on Pi. Bridge text messages in both directions through the DM32 host link. A Telegram bot forwards messages to the radio, and messages received from the radio are delivered to the configured Telegram chat. Radio transmission follows the existing [Remote TX authorization](docs/architecture/TX_AUTHORIZATION.md).
 - [ ] **AES-256 encryption for message contents.** Add an option to encrypt the text payload. Define key provisioning and whether encrypted messages can be forwarded through the Telegram gateway. The [current host TX policy](docs/architecture/TX_AUTHORIZATION.md) permits only unencrypted transmissions.
-- [ ] **Custom DM32 startup logo.** Design a personalized logo for DM32-M17-Link and display it on the DM32 startup screen at power-on.
-- [ ] **Message delivery acknowledgements.** Have the receiving DM32 acknowledge message receipt and show delivery status to the sender.
-- [ ] **Quick replies from the radio.** Let the operator select and send a preset reply from the DM32 messaging screen.
-- [ ] **Hebrew text on the DM32.** Display Hebrew messages right to left, including messages that mix Hebrew with English and numbers.
+- [x] **Custom DM32 startup logo.** Minimal splash with shahar verified on the integration build by the operator.
+- [ ] **Message delivery acknowledgements.** Implemented in simulation. Verify with two physical radios, including lost and late receipts.
+- [ ] **Quick replies from the radio.** UI verified on the radio. Verify a preset end to end and test host synchronization and reboot behavior.
+- [x] **Hebrew input and text on the DM32.** Verified on integration, including a real Hebrew SMS received in Telegram. Mixed-direction layout issues remain tracked separately.
 - [ ] **Per-message reception metrics and radio-to-radio link quality.** Show the receiving radio's RSSI and available decode-quality metrics next to each message. Summarize link quality for each pair of radios in both directions during normal use. Measure performance at known distances to estimate usable range.
-- [ ] **Short voice messages.** Record a short clip on the DM32, send it as a message, and let the recipient replay it on the radio.
+- [ ] **Short voice messages.** Host transfer simulated, radio storage prototype only. Record a short clip on the DM32, send it as a message, and let the recipient replay it on the radio.
 
 ## Open engineering questions
 - The "robotic" speech in the PR 1593 on-air report. Host measurements ([VOICE_QUALITY.md](docs/development/VOICE_QUALITY.md)):

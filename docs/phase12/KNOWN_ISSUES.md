@@ -1,9 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Phase 12 known issues and limits
 
-1. **LIVE_SDR_UNVERIFIED.** The SDRconnect route is tested only against a stand-in server written from SDRplay's
-   WebSocket API 1.0.3 document and community observations: IQ at `device_sample_rate`, centred on the LO; only the
-   listed rates are accepted; silent drops after about 2.5 s of backlog. Real SDRconnect may differ.
+1. **Partial live coverage.** The [operator run](VALIDATION_AND_NEXT_HE.md) verified RSP1A SMS via SDRconnect API 1.0.4 and Telegram on Windows. Live VD, other devices, backlog behavior and reconnect remain unverified.
 2. The level is uncalibrated dBFS of the IQ SDRconnect delivers. Gain settings change it. It is not dBm, RSSI or SNR.
 3. A message sent with "Ask for receipts" makes the DM32 wait for a receipt. The receiver never sends one.
 4. Hebrew can look reversed in the Windows console (no bidi). Telegram and the CSV log hold the correct logical
@@ -26,11 +24,14 @@
     non-blocking socket, which can raise `BlockingIOError` with Windows' smaller send buffers.
 12. SDRconnect's API 1.0.3 reports receivers by display name only. Selecting by serial works only when SDRconnect
     visibly switches receivers or the display name contains the serial; otherwise the receiver stops with an
-    explanation instead of assuming. The exact display names SDRconnect uses for an RSP1A and an RSP1B are not known
-    yet: copy them from `CHECK_SDR.bat`.
+    explanation instead of assuming. The operator observed RSP1A with a serial suffix. Confirm the RSP1B display name separately.
 13. How real SDRconnect behaves when the active receiver is switched or unplugged (whether the IQ stream stops,
     whether `active_device` is pushed, which settings the new receiver starts with) is not documented. The receiver
     handles the documented events, re-applies its rate and centre, re-enables the IQ stream and restarts the device
     stream if `started` goes false; the stand-in models one plausible behaviour. Verify in the field.
 14. The RSP1A and RSP1B LNA ranges shown by the stand-in are made up. The real ranges come from SDRconnect
     (`lna_state_min`/`lna_state_max`) and depend on the band.
+15. **Open observation, decoder.** Two real SMS messages arrived once each. The same session counted 15 syncs, four CRC failures and three 1600 frames. No evidence of four lost messages. Reproduce with noise and spaced SMS fixtures before attributing a cause.
+16. **Open, radio BUSY.** The VHF attempt timed out. Separate idle RSSI samples cannot establish the exact blocking condition. Capture per-request reasons in host tests. Keep the existing channel checks.
+17. **Open, radio UI.** A generic failure naming ALL obscures BUSY. Show the reason for the current request and test both languages.
+18. **Resolved, Messenger callsign.** The [Phase 12.1 fix](CALLSIGN_FIX_12_1.md) was confirmed on a DM32 after reboot with a stored callsign and empty override. Physical host TNC validation remains open.

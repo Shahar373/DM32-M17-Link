@@ -1,14 +1,16 @@
 # Status
 
-Last updated: 2026-12-14 (Phase 12, offline development), branch `claude/eloquent-meitner-ukhjdw`.
+Last updated: 2026-12-14 (Phase 12.1, operator validation), branch `claude/eloquent-meitner-ukhjdw`.
 
-**Phase 12.1: on-radio Messages refused a valid callsign (fixed; host and build verified; not yet on the radio).**
+**HARDWARE_VERIFIED for one path.** The operator installed integration `8636788` and verified readback and runtime SHA-256. With an empty session override, stored, applied and Messenger identities matched. Two of two broadcast SMS messages reached Telegram via Windows and RSP1A, including Hebrew. [Evidence and next tests](docs/phase12/VALIDATION_AND_NEXT_HE.md) · [Roadmap](ROADMAP.md). Field work deferred.
+
+**Phase 12.1: on-radio Messages refused a valid callsign (fixed, Messenger verified on DM32, physical host TNC pending).**
 The Messages and the host TNC read the empty session callsign instead of the one in force (Settings record). Both now
 use `m17link_own_station()`; validation and TX guards unchanged; new read-only `m17link.id.*` debug keys; regression
 test `m17lStationTest` on the real radio core. Integration image 751,804 B flash (+672 B), RAM unchanged. Details:
 [docs/phase12/CALLSIGN_FIX_12_1.md](docs/phase12/CALLSIGN_FIX_12_1.md).
 
-**Phase 12: live SDR receiver and Telegram bridge (receive only; host and Windows CI verified; LIVE_SDR_UNVERIFIED).**
+**Phase 12: live SDR receiver and Telegram bridge (receive only, RSP1A SMS verified live).**
 Details: [docs/phase12/](docs/phase12/), report [docs/release/PHASE12_REPORT_HE.md](docs/release/PHASE12_REPORT_HE.md).
 - `sdr/`: IQ from an SDRplay RSP1A or RSP1B through SDRconnect (WebSocket API 1.0.3; the active receiver by
   default, or one chosen by name or serial; capabilities read from the device; reconnects after a loss), SoapySDR (sdrplay, plutosdr, RX only), a SigMF
@@ -19,14 +21,13 @@ Details: [docs/phase12/](docs/phase12/), report [docs/release/PHASE12_REPORT_HE.
 - Studio "SDR monitor (RX)" tab with spectrum, waterfall, LNA/antenna control and bounded SigMF recording; the OnAir
   plugin now shows VD messages; campaign (TEST 001-100) analysis, a 9-case IQ regression dataset and a benchmark.
 - HOST_VERIFIED on SYNTHETIC IQ; WINDOWS_CI_VERIFIED (offline test, tests/sdr, dataset, bench); the OnAir plugin
-  CROSS_COMPILED. Nothing has been run against a real RSP1B, Pluto, SDRconnect or Telegram: LIVE_SDR_UNVERIFIED.
+  CROSS_COMPILED. RSP1A and Telegram verified with SDRconnect API 1.0.4. RSP1B, Pluto, VD and device switching remain open.
 - Nothing transmits: no TX path, no acknowledgements, no radio configuration changes.
 
 **Phase 11 firmware on the radio (operator-reported, 2026-12-14).** `m17link-integration` at `b07c0f6` (application
-SHA256 `38735cd8...38bb`) is installed on the operator's DM32: readback verified, bootloader and codec unchanged; boot
+SHA256 `38735cd8...38bb`) was previously installed on the operator's DM32: readback verified, bootloader and codec unchanged; boot
 splash, Home, Hebrew menus and input, quick replies, local messaging UI, DebugLink and both Codec 2 golden CRCs pass.
-Runtime: UI stack 724 B free (static estimate 392 B), heap 6776 B, watchdog max gap 2396 of 4000 ms, no crash. No RF
-message reception yet. Details: [docs/phase11/OPERATOR_HARDWARE_VALIDATION.md](docs/phase11/OPERATOR_HARDWARE_VALIDATION.md).
+Runtime: UI stack 724 B free (static estimate 392 B), heap 6776 B, watchdog max gap 2396 of 4000 ms, no crash. The later SMS test used Phase 12.1. Details: [docs/phase11/OPERATOR_HARDWARE_VALIDATION.md](docs/phase11/OPERATOR_HARDWARE_VALIDATION.md).
 
 **Phase 11: radio experience, Hebrew UI and standalone messaging (host, simulation and build verified; no hardware).**
 Details: [docs/phase11/](docs/phase11/), visual review
@@ -161,12 +162,12 @@ physical hardware operation).**
 - **SIMULATION_VERIFIED**: verified in a simulator or with synthetic signals.
 - **BUILD_VERIFIED**: compiled for the target, and size and stack were measured.
 - **HARDWARE_UNVERIFIED**: never run on the radio or an SDR.
-- **HARDWARE_VERIFIED**: measured on real equipment. **Nothing in this repository has this label yet.**
+- **HARDWARE_VERIFIED**: measured on real equipment. Applies only to the named path and hardware.
 - **BLOCKED**: waiting on something named.
 
 > **Nothing was flashed or transmitted.** A host or simulation pass is never hardware verification.
 
-## Phases
+## Historical phase matrix (original numbering and results)
 
 | # | Phase | Status | Evidence / blocker |
 |---|---|---|---|
@@ -174,7 +175,7 @@ physical hardware operation).**
 | 1 | Reproducible RadioFoundry baseline build and resource analysis | **BUILD_VERIFIED** | Toolchain fetched by digest; 5 profiles built; [firmware/profiles.md](firmware/profiles.md). RadioFoundry host suite on our overlay tree: 314 programs, 1,392,821 checks, 0 failures |
 | 2 | Independent M17 reference and conformance harness | **HOST_VERIFIED** | Official m17-conformance f11283b: 969 pass, 0 fail, 17 info |
 | 3 | Host-side packet and stream decoding | **HOST_VERIFIED** | test_core (1233 checks), test_pipeline |
-| 4 | Synthetic IQ generation and offline SDR decoding | **SIMULATION_VERIFIED** | `m17link gen`, SigMF, replay adapter, sweep in `tests/simulation/sweep_results.md`. No real capture decoded yet: HARDWARE_UNVERIFIED |
+| 4 | Synthetic IQ generation and offline SDR decoding | **SIMULATION_VERIFIED** | `m17link gen`, SigMF, replay adapter, sweep in `tests/simulation/sweep_results.md`. Live RSP1A SMS subsequently verified. Real IQ replay pending |
 | 5 | Codec 2 integration and voice decoding | **HOST_VERIFIED** | Codec 2 c7d739e via dlopen; 3200 and 1600 round trips in test_pipeline |
 | 6 | Firmware M17 capability and KISS host interface | **BUILD_VERIFIED** (firmware), HOST_VERIFIED, HARDWARE_UNVERIFIED | M17 KISS TNC integrated into RadioFoundry PR 1593 by overlay 0002 (`CONFIG_M17LINK_KISS`, in the `daily*` profiles): RX streams and packets to the host, host packet TX only after local arming. Phase 3: host data streams and host-encoded voice+data (1600) TX through the same TX gate, TOT and 10.5 s cap; Codec 2 1600 is relayed to the host, not played on the radio (c2fx is 3200 only). Images link and pass the stack check; firmware-tree host tests pass |
 | 7 | Firmware UI/UX and simulator | **SIMULATION_VERIFIED** | Design simulator: 22 screens × 2 themes, 51 tests. Firmware UI: Tools > M17 host link and the "Host TX?" question (default No) in RadioFoundry's UI, 14 `uiSim` checks in `run-ui` (Phase 3: the page shows the serial port's protocol and host stream counters), screenshots in `docs/ui-ux/firmware/`. The 22-scenario mapping is in [FIRMWARE_UI.md](docs/ui-ux/FIRMWARE_UI.md) |
@@ -187,6 +188,8 @@ physical hardware operation).**
 | 14 | Android and future | not started | |
 
 ## Components
+
+The tables retain earlier baseline results. See the dated update at the top for the integration build and RSP1A test.
 
 | Component | Label(s) | Notes |
 |---|---|---|

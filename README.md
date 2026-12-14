@@ -3,37 +3,30 @@
 An open M17 digital voice, data and SDR research platform for the Baofeng DM-32UV, with an independent M17 decoder
 in C, a desktop Studio, a CPS, an OnAir plugin and a Python SDK.
 
-> **Status (2026-12-14, Phase 11): offline development. Host-verified, simulation-verified and build-verified.
-> Nothing has run on a physical radio, a Raspberry Pi or a real Telegram bot yet.** Phase 11 works on the radio's own
-> experience: a minimal boot splash, Hebrew for every string the integration build uses, RTL-safe input and drafts,
-> conversations with receipt-aware delivery status, a new Home design (E), link-quality ages, and host-only prototypes
-> of voice messages and settings persistence ([docs/phase11/](docs/phase11/), [visual
-> review](docs/development/ui-previews/phase11/RADIO_UI_REVIEW.html)). Phase 10 added the **M17Link Gateway**
-> ([docs/phase10/STATUS.md](docs/phase10/STATUS.md)). No firmware was flashed and no RF was transmitted. Every number
-> in this repository comes from host tests, simulation or builds, unless a line says otherwise. See
-> [STATUS.md](STATUS.md).
+> **2026-12-14 · Phase 12.1** — The operator verified two broadcast M17 SMS messages from a DM32 to a private Telegram chat via an RSP1A and SDRconnect on Windows. Both arrived once, including Hebrew. This test covers one direction. The Pi gateway, two-radio receipts and range still need validation.
+>
+> [Roadmap](ROADMAP.md) · [Status](STATUS.md) · [validation and test plan in Hebrew](docs/phase12/VALIDATION_AND_NEXT_HE.md)
 
 ## תקציר מנהלים (עברית)
 
 **מה זה?** פלטפורמה פתוחה ל-M17 (קול ונתונים דיגיטליים) עבור מכשיר הקשר Baofeng DM-32UV, עם מפענח SDR עצמאי.
 
-**מה עובד כבר (על המחשב, לא על המכשיר):**
+**מה אומת בבית** — שתי הודעות מתוך שתיים הגיעו מה־DM32 לטלגרם, כולל ״הכול תקין״ בעברית. [תוצאות ותוכנית בדיקות](docs/phase12/VALIDATION_AND_NEXT_HE.md).
+
+**רכיבי המערכת**
 - ספריית ליבה ב-C שכתבנו מאפס (רישיון MIT). היא מקודדת ומפענחת M17 לפי התקן 2.2.0.
   - עוברת את חבילת הבדיקות הרשמית: 969 מעברים, 0 כישלונות.
 - ממשק KISS למחשב: לפי התקן הרשמי, ובנוסף הרחבת בקרה נפרדת עם גרסה.
   - כולל TNC מדומה שמריץ את המקודד והמפענח האמיתיים.
 - קושחה: בסיס RadioFoundry (MIT), עם ענף ה-M17 של PR 1593.
-  - כל חמשת פרופילי הבנייה נבנו עם המהדר האמיתי של המכשיר.
+  - פרופילי הבנייה נבנו עם המהדר האמיתי של המכשיר.
   - בפרופיל "מעבדה – קליטה בלבד" השידור חסום בארבע נקודות בקוד. בדקנו בקובץ הבינארי שפונקציית השידור ריקה.
 - Studio (Qt) לניתוח אותות ו-CPS לתכנות ערוצים.
   - אין כתיבה למכשיר בלי אישור מפורש.
 - תוסף ל-OnAir, ו-SDK בפייתון.
 - מתאמי SDR: הקלטת SigMF בקליטה בלבד, והשמעה חוזרת של הקלטות.
 
-**מה עוד לא נבדק:** שום דבר עדיין לא רץ על המכשיר עצמו או על SDR אמיתי. כדי להמשיך צריך מפעיל אנושי:
-- לאשר צריבת קושחה
-- להריץ בדיקת ספסל לתוך עומס דמה
-- להקליט אותות במעבדה
+**בהמשך** — אבחון כשלים, בדיקות מפענח לא מקוונות, שיתוף מיקום ומפת תחנות בהדמיה. בדיקות טווח נדחו.
 
 **בטיחות:**
 - ברירת המחדל היא ללא שידור.
@@ -47,15 +40,15 @@ in C, a desktop Studio, a CPS, an OnAir plugin and a Python SDK.
 |---|---|---|
 | **Core**: M17 PHY/FEC/frames, receiver, IQ front end, Codec 2 glue (C, MIT) | `core/` | HOST_VERIFIED, conformance 969/0 |
 | **KISS**: M17 KISS v0.1 codec plus the M17Link control extension v1 (C and Python) | `host/kiss/`, `host/sdk/python/m17link/kiss.py` | HOST_VERIFIED |
-| **TNC state machine** (portable C, for the firmware) | `firmware/host_interface/` | HOST_VERIFIED, not integrated into the firmware |
-| **Firmware** (RadioFoundry plus PR 1593, overlay and profiles) | `firmware/` | BUILD_VERIFIED, HARDWARE_UNVERIFIED |
+| **TNC state machine** (portable C, for the firmware) | `firmware/host_interface/` | HOST_VERIFIED, linked in integration. Physical host path pending |
+| **Firmware** (RadioFoundry plus PR 1593, overlay and profiles) | `firmware/` | Integration boot, identity and SMS verified on DM32. Other profiles require separate checks |
 | **DM32 UI design simulator** | `tools/ui_mock/` | SIMULATION_VERIFIED |
 | **Studio** (PySide6) plus CPS | `studio/`, `host/sdk/python/m17link/cps.py` | HOST_VERIFIED, offline/synthetic only |
 | **OnAir plugin** (ABI v1, RX only) | `plugins/onair/` | HOST_VERIFIED against a stand-in host, not loaded in OnAir |
 | **Python SDK** and diagnostics | `host/sdk/python/`, `tools/diagnostics/` | HOST_VERIFIED |
 | **SDR adapters** (SigMF replay; SoapySDR receive-only) | `adapters/` | replay HOST_VERIFIED; Soapy HARDWARE_UNVERIFIED |
 | **M17Link Gateway** (radio <-> Telegram <-> web dashboard, store and forward, voice messages; Raspberry Pi 5) | `gateway/` | SIMULATION_VERIFIED; Pi, radio and Telegram UNVERIFIED |
-| **SDR receiver** (Phase 12; receive only): an SDRplay RSP1A or RSP1B through SDRconnect (the active one, or by name or serial), SoapySDR or Pluto, then M17 SMS and VD decoding, then an optional private Telegram notification for allow-listed callsigns. Windows launchers in the package; field test: `docs/phase12/FIELD_TEST_TODAY_HE.md` | `sdr/` | HOST_VERIFIED (SYNTHETIC IQ), Windows CI; LIVE_SDR_UNVERIFIED |
+| **SDR receiver** (Phase 12; receive only): an SDRplay RSP1A or RSP1B through SDRconnect (the active one, or by name or serial), SoapySDR or Pluto, then M17 SMS and VD decoding, then an optional private Telegram notification for allow-listed callsigns. Windows launchers in the package; field test: `docs/phase12/FIELD_TEST_TODAY_HE.md` | `sdr/` | RSP1A SMS to Telegram verified on Windows. Other live paths pending |
 
 ## Quick start (Linux)
 
