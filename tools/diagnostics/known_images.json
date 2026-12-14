@@ -176,6 +176,14 @@
    "size": 586992,
    "role": "phase9-candidate: cannot key",
    "source": "docs/integration/BUILD_MATRIX.md"
+  },
+  {
+   "profile": "m17link-integration",
+   "commit": "8636788 (Phase 12.1 callsign fix 84be689; RadioFoundry 56417e3e + overlays 0001-0308)",
+   "sha256": "84ef3207a97a6583670416d0e46b5ded121b8da3b2ae3c43fecc68cdb081798f",
+   "size": 751804,
+   "role": "installed on the operator's DM32 (readback and runtime hash verified, 2026-12-14); same as CI push build 49350741321; the Phase 12.2 recoverable baseline",
+   "source": "docs/phase12/VALIDATION_AND_NEXT_HE.md"
   }
  ]
 }

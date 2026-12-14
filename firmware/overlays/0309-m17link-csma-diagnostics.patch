@@ -1,0 +1,241 @@
+diff --git a/config/features.mk b/config/features.mk
+index 3ee34986..ed8f393e 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -632,6 +632,11 @@ FEATURE_DEFS := $(foreach f,$(FEATURES) DMR_DATA_CORE POSITION AIR IMBE MBE,-DCO
+ # images built without it (the RX-only profiles, Alpha 0.2) stay byte for byte as before
+ CONFIG_M17LINK_TX_GUARD ?= n
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_TX_GUARD)),-DCONFIG_M17LINK_TX_GUARD=1)
++# DM32-M17-Link Phase 12.2: a read-only record of the last M17 message request's channel access (CSMA), shown in the
++# debug link's view section m17_csma (core/radio/m17link_csma_diag.h). Observation only; defined only when on so that
++# images built without it stay byte for byte as before
++CONFIG_M17LINK_CSMA_DIAG ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_CSMA_DIAG)),-DCONFIG_M17LINK_CSMA_DIAG=1)
+ # DM32-M17-Link experimental: Codec 2 1600 (M17 voice+data) decoded and encoded on the radio (m17link_codec/c2x1600, on
+ # c2fx's kernels). Needs the static codec (encoder) and the KISS path (the LSF's voice+data type). Not in FEATURES:
+ # other images keep their build-info string
+diff --git a/core/config.h b/core/config.h
+index bac0cb05..021ba427 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -351,6 +351,9 @@
+ #ifndef CONFIG_M17LINK_TX_GUARD
+ #define CONFIG_M17LINK_TX_GUARD		0
+ #endif
++#ifndef CONFIG_M17LINK_CSMA_DIAG
++#define CONFIG_M17LINK_CSMA_DIAG	0
++#endif
+ #ifndef CONFIG_M17LINK_C2_1600
+ #define CONFIG_M17LINK_C2_1600		0
+ #endif
+diff --git a/core/debuglink/debuglink.h b/core/debuglink/debuglink.h
+index 8b94d37d..8fde0935 100644
+--- a/core/debuglink/debuglink.h
++++ b/core/debuglink/debuglink.h
+@@ -23,6 +23,14 @@ void debuglink_start(void);
+ // next number. Every section is in every build; one whose feature isn't built answers its built=0 key. The
+ // numbers must run 0..DL_VIEW_COUNT-1 without a gap (checked below; a number used twice is an override-init
+ // warning), and tests/hil/test_view_sections.py pins them and checks tools/rfoundry_debug.py
++// DM32-M17-Link (overlay 0309): the last M17 message request's channel access, read only (m17link_csma_diag.h). Only
++// in images built with CONFIG_M17LINK_CSMA_DIAG, so that every other image stays byte for byte as before; a host that
++// asks an image without it for section 48 gets the out-of-range answer
++#if CONFIG_M17LINK_CSMA_DIAG
++#define DL_VIEW_M17_CSMA_ROW(X)	X(M17_CSMA, 48, "m17_csma")
++#else
++#define DL_VIEW_M17_CSMA_ROW(X)
++#endif
+ #define DL_VIEW_TABLE(X) \
+ 	X(CORE, 0, "core")		/* state, channel position, squelch, RSSI, power, TX timer */ \
+ 	X(CHANNEL, 1, "channel")	/* the channel / VFO settings in effect */ \
+@@ -71,7 +79,8 @@ void debuglink_start(void);
+ 	X(TASKS_CPU, 44, "tasks_cpu")	/* task run-time counters and window shares, CONFIG_TASK_CPU (debuglink_view_tasks.c) */ \
+ 	X(M17_RX, 45, "m17_rx")		/* M17 voice receive FEC: Viterbi corrections, LICH failures, LSFs (debuglink_view_m17_rx.c) */ \
+ 	X(M17LINK, 46, "m17link")	/* the M17 KISS host link: personality, session, arming, counters (core/m17link, read only) */ \
+-	X(M17_C16, 47, "m17_c16")	/* the Codec 2 1600 decode bench: per-half timing, preemption, histogram (debuglink_m17_bench.c) */
++	X(M17_C16, 47, "m17_c16")	/* the Codec 2 1600 decode bench: per-half timing, preemption, histogram (debuglink_m17_bench.c) */ \
++	DL_VIEW_M17_CSMA_ROW(X)
+ 
+ typedef enum {
+ #define DL_VIEW_ID(id, n, name)	DL_VIEW_##id = (n),
+diff --git a/core/debuglink/debuglink_view.c b/core/debuglink/debuglink_view.c
+index b2da5f57..a4ce57fc 100644
+--- a/core/debuglink/debuglink_view.c
++++ b/core/debuglink/debuglink_view.c
+@@ -12,6 +12,7 @@
+ #if CONFIG_M17LINK_KISS
+ #include "m17link/m17link_rf.h"
+ #endif
++#include "radio/m17link_csma_diag.h"	// DM32-M17-Link: view section m17_csma (overlay 0309)
+ #include "hostlink/hostlink.h"
+ #include "input/input.h"
+ #include "ui/ui.h"
+@@ -888,6 +889,11 @@ void debuglink_view_section(uint8_t section, const radio_view_t *v, dl_text_t *t
+ 		dl_text(t, "m17link.built=0\n");
+ #endif
+ 		break;
++#if CONFIG_M17LINK_CSMA_DIAG
++	case DL_VIEW_M17_CSMA:
++		m17link_csma_view(t);
++		break;
++#endif
+ 	case DL_VIEW_USRP:
+ #if CONFIG_NET_USRP
+ 		usrp_net_view(t);
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 6efd39bc..3b608775 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -98,6 +98,7 @@ static void cw_cancel(radio_sm_t *sm);
+ #include "radio/radio_bcast.h"	// broadcast FM receive (docs/spec/airband-and-broadcast.md 4)
+ #endif
+ #include "radio/m17link_tx_guard.h"	// DM32-M17-Link: host transmissions need the operator's permission
++#include "radio/m17link_csma_diag.h"	// DM32-M17-Link: read-only record of the last M17 message's channel access
+ #include "radio/radio_bands.h"	// the listen bands, never DMR
+ #if CONFIG_APRS_AFSK
+ #include "aprs/afsk.h"			// AFSK_BAUD, the tones
+@@ -126,6 +127,13 @@ enum { M17_MSG_IDLE, M17_MSG_WAIT, M17_MSG_READY, M17_MSG_SENDING };
+ #define M17_HOST_STREAM_MAX_MS	10500u
+ #endif
+ #define M17_MSG_RX_SETTLE_MS	RADIO_SAVE_SETTLE_MS
++// The RSSI the access test reads as a signal above: the default squelch level's DMR line (-100 dBm)
++#define M17_MSG_RSSI_BUSY_DBM	(RADIO_DMR_SQL_L1_DBM + (RADIO_SQUELCH_DEFAULT - 1) * RADIO_SQL_DB_PER_STEP)
++#if CONFIG_M17LINK_KISS
++#define M17_MSG_DIAG_KIND(r)	((r)->stream_data != 0 ? M17L_CSMA_KIND_STREAM : M17L_CSMA_KIND_MESSAGE)
++#else
++#define M17_MSG_DIAG_KIND(r)	M17L_CSMA_KIND_MESSAGE
++#endif
+ 
+ static void m17_msg_finish(radio_sm_t *sm, uint8_t reason)
+ {
+@@ -139,6 +147,7 @@ static void m17_msg_finish(radio_sm_t *sm, uint8_t reason)
+ 	if (request->stream_data != 0)
+ 		radio_m17_host_stream_cancel();	// nothing more is taken from the host for this request
+ #endif
++	m17l_csma_diag_end(request->serial, reason, sm->led_now);
+ 	complete(request->serial, reason);
+ }
+ #endif
+@@ -7424,6 +7433,10 @@ void __attribute__((noinline)) radio_sm_m17_msg_accept(radio_sm_t *sm, const rad
+ 	uint8_t reason;
+ 	uint64_t source = radio_m17_packet_tx_source();
+ 
++	// DM32-M17-Link: a new record for this request, with the lines the sampler compares against (observation only)
++	m17l_csma_diag_begin(request->serial, M17_MSG_DIAG_KIND(request), now_ms, M17_MSG_RSSI_BUSY_DBM,
++			     radio_squelch_open_below(RADIO_SQUELCH_DEFAULT));
++
+ 	if (!m17_msg_route(sm, request->generation))
+ 		reason = RADIO_M17_MSG_TX_CONTEXT;
+ 	else if (sm->m17_msg.phase != M17_MSG_IDLE || !m17_msg_guard(sm, false))
+@@ -7461,6 +7474,7 @@ void __attribute__((noinline)) radio_sm_m17_msg_accept(radio_sm_t *sm, const rad
+ 	if (request->stream_data != 0 && (sm->m17_msg.request == NULL || sm->m17_msg.request->stream_data == 0))
+ 		radio_m17_host_stream_cancel();
+ #endif
++	m17l_csma_diag_end(request->serial, reason, now_ms);
+ 	complete(request->serial, reason);
+ }
+ 
+@@ -7492,6 +7506,36 @@ static void __attribute__((noinline)) m17_msg_sample(radio_sm_t *sm, const radio
+ 		return;		// a host stream does not wait for a CSMA slot
+ #endif
+ 
++#if CONFIG_M17LINK_CSMA_DIAG
++	uint16_t diag = 0;	// DM32-M17-Link: what this sample saw, each condition on its own (observation only)
++	if (sm->m17_msg.phase == M17_MSG_READY ||
++	    (sm->m17_msg.sampled && now_ms - sm->m17_msg.sample_ms > M17_MSG_SAMPLE_GAP_MS)) {
++		// A grant or a clear interval cannot survive a gap in the observations.
++		diag |= sm->m17_msg.phase == M17_MSG_READY ? M17L_CSMA_F_READY_RESET : M17L_CSMA_F_GAP_RESET;
++		sm->m17_msg.phase = M17_MSG_WAIT;
++		m17_csma_init(&sm->m17_msg.csma);
++	}
++	sm->m17_msg.sample_ms = now_ms;
++	sm->m17_msg.sampled = true;
++	// The same test as below, one condition at a time so the record can count each (any of them is signal)
++	bool not_ready = !own_rx || !(sm->view.m17.fit & AIR_FIT_RX);
++	bool settle = sm->m17_rx_hz != sm->m17_msg.rx_hz || now_ms - sm->m17_rx_ms < M17_MSG_RX_SETTLE_MS;
++	bool noise_bad = st->noise == UINT8_MAX;
++	bool noise_open = st->noise < radio_squelch_open_below(RADIO_SQUELCH_DEFAULT);
++	bool rssi_bad = st->rssi_dbm >= 0 || st->rssi_dbm == INT16_MIN;
++	bool rssi_busy = st->rssi_dbm > M17_MSG_RSSI_BUSY_DBM;
++	bool locked = radio_m17_rx_locked();
++	bool signal = not_ready || settle || noise_bad || noise_open || st->carrier || rssi_bad || rssi_busy;
++	diag |= (not_ready ? M17L_CSMA_F_NOT_READY : 0u) | (settle ? M17L_CSMA_F_SETTLE : 0u) |
++		(noise_bad ? M17L_CSMA_F_NOISE_BAD : 0u) | (noise_open ? M17L_CSMA_F_NOISE_OPEN : 0u) |
++		(st->carrier ? M17L_CSMA_F_CARRIER : 0u) | (rssi_bad ? M17L_CSMA_F_RSSI_BAD : 0u) |
++		(rssi_busy ? M17L_CSMA_F_RSSI_BUSY : 0u) | (locked ? M17L_CSMA_F_LOCKED : 0u);
++	m17l_csma_diag_sample(diag, st->rssi_dbm, st->noise, now_ms);
++	if (m17_csma_poll(&sm->m17_msg.csma, age, locked, signal, m17_msg_coin(sm, now_ms)) == M17_CSMA_SEND) {
++		sm->m17_msg.phase = M17_MSG_READY;
++		m17l_csma_diag_grant(now_ms);
++	}
++#else
+ 	if (sm->m17_msg.phase == M17_MSG_READY ||
+ 	    (sm->m17_msg.sampled && now_ms - sm->m17_msg.sample_ms > M17_MSG_SAMPLE_GAP_MS)) {
+ 		// A grant or a clear interval cannot survive a gap in the observations.
+@@ -7508,6 +7552,7 @@ static void __attribute__((noinline)) m17_msg_sample(radio_sm_t *sm, const radio
+ 	if (m17_csma_poll(&sm->m17_msg.csma, age, radio_m17_rx_locked(), signal, m17_msg_coin(sm, now_ms)) ==
+ 	    M17_CSMA_SEND)
+ 		sm->m17_msg.phase = M17_MSG_READY;
++#endif
+ }
+ 
+ // Cancel through the shared unkey path even if a broken provider has stopped delivering events.
+@@ -7570,6 +7615,7 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
+ #endif
+ 		sm->m17_msg.phase = M17_MSG_WAIT;
+ 		m17_csma_init(&sm->m17_msg.csma);
++		m17l_csma_diag_ready_reset(now_ms);
+ 		return;
+ 	}
+ #if CONFIG_M17LINK_KISS
+@@ -7590,6 +7636,7 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
+ 	}
+ 
+ 	sm->m17_msg.phase = M17_MSG_SENDING;
++	m17l_csma_diag_sending(now_ms);
+ 	sm->tot_warned = sm->view.tot_warning = false;
+ 	end_reception(sm, now_ms);
+ 	activity(sm, now_ms);
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 1b73b2ad..6a896aba 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -2781,3 +2781,25 @@ run: run-m17l-station
+ run-m17l-station: m17lStationTest
+ 	./m17lStationTest
+ .PHONY: run-m17l-station
++
++# Phase 12.2 (overlay 0309): the read-only channel access record of the last M17 message (radio/m17link_csma_diag.h),
++# against the real radio core; and the upstream message tests with the record built in, with and
++# without KISS (it must change no decision)
++CSMADIAG := $(CORE)/radio/m17link_csma_diag.c $(CORE)/m17link/m17link_csma_view.c
++CSMADEFS := -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 -DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 \
++            -DCONFIG_M17LINK_CSMA_DIAG=1 -DHAL_VOCODER_LEND_BYTES=0x1C00
++CSMASRC  := $(filter-out radioCoreTest.c,$(RCM17)) $(CSMADIAG) $(if $(filter %/dl_fmt.c,$(RCM17)),,$(CORE)/debuglink/dl_fmt.c)
++CSMADEPS := $(RCM17) $(CSMADIAG) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/m17/*.h) $(wildcard $(CORE)/air/*.h)
++TESTS   += m17lCsmaDiagTest m17MessageRadioDiagTest m17MessageRadioKissDiagTest
++m17lCsmaDiagTest: m17lCsmaDiagTest.c $(CSMADEPS)
++	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(CSMADEFS) -o $@ m17lCsmaDiagTest.c $(CSMASRC) -lm
++m17MessageRadioDiagTest: m17MessageRadioTest.c $(CSMADEPS)
++	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(CSMADEFS) -o $@ m17MessageRadioTest.c $(CSMASRC) -lm
++m17MessageRadioKissDiagTest: m17MessageRadioTest.c $(CSMADEPS)
++	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(CSMADEFS) -DCONFIG_M17LINK_KISS=1 -o $@ m17MessageRadioTest.c $(CSMASRC) -lm
++run: run-m17l-csma-diag
++run-m17l-csma-diag: m17lCsmaDiagTest m17MessageRadioDiagTest m17MessageRadioKissDiagTest
++	./m17lCsmaDiagTest
++	./m17MessageRadioDiagTest
++	./m17MessageRadioKissDiagTest
++.PHONY: run-m17l-csma-diag
+diff --git a/tools/rfoundry_debug.py b/tools/rfoundry_debug.py
+index 0db2647c..efb4bc9c 100644
+--- a/tools/rfoundry_debug.py
++++ b/tools/rfoundry_debug.py
+@@ -243,7 +243,8 @@ VIEW_SECTIONS = ["core", "channel", "dmr", "dmr_call", "dmr_stats", "hotspot", "
+                  "storage", "dmr_ext", "dmr_data_stats", "roam", "aprs", "aprs_set", "dmr_ip", "net", "snmp", "usrp",
+                  "sfr", "tasks", "crash", "watchdog", "reset", "air", "net_svc", "net_link", "cps", "board", "audio", "t3",
+                  "t3_svc", "t3_roam", "voice_cap", "t3_msg", "t3_ra", "p25", "p25_trunk", "nxdn", "power", "dmrip",
+-                 "sensors", "m17", "m17_cal", "tasks_cpu", "m17_rx", "m17link", "m17_c16"]
++                 "sensors", "m17", "m17_cal", "tasks_cpu", "m17_rx", "m17link", "m17_c16",
++                 "m17_csma"]  # 48: DM32-M17-Link images built with CONFIG_M17LINK_CSMA_DIAG only
+ 
+ OP_CHANNEL_STEP, OP_ZONE_POS, OP_ZONE, OP_VFO, OP_VFO_SET, OP_VFO_STEP, OP_POWER, OP_SQUELCH, OP_BANDWIDTH, \
+     OP_TONE, OP_MONITOR, OP_CLEAR_TEMP, OP_REPLY_CANCEL, OP_HOTSPOT_EXIT, OP_DMR_TARGET, OP_DMR_CONTACT, \

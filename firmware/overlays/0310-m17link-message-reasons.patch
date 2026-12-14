@@ -1,0 +1,357 @@
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -40,6 +40,156 @@
+ msgstr "לא נשלחה"
+ 
+ #: core/m17link/m17link_ui.c
++msgctxt "M17A_WHY_BUSY"
++msgid "channel busy"
++msgstr "הערוץ תפוס"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHY_IDENTITY"
++msgid "no valid callsign"
++msgstr "אין אות קריאה תקין"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHY_DEST"
++msgid "invalid destination"
++msgstr "יעד לא תקין"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHY_CONFIG"
++msgid "channel changed"
++msgstr "הערוץ השתנה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHY_INHIBIT"
++msgid "TX inhibited"
++msgstr "השידור חסום"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHY_NOT_NOW"
++msgid "radio busy"
++msgstr "המכשיר עסוק"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHY_MODE"
++msgid "not M17 now"
++msgstr "לא במצב M17"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHY_PREPARE"
++msgid "not prepared"
++msgstr "לא הוכנה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHY_TX_FAILED"
++msgid "TX failed"
++msgstr "השידור נכשל"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHY_TIMEOUT"
++msgid "timed out"
++msgstr "תם הזמן"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHY_SLOT"
++msgid "one at a time"
++msgstr "אחת בכל פעם"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHY_TOO_LONG"
++msgid "too long"
++msgstr "ארוכה מדי"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHY_QUEUE"
++msgid "queue full"
++msgstr "התור מלא"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHY_NO_RESULT"
++msgid "no result"
++msgstr "אין תוצאה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHY_REFUSED"
++msgid "refused"
++msgstr "נדחתה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHYD_BUSY"
++msgid "Channel busy for 5 s. Nothing was transmitted."
++msgstr "הערוץ היה תפוס 5 שניות. לא שודר דבר."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHYD_IDENTITY"
++msgid "No valid M17 callsign. Set one in M17Link."
++msgstr "אין אות קריאה M17 תקין. יש להגדיר ב-M17Link."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHYD_DEST"
++msgid "Not a valid M17 destination address."
++msgstr "כתובת היעד אינה כתובת M17 תקינה."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHYD_CONFIG"
++msgid "The channel changed before it went out."
++msgstr "הערוץ השתנה לפני שההודעה יצאה."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHYD_INHIBIT"
++msgid "TX inhibited: setting, RX-only channel or build."
++msgstr "השידור חסום: הגדרה, ערוץ קליטה בלבד או גרסה."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHYD_NOT_NOW"
++msgid "The radio could not transmit then (PTT, scan, other mode or a TX check)."
++msgstr "המכשיר לא יכול היה לשדר (PTT, סריקה, מצב אחר או בדיקת שידור)."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHYD_MODE"
++msgid "Not on an M17 channel that can transmit."
++msgstr "לא בערוץ M17 שיכול לשדר."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHYD_PREPARE"
++msgid "The radio could not prepare it."
++msgstr "המכשיר לא הצליח להכין אותה."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHYD_TX_FAILED"
++msgid "The transmission did not finish."
++msgstr "השידור לא הסתיים."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHYD_TIMEOUT"
++msgid "The radio did not finish in time."
++msgstr "המכשיר לא סיים בזמן."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHYD_SLOT"
++msgid "Another message was still sending."
++msgstr "הודעה אחרת עדיין נשלחה."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHYD_TOO_LONG"
++msgid "Too long for this route."
++msgstr "ארוכה מדי לנתיב הזה."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHYD_QUEUE"
++msgid "The send queue was full."
++msgstr "תור השליחה היה מלא."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHYD_NO_RESULT"
++msgid "No result in 15 s: unknown if it went out."
++msgstr "אין תוצאה תוך 15 שניות: לא ידוע אם יצאה."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_WHYD_REFUSED"
++msgid "The radio refused and gave no reason."
++msgstr "המכשיר סירב ולא נתן סיבה."
++
++#: core/m17link/m17link_ui.c
+ msgctxt "M17A_ST_UNKNOWN"
+ msgid "delivery unknown"
+ msgstr "מסירה לא ידועה"
+@@ -50,6 +200,11 @@
+ msgstr "ממתין לאישור"
+ 
+ #: core/m17link/m17link_ui.c
++msgctxt "M17A_ST_WAIT_CHANNEL"
++msgid "waiting for channel"
++msgstr "ממתין לערוץ"
++
++#: core/m17link/m17link_ui.c
+ msgctxt "M17A_TOAST_DRAFT"
+ msgid "Draft restored"
+ msgstr "הטיוטה שוחזרה"
+@@ -445,6 +600,11 @@
+ msgstr ", חבילה"
+ 
+ #: core/m17link/m17link_ui.c
++msgctxt "M17A_DET_RESULT"
++msgid "Result: "
++msgstr "תוצאה: "
++
++#: core/m17link/m17link_ui.c
+ msgctxt "M17A_STATUS"
+ msgid "Status "
+ msgstr "מצב "
+@@ -490,6 +650,16 @@
+ msgstr "לא התבקש"
+ 
+ #: core/m17link/m17link_ui.c
++msgctxt "M17A_DET_SENT_BCAST"
++msgid "Transmitted. Messages to everyone get no receipt."
++msgstr "שודרה. להודעות לכולם אין אישור מסירה."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_DET_SENT_LOCAL"
++msgid "Transmitted. No receipt was asked for, so delivery is not known."
++msgstr "שודרה. לא התבקש אישור, ולכן המסירה לא ידועה."
++
++#: core/m17link/m17link_ui.c
+ msgctxt "M17A_DET_UNKNOWN"
+ msgid "No receipt so far. It can still arrive with the station's next transmission. The radio does not send the message again by itself."
+ msgstr "עדיין לא הגיע אישור. הוא יכול להגיע עם השידור הבא של התחנה. המכשיר לא שולח את ההודעה שוב מעצמו."
+@@ -655,6 +825,11 @@
+ msgstr "מעל 80 בתים נשלחת כ-M17 SMS ללא אישור מסירה. בחרו שליחה שוב כדי לשלוח"
+ 
+ #: core/m17link/m17link_ui.c
++msgctxt "M17A_TOAST_NOT_SENT_WHY"
++msgid "Not sent: "
++msgstr "לא נשלחה: "
++
++#: core/m17link/m17link_ui.c
+ msgctxt "M17A_TOAST_NOT_SENT"
+ msgid "Not sent: the radio refused (Sent > Send again)"
+ msgstr "לא נשלחה: המכשיר סירב (יוצאות > שליחה חוזרת)"
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -2803,3 +2803,35 @@
+ 	./m17MessageRadioDiagTest
+ 	./m17MessageRadioKissDiagTest
+ .PHONY: run-m17l-csma-diag
++
++# DM32-M17-Link Phase 12.2 (overlay 0310): why a message was not sent, in English and Hebrew (m17link-integration's
++# look, Home D). The fake binding (sim/m17l_apps_sim.c) reports each reason the radio core or the binding can give:
++# m17apps:refuse,<why> at the request, m17apps:fail,<why> as the result; m17apps:hold keeps the result back, so the
++# message shows "waiting for channel" and the outcome toast fires as on the radio. Simulated: nothing is transmitted
++m17lReasonsEn m17lReasonsHe: $(M17L_SIM_DEPS)
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=4 $(M17L_DM32) $(M17R_LANG)
++m17lReasonsHe: M17R_LANG = $(if $(UI_LANG),,-DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1)
++M17R_SEND := ok 8 down ok ok down down down down ok
++M17R_WHY := busy identity destination config inhibit not_now mode prepare tx_failed timeout no_result refused
++run: run-m17l-reasons
++run-m17l-reasons: m17lReasonsEn m17lReasonsHe
++	mkdir -p out/m17r
++	set -e; for w in $(M17R_WHY); do \
++		./m17lReasonsEn --geom 240x320 --out out/m17r/en_fail_$$w.png --script "m17apps:hold $(M17R_SEND) wait:500 expect:m17a_state=sending m17apps:fail,$$w m17apps:release wait:500 expect:m17a_state=failed expect:m17a_why=$$w expect:toast=Not_sent_to_ALL:_" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }; \
++		UI_LANG=he ./m17lReasonsHe --geom 240x320 --out out/m17r/he_fail_$$w.png --script "m17apps:hold $(M17R_SEND) wait:500 m17apps:fail,$$w m17apps:release wait:500 expect:m17a_why=$$w expect:toast=לא_נשלחה_אל_ALL:_" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }; \
++	done
++	./m17lReasonsEn --geom 240x320 --out out/m17r/en_refuse_inhibit.png --script "m17apps:refuse,inhibit $(M17R_SEND) expect:m17a_state=failed expect:m17a_why=inhibit expect:toast=Not_sent:_TX_inhibited" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	UI_LANG=he ./m17lReasonsHe --geom 240x320 --out out/m17r/he_refuse_inhibit.png --script "m17apps:refuse,inhibit $(M17R_SEND) expect:m17a_why=inhibit expect:toast=לא_נשלחה:_השידור_חסום" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./m17lReasonsEn --geom 240x320 --out out/m17r/en_refuse_identity.png --script "m17apps:refuse,identity $(M17R_SEND) expect:m17a_why=identity expect:toast=Not_sent:_no_valid_callsign" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./m17lReasonsEn --geom 240x320 --out out/m17r/en_refuse_plain.png --script "m17apps:refuse $(M17R_SEND) expect:m17a_why=refused expect:toast=Not_sent:_refused" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./m17lReasonsEn --geom 240x320 --out out/m17r/en_waiting.png --script "m17apps:hold $(M17R_SEND) wait:500 down ok expect:screen=m17a-sent expect:focusvalue=waiting_for_channel" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	UI_LANG=he ./m17lReasonsHe --geom 240x320 --out out/m17r/he_waiting.png --script "m17apps:hold $(M17R_SEND) wait:500 down ok expect:screen=m17a-sent expect:focusvalue=ממתין_לערוץ" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./m17lReasonsEn --geom 240x320 --out out/m17r/en_sent_list_busy.png --script "m17apps:fail,busy $(M17R_SEND) wait:500 down ok expect:screen=m17a-sent expect:focusvalue=channel_busy" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	UI_LANG=he ./m17lReasonsHe --geom 240x320 --out out/m17r/he_sent_list_busy.png --script "m17apps:fail,busy $(M17R_SEND) wait:500 down ok expect:screen=m17a-sent expect:focusvalue=הערוץ_תפוס" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./m17lReasonsEn --geom 240x320 --out out/m17r/en_detail_busy.png --script "m17apps:fail,busy $(M17R_SEND) wait:500 down ok ok expect:screen=m17a-read expect:shows=Result:_Channel_busy_for_5_s" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	UI_LANG=he ./m17lReasonsHe --geom 240x320 --out out/m17r/he_detail_busy.png --script "m17apps:fail,busy $(M17R_SEND) wait:500 down ok ok expect:screen=m17a-read expect:shows=תוצאה:" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./m17lReasonsEn --geom 240x320 --out out/m17r/en_detail_broadcast.png --script "$(M17R_SEND) wait:500 down ok ok expect:screen=m17a-read expect:shows=Transmitted._Messages_to expect:hides=Delivered" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	UI_LANG=he ./m17lReasonsHe --geom 240x320 --out out/m17r/he_detail_broadcast.png --script "$(M17R_SEND) wait:500 down ok ok expect:screen=m17a-read expect:shows=שודרה." > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./m17lReasonsEn --geom 240x320 --out out/m17r/en_slot.png --script "m17apps:hold $(M17R_SEND) wait:300 ok ok down down down down ok expect:m17a_why=slot_busy expect:toast=Not_sent:_one_at_a_time" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./m17lReasonsEn --geom 240x320 --out out/m17r/en_no_result.png --script "m17apps:hold $(M17R_SEND) wait:16000 expect:m17a_state=failed expect:m17a_why=no_result expect:toast=Not_sent_to_ALL:_no_result" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++.PHONY: run-m17l-reasons
+--- a/tests/host/sim/m17l_apps_sim.c
++++ b/tests/host/sim/m17l_apps_sim.c
+@@ -11,11 +11,15 @@
+ //   m17apps:refuse              the radio core refuses the next packets (a TX check)
+ //   m17apps:ptt|unptt           a local 1600 voice transmission starts / ends
+ //   m17apps:echo                the peer answers every link-test packet
++//   m17apps:refuse,<why>        as refuse, and the binding names the reason (m17l_why_name: busy, inhibit, ...)
++//   m17apps:fail,<why>          the radio takes the next packet but reports it not sent, for that reason
++//   m17apps:hold|release        the radio keeps the next results back (a packet waiting for a clear channel)
+ #include "m17l_rf_apps.h"
+ 
+ static m17l_apps_t as_app;
+ static struct {
+-	bool started, nocall, refuse, ptt, echo;
++	bool started, nocall, refuse, ptt, echo, hold;
++	uint8_t refuse_why, fail_why;	// m17l_why_t the binding reports (Phase 12.2)
+ 	uint32_t token, done;
+ 	unsigned sends, refused, voice_slots;
+ 	uint64_t last_dst;
+@@ -36,6 +40,8 @@
+ {
+ 	(void)ctx;
+ 	if (as_sim.refuse || as_sim.done != 0) {
++		if (!as_sim.refuse)
++			as_sim.refuse_why = M17L_WHY_SLOT_BUSY;	// as the binding: one message at a time
+ 		as_sim.refused++;
+ 		return 0;
+ 	}
+@@ -51,11 +57,16 @@
+ static bool as_result(void *ctx, uint32_t *token, bool *sent)
+ {
+ 	(void)ctx;
+-	if (as_sim.done == 0)
++	if (as_sim.done == 0 || as_sim.hold)
+ 		return false;
+ 	*token = as_sim.done;
+-	*sent = true;
++	*sent = as_sim.fail_why == M17L_WHY_NONE;
+ 	as_sim.done = 0;
++	if (!*sent) {
++		as_sim.refuse_why = as_sim.fail_why;	// what the binding's why op reports for this result
++		as_sim.fail_why = M17L_WHY_NONE;
++		return true;
++	}
+ 	// the peer's side: a receipt for a VD text that asked for one, an echo for a link-test packet
+ 	if (as_sim.last_type == 0x00 && as_sim.last_dst == as_addr("N0PEER")) {
+ 		m17l_vd_msg_t m;
+@@ -83,6 +94,20 @@
+ }
+ 
+ static uint64_t as_own(void *ctx) { (void)ctx; return as_sim.nocall ? 0 : as_addr("N0SIM"); }
++static uint8_t as_why(void *ctx) { (void)ctx; return as_sim.refuse_why; }
++
++static uint8_t as_why_named(const char *name)
++{
++	char k[16];	// the script turns _ into a space: take either
++	snprintf(k, sizeof k, "%s", name != NULL ? name : "");
++	for (char *c = k; *c; c++)
++		if (*c == ' ')
++			*c = '_';
++	for (uint8_t w = 0; w < M17L_WHY_COUNT; w++)
++		if (strcmp(m17l_why_name(w), k) == 0)
++			return w;
++	return M17L_WHY_REFUSED;
++}
+ static uint32_t as_now(void *ctx) { (void)ctx; return now_ms; }
+ 
+ static bool as_location(void *ctx, m17l_vd_location_t *o)
+@@ -136,6 +161,7 @@
+ 		memset(&o, 0, sizeof o);
+ 		o.send_packet = as_send;
+ 		o.packet_result = as_result;
++		o.packet_why = as_why;
+ 		o.own = as_own;
+ 		o.now_ms = as_now;
+ 		o.location = as_location;
+@@ -241,8 +267,15 @@
+ 	m17l_rf_apps_poll();	// started
+ 	if (strcmp(a, "nocall") == 0)
+ 		as_sim.nocall = true;
+-	else if (strcmp(a, "refuse") == 0)
++	else if (strcmp(a, "refuse") == 0) {
+ 		as_sim.refuse = true;
++		as_sim.refuse_why = call != NULL ? as_why_named(call) : M17L_WHY_REFUSED;
++	} else if (strcmp(a, "fail") == 0)
++		as_sim.fail_why = as_why_named(call);
++	else if (strcmp(a, "hold") == 0)
++		as_sim.hold = true;
++	else if (strcmp(a, "release") == 0)
++		as_sim.hold = false;
+ 	else if (strcmp(a, "ptt") == 0)
+ 		as_sim.ptt = true;
+ 	else if (strcmp(a, "unptt") == 0)
+@@ -300,6 +333,13 @@
+ 		snprintf(got, cap, "%u", as_sim.sends);
+ 	else if (strcmp(key, "m17a_refused") == 0)
+ 		snprintf(got, cap, "%u", as_sim.refused);
++	else if (strcmp(key, "m17a_why") == 0) {	// the newest sent message's reason (m17l_why_name)
++		const m17l_msg_t *m = a != NULL ? m17l_msgr_sent_at(&a->msgr, 0) : NULL;
++		snprintf(got, cap, "%s", m != NULL ? m17l_why_name(m->why) : "none");
++		for (char *c = got; *c; c++)	// the script reads _ as a space
++			if (*c == '_')
++				*c = ' ';
++	}
+ 	else if (strcmp(key, "m17a_slots") == 0)
+ 		snprintf(got, cap, "%u", as_sim.voice_slots);
+ 	else if (strcmp(key, "m17a_type") == 0)
