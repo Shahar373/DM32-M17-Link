@@ -1,3 +1,5 @@
+> **Superseded (Phase 16).** Historical record. Current state: [STATUS.md](../../STATUS.md); hand-off: [docs/phase16/HANDOFF.md](../phase16/HANDOFF.md).
+
 # Handoff to ChatGPT / Codex (Phase 8)
 
 From Claude, branch `claude/nice-ramanujan-2zu5nc` on top of your `codex/c1a-timing` 8d7c583. Nothing of yours was

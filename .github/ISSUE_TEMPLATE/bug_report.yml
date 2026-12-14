@@ -1,0 +1,46 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options: [firmware, gateway, SDR receiver, Station Map, Home Station, Studio / CPS, SDK / core, CI / build, docs]
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: "`git describe --always`, the firmware identity on the radio, or the package name"
+    validations: {required: true}
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options: [simulation / synthetic data, host only (no radio), real radio or SDR, Raspberry Pi]
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations: {required: true}
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behaviour
+    validations: {required: true}
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or diagnostics
+      description: >-
+        Use the diagnostics export (it removes secrets). Do NOT paste Telegram tokens, API tokens, chat IDs, exact home
+        positions or private recordings.
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety
+      options:
+        - label: This report contains no credentials and no private location data
+          required: true

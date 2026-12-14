@@ -1,0 +1,31 @@
+name: Hardware validation result
+description: Record a test on a real radio, SDR or Raspberry Pi
+labels: [hardware-validation]
+body:
+  - type: input
+    id: item
+    attributes:
+      label: Item in docs/release/HARDWARE_VALIDATION_MATRIX.md
+    validations: {required: true}
+  - type: input
+    id: build
+    attributes:
+      label: Firmware identity / package / commit
+    validations: {required: true}
+  - type: textarea
+    id: setup
+    attributes:
+      label: Equipment and setup
+      description: Radio model, SDR, antenna or dummy load, distance, frequency band (no licence numbers or home address)
+    validations: {required: true}
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options: [PASS, FAIL, PARTIAL, BLOCKED]
+    validations: {required: true}
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Counts, screenshots, the diagnostics export summary

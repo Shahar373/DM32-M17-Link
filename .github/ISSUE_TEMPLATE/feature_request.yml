@@ -1,0 +1,27 @@
+name: Feature request
+description: Propose a change or a new capability
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What do you need to do that you cannot do today?
+    validations: {required: true}
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Roadmap phase (see ROADMAP.md)
+      options: ["unsure", "17 encryption and keys", "18 external storage", "19 delivery acknowledgements",
+                "20 quick messages and Hebrew UI", "21 short voice", "22 link quality", "23 boot logo",
+                "24 frequency hopping review", "other"]
+  - type: checkboxes
+    id: rf
+    attributes:
+      label: RF and safety
+      options:
+        - label: This feature changes what the radio transmits (it then needs a TX-safety review)

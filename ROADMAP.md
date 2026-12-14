@@ -15,6 +15,24 @@ Work in sequence. Phase numbers below are proposed planning labels. The older ph
 | Next | GPS sharing and Studio map prototype | Design: [GPS_ARCHITECTURE.md](docs/phase13/GPS_ARCHITECTURE.md), [STATION_MAP_DESIGN.md](docs/phase13/STATION_MAP_DESIGN.md). Simulated stations first. No automatic or background sharing, coarse by default, stale fixes visible, one marker per station across channels. |
 | Then | Radio UI, persistence and gateway reliability | Track the backlog below and the linked acceptance tests. No field trip or second radio needed for the first three steps. |
 
+## Phases 16–24 (plan of record, Phase 16)
+
+Completion levels: **DONE (software)** = implemented and tested on the host or in simulation;
+**DESIGN** = a reviewed design document, no code; **PARTIAL** = earlier prototypes exist; **NOT STARTED**.
+No phase below is hardware-validated unless it says so.
+
+| Phase | Scope | Level | Where | Exit check before it is called done |
+|---|---|---|---|---|
+| 16 | System integration, repository consolidation, stabilization | **DONE (software)**; hardware NOT VERIFIED | [docs/phase16/](docs/phase16/MASTER_CHECKLIST.md) | Hardware matrix rows of [HARDWARE_CHECKLIST.md](docs/phase16/HARDWARE_CHECKLIST.md) pass on a DM32, an RSP1A and a Pi |
+| 17 | Encryption and key management | **DESIGN** only; encryption stays disabled | [PHASE17_SECURITY_DESIGN.md](docs/planning/PHASE17_SECURITY_DESIGN.md) | Legal review of encrypted amateur traffic per band; vetted library; test vectors; nothing enabled by default |
+| 18 | External storage (SPI flash) for messages and logs | PARTIAL: design and RAM-flash prototype ([STORAGE.md](docs/architecture/STORAGE.md), [EXTERNAL_FLASH.md](docs/memory/EXTERNAL_FLASH.md)) | | Power-cut test on the radio; no write to physical flash before an explicit plan |
+| 19 | Delivery acknowledgements end to end | PARTIAL: VD receipts in the messenger and the gateway; UNCERTAIN state (Phase 16E) | [MESSENGER.md](docs/architecture/MESSENGER.md) | Two-radio receipt test on hardware |
+| 20 | Quick messages and the Hebrew UI | PARTIAL: quick replies, Hebrew integration build (Phase 11) | [docs/phase11/](docs/phase11/) | Operator UI review on the radio |
+| 21 | Short voice messages | PARTIAL: fixed-pool store and simulator screen | [VOICE_MESSAGES.md](docs/architecture/VOICE_MESSAGES.md) | Two radios, dummy loads, 5 s message |
+| 22 | Link quality | PARTIAL: backend and list with ages | [LINK_QUALITY.md](docs/architecture/LINK_QUALITY.md) | Field comparison against an SDR reference |
+| 23 | Boot logo | PARTIAL: placeholder splash | [BOOT_LOGO.md](docs/architecture/BOOT_LOGO.md) | Owner-approved artwork; flash budget in lean |
+| 24 | Frequency hopping review | NOT STARTED (backlog item below) | | Retune-time measurement first; text only; never before Phase 17's legal review |
+
 ## Phase history and earlier plans
 
 ### Phase 11 radio experience, Hebrew UI and standalone messaging (host work followed by [operator checks](docs/phase11/OPERATOR_HARDWARE_VALIDATION.md))
