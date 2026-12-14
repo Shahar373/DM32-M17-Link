@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import threading
 import time
+from collections import deque
 from dataclasses import dataclass, field
 
 from m17link.connection import ConnectionHub
@@ -24,12 +25,16 @@ from m17link.peer_sim import ChannelModel, Medium, PeerTransport, RadioConfig, V
 
 LABEL = "SIMULATION (protocol model, no RF)"
 
+LOG_MAX = 5000          # text messages kept per station and direction
+FILES_MAX = 50          # received files kept per station (each up to 256 KiB)
+
 
 @dataclass
 class StationLog:
-    received: list[dict] = field(default_factory=list)
-    sent: list[dict] = field(default_factory=list)
-    files: list[dict] = field(default_factory=list)
+    """What a simulated station sent and received: the most recent entries only, so a demo can run for days."""
+    received: deque[dict] = field(default_factory=lambda: deque(maxlen=LOG_MAX))
+    sent: deque[dict] = field(default_factory=lambda: deque(maxlen=LOG_MAX))
+    files: deque[dict] = field(default_factory=lambda: deque(maxlen=FILES_MAX))
 
 
 class SimStation:
