@@ -6,6 +6,7 @@
   setup          create the configuration, store the Telegram token (hidden input), find your chat id, send a
                  labelled Telegram-only test, enable forwarding
   telegram-test  send one clearly labelled test notification to your configured chat (no radio involved)
+  telegram-preview  show the DETAILED and COMPACT notification formats with fixture messages (sends nothing)
   offline-test   the whole chain offline: SYNTHETIC IQ (real encoder) -> a stand-in SDRconnect -> receiver ->
                  mock Telegram. Never contacts Telegram.
   run            the live receiver with a status display (Ctrl+C stops)
@@ -260,6 +261,74 @@ def test_text(cfg) -> str:
             "בדיקת טלגרם בלבד: ההודעה לא התקבלה מהרדיו.")
 
 
+def preview_messages():
+    """Fixture messages for the format preview: SYNTHETIC, fixture callsigns, nothing personal."""
+    import datetime as _dt
+    from .decoder import Message
+    t = _dt.datetime(2026, 1, 1, 18, 30, 5).timestamp()
+    return [Message(id="preview-en", kind="sms", src="N0CALL-1", dst="@ALL", can=0, text="QSL, all good here",
+                    payload_hex="", label="SYNTHETIC", t_wall=t, block_wall=t, sample=0, level_dbfs=-23.4,
+                    above_floor_db=41.0, frequency_hz=433_475_000.0),
+            Message(id="preview-he", kind="vd_packet", src="N1TEST", dst="N0CALL", can=0, text="הכול תקין, נתראה מחר",
+                    payload_hex="", label="SYNTHETIC", t_wall=t, block_wall=t, sample=0, level_dbfs=None,
+                    above_floor_db=None, frequency_hz=None)]
+
+
+def cmd_telegram_preview(a) -> int:
+    """Show what a notification looks like in each format. Offline: no token is read, nothing is sent."""
+    from .bridge import format_notification
+    fmts = ["detailed", "compact"] if a.format == "both" else [a.format]
+    out = []
+    for f in fmts:
+        for m in preview_messages():
+            out.append({"format": f, "message": m.id,
+                        "text": format_notification(m, "Home station", "sdrconnect", "RSP1A", f)})
+    if a.json:
+        print(json.dumps(out, indent=1, ensure_ascii=False))
+    else:
+        for o in out:
+            print(f"----- {o['format'].upper()} ({o['message']}, SYNTHETIC preview, not sent) -----")
+            print(o["text"])
+        print("-----\nPreview only: nothing was sent to Telegram. Set [telegram] format = \"compact\" or "
+              "\"detailed\" in sdr_rx.toml.")
+    return 0
+
+
+def _cfg_or_none(path):
+    try:
+        return C.load(path)
+    except Exception:          # a missing or broken configuration: export what can be exported
+        return None
+
+
+def cmd_logs_dir(a) -> int:
+    """Print (and with --open, open in Explorer) the session log folder. Read only."""
+    cfg = _cfg_or_none(a.config)
+    d = cfg.log_dir() if cfg is not None else C.config_dir() / "sessions"
+    d.mkdir(parents=True, exist_ok=True)
+    print(d)
+    if a.open and sys.platform == "win32":
+        os.startfile(str(d))      # noqa: S606 - Explorer on the operator's own folder
+    return 0
+
+
+def cmd_export_diagnostics(a) -> int:
+    from . import diagexport
+    cfg = _cfg_or_none(a.config)
+    d = cfg.log_dir() if cfg is not None else C.config_dir() / "sessions"
+    rep = None
+    try:
+        rep = checker.collect(a.config) if hasattr(checker, "collect") else None
+    except Exception as e:     # the export never fails because a check fails
+        rep = {"check_error": type(e).__name__}
+    r = diagexport.export(a.output or C.config_dir() / "diagnostics", cfg, d, last=a.last,
+                          include_messages=a.include_messages, include_iq=a.include_iq, check_report=rep)
+    print(f"Wrote {r['zip']} ({r['files']} files).")
+    print("Left out: " + "; ".join(r["left_out"]))
+    print("Nothing was sent anywhere. Look inside before you share it.")
+    return 0
+
+
 def cmd_telegram_test(a) -> int:
     try:
         cfg = C.load(a.config)
@@ -496,6 +565,21 @@ def main(argv=None) -> int:
     p.set_defaults(f=cmd_devices)
     sub.add_parser("setup").set_defaults(f=cmd_setup)
     sub.add_parser("telegram-test").set_defaults(f=cmd_telegram_test)
+    p = sub.add_parser("logs-dir", help="print (--open: open) the session log folder")
+    p.add_argument("--config")
+    p.add_argument("--open", action="store_true")
+    p.set_defaults(f=cmd_logs_dir)
+    p = sub.add_parser("export-diagnostics", help="a ZIP for a support request, without secrets (sends nothing)")
+    p.add_argument("--config")
+    p.add_argument("--output", help="a folder or a .zip path (default: <config dir>/diagnostics)")
+    p.add_argument("--last", type=int, default=5, help="the newest N sessions (default 5)")
+    p.add_argument("--include-messages", action="store_true", help="also the text of received messages")
+    p.add_argument("--include-iq", action="store_true", help="also raw IQ recordings found in the sessions")
+    p.set_defaults(f=cmd_export_diagnostics)
+    p = sub.add_parser("telegram-preview", help="show the notification formats with fixture messages (sends nothing)")
+    p.add_argument("--format", choices=["detailed", "compact", "both"], default="both")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(f=cmd_telegram_preview)
     p = sub.add_parser("offline-test")
     p.add_argument("--fast", action="store_true", help="do not pace the IQ in real time")
     p.add_argument("--rate", type=float, default=250000.0)
