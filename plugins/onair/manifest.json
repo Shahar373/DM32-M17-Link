@@ -5,7 +5,7 @@
   "author": "DM32-M17-Link authors",
   "license": "MIT",
   "homepage": "https://github.com/Shahar373/DM32-M17-Link",
-  "description": "Independent M17 (spec 2.2.0) receiver from M17Link Core: LSF, late entry, stream frames, packets with CRC, SMS, BERT bit-error counting, optional Codec 2 voice (libcodec2 loaded at run time). Receive only. Works with OnAir SDR; not affiliated with it.",
+  "description": "Independent M17 (spec 2.2.0) receiver from M17Link Core: LSF, late entry, stream frames, packets with CRC, SMS, M17Link VD text (packet and Codec 2 1600 data), BERT bit-error counting, optional Codec 2 voice (libcodec2 loaded at run time). Receive only. Works with OnAir SDR; not affiliated with it.",
   "kind": "mode",
   "abi_version": 1,
   "minimum_onair": "4.3.0",

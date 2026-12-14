@@ -12,6 +12,7 @@
 #include "m17link/m17.h"
 #include "m17link/rx.h"
 #include "m17link/voice.h"
+#include "m17l_vd.h"
 
 #define PLUGIN_ID "m17link-m17"
 
@@ -25,6 +26,11 @@ typedef struct {
     int voice_open_rate;     /* the rate s->voice was made for */
     int last_fn;             /* -1: no voice frame of this call yet */
     char src[12], dst[12];
+    uint64_t src_v;          /* the LSF source as a 48-bit address (VD duplicate filter) */
+    int lsf_enc;             /* the current LSF says encrypted: nothing of it is shown as text */
+    int vd_stream;           /* Codec 2 1600 voice+data stream: VD slots in payload[8..15] */
+    m17l_vd_rx_t vd;
+    unsigned long long vd_msgs;
     unsigned long long lsf_ok, lsf_bad, stream_frames, packets_ok, packets_bad, bert_bits, bert_errors;
     double last_status;
 } inst_t;
@@ -51,6 +57,30 @@ static void addr(const uint8_t *b, char out[12])
     if (!out[0]) snprintf(out, 12, "?");
 }
 
+/* Wall-clock milliseconds for the VD duplicate filter (10 min window: whole seconds are enough, and portable) */
+static uint32_t now_ms(void) { return (uint32_t)((uint64_t)time(NULL) * 1000u); }
+
+/* A VD message the duplicate filter let through: text is shown (strict UTF-8), other types by name */
+static void vd_show(inst_t *s, const m17l_vd_msg_t *m, const char *route)
+{
+    char d[320];
+    s->vd_msgs++;
+    if (m->type == M17L_VD_TEXT && m17l_utf8_ok(m->body, m->len)) {
+        snprintf(d, sizeof d, "VD text (%s%s): %.*s", route, m->flags & M17L_VD_F_ACKREQ ? ", receipt asked" : "",
+                 (int)m->len, (const char *)m->body);
+        if (s->h->result_log) {
+            char l[300];
+            snprintf(l, sizeof l, "%s -> %s: %.*s", s->src, s->dst, (int)m->len, (const char *)m->body);
+            s->h->result_log(s->h->ctx, l);
+        }
+    } else {
+        snprintf(d, sizeof d, "VD type %u id %u (%s), not text", m->type, m->id, route);
+    }
+    row(s, "VD", d);
+    OnAirField f[3] = {{"src", 1, 0, s->src}, {"dst", 1, 0, s->dst}, {"type", 0, (double)m->type, NULL}};
+    if (s->h->emit_event) s->h->emit_event(s->h->ctx, "m17.vd", 3, f);
+}
+
 static void on_event(const m17_event_t *e, void *user)
 {
     inst_t *s = user;
@@ -61,9 +91,13 @@ static void on_event(const m17_event_t *e, void *user)
         s->lsf_ok++;
         addr(e->lsf, s->dst);
         addr(e->lsf + 6, s->src);
+        s->src_v = 0;
+        for (int i = 6; i < 12; i++) s->src_v = (s->src_v << 8) | e->lsf[i];
         uint16_t t = (uint16_t)((e->lsf[12] << 8) | e->lsf[13]);
         int stream = t & 1, dt = (t >> 1) & 3, enc = (t >> 3) & 3, can = (t >> 7) & 15;
         s->voice_rate = (stream && enc == 0) ? (dt == 2 ? 3200 : dt == 3 ? 1600 : 0) : 0;
+        s->lsf_enc = enc != 0;
+        s->vd_stream = stream && dt == 3 && enc == 0;
         snprintf(d, sizeof d, "%s %s CAN %d%s%s", stream ? "stream" : "packet",
                  dt == 2 ? "voice" : dt == 3 ? "voice+data" : "data", can, enc ? " ENCRYPTED (not decoded)" : "",
                  e->lsf_from_lich ? " (late entry)" : "");
@@ -78,6 +112,12 @@ static void on_event(const m17_event_t *e, void *user)
     }
     case M17_EV_STREAM:
         if (e->trusted) s->stream_frames++;
+        if (s->vd_stream) {
+            m17l_vd_msg_t m;
+            if (m17l_vd_rx_slot(&s->vd, s->src_v, e->stream.payload + 8, !e->trusted, now_ms(), &m) == M17L_VD_RX_NEW)
+                vd_show(s, &m, "1600 stream");
+            if (e->stream.fn & 0x8000) m17l_vd_rx_end(&s->vd);
+        }
         if (s->audio && s->voice_rate && s->h->audio_out && m17_voice_available()) {
             if (s->voice && s->voice_open_rate != s->voice_rate) { m17_voice_free(s->voice); s->voice = NULL; }
             if (!s->voice) { s->voice = m17_voice_new(s->voice_rate); s->voice_open_rate = s->voice_rate; s->last_fn = -1; }
@@ -111,12 +151,32 @@ static void on_event(const m17_event_t *e, void *user)
         s->packets_ok++;
         const uint8_t *p = e->packet_data;
         size_t n = e->packet_len;
-        if (n && p[0] == 0x05) {
-            char text[256];
-            size_t k = n - 1 < sizeof text - 1 ? n - 1 : sizeof text - 1;
-            memcpy(text, p + 1, k); text[k] = 0;
-            snprintf(d, sizeof d, "SMS: %s", text);
-            if (s->h->result_log) { char l[300]; snprintf(l, sizeof l, "%s -> %s: %s", s->src, s->dst, text); s->h->result_log(s->h->ctx, l); }
+        if (s->lsf_enc) {
+            snprintf(d, sizeof d, "encrypted, %zu bytes (not decoded)", n);
+        } else if (n >= 2 && p[0] == 0x05) {
+            /* SMS: exactly one NUL, at the end, and strict UTF-8 before it */
+            if (p[n - 1] == 0 && memchr(p + 1, 0, n - 2) == NULL && m17l_utf8_ok(p + 1, n - 2)) {
+                snprintf(d, sizeof d, "SMS: %.*s", (int)(n - 2 < 250 ? n - 2 : 250), (const char *)(p + 1));
+                if (s->h->result_log) {
+                    char l[300];
+                    snprintf(l, sizeof l, "%s -> %s: %.*s", s->src, s->dst, (int)(n - 2 < 250 ? n - 2 : 250),
+                             (const char *)(p + 1));
+                    s->h->result_log(s->h->ctx, l);
+                }
+            } else {
+                snprintf(d, sizeof d, "SMS, malformed (no single NUL terminator or not UTF-8), %zu bytes", n);
+            }
+        } else if (n >= 2 && p[0] == 0x00 && p[1] == M17L_VD_MAGIC) {
+            /* M17Link VD message in a RAW packet: one whole message, nothing after it */
+            m17l_vd_msg_t m;
+            int len = m17l_vd_decode(p + 1, n - 1, &m);
+            if (len == (int)(n - 1)) {
+                if (m17l_vd_rx_message(&s->vd, s->src_v, p + 1, n - 1, now_ms(), &m) == M17L_VD_RX_NEW)
+                    vd_show(s, &m, "packet");
+                snprintf(d, sizeof d, "M17Link VD type %u id %u, CRC OK", m.type, m.id);
+            } else {
+                snprintf(d, sizeof d, "M17Link VD, invalid (%d), %zu bytes", len, n);
+            }
         } else {
             snprintf(d, sizeof d, "type 0x%02x, %zu bytes, CRC OK", n ? p[0] : 0, n);
         }
@@ -131,8 +191,10 @@ static void on_event(const m17_event_t *e, void *user)
     case M17_EV_EOT:
         if (s->voice) { m17_voice_free(s->voice); s->voice = NULL; }
         s->last_fn = -1;
+        m17l_vd_rx_end(&s->vd);
         break;
     case M17_EV_LOST:
+        m17l_vd_rx_end(&s->vd);
         if (s->h->status) s->h->status(s->h->ctx, "sync", "signal lost", ONAIR_LAMP_WARN);
         break;
     case M17_EV_SYNC:
@@ -168,6 +230,7 @@ static void *p_create(const OnAirHostApi *host, const char *mode_id)
     if (!host || host->abi_version != ONAIR_PLUGIN_ABI_VERSION) return NULL;
     inst_t *s = calloc(1, sizeof *s);
     if (!s) return NULL;
+    m17l_vd_rx_init(&s->vd);
     s->h = host;
     strcpy(s->src, "-"); strcpy(s->dst, "-");
     read_settings(s);
@@ -213,8 +276,8 @@ static void p_tick(void *inst, double now)
     if (now - s->last_status < 1.0 || !s->h->status) return;
     s->last_status = now;
     char t[160];
-    snprintf(t, sizeof t, "LSF %llu ok / %llu bad, stream frames %llu, packets %llu ok / %llu bad",
-             s->lsf_ok, s->lsf_bad, s->stream_frames, s->packets_ok, s->packets_bad);
+    snprintf(t, sizeof t, "LSF %llu ok / %llu bad, stream frames %llu, packets %llu ok / %llu bad, VD %llu",
+             s->lsf_ok, s->lsf_bad, s->stream_frames, s->packets_ok, s->packets_bad, s->vd_msgs);
     s->h->status(s->h->ctx, "counters", t, ONAIR_LAMP_OK);
     if (s->bert_bits) {
         snprintf(t, sizeof t, "%llu bits, %llu errors, BER %.2e (measured, PRBS9)", s->bert_bits, s->bert_errors,
