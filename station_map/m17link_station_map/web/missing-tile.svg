@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><defs><pattern id="h" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="16" height="16" fill="#d9d6cf"/><path d="M0 0v16" stroke="#cbc7be" stroke-width="6"/></pattern></defs><rect width="256" height="256" fill="url(#h)"/></svg>

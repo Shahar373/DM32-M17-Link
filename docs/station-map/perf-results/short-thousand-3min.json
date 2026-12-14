@@ -1,0 +1,411 @@
+{
+ "tool": "tools/station_map/perf_run.py",
+ "scenario": "thousand",
+ "duration_s": 180.1,
+ "started_utc": "2026-12-14T20:55:39Z",
+ "environment": {
+  "os": "Linux-6.18.44-fc-v1607-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "logical_cpus": 4,
+  "ram_gb": 15.7,
+  "python": "3.13.18"
+ },
+ "server": {
+  "cpu_pct_mean": 8.2,
+  "cpu_pct_p95": 9.0,
+  "cpu_pct_max": 9.3,
+  "rss_mb_start": 58.4,
+  "rss_mb_end": 71.6,
+  "rss_mb_max": 71.6,
+  "rss_mb_mean_first_half": 66.4,
+  "rss_mb_mean_second_half": 70.3,
+  "db_mb_end": 15.184,
+  "history_points_end": 17932,
+  "stations": 1001,
+  "broadcast_ms_max": 17.18,
+  "sim_tick_ms_max": 93.55,
+  "events_accepted": 20787,
+  "events_per_s": 115.4,
+  "clients_dropped": 0
+ },
+ "latency_ms_ingest_to_live": {
+  "n": 183,
+  "p50": 131.47,
+  "p95": 247.11,
+  "p99": 257.4,
+  "max": 269.9,
+  "lost": 0
+ },
+ "live_feed": {
+  "deltas": 681,
+  "mean_bytes": 31503,
+  "max_bytes": 51476,
+  "max_stations_in_delta": 43,
+  "snapshot_bytes": 2977,
+  "snapshot_ms": 5.2
+ },
+ "samples": [
+  {
+   "t_s": 5.0,
+   "cpu_pct": 6.6,
+   "rss_mb": 58.4,
+   "db_mb": 3.007,
+   "stations": 459,
+   "history_points": 463,
+   "broadcast_ms_max": 2.97,
+   "sim_tick_ms_max": 21.32
+  },
+  {
+   "t_s": 10.0,
+   "cpu_pct": 7.4,
+   "rss_mb": 62.2,
+   "db_mb": 5.386,
+   "stations": 970,
+   "history_points": 996,
+   "broadcast_ms_max": 7.05,
+   "sim_tick_ms_max": 23.13
+  },
+  {
+   "t_s": 15.1,
+   "cpu_pct": 7.5,
+   "rss_mb": 63.0,
+   "db_mb": 6.584,
+   "stations": 1001,
+   "history_points": 1456,
+   "broadcast_ms_max": 7.05,
+   "sim_tick_ms_max": 23.43
+  },
+  {
+   "t_s": 20.1,
+   "cpu_pct": 7.6,
+   "rss_mb": 63.8,
+   "db_mb": 6.85,
+   "stations": 1001,
+   "history_points": 2001,
+   "broadcast_ms_max": 7.05,
+   "sim_tick_ms_max": 25.53
+  },
+  {
+   "t_s": 25.1,
+   "cpu_pct": 7.9,
+   "rss_mb": 64.2,
+   "db_mb": 7.186,
+   "stations": 1001,
+   "history_points": 2483,
+   "broadcast_ms_max": 7.05,
+   "sim_tick_ms_max": 27.75
+  },
+  {
+   "t_s": 30.2,
+   "cpu_pct": 7.5,
+   "rss_mb": 64.8,
+   "db_mb": 7.506,
+   "stations": 1001,
+   "history_points": 2983,
+   "broadcast_ms_max": 7.05,
+   "sim_tick_ms_max": 27.86
+  },
+  {
+   "t_s": 35.2,
+   "cpu_pct": 8.1,
+   "rss_mb": 65.2,
+   "db_mb": 7.707,
+   "stations": 1001,
+   "history_points": 3483,
+   "broadcast_ms_max": 7.05,
+   "sim_tick_ms_max": 27.86
+  },
+  {
+   "t_s": 40.3,
+   "cpu_pct": 8.7,
+   "rss_mb": 66.2,
+   "db_mb": 7.973,
+   "stations": 1001,
+   "history_points": 4003,
+   "broadcast_ms_max": 7.05,
+   "sim_tick_ms_max": 27.95
+  },
+  {
+   "t_s": 45.3,
+   "cpu_pct": 8.3,
+   "rss_mb": 66.7,
+   "db_mb": 8.293,
+   "stations": 1001,
+   "history_points": 4504,
+   "broadcast_ms_max": 7.05,
+   "sim_tick_ms_max": 29.19
+  },
+  {
+   "t_s": 50.4,
+   "cpu_pct": 8.5,
+   "rss_mb": 67.1,
+   "db_mb": 8.473,
+   "stations": 1001,
+   "history_points": 4994,
+   "broadcast_ms_max": 7.05,
+   "sim_tick_ms_max": 46.65
+  },
+  {
+   "t_s": 55.4,
+   "cpu_pct": 7.9,
+   "rss_mb": 67.5,
+   "db_mb": 8.813,
+   "stations": 1001,
+   "history_points": 5479,
+   "broadcast_ms_max": 7.05,
+   "sim_tick_ms_max": 46.65
+  },
+  {
+   "t_s": 60.4,
+   "cpu_pct": 8.2,
+   "rss_mb": 68.5,
+   "db_mb": 9.108,
+   "stations": 1001,
+   "history_points": 5992,
+   "broadcast_ms_max": 7.23,
+   "sim_tick_ms_max": 46.65
+  },
+  {
+   "t_s": 65.5,
+   "cpu_pct": 8.3,
+   "rss_mb": 68.8,
+   "db_mb": 9.301,
+   "stations": 1001,
+   "history_points": 6489,
+   "broadcast_ms_max": 11.58,
+   "sim_tick_ms_max": 46.65
+  },
+  {
+   "t_s": 70.5,
+   "cpu_pct": 9.3,
+   "rss_mb": 69.0,
+   "db_mb": 9.703,
+   "stations": 1001,
+   "history_points": 7024,
+   "broadcast_ms_max": 11.58,
+   "sim_tick_ms_max": 46.65
+  },
+  {
+   "t_s": 75.6,
+   "cpu_pct": 8.9,
+   "rss_mb": 69.7,
+   "db_mb": 10.031,
+   "stations": 1001,
+   "history_points": 7494,
+   "broadcast_ms_max": 11.58,
+   "sim_tick_ms_max": 46.65
+  },
+  {
+   "t_s": 80.6,
+   "cpu_pct": 8.9,
+   "rss_mb": 69.7,
+   "db_mb": 10.289,
+   "stations": 1001,
+   "history_points": 8030,
+   "broadcast_ms_max": 11.58,
+   "sim_tick_ms_max": 46.65
+  },
+  {
+   "t_s": 85.6,
+   "cpu_pct": 8.1,
+   "rss_mb": 69.8,
+   "db_mb": 10.465,
+   "stations": 1001,
+   "history_points": 8500,
+   "broadcast_ms_max": 11.58,
+   "sim_tick_ms_max": 46.65
+  },
+  {
+   "t_s": 90.7,
+   "cpu_pct": 8.3,
+   "rss_mb": 69.8,
+   "db_mb": 10.727,
+   "stations": 1001,
+   "history_points": 9022,
+   "broadcast_ms_max": 11.58,
+   "sim_tick_ms_max": 46.65
+  },
+  {
+   "t_s": 95.7,
+   "cpu_pct": 7.9,
+   "rss_mb": 69.8,
+   "db_mb": 10.997,
+   "stations": 1001,
+   "history_points": 9524,
+   "broadcast_ms_max": 11.58,
+   "sim_tick_ms_max": 46.65
+  },
+  {
+   "t_s": 100.8,
+   "cpu_pct": 8.1,
+   "rss_mb": 69.8,
+   "db_mb": 11.362,
+   "stations": 1001,
+   "history_points": 10040,
+   "broadcast_ms_max": 13.7,
+   "sim_tick_ms_max": 50.71
+  },
+  {
+   "t_s": 105.8,
+   "cpu_pct": 8.1,
+   "rss_mb": 69.8,
+   "db_mb": 11.608,
+   "stations": 1001,
+   "history_points": 10529,
+   "broadcast_ms_max": 13.7,
+   "sim_tick_ms_max": 50.71
+  },
+  {
+   "t_s": 110.8,
+   "cpu_pct": 8.3,
+   "rss_mb": 69.9,
+   "db_mb": 11.76,
+   "stations": 1001,
+   "history_points": 11032,
+   "broadcast_ms_max": 13.7,
+   "sim_tick_ms_max": 50.71
+  },
+  {
+   "t_s": 115.9,
+   "cpu_pct": 8.1,
+   "rss_mb": 69.9,
+   "db_mb": 12.046,
+   "stations": 1001,
+   "history_points": 11532,
+   "broadcast_ms_max": 13.7,
+   "sim_tick_ms_max": 50.71
+  },
+  {
+   "t_s": 120.9,
+   "cpu_pct": 8.1,
+   "rss_mb": 69.3,
+   "db_mb": 12.292,
+   "stations": 1001,
+   "history_points": 12046,
+   "broadcast_ms_max": 13.7,
+   "sim_tick_ms_max": 50.71
+  },
+  {
+   "t_s": 126.0,
+   "cpu_pct": 7.9,
+   "rss_mb": 69.3,
+   "db_mb": 12.518,
+   "stations": 1001,
+   "history_points": 12513,
+   "broadcast_ms_max": 13.7,
+   "sim_tick_ms_max": 50.71
+  },
+  {
+   "t_s": 131.1,
+   "cpu_pct": 9.0,
+   "rss_mb": 70.6,
+   "db_mb": 12.792,
+   "stations": 1001,
+   "history_points": 13055,
+   "broadcast_ms_max": 13.7,
+   "sim_tick_ms_max": 93.55
+  },
+  {
+   "t_s": 136.1,
+   "cpu_pct": 7.7,
+   "rss_mb": 70.6,
+   "db_mb": 13.07,
+   "stations": 1001,
+   "history_points": 13540,
+   "broadcast_ms_max": 13.7,
+   "sim_tick_ms_max": 93.55
+  },
+  {
+   "t_s": 141.1,
+   "cpu_pct": 8.1,
+   "rss_mb": 70.6,
+   "db_mb": 13.341,
+   "stations": 1001,
+   "history_points": 14043,
+   "broadcast_ms_max": 13.7,
+   "sim_tick_ms_max": 93.55
+  },
+  {
+   "t_s": 146.2,
+   "cpu_pct": 8.5,
+   "rss_mb": 70.6,
+   "db_mb": 13.517,
+   "stations": 1001,
+   "history_points": 14542,
+   "broadcast_ms_max": 13.7,
+   "sim_tick_ms_max": 93.55
+  },
+  {
+   "t_s": 151.2,
+   "cpu_pct": 8.5,
+   "rss_mb": 70.6,
+   "db_mb": 13.714,
+   "stations": 1001,
+   "history_points": 15061,
+   "broadcast_ms_max": 13.7,
+   "sim_tick_ms_max": 93.55
+  },
+  {
+   "t_s": 156.3,
+   "cpu_pct": 8.3,
+   "rss_mb": 70.6,
+   "db_mb": 13.996,
+   "stations": 1001,
+   "history_points": 15539,
+   "broadcast_ms_max": 13.7,
+   "sim_tick_ms_max": 93.55
+  },
+  {
+   "t_s": 161.3,
+   "cpu_pct": 8.7,
+   "rss_mb": 70.6,
+   "db_mb": 14.279,
+   "stations": 1001,
+   "history_points": 16062,
+   "broadcast_ms_max": 17.18,
+   "sim_tick_ms_max": 93.55
+  },
+  {
+   "t_s": 166.4,
+   "cpu_pct": 8.1,
+   "rss_mb": 70.7,
+   "db_mb": 14.484,
+   "stations": 1001,
+   "history_points": 16540,
+   "broadcast_ms_max": 17.18,
+   "sim_tick_ms_max": 93.55
+  },
+  {
+   "t_s": 171.4,
+   "cpu_pct": 8.3,
+   "rss_mb": 70.7,
+   "db_mb": 14.742,
+   "stations": 1001,
+   "history_points": 17061,
+   "broadcast_ms_max": 17.18,
+   "sim_tick_ms_max": 93.55
+  },
+  {
+   "t_s": 176.4,
+   "cpu_pct": 7.9,
+   "rss_mb": 70.7,
+   "db_mb": 15.045,
+   "stations": 1001,
+   "history_points": 17556,
+   "broadcast_ms_max": 17.18,
+   "sim_tick_ms_max": 93.55
+  },
+  {
+   "t_s": 180.0,
+   "cpu_pct": 9.0,
+   "rss_mb": 71.6,
+   "db_mb": 15.184,
+   "stations": 1001,
+   "history_points": 17932,
+   "broadcast_ms_max": 17.18,
+   "sim_tick_ms_max": 93.55
+  }
+ ],
+ "command": "-m m17link_station_map serve --demo --scenario thousand --data-dir /tmp/m17map-perf-6zhmq8_m --port 37949"
+}

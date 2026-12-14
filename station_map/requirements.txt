@@ -1,0 +1,5 @@
+# M17Link Station Map runtime (pure Python or with Windows x64 / aarch64 wheels).
+# Upper bounds are the major versions tested in Phase 13A.
+fastapi>=0.110,<1
+uvicorn>=0.29,<1
+websockets>=12,<18
