@@ -8,7 +8,7 @@ Branch: `claude/trusting-dirac-jdzh3t`. Base: `5be7a85`. The assigned branch nam
 | Deliverable | Where |
 |---|---|
 | Two additional profiles, `m17link-lean` and `m17link-lean-net` | `firmware/scripts/build_profiles.sh`, [firmware/lean/README.md](../../firmware/lean/README.md) |
-| Overlays 0500 (include guard fix) and 0501 (Tools > Roaming hidden without roaming) | `firmware/overlays/` |
+| Overlays 0500 (include guard fix), 0501 (Tools > Roaming hidden without roaming) and 0502 (a call guarded by its callee's build condition) | `firmware/overlays/` |
 | Build matrix B00-B21 (44 rows), measured | [BUILD_MATRIX.md](BUILD_MATRIX.md), `firmware/memory/matrix.tsv`, `tools/memory/build_matrix.sh` |
 | ELF and map analyzer, comparison, reports, dashboard | `tools/memory/analyze_firmware.py`, `compare_builds.py`, `collect_matrix.py`, `make_reports.py`, [MEMORY_DASHBOARD.html](MEMORY_DASHBOARD.html) |
 | Menu audit of integration, lean and lean-net | `tools/memory/menu_audit.sh` |
@@ -17,7 +17,22 @@ Branch: `claude/trusting-dirac-jdzh3t`. Base: `5be7a85`. The assigned branch nam
 
 ## 2. Results
 
-CANDIDATES_TABLE
+Measured under the measurement identity (`RFOUNDRY_GIT_TIME=1797270058`), so all rows compare byte for byte with the
+physical baseline. Percentages are of the 880 KB application flash and the 206.5 KB RAM region; RAM includes the
+33,152 B FreeRTOS heap.
+
+| Build | Flash | RAM | Free flash / RAM | vs integration | Target A (82 / 78) | Target B (80 / 75) | Stretch (75 / 65) |
+|---|---|---|---|---|---|---|---|
+| B00 m17link-integration | 751,804 (83.43 %) | 184,200 (87.11 %) | 149,316 / 27,256 | | no | no | no |
+| **B18 m17link-lean** | 635,648 (70.54 %) | 164,304 (77.70 %) | 265,472 / 47,152 | −116,156 / −19,896 | **yes** | **yes** | no |
+| B19 m17link-lean-net | 663,732 (73.66 %) | 173,848 (82.21 %) | 237,388 / 37,608 | −88,072 / −10,352 | flash yes, RAM no (+0.21 points) | flash yes, RAM no | no |
+| B20b lean-net, `TCP_CONNS=1` | 663,208 (73.60 %) | 172,368 (81.51 %) | 237,912 / 39,088 | −88,596 / −11,832 | yes | flash yes, RAM no | no |
+
+Lean misses the absolute stretch by 4,048 B of RAM (47,152 free; 51,200 needed) and by 41,728 B of flash (265,472 free; 307,200 needed).
+The only measured row that reaches any stretch target is B20a (no emergency, no crash report: 74.57 % RAM). It is
+not a candidate, because it removes two preserved features ([DMR_DEPENDENCIES.md](DMR_DEPENDENCIES.md) §3).
+
+All task stacks fit with the static 128 B margin intact in all three profiles. The least headroom is dmrrf: 76 B in integration and 116 B in both lean profiles ([STACK_REPORT.md](STACK_REPORT.md)).
 
 ## 3. Candidate identities
 
