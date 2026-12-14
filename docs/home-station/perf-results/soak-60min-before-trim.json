@@ -1,0 +1,6637 @@
+{
+ "machine": {
+  "machine": "x86_64",
+  "python": "3.12.3",
+  "cpus": 4,
+  "mem_mb": {
+   "MemTotal": 16087,
+   "MemAvailable": 15662
+  },
+  "pi_model": null,
+  "kernel": "6.18.44-fc-v1607",
+  "note": "measured in this environment; not a Raspberry Pi unless pi_model says so"
+ },
+ "started": "2026-12-14T19:41:10Z",
+ "scenarios": {
+  "soak": {
+   "seconds": 3600.0,
+   "station": {
+    "start_mb": 52.59,
+    "end_mb": 60.07,
+    "max_mb": 60.86,
+    "samples": 361,
+    "warmup_s": 600,
+    "after_warmup_start_mb": 56.2,
+    "first_quarter_median_mb": 56.96,
+    "last_quarter_median_mb": 59.99,
+    "slope_mb_per_h_after_warmup": 4.817,
+    "threads_end": 8,
+    "threads_max": 8,
+    "fds_end": 14,
+    "fds_max": 16,
+    "cpu_pct_avg": 1.1
+   },
+   "worker": {
+    "start_mb": 86.74,
+    "end_mb": 261.85,
+    "max_mb": 297.27,
+    "samples": 360,
+    "warmup_s": 600,
+    "after_warmup_start_mb": 150.8,
+    "first_quarter_median_mb": 222.18,
+    "last_quarter_median_mb": 248.81,
+    "slope_mb_per_h_after_warmup": 30.957,
+    "threads_end": 6,
+    "threads_max": 6,
+    "fds_end": 6,
+    "fds_max": 6,
+    "cpu_pct_avg": 0.7
+   },
+   "messages_start": 0,
+   "messages_end": 3197,
+   "api": {
+    "requests": 3600,
+    "errors": 0,
+    "all": {
+     "n": 3600,
+     "p50_ms": 4.8,
+     "p95_ms": 8.2,
+     "p99_ms": 31.3,
+     "max_ms": 48.4
+    },
+    "by_path": {
+     "/api/v1/conversations": {
+      "n": 450,
+      "p50_ms": 4.1,
+      "p95_ms": 5.9,
+      "p99_ms": 6.8,
+      "max_ms": 10.5
+     },
+     "/api/v1/events": {
+      "n": 450,
+      "p50_ms": 6.2,
+      "p95_ms": 30.3,
+      "p99_ms": 33.8,
+      "max_ms": 48.4
+     },
+     "/api/v1/messages": {
+      "n": 450,
+      "p50_ms": 5.7,
+      "p95_ms": 7.7,
+      "p99_ms": 9.4,
+      "max_ms": 14.4
+     },
+     "/api/v1/overview": {
+      "n": 450,
+      "p50_ms": 5.0,
+      "p95_ms": 29.5,
+      "p99_ms": 32.3,
+      "max_ms": 38.8
+     },
+     "/api/v1/receiver": {
+      "n": 450,
+      "p50_ms": 4.1,
+      "p95_ms": 5.8,
+      "p99_ms": 7.3,
+      "max_ms": 9.5
+     },
+     "/api/v1/stations": {
+      "n": 450,
+      "p50_ms": 3.2,
+      "p95_ms": 27.6,
+      "p99_ms": 32.6,
+      "max_ms": 43.0
+     },
+     "/api/v1/system": {
+      "n": 450,
+      "p50_ms": 4.8,
+      "p95_ms": 6.8,
+      "p99_ms": 8.4,
+      "max_ms": 10.1
+     },
+     "/api/v1/telegram": {
+      "n": 450,
+      "p50_ms": 4.7,
+      "p95_ms": 28.7,
+      "p99_ms": 37.5,
+      "max_ms": 45.6
+     }
+    }
+   },
+   "ws": {
+    "clients": 4,
+    "slow_clients": 1,
+    "connects": 49,
+    "events_received": 65420,
+    "resyncs": 0,
+    "errors": 0
+   },
+   "rows": [
+    {
+     "t": 0.0,
+     "station": {
+      "rss_mb": 52.59,
+      "anon_mb": 36.89,
+      "threads": 8,
+      "fds": 11,
+      "cpu_s": 0.42
+     },
+     "worker": {
+      "rss_mb": 86.74,
+      "anon_mb": 66.44,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 0.5
+     },
+     "messages": 0
+    },
+    {
+     "t": 10.0,
+     "station": {
+      "rss_mb": 53.97,
+      "anon_mb": 38.1,
+      "threads": 8,
+      "fds": 16,
+      "cpu_s": 0.54
+     },
+     "worker": {
+      "rss_mb": 87.02,
+      "anon_mb": 66.6,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 0.72
+     },
+     "messages": 10
+    },
+    {
+     "t": 20.0,
+     "station": {
+      "rss_mb": 54.17,
+      "anon_mb": 38.3,
+      "threads": 8,
+      "fds": 16,
+      "cpu_s": 0.63
+     },
+     "worker": {
+      "rss_mb": 122.69,
+      "anon_mb": 102.27,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 1.05
+     },
+     "messages": 20
+    },
+    {
+     "t": 30.0,
+     "station": {
+      "rss_mb": 54.22,
+      "anon_mb": 38.35,
+      "threads": 8,
+      "fds": 15,
+      "cpu_s": 0.73
+     },
+     "worker": {
+      "rss_mb": 140.6,
+      "anon_mb": 120.18,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 1.38
+     },
+     "messages": 30
+    },
+    {
+     "t": 40.0,
+     "station": {
+      "rss_mb": 54.29,
+      "anon_mb": 38.42,
+      "threads": 8,
+      "fds": 15,
+      "cpu_s": 0.84
+     },
+     "worker": {
+      "rss_mb": 152.51,
+      "anon_mb": 132.09,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 1.66
+     },
+     "messages": 40
+    },
+    {
+     "t": 50.0,
+     "station": {
+      "rss_mb": 54.46,
+      "anon_mb": 38.59,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 0.91
+     },
+     "worker": {
+      "rss_mb": 152.53,
+      "anon_mb": 132.11,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 1.91
+     },
+     "messages": 48
+    },
+    {
+     "t": 60.0,
+     "station": {
+      "rss_mb": 54.5,
+      "anon_mb": 38.63,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 0.99
+     },
+     "worker": {
+      "rss_mb": 152.56,
+      "anon_mb": 132.13,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 2.18
+     },
+     "messages": 55
+    },
+    {
+     "t": 70.0,
+     "station": {
+      "rss_mb": 54.55,
+      "anon_mb": 38.68,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 1.12
+     },
+     "worker": {
+      "rss_mb": 152.62,
+      "anon_mb": 132.2,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 2.45
+     },
+     "messages": 63
+    },
+    {
+     "t": 80.0,
+     "station": {
+      "rss_mb": 54.6,
+      "anon_mb": 38.73,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 1.2
+     },
+     "worker": {
+      "rss_mb": 164.54,
+      "anon_mb": 144.12,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 2.71
+     },
+     "messages": 71
+    },
+    {
+     "t": 90.0,
+     "station": {
+      "rss_mb": 54.64,
+      "anon_mb": 38.77,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 1.29
+     },
+     "worker": {
+      "rss_mb": 164.61,
+      "anon_mb": 144.19,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 2.88
+     },
+     "messages": 80
+    },
+    {
+     "t": 100.0,
+     "station": {
+      "rss_mb": 54.7,
+      "anon_mb": 38.83,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 1.41
+     },
+     "worker": {
+      "rss_mb": 176.57,
+      "anon_mb": 156.14,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 3.21
+     },
+     "messages": 90
+    },
+    {
+     "t": 110.0,
+     "station": {
+      "rss_mb": 54.73,
+      "anon_mb": 38.86,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 1.5
+     },
+     "worker": {
+      "rss_mb": 188.54,
+      "anon_mb": 168.11,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 3.55
+     },
+     "messages": 100
+    },
+    {
+     "t": 120.0,
+     "station": {
+      "rss_mb": 54.83,
+      "anon_mb": 38.96,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 1.59
+     },
+     "worker": {
+      "rss_mb": 200.48,
+      "anon_mb": 180.05,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 3.87
+     },
+     "messages": 110
+    },
+    {
+     "t": 130.0,
+     "station": {
+      "rss_mb": 54.9,
+      "anon_mb": 39.03,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 1.72
+     },
+     "worker": {
+      "rss_mb": 212.38,
+      "anon_mb": 191.95,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 4.2
+     },
+     "messages": 119
+    },
+    {
+     "t": 140.0,
+     "station": {
+      "rss_mb": 54.94,
+      "anon_mb": 39.07,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 1.81
+     },
+     "worker": {
+      "rss_mb": 212.39,
+      "anon_mb": 191.96,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 4.47
+     },
+     "messages": 127
+    },
+    {
+     "t": 150.0,
+     "station": {
+      "rss_mb": 55.0,
+      "anon_mb": 39.13,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 1.9
+     },
+     "worker": {
+      "rss_mb": 212.4,
+      "anon_mb": 191.98,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 4.75
+     },
+     "messages": 135
+    },
+    {
+     "t": 160.0,
+     "station": {
+      "rss_mb": 55.07,
+      "anon_mb": 39.2,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 2.02
+     },
+     "worker": {
+      "rss_mb": 212.41,
+      "anon_mb": 191.98,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 5.01
+     },
+     "messages": 143
+    },
+    {
+     "t": 170.0,
+     "station": {
+      "rss_mb": 55.11,
+      "anon_mb": 39.24,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 2.11
+     },
+     "worker": {
+      "rss_mb": 212.43,
+      "anon_mb": 192.0,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 5.28
+     },
+     "messages": 150
+    },
+    {
+     "t": 180.0,
+     "station": {
+      "rss_mb": 55.24,
+      "anon_mb": 39.37,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 2.19
+     },
+     "worker": {
+      "rss_mb": 212.45,
+      "anon_mb": 192.03,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 5.49
+     },
+     "messages": 160
+    },
+    {
+     "t": 190.0,
+     "station": {
+      "rss_mb": 55.28,
+      "anon_mb": 39.41,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 2.31
+     },
+     "worker": {
+      "rss_mb": 212.48,
+      "anon_mb": 192.05,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 5.78
+     },
+     "messages": 170
+    },
+    {
+     "t": 200.0,
+     "station": {
+      "rss_mb": 55.34,
+      "anon_mb": 39.46,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 2.4
+     },
+     "worker": {
+      "rss_mb": 212.53,
+      "anon_mb": 192.1,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 6.09
+     },
+     "messages": 180
+    },
+    {
+     "t": 210.0,
+     "station": {
+      "rss_mb": 55.38,
+      "anon_mb": 39.51,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 2.5
+     },
+     "worker": {
+      "rss_mb": 224.46,
+      "anon_mb": 204.03,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 6.43
+     },
+     "messages": 190
+    },
+    {
+     "t": 220.0,
+     "station": {
+      "rss_mb": 55.42,
+      "anon_mb": 39.55,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 2.62
+     },
+     "worker": {
+      "rss_mb": 236.39,
+      "anon_mb": 215.96,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 6.71
+     },
+     "messages": 199
+    },
+    {
+     "t": 230.0,
+     "station": {
+      "rss_mb": 55.44,
+      "anon_mb": 39.57,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 2.7
+     },
+     "worker": {
+      "rss_mb": 248.31,
+      "anon_mb": 227.88,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 6.99
+     },
+     "messages": 207
+    },
+    {
+     "t": 240.0,
+     "station": {
+      "rss_mb": 55.47,
+      "anon_mb": 39.6,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 2.79
+     },
+     "worker": {
+      "rss_mb": 248.32,
+      "anon_mb": 227.89,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 7.25
+     },
+     "messages": 214
+    },
+    {
+     "t": 250.0,
+     "station": {
+      "rss_mb": 55.49,
+      "anon_mb": 39.62,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 2.92
+     },
+     "worker": {
+      "rss_mb": 248.33,
+      "anon_mb": 227.91,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 7.55
+     },
+     "messages": 222
+    },
+    {
+     "t": 260.0,
+     "station": {
+      "rss_mb": 55.49,
+      "anon_mb": 39.62,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 3.0
+     },
+     "worker": {
+      "rss_mb": 248.34,
+      "anon_mb": 227.91,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 7.82
+     },
+     "messages": 230
+    },
+    {
+     "t": 270.0,
+     "station": {
+      "rss_mb": 55.5,
+      "anon_mb": 39.63,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 3.1
+     },
+     "worker": {
+      "rss_mb": 248.35,
+      "anon_mb": 227.93,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 8.05
+     },
+     "messages": 240
+    },
+    {
+     "t": 280.0,
+     "station": {
+      "rss_mb": 55.52,
+      "anon_mb": 39.65,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 3.22
+     },
+     "worker": {
+      "rss_mb": 248.36,
+      "anon_mb": 227.94,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 8.34
+     },
+     "messages": 250
+    },
+    {
+     "t": 290.0,
+     "station": {
+      "rss_mb": 55.53,
+      "anon_mb": 39.66,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 3.3
+     },
+     "worker": {
+      "rss_mb": 248.38,
+      "anon_mb": 227.96,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 8.66
+     },
+     "messages": 260
+    },
+    {
+     "t": 300.0,
+     "station": {
+      "rss_mb": 55.56,
+      "anon_mb": 39.69,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 3.39
+     },
+     "worker": {
+      "rss_mb": 248.4,
+      "anon_mb": 227.97,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 8.95
+     },
+     "messages": 270
+    },
+    {
+     "t": 310.0,
+     "station": {
+      "rss_mb": 55.82,
+      "anon_mb": 39.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 3.5
+     },
+     "worker": {
+      "rss_mb": 248.43,
+      "anon_mb": 228.0,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 9.2
+     },
+     "messages": 278
+    },
+    {
+     "t": 320.0,
+     "station": {
+      "rss_mb": 55.87,
+      "anon_mb": 40.0,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 3.59
+     },
+     "worker": {
+      "rss_mb": 248.49,
+      "anon_mb": 228.06,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 9.46
+     },
+     "messages": 286
+    },
+    {
+     "t": 330.0,
+     "station": {
+      "rss_mb": 55.88,
+      "anon_mb": 40.01,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 3.67
+     },
+     "worker": {
+      "rss_mb": 248.54,
+      "anon_mb": 228.12,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 9.7
+     },
+     "messages": 294
+    },
+    {
+     "t": 340.0,
+     "station": {
+      "rss_mb": 55.89,
+      "anon_mb": 40.02,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 3.78
+     },
+     "worker": {
+      "rss_mb": 248.59,
+      "anon_mb": 228.16,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 9.97
+     },
+     "messages": 302
+    },
+    {
+     "t": 350.0,
+     "station": {
+      "rss_mb": 55.92,
+      "anon_mb": 40.05,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 3.87
+     },
+     "worker": {
+      "rss_mb": 248.6,
+      "anon_mb": 228.18,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 10.23
+     },
+     "messages": 310
+    },
+    {
+     "t": 360.0,
+     "station": {
+      "rss_mb": 55.95,
+      "anon_mb": 40.08,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 3.96
+     },
+     "worker": {
+      "rss_mb": 248.61,
+      "anon_mb": 228.18,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 10.46
+     },
+     "messages": 320
+    },
+    {
+     "t": 370.0,
+     "station": {
+      "rss_mb": 55.96,
+      "anon_mb": 40.09,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 4.07
+     },
+     "worker": {
+      "rss_mb": 248.62,
+      "anon_mb": 228.2,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 10.78
+     },
+     "messages": 330
+    },
+    {
+     "t": 380.0,
+     "station": {
+      "rss_mb": 55.97,
+      "anon_mb": 40.1,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 4.17
+     },
+     "worker": {
+      "rss_mb": 248.64,
+      "anon_mb": 228.21,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 11.13
+     },
+     "messages": 340
+    },
+    {
+     "t": 390.0,
+     "station": {
+      "rss_mb": 55.98,
+      "anon_mb": 40.11,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 4.25
+     },
+     "worker": {
+      "rss_mb": 248.66,
+      "anon_mb": 228.23,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 11.43
+     },
+     "messages": 348
+    },
+    {
+     "t": 400.0,
+     "station": {
+      "rss_mb": 55.98,
+      "anon_mb": 40.11,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 4.36
+     },
+     "worker": {
+      "rss_mb": 248.67,
+      "anon_mb": 228.25,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 11.69
+     },
+     "messages": 356
+    },
+    {
+     "t": 410.0,
+     "station": {
+      "rss_mb": 55.99,
+      "anon_mb": 40.12,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 4.45
+     },
+     "worker": {
+      "rss_mb": 248.69,
+      "anon_mb": 228.26,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 11.93
+     },
+     "messages": 364
+    },
+    {
+     "t": 420.0,
+     "station": {
+      "rss_mb": 56.0,
+      "anon_mb": 40.12,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 4.52
+     },
+     "worker": {
+      "rss_mb": 260.56,
+      "anon_mb": 240.13,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 12.19
+     },
+     "messages": 372
+    },
+    {
+     "t": 430.1,
+     "station": {
+      "rss_mb": 56.01,
+      "anon_mb": 40.14,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 4.64
+     },
+     "worker": {
+      "rss_mb": 272.48,
+      "anon_mb": 252.05,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 12.45
+     },
+     "messages": 380
+    },
+    {
+     "t": 440.1,
+     "station": {
+      "rss_mb": 56.02,
+      "anon_mb": 40.15,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 4.73
+     },
+     "worker": {
+      "rss_mb": 272.55,
+      "anon_mb": 252.12,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 12.64
+     },
+     "messages": 390
+    },
+    {
+     "t": 450.1,
+     "station": {
+      "rss_mb": 56.03,
+      "anon_mb": 40.16,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 4.83
+     },
+     "worker": {
+      "rss_mb": 284.46,
+      "anon_mb": 264.04,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 12.96
+     },
+     "messages": 400
+    },
+    {
+     "t": 460.1,
+     "station": {
+      "rss_mb": 56.04,
+      "anon_mb": 40.17,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 4.95
+     },
+     "worker": {
+      "rss_mb": 284.48,
+      "anon_mb": 264.05,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 13.28
+     },
+     "messages": 410
+    },
+    {
+     "t": 470.1,
+     "station": {
+      "rss_mb": 56.07,
+      "anon_mb": 40.2,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 5.04
+     },
+     "worker": {
+      "rss_mb": 284.49,
+      "anon_mb": 264.07,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 13.59
+     },
+     "messages": 420
+    },
+    {
+     "t": 480.1,
+     "station": {
+      "rss_mb": 56.07,
+      "anon_mb": 40.2,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 5.15
+     },
+     "worker": {
+      "rss_mb": 284.51,
+      "anon_mb": 264.09,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 13.89
+     },
+     "messages": 428
+    },
+    {
+     "t": 490.1,
+     "station": {
+      "rss_mb": 56.07,
+      "anon_mb": 40.2,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 5.25
+     },
+     "worker": {
+      "rss_mb": 284.52,
+      "anon_mb": 264.09,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 14.16
+     },
+     "messages": 436
+    },
+    {
+     "t": 500.1,
+     "station": {
+      "rss_mb": 56.09,
+      "anon_mb": 40.22,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 5.34
+     },
+     "worker": {
+      "rss_mb": 284.53,
+      "anon_mb": 264.11,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 14.42
+     },
+     "messages": 444
+    },
+    {
+     "t": 510.1,
+     "station": {
+      "rss_mb": 56.09,
+      "anon_mb": 40.22,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 5.43
+     },
+     "worker": {
+      "rss_mb": 284.55,
+      "anon_mb": 264.12,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 14.69
+     },
+     "messages": 451
+    },
+    {
+     "t": 520.1,
+     "station": {
+      "rss_mb": 56.1,
+      "anon_mb": 40.23,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 5.55
+     },
+     "worker": {
+      "rss_mb": 284.56,
+      "anon_mb": 264.13,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 14.95
+     },
+     "messages": 460
+    },
+    {
+     "t": 530.1,
+     "station": {
+      "rss_mb": 56.11,
+      "anon_mb": 40.24,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 5.65
+     },
+     "worker": {
+      "rss_mb": 284.57,
+      "anon_mb": 264.14,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 15.17
+     },
+     "messages": 470
+    },
+    {
+     "t": 540.1,
+     "station": {
+      "rss_mb": 56.12,
+      "anon_mb": 40.25,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 5.75
+     },
+     "worker": {
+      "rss_mb": 284.59,
+      "anon_mb": 264.16,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 15.5
+     },
+     "messages": 480
+    },
+    {
+     "t": 550.1,
+     "station": {
+      "rss_mb": 56.13,
+      "anon_mb": 40.26,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 5.86
+     },
+     "worker": {
+      "rss_mb": 284.62,
+      "anon_mb": 264.19,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 15.83
+     },
+     "messages": 490
+    },
+    {
+     "t": 560.1,
+     "station": {
+      "rss_mb": 56.14,
+      "anon_mb": 40.27,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 5.95
+     },
+     "worker": {
+      "rss_mb": 296.51,
+      "anon_mb": 276.09,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 16.12
+     },
+     "messages": 500
+    },
+    {
+     "t": 570.1,
+     "station": {
+      "rss_mb": 56.15,
+      "anon_mb": 40.28,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 6.05
+     },
+     "worker": {
+      "rss_mb": 118.62,
+      "anon_mb": 98.2,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 16.41
+     },
+     "messages": 507
+    },
+    {
+     "t": 580.1,
+     "station": {
+      "rss_mb": 56.16,
+      "anon_mb": 40.29,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 6.16
+     },
+     "worker": {
+      "rss_mb": 138.92,
+      "anon_mb": 118.5,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 16.68
+     },
+     "messages": 515
+    },
+    {
+     "t": 590.1,
+     "station": {
+      "rss_mb": 56.18,
+      "anon_mb": 40.3,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 6.25
+     },
+     "worker": {
+      "rss_mb": 138.93,
+      "anon_mb": 118.51,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 16.93
+     },
+     "messages": 523
+    },
+    {
+     "t": 600.1,
+     "station": {
+      "rss_mb": 56.2,
+      "anon_mb": 40.33,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 6.36
+     },
+     "worker": {
+      "rss_mb": 150.8,
+      "anon_mb": 130.38,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 17.22
+     },
+     "messages": 531
+    },
+    {
+     "t": 610.1,
+     "station": {
+      "rss_mb": 56.39,
+      "anon_mb": 40.52,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 6.48
+     },
+     "worker": {
+      "rss_mb": 162.67,
+      "anon_mb": 142.24,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 17.5
+     },
+     "messages": 540
+    },
+    {
+     "t": 620.1,
+     "station": {
+      "rss_mb": 56.4,
+      "anon_mb": 40.53,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 6.58
+     },
+     "worker": {
+      "rss_mb": 162.68,
+      "anon_mb": 142.25,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 17.7
+     },
+     "messages": 550
+    },
+    {
+     "t": 630.1,
+     "station": {
+      "rss_mb": 56.43,
+      "anon_mb": 40.55,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 6.68
+     },
+     "worker": {
+      "rss_mb": 174.56,
+      "anon_mb": 154.13,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 18.01
+     },
+     "messages": 560
+    },
+    {
+     "t": 640.1,
+     "station": {
+      "rss_mb": 56.43,
+      "anon_mb": 40.56,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 6.78
+     },
+     "worker": {
+      "rss_mb": 186.44,
+      "anon_mb": 166.02,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 18.31
+     },
+     "messages": 570
+    },
+    {
+     "t": 650.1,
+     "station": {
+      "rss_mb": 56.44,
+      "anon_mb": 40.57,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 6.88
+     },
+     "worker": {
+      "rss_mb": 139.03,
+      "anon_mb": 118.6,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 18.64
+     },
+     "messages": 579
+    },
+    {
+     "t": 660.1,
+     "station": {
+      "rss_mb": 56.44,
+      "anon_mb": 40.57,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 6.97
+     },
+     "worker": {
+      "rss_mb": 139.04,
+      "anon_mb": 118.61,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 18.91
+     },
+     "messages": 587
+    },
+    {
+     "t": 670.1,
+     "station": {
+      "rss_mb": 56.44,
+      "anon_mb": 40.57,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 7.09
+     },
+     "worker": {
+      "rss_mb": 150.91,
+      "anon_mb": 130.49,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 19.19
+     },
+     "messages": 595
+    },
+    {
+     "t": 680.1,
+     "station": {
+      "rss_mb": 56.46,
+      "anon_mb": 40.59,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 7.19
+     },
+     "worker": {
+      "rss_mb": 162.78,
+      "anon_mb": 142.35,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 19.46
+     },
+     "messages": 603
+    },
+    {
+     "t": 690.1,
+     "station": {
+      "rss_mb": 56.49,
+      "anon_mb": 40.62,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 7.29
+     },
+     "worker": {
+      "rss_mb": 174.65,
+      "anon_mb": 154.23,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 19.75
+     },
+     "messages": 610
+    },
+    {
+     "t": 700.1,
+     "station": {
+      "rss_mb": 56.5,
+      "anon_mb": 40.63,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 7.41
+     },
+     "worker": {
+      "rss_mb": 174.66,
+      "anon_mb": 154.23,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 19.97
+     },
+     "messages": 620
+    },
+    {
+     "t": 710.1,
+     "station": {
+      "rss_mb": 56.51,
+      "anon_mb": 40.64,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 7.51
+     },
+     "worker": {
+      "rss_mb": 186.53,
+      "anon_mb": 166.1,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 20.28
+     },
+     "messages": 630
+    },
+    {
+     "t": 720.1,
+     "station": {
+      "rss_mb": 56.52,
+      "anon_mb": 40.64,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 7.61
+     },
+     "worker": {
+      "rss_mb": 198.4,
+      "anon_mb": 177.98,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 20.59
+     },
+     "messages": 640
+    },
+    {
+     "t": 730.1,
+     "station": {
+      "rss_mb": 56.53,
+      "anon_mb": 40.66,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 7.73
+     },
+     "worker": {
+      "rss_mb": 210.27,
+      "anon_mb": 189.85,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 20.91
+     },
+     "messages": 650
+    },
+    {
+     "t": 740.1,
+     "station": {
+      "rss_mb": 56.54,
+      "anon_mb": 40.67,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 7.82
+     },
+     "worker": {
+      "rss_mb": 222.15,
+      "anon_mb": 201.72,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 21.22
+     },
+     "messages": 659
+    },
+    {
+     "t": 750.1,
+     "station": {
+      "rss_mb": 56.55,
+      "anon_mb": 40.68,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 7.92
+     },
+     "worker": {
+      "rss_mb": 222.16,
+      "anon_mb": 201.73,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 21.47
+     },
+     "messages": 667
+    },
+    {
+     "t": 760.1,
+     "station": {
+      "rss_mb": 56.55,
+      "anon_mb": 40.68,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 8.02
+     },
+     "worker": {
+      "rss_mb": 222.18,
+      "anon_mb": 201.75,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 21.71
+     },
+     "messages": 675
+    },
+    {
+     "t": 770.1,
+     "station": {
+      "rss_mb": 56.57,
+      "anon_mb": 40.7,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 8.12
+     },
+     "worker": {
+      "rss_mb": 222.18,
+      "anon_mb": 201.76,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 21.99
+     },
+     "messages": 682
+    },
+    {
+     "t": 780.1,
+     "station": {
+      "rss_mb": 56.58,
+      "anon_mb": 40.71,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 8.21
+     },
+     "worker": {
+      "rss_mb": 222.19,
+      "anon_mb": 201.77,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 22.26
+     },
+     "messages": 690
+    },
+    {
+     "t": 790.1,
+     "station": {
+      "rss_mb": 56.58,
+      "anon_mb": 40.71,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 8.32
+     },
+     "worker": {
+      "rss_mb": 222.2,
+      "anon_mb": 201.78,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 22.46
+     },
+     "messages": 700
+    },
+    {
+     "t": 800.1,
+     "station": {
+      "rss_mb": 56.59,
+      "anon_mb": 40.72,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 8.41
+     },
+     "worker": {
+      "rss_mb": 222.21,
+      "anon_mb": 201.79,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 22.74
+     },
+     "messages": 710
+    },
+    {
+     "t": 810.1,
+     "station": {
+      "rss_mb": 56.6,
+      "anon_mb": 40.73,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 8.5
+     },
+     "worker": {
+      "rss_mb": 222.23,
+      "anon_mb": 201.8,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 23.04
+     },
+     "messages": 720
+    },
+    {
+     "t": 820.1,
+     "station": {
+      "rss_mb": 56.62,
+      "anon_mb": 40.75,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 8.62
+     },
+     "worker": {
+      "rss_mb": 222.24,
+      "anon_mb": 201.82,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 23.33
+     },
+     "messages": 730
+    },
+    {
+     "t": 830.1,
+     "station": {
+      "rss_mb": 56.63,
+      "anon_mb": 40.76,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 8.71
+     },
+     "worker": {
+      "rss_mb": 234.11,
+      "anon_mb": 213.69,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 23.61
+     },
+     "messages": 739
+    },
+    {
+     "t": 840.1,
+     "station": {
+      "rss_mb": 56.63,
+      "anon_mb": 40.76,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 8.79
+     },
+     "worker": {
+      "rss_mb": 245.99,
+      "anon_mb": 225.56,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 23.85
+     },
+     "messages": 746
+    },
+    {
+     "t": 850.1,
+     "station": {
+      "rss_mb": 56.64,
+      "anon_mb": 40.77,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 8.9
+     },
+     "worker": {
+      "rss_mb": 257.86,
+      "anon_mb": 237.43,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 24.12
+     },
+     "messages": 754
+    },
+    {
+     "t": 860.1,
+     "station": {
+      "rss_mb": 56.64,
+      "anon_mb": 40.77,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 8.99
+     },
+     "worker": {
+      "rss_mb": 257.87,
+      "anon_mb": 237.45,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 24.39
+     },
+     "messages": 762
+    },
+    {
+     "t": 870.1,
+     "station": {
+      "rss_mb": 56.65,
+      "anon_mb": 40.78,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 9.07
+     },
+     "worker": {
+      "rss_mb": 257.88,
+      "anon_mb": 237.46,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 24.64
+     },
+     "messages": 770
+    },
+    {
+     "t": 880.1,
+     "station": {
+      "rss_mb": 56.67,
+      "anon_mb": 40.8,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 9.18
+     },
+     "worker": {
+      "rss_mb": 257.89,
+      "anon_mb": 237.46,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 24.85
+     },
+     "messages": 780
+    },
+    {
+     "t": 890.1,
+     "station": {
+      "rss_mb": 56.68,
+      "anon_mb": 40.8,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 9.28
+     },
+     "worker": {
+      "rss_mb": 257.91,
+      "anon_mb": 237.48,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 25.16
+     },
+     "messages": 790
+    },
+    {
+     "t": 900.1,
+     "station": {
+      "rss_mb": 56.71,
+      "anon_mb": 40.84,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 9.37
+     },
+     "messages": 800
+    },
+    {
+     "t": 910.1,
+     "station": {
+      "rss_mb": 56.9,
+      "anon_mb": 41.03,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 9.5
+     },
+     "worker": {
+      "rss_mb": 87.17,
+      "anon_mb": 66.59,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 0.81
+     },
+     "messages": 810
+    },
+    {
+     "t": 920.1,
+     "station": {
+      "rss_mb": 56.91,
+      "anon_mb": 41.04,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 9.6
+     },
+     "worker": {
+      "rss_mb": 122.84,
+      "anon_mb": 102.26,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 1.13
+     },
+     "messages": 820
+    },
+    {
+     "t": 930.1,
+     "station": {
+      "rss_mb": 56.92,
+      "anon_mb": 41.05,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 9.72
+     },
+     "worker": {
+      "rss_mb": 140.76,
+      "anon_mb": 120.18,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 1.47
+     },
+     "messages": 830
+    },
+    {
+     "t": 940.1,
+     "station": {
+      "rss_mb": 56.93,
+      "anon_mb": 41.06,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 9.84
+     },
+     "worker": {
+      "rss_mb": 152.67,
+      "anon_mb": 132.09,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 1.72
+     },
+     "messages": 838
+    },
+    {
+     "t": 950.1,
+     "station": {
+      "rss_mb": 56.95,
+      "anon_mb": 41.08,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 9.94
+     },
+     "worker": {
+      "rss_mb": 152.68,
+      "anon_mb": 132.1,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 1.98
+     },
+     "messages": 846
+    },
+    {
+     "t": 960.1,
+     "station": {
+      "rss_mb": 56.96,
+      "anon_mb": 41.09,
+      "threads": 8,
+      "fds": 15,
+      "cpu_s": 10.03
+     },
+     "worker": {
+      "rss_mb": 152.71,
+      "anon_mb": 132.12,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 2.23
+     },
+     "messages": 852
+    },
+    {
+     "t": 970.1,
+     "station": {
+      "rss_mb": 56.96,
+      "anon_mb": 41.09,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 10.15
+     },
+     "worker": {
+      "rss_mb": 152.75,
+      "anon_mb": 132.17,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 2.53
+     },
+     "messages": 860
+    },
+    {
+     "t": 980.1,
+     "station": {
+      "rss_mb": 56.96,
+      "anon_mb": 41.09,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 10.25
+     },
+     "worker": {
+      "rss_mb": 152.82,
+      "anon_mb": 132.23,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 2.73
+     },
+     "messages": 870
+    },
+    {
+     "t": 990.1,
+     "station": {
+      "rss_mb": 56.99,
+      "anon_mb": 41.12,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 10.34
+     },
+     "worker": {
+      "rss_mb": 164.76,
+      "anon_mb": 144.18,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 3.03
+     },
+     "messages": 880
+    },
+    {
+     "t": 1000.1,
+     "station": {
+      "rss_mb": 57.01,
+      "anon_mb": 41.14,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 10.45
+     },
+     "worker": {
+      "rss_mb": 176.72,
+      "anon_mb": 156.14,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 3.32
+     },
+     "messages": 890
+    },
+    {
+     "t": 1010.1,
+     "station": {
+      "rss_mb": 57.04,
+      "anon_mb": 41.16,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 10.55
+     },
+     "worker": {
+      "rss_mb": 188.67,
+      "anon_mb": 168.09,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 3.65
+     },
+     "messages": 900
+    },
+    {
+     "t": 1020.1,
+     "station": {
+      "rss_mb": 57.04,
+      "anon_mb": 41.17,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 10.65
+     },
+     "worker": {
+      "rss_mb": 200.62,
+      "anon_mb": 180.04,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 3.94
+     },
+     "messages": 908
+    },
+    {
+     "t": 1030.1,
+     "station": {
+      "rss_mb": 57.05,
+      "anon_mb": 41.18,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 10.76
+     },
+     "worker": {
+      "rss_mb": 212.53,
+      "anon_mb": 191.95,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 4.21
+     },
+     "messages": 916
+    },
+    {
+     "t": 1040.1,
+     "station": {
+      "rss_mb": 57.05,
+      "anon_mb": 41.18,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 10.86
+     },
+     "worker": {
+      "rss_mb": 212.54,
+      "anon_mb": 191.96,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 4.47
+     },
+     "messages": 924
+    },
+    {
+     "t": 1050.1,
+     "station": {
+      "rss_mb": 57.06,
+      "anon_mb": 41.19,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 10.96
+     },
+     "worker": {
+      "rss_mb": 212.55,
+      "anon_mb": 191.97,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 4.74
+     },
+     "messages": 931
+    },
+    {
+     "t": 1060.1,
+     "station": {
+      "rss_mb": 57.07,
+      "anon_mb": 41.2,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 11.08
+     },
+     "worker": {
+      "rss_mb": 212.57,
+      "anon_mb": 191.98,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 5.01
+     },
+     "messages": 940
+    },
+    {
+     "t": 1070.1,
+     "station": {
+      "rss_mb": 57.08,
+      "anon_mb": 41.21,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 11.19
+     },
+     "worker": {
+      "rss_mb": 212.58,
+      "anon_mb": 192.0,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 5.25
+     },
+     "messages": 950
+    },
+    {
+     "t": 1080.1,
+     "station": {
+      "rss_mb": 57.09,
+      "anon_mb": 41.21,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 11.29
+     },
+     "worker": {
+      "rss_mb": 212.61,
+      "anon_mb": 192.02,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 5.55
+     },
+     "messages": 960
+    },
+    {
+     "t": 1090.1,
+     "station": {
+      "rss_mb": 57.11,
+      "anon_mb": 41.24,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 11.44
+     },
+     "worker": {
+      "rss_mb": 212.63,
+      "anon_mb": 192.05,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 5.9
+     },
+     "messages": 970
+    },
+    {
+     "t": 1100.1,
+     "station": {
+      "rss_mb": 57.11,
+      "anon_mb": 41.24,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 11.56
+     },
+     "worker": {
+      "rss_mb": 212.68,
+      "anon_mb": 192.1,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 6.25
+     },
+     "messages": 980
+    },
+    {
+     "t": 1110.1,
+     "station": {
+      "rss_mb": 57.12,
+      "anon_mb": 41.25,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 11.67
+     },
+     "worker": {
+      "rss_mb": 212.76,
+      "anon_mb": 192.18,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 6.54
+     },
+     "messages": 988
+    },
+    {
+     "t": 1120.1,
+     "station": {
+      "rss_mb": 57.12,
+      "anon_mb": 41.25,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 11.8
+     },
+     "worker": {
+      "rss_mb": 224.69,
+      "anon_mb": 204.11,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 6.85
+     },
+     "messages": 995
+    },
+    {
+     "t": 1130.1,
+     "station": {
+      "rss_mb": 57.14,
+      "anon_mb": 41.27,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 11.89
+     },
+     "worker": {
+      "rss_mb": 236.62,
+      "anon_mb": 216.04,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 7.12
+     },
+     "messages": 1003
+    },
+    {
+     "t": 1140.1,
+     "station": {
+      "rss_mb": 57.14,
+      "anon_mb": 41.27,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 12.01
+     },
+     "worker": {
+      "rss_mb": 236.63,
+      "anon_mb": 216.05,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 7.43
+     },
+     "messages": 1011
+    },
+    {
+     "t": 1150.1,
+     "station": {
+      "rss_mb": 57.15,
+      "anon_mb": 41.28,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 12.15
+     },
+     "worker": {
+      "rss_mb": 236.64,
+      "anon_mb": 216.05,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 7.75
+     },
+     "messages": 1020
+    },
+    {
+     "t": 1160.1,
+     "station": {
+      "rss_mb": 57.16,
+      "anon_mb": 41.29,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 12.27
+     },
+     "worker": {
+      "rss_mb": 236.65,
+      "anon_mb": 216.07,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 8.02
+     },
+     "messages": 1030
+    },
+    {
+     "t": 1170.1,
+     "station": {
+      "rss_mb": 57.16,
+      "anon_mb": 41.29,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 12.39
+     },
+     "worker": {
+      "rss_mb": 236.66,
+      "anon_mb": 216.08,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 8.34
+     },
+     "messages": 1040
+    },
+    {
+     "t": 1180.1,
+     "station": {
+      "rss_mb": 57.17,
+      "anon_mb": 41.3,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 12.53
+     },
+     "worker": {
+      "rss_mb": 236.68,
+      "anon_mb": 216.09,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 8.69
+     },
+     "messages": 1050
+    },
+    {
+     "t": 1190.1,
+     "station": {
+      "rss_mb": 57.19,
+      "anon_mb": 41.32,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 12.64
+     },
+     "worker": {
+      "rss_mb": 236.69,
+      "anon_mb": 216.11,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 9.04
+     },
+     "messages": 1059
+    },
+    {
+     "t": 1200.1,
+     "station": {
+      "rss_mb": 57.2,
+      "anon_mb": 41.33,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 12.76
+     },
+     "worker": {
+      "rss_mb": 236.72,
+      "anon_mb": 216.14,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 9.31
+     },
+     "messages": 1067
+    },
+    {
+     "t": 1210.1,
+     "station": {
+      "rss_mb": 57.88,
+      "anon_mb": 41.82,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 12.94
+     },
+     "worker": {
+      "rss_mb": 236.74,
+      "anon_mb": 216.16,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 9.6
+     },
+     "messages": 1075
+    },
+    {
+     "t": 1220.1,
+     "station": {
+      "rss_mb": 57.89,
+      "anon_mb": 41.84,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 13.06
+     },
+     "worker": {
+      "rss_mb": 236.77,
+      "anon_mb": 216.18,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 9.91
+     },
+     "messages": 1083
+    },
+    {
+     "t": 1230.1,
+     "station": {
+      "rss_mb": 57.89,
+      "anon_mb": 41.84,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 13.16
+     },
+     "worker": {
+      "rss_mb": 248.68,
+      "anon_mb": 228.1,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 10.2
+     },
+     "messages": 1091
+    },
+    {
+     "t": 1240.1,
+     "station": {
+      "rss_mb": 57.89,
+      "anon_mb": 41.84,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 13.29
+     },
+     "worker": {
+      "rss_mb": 248.74,
+      "anon_mb": 228.16,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 10.41
+     },
+     "messages": 1100
+    },
+    {
+     "t": 1250.1,
+     "station": {
+      "rss_mb": 57.9,
+      "anon_mb": 41.85,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 13.4
+     },
+     "worker": {
+      "rss_mb": 248.76,
+      "anon_mb": 228.18,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 10.73
+     },
+     "messages": 1110
+    },
+    {
+     "t": 1260.1,
+     "station": {
+      "rss_mb": 57.9,
+      "anon_mb": 41.85,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 13.51
+     },
+     "worker": {
+      "rss_mb": 248.77,
+      "anon_mb": 228.19,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 11.07
+     },
+     "messages": 1120
+    },
+    {
+     "t": 1270.1,
+     "station": {
+      "rss_mb": 57.91,
+      "anon_mb": 41.86,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 13.64
+     },
+     "worker": {
+      "rss_mb": 248.79,
+      "anon_mb": 228.2,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 11.4
+     },
+     "messages": 1130
+    },
+    {
+     "t": 1280.1,
+     "station": {
+      "rss_mb": 57.92,
+      "anon_mb": 41.87,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 13.74
+     },
+     "worker": {
+      "rss_mb": 248.8,
+      "anon_mb": 228.22,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 11.71
+     },
+     "messages": 1139
+    },
+    {
+     "t": 1290.1,
+     "station": {
+      "rss_mb": 57.93,
+      "anon_mb": 41.88,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 13.84
+     },
+     "worker": {
+      "rss_mb": 248.81,
+      "anon_mb": 228.23,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 11.97
+     },
+     "messages": 1147
+    },
+    {
+     "t": 1300.1,
+     "station": {
+      "rss_mb": 57.95,
+      "anon_mb": 41.9,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 13.97
+     },
+     "worker": {
+      "rss_mb": 248.82,
+      "anon_mb": 228.24,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 12.23
+     },
+     "messages": 1155
+    },
+    {
+     "t": 1310.2,
+     "station": {
+      "rss_mb": 57.98,
+      "anon_mb": 41.93,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 14.06
+     },
+     "worker": {
+      "rss_mb": 248.84,
+      "anon_mb": 228.25,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 12.54
+     },
+     "messages": 1163
+    },
+    {
+     "t": 1320.2,
+     "station": {
+      "rss_mb": 57.98,
+      "anon_mb": 41.93,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 14.18
+     },
+     "worker": {
+      "rss_mb": 248.85,
+      "anon_mb": 228.27,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 12.85
+     },
+     "messages": 1170
+    },
+    {
+     "t": 1330.2,
+     "station": {
+      "rss_mb": 58.0,
+      "anon_mb": 41.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 14.31
+     },
+     "worker": {
+      "rss_mb": 248.87,
+      "anon_mb": 228.29,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 13.08
+     },
+     "messages": 1180
+    },
+    {
+     "t": 1340.2,
+     "station": {
+      "rss_mb": 58.02,
+      "anon_mb": 41.97,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 14.42
+     },
+     "worker": {
+      "rss_mb": 248.91,
+      "anon_mb": 228.33,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 13.44
+     },
+     "messages": 1190
+    },
+    {
+     "t": 1350.2,
+     "station": {
+      "rss_mb": 58.03,
+      "anon_mb": 41.98,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 14.53
+     },
+     "worker": {
+      "rss_mb": 260.84,
+      "anon_mb": 240.26,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 13.81
+     },
+     "messages": 1200
+    },
+    {
+     "t": 1360.2,
+     "station": {
+      "rss_mb": 58.05,
+      "anon_mb": 42.0,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 14.68
+     },
+     "worker": {
+      "rss_mb": 260.86,
+      "anon_mb": 240.27,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 14.15
+     },
+     "messages": 1210
+    },
+    {
+     "t": 1370.2,
+     "station": {
+      "rss_mb": 58.07,
+      "anon_mb": 42.02,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 14.79
+     },
+     "worker": {
+      "rss_mb": 260.87,
+      "anon_mb": 240.29,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 14.44
+     },
+     "messages": 1219
+    },
+    {
+     "t": 1380.2,
+     "station": {
+      "rss_mb": 58.08,
+      "anon_mb": 42.03,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 14.89
+     },
+     "worker": {
+      "rss_mb": 260.88,
+      "anon_mb": 240.3,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 14.77
+     },
+     "messages": 1226
+    },
+    {
+     "t": 1390.2,
+     "station": {
+      "rss_mb": 58.09,
+      "anon_mb": 42.04,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 15.03
+     },
+     "worker": {
+      "rss_mb": 260.89,
+      "anon_mb": 240.31,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 15.04
+     },
+     "messages": 1234
+    },
+    {
+     "t": 1400.2,
+     "station": {
+      "rss_mb": 58.11,
+      "anon_mb": 42.05,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 15.13
+     },
+     "worker": {
+      "rss_mb": 260.9,
+      "anon_mb": 240.32,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 15.31
+     },
+     "messages": 1242
+    },
+    {
+     "t": 1410.2,
+     "station": {
+      "rss_mb": 58.12,
+      "anon_mb": 42.07,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 15.23
+     },
+     "worker": {
+      "rss_mb": 260.91,
+      "anon_mb": 240.33,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 15.62
+     },
+     "messages": 1250
+    },
+    {
+     "t": 1420.2,
+     "station": {
+      "rss_mb": 58.12,
+      "anon_mb": 42.07,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 15.38
+     },
+     "worker": {
+      "rss_mb": 260.94,
+      "anon_mb": 240.36,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 15.85
+     },
+     "messages": 1260
+    },
+    {
+     "t": 1430.2,
+     "station": {
+      "rss_mb": 58.13,
+      "anon_mb": 42.08,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 15.49
+     },
+     "worker": {
+      "rss_mb": 260.95,
+      "anon_mb": 240.37,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 16.18
+     },
+     "messages": 1270
+    },
+    {
+     "t": 1440.2,
+     "station": {
+      "rss_mb": 58.14,
+      "anon_mb": 42.09,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 15.59
+     },
+     "worker": {
+      "rss_mb": 272.84,
+      "anon_mb": 252.25,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 16.49
+     },
+     "messages": 1280
+    },
+    {
+     "t": 1450.2,
+     "station": {
+      "rss_mb": 58.15,
+      "anon_mb": 42.1,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 15.71
+     },
+     "worker": {
+      "rss_mb": 284.77,
+      "anon_mb": 264.19,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 16.81
+     },
+     "messages": 1289
+    },
+    {
+     "t": 1460.2,
+     "station": {
+      "rss_mb": 58.16,
+      "anon_mb": 42.11,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 15.81
+     },
+     "worker": {
+      "rss_mb": 296.66,
+      "anon_mb": 276.08,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 17.08
+     },
+     "messages": 1297
+    },
+    {
+     "t": 1470.2,
+     "station": {
+      "rss_mb": 58.16,
+      "anon_mb": 42.11,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 15.91
+     },
+     "worker": {
+      "rss_mb": 296.68,
+      "anon_mb": 276.09,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 17.38
+     },
+     "messages": 1304
+    },
+    {
+     "t": 1480.2,
+     "station": {
+      "rss_mb": 58.16,
+      "anon_mb": 42.11,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 16.04
+     },
+     "worker": {
+      "rss_mb": 296.69,
+      "anon_mb": 276.11,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 17.65
+     },
+     "messages": 1312
+    },
+    {
+     "t": 1490.2,
+     "station": {
+      "rss_mb": 58.17,
+      "anon_mb": 42.12,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 16.13
+     },
+     "worker": {
+      "rss_mb": 296.7,
+      "anon_mb": 276.12,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 17.91
+     },
+     "messages": 1320
+    },
+    {
+     "t": 1500.2,
+     "station": {
+      "rss_mb": 58.18,
+      "anon_mb": 42.12,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 16.24
+     },
+     "worker": {
+      "rss_mb": 296.71,
+      "anon_mb": 276.12,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 18.11
+     },
+     "messages": 1330
+    },
+    {
+     "t": 1510.2,
+     "station": {
+      "rss_mb": 58.4,
+      "anon_mb": 42.35,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 16.36
+     },
+     "worker": {
+      "rss_mb": 296.72,
+      "anon_mb": 276.14,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 18.41
+     },
+     "messages": 1340
+    },
+    {
+     "t": 1520.2,
+     "station": {
+      "rss_mb": 58.45,
+      "anon_mb": 42.4,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 16.48
+     },
+     "worker": {
+      "rss_mb": 296.73,
+      "anon_mb": 276.15,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 18.73
+     },
+     "messages": 1350
+    },
+    {
+     "t": 1530.2,
+     "station": {
+      "rss_mb": 58.46,
+      "anon_mb": 42.41,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 16.6
+     },
+     "worker": {
+      "rss_mb": 296.75,
+      "anon_mb": 276.17,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 19.1
+     },
+     "messages": 1360
+    },
+    {
+     "t": 1540.2,
+     "station": {
+      "rss_mb": 58.49,
+      "anon_mb": 42.44,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 16.74
+     },
+     "worker": {
+      "rss_mb": 296.77,
+      "anon_mb": 276.19,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 19.41
+     },
+     "messages": 1368
+    },
+    {
+     "t": 1550.2,
+     "station": {
+      "rss_mb": 58.49,
+      "anon_mb": 42.44,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 16.84
+     },
+     "worker": {
+      "rss_mb": 296.78,
+      "anon_mb": 276.2,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 19.69
+     },
+     "messages": 1376
+    },
+    {
+     "t": 1560.2,
+     "station": {
+      "rss_mb": 58.5,
+      "anon_mb": 42.45,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 16.96
+     },
+     "worker": {
+      "rss_mb": 296.79,
+      "anon_mb": 276.21,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 19.96
+     },
+     "messages": 1384
+    },
+    {
+     "t": 1570.2,
+     "station": {
+      "rss_mb": 58.5,
+      "anon_mb": 42.45,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 17.1
+     },
+     "worker": {
+      "rss_mb": 296.8,
+      "anon_mb": 276.22,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 20.23
+     },
+     "messages": 1392
+    },
+    {
+     "t": 1580.2,
+     "station": {
+      "rss_mb": 58.51,
+      "anon_mb": 42.46,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 17.18
+     },
+     "worker": {
+      "rss_mb": 296.81,
+      "anon_mb": 276.23,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 20.47
+     },
+     "messages": 1400
+    },
+    {
+     "t": 1590.2,
+     "station": {
+      "rss_mb": 58.53,
+      "anon_mb": 42.48,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 17.28
+     },
+     "worker": {
+      "rss_mb": 296.82,
+      "anon_mb": 276.24,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 20.66
+     },
+     "messages": 1410
+    },
+    {
+     "t": 1600.2,
+     "station": {
+      "rss_mb": 58.54,
+      "anon_mb": 42.48,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 17.4
+     },
+     "worker": {
+      "rss_mb": 296.84,
+      "anon_mb": 276.26,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 20.95
+     },
+     "messages": 1420
+    },
+    {
+     "t": 1610.2,
+     "station": {
+      "rss_mb": 58.57,
+      "anon_mb": 42.52,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 17.49
+     },
+     "worker": {
+      "rss_mb": 296.86,
+      "anon_mb": 276.28,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 21.24
+     },
+     "messages": 1430
+    },
+    {
+     "t": 1620.2,
+     "station": {
+      "rss_mb": 58.59,
+      "anon_mb": 42.54,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 17.58
+     },
+     "worker": {
+      "rss_mb": 296.88,
+      "anon_mb": 276.3,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 21.53
+     },
+     "messages": 1440
+    },
+    {
+     "t": 1630.2,
+     "station": {
+      "rss_mb": 58.59,
+      "anon_mb": 42.54,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 17.69
+     },
+     "worker": {
+      "rss_mb": 296.91,
+      "anon_mb": 276.32,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 21.78
+     },
+     "messages": 1448
+    },
+    {
+     "t": 1640.2,
+     "station": {
+      "rss_mb": 58.61,
+      "anon_mb": 42.55,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 17.79
+     },
+     "worker": {
+      "rss_mb": 296.92,
+      "anon_mb": 276.34,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 22.03
+     },
+     "messages": 1456
+    },
+    {
+     "t": 1650.2,
+     "station": {
+      "rss_mb": 58.61,
+      "anon_mb": 42.56,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 17.89
+     },
+     "worker": {
+      "rss_mb": 296.93,
+      "anon_mb": 276.34,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 22.28
+     },
+     "messages": 1464
+    },
+    {
+     "t": 1660.2,
+     "station": {
+      "rss_mb": 58.62,
+      "anon_mb": 42.57,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 18.01
+     },
+     "worker": {
+      "rss_mb": 296.94,
+      "anon_mb": 276.36,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 22.54
+     },
+     "messages": 1472
+    },
+    {
+     "t": 1670.2,
+     "station": {
+      "rss_mb": 58.62,
+      "anon_mb": 42.57,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 18.1
+     },
+     "worker": {
+      "rss_mb": 296.95,
+      "anon_mb": 276.37,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 22.79
+     },
+     "messages": 1480
+    },
+    {
+     "t": 1680.2,
+     "station": {
+      "rss_mb": 58.63,
+      "anon_mb": 42.58,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 18.2
+     },
+     "worker": {
+      "rss_mb": 296.96,
+      "anon_mb": 276.38,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 23.0
+     },
+     "messages": 1490
+    },
+    {
+     "t": 1690.2,
+     "station": {
+      "rss_mb": 58.65,
+      "anon_mb": 42.6,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 18.33
+     },
+     "worker": {
+      "rss_mb": 296.98,
+      "anon_mb": 276.39,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 23.31
+     },
+     "messages": 1500
+    },
+    {
+     "t": 1700.2,
+     "station": {
+      "rss_mb": 58.66,
+      "anon_mb": 42.61,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 18.43
+     },
+     "worker": {
+      "rss_mb": 296.99,
+      "anon_mb": 276.41,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 23.62
+     },
+     "messages": 1510
+    },
+    {
+     "t": 1710.2,
+     "station": {
+      "rss_mb": 58.68,
+      "anon_mb": 42.62,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 18.53
+     },
+     "worker": {
+      "rss_mb": 297.01,
+      "anon_mb": 276.43,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 23.95
+     },
+     "messages": 1520
+    },
+    {
+     "t": 1720.2,
+     "station": {
+      "rss_mb": 58.68,
+      "anon_mb": 42.63,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 18.66
+     },
+     "worker": {
+      "rss_mb": 297.02,
+      "anon_mb": 276.44,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 24.21
+     },
+     "messages": 1528
+    },
+    {
+     "t": 1730.2,
+     "station": {
+      "rss_mb": 58.69,
+      "anon_mb": 42.64,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 18.76
+     },
+     "worker": {
+      "rss_mb": 297.03,
+      "anon_mb": 276.45,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 24.46
+     },
+     "messages": 1536
+    },
+    {
+     "t": 1740.2,
+     "station": {
+      "rss_mb": 58.69,
+      "anon_mb": 42.64,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 18.86
+     },
+     "worker": {
+      "rss_mb": 297.04,
+      "anon_mb": 276.46,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 24.73
+     },
+     "messages": 1543
+    },
+    {
+     "t": 1750.2,
+     "station": {
+      "rss_mb": 58.7,
+      "anon_mb": 42.64,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 19.0
+     },
+     "worker": {
+      "rss_mb": 297.05,
+      "anon_mb": 276.47,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 25.0
+     },
+     "messages": 1551
+    },
+    {
+     "t": 1760.2,
+     "station": {
+      "rss_mb": 58.7,
+      "anon_mb": 42.65,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 19.1
+     },
+     "worker": {
+      "rss_mb": 297.06,
+      "anon_mb": 276.48,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 25.19
+     },
+     "messages": 1560
+    },
+    {
+     "t": 1770.2,
+     "station": {
+      "rss_mb": 58.72,
+      "anon_mb": 42.67,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 19.22
+     },
+     "worker": {
+      "rss_mb": 297.08,
+      "anon_mb": 276.5,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 25.52
+     },
+     "messages": 1570
+    },
+    {
+     "t": 1780.2,
+     "station": {
+      "rss_mb": 58.74,
+      "anon_mb": 42.69,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 19.35
+     },
+     "worker": {
+      "rss_mb": 297.09,
+      "anon_mb": 276.51,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 25.85
+     },
+     "messages": 1580
+    },
+    {
+     "t": 1790.2,
+     "station": {
+      "rss_mb": 58.74,
+      "anon_mb": 42.69,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 19.44
+     },
+     "worker": {
+      "rss_mb": 297.11,
+      "anon_mb": 276.52,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 26.14
+     },
+     "messages": 1590
+    },
+    {
+     "t": 1800.2,
+     "station": {
+      "rss_mb": 58.76,
+      "anon_mb": 42.71,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 19.56
+     },
+     "worker": {
+      "rss_mb": 297.12,
+      "anon_mb": 276.54,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 26.44
+     },
+     "messages": 1600
+    },
+    {
+     "t": 1810.2,
+     "station": {
+      "rss_mb": 59.01,
+      "anon_mb": 42.96,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 19.69
+     },
+     "worker": {
+      "rss_mb": 87.25,
+      "anon_mb": 66.59,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 0.81
+     },
+     "messages": 1610
+    },
+    {
+     "t": 1820.2,
+     "station": {
+      "rss_mb": 59.03,
+      "anon_mb": 42.98,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 19.78
+     },
+     "worker": {
+      "rss_mb": 122.92,
+      "anon_mb": 102.27,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 1.11
+     },
+     "messages": 1619
+    },
+    {
+     "t": 1830.2,
+     "station": {
+      "rss_mb": 59.04,
+      "anon_mb": 42.99,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 19.88
+     },
+     "worker": {
+      "rss_mb": 140.83,
+      "anon_mb": 120.17,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 1.41
+     },
+     "messages": 1627
+    },
+    {
+     "t": 1840.2,
+     "station": {
+      "rss_mb": 59.07,
+      "anon_mb": 43.02,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 20.0
+     },
+     "worker": {
+      "rss_mb": 152.75,
+      "anon_mb": 132.09,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 1.65
+     },
+     "messages": 1635
+    },
+    {
+     "t": 1850.2,
+     "station": {
+      "rss_mb": 59.09,
+      "anon_mb": 43.04,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 20.09
+     },
+     "worker": {
+      "rss_mb": 152.76,
+      "anon_mb": 132.11,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 1.93
+     },
+     "messages": 1643
+    },
+    {
+     "t": 1860.2,
+     "station": {
+      "rss_mb": 59.09,
+      "anon_mb": 43.04,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 20.19
+     },
+     "worker": {
+      "rss_mb": 152.79,
+      "anon_mb": 132.13,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 2.18
+     },
+     "messages": 1650
+    },
+    {
+     "t": 1870.2,
+     "station": {
+      "rss_mb": 59.1,
+      "anon_mb": 43.05,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 20.31
+     },
+     "worker": {
+      "rss_mb": 152.82,
+      "anon_mb": 132.16,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 2.42
+     },
+     "messages": 1660
+    },
+    {
+     "t": 1880.2,
+     "station": {
+      "rss_mb": 59.12,
+      "anon_mb": 43.07,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 20.42
+     },
+     "worker": {
+      "rss_mb": 152.89,
+      "anon_mb": 132.23,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 2.63
+     },
+     "messages": 1670
+    },
+    {
+     "t": 1890.2,
+     "station": {
+      "rss_mb": 59.12,
+      "anon_mb": 43.07,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 20.51
+     },
+     "worker": {
+      "rss_mb": 164.84,
+      "anon_mb": 144.18,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 2.94
+     },
+     "messages": 1680
+    },
+    {
+     "t": 1900.2,
+     "station": {
+      "rss_mb": 59.13,
+      "anon_mb": 43.08,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 20.62
+     },
+     "worker": {
+      "rss_mb": 176.8,
+      "anon_mb": 156.15,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 3.24
+     },
+     "messages": 1690
+    },
+    {
+     "t": 1910.2,
+     "station": {
+      "rss_mb": 59.15,
+      "anon_mb": 43.1,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 20.72
+     },
+     "worker": {
+      "rss_mb": 188.75,
+      "anon_mb": 168.1,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 3.54
+     },
+     "messages": 1699
+    },
+    {
+     "t": 1920.2,
+     "station": {
+      "rss_mb": 59.16,
+      "anon_mb": 43.11,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 20.81
+     },
+     "worker": {
+      "rss_mb": 200.68,
+      "anon_mb": 180.03,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 3.78
+     },
+     "messages": 1707
+    },
+    {
+     "t": 1930.2,
+     "station": {
+      "rss_mb": 59.18,
+      "anon_mb": 43.12,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 20.92
+     },
+     "worker": {
+      "rss_mb": 212.61,
+      "anon_mb": 191.95,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 4.02
+     },
+     "messages": 1714
+    },
+    {
+     "t": 1940.2,
+     "station": {
+      "rss_mb": 59.18,
+      "anon_mb": 43.13,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 21.02
+     },
+     "worker": {
+      "rss_mb": 212.61,
+      "anon_mb": 191.96,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 4.27
+     },
+     "messages": 1722
+    },
+    {
+     "t": 1950.2,
+     "station": {
+      "rss_mb": 59.19,
+      "anon_mb": 43.14,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 21.11
+     },
+     "worker": {
+      "rss_mb": 212.62,
+      "anon_mb": 191.97,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 4.52
+     },
+     "messages": 1730
+    },
+    {
+     "t": 1960.2,
+     "station": {
+      "rss_mb": 59.2,
+      "anon_mb": 43.15,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 21.24
+     },
+     "worker": {
+      "rss_mb": 212.63,
+      "anon_mb": 191.98,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 4.7
+     },
+     "messages": 1740
+    },
+    {
+     "t": 1970.2,
+     "station": {
+      "rss_mb": 59.21,
+      "anon_mb": 43.16,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 21.34
+     },
+     "worker": {
+      "rss_mb": 212.65,
+      "anon_mb": 191.99,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 4.99
+     },
+     "messages": 1750
+    },
+    {
+     "t": 1980.2,
+     "station": {
+      "rss_mb": 59.21,
+      "anon_mb": 43.16,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 21.44
+     },
+     "worker": {
+      "rss_mb": 212.68,
+      "anon_mb": 192.02,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 5.3
+     },
+     "messages": 1760
+    },
+    {
+     "t": 1990.2,
+     "station": {
+      "rss_mb": 59.22,
+      "anon_mb": 43.17,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 21.57
+     },
+     "worker": {
+      "rss_mb": 212.78,
+      "anon_mb": 192.06,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 5.61
+     },
+     "messages": 1770
+    },
+    {
+     "t": 2000.2,
+     "station": {
+      "rss_mb": 59.23,
+      "anon_mb": 43.18,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 21.68
+     },
+     "worker": {
+      "rss_mb": 212.83,
+      "anon_mb": 192.11,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 5.89
+     },
+     "messages": 1779
+    },
+    {
+     "t": 2010.2,
+     "station": {
+      "rss_mb": 59.23,
+      "anon_mb": 43.18,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 21.78
+     },
+     "worker": {
+      "rss_mb": 224.75,
+      "anon_mb": 204.03,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 6.15
+     },
+     "messages": 1786
+    },
+    {
+     "t": 2020.2,
+     "station": {
+      "rss_mb": 59.25,
+      "anon_mb": 43.2,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 21.91
+     },
+     "worker": {
+      "rss_mb": 236.68,
+      "anon_mb": 215.96,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 6.43
+     },
+     "messages": 1794
+    },
+    {
+     "t": 2030.2,
+     "station": {
+      "rss_mb": 59.26,
+      "anon_mb": 43.21,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 22.02
+     },
+     "worker": {
+      "rss_mb": 248.61,
+      "anon_mb": 227.89,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 6.72
+     },
+     "messages": 1802
+    },
+    {
+     "t": 2040.2,
+     "station": {
+      "rss_mb": 59.26,
+      "anon_mb": 43.21,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 22.12
+     },
+     "worker": {
+      "rss_mb": 248.62,
+      "anon_mb": 227.91,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 7.0
+     },
+     "messages": 1810
+    },
+    {
+     "t": 2050.2,
+     "station": {
+      "rss_mb": 59.27,
+      "anon_mb": 43.22,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 22.26
+     },
+     "worker": {
+      "rss_mb": 248.63,
+      "anon_mb": 227.91,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 7.2
+     },
+     "messages": 1820
+    },
+    {
+     "t": 2060.2,
+     "station": {
+      "rss_mb": 59.27,
+      "anon_mb": 43.22,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 22.38
+     },
+     "worker": {
+      "rss_mb": 248.65,
+      "anon_mb": 227.93,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 7.54
+     },
+     "messages": 1830
+    },
+    {
+     "t": 2070.2,
+     "station": {
+      "rss_mb": 59.28,
+      "anon_mb": 43.23,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 22.52
+     },
+     "worker": {
+      "rss_mb": 248.66,
+      "anon_mb": 227.95,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 7.88
+     },
+     "messages": 1840
+    },
+    {
+     "t": 2080.2,
+     "station": {
+      "rss_mb": 59.29,
+      "anon_mb": 43.24,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 22.66
+     },
+     "worker": {
+      "rss_mb": 248.68,
+      "anon_mb": 227.96,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 8.21
+     },
+     "messages": 1850
+    },
+    {
+     "t": 2090.2,
+     "station": {
+      "rss_mb": 59.3,
+      "anon_mb": 43.25,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 22.79
+     },
+     "worker": {
+      "rss_mb": 248.7,
+      "anon_mb": 227.98,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 8.53
+     },
+     "messages": 1858
+    },
+    {
+     "t": 2100.2,
+     "station": {
+      "rss_mb": 59.32,
+      "anon_mb": 43.27,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 22.93
+     },
+     "worker": {
+      "rss_mb": 248.73,
+      "anon_mb": 228.01,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 8.84
+     },
+     "messages": 1866
+    },
+    {
+     "t": 2110.2,
+     "station": {
+      "rss_mb": 59.59,
+      "anon_mb": 43.54,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 23.08
+     },
+     "worker": {
+      "rss_mb": 248.75,
+      "anon_mb": 228.03,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 9.11
+     },
+     "messages": 1874
+    },
+    {
+     "t": 2120.2,
+     "station": {
+      "rss_mb": 59.65,
+      "anon_mb": 43.6,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 23.2
+     },
+     "worker": {
+      "rss_mb": 248.76,
+      "anon_mb": 228.04,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 9.4
+     },
+     "messages": 1882
+    },
+    {
+     "t": 2130.2,
+     "station": {
+      "rss_mb": 59.69,
+      "anon_mb": 43.64,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 23.31
+     },
+     "worker": {
+      "rss_mb": 248.82,
+      "anon_mb": 228.1,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 9.71
+     },
+     "messages": 1890
+    },
+    {
+     "t": 2140.2,
+     "station": {
+      "rss_mb": 59.7,
+      "anon_mb": 43.65,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 23.45
+     },
+     "worker": {
+      "rss_mb": 248.89,
+      "anon_mb": 228.17,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 9.95
+     },
+     "messages": 1900
+    },
+    {
+     "t": 2150.2,
+     "station": {
+      "rss_mb": 59.71,
+      "anon_mb": 43.66,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 23.58
+     },
+     "worker": {
+      "rss_mb": 260.77,
+      "anon_mb": 240.05,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 10.29
+     },
+     "messages": 1910
+    },
+    {
+     "t": 2160.2,
+     "station": {
+      "rss_mb": 59.72,
+      "anon_mb": 43.67,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 23.71
+     },
+     "worker": {
+      "rss_mb": 260.78,
+      "anon_mb": 240.06,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 10.64
+     },
+     "messages": 1920
+    },
+    {
+     "t": 2170.2,
+     "station": {
+      "rss_mb": 59.73,
+      "anon_mb": 43.68,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 23.85
+     },
+     "worker": {
+      "rss_mb": 260.8,
+      "anon_mb": 240.08,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 10.95
+     },
+     "messages": 1930
+    },
+    {
+     "t": 2180.2,
+     "station": {
+      "rss_mb": 59.75,
+      "anon_mb": 43.7,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 23.95
+     },
+     "worker": {
+      "rss_mb": 260.81,
+      "anon_mb": 240.09,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 11.22
+     },
+     "messages": 1938
+    },
+    {
+     "t": 2190.2,
+     "station": {
+      "rss_mb": 59.75,
+      "anon_mb": 43.7,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 24.05
+     },
+     "worker": {
+      "rss_mb": 260.82,
+      "anon_mb": 240.11,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 11.49
+     },
+     "messages": 1944
+    },
+    {
+     "t": 2200.2,
+     "station": {
+      "rss_mb": 59.76,
+      "anon_mb": 43.71,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 24.19
+     },
+     "worker": {
+      "rss_mb": 260.84,
+      "anon_mb": 240.12,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 11.77
+     },
+     "messages": 1952
+    },
+    {
+     "t": 2210.2,
+     "station": {
+      "rss_mb": 59.76,
+      "anon_mb": 43.71,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 24.28
+     },
+     "worker": {
+      "rss_mb": 260.85,
+      "anon_mb": 240.13,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 12.05
+     },
+     "messages": 1960
+    },
+    {
+     "t": 2220.3,
+     "station": {
+      "rss_mb": 59.78,
+      "anon_mb": 43.73,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 24.4
+     },
+     "worker": {
+      "rss_mb": 260.86,
+      "anon_mb": 240.14,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 12.24
+     },
+     "messages": 1970
+    },
+    {
+     "t": 2230.3,
+     "station": {
+      "rss_mb": 59.8,
+      "anon_mb": 43.75,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 24.54
+     },
+     "worker": {
+      "rss_mb": 260.88,
+      "anon_mb": 240.16,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 12.56
+     },
+     "messages": 1980
+    },
+    {
+     "t": 2240.3,
+     "station": {
+      "rss_mb": 59.8,
+      "anon_mb": 43.75,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 24.66
+     },
+     "worker": {
+      "rss_mb": 260.91,
+      "anon_mb": 240.2,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 12.89
+     },
+     "messages": 1990
+    },
+    {
+     "t": 2250.3,
+     "station": {
+      "rss_mb": 59.82,
+      "anon_mb": 43.77,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 24.77
+     },
+     "worker": {
+      "rss_mb": 260.96,
+      "anon_mb": 240.24,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 13.2
+     },
+     "messages": 2000
+    },
+    {
+     "t": 2260.3,
+     "station": {
+      "rss_mb": 59.84,
+      "anon_mb": 43.79,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 24.9
+     },
+     "worker": {
+      "rss_mb": 260.98,
+      "anon_mb": 240.26,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 13.5
+     },
+     "messages": 2008
+    },
+    {
+     "t": 2270.3,
+     "station": {
+      "rss_mb": 59.84,
+      "anon_mb": 43.79,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 25.01
+     },
+     "worker": {
+      "rss_mb": 260.99,
+      "anon_mb": 240.27,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 13.76
+     },
+     "messages": 2016
+    },
+    {
+     "t": 2280.3,
+     "station": {
+      "rss_mb": 59.84,
+      "anon_mb": 43.79,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 25.14
+     },
+     "worker": {
+      "rss_mb": 261.0,
+      "anon_mb": 240.28,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 14.07
+     },
+     "messages": 2024
+    },
+    {
+     "t": 2290.3,
+     "station": {
+      "rss_mb": 59.84,
+      "anon_mb": 43.79,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 25.28
+     },
+     "worker": {
+      "rss_mb": 261.01,
+      "anon_mb": 240.29,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 14.35
+     },
+     "messages": 2032
+    },
+    {
+     "t": 2300.3,
+     "station": {
+      "rss_mb": 59.86,
+      "anon_mb": 43.8,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 25.4
+     },
+     "worker": {
+      "rss_mb": 261.02,
+      "anon_mb": 240.3,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 14.62
+     },
+     "messages": 2040
+    },
+    {
+     "t": 2310.3,
+     "station": {
+      "rss_mb": 59.86,
+      "anon_mb": 43.81,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 25.52
+     },
+     "worker": {
+      "rss_mb": 261.04,
+      "anon_mb": 240.32,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 14.85
+     },
+     "messages": 2050
+    },
+    {
+     "t": 2320.3,
+     "station": {
+      "rss_mb": 59.88,
+      "anon_mb": 43.83,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 25.65
+     },
+     "worker": {
+      "rss_mb": 261.06,
+      "anon_mb": 240.34,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 15.13
+     },
+     "messages": 2060
+    },
+    {
+     "t": 2330.3,
+     "station": {
+      "rss_mb": 59.89,
+      "anon_mb": 43.84,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 25.74
+     },
+     "worker": {
+      "rss_mb": 261.07,
+      "anon_mb": 240.36,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 15.41
+     },
+     "messages": 2070
+    },
+    {
+     "t": 2340.3,
+     "station": {
+      "rss_mb": 59.89,
+      "anon_mb": 43.84,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 25.84
+     },
+     "worker": {
+      "rss_mb": 272.98,
+      "anon_mb": 252.26,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 15.72
+     },
+     "messages": 2080
+    },
+    {
+     "t": 2350.3,
+     "station": {
+      "rss_mb": 59.91,
+      "anon_mb": 43.86,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 25.97
+     },
+     "worker": {
+      "rss_mb": 284.93,
+      "anon_mb": 264.21,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 15.99
+     },
+     "messages": 2088
+    },
+    {
+     "t": 2360.3,
+     "station": {
+      "rss_mb": 59.91,
+      "anon_mb": 43.86,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 26.07
+     },
+     "worker": {
+      "rss_mb": 296.82,
+      "anon_mb": 276.1,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 16.26
+     },
+     "messages": 2096
+    },
+    {
+     "t": 2370.3,
+     "station": {
+      "rss_mb": 59.92,
+      "anon_mb": 43.87,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 26.17
+     },
+     "worker": {
+      "rss_mb": 296.82,
+      "anon_mb": 276.11,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 16.53
+     },
+     "messages": 2104
+    },
+    {
+     "t": 2380.3,
+     "station": {
+      "rss_mb": 59.93,
+      "anon_mb": 43.88,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 26.28
+     },
+     "worker": {
+      "rss_mb": 296.84,
+      "anon_mb": 276.12,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 16.78
+     },
+     "messages": 2111
+    },
+    {
+     "t": 2390.3,
+     "station": {
+      "rss_mb": 59.93,
+      "anon_mb": 43.88,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 26.39
+     },
+     "worker": {
+      "rss_mb": 296.85,
+      "anon_mb": 276.13,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 17.03
+     },
+     "messages": 2120
+    },
+    {
+     "t": 2400.3,
+     "station": {
+      "rss_mb": 59.94,
+      "anon_mb": 43.89,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 26.53
+     },
+     "worker": {
+      "rss_mb": 296.86,
+      "anon_mb": 276.14,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 17.27
+     },
+     "messages": 2130
+    },
+    {
+     "t": 2410.3,
+     "station": {
+      "rss_mb": 60.84,
+      "anon_mb": 44.79,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 26.74
+     },
+     "worker": {
+      "rss_mb": 296.87,
+      "anon_mb": 276.15,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 17.61
+     },
+     "messages": 2140
+    },
+    {
+     "t": 2420.3,
+     "station": {
+      "rss_mb": 60.84,
+      "anon_mb": 44.79,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 26.85
+     },
+     "worker": {
+      "rss_mb": 296.89,
+      "anon_mb": 276.17,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 17.94
+     },
+     "messages": 2150
+    },
+    {
+     "t": 2430.3,
+     "station": {
+      "rss_mb": 60.86,
+      "anon_mb": 44.8,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 26.97
+     },
+     "worker": {
+      "rss_mb": 296.91,
+      "anon_mb": 276.19,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 18.27
+     },
+     "messages": 2160
+    },
+    {
+     "t": 2440.3,
+     "station": {
+      "rss_mb": 59.81,
+      "anon_mb": 43.76,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 27.1
+     },
+     "worker": {
+      "rss_mb": 296.93,
+      "anon_mb": 276.21,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 18.53
+     },
+     "messages": 2168
+    },
+    {
+     "t": 2450.3,
+     "station": {
+      "rss_mb": 59.82,
+      "anon_mb": 43.77,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 27.2
+     },
+     "worker": {
+      "rss_mb": 296.95,
+      "anon_mb": 276.23,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 18.78
+     },
+     "messages": 2176
+    },
+    {
+     "t": 2460.3,
+     "station": {
+      "rss_mb": 59.82,
+      "anon_mb": 43.77,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 27.3
+     },
+     "worker": {
+      "rss_mb": 296.96,
+      "anon_mb": 276.24,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 19.05
+     },
+     "messages": 2183
+    },
+    {
+     "t": 2470.3,
+     "station": {
+      "rss_mb": 59.83,
+      "anon_mb": 43.78,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 27.44
+     },
+     "worker": {
+      "rss_mb": 296.97,
+      "anon_mb": 276.25,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 19.34
+     },
+     "messages": 2191
+    },
+    {
+     "t": 2480.3,
+     "station": {
+      "rss_mb": 59.84,
+      "anon_mb": 43.79,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 27.56
+     },
+     "worker": {
+      "rss_mb": 296.98,
+      "anon_mb": 276.26,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 19.54
+     },
+     "messages": 2200
+    },
+    {
+     "t": 2490.3,
+     "station": {
+      "rss_mb": 59.86,
+      "anon_mb": 43.81,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 27.67
+     },
+     "worker": {
+      "rss_mb": 296.99,
+      "anon_mb": 276.27,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 19.85
+     },
+     "messages": 2210
+    },
+    {
+     "t": 2500.3,
+     "station": {
+      "rss_mb": 59.87,
+      "anon_mb": 43.82,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 27.81
+     },
+     "worker": {
+      "rss_mb": 297.01,
+      "anon_mb": 276.29,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 20.16
+     },
+     "messages": 2220
+    },
+    {
+     "t": 2510.3,
+     "station": {
+      "rss_mb": 59.88,
+      "anon_mb": 43.82,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 27.92
+     },
+     "worker": {
+      "rss_mb": 297.02,
+      "anon_mb": 276.3,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 20.5
+     },
+     "messages": 2230
+    },
+    {
+     "t": 2520.3,
+     "station": {
+      "rss_mb": 59.89,
+      "anon_mb": 43.84,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 28.05
+     },
+     "worker": {
+      "rss_mb": 297.04,
+      "anon_mb": 276.32,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 20.82
+     },
+     "messages": 2240
+    },
+    {
+     "t": 2530.3,
+     "station": {
+      "rss_mb": 59.91,
+      "anon_mb": 43.86,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 28.17
+     },
+     "worker": {
+      "rss_mb": 297.05,
+      "anon_mb": 276.33,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 21.05
+     },
+     "messages": 2247
+    },
+    {
+     "t": 2540.3,
+     "station": {
+      "rss_mb": 59.92,
+      "anon_mb": 43.87,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 28.26
+     },
+     "worker": {
+      "rss_mb": 297.07,
+      "anon_mb": 276.35,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 21.32
+     },
+     "messages": 2254
+    },
+    {
+     "t": 2550.3,
+     "station": {
+      "rss_mb": 59.93,
+      "anon_mb": 43.88,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 28.37
+     },
+     "worker": {
+      "rss_mb": 297.08,
+      "anon_mb": 276.36,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 21.59
+     },
+     "messages": 2261
+    },
+    {
+     "t": 2560.3,
+     "station": {
+      "rss_mb": 59.93,
+      "anon_mb": 43.88,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 28.51
+     },
+     "worker": {
+      "rss_mb": 297.09,
+      "anon_mb": 276.37,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 21.85
+     },
+     "messages": 2270
+    },
+    {
+     "t": 2570.3,
+     "station": {
+      "rss_mb": 59.93,
+      "anon_mb": 43.88,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 28.61
+     },
+     "worker": {
+      "rss_mb": 297.1,
+      "anon_mb": 276.38,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 22.04
+     },
+     "messages": 2280
+    },
+    {
+     "t": 2580.3,
+     "station": {
+      "rss_mb": 59.95,
+      "anon_mb": 43.9,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 28.71
+     },
+     "worker": {
+      "rss_mb": 297.11,
+      "anon_mb": 276.39,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 22.33
+     },
+     "messages": 2290
+    },
+    {
+     "t": 2590.3,
+     "station": {
+      "rss_mb": 59.95,
+      "anon_mb": 43.9,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 28.83
+     },
+     "worker": {
+      "rss_mb": 297.13,
+      "anon_mb": 276.41,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 22.62
+     },
+     "messages": 2300
+    },
+    {
+     "t": 2600.3,
+     "station": {
+      "rss_mb": 59.96,
+      "anon_mb": 43.91,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 28.96
+     },
+     "worker": {
+      "rss_mb": 297.14,
+      "anon_mb": 276.42,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 22.94
+     },
+     "messages": 2310
+    },
+    {
+     "t": 2610.3,
+     "station": {
+      "rss_mb": 59.97,
+      "anon_mb": 43.92,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 29.07
+     },
+     "worker": {
+      "rss_mb": 297.16,
+      "anon_mb": 276.44,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 23.2
+     },
+     "messages": 2318
+    },
+    {
+     "t": 2620.3,
+     "station": {
+      "rss_mb": 59.98,
+      "anon_mb": 43.93,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 29.21
+     },
+     "worker": {
+      "rss_mb": 297.17,
+      "anon_mb": 276.45,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 23.47
+     },
+     "messages": 2326
+    },
+    {
+     "t": 2630.3,
+     "station": {
+      "rss_mb": 59.98,
+      "anon_mb": 43.93,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 29.33
+     },
+     "worker": {
+      "rss_mb": 297.18,
+      "anon_mb": 276.46,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 23.75
+     },
+     "messages": 2334
+    },
+    {
+     "t": 2640.3,
+     "station": {
+      "rss_mb": 59.98,
+      "anon_mb": 43.93,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 29.45
+     },
+     "worker": {
+      "rss_mb": 297.19,
+      "anon_mb": 276.47,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 24.04
+     },
+     "messages": 2341
+    },
+    {
+     "t": 2650.3,
+     "station": {
+      "rss_mb": 59.98,
+      "anon_mb": 43.93,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 29.59
+     },
+     "worker": {
+      "rss_mb": 297.2,
+      "anon_mb": 276.48,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 24.31
+     },
+     "messages": 2350
+    },
+    {
+     "t": 2660.3,
+     "station": {
+      "rss_mb": 59.98,
+      "anon_mb": 43.93,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 29.71
+     },
+     "worker": {
+      "rss_mb": 297.21,
+      "anon_mb": 276.49,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 24.53
+     },
+     "messages": 2360
+    },
+    {
+     "t": 2670.3,
+     "station": {
+      "rss_mb": 59.98,
+      "anon_mb": 43.93,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 29.84
+     },
+     "worker": {
+      "rss_mb": 297.23,
+      "anon_mb": 276.51,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 24.84
+     },
+     "messages": 2370
+    },
+    {
+     "t": 2680.3,
+     "station": {
+      "rss_mb": 59.98,
+      "anon_mb": 43.93,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 29.97
+     },
+     "worker": {
+      "rss_mb": 297.24,
+      "anon_mb": 276.52,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 25.15
+     },
+     "messages": 2380
+    },
+    {
+     "t": 2690.3,
+     "station": {
+      "rss_mb": 59.98,
+      "anon_mb": 43.93,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 30.09
+     },
+     "worker": {
+      "rss_mb": 297.25,
+      "anon_mb": 276.54,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 25.48
+     },
+     "messages": 2390
+    },
+    {
+     "t": 2700.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 30.21
+     },
+     "worker": {
+      "rss_mb": 297.27,
+      "anon_mb": 276.55,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 25.73
+     },
+     "messages": 2398
+    },
+    {
+     "t": 2710.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 30.35
+     },
+     "worker": {
+      "rss_mb": 87.2,
+      "anon_mb": 66.59,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 0.76
+     },
+     "messages": 2410
+    },
+    {
+     "t": 2720.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 30.46
+     },
+     "worker": {
+      "rss_mb": 122.88,
+      "anon_mb": 102.27,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 1.03
+     },
+     "messages": 2418
+    },
+    {
+     "t": 2730.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 30.57
+     },
+     "worker": {
+      "rss_mb": 140.75,
+      "anon_mb": 120.14,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 1.27
+     },
+     "messages": 2426
+    },
+    {
+     "t": 2740.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 30.7
+     },
+     "worker": {
+      "rss_mb": 152.71,
+      "anon_mb": 132.1,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 1.54
+     },
+     "messages": 2434
+    },
+    {
+     "t": 2750.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 30.81
+     },
+     "worker": {
+      "rss_mb": 152.72,
+      "anon_mb": 132.11,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 1.8
+     },
+     "messages": 2442
+    },
+    {
+     "t": 2760.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 30.92
+     },
+     "worker": {
+      "rss_mb": 152.75,
+      "anon_mb": 132.14,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 2.05
+     },
+     "messages": 2450
+    },
+    {
+     "t": 2770.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 31.06
+     },
+     "worker": {
+      "rss_mb": 152.77,
+      "anon_mb": 132.16,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 2.26
+     },
+     "messages": 2460
+    },
+    {
+     "t": 2780.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 31.15
+     },
+     "worker": {
+      "rss_mb": 152.83,
+      "anon_mb": 132.22,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 2.58
+     },
+     "messages": 2470
+    },
+    {
+     "t": 2790.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 31.26
+     },
+     "worker": {
+      "rss_mb": 164.78,
+      "anon_mb": 144.17,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 2.89
+     },
+     "messages": 2480
+    },
+    {
+     "t": 2800.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 31.41
+     },
+     "worker": {
+      "rss_mb": 176.74,
+      "anon_mb": 156.13,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 3.21
+     },
+     "messages": 2490
+    },
+    {
+     "t": 2810.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 31.53
+     },
+     "worker": {
+      "rss_mb": 188.69,
+      "anon_mb": 168.08,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 3.5
+     },
+     "messages": 2498
+    },
+    {
+     "t": 2820.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 31.66
+     },
+     "worker": {
+      "rss_mb": 200.63,
+      "anon_mb": 180.02,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 3.78
+     },
+     "messages": 2506
+    },
+    {
+     "t": 2830.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 31.79
+     },
+     "worker": {
+      "rss_mb": 212.55,
+      "anon_mb": 191.94,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 4.04
+     },
+     "messages": 2514
+    },
+    {
+     "t": 2840.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 31.89
+     },
+     "worker": {
+      "rss_mb": 212.56,
+      "anon_mb": 191.95,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 4.3
+     },
+     "messages": 2522
+    },
+    {
+     "t": 2850.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 32.01
+     },
+     "worker": {
+      "rss_mb": 212.57,
+      "anon_mb": 191.96,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 4.62
+     },
+     "messages": 2530
+    },
+    {
+     "t": 2860.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 32.15
+     },
+     "worker": {
+      "rss_mb": 212.58,
+      "anon_mb": 191.97,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 4.85
+     },
+     "messages": 2540
+    },
+    {
+     "t": 2870.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 32.25
+     },
+     "worker": {
+      "rss_mb": 212.6,
+      "anon_mb": 191.99,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 5.15
+     },
+     "messages": 2550
+    },
+    {
+     "t": 2880.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 32.37
+     },
+     "worker": {
+      "rss_mb": 212.63,
+      "anon_mb": 192.02,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 5.43
+     },
+     "messages": 2560
+    },
+    {
+     "t": 2890.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 32.49
+     },
+     "worker": {
+      "rss_mb": 212.66,
+      "anon_mb": 192.05,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 5.73
+     },
+     "messages": 2569
+    },
+    {
+     "t": 2900.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 32.59
+     },
+     "worker": {
+      "rss_mb": 212.72,
+      "anon_mb": 192.11,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 5.98
+     },
+     "messages": 2576
+    },
+    {
+     "t": 2910.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 32.7
+     },
+     "worker": {
+      "rss_mb": 224.62,
+      "anon_mb": 204.01,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 6.25
+     },
+     "messages": 2584
+    },
+    {
+     "t": 2920.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 32.83
+     },
+     "worker": {
+      "rss_mb": 224.68,
+      "anon_mb": 204.07,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 6.51
+     },
+     "messages": 2592
+    },
+    {
+     "t": 2930.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 32.95
+     },
+     "worker": {
+      "rss_mb": 236.63,
+      "anon_mb": 216.02,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 6.76
+     },
+     "messages": 2600
+    },
+    {
+     "t": 2940.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 33.05
+     },
+     "worker": {
+      "rss_mb": 236.64,
+      "anon_mb": 216.04,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 6.95
+     },
+     "messages": 2610
+    },
+    {
+     "t": 2950.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 33.21
+     },
+     "worker": {
+      "rss_mb": 236.66,
+      "anon_mb": 216.05,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 7.27
+     },
+     "messages": 2620
+    },
+    {
+     "t": 2960.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 33.32
+     },
+     "worker": {
+      "rss_mb": 236.67,
+      "anon_mb": 216.06,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 7.58
+     },
+     "messages": 2630
+    },
+    {
+     "t": 2970.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 33.45
+     },
+     "worker": {
+      "rss_mb": 236.69,
+      "anon_mb": 216.08,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 7.87
+     },
+     "messages": 2640
+    },
+    {
+     "t": 2980.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 33.58
+     },
+     "worker": {
+      "rss_mb": 236.7,
+      "anon_mb": 216.09,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 8.16
+     },
+     "messages": 2649
+    },
+    {
+     "t": 2990.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 33.68
+     },
+     "worker": {
+      "rss_mb": 236.71,
+      "anon_mb": 216.11,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 8.42
+     },
+     "messages": 2656
+    },
+    {
+     "t": 3000.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 33.8
+     },
+     "worker": {
+      "rss_mb": 236.73,
+      "anon_mb": 216.12,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 8.67
+     },
+     "messages": 2664
+    },
+    {
+     "t": 3010.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 33.93
+     },
+     "worker": {
+      "rss_mb": 236.75,
+      "anon_mb": 216.14,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 8.91
+     },
+     "messages": 2672
+    },
+    {
+     "t": 3020.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 34.03
+     },
+     "worker": {
+      "rss_mb": 236.78,
+      "anon_mb": 216.17,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 9.16
+     },
+     "messages": 2680
+    },
+    {
+     "t": 3030.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 34.15
+     },
+     "worker": {
+      "rss_mb": 236.84,
+      "anon_mb": 216.23,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 9.35
+     },
+     "messages": 2690
+    },
+    {
+     "t": 3040.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 34.28
+     },
+     "worker": {
+      "rss_mb": 248.78,
+      "anon_mb": 228.17,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 9.68
+     },
+     "messages": 2700
+    },
+    {
+     "t": 3050.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 34.4
+     },
+     "worker": {
+      "rss_mb": 248.8,
+      "anon_mb": 228.19,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 9.98
+     },
+     "messages": 2710
+    },
+    {
+     "t": 3060.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 34.51
+     },
+     "worker": {
+      "rss_mb": 248.81,
+      "anon_mb": 228.2,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 10.27
+     },
+     "messages": 2720
+    },
+    {
+     "t": 3070.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 34.65
+     },
+     "worker": {
+      "rss_mb": 248.83,
+      "anon_mb": 228.22,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 10.55
+     },
+     "messages": 2728
+    },
+    {
+     "t": 3080.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 34.77
+     },
+     "worker": {
+      "rss_mb": 248.84,
+      "anon_mb": 228.23,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 10.82
+     },
+     "messages": 2736
+    },
+    {
+     "t": 3090.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 34.89
+     },
+     "worker": {
+      "rss_mb": 248.85,
+      "anon_mb": 228.24,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 11.06
+     },
+     "messages": 2744
+    },
+    {
+     "t": 3100.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 35.01
+     },
+     "worker": {
+      "rss_mb": 248.87,
+      "anon_mb": 228.26,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 11.32
+     },
+     "messages": 2752
+    },
+    {
+     "t": 3110.3,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 35.12
+     },
+     "worker": {
+      "rss_mb": 248.88,
+      "anon_mb": 228.27,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 11.57
+     },
+     "messages": 2760
+    },
+    {
+     "t": 3120.4,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 35.26
+     },
+     "worker": {
+      "rss_mb": 248.9,
+      "anon_mb": 228.29,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 11.83
+     },
+     "messages": 2770
+    },
+    {
+     "t": 3130.4,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 35.39
+     },
+     "worker": {
+      "rss_mb": 248.91,
+      "anon_mb": 228.3,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 12.1
+     },
+     "messages": 2780
+    },
+    {
+     "t": 3140.4,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 35.49
+     },
+     "worker": {
+      "rss_mb": 260.86,
+      "anon_mb": 240.25,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 12.39
+     },
+     "messages": 2790
+    },
+    {
+     "t": 3150.4,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 35.6
+     },
+     "worker": {
+      "rss_mb": 272.77,
+      "anon_mb": 252.16,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 12.68
+     },
+     "messages": 2800
+    },
+    {
+     "t": 3160.4,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 35.72
+     },
+     "worker": {
+      "rss_mb": 272.79,
+      "anon_mb": 252.18,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 12.92
+     },
+     "messages": 2808
+    },
+    {
+     "t": 3170.4,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 35.81
+     },
+     "worker": {
+      "rss_mb": 272.8,
+      "anon_mb": 252.19,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 13.17
+     },
+     "messages": 2815
+    },
+    {
+     "t": 3180.4,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 35.92
+     },
+     "worker": {
+      "rss_mb": 272.81,
+      "anon_mb": 252.2,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 13.44
+     },
+     "messages": 2822
+    },
+    {
+     "t": 3190.4,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 36.05
+     },
+     "worker": {
+      "rss_mb": 272.82,
+      "anon_mb": 252.21,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 13.69
+     },
+     "messages": 2830
+    },
+    {
+     "t": 3200.4,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 36.17
+     },
+     "worker": {
+      "rss_mb": 272.83,
+      "anon_mb": 252.22,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 13.91
+     },
+     "messages": 2840
+    },
+    {
+     "t": 3210.4,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 36.28
+     },
+     "worker": {
+      "rss_mb": 272.84,
+      "anon_mb": 252.23,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 14.16
+     },
+     "messages": 2850
+    },
+    {
+     "t": 3220.4,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 36.41
+     },
+     "worker": {
+      "rss_mb": 272.86,
+      "anon_mb": 252.25,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 14.45
+     },
+     "messages": 2860
+    },
+    {
+     "t": 3230.4,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 36.52
+     },
+     "worker": {
+      "rss_mb": 272.88,
+      "anon_mb": 252.27,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 14.76
+     },
+     "messages": 2870
+    },
+    {
+     "t": 3240.4,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 36.61
+     },
+     "worker": {
+      "rss_mb": 272.9,
+      "anon_mb": 252.29,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 15.04
+     },
+     "messages": 2879
+    },
+    {
+     "t": 3250.4,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 36.75
+     },
+     "worker": {
+      "rss_mb": 272.95,
+      "anon_mb": 252.34,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 15.28
+     },
+     "messages": 2887
+    },
+    {
+     "t": 3260.4,
+     "station": {
+      "rss_mb": 59.99,
+      "anon_mb": 43.94,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 36.87
+     },
+     "worker": {
+      "rss_mb": 272.97,
+      "anon_mb": 252.36,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 15.56
+     },
+     "messages": 2894
+    },
+    {
+     "t": 3270.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 37.01
+     },
+     "worker": {
+      "rss_mb": 125.05,
+      "anon_mb": 104.44,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 15.87
+     },
+     "messages": 2902
+    },
+    {
+     "t": 3280.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 37.17
+     },
+     "worker": {
+      "rss_mb": 142.84,
+      "anon_mb": 122.23,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 16.13
+     },
+     "messages": 2910
+    },
+    {
+     "t": 3290.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 37.3
+     },
+     "worker": {
+      "rss_mb": 142.85,
+      "anon_mb": 122.24,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 16.35
+     },
+     "messages": 2920
+    },
+    {
+     "t": 3300.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 37.44
+     },
+     "worker": {
+      "rss_mb": 154.72,
+      "anon_mb": 134.11,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 16.67
+     },
+     "messages": 2930
+    },
+    {
+     "t": 3310.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 37.59
+     },
+     "worker": {
+      "rss_mb": 166.59,
+      "anon_mb": 145.98,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 16.97
+     },
+     "messages": 2940
+    },
+    {
+     "t": 3320.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 37.7
+     },
+     "worker": {
+      "rss_mb": 178.46,
+      "anon_mb": 157.86,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 17.28
+     },
+     "messages": 2950
+    },
+    {
+     "t": 3330.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 37.81
+     },
+     "worker": {
+      "rss_mb": 190.34,
+      "anon_mb": 169.73,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 17.55
+     },
+     "messages": 2959
+    },
+    {
+     "t": 3340.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 37.94
+     },
+     "worker": {
+      "rss_mb": 202.21,
+      "anon_mb": 181.6,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 17.81
+     },
+     "messages": 2966
+    },
+    {
+     "t": 3350.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 38.05
+     },
+     "worker": {
+      "rss_mb": 202.22,
+      "anon_mb": 181.61,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 18.04
+     },
+     "messages": 2974
+    },
+    {
+     "t": 3360.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 38.18
+     },
+     "worker": {
+      "rss_mb": 202.23,
+      "anon_mb": 181.62,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 18.31
+     },
+     "messages": 2982
+    },
+    {
+     "t": 3370.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 38.3
+     },
+     "worker": {
+      "rss_mb": 202.24,
+      "anon_mb": 181.63,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 18.54
+     },
+     "messages": 2990
+    },
+    {
+     "t": 3380.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 38.42
+     },
+     "worker": {
+      "rss_mb": 202.25,
+      "anon_mb": 181.64,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 18.72
+     },
+     "messages": 3000
+    },
+    {
+     "t": 3390.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 38.53
+     },
+     "worker": {
+      "rss_mb": 202.27,
+      "anon_mb": 181.66,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 19.04
+     },
+     "messages": 3010
+    },
+    {
+     "t": 3400.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 38.69
+     },
+     "worker": {
+      "rss_mb": 202.28,
+      "anon_mb": 181.67,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 19.37
+     },
+     "messages": 3020
+    },
+    {
+     "t": 3410.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 38.82
+     },
+     "worker": {
+      "rss_mb": 214.15,
+      "anon_mb": 193.54,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 19.73
+     },
+     "messages": 3030
+    },
+    {
+     "t": 3420.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 38.96
+     },
+     "worker": {
+      "rss_mb": 226.03,
+      "anon_mb": 205.42,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 20.05
+     },
+     "messages": 3038
+    },
+    {
+     "t": 3430.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 39.13
+     },
+     "worker": {
+      "rss_mb": 237.9,
+      "anon_mb": 217.29,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 20.37
+     },
+     "messages": 3046
+    },
+    {
+     "t": 3440.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 39.26
+     },
+     "worker": {
+      "rss_mb": 249.77,
+      "anon_mb": 229.16,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 20.67
+     },
+     "messages": 3053
+    },
+    {
+     "t": 3450.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 39.4
+     },
+     "worker": {
+      "rss_mb": 249.78,
+      "anon_mb": 229.17,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 20.97
+     },
+     "messages": 3060
+    },
+    {
+     "t": 3460.4,
+     "station": {
+      "rss_mb": 60.0,
+      "anon_mb": 43.95,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 39.55
+     },
+     "worker": {
+      "rss_mb": 249.79,
+      "anon_mb": 229.18,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 21.25
+     },
+     "messages": 3070
+    },
+    {
+     "t": 3470.4,
+     "station": {
+      "rss_mb": 60.03,
+      "anon_mb": 43.98,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 39.69
+     },
+     "worker": {
+      "rss_mb": 249.8,
+      "anon_mb": 229.19,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 21.5
+     },
+     "messages": 3080
+    },
+    {
+     "t": 3480.4,
+     "station": {
+      "rss_mb": 60.03,
+      "anon_mb": 43.98,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 39.82
+     },
+     "worker": {
+      "rss_mb": 249.81,
+      "anon_mb": 229.2,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 21.83
+     },
+     "messages": 3090
+    },
+    {
+     "t": 3490.4,
+     "station": {
+      "rss_mb": 60.03,
+      "anon_mb": 43.98,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 39.96
+     },
+     "worker": {
+      "rss_mb": 249.83,
+      "anon_mb": 229.22,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 22.11
+     },
+     "messages": 3100
+    },
+    {
+     "t": 3500.4,
+     "station": {
+      "rss_mb": 60.03,
+      "anon_mb": 43.98,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 40.06
+     },
+     "worker": {
+      "rss_mb": 249.84,
+      "anon_mb": 229.23,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 22.38
+     },
+     "messages": 3109
+    },
+    {
+     "t": 3510.4,
+     "station": {
+      "rss_mb": 60.03,
+      "anon_mb": 43.98,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 40.18
+     },
+     "worker": {
+      "rss_mb": 249.86,
+      "anon_mb": 229.25,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 22.63
+     },
+     "messages": 3117
+    },
+    {
+     "t": 3520.4,
+     "station": {
+      "rss_mb": 60.03,
+      "anon_mb": 43.98,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 40.33
+     },
+     "worker": {
+      "rss_mb": 249.87,
+      "anon_mb": 229.26,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 22.88
+     },
+     "messages": 3125
+    },
+    {
+     "t": 3530.4,
+     "station": {
+      "rss_mb": 60.03,
+      "anon_mb": 43.98,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 40.44
+     },
+     "worker": {
+      "rss_mb": 249.88,
+      "anon_mb": 229.27,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 23.14
+     },
+     "messages": 3132
+    },
+    {
+     "t": 3540.4,
+     "station": {
+      "rss_mb": 60.03,
+      "anon_mb": 43.98,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 40.55
+     },
+     "worker": {
+      "rss_mb": 261.76,
+      "anon_mb": 241.15,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 23.4
+     },
+     "messages": 3140
+    },
+    {
+     "t": 3550.4,
+     "station": {
+      "rss_mb": 60.03,
+      "anon_mb": 43.98,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 40.7
+     },
+     "worker": {
+      "rss_mb": 261.78,
+      "anon_mb": 241.17,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 23.59
+     },
+     "messages": 3150
+    },
+    {
+     "t": 3560.4,
+     "station": {
+      "rss_mb": 60.03,
+      "anon_mb": 43.98,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 40.82
+     },
+     "worker": {
+      "rss_mb": 261.79,
+      "anon_mb": 241.18,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 23.88
+     },
+     "messages": 3160
+    },
+    {
+     "t": 3570.4,
+     "station": {
+      "rss_mb": 60.03,
+      "anon_mb": 43.98,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 40.94
+     },
+     "worker": {
+      "rss_mb": 261.81,
+      "anon_mb": 241.2,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 24.17
+     },
+     "messages": 3170
+    },
+    {
+     "t": 3580.4,
+     "station": {
+      "rss_mb": 60.03,
+      "anon_mb": 43.98,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 41.08
+     },
+     "worker": {
+      "rss_mb": 261.82,
+      "anon_mb": 241.21,
+      "threads": 5,
+      "fds": 4,
+      "cpu_s": 24.49
+     },
+     "messages": 3180
+    },
+    {
+     "t": 3590.4,
+     "station": {
+      "rss_mb": 60.03,
+      "anon_mb": 43.98,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 41.2
+     },
+     "worker": {
+      "rss_mb": 261.84,
+      "anon_mb": 241.23,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 24.76
+     },
+     "messages": 3189
+    },
+    {
+     "t": 3600.4,
+     "station": {
+      "rss_mb": 60.07,
+      "anon_mb": 44.02,
+      "threads": 8,
+      "fds": 14,
+      "cpu_s": 41.32
+     },
+     "worker": {
+      "rss_mb": 261.85,
+      "anon_mb": 241.24,
+      "threads": 6,
+      "fds": 6,
+      "cpu_s": 24.99
+     },
+     "messages": 3197
+    }
+   ],
+   "worker_kills_at_s": [
+    900,
+    1801,
+    2702
+   ],
+   "backups": [
+    174745,
+    343830
+   ],
+   "duplicate_rows": 0,
+   "integrity": "ok",
+   "db_mb": 2.63
+  }
+ },
+ "total_s": 3602
+}
