@@ -1,0 +1,20 @@
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -917,7 +917,7 @@
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SET_FINALS"
+ msgid "Final letters by themselves"
+-msgstr "אותיות סופיות אוטומטית"
++msgstr "סופיות אוטומטית"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SET_NOTICES"
+@@ -937,7 +937,7 @@
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SET_ROUTE"
+ msgid "New messages go"
+-msgstr "הודעות חדשות יוצאות"
++msgstr "שליחה"
+ 
+ #: core/m17link/m17link_ui.c core/ui/ui_menus.c
+ msgctxt "M17L_VALUE_ON"

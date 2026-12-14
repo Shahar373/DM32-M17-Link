@@ -128,9 +128,9 @@ HE = {
     # Sharing settings
     "M17A_TITLE_STATIONS": "תחנות שנשמעו", "M17A_SET_LOC": "שיתוף המיקום שלי", "M17A_SET_BAT": "שיתוף הסוללה שלי",
     "M17A_SET_RECEIPTS": "שליחת אישורי מסירה", "M17A_SET_ASK": "בקשת אישורי מסירה", "M17A_SET_KEYPAD": "מקלדת עברית",
-    "M17A_SET_KEYPAD_B": "B, טלפון", "M17A_SET_KEYPAD_A": "A, אלפבית", "M17A_SET_FINALS": "אותיות סופיות אוטומטית",
+    "M17A_SET_KEYPAD_B": "B, טלפון", "M17A_SET_KEYPAD_A": "A, אלפבית", "M17A_SET_FINALS": "סופיות אוטומטית",
     "M17A_SET_NOTICES": "התראות", "M17A_SET_NOTICES_LIST": "רשימה בלבד", "M17A_SET_NOTICES_POP": "חלון ורשימה",
-    "M17A_SET_ROUTE": "הודעות חדשות יוצאות", "M17A_TITLE_SET": "שיתוף",
+    "M17A_SET_ROUTE": "שליחה", "M17A_TITLE_SET": "שיתוף",
     # M17 apps, health
     "M17A_ROW_MESSAGES": "הודעות", "M17A_ROW_LT": "בדיקת קישור", "M17A_ROW_HEALTH": "מצב המכשיר",
     "M17A_ROW_SCOPE": "סורק (RX בלבד)", "M17A_VALUE_ON": "פועל", "M17A_VALUE_TRIAL_OFF": "כבוי (ניסיון)",
