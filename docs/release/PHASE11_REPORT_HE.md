@@ -49,7 +49,8 @@
 | `f13064c` | עברית: שתי שורות שנחתכו (overlay 0307); מסמכי לוקליזציה |
 | `5f8f343` | CI: בניית integration, preflight, בדיקת מחסנית ושער UI |
 | `3620d9b` | חבילה חזותית ודוח זיכרון |
-| HEAD_DOCS | מסמכים אחרונים (דוח זה, רגרסיה, בעיות ידועות, העברה ל-ChatGPT) |
+| `ff809d7` | מסמכי שלב 11: מצב, מפת דרכים, בעיות ידועות, רגרסיה, העברה ל-ChatGPT, דוח זה |
+| (הקומיט הבא) | מילוי תוצאות CI ו-PR בדוחות |
 
 ## 3. ממצאי בסיס (ראש שלב 10)
 
@@ -343,7 +344,10 @@ docs/phase11/DATA_ONLY_RADIO_UI.md ממפה את מה שהמכשיר כבר מצ
 
 ## 26. מצב PR ו-CI
 
-PR_CI_HE
+- **PR:** ‏#2, עדיין **טיוטה**, לא מוזג. התיאור עודכן עם פרק לשלב 11.
+- **CI ב-`ff809d7`:** כל 9 העבודות ירוקות, גם ב-push וגם ב-pull_request: ‏linux, ‏gateway, ‏firmware, ‏sanitizers, ‏windows-msvc, ‏windows-mingw-cross, ‏windows-validation, ‏codec2-research, ‏release.
+- עבודת firmware בונה עכשיו גם את m17link-integration, מריצה עליה preflight ובדיקת מחסנית, והשער החדש הדפיס 392 בתים פנויים ל-UI.
+- תמונת m17link-integration של CI ב-`ff809d7` ‏(`a15ffd70…`) זהה בית-בבית לבנייה מקומית באותו commit.
 
 ## שחזור
 

@@ -94,4 +94,8 @@ The image carries the M17Link commit's time (`build_profiles.sh` passes `RFOUNDR
 
 ## CI
 
-CI_STATUS
+GitHub Actions `ci` at `ff809d7` (the Phase 11 docs commit), both the push run (49296481563) and the pull_request run (49296497637): **all 9 jobs green**: linux, gateway, firmware, sanitizers, windows-msvc, windows-mingw-cross, windows-validation, codec2-research, release.
+
+- The firmware job now builds, preflights and stack-checks m17link-integration, and its new gate printed `ui ... free 392` (at least 384 required).
+- CI's m17link-integration image at `ff809d7` is sha256 `a15ffd70…`. A local `build_profiles.sh m17link-integration` at the same commit gave the same sha256: local and CI builds are byte-identical.
+- Earlier Phase 11 commits (`73cdf7a`, `495b410`, `3620d9b` push) were green as well.
