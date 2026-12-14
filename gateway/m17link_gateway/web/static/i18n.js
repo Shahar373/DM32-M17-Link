@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: MIT
+// Hebrew strings for the dashboard (English is the key). Missing entries fall back to English.
+"use strict";
+window.I18N = { he: {
+  "Overview": "סקירה", "Conversations": "שיחות", "Contacts": "אנשי קשר", "Devices": "מכשירים", "Link Quality": "איכות קישור",
+  "Transfer Center": "מרכז העברות", "Voice": "קול", "Queue": "תור", "Radio Health": "תקינות המכשיר",
+  "Gateway Health": "תקינות השער", "Telegram": "טלגרם", "Event Log": "יומן אירועים", "Settings": "הגדרות",
+  "SIMULATION": "סימולציה", "Live": "מחובר", "Reconnecting…": "מתחבר מחדש…", "Sign in": "כניסה", "Sign out": "יציאה",
+  "Sign in again": "יש להיכנס שוב", "Error": "שגיאה", "unavailable": "לא זמין", "yes": "כן", "no": "לא", "never": "אף פעם",
+  "{n} s ago": "לפני {n} שנ׳", "{n} min ago": "לפני {n} דק׳", "{n} h ago": "לפני {n} שע׳", "ago": "לפני",
+  "Gateway": "שער", "Gateway radio": "מכשיר השער", "Status": "מצב", "Uptime": "זמן פעולה", "Version": "גרסה", "Mode": "מצב פעולה",
+  "radio": "רדיו", "Connection": "חיבור", "Callsign": "אות קריאה", "Transport": "ממשק", "Firmware": "קושחה",
+  "Status extension": "הרחבת מצב", "none (legacy)": "אין (ישן)", "Host TX armed": "שידור מהמחשב מאושר", "TX inhibit": "חסימת שידור",
+  "Channel CAN": "CAN של הערוץ", "Channel busy": "ערוץ תפוס", "not reported": "לא מדווח", "Status age": "גיל המצב",
+  "Simulated radio: a protocol model, no RF.": "מכשיר מדומה: מודל פרוטוקול, ללא שידור RF.",
+  "connected": "מחובר", "disconnected": "מנותק", "reconnecting": "מתחבר מחדש", "unsupported": "לא נתמך", "connecting": "מתחבר",
+  "ok": "תקין", "degraded": "פגום חלקית", "up": "פעיל", "down": "מנותק",
+  "Messages today": "הודעות היום", "received": "התקבלו", "sent": "נשלחו", "delivered": "נמסרו", "failed": "נכשלו",
+  "waiting": "ממתינות", "need authorization": "דורשות אישור", "Open the queue": "פתח את התור",
+  "Disabled": "כבוי", "mock (offline)": "מדומה (לא מקוון)", "bot": "בוט", "Problem": "בעיה", "Updates": "עדכונים", "Sent": "נשלחו",
+  "Host": "מחשב מארח", "CPU": "מעבד", "Memory": "זיכרון", "Temperature": "טמפרטורה", "Disk": "דיסק",
+  "Measured on this computer, whatever it is.": "נמדד במחשב הזה, יהיה אשר יהיה.",
+  "Last heard": "נשמע לאחרונה", "No station heard yet.": "עדיין לא נשמעה אף תחנה.",
+  "Heard is not online: M17 has no presence. This only says when the gateway last received the station.":
+    "\"נשמע\" אינו \"מחובר\": ב-M17 אין נוכחות. זה רק מציין מתי השער קלט את התחנה לאחרונה.",
+  "Recent messages": "הודעות אחרונות", "Recent events": "אירועים אחרונים", "No messages.": "אין הודעות.",
+  "(receipt)": "(אישור קבלה)", "Open": "פתח", "Pick a conversation.": "בחר שיחה.", "via": "דרך",
+  "Message to": "הודעה אל", "bytes": "בתים", "Send": "שלח", "Link quality": "איכות קישור",
+  "Queued: waiting for authorization": "בתור: ממתינה לאישור",
+  "Hebrew and English are counted in UTF-8 bytes: a Hebrew letter takes 2. Nothing is cut: a longer text is refused.":
+    "עברית ואנגלית נספרות בבתים של UTF-8: אות עברית תופסת 2. שום דבר לא נחתך: טקסט ארוך מדי נדחה.",
+  "Sending puts the message in the queue. It goes on air only after a person authorizes it and the radio's operator confirms Host TX on the radio.":
+    "שליחה מכניסה את ההודעה לתור. היא משודרת רק אחרי שאדם מאשר אותה ומפעיל המכשיר מאשר שידור מהמחשב במכשיר עצמו.",
+  "Name": "שם", "Received": "התקבלו", "Delivered": "נמסרו", "Failed": "נכשלו", "Edit": "עריכה", "Saved": "נשמר",
+  "Name for": "שם עבור", "Telegram user id to notify (number, empty for none)": "מזהה משתמש טלגרם להתראות (מספר, ריק ללא)",
+  "Last heard is when the gateway last received the station. It is not a presence or online indicator.":
+    "\"נשמע לאחרונה\" הוא הזמן שבו השער קלט את התחנה לאחרונה. זה אינו מחוון נוכחות או חיבור.",
+  "Radios connected to the gateway": "מכשירים המחוברים לשער", "Device": "מכשיר", "Profile": "פרופיל", "Capabilities": "יכולות",
+  "Last seen": "נראה לאחרונה", "Stations heard": "תחנות שנשמעו", "last heard is not online: M17 has no presence": "\"נשמע לאחרונה\" אינו \"מחובר\": ב-M17 אין נוכחות",
+  "Station": "תחנה", "Gateway evidence": "ראיות השער", "Packets received": "מנות שהתקבלו", "Delivered to the station": "נמסרו לתחנה",
+  "Last voice transmission (radio's counts)": "שידור הקול האחרון (מוני המכשיר)", "Frames": "מסגרות", "Good frames": "מסגרות תקינות",
+  "Bad frames": "מסגרות פגומות", "LICH failures": "כשלי LICH", "Corrected bits": "ביטים שתוקנו", "RSSI average": "RSSI ממוצע",
+  "SCALED": "מוקטן", "Counts were scaled down during a long transmission. The percentages are still accurate. This is not a reception fault.":
+    "המונים הוקטנו במהלך שידור ארוך. האחוזים עדיין מדויקים. זו אינה תקלת קליטה.",
+  "Unavailable: the radio has not measured a voice transmission from this station.": "לא זמין: המכשיר לא מדד שידור קול מהתחנה הזו.",
+  "Transmissions": "שידורים", "Time": "שעה", "Good": "תקינות", "LICH": "LICH", "RSSI": "RSSI", "None.": "אין.",
+  "Every value comes from the radio's own counters. Nothing is estimated: BER, SNR and distance are not measured and are not shown.":
+    "כל ערך מגיע מהמונים של המכשיר עצמו. שום דבר אינו מוערך: BER, SNR ומרחק אינם נמדדים ואינם מוצגים.",
+  "Direction": "כיוון", "in": "נכנס", "out": "יוצא", "Size": "גודל", "Progress": "התקדמות", "State": "מצב",
+  "No transfers yet.": "עדיין אין העברות.", "done": "הושלם", "sending": "נשלח", "receiving": "מתקבל",
+  "Voice messages need libcodec2 on the gateway: not found.": "הודעות קוליות דורשות libcodec2 בשער: לא נמצא.",
+  "Payload": "מטען", "on air at the packet rate": "זמן שידור בקצב המנות", "estimate": "הערכה",
+  "Voice message queued": "ההודעה הקולית נכנסה לתור", "Choose a WAV file": "בחר קובץ WAV",
+  "New voice message": "הודעה קולית חדשה", "Send a synthetic test message": "שלח הודעת בדיקה סינתטית", "Send WAV": "שלח WAV",
+  "Encoded on the gateway with Codec2 and sent as a file transfer. Test audio is synthetic: no recordings of people are used.":
+    "מקודד בשער עם Codec2 ונשלח כהעברת קובץ. שמע הבדיקה סינתטי: לא נעשה שימוש בהקלטות של אנשים.",
+  "Every transmission still needs a person's authorization and the radio's Host TX confirmation.":
+    "כל שידור עדיין דורש אישור של אדם ואישור שידור מהמחשב במכשיר.",
+  "Codec": "קודק", "Library": "ספרייה", "Modes": "מצבים", "Container": "מכל", "Voice messages": "הודעות קוליות",
+  "Duration": "משך", "Bytes": "בתים", "Integrity": "שלמות", "Play": "נגן", "No voice messages yet.": "עדיין אין הודעות קוליות.",
+  "Authorize": "אשר", "Authorized": "אושרה", "Cancel": "בטל", "Cancelled": "בוטלה", "Retry": "נסה שוב", "Queued again": "חזרה לתור",
+  "Transmission control": "בקרת שידור", "Radio": "מכשיר", "Ask the radio for Host TX": "בקש מהמכשיר שידור מהמחשב",
+  "The radio shows its Host TX question": "המכשיר מציג את שאלת השידור מהמחשב",
+  "Two separate permissions: a person here authorizes each transmission, and the radio's operator confirms Host TX on the radio. The gateway can never arm the radio.":
+    "שתי הרשאות נפרדות: אדם כאן מאשר כל שידור, ומפעיל המכשיר מאשר שידור מהמחשב במכשיר. השער לעולם אינו יכול לאשר שידור במקום המכשיר.",
+  "After a gateway restart, every waiting message needs a new authorization. Nothing is sent automatically.":
+    "אחרי הפעלה מחדש של השער, כל הודעה ממתינה דורשת אישור חדש. שום דבר אינו נשלח אוטומטית.",
+  "Created": "נוצרה", "To": "אל", "Text": "טקסט", "Attempts": "ניסיונות", "Expires": "תפוגה", "The queue is empty.": "התור ריק.",
+  "Failed and expired": "נכשלו ופגו",
+  "Counters": "מונים", "Last result": "תוצאה אחרונה", "Last refusal": "דחייה אחרונה", "Queued in the radio": "בתור במכשיר",
+  "Restarts seen": "הפעלות מחדש שזוהו", "Reconnects": "התחברויות מחדש", "Last error": "שגיאה אחרונה",
+  "Radio's own health view": "תצוגת התקינות של המכשיר", "Not configured: set [radio] view_url to read the radio's HTTP view.":
+    "לא הוגדר: קבע [radio] view_url כדי לקרוא את תצוגת ה-HTTP של המכשיר.", "Connection history": "היסטוריית חיבור",
+  "Channel busy and receive activity are not reported: squelch is not M17 activity, and the firmware's channel fields are not validated on hardware yet.":
+    "ערוץ תפוס ופעילות קליטה אינם מדווחים: סקוולץ' אינו פעילות M17, ושדות הערוץ של הקושחה עדיין לא אומתו על חומרה.",
+  "Pump": "לולאה ראשית", "running": "פועלת", "stopped": "עצורה", "Slowest pump pass": "המעבר האיטי ביותר",
+  "WebSocket clients": "לקוחות WebSocket", "Events published": "אירועים שפורסמו", "Machine": "מחשב", "CPU (all)": "מעבד (כולל)",
+  "CPU (gateway)": "מעבד (השער)", "Gateway memory": "זיכרון השער", "Load": "עומס", "Database": "מסד נתונים", "Writes": "כתיבות",
+  "CPU (all) %": "מעבד (כולל) %", "Memory %": "זיכרון %", "Queue depth": "עומק התור", "Temperature °C": "טמפרטורה °C",
+  "Not enough samples yet.": "עדיין אין מספיק דגימות.",
+  "Measured on the computer the gateway runs on. Numbers from a development PC are not Raspberry Pi numbers.":
+    "נמדד במחשב שעליו השער פועל. מספרים ממחשב פיתוח אינם מספרים של Raspberry Pi.",
+  "The Telegram channel is disabled. See docs/phase10/TELEGRAM.md to enable it.": "ערוץ הטלגרם כבוי. ראה docs/phase10/TELEGRAM.md כדי להפעיל אותו.",
+  "Mock Telegram (offline)": "טלגרם מדומה (לא מקוון)", "Say": "אמור", "Sent to the mock bot": "נשלח לבוט המדומה",
+  "Nothing here reaches Telegram: the bot and its users are simulated.": "שום דבר כאן אינו מגיע לטלגרם: הבוט והמשתמשים מדומים.",
+  "Accounts": "חשבונות", "Access is by numeric Telegram user id only.": "הגישה לפי מזהה משתמש טלגרם מספרי בלבד.",
+  "admin": "מנהל", "operator": "מפעיל", "viewer": "צופה", "none": "ללא", "Recent Telegram traffic": "תעבורת טלגרם אחרונה",
+  "system": "מערכת", "connection": "חיבורים", "audit": "ביקורת", "at": "זמן", "level": "רמה", "kind": "סוג", "text": "טקסט",
+  "data": "נתונים", "channel": "ערוץ", "state": "מצב", "detail": "פירוט", "actor": "מבצע", "action": "פעולה", "target": "יעד",
+  "Configuration (read only)": "תצורה (לקריאה בלבד)", "Edit /etc/m17link-gateway/gateway.toml and restart the service. Secrets are never shown.":
+    "ערוך את ‎/etc/m17link-gateway/gateway.toml והפעל מחדש את השירות. סודות לעולם אינם מוצגים.",
+  "Database and tokens": "מסד נתונים ואסימונים", "Schema": "סכימה", "revoked": "בוטל", "Back up the database": "גבה את מסד הנתונים",
+  "Backup written": "הגיבוי נכתב", "Tokens are created with: m17link-gateway token create NAME ROLE": "אסימונים נוצרים עם: m17link-gateway token create NAME ROLE",
+  "Use an API token. Create one on the gateway: m17link-gateway token create NAME ROLE": "השתמש באסימון API. צור אחד בשער: m17link-gateway token create NAME ROLE",
+  "Simulation controls": "בקרות סימולציה", "A station's message": "הודעה של תחנה", "Station sends": "התחנה שולחת",
+  "The simulated station transmitted": "התחנה המדומה שידרה", "Radio operator: confirm Host TX": "מפעיל המכשיר: אשר שידור מהמחשב",
+  "Host TX confirmed on the simulated radio": "שידור מהמחשב אושר במכשיר המדומה", "Unplug radio": "נתק מכשיר", "Plug radio in": "חבר מכשיר",
+  "These buttons play the remote stations and the gateway radio's operator. They exist only in a simulated gateway.":
+    "הכפתורים האלה מגלמים את התחנות המרוחקות ואת מפעיל מכשיר השער. הם קיימים רק בשער מדומה.",
+  "web": "ווב", "studio": "Studio", "telegram ": "טלגרם",
+  "CREATED": "נוצרה", "QUEUED": "בתור", "WAITING_FOR_RADIO": "ממתינה למכשיר", "WAITING_FOR_AUTHORIZATION": "ממתינה לאישור",
+  "SUBMITTED": "נמסרה ל-SDK", "TRANSMITTING": "בשידור", "SENT": "שודרה", "AWAITING_ACK": "ממתינה לאישור קבלה",
+  "DELIVERED": "נמסרה", "FAILED": "נכשלה", "EXPIRED": "פגה", "CANCELLED": "בוטלה", "RECEIVED": "התקבלה",
+  "Quick reply profiles": "פרופילי תשובות מהירות", "Radio's quick replies": "התשובות המהירות במכשיר", "Read from the radio": "קרא מהמכשיר",
+  "Save as profile": "שמור כפרופיל", "Compare": "השווה", "Restore to the radio": "שחזר למכשיר", "Export": "ייצוא", "Import": "ייבוא",
+  "Delete": "מחק", "Profiles": "פרופילים", "Restore written and read back: identical": "השחזור נכתב ונקרא בחזרה: זהה",
+  "Nothing is written to a radio automatically. A restore needs your confirmation and is verified by reading it back.":
+    "שום דבר אינו נכתב למכשיר אוטומטית. שחזור דורש את אישורך ומאומת בקריאה חוזרת.",
+  "Write these quick replies to the radio? Its current list is replaced.": "לכתוב את התשובות המהירות האלה למכשיר? הרשימה הנוכחית שלו תוחלף.",
+  "Profile name": "שם הפרופיל", "Paste profile JSON": "הדבק JSON של פרופיל", "Imported": "יובא", "Deleted": "נמחק",
+  "Difference": "הבדל", "same": "זהה", "only in the profile": "רק בפרופיל", "only in the radio": "רק במכשיר", "changed": "שונה",
+  "Slot": "משבצת", "Radio": "מכשיר", "Profile ": "פרופיל",
+}};

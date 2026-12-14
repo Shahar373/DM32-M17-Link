@@ -1,0 +1,196 @@
+# SPDX-License-Identifier: MIT
+"""m17link-gateway command line.
+
+  run           start the gateway (config: --config or /etc/m17link-gateway/gateway.toml)
+  demo          the offline demo: simulated radios, mock Telegram, dashboard (nothing leaves this computer)
+  check-config  validate a configuration file
+  example-config  print a commented configuration
+  init-db       create or migrate the database
+  token create NAME ROLE | token list | token revoke PREFIX
+  backup DEST | restore SRC (the gateway must be stopped)
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import socket
+import sys
+import threading
+
+from . import __version__
+from . import auth as A
+from . import config as C
+from . import db as D
+
+DEFAULT_CONFIG = "/etc/m17link-gateway/gateway.toml"
+
+
+def _cfg(path: str | None) -> C.Config:
+    if path is None and os.path.exists(DEFAULT_CONFIG):
+        path = DEFAULT_CONFIG
+    return C.load(path)
+
+
+def _db(cfg: C.Config) -> D.Database:
+    os.makedirs(cfg.gateway.data_dir, mode=0o750, exist_ok=True)
+    return D.Database(os.path.join(cfg.gateway.data_dir, "gateway.sqlite3"))
+
+
+def sd_notify(msg: str) -> None:
+    """systemd Type=notify (no dependency): READY=1, STOPPING=1, WATCHDOG=1."""
+    addr = os.environ.get("NOTIFY_SOCKET")
+    if not addr:
+        return
+    if addr.startswith("@"):
+        addr = "\0" + addr[1:]
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
+            s.connect(addr)
+            s.send(msg.encode())
+    except OSError:
+        pass
+
+
+def serve(gw, host: str, port: int, banner: str = "") -> int:
+    import uvicorn
+
+    from .web.server import create_app
+    app = create_app(gw)
+    server = uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_level="warning", access_log=False,
+                                           ws_ping_interval=None, lifespan="off"))
+    stop_wd = threading.Event()
+
+    def watchdog():
+        while not stop_wd.wait(10):
+            if gw.core.health()["pump_alive"]:
+                sd_notify("WATCHDOG=1")
+
+    threading.Thread(target=watchdog, daemon=True, name="sd-watchdog").start()
+    if banner:
+        print(banner, flush=True)
+    sd_notify("READY=1")
+    try:
+        server.run()
+    finally:
+        sd_notify("STOPPING=1")
+        stop_wd.set()
+        gw.stop()
+    return 0
+
+
+def cmd_run(a) -> int:
+    from .app import Gateway
+    cfg = _cfg(a.config)
+    gw = Gateway(cfg)
+    print(f"m17link-gateway {__version__}: radio {cfg.radio.transport}"
+          f"{' (SIMULATION)' if cfg.simulated else ''}, http://{cfg.api.bind}:{cfg.api.port}/", flush=True)
+    return serve(gw, cfg.api.bind, cfg.api.port)
+
+
+def cmd_demo(a) -> int:
+    from .app import Gateway
+    data = a.data_dir or os.path.abspath("gateway-demo-data")
+    cfg = C.from_dict({"gateway": {"data_dir": data, "callsign": "4X1GW", "name": "M17Link demo gateway"},
+                       "radio": {"transport": "simulation"},
+                       "authorization": {"mode": "simulated-auto" if a.auto else "manual"},
+                       "telegram": {"enabled": True, "mode": "mock", "allowed_users": [1001, 1002],
+                                    "admins": [1001], "readonly": [1003], "notify_users": [1001]},
+                       "simulation": {"stations": ["4X1AAA", "4X1BBB", "4X1CCC"], "seed": 7},
+                       "api": {"port": a.port}})
+    gw = Gateway(cfg)
+    tok = A.create_token(gw.db, "demo-admin", "admin")
+    url = f"http://127.0.0.1:{a.port}/#token={tok}"
+    if a.token_file:
+        fd = os.open(a.token_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(tok + "\n")
+    banner = ("M17Link Gateway OFFLINE DEMO (SIMULATION: no radio, no RF, no Internet; Telegram is a mock)\n"
+              f"Dashboard: {url}\nData: {data}\nCtrl+C stops it.")
+    if a.scenario:
+        from .demo import run_scenario
+        threading.Thread(target=run_scenario, args=(gw,), daemon=True, name="demo-scenario").start()
+    return serve(gw, "127.0.0.1", a.port, banner)
+
+
+def cmd_check(a) -> int:
+    try:
+        cfg = _cfg(a.config)
+    except C.ConfigError as e:
+        print(f"config error: {e}", file=sys.stderr)
+        return 2
+    print(f"ok: radio {cfg.radio.transport}, api {cfg.api.bind}:{cfg.api.port}, telegram "
+          f"{'on (' + cfg.telegram.mode + ')' if cfg.telegram.enabled else 'off'}")
+    return 0
+
+
+def cmd_init_db(a) -> int:
+    db = _db(_cfg(a.config))
+    print(f"database schema v{db.version()} at {db.path}")
+    db.close()
+    return 0
+
+
+def cmd_token(a) -> int:
+    db = _db(_cfg(a.config))
+    try:
+        if a.action == "create":
+            if not a.name or a.role not in A.ROLES:
+                print("token create NAME admin|operator|viewer", file=sys.stderr)
+                return 2
+            print(A.create_token(db, a.name, a.role))
+            print("Shown once: keep it somewhere safe.", file=sys.stderr)
+        elif a.action == "list":
+            for t in A.list_tokens(db):
+                print(f"{t['prefix']}  {t['name']:<16} {t['role']:<9} created {t['created_at']} last used "
+                      f"{t['last_used'] or '-'}{'  REVOKED' if t['revoked'] else ''}")
+        elif a.action == "revoke":
+            print(f"revoked {A.revoke(db, a.name)} token(s)")
+    finally:
+        db.close()
+    return 0
+
+
+def cmd_backup(a) -> int:
+    db = _db(_cfg(a.config))
+    info = db.backup(a.dest)
+    db.close()
+    print(f"backup {a.dest}: {info['bytes']} bytes, integrity {info['integrity']}")
+    return 0
+
+
+def cmd_restore(a) -> int:
+    cfg = _cfg(a.config)
+    info = D.restore(a.src, os.path.join(cfg.gateway.data_dir, "gateway.sqlite3"))
+    print(f"restored schema v{info['schema']}; the previous database is kept as {info['previous']}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="m17link-gateway", description="Headless M17Link Gateway")
+    ap.add_argument("--version", action="version", version=__version__)
+    ap.add_argument("--config", "-c")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("run").set_defaults(fn=cmd_run)
+    d = sub.add_parser("demo")
+    d.add_argument("--port", type=int, default=8017)
+    d.add_argument("--data-dir")
+    d.add_argument("--token-file")
+    d.add_argument("--auto", action="store_true", help="simulated operators authorize every transmission")
+    d.add_argument("--scenario", action="store_true", help="play the demo traffic")
+    d.set_defaults(fn=cmd_demo)
+    sub.add_parser("check-config").set_defaults(fn=cmd_check)
+    sub.add_parser("example-config").set_defaults(fn=lambda a: print(C.EXAMPLE) or 0)
+    sub.add_parser("init-db").set_defaults(fn=cmd_init_db)
+    t = sub.add_parser("token")
+    t.add_argument("action", choices=["create", "list", "revoke"])
+    t.add_argument("name", nargs="?")
+    t.add_argument("role", nargs="?")
+    t.set_defaults(fn=cmd_token)
+    b = sub.add_parser("backup")
+    b.add_argument("dest")
+    b.set_defaults(fn=cmd_backup)
+    r = sub.add_parser("restore")
+    r.add_argument("src")
+    r.set_defaults(fn=cmd_restore)
+    a = ap.parse_args(argv)
+    return a.fn(a)

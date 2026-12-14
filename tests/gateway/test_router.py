@@ -180,9 +180,12 @@ def test_in_flight_at_crash_needs_new_authorization(tmp_path):
         with h.core.db.tx() as c:  # as if the gateway died right after handing it to the SDK
             c.execute("UPDATE messages SET state = 'SUBMITTED', authorized_by = 't', sdk_local = 5 WHERE id = ?",
                       (m["id"],))
+            c.execute("DELETE FROM message_queue WHERE message_id = ?", (m["id"],))
         core = h.restart()
         msg = core.get_message(m["id"])
         assert msg["state"] == K.WAITING_FOR_AUTHORIZATION and "interrupted" in msg["detail"]
+        assert core.db.scalar("SELECT COUNT(*) FROM message_queue WHERE message_id = ?", (m["id"],)) == 1
+        assert [q["id"] for q in core.queue()] == [m["id"]]
     finally:
         h.close()
 

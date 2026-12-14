@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>M17Link Gateway</title>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<header class="top">
+  <button class="menu" id="menu" aria-label="Menu">☰</button>
+  <div class="brand"><span class="logo">M17</span><span id="gwname">M17Link Gateway</span></div>
+  <span class="badge sim hidden" id="simbadge"></span>
+  <div class="spacer"></div>
+  <span class="live" id="live" title=""></span>
+  <button class="lang" id="lang">עברית</button>
+  <button class="lang" id="logout"></button>
+</header>
+<div class="shell">
+  <nav id="nav" class="nav"></nav>
+  <main id="main" class="main" tabindex="-1"></main>
+</div>
+<div id="toast" class="toast hidden" role="status"></div>
+<script src="/static/i18n.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

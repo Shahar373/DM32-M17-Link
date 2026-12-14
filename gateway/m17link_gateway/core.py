@@ -64,6 +64,9 @@ TRANSITIONS = {
 }
 
 
+VALIDATION_CODES = {"too_long", "bad_callsign", "empty", "invalid_text"}
+
+
 class GatewayError(Exception):
     status = 400
     code = "bad_request"
@@ -74,6 +77,8 @@ class GatewayError(Exception):
             self.code = code
         if status:
             self.status = status
+        elif code in VALIDATION_CODES:
+            self.status = 422
 
 
 class QueueFull(GatewayError):
@@ -160,6 +165,10 @@ class GatewayCore:
             c.execute("UPDATE messages SET state = ?, detail = 'gateway restarted during the send: queued again', "
                       "updated_at = ? WHERE dst_channel = 'telegram' AND state IN (?,?)",
                       (QUEUED, now, SUBMITTED, TRANSMITTING))
+            # whatever waits again must be in the queue table (an in-flight message had left it)
+            c.execute("INSERT OR IGNORE INTO message_queue (message_id, channel, priority, enqueued_at) SELECT id, "
+                      "dst_channel, priority, ? FROM messages WHERE direction = 'out' AND state IN (?,?,?)",
+                      (now, *PENDING_RADIO))
         if rows:
             self.db.system_event("warning", "recovery", f"{len(rows)} radio message(s) need a new authorization",
                                  {"ids": [r["id"] for r in rows]})
@@ -325,6 +334,10 @@ class GatewayCore:
                   (*sets.values(), msg["id"]))
         if new in FINAL or new in IN_FLIGHT or new == AWAITING_ACK:
             c.execute("DELETE FROM message_queue WHERE message_id = ?", (msg["id"],))
+        elif new in PENDING_RADIO and old not in PENDING_RADIO and old != CREATED:
+            # back to waiting (a failed send, a recovery): it belongs in the queue again
+            c.execute("INSERT OR IGNORE INTO message_queue (message_id, channel, priority, enqueued_at) VALUES "
+                      "(?,?,?,?)", (msg["id"], msg["dst_channel"], msg.get("priority") or 0, now))
         msg.update(sets)
 
     def _set_state(self, mid: str, new: str, detail: str = "", stamp: str | None = None, actor: str = "gateway",
