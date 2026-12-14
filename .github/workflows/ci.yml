@@ -126,6 +126,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Python packages
         run: pip install -r gateway/requirements.txt -r station_map/requirements.txt -r home_station/requirements.txt -r sdr/requirements.txt pytest httpx websockets
+      - name: Native core library (the SDK loads it; the Home Station imports the gateway)
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
       - name: Station Map
         run: python -m pytest -q tests/station_map
       - name: Home Station (IR-1..IR-9 integration included)
@@ -152,7 +154,7 @@ jobs:
       - name: Core library (for the gateway's SDK path)
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
       - name: Station Map, Home Station, Gateway
-        run: python -m pytest -q tests/station_map tests/home_station && python -m pytest -q tests/gateway
+        run: python -m pytest -q tests/station_map && python -m pytest -q tests/home_station && python -m pytest -q tests/gateway && python -m pytest -q tests/system
 
   memory-and-docs:
     # Phase 16I: memory tooling, schema and golden files, and every relative link in the documentation
@@ -277,6 +279,9 @@ jobs:
           python -m pip install pytest
           $root = (Get-ChildItem pkg -Directory | Select-Object -First 1).FullName
           $env:PYTHONPATH = "$root\sdk\python"
+          # the tests put src/ first on sys.path: point the SDK at the package's DLL explicitly (Phase 16I)
+          $env:M17LINK_LIB = (Get-ChildItem $root -Recurse -Filter "*m17link*.dll" | Select-Object -First 1).FullName
+          Write-Host "M17LINK_LIB=$env:M17LINK_LIB"
           python -m pytest -q -W error -p no:cacheprovider src/tests/sdr
           if ($LASTEXITCODE -ne 0) { throw "tests/sdr failed on Windows" }
           $env:PYTHONPATH = "$root\sdk\python;$root\sdr"

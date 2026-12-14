@@ -7,8 +7,8 @@ import sys
 
 import pytest
 
-pytest.importorskip("fastapi")      # the apps' own requirements: run in the CI "apps" job
-pytest.importorskip("uvicorn")
+for _mod in ("fastapi", "uvicorn", "pydantic", "websockets", "serial", "numpy"):
+    pytest.importorskip(_mod)       # the apps' own requirements: run in the CI "apps" job
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 

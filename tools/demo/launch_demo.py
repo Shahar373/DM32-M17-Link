@@ -84,6 +84,13 @@ def main() -> int:
     for name, (p, url, _) in procs.items():
         state = "ANSWERS" if ok.get(name) else ("EXITED" if p.poll() is not None else "NO ANSWER")
         print(f"  {name:8} {url:28} {state}   (log: {os.path.join(tmp, name + '.log')})")
+        if state == "EXITED":                       # say why, so a CI log is enough to diagnose it
+            try:
+                with open(os.path.join(tmp, name + ".log"), encoding="utf-8", errors="replace") as f:
+                    for ln in f.read().splitlines()[-8:]:
+                        print(f"      | {ln}")
+            except OSError:
+                pass
     if not a.check:
         tok = os.path.join(tmp, "gateway-admin.token")
         print(f"  tokens: gateway {tok}, home {os.path.join(tmp, 'home', 'demo-admin.token')}")
