@@ -19,6 +19,9 @@ from typing import Callable
 from .db import utcnow
 
 
+RESYNC: dict = {"event": "_resync"}     # queue marker: this subscriber lost events
+
+
 class EventBus:
     def __init__(self, ring: int = 1000):
         self._lock = threading.Lock()
@@ -50,11 +53,14 @@ class EventBus:
 
     def _put(self, q: asyncio.Queue, ev: dict) -> None:
         if q.full():
-            try:
-                q.get_nowait()       # a slow client loses its oldest event, never blocks the gateway
+            # a client too slow to keep up never blocks the gateway: its backlog is dropped and replaced by one
+            # RESYNC marker, so it knows to reload the state instead of silently missing events
+            while not q.empty():
+                q.get_nowait()
                 self.dropped += 1
-            except asyncio.QueueEmpty:
-                pass
+            q.put_nowait(RESYNC)
+            self.dropped += 1        # ev itself
+            return
         q.put_nowait(ev)
 
     def subscribe(self, fn: Callable[[dict], None]) -> None:

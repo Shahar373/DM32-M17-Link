@@ -22,6 +22,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .. import __version__
 from .. import auth as A
+from .. import events as EV
 from ..core import CHANNELS, STATES, GatewayError
 
 STATIC = os.path.join(os.path.dirname(__file__), "static")
@@ -378,25 +379,31 @@ def create_app(gw) -> FastAPI:
                 for e in evs:
                     await sock.send_json({"type": "event", **e})
             recv = asyncio.ensure_future(sock.receive_text())
+            get = asyncio.ensure_future(q.get())
             while True:
-                get = asyncio.ensure_future(q.get())
                 done, _ = await asyncio.wait({get, recv}, timeout=25, return_when=asyncio.FIRST_COMPLETED)
+                if get in done:              # handled first and never cancelled once taken: no event is lost
+                    ev = get.result()
+                    if ev is EV.RESYNC:
+                        await sock.send_json({"type": "resync", "reason": "this client fell behind: reload the state",
+                                              "seq": core.bus.last_seq})
+                    else:
+                        await sock.send_json({"type": "event", **ev})
+                    get = asyncio.ensure_future(q.get())
                 if recv in done:
-                    get.cancel()
                     msg = recv.result()      # raises on disconnect
                     if msg == "ping" or msg == '{"type":"ping"}':
                         await sock.send_json({"type": "pong", "seq": core.bus.last_seq})
                     recv = asyncio.ensure_future(sock.receive_text())
-                    continue
-                if get in done:
-                    await sock.send_json({"type": "event", **get.result()})
-                else:
-                    get.cancel()
+                if not done:
                     await sock.send_json({"type": "ping", "seq": core.bus.last_seq})
         except (WebSocketDisconnect, RuntimeError, asyncio.CancelledError):
             pass
         finally:
             core.bus.unsubscribe_queue(q)
+            for f in (locals().get("get"), locals().get("recv")):
+                if f is not None and not f.done():
+                    f.cancel()
 
     # ---- dashboard ----------------------------------------------------------------------------------------------
     @app.get("/", include_in_schema=False)

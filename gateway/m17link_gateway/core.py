@@ -50,7 +50,7 @@ CHANNELS = ("radio", "telegram", "web", "studio", "system")
 TRANSITIONS = {
     CREATED: {QUEUED, FAILED, CANCELLED},
     QUEUED: {WAITING_FOR_RADIO, WAITING_FOR_AUTHORIZATION, SUBMITTED, FAILED, EXPIRED, CANCELLED, QUEUED},
-    WAITING_FOR_RADIO: {WAITING_FOR_AUTHORIZATION, QUEUED, EXPIRED, CANCELLED, FAILED},
+    WAITING_FOR_RADIO: {WAITING_FOR_AUTHORIZATION, SUBMITTED, QUEUED, EXPIRED, CANCELLED, FAILED},
     WAITING_FOR_AUTHORIZATION: {SUBMITTED, WAITING_FOR_RADIO, QUEUED, EXPIRED, CANCELLED, FAILED},
     SUBMITTED: {TRANSMITTING, SENT, FAILED, CANCELLED, WAITING_FOR_AUTHORIZATION, QUEUED},
     TRANSMITTING: {SENT, AWAITING_ACK, FAILED, WAITING_FOR_AUTHORIZATION},
@@ -109,6 +109,7 @@ class GatewayCore:
         self.bus = EventBus()
         self.lock = threading.RLock()
         self.sim = sim_world
+        self._owns_sim = sim_world is None      # a world passed in belongs to the caller (it outlives restarts)
         self.simulated = cfg.simulated
         if self.simulated and self.sim is None:
             from .simworld import SimWorld
@@ -197,7 +198,7 @@ class GatewayCore:
                         close()
                     except Exception:  # noqa: BLE001
                         pass
-            if self.sim is not None:
+            if self.sim is not None and self._owns_sim:
                 self.sim.close()
             self.db.system_event("info", "stop", "gateway stopped")
             self.db.close()
@@ -502,6 +503,15 @@ class GatewayCore:
 
     def _submit_to_sdk(self, msg: dict) -> None:
         mid = msg["id"]
+        # the state machine is asked first: a message that may not become SUBMITTED is never handed to the radio
+        # (a refusal after the hand-over would leave it pending, and the next pass would transmit it again)
+        if SUBMITTED not in TRANSITIONS.get(msg["state"], ()):
+            self.db.system_event("error", "dispatch", f"not transmitted: a {msg['state']} message cannot be "
+                                 "submitted", {"message_id": mid})
+            if FAILED in TRANSITIONS.get(msg["state"], ()):
+                self._set_state(mid, FAILED, f"internal: a {msg['state']} message cannot be submitted; "
+                                "not transmitted", event="message.failed")
+            return
         try:
             if msg["kind"] == "receipt" and msg.get("sdk_local"):
                 self.radio.submit_existing(int(msg["sdk_local"]))

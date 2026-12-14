@@ -275,3 +275,54 @@ def test_search_escapes_wildcards(gw):
     gw.core.submit_message("web", "op", "radio", "4X1AAA", "100 done", actor="t")
     assert [m["text"] for m in gw.core.list_messages(q="100%")] == ["100% done"]
     assert len(gw.core.list_messages(q="done", limit=1)) == 1
+
+
+def test_authorized_message_after_reconnect_is_transmitted_exactly_once(tmp_path):
+    """Regression (found by tools/gateway_stress.py): an authorized message that waited for the radio was handed to
+    the SDK, then the WAITING_FOR_RADIO -> SUBMITTED change was refused, so every pump pass transmitted it again."""
+    h = Harness(tmp_path)
+    try:
+        h.connected()
+        with h.core.lock:
+            h.core.request_arm("t")
+        assert h.until(lambda: h.core.sim.gateway_radio.arm_pending)
+        with h.core.lock:
+            assert h.core.sim.confirm_gateway_tx()
+        assert h.until(lambda: h.core.radio.armed)
+        with h.core.lock:
+            h.core.sim.unplug_gateway(True)
+        assert h.until(lambda: not h.core.radio.connected, 5)
+        m, _ = h.core.submit_message("web", "op", "radio", "4X1AAA", "once only", actor="t")
+        assert h.until(lambda: h.state(m["id"]) == K.WAITING_FOR_RADIO)
+        h.core.authorize(m["id"], "t")
+        assert h.core.get_message(m["id"])["authorized_by"] == "t"
+        with h.core.lock:
+            h.core.sim.unplug_gateway(False)
+        assert h.until(lambda: h.core.radio.connected, 8)
+        assert h.until(lambda: h.state(m["id"]) == K.DELIVERED, 10), h.core.get_message(m["id"])["detail"]
+        for _ in range(200):
+            h.core.step()
+        got = [r["text"] for r in h.core.sim.station("4X1AAA").log.received if "once only" in r["text"]]
+        assert len(got) == 1, got
+        assert h.core.get_message(m["id"])["attempts"] == 1
+        assert h.core.loop_errors == 0
+    finally:
+        h.close()
+
+
+def test_submit_refused_by_state_machine_never_reaches_the_radio(tmp_path):
+    h = Harness(tmp_path)
+    try:
+        h.connected()
+        m, _ = h.core.submit_message("web", "op", "radio", "4X1AAA", "never on air", actor="t")
+        h.core.cancel(m["id"], "t")
+        sent_before = h.core.sim.gateway_radio.c.__dict__.copy()
+        with h.core.lock:
+            h.core._submit_to_sdk(h.core.get_message(m["id"]))     # a CANCELLED message
+        assert h.state(m["id"]) == K.CANCELLED
+        for _ in range(100):
+            h.core.step()
+        assert not any("never on air" in r["text"] for r in h.core.sim.station("4X1AAA").log.received)
+        assert h.core.sim.gateway_radio.c.__dict__.get("tx_bursts") == sent_before.get("tx_bursts")
+    finally:
+        h.close()
