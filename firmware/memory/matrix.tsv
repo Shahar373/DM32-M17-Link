@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: MIT
+# Phase 15A build matrix (tools/memory/build_matrix.sh). One build per line, tab separated:
+#   id	base profile	extra make variables (after the base's; a later assignment wins)	kind	description
+# kind: baseline, single (one switch), bundle (switches that depend on each other, reported together), profile (a
+# firmware/scripts/build_profiles.sh profile as it is), experiment (measured only, not adopted), none (no switch to build)
+B00	m17link-integration		baseline	Original integration baseline (the physically verified image)
+B01	m17link-integration	CONFIG_M17LINK_SCOPE=n	single	Band scope removed
+B02	m17link-integration	CONFIG_DMR_SMS=n	bundle	DMR SMS and TMS removed (TMS follows SMS)
+B02a	m17link-integration	CONFIG_DMR_TMS=n	single	DMR TMS format only removed
+B03	m17link-integration	CONFIG_DMR_GPS=n CONFIG_DMR_LRRP=n	bundle	DMR GPS and LRRP removed
+B03a	m17link-integration	CONFIG_DMR_GPS=n	single	DMR GPS Info (embedded LC) removed
+B03b	m17link-integration	CONFIG_DMR_LRRP=n	single	DMR LRRP removed
+B04	m17link-integration	CONFIG_DMR_ARS=n CONFIG_DMR_SIGNALING=n	bundle	DMR ARS and CSBK signaling removed
+B04a	m17link-integration	CONFIG_DMR_ARS=n	single	DMR ARS removed
+B04b	m17link-integration	CONFIG_DMR_SIGNALING=n	single	DMR signaling (call alert, radio check) removed
+B05	m17link-integration	CONFIG_DMR_ROAMING=n	single	DMR roaming removed
+B06	m17link-integration	CONFIG_DMR_PRIVACY=n	bundle	DMR basic privacy and AES removed (AES follows privacy)
+B06a	m17link-integration	CONFIG_DMR_AES=n	single	DMR AES only removed
+B07	m17link-integration	CONFIG_DMR_TALKER_ALIAS=n	single	DMR talker alias removed
+B08	m17link-integration	CONFIG_IDDB_COMPACT=n	single	Compact ID database (format C) removed; format N stays
+B09	m17link-integration	CONFIG_DMR_SMS=n CONFIG_DMR_GPS=n CONFIG_DMR_LRRP=n CONFIG_DMR_ARS=n CONFIG_DMR_SIGNALING=n CONFIG_DMR_ROAMING=n CONFIG_DMR_PRIVACY=n CONFIG_DMR_TALKER_ALIAS=n CONFIG_IDDB_COMPACT=n	bundle	All removable advanced DMR services removed
+B10	m17link-integration	CONFIG_NET_WEBCTL=n	single	Web control (/ws, front panel) removed
+B11	m17link-integration	CONFIG_NET_RIGCTL=n	single	rigctld removed
+B12	m17link-integration	CONFIG_SNMP=n CONFIG_TFTP=n CONFIG_MDNS=n	bundle	SNMP, TFTP (with TFTP_IDDB) and mDNS removed
+B12a	m17link-integration	CONFIG_SNMP=n	single	SNMP removed
+B12b	m17link-integration	CONFIG_TFTP=n	single	TFTP and TFTP_IDDB removed
+B12c	m17link-integration	CONFIG_MDNS=n	single	mDNS removed
+B13	m17link-integration	TCP_CONNS=2	single	TCP connections 3 -> 2
+B13a	m17link-integration	TCP_CONNS=1	single	TCP connections 3 -> 1
+B14	m17link-integration	CONFIG_NET_HTTP=n	bundle	HTTP server removed (web control and gzip follow)
+B14a	m17link-integration	CONFIG_NET_HTTP_GZIP=n	single	HTTP assets stored uncompressed (gzip off)
+B14b	m17link-integration	CONFIG_DMR_CONTROL_STATION=n	single	DMR control station removed
+B14c	m17link-integration	CONFIG_DMR_UDP_COMPRESS=n	single	DMR UDP header compression removed
+B15	m17link-integration	CONFIG_DMR_IP_GATEWAY=n	bundle	Complete IP networking removed (gateway, PPP, TCP, HTTP, web, rigctld, SNMP, TFTP, mDNS, control station)
+B15a	m17link-integration	CONFIG_NET_TCP=n	bundle	TCP and its services removed (PPP and the IP gateway stay)
+B16	m17link-integration	CONFIG_M17LINK_INBOX_ALL=n	single	Combined DMR/M17 inbox removed
+B17	m17link-integration		none	Optional development benchmarking: no build switch (the codec bench is the C1 timing gate); attributed from B00's map
+B18	m17link-lean		profile	m17link-lean (Profile A)
+B19	m17link-lean-net		profile	m17link-lean-net (Profile B)
+B20a	m17link-lean	CONFIG_DMR_EMERGENCY=n CONFIG_CRASH_REPORT=n	experiment	Lean without DMR emergency and crash report (DMR_DATA_CORE off): NOT adopted, needs review
+B20b	m17link-lean-net	TCP_CONNS=1	experiment	Lean-Net with one TCP connection
+B20c	m17link-lean	CONFIG_CRASH_REPORT=n	experiment	Lean without the crash report over DMR (crash log kept): NOT adopted
+B20d	m17link-lean	CONFIG_DEBUG_MEM=n	experiment	Lean without debug-link memory reads: NOT adopted (diagnostics)
+B20e	m17link-lean	CONFIG_GPS_SKY=n	experiment	Lean without the GPS sky view: NOT adopted (GPS display)
+B20f	m17link-lean	CONFIG_CPS_FAST=n	experiment	Lean without fast CPS: NOT adopted (CPS)
+B20g	m17link-lean	CONFIG_FONT_BIG=n	experiment	Lean without the 9x18 font: NOT adopted (UI)
+B20h	m17link-lean	CONFIG_DIAG=n	experiment	Lean without the Diagnostics screen: NOT adopted
+B21	m17link-integration	CONFIG_M17LINK_MSG_LONG=y	experiment	Future budget E measured: integration with the 160-byte message store (overlay 0104)
+B21L	m17link-lean	CONFIG_M17LINK_MSG_LONG=y	experiment	Future budget E measured: lean with the 160-byte message store
