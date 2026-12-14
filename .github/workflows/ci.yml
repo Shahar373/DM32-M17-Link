@@ -132,6 +132,8 @@ jobs:
         run: python -m pytest -q tests/home_station
       - name: Shared device lock, stack gate, location parity
         run: python -m pytest -q tests/sdk/test_devlock.py tests/tools/test_stack_gate.py tests/integration/test_location_parity.py
+      - name: Phase 16G end-to-end scenarios (35, software only)
+        run: python -m pytest -q tests/system
       - name: Unified offline demo (Gateway + Station Map + Home Station answer)
         run: python tools/demo/launch_demo.py --check
 
