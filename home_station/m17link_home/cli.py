@@ -180,9 +180,10 @@ class Scenario(threading.Thread):
         threading.Thread(target=run, daemon=True, name="slow-client").start()
 
 
-def demo_config(data_dir: str, port: int, language: str = "en") -> C.Config:
+def demo_config(data_dir: str, port: int, language: str = "en", station_map: str = "") -> C.Config:
     return C.from_dict({"station": {"name": "Demo Home Station (SIMULATED)", "data_dir": data_dir,
                                     "language": language},
+                        "integrations": {"station_map": True, "station_map_url": station_map} if station_map else {},
                         "receiver": {"adapter": "simulated", "poll_interval_s": 0.5},
                         "dashboard": {"port": port},
                         "retention": {"health_interval_s": 5.0},
@@ -194,7 +195,7 @@ def cmd_demo(a) -> int:
     from .station import HomeStation
     data = a.data_dir or tempfile.mkdtemp(prefix="m17link-home-demo-")
     port = a.port or free_port()
-    cfg = demo_config(data, port, a.language)
+    cfg = demo_config(data, port, a.language, a.station_map or "")
     hs = HomeStation(cfg)
     token, _ = hs.tokens.create("demo-admin", "admin", created_by="demo", ttl_hours=24)
     with open(os.path.join(data, "demo-admin.token"), "w", encoding="utf-8") as f:
@@ -387,6 +388,8 @@ def main(argv=None) -> int:
     p.add_argument("--seconds", type=float, default=0)
     p.add_argument("--no-scenario", action="store_true")
     p.add_argument("--once", action="store_true", help="run the scenario once instead of looping")
+    p.add_argument("--station-map", metavar="URL", help="show synthetic positions and link to a Station Map at URL "
+                                                         "(e.g. http://127.0.0.1:8417/)")
     p.set_defaults(fn=cmd_demo)
     sub.add_parser("check-config").set_defaults(fn=cmd_check)
     sub.add_parser("example-config").set_defaults(fn=lambda a: print(C.EXAMPLE, end="") or 0)

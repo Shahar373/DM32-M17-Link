@@ -437,14 +437,17 @@
       value="${esc(S.st.q)}"><label class="row small"><input type="checkbox" id="sfav"${S.st.favorites ? " checked" : ""}>
       ${esc(t("favorites"))}</label><button class="btn" id="sexp">${esc(t("export_json"))}</button>
       ${isAdmin() ? `<label class="btn">${esc(t("import"))}<input type="file" id="simp" accept="application/json" class="hidden"></label>` : ""}</div>
-      <div id="pdata"></div><div class="card section placeholder"><h2>${esc(t("map_title"))} · ${pill("neutral", t("disabled"))}</h2>
-      <p class="muted small bidi">${esc(t("map_text"))}</p><code class="ltr">m17link.location.v1</code></div>`,
+      <div id="pdata"></div><div id="mapcard"></div>`,
     bind() {
       let deb;
       $("#sq").oninput = (e) => { clearTimeout(deb); deb = setTimeout(() => { S.st.q = e.target.value; load(false); }, 300); };
       $("#sfav").onchange = (e) => { S.st.favorites = e.target.checked; load(false); };
       $("#sexp").onclick = async () => {
-        const r = await api("/api/v1/stations-export", { raw: true });
+        // positions leave the station only after an explicit confirmation (Phase 16)
+        let q = "";
+        if (S.st.locOn && await confirmDlg(t("export_json"), `<p class="bidi">${esc(t("export_loc_q"))}</p>`, t("export_loc_yes")))
+          q = "?include_locations=true";
+        const r = await api("/api/v1/stations-export" + q, { raw: true });
         const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = "m17link-stations.json"; a.click();
       };
       if ($("#simp")) $("#simp").onchange = async (e) => {
@@ -456,10 +459,27 @@
     async load() {
       const p = new URLSearchParams({ q: S.st.q, favorites: S.st.favorites });
       const r = await api(`/api/v1/stations?${p}`);
+      const L = r.location || {};
+      S.st.locOn = !!L.enabled;
+      const mapHref = L.map_url ? `${L.map_url}?lang=${encodeURIComponent(S.lang || "en")}&home=${encodeURIComponent(location.origin + "/#/stations")}` : "";
+      $("#mapcard").innerHTML = L.enabled
+        ? `<div class="card section"><h2>${esc(t("map_title"))} · ${pill("good", t("enabled"))}</h2>
+           <p class="muted small bidi">${esc(t("map_on_text"))}</p><p><a class="btn" href="${esc(mapHref)}" rel="noopener noreferrer">${esc(t("open_map"))}</a>
+           <code class="ltr small">m17link.location.v1</code></p></div>`
+        : `<div class="card section placeholder"><h2>${esc(t("map_title"))} · ${pill("neutral", t("disabled"))}</h2>
+           <p class="muted small bidi">${esc(t("map_text"))}</p><code class="ltr">[integrations] station_map = true</code></div>`;
+      const locCell = (s) => {
+        const l = s.location;
+        if (!l) return "—";
+        const tag = !l.fix_valid ? pill("warning", t(l.position_source === "fixed" ? "loc_typed" : "loc_nofix"))
+          : l.fresh ? pill("good", t("loc_fresh")) : pill("neutral", t("loc_stale"));
+        return `<span class="ltr small">${num(l.latitude, 5)}, ${num(l.longitude, 5)}</span> ${tag}
+          <div class="small muted">${when(l.age_basis === "fix_time" ? l.fix_time : l.received_at)} · ${esc(t(l.age_basis === "fix_time" ? "loc_fix_time" : "loc_received"))} · <span class="ltr">${esc(l.position_source)}</span></div>`;
+      };
       $("#pdata").innerHTML = r.items.length ? `<div class="card table-wrap"><table><thead><tr><th></th><th>${esc(t("callsign"))}</th>
         <th>${esc(t("name_alias"))}</th><th class="hide-sm">${esc(t("first_seen"))}</th><th>${esc(t("last_seen"))}</th>
         <th class="num">${esc(t("count"))}</th><th class="hide-sm">${esc(t("last_message"))}</th><th class="hide-sm">${esc(t("receiver_name"))}</th>
-        <th class="num hide-sm">${esc(t("best_level"))}</th><th class="num hide-sm">${esc(t("battery"))}</th><th></th></tr></thead><tbody>
+        <th class="num hide-sm">${esc(t("best_level"))}</th><th class="num hide-sm">${esc(t("battery"))}</th>${S.st.locOn ? `<th>${esc(t("location"))}</th>` : ""}<th></th></tr></thead><tbody>
         ${r.items.map((s) => `<tr><td><button class="star${s.favorite ? " on" : ""}" data-fav="${esc(s.callsign)}" ${isAdmin() ? "" :
           "disabled"} aria-label="${esc(t("favorite"))}">★</button></td><td><span class="ltr"><b>${esc(s.callsign)}</b></span>
           ${s.simulated ? labelTag("SIMULATED") : ""}</td><td class="bidi">${esc(s.alias)}${s.notes ? `<div class="small muted bidi">${esc(s.notes)}</div>` : ""}</td>
@@ -467,7 +487,7 @@
           <td class="hide-sm bidi">${esc(s.last_message)}</td><td class="hide-sm small bidi">${esc(s.last_receiver)}</td>
           <td class="num hide-sm ltr">${s.best_level_dbfs !== null ? num(s.best_level_dbfs, 1) + " dBFS" : "—"}</td>
           <td class="num hide-sm ltr">${s.battery_pct !== null && s.battery_pct !== undefined ? num(s.battery_pct) + "%" : s.battery_mv ?
-            num(s.battery_mv / 1000, 2) + " V" : "—"}</td>
+            num(s.battery_mv / 1000, 2) + " V" : "—"}</td>${S.st.locOn ? `<td>${locCell(s)}</td>` : ""}
           <td>${isAdmin() ? `<button class="btn small" data-edit="${esc(s.callsign)}">${esc(t("edit"))}</button>` : ""}</td></tr>`).join("")}
         </tbody></table></div>` : `<div class="empty">${esc(t("none"))}</div>`;
       const byCall = Object.fromEntries(r.items.map((s) => [s.callsign, s]));

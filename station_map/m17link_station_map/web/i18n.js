@@ -4,7 +4,7 @@
 
 export const STRINGS = {
   en: {
-    app_name: "M17Link Station Map",
+    app_name: "M17Link Station Map", back_home: "← Home Station",
     mode_live: "LIVE", mode_replay: "REPLAY", mode_sim: "SIMULATION",
     sources: "Sources", active: "Active", with_gps: "With GPS", last_update: "Last update",
     connected: "Connected", disconnected: "Disconnected", connecting: "Connecting…",
@@ -72,7 +72,7 @@ export const STRINGS = {
     reconnecting: "Connection lost — reconnecting", err: "Error",
   },
   he: {
-    app_name: "M17Link מפת תחנות",
+    app_name: "M17Link מפת תחנות", back_home: "→ תחנת הבית",
     mode_live: "חי", mode_replay: "הפעלה חוזרת", mode_sim: "סימולציה",
     sources: "מקורות", active: "פעילות", with_gps: "עם GPS", last_update: "עדכון אחרון",
     connected: "מחובר", disconnected: "מנותק", connecting: "מתחבר…",

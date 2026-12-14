@@ -1104,6 +1104,25 @@ function applyInfo(info) {
   S.thr = info.thresholds;
   S.settings = info.settings || {};
 }
+// Phase 16: a link back to the Home Station dashboard that opened the map. Only an http(s) URL on this map's own host
+// or on loopback is accepted, so a crafted link cannot turn the map into a jump to another site.
+function safeHome(raw, here = location) {
+  if (!raw) return null;
+  let u;
+  try { u = new URL(raw, here.href); } catch { return null; }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+  if (u.username || u.password) return null;
+  const loop = ["localhost", "127.0.0.1", "[::1]"];
+  if (u.hostname !== here.hostname && !loop.includes(u.hostname)) return null;
+  return u.href;
+}
+function homeLink(raw) {
+  const href = safeHome(raw);
+  const a = document.getElementById("home-link");
+  if (!a || !href) return;
+  a.href = href;
+  a.hidden = false;
+}
 async function start() {
   const info = await api("/api/v1/info");
   applyInfo(info);
@@ -1113,6 +1132,7 @@ async function start() {
   applyTheme(params.get("theme") || localStorage.getItem("m17map.theme") || "dark");
   S.coord = localStorage.getItem("m17map.coord") || info.settings.coord_format || "dd";
   if (params.get("embed")) document.querySelector(".brand-name").hidden = true;
+  homeLink(params.get("home"));
   loadPrefs();
   fillSources();
   const m = info.maps.find((x) => x.id === $("#map-source").value);

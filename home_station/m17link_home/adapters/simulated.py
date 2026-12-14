@@ -220,6 +220,25 @@ class SimulatedReceiver:
         self.last_message = m
         self.log.message(m)
         self.bridge.offer(m)
+        if call != UNAUTHORIZED and self.rng.random() < 0.3:
+            self._emit_location(call, n, t)
+
+    def _emit_location(self, call: str, n: int, t: float) -> None:
+        """A SYNTHETIC position report (Phase 16), written as the SDR receiver writes one: a LOCATION session event
+        carrying an m17link.location.v1 event. Synthetic coordinates around a fixed demo point, never real ones."""
+        from m17link import location as L
+        i = [c for c, _ in STATIONS].index(call)
+        lat = 31.20 + 0.05 * i + self.rng.uniform(-0.004, 0.004)
+        lon = 34.60 + 0.04 * i + self.rng.uniform(-0.004, 0.004)
+        loc = {"latitude": round(lat, 5), "longitude": round(lon, 5), "altitude_m": None, "fix_time": None,
+               "position_source": None, "fix_dimension": None, "version": 1}
+        ev = L.vd_location_event(loc, callsign=call, source="home-sim", received_time=t,
+                                 receiver_id="Simulated RSP1A", frequency_hz=433_475_000, message_id=n,
+                                 simulation=True)
+        self.stages["location_decoded"] = self.stages.get("location_decoded", 0) + 1
+        self.log.event("LOCATION", loc_id=f"sim-{n}", kind="vd_packet", src=call, protocol=ev["protocol"],
+                       vd_id=n, label="SIMULATED", latitude=loc["latitude"], longitude=loc["longitude"],
+                       fix_time=None, position_source=None, validity=None, location_v1=ev)
 
     # ---- status -------------------------------------------------------------------------------------------------
     def receiver_status(self) -> dict:
