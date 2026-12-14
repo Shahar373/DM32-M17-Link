@@ -109,5 +109,14 @@ window.I18N = { he: {
   "Write these quick replies to the radio? Its current list is replaced.": "לכתוב את התשובות המהירות האלה למכשיר? הרשימה הנוכחית שלו תוחלף.",
   "Profile name": "שם הפרופיל", "Paste profile JSON": "הדבק JSON של פרופיל", "Imported": "יובא", "Deleted": "נמחק",
   "Difference": "הבדל", "same": "זהה", "only in the profile": "רק בפרופיל", "only in the radio": "רק במכשיר", "changed": "שונה",
-  "Slot": "משבצת", "Radio": "מכשיר", "Profile ": "פרופיל",
+  "Slot": "משבצת", "Choose a file": "בחר קובץ", "File queued: waiting for authorization": "הקובץ בתור: ממתין לאישור",
+  "Send a file": "שליחת קובץ", "Acknowledgements this gateway owes": "אישורי קבלה שהשער חייב", "Waiting": "ממתינים",
+  "Send acknowledgements": "שלח אישורי קבלה", "Acknowledgements sent": "אישורי הקבלה נשלחו", "fragments": "מקטעים",
+  "Up to 256 KB, sent as an M17Link application-layer transfer: fragments, a selective acknowledgement, CRC-32 over the whole file. It waits for authorization like any transmission.":
+    "עד 256 KB, נשלח כהעברה בשכבת היישום של M17Link: מקטעים, אישור סלקטיבי, CRC-32 על כל הקובץ. ממתין לאישור כמו כל שידור.",
+  "An acknowledgement is a transmission too: with manual authorization a person sends it.": "אישור קבלה הוא גם שידור: באישור ידני אדם שולח אותו.",
+  "waiting_authorization": "ממתין לאישור", "waiting_radio": "ממתין למכשיר", "delivered": "נמסר", "sent_unconfirmed": "נשלח ללא אישור",
+  "rejected": "נדחה", "cancelled": "בוטל", "manual": "ידני", "auto": "אוטומטי", "One reply per line": "תשובה אחת בכל שורה",
+  "Limits": "מגבלות", "Kept after power-off": "נשמר אחרי כיבוי", "Last write": "כתיבה אחרונה", "New profile": "פרופיל חדש",
+  "Save": "שמור", "order differs": "הסדר שונה", "Radio": "מכשיר", "Profile ": "פרופיל",
 }};

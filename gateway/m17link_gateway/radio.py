@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from m17link import kiss as K
-from m17link.client import ControlError, KissClient
+from m17link.client import ControlError
 from m17link.connection import ConnectionHub, SharedClient
 from m17link.messenger import Conn, HostMessage, Messenger, MessengerError, State
 from m17link.transport import SerialTransport, TcpTransport, Transport, TransportError

@@ -213,6 +213,9 @@ class MainWindow(QtWidgets.QMainWindow):
         from . import file_view as FV
         self.files = FV.FileTransferView()
         msg_tabs.addTab(self.files, "Files")
+        from . import voice_view as VV
+        self.voice = VV.VoiceMessageView(files_view=self.files)
+        msg_tabs.addTab(self.voice, "Voice messages")
         from . import quick_replies_view as QV
         self.quick = QV.QuickRepliesView()
         msg_tabs.addTab(self.quick, "Quick replies")

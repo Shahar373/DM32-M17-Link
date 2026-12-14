@@ -158,3 +158,43 @@ def test_dashboard_static_and_headers(env):
         assert c.get("/static/" + f).status_code == 200
     assert c.get("/static/../core.py").status_code == 404
     assert c.get("/api/v1/openapi.json").status_code == 200
+
+
+def test_voice_transfer_and_qr_routes(env):
+    gw, c, toks = env
+    if not gw.voice.available:
+        pytest.skip("libcodec2 not available")
+    op, ad, vw = H(toks["operator"]), H(toks["admin"]), H(toks["viewer"])
+    e = c.get("/api/v1/voice/estimate?codec=1600&seconds=30", headers=vw).json()
+    assert e["container_bytes"] == 24 + 30 * 200 and e["fragments"] >= 1
+    r = c.post("/api/v1/voice/synthetic?to=4X1AAA&codec=3200&seconds=5", headers=op)
+    assert r.status_code == 201, r.text
+    vid, tid = r.json()["id"], r.json()["transfer"]["id"]
+    assert c.post("/api/v1/voice/synthetic?to=4X1AAA&seconds=7", headers=op).status_code == 422
+    assert c.post("/api/v1/voice/synthetic?to=4X1AAA&seconds=5", headers=vw).status_code == 403
+    w = c.get(f"/api/v1/voice/{vid}/wav", headers=vw)
+    assert w.status_code == 200 and w.content[:4] == b"RIFF"
+    assert c.get(f"/api/v1/voice/{vid}/vmsg", headers=vw).content[:4] == b"VMSG"
+    assert c.get("/api/v1/voice/nope/wav", headers=vw).status_code == 404
+    bad = c.post("/api/v1/voice?to=4X1AAA", content=b"not a wav", headers=dict(op, **{"Content-Type": "audio/wav"}))
+    assert bad.status_code == 422 and bad.json()["error"]["code"] == "invalid_voice"
+    assert c.post(f"/api/v1/transfers/{tid}/authorize", headers=op).json()["state"] == "waiting_radio"
+    assert c.post(f"/api/v1/transfers/{tid}/cancel", headers=op).json()["state"] == "cancelled"
+    assert c.post(f"/api/v1/transfers/{tid}/cancel", headers=op).status_code == 409
+    f = c.post("/api/v1/transfers?to=4X1BBB&name=../../x.txt", content=b"hello", headers=op)
+    assert f.status_code == 201 and f.json()["name"] == "x.txt" and "path" not in f.json()
+    big = c.post("/api/v1/transfers?to=4X1BBB&name=a", content=b"x" * (256 * 1024 + 1), headers=op)
+    assert big.status_code == 413
+    # quick replies: viewers read, admins change; nothing written without confirm
+    assert c.post("/api/v1/qr/profiles", json={"name": "p", "replies": ["a"]}, headers=op).status_code == 403
+    p = c.post("/api/v1/qr/profiles", json={"name": "p", "replies": ["שלום", "73"]}, headers=ad).json()["profile"]
+    cmp = c.get(f"/api/v1/qr/profiles/{p['id']}/compare", headers=vw).json()
+    assert not cmp["identical"]
+    r = c.post(f"/api/v1/qr/profiles/{p['id']}/restore", headers=ad,
+               json={"confirm": False, "expect_sha256": p["sha256"], "radio_sha256": cmp["radio"]["sha256"]})
+    assert r.status_code == 422
+    r = c.post(f"/api/v1/qr/profiles/{p['id']}/restore", headers=ad,
+               json={"confirm": True, "expect_sha256": p["sha256"], "radio_sha256": cmp["radio"]["sha256"]})
+    assert r.status_code == 200 and r.json()["verified"]
+    ex = c.get(f"/api/v1/qr/profiles/{p['id']}/export", headers=vw)
+    assert ex.status_code == 200 and "שלום" in ex.text

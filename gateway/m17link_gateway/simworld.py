@@ -29,6 +29,7 @@ LABEL = "SIMULATION (protocol model, no RF)"
 class StationLog:
     received: list[dict] = field(default_factory=list)
     sent: list[dict] = field(default_factory=list)
+    files: list[dict] = field(default_factory=list)
 
 
 class SimStation:
@@ -47,6 +48,28 @@ class SimStation:
         self._retries: dict[int, int] = {}
         self.m.on("message_in", self._on_in)
         self.enabled = True
+        self.ep = None
+        self._fclient = None
+        self._fbearer = None
+
+    # ---- files (the station's APL endpoint, opened on first use) ----------------------------------------------------
+    def files(self):
+        """The station's application-layer endpoint. Its simulated operator has confirmed Host TX, so it answers
+        acknowledgements at once."""
+        if self.ep is None:
+            from m17link.apl import Endpoint
+            from m17link.bearer import M17PacketBearer
+            self._fclient = self.hub.acquire(self.callsign, "station-files", lambda: PeerTransport(self.radio))
+            self._fbearer = M17PacketBearer(self._fclient, self.callsign, self.world.can).open()
+            self.ep = Endpoint(self._fbearer, self.callsign, ack_mode="auto", ack_timeout=4.0, max_message=256 * 1024)
+            self.ep.on_message(lambda m: self.log.files.append({"from": m.src, "name": m.name, "data": bytes(m.data),
+                                                                 "at": time.time()}))
+            self.radio.armed = True        # the simulated operator's confirmation (SIMULATION)
+        return self.ep
+
+    def send_file(self, dst: str, data: bytes, name: str):
+        self.radio.armed = True
+        return self.files().send(dst, data, kind=3, name=name)
 
     def _on_in(self, hm) -> None:
         self.log.received.append({"from": hm.peer, "text": hm.text, "via": hm.via, "at": time.time(),
@@ -90,6 +113,12 @@ class SimStation:
             pass
 
     def close(self) -> None:
+        for x in (self.ep, self._fbearer):
+            if x is not None:
+                try:
+                    x.close()
+                except Exception:  # noqa: BLE001
+                    pass
         self.m.disconnect()
         self.hub.close_all()
 

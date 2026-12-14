@@ -270,13 +270,33 @@ const RENDER = {
   },
 
   async transfers() {
-    const x = await api("/transfers");
-    return card(null, x.items.length ? h("div", { class: "tablewrap" }, h("table", null,
-      h("thead", null, h("tr", null, ["Time", "Direction", "Station", "Name", "Size", "Progress", "State"].map((c) => h("th", null, t(c))))),
-      h("tbody", null, x.items.map((f) => h("tr", null, h("td", null, time(f.created_at)), h("td", null, t(f.direction)), h("td", null, f.peer),
-        h("td", { dir: "auto" }, f.name), h("td", null, f.size + " B"),
-        h("td", { style: "min-width:120px" }, h("div", { class: "bar" }, h("i", { style: `width:${Math.round((f.progress || 0) * 100)}%` }))),
-        h("td", null, h("span", { class: "pill " + (f.state === "done" ? "ok" : f.state === "failed" ? "bad" : "info") }, t(f.state)), " ", sim(f.simulated), h("div", { class: "note", dir: "auto" }, f.detail))))))) : note("No transfers yet."));
+    const [x, ak] = await Promise.all([api("/transfers"), api("/transfers/acks").catch(() => ({ pending: [], mode: "-" }))]);
+    const to = h("input", { placeholder: t("Callsign"), size: 10, "data-keep": "fto" });
+    const file = h("input", { type: "file" });
+    const send = () => act(async () => {
+      const f = file.files[0]; if (!f) throw new Error(t("Choose a file"));
+      await api(`/transfers?to=${encodeURIComponent(to.value.trim())}&name=${encodeURIComponent(f.name)}`, { method: "POST", body: f, headers: { "Content-Type": "application/octet-stream" } });
+    }, "File queued: waiting for authorization");
+    const op = (id, what, ok) => act(() => api(`/transfers/${id}/${what}`, { method: "POST" }), ok);
+    return h("div", null, h("div", { class: "grid two" },
+      card("Send a file", h("div", { class: "row" }, to, file, h("button", { class: "btn", onclick: send }, t("Send"))),
+        note("Up to 256 KB, sent as an M17Link application-layer transfer: fragments, a selective acknowledgement, CRC-32 over the whole file. It waits for authorization like any transmission.")),
+      card("Acknowledgements this gateway owes", kv([["Mode", t(ak.mode)], ["Waiting", ak.pending.length]]),
+        h("button", { class: "btn", disabled: !ak.pending.length, onclick: () => act(() => api("/transfers/acks/send", { method: "POST" }), "Acknowledgements sent") }, t("Send acknowledgements")),
+        note("An acknowledgement is a transmission too: with manual authorization a person sends it."))),
+      h("div", { style: "height:12px" }),
+      card(null, x.items.length ? h("div", { class: "tablewrap" }, h("table", null,
+        h("thead", null, h("tr", null, ["Time", "Direction", "Station", "Name", "Size", "Progress", "State", ""].map((c) => h("th", null, t(c))))),
+        h("tbody", null, x.items.map((f) => h("tr", null, h("td", null, time(f.created_at)), h("td", null, t(f.direction)), h("td", null, f.peer),
+          h("td", { dir: "auto" }, f.name), h("td", null, f.size + " B"),
+          h("td", { style: "min-width:120px" }, h("div", { class: "bar" }, h("i", { style: `width:${Math.round((f.progress || 0) * 100)}%` })),
+            f.fragments ? h("div", { class: "note" }, `${f.fragments} ${t("fragments")}`) : null),
+          h("td", null, h("span", { class: "pill " + (["delivered", "received"].includes(f.state) ? "ok" : ["failed", "rejected"].includes(f.state) ? "bad" : f.state === "cancelled" ? "warn" : "info") }, t(f.state)), " ", sim(f.simulated),
+            h("div", { class: "note", dir: "auto" }, f.detail)),
+          h("td", { class: "row" },
+            f.direction === "out" && f.state === "waiting_authorization" ? h("button", { class: "btn small", onclick: () => op(f.id, "authorize", "Authorized") }, t("Authorize")) : null,
+            f.direction === "out" && ["waiting_authorization", "waiting_radio", "sending"].includes(f.state) ? h("button", { class: "btn small danger", onclick: () => op(f.id, "cancel", "Cancelled") }, t("Cancel")) : null,
+            f.direction === "out" && ["failed", "cancelled", "sent_unconfirmed"].includes(f.state) ? h("button", { class: "btn small", onclick: () => op(f.id, "retry", "Queued again") }, t("Retry")) : null)))))) : note("No transfers yet.")));
   },
 
   async voice() {
@@ -437,7 +457,49 @@ const RENDER = {
       h("div", { style: "height:12px" }), qr);
   },
 };
-let RENDER_QR = null;   // set by qr.js
+async function RENDER_QR() {
+  const ps = await api("/qr/profiles");
+  let radio = null, rerr = null;
+  try { radio = await api("/qr/radio"); } catch (e) { rerr = e.message; }
+  const sel = S.cache.qrsel && ps.items.find((p) => p.id === S.cache.qrsel) ? S.cache.qrsel : (ps.items[0] && ps.items[0].id);
+  const cmp = S.cache.qrcmp && S.cache.qrcmp.profile.id === sel ? S.cache.qrcmp : null;
+  const replies = (doc) => doc ? h("ol", { class: "mono" }, doc.replies.map((r) => h("li", { dir: "auto" }, `[${r.id}] ${r.text}`))) : note("None.");
+  const nameIn = h("input", { placeholder: t("Profile name"), "data-keep": "qrname" });
+  const listIn = h("textarea", { placeholder: t("One reply per line"), dir: "auto", "data-keep": "qrlist" });
+  const lim = h("select", null, h("option", { value: "standard" }, "standard (8 × 24 B)"), h("option", { value: "extended" }, "extended (12 × 48 B)"));
+  const create = () => act(() => api("/qr/profiles", { method: "POST", body: { name: nameIn.value, replies: listIn.value.split("\n").map((x) => x.trim()).filter(Boolean), limits: lim.value } }), "Saved");
+  const compare = async () => { try { S.cache.qrcmp = await api(`/qr/profiles/${sel}/compare`); refresh(); } catch (e) { toast(e.message, true); } };
+  const restore = () => {
+    if (!cmp || !confirm(t("Write these quick replies to the radio? Its current list is replaced."))) return;
+    act(async () => { await api(`/qr/profiles/${sel}/restore`, { method: "POST", body: { confirm: true, expect_sha256: cmp.profile.sha256, radio_sha256: cmp.radio.sha256 } }); S.cache.qrcmp = null; }, "Restore written and read back: identical");
+  };
+  const exp = async () => { const r = await api(`/qr/profiles/${sel}/export`, { raw: true }); const a = h("a", { href: URL.createObjectURL(await r.blob()), download: `quick-replies-${sel.slice(0, 8)}.json` }); a.click(); };
+  const imp = () => { const txt = prompt(t("Paste profile JSON")); if (txt) act(() => api("/qr/import", { method: "POST", body: { text: txt } }), "Imported"); };
+  const STATUS = { same: "diff-same", changed: "diff-del", only_profile: "diff-add", only_radio: "diff-del", order: "diff-del" };
+  return h("div", { class: "grid two" },
+    card("Radio's quick replies", rerr ? h("p", { class: "note" }, rerr) : h("div", null, replies(radio.doc),
+      kv([["Limits", radio.limits ? `${radio.limits.slots} × ${radio.limits.max_bytes} B` : unavailable()], ["Kept after power-off", yn(radio.persistent)],
+        ["Last write", radio.last_set_status]]), sim(radio.simulated),
+      h("div", { class: "row", style: "margin-top:8px" }, h("input", { id: "qrbk", placeholder: t("Profile name"), "data-keep": "qrbk" }),
+        h("button", { class: "btn small", onclick: () => act(() => api("/qr/radio/save", { method: "POST", body: { name: $("qrbk").value || "radio backup" } }), "Saved") }, t("Save as profile"))))),
+    card("Quick reply profiles", ps.items.length ? h("div", null,
+      h("div", { class: "row" }, h("select", { onchange: (e) => { S.cache.qrsel = e.target.value; S.cache.qrcmp = null; refresh(); } },
+        ps.items.map((p) => h("option", { value: p.id, selected: p.id === sel }, `${p.name} · v${p.version} · ${p.limits}`))),
+        h("button", { class: "btn small", onclick: compare }, t("Compare")), h("button", { class: "btn small", onclick: exp }, t("Export")),
+        h("button", { class: "btn small", onclick: imp }, t("Import")),
+        h("button", { class: "btn small danger", onclick: () => confirm(t("Delete")) && act(() => api(`/qr/profiles/${sel}`, { method: "DELETE" }), "Deleted") }, t("Delete"))),
+      replies(ps.items.find((p) => p.id === sel).doc),
+      cmp ? h("div", null, h("h2", null, t("Difference")), h("table", null, h("tbody", null,
+        h("tr", null, h("th", null, t("Slot")), h("th", null, t("Profile ")), h("th", null, t("Radio")), h("th", null, "")),
+        cmp.diff.map((d) => h("tr", { class: STATUS[d.status] }, h("td", null, d.id ?? "—"), h("td", { dir: "auto" }, d.profile ?? "—"), h("td", { dir: "auto" }, d.radio ?? "—"),
+          h("td", null, t({ same: "same", changed: "changed", only_profile: "only in the profile", only_radio: "only in the radio", order: "order differs" }[d.status])))))),
+        cmp.problems.length ? h("p", { class: "note" }, cmp.problems.join("; ")) : null,
+        h("button", { class: "btn", disabled: cmp.identical || !cmp.fits_radio, onclick: restore }, cmp.identical ? t("same") : t("Restore to the radio"))) : null)
+      : h("div", { class: "row" }, h("button", { class: "btn small", onclick: imp }, t("Import"))),
+      h("h2", { style: "margin-top:14px" }, t("New profile")), h("div", { class: "row" }, nameIn, lim), listIn,
+      h("button", { class: "btn small", onclick: create }, t("Save")),
+      note("Nothing is written to a radio automatically. A restore needs your confirmation and is verified by reading it back.")));
+}
 
 function msgTable(items, compact) {
   if (!items.length) return note("No messages.");
