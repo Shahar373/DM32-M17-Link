@@ -206,6 +206,12 @@ jobs:
           $env:PYTHONPATH = "$root\sdk\python"
           python -m pytest -q -W error -p no:cacheprovider src/tests/sdr
           if ($LASTEXITCODE -ne 0) { throw "tests/sdr failed on Windows" }
+          $env:PYTHONPATH = "$root\sdk\python;$root\sdr"
+          python -m m17link_sdr dataset make sdr-dataset
+          python -m m17link_sdr dataset check sdr-dataset | Tee-Object sdr_dataset.txt
+          if ($LASTEXITCODE -ne 0) { throw "SDR regression dataset failed on Windows" }
+          python -m m17link_sdr bench --seconds 20 --json | Tee-Object sdr_bench_windows.json
+          if ($LASTEXITCODE -ne 0) { throw "bench failed" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -214,6 +220,8 @@ jobs:
             selftest_report.json
             sdr_offline.txt
             sdr_check.json
+            sdr_dataset.txt
+            sdr_bench_windows.json
 
   windows-msvc:
     runs-on: windows-2022

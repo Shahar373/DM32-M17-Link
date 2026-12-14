@@ -389,6 +389,51 @@ def cmd_run(a) -> int:
     return 0
 
 
+def cmd_campaign(a) -> int:
+    from . import campaign
+    dirs = [pathlib.Path(d) for d in a.sessions]
+    for d in dirs:
+        if not (d / "messages.csv").exists():
+            print(f"not a session folder (no messages.csv): {d}")
+            return 2
+    sent = None
+    if a.sent_list:
+        sent = [int(x) for x in a.sent_list.replace(" ", "").split(",") if x]
+    elif a.sent:
+        sent = list(range(1, a.sent + 1))
+    r = campaign.analyse(dirs, sent, a.source)
+    print(json.dumps(r, indent=1, ensure_ascii=False) if a.json else campaign.text_report(r))
+    return 0
+
+
+def cmd_dataset(a) -> int:
+    from . import dataset
+    if a.action == "make":
+        d = dataset.make(a.folder)
+        print(f"Wrote the SYNTHETIC regression dataset to {d} ({len(dataset.CASES)} cases + manifest.json)")
+        return 0
+    r = dataset.check(a.folder)
+    print(json.dumps(r, indent=1, ensure_ascii=False) if a.json else dataset.text_report(r))
+    return 0 if r["pass"] else 1
+
+
+def cmd_bench(a) -> int:
+    import platform
+    from . import dataset
+    rows = dataset.bench(a.seconds)
+    info = {"machine": platform.platform(), "python": platform.python_version(), "cpu": platform.processor(),
+            "results": rows, "label": "SYNTHETIC IQ, real decoder; this machine only"}
+    if a.json:
+        print(json.dumps(info, indent=1))
+    else:
+        print(f"{info['machine']}  Python {info['python']}  ({info['label']})")
+        for r in rows:
+            print(f"  {r['rate']:>9} S/s: {r['x_realtime']:>6}x real time ({r['cpu_share_of_one_core_percent']}% of "
+                  f"one core), {r['block_ms']} ms blocks p50 {r['block_p50_ms']} ms p99 {r['block_p99_ms']} ms, "
+                  f"messages {r['messages']}")
+    return 0
+
+
 def main(argv=None) -> int:
     _console()
     ap = argparse.ArgumentParser(prog="m17link_sdr", description=__doc__,
@@ -419,5 +464,21 @@ def main(argv=None) -> int:
                    help="also record the first SECONDS of IQ to SigMF ci16 (at most 600; off by default)")
     p.add_argument("--record-dir", help="where to put the recording (default: <config dir>/recordings)")
     p.set_defaults(f=cmd_run)
+    p = sub.add_parser("campaign", help="analyse a TEST 001..N field campaign from session logs")
+    p.add_argument("sessions", nargs="+", help="session folder(s) (%%APPDATA%%\\M17Link\\sessions\\...)")
+    p.add_argument("--sent", type=int, help="ground truth: TEST 001..N were sent")
+    p.add_argument("--sent-list", help="ground truth: the numbers sent, comma separated")
+    p.add_argument("--source", help="only messages from this callsign")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(f=cmd_campaign)
+    p = sub.add_parser("dataset", help="make or check the SYNTHETIC IQ regression dataset")
+    p.add_argument("action", choices=["make", "check"])
+    p.add_argument("folder")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(f=cmd_dataset)
+    p = sub.add_parser("bench", help="decoder speed on this machine (SYNTHETIC IQ)")
+    p.add_argument("--seconds", type=float, default=20.0)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(f=cmd_bench)
     a = ap.parse_args(argv)
     return a.f(a)

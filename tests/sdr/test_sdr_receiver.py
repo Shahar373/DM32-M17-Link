@@ -589,3 +589,47 @@ def test_windows_acl_parser_is_language_neutral(tmp_path, monkeypatch):
     assert CFG._user_sid() == "S-1-5-21-1-2-3-1001"
     probs = CFG._windows_acl_problems(p)
     assert len(probs) == 1 and "WD" in probs[0]
+
+
+def test_campaign_report_needs_ground_truth_for_a_percentage(tmp_path, capsys):
+    """A synthetic TEST 001..020 campaign with 3 numbers never sent on air and one sent twice."""
+    from m17link_sdr import campaign, cli
+    lost = {4, 11, 17}
+    items = []
+    for n in range(1, 21):
+        if n not in lost:
+            items.append({"kind": "sms", "text": f"TEST {n:03d}", "src": "4Z5ABC"})
+    items.append({"kind": "sms", "text": "TEST 008", "src": "4Z5ABC"})
+    items.append({"kind": "sms", "text": "TEST 099", "src": "N0OTHR"})
+    cfg = _cfg()
+    cfg.receiver.channel_hz, cfg.receiver.lo_offset_hz = 433_475_000.0, 50_000
+    src = sources.SyntheticSource(items, realtime=False, block=50_000, centre_hz=433_425_000.0)
+    run = ReceiverRun(cfg, src, telegram.MockBotApi(), log_root=tmp_path)
+    run.open()
+    while run.step(0.1):
+        pass
+    d = pathlib.Path(run.close()["log_dir"])
+    r = campaign.analyse([d], None, "4Z5ABC")
+    assert r["reception_percent"] is None and r["received_count"] == 17 and r["repeats"] == {8: 2}
+    r = campaign.analyse([d], list(range(1, 21)), "4Z5ABC")
+    assert r["missing"] == sorted(lost) and r["reception_percent"] == 85.0 and r["out_of_order"] == 1
+    assert len(r["forwarded_to_telegram"]) == 17             # to the MOCK bot (SYNTHETIC never reaches a real one)
+    assert cli.main(["campaign", str(d), "--sent", "20", "--source", "4Z5ABC"]) == 0
+    out = capsys.readouterr().out
+    assert "reception 85.0 %" in out and "Missing: 004, 011, 017" in out
+    assert cli.main(["campaign", str(d)]) == 0
+    assert "not computed" in capsys.readouterr().out
+
+
+def test_regression_dataset_is_reproducible_and_passes(tmp_path):
+    from m17link_sdr import dataset
+    some = ["clean_10_250k", "vd_packet_and_1600", "unsupported_and_malformed", "noise_only"]
+    a = dataset.make(tmp_path / "a", only=some)
+    b = dataset.make(tmp_path / "b", only=some)
+    for f in sorted(a.iterdir()):
+        assert f.read_bytes() == (b / f.name).read_bytes(), f.name          # byte-for-byte reproducible
+    r = dataset.check(a)
+    assert r["pass"], dataset.text_report(r)
+    (a / "noise_only.sigmf-data").write_bytes(b"\0" * 400)                  # a tampered file is reported
+    r = dataset.check(a)
+    assert not r["pass"] and not [c for c in r["cases"] if c["name"] == "noise_only"][0]["sha256_ok"]
