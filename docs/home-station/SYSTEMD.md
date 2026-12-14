@@ -36,10 +36,14 @@ with a warning, and the fixed `RestartSec=5` applies.
 
 ## Watchdog and readiness
 
-Both services are `Type=notify` and send `READY=1` once they are serving. The receiver sends `WATCHDOG=1` from its
-receive loop, so a hung loop stops the feed and systemd restarts it after 30 s. The station sends it every 10 s
-while its ingest component is not dead. An ingest component that keeps failing therefore leads to a restart. A
-component in backoff does not: the supervisor handles it in-process.
+Both services are `Type=notify` and send `READY=1` once they are serving.
+
+* **Receiver:** the heartbeat thread sends `WATCHDOG=1` only while the receive loop keeps coming round. Each step
+  moves a deadline 20 s forward (longer while it deliberately waits: opening a source, or a retry delay). A loop
+  hung inside a read stops the feed, and systemd restarts the worker after 30 s.
+* **Station:** it sends `WATCHDOG=1` every 10 s while its ingest component is not dead. An ingest component that
+  keeps failing therefore leads to a restart. A component in backoff does not: the supervisor handles it
+  in-process.
 
 ## Graceful shutdown
 

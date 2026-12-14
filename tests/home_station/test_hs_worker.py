@@ -169,3 +169,30 @@ def test_no_telegram_when_disabled(tmp_path):
     names = {e["event"] for s in events(tmp_path) for e in s}
     assert "MESSAGE_DECODED" in names
     assert not names & {"TELEGRAM_QUEUED", "TELEGRAM_API_ACCEPTED"}
+
+
+def test_watchdog_needs_a_progressing_loop_and_memory_is_trimmed(tmp_path, monkeypatch):
+    """WATCHDOG=1 is sent only while the receive loop keeps moving alive_until forward; a hung loop stops the feed
+    (systemd restarts the worker). The periodic malloc_trim runs from the heartbeat thread."""
+    from m17link_home import receiver_worker as RW
+    home = C.load(write_conf(tmp_path))
+    cfg, api, mode = RW.build(home, mock_telegram=True)
+    w = RW.Worker(home, cfg, api, mode=mode, status_interval=0.05)
+    sent, trims = [], []
+    monkeypatch.setattr(RW, "sd_notify", lambda s: sent.append(s))
+    w._trim = lambda pad: trims.append(pad) or 1
+    w._next_trim = 0.0
+    import threading as th
+    t = th.Thread(target=w._beat, daemon=True)
+    w._alive()                                   # a loop that just came round
+    t.start()
+    time.sleep(0.3)
+    assert "WATCHDOG=1" in sent and trims == [0]
+    w.alive_until = time.monotonic() - 1         # the loop stopped coming round (hung in a read)
+    time.sleep(0.15)
+    n = len(sent)
+    time.sleep(0.3)
+    assert sent.count("WATCHDOG=1") == sent[:n].count("WATCHDOG=1")   # no more feeding
+    w.stop_event.set()
+    t.join(2)
+    assert RW._malloc_trim() is not None         # glibc in this environment
