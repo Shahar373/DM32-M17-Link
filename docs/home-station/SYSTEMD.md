@@ -93,6 +93,6 @@ Neither service runs as root. Neither can gain privileges. Neither has any trans
 
 ## Resource limits
 
-`MemoryHigh` throttles before `MemoryMax` kills. `TasksMax=64`, `LimitNOFILE=1024`. The measured footprint on
-x86-64 was about 60–90 MB per process (PERFORMANCE.md). The limits leave headroom, but they are **not yet measured on
-a Pi**. If the 24 h soak shows growth, check `soak.csv` before raising them.
+`MemoryHigh` throttles before `MemoryMax` kills. `TasksMax=64`, `LimitNOFILE=1024`. Measured on x86-64 over
+60 min (PERFORMANCE.md): station ≤ 61 MB, worker 54–272 MB (transient peaks between memory trims). The worker's
+`MemoryHigh` has the smaller margin. The limits are **not yet measured on a Pi**. If the 24 h soak shows growth, check `soak.csv` before raising them.

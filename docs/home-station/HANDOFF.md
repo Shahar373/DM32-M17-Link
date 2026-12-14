@@ -13,7 +13,7 @@ Branch: `claude/tender-lovelace-jo518r` (from `5be7a85`). Not merged. Nothing ou
 | Dashboard (11 pages, en/he RTL, dark/light, WebSocket, offline) | implemented; browser-checked with Playwright (Chromium), desktop and Pixel 7 emulation |
 | systemd units, tmpfiles, backup timer | written; `systemd-analyze verify` clean; **not installed anywhere** |
 | install / upgrade / rollback / uninstall / backup / restore / preflight / diagnostics / release | tested in temporary staging roots only |
-| Tests | 134 tests in `tests/home_station`, Python 3.11 and 3.12; existing `tests/gateway` + `tests/sdr` unchanged (146 passed, 1 skipped) |
+| Tests | 136 tests in `tests/home_station`, Python 3.11 and 3.12; existing `tests/gateway` + `tests/sdr` unchanged (146 passed, 1 skipped) |
 | Performance | short scenarios + a 60 min soak on x86-64 (PERFORMANCE.md); 24 h and Pi runs are for the operator (24H_SOAK.md) |
 
 ## Run it

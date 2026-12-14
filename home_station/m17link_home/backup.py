@@ -31,7 +31,7 @@ from . import __version__, redact
 from .db import SCHEMA_VERSION
 
 FORMAT = "m17link-home-backup/1"
-NAME_RX = re.compile(r"^m17link-home-(\d{8}T\d{6}Z)(-[a-z0-9]+)?\.tar\.gz$")
+NAME_RX = re.compile(r"^m17link-home-(\d{8}T\d{6}Z)(-[a-z0-9][a-z0-9-]*)?\.tar\.gz$")
 ALLOWED = {"manifest.json", "SHA256SUMS", "home.sqlite3", "stations.json", "config/home.toml", "config/sdr_rx.toml"}
 
 
@@ -64,10 +64,13 @@ def redact_toml(text: str) -> str:
 def create(db, cfg, dest_dir: str, *, tag: str = "") -> dict:
     os.makedirs(dest_dir, mode=0o750, exist_ok=True)
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    name = f"m17link-home-{stamp}{('-' + tag) if tag else ''}.tar.gz"
+    tag = re.sub(r"[^a-z0-9-]+", "-", tag.lower()).strip("-")[:32]    # a file-name part, never a path
+    base = f"m17link-home-{stamp}{('-' + tag) if tag else ''}"
+    name, n = f"{base}.tar.gz", 1
+    while os.path.exists(os.path.join(dest_dir, name)):              # two backups in the same second
+        n += 1
+        name = f"{base}-{n}.tar.gz"
     final = os.path.join(dest_dir, name)
-    if os.path.exists(final):
-        raise BackupError(f"{name} exists already")
     with tempfile.TemporaryDirectory(prefix="m17home-bk-", dir=dest_dir) as tmp:
         files: dict[str, str] = {}
         info = db.backup(os.path.join(tmp, "home.sqlite3"))

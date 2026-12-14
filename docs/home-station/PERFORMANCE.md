@@ -67,12 +67,37 @@ its heartbeat thread and after every session (glibc only; elsewhere a no-op).
 
 ### Run 2: 60 min soak, final code
 
-SOAK2_RESULTS
+Same load and settings as run 1, on the final code, with nothing else running. Results: 3 195 messages, 3 600 API
+requests with **0 errors** (p50 4.9 ms, p95 8.2 ms, p99 31 ms, max 55 ms), 65 404 WebSocket events to 4 clients
+(1 slow), **0 resyncs, 0 duplicate rows**, database integrity ok, 2 backups taken during load, 3 worker SIGKILLs
+recovered.
+
+**Station:** 52.8 MB at start, 56.4 MB after the 10 min warm-up, 60.7 MB at the end. It was flat for the last 20
+minutes (60.52 → 60.72 MB), with 8 threads throughout and 14–16 file descriptors. The growth during the first
+40 minutes is SQLite's page cache and the allocator filling as the database grows to 2.6 MB. A 60 min run cannot
+show whether that stays flat over days. That is what the 24 h soak is for.
+
+**Receiver worker**, minimum / median / maximum RSS per 5-minute window, before and after the trim:
+
+| minutes | 0 | 5 | 10 | 15 | 20 | 25 | 30 | 35 | 40 | 45 | 50 | 55 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| run 1 (no trim) | 87/212/248 | 119/255/297 | 139/222/258 | 87/213/237 | 237/255/297 | **297/297/297** | 87/213/297 | 249/261/297 | **297/297/297** | 87/213/297 | 125/249/273 | 155/250/262 |
+| run 2 (trim) | 54/141/236 | 104/197/272 | 80/156/249 | 54/148/235 | 104/202/259 | 104/153/248 | 54/139/234 | 84/196/272 | 92/153/248 | 54/130/234 | 92/190/272 | 93/155/249 |
+
+Without the trim, the worker sat at a 297 MB plateau for whole windows. With it, the RSS returns to 54–104 MB
+every few minutes, and the same pattern repeats in each 15-minute worker lifetime (maxima 272, 259, 272, 272 MB)
+with no upward drift. **Conclusion:** no accumulation was measured in either process after warm-up, over 60 minutes
+on x86-64. What remains are transient peaks of up to 272 MB between trims. They come from the receive path's
+temporary arrays. The SYNTHETIC source adds to them: it renders a new ~12 MB scene, about 70 MB at peak while it is
+generated, for every short session. A real SDR source streams instead. The peak stays below the worker's
+`MemoryHigh=300M`, but not by much. Watch it on the Pi (`soak_24h.sh --installed`) before deciding whether to trim
+more often or to raise the limit.
 
 ## Limits that follow from this
 
-* `MemoryHigh` / `MemoryMax`: station 200M / 300M, worker 300M / 450M. Run 2 shows the headroom on x86-64.
-  Re-check on the Pi with `soak_24h.sh --installed`.
+* `MemoryHigh` / `MemoryMax`: station 200M / 300M (measured ≤ 61 MB), worker 300M / 450M (measured peaks ≤ 272 MB
+  with the synthetic source). `MemoryHigh` makes the kernel reclaim memory, it does not kill. Re-check on the Pi with
+  `soak_24h.sh --installed`.
 * The conversations query on 200 000 messages takes ~0.36 s. It is fine for a dashboard, and an index can be added
   if a Pi measurement shows it is slow there.
 * CPU on x86-64 was low (station ≤ 16% under constant API polling, worker ~3%). The Pi 5's Cortex-A76 cores are

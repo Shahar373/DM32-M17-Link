@@ -16,7 +16,7 @@
 מה הושלם:
 
 * קוד פעיל: מאגר הודעות, קליטה מדויקת פעם אחת, מפקח רכיבים, לוח בקרה עם 11 עמודים (אנגלית ועברית מימין לשמאל, ערכת כהה ובהירה), יחידות systemd, סקריפטי התקנה ושדרוג עם חזרה לאחור אוטומטית, גיבויים, אבחון והדגמה במצב לא מקוון בפקודה אחת.
-* 134 בדיקות שעוברות ב-Python 3.11 וב-3.12, וכיסוי קוד של 71%.
+* 136 בדיקות שעוברות ב-Python 3.11 וב-3.12, וכיסוי קוד של 72%.
 * מדידות ביצועים וריצת soak של 60 דקות.
 
 **חשוב:** הכול נבדק על **x86-64 בתוך קונטיינר**. לא היה Raspberry Pi, לא היה מקלט SDR, לא היה DM32, ולא היה טלגרם אמיתי.
@@ -153,11 +153,43 @@ PYTHONPATH=home_station:gateway:sdr:host/sdk/python:tools python3 -m m17link_hom
 
 ## 10. תוצאות ביצועים
 
-(יושלם עם סיום המדידה)
+כל המדידות נעשו על x86-64 (4 ליבות, 16GB), **לא על Raspberry Pi**. כל תהליך נמדד בנפרד דרך `/proc`. התוצאות הגולמיות נמצאות ב-`docs/home-station/perf-results/`.
+
+| תרחיש | תוצאה |
+|---|---|
+| הפעלה | ה-API מוכן אחרי 0.54 שניות; ההודעה הראשונה נקלטת אחרי 1.29 שניות |
+| עומס API (‏60 שניות) | 2,996 בקשות, 0 שגיאות; p50 ‏8.7ms, ‏p95 ‏13.8ms |
+| 20 לקוחות WebSocket | 5,500 אירועים, 0 resync, 0 שגיאות |
+| 10 לקוחות איטיים | הלקוחות האחרים לא הושפעו; התורים נשארו בגבולות |
+| פרץ הודעות | **20,000 הודעות ב-12 שניות** (1,669 בשנייה), כולן נקלטו |
+| מסד של 200,000 הודעות (80MB) | הפעלה ב-0.41 שניות; רשימת הודעות ב-5ms; חיפוש טקסט ב-72ms; תצוגת שיחות ב-361ms; גיבוי ב-4.5 שניות |
+| הריגת המקלט (SIGKILL ×3) | הלוח זיהה בתוך כ-10 שניות; הקליטה חזרה בתוך כ-12 שניות; **0 כפילויות** |
+| השבתת טלגרם | תור של עד 190 הודעות התרוקן במלואו אחרי החזרה; 0 גלישות תור |
+| פרופיל B | כל הודעות השער נקלטו; p95 ‏4.4ms |
+| soak של 60 דקות (קוד סופי) | 3,195 הודעות; 3,600 בקשות API עם 0 שגיאות; 65,404 אירועי WebSocket; 0 resync; 0 כפילויות; שלמות המסד תקינה; 3 הריגות של המקלט ו-2 גיבויים בזמן עומס |
 
 ## 11. חקירת זיכרון
 
-(יושלם עם סיום המדידה)
+* **ריצה 1 (‏60 דקות):** הזיכרון של המקלט (RSS) טיפס בכל מחזור חיים של התהליך עד ל**רמה של כ-297MB**, קרוב למגבלת `MemoryHigh=300M`.
+* **בדיקה בתוך התהליך** (`tools/home_station/mem_probe.py`, עם `tracemalloc`), על נתיב הקליטה הקיים `make_source` + `ReceiverRun`, לאורך 17,000 בלוקים ו-136 sessions:
+  * הזיכרון של Python נשאר **קבוע**: 14.4MB בהתחלה, 14.5MB בסוף.
+  * `malloc_trim(0)` הוריד את ה-RSS **מ-172MB ל-68MB**.
+  * `MALLOC_ARENA_MAX=2` לא שינה דבר.
+
+  **מסקנה: אין דליפה.** glibc שומר זיכרון שמערכים זמניים גדולים של numpy שחררו.
+* **התיקון,** בקוד של התחנה בלבד, בלי לשנות את `sdr/`: המקלט קורא ל-`malloc_trim(0)` כל 60 שניות ובסוף כל session.
+* **ריצה 2 (‏60 דקות, קוד סופי):**
+
+| | ריצה 1 (בלי trim) | ריצה 2 (עם trim) |
+|---|---|---|
+| מינימום RSS בחלון של 5 דקות | 87–297MB; פעמיים תקוע על 297 | 54–104MB |
+| חציון | כ-210–297MB | 130–202MB |
+| מקסימום | 297MB | 234–272MB, והתבנית חוזרת בכל מחזור חיים בלי מגמת עלייה |
+
+* **התחנה:** עלתה מ-52.8 ל-60.7MB, והייתה יציבה ב-20 הדקות האחרונות (60.52 עד 60.72MB). 8 threads ו-14–16 file descriptors לאורך כל הריצה.
+* **מה כן ומה לא נטען:** לא נמדדה הצטברות אחרי חימום, ב-60 דקות על x86. **אין טענה שזה תקף ל-24 שעות או ל-Pi.** לשם כך יש `soak_24h.sh`.
+
+נשארו שיאים זמניים של עד 272MB בין קריאות ה-trim. חלקם נובע מהמקור הסינתטי, שמייצר סצנה חדשה בכל session קצר.
 
 ## 12. החלטות אבטחה
 
@@ -205,6 +237,7 @@ PYTHONPATH=home_station:gateway:sdr:host/sdk/python:tools python3 -m m17link_hom
 * מגבלות הזיכרון ב-systemd מבוססות על מדידות x86.
 * יומני session אינם נגזמים אוטומטית.
 * הכיסוי של `receiver_worker` נמוך, כי הוא נבדק כתהליך משנה.
+* לתהליך המקלט נשארו שיאי זיכרון זמניים של עד 272MB בין קריאות ה-trim, קרוב ל-`MemoryHigh=300M`. יש לעקוב אחרי זה על ה-Pi.
 
 פירוט: `KNOWN_ISSUES.md`.
 
@@ -265,6 +298,26 @@ PYTHONPATH=home_station:gateway:sdr:host/sdk/python:tools python3 -m m17link_hom
 
 ענף `claude/tender-lovelace-jo518r`, מ-`5be7a85`, נדחף ל-origin, ולא מוזג. כל השינויים נמצאים רק בתיקיות `home_station/`, `tests/home_station/`, `tools/home_station/`, `docs/home-station/` ו-`docs/development/ui-previews/home-station/`.
 
-(רשימת הקומיטים בסוף, אחרי הקומיט האחרון)
+| קומיט | תיאור |
+|---|---|
+| `83da129` | home station: performance results, memory investigation, memory probe |
+| `3f118c4` | home station: receiver worker returns freed memory to the OS; watchdog needs a progressing loop |
+| `b48d6d0` | home station: Hebrew report draft (performance sections pending the soak) |
+| `3136071` | home station: refresh screenshots after the Telegram page label fix |
+| `2ac54f9` | home station: documentation; WebSocket revocation, installer ownership and restore fixes |
+| `dba7fb0` | home station: dashboard screenshots and offline gallery (simulated demo data) |
+| `136cb1f` | home station: test suite, installer/demo/redaction fixes |
+| `4639d34` | home station: systemd units, install/upgrade/rollback/uninstall/backup/restore scripts, perf harness, simulated gateway |
+| `5e3fa87` | home station: dashboard frontend (11 pages, en/he RTL, dark/light, live WebSocket) |
+| `d86e090` | Home station: package skeleton, config, database, adapters (SDR session log, gateway API, simulated), supervisor, backups, auth, discovery, web API |
+| (האחרון) | home station: final soak results, backup naming fix, Hebrew report |
+
+<div dir="ltr">
+
+```bash
+git log --oneline 5be7a85..claude/tender-lovelace-jo518r
+```
+
+</div>
 
 </div>

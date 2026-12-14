@@ -131,6 +131,18 @@ def test_rotation_keeps_newest(hs_with_data):
     assert len(left) == 2 and set(left) == set(made[-2:]) and len(gone) == 2
 
 
+def test_same_second_backups_and_tags(hs_with_data):
+    hs = hs_with_data
+    d = hs.cfg.backup_dir()
+    a = backup.create(hs.db, hs.cfg, d, tag="pre-upgrade")["file"]
+    b = backup.create(hs.db, hs.cfg, d, tag="pre-upgrade")["file"]      # the same second: a new name, not an error
+    c = backup.create(hs.db, hs.cfg, d, tag="../../etc/x Y")["file"]    # a tag is a name part, never a path
+    assert a != b and "/" not in c and ".." not in c
+    listed = {x["file"] for x in backup.list_backups(d)}
+    assert {a, b, c} <= listed                                           # hyphenated tags are listed and rotated
+    assert set(os.listdir(d)) >= {a, b, c}
+
+
 # ---- device locks ---------------------------------------------------------------------------------------------------
 def test_device_lock_is_exclusive(tmp_path):
     k = locks.key_for("sdrconnect", host="127.0.0.1", port=5454)

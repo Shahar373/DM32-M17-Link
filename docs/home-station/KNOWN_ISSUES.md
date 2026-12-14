@@ -29,7 +29,7 @@
 * Session logs in `/var/lib/m17link-home/sessions` are not pruned by the station. They are small (text), but on a
   busy channel, clean them up yearly or add a cron job (only for sessions with `SESSION_END` whose messages show
   in the dashboard).
-* Coverage is 71% of `m17link_home` lines. The receiver worker shows 20%, because the tests run it as a subprocess
+* Coverage is 72% of `m17link_home` lines. The receiver worker shows 20%, because the tests run it as a subprocess
   and subprocess coverage was not collected. Its behaviour is covered by `test_hs_worker.py` (lock exit 75, SIGTERM,
   SIGKILL → interrupted, exit 78, Telegram off).
 
@@ -62,4 +62,7 @@ These were found by the tests, the demo and the screenshots, and fixed:
 * receiver worker memory: RSS rose to a ~297 MB plateau because glibc kept memory freed by the receive path; it is
   now trimmed every 60 s (PERFORMANCE.md, runs 1 and 2);
 * the receiver's systemd watchdog was fed whenever the state was "receiving", so a hung receive loop was never
-  restarted; it now needs a loop that keeps progressing.
+  restarted; it now needs a loop that keeps progressing;
+* backups: two backups with the same tag in the same second collided (an upgrade then stopped, safely); tags with
+  a hyphen (`pre-upgrade`) were left out of the backup list and rotation; a tag was not restricted to a file-name
+  part.
