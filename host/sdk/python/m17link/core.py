@@ -258,11 +258,28 @@ def event_to_dict(e: Event) -> dict:
     return d
 
 
+def _np_floats(x):
+    """(float pointer, float count) for a C-contiguous numpy float32 or complex64 array, else (None, 0).
+
+    Avoids the element-by-element copy into array.array, which is far too slow for live SDR rates."""
+    dt = getattr(x, "dtype", None)
+    if dt is None or getattr(x, "ctypes", None) is None:
+        return None, 0
+    import numpy as np
+    if dt == np.complex64:
+        x = np.ascontiguousarray(x).view(np.float32)
+    elif dt != np.float32:
+        x = np.ascontiguousarray(x, dtype=np.float32)
+    else:
+        x = np.ascontiguousarray(x)
+    return x.ctypes.data_as(C.POINTER(C.c_float)), int(x.size)
+
+
 class Receiver:
     """Push float samples (deviation in Hz, or symbol values with sps=1); collect events."""
 
     def __init__(self, sample_rate: float = 48000.0, sps: int | None = None, matched_filter=None,
-                 invert=False, on_event=None):
+                 invert=False, on_event=None, keep_events: bool = True):
         cfg = RxConfig()
         lib.m17_rx_default_config(C.byref(cfg), sample_rate)
         if sps is not None:
@@ -272,12 +289,14 @@ class Receiver:
         cfg.invert = invert
         self.events: list[dict] = []
         self._user = on_event
+        self._keep = keep_events      # False for long-running receivers: events go to on_event only
 
         def _cb(ev, _u):
             d = event_to_dict(ev.contents)
             if self._user:
                 self._user(d, ev.contents)
-            self.events.append(d)
+            if self._keep:
+                self.events.append(d)
 
         self._cb = EventCB(_cb)
         self._h = lib.m17_rx_new(C.byref(cfg), self._cb, None)
@@ -285,6 +304,11 @@ class Receiver:
             raise ValueError("invalid receiver configuration")
 
     def feed(self, samples):
+        p, n = _np_floats(samples)
+        if p is not None:
+            if n:
+                lib.m17_rx_feed(self._h, p, n)
+            return
         import array
         a = samples if isinstance(samples, array.array) else array.array("f", samples)
         p = (C.c_float * len(a)).from_buffer(a) if len(a) else None
@@ -338,19 +362,21 @@ class IqReceiver(Receiver):
     """Complex IQ (interleaved float32) -> tune, filter, decimate, discriminate -> M17 receiver."""
 
     def __init__(self, sample_rate: float, tune_offset_hz: float = 0.0, channel_bw_hz: float = 0.0,
-                 invert=False, on_event=None):
+                 invert=False, on_event=None, keep_events: bool = True):
         qc = IqConfig(sample_rate, tune_offset_hz, channel_bw_hz)
         rc = RxConfig()
         lib.m17_rx_default_config(C.byref(rc), 48000.0)
         rc.invert = invert
         self.events = []
         self._user = on_event
+        self._keep = keep_events
 
         def _cb(ev, _u):
             d = event_to_dict(ev.contents)
             if self._user:
                 self._user(d, ev.contents)
-            self.events.append(d)
+            if self._keep:
+                self.events.append(d)
 
         self._cb = EventCB(_cb)
         self._q = lib.m17_iq_rx_new(C.byref(qc), C.byref(rc), self._cb, None)
@@ -359,7 +385,12 @@ class IqReceiver(Receiver):
         self._h = lib.m17_iq_rx_inner(self._q)
 
     def feed(self, iq):
-        """iq: array of interleaved float32 I,Q values (length 2*n)."""
+        """iq: interleaved float32 I,Q values (length 2*n), or a numpy complex64 / float32 array (no copy)."""
+        p, n = _np_floats(iq)
+        if p is not None:
+            if n >= 2:
+                lib.m17_iq_rx_feed(self._q, p, n // 2)
+            return
         import array
         a = iq if isinstance(iq, array.array) else array.array("f", iq)
         n = len(a) // 2

@@ -55,6 +55,7 @@ in C, a desktop Studio, a CPS, an OnAir plugin and a Python SDK.
 | **Python SDK** and diagnostics | `host/sdk/python/`, `tools/diagnostics/` | HOST_VERIFIED |
 | **SDR adapters** (SigMF replay; SoapySDR receive-only) | `adapters/` | replay HOST_VERIFIED; Soapy HARDWARE_UNVERIFIED |
 | **M17Link Gateway** (radio <-> Telegram <-> web dashboard, store and forward, voice messages; Raspberry Pi 5) | `gateway/` | SIMULATION_VERIFIED; Pi, radio and Telegram UNVERIFIED |
+| **SDR receiver** (Phase 12; receive only): RSP1B through SDRconnect, SoapySDR or Pluto, then M17 SMS and VD decoding, then an optional private Telegram notification for allow-listed callsigns. Windows launchers in the package; field test: `docs/phase12/FIELD_TEST_TODAY_HE.md` | `sdr/` | HOST_VERIFIED (SYNTHETIC IQ), Windows CI; LIVE_SDR_UNVERIFIED |
 
 ## Quick start (Linux)
 

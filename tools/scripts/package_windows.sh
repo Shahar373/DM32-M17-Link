@@ -58,6 +58,12 @@ cp -r "$ROOT/host/sdk/python/m17link" "$P/sdk/python/"
 cp "$ROOT/host/sdk/python/pyproject.toml" "$P/sdk/python/"
 cp "$DLL" "$P/sdk/python/m17link/"	# core.py looks beside itself first
 cp -r "$ROOT/studio/m17link_studio" "$P/studio/"
+# The receive-only SDR receiver (Phase 12): Python package, requirements and the operator's launchers
+mkdir -p "$P/sdr"
+cp -r "$ROOT/sdr/m17link_sdr" "$P/sdr/"
+find "$P/sdr" -name __pycache__ -type d -prune -exec rm -rf {} +
+cp "$ROOT/sdr/requirements.txt" "$P/requirements-sdr.txt"
+cp "$ROOT"/sdr/windows/*.bat "$P/"
 cp "$ROOT/tools/diagnostics/m17kiss.py" "$P/tools/"
 # the recording analyzer (Studio's SDR research tab and a CLI of its own) and the replay adapter it reads with
 mkdir -p "$P/tools/analyzer" "$P/adapters/replay"
@@ -99,6 +105,10 @@ cp "$ROOT/LICENSE" "$P/LICENSE.txt"
 cp "$ROOT/THIRD_PARTY_NOTICES.md" "$P/"
 cp "$ROOT/docs/install/WINDOWS.md" "$P/docs/" 2>/dev/null || true
 cp "$ROOT/docs/install/ONAIR.md" "$P/docs/" 2>/dev/null || true
+for f in FIELD_TEST_TODAY_HE.md RSP1B_WINDOWS_SETUP.md TELEGRAM_SETUP_WINDOWS.md PLUTO_WINDOWS_SETUP.md \
+	DECODER_VALIDATION.md KNOWN_ISSUES.md; do
+	[ -f "$ROOT/docs/phase12/$f" ] && cp "$ROOT/docs/phase12/$f" "$P/docs/"
+done
 cat > "$P/run_studio.bat" <<'BAT'
 @echo off
 rem M17Link Studio needs Python 3.9+ and PySide6 (py -3 -m pip install PySide6 numpy)
@@ -134,6 +144,13 @@ m17kiss.bat               read-only diagnostics against a TNC on a COM port
 selftest.bat              host self-test: every check PASS/FAIL with what was expected (docs\\WINDOWS_VALIDATION.md)
 recordings\\               synthetic SigMF recordings (labelled SYNTHETIC; never to be transmitted)
 m17analyze.bat            recording analyzer: SigMF / raw IQ -> per-transmission JSONL, CSV, payloads (receive only)
+INSTALL_SDR.bat           SDR receiver: create .venv-sdr with numpy (once; Python 3.12 x64)
+TEST_OFFLINE.bat          SDR receiver: offline end-to-end test on SYNTHETIC IQ (no SDR, no Telegram)
+CHECK_SDR.bat             SDR receiver: checks Python, core, SDRplay service, SDRconnect, config (read only)
+SETUP_TELEGRAM.bat        SDR receiver: setup wizard (channel, SDR, allowed callsigns, private Telegram chat)
+TEST_TELEGRAM.bat         SDR receiver: one labelled test notification to your private chat
+START_RSP1B_RX.bat        SDR receiver: RSP1B through SDRconnect, receive only (docs\\FIELD_TEST_TODAY_HE.md)
+START_PLUTO_RX.bat        SDR receiver: ADALM-Pluto through SoapySDR, receive only
 onair\\*.onairplugin       OnAir SDR plugin package: NOT yet verified in a real OnAir install
 docs\\                     install guides
 $c2note

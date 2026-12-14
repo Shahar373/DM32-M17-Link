@@ -1,0 +1,403 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 The DM32-M17-Link Authors
+"""python -m m17link_sdr <command>
+
+  check          dependencies, SDRconnect, device, configuration, Telegram readiness (read-only)
+  setup          create the configuration, store the Telegram token (hidden input), find your chat id, send a
+                 labelled Telegram-only test, enable forwarding
+  telegram-test  send one clearly labelled test notification to your configured chat (no radio involved)
+  offline-test   the whole chain offline: SYNTHETIC IQ (real encoder) -> a stand-in SDRconnect -> receiver ->
+                 mock Telegram. Never contacts Telegram.
+  run            the live receiver with a status display (Ctrl+C stops)
+  devices        what SDRconnect (or SoapySDR) can see
+
+RECEIVE ONLY: no command here transmits, keys a radio or sends an acknowledgement.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import getpass
+import json
+import os
+import pathlib
+import sys
+import tempfile
+import time
+
+from . import __version__, checker, config as C, sources
+from .telegram import BotApi, MockBotApi, TelegramError
+
+
+def _console() -> None:
+    if os.name == "nt":
+        os.system("")                     # turns on VT escape codes in the Windows console
+    for s in (sys.stdout, sys.stderr):
+        try:
+            s.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
+def _ask(prompt: str, default: str = "") -> str:
+    a = input(f"{prompt}" + (f" [{default}]" if default else "") + ": ").strip()
+    return a or default
+
+
+def _yes(prompt: str, default: bool = False) -> bool:
+    a = _ask(prompt + (" (Y/n)" if default else " (y/N)")).lower()
+    return default if not a else a.startswith("y")
+
+
+# ---- status display ---------------------------------------------------------------------------------------------
+def render(st: dict) -> str:
+    s, t = st["stages"], st["telegram"]
+    lm = st["last_message"]
+    ch = f"{st['channel_hz'] / 1e6:.6f} MHz" if st.get("channel_hz") else "?"
+    cen = f"{st['centre_hz'] / 1e6:.6f} MHz" if st.get("centre_hz") else "?"
+    lines = [
+        f"M17Link SDR receiver {__version__}   RECEIVE ONLY   [{st['label']}]   uptime {st['uptime_s']:.0f} s",
+        "",
+        f"  STATUS            {st['status']}" + (f"  ({st['error']})" if st["error"] else ""),
+        f"  Receiver          {st['source']}: {st['device']}" + (f"  serial {st['serial']}" if st["serial"] else ""),
+        f"  Target channel    {ch}      SDR centre {cen}",
+        f"  IQ                {st['rate'] or 0:.0f} S/s set, {st['measured_rate'] or '-'} S/s measured, "
+        f"{st['iq_samples']:,} samples",
+        f"  Gaps / overflows  {st['gaps']} / {st['overflows']}   repeated buffers {st['duplicate_buffers']}   "
+        f"overload reports {st['overload_reports']}",
+        f"  Channel level     {st['level_dbfs'] if st['level_dbfs'] is not None else '-'} dBFS (uncalibrated), "
+        f"{st['above_floor_db'] if st['above_floor_db'] is not None else '-'} dB above band median",
+        "",
+        f"  RF detected {s.get('rf_detected', 0)}   M17 sync {s.get('m17_sync', 0)}   LSF ok/fail "
+        f"{s.get('lsf_valid', 0)}/{s.get('lsf_fail', 0)}   packets {s.get('packet_received', 0)}   CRC ok/fail "
+        f"{s.get('crc_valid', 0)}/{s.get('crc_fail', 0)}",
+        f"  Messages decoded {s.get('message_decoded', 0)}   rejected {s.get('message_rejected', 0)}   "
+        f"duplicates {s.get('duplicates', 0)}   1600 frames {s.get('stream_frames', 0)}",
+    ]
+    if st["reject_reasons"]:
+        lines.append("  Rejected because  " + "; ".join(f"{k} x{v}" for k, v in st["reject_reasons"].items()))
+    if lm:
+        when = datetime.datetime.fromtimestamp(lm["t"]).strftime("%H:%M:%S")
+        lines += ["", f"  Last message      {when}  {lm['src']} -> {lm['dst']}:", f"                    {lm['text']}"]
+    lines += ["", f"  TELEGRAM          {t['state']}   forwarded {t.get('api_accepted', 0)}   pending "
+              f"{t.get('pending', 0)}   filtered {t.get('filtered', 0)}   uncertain {t.get('uncertain', 0)}"]
+    if t.get("filter_reasons"):
+        lines.append("  Not forwarded     " + "; ".join(f"{k} x{v}" for k, v in t["filter_reasons"].items()))
+    if t.get("last_error"):
+        lines.append(f"  Last error        {t['last_error']}")
+    for n in st.get("notes", []):
+        lines.append(f"  Note              {n}")
+    lines += ["", "  Ctrl+C stops. Hebrew may show reversed in this console; Telegram shows it correctly."]
+    return "\n".join(lines)
+
+
+# ---- commands ---------------------------------------------------------------------------------------------------
+def cmd_check(a) -> int:
+    return checker.run(a.config, online=a.online, as_json=a.json)
+
+
+def cmd_devices(a) -> int:
+    cfg = None
+    try:
+        cfg = C.load(a.config)
+    except C.ConfigError:
+        pass
+    src = a.source or (cfg.receiver.source if cfg else "sdrconnect")
+    if src == "sdrconnect":
+        rep = checker.Report()
+        props = checker.check_sdrconnect(rep, "127.0.0.1", cfg.receiver.port if cfg else 5454, checker._tasklist())
+        print(rep.text())
+        if props:
+            print(json.dumps(props, indent=1, ensure_ascii=False))
+        return 0 if props else 1
+    try:
+        found = sources.SoapySource.enumerate(a.args or "")
+    except ImportError:
+        print("SoapySDR's Python module is not installed")
+        return 1
+    print(json.dumps(found, indent=1))
+    return 0
+
+
+def cmd_setup(a) -> int:
+    path = pathlib.Path(a.config) if a.config else C.default_config_path()
+    try:
+        cfg = C.load(path)
+        print(f"Editing {path}")
+    except C.ConfigError:
+        cfg = C.Config()
+        cfg.telegram.token_file = str(C.default_token_path())
+        print(f"Creating {path}")
+    r = cfg.receiver
+    print("\n1. Receiver (receive only)")
+    while True:
+        mhz = _ask("   M17 channel frequency the DM32 transmits on, in MHz (e.g. 433.475)",
+                   f"{r.channel_hz / 1e6:.6f}" if r.channel_hz else "")
+        try:
+            r.channel_hz = round(float(mhz) * 1e6)
+            if 1e6 <= r.channel_hz <= 6e9:
+                break
+        except ValueError:
+            pass
+        print("   That is not a frequency in MHz.")
+    r.source = _ask("   SDR source: sdrconnect (RSP1B through SDRconnect), soapy, pluto", r.source)
+    if r.source == "sdrconnect":
+        print("   SDRconnect must be running with Preferences -> WebSocket Server enabled (port 5454).")
+        rep = checker.Report()
+        props = checker.check_sdrconnect(rep, r.host, r.port, checker._tasklist())
+        for it in rep.items:
+            print(f"   [{it['level']}] {it['check']}: {it['detail']}")
+        devs = [d.strip() for d in props.get("valid_devices", "").split(",") if d.strip()]
+        if len(devs) > 1:
+            print("   Devices: " + "; ".join(f"{i}: {d}" for i, d in enumerate(devs)))
+            r.device_serial = _ask("   Device serial to use (empty: SDRconnect's active device)", r.device_serial)
+        r.sample_rate = float(_ask("   IQ sample rate (250000 recommended)", f"{r.sample_rate:.0f}"))
+    elif r.source in ("soapy", "pluto"):
+        r.soapy_args = _ask("   SoapySDR device args", "driver=plutosdr" if r.source == "pluto" else r.soapy_args)
+        r.sample_rate = float(_ask("   IQ sample rate", "2000000" if r.sample_rate < 1e6 else f"{r.sample_rate:.0f}"))
+    r.receiver_name = _ask("   Receiver name shown in notifications", r.receiver_name)
+    f = cfg.filters
+    while True:
+        cs = _ask("   Your own callsign(s) to forward (comma separated): only these are ever forwarded",
+                  ",".join(f.allowed_sources))
+        lst = [c.strip().upper() for c in cs.split(",") if c.strip()]
+        if lst and all(C.callsign_ok(c) and c != "@ALL" for c in lst):
+            f.allowed_sources = lst
+            break
+        print("   Give at least one valid M17 callsign (letters, digits, - / .; up to 9 characters).")
+
+    print("\n2. Telegram (your own bot, created by you with @BotFather)")
+    t = cfg.telegram
+    t.token_file = t.token_file or str(C.default_token_path())
+    have = pathlib.Path(t.token_file).exists()
+    api = None
+    if not have or _yes("   Replace the stored bot token?", False):
+        tok = getpass.getpass("   Paste the bot token (hidden, not shown, not logged): ").strip()
+        try:
+            api = BotApi(tok)
+            me = api.get_me()
+        except (ValueError, TelegramError) as e:
+            print(f"   Token not accepted: {e}")
+            return 1
+        p, how = C.write_token(tok, t.token_file)
+        del tok
+        print(f"   Bot @{me.get('username')} OK. Token stored in {p} ({how}).")
+    else:
+        try:
+            api = BotApi(C.read_token(t.token_file))
+            me = api.get_me()
+            print(f"   Stored token OK: bot @{me.get('username')}")
+        except (C.ConfigError, ValueError, TelegramError) as e:
+            print(f"   Stored token problem: {e}")
+            return 1
+    if not t.chat_id or _yes(f"   Change the destination chat (now {t.chat_id})?", False):
+        print("   In Telegram, open your bot and send it any message (for example /start). Then press Enter.")
+        input()
+        try:
+            ups = api.get_updates()
+        except TelegramError as e:
+            print(f"   getUpdates failed: {e}")
+            ups = []
+        chats = {}
+        for u in ups:
+            ch = (u.get("message") or {}).get("chat") or {}
+            if ch.get("type") == "private":
+                chats[ch["id"]] = f"{ch.get('first_name', '')} {ch.get('last_name', '')} @{ch.get('username', '')}"
+        if chats:
+            for cid, who in chats.items():
+                print(f"   Private chat {cid}: {who.strip()}")
+        else:
+            print("   No private message found. You can also type the chat id yourself.")
+        cid = _ask("   Chat id to notify (your own private chat)", str(next(iter(chats), t.chat_id or "")))
+        try:
+            t.chat_id = int(cid)
+        except ValueError:
+            print("   Not a number.")
+            return 1
+    try:
+        ch = api.get_chat(t.chat_id)
+        print(f"   Destination chat: type {ch.get('type')}" + ("" if ch.get("type") == "private" else
+                                                             "  (WARNING: not a private chat)"))
+    except TelegramError as e:
+        print(f"   The bot cannot reach chat {t.chat_id}: {e}")
+        return 1
+    if _yes("   Send a Telegram-only test message now?", True):
+        try:
+            api.send_message(t.chat_id, test_text(cfg))
+            print("   Telegram accepted the test message. Check your phone.")
+        except TelegramError as e:
+            print(f"   Test failed: {e}")
+    t.enabled = _yes(f"   Enable forwarding of LIVE messages from {', '.join(f.allowed_sources)}?", t.enabled)
+    errs = C.validate(cfg)
+    if errs:
+        print("\nNot saved, the configuration has problems:\n  " + "\n  ".join(errs))
+        return 1
+    p = C.save(cfg, path)
+    print(f"\nSaved {p}. Forwarding is {'ON' if t.enabled else 'OFF'}. Next: TEST_OFFLINE.bat, then START_RSP1B_RX.bat")
+    return 0
+
+
+def test_text(cfg) -> str:
+    now = datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
+    return ("🧪 M17LINK — TELEGRAM TEST\n\nThis is a Telegram-only test from the M17Link SDR receiver setup. "
+            f"It was NOT received over the air.\nReceiver: {cfg.receiver.receiver_name}\nTime: {now}\n\n"
+            "בדיקת טלגרם בלבד: ההודעה לא התקבלה מהרדיו.")
+
+
+def cmd_telegram_test(a) -> int:
+    try:
+        cfg = C.load(a.config)
+        if not cfg.telegram.chat_id or not cfg.telegram.token_file:
+            print("Telegram is not configured: run SETUP_TELEGRAM.bat")
+            return 1
+        api = BotApi(C.read_token(cfg.telegram.token_file))
+        me = api.get_me()
+        api.send_message(cfg.telegram.chat_id, test_text(cfg))
+    except (C.ConfigError, ValueError, TelegramError) as e:
+        print(f"Telegram test FAILED: {e}")
+        return 1
+    print(f"Telegram test sent by @{me.get('username')}: Telegram's API accepted it (that does not prove it was "
+          "read). Check your phone.")
+    return 0
+
+
+def offline_items(src_call: str) -> list[dict]:
+    from .synth import FIELD_MESSAGES
+    its = [{"kind": "sms", "text": t, "src": src_call} for t in FIELD_MESSAGES]
+    its += [{"kind": "vd_packet", "text": "הודעה ישירה VD", "src": src_call, "dst": "4X1ABC", "msg_id": 11},
+            {"kind": "sms", "text": "NOT ALLOWED", "src": "N0OTHR"},
+            {"kind": "raw", "text": "\x11binary data", "src": src_call}]
+    return its
+
+
+def cmd_offline_test(a) -> int:
+    """The whole chain offline, through the WebSocket path the live receiver uses. Never contacts Telegram."""
+    from .fake_sdrconnect import FakeSdrConnect
+    from .runner import ReceiverRun
+    me = "4Z5ABC"
+    items = offline_items(me)
+    ch = 433_475_000.0
+    cfg = C.Config()
+    cfg.receiver.channel_hz, cfg.receiver.sample_rate, cfg.receiver.lo_offset_hz = ch, a.rate, 50_000.0
+    cfg.receiver.receiver_name = "RSP1B (SIMULATED)"
+    cfg.filters.allowed_sources = [me]
+    cfg.telegram.enabled, cfg.telegram.chat_id, cfg.telegram.token_file = True, 12345, "(mock)"
+    api = MockBotApi(chat_ids=[12345])
+    print("OFFLINE TEST: SYNTHETIC IQ from the real M17 encoder -> stand-in SDRconnect (127.0.0.1) -> receiver -> "
+          "MOCK Telegram. Nothing is transmitted; Telegram is not contacted.\n")
+    srv = FakeSdrConnect(items, channel_hz=ch, realtime=not a.fast)
+    src = sources.SdrConnectSource("127.0.0.1", srv.port, rate=a.rate, centre_hz=ch - 50_000)
+    src.label = "SYNTHETIC"
+    logroot = pathlib.Path(a.log_dir) if a.log_dir else pathlib.Path(tempfile.mkdtemp(prefix="m17link-offline-"))
+    run = ReceiverRun(cfg, src, api, log_root=logroot)
+    t0 = time.time()
+    try:
+        run.open()
+        idle = 0
+        while idle < 4 and time.time() - t0 < 120:
+            before = run.src.stats["samples"]
+            run.step(0.5)
+            idle = idle + 1 if run.src.stats["samples"] == before else 0
+        summary = run.close()
+    finally:
+        srv.close()
+    want = [it["text"] for it in items if it["src"] == me and it["kind"] in ("sms", "vd_packet")]
+    got_dec = [m.text for m in run.messages]
+    sent = [s["text"].split("\n\n", 2)[-1] for s in api.sent]
+    ok = True
+    print(f"{'#':>2}  {'expected':<28} decoded  forwarded")
+    for i, w in enumerate(want, 1):
+        dec = w in got_dec
+        fwd = w in sent
+        ok &= dec and fwd
+        print(f"{i:>2}  {w:<28} {'yes' if dec else 'NO':<8} {'yes' if fwd else 'NO'}")
+    exact = all(any(m.text.encode() == w.encode() for m in run.messages) for w in want)
+    blocked = "NOT ALLOWED" not in sent
+    unsupported = run.decoder.stages.c.get("unsupported", 0) >= 1
+    st = summary["status"]
+    print(f"\nByte-for-byte UTF-8 match: {'yes' if exact else 'NO'}")
+    print(f"Message from a source not on the allow-list decoded but not forwarded: {'yes' if blocked else 'NO'}")
+    print(f"Non-text packet reported as unsupported, not forwarded: {'yes' if unsupported else 'NO'}")
+    print(f"CRC ok/fail {st['stages']['crc_valid']}/{st['stages']['crc_fail']}, LSF ok {st['stages']['lsf_valid']}, "
+          f"IQ {st['iq_samples']:,} samples at {st['rate']:.0f} S/s, {time.time() - t0:.1f} s")
+    print(f"Session log: {summary.get('log_dir')}")
+    ok &= exact and blocked and unsupported and len(api.sent) == len(want)
+    print("\nRESULT: " + ("PASS" if ok else "FAIL") + " (SYNTHETIC; proves the software chain, not the RF path)")
+    return 0 if ok else 1
+
+
+def cmd_run(a) -> int:
+    from .runner import ReceiverRun, make_source
+    try:
+        cfg = C.load(a.config)
+    except C.ConfigError as e:
+        print(e)
+        return 2
+    if a.source:
+        cfg.receiver.source = a.source
+    errs = C.validate(cfg, for_live=cfg.receiver.source in ("sdrconnect", "soapy", "pluto"))
+    if errs:
+        print("Configuration problems:\n  " + "\n  ".join(errs))
+        return 2
+    api = None
+    if cfg.telegram.enabled and not a.no_telegram:
+        try:
+            api = BotApi(C.read_token(cfg.telegram.token_file))
+        except (C.ConfigError, ValueError) as e:
+            print(f"Telegram token problem: {e}\nRunning WITHOUT Telegram forwarding.")
+            cfg.telegram.enabled = False
+    elif a.no_telegram:
+        cfg.telegram.enabled = False
+    src = make_source(cfg)
+    run = ReceiverRun(cfg, src, api)
+    try:
+        run.open()
+    except sources.SourceError as e:
+        print(f"{e.status}: {e}")
+        return 3
+    clear = "\x1b[H\x1b[2J" if not a.plain else ""
+
+    def tick(st):
+        print(clear + render(st) if clear else json.dumps({k: st[k] for k in ("status", "iq_samples", "stages",
+                                                                             "telegram")}, default=str), flush=True)
+    try:
+        summary = run.run(a.seconds or None, on_tick=tick, tick_s=1.0)
+    except KeyboardInterrupt:
+        summary = run.close()
+    st = summary["status"]
+    print(f"\nStopped. Messages decoded {st['stages'].get('message_decoded', 0)}, forwarded "
+          f"{st['telegram'].get('api_accepted', 0)}. Log: {summary.get('log_dir')}")
+    if summary["not_forwarded"]:
+        print(f"{len(summary['not_forwarded'])} accepted message(s) were NOT handed to Telegram (listed in the log).")
+    return 0
+
+
+def main(argv=None) -> int:
+    _console()
+    ap = argparse.ArgumentParser(prog="m17link_sdr", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--config", help="configuration file (default: %%APPDATA%%\\M17Link\\sdr_rx.toml)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("check")
+    p.add_argument("--online", action="store_true", help="also call Telegram getMe/getChat")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(f=cmd_check)
+    p = sub.add_parser("devices")
+    p.add_argument("--source", choices=["sdrconnect", "soapy"])
+    p.add_argument("--args", help="SoapySDR filter, e.g. driver=sdrplay")
+    p.set_defaults(f=cmd_devices)
+    sub.add_parser("setup").set_defaults(f=cmd_setup)
+    sub.add_parser("telegram-test").set_defaults(f=cmd_telegram_test)
+    p = sub.add_parser("offline-test")
+    p.add_argument("--fast", action="store_true", help="do not pace the IQ in real time")
+    p.add_argument("--rate", type=float, default=250000.0)
+    p.add_argument("--log-dir")
+    p.set_defaults(f=cmd_offline_test)
+    p = sub.add_parser("run")
+    p.add_argument("--source", choices=["sdrconnect", "soapy", "pluto", "file", "synthetic"])
+    p.add_argument("--seconds", type=float, default=0)
+    p.add_argument("--no-telegram", action="store_true")
+    p.add_argument("--plain", action="store_true", help="one JSON status line per second instead of the screen")
+    p.set_defaults(f=cmd_run)
+    a = ap.parse_args(argv)
+    return a.f(a)

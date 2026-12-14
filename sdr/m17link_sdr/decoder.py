@@ -1,0 +1,375 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 The DM32-M17-Link Authors
+"""Live M17 message decoding on complex IQ: the M17Link Core receiver plus message assembly.
+
+Signal path (all in the C core except message parsing): complex IQ -> frequency translation to the channel ->
+channel filter and decimation -> FM discriminator -> resampling to 48 kHz -> symbol recovery -> frame sync -> LSF
+(Viterbi + CRC) -> packet frames -> packet reassembly -> packet CRC-16. Here: the message formats the DM32
+firmware actually sends (docs/phase12/DECODER_VALIDATION.md):
+
+  * M17 SMS packet: type 0x05, UTF-8 text, one NUL terminator, M17 packet CRC-16.
+  * M17Link VD text in a RAW packet: type 0x00, then a VD message (0xD1, CRC-16 of its own).
+  * M17Link VD text in the data half of a Codec 2 1600 voice+data stream (8-byte slots, trusted frames only).
+
+The decoder state lives across IQ blocks of any size; only a real discontinuity (a gap the source reports, a retune
+or a rate change) rebuilds it. Corrupted frames never become messages: a message needs a valid LSF (CRC) for its
+source address, a valid packet CRC (or, for VD, the VD CRC) and strictly valid UTF-8.
+"""
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import time
+import uuid
+
+import numpy as np
+
+from m17link import core, vdata  # noqa: E402
+
+CS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-/."
+BROADCAST = 0xFFFFFFFFFFFF
+CHANNEL_BW_HZ = 12_500.0           # the level meter's band around the channel (M17 occupies ~9 kHz)
+DUP_WINDOW_S = 0.25               # a packet takes >= 0.12 s on air: two equal packet events closer than this
+#                                   are the same transmission reported twice, never two transmissions
+
+
+def callsign(v: int) -> str:
+    if v == BROADCAST:
+        return "@ALL"
+    if v == 0 or v >= 40 ** 9:
+        return f"#{v:012X}"
+    s = ""
+    while v:
+        v, r = divmod(v, 40)
+        s += CS[r]
+    return s
+
+
+def lsf_fields(lsf: bytes) -> dict:
+    t = int.from_bytes(lsf[12:14], "big")
+    return {"dst_raw": int.from_bytes(lsf[0:6], "big"), "src_raw": int.from_bytes(lsf[6:12], "big"),
+            "dst": callsign(int.from_bytes(lsf[0:6], "big")), "src": callsign(int.from_bytes(lsf[6:12], "big")),
+            "type": t, "stream": bool(t & 1), "data_type": (t >> 1) & 3, "encryption": (t >> 3) & 3,
+            "can": (t >> 7) & 0xF, "signed": bool(t & 0x0800)}
+
+
+def strict_utf8(b: bytes) -> str | None:
+    try:
+        s = b.decode("utf-8", "strict")
+    except UnicodeDecodeError:
+        return None
+    if any(ord(ch) < 0x20 and ch not in "\t\n" for ch in s):
+        return None
+    return s
+
+
+@dataclasses.dataclass
+class Message:
+    """One decoded, validated M17 text message from one transmission."""
+    id: str
+    kind: str                 # "sms" | "vd_packet" | "vd_stream"
+    src: str
+    dst: str
+    can: int
+    text: str
+    payload_hex: str
+    label: str                # LIVE | SYNTHETIC | REPLAY
+    t_wall: float             # when the decoder finished it (time.time())
+    block_wall: float         # when the IQ block that completed it arrived
+    sample: int               # 48 kHz sample index in the decoder's stream (with its generation)
+    level_dbfs: float | None  # in-channel level of the block, uncalibrated dBFS
+    above_floor_db: float | None
+    vd_id: int | None = None
+    vd_ack_requested: bool = False
+    crc: str = "valid"
+    frequency_hz: float | None = None
+
+    def to_dict(self) -> dict:
+        return dataclasses.asdict(self)
+
+
+class Stages:
+    """Where the signal path stops: one counter per stage, in order."""
+    NAMES = ["iq_blocks", "iq_samples", "rf_detected", "m17_sync", "lsf_valid", "lsf_fail", "packet_received",
+             "crc_valid", "crc_fail", "stream_frames", "stream_untrusted", "message_decoded", "message_rejected",
+             "unsupported", "duplicates", "discontinuities", "decoder_rebuilds"]
+
+    def __init__(self):
+        self.c = {k: 0 for k in self.NAMES}
+        self.reject_reasons: dict[str, int] = {}
+
+    def inc(self, k: str, n: int = 1) -> None:
+        self.c[k] = self.c.get(k, 0) + n
+
+    def reject(self, why: str) -> None:
+        self.c["message_rejected"] += 1
+        self.reject_reasons[why] = self.reject_reasons.get(why, 0) + 1
+
+
+class ChannelLevel:
+    """In-channel level, uncalibrated dBFS (a full-scale complex tone is 0 dBFS), measured on every nfft-sample
+    segment of the IQ, and kept for a few seconds so a message can report the level during its own transmission.
+    above_floor_db compares the channel with the median bin power across the whole IQ band: a relative
+    indicator, not an SNR."""
+
+    def __init__(self, rate: float, offset_hz: float, bw_hz: float = CHANNEL_BW_HZ, nfft: int = 4096,
+                 keep_s: float = 5.0):
+        self.rate, self.offset, self.bw, self.nfft = rate, offset_hz, bw_hz, nfft
+        f = np.fft.fftfreq(nfft, 1.0 / rate)
+        self.in_band = np.abs(f - offset_hz) <= bw_hz / 2
+        self.nband = max(1, int(np.sum(self.in_band)))
+        self.win = np.hanning(nfft).astype(np.float32)
+        self.wpow = float(np.sum(self.win ** 2))
+        self.hist: list[tuple[int, float, float]] = []      # (end sample, band power, floor power)
+        self.keep = int(keep_s * rate)
+        self.pos = 0
+        self._tail = np.zeros(0, np.complex64)
+        self.last_dbfs: float | None = None
+        self.last_above: float | None = None
+
+    def measure(self, z: np.ndarray) -> tuple[float | None, float | None]:
+        """Measure every whole segment of z (carrying a partial one over); returns the block's peak."""
+        n = self.nfft
+        z = np.concatenate([self._tail, z]) if len(self._tail) else z
+        k = len(z) // n
+        self._tail = z[k * n:].copy()
+        if k == 0:
+            return self.last_dbfs, self.last_above
+        segs = z[:k * n].reshape(k, n) * self.win
+        p = np.abs(np.fft.fft(segs, axis=1)) ** 2 / (self.wpow * n)
+        band = p[:, self.in_band].sum(axis=1)
+        floor = np.median(p, axis=1) * self.nband
+        for i in range(k):
+            self.pos += n
+            self.hist.append((self.pos, float(band[i]), float(floor[i])))
+        cut = self.pos - self.keep
+        while self.hist and self.hist[0][0] < cut:
+            self.hist.pop(0)
+        i = int(np.argmax(band))
+        self.last_dbfs = _db(band[i])
+        self.last_above = _db(band[i] / (floor[i] + 1e-20))
+        return self.last_dbfs, self.last_above
+
+    def peak(self, start: int, end: int) -> tuple[float | None, float | None]:
+        """Peak in-channel level over input samples [start, end] (the transmission), and its height above the
+        floor (the lower quartile of the kept history's floor estimates)."""
+        if not self.hist:
+            return None, None
+        lo, hi = start - self.nfft, end + self.nfft
+        seg = [h for h in self.hist if lo <= h[0] <= hi] or self.hist[-1:]
+        b = max(seg, key=lambda h: h[1])
+        floors = sorted(h[2] for h in self.hist)
+        return _db(b[1]), _db(b[1] / (floors[len(floors) // 4] + 1e-20))
+
+
+def _db(x: float) -> float:
+    return round(float(10 * np.log10(x + 1e-20)), 1)
+
+
+class Decoder:
+    """Feed complex64 IQ blocks; get Message objects through on_message and stage counters in .stages."""
+
+    def __init__(self, rate: float, tune_offset_hz: float, *, label: str = "LIVE", invert: bool = False,
+                 frequency_hz: float | None = None, rf_detect_db: float = 10.0, on_message=None, on_event=None):
+        if rate < 48_000:
+            raise ValueError(f"sample rate {rate:.0f} S/s is below the 48000 S/s minimum")
+        if abs(tune_offset_hz) > rate / 2 - 7_000:
+            raise ValueError(f"the channel is {tune_offset_hz:+.0f} Hz from the centre: outside the "
+                             f"{rate:.0f} S/s band (keep it within +/-{rate / 2 - 7000:.0f} Hz)")
+        self.rate, self.offset, self.label, self.invert = rate, tune_offset_hz, label, invert
+        self.frequency_hz = frequency_hz
+        self.rf_detect_db = rf_detect_db
+        self.on_message, self.on_event = on_message, on_event
+        self.stages = Stages()
+        self.level = ChannelLevel(rate, tune_offset_hz)
+        self.gen = 0
+        self._rf_on = False
+        self._recent: list[tuple[str, int]] = []    # (content key, sample) of recent packet messages
+        self._vd_seen: dict[tuple, float] = {}         # (src, VD id, type) -> time: a VD message sent again
+        self.last_message: Message | None = None
+        self._rx = None
+        self._build()
+
+    # ---- receiver lifecycle -----------------------------------------------------------------------------------
+    def _build(self):
+        if self._rx is not None:
+            self._rx.close()
+            self.stages.inc("decoder_rebuilds")
+            self.gen += 1
+        self._tx: dict | None = None       # the current transmission: LSF fields
+        self._slots = vdata.SlotReceiver()
+        self._block_wall = time.time()
+        self._rx = core.IqReceiver(self.rate, tune_offset_hz=self.offset, invert=self.invert,
+                                   on_event=self._event, keep_events=False)
+
+    def discontinuity(self, why: str = "gap") -> None:
+        """The source lost samples or retuned: drop partial frames (never stitch across a gap)."""
+        self.stages.inc("discontinuities")
+        self._build()
+
+    def retune(self, rate: float, tune_offset_hz: float, frequency_hz: float | None = None) -> None:
+        self.rate, self.offset = rate, tune_offset_hz
+        if frequency_hz is not None:
+            self.frequency_hz = frequency_hz
+        self.level = ChannelLevel(rate, tune_offset_hz)
+        self.discontinuity("retune")
+
+    def close(self):
+        if self._rx is not None:
+            self._rx.flush()
+            self._rx.close()
+            self._rx = None
+
+    def counters(self) -> dict:
+        return self._rx.counters() if self._rx else {}
+
+    # ---- input ------------------------------------------------------------------------------------------------
+    def feed(self, z: np.ndarray, block_wall: float | None = None) -> None:
+        """z: complex64 IQ at self.rate, full scale |z| = 1."""
+        z = np.ascontiguousarray(z, dtype=np.complex64)
+        self._block_wall = block_wall if block_wall is not None else time.time()
+        self.stages.inc("iq_blocks")
+        self.stages.inc("iq_samples", len(z))
+        _, above = self.level.measure(z)
+        on = above is not None and above >= self.rf_detect_db
+        if on and not self._rf_on:
+            self.stages.inc("rf_detected")
+        self._rf_on = on
+        self._rx.feed(z)
+
+    def flush(self):
+        if self._rx:
+            self._rx.flush()
+
+    # ---- events from the C receiver -----------------------------------------------------------------------------
+    def _event(self, d: dict, _raw) -> None:
+        ev = d.get("event")
+        if self.on_event:
+            self.on_event(d)
+        if ev == "sync":
+            self.stages.inc("m17_sync")
+        elif ev == "lsf":
+            if d.get("crc_ok"):
+                self.stages.inc("lsf_valid")
+                self._tx = lsf_fields(bytes.fromhex(d["lsf"])) | {"sample": d.get("sample", 0)}
+            else:
+                self.stages.inc("lsf_fail")
+        elif ev == "packet":
+            self.stages.inc("packet_received")
+            if d.get("crc_ok"):
+                self.stages.inc("crc_valid")
+                self._packet(bytes.fromhex(d["data"]), d.get("sample", 0))
+            else:
+                self.stages.inc("crc_fail")
+        elif ev == "stream":
+            self.stages.inc("stream_frames")
+            self._stream(d)
+        elif ev in ("eot", "lost"):
+            if self._slots.active:
+                self._slots.end()
+
+    def _accept(self, kind, text, payload, sample, vd=None) -> None:
+        t = self._tx
+        key = hashlib.sha256(f"{kind}|{t['src_raw']}|{t['dst_raw']}|".encode() + payload).hexdigest()
+        gs = self.gen * (1 << 48) + int(sample)
+        win = int(DUP_WINDOW_S * 48000)
+        self._recent = [(k, s) for k, s in self._recent if abs(gs - s) < 48000 * 10]
+        if any(k == key and abs(gs - s) < win for k, s in self._recent):
+            self.stages.inc("duplicates")
+            return
+        self._recent.append((key, gs))
+        if vd is not None:
+            # the same VD message (same sender and message number) heard again, e.g. the 1600 route's second copy
+            # or a resend: one notification (vdata.DEDUP_MS, as the firmware's own receiver)
+            now = time.time()
+            self._vd_seen = {k: v for k, v in self._vd_seen.items() if now - v < vdata.DEDUP_MS / 1000}
+            vk = (t["src_raw"], vd.id, vd.type)
+            if vk in self._vd_seen:
+                self._vd_seen[vk] = now
+                self.stages.inc("duplicates")
+                return
+            self._vd_seen[vk] = now
+        start = t.get("sample", sample)
+        dur48 = max(0, int(sample) - int(start)) + int(0.1 * 48000)
+        # the C receiver counts 48 kS/s samples since this decoder generation began, as does the level meter's
+        # input-sample position (both restart on a rebuild); the end is the packet event, the start its LSF
+        k = self.rate / 48000
+        dbfs, above = self.level.peak(int((int(sample) - dur48) * k), int(int(sample) * k))
+        m = Message(id=uuid.uuid4().hex[:12], kind=kind, src=t["src"], dst=t["dst"], can=t["can"], text=text,
+                    payload_hex=payload.hex(), label=self.label, t_wall=time.time(), block_wall=self._block_wall,
+                    sample=gs, level_dbfs=dbfs, above_floor_db=above, frequency_hz=self.frequency_hz,
+                    vd_id=vd.id if vd else None, vd_ack_requested=bool(vd and vd.flags & vdata.F_ACKREQ))
+        self.stages.inc("message_decoded")
+        self.last_message = m
+        if self.on_message:
+            self.on_message(m)
+
+    def _packet(self, body: bytes, sample: int) -> None:
+        t = self._tx
+        if t is None:
+            self.stages.reject("packet without a valid LSF (source unknown)")
+            return
+        if t["stream"]:
+            self.stages.reject("packet data under a stream LSF")
+            return
+        if t["encryption"]:
+            self.stages.reject("encrypted (never decrypted, never forwarded)")
+            return
+        if not body:
+            self.stages.reject("empty packet")
+            return
+        if body[0] == 0x05:
+            if len(body) < 2 or body[-1] != 0 or 0 in body[1:-1]:
+                self.stages.reject("SMS without exactly one NUL terminator")
+                return
+            text = strict_utf8(body[1:-1])
+            if text is None or not text:
+                self.stages.reject("SMS text is not valid UTF-8")
+                return
+            self._accept("sms", text, body, sample)
+        elif body[0] == 0x00 and len(body) > 1 and body[1] == vdata.MAGIC:
+            raw = body[1:]
+            try:
+                m = vdata.decode(raw)
+            except vdata.VDError as e:
+                self.stages.reject(f"VD packet: {e}")
+                return
+            if vdata.peek_len(raw) != len(raw):
+                self.stages.reject("VD packet: trailing bytes")
+                return
+            if m.type != vdata.TEXT:
+                self.stages.inc("unsupported")
+                self.stages.reject(f"VD type {m.type} is not text")
+                return
+            text = strict_utf8(m.body)
+            if text is None:
+                self.stages.reject("VD text is not valid UTF-8")
+                return
+            self._accept("vd_packet", text, body, sample, m)
+        else:
+            self.stages.inc("unsupported")
+            self.stages.reject(f"packet type 0x{body[0]:02x} is not a text message")
+
+    def _stream(self, d: dict) -> None:
+        t = self._tx
+        if t is None or not t["stream"] or t["data_type"] != 3 or t["encryption"]:
+            return              # only Codec 2 1600 voice+data streams carry VD slots
+        if not d.get("trusted"):
+            self.stages.inc("stream_untrusted")
+            self._slots.push(t["src_raw"], bytes(8), int(time.time() * 1000), lost=True)
+            return
+        slot = bytes.fromhex(d["payload"])[8:16]
+        m, dup = self._slots.push(t["src_raw"], slot, int(time.time() * 1000))
+        if m is None:
+            return
+        if dup:
+            self.stages.inc("duplicates")
+            return
+        if m.type != vdata.TEXT:
+            self.stages.inc("unsupported")
+            return
+        text = strict_utf8(m.body)
+        if text is None:
+            self.stages.reject("VD text is not valid UTF-8")
+            return
+        self._accept("vd_stream", text, m.encode(), d.get("sample", 0), m)
