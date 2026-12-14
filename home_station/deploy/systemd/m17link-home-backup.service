@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+# The daily backup of the home station (database, station directory, redacted configuration; never secrets).
+[Unit]
+Description=M17Link Home Station backup
+Documentation=file:///opt/m17link-home/current/src/docs/home-station/BACKUP_RESTORE.md
+
+[Service]
+Type=oneshot
+User=m17link
+Group=m17link
+ExecStart=/opt/m17link-home/bin/m17link-home --config /etc/m17link-home/home.toml backup
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=200M
+UMask=0027
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadWritePaths=/var/lib/m17link-home
+RestrictAddressFamilies=AF_UNIX

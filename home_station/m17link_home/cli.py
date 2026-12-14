@@ -249,6 +249,11 @@ def cmd_preflight(a) -> int:
 
 
 def cmd_diagnostics(a) -> int:
+    if a.redact_stdin:      # a filter for journal output: secrets are removed line by line
+        from . import redact
+        for line in sys.stdin:
+            sys.stdout.write(redact.text(line))
+        return 0
     from .preflight import offline_diagnostics
     d = offline_diagnostics(a.config)
     s = json.dumps(d, indent=1, ensure_ascii=False, default=str)
@@ -345,6 +350,21 @@ def cmd_integrity(a) -> int:
     return 0 if r == "ok" else 1
 
 
+def _subcommand_index(argv: list[str]) -> int | None:
+    """The position of the subcommand: the first word that is neither an option nor the value of --config."""
+    i = 0
+    while i < len(argv):
+        w = argv[i]
+        if w == "--config":
+            i += 2
+            continue
+        if w.startswith("-"):
+            i += 1
+            continue
+        return i
+    return None
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="m17link-home", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -375,6 +395,7 @@ def main(argv=None) -> int:
     p.set_defaults(fn=cmd_preflight)
     p = sub.add_parser("diagnostics")
     p.add_argument("--out")
+    p.add_argument("--redact-stdin", action="store_true", help="copy stdin to stdout with secrets removed")
     p.set_defaults(fn=cmd_diagnostics)
     p = sub.add_parser("token")
     p.add_argument("action", choices=["create", "list", "revoke"])
@@ -396,8 +417,8 @@ def main(argv=None) -> int:
     p.set_defaults(fn=cmd_restore)
     sub.add_parser("integrity").set_defaults(fn=cmd_integrity)
     argv = list(sys.argv[1:] if argv is None else argv)
-    if "receiver" in argv:
-        i = argv.index("receiver")
+    i = _subcommand_index(argv)
+    if i is not None and argv[i] == "receiver":
         from .receiver_worker import main as rmain
         return rmain(argv[:i] + argv[i + 1:])
     a = ap.parse_args(argv)

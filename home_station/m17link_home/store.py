@@ -54,6 +54,14 @@ def apply(c, records: list[dict], events_ok: bool = True) -> dict:
                 c.execute("INSERT INTO events (at, level, component, kind, text, data) VALUES (?,?,?,?,?,?)",
                           tuple(ev.values()))
                 out["events"].append(ev)
+            else:
+                ev = {"at": utcnow(), "level": "warning", "component": "receiver", "kind": "session_interrupted",
+                      "text": f"receiver session {r['session']} ended without a clean stop (crash, kill or power "
+                              "loss); no message was waiting for Telegram",
+                      "data": json.dumps({"session": r["session"], "messages": 0})}
+                c.execute("INSERT INTO events (at, level, component, kind, text, data) VALUES (?,?,?,?,?,?)",
+                          tuple(ev.values()))
+                out["events"].append(ev)
         elif t == "event":
             if not events_ok and r.get("level") == "info":
                 continue
