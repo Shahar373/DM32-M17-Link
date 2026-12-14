@@ -48,13 +48,24 @@ def run(batch: int, lines: list[str], tmp: Path) -> dict:
         eng.ingest_many(evs, "bench")
         per_batch.append((time.perf_counter() - b0) * 1000)
     dt = time.perf_counter() - t0
+    wal_mb = sum(p.stat().st_size for p in Path(cfg.data_dir).glob("station_map.sqlite*")) / 1e6
+    sizes = {}
+    try:  # bytes per table and index (SQLite dbstat), if this SQLite build has it
+        for name, size in store.conn.execute("SELECT name, SUM(pgsize) FROM dbstat GROUP BY name"):
+            group = "history" if name.startswith("positions") else "dedupe" if name.startswith("seen") or name == "sqlite_autoindex_seen_1" else "other"
+            sizes[group] = sizes.get(group, 0) + size
+    except Exception:
+        pass
+    n_points = store.stats()["positions"]
+    seen_rows = store.conn.execute("SELECT count(*) FROM seen").fetchone()[0]
+    store.close()  # checkpoints and truncates the WAL
     db = sum(p.stat().st_size for p in Path(cfg.data_dir).glob("station_map.sqlite*")) / 1e6
     res = {"batch": batch, "events": len(lines), "seconds": round(dt, 2), "events_per_s": round(len(lines) / dt),
            "batch_ms_median": round(statistics.median(per_batch), 2), "batch_ms_max": round(max(per_batch), 1),
            "accepted": eng.counters["accepted"], "positions": eng.counters["positions"],
-           "stations": len(eng.stations), "db_mb": round(db, 2),
-           "db_bytes_per_history_point": round(db * 1e6 / max(1, store.stats()["positions"]))}
-    store.close()
+           "stations": len(eng.stations), "db_mb_with_wal": round(wal_mb, 2), "db_mb_after_checkpoint": round(db, 2),
+           "history_bytes_per_point": round(sizes.get("history", 0) / max(1, n_points)),
+           "dedupe_bytes_per_key": round(sizes.get("dedupe", 0) / max(1, seen_rows)), "dedupe_keys": seen_rows}
     return res
 
 

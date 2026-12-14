@@ -11,6 +11,7 @@ aside (``*.corrupt-<time>``) and a new one is created; the move is reported, nev
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sqlite3
@@ -22,7 +23,7 @@ from typing import Any, Iterable
 
 from .model import LinkQuality, Position, Station
 
-DB_SCHEMA_VERSION = 1
+DB_SCHEMA_VERSION = 2  # 2: dedupe keys stored as 16-byte hashes (seen is a cache: dropped on upgrade)
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -42,8 +43,8 @@ CREATE TABLE IF NOT EXISTS positions (
 );
 CREATE INDEX IF NOT EXISTS positions_station_t ON positions (station_id, t);
 CREATE INDEX IF NOT EXISTS positions_t ON positions (t);
-CREATE TABLE IF NOT EXISTS seen (key TEXT PRIMARY KEY, station_id TEXT NOT NULL, t REAL NOT NULL,
-                                 receivers TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS seen (key BLOB PRIMARY KEY, station_id TEXT NOT NULL, t REAL NOT NULL,
+                                 receivers TEXT NOT NULL) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS seen_t ON seen (t);
 CREATE TABLE IF NOT EXISTS aliases (old TEXT PRIMARY KEY, new TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS bookmarks (id INTEGER PRIMARY KEY, name TEXT NOT NULL, lat REAL NOT NULL,
@@ -111,6 +112,10 @@ class Store:
             conn.execute("INSERT INTO meta (key, value) VALUES ('schema_version', ?)", (str(DB_SCHEMA_VERSION),))
         elif int(cur[0]) > DB_SCHEMA_VERSION:
             raise RuntimeError(f"database schema {cur[0]} is newer than this program ({DB_SCHEMA_VERSION})")
+        elif int(cur[0]) < 2:
+            # v1 kept dedupe keys as text: the table is only a one-hour cache, so it is rebuilt empty
+            conn.executescript("DROP INDEX IF EXISTS seen_t; DROP TABLE IF EXISTS seen;" + _DDL)
+            conn.execute("UPDATE meta SET value=? WHERE key='schema_version'", (str(DB_SCHEMA_VERSION),))
         return conn
 
     def close(self) -> None:
@@ -210,15 +215,19 @@ class Store:
         return n
 
     # ---- dedupe ---------------------------------------------------------------------------------------------
+    @staticmethod
+    def _seen_key(key: str) -> bytes:
+        return hashlib.blake2b(key.encode(), digest_size=16).digest()
+
     def seen_get(self, key: str) -> tuple[str, list[str]] | None:
-        r = self.conn.execute("SELECT station_id, receivers FROM seen WHERE key=?", (key,)).fetchone()
+        r = self.conn.execute("SELECT station_id, receivers FROM seen WHERE key=?", (self._seen_key(key),)).fetchone()
         return (r[0], json.loads(r[1])) if r else None
 
     def seen_put(self, key: str, station_id: str, t: float, receivers: list[str]) -> None:
         self.conn.execute(
             "INSERT INTO seen (key, station_id, t, receivers) VALUES (?,?,?,?) "
             "ON CONFLICT(key) DO UPDATE SET receivers=excluded.receivers",
-            (key, station_id, t, json.dumps(receivers)))
+            (self._seen_key(key), station_id, t, json.dumps(receivers, separators=(",", ":"))))
 
     def prune_seen(self, older_than: float) -> int:
         with self.lock:

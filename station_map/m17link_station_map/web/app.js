@@ -236,7 +236,11 @@ function onSnapshot(m) {
   for (const v of m.stations) pushTrail(v);
   renderAll();
   if (!S.fitted && S.views.size) { fitAll(); S.fitted = true; }
-  if (metrics.firstRenderMs == null) metrics.firstRenderMs = performance.now() - t0;
+  if (metrics.firstRenderMs == null) {
+    metrics.firstRenderMs = performance.now() - t0;
+    // navigation start -> first snapshot drawn (markers added); the next frame is the first paint with stations
+    requestAnimationFrame(() => { metrics.navToStationsMs = performance.now(); });
+  }
 }
 function onDelta(m) {
   const t0 = performance.now();

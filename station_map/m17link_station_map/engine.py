@@ -18,6 +18,7 @@ Rules enforced here (each has a regression test in ``tests/station_map``):
 from __future__ import annotations
 
 import threading
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -30,7 +31,9 @@ from .store import Store
 from .validation import ValidationPolicy, validate_event
 
 MAX_MESSAGES_PER_STATION = 20
-SEEN_HORIZON_S = 3600.0
+SEEN_HORIZON_S = 3600.0   # dedupe keys kept in the database (survive a restart)
+SEEN_MEMORY_S = 120.0     # ... and in memory, as a cache in front of the database (misses fall back to it)
+SEEN_MEMORY_MAX = 20000   # hard cap of the in-memory cache, whatever the event rate
 SIMULATOR_SOURCE = "simulator"
 
 
@@ -76,7 +79,7 @@ class Engine:
                                        max_future_skew_s=config.max_future_skew_s)
         self.stations: dict[str, Station] = store.load_stations()
         self.aliases = AliasTable(store.aliases())
-        self._seen: dict[str, tuple[str, float, list[str]]] = {}
+        self._seen: OrderedDict[str, tuple[str, float, list[str]]] = OrderedDict()
         self._last_report: dict[str, tuple[float, float | None, float | None, str | None]] = {}
         self.changed: set[str] = set()
         self.removed: set[str] = set()
@@ -241,6 +244,8 @@ class Engine:
             for k in keys:
                 self._seen[k] = (sid, ev.received_time, [rx] if rx else [])
                 self.store.seen_put(k, sid, ev.received_time, [rx] if rx else [])
+            while len(self._seen) > SEEN_MEMORY_MAX:
+                self._seen.popitem(last=False)
         self._last_report[sid] = (ev.received_time, ev.latitude, ev.longitude, rx or None)
         return False
 
@@ -327,7 +332,7 @@ class Engine:
                 return False
             self.store.delete_station(station_id)
             self._last_report.pop(station_id, None)
-            self._seen = {k: v for k, v in self._seen.items() if v[0] != station_id}
+            self._seen = OrderedDict((k, v) for k, v in self._seen.items() if v[0] != station_id)
             self.removed.add(station_id)
         self._notify()
         return True
@@ -371,7 +376,7 @@ class Engine:
                 self.store.delete_station(sid)
                 self._last_report.pop(sid, None)
                 self.removed.add(sid)
-            self._seen = {k: v for k, v in self._seen.items() if v[0] not in sims}
+            self._seen = OrderedDict((k, v) for k, v in self._seen.items() if v[0] not in sims)
             self.store.conn.execute("DELETE FROM positions WHERE simulation=1")
         self._notify()
         return len(sims)
@@ -382,8 +387,9 @@ class Engine:
         n_hist = self.store.prune_history(now - h.retention_hours * 3600.0, h.max_points_per_station)
         horizon = now - max(SEEN_HORIZON_S, self.config.dedupe_window_s)
         n_seen = self.store.prune_seen(horizon)
+        mem_horizon = now - max(SEEN_MEMORY_S, self.config.dedupe_window_s)
         with self.lock:
-            self._seen = {k: v for k, v in self._seen.items() if v[1] >= horizon}
+            self._seen = OrderedDict((k, v) for k, v in self._seen.items() if v[1] >= mem_horizon)
         return {"history_pruned": n_hist, "seen_pruned": n_seen}
 
     def _notify(self) -> None:

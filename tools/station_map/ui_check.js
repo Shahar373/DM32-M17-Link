@@ -93,6 +93,7 @@ async function uiMetrics(page) {
     const lat = [...(M.latencies || [])].sort((a, b) => a - b);
     return {
       first_render_ms: M.firstRenderMs != null ? +M.firstRenderMs.toFixed(1) : null,
+      navigation_to_stations_painted_ms: M.navToStationsMs != null ? Math.round(M.navToStationsMs) : null,
       deltas: M.renders, delta_ms_mean: M.renders ? +(M.deltaMsSum / M.renders).toFixed(2) : null, delta_ms_max: +M.deltaMsMax.toFixed(1),
       marker_updates: M.markerUpdates, fps_5s: +frames.toFixed(1),
       js_heap_mb: performance.memory ? +(performance.memory.usedJSHeapSize / 2 ** 20).toFixed(1) : null,
@@ -133,10 +134,14 @@ async function pickStations(page) {
       check("English is left-to-right", dir === "ltr", dir);
       await shot(page, "01-main-map.png", "Main map, dark theme, English: 1 stationary and 5 moving simulated stations with trails");
       const st = await pickStations(page);
-      // "moving" = the position changed within 8 s (a moving station can pause, so speed alone is not enough)
-      const before = await page.evaluate(() => [...window.__m17map.S.views.values()].map((v) => [v.station_id, v.position && v.position.lat, v.position && v.position.lon]));
-      await page.waitForTimeout(8000);
-      const moved = await page.evaluate((b) => b.filter(([id, la, lo]) => { const p = window.__m17map.S.views.get(id).position; return p && (p.lat !== la || p.lon !== lo); }).map((x) => x[0]), before);
+      // "moving" = more than one distinct position in the stored history of the run (the demo has scripted stops,
+      // GPS loss and delays, so at a given moment a moving station can be standing still)
+      const moved = await page.evaluate(async () => {
+        const h = await (await fetch("/api/v1/history")).json();
+        const seen = new Map();
+        for (const [id, , lat, lon] of h.points) { if (!seen.has(id)) seen.set(id, new Set()); seen.get(id).add(`${lat},${lon}`); }
+        return [...seen].filter(([, s]) => s.size > 1).map(([id]) => id);
+      });
       check("demo has 1 stationary and 5 moving stations", st.all.length === 6 && moved.length === 5, { moved: moved.length, total: st.all.length });
       st.moving = moved; st.still = st.all.filter((id) => !moved.includes(id));
       // five moving: zoom to the moving ones
@@ -248,16 +253,14 @@ async function pickStations(page) {
     for (const [sc, file, n] of [["hundred", "11-100-stations.png", 100], ["five-hundred", "12-500-stations.png", 500], ["thousand", null, 1000]]) {
       if (QUICK && sc === "thousand") continue;
       const s = await startServer(sc);
-      const t0 = Date.now();
       const { page, ctx, errors } = await openPage(browser, s.base);
-      const loadMs = Date.now() - t0;
       await page.waitForTimeout(QUICK ? 6000 : 20000);
       await page.evaluate(() => window.__m17map.fitAll());
       await page.waitForTimeout(2000);
       const mk = await markerCheck(page, `${n} stations`);
       check(`${n} stations all loaded`, mk.stations === n, mk.stations);
       if (file) await shot(page, file, `${n} simulated stations, clustered by area (clusters coloured by their freshest member)`);
-      results.scenarios[sc] = { page_load_to_first_data_ms: loadMs, ...(await uiMetrics(page)), stations: mk.stations };
+      results.scenarios[sc] = { ...(await uiMetrics(page)), stations: mk.stations };
       check(`${n} stations: no page errors`, errors.length === 0, errors.slice(0, 3));
       await ctx.close();
       stopServer(s);

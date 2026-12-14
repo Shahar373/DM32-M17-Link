@@ -165,3 +165,18 @@ def test_no_fix_in_the_same_batch_and_millisecond_wins_over_the_fix(engine):
     assert v["status"] == "no_fix" and v["position"] is not None
     res = engine.ingest_many([ev(callsign="SIM-A01", lat=30.7, t=T0 + 1)])
     assert engine.view(engine.stations["M17:SIM-A01"])["status"] == "current"
+
+
+def test_dedupe_memory_is_bounded_and_database_still_catches_duplicates(engine, clock, monkeypatch):
+    from m17link_station_map import engine as engmod
+    monkeypatch.setattr(engmod, "SEEN_MEMORY_MAX", 50)
+    for i in range(200):
+        clock.t = T0 + i
+        engine.ingest(ev(callsign=f"SIM-{i % 20:03d}", lat=30 + i * 1e-4, t=T0 + i, event_id=f"e{i}"))
+    assert len(engine._seen) <= 50
+    clock.t = T0 + 300
+    engine.maintenance()                 # memory keeps only the last SEEN_MEMORY_S seconds
+    assert len(engine._seen) <= 50 and all(v[1] >= T0 + 300 - engmod.SEEN_MEMORY_S for v in engine._seen.values())
+    # e3 left memory long ago, but the database still knows it
+    r = engine.ingest(ev(callsign="SIM-003", lat=30 + 3e-4, t=T0 + 3, event_id="e3", receiver_id="rx-late"))
+    assert r.outcome == "duplicate"
