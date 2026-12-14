@@ -30,6 +30,8 @@ the mock Telegram), BUILD_VERIFIED, UNVERIFIED (not yet run where it matters).
 Bugs found by Phase 10's own testing and fixed: repeated transmission after a radio reconnect (high), WebSocket event
 loss, unauthenticated large bodies, SIGTERM not closing the database, a CDN page, CSP gaps, an SDK id map that grew
 with every no-receipt message, three right-to-left layout defects in the dashboard, and (simulation only) unbounded
-station logs and stations that did not acknowledge files in the interactive demo.
+station logs and stations that did not acknowledge files in the interactive demo. One CI regression was mine: the
+SCALED note's change to an M17Link-owned source lived in an overlay, and a re-sync overwrote it (CI `firmware` job
+red from `c8ca061` until the fix).
 
 Known issues: [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Handoff: [CHATGPT_HANDOFF.md](CHATGPT_HANDOFF.md).

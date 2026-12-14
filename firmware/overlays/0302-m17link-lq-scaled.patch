@@ -1,21 +1,3 @@
-diff --git a/core/m17link/m17link_ui.c b/core/m17link/m17link_ui.c
-index 3b31716e..f3413eac 100644
---- a/core/m17link/m17link_ui.c
-+++ b/core/m17link/m17link_ui.c
-@@ -442,6 +442,13 @@ static const char *lqs_body(void)
- 		lq_pct(&b, q.frames_lost, q.frames);
- 		sb_chr(&b, ')');
- 	}
-+	if (got && (q.valid & UI_LQ_SCALED)) {
-+		// the counters were halved together in a long transmission (m17l_lq.h): say why the counts look small, and
-+		// that the percentages still hold, so nobody takes it for a reception problem
-+		sb_chr(&b, '\n');
-+		sb_str(&b, TR(M17A_LQ_SCALED, "Counts were scaled down during a long transmission. The percentages are still "
-+			      "accurate."));
-+	}
- 	return body_text;
- }
- 
 diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
 index 819f314d..74ce564d 100644
 --- a/core/ui/lang/he.po

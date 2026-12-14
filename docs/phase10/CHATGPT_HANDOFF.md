@@ -46,4 +46,9 @@ rewrite, no merge, no hardware, no RF, no real Telegram.
 - `qsync_out` not moved: it would need a TNC HAL change; it would save 220 B of real RAM (612 B on msg-long). Left
   for a separate decision.
 - `4665a99` SCALED note on the LQ screen (overlay 0302, decision 3.4): +232 B flash on integration only.
+  Its change to `core/m17link/m17link_ui.c` was first put in the overlay, but that file is one of ours, copied into
+  the tree by `sync_tree.sh`. CI's second `build_profiles.sh` run re-synced it after the overlays were stamped, so
+  the host test `run-m17l-lq` ran without the change, and the CI `firmware` job failed from `c8ca061` on. The
+  change now lives in `firmware/rf_tree/core/m17link/m17link_ui.c`, and the overlay keeps only upstream files.
+  The source is the same, so the images are unchanged.
 - RTOS priorities unchanged; the FFT-in-RAM build stays diagnostic only (decision 3.3).
