@@ -1,0 +1,113 @@
+diff --git a/core/m17link/m17link_ui.c b/core/m17link/m17link_ui.c
+index 3b31716e..f3413eac 100644
+--- a/core/m17link/m17link_ui.c
++++ b/core/m17link/m17link_ui.c
+@@ -442,6 +442,13 @@ static const char *lqs_body(void)
+ 		lq_pct(&b, q.frames_lost, q.frames);
+ 		sb_chr(&b, ')');
+ 	}
++	if (got && (q.valid & UI_LQ_SCALED)) {
++		// the counters were halved together in a long transmission (m17l_lq.h): say why the counts look small, and
++		// that the percentages still hold, so nobody takes it for a reception problem
++		sb_chr(&b, '\n');
++		sb_str(&b, TR(M17A_LQ_SCALED, "Counts were scaled down during a long transmission. The percentages are still "
++			      "accurate."));
++	}
+ 	return body_text;
+ }
+ 
+diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
+index 819f314d..74ce564d 100644
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -219,6 +219,11 @@ msgctxt "M17A_LQ_LOSS"
+ msgid "Frames lost: "
+ msgstr "מסגרות שאבדו: "
+ 
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_LQ_SCALED"
++msgid "Counts were scaled down during a long transmission. The percentages are still accurate."
++msgstr "המונים הוקטנו במהלך שידור ארוך. האחוזים עדיין מדויקים."
++
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_ROW_WRITE"
+ msgid "Write message"
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index 04337440..05c79df8 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -644,6 +644,8 @@ void ui_svc_m17link_codec(bool c1600);	// the codec of the radio's own M17 voice
+ #define UI_LQ_BITS	0x04u	// bits, bits_corrected: the decoder's corrections over the recent frames
+ #define UI_LQ_FRAMES	0x08u	// frames, frames_lost: the recent frames, and those missing (frame number gaps)
+ #define UI_LQ_AGE	0x10u	// age_ms: since the station was last heard
++#define UI_LQ_SCALED	0x20u	// frames, frames_lost, bits: halved together during a long transmission (over 65535
++				// frames): the ratios hold, the counts are no longer frame totals. Not a reception fault
+ typedef struct {
+ 	uint8_t valid;		// UI_LQ_*
+ 	int16_t rssi_dbm, rssi_avg_dbm;
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index f7d78cb1..d2b99007 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1229,6 +1229,12 @@ uiSimHomeB: $(M17L_SIM_DEPS)
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=2
+ uiSimHomeD: $(M17L_SIM_DEPS)
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=4
++# The SCALED note on a station's link quality screen (overlay 0302): shown only when the counts were halved
++run: run-m17l-lq
++run-m17l-lq: uiSimM17L
++	./uiSimM17L --geom 240x320 --out out/m17l-lq.png --script "m17lq:scaled m17apps:report,4X1ABC ok 8 up up ok ok expect:screen=m17a-linkq-station expect:shows=scaled expect:shows=accurate" > /dev/null
++	./uiSimM17L --geom 240x320 --out out/m17l-lq.png --script "m17lq:full m17apps:report,4X1ABC ok 8 up up ok ok expect:screen=m17a-linkq-station expect:hides=scaled" > /dev/null
++	./uiSimM17L --geom 240x320 --out out/m17l-lq.png --script "m17lq:none m17apps:report,4X1ABC ok 8 up up ok ok expect:screen=m17a-linkq-station expect:hides=scaled expect:shows=not" > /dev/null
+ # The DM32's daily feature set (firmware/scripts/build_profiles.sh m17link-daily): what its menus really hold. uiSimDM32
+ # draws them; m17lMenuAudit walks them (docs/development/RADIO_MENU_AUDIT.md). M17L_MENU=0 gives the "before"
+ M17L_DM32 := -UCONFIG_SATELLITE_TLE -DCONFIG_SATELLITE_TLE=0 -DCONFIG_APRS=0 -DCONFIG_SFR=0 -DCONFIG_HOTSPOT=0 \
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 54990415..bcc5f860 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -61,7 +61,7 @@
+ //   hotspot:on|off      the host link enters / leaves hotspot mode
+ //   usbnet:off|on|up    USB a serial port, a network adapter, or a network adapter the computer has brought up
+ //   m17apps:...         the on-radio M17 applications (CONFIG_M17LINK_APPS): see sim/m17l_apps_sim.c
+-//   m17lq:full|partial|none  link quality fixtures (CONFIG_M17LINK_LINKQ, the simulator's only)
++//   m17lq:full|partial|scaled|none  link quality fixtures (CONFIG_M17LINK_LINKQ, the simulator's only)
+ //   m17host:xfer|xferdone  a host transfer with frames waiting, or over (CONFIG_M17LINK_NOTICES)
+ //   m17host:txidle|txbusy|txstop|inhibit  host TX state values (overlay 0300); without them "unavailable"
+ //   m17host:host|ask|armed|stream|ppp|cps|off|rxonly|aprs  the M17 host link (CONFIG_M17LINK_KISS): a host speaks M17 KISS, it asks
+@@ -574,10 +574,11 @@ bool radio_m17_host_stream_busy(void) { return ml_sim.xfer_queued > 0; }
+ uint8_t radio_m17_host_stream_queued(void) { return ml_sim.xfer_queued; }
+ #endif
+ #if CONFIG_M17LINK_LINKQ
+-// Link quality fixtures, the simulator's only (script "m17lq:full|partial|none"): full reports every value, partial
++// Link quality fixtures, the simulator's only (script "m17lq:full|partial|scaled|none"): full reports every value
++// (scaled: and UI_LQ_SCALED), partial
+ // only the signal level, none nothing. The values follow the station's address so each station differs. Never in a
+ // radio build: the radio's own ui_svc_m17_linkq reports, or the weak stub reports nothing
+-enum { LQ_SIM_NONE, LQ_SIM_FULL, LQ_SIM_PARTIAL };
++enum { LQ_SIM_NONE, LQ_SIM_FULL, LQ_SIM_PARTIAL, LQ_SIM_SCALED };
+ bool ui_svc_m17_linkq(uint64_t addr, ui_linkq_t *out)
+ {
+ 	memset(out, 0, sizeof *out);
+@@ -586,8 +587,10 @@ bool ui_svc_m17_linkq(uint64_t addr, ui_linkq_t *out)
+ 	unsigned k = (unsigned)(addr % 7u);
+ 	out->valid = UI_LQ_RSSI;
+ 	out->rssi_dbm = (int16_t)(-71 - 6 * (int)k);
+-	if (ml_sim.lq_mode == LQ_SIM_FULL) {
++	if (ml_sim.lq_mode == LQ_SIM_FULL || ml_sim.lq_mode == LQ_SIM_SCALED) {
+ 		out->valid |= UI_LQ_RSSI_AVG | UI_LQ_BITS | UI_LQ_FRAMES | UI_LQ_AGE;
++		if (ml_sim.lq_mode == LQ_SIM_SCALED)
++			out->valid |= UI_LQ_SCALED;	// m17lq:scaled: full, after a long transmission halved the counts
+ 		out->rssi_avg_dbm = (int16_t)(out->rssi_dbm - 2);
+ 		out->frames = 250;
+ 		out->frames_lost = k;
+@@ -4738,7 +4741,8 @@ static bool run_token(char *t, char *err, size_t len)
+ #if CONFIG_M17LINK_KISS
+ #if CONFIG_M17LINK_LINKQ
+ 	if (strcmp(t, "m17lq") == 0 && arg != NULL) {
+-		ml_sim.lq_mode = strcmp(arg, "full") == 0 ? LQ_SIM_FULL : strcmp(arg, "partial") == 0 ? LQ_SIM_PARTIAL : LQ_SIM_NONE;
++		ml_sim.lq_mode = strcmp(arg, "full") == 0 ? LQ_SIM_FULL : strcmp(arg, "partial") == 0 ? LQ_SIM_PARTIAL :
++				 strcmp(arg, "scaled") == 0 ? LQ_SIM_SCALED : LQ_SIM_NONE;
+ 		ui_dirty();
+ 		return true;
+ 	}

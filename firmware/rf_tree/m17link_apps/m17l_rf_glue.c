@@ -294,6 +294,8 @@ bool ui_svc_m17_linkq(uint64_t addr, ui_linkq_t *out)
 		out->frames_lost = t->fn_missing;
 		out->valid |= UI_LQ_FRAMES;
 	}
+	if (t->flags & M17L_LQ_F_SCALED)
+		out->valid |= UI_LQ_SCALED;	// the counts were halved (a transmission over 65535 frames): ratios only (0302)
 	out->age_ms = hal_millis() - s.heard_ms;
 	out->valid |= UI_LQ_AGE;
 	return true;
