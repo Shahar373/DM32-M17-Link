@@ -1,0 +1,61 @@
+<!-- SPDX-License-Identifier: MIT -->
+# Handoff: Phase 15A, firmware memory optimization (Session 4)
+
+Branch: `claude/trusting-dirac-jdzh3t`. Base: `5be7a85`. The assigned branch name differs from the brief's preferred `feature/firmware-memory-optimization` because the session environment requires this one. Nothing was merged, rebased or force-pushed.
+
+## 1. What this phase delivers
+
+| Deliverable | Where |
+|---|---|
+| Two additional profiles, `m17link-lean` and `m17link-lean-net` | `firmware/scripts/build_profiles.sh`, [firmware/lean/README.md](../../firmware/lean/README.md) |
+| Overlays 0500 (include guard fix) and 0501 (Tools > Roaming hidden without roaming) | `firmware/overlays/` |
+| Build matrix B00-B21 (44 rows), measured | [BUILD_MATRIX.md](BUILD_MATRIX.md), `firmware/memory/matrix.tsv`, `tools/memory/build_matrix.sh` |
+| ELF and map analyzer, comparison, reports, dashboard | `tools/memory/analyze_firmware.py`, `compare_builds.py`, `collect_matrix.py`, `make_reports.py`, [MEMORY_DASHBOARD.html](MEMORY_DASHBOARD.html) |
+| Menu audit of integration, lean and lean-net | `tools/memory/menu_audit.sh` |
+| Tests for the tools | `tests/memory/test_memory_tools.py` |
+| Analyses and studies | [BASELINE](BASELINE.md), [FEATURE_DEPENDENCIES](FEATURE_DEPENDENCIES.md), [RAM_ANALYSIS](RAM_ANALYSIS.md), [FLASH_ANALYSIS](FLASH_ANALYSIS.md), [NETWORK_COMPATIBILITY](NETWORK_COMPATIBILITY.md), [DMR_DEPENDENCIES](DMR_DEPENDENCIES.md), [STRUCTURAL_OPTIMIZATIONS](STRUCTURAL_OPTIMIZATIONS.md), [EXTERNAL_FLASH](EXTERNAL_FLASH.md), [FUTURE_FEATURE_BUDGET](FUTURE_FEATURE_BUDGET.md), [STACK_REPORT](STACK_REPORT.md), [REGRESSION_REPORT](REGRESSION_REPORT.md), [KNOWN_ISSUES](KNOWN_ISSUES.md), [INTEGRATION_REQUESTS](INTEGRATION_REQUESTS.md), [REPORT_HE](REPORT_HE.md) |
+
+## 2. Results
+
+CANDIDATES_TABLE
+
+## 3. Candidate identities
+
+CANDIDATE_IDENTITIES
+
+## 4. Scripts (all host-only: nothing flashes, opens a serial port or transmits)
+
+| Task | Command |
+|---|---|
+| Baseline build (the physically verified image, bit for bit) | `tools/memory/build_matrix.sh B00` (measurement identity) |
+| Lean build, candidate identity, twice from clean | `firmware/lean/build_lean.sh --twice m17link-lean` |
+| Lean-net build | `firmware/lean/build_lean.sh --twice m17link-lean-net` |
+| Full feature matrix | `tools/memory/build_matrix.sh` (about 40 minutes on 4 cores) |
+| Memory analysis of one build | `python3 tools/memory/analyze_firmware.py --build <build dir> --output <dir>` |
+| Profile comparison | `python3 tools/memory/compare_builds.py --baseline firmware/_work/memory/B00 --candidate firmware/_work/memory/B18 --output <dir>` |
+| Report regeneration | `python3 tools/memory/make_reports.py` |
+| Menu audit | `tools/memory/menu_audit.sh` |
+| Tool tests | `python3 -m pytest -q tests/memory` |
+
+WSL 2 with Ubuntu 24.04: [firmware/lean/README.md](../../firmware/lean/README.md).
+
+## 5. Hardware validation checklist (operator, with runtime TX inhibit on)
+
+Before any RF: flash only with the operator's approval, using the existing flashing procedure; keep the two verified backups untouched.
+
+1. Boot: start-up screen, home design D, no crash screen; DebugLink `version` shows the candidate's build identity.
+2. `view --section tasks`: record `heap_free`, `heap_min_free` and every task's stack high-water mark at boot and after 10 minutes idle ([STRUCTURAL_OPTIMIZATIONS.md](STRUCTURAL_OPTIMIZATIONS.md) §9.6 plan).
+3. Menus: walk Tools, Settings and M17 messages; Band scope and the combined inbox are absent; Tools > Roaming is absent; the three dimmed rows say "not in this build".
+4. Analog RX: VHF and UHF FM with CTCSS and DCS, broadcast FM, airband AM. PTT on airband and broadcast FM must refuse.
+5. DMR RX: a talkgroup on a repeater and a simplex channel; a private call; the contact list.
+6. M17 RX: voice 3200 and 1600 from the bench; a packet; a message into the messenger with Hebrew text.
+7. KISS: Studio connects, `GET_INFO` shows the identity, quick replies sync (`QR_GET`, `QR_SET`).
+8. lean-net only: PPP up, `GET /status` and `GET /api/view?section=m17link` answer; `/ws` returns 404.
+9. Repeat step 2 after steps 4-8. Compare with integration on the same radio.
+10. TX tests only after all of the above, into a dummy load, following RXTX_OPERATOR_TEST_PLAN.md, with the TX guard's Remote TX permission off unless a step needs it.
+
+## 6. Decisions left to the operator
+
+- Whether `m17link-lean` or `m17link-lean-net` becomes the daily image. Recommendation in [REPORT_HE.md](REPORT_HE.md) §20.
+- Whether to accept `TCP_CONNS=1` in lean-net (B20b) to meet Target A's RAM limit.
+- Whether DMR emergency may be reviewed for removal. It is kept, and B20a only measures its cost.

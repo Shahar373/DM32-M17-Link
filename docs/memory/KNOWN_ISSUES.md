@@ -1,0 +1,20 @@
+<!-- SPDX-License-Identifier: MIT -->
+# Known issues and limitations (Phase 15A)
+
+| # | Issue | Impact | Status / next step |
+|---|---|---|---|
+| K1 | **No lean image has run on hardware.** Every result is a build, a static analysis or a host test | runtime behavior (heap, stack high-water marks, HTTP on lean-net, menus on the real display) is unverified | HARDWARE_UNVERIFIED. Run the checklist in [HANDOFF.md](HANDOFF.md) §5 |
+| K2 | The **stretch targets are not met**: RAM ≤ 75 %, FLASH ≤ 65 %, ≥ 50 KiB free RAM, ≥ 300 KiB free flash | see [BUILD_MATRIX.md](BUILD_MATRIX.md) §4 for the exact margins | reaching them needs structural work (frame buffer, codec state, DMR data buffers) owned by other sessions or upstream ([INTEGRATION_REQUESTS.md](INTEGRATION_REQUESTS.md)) |
+| K3 | `m17link-lean-net` meets Target B on flash but not on RAM, and misses Target A's RAM limit narrowly | see BUILD_MATRIX.md §4 | `TCP_CONNS=1` (B20b) is measured but not adopted: one connection means the HTTP view cannot be read while another client holds a socket. Decide with the operator |
+| K4 | The least static stack margin is the `dmrrf` task: **76 B** in integration and both lean profiles (116 B in rows with privacy off) | unchanged by this phase; below the checker's 128 B margin | flagged since Phase 6. Not changed: the brief forbids stack changes based on numbers alone. Needs a hardware high-water reading |
+| K5 | The FreeRTOS heap (33,152 B) has one physical reading (6,776 B free) | the heap is not reduced in any profile | measurement plan in [STRUCTURAL_OPTIMIZATIONS.md](STRUCTURAL_OPTIMIZATIONS.md) §9.6 |
+| K6 | About 1.3 KB of DMR SMS state stays linked with `DMR_SMS=n`, because `dmrDataService.c` is not fully guarded | lean RAM is higher than it needs to be | upstream request U1 |
+| K7 | Three dimmed Settings rows ("Talker alias", "Privacy", "DMR position") say "not in this build" in lean and lean-net | cosmetic. They are reachable and say why; no dead end | Session 1 request S1-1 |
+| K8 | Lean has no HTTP. Studio's Radio health, Net panel and the gateway's `view_url` show "unavailable" | the data stays available over DebugLink, but not alongside KISS | Session 2 request S2-2 (KISS opcodes or a DebugLink framer) |
+| K9 | B17 (M17 1600 benchmark code removed) is UNAVAILABLE | about 2.4 KB flash and 120 B RAM cannot be measured without a switch | upstream request U4. The code is the C1 timing gate and stays |
+| K10 | Matrix SHA256 values use the **measurement identity** (commit time 1797270058), not the candidate identity | they identify measurement builds only | the candidates' SHA256 values, from the final commit and verified by a clean second build, are in [HANDOFF.md](HANDOFF.md) |
+| K11 | `NET_HTTP_GZIP=n` grows the image (B14a) | not a bug: the files are then stored uncompressed | keep gzip on |
+| K12 | Doc contradictions: Studio default URL 192.168.17.1 vs 12.0.0.1; "USB network" and "USB CDC" wording | confusing for operators | S1-4, S2-4 |
+| K13 | External flash: no documented free range; the area 0x176000-0x17FFFF is undocumented, and 0x180000-0x27EFFF overlaps the contact database in the source | blocks any persistence design that needs its own area | design-only study in [EXTERNAL_FLASH.md](EXTERNAL_FLASH.md); upstream request U5 |
+| K14 | Crypto sizes for asymmetric algorithms are ESTIMATED from published figures for other cores; only AES, CMAC, HMAC-SHA256 and SHA-256 were MEASURED on ck803s | the H2 budget is approximate | build p256-m or Monocypher for ck803s when the sources can be fetched (the download was refused by the proxy in this session) |
+| K15 | The analyzer reports flash bytes inside input sections that no symbol covers (`flash_unattributed`, 65,904 B in B00). These are anonymous constants (string literals, switch tables) and literal pools between functions. The largest share, 30,965 B, is anonymous `.rodata` that the LTO output attributes to `core/app/app.o` | the bytes are counted in their section, object and subsystem, but not under a symbol name. Section and region totals reconcile exactly | documented in FLASH_ANALYSIS.md |
