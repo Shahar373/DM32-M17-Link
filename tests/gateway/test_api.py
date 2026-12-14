@@ -198,3 +198,19 @@ def test_voice_transfer_and_qr_routes(env):
     assert r.status_code == 200 and r.json()["verified"]
     ex = c.get(f"/api/v1/qr/profiles/{p['id']}/export", headers=vw)
     assert ex.status_code == 200 and "שלום" in ex.text
+
+
+def test_oversized_body_refused_before_auth(env):
+    gw, c, toks = env
+    big = b'{"to": "4X1AAA", "text": "' + b"x" * 200_000 + b'"}'
+    r = c.post("/api/v1/messages", content=big, headers={"Content-Type": "application/json"})   # no token
+    assert r.status_code == 413 and r.json()["error"]["code"] == "too_large"
+
+    def chunks():                                   # no Content-Length: counted while it streams
+        for _ in range(20):
+            yield b"x" * 10_000
+    r = c.post("/api/v1/messages", content=chunks(), headers={"Content-Type": "application/json"})
+    assert r.status_code == 413
+    # ordinary requests and the upload routes' own limits are untouched
+    r = c.post("/api/v1/messages", json={"to": "4X1AAA", "text": "small"}, headers=H(toks["operator"]))
+    assert r.status_code == 201

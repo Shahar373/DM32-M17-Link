@@ -9,6 +9,7 @@ Errors are {"error": {"code", "message"}} with a fitting HTTP status. Lists page
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import time
 from collections import deque
@@ -71,15 +72,74 @@ class Limiter:
         return True
 
 
+class BodyLimit:
+    """Pure ASGI: refuse request bodies over the limit before anything reads them. FastAPI reads a JSON body before
+    the authentication dependency runs, so without this an unauthenticated client could make the gateway buffer an
+    arbitrarily large body. The two upload routes stream and enforce their own, larger limits."""
+
+    UPLOADS = {("POST", "/api/v1/voice"): 8 * 1024 * 1024 + 1024, ("POST", "/api/v1/transfers"): 256 * 1024 + 1024}
+
+    def __init__(self, app, limit: int = 64 * 1024):
+        self.app = app
+        self.limit = limit
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        limit = self.UPLOADS.get((scope["method"], scope["path"]), self.limit)
+        for k, v in scope.get("headers", []):
+            if k == b"content-length":
+                try:
+                    if int(v) > limit:
+                        return await self._too_large(send, limit)
+                except ValueError:
+                    return await self._too_large(send, limit)
+        seen = 0
+        over = False
+
+        async def capped():
+            nonlocal seen, over
+            msg = await receive()
+            if msg["type"] == "http.request":
+                seen += len(msg.get("body", b""))
+                if seen > limit:
+                    over = True
+                    raise _TooLarge()
+            return msg
+
+        async def guarded_send(msg):
+            if not over:               # once over the limit, whatever the app answers is replaced by the 413
+                await send(msg)
+        try:
+            await self.app(scope, capped, guarded_send)
+        except _TooLarge:
+            pass
+        if over:
+            await self._too_large(send, limit)
+
+    @staticmethod
+    async def _too_large(send, limit: int) -> None:
+        body = json.dumps({"error": {"code": "too_large", "message": f"request body over {limit} bytes"}}).encode()
+        await send({"type": "http.response.start", "status": 413,
+                    "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
+        await send({"type": "http.response.body", "body": body})
+
+
+class _TooLarge(Exception):
+    pass
+
+
 def create_app(gw) -> FastAPI:
     core = gw.core
     cfg = gw.cfg
     tokens = A.TokenCache(core.db)
     limiter = Limiter(cfg.api.rate_limit_per_min)
-    app = FastAPI(title="M17Link Gateway API", version=__version__, docs_url="/api/docs", redoc_url=None,
+    # no Swagger UI: it loads its scripts from a CDN (no CDN here, and the CSP would block it); the schema stays
+    app = FastAPI(title="M17Link Gateway API", version=__version__, docs_url=None, redoc_url=None,
                   openapi_url="/api/v1/openapi.json",
                   description="Headless M17Link Gateway. Simulated data is marked `simulated: true`.")
     app.state.gw = gw
+    app.add_middleware(BodyLimit)
 
     # ---- errors -------------------------------------------------------------------------------------------------
     @app.exception_handler(ApiError)
