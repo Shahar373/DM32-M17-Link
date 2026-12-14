@@ -234,6 +234,7 @@ class GatewayCore:
                 self._expire()
                 self._ack_timeouts()
                 self._save_wire()
+                self._trim_maps()
             if self.monitor is not None and now >= self._next_telemetry:
                 self._next_telemetry = now + self.cfg.retention.telemetry_interval_s
                 self._telemetry()
@@ -557,6 +558,7 @@ class GatewayCore:
             else:
                 self._set_state(mid, SENT, "the radio reported the transmission; no receipt was requested",
                                 stamp="sent_at")
+                self._sdk_map.pop(hm.local, None)      # final: nothing more will come for it
         elif st == "delivered" and msg["state"] in (SENT, AWAITING_ACK, TRANSMITTING, SUBMITTED):
             with self.db.tx() as c:
                 c.execute("INSERT INTO delivery_receipts (message_id, kind, evidence, at) VALUES (?,?,?,?)",
@@ -575,6 +577,18 @@ class GatewayCore:
         elif st == "cancelled" and msg["state"] in (SUBMITTED,):
             self._set_state(mid, CANCELLED, "cancelled before the radio took it")
             self._sdk_map.pop(hm.local, None)
+
+    def _trim_maps(self) -> None:
+        """Bounded memory for a gateway that runs for months: the SDK id map keeps only what the SDK still
+        remembers (a late receipt can then still find its message), and finished messages leave the arm set."""
+        if len(self._sdk_map) > 1200:
+            known = self.radio.known_locals()
+            for local in [x for x in self._sdk_map if x not in known]:
+                del self._sdk_map[local]
+        if len(self._arm_asked) > 200:
+            keep = {r["id"] for r in self.db.query("SELECT id FROM messages WHERE dst_channel = 'radio' AND state IN "
+                                                   "(?,?,?)", PENDING_RADIO)}
+            self._arm_asked &= keep
 
     def _end_attempt(self, mid: str, result: str, detail: str) -> None:
         self.db.execute("UPDATE message_attempts SET ended_at = ?, result = ?, detail = ? WHERE id = (SELECT MAX(id) "

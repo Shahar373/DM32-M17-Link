@@ -76,6 +76,27 @@ def test_sent_without_receipt_is_not_delivered(tmp_path):
         h.close()
 
 
+def test_long_running_maps_stay_bounded(tmp_path):
+    """A gateway runs for months: a message with no receipt is final at SENT and must not stay in the SDK id map,
+    and the periodic trim keeps only ids the bounded SDK history still knows."""
+    h = Harness(tmp_path, authorization={"mode": "simulated-auto"})
+    try:
+        h.connected()
+        ids = []
+        for i in range(5):
+            m, _ = h.core.submit_message("web", "op", "radio", "4X1AAA", f"no receipt {i}", actor="t", receipt=False)
+            ids.append(m["id"])
+        assert h.until(lambda: all(h.state(x) == K.SENT for x in ids), 20)
+        assert not any(v in ids for v in h.core._sdk_map.values())
+        known = h.core.radio.known_locals()
+        for n in range(1300):                       # stale ids the SDK no longer remembers
+            h.core._sdk_map[10_000_000 + n] = "gone"
+        h.core._trim_maps()
+        assert len(h.core._sdk_map) <= len(known) + 1
+    finally:
+        h.close()
+
+
 def test_idempotency_and_validation(gw):
     a, c1 = gw.core.submit_message("web", "op", "radio", "4X1AAA", "one", actor="t", idempotency_key="k1")
     b, c2 = gw.core.submit_message("web", "op", "radio", "4X1AAA", "one", actor="t", idempotency_key="k1")

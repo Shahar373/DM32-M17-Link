@@ -195,6 +195,8 @@ class SimWorld:
     def tick(self) -> None:
         with self.lock:
             self.medium.advance()
+            if len(self.medium.log) > 20000:      # the replay log: keep the recent part (a demo can run for days)
+                del self.medium.log[:-10000]
             if self.gateway_operator_auto and self.gateway_radio.arm_pending:
                 self.confirm_gateway_tx()
             for st in list(self.stations.values()):

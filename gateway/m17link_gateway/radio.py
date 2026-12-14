@@ -320,6 +320,10 @@ class RadioAdapter:
     def find(self, local: int) -> HostMessage | None:
         return self.m.find(local)
 
+    def known_locals(self) -> set[int]:
+        """The local ids the SDK still remembers (its history is bounded)."""
+        return {x.local for x in self.m.messages}
+
     @property
     def next_wire(self) -> int:
         return self.m._next_wire
