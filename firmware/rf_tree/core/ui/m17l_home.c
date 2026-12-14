@@ -8,6 +8,10 @@
 //   4  D, communication first (Session 3 cycle 2): a large frequency, the channel and its state as chips, then a
 //      messages panel (unread, the last message with its sender and age, the last station heard) and the signal and
 //      link quality, the latter "not reported" until Session 2's metrics exist
+//   5  E, D refined (Phase 11, docs/phase11/HOME_SCREEN_DESIGN_E.md): the newest message either way, mine with its
+//      delivery status ("delivered" only on a receipt); the last station heard with the average signal this radio
+//      measured from it and how long ago; the signal now, labeled "now". A value the radio has not measured is
+//      left out, not shown as "not reported"
 // Only the idle screen changes. Receiving, transmitting, a refusal, the monitor, scan, hotspot, dual watch and the
 // large-text home keep RadioFoundry's own screens (m17l_home_draw returns false), and the status strip with its
 // TX / RX pill, signal and battery is RadioFoundry's in every design. Values the radio does not have are not shown,
@@ -41,9 +45,14 @@ typedef struct {
 	int inbox;
 	char heard[12];			// the last station heard (M17 applications), "" none
 	uint32_t heard_age_ms;
-#if CONFIG_M17LINK_HOME == 4
+#if CONFIG_M17LINK_HOME >= 4
 	const m17l_msg_t *last;		// the newest inbox message, NULL none
 	uint32_t last_age_ms;
+#endif
+#if CONFIG_M17LINK_HOME == 5
+	const m17l_msg_t *mine;		// the newest sent message to one station, NULL none
+	uint32_t mine_age_ms;
+	uint64_t heard_addr;
 #endif
 } home_info_t;
 
@@ -83,12 +92,25 @@ static void gather(const radio_view_t *v, home_info_t *h)
 		}
 		if (best != NULL) {
 			m17l_addr_text(best->addr, h->heard);
+#if CONFIG_M17LINK_HOME == 5
+			h->heard_addr = best->addr;
+#endif
 			h->heard_age_ms = a->ops.now_ms(a->ops.ctx) - best->at_ms;
 		}
-#if CONFIG_M17LINK_HOME == 4
+#if CONFIG_M17LINK_HOME >= 4
 		h->last = m17l_msgr_inbox_at(&a->msgr, 0);
 		if (h->last != NULL)
 			h->last_age_ms = a->ops.now_ms(a->ops.ctx) - h->last->at_ms;
+#endif
+#if CONFIG_M17LINK_HOME == 5
+		// Mine: the newest to one station (a message to everyone has no receipt and no conversation)
+		for (unsigned i = 0; h->mine == NULL && i < a->msgr.n_sent; i++) {
+			const m17l_msg_t *m = m17l_msgr_sent_at(&a->msgr, i);
+			if (m != NULL && m->peer != 0xFFFFFFFFFFFFull)
+				h->mine = m;
+		}
+		if (h->mine != NULL)
+			h->mine_age_ms = a->ops.now_ms(a->ops.ctx) - h->mine->at_ms;
 #endif
 	}
 #endif
@@ -105,7 +127,7 @@ static void center(const font_t *f, int y, const char *s, color_t c)
 
 #endif
 
-#if CONFIG_M17LINK_HOME != 4
+#if CONFIG_M17LINK_HOME < 4
 static void freq_text(const radio_view_t *v, char *buf, size_t cap)
 {
 	sbuf_t b;
@@ -342,8 +364,8 @@ static void draw_c(const radio_view_t *v, const ui_state_t *s, const home_info_t
 
 #endif
 
-// ---------------------------------------------------------------- D: communication first
-#if CONFIG_M17LINK_HOME == 4
+// ---------------------------------------------------------------- D: communication first (and E, its refinement)
+#if CONFIG_M17LINK_HOME >= 4
 #if CONFIG_M17LINK_HEBREW
 #include "m17h_text.h"
 #endif
@@ -355,6 +377,111 @@ static int chip_d(int x, int y, const char *s, color_t fg, color_t bg)
 		return x;		// no room: left out rather than cut
 	return x + gfx_pill(f, x, y, f->h + 4, s, fg, bg) + 4;
 }
+
+// One line of text, reordered for display by the bidi layer: a line whose first letter is Hebrew is a right-to-left
+// paragraph, drawn from the right (a message's text, and in design E its own lines in a Hebrew UI)
+static void line_at(const font_t *f, const char *text, int y, color_t c)
+{
+	int w = gfx_width();
+	char fit[48], line[48];
+#if CONFIG_M17LINK_HEBREW
+	m17h_utf8_to_display(text, fit, (size_t)(w / f->w) * 2u + 1u < sizeof fit ? (size_t)(w / f->w) * 2u + 1u : sizeof fit);
+#else
+	m17l_utf8_to_display(text, fit, sizeof fit);
+#endif
+	gfx_text_fit(f, fit, w, line, sizeof line);
+#if CONFIG_M17LINK_HEBREW
+	if (m17h_disp_level(line))
+		gfx_text(f, w - gfx_text_width(f, line), y, line, c);
+	else
+#endif
+		gfx_text(f, 0, y, line, c);
+}
+
+#if CONFIG_M17LINK_HOME == 5
+// A label and a measured value ("-85 dBm"). In a right-to-left label the bidi algorithm would put a value's minus
+// sign after its digits ("85-"): the value is drawn on its own, left to right, beside the label
+static void value_line(const font_t *f, const char *label, const char *value, int y, color_t c)
+{
+#if CONFIG_M17LINK_HEBREW
+	char disp[48];
+	m17h_utf8_to_display(label, disp, sizeof disp);
+	if (m17h_disp_level(disp)) {
+		int w = gfx_width(), lw = gfx_text_width(f, disp), vw = gfx_text_width(f, value);
+		if (lw + f->w + vw <= w) {
+			gfx_text(f, w - lw, y, disp, c);
+			gfx_text(f, w - lw - f->w - vw, y, value, c);
+			return;
+		}
+	}
+#endif
+	char buf[64];
+	sbuf_t b;
+	sb_init(&b, buf, sizeof buf);
+	sb_str(&b, label);
+	sb_str(&b, value);
+	line_at(f, buf, y, c);
+}
+#endif
+
+static void text_line(const char *text, int y)
+{
+	line_at(ui_layout.small, text, y, ui_col.fg);
+}
+
+#if CONFIG_M17LINK_HOME == 5
+const char *ui_m17a_msg_status(const m17l_msg_t *m);	// core/m17link/m17link_ui.c
+
+// My newest message to a station, when it is newer than the last one in: to whom and when, the text, then what is
+// known about it in the words of Sent ("delivered" only on the station's receipt)
+static int draw_mine(const home_info_t *h, int y)
+{
+	const ui_layout_t *L = &ui_layout;
+	char buf[48], call[12];
+	sbuf_t b;
+	m17l_addr_text(h->mine->peer, call);
+	sb_init(&b, buf, sizeof buf);
+	sb_str(&b, TR(M17H_HOME_ME_TO, "Me to "));
+	sb_str(&b, call);
+	sb_str(&b, ", ");
+	sb_age_long(&b, h->mine_age_ms);
+	line_at(L->tiny, buf, y, ui_col.dim);
+	y += L->tiny->h;
+	text_line(h->mine->text, y);
+	y += L->small->h + 1;
+	color_t c = h->mine->state == M17L_MSG_DELIVERED ? ui_col.rx : h->mine->state == M17L_MSG_FAILED ? ui_col.warn :
+		ui_col.dim;
+	line_at(L->tiny, ui_m17a_msg_status(h->mine), y, c);
+	return y + L->tiny->h + 4;
+}
+
+// The heard station's average signal as this radio measured it over its transmissions, with how long ago it was
+// last heard. Nothing measured (no M17 link quality in this build, or none for it): no line
+static int draw_heard_lq(const home_info_t *h, int y)
+{
+#if CONFIG_M17LINK_LINKQ
+	ui_linkq_t q;
+	if (h->heard_addr == 0 || !ui_svc_m17_linkq(h->heard_addr, &q) || !(q.valid & UI_LQ_RSSI_AVG))
+		return y;
+	const ui_layout_t *L = &ui_layout;
+	char buf[48];
+	sbuf_t b;
+	char val[16];
+	sb_init(&b, buf, sizeof buf);
+	sb_str(&b, TR(M17H_HOME_AVG_FROM, "Average from "));
+	sb_str(&b, h->heard);
+	sb_str(&b, ": ");
+	sb_init(&b, val, sizeof val);
+	sb_i32(&b, q.rssi_avg_dbm);
+	sb_str(&b, " dBm");
+	value_line(L->tiny, buf, val, y, ui_col.dim);
+	return y + L->tiny->h + 1;
+#else
+	(void)h;
+	return y;
+#endif
+}
+#endif
 
 static void draw_d(const radio_view_t *v, const ui_state_t *s, const home_info_t *h)
 {
@@ -411,6 +538,11 @@ static void draw_d(const radio_view_t *v, const ui_state_t *s, const home_info_t
 			sb_str(&b, TR(M17H_HOME_NONEW, "No new messages"));
 		gfx_text(L->small, bw, y + (L->medium->h + 2 - L->small->h) / 2, buf, h->unread > 0 ? ui_col.rx : ui_col.dim);
 		y += L->medium->h + 6;
+#if CONFIG_M17LINK_HOME == 5
+		if (h->mine != NULL && (h->last == NULL || (int32_t)(h->mine->at_ms - h->last->at_ms) > 0)) {
+			y = draw_mine(h, y);
+		} else
+#endif
 		if (h->last != NULL) {
 			// who and when, then the text itself (Hebrew drawn right to left by the text layer)
 			char call[12];
@@ -419,22 +551,13 @@ static void draw_d(const radio_view_t *v, const ui_state_t *s, const home_info_t
 			sb_str(&b, call);
 			sb_str(&b, ", ");
 			sb_age_long(&b, h->last_age_ms);
-			gfx_text(L->tiny, 0, y, buf, ui_col.dim);
-			y += L->tiny->h;
-#if CONFIG_M17LINK_HEBREW
-			m17h_utf8_to_display(h->last->text, fit, (size_t)(w / L->small->w) * 2u + 1u < sizeof fit ?
-				(size_t)(w / L->small->w) * 2u + 1u : sizeof fit);
+#if CONFIG_M17LINK_HOME == 5
+			line_at(L->tiny, buf, y, ui_col.dim);
 #else
-			m17l_utf8_to_display(h->last->text, fit, sizeof fit);
+			gfx_text(L->tiny, 0, y, buf, ui_col.dim);
 #endif
-			char line[48];
-			gfx_text_fit(L->small, fit, w, line, sizeof line);
-#if CONFIG_M17LINK_HEBREW
-			if (m17h_disp_level(line))	// a Hebrew text starts at the right
-				gfx_text(L->small, w - gfx_text_width(L->small, line), y, line, ui_col.fg);
-			else
-#endif
-				gfx_text(L->small, 0, y, line, ui_col.fg);
+			y += L->tiny->h;
+			text_line(h->last->text, y);
 			y += L->small->h + 4;
 		}
 	}
@@ -448,9 +571,27 @@ static void draw_d(const radio_view_t *v, const ui_state_t *s, const home_info_t
 	} else {
 		sb_chr(&b, '-');
 	}
+#if CONFIG_M17LINK_HOME == 5
+	line_at(L->small, buf, y, h->heard[0] ? ui_col.fg : ui_col.dim);
+#else
 	gfx_text_fit(L->small, buf, w, fit, sizeof fit);
 	gfx_text(L->small, 0, y, fit, h->heard[0] ? ui_col.fg : ui_col.dim);
+#endif
 	y += L->small->h + 2;
+#if CONFIG_M17LINK_HOME == 5
+	y = draw_heard_lq(h, y);
+	// the signal on this channel now, labeled so: never read as the heard station's
+	sb_init(&b, fit, sizeof fit);
+	if (v->rssi_dbm != 0) {
+		sb_i32(&b, v->rssi_dbm);
+		sb_str(&b, " dBm");
+	} else {
+		sb_chr(&b, '-');
+	}
+	value_line(L->tiny, TR(M17H_HOME_SIGNAL_NOW, "Signal now "), fit, y, ui_col.dim);
+	(void)s;
+}
+#else
 	// signal and link quality: the radio's reading, or a plain "not reported"; never a guess or a distance
 	sb_init(&b, buf, sizeof buf);
 	sb_str(&b, TR(M17H_HOME_SIGNAL_D, "Signal "));
@@ -467,6 +608,7 @@ static void draw_d(const radio_view_t *v, const ui_state_t *s, const home_info_t
 	(void)s;
 }
 #endif
+#endif
 
 bool m17l_home_draw(const radio_view_t *v, const ui_state_t *s)
 {
@@ -478,7 +620,7 @@ bool m17l_home_draw(const radio_view_t *v, const ui_state_t *s)
 	draw_a(v, s, &h);
 #elif CONFIG_M17LINK_HOME == 2
 	draw_b(v, s, &h);
-#elif CONFIG_M17LINK_HOME == 4
+#elif CONFIG_M17LINK_HOME >= 4
 	draw_d(v, s, &h);
 #else
 	draw_c(v, s, &h);

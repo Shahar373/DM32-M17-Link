@@ -319,6 +319,11 @@ int main(int argc, char **argv)
 		for (unsigned i = 0; a != NULL && i < a->msgr.n_sent; i++)
 			same += strcmp(a->msgr.sent[i].text, "סוללה 85%") == 0;
 		CHECK(same == 1, "delivery unknown resent by itself: %u copies", same);
+#if CONFIG_M17LINK_HOME == 5
+		// Home design E: my newest message, newer than the last one in, with what is known about it; the signal
+		// is labeled "now" (never read as the heard station's)
+		conv_flow("home E", "long:back expect:screen=home expect:shows=unknown expect:shows=now", NULL);
+#endif
 		// The read screen explains it; Delete asks first: one Select keeps the message, the second deletes it.
 		// The thread: Reply, Quick reply, 4X1ABC's message, then mine (oldest first)
 		snprintf(s, sizeof s, "%s ok down down down ok expect:screen=m17a-read expect:shows=next down down ok", to_conv(0));

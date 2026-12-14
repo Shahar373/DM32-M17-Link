@@ -2649,6 +2649,14 @@ uint8_t ui_m17a_unread(void)
 	return a != NULL ? a->msgr.unread : 0;
 }
 
+#if CONFIG_M17LINK_HOME == 5
+// Home design E (core/ui/m17l_home.c): a sent message's status in the same words as Sent and the conversations
+const char *ui_m17a_msg_status(const m17l_msg_t *m)
+{
+	return msg_status(m);
+}
+#endif
+
 // Every UI tick (ui_m17link_tick): run the service, and say when a message came that the radio's own M17 messages
 // did not already announce (VD messages; standard M17 SMS is announced by RadioFoundry's own inbox)
 void ui_m17a_tick(void)

@@ -1,0 +1,299 @@
+{
+ "source": "uiSimDM32 (tests/host), --geom 240x320 --map D --scale 1; real UI code, simulated radio",
+ "simulated": "Link quality values (Average from ...) come from the simulator fixture m17lq:full, not a measurement. Signal -95 dBm is the simulator default.",
+ "states": {
+  "6-no-lq": "m17lq:none m17apps:report,4X1ABC m17apps:msg,4X1ABC,QRV wait:400 ok 8 down down down down down down down ok ok down ok down ok down down down down ok wait:2000 long:back",
+  "4-delivered": "m17lq:full m17apps:report,N0PEER m17apps:msg,N0PEER,QSL? wait:400 ok 8 down down down down down down down ok ok down ok down ok down down down down ok wait:2000 long:back",
+  "1-idle": "wait:200"
+ },
+ "images": [
+  {
+   "file": "original_1-idle.png",
+   "design": "RadioFoundry home (CONFIG_M17LINK_HOME=0)",
+   "state": "1-idle",
+   "build": "make uiSimDM32 M17L_HOME=0"
+  },
+  {
+   "file": "original_2-incoming.png",
+   "design": "RadioFoundry home (CONFIG_M17LINK_HOME=0)",
+   "state": "2-incoming",
+   "build": "make uiSimDM32 M17L_HOME=0"
+  },
+  {
+   "file": "original_3-awaiting.png",
+   "design": "RadioFoundry home (CONFIG_M17LINK_HOME=0)",
+   "state": "3-awaiting",
+   "build": "make uiSimDM32 M17L_HOME=0"
+  },
+  {
+   "file": "original_4-delivered.png",
+   "design": "RadioFoundry home (CONFIG_M17LINK_HOME=0)",
+   "state": "4-delivered",
+   "build": "make uiSimDM32 M17L_HOME=0"
+  },
+  {
+   "file": "original_5-unknown.png",
+   "design": "RadioFoundry home (CONFIG_M17LINK_HOME=0)",
+   "state": "5-unknown",
+   "build": "make uiSimDM32 M17L_HOME=0"
+  },
+  {
+   "file": "original_6-no-lq.png",
+   "design": "RadioFoundry home (CONFIG_M17LINK_HOME=0)",
+   "state": "6-no-lq",
+   "build": "make uiSimDM32 M17L_HOME=0"
+  },
+  {
+   "file": "A_1-idle.png",
+   "design": "A minimal",
+   "state": "1-idle",
+   "build": "make uiSimDM32 M17L_HOME=1"
+  },
+  {
+   "file": "A_2-incoming.png",
+   "design": "A minimal",
+   "state": "2-incoming",
+   "build": "make uiSimDM32 M17L_HOME=1"
+  },
+  {
+   "file": "A_3-awaiting.png",
+   "design": "A minimal",
+   "state": "3-awaiting",
+   "build": "make uiSimDM32 M17L_HOME=1"
+  },
+  {
+   "file": "A_4-delivered.png",
+   "design": "A minimal",
+   "state": "4-delivered",
+   "build": "make uiSimDM32 M17L_HOME=1"
+  },
+  {
+   "file": "A_5-unknown.png",
+   "design": "A minimal",
+   "state": "5-unknown",
+   "build": "make uiSimDM32 M17L_HOME=1"
+  },
+  {
+   "file": "A_6-no-lq.png",
+   "design": "A minimal",
+   "state": "6-no-lq",
+   "build": "make uiSimDM32 M17L_HOME=1"
+  },
+  {
+   "file": "B_1-idle.png",
+   "design": "B technical",
+   "state": "1-idle",
+   "build": "make uiSimDM32 M17L_HOME=2"
+  },
+  {
+   "file": "B_2-incoming.png",
+   "design": "B technical",
+   "state": "2-incoming",
+   "build": "make uiSimDM32 M17L_HOME=2"
+  },
+  {
+   "file": "B_3-awaiting.png",
+   "design": "B technical",
+   "state": "3-awaiting",
+   "build": "make uiSimDM32 M17L_HOME=2"
+  },
+  {
+   "file": "B_4-delivered.png",
+   "design": "B technical",
+   "state": "4-delivered",
+   "build": "make uiSimDM32 M17L_HOME=2"
+  },
+  {
+   "file": "B_5-unknown.png",
+   "design": "B technical",
+   "state": "5-unknown",
+   "build": "make uiSimDM32 M17L_HOME=2"
+  },
+  {
+   "file": "B_6-no-lq.png",
+   "design": "B technical",
+   "state": "6-no-lq",
+   "build": "make uiSimDM32 M17L_HOME=2"
+  },
+  {
+   "file": "C_1-idle.png",
+   "design": "C balanced",
+   "state": "1-idle",
+   "build": "make uiSimDM32 M17L_HOME=3"
+  },
+  {
+   "file": "C_2-incoming.png",
+   "design": "C balanced",
+   "state": "2-incoming",
+   "build": "make uiSimDM32 M17L_HOME=3"
+  },
+  {
+   "file": "C_3-awaiting.png",
+   "design": "C balanced",
+   "state": "3-awaiting",
+   "build": "make uiSimDM32 M17L_HOME=3"
+  },
+  {
+   "file": "C_4-delivered.png",
+   "design": "C balanced",
+   "state": "4-delivered",
+   "build": "make uiSimDM32 M17L_HOME=3"
+  },
+  {
+   "file": "C_5-unknown.png",
+   "design": "C balanced",
+   "state": "5-unknown",
+   "build": "make uiSimDM32 M17L_HOME=3"
+  },
+  {
+   "file": "C_6-no-lq.png",
+   "design": "C balanced",
+   "state": "6-no-lq",
+   "build": "make uiSimDM32 M17L_HOME=3"
+  },
+  {
+   "file": "D_1-idle.png",
+   "design": "D communication first (integration)",
+   "state": "1-idle",
+   "build": "make uiSimDM32 M17L_HOME=4"
+  },
+  {
+   "file": "D_2-incoming.png",
+   "design": "D communication first (integration)",
+   "state": "2-incoming",
+   "build": "make uiSimDM32 M17L_HOME=4"
+  },
+  {
+   "file": "D_3-awaiting.png",
+   "design": "D communication first (integration)",
+   "state": "3-awaiting",
+   "build": "make uiSimDM32 M17L_HOME=4"
+  },
+  {
+   "file": "D_4-delivered.png",
+   "design": "D communication first (integration)",
+   "state": "4-delivered",
+   "build": "make uiSimDM32 M17L_HOME=4"
+  },
+  {
+   "file": "D_5-unknown.png",
+   "design": "D communication first (integration)",
+   "state": "5-unknown",
+   "build": "make uiSimDM32 M17L_HOME=4"
+  },
+  {
+   "file": "D_6-no-lq.png",
+   "design": "D communication first (integration)",
+   "state": "6-no-lq",
+   "build": "make uiSimDM32 M17L_HOME=4"
+  },
+  {
+   "file": "E_1-idle.png",
+   "design": "E, D refined (experimental)",
+   "state": "1-idle",
+   "build": "make uiSimDM32 M17L_HOME=5"
+  },
+  {
+   "file": "E_2-incoming.png",
+   "design": "E, D refined (experimental)",
+   "state": "2-incoming",
+   "build": "make uiSimDM32 M17L_HOME=5"
+  },
+  {
+   "file": "E_3-awaiting.png",
+   "design": "E, D refined (experimental)",
+   "state": "3-awaiting",
+   "build": "make uiSimDM32 M17L_HOME=5"
+  },
+  {
+   "file": "E_4-delivered.png",
+   "design": "E, D refined (experimental)",
+   "state": "4-delivered",
+   "build": "make uiSimDM32 M17L_HOME=5"
+  },
+  {
+   "file": "E_5-unknown.png",
+   "design": "E, D refined (experimental)",
+   "state": "5-unknown",
+   "build": "make uiSimDM32 M17L_HOME=5"
+  },
+  {
+   "file": "E_6-no-lq.png",
+   "design": "E, D refined (experimental)",
+   "state": "6-no-lq",
+   "build": "make uiSimDM32 M17L_HOME=5"
+  },
+  {
+   "file": "D-he_1-idle.png",
+   "design": "D, Hebrew UI",
+   "state": "1-idle",
+   "build": "make uiSimDM32 M17L_HOME=4 UI_LANG=he UI_LANG_DEFAULT=he"
+  },
+  {
+   "file": "D-he_2-incoming.png",
+   "design": "D, Hebrew UI",
+   "state": "2-incoming",
+   "build": "make uiSimDM32 M17L_HOME=4 UI_LANG=he UI_LANG_DEFAULT=he"
+  },
+  {
+   "file": "D-he_3-awaiting.png",
+   "design": "D, Hebrew UI",
+   "state": "3-awaiting",
+   "build": "make uiSimDM32 M17L_HOME=4 UI_LANG=he UI_LANG_DEFAULT=he"
+  },
+  {
+   "file": "D-he_4-delivered.png",
+   "design": "D, Hebrew UI",
+   "state": "4-delivered",
+   "build": "make uiSimDM32 M17L_HOME=4 UI_LANG=he UI_LANG_DEFAULT=he"
+  },
+  {
+   "file": "D-he_5-unknown.png",
+   "design": "D, Hebrew UI",
+   "state": "5-unknown",
+   "build": "make uiSimDM32 M17L_HOME=4 UI_LANG=he UI_LANG_DEFAULT=he"
+  },
+  {
+   "file": "D-he_6-no-lq.png",
+   "design": "D, Hebrew UI",
+   "state": "6-no-lq",
+   "build": "make uiSimDM32 M17L_HOME=4 UI_LANG=he UI_LANG_DEFAULT=he"
+  },
+  {
+   "file": "E-he_1-idle.png",
+   "design": "E, Hebrew UI",
+   "state": "1-idle",
+   "build": "make uiSimDM32 M17L_HOME=5 UI_LANG=he UI_LANG_DEFAULT=he"
+  },
+  {
+   "file": "E-he_2-incoming.png",
+   "design": "E, Hebrew UI",
+   "state": "2-incoming",
+   "build": "make uiSimDM32 M17L_HOME=5 UI_LANG=he UI_LANG_DEFAULT=he"
+  },
+  {
+   "file": "E-he_3-awaiting.png",
+   "design": "E, Hebrew UI",
+   "state": "3-awaiting",
+   "build": "make uiSimDM32 M17L_HOME=5 UI_LANG=he UI_LANG_DEFAULT=he"
+  },
+  {
+   "file": "E-he_4-delivered.png",
+   "design": "E, Hebrew UI",
+   "state": "4-delivered",
+   "build": "make uiSimDM32 M17L_HOME=5 UI_LANG=he UI_LANG_DEFAULT=he"
+  },
+  {
+   "file": "E-he_5-unknown.png",
+   "design": "E, Hebrew UI",
+   "state": "5-unknown",
+   "build": "make uiSimDM32 M17L_HOME=5 UI_LANG=he UI_LANG_DEFAULT=he"
+  },
+  {
+   "file": "E-he_6-no-lq.png",
+   "design": "E, Hebrew UI",
+   "state": "6-no-lq",
+   "build": "make uiSimDM32 M17L_HOME=5 UI_LANG=he UI_LANG_DEFAULT=he"
+  }
+ ]
+}

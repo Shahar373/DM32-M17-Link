@@ -49,6 +49,26 @@
  M17L_SIM_DEPS := uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(M17H_SRC) $(CORE)/ui/m17h_font_data.inc $(wildcard $(CORE)/ui/m17l_logo_*.inc) \
  		$(wildcard $(ROOT)/m17link_apps/*.h) sim/m17l_apps_sim.c
  # the recommended layout (C), and A and B for the review gallery (docs/development/ui-previews/session3)
+@@ -1262,6 +1265,19 @@
+ m17lInputTest: M17L_MAIN = m17lInputTest.c
+ m17lInputTest: m17lInputTest.c $(M17L_SIM_DEPS) $(CORE)/ui/m17h_input.h
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=$(M17L_HOME) $(M17L_DM32)
++# Phase 11 (overlay 0305, docs/phase11/MESSAGING_EXPERIENCE.md): the same flows with home design D, design E, the
++# messaging additions off and keypad layout B. Each is its own binary, so one make run builds and runs all four
++m17lInputTestD m17lInputTestE m17lInputTestNoUx m17lInputTestB: M17L_MAIN = m17lInputTest.c
++m17lInputTestNoUx: M17L_MSG_UX = 0
++m17lInputTestB: M17L_LAYOUT = 1
++m17lInputTestD m17lInputTestE m17lInputTestNoUx m17lInputTestB: m17lInputTest.c $(M17L_SIM_DEPS) $(CORE)/ui/m17h_input.h
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=$(if $(filter %E,$@),5,4) $(M17L_DM32)
++run: run-m17l-input
++run-m17l-input: m17lInputTestD m17lInputTestE m17lInputTestNoUx m17lInputTestB
++	./m17lInputTestD > out/m17l-input-d.txt || { cat out/m17l-input-d.txt; exit 1; }
++	./m17lInputTestE > out/m17l-input-e.txt || { cat out/m17l-input-e.txt; exit 1; }
++	./m17lInputTestNoUx > out/m17l-input-noux.txt || { cat out/m17l-input-noux.txt; exit 1; }
++	./m17lInputTestB --layout 1 > out/m17l-input-b.txt || { cat out/m17l-input-b.txt; exit 1; }
+ 
+ # The beep reel (tools/beep_reel.py). BEEP_DIR picks the beep.c and beep.h to build with, so CI can build the base
+ # commit's beeps for a before and after comparison. We copy that beep.h into out/beep/radio/ and put out/beep first on
 --- a/core/ui/lang/he.po
 +++ b/core/ui/lang/he.po
 @@ -40,6 +40,21 @@
@@ -234,6 +254,35 @@
  msgctxt "M17A_QA_TOO_LONG"
  msgid "Too long for a saved reply"
  msgstr "ארוך מדי לתשובה שמורה"
+@@ -1330,6 +1435,16 @@
+ msgstr "אין הודעות חדשות"
+ 
+ #: core/ui/m17l_home.c
++msgctxt "M17H_HOME_ME_TO"
++msgid "Me to "
++msgstr "ממני אל "
++
++#: core/ui/m17l_home.c
++msgctxt "M17H_HOME_AVG_FROM"
++msgid "Average from "
++msgstr "ממוצע מאת "
++
++#: core/ui/m17l_home.c
+ msgctxt "M17H_HOME_VD1600_SHORT"
+ msgid "V+D 1600"
+ msgstr "ק+נ 1600"
+@@ -1355,6 +1470,11 @@
+ msgstr "נשמע "
+ 
+ #: core/ui/m17l_home.c
++msgctxt "M17H_HOME_SIGNAL_NOW"
++msgid "Signal now "
++msgstr "אות עכשיו "
++
++#: core/ui/m17l_home.c
+ msgctxt "M17H_HOME_SIGNAL_D"
+ msgid "Signal "
+ msgstr "אות "
 --- a/core/ui/ui_nav.h
 +++ b/core/ui/ui_nav.h
 @@ -78,6 +78,9 @@

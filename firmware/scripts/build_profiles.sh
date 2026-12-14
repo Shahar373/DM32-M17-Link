@@ -27,10 +27,11 @@ EXPERIMENTAL=${M17LINK_EXPERIMENTAL-"CONFIG_M17LINK_SCOPE_ON=y"}
 # logo, the Hebrew and English keypad editor (overlay 0204, docs/architecture/HEBREW_INPUT.md) and the Messages
 # additions (overlay 0205: notification list, link quality, quick reply editing, all messages in one list) and Hebrew
 # menus (overlay 0206, English stays the default: Settings > Display > Language), for review. Phase 11: the start-up
-# screen is the minimal one (CONFIG_M17LINK_SPLASH_MIN, overlay 0303, docs/phase11/BOOT_SPLASH.md)
+# screen is the minimal one (CONFIG_M17LINK_SPLASH_MIN, overlay 0303, docs/phase11/BOOT_SPLASH.md) and the home
+# screen design E (5, docs/phase11/HOME_SCREEN_DESIGN_E.md); integration keeps design D (4)
 # (docs/architecture/RADIO_UI_REDESIGN.md, BOOT_LOGO.md). M17LINK_UI= / M17LINK_UI_EXP= (empty) build without
 UI3=${M17LINK_UI-"CONFIG_M17LINK_HEBREW=y CONFIG_M17LINK_MENU=y"}
-UI3_EXP=${M17LINK_UI_EXP-"CONFIG_M17LINK_HOME=3 CONFIG_M17LINK_SPLASH=y CONFIG_M17LINK_SPLASH_MIN=y CONFIG_M17LINK_INPUT=y CONFIG_M17LINK_NOTICES=y CONFIG_M17LINK_LINKQ=y CONFIG_M17LINK_QUICK_EDIT=y CONFIG_M17LINK_INBOX_ALL=y CONFIG_M17LINK_MSG_UX=y CONFIG_LANG_HE=y"}
+UI3_EXP=${M17LINK_UI_EXP-"CONFIG_M17LINK_HOME=5 CONFIG_M17LINK_SPLASH=y CONFIG_M17LINK_SPLASH_MIN=y CONFIG_M17LINK_INPUT=y CONFIG_M17LINK_NOTICES=y CONFIG_M17LINK_LINKQ=y CONFIG_M17LINK_QUICK_EDIT=y CONFIG_M17LINK_INBOX_ALL=y CONFIG_M17LINK_MSG_UX=y CONFIG_LANG_HE=y"}
 # profile -> make variables (see firmware/profiles.md)
 vars() {
 	case "$1" in
@@ -62,7 +63,7 @@ vars() {
 	# selectable at build time for comparison); keypad layout A at start-up, B selectable on the radio; the combined
 	# inbox as an extra view (the separate DMR and M17 inboxes stay); the placeholder start-up logo; the Band scope off
 	# at power-on. Standard message store (80-byte texts, 8 x 24 quick replies). Does not replace m17link-daily
-	m17link-integration) echo "$(vars m17link-daily) $(echo "$UI3_EXP" | sed 's/CONFIG_M17LINK_HOME=3/CONFIG_M17LINK_HOME=4/') CONFIG_M17LINK_INPUT_LAYOUT=0" ;;
+	m17link-integration) echo "$(vars m17link-daily) $(echo "$UI3_EXP" | sed 's/CONFIG_M17LINK_HOME=5/CONFIG_M17LINK_HOME=4/') CONFIG_M17LINK_INPUT_LAYOUT=0" ;;
 	# Historical (Phase 5B), kept for reproducibility: daily without 1600 and apps; experimental with DMR trunking
 	m17link-daily-5b) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n" ;;
 	m17link-experimental-5b) echo "$(echo "$DAILY" | sed 's/CONFIG_DMR_TRUNK=n/CONFIG_DMR_TRUNK=y/') CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y" ;;
