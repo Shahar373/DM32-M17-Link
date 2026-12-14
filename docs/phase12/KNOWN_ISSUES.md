@@ -58,3 +58,7 @@
     an image's SHA-256 depends on the commit it was built at, even when no firmware source changed. A CI image of a
     later docs-only commit therefore has a different hash from the same firmware built at the firmware commit. The
     reproduction procedure names the commit ([PERFORMANCE_REPORT_12_4.md](PERFORMANCE_REPORT_12_4.md)).
+23. **Fixed, Hebrew toast cut off (found in Phase 12.4).** On the 240x320 screen a toast has two lines. The Hebrew
+    refusal toast "לא נשלחה: המכשיר סירב (יוצאות > שליחה חוזרת)" (Phase 11) was cut at the second line, and so was
+    every new reason toast with that hint. The hint is now "(יוצאות > שוב)" and fits for every reason (uiSim,
+    `he_refuse_not_now.png` and an expectation on the full text). The English hint was not cut and is unchanged.

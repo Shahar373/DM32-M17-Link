@@ -1,6 +1,6 @@
 # Handoff — Phase 12.2 to 12.4
 
-Branch `claude/eloquent-meitner-ukhjdw` (draft PR #2, not merged). Firmware commit for the image hashes: **f5119a5**
+Branch `claude/eloquent-meitner-ukhjdw` (draft PR #2, not merged). Firmware commit for the image hashes: **a6470c2**
 (see `PERFORMANCE_REPORT_12_4.md`). Nothing was flashed, nothing was transmitted, no real Telegram API was called.
 
 ## What changed, by area
@@ -8,7 +8,7 @@ Branch `claude/eloquent-meitner-ukhjdw` (draft PR #2, not merged). Firmware comm
 | Area | Commits | Docs |
 |---|---|---|
 | Per-request CSMA record, `view --section m17_csma`, `m17_packet_report.py` | 9463e08 | CSMA_DIAGNOSTICS.md |
-| Reason-specific Messenger results EN/HE (toast, Sent list, detail, broadcast note) | 9463e08, f5119a5 | KNOWN_ISSUES 16–17 |
+| Reason-specific Messenger results EN/HE (toast, Sent list, detail, broadcast note) | 9463e08, f5119a5, a6470c2 | KNOWN_ISSUES 16–17, 23 |
 | SDR: stale LSF attribution fixed, candidate/validated counters, NaN guard, dataset cases | bc0e077 | SDR_DECODER_AUDIT.md |
 | Offline campaigns (clean 100, mock chat, impairments, endurance), 15 recovery scenarios | bc0e077, later | REGRESSION_CAMPAIGN.md, RECEIVER_RECOVERY.md |
 | Telegram COMPACT/DETAILED, `telegram-preview`, diagnostics ZIP, 3 launchers | cca02be | TELEGRAM_FORMATS.md, WINDOWS_VALIDATION.md |
