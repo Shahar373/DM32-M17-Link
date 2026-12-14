@@ -514,10 +514,110 @@ const ui_scr_def_t m17a_linkq_station_screen = {
 };
 #endif
 
+#if CONFIG_M17LINK_VMSG_SIM
+// ======================= voice messages: simulation only =======================
+// Phase 11.8 prototype (docs/phase11/STANDALONE_VOICE_MESSAGES.md). Only the simulator builds this
+// (tests/host: uiSimVmsg); no firmware profile can turn it on. The store is the real m17l_vmsg.c, filled with made-up
+// frames: nothing is recorded, played or sent, and the screen says so
+#include "m17l_vmsg.h"
+static m17l_vmsg_store_t vm;
+static uint8_t vm_next;		// which made-up message the next "Simulate" adds
+
+static uint16_t vm_count(void) { return (uint16_t)(1u + m17l_vmsg_count(&vm)); }
+
+// Newest first under the first row
+static const m17l_vmsg_t *vm_row(uint16_t i)
+{
+	unsigned n = m17l_vmsg_count(&vm);
+	return i >= 1u && i <= n ? m17l_vmsg_at(&vm, n - i) : NULL;
+}
+
+static void vm_item(uint16_t i, ui_item_t *it)
+{
+	sbuf_t b;
+	if (i == 0) {
+		str_copy(it->label, sizeof it->label, TR(M17A_VMSG_ADD, "Simulate a received message"));
+		return;
+	}
+	const m17l_vmsg_t *m = vm_row(i);
+	if (m == NULL)
+		return;
+	char call[12];
+	m17l_addr_text(m->peer, call);
+	sb_init(&b, it->label, sizeof it->label);
+	sb_str(&b, call);
+	sb_chr(&b, ' ');
+	sb_u32(&b, m17l_vmsg_duration_ms(m) / 1000u, 1);
+	sb_str(&b, TR(M17A_VMSG_SEC, " s"));
+	sb_init(&b, it->value, sizeof it->value);
+	sb_str(&b, m->codec == M17L_VMSG_1600 ? "1600, " : "3200, ");
+	sb_u32(&b, m17l_vmsg_size(m), 1);
+	sb_str(&b, " B");
+	if (m->flags & M17L_VMSG_F_CUT) {
+		sb_str(&b, TR(M17A_VMSG_CUT, ", cut"));
+		it->flags |= UI_ITEM_WARN;
+	} else if (m->flags & M17L_VMSG_F_UNHEARD) {
+		sb_str(&b, TR(M17A_VMSG_NEW, ", new"));
+	}
+}
+
+static void vm_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	m17l_apps_t *a = apps();
+	if (i == 0) {
+		// 3, 5, 10, 15 and 30 s, at 3200 then 1600, from two stations; frames are a byte pattern, not audio
+		static const uint8_t secs[] = { 3, 5, 10, 15, 30 };
+		unsigned k = vm_next++ % 10u;
+		m17l_vmsg_codec_t c = k < 5u ? M17L_VMSG_3200 : M17L_VMSG_1600;
+		uint64_t peer = 0;
+		(void)m17l_addr_parse(k % 2u ? "4X1ABC" : "N0PEER", &peer);
+		uint32_t id = m17l_vmsg_begin(&vm, peer, c, a != NULL ? a->ops.now_ms(a->ops.ctx) : 0);
+		uint8_t f[16];
+		for (unsigned n = 0; id != 0 && n < secs[k % 5u] * 1000u / M17L_VMSG_FRAME_MS; n++) {
+			memset(f, (int)(n & 0xFFu), sizeof f);
+			if (!m17l_vmsg_append(&vm, id, f))
+				break;
+		}
+		m17l_vmsg_end(&vm, id);
+		ui_dirty();
+		return;
+	}
+	const m17l_vmsg_t *m = vm_row(i);
+	if (m == NULL)
+		return;
+	m17l_vmsg_heard(&vm, m->id);
+	ui_toast(TR(M17A_VMSG_PLAY, "Simulation: nothing is played"));
+	ui_dirty();
+}
+
+static const char *vm_body(void)
+{
+	sbuf_t b;
+	sb_init(&b, body_text, sizeof body_text);
+	sb_str(&b, TR(M17A_VMSG_BODY, "SIMULATION. No audio is recorded or played. Store: "));
+	sb_u32(&b, vm.used, 1);
+	sb_str(&b, TR(M17A_LQ_OF, " of "));
+	sb_u32(&b, M17L_VMSG_POOL, 1);
+	sb_str(&b, TR(M17A_BODY_BYTES, " bytes"));
+	if (vm.evicted > 0) {
+		sb_str(&b, TR(M17A_VMSG_EVICTED, ". Oldest removed: "));
+		sb_u32(&b, vm.evicted, 1);
+	}
+	return body_text;
+}
+
+const ui_scr_def_t m17a_vmsg_screen = {
+	.name = "m17a-vmsg-sim", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_VMSG_SIM, "Voice messages (sim)"),
+	.hint = TRN(HINT_BACK, "Back"), .count = vm_count, .item = vm_item, .select = vm_select, .body = vm_body,
+};
+#endif
+
 // ======================= Messages =======================
 enum { MS_WRITE, MS_QUICK, MS_SENT, MS_STATIONS, MS_SETTINGS, MS_FIXED };
 // Rows after the inbox (Session 3 cycle 2), so the messages stay as near the top as they were
-#define MS_EXTRAS	(CONFIG_M17LINK_NOTICES || CONFIG_M17LINK_LINKQ || CONFIG_M17LINK_INBOX_ALL || CONFIG_M17LINK_MSG_UX)
+#define MS_EXTRAS	(CONFIG_M17LINK_NOTICES || CONFIG_M17LINK_LINKQ || CONFIG_M17LINK_INBOX_ALL || CONFIG_M17LINK_MSG_UX || \
+			 CONFIG_M17LINK_VMSG_SIM)
 enum {
 #if CONFIG_M17LINK_MSG_UX
 	MX_CONV,
@@ -530,6 +630,9 @@ enum {
 #endif
 #if CONFIG_M17LINK_INBOX_ALL
 	MX_ALL,
+#endif
+#if CONFIG_M17LINK_VMSG_SIM
+	MX_VMSG,
 #endif
 	MX_N
 };
@@ -608,6 +711,9 @@ static void ms_item(uint16_t i, ui_item_t *it)
 #if CONFIG_M17LINK_INBOX_ALL
 	case MX_ALL: str_copy(it->label, sizeof it->label, TR(M17A_ROW_ALL, "All messages, M17 and DMR")); return;
 #endif
+#if CONFIG_M17LINK_VMSG_SIM
+	case MX_VMSG: str_copy(it->label, sizeof it->label, TR(M17A_ROW_VMSG_SIM, "Voice messages (simulation)")); return;
+#endif
 	default: break;
 	}
 #endif
@@ -656,6 +762,9 @@ static void ms_select(uint16_t i, bool hold)
 #endif
 #if CONFIG_M17LINK_INBOX_ALL
 	case MX_ALL: ui_push(SCR_M17A_ALL, 0); return;
+#endif
+#if CONFIG_M17LINK_VMSG_SIM
+	case MX_VMSG: ui_push(SCR_M17A_VMSG, 0); return;
 #endif
 	default: break;
 	}

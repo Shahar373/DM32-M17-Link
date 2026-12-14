@@ -35,6 +35,11 @@ add_executable(test_m17l_apps_long ${M17L_APPS_SRC})
 target_include_directories(test_m17l_apps_long PRIVATE ${M17L_APPS})
 target_compile_definitions(test_m17l_apps_long PRIVATE M17L_MSGR_TEXT=160u M17L_MSGR_QUICK=12u M17L_MSGR_QUICK_LEN=48u)
 add_test(NAME m17l_apps_long_unit COMMAND test_m17l_apps_long)
+# Voice message store (Phase 11.8 prototype, docs/phase11/STANDALONE_VOICE_MESSAGES.md): host and simulator only
+add_executable(test_m17l_vmsg test_m17l_vmsg.c ${M17L_APPS}/m17l_vmsg.c)
+target_include_directories(test_m17l_vmsg PRIVATE ${M17L_APPS})
+target_compile_definitions(test_m17l_vmsg PRIVATE M17L_VMSG_PROTOTYPE=1)
+add_test(NAME m17l_vmsg_unit COMMAND test_m17l_vmsg)
 add_executable(gen_m17l_vectors gen_m17l_vectors.c ${M17L_APPS}/m17l_vd.c ${M17L_APPS}/m17l_lt.c)
 target_include_directories(gen_m17l_vectors PRIVATE ${M17L_APPS})
 add_test(NAME m17l_vd_vectors COMMAND ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:gen_m17l_vectors>

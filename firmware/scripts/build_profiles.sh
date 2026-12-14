@@ -172,5 +172,10 @@ for p in "$@"; do
 	if grep -q "tests/host/sim\|m17l_apps_sim" "build/m17link-$p/rfoundry_dm32.map"; then
 		echo "$p: simulator code in the linker map: DO NOT USE THIS IMAGE" >&2; exit 1; fi
 	echo "$p: no simulator code in the image (linker map): OK"
+	# The voice message store is a Phase 11.8 prototype for the host tests and the simulator only (m17l_vmsg.c builds
+	# empty without M17L_VMSG_PROTOTYPE): no symbol of it may reach a radio image
+	if "${TC}csky-elf-nm" "$elf" | grep -q " m17l_vmsg_"; then
+		echo "$p: voice message prototype in the image: DO NOT USE THIS IMAGE" >&2; exit 1; fi
+	echo "$p: no voice message prototype in the image: OK"
 	sha256sum "build/m17link-$p/rfoundry_dm32.bin" | sed "s|build/m17link-$p/||;s|^|$p: sha256 |"
 done

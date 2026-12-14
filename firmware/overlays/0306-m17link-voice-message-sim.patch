@@ -1,0 +1,144 @@
+--- a/core/config.h
++++ b/core/config.h
+@@ -440,6 +440,14 @@
+ #if CONFIG_M17LINK_MSG_UX && !(CONFIG_M17LINK_INPUT && CONFIG_M17LINK_APPS)
+ #error "CONFIG_M17LINK_MSG_UX needs CONFIG_M17LINK_INPUT and CONFIG_M17LINK_APPS"
+ #endif
++// DM32-M17-Link (Phase 11.8, overlay 0306): the voice message prototype's screen, simulator only. Only
++// tests/host/Makefile (uiSimVmsg) sets it; config/features.mk has no switch for it, so no radio image can
++#ifndef CONFIG_M17LINK_VMSG_SIM
++#define CONFIG_M17LINK_VMSG_SIM		0
++#endif
++#if CONFIG_M17LINK_VMSG_SIM && !(CONFIG_M17LINK_APPS && defined(M17L_VMSG_PROTOTYPE))
++#error "CONFIG_M17LINK_VMSG_SIM is the simulator's: it needs CONFIG_M17LINK_APPS and M17L_VMSG_PROTOTYPE"
++#endif
+ // The text layer steps a character at a time (several bytes for one) when a build has Chinese or Hebrew
+ #define GFX_MULTIBYTE			(CONFIG_LANG_ZH || CONFIG_M17LINK_HEBREW)
+ 
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -81,6 +81,9 @@
+ #if CONFIG_M17LINK_MSG_UX
+ 	SCR_M17A_CONV, SCR_M17A_THREAD,	// conversations by station, one conversation (Phase 11, overlay 0305)
+ #endif
++#if CONFIG_M17LINK_VMSG_SIM
++	SCR_M17A_VMSG,			// voice messages, simulator only (Phase 11.8, overlay 0306)
++#endif
+ #endif
+ #if CONFIG_M17LINK_SCOPE
+ 	SCR_M17A_SCOPE,			// band scope, receive only (experimental)
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -71,7 +71,7 @@
+ extern const ui_scr_def_t m17a_msgs_screen, m17a_read_screen, m17a_sent_screen, m17a_compose_screen, m17a_to_screen,
+ 	m17a_quick_screen, m17a_stations_screen, m17a_set_screen, m17a_lt_screen, m17a_lt_ask_screen, m17a_health_screen,
+ 	m17a_scope_screen, m17a_input_screen, m17a_notices_screen, m17a_linkq_screen, m17a_linkq_station_screen,
+-	m17a_quick_act_screen, m17a_all_screen, m17a_conv_screen, m17a_thread_screen;
++	m17a_quick_act_screen, m17a_all_screen, m17a_conv_screen, m17a_thread_screen, m17a_vmsg_screen;
+ #endif
+ #if CONFIG_SATELLITE_TLE
+ extern const ui_scr_def_t ui_satellite_screen;	// ui_satellite.c
+@@ -10240,6 +10240,9 @@
+ #if CONFIG_M17LINK_MSG_UX
+ 	[SCR_M17A_CONV] = &m17a_conv_screen, [SCR_M17A_THREAD] = &m17a_thread_screen,
+ #endif
++#if CONFIG_M17LINK_VMSG_SIM
++	[SCR_M17A_VMSG] = &m17a_vmsg_screen,
++#endif
+ #if CONFIG_M17LINK_SCOPE
+ 	[SCR_M17A_SCOPE] = &m17a_scope_screen,
+ #endif
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1273,6 +1273,13 @@
+ m17lInputTestD m17lInputTestE m17lInputTestNoUx m17lInputTestB: m17lInputTest.c $(M17L_SIM_DEPS) $(CORE)/ui/m17h_input.h
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=$(if $(filter %E,$@),5,4) $(M17L_DM32)
+ run: run-m17l-input
++# Phase 11.8 (overlay 0306, docs/phase11/STANDALONE_VOICE_MESSAGES.md): the voice message prototype's screen, simulator
++# only. The store (m17link_apps/m17l_vmsg.c) is built only with M17L_VMSG_PROTOTYPE; no radio image has either
++uiSimVmsg: $(M17L_SIM_DEPS)
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=$(M17L_HOME) $(M17L_DM32) -DM17L_VMSG_PROTOTYPE=1 -DCONFIG_M17LINK_VMSG_SIM=1
++run: run-m17l-vmsg
++run-m17l-vmsg: uiSimVmsg
++	./uiSimVmsg --geom 240x320 --out out/m17l-vmsg.png --script "ok 8 up ok expect:screen=m17a-vmsg-sim expect:shows=SIMULATION ok ok ok ok ok expect:shows=6144 expect:shows=cut" > /dev/null
+ run-m17l-input: m17lInputTestD m17lInputTestE m17lInputTestNoUx m17lInputTestB
+ 	./m17lInputTestD > out/m17l-input-d.txt || { cat out/m17l-input-d.txt; exit 1; }
+ 	./m17lInputTestE > out/m17l-input-e.txt || { cat out/m17l-input-e.txt; exit 1; }
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -240,6 +240,51 @@
+ msgstr "המונים הוקטנו במהלך שידור ארוך. האחוזים עדיין מדויקים."
+ 
+ #: core/m17link/m17link_ui.c
++msgctxt "M17A_VMSG_ADD"
++msgid "Simulate a received message"
++msgstr "הדמיית הודעה שהתקבלה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_VMSG_SEC"
++msgid " s"
++msgstr " ש'"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_VMSG_CUT"
++msgid ", cut"
++msgstr ", קטועה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_VMSG_NEW"
++msgid ", new"
++msgstr ", חדשה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_VMSG_PLAY"
++msgid "Simulation: nothing is played"
++msgstr "הדמיה: שום דבר לא מושמע"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_VMSG_BODY"
++msgid "SIMULATION. No audio is recorded or played. Store: "
++msgstr "הדמיה. לא מוקלט ולא מושמע שמע. אחסון: "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_BODY_BYTES"
++msgid " bytes"
++msgstr " בתים"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_VMSG_EVICTED"
++msgid ". Oldest removed: "
++msgstr ". הוסרו הישנות: "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_TITLE_VMSG_SIM"
++msgid "Voice messages (sim)"
++msgstr "הודעות קוליות (הדמיה)"
++
++#: core/m17link/m17link_ui.c
+ msgctxt "M17A_ROW_WRITE"
+ msgid "Write message"
+ msgstr "כתיבת הודעה"
+@@ -290,6 +335,11 @@
+ msgstr "כל ההודעות, M17 ו-DMR"
+ 
+ #: core/m17link/m17link_ui.c
++msgctxt "M17A_ROW_VMSG_SIM"
++msgid "Voice messages (simulation)"
++msgstr "הודעות קוליות (הדמיה)"
++
++#: core/m17link/m17link_ui.c
+ msgctxt "M17A_MARK_CUT"
+ msgid "cut "
+ msgstr "קטועה "
+@@ -415,11 +465,6 @@
+ msgstr "גודל: "
+ 
+ #: core/m17link/m17link_ui.c
+-msgctxt "M17A_BODY_BYTES"
+-msgid " bytes"
+-msgstr " בתים"
+-
+-#: core/m17link/m17link_ui.c
+ msgctxt "M17A_DET_RECEIPT"
+ msgid "Receipt: "
+ msgstr "אישור מסירה: "
