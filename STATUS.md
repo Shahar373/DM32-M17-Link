@@ -1,6 +1,19 @@
 # Status
 
-Last updated: 2026-12-13 (Phase 9, Alpha 0.3 integration candidate), branch `claude/eloquent-meitner-ukhjdw`.
+Last updated: 2026-12-14 (Phase 10, offline development), branch `claude/eloquent-meitner-ukhjdw`.
+
+**Phase 10: the M17Link Gateway (host and simulation verified; no radio, no Pi, no real Telegram).**
+Details: [docs/phase10/STATUS.md](docs/phase10/STATUS.md).
+- A headless gateway for a Raspberry Pi 5 (`gateway/`): radio <-> Telegram <-> web dashboard, store and forward in
+  SQLite, two-gate transmission authorization (a person in the gateway, Host TX on the radio), file transfers, Codec
+  2 voice messages, quick reply profiles with manual restore and read-back, REST API, WebSocket, a 13-page he/en
+  dashboard without CDN, systemd deployment, an 11-scenario offline demo and a stress run.
+- Found and fixed by its own testing: a repeated transmission after a radio reconnect, WebSocket event loss, large
+  unauthenticated bodies, an unclean SIGTERM.
+- Firmware: qsync state `.data -> .bss` (flash only, RAM unchanged); SCALED note on the LQ screen (0302). The Phase 9
+  candidate and its hashes are unchanged.
+- Next operator action: still part A of the Phase 9 hardware readiness, then the gateway on the Pi in simulation.
+
 
 **Phase 9: full integration and stabilization (host, simulation and build verified; no hardware operation).**
 Details: [docs/integration/PHASE9_STATUS.md](docs/integration/PHASE9_STATUS.md).

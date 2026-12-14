@@ -1,5 +1,22 @@
 # Roadmap
 
+## Phase 10: offline development, M17Link Gateway (done on the host, no hardware)
+
+[docs/phase10/STATUS.md](docs/phase10/STATUS.md). A headless gateway for a Raspberry Pi 5 (radio <-> Telegram <->
+web dashboard, store and forward, voice messages, quick reply profiles), its deployment, an offline demo and a stress
+run; the qsync `.bss` change and the SCALED note on the radio. Everything ran against simulated radios and a mock
+Telegram.
+
+Next, in order:
+1. **(operator)** The Phase 9 parts A-C still come first (firmware identification, the Codec 2 A/B diagnostic, the
+   candidate receive-only).
+2. **(operator)** Install the gateway on the Pi in simulation (`install.sh`, `--quick` stress run on the Pi), then
+   connect the radio receive-only ([RASPBERRY_PI_INSTALLATION.md](docs/phase10/RASPBERRY_PI_INSTALLATION.md)).
+3. **(operator)** One authorized text and one 5 s voice message between two radios into dummy loads.
+4. **(operator)** A private Telegram bot on your own account, then `mode = "bot"`.
+5. Review [docs/phase10/CHATGPT_HANDOFF.md](docs/phase10/CHATGPT_HANDOFF.md) (D1-D10, five questions).
+6. Later: token expiry, a Host allow-list, in-browser recording, `qsync_out` (needs a TNC HAL change).
+
 ## Phase 9: full integration and stabilization, Alpha 0.3 integration candidate (done on the host, no hardware)
 
 [PHASE9_STATUS.md](docs/integration/PHASE9_STATUS.md). Sessions 1, 2 and 3 integrated on one branch; S2-B, quick

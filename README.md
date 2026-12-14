@@ -3,11 +3,13 @@
 An open M17 digital voice, data and SDR research platform for the Baofeng DM-32UV, with an independent M17 decoder
 in C, a desktop Studio, a CPS, an OnAir plugin and a Python SDK.
 
-> **Status (2026-12-13, Phase 9): Alpha 0.3 integration candidate. Host-verified, simulation-verified and
-> build-verified. Nothing has run on a physical radio yet.** No firmware was flashed and no RF was transmitted. The
-> three development sessions (firmware, radio UI, Studio/SDK) are integrated on one branch
-> ([docs/integration/PHASE9_STATUS.md](docs/integration/PHASE9_STATUS.md)). Every number in this repository comes
-> from host tests, simulation or builds, unless a line says otherwise. See [STATUS.md](STATUS.md).
+> **Status (2026-12-14, Phase 10): offline development. Host-verified, simulation-verified and build-verified.
+> Nothing has run on a physical radio, a Raspberry Pi or a real Telegram bot yet.** Phase 10 adds the **M17Link
+> Gateway**, a headless service for a Raspberry Pi 5 that relays between the radio, Telegram and a local web
+> dashboard ([docs/phase10/STATUS.md](docs/phase10/STATUS.md)). The Phase 9 Alpha 0.3 integration candidate is
+> unchanged ([docs/integration/PHASE9_STATUS.md](docs/integration/PHASE9_STATUS.md)). No firmware was flashed and no
+> RF was transmitted. Every number in this repository comes from host tests, simulation or builds, unless a line says
+> otherwise. See [STATUS.md](STATUS.md).
 
 ## תקציר מנהלים (עברית)
 
@@ -50,6 +52,7 @@ in C, a desktop Studio, a CPS, an OnAir plugin and a Python SDK.
 | **OnAir plugin** (ABI v1, RX only) | `plugins/onair/` | HOST_VERIFIED against a stand-in host, not loaded in OnAir |
 | **Python SDK** and diagnostics | `host/sdk/python/`, `tools/diagnostics/` | HOST_VERIFIED |
 | **SDR adapters** (SigMF replay; SoapySDR receive-only) | `adapters/` | replay HOST_VERIFIED; Soapy HARDWARE_UNVERIFIED |
+| **M17Link Gateway** (radio <-> Telegram <-> web dashboard, store and forward, voice messages; Raspberry Pi 5) | `gateway/` | SIMULATION_VERIFIED; Pi, radio and Telegram UNVERIFIED |
 
 ## Quick start (Linux)
 
@@ -73,12 +76,25 @@ python3 tools/diagnostics/m17kiss.py --sim selftest
 python3 -m m17link_studio --demo
 ```
 
-(Run the Studio command from `studio/`, with `host/sdk/python` on `PYTHONPATH`.) Full instructions, Windows and
+```bash
+cd gateway && pip install -r requirements.txt && python3 -m m17link_gateway demo --scenario
+```
+
+(The gateway's offline demo: simulated radios, a mock Telegram, the dashboard on 127.0.0.1; see
+[OFFLINE_SIMULATION.md](docs/phase10/OFFLINE_SIMULATION.md).) (Run the Studio command from `studio/`, with `host/sdk/python` on `PYTHONPATH`.) Full instructions, Windows and
 firmware builds: [docs/development/BUILD_GUIDE.md](docs/development/BUILD_GUIDE.md).
 
 ## Documents
 
 - [STATUS.md](STATUS.md): per-phase and per-component status labels
+- Phase 10, the M17Link Gateway: [status](docs/phase10/STATUS.md), [architecture](docs/phase10/ARCHITECTURE.md),
+  [operation](docs/phase10/GATEWAY.md), [API](docs/phase10/API.md), [dashboard](docs/phase10/WEB_DASHBOARD.md),
+  [Telegram](docs/phase10/TELEGRAM.md), [voice messages](docs/phase10/VOICE_MESSAGES.md),
+  [quick reply profiles](docs/phase10/QUICK_REPLY_PROFILES.md), [database](docs/phase10/DATABASE.md),
+  [Raspberry Pi installation](docs/phase10/RASPBERRY_PI_INSTALLATION.md),
+  [offline demo](docs/phase10/OFFLINE_SIMULATION.md), [performance](docs/phase10/PERFORMANCE_REPORT.md),
+  [security](docs/phase10/SECURITY.md), [known issues](docs/phase10/KNOWN_ISSUES.md),
+  [handoff](docs/phase10/CHATGPT_HANDOFF.md)
 - Phase 9 integration: [docs/integration/PHASE9_STATUS.md](docs/integration/PHASE9_STATUS.md) (build matrix, API
   compatibility, memory, regression, known issues, hardware readiness, Windows kit)
 - [ROADMAP.md](ROADMAP.md)
