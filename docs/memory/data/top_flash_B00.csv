@@ -1,0 +1,101 @@
+size,symbol,object,section,group,categories
+34439,lang_he_text,core/ui/i18n.o,.rodata,UI,UI work areas
+30965,app_start.str1.1,core/app/app.o,.rodata,Merged strings,
+23702,lang_en_text,core/ui/i18n.o,.rodata,UI,UI work areas
+15034,jbmono_16x32_bits,core/ui/fonts.o,.rodata,UI,UI work areas
+8319,jbmono_12x24_bits,core/ui/fonts.o,.rodata,UI,UI work areas
+6924,http_asset_0,core/net/http.o,.rodata,Networking,Network buffers
+6804,jbmono_9x18_bits,core/ui/fonts.o,.rodata,UI,UI work areas
+6736,_svfprintf_r,libc.a(libc_a-svfprintf.o),.text,C runtime,
+4944,radio_sm_request,core/radio/radio_sm.o,.text,Radio core,
+4814,radio_sm_poll,core/radio/radio_sm.o,.text,Radio core,
+4684,_dtoa_r,libc.a(libc_a-dtoa.o),.text,C runtime,
+4268,debuglink_view_section,core/debuglink/debuglink_view.o,.text,Diagnostics,UI work areas
+4032,jbmono_8x16_bits,core/ui/fonts.o,.rodata,UI,UI work areas
+3846,dmr_call_poll,core/dmr/call/dmr_call.o,.text,DMR,Protocol state
+3792,c2fx_lpc_analyze,third_party/c2fx/src/c2fx_analysis.o,.text,Codec2,Codec2 resources
+3756,ui_app_tick,core/ui/ui_app.o,.text,UI,UI work areas
+3440,_vfiprintf_r,libc.a(libc_a-vfiprintf.o),.text,C runtime,Network buffers
+3412,handle,core/debuglink/debuglink.o,.text,Diagnostics,
+3192,jbmono_6x12_bits,core/ui/fonts.o,.rodata,UI,UI work areas
+3104,hrc_dmr_stats_line,platform/hrc7000/dmr_glue.o,.text,DMR,Protocol state
+3008,gps_draw,core/ui/ui_gps.o,.text,GPS,UI work areas GPS resources
+2890,__multiply,libc.a(libc_a-mprec.o),.text,C runtime,Network buffers
+2612,sin_quadrant_q30,third_party/c2fx/src/c2fx_lpc.o,.text,Codec2,Queue storage Codec2 resources
+2580,r_recv,core/net/rigctld.o,.text,Networking,Network buffers
+2518,m17h_16x32_bits,core/ui/m17h_font.o,.rodata,Hebrew,UI work areas
+2488,dual_pane,core/ui/ui_screens.o,.text,UI,UI work areas
+2420,c2fx_levinson_q52,third_party/c2fx/src/c2fx_analysis.o,.text,Codec2,Queue storage Codec2 resources
+2300,dmrDataServiceTick,core/dmr/dmrDataService.o,.text,DMR,Protocol state
+2292,ui_dual_tick,core/ui/ui_dual.o,.text,UI,UI work areas
+2292,ambeVoiceAudioBlock,core/dmr/ambe/ambeVoice.o,.text,DMR,Audio buffers Protocol state
+2142,roam_poll,core/radio/roam.o,.text,DMR,Protocol state
+2122,c2fx_envelope,third_party/c2fx/src/c2fx_envelope.o,.text,Codec2,Codec2 resources
+2120,ui_app_key,core/ui/ui_app.o,.text,UI,UI work areas
+2064,ui_draw_top,core/ui/ui_screens.o,.text,UI,UI work areas
+2048,cos512,m17link_codec/c2x1600_env.o,.rodata,Codec2,Codec2 resources
+2044,m17VoiceAudioBlock,core/m17/m17Voice.o,.text,M17,Audio buffers Protocol state
+2016,mdnsReceive,core/net/mdns.o,.text,Networking,Network buffers
+2006,ui_draw_home,core/ui/ui_screens.o,.text,UI,UI work areas
+1960,handlePacket.constprop.0,core/dmr/dmrDataService.o,.text,DMR,Network buffers Protocol state
+1950,debuglink_radio_feature_op,core/debuglink/debuglink_view_radio.o,.text,Diagnostics,
+1948,ipGatewayEthernetIn,core/dmr/ipGateway.o,.text,Networking,Network buffers
+1941,http_asset_2,core/net/http.o,.rodata,Networking,Network buffers
+1916,c2fx_pitch_coarse,third_party/c2fx/src/c2fx_pitch.o,.text,Codec2,Codec2 resources
+1900,ui_svc_setting_set,core/ui/ui_svc_storage.o,.text,UI,UI work areas
+1880,m17_tnc_host_bytes,core/m17link/m17_tnc.o,.text,HostLink,Protocol state
+1840,cps_fast_cmd,core/cps/cps_fast.o,.text,HostLink,Protocol state
+1772,in_draw,core/m17link/m17link_ui.o,.text,UI,UI work areas
+1732,text,core/ui/gfx.o,.text,UI,UI work areas
+1722,tcp_input_to,core/net/tcp.o,.text,Networking,Network buffers
+1570,two_way_long_needle,libc.a(libc_a-strstr.o),.text,C runtime,
+1564,c2fx_pitch_hz,third_party/c2fx/src/c2fx_pitch.o,.text,Codec2,Codec2 resources
+1552,radio_sm_tick,core/radio/radio_sm.o,.text,Radio core,
+1484,radio_sm_init,core/radio/radio_sm.o,.text,Radio core,
+1480,debuglink_view_dmr,core/debuglink/debuglink_view_dmr.o,.text,Diagnostics,UI work areas
+1460,m17l_home_draw,core/ui/m17l_home.o,.text,UI,UI work areas
+1444,dispatch,core/net/http.o,.text,Networking,Network buffers
+1436,c2x1600_envelope,m17link_codec/c2x1600_env.o,.text,Codec2,Codec2 resources
+1376,draw_dmr_call,core/ui/ui_screens.o,.text,UI,UI work areas
+1352,m17h_12x24_bits,core/ui/m17h_font.o,.rodata,Hebrew,UI work areas
+1348,ui_draw_home_dual,core/ui/ui_screens.o,.text,UI,UI work areas
+1346,snmpProcess,core/snmp/snmp.o,.text,Networking,Network buffers
+1320,dm32_diag_line,boards/dm32/diag_dm32.o,.text,Diagnostics,
+1308,dmrDataRxBurst,core/dmr/dmrData.o,.text,DMR,Protocol state
+1296,ui_draw_list,core/ui/ui_screens.o,.text,UI,UI work areas
+1272,draw_talk,core/ui/ui_screens.o,.text,UI,UI work areas
+1268,tftpReceive,core/net/tftp.o,.text,Networking,Network buffers
+1260,chinfo_item,core/ui/ui_menus.o,.text,UI,UI work areas
+1248,draw_chips,core/ui/ui_screens.o,.text,UI,Network buffers UI work areas
+1246,handle,core/cps/cps_openfw.o,.text,HostLink,Protocol state
+1232,ui_dual_view,core/ui/ui_dual.o,.text,UI,UI work areas
+1220,c2x1600_decode_half,m17link_codec/c2x1600.o,.text,Codec2,Codec2 resources
+1212,webctl_poll,core/net/webctl.o,.text,Networking,Network buffers
+1176,text_key_fn,core/ui/ui_menus.o,.text,UI,UI work areas
+1168,m17_bench_run,core/m17/m17_bench.o,.text,M17,Protocol state
+1154,m17h_9x18_bits,core/ui/m17h_font.o,.rodata,Hebrew,UI work areas
+1136,debuglink_view_radio,core/debuglink/debuglink_view_radio.o,.text,Diagnostics,UI work areas
+1120,m17l_apps_view,m17link_apps/m17l_apps.o,.text,Messenger,UI work areas Protocol state
+1118,dmr_iddb_lookup,core/codeplug/dmr_iddb.o,.text,Storage,
+1104,chinfo_key,core/ui/ui_menus.o,.text,UI,UI work areas
+1092,debuglink_view_dmr_data,core/debuglink/debuglink_dmr_data.o,.text,Diagnostics,UI work areas
+1088,mdnsTick,core/net/mdns.o,.text,Networking,Network buffers
+1080,m17h_levels,core/ui/m17h_text.o,.text,Hebrew,UI work areas
+1072,ui_quick_key,core/ui/ui_app.o,.text,UI,UI work areas
+1062,dmr_follow,core/radio/radio_sm.o,.text,Radio core,
+1052,trim_draw,core/ui/ui_menus.o,.text,UI,UI work areas
+1044,air_softmodem_rx,core/air/air_softmodem.o,.text,M17,Protocol state
+1018,debuglink_cmd_dmr_data,core/debuglink/debuglink_dmr_data.o,.text,Diagnostics,
+1012,ui_draw_hint,core/ui/ui_screens.o,.text,UI,UI work areas
+1010,radio_m17_poll,core/radio/radio_m17.o,.text,M17,Protocol state
+1008,webctl_recv,core/net/webctl.o,.text,Networking,Network buffers
+998,tune,core/radio/radio_sm.o,.text,Radio core,
+972,ptt_down,core/radio/radio_sm.o,.text,Radio core,
+968,c2fx_synth_hop,third_party/c2fx/src/c2fx_synth.o,.text,Codec2,Codec2 resources
+956,__divdi3,libgcc.a(_divdi3.o),.text,C runtime,
+944,nmea_sky_sentence,core/position/nmea_sky.o,.text,GPS,GPS resources
+928,fsm_input.part.0,core/net/ppp.o,.text,Networking,Network buffers
+922,m17_engine_tx_read,core/m17/m17_engine.o,.text,M17,Protocol state
+920,roam_sample,core/radio/roam.o,.text,DMR,Protocol state
+912,ui_quick_tile,core/ui/ui_screens.o,.text,UI,UI work areas
+908,ipTransmit,core/dmr/dmrDataService.o,.text,DMR,Network buffers Protocol state

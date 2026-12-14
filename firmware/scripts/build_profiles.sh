@@ -36,6 +36,12 @@ EXPERIMENTAL=${M17LINK_EXPERIMENTAL-"CONFIG_M17LINK_SCOPE_ON=y"}
 DIAG=${M17LINK_CSMA_DIAG-"CONFIG_M17LINK_CSMA_DIAG=y"}
 UI3=${M17LINK_UI-"CONFIG_M17LINK_HEBREW=y CONFIG_M17LINK_MENU=y"}
 UI3_EXP=${M17LINK_UI_EXP-"CONFIG_M17LINK_HOME=5 CONFIG_M17LINK_SPLASH=y CONFIG_M17LINK_SPLASH_MIN=y CONFIG_M17LINK_INPUT=y CONFIG_M17LINK_NOTICES=y CONFIG_M17LINK_LINKQ=y CONFIG_M17LINK_QUICK_EDIT=y CONFIG_M17LINK_INBOX_ALL=y CONFIG_M17LINK_MSG_UX=y CONFIG_LANG_HE=y"}
+# Lean profiles (Phase 15A, docs/memory/FEATURE_DEPENDENCIES.md): the advanced DMR services off (DMR_TMS and DMR_AES
+# follow their parents); conventional DMR voice, emergency and the crash report stay. The Band scope and the combined
+# inbox are taken out of the integration set first, so each switch appears once
+LEAN_OFF="CONFIG_M17LINK_SCOPE=n CONFIG_M17LINK_INBOX_ALL=n CONFIG_DMR_SMS=n CONFIG_DMR_GPS=n CONFIG_DMR_LRRP=n CONFIG_DMR_ARS=n \
+CONFIG_DMR_SIGNALING=n CONFIG_DMR_ROAMING=n CONFIG_DMR_PRIVACY=n CONFIG_DMR_TALKER_ALIAS=n CONFIG_IDDB_COMPACT=n"
+LEAN_SED='s/ CONFIG_M17LINK_SCOPE=y//; s/ CONFIG_M17LINK_INBOX_ALL=y//'
 # profile -> make variables (see firmware/profiles.md)
 vars() {
 	case "$1" in
@@ -68,6 +74,15 @@ vars() {
 	# inbox as an extra view (the separate DMR and M17 inboxes stay); the placeholder start-up logo; the Band scope off
 	# at power-on. Standard message store (80-byte texts, 8 x 24 quick replies). Does not replace m17link-daily
 	m17link-integration) echo "$(vars m17link-daily) $(echo "$UI3_EXP" | sed 's/CONFIG_M17LINK_HOME=5/CONFIG_M17LINK_HOME=4/') CONFIG_M17LINK_INPUT_LAYOUT=0" ;;
+	# Phase 15A (Session 4, docs/memory): m17link-integration less the operator-approved removals (Band scope, the
+	# combined inbox, the advanced DMR services in LEAN_OFF) and every optional on-radio IP service: PPP, the IP gateway,
+	# TCP, HTTP, web control, rigctld, SNMP, TFTP and mDNS. M17, analog FM, broadcast FM, airband AM, basic DMR Tier II,
+	# GPS, Hebrew, KISS, the debug link and CPS stay, and so does every protection. Not the daily image
+	m17link-lean) echo "$(vars m17link-integration | sed "$LEAN_SED") $LEAN_OFF CONFIG_DMR_IP_GATEWAY=n CONFIG_DMR_UDP_COMPRESS=n" ;;
+	# The same with the radio's HTTP status server kept over PPP (/status and /api/view, which the gateway, Studio and
+	# the SDK read): no web control (/ws), rigctld, SNMP, TFTP, mDNS or control station, and two TCP connections
+	m17link-lean-net) echo "$(vars m17link-integration | sed "$LEAN_SED") $LEAN_OFF CONFIG_NET_WEBCTL=n CONFIG_NET_RIGCTL=n CONFIG_SNMP=n \
+CONFIG_TFTP=n CONFIG_MDNS=n CONFIG_DMR_CONTROL_STATION=n CONFIG_DMR_UDP_COMPRESS=n TCP_CONNS=2" ;;
 	# Historical (Phase 5B), kept for reproducibility: daily without 1600 and apps; experimental with DMR trunking
 	m17link-daily-5b) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n" ;;
 	m17link-experimental-5b) echo "$(echo "$DAILY" | sed 's/CONFIG_DMR_TRUNK=n/CONFIG_DMR_TRUNK=y/') CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y" ;;
@@ -181,6 +196,24 @@ for p in "$@"; do
 		if grep -q "third_party/c2fx" "build/m17link-$p/rfoundry_dm32.map"; then
 			echo "$p: c2fx linked into a no-voice image: DO NOT USE THIS IMAGE" >&2; exit 1; fi
 		echo "$p: no c2fx in the image (linker map): OK" ;;
+	esac
+	case "$p" in m17link-lean|m17link-lean-net)
+		# the lean images (docs/memory): no Band scope and none of the IP services each leaves out
+		nm=$("${TC}csky-elf-nm" "$elf" | awk '{print $3}')
+		bad='^(m17l_scope_|ws_|webctl_|rigctld_|snmp_|tftp_|mdns_)'
+		[ "$p" = m17link-lean ] && bad='^(m17l_scope_|ws_|webctl_|rigctld_|snmp_|tftp_|mdns_|ppp_|tcp_|http_|hostlink_ppp|ipGateway)'
+		if echo "$nm" | grep -Eq "$bad"; then
+			echo "$p: a removed service is linked ($(echo "$nm" | grep -E "$bad" | head -3 | tr '\n' ' ')): DO NOT USE THIS IMAGE" >&2; exit 1; fi
+		if [ "$p" = m17link-lean-net ]; then
+			for s in ppp_input http_poll tcp_poll; do echo "$nm" | grep -qx "$s" || { echo "$p: $s not linked" >&2; exit 1; }; done
+		fi
+		# what must stay: M17 messenger, Hebrew glyphs, input and RTL, GPS, airband refusal, broadcast FM, DTMF, CTCSS, DMR
+		# voice, the TX guard and the crash log
+		for s in m17l_msgr_init m17h_glyph m17h_in_backspace m17h_disp_has_rtl position_nmea radio_am_tx_refused bcast_cfg dtmf_poll \
+			ctcss_by_addr dmr_call_poll m17link_remote_tx_use crash_commit; do
+			echo "$nm" | grep -qx "$s" || { echo "$p: $s not linked" >&2; exit 1; }
+		done
+		echo "$p: lean set checked (removed services absent, mandatory functions linked): OK" ;;
 	esac
 	# no simulator source may reach a radio image: the UI's fixtures live only in tests/host/sim (uiSim)
 	if grep -q "tests/host/sim\|m17l_apps_sim" "build/m17link-$p/rfoundry_dm32.map"; then

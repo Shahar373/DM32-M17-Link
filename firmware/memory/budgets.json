@@ -1,0 +1,37 @@
+{
+ "schema": "m17link-memory-budget/1",
+ "note": "Future feature budget (Phase 15A, section 11). flash and ram in bytes: the static cost each item adds to an image. stack and temp are peak stack or temporary use on the caller's task (not added to static RAM, but they must fit a task's static stack margin). label: MEASURED (built for ck803s -Os and sized, or measured in a matrix row), ESTIMATED (from source size, a design, or published figures; cited), MIXED (part measured). E is filled from the matrix rows B21/B21L by make_reports.py.",
+ "items": [
+  {"id": "A", "name": "GPS location messaging", "flash": 3000, "ram": 160, "stack": 128, "label": "ESTIMATED",
+   "basis": "GPS driver, NMEA parser and position_* are already linked in every profile (MEASURED in the GPS group). The M17 VD location field exists (m17l_vd_location_t). New: an explicit-consent setting, a send-location action, a received-location view, and the rate limit. Estimated from m17l_vd.c location code (about 1 KB) plus UI rows."},
+  {"id": "B", "name": "Station information (16 stations)", "flash": 2000, "ram": 560, "stack": 64, "label": "MIXED",
+   "basis": "m17l_station_t is 56 B (MEASURED, sizeof on ck803s); 6 exist, 16 adds 10 x 56 = 560 B. UI list and detail screen estimated at 2 KB."},
+  {"id": "C", "name": "Persistent user settings", "flash": 1707, "ram": 64, "stack": 76, "label": "MEASURED",
+   "basis": "m17l_settings.c 851 B and m17l_store.c 856 B text (MEASURED, csky-elf-gcc -Os, object level, before LTO); 72-76 B stack (-fstack-usage). RAM: one 64 B record cache. Needs an approved storage area (EXTERNAL_FLASH.md) or RadioFoundry settings keys; the 4 KB sector buffer in .modem_bss is reused."},
+  {"id": "D", "name": "Persistent quick replies", "flash": 600, "ram": 0, "stack": 96, "label": "ESTIMATED",
+   "basis": "Rides on C: the quick-reply record (m17l_quick, M17L_QUICK_REC_MAX 216 B) is already serialized for QR_GET/QR_SET, so persistence adds a save trigger and a load at boot. The record is built in the existing qsync buffer."},
+  {"id": "E", "name": "Extended 160-byte messages (CONFIG_M17LINK_MSG_LONG)", "flash": null, "ram": null, "stack": 0, "label": "MEASURED",
+   "basis": "Built: B21 (integration + MSG_LONG) and B21L (lean + MSG_LONG). Cost = B21 - B00 and B21L - B18."},
+  {"id": "F", "name": "Recorded voice messages (RAM pool, 15 s at 3200 or 30 s at 1600)", "flash": 2978, "ram": 6352, "stack": 28, "label": "MIXED",
+   "basis": "m17l_vmsg.c 978 B text (MEASURED, -Os, object level); pool and table 6,352 B (docs/phase11/STANDALONE_VOICE_MESSAGES.md:97). Receive tap, playback path and UI estimated at 2 KB. RAM only; lost at power-off. A flash-backed store would add m17l_log (2,267 B MEASURED) and an approved area."},
+  {"id": "G", "name": "Additional Hebrew UI improvements", "flash": 8000, "ram": 256, "stack": 64, "label": "ESTIMATED",
+   "basis": "Hebrew support cost about 11 KB flash and 0.6 KB RAM (docs/architecture/HEBREW_SUPPORT.md). Further strings, glyphs and layout fixes budgeted at about 70 % of that."},
+  {"id": "H1", "name": "Application crypto, symmetric (AES-256 + CMAC/CTR)", "flash": 1100, "ram": 240, "stack": 164, "label": "MEASURED",
+   "basis": "aes256Encrypt 328 + aes256Init 176 + S-box 256 + aes_cmac 226 + dbl 50 = 1,036 B (MEASURED, ck803s -Os); CTR wrapper about 64 B. RAM: expanded key 240 B. Stack: aes256Encrypt 80 + CMAC 84. In lean, dmrAes.o is not linked (privacy off), so all of it is new. DMR AES does not give M17 application crypto: different keys, modes and framing. No wire format is changed by this study."},
+  {"id": "H2", "name": "Application crypto, asymmetric (key agreement + signatures)", "flash": 10000, "ram": 700, "stack": 1300, "label": "ESTIMATED",
+   "basis": "p256-m: about 2.9-3.0 KB code, 608-664 B RAM (https://github.com/mpg/p256-m, Cortex-M figures). ocrypto Ed25519 signing stack 1,192 B (https://www.oberon.ch/products/ocrypto/qualities). Monocypher has no published Cortex-M ROM figure (low confidence). 10 KB covers X25519 + Ed25519 + SHA-512 on a 32-bit core without hardware multiply acceleration. CPU: a signature is tens of ms on a CK803S-class core at its clock: never in the audio task."},
+  {"id": "I", "name": "Message authentication (HMAC-SHA256, 16 peer keys)", "flash": 200, "ram": 544, "stack": 404, "label": "MEASURED",
+   "basis": "hmac_sha256 190 B (MEASURED); SHA-256 (about 984 B) is already linked in every image. Stack: HMAC 264 + compress 140. RAM: 16 x 32 B keys + 32 B state. No wire format change in this study: a tag field would need a versioned format."},
+  {"id": "J", "name": "Additional protocol metadata", "flash": 1000, "ram": 128, "stack": 64, "label": "ESTIMATED",
+   "basis": "New VD/packet fields with their parsers (m17l_vd.c pattern: about 100-200 B per field) and counters."},
+  {"id": "K", "name": "Future host diagnostics (KISS GET_HEALTH / GET_LQ)", "flash": 1200, "ram": 64, "stack": 160, "label": "ESTIMATED",
+   "basis": "Two read-only KISS opcodes serializing existing health.* and lq.* values into the existing TX frame buffer (NETWORK_COMPATIBILITY.md section 3)."},
+  {"id": "L", "name": "Mandatory safety margin (not to be spent)", "flash": 32768, "ram": 8192, "stack": 0, "label": "POLICY",
+   "basis": "RAM 8 KB: heap_min_free is unmeasured beyond one reading (6,776 B free in the heap is separate and not counted here), static stack margins are as low as 76 B, and hardware high-water marks are pending (STACK_REPORT.md). Flash 32 KB: room for bug fixes, upstream rebases and a rollback-safe update. This is reserved in every scenario."}
+ ],
+ "scenarios": {
+  "MINIMAL": ["A", "C", "D", "I", "K", "L"],
+  "BALANCED": ["A", "B", "C", "D", "E", "G", "H1", "I", "J", "K", "L"],
+  "FULL FEATURE": ["A", "B", "C", "D", "E", "F", "G", "H1", "H2", "I", "J", "K", "L"]
+ }
+}

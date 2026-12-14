@@ -1,0 +1,12 @@
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -9579,7 +9579,9 @@
+ 			(board.vocoder != NULL && board.vocoder->present != NULL && board.vocoder->present());
+ 	sm->view.dmr.codec = sm->codec;
+ 	dmr_call_init(board.dmr);	// board.dmr NULL: DMR channels receive nothing and refuse PTT
++#if CONFIG_DMR_DATA_CORE	// DM32-M17-Link overlay 0502: dmrData.c is built only with the data core (Makefile)
+ 	dmrDataSetClearedBitsRepair(board.dmr != NULL && board.dmr->clears_crc9);
++#endif
+ 	ambeVoiceInit(pcm_audio(), board.vocoder);
+ 	ambeVoiceSetSpkGainQ8(radio_voice_gain_q8());	// no effect on a modem that decodes the voice itself
+ 	if (modem_voice) {
