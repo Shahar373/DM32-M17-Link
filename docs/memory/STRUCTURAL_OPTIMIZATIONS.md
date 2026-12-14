@@ -118,4 +118,4 @@ The lean profiles do not change the heap. `HOSTLINK_TASK_STACK` follows DebugLin
 
 ## 9.7 RTOS stacks
 
-See [STACK_REPORT.md](STACK_REPORT.md). No stack was changed, no margin removed, no priority changed. The static least margin is the `dmrrf` task at 76 B in every profile. It is unchanged by the lean profiles because the DMR RF burst path stays.
+See [STACK_REPORT.md](STACK_REPORT.md). No stack was changed, no margin removed, no priority changed. The least static headroom, after the checker's 128 B margin, is the `dmrrf` task: 76 B in integration and 116 B in both lean profiles. The lean profiles drop the privacy path from its deepest chain.

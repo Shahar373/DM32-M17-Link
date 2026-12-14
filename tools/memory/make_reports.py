@@ -424,8 +424,9 @@ tick marks Target B (FLASH 75 %, RAM 80 %). RAM includes the 33,152 B FreeRTOS h
 <section id="gr"><h2>Subsystem breakdown</h2><div class="ctl"><select id="gp">{opts}</select><select id="gm">
 <option value="flash">FLASH</option><option value="ram">RAM</option></select><span class="note">Right column: change vs
 integration (B00).</span></div><div id="groups"></div></section>
-<section id="sk"><h2>Static stack margins (make stack-check)</h2><p class="note">Free bytes at the deepest static path. ⚠
-marks a margin under the checker's 128 B safety margin. No stack size or priority was changed in this phase.</p>
+<section id="sk"><h2>Static stack margins (make stack-check)</h2><p class="note">Free bytes at the deepest static path, after the checker's 68 B port
+overhead and its 128 B safety margin. ⚠ marks headroom under 128 B beyond that margin. No stack size or priority was
+changed in this phase.</p>
 <div id="stacks"></div></section>
 <section id="rg"><h2>Memory regions</h2><div id="regions"></div></section>
 <section id="bu"><h2>Future feature budgets</h2><p class="note">Item L (the safety margin) is reserved in every scenario

@@ -1,7 +1,7 @@
 [
  "No lean image has run on hardware: all results are builds, static analysis and host tests (HARDWARE_UNVERIFIED).",
  "The stretch targets (RAM ≤ 75 %, FLASH ≤ 65 %, ≥ 50 KiB free RAM, ≥ 300 KiB free flash) are not met by any profile.",
- "The least static stack margin is the dmrrf task: 76 B in integration and both lean profiles. No stack was changed in this phase.",
+ "The least static stack headroom (after the 128 B safety margin) is the dmrrf task: 76 B in integration, 116 B in both lean profiles. No stack was changed in this phase.",
  "The FreeRTOS heap (33,152 B) has one physical reading; it is not reduced.",
  "About 1.3 KB of DMR SMS state stays linked with DMR_SMS off (upstream request U1).",
  "Lean has no HTTP: Studio's Radio health and Net panels and the gateway's view_url show 'unavailable'; the same data is on DebugLink.",
