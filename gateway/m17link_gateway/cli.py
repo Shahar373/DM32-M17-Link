@@ -109,10 +109,11 @@ def cmd_run(a) -> int:
 
 def cmd_demo(a) -> int:
     from .app import Gateway
-    from .demo import demo_config
+    from .demo import demo_config, open_station_files
     data = a.data_dir or os.path.abspath("gateway-demo-data")
     cfg = demo_config(data, auto=a.auto, port=a.port)
     gw = Gateway(cfg)
+    open_station_files(gw)       # files and voice sent to any simulated station are acknowledged
     tok = A.create_token(gw.db, "demo-admin", "admin")
     url = f"http://127.0.0.1:{a.port}/#token={tok}"
     if a.token_file:

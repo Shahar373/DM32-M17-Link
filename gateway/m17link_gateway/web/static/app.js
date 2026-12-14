@@ -37,7 +37,7 @@ function ago(iso) {
 }
 function time(iso) { return iso ? new Date(iso).toLocaleTimeString(S.lang === "he" ? "he-IL" : "en-GB") : ""; }
 function kv(rows) {
-  return h("dl", { class: "kv" }, rows.map(([k, v]) => [h("dt", null, t(k)), h("dd", { dir: "auto" }, v)]));
+  return h("dl", { class: "kv" }, rows.map(([k, v]) => [h("dt", null, t(k)), h("dd", null, typeof v === "string" || typeof v === "number" ? h("bdi", {}, v) : v)]));
 }
 function card(title, ...body) { return h("section", { class: "card" }, title ? h("h2", null, t(title)) : null, ...body); }
 function note(s) { return h("p", { class: "note" }, t(s)); }
@@ -151,7 +151,7 @@ const RENDER = {
     const g = h("div", { class: "grid" },
       card("Gateway", kv([["Status", h("span", { class: "pill " + (hl.status === "ok" ? "ok" : "warn") }, t(hl.status))],
         ["Uptime", fmtDur(hl.uptime_s)], ["Version", s.gateway.version], ["Mode", s.gateway.simulated ? t("SIMULATION") : t("radio")]]),
-        hl.problems.length ? h("ul", { class: "note" }, hl.problems.map((p) => h("li", { dir: "auto" }, p))) : null),
+        hl.problems.length ? h("ul", { class: "note" }, hl.problems.map((p) => h("li", {}, h("bdi", {}, p)))) : null),
       radioCard(r),
       card("Messages today", h("div", { class: "stat" },
         [["received", s.today.received], ["sent", s.today.sent_requests], ["delivered", s.today.delivered], ["failed", s.today.failed]]
@@ -447,7 +447,7 @@ const RENDER = {
     const s = await api("/settings");
     const qr = RENDER_QR ? await RENDER_QR() : null;
     return h("div", null, h("div", { class: "grid two" },
-      card("Configuration (read only)", h("pre", { class: "mono", style: "white-space:pre-wrap;max-height:420px;overflow:auto" }, JSON.stringify(s.config, null, 2)),
+      card("Configuration (read only)", h("pre", { class: "mono", dir: "ltr", style: "white-space:pre-wrap;max-height:420px;overflow:auto;text-align:left" }, JSON.stringify(s.config, null, 2)),
         note("Edit /etc/m17link-gateway/gateway.toml and restart the service. Secrets are never shown.")),
       card("Database and tokens", kv([["Schema", "v" + s.schema], ["Size", Math.round(s.db.bytes / 1024) + " KB"]]),
         s.tokens ? h("table", null, h("tbody", null, s.tokens.map((x) => h("tr", null, h("td", { class: "mono" }, x.prefix), h("td", null, x.name), h("td", null, t(x.role)),
@@ -463,7 +463,7 @@ async function RENDER_QR() {
   try { radio = await api("/qr/radio"); } catch (e) { rerr = e.message; }
   const sel = S.cache.qrsel && ps.items.find((p) => p.id === S.cache.qrsel) ? S.cache.qrsel : (ps.items[0] && ps.items[0].id);
   const cmp = S.cache.qrcmp && S.cache.qrcmp.profile.id === sel ? S.cache.qrcmp : null;
-  const replies = (doc) => doc ? h("ol", { class: "mono" }, doc.replies.map((r) => h("li", { dir: "auto" }, `[${r.id}] ${r.text}`))) : note("None.");
+  const replies = (doc) => doc ? h("ol", { class: "mono" }, doc.replies.map((r) => h("li", {}, h("bdi", {}, `[${r.id}] ${r.text}`)))) : note("None.");
   const nameIn = h("input", { placeholder: t("Profile name"), "data-keep": "qrname" });
   const listIn = h("textarea", { placeholder: t("One reply per line"), dir: "auto", "data-keep": "qrlist" });
   const lim = h("select", null, h("option", { value: "standard" }, "standard (8 × 24 B)"), h("option", { value: "extended" }, "extended (12 × 48 B)"));

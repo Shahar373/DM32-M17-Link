@@ -38,6 +38,17 @@ def demo_config(data_dir: str, auto: bool = False, port: int = 8017) -> C.Config
         "api": {"port": port}})
 
 
+def open_station_files(gw) -> None:
+    """Open every simulated station's file endpoint, so a station acknowledges a file or voice message sent to it
+    even if it never sent one itself. SIMULATION only: the stations' operators are simulated too."""
+    sim = gw.core.sim
+    if sim is None:
+        return
+    with gw.core.lock:
+        for st in sim.stations.values():
+            st.files()
+
+
 def run_scenario(gw, stop: threading.Event | None = None) -> None:
     """Background traffic for the live demo: stations talk now and then (SIMULATION)."""
     lines = [("4X1AAA", "שלום מהשטח, הכל תקין 73"), ("4X1BBB", "Checking in from the hill, QSL?"),
@@ -162,8 +173,7 @@ def sc_voice(d: str) -> str:
     try:
         _until(gw, lambda: gw.transfers.ep is not None, 5)
         st = gw.core.sim.station("4X1CCC")
-        with gw.core.lock:
-            st.files()
+        open_station_files(gw)
         r = gw.voice.create(synthetic_speech(10, seed=2), 3200, "4X1CCC", "demo", synthetic=True)
         tid = r["transfer"]["id"]
         t0 = time.monotonic()

@@ -32,7 +32,7 @@ h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); font-weight: 600; t
 .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
 .grid.two { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; min-width: 0; }
-.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; }
+.kv { display: grid; grid-template-columns: minmax(0, auto) minmax(40%, 1fr); gap: 4px 12px; font-size: 14px; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; text-align: end; overflow-wrap: anywhere; }
 .big { font-size: 26px; font-weight: 700; }
