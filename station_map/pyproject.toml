@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "m17link-station-map"
+version = "0.1.0"
+description = "M17Link Station Map: offline, local map of consenting M17 stations (location schema m17link.location.v1)"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+  "fastapi>=0.110,<1",
+  "uvicorn>=0.29,<1",
+  "websockets>=12,<18",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7", "httpx>=0.27"]
+tools = ["pillow>=10"]
+
+[project.scripts]
+m17link-station-map = "m17link_station_map.cli:main"
+
+[tool.setuptools]
+packages = [
+  "m17link_station_map",
+  "m17link_station_map.adapters",
+  "m17link_station_map.simulation",
+]
+
+[tool.setuptools.package-data]
+"m17link_station_map" = ["schema/*.json", "web/*", "web/vendor/*", "web/vendor/*/*", "web/vendor/*/*/*", "data/*"]
