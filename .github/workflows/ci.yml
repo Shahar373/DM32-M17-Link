@@ -73,6 +73,35 @@ jobs:
           name: m17link-host-sdk
           path: build/host
 
+  gateway:
+    # the M17Link Gateway on Python 3.11 (Raspberry Pi OS Bookworm's version); simulated radios, mock Telegram
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Python packages
+        run: pip install -r gateway/requirements.txt pytest httpx websockets
+      - name: Build the core library and Codec 2 (LGPL, dynamic)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+          tools/scripts/build_codec2.sh
+      - name: Gateway tests (includes the systemd unit check, SIGTERM and the offline demo scenarios)
+        run: python -m pytest -q tests/gateway
+      - name: Offline demo check
+        working-directory: gateway
+        run: python -m m17link_gateway demo-check
+      - name: Stress run, quick (development runner numbers, not Raspberry Pi numbers)
+        run: python tools/gateway_stress.py --quick --json build/gateway-stress-quick.json
+      - name: Isolated install (no systemd, no user)
+        run: sh gateway/deploy/install.sh --root "$RUNNER_TEMP/gwroot" --no-systemd --no-user
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gateway-stress-quick
+          path: build/gateway-stress-quick.json
+
   sanitizers:
     runs-on: ubuntu-24.04
     steps:
