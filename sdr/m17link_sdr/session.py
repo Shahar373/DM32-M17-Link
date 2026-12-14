@@ -60,6 +60,19 @@ class SessionLog:
             self.n_messages += 1
         self.event("MESSAGE_DECODED", msg_id=m.id, **{k: v for k, v in row.items() if k != "id"})
 
+    def abandon(self) -> None:
+        """Close the files without SESSION_END, as a crash or power loss leaves them (IR-6, Phase 16). For
+        simulations and tests: a reader then sees an interrupted session. Idempotent; later events are dropped."""
+        with self._lock:
+            if not self._ev.closed:
+                self._ev.close()
+            if not self._msgs_f.closed:
+                self._msgs_f.close()
+
+    @property
+    def closed(self) -> bool:
+        return self._ev.closed
+
     def close(self, summary: dict) -> pathlib.Path:
         summary = {"session": self.id, "label": self.label, "duration_s": round(time.time() - self.t0, 1),
                    "messages": self.n_messages, **summary}

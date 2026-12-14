@@ -60,12 +60,14 @@ def _utf8_ok(b: bytes) -> bool:
     return True
 
 
-def body_ok(t: int, b: bytes) -> bool:
+def body_ok(t: int, b: bytes, loc_v2: bool = False) -> bool:
+    """As the firmware's body_ok. ``loc_v2`` also accepts the 16-byte location format B (Phase 16; host and
+    simulation only, as the firmware's M17L_VD_LOC_V2); its source/quality byte is checked by m17link.location."""
     n = len(b)
     if t == TEXT:
         return 1 <= n <= TEXT_MAX and _utf8_ok(b)
     if t == LOCATION:
-        if n != 11:
+        if n != 11 and not (loc_v2 and n == 16):
             return False
         lat, lon = struct.unpack(">ii", b[:8])
         return -900000000 <= lat <= 900000000 and -1800000000 <= lon <= 1800000000
@@ -173,10 +175,10 @@ class Message:
         return d
 
     # ---- wire ----
-    def encode(self) -> bytes:
+    def encode(self, loc_v2: bool = False) -> bytes:
         if not 1 <= self.type <= TYPE_MAX or self.flags & ~F_KNOWN or len(self.body) > BODY_MAX:
             raise VDError("bad type, flags or length")
-        if not body_ok(self.type, self.body):
+        if not body_ok(self.type, self.body, loc_v2):
             raise VDError("body does not fit its type")
         flags = self.flags & ~F_ACKREQ if self.type == ACK else self.flags
         out = bytearray([MAGIC, self.type, flags]) + struct.pack(">H", self.id & 0xFFFF)
@@ -206,7 +208,7 @@ def peek_len(b: bytes) -> int:
     return at + 1 + b[at] + 2
 
 
-def decode(b: bytes) -> Message:
+def decode(b: bytes, loc_v2: bool = False) -> Message:
     total = peek_len(b)
     if total < 0:
         raise VDError("not a VD message")
@@ -225,7 +227,7 @@ def decode(b: bytes) -> Message:
             raise VDError("destination 0")
     n = b[at]
     m.body = bytes(b[at + 1:at + 1 + n])
-    if not body_ok(m.type, m.body):
+    if not body_ok(m.type, m.body, loc_v2):
         raise VDError("body")
     return m
 
@@ -260,6 +262,7 @@ class SlotReceiver:
     active: bool = False
     next_seq: int = 0
     seen: list = field(default_factory=list)
+    loc_v2: bool = False                # Phase 16: accept location format B (host and simulation only)
     counts: dict = field(default_factory=lambda: dict(slots=0, idle=0, msgs=0, dups=0, crc_fail=0, seq_breaks=0,
                                                       lost_breaks=0, bad_header=0))
 
@@ -270,7 +273,7 @@ class SlotReceiver:
     def message(self, src: int, raw: bytes, now_ms: int) -> Tuple[Optional[Message], bool]:
         """A whole message (from a packet). Returns (message or None, duplicate)."""
         try:
-            m = decode(raw)
+            m = decode(raw, self.loc_v2)
         except VDError as e:
             self.counts["crc_fail" if str(e) == "crc" else "bad_header"] += 1
             return None, False

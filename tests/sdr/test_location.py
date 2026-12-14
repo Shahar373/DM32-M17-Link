@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: MIT
+"""Phase 16: location reports through the real SDR decoder, from synthetic IQ (synthetic stations and coordinates).
+
+A location goes to the session log (LOCATION) and, if configured, to a JSONL file in m17link.location.v1. It never
+becomes a Message, so it can never reach Telegram."""
+from __future__ import annotations
+
+import json
+import pathlib
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "sdr"), str(ROOT / "host/sdk/python"), str(ROOT / "station_map")]
+
+import pytest  # noqa: E402
+
+from m17link import location as m17loc  # noqa: E402
+from m17link_sdr import config as C  # noqa: E402
+from m17link_sdr import synth  # noqa: E402
+from m17link_sdr.decoder import Decoder  # noqa: E402
+
+RATE, OFF = 250_000.0, 50_000.0
+
+
+def run(items, **kw):
+    z = synth.scene(items, RATE, OFF)
+    locs, msgs = [], []
+    d = Decoder(RATE, OFF, label="SYNTHETIC", on_location=locs.append, on_message=msgs.append, **kw)
+    for i in range(0, len(z), 25_000):
+        d.feed(z[i:i + 25_000])
+    d.flush()
+    d.close()
+    return d, locs, msgs
+
+
+def test_v1_packet_and_stream_negative_coordinates():
+    d, locs, msgs = run([{"kind": "location", "text": "31.25,-0.5", "src": "SIM1", "msg_id": 3},
+                         {"kind": "location_stream", "text": "-0.25,34.1", "src": "SIM4", "msg_id": 6}])
+    assert [(r.src, r.kind) for r in locs] == [("SIM1", "vd_packet"), ("SIM4", "vd_stream")]
+    assert locs[0].location["longitude"] == -0.5 and locs[1].location["latitude"] == -0.25
+    assert msgs == [] and d.stages.c["location_decoded"] == 2 and d.stages.c["unsupported"] == 0
+    ev = locs[0].to_event("sdr-sim", receiver_id="rx-a")
+    assert ev["fix_time_utc"] is None and ev["protocol"] == "m17-vd-location-v1" and ev["simulation"] is True
+    assert ev["event_id"].startswith("vd:SIM1:3:")
+
+
+def test_format_b_only_when_enabled_and_fixed_is_not_gps():
+    items = [{"kind": "location", "text": "31.25,34.75;fix=1796112000;src=gps", "src": "SIM2", "msg_id": 4},
+             {"kind": "location", "text": "31.25,34.75;fix=1796112000;src=fixed", "src": "SIM3", "msg_id": 5}]
+    d, locs, _ = run(items)
+    assert locs == [] and d.stages.reject_reasons.get("VD packet: body") == 2      # as the firmware: dropped
+    d, locs, _ = run(items, location_format_b=True)
+    gps, fixed = (r.to_event("sdr-sim") for r in locs)
+    assert gps["fix_valid"] is True and gps["fix_time_utc"] == "2026-12-01T08:00:00.000Z"
+    assert fixed["fix_valid"] is False                       # a typed-in position is never a GPS fix
+
+
+def test_duplicate_and_meta_gnss():
+    d, locs, msgs = run([{"kind": "location", "text": "31.0,34.0", "src": "SIM1", "msg_id": 9},
+                         {"kind": "location", "text": "31.0,34.0", "src": "SIM1", "msg_id": 9},
+                         {"kind": "meta_gnss", "text": "30.5,35.0|hello", "src": "SIM5"},
+                         {"kind": "meta_gnss", "text": "30.5,35.0;src=none|no fix", "src": "SIM6"}])
+    assert [r.src for r in locs] == ["SIM1", "SIM5"]          # SIM6 sent META GNSS without a valid position
+    assert d.stages.c["duplicates"] == 1
+    assert [m.text for m in msgs] == ["hello", "no fix"]     # the SMS under a META GNSS LSF still arrives
+    assert d.stages.reject_reasons.get("META GNSS without a valid position") == 1
+    g = locs[1].location
+    assert abs(g["lat_deg"] - 30.5) < 1e-4 and abs(g["lon_deg"] - 35.0) < 1e-4
+
+
+def test_decode_off():
+    d, locs, _ = run([{"kind": "location", "text": "31.0,34.0", "src": "SIM1"}], decode_location=False)
+    assert locs == [] and d.stages.c["unsupported"] == 1
+
+
+def test_events_validate_against_the_station_map_schema():
+    from m17link_station_map import validation
+    _, locs, _ = run([{"kind": "location", "text": "31.25,-0.5", "src": "SIM1", "msg_id": 3},
+                      {"kind": "meta_gnss", "text": "30.5,35.0|x", "src": "SIM5"}])
+    for r in locs:
+        ev = r.to_event("sdr-sim", receiver_id="rx-a", channel="CH1")
+        res = validation.validate_event(ev, now=r.t_wall + 1)
+        assert res.ok, (ev, res.errors)
+
+
+def test_runner_writes_session_log_and_jsonl(tmp_path):
+    from m17link_sdr.runner import ReceiverRun, make_source
+    cfg = C.Config()
+    cfg.receiver.source = "synthetic"
+    cfg.filters.allowed_sources = ["SIM1"]
+    cfg.logs.dir = str(tmp_path / "logs")
+    cfg.location.jsonl = str(tmp_path / "loc.jsonl")
+    cfg.location.station_id = "sdr-sim"
+    src = make_source(cfg, items=[{"kind": "location", "text": "31.5,34.5", "src": "SIM1", "msg_id": 1},
+                                  {"kind": "sms", "text": "after", "src": "SIM1"}], realtime=False)
+    run_ = ReceiverRun(cfg, src, None, status_file=str(tmp_path / "status.json"))
+    run_.open()
+    summary = run_.run(seconds=20)
+    ev = [json.loads(x) for x in (pathlib.Path(summary["log_dir"]) / "events.jsonl").read_text().splitlines()]
+    locs = [e for e in ev if e["event"] == "LOCATION"]
+    assert len(locs) == 1 and locs[0]["src"] == "SIM1" and locs[0]["latitude"] == 31.5
+    assert [e["text"] for e in ev if e["event"] == "MESSAGE_DECODED"] == ["after"]
+    lines = (tmp_path / "loc.jsonl").read_text().splitlines()
+    assert len(lines) == 1 and json.loads(lines[0])["source"] == "sdr-sim"
+    st = json.loads((tmp_path / "status.json").read_text())     # IR-5
+    assert st["locations"] == 1 and "stages" in st and st["pid"] > 0
+
+
+def test_make_source_repeat_ir7():
+    from m17link_sdr.runner import make_source
+    cfg = C.Config()
+    cfg.receiver.source = "synthetic"
+    assert make_source(cfg, realtime=False, repeat=True).repeat is True
+    assert make_source(cfg, realtime=False).repeat is False
+
+
+def test_session_log_abandon_ir6(tmp_path):
+    from m17link_sdr.session import SessionLog
+    log = SessionLog(tmp_path, "SYNTHETIC")
+    log.event("X")
+    log.abandon()
+    log.abandon()                                                # idempotent
+    log.event("after")                                           # dropped, no exception
+    ev = [json.loads(x)["event"] for x in (log.dir / "events.jsonl").read_text().splitlines()]
+    assert ev == ["SESSION_START", "X"] and log.closed
+
+
+@pytest.mark.parametrize("body", [b"", b"\x00" * 10, b"\x00" * 12, b"\x7f" * 11])
+def test_malformed_bodies(body):
+    with pytest.raises(m17loc.LocationError):
+        m17loc.decode_vd_location(body, accept_v2=True)

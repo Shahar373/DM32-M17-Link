@@ -29,12 +29,34 @@ def addr(cs: str) -> int:
     return a
 
 
-def lsf(src: str, dst: str = "@ALL", can: int = 0, stream_type: int | None = None) -> bytes:
-    """LSF as the DM32 builds it (m17_engine.c): DST, SRC, TYPE = CAN<<7 (packet) or 0x0007|CAN<<7 (1600)."""
+def lsf(src: str, dst: str = "@ALL", can: int = 0, stream_type: int | None = None,
+        meta_gnss: bytes | None = None) -> bytes:
+    """LSF as the DM32 builds it (m17_engine.c): DST, SRC, TYPE = CAN<<7 (packet) or 0x0007|CAN<<7 (1600).
+    meta_gnss (simulation only): a META GNSS field, encryption subtype 1, as other M17 equipment sends it."""
     t = (can & 0xF) << 7
     if stream_type is not None:
         t |= 1 | (stream_type << 1)
+    if meta_gnss is not None:
+        return core.lsf_bytes(addr(dst), addr(src), t | (1 << 5), meta_gnss)
     return core.lsf_bytes(addr(dst), addr(src), t)
+
+
+def _loc_args(text: str) -> dict:
+    """Synthetic location items (Phase 16): "lat,lon" (v1) or "lat,lon;fix=<UTC s>;src=gps|fixed|host|dmr|other"
+    (format B). Synthetic coordinates only."""
+    head, *opts = text.split(";")
+    lat, lon = (float(x) for x in head.split(","))
+    kv = dict(o.split("=", 1) for o in opts if "=" in o)
+    return {"lat": lat, "lon": lon, "fix": float(kv["fix"]) if "fix" in kv else None, "src": kv.get("src")}
+
+
+def location_message(text: str, msg_id: int = 1) -> vdata.Message:
+    from m17link import location as m17loc
+    a = _loc_args(text)
+    if a["src"] is None and a["fix"] is None:
+        return vdata.Message.location(a["lat"], a["lon"], id=msg_id)
+    body = m17loc.encode_vd_location_v2(a["lat"], a["lon"], fix_time=a["fix"], source=a["src"] or "gps")
+    return vdata.Message(vdata.LOCATION, body, msg_id)
 
 
 def sms_payload(text: str) -> bytes:
@@ -59,6 +81,22 @@ def baseband(kind: str, text: str, src: str, dst: str = "@ALL", can: int = 0, ms
         bb = core.synth_stream_baseband(lsf(src, dst, can, stream_type=3), pay, len(slots))
     elif kind == "raw":
         bb = core.synth_packet_baseband(lsf(src, dst, can), text.encode("latin-1"))
+    elif kind == "location":
+        # a VD location in a packet (text: see _loc_args), as m17l_msgr's packet route would carry it
+        bb = core.synth_packet_baseband(lsf(src, dst, can), b"\x00" + location_message(text, msg_id).encode(loc_v2=True))
+    elif kind == "location_stream":
+        # a VD location riding on a 1600 voice+data transmission, as the radio sends it with "Share my position" on
+        slots = list(vdata.slot_stream([location_message(text, msg_id).encode(loc_v2=True)], repeats=1))
+        slots = [bytes(8)] * 2 + slots + [bytes(8)] * 2
+        pay = b"".join(bytes(8) + s for s in slots)
+        bb = core.synth_stream_baseband(lsf(src, dst, can, stream_type=3), pay, len(slots))
+    elif kind == "meta_gnss":
+        # an SMS whose LSF carries META GNSS (text "lat,lon|message"); validity 8 = position valid
+        from m17link import location as m17loc
+        pos, _, msg = text.partition("|")
+        a = _loc_args(pos)
+        meta = m17loc.encode_meta_gnss(a["lat"], a["lon"], validity=8 if a["src"] != "none" else 0)
+        bb = core.synth_packet_baseband(lsf(src, dst, can, meta_gnss=meta), sms_payload(msg or "gnss"))
     elif kind == "sms_lost_lsf":
         # an SMS whose LSF frame is destroyed (40 ms of noise after the 40 ms preamble), its packet frames intact:
         # the receiver must not name a sender for it (Phase 12.3 attribution case). Seeded by the text

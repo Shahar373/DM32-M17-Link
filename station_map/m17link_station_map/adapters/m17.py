@@ -7,8 +7,11 @@ No new wire format is defined here. See ``docs/station-map/GPS_FIRMWARE_AUDIT.md
   flags:u8`` (big-endian, bit 0 of flags = altitude valid). It carries **no fix time**, so the event has
   ``fix_time_utc = null`` and the map shows "fix time unknown". The radio sends it only while its operator has
   turned "Share my position" on, so ``consent_state = "shared"``.
-* **VD location v2 (PROPOSAL, not implemented in firmware)**: the v1 body followed by ``fix_time:u32`` (UTC
-  seconds) and ``src_q:u8`` (bits 0-1 source: 0 GPS, 1 fixed, 2 DMR, 3 other). Option B of the audit.
+* **VD location v2, "format B" (PROPOSAL, host and simulation only; no firmware sends it)**: the v1 body followed by
+  ``fix_time:u32`` (UTC seconds, 0 unknown) and ``src_q:u8`` (bits 0-2 source: 0 GPS, 1 fixed, 2 DMR, 3 other, 4 host
+  NMEA; bits 3-4 fix dimension; bits 5-7 zero). Option B of the audit, as specified in Phase 16
+  (docs/protocol/M17LINK_VD.md section 1.1). ``host/sdk/python/m17link/location.py`` is the same code for the SDR and
+  the gateway; tests/integration/test_location_parity.py keeps the two identical.
 * **M17 LSF META GNSS** (M17 specification, META type 1; decoded in ``core/src/m17_packet.c``): a dict with the
   fields of ``m17_gnss_t``. The validity nibble is used as bit 3 position, bit 2 altitude, bit 1 bearing and speed,
   bit 0 radius. Also without a time field.
@@ -24,7 +27,7 @@ from ..timeutil import iso
 
 VD_LOCATION_V1_LEN = 11
 VD_LOCATION_V2_LEN = 16
-SRC_NAMES = {0: "gps", 1: "fixed", 2: "dmr", 3: "other"}
+SRC_NAMES = {0: "gps", 1: "fixed", 2: "dmr", 3: "other", 4: "host"}
 
 
 class FormatError(ValueError):
@@ -41,7 +44,9 @@ def decode_vd_location(body: bytes) -> dict:
            "fix_time": None, "position_source": None, "version": 1}
     if len(body) == VD_LOCATION_V2_LEN:
         fix_s, src_q = struct.unpack(">IB", body[11:16])
-        out.update(fix_time=float(fix_s) if fix_s else None, position_source=SRC_NAMES[src_q & 3], version=2)
+        if (src_q & 7) not in SRC_NAMES or ((src_q >> 3) & 3) > 2 or src_q & 0xE0:
+            raise FormatError(f"VD location v2: invalid source/quality byte 0x{src_q:02x}")
+        out.update(fix_time=float(fix_s) if fix_s else None, position_source=SRC_NAMES[src_q & 7], version=2)
     return out
 
 

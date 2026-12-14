@@ -445,7 +445,8 @@ def cmd_run(a) -> int:
             print(f"IQ recording finished: {r.close()} ({r.seconds:.1f} s)", flush=True)
             rec["r"] = None
 
-    run = ReceiverRun(cfg, src, api, on_block=record if a.record else None)
+    run = ReceiverRun(cfg, src, api, on_block=record if a.record else None,
+                      status_file=getattr(a, "status_file", None))
     try:
         run.open()
     except sources.SourceError as e:
@@ -596,6 +597,7 @@ def main(argv=None) -> int:
     p.add_argument("--log-dir")
     p.set_defaults(f=cmd_offline_test)
     p = sub.add_parser("run")
+    p.add_argument("--status-file", help="write a JSON status snapshot here every second (IR-5; atomic replace)")
     p.add_argument("--source", choices=["sdrconnect", "soapy", "pluto", "file", "synthetic"])
     p.add_argument("--seconds", type=float, default=0)
     p.add_argument("--no-telegram", action="store_true")

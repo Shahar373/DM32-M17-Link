@@ -43,6 +43,34 @@ A receiver drops a message whose magic, flags, length, body or CRC is wrong (cou
 rejected), and a message with the same (source, id, type) seen in the last 10 minutes (16 remembered; counted as a
 duplicate; a duplicate that asked for a receipt is answered "duplicate").
 
+### 1.1 Location format B (proposal, Phase 16: host and simulation only)
+
+**Status:** specified and host-tested only. **No firmware profile sends or accepts it** (`M17L_VD_LOC_V2` is 0 in
+every radio image). It is the "option B" of [GPS_FIRMWARE_AUDIT.md](../station-map/GPS_FIRMWARE_AUDIT.md) §7.
+
+| Bytes | Field | Meaning |
+|---|---|---|
+| 0–10 | v1 body | unchanged: `lat_e7:i32 lon_e7:i32 alt_m:i16 flags:u8` |
+| 11–14 | `fix_time:u32` | UTC seconds since 1970 of the fix; 0 = unknown |
+| 15 | `src_q:u8` | bits 0–2 source: 0 GPS (the radio's receiver), 1 fixed (typed in), 2 DMR, 3 other, 4 host NMEA; bits 3–4 fix dimension: 0 unknown, 1 2D, 2 3D; bits 5–7 must be 0 |
+
+A receiver tells v1 from format B by the body length (11 or 16). Rules:
+
+- A `fixed` source is **never shown as a GPS fix**: the host converts it with `fix_valid = false`, so the Station
+  Map drops its coordinates and shows "No GPS fix".
+- A v1 body has no fix time and no source: shown as "fix time unknown", never as a current GPS position.
+- **Compatibility:** a radio built without `M17L_VD_LOC_V2` (every image today) drops a 16-byte location body as
+  malformed (`m17l_vd.c` `body_ok`). It never misreads it as v1. Enabling format B on any radio therefore needs every
+  receiving radio updated first, or a sender that sends v1 to old receivers.
+- **Payload cost:** 24 bytes on the wire instead of 19. That is 4 voice+data slots instead of 3, so +40 ms of a 1600
+  transmission. As a packet: +5 bytes.
+- **Future M17 META GNSS:** the host already decodes META GNSS (`m17link/location.py`, `core/src/m17_packet.c`).
+  Format B carries what META GNSS lacks (fix time, source). The two can coexist: a META GNSS receiver ignores VD.
+
+Implementations: C `m17l_vd_set_location2` / `m17l_vd_get_location2` (compiled only with `M17L_VD_LOC_V2`; tests
+`tests/unit/test_m17l_location.c`, built twice), Python `m17link.location` (`accept_v2=True`) and
+`m17link.vdata.decode(..., loc_v2=True)`, Station Map `adapters/m17.py`.
+
 ## 2. In a voice+data stream
 
 Each 40 ms frame carries 8 data bytes, one **slot**:
