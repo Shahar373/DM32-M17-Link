@@ -423,11 +423,20 @@ def create_app(hs) -> FastAPI:
             get = asyncio.ensure_future(q.get())
             expires = A.seconds_left(u)
             t_end = time.monotonic() + expires
+            next_check = time.monotonic() + 5
+            last_sent = time.monotonic()
             while True:
                 if time.monotonic() > t_end:
                     await _close(sock, 4401, "token expired")
                     break
-                done, _ = await asyncio.wait({get, recv}, timeout=25, return_when=asyncio.FIRST_COMPLETED)
+                if time.monotonic() > next_check:      # a revoked token ends its open sockets too (within ~5 s)
+                    next_check = time.monotonic() + 5
+                    try:
+                        hs.tokens.check(first.get("token"))
+                    except A.AuthError:
+                        await _close(sock, 4401, "token revoked")
+                        break
+                done, _ = await asyncio.wait({get, recv}, timeout=5, return_when=asyncio.FIRST_COMPLETED)
                 if get in done:
                     ev = get.result()
                     if ev is EV.RESYNC:
@@ -441,7 +450,10 @@ def create_app(hs) -> FastAPI:
                     if msg in ("ping", '{"type":"ping"}'):
                         await sock.send_json({"type": "pong", "seq": hs.bus.last_seq})
                     recv = asyncio.ensure_future(sock.receive_text())
-                if not done:
+                if get in done or recv in done:
+                    last_sent = time.monotonic()
+                elif time.monotonic() - last_sent >= 25:    # idle: a keep-alive every 25 s
+                    last_sent = time.monotonic()
                     await sock.send_json({"type": "ping", "seq": hs.bus.last_seq})
         except (WebSocketDisconnect, RuntimeError, asyncio.CancelledError):
             pass

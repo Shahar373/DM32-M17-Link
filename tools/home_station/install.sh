@@ -161,10 +161,12 @@ put_config() {   # put_config NAME CONTENT-GENERATOR...
       say "kept $dst (unchanged)"
     else
       run install -m 0640 "$tmp" "$dst.example-$VERSION"
+      use_systemd && run chown root:"$SVC_USER" "$dst.example-$VERSION"
       say "kept $dst (YOUR file, not changed); the $VERSION example is beside it: $dst.example-$VERSION"
     fi
   else
     run install -m 0640 "$tmp" "$dst"
+    use_systemd && run chown root:"$SVC_USER" "$dst"     # readable by the service, not writable by it
     say "wrote $dst: review it before starting"
   fi
   rm -f "$tmp"
@@ -177,7 +179,7 @@ home_example() {
 sdr_example() {
   cat <<'EOF'
 # M17Link SDR receiver for the home station (sdr/m17link_sdr). RECEIVE ONLY. No secrets in this file.
-# Telegram forwarding stays OFF until you create the token file yourself (0600, owned by root:m17link 0640) and
+# Telegram forwarding stays OFF until you create the token file yourself (owned by m17link, mode 0600) and
 # set enabled = true and chat_id. Only the callsigns in allowed_sources are ever forwarded.
 [receiver]
 source = "sdrconnect"            # sdrconnect (SDRconnect headless) | soapy (SoapySDRPlay3) | pluto
@@ -224,7 +226,8 @@ done
 run install -m 0644 "$SOURCE/home_station/deploy/systemd/m17link-home.tmpfiles.conf" "$TMPF/m17link-home.conf"
 
 if use_systemd; then
-  run chown -R root:"$SVC_USER" "$ETC"
+  # not recursive: the operator's token files in $ETC stay owned by $SVC_USER (mode 0600), as the services require
+  run chown root:"$SVC_USER" "$ETC"
   run chown "$SVC_USER":"$SVC_USER" "$VAR" "$VAR/sessions" "$VAR/backups"
   run systemd-tmpfiles --create "$TMPF/m17link-home.conf"
   run systemctl daemon-reload

@@ -22,7 +22,8 @@ paths
 [ -n "$FILE" ] || die "which backup? restore.sh FILE --yes"
 hs verify-backup "$FILE" || die "the backup did not verify: nothing was restored"
 [ "$YES" = 1 ] || die "add --yes to replace the current database (it is kept as a .pre-restore copy)"
-UNITS_UP=$(active_units)
+# only the station holds the database; the receiver keeps receiving into its session logs, ingested afterwards
+UNITS_UP=$(active_units | grep -x m17link-home.service || true)
 if use_systemd && [ -n "$UNITS_UP" ]; then run systemctl stop $UNITS_UP; fi
 rc=0
 hs restore --yes "$FILE" || rc=$?

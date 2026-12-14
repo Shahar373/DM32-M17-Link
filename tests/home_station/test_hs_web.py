@@ -253,6 +253,18 @@ def test_ws_hello_events_and_resume(env, session_factory):
         assert ev["data"]["id"] == "y"                     # nothing lost across the reconnect
 
 
+def test_ws_closed_when_its_token_is_revoked(env):
+    hs, c, admin, viewer = env
+    with c.websocket_connect(WS) as ws:
+        ws.send_json({"type": "auth", "token": viewer})
+        assert ws.receive_json()["type"] == "hello"
+        hs.tokens.revoke(viewer.split("_")[1], "test")
+        with pytest.raises(WebSocketDisconnect) as e:
+            for _ in range(20):                         # events and pings until the server notices (within ~5 s)
+                ws.receive_json()
+        assert e.value.code == 4401
+
+
 def test_ws_resync_when_too_far_behind(env):
     hs, c, admin, viewer = env
     for i in range(1100):                                  # more than the ring holds

@@ -506,7 +506,7 @@
         <dt>enabled</dt><dd>${cf.enabled ? "✔" : "✘"}</dd><dt>chat</dt><dd>${cf.chat_configured ? "✔" : "✘"}</dd>
         <dt>token file</dt><dd>${cf.token_file_set ? "✔ (" + esc(t("admin_only")) + ")" : "—"}</dd>
         <dt>${esc(t("allow_list"))}</dt><dd>${num(cf.allowed_sources)}</dd>
-        <dt>${esc(t("health"))}</dt><dd class="bidi">${(cf.problems || []).length ? cf.problems.map(esc).join("; ") : pill("good", t("ok"))}</dd></dl>
+        <dt>${esc(t("config_check"))}</dt><dd class="bidi">${(cf.problems || []).length ? cf.problems.map(esc).join("; ") : pill("good", t("ok"))}</dd></dl>
         <h2 class="section">${esc(t("messages_today"))}</h2><div class="row">${Object.entries(g.today || {}).map(([k, v]) =>
           `${fwdPill(k)} <b>${num(v)}</b>`).join(" ") || esc(t("none"))}</div></div>
         <div class="card"><h2>${esc(t("recent_errors"))}</h2>${(g.recent_errors || []).length ? `<table class="log"><tbody>${g.recent_errors
