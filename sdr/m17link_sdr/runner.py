@@ -253,6 +253,7 @@ class ReceiverRun:
             "duplicate_buffers": si["duplicate_buffers"], "overload_reports": si["overload_reports"],
             "level_dbfs": d.level.last_dbfs if d else None, "above_floor_db": d.level.last_above if d else None,
             "stages": dict(st), "reject_reasons": dict(d.stages.reject_reasons) if d else {},
+            "summary": d.stages.summary() if d else None,
             "last_message": ({"src": last.src, "dst": last.dst, "text": last.text, "t": last.t_wall,
                               "kind": last.kind} if last else None),
             "telegram": self.bridge.status() if self.bridge else {"state": "TELEGRAM_DISABLED"},

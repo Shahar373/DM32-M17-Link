@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Phase 12.4 UI previews (simulation)</title>
+<style>body{font-family:sans-serif;margin:16px;background:#f4f5f7}figure{display:inline-block;margin:6px;
+vertical-align:top;background:#fff;padding:4px}img{max-width:100%;image-rendering:pixelated}
+.radio img{width:240px}.pair{display:inline-block;border:1px solid #bbb;margin:6px}
+figcaption{font-size:11px;color:#444}pre{background:#fff;padding:8px;white-space:pre-wrap}
+.warn{background:#fff3cd;padding:8px}</style></head><body>
+<h1>Phase 12.4 UI previews</h1>
+<p class="warn">Every image is a screenshot of running software fed simulated data: the radio UI compiled for the
+host (uiSim, 240x320) and M17Link Studio (offscreen Qt, SYNTHETIC IQ). None is a photo of a radio, none is a
+physical RF capture, and nothing here was hardware-verified. manifest.json lists each file, its SHA-256 and how it
+was made.</p>
+<h2>Messenger send results: before and after (Phase 12.2)</h2>
+<p>Before, every refusal read the same. After, the screen names the reason the simulated radio gave: a plain refusal, TX inhibited, or channel busy. Where the after image uses another reason than the before image, its file name says which.</p><div class="radio"><div class="pair"><figure><img src="radio/before_en_refuse.png"><figcaption>before: before_en_refuse.png</figcaption></figure><figure><img src="radio/en_refuse_plain.png"><figcaption>after: en_refuse_plain.png</figcaption></figure></div>
+<div class="pair"><figure><img src="radio/before_en_refuse.png"><figcaption>before: before_en_refuse.png</figcaption></figure><figure><img src="radio/en_refuse_inhibit.png"><figcaption>after: en_refuse_inhibit.png</figcaption></figure></div>
+<div class="pair"><figure><img src="radio/before_he_refuse.png"><figcaption>before: before_he_refuse.png</figcaption></figure><figure><img src="radio/he_refuse_inhibit.png"><figcaption>after: he_refuse_inhibit.png</figcaption></figure></div>
+<div class="pair"><figure><img src="radio/before_en_detail_failed.png"><figcaption>before: before_en_detail_failed.png</figcaption></figure><figure><img src="radio/en_detail_busy.png"><figcaption>after: en_detail_busy.png</figcaption></figure></div>
+<div class="pair"><figure><img src="radio/before_he_detail_failed.png"><figcaption>before: before_he_detail_failed.png</figcaption></figure><figure><img src="radio/he_detail_busy.png"><figcaption>after: he_detail_busy.png</figcaption></figure></div>
+<div class="pair"><figure><img src="radio/before_en_detail_broadcast.png"><figcaption>before: before_en_detail_broadcast.png</figcaption></figure><figure><img src="radio/en_detail_broadcast.png"><figcaption>after: en_detail_broadcast.png</figcaption></figure></div>
+<div class="pair"><figure><img src="radio/before_he_detail_broadcast.png"><figcaption>before: before_he_detail_broadcast.png</figcaption></figure><figure><img src="radio/he_detail_broadcast.png"><figcaption>after: he_detail_broadcast.png</figcaption></figure></div>
+<div class="pair"><figure><img src="radio/before_en_sent_list_failed.png"><figcaption>before: before_en_sent_list_failed.png</figcaption></figure><figure><img src="radio/en_sent_list_busy.png"><figcaption>after: en_sent_list_busy.png</figcaption></figure></div></div>
+<h2>All reason screens, English</h2><div class="radio"><figure><img src="radio/en_detail_broadcast.png" alt="radio/en_detail_broadcast.png"><figcaption>radio/en_detail_broadcast.png</figcaption></figure>
+<figure><img src="radio/en_detail_busy.png" alt="radio/en_detail_busy.png"><figcaption>radio/en_detail_busy.png</figcaption></figure>
+<figure><img src="radio/en_fail_busy.png" alt="radio/en_fail_busy.png"><figcaption>radio/en_fail_busy.png</figcaption></figure>
+<figure><img src="radio/en_fail_config.png" alt="radio/en_fail_config.png"><figcaption>radio/en_fail_config.png</figcaption></figure>
+<figure><img src="radio/en_fail_destination.png" alt="radio/en_fail_destination.png"><figcaption>radio/en_fail_destination.png</figcaption></figure>
+<figure><img src="radio/en_fail_identity.png" alt="radio/en_fail_identity.png"><figcaption>radio/en_fail_identity.png</figcaption></figure>
+<figure><img src="radio/en_fail_inhibit.png" alt="radio/en_fail_inhibit.png"><figcaption>radio/en_fail_inhibit.png</figcaption></figure>
+<figure><img src="radio/en_fail_mode.png" alt="radio/en_fail_mode.png"><figcaption>radio/en_fail_mode.png</figcaption></figure>
+<figure><img src="radio/en_fail_no_result.png" alt="radio/en_fail_no_result.png"><figcaption>radio/en_fail_no_result.png</figcaption></figure>
+<figure><img src="radio/en_fail_not_now.png" alt="radio/en_fail_not_now.png"><figcaption>radio/en_fail_not_now.png</figcaption></figure>
+<figure><img src="radio/en_fail_prepare.png" alt="radio/en_fail_prepare.png"><figcaption>radio/en_fail_prepare.png</figcaption></figure>
+<figure><img src="radio/en_fail_refused.png" alt="radio/en_fail_refused.png"><figcaption>radio/en_fail_refused.png</figcaption></figure>
+<figure><img src="radio/en_fail_timeout.png" alt="radio/en_fail_timeout.png"><figcaption>radio/en_fail_timeout.png</figcaption></figure>
+<figure><img src="radio/en_fail_tx_failed.png" alt="radio/en_fail_tx_failed.png"><figcaption>radio/en_fail_tx_failed.png</figcaption></figure>
+<figure><img src="radio/en_no_result.png" alt="radio/en_no_result.png"><figcaption>radio/en_no_result.png</figcaption></figure>
+<figure><img src="radio/en_refuse_identity.png" alt="radio/en_refuse_identity.png"><figcaption>radio/en_refuse_identity.png</figcaption></figure>
+<figure><img src="radio/en_refuse_inhibit.png" alt="radio/en_refuse_inhibit.png"><figcaption>radio/en_refuse_inhibit.png</figcaption></figure>
+<figure><img src="radio/en_refuse_plain.png" alt="radio/en_refuse_plain.png"><figcaption>radio/en_refuse_plain.png</figcaption></figure>
+<figure><img src="radio/en_sent_list_busy.png" alt="radio/en_sent_list_busy.png"><figcaption>radio/en_sent_list_busy.png</figcaption></figure>
+<figure><img src="radio/en_slot.png" alt="radio/en_slot.png"><figcaption>radio/en_slot.png</figcaption></figure>
+<figure><img src="radio/en_waiting.png" alt="radio/en_waiting.png"><figcaption>radio/en_waiting.png</figcaption></figure></div>
+<h2>All reason screens, Hebrew</h2><div class="radio"><figure><img src="radio/he_detail_broadcast.png" alt="radio/he_detail_broadcast.png"><figcaption>radio/he_detail_broadcast.png</figcaption></figure>
+<figure><img src="radio/he_detail_busy.png" alt="radio/he_detail_busy.png"><figcaption>radio/he_detail_busy.png</figcaption></figure>
+<figure><img src="radio/he_fail_busy.png" alt="radio/he_fail_busy.png"><figcaption>radio/he_fail_busy.png</figcaption></figure>
+<figure><img src="radio/he_fail_config.png" alt="radio/he_fail_config.png"><figcaption>radio/he_fail_config.png</figcaption></figure>
+<figure><img src="radio/he_fail_destination.png" alt="radio/he_fail_destination.png"><figcaption>radio/he_fail_destination.png</figcaption></figure>
+<figure><img src="radio/he_fail_identity.png" alt="radio/he_fail_identity.png"><figcaption>radio/he_fail_identity.png</figcaption></figure>
+<figure><img src="radio/he_fail_inhibit.png" alt="radio/he_fail_inhibit.png"><figcaption>radio/he_fail_inhibit.png</figcaption></figure>
+<figure><img src="radio/he_fail_mode.png" alt="radio/he_fail_mode.png"><figcaption>radio/he_fail_mode.png</figcaption></figure>
+<figure><img src="radio/he_fail_no_result.png" alt="radio/he_fail_no_result.png"><figcaption>radio/he_fail_no_result.png</figcaption></figure>
+<figure><img src="radio/he_fail_not_now.png" alt="radio/he_fail_not_now.png"><figcaption>radio/he_fail_not_now.png</figcaption></figure>
+<figure><img src="radio/he_fail_prepare.png" alt="radio/he_fail_prepare.png"><figcaption>radio/he_fail_prepare.png</figcaption></figure>
+<figure><img src="radio/he_fail_refused.png" alt="radio/he_fail_refused.png"><figcaption>radio/he_fail_refused.png</figcaption></figure>
+<figure><img src="radio/he_fail_timeout.png" alt="radio/he_fail_timeout.png"><figcaption>radio/he_fail_timeout.png</figcaption></figure>
+<figure><img src="radio/he_fail_tx_failed.png" alt="radio/he_fail_tx_failed.png"><figcaption>radio/he_fail_tx_failed.png</figcaption></figure>
+<figure><img src="radio/he_refuse_inhibit.png" alt="radio/he_refuse_inhibit.png"><figcaption>radio/he_refuse_inhibit.png</figcaption></figure>
+<figure><img src="radio/he_sent_list_busy.png" alt="radio/he_sent_list_busy.png"><figcaption>radio/he_sent_list_busy.png</figcaption></figure>
+<figure><img src="radio/he_waiting.png" alt="radio/he_waiting.png"><figcaption>radio/he_waiting.png</figcaption></figure></div>
+<h2>Studio SDR monitor: before</h2><figure><img src="studio/before_sdr_monitor_experiment_two_msgs_SYNTHETIC_dark.png" alt="studio/before_sdr_monitor_experiment_two_msgs_SYNTHETIC_dark.png"><figcaption>studio/before_sdr_monitor_experiment_two_msgs_SYNTHETIC_dark.png</figcaption></figure>
+<figure><img src="studio/before_sdr_monitor_experiment_two_msgs_SYNTHETIC_light.png" alt="studio/before_sdr_monitor_experiment_two_msgs_SYNTHETIC_light.png"><figcaption>studio/before_sdr_monitor_experiment_two_msgs_SYNTHETIC_light.png</figcaption></figure>
+<figure><img src="studio/before_sdr_monitor_lost_lsf_not_attributed_dark.png" alt="studio/before_sdr_monitor_lost_lsf_not_attributed_dark.png"><figcaption>studio/before_sdr_monitor_lost_lsf_not_attributed_dark.png</figcaption></figure>
+<figure><img src="studio/before_sdr_monitor_lost_lsf_not_attributed_light.png" alt="studio/before_sdr_monitor_lost_lsf_not_attributed_light.png"><figcaption>studio/before_sdr_monitor_lost_lsf_not_attributed_light.png</figcaption></figure>
+<h2>Studio SDR monitor: after (candidates apart from validated, session summary)</h2><figure><img src="studio/after_sdr_monitor_experiment_two_msgs_SYNTHETIC_dark.png" alt="studio/after_sdr_monitor_experiment_two_msgs_SYNTHETIC_dark.png"><figcaption>studio/after_sdr_monitor_experiment_two_msgs_SYNTHETIC_dark.png</figcaption></figure>
+<figure><img src="studio/after_sdr_monitor_experiment_two_msgs_SYNTHETIC_light.png" alt="studio/after_sdr_monitor_experiment_two_msgs_SYNTHETIC_light.png"><figcaption>studio/after_sdr_monitor_experiment_two_msgs_SYNTHETIC_light.png</figcaption></figure>
+<figure><img src="studio/after_sdr_monitor_lost_lsf_not_attributed_dark.png" alt="studio/after_sdr_monitor_lost_lsf_not_attributed_dark.png"><figcaption>studio/after_sdr_monitor_lost_lsf_not_attributed_dark.png</figcaption></figure>
+<figure><img src="studio/after_sdr_monitor_lost_lsf_not_attributed_light.png" alt="studio/after_sdr_monitor_lost_lsf_not_attributed_light.png"><figcaption>studio/after_sdr_monitor_lost_lsf_not_attributed_light.png</figcaption></figure>
+<h2>Telegram formats (preview only, nothing sent)</h2><h3>compact</h3><pre>----- COMPACT (preview-en, SYNTHETIC preview, not sent) -----
+🧪 SYNTHETIC N0CALL-1 → @ALL
+18:30:05 · 433.4750 MHz · -23 dBFS uncal.
+QSL, all good here
+----- COMPACT (preview-he, SYNTHETIC preview, not sent) -----
+🧪 SYNTHETIC N1TEST → N0CALL
+18:30:05
+הכול תקין, נתראה מחר
+-----
+Preview only: nothing was sent to Telegram. Set [telegram] format = &quot;compact&quot; or &quot;detailed&quot; in sdr_rx.toml.
+</pre>
+<h3>detailed</h3><pre>----- DETAILED (preview-en, SYNTHETIC preview, not sent) -----
+🧪 M17LINK — SYNTHETIC message (not from the air)
+
+From: N0CALL-1
+To: @ALL
+Receiver: Home station (RSP1A) via SDRconnect
+Time: 2026-01-01 18:30:05 UTC
+Frequency: 433.475000 MHz
+Signal: -23.4 dBFS (uncalibrated SDR level, 41 dB above the band median)
+CRC: Valid (M17 packet CRC-16)
+Format: M17 SMS packet
+CAN: 0
+
+QSL, all good here
+----- DETAILED (preview-he, SYNTHETIC preview, not sent) -----
+🧪 M17LINK — SYNTHETIC message (not from the air)
+
+From: N1TEST
+To: N0CALL
+Receiver: Home station (RSP1A) via SDRconnect
+Time: 2026-01-01 18:30:05 UTC
+Frequency: not known
+Signal: not measured
+CRC: Valid (M17 packet CRC-16 and VD CRC-16)
+Format: M17Link VD (packet)
+CAN: 0
+
+הכול תקין, נתראה מחר
+-----
+Preview only: nothing was sent to Telegram. Set [telegram] format = &quot;compact&quot; or &quot;detailed&quot; in sdr_rx.toml.
+</pre>
+</body></html>

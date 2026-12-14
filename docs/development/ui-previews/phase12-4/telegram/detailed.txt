@@ -1,0 +1,30 @@
+----- DETAILED (preview-en, SYNTHETIC preview, not sent) -----
+🧪 M17LINK — SYNTHETIC message (not from the air)
+
+From: N0CALL-1
+To: @ALL
+Receiver: Home station (RSP1A) via SDRconnect
+Time: 2026-01-01 18:30:05 UTC
+Frequency: 433.475000 MHz
+Signal: -23.4 dBFS (uncalibrated SDR level, 41 dB above the band median)
+CRC: Valid (M17 packet CRC-16)
+Format: M17 SMS packet
+CAN: 0
+
+QSL, all good here
+----- DETAILED (preview-he, SYNTHETIC preview, not sent) -----
+🧪 M17LINK — SYNTHETIC message (not from the air)
+
+From: N1TEST
+To: N0CALL
+Receiver: Home station (RSP1A) via SDRconnect
+Time: 2026-01-01 18:30:05 UTC
+Frequency: not known
+Signal: not measured
+CRC: Valid (M17 packet CRC-16 and VD CRC-16)
+Format: M17Link VD (packet)
+CAN: 0
+
+הכול תקין, נתראה מחר
+-----
+Preview only: nothing was sent to Telegram. Set [telegram] format = "compact" or "detailed" in sdr_rx.toml.
