@@ -111,3 +111,12 @@ def test_studio_from_contact_dates_the_position_by_its_report():
     ev = studio.from_contact(Contact("4X1AAA", lat=-0.25, lon=34.0, loc_heard=1_800_000_000.0))
     assert ev["received_time_utc"].startswith("2027-01-15T08:00") and ev["fix_time_utc"] is None
     assert ev["latitude"] == -0.25 and ev["source"] == "studio"
+
+
+def test_signal_strength_never_becomes_a_position():
+    """Phase 16D: a report with a strong signal but no coordinates gives no position (nothing is derived from RSSI or
+    from the receiver's own location)."""
+    r = validate_event(ev(lat=None, lon=None, fix_valid=False, link_quality={"rssi_dbm": -40.0, "snr_db": 30.0},
+                          receiver_id="sdr-a"), now=T0)
+    assert r.ok and not r.event.has_position
+    assert r.event.latitude is None and r.event.longitude is None

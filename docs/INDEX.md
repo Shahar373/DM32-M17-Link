@@ -1,0 +1,67 @@
+# Documentation index
+
+Start here. Newest material first; older phase folders are kept as history.
+
+## Project
+
+| Document | What |
+|---|---|
+| [README](../README.md) | overview, components, quick start |
+| [STATUS](../STATUS.md) | current state of every component |
+| [ROADMAP](../ROADMAP.md) | Phases 16–24 and history |
+| [CHANGELOG](../CHANGELOG.md) | changes |
+| [CONTRIBUTING](../CONTRIBUTING.md) · [SECURITY](../SECURITY.md) · [AGENTS](../AGENTS.md) | how to work here |
+
+## Phase 16 (integration and stabilization)
+
+[MASTER_CHECKLIST](phase16/MASTER_CHECKLIST.md) · [INTEGRATION_REPORT](phase16/INTEGRATION_REPORT.md) ·
+[MERGE_REPORT](phase16/MERGE_REPORT.md) · [BUILD_REPORT](phase16/BUILD_REPORT.md) ·
+[MEMORY_REPORT](phase16/MEMORY_REPORT.md) · [STACK_REPORT](phase16/STACK_REPORT.md) ·
+[GPS_INTEGRATION](phase16/GPS_INTEGRATION.md) · [HOME_STATION_INTEGRATION](phase16/HOME_STATION_INTEGRATION.md) ·
+[END_TO_END_TESTS](phase16/END_TO_END_TESTS.md) · [PERFORMANCE](phase16/PERFORMANCE.md) ·
+[ENDURANCE](phase16/ENDURANCE.md) · [CI_REPORT](phase16/CI_REPORT.md) · [KNOWN_ISSUES](phase16/KNOWN_ISSUES.md) ·
+[HARDWARE_CHECKLIST](phase16/HARDWARE_CHECKLIST.md) · [REPOSITORY_CLEANUP](phase16/REPOSITORY_CLEANUP.md) ·
+[HANDOFF](phase16/HANDOFF.md) · [דוח בעברית](phase16/REPORT_HE.md) · [screenshots](development/ui-previews/phase16/index.html)
+
+## Architecture
+
+[SYSTEM_ARCHITECTURE](architecture/SYSTEM_ARCHITECTURE.md) · [DATA_FLOW](architecture/DATA_FLOW.md) ·
+[COMPONENT_MATRIX](architecture/COMPONENT_MATRIX.md) · [PROTOCOL_COMPATIBILITY](architecture/PROTOCOL_COMPATIBILITY.md) ·
+core and Studio: [ARCHITECTURE](architecture/ARCHITECTURE.md) · [TX_AUTHORIZATION](architecture/TX_AUTHORIZATION.md) ·
+[MESSENGER](architecture/MESSENGER.md) · [RASPBERRY_PI_GATEWAY](architecture/RASPBERRY_PI_GATEWAY.md) ·
+[STORAGE](architecture/STORAGE.md) · other topics in [architecture/](architecture/)
+
+## Development
+
+[GIT_WORKFLOW](development/GIT_WORKFLOW.md) · [BUILD_MATRIX](development/BUILD_MATRIX.md) ·
+[TESTING](development/TESTING.md) · [RELEASE_PROCESS](development/RELEASE_PROCESS.md) ·
+[PARALLEL_SESSIONS](development/PARALLEL_SESSIONS.md) · [DEPENDENCIES](development/DEPENDENCIES.md) ·
+[BUILD_GUIDE](development/BUILD_GUIDE.md) · [WSL_BUILD](development/WSL_BUILD.md) ·
+[branch audit](development/repository/BRANCH_AUDIT.md)
+
+## Release and hardware
+
+[HARDWARE_VALIDATION_MATRIX](release/HARDWARE_VALIDATION_MATRIX.md) · [RELEASE_CHECKLIST](release/RELEASE_CHECKLIST.md) ·
+[READINESS_MATRIX](release/READINESS_MATRIX.md) · [HARDWARE_PROFILE](hardware/HARDWARE_PROFILE.md) ·
+[RECOVERY](hardware/RECOVERY.md)
+
+## Protocols
+
+[M17LINK_VD](protocol/M17LINK_VD.md) (incl. location v1 and format B) · [KISS_INTERFACE](protocol/KISS_INTERFACE.md) ·
+[APP_LAYER](protocol/APP_LAYER.md) · [SDR_DECODER](protocol/SDR_DECODER.md) · [M17_IP](protocol/M17_IP.md) ·
+[LOCATION_SCHEMA](station-map/LOCATION_SCHEMA.md)
+
+## Applications
+
+| App | Docs |
+|---|---|
+| Gateway | [phase10/GATEWAY](phase10/GATEWAY.md), [API](phase10/API.md), [RASPBERRY_PI_INSTALLATION](phase10/RASPBERRY_PI_INSTALLATION.md) |
+| SDR receiver | [phase12/SDR_ARCHITECTURE](phase12/SDR_ARCHITECTURE.md), [SDRPLAY_WINDOWS_SETUP](phase12/SDRPLAY_WINDOWS_SETUP.md), [FIELD_TEST_TODAY_HE](phase12/FIELD_TEST_TODAY_HE.md) |
+| Station Map | [station-map/ARCHITECTURE](station-map/ARCHITECTURE.md), [PRIVACY](station-map/PRIVACY.md), [OFFLINE_MAPS](station-map/OFFLINE_MAPS.md) |
+| Home Station | [home-station/README](home-station/README.md), [RASPBERRY_PI_INSTALL](home-station/RASPBERRY_PI_INSTALL.md), [BACKUP_RESTORE](home-station/BACKUP_RESTORE.md) |
+| Memory (firmware) | [memory/BASELINE](memory/BASELINE.md), [STACK_REPORT](memory/STACK_REPORT.md), [MEMORY_DASHBOARD.html](memory/MEMORY_DASHBOARD.html) |
+
+## History (superseded, kept for reference)
+
+`docs/integration/` (Phase 9), `docs/phase10/`–`docs/phase13/`, `docs/coordination/` (Sessions 1–3 of Phases 12–15),
+the `CHATGPT_HANDOFF*.md` files. Files that a newer document replaces carry a "Superseded" note at the top.

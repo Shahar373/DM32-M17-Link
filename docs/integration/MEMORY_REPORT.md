@@ -1,3 +1,5 @@
+> **Superseded (Phase 16).** Phase 9 record. Current: [docs/phase16/MEMORY_REPORT.md](../phase16/MEMORY_REPORT.md).
+
 <!-- SPDX-License-Identifier: MIT -->
 # Memory and stack report (Phase 9.8)
 

@@ -1,3 +1,5 @@
+> **Superseded (Phase 16).** Phase 9 record. Current: [docs/phase16/MASTER_CHECKLIST.md](../phase16/MASTER_CHECKLIST.md).
+
 <!-- SPDX-License-Identifier: MIT -->
 # Phase 9 status: Alpha 0.3 integration candidate
 

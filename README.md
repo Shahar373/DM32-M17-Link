@@ -3,6 +3,8 @@
 An open M17 digital voice, data and SDR research platform for the Baofeng DM-32UV, with an independent M17 decoder
 in C, a desktop Studio, a CPS, an OnAir plugin and a Python SDK.
 
+> **2026-12-15 · Phase 16 (software only)** — The parallel work of Phases 12.2–15 is merged into `develop`: the SDR receiver, the **Station Map**, the **Home Station** and the lean firmware profiles now work as one system, checked by 35 end-to-end scenarios on simulated radios, synthetic IQ and a mock Telegram. Nothing new was tested on hardware. `main` stays at the Phase 12.1 hardware-validated baseline. [Phase 16 report (Hebrew)](docs/phase16/REPORT_HE.md) · [documentation index](docs/INDEX.md) · [what still needs hardware](docs/phase16/HARDWARE_CHECKLIST.md)
+>
 > **2026-12-14 · Phase 12.1** — The operator verified two broadcast M17 SMS messages from a DM32 to a private Telegram chat via an RSP1A and SDRconnect on Windows. Both arrived once, including Hebrew. This test covers one direction. The Pi gateway, two-radio receipts and range still need validation.
 >
 > **Phase 12.2–12.4 (host, simulation and build only; nothing new on hardware)** — The radio can now record why an M17 message waited or ended BUSY (`view --section m17_csma`), and Messages names the reason in English and Hebrew. The SDR decoder no longer credits a packet to the previous station, and its counters separate noise candidates from validated messages. 100/100 synthetic messages pass byte-exact to a mock chat. Also new: a compact Telegram format, a secret-free diagnostics ZIP and new Windows launchers. [Report in Hebrew](docs/release/PHASE12_4_REPORT_HE.md)
@@ -51,6 +53,9 @@ in C, a desktop Studio, a CPS, an OnAir plugin and a Python SDK.
 | **SDR adapters** (SigMF replay; SoapySDR receive-only) | `adapters/` | replay HOST_VERIFIED; Soapy HARDWARE_UNVERIFIED |
 | **M17Link Gateway** (radio <-> Telegram <-> web dashboard, store and forward, voice messages; Raspberry Pi 5) | `gateway/` | SIMULATION_VERIFIED; Pi, radio and Telegram UNVERIFIED |
 | **SDR receiver** (Phase 12; receive only): an SDRplay RSP1A or RSP1B through SDRconnect (the active one, or by name or serial), SoapySDR or Pluto, then M17 SMS and VD decoding, then an optional private Telegram notification for allow-listed callsigns. Windows launchers in the package; field test: `docs/phase12/FIELD_TEST_TODAY_HE.md` | `sdr/` | RSP1A SMS to Telegram verified on Windows. Other live paths pending |
+| **Station Map** (positions from `m17link.location.v1`, dedupe, freshness, consent, offline tiles, EN/HE) | `station_map/` | SIMULATION_VERIFIED |
+| **Home Station** (Raspberry Pi receive-only dashboard: messages, forwarding state, stations and positions, backups) | `home_station/` | SIMULATION_VERIFIED; Pi UNVERIFIED |
+| **Offline demo** of Gateway + Station Map + Home Station side by side | `tools/demo/launch_demo.py` (`.sh`, `.bat`) | HOST_VERIFIED (Linux) |
 
 ## Quick start (Linux)
 

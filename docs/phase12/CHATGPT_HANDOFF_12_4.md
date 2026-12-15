@@ -1,3 +1,5 @@
+> **Superseded (Phase 16).** Historical hand-off. Current: [docs/phase16/HANDOFF.md](../phase16/HANDOFF.md).
+
 # Handoff — Phase 12.2 to 12.4
 
 Branch `claude/eloquent-meitner-ukhjdw` (draft PR #2, not merged). Firmware commit for the image hashes: **a6470c2**

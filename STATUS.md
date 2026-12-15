@@ -1,6 +1,32 @@
 # Status
 
-Last updated: 2026-12-14 (Phase 12.2–12.4, host, simulation and build), branch `claude/eloquent-meitner-ukhjdw`.
+Last updated: 2026-12-15 (Phase 16: integration and stabilization; software only), branch `integration/phase-16`
+→ `develop`.
+
+**Phase 16 (software only; nothing new on hardware).** The four Phase 12–15 session branches are merged into one
+tree (`develop`), with `main` kept at the Phase 12.1 hardware-validated baseline `5be7a85`.
+Report: [docs/phase16/REPORT_HE.md](docs/phase16/REPORT_HE.md) · checklist:
+[docs/phase16/MASTER_CHECKLIST.md](docs/phase16/MASTER_CHECKLIST.md) · hardware still to do:
+[docs/phase16/HARDWARE_CHECKLIST.md](docs/phase16/HARDWARE_CHECKLIST.md).
+
+| Component | Software (Phase 16) | Hardware |
+|---|---|---|
+| Firmware `m17link-integration` | 20/20 profiles build, 0 warnings; reproducible; stack gate | Phase 12.1 baseline only |
+| Firmware `m17link-lean` (preferred daily, pending hardware) | 642,520 B flash (71.30 %), 164,632 B RAM (77.86 %) | NOT VERIFIED |
+| Firmware `m17link-lean-net` (optional, 1 TCP connection) | 670,080 B / 172,688 B | NOT VERIFIED |
+| Location fixes (sharing off after reboot, −1..0 sign, no stale or manual-as-GPS) | unit tests | NOT VERIFIED |
+| Gateway (IR-1..4, schema v4) | 99 tests | NOT VERIFIED |
+| SDR receiver (location, status file, device lock) | tests + CI on Windows | RSP1A SMS path PASS (12.1) |
+| Station Map | 144 tests | NOT VERIFIED |
+| Home Station (IR-5..9, positions) | 143 tests | NOT VERIFIED on a Pi |
+| End-to-end | 35 scenarios (`tests/system`) | – |
+| Performance | x86 scale 1–1000 stations; 60 min endurance; no leak found | Pi NOT VERIFIED |
+
+---
+
+Previous status (Phase 12.2–12.4):
+
+Last updated (then): 2026-12-14 (Phase 12.2–12.4, host, simulation and build), branch `claude/eloquent-meitner-ukhjdw`.
 
 **HARDWARE_VERIFIED for one path.** The operator installed integration `8636788` and verified readback and runtime SHA-256. With an empty session override, stored, applied and Messenger identities matched. Two of two broadcast SMS messages reached Telegram via Windows and RSP1A, including Hebrew. [Evidence and next tests](docs/phase12/VALIDATION_AND_NEXT_HE.md) · [Roadmap](ROADMAP.md). Field work deferred.
 
