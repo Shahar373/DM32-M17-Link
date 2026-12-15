@@ -11,8 +11,9 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 W=${M17LINK_FW_WORK:-$HERE/_work}
 TC=$W/toolchain/opt/csky-elf/bin/
 SRC=${M17LINK_FW_TREE:-$W/pr}
-[ -x "${TC}csky-elf-gcc" ] || { echo "run firmware/scripts/fetch_toolchain.sh first" >&2; exit 1; }
-[ -d "$SRC" ] || { echo "run firmware/scripts/fetch_radiofoundry.sh first" >&2; exit 1; }
+# --vars and --prepare build nothing, so they need no toolchain
+case "${1-}" in --vars|--prepare) ;; *) [ -x "${TC}csky-elf-gcc" ] || { echo "run firmware/scripts/fetch_toolchain.sh first" >&2; exit 1; } ;; esac
+[ "${1-}" = --vars ] || [ -d "$SRC" ] || { echo "run firmware/scripts/fetch_radiofoundry.sh first" >&2; exit 1; }
 
 DAILY="CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n \
 CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n \

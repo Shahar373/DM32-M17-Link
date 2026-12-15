@@ -396,6 +396,7 @@ jobs:
           Write-Host $out
           if ($rc -ne 1) { throw "INSTALL_AUDIO_LAB.bat with no packages: exit $rc, expected 1" }
           if ($out -notmatch "\[ERROR 13\]") { throw "no [ERROR 13] message" }
+          exit 0  # an expected non-zero exit above would otherwise end the step as a failure
       - name: "Audio lab: offline install from the wheelhouse (pip --no-index), doctor and self-test"
         shell: pwsh
         run: |
@@ -429,6 +430,7 @@ jobs:
           & taskkill.exe /T /F /PID $p.Id | Out-Null
           if (-not $ok) { throw "the lab did not answer on 127.0.0.1:8799" }
           Write-Host "lab answered on 127.0.0.1:8799 (offline=true) and was stopped"
+          exit 0  # an expected non-zero exit above would otherwise end the step as a failure
       - name: "Backup analyzer: no file, a missing file, then a read-only synthetic backup (unchanged afterwards)"
         shell: pwsh
         run: |
@@ -451,6 +453,7 @@ jobs:
           $rep = Join-Path $dir "m17link-storage-report"
           if (-not (Test-Path (Join-Path $rep "report.html"))) { throw "no report.html" }
           Get-ChildItem $rep | ForEach-Object { Write-Host "  report: $($_.Name) $($_.Length)" }
+          exit 0  # an expected non-zero exit above would otherwise end the step as a failure
       - name: Analyzer, capacity model and dashboard tests on Windows (pytest)
         shell: pwsh
         run: |
