@@ -309,7 +309,8 @@ static int walk(m17s_t *s, uint32_t i, bool check_payload, bool count, walk_fn f
 /* ---- sector header ---- */
 static int write_sec_hdr(m17s_t *s, uint32_t i, uint32_t erase)
 {
-    uint8_t b[M17S_SEC_HDR];
+    uint8_t b[32];
+    memset(b, 0xFF, sizeof(b));
     uint32_t sl = 0;
     while ((1u << sl) < ssz(s)) {
         sl++;
@@ -327,7 +328,7 @@ static int write_sec_hdr(m17s_t *s, uint32_t i, uint32_t erase)
     put32(b + 12, s->next_seq);
     put32(b + 16, 0xFFFFFFFFu);
     put32(b + 20, m17s_crc32(0, b, 20));
-    return pr(s, i * ssz(s), b, M17S_SEC_HDR);
+    return pr(s, i * ssz(s), b, up(M17S_SEC_HDR, s->dev->prog_unit));
 }
 
 /* Erase sector i, read it back blank (retry once), then write its header. On failure the sector is marked bad. */
@@ -473,8 +474,9 @@ static int append(m17s_t *s, const rhdr_t *h, const src_t *src, uint32_t *at)
         return NEEDSPACE;
     }
     uint8_t b[CHUNK];
+    memset(b, 0xFF, sizeof(b));
     enc_hdr(b, h);
-    r = pr(s, addr, b, M17S_REC_HDR);
+    r = pr(s, addr, b, up(M17S_REC_HDR, a));   /* the header padded to whole program units */
     if (r != M17S_OK) {
         return r;
     }
@@ -1592,7 +1594,8 @@ int m17s_format(m17s_t *s, const m17s_dev_t *dev, const m17s_cfg_t *cfg)
     return r;
 }
 
-/* ---- consistency check (tests) ---- */
+/* ---- consistency check (tests; left out of embedded builds with M17S_NO_CHECK) ---- */
+#ifndef M17S_NO_CHECK
 typedef struct {
     uint32_t live[M17S_MAX_SECTORS];
     uint32_t cat[M17S_MAX_CATS + 1];
@@ -1667,3 +1670,4 @@ int m17s_check(m17s_t *s)
     }
     return c.bad;
 }
+#endif /* M17S_NO_CHECK */

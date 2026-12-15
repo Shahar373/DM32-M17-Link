@@ -59,6 +59,13 @@ void m17s_sim_power_on(m17s_sim_t *f)
 {
     f->powered = true;
     f->ops_to_cut = -1;
+    f->cut_next_erase = false;
+}
+
+void m17s_sim_cut_erase(m17s_sim_t *f, m17s_cut_mode_t mode)
+{
+    f->cut_next_erase = true;
+    f->cut_mode = mode;
 }
 
 void m17s_sim_flip(m17s_sim_t *f, uint32_t addr, unsigned bit)
@@ -168,7 +175,14 @@ static int sim_erase(void *ctx, uint32_t sector)
     f->t_us += M17S_SIM_TSE_US * (f->sector_size / 4096.0);
     uint32_t pp = f->sector_size / f->page_size;
     memset(f->page_progs + (size_t)sector * pp, 0, pp * sizeof(uint16_t));
-    if (cut_now(f)) {
+    bool torn = cut_now(f);
+    if (f->cut_next_erase) {
+        f->cut_next_erase = false;
+        f->powered = false;
+        f->cuts++;
+        torn = true;
+    }
+    if (torn) {
         if (f->cut_mode == M17S_CUT_PREFIX) {
             uint32_t k = (uint32_t)(m17s_sim_rand(f) % f->sector_size);
             memset(p, 0xFF, k);

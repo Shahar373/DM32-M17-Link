@@ -29,6 +29,7 @@ typedef struct {
     /* power */
     bool powered;
     int64_t ops_to_cut;         /* -1: no cut planned; 0: the next program or erase is torn, then power is off */
+    bool cut_next_erase;        /* tear the next erase, whatever programs come before it */
     m17s_cut_mode_t cut_mode;
     uint64_t rng;
     /* counters */
@@ -50,6 +51,8 @@ void m17s_sim_dev(m17s_sim_t *f, m17s_dev_t *dev);
 /* Tear the n-th program or erase from now (0 = the next one); power stays off until m17s_sim_power_on */
 void m17s_sim_cut_after(m17s_sim_t *f, int64_t n, m17s_cut_mode_t mode);
 void m17s_sim_power_on(m17s_sim_t *f);
+/* Tear the next erase (programs before it run normally) */
+void m17s_sim_cut_erase(m17s_sim_t *f, m17s_cut_mode_t mode);
 void m17s_sim_flip(m17s_sim_t *f, uint32_t addr, unsigned bit);
 uint64_t m17s_sim_rand(m17s_sim_t *f);
 
