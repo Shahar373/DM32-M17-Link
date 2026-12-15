@@ -23,11 +23,13 @@ from typing import Any, Iterable
 
 from .model import LinkQuality, Position, Station
 
-DB_SCHEMA_VERSION = 2  # 2: dedupe keys stored as 16-byte hashes (seen is a cache: dropped on upgrade)
+DB_SCHEMA_VERSION = 3  # 2: dedupe keys stored as 16-byte hashes (seen is a cache: dropped on upgrade)
+#                       3: stations.archived (K18: inactive stations leave memory; nothing is deleted by the upgrade)
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS stations (station_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS stations (station_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated REAL NOT NULL,
+                                     archived INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS positions (
   id INTEGER PRIMARY KEY,
   station_id TEXT NOT NULL,
@@ -72,6 +74,7 @@ class Store:
         self.path = Path(path)
         self.lock = threading.RLock()
         self.recovered: dict[str, Any] | None = None
+        self.migrated_from: int | None = None
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.conn = self._open()
 
@@ -112,10 +115,17 @@ class Store:
             conn.execute("INSERT INTO meta (key, value) VALUES ('schema_version', ?)", (str(DB_SCHEMA_VERSION),))
         elif int(cur[0]) > DB_SCHEMA_VERSION:
             raise RuntimeError(f"database schema {cur[0]} is newer than this program ({DB_SCHEMA_VERSION})")
-        elif int(cur[0]) < 2:
-            # v1 kept dedupe keys as text: the table is only a one-hour cache, so it is rebuilt empty
-            conn.executescript("DROP INDEX IF EXISTS seen_t; DROP TABLE IF EXISTS seen;" + _DDL)
+        else:
+            if int(cur[0]) < 2:
+                # v1 kept dedupe keys as text: the table is only a one-hour cache, so it is rebuilt empty
+                conn.executescript("DROP INDEX IF EXISTS seen_t; DROP TABLE IF EXISTS seen;" + _DDL)
+            if int(cur[0]) < 3:
+                self.migrated_from = int(cur[0])
             conn.execute("UPDATE meta SET value=? WHERE key='schema_version'", (str(DB_SCHEMA_VERSION),))
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(stations)")]
+        if "archived" not in cols:           # v2 -> v3: every existing station stays active (nothing archived yet)
+            conn.execute("ALTER TABLE stations ADD COLUMN archived INTEGER NOT NULL DEFAULT 0")
+        conn.execute("CREATE INDEX IF NOT EXISTS stations_archived ON stations (archived)")
         return conn
 
     def close(self) -> None:
@@ -143,7 +153,7 @@ class Store:
     def load_stations(self) -> dict[str, Station]:
         out = {}
         with self.lock:
-            for sid, data in self.conn.execute("SELECT station_id, data FROM stations"):
+            for sid, data in self.conn.execute("SELECT station_id, data FROM stations WHERE archived=0"):
                 try:
                     out[sid] = station_from_json(data)
                 except (ValueError, TypeError):
@@ -153,14 +163,52 @@ class Store:
     def save_stations(self, stations: Iterable[Station]) -> None:
         now = time.time()
         self.conn.executemany(
-            "INSERT INTO stations (station_id, data, updated) VALUES (?, ?, ?) "
-            "ON CONFLICT(station_id) DO UPDATE SET data=excluded.data, updated=excluded.updated",
+            "INSERT INTO stations (station_id, data, updated, archived) VALUES (?, ?, ?, 0) "
+            "ON CONFLICT(station_id) DO UPDATE SET data=excluded.data, updated=excluded.updated, archived=0",
             [(s.station_id, station_to_json(s), now) for s in stations])
 
     def delete_station(self, station_id: str) -> None:
         self.conn.execute("DELETE FROM stations WHERE station_id=?", (station_id,))
         self.conn.execute("DELETE FROM positions WHERE station_id=?", (station_id,))
         self.conn.execute("DELETE FROM seen WHERE station_id=?", (station_id,))
+
+    # ---- archive (K18) --------------------------------------------------------------------------------------
+    def archive_stations(self, station_ids: Iterable[str]) -> None:
+        self.conn.executemany("UPDATE stations SET archived=1 WHERE station_id=?", [(s,) for s in station_ids])
+
+    def load_archived(self, station_id: str) -> Station | None:
+        with self.lock:
+            r = self.conn.execute("SELECT data FROM stations WHERE station_id=? AND archived=1",
+                                  (station_id,)).fetchone()
+        if r is None:
+            return None
+        try:
+            return station_from_json(r[0])
+        except (ValueError, TypeError):
+            return None
+
+    def archived(self, limit: int = 1000, offset: int = 0) -> tuple[list[Station], int]:
+        with self.lock:
+            n = self.conn.execute("SELECT COUNT(*) FROM stations WHERE archived=1").fetchone()[0]
+            rows = self.conn.execute("SELECT data FROM stations WHERE archived=1 ORDER BY updated DESC, station_id "
+                                     "LIMIT ? OFFSET ?", (int(limit), int(offset))).fetchall()
+        out = []
+        for (data,) in rows:
+            try:
+                out.append(station_from_json(data))
+            except (ValueError, TypeError):
+                continue
+        return out, n
+
+    def expired_archived(self, older_than: float, simulation: bool) -> list[str]:
+        """Archived stations last heard before ``older_than`` (never favorites) of one kind, for deletion."""
+        with self.lock:
+            return [r[0] for r in self.conn.execute(
+                "SELECT station_id FROM stations WHERE archived=1 "
+                "AND COALESCE(json_extract(data, '$.favorite'), 0) = 0 "
+                "AND COALESCE(json_extract(data, '$.simulation'), 0) = ? "
+                "AND COALESCE(json_extract(data, '$.last_heard'), json_extract(data, '$.first_heard'), 0) < ?",
+                (1 if simulation else 0, older_than))]
 
     # ---- history --------------------------------------------------------------------------------------------
     def add_positions(self, rows: list[tuple]) -> None:
@@ -269,7 +317,8 @@ class Store:
     # ---- diagnostics ----------------------------------------------------------------------------------------
     def stats(self) -> dict:
         with self.lock:
-            n_st = self.conn.execute("SELECT COUNT(*) FROM stations").fetchone()[0]
+            n_st = self.conn.execute("SELECT COUNT(*) FROM stations WHERE archived=0").fetchone()[0]
+            n_arch = self.conn.execute("SELECT COUNT(*) FROM stations WHERE archived=1").fetchone()[0]
             n_pos = self.conn.execute("SELECT COUNT(*) FROM positions").fetchone()[0]
             n_seen = self.conn.execute("SELECT COUNT(*) FROM seen").fetchone()[0]
             mode = self.conn.execute("PRAGMA journal_mode").fetchone()[0]
@@ -278,5 +327,5 @@ class Store:
             p = Path(str(self.path) + suffix)
             if p.exists():
                 size += p.stat().st_size
-        return {"stations": n_st, "positions": n_pos, "dedupe_keys": n_seen, "journal_mode": mode,
+        return {"stations": n_st, "archived_stations": n_arch, "positions": n_pos, "dedupe_keys": n_seen, "journal_mode": mode,
                 "size_bytes": size, "recovered": self.recovered}
