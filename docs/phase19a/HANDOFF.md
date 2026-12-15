@@ -1,12 +1,13 @@
 # Hand-off: Session 2 (Phase 19A, advanced messenger)
 
-- **Branch and last commit:** `claude/modest-hopper-5h9k47` @ see the PR's head; PR: (filled in below) → develop.
+- **Branch and last commit:** `claude/modest-hopper-5h9k47` @ the PR's head; PR: [#9](https://github.com/Shahar373/DM32-M17-Link/pull/9) → develop (not merged).
   Base: develop @ `237bc1c`. Commits:
   - `291847c` messenger view model (conversations, delivery states, local state)
   - `34a3289` Chats screens (overlay 0900, `CONFIG_M17LINK_MSG_V2`)
   - `6fe97ce` messenger simulator, flows and gallery
   - `abfa0a8` contact-name cache for the Chats, HOST bench, baseline shots
-  - the documentation commit (this file)
+  - `413c75f` documentation, quick-reply demo and RTL flows
+  - a last commit that adds the PR link to this file and REPORT_HE.md
 - **Done (with evidence label):**
   - SIMULATION: Chats (conversations by contact, "Everyone"), thread, message information page, 8 delivery states
     shown on evidence only, message and chat actions, confirmations with Cancel first, search, filters, mark unread,
