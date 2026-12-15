@@ -1,0 +1,2 @@
+powercut: cuts 2005 (in mount 18), old kept 1725, new kept 215, lost 0, duplicate 0, phantom 0, verifications 2989, check failures 0, 119.1 s
+powercut: PASS (0 failures)

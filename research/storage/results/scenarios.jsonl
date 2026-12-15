@@ -1,0 +1,15 @@
+{"schema":"m17s-scenario/1","label":"SIMULATION","name":"erased_memory_mounts_empty","pass":true,"detail":"8 blank sectors"}
+{"schema":"m17s-scenario/1","label":"SIMULATION","name":"sector_boundaries_large_records","pass":true,"detail":"1.0-1.6 KB records, 10 keys, 200 writes"}
+{"schema":"m17s-scenario/1","label":"SIMULATION","name":"program_restrictions_respected","pass":true,"detail":"page 0, alignment 0, 0->1 0"}
+{"schema":"m17s-scenario/1","label":"SIMULATION","name":"invalid_record_length_isolated","pass":true,"detail":"the record after the bad header is found by resync"}
+{"schema":"m17s-scenario/1","label":"SIMULATION","name":"duplicate_record_ids_resolved","pass":true,"detail":"newest kept, older marked obsolete at mount"}
+{"schema":"m17s-scenario/1","label":"SIMULATION","name":"full_storage_exhaustion","pass":true,"detail":"105 records of 200 B fit; then FULL with nothing lost"}
+{"schema":"m17s-scenario/1","label":"SIMULATION","name":"repeated_full_storage_cycles","pass":true,"detail":"20 delete-half/refill cycles at 100 % use"}
+{"schema":"m17s-scenario/1","label":"SIMULATION","name":"independent_categories","pass":true,"detail":"a full message quota does not block or touch settings"}
+{"schema":"m17s-scenario/1","label":"SIMULATION","name":"repeated_boot_writes_nothing","pass":true,"detail":"1000 boots wrote 0 bytes and erased 0 sectors"}
+{"schema":"m17s-scenario/1","label":"SIMULATION","name":"interrupted_gc_and_erase","pass":true,"detail":"300 erases torn inside garbage collection; every completed write survived"}
+{"schema":"m17s-scenario/1","label":"SIMULATION","name":"repeated_schema_migrations","pass":true,"detail":"50 rounds of v0 records upgraded to v1"}
+{"schema":"m17s-scenario/1","label":"SIMULATION","name":"unknown_record_version_preserved","pass":true,"detail":"version 200 record: NEWER, never rewritten"}
+{"schema":"m17s-scenario/1","label":"SIMULATION","name":"invalid_unicode_inputs","pass":true,"detail":"refused as is; accepted after sanitizing (U+FFFD)"}
+{"schema":"m17s-scenario/1","label":"SIMULATION","name":"long_hebrew_strings","pass":true,"detail":"127 Hebrew letters (254 bytes) round-trip"}
+{"schema":"m17s-scenario/1","label":"SIMULATION","name":"location_sharing_off_after_restart","pass":true,"detail":"RAM only; no stored tag can turn it on"}

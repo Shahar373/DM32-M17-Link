@@ -1,0 +1,339 @@
+{
+ "schema": "m17s-embedded/1",
+ "label": "BUILD (object level, standalone; not linked into firmware)",
+ "compiler": "csky-elf-gcc (GCC) 14.2.0",
+ "flags": "-mcpu=ck803s -mlittle-endian -mno-high-registers -msoft-float -Os -std=gnu11 -ffunction-sections -fdata-sections -fno-common -Wall -Wextra -DM17S_NO_CHECK",
+ "objects": {
+  "m17s": {
+   "text": 8424,
+   "rodata": 286,
+   "data": 0,
+   "bss": 0
+  },
+  "m17s_model": {
+   "text": 5466,
+   "rodata": 3,
+   "data": 0,
+   "bss": 152
+  }
+ },
+ "state_bytes": {
+  "max_sectors_32": {
+   "m17m_msg_t": 296,
+   "m17m_t": 32,
+   "m17s_sec_t": 12,
+   "m17s_t": 684
+  },
+  "max_sectors_64": {
+   "m17m_msg_t": 296,
+   "m17m_t": 32,
+   "m17s_sec_t": 12,
+   "m17s_t": 1068
+  },
+  "max_sectors_128": {
+   "m17m_msg_t": 296,
+   "m17m_t": 32,
+   "m17s_sec_t": 12,
+   "m17s_t": 1836
+  }
+ },
+ "stack": {
+  "m17s_mount": {
+   "bytes": 732,
+   "path": [
+    "m17s_mount",
+    "gc_one",
+    "walk",
+    "gc_copy",
+    "append",
+    "rec_state",
+    "payload_crc",
+    "rd"
+   ]
+  },
+  "m17s_put": {
+   "bytes": 788,
+   "path": [
+    "m17s_put",
+    "put_rec",
+    "gc_one",
+    "walk",
+    "gc_copy",
+    "append",
+    "rec_state",
+    "payload_crc",
+    "rd"
+   ]
+  },
+  "m17s_get": {
+   "bytes": 364,
+   "path": [
+    "m17s_get",
+    "m17s_find",
+    "find",
+    "walk",
+    "rec_state",
+    "payload_crc",
+    "rd"
+   ]
+  },
+  "m17s_del": {
+   "bytes": 496,
+   "path": [
+    "m17s_del",
+    "m17s_blob_del",
+    "blob_meta",
+    "m17s_find",
+    "find",
+    "walk",
+    "rec_state",
+    "payload_crc",
+    "rd"
+   ]
+  },
+  "m17s_iter": {
+   "bytes": 276,
+   "path": [
+    "m17s_iter",
+    "walk",
+    "rec_state",
+    "payload_crc",
+    "rd"
+   ]
+  },
+  "m17s_blob_append": {
+   "bytes": 788,
+   "path": [
+    "m17s_blob_append",
+    "put_rec",
+    "gc_one",
+    "walk",
+    "gc_copy",
+    "append",
+    "rec_state",
+    "payload_crc",
+    "rd"
+   ]
+  },
+  "m17s_blob_commit": {
+   "bytes": 788,
+   "path": [
+    "m17s_blob_commit",
+    "put_rec",
+    "gc_one",
+    "walk",
+    "gc_copy",
+    "append",
+    "rec_state",
+    "payload_crc",
+    "rd"
+   ]
+  },
+  "m17s_blob_read": {
+   "bytes": 528,
+   "path": [
+    "m17s_blob_read",
+    "blob_meta",
+    "m17s_find",
+    "find",
+    "walk",
+    "rec_state",
+    "payload_crc",
+    "rd"
+   ]
+  },
+  "m17s_gc_step": {
+   "bytes": 584,
+   "path": [
+    "m17s_gc_step",
+    "gc_one",
+    "walk",
+    "gc_copy",
+    "append",
+    "rec_state",
+    "payload_crc",
+    "rd"
+   ]
+  },
+  "m17s_format": {
+   "bytes": 880,
+   "path": [
+    "m17s_format",
+    "m17s_mount",
+    "gc_one",
+    "walk",
+    "gc_copy",
+    "append",
+    "rec_state",
+    "payload_crc",
+    "rd"
+   ]
+  },
+  "m17m_open": {
+   "bytes": 412,
+   "path": [
+    "m17m_open",
+    "m17s_get",
+    "m17s_find",
+    "find",
+    "walk",
+    "rec_state",
+    "payload_crc",
+    "rd"
+   ]
+  },
+  "m17m_msg_add": {
+   "bytes": 1188,
+   "path": [
+    "m17m_msg_add",
+    "m17m_msg_del",
+    "m17s_put",
+    "put_rec",
+    "gc_one",
+    "walk",
+    "gc_copy",
+    "append",
+    "rec_state",
+    "payload_crc",
+    "rd"
+   ]
+  },
+  "m17m_msg_get": {
+   "bytes": 732,
+   "path": [
+    "m17m_msg_get",
+    "m17s_get",
+    "m17s_find",
+    "find",
+    "walk",
+    "rec_state",
+    "payload_crc",
+    "rd"
+   ]
+  },
+  "m17m_msg_list": {
+   "bytes": 300,
+   "path": [
+    "m17m_msg_list",
+    "m17s_iter",
+    "walk",
+    "rec_state",
+    "payload_crc",
+    "rd"
+   ]
+  },
+  "m17m_msg_set_flags": {
+   "bytes": 1456,
+   "path": [
+    "m17m_msg_set_flags",
+    "m17s_put",
+    "put_rec",
+    "gc_one",
+    "walk",
+    "gc_copy",
+    "append",
+    "rec_state",
+    "payload_crc",
+    "rd"
+   ]
+  },
+  "m17m_set_put": {
+   "bytes": 1104,
+   "path": [
+    "m17m_set_put",
+    "m17s_put",
+    "put_rec",
+    "gc_one",
+    "walk",
+    "gc_copy",
+    "append",
+    "rec_state",
+    "payload_crc",
+    "rd"
+   ]
+  },
+  "m17m_loc_consent": {
+   "bytes": 1412,
+   "path": [
+    "m17m_loc_consent",
+    "m17m_set_u8",
+    "m17m_set_put",
+    "m17s_put",
+    "put_rec",
+    "gc_one",
+    "walk",
+    "gc_copy",
+    "append",
+    "rec_state",
+    "payload_crc",
+    "rd"
+   ]
+  },
+  "m17m_msg_migrate_all": {
+   "bytes": 1716,
+   "path": [
+    "m17m_msg_migrate_all",
+    "m17s_put",
+    "put_rec",
+    "gc_one",
+    "walk",
+    "gc_copy",
+    "append",
+    "rec_state",
+    "payload_crc",
+    "rd"
+   ]
+  },
+  "m17m_alias_put": {
+   "bytes": 904,
+   "path": [
+    "m17m_alias_put",
+    "m17s_put",
+    "put_rec",
+    "gc_one",
+    "walk",
+    "gc_copy",
+    "append",
+    "rec_state",
+    "payload_crc",
+    "rd"
+   ]
+  },
+  "m17m_held_count": {
+   "bytes": 512,
+   "path": [
+    "m17m_held_count",
+    "m17s_iter",
+    "walk",
+    "iter_fn",
+    "held_msg_cb",
+    "held_msg_cb.part.0",
+    "m17s_read",
+    "dec_hdr"
+   ]
+  }
+ },
+ "stack_note": "worst path from -fcallgraph-info=su (static frames, -Os); a callback called through a pointer is resolved from the caller that passed it (WALK_CB, ITER_CB in this script); the flash driver's own stack (read/prog/erase through m17s_dev_t) comes on top",
+ "linked_app": {
+  "label": "BUILD (a small program, -flto --gc-sections, newlib memcpy/memset)",
+  "uses": "mount, open, message add/get/state/delete/list, one setting, a quick reply, location consent, voice begin; 8-sector device, 1 KB work buffer",
+  "without_store": {
+   "text": 56,
+   "rodata": 0,
+   "data": 0,
+   "bss": 33796
+  },
+  "with_store": {
+   "text": 10158,
+   "rodata": 104,
+   "data": 0,
+   "bss": 34512
+  },
+  "delta": {
+   "text": 10102,
+   "rodata": 104,
+   "data": 0,
+   "bss": 716
+  }
+ }
+}

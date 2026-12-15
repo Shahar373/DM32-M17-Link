@@ -1,0 +1,10 @@
+   16 KiB: messages typical 48 B 78, Hebrew 48 letters 53, 80 B 59, 160 B 37, 255 B 26; voice 1600: 5s=7 10s=3 15s=2 30s=1 60s=0
+   32 KiB: messages typical 48 B 234, Hebrew 48 letters 160, 80 B 179, 160 B 113, 255 B 79; voice 1600: 5s=21 10s=7 15s=7 30s=3 60s=2
+   64 KiB: messages typical 48 B 548, Hebrew 48 letters 375, 80 B 419, 160 B 263, 255 B 185; voice 1600: 5s=45 10s=15 15s=15 30s=8 60s=4
+  128 KiB: messages typical 48 B 1174, Hebrew 48 letters 803, 80 B 898, 160 B 558, 255 B 396; voice 1600: 5s=93 10s=31 15s=31 30s=16 60s=10
+  256 KiB: messages typical 48 B 2427, Hebrew 48 letters 1638, 80 B 1827, 160 B 1134, 255 B 819; voice 1600: 5s=189 10s=63 15s=63 30s=32 60s=20
+  512 KiB: messages typical 48 B 4933, Hebrew 48 letters 3302, 80 B 3683, 160 B 2286, 255 B 1651; voice 1600: 5s=381 10s=127 15s=127 30s=64 60s=42
+ 1024 KiB: messages typical 48 B 9945, Hebrew 48 letters 6630, 80 B 7395, 160 B 4590, 255 B 3315; voice 1600: 5s=765 10s=255 15s=255 30s=128 60s=85
+ 2048 KiB: messages typical 48 B 19929, Hebrew 48 letters 13286, 80 B 14819, 160 B 9198, 255 B 6643; voice 1600: 5s=1533 10s=511 15s=511 30s=256 60s=170
+ 4096 KiB: messages typical 48 B 39897, Hebrew 48 letters 26598, 80 B 29667, 160 B 18414, 255 B 13299; voice 1600: 5s=3069 10s=1023 15s=1023 30s=512 60s=341
+capacity: PASS (0 failures)

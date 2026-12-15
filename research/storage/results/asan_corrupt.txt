@@ -1,0 +1,2 @@
+corrupt: 500 single-bit flips; others intact in 500, others damaged 0; the hit record kept 3, dropped 497, wrong data 0, 1.9 s
+corrupt: PASS (0 failures)

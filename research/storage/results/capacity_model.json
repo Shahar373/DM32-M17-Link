@@ -1,0 +1,1388 @@
+{
+ "schema": "m17link-capacity-model/1",
+ "label": "CALCULATION (layout constants) cross-checked by SIMULATION fills; sizes are HYPOTHETICAL",
+ "warning": "No range of the DM-32UV data flash is free today; these sizes assume a future allocation",
+ "assumptions": {
+  "sector": 4096,
+  "program_unit": 4,
+  "gc_sectors": 2,
+  "headroom": 0.1,
+  "codec2_1600_bytes_per_second": 200,
+  "typical_callsign": 6,
+  "message_tlvs": "conversation id only",
+  "voice_share": "0 below 128 KiB, else 25%",
+  "max_payload": 4040,
+  "record_overhead": 32
+ },
+ "records": [
+  {
+   "case": "short_16B",
+   "description": "16 ASCII characters ('73, see you')",
+   "text_bytes": 16,
+   "payload": 37,
+   "record": 72,
+   "overhead_percent": 77.8
+  },
+  {
+   "case": "typical_48B",
+   "description": "48 ASCII characters",
+   "text_bytes": 48,
+   "payload": 69,
+   "record": 104,
+   "overhead_percent": 53.8
+  },
+  {
+   "case": "hebrew_48ch",
+   "description": "48 Hebrew letters (2 bytes each in UTF-8)",
+   "text_bytes": 96,
+   "payload": 117,
+   "record": 152,
+   "overhead_percent": 36.8
+  },
+  {
+   "case": "phase16_80B",
+   "description": "80 bytes: the Phase 16 limit (M17L_VD_TEXT_MAX)",
+   "text_bytes": 80,
+   "payload": 101,
+   "record": 136,
+   "overhead_percent": 41.2
+  },
+  {
+   "case": "long_160B",
+   "description": "160 bytes: MSG_LONG",
+   "text_bytes": 160,
+   "payload": 181,
+   "record": 216,
+   "overhead_percent": 25.9
+  },
+  {
+   "case": "max_255B",
+   "description": "255 bytes: the model's maximum (M17M_TEXT_MAX)",
+   "text_bytes": 255,
+   "payload": 276,
+   "record": 308,
+   "overhead_percent": 17.2
+  }
+ ],
+ "plans": [
+  {
+   "kib": 16,
+   "raw_bytes": 16384,
+   "sectors": 4,
+   "overhead": {
+    "sector_headers": 96,
+    "gc_reserve": 8144,
+    "fixed_categories": 2500,
+    "headroom": 814,
+    "record_headers_note": "each record costs 32 B of header, commit and obsolete units"
+   },
+   "limit_bytes": 8144,
+   "message_budget": 4830,
+   "voice_budget": 0,
+   "voice_share": 0.0,
+   "fixed_categories": [
+    {
+     "category": "settings",
+     "count": 8,
+     "record_bytes": 80,
+     "bytes": 640
+    },
+    {
+     "category": "quick replies",
+     "count": 8,
+     "record_bytes": 80,
+     "bytes": 640
+    },
+    {
+     "category": "aliases / favorites",
+     "count": 8,
+     "record_bytes": 64,
+     "bytes": 512
+    },
+    {
+     "category": "drafts",
+     "count": 2,
+     "record_bytes": 128,
+     "bytes": 256
+    },
+    {
+     "category": "conversations",
+     "count": 8,
+     "record_bytes": 52,
+     "bytes": 416
+    },
+    {
+     "category": "meta (id floor)",
+     "count": 1,
+     "record_bytes": 36,
+     "bytes": 36
+    }
+   ],
+   "efficiency_typical": 0.229,
+   "messages_if_all_space": {
+    "short_16B": 113,
+    "typical_48B": 78,
+    "hebrew_48ch": 53,
+    "phase16_80B": 59,
+    "long_160B": 37,
+    "max_255B": 26
+   },
+   "messages_planned": {
+    "short_16B": 67,
+    "typical_48B": 46,
+    "hebrew_48ch": 31,
+    "phase16_80B": 35,
+    "long_160B": 22,
+    "max_255B": 15
+   },
+   "voice_if_all_space": {
+    "5": 7,
+    "10": 3,
+    "15": 2,
+    "30": 1,
+    "60": 0
+   },
+   "voice_planned": {
+    "5": 0,
+    "10": 0,
+    "15": 0,
+    "30": 0,
+    "60": 0
+   },
+   "ram_bytes": 348
+  },
+  {
+   "kib": 32,
+   "raw_bytes": 32768,
+   "sectors": 8,
+   "overhead": {
+    "sector_headers": 192,
+    "gc_reserve": 8144,
+    "fixed_categories": 2500,
+    "headroom": 2443,
+    "record_headers_note": "each record costs 32 B of header, commit and obsolete units"
+   },
+   "limit_bytes": 24432,
+   "message_budget": 19489,
+   "voice_budget": 0,
+   "voice_share": 0.0,
+   "fixed_categories": [
+    {
+     "category": "settings",
+     "count": 8,
+     "record_bytes": 80,
+     "bytes": 640
+    },
+    {
+     "category": "quick replies",
+     "count": 8,
+     "record_bytes": 80,
+     "bytes": 640
+    },
+    {
+     "category": "aliases / favorites",
+     "count": 8,
+     "record_bytes": 64,
+     "bytes": 512
+    },
+    {
+     "category": "drafts",
+     "count": 2,
+     "record_bytes": 128,
+     "bytes": 256
+    },
+    {
+     "category": "conversations",
+     "count": 8,
+     "record_bytes": 52,
+     "bytes": 416
+    },
+    {
+     "category": "meta (id floor)",
+     "count": 1,
+     "record_bytes": 36,
+     "bytes": 36
+    }
+   ],
+   "efficiency_typical": 0.343,
+   "messages_if_all_space": {
+    "short_16B": 339,
+    "typical_48B": 234,
+    "hebrew_48ch": 160,
+    "phase16_80B": 179,
+    "long_160B": 113,
+    "max_255B": 79
+   },
+   "messages_planned": {
+    "short_16B": 270,
+    "typical_48B": 187,
+    "hebrew_48ch": 128,
+    "phase16_80B": 143,
+    "long_160B": 90,
+    "max_255B": 63
+   },
+   "voice_if_all_space": {
+    "5": 21,
+    "10": 7,
+    "15": 7,
+    "30": 3,
+    "60": 2
+   },
+   "voice_planned": {
+    "5": 0,
+    "10": 0,
+    "15": 0,
+    "30": 0,
+    "60": 0
+   },
+   "ram_bytes": 396
+  },
+  {
+   "kib": 64,
+   "raw_bytes": 65536,
+   "sectors": 16,
+   "overhead": {
+    "sector_headers": 384,
+    "gc_reserve": 8144,
+    "fixed_categories": 6692,
+    "headroom": 5700,
+    "record_headers_note": "each record costs 32 B of header, commit and obsolete units"
+   },
+   "limit_bytes": 57008,
+   "message_budget": 44616,
+   "voice_budget": 0,
+   "voice_share": 0.0,
+   "fixed_categories": [
+    {
+     "category": "settings",
+     "count": 8,
+     "record_bytes": 80,
+     "bytes": 640
+    },
+    {
+     "category": "quick replies",
+     "count": 16,
+     "record_bytes": 80,
+     "bytes": 1280
+    },
+    {
+     "category": "aliases / favorites",
+     "count": 32,
+     "record_bytes": 64,
+     "bytes": 2048
+    },
+    {
+     "category": "drafts",
+     "count": 8,
+     "record_bytes": 128,
+     "bytes": 1024
+    },
+    {
+     "category": "conversations",
+     "count": 32,
+     "record_bytes": 52,
+     "bytes": 1664
+    },
+    {
+     "category": "meta (id floor)",
+     "count": 1,
+     "record_bytes": 36,
+     "bytes": 36
+    }
+   ],
+   "efficiency_typical": 0.401,
+   "messages_if_all_space": {
+    "short_16B": 791,
+    "typical_48B": 548,
+    "hebrew_48ch": 375,
+    "phase16_80B": 419,
+    "long_160B": 263,
+    "max_255B": 185
+   },
+   "messages_planned": {
+    "short_16B": 619,
+    "typical_48B": 429,
+    "hebrew_48ch": 293,
+    "phase16_80B": 328,
+    "long_160B": 206,
+    "max_255B": 144
+   },
+   "voice_if_all_space": {
+    "5": 45,
+    "10": 15,
+    "15": 15,
+    "30": 7,
+    "60": 4
+   },
+   "voice_planned": {
+    "5": 0,
+    "10": 0,
+    "15": 0,
+    "30": 0,
+    "60": 0
+   },
+   "ram_bytes": 492
+  },
+  {
+   "kib": 128,
+   "raw_bytes": 131072,
+   "sectors": 32,
+   "overhead": {
+    "sector_headers": 768,
+    "gc_reserve": 8144,
+    "fixed_categories": 6692,
+    "headroom": 12216,
+    "record_headers_note": "each record costs 32 B of header, commit and obsolete units"
+   },
+   "limit_bytes": 122160,
+   "message_budget": 77439,
+   "voice_budget": 25813,
+   "voice_share": 0.25,
+   "fixed_categories": [
+    {
+     "category": "settings",
+     "count": 8,
+     "record_bytes": 80,
+     "bytes": 640
+    },
+    {
+     "category": "quick replies",
+     "count": 16,
+     "record_bytes": 80,
+     "bytes": 1280
+    },
+    {
+     "category": "aliases / favorites",
+     "count": 32,
+     "record_bytes": 64,
+     "bytes": 2048
+    },
+    {
+     "category": "drafts",
+     "count": 8,
+     "record_bytes": 128,
+     "bytes": 1024
+    },
+    {
+     "category": "conversations",
+     "count": 32,
+     "record_bytes": 52,
+     "bytes": 1664
+    },
+    {
+     "category": "meta (id floor)",
+     "count": 1,
+     "record_bytes": 36,
+     "bytes": 36
+    }
+   ],
+   "efficiency_typical": 0.43,
+   "messages_if_all_space": {
+    "short_16B": 1696,
+    "typical_48B": 1174,
+    "hebrew_48ch": 803,
+    "phase16_80B": 898,
+    "long_160B": 558,
+    "max_255B": 396
+   },
+   "messages_planned": {
+    "short_16B": 1075,
+    "typical_48B": 744,
+    "hebrew_48ch": 509,
+    "phase16_80B": 569,
+    "long_160B": 358,
+    "max_255B": 251
+   },
+   "voice_if_all_space": {
+    "5": 93,
+    "10": 31,
+    "15": 31,
+    "30": 15,
+    "60": 10
+   },
+   "voice_planned": {
+    "5": 21,
+    "10": 7,
+    "15": 7,
+    "30": 3,
+    "60": 2
+   },
+   "ram_bytes": 684
+  },
+  {
+   "kib": 256,
+   "raw_bytes": 262144,
+   "sectors": 64,
+   "overhead": {
+    "sector_headers": 1536,
+    "gc_reserve": 8144,
+    "fixed_categories": 6692,
+    "headroom": 25246,
+    "record_headers_note": "each record costs 32 B of header, commit and obsolete units"
+   },
+   "limit_bytes": 252464,
+   "message_budget": 165395,
+   "voice_budget": 55131,
+   "voice_share": 0.25,
+   "fixed_categories": [
+    {
+     "category": "settings",
+     "count": 8,
+     "record_bytes": 80,
+     "bytes": 640
+    },
+    {
+     "category": "quick replies",
+     "count": 16,
+     "record_bytes": 80,
+     "bytes": 1280
+    },
+    {
+     "category": "aliases / favorites",
+     "count": 32,
+     "record_bytes": 64,
+     "bytes": 2048
+    },
+    {
+     "category": "drafts",
+     "count": 8,
+     "record_bytes": 128,
+     "bytes": 1024
+    },
+    {
+     "category": "conversations",
+     "count": 32,
+     "record_bytes": 52,
+     "bytes": 1664
+    },
+    {
+     "category": "meta (id floor)",
+     "count": 1,
+     "record_bytes": 36,
+     "bytes": 36
+    }
+   ],
+   "efficiency_typical": 0.444,
+   "messages_if_all_space": {
+    "short_16B": 3506,
+    "typical_48B": 2427,
+    "hebrew_48ch": 1638,
+    "phase16_80B": 1827,
+    "long_160B": 1134,
+    "max_255B": 819
+   },
+   "messages_planned": {
+    "short_16B": 2297,
+    "typical_48B": 1590,
+    "hebrew_48ch": 1088,
+    "phase16_80B": 1216,
+    "long_160B": 756,
+    "max_255B": 536
+   },
+   "voice_if_all_space": {
+    "5": 189,
+    "10": 63,
+    "15": 63,
+    "30": 31,
+    "60": 20
+   },
+   "voice_planned": {
+    "5": 42,
+    "10": 14,
+    "15": 14,
+    "30": 7,
+    "60": 4
+   },
+   "ram_bytes": 1068
+  },
+  {
+   "kib": 512,
+   "raw_bytes": 524288,
+   "sectors": 128,
+   "overhead": {
+    "sector_headers": 3072,
+    "gc_reserve": 8144,
+    "fixed_categories": 6692,
+    "headroom": 51307,
+    "record_headers_note": "each record costs 32 B of header, commit and obsolete units"
+   },
+   "limit_bytes": 513072,
+   "message_budget": 341305,
+   "voice_budget": 113768,
+   "voice_share": 0.25,
+   "fixed_categories": [
+    {
+     "category": "settings",
+     "count": 8,
+     "record_bytes": 80,
+     "bytes": 640
+    },
+    {
+     "category": "quick replies",
+     "count": 16,
+     "record_bytes": 80,
+     "bytes": 1280
+    },
+    {
+     "category": "aliases / favorites",
+     "count": 32,
+     "record_bytes": 64,
+     "bytes": 2048
+    },
+    {
+     "category": "drafts",
+     "count": 8,
+     "record_bytes": 128,
+     "bytes": 1024
+    },
+    {
+     "category": "conversations",
+     "count": 32,
+     "record_bytes": 52,
+     "bytes": 1664
+    },
+    {
+     "category": "meta (id floor)",
+     "count": 1,
+     "record_bytes": 36,
+     "bytes": 36
+    }
+   ],
+   "efficiency_typical": 0.452,
+   "messages_if_all_space": {
+    "short_16B": 7112,
+    "typical_48B": 4933,
+    "hebrew_48ch": 3302,
+    "phase16_80B": 3683,
+    "long_160B": 2286,
+    "max_255B": 1651
+   },
+   "messages_planned": {
+    "short_16B": 4740,
+    "typical_48B": 3281,
+    "hebrew_48ch": 2236,
+    "phase16_80B": 2494,
+    "long_160B": 1548,
+    "max_255B": 1108
+   },
+   "voice_if_all_space": {
+    "5": 381,
+    "10": 127,
+    "15": 127,
+    "30": 63,
+    "60": 42
+   },
+   "voice_planned": {
+    "5": 87,
+    "10": 29,
+    "15": 29,
+    "30": 14,
+    "60": 9
+   },
+   "ram_bytes": 1836
+  },
+  {
+   "kib": 1024,
+   "raw_bytes": 1048576,
+   "sectors": 256,
+   "overhead": {
+    "sector_headers": 6144,
+    "gc_reserve": 8144,
+    "fixed_categories": 6692,
+    "headroom": 103428,
+    "record_headers_note": "each record costs 32 B of header, commit and obsolete units"
+   },
+   "limit_bytes": 1034288,
+   "message_budget": 693126,
+   "voice_budget": 231042,
+   "voice_share": 0.25,
+   "fixed_categories": [
+    {
+     "category": "settings",
+     "count": 8,
+     "record_bytes": 80,
+     "bytes": 640
+    },
+    {
+     "category": "quick replies",
+     "count": 16,
+     "record_bytes": 80,
+     "bytes": 1280
+    },
+    {
+     "category": "aliases / favorites",
+     "count": 32,
+     "record_bytes": 64,
+     "bytes": 2048
+    },
+    {
+     "category": "drafts",
+     "count": 8,
+     "record_bytes": 128,
+     "bytes": 1024
+    },
+    {
+     "category": "conversations",
+     "count": 32,
+     "record_bytes": 52,
+     "bytes": 1664
+    },
+    {
+     "category": "meta (id floor)",
+     "count": 1,
+     "record_bytes": 36,
+     "bytes": 36
+    }
+   ],
+   "efficiency_typical": 0.455,
+   "messages_if_all_space": {
+    "short_16B": 14280,
+    "typical_48B": 9945,
+    "hebrew_48ch": 6630,
+    "phase16_80B": 7395,
+    "long_160B": 4590,
+    "max_255B": 3315
+   },
+   "messages_planned": {
+    "short_16B": 9626,
+    "typical_48B": 6664,
+    "hebrew_48ch": 4472,
+    "phase16_80B": 4988,
+    "long_160B": 3096,
+    "max_255B": 2236
+   },
+   "voice_if_all_space": {
+    "5": 765,
+    "10": 255,
+    "15": 255,
+    "30": 127,
+    "60": 85
+   },
+   "voice_planned": {
+    "5": 174,
+    "10": 58,
+    "15": 58,
+    "30": 29,
+    "60": 19
+   },
+   "ram_bytes": 3372
+  },
+  {
+   "kib": 2048,
+   "raw_bytes": 2097152,
+   "sectors": 512,
+   "overhead": {
+    "sector_headers": 12288,
+    "gc_reserve": 8144,
+    "fixed_categories": 6692,
+    "headroom": 207672,
+    "record_headers_note": "each record costs 32 B of header, commit and obsolete units"
+   },
+   "limit_bytes": 2076720,
+   "message_budget": 1396767,
+   "voice_budget": 465589,
+   "voice_share": 0.25,
+   "fixed_categories": [
+    {
+     "category": "settings",
+     "count": 8,
+     "record_bytes": 80,
+     "bytes": 640
+    },
+    {
+     "category": "quick replies",
+     "count": 16,
+     "record_bytes": 80,
+     "bytes": 1280
+    },
+    {
+     "category": "aliases / favorites",
+     "count": 32,
+     "record_bytes": 64,
+     "bytes": 2048
+    },
+    {
+     "category": "drafts",
+     "count": 8,
+     "record_bytes": 128,
+     "bytes": 1024
+    },
+    {
+     "category": "conversations",
+     "count": 32,
+     "record_bytes": 52,
+     "bytes": 1664
+    },
+    {
+     "category": "meta (id floor)",
+     "count": 1,
+     "record_bytes": 36,
+     "bytes": 36
+    }
+   ],
+   "efficiency_typical": 0.456,
+   "messages_if_all_space": {
+    "short_16B": 28616,
+    "typical_48B": 19929,
+    "hebrew_48ch": 13286,
+    "phase16_80B": 14819,
+    "long_160B": 9198,
+    "max_255B": 6643
+   },
+   "messages_planned": {
+    "short_16B": 19320,
+    "typical_48B": 13430,
+    "hebrew_48ch": 8970,
+    "phase16_80B": 10005,
+    "long_160B": 6210,
+    "max_255B": 4485
+   },
+   "voice_if_all_space": {
+    "5": 1533,
+    "10": 511,
+    "15": 511,
+    "30": 255,
+    "60": 170
+   },
+   "voice_planned": {
+    "5": 345,
+    "10": 115,
+    "15": 115,
+    "30": 57,
+    "60": 38
+   },
+   "ram_bytes": 6444
+  },
+  {
+   "kib": 4096,
+   "raw_bytes": 4194304,
+   "sectors": 1024,
+   "overhead": {
+    "sector_headers": 24576,
+    "gc_reserve": 8144,
+    "fixed_categories": 6692,
+    "headroom": 416158,
+    "record_headers_note": "each record costs 32 B of header, commit and obsolete units"
+   },
+   "limit_bytes": 4161584,
+   "message_budget": 2804051,
+   "voice_budget": 934683,
+   "voice_share": 0.25,
+   "fixed_categories": [
+    {
+     "category": "settings",
+     "count": 8,
+     "record_bytes": 80,
+     "bytes": 640
+    },
+    {
+     "category": "quick replies",
+     "count": 16,
+     "record_bytes": 80,
+     "bytes": 1280
+    },
+    {
+     "category": "aliases / favorites",
+     "count": 32,
+     "record_bytes": 64,
+     "bytes": 2048
+    },
+    {
+     "category": "drafts",
+     "count": 8,
+     "record_bytes": 128,
+     "bytes": 1024
+    },
+    {
+     "category": "conversations",
+     "count": 32,
+     "record_bytes": 52,
+     "bytes": 1664
+    },
+    {
+     "category": "meta (id floor)",
+     "count": 1,
+     "record_bytes": 36,
+     "bytes": 36
+    }
+   ],
+   "efficiency_typical": 0.457,
+   "messages_if_all_space": {
+    "short_16B": 57288,
+    "typical_48B": 39897,
+    "hebrew_48ch": 26598,
+    "phase16_80B": 29667,
+    "long_160B": 18414,
+    "max_255B": 13299
+   },
+   "messages_planned": {
+    "short_16B": 38640,
+    "typical_48B": 26910,
+    "hebrew_48ch": 17940,
+    "phase16_80B": 20010,
+    "long_160B": 12420,
+    "max_255B": 8970
+   },
+   "voice_if_all_space": {
+    "5": 3069,
+    "10": 1023,
+    "15": 1023,
+    "30": 511,
+    "60": 341
+   },
+   "voice_planned": {
+    "5": 690,
+    "10": 230,
+    "15": 230,
+    "30": 115,
+    "60": 76
+   },
+   "ram_bytes": 12588
+  }
+ ],
+ "cross_check": {
+  "rows": [
+   {
+    "kib": 16,
+    "case": "typical_48B",
+    "model": 78,
+    "measured": 78
+   },
+   {
+    "kib": 16,
+    "case": "hebrew_48ch",
+    "model": 53,
+    "measured": 53
+   },
+   {
+    "kib": 16,
+    "case": "phase16_80B",
+    "model": 59,
+    "measured": 59
+   },
+   {
+    "kib": 16,
+    "case": "long_160B",
+    "model": 37,
+    "measured": 37
+   },
+   {
+    "kib": 16,
+    "case": "max_255B",
+    "model": 26,
+    "measured": 26
+   },
+   {
+    "kib": 16,
+    "case": "voice_5s",
+    "model": 7,
+    "measured": 7
+   },
+   {
+    "kib": 16,
+    "case": "voice_10s",
+    "model": 3,
+    "measured": 3
+   },
+   {
+    "kib": 16,
+    "case": "voice_15s",
+    "model": 2,
+    "measured": 2
+   },
+   {
+    "kib": 16,
+    "case": "voice_30s",
+    "model": 1,
+    "measured": 1
+   },
+   {
+    "kib": 16,
+    "case": "voice_60s",
+    "model": 0,
+    "measured": 0
+   },
+   {
+    "kib": 32,
+    "case": "typical_48B",
+    "model": 234,
+    "measured": 234
+   },
+   {
+    "kib": 32,
+    "case": "hebrew_48ch",
+    "model": 160,
+    "measured": 160
+   },
+   {
+    "kib": 32,
+    "case": "phase16_80B",
+    "model": 179,
+    "measured": 179
+   },
+   {
+    "kib": 32,
+    "case": "long_160B",
+    "model": 113,
+    "measured": 113
+   },
+   {
+    "kib": 32,
+    "case": "max_255B",
+    "model": 79,
+    "measured": 79
+   },
+   {
+    "kib": 32,
+    "case": "voice_5s",
+    "model": 21,
+    "measured": 21
+   },
+   {
+    "kib": 32,
+    "case": "voice_10s",
+    "model": 7,
+    "measured": 7
+   },
+   {
+    "kib": 32,
+    "case": "voice_15s",
+    "model": 7,
+    "measured": 7
+   },
+   {
+    "kib": 32,
+    "case": "voice_30s",
+    "model": 3,
+    "measured": 3
+   },
+   {
+    "kib": 32,
+    "case": "voice_60s",
+    "model": 2,
+    "measured": 2
+   },
+   {
+    "kib": 64,
+    "case": "typical_48B",
+    "model": 548,
+    "measured": 548
+   },
+   {
+    "kib": 64,
+    "case": "hebrew_48ch",
+    "model": 375,
+    "measured": 375
+   },
+   {
+    "kib": 64,
+    "case": "phase16_80B",
+    "model": 419,
+    "measured": 419
+   },
+   {
+    "kib": 64,
+    "case": "long_160B",
+    "model": 263,
+    "measured": 263
+   },
+   {
+    "kib": 64,
+    "case": "max_255B",
+    "model": 185,
+    "measured": 185
+   },
+   {
+    "kib": 64,
+    "case": "voice_5s",
+    "model": 45,
+    "measured": 45
+   },
+   {
+    "kib": 64,
+    "case": "voice_10s",
+    "model": 15,
+    "measured": 15
+   },
+   {
+    "kib": 64,
+    "case": "voice_15s",
+    "model": 15,
+    "measured": 15
+   },
+   {
+    "kib": 64,
+    "case": "voice_30s",
+    "model": 7,
+    "measured": 8
+   },
+   {
+    "kib": 64,
+    "case": "voice_60s",
+    "model": 4,
+    "measured": 4
+   },
+   {
+    "kib": 128,
+    "case": "typical_48B",
+    "model": 1174,
+    "measured": 1174
+   },
+   {
+    "kib": 128,
+    "case": "hebrew_48ch",
+    "model": 803,
+    "measured": 803
+   },
+   {
+    "kib": 128,
+    "case": "phase16_80B",
+    "model": 898,
+    "measured": 898
+   },
+   {
+    "kib": 128,
+    "case": "long_160B",
+    "model": 558,
+    "measured": 558
+   },
+   {
+    "kib": 128,
+    "case": "max_255B",
+    "model": 396,
+    "measured": 396
+   },
+   {
+    "kib": 128,
+    "case": "voice_5s",
+    "model": 93,
+    "measured": 93
+   },
+   {
+    "kib": 128,
+    "case": "voice_10s",
+    "model": 31,
+    "measured": 31
+   },
+   {
+    "kib": 128,
+    "case": "voice_15s",
+    "model": 31,
+    "measured": 31
+   },
+   {
+    "kib": 128,
+    "case": "voice_30s",
+    "model": 15,
+    "measured": 16
+   },
+   {
+    "kib": 128,
+    "case": "voice_60s",
+    "model": 10,
+    "measured": 10
+   },
+   {
+    "kib": 256,
+    "case": "typical_48B",
+    "model": 2427,
+    "measured": 2427
+   },
+   {
+    "kib": 256,
+    "case": "hebrew_48ch",
+    "model": 1638,
+    "measured": 1638
+   },
+   {
+    "kib": 256,
+    "case": "phase16_80B",
+    "model": 1827,
+    "measured": 1827
+   },
+   {
+    "kib": 256,
+    "case": "long_160B",
+    "model": 1134,
+    "measured": 1134
+   },
+   {
+    "kib": 256,
+    "case": "max_255B",
+    "model": 819,
+    "measured": 819
+   },
+   {
+    "kib": 256,
+    "case": "voice_5s",
+    "model": 189,
+    "measured": 189
+   },
+   {
+    "kib": 256,
+    "case": "voice_10s",
+    "model": 63,
+    "measured": 63
+   },
+   {
+    "kib": 256,
+    "case": "voice_15s",
+    "model": 63,
+    "measured": 63
+   },
+   {
+    "kib": 256,
+    "case": "voice_30s",
+    "model": 31,
+    "measured": 32
+   },
+   {
+    "kib": 256,
+    "case": "voice_60s",
+    "model": 20,
+    "measured": 20
+   },
+   {
+    "kib": 512,
+    "case": "typical_48B",
+    "model": 4933,
+    "measured": 4933
+   },
+   {
+    "kib": 512,
+    "case": "hebrew_48ch",
+    "model": 3302,
+    "measured": 3302
+   },
+   {
+    "kib": 512,
+    "case": "phase16_80B",
+    "model": 3683,
+    "measured": 3683
+   },
+   {
+    "kib": 512,
+    "case": "long_160B",
+    "model": 2286,
+    "measured": 2286
+   },
+   {
+    "kib": 512,
+    "case": "max_255B",
+    "model": 1651,
+    "measured": 1651
+   },
+   {
+    "kib": 512,
+    "case": "voice_5s",
+    "model": 381,
+    "measured": 381
+   },
+   {
+    "kib": 512,
+    "case": "voice_10s",
+    "model": 127,
+    "measured": 127
+   },
+   {
+    "kib": 512,
+    "case": "voice_15s",
+    "model": 127,
+    "measured": 127
+   },
+   {
+    "kib": 512,
+    "case": "voice_30s",
+    "model": 63,
+    "measured": 64
+   },
+   {
+    "kib": 512,
+    "case": "voice_60s",
+    "model": 42,
+    "measured": 42
+   },
+   {
+    "kib": 1024,
+    "case": "typical_48B",
+    "model": 9945,
+    "measured": 9945
+   },
+   {
+    "kib": 1024,
+    "case": "hebrew_48ch",
+    "model": 6630,
+    "measured": 6630
+   },
+   {
+    "kib": 1024,
+    "case": "phase16_80B",
+    "model": 7395,
+    "measured": 7395
+   },
+   {
+    "kib": 1024,
+    "case": "long_160B",
+    "model": 4590,
+    "measured": 4590
+   },
+   {
+    "kib": 1024,
+    "case": "max_255B",
+    "model": 3315,
+    "measured": 3315
+   },
+   {
+    "kib": 1024,
+    "case": "voice_5s",
+    "model": 765,
+    "measured": 765
+   },
+   {
+    "kib": 1024,
+    "case": "voice_10s",
+    "model": 255,
+    "measured": 255
+   },
+   {
+    "kib": 1024,
+    "case": "voice_15s",
+    "model": 255,
+    "measured": 255
+   },
+   {
+    "kib": 1024,
+    "case": "voice_30s",
+    "model": 127,
+    "measured": 128
+   },
+   {
+    "kib": 1024,
+    "case": "voice_60s",
+    "model": 85,
+    "measured": 85
+   },
+   {
+    "kib": 2048,
+    "case": "typical_48B",
+    "model": 19929,
+    "measured": 19929
+   },
+   {
+    "kib": 2048,
+    "case": "hebrew_48ch",
+    "model": 13286,
+    "measured": 13286
+   },
+   {
+    "kib": 2048,
+    "case": "phase16_80B",
+    "model": 14819,
+    "measured": 14819
+   },
+   {
+    "kib": 2048,
+    "case": "long_160B",
+    "model": 9198,
+    "measured": 9198
+   },
+   {
+    "kib": 2048,
+    "case": "max_255B",
+    "model": 6643,
+    "measured": 6643
+   },
+   {
+    "kib": 2048,
+    "case": "voice_5s",
+    "model": 1533,
+    "measured": 1533
+   },
+   {
+    "kib": 2048,
+    "case": "voice_10s",
+    "model": 511,
+    "measured": 511
+   },
+   {
+    "kib": 2048,
+    "case": "voice_15s",
+    "model": 511,
+    "measured": 511
+   },
+   {
+    "kib": 2048,
+    "case": "voice_30s",
+    "model": 255,
+    "measured": 256
+   },
+   {
+    "kib": 2048,
+    "case": "voice_60s",
+    "model": 170,
+    "measured": 170
+   },
+   {
+    "kib": 4096,
+    "case": "typical_48B",
+    "model": 39897,
+    "measured": 39897
+   },
+   {
+    "kib": 4096,
+    "case": "hebrew_48ch",
+    "model": 26598,
+    "measured": 26598
+   },
+   {
+    "kib": 4096,
+    "case": "phase16_80B",
+    "model": 29667,
+    "measured": 29667
+   },
+   {
+    "kib": 4096,
+    "case": "long_160B",
+    "model": 18414,
+    "measured": 18414
+   },
+   {
+    "kib": 4096,
+    "case": "max_255B",
+    "model": 13299,
+    "measured": 13299
+   },
+   {
+    "kib": 4096,
+    "case": "voice_5s",
+    "model": 3069,
+    "measured": 3069
+   },
+   {
+    "kib": 4096,
+    "case": "voice_10s",
+    "model": 1023,
+    "measured": 1023
+   },
+   {
+    "kib": 4096,
+    "case": "voice_15s",
+    "model": 1023,
+    "measured": 1023
+   },
+   {
+    "kib": 4096,
+    "case": "voice_30s",
+    "model": 511,
+    "measured": 512
+   },
+   {
+    "kib": 4096,
+    "case": "voice_60s",
+    "model": 341,
+    "measured": 341
+   }
+  ],
+  "worst_relative_difference": 0.125
+ }
+}
