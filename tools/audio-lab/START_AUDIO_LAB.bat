@@ -1,0 +1,14 @@
+@echo off
+rem SPDX-License-Identifier: MIT
+rem Start the M17Link audio lab on http://127.0.0.1:8765 and open it in the default browser. Local only.
+setlocal
+chcp 65001 >nul
+set "PYTHONUTF8=1"
+cd /d "%~dp0"
+if not exist ".venv\Scripts\python.exe" (
+  echo The lab is not installed yet. Run INSTALL_AUDIO_LAB.bat first.
+  pause & exit /b 1
+)
+echo Close this window to stop the lab.
+".venv\Scripts\python.exe" -m audiolab serve %*
+if errorlevel 1 pause

@@ -1,0 +1,3 @@
+# Optional: desktop playback / recording from the command line (python -m audiolab play|record).
+# The browser UI does not need it. sounddevice bundles PortAudio on Windows; Linux needs libportaudio2.
+sounddevice>=0.4.6

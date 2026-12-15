@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M17Link Audio Lab</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/i18n.js" defer></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">◉</span><div><h1 data-i18n="title">M17Link Audio Lab</h1>
+    <div class="sub" data-i18n="subtitle">Offline Codec 2 laboratory · host only · no radio, no RF</div></div></div>
+  <div class="top-right">
+    <label class="inline"><span data-i18n="backend">Codec backend</span>
+      <select id="backend"></select></label>
+    <span id="status-pill" class="pill">…</span>
+    <button id="lang" class="ghost" title="עברית / English">עברית</button>
+  </div>
+</header>
+<div class="banner" data-i18n="banner">Local desktop processing only. What you hear is Codec 2 on this computer, not the radio's RF path, speaker or microphone.</div>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="analyze" role="tab" data-i18n="tab_analyze">Compare</button>
+  <button class="tab" data-tab="monitor" role="tab" data-i18n="tab_monitor">Live loopback</button>
+  <button class="tab" data-tab="about" role="tab" data-i18n="tab_about">Diagnostics</button>
+</nav>
+
+<main id="tab-analyze" class="tabpane active">
+  <aside class="side">
+    <section class="card">
+      <h2 data-i18n="source">1. Source</h2>
+      <div id="drop" class="drop">
+        <input type="file" id="file" accept=".wav,audio/wav,audio/x-wav" hidden>
+        <button id="pick" class="primary" data-i18n="import">Import WAV…</button>
+        <div class="hint" data-i18n="drop_hint">or drop a .wav file here</div>
+      </div>
+      <label class="stack"><span data-i18n="demo">Demonstration recording</span>
+        <div class="row"><select id="demo"></select><button id="load-demo" data-i18n="load">Load</button></div></label>
+      <div class="rec">
+        <div class="rec-head" data-i18n="record">Record from microphone</div>
+        <label class="check"><input type="checkbox" id="rec-consent"> <span data-i18n="rec_consent">I want to record my own voice now. The recording stays on this computer.</span></label>
+        <label class="check"><input type="checkbox" id="rec-keep"> <span data-i18n="rec_keep">Keep a copy in the local recordings folder</span></label>
+        <div class="row"><button id="rec-start" class="danger" disabled data-i18n="rec_start">● Record</button>
+          <button id="rec-stop" disabled data-i18n="rec_stop">■ Stop</button><span id="rec-time" class="mono">0.0 s</span></div>
+        <div class="meter"><div id="rec-meter"></div></div>
+      </div>
+      <div id="src-info" class="srcinfo"></div>
+    </section>
+    <section class="card">
+      <h2 data-i18n="processing">2. Pre-processing (optional)</h2>
+      <label class="stack"><span data-i18n="preset">Preset</span><select id="preset"></select></label>
+      <div id="stages" class="stages"></div>
+    </section>
+    <section class="card">
+      <h2 data-i18n="codec">3. Codec</h2>
+      <label class="check"><input type="checkbox" id="m3200" checked> Codec 2 3200 <span class="muted" dir="ltr">(20 ms, 64 bit)</span></label>
+      <label class="check"><input type="checkbox" id="m1600" checked> Codec 2 1600 <span class="muted" dir="ltr">(40 ms, 64 bit)</span></label>
+      <button id="process" class="primary wide" disabled data-i18n="process">Process</button>
+      <div id="busy" class="busy hidden"><span class="spinner"></span><span data-i18n="working">Processing…</span></div>
+    </section>
+    <section class="card">
+      <h2 data-i18n="export">4. Export</h2>
+      <button id="export" class="wide" disabled data-i18n="export_btn">Export WAV files and report</button>
+      <button id="open-results" class="wide ghost" data-i18n="open_results">Open results folder</button>
+      <div id="export-info" class="exportinfo"></div>
+    </section>
+  </aside>
+
+  <section class="main">
+    <div class="transport card">
+      <button id="play" class="primary round" disabled title="Space">▶</button>
+      <button id="stop" class="round" disabled>■</button>
+      <div class="ab" id="ab" role="radiogroup" aria-label="A/B"></div>
+      <div class="timeline"><input type="range" id="pos" min="0" max="1000" value="0" disabled>
+        <span id="time" class="mono">0:00.0 / 0:00.0</span></div>
+      <label class="vol"><span data-i18n="volume">Volume</span><input type="range" id="vol" min="0" max="100" value="70"><span id="vol-v" class="mono">70%</span></label>
+      <label class="check small"><input type="checkbox" id="show-spec" checked> <span data-i18n="spectrogram">Spectrogram</span></label>
+    </div>
+    <div id="warnings"></div>
+    <div id="empty" class="empty">
+      <div class="big">♪</div>
+      <p data-i18n="empty1">Load a demonstration recording or import a WAV file, then press Process.</p>
+      <p class="muted" data-i18n="empty2">Keys: Space play/pause · 1–5 switch track at the same position · ←/→ 1 s</p>
+    </div>
+    <div id="tracks"></div>
+    <div id="compare" class="card hidden">
+      <h2 data-i18n="comparison">Original vs 3200 vs 1600</h2>
+      <div class="tablewrap"><table id="cmp"></table></div>
+      <p class="muted small" data-i18n="metrics_note">Objective indicators only. STOI estimates intelligibility, LSD measures spectral distortion, the envelope correlation compares loudness contours. SI-SDR is shown to illustrate that waveform metrics do not suit parametric codecs. None of these replaces listening, and none is a MOS.</p>
+    </div>
+  </section>
+</main>
+
+<main id="tab-monitor" class="tabpane">
+  <section class="card monitor">
+    <h2 data-i18n="mon_title">Live local loopback (microphone → Codec 2 → headphones)</h2>
+    <p class="muted" data-i18n="mon_intro">Mode A (record, then play) is the Record button on the Compare tab. Mode B below hears your voice through the codec while you speak. Nothing is sent to a radio; audio stays inside this computer.</p>
+    <div class="grid2">
+      <div>
+        <label class="stack"><span data-i18n="mon_codec">Codec mode</span><select id="mon-mode"><option value="3200">Codec 2 3200</option><option value="1600">Codec 2 1600</option></select></label>
+        <label class="check warnbox"><input type="checkbox" id="mon-headphones"> <span data-i18n="mon_headphones">I am wearing headphones (required: speakers would feed back into the microphone)</span></label>
+        <label class="check"><input type="checkbox" id="mon-consent"> <span data-i18n="mon_consent">Use my microphone for live monitoring now</span></label>
+        <div class="row"><button id="mon-start" class="danger" disabled data-i18n="mon_start">Start monitoring</button><button id="mon-stop" disabled data-i18n="mon_stop">Stop</button></div>
+        <label class="vol"><span data-i18n="volume">Volume</span><input type="range" id="mon-vol" min="0" max="100" value="30"><span id="mon-vol-v" class="mono">30%</span></label>
+        <div id="mon-msg" class="msg"></div>
+      </div>
+      <div>
+        <div class="lbl" data-i18n="mon_in">Input level</div><div class="meter big"><div id="mon-in"></div></div><div id="mon-in-v" class="mono small">– dBFS</div>
+        <div class="lbl" data-i18n="mon_out">Decoded output level</div><div class="meter big"><div id="mon-out"></div></div><div id="mon-out-v" class="mono small">– dBFS</div>
+        <table class="lat" id="mon-lat"></table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<main id="tab-about" class="tabpane">
+  <section class="card"><h2 data-i18n="diag">Diagnostics</h2><pre id="diag" class="mono"></pre></section>
+</main>
+<div id="toast" class="toast hidden" role="alert"></div>
+</body>
+</html>

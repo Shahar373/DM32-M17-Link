@@ -1,0 +1,17 @@
+scenarios:
+  erased_memory_mounts_empty               PASS  8 blank sectors
+  sector_boundaries_large_records          PASS  1.0-1.6 KB records, 10 keys, 200 writes
+  program_restrictions_respected           PASS  page 0, alignment 0, 0->1 0
+  invalid_record_length_isolated           PASS  the record after the bad header is found by resync
+  duplicate_record_ids_resolved            PASS  newest kept, older marked obsolete at mount
+  full_storage_exhaustion                  PASS  105 records of 200 B fit; then FULL with nothing lost
+  repeated_full_storage_cycles             PASS  20 delete-half/refill cycles at 100 % use
+  independent_categories                   PASS  a full message quota does not block or touch settings
+  repeated_boot_writes_nothing             PASS  1000 boots wrote 0 bytes and erased 0 sectors
+  interrupted_gc_and_erase                 PASS  300 erases torn inside garbage collection; every completed write survived
+  repeated_schema_migrations               PASS  50 rounds of v0 records upgraded to v1
+  unknown_record_version_preserved         PASS  version 200 record: NEWER, never rewritten
+  invalid_unicode_inputs                   PASS  refused as is; accepted after sanitizing (U+FFFD)
+  long_hebrew_strings                      PASS  127 Hebrew letters (254 bytes) round-trip
+  location_sharing_off_after_restart       PASS  RAM only; no stored tag can turn it on
+scenarios: PASS (0 failures)
