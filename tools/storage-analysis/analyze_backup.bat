@@ -9,7 +9,7 @@ set "HERE=%~dp0"
 if "%~1"=="" (
   echo Drag a backup file onto analyze_backup.bat, or give its path.
   echo גררו קובץ גיבוי אל הקובץ הזה, או כתבו את הנתיב שלו.
-  pause
+  if not defined M17_NOPAUSE pause
   exit /b 2
 )
 set "PY=py -3"
@@ -22,8 +22,8 @@ if "%~2"=="" (
 )
 if errorlevel 1 (
   echo The analysis did not finish. / הניתוח לא הסתיים.
-  pause
+  if not defined M17_NOPAUSE pause
   exit /b 1
 )
-start "" "%OUT%\report.html"
-pause
+if not defined M17_NO_OPEN start "" "%OUT%\report.html"
+if not defined M17_NOPAUSE pause

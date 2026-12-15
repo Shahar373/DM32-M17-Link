@@ -86,3 +86,12 @@ def test_sounddevice_missing(monkeypatch):
     monkeypatch.setattr(builtins, "__import__", fake)
     st = audio_io.device_status()
     assert st["available"] is False and "PortAudio" in st["reason"]
+
+
+def test_selftest_mode_reports_missing_backends():
+    """Phase 16.4: the self-test names its mode, so a reduced run is never reported as the full one."""
+    from audiolab.cli import selftest_mode
+    full = {k: {"available": True} for k in ("reference", "system", "radio-fx", "ref-pinned")}
+    assert selftest_mode(full) == ("full", [])
+    part = dict(full, **{"radio-fx": {"available": False}, "ref-pinned": {"available": False}})
+    assert selftest_mode(part) == ("reduced", ["radio-fx", "ref-pinned"])

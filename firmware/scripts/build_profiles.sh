@@ -4,13 +4,16 @@
 # This only BUILDS images. It never flashes; flashing is a separate operator-approved step
 # (docs/development/BUILD_GUIDE.md, section "Hardware gate").
 #   firmware/scripts/build_profiles.sh [profile ...]
+#   firmware/scripts/build_profiles.sh --prepare     sync our sources and apply the overlays only (no toolchain)
+#   firmware/scripts/build_profiles.sh --vars PROFILE
 set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 W=${M17LINK_FW_WORK:-$HERE/_work}
 TC=$W/toolchain/opt/csky-elf/bin/
 SRC=${M17LINK_FW_TREE:-$W/pr}
-[ -x "${TC}csky-elf-gcc" ] || { echo "run firmware/scripts/fetch_toolchain.sh first" >&2; exit 1; }
-[ -d "$SRC" ] || { echo "run firmware/scripts/fetch_radiofoundry.sh first" >&2; exit 1; }
+# --vars and --prepare build nothing, so they need no toolchain
+case "${1-}" in --vars|--prepare) ;; *) [ -x "${TC}csky-elf-gcc" ] || { echo "run firmware/scripts/fetch_toolchain.sh first" >&2; exit 1; } ;; esac
+[ "${1-}" = --vars ] || [ -d "$SRC" ] || { echo "run firmware/scripts/fetch_radiofoundry.sh first" >&2; exit 1; }
 
 DAILY="CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n \
 CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n \
@@ -120,6 +123,7 @@ IDV="RFOUNDRY_GIT_TIME=$GIT_TIME BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/D
 # other targets by hand). Without the identity, a later make relinks the image with another stamp and it no longer
 # matches the objects (the relink kit then reports a different image)
 if [ "${1-}" = "--vars" ]; then echo "$IDV $(vars "$2")"; exit 0; fi
+if [ "${1-}" = "--prepare" ]; then PREPARE=1; shift; fi
 [ $# -gt 0 ] || set -- m17link-daily m17link-integration m17link-experimental m17link-daily-5b m17link-experimental-5b baseline lab-rx-only m17-voice m17-voice-packet m17-full-exp daily-no-kiss daily daily-rx-only daily-aprs \
 	daily-rx-only-novoice
 # DM32-M17-Link's own sources (TNC, port layer, KISS codec, RadioFoundry bindings) into core/m17link
@@ -138,6 +142,9 @@ else
 	done
 	echo "$want" > "$stamp"
 fi
+# --prepare: the tree with our sources and the overlays, and nothing built (Phase 16.4: the host simulator's CI job,
+# which needs no toolchain). Every check above still runs
+[ "${PREPARE:-0}" = 1 ] && { echo "prepared $SRC (overlays $(echo "$want" | cut -c1-12)); nothing built"; exit 0; }
 for p in "$@"; do
 	v=$(vars "$p")
 	elf="build/m17link-$p/rfoundry_dm32.elf"

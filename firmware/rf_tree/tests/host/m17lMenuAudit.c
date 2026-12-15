@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The DM32-M17-Link Authors
 // DM32-M17-Link menu audit (Session 3, overlay 0202): walks the DM32's menus in the simulator, 240x320 with the full
-// keypad, and prints every screen reached with OK from Home: its path of keys, depth, screen name, row count and the
-// label of each row. The output is the raw inventory behind docs/development/RADIO_MENU_AUDIT.md.
-// Only OK and Down are pressed, so nothing transmits (the simulator has no RF anyway). A screen that would write the
-// codeplug or reset the radio is listed, not entered: the walk stops at "confirm", "discard" and "zonedel".
+// keypad, and prints every screen reached with OK or # from Home: its path of keys, depth, screen name, row count and
+// the label of each row. The output is the raw inventory behind docs/development/RADIO_MENU_AUDIT.md.
+// Only OK, Down and # (the context key, "ctx": Phase 16.4, IR-19A-6, so the Chats of Messenger V2 are reached) are
+// pressed. A screen that would write the codeplug or reset the radio is listed, not entered: the walk stops at
+// "confirm", "discard" and "zonedel". Every step is checked against the simulator's record: a step that starts a
+// transmission, queues or sends a message, sends a radio check or call alert, or writes the codeplug is reported and
+// not followed; one reached through # fails --check (the simulator has no RF and no codeplug: it only counts requests).
 //   m17lMenuAudit [max_depth]        default 4
 //   m17lMenuAudit --check            the navigation rules instead (exit 1 on a failure): Back leaves every screen one
 //                                    level up, no Tools row is a dead end, Hub 8 opens M17 messages (CONFIG_M17LINK_MENU)
@@ -20,7 +23,7 @@
 
 static const sim_geom_t *geom;
 static int max_depth = 4;
-static unsigned screens, fails;
+static unsigned screens, fails, ctx_screens, external;
 static bool check;
 
 static bool go(const char *path, ui_app_status_t *st)
@@ -30,6 +33,31 @@ static bool go(const char *path, ui_app_status_t *st)
 	if (path[0] && !sim_run(path, err, sizeof err))
 		return false;
 	ui_app_status(st);
+	return true;
+}
+
+// what a step asked of the outside world (sim_reset clears the record, so this is the last path's own)
+static unsigned ext_ops(void)
+{
+	return sim_rec.tx_count + sim_rec.codeplug_writes + sim_rec.radio_checks + sim_rec.call_alerts +
+	       sim_rec.messages_sent + sim_rec.m17_queued;
+}
+
+static bool external_step(const char *path)
+{
+	unsigned n = ext_ops();
+	if (n == 0)
+		return false;
+	// a step reached through # must ask for nothing; the OK walk's in-place rows (a codeplug save, a DMR text) are
+	// listed as before: the simulator only counts the request, and the walk does not go past it
+	bool ctx = strstr(path, "ctx") != NULL;
+	external++;
+	printf("%s \"%s\": external operation requested (tx %u, codeplug %u, checks %u, alerts %u, sent %u, m17 %u); not followed\n",
+	       check && ctx ? "FAIL" : "# STOP", path, (unsigned)sim_rec.tx_count, (unsigned)sim_rec.codeplug_writes,
+	       (unsigned)sim_rec.radio_checks, (unsigned)sim_rec.call_alerts, (unsigned)sim_rec.messages_sent,
+	       (unsigned)sim_rec.m17_queued);
+	if (check && ctx)
+		fails++;
 	return true;
 }
 
@@ -58,7 +86,7 @@ static bool data_list(const char *name)
 static void walk(const char *path, int depth, const char *parent)
 {
 	ui_app_status_t st;
-	if (!go(path, &st))
+	if (!go(path, &st) || external_step(path))
 		return;
 	char name[48];
 	snprintf(name, sizeof name, "%s", st.screen);
@@ -112,7 +140,7 @@ static void walk(const char *path, int depth, const char *parent)
 			strncat(p, " down", sizeof p - strlen(p) - 1);
 		strncat(p, " ok", sizeof p - strlen(p) - 1);
 		ui_app_status_t s;
-		if (!go(p, &s))
+		if (!go(p, &s) || external_step(p))
 			continue;
 		if (s.depth <= st.depth || strcmp(s.screen, name) == 0) {
 			if (!check)
@@ -122,6 +150,24 @@ static void walk(const char *path, int depth, const char *parent)
 		}
 		walk(p, depth + 1, name);
 	}
+	// # (context key) on this screen: a screen of its own (the Chats from Messages, a context menu) is walked too
+	if (data_list(name))
+		return;
+	char p[PATH_MAX_LEN];
+	ui_app_status_t s;
+	snprintf(p, sizeof p, "%s ctx", path);
+	if (!go(p, &s) || external_step(p))
+		return;
+	if (s.depth <= st.depth || strcmp(s.screen, name) == 0) {
+		if (!check && (strcmp(s.screen, name) != 0 || s.toast[0]))
+			printf("%*s    -> # acts in place (%s)%s%s\n", depth * 2, "", s.screen, s.toast[0] ? ", toast: " : "",
+			       s.toast);
+		return;
+	}
+	if (!check)
+		printf("%*s    -> # opens %s\n", depth * 2, "", s.screen);
+	ctx_screens++;
+	walk(p, depth + 1, name);
 }
 
 int main(int argc, char **argv)
@@ -148,6 +194,7 @@ int main(int argc, char **argv)
 			}
 		}
 	}
-	printf("# %u screens%s\n", screens, check ? (fails ? ", FAILED" : ", navigation checks passed") : "");
+	printf("# %u screens (%u reached through #, %u external steps refused)%s\n", screens, ctx_screens, external,
+	       check ? (fails ? ", FAILED" : ", navigation checks passed") : "");
 	return fails ? 1 : 0;
 }

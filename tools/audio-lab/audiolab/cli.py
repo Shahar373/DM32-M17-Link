@@ -267,12 +267,31 @@ def selftest(verbose: bool = True) -> list[tuple[str, bool, str]]:
     return res
 
 
+def selftest_mode(backends: dict[str, dict]) -> tuple[str, list[str]]:
+    """'full' when every Codec 2 backend of the lab is available, else 'reduced' and the missing ones. The number of
+    checks depends on the backends (two per backend), so a 9/9 run is not the 13/13 one: the mode says which ran."""
+    missing = [k for k, v in backends.items() if not v["available"]]
+    return ("reduced" if missing else "full"), missing
+
+
 def cmd_selftest(a) -> int:
     t0 = time.time()
     res = selftest()
     bad = [r for r in res if not r[1]]
-    print(f"selftest: {len(res) - len(bad)}/{len(res)} passed in {time.time() - t0:.1f} s (offline, no audio devices)")
-    return 0 if not bad else 1
+    from .codecs import available_backends
+    bk = available_backends()
+    mode, missing = selftest_mode(bk)
+    have = [k for k, v in bk.items() if v["available"]]
+    print(f"selftest mode: {mode.upper()} - backends: {', '.join(have) or 'none'}"
+          + (f"; missing: {', '.join(missing)}" if missing else ""))
+    print(f"selftest: {len(res) - len(bad)}/{len(res)} passed in {time.time() - t0:.1f} s (offline, no audio devices; "
+          f"{mode} mode)")
+    if bad:
+        return 1
+    if getattr(a, "require_full", False) and missing:
+        print(f"selftest: --require-full, but {len(missing)} backend(s) are missing: {', '.join(missing)}")
+        return 2
+    return 0
 
 
 def main(argv=None) -> int:
@@ -296,7 +315,9 @@ def main(argv=None) -> int:
     s.add_argument("--out")
     s = sub.add_parser("corpus")
     s.add_argument("--out", default=str(Path(__file__).resolve().parents[1] / "corpus-local"))
-    sub.add_parser("selftest")
+    s = sub.add_parser("selftest")
+    s.add_argument("--require-full", action="store_true",
+                   help="fail (exit 2) unless every Codec 2 backend is available (CI's full mode)")
     sub.add_parser("doctor")
     s = sub.add_parser("bench")
     s.add_argument("--repeats", type=int, default=30)

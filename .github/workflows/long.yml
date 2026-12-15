@@ -67,3 +67,39 @@ jobs:
           path: |
             firmware/_work/memory/candidates/*.txt
             out/build_matrix.json
+
+  storage-endurance:
+    # Phase 16.4 (IR-18A-1): the full Phase 18A campaign of docs/phase18a/RECOVERY_TESTS.md and STRESS_TESTS.md (seed
+    # 18, the documented one) and the same with this run's number as the seed. SIMULATION on a synthetic NOR flash in
+    # RAM: nothing here touches a device. Results are JSON lines; no binary leaves the job.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build (Release) and the ASan + UBSan unit run
+        run: |
+          cmake -S research/storage -B build-storage -DCMAKE_BUILD_TYPE=Release && cmake --build build-storage -j
+          cmake -S research/storage -B build-storage-asan -DM17S_SANITIZE=ON && cmake --build build-storage-asan -j
+          ctest --test-dir build-storage-asan --output-on-failure
+      - name: Full campaign (documented seed 18, then this run's seed)
+        run: |
+          set -o pipefail
+          c=build-storage/m17s_campaign; o=out/storage; mkdir -p $o
+          for seed in 18 ${{ github.run_number }}; do
+            $c powercut --count 10000 --seed $seed --json $o/powercut-$seed.jsonl | tail -2
+            $c restarts --count 10000 --seed $seed --json $o/restarts-$seed.jsonl | tail -1
+            $c corrupt --count 2000 --seed $seed --json $o/corrupt-$seed.jsonl | tail -1
+            for k in 64 128 256; do
+              $c ops --count 100000 --kib $k --seed $seed --json $o/ops_${k}k-$seed.jsonl | tail -1
+            done
+          done
+          python tools/repo/check_no_binaries.py $o
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: storage-endurance
+          path: out/storage
+          retention-days: 30

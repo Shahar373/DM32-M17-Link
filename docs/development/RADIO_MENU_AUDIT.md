@@ -8,7 +8,13 @@ changed. It comes from a walk of the real menu code in the host simulator, built
 
 - Tool: `firmware/rf_tree/tests/host/m17lMenuAudit.c` (target `make -C tests/host m17lMenuAudit`, overlay 0202).
   The tool presses only OK and Down. It lists screens that write the codeplug or reset the radio but does not
-  enter them.
+  enter them. *Phase 16.4 (IR-19A-6):* it also presses `#` (the context key) on each screen and walks a screen that
+  opens, so the quick-action menu and, with Messenger V2 (`m17link-experimental` only), the Chats are reached. A step
+  that asks the simulator for a transmission, a send, a radio check, a call alert or a codeplug write is reported and
+  not followed; one reached through `#` fails `--check`. `tools/memory/menu_audit.sh` runs integration, lean, lean-net
+  and experimental (SIMULATION; Phase 16.4: 81 / 75 / 76 / 83 screens at depth 6, of which 2 / 2 / 2 / 4 through `#`;
+  the OK-only paths are unchanged). CI runs it in the `messenger-ui` job. The counts in the tables below are the
+  Session 3 walk.
 - Raw output: [before](ui-previews/session3/audit/menu_before.txt) (`M17L_MENU=0`, 67 screens) and
   [after](ui-previews/session3/audit/menu_after.txt) (`CONFIG_M17LINK_MENU=y`, 73 screens).
 - Simulator limits: there is no GPS fix, no M17-capable modem flag (`UI_FEAT_M17`) and no RF. Rows that depend on

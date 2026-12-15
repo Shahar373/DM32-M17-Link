@@ -7,8 +7,9 @@ set "PYTHONUTF8=1"
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
   echo The lab is not installed yet. Run INSTALL_AUDIO_LAB.bat first.
-  pause & exit /b 1
+  if not defined M17_NOPAUSE pause
+  exit /b 1
 )
 echo Close this window to stop the lab.
 ".venv\Scripts\python.exe" -m audiolab serve %*
-if errorlevel 1 pause
+if errorlevel 1 if not defined M17_NOPAUSE pause

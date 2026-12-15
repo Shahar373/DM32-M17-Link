@@ -1,6 +1,24 @@
 # Roadmap
 
-## Current priorities (2026-12-14)
+## Current state (2026-12-15, Phase 16.4)
+
+Phases 16.1, 16.2, 17A, 18A, 19A and 22A are merged into `develop` (software only); Phase 16.4 consolidated CI and
+this documentation. Status words: IMPLEMENTED, BUILD_VERIFIED, HOST_VERIFIED, SIMULATION_VERIFIED, HARDWARE_VERIFIED,
+NOT_VERIFIED, DESIGN_ONLY, PAUSED ([STATUS.md](STATUS.md)). Open work is tracked in one place:
+[docs/development/INTEGRATION_REQUESTS.md](docs/development/INTEGRATION_REQUESTS.md).
+
+| Phase | Scope | Status | Next step |
+|---|---|---|---|
+| 16.1 | Firmware stabilization | BUILD_VERIFIED, HOST_VERIFIED | Read `m17_stack` on a radio ([checklist](docs/phase16-1/HARDWARE_CHECKLIST.md)) |
+| 16.2 | Application stabilization | HOST_VERIFIED, SIMULATION_VERIFIED | Pi 24 h run, Windows PC install ([checklist](docs/phase16-2/HARDWARE_CHECKLIST.md)) |
+| 16.4 | CI consolidation, register, dashboard | HOST_VERIFIED (CI) | – |
+| 17A | Encryption research | DESIGN_ONLY; **implementation PAUSED** | Resumes only by owner decision after the legal review (Phase 17B not started) |
+| 18A | Persistent storage research | SIMULATION_VERIFIED; not in firmware | 18B: an owner-approved flash area (IR-18A-2), then integration |
+| 19A | Messenger V2 | BUILD_VERIFIED, SIMULATION_VERIFIED; experimental only | 19B: operator review on the radio, persistence through 18B |
+| 22A | Offline audio lab, Codec 2 audit | HOST_VERIFIED | 22B: recordings from the radio; c2fx 3200 table licence |
+| 24 | Frequency hopping | **PAUSED** | None while paused |
+
+## Earlier priorities (2026-12-14)
 
 **Phase 12.1 milestone reached.** One DM32 with the callsign fix sent two broadcast SMS messages, including Hebrew. Both reached a private Telegram chat through Windows, SDRconnect and an RSP1A. See the [validation and test plan in Hebrew](docs/phase12/VALIDATION_AND_NEXT_HE.md). This validates one receive-only bridge path. Two-radio receipts, range and the Pi gateway remain open.
 
@@ -24,14 +42,14 @@ No phase below is hardware-validated unless it says so.
 | Phase | Scope | Level | Where | Exit check before it is called done |
 |---|---|---|---|---|
 | 16 | System integration, repository consolidation, stabilization | **DONE (software)**; hardware NOT VERIFIED | [docs/phase16/](docs/phase16/MASTER_CHECKLIST.md) | Hardware matrix rows of [HARDWARE_CHECKLIST.md](docs/phase16/HARDWARE_CHECKLIST.md) pass on a DM32, an RSP1A and a Pi |
-| 17 | Encryption and key management | **DESIGN** only; encryption stays disabled | [PHASE17_SECURITY_DESIGN.md](docs/planning/PHASE17_SECURITY_DESIGN.md) | Legal review of encrypted amateur traffic per band; vetted library; test vectors; nothing enabled by default |
-| 18 | External storage (SPI flash) for messages and logs | PARTIAL: design and RAM-flash prototype ([STORAGE.md](docs/architecture/STORAGE.md), [EXTERNAL_FLASH.md](docs/memory/EXTERNAL_FLASH.md)) | | Power-cut test on the radio; no write to physical flash before an explicit plan |
-| 19 | Delivery acknowledgements end to end | PARTIAL: VD receipts in the messenger and the gateway; UNCERTAIN state (Phase 16E) | [MESSENGER.md](docs/architecture/MESSENGER.md) | Two-radio receipt test on hardware |
+| 17 | Encryption and key management | **DESIGN** only (17A research done); implementation **PAUSED**; encryption stays disabled | [PHASE17_SECURITY_DESIGN.md](docs/planning/PHASE17_SECURITY_DESIGN.md) | Legal review of encrypted amateur traffic per band; vetted library; test vectors; nothing enabled by default |
+| 18 | External storage (SPI flash) for messages and logs | PARTIAL: 18A record store, simulator and backup analyzer ([docs/phase18a](docs/phase18a/HANDOFF.md)); design and RAM-flash prototype ([STORAGE.md](docs/architecture/STORAGE.md), [EXTERNAL_FLASH.md](docs/memory/EXTERNAL_FLASH.md)) | | Power-cut test on the radio; no write to physical flash before an explicit plan |
+| 19 | Delivery acknowledgements end to end | PARTIAL: 19A Messenger V2 shows 8 delivery states from evidence ([docs/phase19a](docs/phase19a/HANDOFF.md), experimental image only); VD receipts in the messenger and the gateway; UNCERTAIN state (Phase 16E) | [MESSENGER.md](docs/architecture/MESSENGER.md) | Two-radio receipt test on hardware |
 | 20 | Quick messages and the Hebrew UI | PARTIAL: quick replies, Hebrew integration build (Phase 11) | [docs/phase11/](docs/phase11/) | Operator UI review on the radio |
 | 21 | Short voice messages | PARTIAL: fixed-pool store and simulator screen | [VOICE_MESSAGES.md](docs/architecture/VOICE_MESSAGES.md) | Two radios, dummy loads, 5 s message |
 | 22 | Link quality | PARTIAL: backend and list with ages | [LINK_QUALITY.md](docs/architecture/LINK_QUALITY.md) | Field comparison against an SDR reference |
 | 23 | Boot logo | PARTIAL: placeholder splash | [BOOT_LOGO.md](docs/architecture/BOOT_LOGO.md) | Owner-approved artwork; flash budget in lean |
-| 24 | Frequency hopping review | NOT STARTED (backlog item below) | | Retune-time measurement first; text only; never before Phase 17's legal review |
+| 24 | Frequency hopping review | **PAUSED** (not started; backlog item below) | | Retune-time measurement first; text only; never before Phase 17's legal review |
 
 ## Phase history and earlier plans
 
