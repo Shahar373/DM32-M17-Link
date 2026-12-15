@@ -1,0 +1,21 @@
+# Phase 18A: known issues and limits
+
+| # | Issue | Impact | Mitigation / next step | Label |
+|---|---|---|---|---|
+| K1 | **No physical area is approved.** No range of the data flash is documented free | Messages still vanish at power-off on the radio | IR-18A-2 (owner + RadioFoundry) | STATIC ANALYSIS |
+| K2 | **Partial programs per page (NOP) unknown.** Up to 29 programs of one 256-byte page were seen between erases in the 100k-operation runs | A part with a low NOP limit could corrupt neighbouring bytes | Datasheets first (HARDWARE_VALIDATION_PLAN stage 0); a single-program record mode if needed | SIMULATION |
+| K3 | **Mount time grows with the area:** every record's payload CRC is checked at mount. Estimated device mount + open: about 0.07 s at 64 KiB, 0.18 s at 128 KiB, 0.46 s at 256 KiB (typical timings) | Boot delay on large areas | Mount in the storage task after the UI is up; a header-only fast mount with lazy payload checks; per-sector summaries | SIMULATION (estimate) |
+| K4 | **Lookups scan the store** (no persistent index): `msg_get` and `msg_set_state` walk the live records | Tens of ms per call at 256 KiB (estimated) | A RAM cache of the newest N message addresses; paged lists | SIMULATION (estimate) |
+| K5 | **A write may run garbage collection in the foreground:** worst `msg_add` about 0.3 s at 64 KiB and about 1.1 s at 256 KiB estimated, more with worst-case erase times (400 ms) | UI stalls; must never run in the audio path | `m17s_gc_step` in idle time; storage in its own task (IR-18A-8, IR-18A-9) | SIMULATION (estimate) |
+| K6 | **Stack:** worst path about 1.7 KB (`m17m_msg_migrate_all`), 1.2 KB for `m17m_msg_add`, plus the flash driver | Needs a dedicated task stack | ≥ 2.5 KB task stack; smaller buffers in the model if needed | BUILD |
+| K7 | **Index RAM is 12 B per sector:** 6.4 KB at 2 MiB, 12.6 KB at 4 MiB | Breaks the 8 KiB reserve above about 1–2 MiB | Larger logical sectors for large areas | CALCULATION |
+| K8 | **Deletion is not secure erase:** deleted text stays on flash until its sector is erased | Privacy if a backup is shared | Document for users; optional "wipe" that forces GC of all sectors | design |
+| K9 | **Return to stock firmware** may overwrite anything in 0x6DC000–0xFFFFFF | Data loss after going back to stock | Store re-formats cleanly (FOREIGN detection); tell users | STATIC ANALYSIS |
+| K10 | Device times are **estimates** from typical datasheet figures (0.7 ms/page, 45 ms/erase, 21 MHz reads), flash time only, no CPU time | Real times differ | Stage 1 bench measurements | SIMULATION |
+| K11 | The simulator's torn-write models (PREFIX, SCATTER) may not match a real chip's behaviour under a power cut | Recovery guarantees are only as good as the model | Bench test with relay power cuts (stage 1) | SIMULATION |
+| K12 | The **Windows launcher was not run on Windows**; only its text (UTF-8 code page, quoting) is tested. The Python CLI and Linux launcher were run, with Hebrew and spaces in paths | A Windows quirk could remain | Owner tries it on a synthetic file first | SYNTHETIC |
+| K13 | The analyzer's sector classes are heuristics (entropy ≥ 7.2 = "dense"); its markers cover only documented structures; stock-firmware internals are unknown | Observations are hints, not ownership | The report separates observation from ownership | SYNTHETIC |
+| K14 | The capacity model is a lower bound for 30-second voice (one recording short of the fill) | Conservative | – | CALCULATION |
+| K15 | The library is **not reentrant** | Calls from two tasks would corrupt state | One storage task (MESSAGING_INTERFACE rule 3) | design |
+| K16 | Found and fixed in this phase: unaligned 24-byte header programs at program unit 16 (2,989 alignment violations in the power-cut run); `m17m_open` rescanned the store per message to count HELD messages (estimated 3.1 s at 64 KiB); a first fix ignored delivery records, a second was O(n²) again under the stress workload (14.5 s estimated at 256 KiB). Final: open scans nothing; `m17m_held_count` runs on demand in rounds of 32 | – | Regression tests added | SIMULATION |
+| K17 | Branch is `claude/eager-fermat-viiazy`, not `feature/persistent-storage-research` as the brief suggested: the environment allows only this branch | Naming only | – | – |

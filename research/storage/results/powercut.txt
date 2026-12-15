@@ -1,2 +1,2 @@
-powercut: cuts 10005 (in mount 130), old kept 8514, new kept 1116, lost 0, duplicate 0, phantom 0, verifications 16333, check failures 0, 94.5 s
+powercut: cuts 10005 (in mount 130), old kept 8514, new kept 1116, lost 0, duplicate 0, phantom 0, verifications 16333, check failures 0, 97.5 s
 powercut: PASS (0 failures)

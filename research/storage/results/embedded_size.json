@@ -11,28 +11,28 @@
    "bss": 0
   },
   "m17s_model": {
-   "text": 5132,
+   "text": 5466,
    "rodata": 3,
    "data": 0,
-   "bss": 0
+   "bss": 152
   }
  },
  "state_bytes": {
   "max_sectors_32": {
    "m17m_msg_t": 296,
-   "m17m_t": 36,
+   "m17m_t": 32,
    "m17s_sec_t": 12,
    "m17s_t": 684
   },
   "max_sectors_64": {
    "m17m_msg_t": 296,
-   "m17m_t": 36,
+   "m17m_t": 32,
    "m17s_sec_t": 12,
    "m17s_t": 1068
   },
   "max_sectors_128": {
    "m17m_msg_t": 296,
-   "m17m_t": 36,
+   "m17m_t": 32,
    "m17s_sec_t": 12,
    "m17s_t": 1836
   }
@@ -170,7 +170,7 @@
    ]
   },
   "m17m_open": {
-   "bytes": 736,
+   "bytes": 412,
    "path": [
     "m17m_open",
     "m17s_get",
@@ -298,6 +298,19 @@
     "payload_crc",
     "rd"
    ]
+  },
+  "m17m_held_count": {
+   "bytes": 512,
+   "path": [
+    "m17m_held_count",
+    "m17s_iter",
+    "walk",
+    "iter_fn",
+    "held_msg_cb",
+    "held_msg_cb.part.0",
+    "m17s_read",
+    "dec_hdr"
+   ]
   }
  },
  "stack_note": "worst path from -fcallgraph-info=su (static frames, -Os); a callback called through a pointer is resolved from the caller that passed it (WALK_CB, ITER_CB in this script); the flash driver's own stack (read/prog/erase through m17s_dev_t) comes on top",
@@ -311,16 +324,16 @@
    "bss": 33796
   },
   "with_store": {
-   "text": 10270,
+   "text": 10158,
    "rodata": 104,
    "data": 0,
-   "bss": 34516
+   "bss": 34512
   },
   "delta": {
-   "text": 10214,
+   "text": 10102,
    "rodata": 104,
    "data": 0,
-   "bss": 720
+   "bss": 716
   }
  }
 }

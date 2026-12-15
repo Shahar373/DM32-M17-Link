@@ -68,6 +68,28 @@ static void test_utf8(void)
     CHECK_EQ(n, 8);   /* a, U+FFFD, b, U+FFFD */
 }
 
+static void test_held_rounds(void)
+{
+    setup(32, NULL);
+    /* the held count in rounds: 70 queued messages (more than one round of 32), some answered */
+    uint32_t first_new = m.next_id;
+    for (int i = 0; i < 70; i++) {
+        m17m_msg_t q = mk("4X1ABC", "queued", M17M_F_OUT, M17M_ST_PENDING);
+        CHECK_EQ(m17m_msg_add(&m, &q), M17S_OK);
+    }
+    CHECK_EQ(m17m_held_count(&m), 0);   /* this session's PENDING is not HELD */
+    for (uint32_t id = first_new; id < first_new + 70u; id += 7u) {
+        CHECK_EQ(m17m_msg_set_state(&m, id, M17M_ST_SENT), M17S_OK);   /* 10 answered */
+    }
+    reboot();
+    CHECK_EQ(m17m_held_count(&m), 60);
+    for (uint32_t id = first_new; id < first_new + 70u; id++) {
+        m17m_msg_del(&m, id);
+    }
+    CHECK_EQ(m17m_held_count(&m), 0);
+
+}
+
 static void test_messages(void)
 {
     setup(16, NULL);
@@ -93,12 +115,23 @@ static void test_messages(void)
     CHECK_EQ(m17m_msg_add(&m, &bad), M17S_ERR_INVAL);
     /* after a restart, a pending message is HELD: nothing is sent by itself */
     reboot();
-    CHECK_EQ(m.held_at_open, 1);
+    CHECK_EQ(m17m_held_count(&m), 1);
     CHECK_EQ(m17m_msg_get(&m, 2, &g), M17S_OK);
     CHECK_EQ(g.state, M17M_ST_HELD);
     CHECK_EQ(m17m_msg_set_state(&m, 2, M17M_ST_DELIVERED), M17S_OK);
     CHECK_EQ(m17m_msg_get(&m, 2, &g), M17S_OK);
     CHECK_EQ(g.state, M17M_ST_DELIVERED);
+    /* the held count follows the delivery record, not the stored base state */
+    reboot();
+    CHECK_EQ(m17m_held_count(&m), 0);
+    CHECK_EQ(m17m_msg_set_state(&m, 1, M17M_ST_PENDING), M17S_OK);   /* stored NONE, delivery record PENDING */
+    reboot();
+    CHECK_EQ(m17m_held_count(&m), 1);
+    CHECK_EQ(m17m_msg_get(&m, 1, &g), M17S_OK);
+    CHECK_EQ(g.state, M17M_ST_HELD);
+    CHECK_EQ(m17m_msg_set_state(&m, 1, M17M_ST_NONE), M17S_OK);
+    reboot();
+    CHECK_EQ(m17m_held_count(&m), 0);
     CHECK_EQ(m17m_msg_set_flags(&m, 1, M17M_F_FAVORITE, M17M_F_UNREAD), M17S_OK);
     CHECK_EQ(m17m_msg_get(&m, 1, &g), M17S_OK);
     CHECK_EQ(g.flags, M17M_F_FAVORITE);
@@ -289,6 +322,7 @@ int main(void)
 {
     test_utf8();
     test_messages();
+    test_held_rounds();
     test_retention();
     test_settings();
     test_location();

@@ -122,7 +122,8 @@ WALK_CB = {"find": ["find_fn"], "find_older": ["older_fn"], "m17s_iter": ["iter_
            "m17s_check": ["chk_fn"]}
 ITER_CB = {"max_id": ["max_cb"], "m17m_msg_add": ["oldest_cb"], "m17m_msg_list": ["list_cb"],
            "m17m_msg_count": ["count_cb"], "m17m_loc_count": ["count_cb"], "m17m_msg_migrate_all": ["mig_cb"],
-           "alias_lookup": ["alias_cb"], "m17m_loc_consent": ["loc_cb"], "m17m_loc_add": ["loc_cb"]}
+           "alias_lookup": ["alias_cb"], "m17m_loc_consent": ["loc_cb"], "m17m_loc_add": ["loc_cb"],
+           "m17m_held_count": ["held_dlv_cb", "held_msg_cb", "held_drop_cb"]}
 
 
 def resolve_indirect(fn, path):
@@ -199,7 +200,7 @@ def main():
         for entry in ("m17s_mount", "m17s_put", "m17s_get", "m17s_del", "m17s_iter", "m17s_blob_append",
                       "m17s_blob_commit", "m17s_blob_read", "m17s_gc_step", "m17s_format", "m17m_open",
                       "m17m_msg_add", "m17m_msg_get", "m17m_msg_list", "m17m_msg_set_flags", "m17m_set_put",
-                      "m17m_loc_consent", "m17m_msg_migrate_all", "m17m_alias_put"):
+                      "m17m_loc_consent", "m17m_msg_migrate_all", "m17m_alias_put", "m17m_held_count"):
             if entry in nodes:
                 d, p = worst(entry, nodes, edges, resolve)
                 res["stack"][entry] = {"bytes": d, "path": p}

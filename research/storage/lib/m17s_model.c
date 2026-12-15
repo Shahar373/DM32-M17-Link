@@ -274,21 +274,6 @@ static uint32_t max_id(m17s_t *s, uint8_t type)
     return c.max;
 }
 
-typedef struct {
-    uint32_t n;
-    m17s_t *s;
-    uint8_t b[M17M_TEXT_MAX + 64];
-} heldctx_t;
-
-static int held_cb(void *ctx, const m17s_info_t *in)
-{
-    heldctx_t *c = (heldctx_t *)ctx;
-    if (in->ver <= M17M_MSG_VER && m17s_read(c->s, in, c->b, sizeof(c->b)) >= 2 && c->b[1] == M17M_ST_PENDING) {
-        c->n++;
-    }
-    return 0;
-}
-
 int m17m_open(m17m_t *m, m17s_t *s)
 {
     memset(m, 0, sizeof(*m));
@@ -304,12 +289,106 @@ int m17m_open(m17m_t *m, m17s_t *s)
     m->next_loc = max_id(s, M17M_T_LOC) + 1u;
     m->session_first = m->next_id;
     m->loc_sharing = false;   /* never restored */
-    /* count what open turns into HELD (reported by msg_get; nothing is written and nothing is sent).
-     * One pass: a stored PENDING message is older than this session by construction. */
-    heldctx_t h = { 0, s, { 0 } };
-    m17s_iter(s, M17M_T_MSG, held_cb, &h);
-    m->held_at_open = h.n;
+    /* nothing else: open reads, never writes, and does not scan messages (m17m_held_count does, on demand) */
     return M17S_OK;
+}
+
+/* ---- messages HELD since an earlier session ----
+ * held = delivery records saying PENDING + messages stored PENDING that have no delivery record. The second part is
+ * found in rounds: collect up to HELD_ROUND stored-PENDING ids above a cursor (one scan), then drop those with a
+ * delivery record (one scan). Cost: 1 + 2 x ceil(P / HELD_ROUND) scans for P stored-PENDING messages; RAM is fixed. */
+#define HELD_ROUND 32u
+typedef struct {
+    m17s_t *s;
+    uint32_t first, n, lo, ids[HELD_ROUND], cnt;
+    uint8_t b[4];
+} heldctx_t;
+
+static int held_dlv_cb(void *ctx, const m17s_info_t *in)
+{
+    heldctx_t *c = (heldctx_t *)ctx;
+    if (in->id < c->first && in->len == 1u && m17s_read(c->s, in, c->b, 1) == 1 && c->b[0] == M17M_ST_PENDING) {
+        c->n++;
+    }
+    return 0;
+}
+
+static int held_msg_cb(void *ctx, const m17s_info_t *in)
+{
+    heldctx_t *c = (heldctx_t *)ctx;
+    if (in->id <= c->lo || in->id >= c->first || in->ver > M17M_MSG_VER || in->len < 2u) {
+        return 0;
+    }
+    /* the state is byte 1 of both layouts; read it with its record's payload check */
+    uint8_t buf[M17M_TEXT_MAX + 64];
+    if (m17s_read(c->s, in, buf, sizeof(buf)) < 2) {
+        return 0;
+    }
+    if (buf[1] != M17M_ST_PENDING) {
+        return 0;
+    }
+    /* keep the HELD_ROUND smallest ids above the cursor */
+    if (c->cnt < HELD_ROUND) {
+        c->ids[c->cnt++] = in->id;
+        return 0;
+    }
+    uint32_t mx = 0;
+    for (uint32_t i = 1; i < HELD_ROUND; i++) {
+        mx = c->ids[i] > c->ids[mx] ? i : mx;
+    }
+    if (in->id < c->ids[mx]) {
+        c->ids[mx] = in->id;
+    }
+    return 0;
+}
+
+static int held_drop_cb(void *ctx, const m17s_info_t *in)
+{
+    heldctx_t *c = (heldctx_t *)ctx;
+    for (uint32_t i = 0; i < c->cnt; i++) {
+        if (c->ids[i] == in->id) {
+            c->ids[i] = 0;
+        }
+    }
+    return 0;
+}
+
+int m17m_held_count(m17m_t *m)
+{
+    static heldctx_t c;   /* 150 B; not reentrant, like the rest of the library */
+    memset(&c, 0, sizeof(c));
+    c.s = m->s;
+    c.first = m->session_first;
+    int r = m17s_iter(m->s, M17M_T_DLV, held_dlv_cb, &c);
+    if (r < 0) {
+        return r;
+    }
+    for (;;) {
+        c.cnt = 0;
+        r = m17s_iter(m->s, M17M_T_MSG, held_msg_cb, &c);
+        if (r < 0) {
+            return r;
+        }
+        if (c.cnt == 0) {
+            break;
+        }
+        uint32_t top = 0;
+        for (uint32_t i = 0; i < c.cnt; i++) {
+            top = c.ids[i] > top ? c.ids[i] : top;
+        }
+        r = m17s_iter(m->s, M17M_T_DLV, held_drop_cb, &c);
+        if (r < 0) {
+            return r;
+        }
+        for (uint32_t i = 0; i < c.cnt; i++) {
+            c.n += c.ids[i] != 0u;
+        }
+        if (c.cnt < HELD_ROUND) {
+            break;
+        }
+        c.lo = top;
+    }
+    return (int)c.n;
 }
 
 /* ---- messages ---- */

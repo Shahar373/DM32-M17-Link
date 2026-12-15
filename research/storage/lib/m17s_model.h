@@ -115,10 +115,13 @@ typedef struct {
     uint32_t next_id, next_loc;
     uint32_t session_first;     /* the first message id of this session: older PENDING reads as HELD */
     bool loc_sharing;           /* RAM only: false after every m17m_open */
-    uint32_t ignored_tags, held_at_open, unknown_versions, retention_deleted;
+    uint32_t ignored_tags, unknown_versions, retention_deleted;
 } m17m_t;
 
 int m17m_open(m17m_t *m, m17s_t *s);
+/* Messages now HELD (queued when an earlier session ended). On demand, not at boot: it scans the store
+ * 1 + 2 x ceil(P / 32) times for P messages stored PENDING. Negative on error. */
+int m17m_held_count(m17m_t *m);
 
 /* Messages. msg_add assigns the id; when the message quota is full it deletes the oldest non-favorite messages
  * (retention) and tries again. The text must be valid UTF-8 (M17S_ERR_INVAL otherwise): use m17m_utf8_sanitize for

@@ -334,7 +334,7 @@ function hbar(label, parts, total, reserveLabel){
 }
 function renderMem(){
  const e=D.embedded, b=D.budget, lk=e.linked||{text:0,rodata:0,bss:0}, st=Object.values(e.stack||{}), worst=Math.max(0,...st);
- let s=`<section class="tiles">`+tile(fmt(lk.text+lk.rodata)+" B", L?"קוד (מקושר, LTO)":"code, linked (LTO)")+tile(fmt(lk.bss)+" B", L?"RAM סטטי (8 סקטורים)":"static RAM (8 sectors)")+
+ let s=`<section class="tiles">`+tile(fmt(lk.text+lk.rodata)+" B", L?"קוד (מקושר, LTO)":"code, linked (LTO)")+tile(fmt(lk.bss)+" B", L?"RAM סטטי (טבלה ל-32 סקטורים)":"static RAM (32-sector table)")+
   tile(fmt(worst)+" B", L?"מחסנית מרבית + דרייבר":"worst stack + driver")+tile(fmt(b.flash_free)+" B", L?"פלאש פנוי בפרופיל lean":"lean-profile flash left")+tile(fmt(b.ram_free)+" B", L?"RAM פנוי בפרופיל lean":"lean-profile RAM left")+`</section>`;
  s+=hbar(L?"פלאש מול רזרבה 32KiB":"Flash vs the 32 KiB reserve",[[lk.text+lk.rodata,"var(--series-1)",L?"קוד":"code"]],b.flash_reserve,"32 KiB");
  s+=hbar(L?"RAM מול רזרבה 8KiB":"RAM vs the 8 KiB reserve",[[lk.bss,"var(--series-1)",L?"סטטי":"static"],[1024,"var(--series-2)",L?"חוצץ עבודה 1KB":"1 KB work buffer"],[worst,"var(--series-7)",L?"מחסנית":"stack"]],b.ram_reserve,"8 KiB");
