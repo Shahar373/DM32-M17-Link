@@ -1,0 +1,31 @@
+# SYNTHETIC answer of `view --section m17_stack` for the toolkit's offline mode and tests. NOT a radio reading:
+# the values are the Phase 16.1 static worst cases of m17link-lean plus a few bytes, chosen by hand
+m17_stack.built=1
+m17_stack.schema=1
+m17_stack.units=bytes
+m17_stack.valid=1
+m17_stack.count=11
+m17_stack.untracked=0
+m17_stack.zero=0
+m17_stack.warn_below=128
+m17_stack.warn_tasks=0
+m17_stack.reads=3
+m17_stack.warn_reads=0
+m17_stack.invalid_reads=0
+m17_stack.margin_build=1
+m17_stack.min_free=248
+m17_stack.min_task=IDLE
+stk.start=824
+stk.host=1356
+stk.input=524
+stk.radio=864
+stk.ui=768
+stk.audio=1748
+stk.dmr=836
+stk.dmrrf=436
+stk.gps=1116
+stk.Tmr_Svc=660
+stk.IDLE=248
+m17_stack.heap_free=4200
+m17_stack.heap_min_free=3980
+m17_stack.irq_free=1624

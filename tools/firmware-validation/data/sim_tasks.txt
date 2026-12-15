@@ -1,0 +1,19 @@
+# SYNTHETIC answer of RadioFoundry's `view --section tasks` (offline mode and tests). NOT a radio reading
+tasks.count=11
+tasks.untracked=0
+tasks.min_free=248
+tasks.min_task=IDLE
+tasks.free.start=824
+tasks.free.host=1356
+tasks.free.input=524
+tasks.free.radio=864
+tasks.free.ui=768
+tasks.free.audio=1748
+tasks.free.dmr=836
+tasks.free.dmrrf=436
+tasks.free.gps=1116
+tasks.free.Tmr_Svc=660
+tasks.free.IDLE=248
+tasks.heap_free=4200
+tasks.heap_min_free=3980
+tasks.irq_free=1624
