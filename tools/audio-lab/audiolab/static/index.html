@@ -55,8 +55,8 @@
     </section>
     <section class="card">
       <h2 data-i18n="codec">3. Codec</h2>
-      <label class="check"><input type="checkbox" id="m3200" checked> Codec 2 3200 <span class="muted">(20 ms, 64 bit)</span></label>
-      <label class="check"><input type="checkbox" id="m1600" checked> Codec 2 1600 <span class="muted">(40 ms, 64 bit)</span></label>
+      <label class="check"><input type="checkbox" id="m3200" checked> Codec 2 3200 <span class="muted" dir="ltr">(20 ms, 64 bit)</span></label>
+      <label class="check"><input type="checkbox" id="m1600" checked> Codec 2 1600 <span class="muted" dir="ltr">(40 ms, 64 bit)</span></label>
       <button id="process" class="primary wide" disabled data-i18n="process">Process</button>
       <div id="busy" class="busy hidden"><span class="spinner"></span><span data-i18n="working">Processing…</span></div>
     </section>
@@ -99,7 +99,7 @@
     <p class="muted" data-i18n="mon_intro">Mode A (record, then play) is the Record button on the Compare tab. Mode B below hears your voice through the codec while you speak. Nothing is sent to a radio; audio stays inside this computer.</p>
     <div class="grid2">
       <div>
-        <label class="stack"><span data-i18n="codec">Codec</span><select id="mon-mode"><option value="3200">Codec 2 3200</option><option value="1600">Codec 2 1600</option></select></label>
+        <label class="stack"><span data-i18n="mon_codec">Codec mode</span><select id="mon-mode"><option value="3200">Codec 2 3200</option><option value="1600">Codec 2 1600</option></select></label>
         <label class="check warnbox"><input type="checkbox" id="mon-headphones"> <span data-i18n="mon_headphones">I am wearing headphones (required: speakers would feed back into the microphone)</span></label>
         <label class="check"><input type="checkbox" id="mon-consent"> <span data-i18n="mon_consent">Use my microphone for live monitoring now</span></label>
         <div class="row"><button id="mon-start" class="danger" disabled data-i18n="mon_start">Start monitoring</button><button id="mon-stop" disabled data-i18n="mon_stop">Stop</button></div>

@@ -108,19 +108,20 @@ static void *run_job(void *arg)
     al_close(c);
     return NULL;
 }
+static unsigned char stack_mem[STK] __attribute__((aligned(4096)));
 static long stack_used(job *j)
 {
-    unsigned char *mem = aligned_alloc(4096, STK);
+    unsigned char *mem = stack_mem;   /* static: not counted by the heap counter, never freed */
     memset(mem, 0xA5, STK);
     pthread_attr_t a;
     pthread_attr_init(&a);
     pthread_attr_setstack(&a, mem, STK);
     pthread_t t;
-    if (pthread_create(&t, &a, run_job, j)) { free(mem); return -1; }
+    if (pthread_create(&t, &a, run_job, j)) return -1;
     pthread_join(t, NULL);
+    pthread_attr_destroy(&a);
     size_t i = 0;
     while (i < STK && mem[i] == 0xA5) i++;
-    free(mem);
     return (long)(STK - i);
 }
 
@@ -187,12 +188,14 @@ int main(int argc, char **argv)
             double *rt = malloc(sizeof(double) * k);
             for (size_t i = 0; i < k; i++) rt[i] = te[i] + td[i];
             job je = {impl, mode, 1, pcm, frames < 50 ? frames : 50}, jd = {impl, mode, 0, pcm, frames < 50 ? frames : 50};
-            long se = stack_used(&je), sd = stack_used(&jd);
+            job j0 = {impl, mode, 1, pcm, 0};
+            long s0 = stack_used(&j0), se = stack_used(&je), sd = stack_used(&jd);
             fprintf(o, "%s    {\n      \"impl\": \"%s\", \"mode\": %d, \"frame_ms\": %d, \"frames_per_pass\": %zu,\n", first ? "" : ",\n",
                     impl ? "ref" : "fx", mode, spf / 8, frames);
             first = 0;
             fprintf(o, "      \"heap_init_peak_bytes\": %zu, \"heap_run_peak_bytes\": %zu,\n", ipk, run_peak);
-            fprintf(o, "      \"stack_encode_bytes\": %ld, \"stack_encode_plus_decode_bytes\": %ld,\n", se, sd);
+            fprintf(o, "      \"stack_baseline_bytes\": %ld, \"stack_encode_bytes\": %ld, \"stack_encode_plus_decode_bytes\": %ld,\n",
+                    s0, se, sd);
             if (impl == 0)
                 fprintf(o, "      \"state_bytes\": {\"encoder\": %d, \"decoder\": %d, \"scratch\": %d},\n",
                         al_state_bytes(mode, 0), al_state_bytes(mode, 1), al_state_bytes(mode, 2));

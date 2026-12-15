@@ -18,7 +18,7 @@ function applyLang() {
   document.documentElement.dir = S.lang === "he" ? "rtl" : "ltr";
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
   $("lang").textContent = S.lang === "he" ? "English" : "עברית";
-  fillPresets(); fillDemos();
+  fillPresets(); fillDemos(); if (S.status) renderStages();
   if (S.report) { renderTracks(); renderCompare(); renderWarnings(); }
   renderAB(); renderLatency();
 }
@@ -41,6 +41,7 @@ async function api(path, body, opts = {}) {
   return j;
 }
 const fmtTime = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60); return m + ":" + (s - m * 60).toFixed(1).padStart(4, "0"); };
+const ltr = (s) => "\u2066" + s + "\u2069";  // bidi isolate: numbers and units keep their order in Hebrew
 const fmt = (v, d = 2) => (v === null || v === undefined) ? "–" : (typeof v === "number" ? v.toFixed(d) : v);
 const dbfs = (x) => x > 0 ? 20 * Math.log10(x) : -Infinity;
 function busy(on) { $("busy").classList.toggle("hidden", !on); $("process").disabled = on || !S.sid; }
@@ -131,7 +132,7 @@ async function process() {
     S.active = S.tracks.includes(S.active) ? S.active : (S.tracks.includes("original") ? "original" : S.tracks[0]);
     renderTracks(); renderCompare(); renderWarnings(); renderAB();
     $("play").disabled = false; $("stop").disabled = false; $("pos").disabled = false;
-    toast(`${t("processed_in")} ${(rep.elapsed_ms / 1000).toFixed(2)} s`, true);
+    toast(`${t("processed_in")} ${ltr((rep.elapsed_ms / 1000).toFixed(2) + " s")}`, true);
   } catch (e) { toast(e.message); } finally { busy(false); }
 }
 function ensureCtx() {
@@ -204,7 +205,7 @@ function renderAB() {
 }
 
 // ------------------------------------------------------------------ rendering
-function chip(text, cls) { const c = document.createElement("span"); c.className = "chip " + (cls || ""); c.textContent = text; return c; }
+function chip(label, value, cls) { const c = document.createElement("span"); c.className = "chip " + (cls || ""); c.textContent = label ? label + " " + ltr(value) : ltr(value); return c; }
 function renderTracks() {
   const box = $("tracks"); box.innerHTML = "";
   for (const k of S.tracks) {
@@ -217,16 +218,16 @@ function renderTracks() {
     title.addEventListener("click", () => switchTrack(k));
     const chips = document.createElement("div"); chips.className = "chips";
     if (!d.empty) {
-      chips.append(chip(`${t("peak")} ${fmt(d.peak_dbfs, 1)} dBFS`, d.peak_dbfs > -1 ? "warn" : ""));
-      chips.append(chip(`${t("rms")} ${fmt(d.active_rms_dbfs, 1)} dBFS`));
-      chips.append(chip(`${t("clip")} ${fmt(d.clipping_pct, 2)} %`, d.clipping_pct >= 0.1 ? "err" : "good"));
-      chips.append(chip(`${t("dur")} ${fmt(d.duration_s, 2)} s`));
+      chips.append(chip(t("peak"), `${fmt(d.peak_dbfs, 1)} dBFS`, d.peak_dbfs > -1 ? "warn" : ""));
+      chips.append(chip(t("rms"), `${fmt(d.active_rms_dbfs, 1)} dBFS`));
+      chips.append(chip(t("clip"), `${fmt(d.clipping_pct, 2)} %`, d.clipping_pct >= 0.1 ? "err" : "good"));
+      chips.append(chip(t("dur"), `${fmt(d.duration_s, 2)} s`));
     }
-    if (c.stoi !== undefined && c.stoi !== null) chips.append(chip(`${t("stoi")} ${fmt(c.stoi, 3)}`));
+    if (c.stoi !== undefined && c.stoi !== null) chips.append(chip(t("stoi"), fmt(c.stoi, 3)));
     if (cod) {
-      chips.append(chip(`${t("latency")} ${fmt(cod.algorithmic_latency_ms, 0)} ms`));
-      chips.append(chip(`${cod.realtime_factor ? fmt(cod.realtime_factor, 0) : "–"} ${t("rt")}`));
-      if (cod.decode_failures) chips.append(chip(`decode failures ${cod.decode_failures}`, "err"));
+      chips.append(chip(t("latency"), `${fmt(cod.algorithmic_latency_ms, 0)} ms`));
+      chips.append(chip("", `${cod.realtime_factor ? fmt(cod.realtime_factor, 0) : "–"}`)); chips.lastChild.textContent += " " + t("rt");
+      if (cod.decode_failures) chips.append(chip(t("col_fail"), String(cod.decode_failures), "err"));
     }
     head.append(title, chips);
     const wv = document.createElement("canvas"); wv.className = "wave"; wv.height = 90; wv.dataset.id = k;
@@ -352,7 +353,7 @@ async function recStart() {
     S.rec = await openMic({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 }, 0, 1024, (b, r) => {
       chunks.push(b); rate = r; let pk = 0; for (const x of b) pk = Math.max(pk, Math.abs(x));
       $("rec-meter").style.width = Math.max(0, Math.min(100, (dbfs(pk) + 60) / 60 * 100)) + "%";
-      const el = (performance.now() - t0) / 1000; $("rec-time").textContent = el.toFixed(1) + " s"; if (el > 120) recStop();
+      const el = (performance.now() - t0) / 1000; $("rec-time").textContent = ltr(el.toFixed(1) + " s"); if (el > 120) recStop();
     });
     S.rec.chunks = chunks; S.rec.getRate = () => rate;
     $("rec-start").disabled = true; $("rec-stop").disabled = false;
@@ -393,7 +394,7 @@ async function monStart() {
       const y = new Int16Array(await r.arrayBuffer()); if (!y.length || S.mon !== M) return;
       const ctx = M.mic.ctx, b = ctx.createBuffer(1, y.length, 8000), ch = b.getChannelData(0); let pk = 0;
       for (let i = 0; i < y.length; i++) { ch[i] = y[i] / 32768; pk = Math.max(pk, Math.abs(ch[i])); }
-      $("mon-out").style.width = Math.max(0, Math.min(100, (dbfs(pk) + 60) / 60 * 100)) + "%"; $("mon-out-v").textContent = fmt(dbfs(pk), 1) + " dBFS";
+      $("mon-out").style.width = Math.max(0, Math.min(100, (dbfs(pk) + 60) / 60 * 100)) + "%"; $("mon-out-v").textContent = ltr(fmt(dbfs(pk), 1) + " dBFS");
       const s = ctx.createBufferSource(); s.buffer = b; s.connect(M.outGain);
       const now = ctx.currentTime; if (M.next < now + 0.04) M.next = now + 0.08; // re-prime after an underrun
       s.start(M.next); M.lat.buffer = (M.next - now) * 1000; M.next += b.duration;
@@ -409,7 +410,7 @@ async function monStart() {
       const pcm = new Int16Array(x.length); let pk = 0, ss = 0;
       for (let i = 0; i < x.length; i++) { pcm[i] = Math.max(-32768, Math.min(32767, Math.round(x[i] * 32768))); pk = Math.max(pk, Math.abs(x[i])); ss += x[i] * x[i]; }
       const rms = Math.sqrt(ss / Math.max(1, x.length));
-      $("mon-in").style.width = Math.max(0, Math.min(100, (dbfs(pk) + 60) / 60 * 100)) + "%"; $("mon-in-v").textContent = fmt(dbfs(pk), 1) + " dBFS";
+      $("mon-in").style.width = Math.max(0, Math.min(100, (dbfs(pk) + 60) / 60 * 100)) + "%"; $("mon-in-v").textContent = ltr(fmt(dbfs(pk), 1) + " dBFS");
       // howl guard: sustained very loud input while monitoring suggests acoustic feedback
       M.loud = dbfs(rms) > -12 ? M.loud + x.length / 8000 : 0;
       if (M.loud > 1.5) { monStop(); $("mon-msg").textContent = t("mon_howl"); $("mon-msg").className = "msg err"; return; }

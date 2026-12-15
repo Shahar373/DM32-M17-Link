@@ -59,5 +59,8 @@ td.num{font-family:Consolas,monospace;text-align:end}
 .warnbox{background:#2b2111;border:1px solid #6b4f1d;border-radius:6px;padding:6px}.msg{margin-top:10px;font-size:13px}
 .msg.err{color:var(--err)}.msg.ok{color:var(--ok)}.lat{margin-top:14px}
 pre{white-space:pre-wrap;margin:0}
-[dir=rtl] .transport .mono,[dir=rtl] td.num{direction:ltr;unicode-bidi:isolate}
+[dir=rtl] .mono,[dir=rtl] td.num{direction:ltr;unicode-bidi:isolate}
+/* time always runs left to right, like the waveforms */
+.timeline,#vol,#mon-vol{direction:ltr}
+[dir=rtl] td.num{text-align:left}
 @media (max-width:900px){.tabpane.active{flex-direction:column}.side{width:100%}.monitor .grid2{grid-template-columns:1fr}}
