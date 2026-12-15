@@ -27,7 +27,7 @@ import * as G from "{(WEB / 'geo.js').as_uri()}";
 import * as S from "{(WEB / 'status.js').as_uri()}";
 {code}
 """
-    r = subprocess.run([NODE, "--input-type=module", "-e", script], capture_output=True, text=True, timeout=30)
+    r = subprocess.run([NODE, "--input-type=module", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
 

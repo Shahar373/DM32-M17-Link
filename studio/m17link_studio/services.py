@@ -67,9 +67,19 @@ def default_base_dir() -> str:
 
 
 def port_in_use(port: int, host: str = "127.0.0.1") -> bool:
+    """Something listens on the port. A connect probe alone is not enough: a program that listens but does not
+    accept fills its backlog, and Windows then refuses new connections as if nothing listened (found by the
+    windows-apps CI job). So: in use when a connection is accepted OR the port cannot be bound."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.settimeout(0.3)
-        return s.connect_ex((host, port)) == 0
+        if s.connect_ex((host, port)) == 0:
+            return True
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind((host, port))
+        except OSError:
+            return True
+    return False
 
 
 def free_port() -> int:
@@ -263,10 +273,15 @@ class ManagedService:
 
     # ---- checks ---------------------------------------------------------------------------------------------
     def missing_dependencies(self) -> list[str]:
+        """Modules the child cannot import. The child runs with the checkout's application folders on PYTHONPATH
+        (see start()), so they are searched too, not only this process's sys.path."""
+        import importlib.machinery
+        search = sys.path + [os.path.join(ROOT, p) for p in APP_PATHS]
         missing = []
         for mod in ("fastapi", "uvicorn", self.spec.module):
             try:
-                if importlib.util.find_spec(mod) is None:
+                if importlib.machinery.PathFinder.find_spec(mod, search) is None and \
+                        importlib.util.find_spec(mod) is None:
                     missing.append(mod)
             except (ImportError, ValueError):
                 missing.append(mod)

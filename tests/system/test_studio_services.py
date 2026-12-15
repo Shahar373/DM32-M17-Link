@@ -203,3 +203,28 @@ def test_support_report_has_no_tokens(base):
         rep = json.loads(z.read("report.json"))
     assert "report.json" in names and "SECRET" not in log and "[redacted]" in log
     assert set(rep["services"]) == set(SV.START_ORDER)
+
+
+def test_dependencies_found_in_the_checkout_without_sys_path(base, monkeypatch):
+    """Studio started from a plain checkout has only studio/ on sys.path; the children get the app folders on
+    PYTHONPATH, so the check must look there too (found by the Phase 16.2 gallery run)."""
+    monkeypatch.setattr(sys, "path", [p for p in sys.path if not p.startswith(ROOT) or p.endswith("studio")])
+    for mod in ("m17link_station_map", "m17link_home", "m17link_gateway"):
+        sys.modules.pop(mod, None)
+    m = SV.ServiceManager(base)
+    assert {k: s.missing_dependencies() for k, s in m.services.items()} == {"map": [], "gateway": [], "home": []}
+
+
+def test_port_in_use_when_listener_never_accepts(base):
+    """Windows refuses connections to a full backlog: the bind probe still sees the port taken."""
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+    port = srv.getsockname()[1]
+    held = [socket.create_connection(("127.0.0.1", port), timeout=1) for _ in range(2)]
+    try:
+        assert SV.port_in_use(port)
+    finally:
+        for h in held:
+            h.close()
+        srv.close()
