@@ -42,7 +42,9 @@ jobs:
         timeout-minutes: 20
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m pytest -q tests/integration tests/sdk tests/tools tests/sdr
+        # faulthandler_timeout: a test still running after 5 minutes dumps every thread's stack (diagnostic only;
+        # nothing is failed or skipped by it), so a hang shows where it is instead of a silent step timeout
+        run: python -m pytest -q -o faulthandler_timeout=300 tests/integration tests/sdk tests/tools tests/sdr
       - name: End-to-end voice+data through IQ and SP5WWP's independent decoders, and the cross-check (simulation)
         run: |
           sudo apt-get install -y -q libsndfile1-dev
