@@ -55,7 +55,29 @@ The image hash depends on the repository commit and on its commit time (`RFOUNDR
 different commits differ by design (for example, run 1 above against the records below). Within one commit, both
 builds must be identical.
 
-REPRO_SECTION
+### Final run: clean checkout of `cdc5df2`
+
+Command, run with no uncommitted or modified tracked files and with no commit during the build:
+
+```bash
+firmware/lean/build_lean.sh --twice m17link-lean m17link-lean-net m17link-integration daily-rx-only-novoice
+```
+
+| Profile | Modified tracked files | Flash B (%) | RAM B (%) | SHA-256 (both builds) | Reproducible |
+|---|---|---|---|---|---|
+| m17link-lean | 0 | 642,520 (71.30) | 164,632 (77.86) | `706ced635d78a731…` | yes |
+| m17link-lean-net (1 TCP) | 0 | 670,080 (74.36) | 172,688 (81.67) | `b3a5799f528a87b6…` | yes |
+| m17link-integration | 0 | 758,716 (84.20) | 184,520 (87.26) | `a90330e5894cacb5…` | yes |
+| daily-rx-only-novoice | 0 | 549,220 (60.95) | 165,016 (78.04) | `8d68a162c7df02c1…` | yes |
+
+The full hashes, make variables and toolchain are in the record files. Sizes match run 1 to the byte, except lean-net, which changed by design (one TCP connection).
+
+`m17link-daily.txt` is an earlier record (`78cac42`, 7 modified tracked files, all application sources). It shows the
+same reproducibility, but it is not a clean-checkout record.
+
+These are reproducible builds of a commit on the integration branch. They are **not** release candidates: a
+candidate is built from the release commit on `release/*` ([RELEASE_PROCESS.md](../development/RELEASE_PROCESS.md)),
+and no image is published.
 
 ## 3. Not verified
 
