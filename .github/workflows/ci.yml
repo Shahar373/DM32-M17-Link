@@ -138,6 +138,12 @@ jobs:
         run: python -m pytest -q tests/system
       - name: Unified offline demo (Gateway + Station Map + Home Station answer)
         run: python tools/demo/launch_demo.py --check
+      - name: All four application suites in ONE pytest process (Phase 16.2 K13; no conftest collision)
+        run: python -m pytest -q -p no:cacheprovider tests/gateway tests/home_station tests/station_map tests/system
+      - name: Studio service manager, launcher, portable device lock, CI policy (Phase 16.2)
+        run: python -m pytest -q tests/sdk/test_devlock_portable.py tests/tools/test_apps_launcher.py tests/tools/test_ci_policy.py
+      - name: Headless integrated simulation through the operator launcher
+        run: python tools/apps/m17link_apps.py simulation --headless --check
 
   apps-arm64:
     # Phase 16I: the Python applications on an ARM64 runner (a Raspberry Pi 4/5 runs aarch64). Development numbers
@@ -302,6 +308,47 @@ jobs:
             sdr_check.json
             sdr_dataset.txt
             sdr_bench_windows.json
+
+  windows-apps:
+    # Phase 16.2 K16/16.2F: the Python applications on Windows (Python 3.12 x64, MSVC core library). The device
+    # lock, the Station Map, the Studio service manager and the operator launchers, from a folder whose path has a
+    # space and Hebrew letters. SIMULATION only: no serial port, no SDR, no radio, no Telegram.
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: x64
+      - name: Python packages
+        run: python -m pip install -r gateway/requirements.txt -r station_map/requirements.txt -r home_station/requirements.txt -r sdr/requirements.txt pytest httpx websockets
+      - name: Native core library (MSVC)
+        run: |
+          cmake -S . -B build -DM17LINK_TESTS=OFF
+          cmake --build build --config Release --target m17link_core
+      - name: Portable device lock (K16), launcher, CI policy
+        run: python -m pytest -q -p no:cacheprovider tests/sdk/test_devlock.py tests/sdk/test_devlock_portable.py tests/tools/test_apps_launcher.py tests/tools/test_ci_policy.py
+      - name: Station Map and Studio service manager on Windows
+        run: python -m pytest -q -p no:cacheprovider tests/station_map tests/system/test_studio_services.py
+      - name: Launchers from a path with a space and Hebrew letters (M17_NOPAUSE; nothing transmitted)
+        shell: pwsh
+        run: |
+          $he = -join [char[]](0x05E7, 0x05E9, 0x05E8)
+          $dst = Join-Path $env:RUNNER_TEMP "M17 Link $he"
+          New-Item -ItemType Directory -Force $dst | Out-Null
+          git archive --format=zip -o "$env:RUNNER_TEMP\src.zip" HEAD
+          Expand-Archive "$env:RUNNER_TEMP\src.zip" -DestinationPath $dst
+          Copy-Item -Recurse build (Join-Path $dst "build")
+          $env:M17_NOPAUSE = "1"
+          $env:M17LINK_NO_VENV = "1"
+          $env:M17LINK_DATA = Join-Path $env:RUNNER_TEMP "data $he"
+          foreach ($cmd in @("VERIFY.bat", "SIMULATION.bat --headless --check", "DIAGNOSTICS.bat", "SUPPORT_REPORT.bat", "OPEN_LOGS.bat --print-only")) {
+            Write-Host "== $cmd"
+            & cmd.exe /d /c "`"$dst\windows\$($cmd.Split(' ')[0])`" $($cmd.Split(' ', 2)[1])"
+            if ($LASTEXITCODE -ne 0) { throw "$cmd failed ($LASTEXITCODE)" }
+          }
+          if (-not (Get-ChildItem -Recurse (Join-Path $env:M17LINK_DATA "Studio\reports") -Filter *.zip)) { throw "no support report" }
 
   windows-msvc:
     runs-on: windows-2022
