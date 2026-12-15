@@ -5,7 +5,7 @@ import json
 import time
 
 import pytest
-from conftest import make_cfg
+from .conftest import make_cfg
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 

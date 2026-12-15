@@ -200,6 +200,9 @@ def create_app(cfg: Config, *, demo: bool = False, demo_scenario: str = "demo") 
             "thresholds": cfg.to_dict()["thresholds"], "statuses": list(STATUSES),
             "history": {"real_enabled": h.real_enabled, "simulation_enabled": h.simulation_enabled,
                         "retention_hours": h.retention_hours, "max_points_per_station": h.max_points_per_station},
+            "station_retention": {k: getattr(cfg.retention, k) for k in
+                                  ("archive_inactive_days", "delete_inactive_days",
+                                   "simulation_delete_inactive_hours")},
             "maps": maps.list(), "default_map": maps.default_id(),
             "online_sources": [{"id": s.get("id"), "name": s.get("name"), "url": s.get("url"),
                                 "attribution": s.get("attribution", ""), "maxzoom": s.get("maxzoom", 19)}
@@ -226,12 +229,32 @@ def create_app(cfg: Config, *, demo: bool = False, demo_scenario: str = "demo") 
     async def stations():
         return {"time_t": timeutil.now(), "stations": engine.snapshot(), "summary": engine.summary()}
 
+    @app.get("/api/v1/stations-archive")
+    async def stations_archive(limit: int = Query(200, ge=1, le=1000), offset: int = Query(0, ge=0)):
+        """K18: stations archived after a long silence (kept in the database, not on the map)."""
+        rows, total = await asyncio.to_thread(store.archived, limit, offset)
+        now = timeutil.now()
+        return {"total": total, "offset": offset, "stations": [{**engine.view(st, now), "archived": True}
+                                                               for st in rows],
+                "policy": {k: getattr(cfg.retention, k) for k in
+                           ("archive_inactive_days", "delete_inactive_days", "simulation_delete_inactive_hours")}}
+
     @app.get("/api/v1/stations/{station_id}")
     async def station(station_id: str):
         st = engine.stations.get(station_id)
         if st is None:
-            raise HTTPException(404, "no such station")
+            arch = await asyncio.to_thread(store.load_archived, station_id)
+            if arch is None:
+                raise HTTPException(404, "no such station")
+            return {**engine.view(arch), "archived": True}
         return engine.view(st)
+
+    @app.post("/api/v1/stations/{station_id}/restore")
+    async def restore_station(station_id: str, request: Request):
+        require_ui(request)
+        if not await asyncio.to_thread(engine.restore_archived, station_id):
+            raise HTTPException(404, "no such archived station")
+        return {"ok": True}
 
     @app.post("/api/v1/stations/{station_id}/favorite")
     async def favorite(station_id: str, request: Request):

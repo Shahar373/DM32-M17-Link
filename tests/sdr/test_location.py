@@ -129,3 +129,52 @@ def test_session_log_abandon_ir6(tmp_path):
 def test_malformed_bodies(body):
     with pytest.raises(m17loc.LocationError):
         m17loc.decode_vd_location(body, accept_v2=True)
+
+
+def test_make_source_repeat_follows_configuration_ir7():
+    """Phase 16.2 re-verification of IR-7. The Phase 16 change added ``repeat=`` to make_source, but every caller
+    that runs a soak (the home station worker, ``m17link_sdr run``) calls ``make_source(cfg)``: the synthetic scene
+    still ended, so a long soak was many sessions. Now the configuration carries it. Fails on 4f93987 (no
+    ``synthetic_repeat`` field and make_source(cfg) never repeats)."""
+    from m17link_sdr.runner import make_source
+    cfg = C.Config()
+    cfg.receiver.source = "synthetic"
+    cfg.receiver.synthetic_repeat = True
+    src = make_source(cfg, items=[{"kind": "sms", "text": "x", "src": "SIM1"}], realtime=False)
+    assert src.repeat is True
+    assert make_source(cfg, realtime=False, repeat=False).repeat is False      # an explicit argument wins
+    src.open()
+    n_scene = len(src.z)
+    read = 0
+    while read < 3 * n_scene:            # read through the end of the scene three times: no EOFError
+        read += len(src.read().z)
+    cfg.receiver.synthetic_repeat = False
+    once = make_source(cfg, items=[{"kind": "sms", "text": "x", "src": "SIM1"}], realtime=False)
+    once.open()
+    with pytest.raises(EOFError):
+        while True:
+            once.read()
+
+
+def test_worker_soak_is_one_session_with_synthetic_repeat_ir7(tmp_path):
+    """The home station worker builds its source with make_source(self.cfg): with [receiver] synthetic_repeat the
+    synthetic soak stays in ONE session for longer than the scene lasts (the original defect: a new session after
+    every pass of the scene)."""
+    import sys
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "home_station"))
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "gateway"))
+    from m17link_home import config as HC
+    from m17link_home.receiver_worker import Worker
+    home = HC.Config()
+    home.station.data_dir = str(tmp_path / "data")
+    home.station.run_dir = str(tmp_path / "run")
+    cfg = C.Config()
+    cfg.receiver.source = "synthetic"
+    cfg.receiver.synthetic_repeat = True
+    cfg.filters.allowed_sources = ["SIM1"]
+    cfg.logs.dir = str(tmp_path / "logs")
+    w = Worker(home, cfg, None, mode="off", backoff_min=0.05, backoff_max=0.1, status_interval=0.2)
+    rc = w.serve(seconds=14)          # the default synthetic scene lasts about 6.2 s
+    sessions = [p for p in pathlib.Path(home.sessions_dir()).iterdir() if p.is_dir()]
+    assert rc == 0
+    assert len(sessions) == 1, f"expected one session, got {len(sessions)}"

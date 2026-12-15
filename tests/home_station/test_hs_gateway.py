@@ -6,7 +6,7 @@ import os
 import time
 
 import pytest
-from conftest import make_cfg
+from .conftest import make_cfg
 
 import gateway_stress as GS
 from m17link_gateway import auth as GA

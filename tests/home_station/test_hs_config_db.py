@@ -4,7 +4,7 @@ import os
 import sqlite3
 
 import pytest
-from conftest import make_cfg
+from .conftest import make_cfg
 
 from m17link_home import config as C
 from m17link_home import redact

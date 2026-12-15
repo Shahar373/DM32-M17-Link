@@ -16,7 +16,7 @@ def test_corrupt_database_is_moved_aside_and_replaced(tmp_path):
 
 
 def test_store_survives_reopen(tmp_path, engine, clock):
-    from conftest import ev
+    from .conftest import ev
     engine.ingest_many([ev()])
     path = engine.store.path
     engine.store.close()

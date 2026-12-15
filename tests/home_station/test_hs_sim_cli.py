@@ -11,7 +11,7 @@ import time
 import urllib.request
 
 import pytest
-from conftest import ROOT, make_cfg
+from .conftest import ROOT, make_cfg
 
 from m17link_home.station import HomeStation
 

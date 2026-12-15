@@ -26,6 +26,10 @@ from .panels import CpsView  # noqa: F401  (kept importable from app)
 
 DARK = {"bg": "#14171c", "panel": "#1c2028", "fg": "#e1e6eb", "dim": "#7c8594", "acc": "#40aaff", "warn": "#ffbe28",
         "bad": "#f04646", "ok": "#50c878", "grid": "#2a303a"}
+TAB_HE = {"Home": "בית", "Dashboard": "לוח מחוונים", "Timeline": "ציר זמן", "Packets": "מנות",
+          "Frame inspector": "בודק מסגרות", "Signal": "אות", "SDR research": "הקלטות SDR",
+          "SDR monitor (RX)": "מקלט SDR (קליטה)", "Communication": "חיבור למכשיר", "Networking": "רשת",
+          "CPS": "תכנות (CPS)", "Radio health": "מצב המכשיר", "Messenger": "הודעות", "Link test": "בדיקת קישור"}
 LIGHT = {"bg": "#f5f6f8", "panel": "#ffffff", "fg": "#14161a", "dim": "#6e7480", "acc": "#0064c8", "warn": "#b46e00",
          "bad": "#c81e1e", "ok": "#148c3c", "grid": "#d8dce2"}
 
@@ -152,7 +156,7 @@ class HistView(Plot):
 
 
 class MainWindow(QtWidgets.QMainWindow):
-    def __init__(self, theme="dark"):
+    def __init__(self, theme="dark", *, language="en", services_dir=None, hub=True):
         super().__init__()
         self.t = DARK if theme == "dark" else LIGHT
         self.setWindowTitle(f"M17Link Studio {__version__}")
@@ -168,6 +172,8 @@ class MainWindow(QtWidgets.QMainWindow):
         tb.addAction("Stop", self.engine.stop)
         tb.addSeparator()
         tb.addAction("Dark / light", self.toggle_theme)
+        tb.addAction("English / עברית", self.toggle_language)
+        self.language = language
 
         self.banner = QtWidgets.QLabel()
         self.banner.setAlignment(QtCore.Qt.AlignCenter)
@@ -225,6 +231,15 @@ class MainWindow(QtWidgets.QMainWindow):
         self.tabs.addTab(msg_tabs, "Messenger")
         self.linktest = AP.LinkTestView()
         self.tabs.addTab(self.linktest, "Link test")
+        # Phase 16.2 (K11): the start page: applications (Station Map, Home Station, Gateway), the integrated
+        # simulation, navigation to the tabs above, diagnostics
+        self.hub = None
+        if hub:
+            from . import hub_view as HV
+            self.hub = HV.HubView(self.t, navigate=self.go_to, language=language, base_dir=services_dir)
+            self.tabs.insertTab(0, self.hub, "Home")
+            self.tabs.setCurrentIndex(0)
+        self.apply_language()
         self.timeline.itemSelectionChanged.connect(self.inspect)
         self.packet_table.itemSelectionChanged.connect(self.inspect_packet)
         self.events_by_row: list[dict] = []
@@ -282,9 +297,37 @@ class MainWindow(QtWidgets.QMainWindow):
                 return
         self.engine.start(E.FileSource(f, fmt, rate))
 
+    def go_to(self, title: str) -> bool:
+        """Switch to a main tab by its (English) title; used by the start page's navigation."""
+        for i in range(self.tabs.count()):
+            if self.tabs.widget(i).property("m17_title") == title or self.tabs.tabText(i) == title:
+                self.tabs.setCurrentIndex(i)
+                return True
+        return False
+
+    def toggle_language(self):
+        self.language = "he" if self.language == "en" else "en"
+        self.apply_language()
+
+    def apply_language(self):
+        """Hebrew turns the whole window right-to-left; the start page is translated. The analysis and radio tabs
+        keep English labels (technical terms; see docs/phase16-2/STUDIO_INTEGRATION.md)."""
+        he = self.language == "he"
+        self.setLayoutDirection(QtCore.Qt.RightToLeft if he else QtCore.Qt.LeftToRight)
+        for i in range(self.tabs.count()):
+            w = self.tabs.widget(i)
+            if w.property("m17_title") is None:
+                w.setProperty("m17_title", self.tabs.tabText(i))
+            title = w.property("m17_title")
+            self.tabs.setTabText(i, TAB_HE.get(title, title) if he else title)
+        if self.hub is not None:
+            self.hub.set_language(self.language)
+
     def toggle_theme(self):
         self.t = LIGHT if self.t is DARK else DARK
         apply_theme(QtWidgets.QApplication.instance(), self.t)
+        if self.hub is not None:
+            self.hub.apply_theme(self.t)
         for v in (self.spec, self.eye, self.hist, self.wf, self.sdr_monitor, self.sdr_monitor.plot,
                   self.sdr_monitor.wf):
             v.t = self.t
@@ -384,6 +427,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.tabs.setCurrentWidget(self.inspector)
 
     def closeEvent(self, e):
+        if self.hub is not None:
+            self.hub.shutdown()               # stops only the applications this Studio started
         self.engine.stop()
         self.sdr_monitor.shutdown()
         self.comm.close_link()
@@ -401,6 +446,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="m17link-studio")
     ap.add_argument("--demo", action="store_true", help="start the SYNTHETIC offline demo")
     ap.add_argument("--light", action="store_true")
+    ap.add_argument("--language", choices=["en", "he"], default="en", help="start page language (he: right to left)")
+    ap.add_argument("--simulation", action="store_true",
+                    help="start the integrated offline simulation (Station Map, Gateway, Home Station demos)")
+    ap.add_argument("--open-map", action="store_true", help="open the Station Map (start it if needed)")
     ap.add_argument("--open", metavar="RECORDING", help="analyze this recording (SigMF, raw IQ) in the SDR research tab")
     ap.add_argument("--selftest", metavar="RECORDING",
                     help="headless check for the validation kit: open the main window, analyze RECORDING in the SDR "
@@ -412,10 +461,14 @@ def main(argv=None):
     app = QtWidgets.QApplication(sys.argv[:1])
     theme = "light" if a.light else "dark"
     apply_theme(app, LIGHT if a.light else DARK)
-    w = MainWindow(theme)
+    w = MainWindow(theme, language=a.language)
     w.show()
     if a.demo:
         w.start_demo()
+    if a.simulation and w.hub is not None:
+        w.hub.start_simulation()
+    if a.open_map and w.hub is not None:
+        w.hub.open_station_map()
     if a.open:
         w.tabs.setCurrentWidget(w.research)
         w.research.run(a.open)

@@ -2,7 +2,7 @@
 """Telegram channel with the OFFLINE mock: no network, no bot, no real users."""
 import pytest
 
-from conftest import make_cfg
+from .conftest import make_cfg
 from m17link_gateway.app import Gateway
 from m17link_gateway.core import wait_until
 from m17link_gateway.telegram import MockTelegramApi

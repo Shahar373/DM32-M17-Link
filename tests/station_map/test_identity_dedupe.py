@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 """Regression tests for the one-station-one-marker rule, deduplication and ordering."""
-from conftest import T0, ev
+from .conftest import T0, ev
 
 from m17link_station_map.engine import Engine
 from m17link_station_map.store import Store

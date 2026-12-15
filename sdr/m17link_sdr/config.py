@@ -65,6 +65,9 @@ class Receiver:
     # replay
     file: str = ""
     invert: bool = False
+    # synthetic source only (Phase 16.2, IR-7): start the generated scene again at its end, so a long synthetic soak
+    # (the home station's worker, `m17link_sdr run`) is ONE session instead of a new session after every pass
+    synthetic_repeat: bool = False
 
 
 @dataclasses.dataclass

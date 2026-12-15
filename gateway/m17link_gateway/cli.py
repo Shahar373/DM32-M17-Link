@@ -165,8 +165,9 @@ def cmd_token(a) -> int:
         elif a.action == "list":
             for t in A.list_tokens(db):
                 state = ("  REVOKED" if t["revoked"] else "  EXPIRED" if A.expired(t["expires_at"]) else "")
+                legacy = "  LEGACY (grace after upgrade: replace it)" if t.get("legacy_grace") and not state else ""
                 print(f"{t['prefix']}  {t['name']:<16} {t['role']:<9} created {t['created_at']} last used "
-                      f"{t['last_used'] or '-'} expires {t['expires_at'] or 'no expiry'}{state}")
+                      f"{t['last_used'] or '-'} expires {t['expires_at'] or 'no expiry'}{state}{legacy}")
         elif a.action == "revoke":
             print(f"revoked {A.revoke(db, a.name)} token(s)")
     finally:

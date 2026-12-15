@@ -11,12 +11,19 @@ serial port, e.g. ttyACM0), or the source name.
 
 Default directory: $M17LINK_RUN_DIR, else /run/m17link when writable, else <tempdir>/m17link.
 On Windows (no flock) the lock is a msvcrt byte lock on the same file: the same exclusion, the same message.
+Phase 16.2 (K16): the file is opened in binary mode (O_BINARY on Windows, so the owner record is not rewritten with
+CR LF), and tests/sdk/test_devlock_portable.py runs the same checks on Linux and on the Windows CI runner. Windows
+releases a dead process's byte locks when the system closes its handles, which can take a moment: a restarted
+process may retry (acquire(wait_s=...)).
 """
 from __future__ import annotations
 
 import os
 import re
 import tempfile
+import time
+
+_BINARY = getattr(os, "O_BINARY", 0)   # Windows: no newline translation in the owner record
 
 try:
     import fcntl
@@ -90,19 +97,28 @@ class DeviceLock:
         self.key, self.owner = key, owner
         self.fd: int | None = None
 
-    def acquire(self) -> "DeviceLock":
+    def acquire(self, wait_s: float = 0.0) -> "DeviceLock":
+        """Take the lock or raise DeviceBusy naming the holder. ``wait_s``: keep trying this long first (a
+        restart right after the previous owner died; on Windows the release is not instantaneous)."""
         os.makedirs(os.path.dirname(self.path), mode=0o750, exist_ok=True)
-        fd = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o640)
-        try:
-            _lock(fd)
-        except OSError:
-            holder = ""
+        end = time.monotonic() + max(0.0, wait_s)
+        while True:
+            fd = os.open(self.path, os.O_RDWR | os.O_CREAT | _BINARY, 0o640)
             try:
-                holder = _read(fd)
+                _lock(fd)
+                break
             except OSError:
-                pass
-            os.close(fd)
-            raise DeviceBusy(f"{self.key} is already in use by {holder or 'another process'} ({self.path})") from None
+                holder = ""
+                try:
+                    holder = _read(fd)
+                except OSError:
+                    pass
+                os.close(fd)
+                if time.monotonic() < end:
+                    time.sleep(0.1)
+                    continue
+                raise DeviceBusy(f"{self.key} is already in use by {holder or 'another process'} ({self.path})") \
+                    from None
         _write(fd, f"{os.getpid()} {self.owner}\n")
         self.fd = fd
         return self
@@ -125,7 +141,7 @@ class DeviceLock:
 def holder(path: str) -> dict | None:
     """Who holds a lock file, read only: None when nobody does (the file may still exist)."""
     try:
-        fd = os.open(path, os.O_RDONLY)
+        fd = os.open(path, os.O_RDONLY | _BINARY)
     except OSError:
         return None
     try:

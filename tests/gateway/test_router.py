@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from conftest import Harness
+from .conftest import Harness
 from m17link_gateway import core as K
 from m17link_gateway.simworld import SimWorld
 
@@ -247,7 +247,7 @@ def test_tx_inhibit_reported_and_refused(tmp_path):
 
 
 def test_legacy_tnc_is_unsupported_not_used(tmp_path):
-    from conftest import make_cfg
+    from .conftest import make_cfg
     from m17link_gateway.core import GatewayCore, wait_until
     cfg = make_cfg(tmp_path)
     world = SimWorld("4X1GW", ["4X1AAA"], gateway_radio={"control_ext": False})
