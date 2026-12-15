@@ -14,6 +14,7 @@
 #include "m17link/m17link_rf.h"
 #include "m17link/m17link_station.h"
 #include "m17/m17_codeplug.h"
+#include "hostlink/hostlink_view.h"	// the host link task's one copy of the radio view
 #include "ui/ui_nav.h"
 #include "m17link/m17link_port.h"
 #include "hostlink/hostlink.h"
@@ -47,7 +48,6 @@
 #define POLL_MS 20u
 
 static m17l_port_t port;
-static radio_view_t view;		// the host link task's copy (too large for its stack)
 static volatile bool ui_disarm, ui_allow, ui_deny, ui_cancel;
 static uint8_t personality;
 static uint32_t last_poll;
@@ -78,22 +78,27 @@ static uint32_t now_ms(void *ctx)
 static void station(void *ctx, uint64_t *own, uint8_t *can, uint32_t *generation)
 {
 	(void)ctx;
-	radio_get_view(&view);
+	// The host link task's shared copy of the view (hostlink_view.h; Phase 16.1D: was a 604-byte copy of our own).
+	// station() runs on the host link task, and once before it starts (m17link_host_start from hostlink_start), and
+	// refreshes the copy before it reads it, as every user of hostlink_view does
+	radio_view_t *const v = &hostlink_view;
+
+	radio_get_view(v);
 	// The address the engine transmits with, as the on-radio Messages use it (m17link_station.h)
-	*own = m17link_own_station(view.ch.mode, NULL, NULL);
-	*can = view.m17.can;
-	*generation = view.m17_selected.generation;
-	cached_generation = view.m17_selected.generation;
+	*own = m17link_own_station(v->ch.mode, NULL, NULL);
+	*can = v->m17.can;
+	*generation = v->m17_selected.generation;
+	cached_generation = v->m17_selected.generation;
 
 	// For the status extension (radio_status below): what the radio's own TX checks will say. The settings' TX inhibit
 	// and the channel's RX-only refuse everything; a refusal on show (RS_TX_DENIED) names why the last request failed
 	radio_settings_t set;
 
 	radio_get_settings(&set);
-	cached_inhibit = CONFIG_M17LINK_RX_ONLY || set.tx_inhibit || view.ch.rx_only;
+	cached_inhibit = CONFIG_M17LINK_RX_ONLY || set.tx_inhibit || v->ch.rx_only;
 	cached_deny = 0;
-	if (view.state == RS_TX_DENIED) {
-		switch (view.tx_deny) {
+	if (v->state == RS_TX_DENIED) {
+		switch (v->tx_deny) {
 		case TXDENY_BUSY: cached_deny = M17_TNC_REFUSE_BUSY_CHANNEL; break;
 		case TXDENY_RX_ONLY: case TXDENY_INHIBIT: cached_deny = M17_TNC_REFUSE_INHIBIT; break;
 		case TXDENY_TIMEOUT: cached_deny = M17_TNC_REFUSE_MAX_TIME; break;

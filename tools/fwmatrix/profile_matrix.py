@@ -77,9 +77,10 @@ def parse_build_log(log: str) -> dict:
             continue
         if cur is None:
             continue
-        mm = re.search(r"(FLASH|RAM):\s+(\d+) B", line)
+        # GNU ld prints the used size in B, or in KB/MB when it is an exact multiple (179200 B is "175 KB")
+        mm = re.search(r"(FLASH|RAM):\s+(\d+) (B|KB|MB)\b", line)
         if mm:
-            cur["linker_" + mm.group(1).lower()] = int(mm.group(2))
+            cur["linker_" + mm.group(1).lower()] = int(mm.group(2)) * {"B": 1, "KB": 1024, "MB": 1024 * 1024}[mm.group(3)]
         if re.search(r"\bwarning\b", line, re.I):
             cur["warnings"] += 1
         if re.search(r"\berror\b", line, re.I) and "0 errors" not in line:

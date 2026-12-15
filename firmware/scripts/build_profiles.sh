@@ -34,6 +34,14 @@ EXPERIMENTAL=${M17LINK_EXPERIMENTAL-"CONFIG_M17LINK_SCOPE_ON=y"}
 # view section m17_csma (docs/phase12/CSMA_DIAGNOSTICS.md). Observation only: no threshold, decision or timing changes.
 # In every RX+TX M17Link profile; M17LINK_CSMA_DIAG= (empty) builds without it, byte for byte the Phase 12.1 image
 DIAG=${M17LINK_CSMA_DIAG-"CONFIG_M17LINK_CSMA_DIAG=y"}
+# Phase 16.1B (overlay 0600, docs/phase16-1/STACK_ANALYSIS.md): the ui task +224 B and dmrrf +320 B of stack, with the
+# RTOS heap grown by the same 544 B, in every RX+TX M17Link profile. M17LINK_STACK_MARGIN= (empty) builds without it,
+# byte for byte the Phase 16 image
+STK=${M17LINK_STACK_MARGIN-"CONFIG_M17LINK_STACK_MARGIN=y"}
+# Phase 16.1C (overlay 0601, docs/phase16-1/RUNTIME_DIAGNOSTICS.md): the read-only m17_stack view section (49). It
+# follows m17_csma (48), so it goes when the CSMA record does. M17LINK_STACK_DIAG= (empty) builds without it
+SDIAG=${M17LINK_STACK_DIAG-"CONFIG_M17LINK_STACK_DIAG=y"}
+[ -n "$DIAG" ] || SDIAG=
 UI3=${M17LINK_UI-"CONFIG_M17LINK_HEBREW=y CONFIG_M17LINK_MENU=y"}
 UI3_EXP=${M17LINK_UI_EXP-"CONFIG_M17LINK_HOME=5 CONFIG_M17LINK_SPLASH=y CONFIG_M17LINK_SPLASH_MIN=y CONFIG_M17LINK_INPUT=y CONFIG_M17LINK_NOTICES=y CONFIG_M17LINK_LINKQ=y CONFIG_M17LINK_QUICK_EDIT=y CONFIG_M17LINK_INBOX_ALL=y CONFIG_M17LINK_MSG_UX=y CONFIG_LANG_HE=y"}
 # Lean profiles (Phase 15A, docs/memory/FEATURE_DEPENDENCIES.md): the advanced DMR services off (DMR_TMS and DMR_AES
@@ -58,7 +66,7 @@ vars() {
 	# from clearing TX inhibit, and refuses debug-link register/memory/pin/hwopt writes. No RAM-stub entry.
 	# Phase 6: the primary candidate. Daily (no DMR trunking, no P25/NXDN) + native Codec 2 1600 + the M17Link
 	# applications (voice+data, messenger, link tester, health, band scope off by default)
-	m17link-daily) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS $UI3 $DIAG" ;;
+	m17link-daily) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS $UI3 $DIAG $SDIAG $STK" ;;
 	m17link-c1a) echo "$(vars m17link-daily) CONFIG_TASK_CPU=y" ;;
 	# Session 2 diagnostic A/B: m17link-c1a with the MBE FFT's code in RAM (bit-exact; flash cache hypothesis)
 	m17link-c1a-ramfft) echo "$(vars m17link-c1a) CONFIG_M17LINK_FFT_RAM=y" ;;
@@ -67,7 +75,7 @@ vars() {
 	m17link-msg-long) echo "$(vars m17link-daily) CONFIG_M17LINK_MSG_LONG=y" ;;
 	# Experimental: the primary candidate with the Band scope on at power-on; new diagnostics land here first. No DMR
 	# trunking
-	m17link-experimental) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS $EXPERIMENTAL $UI3 $UI3_EXP $DIAG" ;;
+	m17link-experimental) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS $EXPERIMENTAL $UI3 $UI3_EXP $DIAG $SDIAG $STK" ;;
 	# Phase 9 integration candidate (Alpha 0.3): the primary candidate with every reviewed radio UI addition, for
 	# testing, not a design approval. English by default, Hebrew selectable; home design D (A, B and C stay
 	# selectable at build time for comparison); keypad layout A at start-up, B selectable on the radio; the combined
@@ -191,6 +199,14 @@ for p in "$@"; do
 	*)
 		if "${TC}csky-elf-nm" "$elf" | grep -q " m17l_csma_diag_"; then
 			echo "$p: channel access record in an image built without it" >&2; exit 1; fi ;;
+	esac
+	case "$v" in *CONFIG_M17LINK_STACK_DIAG=y*)
+		# Phase 16.1C: the read-only stack section linked
+		"${TC}csky-elf-nm" "$elf" | grep -q " m17link_stack_view$" || { echo "$p: m17link_stack_view not linked" >&2; exit 1; }
+		echo "$p: task stack section (view section m17_stack) linked: OK" ;;
+	*)
+		if "${TC}csky-elf-nm" "$elf" | grep -q " m17link_stack_view"; then
+			echo "$p: task stack section in an image built without it" >&2; exit 1; fi ;;
 	esac
 	case "$v" in *CONFIG_M17_VOICE=n*)
 		# licence check: no c2fx object may be linked into a no-voice image

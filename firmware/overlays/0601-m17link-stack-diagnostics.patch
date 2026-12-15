@@ -1,0 +1,112 @@
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -642,6 +642,17 @@
+ # heap grows by the same 544 B (boards/dm32/freertos_board.h), so the heap's spare stays what it was. Off by default:
+ # images built without it stay byte for byte as before
+ CONFIG_M17LINK_STACK_MARGIN ?= n
++# DM32-M17-Link Phase 16.1C: debug link view section m17_stack (49, core/m17link/m17link_stack_view.h), every task's
++# least free stack with a schema number, validity flags and warning counters, read only. Section 49 follows m17_csma
++# (48), so it needs CONFIG_M17LINK_CSMA_DIAG, and the task table (CONFIG_TASK_STACKS). Off by default: other images
++# stay byte for byte as before
++CONFIG_M17LINK_STACK_DIAG ?= n
++ifeq ($(CONFIG_M17LINK_STACK_DIAG),y)
++ifneq ($(CONFIG_M17LINK_CSMA_DIAG)$(CONFIG_TASK_STACKS),yy)
++$(error CONFIG_M17LINK_STACK_DIAG=y needs CONFIG_M17LINK_CSMA_DIAG=y and CONFIG_TASK_STACKS=y)
++endif
++endif
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_STACK_DIAG)),-DCONFIG_M17LINK_STACK_DIAG=1)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_STACK_MARGIN)),-DUI_TASK_STACK_WORDS=572 -DRF_TASK_STACK=336 -DM17LINK_HEAP_EXTRA=544)
+ # DM32-M17-Link experimental: Codec 2 1600 (M17 voice+data) decoded and encoded on the radio (m17link_codec/c2x1600, on
+ # c2fx's kernels). Needs the static codec (encoder) and the KISS path (the LSF's voice+data type). Not in FEATURES:
+--- a/core/config.h
++++ b/core/config.h
+@@ -354,6 +354,12 @@
+ #ifndef CONFIG_M17LINK_CSMA_DIAG
+ #define CONFIG_M17LINK_CSMA_DIAG	0
+ #endif
++#ifndef CONFIG_M17LINK_STACK_DIAG
++#define CONFIG_M17LINK_STACK_DIAG	0
++#endif
++#if CONFIG_M17LINK_STACK_DIAG && !(CONFIG_M17LINK_CSMA_DIAG && CONFIG_TASK_STACKS)
++#error "CONFIG_M17LINK_STACK_DIAG needs CONFIG_M17LINK_CSMA_DIAG (section 48) and CONFIG_TASK_STACKS"
++#endif
+ #ifndef CONFIG_M17LINK_C2_1600
+ #define CONFIG_M17LINK_C2_1600		0
+ #endif
+--- a/core/debuglink/debuglink.h
++++ b/core/debuglink/debuglink.h
+@@ -31,6 +31,13 @@
+ #else
+ #define DL_VIEW_M17_CSMA_ROW(X)
+ #endif
++// DM32-M17-Link (overlay 0601, Phase 16.1C): every task's least free stack with a schema number and warning counters,
++// read only (core/m17link/m17link_stack_view.h). Only with CONFIG_M17LINK_STACK_DIAG, which needs section 48
++#if CONFIG_M17LINK_STACK_DIAG
++#define DL_VIEW_M17_STACK_ROW(X)	X(M17_STACK, 49, "m17_stack")
++#else
++#define DL_VIEW_M17_STACK_ROW(X)
++#endif
+ #define DL_VIEW_TABLE(X) \
+ 	X(CORE, 0, "core")		/* state, channel position, squelch, RSSI, power, TX timer */ \
+ 	X(CHANNEL, 1, "channel")	/* the channel / VFO settings in effect */ \
+@@ -80,7 +87,8 @@
+ 	X(M17_RX, 45, "m17_rx")		/* M17 voice receive FEC: Viterbi corrections, LICH failures, LSFs (debuglink_view_m17_rx.c) */ \
+ 	X(M17LINK, 46, "m17link")	/* the M17 KISS host link: personality, session, arming, counters (core/m17link, read only) */ \
+ 	X(M17_C16, 47, "m17_c16")	/* the Codec 2 1600 decode bench: per-half timing, preemption, histogram (debuglink_m17_bench.c) */ \
+-	DL_VIEW_M17_CSMA_ROW(X)
++	DL_VIEW_M17_CSMA_ROW(X) \
++	DL_VIEW_M17_STACK_ROW(X)
+ 
+ typedef enum {
+ #define DL_VIEW_ID(id, n, name)	DL_VIEW_##id = (n),
+--- a/core/debuglink/debuglink_view.c
++++ b/core/debuglink/debuglink_view.c
+@@ -13,6 +13,7 @@
+ #include "m17link/m17link_rf.h"
+ #endif
+ #include "radio/m17link_csma_diag.h"	// DM32-M17-Link: view section m17_csma (overlay 0309)
++#include "m17link/m17link_stack_view.h"	// DM32-M17-Link: view section m17_stack (overlay 0601)
+ #include "hostlink/hostlink.h"
+ #include "input/input.h"
+ #include "ui/ui.h"
+@@ -894,6 +895,11 @@
+ 		m17link_csma_view(t);
+ 		break;
+ #endif
++#if CONFIG_M17LINK_STACK_DIAG
++	case DL_VIEW_M17_STACK:
++		m17link_stack_view(t);
++		break;
++#endif
+ 	case DL_VIEW_USRP:
+ #if CONFIG_NET_USRP
+ 		usrp_net_view(t);
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -2836,3 +2836,14 @@
+ 	./m17lReasonsEn --geom 240x320 --out out/m17r/en_slot.png --script "m17apps:hold $(M17R_SEND) wait:300 ok ok down down down down ok expect:m17a_why=slot_busy expect:toast=Not_sent:_one_at_a_time" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
+ 	./m17lReasonsEn --geom 240x320 --out out/m17r/en_no_result.png --script "m17apps:hold $(M17R_SEND) wait:16000 expect:m17a_state=failed expect:m17a_why=no_result expect:toast=Not_sent_to_ALL:_no_result" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
+ .PHONY: run-m17l-reasons
++
++# Phase 16.1C (overlay 0601): the m17_stack view section's formatter on synthetic task tables (no RTOS): limits,
++# empty and invalid tables, the warning counters and that every key line stays a whole line
++STKVIEW := $(CORE)/m17link/m17link_stack_view.c $(CORE)/debuglink/dl_fmt.c
++TESTS   += m17lStackViewTest
++m17lStackViewTest: m17lStackViewTest.c $(STKVIEW) $(CORE)/m17link/m17link_stack_view.h
++	$(CC) $(CFLAGS) $(CORE_HAL) -I. -o $@ m17lStackViewTest.c $(STKVIEW)
++run: run-m17l-stack-view
++run-m17l-stack-view: m17lStackViewTest
++	./m17lStackViewTest
++.PHONY: run-m17l-stack-view
+--- a/tools/rfoundry_debug.py
++++ b/tools/rfoundry_debug.py
+@@ -244,7 +244,8 @@
+                  "sfr", "tasks", "crash", "watchdog", "reset", "air", "net_svc", "net_link", "cps", "board", "audio", "t3",
+                  "t3_svc", "t3_roam", "voice_cap", "t3_msg", "t3_ra", "p25", "p25_trunk", "nxdn", "power", "dmrip",
+                  "sensors", "m17", "m17_cal", "tasks_cpu", "m17_rx", "m17link", "m17_c16",
+-                 "m17_csma"]  # 48: DM32-M17-Link images built with CONFIG_M17LINK_CSMA_DIAG only
++                 "m17_csma",  # 48: DM32-M17-Link images built with CONFIG_M17LINK_CSMA_DIAG only
++                 "m17_stack"]  # 49: DM32-M17-Link images built with CONFIG_M17LINK_STACK_DIAG only
+ 
+ OP_CHANNEL_STEP, OP_ZONE_POS, OP_ZONE, OP_VFO, OP_VFO_SET, OP_VFO_STEP, OP_POWER, OP_SQUELCH, OP_BANDWIDTH, \
+     OP_TONE, OP_MONITOR, OP_CLEAR_TEMP, OP_REPLY_CANCEL, OP_HOTSPOT_EXIT, OP_DMR_TARGET, OP_DMR_CONTACT, \

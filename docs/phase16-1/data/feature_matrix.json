@@ -1,0 +1,365 @@
+{
+ "kind": "STATIC ANALYSIS (linked symbols of built images); not HARDWARE VERIFIED",
+ "features": {
+  "m17_voice": {
+   "title": "M17 voice (Codec 2 3200/1600)",
+   "symbols": [
+    "m17VoiceStreaming",
+    "m17VoiceSetTx1600",
+    "m17_rx_init"
+   ],
+   "evidence": "tests/host m17 voice SIL tests (RadioFoundry host suite)"
+  },
+  "m17_messaging": {
+   "title": "M17 text messaging",
+   "symbols": [
+    "m17l_msgr_init",
+    "m17l_vd_encode",
+    "m17l_vd_decode",
+    "m17l_vd_get_text"
+   ],
+   "evidence": "m17lInputTest; UI gallery 03, 04, 05, 07"
+  },
+  "delivery_status": {
+   "title": "Delivery status and failure reasons",
+   "symbols": [
+    "m17l_msgr_tx_result_why",
+    "m17l_vd_get_ack"
+   ],
+   "evidence": "m17lReasonsHe; UI gallery 08, 09, 10, 11"
+  },
+  "history": {
+   "title": "Message history (inbox, sent, conversations)",
+   "symbols": [
+    "m17l_msgr_inbox_at",
+    "m17l_msgr_sent_at",
+    "m17l_msgr_find"
+   ],
+   "evidence": "UI gallery 04, 05, 06"
+  },
+  "hebrew_ui": {
+   "title": "Hebrew UI, RTL text and input",
+   "symbols": [
+    "lang_he_table",
+    "m17h_glyph",
+    "m17h_disp_has_rtl",
+    "m17h_in_backspace"
+   ],
+   "evidence": "UI gallery HE column; m17lInputTest"
+  },
+  "english_ui": {
+   "title": "English UI",
+   "symbols": [
+    "lang_en_table"
+   ],
+   "evidence": "UI gallery EN column"
+  },
+  "location": {
+   "title": "Location (GPS and M17 position)",
+   "symbols": [
+    "position_nmea",
+    "m17l_vd_get_location",
+    "m17l_vd_coord_text"
+   ],
+   "evidence": "UI gallery 13, 14"
+  },
+  "analog_fm": {
+   "title": "Analog VHF/UHF FM",
+   "symbols": [
+    "hrc7000_fm_rx",
+    "fm_key_down",
+    "fm_tx_end",
+    "ctcss_by_addr",
+    "dtmf_poll"
+   ],
+   "evidence": "upstream host tests (fm, ctcss, dtmf)"
+  },
+  "broadcast_fm": {
+   "title": "Broadcast FM receive",
+   "symbols": [
+    "bcast_cfg"
+   ],
+   "evidence": "upstream host tests"
+  },
+  "airband": {
+   "title": "Airband receive (AM; TX refused)",
+   "symbols": [
+    "radio_am_tx_refused"
+   ],
+   "evidence": "upstream host tests"
+  },
+  "dmr_voice": {
+   "title": "DMR voice",
+   "symbols": [
+    "dmr_call_init",
+    "dmr_call_poll"
+   ],
+   "evidence": "upstream host tests"
+  },
+  "dmr_emergency": {
+   "title": "DMR emergency",
+   "symbols": [
+    "dmr_emergency_start",
+    "dmr_emergency_alert",
+    "dmr_emergency_in_progress",
+    "emergencyFinish"
+   ],
+   "evidence": "upstream host tests (emergency)"
+  },
+  "crash_reporting": {
+   "title": "Crash capture and report",
+   "symbols": [
+    "crash_commit",
+    "crash_assert",
+    "debuglink_cmd_crash"
+   ],
+   "evidence": "upstream crash host tests"
+  },
+  "tx_guard": {
+   "title": "TX guard (host TX goes through the guard)",
+   "symbols": [
+    "m17link_remote_tx_use",
+    "m17link_tx_menu_hold"
+   ],
+   "evidence": "build_profiles.sh link check; host tests"
+  },
+  "usb_diagnostics": {
+   "title": "Debug link diagnostics over USB",
+   "symbols": [
+    "debuglink_view_m17_rx",
+    "m17link_csma_view"
+   ],
+   "evidence": "tools/rfoundry_debug.py; fwval.py simulate"
+  },
+  "stack_diagnostics": {
+   "title": "Task stack section m17_stack (Phase 16.1C)",
+   "symbols": [
+    "m17link_stack_view"
+   ],
+   "evidence": "m17lStackViewTest; tests/firmware_validation"
+  },
+  "battery": {
+   "title": "Battery monitoring and warning",
+   "symbols": [
+    "batt_update",
+    "batt_critical_for",
+    "battery_pct"
+   ],
+   "evidence": "UI gallery 12"
+  },
+  "config_compat": {
+   "title": "Settings store (same layout, same defaults)",
+   "symbols": [
+    "settings_defaults",
+    "settings_begin"
+   ],
+   "evidence": "upstream settings host tests; no settings key changed in Phase 16.1"
+  }
+ },
+ "lean_excluded": {
+  "band_scope": {
+   "title": "Band scope",
+   "prefixes": [
+    "m17l_scope_"
+   ]
+  },
+  "dmr_data_advanced": {
+   "title": "Advanced DMR data (LRRP, ARS)",
+   "prefixes": [
+    "lrrp",
+    "ars_"
+   ]
+  },
+  "combined_inbox": {
+   "title": "Combined inbox (M17 + DMR)",
+   "prefixes": [
+    "m17a_all_"
+   ]
+  },
+  "ip_services": {
+   "title": "Web control, rigctl, SNMP, TFTP, mDNS",
+   "prefixes": [
+    "ws_",
+    "webctl_",
+    "rigctld_",
+    "snmp_",
+    "tftp_",
+    "mdns_"
+   ]
+  },
+  "roaming_tools": {
+   "title": "Roaming tools",
+   "prefixes": [
+    "roam_abort",
+    "roam_cancel",
+    "roam_detail"
+   ]
+  },
+  "full_ip": {
+   "title": "PPP and TCP/IP stack",
+   "prefixes": [
+    "ppp_",
+    "tcp_",
+    "http_"
+   ]
+  }
+ },
+ "profiles": {
+  "m17link-lean": {
+   "built": true,
+   "mandatory": {
+    "m17_voice": "linked",
+    "m17_messaging": "linked",
+    "delivery_status": "linked",
+    "history": "linked",
+    "hebrew_ui": "linked",
+    "english_ui": "linked",
+    "location": "linked",
+    "analog_fm": "linked",
+    "broadcast_fm": "linked",
+    "airband": "linked",
+    "dmr_voice": "linked",
+    "dmr_emergency": "linked",
+    "crash_reporting": "linked",
+    "tx_guard": "linked",
+    "usb_diagnostics": "linked",
+    "stack_diagnostics": "linked",
+    "battery": "linked",
+    "config_compat": "linked"
+   },
+   "excluded": {
+    "band_scope": "absent",
+    "dmr_data_advanced": "absent",
+    "combined_inbox": "absent",
+    "ip_services": "absent",
+    "roaming_tools": "absent",
+    "full_ip": "absent"
+   }
+  },
+  "m17link-lean-net": {
+   "built": true,
+   "mandatory": {
+    "m17_voice": "linked",
+    "m17_messaging": "linked",
+    "delivery_status": "linked",
+    "history": "linked",
+    "hebrew_ui": "linked",
+    "english_ui": "linked",
+    "location": "linked",
+    "analog_fm": "linked",
+    "broadcast_fm": "linked",
+    "airband": "linked",
+    "dmr_voice": "linked",
+    "dmr_emergency": "linked",
+    "crash_reporting": "linked",
+    "tx_guard": "linked",
+    "usb_diagnostics": "linked",
+    "stack_diagnostics": "linked",
+    "battery": "linked",
+    "config_compat": "linked"
+   },
+   "excluded": {
+    "band_scope": "absent",
+    "dmr_data_advanced": "absent",
+    "combined_inbox": "absent",
+    "ip_services": "absent",
+    "roaming_tools": "absent",
+    "full_ip": "linked (35 symbols)"
+   }
+  },
+  "m17link-integration": {
+   "built": true,
+   "mandatory": {
+    "m17_voice": "linked",
+    "m17_messaging": "linked",
+    "delivery_status": "linked",
+    "history": "linked",
+    "hebrew_ui": "linked",
+    "english_ui": "linked",
+    "location": "linked",
+    "analog_fm": "linked",
+    "broadcast_fm": "linked",
+    "airband": "linked",
+    "dmr_voice": "linked",
+    "dmr_emergency": "linked",
+    "crash_reporting": "linked",
+    "tx_guard": "linked",
+    "usb_diagnostics": "linked",
+    "stack_diagnostics": "linked",
+    "battery": "linked",
+    "config_compat": "linked"
+   },
+   "excluded": {
+    "band_scope": "linked (8 symbols)",
+    "dmr_data_advanced": "linked (14 symbols)",
+    "combined_inbox": "linked (1 symbols)",
+    "ip_services": "linked (47 symbols)",
+    "roaming_tools": "linked (3 symbols)",
+    "full_ip": "linked (39 symbols)"
+   }
+  },
+  "m17link-daily": {
+   "built": true,
+   "mandatory": {
+    "m17_voice": "linked",
+    "m17_messaging": "linked",
+    "delivery_status": "linked",
+    "history": "linked",
+    "hebrew_ui": "not in this profile (English-only build, by design)",
+    "english_ui": "English-only build: the text is compiled in, no language table",
+    "location": "linked",
+    "analog_fm": "linked",
+    "broadcast_fm": "linked",
+    "airband": "linked",
+    "dmr_voice": "linked",
+    "dmr_emergency": "linked",
+    "crash_reporting": "linked",
+    "tx_guard": "linked",
+    "usb_diagnostics": "linked",
+    "stack_diagnostics": "linked",
+    "battery": "linked",
+    "config_compat": "linked"
+   },
+   "excluded": {
+    "band_scope": "linked (8 symbols)",
+    "dmr_data_advanced": "linked (14 symbols)",
+    "combined_inbox": "absent",
+    "ip_services": "linked (47 symbols)",
+    "roaming_tools": "linked (3 symbols)",
+    "full_ip": "linked (39 symbols)"
+   }
+  },
+  "m17link-experimental": {
+   "built": true,
+   "mandatory": {
+    "m17_voice": "linked",
+    "m17_messaging": "linked",
+    "delivery_status": "linked",
+    "history": "linked",
+    "hebrew_ui": "linked",
+    "english_ui": "linked",
+    "location": "linked",
+    "analog_fm": "linked",
+    "broadcast_fm": "linked",
+    "airband": "linked",
+    "dmr_voice": "linked",
+    "dmr_emergency": "linked",
+    "crash_reporting": "linked",
+    "tx_guard": "linked",
+    "usb_diagnostics": "linked",
+    "stack_diagnostics": "linked",
+    "battery": "linked",
+    "config_compat": "linked"
+   },
+   "excluded": {
+    "band_scope": "linked (8 symbols)",
+    "dmr_data_advanced": "linked (14 symbols)",
+    "combined_inbox": "linked (1 symbols)",
+    "ip_services": "linked (47 symbols)",
+    "roaming_tools": "linked (3 symbols)",
+    "full_ip": "linked (39 symbols)"
+   }
+  }
+ },
+ "problems": []
+}
