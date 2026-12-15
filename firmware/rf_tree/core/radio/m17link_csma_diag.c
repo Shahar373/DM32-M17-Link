@@ -11,7 +11,9 @@
 #define R_SENT		1u
 #define R_BUSY		2u
 
-static m17l_csma_diag_t rec = { .rssi_min = INT16_MAX, .rssi_max = INT16_MIN, .noise_min = UINT8_MAX };
+// Zero until the first request (state M17L_CSMA_NONE): every reader stops at that state, and m17l_csma_diag_begin()
+// sets the min/max sentinels. Phase 16.1D: no initializer, so the record is .bss, not .data and its flash copy
+static m17l_csma_diag_t rec;
 static uint32_t requests;
 
 // One writer (the radio task). The count is odd while a write is under way; a reader that sees it odd or changed

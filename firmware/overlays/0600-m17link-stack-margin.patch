@@ -1,0 +1,41 @@
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -637,6 +637,12 @@
+ # images built without it stay byte for byte as before
+ CONFIG_M17LINK_CSMA_DIAG ?= n
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_CSMA_DIAG)),-DCONFIG_M17LINK_CSMA_DIAG=1)
++# DM32-M17-Link Phase 16.1B: stack headroom for the two tasks with the least static margin. The ui task 516 -> 572
++# words (+224 B: 416 -> 640 B free after the 128 B margin) and dmrrf 256 -> 336 words (+320 B: 76 -> 396 B); the RTOS
++# heap grows by the same 544 B (boards/dm32/freertos_board.h), so the heap's spare stays what it was. Off by default:
++# images built without it stay byte for byte as before
++CONFIG_M17LINK_STACK_MARGIN ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_STACK_MARGIN)),-DUI_TASK_STACK_WORDS=572 -DRF_TASK_STACK=336 -DM17LINK_HEAP_EXTRA=544)
+ # DM32-M17-Link experimental: Codec 2 1600 (M17 voice+data) decoded and encoded on the radio (m17link_codec/c2x1600, on
+ # c2fx's kernels). Needs the static codec (encoder) and the KISS path (the LSF's voice+data type). Not in FEATURES:
+ # other images keep their build-info string
+--- a/platform/hrc7000/dmr_rfburst.c
++++ b/platform/hrc7000/dmr_rfburst.c
+@@ -10,7 +10,9 @@
+ #include "task.h"
+ 
+ #define RF_TASK_PRIORITY	(configMAX_PRIORITIES - 1)	// above the glue's DMR task: the burst timing comes first
++#ifndef RF_TASK_STACK			// a build may give more (DM32-M17-Link: CONFIG_M17LINK_STACK_MARGIN)
+ #define RF_TASK_STACK		256		// words
++#endif
+ #define RF_GUARD_US		20000u		// an RF RX interrupt ends the burst only this long after its RF TX interrupt
+ #define WAIT_SPIN_US		50u		// shorter waits spin, as the original firmware's delay routine does
+ #define WAIT_TIMEOUT_MS		10u		// the timer never fired this long after it should have: go on
+--- a/boards/dm32/freertos_board.h
++++ b/boards/dm32/freertos_board.h
+@@ -12,6 +12,10 @@
+ // asks for, and gives the rest to main RAM (the air MTU's 64-burst lists took the last 1 KB from 34, the talk permit
+ // before keying 0.5 KB from 33, the host port's hold and a late-entry LC per slot 128 B from 32.5). The debug link's
+ // tasks view reports the least free since start (tasks.heap_min_free)
+-#define configTOTAL_HEAP_SIZE	(32 * 1024 + 384)
++// DM32-M17-Link: a build that raises task stacks (CONFIG_M17LINK_STACK_MARGIN) adds the same bytes here
++#ifndef M17LINK_HEAP_EXTRA
++#define M17LINK_HEAP_EXTRA	0
++#endif
++#define configTOTAL_HEAP_SIZE	(32 * 1024 + 384 + M17LINK_HEAP_EXTRA)
+ 
+ #endif
