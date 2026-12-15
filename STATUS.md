@@ -17,7 +17,7 @@ Report: [docs/phase16/REPORT_HE.md](docs/phase16/REPORT_HE.md) · checklist:
 | Location fixes (sharing off after reboot, −1..0 sign, no stale or manual-as-GPS) | unit tests | NOT VERIFIED |
 | Gateway (IR-1..4, schema v4) | 99 tests | NOT VERIFIED |
 | SDR receiver (location, status file, device lock) | tests + CI on Windows | RSP1A SMS path PASS (12.1) |
-| Station Map | 144 tests | NOT VERIFIED |
+| Station Map | 145 tests | NOT VERIFIED |
 | Home Station (IR-5..9, positions) | 143 tests | NOT VERIFIED on a Pi |
 | End-to-end | 35 scenarios (`tests/system`) | – |
 | Performance | x86 scale 1–1000 stations; 60 min endurance; no leak found | Pi NOT VERIFIED |

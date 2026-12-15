@@ -32,7 +32,7 @@ next session. Template: [PARALLEL_SESSIONS.md](../development/PARALLEL_SESSIONS.
 - **Tests run:** see [TESTING.md](../development/TESTING.md) for the commands.
   - `tests/gateway`: 99 passed.
   - `tests/home_station`: 143 passed.
-  - `tests/station_map`: 144 passed.
+  - `tests/station_map`: 145 passed.
   - `tests/system`: 37 passed.
   - SDK, integration and tools: 562 passed, 3 skipped.
   - The CI jobs listed in [CI_REPORT.md](CI_REPORT.md).

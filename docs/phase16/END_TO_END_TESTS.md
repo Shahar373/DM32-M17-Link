@@ -52,5 +52,5 @@ Last run: 37 passed, x86-64 dev container, Python 3.13 (CI: 3.11, 3.12, arm64).
 
 ## Old features still working
 
-The full suites of every session ran on the merged tree (gateway 99, Home Station 143, Station Map 144, SDK +
+The full suites of every session ran on the merged tree (gateway 99, Home Station 143, Station Map 145, SDK +
 integration + tools 562, SDR in CI), plus ctest and the conformance vectors in CI.
