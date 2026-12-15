@@ -2,7 +2,7 @@
 import json
 
 import pytest
-from conftest import T0, ev
+from .conftest import T0, ev
 
 from m17link_station_map.validation import parse_json_event, validate_event
 

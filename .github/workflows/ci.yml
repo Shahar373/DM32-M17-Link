@@ -372,16 +372,24 @@ jobs:
         run: |
           python tools/preflight/m17link_preflight.py --firmware firmware/_work/pr/build/m17link-daily-rx-only-novoice --release-only --json fw_preflight.json | tee fw_preflight.txt
           python tools/preflight/check_fw_report.py fw_preflight.json
-      - name: "Collect the released image: daily-rx-only-novoice only (no c2fx, no stock codec bytes)"
+      - name: "Collect NON-BINARY evidence only (Phase 16.2, K7: no firmware image is uploaded from CI)"
+        # The repository is public: a workflow artifact can be downloaded by any signed-in user for the retention
+        # period, so it is distribution. The images are built and checked above and stay on the runner. Uploaded: the
+        # build and preflight reports, the stack reports, sizes, flags, version and the image's SHA-256 (so a local
+        # build can be compared with the CI one).
         run: |
-          d=fw-out/daily-rx-only-novoice; mkdir -p $d
+          d=fw-evidence; mkdir -p $d
           b=firmware/_work/pr/build/m17link-daily-rx-only-novoice
-          cp $b/rfoundry_dm32.bin $b/rfoundry_dm32.map $b/flags $b/version $d/
-          cp build-checks.txt fw_preflight.txt $d/
+          cp $b/flags $b/version $d/
+          cp build-checks.txt build-checks-rxtx.txt fw_preflight.txt fw_preflight.json $d/
+          cp pf-*.json stack-*.txt $d/
+          python tools/repo/firmware_evidence.py --build-root firmware/_work/pr/build --out $d/firmware_sizes.json
+          python tools/repo/check_no_binaries.py $d
       - uses: actions/upload-artifact@v4
         with:
-          name: firmware-daily-rx-only-novoice
-          path: fw-out/daily-rx-only-novoice
+          name: firmware-evidence
+          path: fw-evidence
+          retention-days: 30
 
   codec2-research:
     # Codec 2 research (research/codec2, Phases 5A and 5B): host unit tests of c2x1600, the encoder pitch gate, the ARM
@@ -415,7 +423,12 @@ jobs:
           done
 
   release:
-    # Alpha 0.2 hardware-validation candidate: collects the tested artifacts; install_ready stays false.
+    # Alpha 0.2 hardware-validation candidate: the release is ASSEMBLED and CHECKED here, but since Phase 16.2 (K7) the
+    # zip is not uploaded: it contains the firmware image, and a workflow artifact on a public repository is
+    # distribution. The image is rebuilt on this runner from the pinned tree (the same build the firmware job checks);
+    # only the manifest, the checksums and the release preflight report leave the job. The owner assembles the
+    # downloadable candidate locally (docs/phase16-2/CI_REPORT.md). Not a required check; not run on pull requests.
+    if: github.event_name != 'pull_request'
     needs: [linux, windows-validation, firmware]
     runs-on: ubuntu-24.04
     steps:
@@ -429,24 +442,37 @@ jobs:
           path: in/win
       - uses: actions/download-artifact@v4
         with:
-          name: firmware-daily-rx-only-novoice
-          path: in/fw
-      - uses: actions/download-artifact@v4
-        with:
           name: windows-selftest
           path: in/evidence
       - uses: actions/download-artifact@v4
         with:
           name: linux-results
           path: in/linux
-      - name: Assemble and check the release
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware-evidence
+          path: in/fw-evidence
+      - name: Rebuild the RX-only image on this runner (never uploaded)
         run: |
-          cp in/linux/conformance.json in/fw/fw_preflight.txt in/fw/build-checks.txt in/evidence/
+          firmware/scripts/fetch_radiofoundry.sh && firmware/scripts/fetch_toolchain.sh
+          firmware/scripts/build_profiles.sh daily-rx-only-novoice > build-checks.txt
+          python tools/repo/firmware_evidence.py --build-root firmware/_work/pr/build --out rebuilt_sizes.json
+          python tools/repo/firmware_evidence.py --compare in/fw-evidence/firmware_sizes.json rebuilt_sizes.json \
+            --profile m17link-daily-rx-only-novoice
+      - name: Assemble and check the release (kept on the runner)
+        run: |
+          mkdir -p in/fw
+          b=firmware/_work/pr/build/m17link-daily-rx-only-novoice
+          cp $b/rfoundry_dm32.bin $b/rfoundry_dm32.map $b/flags $b/version in/fw/
+          cp build-checks.txt in/fw/
+          cp in/linux/conformance.json in/fw-evidence/fw_preflight.txt in/fw-evidence/build-checks.txt in/evidence/
           WIN_DIR=in/win FW_DIR=in/fw EVIDENCE_DIR=in/evidence tools/scripts/package_release.sh
+          mkdir -p release-evidence
+          cp build/M17Link-alpha-0.2/RELEASE_MANIFEST.json build/M17Link-alpha-0.2/SHA256SUMS.txt \
+             build/M17Link-alpha-0.2.zip.sha256 build/release_preflight.json release-evidence/
+          python tools/repo/check_no_binaries.py release-evidence
       - uses: actions/upload-artifact@v4
         with:
-          name: M17Link-alpha-0.2
-          path: |
-            build/M17Link-alpha-0.2.zip
-            build/M17Link-alpha-0.2.zip.sha256
-            build/release_preflight.json
+          name: release-evidence-alpha-0.2
+          path: release-evidence
+          retention-days: 30

@@ -12,7 +12,7 @@ import datetime as dt
 import pytest
 from fastapi.testclient import TestClient
 
-from conftest import Harness, make_cfg
+from .conftest import Harness, make_cfg
 from m17link_gateway import auth as A
 from m17link_gateway import config as C
 from m17link_gateway import db as D

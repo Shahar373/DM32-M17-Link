@@ -2,7 +2,7 @@
 """Quick reply profiles against the SIMULATED radio (VirtualRadio quick_replies=True)."""
 import pytest
 
-from conftest import make_cfg
+from .conftest import make_cfg
 from m17link_gateway.app import Gateway
 from m17link_gateway.core import wait_until
 from m17link_gateway.qr_profiles import ProfileError, diff

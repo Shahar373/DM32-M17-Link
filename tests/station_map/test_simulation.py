@@ -2,7 +2,7 @@
 from collections import Counter
 
 import pytest
-from conftest import T0
+from .conftest import T0
 
 from m17link_station_map import geo
 from m17link_station_map.simulation.simulator import SCENARIOS, Simulator

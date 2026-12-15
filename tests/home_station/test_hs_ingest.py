@@ -5,7 +5,7 @@ import json
 import os
 import time
 
-from conftest import make_cfg, write_heartbeat
+from .conftest import make_cfg, write_heartbeat
 
 from m17link_home.station import HomeStation
 

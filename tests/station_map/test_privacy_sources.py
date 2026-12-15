@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-from conftest import T0, ev
+from .conftest import T0, ev
 
 
 def test_untrusted_source_rejected(engine):

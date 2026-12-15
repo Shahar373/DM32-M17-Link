@@ -31,8 +31,12 @@ class LocationJsonl:
 
 
 def make_source(cfg, *, label: str | None = None, items: list | None = None, realtime: bool = True,
-                repeat: bool = False):
+                repeat: bool | None = None):
+    """The IQ source the configuration names. ``repeat`` (synthetic only): None follows
+    ``[receiver] synthetic_repeat``; True or False overrides it (IR-7)."""
     r = cfg.receiver
+    if repeat is None:
+        repeat = bool(getattr(r, "synthetic_repeat", False))
     centre = r.channel_hz - r.lo_offset_hz if r.channel_hz else None
     if r.source == "sdrconnect":
         s = sources.SdrConnectSource(r.host, r.port, rate=r.sample_rate, centre_hz=centre if r.control else None,
@@ -51,7 +55,8 @@ def make_source(cfg, *, label: str | None = None, items: list | None = None, rea
         from .synth import FIELD_MESSAGES
         its = items or [{"kind": "sms", "text": t, "src": (cfg.filters.allowed_sources or ["N0CALL"])[0]}
                         for t in FIELD_MESSAGES]
-        # IR-7 (Phase 16): repeat reaches the synthetic source, so a long synthetic soak is one session
+        # IR-7: repeat reaches the synthetic source from the call or from the configuration (Phase 16.2: the
+        # Phase 16 change added the argument, but no caller passed it, so the worker's soak was still many sessions)
         s = sources.SyntheticSource(its, rate=r.sample_rate, offset_hz=r.lo_offset_hz,
                                     centre_hz=centre or 433_425_000.0, realtime=realtime, repeat=repeat)
     else:

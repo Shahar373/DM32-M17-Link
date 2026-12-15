@@ -9,7 +9,7 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
-from conftest import make_cfg
+from .conftest import make_cfg
 
 BASE = "http://127.0.0.1"
 
