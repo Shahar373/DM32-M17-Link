@@ -1,0 +1,40 @@
+/* wolfCrypt research settings: AES-256 + CTR only, no TLS, no RNG, single threaded. P17A_WOLF_VARIANT selects tables. */
+#define WOLFCRYPT_ONLY
+#define SINGLE_THREADED
+#define NO_FILESYSTEM
+#define NO_WRITEV
+#define NO_MAIN_DRIVER
+#define NO_ERROR_STRINGS
+#define NO_RSA
+#define NO_DH
+#define NO_DSA
+#define NO_MD4
+#define NO_MD5
+#define NO_SHA
+#define NO_SHA256
+#define NO_HMAC
+#define NO_ASN
+#define NO_CODING
+#define NO_PWDBASED
+#define NO_OLD_TLS
+#define NO_SIG_WRAPPER
+#define NO_DES3
+#define NO_RC4
+#define WC_NO_RNG
+#define NO_AES_CBC
+#define NO_AES_128
+#define NO_AES_192
+#define WOLFSSL_AES_256
+#define WOLFSSL_AES_COUNTER
+#define WOLFSSL_AES_DIRECT
+#define NO_AES_DECRYPT
+#define WOLFSSL_NO_ASM
+#define TFM_NO_ASM
+#define WOLFSSL_NO_CURVED25519_128BIT
+#if defined(P17A_WOLF_SMALL)
+#define WOLFSSL_AES_SMALL_TABLES
+#endif
+#if defined(P17A_WOLF_BITSLICED)
+#define WC_AES_BITSLICED
+#define HAVE_AES_ECB
+#endif

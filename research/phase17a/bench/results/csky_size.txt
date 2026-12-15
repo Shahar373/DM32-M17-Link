@@ -1,0 +1,11 @@
+bearssl_big        text=  1242 rodata=  1344 data=   0 bss=   248 flash=  2586 ram=   248 ctx=   248 stack_max=  80 stack_sum=  212 undef=memcpy memmove
+bearssl_ct         text=  2244 rodata=    34 data=   0 bss=   248 flash=  2278 ram=   248 ctx=   248 stack_max= 584 stack_sum= 1352 undef=memmove
+bearssl_small      text=  1070 rodata=   320 data=   0 bss=   248 flash=  1390 ram=   248 ctx=   248 stack_max= 120 stack_sum=  252 undef=memcpy memmove
+mbedtls_default    text=  2728 rodata=     8 data=   0 bss=  9028 flash=  2736 ram=  9028 ctx=   280 stack_max= 576 stack_sum=  848 undef=free memcpy memset
+mbedtls_rom        text=  2140 rodata=  4400 data=   0 bss=   280 flash=  6540 ram=   280 ctx=   280 stack_max= 108 stack_sum=  260 undef=free memcpy memset
+mbedtls_rom_fewer  text=  2224 rodata=  1328 data=   0 bss=   280 flash=  3552 ram=   280 ctx=   280 stack_max=  96 stack_sum=  248 undef=free memcpy memset
+tinyaes            text=   722 rodata=   271 data=   0 bss=   256 flash=   993 ram=   256 ctx=   256 stack_max=  56 stack_sum=  112 undef=memcpy memmove
+wolf_bitsliced     text= 12350 rodata=    30 data=   0 bss=123176 flash= 12380 ram=123176 ctx=123172 stack_max=2060 stack_sum= 5548 undef=__ashldi3 free malloc memcmp memcpy memset realloc strlen
+wolf_default       text=  4936 rodata=  4156 data=   0 bss=   300 flash=  9092 ram=   300 ctx=   292 stack_max=  68 stack_sum=  220 undef=free malloc memcmp memcpy memset realloc strlen
+wolf_small         text=  2580 rodata=   316 data=   0 bss=   300 flash=  2896 ram=   300 ctx=   292 stack_max=  84 stack_sum=  236 undef=free malloc memcmp memcpy memset realloc strlen
+csky-elf-gcc: csky-elf-gcc (GCC) 14.2.0

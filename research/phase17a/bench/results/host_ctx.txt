@@ -1,0 +1,10 @@
+bearssl-aes_big ctx_bytes=256
+bearssl-aes_ct ctx_bytes=256
+bearssl-aes_small ctx_bytes=256
+mbedtls-3.6.8-mbedtls_ctr_default ctx_bytes=288
+mbedtls-3.6.8-mbedtls_ctr_rom ctx_bytes=288
+mbedtls-3.6.8-mbedtls_ctr_rom_fewer ctx_bytes=288
+tiny-aes-c ctx_bytes=256
+wolfcrypt-5.9.4-bitsliced ctx_bytes=123184
+wolfcrypt-5.9.4-default ctx_bytes=304
+wolfcrypt-5.9.4-small ctx_bytes=304

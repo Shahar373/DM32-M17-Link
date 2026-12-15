@@ -1,0 +1,6 @@
+# Pinned third-party sources for the Phase 17A isolated benchmarks (research only; never linked into firmware).
+# name  url  commit  tag/branch  licence
+mbedtls  https://github.com/Mbed-TLS/mbedtls          82e69999f91126589a28b70dd75b69fbcabe2711  v3.6.8 (LTS 3.6)   Apache-2.0 OR GPL-2.0-or-later
+bearssl  https://www.bearssl.org/git/BearSSL          7bea48e5e850ab4cafbe68d3765cdaba13a86d6f  master (last tag v0.6)  MIT
+wolfssl  https://github.com/wolfSSL/wolfssl           3c5eead44904df64e6a5a1f4ebdce377d35a849a  v5.9.4-stable      GPL-3.0-only (with exceptions) or commercial
+tinyaes  https://github.com/kokke/tiny-AES-c          23856752fbd139da0b8ca6e471a13d5bcc99a08d  master (reference only) Unlicense

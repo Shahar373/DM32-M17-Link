@@ -1,0 +1,11 @@
+bearssl_big        ordinary 200/200 identical to pyca/cryptography; 32-bit carry case: REFUSED
+bearssl_ct         ordinary 200/200 identical to pyca/cryptography; 32-bit carry case: REFUSED
+bearssl_small      ordinary 200/200 identical to pyca/cryptography; 32-bit carry case: REFUSED
+mbedtls_default    ordinary 200/200 identical to pyca/cryptography; 32-bit carry case: match
+mbedtls_rom        ordinary 200/200 identical to pyca/cryptography; 32-bit carry case: match
+mbedtls_rom_fewer  ordinary 200/200 identical to pyca/cryptography; 32-bit carry case: match
+tinyaes            ordinary 200/200 identical to pyca/cryptography; 32-bit carry case: match
+wolf_bitsliced     ordinary 200/200 identical to pyca/cryptography; 32-bit carry case: match
+wolf_default       ordinary 200/200 identical to pyca/cryptography; 32-bit carry case: match
+wolf_small         ordinary 200/200 identical to pyca/cryptography; 32-bit carry case: match
+reference: pyca/cryptography 50.0.1; cases=201 (seed 17)
