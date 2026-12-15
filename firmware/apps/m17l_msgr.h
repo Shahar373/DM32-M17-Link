@@ -219,6 +219,7 @@ const m17l_msg_t *m17l_msgr_inbox_at(const m17l_msgr_t *m, unsigned i);
 const m17l_msg_t *m17l_msgr_sent_at(const m17l_msgr_t *m, unsigned i);
 const m17l_msg_t *m17l_msgr_find(const m17l_msgr_t *m, uint32_t local);
 bool m17l_msgr_mark_read(m17l_msgr_t *m, uint32_t local);
+bool m17l_msgr_mark_unread(m17l_msgr_t *m, uint32_t local);    /* inbox only; false: no such message */
 bool m17l_msgr_delete(m17l_msgr_t *m, uint32_t local);
 const m17l_station_t *m17l_msgr_station_at(const m17l_msgr_t *m, unsigned i);
 /* Quick replies (stable ids 1..99, slot order = display order; see docs/architecture/QUICK_REPLY_BACKEND.md).

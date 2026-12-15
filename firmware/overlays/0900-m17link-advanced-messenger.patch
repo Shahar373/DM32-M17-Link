@@ -1,0 +1,834 @@
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -747,6 +747,17 @@ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_INBOX_ALL)),-DCONFIG_M17LINK_IN
+ # CONFIG_M17LINK_INPUT and CONFIG_M17LINK_APPS
+ CONFIG_M17LINK_MSG_UX ?= n
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_MSG_UX)),-DCONFIG_M17LINK_MSG_UX=1)
++# DM32-M17-Link (Phase 19A, overlay 0900): the Chats screens: a conversation list with filters and favorites, the
++# chat, message information, message and conversation actions with explicit confirmations, local search and the
++# quick reply manager (docs/phase19a/). Local state only, in RAM; nothing new is transmitted. Needs
++# CONFIG_M17LINK_MSG_UX and CONFIG_M17LINK_QUICK_EDIT (its quick reply editor)
++CONFIG_M17LINK_MSG_V2 ?= n
++ifeq ($(CONFIG_M17LINK_MSG_V2),y)
++ifneq ($(CONFIG_M17LINK_MSG_UX)$(CONFIG_M17LINK_QUICK_EDIT),yy)
++$(error CONFIG_M17LINK_MSG_V2=y needs CONFIG_M17LINK_MSG_UX=y and CONFIG_M17LINK_QUICK_EDIT=y)
++endif
++endif
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_MSG_V2)),-DCONFIG_M17LINK_MSG_V2=1)
+ 
+ ## Numeric build values (board config.mk sets the defaults; the command line overrides)
+ # Display safe area in pixels: edges hidden by the bezel or lens. CONFIG_DISPLAY_INSET sets all four
+--- a/core/config.h
++++ b/core/config.h
+@@ -449,6 +449,13 @@
+ #if CONFIG_M17LINK_MSG_UX && !(CONFIG_M17LINK_INPUT && CONFIG_M17LINK_APPS)
+ #error "CONFIG_M17LINK_MSG_UX needs CONFIG_M17LINK_INPUT and CONFIG_M17LINK_APPS"
+ #endif
++// DM32-M17-Link (Phase 19A, overlay 0900): the Chats screens (docs/phase19a/MESSENGER_ARCHITECTURE.md)
++#ifndef CONFIG_M17LINK_MSG_V2
++#define CONFIG_M17LINK_MSG_V2		0
++#endif
++#if CONFIG_M17LINK_MSG_V2 && !(CONFIG_M17LINK_MSG_UX && CONFIG_M17LINK_QUICK_EDIT)
++#error "CONFIG_M17LINK_MSG_V2 needs CONFIG_M17LINK_MSG_UX and CONFIG_M17LINK_QUICK_EDIT"
++#endif
+ // DM32-M17-Link (Phase 11.8, overlay 0306): the voice message prototype's screen, simulator only. Only
+ // tests/host/Makefile (uiSimVmsg) sets it; config/features.mk has no switch for it, so no radio image can
+ #ifndef CONFIG_M17LINK_VMSG_SIM
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -8028,3 +8028,594 @@ msgstr ""
+ msgctxt "SHARE_ERR_OFFER_GONE"
+ msgid "The offer is gone"
+ msgstr ""
++
++# Phase 19A (overlay 0900): Chats, message information, delivery states, quick reply manager
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CA_CLASSIC"
++msgid "Classic conversation list"
++msgstr "רשימת השיחות הקודמת"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CA_CLEAR"
++msgid "Clear read messages"
++msgstr "ניקוי הודעות שנקראו"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CA_DELETE"
++msgid "Delete chat"
++msgstr "מחיקת השיחה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CA_FAV"
++msgid "Add chat to favorites"
++msgstr "הוספת השיחה למועדפים"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CA_FILTER"
++msgid "Show"
++msgstr "הצגה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CA_NEW"
++msgid "New message"
++msgstr "הודעה חדשה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CA_OPEN"
++msgid "Open chat"
++msgstr "פתיחת השיחה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CA_QR"
++msgid "Quick replies"
++msgstr "תשובות מהירות"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CA_READ"
++msgid "Mark chat as read"
++msgstr "סימון השיחה כנקראה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CA_SEARCH"
++msgid "Search messages"
++msgstr "חיפוש בהודעות"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CA_UNFAV"
++msgid "Remove chat from favorites"
++msgstr "הסרת השיחה מהמועדפים"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CA_UNREAD"
++msgid "Mark chat as unread"
++msgstr "סימון השיחה כלא נקראה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CA_WRITE"
++msgid "Write a message"
++msgstr "כתיבת הודעה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CF_ALL"
++msgid "All chats"
++msgstr "כל השיחות"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CF_CANCEL"
++msgid "Cancel, keep everything"
++msgstr "ביטול, לא למחוק"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CF_CHAT_Q"
++msgid "Delete the chat with "
++msgstr "למחוק את השיחה עם "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CF_CLEAR"
++msgid "Clear them"
++msgstr "לנקות אותן"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CF_CLEAR_N"
++msgid " messages. Unread, favorite and sent messages stay."
++msgstr " הודעות. הודעות שלא נקראו, מועדפות ויוצאות נשארות."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CF_CLEAR_Q"
++msgid "Clear the received messages you have read?"
++msgstr "לנקות את ההודעות שהתקבלו ונקראו?"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CF_DELETE"
++msgid "Delete"
++msgstr "למחוק"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CF_FAILED"
++msgid "Not sent or unknown"
++msgstr "לא נשלחו או לא ידוע"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CF_FAV"
++msgid "Favorites"
++msgstr "מועדפים"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CF_LOCAL"
++msgid "Only on this radio. It cannot be undone."
++msgstr "רק במכשיר הזה. אי אפשר לבטל."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CF_MSG_Q"
++msgid "Delete this message?"
++msgstr "למחוק את ההודעה?"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CF_N_FAV"
++msgid ", favorites included: "
++msgstr ", כולל מועדפות: "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CF_N_MSGS"
++msgid " messages, in and out"
++msgstr " הודעות, נכנסות ויוצאות"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CF_QUICK_Q"
++msgid "Delete this quick reply?"
++msgstr "למחוק את התשובה המהירה?"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_CF_UNREAD"
++msgid "Unread"
++msgstr "לא נקראו"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_DSD_AWAIT"
++msgid "Transmitted. The station's receipt has not arrived yet."
++msgstr "שודרה. האישור מהתחנה עוד לא הגיע."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_DSD_DELIVERED"
++msgid "The station's receipt arrived. A receipt does not mean it was read."
++msgstr "האישור מהתחנה הגיע. אישור אינו אומר שההודעה נקראה."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_DSD_RESTART"
++msgid "The radio restarted before the result was known."
++msgstr "המכשיר הופעל מחדש לפני שהתוצאה נודעה."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_DSD_TX"
++msgid "The radio is transmitting it now."
++msgstr "המכשיר משדר אותה עכשיו."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_DSD_WAIT_CH"
++msgid "The radio waits for a clear channel before it transmits."
++msgstr "המכשיר מחכה לערוץ פנוי לפני השידור."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_DSD_WAIT_PTT"
++msgid "Goes out with your next M17 1600 voice transmission."
++msgstr "תצא עם שידור הקול הבא שלך ב-M17 1600."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_DS_CANCELLED"
++msgid "cancelled"
++msgstr "בוטלה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_DS_DELIVERED"
++msgid "delivered"
++msgstr "נמסרה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_DS_DRAFT"
++msgid "draft"
++msgstr "טיוטה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_DS_FAILED"
++msgid "failed"
++msgstr "נכשלה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_DS_QUEUED"
++msgid "queued"
++msgstr "בתור"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_DS_RECEIVED"
++msgid "received"
++msgstr "התקבלה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_DS_SENT"
++msgid "sent"
++msgstr "שודרה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_DS_TX"
++msgid "transmitting"
++msgstr "משדרת"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_DS_UNCERTAIN"
++msgid "unknown"
++msgstr "לא ידוע"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_IN_HINT_SEARCH"
++msgid "OK search  Back del  # lang"
++msgstr "OK חיפוש  חזרה מחיקה  # שפה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_IN_LABEL_SEARCH"
++msgid "Search the messages for"
++msgstr "חיפוש בהודעות:"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MA_CHAT"
++msgid "Chat options"
++msgstr "אפשרויות השיחה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MA_FAV"
++msgid "Add to favorites"
++msgstr "הוספה למועדפים"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MA_INFO"
++msgid "Message information"
++msgstr "פרטי ההודעה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MA_READ"
++msgid "Mark as read"
++msgstr "סימון כנקראה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MA_REPLY"
++msgid "Reply"
++msgstr "תשובה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MA_SAVEQ"
++msgid "Save as a quick reply"
++msgstr "שמירה כתשובה מהירה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MA_UNFAV"
++msgid "Remove from favorites"
++msgstr "הסרה מהמועדפים"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MA_UNREAD"
++msgid "Mark as unread"
++msgstr "סימון כלא נקראה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MA_WRITE_ALL"
++msgid "Write to everyone"
++msgstr "כתיבה לכולם"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_CHANNEL"
++msgid "Channel: "
++msgstr "ערוץ: "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_CUT"
++msgid "end missing"
++msgstr "הסוף חסר"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_DIR"
++msgid "Direction: "
++msgstr "כיוון: "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_FAV"
++msgid "Favorite"
++msgstr "מועדפת"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_FROM"
++msgid "From: "
++msgstr "מאת: "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_ID"
++msgid "Local ID: "
++msgstr "מזהה מקומי: "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_IN"
++msgid "incoming"
++msgstr "נכנסת"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_NOT_KEPT"
++msgid "not recorded"
++msgstr "לא נשמר"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_NO_CALL"
++msgid "no callsign set"
++msgstr "לא הוגדר אות קריאה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_NO_TIME"
++msgid "time not recorded"
++msgstr "השעה לא נשמרה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_OUT"
++msgid "outgoing"
++msgstr "יוצאת"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_PACKET"
++msgid "M17Link data packet"
++msgstr "מנת נתונים של M17Link"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_RECEPTION"
++msgid "Reception: "
++msgstr "קליטה: "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_ROUTE"
++msgid "Route: "
++msgstr "דרך: "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_RX_AT"
++msgid "Received: "
++msgstr "התקבלה: "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_SENT_AT"
++msgid "Sent: "
++msgstr "נשלחה: "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_SMS"
++msgid "M17 SMS"
++msgstr "M17 SMS"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_STATE"
++msgid "Status: "
++msgstr "מצב: "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_TO"
++msgid "To: "
++msgstr "אל: "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_TYPE"
++msgid "Type: "
++msgstr "סוג: "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_T_STATUS"
++msgid "status"
++msgstr "מצב"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_T_TEXT"
++msgid "text"
++msgstr "טקסט"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_MI_VOICE"
++msgid "in a voice transmission"
++msgstr "בתוך שידור קול"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_QP_EDIT"
++msgid "Edit it, then send"
++msgstr "עריכה ואז שליחה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_QP_USE"
++msgid "Use in a message"
++msgstr "שימוש בהודעה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_QR_ADD"
++msgid "+ Add a reply"
++msgstr "+ הוספת תשובה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_QR_BUILTIN"
++msgid "built in"
++msgstr "מובנית"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_QR_FOR"
++msgid "For: "
++msgstr "אל: "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_QR_FULL"
++msgid "Storage full: delete a reply to add another."
++msgstr "הזיכרון מלא: יש למחוק תשובה כדי להוסיף."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_TOAST_DELETED_N"
++msgid "Deleted: "
++msgstr "נמחקו: "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_TOAST_FAV_FULL"
++msgid "Favorites are full: remove one first"
++msgstr "המועדפים מלאים: יש להסיר אחד"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_TOAST_FAV_OFF"
++msgid "Removed from favorites"
++msgstr "הוסרה מהמועדפים"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_TOAST_FAV_ON"
++msgid "Added to favorites"
++msgstr "נוספה למועדפים"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_TOAST_NOTHING"
++msgid "Nothing was deleted"
++msgstr "לא נמחק דבר"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_TOAST_QR_FULL"
++msgid "Quick replies are full: delete one first"
++msgstr "התשובות המהירות מלאות: יש למחוק אחת"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_TOAST_QR_SAVED"
++msgid "Saved as a quick reply"
++msgstr "נשמרה כתשובה מהירה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_TOAST_READ"
++msgid "Marked as read"
++msgstr "סומנה כנקראה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_TOAST_UNREAD"
++msgid "Marked as unread"
++msgstr "סומנה כלא נקראה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_BCAST_NOTE"
++msgid "To all stations, no receipts"
++msgstr "לכל התחנות, בלי אישורים"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_CHAT_EMPTY"
++msgid "No messages in this chat"
++msgstr "אין הודעות בשיחה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_DRAFT"
++msgid "Draft: "
++msgstr "טיוטה: "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_EMPTY"
++msgid "No messages yet"
++msgstr "אין הודעות עדיין"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_EMPTY_FILTER"
++msgid "No chats match this filter"
++msgstr "אין שיחות שמתאימות למסנן"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_EMPTY_FILTER_HINT"
++msgid "0 shows the next filter"
++msgstr "0 מציג את המסנן הבא"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_EMPTY_HINT"
++msgid "# opens the menu: New message"
++msgstr "# פותח תפריט: הודעה חדשה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_EVERYONE"
++msgid "Everyone"
++msgstr "כולם"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_HINT_CHAT"
++msgid "OK info  # menu  Back"
++msgstr "OK פרטים  # תפריט  חזרה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_HINT_CHATS"
++msgid "OK open  # menu  0 show"
++msgstr "OK פתיחה  # תפריט  0 הצגה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_HINT_INFO"
++msgid "OK actions  Back"
++msgstr "OK פעולות  חזרה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_HINT_INFO_MORE"
++msgid "Up/Dn more  OK actions"
++msgstr "למעלה/למטה עוד  OK פעולות"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_HINT_MSGS"
++msgid "# Chats  Back"
++msgstr "# שיחות  חזרה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_HINT_QR"
++msgid "OK preview  # change  Back"
++msgstr "OK תצוגה  # שינוי  חזרה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_N_MSGS"
++msgid " messages"
++msgstr " הודעות"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_SEARCH_NONE"
++msgid "No message has this text"
++msgstr "אין הודעה עם הטקסט הזה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_TITLE_CHAT"
++msgid "Chat"
++msgstr "שיחה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_TITLE_CHATS"
++msgid "Chats"
++msgstr "שיחות"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_TITLE_CONFIRM"
++msgid "Are you sure?"
++msgstr "בטוח?"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_TITLE_INFO"
++msgid "Message"
++msgstr "הודעה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_TITLE_MACT"
++msgid "Message actions"
++msgstr "פעולות להודעה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_TITLE_MENU"
++msgid "Menu"
++msgstr "תפריט"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_TITLE_QPREV"
++msgid "Quick reply"
++msgstr "תשובה מהירה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_TITLE_QR"
++msgid "Quick replies"
++msgstr "תשובות מהירות"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_TITLE_SEARCH"
++msgid "Search:"
++msgstr "חיפוש:"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_V2_UNREAD_N"
++msgid ", unread "
++msgstr ", לא נקראו "
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -72,6 +72,10 @@ extern const ui_scr_def_t m17a_msgs_screen, m17a_read_screen, m17a_sent_screen,
+ 	m17a_quick_screen, m17a_stations_screen, m17a_set_screen, m17a_lt_screen, m17a_lt_ask_screen, m17a_health_screen,
+ 	m17a_scope_screen, m17a_input_screen, m17a_notices_screen, m17a_linkq_screen, m17a_linkq_station_screen,
+ 	m17a_quick_act_screen, m17a_all_screen, m17a_conv_screen, m17a_thread_screen, m17a_vmsg_screen;
++#if CONFIG_M17LINK_MSG_V2
++extern const ui_scr_def_t m17a_chats_screen, m17a_chat_screen, m17a_minfo_screen, m17a_mact_screen, m17a_cact_screen,
++	m17a_confirm_screen, m17a_search_screen, m17a_qr_screen, m17a_qprev_screen;
++#endif
+ #endif
+ #if CONFIG_SATELLITE_TLE
+ extern const ui_scr_def_t ui_satellite_screen;	// ui_satellite.c
+@@ -10242,6 +10246,12 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ #endif
+ #if CONFIG_M17LINK_MSG_UX
+ 	[SCR_M17A_CONV] = &m17a_conv_screen, [SCR_M17A_THREAD] = &m17a_thread_screen,
++#if CONFIG_M17LINK_MSG_V2
++	[SCR_M17A_CHATS] = &m17a_chats_screen, [SCR_M17A_CHAT] = &m17a_chat_screen,
++	[SCR_M17A_MINFO] = &m17a_minfo_screen, [SCR_M17A_MACT] = &m17a_mact_screen,
++	[SCR_M17A_CACT] = &m17a_cact_screen, [SCR_M17A_CONFIRM] = &m17a_confirm_screen,
++	[SCR_M17A_SEARCH] = &m17a_search_screen, [SCR_M17A_QR] = &m17a_qr_screen, [SCR_M17A_QPREV] = &m17a_qprev_screen,
++#endif
+ #endif
+ #if CONFIG_M17LINK_VMSG_SIM
+ 	[SCR_M17A_VMSG] = &m17a_vmsg_screen,
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -80,6 +80,12 @@ typedef enum {
+ 	SCR_M17A_QK_ACT, SCR_M17A_ALL,	// a quick reply's actions; all messages, M17 and DMR (overlay 0205)
+ #if CONFIG_M17LINK_MSG_UX
+ 	SCR_M17A_CONV, SCR_M17A_THREAD,	// conversations by station, one conversation (Phase 11, overlay 0305)
++#if CONFIG_M17LINK_MSG_V2
++	// Phase 19A (overlay 0900): Chats, one chat, message information, message and chat actions, a confirmation,
++	// search results, the quick reply manager and one reply's preview
++	SCR_M17A_CHATS, SCR_M17A_CHAT, SCR_M17A_MINFO, SCR_M17A_MACT, SCR_M17A_CACT, SCR_M17A_CONFIRM,
++	SCR_M17A_SEARCH, SCR_M17A_QR, SCR_M17A_QPREV,
++#endif
+ #endif
+ #if CONFIG_M17LINK_VMSG_SIM
+ 	SCR_M17A_VMSG,			// voice messages, simulator only (Phase 11.8, overlay 0306)
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -3456,6 +3456,14 @@ static const char *wrap_line(const font_t *f, const char *t, int max_w, char *li
+ #endif
+ }
+ 
++#if CONFIG_M17LINK_MSG_V2
++// The Chats screens wrap a message into a bubble of their own width (Phase 19A, overlay 0900)
++const char *ui_wrap_line(const font_t *f, const char *t, int max_w, char *line, size_t cap)
++{
++	return wrap_line(f, t, max_w, line, cap);
++}
++#endif
++
+ // Word wrap into lines of the screen's width; draws them (when draw) and returns the y after the last line
+ static int wrap_text(const font_t *f, const char *t, int y, int y_end, bool draw, color_t c)
+ {
+--- a/core/ui/ui_screens.h
++++ b/core/ui/ui_screens.h
+@@ -268,6 +268,10 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
+ // status strip only while the radio isn't idle. Returns the largest *first (0: all fits)
+ int ui_draw_text_page(const radio_view_t *v, const ui_state_t *s, const char *title, const char *text,
+ 	uint16_t *first, bool labels);
++#if CONFIG_M17LINK_MSG_V2
++// One line of word-wrapped text in max_w pixels into line (never shortened); returns where the next line starts
++const char *ui_wrap_line(const font_t *f, const char *t, int max_w, char *line, size_t cap);
++#endif
+ // Rows that fit below the title (and header) on this display, for paging
+ int ui_list_rows(const ui_list_t *l);
+ // The list's body fits above its rows as ui_draw_list draws it, without being shortened
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1212,11 +1212,16 @@ M17L_LAYOUT ?= 0
+ M17L_EXTRAS ?= 1
+ # The Phase 11 messaging experience (overlay 0305): on with the keypad editor, as in m17link-integration
+ M17L_MSG_UX ?= 1
++# The Phase 19A Chats screens (overlay 0900): on with the messaging experience, as in m17link-integration and lean.
++# M17L_MSG_V2=0 builds the Phase 11 screens alone (the "before" of docs/phase19a)
++M17L_MSG_V2 ?= 1
++# Phase 19A: M17 contacts (names for callsigns) as the firmware has them; off keeps the older galleries as they were
++M17L_CONTACTS ?= 0
+ # The extended message store (firmware/scripts/build_profiles.sh m17link-msg-long, overlay 0104)
+ M17L_MSG_LONG ?= 0
+ M17L_MSG_LONG_FLAGS := $(if $(filter 1,$(M17L_MSG_LONG)),-DCONFIG_M17LINK_MSG_LONG=1 -DM17L_MSGR_TEXT=160u -DM17L_MSGR_QUICK=12u -DM17L_MSGR_QUICK_LEN=48u)
+ M17L_MAIN ?= uiSim.c
+-M17L_SIM = $(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 \
++M17L_SIM = $(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 -DCONFIG_M17_CONTACTS=$(M17L_CONTACTS) \
+ 		-DCONFIG_M17LINK_KISS=1 -DCONFIG_M17LINK_TX_GUARD=1 -DCONFIG_M17LINK_C2_1600=1 -DCONFIG_M17LINK_APPS=1 \
+ 		-DCONFIG_M17LINK_SCOPE=1 -DM17L_APPS_SCOPE=1 -DM17L_APPS_NO_PERSIST=1 -DCONFIG_M17LINK_HEBREW=$(M17L_HEBREW) \
+ 		-DCONFIG_M17LINK_MENU=$(M17L_MENU) -DCONFIG_M17LINK_SPLASH=$(M17L_SPLASH) \
+@@ -1224,7 +1229,8 @@ M17L_SIM = $(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M1
+ 		-DCONFIG_M17LINK_INPUT=$(M17L_INPUT) -DCONFIG_M17LINK_INPUT_LAYOUT=$(M17L_LAYOUT) \
+ 		-DCONFIG_M17LINK_NOTICES=$(M17L_EXTRAS) -DCONFIG_M17LINK_LINKQ=$(M17L_EXTRAS) \
+ 		-DCONFIG_M17LINK_QUICK_EDIT=$(if $(filter 1,$(M17L_INPUT)),$(M17L_EXTRAS),0) -DCONFIG_M17LINK_INBOX_ALL=$(M17L_EXTRAS) \
+-		-DCONFIG_M17LINK_MSG_UX=$(if $(filter 1,$(M17L_INPUT)),$(M17L_MSG_UX),0) $(M17L_MSG_LONG_FLAGS) -I$(ROOT)/m17link_apps -Isim -o $@ $(M17L_MAIN) $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
++		-DCONFIG_M17LINK_MSG_UX=$(if $(filter 1,$(M17L_INPUT)),$(M17L_MSG_UX),0) \
++		-DCONFIG_M17LINK_MSG_V2=$(if $(filter 1,$(M17L_INPUT)),$(if $(filter 1,$(M17L_MSG_UX)),$(if $(filter 1,$(M17L_EXTRAS)),$(M17L_MSG_V2),0),0),0) $(M17L_MSG_LONG_FLAGS) -I$(ROOT)/m17link_apps -Isim -o $@ $(M17L_MAIN) $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
+ M17L_SIM_DEPS := uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(M17H_SRC) $(CORE)/ui/m17h_font_data.inc $(wildcard $(CORE)/ui/m17l_logo_*.inc) \
+ 		$(wildcard $(ROOT)/m17link_apps/*.h) sim/m17l_apps_sim.c
+ # the recommended layout (C), and A and B for the review gallery (docs/development/ui-previews/session3)
+--- a/tests/host/sim/m17l_apps_sim.c
++++ b/tests/host/sim/m17l_apps_sim.c
+@@ -14,6 +14,16 @@
+ //   m17apps:refuse,<why>        as refuse, and the binding names the reason (m17l_why_name: busy, inhibit, ...)
+ //   m17apps:fail,<why>          the radio takes the next packet but reports it not sent, for that reason
+ //   m17apps:hold|release        the radio keeps the next results back (a packet waiting for a clear channel)
++// Phase 19A (overlay 0900), synthetic data for the Chats screens. Nothing reaches a radio: a "send" is the messenger's
++// own send through the fake ops above (counted in m17a_sends), its result decided by hold, fail and refuse
++//   m17apps:send,<call|ALL>,<text>   the operator's message as a packet (as Write > Send does)
++//   m17apps:voice,<call>,<text>      the same by the voice route: it waits for the next 1600 PTT
++//   m17apps:notime[,sent]            the newest received (or sent) message has no stamp, as one loaded from a saved
++//                                    image after a restart (the image keeps none)
++//   m17apps:quick,<slot>,<text>      quick reply slot (0-based) holds text ("" with _: empties it)
++//   m17apps:clock,<s>                the clock moves on s seconds at once (the receipt wait without a long run)
++//   expect:m17a_layout=0            the layout check found nothing on the screen drawn last (problems on stderr)
++//   expect:m17a_cv_<key>=<v>        the Chats' local state (m17a_chats_expect in core/m17link/m17link_ui.c)
+ #include "m17l_rf_apps.h"
+ 
+ static m17l_apps_t as_app;
+@@ -282,6 +292,27 @@ static bool m17apps_token(const char *arg)
+ 		as_sim.ptt = false;
+ 	else if (strcmp(a, "echo") == 0)
+ 		as_sim.echo = true;
++	else if ((strcmp(a, "send") == 0 || strcmp(a, "voice") == 0) && call != NULL && text != NULL) {
++		char t[100];
++		as_text(text, t, sizeof t);
++		uint64_t dst = strcmp(call, "ALL") == 0 ? BCAST_SIM : as_addr(call);
++		(void)m17l_msgr_send_text(&as_app.msgr, dst, t, a[0] == 'v' ? M17L_VIA_VOICE : M17L_VIA_PACKET);
++		m17l_rf_apps_poll();
++	} else if (strcmp(a, "notime") == 0) {
++		bool sent = call != NULL && strcmp(call, "sent") == 0;
++		if (sent && as_app.msgr.n_sent > 0)
++			as_app.msgr.sent[0].at_ms = 0;
++		else if (!sent && as_app.msgr.n_inbox > 0)
++			as_app.msgr.inbox[0].at_ms = 0;
++	} else if (strcmp(a, "quick") == 0 && call != NULL) {
++		char t[100];
++		as_text(text != NULL ? text : "", t, sizeof t);
++		if (strcmp(t, " ") == 0)
++			t[0] = '\0';
++		return m17l_msgr_set_quick(&as_app.msgr, (unsigned)atoi(call), t);
++	} else if (strcmp(a, "clock") == 0 && call != NULL) {
++		now_ms += (uint32_t)atoi(call) * 1000u;
++	}
+ 	else if ((strcmp(a, "msg") == 0 || strcmp(a, "sms") == 0) && call != NULL && text != NULL) {
+ 		char t[100];
+ 		as_text(text, t, sizeof t);
+@@ -322,6 +353,11 @@ static bool m17apps_token(const char *arg)
+ 	return true;
+ }
+ 
++#if CONFIG_M17LINK_MSG_V2
++// core/m17link/m17link_ui.c: the Chats screens' local state for expect: (favorites, filter, the newest DS state)
++bool m17a_chats_expect(const char *key, char *got, size_t cap);
++#endif
++
+ static bool m17apps_expect(const char *key, char *got, size_t cap)
+ {
+ 	m17l_apps_t *a = m17l_rf_apps();
+@@ -340,6 +376,24 @@ static bool m17apps_expect(const char *key, char *got, size_t cap)
+ 			if (*c == '_')
+ 				*c = ' ';
+ 	}
++	else if (strcmp(key, "m17a_sent") == 0)
++		snprintf(got, cap, "%u", a != NULL ? a->msgr.n_sent : 0u);
++	else if (strcmp(key, "m17a_quick_used") == 0) {
++		unsigned n = 0;
++		for (unsigned i = 0; a != NULL && i < M17L_MSGR_QUICK; i++)
++			n += m17l_msgr_quick_id(&a->msgr, i) != 0;
++		snprintf(got, cap, "%u", n);
++	}
++#if CONFIG_M17LINK_MSG_V2
++	else if (strncmp(key, "m17a_cv_", 8) == 0 && m17a_chats_expect(key + 8, got, cap)) { }
++	else if (strcmp(key, "m17a_layout") == 0) {	// the layout check's problems on the screen drawn last (listed on stderr)
++		static char found[SIM_LAYOUT_MAX][160];
++		int k = sim_layout_issues(found, SIM_LAYOUT_MAX);
++		for (int j = 0; j < k; j++)
++			fprintf(stderr, "layout: %s\n", found[j]);
++		snprintf(got, cap, "%d", k);
++	}
++#endif
+ 	else if (strcmp(key, "m17a_slots") == 0)
+ 		snprintf(got, cap, "%u", as_sim.voice_slots);
+ 	else if (strcmp(key, "m17a_type") == 0)
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -1296,7 +1296,13 @@ static bool sim_any_contact(uint16_t index, contact_t *out)
+ 		out->type = CONTACT_OF_KIND | 6u;
+ 		// The sim's M17 addresses are slots of its own callsign table (m17_dst_parse): a contact is the slot's number
+ 		uint64_t addr = 0;
++#if CONFIG_M17LINK_MSG_V2
++		// Phase 19A: the messenger's stations are real M17 addresses (base 40), so its contacts are too
++		extern bool m17l_addr_parse(const char *text, uint64_t *out);
++		(void)m17l_addr_parse(index == sim_m17_ct1 ? "MM9PDY" : "M17-M17 A", &addr);
++#else
+ 		m17_dst_parse(index == sim_m17_ct1 ? "MM9PDY" : "M17-M17 A", &addr);
++#endif
+ 		out->id = (uint32_t)(addr >> 16);
+ 		out->id_lo = (uint16_t)addr;
+ 		return true;
