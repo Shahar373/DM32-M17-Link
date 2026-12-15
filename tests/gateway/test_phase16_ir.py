@@ -174,9 +174,10 @@ def test_ttl_limits_and_legacy_tokens(tmp_path):
     row = db.one("SELECT expires_at FROM api_tokens WHERE prefix = ?", (tok.split("_")[1],))
     left = dt.datetime.fromisoformat(row["expires_at"].replace("Z", "+00:00")) - dt.datetime.now(dt.timezone.utc)
     assert dt.timedelta(days=29) < left <= dt.timedelta(days=30)
-    legacy = A.create_token(db, "old", "viewer")       # no ttl: like a token made before schema v3
+    # no ttl after the upgrade: an explicit operator choice ([api] token_ttl_days = 0), not a legacy token (K12)
+    legacy = A.create_token(db, "old", "viewer")
     assert A.TokenCache(db).check(legacy, 0.0)["name"] == "old"
-    assert [t["expires_at"] for t in A.list_tokens(db) if t["name"] == "old"] == [None]
+    assert [(t["expires_at"], t["legacy_grace"]) for t in A.list_tokens(db) if t["name"] == "old"] == [(None, 0)]
     db.close()
 
 
@@ -198,9 +199,12 @@ def test_schema_v2_database_migrates_and_keeps_tokens(tmp_path):
                 ("t1", "u1", salt, A._hash(tok, salt), "abcd1234", "2025-01-01"))
     raw.commit()
     raw.close()
-    db = D.Database(path)                    # opening migrates to v3
-    assert db.version() == D.SCHEMA_VERSION == 4
-    assert A.TokenCache(db).check(tok, 0.0)["role"] == "viewer"    # NULL expiry: still valid (documented)
+    db = D.Database(path)                    # opening migrates to the current schema
+    assert db.version() == D.SCHEMA_VERSION == 5
+    # Phase 16.2 K12: still valid, but no longer without limit: the upgrade gave it a grace deadline
+    assert A.TokenCache(db).check(tok, 0.0)["role"] == "viewer"
+    row = db.one("SELECT expires_at, legacy_grace FROM api_tokens WHERE prefix = 'abcd1234'")
+    assert row["legacy_grace"] == 1 and row["expires_at"] is not None
     db.close()
 
 

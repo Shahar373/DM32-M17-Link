@@ -252,7 +252,10 @@ def create_app(gw) -> FastAPI:
                             "simulated": core.simulated, "user": u},
                 "health": core.health(), "radio": core.radio_view(), "queue": core.queue_depth(),
                 "today": core.stats_today(), "telegram": gw.telegram.health() if gw.telegram else {"enabled": False},
-                "seq": core.bus.last_seq}
+                "seq": core.bus.last_seq,
+                # K12: active tokens that expire only because of the upgrade grace (replace them)
+                "legacy_tokens": [{"prefix": t["prefix"], "expires_at": t["expires_at"]}
+                                  for t in A.legacy_tokens(core.db)] if u.get("role") == "admin" else None}
 
     @app.get("/api/v1/livez", tags=["status"])
     def livez():

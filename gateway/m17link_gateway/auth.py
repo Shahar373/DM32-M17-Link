@@ -5,9 +5,10 @@ A token is shown once, when it is made: m17gw_<prefix>_<secret>. The database ke
 a salted PBKDF2-SHA256 hash of the whole token, never the token. Roles: admin (everything, including authorizing
 transmissions and restore), operator (send, cancel, retry, authorize), viewer (read only).
 
-Phase 16 IR-2: a token may carry expires_at (UTC ISO-8601). An expired token is refused like a revoked one. Tokens made
-before schema v3 have no expiry (NULL) and keep working until revoked: `token list` marks them "no expiry" so an
-operator can replace them. Revocation and expiry are checked on every request, also when the PBKDF2 result is cached:
+Phase 16 IR-2: a token may carry expires_at (UTC ISO-8601). An expired token is refused like a revoked one.
+Phase 16.2 K12: tokens made before schema v3 had no expiry. Schema v5 gives each of them a grace deadline
+(db.LEGACY_TOKEN_GRACE_DAYS after the upgrade) and marks it legacy_grace; the gateway warns at start while any is
+active, `token list` says "legacy", and the refusal after the deadline says how to make a replacement. Revocation and expiry are checked on every request, also when the PBKDF2 result is cached:
 the cache saves the hash, never the decision.
 """
 from __future__ import annotations
@@ -76,6 +77,28 @@ def expired(expires_at: str | None, now: dt.datetime | None = None) -> bool:
     return dt.datetime.fromisoformat(expires_at.replace("Z", "+00:00")) <= now
 
 
+LEGACY_EXPIRED = ("token expired: it was made before tokens had an expiry and its grace period after the upgrade has "
+                  "ended. Make a new one on the gateway: m17link_gateway token create NAME ROLE")
+
+
+def legacy_tokens(db: D.Database) -> list[dict]:
+    """Active tokens that only expire because of the K12 upgrade grace (the operator should replace them)."""
+    return [t for t in db.query("SELECT t.prefix, u.name, u.role, t.expires_at FROM api_tokens t JOIN users u ON "
+                                "u.id = t.user_id WHERE t.legacy_grace = 1 AND t.revoked = 0 ORDER BY t.expires_at")
+            if not expired(t["expires_at"])]
+
+
+def legacy_notice(db: D.Database) -> str | None:
+    """One line for the log and the system events while legacy tokens are active, or None."""
+    rows = legacy_tokens(db)
+    if not rows:
+        return None
+    first = rows[0]["expires_at"]
+    names = ", ".join(f"{r['prefix']} ({r['name']})" for r in rows[:5]) + (" ..." if len(rows) > 5 else "")
+    return (f"{len(rows)} API token(s) made before tokens had an expiry now expire (first: {first}): {names}. "
+            "Replace each: m17link_gateway token create NAME ROLE, then token revoke PREFIX.")
+
+
 def revoke(db: D.Database, prefix: str) -> int:
     n = db.execute("UPDATE api_tokens SET revoked = 1 WHERE prefix = ?", (prefix,))
     db.audit("cli", "token.revoke", prefix, {})
@@ -83,7 +106,8 @@ def revoke(db: D.Database, prefix: str) -> int:
 
 
 def list_tokens(db: D.Database) -> list[dict]:
-    return db.query("SELECT t.prefix, u.name, u.role, t.created_at, t.last_used, t.revoked, t.expires_at FROM "
+    return db.query("SELECT t.prefix, u.name, u.role, t.created_at, t.last_used, t.revoked, t.expires_at, "
+                    "t.legacy_grace FROM "
                     "api_tokens t JOIN users u ON u.id = t.user_id ORDER BY t.created_at")
 
 
@@ -96,13 +120,15 @@ class TokenCache:
         self.db = db
         self._ok: dict[bytes, tuple[float, str]] = {}
 
-    _STATE = ("SELECT t.id, t.revoked, t.expires_at, u.name, u.role, u.disabled FROM api_tokens t "
+    _STATE = ("SELECT t.id, t.revoked, t.expires_at, t.legacy_grace, u.name, u.role, u.disabled FROM api_tokens t "
               "JOIN users u ON u.id = t.user_id WHERE t.id = ?")
 
     def _decide(self, r) -> dict:
         if r["revoked"] or r["disabled"]:
             raise AuthError("token revoked")
         if expired(r["expires_at"]):
+            if r["legacy_grace"]:
+                raise AuthError(LEGACY_EXPIRED)
             raise AuthError("token expired")
         return {"name": r["name"], "role": r["role"]}
 
