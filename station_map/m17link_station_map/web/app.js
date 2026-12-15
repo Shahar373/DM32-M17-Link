@@ -958,6 +958,24 @@ function stepEvent(dir) {
 $("#rp-next").addEventListener("click", () => stepEvent(1));
 $("#rp-prev").addEventListener("click", () => stepEvent(-1));
 
+// ---- archived stations (Phase 16.2 K18): listed, restorable, never shown as markers ------------------------------
+async function loadArchive() {
+  const box = $("#s-archive");
+  if (!box) return;
+  try {
+    const r = await api("/api/v1/stations-archive?limit=50");
+    const rows = r.stations.map((v) => `<div class="form-row"><span>${ltr(v.callsign || v.station_id)}${v.simulation ? ` <span class="tag">${esc(t("sim_tag"))}</span>` : ""}<br><small class="note">${esc(t("last_heard"))}: ${v.last_heard_t ? esc(fmtAgo(Date.now() / 1000 - v.last_heard_t)) : esc(t("unavailable"))}</small></span><button class="text-btn" data-restore="${esc(v.station_id)}">${esc(t("s_restore"))}</button></div>`).join("");
+    box.innerHTML = `<div>${esc(t("s_archive_note", { d: r.policy.archive_inactive_days }))}</div>` +
+      (rows || `<div>${esc(t("s_archive_none"))}</div>`) + (r.total > r.stations.length ? `<div>${esc(t("s_archive_more", { n: r.total - r.stations.length }))}</div>` : "");
+    for (const b of box.querySelectorAll("[data-restore]")) {
+      b.onclick = async () => {
+        try { await api(`/api/v1/stations/${encodeURIComponent(b.dataset.restore)}/restore`, { method: "POST" }); toast(t("s_restored")); loadArchive(); }
+        catch (e) { toast(e.message); }
+      };
+    }
+  } catch (e) { box.textContent = e.message; }
+}
+
 // ---- settings modal ----------------------------------------------------------------------------------------
 async function saveSettings(obj) {
   try { const info = await api("/api/v1/settings", { method: "POST", json: obj }); applyInfo(info); } catch (e) { toast(e.message); }
@@ -994,9 +1012,11 @@ async function openSettings() {
       <div class="btn-row"><label class="text-btn" style="display:inline-flex;align-items:center">${esc(t("s_import"))}<input type="file" id="s-datafile" accept=".jsonl,.json,.csv" hidden></label></div>
       <div class="btn-row"><select id="s-fmt"><option>geojson</option><option>gpx</option><option>kml</option><option>csv</option><option>json</option></select>
       <button class="text-btn" id="s-export">${esc(t("s_export"))}</button></div></fieldset>
+    <fieldset><legend>${esc(t("s_archive"))}</legend><div id="s-archive" class="note">…</div></fieldset>
     <fieldset><legend>${esc(t("s_diag"))}</legend><button class="text-btn" id="s-diag">${esc(t("s_diag"))}</button><pre id="s-diagout" hidden></pre></fieldset>
     <div class="btn-row" style="justify-content:flex-end"><button class="text-btn" id="s-cancel">${esc(t("s_cancel"))}</button><button class="text-btn primary" id="s-save">${esc(t("s_save"))}</button></div>`);
   $("#s-cancel").onclick = closeModal;
+  loadArchive();
   $("#s-save").onclick = async () => {
     S.coord = $("#s-coord").value; localStorage.setItem("m17map.coord", S.coord);
     await saveSettings({ thresholds: { current_s: Number($("#th-c").value), recent_s: Number($("#th-r").value), stale_s: Number($("#th-s").value) },
