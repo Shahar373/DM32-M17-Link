@@ -4,11 +4,13 @@
 Every API call needs a token (Authorization: Bearer m17gw_...). The WebSocket authenticates with its first message,
 so the token never appears in a URL or an access log. The dashboard's files are static and hold no data. Roles:
 viewer reads; operator sends, cancels, retries and authorizes; admin also manages settings, profiles and backups.
-Errors are {"error": {"code", "message"}} with a fitting HTTP status. Lists page with ?limit= and ?before=.
+Errors are {"error": {"code", "message"}} with a fitting HTTP status. Lists page with ?limit= and ?before=; the message
+list also gives next_cursor, to pass back as ?cursor= (stable when timestamps repeat, Phase 16 IR-4).
 """
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import os
 import time
@@ -32,6 +34,33 @@ STATIC = os.path.join(os.path.dirname(__file__), "static")
 class ApiError(Exception):
     def __init__(self, status: int, code: str, message: str):
         self.status, self.code, self.message = status, code, message
+
+
+def host_of(value: str) -> str:
+    """The host part of a Host or Origin header, lower case, without port or brackets (same as the Home Station)."""
+    v = value.strip().lower()
+    if "://" in v:
+        v = v.split("://", 1)[1]
+    v = v.split("/", 1)[0]
+    if v.startswith("["):
+        return v[1:v.find("]")] if "]" in v else v
+    if v.count(":") == 1:
+        v = v.split(":", 1)[0]
+    return v
+
+
+def encode_cursor(created_at: str, mid: str) -> str:
+    return base64.urlsafe_b64encode(f"{created_at}|{mid}".encode()).decode().rstrip("=")
+
+
+def decode_cursor(cur: str) -> tuple[str, str]:
+    try:
+        at, mid = base64.urlsafe_b64decode(cur + "=" * (-len(cur) % 4)).decode().split("|", 1)
+    except (ValueError, UnicodeDecodeError):
+        raise ApiError(422, "invalid_request", "cursor: not a cursor this API gave") from None
+    if not at or not mid:
+        raise ApiError(422, "invalid_request", "cursor: not a cursor this API gave")
+    return at, mid
 
 
 def _err(status: int, code: str, message: str, headers: dict | None = None) -> JSONResponse:
@@ -160,8 +189,26 @@ def create_app(gw) -> FastAPI:
     async def _http_error(_req, e: StarletteHTTPException):
         return _err(e.status_code, "not_found" if e.status_code == 404 else "http_error", str(e.detail))
 
+    allowed_hosts = {h.lower() for h in cfg.api.allowed_hosts}
+
+    def host_problem(headers) -> tuple[int, str, str] | None:
+        """Phase 16 IR-3: refuse a Host outside [api] allowed_hosts (DNS rebinding) and a foreign browser Origin."""
+        if host_of(headers.get("host", "")) not in allowed_hosts:
+            return 421, "bad_host", "this Host is not in [api] allowed_hosts"
+        origin = headers.get("origin")
+        if origin and origin != "null" and host_of(origin) not in allowed_hosts:
+            return 403, "bad_origin", "this Origin is not in [api] allowed_hosts"
+        if origin == "null":
+            return 403, "bad_origin", "an opaque Origin is not allowed"
+        return None
+
     @app.middleware("http")
     async def _headers(request: Request, call_next):
+        bad = host_problem(request.headers)
+        if bad:
+            resp = _err(*bad)
+            resp.headers["Cache-Control"] = "no-store"
+            return resp
         resp = await call_next(request)
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["Referrer-Policy"] = "no-referrer"
@@ -279,14 +326,17 @@ def create_app(gw) -> FastAPI:
     @app.get("/api/v1/messages", tags=["messages"])
     def messages(state: str | None = None, peer: str | None = None, channel: str | None = None,
                  q: str | None = Query(None, max_length=100), direction: str | None = Query(None, pattern="^(in|out)$"),
-                 before: str | None = None, limit: int = Query(50, ge=1, le=500), u: dict = Depends(viewer)):
+                 before: str | None = None, cursor: str | None = Query(None, max_length=200),
+                 limit: int = Query(50, ge=1, le=500), u: dict = Depends(viewer)):
         if state and any(s not in STATES for s in state.split(",")):
             raise ApiError(422, "invalid_request", "unknown state")
         if channel and channel not in CHANNELS:
             raise ApiError(422, "invalid_request", "unknown channel")
         items = core.list_messages(state=state, peer=peer, channel=channel, q=q, direction=direction, before=before,
-                                   limit=limit)
-        return page(items, limit)
+                                   limit=limit, before_key=decode_cursor(cursor) if cursor else None)
+        res = page(items, limit)
+        res["next_cursor"] = encode_cursor(items[-1]["created_at"], items[-1]["id"]) if res["next"] else None
+        return res
 
     @app.get("/api/v1/conversations", tags=["messages"])
     def conversations(u: dict = Depends(viewer)):
@@ -328,6 +378,11 @@ def create_app(gw) -> FastAPI:
     @app.post("/api/v1/messages/{mid}/cancel", tags=["messages"])
     def cancel(mid: str, u: dict = Depends(operator)):
         return _op(core.cancel, mid, u)
+
+    @app.post("/api/v1/messages/{mid}/confirm-sent", tags=["messages"])
+    def confirm_sent(mid: str, u: dict = Depends(operator)):
+        """IR-1: the operator checked Telegram and an UNCERTAIN message did arrive."""
+        return _op(core.confirm_sent, mid, u)
 
     @app.post("/api/v1/messages/{mid}/retry", tags=["messages"])
     def retry(mid: str, u: dict = Depends(operator)):
@@ -423,6 +478,9 @@ def create_app(gw) -> FastAPI:
     @app.websocket("/api/v1/ws")
     async def ws(sock: WebSocket):
         await sock.accept()
+        if host_problem(sock.headers):
+            await _close(sock, 4403, "forbidden host or origin")
+            return
         try:
             first = await asyncio.wait_for(sock.receive_json(), 5)
             u = tokens.check(first.get("token") if first.get("type") == "auth" else None, time.monotonic())
@@ -458,6 +516,11 @@ def create_app(gw) -> FastAPI:
                         await sock.send_json({"type": "pong", "seq": core.bus.last_seq})
                     recv = asyncio.ensure_future(sock.receive_text())
                 if not done:
+                    try:                     # IR-2: a revoked or expired token ends the connection
+                        tokens.check(first.get("token"), time.monotonic())
+                    except A.AuthError:
+                        await _close(sock, 4401, "token revoked or expired")
+                        break
                     await sock.send_json({"type": "ping", "seq": core.bus.last_seq})
         except (WebSocketDisconnect, RuntimeError, asyncio.CancelledError):
             pass

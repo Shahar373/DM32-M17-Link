@@ -249,7 +249,10 @@ def event_to_dict(e: Event) -> dict:
         p = e.packet_frame
         d.update(eof=p.eof, counter=p.counter, chunk=bytes(p.chunk).hex())
     elif e.type == EV_PACKET:
-        d.update(data=C.string_at(e.packet_data, e.packet_len).hex(), crc_ok=e.packet_crc_ok)
+        d.update(data=C.string_at(e.packet_data, e.packet_len).hex(), crc_ok=e.packet_crc_ok,
+                 # the LSF of this packet's own session (m17_rx.c clears it on every new lock): attribute by this,
+                 # never by an LSF heard earlier
+                 lsf=bytes(e.lsf).hex() if e.lsf_crc_ok else None, lsf_crc_ok=bool(e.lsf_crc_ok))
     elif e.type == EV_BERT:
         d.update(bits=bits_to_bytes(list(e.bert)).hex(), synced=e.bert_synced,
                  bert_bits=e.bert_bits, bert_errors=e.bert_errors)

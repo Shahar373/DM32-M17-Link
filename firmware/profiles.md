@@ -64,6 +64,23 @@ and the operator builds them locally ([WSL_BUILD.md](../docs/development/WSL_BUI
   numbers, which `configASSERT` reports, do not move. Overlay 0005 leaves `m17link-daily`, `daily-rx-only-novoice`
   and `daily` byte-identical in the same way (all of it is under `CONFIG_M17LINK_C2_1600`).
 
+## Lean profiles (Phase 15A, not in the default list)
+
+Two additional memory-optimized profiles, built only when named (`build_profiles.sh m17link-lean m17link-lean-net` or
+[firmware/lean/build_lean.sh](lean/README.md)). The daily, experimental and integration profiles are unchanged.
+
+| Profile | Make variables | Removed | Purpose |
+|---|---|---|---|
+| **m17link-lean** | `m17link-integration` without `CONFIG_M17LINK_SCOPE=y CONFIG_M17LINK_INBOX_ALL=y`, plus `CONFIG_DMR_SMS=n CONFIG_DMR_GPS=n CONFIG_DMR_LRRP=n CONFIG_DMR_ARS=n CONFIG_DMR_SIGNALING=n CONFIG_DMR_ROAMING=n CONFIG_DMR_PRIVACY=n CONFIG_DMR_TALKER_ALIAS=n CONFIG_IDDB_COMPACT=n CONFIG_DMR_IP_GATEWAY=n CONFIG_DMR_UDP_COMPRESS=n` | Band scope, combined inbox, advanced DMR services, all on-radio IP | most free RAM and flash; host tools use KISS, DebugLink and CPS |
+| **m17link-lean-net** | as lean, but instead of `CONFIG_DMR_IP_GATEWAY=n`: `CONFIG_NET_WEBCTL=n CONFIG_NET_RIGCTL=n CONFIG_SNMP=n CONFIG_TFTP=n CONFIG_MDNS=n CONFIG_DMR_CONTROL_STATION=n TCP_CONNS=1` (Phase 16C: one TCP connection, owner decision) | as lean, but PPP, TCP, the read-only HTTP server (`/status`, `/api/view`) and the DMR IP gateway stay; at most one TCP connection open at a time (how a second, simultaneous client — gateway and Studio together — behaves is NOT VERIFIED on hardware) | lean with the HTTP status views for Studio and the gateway |
+
+Both keep every mandatory feature and protection: M17 (3200/1600, packet, messenger, Hebrew), analog FM, broadcast FM and
+airband RX-only, basic DMR Tier II with emergency, GPS, KISS, DebugLink, CPS, crash log and report, TX guard and TX
+inhibit. `build_profiles.sh` checks the mandatory symbols and refuses any symbol of a removed service. Overlays 0500
+(an include guard fix), 0501 (Tools > Roaming hidden without roaming) and 0502 (a call guarded by its callee's build condition) leave the other profiles bit-identical. Sizes,
+the build matrix and the network compatibility table: [docs/memory/](../docs/memory/HANDOFF.md). Both are
+**BUILD_VERIFIED** and **HARDWARE_UNVERIFIED**; no binary is published.
+
 ## Historical and reference profiles
 
 The profiles below are kept, with their tests, for reproducibility (Alpha 0.1 and 0.2 were built from

@@ -1,0 +1,178 @@
+{
+  "reference": "origin/claude/stoic-goldberg-go1z0c",
+  "reference_head": "31778991efdf95360e0846af48e19e6991eee0f3",
+  "branches": [
+    {
+      "branch": "claude/dreamy-pasteur-3v0ec5",
+      "head": "059ca04e14cf1db423426e6a7a7c424ddaa900c6",
+      "head_subject": "Station map 13A: performance results, Hebrew report, final docs",
+      "head_date": "2026-12-14T20:59:18+00:00",
+      "merge_base_with_reference": null,
+      "ahead_of_reference": 47,
+      "behind_reference": 61,
+      "unique_commits": 0,
+      "contained_in_reference": false,
+      "pull_requests": []
+    },
+    {
+      "branch": "claude/eloquent-meitner-ukhjdw",
+      "head": "f1aae5d2742ca327a62309e42eed6e4939ab68c1",
+      "head_subject": "Phase 12.4: record host suite results at a6470c2",
+      "head_date": "2026-12-14T20:19:27+00:00",
+      "merge_base_with_reference": null,
+      "ahead_of_reference": 50,
+      "behind_reference": 61,
+      "unique_commits": 0,
+      "contained_in_reference": false,
+      "pull_requests": [
+        "#2 (open, base codex/c1a-timing)"
+      ]
+    },
+    {
+      "branch": "claude/friendly-edison-wx0i1p",
+      "head": "0946db61b4c3aa6681895a1c3a0d83ce11c5a21c",
+      "head_subject": "Merge tender-lovelace-jo518r (Session 3, Phase 14A, tip bc7aba7) into integration/phase-16",
+      "head_date": "2026-12-14T22:35:18+00:00",
+      "merge_base_with_reference": "31778991efdf95360e0846af48e19e6991eee0f3",
+      "ahead_of_reference": 122,
+      "behind_reference": 0,
+      "unique_commits": 6,
+      "contained_in_reference": false,
+      "pull_requests": []
+    },
+    {
+      "branch": "claude/gifted-dirac-wcmwbj",
+      "head": "c0814451c065bedc409fd25e3d4b82487dc553ad",
+      "head_subject": "Docs: Session 3 cycle 2 review package, Hebrew input, localization, status",
+      "head_date": "2026-12-13T19:01:06+00:00",
+      "merge_base_with_reference": "6ee3c5e72cc545ff626e0898f451704682ba98f1",
+      "ahead_of_reference": 16,
+      "behind_reference": 1,
+      "unique_commits": 0,
+      "contained_in_reference": false,
+      "pull_requests": []
+    },
+    {
+      "branch": "claude/gracious-curie-y7kgt7",
+      "head": "95d331022fed5265a42e041a691c1e241298fccb",
+      "head_subject": "Session 2: record the combined RadioFoundry host suite result",
+      "head_date": "2026-12-13T19:09:50+00:00",
+      "merge_base_with_reference": "6ee3c5e72cc545ff626e0898f451704682ba98f1",
+      "ahead_of_reference": 11,
+      "behind_reference": 1,
+      "unique_commits": 0,
+      "contained_in_reference": false,
+      "pull_requests": []
+    },
+    {
+      "branch": "claude/nice-ramanujan-2zu5nc",
+      "head": "aec3eab96553b30608e44cab0581bf9d264f9482",
+      "head_subject": "Fault campaign report on the committed code, Studio screenshots",
+      "head_date": "2026-12-13T18:36:16+00:00",
+      "merge_base_with_reference": "6ee3c5e72cc545ff626e0898f451704682ba98f1",
+      "ahead_of_reference": 15,
+      "behind_reference": 1,
+      "unique_commits": 0,
+      "contained_in_reference": false,
+      "pull_requests": [
+        "#1 (open, base codex/c1a-timing)"
+      ]
+    },
+    {
+      "branch": "claude/radio-ui-hebrew",
+      "head": "c0814451c065bedc409fd25e3d4b82487dc553ad",
+      "head_subject": "Docs: Session 3 cycle 2 review package, Hebrew input, localization, status",
+      "head_date": "2026-12-13T19:01:06+00:00",
+      "merge_base_with_reference": "6ee3c5e72cc545ff626e0898f451704682ba98f1",
+      "ahead_of_reference": 16,
+      "behind_reference": 1,
+      "unique_commits": 0,
+      "contained_in_reference": false,
+      "pull_requests": []
+    },
+    {
+      "branch": "claude/stoic-goldberg-go1z0c",
+      "head": "31778991efdf95360e0846af48e19e6991eee0f3",
+      "head_subject": "Add frequency hopping feasibility study last in feature backlog",
+      "head_date": "2026-12-14T09:34:57+02:00",
+      "merge_base_with_reference": "31778991efdf95360e0846af48e19e6991eee0f3",
+      "ahead_of_reference": 0,
+      "behind_reference": 0,
+      "unique_commits": 0,
+      "contained_in_reference": true,
+      "pull_requests": []
+    },
+    {
+      "branch": "claude/tender-lovelace-jo518r",
+      "head": "bc7aba7415365bbd06e67b85b83c6eabca89d5aa",
+      "head_subject": "home station: final soak results, backup naming fix, Hebrew report",
+      "head_date": "2026-12-14T22:07:20+00:00",
+      "merge_base_with_reference": null,
+      "ahead_of_reference": 51,
+      "behind_reference": 61,
+      "unique_commits": 0,
+      "contained_in_reference": false,
+      "pull_requests": []
+    },
+    {
+      "branch": "claude/trusting-dirac-jdzh3t",
+      "head": "d8a325e272549e65e776c45d53034d5b32571316",
+      "head_subject": "docs/memory: record reproducible candidate identities built from 44c027a",
+      "head_date": "2026-12-14T20:38:01+00:00",
+      "merge_base_with_reference": null,
+      "ahead_of_reference": 50,
+      "behind_reference": 61,
+      "unique_commits": 0,
+      "contained_in_reference": false,
+      "pull_requests": []
+    },
+    {
+      "branch": "codex/c1a-timing",
+      "head": "8d7c583d748e0b1525234e19468d3091ea6d17a0",
+      "head_subject": "Profile 1600 DSP stages and expose type 1 DATA ONLY via KISS CLI with simulation",
+      "head_date": "2026-12-13T18:03:16+02:00",
+      "merge_base_with_reference": "6ee3c5e72cc545ff626e0898f451704682ba98f1",
+      "ahead_of_reference": 2,
+      "behind_reference": 1,
+      "unique_commits": 0,
+      "contained_in_reference": false,
+      "pull_requests": []
+    },
+    {
+      "branch": "develop",
+      "head": "5be7a85ad255c931a574f869c4c20d38f4c8260e",
+      "head_subject": "Record DM32 to RSP1A to Telegram validation and prioritize offline regression work",
+      "head_date": "2026-12-14T20:39:06+02:00",
+      "merge_base_with_reference": null,
+      "ahead_of_reference": 40,
+      "behind_reference": 61,
+      "unique_commits": 0,
+      "contained_in_reference": false,
+      "pull_requests": []
+    },
+    {
+      "branch": "integration/phase-16",
+      "head": "0946db61b4c3aa6681895a1c3a0d83ce11c5a21c",
+      "head_subject": "Merge tender-lovelace-jo518r (Session 3, Phase 14A, tip bc7aba7) into integration/phase-16",
+      "head_date": "2026-12-14T22:35:18+00:00",
+      "merge_base_with_reference": "31778991efdf95360e0846af48e19e6991eee0f3",
+      "ahead_of_reference": 122,
+      "behind_reference": 0,
+      "unique_commits": 6,
+      "contained_in_reference": false,
+      "pull_requests": []
+    },
+    {
+      "branch": "main",
+      "head": "5be7a85ad255c931a574f869c4c20d38f4c8260e",
+      "head_subject": "Record DM32 to RSP1A to Telegram validation and prioritize offline regression work",
+      "head_date": "2026-12-14T20:39:06+02:00",
+      "merge_base_with_reference": null,
+      "ahead_of_reference": 40,
+      "behind_reference": 61,
+      "unique_commits": 0,
+      "contained_in_reference": false,
+      "pull_requests": []
+    }
+  ]
+}

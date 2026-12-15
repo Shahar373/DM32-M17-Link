@@ -25,6 +25,7 @@ import uuid
 import numpy as np
 
 from m17link import core, vdata  # noqa: E402
+from m17link import location as m17loc  # noqa: E402
 
 CS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-/."
 BROADCAST = 0xFFFFFFFFFFFF
@@ -50,7 +51,7 @@ def lsf_fields(lsf: bytes) -> dict:
     return {"dst_raw": int.from_bytes(lsf[0:6], "big"), "src_raw": int.from_bytes(lsf[6:12], "big"),
             "dst": callsign(int.from_bytes(lsf[0:6], "big")), "src": callsign(int.from_bytes(lsf[6:12], "big")),
             "type": t, "stream": bool(t & 1), "data_type": (t >> 1) & 3, "encryption": (t >> 3) & 3,
-            "can": (t >> 7) & 0xF, "signed": bool(t & 0x0800)}
+            "enc_subtype": (t >> 5) & 3, "can": (t >> 7) & 0xF, "signed": bool(t & 0x0800), "meta": lsf[14:28]}
 
 
 def strict_utf8(b: bytes) -> str | None:
@@ -88,11 +89,51 @@ class Message:
         return dataclasses.asdict(self)
 
 
+@dataclasses.dataclass
+class LocationReport:
+    """One location a radio sent (VD location in a packet or a 1600 stream, or LSF META GNSS). Phase 16.
+
+    ``location`` holds the decoded fields (``m17link.location`` decode_vd_location / decode_meta_gnss). Nothing is
+    added that the radio did not send: no fix time for v1 and META GNSS, never a position from the signal level."""
+    id: str
+    kind: str                 # "vd_packet" | "vd_stream" | "meta_gnss"
+    src: str
+    protocol: str             # m17-vd-location-v1 | m17-vd-location-v2 | m17-meta-gnss
+    location: dict
+    label: str
+    t_wall: float
+    frequency_hz: float | None = None
+    level_dbfs: float | None = None
+    vd_id: int | None = None
+
+    def to_event(self, source: str, receiver_id: str | None = None, channel: str | None = None) -> dict:
+        """As an ``m17link.location.v1`` event for the Station Map."""
+        sim = self.label != "LIVE"
+        if self.kind == "meta_gnss":
+            return m17loc.meta_gnss_event(self.location, callsign=self.src, source=source,
+                                          received_time=self.t_wall, receiver_id=receiver_id, channel=channel,
+                                          frequency_hz=self.frequency_hz, simulation=sim)
+        return m17loc.vd_location_event(self.location, callsign=self.src, source=source, received_time=self.t_wall,
+                                        receiver_id=receiver_id, channel=channel, frequency_hz=self.frequency_hz,
+                                        message_id=self.vd_id, simulation=sim)
+
+
 class Stages:
     """Where the signal path stops: one counter per stage, in order."""
     NAMES = ["iq_blocks", "iq_samples", "rf_detected", "m17_sync", "lsf_valid", "lsf_fail", "packet_received",
              "crc_valid", "crc_fail", "stream_frames", "stream_untrusted", "message_decoded", "message_rejected",
-             "unsupported", "duplicates", "discontinuities", "decoder_rebuilds"]
+             "unsupported", "duplicates", "discontinuities", "decoder_rebuilds",
+             # Phase 12.3: validated counts beside the candidate counts above (docs/phase12/SDR_DECODER_AUDIT.md).
+             # m17_sync, packet_received and stream_frames are CANDIDATES: a lock, a packet or a frame the demodulator
+             # assembled, noise included. The validated ones passed every check that applies to them
+             "packet_validated", "packet_no_session_lsf", "stream_trusted", "stream_voice_data", "lsf_expired",
+             "nonfinite_samples",
+             # Phase 16: location reports decoded (never forwarded to Telegram)
+             "location_decoded"]
+
+    # what each counter means, for the session summary and the Studio monitor
+    CANDIDATE = ("m17_sync", "packet_received", "stream_frames")
+    VALIDATED = ("lsf_valid", "crc_valid", "packet_validated", "stream_trusted", "stream_voice_data", "message_decoded")
 
     def __init__(self):
         self.c = {k: 0 for k in self.NAMES}
@@ -100,6 +141,25 @@ class Stages:
 
     def inc(self, k: str, n: int = 1) -> None:
         self.c[k] = self.c.get(k, 0) + n
+
+    def summary(self) -> dict:
+        """Candidates beside what was validated, with the reasons nothing became a message. A candidate is not a
+        lost message: a sync lock, a packet with a failed CRC or a stream frame can come from noise."""
+        c = self.c
+        return {
+            "candidates": {"sync_locks": c["m17_sync"], "packets": c["packet_received"],
+                           "stream_frames": c["stream_frames"]},
+            "validated": {"lsf": c["lsf_valid"], "packets_crc_ok": c["crc_valid"],
+                          "packets_with_session_lsf": c["packet_validated"],
+                          "stream_frames_trusted": c["stream_trusted"],
+                          "stream_frames_1600_voice_data": c["stream_voice_data"],
+                          "messages": c["message_decoded"]},
+            "rejected": {"lsf_crc_fail": c["lsf_fail"], "packet_crc_fail": c["crc_fail"],
+                         "packet_without_session_lsf": c["packet_no_session_lsf"],
+                         "messages": c["message_rejected"], "duplicates": c["duplicates"],
+                         "reasons": dict(self.reject_reasons)},
+            "note": "Candidates include noise: a failed CRC is not evidence of a lost message.",
+        }
 
     def reject(self, why: str) -> None:
         self.c["message_rejected"] += 1
@@ -170,7 +230,8 @@ class Decoder:
     """Feed complex64 IQ blocks; get Message objects through on_message and stage counters in .stages."""
 
     def __init__(self, rate: float, tune_offset_hz: float, *, label: str = "LIVE", invert: bool = False,
-                 frequency_hz: float | None = None, rf_detect_db: float = 10.0, on_message=None, on_event=None):
+                 frequency_hz: float | None = None, rf_detect_db: float = 10.0, on_message=None, on_event=None,
+                 on_location=None, decode_location: bool = True, location_format_b: bool = False):
         if rate < 48_000:
             raise ValueError(f"sample rate {rate:.0f} S/s is below the 48000 S/s minimum")
         if abs(tune_offset_hz) > rate / 2 - 7_000:
@@ -180,6 +241,9 @@ class Decoder:
         self.frequency_hz = frequency_hz
         self.rf_detect_db = rf_detect_db
         self.on_message, self.on_event = on_message, on_event
+        self.on_location = on_location
+        self.decode_location, self.location_format_b = decode_location, location_format_b
+        self._meta_seen: dict[tuple, float] = {}       # (src, META bytes) -> time: one report per transmission
         self.stages = Stages()
         self.level = ChannelLevel(rate, tune_offset_hz)
         self.gen = 0
@@ -197,7 +261,7 @@ class Decoder:
             self.stages.inc("decoder_rebuilds")
             self.gen += 1
         self._tx: dict | None = None       # the current transmission: LSF fields
-        self._slots = vdata.SlotReceiver()
+        self._slots = vdata.SlotReceiver(loc_v2=self.location_format_b)
         self._block_wall = time.time()
         self._rx = core.IqReceiver(self.rate, tune_offset_hz=self.offset, invert=self.invert,
                                    on_event=self._event, keep_events=False)
@@ -227,6 +291,12 @@ class Decoder:
     def feed(self, z: np.ndarray, block_wall: float | None = None) -> None:
         """z: complex64 IQ at self.rate, full scale |z| = 1."""
         z = np.ascontiguousarray(z, dtype=np.complex64)
+        if len(z) and not np.isfinite(z.view(np.float32)).all():
+            # a broken source block (NaN or Inf): zeroed and counted, so neither the demodulator nor the level meter
+            # is poisoned (Phase 12.4 receiver recovery)
+            bad = ~np.isfinite(z.real) | ~np.isfinite(z.imag)
+            self.stages.inc("nonfinite_samples", int(bad.sum()))
+            z = np.where(bad, np.complex64(0), z).astype(np.complex64)
         self._block_wall = block_wall if block_wall is not None else time.time()
         self.stages.inc("iq_blocks")
         self.stages.inc("iq_samples", len(z))
@@ -251,11 +321,19 @@ class Decoder:
         elif ev == "lsf":
             if d.get("crc_ok"):
                 self.stages.inc("lsf_valid")
-                self._tx = lsf_fields(bytes.fromhex(d["lsf"])) | {"sample": d.get("sample", 0)}
+                self._tx = lsf_fields(bytes.fromhex(d["lsf"])) | {"lsf_hex": d["lsf"], "sample": d.get("sample", 0)}
+                self._meta_gnss(self._tx)
             else:
                 self.stages.inc("lsf_fail")
         elif ev == "packet":
             self.stages.inc("packet_received")
+            if "lsf_crc_ok" in d:
+                # the packet's own session LSF (core.event_to_dict): an LSF from an earlier transmission can never
+                # name this packet's source
+                own = d.get("lsf") if d.get("lsf_crc_ok") else None
+                prev = self._tx if self._tx is not None and self._tx.get("lsf_hex") == own else None
+                self._tx = (lsf_fields(bytes.fromhex(own)) | {"lsf_hex": own,
+                            "sample": prev["sample"] if prev else d.get("sample", 0)} if own else None)
             if d.get("crc_ok"):
                 self.stages.inc("crc_valid")
                 self._packet(bytes.fromhex(d["data"]), d.get("sample", 0))
@@ -267,6 +345,9 @@ class Decoder:
         elif ev in ("eot", "lost"):
             if self._slots.active:
                 self._slots.end()
+            if self._tx is not None:
+                self.stages.inc("lsf_expired")      # the transmission ended: its LSF names nothing after this
+            self._tx = None
 
     def _accept(self, kind, text, payload, sample, vd=None) -> None:
         t = self._tx
@@ -304,11 +385,65 @@ class Decoder:
         if self.on_message:
             self.on_message(m)
 
+    def _vd_repeat(self, vd) -> bool:
+        """The same VD message (sender, message number, type) heard again within vdata.DEDUP_MS."""
+        now = time.time()
+        self._vd_seen = {k: v for k, v in self._vd_seen.items() if now - v < vdata.DEDUP_MS / 1000}
+        vk = (self._tx["src_raw"], vd.id, vd.type)
+        seen = vk in self._vd_seen
+        self._vd_seen[vk] = now
+        return seen
+
+    def _emit_location(self, kind: str, protocol: str, loc: dict, vd_id: int | None) -> None:
+        r = LocationReport(id=uuid.uuid4().hex[:12], kind=kind, src=self._tx["src"], protocol=protocol, location=loc,
+                           label=self.label, t_wall=time.time(), frequency_hz=self.frequency_hz,
+                           level_dbfs=self.level.last_dbfs, vd_id=vd_id)
+        self.stages.inc("location_decoded")
+        if self.on_location:
+            self.on_location(r)
+
+    def _location(self, m, kind: str) -> None:
+        """A VD location (Phase 16): validated, de-duplicated like a text, then reported. Never a Message: a location
+        is not forwarded to Telegram."""
+        if self._tx is None:
+            return
+        try:
+            loc = m17loc.decode_vd_location(m.body, accept_v2=self.location_format_b)
+        except m17loc.LocationError as e:
+            self.stages.reject(f"VD location: {e}")
+            return
+        if self._vd_repeat(m):
+            self.stages.inc("duplicates")
+            return
+        self._emit_location(kind, f"m17-vd-location-v{loc['version']}", loc, m.id)
+
+    def _meta_gnss(self, t: dict) -> None:
+        """LSF META of type GNSS (no encryption, subtype 1): one report per transmission and sender."""
+        if not self.decode_location or t["encryption"] != 0 or t["enc_subtype"] != 1:
+            return
+        meta = bytes(t["meta"])
+        if len(meta) != 14 or not any(meta):
+            return
+        now = time.time()
+        self._meta_seen = {k: v for k, v in self._meta_seen.items() if now - v < 30}
+        key = (t["src_raw"], meta)
+        if key in self._meta_seen:
+            return
+        self._meta_seen[key] = now
+        g = m17loc.decode_meta_gnss(meta)
+        if not g["validity"] & 8:
+            # no position in it: counted, never shown as a position
+            self.stages.reject("META GNSS without a valid position")
+            return
+        self._emit_location("meta_gnss", "m17-meta-gnss", g, None)
+
     def _packet(self, body: bytes, sample: int) -> None:
         t = self._tx
         if t is None:
+            self.stages.inc("packet_no_session_lsf")
             self.stages.reject("packet without a valid LSF (source unknown)")
             return
+        self.stages.inc("packet_validated")
         if t["stream"]:
             self.stages.reject("packet data under a stream LSF")
             return
@@ -330,12 +465,15 @@ class Decoder:
         elif body[0] == 0x00 and len(body) > 1 and body[1] == vdata.MAGIC:
             raw = body[1:]
             try:
-                m = vdata.decode(raw)
+                m = vdata.decode(raw, self.location_format_b)
             except vdata.VDError as e:
                 self.stages.reject(f"VD packet: {e}")
                 return
             if vdata.peek_len(raw) != len(raw):
                 self.stages.reject("VD packet: trailing bytes")
+                return
+            if m.type == vdata.LOCATION and self.decode_location:
+                self._location(m, "vd_packet")
                 return
             if m.type != vdata.TEXT:
                 self.stages.inc("unsupported")
@@ -354,16 +492,22 @@ class Decoder:
         t = self._tx
         if t is None or not t["stream"] or t["data_type"] != 3 or t["encryption"]:
             return              # only Codec 2 1600 voice+data streams carry VD slots
+        if d.get("trusted"):
+            self.stages.inc("stream_trusted")
         if not d.get("trusted"):
             self.stages.inc("stream_untrusted")
             self._slots.push(t["src_raw"], bytes(8), int(time.time() * 1000), lost=True)
             return
+        self.stages.inc("stream_voice_data")
         slot = bytes.fromhex(d["payload"])[8:16]
         m, dup = self._slots.push(t["src_raw"], slot, int(time.time() * 1000))
         if m is None:
             return
         if dup:
             self.stages.inc("duplicates")
+            return
+        if m.type == vdata.LOCATION and self.decode_location:
+            self._location(m, "vd_stream")
             return
         if m.type != vdata.TEXT:
             self.stages.inc("unsupported")

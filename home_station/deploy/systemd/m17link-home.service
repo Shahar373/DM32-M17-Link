@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: MIT
+# M17Link Home Station: ingest, database and dashboard (docs/home-station/SYSTEMD.md).
+# Installed by tools/home_station/install.sh. It opens no receiver, no serial port and no Telegram connection, and it
+# starts and keeps running whether or not a receiver (or the receiver service) is present.
+[Unit]
+Description=M17Link Home Station (dashboard and message store)
+Documentation=file:///opt/m17link-home/current/src/docs/home-station/SYSTEMD.md
+After=network.target time-sync.target m17link-home-receiver.service m17link-gateway.service
+# Wants, not Requires: the station must come up (and show "receiver not running") without either of them
+Wants=network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=m17link
+Group=m17link
+ExecStartPre=/opt/m17link-home/bin/m17link-home --config /etc/m17link-home/home.toml check-config
+ExecStart=/opt/m17link-home/bin/m17link-home --config /etc/m17link-home/home.toml run
+# SIGHUP re-reads the safe subset of the configuration; anything else needs a restart (the dashboard says which)
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+# systemd 254+ (Debian 13 / Ubuntu 24.04) grows the delay to 2 minutes; older versions ignore these two lines with
+# a warning and keep the fixed 5 s
+RestartSteps=5
+RestartMaxDelaySec=120
+# exit 2 = invalid configuration: restarting cannot help
+RestartPreventExitStatus=2
+WatchdogSec=30
+TimeoutStartSec=60
+TimeoutStopSec=20
+KillSignal=SIGTERM
+StateDirectory=m17link-home
+StateDirectoryMode=0750
+ConfigurationDirectory=m17link-home
+ConfigurationDirectoryMode=0750
+UMask=0027
+# bounded resources: a runaway process is stopped and restarted instead of starving the receiver
+MemoryHigh=200M
+MemoryMax=300M
+TasksMax=64
+LimitNOFILE=1024
+CPUWeight=80
+Nice=2
+# hardening: state directory, the shared lock directory and loopback/private network only
+ReadWritePaths=/run/m17link
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

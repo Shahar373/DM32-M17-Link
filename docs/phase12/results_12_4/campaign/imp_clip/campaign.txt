@@ -1,0 +1,6 @@
+Campaign impairment:clip (SYNTHETIC, seed 2)
+level                                correct  unexpected  CRC fail
+amplitude 1.0 (clipped at int16)     20/20             0         0
+amplitude 2.5 (clipped at int16)     20/20             0         0
+amplitude 5.0 (clipped at int16)     20/20             0         0
+Synthetic impairment. Losses at a level are findings, not test failures. A wrong or invented message (unexpected) would be a defect.

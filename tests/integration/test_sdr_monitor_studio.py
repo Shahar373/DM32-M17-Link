@@ -119,3 +119,25 @@ def test_monitor_follows_the_active_sdrplay_receiver(app, tmp_path, monkeypatch)
         v.stop()
     finally:
         srv.close()
+
+
+def test_monitor_separates_candidates_from_validated(app, tmp_path, monkeypatch):
+    """Phase 12.4: the details pane keeps candidates (noise can make them) apart from validated counts, and the
+    session summary appears when the source ends. SYNTHETIC IQ from the decoder dataset."""
+    from m17link_sdr import config, dataset
+    monkeypatch.setattr(config.Config, "log_dir", lambda self: tmp_path / "sessions")
+    ds = dataset.make(tmp_path / "ds", only=["experiment_two_msgs_SYNTHETIC"])
+    v = _view()
+    cfg = config.Config()
+    cfg.receiver.source, cfg.receiver.channel_hz = "file", 433_475_000.0
+    cfg.receiver.file = str(ds / "experiment_two_msgs_SYNTHETIC.sigmf-meta")
+    v.start(cfg, realtime=False, label="SYNTHETIC")
+    assert pump(app, lambda: v.status.text() == "SOURCE ENDED")
+    v.refresh()
+    d = v.details.toPlainText()
+    assert d.index("CANDIDATES") < d.index("VALIDATED") < d.index("NOT VALIDATED")
+    assert "MESSAGES         2" in d and "SESSION SUMMARY: 2 message(s) validated" in d
+    assert "not a lost message" in d and "TELEGRAM_DISABLED" in d
+    assert v.source.currentIndex() == 3 and v.msgs.horizontalHeaderItem(5).text() == "dBFS (uncal.)"
+    assert v.run.status()["summary"]["validated"]["messages"] == 2
+    v.shutdown()

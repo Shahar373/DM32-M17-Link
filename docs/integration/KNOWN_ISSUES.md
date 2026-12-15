@@ -1,3 +1,5 @@
+> **Superseded (Phase 16).** Phase 9 record. Current: [docs/phase16/KNOWN_ISSUES.md](../phase16/KNOWN_ISSUES.md).
+
 <!-- SPDX-License-Identifier: MIT -->
 # Known issues and open items (Phase 9)
 

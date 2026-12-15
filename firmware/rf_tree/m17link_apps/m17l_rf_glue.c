@@ -43,6 +43,7 @@
 static m17l_apps_t app;
 static volatile bool started;	// set once by the UI task after init; read by the receiver and audio tasks
 static uint64_t pending_serial, seen_serial;
+static uint8_t last_why;	// m17l_why_t of the last refused send or failed result (Phase 12.2)
 
 static uint64_t addr48(const uint8_t *a)
 {
@@ -69,21 +70,61 @@ static uint32_t g_send(void *ctx, uint64_t dst, uint8_t type, const uint8_t *dat
 #if CONFIG_M17_PACKET && !CONFIG_M17LINK_RX_ONLY
 	uint32_t gen = ui_view()->m17_selected.generation;
 	uint64_t serial;
-	if (gen == 0 || pending_serial != 0)
-		return 0;			// the radio core has one message slot: one request at a time
-	if (type == 0x05) {
-		if (len < 2 || data[len - 1] != 0)
-			return 0;
-		serial = radio_req_m17_msg_send(gen, dst, (const char *)data, len - 1);
-	} else {
-		serial = radio_req_m17_packet_send(gen, dst, type, data, len);
+	if (gen == 0) {
+		last_why = M17L_WHY_MODE;	// no M17 channel selected
+		return 0;
 	}
+	if (pending_serial != 0) {
+		last_why = M17L_WHY_SLOT_BUSY;	// the radio core has one message slot: one request at a time
+		return 0;
+	}
+	if (type == 0x05) {
+		if (len < 2 || data[len - 1] != 0) {
+			last_why = M17L_WHY_REFUSED;
+			return 0;
+		}
+	}
+	// read only when the request is not taken (validation or the request queue); set before the call, so nothing
+	// stays live across it (the UI task's stack, Phase 12.2)
+	last_why = M17L_WHY_PREPARE;
+	if (type == 0x05)
+		serial = radio_req_m17_msg_send(gen, dst, (const char *)data, len - 1);
+	else
+		serial = radio_req_m17_packet_send(gen, dst, type, data, len);
 	pending_serial = serial;
 	return (uint32_t)serial;
 #else
 	(void)dst; (void)type; (void)data; (void)len;
 	return 0;
 #endif
+}
+
+#if CONFIG_M17_PACKET && !CONFIG_M17LINK_RX_ONLY
+// The radio core's reason (radio_m17_msg_tx_reason_t) as the messenger's (m17l_why_t). Where one radio reason covers
+// several causes, the binding looks at what it can see now: the TX inhibit setting for GUARD, its own station address
+// for ADDRESS. Nothing is guessed beyond that
+static uint8_t why_of(uint8_t reason)
+{
+	switch (reason) {
+	case RADIO_M17_MSG_TX_SENT: return M17L_WHY_NONE;
+	case RADIO_M17_MSG_TX_BUSY: return M17L_WHY_BUSY;
+	case RADIO_M17_MSG_TX_CONTEXT: return M17L_WHY_CONFIG;
+	case RADIO_M17_MSG_TX_GUARD:	// the same rule the M17Link screen shows (m17link_rf.c)
+		return m17link_tx_inhibited(ui_view()->ch.rx_only) ? M17L_WHY_INHIBIT : M17L_WHY_NOT_NOW;
+	case RADIO_M17_MSG_TX_ADDRESS: return g_own(NULL) == 0 ? M17L_WHY_IDENTITY : M17L_WHY_DESTINATION;
+	case RADIO_M17_MSG_TX_FIT: return M17L_WHY_MODE;
+	case RADIO_M17_MSG_TX_REFUSED: return M17L_WHY_PREPARE;
+	case RADIO_M17_MSG_TX_FAILED: return M17L_WHY_TX_FAILED;
+	case RADIO_M17_MSG_TX_TIMEOUT: return M17L_WHY_TIMEOUT;
+	default: return M17L_WHY_REFUSED;
+	}
+}
+#endif
+
+static uint8_t g_why(void *ctx)
+{
+	(void)ctx;
+	return last_why;
 }
 
 static bool g_result(void *ctx, uint32_t *token, bool *sent)
@@ -97,6 +138,7 @@ static bool g_result(void *ctx, uint32_t *token, bool *sent)
 	pending_serial = 0;
 	*token = (uint32_t)r.serial;
 	*sent = r.reason == RADIO_M17_MSG_TX_SENT;
+	last_why = why_of(r.reason);
 	return true;
 #else
 	(void)token; (void)sent;
@@ -108,13 +150,17 @@ static bool g_location(void *ctx, m17l_vd_location_t *out)
 {
 	(void)ctx;
 #if CONFIG_POSITION
-	int32_t lat, lon;
+	// Phase 16: only a live fix is shared. position_report() names the source (position_now() does not): a typed-in
+	// fixed position (POSITION_SRC_FIXED) is never sent, because the VD location body (v1) cannot say it is not GPS,
+	// and a receiver would show it as a GPS position. GPS and host NMEA fixes count only while fresh
+	// (POSITION_STALE_MS, upstream). The ambiguity setting is applied as before (the same report() path)
+	position_fix_t f;
 	uint32_t err;
-	bool dmr_gps;
-	if (!position_now(&lat, &lon, &err, &dmr_gps, hal_millis()))
+	uint8_t src = position_report(&f, &err, hal_millis());
+	if (src != POSITION_SRC_GPS && src != POSITION_SRC_HOST)
 		return false;
-	out->lat_e7 = lat;
-	out->lon_e7 = lon;
+	out->lat_e7 = f.lat;
+	out->lon_e7 = f.lon;
 	out->alt_m = 0;
 	out->flags = 0;
 	return true;
@@ -344,31 +390,38 @@ uint8_t m17l_rf_quick_set(const uint8_t *rec, size_t len, uint8_t *seq)
 // ---- UI task ----
 m17l_apps_t *m17l_rf_apps(void) { return started ? &app : NULL; }
 
+// Once, on the first poll. A function of its own (Phase 12.2): the ops table is only on the stack while it runs, not
+// in every poll's frame, which is on the UI task's deepest path
+static __attribute__((noinline)) void apps_start(void)
+{
+	m17l_apps_ops_t o;
+	memset(&o, 0, sizeof o);
+	o.send_packet = g_send;
+	o.packet_result = g_result;
+	o.packet_why = g_why;
+	o.own = g_own;
+	o.now_ms = g_now;
+	o.location = g_location;
+	o.battery = g_battery;
+	o.voice_tx_1600 = g_voice_tx;
+	o.rssi = g_rssi;
+#if CONFIG_M17LINK_SCOPE
+	o.scope.tune_rx = s_tune;
+	o.scope.rssi = s_rssi;
+	o.scope.band_ok = s_band;
+	o.scope.current_rx = s_current;
+	o.scope_busy = s_busy;
+#endif
+	m17l_apps_init(&app, &o);
+	started = true;
+	m17VoiceSetTxData(tx_data);
+	m17VoiceSetRxData(rx_data);
+}
+
 void m17l_rf_apps_poll(void)
 {
-	if (!started) {
-		m17l_apps_ops_t o;
-		memset(&o, 0, sizeof o);
-		o.send_packet = g_send;
-		o.packet_result = g_result;
-		o.own = g_own;
-		o.now_ms = g_now;
-		o.location = g_location;
-		o.battery = g_battery;
-		o.voice_tx_1600 = g_voice_tx;
-		o.rssi = g_rssi;
-#if CONFIG_M17LINK_SCOPE
-		o.scope.tune_rx = s_tune;
-		o.scope.rssi = s_rssi;
-		o.scope.band_ok = s_band;
-		o.scope.current_rx = s_current;
-		o.scope_busy = s_busy;
-#endif
-		m17l_apps_init(&app, &o);
-		started = true;
-		m17VoiceSetTxData(tx_data);
-		m17VoiceSetRxData(rx_data);
-	}
+	if (!started)
+		apps_start();
 	m17l_apps_poll(&app);
 	m17l_qsync_service(qs(), &app.msgr);
 }

@@ -1,0 +1,6 @@
+Campaign impairment:gaps (SYNTHETIC, seed 2)
+level                                correct  unexpected  CRC fail
+0.1 % samples lost                   20/20             0         0
+0.5 % samples lost                   20/20             0         0
+2.0 % samples lost                   15/20             0         0
+Synthetic impairment. Losses at a level are findings, not test failures. A wrong or invented message (unexpected) would be a defect.

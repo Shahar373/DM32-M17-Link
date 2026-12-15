@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Shahar373/DM32-M17-Link/station_map/schema/m17link.location.v1.schema.json",
+  "title": "m17link.location.v1",
+  "description": "One location (or presence) report of a consenting M17 station. null or an absent field means unavailable; no value is ever a placeholder. (0, 0) is not an 'invalid' marker. Timestamps are RFC 3339 with an explicit UTC offset.",
+  "type": "object",
+  "required": ["schema_version", "source"],
+  "anyOf": [{"required": ["callsign"]}, {"required": ["station_id"]}],
+  "properties": {
+    "schema_version": {"const": "m17link.location.v1"},
+    "event_id": {"type": ["string", "null"], "maxLength": 128, "description": "Producer-assigned id; the same transmission heard twice should carry the same id where the producer can know it."},
+    "station_id": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9][A-Za-z0-9:/.\\-_]{0,63}$", "description": "Stable identity independent of channel, frequency and receiver. Defaults to M17:<CALLSIGN>."},
+    "callsign": {"type": ["string", "null"], "pattern": "^\\s*[A-Za-z0-9][A-Za-z0-9/.\\-]{0,15}\\s*$"},
+    "display_name": {"type": ["string", "null"], "maxLength": 64},
+    "latitude": {"type": ["number", "null"], "minimum": -90, "maximum": 90},
+    "longitude": {"type": ["number", "null"], "minimum": -180, "maximum": 180},
+    "altitude_m": {"type": ["number", "null"], "description": "Metres above mean sea level; -500..20000 or dropped."},
+    "speed_kmh": {"type": ["number", "null"], "description": "Ground speed; 0..2000 or dropped."},
+    "heading_deg": {"type": ["number", "null"], "description": "Course over ground, degrees true 0..360."},
+    "accuracy_m": {"type": ["number", "null"], "description": "Horizontal accuracy as reported by the producer (not computed here)."},
+    "fix_time_utc": {"type": ["string", "null"], "format": "date-time", "description": "Time of the GPS fix."},
+    "received_time_utc": {"type": ["string", "null"], "format": "date-time", "description": "Time the receiver got the report; the map's ingest time if absent."},
+    "fix_valid": {"type": ["boolean", "null"], "description": "Coordinates are used only when this is true."},
+    "source": {"type": "string", "minLength": 1, "maxLength": 64, "description": "Producer identity, checked against the allow-list (e.g. sdr-rsp1a, gateway, studio, file-replay, simulator)."},
+    "receiver_id": {"type": ["string", "null"], "maxLength": 64},
+    "channel": {"type": ["string", "null"], "maxLength": 32},
+    "frequency_hz": {"type": ["integer", "null"]},
+    "protocol": {"type": ["string", "null"], "maxLength": 32, "description": "e.g. m17-vd-location, m17-meta-gnss, simulation"},
+    "battery_percent": {"type": ["number", "null"], "minimum": 0, "maximum": 100},
+    "link_quality": {
+      "type": ["object", "null"],
+      "properties": {
+        "rssi_dbm": {"type": ["number", "null"]},
+        "snr_db": {"type": ["number", "null"]},
+        "ber": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "quality_percent": {"type": ["number", "null"], "minimum": 0, "maximum": 100}
+      },
+      "additionalProperties": false,
+      "description": "Measurements of the link. Never used to estimate a position."
+    },
+    "position_age_s": {"type": ["number", "null"], "minimum": 0, "description": "Age of the fix at reception, if the producer knows it."},
+    "simulation": {"type": "boolean", "default": false},
+    "consent_state": {"enum": ["shared", "withdrawn", "unknown"], "default": "unknown", "description": "Coordinates are used only from 'shared'. 'withdrawn' removes the station's position."},
+    "boot_id": {"type": ["string", "null"], "maxLength": 64, "description": "Changes when the radio restarts."},
+    "sequence": {"type": ["integer", "null"], "minimum": 0, "maximum": 4294967295},
+    "message": {
+      "type": ["object", "null"],
+      "properties": {"text": {"type": ["string", "null"], "maxLength": 256}},
+      "additionalProperties": false
+    }
+  },
+  "patternProperties": {"^x-": {}},
+  "additionalProperties": false
+}

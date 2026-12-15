@@ -34,7 +34,13 @@ MAX_TG_TEXT = 4000
 
 
 class TelegramNetworkError(OSError):
-    pass
+    """A Bot API call that did not return a result. ``maybe_sent`` (IR-1, Phase 16): the request may have reached
+    Telegram before the connection failed (a timeout or a dropped connection after sending), so a sendMessage may
+    have been accepted. False when Telegram answered with an error or the connection was never made."""
+
+    def __init__(self, *args, maybe_sent: bool = False):
+        super().__init__(*args)
+        self.maybe_sent = maybe_sent
 
 
 # ---- transports -------------------------------------------------------------------------------------------------
@@ -49,6 +55,7 @@ class MockTelegramApi:
         self._next_msg = 1
         self.sent: list[dict] = []
         self.outage = False            # simulate an Internet outage: sends and polls fail
+        self.lose_replies = 0          # IR-1 tests: accept the next N sends, then lose the reply (maybe_sent)
         self.lock = threading.Lock()
 
     def user_says(self, user_id: int, text: str, username: str = "", first_name: str = "", reply_to: int | None = None,
@@ -85,6 +92,10 @@ class MockTelegramApi:
             m = {"message_id": self._next_msg, "chat_id": chat_id, "text": text, "reply_to": reply_to,
                  "at": time.time()}
             self.sent.append(m)
+            if self.lose_replies > 0:
+                self.lose_replies -= 1
+                raise TelegramNetworkError("simulated: the connection dropped after Telegram accepted the message",
+                                           maybe_sent=True)
             return {"message_id": m["message_id"]}
 
     def to(self, chat_id: int) -> list[str]:
@@ -112,8 +123,13 @@ class BotApi:  # pragma: no cover - needs a real token and the network; never us
                 body = json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             raise TelegramNetworkError(f"Telegram {method}: HTTP {e.code}") from None
-        except (urllib.error.URLError, OSError, ValueError) as e:
-            raise TelegramNetworkError(f"Telegram {method}: {type(e).__name__}") from None
+        except urllib.error.URLError as e:
+            # the connection was never made (DNS, refused): nothing reached Telegram, unless it timed out on the way
+            sent = isinstance(e.reason, (TimeoutError, ConnectionResetError))
+            raise TelegramNetworkError(f"Telegram {method}: {type(e.reason).__name__}", maybe_sent=sent) from None
+        except (OSError, ValueError) as e:
+            # a timeout, a reset or an unreadable answer after the request went out: it may have been accepted
+            raise TelegramNetworkError(f"Telegram {method}: {type(e).__name__}", maybe_sent=True) from None
         if not body.get("ok"):
             raise TelegramNetworkError(f"Telegram {method}: {body.get('description', 'error')}")
         return body["result"]
@@ -185,7 +201,7 @@ class TelegramService:
         self._seen_set: set[int] = set()
         self._refused_at: dict[int, float] = {}
         self.stats = {"updates": 0, "duplicates": 0, "refused": 0, "rate_limited": 0, "sent": 0, "send_errors": 0,
-                      "commands": 0}
+                      "uncertain": 0, "commands": 0}
         self.last_error = ""
         self.outage_since: float | None = None
         self._next_poll = 0.0
@@ -478,6 +494,14 @@ class TelegramService:
             except TelegramNetworkError as e:
                 self.stats["send_errors"] += 1
                 self._down(str(e))
+                if e.maybe_sent:
+                    # IR-1: it may have arrived. Never re-sent automatically: an operator decides
+                    self.stats["uncertain"] = self.stats.get("uncertain", 0) + 1
+                    core._set_state(m["id"], "UNCERTAIN", f"the connection failed after the request was sent ({e}): "
+                                    "it may or may not have reached Telegram. Not sent again automatically",
+                                    event="message.uncertain")
+                    self._next_send = time.monotonic() + 1.0
+                    return
                 n = (m["attempts"] or 0) + 1
                 wait = min(300, 2 ** min(n, 8))
                 core._set_state(m["id"], "QUEUED", f"Telegram unreachable ({e}); next try in {wait} s")

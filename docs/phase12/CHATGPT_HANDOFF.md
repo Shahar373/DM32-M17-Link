@@ -1,3 +1,5 @@
+> **Superseded (Phase 16).** Historical hand-off. Current: [docs/phase16/HANDOFF.md](../phase16/HANDOFF.md).
+
 <!-- SPDX-License-Identifier: MIT -->
 # Phase 12 handoff (for review by another assistant)
 

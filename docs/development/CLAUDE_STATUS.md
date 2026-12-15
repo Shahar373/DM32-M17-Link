@@ -1,3 +1,5 @@
+> **Superseded (Phase 16).** Historical record. Current state: [STATUS.md](../../STATUS.md); hand-off: [docs/phase16/HANDOFF.md](../phase16/HANDOFF.md).
+
 # Claude — Phase 8 status
 
 Branch `claude/nice-ramanujan-2zu5nc` (the brief proposed `claude/data-only-studio`; this session's rules fix the

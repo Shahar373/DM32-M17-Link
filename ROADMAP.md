@@ -8,11 +8,30 @@ Work in sequence. Phase numbers below are proposed planning labels. The older ph
 
 | Order | Deliverable | Exit check |
 |---|---|---|
-| 12.2 | Diagnose packet BUSY and report the actual failure in Messages | Reproduce busy, idle and stale samples in host tests. Correlate diagnostics with the request ID. Verify Hebrew and English messages in uiSim. Preserve CSMA and authorization checks. |
-| 12.3 | SDR decoder diagnostics | Replay noise, isolated sync, bad CRC and two valid SMS messages. Account for extra candidates and 1600 counters. Never forward invalid content. |
-| 12.4 | Offline regression campaign | 100 numbered messages to a mock chat, exact text and counts. Report loss, duplicates and filtering separately. Test reconnect and uncertain delivery separately. |
-| Next | GPS sharing and Studio map prototype | Simulated stations first. Default sharing off, stale fixes visible, one marker per station across channels. |
+| 12.2 | Diagnose packet BUSY and report the actual failure in Messages | **Done on the host (Phase 12.4 report).** Per-request CSMA record and `view --section m17_csma`, `m17_packet_report.py`; reason-specific Messenger results in EN/HE verified in uiSim. Open: read the record on the radio after a VHF BUSY (BLOCKED_BY_HARDWARE). |
+| 12.3 | SDR decoder diagnostics | **Done on SYNTHETIC IQ.** Counters explained (candidates vs validated); stale sender attribution fixed; dataset 11/11. No physical IQ of the field session exists. |
+| 12.4 | Offline regression campaign | **Done on SYNTHETIC IQ.** 100/100 byte-exact at the decoder and in the offline mock chat, impairment sweeps, 60 min noise endurance, 15 recovery scenarios, Telegram COMPACT/DETAILED, diagnostics ZIP, Windows launchers. [Report](docs/release/PHASE12_4_REPORT_HE.md). |
+| 12.5 | Field read of the CSMA record | Operator: one VHF send that ends BUSY, then `m17_packet_report.py` (read only). Decide on the busy line only from that reading. |
+| Next | GPS sharing and Studio map prototype | Design: [GPS_ARCHITECTURE.md](docs/phase13/GPS_ARCHITECTURE.md), [STATION_MAP_DESIGN.md](docs/phase13/STATION_MAP_DESIGN.md). Simulated stations first. No automatic or background sharing, coarse by default, stale fixes visible, one marker per station across channels. |
 | Then | Radio UI, persistence and gateway reliability | Track the backlog below and the linked acceptance tests. No field trip or second radio needed for the first three steps. |
+
+## Phases 16–24 (plan of record, Phase 16)
+
+Completion levels: **DONE (software)** = implemented and tested on the host or in simulation;
+**DESIGN** = a reviewed design document, no code; **PARTIAL** = earlier prototypes exist; **NOT STARTED**.
+No phase below is hardware-validated unless it says so.
+
+| Phase | Scope | Level | Where | Exit check before it is called done |
+|---|---|---|---|---|
+| 16 | System integration, repository consolidation, stabilization | **DONE (software)**; hardware NOT VERIFIED | [docs/phase16/](docs/phase16/MASTER_CHECKLIST.md) | Hardware matrix rows of [HARDWARE_CHECKLIST.md](docs/phase16/HARDWARE_CHECKLIST.md) pass on a DM32, an RSP1A and a Pi |
+| 17 | Encryption and key management | **DESIGN** only; encryption stays disabled | [PHASE17_SECURITY_DESIGN.md](docs/planning/PHASE17_SECURITY_DESIGN.md) | Legal review of encrypted amateur traffic per band; vetted library; test vectors; nothing enabled by default |
+| 18 | External storage (SPI flash) for messages and logs | PARTIAL: design and RAM-flash prototype ([STORAGE.md](docs/architecture/STORAGE.md), [EXTERNAL_FLASH.md](docs/memory/EXTERNAL_FLASH.md)) | | Power-cut test on the radio; no write to physical flash before an explicit plan |
+| 19 | Delivery acknowledgements end to end | PARTIAL: VD receipts in the messenger and the gateway; UNCERTAIN state (Phase 16E) | [MESSENGER.md](docs/architecture/MESSENGER.md) | Two-radio receipt test on hardware |
+| 20 | Quick messages and the Hebrew UI | PARTIAL: quick replies, Hebrew integration build (Phase 11) | [docs/phase11/](docs/phase11/) | Operator UI review on the radio |
+| 21 | Short voice messages | PARTIAL: fixed-pool store and simulator screen | [VOICE_MESSAGES.md](docs/architecture/VOICE_MESSAGES.md) | Two radios, dummy loads, 5 s message |
+| 22 | Link quality | PARTIAL: backend and list with ages | [LINK_QUALITY.md](docs/architecture/LINK_QUALITY.md) | Field comparison against an SDR reference |
+| 23 | Boot logo | PARTIAL: placeholder splash | [BOOT_LOGO.md](docs/architecture/BOOT_LOGO.md) | Owner-approved artwork; flash budget in lean |
+| 24 | Frequency hopping review | NOT STARTED (backlog item below) | | Retune-time measurement first; text only; never before Phase 17's legal review |
 
 ## Phase history and earlier plans
 
@@ -177,6 +196,7 @@ Ordered by dependency. Items marked **(operator)** need a human at the bench and
 - [x] **Hebrew input and text on the DM32.** Verified on integration, including a real Hebrew SMS received in Telegram. Mixed-direction layout issues remain tracked separately.
 - [ ] **Per-message reception metrics and radio-to-radio link quality.** Show the receiving radio's RSSI and available decode-quality metrics next to each message. Summarize link quality for each pair of radios in both directions during normal use. Measure performance at known distances to estimate usable range.
 - [ ] **Short voice messages.** Host transfer simulated, radio storage prototype only. Record a short clip on the DM32, send it as a message, and let the recipient replay it on the radio.
+- [ ] **Frequency hopping (experimental, lowest priority).** Measure DM32 retuning time and test whether two radios can stay synchronized and recover after missed hops. Start with text messages and compare delivery rates against a fixed channel before considering live voice.
 
 ## Open engineering questions
 - The "robotic" speech in the PR 1593 on-air report. Host measurements ([VOICE_QUALITY.md](docs/development/VOICE_QUALITY.md)):

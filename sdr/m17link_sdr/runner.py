@@ -13,7 +13,25 @@ from .decoder import Decoder
 from .session import SessionLog
 
 
-def make_source(cfg, *, label: str | None = None, items: list | None = None, realtime: bool = True):
+class LocationJsonl:
+    """Appends m17link.location.v1 events, one per line, for the Station Map's ``replay`` (Phase 16). The file is
+    the operator's choice ([location] jsonl); nothing is sent anywhere."""
+
+    def __init__(self, path: str, source: str):
+        import pathlib
+        self.path = pathlib.Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.source = source
+        self._lock = threading.Lock()
+
+    def write(self, ev: dict) -> None:
+        import json
+        with self._lock, open(self.path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(ev, ensure_ascii=False, separators=(",", ":")) + "\n")
+
+
+def make_source(cfg, *, label: str | None = None, items: list | None = None, realtime: bool = True,
+                repeat: bool = False):
     r = cfg.receiver
     centre = r.channel_hz - r.lo_offset_hz if r.channel_hz else None
     if r.source == "sdrconnect":
@@ -33,8 +51,9 @@ def make_source(cfg, *, label: str | None = None, items: list | None = None, rea
         from .synth import FIELD_MESSAGES
         its = items or [{"kind": "sms", "text": t, "src": (cfg.filters.allowed_sources or ["N0CALL"])[0]}
                         for t in FIELD_MESSAGES]
+        # IR-7 (Phase 16): repeat reaches the synthetic source, so a long synthetic soak is one session
         s = sources.SyntheticSource(its, rate=r.sample_rate, offset_hz=r.lo_offset_hz,
-                                    centre_hz=centre or 433_425_000.0, realtime=realtime)
+                                    centre_hz=centre or 433_425_000.0, realtime=realtime, repeat=repeat)
     else:
         raise ValueError(r.source)
     if label:
@@ -44,9 +63,15 @@ def make_source(cfg, *, label: str | None = None, items: list | None = None, rea
 
 class ReceiverRun:
     def __init__(self, cfg, source, api=None, *, log_root=None, on_message=None, quiet_decoder=False,
-                 on_block=None):
+                 on_block=None, on_location=None, status_file=None):
         self.cfg, self.src, self.api = cfg, source, api
         self.on_message = on_message
+        self.on_location = on_location    # Phase 16: LocationReport callback (never Telegram)
+        self.status_file = status_file    # IR-5 (Phase 16): a machine-readable status, written atomically
+        self._status_written = 0.0
+        self.locations: list = []
+        loc = getattr(cfg, "location", None)
+        self.loc_jsonl = LocationJsonl(loc.jsonl, loc.station_id) if loc is not None and loc.jsonl else None
         self.on_block = on_block          # called with each IQ block after decoding (spectrum displays)
         self.log_root = log_root or cfg.log_dir()
         self.state = "STARTING"
@@ -79,8 +104,11 @@ class ReceiverRun:
         offset = channel - (self.src.centre_hz or channel - r.lo_offset_hz)
         self.channel_hz = channel
         self.log = SessionLog(self.log_root, self.src.label, self.cfg.public(), self.src.info())
+        loc = getattr(self.cfg, "location", None)
         self.decoder = Decoder(self.src.rate, offset, label=self.src.label, invert=r.invert, frequency_hz=channel,
-                               on_message=self._message, on_event=self._dec_event)
+                               on_message=self._message, on_event=self._dec_event, on_location=self._location,
+                               decode_location=loc.decode if loc is not None else True,
+                               location_format_b=loc.format_b if loc is not None else False)
         self.bridge = Bridge(self.cfg, self.api, log=self.log, source_kind=self.src.kind, device=self.src.device)
         self.state = sources.RECEIVING_IQ
         self.log.event("DEVICE", device=self.src.device, serial=self.src.serial, source=self.src.kind,
@@ -111,6 +139,46 @@ class ReceiverRun:
         self.bridge.offer(m)
         if self.on_message:
             self.on_message(m)
+
+    def _location(self, r) -> None:
+        """A decoded location (Phase 16): into the session log and, if configured, the Station Map's JSONL. Never
+        offered to the Telegram bridge."""
+        self.locations.append(r)
+        del self.locations[:-200]
+        loc = r.location
+        lc = getattr(self.cfg, "location", None)
+        ev = r.to_event(lc.station_id if lc is not None else "sdr", receiver_id=self.src.device or self.src.kind)
+        # the session log carries the m17link.location.v1 event itself: the Home Station reads it (IR-8)
+        self.log.event("LOCATION", loc_id=r.id, kind=r.kind, src=r.src, protocol=r.protocol, vd_id=r.vd_id,
+                       label=r.label, frequency_hz=r.frequency_hz, level_dbfs=r.level_dbfs,
+                       latitude=loc.get("latitude", loc.get("lat_deg")),
+                       longitude=loc.get("longitude", loc.get("lon_deg")),
+                       fix_time=loc.get("fix_time"), position_source=loc.get("position_source"),
+                       validity=loc.get("validity"), location_v1=ev)
+        if self.loc_jsonl is not None:
+            self.loc_jsonl.write(r.to_event(self.loc_jsonl.source, receiver_id=self.src.device or self.src.kind))
+        if self.on_location:
+            self.on_location(r)
+
+    def write_status(self, force: bool = False) -> None:
+        """IR-5: the receiver's own status snapshot as JSON (atomic replace), at most once a second."""
+        if not self.status_file:
+            return
+        now = time.time()
+        if not force and now - self._status_written < 1.0:
+            return
+        self._status_written = now
+        import json
+        import os
+        import pathlib
+        p = pathlib.Path(self.status_file)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_name(p.name + ".tmp")
+        st = self.status()
+        st["written"] = now
+        st["pid"] = os.getpid()
+        tmp.write_text(json.dumps(st, default=str, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, p)
 
     def _reconnect(self, timeout: float) -> bool:
         """The receiver or SDRconnect went away: try again every reconnect_s; nothing is decoded meanwhile."""
@@ -202,6 +270,7 @@ class ReceiverRun:
         while not self.stop_event.is_set() and (end is None or time.time() < end):
             if not self.step(0.5):
                 break
+            self.write_status()
             if on_tick and time.time() >= next_tick:
                 on_tick(self.status())
                 next_tick = time.time() + tick_s
@@ -215,6 +284,11 @@ class ReceiverRun:
             self.bridge.drain(5.0 if self.bridge.enabled else 0)
             left = self.bridge.stop()
         st = self.status()
+        if self.status_file:
+            try:
+                self.write_status(force=True)
+            except OSError:
+                pass
         try:
             self.src.close()
         except Exception:  # noqa: BLE001 - closing must not hide the summary
@@ -253,8 +327,10 @@ class ReceiverRun:
             "duplicate_buffers": si["duplicate_buffers"], "overload_reports": si["overload_reports"],
             "level_dbfs": d.level.last_dbfs if d else None, "above_floor_db": d.level.last_above if d else None,
             "stages": dict(st), "reject_reasons": dict(d.stages.reject_reasons) if d else {},
+            "summary": d.stages.summary() if d else None,
             "last_message": ({"src": last.src, "dst": last.dst, "text": last.text, "t": last.t_wall,
                               "kind": last.kind} if last else None),
             "telegram": self.bridge.status() if self.bridge else {"state": "TELEGRAM_DISABLED"},
+            "locations": len(self.locations),
             "uptime_s": round(time.time() - self.t_start, 1), "notes": si["notes"][-3:],
         }

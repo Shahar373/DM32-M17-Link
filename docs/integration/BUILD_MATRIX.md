@@ -1,3 +1,5 @@
+> **Superseded (Phase 16).** Phase 9 record. Current: [docs/phase16/BUILD_REPORT.md](../phase16/BUILD_REPORT.md).
+
 <!-- SPDX-License-Identifier: MIT -->
 # Firmware build matrix (Phase 9.2)
 

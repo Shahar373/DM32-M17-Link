@@ -1,8 +1,57 @@
 # Status
 
-Last updated: 2026-12-14 (Phase 12.1, operator validation), branch `claude/eloquent-meitner-ukhjdw`.
+Last updated: 2026-12-15 (Phase 16: integration and stabilization; software only), branch `integration/phase-16`
+→ `develop`.
+
+**Phase 16 (software only; nothing new on hardware).** The four Phase 12–15 session branches are merged into one
+tree (`develop`), with `main` kept at the Phase 12.1 hardware-validated baseline `5be7a85`.
+Report: [docs/phase16/REPORT_HE.md](docs/phase16/REPORT_HE.md) · checklist:
+[docs/phase16/MASTER_CHECKLIST.md](docs/phase16/MASTER_CHECKLIST.md) · hardware still to do:
+[docs/phase16/HARDWARE_CHECKLIST.md](docs/phase16/HARDWARE_CHECKLIST.md).
+
+| Component | Software (Phase 16) | Hardware |
+|---|---|---|
+| Firmware `m17link-integration` | 20/20 profiles build, 0 warnings; reproducible; stack gate | Phase 12.1 baseline only |
+| Firmware `m17link-lean` (preferred daily, pending hardware) | 642,520 B flash (71.30 %), 164,632 B RAM (77.86 %) | NOT VERIFIED |
+| Firmware `m17link-lean-net` (optional, 1 TCP connection) | 670,080 B / 172,688 B | NOT VERIFIED |
+| Location fixes (sharing off after reboot, −1..0 sign, no stale or manual-as-GPS) | unit tests | NOT VERIFIED |
+| Gateway (IR-1..4, schema v4) | 99 tests | NOT VERIFIED |
+| SDR receiver (location, status file, device lock) | tests + CI on Windows | RSP1A SMS path PASS (12.1) |
+| Station Map | 145 tests | NOT VERIFIED |
+| Home Station (IR-5..9, positions) | 143 tests | NOT VERIFIED on a Pi |
+| End-to-end | 35 scenarios (`tests/system`) | – |
+| Performance | x86 scale 1–1000 stations; 60 min endurance; no leak found | Pi NOT VERIFIED |
+
+---
+
+Previous status (Phase 12.2–12.4):
+
+Last updated (then): 2026-12-14 (Phase 12.2–12.4, host, simulation and build), branch `claude/eloquent-meitner-ukhjdw`.
 
 **HARDWARE_VERIFIED for one path.** The operator installed integration `8636788` and verified readback and runtime SHA-256. With an empty session override, stored, applied and Messenger identities matched. Two of two broadcast SMS messages reached Telegram via Windows and RSP1A, including Hebrew. [Evidence and next tests](docs/phase12/VALIDATION_AND_NEXT_HE.md) · [Roadmap](ROADMAP.md). Field work deferred.
+
+**Phase 12.2–12.4: channel access diagnostics, reasons in Messages, SDR decoder audit, offline campaigns (host,
+simulation and build verified; nothing new on hardware).** Report: [docs/release/PHASE12_4_REPORT_HE.md](docs/release/PHASE12_4_REPORT_HE.md);
+handoff: [docs/phase12/CHATGPT_HANDOFF_12_4.md](docs/phase12/CHATGPT_HANDOFF_12_4.md).
+- 12.2 firmware: a per-request CSMA record (`view --section m17_csma`, `tools/diagnostics/m17_packet_report.py`, read
+  only) that counts which condition made each channel sample busy; channel access itself unchanged. Messages names
+  why a send failed (15 reasons) in the toast, Sent list and detail, EN and HE, and says broadcasts get no receipt.
+  SIMULATION_VERIFIED in uiSim at 240x320; a Hebrew toast that was cut off since Phase 11 now fits.
+- 12.3 SDR: a packet whose own LSF was lost was credited to the previous station (fixed, 4 regression tests).
+  Candidate and validated counters are separate; the field counters (15 syncs, 4 CRC failures, 3 1600 frames) are
+  explained as noise candidates, not lost messages ([audit](docs/phase12/SDR_DECODER_AUDIT.md)).
+- 12.4: 100/100 SYNTHETIC messages byte-exact at the decoder and in the offline mock chat; impairment sweeps; 60
+  simulated minutes of noise with no message; 15 recovery scenarios; Telegram COMPACT format (DETAILED stays the
+  default); a diagnostics ZIP without secrets; `TEST_CAMPAIGN`, `OPEN_SESSION_LOGS`, `EXPORT_DIAGNOSTICS` launchers;
+  Studio SDR monitor shows candidates apart from validated counts.
+- BUILD_VERIFIED at a6470c2: all profiles, 0 warnings; integration 758,560 B flash (+6,756) / 184,504 B RAM (+304),
+  SHA-256 `141da7a2…`; UI task 416 B free (was 392; experimental 404; gate 384); other stacks unchanged; preflight
+  passes. [Hashes and reproduction](docs/phase12/PERFORMANCE_REPORT_12_4.md).
+- Tests: pytest 615 passed / 46 skipped (gateway suite needs FastAPI, not installed here); CTest 13/13;
+  RadioFoundry host suites at a6470c2 (fresh worktree): `make`, `make run-ui`, `make run` all exit 0, 0 warnings.
+- Upstream: RadioFoundry main moved 21 commits, PR 1593 none; pin unchanged ([review](docs/phase12/UPSTREAM_REVIEW_12_4.md)).
+- BLOCKED_BY_HARDWARE: reading the CSMA record after a real VHF BUSY needs an image with the diagnostics on the radio
+  (the operator's decision); the radio still runs the Phase 12.1 baseline 84ef3207….
 
 **Phase 12.1: on-radio Messages refused a valid callsign (fixed, Messenger verified on DM32, physical host TNC pending).**
 The Messages and the host TNC read the empty session callsign instead of the one in force (Settings record). Both now

@@ -1,0 +1,9 @@
+Campaign impairment:cfo (SYNTHETIC, seed 2)
+level                                correct  unexpected  CRC fail
+cfo -6000 Hz                         20/20             0         0
+cfo -3000 Hz                         20/20             0         0
+cfo -1000 Hz                         20/20             0         0
+cfo +1000 Hz                         20/20             0         0
+cfo +3000 Hz                         20/20             0         0
+cfo +6000 Hz                         20/20             0         0
+Synthetic impairment. Losses at a level are findings, not test failures. A wrong or invented message (unexpected) would be a defect.

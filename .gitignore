@@ -12,3 +12,51 @@ captures/synthetic/*.cf32
 firmware/_work/
 captures/synthetic/*.sigmf-data
 research/codec2/_work/
+
+# ---- Phase 16J: local data that must never be committed ---------------------------------------------------------
+# (golden vectors, SigMF test captures under captures/synthetic and tests/**/fixtures stay tracked)
+# private captures and recordings
+captures/private/
+captures/field/
+*.iq
+*.wav.private
+# databases, logs and session folders of a local install
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.db-wal
+*.db-shm
+*.log
+logs/
+sessions/
+# personal configuration, secrets, tokens and keys
+.env
+.env.*
+!.env.example
+*.local.toml
+*.local.ini
+config.local.*
+*.token
+*token*.txt
+telegram*.secret
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+secrets/
+credentials*.json
+# editors, OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+# coverage and tool caches
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+node_modules/

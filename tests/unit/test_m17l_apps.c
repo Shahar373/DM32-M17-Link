@@ -243,6 +243,7 @@ typedef struct {
     size_t last_len;
     int notified;
     bool have_loc;
+    uint8_t why;                      /* m17l_why_t the binding reports for a refusal (Phase 12.2) */
 } fake_t;
 
 static uint32_t f_send(void *c, uint64_t dst, uint8_t type, const uint8_t *d, size_t n)
@@ -268,13 +269,14 @@ static bool f_loc(void *c, m17l_vd_location_t *o)
     return true;
 }
 static bool f_bat(void *c, m17l_vd_battery_t *o) { (void)c; o->mv = 7400; o->percent = 80; o->charging = 0; return true; }
+static uint8_t f_why(void *c) { return ((fake_t *)c)->why; }
 
 static void mk(m17l_msgr_t *m, fake_t *f, uint64_t own, m17l_vd_tx_t *vtx)
 {
     memset(f, 0, sizeof *f);
     f->own = own;
     f->now = 1000;
-    m17l_msgr_ops_t ops = {f_send, f_own, f_now, f_notify, f_loc, f_bat, f};
+    m17l_msgr_ops_t ops = {f_send, f_own, f_now, f_notify, f_loc, f_bat, f, f_why};
     if (vtx)
         m17l_vd_tx_init(vtx);
     m17l_msgr_init(m, &ops, vtx);
@@ -289,6 +291,68 @@ static void air(m17l_vd_tx_t *from, uint64_t src, uint64_t lsf_dst, m17l_msgr_t 
         m17l_msgr_rx_slot(to, src, lsf_dst, slot, false);
     }
     m17l_msgr_rx_end(to);
+}
+
+/* Phase 12.2: why a message was not sent. Each reason is the one the messenger or the binding reported, a result
+ * that never comes is "no result" after M17L_MSGR_RESULT_WAIT_MS, and a sent message carries no reason */
+static void test_why(void)
+{
+    static m17l_msgr_t a;
+    fake_t f;
+    const m17l_msg_t *e;
+
+    mk(&a, &f, ME, NULL);
+    f.refuse = true;
+    f.why = M17L_WHY_BUSY;
+    e = m17l_msgr_find(&a, m17l_msgr_send_text(&a, PEER, "one", M17L_VIA_PACKET));
+    CHECK(e && e->state == M17L_MSG_FAILED && e->why == M17L_WHY_BUSY);
+    f.why = M17L_WHY_INHIBIT;
+    e = m17l_msgr_find(&a, m17l_msgr_send_text(&a, PEER, "two", M17L_VIA_PACKET));
+    CHECK(e && e->why == M17L_WHY_INHIBIT);
+    a.ops.why = NULL;               /* a binding without the op: the plain "refused" */
+    e = m17l_msgr_find(&a, m17l_msgr_send_text(&a, PEER, "three", M17L_VIA_PACKET));
+    CHECK(e && e->state == M17L_MSG_FAILED && e->why == M17L_WHY_REFUSED);
+    a.ops.why = f_why;
+    f.refuse = false;
+
+    e = m17l_msgr_find(&a, m17l_msgr_send_text(&a, 0, "nowhere", M17L_VIA_PACKET));
+    CHECK(e == NULL || (e->state == M17L_MSG_FAILED && e->why == M17L_WHY_DESTINATION));
+    CHECK(f.sent == 0);
+
+    /* the radio takes it, then reports a failure with a reason */
+    e = m17l_msgr_find(&a, m17l_msgr_send_text(&a, PEER, "four", M17L_VIA_PACKET));
+    CHECK(e && e->state == M17L_MSG_SENDING && e->why == M17L_WHY_NONE);
+    m17l_msgr_tx_result_why(&a, e->tok, false, M17L_WHY_TIMEOUT);
+    CHECK(e->state == M17L_MSG_FAILED && e->why == M17L_WHY_TIMEOUT);
+    f.why = M17L_WHY_NONE;          /* the binding has no reason: the plain "refused" */
+    e = m17l_msgr_find(&a, m17l_msgr_send_text(&a, PEER, "five", M17L_VIA_PACKET));
+    m17l_msgr_tx_result(&a, e->tok, false);
+    CHECK(e->state == M17L_MSG_FAILED && e->why == M17L_WHY_REFUSED);
+    e = m17l_msgr_find(&a, m17l_msgr_send_text(&a, BCAST, "six", M17L_VIA_PACKET));
+    m17l_msgr_tx_result(&a, e->tok, true);
+    CHECK(e->state == M17L_MSG_SENT && e->why == M17L_WHY_NONE);
+    f.why = M17L_WHY_TX_FAILED;     /* tx_result asks the binding (ops.why) for a failure's reason */
+    e = m17l_msgr_find(&a, m17l_msgr_send_text(&a, PEER, "five b", M17L_VIA_PACKET));
+    m17l_msgr_tx_result(&a, e->tok, false);
+    CHECK(e->state == M17L_MSG_FAILED && e->why == M17L_WHY_TX_FAILED);
+    f.why = M17L_WHY_NONE;
+
+    /* no result: still sending just before the wait, failed with "no result" after it; a late result changes nothing */
+    e = m17l_msgr_find(&a, m17l_msgr_send_text(&a, PEER, "seven", M17L_VIA_PACKET));
+    uint32_t tok = e->tok;
+    f.now += M17L_MSGR_RESULT_WAIT_MS - 1u;
+    m17l_msgr_poll(&a);
+    CHECK(e->state == M17L_MSG_SENDING);
+    f.now += 2u;
+    m17l_msgr_poll(&a);
+    CHECK(e->state == M17L_MSG_FAILED && e->why == M17L_WHY_NO_RESULT);
+    m17l_msgr_tx_result(&a, tok, true);
+    CHECK(e->state == M17L_MSG_FAILED && e->why == M17L_WHY_NO_RESULT);
+
+    /* the names the diagnostics and the simulator use */
+    CHECK(strcmp(m17l_why_name(M17L_WHY_BUSY), "busy") == 0 && strcmp(m17l_why_name(200), "refused") == 0);
+    for (uint8_t w = 0; w < M17L_WHY_COUNT; w++)
+        CHECK(m17l_why_name(w) != NULL && m17l_why_name(w)[0] != 0); /* every reason has a name */
 }
 
 static void test_msgr(void)
@@ -1936,6 +2000,7 @@ int main(void)
     test_vd_stream();
     test_vd_fuzz();
     test_msgr();
+    test_why();
     test_msg_sizes();
     test_msg_sizes_apps();
     test_quick();

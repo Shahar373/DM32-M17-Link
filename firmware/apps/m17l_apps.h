@@ -46,6 +46,9 @@ typedef struct {
     uint32_t (*send_packet)(void *ctx, uint64_t dst, uint8_t m17_type, const uint8_t *data, size_t len);
     /* The result of the last packet, once: true with *token and *sent when one completed since the last call */
     bool (*packet_result)(void *ctx, uint32_t *token, bool *sent);
+    /* Why the last refused send_packet, or the last result packet_result gave with *sent false, failed (m17l_why_t,
+     * Phase 12.2). May be NULL: the messenger then says only that the radio refused */
+    uint8_t (*packet_why)(void *ctx);
     uint64_t (*own)(void *ctx);                 /* own M17 address on an M17 channel, 0 otherwise */
     uint32_t (*now_ms)(void *ctx);
     bool (*location)(void *ctx, m17l_vd_location_t *out);

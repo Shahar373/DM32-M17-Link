@@ -6,6 +6,7 @@
   setup          create the configuration, store the Telegram token (hidden input), find your chat id, send a
                  labelled Telegram-only test, enable forwarding
   telegram-test  send one clearly labelled test notification to your configured chat (no radio involved)
+  telegram-preview  show the DETAILED and COMPACT notification formats with fixture messages (sends nothing)
   offline-test   the whole chain offline: SYNTHETIC IQ (real encoder) -> a stand-in SDRconnect -> receiver ->
                  mock Telegram. Never contacts Telegram.
   run            the live receiver with a status display (Ctrl+C stops)
@@ -260,6 +261,74 @@ def test_text(cfg) -> str:
             "בדיקת טלגרם בלבד: ההודעה לא התקבלה מהרדיו.")
 
 
+def preview_messages():
+    """Fixture messages for the format preview: SYNTHETIC, fixture callsigns, nothing personal."""
+    import datetime as _dt
+    from .decoder import Message
+    t = _dt.datetime(2026, 1, 1, 18, 30, 5).timestamp()
+    return [Message(id="preview-en", kind="sms", src="N0CALL-1", dst="@ALL", can=0, text="QSL, all good here",
+                    payload_hex="", label="SYNTHETIC", t_wall=t, block_wall=t, sample=0, level_dbfs=-23.4,
+                    above_floor_db=41.0, frequency_hz=433_475_000.0),
+            Message(id="preview-he", kind="vd_packet", src="N1TEST", dst="N0CALL", can=0, text="הכול תקין, נתראה מחר",
+                    payload_hex="", label="SYNTHETIC", t_wall=t, block_wall=t, sample=0, level_dbfs=None,
+                    above_floor_db=None, frequency_hz=None)]
+
+
+def cmd_telegram_preview(a) -> int:
+    """Show what a notification looks like in each format. Offline: no token is read, nothing is sent."""
+    from .bridge import format_notification
+    fmts = ["detailed", "compact"] if a.format == "both" else [a.format]
+    out = []
+    for f in fmts:
+        for m in preview_messages():
+            out.append({"format": f, "message": m.id,
+                        "text": format_notification(m, "Home station", "sdrconnect", "RSP1A", f)})
+    if a.json:
+        print(json.dumps(out, indent=1, ensure_ascii=False))
+    else:
+        for o in out:
+            print(f"----- {o['format'].upper()} ({o['message']}, SYNTHETIC preview, not sent) -----")
+            print(o["text"])
+        print("-----\nPreview only: nothing was sent to Telegram. Set [telegram] format = \"compact\" or "
+              "\"detailed\" in sdr_rx.toml.")
+    return 0
+
+
+def _cfg_or_none(path):
+    try:
+        return C.load(path)
+    except Exception:          # a missing or broken configuration: export what can be exported
+        return None
+
+
+def cmd_logs_dir(a) -> int:
+    """Print (and with --open, open in Explorer) the session log folder. Read only."""
+    cfg = _cfg_or_none(a.config)
+    d = cfg.log_dir() if cfg is not None else C.config_dir() / "sessions"
+    d.mkdir(parents=True, exist_ok=True)
+    print(d)
+    if a.open and sys.platform == "win32":
+        os.startfile(str(d))      # noqa: S606 - Explorer on the operator's own folder
+    return 0
+
+
+def cmd_export_diagnostics(a) -> int:
+    from . import diagexport
+    cfg = _cfg_or_none(a.config)
+    d = cfg.log_dir() if cfg is not None else C.config_dir() / "sessions"
+    rep = None
+    try:
+        rep = checker.collect(a.config) if hasattr(checker, "collect") else None
+    except Exception as e:     # the export never fails because a check fails
+        rep = {"check_error": type(e).__name__}
+    r = diagexport.export(a.output or C.config_dir() / "diagnostics", cfg, d, last=a.last,
+                          include_messages=a.include_messages, include_iq=a.include_iq, check_report=rep)
+    print(f"Wrote {r['zip']} ({r['files']} files).")
+    print("Left out: " + "; ".join(r["left_out"]))
+    print("Nothing was sent anywhere. Look inside before you share it.")
+    return 0
+
+
 def cmd_telegram_test(a) -> int:
     try:
         cfg = C.load(a.config)
@@ -367,6 +436,27 @@ def cmd_run(a) -> int:
             cfg.telegram.enabled = False
     elif a.no_telegram:
         cfg.telegram.enabled = False
+    lock = None
+    if cfg.receiver.source in ("sdrconnect", "soapy", "pluto") and not a.no_lock:
+        # Phase 16 IR-9: the shared device lock (m17link/devlock.py), as the Home Station worker and the gateway
+        from m17link.devlock import DeviceBusy, DeviceLock, default_run_dir, key_for
+        r = cfg.receiver
+        key = key_for(r.source, host=r.host, port=r.port, args=r.soapy_args, serial=r.device_serial,
+                      name=r.device_name)
+        try:
+            lock = DeviceLock(a.lock_dir or default_run_dir(), key, "m17link_sdr run").acquire()
+        except (DeviceBusy, OSError) as e:
+            print(f"DEVICE_BUSY: {e}")
+            return 3
+    try:
+        return _run_locked(a, cfg, api)
+    finally:
+        if lock is not None:
+            lock.release()
+
+
+def _run_locked(a, cfg, api) -> int:
+    from .runner import ReceiverRun, make_source
     src = make_source(cfg)
     rec = {}
 
@@ -376,7 +466,8 @@ def cmd_run(a) -> int:
             print(f"IQ recording finished: {r.close()} ({r.seconds:.1f} s)", flush=True)
             rec["r"] = None
 
-    run = ReceiverRun(cfg, src, api, on_block=record if a.record else None)
+    run = ReceiverRun(cfg, src, api, on_block=record if a.record else None,
+                      status_file=getattr(a, "status_file", None))
     try:
         run.open()
     except sources.SourceError as e:
@@ -409,6 +500,11 @@ def cmd_run(a) -> int:
 
 
 def cmd_campaign(a) -> int:
+    if a.offline:
+        return cmd_campaign_offline(a)
+    if not a.sessions:
+        print("give session folder(s), or --offline for the SYNTHETIC regression campaign")
+        return 2
     from . import campaign
     dirs = [pathlib.Path(d) for d in a.sessions]
     for d in dirs:
@@ -423,6 +519,38 @@ def cmd_campaign(a) -> int:
     r = campaign.analyse(dirs, sent, a.source)
     print(json.dumps(r, indent=1, ensure_ascii=False) if a.json else campaign.text_report(r))
     return 0
+
+
+def cmd_campaign_offline(a) -> int:
+    """SYNTHETIC offline campaigns (Phase 12.4). Never transmits, never talks to Telegram or a radio."""
+    from . import offline_campaign as oc
+    if a.endurance_minutes:
+        r = oc.endurance(a.endurance_minutes, seed=a.seed or 3)
+        ok = r["accepted"]
+    elif a.impairment:
+        r = oc.impairment(a.impairment, a.count if a.count != 100 else 20, seed=a.seed or 2)
+        ok = r["levels"] and all(row["unexpected"] == 0 for row in r["levels"])
+    else:
+        r = oc.clean(a.count, seed=a.seed or 1)
+        ok = r["accepted"]
+        if not a.no_mock_chat:            # the same set through the whole chain into the offline mock chat
+            r["mock_chat"] = oc.mock_chat(a.count)
+            ok = ok and r["mock_chat"]["accepted"]
+    if a.output:
+        out = pathlib.Path(a.output)
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "campaign.json").write_text(json.dumps(r, indent=1, ensure_ascii=False, default=str) + "\n",
+                                           encoding="utf-8")
+        txt = oc.text_report(r) + ("\n\n" + oc.text_report(r["mock_chat"]) if "mock_chat" in r else "")
+        (out / "campaign.txt").write_text(txt + "\n", encoding="utf-8")
+    if a.json:
+        print(json.dumps(r, indent=1, ensure_ascii=False, default=str))
+    else:
+        print(oc.text_report(r))
+        if "mock_chat" in r:
+            print("\n" + oc.text_report(r["mock_chat"]))
+        print("\nOVERALL: " + ("PASS" if ok else "FAIL"))
+    return 0 if ok else 1
 
 
 def cmd_dataset(a) -> int:
@@ -469,12 +597,31 @@ def main(argv=None) -> int:
     p.set_defaults(f=cmd_devices)
     sub.add_parser("setup").set_defaults(f=cmd_setup)
     sub.add_parser("telegram-test").set_defaults(f=cmd_telegram_test)
+    p = sub.add_parser("logs-dir", help="print (--open: open) the session log folder")
+    p.add_argument("--config")
+    p.add_argument("--open", action="store_true")
+    p.set_defaults(f=cmd_logs_dir)
+    p = sub.add_parser("export-diagnostics", help="a ZIP for a support request, without secrets (sends nothing)")
+    p.add_argument("--config")
+    p.add_argument("--output", help="a folder or a .zip path (default: <config dir>/diagnostics)")
+    p.add_argument("--last", type=int, default=5, help="the newest N sessions (default 5)")
+    p.add_argument("--include-messages", action="store_true", help="also the text of received messages")
+    p.add_argument("--include-iq", action="store_true", help="also raw IQ recordings found in the sessions")
+    p.set_defaults(f=cmd_export_diagnostics)
+    p = sub.add_parser("telegram-preview", help="show the notification formats with fixture messages (sends nothing)")
+    p.add_argument("--format", choices=["detailed", "compact", "both"], default="both")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(f=cmd_telegram_preview)
     p = sub.add_parser("offline-test")
     p.add_argument("--fast", action="store_true", help="do not pace the IQ in real time")
     p.add_argument("--rate", type=float, default=250000.0)
     p.add_argument("--log-dir")
     p.set_defaults(f=cmd_offline_test)
     p = sub.add_parser("run")
+    p.add_argument("--status-file", help="write a JSON status snapshot here every second (IR-5; atomic replace)")
+    p.add_argument("--lock-dir", help="device lock directory (IR-9; default $M17LINK_RUN_DIR, /run/m17link or the "
+                                      "temp directory)")
+    p.add_argument("--no-lock", action="store_true", help="do not take the device lock (the caller holds it)")
     p.add_argument("--source", choices=["sdrconnect", "soapy", "pluto", "file", "synthetic"])
     p.add_argument("--seconds", type=float, default=0)
     p.add_argument("--no-telegram", action="store_true")
@@ -486,7 +633,16 @@ def main(argv=None) -> int:
     p.add_argument("--record-dir", help="where to put the recording (default: <config dir>/recordings)")
     p.set_defaults(f=cmd_run)
     p = sub.add_parser("campaign", help="analyse a TEST 001..N field campaign from session logs")
-    p.add_argument("sessions", nargs="+", help="session folder(s) (%%APPDATA%%\\M17Link\\sessions\\...)")
+    p.add_argument("sessions", nargs="*", help="session folder(s) (%%APPDATA%%\\M17Link\\sessions\\...)")
+    p.add_argument("--offline", action="store_true",
+                   help="instead: the SYNTHETIC offline regression campaign (nothing is transmitted)")
+    p.add_argument("--count", type=int, default=100, help="--offline: messages (default 100; 20 per impairment level)")
+    p.add_argument("--impairment", choices=["noise", "weak", "cfo", "clip", "gaps", "bursts"],
+                   help="--offline: one impairment at several levels")
+    p.add_argument("--endurance-minutes", type=float, help="--offline: noise only for this many simulated minutes")
+    p.add_argument("--no-mock-chat", action="store_true", help="--offline clean set: skip the pass through the receive chain into the offline mock Telegram chat")
+    p.add_argument("--seed", type=int, help="--offline: override the fixed seed")
+    p.add_argument("--output", help="--offline: also write campaign.json and campaign.txt here")
     p.add_argument("--sent", type=int, help="ground truth: TEST 001..N were sent")
     p.add_argument("--sent-list", help="ground truth: the numbers sent, comma separated")
     p.add_argument("--source", help="only messages from this callsign")

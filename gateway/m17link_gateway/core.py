@@ -13,6 +13,10 @@ Evidence, never inference (the timestamps are set only by what the named compone
     completed by the radio    sent_at                       the radio's tx_bursts advanced (Messenger SENT)
     confirmed by the receiver delivered_at + a receipt row  a VD ACK from that station for that wire id
 Telegram: SENT means the Bot API accepted the message; Telegram gives no delivery receipt, so it never becomes DELIVERED.
+UNCERTAIN (Phase 16, IR-1): a Telegram send that was under way when the gateway stopped, or whose request may have
+reached Telegram before the connection failed. It may or may not have arrived. It is never sent again automatically:
+an operator re-sends it (retry), confirms it arrived (confirm-sent) or dismisses it (cancel). No exactly-once claim
+is made: Telegram's Bot API has no idempotency key, so a re-send can duplicate a message that did arrive.
 
 Authorization (TX_AUTHORIZATION.md, RASPBERRY_PI_GATEWAY.md): content in the queue is not permission to transmit.
 A message to the radio needs (1) an authorization recorded here, by a person (dashboard or Telegram admin) unless the
@@ -39,8 +43,9 @@ CREATED, QUEUED, WAITING_FOR_RADIO, WAITING_FOR_AUTHORIZATION = ("CREATED", "QUE
 SUBMITTED, TRANSMITTING, SENT, AWAITING_ACK, DELIVERED = "SUBMITTED", "TRANSMITTING", "SENT", "AWAITING_ACK", \
     "DELIVERED"
 FAILED, EXPIRED, CANCELLED, RECEIVED = "FAILED", "EXPIRED", "CANCELLED", "RECEIVED"
+UNCERTAIN = "UNCERTAIN"
 STATES = [CREATED, QUEUED, WAITING_FOR_RADIO, WAITING_FOR_AUTHORIZATION, SUBMITTED, TRANSMITTING, SENT, AWAITING_ACK,
-          DELIVERED, FAILED, EXPIRED, CANCELLED, RECEIVED]
+          DELIVERED, FAILED, EXPIRED, CANCELLED, RECEIVED, UNCERTAIN]
 FINAL = {SENT, DELIVERED, FAILED, EXPIRED, CANCELLED, RECEIVED}
 PENDING_RADIO = (QUEUED, WAITING_FOR_RADIO, WAITING_FOR_AUTHORIZATION)
 IN_FLIGHT = (SUBMITTED, TRANSMITTING)
@@ -52,8 +57,10 @@ TRANSITIONS = {
     QUEUED: {WAITING_FOR_RADIO, WAITING_FOR_AUTHORIZATION, SUBMITTED, FAILED, EXPIRED, CANCELLED, QUEUED},
     WAITING_FOR_RADIO: {WAITING_FOR_AUTHORIZATION, SUBMITTED, QUEUED, EXPIRED, CANCELLED, FAILED},
     WAITING_FOR_AUTHORIZATION: {SUBMITTED, WAITING_FOR_RADIO, QUEUED, EXPIRED, CANCELLED, FAILED},
-    SUBMITTED: {TRANSMITTING, SENT, FAILED, CANCELLED, WAITING_FOR_AUTHORIZATION, QUEUED},
-    TRANSMITTING: {SENT, AWAITING_ACK, FAILED, WAITING_FOR_AUTHORIZATION},
+    SUBMITTED: {TRANSMITTING, SENT, FAILED, CANCELLED, WAITING_FOR_AUTHORIZATION, QUEUED, UNCERTAIN},
+    TRANSMITTING: {SENT, AWAITING_ACK, FAILED, WAITING_FOR_AUTHORIZATION, UNCERTAIN},
+    # only an operator moves it on: re-send (QUEUED), confirmed (SENT) or dismissed (CANCELLED)
+    UNCERTAIN: {QUEUED, SENT, CANCELLED},
     SENT: {AWAITING_ACK, DELIVERED, QUEUED},
     AWAITING_ACK: {DELIVERED, SENT, QUEUED},
     FAILED: {QUEUED},
@@ -66,6 +73,12 @@ TRANSITIONS = {
 
 VALIDATION_CODES = {"too_long", "bad_callsign", "empty", "invalid_text"}
 
+
+
+def _iso_utc(t: float) -> str:
+    """A wall-clock time (time.time()) in the database's UTC format."""
+    import datetime as _dt
+    return _dt.datetime.fromtimestamp(t, _dt.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 class GatewayError(Exception):
     status = 400
@@ -162,10 +175,16 @@ class GatewayCore:
                 c.execute("UPDATE messages SET state = ?, detail = ?, authorized_by = NULL, authorized_at = NULL, "
                           "sdk_local = NULL, updated_at = ? WHERE id = ?",
                           (WAITING_FOR_AUTHORIZATION if r["state"] in IN_FLIGHT else r["state"], detail, now, r["id"]))
-            # Telegram sends that were in flight: not known to have been accepted: back to the queue
-            c.execute("UPDATE messages SET state = ?, detail = 'gateway restarted during the send: queued again', "
-                      "updated_at = ? WHERE dst_channel = 'telegram' AND state IN (?,?)",
-                      (QUEUED, now, SUBMITTED, TRANSMITTING))
+            # IR-1: Telegram sends that were in flight may have been accepted before the stop. They are not sent again
+            # automatically (that could duplicate them in Telegram): UNCERTAIN until an operator decides
+            tg = c.execute("SELECT id, correlation_id FROM messages WHERE dst_channel = 'telegram' AND state IN (?,?)",
+                           (SUBMITTED, TRANSMITTING)).fetchall()
+            for r in tg:
+                c.execute("UPDATE messages SET state = ?, detail = ?, updated_at = ? WHERE id = ?",
+                          (UNCERTAIN, "the gateway stopped during the send: it may or may not have reached Telegram. "
+                           "Not sent again automatically: re-send, confirm or dismiss it", now, r["id"]))
+                c.execute("DELETE FROM message_queue WHERE message_id = ?", (r["id"],))
+                self._audit(c, "system", "message.uncertain", r["id"], {"reason": "restart"}, r["correlation_id"])
             # whatever waits again must be in the queue table (an in-flight message had left it)
             c.execute("INSERT OR IGNORE INTO message_queue (message_id, channel, priority, enqueued_at) SELECT id, "
                       "dst_channel, priority, ? FROM messages WHERE direction = 'out' AND state IN (?,?,?)",
@@ -173,6 +192,9 @@ class GatewayCore:
         if rows:
             self.db.system_event("warning", "recovery", f"{len(rows)} radio message(s) need a new authorization",
                                  {"ids": [r["id"] for r in rows]})
+        if tg:
+            self.db.system_event("warning", "recovery", f"{len(tg)} Telegram message(s) may or may not have been "
+                                 "delivered: they need an operator's decision", {"ids": [r["id"] for r in tg]})
         self.db.system_event("info", "start", "gateway started", {"simulated": self.simulated,
                                                                    "schema": self.db.version()})
 
@@ -334,7 +356,7 @@ class GatewayCore:
             sets["finished_at"] = None
         c.execute(f"UPDATE messages SET {', '.join(f'{k} = ?' for k in sets)} WHERE id = ?",
                   (*sets.values(), msg["id"]))
-        if new in FINAL or new in IN_FLIGHT or new == AWAITING_ACK:
+        if new in FINAL or new in IN_FLIGHT or new in (AWAITING_ACK, UNCERTAIN):
             c.execute("DELETE FROM message_queue WHERE message_id = ?", (msg["id"],))
         elif new in PENDING_RADIO and old not in PENDING_RADIO and old != CREATED:
             # back to waiting (a failed send, a recovery): it belongs in the queue again
@@ -417,12 +439,27 @@ class GatewayCore:
             out = self._set_state(mid, CANCELLED, f"cancelled by {actor}", actor=actor)
         return out
 
+    def confirm_sent(self, mid: str, actor: str) -> dict:
+        """IR-1: an operator checked Telegram and the UNCERTAIN message did arrive."""
+        with self.lock:
+            msg = self._need(mid)
+            if msg["state"] != UNCERTAIN:
+                raise Conflict(f"only an uncertain message can be confirmed (this one is {msg['state']})")
+            with self.db.tx() as c:
+                self._transition(c, msg, SENT, f"confirmed as delivered by {actor} (not by Telegram)",
+                                 stamp="sent_at")
+                self._audit(c, actor, "message.confirm_sent", mid, {}, msg["correlation_id"])
+            msg = self.get_message(mid)
+        self.bus.publish("message.state", self._public(msg))
+        return msg
+
     def retry(self, mid: str, actor: str) -> dict:
         """Manual retry: back to the queue with a fresh lifetime. A radio message needs a new authorization."""
         with self.lock:
             msg = self._need(mid)
-            if msg["state"] not in (FAILED, EXPIRED, CANCELLED) and not (msg["state"] == SENT and msg["receipt"]):
-                raise Conflict(f"only failed, expired, cancelled or unconfirmed messages can be retried "
+            if msg["state"] not in (FAILED, EXPIRED, CANCELLED, UNCERTAIN) and not (msg["state"] == SENT and
+                                                                                   msg["receipt"]):
+                raise Conflict(f"only failed, expired, cancelled, uncertain or unconfirmed messages can be retried "
                                f"(this one is {msg['state']})")
             if msg["direction"] != "out":
                 raise GatewayError("received messages are not retried")
@@ -656,8 +693,10 @@ class GatewayCore:
                     self.db.system_event("warning", "route", f"radio message not routed to {name}: {e}")
 
     def _on_station(self, c) -> None:
+        loc_heard = getattr(c, "loc_heard", None)
         self._contact_heard(c.callsign, battery_mv=c.battery_mv or None,
-                            battery_pct=None if c.battery_pct == 255 else c.battery_pct, lat=c.lat, lon=c.lon)
+                            battery_pct=None if c.battery_pct == 255 else c.battery_pct, lat=c.lat, lon=c.lon,
+                            loc_at=_iso_utc(loc_heard) if loc_heard else None)
         self.bus.publish("device.heard", {"callsign": c.callsign, "at": D.utcnow(), "simulated": self.simulated})
 
     def _on_radio_connection(self, state: str, detail: str) -> None:
@@ -742,7 +781,10 @@ class GatewayCore:
 
     def list_messages(self, *, state: str | None = None, peer: str | None = None, channel: str | None = None,
                       q: str | None = None, direction: str | None = None, before: str | None = None,
-                      limit: int = 50) -> list[dict]:
+                      limit: int = 50, before_key: tuple[str, str] | None = None) -> list[dict]:
+        """Newest first, ordered by (created_at, id): a total order, so pages never skip or repeat rows that share a
+        timestamp when paged with before_key = (created_at, id) of the last row (Phase 16 IR-4). `before` (a bare
+        created_at) is the older, compatible form."""
         sql, args = ["SELECT * FROM messages WHERE 1=1"], []
         if state:
             sql.append("AND state IN (%s)" % ",".join("?" * len(state.split(","))))
@@ -762,6 +804,9 @@ class GatewayCore:
         if before:
             sql.append("AND created_at < ?")
             args.append(before)
+        if before_key:
+            sql.append("AND (created_at < ? OR (created_at = ? AND id < ?))")
+            args += [before_key[0], before_key[0], before_key[1]]
         sql.append("ORDER BY created_at DESC, id DESC LIMIT ?")
         args.append(max(1, min(500, int(limit))))
         return [self._public(m) for m in self.db.query(" ".join(sql), args)]
@@ -800,7 +845,20 @@ class GatewayCore:
         rows = self.db.query("SELECT * FROM contacts ORDER BY last_heard DESC NULLS LAST, callsign")
         for r in rows:
             r["simulated"] = bool(r["simulated"])
+            r["location_v1"] = self._location_v1(r)
         return rows
+
+    def _location_v1(self, r: dict) -> dict | None:
+        """Phase 16D: the contact's last position as an m17link.location.v1 event (docs/protocol/M17LINK_VD.md §1.1).
+        A VD location v1 report carries no fix time and no position source: fix_time_utc is null and the time is the
+        time of reception, so a consumer never shows it as a fresh GPS fix."""
+        if r.get("lat") is None or r.get("lon") is None or not r.get("loc_at"):
+            return None
+        return {"schema_version": "m17link.location.v1", "source": "gateway", "callsign": r["callsign"],
+                "latitude": r["lat"], "longitude": r["lon"], "altitude_m": None, "fix_valid": True,
+                "fix_time_utc": None, "received_time_utc": r["loc_at"], "receiver_id": None, "channel": None,
+                "frequency_hz": None, "protocol": "m17-vd-location-v1", "link_quality": None,
+                "simulation": bool(r["simulated"]), "consent_state": "shared"}
 
     def radio_view(self) -> dict:
         snap = self.radio.snapshot()

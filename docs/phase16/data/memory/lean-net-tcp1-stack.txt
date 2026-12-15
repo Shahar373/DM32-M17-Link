@@ -1,0 +1,32 @@
+stack check dm32: port overhead 68 bytes, margin 128 bytes, 11 tasks (bytes)
+  start    ok   stack  2560  deepest  1668  free   696  (startup_task, core/app/app.c:188)
+      startup_task > radio_core_start > radio_sm_init > enter_vfo > tune > air_begin > m17_configure_loaded > radio_m17_poll > m17VoicePoll > stream_stop > stop > spk_aux_reset > scan_usable > channel_read > codeplug_channel > codeplug_tag_apply > codeplug_tag_read > codeplug_kv_get > codeplug_kv_next > check_flash > rd > give > xQueueGenericSend > xTaskResumeAll > xTaskIncrementTick > vApplicationTickHook > hrc_irq_stack_check > vApplicationStackOverflowHook > crash_rtos > soft_capture > crash_commit > put_tasks > hal_crash_task_where > crash_stack_return
+  host     ok   stack  3008  deepest  1900  free   912  (hostlink_task, core/hostlink/hostlink.c:840)
+      hostlink_task > hostlink_net_poll > ipGatewayEthernetIn > tcp_in > tcp_input_to > h_recv > dispatch > debuglink_view_section > m17link_view > m17l_rf_health > health_codec > kvf > snprintf
+  input    ok   stack  1024  deepest   432  free   396  (input_task, core/input/input_task.c:186)
+      input_task > input_engine_step > send > emit > input_forward > radio_req_ptt > post > send > xQueueGenericSend > xTaskResumeAll > xTaskIncrementTick > vApplicationTickHook > hrc_irq_stack_check > vApplicationStackOverflowHook > crash_rtos > soft_capture > crash_commit > put_tasks > hal_crash_task_where > crash_stack_return
+  radio    ok   stack  3104  deepest  2172  free   736  (radio_task, core/radio/radio_task.c:511)
+      radio_task > radio_sm_request > scan_start > scan_step > scan_stop > dual_tune > enter_vfo > tune > air_begin > m17_configure_loaded > radio_m17_poll > m17VoicePoll > stream_stop > stop > spk_aux_reset > scan_usable > channel_read > codeplug_channel > codeplug_tag_apply > codeplug_tag_read > codeplug_kv_get > codeplug_kv_next > check_flash > rd > give > xQueueGenericSend > xTaskResumeAll > xTaskIncrementTick > vApplicationTickHook > hrc_irq_stack_check > vApplicationStackOverflowHook > crash_rtos > soft_capture > crash_commit > put_tasks > hal_crash_task_where > crash_stack_return
+  ui       ok   stack  2064  deepest  1452  free   416  (ui_task, core/ui/ui.c:267)
+      ui_task > ui_app_draw > ui_home_draw > ui_draw_home > ui_draw_home_dual > dual_pane > dual_right > gfx_text > text > seg > gfx_fill > span > pal_index
+  audio    ok   stack  6144  deepest  4328  free  1620  (audio_task, platform/hrc7000/audio_pcm.c:436)
+      audio_task > block > ambeVoiceAudioBlock > conceal > decode > decode > @hrc_codec
+  dmr      ok   stack  2048  deepest  1144  free   708  (dmr_task, platform/hrc7000/dmr_glue.c:322)
+      dmr_task > hrc7000_air_poll > air_softmodem_rx > filtered > fit_sync > commit > flush > sm_out > air_event > on_event > air_framer_rx > rx_sym > lock > progress > deliver > rx_frame > m17_stream_decode > conv_decode > fec_conv_decode
+  dmrrf    ok   stack  1024  deepest   712  free   116  (rf_task_fn, platform/hrc7000/dmr_rfburst.c:236)
+      rf_task_fn > scan_usable > channel_read > codeplug_channel > codeplug_tag_apply > codeplug_tag_read > codeplug_kv_get > codeplug_kv_next > check_flash > rd > give > xQueueGenericSend > xTaskResumeAll > xTaskIncrementTick > vApplicationTickHook > hrc_irq_stack_check > vApplicationStackOverflowHook > crash_rtos > soft_capture > crash_commit > put_tasks > hal_crash_task_where > crash_stack_return
+  gps      ok   stack  1536  deepest   352  free   988  (gps_task, platform/hrc7000/gps_hrc.c:116)
+      gps_task > gps_rx_poll > sentence > position_nmea > nmea_parse > coord > fixed
+  prvTimerTask ok   stack  1024  deepest   296  free   532  (prvTimerTask, third_party/FreeRTOS-Kernel/timers.c:310)
+      prvTimerTask > xQueueReceive > xTaskResumeAll > xTaskIncrementTick > vApplicationTickHook > hrc_irq_stack_check > vApplicationStackOverflowHook > crash_rtos > soft_capture > crash_commit > put_tasks > hal_crash_task_where > crash_stack_return
+  prvIdleTask ok   stack   576  deepest   260  free   120  (prvIdleTask, table)
+      prvIdleTask > prvCheckTasksWaitingTermination > vPortFree > xTaskResumeAll > xTaskIncrementTick > vApplicationTickHook > hrc_irq_stack_check > vApplicationStackOverflowHook > crash_rtos > soft_capture > crash_commit > put_tasks > hal_crash_task_where > crash_stack_return
+  start-up ok   stack  2048  deepest   308  free  1544  (main, before the scheduler)
+      main > vTaskStartScheduler > xTimerCreateTimerTask > xTaskCreate > pvPortMalloc > xTaskResumeAll > xTaskIncrementTick > vApplicationTickHook > hrc_irq_stack_check > vApplicationStackOverflowHook > crash_rtos > soft_capture > crash_commit > put_tasks > hal_crash_task_where > crash_stack_return
+  irq      ok   stack  2048  deepest   424  free  1496  (vPortTickHandler, platform/hrc7000/time.c:114; 15 handlers, one at a time)
+      vPortTickHandler > watchdog_tick > hal_crash_hang > fault_trace > crash_trace_line > put_reg > put > hrc_host_uart_put_polled > put > vTaskDelay > xTaskResumeAll > xTaskIncrementTick > vApplicationTickHook > hrc_irq_stack_check > vApplicationStackOverflowHook > crash_rtos > soft_capture > crash_commit > put_tasks > hal_crash_task_where > crash_stack_return
+  unresolved pointer calls reachable from a task (1; tools/stack_check_edges.txt can name targets):
+      hrc7000_audio_bits           drivers/modem/hrc7000/hrc7000.c:219:31       enter
+  recursion (each cycle counted once): block, ced_changed, crash_assert, materialize, n_macs, n_receive, n_select, n_selected, n_send, n_tick, n_up, rx_sym, start, stop, tune
+  105 functions without a call graph counted as 64 bytes each (-v lists them)
+stack check dm32: every task fits, the least free: dmrrf 116 bytes

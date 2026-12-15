@@ -45,7 +45,7 @@ class ExclusiveSerialTransport(SerialTransport):
     def __init__(self, port: str, baudrate: int = 115200, lock_dir: str = "", owner: str = "m17link-gateway"):
         super().__init__(port, baudrate)
         self.lock_dir, self.owner = lock_dir, owner
-        self._lock_fd: int | None = None
+        self._devlock = None
 
     def open(self) -> None:
         self._take_lock()
@@ -72,32 +72,24 @@ class ExclusiveSerialTransport(SerialTransport):
             self._drop_lock()
 
     def _lock_path(self) -> str:
-        name = os.path.basename(os.path.realpath(self.port)) or "serial"
-        return os.path.join(self.lock_dir, f"m17link-{name}.lock")
+        from m17link.devlock import key_for, lock_path
+        return lock_path(self.lock_dir, key_for(self.port))
 
     def _take_lock(self) -> None:
-        if not self.lock_dir or os.name != "posix":
+        """The shared M17Link device lock (Phase 16 IR-9, m17link/devlock.py): the same file, key and owner record as
+        the Home Station and the SDR receiver, so any of them names the owner of a busy port."""
+        if not self.lock_dir:
             return
-        import fcntl
-        os.makedirs(self.lock_dir, exist_ok=True)
-        fd = os.open(self._lock_path(), os.O_RDWR | os.O_CREAT, 0o600)
+        from m17link.devlock import DeviceBusy, DeviceLock, key_for
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as e:
-            os.close(fd)
-            raise TransportError(f"{self.port} is in use by another program ({self._lock_path()})") from e
-        os.ftruncate(fd, 0)
-        os.write(fd, f"{os.getpid()} {self.owner}\n".encode())
-        self._lock_fd = fd
+            self._devlock = DeviceLock(self.lock_dir, key_for(self.port), self.owner).acquire()
+        except DeviceBusy as e:
+            raise TransportError(f"{self.port} is in use by another program: {e}") from None
 
     def _drop_lock(self) -> None:
-        if self._lock_fd is not None:
-            import fcntl
-            try:
-                fcntl.flock(self._lock_fd, fcntl.LOCK_UN)
-            finally:
-                os.close(self._lock_fd)
-                self._lock_fd = None
+        lk, self._devlock = self._devlock, None
+        if lk is not None:
+            lk.release()
 
 
 @dataclass

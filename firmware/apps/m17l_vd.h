@@ -106,6 +106,41 @@ bool m17l_utf8_ok(const uint8_t *s, size_t n);
 bool m17l_vd_set_text(m17l_vd_msg_t *m, const char *utf8);
 bool m17l_vd_set_location(m17l_vd_msg_t *m, const m17l_vd_location_t *l);
 bool m17l_vd_get_location(const m17l_vd_msg_t *m, m17l_vd_location_t *l);
+/* Location format B (Phase 16, docs/protocol/M17LINK_VD.md section 1.1): the 11-byte v1 body followed by
+ * fix_time:u32 (UTC seconds since 1970, 0 unknown) and src_q:u8 (bits 0-2 source, bits 3-4 fix dimension), 16 bytes.
+ * HOST TESTS AND SIMULATION ONLY: no firmware profile defines M17L_VD_LOC_V2, so a radio image neither sends nor
+ * accepts it (a v1 receiver drops a 16-byte location body as malformed; it never misreads it) */
+#ifndef M17L_VD_LOC_V2
+#define M17L_VD_LOC_V2 0
+#endif
+#define M17L_VD_LOC_V1_LEN 11u
+#define M17L_VD_LOC_V2_LEN 16u
+enum {
+    M17L_VD_LOC_SRC_GPS = 0,            /* the radio's own GPS receiver */
+    M17L_VD_LOC_SRC_FIXED = 1,          /* typed in by the operator: never shown as a GPS fix */
+    M17L_VD_LOC_SRC_DMR = 2,            /* learned over DMR */
+    M17L_VD_LOC_SRC_OTHER = 3,
+    M17L_VD_LOC_SRC_HOST = 4,           /* NMEA from a host (an external receiver) */
+    M17L_VD_LOC_SRC_UNKNOWN = 7         /* a v1 body: the source is not carried */
+};
+#define M17L_VD_LOC_SRC(q) ((q) & 7u)
+#define M17L_VD_LOC_DIM(q) (((q) >> 3) & 3u) /* 0 unknown, 1 2D, 2 3D */
+#if M17L_VD_LOC_V2
+typedef struct {
+    m17l_vd_location_t loc;
+    uint32_t fix_time;                  /* UTC seconds, 0 unknown */
+    uint8_t src_q;
+} m17l_vd_location2_t;
+bool m17l_vd_set_location2(m17l_vd_msg_t *m, const m17l_vd_location2_t *l);
+/* both bodies: a v1 body gives fix_time 0 and source M17L_VD_LOC_SRC_UNKNOWN */
+bool m17l_vd_get_location2(const m17l_vd_msg_t *m, m17l_vd_location2_t *l);
+#endif
+
+/* Degrees x 1e7 as text with four decimals, truncated toward zero, e.g. "-0.5000", "32.0794". The sign is written
+ * separately from the integer part, so values between -1 and 0 keep their minus sign (Phase 16 fix). Writes at most
+ * M17L_VD_COORD_TEXT bytes including the NUL; returns the length, or 0 when cap is too small */
+#define M17L_VD_COORD_TEXT 14
+size_t m17l_vd_coord_text(char *out, size_t cap, int32_t e7);
 bool m17l_vd_set_battery(m17l_vd_msg_t *m, const m17l_vd_battery_t *b);
 bool m17l_vd_get_battery(const m17l_vd_msg_t *m, m17l_vd_battery_t *b);
 bool m17l_vd_set_status(m17l_vd_msg_t *m, uint8_t code, const char *text);

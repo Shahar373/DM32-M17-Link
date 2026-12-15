@@ -1,0 +1,69 @@
+name: long
+# Phase 16I: the expensive checks, kept out of pull requests. Weekly and on demand only. Everything is software:
+# simulated radios, synthetic IQ and positions, mock Telegram. Results are workflow artifacts (JSON and Markdown);
+# no firmware image is uploaded. GitHub runners are not Raspberry Pis: these numbers are never Pi numbers.
+on:
+  schedule:
+    - cron: "17 3 * * 0"          # Sunday 03:17 UTC
+  workflow_dispatch:
+    inputs:
+      endurance_minutes:
+        description: "Endurance run length (minutes)"
+        default: "30"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: long-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apps-long:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Python packages
+        run: pip install -r gateway/requirements.txt -r station_map/requirements.txt -r home_station/requirements.txt -r sdr/requirements.txt pytest httpx websockets
+      - name: Core library and Codec 2
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+          tools/scripts/build_codec2.sh
+      - name: Scale run (1 to 1000 stations)
+        run: python tools/phase16/scale_run.py --out out/perf
+      - name: Memory growth probe
+        run: python tools/phase16/mem_growth.py --rounds 160 --stations 200 --out out/perf
+      - name: Gateway WebSocket latency
+        run: python tools/phase16/ws_latency.py --n 400 --out out/perf
+      - name: Gateway stress (long)
+        run: python tools/gateway_stress.py --long-seconds 900 --json out/perf/gateway_stress_long.json
+      - name: Endurance (Gateway + Station Map + Home Station)
+        run: python tools/phase16/endurance.py --minutes "${{ github.event.inputs.endurance_minutes || '30' }}" --out out/endurance
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: long-run-results
+          path: out/
+
+  firmware-reproducibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain and RadioFoundry (pinned in firmware/upstream.lock; never updated here)
+        run: firmware/scripts/fetch_radiofoundry.sh && firmware/scripts/fetch_toolchain.sh
+      - name: Build twice from a clean tree and compare SHA-256 (images are not uploaded)
+        run: firmware/lean/build_lean.sh --twice m17link-lean m17link-lean-net m17link-integration
+      - name: Full profile matrix (sizes, warnings, stacks)
+        run: python tools/fwmatrix/profile_matrix.py --build --out out/build_matrix.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: firmware-reproducibility-records
+          path: |
+            firmware/_work/memory/candidates/*.txt
+            out/build_matrix.json

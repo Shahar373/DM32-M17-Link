@@ -1,0 +1,284 @@
+{
+ "started_utc": "2026-12-14T20:23:38.853Z",
+ "environment": {
+  "platform": "Linux 6.18.44-fc-v1607 x64",
+  "cpus": 4,
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "ram_gb": 16,
+  "node": "v22.23.5"
+ },
+ "checks": [
+  {
+   "name": "demo: one marker per station",
+   "ok": true,
+   "detail": {
+    "stations": 6,
+    "expected": 6,
+    "markers": 6,
+    "unique": 6,
+    "layer": 6
+   }
+  },
+  {
+   "name": "English is left-to-right",
+   "ok": true,
+   "detail": "ltr"
+  },
+  {
+   "name": "demo has 1 stationary and 5 moving stations",
+   "ok": true,
+   "detail": {
+    "moved": 5,
+    "total": 6
+   }
+  },
+  {
+   "name": "replay mode opens on stored history",
+   "ok": true,
+   "detail": "replay"
+  },
+  {
+   "name": "demo: no page errors",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "Hebrew is right-to-left",
+   "ok": true,
+   "detail": [
+    "rtl",
+    "he"
+   ]
+  },
+  {
+   "name": "Hebrew: no page errors",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "mobile: no horizontal overflow",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "name": "edge-cases: one marker per station",
+   "ok": true,
+   "detail": {
+    "stations": 12,
+    "expected": 11,
+    "markers": 11,
+    "unique": 11,
+    "layer": 11
+   }
+  },
+  {
+   "name": "edge cases show several position states",
+   "ok": true,
+   "detail": {
+    "current": 6,
+    "sharing_disabled": 1,
+    "stale": 1,
+    "old": 3,
+    "no_fix": 1
+   }
+  },
+  {
+   "name": "edge cases: no page errors",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "100 stations: one marker per station",
+   "ok": true,
+   "detail": {
+    "stations": 100,
+    "expected": 100,
+    "markers": 100,
+    "unique": 100,
+    "layer": 100
+   }
+  },
+  {
+   "name": "100 stations all loaded",
+   "ok": true,
+   "detail": 100
+  },
+  {
+   "name": "100 stations: no page errors",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "500 stations: one marker per station",
+   "ok": true,
+   "detail": {
+    "stations": 500,
+    "expected": 500,
+    "markers": 500,
+    "unique": 500,
+    "layer": 500
+   }
+  },
+  {
+   "name": "500 stations all loaded",
+   "ok": true,
+   "detail": 500
+  },
+  {
+   "name": "500 stations: no page errors",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "1000 stations: one marker per station",
+   "ok": true,
+   "detail": {
+    "stations": 1000,
+    "expected": 1000,
+    "markers": 1000,
+    "unique": 1000,
+    "layer": 1000
+   }
+  },
+  {
+   "name": "1000 stations all loaded",
+   "ok": true,
+   "detail": 1000
+  },
+  {
+   "name": "1000 stations: no page errors",
+   "ok": true,
+   "detail": []
+  }
+ ],
+ "scenarios": {
+  "demo": {
+   "first_render_ms": 0.7,
+   "deltas": 153,
+   "delta_ms_mean": 0.82,
+   "delta_ms_max": 3.4,
+   "marker_updates": 278,
+   "fps_5s": 34.9,
+   "js_heap_mb": 9.5,
+   "receive_to_display_ms_p50": 128,
+   "dom_nodes": 711,
+   "stations": 6
+  },
+  "edge-cases": {
+   "first_render_ms": 0.8,
+   "deltas": 211,
+   "delta_ms_mean": 0.9,
+   "delta_ms_max": 3.9,
+   "marker_updates": 596,
+   "fps_5s": 25.9,
+   "js_heap_mb": 9.5,
+   "receive_to_display_ms_p50": 212,
+   "dom_nodes": 674,
+   "states": {
+    "current": 6,
+    "sharing_disabled": 1,
+    "stale": 1,
+    "old": 3,
+    "no_fix": 1
+   }
+  },
+  "hundred": {
+   "page_load_to_first_data_ms": 2176,
+   "first_render_ms": 1,
+   "deltas": 117,
+   "delta_ms_mean": 1.8,
+   "delta_ms_max": 8.6,
+   "marker_updates": 677,
+   "fps_5s": 26.7,
+   "js_heap_mb": 9.5,
+   "receive_to_display_ms_p50": 45,
+   "dom_nodes": 2482,
+   "stations": 100
+  },
+  "five-hundred": {
+   "page_load_to_first_data_ms": 2160,
+   "first_render_ms": 2.1,
+   "deltas": 115,
+   "delta_ms_mean": 5.1,
+   "delta_ms_max": 14.1,
+   "marker_updates": 3465,
+   "fps_5s": 16.3,
+   "js_heap_mb": 13.6,
+   "receive_to_display_ms_p50": 82,
+   "dom_nodes": 10189,
+   "stations": 500
+  },
+  "thousand": {
+   "page_load_to_first_data_ms": 2248,
+   "first_render_ms": 1,
+   "deltas": 109,
+   "delta_ms_mean": 4.99,
+   "delta_ms_max": 22.2,
+   "marker_updates": 3391,
+   "fps_5s": 22.1,
+   "js_heap_mb": 37.8,
+   "receive_to_display_ms_p50": 78,
+   "dom_nodes": 18569,
+   "stations": 1000
+  }
+ },
+ "screenshots": [
+  {
+   "file": "docs/development/ui-previews/station-map/01-main-map.png",
+   "what": "Main map, dark theme, English: 1 stationary and 5 moving simulated stations with trails"
+  },
+  {
+   "file": "docs/development/ui-previews/station-map/02-five-moving-stations.png",
+   "what": "The five moving stations with heading arrows, labels and trails"
+  },
+  {
+   "file": "docs/development/ui-previews/station-map/06-selected-station.png",
+   "what": "Selected station: details panel with last heard, position received, fix time, receivers, link quality"
+  },
+  {
+   "file": "docs/development/ui-previews/station-map/07-station-history.png",
+   "what": "Moving station selected: its stored history track (simulated data)"
+  },
+  {
+   "file": "docs/development/ui-previews/station-map/10-distance-measurement.png",
+   "what": "Ruler between two stations: geodesic distance (WGS-84) and initial bearing, great-circle line"
+  },
+  {
+   "file": "docs/development/ui-previews/station-map/09-replay-timeline.png",
+   "what": "Replay: timeline with event density, play/pause, speed, jump; the map shows the stations at the cursor time"
+  },
+  {
+   "file": "docs/development/ui-previews/station-map/08-offline-maps-settings.png",
+   "what": "Settings: offline MBTiles maps with coverage, zoom range, tile count and attribution; import and rescan"
+  },
+  {
+   "file": "docs/development/ui-previews/station-map/08b-offline-map-detail.png",
+   "what": "Bundled offline demo map (Natural Earth, public domain) at zoom 10, light theme, no internet"
+  },
+  {
+   "file": "docs/development/ui-previews/station-map/03-hebrew-rtl.png",
+   "what": "Hebrew, right-to-left layout: list on the right, details on the left; callsigns and coordinates stay left-to-right"
+  },
+  {
+   "file": "docs/development/ui-previews/station-map/04-english-light-legend.png",
+   "what": "English, light theme, with the legend of position states (thresholds as configured)"
+  },
+  {
+   "file": "docs/development/ui-previews/station-map/05-mobile.png",
+   "what": "Mobile (Pixel 7 emulation): map first, station list behind the menu button"
+  },
+  {
+   "file": "docs/development/ui-previews/station-map/13-edge-cases.png",
+   "what": "Edge-case scenario (thresholds shortened to 5 s / 12 s / 22 s for the picture): current, stale, old, no-fix and sharing-disabled stations, each drawn differently"
+  },
+  {
+   "file": "docs/development/ui-previews/station-map/11-100-stations.png",
+   "what": "100 simulated stations, clustered by area (clusters coloured by their freshest member)"
+  },
+  {
+   "file": "docs/development/ui-previews/station-map/12-500-stations.png",
+   "what": "500 simulated stations, clustered by area (clusters coloured by their freshest member)"
+  }
+ ],
+ "passed": true
+}

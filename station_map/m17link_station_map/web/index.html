@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="m17map-ui" content="__UI_TOKEN__">
+<meta name="color-scheme" content="dark light">
+<title>M17Link Station Map</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/static/vendor/markercluster/MarkerCluster.css">
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="theme-dark">
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="1" opacity=".5"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/><path d="M17.5 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></symbol>
+    <symbol id="i-follow" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></symbol>
+    <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3.5 16.5 16.5 3.5l4 4-13 13z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-ref" viewBox="0 0 24 24"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="10" r="2.3" fill="currentColor"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+    <symbol id="i-label" viewBox="0 0 24 24"><path d="M3.5 12.5V4.5h8l9 9-8 8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="8" cy="9" r="1.6" fill="currentColor"/></symbol>
+    <symbol id="i-trail" viewBox="0 0 24 24"><path d="M4 19c3-1 3-6 7-6s4-6 9-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="2.5 2.5"/><circle cx="4" cy="19" r="2" fill="currentColor"/><circle cx="20" cy="6" r="2" fill="currentColor"/></symbol>
+    <symbol id="i-cluster" viewBox="0 0 24 24"><circle cx="8" cy="9" r="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="16" cy="8" r="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="13" cy="16" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3.5h12v17l-6-4.2-6 4.2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z" fill="currentColor"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+    <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M4 4v4.5h4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 8v4.3l3 1.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-sim" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 2.5v3M15 2.5v3M9 18.5v3M15 18.5v3M2.5 9h3M2.5 15h3M18.5 9h3M18.5 15h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9.5 9.5h5v5h-5z" fill="currentColor"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M7.5 14h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-theme" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-legend" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2" fill="currentColor"/><circle cx="6" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="17" r="2" fill="currentColor" opacity=".5"/><path d="M10.5 7h9M10.5 12h9M10.5 17h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-merge" viewBox="0 0 24 24"><path d="M6 4v5a5 5 0 0 0 5 5h7M6 20v-5M15 10.5l3.5 3.5-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gps" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-nogps" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 19 19 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-batt" viewBox="0 0 24 24"><rect x="2.5" y="7" width="17" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M21.5 10.5v3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 20v-3M9 20v-7M14 20v-11M19 20V4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M3.5 6.5 9 4l6 2.5L20.5 4v13.5L15 20l-6-2.5-5.5 2.5z M9 4v13.5M15 6.5V20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v5.2l3.3 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2.5 12h4l2.5-6 4 12 2.5-6h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M14 7V2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9.5 11h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="16" r="1.8" fill="currentColor"/></symbol>
+  </defs>
+</svg>
+
+<div id="app" class="app">
+  <header class="topbar" role="banner">
+    <button class="icon-btn only-mobile" id="btn-panel" data-i18n-title="stations_panel"><svg><use href="#i-menu"/></svg></button>
+    <div class="brand"><svg class="logo"><use href="#i-logo"/></svg><span class="brand-name" data-i18n="app_name">M17Link Station Map</span></div>
+    <a id="home-link" class="mode-badge" hidden rel="noopener noreferrer" data-i18n="back_home">Home Station</a>
+    <span id="mode-badge" class="mode-badge live" role="status" aria-live="polite">LIVE</span>
+    <span id="sim-badge" class="mode-badge sim" hidden>SIMULATION</span>
+    <div class="top-stats" role="group">
+      <div class="stat" title=""><span class="stat-label" data-i18n="sources">Sources</span><span class="stat-val" id="st-sources">0</span></div>
+      <div class="stat"><span class="stat-label" data-i18n="active">Active</span><span class="stat-val" id="st-active">0</span></div>
+      <div class="stat"><span class="stat-label" data-i18n="with_gps">With GPS</span><span class="stat-val" id="st-gps">0</span></div>
+      <div class="stat wide"><span class="stat-label" data-i18n="last_update">Last update</span><span class="stat-val" id="st-last">—</span></div>
+    </div>
+    <div class="conn" id="conn" role="status"><span class="dot"></span><span id="conn-text" data-i18n="connecting">Connecting…</span></div>
+    <div class="top-actions">
+      <button class="icon-btn" id="btn-sim" data-i18n-title="simulation"><svg><use href="#i-sim"/></svg></button>
+      <button class="icon-btn" id="btn-replay" data-i18n-title="replay"><svg><use href="#i-replay"/></svg></button>
+      <button class="icon-btn" id="btn-legend" data-i18n-title="legend"><svg><use href="#i-legend"/></svg></button>
+      <button class="text-btn" id="btn-lang" data-i18n="language">עברית</button>
+      <button class="icon-btn" id="btn-theme" data-i18n-title="theme"><svg><use href="#i-theme"/></svg></button>
+      <button class="icon-btn" id="btn-help" data-i18n-title="help"><svg><use href="#i-key"/></svg></button>
+      <button class="icon-btn" id="btn-settings" data-i18n-title="settings"><svg><use href="#i-gear"/></svg></button>
+    </div>
+  </header>
+
+  <div id="sim-banner" class="sim-banner" hidden><svg><use href="#i-sim"/></svg><span data-i18n="sim_banner"></span></div>
+
+  <main class="main">
+    <aside class="side" id="side" aria-label="Stations">
+      <div class="side-head">
+        <div class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" autocomplete="off" data-i18n-placeholder="search" aria-label="search"></div>
+        <div class="side-row">
+          <select id="sort" aria-label="sort">
+            <option value="status" data-i18n="sort_status">Status</option>
+            <option value="callsign" data-i18n="sort_callsign">Callsign</option>
+            <option value="heard" data-i18n="sort_heard">Last heard</option>
+            <option value="distance" data-i18n="sort_distance">Distance</option>
+          </select>
+          <span class="count" id="count"></span>
+        </div>
+        <div class="chips" id="filters" role="tablist">
+          <button class="chip on" data-f="all" data-i18n="f_all">All</button>
+          <button class="chip" data-f="active" data-i18n="f_active">Active</button>
+          <button class="chip" data-f="gps" data-i18n="f_gps">With GPS</button>
+          <button class="chip" data-f="stale" data-i18n="f_stale">Stale</button>
+          <button class="chip" data-f="nofix" data-i18n="f_nofix">No fix</button>
+          <button class="chip" data-f="fav" data-i18n="f_fav">Favorites</button>
+        </div>
+      </div>
+      <div class="list" id="list" role="listbox" tabindex="0" aria-label="Stations"></div>
+    </aside>
+
+    <section class="map-wrap">
+      <div id="map" class="map" role="application" aria-label="Map"></div>
+      <div class="toolbar" id="toolbar" role="toolbar">
+        <button class="tool" id="t-fit" data-i18n-title="fit_all"><svg><use href="#i-fit"/></svg></button>
+        <button class="tool" id="t-follow" data-i18n-title="follow"><svg><use href="#i-follow"/></svg></button>
+        <span class="tool-sep"></span>
+        <button class="tool on" id="t-labels" data-i18n-title="labels"><svg><use href="#i-label"/></svg></button>
+        <button class="tool on" id="t-trails" data-i18n-title="trails"><svg><use href="#i-trail"/></svg></button>
+        <button class="tool on" id="t-cluster" data-i18n-title="clusters"><svg><use href="#i-cluster"/></svg></button>
+        <button class="tool" id="t-grid" data-i18n-title="grid"><svg><use href="#i-grid"/></svg></button>
+        <span class="tool-sep"></span>
+        <button class="tool" id="t-ruler" data-i18n-title="ruler"><svg><use href="#i-ruler"/></svg></button>
+        <button class="tool" id="t-ref" data-i18n-title="reference"><svg><use href="#i-ref"/></svg></button>
+        <button class="tool" id="t-bookmarks" data-i18n-title="bookmarks"><svg><use href="#i-bookmark"/></svg></button>
+        <button class="tool" id="t-full" data-i18n-title="fullscreen"><svg><use href="#i-full"/></svg></button>
+      </div>
+      <div class="measure-box" id="measure-box" hidden></div>
+      <div class="hint" id="hint" hidden></div>
+      <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+      <div class="replay" id="replay" hidden>
+        <div class="replay-row">
+          <button class="icon-btn" id="rp-prev" data-i18n-title="prev_ev"><svg><use href="#i-prev"/></svg></button>
+          <button class="icon-btn play" id="rp-play" data-i18n-title="play"><svg><use href="#i-play"/></svg></button>
+          <button class="icon-btn" id="rp-next" data-i18n-title="next_ev"><svg><use href="#i-next"/></svg></button>
+          <select id="rp-speed" aria-label="speed">
+            <option value="1">1×</option><option value="5">5×</option><option value="10" selected>10×</option>
+            <option value="30">30×</option><option value="60">60×</option><option value="300">300×</option>
+          </select>
+          <span class="rp-time" id="rp-time">—</span>
+          <input type="datetime-local" step="1" id="rp-jump" aria-label="jump">
+          <button class="text-btn primary" id="rp-live" data-i18n="back_live">Back to live</button>
+        </div>
+        <div class="replay-row">
+          <span class="rp-edge" id="rp-start"></span>
+          <input type="range" id="rp-slider" min="0" max="1000" value="0" aria-label="timeline">
+          <span class="rp-edge" id="rp-end"></span>
+        </div>
+        <canvas id="rp-density" height="18" aria-hidden="true"></canvas>
+      </div>
+    </section>
+
+    <aside class="details" id="details" hidden aria-label="Details"></aside>
+  </main>
+
+  <footer class="bottombar" role="contentinfo">
+    <div class="bb-item"><svg><use href="#i-map"/></svg><select id="map-source" aria-label="map"></select></div>
+    <div class="bb-item" id="bb-offline"><span class="pill ok" id="offline-pill" data-i18n="offline_ok">Offline map</span></div>
+    <div class="bb-item"><svg><use href="#i-db"/></svg><span id="bb-db">—</span></div>
+    <div class="bb-item"><svg><use href="#i-clock"/></svg><span data-i18n="last_event">Last event</span>&nbsp;<bdi id="bb-last">—</bdi></div>
+    <div class="bb-item"><svg><use href="#i-pulse"/></svg><bdi id="bb-diag">—</bdi></div>
+    <div class="bb-item grow"></div>
+    <div class="bb-item"><span data-i18n="cursor">Cursor</span>&nbsp;<bdi dir="ltr" id="bb-cursor">—</bdi></div>
+  </footer>
+</div>
+
+<div class="popover" id="pop-legend" hidden></div>
+<div class="popover" id="pop-sim" hidden></div>
+<div class="popover" id="pop-bookmarks" hidden></div>
+<div class="modal-back" id="modal-back" hidden>
+  <div class="modal" id="modal" role="dialog" aria-modal="true"></div>
+</div>
+<div class="ctx" id="ctx" hidden></div>
+
+<script src="/static/vendor/leaflet/leaflet.js"></script>
+<script src="/static/vendor/markercluster/leaflet.markercluster.js"></script>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

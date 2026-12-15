@@ -1,0 +1,48 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M17Link Home Station — UI previews</title><style>
+body{font:15px/1.5 system-ui,sans-serif;margin:0;background:#111316;color:#e6e6e6}main{max-width:1400px;margin:auto;padding:24px}
+h1{font-size:24px}h2{font-size:18px;margin-top:40px;border-bottom:1px solid #333;padding-bottom:6px}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:20px}
+figure{margin:0;background:#1a1c20;border:1px solid #2c2f35;border-radius:8px;padding:10px}figure img{width:100%;height:auto;border-radius:4px;display:block}
+figcaption{font-size:13px;color:#aab;margin-top:6px}a{color:#8fb8ff}.note{background:#25213a;border-left:4px solid #8b7cf6;padding:10px 14px;border-radius:4px}</style></head><body><main>
+<h1>M17Link Home Station — UI previews</h1>
+<p class="note"><b>SIMULATED.</b> Every screenshot shows the offline demo (<code>m17link-home demo</code>): a simulated receiver, the receiver's own SessionLog/Bridge code and a mock Telegram API. No radio, SDR, serial port or real Telegram was involved. Captured with Chromium (Playwright) at device scale factor 2 in an x86-64 container, not on a Raspberry Pi. Images are 256-colour PNGs, so colours can differ slightly from the browser.</p>
+<h2>Desktop, English, dark theme</h2><div class="g">
+<figure><a href="en-overview.png"><img src="en-overview.png" alt="en-overview" loading="lazy"></a><figcaption>en-overview.png</figcaption></figure>
+<figure><a href="en-messages.png"><img src="en-messages.png" alt="en-messages" loading="lazy"></a><figcaption>en-messages.png</figcaption></figure>
+<figure><a href="en-receiver.png"><img src="en-receiver.png" alt="en-receiver" loading="lazy"></a><figcaption>en-receiver.png</figcaption></figure>
+<figure><a href="en-stations.png"><img src="en-stations.png" alt="en-stations" loading="lazy"></a><figcaption>en-stations.png</figcaption></figure>
+<figure><a href="en-telegram.png"><img src="en-telegram.png" alt="en-telegram" loading="lazy"></a><figcaption>en-telegram.png</figcaption></figure>
+<figure><a href="en-system.png"><img src="en-system.png" alt="en-system" loading="lazy"></a><figcaption>en-system.png</figcaption></figure>
+<figure><a href="en-diagnostics.png"><img src="en-diagnostics.png" alt="en-diagnostics" loading="lazy"></a><figcaption>en-diagnostics.png</figcaption></figure>
+<figure><a href="en-logs.png"><img src="en-logs.png" alt="en-logs" loading="lazy"></a><figcaption>en-logs.png</figcaption></figure>
+<figure><a href="en-backups.png"><img src="en-backups.png" alt="en-backups" loading="lazy"></a><figcaption>en-backups.png</figcaption></figure>
+<figure><a href="en-settings.png"><img src="en-settings.png" alt="en-settings" loading="lazy"></a><figcaption>en-settings.png</figcaption></figure>
+<figure><a href="en-about.png"><img src="en-about.png" alt="en-about" loading="lazy"></a><figcaption>en-about.png</figcaption></figure>
+<figure><a href="login.png"><img src="login.png" alt="login" loading="lazy"></a><figcaption>login.png</figcaption></figure>
+</div>
+<h2>Service failure (SIMULATED receiver unplugged + Telegram outage)</h2><div class="g">
+<figure><a href="failure-telegram.png"><img src="failure-telegram.png" alt="failure-telegram" loading="lazy"></a><figcaption>failure-telegram.png</figcaption></figure>
+<figure><a href="failure-overview.png"><img src="failure-overview.png" alt="failure-overview" loading="lazy"></a><figcaption>failure-overview.png</figcaption></figure>
+<figure><a href="failure-receiver.png"><img src="failure-receiver.png" alt="failure-receiver" loading="lazy"></a><figcaption>failure-receiver.png</figcaption></figure>
+</div>
+<h2>Recovery (receiver reconnected, Telegram restored, queue drained)</h2><div class="g">
+<figure><a href="recovery-overview.png"><img src="recovery-overview.png" alt="recovery-overview" loading="lazy"></a><figcaption>recovery-overview.png</figcaption></figure>
+<figure><a href="recovery-logs.png"><img src="recovery-logs.png" alt="recovery-logs" loading="lazy"></a><figcaption>recovery-logs.png</figcaption></figure>
+</div>
+<h2>Hebrew, right-to-left</h2><div class="g">
+<figure><a href="he-overview.png"><img src="he-overview.png" alt="he-overview" loading="lazy"></a><figcaption>he-overview.png</figcaption></figure>
+<figure><a href="he-messages.png"><img src="he-messages.png" alt="he-messages" loading="lazy"></a><figcaption>he-messages.png</figcaption></figure>
+<figure><a href="he-stations.png"><img src="he-stations.png" alt="he-stations" loading="lazy"></a><figcaption>he-stations.png</figcaption></figure>
+<figure><a href="he-system.png"><img src="he-system.png" alt="he-system" loading="lazy"></a><figcaption>he-system.png</figcaption></figure>
+</div>
+<h2>Light theme</h2><div class="g">
+<figure><a href="light-overview.png"><img src="light-overview.png" alt="light-overview" loading="lazy"></a><figcaption>light-overview.png</figcaption></figure>
+<figure><a href="light-messages.png"><img src="light-messages.png" alt="light-messages" loading="lazy"></a><figcaption>light-messages.png</figcaption></figure>
+<figure><a href="light-system.png"><img src="light-system.png" alt="light-system" loading="lazy"></a><figcaption>light-system.png</figcaption></figure>
+</div>
+<h2>Mobile (Pixel 7 emulation, full page)</h2><div class="g">
+<figure><a href="mobile-overview.png"><img src="mobile-overview.png" alt="mobile-overview" loading="lazy"></a><figcaption>mobile-overview.png</figcaption></figure>
+<figure><a href="mobile-messages.png"><img src="mobile-messages.png" alt="mobile-messages" loading="lazy"></a><figcaption>mobile-messages.png</figcaption></figure>
+<figure><a href="mobile-he-overview.png"><img src="mobile-he-overview.png" alt="mobile-he-overview" loading="lazy"></a><figcaption>mobile-he-overview.png</figcaption></figure>
+</div>
+</main></body></html>

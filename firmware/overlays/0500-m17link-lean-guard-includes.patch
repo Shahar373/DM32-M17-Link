@@ -1,0 +1,18 @@
+--- a/core/debuglink/debuglink_dmr_data.c
++++ b/core/debuglink/debuglink_dmr_data.c
+@@ -14,11 +14,13 @@
+ #endif
+ #if CONFIG_DMR_IP_GATEWAY
+ #include "dmr/ipGateway.h"
+-#if CONFIG_M17LINK_TX_GUARD
++#endif
++// DM32-M17-Link: the TX guard check below is under CONFIG_DMR_DATA_CORE, so its headers are too (overlay 0500; with
++// the IP gateway off they were missing)
++#if CONFIG_DMR_DATA_CORE && CONFIG_M17LINK_TX_GUARD
+ #include "hal_time.h"
+ #include "radio/m17link_tx_guard.h"
+ #endif
+-#endif
+ 
+ #if CONFIG_DMR_DATA_CORE
+ 

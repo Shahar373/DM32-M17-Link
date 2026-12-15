@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: MIT
+# M17Link Home Station, Profile A: the existing SDR receiver (sdr/m17link_sdr) as a service. RECEIVE ONLY.
+# It is the only process of the home station that opens the SDR, under a device lock in /run/m17link. Telegram
+# forwarding, when enabled in sdr_rx.toml, is done by the receiver's own bridge with its source allow-list.
+[Unit]
+Description=M17Link Home Station SDR receiver (receive only)
+Documentation=file:///opt/m17link-home/current/src/docs/home-station/HARDWARE_SUPPORT.md
+# SDRplay's API service, when installed (SDRplay's own .run installer); harmless when absent
+After=network.target sdrplay.service
+Wants=sdrplay.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=m17link
+Group=m17link
+SupplementaryGroups=plugdev
+ExecStart=/opt/m17link-home/bin/m17link-home --config /etc/m17link-home/home.toml receiver
+Restart=always
+RestartSec=5
+RestartSteps=5
+RestartMaxDelaySec=120
+# 78 = configuration error: wait for the operator instead of looping
+RestartPreventExitStatus=78
+WatchdogSec=30
+TimeoutStartSec=60
+TimeoutStopSec=20
+KillSignal=SIGTERM
+StateDirectory=m17link-home
+StateDirectoryMode=0750
+UMask=0027
+MemoryHigh=300M
+MemoryMax=450M
+TasksMax=64
+LimitNOFILE=1024
+# the decoder must keep up with the IQ stream
+CPUWeight=200
+Nice=-2
+ReadWritePaths=/run/m17link
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+# USB receivers through libusb (SoapySDR / SDRplay API); SDRconnect is reached over loopback instead.
+# NOT verified on a Raspberry Pi: if a receiver is not found, see docs/home-station/KNOWN_ISSUES.md.
+DevicePolicy=closed
+DeviceAllow=char-usb_device rw
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+----- COMPACT (preview-en, SYNTHETIC preview, not sent) -----
+🧪 SYNTHETIC N0CALL-1 → @ALL
+18:30:05 · 433.4750 MHz · -23 dBFS uncal.
+QSL, all good here
+----- COMPACT (preview-he, SYNTHETIC preview, not sent) -----
+🧪 SYNTHETIC N1TEST → N0CALL
+18:30:05
+הכול תקין, נתראה מחר
+-----
+Preview only: nothing was sent to Telegram. Set [telegram] format = "compact" or "detailed" in sdr_rx.toml.

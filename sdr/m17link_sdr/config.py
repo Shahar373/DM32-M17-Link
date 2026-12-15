@@ -80,6 +80,7 @@ class Telegram:
     token_file: str = ""
     chat_id: int = 0
     queue_max: int = 200
+    format: str = "detailed"            # detailed (every field, the default) | compact (two lines + the text)
 
 
 @dataclasses.dataclass
@@ -88,11 +89,22 @@ class Logs:
 
 
 @dataclasses.dataclass
+class Location:
+    # Phase 16 (docs/phase16/GPS_INTEGRATION.md). Location reports a radio sent after its operator turned sharing on
+    # are decoded into the session log (LOCATION events). They never go to Telegram.
+    decode: bool = True
+    format_b: bool = False              # also accept the 16-byte format B (simulation only: no firmware sends it)
+    jsonl: str = ""                     # also append m17link.location.v1 events here for the Station Map; empty: off
+    station_id: str = "sdr"             # the producer name the Station Map's allowed_sources must list
+
+
+@dataclasses.dataclass
 class Config:
     receiver: Receiver = dataclasses.field(default_factory=Receiver)
     filters: Filters = dataclasses.field(default_factory=Filters)
     telegram: Telegram = dataclasses.field(default_factory=Telegram)
     logs: Logs = dataclasses.field(default_factory=Logs)
+    location: Location = dataclasses.field(default_factory=Location)
     path: str = ""
 
     def log_dir(self) -> pathlib.Path:
@@ -100,12 +112,12 @@ class Config:
 
     def public(self) -> dict:
         """The configuration without anything secret (for logs, reports and diagnostics)."""
-        d = {k: dataclasses.asdict(getattr(self, k)) for k in ("receiver", "filters", "telegram", "logs")}
+        d = {k: dataclasses.asdict(getattr(self, k)) for k in ("receiver", "filters", "telegram", "logs", "location")}
         d["telegram"]["token_file"] = "(set)" if self.telegram.token_file else "(not set)"
         return d
 
 
-SECTIONS = {"receiver": Receiver, "filters": Filters, "telegram": Telegram, "logs": Logs}
+SECTIONS = {"receiver": Receiver, "filters": Filters, "telegram": Telegram, "logs": Logs, "location": Location}
 
 
 def from_dict(raw: dict, path: str = "") -> Config:
@@ -195,6 +207,8 @@ def validate(cfg: Config, *, for_live: bool = True) -> list[str]:
             errs.append("[telegram] enabled, but token_file is not set")
     if not 1 <= t.queue_max <= 10000:
         errs.append("[telegram] queue_max must be 1..10000")
+    if t.format not in ("detailed", "compact"):
+        errs.append("[telegram] format must be detailed or compact")
     return errs
 
 
@@ -212,7 +226,7 @@ def _toml_val(v) -> str:
 
 def dumps(cfg: Config) -> str:
     out = ["# M17Link SDR receiver (receive only). No secrets here: the Telegram token is in token_file.", ""]
-    for name in ("receiver", "filters", "telegram", "logs"):
+    for name in ("receiver", "filters", "telegram", "logs", "location"):
         out.append(f"[{name}]")
         for f in dataclasses.fields(SECTIONS[name]):
             out.append(f"{f.name} = {_toml_val(getattr(getattr(cfg, name), f.name))}")

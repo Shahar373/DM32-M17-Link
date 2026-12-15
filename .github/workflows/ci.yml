@@ -5,6 +5,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  # a newer push to the same branch replaces a running check (Phase 16I)
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -105,6 +110,69 @@ jobs:
           name: gateway-stress-quick
           path: build/gateway-stress-quick.json
 
+  apps:
+    # Phase 16I: Station Map and Home Station on Raspberry Pi OS's Python (3.11) and a current one; the unified demo
+    # launcher. Everything offline: simulated receivers and radios, mock Telegram, synthetic positions.
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Python packages
+        run: pip install -r gateway/requirements.txt -r station_map/requirements.txt -r home_station/requirements.txt -r sdr/requirements.txt pytest httpx websockets
+      - name: Native core library (the SDK loads it; the Home Station imports the gateway)
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+      - name: Station Map
+        run: python -m pytest -q tests/station_map
+      - name: Home Station (IR-1..IR-9 integration included)
+        run: python -m pytest -q tests/home_station
+      - name: Shared device lock, stack gate, location parity
+        run: python -m pytest -q tests/sdk/test_devlock.py tests/tools/test_stack_gate.py tests/integration/test_location_parity.py
+      - name: Phase 16G end-to-end scenarios (35, software only)
+        run: python -m pytest -q tests/system
+      - name: Unified offline demo (Gateway + Station Map + Home Station answer)
+        run: python tools/demo/launch_demo.py --check
+
+  apps-arm64:
+    # Phase 16I: the Python applications on an ARM64 runner (a Raspberry Pi 4/5 runs aarch64). Development numbers
+    # only: this is a GitHub runner, not a Raspberry Pi.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Python packages
+        run: pip install -r gateway/requirements.txt -r station_map/requirements.txt -r home_station/requirements.txt -r sdr/requirements.txt pytest httpx websockets
+      - name: Core library and Codec 2 (the gateway's SDK path and its voice-message demo scenario)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+          tools/scripts/build_codec2.sh
+      - name: Station Map, Home Station, Gateway
+        run: python -m pytest -q tests/station_map && python -m pytest -q tests/home_station && python -m pytest -q tests/gateway && python -m pytest -q tests/system
+
+  memory-and-docs:
+    # Phase 16I: memory tooling, schema and golden files, and every relative link in the documentation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python packages
+        run: pip install pytest jsonschema
+      - name: Memory tools
+        run: python -m pytest -q tests/memory
+      - name: Documentation links (offline; relative links and files only)
+        run: python tools/repo/check_links.py
+
   sanitizers:
     runs-on: ubuntu-24.04
     steps:
@@ -195,6 +263,15 @@ jobs:
           if ($core.level -ne "OK") { throw "CHECK_SDR.bat: decoder self-test not OK" }
           # CHECK_SDR.bat exits 1 here by design: this runner has no configuration and no SDRconnect
           $global:LASTEXITCODE = 0
+          # Phase 12.4 launchers: the 100-message offline campaign and the diagnostics ZIP (nothing private in it)
+          & cmd.exe /d /c "`"$root\TEST_CAMPAIGN.bat`" --output `"$PWD\sdr-campaign`"" | Tee-Object sdr_campaign.txt
+          if ($LASTEXITCODE -ne 0) { throw "TEST_CAMPAIGN.bat failed ($LASTEXITCODE)" }
+          if (-not (Select-String -Path sdr_campaign.txt -Pattern "OVERALL: PASS" -Quiet)) { throw "campaign: no OVERALL PASS line" }
+          & cmd.exe /d /c "`"$root\EXPORT_DIAGNOSTICS.bat`" --output `"$PWD\sdr-diag.zip`"" | Tee-Object sdr_diag.txt
+          if ($LASTEXITCODE -ne 0) { throw "EXPORT_DIAGNOSTICS.bat failed ($LASTEXITCODE)" }
+          if (-not (Test-Path sdr-diag.zip)) { throw "no diagnostics ZIP" }
+          & cmd.exe /d /c "`"$root\OPEN_SESSION_LOGS.bat`"" | Tee-Object sdr_logs.txt
+          if ($LASTEXITCODE -ne 0) { throw "OPEN_SESSION_LOGS.bat failed ($LASTEXITCODE)" }
       - uses: actions/checkout@v4
         with:
           path: src
@@ -204,6 +281,9 @@ jobs:
           python -m pip install pytest
           $root = (Get-ChildItem pkg -Directory | Select-Object -First 1).FullName
           $env:PYTHONPATH = "$root\sdk\python"
+          # the tests put src/ first on sys.path: point the SDK at the package's DLL explicitly (Phase 16I)
+          $env:M17LINK_LIB = (Get-ChildItem $root -Recurse -Filter "*m17link*.dll" | Select-Object -First 1).FullName
+          Write-Host "M17LINK_LIB=$env:M17LINK_LIB"
           python -m pytest -q -W error -p no:cacheprovider src/tests/sdr
           if ($LASTEXITCODE -ne 0) { throw "tests/sdr failed on Windows" }
           $env:PYTHONPATH = "$root\sdk\python;$root\sdr"
@@ -260,7 +340,7 @@ jobs:
       - name: Build and check the RX+TX profiles (TX guard proofs; images are not uploaded)
         run: |
           set -o pipefail
-          firmware/scripts/build_profiles.sh m17link-daily m17link-integration m17link-experimental | tee build-checks-rxtx.txt
+          firmware/scripts/build_profiles.sh m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net | tee build-checks-rxtx.txt
           for p in m17link-daily m17link-integration m17link-experimental; do
             python tools/preflight/m17link_preflight.py --rxtx --release-only --firmware firmware/_work/pr/build/m17link-$p --json pf-$p.json
             python tools/preflight/check_fw_report.py pf-$p.json
@@ -272,7 +352,7 @@ jobs:
       - name: Stack check of the RX+TX images (static worst case per task)
         run: |
           set -o pipefail
-          for p in m17link-daily m17link-integration m17link-experimental; do
+          for p in m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net; do
             (cd firmware/_work/pr && make -s BOARD=dm32 BUILD=build/m17link-$p \
               CSKY_GCC_DIR="$GITHUB_WORKSPACE/firmware/_work/toolchain/opt/csky-elf/bin/" \
               $(../../scripts/build_profiles.sh --vars $p) stack-check) | tee stack-$p.txt
@@ -283,6 +363,9 @@ jobs:
             free=$(awk '$1 == "ui" {print $8}' stack-$p.txt)
             echo "$p: ui task free $free bytes"; [ "$free" -ge 384 ]
           done
+          # Phase 16C: evidence-based floors per task (measured free minus 32 B), on top of "every task fits"
+          python tools/fwmatrix/stack_gate.py --floors firmware/stack_floors.json \
+            $(for p in m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net; do echo "$p=stack-$p.txt"; done)
       - name: LGPL relink kit for m17link-daily (relinked image must be identical; the kit is not uploaded)
         run: firmware/scripts/make_relink_kit.sh m17link-daily "$RUNNER_TEMP/relink-kit"
       - name: Offline preflight on the released image (RX-only proofs from the image, flags and map)

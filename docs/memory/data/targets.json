@@ -1,0 +1,170 @@
+{
+ "m17link-integration": {
+  "summary": {
+   "flash_text": 556788,
+   "flash_rodata": 183464,
+   "flash_ramfunc_load": 10292,
+   "flash_data_load": 1260,
+   "flash_used": 751804,
+   "flash_free": 149316,
+   "ram_vectors": 512,
+   "ram_ramfunc": 10292,
+   "ram_lo": 16556,
+   "ram_data": 1260,
+   "ram_bss": 122424,
+   "ram_heap": 33152,
+   "ram_used": 184200,
+   "ram_free": 27256,
+   "modem_bss_used": 6144,
+   "ram_padding": 522,
+   "flash_padding": 1686,
+   "flash_length": 901120,
+   "ram_length": 211456,
+   "flash_percent": 83.43,
+   "ram_percent": 87.11,
+   "modem_bss_length": 12128
+  },
+  "eval": [
+   {
+    "target": "Target A",
+    "ram_max": 82.0,
+    "flash_max": 78.0,
+    "ram_ok": false,
+    "flash_ok": false
+   },
+   {
+    "target": "Target B",
+    "ram_max": 80.0,
+    "flash_max": 75.0,
+    "ram_ok": false,
+    "flash_ok": false
+   },
+   {
+    "target": "Stretch",
+    "ram_max": 75.0,
+    "flash_max": 65.0,
+    "ram_ok": false,
+    "flash_ok": false
+   },
+   {
+    "target": "Absolute stretch",
+    "ram_free_min": 51200,
+    "flash_free_min": 307200,
+    "ram_ok": false,
+    "flash_ok": false
+   }
+  ]
+ },
+ "m17link-lean": {
+  "summary": {
+   "flash_text": 463664,
+   "flash_rodata": 160660,
+   "flash_ramfunc_load": 10292,
+   "flash_data_load": 1032,
+   "flash_used": 635648,
+   "flash_free": 265472,
+   "ram_vectors": 512,
+   "ram_ramfunc": 10292,
+   "ram_lo": 9596,
+   "ram_data": 1032,
+   "ram_bss": 109716,
+   "ram_heap": 33152,
+   "ram_used": 164304,
+   "ram_free": 47152,
+   "modem_bss_used": 6144,
+   "ram_padding": 447,
+   "flash_padding": 1392,
+   "flash_length": 901120,
+   "ram_length": 211456,
+   "flash_percent": 70.54,
+   "ram_percent": 77.7,
+   "modem_bss_length": 12128
+  },
+  "eval": [
+   {
+    "target": "Target A",
+    "ram_max": 82.0,
+    "flash_max": 78.0,
+    "ram_ok": true,
+    "flash_ok": true
+   },
+   {
+    "target": "Target B",
+    "ram_max": 80.0,
+    "flash_max": 75.0,
+    "ram_ok": true,
+    "flash_ok": true
+   },
+   {
+    "target": "Stretch",
+    "ram_max": 75.0,
+    "flash_max": 65.0,
+    "ram_ok": false,
+    "flash_ok": false
+   },
+   {
+    "target": "Absolute stretch",
+    "ram_free_min": 51200,
+    "flash_free_min": 307200,
+    "ram_ok": false,
+    "flash_ok": false
+   }
+  ]
+ },
+ "m17link-lean-net": {
+  "summary": {
+   "flash_text": 488376,
+   "flash_rodata": 164020,
+   "flash_ramfunc_load": 10292,
+   "flash_data_load": 1044,
+   "flash_used": 663732,
+   "flash_free": 237388,
+   "ram_vectors": 512,
+   "ram_ramfunc": 10292,
+   "ram_lo": 14388,
+   "ram_data": 1044,
+   "ram_bss": 114452,
+   "ram_heap": 33152,
+   "ram_used": 173848,
+   "ram_free": 37608,
+   "modem_bss_used": 6144,
+   "ram_padding": 474,
+   "flash_padding": 1434,
+   "flash_length": 901120,
+   "ram_length": 211456,
+   "flash_percent": 73.66,
+   "ram_percent": 82.21,
+   "modem_bss_length": 12128
+  },
+  "eval": [
+   {
+    "target": "Target A",
+    "ram_max": 82.0,
+    "flash_max": 78.0,
+    "ram_ok": false,
+    "flash_ok": true
+   },
+   {
+    "target": "Target B",
+    "ram_max": 80.0,
+    "flash_max": 75.0,
+    "ram_ok": false,
+    "flash_ok": true
+   },
+   {
+    "target": "Stretch",
+    "ram_max": 75.0,
+    "flash_max": 65.0,
+    "ram_ok": false,
+    "flash_ok": false
+   },
+   {
+    "target": "Absolute stretch",
+    "ram_free_min": 51200,
+    "flash_free_min": 307200,
+    "ram_ok": false,
+    "flash_ok": false
+   }
+  ]
+ }
+}
