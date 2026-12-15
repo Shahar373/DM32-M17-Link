@@ -1,4 +1,4 @@
-# Hardware validation matrix (Phase 16)
+# Hardware validation matrix (Phase 16, extended in Phase 16.4)
 
 Every row that needs a real radio, SDR or Raspberry Pi. **A software result never passes a row here.** A row passes
 only when the licensed operator ran it on the real equipment and recorded what was seen (use the
@@ -19,9 +19,24 @@ Status words: **PASS**, **NOT VERIFIED** (not yet run), **PARTIAL**, **FAIL**, *
 | HW-F6 | Coordinates −0.5° shown with a minus sign on the screen | lean, integration | unit test (`test_m17l_location`) | NOT VERIFIED |
 | HW-F7 | Without a GPS fix the screen never shows a fresh position; a typed-in position is not sent as GPS | lean, integration | unit test | NOT VERIFIED |
 | HW-F8 | DMR emergency, FM VHF/UHF, broadcast FM RX, airband RX, crash report still work | lean | build switches checked | NOT VERIFIED |
-| HW-F9 | UI under stress (long Hebrew message, menus) without a stack-overflow crash report | lean, integration | static stack 416 B free in UI | NOT VERIFIED |
+| HW-F9 | UI under stress (long Hebrew message, menus) without a stack-overflow crash report | lean, integration | static stack 640 B free in UI (Phase 16.1; 628 B in experimental) | NOT VERIFIED |
 | HW-F10 | Two radios: VD receipt (DELIVERED) | integration | messenger simulation | NOT VERIFIED |
 | HW-F11 | VHF send that ends BUSY: read the CSMA record | integration | host tests | NOT VERIFIED |
+
+## Phases 16.1–22A (added in Phase 16.4)
+
+| ID | Item | Profile / tool | Software evidence | Hardware status |
+|---|---|---|---|---|
+| HW-F12 | `m17_stack` view: run-time stack high-water of ui and dmrrf after menus, Hebrew text and a call (Phase 16.1) | lean, integration | BUILD_VERIFIED, host test | NOT VERIFIED |
+| HW-F13 | Messenger V2: Chats, thread, delivery states, search and filters on the radio's screen and keys, EN and HE (Phase 19A) | m17link-experimental only | SIMULATION_VERIFIED, 44 flows / 83 runs in CI | NOT VERIFIED |
+| HW-F14 | Messenger V2 is absent in lean, lean-net and integration images (menus show the Phase 11 Messages) | lean, lean-net, integration | profile test, menu audit | NOT VERIFIED |
+| HW-F15 | Two radios: delivery states change only on evidence (sent, receipt, failed) in the Chats | m17link-experimental | simulation | NOT VERIFIED |
+| HW-F16 | Voice with c2fx 3200 and c2x1600 compared with the audio lab's decoders on recordings from the radio (Phase 22A) | lean, integration | HOST_VERIFIED decoders | NOT VERIFIED |
+| HW-ST1 | Persistent storage (research store `M17P`) on the radio's flash (Phase 18A); plan: [HARDWARE_VALIDATION_PLAN](../phase18a/HARDWARE_VALIDATION_PLAN.md) | – | SIMULATION_VERIFIED store | **BLOCKED**: no owner-approved flash area (IR-18A-2); nothing may be written |
+| HW-ST2 | Backup analyzer on a real backup file of the owner's radio (read-only) | `tools/storage-analysis` | synthetic backups in CI (Linux and Windows) | NOT VERIFIED |
+| HW-W1 | Audio lab and backup analyzer launchers on an end user's Windows PC, path with Hebrew letters | Windows | `windows-labs` CI job (Phase 16.4) | NOT VERIFIED |
+| HW-SEC | Encryption | – | research only | **PAUSED**: not implemented |
+| HW-FH | Frequency hopping | – | – | **PAUSED**: not implemented |
 
 ## SDR receiver
 

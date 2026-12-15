@@ -178,6 +178,8 @@ jobs:
         run: pip install pytest jsonschema
       - name: Memory tools
         run: python -m pytest -q tests/memory
+      - name: Firmware validation toolkit tests (Phase 16.1 IR1; own pytest process, stdlib only)
+        run: python -m pytest -q -p no:cacheprovider tests/firmware_validation
       - name: Documentation links (offline; relative links and files only)
         run: python tools/repo/check_links.py
 
@@ -523,6 +525,8 @@ jobs:
           # Phase 16C: evidence-based floors per task (measured free minus 32 B), on top of "every task fits"
           python tools/fwmatrix/stack_gate.py --floors firmware/stack_floors.json \
             $(for p in m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net; do echo "$p=stack-$p.txt"; done)
+      - name: Feature preservation matrix (Phase 16.1 IR3; linked symbols per profile, exit 1 on a missing or leaked feature)
+        run: python3 tools/firmware-validation/feature_matrix.py --out "$RUNNER_TEMP/feature_matrix.json"
       - name: LGPL relink kit for m17link-daily (relinked image must be identical; the kit is not uploaded)
         run: firmware/scripts/make_relink_kit.sh m17link-daily "$RUNNER_TEMP/relink-kit"
       - name: Offline preflight on the released image (RX-only proofs from the image, flags and map)

@@ -3,6 +3,8 @@
 An open M17 digital voice, data and SDR research platform for the Baofeng DM-32UV, with an independent M17 decoder
 in C, a desktop Studio, a CPS, an OnAir plugin and a Python SDK.
 
+> **2026-12-15 · Phases 16.1–22A and 16.4 (software only)** — Firmware stack headroom and reproducible builds (16.1), application stabilization (16.2), **Messenger V2** with Chats and delivery states (19A, on in `m17link-experimental` only), research into persistent message storage (18A, not in any image), an offline **audio lab** for Codec 2 (22A), and encryption research (17A; **encryption implementation PAUSED**, **frequency hopping PAUSED**) are merged into `develop`. Phase 16.4 put the storage, messenger, audio-lab and Windows-launcher suites into CI. Nothing new was tested on hardware. [Status and defaults](STATUS.md) · [open integration requests](docs/development/INTEGRATION_REQUESTS.md) · [offline project dashboard](docs/development/PROJECT_DASHBOARD.html) · [what needs hardware](docs/release/HARDWARE_VALIDATION_MATRIX.md)
+>
 > **2026-12-15 · Phase 16 (software only)** — The parallel work of Phases 12.2–15 is merged into `develop`: the SDR receiver, the **Station Map**, the **Home Station** and the lean firmware profiles now work as one system, checked by 35 end-to-end scenarios on simulated radios, synthetic IQ and a mock Telegram. Nothing new was tested on hardware. `main` stays at the Phase 12.1 hardware-validated baseline. [Phase 16 report (Hebrew)](docs/phase16/REPORT_HE.md) · [documentation index](docs/INDEX.md) · [what still needs hardware](docs/phase16/HARDWARE_CHECKLIST.md)
 >
 > **2026-12-14 · Phase 12.1** — The operator verified two broadcast M17 SMS messages from a DM32 to a private Telegram chat via an RSP1A and SDRconnect on Windows. Both arrived once, including Hebrew. This test covers one direction. The Pi gateway, two-radio receipts and range still need validation.
@@ -48,6 +50,10 @@ in C, a desktop Studio, a CPS, an OnAir plugin and a Python SDK.
 | **Firmware** (RadioFoundry plus PR 1593, overlay and profiles) | `firmware/` | Integration boot, identity and SMS verified on DM32. Other profiles require separate checks |
 | **DM32 UI design simulator** | `tools/ui_mock/` | SIMULATION_VERIFIED |
 | **Studio** (PySide6) plus CPS | `studio/`, `host/sdk/python/m17link/cps.py` | HOST_VERIFIED, offline/synthetic only |
+| **Messenger V2** (Chats, threads, delivery states; overlay 0900) | `firmware/overlays/0900-*`, `firmware/rf_tree/` | IMPLEMENTED, BUILD_VERIFIED, SIMULATION_VERIFIED; on in `m17link-experimental` only; hardware NOT_VERIFIED |
+| **Persistent storage research** (`m17s` record store, NOR simulator, backup analyzer) | `research/storage/`, `tools/storage-analysis/` | SIMULATION_VERIFIED; not in any firmware image |
+| **Audio lab** (offline Codec 2 A/B, metrics, Windows launchers) | `tools/audio-lab/` | HOST_VERIFIED; Windows launchers checked in CI |
+| **Encryption research** (AES-256-CTR, Phase 17A) | `research/phase17a/`, `docs/phase17a/` | DESIGN_ONLY; implementation PAUSED |
 | **OnAir plugin** (ABI v1, RX only) | `plugins/onair/` | HOST_VERIFIED against a stand-in host, not loaded in OnAir |
 | **Python SDK** and diagnostics | `host/sdk/python/`, `tools/diagnostics/` | HOST_VERIFIED |
 | **SDR adapters** (SigMF replay; SoapySDR receive-only) | `adapters/` | replay HOST_VERIFIED; Soapy HARDWARE_UNVERIFIED |

@@ -1,6 +1,78 @@
 # Status
 
-Last updated: 2026-12-15 (Phase 16: integration and stabilization; software only), branch `integration/phase-16`
+Last updated: 2026-12-15 (Phase 16.4: CI consolidation and repository maintenance; software only), branch
+`chore/phase16-4-ci-consolidation` → `develop`.
+
+`main` is unchanged at the Phase 12.1 hardware-validated baseline `5be7a85`. Everything below this line that is not
+marked HARDWARE_VERIFIED was checked on a host, in a simulator or with synthetic data only. Central open items:
+[docs/development/INTEGRATION_REQUESTS.md](docs/development/INTEGRATION_REQUESTS.md) · offline overview:
+[docs/development/PROJECT_DASHBOARD.html](docs/development/PROJECT_DASHBOARD.html).
+
+**Status words** (used in this file, the README, the roadmap and the dashboard):
+IMPLEMENTED (code exists) · BUILD_VERIFIED (builds for the radio, sizes and stack checked) · HOST_VERIFIED (unit or
+integration tests on a PC) · SIMULATION_VERIFIED (UI or radio simulator, synthetic data) · HARDWARE_VERIFIED (run by
+the operator on the real equipment) · NOT_VERIFIED · DESIGN_ONLY (documents, no product code) · PAUSED (stopped by
+decision; not active).
+
+## Phases since Phase 16
+
+| Phase | Scope | Status | Report |
+|---|---|---|---|
+| 16 | Integration of Phases 12.2–15 into `develop` | HOST_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED | [docs/phase16](docs/phase16/HANDOFF.md) |
+| 16.1 | Firmware stabilization: stack headroom (overlay 0600), `m17_stack` view, RAM −600 B, reproducible builds | BUILD_VERIFIED, HOST_VERIFIED; hardware NOT_VERIFIED | [docs/phase16-1](docs/phase16-1/HANDOFF.md) |
+| 16.2 | Application stabilization: Studio as entry point, token grace period, retention, Windows launchers, endurance | HOST_VERIFIED, SIMULATION_VERIFIED; Pi and Windows PC NOT_VERIFIED | [docs/phase16-2](docs/phase16-2/HANDOFF.md) |
+| 16.4 | CI consolidation: storage, messenger, audio lab and Windows lab jobs; V2 budget and menu audit; this status | HOST_VERIFIED (CI) | [INTEGRATION_REQUESTS.md](docs/development/INTEGRATION_REQUESTS.md) |
+| 17A | Security research: AES-256-CTR libraries, KATs, sizes, legal and key-management review | DESIGN_ONLY (research); **encryption implementation PAUSED** | [docs/phase17a](docs/phase17a/HANDOFF.md) |
+| 18A | Persistent storage research: flash ownership, `m17s` record store, NOR simulator, backup analyzer | SIMULATION_VERIFIED (store), BUILD_VERIFIED (C-SKY size); **not in any firmware image** | [docs/phase18a](docs/phase18a/HANDOFF.md) |
+| 19A | Messenger V2 (Chats, threads, delivery states, search, filters) | IMPLEMENTED, BUILD_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED | [docs/phase19a](docs/phase19a/HANDOFF.md) |
+| 22A | Offline audio lab and Codec 2 audit | HOST_VERIFIED (full mode: 133 tests, self-test 13/13); Windows launchers checked in CI (Phase 16.4) | [docs/phase22a](docs/phase22a/HANDOFF.md) |
+| 24 | Frequency hopping | **PAUSED**; not designed, not implemented | [ROADMAP.md](ROADMAP.md) |
+
+## What is on by default
+
+| Feature | Default | Where it is available | Status |
+|---|---|---|---|
+| Messenger V2 (Chats) | **On only in `m17link-experimental`**; off in lean, lean-net, integration and the daily profiles (`CONFIG_M17LINK_MSG_V2`, regression test `tests/memory/test_profile_feature_switches.py`) | firmware overlay 0900 | BUILD_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED |
+| Persistent message storage (Phase 18A) | **Off: not in any image.** Research code in `research/storage`; no write to the radio's flash | host simulator only | SIMULATION_VERIFIED; physical area not allocated (IR-18A-2) |
+| Audio lab | A PC tool (`tools/audio-lab`), offline, local only; never part of the firmware | Windows and Linux | HOST_VERIFIED |
+| Radio Codec 2 backend | c2fx 3200 in every voice profile; c2x1600 (`CONFIG_M17LINK_C2_1600`) in the M17Link profiles (lean, lean-net, integration, experimental, m17link-daily), not in `daily` | firmware | BUILD_VERIFIED; the decoders HOST_VERIFIED in the audio lab; voice on the radio NOT_VERIFIED in these phases; c2fx 3200 table licence question open (Phase 22A) |
+| Home Station | Optional Pi/PC application, off until started (`home_station/`) | Pi, PC | HOST_VERIFIED; Pi NOT_VERIFIED |
+| Station Map | Optional application, off until started (`station_map/`) | Pi, PC | HOST_VERIFIED; Pi NOT_VERIFIED |
+| Gateway | Optional Pi application, off until started; Telegram only with the owner's own bot | Pi | HOST_VERIFIED; Pi NOT_VERIFIED |
+| Encryption | **PAUSED.** Not implemented, not in any image | – | DESIGN_ONLY |
+| Frequency hopping | **PAUSED.** Not implemented | – | – |
+
+## Firmware sizes (`develop` @ `e77c3ac`, BUILD_VERIFIED, identical in CI and locally)
+
+| Profile | Flash (B) | RAM (B) | UI task stack free (B) |
+|---|---|---|---|
+| m17link-lean (preferred daily, pending hardware) | 643,596 | 164,584 | 640 |
+| m17link-lean-net | 671,156 | 172,648 | 640 |
+| m17link-integration | 759,784 | 184,448 | 640 |
+| m17link-experimental (Messenger V2 on) | 780,708 | 185,168 | 628 |
+| daily | 684,104 | 183,640 | 640 |
+
+## Continuous integration (Phase 16.4)
+
+Required checks on `develop` are unchanged (linux, gateway, firmware, memory-and-docs, apps 3.11 and 3.12). New
+jobs: `storage` (ASan/UBSan CTest, bounded synthetic recovery campaign, `tests/storage`), `messenger-ui` (the 44
+Chats flows in the pinned simulator tree, a missing tree is a failure, menu audit with `#`), `audio-lab` (full mode:
+reference and native backends, skips fail; reduced mode reported), `windows-labs` (audio lab and backup analyzer
+launchers from a path with a space and Hebrew letters, offline wheelhouse, read-only synthetic backup). Weekly:
+`storage-endurance` (the full seed-18 campaign). No firmware or codec binary is uploaded.
+
+## Needs physical testing
+
+Everything in [docs/release/HARDWARE_VALIDATION_MATRIX.md](docs/release/HARDWARE_VALIDATION_MATRIX.md) marked NOT
+VERIFIED, in particular: the lean image on a DM32, Messenger V2 on the radio's screen and keys, two-radio delivery
+receipts, the stack margins at run time (`m17_stack`), the Pi applications for 24 hours, the Windows launchers on an
+end user's PC, and the audio lab against recordings from the radio. Storage needs an owner-approved flash area first.
+
+---
+
+Previous status (Phase 16):
+
+Last updated (then): 2026-12-15 (Phase 16: integration and stabilization; software only), branch `integration/phase-16`
 → `develop`.
 
 **Phase 16 (software only; nothing new on hardware).** The four Phase 12–15 session branches are merged into one

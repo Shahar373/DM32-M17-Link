@@ -12,6 +12,24 @@ Start here. Newest material first; older phase folders are kept as history.
 | [CHANGELOG](../CHANGELOG.md) | changes |
 | [CONTRIBUTING](../CONTRIBUTING.md) · [SECURITY](../SECURITY.md) · [AGENTS](../AGENTS.md) | how to work here |
 
+## Current state (Phase 16.4)
+
+[STATUS](../STATUS.md) (status words, defaults, sizes) ·
+[INTEGRATION_REQUESTS](development/INTEGRATION_REQUESTS.md) (central register of open requests and known issues) ·
+[PROJECT_DASHBOARD.html](development/PROJECT_DASHBOARD.html) (offline overview, EN/HE; regenerate with
+`python tools/repo/make_project_dashboard.py`) · [HARDWARE_VALIDATION_MATRIX](release/HARDWARE_VALIDATION_MATRIX.md)
+
+## Phases 16.1–22A
+
+| Phase | Hand-off | Report (Hebrew) | Other |
+|---|---|---|---|
+| 16.1 firmware stabilization | [HANDOFF](phase16-1/HANDOFF.md) | [REPORT_HE](phase16-1/REPORT_HE.md) | [STACK_ANALYSIS](phase16-1/STACK_ANALYSIS.md) · [screenshots](development/ui-previews/phase16-1/index.html) |
+| 16.2 application stabilization | [HANDOFF](phase16-2/HANDOFF.md) | [REPORT_HE](phase16-2/REPORT_HE.md) | [CI_REPORT](phase16-2/CI_REPORT.md) · [screenshots](development/ui-previews/phase16-2/index.html) |
+| 17A security research (implementation PAUSED) | [HANDOFF](phase17a/HANDOFF.md) | [REPORT_HE](phase17a/REPORT_HE.md) | [RESEARCH_DASHBOARD](phase17a/RESEARCH_DASHBOARD.html) · [concepts](phase17a/ui-concepts/index.html) |
+| 18A persistent storage research | [HANDOFF](phase18a/HANDOFF.md) | [REPORT_HE](phase18a/REPORT_HE.md) | [STORAGE_DASHBOARD](phase18a/STORAGE_DASHBOARD.html) · [backup analyzer](phase18a/BACKUP_ANALYZER.md) |
+| 19A Messenger V2 | [HANDOFF](phase19a/HANDOFF.md) | [REPORT_HE](phase19a/REPORT_HE.md) | [MEMORY_REPORT](phase19a/MEMORY_REPORT.md) · [screenshots](development/ui-previews/phase19a/index.html) |
+| 22A offline audio lab | [HANDOFF](phase22a/HANDOFF.md) | [REPORT_HE](phase22a/REPORT_HE.md) | [AUDIO_LAB](phase22a/AUDIO_LAB.md) · [RESEARCH_DASHBOARD](phase22a/RESEARCH_DASHBOARD.html) · [screenshots](development/ui-previews/phase22a/index.html) |
+
 ## Phase 16 (integration and stabilization)
 
 [MASTER_CHECKLIST](phase16/MASTER_CHECKLIST.md) · [INTEGRATION_REPORT](phase16/INTEGRATION_REPORT.md) ·
