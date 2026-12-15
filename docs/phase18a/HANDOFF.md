@@ -1,7 +1,7 @@
 # Hand-off: Phase 18A (persistent storage research)
 
-- **Branch and last commit:** `claude/eager-fermat-viiazy` (from develop @ `237bc1c`); PR → `develop` (number in the
-  PR list; left open for independent review, not merged by this session).
+- **Branch and last commit:** `claude/eager-fermat-viiazy` (from develop @ `237bc1c`); PR #8 → `develop`; left open for
+  independent review, not merged by this session.
 - **Done (labels):**
   - STATIC ANALYSIS: data-flash ownership map, 26 regions, no documented free range; corrections (0x70B000 is
     RadioFoundry's reserve), new gaps and contradictions (FLASH_OWNERSHIP.md, REPOSITORY_AUDIT.md, FLASH_GEOMETRY.md).

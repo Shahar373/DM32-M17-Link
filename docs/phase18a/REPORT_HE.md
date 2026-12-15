@@ -185,7 +185,10 @@ AddressSanitizer ו-UndefinedBehaviorSanitizer.
 
 ## 16. ענף, קומיטים ו-PR
 
-__GIT__
+- ענף: `claude/eager-fermat-viiazy`, מ-develop ב-`237bc1c`.
+- קומיטים: `320fa07`, `f51b584`, `1802020`, `ce04552`, `704e8eb`, `92df13f`, `57aabed`, וקומיט אחרון שמשלים את
+  הדוח הזה.
+- PR: ‏#8 ל-develop (https://github.com/Shahar373/DM32-M17-Link/pull/8). ה-PR פתוח לסקירה בלתי תלויה ולא מוזג.
 
 ## הסבר פשוט
 
