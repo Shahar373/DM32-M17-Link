@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phase 17A UI concepts: CONCEPT - NOT IMPLEMENTED</title><style>
+:root{--bg:#f6f6f4;--card:#fff;--ink:#191919;--ink2:#555;--line:#d9d9d6;--accent:#257de0;--warn:#b5121b}
+@media (prefers-color-scheme: dark){:root{--bg:#141414;--card:#1f1f1f;--ink:#efefef;--ink2:#a8a8a8;--line:#3a3a3a;--accent:#338ced;--warn:#ff6b6b}}
+*{box-sizing:border-box} body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:24px 28px;border-bottom:1px solid var(--line)} h1{margin:0 0 6px;font-size:22px} h2{font-size:18px;margin:28px 28px 8px}
+.banner{display:inline-block;background:var(--warn);color:#fff;font-weight:700;padding:4px 10px;border-radius:4px;letter-spacing:.04em}
+.intro{max-width:980px;color:var(--ink2)} .grid{display:flex;flex-wrap:wrap;gap:18px;padding:8px 28px 28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;max-width:560px}
+.card h3{margin:0 0 4px;font-size:15px} .card .tag{font-size:11px;font-weight:700;color:var(--warn);letter-spacing:.05em}
+.pair{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px} .note{font-size:13px;color:var(--ink2);margin-top:8px;max-width:520px}
+.radio{width:240px;height:320px;background:#000;color:#fff;font:15px/20px "DejaVu Sans Mono",Consolas,monospace;position:relative;overflow:hidden;border:6px solid #2b2b2b;border-radius:6px}
+.radio .bar{background:#d8d8d8;color:#000;display:flex;justify-content:space-between;padding:0 6px;font-weight:700}
+.radio .ln{display:flex;justify-content:space-between;padding:0 4px;white-space:nowrap}
+.radio .hdr{justify-content:center;border-bottom:1px solid #fff;font-weight:700}
+.radio .sel{background:#2a64c9} .radio .warn{color:#ffd23f;font-weight:700}
+.radio .sep{border-top:1px solid #fff;margin:2px 0}
+.radio .soft{position:absolute;bottom:0;left:0;right:0;background:#3a3a3a;color:#ccc;display:flex;justify-content:space-between;padding:0 6px}
+.studio{width:520px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--card)}
+.st-title{background:#2d3640;color:#fff;padding:6px 10px;font-weight:600}
+.studio table{border-collapse:collapse;width:100%} .studio th,.studio td{text-align:start;padding:6px 10px;border-top:1px solid var(--line);vertical-align:top;font-size:13px}
+.studio th{width:34%;color:var(--ink2);font-weight:600} .studio tr.warn th,.studio tr.warn td{color:var(--warn);font-weight:700}
+footer{padding:18px 28px;color:var(--ink2);font-size:13px;border-top:1px solid var(--line)}
+</style></head><body>
+<header><span class="banner">CONCEPT — NOT IMPLEMENTED</span>
+<h1>M17Link Phase 17A: network protection UI concepts</h1>
+<p class="intro">Non-functional mockups for owner review. Nothing here exists in the firmware, the simulator or Studio.
+No real key is shown; "NET-A" is a fictional label. Wording rule: these screens never say that a sender is verified,
+that content is authentic, or that a key is "correct", because AES-256-CTR alone provides none of these. Radio
+screens use the 240×320 display and the look of the existing uiSim captures (docs/ui-ux/firmware). [P] marks content
+that arrived protected; it is a text marker so that meaning never depends on colour.</p></header>
+<h2>Radio (DM-32UV, 240×320), English and Hebrew</h2><div class="grid">
+<div class="card" id="r1"><div class="tag">CONCEPT — NOT IMPLEMENTED · r1</div><h3>Home screen with security status / <span dir="rtl">מסך בית עם מצב הגנה</span></h3><div class="pair"><div class="radio" dir="ltr">
+<div class="bar"><span>IDLE</span><span>M17</span><span class="batt">84%</span></div>
+<div class="ln hdr"><span>M17  433.475</span></div>
+<div class="ln txt"><span>SHAHAR  &gt; ALL</span></div>
+<div class="sep"></div>
+<div class="ln txt"><span>Protection: ON</span><span class="r">[P]</span></div>
+<div class="ln txt"><span>Key: NET-A</span></div>
+<div class="ln txt"><span>Content only.</span></div>
+<div class="ln txt"><span>Callsigns stay visible</span></div>
+<div class="sep"></div>
+<div class="ln sel"><span>Messages</span><span class="r">2</span></div>
+<div class="ln row"><span>Stations heard</span><span class="r">5</span></div>
+<div class="soft"><span>Menu</span><span>Back</span></div>
+</div><div class="radio" dir="rtl">
+<div class="bar"><span>IDLE</span><span>M17</span><span class="batt">84%</span></div>
+<div class="ln hdr"><span>M17  433.475</span></div>
+<div class="ln txt"><span>SHAHAR  &lt; ALL</span></div>
+<div class="sep"></div>
+<div class="ln txt"><span>הגנה: פעילה</span><span class="r">[P]</span></div>
+<div class="ln txt"><span>מפתח: NET-A</span></div>
+<div class="ln txt"><span>תוכן בלבד.</span></div>
+<div class="ln txt"><span>אותות קריאה גלויים</span></div>
+<div class="sep"></div>
+<div class="ln sel"><span>הודעות</span><span class="r">2</span></div>
+<div class="ln row"><span>תחנות שנשמעו</span><span class="r">5</span></div>
+<div class="soft"><span>חזור</span><span>תפריט</span></div>
+</div></div><div class="note">The status names what is hidden (content) and what is not (callsigns). [P] is a text marker, not a colour.</div></div>
+<div class="card" id="r2"><div class="tag">CONCEPT — NOT IMPLEMENTED · r2</div><h3>Unprotected mode / <span dir="rtl">מצב לא מוגן</span></h3><div class="pair"><div class="radio" dir="ltr">
+<div class="bar"><span>IDLE</span><span>M17</span><span class="batt">84%</span></div>
+<div class="ln hdr"><span>M17  433.475</span></div>
+<div class="ln txt"><span>SHAHAR  &gt; ALL</span></div>
+<div class="sep"></div>
+<div class="ln txt"><span>Protection: OFF</span><span class="r">[ ]</span></div>
+<div class="ln txt"><span>Messages are sent</span></div>
+<div class="ln txt"><span>in clear, as today</span></div>
+<div class="sep"></div>
+<div class="ln sel"><span>Messages</span></div>
+<div class="ln row"><span>Protection</span><span class="r">Off</span></div>
+<div class="soft"><span>Menu</span><span>Back</span></div>
+</div><div class="radio" dir="rtl">
+<div class="bar"><span>IDLE</span><span>M17</span><span class="batt">84%</span></div>
+<div class="ln hdr"><span>M17  433.475</span></div>
+<div class="ln txt"><span>SHAHAR  &lt; ALL</span></div>
+<div class="sep"></div>
+<div class="ln txt"><span>הגנה: כבויה</span><span class="r">[ ]</span></div>
+<div class="ln txt"><span>הודעות נשלחות</span></div>
+<div class="ln txt"><span>גלויות, כמו היום</span></div>
+<div class="sep"></div>
+<div class="ln sel"><span>הודעות</span></div>
+<div class="ln row"><span>הגנה</span><span class="r">כבויה</span></div>
+<div class="soft"><span>חזור</span><span>תפריט</span></div>
+</div></div><div class="note">Default state. Existing unencrypted behaviour is unchanged.</div></div>
+<div class="card" id="r3"><div class="tag">CONCEPT — NOT IMPLEMENTED · r3</div><h3>Protected-mode indication while composing / <span dir="rtl">סימון מצב מוגן בכתיבה</span></h3><div class="pair"><div class="radio" dir="ltr">
+<div class="bar"><span>IDLE</span><span>M17</span><span class="batt">84%</span></div>
+<div class="ln hdr"><span>New message</span></div>
+<div class="ln txt"><span>To: ALL</span></div>
+<div class="ln txt"><span>Meet at 18:00_</span></div>
+<div class="sep"></div>
+<div class="ln txt"><span>[P] Content protected</span></div>
+<div class="ln txt"><span>Sender is not</span></div>
+<div class="ln txt"><span>verified by this</span></div>
+<div class="sep"></div>
+<div class="ln sel"><span>Send protected</span></div>
+<div class="soft"><span>Menu</span><span>Back</span></div>
+</div><div class="radio" dir="rtl">
+<div class="bar"><span>IDLE</span><span>M17</span><span class="batt">84%</span></div>
+<div class="ln hdr"><span>הודעה חדשה</span></div>
+<div class="ln txt"><span>אל: ALL</span></div>
+<div class="ln txt"><span>נפגש ב-18:00_</span></div>
+<div class="sep"></div>
+<div class="ln txt"><span>[P] התוכן מוגן</span></div>
+<div class="ln txt"><span>זהות השולח אינה</span></div>
+<div class="ln txt"><span>מאומתת</span></div>
+<div class="sep"></div>
+<div class="ln sel"><span>שלח מוגן</span></div>
+<div class="soft"><span>חזור</span><span>תפריט</span></div>
+</div></div><div class="note">Honest scope statement on the compose screen: confidentiality only.</div></div>
+<div class="card" id="r4"><div class="tag">CONCEPT — NOT IMPLEMENTED · r4</div><h3>Missing key warning / <span dir="rtl">אזהרה: אין מפתח</span></h3><div class="pair"><div class="radio" dir="ltr">
+<div class="bar"><span>IDLE</span><span>M17</span><span class="batt">84%</span></div>
+<div class="ln hdr"><span>Protection</span></div>
+<div class="ln warn"><span>No network key</span><span class="r">!</span></div>
+<div class="ln txt"><span>Protected messages</span></div>
+<div class="ln txt"><span>cannot be sent or</span></div>
+<div class="ln txt"><span>read on this radio.</span></div>
+<div class="sep"></div>
+<div class="ln txt"><span>Nothing is sent in</span></div>
+<div class="ln txt"><span>clear by itself.</span></div>
+<div class="ln sel"><span>Send unprotected...</span></div>
+<div class="ln row"><span>Cancel</span></div>
+<div class="soft"><span>Menu</span><span>Back</span></div>
+</div><div class="radio" dir="rtl">
+<div class="bar"><span>IDLE</span><span>M17</span><span class="batt">84%</span></div>
+<div class="ln hdr"><span>הגנה</span></div>
+<div class="ln warn"><span>אין מפתח רשת</span><span class="r">!</span></div>
+<div class="ln txt"><span>לא ניתן לשלוח או</span></div>
+<div class="ln txt"><span>לקרוא הודעות מוגנות</span></div>
+<div class="ln txt"><span>במכשיר זה.</span></div>
+<div class="sep"></div>
+<div class="ln txt"><span>שום דבר לא נשלח</span></div>
+<div class="ln txt"><span>גלוי מעצמו.</span></div>
+<div class="ln sel"><span>שלח לא מוגן...</span></div>
+<div class="ln row"><span>ביטול</span></div>
+<div class="soft"><span>חזור</span><span>תפריט</span></div>
+</div></div><div class="note">No silent fallback to cleartext: sending unprotected is a separate, explicit choice with a second confirmation.</div></div>
+<div class="card" id="r5"><div class="tag">CONCEPT — NOT IMPLEMENTED · r5</div><h3>Unsupported configuration / <span dir="rtl">תצורה לא נתמכת</span></h3><div class="pair"><div class="radio" dir="ltr">
+<div class="bar"><span>IDLE</span><span>M17</span><span class="batt">84%</span></div>
+<div class="ln hdr"><span>Protection</span></div>
+<div class="ln warn"><span>Not available</span><span class="r">!</span></div>
+<div class="ln txt"><span>Protected TX is</span></div>
+<div class="ln txt"><span>blocked: counter</span></div>
+<div class="ln txt"><span>state was restored</span></div>
+<div class="ln txt"><span>from a backup.</span></div>
+<div class="sep"></div>
+<div class="ln txt"><span>Re-key in Studio.</span></div>
+<div class="ln sel"><span>OK</span></div>
+<div class="soft"><span>Menu</span><span>Back</span></div>
+</div><div class="radio" dir="rtl">
+<div class="bar"><span>IDLE</span><span>M17</span><span class="batt">84%</span></div>
+<div class="ln hdr"><span>הגנה</span></div>
+<div class="ln warn"><span>לא זמין</span><span class="r">!</span></div>
+<div class="ln txt"><span>שליחה מוגנת חסומה:</span></div>
+<div class="ln txt"><span>מצב המונה שוחזר</span></div>
+<div class="ln txt"><span>מגיבוי.</span></div>
+<div class="sep"></div>
+<div class="ln txt"><span>יש להחליף מפתח</span></div>
+<div class="ln txt"><span>ב-Studio.</span></div>
+<div class="ln sel"><span>אישור</span></div>
+<div class="soft"><span>חזור</span><span>תפריט</span></div>
+</div></div><div class="note">Example of a refusal that protects counter uniqueness (SECURITY_LIMITATIONS L9).</div></div>
+<div class="card" id="r6"><div class="tag">CONCEPT — NOT IMPLEMENTED · r6</div><h3>Generic protected-message indicator (inbox) / <span dir="rtl">סימון הודעה מוגנת (תיבת דואר)</span></h3><div class="pair"><div class="radio" dir="ltr">
+<div class="bar"><span>IDLE</span><span>M17</span><span class="batt">84%</span></div>
+<div class="ln hdr"><span>Messages</span></div>
+<div class="ln sel"><span>[P] 4X1AB  12:04</span></div>
+<div class="ln txt"><span> Meet at 18:00</span></div>
+<div class="ln row"><span>    4X5CD  11:50</span></div>
+<div class="ln txt"><span> QSY 145.500</span></div>
+<div class="ln row"><span>[P] 4X7EF  11:31</span></div>
+<div class="ln txt"><span> Protected content</span></div>
+<div class="ln txt"><span> not readable here</span></div>
+<div class="ln txt"><span> (no key, or other)</span></div>
+<div class="soft"><span>Menu</span><span>Back</span></div>
+</div><div class="radio" dir="rtl">
+<div class="bar"><span>IDLE</span><span>M17</span><span class="batt">84%</span></div>
+<div class="ln hdr"><span>הודעות</span></div>
+<div class="ln sel"><span>[P] 4X1AB  12:04</span></div>
+<div class="ln txt"><span> נפגש ב-18:00</span></div>
+<div class="ln row"><span>    4X5CD  11:50</span></div>
+<div class="ln txt"><span> QSY 145.500</span></div>
+<div class="ln row"><span>[P] 4X7EF  11:31</span></div>
+<div class="ln txt"><span> תוכן מוגן שאינו</span></div>
+<div class="ln txt"><span> קריא כאן (אין מפתח</span></div>
+<div class="ln txt"><span> או מפתח אחר)</span></div>
+<div class="soft"><span>חזור</span><span>תפריט</span></div>
+</div></div><div class="note">[P] means &#x27;arrived protected&#x27;, never &#x27;verified&#x27;. An unreadable item does not claim the key is wrong: CTR cannot tell.</div></div>
+</div><h2>Studio (desktop), English and Hebrew</h2><div class="grid">
+<div class="card" id="s1"><div class="tag">CONCEPT — NOT IMPLEMENTED · s1</div><h3>Network Encryption overview / <span dir="rtl">סקירת הצפנת רשת</span></h3><div class="studio" dir="ltr"><div class="st-title">Network Encryption overview</div><table>
+<tr><th>Network protection</th><td>Off (default)</td></tr>
+<tr><th>Algorithm</th><td>AES-256-CTR (confidentiality only)</td></tr>
+<tr><th>Key</th><td>NET-A, created 2027-01-10, key bytes never shown</td></tr>
+<tr><th>Radios with this key</th><td>3 of 4</td></tr>
+<tr><th>What it does</th><td>Hides message text and location contents on the air</td></tr>
+<tr><th>What it does not do</th><td>Verify senders, detect changes, stop replays, hide callsigns or timing</td></tr>
+</table></div><div style="height:10px"></div><div class="studio" dir="rtl"><div class="st-title">סקירת הצפנת רשת</div><table>
+<tr><th>הגנת רשת</th><td>כבויה (ברירת מחדל)</td></tr>
+<tr><th>אלגוריתם</th><td>AES-256-CTR (סודיות בלבד)</td></tr>
+<tr><th>מפתח</th><td>NET-A, נוצר 2027-01-10, הבתים לעולם אינם מוצגים</td></tr>
+<tr><th>מכשירים עם מפתח זה</th><td>3 מתוך 4</td></tr>
+<tr><th>מה זה עושה</th><td>מסתיר טקסט ותוכן מיקום באוויר</td></tr>
+<tr><th>מה זה לא עושה</th><td>לא מאמת שולח, לא מגלה שינוי, לא מונע שידור חוזר, לא מסתיר אותות קריאה ותזמון</td></tr>
+</table></div></div>
+<div class="card" id="s2"><div class="tag">CONCEPT — NOT IMPLEMENTED · s2</div><h3>Security status / <span dir="rtl">מצב אבטחה</span></h3><div class="studio" dir="ltr"><div class="st-title">Security status</div><table>
+<tr><th>4X1AB (DM-32UV)</th><td>[P] key NET-A · counter reserved · OK</td></tr>
+<tr><th>4X5CD (DM-32UV)</th><td>[P] key NET-A · OK</td></tr>
+<tr><th>4X7EF (DM-32UV)</th><td>! no key</td></tr>
+<tr><th>Home Station</th><td>[P] key NET-A (receive only)</td></tr>
+<tr><th>Note</th><td>Status is what each device reports; Studio cannot read keys back</td></tr>
+</table></div><div style="height:10px"></div><div class="studio" dir="rtl"><div class="st-title">מצב אבטחה</div><table>
+<tr><th>4X1AB (DM-32UV)</th><td>[P] מפתח NET-A · מונה שמור · תקין</td></tr>
+<tr><th>4X5CD (DM-32UV)</th><td>[P] מפתח NET-A · תקין</td></tr>
+<tr><th>4X7EF (DM-32UV)</th><td>! אין מפתח</td></tr>
+<tr><th>תחנת בית</th><td>[P] מפתח NET-A (קליטה בלבד)</td></tr>
+<tr><th>הערה</th><td>המצב הוא מה שהמכשיר מדווח; Studio אינו קורא מפתחות חזרה</td></tr>
+</table></div></div>
+<div class="card" id="s3"><div class="tag">CONCEPT — NOT IMPLEMENTED · s3</div><h3>Key administration overview / <span dir="rtl">ניהול מפתח</span></h3><div class="studio" dir="ltr"><div class="st-title">Key administration overview</div><table>
+<tr><th>Current key</th><td>NET-A (label only)</td></tr>
+<tr><th>Generate new key</th><td>[ Generate... ] on this PC, from the OS random source</td></tr>
+<tr><th>Load into a radio</th><td>[ Load via cable... ] needs confirmation on the radio</td></tr>
+<tr><th>Replace key (all radios)</th><td>[ Start re-key... ]</td></tr>
+<tr><th>Export encrypted key file</th><td>[ Export... ] passphrase required</td></tr>
+<tr><th>Never</th><td>copy to clipboard · show as QR · include in codeplug or diagnostics</td></tr>
+</table></div><div style="height:10px"></div><div class="studio" dir="rtl"><div class="st-title">ניהול מפתח</div><table>
+<tr><th>מפתח נוכחי</th><td>NET-A (תווית בלבד)</td></tr>
+<tr><th>יצירת מפתח חדש</th><td>[ צור... ] במחשב זה, ממקור אקראי של מערכת ההפעלה</td></tr>
+<tr><th>טעינה למכשיר</th><td>[ טען בכבל... ] דורש אישור במכשיר</td></tr>
+<tr><th>החלפת מפתח (כל המכשירים)</th><td>[ התחל החלפה... ]</td></tr>
+<tr><th>ייצוא קובץ מפתח מוצפן</th><td>[ ייצא... ] נדרשת סיסמה</td></tr>
+<tr><th>לעולם לא</th><td>העתקה ללוח · הצגה כ-QR · הכללה בקודפלאג או באבחון</td></tr>
+</table></div></div>
+<div class="card" id="s4"><div class="tag">CONCEPT — NOT IMPLEMENTED · s4</div><h3>Missing configuration / <span dir="rtl">תצורה חסרה</span></h3><div class="studio" dir="ltr"><div class="st-title">Missing configuration</div><table>
+<tr class="warn"><th>!</th><td>No network key exists yet</td></tr>
+<tr><th>Effect</th><td>All messages are sent and received unprotected, as today</td></tr>
+<tr><th>Next step</th><td>[ Generate key... ]  (owner / administrator only)</td></tr>
+</table></div><div style="height:10px"></div><div class="studio" dir="rtl"><div class="st-title">תצורה חסרה</div><table>
+<tr class="warn"><th>!</th><td>עדיין לא קיים מפתח רשת</td></tr>
+<tr><th>השפעה</th><td>כל ההודעות נשלחות ומתקבלות לא מוגנות, כמו היום</td></tr>
+<tr><th>השלב הבא</th><td>[ צור מפתח... ]  (בעלים / מנהל בלבד)</td></tr>
+</table></div></div>
+<div class="card" id="s5"><div class="tag">CONCEPT — NOT IMPLEMENTED · s5</div><h3>Disabled state / <span dir="rtl">מצב מושבת</span></h3><div class="studio" dir="ltr"><div class="st-title">Disabled state</div><table>
+<tr><th>Network protection</th><td>Disabled by the administrator</td></tr>
+<tr><th>Radios</th><td>Send unprotected; still show [P] items they can read</td></tr>
+<tr><th>Key</th><td>Kept for receiving until retired</td></tr>
+<tr><th>Reason recorded</th><td>Regulatory confirmation pending</td></tr>
+</table></div><div style="height:10px"></div><div class="studio" dir="rtl"><div class="st-title">מצב מושבת</div><table>
+<tr><th>הגנת רשת</th><td>הושבתה על ידי המנהל</td></tr>
+<tr><th>מכשירים</th><td>שולחים לא מוגן; ממשיכים להציג פריטי [P] שהם יכולים לקרוא</td></tr>
+<tr><th>מפתח</th><td>נשמר לקליטה עד שיפרוש</td></tr>
+<tr><th>סיבה שנרשמה</th><td>ממתין לאישור רגולטורי</td></tr>
+</table></div></div>
+<div class="card" id="s6"><div class="tag">CONCEPT — NOT IMPLEMENTED · s6</div><h3>Configuration error / <span dir="rtl">שגיאת תצורה</span></h3><div class="studio" dir="ltr"><div class="st-title">Configuration error</div><table>
+<tr class="warn"><th>!</th><td>4X1AB reports: counter state restored from a backup</td></tr>
+<tr><th>Effect</th><td>Protected TX blocked on 4X1AB to prevent keystream reuse</td></tr>
+<tr><th>Fix</th><td>[ Re-enrol 4X1AB ] (new sender prefix) or [ Re-key network ]</td></tr>
+</table></div><div style="height:10px"></div><div class="studio" dir="rtl"><div class="st-title">שגיאת תצורה</div><table>
+<tr class="warn"><th>!</th><td>4X1AB מדווח: מצב המונה שוחזר מגיבוי</td></tr>
+<tr><th>השפעה</th><td>שליחה מוגנת חסומה ב-4X1AB כדי למנוע שימוש חוזר ברצף המפתח</td></tr>
+<tr><th>תיקון</th><td>[ רישום מחדש של 4X1AB ] (קידומת שולח חדשה) או [ החלפת מפתח לרשת ]</td></tr>
+</table></div></div>
+<div class="card" id="s7"><div class="tag">CONCEPT — NOT IMPLEMENTED · s7</div><h3>Device compatibility warning / <span dir="rtl">אזהרת תאימות מכשיר</span></h3><div class="studio" dir="ltr"><div class="st-title">Device compatibility warning</div><table>
+<tr class="warn"><th>!</th><td>4X9GH runs firmware without protection support</td></tr>
+<tr><th>Effect</th><td>It shows protected messages as unknown data; it can still send and receive unprotected</td></tr>
+<tr><th>Third-party M17 radios</th><td>See protected items as unknown RAW packets, never as text</td></tr>
+</table></div><div style="height:10px"></div><div class="studio" dir="rtl"><div class="st-title">אזהרת תאימות מכשיר</div><table>
+<tr class="warn"><th>!</th><td>4X9GH מריץ קושחה ללא תמיכה בהגנה</td></tr>
+<tr><th>השפעה</th><td>מציג הודעות מוגנות כמידע לא מוכר; עדיין שולח ומקבל לא מוגן</td></tr>
+<tr><th>מכשירי M17 של צד שלישי</th><td>רואים פריטים מוגנים כחבילות RAW לא מוכרות, לעולם לא כטקסט</td></tr>
+</table></div></div>
+</div><footer>Generated by research/phase17a/ui/gen_gallery.py. Offline: no scripts, fonts or images
+are loaded from the network. See docs/phase17a/UX_CONCEPTS.md for the rules behind each screen.</footer></body></html>

@@ -1,0 +1,11 @@
+variant,text,rodata,data,bss,flash_total,ram_static,ctx_bytes,functions,stack_max_frame,stack_sum_upper_bound,undefined
+bearssl_big,1242,1344,0,248,2586,248,248,9,80,212,memcpy memmove
+bearssl_ct,2244,34,0,248,2278,248,248,14,584,1352,memmove
+bearssl_small,1070,320,0,248,1390,248,248,10,120,252,memcpy memmove
+mbedtls_default,2728,8,0,9028,2736,9028,280,10,576,848,free memcpy memset
+mbedtls_rom,2140,4400,0,280,6540,280,280,9,108,260,free memcpy memset
+mbedtls_rom_fewer,2224,1328,0,280,3552,280,280,9,96,248,free memcpy memset
+tinyaes,722,271,0,256,993,256,256,8,56,112,memcpy memmove
+wolf_bitsliced,12350,30,0,123176,12380,123176,123172,25,2060,5548,__ashldi3 free malloc memcmp memcpy memset realloc strlen
+wolf_default,4936,4156,0,300,9092,300,292,14,68,220,free malloc memcmp memcpy memset realloc strlen
+wolf_small,2580,316,0,300,2896,300,292,15,84,236,free malloc memcmp memcpy memset realloc strlen

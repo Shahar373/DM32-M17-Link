@@ -1,0 +1,70 @@
+PASS fips197-c3 (AES-256 block)
+PASS sp800-38a-f55 (CTR-AES256 encrypt, 4 blocks)
+PASS sp800-38a-f56 (CTR-AES256 decrypt, 4 blocks)
+PASS partial-block (37 B prefix of F.5.5)
+PASS in-place
+PASS counter restart per call
+bearssl-aes_big KAT OK (0 failure(s))
+PASS fips197-c3 (AES-256 block)
+PASS sp800-38a-f55 (CTR-AES256 encrypt, 4 blocks)
+PASS sp800-38a-f56 (CTR-AES256 decrypt, 4 blocks)
+PASS partial-block (37 B prefix of F.5.5)
+PASS in-place
+PASS counter restart per call
+bearssl-aes_ct KAT OK (0 failure(s))
+PASS fips197-c3 (AES-256 block)
+PASS sp800-38a-f55 (CTR-AES256 encrypt, 4 blocks)
+PASS sp800-38a-f56 (CTR-AES256 decrypt, 4 blocks)
+PASS partial-block (37 B prefix of F.5.5)
+PASS in-place
+PASS counter restart per call
+bearssl-aes_small KAT OK (0 failure(s))
+PASS fips197-c3 (AES-256 block)
+PASS sp800-38a-f55 (CTR-AES256 encrypt, 4 blocks)
+PASS sp800-38a-f56 (CTR-AES256 decrypt, 4 blocks)
+PASS partial-block (37 B prefix of F.5.5)
+PASS in-place
+PASS counter restart per call
+mbedtls-3.6.8-mbedtls_ctr_default KAT OK (0 failure(s))
+PASS fips197-c3 (AES-256 block)
+PASS sp800-38a-f55 (CTR-AES256 encrypt, 4 blocks)
+PASS sp800-38a-f56 (CTR-AES256 decrypt, 4 blocks)
+PASS partial-block (37 B prefix of F.5.5)
+PASS in-place
+PASS counter restart per call
+mbedtls-3.6.8-mbedtls_ctr_rom KAT OK (0 failure(s))
+PASS fips197-c3 (AES-256 block)
+PASS sp800-38a-f55 (CTR-AES256 encrypt, 4 blocks)
+PASS sp800-38a-f56 (CTR-AES256 decrypt, 4 blocks)
+PASS partial-block (37 B prefix of F.5.5)
+PASS in-place
+PASS counter restart per call
+mbedtls-3.6.8-mbedtls_ctr_rom_fewer KAT OK (0 failure(s))
+PASS fips197-c3 (AES-256 block)
+PASS sp800-38a-f55 (CTR-AES256 encrypt, 4 blocks)
+PASS sp800-38a-f56 (CTR-AES256 decrypt, 4 blocks)
+PASS partial-block (37 B prefix of F.5.5)
+PASS in-place
+PASS counter restart per call
+tiny-aes-c KAT OK (0 failure(s))
+PASS fips197-c3 (AES-256 block)
+PASS sp800-38a-f55 (CTR-AES256 encrypt, 4 blocks)
+PASS sp800-38a-f56 (CTR-AES256 decrypt, 4 blocks)
+PASS partial-block (37 B prefix of F.5.5)
+PASS in-place
+PASS counter restart per call
+wolfcrypt-5.9.4-bitsliced KAT OK (0 failure(s))
+PASS fips197-c3 (AES-256 block)
+PASS sp800-38a-f55 (CTR-AES256 encrypt, 4 blocks)
+PASS sp800-38a-f56 (CTR-AES256 decrypt, 4 blocks)
+PASS partial-block (37 B prefix of F.5.5)
+PASS in-place
+PASS counter restart per call
+wolfcrypt-5.9.4-default KAT OK (0 failure(s))
+PASS fips197-c3 (AES-256 block)
+PASS sp800-38a-f55 (CTR-AES256 encrypt, 4 blocks)
+PASS sp800-38a-f56 (CTR-AES256 decrypt, 4 blocks)
+PASS partial-block (37 B prefix of F.5.5)
+PASS in-place
+PASS counter restart per call
+wolfcrypt-5.9.4-small KAT OK (0 failure(s))

@@ -1,0 +1,14 @@
+date_utc: 2026-12-15T16:05:21Z
+cpu: Intel(R) Xeon(R) Processor @ 2.10GHz (4 vCPU, virtualized cloud container; frequency scaling and neighbours not controlled)
+os: Ubuntu 24.04.5 LTS, kernel 6.18.44-fc-v1782, x86_64
+host_cc: gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+host_cflags: -O2 -std=c99 (no -march: generic x86-64; no library used AES-NI: Mbed TLS AESNI_C off, wolfSSL WOLFSSL_AESNI off, BearSSL x86ni not built)
+pinning: taskset -c 2 (run 1), taskset -c 3 (run 2)
+python: Python 3.13.18, cryptography 50.0.1
+csky_cc: csky-elf-gcc (GCC) 14.2.0 from firmware/upstream.lock CSKY_IMAGE layer sha256 1375ddea... (verified by fetch_toolchain.sh)
+csky_cflags: -mcpu=ck803s -mno-high-registers -msoft-float -Os -std=c99 -ffunction-sections -fdata-sections -fstack-usage; partial link ld -r --gc-sections
+libraries:
+  mbedtls  https://github.com/Mbed-TLS/mbedtls          82e69999f91126589a28b70dd75b69fbcabe2711  v3.6.8 (LTS 3.6)   Apache-2.0 OR GPL-2.0-or-later
+  bearssl  https://www.bearssl.org/git/BearSSL          7bea48e5e850ab4cafbe68d3765cdaba13a86d6f  master (last tag v0.6)  MIT
+  wolfssl  https://github.com/wolfSSL/wolfssl           3c5eead44904df64e6a5a1f4ebdce377d35a849a  v5.9.4-stable      GPL-3.0-only (with exceptions) or commercial
+  tinyaes  https://github.com/kokke/tiny-AES-c          23856752fbd139da0b8ca6e471a13d5bcc99a08d  master (reference only) Unlicense
