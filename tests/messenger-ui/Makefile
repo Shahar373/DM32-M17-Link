@@ -28,3 +28,11 @@ $(OUT)/conv_o2: test_m17l_conv.c $(SRCS) $(A)/m17l_conv.h
 	$(CC) $(CFLAGS) -O2 test_m17l_conv.c $(SRCS) -o $@
 
 .PHONY: run
+
+# HOST timing of a Chats redraw's work at the store's maximum (not the radio's time)
+bench: bench_m17l_conv.c $(SRCS) $(A)/m17l_conv.h
+	@mkdir -p $(OUT)
+	$(CC) $(CFLAGS) -Os bench_m17l_conv.c $(SRCS) -o $(OUT)/conv_bench
+	$(OUT)/conv_bench
+
+.PHONY: bench

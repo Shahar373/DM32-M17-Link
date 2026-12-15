@@ -2268,6 +2268,7 @@ const ui_scr_def_t m17a_quick_screen = {
 // text and its destination. The local state is in RAM until Phase 18A gives it a store (STORAGE_INTERFACE.md).
 // Buffers are static, not on the stack: the UI task has little to spare (docs/phase16-1/STACK_ANALYSIS.md)
 #include "../../m17link_apps/m17l_conv.h"
+#include "codeplug/codeplug.h"
 
 static m17l_conv_state_t cs;			// favorites and the list's filter (RAM, until Phase 18A)
 static uint8_t ch_rows[M17L_CONV_ROWS], ch_n, ch_focus, ch_top;
@@ -2311,6 +2312,42 @@ static m17l_ds_info_t v2_ds(const m17l_msg_t *m, bool out)
 	return m17l_conv_ds(m, out, v2_now(), ui_view()->state == RS_TX, M17A_RECEIPT_WAIT_MS);
 }
 
+// Contact names of the stations on the screen. The shared cache (ui_m17_contact_name) keeps 3, and a miss is one pass
+// over the contact table in flash: a list of 6 rows would make 6 passes on every redraw. 8 entries cover a screen; all
+// are dropped when the codeplug changes (codeplug_serial), a miss is cached too. 200 B of RAM
+#define V2_NAMES	8
+static struct {
+	uint64_t addr;
+	char name[CODEPLUG_NAME_LEN + 1];	// empty: no contact has the address
+} v2_names[V2_NAMES];
+static uint8_t v2_names_n, v2_names_next;
+static uint32_t v2_names_serial;
+
+static bool v2_name_of(uint64_t addr, char out[CODEPLUG_NAME_LEN + 1])
+{
+	uint32_t serial = codeplug_serial();
+	if (serial != v2_names_serial) {
+		v2_names_serial = serial;
+		v2_names_n = 0;
+	}
+	uint8_t i;
+	for (i = 0; i < v2_names_n && v2_names[i].addr != addr; i++)
+		;
+	if (i == v2_names_n) {
+		if (v2_names_n < V2_NAMES) {
+			i = v2_names_n++;
+		} else {
+			i = v2_names_next;
+			v2_names_next = (uint8_t)((i + 1u) % V2_NAMES);
+		}
+		v2_names[i].addr = addr;
+		if (!ui_m17_contact_name(addr, v2_names[i].name))
+			v2_names[i].name[0] = '\0';
+	}
+	str_copy(out, CODEPLUG_NAME_LEN + 1, v2_names[i].name);
+	return out[0] != '\0';
+}
+
 // Who a conversation is with: the M17 contact's name, else the callsign; everyone for broadcast. True: a name
 static bool v2_who(uint64_t peer, char *out, size_t cap)
 {
@@ -2318,7 +2355,7 @@ static bool v2_who(uint64_t peer, char *out, size_t cap)
 		str_copy(out, cap, TR(M17A_V2_EVERYONE, "Everyone"));
 		return false;
 	}
-	if (ui_m17_contact_name(peer, v2_name) && v2_name[0] != '\0') {
+	if (v2_name_of(peer, v2_name)) {
 		str_copy(out, cap, v2_name);
 		return true;
 	}
@@ -3546,7 +3583,7 @@ const ui_scr_def_t m17a_confirm_screen = {
 static bool sr_name(void *ctx, uint64_t addr, char *out, size_t cap)
 {
 	(void)ctx;
-	if (!ui_m17_contact_name(addr, v2_name) || v2_name[0] == '\0')
+	if (!v2_name_of(addr, v2_name))
 		return false;
 	str_copy(out, cap, v2_name);
 	return true;
