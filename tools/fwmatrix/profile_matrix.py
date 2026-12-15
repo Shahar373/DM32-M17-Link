@@ -4,7 +4,7 @@
 
 Host-only. It BUILDS images and reads them; it never flashes, opens a serial port or transmits.
 
-    python tools/fwmatrix/profile_matrix.py --build --out docs/phase16/data/build_matrix.json --md docs/development/BUILD_MATRIX.md
+    python tools/fwmatrix/profile_matrix.py --build --out docs/phase16/data/build_matrix.json --md docs/phase16/data/build_matrix.md
     python tools/fwmatrix/profile_matrix.py --out ...            # collect from the existing build trees only
 
 Per profile: build result, warnings, flash and RAM use and free, every task's stack margin (static worst case after

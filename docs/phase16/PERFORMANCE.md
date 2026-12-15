@@ -52,8 +52,24 @@ Findings:
 - Risk to note (K18): the Station Map keeps every station ever seen in memory. On a busy shared channel over months
   this grows slowly (1.4 KB per distinct station); an age-based eviction could be added later if needed.
 
-## 3. What was not measured here
+## 3. WebSocket latency and the 60-minute run
 
-CPU per message on a Pi, WebSocket latency on a Pi, SD-card write rates, and thermal behaviour: see the 24 h Pi script
-`tools/phase16/pi_endurance_24h.sh`. WebSocket latency, API latency, file descriptors and per-process RSS/CPU on x86
-are in [ENDURANCE.md](ENDURANCE.md).
+Gateway dashboard WebSocket (x86, loopback, 400 messages, [ws_latency.json](data/perf/ws_latency.json)):
+- REST round trip: p50 5.1 ms, p95 7.5 ms.
+- REST → `message.queued` event: p50 4.3 ms, p95 6.8 ms, max 23.5 ms.
+- 0 errors.
+
+The API's per-token limit (240/min) answered HTTP 429 to an unpaced run, as designed.
+
+Per-process RSS, CPU, file descriptors, API latency and database growth over 60 minutes with all three applications:
+[ENDURANCE.md](ENDURANCE.md). In short: 0 errors, no restart, RSS flattening, no leak signature.
+
+## 4. What was not measured here
+
+Not measured here:
+- CPU per message on a Pi;
+- WebSocket latency on a Pi;
+- SD-card write rates;
+- thermal behaviour.
+
+See the 24 h Pi script `tools/phase16/pi_endurance_24h.sh` (NOT VERIFIED, K15).
