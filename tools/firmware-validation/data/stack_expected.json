@@ -1,0 +1,422 @@
+{
+ "kind": "STATIC ANALYSIS",
+ "margin_bytes": 128,
+ "port_overhead_bytes": 68,
+ "note": "free = stack - (deepest static chain + 68 B port overhead + 128 B margin)",
+ "profiles": {
+  "m17link-lean": {
+   "tasks": {
+    "start": {
+     "stack": 2560,
+     "official_free": 696,
+     "refined_free": 708
+    },
+    "host": {
+     "stack": 3008,
+     "official_free": 1228,
+     "refined_free": 1228
+    },
+    "input": {
+     "stack": 1024,
+     "official_free": 396,
+     "refined_free": 408
+    },
+    "radio": {
+     "stack": 3104,
+     "official_free": 736,
+     "refined_free": 748
+    },
+    "ui": {
+     "stack": 2288,
+     "official_free": 640,
+     "refined_free": 640
+    },
+    "audio": {
+     "stack": 6144,
+     "official_free": 1620,
+     "refined_free": 1620
+    },
+    "dmr": {
+     "stack": 2048,
+     "official_free": 708,
+     "refined_free": 708
+    },
+    "dmrrf": {
+     "stack": 1344,
+     "official_free": 436,
+     "refined_free": 448
+    },
+    "gps": {
+     "stack": 1536,
+     "official_free": 988,
+     "refined_free": 988
+    },
+    "prvTimerTask": {
+     "stack": 1024,
+     "official_free": 532,
+     "refined_free": 544
+    },
+    "prvIdleTask": {
+     "stack": 576,
+     "official_free": 120,
+     "refined_free": 132
+    },
+    "start-up": {
+     "stack": 2048,
+     "official_free": 1544,
+     "refined_free": 1556
+    },
+    "irq": {
+     "stack": 2048,
+     "official_free": 1496,
+     "refined_free": 1496
+    }
+   }
+  },
+  "m17link-lean-net": {
+   "tasks": {
+    "start": {
+     "stack": 2560,
+     "official_free": 696,
+     "refined_free": 708
+    },
+    "host": {
+     "stack": 3008,
+     "official_free": 912,
+     "refined_free": 912
+    },
+    "input": {
+     "stack": 1024,
+     "official_free": 396,
+     "refined_free": 408
+    },
+    "radio": {
+     "stack": 3104,
+     "official_free": 736,
+     "refined_free": 748
+    },
+    "ui": {
+     "stack": 2288,
+     "official_free": 640,
+     "refined_free": 640
+    },
+    "audio": {
+     "stack": 6144,
+     "official_free": 1620,
+     "refined_free": 1620
+    },
+    "dmr": {
+     "stack": 2048,
+     "official_free": 708,
+     "refined_free": 708
+    },
+    "dmrrf": {
+     "stack": 1344,
+     "official_free": 436,
+     "refined_free": 448
+    },
+    "gps": {
+     "stack": 1536,
+     "official_free": 988,
+     "refined_free": 988
+    },
+    "prvTimerTask": {
+     "stack": 1024,
+     "official_free": 532,
+     "refined_free": 544
+    },
+    "prvIdleTask": {
+     "stack": 576,
+     "official_free": 120,
+     "refined_free": 132
+    },
+    "start-up": {
+     "stack": 2048,
+     "official_free": 1544,
+     "refined_free": 1556
+    },
+    "irq": {
+     "stack": 2048,
+     "official_free": 1496,
+     "refined_free": 1496
+    }
+   }
+  },
+  "m17link-integration": {
+   "tasks": {
+    "start": {
+     "stack": 2560,
+     "official_free": 640,
+     "refined_free": 652
+    },
+    "host": {
+     "stack": 3008,
+     "official_free": 904,
+     "refined_free": 904
+    },
+    "input": {
+     "stack": 1024,
+     "official_free": 396,
+     "refined_free": 408
+    },
+    "radio": {
+     "stack": 3104,
+     "official_free": 680,
+     "refined_free": 692
+    },
+    "ui": {
+     "stack": 2288,
+     "official_free": 640,
+     "refined_free": 640
+    },
+    "audio": {
+     "stack": 6144,
+     "official_free": 1620,
+     "refined_free": 1620
+    },
+    "dmr": {
+     "stack": 2048,
+     "official_free": 708,
+     "refined_free": 708
+    },
+    "dmrrf": {
+     "stack": 1344,
+     "official_free": 396,
+     "refined_free": 408
+    },
+    "gps": {
+     "stack": 1536,
+     "official_free": 988,
+     "refined_free": 988
+    },
+    "prvTimerTask": {
+     "stack": 1024,
+     "official_free": 532,
+     "refined_free": 544
+    },
+    "prvIdleTask": {
+     "stack": 576,
+     "official_free": 120,
+     "refined_free": 132
+    },
+    "start-up": {
+     "stack": 2048,
+     "official_free": 1544,
+     "refined_free": 1556
+    },
+    "irq": {
+     "stack": 2048,
+     "official_free": 1496,
+     "refined_free": 1496
+    }
+   }
+  },
+  "m17link-daily": {
+   "tasks": {
+    "start": {
+     "stack": 2560,
+     "official_free": 640,
+     "refined_free": 652
+    },
+    "host": {
+     "stack": 3008,
+     "official_free": 904,
+     "refined_free": 904
+    },
+    "input": {
+     "stack": 1024,
+     "official_free": 396,
+     "refined_free": 408
+    },
+    "radio": {
+     "stack": 3104,
+     "official_free": 680,
+     "refined_free": 692
+    },
+    "ui": {
+     "stack": 2288,
+     "official_free": 640,
+     "refined_free": 640
+    },
+    "audio": {
+     "stack": 6144,
+     "official_free": 1620,
+     "refined_free": 1620
+    },
+    "dmr": {
+     "stack": 2048,
+     "official_free": 708,
+     "refined_free": 708
+    },
+    "dmrrf": {
+     "stack": 1344,
+     "official_free": 396,
+     "refined_free": 408
+    },
+    "gps": {
+     "stack": 1536,
+     "official_free": 988,
+     "refined_free": 988
+    },
+    "prvTimerTask": {
+     "stack": 1024,
+     "official_free": 532,
+     "refined_free": 544
+    },
+    "prvIdleTask": {
+     "stack": 576,
+     "official_free": 120,
+     "refined_free": 132
+    },
+    "start-up": {
+     "stack": 2048,
+     "official_free": 1544,
+     "refined_free": 1556
+    },
+    "irq": {
+     "stack": 2048,
+     "official_free": 1496,
+     "refined_free": 1496
+    }
+   }
+  },
+  "m17link-experimental": {
+   "tasks": {
+    "start": {
+     "stack": 2560,
+     "official_free": 640,
+     "refined_free": 652
+    },
+    "host": {
+     "stack": 3008,
+     "official_free": 904,
+     "refined_free": 904
+    },
+    "input": {
+     "stack": 1024,
+     "official_free": 396,
+     "refined_free": 408
+    },
+    "radio": {
+     "stack": 3104,
+     "official_free": 680,
+     "refined_free": 692
+    },
+    "ui": {
+     "stack": 2288,
+     "official_free": 628,
+     "refined_free": 628
+    },
+    "audio": {
+     "stack": 6144,
+     "official_free": 1620,
+     "refined_free": 1620
+    },
+    "dmr": {
+     "stack": 2048,
+     "official_free": 708,
+     "refined_free": 708
+    },
+    "dmrrf": {
+     "stack": 1344,
+     "official_free": 396,
+     "refined_free": 408
+    },
+    "gps": {
+     "stack": 1536,
+     "official_free": 988,
+     "refined_free": 988
+    },
+    "prvTimerTask": {
+     "stack": 1024,
+     "official_free": 532,
+     "refined_free": 544
+    },
+    "prvIdleTask": {
+     "stack": 576,
+     "official_free": 120,
+     "refined_free": 132
+    },
+    "start-up": {
+     "stack": 2048,
+     "official_free": 1544,
+     "refined_free": 1556
+    },
+    "irq": {
+     "stack": 2048,
+     "official_free": 1496,
+     "refined_free": 1496
+    }
+   }
+  },
+  "daily-rx-only-novoice": {
+   "tasks": {
+    "start": {
+     "stack": 2560,
+     "official_free": 728,
+     "refined_free": 740
+    },
+    "host": {
+     "stack": 3008,
+     "official_free": 1016,
+     "refined_free": 1028
+    },
+    "input": {
+     "stack": 1024,
+     "official_free": 396,
+     "refined_free": 408
+    },
+    "radio": {
+     "stack": 3104,
+     "official_free": 732,
+     "refined_free": 744
+    },
+    "ui": {
+     "stack": 2064,
+     "official_free": 428,
+     "refined_free": 428
+    },
+    "audio": {
+     "stack": 6144,
+     "official_free": 1620,
+     "refined_free": 1620
+    },
+    "dmr": {
+     "stack": 2048,
+     "official_free": 716,
+     "refined_free": 716
+    },
+    "dmrrf": {
+     "stack": 1024,
+     "official_free": 456,
+     "refined_free": 468
+    },
+    "gps": {
+     "stack": 1536,
+     "official_free": 988,
+     "refined_free": 988
+    },
+    "prvTimerTask": {
+     "stack": 1024,
+     "official_free": 532,
+     "refined_free": 544
+    },
+    "prvIdleTask": {
+     "stack": 576,
+     "official_free": 120,
+     "refined_free": 132
+    },
+    "start-up": {
+     "stack": 2048,
+     "official_free": 1544,
+     "refined_free": 1556
+    },
+    "irq": {
+     "stack": 2048,
+     "official_free": 1496,
+     "refined_free": 1496
+    }
+   }
+  }
+ }
+}

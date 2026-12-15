@@ -33,7 +33,7 @@
   "m17link-daily": {
    "audio": 1588,
    "dmr": 676,
-   "dmrrf": 44,
+   "dmrrf": 364,
    "gps": 956,
    "host": 872,
    "input": 364,
@@ -43,12 +43,12 @@
    "radio": 648,
    "start": 608,
    "start-up": 1512,
-   "ui": 384
+   "ui": 608
   },
   "m17link-experimental": {
    "audio": 1588,
    "dmr": 676,
-   "dmrrf": 44,
+   "dmrrf": 364,
    "gps": 956,
    "host": 872,
    "input": 364,
@@ -58,12 +58,12 @@
    "radio": 648,
    "start": 608,
    "start-up": 1512,
-   "ui": 384
+   "ui": 596
   },
   "m17link-integration": {
    "audio": 1588,
    "dmr": 676,
-   "dmrrf": 44,
+   "dmrrf": 364,
    "gps": 956,
    "host": 872,
    "input": 364,
@@ -73,12 +73,12 @@
    "radio": 648,
    "start": 608,
    "start-up": 1512,
-   "ui": 384
+   "ui": 608
   },
   "m17link-lean": {
    "audio": 1588,
    "dmr": 676,
-   "dmrrf": 84,
+   "dmrrf": 404,
    "gps": 956,
    "host": 1196,
    "input": 364,
@@ -88,14 +88,14 @@
    "radio": 704,
    "start": 664,
    "start-up": 1512,
-   "ui": 384
+   "ui": 608
   },
   "m17link-lean-net": {
    "audio": 1588,
    "dmr": 676,
-   "dmrrf": 84,
+   "dmrrf": 404,
    "gps": 956,
-   "host": 872,
+   "host": 880,
    "input": 364,
    "irq": 1464,
    "prvIdleTask": 88,
@@ -103,12 +103,12 @@
    "radio": 704,
    "start": 664,
    "start-up": 1512,
-   "ui": 384
+   "ui": 608
   }
  },
  "radiofoundry_commit": "56417e3ea1660122d5911e94bd4f761efbc46b74",
- "repository_commit": "75e34ac53c63710f4960dfd3868ba99fd9375133",
- "source": "Phase 16 measured free bytes minus 32 B; ui never below 384 B",
+ "repository_commit": "c03778250cad5ee5393da27ed971eff38562730b",
+ "source": "Phase 16.1 measured free bytes (docs/phase16-1/data/final_matrix.json) minus 32 B; ui never below 384 B. Floors only rise",
  "tolerance": 32,
  "ui_min": 384
 }

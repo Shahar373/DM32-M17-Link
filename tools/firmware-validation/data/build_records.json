@@ -1,0 +1,60 @@
+{
+ "kind": "BUILD",
+ "records": [
+  {
+   "profile": "daily-rx-only-novoice",
+   "commit": "97df1eef75957b197060ea1c0c9a22998fea7453",
+   "commit_time": "1797350370 (2026-12-15 15:59:30 UTC)",
+   "sha256": "ecb43580aef021a8e8e15ace543219a24e16327b1a6349f6c89d3766d2da6a63",
+   "size": 549220,
+   "modified_tracked_files": 0,
+   "reproducible": "yes",
+   "radiofoundry": "56417e3ea1660122d5911e94bd4f761efbc46b74",
+   "role": "Phase 16.1 build record (BUILD; not hardware verified)"
+  },
+  {
+   "profile": "m17link-daily",
+   "commit": "97df1eef75957b197060ea1c0c9a22998fea7453",
+   "commit_time": "1797350370 (2026-12-15 15:59:30 UTC)",
+   "sha256": "3a77f438355efc160640642dd8c67adabc438d51667cf7e522dc5135a563f665",
+   "size": 684104,
+   "modified_tracked_files": 0,
+   "reproducible": "yes",
+   "radiofoundry": "56417e3ea1660122d5911e94bd4f761efbc46b74",
+   "role": "Phase 16.1 build record (BUILD; not hardware verified)"
+  },
+  {
+   "profile": "m17link-integration",
+   "commit": "97df1eef75957b197060ea1c0c9a22998fea7453",
+   "commit_time": "1797350370 (2026-12-15 15:59:30 UTC)",
+   "sha256": "13c16a3c9e531a2b47e7e1903f0515e12a390a2c22478d3e41cb953a9bae34d3",
+   "size": 759500,
+   "modified_tracked_files": 0,
+   "reproducible": "yes",
+   "radiofoundry": "56417e3ea1660122d5911e94bd4f761efbc46b74",
+   "role": "Phase 16.1 build record (BUILD; not hardware verified)"
+  },
+  {
+   "profile": "m17link-lean-net",
+   "commit": "97df1eef75957b197060ea1c0c9a22998fea7453",
+   "commit_time": "1797350370 (2026-12-15 15:59:30 UTC)",
+   "sha256": "89e3d141c02df9230b623ec48182771f9d73497f6dca1ee755f3682ad585a6fe",
+   "size": 670864,
+   "modified_tracked_files": 0,
+   "reproducible": "yes",
+   "radiofoundry": "56417e3ea1660122d5911e94bd4f761efbc46b74",
+   "role": "Phase 16.1 build record (BUILD; not hardware verified)"
+  },
+  {
+   "profile": "m17link-lean",
+   "commit": "97df1eef75957b197060ea1c0c9a22998fea7453",
+   "commit_time": "1797350370 (2026-12-15 15:59:30 UTC)",
+   "sha256": "d505a49d15f45fa0952b0c6be6269e877eabbaeca923cf904a02747f2df78388",
+   "size": 643304,
+   "modified_tracked_files": 0,
+   "reproducible": "yes",
+   "radiofoundry": "56417e3ea1660122d5911e94bd4f761efbc46b74",
+   "role": "Phase 16.1 build record (BUILD; not hardware verified)"
+  }
+ ]
+}
