@@ -161,7 +161,7 @@ def worst(fn, nodes, edges, resolve, path=()):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--toolchain", required=True, help="directory holding csky-elf-gcc")
-    ap.add_argument("--out", help="JSON output")
+    ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "research", "storage", "results", "embedded_size.json"), help="JSON output")
     a = ap.parse_args()
     tc = os.path.abspath(a.toolchain)
     gcc = os.path.join(tc, "csky-elf-gcc")

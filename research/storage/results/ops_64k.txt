@@ -1,0 +1,2 @@
+ops 64 KiB: 100000 ops in 16.2 s; messages now 222; retention deleted 17; WA 1.70 (flash bytes programmed per text byte); erases min 148 max 149 mean 148.4 sd 0.50; max programs per page 28; errors 0
+ops: PASS (0 failures)

@@ -274,6 +274,21 @@ static uint32_t max_id(m17s_t *s, uint8_t type)
     return c.max;
 }
 
+typedef struct {
+    uint32_t n;
+    m17s_t *s;
+    uint8_t b[M17M_TEXT_MAX + 64];
+} heldctx_t;
+
+static int held_cb(void *ctx, const m17s_info_t *in)
+{
+    heldctx_t *c = (heldctx_t *)ctx;
+    if (in->ver <= M17M_MSG_VER && m17s_read(c->s, in, c->b, sizeof(c->b)) >= 2 && c->b[1] == M17M_ST_PENDING) {
+        c->n++;
+    }
+    return 0;
+}
+
 int m17m_open(m17m_t *m, m17s_t *s)
 {
     memset(m, 0, sizeof(*m));
@@ -289,22 +304,11 @@ int m17m_open(m17m_t *m, m17s_t *s)
     m->next_loc = max_id(s, M17M_T_LOC) + 1u;
     m->session_first = m->next_id;
     m->loc_sharing = false;   /* never restored */
-    /* count what open turns into HELD (reported by msg_get; nothing is written and nothing is sent) */
-    uint32_t ids[16];
-    uint32_t before = 0;
-    for (;;) {
-        int n = m17m_msg_list(m, before, ids, 16);
-        for (int i = 0; i < n; i++) {
-            m17m_msg_t msg;
-            if (m17m_msg_get(m, ids[i], &msg) == M17S_OK && msg.state == M17M_ST_HELD) {
-                m->held_at_open++;
-            }
-        }
-        if (n < 16) {
-            break;
-        }
-        before = ids[n - 1];
-    }
+    /* count what open turns into HELD (reported by msg_get; nothing is written and nothing is sent).
+     * One pass: a stored PENDING message is older than this session by construction. */
+    heldctx_t h = { 0, s, { 0 } };
+    m17s_iter(s, M17M_T_MSG, held_cb, &h);
+    m->held_at_open = h.n;
     return M17S_OK;
 }
 

@@ -11,7 +11,7 @@
    "bss": 0
   },
   "m17s_model": {
-   "text": 5116,
+   "text": 5132,
    "rodata": 3,
    "data": 0,
    "bss": 0
@@ -170,10 +170,9 @@
    ]
   },
   "m17m_open": {
-   "bytes": 1140,
+   "bytes": 736,
    "path": [
     "m17m_open",
-    "m17m_msg_get",
     "m17s_get",
     "m17s_find",
     "find",
@@ -312,13 +311,13 @@
    "bss": 33796
   },
   "with_store": {
-   "text": 10250,
+   "text": 10270,
    "rodata": 104,
    "data": 0,
    "bss": 34516
   },
   "delta": {
-   "text": 10194,
+   "text": 10214,
    "rodata": 104,
    "data": 0,
    "bss": 720
