@@ -1,3 +1,3 @@
-restarts: cuts 0 (in mount 0), old kept 0, new kept 0, lost 0, duplicate 0, phantom 0, verifications 2000, check failures 0, 1.9 s
-restarts: 2000, mount host mean 231.3 us max 1672.8 us, estimated device mount max 20.12 ms
+restarts: cuts 0 (in mount 0), old kept 0, new kept 0, lost 0, duplicate 0, phantom 0, verifications 2000, check failures 0, 4.0 s
+restarts: 2000, mount host mean 465.8 us max 1277.8 us, estimated device mount max 20.12 ms
 restarts: PASS (0 failures)
