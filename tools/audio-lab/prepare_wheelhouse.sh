@@ -7,5 +7,5 @@ set -eu
 cd "$(dirname "$0")"
 PLAT=${PLAT:-win_amd64}; PYV=${PYV:-3.12}
 python3 -m pip download --only-binary=:all: --platform "$PLAT" --python-version "$PYV" -d wheelhouse \
-  -r requirements.txt -r requirements-optional.txt pip setuptools
+  -r requirements.txt -r requirements-optional.txt pytest pip setuptools
 echo "wheelhouse ready for $PLAT / Python $PYV: $(ls wheelhouse | wc -l) files"

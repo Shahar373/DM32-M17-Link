@@ -10,7 +10,9 @@ set "AUDIOLAB_NO_GUI=1"
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (echo Run INSTALL_AUDIO_LAB.bat first. & pause & exit /b 1)
 ".venv\Scripts\python.exe" -m audiolab selftest || goto :fail
-".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -q pytest >nul 2>nul
+set "PIPARGS="
+if exist "wheelhouse\" set "PIPARGS=--no-index --find-links wheelhouse"
+".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -q %PIPARGS% pytest >nul 2>nul
 ".venv\Scripts\python.exe" -m pytest -q "..\..\tests\audio-lab" || goto :fail
 echo ALL AUDIO LAB TESTS PASSED
 pause
