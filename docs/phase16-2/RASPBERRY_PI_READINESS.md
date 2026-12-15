@@ -50,7 +50,7 @@ resume.
 
 ## Predictions from HOST (to be checked on the Pi)
 
-From the 120-minute runs (ENDURANCE.md): RSS per service 50–75 MB on x86-64; the Pi 5 (4 or 8 GB) has ample memory.
+From the 120-minute runs (ENDURANCE.md): RSS per service 50–77 MB on x86-64 (the Gateway's floor still rising slowly after 2 h, N14); the Pi 5 (4 or 8 GB) has ample memory.
 CPU on the Pi 5 is roughly 2–3× slower per core than this host for Python; at the endurance workload (10 reports/s,
-100 stations) the Gateway demo used about 12–15 % of one host core, so a Pi 5 core should stay well below half load.
+100 stations) the Gateway demo used about 14.5 % of one host core on average (17 % max), so a Pi 5 core should stay well below half load.
 These are estimates, not measurements.

@@ -43,18 +43,18 @@ changes the schema and was left for later (follow-up of N8 in KNOWN_ISSUES_REVIE
 
 | # | Question | Answer | How |
 |---|---|---|---|
-| 1 | Memory leak or cache growth? | Cache / allocator growth that flattens. The RSS floor per hour (the minimum RSS seen in each hour) stops rising after the first hour | ENDURANCE.md, `pi_validation` summary |
+| 1 | Memory leak or cache growth? | Station Map and Home Station: no leak seen; the lowest RSS in each 10 minutes is flat after warm-up (map oscillates 53–60 MB with its restarts, Home 65 MB). **Gateway: not settled.** Its floor rose 68.6 → 75.8 MB in 120 min with shrinking steps (about +1.5 MB/h at the end), the same on the unmodified baseline, so it predates 16.2. A 24 h run decides leak vs cache | ENDURANCE.md; `pi_validation` gives RSS floor per hour |
 | 2 | File descriptors | Stable per service over 120 min (no growth after warm-up) | endurance `processes.*.fds` |
 | 3 | Threads | Stable; uvicorn worker pool plus one notifier thread | endurance `processes.*.threads` |
 | 4 | WebSocket clients | Map and Home WebSockets reconnect after every restart; no lost clients left registered (count returns to the connected number) | endurance `map_ws`, `home_ws` |
 | 5 | SQLite connection lifetime | One connection per request in Station Map and Home Station, closed in `finally`; Gateway keeps one per worker. Station Map now also closes on `DatabaseError` (a Windows rename fix) | code review + Windows CI |
-| 6 | WAL growth | WAL resets at checkpoints; it never exceeded a few MB in 120 min | endurance DB sizes |
-| 7 | Database growth | Linear with ingest and bounded by retention (history 7 days default in the map, messages by count/age in Home) | DATABASE_AND_RETENTION.md |
+| 6 | WAL growth | Not measured separately in the endurance runs (they record each data folder's total size, database + WAL). `pi_validation` records `-wal` size apart | endurance `*_data`; `pi_validation` |
+| 7 | Database growth | In 120 min at 10 reports/s: map data 0.2 → 36 MB (89 600 positions, 107 stations), Home 0.3 → 33 MB, Gateway 0.4 → 5.7 MB; linear with ingest and bounded by retention | ENDURANCE.md, DATABASE_AND_RETENTION.md |
 | 8 | Query latency at scale | See the table above | probe |
 | 9 | Event rate limits | Map ingest is bounded by its per-station rate limiter; Home health sampling at ≥ 5 s | code |
-| 10 | Startup time | Each service answers its liveness endpoint in 1–2 s on HOST; Studio waits up to 20 s | `test_studio_services` |
-| 11 | Shutdown | Studio `terminate()` then `kill()` after 5 s; every service in the endurance runs exited on SIGTERM in < 2 s | endurance restarts |
-| 12 | CPU | Gateway demo highest (sim world); all three together below one core at 10 events/s | endurance `processes.*.cpu` |
+| 10 | Startup time | Station Map after a restart: answers in 0.62 s, all stations restored by 0.65 s (10 restarts over both runs). Gateway and Home start-up not timed separately; Studio waits up to 90 s for health | endurance `restarts`; `services.py` `wait_until` |
+| 11 | Shutdown | Station Map stops in 0.16–0.22 s on SIGTERM (graceful; exit −15 explained in N12); Gateway and Home exit 0 at the end of every run. Studio: `terminate()`, then `kill()` after 10 s | endurance `restarts`, `exit_codes_on_stop`; `services.py` `stop()` |
+| 12 | CPU | Mean of one core at 10 reports/s: Gateway demo 14.5 % (its simulated world), Station Map 3.0 %, Home Station 1.3 % | endurance `processes.*.cpu` |
 
-Items 1–4, 6, 11 and 12 rest on the endurance runs; see ENDURANCE.md for the actual figures and their CPU
+Items 1–4, 7 and 10–12 rest on the endurance runs; see ENDURANCE.md for the actual figures and their CPU
 contention caveat.

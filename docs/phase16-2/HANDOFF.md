@@ -24,6 +24,9 @@
   - UI findings U3–U5 and U8 are open ([UI_REVIEW.md](UI_REVIEW.md)).
   - `/conversations` still scans every message; a summary table needs a schema change.
   - K14 not changed.
+  - Gateway RSS floor still rises slowly after 120 min (also on the baseline): leak vs cache needs a 24 h run (N14).
+  - Station Map `/stations` is linear in the station count (200 ms p95 at 1000 stations): paging or a bounding box
+    is an API change, left open (N13).
   - Phase 17 (encryption) not started.
 - **Tests run and results:** [TEST_RESULTS.md](TEST_RESULTS.md); CI: [CI_REPORT.md](CI_REPORT.md).
 - **Contracts changed:**
