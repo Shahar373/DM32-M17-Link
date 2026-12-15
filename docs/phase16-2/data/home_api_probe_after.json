@@ -1,0 +1,267 @@
+{
+ "what": "Home Station API latency, in-process (HOST, SYNTHETIC data)",
+ "python": "3.12.3",
+ "runs": [
+  {
+   "messages": 0,
+   "seed_s": 0.0,
+   "db_bytes": null,
+   "endpoints": {
+    "/api/v1/livez": {
+     "p50_ms": 4.01,
+     "p95_ms": 5.59,
+     "p99_ms": 7.84,
+     "mean_ms": 4.13
+    },
+    "/api/v1/overview": {
+     "p50_ms": 6.45,
+     "p95_ms": 8.39,
+     "p99_ms": 11.82,
+     "mean_ms": 6.61
+    },
+    "/api/v1/messages?limit=50": {
+     "p50_ms": 4.83,
+     "p95_ms": 6.69,
+     "p99_ms": 10.01,
+     "mean_ms": 5.09
+    },
+    "/api/v1/messages?limit=50&q=CQ": {
+     "p50_ms": 4.9,
+     "p95_ms": 6.55,
+     "p99_ms": 9.48,
+     "mean_ms": 5.04
+    },
+    "/api/v1/messages?limit=50&src=STN42": {
+     "p50_ms": 4.76,
+     "p95_ms": 6.15,
+     "p99_ms": 8.1,
+     "mean_ms": 4.81
+    },
+    "/api/v1/conversations": {
+     "p50_ms": 4.47,
+     "p95_ms": 6.01,
+     "p99_ms": 8.02,
+     "mean_ms": 4.57
+    },
+    "/api/v1/stations": {
+     "p50_ms": 4.62,
+     "p95_ms": 5.57,
+     "p99_ms": 8.08,
+     "mean_ms": 4.69
+    },
+    "/api/v1/health": {
+     "p50_ms": 5.41,
+     "p95_ms": 6.64,
+     "p99_ms": 8.04,
+     "mean_ms": 5.47
+    },
+    "/api/v1/events": {
+     "p50_ms": 4.75,
+     "p95_ms": 5.86,
+     "p99_ms": 8.92,
+     "mean_ms": 4.85
+    }
+   },
+   "direct": {
+    "overview": {
+     "p50_ms": 1.45,
+     "p95_ms": 1.62
+    },
+    "list_messages": {
+     "p50_ms": 0.06,
+     "p95_ms": 0.12
+    },
+    "list_messages_q": {
+     "p50_ms": 0.06,
+     "p95_ms": 0.12
+    },
+    "count_messages": {
+     "p50_ms": 0.0,
+     "p95_ms": 0.01
+    },
+    "health": {
+     "p50_ms": 0.39,
+     "p95_ms": 0.68
+    },
+    "token_check": {
+     "p50_ms": 0.0,
+     "p95_ms": 0.01
+    }
+   }
+  },
+  {
+   "messages": 10000,
+   "seed_s": 0.8,
+   "db_bytes": null,
+   "endpoints": {
+    "/api/v1/livez": {
+     "p50_ms": 3.74,
+     "p95_ms": 5.05,
+     "p99_ms": 6.36,
+     "mean_ms": 3.84
+    },
+    "/api/v1/overview": {
+     "p50_ms": 6.25,
+     "p95_ms": 8.02,
+     "p99_ms": 9.0,
+     "mean_ms": 6.31
+    },
+    "/api/v1/messages?limit=50": {
+     "p50_ms": 5.76,
+     "p95_ms": 8.14,
+     "p99_ms": 9.63,
+     "mean_ms": 6.03
+    },
+    "/api/v1/messages?limit=50&q=CQ": {
+     "p50_ms": 5.96,
+     "p95_ms": 8.27,
+     "p99_ms": 9.8,
+     "mean_ms": 6.14
+    },
+    "/api/v1/messages?limit=50&src=STN42": {
+     "p50_ms": 5.33,
+     "p95_ms": 7.04,
+     "p99_ms": 9.99,
+     "mean_ms": 5.49
+    },
+    "/api/v1/conversations": {
+     "p50_ms": 18.82,
+     "p95_ms": 23.64,
+     "p99_ms": 27.84,
+     "mean_ms": 19.47
+    },
+    "/api/v1/stations": {
+     "p50_ms": 7.62,
+     "p95_ms": 10.04,
+     "p99_ms": 12.43,
+     "mean_ms": 7.93
+    },
+    "/api/v1/health": {
+     "p50_ms": 5.55,
+     "p95_ms": 7.0,
+     "p99_ms": 8.84,
+     "mean_ms": 5.6
+    },
+    "/api/v1/events": {
+     "p50_ms": 5.05,
+     "p95_ms": 7.44,
+     "p99_ms": 8.49,
+     "mean_ms": 5.16
+    }
+   },
+   "direct": {
+    "overview": {
+     "p50_ms": 1.01,
+     "p95_ms": 1.77
+    },
+    "list_messages": {
+     "p50_ms": 0.51,
+     "p95_ms": 0.56
+    },
+    "list_messages_q": {
+     "p50_ms": 0.68,
+     "p95_ms": 1.16
+    },
+    "count_messages": {
+     "p50_ms": 0.0,
+     "p95_ms": 0.01
+    },
+    "health": {
+     "p50_ms": 0.43,
+     "p95_ms": 0.65
+    },
+    "token_check": {
+     "p50_ms": 0.0,
+     "p95_ms": 0.0
+    }
+   }
+  },
+  {
+   "messages": 100000,
+   "seed_s": 9.7,
+   "db_bytes": null,
+   "endpoints": {
+    "/api/v1/livez": {
+     "p50_ms": 3.66,
+     "p95_ms": 5.36,
+     "p99_ms": 7.23,
+     "mean_ms": 3.83
+    },
+    "/api/v1/overview": {
+     "p50_ms": 6.6,
+     "p95_ms": 9.24,
+     "p99_ms": 14.41,
+     "mean_ms": 6.82
+    },
+    "/api/v1/messages?limit=50": {
+     "p50_ms": 5.92,
+     "p95_ms": 8.23,
+     "p99_ms": 10.5,
+     "mean_ms": 6.11
+    },
+    "/api/v1/messages?limit=50&q=CQ": {
+     "p50_ms": 6.55,
+     "p95_ms": 8.34,
+     "p99_ms": 10.23,
+     "mean_ms": 6.65
+    },
+    "/api/v1/messages?limit=50&src=STN42": {
+     "p50_ms": 6.53,
+     "p95_ms": 8.7,
+     "p99_ms": 10.99,
+     "mean_ms": 6.75
+    },
+    "/api/v1/conversations": {
+     "p50_ms": 187.57,
+     "p95_ms": 230.51,
+     "p99_ms": 256.61,
+     "mean_ms": 192.24
+    },
+    "/api/v1/stations": {
+     "p50_ms": 8.22,
+     "p95_ms": 10.52,
+     "p99_ms": 12.62,
+     "mean_ms": 8.38
+    },
+    "/api/v1/health": {
+     "p50_ms": 4.71,
+     "p95_ms": 6.36,
+     "p99_ms": 9.71,
+     "mean_ms": 4.94
+    },
+    "/api/v1/events": {
+     "p50_ms": 4.19,
+     "p95_ms": 5.52,
+     "p99_ms": 8.29,
+     "mean_ms": 4.37
+    }
+   },
+   "direct": {
+    "overview": {
+     "p50_ms": 0.98,
+     "p95_ms": 1.35
+    },
+    "list_messages": {
+     "p50_ms": 0.54,
+     "p95_ms": 0.66
+    },
+    "list_messages_q": {
+     "p50_ms": 1.15,
+     "p95_ms": 1.45
+    },
+    "count_messages": {
+     "p50_ms": 0.02,
+     "p95_ms": 0.03
+    },
+    "health": {
+     "p50_ms": 0.39,
+     "p95_ms": 0.64
+    },
+    "token_check": {
+     "p50_ms": 0.0,
+     "p95_ms": 0.01
+    }
+   }
+  }
+ ]
+}

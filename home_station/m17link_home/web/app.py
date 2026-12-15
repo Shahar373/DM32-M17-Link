@@ -90,6 +90,13 @@ class ConfirmIn(BaseModel):
     confirm: bool = False
 
 
+def _json(data) -> JSONResponse:
+    """Phase 16.2H: the read endpoints return plain JSON values (str, int, float, bool, None, list, dict) straight
+    from SQLite. FastAPI would walk every value again with jsonable_encoder (about 5 ms for a 50-message page on a
+    desktop CPU, the larger part of the request); JSONResponse serialises the same data to the same JSON."""
+    return JSONResponse(data)
+
+
 def create_app(hs) -> FastAPI:
     cfg = hs.cfg
     allowed = {h.lower() for h in cfg.dashboard.allowed_hosts}
@@ -177,7 +184,7 @@ def create_app(hs) -> FastAPI:
 
     @app.get("/api/v1/overview")
     def overview(u: dict = Depends(viewer)):
-        return hs.overview()
+        return _json(hs.overview())
 
     @app.get("/api/v1/health")
     def health(u: dict = Depends(viewer)):
@@ -190,8 +197,8 @@ def create_app(hs) -> FastAPI:
                  fmt: str = Query("", max_length=20), dup: str = Query("show", pattern="^(show|hide|only)$"),
                  before: str = Query("", max_length=80), since: str = Query("", max_length=40),
                  limit: int = Query(50, ge=1, le=500), u: dict = Depends(viewer)):
-        return hs.list_messages(q=q, src=src, fwd=fwd, label=label, fmt=fmt, dup=dup, before=before, since=since,
-                                limit=limit)
+        return _json(hs.list_messages(q=q, src=src, fwd=fwd, label=label, fmt=fmt, dup=dup, before=before,
+                                      since=since, limit=limit))
 
     @app.get("/api/v1/messages/{mid}")
     def message(mid: str, u: dict = Depends(viewer)):
@@ -202,7 +209,7 @@ def create_app(hs) -> FastAPI:
 
     @app.get("/api/v1/conversations")
     def conversations(u: dict = Depends(viewer)):
-        return {"items": hs.conversations()}
+        return _json({"items": hs.conversations()})
 
     @app.post("/api/v1/messages/export")
     def export(body: ExportIn, u: dict = Depends(admin)):
@@ -239,10 +246,10 @@ def create_app(hs) -> FastAPI:
     def stations(q: str = Query("", max_length=64), favorites: bool = False, label: str = Query("", max_length=12),
                  u: dict = Depends(viewer)):
         ig = hs.cfg.integrations
-        return {"items": hs.stations(q=q, favorites=favorites, label=label, include_location=ig.station_map),
-                "location": {"enabled": ig.station_map, "contract": "m17link.location.v1",
-                             "map_url": ig.station_map_url if ig.station_map else None,
-                             "fresh_s": ig.location_fresh_s}}
+        return _json({"items": hs.stations(q=q, favorites=favorites, label=label, include_location=ig.station_map),
+                      "location": {"enabled": ig.station_map, "contract": "m17link.location.v1",
+                                   "map_url": ig.station_map_url if ig.station_map else None,
+                                   "fresh_s": ig.location_fresh_s}})
 
     @app.get("/api/v1/stations/{callsign}/locations")
     def station_locations(callsign: str, limit: int = Query(100, ge=1, le=1000), u: dict = Depends(viewer)):
@@ -292,7 +299,7 @@ def create_app(hs) -> FastAPI:
     @app.get("/api/v1/events")
     def events(level: str = Query("", max_length=40), component: str = Query("", max_length=40),
                before: int | None = None, limit: int = Query(100, ge=1, le=1000), u: dict = Depends(viewer)):
-        return hs.events(level=level, component=component, before=before, limit=limit)
+        return _json(hs.events(level=level, component=component, before=before, limit=limit))
 
     @app.get("/api/v1/diagnostics")
     def diagnostics(u: dict = Depends(admin)):

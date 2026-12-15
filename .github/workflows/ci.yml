@@ -141,7 +141,7 @@ jobs:
       - name: All four application suites in ONE pytest process (Phase 16.2 K13; no conftest collision)
         run: python -m pytest -q -p no:cacheprovider tests/gateway tests/home_station tests/station_map tests/system
       - name: Studio service manager, launcher, portable device lock, CI policy (Phase 16.2)
-        run: python -m pytest -q tests/sdk/test_devlock_portable.py tests/tools/test_apps_launcher.py tests/tools/test_ci_policy.py
+        run: python -m pytest -q tests/sdk/test_devlock_portable.py tests/tools/test_apps_launcher.py tests/tools/test_ci_policy.py tests/tools/test_systemd_units.py tests/tools/test_pi_validation.py
       - name: Headless integrated simulation through the operator launcher
         run: python tools/apps/m17link_apps.py simulation --headless --check
 
