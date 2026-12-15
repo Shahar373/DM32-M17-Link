@@ -24,6 +24,36 @@ def _guard(self, addr):
     return _real_connect(self, addr)
 
 
+# Full or reduced mode (Phase 16.4). Without pycodec2, the native build or the system libcodec2, some tests skip and
+# the suite is smaller. The header says which mode ran; AUDIOLAB_REQUIRE_FULL=1 (CI's full job) turns every skip into
+# a failure, so a missing dependency cannot pass as a shorter green run. AUDIOLAB_ALLOW_SKIP (a substring of the skip
+# reason) exempts a known optional skip.
+_REQUIRE_FULL = os.environ.get("AUDIOLAB_REQUIRE_FULL") == "1"
+_ALLOW_SKIP = os.environ.get("AUDIOLAB_ALLOW_SKIP", "")
+
+
+def pytest_report_header(config):
+    try:
+        from audiolab.cli import selftest_mode
+        from audiolab.codecs import available_backends
+        mode, missing = selftest_mode(available_backends())
+        line = f"audio lab mode: {mode.upper()}" + (f" (missing backends: {', '.join(missing)})" if missing else "")
+    except Exception as e:  # noqa: BLE001 - the header must not stop the run
+        line = f"audio lab mode: UNKNOWN ({type(e).__name__}: {e})"
+    return [line + ("; AUDIOLAB_REQUIRE_FULL=1: a skip is a failure" if _REQUIRE_FULL else "")]
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    rep = outcome.get_result()
+    if _REQUIRE_FULL and rep.skipped:
+        reason = rep.longrepr[2] if isinstance(rep.longrepr, tuple) else str(rep.longrepr)
+        if not (_ALLOW_SKIP and _ALLOW_SKIP in reason):
+            rep.outcome = "failed"
+            rep.longrepr = f"AUDIOLAB_REQUIRE_FULL=1 and this test skipped: {reason}"
+
+
 @pytest.fixture(autouse=True)
 def offline(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", _guard)

@@ -47,8 +47,8 @@ echo Self-test ^(offline, no microphone or speaker^):
 if errorlevel 1 (echo [ERROR 14] The self-test failed. See the lines marked FAIL above. & goto :fail)
 echo.
 echo Installed. Start the lab with START_AUDIO_LAB.bat
-pause
+if not defined M17_NOPAUSE pause
 exit /b 0
 :fail
-pause
+if not defined M17_NOPAUSE pause
 exit /b 1
