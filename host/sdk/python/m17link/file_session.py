@@ -217,13 +217,19 @@ class FileTransferSession:
             return next((f for f in self.files if f.id == fid), None)
 
     def snapshot(self) -> dict:
+        # The endpoint is read before this session's lock is taken, never under it: the endpoint delivers a received
+        # file to _on_message while it holds its own lock, and _on_message takes this one. Taking them in the other
+        # order here deadlocked the UI thread against the receive thread (Phase 16.4, CI run 49663813626).
+        ep = self.ep
+        acks = ep.pending_acks() if ep else []
+        stats = dict(ep.stats.__dict__) if ep else {}
         with self._lock:
             radio = {}
             return {"connection": self.conn, "target": self.target, "own": self.own, "bearer": self.bearer_kind,
                     "ack_mode": self.ack_mode, "simulated": self.simulated, "last_error": self.last_error,
                     "files": [f.to_dict() for f in self.files[-200:]],
-                    "pending_acks": self.ep.pending_acks() if self.ep else [],
-                    "stats": dict(self.ep.stats.__dict__) if self.ep else {}, "radio": radio,
+                    "pending_acks": acks,
+                    "stats": stats, "radio": radio,
                     "mtu": self._mtu() if self.link else 0, "fragment_mtu": self.fragment_mtu,
                     "frame_loss_estimate": round(self.loss_est.frame_loss, 6),
                     "peer_received": list(self.peer_received)}

@@ -213,3 +213,35 @@ def test_fragment_size_choice_and_experimental_suggestion(session):
     g = s.suggest(100 * 1024)
     assert g["experimental"] and g["current_mtu"] == 1024 and g["expected_s"] <= g["current_expected_s"]
     assert s.snapshot()["fragment_mtu"] == 1024 and s.bearer_kind == "stream"     # nothing switched by itself
+
+
+def test_snapshot_reads_the_endpoint_without_the_session_lock(session):
+    """Lock order (Phase 16.4): the endpoint calls _on_message under its own lock, and _on_message takes the session's
+    lock. snapshot() must therefore never hold the session's lock while it asks the endpoint for anything, or a UI
+    refresh and a received file deadlock (seen once in CI on the Studio files test). Checked directly: while the
+    endpoint answers, another thread must be able to take the session's lock at once."""
+    s = session
+    open_sim(s)
+    ep = s.ep
+    free = []
+
+    def probe():
+        got = s._lock.acquire(timeout=0.5)
+        free.append(got)
+        if got:
+            s._lock.release()
+
+    real = ep.pending_acks
+
+    def checked():
+        t = threading.Thread(target=probe)
+        t.start()
+        t.join()
+        return real()
+
+    ep.pending_acks = checked
+    try:
+        s.snapshot()
+    finally:
+        ep.pending_acks = real
+    assert free == [True], "snapshot() held the session lock while it called the endpoint"

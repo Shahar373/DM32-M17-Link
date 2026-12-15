@@ -15,6 +15,9 @@ hardware-validated unless it says so. There are no public releases or tags yet.
 - `build_profiles.sh --prepare` applies the overlays without building; `--vars` and `--prepare` need no toolchain.
 - Audio lab self-test reports FULL or REDUCED mode and the missing backends; `--require-full` exits 2.
 - `.bat` launchers honour `M17_NOPAUSE` and `M17_NO_OPEN` for unattended runs.
+- SDK fix: `FileTransferSession.snapshot()` no longer holds the session lock while it reads the endpoint. A
+  received file and a UI refresh could deadlock (lock-order inversion; the Studio files test hung once in CI). Regression
+  test `test_snapshot_reads_the_endpoint_without_the_session_lock`.
 
 ### Memory and menus
 - Budget item M: Messenger V2, MEASURED +20,684 B flash / +712 B RAM, in FULL FEATURE; margin L kept (IR-19A-5).
