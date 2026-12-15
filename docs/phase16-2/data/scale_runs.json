@@ -1,0 +1,1044 @@
+{
+ "1": {
+  "what": "Phase 16.2 integrated endurance run, active workload (SIMULATED, offline, loopback)",
+  "label": "scale 1 stations (9ae9c43)",
+  "complete": true,
+  "minutes_planned": 6.0,
+  "minutes_actual": 6.01,
+  "stations": 1,
+  "events_per_s_target": 1.0,
+  "interruptions": false,
+  "machine": {
+   "platform": "Linux-6.18.44-fc-v1782-x86_64-with-glibc2.39",
+   "python": "3.12.3",
+   "cpus": 4,
+   "note": "development container: NOT Raspberry Pi numbers; other work ran in parallel"
+  },
+  "ingest": {
+   "events": 397,
+   "batches": 359,
+   "outcomes": {
+    "position": 345,
+    "duplicate": 38,
+    "late": 5,
+    "rejected": 3,
+    "no_fix": 6
+   }
+  },
+  "event_kinds": {
+   "normal": 300,
+   "duplicate": 38,
+   "no_fix_time": 7,
+   "late": 5,
+   "invalid": 3,
+   "no_fix": 6
+  },
+  "pagination": {
+   "home_pages": 8,
+   "home_items": 637,
+   "home_dup_ids": 0,
+   "gw_pages": 2,
+   "gw_items": 81
+  },
+  "faults": [],
+  "restarts": [],
+  "map_ws": {
+   "probes_sent": 72,
+   "delivered": 72,
+   "dropped_or_pending": 0,
+   "connects": 2,
+   "errors": 1,
+   "last_error": "ConnectionClosedError: received 1012 (service restart); then sent 1012 (service restart)",
+   "latency_ms": {
+    "n": 72,
+    "p50": 143.32,
+    "p95": 234.32,
+    "p99": 247.3,
+    "max": 249.12
+   }
+  },
+  "home_ws": {
+   "events": 1247,
+   "seq_gaps": 1206,
+   "repeats": 0,
+   "resyncs": 6,
+   "connects": 2,
+   "errors": 1
+  },
+  "api_errors": [
+   {
+    "t": 1.2,
+    "probe": "map_station_detail",
+    "code": 404
+   }
+  ],
+  "api_error_count": 1,
+  "latency_ms": {
+   "gateway_sim": {
+    "n": 1,
+    "p50": 41.48,
+    "p95": 41.48,
+    "p99": 41.48,
+    "max": 41.48
+   },
+   "map_probe": {
+    "n": 72,
+    "p50": 3.3,
+    "p95": 4.45,
+    "p99": 4.88,
+    "max": 5.01
+   },
+   "map_stations": {
+    "n": 72,
+    "p50": 2.61,
+    "p95": 4.03,
+    "p99": 4.59,
+    "max": 4.87
+   },
+   "home_overview": {
+    "n": 72,
+    "p50": 5.19,
+    "p95": 6.73,
+    "p99": 8.41,
+    "max": 45.44
+   },
+   "home_stations": {
+    "n": 72,
+    "p50": 2.74,
+    "p95": 3.8,
+    "p99": 4.1,
+    "max": 4.79
+   },
+   "home_messages": {
+    "n": 72,
+    "p50": 4.06,
+    "p95": 5.16,
+    "p99": 6.15,
+    "max": 6.48
+   },
+   "gateway_status": {
+    "n": 72,
+    "p50": 4.25,
+    "p95": 5.71,
+    "p99": 6.78,
+    "max": 7.65
+   },
+   "gateway_messages": {
+    "n": 72,
+    "p50": 7.43,
+    "p95": 11.39,
+    "p99": 12.15,
+    "max": 17.8
+   },
+   "map_history_station": {
+    "n": 12,
+    "p50": 6.26,
+    "p95": 8.08,
+    "p99": 9.2,
+    "max": 9.2
+   },
+   "map_history_bounds": {
+    "n": 12,
+    "p50": 1.83,
+    "p95": 2.27,
+    "p99": 4.53,
+    "max": 4.53
+   },
+   "home_receiver": {
+    "n": 12,
+    "p50": 39.73,
+    "p95": 45.73,
+    "p99": 66.2,
+    "max": 66.2
+   },
+   "home_system": {
+    "n": 12,
+    "p50": 11.89,
+    "p95": 14.47,
+    "p99": 14.54,
+    "max": 14.54
+   },
+   "map_page": {
+    "n": 6,
+    "p50": 1.8,
+    "p95": 2.62,
+    "p99": 2.62,
+    "max": 2.62
+   },
+   "map_static": {
+    "n": 42,
+    "p50": 2.99,
+    "p95": 5.13,
+    "p99": 8.21,
+    "max": 8.21
+   },
+   "home_page": {
+    "n": 6,
+    "p50": 3.05,
+    "p95": 5.68,
+    "p99": 5.68,
+    "max": 5.68
+   },
+   "home_static": {
+    "n": 24,
+    "p50": 2.72,
+    "p95": 5.1,
+    "p99": 5.28,
+    "max": 5.28
+   },
+   "gateway_page": {
+    "n": 6,
+    "p50": 4.14,
+    "p95": 4.87,
+    "p99": 4.87,
+    "max": 4.87
+   },
+   "gateway_static": {
+    "n": 18,
+    "p50": 3.42,
+    "p95": 4.36,
+    "p99": 4.58,
+    "max": 4.58
+   },
+   "gateway_sim_send": {
+    "n": 18,
+    "p50": 4.59,
+    "p95": 41.31,
+    "p99": 44.18,
+    "max": 44.18
+   },
+   "map_diagnostics": {
+    "n": 24,
+    "p50": 2.66,
+    "p95": 3.65,
+    "p99": 4.4,
+    "max": 4.4
+   },
+   "home_health": {
+    "n": 24,
+    "p50": 3.77,
+    "p95": 42.42,
+    "p99": 50.47,
+    "max": 50.47
+   },
+   "map_ingest": {
+    "n": 359,
+    "p50": 3.29,
+    "p95": 4.51,
+    "p99": 5.67,
+    "max": 7.36
+   },
+   "map_station_detail": {
+    "n": 11,
+    "p50": 1.49,
+    "p95": 2.01,
+    "p99": 2.01,
+    "max": 2.01
+   },
+   "home_page_walk": {
+    "n": 8,
+    "p50": 6.86,
+    "p95": 7.68,
+    "p99": 7.68,
+    "max": 7.68
+   },
+   "gateway_page_walk": {
+    "n": 2,
+    "p50": 13.07,
+    "p95": 13.07,
+    "p99": 13.07,
+    "max": 13.07
+   }
+  },
+  "exit_codes_on_stop": {
+   "gateway": 0,
+   "map": -15,
+   "home": 0
+  },
+  "processes": {
+   "gateway": {
+    "rss_kb_mean": 70939,
+    "rss_kb_p95": 71588,
+    "rss_kb_max": 71616,
+    "rss_kb_first": 69772,
+    "rss_kb_last": 71616,
+    "hwm_kb_last": 71616,
+    "rss_min_per_10min_kb": [
+     69772
+    ],
+    "rss_slope_kb_per_h_second_half": 11986.9,
+    "rss_floor_slope_kb_per_h": null,
+    "threads": [
+     24,
+     24,
+     23
+    ],
+    "fds": [
+     10,
+     11,
+     10
+    ],
+    "cpu_pct_mean": 11.96,
+    "cpu_pct_p95": 13.21,
+    "cpu_pct_max": 13.37,
+    "data_bytes": [
+     440656,
+     4431448
+    ]
+   },
+   "map": {
+    "rss_kb_mean": 54895,
+    "rss_kb_p95": 55872,
+    "rss_kb_max": 55932,
+    "rss_kb_first": 53084,
+    "rss_kb_last": 55932,
+    "hwm_kb_last": 55932,
+    "rss_min_per_10min_kb": [
+     53084
+    ],
+    "rss_slope_kb_per_h_second_half": 17726.4,
+    "rss_floor_slope_kb_per_h": null,
+    "threads": [
+     5,
+     5,
+     4
+    ],
+    "fds": [
+     12,
+     12,
+     12
+    ],
+    "cpu_pct_mean": 1.14,
+    "cpu_pct_p95": 1.27,
+    "cpu_pct_max": 1.34,
+    "data_bytes": [
+     218220,
+     4865860
+    ]
+   },
+   "home": {
+    "rss_kb_mean": 59642,
+    "rss_kb_p95": 62208,
+    "rss_kb_max": 62292,
+    "rss_kb_first": 56844,
+    "rss_kb_last": 62292,
+    "hwm_kb_last": 62292,
+    "rss_min_per_10min_kb": [
+     56844
+    ],
+    "rss_slope_kb_per_h_second_half": 36744.8,
+    "rss_floor_slope_kb_per_h": null,
+    "threads": [
+     12,
+     13,
+     11
+    ],
+    "fds": [
+     13,
+     16,
+     13
+    ],
+    "cpu_pct_mean": 1.06,
+    "cpu_pct_p95": 1.59,
+    "cpu_pct_max": 1.92,
+    "data_bytes": [
+     272252,
+     5375888
+    ]
+   }
+  }
+ },
+ "10": {
+  "what": "Phase 16.2 integrated endurance run, active workload (SIMULATED, offline, loopback)",
+  "label": "scale 10 stations (9ae9c43)",
+  "complete": true,
+  "minutes_planned": 6.0,
+  "minutes_actual": 6.01,
+  "stations": 10,
+  "events_per_s_target": 1.0,
+  "interruptions": false,
+  "machine": {
+   "platform": "Linux-6.18.44-fc-v1782-x86_64-with-glibc2.39",
+   "python": "3.12.3",
+   "cpus": 4,
+   "note": "development container: NOT Raspberry Pi numbers; other work ran in parallel"
+  },
+  "ingest": {
+   "events": 394,
+   "batches": 359,
+   "outcomes": {
+    "position": 337,
+    "late": 12,
+    "duplicate": 35,
+    "rejected": 2,
+    "no_fix": 8
+   }
+  },
+  "event_kinds": {
+   "normal": 292,
+   "late": 13,
+   "no_fix_time": 9,
+   "duplicate": 35,
+   "invalid": 2,
+   "no_fix": 8
+  },
+  "pagination": {
+   "home_pages": 8,
+   "home_items": 637,
+   "home_dup_ids": 0,
+   "gw_pages": 2,
+   "gw_items": 81
+  },
+  "faults": [],
+  "restarts": [],
+  "map_ws": {
+   "probes_sent": 72,
+   "delivered": 72,
+   "dropped_or_pending": 0,
+   "connects": 2,
+   "errors": 1,
+   "last_error": "ConnectionClosedError: received 1012 (service restart); then sent 1012 (service restart)",
+   "latency_ms": {
+    "n": 72,
+    "p50": 133.53,
+    "p95": 235.09,
+    "p99": 245.37,
+    "max": 248.14
+   }
+  },
+  "home_ws": {
+   "events": 1247,
+   "seq_gaps": 1206,
+   "repeats": 0,
+   "resyncs": 6,
+   "connects": 2,
+   "errors": 1
+  },
+  "api_errors": [
+   {
+    "t": 1.2,
+    "probe": "map_station_detail",
+    "code": 404
+   }
+  ],
+  "api_error_count": 1,
+  "latency_ms": {
+   "gateway_sim": {
+    "n": 1,
+    "p50": 40.71,
+    "p95": 40.71,
+    "p99": 40.71,
+    "max": 40.71
+   },
+   "map_probe": {
+    "n": 72,
+    "p50": 3.28,
+    "p95": 4.33,
+    "p99": 7.65,
+    "max": 8.66
+   },
+   "map_stations": {
+    "n": 72,
+    "p50": 3.65,
+    "p95": 5.25,
+    "p99": 5.85,
+    "max": 8.26
+   },
+   "home_overview": {
+    "n": 72,
+    "p50": 4.98,
+    "p95": 6.64,
+    "p99": 11.07,
+    "max": 39.72
+   },
+   "home_stations": {
+    "n": 72,
+    "p50": 2.74,
+    "p95": 4.33,
+    "p99": 5.81,
+    "max": 7.63
+   },
+   "home_messages": {
+    "n": 72,
+    "p50": 3.53,
+    "p95": 4.94,
+    "p99": 5.77,
+    "max": 6.16
+   },
+   "gateway_status": {
+    "n": 72,
+    "p50": 4.06,
+    "p95": 5.99,
+    "p99": 6.3,
+    "max": 6.99
+   },
+   "gateway_messages": {
+    "n": 72,
+    "p50": 6.8,
+    "p95": 10.6,
+    "p99": 11.37,
+    "max": 11.73
+   },
+   "map_history_station": {
+    "n": 12,
+    "p50": 2.88,
+    "p95": 3.36,
+    "p99": 4.33,
+    "max": 4.33
+   },
+   "map_history_bounds": {
+    "n": 12,
+    "p50": 1.79,
+    "p95": 2.41,
+    "p99": 3.34,
+    "max": 3.34
+   },
+   "home_receiver": {
+    "n": 12,
+    "p50": 40.61,
+    "p95": 50.65,
+    "p99": 60.67,
+    "max": 60.67
+   },
+   "home_system": {
+    "n": 12,
+    "p50": 11.49,
+    "p95": 12.94,
+    "p99": 13.15,
+    "max": 13.15
+   },
+   "map_page": {
+    "n": 6,
+    "p50": 2.19,
+    "p95": 2.59,
+    "p99": 2.59,
+    "max": 2.59
+   },
+   "map_static": {
+    "n": 42,
+    "p50": 3.05,
+    "p95": 4.87,
+    "p99": 8.4,
+    "max": 8.4
+   },
+   "home_page": {
+    "n": 6,
+    "p50": 3.48,
+    "p95": 3.71,
+    "p99": 3.71,
+    "max": 3.71
+   },
+   "home_static": {
+    "n": 24,
+    "p50": 3.12,
+    "p95": 4.09,
+    "p99": 4.57,
+    "max": 4.57
+   },
+   "gateway_page": {
+    "n": 6,
+    "p50": 4.12,
+    "p95": 5.54,
+    "p99": 5.54,
+    "max": 5.54
+   },
+   "gateway_static": {
+    "n": 18,
+    "p50": 4.33,
+    "p95": 5.8,
+    "p99": 6.58,
+    "max": 6.58
+   },
+   "gateway_sim_send": {
+    "n": 18,
+    "p50": 5.22,
+    "p95": 46.18,
+    "p99": 50.0,
+    "max": 50.0
+   },
+   "map_diagnostics": {
+    "n": 24,
+    "p50": 3.07,
+    "p95": 4.62,
+    "p99": 4.99,
+    "max": 4.99
+   },
+   "home_health": {
+    "n": 24,
+    "p50": 3.92,
+    "p95": 46.35,
+    "p99": 52.1,
+    "max": 52.1
+   },
+   "map_ingest": {
+    "n": 359,
+    "p50": 3.36,
+    "p95": 4.68,
+    "p99": 6.03,
+    "max": 7.33
+   },
+   "map_station_detail": {
+    "n": 11,
+    "p50": 1.47,
+    "p95": 1.95,
+    "p99": 1.95,
+    "max": 1.95
+   },
+   "home_page_walk": {
+    "n": 8,
+    "p50": 6.89,
+    "p95": 8.15,
+    "p99": 8.15,
+    "max": 8.15
+   },
+   "gateway_page_walk": {
+    "n": 2,
+    "p50": 9.16,
+    "p95": 9.16,
+    "p99": 9.16,
+    "max": 9.16
+   }
+  },
+  "exit_codes_on_stop": {
+   "gateway": 0,
+   "map": -15,
+   "home": 0
+  },
+  "processes": {
+   "gateway": {
+    "rss_kb_mean": 71071,
+    "rss_kb_p95": 71780,
+    "rss_kb_max": 71800,
+    "rss_kb_first": 69840,
+    "rss_kb_last": 71800,
+    "hwm_kb_last": 71800,
+    "rss_min_per_10min_kb": [
+     69840
+    ],
+    "rss_slope_kb_per_h_second_half": 13891.4,
+    "rss_floor_slope_kb_per_h": null,
+    "threads": [
+     25,
+     25,
+     23
+    ],
+    "fds": [
+     10,
+     11,
+     10
+    ],
+    "cpu_pct_mean": 12.14,
+    "cpu_pct_p95": 13.27,
+    "cpu_pct_max": 13.44,
+    "data_bytes": [
+     440656,
+     4431448
+    ]
+   },
+   "map": {
+    "rss_kb_mean": 54773,
+    "rss_kb_p95": 55664,
+    "rss_kb_max": 55680,
+    "rss_kb_first": 53032,
+    "rss_kb_last": 55680,
+    "hwm_kb_last": 55680,
+    "rss_min_per_10min_kb": [
+     53032
+    ],
+    "rss_slope_kb_per_h_second_half": 13514.7,
+    "rss_floor_slope_kb_per_h": null,
+    "threads": [
+     5,
+     5,
+     5
+    ],
+    "fds": [
+     12,
+     12,
+     12
+    ],
+    "cpu_pct_mean": 1.17,
+    "cpu_pct_p95": 1.32,
+    "cpu_pct_max": 1.41,
+    "data_bytes": [
+     218220,
+     4898724
+    ]
+   },
+   "home": {
+    "rss_kb_mean": 59456,
+    "rss_kb_p95": 61572,
+    "rss_kb_max": 61688,
+    "rss_kb_first": 56816,
+    "rss_kb_last": 61688,
+    "hwm_kb_last": 61688,
+    "rss_min_per_10min_kb": [
+     56816
+    ],
+    "rss_slope_kb_per_h_second_half": 29251.6,
+    "rss_floor_slope_kb_per_h": null,
+    "threads": [
+     12,
+     12,
+     11
+    ],
+    "fds": [
+     13,
+     16,
+     13
+    ],
+    "cpu_pct_mean": 1.07,
+    "cpu_pct_p95": 1.54,
+    "cpu_pct_max": 2.01,
+    "data_bytes": [
+     268129,
+     5388066
+    ]
+   }
+  }
+ },
+ "50": {
+  "what": "Phase 16.2 integrated endurance run, active workload (SIMULATED, offline, loopback)",
+  "label": "scale 50 stations (9ae9c43)",
+  "complete": false,
+  "minutes_planned": 6.0,
+  "minutes_actual": 3.75,
+  "stations": 50,
+  "events_per_s_target": 5.0,
+  "interruptions": false,
+  "machine": {
+   "platform": "Linux-6.18.44-fc-v1782-x86_64-with-glibc2.39",
+   "python": "3.12.3",
+   "cpus": 4,
+   "note": "development container: NOT Raspberry Pi numbers; other work ran in parallel"
+  },
+  "ingest": {
+   "events": 1242,
+   "batches": 1090,
+   "outcomes": {
+    "position": 1070,
+    "duplicate": 117,
+    "no_fix": 20,
+    "late": 29,
+    "rejected": 6
+   }
+  },
+  "event_kinds": {
+   "normal": 930,
+   "no_fix_time": 25,
+   "duplicate": 117,
+   "no_fix": 20,
+   "late": 27,
+   "invalid": 6
+  },
+  "pagination": {
+   "home_pages": 1,
+   "home_items": 4,
+   "home_dup_ids": 0,
+   "gw_pages": 1,
+   "gw_items": 18
+  },
+  "faults": [],
+  "restarts": [],
+  "map_ws": {
+   "probes_sent": 44,
+   "delivered": 44,
+   "dropped_or_pending": 0,
+   "connects": 1,
+   "errors": 0,
+   "last_error": "",
+   "latency_ms": {
+    "n": 44,
+    "p50": 122.57,
+    "p95": 234.89,
+    "p99": 243.63,
+    "max": 243.63
+   }
+  },
+  "home_ws": {
+   "events": 908,
+   "seq_gaps": 402,
+   "repeats": 0,
+   "resyncs": 2,
+   "connects": 1,
+   "errors": 0
+  },
+  "api_errors": [
+   {
+    "t": 1.3,
+    "probe": "map_station_detail",
+    "code": 404
+   }
+  ],
+  "api_error_count": 1,
+  "latency_ms": {
+   "gateway_sim": {
+    "n": 1,
+    "p50": 45.21,
+    "p95": 45.21,
+    "p99": 45.21,
+    "max": 45.21
+   },
+   "map_probe": {
+    "n": 44,
+    "p50": 2.99,
+    "p95": 3.8,
+    "p99": 6.88,
+    "max": 6.88
+   },
+   "map_stations": {
+    "n": 44,
+    "p50": 8.4,
+    "p95": 13.31,
+    "p99": 29.67,
+    "max": 29.67
+   },
+   "home_overview": {
+    "n": 44,
+    "p50": 5.15,
+    "p95": 6.19,
+    "p99": 63.56,
+    "max": 63.56
+   },
+   "home_stations": {
+    "n": 44,
+    "p50": 2.71,
+    "p95": 3.6,
+    "p99": 5.61,
+    "max": 5.61
+   },
+   "home_messages": {
+    "n": 44,
+    "p50": 3.41,
+    "p95": 4.97,
+    "p99": 5.39,
+    "max": 5.39
+   },
+   "gateway_status": {
+    "n": 44,
+    "p50": 4.38,
+    "p95": 6.16,
+    "p99": 7.57,
+    "max": 7.57
+   },
+   "gateway_messages": {
+    "n": 44,
+    "p50": 6.71,
+    "p95": 10.99,
+    "p99": 12.14,
+    "max": 12.14
+   },
+   "map_history_station": {
+    "n": 8,
+    "p50": 2.7,
+    "p95": 3.24,
+    "p99": 3.24,
+    "max": 3.24
+   },
+   "map_history_bounds": {
+    "n": 8,
+    "p50": 1.88,
+    "p95": 2.18,
+    "p99": 2.18,
+    "max": 2.18
+   },
+   "home_receiver": {
+    "n": 8,
+    "p50": 44.88,
+    "p95": 62.03,
+    "p99": 62.03,
+    "max": 62.03
+   },
+   "home_system": {
+    "n": 8,
+    "p50": 11.88,
+    "p95": 13.98,
+    "p99": 13.98,
+    "max": 13.98
+   },
+   "map_page": {
+    "n": 4,
+    "p50": 1.65,
+    "p95": 1.67,
+    "p99": 1.67,
+    "max": 1.67
+   },
+   "map_static": {
+    "n": 28,
+    "p50": 3.63,
+    "p95": 6.71,
+    "p99": 12.5,
+    "max": 12.5
+   },
+   "home_page": {
+    "n": 4,
+    "p50": 3.51,
+    "p95": 4.74,
+    "p99": 4.74,
+    "max": 4.74
+   },
+   "home_static": {
+    "n": 16,
+    "p50": 3.1,
+    "p95": 3.53,
+    "p99": 4.05,
+    "max": 4.05
+   },
+   "gateway_page": {
+    "n": 4,
+    "p50": 4.48,
+    "p95": 4.65,
+    "p99": 4.65,
+    "max": 4.65
+   },
+   "gateway_static": {
+    "n": 12,
+    "p50": 4.06,
+    "p95": 6.21,
+    "p99": 6.84,
+    "max": 6.84
+   },
+   "gateway_sim_send": {
+    "n": 12,
+    "p50": 5.41,
+    "p95": 40.99,
+    "p99": 52.3,
+    "max": 52.3
+   },
+   "map_diagnostics": {
+    "n": 16,
+    "p50": 5.08,
+    "p95": 7.01,
+    "p99": 7.12,
+    "max": 7.12
+   },
+   "home_health": {
+    "n": 16,
+    "p50": 3.76,
+    "p95": 4.49,
+    "p99": 6.89,
+    "max": 6.89
+   },
+   "map_ingest": {
+    "n": 1090,
+    "p50": 3.41,
+    "p95": 4.87,
+    "p99": 8.43,
+    "max": 12.67
+   },
+   "map_station_detail": {
+    "n": 7,
+    "p50": 1.5,
+    "p95": 1.76,
+    "p99": 1.76,
+    "max": 1.76
+   },
+   "home_page_walk": {
+    "n": 1,
+    "p50": 3.17,
+    "p95": 3.17,
+    "p99": 3.17,
+    "max": 3.17
+   },
+   "gateway_page_walk": {
+    "n": 1,
+    "p50": 4.38,
+    "p95": 4.38,
+    "p99": 4.38,
+    "max": 4.38
+   }
+  },
+  "processes": {
+   "gateway": {
+    "rss_kb_mean": 70840,
+    "rss_kb_p95": 71388,
+    "rss_kb_max": 71412,
+    "rss_kb_first": 69824,
+    "rss_kb_last": 71412,
+    "hwm_kb_last": 71412,
+    "rss_min_per_10min_kb": [
+     69824
+    ],
+    "rss_slope_kb_per_h_second_half": 21830.4,
+    "rss_floor_slope_kb_per_h": null,
+    "threads": [
+     25,
+     25,
+     23
+    ],
+    "fds": [
+     10,
+     11,
+     10
+    ],
+    "cpu_pct_mean": 11.89,
+    "cpu_pct_p95": 12.61,
+    "cpu_pct_max": 12.74,
+    "data_bytes": [
+     440656,
+     4431448
+    ]
+   },
+   "map": {
+    "rss_kb_mean": 55572,
+    "rss_kb_p95": 56864,
+    "rss_kb_max": 56864,
+    "rss_kb_first": 53004,
+    "rss_kb_last": 56864,
+    "hwm_kb_last": 56864,
+    "rss_min_per_10min_kb": [
+     53004
+    ],
+    "rss_slope_kb_per_h_second_half": 27503.9,
+    "rss_floor_slope_kb_per_h": null,
+    "threads": [
+     5,
+     5,
+     5
+    ],
+    "fds": [
+     12,
+     12,
+     12
+    ],
+    "cpu_pct_mean": 2.6,
+    "cpu_pct_p95": 2.86,
+    "cpu_pct_max": 2.87,
+    "data_bytes": [
+     218220,
+     5099404
+    ]
+   },
+   "home": {
+    "rss_kb_mean": 58847,
+    "rss_kb_p95": 60492,
+    "rss_kb_max": 60536,
+    "rss_kb_first": 56848,
+    "rss_kb_last": 60536,
+    "hwm_kb_last": 60536,
+    "rss_min_per_10min_kb": [
+     56848
+    ],
+    "rss_slope_kb_per_h_second_half": 24848.3,
+    "rss_floor_slope_kb_per_h": null,
+    "threads": [
+     12,
+     13,
+     11
+    ],
+    "fds": [
+     13,
+     16,
+     13
+    ],
+    "cpu_pct_mean": 1.04,
+    "cpu_pct_p95": 1.54,
+    "cpu_pct_max": 2.0,
+    "data_bytes": [
+     272423,
+     5032684
+    ]
+   }
+  }
+ }
+}
