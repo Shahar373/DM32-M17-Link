@@ -5,7 +5,7 @@ import json
 import xml.etree.ElementTree as ET
 
 import pytest
-from conftest import T0, ev
+from .conftest import T0, ev
 
 from m17link_station_map import export
 

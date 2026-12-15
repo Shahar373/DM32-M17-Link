@@ -20,7 +20,8 @@ import threading
 import uuid
 from typing import Any, Iterable, Iterator
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
+LEGACY_TOKEN_GRACE_DAYS = 30   # K12: lifetime given on upgrade to tokens that had no expiry
 
 
 def utcnow() -> str:
@@ -156,6 +157,17 @@ ALTER TABLE api_tokens ADD COLUMN expires_at TEXT;
     # never shown fresher than its report
     (4, """
 ALTER TABLE contacts ADD COLUMN loc_at TEXT;
+"""),
+    # Phase 16.2 K12: a token made before v3 had no expiry and stayed valid until revoked. On upgrade every such
+    # active token gets a grace deadline (LEGACY_TOKEN_GRACE_DAYS from the migration) and is marked legacy_grace, so
+    # the operator sees why it expires and replaces it. Runs once: a restart does not extend the deadline. A backup
+    # from before v5, restored later, is migrated when opened and gets its grace from that moment.
+    (5, f"""
+ALTER TABLE api_tokens ADD COLUMN legacy_grace INTEGER NOT NULL DEFAULT 0;
+UPDATE api_tokens SET legacy_grace = 1,
+    expires_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+{LEGACY_TOKEN_GRACE_DAYS} days')
+    WHERE expires_at IS NULL AND revoked = 0;
+UPDATE api_tokens SET legacy_grace = 1 WHERE expires_at IS NULL AND revoked = 1;
 """),
 ]
 

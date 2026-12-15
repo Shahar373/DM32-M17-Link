@@ -41,6 +41,13 @@ class Gateway:
             self.qr = QuickReplyProfiles(self.core)
         except ImportError:  # pragma: no cover
             pass
+        # K12 (Phase 16.2): tell the operator about tokens that only expire because of the upgrade grace
+        from . import auth as _A
+        self.legacy_token_notice = _A.legacy_notice(self.core.db)
+        if self.legacy_token_notice:
+            import sys
+            print(f"WARNING: {self.legacy_token_notice}", file=sys.stderr, flush=True)
+            self.core.db.system_event("warning", "auth.legacy_tokens", self.legacy_token_notice)
         if start:
             self.core.start()
 

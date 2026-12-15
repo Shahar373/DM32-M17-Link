@@ -419,6 +419,8 @@ def cmd_run(a) -> int:
         return 2
     if a.source:
         cfg.receiver.source = a.source
+    if getattr(a, "repeat", False):
+        cfg.receiver.synthetic_repeat = True     # IR-7: a long synthetic run is one session
     if a.device_name is not None:
         cfg.receiver.device_name = a.device_name
     if a.device_serial is not None:
@@ -624,6 +626,8 @@ def main(argv=None) -> int:
     p.add_argument("--no-lock", action="store_true", help="do not take the device lock (the caller holds it)")
     p.add_argument("--source", choices=["sdrconnect", "soapy", "pluto", "file", "synthetic"])
     p.add_argument("--seconds", type=float, default=0)
+    p.add_argument("--repeat", action="store_true",
+                   help="synthetic source: start the generated scene again at its end (one long session; IR-7)")
     p.add_argument("--no-telegram", action="store_true")
     p.add_argument("--device-name", help="SDRconnect receiver display name (default: the active one)")
     p.add_argument("--device-serial", help="SDRconnect receiver serial number (default: the active one)")

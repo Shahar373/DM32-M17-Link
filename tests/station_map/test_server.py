@@ -3,7 +3,7 @@ import json
 import time
 
 import pytest
-from conftest import T0, ev
+from .conftest import T0, ev
 from fastapi.testclient import TestClient
 
 from m17link_station_map import config as cfgmod

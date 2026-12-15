@@ -89,6 +89,8 @@ class Engine:
         self.last_event_time: float | None = None
         self.listeners: list[Callable[[], None]] = []
         self.allow_simulation = config.simulation_allowed
+        self.retention_counters = {"archived": 0, "revived": 0, "deleted_real": 0, "deleted_simulated": 0,
+                                   "last_run_t": None}
 
     # ---- public ---------------------------------------------------------------------------------------------
     def ingest(self, raw: Any, transport: str = "api") -> IngestResult:
@@ -135,8 +137,15 @@ class Engine:
             return IngestResult("rejected", None, vr.errors, vr.warnings)
         ev = vr.event
         assert ev is not None
-        src = self.sources.setdefault(ev.source, {"events": 0, "rejected": 0, "last_event": None,
-                                                  "transport": transport, "simulation": ev.simulation})
+        src = self.sources.get(ev.source)
+        if src is None:
+            # K18: bounded; a sender inventing source names cannot grow this without limit
+            while len(self.sources) >= max(16, int(self.config.retention.max_sources)):
+                oldest = min(self.sources, key=lambda k: self.sources[k]["last_event"] or 0.0)
+                del self.sources[oldest]
+                self.counters["sources_dropped"] = self.counters.get("sources_dropped", 0) + 1
+            src = self.sources[ev.source] = {"events": 0, "rejected": 0, "last_event": None,
+                                             "transport": transport, "simulation": ev.simulation}
         if not self.is_source_allowed(ev.source, ev.simulation):
             self.counters["untrusted"] += 1
             src["rejected"] += 1
@@ -153,6 +162,8 @@ class Engine:
         sid = self.aliases.resolve(ev.station_id)
         ev.station_id = sid
         st = self.stations.get(sid)
+        if st is None:
+            st = self._revive(sid)          # K18: an archived station heard again comes back with its history
         if st is not None and st.simulation != ev.simulation:
             # A station is real or simulated for life: simulated data must never update (or, through
             # "clear simulation", delete) a real station, and real reports never land on a simulated one.
@@ -314,7 +325,29 @@ class Engine:
                                  pos.receiver_id, pos.channel, pos.source, int(ev.simulation), int(late)))
         return "late" if late else "position"
 
+    def _revive(self, sid: str) -> Station | None:
+        st = self.store.load_archived(sid)
+        if st is not None:
+            self.stations[sid] = st
+            self.retention_counters["revived"] += 1
+        return st
+
     # ---- operator actions -----------------------------------------------------------------------------------
+    def restore_archived(self, station_id: str) -> bool:
+        """Bring an archived station back onto the map (it is archived again later if it stays silent)."""
+        with self.lock, self.store.lock:
+            if station_id in self.stations:
+                return True
+            st = self._revive(station_id)
+            if st is None:
+                return False
+            # counted from now, so the next maintenance does not archive it again at once
+            st.counters["restored_at"] = int(self.clock())
+            self.store.save_stations([st])
+            self.changed.add(station_id)
+        self._notify()
+        return True
+
     def set_favorite(self, station_id: str, fav: bool) -> bool:
         with self.lock, self.store.lock:
             st = self.stations.get(station_id)
@@ -328,7 +361,7 @@ class Engine:
 
     def delete_station(self, station_id: str) -> bool:
         with self.lock, self.store.lock:
-            if self.stations.pop(station_id, None) is None:
+            if self.stations.pop(station_id, None) is None and self.store.load_archived(station_id) is None:
                 return False
             self.store.delete_station(station_id)
             self._last_report.pop(station_id, None)
@@ -390,7 +423,66 @@ class Engine:
         mem_horizon = now - max(SEEN_MEMORY_S, self.config.dedupe_window_s)
         with self.lock:
             self._seen = OrderedDict((k, v) for k, v in self._seen.items() if v[1] >= mem_horizon)
-        return {"history_pruned": n_hist, "seen_pruned": n_seen}
+        ret = self.apply_retention(now)
+        return {"history_pruned": n_hist, "seen_pruned": n_seen, **ret}
+
+    def apply_retention(self, now: float | None = None) -> dict:
+        """K18: archive (non-destructive) and, only where a policy says so, delete inactive stations.
+
+        Inactivity is measured from the last report (or the first, or a manual restore). Favorites are exempt. Real
+        stations are deleted only with ``retention.delete_inactive_days`` > 0, which the operator sets."""
+        now = self.clock() if now is None else now
+        r = self.config.retention
+        arch_s = r.archive_inactive_days * 86400.0
+        del_real_s = r.delete_inactive_days * 86400.0
+        del_sim_s = r.simulation_delete_inactive_hours * 3600.0
+        to_archive: list[str] = []
+        to_delete: dict[str, bool] = {}          # station id -> simulated
+        with self.lock:
+            for sid, st in self.stations.items():
+                if st.favorite:
+                    continue
+                last = max(st.last_heard or st.first_heard or 0.0, float(st.counters.get("restored_at", 0)))
+                idle = now - last
+                limit = del_sim_s if st.simulation else del_real_s
+                if limit and idle > limit:
+                    to_delete[sid] = st.simulation
+                elif arch_s and idle > arch_s:
+                    to_archive.append(sid)
+        with self.lock, self.store.lock:
+            # stations archived earlier whose deletion time has come (not in memory any more)
+            if del_real_s:
+                for sid in self.store.expired_archived(now - del_real_s, False):
+                    to_delete.setdefault(sid, False)
+            if del_sim_s:
+                for sid in self.store.expired_archived(now - del_sim_s, True):
+                    to_delete.setdefault(sid, True)
+            if to_archive or to_delete:
+                self.store.begin()
+                try:
+                    self.store.archive_stations(to_archive)
+                    for sid in to_delete:
+                        self.store.delete_station(sid)
+                    self.store.commit()
+                except BaseException:
+                    self.store.rollback()
+                    raise
+            gone = set(to_archive) | set(to_delete)
+            for sid in gone:
+                if self.stations.pop(sid, None) is not None:
+                    self.removed.add(sid)
+                    self.changed.discard(sid)
+                self._last_report.pop(sid, None)
+            for sim in to_delete.values():
+                self.retention_counters["deleted_simulated" if sim else "deleted_real"] += 1
+            if to_delete:
+                dead = set(to_delete)
+                self._seen = OrderedDict((k, v) for k, v in self._seen.items() if v[0] not in dead)
+            self.retention_counters["archived"] += len(to_archive)
+            self.retention_counters["last_run_t"] = now
+        if gone:
+            self._notify()
+        return {"archived": len(to_archive), "deleted": len(to_delete)}
 
     def _notify(self) -> None:
         for cb in list(self.listeners):
@@ -465,4 +557,4 @@ class Engine:
         with_gps = sum(counts.get(k, 0) for k in (STATUS_CURRENT, STATUS_RECENT, STATUS_STALE, STATUS_OLD))
         return {"stations": n, "by_status": counts, "active": active, "with_position": with_gps,
                 "last_event_t": self.last_event_time, "counters": dict(self.counters),
-                "reject_reasons": dict(self.reject_reasons)}
+                "reject_reasons": dict(self.reject_reasons), "retention": dict(self.retention_counters)}

@@ -55,7 +55,8 @@ def serve(hs, host: str, port: int, banner: str = "") -> int:
                 except Exception as e:  # noqa: BLE001
                     print(f"configuration NOT reloaded (kept the running one): {e}", flush=True)
             old = {s: signal.signal(s, stop) for s in (signal.SIGTERM, signal.SIGINT)}
-            old[signal.SIGHUP] = signal.signal(signal.SIGHUP, hup)
+            if hasattr(signal, "SIGHUP"):              # Windows has no SIGHUP (Phase 16.2: Studio starts it there)
+                old[signal.SIGHUP] = signal.signal(signal.SIGHUP, hup)
             try:
                 yield
             finally:

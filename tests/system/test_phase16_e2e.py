@@ -12,7 +12,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from conftest import BASE, ingest_all, receive
+from .conftest import BASE, ingest_all, receive
 
 SMS = {"kind": "sms", "text": "hello from SIM1", "src": "SIM1"}
 
@@ -151,7 +151,7 @@ def test_s09_station_restart_keeps_data_and_reads_nothing_twice(tmp_path, make_h
 def test_s10_receiver_restart_after_a_crash_is_reported_and_not_resent(make_home):
     from m17link_sdr.runner import ReceiverRun, make_source
     from m17link_sdr.telegram import MockBotApi, TelegramError
-    from conftest import sdr_cfg
+    from .conftest import sdr_cfg
     hs = make_home()
     cfg = sdr_cfg(telegram=True)
     api = MockBotApi()

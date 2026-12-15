@@ -5,7 +5,7 @@ import struct
 from pathlib import Path
 
 import pytest
-from conftest import T0, ev
+from .conftest import T0, ev
 
 from m17link_station_map.adapters import m17
 from m17link_station_map.adapters.replay import ReplayAdapter

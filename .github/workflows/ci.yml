@@ -42,7 +42,9 @@ jobs:
         timeout-minutes: 20
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m pytest -q tests/integration tests/sdk tests/tools tests/sdr
+        # faulthandler_timeout: a test still running after 5 minutes dumps every thread's stack (diagnostic only;
+        # nothing is failed or skipped by it), so a hang shows where it is instead of a silent step timeout
+        run: python -m pytest -q -o faulthandler_timeout=300 tests/integration tests/sdk tests/tools tests/sdr
       - name: End-to-end voice+data through IQ and SP5WWP's independent decoders, and the cross-check (simulation)
         run: |
           sudo apt-get install -y -q libsndfile1-dev
@@ -138,6 +140,12 @@ jobs:
         run: python -m pytest -q tests/system
       - name: Unified offline demo (Gateway + Station Map + Home Station answer)
         run: python tools/demo/launch_demo.py --check
+      - name: All four application suites in ONE pytest process (Phase 16.2 K13; no conftest collision)
+        run: tools/scripts/build_codec2.sh && python -m pytest -q -p no:cacheprovider tests/gateway tests/home_station tests/station_map tests/system
+      - name: Studio service manager, launcher, portable device lock, CI policy (Phase 16.2)
+        run: python -m pytest -q tests/sdk/test_devlock_portable.py tests/tools/test_apps_launcher.py tests/tools/test_ci_policy.py tests/tools/test_systemd_units.py tests/tools/test_pi_validation.py
+      - name: Headless integrated simulation through the operator launcher
+        run: python tools/apps/m17link_apps.py simulation --headless --check
 
   apps-arm64:
     # Phase 16I: the Python applications on an ARM64 runner (a Raspberry Pi 4/5 runs aarch64). Development numbers
@@ -303,6 +311,51 @@ jobs:
             sdr_dataset.txt
             sdr_bench_windows.json
 
+  windows-apps:
+    # Phase 16.2 K16/16.2F: the Python applications on Windows (Python 3.12 x64, MSVC core library). The device
+    # lock, the Station Map, the Studio service manager and the operator launchers, from a folder whose path has a
+    # space and Hebrew letters. SIMULATION only: no serial port, no SDR, no radio, no Telegram.
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: x64
+      - name: Python packages
+        run: python -m pip install -r gateway/requirements.txt -r station_map/requirements.txt -r home_station/requirements.txt -r sdr/requirements.txt pytest httpx websockets
+      - name: Native core library (MSVC)
+        run: |
+          cmake -S . -B build -DM17LINK_TESTS=OFF
+          cmake --build build --config Release --target m17link_core
+      - name: Portable device lock (K16), launcher, CI policy
+        run: python -m pytest -q -p no:cacheprovider tests/sdk/test_devlock.py tests/sdk/test_devlock_portable.py tests/tools/test_apps_launcher.py tests/tools/test_ci_policy.py
+      - name: Station Map and Studio service manager on Windows
+        run: python -m pytest -q -p no:cacheprovider tests/station_map tests/system/test_studio_services.py
+      - name: Launchers from a path with a space and Hebrew letters (M17_NOPAUSE; nothing transmitted)
+        shell: pwsh
+        run: |
+          $he = -join [char[]](0x05E7, 0x05E9, 0x05E8)
+          $dst = Join-Path $env:RUNNER_TEMP "M17 Link $he"
+          New-Item -ItemType Directory -Force $dst | Out-Null
+          git archive --format=zip -o "$env:RUNNER_TEMP\src.zip" HEAD
+          Expand-Archive "$env:RUNNER_TEMP\src.zip" -DestinationPath $dst
+          Copy-Item -Recurse build (Join-Path $dst "build")
+          $env:M17_NOPAUSE = "1"
+          $env:M17LINK_NO_VENV = "1"
+          $env:M17LINK_DATA = Join-Path $env:RUNNER_TEMP "data $he"
+          foreach ($cmd in @("VERIFY.bat", "SIMULATION.bat --headless --check", "DIAGNOSTICS.bat", "SUPPORT_REPORT.bat", "OPEN_LOGS.bat --print-only")) {
+            Write-Host "== $cmd"
+            & cmd.exe /d /c "`"$dst\windows\$($cmd.Split(' ')[0])`" $($cmd.Split(' ', 2)[1])"
+            if ($LASTEXITCODE -ne 0) { throw "$cmd failed ($LASTEXITCODE)" }
+          }
+          if (-not (Get-ChildItem -Recurse (Join-Path $env:M17LINK_DATA "Studio\reports") -Filter *.zip)) { throw "no support report" }
+          Write-Host "== tools\demo\launch_demo.bat --check (K16)"
+          $env:PYTHON = "python"
+          & cmd.exe /d /c "`"$dst\tools\demo\launch_demo.bat`" --check"
+          if ($LASTEXITCODE -ne 0) { throw "launch_demo.bat --check failed ($LASTEXITCODE)" }
+
   windows-msvc:
     runs-on: windows-2022
     steps:
@@ -372,16 +425,24 @@ jobs:
         run: |
           python tools/preflight/m17link_preflight.py --firmware firmware/_work/pr/build/m17link-daily-rx-only-novoice --release-only --json fw_preflight.json | tee fw_preflight.txt
           python tools/preflight/check_fw_report.py fw_preflight.json
-      - name: "Collect the released image: daily-rx-only-novoice only (no c2fx, no stock codec bytes)"
+      - name: "Collect NON-BINARY evidence only (Phase 16.2, K7: no firmware image is uploaded from CI)"
+        # The repository is public: a workflow artifact can be downloaded by any signed-in user for the retention
+        # period, so it is distribution. The images are built and checked above and stay on the runner. Uploaded: the
+        # build and preflight reports, the stack reports, sizes, flags, version and the image's SHA-256 (so a local
+        # build can be compared with the CI one).
         run: |
-          d=fw-out/daily-rx-only-novoice; mkdir -p $d
+          d=fw-evidence; mkdir -p $d
           b=firmware/_work/pr/build/m17link-daily-rx-only-novoice
-          cp $b/rfoundry_dm32.bin $b/rfoundry_dm32.map $b/flags $b/version $d/
-          cp build-checks.txt fw_preflight.txt $d/
+          cp $b/flags $b/version $d/
+          cp build-checks.txt build-checks-rxtx.txt fw_preflight.txt fw_preflight.json $d/
+          cp pf-*.json stack-*.txt $d/
+          python tools/repo/firmware_evidence.py --build-root firmware/_work/pr/build --out $d/firmware_sizes.json
+          python tools/repo/check_no_binaries.py $d
       - uses: actions/upload-artifact@v4
         with:
-          name: firmware-daily-rx-only-novoice
-          path: fw-out/daily-rx-only-novoice
+          name: firmware-evidence
+          path: fw-evidence
+          retention-days: 30
 
   codec2-research:
     # Codec 2 research (research/codec2, Phases 5A and 5B): host unit tests of c2x1600, the encoder pitch gate, the ARM
@@ -415,7 +476,12 @@ jobs:
           done
 
   release:
-    # Alpha 0.2 hardware-validation candidate: collects the tested artifacts; install_ready stays false.
+    # Alpha 0.2 hardware-validation candidate: the release is ASSEMBLED and CHECKED here, but since Phase 16.2 (K7) the
+    # zip is not uploaded: it contains the firmware image, and a workflow artifact on a public repository is
+    # distribution. The image is rebuilt on this runner from the pinned tree (the same build the firmware job checks);
+    # only the manifest, the checksums and the release preflight report leave the job. The owner assembles the
+    # downloadable candidate locally (docs/phase16-2/CI_REPORT.md). Not a required check; not run on pull requests.
+    if: github.event_name != 'pull_request'
     needs: [linux, windows-validation, firmware]
     runs-on: ubuntu-24.04
     steps:
@@ -429,24 +495,37 @@ jobs:
           path: in/win
       - uses: actions/download-artifact@v4
         with:
-          name: firmware-daily-rx-only-novoice
-          path: in/fw
-      - uses: actions/download-artifact@v4
-        with:
           name: windows-selftest
           path: in/evidence
       - uses: actions/download-artifact@v4
         with:
           name: linux-results
           path: in/linux
-      - name: Assemble and check the release
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware-evidence
+          path: in/fw-evidence
+      - name: Rebuild the RX-only image on this runner (never uploaded)
         run: |
-          cp in/linux/conformance.json in/fw/fw_preflight.txt in/fw/build-checks.txt in/evidence/
+          firmware/scripts/fetch_radiofoundry.sh && firmware/scripts/fetch_toolchain.sh
+          firmware/scripts/build_profiles.sh daily-rx-only-novoice > build-checks.txt
+          python tools/repo/firmware_evidence.py --build-root firmware/_work/pr/build --out rebuilt_sizes.json
+          python tools/repo/firmware_evidence.py --compare in/fw-evidence/firmware_sizes.json rebuilt_sizes.json \
+            --profile m17link-daily-rx-only-novoice
+      - name: Assemble and check the release (kept on the runner)
+        run: |
+          mkdir -p in/fw
+          b=firmware/_work/pr/build/m17link-daily-rx-only-novoice
+          cp $b/rfoundry_dm32.bin $b/rfoundry_dm32.map $b/flags $b/version in/fw/
+          cp build-checks.txt in/fw/
+          cp in/linux/conformance.json in/fw-evidence/fw_preflight.txt in/fw-evidence/build-checks.txt in/evidence/
           WIN_DIR=in/win FW_DIR=in/fw EVIDENCE_DIR=in/evidence tools/scripts/package_release.sh
+          mkdir -p release-evidence
+          cp build/M17Link-alpha-0.2/RELEASE_MANIFEST.json build/M17Link-alpha-0.2/SHA256SUMS.txt \
+             build/M17Link-alpha-0.2.zip.sha256 build/release_preflight.json release-evidence/
+          python tools/repo/check_no_binaries.py release-evidence
       - uses: actions/upload-artifact@v4
         with:
-          name: M17Link-alpha-0.2
-          path: |
-            build/M17Link-alpha-0.2.zip
-            build/M17Link-alpha-0.2.zip.sha256
-            build/release_preflight.json
+          name: release-evidence-alpha-0.2
+          path: release-evidence
+          retention-days: 30

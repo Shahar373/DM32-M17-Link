@@ -7,7 +7,7 @@ import wave
 import numpy as np
 import pytest
 
-from conftest import make_cfg
+from .conftest import make_cfg
 from m17link_gateway import voice as V
 from m17link_gateway.app import Gateway
 from m17link_gateway.core import wait_until

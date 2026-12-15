@@ -12,6 +12,13 @@ from m17link import vdata as V  # noqa: E402
 from m17link.messenger import Conn, Messenger, MessengerError, State  # noqa: E402
 
 
+# Upper bound for waits on a condition that must become true. run() returns as soon as the condition holds,
+# so a generous bound costs nothing on a healthy run; it only keeps a busy CI runner from failing the test
+# (a 3 s budget was missed once on a loaded GitHub runner while the same commit passed in a parallel run).
+# Windows in which nothing may happen (run(m, 0.3) without an assert) keep their short duration.
+WAIT = 15.0
+
+
 def run(m, seconds=0.6, until=None):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
@@ -34,7 +41,7 @@ def ms(tmp_path):
 def arm(m, sim):
     m.request_arm()
     assert sim.confirm()                      # the operator's answer on the radio
-    assert run(m, 1.0, lambda: m.radio.get("armed"))
+    assert run(m, WAIT, lambda: m.radio.get("armed"))
 
 
 def test_compose_checks(ms):
@@ -58,7 +65,7 @@ def test_nothing_goes_out_without_the_operator(ms):
     assert m.find(local).state == State.QUEUED and sim.heard == []
     assert not sim.arm_pending and not sim.armed          # connecting never asks the radio to arm
     m.submit(local)
-    run(m, 0.5, lambda: m.find(local).state == State.FAILED)
+    run(m, WAIT, lambda: m.find(local).state == State.FAILED)
     assert m.find(local).state == State.FAILED and "not armed" in m.find(local).error
     assert sim.heard == [] and sim.counters.tx_bursts == 0
     # asking is not arming: only the radio's own confirmation arms it
@@ -74,7 +81,7 @@ def test_receipt_rides_back_on_the_peers_voice(ms):
     m.on("message_state", lambda x: states.append(x.state))
     local = m.compose("N0PEER", "Meet at 6", receipt=True)
     m.submit(local)
-    assert run(m, 3.0, lambda: m.find(local).state == State.DELIVERED)
+    assert run(m, WAIT, lambda: m.find(local).state == State.DELIVERED)
     assert [s for s in (State.SUBMITTED, State.SENDING, State.SENT, State.DELIVERED) if s in states] == \
         [State.SUBMITTED, State.SENDING, State.SENT, State.DELIVERED]
     dst, t, data = sim.heard[0]
@@ -89,7 +96,7 @@ def test_plain_sms_and_one_transmission_at_a_time(ms):
     b = m.compose("@ALL", "second to all")
     m.submit(a)
     m.submit(b)
-    assert run(m, 3.0, lambda: m.find(b).state == State.SENT)
+    assert run(m, WAIT, lambda: m.find(b).state == State.SENT)
     assert m.find(a).state == State.SENT and m.find(a).kind == "sms"
     assert [h[1] for h in sim.heard] == [0x05, 0x05] and sim.heard[1][0] == "@ALL"
     assert not m.find(b).receipt                           # no receipts from a broadcast
@@ -102,7 +109,7 @@ def test_incoming_voice_packet_and_stations(ms):
     sim.say("over voice+data")
     sim.say("over packet", voice=False)
     sim.report_battery(7100, 55)
-    assert run(m, 2.0, lambda: len(got) == 2 and m.contacts.get("N0PEER") and m.contacts["N0PEER"].battery_mv)
+    assert run(m, WAIT, lambda: len(got) == 2 and m.contacts.get("N0PEER") and m.contacts["N0PEER"].battery_mv)
     assert {g.via for g in got} == {"voice", "sms"} and m.unread() == 2
     m.mark_read(got[0].local)
     assert m.unread() == 1
@@ -115,12 +122,12 @@ def test_receipts_we_owe_wait_for_the_operator(tmp_path):
     sim = m.connect_simulation(reply_delay=0.05)
     arm(m, sim)
     sim.say("please confirm", receipt=True)
-    assert run(m, 2.0, lambda: any(x.kind == "receipt" for x in m.messages))
+    assert run(m, WAIT, lambda: any(x.kind == "receipt" for x in m.messages))
     r = next(x for x in m.messages if x.kind == "receipt")
     run(m, 0.3)
     assert r.state == State.QUEUED and sim.heard == []     # queued, not sent
     m.submit(r.local)
-    assert run(m, 2.0, lambda: r.state == State.SENT)
+    assert run(m, WAIT, lambda: r.state == State.SENT)
     incoming = next(x for x in m.messages if x.direction == "in")
     msg = V.decode(sim.heard[0][2])
     assert sim.heard[0][1] == 0x00 and msg.type == V.ACK and msg.as_ack()[0] == incoming.wire_id
@@ -223,13 +230,13 @@ def test_link_loss_fails_the_transmission_and_recovers(ms):
     sim.reply_delay = 5.0
     local = m.compose("N0PEER", "cut off")
     m.submit(local)
-    run(m, 2.0, lambda: m.find(local).state in (State.SENDING, State.SENT))
+    run(m, WAIT, lambda: m.find(local).state in (State.SENDING, State.SENT))
     sim.lose_link()
-    assert run(m, 2.0, lambda: m.conn == Conn.RECONNECTING)
+    assert run(m, WAIT, lambda: m.conn == Conn.RECONNECTING)
     assert m.stats.link_losses >= 1
     sim.lose_link(False)
     m.reconnect_backoff = 0.05
-    assert run(m, 5.0, lambda: m.conn == Conn.CONNECTED)
+    assert run(m, WAIT, lambda: m.conn == Conn.CONNECTED)
     assert Conn.RECONNECTING in conns and m.stats.reconnects >= 1
     assert m.find(local).state in (State.SENT, State.FAILED)  # never silently resent
     with pytest.raises(MessengerError):

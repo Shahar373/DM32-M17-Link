@@ -708,7 +708,15 @@
     };
     window.addEventListener("hashchange", () => S.user && route());
     setInterval(() => { if (S.user && ["overview", "system", "receiver", "telegram"].includes(S.page)) scheduleRefresh(0); }, 15000);
-    if (S.token) login(S.token, localStorage.getItem("m17hs.remember") === "1").catch(() => logout(false));
+    // Phase 16.2: Studio (and the demo launcher) open the page with #token=... once; the token goes to session
+    // storage only (not remembered), and the address bar is cleaned before anything else runs. A fragment is never
+    // sent to the server, so it does not reach a log.
+    const hm = location.hash.match(/^#token=([^&]+)$/);
+    if (hm) {
+      S.token = decodeURIComponent(hm[1]);
+      history.replaceState(null, "", location.pathname + location.search + "#overview");
+      login(S.token, false).catch(() => logout(true));
+    } else if (S.token) login(S.token, localStorage.getItem("m17hs.remember") === "1").catch(() => logout(false));
     else $("#login").classList.remove("hidden");
   }
   init();

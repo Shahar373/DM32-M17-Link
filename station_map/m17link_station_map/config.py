@@ -47,6 +47,34 @@ class HistoryConfig:
 
 
 @dataclass
+class RetentionConfig:
+    """Bounded station records (Phase 16.2, K18). Favorites are never archived or deleted.
+
+    * Archiving is NOT a deletion: a station not heard for ``archive_inactive_days`` leaves memory and the map; its
+      record, track and settings stay in the database, it is listed under /api/v1/stations-archive and comes back by
+      itself when it is heard again (or with the "restore" action). 0 = never.
+    * Deleting removes the record and its track. For REAL stations it happens only when the operator sets
+      ``delete_inactive_days`` (default 0 = never). SIMULATED stations are demo data: deleted after
+      ``simulation_delete_inactive_hours`` (0 = never).
+    """
+    archive_inactive_days: float = 30.0
+    delete_inactive_days: float = 0.0
+    simulation_delete_inactive_hours: float = 24.0
+    max_sources: int = 256              # per-source counters kept in memory (oldest dropped first)
+
+    def check(self) -> None:
+        for k in ("archive_inactive_days", "delete_inactive_days", "simulation_delete_inactive_hours"):
+            v = getattr(self, k)
+            if not isinstance(v, (int, float)) or v < 0 or v > 36500:
+                raise ValueError(f"retention.{k} must be 0..36500 (0 = never)")
+        if self.delete_inactive_days and self.archive_inactive_days and \
+                self.delete_inactive_days < self.archive_inactive_days:
+            raise ValueError("retention.delete_inactive_days must not be shorter than archive_inactive_days")
+        if not 16 <= int(self.max_sources) <= 100000:
+            raise ValueError("retention.max_sources must be 16..100000")
+
+
+@dataclass
 class Config:
     host: str = "127.0.0.1"
     port: int = 8417
@@ -55,6 +83,7 @@ class Config:
     tile_cache_mb: int = 32
     thresholds: StatusThresholds = field(default_factory=StatusThresholds)
     history: HistoryConfig = field(default_factory=HistoryConfig)
+    retention: RetentionConfig = field(default_factory=RetentionConfig)
     allowed_sources: list[str] = field(default_factory=lambda: ["file-replay"])
     simulation_allowed: bool = True
     reject_null_island: bool = True
@@ -118,6 +147,7 @@ def load(path: Path | None = None, overrides: dict | None = None) -> Config:
     if overrides:
         _merge(cfg, {k: v for k, v in overrides.items() if v is not None})
     cfg.thresholds.check()
+    cfg.retention.check()
     return cfg
 
 

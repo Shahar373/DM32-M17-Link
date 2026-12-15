@@ -110,6 +110,13 @@ ALTER TABLE stations ADD COLUMN loc_at TEXT;
 ]
 
 
+# Phase 16.2H: indexes that only speed up reads. Created at open with IF NOT EXISTS and WITHOUT a schema version
+# change, so a database stays readable by the previous release after a rollback (that release refuses a newer
+# user_version). messages_src_fwd covers the conversations query (src, last time, attention count): 100 000 messages,
+# 175 ms -> 29 ms on a desktop CPU (docs/phase16-2/PERFORMANCE.md).
+READ_INDEXES = ["CREATE INDEX IF NOT EXISTS messages_src_fwd ON messages(src, received_at, fwd_state)"]
+
+
 class DatabaseError(RuntimeError):
     pass
 
@@ -160,6 +167,9 @@ class Database:
                         self.conn.execute("ROLLBACK")
                         raise
                     done.append(n)
+            if self.version() >= 1:
+                for stmt in READ_INDEXES:
+                    self.conn.execute(stmt)
         return done
 
     # ---- access ------------------------------------------------------------------------------------------------
