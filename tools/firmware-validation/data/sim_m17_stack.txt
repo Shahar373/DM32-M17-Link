@@ -1,5 +1,5 @@
 # SYNTHETIC answer of `view --section m17_stack` for the toolkit's offline mode and tests. NOT a radio reading:
-# the values are the Phase 16.1 static worst cases of m17link-lean plus a few bytes, chosen by hand
+# each task at the least free space the static analysis allows: its free figure in m17link-lean plus the 128 B margin
 m17_stack.built=1
 m17_stack.schema=1
 m17_stack.units=bytes
@@ -22,7 +22,7 @@ stk.radio=864
 stk.ui=768
 stk.audio=1748
 stk.dmr=836
-stk.dmrrf=436
+stk.dmrrf=564
 stk.gps=1116
 stk.Tmr_Svc=660
 stk.IDLE=248

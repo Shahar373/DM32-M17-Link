@@ -18,7 +18,8 @@ as tools/diagnostics/fw_identify.py and hw_collect.py. Everything else works off
     fwval.py open [RESULTS]                 open the results folder
 
 Results go to tools/firmware-validation/results/<UTC time>_<command>/ unless --out names a folder.
-States: PASS, FAIL, BLOCKED (could not run: no port, no client, section not built), NOT VERIFIED (simulation or
+States: PASS, WARN (a task read less free stack than the static analysis allows, but still at least 128 B: report it),
+FAIL, BLOCKED (could not run: no port, no client, section not built), NOT VERIFIED (simulation or
 static figures only; never counts as a hardware result). Exit status: 0 nothing failed; 1 a FAIL; 2 bad input or a
 blocked step the command needed.
 """
@@ -46,6 +47,7 @@ DEFAULT_CLIENT = ROOT / "firmware" / "_work" / "pr" / "tools" / "rfoundry_debug.
 TOOLKIT_VERSION = "1.0.0"
 STACK_SCHEMA = 1          # the m17_stack schema this tool reads (core/m17link/m17link_stack_view.h)
 WARN_BYTES = 128          # below this a task has eaten into the static check's margin
+STATIC_MARGIN = 128       # stack_check.py --margin: its "free" figures are net of this
 FAIL_BYTES = 64           # RadioFoundry's tests/hil/test_task_stacks.py asks every task to keep 64 B
 
 PORT_RE = re.compile(r"^(COM[1-9][0-9]{0,2}|/dev/tty[A-Za-z0-9._-]{1,32})$")
@@ -54,7 +56,7 @@ KV_RE = re.compile(r"^\s*([A-Za-z_][\w.\-]*)\s*=\s*(.*?)\s*$")
 # The only debug-client requests this tool sends. Anything else is refused before a process starts
 ALLOWED_REQUESTS = (("version",), ("support",), ("view", "--section", "m17_stack"), ("view", "--section", "tasks"),
                     ("view", "--section", "m17link"))
-PASS, FAIL, BLOCKED, NOT_VERIFIED = "PASS", "FAIL", "BLOCKED", "NOT VERIFIED"
+PASS, WARN, FAIL, BLOCKED, NOT_VERIFIED = "PASS", "WARN", "FAIL", "BLOCKED", "NOT VERIFIED"
 
 
 # ---- small helpers ---------------------------------------------------------------------------------------------------
@@ -173,15 +175,27 @@ def judge_stack(measured: dict, expected: dict | None, source: str) -> dict:
                "used_bytes": (size - free) if size is not None else None,
                "used_pct": round(100.0 * (size - free) / size, 1) if size else None,
                "static_free_bytes": e.get("official_free"), "refined_free_bytes": e.get("refined_free")}
+        static_free = e.get("official_free")
+        # the static checker's "free" is what is left AFTER its 128 B margin (stack_check.py: free = stack - (deepest +
+        # port overhead + margin)), so on the radio a task should never read less than static free + margin
+        predicted = static_free + STATIC_MARGIN if static_free is not None else None
+        row["predicted_min_free_bytes"] = predicted
         if free < FAIL_BYTES:
             row["state"] = FAIL
         elif free < WARN_BYTES:
             row["state"] = FAIL
             notes.append(f"{name}: {free} B free, below the {WARN_BYTES} B static margin")
+        elif predicted is not None and free < predicted:
+            # still inside the margin rule, but deeper than the static worst case: the static analysis missed a path
+            row["state"] = WARN
+            notes.append(f"{name}: {free} B free, less than the static analysis predicts ({predicted} B = "
+                         f"{static_free} B + {STATIC_MARGIN} B margin): report it")
         else:
             row["state"] = PASS
         if row["state"] == FAIL:
             state = FAIL
+        elif row["state"] == WARN and state == PASS:
+            state = WARN
         rows.append(row)
     if expected:
         missing = sorted(set(exp_tasks) - {KERNEL_NAMES.get(n, n) for n in measured["tasks"]} - {"start-up", "irq"})
@@ -371,15 +385,17 @@ def cmd_stack(a) -> int:
     write_result(d, "stack", res)
     print_stack(res)
     print(f"({d})")
-    return {PASS: 0, FAIL: 1}.get(res["state"], 2)
+    return {PASS: 0, WARN: 0, FAIL: 1}.get(res["state"], 2)
 
 
 def print_stack(res: dict) -> None:
     print(f"stack ({res.get('kind')}, source {res.get('source', '-')}): {res['state']}")
     for r in res.get("rows", []):
         size = f"{r['stack_bytes']:5}" if r["stack_bytes"] is not None else "    ?"
-        stat = f"{r['static_free_bytes']:5}" if r.get("static_free_bytes") is not None else "    ?"
-        print(f"  [{r['state']:4}] {r['task']:10} free {r['free_bytes']:5} B of {size} B  (static worst case {stat} B)")
+        pred = r.get("predicted_min_free_bytes")
+        pred = f"{pred:5}" if pred is not None else "    ?"
+        print(f"  [{r['state']:4}] {r['task']:10} free {r['free_bytes']:5} B of {size} B  "
+              f"(static analysis: at least {pred} B)")
     for n in res.get("notes", []):
         print("  note: " + n)
 
@@ -395,7 +411,7 @@ def cmd_simulate(a) -> int:
     steps.append({"step": "stack (m17_stack, synthetic)", "result": j["state"]})
     j_old = stack_from_texts(None, tasks, prof)
     steps.append({"step": "stack (tasks fallback, synthetic)", "result": j_old["state"]})
-    bad = stack_from_texts(m17.replace("stk.dmrrf=436", "stk.dmrrf=40"), None, prof)
+    bad = stack_from_texts(m17.replace("stk.dmrrf=564", "stk.dmrrf=40"), None, prof)
     steps.append({"step": "stack (synthetic low dmrrf must FAIL)", "result": PASS if bad["state"] == FAIL else FAIL})
     blk = stack_from_texts("m17_stack.built=0\n", None, prof)
     steps.append({"step": "stack (image without section must be BLOCKED)", "result": PASS if blk["state"] == BLOCKED else FAIL})

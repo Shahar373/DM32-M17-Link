@@ -27,7 +27,7 @@ EXPECTED = {"tasks": {"ui": {"stack": 2288, "official_free": 640, "refined_free"
 def test_parse_m17_stack_reads_every_key():
     m = fwval.parse_m17_stack(SIM)
     assert m["built"] == 1 and m["schema"] == 1 and m["units"] == "bytes" and m["valid"] == 1
-    assert m["tasks"]["dmrrf"] == 436 and m["tasks"]["Tmr_Svc"] == 660 and len(m["tasks"]) == 11
+    assert m["tasks"]["dmrrf"] == 564 and m["tasks"]["Tmr_Svc"] == 660 and len(m["tasks"]) == 11
     assert m["heap_min_free"] == 3980 and m["irq_free"] == 1624 and m["margin_build"] == 1
 
 
@@ -43,6 +43,17 @@ def test_judge_pass_and_joins_expected_sizes_with_kernel_names():
 def test_threshold_boundaries(free, state):
     text = SIM.replace("stk.ui=768", f"stk.ui={free}")
     assert fwval.judge_stack(fwval.parse_m17_stack(text), None, "m17_stack")["state"] == state
+
+
+@pytest.mark.parametrize("idle,state", [(247, "WARN"), (248, "PASS"), (128, "WARN"), (127, "FAIL"), (120, "FAIL")])
+def test_reading_below_the_static_prediction_is_reported(idle, state):
+    """The static checker's free figure is net of its 128 B margin, so the idle task (static 120 B) must read at least
+    248 B on a radio. Below that but at or above 128 B: the static analysis missed a path (WARN, reported); below
+    128 B: FAIL, as for any task"""
+    text = SIM.replace("stk.IDLE=248", f"stk.IDLE={idle}")
+    j = fwval.judge_stack(fwval.parse_m17_stack(text), EXPECTED, "m17_stack")
+    assert j["state"] == state
+    assert {r["task"]: r for r in j["rows"]}["IDLE"]["predicted_min_free_bytes"] == 248
 
 
 def test_invalid_snapshot_fails_and_untracked_is_reported():
@@ -169,7 +180,8 @@ int main(void) {
     m = fwval.parse_m17_stack(out)
     assert m["schema"] == fwval.STACK_SCHEMA and m["tasks"] == {"ui": 640, "Tmr_Svc": 532, "IDLE": 120}
     j = fwval.judge_stack(m, EXPECTED, "m17_stack")
-    assert j["state"] == fwval.FAIL and any("IDLE" in n for n in j["notes"])   # 120 < 128: below the margin
+    # 120 B on the radio would be 128 B deeper than the static worst case: a real fault
+    assert j["state"] == fwval.FAIL and any("IDLE" in n for n in j["notes"])
 
 
 def test_stack_refine_kernel_guard_detection(tmp_path):

@@ -1,0 +1,2779 @@
+{
+ "repository_commit": "c03778250cad5ee5393da27ed971eff38562730b",
+ "modified_tracked_files": 2,
+ "radiofoundry_commit": "56417e3ea1660122d5911e94bd4f761efbc46b74",
+ "compiler": "csky-elf-gcc (GCC) 14.2.0",
+ "flash_total": 901120,
+ "ram_total": 211456,
+ "profiles": [
+  {
+   "profile": "m17link-lean",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n CONFIG_LANG_ES=n CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y CONFIG_M17LINK_APPS=y CONFIG_M17LINK_HEBREW=y CONFIG_M17LINK_MENU=y CONFIG_M17LINK_CSMA_DIAG=y CONFIG_M17LINK_STACK_DIAG=y CONFIG_M17LINK_STACK_MARGIN=y CONFIG_M17LINK_HOME=4 CONFIG_M17LINK_SPLASH=y CONFIG_M17LINK_SPLASH_MIN=y CONFIG_M17LINK_INPUT=y CONFIG_M17LINK_NOTICES=y CONFIG_M17LINK_LINKQ=y CONFIG_M17LINK_QUICK_EDIT=y CONFIG_M17LINK_MSG_UX=y CONFIG_LANG_HE=y CONFIG_M17LINK_INPUT_LAYOUT=0 CONFIG_M17LINK_SCOPE=n CONFIG_M17LINK_INBOX_ALL=n CONFIG_DMR_SMS=n CONFIG_DMR_GPS=n CONFIG_DMR_LRRP=n CONFIG_DMR_ARS=n CONFIG_DMR_SIGNALING=n CONFIG_DMR_ROAMING=n CONFIG_DMR_PRIVACY=n CONFIG_DMR_TALKER_ALIAS=n CONFIG_IDDB_COMPACT=n CONFIG_DMR_IP_GATEWAY=n CONFIG_DMR_UDP_COMPRESS=n",
+   "switches_on": [
+    "CONFIG_LANG_HE",
+    "CONFIG_M17",
+    "CONFIG_M17LINK_APPS",
+    "CONFIG_M17LINK_C2_1600",
+    "CONFIG_M17LINK_CSMA_DIAG",
+    "CONFIG_M17LINK_HEBREW",
+    "CONFIG_M17LINK_HOME=4",
+    "CONFIG_M17LINK_INPUT",
+    "CONFIG_M17LINK_INPUT_LAYOUT=0",
+    "CONFIG_M17LINK_KISS",
+    "CONFIG_M17LINK_LINKQ",
+    "CONFIG_M17LINK_MENU",
+    "CONFIG_M17LINK_MSG_UX",
+    "CONFIG_M17LINK_NOTICES",
+    "CONFIG_M17LINK_QUICK_EDIT",
+    "CONFIG_M17LINK_SPLASH",
+    "CONFIG_M17LINK_SPLASH_MIN",
+    "CONFIG_M17LINK_STACK_DIAG",
+    "CONFIG_M17LINK_STACK_MARGIN",
+    "CONFIG_M17LINK_TX_GUARD",
+    "CONFIG_M17_PACKET",
+    "CONFIG_M17_STATIC_CODEC",
+    "CONFIG_M17_VOICE"
+   ],
+   "switches_off": [
+    "CONFIG_APRS",
+    "CONFIG_DMR_ARS",
+    "CONFIG_DMR_GPS",
+    "CONFIG_DMR_IP_GATEWAY",
+    "CONFIG_DMR_LRRP",
+    "CONFIG_DMR_PRIVACY",
+    "CONFIG_DMR_ROAMING",
+    "CONFIG_DMR_SIGNALING",
+    "CONFIG_DMR_SMS",
+    "CONFIG_DMR_TALKER_ALIAS",
+    "CONFIG_DMR_TRUNK",
+    "CONFIG_DMR_UDP_COMPRESS",
+    "CONFIG_HOTSPOT",
+    "CONFIG_IDDB_COMPACT",
+    "CONFIG_LANG_ES",
+    "CONFIG_M17LINK_INBOX_ALL",
+    "CONFIG_M17LINK_SCOPE",
+    "CONFIG_NXDN",
+    "CONFIG_P25",
+    "CONFIG_P25_TRUNK",
+    "CONFIG_SATELLITE_TLE",
+    "CONFIG_SFR",
+    "CONFIG_STUB_ENTRY",
+    "CONFIG_ZONE_SHARE"
+   ],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "RX+TX image, TX guard linked, no RAM-stub entry",
+    "Codec 2 1600 decoder and encoder linked",
+    "M17 KISS TNC linked into the image",
+    "M17 channel access record (view section m17_csma) linked",
+    "task stack section (view section m17_stack) linked",
+    "lean set checked (removed services absent, mandatory functions linked)",
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 643304,
+   "linker_ram": 164584,
+   "build_ok": true,
+   "flash_bytes": 643304,
+   "flash_pct": 71.39,
+   "flash_free": 257816,
+   "image_bytes": 643304,
+   "sha256": "3f14477d2dbf26dcec90ba1492de84569fcafd58f69ce0f740c41ea9e39a6d9e",
+   "ram_bytes": 164584,
+   "ram_pct": 77.83,
+   "ram_free": 46872,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 1668,
+      "free": 696
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1584,
+      "free": 1228
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 432,
+      "free": 396
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2172,
+      "free": 736
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2288,
+      "deepest": 1452,
+      "free": 640
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1144,
+      "free": 708
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1344,
+      "deepest": 712,
+      "free": 436
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 424,
+      "free": 1496
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  },
+  {
+   "profile": "m17link-lean-net",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n CONFIG_LANG_ES=n CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y CONFIG_M17LINK_APPS=y CONFIG_M17LINK_HEBREW=y CONFIG_M17LINK_MENU=y CONFIG_M17LINK_CSMA_DIAG=y CONFIG_M17LINK_STACK_DIAG=y CONFIG_M17LINK_STACK_MARGIN=y CONFIG_M17LINK_HOME=4 CONFIG_M17LINK_SPLASH=y CONFIG_M17LINK_SPLASH_MIN=y CONFIG_M17LINK_INPUT=y CONFIG_M17LINK_NOTICES=y CONFIG_M17LINK_LINKQ=y CONFIG_M17LINK_QUICK_EDIT=y CONFIG_M17LINK_MSG_UX=y CONFIG_LANG_HE=y CONFIG_M17LINK_INPUT_LAYOUT=0 CONFIG_M17LINK_SCOPE=n CONFIG_M17LINK_INBOX_ALL=n CONFIG_DMR_SMS=n CONFIG_DMR_GPS=n CONFIG_DMR_LRRP=n CONFIG_DMR_ARS=n CONFIG_DMR_SIGNALING=n CONFIG_DMR_ROAMING=n CONFIG_DMR_PRIVACY=n CONFIG_DMR_TALKER_ALIAS=n CONFIG_IDDB_COMPACT=n CONFIG_NET_WEBCTL=n CONFIG_NET_RIGCTL=n CONFIG_SNMP=n CONFIG_TFTP=n CONFIG_MDNS=n CONFIG_DMR_CONTROL_STATION=n CONFIG_DMR_UDP_COMPRESS=n TCP_CONNS=1",
+   "switches_on": [
+    "CONFIG_LANG_HE",
+    "CONFIG_M17",
+    "CONFIG_M17LINK_APPS",
+    "CONFIG_M17LINK_C2_1600",
+    "CONFIG_M17LINK_CSMA_DIAG",
+    "CONFIG_M17LINK_HEBREW",
+    "CONFIG_M17LINK_HOME=4",
+    "CONFIG_M17LINK_INPUT",
+    "CONFIG_M17LINK_INPUT_LAYOUT=0",
+    "CONFIG_M17LINK_KISS",
+    "CONFIG_M17LINK_LINKQ",
+    "CONFIG_M17LINK_MENU",
+    "CONFIG_M17LINK_MSG_UX",
+    "CONFIG_M17LINK_NOTICES",
+    "CONFIG_M17LINK_QUICK_EDIT",
+    "CONFIG_M17LINK_SPLASH",
+    "CONFIG_M17LINK_SPLASH_MIN",
+    "CONFIG_M17LINK_STACK_DIAG",
+    "CONFIG_M17LINK_STACK_MARGIN",
+    "CONFIG_M17LINK_TX_GUARD",
+    "CONFIG_M17_PACKET",
+    "CONFIG_M17_STATIC_CODEC",
+    "CONFIG_M17_VOICE",
+    "TCP_CONNS=1"
+   ],
+   "switches_off": [
+    "CONFIG_APRS",
+    "CONFIG_DMR_ARS",
+    "CONFIG_DMR_CONTROL_STATION",
+    "CONFIG_DMR_GPS",
+    "CONFIG_DMR_LRRP",
+    "CONFIG_DMR_PRIVACY",
+    "CONFIG_DMR_ROAMING",
+    "CONFIG_DMR_SIGNALING",
+    "CONFIG_DMR_SMS",
+    "CONFIG_DMR_TALKER_ALIAS",
+    "CONFIG_DMR_TRUNK",
+    "CONFIG_DMR_UDP_COMPRESS",
+    "CONFIG_HOTSPOT",
+    "CONFIG_IDDB_COMPACT",
+    "CONFIG_LANG_ES",
+    "CONFIG_M17LINK_INBOX_ALL",
+    "CONFIG_M17LINK_SCOPE",
+    "CONFIG_MDNS",
+    "CONFIG_NET_RIGCTL",
+    "CONFIG_NET_WEBCTL",
+    "CONFIG_NXDN",
+    "CONFIG_P25",
+    "CONFIG_P25_TRUNK",
+    "CONFIG_SATELLITE_TLE",
+    "CONFIG_SFR",
+    "CONFIG_SNMP",
+    "CONFIG_STUB_ENTRY",
+    "CONFIG_TFTP",
+    "CONFIG_ZONE_SHARE"
+   ],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "RX+TX image, TX guard linked, no RAM-stub entry",
+    "Codec 2 1600 decoder and encoder linked",
+    "M17 KISS TNC linked into the image",
+    "M17 channel access record (view section m17_csma) linked",
+    "task stack section (view section m17_stack) linked",
+    "lean set checked (removed services absent, mandatory functions linked)",
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 670864,
+   "linker_ram": 172648,
+   "build_ok": true,
+   "flash_bytes": 670864,
+   "flash_pct": 74.45,
+   "flash_free": 230256,
+   "image_bytes": 670864,
+   "sha256": "2d0fa13f01f055e045d89c9faf829c3452c4e1ee14f41ffedc589735973fc973",
+   "ram_bytes": 172648,
+   "ram_pct": 81.65,
+   "ram_free": 38808,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 1668,
+      "free": 696
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1900,
+      "free": 912
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 432,
+      "free": 396
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2172,
+      "free": 736
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2288,
+      "deepest": 1452,
+      "free": 640
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1144,
+      "free": 708
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1344,
+      "deepest": 712,
+      "free": 436
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 424,
+      "free": 1496
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  },
+  {
+   "profile": "m17link-integration",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n CONFIG_LANG_ES=n CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y CONFIG_M17LINK_APPS=y CONFIG_M17LINK_SCOPE=y CONFIG_M17LINK_HEBREW=y CONFIG_M17LINK_MENU=y CONFIG_M17LINK_CSMA_DIAG=y CONFIG_M17LINK_STACK_DIAG=y CONFIG_M17LINK_STACK_MARGIN=y CONFIG_M17LINK_HOME=4 CONFIG_M17LINK_SPLASH=y CONFIG_M17LINK_SPLASH_MIN=y CONFIG_M17LINK_INPUT=y CONFIG_M17LINK_NOTICES=y CONFIG_M17LINK_LINKQ=y CONFIG_M17LINK_QUICK_EDIT=y CONFIG_M17LINK_INBOX_ALL=y CONFIG_M17LINK_MSG_UX=y CONFIG_LANG_HE=y CONFIG_M17LINK_INPUT_LAYOUT=0",
+   "switches_on": [
+    "CONFIG_LANG_HE",
+    "CONFIG_M17",
+    "CONFIG_M17LINK_APPS",
+    "CONFIG_M17LINK_C2_1600",
+    "CONFIG_M17LINK_CSMA_DIAG",
+    "CONFIG_M17LINK_HEBREW",
+    "CONFIG_M17LINK_HOME=4",
+    "CONFIG_M17LINK_INBOX_ALL",
+    "CONFIG_M17LINK_INPUT",
+    "CONFIG_M17LINK_INPUT_LAYOUT=0",
+    "CONFIG_M17LINK_KISS",
+    "CONFIG_M17LINK_LINKQ",
+    "CONFIG_M17LINK_MENU",
+    "CONFIG_M17LINK_MSG_UX",
+    "CONFIG_M17LINK_NOTICES",
+    "CONFIG_M17LINK_QUICK_EDIT",
+    "CONFIG_M17LINK_SCOPE",
+    "CONFIG_M17LINK_SPLASH",
+    "CONFIG_M17LINK_SPLASH_MIN",
+    "CONFIG_M17LINK_STACK_DIAG",
+    "CONFIG_M17LINK_STACK_MARGIN",
+    "CONFIG_M17LINK_TX_GUARD",
+    "CONFIG_M17_PACKET",
+    "CONFIG_M17_STATIC_CODEC",
+    "CONFIG_M17_VOICE"
+   ],
+   "switches_off": [
+    "CONFIG_APRS",
+    "CONFIG_DMR_TRUNK",
+    "CONFIG_HOTSPOT",
+    "CONFIG_LANG_ES",
+    "CONFIG_NXDN",
+    "CONFIG_P25",
+    "CONFIG_P25_TRUNK",
+    "CONFIG_SATELLITE_TLE",
+    "CONFIG_SFR",
+    "CONFIG_STUB_ENTRY",
+    "CONFIG_ZONE_SHARE"
+   ],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "RX+TX image, TX guard linked, no RAM-stub entry",
+    "Codec 2 1600 decoder and encoder linked",
+    "M17 KISS TNC linked into the image",
+    "M17 channel access record (view section m17_csma) linked",
+    "task stack section (view section m17_stack) linked",
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 759500,
+   "linker_ram": 184448,
+   "build_ok": true,
+   "flash_bytes": 759500,
+   "flash_pct": 84.28,
+   "flash_free": 141620,
+   "image_bytes": 759500,
+   "sha256": "011e6de334561a366b6d2224f05fd0ef58223c2bfe1711810f85aeface707c14",
+   "ram_bytes": 184448,
+   "ram_pct": 87.23,
+   "ram_free": 27008,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 1724,
+      "free": 640
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1908,
+      "free": 904
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 432,
+      "free": 396
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2228,
+      "free": 680
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2288,
+      "deepest": 1452,
+      "free": 640
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1144,
+      "free": 708
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1344,
+      "deepest": 752,
+      "free": 396
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 424,
+      "free": 1496
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  },
+  {
+   "profile": "m17link-daily",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n CONFIG_LANG_ES=n CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y CONFIG_M17LINK_APPS=y CONFIG_M17LINK_SCOPE=y CONFIG_M17LINK_HEBREW=y CONFIG_M17LINK_MENU=y CONFIG_M17LINK_CSMA_DIAG=y CONFIG_M17LINK_STACK_DIAG=y CONFIG_M17LINK_STACK_MARGIN=y",
+   "switches_on": [
+    "CONFIG_M17",
+    "CONFIG_M17LINK_APPS",
+    "CONFIG_M17LINK_C2_1600",
+    "CONFIG_M17LINK_CSMA_DIAG",
+    "CONFIG_M17LINK_HEBREW",
+    "CONFIG_M17LINK_KISS",
+    "CONFIG_M17LINK_MENU",
+    "CONFIG_M17LINK_SCOPE",
+    "CONFIG_M17LINK_STACK_DIAG",
+    "CONFIG_M17LINK_STACK_MARGIN",
+    "CONFIG_M17LINK_TX_GUARD",
+    "CONFIG_M17_PACKET",
+    "CONFIG_M17_STATIC_CODEC",
+    "CONFIG_M17_VOICE"
+   ],
+   "switches_off": [
+    "CONFIG_APRS",
+    "CONFIG_DMR_TRUNK",
+    "CONFIG_HOTSPOT",
+    "CONFIG_LANG_ES",
+    "CONFIG_NXDN",
+    "CONFIG_P25",
+    "CONFIG_P25_TRUNK",
+    "CONFIG_SATELLITE_TLE",
+    "CONFIG_SFR",
+    "CONFIG_STUB_ENTRY",
+    "CONFIG_ZONE_SHARE"
+   ],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "RX+TX image, TX guard linked, no RAM-stub entry",
+    "Codec 2 1600 decoder and encoder linked",
+    "M17 KISS TNC linked into the image",
+    "M17 channel access record (view section m17_csma) linked",
+    "task stack section (view section m17_stack) linked",
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 684104,
+   "linker_ram": 183640,
+   "build_ok": true,
+   "flash_bytes": 684104,
+   "flash_pct": 75.92,
+   "flash_free": 217016,
+   "image_bytes": 684104,
+   "sha256": "f801346d46264f2eeaf8293dc91b76756415821d6b9ebb99d30cdecd3d973654",
+   "ram_bytes": 183640,
+   "ram_pct": 86.85,
+   "ram_free": 27816,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 1724,
+      "free": 640
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1908,
+      "free": 904
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 432,
+      "free": 396
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2228,
+      "free": 680
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2288,
+      "deepest": 1452,
+      "free": 640
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1144,
+      "free": 708
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1344,
+      "deepest": 752,
+      "free": 396
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 424,
+      "free": 1496
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  },
+  {
+   "profile": "m17link-experimental",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n CONFIG_LANG_ES=n CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y CONFIG_M17LINK_APPS=y CONFIG_M17LINK_SCOPE=y CONFIG_M17LINK_SCOPE_ON=y CONFIG_M17LINK_HEBREW=y CONFIG_M17LINK_MENU=y CONFIG_M17LINK_HOME=5 CONFIG_M17LINK_SPLASH=y CONFIG_M17LINK_SPLASH_MIN=y CONFIG_M17LINK_INPUT=y CONFIG_M17LINK_NOTICES=y CONFIG_M17LINK_LINKQ=y CONFIG_M17LINK_QUICK_EDIT=y CONFIG_M17LINK_INBOX_ALL=y CONFIG_M17LINK_MSG_UX=y CONFIG_LANG_HE=y CONFIG_M17LINK_CSMA_DIAG=y CONFIG_M17LINK_STACK_DIAG=y CONFIG_M17LINK_STACK_MARGIN=y",
+   "switches_on": [
+    "CONFIG_LANG_HE",
+    "CONFIG_M17",
+    "CONFIG_M17LINK_APPS",
+    "CONFIG_M17LINK_C2_1600",
+    "CONFIG_M17LINK_CSMA_DIAG",
+    "CONFIG_M17LINK_HEBREW",
+    "CONFIG_M17LINK_HOME=5",
+    "CONFIG_M17LINK_INBOX_ALL",
+    "CONFIG_M17LINK_INPUT",
+    "CONFIG_M17LINK_KISS",
+    "CONFIG_M17LINK_LINKQ",
+    "CONFIG_M17LINK_MENU",
+    "CONFIG_M17LINK_MSG_UX",
+    "CONFIG_M17LINK_NOTICES",
+    "CONFIG_M17LINK_QUICK_EDIT",
+    "CONFIG_M17LINK_SCOPE",
+    "CONFIG_M17LINK_SCOPE_ON",
+    "CONFIG_M17LINK_SPLASH",
+    "CONFIG_M17LINK_SPLASH_MIN",
+    "CONFIG_M17LINK_STACK_DIAG",
+    "CONFIG_M17LINK_STACK_MARGIN",
+    "CONFIG_M17LINK_TX_GUARD",
+    "CONFIG_M17_PACKET",
+    "CONFIG_M17_STATIC_CODEC",
+    "CONFIG_M17_VOICE"
+   ],
+   "switches_off": [
+    "CONFIG_APRS",
+    "CONFIG_DMR_TRUNK",
+    "CONFIG_HOTSPOT",
+    "CONFIG_LANG_ES",
+    "CONFIG_NXDN",
+    "CONFIG_P25",
+    "CONFIG_P25_TRUNK",
+    "CONFIG_SATELLITE_TLE",
+    "CONFIG_SFR",
+    "CONFIG_STUB_ENTRY",
+    "CONFIG_ZONE_SHARE"
+   ],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "RX+TX image, TX guard linked, no RAM-stub entry",
+    "Codec 2 1600 decoder and encoder linked",
+    "M17 KISS TNC linked into the image",
+    "M17 channel access record (view section m17_csma) linked",
+    "task stack section (view section m17_stack) linked",
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 760032,
+   "linker_ram": 184448,
+   "build_ok": true,
+   "flash_bytes": 760032,
+   "flash_pct": 84.34,
+   "flash_free": 141088,
+   "image_bytes": 760032,
+   "sha256": "cd494b936072f975461bc045c6394a3304ff2308992ea658ff721a4681b8d484",
+   "ram_bytes": 184448,
+   "ram_pct": 87.23,
+   "ram_free": 27008,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 1724,
+      "free": 640
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1908,
+      "free": 904
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 432,
+      "free": 396
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2228,
+      "free": 680
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2288,
+      "deepest": 1464,
+      "free": 628
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1144,
+      "free": 708
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1344,
+      "deepest": 752,
+      "free": 396
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 424,
+      "free": 1496
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  },
+  {
+   "profile": "m17link-c1a",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n CONFIG_LANG_ES=n CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y CONFIG_M17LINK_APPS=y CONFIG_M17LINK_SCOPE=y CONFIG_M17LINK_HEBREW=y CONFIG_M17LINK_MENU=y CONFIG_M17LINK_CSMA_DIAG=y CONFIG_M17LINK_STACK_DIAG=y CONFIG_M17LINK_STACK_MARGIN=y CONFIG_TASK_CPU=y",
+   "switches_on": [
+    "CONFIG_M17",
+    "CONFIG_M17LINK_APPS",
+    "CONFIG_M17LINK_C2_1600",
+    "CONFIG_M17LINK_CSMA_DIAG",
+    "CONFIG_M17LINK_HEBREW",
+    "CONFIG_M17LINK_KISS",
+    "CONFIG_M17LINK_MENU",
+    "CONFIG_M17LINK_SCOPE",
+    "CONFIG_M17LINK_STACK_DIAG",
+    "CONFIG_M17LINK_STACK_MARGIN",
+    "CONFIG_M17LINK_TX_GUARD",
+    "CONFIG_M17_PACKET",
+    "CONFIG_M17_STATIC_CODEC",
+    "CONFIG_M17_VOICE",
+    "CONFIG_TASK_CPU"
+   ],
+   "switches_off": [
+    "CONFIG_APRS",
+    "CONFIG_DMR_TRUNK",
+    "CONFIG_HOTSPOT",
+    "CONFIG_LANG_ES",
+    "CONFIG_NXDN",
+    "CONFIG_P25",
+    "CONFIG_P25_TRUNK",
+    "CONFIG_SATELLITE_TLE",
+    "CONFIG_SFR",
+    "CONFIG_STUB_ENTRY",
+    "CONFIG_ZONE_SHARE"
+   ],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "RX+TX image, TX guard linked, no RAM-stub entry",
+    "Codec 2 1600 decoder and encoder linked",
+    "M17 KISS TNC linked into the image",
+    "M17 channel access record (view section m17_csma) linked",
+    "task stack section (view section m17_stack) linked",
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 687564,
+   "linker_ram": 184136,
+   "build_ok": true,
+   "flash_bytes": 687564,
+   "flash_pct": 76.3,
+   "flash_free": 213556,
+   "image_bytes": 687564,
+   "sha256": "edb11c8dc92d3946d8516bcaeef8e3cfa5bfbb7bffbcfad233c46667e55e1b35",
+   "ram_bytes": 184136,
+   "ram_pct": 87.08,
+   "ram_free": 27320,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 1724,
+      "free": 640
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1908,
+      "free": 904
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 432,
+      "free": 396
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2228,
+      "free": 680
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2288,
+      "deepest": 1452,
+      "free": 640
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1144,
+      "free": 708
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1344,
+      "deepest": 752,
+      "free": 396
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 424,
+      "free": 1496
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  },
+  {
+   "profile": "m17link-c1a-ramfft",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n CONFIG_LANG_ES=n CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y CONFIG_M17LINK_APPS=y CONFIG_M17LINK_SCOPE=y CONFIG_M17LINK_HEBREW=y CONFIG_M17LINK_MENU=y CONFIG_M17LINK_CSMA_DIAG=y CONFIG_M17LINK_STACK_DIAG=y CONFIG_M17LINK_STACK_MARGIN=y CONFIG_TASK_CPU=y CONFIG_M17LINK_FFT_RAM=y",
+   "switches_on": [
+    "CONFIG_M17",
+    "CONFIG_M17LINK_APPS",
+    "CONFIG_M17LINK_C2_1600",
+    "CONFIG_M17LINK_CSMA_DIAG",
+    "CONFIG_M17LINK_FFT_RAM",
+    "CONFIG_M17LINK_HEBREW",
+    "CONFIG_M17LINK_KISS",
+    "CONFIG_M17LINK_MENU",
+    "CONFIG_M17LINK_SCOPE",
+    "CONFIG_M17LINK_STACK_DIAG",
+    "CONFIG_M17LINK_STACK_MARGIN",
+    "CONFIG_M17LINK_TX_GUARD",
+    "CONFIG_M17_PACKET",
+    "CONFIG_M17_STATIC_CODEC",
+    "CONFIG_M17_VOICE",
+    "CONFIG_TASK_CPU"
+   ],
+   "switches_off": [
+    "CONFIG_APRS",
+    "CONFIG_DMR_TRUNK",
+    "CONFIG_HOTSPOT",
+    "CONFIG_LANG_ES",
+    "CONFIG_NXDN",
+    "CONFIG_P25",
+    "CONFIG_P25_TRUNK",
+    "CONFIG_SATELLITE_TLE",
+    "CONFIG_SFR",
+    "CONFIG_STUB_ENTRY",
+    "CONFIG_ZONE_SHARE"
+   ],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "RX+TX image, TX guard linked, no RAM-stub entry",
+    "Codec 2 1600 decoder and encoder linked",
+    "MBE FFT runs from RAM (.ramfunc)",
+    "M17 KISS TNC linked into the image",
+    "M17 channel access record (view section m17_csma) linked",
+    "task stack section (view section m17_stack) linked",
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 687560,
+   "linker_ram": 185296,
+   "build_ok": true,
+   "flash_bytes": 687560,
+   "flash_pct": 76.3,
+   "flash_free": 213560,
+   "image_bytes": 687560,
+   "sha256": "3b6337adb1eb25a2adcc0f8755b3f73b949466e4484dedd0bdc4e4cd41b8ed13",
+   "ram_bytes": 185296,
+   "ram_pct": 87.63,
+   "ram_free": 26160,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 1724,
+      "free": 640
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1908,
+      "free": 904
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 432,
+      "free": 396
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2228,
+      "free": 680
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2288,
+      "deepest": 1452,
+      "free": 640
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1144,
+      "free": 708
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1344,
+      "deepest": 752,
+      "free": 396
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 424,
+      "free": 1496
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  },
+  {
+   "profile": "m17link-msg-long",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n CONFIG_LANG_ES=n CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y CONFIG_M17LINK_APPS=y CONFIG_M17LINK_SCOPE=y CONFIG_M17LINK_HEBREW=y CONFIG_M17LINK_MENU=y CONFIG_M17LINK_CSMA_DIAG=y CONFIG_M17LINK_STACK_DIAG=y CONFIG_M17LINK_STACK_MARGIN=y CONFIG_M17LINK_MSG_LONG=y",
+   "switches_on": [
+    "CONFIG_M17",
+    "CONFIG_M17LINK_APPS",
+    "CONFIG_M17LINK_C2_1600",
+    "CONFIG_M17LINK_CSMA_DIAG",
+    "CONFIG_M17LINK_HEBREW",
+    "CONFIG_M17LINK_KISS",
+    "CONFIG_M17LINK_MENU",
+    "CONFIG_M17LINK_MSG_LONG",
+    "CONFIG_M17LINK_SCOPE",
+    "CONFIG_M17LINK_STACK_DIAG",
+    "CONFIG_M17LINK_STACK_MARGIN",
+    "CONFIG_M17LINK_TX_GUARD",
+    "CONFIG_M17_PACKET",
+    "CONFIG_M17_STATIC_CODEC",
+    "CONFIG_M17_VOICE"
+   ],
+   "switches_off": [
+    "CONFIG_APRS",
+    "CONFIG_DMR_TRUNK",
+    "CONFIG_HOTSPOT",
+    "CONFIG_LANG_ES",
+    "CONFIG_NXDN",
+    "CONFIG_P25",
+    "CONFIG_P25_TRUNK",
+    "CONFIG_SATELLITE_TLE",
+    "CONFIG_SFR",
+    "CONFIG_STUB_ENTRY",
+    "CONFIG_ZONE_SHARE"
+   ],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "RX+TX image, TX guard linked, no RAM-stub entry",
+    "Codec 2 1600 decoder and encoder linked",
+    "M17 KISS TNC linked into the image",
+    "M17 channel access record (view section m17_csma) linked",
+    "task stack section (view section m17_stack) linked",
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 684464,
+   "linker_ram": 186560,
+   "build_ok": true,
+   "flash_bytes": 684464,
+   "flash_pct": 75.96,
+   "flash_free": 216656,
+   "image_bytes": 684464,
+   "sha256": "bb80e93b01a94ed9a3673bb0ce762ce02f3bf6ee3b03ee1e755a24a4692d7d67",
+   "ram_bytes": 186560,
+   "ram_pct": 88.23,
+   "ram_free": 24896,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 1724,
+      "free": 640
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1908,
+      "free": 904
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 432,
+      "free": 396
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2228,
+      "free": 680
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2288,
+      "deepest": 1456,
+      "free": 636
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1144,
+      "free": 708
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1344,
+      "deepest": 752,
+      "free": 396
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 424,
+      "free": 1496
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  },
+  {
+   "profile": "daily-rx-only",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n CONFIG_LANG_ES=n CONFIG_M17LINK_KISS=y CONFIG_M17LINK_RX_ONLY=y CONFIG_STUB_ENTRY=n",
+   "switches_on": [
+    "CONFIG_M17",
+    "CONFIG_M17LINK_KISS",
+    "CONFIG_M17LINK_RX_ONLY",
+    "CONFIG_M17_PACKET",
+    "CONFIG_M17_STATIC_CODEC",
+    "CONFIG_M17_VOICE"
+   ],
+   "switches_off": [
+    "CONFIG_APRS",
+    "CONFIG_DMR_TRUNK",
+    "CONFIG_HOTSPOT",
+    "CONFIG_LANG_ES",
+    "CONFIG_NXDN",
+    "CONFIG_P25",
+    "CONFIG_P25_TRUNK",
+    "CONFIG_SATELLITE_TLE",
+    "CONFIG_SFR",
+    "CONFIG_STUB_ENTRY",
+    "CONFIG_ZONE_SHARE"
+   ],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "board tx() is a 4-byte stub (movi r0,0; rts)",
+    "no RAM-stub entry (debug-link jump to RAM code) in the image",
+    "M17 KISS TNC linked into the image",
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 587540,
+   "linker_ram": 172368,
+   "build_ok": true,
+   "flash_bytes": 587540,
+   "flash_pct": 65.2,
+   "flash_free": 313580,
+   "image_bytes": 587540,
+   "sha256": "eb61f22c59125cfc18fe79131140b1b54e649e56da38efc0ed14a48bb75ae164",
+   "ram_bytes": 172368,
+   "ram_pct": 81.51,
+   "ram_free": 39088,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 1724,
+      "free": 640
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1796,
+      "free": 1016
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 432,
+      "free": 396
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2228,
+      "free": 680
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2064,
+      "deepest": 1440,
+      "free": 428
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1144,
+      "free": 708
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 372,
+      "free": 456
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 424,
+      "free": 1496
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  },
+  {
+   "profile": "daily-rx-only-novoice",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=n CONFIG_M17_STATIC_CODEC=n CONFIG_DMR_TRUNK=n CONFIG_P25=n CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n CONFIG_LANG_ES=n CONFIG_M17LINK_KISS=y CONFIG_M17LINK_RX_ONLY=y CONFIG_STUB_ENTRY=n",
+   "switches_on": [
+    "CONFIG_M17",
+    "CONFIG_M17LINK_KISS",
+    "CONFIG_M17LINK_RX_ONLY",
+    "CONFIG_M17_PACKET"
+   ],
+   "switches_off": [
+    "CONFIG_APRS",
+    "CONFIG_DMR_TRUNK",
+    "CONFIG_HOTSPOT",
+    "CONFIG_LANG_ES",
+    "CONFIG_M17_STATIC_CODEC",
+    "CONFIG_M17_VOICE",
+    "CONFIG_NXDN",
+    "CONFIG_P25",
+    "CONFIG_P25_TRUNK",
+    "CONFIG_SATELLITE_TLE",
+    "CONFIG_SFR",
+    "CONFIG_STUB_ENTRY",
+    "CONFIG_ZONE_SHARE"
+   ],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "board tx() is a 4-byte stub (movi r0,0; rts)",
+    "no RAM-stub entry (debug-link jump to RAM code) in the image",
+    "M17 KISS TNC linked into the image",
+    "no c2fx in the image (linker map)",
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 549220,
+   "linker_ram": 164384,
+   "build_ok": true,
+   "flash_bytes": 549220,
+   "flash_pct": 60.95,
+   "flash_free": 351900,
+   "image_bytes": 549220,
+   "sha256": "344b80f26b7b208862218d6777d8b56e7fd30ff91ed9dd80fb241bd03fb0e6d8",
+   "ram_bytes": 164384,
+   "ram_pct": 77.74,
+   "ram_free": 47072,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 1636,
+      "free": 728
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1796,
+      "free": 1016
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 432,
+      "free": 396
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2176,
+      "free": 732
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2064,
+      "deepest": 1440,
+      "free": 428
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1136,
+      "free": 716
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 372,
+      "free": 456
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 424,
+      "free": 1496
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  },
+  {
+   "profile": "daily",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n CONFIG_LANG_ES=n CONFIG_M17LINK_KISS=y",
+   "switches_on": [
+    "CONFIG_M17",
+    "CONFIG_M17LINK_KISS",
+    "CONFIG_M17_PACKET",
+    "CONFIG_M17_STATIC_CODEC",
+    "CONFIG_M17_VOICE"
+   ],
+   "switches_off": [
+    "CONFIG_APRS",
+    "CONFIG_DMR_TRUNK",
+    "CONFIG_HOTSPOT",
+    "CONFIG_LANG_ES",
+    "CONFIG_NXDN",
+    "CONFIG_P25",
+    "CONFIG_P25_TRUNK",
+    "CONFIG_SATELLITE_TLE",
+    "CONFIG_SFR",
+    "CONFIG_ZONE_SHARE"
+   ],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "M17 KISS TNC linked into the image",
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 597592,
+   "linker_ram": 172712,
+   "build_ok": true,
+   "flash_bytes": 597592,
+   "flash_pct": 66.32,
+   "flash_free": 303528,
+   "image_bytes": 597592,
+   "sha256": "f55852dc86597c03a8187d4f0028772bc0cbb621597c79103ca96b8f79253f1f",
+   "ram_bytes": 172712,
+   "ram_pct": 81.68,
+   "ram_free": 38744,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 1724,
+      "free": 640
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1796,
+      "free": 1016
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 432,
+      "free": 396
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2228,
+      "free": 680
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2064,
+      "deepest": 1440,
+      "free": 428
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1144,
+      "free": 708
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 376,
+      "free": 452
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 424,
+      "free": 1496
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  },
+  {
+   "profile": "daily-no-kiss",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n CONFIG_LANG_ES=n",
+   "switches_on": [
+    "CONFIG_M17",
+    "CONFIG_M17_PACKET",
+    "CONFIG_M17_STATIC_CODEC",
+    "CONFIG_M17_VOICE"
+   ],
+   "switches_off": [
+    "CONFIG_APRS",
+    "CONFIG_DMR_TRUNK",
+    "CONFIG_HOTSPOT",
+    "CONFIG_LANG_ES",
+    "CONFIG_NXDN",
+    "CONFIG_P25",
+    "CONFIG_P25_TRUNK",
+    "CONFIG_SATELLITE_TLE",
+    "CONFIG_SFR",
+    "CONFIG_ZONE_SHARE"
+   ],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 582880,
+   "linker_ram": 166704,
+   "build_ok": true,
+   "flash_bytes": 582880,
+   "flash_pct": 64.68,
+   "flash_free": 318240,
+   "image_bytes": 582880,
+   "sha256": "f65e57fba3c54f0f3ffa70f0b9e35c7776a279ad5fe152db0da79c53b0ce8929",
+   "ram_bytes": 166704,
+   "ram_pct": 78.84,
+   "ram_free": 44752,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 1724,
+      "free": 640
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1796,
+      "free": 1016
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 432,
+      "free": 396
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2228,
+      "free": 680
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2064,
+      "deepest": 1440,
+      "free": 428
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1132,
+      "free": 720
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 376,
+      "free": 452
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 424,
+      "free": 1496
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  },
+  {
+   "profile": "daily-aprs",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=y CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n CONFIG_LANG_ES=n CONFIG_M17LINK_KISS=y",
+   "switches_on": [
+    "CONFIG_APRS",
+    "CONFIG_M17",
+    "CONFIG_M17LINK_KISS",
+    "CONFIG_M17_PACKET",
+    "CONFIG_M17_STATIC_CODEC",
+    "CONFIG_M17_VOICE"
+   ],
+   "switches_off": [
+    "CONFIG_DMR_TRUNK",
+    "CONFIG_HOTSPOT",
+    "CONFIG_LANG_ES",
+    "CONFIG_NXDN",
+    "CONFIG_P25",
+    "CONFIG_P25_TRUNK",
+    "CONFIG_SATELLITE_TLE",
+    "CONFIG_SFR",
+    "CONFIG_ZONE_SHARE"
+   ],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "M17 KISS TNC linked into the image",
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 635044,
+   "linker_ram": 179024,
+   "build_ok": true,
+   "flash_bytes": 635044,
+   "flash_pct": 70.47,
+   "flash_free": 266076,
+   "image_bytes": 635044,
+   "sha256": "55f9b9d06032880e11d1e51d1c4735e38de71e5f728fcba6669a0c1ba6c2fc36",
+   "ram_bytes": 179024,
+   "ram_pct": 84.66,
+   "ram_free": 32432,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 1724,
+      "free": 640
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1796,
+      "free": 1016
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 432,
+      "free": 396
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2228,
+      "free": 680
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2064,
+      "deepest": 1380,
+      "free": 488
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1144,
+      "free": 708
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 376,
+      "free": 452
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 424,
+      "free": 1496
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  },
+  {
+   "profile": "baseline",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=n",
+   "switches_on": [],
+   "switches_off": [
+    "CONFIG_M17"
+   ],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 795924,
+   "linker_ram": 188632,
+   "build_ok": true,
+   "flash_bytes": 795924,
+   "flash_pct": 88.33,
+   "flash_free": 105196,
+   "image_bytes": 795924,
+   "sha256": "37c7afc2a4aadad1b6128bdeb13335d8c3639fc20e2f65d26c363914818a065a",
+   "ram_bytes": 188632,
+   "ram_pct": 89.21,
+   "ram_free": 22824,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 2044,
+      "free": 320
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1780,
+      "free": 1032
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 428,
+      "free": 400
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2288,
+      "free": 620
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2064,
+      "deepest": 1684,
+      "free": 184
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1496,
+      "free": 356
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 376,
+      "free": 452
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 748,
+      "free": 1172
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  },
+  {
+   "profile": "lab-rx-only",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=n CONFIG_DMR_TRUNK=n CONFIG_M17LINK_RX_ONLY=y CONFIG_STUB_ENTRY=n",
+   "switches_on": [
+    "CONFIG_M17",
+    "CONFIG_M17LINK_RX_ONLY",
+    "CONFIG_M17_PACKET",
+    "CONFIG_M17_VOICE"
+   ],
+   "switches_off": [
+    "CONFIG_DMR_TRUNK",
+    "CONFIG_M17_STATIC_CODEC",
+    "CONFIG_STUB_ENTRY"
+   ],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "board tx() is a 4-byte stub (movi r0,0; rts)",
+    "no RAM-stub entry (debug-link jump to RAM code) in the image",
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 797348,
+   "linker_ram": 185936,
+   "build_ok": true,
+   "flash_bytes": 797348,
+   "flash_pct": 88.48,
+   "flash_free": 103772,
+   "image_bytes": 797348,
+   "sha256": "1a149c95cf55aa6596c6a37fd8f5d41da93622f04fc2162e6b8b69a901847f50",
+   "ram_bytes": 185936,
+   "ram_pct": 87.93,
+   "ram_free": 25520,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 1868,
+      "free": 496
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1844,
+      "free": 968
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 432,
+      "free": 396
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2272,
+      "free": 636
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2064,
+      "deepest": 1472,
+      "free": 396
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1496,
+      "free": 356
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 372,
+      "free": 456
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 748,
+      "free": 1172
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  },
+  {
+   "profile": "m17-voice",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=n CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n",
+   "switches_on": [
+    "CONFIG_M17",
+    "CONFIG_M17_STATIC_CODEC",
+    "CONFIG_M17_VOICE"
+   ],
+   "switches_off": [
+    "CONFIG_DMR_TRUNK",
+    "CONFIG_M17_PACKET"
+   ],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 813420,
+   "linker_ram": 192064,
+   "build_ok": true,
+   "flash_bytes": 813420,
+   "flash_pct": 90.27,
+   "flash_free": 87700,
+   "image_bytes": 813420,
+   "sha256": "45259dac0e80ca822987dba2ce93f1223397e2187454364e0de26d1233262ef8",
+   "ram_bytes": 192064,
+   "ram_pct": 90.83,
+   "ram_free": 19392,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 1868,
+      "free": 496
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1780,
+      "free": 1032
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 432,
+      "free": 396
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2272,
+      "free": 636
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2064,
+      "deepest": 1688,
+      "free": 180
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1496,
+      "free": 356
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 376,
+      "free": 452
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 748,
+      "free": 1172
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  },
+  {
+   "profile": "m17-voice-packet",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n",
+   "switches_on": [
+    "CONFIG_M17",
+    "CONFIG_M17_PACKET",
+    "CONFIG_M17_STATIC_CODEC",
+    "CONFIG_M17_VOICE"
+   ],
+   "switches_off": [
+    "CONFIG_DMR_TRUNK"
+   ],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 824548,
+   "linker_ram": 194136,
+   "build_ok": true,
+   "flash_bytes": 824548,
+   "flash_pct": 91.5,
+   "flash_free": 76572,
+   "image_bytes": 824548,
+   "sha256": "1d658206fcf3b7869506a6fb793688a9bae3da2a1da2607856145b33d1ef0ec8",
+   "ram_bytes": 194136,
+   "ram_pct": 91.81,
+   "ram_free": 17320,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 1868,
+      "free": 496
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1844,
+      "free": 968
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 432,
+      "free": 396
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2276,
+      "free": 632
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2064,
+      "deepest": 1472,
+      "free": 396
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1496,
+      "free": 356
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 376,
+      "free": 452
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 748,
+      "free": 1172
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  },
+  {
+   "profile": "m17-full-exp",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=y",
+   "switches_on": [
+    "CONFIG_DMR_TRUNK",
+    "CONFIG_M17",
+    "CONFIG_M17_PACKET",
+    "CONFIG_M17_STATIC_CODEC",
+    "CONFIG_M17_VOICE"
+   ],
+   "switches_off": [],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 865932,
+   "linker_ram": 199912,
+   "build_ok": true,
+   "flash_bytes": 865932,
+   "flash_pct": 96.1,
+   "flash_free": 35188,
+   "image_bytes": 865932,
+   "sha256": "b8c7fc76d4accbd2de8f7f85a735ddeeece5ced59fd2231f64a3abaf0fbba28a",
+   "ram_bytes": 199912,
+   "ram_pct": 94.54,
+   "ram_free": 11544,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 2044,
+      "free": 320
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1876,
+      "free": 936
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 432,
+      "free": 396
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2304,
+      "free": 604
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2064,
+      "deepest": 1472,
+      "free": 396
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1496,
+      "free": 356
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 376,
+      "free": 452
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 748,
+      "free": 1172
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  },
+  {
+   "profile": "m17link-daily-5b",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n CONFIG_LANG_ES=n CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n",
+   "switches_on": [
+    "CONFIG_M17",
+    "CONFIG_M17LINK_KISS",
+    "CONFIG_M17LINK_TX_GUARD",
+    "CONFIG_M17_PACKET",
+    "CONFIG_M17_STATIC_CODEC",
+    "CONFIG_M17_VOICE"
+   ],
+   "switches_off": [
+    "CONFIG_APRS",
+    "CONFIG_DMR_TRUNK",
+    "CONFIG_HOTSPOT",
+    "CONFIG_LANG_ES",
+    "CONFIG_NXDN",
+    "CONFIG_P25",
+    "CONFIG_P25_TRUNK",
+    "CONFIG_SATELLITE_TLE",
+    "CONFIG_SFR",
+    "CONFIG_STUB_ENTRY",
+    "CONFIG_ZONE_SHARE"
+   ],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "RX+TX image, TX guard linked, no RAM-stub entry",
+    "M17 KISS TNC linked into the image",
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 597816,
+   "linker_ram": 172848,
+   "build_ok": true,
+   "flash_bytes": 597816,
+   "flash_pct": 66.34,
+   "flash_free": 303304,
+   "image_bytes": 597816,
+   "sha256": "967c2637cc0d50d16134a745c4e37a220bb8d7ee71182ae6f1702112feff4ae5",
+   "ram_bytes": 172848,
+   "ram_pct": 81.74,
+   "ram_free": 38608,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 1724,
+      "free": 640
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1796,
+      "free": 1016
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 432,
+      "free": 396
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2228,
+      "free": 680
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2064,
+      "deepest": 1440,
+      "free": 428
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1144,
+      "free": 708
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 376,
+      "free": 452
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 424,
+      "free": 1496
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  },
+  {
+   "profile": "m17link-experimental-5b",
+   "built": true,
+   "make_vars": "RFOUNDRY_GIT_TIME=1797348438 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=y CONFIG_P25=n CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n CONFIG_LANG_ES=n CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y",
+   "switches_on": [
+    "CONFIG_DMR_TRUNK",
+    "CONFIG_M17",
+    "CONFIG_M17LINK_C2_1600",
+    "CONFIG_M17LINK_KISS",
+    "CONFIG_M17LINK_TX_GUARD",
+    "CONFIG_M17_PACKET",
+    "CONFIG_M17_STATIC_CODEC",
+    "CONFIG_M17_VOICE"
+   ],
+   "switches_off": [
+    "CONFIG_APRS",
+    "CONFIG_HOTSPOT",
+    "CONFIG_LANG_ES",
+    "CONFIG_NXDN",
+    "CONFIG_P25",
+    "CONFIG_P25_TRUNK",
+    "CONFIG_SATELLITE_TLE",
+    "CONFIG_SFR",
+    "CONFIG_STUB_ENTRY",
+    "CONFIG_ZONE_SHARE"
+   ],
+   "warnings": 0,
+   "errors": 0,
+   "checks": [
+    "RX+TX image, TX guard linked, no RAM-stub entry",
+    "Codec 2 1600 decoder and encoder linked",
+    "M17 KISS TNC linked into the image",
+    "no simulator code in the image (linker map)",
+    "no voice message prototype in the image",
+    "no settings record prototype in the image"
+   ],
+   "linker_flash": 648348,
+   "linker_ram": 179200,
+   "build_ok": true,
+   "flash_bytes": 648348,
+   "flash_pct": 71.95,
+   "flash_free": 252772,
+   "image_bytes": 648348,
+   "sha256": "98d3ac6a3055d86322e83296beddffa9aa7e50499ab9b7b4e70b98d266a6e0df",
+   "ram_bytes": 179200,
+   "ram_pct": 84.75,
+   "ram_free": 32256,
+   "stack": {
+    "fits": true,
+    "tasks": {
+     "start": {
+      "state": "ok",
+      "stack": 2560,
+      "deepest": 2044,
+      "free": 320
+     },
+     "host": {
+      "state": "ok",
+      "stack": 3008,
+      "deepest": 1828,
+      "free": 984
+     },
+     "input": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 432,
+      "free": 396
+     },
+     "radio": {
+      "state": "ok",
+      "stack": 3104,
+      "deepest": 2240,
+      "free": 668
+     },
+     "ui": {
+      "state": "ok",
+      "stack": 2064,
+      "deepest": 1464,
+      "free": 404
+     },
+     "audio": {
+      "state": "ok",
+      "stack": 6144,
+      "deepest": 4328,
+      "free": 1620
+     },
+     "dmr": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 1144,
+      "free": 708
+     },
+     "dmrrf": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 376,
+      "free": 452
+     },
+     "gps": {
+      "state": "ok",
+      "stack": 1536,
+      "deepest": 352,
+      "free": 988
+     },
+     "prvTimerTask": {
+      "state": "ok",
+      "stack": 1024,
+      "deepest": 296,
+      "free": 532
+     },
+     "prvIdleTask": {
+      "state": "ok",
+      "stack": 576,
+      "deepest": 260,
+      "free": 120
+     },
+     "start-up": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 308,
+      "free": 1544
+     },
+     "irq": {
+      "state": "ok",
+      "stack": 2048,
+      "deepest": 424,
+      "free": 1496
+     }
+    },
+    "least": {
+     "task": "prvIdleTask",
+     "free": 120
+    },
+    "exit": 0
+   }
+  }
+ ]
+}
