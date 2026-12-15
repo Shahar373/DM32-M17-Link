@@ -7,9 +7,9 @@ simulator's fake radio, and `expect:m17a_sends` counts it.
 
 | Command | What it does |
 |---|---|
-| `python3 messenger_sim.py list` | Lists the demo scenarios: empty, one, five, twenty, full, long-he, long-en, mixed, failed, pending, uncertain, delivered, favorite, no-time and unknown-contact. |
+| `python3 messenger_sim.py list` | Lists the demo scenarios: empty, one, five, twenty, full, long-he, long-en, mixed, failed, pending, uncertain, delivered, favorite, no-time, unknown-contact and quick-replies. |
 | `python3 messenger_sim.py demo five --lang he` | Runs one scenario and writes `firmware/_work/messenger-demo/five-he.png`. |
-| `python3 messenger_sim.py flows` | Runs the 36 assertion flows in English and Hebrew. Each flow checks that no packet was sent and that the layout check found nothing. `tests/messenger-ui` runs this. |
+| `python3 messenger_sim.py flows` | Runs the 44 assertion flows (83 runs: all in English, 39 also in Hebrew). Each flow checks that no packet was sent and that the layout check found nothing. `tests/messenger-ui` runs this. |
 | `python3 messenger_sim.py gallery` | Writes the 24 screens (before and after, EN and HE, plus two themes) to `docs/development/ui-previews/phase19a/`, together with `results.json`, `index.html` and `gallery.pdf`. |
 
 On Windows, `RUN_MESSENGER_DEMO.bat` runs the same commands through WSL. Without WSL it opens the gallery that is

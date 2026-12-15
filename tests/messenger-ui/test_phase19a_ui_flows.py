@@ -28,4 +28,4 @@ def test_phase19a_ui_flows():
     assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-2000:]
     assert r.stdout.strip().endswith("# flows: 0 failed"), r.stdout[-2000:]
     passed = [l for l in r.stdout.splitlines() if l.startswith("PASS")]
-    assert len(passed) >= 60, f"only {len(passed)} flows ran"
+    assert len(passed) >= 80, f"only {len(passed)} flows ran"

@@ -56,6 +56,10 @@ DELIVERED = "m17apps:send,N0PEER,Receipt_please wait:1500"
 NOTIME = "m17apps:msg,4X1OLD,Saved_before_the_restart m17apps:notime"
 QFULL = " ".join(f"m17apps:quick,{i},My_reply_{i}" for i in range(8))
 QPARTIAL = "m17apps:quick,7,_ m17apps:quick,6,_"
+# the Phase 19A demo set (synthetic): the radio's own 8 slots; the Hebrew built-ins (קבועות) stay below them
+QDEMO = " ".join(f"m17apps:quick,{i},{t}" for i, t in enumerate((
+    "Received", "Thank_you", "Please_call_me", "I_will_arrive_later", "Everything_is_fine", "I_am_available",
+    "I_am_unavailable", "תודה,_קיבלתי")))
 # key paths (DM-32 keys: no Left/Right; * is quick settings everywhere)
 MSGS = "ok 8"                  # Home > Hub > Messages
 CHATS = "ok 8 ctx"             # # on Messages
@@ -81,6 +85,7 @@ SCENARIOS = {
     "favorite": ("Favorite conversation", f"{MIX} {CHATS} down ctx down down down down ok"),
     "no-time": ("Missing timestamp (as after a restart)", f"{NOTIME} {CHATS} ok ok"),
     "unknown-contact": ("Station not in the contacts", f"{MIX} {CHATS} down down ok up ok"),
+    "quick-replies": ("Quick replies: the demo set (full: 8 of 8)", f"{QDEMO} {CHATS} {menu_row(0, 4)}"),
 }
 
 # ---- the 24 gallery screens: (id, title, build, script, checks). build: before (Phase 11/16 UI) or after ----
@@ -165,6 +170,15 @@ FLOWS = [
     ("resend-is-explicit", f"{FAILED} {CHATS} ok ctx", "expect:screen=m17a-mact"),
     ("legacy-classic-list", f"{MIX} {CHATS} {menu_row(5, 5)}", "expect:screen=m17a-conv"),
     ("legacy-messages-rows", f"{MIX} {MSGS} ok", "expect:screen=m17a-input"),
+    # Hebrew and right-to-left texts (RTL_VALIDATION.md): the chat and the information page, layout-checked in EN and HE
+    ("rtl-numbers", f"m17apps:msg,4X1ABC,נפגשים_ב-08:30_בשער_3,_קומה_2 {CHATS} ok expect:m17a_layout=0 ok", "expect:screen=m17a-minfo"),
+    ("rtl-parentheses", f"m17apps:msg,4X1ABC,(גבעה_3)_ליד_הגשר_[צפון] {CHATS} ok expect:m17a_layout=0 ok", "expect:screen=m17a-minfo"),
+    ("rtl-english-first", f"m17apps:msg,4X1ABC,OK_קיבלתי,_thanks {CHATS} ok expect:m17a_layout=0 ok", "expect:screen=m17a-minfo"),
+    ("rtl-punctuation-first", f"m17apps:msg,4X1ABC,...בדרך!_עוד_5_דקות? {CHATS} ok expect:m17a_layout=0 ok", "expect:screen=m17a-minfo"),
+    ("rtl-callsign-inside", f"m17apps:msg,4X1ABC,שלח_ל-4X1ABC_את_המיקום {CHATS} ok expect:m17a_layout=0 ok", "expect:screen=m17a-minfo"),
+    ("rtl-final-letters", f"m17apps:msg,4X1ABC,שלום_ומזל_טוב_לכולם_ץ_ך_ף {CHATS} ok expect:m17a_layout=0 ok", "expect:screen=m17a-minfo"),
+    ("rtl-unsupported", f"m17apps:msg,4X1ABC,👍_תודה_✓ {CHATS} ok expect:m17a_layout=0 ok", "expect:screen=m17a-minfo"),
+    ("rtl-hebrew-only-long", f"m17apps:msg,4X1ABC,הודעה_ארוכה_בעברית_שממלאת_את_הבועה {CHATS} ok expect:m17a_layout=0 ok", "expect:screen=m17a-minfo"),
 ]
 # the packet sends each flow's own setup makes (the UI may add none). A voice-route message makes none: it waits for
 # the operator's next 1600 PTT
