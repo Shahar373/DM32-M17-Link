@@ -2,7 +2,8 @@
 
 Labels: **HOST** (a build or test in the container), **SIMULATION** (the radio's screen code in uiSim),
 **SYNTHETIC** (made-up contacts and messages), **HARDWARE** (on a radio: none in this phase). The switch is
-`CONFIG_M17LINK_MSG_V2` (overlay 0900), on in the experimental profile and off everywhere else.
+`CONFIG_M17LINK_MSG_V2` (overlay 0900), on in the m17link-experimental profile and off everywhere else (integration,
+lean, lean-net and daily).
 
 | # | Item | State | Evidence | Where |
 |---|---|---|---|---|
@@ -16,7 +17,7 @@ Labels: **HOST** (a build or test in the container), **SIMULATION** (the radio's
 | 19A.7 | Hebrew and RTL: every new string translated (118 keys), screens mirrored | done | SIMULATION 39 Hebrew runs, 8 `rtl-*` flows | [RTL_VALIDATION.md](RTL_VALIDATION.md) |
 | 19A.7 | Hebrew keypad review and memory cost | done | review, HOST sizes | [HEBREW_INPUT.md](HEBREW_INPUT.md) |
 | 19A.8 | Three design concepts, the best one built, concepts labelled; dark and light themes | done | concepts A and C drawn and marked NOT IMPLEMENTED; B built; SIMULATION themes | [DESIGN_COMPARISON.md](DESIGN_COMPARISON.md) |
-| 19A.9 | Memory on lean: UI stack margin 640 B kept; 8 KiB RAM and 32 KiB flash reserves kept | done | HOST builds and `make stack-check` on 5 profiles | [MEMORY_REPORT.md](MEMORY_REPORT.md) |
+| 19A.9 | Memory on lean: UI stack margin 640 B kept; 8 KiB RAM and 32 KiB flash reserves kept. V2 is not on in lean; its cost there was measured with a test build (+20,684 B flash, +712 B RAM, stack unchanged) | done | HOST builds and `make stack-check` on 5 profiles | [MEMORY_REPORT.md](MEMORY_REPORT.md) |
 | — | Demo scenarios (16) and a Windows launcher | done | SIMULATION | `tools/messenger-simulator/` |
 | — | 24-screen offline HTML gallery, and a PDF | done | SIMULATION, 52 images, 0 failed | `docs/development/ui-previews/phase19a/` |
 | — | Tests, sanitizers, proof that no UI operation transmits | done | HOST and SIMULATION, ASan+UBSan 0 findings | [TEST_RESULTS.md](TEST_RESULTS.md) |

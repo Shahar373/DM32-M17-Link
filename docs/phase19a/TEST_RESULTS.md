@@ -9,26 +9,31 @@ Tree: RadioFoundry at the pinned PR 1593 (`firmware/upstream.lock` unchanged) wi
 
 ## Firmware builds (HOST)
 
-| Profile | Flash before | Flash after | Δ | RAM before | RAM after | Δ | Image check |
-|---|---|---|---|---|---|---|---|
-| lean | 643,304 | 663,988 | +20,684 | 164,584 | 165,296 | +712 | OK |
-| lean-net | 670,864 | 691,548 | +20,684 | 172,648 | 173,360 | +712 | OK |
-| integration | 759,500 | 780,176 | +20,676 | 184,448 | 185,168 | +720 | OK |
-| experimental | 760,032 | 780,708 | +20,676 | 184,448 | 185,168 | +720 | OK |
-| daily | 684,104 | 684,104 | 0 | 183,640 | 183,640 | 0 | OK |
+V2 is on in m17link-experimental only (corrected in the integration review; see MEMORY_REPORT.md).
 
-The daily profile does not turn on `CONFIG_M17LINK_MSG_V2`, so it is byte-for-byte the same size. Reserves after the
-change: lean has 237,132 B flash and 46,160 B RAM free; integration has 120,944 B and 26,288 B. Both are above the
-32 KiB flash and 8 KiB RAM floors. Details: [MEMORY_REPORT.md](MEMORY_REPORT.md).
+| Profile | V2 | Flash before | Flash after | Δ | RAM before | RAM after | Δ | Image check |
+|---|---|---|---|---|---|---|---|---|
+| experimental | on | 760,032 | 780,708 | +20,676 | 184,448 | 185,168 | +720 | OK |
+| integration | off | 759,500 | 759,784 | +284 | 184,448 | 184,448 | 0 | OK |
+| lean | off | 643,304 | 643,596 | +292 | 164,584 | 164,584 | 0 | OK |
+| lean-net | off | 670,864 | 671,156 | +292 | 172,648 | 172,648 | 0 | OK |
+| daily | off | 684,104 | 684,104 | 0 | 183,640 | 183,640 | 0 | OK |
+
+The few hundred bytes in the images without V2 are language-table slots for the new keys (no code, no RAM). Daily
+is byte-for-byte the same size. Reserves: lean has 257,524 B flash and 46,872 B RAM free; experimental has 120,412 B
+and 26,288 B. All are above the 32 KiB flash and 8 KiB RAM floors. With V2 on in lean (measured as a test), lean
+would be +20,684 B flash and +712 B RAM, with 237,132 B and 46,160 B free. Details: [MEMORY_REPORT.md](MEMORY_REPORT.md).
 
 ## Stack gate (HOST, `make stack-check`)
 
 | Profile | UI task free before | UI task free after | Result |
 |---|---|---|---|
+| daily | 640 | 640 | pass |
 | lean | 640 | 640 | pass |
 | lean-net | 640 | 640 | pass |
 | integration | 640 | 640 | pass |
-| experimental | 628 | 628 | pass |
+| experimental (V2 on) | 628 | 628 | pass |
+| lean with V2 on (test build) | 640 | 640 | pass |
 
 The deepest UI path is unchanged. The Chats draw into a 64-byte static line buffer instead of a stack buffer. Every
 task fits; the least free is the idle task at 120 B, as before.
@@ -42,7 +47,7 @@ the draft row, the quick helpers, and the memstore save and restore of the "M17C
 
 ## Simulator flows (SIMULATION)
 
-`python3 tools/messenger-simulator/messenger_sim.py flows --tree firmware/_work/pr-ui`
+`python3 tools/messenger-simulator/messenger_sim.py --tree firmware/_work/pr-ui flows`
 
 - **44 flows, 83 runs** (every flow in English; 39 also in Hebrew): `# flows: 0 failed`.
 - Each run asserts on the screen state through `expect:` keys and also asserts that `m17a_sends` did not change

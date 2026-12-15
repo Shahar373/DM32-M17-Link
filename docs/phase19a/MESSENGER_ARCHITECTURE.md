@@ -42,7 +42,7 @@ radio's own UI code), **SYNTHETIC** (made-up messages). Nothing in Phase 19A ran
 | Item | Where |
 |---|---|
 | `CONFIG_M17LINK_MSG_V2` (off by default) | `config/features.mk`, `core/config.h` (overlay 0900). Requires `MSG_UX` and `QUICK_EDIT` (build error otherwise). |
-| On in profiles | `firmware/scripts/build_profiles.sh` `UI3_EXP`: integration, lean, lean-net, experimental. Daily has no `UI3_EXP`, so it is unchanged (684,104 B, identical before and after). |
+| On in profiles | **m17link-experimental only**: `firmware/scripts/build_profiles.sh` `$MSG_V2` on the experimental line (`M17LINK_MSG_V2=` builds without it). Integration, lean and lean-net take `UI3_EXP` but not `$MSG_V2`, so the Chats are off there. Daily is byte-identical before and after (684,104 B). |
 | Screen ids | `core/ui/ui_nav.h`: `SCR_M17A_CHATS`, `CHAT`, `MINFO`, `MACT`, `CACT`, `CONFIRM`, `SEARCH`, `QR`, `QPREV`. |
 | Registration | `core/ui/ui_menus.c` (externs and the screen table). |
 | `ui_wrap_line` | `core/ui/ui_screens.c/.h`: exports the existing static `wrap_line` (no behavior change). |
@@ -77,5 +77,5 @@ not taken over.
 ## Stack discipline
 
 All buffers of the new screens are static (`v2_line`, `v2_disp`, `body_text`, the row arrays). The UI task's
-worst path is unchanged: `make stack-check` reports 1452 B deepest and 640 B free on lean, integration and lean-net,
-the same as before (MEMORY_REPORT.md).
+worst path is unchanged: `make stack-check` reports 1464 B deepest and 628 B free on experimental (V2 on), and 1452 B
+and 640 B on lean with V2 on as a test, the same as before (MEMORY_REPORT.md).

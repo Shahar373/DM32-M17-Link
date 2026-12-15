@@ -1832,10 +1832,13 @@ static void in_draw(void)
 	int w = gfx_width();
 	// The destination, so the operator sees who gets it while typing
 	sb_init(&b, t, sizeof t);
+#if CONFIG_M17LINK_MSG_V2	// the search strings stay out of the language tables of the images without the Chats
 	if (IN_SEARCH()) {
 		(void)call;
 		sb_str(&b, TR(M17A_IN_LABEL_SEARCH, "Search the messages for"));
-	} else if (IN_QUICK()) {
+	} else
+#endif
+	if (IN_QUICK()) {
 		(void)call;
 		sb_str(&b, TR(M17A_IN_LABEL_QUICK, "My quick reply"));
 	} else {
@@ -1909,9 +1912,12 @@ static void in_draw(void)
 	sb_u32(&b, shown, 1);
 	sb_str(&b, shown == 1 ? TR(M17A_IN_UNIT_LINE, " line") : TR(M17A_IN_UNIT_LINES, " lines"));
 	gfx_text(f, 4, y, t, in_ed.cap - in_ed.len < 2 ? ui_col.warn : ui_col.dim);
+#if CONFIG_M17LINK_MSG_V2
 	if (IN_SEARCH())
 		ui_draw_hint(TR(M17A_IN_HINT_SEARCH, "OK search  Back del  # lang"), false);
-	else if (IN_QUICK())
+	else
+#endif
+	if (IN_QUICK())
 		ui_draw_hint(TR(M17A_IN_HINT_QK, "OK save  Back del  # lang"), false);
 	else
 		ui_draw_hint(tr(TRN(M17A_IN_HINT, TEXT_ALT_OPEN "OK done  Back del  # lang  * quick" TEXT_ALT_NEXT

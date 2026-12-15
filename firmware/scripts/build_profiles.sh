@@ -43,7 +43,8 @@ STK=${M17LINK_STACK_MARGIN-"CONFIG_M17LINK_STACK_MARGIN=y"}
 SDIAG=${M17LINK_STACK_DIAG-"CONFIG_M17LINK_STACK_DIAG=y"}
 [ -n "$DIAG" ] || SDIAG=
 UI3=${M17LINK_UI-"CONFIG_M17LINK_HEBREW=y CONFIG_M17LINK_MENU=y"}
-UI3_EXP=${M17LINK_UI_EXP-"CONFIG_M17LINK_HOME=5 CONFIG_M17LINK_SPLASH=y CONFIG_M17LINK_SPLASH_MIN=y CONFIG_M17LINK_INPUT=y CONFIG_M17LINK_NOTICES=y CONFIG_M17LINK_LINKQ=y CONFIG_M17LINK_QUICK_EDIT=y CONFIG_M17LINK_INBOX_ALL=y CONFIG_M17LINK_MSG_UX=y CONFIG_M17LINK_MSG_V2=y CONFIG_LANG_HE=y"}
+UI3_EXP=${M17LINK_UI_EXP-"CONFIG_M17LINK_HOME=5 CONFIG_M17LINK_SPLASH=y CONFIG_M17LINK_SPLASH_MIN=y CONFIG_M17LINK_INPUT=y CONFIG_M17LINK_NOTICES=y CONFIG_M17LINK_LINKQ=y CONFIG_M17LINK_QUICK_EDIT=y CONFIG_M17LINK_INBOX_ALL=y CONFIG_M17LINK_MSG_UX=y CONFIG_LANG_HE=y"}
+MSG_V2=${M17LINK_MSG_V2-"CONFIG_M17LINK_MSG_V2=y"}
 # Lean profiles (Phase 15A, docs/memory/FEATURE_DEPENDENCIES.md): the advanced DMR services off (DMR_TMS and DMR_AES
 # follow their parents); conventional DMR voice, emergency and the crash report stay. The Band scope and the combined
 # inbox are taken out of the integration set first, so each switch appears once
@@ -75,7 +76,9 @@ vars() {
 	m17link-msg-long) echo "$(vars m17link-daily) CONFIG_M17LINK_MSG_LONG=y" ;;
 	# Experimental: the primary candidate with the Band scope on at power-on; new diagnostics land here first. No DMR
 	# trunking
-	m17link-experimental) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS $EXPERIMENTAL $UI3 $UI3_EXP $DIAG $SDIAG $STK" ;;
+	# Phase 19A: the Chats messenger (overlay 0900, docs/phase19a) in this image only. Not in integration, lean or lean-net,
+	# which take $UI3_EXP too; M17LINK_MSG_V2= (empty) builds without it
+	m17link-experimental) echo "$DAILY CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y $APPS $EXPERIMENTAL $UI3 $UI3_EXP $MSG_V2 $DIAG $SDIAG $STK" ;;
 	# Phase 9 integration candidate (Alpha 0.3): the primary candidate with every reviewed radio UI addition, for
 	# testing, not a design approval. English by default, Hebrew selectable; home design D (A, B and C stay
 	# selectable at build time for comparison); keypad layout A at start-up, B selectable on the radio; the combined

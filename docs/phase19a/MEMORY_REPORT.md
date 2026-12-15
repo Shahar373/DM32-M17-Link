@@ -6,13 +6,26 @@ image; nothing ran on a radio.
 
 ## Image size (`firmware/scripts/build_profiles.sh`)
 
-| Profile | Flash before | Flash after | Δ | RAM before | RAM after | Δ |
-|---|---|---|---|---|---|---|
-| m17link-lean | 643,304 | 663,988 | **+20,684** | 164,584 | 165,296 | **+712** |
-| m17link-lean-net | 670,864 | 691,548 | +20,684 | 172,648 | 173,360 | +712 |
-| m17link-integration | 759,500 | 780,176 | +20,676 | 184,448 | 185,168 | +720 |
-| m17link-experimental | 760,032 | 780,708 | +20,676 | 184,448 | 185,168 | +720 |
-| m17link-daily | 684,104 | 684,104 | 0 | 183,640 | 183,640 | 0 |
+**Where V2 is on.** `CONFIG_M17LINK_MSG_V2` is on in **m17link-experimental only**. A first version of this branch added it
+to `UI3_EXP`, which integration, lean and lean-net take too, so the Chats were on in those images as well. The
+integration review before the merge moved it to the experimental line (`$MSG_V2`; `M17LINK_MSG_V2=` builds without
+it). The figures are from the corrected branch.
+
+| Profile | V2 | Flash before | Flash after | Δ | RAM before | RAM after | Δ |
+|---|---|---|---|---|---|---|---|
+| m17link-experimental | **on** | 760,032 | 780,708 | **+20,676** | 184,448 | 185,168 | **+720** |
+| m17link-integration | off | 759,500 | 759,784 | +284 | 184,448 | 184,448 | 0 |
+| m17link-lean | off | 643,304 | 643,596 | +292 | 164,584 | 164,584 | 0 |
+| m17link-lean-net | off | 670,864 | 671,156 | +292 | 172,648 | 172,648 | 0 |
+| m17link-daily | off | 684,104 | 684,104 | 0 | 183,640 | 183,640 | 0 |
+
+**The +284 to +292 B in the images without V2 is only text tables.** `tools/i18n.py` gives every key in `he.po` a slot
+in the language and offset tables, whether a build uses its string or not. The strings themselves are left out:
+the two editor search strings are behind `#if CONFIG_M17LINK_MSG_V2` too. There is no code and no RAM.
+
+**Cost if V2 is turned on in lean later** (measured with the first version of the branch, V2 on in lean):
+**+20,684 B flash and +712 B RAM**, with the UI stack unchanged at 640 B free. That is the figure for a future
+decision. **V2 is not on in lean.**
 
 Every image check of `build_profiles.sh` passed:
 
@@ -26,16 +39,17 @@ Images are built and sized only. They are not published, and none was flashed.
 
 | Profile | Flash free (of 901,120) | RAM free (of 211,456) | Reserve kept |
 |---|---|---|---|
-| lean | 237,132 | 46,160 | yes |
-| lean-net | 209,572 | 38,096 | yes |
-| integration | 120,944 | 26,288 | yes |
-| experimental | 120,412 | 26,288 | yes |
+| lean | 257,524 | 46,872 | yes |
+| lean-net | 229,964 | 38,808 | yes |
+| integration | 141,336 | 27,008 | yes |
+| experimental (V2 on) | 120,412 | 26,288 | yes |
+| lean with V2 (the measured cost above) | 237,132 | 46,160 | yes |
 
 Every scenario in `firmware/memory/budgets.json` still fits on lean with item L reserved. The tightest is FULL FEATURE
-on integration: its RAM items total about 17.3 KB plus item E, against 26.3 KB free. Phase 19A's own cost should be
+on integration: its RAM items total about 17.3 KB plus item E, against 27.0 KB free (26.3 KB in experimental, with V2). Phase 19A's own cost should be
 added to budgets.json as a measured item (INTEGRATION_REQUESTS.md IR-19A-5).
 
-## Where it went (lean, symbol sizes from the linked image, after minus before)
+## Where it went (the V2 cost, measured on lean with V2 on; symbol sizes from the linked image, after minus before)
 
 | Part | Flash | RAM |
 |---|---|---|
@@ -56,10 +70,12 @@ Possible savings, not done because the budget holds: drawing the information pag
 
 | Profile | UI task: deepest / free, before | after |
 |---|---|---|
-| lean | 1452 / **640** | 1452 / **640** |
-| lean-net | 1452 / 640 | 1452 / 640 |
-| integration | 1452 / 640 | 1452 / 640 |
-| experimental | 1464 / 628 | 1464 / 628 |
+| lean (V2 off) | 1452 / **640** | 1452 / **640** |
+| lean with V2 on (first version) | 1452 / 640 | 1452 / 640 |
+| lean-net (V2 off) | 1452 / 640 | 1452 / 640 |
+| integration (V2 off) | 1452 / 640 | 1452 / 640 |
+| experimental (V2 on) | 1464 / 628 | 1464 / 628 |
+| daily (V2 off) | 1452 / 640 | 1452 / 640 |
 
 - **Every task fits in every profile.** The least free is the idle task at 120 B, unchanged.
 - **The new screens are in the checker's graph.** It resolves the screens' function pointers from the sources'

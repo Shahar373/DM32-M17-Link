@@ -23,7 +23,7 @@
   - Received-broadcast routing and the information page's destination: needs a store change (IR-19A-2).
   - Hebrew search folding (IR-19A-3). The full list is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 - **Tests run and results (commands):** see [TEST_RESULTS.md](TEST_RESULTS.md). In short:
-  - `python3 tools/messenger-simulator/messenger_sim.py flows --tree firmware/_work/pr-ui` → `# flows: 0 failed`
+  - `python3 tools/messenger-simulator/messenger_sim.py --tree firmware/_work/pr-ui flows` → `# flows: 0 failed`
   - `M17LINK_FW_TREE=firmware/_work/pr-ui python -m pytest -q tests/messenger-ui` → 2 passed
   - `make -C tests/messenger-ui run bench` → pass (unit tests with ASan+UBSan, a long-text build and -O2)
   - `firmware/scripts/build_profiles.sh` on all profiles and `make stack-check` → OK, UI free 640/640/640/628
@@ -35,7 +35,8 @@
   - The new local-state image "M17C" v1 is not stored anywhere yet.
 - **Integration requests for other owners:** [INTEGRATION_REQUESTS.md](INTEGRATION_REQUESTS.md) (IR-19A-1 to IR-19A-8).
 - **Hot files touched:**
-  - `firmware/scripts/build_profiles.sh`: one token in `UI3_EXP`.
+  - `firmware/scripts/build_profiles.sh`: `MSG_V2` on the m17link-experimental line only (V2 is off in integration, lean,
+    lean-net and daily).
   - `firmware/apps/m17l_msgr.c/.h`: one new function.
   - `firmware/rf_tree/core/m17link/m17link_ui.c`: the V2 block (behind `CONFIG_M17LINK_MSG_V2`), plus small hooks in
     the Messages screen and the editor (search mode).
