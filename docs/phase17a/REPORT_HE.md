@@ -341,11 +341,16 @@ L1–L22 ב-[SECURITY_LIMITATIONS.md](SECURITY_LIMITATIONS.md). העיקריות
 - ענף: `docs/phase17a-security-research`
 - בסיס: `develop` @ `4f939874e3fcdf3ae1a37231f41ad0f80cb16ef2`
 - commits (מהישן לחדש):
-  - `COMMITS_PLACEHOLDER`
+  - `cc9ba2229690804d0b8b6838e9d999d4ccd6651a` Phase 17A: isolated AES-256-CTR benchmark harness and results (research only)
+  - `9ca2f177fbc9f8375e84082789ddbea7f52a3380` Phase 17A: requirements, repository audit, hardware, memory, AES-CTR, library and benchmark documents
+  - `e54fc512c48475e53bfc654e0b79be6c9a966ff5` Phase 17A: security limitations, key management, application boundaries, M17 standard and regulatory reviews
+  - `f734f9cbfb7df371fa21acec5854ce6cb2b22a0c` Phase 17A: UX concepts gallery, open questions, risk register, integration requests, references, feasibility conclusion, executive summary
+  - `d26db709cf5ddb166a15e4c7a0c28e54ff529489` Phase 17A: master checklist, hand-off, Hebrew report, regenerated dashboard
+  - commit נוסף שמעדכן את הדוח הזה ואת HANDOFF בכתובת ה-PR (הגיבוב שלו מופיע ב-PR)
 
 ## 28. כתובת ה-Pull Request
 
-PR_PLACEHOLDER
+https://github.com/Shahar373/DM32-M17-Link/pull/6 (Shahar373/DM32-M17-Link#6 → `develop`, נשאר פתוח לסקירת הבעלים)
 
 ## 29. צעדי מחקר מומלצים הבאים
 

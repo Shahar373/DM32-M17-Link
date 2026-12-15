@@ -1,7 +1,7 @@
 # Hand-off: Session 17A (AES-256-CTR preliminary research)
 
-- **Branch and last commit:** `docs/phase17a-security-research` @ see the PR's head commit; based on `develop` @
-  `4f939874e3fcdf3ae1a37231f41ad0f80cb16ef2`; PR: see [REPORT_HE.md](REPORT_HE.md) §28 → `develop`
+- **Branch and last commit:** `docs/phase17a-security-research` @ the PR's head commit (content complete at `d26db70`); based on `develop` @
+  `4f939874e3fcdf3ae1a37231f41ad0f80cb16ef2`; PR: https://github.com/Shahar373/DM32-M17-Link/pull/6 → `develop` (open)
 - **Done (with evidence label):**
   - Repository audit, hardware, memory, M17 2.2.0, regulatory, key management, boundaries, risks, UX concepts and
     feasibility conclusion (documents in this folder; desk research with sources in REFERENCES.md)
