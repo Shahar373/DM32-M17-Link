@@ -42,6 +42,8 @@ async function api(path, body, opts = {}) {
 }
 const fmtTime = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60); return m + ":" + (s - m * 60).toFixed(1).padStart(4, "0"); };
 const ltr = (s) => "\u2066" + s + "\u2069";  // bidi isolate: numbers and units keep their order in Hebrew
+// in Hebrew text, keep "120 Hz", "+0.25 ms", "-60 dBFS" in reading order
+const heFix = (s) => S.lang === "he" ? String(s).replace(/(?:(?<![\u0590-\u05FF])[+\u2212-])?\d[\d.,]*\s?(?:k?Hz|ms|dBFS|dB|%|s)\b/g, (m) => ltr(m)) : s;
 const fmt = (v, d = 2) => (v === null || v === undefined) ? "–" : (typeof v === "number" ? v.toFixed(d) : v);
 const dbfs = (x) => x > 0 ? 20 * Math.log10(x) : -Infinity;
 function busy(on) { $("busy").classList.toggle("hidden", !on); $("process").disabled = on || !S.sid; }
@@ -80,7 +82,7 @@ function renderStages() {
     const c = document.createElement("input"); c.type = "checkbox"; c.value = st.id; c.dataset.stage = st.id;
     c.addEventListener("change", () => { $("preset").value = "custom"; });
     const sp = document.createElement("span");
-    sp.textContent = (S.lang === "he" ? st.title_he : st.title) + (st.causal ? "" : " *") + (st.latency_ms ? ` (+${st.latency_ms} ms)` : "");
+    sp.textContent = heFix((S.lang === "he" ? st.title_he : st.title) + (st.causal ? "" : " *") + (st.latency_ms ? ` (+${st.latency_ms} ms)` : ""));
     l.append(c, sp); box.appendChild(l);
   }
 }
@@ -90,7 +92,7 @@ async function fillDemos() {
   if (!corpusCache) { try { corpusCache = await api("/api/corpus"); } catch (e) { return; } }
   const sel = $("demo"), cur = sel.value; sel.innerHTML = "";
   for (const it of corpusCache.items) {
-    const o = document.createElement("option"); o.value = it.id; o.textContent = S.lang === "he" ? it.title_he : it.title; sel.appendChild(o);
+    const o = document.createElement("option"); o.value = it.id; o.textContent = heFix(S.lang === "he" ? it.title_he : it.title); sel.appendChild(o);
   }
   for (const it of corpusCache.local) {
     const o = document.createElement("option"); o.value = it.id; o.textContent = "⟶ " + it.id + " (local)"; o.title = it.licence; sel.appendChild(o);
@@ -214,7 +216,7 @@ function renderTracks() {
     el.style.setProperty("--tc", COLORS[k]);
     const head = document.createElement("div"); head.className = "track-head";
     const title = document.createElement("div"); title.className = "track-title";
-    title.textContent = `${S.tracks.indexOf(k) + 1} · ` + (S.lang === "he" ? tr.title_he : tr.title) + (cod ? " — " + cod.label : "");
+    title.textContent = `${S.tracks.indexOf(k) + 1} · ` + heFix(S.lang === "he" ? tr.title_he : tr.title) + (cod ? " — " + cod.label : "");
     title.addEventListener("click", () => switchTrack(k));
     const chips = document.createElement("div"); chips.className = "chips";
     if (!d.empty) {
@@ -296,7 +298,7 @@ function renderCompare() {
   const hr = document.createElement("tr"); cols.forEach((c) => { const th = document.createElement("th"); th.textContent = t(c); hr.appendChild(th); }); tb.appendChild(hr);
   for (const k of S.tracks) {
     const tr = S.report.tracks[k], d = tr.describe, c = tr.compare_to_original || {}, cod = tr.codec || {};
-    const vals = [S.lang === "he" ? tr.title_he : tr.title, fmt(d.peak_dbfs, 1), fmt(d.active_rms_dbfs, 1), fmt(d.clipping_pct, 2), fmt(d.snr_estimate_db, 1),
+    const vals = [heFix(S.lang === "he" ? tr.title_he : tr.title), fmt(d.peak_dbfs, 1), fmt(d.active_rms_dbfs, 1), fmt(d.clipping_pct, 2), fmt(d.snr_estimate_db, 1),
       fmt(c.stoi, 3), fmt(c.lsd_db, 2), fmt(c.envelope_corr, 3), fmt(c.si_sdr_db, 1),
       cod.encode ? `${fmt(cod.encode.median_us, 0)} / ${fmt(cod.encode.p99_us, 0)}` : "–",
       cod.decode ? `${fmt(cod.decode.median_us, 0)} / ${fmt(cod.decode.p99_us, 0)}` : "–",

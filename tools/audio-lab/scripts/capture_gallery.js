@@ -6,10 +6,11 @@ const path = require('path');
 const [url, outDir, wavPath, badPath] = process.argv.slice(2);
 const shots = [];
 async function shot(p, name, caption, captionHe, opts = {}) {
-  const file = path.join(outDir, name + '.png');
-  if (opts.selector) await (await p.$(opts.selector)).screenshot({ path: file });
-  else await p.screenshot({ path: file, fullPage: !!opts.full });
-  shots.push({ file: name + '.png', caption, captionHe });
+  const file = path.join(outDir, name + '.jpg');
+  const o = { path: file, type: 'jpeg', quality: 82 };
+  if (opts.selector) await (await p.$(opts.selector)).screenshot(o);
+  else await p.screenshot({ ...o, fullPage: !!opts.full });
+  shots.push({ file: name + '.jpg', caption, captionHe });
 }
 async function loadDemo(p, id) {
   await p.selectOption('#demo', id);
