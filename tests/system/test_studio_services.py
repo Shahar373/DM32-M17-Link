@@ -221,7 +221,15 @@ def test_port_in_use_when_listener_never_accepts(base):
     srv.bind(("127.0.0.1", 0))
     srv.listen(1)
     port = srv.getsockname()[1]
-    held = [socket.create_connection(("127.0.0.1", port), timeout=1) for _ in range(2)]
+    held = []
+    for _ in range(3):                        # fill the backlog; on Windows the extra connects time out: fine
+        c = socket.socket()
+        c.settimeout(0.5)
+        try:
+            c.connect(("127.0.0.1", port))
+        except OSError:
+            pass
+        held.append(c)
     try:
         assert SV.port_in_use(port)
     finally:
