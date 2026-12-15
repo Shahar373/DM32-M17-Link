@@ -29,7 +29,7 @@ def load() -> dict:
                 nat.append({"impl": r["impl"], "mode": r["mode"], "op": op, **{k: s.get(k) for k in
                             ("mean_us", "median_us", "p95_us", "p99_us", "max_us")}})
     return {"evidence": cmp_["evidence"], "env": bench["native"].get("environment") or bench.get("environment"),
-            "summary": cmp_["summary_speech"], "rows": rows, "proc": proc["summary"], "stages": proc["stages"],
+            "summary": cmp_["summary_speech"], "rows": rows, "proc": proc["summary"], "proc_backend": proc["backend"], "stages": proc["stages"],
             "native": nat, "storage": store["rows"]}
 
 
@@ -97,7 +97,7 @@ details summary{cursor:pointer;color:var(--text-secondary);font-size:12px;margin
 </section>
 <section>
  <h2 data-t="h_proc">Pre-processing: mean change in STOI</h2>
- <p class="sub" data-t="s_proc">Mean over items and both modes, radio-fx backend. Right of zero helps, left hurts. "Worst" shows where a stage hurt most.</p>
+ <p class="sub" data-t="s_proc">Mean over 8 synthetic items and both modes, __PBK__ backend. Right of zero helps, left hurts. "Worst" shows where a stage hurt most.</p>
  <div id="proc"></div>
  <details><summary data-t="table">Table view</summary><div id="proc-t"></div></details>
 </section>
@@ -119,7 +119,7 @@ const D = __DATA__;
 const HE = {title:"שלב 22A – לוח מחקר Codec 2", evidence:"ראיות: מחשב מארח · קלט סינתטי אלא אם צוין · לא הרדיו",
  h_summary:"סיכום (ממוצע על פריטי דיבור סינתטיים)", s_summary:"STOI מעריך מובנות (⁦0–1⁩, גבוה יותר עדיף). זה לא ציון איכות, ולא תחליף להאזנה.",
  h_items:"STOI לכל פריט: 3200 מול 1600", s_items:"כל פריט קודד ופוענח במחשב הזה; STOI מול הקלט. הפריטים ⁦codec2:*⁩ הם הקלטות הדיבור של פרויקט Codec 2, בשימוש מקומי.",
- backend:"מקודד", table:"תצוגת טבלה", h_proc:"עיבוד מקדים: שינוי ממוצע ב-STOI", s_proc:"ממוצע על הפריטים ושני המצבים, מקודד radio-fx. ימינה מאפס עוזר, שמאלה פוגע.",
+ backend:"מקודד", table:"תצוגת טבלה", h_proc:"עיבוד מקדים: שינוי ממוצע ב-STOI", s_proc:"ממוצע על 8 פריטים סינתטיים ושני המצבים, מקודד __PBK__. ימינה מאפס עוזר, שמאלה פוגע.",
  h_bench:"זמני קודק מקומיים (מחשב x86-64, מיקרו-שניות לפריים)", s_bench:"מחשב מארח בלבד. לא אומר דבר על מעבד C-SKY של DM-32UV.",
  h_store:"גודל הודעה קולית (מטען הקודק)", s_store:"חשבון מדויק. מאגר RAM של האב-טיפוס: 6,144 בתים (15.36 שניות ב-3200, 30.72 ב-1600).",
  limits:"מגבלות: דיבור סינתטי אינו דיבור אמיתי; אין דיבור עברי במאגר; המספרים ממחשב ענן משותף; שום דבר כאן לא נמדד ברדיו או בשידור."};
@@ -219,8 +219,9 @@ document.getElementById("store-t").innerHTML = table([["s", r => r.seconds], ["P
 
 
 def main() -> None:
-    data = json.dumps(load(), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    OUT.write_text(PAGE.replace("__DATA__", data), encoding="utf-8")
+    d = load()
+    data = json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    OUT.write_text(PAGE.replace("__PBK__", d["proc_backend"]).replace("__DATA__", data), encoding="utf-8")
     print(f"wrote {OUT.relative_to(ROOT)} ({OUT.stat().st_size:,} B)")
 
 
