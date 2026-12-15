@@ -138,6 +138,17 @@ bool m17l_msgr_mark_read(m17l_msgr_t *m, uint32_t local)
     return true;
 }
 
+/* Phase 19A: the operator marks a read message unread again (local state; nothing is sent) */
+bool m17l_msgr_mark_unread(m17l_msgr_t *m, uint32_t local)
+{
+    m17l_msg_t *e = find_in(m->inbox, m->n_inbox, local);
+    if (e == NULL)
+        return false;
+    e->flags |= M17L_MSG_F_UNREAD;
+    recount(m);
+    return true;
+}
+
 static bool delete_from(m17l_msg_t *list, uint8_t *n, uint32_t local)
 {
     for (unsigned i = 0; i < *n; i++) {
