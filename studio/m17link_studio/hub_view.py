@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 
 from PySide6 import QtCore, QtGui, QtWidgets
@@ -20,7 +21,7 @@ TEXT = {
         "title": "M17Link applications", "mode": "Mode", "simulation": "Simulation (offline, synthetic)",
         "real": "Real (local Station Map; Home Station and Gateway on the Raspberry Pi)",
         "start_sim": "Start integrated simulation", "open_map": "Open Station Map",
-        "map_failed": "The Station Map did not start:", "stop_all": "Stop what Studio started",
+        "map_failed": "The Station Map did not start:", "stop_all": "Stop what Studio started", "sim_tag": "SIMULATION",
         "sim_banner": "SIMULATION — simulated radio, receiver and stations, mock Telegram. Nothing is real and "
                       "nothing is transmitted.",
         "start": "Start", "stop": "Stop", "open": "Open", "log": "Log", "data": "Data folder", "url": "Address",
@@ -43,7 +44,7 @@ TEXT = {
         "title": "יישומי M17Link", "mode": "מצב", "simulation": "סימולציה (לא מקוון, נתונים סינתטיים)",
         "real": "אמיתי (מפת תחנות מקומית; תחנת בית ושער ב-Raspberry Pi)",
         "start_sim": "הפעלת סימולציה משולבת", "open_map": "פתיחת מפת התחנות",
-        "map_failed": "מפת התחנות לא הופעלה:", "stop_all": "עצירת מה ש-Studio הפעיל",
+        "map_failed": "מפת התחנות לא הופעלה:", "stop_all": "עצירת השירותים שהופעלו מכאן", "sim_tag": "סימולציה",
         "sim_banner": "סימולציה — מכשיר קשר, מקלט ותחנות מדומים, טלגרם מדומה. שום דבר אינו אמיתי ושום דבר אינו "
                       "משודר.",
         "start": "הפעלה", "stop": "עצירה", "open": "פתיחה", "log": "יומן", "data": "תיקיית נתונים",
@@ -90,6 +91,33 @@ def save_settings(base_dir: str, d: dict) -> None:
 def open_folder(path: str) -> bool:
     os.makedirs(path, exist_ok=True)
     return QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(path))
+
+
+# Phase 16.2J: the service manager's status details are English; the fixed ones are shown in Hebrew too. Anything
+# else (paths, error text from Python) stays as it is.
+DETAIL_HE = [
+    (r"^answering health checks$", "עונה לבדיקות בריאות"),
+    (r"^waiting for the first health check$", "ממתין לבדיקת הבריאות הראשונה"),
+    (r"^started process (\d+)$", r"תהליך \1 הופעל"),
+    (r"^stopped \(exit code (-?\d+)\)$", r"נעצר (קוד יציאה \1)"),
+    (r"^stopped answering$", "הפסיק לענות"),
+    (r"^answering \(not started by this Studio\)$", "עונה (לא הופעל על ידי Studio הזה)"),
+    (r"^not started by this Studio: it is left running$", "לא הופעל על ידי Studio הזה: הוא ממשיך לפעול"),
+    (r"^already running \(not started by this Studio: it is left running\)$",
+     "כבר פועל (לא הופעל על ידי Studio הזה: הוא ממשיך לפעול)"),
+    (r"^port (\d+) is used by another program: using (\d+)$", r"פורט \1 תפוס על ידי תוכנה אחרת: נעשה שימוש בפורט \2"),
+    (r"^port (\d+) is used by another program \(not .*\)$", r"פורט \1 תפוס על ידי תוכנה אחרת"),
+    (r"^something else answers on port (\d+)$", r"תוכנה אחרת עונה בפורט \1"),
+]
+
+
+def detail_text(detail: str, lang: str) -> str:
+    if lang != "he" or not detail:
+        return detail
+    for rx, he in DETAIL_HE:
+        if re.match(rx, detail):
+            return re.sub(rx, he, detail)
+    return detail
 
 
 class ServiceCard(QtWidgets.QFrame):
@@ -150,13 +178,13 @@ class ServiceCard(QtWidgets.QFrame):
         color = t.get(COLORS.get(state, "dim"), "#888")
         label = T.get(state, state)
         if st.get("simulated") and state in SV.HEALTHY:
-            label += " · SIMULATION"
+            label += " · " + T.get("sim_tag", "SIMULATION")
         self.state.setText(label)
         self.state.setStyleSheet(f"color: {color}; font-weight: bold;")
         own = T["owned"] if st["owned"] else (T["external"] if state == SV.CONNECTED else "")
         ver = f" · v{st['version']}" if st.get("version") else ""
         self.url.setText(f"{T['url']}: {st['url']}{ver}" + (f" · {own}" if own else ""))
-        self.detail.setText(SV.redact(st.get("detail") or ""))
+        self.detail.setText(SV.redact(detail_text(st.get("detail") or "", self.hub.language)))
         busy = state in (SV.STARTING,)
         self.b_start.setEnabled(not busy and state not in SV.HEALTHY)
         self.b_stop.setEnabled(bool(st["owned"]))

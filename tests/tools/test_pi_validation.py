@@ -9,6 +9,12 @@ import time
 
 import pytest
 
+import importlib.util
+
+# the services need FastAPI and uvicorn: installed in the apps and windows-apps jobs, not in the C-focused linux job
+SERVICES_INSTALLED = all(importlib.util.find_spec(m) for m in ("fastapi", "uvicorn"))
+needs_services = pytest.mark.skipif(not SERVICES_INSTALLED, reason="FastAPI/uvicorn not installed (apps jobs run this)")
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 TOOL = os.path.join(ROOT, "tools", "phase16_2", "pi_validation.py")
 pytestmark = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="reads /proc")
@@ -25,6 +31,7 @@ def free_ports(n):
     return ports
 
 
+@needs_services
 def test_simulated_run_survives_interruption_and_summarises(tmp_path):
     out = tmp_path / "run"
     ports = [str(p) for p in free_ports(3)]

@@ -349,6 +349,10 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "$cmd failed ($LASTEXITCODE)" }
           }
           if (-not (Get-ChildItem -Recurse (Join-Path $env:M17LINK_DATA "Studio\reports") -Filter *.zip)) { throw "no support report" }
+          Write-Host "== tools\demo\launch_demo.bat --check (K16)"
+          $env:PYTHON = "python"
+          & cmd.exe /d /c "`"$dst\tools\demo\launch_demo.bat`" --check"
+          if ($LASTEXITCODE -ne 0) { throw "launch_demo.bat --check failed ($LASTEXITCODE)" }
 
   windows-msvc:
     runs-on: windows-2022

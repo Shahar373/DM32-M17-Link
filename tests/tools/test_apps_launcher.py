@@ -8,6 +8,12 @@ import sys
 
 import pytest
 
+import importlib.util
+
+# the services need FastAPI and uvicorn: installed in the apps and windows-apps jobs, not in the C-focused linux job
+SERVICES_INSTALLED = all(importlib.util.find_spec(m) for m in ("fastapi", "uvicorn"))
+needs_services = pytest.mark.skipif(not SERVICES_INSTALLED, reason="FastAPI/uvicorn not installed (apps jobs run this)")
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 TOOL = os.path.join(ROOT, "tools", "apps", "m17link_apps.py")
 WIN = os.path.join(ROOT, "windows")
@@ -55,6 +61,7 @@ def test_install_offline_from_wheels_folder(data_env, tmp_path):
     assert "--no-index" in r.stdout and "PySide6" not in r.stdout
 
 
+@needs_services
 def test_headless_simulation_starts_checks_and_stops(data_env):
     d, env = data_env
     r = run(env, "simulation", "--headless", "--check", "--timeout", "120")

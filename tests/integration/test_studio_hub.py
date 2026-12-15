@@ -94,3 +94,14 @@ def test_hub_real_mode_without_address_needs_configuration(app, base):
         assert hub.cards["home"].state.text() in ("Configuration required", "Unavailable")
     finally:
         hub.shutdown()
+
+
+def test_hebrew_status_details_and_simulation_tag():
+    from m17link_studio import hub_view as H
+    assert H.detail_text("answering health checks", "he") == "עונה לבדיקות בריאות"
+    assert H.detail_text("stopped (exit code 0)", "he") == "נעצר (קוד יציאה 0)"
+    assert H.detail_text("port 8417 is used by another program: using 51234", "he").startswith("פורט 8417")
+    assert H.detail_text("answering health checks", "en") == "answering health checks"
+    assert H.detail_text("could not start: [Errno 2]", "he") == "could not start: [Errno 2]"   # unknown: unchanged
+    assert H.TEXT["he"]["sim_tag"] == "סימולציה" and "Studio" not in H.TEXT["he"]["stop_all"]
+    assert set(H.TEXT["en"]) == {k for k in H.TEXT["he"] if not k.startswith("name_")}
