@@ -1,0 +1,558 @@
+{
+ "evidence": "HOST",
+ "environment": {
+  "python": "3.13.18",
+  "platform": "Linux-6.18.44-fc-v1782-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "processor": "x86_64",
+  "numpy": "2.5.5",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "cores": 4,
+  "note": "shared cloud container; other load possible; HOST only"
+ },
+ "python": {
+  "category": "HOST",
+  "note": "Desktop figures; not the DM-32UV. Python call overhead included.",
+  "environment": {
+   "python": "3.13.18",
+   "platform": "Linux-6.18.44-fc-v1782-x86_64-with-glibc2.39",
+   "machine": "x86_64",
+   "processor": "x86_64",
+   "numpy": "2.5.5"
+  },
+  "audio_seconds": 10.0,
+  "repeats": 30,
+  "results": [
+   {
+    "backend": "reference",
+    "mode": 3200,
+    "available": true,
+    "frame_ms": 20.0,
+    "frames_per_pass": 500,
+    "init": {
+     "n": 50,
+     "mean_us": 17.197,
+     "median_us": 16.104,
+     "p95_us": 18.411,
+     "p99_us": 39.726,
+     "max_us": 41.957,
+     "min_us": 15.908,
+     "std_us": 4.643
+    },
+    "encode": {
+     "n": 15000,
+     "mean_us": 35.102,
+     "median_us": 31.871,
+     "p95_us": 49.913,
+     "p99_us": 69.43,
+     "max_us": 859.855,
+     "min_us": 28.442,
+     "std_us": 13.323
+    },
+    "decode": {
+     "n": 15000,
+     "mean_us": 24.205,
+     "median_us": 21.223,
+     "p95_us": 36.256,
+     "p99_us": 49.244,
+     "max_us": 282.999,
+     "min_us": 19.327,
+     "std_us": 7.328
+    },
+    "round_trip": {
+     "n": 15000,
+     "mean_us": 59.307,
+     "median_us": 53.575,
+     "p95_us": 82.754,
+     "p99_us": 110.585,
+     "max_us": 996.383,
+     "min_us": 50.421,
+     "std_us": 17.456
+    },
+    "cpu_share_of_realtime_pct": 0.297,
+    "python_traced_peak_bytes": 1153,
+    "input_buffer_bytes": 320,
+    "output_buffer_bytes": 320,
+    "bits_bytes": 8
+   },
+   {
+    "backend": "reference",
+    "mode": 1600,
+    "available": true,
+    "frame_ms": 40.0,
+    "frames_per_pass": 250,
+    "init": {
+     "n": 50,
+     "mean_us": 22.413,
+     "median_us": 21.066,
+     "p95_us": 24.605,
+     "p99_us": 52.824,
+     "max_us": 63.199,
+     "min_us": 20.113,
+     "std_us": 6.583
+    },
+    "encode": {
+     "n": 7500,
+     "mean_us": 65.889,
+     "median_us": 61.768,
+     "p95_us": 84.661,
+     "p99_us": 105.972,
+     "max_us": 1118.706,
+     "min_us": 54.983,
+     "std_us": 18.94
+    },
+    "decode": {
+     "n": 7500,
+     "mean_us": 44.73,
+     "median_us": 41.428,
+     "p95_us": 60.661,
+     "p99_us": 81.722,
+     "max_us": 390.246,
+     "min_us": 37.102,
+     "std_us": 11.627
+    },
+    "round_trip": {
+     "n": 7500,
+     "mean_us": 110.619,
+     "median_us": 104.504,
+     "p95_us": 138.533,
+     "p99_us": 185.167,
+     "max_us": 1195.001,
+     "min_us": 96.887,
+     "std_us": 24.727
+    },
+    "cpu_share_of_realtime_pct": 0.277,
+    "python_traced_peak_bytes": 1473,
+    "input_buffer_bytes": 640,
+    "output_buffer_bytes": 640,
+    "bits_bytes": 8
+   },
+   {
+    "backend": "radio-fx",
+    "mode": 3200,
+    "available": true,
+    "frame_ms": 20.0,
+    "frames_per_pass": 500,
+    "init": {
+     "n": 50,
+     "mean_us": 2.051,
+     "median_us": 1.32,
+     "p95_us": 2.606,
+     "p99_us": 17.397,
+     "max_us": 30.807,
+     "min_us": 1.102,
+     "std_us": 4.13
+    },
+    "encode": {
+     "n": 15000,
+     "mean_us": 37.141,
+     "median_us": 34.826,
+     "p95_us": 51.041,
+     "p99_us": 66.144,
+     "max_us": 540.92,
+     "min_us": 26.984,
+     "std_us": 9.384
+    },
+    "decode": {
+     "n": 15000,
+     "mean_us": 57.364,
+     "median_us": 54.168,
+     "p95_us": 73.175,
+     "p99_us": 86.998,
+     "max_us": 598.818,
+     "min_us": 51.789,
+     "std_us": 11.131
+    },
+    "round_trip": {
+     "n": 15000,
+     "mean_us": 94.504,
+     "median_us": 89.377,
+     "p95_us": 115.269,
+     "p99_us": 148.75,
+     "max_us": 640.192,
+     "min_us": 81.654,
+     "std_us": 16.396
+    },
+    "cpu_share_of_realtime_pct": 0.473,
+    "python_traced_peak_bytes": 5115,
+    "input_buffer_bytes": 320,
+    "output_buffer_bytes": 320,
+    "bits_bytes": 8
+   },
+   {
+    "backend": "radio-fx",
+    "mode": 1600,
+    "available": true,
+    "frame_ms": 40.0,
+    "frames_per_pass": 250,
+    "init": {
+     "n": 50,
+     "mean_us": 1.623,
+     "median_us": 1.206,
+     "p95_us": 1.904,
+     "p99_us": 11.459,
+     "max_us": 20.013,
+     "min_us": 1.059,
+     "std_us": 2.639
+    },
+    "encode": {
+     "n": 7500,
+     "mean_us": 65.416,
+     "median_us": 61.753,
+     "p95_us": 85.851,
+     "p99_us": 104.289,
+     "max_us": 1188.567,
+     "min_us": 46.916,
+     "std_us": 17.265
+    },
+    "decode": {
+     "n": 7500,
+     "mean_us": 87.351,
+     "median_us": 82.541,
+     "p95_us": 110.917,
+     "p99_us": 142.877,
+     "max_us": 2337.952,
+     "min_us": 77.11,
+     "std_us": 31.236
+    },
+    "round_trip": {
+     "n": 7500,
+     "mean_us": 152.767,
+     "median_us": 145.376,
+     "p95_us": 187.673,
+     "p99_us": 245.317,
+     "max_us": 2404.854,
+     "min_us": 131.508,
+     "std_us": 37.779
+    },
+    "cpu_share_of_realtime_pct": 0.382,
+    "python_traced_peak_bytes": 1712,
+    "input_buffer_bytes": 640,
+    "output_buffer_bytes": 640,
+    "bits_bytes": 8
+   },
+   {
+    "backend": "ref-pinned",
+    "mode": 3200,
+    "available": true,
+    "frame_ms": 20.0,
+    "frames_per_pass": 500,
+    "init": {
+     "n": 50,
+     "mean_us": 20.224,
+     "median_us": 17.862,
+     "p95_us": 32.332,
+     "p99_us": 59.488,
+     "max_us": 66.759,
+     "min_us": 17.504,
+     "std_us": 8.788
+    },
+    "encode": {
+     "n": 15000,
+     "mean_us": 42.078,
+     "median_us": 40.0,
+     "p95_us": 56.092,
+     "p99_us": 67.214,
+     "max_us": 317.191,
+     "min_us": 35.287,
+     "std_us": 6.461
+    },
+    "decode": {
+     "n": 15000,
+     "mean_us": 27.041,
+     "median_us": 24.71,
+     "p95_us": 36.549,
+     "p99_us": 49.21,
+     "max_us": 134.287,
+     "min_us": 23.143,
+     "std_us": 5.319
+    },
+    "round_trip": {
+     "n": 15000,
+     "mean_us": 69.12,
+     "median_us": 65.065,
+     "p95_us": 89.244,
+     "p99_us": 103.61,
+     "max_us": 451.478,
+     "min_us": 62.452,
+     "std_us": 9.572
+    },
+    "cpu_share_of_realtime_pct": 0.346,
+    "python_traced_peak_bytes": 1608,
+    "input_buffer_bytes": 320,
+    "output_buffer_bytes": 320,
+    "bits_bytes": 8
+   },
+   {
+    "backend": "ref-pinned",
+    "mode": 1600,
+    "available": true,
+    "frame_ms": 40.0,
+    "frames_per_pass": 250,
+    "init": {
+     "n": 50,
+     "mean_us": 19.126,
+     "median_us": 17.507,
+     "p95_us": 24.204,
+     "p99_us": 44.236,
+     "max_us": 45.327,
+     "min_us": 17.335,
+     "std_us": 5.377
+    },
+    "encode": {
+     "n": 7500,
+     "mean_us": 75.015,
+     "median_us": 72.023,
+     "p95_us": 92.474,
+     "p99_us": 104.623,
+     "max_us": 184.512,
+     "min_us": 62.541,
+     "std_us": 8.195
+    },
+    "decode": {
+     "n": 7500,
+     "mean_us": 46.962,
+     "median_us": 43.942,
+     "p95_us": 61.542,
+     "p99_us": 74.364,
+     "max_us": 129.891,
+     "min_us": 40.014,
+     "std_us": 7.45
+    },
+    "round_trip": {
+     "n": 7500,
+     "mean_us": 121.977,
+     "median_us": 117.296,
+     "p95_us": 147.51,
+     "p99_us": 163.72,
+     "max_us": 235.839,
+     "min_us": 108.807,
+     "std_us": 12.275
+    },
+    "cpu_share_of_realtime_pct": 0.305,
+    "python_traced_peak_bytes": 1760,
+    "input_buffer_bytes": 640,
+    "output_buffer_bytes": 640,
+    "bits_bytes": 8
+   }
+  ]
+ },
+ "native": {
+  "category": "HOST-x86",
+  "input_samples": 80000,
+  "repeats": 30,
+  "heap_counter": true,
+  "results": [
+   {
+    "impl": "fx",
+    "mode": 3200,
+    "frame_ms": 20,
+    "frames_per_pass": 500,
+    "heap_init_peak_bytes": 7408,
+    "heap_run_peak_bytes": 7408,
+    "stack_baseline_bytes": 6312,
+    "stack_encode_bytes": 6312,
+    "stack_encode_plus_decode_bytes": 6312,
+    "state_bytes": {
+     "encoder": 1064,
+     "decoder": 412,
+     "scratch": 5392
+    },
+    "input_buffer_bytes": 320,
+    "output_buffer_bytes": 320,
+    "bits_per_frame_bytes": 8,
+    "init": {
+     "n": 200,
+     "mean_us": 0.131,
+     "median_us": 0.109,
+     "p95_us": 0.118,
+     "p99_us": 0.129,
+     "max_us": 4.377,
+     "min_us": 0.103
+    },
+    "encode": {
+     "n": 15000,
+     "mean_us": 33.843,
+     "median_us": 31.137,
+     "p95_us": 48.09,
+     "p99_us": 73.143,
+     "max_us": 691.878,
+     "min_us": 19.909
+    },
+    "decode": {
+     "n": 15000,
+     "mean_us": 58.923,
+     "median_us": 55.206,
+     "p95_us": 83.625,
+     "p99_us": 109.326,
+     "max_us": 566.367,
+     "min_us": 45.906
+    },
+    "round_trip": {
+     "n": 15000,
+     "mean_us": 92.766,
+     "median_us": 88.868,
+     "p95_us": 131.674,
+     "p99_us": 160.529,
+     "max_us": 740.038,
+     "min_us": 68.553
+    }
+   },
+   {
+    "impl": "fx",
+    "mode": 1600,
+    "frame_ms": 40,
+    "frames_per_pass": 250,
+    "heap_init_peak_bytes": 7408,
+    "heap_run_peak_bytes": 7408,
+    "stack_baseline_bytes": 6312,
+    "stack_encode_bytes": 6312,
+    "stack_encode_plus_decode_bytes": 6312,
+    "state_bytes": {
+     "encoder": 1476,
+     "decoder": 512,
+     "scratch": 5392
+    },
+    "input_buffer_bytes": 640,
+    "output_buffer_bytes": 640,
+    "bits_per_frame_bytes": 8,
+    "init": {
+     "n": 200,
+     "mean_us": 0.152,
+     "median_us": 0.135,
+     "p95_us": 0.172,
+     "p99_us": 0.291,
+     "max_us": 1.831,
+     "min_us": 0.124
+    },
+    "encode": {
+     "n": 7500,
+     "mean_us": 56.526,
+     "median_us": 53.346,
+     "p95_us": 79.225,
+     "p99_us": 99.069,
+     "max_us": 1726.434,
+     "min_us": 39.474
+    },
+    "decode": {
+     "n": 7500,
+     "mean_us": 82.121,
+     "median_us": 74.565,
+     "p95_us": 118.573,
+     "p99_us": 143.698,
+     "max_us": 2234.163,
+     "min_us": 71.229
+    },
+    "round_trip": {
+     "n": 7500,
+     "mean_us": 138.647,
+     "median_us": 128.097,
+     "p95_us": 198.559,
+     "p99_us": 229.568,
+     "max_us": 2287.602,
+     "min_us": 118.347
+    }
+   },
+   {
+    "impl": "ref",
+    "mode": 3200,
+    "frame_ms": 20,
+    "frames_per_pass": 500,
+    "heap_init_peak_bytes": 38156,
+    "heap_run_peak_bytes": 38156,
+    "stack_baseline_bytes": 14456,
+    "stack_encode_bytes": 20072,
+    "stack_encode_plus_decode_bytes": 20360,
+    "input_buffer_bytes": 320,
+    "output_buffer_bytes": 320,
+    "bits_per_frame_bytes": 8,
+    "init": {
+     "n": 200,
+     "mean_us": 16.65,
+     "median_us": 16.18,
+     "p95_us": 16.459,
+     "p99_us": 32.245,
+     "max_us": 53.619,
+     "min_us": 16.09
+    },
+    "encode": {
+     "n": 15000,
+     "mean_us": 34.304,
+     "median_us": 32.499,
+     "p95_us": 46.951,
+     "p99_us": 57.619,
+     "max_us": 480.761,
+     "min_us": 28.193
+    },
+    "decode": {
+     "n": 15000,
+     "mean_us": 20.372,
+     "median_us": 18.26,
+     "p95_us": 28.677,
+     "p99_us": 39.497,
+     "max_us": 273.779,
+     "min_us": 16.779
+    },
+    "round_trip": {
+     "n": 15000,
+     "mean_us": 54.676,
+     "median_us": 50.912,
+     "p95_us": 71.929,
+     "p99_us": 87.336,
+     "max_us": 508.333,
+     "min_us": 48.746
+    }
+   },
+   {
+    "impl": "ref",
+    "mode": 1600,
+    "frame_ms": 40,
+    "frames_per_pass": 250,
+    "heap_init_peak_bytes": 38156,
+    "heap_run_peak_bytes": 38156,
+    "stack_baseline_bytes": 14456,
+    "stack_encode_bytes": 20104,
+    "stack_encode_plus_decode_bytes": 23128,
+    "input_buffer_bytes": 640,
+    "output_buffer_bytes": 640,
+    "bits_per_frame_bytes": 8,
+    "init": {
+     "n": 200,
+     "mean_us": 16.703,
+     "median_us": 16.226,
+     "p95_us": 17.925,
+     "p99_us": 29.956,
+     "max_us": 33.871,
+     "min_us": 16.128
+    },
+    "encode": {
+     "n": 7500,
+     "mean_us": 68.468,
+     "median_us": 64.052,
+     "p95_us": 90.435,
+     "p99_us": 111.662,
+     "max_us": 3920.214,
+     "min_us": 55.437
+    },
+    "decode": {
+     "n": 7500,
+     "mean_us": 41.122,
+     "median_us": 36.588,
+     "p95_us": 57.207,
+     "p99_us": 72.666,
+     "max_us": 2043.473,
+     "min_us": 33.903
+    },
+    "round_trip": {
+     "n": 7500,
+     "mean_us": 109.59,
+     "median_us": 101.746,
+     "p95_us": 144.627,
+     "p99_us": 180.698,
+     "max_us": 3966.569,
+     "min_us": 96.83
+    }
+   }
+  ]
+ }
+}
