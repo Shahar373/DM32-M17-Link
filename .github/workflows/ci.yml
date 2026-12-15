@@ -640,6 +640,22 @@ jobs:
           python tools/messenger-simulator/messenger_sim.py --tree firmware/_work/pr flows | tee flows.txt | tail -3
           n=$(grep -c '^PASS' flows.txt); echo "flow runs passed: $n"; [ "$n" -ge 83 ]
           ! grep -q '^FAIL' flows.txt
+      - name: Menu audit, OK and # (IR-19A-6; the Chats in experimental only, nothing asked of the radio through #)
+        env:
+          M17LINK_FW_TREE: ${{ github.workspace }}/firmware/_work/pr
+        run: |
+          sh tools/memory/menu_audit.sh "$RUNNER_TEMP/menus"
+          python - "$RUNNER_TEMP/menus/summary.json" <<'PY'
+          import json, sys
+          s = json.load(open(sys.argv[1]))
+          print(json.dumps(s, indent=1))
+          assert s["experimental"]["chats"], "the audit did not reach the Chats in experimental"
+          for p in ("integration", "lean", "lean-net"):
+              assert not s[p]["chats"], f"Messenger V2 screens reached in {p}"
+          for p, v in s.items():
+              assert v["check"].endswith("navigation checks passed"), (p, v["check"])
+              assert v["hash_screens"] and v["hash_screens"] > 0, (p, "no screen reached through #")
+          PY
 
   audio-lab:
     # Phase 16.4 (IR-22A-5): the Phase 22A offline audio lab in FULL mode: every Codec 2 backend (pycodec2, the system

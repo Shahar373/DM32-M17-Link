@@ -26,12 +26,14 @@
    "basis": "New VD/packet fields with their parsers (m17l_vd.c pattern: about 100-200 B per field) and counters."},
   {"id": "K", "name": "Future host diagnostics (KISS GET_HEALTH / GET_LQ)", "flash": 1200, "ram": 64, "stack": 160, "label": "ESTIMATED",
    "basis": "Two read-only KISS opcodes serializing existing health.* and lq.* values into the existing TX frame buffer (NETWORK_COMPATIBILITY.md section 3)."},
+  {"id": "M", "name": "Messenger V2 (Chats, threads, receipts; Phase 19A)", "flash": 20684, "ram": 712, "stack": 0, "label": "MEASURED",
+   "basis": "CONFIG_M17LINK_MSG_V2=y (overlay 0900), built for ck803s -Os: m17link-lean with the switch on is +20,684 B flash / +712 B RAM; m17link-experimental, where it is on by default, is +20,676 B / +720 B against the same build without it (docs/phase19a/MEMORY_REPORT.md). No new task; the UI task margin is held by the stack gate (628 B free in experimental). Off by default in every profile except m17link-experimental (IR-19A-5)."},
   {"id": "L", "name": "Mandatory safety margin (not to be spent)", "flash": 32768, "ram": 8192, "stack": 0, "label": "POLICY",
    "basis": "RAM 8 KB: heap_min_free is unmeasured beyond one reading (6,776 B free in the heap is separate and not counted here), static stack margins are as low as 76 B, and hardware high-water marks are pending (STACK_REPORT.md). Flash 32 KB: room for bug fixes, upstream rebases and a rollback-safe update. This is reserved in every scenario."}
  ],
  "scenarios": {
   "MINIMAL": ["A", "C", "D", "I", "K", "L"],
   "BALANCED": ["A", "B", "C", "D", "E", "G", "H1", "I", "J", "K", "L"],
-  "FULL FEATURE": ["A", "B", "C", "D", "E", "F", "G", "H1", "H2", "I", "J", "K", "L"]
+  "FULL FEATURE": ["A", "B", "C", "D", "E", "F", "G", "H1", "H2", "I", "J", "K", "M", "L"]
  }
 }
