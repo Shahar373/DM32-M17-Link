@@ -154,13 +154,13 @@ def test_start_timeout_stops_the_process(base, tmp_path, monkeypatch):
     s.missing_dependencies = lambda: []
     s.START_TIMEOUT_S = 1.5
     assert s.start().state == SV.STARTING
-    pid = s.proc.pid
+    proc = s.proc
     time.sleep(2)
     st = s.poll()
     assert st.state == SV.ERROR and "did not answer" in st.detail
     time.sleep(0.5)
-    assert not SV.pid_alive(pid) or subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True,
-                                                   text=True).stdout.strip().startswith("Z")
+    assert proc.poll() is not None                      # stopped and reaped (portable: no ps on Windows)
+    assert not SV.pid_alive(proc.pid) or not sys.platform.startswith("win")
 
 
 def test_missing_dependency_is_unavailable(base):
