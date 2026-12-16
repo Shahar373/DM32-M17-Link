@@ -1,0 +1,96 @@
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -22,6 +22,9 @@
+ #if CONFIG_M17LINK_HOME
+ #include "m17l_home.h"	// DM32-M17-Link's idle home layouts (overlay 0201)
+ #endif
++#if CONFIG_M17LINK_HOME == 6
++#include "m17l_home_e3.h"	// design E.3 above the M17 call lines (Phase 25A, overlay 1100)
++#endif
+ #endif
+ #if CONFIG_DMR_TRUNK
+ #include "dmr/trunk/t3_ms.h"	// the engine's states, for the trunked status words
+@@ -2685,6 +2688,11 @@
+ 	if (m17_receiving(v)) {
+ 		int top = m17_rx_lines(&v->m17, false);
+ 
++#if CONFIG_M17LINK_HOME == 6
++		// Design E.3: its channel area and receive meter above the call lines (core/ui/m17l_home_e3.c)
++		if (m17l_home_e3_rx(v, s, top))
++			top = 0;
++#endif
+ 		if (top >= ui_layout.talk_y)
+ 			draw_place(v, s);
+ 		if (top >= ui_layout.chips_y)
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1199,7 +1199,7 @@
+ # DM32-M17-Link Session 3 (overlay 0200): uiSimApps with the radio UI work on top: Hebrew text (CONFIG_M17LINK_HEBREW,
+ # core/ui/m17h_*.c). uiSimApps stays the "before" build for screenshots
+ M17H_SRC := $(CORE)/ui/m17h_text.c $(CORE)/ui/m17h_font.c $(CORE)/ui/m17l_home.c $(CORE)/ui/m17l_splash.c \
+-		$(CORE)/ui/m17h_input.c
++		$(CORE)/ui/m17h_input.c $(CORE)/ui/m17l_home_e3.c
+ M17L_HOME ?= 3
+ M17L_MENU ?= 1
+ M17L_HEBREW ?= 1
+@@ -1242,6 +1242,17 @@
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=2
+ uiSimHomeD: $(M17L_SIM_DEPS)
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=4
++# DM32-M17-Link Phase 25A (overlay 1100, docs/phase25a): home design E.3 with the DM32's daily feature set, as
++# tools/home-e3 renders it. Not in any profile's image; the check below draws the quiet channel, an M17 call and TX
++uiSimHomeE3: $(M17L_SIM_DEPS) $(CORE)/ui/m17l_home_e3.h $(CORE)/ui/m17l_e3_meter.h
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32)
++run: run-m17l-home-e3
++run-m17l-home-e3: uiSimHomeE3
++	./uiSimHomeE3 --geom 240x320 --map D --out out/m17l-home-e3.png --script "m17 dlmode:m17 rssi:-101 expect:screen=home expect:shows=RSSI expect:shows=-101 expect:shows=CAN" > /dev/null
++	./uiSimHomeE3 --geom 240x320 --map D --out out/m17l-home-e3.png --script "m17 dlmode:m17 m17rx:4X1ABC,ALL,0,voice expect:shows=Receiving expect:shows=4X1ABC" > /dev/null
++	./uiSimHomeE3 --geom 240x320 --map D --out out/m17l-home-e3.png --script "m17 dlmode:m17 pttdown wait:2000 expect:shows=TX expect:hides=dBm pttup" > /dev/null
++	./uiSimHomeE3 --geom 240x320 --map D --out out/m17l-home-e3.png --script "rssi:0 expect:shows=--_dBm expect:hides=Receiving" > /dev/null
++	./uiSimHomeE3 --geom 160x128 --map D --out out/m17l-home-e3-small.png --script "expect:screen=home expect:hides=RSSI" > /dev/null
+ # The SCALED note on a station's link quality screen (overlay 0302): shown only when the counts were halved
+ run: run-m17l-lq
+ run-m17l-lq: uiSimM17L
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -4561,6 +4561,37 @@
+ 		return true;
+ 	}
+ #endif
++	// DM32-M17-Link Phase 25A (overlay 1100): synthetic receiver values for home design E.3's meter. rssi:<dbm> the
++	// reading (0: none), rxsleep:on|off battery save has the receiver off, chname:<text> the current channel's name as
++	// the view gives it (_ = space, - empty), airam:on|off the view's air band AM flag (the simulator's radio core does
++	// not set it outside dual watch). Nothing here is a measurement
++	if (strcmp(t, "rssi") == 0 && arg != NULL) {
++		view.rssi_dbm = (int16_t)atoi(arg);
++		changed();
++		advance(100);
++		return true;
++	}
++	if (strcmp(t, "airam") == 0 && arg != NULL) {	// the view's air band AM flag, as the radio core sets it
++		view.am = strcmp(arg, "on") == 0;
++		changed();
++		advance(100);
++		return true;
++	}
++	if (strcmp(t, "rxsleep") == 0 && arg != NULL) {
++		view.rx_sleeping = strcmp(arg, "on") == 0;
++		changed();
++		advance(100);
++		return true;
++	}
++	if (strcmp(t, "chname") == 0 && arg != NULL) {
++		str_copy(view.ch.name, sizeof view.ch.name, strcmp(arg, "-") == 0 ? "" : arg);
++		for (char *p = view.ch.name; *p; p++)
++			if (*p == '_')
++				*p = ' ';
++		changed();
++		advance(100);
++		return true;
++	}
+ 	if (strcmp(t, "fmrx") == 0) {		// an FM signal opens the squelch; fmrxend closes it
+ 		view.state = RS_RX;
+ 		view.rssi_dbm = -84;
