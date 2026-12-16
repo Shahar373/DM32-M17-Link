@@ -48,3 +48,19 @@ add_test(NAME m17s_powercut_short COMMAND m17s_campaign powercut --count 300 --s
 add_test(NAME m17s_restarts_short COMMAND m17s_campaign restarts --count 300 --seed 7)
 add_test(NAME m17s_corrupt_short COMMAND m17s_campaign corrupt --count 100 --seed 7)
 add_test(NAME m17s_ops_short COMMAND m17s_campaign ops --count 3000 --kib 64 --seed 7)
+
+# Phase 18B.4: the messenger persistence simulator. It compiles the Phase 19A messenger sources READ-ONLY from
+# firmware/apps (nothing there is changed) and serves their m17l_conv_store_t with M17P on synthetic flash.
+set(FWAPPS ${CMAKE_CURRENT_SOURCE_DIR}/../../firmware/apps)
+if(EXISTS ${FWAPPS}/m17l_conv.c)
+  set(FWAPPS_SRC m17l_conv.c m17l_vd.c m17l_msgr.c m17l_quick.c m17l_qsync.c m17l_lq.c m17l_store.c m17l_log.c
+      m17l_lt.c m17l_scope.c m17l_apps.c)
+  list(TRANSFORM FWAPPS_SRC PREPEND ${FWAPPS}/)
+  add_library(m17l_fwapps STATIC ${FWAPPS_SRC})
+  target_include_directories(m17l_fwapps PUBLIC ${FWAPPS})
+  target_compile_options(m17l_fwapps PRIVATE -w)   # their warnings are checked by tests/messenger-ui, not here
+  add_executable(msgr_sim ${INTEG}/msgr_sim.c ${INTEG}/m17p_conv_store.c)
+  target_link_libraries(msgr_sim m17a m17s_sim m17l_fwapps)
+  add_test(NAME msgr_sim_quick COMMAND msgr_sim --quick --quiet)
+  add_test(NAME test_m17p_conv_store COMMAND msgr_sim --kib 64 --quick --quiet --seed 3)
+endif()

@@ -474,10 +474,10 @@ int m17a_msg_rx(m17a_t *a, const char *peer, const uint8_t *raw, uint16_t len, u
     msg.time = t.value;
     msg.time_q = t.quality;
     msg.conv = conv;
-    r = m17m_msg_add(&a->m, &msg);
-    if (r != M17S_OK) {
-        return r;
-    }
+    /* The original bytes are written first, under the id the message will get (m17m hands out next_id), so a power
+     * cut leaves either nothing, or an original without its message (removed by m17a_recover, and replaced or removed
+     * here before an id is ever used again), never a message whose original was lost. */
+    uint32_t want = a->m.next_id;
     bool differs = enc != M17A_ENC_UTF8 || msg.text_len != len || memcmp(msg.text, raw, len) != 0;
     if (differs) {
         uint8_t b[1 + M17A_RAW_MAX];
@@ -485,12 +485,20 @@ int m17a_msg_rx(m17a_t *a, const char *peer, const uint8_t *raw, uint16_t len, u
         if (len) {
             memcpy(b + 1, raw, len);
         }
-        r = m17s_put(a->s, M17A_T_RAW, msg.id, 1, b, (uint16_t)(1u + len));
-        if (r != M17S_OK) {
-            /* the message stays (shown sanitized); report that the original could not be kept */
-            *id = msg.id;
-            return r;
+        r = m17s_put(a->s, M17A_T_RAW, want, 1, b, (uint16_t)(1u + len));
+    } else {
+        r = m17s_del(a->s, M17A_T_RAW, want);   /* a stale original left by a cut */
+        r = r == M17S_ERR_NOENT ? M17S_OK : r;
+    }
+    if (r != M17S_OK) {
+        return r;
+    }
+    r = m17m_msg_add(&a->m, &msg);
+    if (r != M17S_OK || msg.id != want) {
+        if (differs) {
+            m17s_del(a->s, M17A_T_RAW, want);
         }
+        return r != M17S_OK ? r : M17S_ERR_CORRUPT;
     }
     *id = msg.id;
     return M17S_OK;
@@ -521,6 +529,10 @@ int m17a_msg_tx(m17a_t *a, const char *peer, const char *utf8, m17a_time_t t, ui
     msg.time = t.value;
     msg.time_q = t.quality;
     msg.conv = conv;
+    r = m17s_del(a->s, M17A_T_RAW, a->m.next_id);   /* a stale original left by a cut must not attach to this id */
+    if (r != M17S_OK && r != M17S_ERR_NOENT) {
+        return r;
+    }
     r = m17m_msg_add(&a->m, &msg);
     if (r == M17S_OK) {
         *id = msg.id;
@@ -610,13 +622,15 @@ int m17a_msg_del(m17a_t *a, uint32_t id)
     if (r != M17S_OK) {
         return r;
     }
-    /* the original bytes go first: a cut leaves a message without its original (shown as stored), never an
-     * original without a message (a RAW record without its message is removed by the next m17a_recover) */
-    r = m17s_del(a->s, M17A_T_RAW, id);
-    if (r != M17S_OK && r != M17S_ERR_NOENT) {
+    /* The message goes first, its original bytes second: a cut between leaves an original without its message, which
+     * m17a_recover removes (and m17a_msg_rx/tx remove before the id could be used again). The other order would leave
+     * a message whose original was lost, which rule S5 forbids. */
+    r = m17m_msg_del(&a->m, id);
+    if (r != M17S_OK) {
         return r;
     }
-    return m17m_msg_del(&a->m, id);
+    r = m17s_del(a->s, M17A_T_RAW, id);
+    return r == M17S_ERR_NOENT ? M17S_OK : r;
 }
 
 /* ---- drafts ---- */
