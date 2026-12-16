@@ -1,0 +1,105 @@
+{
+ "label": "HOST / SYNTHETIC speech; codec output is genuine (native engine)",
+ "files": [
+  {
+   "file": "normal_existing_original.wav",
+   "raw_level": "normal",
+   "chain": "existing",
+   "playback": "original",
+   "engine": "native",
+   "peak_dbfs": -13.05,
+   "full_scale_samples": 0,
+   "rms_dbfs": -29.04
+  },
+  {
+   "file": "normal_existing_3200.wav",
+   "raw_level": "normal",
+   "chain": "existing",
+   "playback": "3200",
+   "engine": "native",
+   "peak_dbfs": -12.12,
+   "full_scale_samples": 0,
+   "rms_dbfs": -27.37
+  },
+  {
+   "file": "normal_existing_1600.wav",
+   "raw_level": "normal",
+   "chain": "existing",
+   "playback": "1600",
+   "engine": "native",
+   "peak_dbfs": -11.7,
+   "full_scale_samples": 0,
+   "rms_dbfs": -28.14
+  },
+  {
+   "file": "normal_miclimit_16k_3200.wav",
+   "raw_level": "normal",
+   "chain": "miclimit_16k",
+   "playback": "3200",
+   "engine": "native",
+   "peak_dbfs": -12.12,
+   "full_scale_samples": 0,
+   "rms_dbfs": -27.37
+  },
+  {
+   "file": "normal_miclimit_16k_1600.wav",
+   "raw_level": "normal",
+   "chain": "miclimit_16k",
+   "playback": "1600",
+   "engine": "native",
+   "peak_dbfs": -11.7,
+   "full_scale_samples": 0,
+   "rms_dbfs": -28.14
+  },
+  {
+   "file": "shout_existing_original.wav",
+   "raw_level": "shout",
+   "chain": "existing",
+   "playback": "original",
+   "engine": "native",
+   "peak_dbfs": -1.32,
+   "full_scale_samples": 0,
+   "rms_dbfs": -13.29
+  },
+  {
+   "file": "shout_existing_3200.wav",
+   "raw_level": "shout",
+   "chain": "existing",
+   "playback": "3200",
+   "engine": "native",
+   "peak_dbfs": -0.0,
+   "full_scale_samples": 119,
+   "rms_dbfs": -14.95
+  },
+  {
+   "file": "shout_existing_1600.wav",
+   "raw_level": "shout",
+   "chain": "existing",
+   "playback": "1600",
+   "engine": "native",
+   "peak_dbfs": -0.0,
+   "full_scale_samples": 127,
+   "rms_dbfs": -15.34
+  },
+  {
+   "file": "shout_miclimit_16k_3200.wav",
+   "raw_level": "shout",
+   "chain": "miclimit_16k",
+   "playback": "3200",
+   "engine": "native",
+   "peak_dbfs": -0.85,
+   "full_scale_samples": 0,
+   "rms_dbfs": -16.72
+  },
+  {
+   "file": "shout_miclimit_16k_1600.wav",
+   "raw_level": "shout",
+   "chain": "miclimit_16k",
+   "playback": "1600",
+   "engine": "native",
+   "peak_dbfs": -0.0,
+   "full_scale_samples": 2,
+   "rms_dbfs": -17.12
+  }
+ ]
+}

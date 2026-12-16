@@ -1,0 +1,371 @@
+{
+ "env": {
+  "label": "ARITHMETIC (exact) + CSKY-BUILD sizes + MEASURED free RAM quoted from earlier phases"
+ },
+ "rate": 8000,
+ "bits": 16,
+ "block": 160,
+ "budget_share": 0.25,
+ "ctx_bytes": 408,
+ "codec_state_if_own_B": 7380,
+ "rows": [
+  {
+   "seconds": 1,
+   "pcm16_B": 16000,
+   "alaw_B": 8000,
+   "c3200_B": 400,
+   "c3200_frames": 50,
+   "c1600_B": 200,
+   "c1600_frames": 25,
+   "diag_pool_B": 8616,
+   "codec_only_pool_B": 616,
+   "diag_total_reuse_B": 9024,
+   "diag_total_own_codec_B": 16404,
+   "profiles": {
+    "m17link-daily": {
+     "pool_pct_of_free": 30.2,
+     "within_budget": false,
+     "codec_only_within_budget": true
+    },
+    "m17link-integration": {
+     "pool_pct_of_free": 33.1,
+     "within_budget": false,
+     "codec_only_within_budget": true
+    },
+    "m17link-lean": {
+     "pool_pct_of_free": 19.1,
+     "within_budget": true,
+     "codec_only_within_budget": true
+    },
+    "m17link-lean-net": {
+     "pool_pct_of_free": 24.0,
+     "within_budget": true,
+     "codec_only_within_budget": true
+    }
+   }
+  },
+  {
+   "seconds": 2,
+   "pcm16_B": 32000,
+   "alaw_B": 16000,
+   "c3200_B": 800,
+   "c3200_frames": 100,
+   "c1600_B": 400,
+   "c1600_frames": 50,
+   "diag_pool_B": 17216,
+   "codec_only_pool_B": 1216,
+   "diag_total_reuse_B": 17624,
+   "diag_total_own_codec_B": 25004,
+   "profiles": {
+    "m17link-daily": {
+     "pool_pct_of_free": 59.1,
+     "within_budget": false,
+     "codec_only_within_budget": true
+    },
+    "m17link-integration": {
+     "pool_pct_of_free": 64.7,
+     "within_budget": false,
+     "codec_only_within_budget": true
+    },
+    "m17link-lean": {
+     "pool_pct_of_free": 37.4,
+     "within_budget": false,
+     "codec_only_within_budget": true
+    },
+    "m17link-lean-net": {
+     "pool_pct_of_free": 46.9,
+     "within_budget": false,
+     "codec_only_within_budget": true
+    }
+   }
+  },
+  {
+   "seconds": 3,
+   "pcm16_B": 48000,
+   "alaw_B": 24000,
+   "c3200_B": 1200,
+   "c3200_frames": 150,
+   "c1600_B": 600,
+   "c1600_frames": 75,
+   "diag_pool_B": 25816,
+   "codec_only_pool_B": 1816,
+   "diag_total_reuse_B": 26224,
+   "diag_total_own_codec_B": 33604,
+   "profiles": {
+    "m17link-daily": {
+     "pool_pct_of_free": 87.9,
+     "within_budget": false,
+     "codec_only_within_budget": true
+    },
+    "m17link-integration": {
+     "pool_pct_of_free": 96.2,
+     "within_budget": false,
+     "codec_only_within_budget": true
+    },
+    "m17link-lean": {
+     "pool_pct_of_free": 55.6,
+     "within_budget": false,
+     "codec_only_within_budget": true
+    },
+    "m17link-lean-net": {
+     "pool_pct_of_free": 69.7,
+     "within_budget": false,
+     "codec_only_within_budget": true
+    }
+   }
+  },
+  {
+   "seconds": 5,
+   "pcm16_B": 80000,
+   "alaw_B": 40000,
+   "c3200_B": 2000,
+   "c3200_frames": 250,
+   "c1600_B": 1000,
+   "c1600_frames": 125,
+   "diag_pool_B": 43016,
+   "codec_only_pool_B": 3016,
+   "diag_total_reuse_B": 43424,
+   "diag_total_own_codec_B": 50804,
+   "profiles": {
+    "m17link-daily": {
+     "pool_pct_of_free": 145.5,
+     "within_budget": false,
+     "codec_only_within_budget": true
+    },
+    "m17link-integration": {
+     "pool_pct_of_free": 159.3,
+     "within_budget": false,
+     "codec_only_within_budget": true
+    },
+    "m17link-lean": {
+     "pool_pct_of_free": 92.1,
+     "within_budget": false,
+     "codec_only_within_budget": true
+    },
+    "m17link-lean-net": {
+     "pool_pct_of_free": 115.5,
+     "within_budget": false,
+     "codec_only_within_budget": true
+    }
+   }
+  },
+  {
+   "seconds": 10,
+   "pcm16_B": 160000,
+   "alaw_B": 80000,
+   "c3200_B": 4000,
+   "c3200_frames": 500,
+   "c1600_B": 2000,
+   "c1600_frames": 250,
+   "diag_pool_B": 86016,
+   "codec_only_pool_B": 6016,
+   "diag_total_reuse_B": 86424,
+   "diag_total_own_codec_B": 93804,
+   "profiles": {
+    "m17link-daily": {
+     "pool_pct_of_free": 289.6,
+     "within_budget": false,
+     "codec_only_within_budget": true
+    },
+    "m17link-integration": {
+     "pool_pct_of_free": 317.1,
+     "within_budget": false,
+     "codec_only_within_budget": true
+    },
+    "m17link-lean": {
+     "pool_pct_of_free": 183.3,
+     "within_budget": false,
+     "codec_only_within_budget": true
+    },
+    "m17link-lean-net": {
+     "pool_pct_of_free": 229.8,
+     "within_budget": false,
+     "codec_only_within_budget": true
+    }
+   }
+  },
+  {
+   "seconds": 15,
+   "pcm16_B": 240000,
+   "alaw_B": 120000,
+   "c3200_B": 6000,
+   "c3200_frames": 750,
+   "c1600_B": 3000,
+   "c1600_frames": 375,
+   "diag_pool_B": 129016,
+   "codec_only_pool_B": 9016,
+   "diag_total_reuse_B": 129424,
+   "diag_total_own_codec_B": 136804,
+   "profiles": {
+    "m17link-daily": {
+     "pool_pct_of_free": 433.7,
+     "within_budget": false,
+     "codec_only_within_budget": false
+    },
+    "m17link-integration": {
+     "pool_pct_of_free": 474.8,
+     "within_budget": false,
+     "codec_only_within_budget": false
+    },
+    "m17link-lean": {
+     "pool_pct_of_free": 274.5,
+     "within_budget": false,
+     "codec_only_within_budget": true
+    },
+    "m17link-lean-net": {
+     "pool_pct_of_free": 344.1,
+     "within_budget": false,
+     "codec_only_within_budget": false
+    }
+   }
+  },
+  {
+   "seconds": 30,
+   "pcm16_B": 480000,
+   "alaw_B": 240000,
+   "c3200_B": 12000,
+   "c3200_frames": 1500,
+   "c1600_B": 6000,
+   "c1600_frames": 750,
+   "diag_pool_B": 258016,
+   "codec_only_pool_B": 18016,
+   "diag_total_reuse_B": 258424,
+   "diag_total_own_codec_B": 265804,
+   "profiles": {
+    "m17link-daily": {
+     "pool_pct_of_free": 866.0,
+     "within_budget": false,
+     "codec_only_within_budget": false
+    },
+    "m17link-integration": {
+     "pool_pct_of_free": 948.1,
+     "within_budget": false,
+     "codec_only_within_budget": false
+    },
+    "m17link-lean": {
+     "pool_pct_of_free": 548.1,
+     "within_budget": false,
+     "codec_only_within_budget": false
+    },
+    "m17link-lean-net": {
+     "pool_pct_of_free": 687.2,
+     "within_budget": false,
+     "codec_only_within_budget": false
+    }
+   }
+  }
+ ],
+ "budget": {
+  "m17link-daily": {
+   "free_B": 29840,
+   "budget_B": 7460,
+   "pool_B": 7052,
+   "capacity_ms": {
+    "compare": 0,
+    "original": 0,
+    "3200": 10000,
+    "1600": 10000
+   },
+   "source": "firmware/profiles.md (RAM 181,616 of 211,456 B)"
+  },
+  "m17link-integration": {
+   "free_B": 27256,
+   "budget_B": 6814,
+   "pool_B": 6406,
+   "capacity_ms": {
+    "compare": 0,
+    "original": 0,
+    "3200": 10000,
+    "1600": 10000
+   },
+   "source": "docs/memory/RAM_ANALYSIS.md §1 (B00)"
+  },
+  "m17link-lean": {
+   "free_B": 47152,
+   "budget_B": 11788,
+   "pool_B": 11380,
+   "capacity_ms": {
+    "compare": 1320,
+    "original": 1400,
+    "3200": 10000,
+    "1600": 10000
+   },
+   "source": "docs/memory/RAM_ANALYSIS.md §1 (B18)"
+  },
+  "m17link-lean-net": {
+   "free_B": 37608,
+   "budget_B": 9402,
+   "pool_B": 8994,
+   "capacity_ms": {
+    "compare": 1040,
+    "original": 1120,
+    "3200": 10000,
+    "1600": 10000
+   },
+   "source": "docs/memory/RAM_ANALYSIS.md §1 (B19)"
+  }
+ },
+ "profiles": {
+  "m17link-daily": {
+   "free": 29840,
+   "src": "firmware/profiles.md (RAM 181,616 of 211,456 B)"
+  },
+  "m17link-integration": {
+   "free": 27256,
+   "src": "docs/memory/RAM_ANALYSIS.md §1 (B00)"
+  },
+  "m17link-lean": {
+   "free": 47152,
+   "src": "docs/memory/RAM_ANALYSIS.md §1 (B18)"
+  },
+  "m17link-lean-net": {
+   "free": 37608,
+   "src": "docs/memory/RAM_ANALYSIS.md §1 (B19)"
+  }
+ },
+ "pools": {
+  "4096": {
+   "compare": 0,
+   "original": 0,
+   "3200": 10000,
+   "1600": 10000
+  },
+  "6144": {
+   "compare": 0,
+   "original": 0,
+   "3200": 10000,
+   "1600": 10000
+  },
+  "8192": {
+   "compare": 0,
+   "original": 1000,
+   "3200": 10000,
+   "1600": 10000
+  },
+  "12288": {
+   "compare": 1400,
+   "original": 1520,
+   "3200": 10000,
+   "1600": 10000
+  },
+  "16384": {
+   "compare": 1880,
+   "original": 2040,
+   "3200": 10000,
+   "1600": 10000
+  },
+  "26624": {
+   "compare": 3080,
+   "original": 3320,
+   "3200": 10000,
+   "1600": 10000
+  }
+ },
+ "max_ms_cap": 10000,
+ "per_kind_bytes_per_s": {
+  "compare": 8600,
+  "original": 8000,
+  "3200": 400,
+  "1600": 200
+ }
+}

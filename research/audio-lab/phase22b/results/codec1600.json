@@ -1,0 +1,574 @@
+{
+ "env": {
+  "label": "HOST (x86-64) / SYNTHETIC inputs",
+  "platform": {
+   "python": "3.13.18",
+   "platform": "Linux-6.18.44-fc-v2641-x86_64-with-glibc2.39",
+   "machine": "x86_64",
+   "processor": "x86_64",
+   "numpy": "2.5.3"
+  },
+  "backends": {
+   "reference": true,
+   "system": true,
+   "radio-fx": true,
+   "ref-pinned": true
+  },
+  "radio_fx": "Radio fixed-point 3200 (c2fx 1.0.0)"
+ },
+ "silence_hiss": {
+  "radio-fx_1600_digital_silence": {
+   "rms_dbfs_per_second": [
+    -55.2,
+    -63.8,
+    -63.7,
+    -63.8,
+    -63.9,
+    -63.5,
+    -63.6,
+    -63.8,
+    -63.4,
+    -63.8
+   ],
+   "peak_dbfs": -30.7,
+   "centroid_hz": 293.0
+  },
+  "radio-fx_1600_floor_-70dBFS": {
+   "rms_dbfs_per_second": [
+    -55.8,
+    -70.9,
+    -70.8,
+    -70.5,
+    -70.7,
+    -71.1,
+    -71.1,
+    -70.6,
+    -71.0,
+    -70.4
+   ],
+   "peak_dbfs": -30.7,
+   "centroid_hz": 706.0
+  },
+  "radio-fx_3200_digital_silence": {
+   "rms_dbfs_per_second": [
+    -73.4,
+    -73.5,
+    -73.3,
+    -73.5,
+    -73.5,
+    -73.1,
+    -73.2,
+    -73.3,
+    -73.5,
+    -73.6
+   ],
+   "peak_dbfs": -61.4,
+   "centroid_hz": 198.0
+  },
+  "radio-fx_3200_floor_-70dBFS": {
+   "rms_dbfs_per_second": [
+    -72.0,
+    -72.3,
+    -72.9,
+    -72.4,
+    -72.4,
+    -72.6,
+    -72.8,
+    -72.1,
+    -72.8,
+    -72.4
+   ],
+   "peak_dbfs": -56.2,
+   "centroid_hz": 692.0
+  },
+  "reference_1600_digital_silence": {
+   "rms_dbfs_per_second": [
+    -64.3,
+    -64.4,
+    -64.4,
+    -64.1,
+    -64.3,
+    -64.5,
+    -64.4,
+    -64.7,
+    -64.2,
+    -64.3
+   ],
+   "peak_dbfs": -49.6,
+   "centroid_hz": 308.0
+  },
+  "reference_1600_floor_-70dBFS": {
+   "rms_dbfs_per_second": [
+    -70.7,
+    -71.5,
+    -71.4,
+    -71.0,
+    -71.2,
+    -71.4,
+    -71.5,
+    -71.2,
+    -71.5,
+    -70.8
+   ],
+   "peak_dbfs": -54.1,
+   "centroid_hz": 690.0
+  },
+  "reference_3200_digital_silence": {
+   "rms_dbfs_per_second": [
+    -72.2,
+    -72.1,
+    -72.3,
+    -71.9,
+    -72.1,
+    -72.6,
+    -72.2,
+    -72.4,
+    -72.2,
+    -72.4
+   ],
+   "peak_dbfs": -57.2,
+   "centroid_hz": 229.0
+  },
+  "reference_3200_floor_-70dBFS": {
+   "rms_dbfs_per_second": [
+    -71.8,
+    -72.4,
+    -72.6,
+    -72.2,
+    -72.7,
+    -72.3,
+    -72.6,
+    -72.0,
+    -73.0,
+    -72.5
+   ],
+   "peak_dbfs": -55.8,
+   "centroid_hz": 642.0
+  },
+  "ref-pinned_1600_digital_silence": {
+   "rms_dbfs_per_second": [
+    -64.3,
+    -64.4,
+    -64.4,
+    -64.1,
+    -64.3,
+    -64.5,
+    -64.4,
+    -64.7,
+    -64.2,
+    -64.3
+   ],
+   "peak_dbfs": -49.6,
+   "centroid_hz": 308.0
+  },
+  "ref-pinned_1600_floor_-70dBFS": {
+   "rms_dbfs_per_second": [
+    -70.7,
+    -71.5,
+    -71.4,
+    -71.0,
+    -71.2,
+    -71.4,
+    -71.5,
+    -71.2,
+    -71.5,
+    -70.8
+   ],
+   "peak_dbfs": -54.1,
+   "centroid_hz": 690.0
+  },
+  "ref-pinned_3200_digital_silence": {
+   "rms_dbfs_per_second": [
+    -72.2,
+    -72.1,
+    -72.3,
+    -71.9,
+    -72.1,
+    -72.6,
+    -72.2,
+    -72.4,
+    -72.2,
+    -72.4
+   ],
+   "peak_dbfs": -57.2,
+   "centroid_hz": 229.0
+  },
+  "ref-pinned_3200_floor_-70dBFS": {
+   "rms_dbfs_per_second": [
+    -71.8,
+    -72.4,
+    -72.6,
+    -72.2,
+    -72.7,
+    -72.3,
+    -72.6,
+    -72.0,
+    -73.0,
+    -72.5
+   ],
+   "peak_dbfs": -55.8,
+   "centroid_hz": 642.0
+  }
+ },
+ "saturation": [
+  {
+   "input_peak_dbfs": -12,
+   "radio-fx_3200_out_peak_dbfs": -8.73,
+   "radio-fx_3200_full_scale_samples": 0,
+   "radio-fx_1600_out_peak_dbfs": -7.18,
+   "radio-fx_1600_full_scale_samples": 0,
+   "reference_3200_out_peak_dbfs": -9.14,
+   "reference_3200_full_scale_samples": 0,
+   "reference_1600_out_peak_dbfs": -7.57,
+   "reference_1600_full_scale_samples": 0,
+   "ref-pinned_3200_out_peak_dbfs": -9.14,
+   "ref-pinned_3200_full_scale_samples": 0,
+   "ref-pinned_1600_out_peak_dbfs": -7.57,
+   "ref-pinned_1600_full_scale_samples": 0
+  },
+  {
+   "input_peak_dbfs": -11,
+   "radio-fx_3200_out_peak_dbfs": -7.83,
+   "radio-fx_3200_full_scale_samples": 0,
+   "radio-fx_1600_out_peak_dbfs": -5.84,
+   "radio-fx_1600_full_scale_samples": 0,
+   "reference_3200_out_peak_dbfs": -8.24,
+   "reference_3200_full_scale_samples": 0,
+   "reference_1600_out_peak_dbfs": -6.2,
+   "reference_1600_full_scale_samples": 0,
+   "ref-pinned_3200_out_peak_dbfs": -8.24,
+   "ref-pinned_3200_full_scale_samples": 0,
+   "ref-pinned_1600_out_peak_dbfs": -6.2,
+   "ref-pinned_1600_full_scale_samples": 0
+  },
+  {
+   "input_peak_dbfs": -10,
+   "radio-fx_3200_out_peak_dbfs": -6.54,
+   "radio-fx_3200_full_scale_samples": 0,
+   "radio-fx_1600_out_peak_dbfs": -5.62,
+   "radio-fx_1600_full_scale_samples": 0,
+   "reference_3200_out_peak_dbfs": -7.11,
+   "reference_3200_full_scale_samples": 0,
+   "reference_1600_out_peak_dbfs": -5.92,
+   "reference_1600_full_scale_samples": 0,
+   "ref-pinned_3200_out_peak_dbfs": -7.11,
+   "ref-pinned_3200_full_scale_samples": 0,
+   "ref-pinned_1600_out_peak_dbfs": -5.92,
+   "ref-pinned_1600_full_scale_samples": 0
+  },
+  {
+   "input_peak_dbfs": -9,
+   "radio-fx_3200_out_peak_dbfs": -5.57,
+   "radio-fx_3200_full_scale_samples": 0,
+   "radio-fx_1600_out_peak_dbfs": -3.61,
+   "radio-fx_1600_full_scale_samples": 0,
+   "reference_3200_out_peak_dbfs": -6.02,
+   "reference_3200_full_scale_samples": 0,
+   "reference_1600_out_peak_dbfs": -4.44,
+   "reference_1600_full_scale_samples": 0,
+   "ref-pinned_3200_out_peak_dbfs": -6.02,
+   "ref-pinned_3200_full_scale_samples": 0,
+   "ref-pinned_1600_out_peak_dbfs": -4.44,
+   "ref-pinned_1600_full_scale_samples": 0
+  },
+  {
+   "input_peak_dbfs": -8,
+   "radio-fx_3200_out_peak_dbfs": -4.72,
+   "radio-fx_3200_full_scale_samples": 0,
+   "radio-fx_1600_out_peak_dbfs": -3.44,
+   "radio-fx_1600_full_scale_samples": 0,
+   "reference_3200_out_peak_dbfs": -5.12,
+   "reference_3200_full_scale_samples": 0,
+   "reference_1600_out_peak_dbfs": -3.85,
+   "reference_1600_full_scale_samples": 0,
+   "ref-pinned_3200_out_peak_dbfs": -5.12,
+   "ref-pinned_3200_full_scale_samples": 0,
+   "ref-pinned_1600_out_peak_dbfs": -3.85,
+   "ref-pinned_1600_full_scale_samples": 0
+  },
+  {
+   "input_peak_dbfs": -7,
+   "radio-fx_3200_out_peak_dbfs": -4.01,
+   "radio-fx_3200_full_scale_samples": 0,
+   "radio-fx_1600_out_peak_dbfs": -2.27,
+   "radio-fx_1600_full_scale_samples": 0,
+   "reference_3200_out_peak_dbfs": -4.15,
+   "reference_3200_full_scale_samples": 0,
+   "reference_1600_out_peak_dbfs": -2.88,
+   "reference_1600_full_scale_samples": 0,
+   "ref-pinned_3200_out_peak_dbfs": -4.15,
+   "ref-pinned_3200_full_scale_samples": 0,
+   "ref-pinned_1600_out_peak_dbfs": -2.88,
+   "ref-pinned_1600_full_scale_samples": 0
+  },
+  {
+   "input_peak_dbfs": -6,
+   "radio-fx_3200_out_peak_dbfs": -3.26,
+   "radio-fx_3200_full_scale_samples": 0,
+   "radio-fx_1600_out_peak_dbfs": -0.95,
+   "radio-fx_1600_full_scale_samples": 0,
+   "reference_3200_out_peak_dbfs": -3.56,
+   "reference_3200_full_scale_samples": 0,
+   "reference_1600_out_peak_dbfs": -1.52,
+   "reference_1600_full_scale_samples": 0,
+   "ref-pinned_3200_out_peak_dbfs": -3.56,
+   "ref-pinned_3200_full_scale_samples": 0,
+   "ref-pinned_1600_out_peak_dbfs": -1.52,
+   "ref-pinned_1600_full_scale_samples": 0
+  },
+  {
+   "input_peak_dbfs": -5,
+   "radio-fx_3200_out_peak_dbfs": -1.8,
+   "radio-fx_3200_full_scale_samples": 0,
+   "radio-fx_1600_out_peak_dbfs": -0.28,
+   "radio-fx_1600_full_scale_samples": 0,
+   "reference_3200_out_peak_dbfs": -1.89,
+   "reference_3200_full_scale_samples": 0,
+   "reference_1600_out_peak_dbfs": -0.9,
+   "reference_1600_full_scale_samples": 0,
+   "ref-pinned_3200_out_peak_dbfs": -1.89,
+   "ref-pinned_3200_full_scale_samples": 0,
+   "ref-pinned_1600_out_peak_dbfs": -0.9,
+   "ref-pinned_1600_full_scale_samples": 0
+  },
+  {
+   "input_peak_dbfs": -4,
+   "radio-fx_3200_out_peak_dbfs": -0.78,
+   "radio-fx_3200_full_scale_samples": 0,
+   "radio-fx_1600_out_peak_dbfs": -0.0,
+   "radio-fx_1600_full_scale_samples": 3,
+   "reference_3200_out_peak_dbfs": -1.27,
+   "reference_3200_full_scale_samples": 0,
+   "reference_1600_out_peak_dbfs": -0.97,
+   "reference_1600_full_scale_samples": 0,
+   "ref-pinned_3200_out_peak_dbfs": -1.27,
+   "ref-pinned_3200_full_scale_samples": 0,
+   "ref-pinned_1600_out_peak_dbfs": -0.97,
+   "ref-pinned_1600_full_scale_samples": 0
+  },
+  {
+   "input_peak_dbfs": -3,
+   "radio-fx_3200_out_peak_dbfs": -0.0,
+   "radio-fx_3200_full_scale_samples": 1,
+   "radio-fx_1600_out_peak_dbfs": -0.0,
+   "radio-fx_1600_full_scale_samples": 14,
+   "reference_3200_out_peak_dbfs": -0.77,
+   "reference_3200_full_scale_samples": 0,
+   "reference_1600_out_peak_dbfs": -0.78,
+   "reference_1600_full_scale_samples": 0,
+   "ref-pinned_3200_out_peak_dbfs": -0.77,
+   "ref-pinned_3200_full_scale_samples": 0,
+   "ref-pinned_1600_out_peak_dbfs": -0.78,
+   "ref-pinned_1600_full_scale_samples": 0
+  },
+  {
+   "input_peak_dbfs": -2,
+   "radio-fx_3200_out_peak_dbfs": -0.0,
+   "radio-fx_3200_full_scale_samples": 49,
+   "radio-fx_1600_out_peak_dbfs": -0.0,
+   "radio-fx_1600_full_scale_samples": 62,
+   "reference_3200_out_peak_dbfs": -0.77,
+   "reference_3200_full_scale_samples": 0,
+   "reference_1600_out_peak_dbfs": -0.77,
+   "reference_1600_full_scale_samples": 0,
+   "ref-pinned_3200_out_peak_dbfs": -0.77,
+   "ref-pinned_3200_full_scale_samples": 0,
+   "ref-pinned_1600_out_peak_dbfs": -0.77,
+   "ref-pinned_1600_full_scale_samples": 0
+  },
+  {
+   "input_peak_dbfs": -1,
+   "radio-fx_3200_out_peak_dbfs": -0.0,
+   "radio-fx_3200_full_scale_samples": 153,
+   "radio-fx_1600_out_peak_dbfs": -0.0,
+   "radio-fx_1600_full_scale_samples": 169,
+   "reference_3200_out_peak_dbfs": -0.83,
+   "reference_3200_full_scale_samples": 0,
+   "reference_1600_out_peak_dbfs": -0.83,
+   "reference_1600_full_scale_samples": 0,
+   "ref-pinned_3200_out_peak_dbfs": -0.83,
+   "ref-pinned_3200_full_scale_samples": 0,
+   "ref-pinned_1600_out_peak_dbfs": -0.83,
+   "ref-pinned_1600_full_scale_samples": 0
+  },
+  {
+   "input_peak_dbfs": 0,
+   "radio-fx_3200_out_peak_dbfs": -0.0,
+   "radio-fx_3200_full_scale_samples": 229,
+   "radio-fx_1600_out_peak_dbfs": -0.0,
+   "radio-fx_1600_full_scale_samples": 247,
+   "reference_3200_out_peak_dbfs": -0.79,
+   "reference_3200_full_scale_samples": 0,
+   "reference_1600_out_peak_dbfs": -0.79,
+   "reference_1600_full_scale_samples": 0,
+   "ref-pinned_3200_out_peak_dbfs": -0.79,
+   "ref-pinned_3200_full_scale_samples": 0,
+   "ref-pinned_1600_out_peak_dbfs": -0.79,
+   "ref-pinned_1600_full_scale_samples": 0
+  }
+ ],
+ "repeatability": {
+  "radio-fx_1600": {
+   "bits_identical": true,
+   "pcm_identical": true,
+   "pcm_max_diff": 0
+  },
+  "radio-fx_3200": {
+   "bits_identical": true,
+   "pcm_identical": true,
+   "pcm_max_diff": 0
+  },
+  "reference_1600": {
+   "bits_identical": true,
+   "pcm_identical": false,
+   "pcm_max_diff": 3235
+  },
+  "reference_3200": {
+   "bits_identical": true,
+   "pcm_identical": false,
+   "pcm_max_diff": 2530
+  },
+  "ref-pinned_1600": {
+   "bits_identical": true,
+   "pcm_identical": false,
+   "pcm_max_diff": 3235
+  },
+  "ref-pinned_3200": {
+   "bits_identical": true,
+   "pcm_identical": false,
+   "pcm_max_diff": 2530
+  }
+ },
+ "fx_vs_reference_bits": {
+  "1600": {
+   "frames": 856,
+   "identical_frames": 425,
+   "identical_pct": 49.65
+  },
+  "3200": {
+   "frames": 1706,
+   "identical_frames": 1048,
+   "identical_pct": 61.43
+  }
+ },
+ "startup_rms_dbfs_per_20ms": {
+  "radio-fx_1600": [
+   -51.1,
+   -40.7,
+   -34.3,
+   -28.1,
+   -23.5,
+   -20.1,
+   -18.6,
+   -20.2,
+   -20.3,
+   -20.3
+  ],
+  "radio-fx_3200": [
+   -73.4,
+   -50.4,
+   -30.4,
+   -23.1,
+   -19.8,
+   -18.6,
+   -19.7,
+   -19.5,
+   -19.6,
+   -23.8
+  ],
+  "reference_1600": [
+   -50.8,
+   -30.9,
+   -23.9,
+   -20.2,
+   -19.2,
+   -20.7,
+   -20.1,
+   -21.5,
+   -24.7,
+   -30.9
+  ],
+  "reference_3200": [
+   -49.2,
+   -30.9,
+   -23.5,
+   -19.9,
+   -19.3,
+   -20.1,
+   -19.2,
+   -20.7,
+   -24.1,
+   -30.9
+  ],
+  "ref-pinned_1600": [
+   -50.8,
+   -30.9,
+   -23.9,
+   -20.2,
+   -19.2,
+   -20.7,
+   -20.1,
+   -21.5,
+   -24.7,
+   -30.9
+  ],
+  "ref-pinned_3200": [
+   -49.2,
+   -30.9,
+   -23.5,
+   -19.9,
+   -19.3,
+   -20.1,
+   -19.2,
+   -20.7,
+   -24.1,
+   -30.9
+  ]
+ },
+ "partial_frames": [
+  {
+   "samples": 319,
+   "frames": 1,
+   "pad": 1,
+   "out_len": 319,
+   "aligned_len_equals_input": true
+  },
+  {
+   "samples": 320,
+   "frames": 1,
+   "pad": 0,
+   "out_len": 320,
+   "aligned_len_equals_input": true
+  },
+  {
+   "samples": 321,
+   "frames": 2,
+   "pad": 319,
+   "out_len": 321,
+   "aligned_len_equals_input": true
+  },
+  {
+   "samples": 479,
+   "frames": 2,
+   "pad": 161,
+   "out_len": 479,
+   "aligned_len_equals_input": true
+  },
+  {
+   "samples": 481,
+   "frames": 2,
+   "pad": 159,
+   "out_len": 481,
+   "aligned_len_equals_input": true
+  },
+  {
+   "samples": 8007,
+   "frames": 26,
+   "pad": 313,
+   "out_len": 8007,
+   "aligned_len_equals_input": true
+  }
+ ],
+ "partial_frames_note": "The lab pads the last frame with zeros. The radio has no partial frames: the audio task always delivers 160-sample blocks and 1600 runs in 2 halves. The diagnostic candidate drops an odd final 20 ms block so its take is whole 40 ms frames.",
+ "golden": "reference-3200, reference-1600, system-3200, system-1600, radio-fx-3200, radio-fx-1600, ref-pinned-3200, ref-pinned-1600, c2fx-first-frame"
+}

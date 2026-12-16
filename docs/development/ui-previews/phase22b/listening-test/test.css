@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: MIT */
+body{font:15px/1.5 "Segoe UI","Noto Sans Hebrew",Arial,sans-serif;margin:0 auto;max-width:900px;padding:16px;background:#f6f6f4;color:#111}
+header{display:flex;justify-content:space-between;align-items:center}h1{font-size:22px;margin:4px 0}
+.card{background:#fff;border:1px solid #ccc;border-radius:8px;padding:14px 18px;margin:12px 0}
+.label{background:#fff3c4;border:1px solid #d8b800;padding:6px 10px;border-radius:6px;font-size:13px}
+.privacy{background:#e8f4ea;border:1px solid #9ccaa4;padding:6px 10px;border-radius:6px}
+button{font:inherit;padding:7px 14px;border-radius:6px;border:1px solid #999;background:#f0f0f0;cursor:pointer}
+button.primary{background:#1f6feb;color:#fff;border-color:#1f6feb}button.danger{background:#b62324;color:#fff;border-color:#b62324}
+.hidden{display:none!important}.muted{color:#666}.small{font-size:12.5px}.warn{color:#a33}
+.clip{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #eee}
+.clip .letter{font-size:24px;font-weight:700;text-align:center}
+.clip audio{width:100%;direction:ltr}
+.rating{display:flex;gap:4px}.rating label{display:flex;flex-direction:column;align-items:center;font-size:12px;cursor:pointer}
+.trial-head{display:flex;justify-content:space-between;align-items:baseline}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.pref,.note{display:block;margin-top:10px}.note input{width:70%}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px 8px;text-align:start}
+td.num{text-align:center;font-variant-numeric:tabular-nums}
+input{font:inherit;padding:4px 6px}

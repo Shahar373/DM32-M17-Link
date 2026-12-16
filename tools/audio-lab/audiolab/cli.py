@@ -2,6 +2,7 @@
 """Command line: python -m audiolab <command>.
 
   serve      start the local UI (http://127.0.0.1:8765) and open the browser
+             (--page selflisten opens the Phase 22B Audio Test simulator)
   process    analyse one WAV file headless and export WAVs + report
   demo       process the built-in demonstration recording and export it
   corpus     write the synthetic corpus as WAV files
@@ -40,7 +41,7 @@ def cmd_serve(a) -> int:
     except OSError as e:
         print(f"ERROR: cannot listen on 127.0.0.1:{a.port} ({e}). Is the lab already running? Try --port 8766")
         return 2
-    url = f"http://127.0.0.1:{srv.server_address[1]}/"
+    url = f"http://127.0.0.1:{srv.server_address[1]}/{getattr(a, 'page', '') or ''}"
     print(f"M17Link audio lab {__version__} on {url}  (local only; Ctrl+C to stop)")
     print(f"Results folder: {srv.lab_state.results_dir}")
     if not a.no_browser:
@@ -303,6 +304,8 @@ def main(argv=None) -> int:
     s.add_argument("--no-browser", action="store_true")
     s.add_argument("--results")
     s.add_argument("--verbose", action="store_true")
+    s.add_argument("--page", default="", choices=["", "selflisten"],
+                   help="open this page instead of the lab (selflisten = the Phase 22B Audio Test simulator)")
     s = sub.add_parser("process")
     s.add_argument("wav")
     s.add_argument("--modes", type=int, nargs="+", default=[3200, 1600], choices=[3200, 1600])

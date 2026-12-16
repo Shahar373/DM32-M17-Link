@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: MIT */
+.sl{display:flex;gap:14px;padding:14px 18px;align-items:flex-start;flex-wrap:wrap}
+.sl .radio{flex:none;width:520px;display:flex;flex-wrap:wrap;gap:10px}
+.sl #screen{width:480px;height:640px;image-rendering:pixelated;border:6px solid #222;border-radius:10px;background:#000}
+.sl .keys{display:flex;gap:6px;width:480px}.sl .keys button{flex:1}
+.sl .menu{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:480px}
+.sl .menu button.on{border-color:var(--accent)}
+.sl .setup{width:330px;flex:none}.sl .status{flex:1;min-width:280px}
+.sl #st td:first-child{color:var(--muted)}
+.sl .vol{margin-top:6px}
+@media (max-width:900px){.sl .radio,.sl #screen,.sl .keys,.sl .menu{width:100%}.sl #screen{height:auto}}
+.sl .status .tablewrap,.sl #st{direction:ltr}.sl #st td{white-space:normal}
+.sl input[type=number]{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+a.pill{color:var(--accent);text-decoration:none}
+#pool,#level,#step,#chain{direction:ltr}

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M17Link Audio Test simulator</title>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/selflisten.css">
+<script src="/static/selflisten.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">◉</span><div><h1 data-t="title">Audio Test simulator (Phase 22B)</h1>
+    <div class="sub" data-t="subtitle">The radio's local self-listen menu, simulated on this computer</div></div></div>
+  <div class="top-right">
+    <a href="/" class="pill" data-t="back_lab">Audio lab</a>
+    <span id="engine" class="pill">…</span>
+    <button id="lang" class="ghost">עברית</button>
+  </div>
+</header>
+<div class="banner" data-t="banner">SIMULATION on this computer. No radio, no RF, no transmission. The microphone is synthetic unless you choose a recording you loaded in the lab yourself.</div>
+
+<main class="sl">
+  <section class="card radio">
+    <img id="screen" width="240" height="320" alt="radio screen">
+    <pre id="screen-text" class="mono hidden"></pre>
+    <div class="keys">
+      <button id="k-ok" class="primary">OK</button>
+      <button id="k-up">▲</button>
+      <button id="k-down">▼</button>
+      <button id="k-back">Back</button>
+    </div>
+    <div class="menu" id="menu">
+      <button data-a="monitor" data-t="m_mic">Test microphone</button>
+      <button data-a="record" data-k="original" data-t="m_orig">Original playback</button>
+      <button data-a="record" data-k="3200">Codec2 3200</button>
+      <button data-a="record" data-k="1600">Codec2 1600</button>
+      <button data-a="record" data-k="compare" data-t="m_cmp">Compare take (large pool)</button>
+      <button data-a="levels" data-t="m_lev">Audio levels</button>
+      <button data-a="diagnostics" data-t="m_diag">Audio diagnostics</button>
+      <button data-a="exit" data-t="m_exit">Exit</button>
+    </div>
+  </section>
+
+  <section class="card setup">
+    <h2 data-t="setup">Simulation set-up</h2>
+    <label class="stack"><span data-t="source">Microphone</span>
+      <select id="src">
+        <option value="synthetic" data-t="src_syn">Synthetic voice through the radio's mic chain</option>
+        <option value="lab" data-t="src_lab">The last recording loaded in the lab (used as the codec input)</option>
+      </select></label>
+    <div id="syn">
+      <label class="stack"><span data-t="voice">Voice</span>
+        <select id="voice"><option value="male" data-t="male">Male (synthetic)</option>
+          <option value="female" data-t="female">Female (synthetic)</option>
+          <option value="silence" data-t="silence">Silence (DC offset and noise floor only)</option></select></label>
+      <label class="stack"><span data-t="level">Speaking level at the raw mic</span>
+        <select id="level"><option value="quiet">quiet −68 dBFS</option><option value="normal" selected>normal −58 dBFS</option>
+          <option value="loud">loud −48 dBFS</option><option value="shout">shout −42 dBFS</option></select></label>
+      <label class="stack"><span data-t="step">Mic gain step (0–10, 5 = default)</span>
+        <input id="step" type="number" min="0" max="10" value="5"></label>
+      <label class="stack"><span data-t="chain">Mic chain</span><select id="chain"></select></label>
+    </div>
+    <label class="stack"><span data-t="pool">Recording memory (pool)</span>
+      <select id="pool"><option value="radio">6,144 B (radio design)</option><option value="original">8,192 B</option>
+        <option value="lean">16,384 B (lean profile)</option><option value="none" data-t="pool_none">none (memory unavailable)</option></select></label>
+    <label class="check small"><input id="codec" type="checkbox" checked> <span data-t="codec_ok">Codec memory available (untick to simulate a codec initialisation failure)</span></label>
+    <label class="stack"><span data-t="engine">Engine</span>
+      <select id="eng"><option value="auto" data-t="eng_auto">Radio C module if built, else the model</option>
+        <option value="python" data-t="eng_py">Python model</option></select></label>
+    <button id="start" class="primary wide" data-t="start">Start / restart the simulated radio</button>
+    <label class="check small"><input id="spk" type="checkbox" checked> <span data-t="spk">Play the playback on this computer's speakers</span></label>
+    <label class="vol"><span data-t="vol">Volume</span> <input id="vol" type="range" min="0" max="1" step="0.05" value="0.5"></label>
+    <p class="hint" data-t="hint">Use the menu buttons or OK / Back. Recording stops by itself when the memory is full. Nothing is saved.</p>
+  </section>
+
+  <section class="card status">
+    <h2 data-t="status">Engine status</h2>
+    <div id="src-info" class="small muted"></div>
+    <div class="tablewrap"><table id="st"></table></div>
+    <div id="err" class="msg err"></div>
+  </section>
+</main>
+</body>
+</html>

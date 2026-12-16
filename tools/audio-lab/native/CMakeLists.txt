@@ -53,3 +53,20 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(al_bench PRIVATE "${AL_REF_LIB}" m)
   endif()
 endif()
+
+# Phase 22B: the local audio diagnostic candidate (adiag/m17l_adiag.c, switch M17L_AUDIO_DIAG) and its ctypes shim.
+add_library(adiag_native SHARED adiag/adiag_host.c adiag/m17l_adiag.c ${CODEC_SRCS})
+target_include_directories(adiag_native PRIVATE ${CODEC_INC} "${CMAKE_CURRENT_SOURCE_DIR}/adiag")
+target_compile_definitions(adiag_native PRIVATE M17L_AUDIO_DIAG=1)
+set_target_properties(adiag_native PROPERTIES C_VISIBILITY_PRESET hidden PREFIX "lib")
+if(NOT MSVC)
+  target_compile_options(adiag_native PRIVATE -O2 -Wall -Wextra)
+  target_link_libraries(adiag_native PRIVATE m)
+endif()
+# Optional: RadioFoundry's own mic high-pass and limiter headers (core/dsp/hpf1.h, miclimit.h), to check the lab's
+# Python ports bit for bit. Only when a RadioFoundry tree is given (-DAL_RF_TREE=..., e.g. firmware/_work/pr).
+if(AL_RF_TREE AND EXISTS "${AL_RF_TREE}/core/dsp/miclimit.h")
+  add_library(rfdsp_ref SHARED adiag/rfdsp_ref.c)
+  target_include_directories(rfdsp_ref PRIVATE "${AL_RF_TREE}/core" "${AL_RF_TREE}/core/dsp")
+  set_target_properties(rfdsp_ref PROPERTIES C_VISIBILITY_PRESET hidden PREFIX "lib")
+endif()
