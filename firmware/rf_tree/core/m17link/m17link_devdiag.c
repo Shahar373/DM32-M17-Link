@@ -446,6 +446,63 @@ void m17l_diag_format_err(const m17l_diag_snap_t *s, const m17l_errlog_t *log, d
 	}
 }
 
+// ---- the Audio Test's telemetry (section 53) -------------------------------------------------------------------------
+
+static const char *const atest_keys[M17L_ATEST_KEYS] = {
+	"version", "level", "state", "mode", "play", "source", "last_error", "pool_bytes", "pool_used", "codec_last_us",
+	"codec_max_us", "codec_avg_us", "saturated", "out_clipped", "underruns", "overruns", "blocks", "sessions",
+	"cycles", "errors", "rec_ms", "cap_ms",
+};
+
+void m17l_diag_atest_begin(m17l_diag_atest_out_t *o, dl_text_t *t, uint32_t seq)
+{
+	o->t = t;
+	o->kept = 0;
+	o->dropped = 0;
+	o->seen = 0;
+	dl_text(t, "dat.built=1\n");
+	dl_text(t, "dat.schema=%u\n", (unsigned)M17L_DIAG_SCHEMA);
+	kv_u32(t, "dat.seq", seq);
+}
+
+static bool atest_value_ok(const char *v)
+{
+	size_t n = 0;
+	for (; v[n] != '\0'; n++) {
+		char c = v[n];
+		if (n >= M17L_ATEST_VAL_MAX || !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || c == '_' || c == '?'))
+			return false;
+	}
+	return n > 0;
+}
+
+void m17l_diag_atest_kv(void *ctx, const char *key, const char *value)
+{
+	m17l_diag_atest_out_t *o = ctx;
+	if (o == NULL || o->t == NULL)
+		return;
+	if (key != NULL && value != NULL && strncmp(key, "atest.", 6) == 0 && atest_value_ok(value)) {
+		for (unsigned i = 0; i < M17L_ATEST_KEYS; i++) {
+			if (strcmp(key + 6, atest_keys[i]) != 0)
+				continue;
+			if (o->seen & (1u << i))
+				break;
+			o->seen |= 1u << i;
+			dl_text(o->t, "atest.%s=%s\n", atest_keys[i], value);
+			o->kept++;
+			return;
+		}
+	}
+	if (o->dropped < 0xFFu)
+		o->dropped++;
+}
+
+void m17l_diag_atest_end(m17l_diag_atest_out_t *o)
+{
+	dl_text(o->t, "dat.keys=%u\n", (unsigned)o->kept);
+	dl_text(o->t, "dat.dropped=%u\n", (unsigned)o->dropped);
+}
+
 // ---- screen values --------------------------------------------------------------------------------------------------
 
 static bool put(char *out, size_t len, const char *fmt, ...) __attribute__((format(printf, 3, 4)));

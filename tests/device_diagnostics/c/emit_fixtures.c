@@ -164,6 +164,26 @@ static int emit(const char *dir, const scenario_t *sc)
 		m17l_diag_format_err(&s, &log, &t);
 		fwrite(buf, 1, t.len, f);
 	}
+	/* Section 53, as a build with the Audio Test (overlay 1300) gives it: invented values through the real formatter */
+	if (sc->level >= 2 && sc->audio) {
+		static const char *const k[][2] = {
+			{ "atest.version", "1" }, { "atest.level", "3" }, { "atest.state", "recorded" }, { "atest.mode", "3200" },
+			{ "atest.play", "3200" }, { "atest.source", "test_signal" }, { "atest.last_error", "none" },
+			{ "atest.pool_bytes", "8192" }, { "atest.pool_used", "2400" }, { "atest.codec_last_us", "5900" },
+			{ "atest.codec_max_us", "9700" }, { "atest.codec_avg_us", "6050" }, { "atest.saturated", "0" },
+			{ "atest.out_clipped", "0" }, { "atest.underruns", "0" }, { "atest.overruns", "0" },
+			{ "atest.blocks", "450" }, { "atest.sessions", "3" }, { "atest.cycles", "1" }, { "atest.errors", "0" },
+			{ "atest.rec_ms", "3000" }, { "atest.cap_ms", "16000" },
+		};
+		m17l_diag_atest_out_t o;
+		fprintf(f, "## view m17_diag_atest\n");
+		dl_text_init(&t, buf, sizeof buf);
+		m17l_diag_atest_begin(&o, &t, s.seq);
+		for (size_t i = 0; i < sizeof k / sizeof k[0]; i++)
+			m17l_diag_atest_kv(&o, k[i][0], strcmp(sc->name, "stressed") == 0 && i == 6 ? "preempted" : k[i][1]);
+		m17l_diag_atest_end(&o);
+		fwrite(buf, 1, t.len, f);
+	}
 	/* RadioFoundry/overlay 0601's m17_stack section (not this module's): per-task lowest free stack, bytes. The
 	 * figures are lean's static free plus its margin (tools/firmware-validation/data/sim_m17_stack.txt), the
 	 * scenario's lowest task set to its value */

@@ -12,8 +12,8 @@
 //   GPS        board_has_gps(), board_gps_running(), board_gps_counts(), position_gps_enabled(), position_gps(), and the
 //              GPS fix's age from position_fix(): the coordinates these return are never copied out of this file
 //   messages   the messenger's inbox and sent counts (RAM)
-//   audio      Session 2's m17l_devdiag_audio_fill() (CONFIG_M17LINK_DEVDIAG_AUDIO), else m17VoiceGetCounts() and
-//              m17VoiceGet1600Counts() (level 2 only)
+//   audio      m17VoiceGetCounts() and m17VoiceGet1600Counts() (level 2 only)
+//   atest      the Audio Test's 22 atest.* keys, ui_m17a_atest_kv() (overlay 1300; section 53, level 2 only)
 // Snapshots are taken only when asked (the debug link's host task, or the Device info screen on the UI task).
 #include "config.h"
 
@@ -198,7 +198,7 @@ static void p_msgs(m17l_diag_snap_t *s)
 #endif
 }
 
-#if CONFIG_M17LINK_DEVDIAG >= 2 && !CONFIG_M17LINK_DEVDIAG_AUDIO
+#if CONFIG_M17LINK_DEVDIAG >= 2
 // The built-in audio figures: the voice engine's own counters (as the Radio health screen shows them)
 static void p_audio_builtin(m17l_diag_audio_t *a)
 {
@@ -259,15 +259,11 @@ static bool take(const radio_view_t *v, m17l_diag_snap_t *s)
 	p_gps(s);
 	p_msgs(s);
 #if CONFIG_M17LINK_DEVDIAG >= 2
-#if CONFIG_M17LINK_DEVDIAG_AUDIO
-	m17l_devdiag_audio_fill(&s->audio);	// Session 2's provider, bound at build time
-#else
 	p_audio_builtin(&s->audio);
-#endif
 #endif
 	view_now = NULL;
 	taskENTER_CRITICAL();	// the error log: derived events and its summary
-	m17l_diag_finish(&diag_state, &err_log, s, CONFIG_M17LINK_DEVDIAG_AUDIO ? 2u : 1u);
+	m17l_diag_finish(&diag_state, &err_log, s, 1u);
 	taskEXIT_CRITICAL();
 	snap_busy = false;
 	return true;
@@ -316,6 +312,21 @@ void m17link_devdiag_err_view(const radio_view_t *v, dl_text_t *t)
 	taskEXIT_CRITICAL();
 	m17l_diag_format_err(&snap_buf, &log_copy, t);
 }
+
+#if M17L_DIAG_ATEST
+// Section 53: the Audio Test's own telemetry, read through its kv interface (IR-22C-3). Its values are a seqlocked
+// copy the Audio Test makes for other tasks (m17l_atest_view); nothing here starts, stops or changes a test
+void ui_m17a_atest_kv(void (*kv)(void *ctx, const char *key, const char *value), void *ctx);	// m17link_atest_ui.c
+
+void m17link_devdiag_atest_view(const radio_view_t *v, dl_text_t *t)
+{
+	(void)v;
+	static m17l_diag_atest_out_t out;	// the host task's only: one request at a time
+	m17l_diag_atest_begin(&out, t, diag_state.seq);
+	ui_m17a_atest_kv(m17l_diag_atest_kv, &out);
+	m17l_diag_atest_end(&out);
+}
+#endif
 #endif
 
 #endif

@@ -1,15 +1,15 @@
 diff --git a/config/features.mk b/config/features.mk
-index 13c632cb..837650b9 100644
+index 13c632cb..8383d965 100644
 --- a/config/features.mk
 +++ b/config/features.mk
-@@ -653,6 +653,31 @@ $(error CONFIG_M17LINK_STACK_DIAG=y needs CONFIG_M17LINK_CSMA_DIAG=y and CONFIG_
+@@ -653,6 +653,22 @@ $(error CONFIG_M17LINK_STACK_DIAG=y needs CONFIG_M17LINK_CSMA_DIAG=y and CONFIG_
  endif
  endif
  FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_STACK_DIAG)),-DCONFIG_M17LINK_STACK_DIAG=1)
 +# DM32-M17-Link Phase 26A (overlay 1400, docs/phase26a): device diagnostics. 0 off, 1 minimal (debug link section 50
-+# m17_diag and the Device info screen), 2 full (adds the RTOS heap statistics and sections 51 m17_diag_audio and 52
-+# m17_diag_err). Read only, on demand, RAM only. The sections follow m17_stack (49), so it needs
-+# CONFIG_M17LINK_STACK_DIAG. M17LINK_PROFILE names the build's profile on the screen (empty: unknown). Off by default:
++# m17_diag and the Device info screen), 2 full (adds the RTOS heap statistics, sections 51 m17_diag_audio and 52
++# m17_diag_err, and 53 m17_diag_atest in a build with the Audio Test). Read only, on demand, RAM only. The sections
++# follow m17_stack (49), so it needs CONFIG_M17LINK_STACK_DIAG. M17LINK_PROFILE names the build's profile on the screen (empty: unknown). Off by default:
 +# images built without it stay byte for byte as before
 +CONFIG_M17LINK_DEVDIAG ?= 0
 +M17LINK_PROFILE ?=
@@ -22,23 +22,14 @@ index 13c632cb..837650b9 100644
 +endif
 +FEATURE_DEFS += -DCONFIG_M17LINK_DEVDIAG=$(CONFIG_M17LINK_DEVDIAG) -DM17LINK_PROFILE_NAME=\"$(M17LINK_PROFILE)\"
 +endif
-+# The audio part's provider, bound at build time (docs/phase26a/AUDIO_INTERFACE.md): y links the audio self-test's
-+# m17l_devdiag_audio_fill() (Session 2 adds its source); off: the voice engine's own counters. Needs level 2
-+CONFIG_M17LINK_DEVDIAG_AUDIO ?= n
-+ifeq ($(CONFIG_M17LINK_DEVDIAG_AUDIO),y)
-+ifneq ($(CONFIG_M17LINK_DEVDIAG),2)
-+$(error CONFIG_M17LINK_DEVDIAG_AUDIO=y needs CONFIG_M17LINK_DEVDIAG=2)
-+endif
-+FEATURE_DEFS += -DCONFIG_M17LINK_DEVDIAG_AUDIO=1
-+endif
  FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_STACK_MARGIN)),-DUI_TASK_STACK_WORDS=572 -DRF_TASK_STACK=336 -DM17LINK_HEAP_EXTRA=544)
  # DM32-M17-Link experimental: Codec 2 1600 (M17 voice+data) decoded and encoded on the radio (m17link_codec/c2x1600, on
  # c2fx's kernels). Needs the static codec (encoder) and the KISS path (the LSF's voice+data type). Not in FEATURES:
 diff --git a/core/config.h b/core/config.h
-index 8367ee71..fd97073e 100644
+index 8367ee71..5b15027d 100644
 --- a/core/config.h
 +++ b/core/config.h
-@@ -360,6 +360,13 @@
+@@ -360,6 +360,23 @@
  #if CONFIG_M17LINK_STACK_DIAG && !(CONFIG_M17LINK_CSMA_DIAG && CONFIG_TASK_STACKS)
  #error "CONFIG_M17LINK_STACK_DIAG needs CONFIG_M17LINK_CSMA_DIAG (section 48) and CONFIG_TASK_STACKS"
  #endif
@@ -49,14 +40,24 @@ index 8367ee71..fd97073e 100644
 +#if CONFIG_M17LINK_DEVDIAG && !CONFIG_M17LINK_STACK_DIAG
 +#error "CONFIG_M17LINK_DEVDIAG needs CONFIG_M17LINK_STACK_DIAG (its sections follow section 49)"
 +#endif
++// With the Audio Test (overlay 1300, CONFIG_M17LINK_AUDIO_TEST, set by config/features.mk) at the full level: section 53
++// m17_diag_atest passes its telemetry on. Tested with defined(): overlay 1300 gives its own default further down
++#if CONFIG_M17LINK_DEVDIAG >= 2 && defined(CONFIG_M17LINK_AUDIO_TEST)
++#if CONFIG_M17LINK_AUDIO_TEST
++#define M17L_DIAG_ATEST		1
++#endif
++#endif
++#ifndef M17L_DIAG_ATEST
++#define M17L_DIAG_ATEST		0
++#endif
  #ifndef CONFIG_M17LINK_C2_1600
  #define CONFIG_M17LINK_C2_1600		0
  #endif
 diff --git a/core/debuglink/debuglink.h b/core/debuglink/debuglink.h
-index 9c8ac186..10646d79 100644
+index 9c8ac186..50de32c3 100644
 --- a/core/debuglink/debuglink.h
 +++ b/core/debuglink/debuglink.h
-@@ -38,6 +38,18 @@ void debuglink_start(void);
+@@ -38,6 +38,24 @@ void debuglink_start(void);
  #else
  #define DL_VIEW_M17_STACK_ROW(X)
  #endif
@@ -72,22 +73,29 @@ index 9c8ac186..10646d79 100644
 +#else
 +#define DL_VIEW_M17_DIAG_EXT_ROWS(X)
 +#endif
++// 53: the Audio Test's telemetry (overlay 1300) passed on, at level 2 in a build with the Audio Test
++#if M17L_DIAG_ATEST
++#define DL_VIEW_M17_DIAG_ATEST_ROW(X)	X(M17_DIAG_ATEST, 53, "m17_diag_atest")
++#else
++#define DL_VIEW_M17_DIAG_ATEST_ROW(X)
++#endif
  #define DL_VIEW_TABLE(X) \
  	X(CORE, 0, "core")		/* state, channel position, squelch, RSSI, power, TX timer */ \
  	X(CHANNEL, 1, "channel")	/* the channel / VFO settings in effect */ \
-@@ -88,7 +100,9 @@ void debuglink_start(void);
+@@ -88,7 +106,10 @@ void debuglink_start(void);
  	X(M17LINK, 46, "m17link")	/* the M17 KISS host link: personality, session, arming, counters (core/m17link, read only) */ \
  	X(M17_C16, 47, "m17_c16")	/* the Codec 2 1600 decode bench: per-half timing, preemption, histogram (debuglink_m17_bench.c) */ \
  	DL_VIEW_M17_CSMA_ROW(X) \
 -	DL_VIEW_M17_STACK_ROW(X)
 +	DL_VIEW_M17_STACK_ROW(X) \
 +	DL_VIEW_M17_DIAG_ROW(X) \
-+	DL_VIEW_M17_DIAG_EXT_ROWS(X)
++	DL_VIEW_M17_DIAG_EXT_ROWS(X) \
++	DL_VIEW_M17_DIAG_ATEST_ROW(X)
  
  typedef enum {
  #define DL_VIEW_ID(id, n, name)	DL_VIEW_##id = (n),
 diff --git a/core/debuglink/debuglink_view.c b/core/debuglink/debuglink_view.c
-index fa112064..5b775307 100644
+index fa112064..37da4476 100644
 --- a/core/debuglink/debuglink_view.c
 +++ b/core/debuglink/debuglink_view.c
 @@ -14,6 +14,7 @@
@@ -98,7 +106,7 @@ index fa112064..5b775307 100644
  #include "hostlink/hostlink.h"
  #include "input/input.h"
  #include "ui/ui.h"
-@@ -899,6 +900,19 @@ void debuglink_view_section(uint8_t section, const radio_view_t *v, dl_text_t *t
+@@ -899,6 +900,24 @@ void debuglink_view_section(uint8_t section, const radio_view_t *v, dl_text_t *t
  	case DL_VIEW_M17_STACK:
  		m17link_stack_view(t);
  		break;
@@ -114,6 +122,11 @@ index fa112064..5b775307 100644
 +		break;
 +	case DL_VIEW_M17_DIAG_ERR:
 +		m17link_devdiag_err_view(v, t);
++		break;
++#endif
++#if M17L_DIAG_ATEST
++	case DL_VIEW_M17_DIAG_ATEST:
++		m17link_devdiag_atest_view(v, t);
 +		break;
  #endif
  	case DL_VIEW_USRP:
@@ -421,17 +434,18 @@ index 883b6f24..57af47f7 100644
  	// DM32-M17-Link Phase 25A (overlay 1100): synthetic receiver values for home design E.3's meter. rssi:<dbm> the
  	// reading (0: none), rxsleep:on|off battery save has the receiver off, chname:<text> the current channel's name as
 diff --git a/tools/rfoundry_debug.py b/tools/rfoundry_debug.py
-index 228f0ef3..d9012671 100644
+index 228f0ef3..93a450f7 100644
 --- a/tools/rfoundry_debug.py
 +++ b/tools/rfoundry_debug.py
-@@ -245,7 +245,9 @@ VIEW_SECTIONS = ["core", "channel", "dmr", "dmr_call", "dmr_stats", "hotspot", "
+@@ -245,7 +245,10 @@ VIEW_SECTIONS = ["core", "channel", "dmr", "dmr_call", "dmr_stats", "hotspot", "
                   "t3_svc", "t3_roam", "voice_cap", "t3_msg", "t3_ra", "p25", "p25_trunk", "nxdn", "power", "dmrip",
                   "sensors", "m17", "m17_cal", "tasks_cpu", "m17_rx", "m17link", "m17_c16",
                   "m17_csma",  # 48: DM32-M17-Link images built with CONFIG_M17LINK_CSMA_DIAG only
 -                 "m17_stack"]  # 49: DM32-M17-Link images built with CONFIG_M17LINK_STACK_DIAG only
 +                 "m17_stack",  # 49: DM32-M17-Link images built with CONFIG_M17LINK_STACK_DIAG only
 +                 "m17_diag",  # 50: DM32-M17-Link images built with CONFIG_M17LINK_DEVDIAG (overlay 1400)
-+                 "m17_diag_audio", "m17_diag_err"]  # 51, 52: CONFIG_M17LINK_DEVDIAG=2 only
++                 "m17_diag_audio", "m17_diag_err",  # 51, 52: CONFIG_M17LINK_DEVDIAG=2 only
++                 "m17_diag_atest"]  # 53: CONFIG_M17LINK_DEVDIAG=2 with the Audio Test (overlay 1300)
  
  OP_CHANNEL_STEP, OP_ZONE_POS, OP_ZONE, OP_VFO, OP_VFO_SET, OP_VFO_STEP, OP_POWER, OP_SQUELCH, OP_BANDWIDTH, \
      OP_TONE, OP_MONITOR, OP_CLEAR_TEMP, OP_REPLY_CANCEL, OP_HOTSPOT_EXIT, OP_DMR_TARGET, OP_DMR_CONTACT, \

@@ -239,19 +239,24 @@ enum {
 // Row r's value as ASCII text (out, len bytes). Returns false when it is unknown (out then holds "-")
 bool m17l_diag_value(const m17l_diag_snap_t *s, unsigned r, char *out, size_t len);
 
+// ---- the Audio Test's telemetry (Phase 22C, overlay 1300): section 53 m17_diag_atest -------------------------------
+// The Audio Test gives its own 22 "atest.*" keys (ui_m17a_atest_kv, telemetry version 1). This section passes them
+// on as they are, but only the 22 documented keys, once each, each value [0-9a-z_?] and at most M17L_ATEST_VAL_MAX
+// characters; anything else is dropped and counted (dat.dropped). Nothing in them is audio
+#define M17L_ATEST_KEYS		22u
+#define M17L_ATEST_VAL_MAX	12u
+typedef struct {
+	dl_text_t *t;
+	uint8_t kept, dropped;
+	uint32_t seen;		// bit i: key i of the list was given (a repeat is dropped)
+} m17l_diag_atest_out_t;
+void m17l_diag_atest_begin(m17l_diag_atest_out_t *o, dl_text_t *t, uint32_t seq);
+// The Audio Test's kv callback: ctx is the m17l_diag_atest_out_t. Bounded: 22 string compares, one line
+void m17l_diag_atest_kv(void *ctx, const char *key, const char *value);
+void m17l_diag_atest_end(m17l_diag_atest_out_t *o);
+
 // ---- the radio's instance (m17link_devdiag_rf.c, CONFIG_M17LINK_DEVDIAG only) ---------------------------------------
 #if CONFIG_M17LINK_DEVDIAG
-// The audio provider is bound at build time, not through a pointer (a pointer call would put every function of its
-// type on the stack checker's paths). A build with CONFIG_M17LINK_DEVDIAG_AUDIO=1 links Session 2's
-//   void m17l_devdiag_audio_fill(m17l_diag_audio_t *a);
-// (fill the fields it has, set their M17L_DA_* bits in a->present; a->iface is preset; no blocking, no recording).
-// Without it, the voice engine's own counters are used. docs/phase26a/AUDIO_INTERFACE.md
-#ifndef CONFIG_M17LINK_DEVDIAG_AUDIO
-#define CONFIG_M17LINK_DEVDIAG_AUDIO	0
-#endif
-#if CONFIG_M17LINK_DEVDIAG_AUDIO
-void m17l_devdiag_audio_fill(m17l_diag_audio_t *a);
-#endif
 // Record an event in the radio's error log (any task, not from an interrupt). For other modules' error paths
 void m17l_devdiag_error(uint8_t subsys, uint16_t code, uint8_t sev);
 // Take a snapshot into s (any task; serialized inside). Returns false when another snapshot is in progress

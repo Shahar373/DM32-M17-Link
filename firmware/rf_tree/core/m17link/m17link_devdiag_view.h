@@ -18,6 +18,9 @@ void m17link_devdiag_view(const radio_view_t *v, dl_text_t *t);
 void m17link_devdiag_audio_view(const radio_view_t *v, dl_text_t *t);
 void m17link_devdiag_err_view(const radio_view_t *v, dl_text_t *t);
 #endif
+#if M17L_DIAG_ATEST
+void m17link_devdiag_atest_view(const radio_view_t *v, dl_text_t *t);
+#endif
 #endif
 
 #endif
