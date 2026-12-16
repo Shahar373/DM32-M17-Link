@@ -396,7 +396,8 @@ static int draw_mode_row(const radio_view_t *v, const e3_info_t *h, int y)
 			sb_u32(&q, v->squelch, 1);
 			x = item(x, y, sq, ui_col.fg);
 		}
-		x = item(x, y, TR(WORD_RX_ONLY, "RX only"), ui_col.warn);
+		if (!v->vfo)	// on the VFO the name row already says so
+			x = item(x, y, TR(WORD_RX_ONLY, "RX only"), ui_col.warn);
 	} else if (v->ch.mode == RADIO_MODE_FM) {
 		x = item(x, y, v->ch.bw == RADIO_BW_25K ? "25k" : "12.5k", ui_col.fg);
 		// The tones only when set: T the one sent, R the one the squelch waits for, one "T/R" when they match
@@ -595,6 +596,7 @@ static int draw_heard(const e3_info_t *h, int y)
 		sb_init(&b, val, sizeof val);
 		sb_i32(&b, q.rssi_avg_dbm);
 		sb_str(&b, " dBm");
+		size_t dbm_len = strlen(val);
 		if ((q.valid & UI_LQ_FRAMES) && q.frames) {
 			// frames counted and missing, as the collector counted them: a count, not a rate or a score
 			sb_str(&b, "  ");
@@ -608,6 +610,9 @@ static int draw_heard(const e3_info_t *h, int y)
 		sb_init(&b, lab, sizeof lab);
 		sb_str(&b, TR(M17H_HOME_AVG_FROM, "Average from "));
 		sb_str(&b, h->heard);
+		// too long for the line (a long callsign, a long translation): the frame count goes, never part of the label
+		if (gfx_text_width(L->tiny, lab) + L->tiny->w + gfx_text_width(L->tiny, val) > gfx_width())
+			val[dbm_len] = '\0';
 		int vw = at_end(h, L->tiny, y, val, ui_col.dim);
 		at_start(h, L->tiny, y, lab, gfx_width() - vw - L->tiny->w, ui_col.dim);
 		y += L->tiny->h + 1;
