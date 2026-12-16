@@ -43,6 +43,34 @@ E.3 reads the shared `m17l_msgr` store (`inbox_at`, `sent_at`, `msgr.unread`, th
 stays consistent with the Chats list (SOURCE REVIEW; gallery `compare_*` shows E.3 with V2 on and off). Combined
 image: [MEMORY_REPORT.md](MEMORY_REPORT.md) configuration D.
 
+## 16 combined scenarios (SIMULATION, E.3 + Messenger V2 build)
+
+Each scenario runs the Phase 19B simulator script with its `expect:` checks on the uiSim build with
+`M17L_HOME=6 M17L_MSG_V2=1`, in English and Hebrew; all 32 runs pass
+([gallery](../development/ui-previews/phase25-1/GALLERY.html), group "Messenger").
+
+| # | Scenario | Kind |
+|---|---|---|
+| 1 | Chats list: broadcasts under Everyone | simulator |
+| 2 | Direct thread | simulator |
+| 3 | Hebrew thread | simulator |
+| 4 | Message details, broadcast | simulator |
+| 5 | Message details, direct | simulator |
+| 6 | Quick replies, Hebrew | simulator |
+| 7 | Quick replies, English | simulator |
+| 8 | Quick reply actions | simulator |
+| 9 | Hebrew search with a final letter | simulator |
+| 10 | English search | simulator |
+| 11 | Chats empty | simulator |
+| 12 | Send failed | simulator |
+| 13 | Delivery unknown | simulator |
+| 14 | After a restart | synthetic state (the simulator has no store; the state is set as a restore would) |
+| 15 | Older record, destination not recorded | synthetic state |
+| 16 | Draft kept (RAM) | synthetic state |
+
+Persistence itself (restart, power cut, older images) is covered on the host by the adapter tests with the 18B
+library (`test_phase19b_store.c`, 1,402 checks) and the contract test, not by the screens.
+
 ## Storage adapter
 
 See [STORAGE_INTEGRATION.md](STORAGE_INTEGRATION.md). It is host/simulator only and not linked into any image.

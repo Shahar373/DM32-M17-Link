@@ -186,6 +186,8 @@ jobs:
         run: python tools/repo/check_case_collisions.py
       - name: The offline project dashboard is current (official generator; Phase 25.1)
         run: python tools/repo/make_project_dashboard.py --check
+      - name: The generated Phase 25.1 reports match their recorded data (BUILD_MATRIX, MEMORY, STACK, dashboard)
+        run: python tools/phase25_1/make_reports.py --check
 
   sanitizers:
     runs-on: ubuntu-24.04

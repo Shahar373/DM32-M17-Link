@@ -15,7 +15,7 @@ the CK803S (HARDWARE NOT VERIFIED).
 ## Firmware builds
 
 The develop baseline run of seven configurations (eval_matrix, one prepared tree, `make -j`) took tens of minutes (not timed precisely)
-on this VM, under load from other jobs. Build times of the two reproducibility builds are in
+on this VM, under load from other jobs. The two reproducibility runs took 40 s and 41 s each (prepare, build, stack check):
 [REPRODUCIBILITY.md](REPRODUCIBILITY.md). The CI step builds only configuration D.
 
 ## Test suites (local run)

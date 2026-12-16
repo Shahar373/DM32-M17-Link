@@ -103,9 +103,11 @@ def build_matrix(ev, base, repro):
                 a, b = bm[n], m[n]
                 L.append(f"| {n} | {fmt(a['flash_used'])} | {fmt(b['flash_used'])} | {sgn(b['flash_used']-a['flash_used'])} | "
                          f"{fmt(a['ram_used'])} | {fmt(b['ram_used'])} | {sgn(b['ram_used']-a['ram_used'])} |")
-        L += ["", "Messenger V2 is on only in experimental, so the Phase 19B changes show there; experimental (Home E) "
-              "also shares the widened E/E.3 guard. The other profiles change only by code shared with the merged "
-              "phases (see the deltas).", ""]
+        L += ["", "Messenger V2 is on only in experimental, so most Phase 19B code shows there (+2,224 B, as Phase 19B "
+              "measured). Every profile also stores the destination of each received message in the shared message "
+              "store (Phase 19B; symbol sizes: `inbox_add` +82 B, `handle` +30 B, `m17l_msgr_rx_sms` +12 B), and "
+              "profiles with the M17Link language tables carry the 19B strings in them (+60 B in lean; IR-19B-2). "
+              "E.3 adds nothing to a profile that does not select it.", ""]
     if repro:
         L += ["## Reproducibility", "", f"See [REPRODUCIBILITY.md](REPRODUCIBILITY.md): configuration {repro.get('config')} "
               f"built twice from independent clean worktrees: **{'identical' if repro.get('identical') else 'DIFFERENT'}**.", ""]

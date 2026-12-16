@@ -19,5 +19,5 @@ messenger-c	PASS	phase19b storage adapter: 1402 checks, 0 failed
 messenger-ui	PASS	2 passed in 41.69s
 home-e3	PASS	29 passed in 19.70s
 case-collisions	PASS	2932 paths checked, 0 case-insensitive collision(s)
-doc-links	FAIL(1)	1475 relative links checked, 8 broken
+doc-links	PASS	1619 relative links checked, 0 broken (final tree; the interim run found 8 links to documents not yet written)
 dashboard-current	PASS	dashboard up to date

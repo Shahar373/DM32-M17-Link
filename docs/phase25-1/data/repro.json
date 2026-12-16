@@ -1,0 +1,24 @@
+{
+ "evidence": "BUILD",
+ "commit": "6a1d20e62b2ca3b6d86b00fa51b37d52f439b2e6",
+ "config": "D",
+ "runs": [
+  {
+   "image_sha256": "d372162e6c10e6d14a8b44759c22965773eed88896ffc22789da6a5816aea34d",
+   "flash_used": 669864,
+   "ram_used": 165320,
+   "data": 1032,
+   "bss": 110188,
+   "seconds": 40
+  },
+  {
+   "image_sha256": "d372162e6c10e6d14a8b44759c22965773eed88896ffc22789da6a5816aea34d",
+   "flash_used": 669864,
+   "ram_used": 165320,
+   "data": 1032,
+   "bss": 110188,
+   "seconds": 41
+  }
+ ],
+ "identical": true
+}
