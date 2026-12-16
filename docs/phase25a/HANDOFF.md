@@ -4,7 +4,7 @@
 Template: [PARALLEL_SESSIONS.md](../development/PARALLEL_SESSIONS.md).
 
 - **Branch and last commit:** `claude/fervent-newton-brdrgn` (the permitted session branch, used in place of
-  `feature/home-e3`), from `develop` @ `9aab6e6`. PR → `develop`, left open for owner review.
+  `feature/home-e3`), from `develop` @ `9aab6e6`. PR #11 → `develop`, left open for owner review.
 - **Done** (HOST / SIMULATION / BUILD; nothing HARDWARE):
   - E.3 firmware UI: `core/ui/m17l_home_e3.c`, `m17l_home_e3.h`, `m17l_e3_meter.h`, selected by
     `CONFIG_M17LINK_HOME=6`, which no profile selects ([HOME_E3_ARCHITECTURE.md](HOME_E3_ARCHITECTURE.md)).
