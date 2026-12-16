@@ -56,7 +56,7 @@ phase.**
 ## 18B.7 endurance and recovery
 - [x] 20k+ interrupted operations (43,050 cuts), 10k restarts, full-storage cycles (quota-full events), v0 → v1
   migrations, Hebrew/Unicode texts, sanitizers, corrupt indexes, partial-program counts (ENDURANCE, RECOVERY_TESTS)
-- [ ] 500k mixed operations: running at the time the PR was opened; result added to ENDURANCE 4 when it completes
+- [ ] 500k mixed operations: **not completed**; stopped at 200,000 operations by the 2-hour job limit, no result (ENDURANCE 4; command there)
 
 ## Deliverables
 - [x] All 18 documents in `docs/phase18b/`

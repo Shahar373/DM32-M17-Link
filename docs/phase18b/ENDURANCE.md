@@ -4,7 +4,7 @@
 - Synthetic NOR flash: 4 KiB sectors, 256 B pages, torn-write models PREFIX and SCATTER.
 - These runs say nothing about a real chip's endurance or power-cut behaviour (HARDWARE_VALIDATION_PLAN H-18B-2 …
   H-18B-5).
-- Results: `research/storage/results/phase18b/{endurance_500k,restarts_10k,cuts_20k,endurance_asan}.{txt,json}`.
+- Results: `research/storage/results/phase18b/{restarts_10k,cuts_20k,endurance_asan}.{txt,json}` (the 500k run has none: section 4).
 
 ## 1. Method
 
@@ -48,7 +48,7 @@ The harness keeps a list of live ids (RECOVERY_TESTS 3, test-code fixes). All fo
 
 | Run | Command | Result |
 |---|---|---|
-| 500,000 mixed ops | `endurance --ops 500000 --restarts 2000 --cuts 2000 --kib 64 --seed 1` | pending (see section 4) |
+| 500,000 mixed ops | `endurance --ops 500000 --restarts 2000 --cuts 2000 --kib 64 --seed 1` | **not completed**: stopped at 200,000 operations by the 2-hour job limit, no result (section 4) |
 | 10,000 restarts | `endurance --ops 60000 --restarts 10000 --cuts 0 --kib 128 --seed 2` | **PASS** |
 | 20,000+ interrupted ops | `endurance --ops 80000 --restarts 0 --cuts 42000 --kib 64 --seed 3` | **PASS** |
 | Sanitizers (ASan + UBSan) | `endurance --ops 12000 --restarts 300 --cuts 1200 --kib 64 --seed 4` | **PASS** |
@@ -107,8 +107,19 @@ K18B-14).
 
 ## 4. The 500,000-operation run
 
-It runs on the fixed harness. Its 2,000 restarts and 2,000 cuts land about every 250 operations. Its result is added
-to this file and to `research/storage/results/phase18b/endurance_500k.txt` when it completes.
+**Not completed. No result.** The run used the fixed harness; its 2,000 restarts and 2,000 cuts land about every
+250 operations. The 18B session's background jobs stop after 2 hours, and the run was stopped at its progress line
+"200000 ops, 800 restarts, 404 cuts, 6264 s". It slows as the store fills (about 23 operations a second near the end),
+so it needs about 6 hours on one core. The harness verifies and reports only at the end, so the 200,000 operations
+say nothing either way: they are **not** counted as a pass. The other long runs (sections 2 and 3) completed.
+
+To run it outside a session limit (about 6 hours, writes only files under `research/storage/results/`):
+
+```bash
+cmake -S research/storage -B build-storage -DCMAKE_BUILD_TYPE=Release && cmake --build build-storage --target m17b_campaign
+build-storage/m17b_campaign endurance --ops 500000 --restarts 2000 --cuts 2000 --kib 64 --seed 1 \
+  --json research/storage/results/phase18b/endurance_500k.json > research/storage/results/phase18b/endurance_500k.txt
+```
 
 The first attempt was stopped after 116,000 operations: the old harness had become quadratic (RECOVERY_TESTS 3).
 That attempt reports results only at the end, so it says nothing either way.

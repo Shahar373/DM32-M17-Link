@@ -21,6 +21,9 @@ RES_B = os.path.join(RES, "phase18b")
 sys.path.insert(0, HERE)
 import ownership  # noqa: E402
 
+# A run without a result file shows NOT_DONE[name] (or "not run") in its row.
+NOT_DONE = {"endurance_500k": ("stopped at 200,000 operations by the 2-hour job limit: no result (ENDURANCE 4)",
+                               "נעצרה אחרי 200,000 פעולות בגלל מגבלת שעתיים: אין תוצאה (ENDURANCE 4)")}
 LONG_RUNS = [("endurance_500k", "500,000 mixed operations, 2,000 restarts, 2,000 cuts, 64 KiB"),
              ("restarts_10k", "10,000 restarts, 60,000 operations, 128 KiB"),
              ("cuts_20k", "20,000+ power cuts landed, 80,000 operations, 64 KiB"),
@@ -96,7 +99,7 @@ def build():
     long_runs = []
     for name, desc in LONG_RUNS:
         r = jf(os.path.join(RES_B, name + ".json"))
-        long_runs.append({"name": name, "desc": desc, "r": r})
+        long_runs.append({"name": name, "desc": desc, "r": r, "nd": NOT_DONE.get(name)})
     voice = jf(os.path.join(RES_B, "voice.json")) or {}
     return {
         "generated": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
@@ -276,7 +279,7 @@ calc();
  document.getElementById("stack").innerHTML=table([T("Entry point","פונקציה"),"18B","18A"],rows,[1,2]);}
 
 /* ---- stress ---- */
-{const rows=D.long.map(l=>{const r=l.r;if(!r) return [L(l.desc),'<span class="mute">'+T("not run in this build of the page","לא הורץ בגרסה זו של הדף")+'</span>',"","","","","",""];
+{const rows=D.long.map(l=>{const r=l.r;if(!r) return [L(l.desc),'<span class="mute">'+(l.nd?T(l.nd[0],l.nd[1]):T("not run in this build of the page","לא הורץ בגרסה זו של הדף"))+'</span>',"","","","","",""];
   return [L(l.desc),ok(r.pass),fmt(r.ops),fmt(r.restarts),fmt(r.cuts)+(r.cuts_in_recovery?" ("+fmt(r.cuts_in_recovery)+" "+T("in recovery","בהתאוששות")+")":""),
    fmt(r.lost+r.mismatches+r.phantoms)+" / "+fmt(r.errors),fmt(r.max_page_programs)+" / "+fmt(r.bytes_programmed_twice),
    (r.write_amplification!==undefined?r.write_amplification.toFixed(2):"-")+" / "+fmt(r.erase_min)+"–"+fmt(r.erase_max)];});

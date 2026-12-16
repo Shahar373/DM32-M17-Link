@@ -79,3 +79,5 @@ python3 tools/storage-analysis/make_dashboard_18b.py
 ```
 
 The long endurance commands are in ENDURANCE.md 1. They take 30–60 minutes each on one core.
+**Open:** the 500,000-operation run did not complete (stopped at 200,000 by the 2-hour job limit; about 6 hours
+needed). Run it with the command in ENDURANCE.md 4 and add its result there and to MASTER_CHECKLIST.
