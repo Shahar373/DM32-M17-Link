@@ -1,0 +1,89 @@
+# Phase 22B audio diagnostic candidate on C-SKY CK803S (csky-elf-gcc 14.2.0). CSKY-BUILD: never run.
+== -Os module object (text data bss):
+   2864	      0	      0	   2864	    b30	/home/user/DM32-M17-Link/tools/audio-lab/build/csky-adiag/Os/m17l_adiag.o
+== -Os per-function frames (.su):
+   m17l_adiag.c:229:17:block_peak.constprop	0	static
+   m17l_adiag.c:101:17:cap_blocks_for	0	static
+   m17l_adiag.c:134:13:clear_take	16	static
+   m17l_adiag.c:73:9:m17l_adiag_alaw_dec	0	static
+   m17l_adiag.c:52:9:m17l_adiag_alaw_enc	0	static
+   m17l_adiag.c:471:6:m17l_adiag_cancel	8	static
+   m17l_adiag.c:115:10:m17l_adiag_capacity_ms	4	static
+   m17l_adiag.c:36:9:m17l_adiag_db10	0	static
+   m17l_adiag.c:167:6:m17l_adiag_exit	12	static
+   m17l_adiag.c:147:5:m17l_adiag_init	24	static
+   m17l_adiag.c:245:5:m17l_adiag_mic_block	60	static
+   m17l_adiag.c:189:5:m17l_adiag_monitor_start	8	static
+   m17l_adiag.c:426:5:m17l_adiag_play_block	32	static
+   m17l_adiag.c:399:5:m17l_adiag_play_start	8	static
+   m17l_adiag.c:337:5:m17l_adiag_process_step	48	static
+   m17l_adiag.c:201:5:m17l_adiag_record_start	16	static
+   m17l_adiag.c:299:5:m17l_adiag_record_stop	12	static
+   m17l_adiag.c:487:6:m17l_adiag_status	12	static
+   m17l_adiag.c:95:17:off1600	0	static
+   m17l_adiag.c:243:16:peak_db10	4	static
+== -Os switch off (text data bss): 0 0 0
+/home/user/DM32-M17-Link/firmware/_work/toolchain/opt/csky-elf/bin/../lib/gcc/csky-elf/14.2.0/../../../../csky-elf/bin/ld: /home/user/DM32-M17-Link/firmware/_work/toolchain/opt/csky-elf/bin/../lib/gcc/csky-elf/14.2.0/../../../../csky-elf/lib/libc.a(libc_a-closer.o): note: the message above does not take linker garbage collection into account
+/home/user/DM32-M17-Link/firmware/_work/toolchain/opt/csky-elf/bin/../lib/gcc/csky-elf/14.2.0/../../../../csky-elf/bin/ld: /home/user/DM32-M17-Link/firmware/_work/toolchain/opt/csky-elf/bin/../lib/gcc/csky-elf/14.2.0/../../../../csky-elf/lib/libc.a(libc_a-lseekr.o): note: the message above does not take linker garbage collection into account
+/home/user/DM32-M17-Link/firmware/_work/toolchain/opt/csky-elf/bin/../lib/gcc/csky-elf/14.2.0/../../../../csky-elf/bin/ld: /home/user/DM32-M17-Link/firmware/_work/toolchain/opt/csky-elf/bin/../lib/gcc/csky-elf/14.2.0/../../../../csky-elf/lib/libc.a(libc_a-readr.o): note: the message above does not take linker garbage collection into account
+/home/user/DM32-M17-Link/firmware/_work/toolchain/opt/csky-elf/bin/../lib/gcc/csky-elf/14.2.0/../../../../csky-elf/bin/ld: /home/user/DM32-M17-Link/firmware/_work/toolchain/opt/csky-elf/bin/../lib/gcc/csky-elf/14.2.0/../../../../csky-elf/lib/libc.a(libc_a-writer.o): note: the message above does not take linker garbage collection into account
+== -Os linked test image with a 3 s pool (text data bss): 32114 16 34420
+== -Os worst-case static stack per entry point (module + codec callees):
+   m17l_adiag_init: 44 B  via m17l_adiag_init(24) > m17l_adiag_exit(12) > memset(8)
+   m17l_adiag_exit: 20 B  via m17l_adiag_exit(12) > memset(8)
+   m17l_adiag_monitor_start: 32 B  via m17l_adiag_monitor_start(8) > clear_take(16) > memset(8)
+   m17l_adiag_record_start: 40 B  via m17l_adiag_record_start(16) > clear_take(16) > memset(8)
+   m17l_adiag_mic_block: 592 B  via m17l_adiag_mic_block(60) > c2x1600_encode_half(204) > c2fx_lpc_analyze(160) > c2fx_levinson_q52(88) > c2fx_mulshr64(80)
+   m17l_adiag_record_stop: 36 B  via m17l_adiag_record_stop(12) > clear_take(16) > memset(8)
+   m17l_adiag_process_step: 580 B  via m17l_adiag_process_step(48) > c2x1600_encode_half(204) > c2fx_lpc_analyze(160) > c2fx_levinson_q52(88) > c2fx_mulshr64(80)
+   m17l_adiag_play_start: 28 B  via m17l_adiag_play_start(8) > c2x1600_dec_init(8) > c2fx_dec_init(4) > memset(8)
+   m17l_adiag_play_block: 716 B  via m17l_adiag_play_block(32) > c2fx_decode(120) > c2fx_envelope(412) > c2fx_lsp_to_lpc(72) > c2fx_cos_q30(8) > sin_quadrant_q30(24) > c2fx_udiv_p30_inv(16) > c2fx_umul64_hi(32)
+   m17l_adiag_cancel: 32 B  via m17l_adiag_cancel(8) > clear_take(16) > memset(8)
+   m17l_adiag_status: 32 B  via m17l_adiag_status(12) > memcpy(20)
+== -O2 module object (text data bss):
+   3616	      0	      0	   3616	    e20	/home/user/DM32-M17-Link/tools/audio-lab/build/csky-adiag/O2/m17l_adiag.o
+== -O2 per-function frames (.su):
+   m17l_adiag.c:101:17:cap_blocks_for	0	static
+   m17l_adiag.c:134:13:clear_take	8	static
+   m17l_adiag.c:73:9:m17l_adiag_alaw_dec	0	static
+   m17l_adiag.c:52:9:m17l_adiag_alaw_enc	0	static
+   m17l_adiag.c:471:6:m17l_adiag_cancel	8	static
+   m17l_adiag.c:115:10:m17l_adiag_capacity_ms	4	static
+   m17l_adiag.c:36:9:m17l_adiag_db10	0	static
+   m17l_adiag.c:167:6:m17l_adiag_exit	12	static
+   m17l_adiag.c:147:5:m17l_adiag_init	24	static
+   m17l_adiag.c:245:5:m17l_adiag_mic_block	52	static
+   m17l_adiag.c:189:5:m17l_adiag_monitor_start	8	static
+   m17l_adiag.c:426:5:m17l_adiag_play_block	16	static
+   m17l_adiag.c:399:5:m17l_adiag_play_start	8	static
+   m17l_adiag.c:337:5:m17l_adiag_process_step	36	static
+   m17l_adiag.c:201:5:m17l_adiag_record_start	16	static
+   m17l_adiag.c:299:5:m17l_adiag_record_stop	12	static
+   m17l_adiag.c:487:6:m17l_adiag_status	16	static
+== -O2 switch off (text data bss): 0 0 0
+/home/user/DM32-M17-Link/firmware/_work/toolchain/opt/csky-elf/bin/../lib/gcc/csky-elf/14.2.0/../../../../csky-elf/bin/ld: /home/user/DM32-M17-Link/firmware/_work/toolchain/opt/csky-elf/bin/../lib/gcc/csky-elf/14.2.0/../../../../csky-elf/lib/libc.a(libc_a-closer.o): note: the message above does not take linker garbage collection into account
+/home/user/DM32-M17-Link/firmware/_work/toolchain/opt/csky-elf/bin/../lib/gcc/csky-elf/14.2.0/../../../../csky-elf/bin/ld: /home/user/DM32-M17-Link/firmware/_work/toolchain/opt/csky-elf/bin/../lib/gcc/csky-elf/14.2.0/../../../../csky-elf/lib/libc.a(libc_a-lseekr.o): note: the message above does not take linker garbage collection into account
+/home/user/DM32-M17-Link/firmware/_work/toolchain/opt/csky-elf/bin/../lib/gcc/csky-elf/14.2.0/../../../../csky-elf/bin/ld: /home/user/DM32-M17-Link/firmware/_work/toolchain/opt/csky-elf/bin/../lib/gcc/csky-elf/14.2.0/../../../../csky-elf/lib/libc.a(libc_a-readr.o): note: the message above does not take linker garbage collection into account
+/home/user/DM32-M17-Link/firmware/_work/toolchain/opt/csky-elf/bin/../lib/gcc/csky-elf/14.2.0/../../../../csky-elf/bin/ld: /home/user/DM32-M17-Link/firmware/_work/toolchain/opt/csky-elf/bin/../lib/gcc/csky-elf/14.2.0/../../../../csky-elf/lib/libc.a(libc_a-writer.o): note: the message above does not take linker garbage collection into account
+== -O2 linked test image with a 3 s pool (text data bss): 42338 16 34420
+== -O2 worst-case static stack per entry point (module + codec callees):
+   m17l_adiag_init: 32 B  via m17l_adiag_init(24) > memset(8)
+   m17l_adiag_exit: 20 B  via m17l_adiag_exit(12) > memset(8)
+   m17l_adiag_monitor_start: 16 B  via m17l_adiag_monitor_start(8) > memset(8)
+   m17l_adiag_record_start: 32 B  via m17l_adiag_record_start(16) > clear_take(8) > memset(8)
+   m17l_adiag_mic_block: 1088 B  via m17l_adiag_mic_block(52) > c2x1600_encode_half(196) > c2fx_lpc_analyze(364) > c2fx_levinson_q52(476)
+   m17l_adiag_record_stop: 28 B  via m17l_adiag_record_stop(12) > clear_take(8) > memset(8)
+   m17l_adiag_process_step: 1072 B  via m17l_adiag_process_step(36) > c2x1600_encode_half(196) > c2fx_lpc_analyze(364) > c2fx_levinson_q52(476)
+   m17l_adiag_play_start: 28 B  via m17l_adiag_play_start(8) > c2x1600_dec_init(8) > c2fx_dec_init(4) > memset(8)
+   m17l_adiag_play_block: 816 B  via m17l_adiag_play_block(16) > c2fx_decode(124) > c2fx_envelope(444) > c2fx_lsp_to_lpc(172) > sin_quadrant_q30(60)
+   m17l_adiag_cancel: 24 B  via m17l_adiag_cancel(8) > clear_take(8) > memset(8)
+   m17l_adiag_status: 24 B  via m17l_adiag_status(16) > memset(8)
+== sizeof on CK803S (from the -Os object's symbols):
+   sink	4 B
+   main	178 B
+   blk.0	320 B
+   diag	408 B
+   dec	512 B
+   enc	1476 B
+   scratch	5392 B
+   pool	25816 B

@@ -6,3 +6,5 @@ recordings/
 corpus-local/
 __pycache__/
 *.pyc
+listening-local/
+listening-input/

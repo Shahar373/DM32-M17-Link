@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' blob:; img-src 'self' data:; connect-src 'none'; style-src 'self'; script-src 'self'">
+<title>מבחן האזנה עיוור · M17Link שלב 22B</title>
+<link rel="stylesheet" href="test.css">
+<script src="manifest.js" defer></script>
+<script src="test.js" defer></script>
+</head>
+<body>
+<header>
+  <h1 data-t="title">מבחן האזנה עיוור (Codec 2)</h1>
+  <button id="lang" type="button">English</button>
+</header>
+<p class="label" id="label"></p>
+
+<section id="intro" class="card">
+  <h2 data-t="how">איך עושים את המבחן</h2>
+  <ol>
+    <li data-t="i1">השתמשו באוזניות, בחדר שקט, בעוצמה נוחה וקבועה לאורך כל המבחן.</li>
+    <li data-t="i2">בכל פריט יש חמש גרסאות של אותה הקלטה, מסומנות A עד E בסדר אקראי. אין לדעת מראש איזו היא איזו.</li>
+    <li data-t="i3">האזינו לכל הגרסאות (אפשר כמה פעמים) ודרגו כל אחת מ-1 (גרוע מאוד) עד 5 (מצוין): כמה ברור, טבעי ונעים הדיבור.</li>
+    <li data-t="i4">סמנו את הגרסה המועדפת עליכם. אפשר להוסיף הערה (למשל: שריקה, צרימה, צליל מתכתי, הברות שנבלעו).</li>
+    <li data-t="i5">בסוף תוצג הטבלה עם שמות הגרסאות. התוצאות נשמרות רק בדפדפן הזה; כדי לשמור אותן הורידו קובץ.</li>
+  </ol>
+  <p class="privacy" data-t="privacy">הדף אינו שולח דבר לשום מקום. אין בו קוד רשת. ההקלטות והדירוגים נשארים במחשב שלכם.</p>
+  <label><span data-t="listener">כינוי המאזין (לא חובה, נשמר מקומית בלבד)</span> <input id="listener" maxlength="40"></label>
+  <button id="begin" class="primary" type="button" data-t="begin">התחלה</button>
+</section>
+
+<section id="trial" class="card hidden">
+  <div class="trial-head"><h2 id="trial-title"></h2><span id="trial-n" class="muted"></span></div>
+  <div id="clips"></div>
+  <label class="pref"><span data-t="pref">הגרסה המועדפת</span> <select id="pref"></select></label>
+  <label class="note"><span data-t="note">הערה</span> <input id="note" maxlength="200"></label>
+  <div class="nav">
+    <button id="prev" type="button" data-t="prev">הקודם</button>
+    <button id="next" class="primary" type="button" data-t="next">הבא</button>
+  </div>
+  <p id="missing" class="warn hidden" data-t="missing">דרגו את כל חמש הגרסאות לפני שממשיכים.</p>
+</section>
+
+<section id="done" class="card hidden">
+  <h2 data-t="results">תוצאות (נחשפו אחרי הדירוג)</h2>
+  <table id="summary"></table>
+  <h3 data-t="per_item">לפי פריט</h3>
+  <div id="detail"></div>
+  <div class="nav">
+    <button id="dl-json" type="button" data-t="dl_json">הורדת התוצאות (JSON)</button>
+    <button id="dl-csv" type="button" data-t="dl_csv">הורדת התוצאות (CSV)</button>
+    <button id="again" type="button" data-t="again">מבחן חדש (סדר חדש של הפריטים)</button>
+    <button id="clear" class="danger" type="button" data-t="clear">מחיקת התוצאות מהדפדפן</button>
+  </div>
+  <p class="muted small" data-t="note_small">ציון ממוצע של מאזין אחד אינו מדד מוחלט. השוו גרסאות זו מול זו, ואספו כמה מאזינים.</p>
+</section>
+</body>
+</html>

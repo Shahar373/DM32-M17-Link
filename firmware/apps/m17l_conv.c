@@ -265,7 +265,7 @@ void m17l_conv_summary(const m17l_msgr_t *m, const m17l_conv_state_t *st, uint64
     for (unsigned k = 0; k < (unsigned)m->n_inbox + m->n_sent; k++) {
         uint8_t r = ref_at(m, k);
         const m17l_msg_t *e = m17l_conv_msg(m, r);
-        if (e == NULL || e->peer != peer)
+        if (e == NULL || m17l_conv_peer(e) != peer)
             continue;
         out->total++;
         if (!m17l_conv_ref_out(r) && (e->flags & M17L_MSG_F_UNREAD))
@@ -300,7 +300,7 @@ static bool passes(const m17l_msgr_t *m, const m17l_conv_state_t *st, uint8_t fi
 uint64_t m17l_conv_row_peer(const m17l_msgr_t *m, uint8_t row, uint64_t draft_peer)
 {
     const m17l_msg_t *e = m17l_conv_msg(m, row);
-    return e != NULL ? e->peer : draft_peer;
+    return e != NULL ? m17l_conv_peer(e) : draft_peer;
 }
 
 /* row a sorts before row b: favorites first, then newer first; the draft-only row counts as the newest */
@@ -326,12 +326,13 @@ uint8_t m17l_conv_list(const m17l_msgr_t *m, const m17l_conv_state_t *st, uint8_
     for (unsigned k = 0; k < (unsigned)m->n_inbox + m->n_sent; k++) {
         uint8_t r = ref_at(m, k);
         const m17l_msg_t *e = m17l_conv_msg(m, r);
-        if (e == NULL || e->peer == 0)
+        uint64_t key = e != NULL ? m17l_conv_peer(e) : 0;
+        if (key == 0)
             continue;
-        if (e->peer == draft_peer)
+        if (key == draft_peer)
             draft_seen = true;
         unsigned j = 0;
-        while (j < n && m17l_conv_msg(m, rows[j])->peer != e->peer)
+        while (j < n && m17l_conv_peer(m17l_conv_msg(m, rows[j])) != key)
             j++;
         if (j == n)
             rows[n++] = r;
@@ -366,7 +367,7 @@ uint8_t m17l_conv_thread(const m17l_msgr_t *m, uint64_t peer, uint8_t rows[M17L_
     for (unsigned k = 0; k < (unsigned)m->n_inbox + m->n_sent; k++) {
         uint8_t r = ref_at(m, k);
         const m17l_msg_t *e = m17l_conv_msg(m, r);
-        if (e != NULL && e->peer == peer)
+        if (e != NULL && m17l_conv_peer(e) == peer)
             rows[n++] = r;
     }
     /* oldest first; equal stamps keep the store's order reversed (the store is newest first) */
@@ -384,7 +385,7 @@ unsigned m17l_conv_mark_read(m17l_msgr_t *m, uint64_t peer)
 {
     unsigned n = 0;
     for (unsigned i = 0; m != NULL && i < m->n_inbox; i++)
-        if (m->inbox[i].peer == peer && (m->inbox[i].flags & M17L_MSG_F_UNREAD))
+        if (m17l_conv_peer(&m->inbox[i]) == peer && (m->inbox[i].flags & M17L_MSG_F_UNREAD))
             n += m17l_msgr_mark_read(m, m->inbox[i].local);
     return n;
 }
@@ -404,10 +405,10 @@ unsigned m17l_conv_delete(m17l_msgr_t *m, m17l_conv_state_t *st, uint64_t peer, 
         return 0;
     /* one at a time from the end: a delete moves the entries after it */
     for (unsigned i = m->n_inbox; i-- > 0;)
-        if (m->inbox[i].peer == peer)
+        if (m17l_conv_peer(&m->inbox[i]) == peer)
             n += m17l_conv_delete_msg(m, st, m->inbox[i].local);
     for (unsigned i = m->n_sent; i-- > 0;)
-        if (m->sent[i].peer == peer)
+        if (m17l_conv_peer(&m->sent[i]) == peer)
             n += m17l_conv_delete_msg(m, st, m->sent[i].local);
     if (!keep_fav)
         (void)m17l_conv_set_fav_peer(st, peer, false);
@@ -436,23 +437,106 @@ unsigned m17l_conv_clear_read(m17l_msgr_t *m, m17l_conv_state_t *st)
     return n;
 }
 
-/* ---- search ------------------------------------------------------------------------------------------------------- */
-static char fold(char c) { return c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c; }
-
-static bool contains(const char *hay, const char *needle)
+/* ---- search (Phase 19B.2, docs/phase19b/HEBREW_SEARCH.md) -------------------------------------------------------
+ * The stored text is never changed: both sides are folded code point by code point while they are compared.
+ *   - ASCII letters: case-insensitive
+ *   - Hebrew final forms match the regular ones: ך כ, ם מ, ן נ, ף פ, ץ צ
+ *   - niqqud and cantillation marks (U+0591..U+05C7 combining marks) are ignored, as are bidi and joiner controls
+ *   - maqaf (U+05BE) matches '-', geresh/gershayim match ' and "
+ *   - a run of white space (space, tab, new line, no-break space) matches any other run; the query is trimmed
+ * Invalid UTF-8 bytes compare as themselves. */
+static uint32_t cp_fold(uint32_t c)
 {
-    if (hay == NULL)
+    if (c >= 'A' && c <= 'Z')
+        return c - 'A' + 'a';
+    switch (c) {
+    case 0x05DA: case 0x05DD: case 0x05DF: case 0x05E3: case 0x05E5:
+        return c + 1u;          /* each final form sits just before its regular form */
+    case 0x05BE: return '-';
+    case 0x05F3: return '\'';
+    case 0x05F4: return '"';
+    case '\t': case '\n': case '\r': case 0x00A0: return ' ';
+    default: return c;
+    }
+}
+
+static bool cp_ignored(uint32_t c)
+{
+    return (c >= 0x0591 && c <= 0x05BD) || c == 0x05BF || c == 0x05C1 || c == 0x05C2 || c == 0x05C4 ||
+           c == 0x05C5 || c == 0x05C7 || (c >= 0x200B && c <= 0x200F) || (c >= 0x202A && c <= 0x202E) ||
+           (c >= 0x2066 && c <= 0x2069) || c == 0xFEFF;
+}
+
+/* One code point at *p (an invalid byte is itself), *p moved past it. 0 at the end */
+static uint32_t cp_next(const char **p)
+{
+    const uint8_t *s = (const uint8_t *)*p;
+    uint32_t c = s[0];
+    unsigned n = 1;
+    if (c == 0)
+        return 0;
+    if (c >= 0xC2 && c <= 0xDF && (s[1] & 0xC0) == 0x80) {
+        c = ((c & 0x1Fu) << 6) | (s[1] & 0x3Fu), n = 2;
+    } else if (c >= 0xE0 && c <= 0xEF && (s[1] & 0xC0) == 0x80 && (s[2] & 0xC0) == 0x80) {
+        c = ((c & 0x0Fu) << 12) | ((s[1] & 0x3Fu) << 6) | (s[2] & 0x3Fu), n = 3;
+    } else if (c >= 0xF0 && c <= 0xF4 && (s[1] & 0xC0) == 0x80 && (s[2] & 0xC0) == 0x80 && (s[3] & 0xC0) == 0x80) {
+        c = ((c & 0x07u) << 18) | ((s[1] & 0x3Fu) << 12) | ((s[2] & 0x3Fu) << 6) | (s[3] & 0x3Fu), n = 4;
+    }
+    *p += n;
+    return c;
+}
+
+/* The next folded code point that counts: ignored marks skipped, a white space run read as one ' ' */
+static uint32_t fold_next(const char **p)
+{
+    uint32_t c;
+    do
+        c = cp_fold(cp_next(p));
+    while (c != 0 && cp_ignored(c));
+    if (c == ' ') {
+        for (;;) {
+            const char *q = *p;
+            uint32_t d = cp_fold(cp_next(&q));
+            if (d == 0 || (d != ' ' && !cp_ignored(d)))
+                break;
+            *p = q;
+        }
+    }
+    return c;
+}
+
+bool m17l_conv_contains(const char *hay, const char *needle)
+{
+    if (hay == NULL || needle == NULL)
         return false;
-    size_t nl = strlen(needle);
-    for (; *hay; hay++) {
-        size_t i = 0;
-        while (i < nl && hay[i] && fold(hay[i]) == fold(needle[i]))
-            i++;
-        if (i == nl)
+    /* the query without white space or ignored marks at either end */
+    const char *nb = needle, *t = needle;
+    uint32_t c;
+    while ((c = fold_next(&t)) == ' ')
+        nb = t;
+    if (c == 0)
+        return false;
+    const char *ne = t, *q = t;
+    while ((c = fold_next(&q)) != 0)
+        if (c != ' ')
+            ne = q;
+    for (const char *h = hay; *h;) {
+        const char *a = h, *b = nb;
+        bool ok = true;
+        while (b < ne) {
+            uint32_t y = fold_next(&b), x = fold_next(&a);
+            if (x != y) {
+                ok = false;
+                break;
+            }
+        }
+        if (ok)
             return true;
+        (void)cp_next(&h);
     }
     return false;
 }
+#define contains m17l_conv_contains
 
 bool m17l_conv_match(const m17l_msg_t *msg, const char *query, const char *name)
 {
@@ -521,6 +605,43 @@ int m17l_conv_quick_add(m17l_msgr_t *m, const char *utf8)
     if (at < 0 || utf8 == NULL || utf8[0] == '\0' || !m17l_msgr_set_quick(m, (unsigned)at, utf8))
         return -1;
     return at;
+}
+
+int m17l_conv_quick_dup(m17l_msgr_t *m, unsigned i)
+{
+    char t[M17L_MSGR_QUICK_LEN + 1];
+    int at = m17l_conv_quick_free(m);
+    if (at < 0 || i >= M17L_MSGR_QUICK || m17l_msgr_quick_id(m, i) == 0)
+        return -1;
+    memcpy(t, m->quick[i], sizeof t);
+    if (!m17l_msgr_set_quick(m, (unsigned)at, t))
+        return -1;
+    /* the copy goes just below the original (the first free slot is after every used one only when there is no gap) */
+    unsigned to = (unsigned)at > i ? i + 1u : i;
+    if ((unsigned)at != to && !m17l_msgr_quick_move(m, (unsigned)at, to))
+        return at;
+    return (int)to;
+}
+
+bool m17l_conv_quick_move_down(m17l_msgr_t *m, unsigned i)
+{
+    return m != NULL && i + 1u < M17L_MSGR_QUICK && m17l_msgr_quick_id(m, i + 1u) != 0 &&
+           m17l_msgr_quick_move(m, i, i + 1u);
+}
+
+m17l_qtext_t m17l_conv_quick_check(const char *utf8)
+{
+    if (utf8 == NULL)
+        return M17L_QT_EMPTY;
+    size_t n = strlen(utf8);
+    bool blank = true;
+    for (size_t k = 0; k < n && blank; k++)
+        blank = utf8[k] == ' ';
+    if (n == 0 || blank)
+        return M17L_QT_EMPTY;
+    if (n > M17L_MSGR_QUICK_LEN)
+        return M17L_QT_TOO_LONG;
+    return m17l_quick_text_ok(utf8, n, M17L_MSGR_QUICK_LEN) ? M17L_QT_OK : M17L_QT_INVALID;
 }
 
 bool m17l_conv_quick_delete(m17l_msgr_t *m, m17l_conv_state_t *st, unsigned i)

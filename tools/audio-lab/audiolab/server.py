@@ -43,6 +43,7 @@ class LabState:
         self.monitors: dict[str, dict] = {}
         self.lock = threading.Lock()
         self._backends = None
+        self.selflisten = None                  # Phase 22B self-listen simulator (created on first use)
 
     def backends(self, refresh=False):
         if self._backends is None or refresh:
@@ -57,6 +58,10 @@ class LabState:
                 del self.sessions[oldest]
             self.sessions[sid] = {"audio": audio, "origin": origin, "analysis": None, "t": time.time(), "wav": {}}
         return sid
+
+    def latest_sid(self) -> str | None:
+        with self.lock:
+            return max(self.sessions, key=lambda k: self.sessions[k]["t"]) if self.sessions else None
 
     def get(self, sid: str) -> dict:
         with self.lock:
@@ -189,8 +194,14 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path in ("/", "/index.html"):
                 return self._static("index.html")
+            if path in ("/selflisten", "/selflisten.html"):
+                return self._static("selflisten.html")
             if path.startswith("/static/"):
                 return self._static(path[len("/static/"):])
+            if path == "/api/selflisten/chains":
+                from .rfdsp import CHAINS
+                return self._json({"chains": [{"id": c.id, "title": c.title, "title_he": c.title_he,
+                                               "production": c.production} for c in CHAINS]})
             if path == "/api/status":
                 return self._json(self._status())
             if path == "/api/corpus":
@@ -301,6 +312,8 @@ class Handler(BaseHTTPRequestHandler):
                 target.mkdir(parents=True, exist_ok=True)
                 _open_folder(target)
                 return self._json({"opened": str(target)})
+            if path.startswith("/api/selflisten/"):
+                return self._selflisten(path.rsplit("/", 1)[1], self._jbody())
             if path == "/api/monitor/open":
                 req = self._jbody()
                 mode = int(req.get("mode", 3200))
@@ -328,6 +341,52 @@ class Handler(BaseHTTPRequestHandler):
             return self._err(400, str(e))
         except Exception as e:  # noqa: BLE001
             return self._err(500, f"internal error: {type(e).__name__}: {e}")
+
+    # ---------------------------------------------------------------- Phase 22B self-listen simulator
+    def _selflisten(self, what: str, req: dict):
+        from . import selflisten as SL
+        if self.state.selflisten is None:
+            self.state.selflisten = SL.SelfListen()
+        sl = self.state.selflisten
+        lang = "he" if req.get("lang") == "he" else "en"
+        try:
+            with sl.lock:
+                pcm = b""
+                sl.sel = max(0, min(16, int(req.get("sel", 0) or 0)))
+                if what == "configure":
+                    src = req.get("source") or {"type": "synthetic"}
+                    audio = None
+                    if src.get("type") == "lab":
+                        sid = src.get("sid") or self.state.latest_sid()
+                        if not sid:
+                            raise SL.SelfListenError("load or record a voice in the lab first")
+                        audio = self.state.get(sid)["audio"]
+                    if audio is not None and audio.rate != CODEC_RATE:
+                        from .resample import resample
+                        audio = Audio(samples=resample(audio.samples, audio.rate, CODEC_RATE), rate=CODEC_RATE,
+                                      name=audio.name)
+                    snap = sl.configure(engine=req.get("engine", "auto"), pool=req.get("pool", "radio"),
+                                        codec_ok=bool(req.get("codec_ok", True)), source=src, lab_audio=audio)
+                elif what == "action":
+                    snap = sl.action(str(req.get("name", "")), kind=req.get("kind", "3200"),
+                                     what=req.get("what", "3200"), max_ms=req.get("max_ms", 0))
+                elif what == "view":
+                    snap = sl.snapshot()
+                elif what == "tick":
+                    snap, pcm = sl.tick(int(req.get("blocks", 5)))
+                elif what == "close":
+                    sl.close()
+                    return self._json({"closed": True})
+                else:
+                    return self._err(404, "not found")
+                try:
+                    snap["screen_png"] = SL.screen_data_url(sl.screen_png(lang))
+                except Exception as e:  # noqa: BLE001 - fonts not fetched: the page shows the status as text
+                    snap["screen_png"], snap["screen_error"] = None, str(e)
+        except SL.SelfListenError as e:
+            return self._err(400, str(e))
+        snap["pcm_b64"] = __import__("base64").b64encode(pcm).decode("ascii")
+        return self._json(snap)
 
 
 def _default_backend(backends: dict) -> str:

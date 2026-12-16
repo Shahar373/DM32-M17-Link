@@ -64,3 +64,4 @@ pre{white-space:pre-wrap;margin:0}
 .timeline,#vol,#mon-vol{direction:ltr}
 [dir=rtl] td.num{text-align:left}
 @media (max-width:900px){.tabpane.active{flex-direction:column}.side{width:100%}.monitor .grid2{grid-template-columns:1fr}}
+a.pill{color:var(--accent);text-decoration:none}

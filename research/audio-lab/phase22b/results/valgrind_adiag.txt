@@ -1,0 +1,3 @@
+valgrind 3.x, x86-64, libadiag_native.so (M17L_AUDIO_DIAG=1, radio fixed-point codecs)
+3 repetitions x 4 kinds (compare, original, 3200, 1600): monitor + cancel, 101-block take, stop, process, every playback, exit
+ERROR SUMMARY: 0 errors from 0 contexts; All heap blocks were freed -- no leaks are possible

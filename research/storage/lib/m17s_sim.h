@@ -36,6 +36,10 @@ typedef struct {
     uint64_t reads, read_bytes, progs, prog_bytes, erases, cuts, violations_page, violations_align, violations_01;
     uint32_t max_page_progs;
     double t_us;                /* estimated device time */
+    /* Phase 18B: bytes covered by a second program operation since their sector's erase (the NOP question at byte
+     * level). A program that rewrites an already-programmed byte, even with the same value, counts. */
+    uint8_t *progd;             /* per byte: programmed since erase */
+    uint64_t reprog_ops, reprog_bytes;
 } m17s_sim_t;
 
 /* Timing model (ESTIMATED): SPI at 21 MHz (RadioFoundry's divider, hardware-dm32.md 3.2), 4 command/address bytes

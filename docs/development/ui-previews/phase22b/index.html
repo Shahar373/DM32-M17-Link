@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Phase 22B Audio Test screens</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:24px;background:#f4f4f4;color:#111;max-width:1100px}
+figure{display:inline-block;margin:10px;vertical-align:top;width:500px;background:#fff;padding:8px;border:1px solid #ccc}
+.pair img{margin:4px;image-rendering:pixelated;border:1px solid #999}
+figcaption{font-size:13px;min-height:52px}
+table{border-collapse:collapse;background:#fff}td,th{border:1px solid #bbb;padding:3px 8px;font-size:13px}
+.label{background:#fff3c4;padding:8px;border:1px solid #d8b800}
+</style></head><body>
+<h1>Phase 22B: local Audio Test (self-listen) screens</h1>
+<p class="label"><b>HOST / SIMULATION.</b> 240&times;320 renders in English and Hebrew with RadioFoundry's bitmap
+fonts. Every figure comes from the diagnostic engine (<code>native</code>) driven by a SYNTHETIC raw microphone
+through a bit-exact port of the radio's mic chain. No radio, microphone, speaker or network was used. Not shown on
+hardware.</p>
+<figure><figcaption><b>01_menu</b> Audio Test menu (keypad: up/down, OK selects, Back exits). No transmit entry.</figcaption>
+<div class="pair"><img src="en/01_menu.png" width="240" height="320" alt="01_menu English">
+<img src="he/01_menu.png" width="240" height="320" alt="01_menu Hebrew"></div></figure><figure><figcaption><b>02_monitor</b> Test microphone: live level of the codec input (after the radio&#x27;s HPF and limiter), normal voice at mic step 5. Nothing is stored and the speaker stays muted.</figcaption>
+<div class="pair"><img src="en/02_monitor.png" width="240" height="320" alt="02_monitor English">
+<img src="he/02_monitor.png" width="240" height="320" alt="02_monitor Hebrew"></div></figure><figure><figcaption><b>03_monitor_clip</b> Clipping warning: SYNTHETIC hard-clipped input (gain without the limiter) to show the warning. The radio&#x27;s own chain does not clip at the codec input.</figcaption>
+<div class="pair"><img src="en/03_monitor_clip.png" width="240" height="320" alt="03_monitor_clip English">
+<img src="he/03_monitor_clip.png" width="240" height="320" alt="03_monitor_clip Hebrew"></div></figure><figure><figcaption><b>04_recording_3200</b> Recording for the Codec2 3200 test: the take is encoded live (the same work as transmit encoding) into the 6,144-byte pool; remaining time is computed from it.</figcaption>
+<div class="pair"><img src="en/04_recording_3200.png" width="240" height="320" alt="04_recording_3200 English">
+<img src="he/04_recording_3200.png" width="240" height="320" alt="04_recording_3200 Hebrew"></div></figure><figure><figcaption><b>05_ready_3200</b> Take ready (5 s, 3200): levels of the take, then playback.</figcaption>
+<div class="pair"><img src="en/05_ready_3200.png" width="240" height="320" alt="05_ready_3200 English">
+<img src="he/05_ready_3200.png" width="240" height="320" alt="05_ready_3200 Hebrew"></div></figure><figure><figcaption><b>06_playing_3200</b> Playback of the decoded Codec2 3200 take (fixed-point c2fx decoder, the receive path&#x27;s decoder). The microphone is not in use during playback.</figcaption>
+<div class="pair"><img src="en/06_playing_3200.png" width="240" height="320" alt="06_playing_3200 English">
+<img src="he/06_playing_3200.png" width="240" height="320" alt="06_playing_3200 Hebrew"></div></figure><figure><figcaption><b>13_levels</b> Audio levels of the last take.</figcaption>
+<div class="pair"><img src="en/13_levels.png" width="240" height="320" alt="13_levels English">
+<img src="he/13_levels.png" width="240" height="320" alt="13_levels Hebrew"></div></figure><figure><figcaption><b>07_recording_1600</b> Recording for the Codec2 1600 test (in-tree c2x1600, 4 bytes per 20 ms).</figcaption>
+<div class="pair"><img src="en/07_recording_1600.png" width="240" height="320" alt="07_recording_1600 English">
+<img src="he/07_recording_1600.png" width="240" height="320" alt="07_recording_1600 Hebrew"></div></figure><figure><figcaption><b>08_playing_1600</b> Playback of the decoded Codec2 1600 take.</figcaption>
+<div class="pair"><img src="en/08_playing_1600.png" width="240" height="320" alt="08_playing_1600 English">
+<img src="he/08_playing_1600.png" width="240" height="320" alt="08_playing_1600 Hebrew"></div></figure><figure><figcaption><b>09_ready_original</b> Original playback: the take kept as 8-bit A-law (G.711), 8,192-byte pool, 1 s maximum. Not available in the 6,144-byte radio pool.</figcaption>
+<div class="pair"><img src="en/09_ready_original.png" width="240" height="320" alt="09_ready_original English">
+<img src="he/09_ready_original.png" width="240" height="320" alt="09_ready_original Hebrew"></div></figure><figure><figcaption><b>10_processing</b> Compare take (16,384-byte pool, lean-profile style): the take is encoded with both codecs after recording.</figcaption>
+<div class="pair"><img src="en/10_processing.png" width="240" height="320" alt="10_processing English">
+<img src="he/10_processing.png" width="240" height="320" alt="10_processing Hebrew"></div></figure><figure><figcaption><b>11_ready_compare</b> Compare take ready: original, 3200 and 1600 of the same take.</figcaption>
+<div class="pair"><img src="en/11_ready_compare.png" width="240" height="320" alt="11_ready_compare English">
+<img src="he/11_ready_compare.png" width="240" height="320" alt="11_ready_compare Hebrew"></div></figure><figure><figcaption><b>12_playing_outclip</b> Shouted voice through the existing chain (limiter ceiling 28000): the radio&#x27;s 3200 decoder reaches full scale. This is the KI-22A-7 overshoot, measured, not drawn.</figcaption>
+<div class="pair"><img src="en/12_playing_outclip.png" width="240" height="320" alt="12_playing_outclip English">
+<img src="he/12_playing_outclip.png" width="240" height="320" alt="12_playing_outclip Hebrew"></div></figure><figure><figcaption><b>14_ready_silence</b> Silence warning: only the mic&#x27;s DC offset and floor were recorded.</figcaption>
+<div class="pair"><img src="en/14_ready_silence.png" width="240" height="320" alt="14_ready_silence English">
+<img src="he/14_ready_silence.png" width="240" height="320" alt="14_ready_silence Hebrew"></div></figure><figure><figcaption><b>15_error_memory</b> Memory unavailable: the original (A-law) test needs at least 1 s of pool; 6,144 bytes hold 0.96 s.</figcaption>
+<div class="pair"><img src="en/15_error_memory.png" width="240" height="320" alt="15_error_memory English">
+<img src="he/15_error_memory.png" width="240" height="320" alt="15_error_memory Hebrew"></div></figure><figure><figcaption><b>16_error_codec</b> Codec initialisation failure (codec memory not lent).</figcaption>
+<div class="pair"><img src="en/16_error_codec.png" width="240" height="320" alt="16_error_codec English">
+<img src="he/16_error_codec.png" width="240" height="320" alt="16_error_codec Hebrew"></div></figure><figure><figcaption><b>17_error_empty</b> Empty recording: stopped after 0.2 s (minimum 0.3 s).</figcaption>
+<div class="pair"><img src="en/17_error_empty.png" width="240" height="320" alt="17_error_empty English">
+<img src="he/17_error_empty.png" width="240" height="320" alt="17_error_empty Hebrew"></div></figure><figure><figcaption><b>18_levels_empty</b> Audio levels before any take.</figcaption>
+<div class="pair"><img src="en/18_levels_empty.png" width="240" height="320" alt="18_levels_empty English">
+<img src="he/18_levels_empty.png" width="240" height="320" alt="18_levels_empty Hebrew"></div></figure><figure><figcaption><b>19_diagnostics</b> Audio diagnostics: pool, context size (ck803s build), capacity per test computed by the engine, engine, cycles and last error.</figcaption>
+<div class="pair"><img src="en/19_diagnostics.png" width="240" height="320" alt="19_diagnostics English">
+<img src="he/19_diagnostics.png" width="240" height="320" alt="19_diagnostics Hebrew"></div></figure>
+<h2>Blinded listening test</h2>
+<p><a href="listening-test/index.html">Open the offline blinded A/B test</a> (Hebrew first; SYNTHETIC demo items).
+Build one from your own Hebrew recordings with <code>tools/audio-lab/scripts/make_listening_test.py --in &lt;folder&gt;</code>
+(see docs/phase22b/HEBREW_LISTENING_TEST.md). Nothing is uploaded.</p>
+<h2>Listening examples (before / after)</h2>
+<p>Same synthetic voice; <i>existing</i> = the radio's chain today (HPF + limiter ceiling 28000);
+<i>miclimit_16k</i> = the measured candidate (ceiling 16000). Decoded by the radio's fixed-point decoders through
+the diagnostic engine. Full-scale samples = decoder output at &plusmn;32767.</p>
+<table><tr><th>voice</th><th>chain</th><th>playback</th><th>peak dBFS</th><th>full-scale samples</th>
+<th>RMS dBFS</th><th>listen</th></tr>
+<tr><td>normal</td><td>existing</td><td>original</td><td>-13.05</td><td>0</td><td>-29.04</td><td><audio controls preload="none" src="audio/normal_existing_original.wav"></audio></td></tr>
+<tr><td>normal</td><td>existing</td><td>3200</td><td>-12.12</td><td>0</td><td>-27.37</td><td><audio controls preload="none" src="audio/normal_existing_3200.wav"></audio></td></tr>
+<tr><td>normal</td><td>existing</td><td>1600</td><td>-11.7</td><td>0</td><td>-28.14</td><td><audio controls preload="none" src="audio/normal_existing_1600.wav"></audio></td></tr>
+<tr><td>normal</td><td>miclimit_16k</td><td>3200</td><td>-12.12</td><td>0</td><td>-27.37</td><td><audio controls preload="none" src="audio/normal_miclimit_16k_3200.wav"></audio></td></tr>
+<tr><td>normal</td><td>miclimit_16k</td><td>1600</td><td>-11.7</td><td>0</td><td>-28.14</td><td><audio controls preload="none" src="audio/normal_miclimit_16k_1600.wav"></audio></td></tr>
+<tr><td>shout</td><td>existing</td><td>original</td><td>-1.32</td><td>0</td><td>-13.29</td><td><audio controls preload="none" src="audio/shout_existing_original.wav"></audio></td></tr>
+<tr><td>shout</td><td>existing</td><td>3200</td><td>-0.0</td><td>119</td><td>-14.95</td><td><audio controls preload="none" src="audio/shout_existing_3200.wav"></audio></td></tr>
+<tr><td>shout</td><td>existing</td><td>1600</td><td>-0.0</td><td>127</td><td>-15.34</td><td><audio controls preload="none" src="audio/shout_existing_1600.wav"></audio></td></tr>
+<tr><td>shout</td><td>miclimit_16k</td><td>3200</td><td>-0.85</td><td>0</td><td>-16.72</td><td><audio controls preload="none" src="audio/shout_miclimit_16k_3200.wav"></audio></td></tr>
+<tr><td>shout</td><td>miclimit_16k</td><td>1600</td><td>-0.0</td><td>2</td><td>-17.12</td><td><audio controls preload="none" src="audio/shout_miclimit_16k_1600.wav"></audio></td></tr></table>
+</body></html>
