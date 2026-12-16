@@ -81,7 +81,8 @@ int m17a_open(m17a_t *a, m17s_t *s)
     maxc_t c = { 0 };
     m17s_iter(s, M17M_T_VOICE, max_cb, &c);
     uint32_t floor = meta_u32(s, M17A_META_VOICE_FLOOR);
-    a->next_voice = (c.max > floor ? c.max : floor) + 1u;
+    uint32_t base = c.max > floor ? c.max : floor;
+    a->next_voice = base >= (1u << 24) ? (1u << 24) : base + 1u;   /* saturate (a forged floor never wraps to 0) */
     return M17S_OK;
 }
 
@@ -203,9 +204,16 @@ int m17a_conv_for_peer(m17a_t *a, const char *peer, bool create, uint32_t *conv)
     if ((r = stamp(a)) != M17S_OK) {
         return r;
     }
-    r = m17m_conv_put(&a->m, c.max + 1u, p, 0, 0);
+    /* a deleted conversation's id is never handed out again (its id may still be remembered by a screen, a reply or
+     * a later firmware): new ids start above both the live maximum and the stored floor */
+    uint32_t floor = meta_u32(a->s, M17A_META_CONV_FLOOR);
+    uint32_t base = c.max > floor ? c.max : floor;
+    if (base >= M17A_CONV_ID_LAST) {
+        return M17S_ERR_FULL;
+    }
+    r = m17m_conv_put(&a->m, base + 1u, p, 0, 0);
     if (r == M17S_OK) {
-        *conv = c.max + 1u;
+        *conv = base + 1u;
     }
     return r;
 }
@@ -426,6 +434,14 @@ int m17a_conv_del(m17a_t *a, uint32_t conv)
     if (draft_slot(a, conv, false, &slot) == M17S_OK) {
         m17m_draft_del(&a->m, slot);
     }
+    /* the id floor first, so the id cannot come back once the record is gone */
+    if (conv > meta_u32(a->s, M17A_META_CONV_FLOOR)) {
+        uint8_t b[4];
+        w32(b, conv);
+        if ((r = m17s_put(a->s, M17M_T_META, M17A_META_CONV_FLOOR, 1, b, 4)) != M17S_OK) {
+            return r;
+        }
+    }
     /* the conversation record goes last: a cut before this leaves an empty conversation, never orphan messages that
      * belong to nobody (they would still be listed under their conversation id) */
     return m17s_del(a->s, M17M_T_CONV, conv);
@@ -478,6 +494,9 @@ int m17a_msg_rx(m17a_t *a, const char *peer, const uint8_t *raw, uint16_t len, u
      * cut leaves either nothing, or an original without its message (removed by m17a_recover, and replaced or removed
      * here before an id is ever used again), never a message whose original was lost. */
     uint32_t want = a->m.next_id;
+    if (want > M17M_ID_LAST) {
+        return M17S_ERR_FULL;   /* id space exhausted (m17s_model.h): nothing is written */
+    }
     bool differs = enc != M17A_ENC_UTF8 || msg.text_len != len || memcmp(msg.text, raw, len) != 0;
     if (differs) {
         uint8_t b[1 + M17A_RAW_MAX];
@@ -529,6 +548,9 @@ int m17a_msg_tx(m17a_t *a, const char *peer, const char *utf8, m17a_time_t t, ui
     msg.time = t.value;
     msg.time_q = t.quality;
     msg.conv = conv;
+    if (a->m.next_id > M17M_ID_LAST) {
+        return M17S_ERR_FULL;
+    }
     r = m17s_del(a->s, M17A_T_RAW, a->m.next_id);   /* a stale original left by a cut must not attach to this id */
     if (r != M17S_OK && r != M17S_ERR_NOENT) {
         return r;

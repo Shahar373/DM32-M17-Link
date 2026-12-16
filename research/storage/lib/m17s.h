@@ -44,6 +44,12 @@ extern "C" {
 #define M17S_MAX_CATS 16u           /* quota categories */
 #endif
 
+#if defined(__GNUC__) || defined(__clang__)
+#define M17S_NOINLINE __attribute__((noinline))
+#else
+#define M17S_NOINLINE
+#endif
+
 #define M17S_FMT 1u
 #define M17S_SEC_MAGIC 0x5037314Du  /* bytes "M17P" */
 #define M17S_REC_MAGIC 0xC35Au      /* bytes 5A C3 */
@@ -102,6 +108,7 @@ typedef struct {
 typedef struct {
     uint32_t mounts, torn_records, corrupt_records, resyncs, dup_resolved, orphans_dropped, dirty_sectors;
     uint32_t gc_runs, gc_copied_records, gc_copied_bytes, gc_lost_records, erases, erase_retries, bad_sectors;
+    uint32_t head_moves;    /* the head moved to an older sector's clean tail to unblock garbage collection */
     uint32_t programs, writes_skipped_same, verify_failures;
     uint64_t bytes_programmed, user_bytes;  /* write amplification = bytes_programmed / user_bytes */
     uint32_t mount_reads;                   /* bytes read by the last mount */

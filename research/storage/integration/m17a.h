@@ -40,6 +40,8 @@ extern "C" {
 /* META ids: 1 message id floor (m17m), 2 voice id floor, 3 contract stamp */
 #define M17A_META_VOICE_FLOOR 2u
 #define M17A_META_STAMP 3u
+#define M17A_META_CONV_FLOOR 4u   /* the highest conversation id ever deleted: ids are never reused */
+#define M17A_CONV_ID_LAST 0x00FFFFFFu
 
 /* Text encodings of the original bytes */
 enum { M17A_ENC_UTF8 = 0, M17A_ENC_UNKNOWN = 1, M17A_ENC_ISO8859_8 = 2, M17A_ENC_M17_SMS = 3 };

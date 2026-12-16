@@ -49,6 +49,15 @@ add_test(NAME m17s_restarts_short COMMAND m17s_campaign restarts --count 300 --s
 add_test(NAME m17s_corrupt_short COMMAND m17s_campaign corrupt --count 100 --seed 7)
 add_test(NAME m17s_ops_short COMMAND m17s_campaign ops --count 3000 --kib 64 --seed 7)
 
+# Phase 18B campaigns (voice, endurance through m17a@1.0, malformed metadata, performance); short runs here
+add_executable(m17b_campaign ${TST}/m17b_campaign.c)
+target_link_libraries(m17b_campaign m17a m17s_sim m)
+add_test(NAME m17b_voice COMMAND m17b_campaign voice)
+add_test(NAME m17b_endurance_short COMMAND m17b_campaign endurance --ops 1500 --restarts 30 --cuts 100 --kib 64 --seed 7)
+add_test(NAME m17b_corrupt COMMAND m17b_campaign corrupt)
+# regression: this seed stranded the store with no free sector after a power cut (fixed by move_head in m17s.c)
+add_test(NAME m17b_endurance_regress_nofree COMMAND m17b_campaign endurance --ops 961 --restarts 0 --cuts 100 --kib 64 --seed 7)
+
 # Phase 18B.4: the messenger persistence simulator. It compiles the Phase 19A messenger sources READ-ONLY from
 # firmware/apps (nothing there is changed) and serves their m17l_conv_store_t with M17P on synthetic flash.
 set(FWAPPS ${CMAKE_CURRENT_SOURCE_DIR}/../../firmware/apps)

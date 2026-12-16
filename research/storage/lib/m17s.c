@@ -455,6 +455,22 @@ typedef struct {
 
 #define NEEDSPACE 1
 
+/* Read a just-written record back (cfg.verify_writes). Out of line so its buffers are not in append's frame. */
+M17S_NOINLINE static int verify_rec(m17s_t *s, uint32_t addr, const rhdr_t *h)
+{
+    rhdr_t g;
+    uint8_t hb[M17S_REC_HDR];
+    if (rd(s, addr, hb, M17S_REC_HDR) != M17S_OK) {
+        return M17S_ERR_IO;
+    }
+    if (dec_hdr(hb, &g) <= 0 || g.seq != h->seq || rec_state(s, addr, &g, true) != R_LIVE) {
+        s->st.verify_failures++;
+        s->sec[s->head].woff = (uint16_t)ssz(s);
+        return NEEDSPACE;   /* the bad record is not live (or will be resolved as a duplicate): try elsewhere */
+    }
+    return M17S_OK;
+}
+
 /* Write one record at the head. NEEDSPACE when the head cannot take it (the head is then closed if its free space was
  * not blank). */
 static int append(m17s_t *s, const rhdr_t *h, const src_t *src, uint32_t *at)
@@ -505,15 +521,9 @@ static int append(m17s_t *s, const rhdr_t *h, const src_t *src, uint32_t *at)
     }
     s->sec[s->head].woff = (uint16_t)(s->sec[s->head].woff + size);
     if (s->cfg.verify_writes) {
-        rhdr_t g;
-        uint8_t hb[M17S_REC_HDR];
-        if (rd(s, addr, hb, M17S_REC_HDR) != M17S_OK) {
-            return M17S_ERR_IO;
-        }
-        if (dec_hdr(hb, &g) <= 0 || g.seq != h->seq || rec_state(s, addr, &g, true) != R_LIVE) {
-            s->st.verify_failures++;
-            s->sec[s->head].woff = (uint16_t)ssz(s);
-            return NEEDSPACE;   /* the bad record is not live (or will be resolved as a duplicate): try elsewhere */
+        r = verify_rec(s, addr, h);
+        if (r != M17S_OK) {
+            return r;
         }
     }
     *at = addr;
@@ -617,6 +627,43 @@ static int gc_one(m17s_t *s, uint32_t v)
     return r;
 }
 
+/* No free sector and the head's tail is too short for the smallest victim: this happens after a power cut that
+ * caught the reserve sector half filled (for example by a voice clip whose chunks mount then dropped). Records are
+ * ordered by sequence number, not by position, so the head may move to any sector with a clean tail (append checks
+ * the tail is blank before programming and closes the sector otherwise). Move it to the sector with the most tail
+ * room, if that room holds the smallest victim's live bytes. Returns true if the head moved. */
+static bool move_head(m17s_t *s)
+{
+    uint32_t best = NOHEAD, broom = room(s);
+    for (uint32_t i = 0; i < nsec(s); i++) {
+        if (s->sec[i].state == S_USED && s->sec[i].woff < ssz(s) && ssz(s) - s->sec[i].woff > broom) {
+            best = i;
+            broom = ssz(s) - s->sec[i].woff;
+        }
+    }
+    if (best == NOHEAD) {
+        return false;
+    }
+    uint16_t old = s->head;
+    if (old != NOHEAD) {
+        s->sec[old].state = S_USED;
+    }
+    s->head = (uint16_t)best;
+    s->sec[best].state = S_HEAD;
+    int v = pick_victim(s);
+    if (v >= 0 && s->sec[v].live <= room(s)) {
+        s->st.head_moves++;
+        return true;
+    }
+    /* no gain: put the head back */
+    s->sec[best].state = S_USED;
+    s->head = old;
+    if (old != NOHEAD) {
+        s->sec[old].state = S_HEAD;
+    }
+    return false;
+}
+
 /* Make room for size bytes at the head, collecting garbage if needed. Leaves at least one free sector. */
 static int ensure(m17s_t *s, uint32_t size)
 {
@@ -637,6 +684,9 @@ static int ensure(m17s_t *s, uint32_t size)
         }
         if (s->sec[v].live > room(s)) {
             if (s->nfree == 0u) {
+                if (move_head(s)) {
+                    continue;
+                }
                 return M17S_ERR_FULL;
             }
             int r = take_free(s);
@@ -879,6 +929,24 @@ static int writable(const m17s_t *s)
     return s->rdonly ? M17S_ERR_RDONLY : M17S_OK;
 }
 
+/* 1 when the stored payload at oaddr equals data. Its read buffer lives only here, not in put_rec's frame, which
+ * stays on the stack while garbage collection runs (Phase 18B stack reduction). */
+M17S_NOINLINE static int same_payload(m17s_t *s, uint32_t oaddr, const void *data, uint16_t len)
+{
+    uint8_t b[CHUNK];
+    uint32_t o = oaddr + up(M17S_REC_HDR, s->dev->prog_unit);
+    for (uint32_t k = 0; k < len; k += CHUNK) {
+        uint32_t n = len - k < CHUNK ? len - k : CHUNK;
+        if (rd(s, o + k, b, n) != M17S_OK) {
+            return M17S_ERR_IO;
+        }
+        if (memcmp(b, (const uint8_t *)data + k, n) != 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static int put_rec(m17s_t *s, uint8_t type, uint32_t id, uint8_t ver, uint8_t flags, const void *data, uint16_t len)
 {
     int r = writable(s);
@@ -894,17 +962,11 @@ static int put_rec(m17s_t *s, uint8_t type, uint32_t id, uint8_t ver, uint8_t fl
     if (have) {
         osize = m17s_rec_size(s, old.len);
         if (old.ver == ver && old.len == len && old.pcrc == crc && old.flags == (flags | (old.flags & M17S_F_COPY))) {
-            uint8_t b[CHUNK];
-            uint32_t o = oaddr + up(M17S_REC_HDR, s->dev->prog_unit);
-            bool same = true;
-            for (uint32_t k = 0; same && k < len; k += CHUNK) {
-                uint32_t n = len - k < CHUNK ? len - k : CHUNK;
-                if (rd(s, o + k, b, n) != M17S_OK) {
-                    return M17S_ERR_IO;
-                }
-                same = memcmp(b, (const uint8_t *)data + k, n) == 0;
+            r = same_payload(s, oaddr, data, len);
+            if (r < 0) {
+                return r;
             }
-            if (same) {
+            if (r) {
                 s->st.writes_skipped_same++;
                 return M17S_OK;
             }
@@ -1585,6 +1647,9 @@ int m17s_mount(m17s_t *s, const m17s_dev_t *dev, const m17s_cfg_t *cfg)
     /* restore the free sector garbage collection needs (a cut inside a collection can leave none) */
     for (uint32_t it = 0; s->nfree == 0u && it < nsec(s); it++) {
         int v = pick_victim(s);
+        if (v >= 0 && s->sec[v].live > room(s) && move_head(s)) {
+            v = pick_victim(s);
+        }
         if (v < 0 || s->sec[v].live > room(s)) {
             break;
         }

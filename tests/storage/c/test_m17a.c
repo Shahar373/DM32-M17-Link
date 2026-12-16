@@ -376,6 +376,69 @@ static void test_voice(void)
     CHECK_EQ(m17s_check(&s), 0);
 }
 
+/* A forged or exhausted id floor must not wrap ids to 0: that would make every earlier PENDING message current (S3) */
+static void test_id_space_exhausted(void)
+{
+    setup(16);
+    uint32_t out, in;
+    CHECK_EQ(m17a_msg_tx(&a, "4X1ABC", "before", T0, &out), M17S_OK);
+    /* a forged PENDING message with the highest possible id, from an earlier session */
+    uint8_t b[64];
+    m17m_msg_t fm;
+    memset(&fm, 0, sizeof(fm));
+    fm.flags = M17M_F_OUT;
+    fm.state = M17M_ST_PENDING;
+    strcpy(fm.peer, "4X1ABC");
+    fm.text_len = 1;
+    fm.text[0] = 'x';
+    int n = m17m_msg_encode(&fm, b, sizeof(b));
+    CHECK(n > 0);
+    CHECK_EQ(m17s_put(&s, M17M_T_MSG, 0xFFFFFFFFu, M17M_MSG_VER, b, (uint16_t)n), M17S_OK);
+    uint8_t fl[4] = { 0xFF, 0xFF, 0xFF, 0xFF };
+    CHECK_EQ(m17s_put(&s, M17M_T_META, 1, 1, fl, 4), M17S_OK);
+    reboot();
+    CHECK(a.m.next_id > M17M_ID_LAST);
+    CHECK(a.m.session_first > M17M_ID_LAST);
+    m17m_msg_t m;
+    CHECK_EQ(m17a_msg_get(&a, out, &m), M17S_OK);
+    CHECK_EQ(m.state, M17M_ST_HELD);
+    CHECK_EQ(m17a_msg_get(&a, 0xFFFFFFFFu, &m), M17S_OK);
+    CHECK_EQ(m.state, M17M_ST_HELD);
+    CHECK_EQ(m17m_held_count(&a.m), 2);
+    uint32_t live = s.live_total;
+    CHECK_EQ(m17a_msg_tx(&a, "4X1ABC", "after", T0, &in), M17S_ERR_FULL);
+    CHECK_EQ(m17a_msg_rx(&a, "4X1ABC", (const uint8_t *)"\xE9", 1, M17A_ENC_ISO8859_8, T0, &in), M17S_ERR_FULL);
+    CHECK_EQ(s.live_total, live);   /* nothing written, not even the original bytes */
+    CHECK(m17s_check(&s) == 0);
+    /* a forged voice id floor saturates: recording is refused, never handed id 0 */
+    CHECK_EQ(m17s_put(&s, M17M_T_META, M17A_META_VOICE_FLOOR, 1, fl, 4), M17S_OK);
+    reboot();
+    uint32_t vid = 0;
+    CHECK(m17a_voice_begin(&a, &vid) != M17S_OK);
+    CHECK_EQ(vid, 0);
+}
+
+/* A deleted conversation's id never comes back, even when it was the newest, and across a restart */
+static void test_conv_ids_not_reused(void)
+{
+    setup(16);
+    uint32_t c1, c2, c3, c4, id;
+    CHECK_EQ(m17a_conv_for_peer(&a, "4X1ABC", true, &c1), M17S_OK);
+    CHECK_EQ(m17a_conv_for_peer(&a, "4Z5XYZ", true, &c2), M17S_OK);
+    CHECK_EQ(m17a_msg_rx(&a, "4Z5XYZ", (const uint8_t *)"hi", 2, M17A_ENC_UTF8, T0, &id), M17S_OK);
+    CHECK_EQ(m17a_conv_del(&a, c2), M17S_OK);
+    CHECK_EQ(m17a_conv_for_peer(&a, "OH2CCC", true, &c3), M17S_OK);
+    CHECK(c3 > c2);
+    CHECK_EQ(m17a_conv_del(&a, c3), M17S_OK);
+    reboot();
+    CHECK_EQ(m17a_conv_for_peer(&a, "4Z5XYZ", true, &c4), M17S_OK);
+    CHECK(c4 > c3);
+    CHECK(c1 < c2);
+    uint32_t ids[8];
+    CHECK_EQ(m17a_conv_msgs(&a, c4, 0, ids, 8), 0);   /* the old conversation's messages did not come back */
+    CHECK(m17s_check(&s) == 0);
+}
+
 int main(void)
 {
     test_stamp_and_open_writes_nothing();
@@ -385,6 +448,8 @@ int main(void)
     test_conversations();
     test_prefs();
     test_voice();
+    test_id_space_exhausted();
+    test_conv_ids_not_reused();
     m17s_sim_free(&f);
     T_DONE("test_m17a");
 }

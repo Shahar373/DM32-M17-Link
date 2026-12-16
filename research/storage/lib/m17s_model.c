@@ -285,8 +285,11 @@ int m17m_open(m17m_t *m, m17s_t *s)
         floor = r32(b);
     }
     uint32_t mx = max_id(s, M17M_T_MSG);
-    m->next_id = (mx > floor ? mx : floor) + 1u;
-    m->next_loc = max_id(s, M17M_T_LOC) + 1u;
+    uint32_t base = mx > floor ? mx : floor;
+    /* saturate, never wrap: an exhausted (or forged) id space leaves next_id past M17M_ID_LAST, adds fail */
+    m->next_id = base >= M17M_ID_LAST ? M17M_ID_LAST + 1u : base + 1u;
+    uint32_t lx = max_id(s, M17M_T_LOC);
+    m->next_loc = lx >= M17M_ID_LAST ? M17M_ID_LAST + 1u : lx + 1u;
     m->session_first = m->next_id;
     m->loc_sharing = false;   /* never restored */
     /* nothing else: open reads, never writes, and does not scan messages (m17m_held_count does, on demand) */
@@ -307,7 +310,7 @@ typedef struct {
 static int held_dlv_cb(void *ctx, const m17s_info_t *in)
 {
     heldctx_t *c = (heldctx_t *)ctx;
-    if (in->id < c->first && in->len == 1u && m17s_read(c->s, in, c->b, 1) == 1 && c->b[0] == M17M_ST_PENDING) {
+    if ((in->id < c->first || in->id > M17M_ID_LAST) && in->len == 1u && m17s_read(c->s, in, c->b, 1) == 1 && c->b[0] == M17M_ST_PENDING) {
         c->n++;
     }
     return 0;
@@ -316,7 +319,7 @@ static int held_dlv_cb(void *ctx, const m17s_info_t *in)
 static int held_msg_cb(void *ctx, const m17s_info_t *in)
 {
     heldctx_t *c = (heldctx_t *)ctx;
-    if (in->id <= c->lo || in->id >= c->first || in->ver > M17M_MSG_VER || in->len < 2u) {
+    if (in->id <= c->lo || (in->id >= c->first && in->id <= M17M_ID_LAST) || in->ver > M17M_MSG_VER || in->len < 2u) {
         return 0;
     }
     /* the state is byte 1 of both layouts; read it with its record's payload check */
@@ -420,6 +423,9 @@ static int oldest_cb(void *ctx, const m17s_info_t *in)
 int m17m_msg_add(m17m_t *m, m17m_msg_t *msg)
 {
     uint8_t b[M17M_TEXT_MAX + 64];
+    if (m->next_id > M17M_ID_LAST) {
+        return M17S_ERR_FULL;   /* id space exhausted: never wrap */
+    }
     msg->id = m->next_id;
     int n = m17m_msg_encode(msg, b, sizeof(b));
     if (n < 0) {
@@ -475,7 +481,7 @@ int m17m_msg_get(m17m_t *m, uint32_t id, m17m_msg_t *out)
         out->state = st;
     }
     /* nothing is sent after a restart without a new user action: PENDING from an earlier session reads as HELD */
-    if (out->state == M17M_ST_PENDING && id < m->session_first) {
+    if (out->state == M17M_ST_PENDING && (id < m->session_first || id > M17M_ID_LAST)) {
         out->state = M17M_ST_HELD;
     }
     return M17S_OK;
@@ -494,14 +500,35 @@ int m17m_msg_set_state(m17m_t *m, uint32_t id, uint8_t state)
     return m17s_put(m->s, M17M_T_DLV, id, 1, &state, 1);
 }
 
-int m17m_msg_set_flags(m17m_t *m, uint32_t id, uint8_t set, uint8_t clear)
+/* The layout of a current-version record is well formed (the checks of m17m_msg_decode without decoding) */
+static bool msg_shape_ok(const uint8_t *b, uint16_t len)
 {
-    /* rewrite the stored record itself (its base state stays; a delivery record keeps overriding it) */
-    uint8_t b[M17M_TEXT_MAX + 64];
+    if (len < 9u) {
+        return false;
+    }
+    uint32_t o = 8u + b[7];
+    if (b[7] > M17M_CALL_MAX || o + 1u > len) {
+        return false;
+    }
+    o += 1u + b[o];
+    if (too_long(b[8u + b[7]]) || o > len) {
+        return false;
+    }
+    while (o + 2u <= len) {
+        o += 2u + b[o + 1u];
+    }
+    return o == len;
+}
+
+/* Read a stored message and write its current-version encoding into b. The decoded copy (m17m_msg_t, about 300 B)
+ * lives only in this frame, which is gone before the caller's m17s_put can run the garbage collector: kept out of
+ * line on purpose (Phase 18B stack reduction, docs/phase18b/MEMORY_BUDGET.md). */
+M17S_NOINLINE static int msg_reencode(m17m_t *m, uint32_t id, uint8_t *b, uint16_t cap, uint8_t set, uint8_t clear)
+{
     uint16_t len;
     uint8_t ver;
     m17m_msg_t msg;
-    int r = m17s_get(m->s, M17M_T_MSG, id, b, sizeof(b), &len, &ver);
+    int r = m17s_get(m->s, M17M_T_MSG, id, b, cap, &len, &ver);
     if (r != M17S_OK) {
         return r;
     }
@@ -511,9 +538,38 @@ int m17m_msg_set_flags(m17m_t *m, uint32_t id, uint8_t set, uint8_t clear)
         return r;
     }
     msg.flags = (uint8_t)((msg.flags | set) & (uint8_t)~clear);
-    int n = m17m_msg_encode(&msg, b, sizeof(b));
-    if (n < 0) {
-        return n;
+    return m17m_msg_encode(&msg, b, cap);
+}
+
+int m17m_msg_set_flags(m17m_t *m, uint32_t id, uint8_t set, uint8_t clear)
+{
+    /* rewrite the stored record itself (its base state stays; a delivery record keeps overriding it). A record of the
+     * current version is patched in place: only its flags byte changes, so unknown optional fields and the original
+     * text bytes are kept exactly (Phase 18B; before, the record was decoded and re-encoded). */
+    uint8_t b[M17M_TEXT_MAX + 64];
+    uint16_t len;
+    uint8_t ver;
+    int r = m17s_get(m->s, M17M_T_MSG, id, b, sizeof(b), &len, &ver);
+    if (r == M17S_ERR_TOOBIG) {
+        return M17S_ERR_NEWER;
+    }
+    if (r != M17S_OK) {
+        return r;
+    }
+    if (ver > M17M_MSG_VER) {
+        return M17S_ERR_NEWER;   /* never rewritten by this firmware */
+    }
+    int n = len;
+    if (ver == M17M_MSG_VER) {
+        if (!msg_shape_ok(b, len)) {
+            return M17S_ERR_CORRUPT;
+        }
+        b[0] = (uint8_t)((b[0] | set) & (uint8_t)~clear);
+    } else {
+        n = msg_reencode(m, id, b, sizeof(b), set, clear);
+        if (n < 0) {
+            return n;
+        }
     }
     return m17s_put(m->s, M17M_T_MSG, id, M17M_MSG_VER, b, (uint16_t)n);
 }
@@ -588,15 +644,16 @@ int m17m_msg_count(m17m_t *m)
     return r < 0 ? r : n;
 }
 
+#define MIG_ROUND 16u   /* ids collected per scan (Phase 18B: 16, was 64; 64 B instead of 256 B on the stack) */
 typedef struct {
-    uint32_t ids[64];
+    uint32_t ids[MIG_ROUND];
     int n;
 } migctx_t;
 
 static int mig_cb(void *ctx, const m17s_info_t *in)
 {
     migctx_t *c = (migctx_t *)ctx;
-    if (in->ver < M17M_MSG_VER && c->n < 64) {
+    if (in->ver < M17M_MSG_VER && c->n < (int)MIG_ROUND) {
         c->ids[c->n++] = in->id;
     }
     return 0;
@@ -617,23 +674,11 @@ int m17m_msg_migrate_all(m17m_t *m)
         }
         for (int i = 0; i < c.n; i++) {
             uint8_t b[M17M_TEXT_MAX + 64];
-            uint16_t len;
-            uint8_t ver;
-            m17m_msg_t msg;
-            r = m17s_get(m->s, M17M_T_MSG, c.ids[i], b, sizeof(b), &len, &ver);
-            if (r != M17S_OK) {
-                return r;
-            }
-            msg.id = c.ids[i];
-            r = m17m_msg_decode(ver, b, len, &msg);
-            if (r != M17S_OK) {
-                return r;
-            }
-            int n = m17m_msg_encode(&msg, b, sizeof(b));
+            int n = msg_reencode(m, c.ids[i], b, sizeof(b), 0, 0);
             if (n < 0) {
                 return n;
             }
-            r = m17s_put(m->s, M17M_T_MSG, msg.id, M17M_MSG_VER, b, (uint16_t)n);
+            r = m17s_put(m->s, M17M_T_MSG, c.ids[i], M17M_MSG_VER, b, (uint16_t)n);
             if (r != M17S_OK) {
                 return r;
             }
@@ -896,24 +941,25 @@ int m17m_set_put(m17m_t *m, uint8_t group, uint8_t tag, const uint8_t *val, uint
     if (forbidden(group, tag) || group == 0) {
         return M17S_ERR_INVAL;
     }
-    uint8_t old[M17M_SET_MAX], b[M17M_SET_MAX];
+    /* one buffer, compacted in place (Phase 18B: was two 128-byte buffers) */
+    uint8_t b[M17S_SET_BUF];
     uint16_t n = 0, o2 = 0;
-    if (m17s_get(m->s, M17M_T_SET, group, old, sizeof(old), &n, NULL) != M17S_OK || !tlv_ok(old, n)) {
+    if (m17s_get(m->s, M17M_T_SET, group, b, M17M_SET_MAX, &n, NULL) != M17S_OK || !tlv_ok(b, n)) {
         n = 0;
     }
-    for (uint16_t o = 0; o < n; o = (uint16_t)(o + 2u + old[o + 1u])) {
-        if (old[o] == tag) {
-            continue;
+    for (uint16_t o = 0; o < n;) {
+        uint16_t l = (uint16_t)(2u + b[o + 1u]);
+        if (b[o] != tag) {
+            if (forbidden(group, b[o])) {
+                m->ignored_tags++;   /* dropped on rewrite */
+            } else {
+                memmove(b + o2, b + o, l);   /* unknown tags are kept; o2 <= o, so nothing unread is overwritten */
+                o2 = (uint16_t)(o2 + l);
+            }
         }
-        if (forbidden(group, old[o])) {
-            m->ignored_tags++;   /* dropped on rewrite */
-            continue;
-        }
-        uint16_t l = (uint16_t)(2u + old[o + 1u]);   /* unknown tags are kept */
-        memcpy(b + o2, old + o, l);
-        o2 = (uint16_t)(o2 + l);
+        o = (uint16_t)(o + l);
     }
-    if (o2 + 2u + len > sizeof(b)) {
+    if (o2 + 2u + len > M17M_SET_MAX) {
         return M17S_ERR_TOOBIG;
     }
     b[o2] = tag;
@@ -939,8 +985,9 @@ void m17m_loc_sharing(m17m_t *m, bool on)
     m->loc_sharing = on;   /* RAM only, by design */
 }
 
+#define LOC_ROUND 16u   /* Phase 18B: 16 ids per scan (was 64) */
 typedef struct {
-    uint32_t ids[64];
+    uint32_t ids[LOC_ROUND];
     int n;
     uint32_t oldest;
     bool any;
@@ -949,7 +996,7 @@ typedef struct {
 static int loc_cb(void *ctx, const m17s_info_t *in)
 {
     locctx_t *c = (locctx_t *)ctx;
-    if (c->n < 64) {
+    if (c->n < (int)LOC_ROUND) {
         c->ids[c->n++] = in->id;
     }
     if (!c->any || in->id < c->oldest) {
@@ -990,6 +1037,9 @@ int m17m_loc_add(m17m_t *m, const m17m_fix_t *f)
         return M17S_ERR_RDONLY;   /* no consent: nothing is kept */
     }
     uint8_t b[17];
+    if (m->next_loc > M17M_ID_LAST) {
+        return M17S_ERR_FULL;
+    }
     w32(b, (uint32_t)f->lat_e7);
     w32(b + 4, (uint32_t)f->lon_e7);
     b[8] = (uint8_t)f->alt_m;
