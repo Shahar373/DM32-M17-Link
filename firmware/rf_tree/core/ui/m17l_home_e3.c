@@ -160,7 +160,7 @@ static void dbm_text(sbuf_t *b, int dbm, bool valid)
 static void gather(const radio_view_t *v, e3_info_t *h)
 {
 	memset(h, 0, sizeof *h);
-	h->rtl = is_rtl(TR(M17H_E3_LAST, "Last heard"));
+	h->rtl = is_rtl(TR(M17H_HOME_LAST, "Last heard"));
 	h->rx_only = CONFIG_M17LINK_RX_ONLY;
 	h->unread = -1;
 #if CONFIG_M17LINK_KISS
@@ -217,9 +217,10 @@ static int draw_place_row(const radio_view_t *v, const e3_info_t *h, int y)
 	sbuf_t b;
 	sb_init(&b, right, sizeof right);
 #if CONFIG_GPS
-	// The clock is the GPS's: its last fix's UTC time while the fix holds. No fix, no time shown: never a guess
+	// The clock is the GPS's: its last fix's UTC time while the GPS is on and the fix holds. No GPS, GPS off or no fix:
+	// no time shown, never a guess
 	ui_position_t p;
-	if (ui_svc_position(&p) && p.fix && p.utc_hms != 0xFFFFFFFFu) {
+	if (ui_svc_gps_power() == UI_GPS_POWER_ON && ui_svc_position(&p) && p.fix && p.utc_hms != 0xFFFFFFFFu) {
 		sb_u32(&b, p.utc_hms / 10000u, 2);
 		sb_chr(&b, ':');
 		sb_u32(&b, p.utc_hms / 100u % 100u, 2);
@@ -296,13 +297,15 @@ static int draw_name_row(const radio_view_t *v, const e3_info_t *h, int y)
 			sb_freq(&b, v->ch.tx_hz);
 			sb_str(&b, " MHz");
 		} else {
-			sb_str(&b, TR(M17H_E3_SIMPLEX, "Simplex"));
+			sb_str(&b, TR(M17H_HOME_SHIFT, "Shift"));
+			sb_chr(&b, ' ');
+			sb_split(&b, v->ch.rx_hz, v->ch.tx_hz);	// "Off": simplex
 		}
 		y += (ui_layout.medium->h - f->h) / 2;
 	} else if (v->ch.name[0]) {
 		sb_str(&b, v->ch.name);
 	} else {
-		sb_str(&b, TR(M17H_E3_CHANNEL, "Channel "));
+		sb_str(&b, "CH ");
 		sb_u32(&b, v->channel_number, 1);
 		c = ui_col.dim;
 	}
@@ -381,11 +384,18 @@ static int draw_mode_row(const radio_view_t *v, const e3_info_t *h, int y)
 				x = item(x, y, v->dmr.target_name, ui_col.dim);
 		}
 #endif
-	} else if (v->am) {
-		x = item(x, y, TR(M17H_E3_AIRBAND, "Air band"), ui_col.fg);
-		x = item(x, y, TR(WORD_RX_ONLY, "RX only"), ui_col.warn);
-	} else if (v->bcast) {
-		x = item(x, y, TR(M17H_E3_BCAST, "Broadcast"), ui_col.fg);
+	} else if (v->am || v->bcast) {
+		// the air band (AM) and broadcast FM: receive only, no tone or width to set; the words RadioFoundry's chips use
+		x = item(x, y, v->am ? TR(HOME_CHIP_AIR_BAND_AM, "Air Band AM") : TR(HOME_CHIP_BROADCAST_FM, "Broadcast FM"),
+			ui_col.fg);
+		if (v->am) {
+			char sq[8];
+			sbuf_t q;
+			sb_init(&q, sq, sizeof sq);
+			sb_str(&q, "SQ");
+			sb_u32(&q, v->squelch, 1);
+			x = item(x, y, sq, ui_col.fg);
+		}
 		x = item(x, y, TR(WORD_RX_ONLY, "RX only"), ui_col.warn);
 	} else if (v->ch.mode == RADIO_MODE_FM) {
 		x = item(x, y, v->ch.bw == RADIO_BW_25K ? "25k" : "12.5k", ui_col.fg);
@@ -424,22 +434,30 @@ static int draw_status_row(const radio_view_t *v, const e3_info_t *h, int y)
 	if (h->rx_only) {
 		sb_str(&b, TR(M17H_HOME_RX_ONLY, "RX only"));
 		c = ui_col.warn;
-	} else if (h->host_armed) {
+	}
+	if (h->host_armed && !h->rx_only) {
+		// armed says linked as well: one phrase, so the counts still fit
+		if (buf[0])
+			sb_str(&b, "  ");
 		sb_str(&b, TR(M17H_HOME_HOST_TX, "Host TX armed"));
 		c = ui_col.warn;
 	}
 #if CONFIG_M17LINK_KISS
 	if (h->host) {
-		if (buf[0])
-			sb_str(&b, "  ");
-		sb_str(&b, TR(M17H_E3_HOST, "Host linked"));
+		if (!h->host_armed || h->rx_only) {
+			if (buf[0])
+				sb_str(&b, "  ");
+			sb_str(&b, TR(M17H_HOME_HOST, "Host"));
+			sb_chr(&b, ' ');
+			sb_str(&b, TR(M17H_HOME_HOST_ON, "Linked"));
+		}
 		sb_str(&b, "  RX ");
 		sb_u32(&b, h->link.rx_frames, 1);
 		sb_str(&b, "  TX ");
 		sb_u32(&b, h->link.tx_sent + h->link.tx_stream_frames, 1);
 		if ((h->link.tx_valid & UI_M17L_TXV_ON_AIR) && h->link.on_air) {
 			sb_str(&b, "  ");
-			sb_str(&b, TR(M17H_E3_ON_AIR, "on air"));
+			sb_str(&b, TR(SIG_VALUE_ON_AIR, "On air"));
 		}
 		if (c == ui_col.dim)
 			c = ui_col.fg;
@@ -465,14 +483,16 @@ static int draw_meter(const radio_view_t *v, const e3_info_t *h, int y)
 	sbuf_t b;
 
 	// The label row: "RSSI" and what the reading is, the value at the end
-	const char *word;
+	// Every state has its word or its sign, not only its color: "Receiving"; nothing and grey segments for the level
+	// with the squelch closed; "TX" and outlines while transmitting (the receiver does not measure, and no transmit
+	// level is shown); "Power saving" and "--" while battery save has the receiver off; "--" with no reading
+	const char *word = "";
 	color_t wc = ui_col.dim;
 	switch (st) {
-	case E3M_SIGNAL: word = TR(M17H_E3_RECEIVING, "Receiving"); wc = ui_col.rx; break;
-	case E3M_QUIET: word = TR(M17H_E3_QUIET, "Squelch closed"); break;
-	case E3M_TX: word = TR(M17H_E3_TX_OFF, "Not measured in TX"); wc = ui_col.tx; break;
-	case E3M_ASLEEP: word = TR(M17H_E3_ASLEEP, "Receiver in power save"); break;
-	default: word = TR(M17H_E3_NO_READING, "No reading"); break;
+	case E3M_SIGNAL: word = TR(STATE_RECEIVING, "Receiving"); wc = ui_col.rx; break;
+	case E3M_TX: word = "TX"; wc = ui_col.tx; break;
+	case E3M_ASLEEP: word = TR(SET_ROW_POWER_SAVING, "Power saving"); break;
+	default: break;
 	}
 	sb_init(&b, buf, sizeof buf);
 	if (st == E3M_TX) {
@@ -482,11 +502,13 @@ static int draw_meter(const radio_view_t *v, const e3_info_t *h, int y)
 	}
 	int vw = at_end(h, L->small, y, buf, st == E3M_TX ? ui_col.tx : valid ? ui_col.fg : ui_col.dim);
 	sb_init(&b, buf, sizeof buf);
-	if (h->rtl) {		// the word first, so the line is a right-to-left paragraph and RSSI stays a word in it
+	if (h->rtl && word[0]) {	// the word first, so the line is a right-to-left paragraph and RSSI a word in it
 		sb_str(&b, word);
-		sb_str(&b, "  RSSI");
-	} else {
-		sb_str(&b, "RSSI  ");
+		sb_str(&b, "  ");
+	}
+	sb_str(&b, "RSSI");
+	if (!h->rtl && word[0]) {
+		sb_str(&b, "  ");
 		sb_str(&b, word);
 	}
 	at_start(h, L->tiny, y + L->small->ascent - L->tiny->ascent, buf, w - vw - L->tiny->w, wc);
@@ -546,12 +568,12 @@ static int draw_heard(const e3_info_t *h, int y)
 	const ui_layout_t *L = &ui_layout;
 	char buf[48];
 	sbuf_t b;
-	const char *label = TR(M17H_E3_LAST, "Last heard");
+	const char *label = TR(M17H_HOME_LAST, "Last heard");
 	if (!h->heard[0]) {
 		sb_init(&b, buf, sizeof buf);
 		sb_str(&b, label);
 		sb_str(&b, "  ");
-		sb_str(&b, TR(M17H_E3_NOBODY, "nothing yet"));
+		sb_str(&b, TR(M17H_HOME_NOBODY, "Nobody yet"));
 		at_start(h, L->tiny, y + 2, buf, gfx_width(), ui_col.dim);
 		return y + L->small->h + 2;
 	}
@@ -579,10 +601,15 @@ static int draw_heard(const e3_info_t *h, int y)
 			sb_u32(&b, q.frames_lost, 1);
 			sb_chr(&b, '/');
 			sb_u32(&b, q.frames, 1);
-			sb_str(&b, TR(M17H_E3_LOST, " lost"));
+			sb_str(&b, TR(M17A_LT_LOST, " lost "));
 		}
+		// "Average from 4X1ABC": the station's, as this radio measured it; never the signal now
+		char lab[32];
+		sb_init(&b, lab, sizeof lab);
+		sb_str(&b, TR(M17H_HOME_AVG_FROM, "Average from "));
+		sb_str(&b, h->heard);
 		int vw = at_end(h, L->tiny, y, val, ui_col.dim);
-		at_start(h, L->tiny, y, TR(M17H_E3_AVG, "Average here"), gfx_width() - vw - L->tiny->w, ui_col.dim);
+		at_start(h, L->tiny, y, lab, gfx_width() - vw - L->tiny->w, ui_col.dim);
 		y += L->tiny->h + 1;
 	}
 #endif
@@ -600,16 +627,14 @@ static void draw_messages(const e3_info_t *h, int y, int bottom)
 	sbuf_t b;
 	// the header: the label and the unread count, in words as well as in green
 	sb_init(&b, buf, sizeof buf);
-	sb_str(&b, TR(M17H_E3_MSGS, "Messages"));
-	sb_str(&b, "  ");
+	sb_str(&b, TR(M17H_HOME_MSGS, "Messages"));
 	if (h->unread > 0) {
+		sb_str(&b, "  ");
 		if (h->unread > 99)
 			sb_str(&b, "99+");
 		else
 			sb_u32(&b, (uint32_t)h->unread, 1);
-		sb_str(&b, TR(M17H_E3_NEW, " new"));
-	} else {
-		sb_str(&b, TR(M17H_E3_NONE_NEW, "none new"));
+		sb_str(&b, TR(HUB_VALUE_NEW, " new"));
 	}
 	at_start(h, L->tiny, y, buf, gfx_width(), h->unread > 0 ? ui_col.rx : ui_col.dim);
 	y += L->tiny->h + 2;
@@ -622,7 +647,7 @@ static void draw_messages(const e3_info_t *h, int y, int bottom)
 	}
 	if (m == NULL || y + L->small->h > bottom) {
 		if (m == NULL && y + L->small->h <= bottom)
-			at_start(h, L->tiny, y, TR(M17H_E3_NO_MSGS, "No messages"), gfx_width(), ui_col.dim);
+			at_start(h, L->tiny, y, TR(MSG_EMPTY, "No messages yet"), gfx_width(), ui_col.dim);
 		return;
 	}
 	// from or to whom, and how long ago
@@ -632,7 +657,7 @@ static void draw_messages(const e3_info_t *h, int y, int bottom)
 	sb_age_long(&b, age);
 	int aw = at_end(h, L->tiny, y + L->small->ascent - L->tiny->ascent, buf, ui_col.dim);
 	int lx = at_start(h, L->tiny, y + L->small->ascent - L->tiny->ascent,
-		mine ? TR(M17H_E3_TO, "To") : TR(M17H_E3_FROM, "From"), gfx_width() - aw, ui_col.dim);
+		mine ? TR(M17A_TO, "To ") : TR(M17A_FROM, "From "), gfx_width() - aw, ui_col.dim);
 	int cw = gfx_text_width(L->small, call);
 	int cx = h->rtl ? lx - L->tiny->w - cw : lx + L->tiny->w;
 	if (cx >= 0 && cx + cw <= gfx_width() - (h->rtl ? 0 : aw))
