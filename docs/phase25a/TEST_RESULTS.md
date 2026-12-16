@@ -18,7 +18,7 @@ Run on this branch, 2026-12-16. Labels: **HOST** (C or Python on this computer),
 | T-10 | Display only | T-02 `display_only` (frequency unchanged after receive, end and a message); T-03 (no call that keys TX, tunes, or writes a setting); TX guard symbols present and no stub entry request in every evaluation image (`build_eval.sh`) | passed | HOST, SIMULATION, BUILD |
 | T-11 | E.3 firmware builds: lean, integration, experimental with `CONFIG_M17LINK_HOME=6`, and D/E references | `tools/home-e3/build_eval.sh` | 7 of 7 built, zero warnings; stack-check "every task fits", UI free 640 B | BUILD |
 | T-12 | Standard profiles unchanged | daily, lean, lean-net, integration, experimental built in this tree and in a `develop` tree with develop's identity | 5 of 5 byte-identical ([data/byte_identity.tsv](data/byte_identity.tsv)) | BUILD |
-| T-13 | Stack floors | `make stack-check` per evaluation image; floors file unchanged | UI free 640 ≥ floors (608 / 596) and ≥ CI's 384 | BUILD |
+| T-13 | Stack floors | `make stack-check` per E.3 image, then `tools/fwmatrix/stack_gate.py --floors firmware/stack_floors.json` (lean, integration, experimental); floors file unchanged | gate: ok, ok, ok; UI free 640 ≥ floors (608 / 596) and ≥ CI's 384 | BUILD |
 | T-14 | Gallery renders | `tools/home-e3/render_gallery.py` | 100 screenshots, 240x320 | SIMULATION |
 | T-15 | Redraw and draw time | `tools/home-e3/measure.sh` | [PERFORMANCE.md](PERFORMANCE.md) | HOST, SIMULATION |
 
