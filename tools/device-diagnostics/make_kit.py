@@ -101,11 +101,16 @@ def main() -> int:
     stale = []
     for name, text in outputs(cat).items():
         p = KIT / name
-        cur = p.read_text(encoding="utf-8", newline="") if p.exists() else None
+        # open() with newline="": Path.read_text takes newline only from Python 3.13, and the kit runs on 3.10+
+        cur = None
+        if p.exists():
+            with open(p, encoding="utf-8", newline="") as f:
+                cur = f.read()
         if cur != text:
             stale.append(name)
             if not a.check:
-                p.write_text(text, encoding="utf-8", newline="")
+                with open(p, "w", encoding="utf-8", newline="") as f:
+                    f.write(text)
     if a.check:
         print("hardware kit up to date" if not stale else "stale: " + ", ".join(stale))
         return 1 if stale else 0

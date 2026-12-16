@@ -96,9 +96,15 @@ vars() {
 	# Phase 25B (overlay 1200, docs/phase25b/PREVIEW_PROFILE.md): M17Link Preview 1, the owner's evaluation image.
 	# m17link-lean with home design E.3 (HOME=6), Messenger V2, the M17 screen on the Hub and the Preview start-up
 	# screen. Nothing of lean is removed and nothing it left out comes back. M17LINK_PREVIEW_BOOT= (empty) builds it with
-	# lean's start-up screen; M17LINK_PREVIEW_EXTRA adds the integration session's switches (Audio Test, diagnostics)
+	# lean's start-up screen; M17LINK_PREVIEW_EXTRA appends further switches (evaluation builds only).
+	# Phase 27A (Preview 1 RC1, docs/phase27a/PREVIEW_CONFIGURATION.md): the Audio Test at level 3 (overlay 1300, 8 KB
+	# RAM pool, nothing transmitted or stored) and the read-only device diagnostics at level 2 (overlay 1400, sections
+	# 50 to 53, the Device info screen), both on the M17 screen (overlay 1500). M17LINK_PREVIEW_RC1= (empty) builds the
+	# Phase 25B Preview without them. Only this profile has them; every other profile keeps both at 0
 	m17link-preview) echo "$(vars m17link-lean | sed 's/CONFIG_M17LINK_HOME=4/CONFIG_M17LINK_HOME=6/') CONFIG_M17LINK_MSG_V2=y \
-CONFIG_M17LINK_PREVIEW_MENU=y ${M17LINK_PREVIEW_BOOT-CONFIG_M17LINK_BOOT=1}${M17LINK_PREVIEW_EXTRA:+ $M17LINK_PREVIEW_EXTRA}" ;;
+CONFIG_M17LINK_PREVIEW_MENU=y ${M17LINK_PREVIEW_BOOT-CONFIG_M17LINK_BOOT=1}\
+${M17LINK_PREVIEW_RC1-" CONFIG_M17LINK_AUDIO_TEST=3 CONFIG_M17LINK_AUDIO_TEST_POOL=8192 CONFIG_M17LINK_DEVDIAG=2 M17LINK_PROFILE=m17link-preview"}\
+${M17LINK_PREVIEW_EXTRA:+ $M17LINK_PREVIEW_EXTRA}" ;;
 	# The same with the radio's HTTP status server kept over PPP (/status and /api/view, which the gateway, Studio and
 	# the SDK read): no web control (/ws), rigctld, SNMP, TFTP, mDNS or control station, and one TCP connection
 	# (Phase 16C owner decision: one client at a time; measured −1,480 B RAM, −524 B flash, stack unchanged)

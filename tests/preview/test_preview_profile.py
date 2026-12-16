@@ -34,14 +34,36 @@ def _profiles():
     return sorted(set(re.findall(r"^\t([a-z0-9][a-z0-9-]*)\)\s", body, re.M)))
 
 
+RC1 = ["CONFIG_M17LINK_AUDIO_TEST=3", "CONFIG_M17LINK_AUDIO_TEST_POOL=8192", "CONFIG_M17LINK_DEVDIAG=2",
+       "M17LINK_PROFILE=m17link-preview"]
+
+
 def test_preview_is_lean_plus_four_switches():
-    """Preview = m17link-lean with the E.3 home, Messenger V2, the M17 screen and the boot screen: nothing else"""
-    lean, pv = _vars("m17link-lean"), _vars("m17link-preview")
+    """Phase 25B Preview (M17LINK_PREVIEW_RC1 empty) = m17link-lean with the E.3 home, Messenger V2, the M17 screen
+    and the boot screen: nothing else"""
+    lean, pv = _vars("m17link-lean"), _vars("m17link-preview", M17LINK_PREVIEW_RC1="")
     added = sorted(set(pv) - set(lean))
     removed = sorted(set(lean) - set(pv))
     assert added == ["CONFIG_M17LINK_BOOT=1", "CONFIG_M17LINK_HOME=6", "CONFIG_M17LINK_MSG_V2=y",
                      "CONFIG_M17LINK_PREVIEW_MENU=y"], added
     assert removed == ["CONFIG_M17LINK_HOME=4"], removed
+
+
+def test_preview_rc1_adds_exactly_audio_test_and_diagnostics():
+    """Phase 27A: the profile as shipped is the Phase 25B Preview plus the Audio Test at level 3 with the 8 KB pool
+    and the device diagnostics at level 2 (docs/phase27a/PREVIEW_CONFIGURATION.md), and nothing else"""
+    base, pv = _vars("m17link-preview", M17LINK_PREVIEW_RC1=""), _vars("m17link-preview")
+    assert sorted(set(pv) - set(base)) == sorted(RC1)
+    assert sorted(set(base) - set(pv)) == []
+    # the production limiter and the codec choice are not switches of this profile
+    assert not any("LIMIT" in x for x in pv)
+
+
+@pytest.mark.parametrize("profile", [p for p in _profiles() if p != "m17link-preview"])
+def test_other_profiles_have_no_audio_test_or_diagnostics(profile):
+    v = " ".join(_vars(profile))
+    for k in ("CONFIG_M17LINK_AUDIO_TEST", "CONFIG_M17LINK_DEVDIAG"):
+        assert k not in v, f"{profile}: {k}"
 
 
 @pytest.mark.parametrize("cap", ["CONFIG_M17=y", "CONFIG_M17_VOICE=y", "CONFIG_M17_PACKET=y", "CONFIG_LANG_HE=y",
@@ -83,7 +105,7 @@ def test_overlay_defaults_off():
 
 def test_overlay_number_in_session_range():
     for name in os.listdir(os.path.dirname(OVERLAY)):
-        if "preview" in name:
+        if "preview" in name:  # the Phase 27A integration overlay is 1500-m17link-rc1-integration
             assert 1200 <= int(name[:4]) <= 1299, name
 
 

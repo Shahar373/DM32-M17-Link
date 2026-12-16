@@ -13,9 +13,9 @@ echo Creating "%~dp0.venv" ...
 "%~dp0.venv\Scripts\python.exe" "%~dp0devdiag.py" check
 echo.
 echo Installed. Next: START_DIAGNOSTICS_DEMO.bat (no radio needed)
-pause
+if not defined M17_NOPAUSE pause
 exit /b 0
 :fail
 echo INSTALL FAILED. Check the internet connection and that Python 3.12 x64 is installed, then try again.
-pause
+if not defined M17_NOPAUSE pause
 exit /b 1

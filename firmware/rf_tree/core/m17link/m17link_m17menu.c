@@ -11,12 +11,15 @@
 //     5 Link quality                      what this radio measured of each station (only with CONFIG_M17LINK_LINKQ)
 //     6 Messages                          the classic lists: inbox, sent, write, settings (# there opens the Chats)
 //     7 M17 Apps & Link                   Tools > M17 Apps & Link: host link, link test, health, Remote TX
+//     8 Audio Test                        the local audio self-test (Phase 22C, CONFIG_M17LINK_AUDIO_TEST >= 1)
+//     9 Device info                       the read-only diagnostics snapshot (Phase 26A, CONFIG_M17LINK_DEVDIAG >= 1)
 //
 // It only opens screens that exist and changes one setting the operator already has (Tools > M17 Apps & Link >
 // M17 mode) the same way, from the radio's own keys only. It sends nothing, arms nothing and starts no test. A row
-// whose feature is not in the build is not listed (no dead ends). Rows are added in this table only; the integration
-// points for the Audio Test (Session 2) and Diagnostics (Session 3) are described in docs/phase25b/INTEGRATION_REQUESTS.md
-// and are not listed until their modules are linked.
+// whose feature is not in the build is not listed (no dead ends). Rows are added in this table only. Phase 27A
+// (docs/phase27a/PREVIEW_CONFIGURATION.md) adds the Audio Test and Device info rows: each is listed only when its
+// module is linked, and the numbers of the rows below a missing one move up (the numbered list counts built rows).
+// Opening either screen transmits nothing: the Audio Test only plays locally and Device info only reads.
 #include "config.h"
 
 #if CONFIG_M17LINK_PREVIEW_MENU && CONFIG_M17LINK_APPS && CONFIG_M17LINK_MSG_V2
@@ -26,12 +29,17 @@
 #include "ui/ui_svc.h"
 #include "ui/fmt.h"
 #include "ui/i18n.h"
+#include "m17link/m17link_devdiag_ui.h"
 
 uint8_t ui_m17a_unread(void);			// core/m17link/m17link_ui.c
 void m17a_open_quick_replies(void);		// core/m17link/m17link_chats.h
 void item_num_set(ui_item_t *it, uint16_t n);	// core/ui/ui_menus.c
 
-enum { MM_CHATS, MM_MODE, MM_QUICK, MM_STATIONS, MM_LINKQ, MM_MSGS, MM_APPS, MM_N };
+#ifndef CONFIG_M17LINK_AUDIO_TEST
+#define CONFIG_M17LINK_AUDIO_TEST	0
+#endif
+
+enum { MM_CHATS, MM_MODE, MM_QUICK, MM_STATIONS, MM_LINKQ, MM_MSGS, MM_APPS, MM_ATEST, MM_DIAG, MM_N };
 
 // Whether a row is in this build
 static bool mm_built(uint8_t e)
@@ -40,6 +48,8 @@ static bool mm_built(uint8_t e)
 	case MM_MODE: return CONFIG_M17LINK_C2_1600 && CONFIG_M17LINK_KISS;
 	case MM_LINKQ: return CONFIG_M17LINK_LINKQ;
 	case MM_APPS: return CONFIG_M17LINK_KISS;
+	case MM_ATEST: return CONFIG_M17LINK_AUDIO_TEST != 0;
+	case MM_DIAG: return M17L_DEVDIAG_MENU_ROW;
 	default: return true;
 	}
 }
@@ -102,6 +112,12 @@ static void mm_item(uint16_t i, ui_item_t *it)
 #if CONFIG_M17LINK_KISS
 	case MM_APPS: str_copy(it->label, sizeof it->label, TR(M17L_TITLE_APPS, "M17 Apps & Link")); break;
 #endif
+#if CONFIG_M17LINK_AUDIO_TEST
+	case MM_ATEST: str_copy(it->label, sizeof it->label, TR(M17AT_TITLE, "Audio Test")); break;
+#endif
+#if M17L_DEVDIAG_MENU_ROW
+	case MM_DIAG: str_copy(it->label, sizeof it->label, TR(M17D_TITLE, "Device info")); break;
+#endif
 	default: break;
 	}
 }
@@ -133,6 +149,14 @@ static void mm_select(uint16_t i, bool hold)
 	case MM_MSGS: ui_push(SCR_M17A_MSGS, 0); return;
 #if CONFIG_M17LINK_KISS
 	case MM_APPS: ui_push(SCR_M17LINK, 0); return;
+#endif
+#if CONFIG_M17LINK_AUDIO_TEST
+	// the same screen as Tools > M17 Apps & Link > Audio Test in other profiles; it refuses while a call, PTT or a
+	// transmission owns the audio path and never keys the transmitter (docs/phase22c/AUDIO_STATE_MACHINE.md)
+	case MM_ATEST: ui_push(SCR_M17A_ATEST, 0); return;
+#endif
+#if M17L_DEVDIAG_MENU_ROW
+	case MM_DIAG: m17l_devdiag_open(); return;	// a fresh read-only snapshot each time (overlay 1400)
 #endif
 	default: return;
 	}

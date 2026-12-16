@@ -269,7 +269,7 @@ def build_snapshot(secs: dict, *, kind: str, source: str, label: str | None = No
         dd = {}
     for name, d, key in (("m17_diag_audio", da, "da.schema"), ("m17_diag_err", de, "de.schema")):
         if d and to_int(d.get(key)) not in FW_SCHEMAS:
-            notes.append(f"{name}: schema {d.get(key)} not read")
+            notes.append(f"{name}: schema {clean_text(str(d.get(key)))[:16]} not read")
             d.clear()
     seqs = {to_int(x) for x in (dd.get("dd.seq"), da.get("da.seq"), de.get("de.seq")) if x not in (None, "-")}
     if len(seqs) > 1:
@@ -373,7 +373,7 @@ def stacks_part(dd: dict, st: dict, tk: dict, notes: list) -> dict:
         sch = to_int(st.get("m17_stack.schema"))
         units = st.get("m17_stack.units")
         if sch not in STACK_SCHEMAS or units != "bytes":
-            notes.append(f"m17_stack schema {sch} / units {units} not read (this tool reads schema 1 in bytes)")
+            notes.append(f"m17_stack schema {sch} / units {clean_text(str(units))[:16]} not read (this tool reads schema 1 in bytes)")
         else:
             per = {k[4:]: n for k, v in st.items() if k.startswith("stk.") and (n := to_int(v)) is not None}
             src = "m17_stack"
@@ -431,7 +431,7 @@ def atest_part(at: dict, notes: list) -> dict:
     if not at or at.get("dat.built") != "1":
         return {"available": False, "note": "only in a full-level build that has the Audio Test (overlay 1300)"}
     if to_int(at.get("dat.schema")) not in FW_SCHEMAS:
-        notes.append(f"m17_diag_atest: schema {at.get('dat.schema')} not read")
+        notes.append(f"m17_diag_atest: schema {clean_text(str(at.get('dat.schema')))[:16]} not read")
         return {"available": False, "note": "schema not read"}
     out: dict = {"available": True, "keys_given": to_int(at.get("dat.keys")), "keys_dropped": to_int(at.get("dat.dropped"))}
     for k in ATEST_NUMBERS:
@@ -491,6 +491,12 @@ def overall(s: dict) -> str:
     if s["reset"]["crash_record"] == 1:
         st.append(WARN)
     if s["errors"]["max_severity"] == "error":
+        st.append(WARN)
+    # Phase 27A: the Audio Test's last attempt failed for a reason other than the operator (PTT preempts it, busy
+    # is a refusal of a second start); and a full-level radio that left a view unanswered (a partial snapshot)
+    if s["audio_test"].get("available") and s["audio_test"].get("last_error") not in (None, "none", "preempted", "busy"):
+        st.append(WARN)
+    if s["identity"]["level"] == 2 and s["sections"].get("m17_diag_audio") != "read":
         st.append(WARN)
     if FAIL in st:
         return FAIL
@@ -610,7 +616,9 @@ def summary_text(s: dict) -> str:
                      f"{v(au['dec_us_avg'])}/{v(au['dec_us_peak'])} us  underruns {v(au['underruns'])} late "
                      f"{v(au['late_frames'])}")
     else:
-        lines.append("audio      not reported (minimal level)")
+        sec = s["sections"].get("m17_diag_audio")
+        lines.append("audio      not reported (minimal level)" if s["identity"]["level"] != 2 else
+                     f"audio      NOT ANSWERED by a full-level radio (m17_diag_audio: {sec}): a partial snapshot")
     at = s["audio_test"]
     if at.get("available"):
         lines.append(f"audio test {v(at['state'])} mode {v(at['mode'])} last error {v(at['last_error'])}  codec "
@@ -843,7 +851,7 @@ def cmd_open(a) -> int:
     if p is None or not p.exists():
         p = DASHBOARD
     print(f"opening {p}")
-    if a.print_only:
+    if a.print_only or os.environ.get("M17_NO_OPEN") == "1":	# unattended runs (CI) open nothing
         return 0
     try:
         if platform.system() == "Windows":

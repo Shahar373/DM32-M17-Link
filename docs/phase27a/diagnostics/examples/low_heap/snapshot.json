@@ -1,0 +1,264 @@
+{
+ "schema": "m17link.devdiag.v1",
+ "tool_version": "1.0.0",
+ "kind": "SYNTHETIC",
+ "source": "phase27a:low_heap",
+ "label": "low_heap",
+ "collected_utc": "2026-12-01T09:00:00Z",
+ "compat": {
+  "state": "OK",
+  "firmware_schema": 1,
+  "tool_reads": [
+   1
+  ],
+  "notes": []
+ },
+ "sections": {
+  "m17_diag": "read",
+  "m17_diag_audio": "read",
+  "m17_diag_err": "read",
+  "m17_stack": "read",
+  "tasks": "absent",
+  "m17_diag_atest": "read"
+ },
+ "identity": {
+  "product": "DM32-M17-Link",
+  "firmware": "rc1-synthetic",
+  "commit": "0606f3fe",
+  "dirty": 0,
+  "profile": "m17link-preview",
+  "board": "DM-32UV",
+  "preset": "custom",
+  "build_time_utc": "2025-12-16T00:00:00Z",
+  "diag_module": "1.0.0",
+  "firmware_schema": 1,
+  "level": 2,
+  "level_name": "full",
+  "synthetic": 1,
+  "version_line": null
+ },
+ "uptime": {
+  "seconds": 600,
+  "wraps": 0,
+  "text": "0d 00:10:00",
+  "sequence": 2
+ },
+ "reset": {
+  "cause": "power",
+  "requested_by": null,
+  "previous_uptime_ms": null,
+  "crash_record": 0,
+  "crash_kind": null,
+  "crash_task": null
+ },
+ "memory": {
+  "heap_total_b": 33152,
+  "heap_free_b": 900,
+  "heap_min_free_b": 700,
+  "heap_largest_free_block_b": 580,
+  "heap_allocations": 63,
+  "heap_frees": 4,
+  "heap_peak_used_pct": 97.9,
+  "source": "runtime (FreeRTOS heap_4)",
+  "state": "WARN",
+  "allocation_failures": "not counted: an allocation failure stops the radio with a crash record (crash kind 'out of heap')"
+ },
+ "stacks": {
+  "units": "bytes",
+  "source": "m17_stack",
+  "tracked_tasks": 11,
+  "warn_tasks": 0,
+  "min_free_b": 248,
+  "min_task": "IDLE",
+  "irq_free_b": 1624,
+  "tasks": [
+   {
+    "task": "IDLE",
+    "min_free_b": 248,
+    "state": "PASS"
+   },
+   {
+    "task": "input",
+    "min_free_b": 524,
+    "state": "PASS"
+   },
+   {
+    "task": "dmrrf",
+    "min_free_b": 564,
+    "state": "PASS"
+   },
+   {
+    "task": "Tmr_Svc",
+    "min_free_b": 660,
+    "state": "PASS"
+   },
+   {
+    "task": "ui",
+    "min_free_b": 768,
+    "state": "PASS"
+   },
+   {
+    "task": "start",
+    "min_free_b": 824,
+    "state": "PASS"
+   },
+   {
+    "task": "dmr",
+    "min_free_b": 836,
+    "state": "PASS"
+   },
+   {
+    "task": "radio",
+    "min_free_b": 864,
+    "state": "PASS"
+   },
+   {
+    "task": "gps",
+    "min_free_b": 1116,
+    "state": "PASS"
+   },
+   {
+    "task": "host",
+    "min_free_b": 1356,
+    "state": "PASS"
+   },
+   {
+    "task": "audio",
+    "min_free_b": 1748,
+    "state": "PASS"
+   }
+  ],
+  "state": "PASS",
+  "warn_below_b": 128,
+  "fail_below_b": 64,
+  "note": "the lowest free stack each task has had since start (high-water mark, FreeRTOS). A high-water mark is what was seen, not a proof that no path goes deeper: the build's static check (make stack-check, the stack gate) stays the bound"
+ },
+ "battery": {
+  "voltage_mv": 7920,
+  "percent": 82,
+  "level": "ok",
+  "charging": null,
+  "note": "percent is the firmware's estimate from voltage (not calibrated per battery); charging state is not reported by this radio's HAL"
+ },
+ "gps": {
+  "present": 1,
+  "enabled": 1,
+  "running": 1,
+  "fix": 1,
+  "satellites": 8,
+  "fix_age_ms": 900,
+  "nmea_bad": 0,
+  "coordinates": "never collected"
+ },
+ "messages": {
+  "inbox": 3,
+  "inbox_capacity": 12,
+  "sent": 1,
+  "sent_capacity": 8,
+  "contents": "never collected"
+ },
+ "audio": {
+  "available": true,
+  "interface": 1,
+  "source": "voice engine counters",
+  "present_mask": "0x0587",
+  "codec": "Codec 2 3200",
+  "test_state": null,
+  "enc_us_avg": 6100,
+  "enc_us_peak": 9800,
+  "dec_us_avg": 3900,
+  "dec_us_peak": 6400,
+  "enc_cycles": null,
+  "dec_cycles": null,
+  "peak_us": null,
+  "underruns": 0,
+  "overruns": 0,
+  "saturations": null,
+  "late_frames": 0,
+  "buffer_used": null,
+  "buffer_capacity": null,
+  "units": {
+   "*_us_*": "microseconds per 20 ms half-frame",
+   "*_cycles": "CPU cycles per frame",
+   "buffer_*": "frames",
+   "underruns/overruns/saturations/late_frames": "count since start"
+  },
+  "recordings": "never collected"
+ },
+ "audio_test": {
+  "available": true,
+  "keys_given": 22,
+  "keys_dropped": 0,
+  "version": 1,
+  "level": 3,
+  "pool_bytes": 8192,
+  "pool_used": 2400,
+  "codec_last_us": 5900,
+  "codec_max_us": 9700,
+  "codec_avg_us": 6050,
+  "saturated": 0,
+  "out_clipped": 0,
+  "underruns": 0,
+  "overruns": 0,
+  "blocks": 450,
+  "sessions": 3,
+  "cycles": 1,
+  "errors": 0,
+  "rec_ms": 3000,
+  "cap_ms": 16000,
+  "state": "recorded",
+  "mode": "3200",
+  "play": "3200",
+  "source": "test_signal",
+  "last_error": "none",
+  "units": {
+   "*_us": "microseconds per 20 ms block (encode or decode)",
+   "pool_*": "bytes",
+   "rec_ms/cap_ms": "milliseconds",
+   "others": "counts since start"
+  },
+  "recordings": "never collected"
+ },
+ "errors": {
+  "used": 0,
+  "capacity": 16,
+  "total": 0,
+  "dropped": 0,
+  "max_severity": null,
+  "evicted": 0,
+  "saturated": 0,
+  "entries": [],
+  "entries_read": true
+ },
+ "privacy": {
+  "coordinates": false,
+  "message_contents": false,
+  "callsigns": false,
+  "audio": false,
+  "raw_memory": false,
+  "crash_registers": false
+ },
+ "overall": "WARN",
+ "unknown_fields": [
+  "identity.version_line",
+  "reset.requested_by",
+  "reset.previous_uptime_ms",
+  "reset.crash_kind",
+  "reset.crash_task",
+  "battery.charging",
+  "audio.test_state",
+  "audio.enc_cycles",
+  "audio.dec_cycles",
+  "audio.peak_us",
+  "audio.saturations",
+  "audio.buffer_used",
+  "audio.buffer_capacity"
+ ],
+ "parse": {
+  "lines": 130,
+  "kept": 123,
+  "dropped_keys": 0,
+  "dropped_names": [],
+  "duplicates": 0
+ }
+}

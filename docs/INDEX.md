@@ -19,7 +19,7 @@ Start here. Newest material first; older phase folders are kept as history.
 [PROJECT_DASHBOARD.html](development/PROJECT_DASHBOARD.html) (offline overview, EN/HE; regenerate with
 `python tools/repo/make_project_dashboard.py`) · [HARDWARE_VALIDATION_MATRIX](release/HARDWARE_VALIDATION_MATRIX.md)
 
-## Phases 16.1–25.1
+## Phases 16.1–27A
 
 | Phase | Hand-off | Report (Hebrew) | Other |
 |---|---|---|---|
@@ -33,7 +33,11 @@ Start here. Newest material first; older phase folders are kept as history.
 | 19B Messenger V2 integration | [HANDOFF](phase19b/HANDOFF.md) | [REPORT_HE](phase19b/REPORT_HE.md) | [STORAGE_ADAPTER](phase19b/STORAGE_ADAPTER.md) · [screenshots](development/ui-previews/phase19b/index.html) |
 | 22B audio diagnostics (not in any profile) | [HANDOFF](phase22b/HANDOFF.md) | [REPORT_HE](phase22b/REPORT_HE.md) | [AUDIO_DIAGNOSTICS](phase22b/AUDIO_DIAGNOSTICS.md) · [screenshots](development/ui-previews/phase22b/index.html) |
 | 25A home design E.3 (not a default) | [HANDOFF](phase25a/HANDOFF.md) | [REPORT_HE](phase25a/REPORT_HE.md) | [gallery](development/ui-previews/phase25a/HOME_E3_GALLERY.html) · [selector](development/ui-previews/phase25a/HOME_E3_SELECTOR.html) |
-| **25.1 integration and combined firmware evaluation** | [HANDOFF](phase25-1/HANDOFF.md) | [REPORT_HE](phase25-1/REPORT_HE.md) | [EXECUTIVE_SUMMARY](phase25-1/EXECUTIVE_SUMMARY.md) · [BUILD_MATRIX](phase25-1/BUILD_MATRIX.md) · [INTEGRATION_DASHBOARD](phase25-1/INTEGRATION_DASHBOARD.html) · [gallery](development/ui-previews/phase25-1/GALLERY.html) · [selector](development/ui-previews/phase25-1/SELECTOR.html) |
+| 25.1 integration and combined firmware evaluation | [HANDOFF](phase25-1/HANDOFF.md) | [REPORT_HE](phase25-1/REPORT_HE.md) | [EXECUTIVE_SUMMARY](phase25-1/EXECUTIVE_SUMMARY.md) · [BUILD_MATRIX](phase25-1/BUILD_MATRIX.md) · [INTEGRATION_DASHBOARD](phase25-1/INTEGRATION_DASHBOARD.html) · [gallery](development/ui-previews/phase25-1/GALLERY.html) · [selector](development/ui-previews/phase25-1/SELECTOR.html) |
+| 22C Audio Test (self-listen, levels 1–3) | [HANDOFF](phase22c/HANDOFF.md) | [REPORT_HE](phase22c/REPORT_HE.md) | [AUDIO_DASHBOARD](phase22c/AUDIO_DASHBOARD.html) |
+| 25B Preview 1 UI (`m17link-preview`) | [HANDOFF](phase25b/HANDOFF.md) | [REPORT_HE](phase25b/REPORT_HE.md) | [DASHBOARD](phase25b/DASHBOARD.html) |
+| 26A device diagnostics (read only) | [HANDOFF](phase26a/HANDOFF.md) | [REPORT_HE](phase26a/REPORT_HE.md) | |
+| **27A Preview 1 RC1: integration, stabilization, evaluation package** | [HANDOFF](phase27a/HANDOFF.md) | [REPORT_HE](phase27a/REPORT_HE.md) | [EXECUTIVE_SUMMARY](phase27a/EXECUTIVE_SUMMARY.md) · [DASHBOARD](phase27a/PREVIEW_RC1_DASHBOARD.html) · [gallery](phase27a/gallery/index.html) · [Phase 27B plan](phase27a/HARDWARE_VALIDATION_PLAN.md) · [user guide (HE)](phase27a/USER_GUIDE_HE.md) |
 
 ## Phase 16 (integration and stabilization)
 

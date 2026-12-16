@@ -482,3 +482,38 @@ def test_c_module_host_tests(tmp_path):
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
     assert '"failures":0' in r.stdout
+
+
+# ---- Phase 27A: the grading gaps the RC1 examples showed (docs/phase27a/DIAGNOSTICS_INTEGRATION.md) ----------------
+def _healthy_with(changes: dict, drop_view: str | None = None) -> dict:
+    out, skip = [], False
+    for ln in (FIX / "healthy_before.txt").read_text(encoding="utf-8").splitlines():
+        if ln.startswith("## view "):
+            skip = drop_view is not None and ln == f"## view {drop_view}"
+        if skip:
+            continue
+        k = ln.split("=", 1)[0]
+        out.append(f"{k}={changes[k]}" if k in changes else ln)
+    return devdiag.parse_text("\n".join(out) + "\n", kind="SYNTHETIC", source="test")
+
+
+def test_audio_test_failure_is_a_warning_and_the_operators_ptt_is_not():
+    assert _healthy_with({})["overall"] == devdiag.PASS
+    for err in ("no_memory", "codec", "timeout", "no_mic"):
+        assert _healthy_with({"atest.last_error": err, "atest.state": "error"})["overall"] == devdiag.WARN, err
+    for err in ("preempted", "busy"):
+        assert _healthy_with({"atest.last_error": err})["overall"] == devdiag.PASS, err
+
+
+def test_a_full_level_radio_that_leaves_a_view_unanswered_is_a_partial_snapshot():
+    s = _healthy_with({}, drop_view="m17_diag_audio")
+    assert s["sections"]["m17_diag_audio"] != "read" and s["overall"] == devdiag.WARN
+    assert "NOT ANSWERED" in devdiag.summary_text(s)
+    m = _healthy_with({"dd.level": 1}, drop_view="m17_diag_audio")	# minimal level: no audio view by design
+    assert m["overall"] == devdiag.PASS and "minimal level" in devdiag.summary_text(m)
+
+
+def test_a_junk_schema_value_cannot_put_control_characters_in_the_summary():
+    for k in ("da.schema", "dat.schema", "m17_stack.units"):
+        s = _healthy_with({k: "\x1b[2J\x07evil"})
+        assert not any(ord(c) < 32 and c not in "\n\t" for c in devdiag.summary_text(s)), k
