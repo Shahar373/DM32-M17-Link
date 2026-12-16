@@ -38,6 +38,11 @@ enum {
     M17M_T_VOICE = 0x50,    /* voice recording (blob meta), id = recording id */
 };
 
+/* The highest message or location id handed out. An area whose ids (or id floor) reach it is exhausted: new
+ * messages fail with M17S_ERR_FULL instead of wrapping to 0, which would make every earlier PENDING message look like
+ * one of this session (safety rule S3). An id above it is never written by this library and reads as from earlier. */
+#define M17M_ID_LAST 0xFFFFFFFEu
+
 #ifndef M17M_TEXT_MAX
 #define M17M_TEXT_MAX 255u      /* UTF-8 bytes of a message (Phase 16: 80, or 160 with MSG_LONG) */
 #endif
@@ -93,6 +98,7 @@ enum { M17M_G_UI = 1, M17M_G_LANG = 2, M17M_G_AUDIO = 3, M17M_G_CODEC = 4, M17M_
 #define M17M_TAG_FORBIDDEN_HI 0x9Fu
 
 #define M17M_SET_MAX 128u               /* bytes of one settings group record */
+#define M17S_SET_BUF M17M_SET_MAX
 
 typedef struct {
     int32_t lat_e7, lon_e7;

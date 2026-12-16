@@ -1077,8 +1077,10 @@ static void run_scenarios(void)
     }
     for (int trial = 0; trial < 300; trial++) {
         m17s_sim_cut_erase(&F, trial & 1 ? M17S_CUT_SCATTER : M17S_CUT_PREFIX);
-        for (uint32_t i = 0; i < 40 && F.powered; i++) {
-            uint32_t k = (uint32_t)(trial + (int)i) % 10u, sd = 100000u + (uint32_t)trial * 100u + i;
+        /* up to 160 writes per trial (Phase 18A used 40): mount now frees all-dead sectors, so reaching the next
+         * erase takes more writes; the requirement below (more than 250 torn erases) is unchanged */
+        for (uint32_t i = 0; i < 160 && F.powered; i++) {
+            uint32_t k = (uint32_t)(trial + (int)i) % 10u, sd = 100000u + (uint32_t)trial * 1000u + i;
             put_key(0x10, k, sd, 300);
             if (F.powered) {
                 last[k] = sd;   /* completed before the cut */

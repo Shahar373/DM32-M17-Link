@@ -24,7 +24,8 @@ int m17s_sim_init(m17s_sim_t *f, uint32_t sector_size, uint32_t sector_count, ui
     f->mem = (uint8_t *)malloc((size_t)size);
     f->erase_count = (uint32_t *)calloc(sector_count, sizeof(uint32_t));
     f->page_progs = (uint16_t *)calloc((size_t)(size / page_size), sizeof(uint16_t));
-    if (!f->mem || !f->erase_count || !f->page_progs) {
+    f->progd = (uint8_t *)calloc((size_t)size, 1);
+    if (!f->mem || !f->erase_count || !f->page_progs || !f->progd) {
         m17s_sim_free(f);
         return -1;
     }
@@ -44,6 +45,8 @@ void m17s_sim_free(m17s_sim_t *f)
     free(f->mem);
     free(f->erase_count);
     free(f->page_progs);
+    free(f->progd);
+    f->progd = NULL;
     f->mem = NULL;
     f->erase_count = NULL;
     f->page_progs = NULL;
@@ -139,6 +142,15 @@ static int sim_prog(void *ctx, uint32_t off, const void *buf, uint32_t len)
     if (f->page_progs[pg] > f->max_page_progs) {
         f->max_page_progs = f->page_progs[pg];
     }
+    uint32_t again = 0;
+    for (uint32_t i = 0; i < len; i++) {
+        again += f->progd[off + i];
+        f->progd[off + i] = 1;
+    }
+    if (again) {
+        f->reprog_ops++;
+        f->reprog_bytes += again;
+    }
     f->progs++;
     f->prog_bytes += len;
     f->t_us += (4.0 + len) * 8.0 * 1e6 / M17S_SIM_SPI_HZ + M17S_SIM_TPP_US;
@@ -175,6 +187,7 @@ static int sim_erase(void *ctx, uint32_t sector)
     f->t_us += M17S_SIM_TSE_US * (f->sector_size / 4096.0);
     uint32_t pp = f->sector_size / f->page_size;
     memset(f->page_progs + (size_t)sector * pp, 0, pp * sizeof(uint16_t));
+    memset(f->progd + (size_t)sector * f->sector_size, 0, f->sector_size);
     bool torn = cut_now(f);
     if (f->cut_next_erase) {
         f->cut_next_erase = false;

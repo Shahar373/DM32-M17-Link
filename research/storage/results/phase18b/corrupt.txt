@@ -1,0 +1,26 @@
+  record len 0xFFFF (past the sector), CRC valid          ok : mount ok, readable 29/30 (after writes 30), write ok, consistent yes
+  record len +4 (payload CRC now covers other bytes)      ok : mount ok, readable 28/30 (after writes 29), write ok, consistent yes
+  record len 0                                            ok : mount ok, readable 29/30 (after writes 30), write ok, consistent yes
+  record type changed to CHUNK                            ok : mount ok, readable 29/30 (after writes 30), write ok, consistent yes
+  record id collides with another live message            ok : mount ok, readable 29/30 (after writes 30), write ok, consistent yes
+  record seq 0xFFFFFFFF (future)                          ok : mount ok, readable 30/30 (after writes 31), write ok, consistent yes
+  record flags F_BLOB on a message                        ok : mount ok, readable 30/30 (after writes 31), write ok, consistent yes
+  record version 0xFF on a message                        ok : mount ok, readable 29/30 (after writes 30), write ok, consistent yes
+  blob meta: chunk count 0xFFFF                           ok : mount ok, readable 30/30 (after writes 31), write ok, consistent yes
+  blob meta: total 0xFFFFFFFF                             ok : mount ok, readable 30/30 (after writes 31), write ok, consistent yes
+  blob meta: 1 byte (shorter than its header)             ok : mount ok, readable 30/30 (after writes 31), write ok, consistent yes
+  chunk owner (ver) changed                               ok : mount ok, readable 30/30 (after writes 31), write ok, consistent yes
+  message payload: peer length 200                        ok : mount ok, readable 29/30 (after writes 30), write ok, consistent yes
+  message payload: text length past the end               ok : mount ok, readable 29/30 (after writes 30), write ok, consistent yes
+  message payload: TLV length past the end                ok : mount ok, readable 29/30 (after writes 30), write ok, consistent yes
+  conversation payload: peer length 60                    ok : mount ok, readable 30/30 (after writes 31), write ok, consistent yes
+  draft payload: text length past the end                 ok : mount ok, readable 30/30 (after writes 31), write ok, consistent yes
+  settings TLV overruns the record                        ok : mount ok, readable 30/30 (after writes 31), write ok, consistent yes
+  original bytes: encoding 99                             ok : mount ok, readable 30/30 (after writes 31), write ok, consistent yes
+  contract stamp: 7 bytes                                 ok : mount ok, readable 30/30 (after writes 31), write ok, consistent yes
+  message id floor: 0xFFFFFFFF                            ok : mount ok, readable 30/30 (after writes 30), write refused, consistent yes
+  sector header: erase count 0xFFFFFFFF                   ok : mount ok, readable 30/30 (after writes 31), write ok, consistent yes
+  sector header: sequence floor 0xFFFFFFF0                ok : mount ok, readable 30/30 (after writes 31), write ok, consistent yes
+  sector header: magic broken                             ok : mount ok, readable 30/30 (after writes 31), write ok, consistent yes
+  sector header: sector size field wrong                  ok : mount foreign data in the area, readable 0/30 (after writes 0), write refused, consistent NO
+corrupt: 25 cases, 0 bad, 0.1 s
