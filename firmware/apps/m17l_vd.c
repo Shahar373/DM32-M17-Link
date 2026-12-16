@@ -313,7 +313,8 @@ bool m17l_vd_set_status(m17l_vd_msg_t *m, uint8_t code, const char *text)
         return false;
     m->type = M17L_VD_STATUS;
     m->body[0] = code;
-    memcpy(m->body + 1, text, n);
+    if (n > 0)  /* a status with no text passes NULL: memcpy's source must never be NULL, even for 0 bytes */
+        memcpy(m->body + 1, text, n);
     m->len = (uint8_t)(n + 1);
     return true;
 }
