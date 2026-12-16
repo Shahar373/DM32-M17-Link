@@ -75,6 +75,20 @@ typedef enum { M17L_VIA_PACKET = 0, M17L_VIA_VOICE = 1 } m17l_via_t;
 #define M17L_MSG_F_LONG 0x20u       /* sent: longer than a VD message, so standard M17 SMS without a receipt */
 #define M17L_MSG_F_CUT 0x40u        /* received (or loaded) longer than this radio stores: the end is cut, on a
                                      * UTF-8 character boundary. The UI can show that the text is incomplete */
+#define M17L_MSG_F_BCAST 0x80u      /* received: addressed to everyone (the M17 broadcast address). Phase 19B: kept in
+                                     * the save image; an image whose header says destinations were recorded
+                                     * (M17L_MSGR_IMG_DST) restores M17L_DST_STATION for the others */
+
+/* Phase 19B (docs/phase19b/BROADCAST_HANDLING.md): what the destination of a received message was. Set only from
+ * the destination the radio decoded (LSF or the VD message's own address); never guessed. Sent messages keep 0:
+ * their peer is the destination */
+typedef enum {
+    M17L_DST_UNKNOWN = 0,   /* not recorded (a message loaded from an image that did not record it) */
+    M17L_DST_BCAST,         /* to everyone */
+    M17L_DST_ME,            /* to this radio's own address */
+    M17L_DST_OTHER,         /* to another station (accepted only while this radio had no callsign) */
+    M17L_DST_STATION,       /* to one station, restored from an image (this radio or another: not kept) */
+} m17l_dst_t;
 
 typedef struct {
     uint32_t local;             /* nonzero, stable while the entry exists */
@@ -84,6 +98,7 @@ typedef struct {
     uint32_t tok;               /* sent by packet: the radio's token while SENDING */
     uint8_t state, via, flags, code;
     uint8_t why;                /* sent: why it is FAILED (m17l_why_t), or 0; kept in RAM only, not in the store */
+    uint8_t dst;                /* received: m17l_dst_t (Phase 19B; in the struct's padding: no RAM added) */
     char text[M17L_MSGR_TEXT + 1];  /* UTF-8 */
 } m17l_msg_t;
 
@@ -239,6 +254,9 @@ const char *m17l_state_name(uint8_t state);
 /* ---- persistence: a versioned image (magic, version, length, CRC-32) of the inbox, sent list, quick messages and
  * settings. save returns its size (0: cap too small); load accepts only a whole, valid image of this version ------ */
 /* The largest image m17l_msgr_save can write for this build's sizes (v2 adds 3 bytes and one id per quick entry) */
+/* Phase 19B: header settings bit: every received message's destination is recorded (M17L_MSG_F_BCAST). Older
+ * builds ignore the bit and the flag; the image version does not change */
+#define M17L_MSGR_IMG_DST 0x20u
 #define M17L_MSGR_IMG_MSG (17u + M17L_MSGR_TEXT)   /* 16 fixed bytes, a length byte, the text */
 #define M17L_MSGR_IMG_MAX (14u + 3u + M17L_MSGR_QUICK * (2u + M17L_MSGR_QUICK_LEN) + 2u + \
                            (M17L_MSGR_INBOX + M17L_MSGR_SENT) * M17L_MSGR_IMG_MSG + 4u)

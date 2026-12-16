@@ -6,7 +6,8 @@
  *
  *   - conversations: one per stable identity, the 48-bit M17 address of the other station. A channel, a route (packet,
  *     SMS, voice) or a receiver change never splits one. Messages sent to everyone form one "Everyone" conversation
- *     (peer M17L_CONV_BCAST); a received message is filed under its source, as the store keeps no destination for it
+ *     (peer M17L_CONV_BCAST); Phase 19B: so do received messages that were addressed to everyone (the store now
+ *     keeps the destination class, m17l_dst_t); a received message without a recorded destination stays with its source
  *   - delivery states: the eight Phase 19A states, each only on evidence the messenger holds (MESSAGE_STATES.md)
  *   - local state: favorite messages, favorite conversations, favorite quick replies and the list filter. RAM only;
  *     m17l_conv_state_save/load give a versioned, CRC-checked image for the Phase 18A store (STORAGE_INTERFACE.md)
@@ -29,6 +30,10 @@ extern "C" {
 #endif
 
 #define M17L_CONV_BCAST 0xFFFFFFFFFFFFull   /* the M17 broadcast address: the "Everyone" conversation */
+/* Phase 19B: received messages whose source address was empty (0) form one "Unknown station" conversation instead
+ * of being left out of the list. The key is in the M17 range reserved for future use (0xEE6B28000000 and up), so no
+ * station has it; it is never a destination: nothing can be written to it */
+#define M17L_CONV_UNKNOWN 0xFFFFFFFFFFFEull
 
 /* ---- message references: one byte, the index in the inbox, or in Sent with M17L_CONV_OUT -------------------------- */
 #define M17L_CONV_ROWS (M17L_MSGR_INBOX + M17L_MSGR_SENT)
@@ -40,8 +45,17 @@ const m17l_msg_t *m17l_conv_msg(const m17l_msgr_t *m, uint8_t ref);
 static inline bool m17l_conv_ref_out(uint8_t ref) { return (ref & M17L_CONV_OUT) != 0; }
 /* A message's reference by its local id (0xFF: none) */
 uint8_t m17l_conv_ref(const m17l_msgr_t *m, uint32_t local);
-/* The conversation a message belongs to: the other station (its source or its destination) */
-static inline uint64_t m17l_conv_peer(const m17l_msg_t *msg) { return msg->peer; }
+/* The conversation a message belongs to: the other station (its source or its destination). Phase 19B: a received
+ * message addressed to everyone (M17L_MSG_F_BCAST, set only from the decoded destination) belongs to "Everyone";
+ * its sender stays in msg->peer. A received message whose destination was not recorded stays with its sender */
+static inline uint64_t m17l_conv_peer(const m17l_msg_t *msg)
+{
+    return (msg->flags & M17L_MSG_F_BCAST) ? M17L_CONV_BCAST : msg->peer != 0 ? msg->peer : M17L_CONV_UNKNOWN;
+}
+/* A conversation that can be written to (not the unknown station's) */
+static inline bool m17l_conv_writable(uint64_t peer) { return peer != 0 && peer != M17L_CONV_UNKNOWN; }
+/* The station that wrote a message: received, its source; sent, 0 (this radio) */
+static inline uint64_t m17l_conv_sender(const m17l_msg_t *msg, bool out) { return out ? 0u : msg->peer; }
 /* True when a stamp is known. A message loaded from a saved image has no stamp (the image holds none): at_ms 0 */
 static inline bool m17l_conv_time_known(const m17l_msg_t *msg) { return msg->at_ms != 0u; }
 
@@ -152,7 +166,9 @@ unsigned m17l_conv_clear_read(m17l_msgr_t *m, m17l_conv_state_t *st);
 /* Delete one message and its favorite mark */
 bool m17l_conv_delete_msg(m17l_msgr_t *m, m17l_conv_state_t *st, uint32_t local);
 
-/* ---- search: a case-insensitive (ASCII) match of the query in the text, the callsign or the contact name ----------- */
+/* ---- search: the query in the text, the callsign or the contact name. Phase 19B.2: compared folded (ASCII case,
+ * Hebrew final letters, niqqud ignored, white space runs, maqaf and geresh; HEBREW_SEARCH.md); the text is unchanged */
+bool m17l_conv_contains(const char *hay, const char *needle);
 typedef bool (*m17l_conv_name_fn)(void *ctx, uint64_t addr, char *out, size_t cap);
 bool m17l_conv_match(const m17l_msg_t *msg, const char *query, const char *name);
 /* Matching messages, newest first, into rows. name: the contact name of an address (may be NULL) */
@@ -167,6 +183,14 @@ int m17l_conv_quick_free(const m17l_msgr_t *m);
 unsigned m17l_conv_quick_used(const m17l_msgr_t *m);
 /* Add a reply in the first empty slot: its slot, or -1 (full, or a text the store refuses) */
 int m17l_conv_quick_add(m17l_msgr_t *m, const char *utf8);
+/* Phase 19B.3: a copy of slot i's reply in a free slot, placed just below it: its slot, or -1 (full or empty slot).
+ * The copy gets its own id; favorites stay with the original */
+int m17l_conv_quick_dup(m17l_msgr_t *m, unsigned i);
+/* Move slot i one down (false: the last reply, or nothing below it) */
+bool m17l_conv_quick_move_down(m17l_msgr_t *m, unsigned i);
+/* Whether a text can be a quick reply, and why not (the editor already stops at the limit) */
+typedef enum { M17L_QT_OK = 0, M17L_QT_EMPTY, M17L_QT_TOO_LONG, M17L_QT_INVALID } m17l_qtext_t;
+m17l_qtext_t m17l_conv_quick_check(const char *utf8);
 /* Delete slot i and its favorite mark */
 bool m17l_conv_quick_delete(m17l_msgr_t *m, m17l_conv_state_t *st, unsigned i);
 

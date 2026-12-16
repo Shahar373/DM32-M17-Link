@@ -1,0 +1,230 @@
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -8619,3 +8619,125 @@ msgstr "חיפוש:"
+ msgctxt "M17A_V2_UNREAD_N"
+ msgid ", unread "
+ msgstr ", לא נקראו "
++
++# Phase 19B (overlay 0910): received broadcasts, the unknown station, message details, quick reply order, the
++# voice message concept (simulator only)
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_CHARS"
++msgid " characters"
++msgstr " תווים"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_QP_DOWN"
++msgid "Move down"
++msgstr "הזזה למטה"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_QP_DUP"
++msgid "Duplicate"
++msgstr "שכפול"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_REPLY_SENDER"
++msgid "Reply to the sender only"
++msgstr "תשובה לשולח בלבד"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_TOAST_DUP"
++msgid "Copy added below"
++msgstr "נוסף עותק מתחת"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_TOAST_LAST"
++msgid "Already last"
++msgstr "כבר אחרונה"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_TOAST_TOP"
++msgid "Already first"
++msgstr "כבר ראשונה"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_TO_ALL"
++msgid "everyone (broadcast)"
++msgstr "כולם (שידור כללי)"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_TO_ME"
++msgid "this radio"
++msgstr "המכשיר הזה"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_TO_ONE"
++msgid "one station (direct)"
++msgstr "תחנה אחת (ישירה)"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_TO_OTHER"
++msgid "another station"
++msgstr "תחנה אחרת"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_UNKNOWN"
++msgid "Unknown station"
++msgstr "תחנה לא ידועה"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_VC_CODEC"
++msgid "codec not supported"
++msgstr "קודק לא נתמך"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_VC_CUT"
++msgid "incomplete"
++msgstr "לא שלמה"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_VC_GONE"
++msgid "recording unavailable"
++msgstr "ההקלטה לא זמינה"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_VC_HINT"
++msgid "OK play  Back"
++msgstr "OK השמעה  חזרה"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_VC_HINT_STOP"
++msgid "OK stop  Back"
++msgstr "OK עצירה  חזרה"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_VC_IN"
++msgid "received"
++msgstr "התקבלה"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_VC_NOTE"
++msgid "Demo without audio"
++msgstr "הדגמה ללא קול"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_VC_OUT"
++msgid "sent"
++msgstr "נשלחה"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_VC_PLAYING"
++msgid "Playing "
++msgstr "מושמעת "
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_VC_TITLE"
++msgid "Voice messages (concept)"
++msgstr "הודעות קוליות (רעיון)"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_VC_TOAST_CODEC"
++msgid "This radio cannot play this codec"
++msgstr "המכשיר לא יכול להשמיע את הקודק הזה"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_B_VC_TOAST_GONE"
++msgid "This recording is not on the radio"
++msgstr "ההקלטה הזו לא נמצאת במכשיר"
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -75,6 +75,9 @@ extern const ui_scr_def_t m17a_msgs_screen, m17a_read_screen, m17a_sent_screen,
+ #if CONFIG_M17LINK_MSG_V2
+ extern const ui_scr_def_t m17a_chats_screen, m17a_chat_screen, m17a_minfo_screen, m17a_mact_screen, m17a_cact_screen,
+ 	m17a_confirm_screen, m17a_search_screen, m17a_qr_screen, m17a_qprev_screen;
++#if defined(M17LINK_V2_VOICE_CONCEPT) && M17LINK_V2_VOICE_CONCEPT
++extern const ui_scr_def_t m17a_vconcept_screen;	// Phase 19B.6 (overlay 0910), simulator builds only
++#endif
+ #endif
+ #endif
+ #if CONFIG_SATELLITE_TLE
+@@ -10251,6 +10254,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ 	[SCR_M17A_MINFO] = &m17a_minfo_screen, [SCR_M17A_MACT] = &m17a_mact_screen,
+ 	[SCR_M17A_CACT] = &m17a_cact_screen, [SCR_M17A_CONFIRM] = &m17a_confirm_screen,
+ 	[SCR_M17A_SEARCH] = &m17a_search_screen, [SCR_M17A_QR] = &m17a_qr_screen, [SCR_M17A_QPREV] = &m17a_qprev_screen,
++#if defined(M17LINK_V2_VOICE_CONCEPT) && M17LINK_V2_VOICE_CONCEPT
++	[SCR_M17A_VCONCEPT] = &m17a_vconcept_screen,
++#endif
+ #endif
+ #endif
+ #if CONFIG_M17LINK_VMSG_SIM
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -85,6 +85,9 @@ typedef enum {
+ 	// search results, the quick reply manager and one reply's preview
+ 	SCR_M17A_CHATS, SCR_M17A_CHAT, SCR_M17A_MINFO, SCR_M17A_MACT, SCR_M17A_CACT, SCR_M17A_CONFIRM,
+ 	SCR_M17A_SEARCH, SCR_M17A_QR, SCR_M17A_QPREV,
++#if defined(M17LINK_V2_VOICE_CONCEPT) && M17LINK_V2_VOICE_CONCEPT
++	SCR_M17A_VCONCEPT,		// Phase 19B.6 (overlay 0910): the voice message concept, simulator builds only
++#endif
+ #endif
+ #endif
+ #if CONFIG_M17LINK_VMSG_SIM
+--- a/tests/host/sim/m17l_apps_sim.c
++++ b/tests/host/sim/m17l_apps_sim.c
+@@ -22,6 +22,13 @@
+ //                                    image after a restart (the image keeps none)
+ //   m17apps:quick,<slot>,<text>      quick reply slot (0-based) holds text ("" with _: empties it)
+ //   m17apps:clock,<s>                the clock moves on s seconds at once (the receipt wait without a long run)
++// Phase 19B (overlay 0910), synthetic as well:
++//   m17apps:bmsg,<call>,<text>       a voice+data text from call addressed to everyone (broadcast destination)
++//   m17apps:bsms,<call>,<text>       a standard M17 SMS from call addressed to everyone
++//   m17apps:omsg,<call>,<text>       a text from call to another station (taken only with m17apps:nocall)
++//   m17apps:nodst                    the newest received message's destination is not recorded (an older image)
++//   m17apps:restart                  the messenger's save image is written and read back, as a restart with a
++//                                    working store would do (stamps and radio reasons are not in the image)
+ //   expect:m17a_layout=0            the layout check found nothing on the screen drawn last (problems on stderr)
+ //   expect:m17a_cv_<key>=<v>        the Chats' local state (m17a_chats_expect in core/m17link/m17link_ui.c)
+ #include "m17l_rf_apps.h"
+@@ -42,6 +49,8 @@ static struct {
+ static uint64_t as_addr(const char *c)
+ {
+ 	uint64_t a = 0;
++	if (c != NULL && strcmp(c, "0") == 0)
++		return 0;	// a source address the frame left empty (unknown sender)
+ 	(void)m17l_addr_parse(c, &a);
+ 	return a;
+ }
+@@ -313,12 +322,30 @@ static bool m17apps_token(const char *arg)
+ 	} else if (strcmp(a, "clock") == 0 && call != NULL) {
+ 		now_ms += (uint32_t)atoi(call) * 1000u;
+ 	}
+-	else if ((strcmp(a, "msg") == 0 || strcmp(a, "sms") == 0) && call != NULL && text != NULL) {
++	else if (strcmp(a, "nodst") == 0) {
++		if (as_app.msgr.n_inbox > 0) {
++			as_app.msgr.inbox[0].dst = M17L_DST_UNKNOWN;
++			as_app.msgr.inbox[0].flags &= (uint8_t)~M17L_MSG_F_BCAST;
++		}
++	} else if (strcmp(a, "restart") == 0) {
++		static uint8_t img[M17L_MSGR_IMG_MAX];
++		size_t n = m17l_msgr_save(&as_app.msgr, img, sizeof img);
++		if (n == 0 || !m17l_msgr_load(&as_app.msgr, img, n))
++			return false;
++		for (unsigned i = 0; i < as_app.msgr.n_inbox; i++)
++			as_app.msgr.inbox[i].at_ms = 0;		// the image keeps no stamps
++		for (unsigned i = 0; i < as_app.msgr.n_sent; i++)
++			as_app.msgr.sent[i].at_ms = 0;
++	}
++	else if ((strcmp(a, "msg") == 0 || strcmp(a, "sms") == 0 || strcmp(a, "bmsg") == 0 || strcmp(a, "bsms") == 0 ||
++		  strcmp(a, "omsg") == 0) && call != NULL && text != NULL) {
+ 		char t[100];
+ 		as_text(text, t, sizeof t);
+-		if (a[1] == 'm') {	// sms
++		bool sms = strcmp(a, "sms") == 0 || strcmp(a, "bsms") == 0;
++		uint64_t to = a[0] == 'b' ? BCAST_SIM : a[0] == 'o' ? as_addr("4X9OTH") : as_own(NULL);
++		if (sms) {
+ 			size_t n = strlen(t) + 1u;
+-			m17l_apps_rx_packet(&as_app, as_addr(call), as_own(NULL), 0x05, (const uint8_t *)t, n);
++			m17l_apps_rx_packet(&as_app, as_addr(call), to, 0x05, (const uint8_t *)t, n);
+ 		} else {
+ 			m17l_vd_msg_t m;
+ 			uint8_t enc[M17L_VD_MSG_MAX];
+@@ -328,7 +355,7 @@ static bool m17apps_token(const char *arg)
+ 			m.id = id++;
+ 			if (!m17l_vd_set_text(&m, t))
+ 				return false;
+-			m17l_apps_rx_packet(&as_app, as_addr(call), as_own(NULL), 0x00, enc, m17l_vd_encode(&m, enc));
++			m17l_apps_rx_packet(&as_app, as_addr(call), to, 0x00, enc, m17l_vd_encode(&m, enc));
+ 		}
+ 	} else if (strcmp(a, "report") == 0 && call != NULL) {
+ 		static uint16_t id = 500;
