@@ -38,3 +38,13 @@ per-push workflow (weekly `storage-endurance` in `long.yml`; the Phase 25.1 laun
 
 The integration PR is #15 (`claude/vigilant-brown-lnduzv` → `develop`). Its own CI run and the `develop` run after
 its merge finish after this file is committed, so they are recorded in the session's final report, not here.
+
+## Runner incident on the integration PR
+
+On the PR's head `581f47d` the `pull_request` run (49806740949) passed every job, including the new combined build
+and report checks. In the `push` run (49806724474) the `linux` job failed in its first step, "System packages":
+`apt-get update` received **403 Forbidden** from `packages.microsoft.com` on the GitHub runner, before any repository
+code ran. The same job passed on the same commit in the other run. Re-running a job is not permitted for this session's
+token, so this note is committed and the CI is judged on the next head; the failure is an infrastructure fault, not a
+test result, and nothing was skipped or weakened.
+
