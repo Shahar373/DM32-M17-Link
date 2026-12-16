@@ -1,0 +1,46 @@
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -5963,8 +5963,10 @@
+ 	ml_rows[ml_n++] = ML_ROW_SCOPE;
+ #endif
+ 	ml_rows[ml_n++] = ML_ROW_HEALTH;
+-#if CONFIG_M17LINK_AUDIO_TEST
+-	ml_rows[ml_n++] = ML_ROW_ATEST;		// local audio self-test (Phase 22C): nothing transmitted or saved
++#if CONFIG_M17LINK_AUDIO_TEST && !CONFIG_M17LINK_PREVIEW_MENU
++	// local audio self-test (Phase 22C): nothing transmitted or saved. The Preview image lists it once, on the M17
++	// screen (Hub 8, core/m17link/m17link_m17menu.c; Phase 27A, overlay 1500), not here as well
++	ml_rows[ml_n++] = ML_ROW_ATEST;
+ #endif
+ #endif
+ #if CONFIG_M17LINK_TX_GUARD
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -2950,3 +2950,26 @@
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=4 -DCONFIG_M17LINK_CSMA_DIAG=1 -DCONFIG_TASK_STACKS=1 -DCONFIG_M17LINK_STACK_DIAG=1 \
+ 		-DCONFIG_M17LINK_DEVDIAG=2 -DM17L_DIAG_PROVIDERS=1 -DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1 $(DEVDIAG_UI)
+ run-m17l-devdiag-ui: uiSimDevDiagHe
++# DM32-M17-Link Phase 27A (overlay 1500, docs/phase27a): the Preview 1 RC1 image's screens in one simulator: uiSimPreview
++# with the Audio Test at level 3 (overlay 1300) and the device diagnostics at level 2 (overlay 1400, SYNTHETIC
++# providers). The checks below reach both from the M17 screen with the keypad (OK 8 8, OK 8 9), leave them with Back and
++# held Back, and check that Tools > M17 Apps & Link no longer lists the Audio Test twice. tests/preview drives it too
++RC1_SIM_FLAGS = -DCONFIG_M17LINK_CSMA_DIAG=1 -DCONFIG_TASK_STACKS=1 -DCONFIG_M17LINK_STACK_DIAG=1 \
++		-DCONFIG_M17LINK_DEVDIAG=2 -DM17L_DIAG_PROVIDERS=1
++uiSimRC1: M17L_PREVIEW_MENU = 1
++uiSimRC1: M17L_MSG_V2 = 1
++uiSimRC1: M17L_SPLASH_MIN = 1
++uiSimRC1: M17L_BOOT = 1
++uiSimRC1: ATEST_LEVEL = 3
++uiSimRC1: $(M17L_SIM_DEPS) $(CORE)/m17link/m17link_m17menu.c $(CORE)/ui/m17l_boot.c $(CORE)/ui/m17l_e3_heard.h \
++		$(ATEST_SIM_SRC) $(ROOT)/m17link_apps/m17l_atest.h $(DEVDIAG_UI) $(CORE)/m17link/m17link_devdiag.h sim/m17l_devdiag_sim.c
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) $(DEVDIAG_UI) -lm
++run: run-m17l-rc1
++run-m17l-rc1: uiSimRC1
++	./uiSimRC1 --geom 240x320 --map D --out out/m17l-rc1.png --script "ok 8 expect:screen=m17p-menu expect:shows=Audio_Test expect:shows=Device_info" > /dev/null
++	./uiSimRC1 --geom 240x320 --map D --out out/m17l-rc1.png --script "dlmode:m17 ok 8 8 expect:screen=m17a-atest expect:shows=Microphone back expect:screen=m17p-menu back back expect:screen=home" > /dev/null
++	./uiSimRC1 --geom 240x320 --map D --out out/m17l-rc1.png --script "ok 8 9 expect:screen=m17d-info expect:shows=Device_info back expect:screen=m17p-menu ok 8 9 expect:screen=m17d-info" > /dev/null
++	./uiSimRC1 --geom 240x320 --map D --out out/m17l-rc1.png --script "dlmode:m17 ok 8 8 ok wait:1000 expect:screen=m17a-atest-run expect:shows=Measuring long:back expect:screen=home ok 8 8 expect:screen=m17a-atest" > /dev/null
++	./uiSimRC1 --geom 240x320 --map D --out out/m17l-rc1.png --script "ok 8 7 expect:screen=m17link expect:hides=Audio_Test" > /dev/null
++	./uiSimRC1 --geom 240x320 --map D --out out/m17l-rc1.png --script "dlmode:m17 ok 8 8 down down ok wait:2000 expect:shows=Recording pttdown wait:400 pttup wait:300 expect:shows=Stopped expect:shows=0_/_8192 back expect:screen=m17a-atest back back back expect:screen=home" > /dev/null
++.PHONY: run-m17l-rc1
