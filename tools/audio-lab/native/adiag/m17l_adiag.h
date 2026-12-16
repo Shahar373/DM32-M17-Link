@@ -51,8 +51,12 @@ extern "C" {
 #define M17L_ADIAG_BLOCK 160u            /* samples per call: 20 ms at 8 kHz, the audio task's block */
 #define M17L_ADIAG_RATE 8000u
 /* Kinds of take, and the pool bytes each keeps per 20 ms block (+ a fixed overhead: one look-ahead flush frame per
- * codec): COMPARE 160 + 8 + 4 (+16), ORIGINAL 160, C3200 8 (+8), C1600 4 (+8) */
-typedef enum { M17L_ADIAG_COMPARE = 0, M17L_ADIAG_ORIGINAL = 1, M17L_ADIAG_C3200 = 2, M17L_ADIAG_C1600 = 3 } m17l_adiag_kind_t;
+ * codec): COMPARE 160 + 8 + 4 (+16), ORIGINAL 160, C3200 8 (+8), C1600 4 (+8), PCM16 320 */
+typedef enum {
+    M17L_ADIAG_COMPARE = 0, M17L_ADIAG_ORIGINAL = 1, M17L_ADIAG_C3200 = 2, M17L_ADIAG_C1600 = 3,
+    M17L_ADIAG_PCM16 = 4      /* Phase 22C: the uncoded original as 16-bit PCM, lossless (320 B a block, 16,000 B/s) */
+} m17l_adiag_kind_t;
+#define M17L_ADIAG_KIND_LAST M17L_ADIAG_PCM16
 #define M17L_ADIAG_BYTES_PER_BLOCK 172u  /* COMPARE */
 #define M17L_ADIAG_POOL_OVERHEAD 16u     /* COMPARE */
 /* Pool bytes for a COMPARE take of ms milliseconds (rounded up to whole 1600 frames) */
@@ -86,7 +90,13 @@ typedef enum {
     M17L_ADIAG_E_ARG
 } m17l_adiag_err_t;
 
+/* PLAY_ORIGINAL plays the take's uncoded copy: A-law for COMPARE and ORIGINAL, 16-bit PCM for PCM16 */
 typedef enum { M17L_ADIAG_PLAY_ORIGINAL = 0, M17L_ADIAG_PLAY_3200 = 1, M17L_ADIAG_PLAY_1600 = 2 } m17l_adiag_play_t;
+/* Phase 22C play options (m17l_adiag_play_start_opt). Diagnostic playback only: no codec, frame or golden vector
+ * changes. SKIP_FIRST (1600): frame 0 is the encoder's all-zero start-up placeholder (c2x1600_encode_half's first
+ * output), which decodes as a click of about 40 ms (docs/phase22c/STARTUP_CLICK.md); it is played as 40 ms of
+ * silence and the decoder starts at frame 1. No effect on the other playbacks. */
+#define M17L_ADIAG_PF_SKIP_FIRST 0x01u
 
 #define M17L_ADIAG_W_CLIP 0x01u     /* input reached M17L_ADIAG_CLIP */
 #define M17L_ADIAG_W_SILENCE 0x02u  /* the take's RMS is under M17L_ADIAG_SILENT_DB10 */
@@ -132,7 +142,7 @@ typedef struct {
 
 typedef struct {
     uint8_t state, err, play, warn;
-    uint8_t kind, pad8[3];
+    uint8_t kind, pflags, pad8[2];   /* pflags: the playback's M17L_ADIAG_PF_* (Phase 22C; was padding) */
     uint8_t *pool;
     uint32_t pool_len;
     m17l_adiag_codec_t codec;
@@ -181,6 +191,8 @@ int m17l_adiag_record_stop(m17l_adiag_t *a);
  * playback is not part of this kind of take. */
 int m17l_adiag_process_step(m17l_adiag_t *a);
 int m17l_adiag_play_start(m17l_adiag_t *a, m17l_adiag_play_t what);
+/* The same with M17L_ADIAG_PF_* options (unknown bits: E_ARG). play_start(a, w) == play_start_opt(a, w, 0) */
+int m17l_adiag_play_start_opt(m17l_adiag_t *a, m17l_adiag_play_t what, unsigned flags);
 /* One 20 ms output block. Returns 1 with a block in out, 0 at the end (out is silence; the state is READY again). */
 int m17l_adiag_play_block(m17l_adiag_t *a, int16_t out[M17L_ADIAG_BLOCK]);
 /* Cancel: RECORDING/PROCESSING/MONITOR/ERROR -> IDLE (the take is wiped); PLAYING -> READY (the take is kept). */
