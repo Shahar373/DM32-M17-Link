@@ -40,7 +40,7 @@ Details: [FLASH_DATASHEETS.md](FLASH_DATASHEETS.md).
 | F1 | All accepted parts: 4 KB sector erase, 256 B page program, 32/64 KB block erase | all 7 datasheets | HIGH | – | – |
 | F2 | Worst-case 4 KB erase 400 ms (GD25Q128E 500 ms hot); page program max 3 ms | datasheets, max columns | HIGH | the fitted part's real times | H-18B-4 |
 | F3 | **No datasheet gives a partial-program (NOP) limit.** Puya recommends one program per page and points to an application note that was not found | all 7; PY25Q128HA | HIGH that nothing is stated; LOW on what the parts tolerate | real behaviour | IR-18B-6, H-18B-2 |
-| F4 | M17P never programs a byte twice between erases | simulator counters in every 18B run | HIGH (SIMULATION) | – | – |
+| F4 | M17P never programs a byte it knows it has programmed; after a power cut it can re-program bytes a cut program left reading erased (292 B in 15 programs over 43,050 cuts) | simulator counters in every 18B run | HIGH (SIMULATION) | whether such bytes are weak on a real chip | H-18B-3 |
 | F5 | Endurance 100k cycles (BoyaMicro BY25Q128ES gives "typical" only); retention 20 years | datasheets | MEDIUM for BY-ES | typical-only figure | H-18B-5 |
 | F6 | No datasheet describes power loss during program or erase | all 7 | HIGH | real behaviour | H-18B-3 |
 | F7 | BY25Q128ES has no program suspend; the store uses no suspend at all | datasheet | HIGH | – | – |

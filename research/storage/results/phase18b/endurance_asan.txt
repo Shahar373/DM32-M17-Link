@@ -1,5 +1,5 @@
-endurance 64 KiB seed 4: 12000 ops (rx 3776, tx 1027, del 565, conv del 175, mark read 644, fav 480, draft 543, prefs 207, voice rec 861 / del 383, v0 records migrated 98 in 31 runs)
-  restarts 300, power cuts landed 575 (also in recovery 7), full verifications 1260
-  mismatches 0, phantoms 0, lost 0, favorites lost 0, errors 0; retention: 493 messages, 448 clips; quota-full events 348
-  flash: 70.3 full-area rewrites, erases min 70 max 86 mean 76.5, write amplification 1.92, max programs per page 24, bytes programmed twice 0 (in 0 programs), sim violations 0, head moves 4
-endurance: PASS, 465.3 s
+endurance 64 KiB seed 4: 12000 ops (rx 3744, tx 1037, del 1011, conv del 131, mark read 634, fav 916, draft 580, prefs 212, voice rec 823 / del 395, v0 records migrated 87 in 37 runs)
+  restarts 300, power cuts landed 593 (also in recovery 7), full verifications 1457
+  mismatches 0, phantoms 0, lost 0, favorites lost 0, errors 0; retention: 847 messages (out of order 0), 398 clips; quota-full events 582
+  flash: 70.9 full-area rewrites, erases min 71 max 88 mean 76.8, write amplification 2.06, max programs per page 24, bytes programmed twice 0 (in 0 programs), sim violations 0, head moves 12
+endurance: PASS, 570.1 s

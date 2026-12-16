@@ -17,7 +17,7 @@ These continue Phase 18A's list ([../phase18a/KNOWN_ISSUES.md](../phase18a/KNOWN
 
 | # | Issue | Effect | Next step | Label |
 |---|---|---|---|---|
-| K18B-1 | **Many programs of one page, each byte once** is undocumented for every accepted part. Measured: up to 26 programs per page between erases in the endurance runs, 0 bytes programmed twice | A part that tolerates only one program per page could disturb neighbouring bytes | Puya application note (IR-18B-6); bench test H-18B-2; fallback single-program record mode, about 3× less capacity for short texts (PERFORMANCE 5), designed not implemented | SIMULATION + DATASHEET |
+| K18B-1 | **Many programs of one page, each byte once** is undocumented for every accepted part. Measured: up to 29 programs per page between erases in the endurance runs; no byte programmed twice without power cuts | A part that tolerates only one program per page could disturb neighbouring bytes | Puya application note (IR-18B-6); bench test H-18B-2; fallback single-program record mode, about 3× less capacity for short texts (PERFORMANCE 5), designed not implemented | SIMULATION + DATASHEET |
 | K18B-2 | **Lookups scan the area:** a read takes 50 ms at 256 KiB and 199 ms at 1 MiB; mount takes 0.3 s at 256 KiB and 2.9 s at 1 MiB (estimated) | Sluggish UI on large areas | 256 KiB first; a RAM index (≈ 6 B per message) before going larger | SIMULATION (estimate) |
 | K18B-3 | **Full-store stall:** when a store is completely full of live data, one write can trigger many GC passes (a 64 KiB voice-filled test: 47 GC runs, about 3.5 s estimated) before it returns `FULL` | Long stall at the moment the user hits "storage full" | Check quota and free space before writing (m17a does for voice through `voice_make_room`); cap GC passes per call | SIMULATION |
 | K18B-4 | **Multi-record operations are not atomic** (mark a conversation read, delete a conversation, save several preference groups): a cut leaves some records old, some new | Valid but mixed state; the user repeats the action | Accept (all states valid, tested), or add a transaction record later | SIMULATION |
@@ -30,6 +30,7 @@ These continue Phase 18A's list ([../phase18a/KNOWN_ISSUES.md](../phase18a/KNOWN
 | K18B-11 | **Device times are estimates** from typical datasheet values; worst-case erase is 400–500 ms, against 45 ms typical | Worst latencies can be up to 9× longer on a slow part | Bench H-18B-4 | SIMULATION |
 | K18B-12 | **Hebrew report text** was written by the session, not reviewed by a native speaker | Wording | Owner review | – |
 | K18B-13 | Branch: `feature/storage-integration`, as the brief asked | – | – | – |
+| K18B-14 | **Re-programming after a cut that changed nothing:** a program cut before it changes a bit leaves bytes that read erased, and the store writes them again (292 bytes in 15 programs over 43,050 cuts; 0 without cuts) | A cell with a partial charge from the interrupted program could read wrong after the second program | Bench H-18B-3; if it matters, skip to the next page at mount (≤ 255 B per restart) and past a torn record's stated length (ENDURANCE 3) | SIMULATION |
 
 ## Defects found and fixed in 18B
 

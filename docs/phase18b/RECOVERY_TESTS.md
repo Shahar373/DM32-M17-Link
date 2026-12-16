@@ -54,7 +54,14 @@ Found in the test code (not the store):
 - a hard-coded string length;
 - legacy messages missing from the shadow model's retention;
 - a check run while the simulated power was off;
-- an analyzer test whose erase straddled two sectors.
+- an analyzer test whose erase straddled two sectors;
+- the endurance harness picked random ids from every id ever issued, so in long runs most favorite and delete
+  operations found no target. Its verification walked every id ever issued, so long runs became quadratic.
+  - Now it keeps a list of live ids.
+  - It also checks that retention removed only the oldest non-favorites, so a lost message cannot be excused as
+    retention.
+  - The long runs in [ENDURANCE.md](ENDURANCE.md) use this harness.
+  - The two regression seeds keep the original pick (`--pick legacy`), and replay identically.
 
 ## 4. Key results
 

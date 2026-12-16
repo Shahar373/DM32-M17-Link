@@ -28,7 +28,7 @@ This plan describes what must be measured on real parts **before** the store may
 |---|---|---|---|
 | H-18B-1 | Program and erase basics on the fitted part number | page program, 4 KB erase, read-back over 1,000 sectors | 0 mismatches |
 | H-18B-2 | **Many programs of one page, each byte once** (NOP) | program one page in 32 programs of 8 bytes each, as M17P does; read the whole page after each program and after 1 h, 24 h, 7 days; repeat on 100 pages and at 85 °C | no disturbed byte; otherwise switch to the single-program record mode (K18B-1) |
-| H-18B-3 | **Power cut mid-program and mid-erase** | a relay cuts VCC at a random time inside a program or erase; 10,000 cuts; then read each affected page 10 times | every byte reads the same 10 times, or the record CRC fails; the M17P recovery outcome matches the simulator's (old or new record only) |
+| H-18B-3 | **Power cut mid-program and mid-erase** | a relay cuts VCC at a random time inside a program or erase; 10,000 cuts; then read each affected page 10 times | every byte reads the same 10 times, or the record CRC fails; the M17P recovery outcome matches the simulator's (old or new record only); also program again bytes whose program was cut while they still read erased, and check them after 24 h (K18B-14) |
 | H-18B-4 | Timing | measure page program and 4 KB erase times, including worst case at temperature | update PERFORMANCE with measured numbers |
 | H-18B-5 | Endurance sample | 100,000 erase cycles on 4 sectors | data intact after cycling |
 

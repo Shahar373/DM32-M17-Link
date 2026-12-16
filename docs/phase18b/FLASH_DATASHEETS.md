@@ -77,10 +77,13 @@ unaffected. The record store depends on this for its separate header, commit-uni
 - That application note was **not found**.
 
 **What this means for M17P:**
-- The store programs each byte at most once between erases. The commit unit and obsolete unit are separate bytes
-  that start erased, so no byte is programmed twice.
-- The store does program one page many times: up to 29 programs in Phase 18A, and up to 39 in this phase's
-  endurance runs ([ENDURANCE.md](ENDURANCE.md)).
+- The store never programs a byte it knows it has programmed. The commit unit and obsolete unit are separate bytes
+  that start erased.
+  - Measured: 0 bytes programmed twice in every run without power cuts.
+  - After a cut, a program can stop before it changes any bit. Its bytes still read erased, so the store writes
+    there again: 292 bytes in 15 programs over 43,050 cuts (ENDURANCE 3).
+- The store does program one page many times: up to 29 programs in Phase 18A, and up to 29 in this phase's endurance
+  runs ([ENDURANCE.md](ENDURANCE.md)).
 - "Many programs of one page, each byte once" is **undocumented** for all four vendors. Puya's wording is a
   recommendation, not a limit. It is the closest thing to a warning, and it concerns the part most likely fitted.
 

@@ -54,9 +54,9 @@ phase.**
 - [x] Measurements at 64 KiB, 128 KiB, 256 KiB, 512 KiB and 1 MiB (PERFORMANCE)
 
 ## 18B.7 endurance and recovery
-- [x] 500k mixed operations, 20k+ interrupted operations, 10k restarts, full-storage cycles (quota-full events),
-  v0 → v1 migrations, Hebrew/Unicode texts, sanitizers, corrupt indexes, partial-program counts (ENDURANCE,
-  RECOVERY_TESTS)
+- [x] 20k+ interrupted operations (43,050 cuts), 10k restarts, full-storage cycles (quota-full events), v0 → v1
+  migrations, Hebrew/Unicode texts, sanitizers, corrupt indexes, partial-program counts (ENDURANCE, RECOVERY_TESTS)
+- [ ] 500k mixed operations: running at the time the PR was opened; result added to ENDURANCE 4 when it completes
 
 ## Deliverables
 - [x] All 18 documents in `docs/phase18b/`
