@@ -57,10 +57,10 @@ PASS: M17Link-Preview-1-RC1-1579c0ed48ab.bin
 ```
 
 4. בדיקה חוזרת בווינדוס: פתחו את `C:\M17Link\RC1-1579c0ed48ab\` ולחצו פעמיים על `VERIFY_RC1_IMAGE.bat`. צריך להופיע
-`PASS: the file matches the final-build evidence`. אפשר גם ידנית ב-PowerShell:
+`PASS: the file matches the final-build evidence`. אפשר גם ידנית, בחלון cmd (התוצאה צריכה להיות זהה לטביעה בטבלה למעלה):
 
-```powershell
-Get-FileHash -Algorithm SHA256 C:\M17Link\RC1-1579c0ed48ab\M17Link-Preview-1-RC1-1579c0ed48ab.bin
+```bat
+certutil -hashfile C:\M17Link\RC1-1579c0ed48ab\M17Link-Preview-1-RC1-1579c0ed48ab.bin SHA256
 ```
 
 5. (לא חובה) להוסיף את הקובץ לחבילה: העתיקו אותו אל `C:\M17Link\M17Link-Preview-1-RC1\firmware\` והריצו שם

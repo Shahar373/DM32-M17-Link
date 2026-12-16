@@ -13,7 +13,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$e = Get-Content -Raw -Encoding UTF8 'FINAL_BUILD_EVIDENCE.json' | ConvertFrom-Json;" ^
   "$f = $e.image.file_name;" ^
   "if (-not (Test-Path -LiteralPath $f)) { Write-Host ('NOT FOUND: ' + $f + ' (build it with build_rc1.sh, or copy it here)'); exit 2 };" ^
-  "$h = (Get-FileHash -Algorithm SHA256 -LiteralPath $f).Hash.ToLower(); $n = (Get-Item -LiteralPath $f).Length;" ^
+  "$p = (Resolve-Path -LiteralPath $f).ProviderPath; $s = [Security.Cryptography.SHA256]::Create(); $h = -join ($s.ComputeHash([IO.File]::ReadAllBytes($p)) | ForEach-Object { $_.ToString('x2') }); $n = (Get-Item -LiteralPath $p).Length;" ^
   "Write-Host ('commit   ' + $e.source.commit);" ^
   "Write-Host ('file     ' + $f);" ^
   "Write-Host ('bytes    ' + $n + '   evidence ' + $e.image.bytes);" ^
