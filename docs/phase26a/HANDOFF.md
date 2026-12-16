@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Hand-off: Session 3 (Phase 26A, device diagnostics and hardware readiness)
 
-- **Branch and last commit:** `feature/device-diagnostics`, from `develop` 3112850. <!-- DELIVERY -->
+- **Branch and last commit:** `feature/device-diagnostics`, from `develop` 3112850. PR [Shahar373/DM32-M17-Link#18](https://github.com/Shahar373/DM32-M17-Link/pull/18) to `develop`, not merged; the last commit is the head of that PR.
 - **Done (with evidence label):**
   - Diagnostics module, overlay 1400, levels 0/1/2, sections 50 to 53 (HOST; level 0 byte-identical).
   - Device info screen, EN/HE, with a menu registration interface (SIMULATION).

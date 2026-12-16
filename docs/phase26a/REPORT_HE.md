@@ -125,6 +125,9 @@ unknown (13): identity.version_line, reset.requested_by, reset.previous_uptime_m
 
 ## 12. ענף, קומיטים, PR ו-CI
 
-<!-- DELIVERY -->
+- ענף: `feature/device-diagnostics`, שהתפצל מ-`develop` בקומיט 3112850.
+- קומיטים עיקריים: fd4504c, 666e173, 1dfcc8d, 4b8c8af, 77714a9, 0501863, aa8ff83 ו-805746c (מסמכים). אחריהם יש קומיט נוסף שממלא את הסעיף הזה.
+- PR: [Shahar373/DM32-M17-Link#18](https://github.com/Shahar373/DM32-M17-Link/pull/18), לענף `develop`. ה-PR לא מוזג.
+- CI: מצב הבדיקות מופיע בלשונית Checks של ה-PR.
 
 </div>
