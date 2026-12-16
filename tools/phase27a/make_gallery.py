@@ -181,13 +181,14 @@ def main() -> int:
         for lang in ("en", "he"):
             for theme in THEMES:
                 shots = [Image.open(png_dir / f"{lang}-{theme}-{s[0]}.png").convert("RGB") for s in SHOTS]
+                shots = [im.resize((im.width // 2, im.height // 2), Image.NEAREST) for im in shots]	# the 1x frames
                 cols, w, h = 4, shots[0].width, shots[0].height
                 rows = (len(shots) + cols - 1) // cols
                 pg = Image.new("RGB", (cols * (w + 20) + 20, rows * (h + 20) + 20), "white")
                 for i, im in enumerate(shots):
                     pg.paste(im, (20 + (i % cols) * (w + 20), 20 + (i // cols) * (h + 20)))
                 pages.append(pg)
-        pages[0].save(OUT / "gallery.pdf", save_all=True, append_images=pages[1:], resolution=150)
+        pages[0].save(OUT / "gallery.pdf", save_all=True, append_images=pages[1:], resolution=96, quality=70)
     print(f"{len(items)} frames in {png_dir.relative_to(ROOT)}")
     return 0
 

@@ -254,6 +254,7 @@ def run(exe, host, seed=2027, actions=50000, chunk=500, out=None, deadline_s=Non
         done += n
     # an endurance run (--minutes) is complete when it ran for its whole time; a count run when it ran every action
     res["completed"] = done >= actions or res.get("stopped") == "deadline"
+    (out / "s.png").unlink(missing_ok=True)	# the simulator's last frame: scratch, not a result
     res["remote_switch_on_chunks"] = sum(1 for c in res["chunks"] if c.get("remote_switch") == "1")
     res["actions_run"] = done
     res["counts"] = counts
