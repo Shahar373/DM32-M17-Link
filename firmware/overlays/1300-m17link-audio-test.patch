@@ -1,0 +1,1333 @@
+diff --git a/Makefile b/Makefile
+index c5d4d52c..8aebc278 100644
+--- a/Makefile
++++ b/Makefile
+@@ -498,6 +498,10 @@ $(BUILD)/core/mbe/m17_codec_port.o $(BUILD)/core/mbe/mbe_dsp.o $(BUILD)/core/mbe
+ # The sources that include the codec's header; their text-key scans need the same include directory and defines
+ M17_CODEC_USERS := $(addprefix $(BUILD)/core/,radio/radio_m17.o m17/m17_bench.o m17/m17Voice.o debuglink/debuglink_m17_bench.o \
+ 	debuglink/debuglink_view_m17.o debuglink/debuglink_view_m17_rx.o)
++# DM32-M17-Link (overlay 1300): the Audio Test's engine, its owner and its screens include the codecs' headers
++ifneq ($(CONFIG_M17LINK_AUDIO_TEST),0)
++M17_CODEC_USERS += $(BUILD)/m17link_apps/m17l_adiag.o $(BUILD)/m17link_apps/m17l_atest.o $(BUILD)/core/m17link/m17link_atest_ui.o
++endif
+ $(M17_CODEC_USERS) $(filter $(M17_CODEC_USERS:.o=.tr),$(TR_USED)): CFLAGS_APP += $(M17_CODEC_FLAGS)
+ $(BUILD)/core/hostlink/build_info.o $(BUILD_INFO_TR): CFLAGS_APP += -DRFOUNDRY_FEATURES_OFF=\"$(RFOUNDRY_OFF)\" -DRFOUNDRY_PRESET=\"$(RFOUNDRY_PRESET)\"
+ $(VERSION_OBJ) $(VERSION_TR): $(BUILD)/version
+diff --git a/boards/dm32/board.c b/boards/dm32/board.c
+index 16447b9f..a5aa17b3 100644
+--- a/boards/dm32/board.c
++++ b/boards/dm32/board.c
+@@ -97,6 +97,11 @@ static bool hw_line(uint8_t i, uint8_t *role, char *buf, uint8_t len)
+ 	return true;
+ }
+ 
++#if CONFIG_M17LINK_AUDIO_TEST
++// DM32-M17-Link (overlay 1300): the shared PCM stream, and the Audio Test's microphone route
++static const hal_audio_t dm32_audio = { HRC_AUDIO_PCM_OPS, .mic_local = dm32_mic_local };
++#endif
++
+ const board_t board = {
+ 	.name = "DM-32UV",
+ 	.caps = CAP_KEYPAD | CAP_ENCODER | (CONFIG_GPS ? CAP_GPS : 0) | (CONFIG_DMR ? CAP_DMR | CAP_BEEP_NOT_ON_AIR : 0) |
+@@ -134,7 +139,11 @@ const board_t board = {
+ #endif
+ #if CONFIG_DMR
+ 	.dmr = &hrc_dmr,
++#if CONFIG_M17LINK_AUDIO_TEST
++	.audio = &dm32_audio,
++#else
+ 	.audio = &hrc_audio_pcm,
++#endif
+ 	.vocoder = &hrc_vocoder,
+ #if CONFIG_AIR
+ 	.air = &hrc_air,		// the physical layer and the receive copy (modem-hrc7000.md 10)
+diff --git a/boards/dm32/dm32.h b/boards/dm32/dm32.h
+index 34af1826..f8994c9b 100644
+--- a/boards/dm32/dm32.h
++++ b/boards/dm32/dm32.h
+@@ -48,6 +48,10 @@ void dm32_lcdbus_unlock(void);
+ // DMR PCM to the speaker instead of the FM path (radio_dm32.c; the hal_audio_t speaker_pcm hook of hrc_audio_pcm)
+ void dm32_speaker_pcm(bool on);
+ void dm32_bcast_audio(bool on);	// the broadcast receiver's audio path (CONFIG_BCAST_FM)
++#if CONFIG_M17LINK_AUDIO_TEST
++// DM32-M17-Link (overlay 1300): the Audio Test's microphone route (hal_audio_t.mic_local). Not checked on the radio
++void dm32_mic_local(bool on);
++#endif
+ // Who keeps the speaker amplifier on: 0x01 receive audio, 0x02 speaker PCM, 0x04 the broadcast receiver, 0x40 the
+ // TX tone's sidetone (radio_dm32.c amp())
+ uint8_t dm32_amp_users(void);
+diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
+index f906583b..6d0591a9 100644
+--- a/boards/dm32/radio_dm32.c
++++ b/boards/dm32/radio_dm32.c
+@@ -785,6 +785,9 @@ static void status(radio_status_t *st)
+ // While APRS listens the HR_C7000 must hear the FD6818 all the time (its FM receive audio is what the demodulator
+ // gets, squelch open or not), so PTB15 stays 0 and an open squelch plays FM through the HR_C7000's own FM playback
+ // (AUDIO_CONTROL b6) and the codec instead
++#if CONFIG_M17LINK_AUDIO_TEST
++static bool mic_local;	// the Audio Test holds the microphone on the HR_C7000's input (PTB14 = 0) while receiving
++#endif
+ static void speaker_source(void)
+ {
+ 	// The FD6818's output is squelched noise while the squelch is closed: the speaker listens to it only while it is open
+@@ -792,7 +795,11 @@ static void speaker_source(void)
+ 	bool analog = fm_open && !aprs_listen;
+ 	hrc_pin_write(PIN_SPK_SOURCE, analog);
+ 	if (!transmitting) {
++#if CONFIG_M17LINK_AUDIO_TEST
++		hrc_pin_write(PIN_MIC_PATH, !analog && !mic_local);	// the Audio Test: the microphone to the codec's input
++#else
+ 		hrc_pin_write(PIN_MIC_PATH, !analog);
++#endif
+ 	}
+ 	if (mode == RADIO_MODE_FM && !transmitting) {
+ 		bool play = fm_open && aprs_listen;
+@@ -802,6 +809,17 @@ static void speaker_source(void)
+ 	}
+ }
+ 
++#if CONFIG_M17LINK_AUDIO_TEST
++// DM32-M17-Link (overlay 1300): the M17 voice path's Audio Test asks for the microphone outside a transmission. PTB14 = 0
++// is the route a digital transmission uses (DIGITAL_TX_MIC_PATH); whether the HR_C7000's ADC delivers the microphone
++// with the radio receiving is not checked on the radio (docs/phase22c/HARDWARE_VALIDATION_PLAN.md, H-AT-2)
++void dm32_mic_local(bool on)
++{
++	mic_local = on;
++	speaker_source();
++}
++#endif
++
+ #if CONFIG_APRS_AFSK
+ // APRS listens (hrc_afsk.c): the FD6818's audio stays on the HR_C7000's input, which also plays it to the speaker
+ static void aprs_listen_route(bool on)
+diff --git a/config/features.mk b/config/features.mk
+index 13c632cb..0173104a 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -706,6 +706,23 @@ endif
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_APPS)),-DCONFIG_M17LINK_APPS=1 -DM17L_APPS_NO_PERSIST=1 -Im17link_apps)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_SCOPE)),-DCONFIG_M17LINK_SCOPE=1 -DM17L_APPS_SCOPE=1)
+ FEATURE_DEFS += $(if $(filter yy,$(CONFIG_M17LINK_SCOPE)$(CONFIG_M17LINK_SCOPE_ON)),-DCONFIG_M17LINK_SCOPE_ON=1)
++# DM32-M17-Link (Phase 22C, overlay 1300), experimental: the Audio Test, a local audio self-test in the M17 tools menu
++# (core/m17link/m17link_atest_ui.c, m17link_apps/m17l_atest.c). 0 off (the default: the image is unchanged), 1 the
++# microphone level meter only, 2 adds a RAM-only recording (A-law, 16-bit PCM where the pool allows), 3 adds Codec 2
++# 3200 and 1600 recordings. Nothing is transmitted or stored: every action is a key press and leaving wipes the
++# recording. CONFIG_M17LINK_AUDIO_TEST_POOL: the recording pool in bytes (static RAM, levels 2 and 3). Not in FEATURES
++CONFIG_M17LINK_AUDIO_TEST ?= 0
++CONFIG_M17LINK_AUDIO_TEST_POOL ?= 8192
++ifneq ($(CONFIG_M17LINK_AUDIO_TEST),0)
++ifeq ($(filter 1 2 3,$(CONFIG_M17LINK_AUDIO_TEST)),)
++$(error CONFIG_M17LINK_AUDIO_TEST is 0, 1, 2 or 3)
++endif
++ifneq ($(CONFIG_M17LINK_APPS)$(CONFIG_M17_VOICE)$(CONFIG_M17_STATIC_CODEC),yyy)
++$(error CONFIG_M17LINK_AUDIO_TEST needs CONFIG_M17LINK_APPS=y, CONFIG_M17_VOICE=y and CONFIG_M17_STATIC_CODEC=y)
++endif
++endif
++FEATURE_DEFS += $(if $(filter-out 0,$(CONFIG_M17LINK_AUDIO_TEST)),-DCONFIG_M17LINK_AUDIO_TEST=$(CONFIG_M17LINK_AUDIO_TEST) -DM17L_ATEST_LEVEL=$(CONFIG_M17LINK_AUDIO_TEST))
++FEATURE_DEFS += $(if $(filter 2 3,$(CONFIG_M17LINK_AUDIO_TEST)),-DM17L_AUDIO_DIAG=1 -DM17L_ATEST_POOL=$(CONFIG_M17LINK_AUDIO_TEST_POOL)u)
+ # DM32-M17-Link (Session 3, overlay 0200): Hebrew on the radio's screen. Received and stored messages, quick replies
+ # and contact text keep their Hebrew letters (two UTF-8 bytes, one cell each), drawn right to left by a bounded UAX #9
+ # subset (core/ui/m17h_text.c) in the M17Link Hebrew bitmap face (core/ui/m17h_font.c, OFL-1.1). About 9 KB of flash,
+diff --git a/core/config.h b/core/config.h
+index 8367ee71..521f254c 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -380,6 +380,11 @@
+ #ifndef CONFIG_M17LINK_SCOPE_ON
+ #define CONFIG_M17LINK_SCOPE_ON		0
+ #endif
++// DM32-M17-Link (Phase 22C, overlay 1300): the Audio Test, 0 off, 1 level meter, 2 recording, 3 with Codec 2 3200 and
++// 1600 (config/features.mk). It borrows the M17 voice path's audio stream and codec memory, so it needs both
++#ifndef CONFIG_M17LINK_AUDIO_TEST
++#define CONFIG_M17LINK_AUDIO_TEST	0
++#endif
+ // DM32-M17-Link (Session 3, overlay 0200): Hebrew in the display text (core/ui/m17h_text.h): two-byte Hebrew letters,
+ // one cell each, a bounded UAX #9 subset that draws them right to left, and the M17Link Hebrew bitmap face
+ #ifndef CONFIG_M17LINK_HEBREW
+@@ -786,6 +791,9 @@
+ #if CONFIG_M17_STATIC_CODEC && !CONFIG_M17_VOICE
+ #error "CONFIG_M17_STATIC_CODEC needs CONFIG_M17_VOICE"
+ #endif
++#if CONFIG_M17LINK_AUDIO_TEST && !(CONFIG_M17LINK_APPS && CONFIG_M17_VOICE && CONFIG_M17_STATIC_CODEC)
++#error "CONFIG_M17LINK_AUDIO_TEST needs CONFIG_M17LINK_APPS, CONFIG_M17_VOICE and CONFIG_M17_STATIC_CODEC"
++#endif
+ #if CONFIG_M17 && !CONFIG_DMR
+ #error "CONFIG_M17 needs CONFIG_DMR (its voice is the DMR vocoder's)"
+ #endif
+diff --git a/core/m17/m17Voice.c b/core/m17/m17Voice.c
+index 0cc1213d..5c987524 100644
+--- a/core/m17/m17Voice.c
++++ b/core/m17/m17Voice.c
+@@ -34,7 +34,7 @@ _Static_assert(AUDIO_BLOCK_SAMPLES == C2FX_FRAME_LEN, "one PCM block is one code
+ #define MASK		(M17_VOICE_QUEUE - 1)
+ #define TX_MASK		(M17_VOICE_TX_QUEUE - 1)
+ 
+-enum { CODEC_FREE = 0, CODEC_VOICE = 1, CODEC_BENCH = 2 };
++enum { CODEC_FREE = 0, CODEC_VOICE = 1, CODEC_BENCH = 2, CODEC_DIAG = 3 };
+ 
+ static const hal_audio_t *aud;
+ static bool streaming;			// radio task only
+@@ -75,6 +75,22 @@ static m17_voice_mixer_t mixer;
+ static m17_voice_mic_gate_t mic_gate;
+ static miclimit_t cb_spk_limit;		// decoded voice's gain on the speaker (spk_gain_q8; audio callback)
+ static volatile uint16_t spk_gain_q8 = MICLIMIT_UNITY;	// m17VoiceSetSpkGainQ8
++#if CONFIG_M17LINK_AUDIO_TEST
++// DM32-M17-Link (overlay 1300): the Audio Test borrows the session's audio stream and codec memory while the radio is
++// idle. The UI asks (diag_want), the radio task grants it in m17VoicePoll (diag_on: the codec held as CODEC_DIAG, the
++// stream started, the microphone routed), the callback hands blocks to diag_fn while diag_route is set. A key-up, a
++// received call's start is not waited for: PTT takes everything back at once (m17VoiceTxStart)
++static bool diag_want, diag_mic;		// UI task writes; radio task reads
++static bool diag_on, diag_mic_on;		// radio task: held
++static bool diag_route;				// the callback calls diag_fn (UI sets and clears; radio clears)
++static uint8_t diag_refused;			// M17_DIAG_R_*: the last request's refusal, or why it was taken back
++static m17_voice_diag_block_t diag_fn;
++static void *diag_ctx;
++static hpf1_t cb_diag_hpf;			// the Audio Test's own filter and limiter: a transmission's stay as they were
++static miclimit_t cb_diag_limit;
++static bool cb_diag_live;
++static int16_t cb_diag_pcm[AUDIO_BLOCK_SAMPLES];	// what the encoder would be given; off the audio task's stack
++#endif
+ 
+ #if CONFIG_M17_STATIC_CODEC
+ static c2fx_enc_t *tx_enc;	// published by the radio task after resetting the idle TX queue
+@@ -208,6 +224,10 @@ static bool voice_codec(void)
+ 
+ 	if (cur == CODEC_BENCH)
+ 		return false;
++#if CONFIG_M17LINK_AUDIO_TEST
++	if (cur == CODEC_DIAG)
++		return false;	// the Audio Test holds it; the call is not played (the test never overlaps a transmission)
++#endif
+ 	if (cur == CODEC_VOICE)
+ 		return true;
+ 	return codec_claim(CODEC_VOICE);
+@@ -980,6 +1000,35 @@ static void rx_block(int16_t *spk)
+ 	}
+ }
+ 
++#if CONFIG_M17LINK_AUDIO_TEST
++// The Audio Test's block: the same high-pass and gain as a transmission, with the production limiter (MICLIMIT_CEILING),
++// on the test's own state. Silence and the speaker off whenever the route is down
++static bool diag_block(const int16_t *mic, int16_t *spk)
++{
++	m17_voice_diag_block_t fn = LOAD(diag_fn);
++
++	if (!LOAD(diag_route) || fn == NULL || LOAD(codec_lock) != CODEC_DIAG) {
++		cb_diag_live = false;
++		silence(spk);
++		return false;
++	}
++	const int16_t *raw = LOAD(diag_mic_on) ? mic : NULL;
++	if (raw != NULL) {
++		uint16_t gain = miclimit_add_db(radio_mic_pcm_q8(), M17_VOICE_CODEC_DB);
++
++		if (!cb_diag_live) {
++			hpf1_reset(&cb_diag_hpf, raw[0]);
++			miclimit_reset(&cb_diag_limit, gain);
++			cb_diag_live = true;
++		}
++		hpf1_block(&cb_diag_hpf, M17_TX_HPF_K12, raw, cb_diag_pcm, AUDIO_BLOCK_SAMPLES);
++		if (gain != MICLIMIT_UNITY)
++			miclimit_block(&cb_diag_limit, gain, cb_diag_pcm, cb_diag_pcm, AUDIO_BLOCK_SAMPLES);
++	}
++	return fn(raw, raw != NULL ? cb_diag_pcm : NULL, spk, LOAD(diag_ctx));
++}
++#endif
++
+ void m17VoiceAudioBlock(const int16_t *mic, int16_t *spk, void *ctx)
+ {
+ 	m17_voice_queue_t *q = LOAD(qmem);
+@@ -993,6 +1042,11 @@ void m17VoiceAudioBlock(const int16_t *mic, int16_t *spk, void *ctx)
+ #if CONFIG_M17_STATIC_CODEC
+ 	c2fx_enc_t *enc = LOAD(tx_enc);
+ 
++#if CONFIG_M17LINK_AUDIO_TEST
++	if (LOAD(diag_on))
++		voice_speaker(diag_block(mic, spk));	// beeps are still mixed in below
++	else
++#endif
+ 	if (enc != NULL)
+ 		tx_block(q, enc, mic, spk);
+ 	else
+@@ -1098,10 +1152,81 @@ static bool rx_idle(void)
+ 	       !LOAD(cb_mixing);
+ }
+ 
++#if CONFIG_M17LINK_AUDIO_TEST
++static void mic_local(bool on)
++{
++	if (aud != NULL && aud->mic_local != NULL)
++		aud->mic_local(on);
++}
++
++// Radio task: give back everything the Audio Test holds. why: the refusal it reports (0: it asked)
++static void diag_stop(uint8_t why)
++{
++	STORE(diag_route, false);
++	if (why != M17_DIAG_R_NONE) {
++		STORE(diag_want, false);
++		STORE(diag_refused, why);
++	}
++	if (!LOAD(diag_on))
++		return;
++	stream_stop();	// no callback after this returns
++	if (diag_mic_on)
++		mic_local(false);
++	STORE(diag_mic_on, false);
++	STORE(diag_on, false);
++	codec_release(CODEC_DIAG);
++	STORE(dec_init_due, true);	// the test used the decoder: the next call starts it afresh
++}
++
++// Radio task: grant a pending request, or refuse it, or give back a finished one. True: the Audio Test owns the stream
++static bool diag_poll(void)
++{
++	bool want = LOAD(diag_want);
++
++	if (!want) {
++		diag_stop(M17_DIAG_R_NONE);
++		return false;
++	}
++	if (LOAD(diag_on)) {
++		if (LOAD(rx_head) == LOAD(rx_tail))
++			return true;
++		diag_stop(M17_DIAG_R_PREEMPTED);	// a received call: it is played as without the test
++		return false;
++	}
++	// Only an idle path: no transmission, no call playing or queued, no beep (the stream is down)
++	if (tx_held() || streaming || LOAD(rx_head) != LOAD(rx_tail) || LOAD(cb_live) || aud == NULL ||
++	    aud->start == NULL || aud->stop == NULL || !codec_claim(CODEC_DIAG)) {
++		diag_stop(M17_DIAG_R_BUSY);
++		return false;
++	}
++	if (LOAD(diag_mic)) {
++		if (aud->mic_local == NULL) {
++			codec_release(CODEC_DIAG);
++			diag_stop(M17_DIAG_R_NO_MIC);
++			return false;
++		}
++		mic_local(true);
++		STORE(diag_mic_on, true);
++	}
++	cb_diag_live = false;
++	STORE(diag_on, true);
++	stream_start();
++	if (!streaming) {
++		diag_stop(M17_DIAG_R_BUSY);
++		return false;
++	}
++	return true;
++}
++#endif
++
+ void m17VoicePoll(void)
+ {
+ 	if (LOAD(qmem) == NULL)
+ 		return;
++#if CONFIG_M17LINK_AUDIO_TEST
++	if (diag_poll())
++		return;
++#endif
+ #if CONFIG_M17_STATIC_CODEC
+ 	// Released and drained: nothing more for the mic or the encoder while the engine sends the rest
+ 	if (streaming && tx_held() && LOAD(tx_drained) && !LOAD(cb_mixing)) {
+@@ -1148,6 +1273,11 @@ bool m17VoiceTxStart(void *encoder)
+ 	if (encoder == NULL || (uintptr_t)encoder % _Alignof(c2fx_enc_t) != 0 ||
+ 	    LOAD(qmem) == NULL || aud == NULL || aud->start == NULL || aud->stop == NULL)
+ 		return false;
++#if CONFIG_M17LINK_AUDIO_TEST
++	// PTT outranks the Audio Test: it gives everything back before the transmission takes the path (unchanged after)
++	if (LOAD(diag_want) || LOAD(diag_on))
++		diag_stop(M17_DIAG_R_PREEMPTED);
++#endif
+ 	if (active != NULL) {
+ 		if (!LOAD(tx_release))
+ 			return active == encoder;
+@@ -1209,6 +1339,10 @@ void m17VoiceTxStop(void)
+ 
+ void m17VoiceEnd(void)
+ {
++#if CONFIG_M17LINK_AUDIO_TEST
++	if (LOAD(diag_want) || LOAD(diag_on))
++		diag_stop(M17_DIAG_R_PREEMPTED);	// the session ends: a mode or channel change
++#endif
+ 	m17VoiceTxStop();
+ 	stream_stop();
+ 	codec_release(CODEC_VOICE);
+@@ -1374,6 +1508,49 @@ bool m17VoiceBenchEnter(void)
+ 	return codec_claim(CODEC_BENCH);
+ }
+ 
++#if CONFIG_M17LINK_AUDIO_TEST
++int m17VoiceDiagRequest(bool mic, m17_voice_diag_block_t fn, void *ctx)
++{
++	if (fn == NULL)
++		return M17_DIAG_R_BUSY;
++	if (LOAD(qmem) == NULL)
++		return M17_DIAG_R_NO_SESSION;
++	if (mic && (aud == NULL || aud->mic_local == NULL))
++		return M17_DIAG_R_NO_MIC;
++	if (LOAD(diag_want) || LOAD(diag_on))
++		return M17_DIAG_R_BUSY;		// the last one is still being given back
++	STORE(diag_refused, M17_DIAG_R_NONE);
++	STORE(diag_fn, fn);
++	STORE(diag_ctx, ctx);
++	STORE(diag_mic, mic);
++	STORE(diag_route, true);
++	STORE(diag_want, true);
++	return M17_DIAG_R_NONE;
++}
++
++void m17VoiceDiagRelease(void)
++{
++	// The UI task runs below the audio task, so no block is under way here: none reaches fn after this store
++	STORE(diag_route, false);
++	STORE(diag_want, false);
++}
++
++bool m17VoiceDiagActive(void)
++{
++	return LOAD(diag_want) || LOAD(diag_on);
++}
++
++uint8_t m17VoiceDiagRefused(void)
++{
++	return LOAD(diag_refused);
++}
++
++bool m17VoiceDiagHasMic(void)
++{
++	return aud != NULL && aud->mic_local != NULL;
++}
++#endif
++
+ void m17VoiceBenchLeave(void)
+ {
+ 	// The bench initialized the decoder and decoded its own stream on it: the next call starts it afresh
+diff --git a/core/m17/m17Voice.h b/core/m17/m17Voice.h
+index 77f4d33d..c86ed514 100644
+--- a/core/m17/m17Voice.h
++++ b/core/m17/m17Voice.h
+@@ -206,6 +206,26 @@ typedef struct {
+ void m17VoiceGet1600Counts(m17_voice_1600_counts_t *out);
+ #endif
+ 
++#if CONFIG_M17LINK_AUDIO_TEST
++// DM32-M17-Link (overlay 1300): the Audio Test borrows the session's audio stream and codec memory while the path is
++// idle. Request (UI task) asks for them; the radio task grants it in m17VoicePoll when no transmission, call or beep
++// holds the path, claims the codec and starts the stream, and the audio task then calls fn each 20 ms block with the
++// raw microphone samples and the filtered, gained and limited PCM a transmission would encode (both NULL without the
++// microphone route), and the speaker block to fill (true: sound it). Release (UI task) stops the calls to fn at once;
++// the radio task gives the stream, the codec and the route back at its next poll (Active turns false). A key-up, a
++// received call or the session's end takes everything back first (Refused then says M17_DIAG_R_PREEMPTED)
++enum { M17_DIAG_R_NONE = 0, M17_DIAG_R_BUSY = 1, M17_DIAG_R_NO_SESSION = 2, M17_DIAG_R_NO_MIC = 3,
++       M17_DIAG_R_PREEMPTED = 4 };
++typedef bool (*m17_voice_diag_block_t)(const int16_t *raw, const int16_t *pcm, int16_t *spk, void *ctx);
++// M17_DIAG_R_NONE: asked (the grant or a refusal follows), else refused at once. mic: route the microphone
++// (hal_audio_t.mic_local)
++int m17VoiceDiagRequest(bool mic, m17_voice_diag_block_t fn, void *ctx);
++void m17VoiceDiagRelease(void);
++bool m17VoiceDiagActive(void);
++uint8_t m17VoiceDiagRefused(void);
++bool m17VoiceDiagHasMic(void);
++#endif
++
+ // The audio block callback (exposed for tests)
+ void m17VoiceAudioBlock(const int16_t *mic, int16_t *spk, void *ctx);
+ 
+diff --git a/core/radio/radio_m17.c b/core/radio/radio_m17.c
+index a408ab48..6b5498dc 100644
+--- a/core/radio/radio_m17.c
++++ b/core/radio/radio_m17.c
+@@ -113,6 +113,14 @@ _Static_assert(offsetof(radio_m17_static_codec_t, enc) % 8 == 0, "M17 encoder st
+ _Static_assert(offsetof(radio_m17_static_codec_t, queues) % 8 == 0, "M17 voice queue is not 8-aligned");
+ _Static_assert(sizeof(m17_voice_queue_t) <= RADIO_M17_VOICE_QUEUE_BYTES, "M17 voice queue does not fit");
+ #endif
++#if CONFIG_M17LINK_AUDIO_TEST
++void radio_m17_atest_codec(void **scratch, void **dec1600, void **enc)
++{
++	*scratch = &static_codec.scratch;
++	*dec1600 = &static_codec.dec;
++	*enc = &static_codec.tx;
++}
++#endif
+ static bool bert_on;			// a BERT count or transmission was asked for; cleared when the session ends
+ static radio_m17_stats_t stats;
+ static air_session_stats_t air_base;
+diff --git a/core/radio/radio_m17.h b/core/radio/radio_m17.h
+index 99d68117..65342b88 100644
+--- a/core/radio/radio_m17.h
++++ b/core/radio/radio_m17.h
+@@ -264,6 +264,11 @@ void *radio_m17_lend_place(const radio_lend_t *blocks, uint8_t n, radio_m17_voic
+ #if CONFIG_DEBUGLINK
+ void radio_m17_bench_service(void);	// radio task, while the session owns its lend
+ #endif
++#if CONFIG_M17LINK_AUDIO_TEST
++// DM32-M17-Link (overlay 1300): the static codec workspace the Audio Test borrows while it holds the voice path's codec
++// (m17VoiceDiagRequest): Codec 2's scratch, the 1600 decoder (c2fx's first in it) and the encoders' shared memory
++void radio_m17_atest_codec(void **scratch, void **dec1600, void **enc);
++#endif
+ #endif
+ #endif
+ 
+diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
+index d739d31b..31e21b3a 100644
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -8741,3 +8741,383 @@ msgstr "המכשיר לא יכול להשמיע את הקודק הזה"
+ msgctxt "M17A_B_VC_TOAST_GONE"
+ msgid "This recording is not on the radio"
+ msgstr "ההקלטה הזו לא נמצאת במכשיר"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_BODY"
++msgid "This test is local. Nothing is transmitted or saved."
++msgstr "הבדיקה מקומית. דבר אינו משודר או נשמר."
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ERR_BUSY"
++msgid "The audio path is busy. Try again when the radio is idle."
++msgstr "נתיב השמע תפוס. נסו שוב כשהמכשיר פנוי."
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ERR_CODEC"
++msgid "The codec is not available."
++msgstr "הקודק אינו זמין."
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ERR_EMPTY"
++msgid "The recording was too short."
++msgstr "ההקלטה הייתה קצרה מדי."
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ERR_MEMORY"
++msgid "Not enough memory for this mode."
++msgstr "אין מספיק זיכרון למצב הזה."
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ERR_MIC"
++msgid "No local microphone route. Use the test signal."
++msgstr "אין נתיב מיקרופון מקומי. השתמשו באות הבדיקה."
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ERR_OFF"
++msgid "Not in this build."
++msgstr "לא קיים בגרסה הזו."
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ERR_PREEMPT"
++msgid "Stopped for PTT, a call or a mode change."
++msgstr "הופסק בגלל PTT, שיחה או החלפת מצב."
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ERR_SESSION"
++msgid "Select an M17 channel first."
++msgstr "בחרו קודם ערוץ M17."
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ERR_STATE"
++msgid "Not possible now."
++msgstr "לא אפשרי כעת."
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ERR_TIMEOUT"
++msgid "No audio arrived. The test stopped."
++msgstr "לא הגיע שמע. הבדיקה הופסקה."
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_FIX_OFF"
++msgid "Start-up click fix: off (as received)"
++msgstr "תיקון נקישת הפתיחה: כבוי (כפי שהתקבל)"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_FIX_ON"
++msgid "Start-up click fix: on"
++msgstr "תיקון נקישת הפתיחה: פעיל"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_HINT_DONE"
++msgid "OK or Back for the menu"
++msgstr "OK או חזרה לתפריט"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_HINT_RUN"
++msgid "OK stop  Back cancel"
++msgstr "OK עצירה  חזרה ביטול"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_KIND_1600"
++msgid "Codec 2 1600"
++msgstr "Codec 2 1600"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_KIND_3200"
++msgid "Codec 2 3200"
++msgstr "Codec 2 3200"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_KIND_ALAW"
++msgid "Original (A-law, 8 bit)"
++msgstr "מקורי (A-law, 8 סיביות)"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_KIND_NONE"
++msgid "None"
++msgstr "אין"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_KIND_PCM16"
++msgid "Original (PCM, 16 bit)"
++msgstr "מקורי (PCM, 16 סיביות)"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_LABEL_BYTES"
++msgid " bytes"
++msgstr " בתים"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_LABEL_CLIP"
++msgid "Clipped samples: "
++msgstr "דגימות קטועות: "
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_LABEL_ELAPSED"
++msgid "Recorded "
++msgstr "הוקלטו "
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_LABEL_INPUT"
++msgid "Input: "
++msgstr "כניסה: "
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_LABEL_MEMORY"
++msgid "Memory: "
++msgstr "זיכרון: "
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_LABEL_MODE"
++msgid "Mode: "
++msgstr "מצב: "
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_LABEL_OF"
++msgid " of "
++msgstr " מתוך "
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_LABEL_OUT"
++msgid "Output peak "
++msgstr "שיא ביציאה "
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_LABEL_PEAK"
++msgid "Peak "
++msgstr "שיא "
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_LABEL_RAW"
++msgid "Raw peak "
++msgstr "שיא גולמי "
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_LABEL_RMS"
++msgid "RMS "
++msgstr "RMS "
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_LABEL_SAMPLES"
++msgid "Samples: "
++msgstr "דגימות: "
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_LABEL_STATE"
++msgid "State: "
++msgstr "סטטוס: "
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ROW_CLEAR"
++msgid "Clear recording"
++msgstr "מחיקת ההקלטה"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ROW_EXIT"
++msgid "Exit"
++msgstr "יציאה"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ROW_FIX"
++msgid "1600 start-up click fix"
++msgstr "תיקון נקישת פתיחה ב-1600"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ROW_INPUT"
++msgid "Input"
++msgstr "כניסה"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ROW_METER"
++msgid "Microphone level"
++msgstr "עוצמת המיקרופון"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ROW_ORIG"
++msgid "Original recording"
++msgstr "הקלטה מקורית"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ROW_PLAY"
++msgid "Playback"
++msgstr "השמעה"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ROW_STATS"
++msgid "Audio statistics"
++msgstr "סטטיסטיקת שמע"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ST_ACQ"
++msgid "Waiting for the audio path"
++msgstr "ממתין לנתיב השמע"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ST_DONE"
++msgid "Recording ready"
++msgstr "ההקלטה מוכנה"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ST_ERROR"
++msgid "Error"
++msgstr "שגיאה"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ST_IDLE"
++msgid "Idle"
++msgstr "במנוחה"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ST_METER"
++msgid "Measuring"
++msgstr "מודד"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ST_PLAY"
++msgid "Playing"
++msgstr "משמיע"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ST_PROC"
++msgid "Processing"
++msgstr "מעבד"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ST_READY"
++msgid "Starting"
++msgstr "מתחיל"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ST_REC"
++msgid "Recording"
++msgstr "מקליט"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_ST_STOP"
++msgid "Stopping"
++msgstr "עוצר"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_S_BLOCKS"
++msgid "Audio blocks"
++msgstr "בלוקי שמע"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_S_CAVG"
++msgid "Codec time, average"
++msgstr "זמן קודק, ממוצע"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_S_CLAST"
++msgid "Codec time, last"
++msgstr "זמן קודק, אחרון"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_S_CMAX"
++msgid "Codec time, longest"
++msgstr "זמן קודק, הארוך ביותר"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_S_CYCLES"
++msgid "Record and play cycles"
++msgstr "מחזורי הקלטה והשמעה"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_S_ERRORS"
++msgid "Actions ended in error"
++msgstr "פעולות שהסתיימו בשגיאה"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_S_LAST"
++msgid "Last error"
++msgstr "שגיאה אחרונה"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_S_LEN"
++msgid "Length"
++msgstr "אורך"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_S_MODE"
++msgid "Recording"
++msgstr "הקלטה"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_S_OCLIP"
++msgid "Clipped output samples"
++msgstr "דגימות יציאה קטועות"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_S_OVER"
++msgid "Dropped audio blocks"
++msgstr "בלוקי שמע שנזרקו"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_S_POOL"
++msgid "Memory used"
++msgstr "זיכרון בשימוש"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_S_SAT"
++msgid "Clipped input samples"
++msgstr "דגימות כניסה קטועות"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_S_UNDER"
++msgid "Late audio blocks"
++msgstr "בלוקי שמע באיחור"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_TITLE"
++msgid "Audio Test"
++msgstr "בדיקת שמע"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_TITLE_REC"
++msgid "Recording"
++msgstr "הקלטה"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_TITLE_STATS"
++msgid "Audio statistics"
++msgstr "סטטיסטיקת שמע"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_TOAST_CLEARED"
++msgid "Recording cleared"
++msgstr "ההקלטה נמחקה"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_VALUE_MIC"
++msgid "Microphone"
++msgstr "מיקרופון"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_VALUE_NO_REC"
++msgid "No recording"
++msgstr "אין הקלטה"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_VALUE_OFF"
++msgid "Off"
++msgstr "כבוי"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_VALUE_ON"
++msgid "On"
++msgstr "פעיל"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_VALUE_SIGNAL"
++msgid "Test signal"
++msgstr "אות בדיקה"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_WARN_OUT"
++msgid "The decoder output reached full scale"
++msgstr "יציאת המפענח הגיעה לקצה הסקאלה"
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17AT_WARN_SAT"
++msgid "The input is too loud and reached full scale"
++msgstr "הכניסה חזקה מדי והגיעה לקצה הסקאלה"
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+index 2a50b39f..4fb4211b 100644
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -156,7 +156,7 @@ static void update_focus_target(void)
+ 		ui_svc_focus_target(0, false);
+ }
+ 
+-#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE
++#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE || CONFIG_M17LINK_AUDIO_TEST
+ // Screens from the top down to stack level `from` leave the stack: each runs its leave hook (the backlight tests give
+ // the light back)
+ static void left(uint8_t from)
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 1b6ee195..766977d4 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -80,6 +80,10 @@ extern const ui_scr_def_t m17a_vconcept_screen;	// Phase 19B.6 (overlay 0910), s
+ #endif
+ #endif
+ #endif
++#if CONFIG_M17LINK_AUDIO_TEST	// core/m17link/m17link_atest_ui.c (Phase 22C, overlay 1300)
++extern const ui_scr_def_t m17a_atest_screen, m17a_atest_run_screen, m17a_atest_stats_screen;
++void ui_m17a_atest_tick(void);
++#endif
+ #if CONFIG_SATELLITE_TLE
+ extern const ui_scr_def_t ui_satellite_screen;	// ui_satellite.c
+ extern const ui_scr_def_t ui_satellite_passes_screen;	// ui_satellite.c
+@@ -5919,10 +5923,11 @@ static const ui_scr_def_t info_screen = {
+ // only "Yes, allow" on the question screen arms it, and a channel, zone, codeplug or callsign change, 30 s without
+ // the host, or Disarm drops it. An RX-only build never asks: the TNC refuses and the radio's TX gate stays shut.
+ 
+-enum { ML_ROW_ARM, ML_ROW_TNC, ML_ROW_REMOTE, ML_ROW_CODEC, ML_ROW_MSGS, ML_ROW_LT, ML_ROW_HEALTH, ML_ROW_SCOPE };
++enum { ML_ROW_ARM, ML_ROW_TNC, ML_ROW_REMOTE, ML_ROW_CODEC, ML_ROW_MSGS, ML_ROW_LT, ML_ROW_HEALTH, ML_ROW_SCOPE,
++       ML_ROW_ATEST };
+ static ui_m17link_t ml;
+ #if CONFIG_M17LINK_APPS
+-static uint8_t ml_rows[8], ml_n;
++static uint8_t ml_rows[8 + (CONFIG_M17LINK_AUDIO_TEST ? 1 : 0)], ml_n;
+ uint8_t ui_m17a_unread(void);	// core/m17link/m17link_ui.c
+ bool m17l_rf_scope_enabled(void);	// m17link_apps/m17l_rf_glue.c
+ void ui_m17a_tick(void);
+@@ -5946,6 +5951,9 @@ static void ml_read(void)
+ 	ml_rows[ml_n++] = ML_ROW_SCOPE;
+ #endif
+ 	ml_rows[ml_n++] = ML_ROW_HEALTH;
++#if CONFIG_M17LINK_AUDIO_TEST
++	ml_rows[ml_n++] = ML_ROW_ATEST;		// local audio self-test (Phase 22C): nothing transmitted or saved
++#endif
+ #endif
+ #if CONFIG_M17LINK_TX_GUARD
+ 	ml_rows[ml_n++] = ML_ROW_REMOTE;	// rig control, Web Control, the IP gateway, the debug link: one permission
+@@ -6089,6 +6097,9 @@ static void ml_item(uint16_t i, ui_item_t *it)
+ 	}
+ 	case ML_ROW_LT: str_copy(it->label, sizeof it->label, TR(M17A_ROW_LT, "Link test")); return;
+ 	case ML_ROW_HEALTH: str_copy(it->label, sizeof it->label, TR(M17A_ROW_HEALTH, "Radio health")); return;
++#if CONFIG_M17LINK_AUDIO_TEST
++	case ML_ROW_ATEST: str_copy(it->label, sizeof it->label, TR(M17AT_TITLE, "Audio Test")); return;
++#endif
+ 	case ML_ROW_SCOPE:
+ 		str_copy(it->label, sizeof it->label, TR(M17A_ROW_SCOPE, "Band scope (RX only)"));
+ 		str_copy(it->value, sizeof it->value, m17l_rf_scope_enabled() ? TR(M17A_VALUE_ON, "On") :
+@@ -6141,6 +6152,9 @@ static void ml_select(uint16_t i, bool hold)
+ 	case ML_ROW_MSGS: ui_push(SCR_M17A_MSGS, 0); return;
+ 	case ML_ROW_LT: ui_push(SCR_M17A_LT, 0); return;
+ 	case ML_ROW_HEALTH: ui_push(SCR_M17A_HEALTH, 0); return;
++#if CONFIG_M17LINK_AUDIO_TEST
++	case ML_ROW_ATEST: ui_push(SCR_M17A_ATEST, 0); return;
++#endif
+ #if CONFIG_M17LINK_SCOPE
+ 	case ML_ROW_SCOPE: ui_push(SCR_M17A_SCOPE, 0); return;
+ #endif
+@@ -6298,6 +6312,9 @@ void ui_m17link_tick(void)
+ 	ui_m17link_t s;
+ #if CONFIG_M17LINK_APPS
+ 	ui_m17a_tick();
++#endif
++#if CONFIG_M17LINK_AUDIO_TEST
++	ui_m17a_atest_tick();
+ #endif
+ 	bool pending = ui_svc_m17link(&s) && s.pending;
+ 	if (!pending) {
+@@ -10265,6 +10282,10 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ #if CONFIG_M17LINK_SCOPE
+ 	[SCR_M17A_SCOPE] = &m17a_scope_screen,
+ #endif
++#if CONFIG_M17LINK_AUDIO_TEST
++	[SCR_M17A_ATEST] = &m17a_atest_screen, [SCR_M17A_ATEST_RUN] = &m17a_atest_run_screen,
++	[SCR_M17A_ATEST_STATS] = &m17a_atest_stats_screen,
++#endif
+ #endif
+ #endif
+ #if CONFIG_DMR_TRUNK
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index 41cae498..1d7a4183 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -97,6 +97,9 @@ typedef enum {
+ #if CONFIG_M17LINK_SCOPE
+ 	SCR_M17A_SCOPE,			// band scope, receive only (experimental)
+ #endif
++#if CONFIG_M17LINK_AUDIO_TEST
++	SCR_M17A_ATEST, SCR_M17A_ATEST_RUN, SCR_M17A_ATEST_STATS,	// the Audio Test (Phase 22C, overlay 1300)
++#endif
+ #endif
+ #endif
+ 	SCR_OVERHEAT,			// halted for heat: "Overheating, powering off" until the power goes (CONFIG_THERMAL)
+@@ -171,7 +174,7 @@ typedef struct {
+ 	bool (*key)(const input_event_t *ev);		// screen keys before the list's own (true: used)
+ 	void (*draw)(void);				// own drawing instead of the list
+ 	void (*enter)(void);				// on push
+-#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE
++#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE || CONFIG_M17LINK_AUDIO_TEST
+ 	void (*leave)(void);				// on leaving the stack (BACK, Home, replaced)
+ #endif
+ 	const ui_filter_def_t *filter;			// SF_FILTER: the rows before filtering (NULL: not a filtered list)
+diff --git a/hal/hal_audio.h b/hal/hal_audio.h
+index ae750675..0edcf904 100644
+--- a/hal/hal_audio.h
++++ b/hal/hal_audio.h
+@@ -90,6 +90,12 @@ typedef struct {
+ 	// path that starts it only for a call keeps it running for the whole session instead, so a transmission's first
+ 	// frames are encoded in time
+ 	bool slow_start;
++#if CONFIG_M17LINK_AUDIO_TEST
++	// DM32-M17-Link (overlay 1300), optional: route the microphone to the stream's input while the radio receives, for
++	// the Audio Test (core/m17/m17Voice.h). On: the next blocks carry the microphone; off: the route the radio would
++	// have. A transmission keeps its own route either way. Radio task. NULL: no local microphone (the test signal only)
++	void (*mic_local)(bool on);
++#endif
+ } hal_audio_t;
+ 
+ #endif
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 05006d1d..0f0f9346 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -359,7 +359,13 @@ m17VoiceC1600Test: M17VOICE_TEST_GAIN = $(CORE)/radio/mic_gain.c $(CORE)/m17/m17
+ m17VoiceC1600Test: $(ROOT)/m17link_codec/c2x1600.h
+ m17VoiceTxTest m17VoiceC1600Test: $(CORE)/radio/mic_gain.c $(CORE)/m17/m17_engine.c $(CORE)/radio/mic_gain.h $(CORE)/dsp/miclimit.h \
+                 $(CORE)/dsp/hpf1.h
+-m17VoiceTest m17VoiceTxTest m17VoiceC1600Test: $(M17VOICE_TEST_SRC) $(wildcard $(CORE)/m17/*.h) $(M17_CODEC_DIR)/include/c2fx.h \
++# DM32-M17-Link Phase 22C (overlay 1300): the 1600 suite with the Audio Test's use of the voice path
++TESTS   += m17VoiceAtestTest
++m17VoiceAtestTest: M17VOICE_TEST_FLAGS = -DCONFIG_M17_STATIC_CODEC=1 -DCONFIG_M17LINK_C2_1600=1 -DCONFIG_M17LINK_APPS=1 \
++	-DCONFIG_M17LINK_AUDIO_TEST=3 -I$(ROOT)/m17link_codec
++m17VoiceAtestTest: M17VOICE_TEST_GAIN = $(CORE)/radio/mic_gain.c $(CORE)/m17/m17_engine.c
++m17VoiceAtestTest: $(ROOT)/m17link_codec/c2x1600.h $(CORE)/radio/mic_gain.c $(CORE)/m17/m17_engine.c $(CORE)/dsp/miclimit.h
++m17VoiceTest m17VoiceTxTest m17VoiceC1600Test m17VoiceAtestTest: $(M17VOICE_TEST_SRC) $(wildcard $(CORE)/m17/*.h) $(M17_CODEC_DIR)/include/c2fx.h \
+                             $(CORE)/air/air_framer.h $(CORE)/debuglink/debuglink_view_m17_rx.h
+ 	$(CC) $(CFLAGS) -I$(ROOT)/hal -I$(M17_CODEC_DIR)/include -Wshadow -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 \
+ 		-DCONFIG_M17_PACKET=0 $(M17VOICE_TEST_FLAGS) -o $@ $(M17VOICE_TEST_SRC) $(M17VOICE_TEST_GAIN) -lm
+@@ -515,6 +521,7 @@ run: $(TESTS)
+ 	./m17VoiceTest
+ 	./m17VoiceTxTest
+ 	./m17VoiceC1600Test
++	./m17VoiceAtestTest
+ 	./m17VoiceHpfTest
+ 	./m17VoiceBeepTest
+ 	./hrc6000AirTest
+@@ -1295,6 +1302,28 @@ run: run-m17l-input
+ uiSimVmsg: $(M17L_SIM_DEPS)
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=$(M17L_HOME) $(M17L_DM32) -DM17L_VMSG_PROTOTYPE=1 -DCONFIG_M17LINK_VMSG_SIM=1
+ run: run-m17l-vmsg
++# DM32-M17-Link Phase 22C (overlay 1300, docs/phase22c): the Audio Test's screens at every level, the radio's side in
++# sim/m17l_atest_sim.c (synthetic audio, run from the UI tick) and the real engine, owner and codecs. Not in any image
++ATEST_LEVEL ?= 3
++ATEST_SIM_SRC := $(CORE)/m17link/m17link_atest_ui.c sim/m17l_atest_sim.c $(M17_CODEC_SRC) $(M17_CODEC_ENC_SRC) \
++		$(M17_CODEC_DSP) $(ROOT)/m17link_codec/c2x1600.c $(ROOT)/m17link_codec/c2x1600_env.c
++ATEST_SIM_FLAGS = -DCONFIG_M17LINK_AUDIO_TEST=$(ATEST_LEVEL) -DM17L_ATEST_LEVEL=$(ATEST_LEVEL) \
++		$(if $(filter 2 3,$(ATEST_LEVEL)),-DM17L_AUDIO_DIAG=1) -DM17L_ATEST_SIM=1 -DCONFIG_M17_STATIC_CODEC=1 \
++		-DC2FX_EXTERNAL_DSP $(M17_CODEC_INC) -I$(M17_CODEC_DIR)/include -I$(ROOT)/m17link_codec -I$(CORE)/mbe -I$(ROOT)/hal
++uiSimAtest uiSimAtest1 uiSimAtest2: $(M17L_SIM_DEPS) $(ATEST_SIM_SRC) $(ROOT)/m17link_apps/m17l_atest.h
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=$(M17L_HOME) $(M17L_DM32) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) -lm
++uiSimAtest1: ATEST_LEVEL = 1
++uiSimAtest2: ATEST_LEVEL = 2
++run: run-m17l-atest
++run-m17l-atest: uiSimAtest uiSimAtest1
++	./uiSimAtest --geom 240x320 --out out/m17l-atest.png --script "dlmode:m17 ok 6 0 down down down down ok expect:screen=m17a-atest expect:shows=Microphone expect:shows=3200" > /dev/null
++	./uiSimAtest --geom 240x320 --out out/m17l-atest.png --script "dlmode:m17 ok 6 0 down down down down ok ok wait:1000 expect:screen=m17a-atest-run expect:shows=Measuring ok wait:500 expect:shows=Idle back expect:screen=m17a-atest" > /dev/null
++	./uiSimAtest --geom 240x320 --out out/m17l-atest.png --script "dlmode:m17 ok 6 0 down down down down ok down down ok wait:2000 expect:shows=Recording ok wait:600 expect:shows=ready back down down ok wait:1000 expect:shows=Playing wait:2000 expect:shows=Playback expect:shows=ready" > /dev/null
++	./uiSimAtest --geom 240x320 --out out/m17l-atest.png --script "dlmode:m17 ok 6 0 down down down down ok down down down ok wait:1500 back back expect:screen=m17link ok expect:screen=m17a-atest expect:shows=No_recording" > /dev/null
++	./uiSimAtest --geom 240x320 --out out/m17l-atest.png --script "dlmode:m17 ok 6 0 down down down down ok ok wait:500 pttdown wait:500 pttup wait:300 expect:hides=Measuring" > /dev/null
++	./uiSimAtest --geom 240x320 --out out/m17l-atest.png --script "ok 6 0 down down down down ok ok wait:300 expect:screen=m17a-atest" > /dev/null
++	./uiSimAtest --geom 240x320 --out out/m17l-atest.png --script "dlmode:m17 ok 6 0 down down down down ok down down down down down ok expect:screen=m17a-atest-stats expect:shows=Codec" > /dev/null
++	./uiSimAtest1 --geom 240x320 --out out/m17l-atest1.png --script "dlmode:m17 ok 6 0 down down down down ok expect:screen=m17a-atest expect:hides=3200 expect:shows=Microphone" > /dev/null
+ run-m17l-vmsg: uiSimVmsg
+ 	./uiSimVmsg --geom 240x320 --out out/m17l-vmsg.png --script "ok 8 up ok expect:screen=m17a-vmsg-sim expect:shows=SIMULATION ok ok ok ok ok expect:shows=6144 expect:shows=cut" > /dev/null
+ run-m17l-input: m17lInputTestD m17lInputTestE m17lInputTestNoUx m17lInputTestB
+diff --git a/tests/host/m17VoiceTest.c b/tests/host/m17VoiceTest.c
+index 0f0aba6a..29a7d587 100644
+--- a/tests/host/m17VoiceTest.c
++++ b/tests/host/m17VoiceTest.c
+@@ -59,8 +59,22 @@ static void fake_stop(void)
+ static void fake_speaker(bool on) { spk_on = on; }
+ static uint32_t reprimes;	// the board's speaker re-primes (hal_audio_t.spk_reprimes)
+ static uint32_t fake_reprimes(void) { return reprimes; }
++#if CONFIG_M17LINK_AUDIO_TEST
++// DM32-M17-Link (overlay 1300): the board's microphone route for the Audio Test
++static bool mic_routed;
++static int mic_calls;
++static void fake_mic_local(bool on)
++{
++	mic_routed = on;
++	mic_calls++;
++}
++#define FAKE_MIC_LOCAL	, .mic_local = fake_mic_local
++static const hal_audio_t audio_nomic = { .start = fake_start, .stop = fake_stop, .speaker_pcm = fake_speaker };
++#else
++#define FAKE_MIC_LOCAL
++#endif
+ static const hal_audio_t audio = { .start = fake_start, .stop = fake_stop, .speaker_pcm = fake_speaker,
+-				   .spk_reprimes = fake_reprimes };
++				   .spk_reprimes = fake_reprimes FAKE_MIC_LOCAL };
+ 
+ static int inits, decodes, nulls, null_run, nplayed;
+ static uint8_t played[64];
+@@ -1727,6 +1741,224 @@ static void test_c1600_release(void *scratch, void *state, void *queues)
+ }
+ #endif
+ 
++#if CONFIG_M17LINK_AUDIO_TEST
++// DM32-M17-Link Phase 22C (overlay 1300): the Audio Test borrows the idle voice path (m17VoiceDiagRequest)
++static int diag_calls, diag_raw, diag_pcm;
++static bool diag_sound;
++static int16_t diag_last_pcm_peak;
++
++static bool diag_fn(const int16_t *raw, const int16_t *pcm, int16_t *out, void *ctx)
++{
++	(void)ctx;
++	diag_calls++;
++	diag_raw += raw != NULL;
++	diag_pcm += pcm != NULL;
++	diag_last_pcm_peak = 0;
++	for (int i = 0; pcm != NULL && i < AUDIO_BLOCK_SAMPLES; i++) {
++		int16_t a = (int16_t)(pcm[i] < 0 ? -pcm[i] : pcm[i]);
++		if (a > diag_last_pcm_peak)
++			diag_last_pcm_peak = a;
++	}
++	for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
++		out[i] = diag_sound ? (int16_t)(i * 50) : 0;
++	return diag_sound;
++}
++
++// One audio block through the stream's registered callback, with a 1 kHz tone on the mic
++static void diag_block(void)
++{
++	int16_t mic[AUDIO_BLOCK_SAMPLES];
++
++	for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
++		mic[i] = sine_1k(8000, i);
++	memset(spk, 0, sizeof spk);
++	in_callback = true;
++	if (pcm_cb != NULL)
++		pcm_cb(mic, spk, pcm_ctx);
++	in_callback = false;
++}
++
++static bool spk_silent(void)
++{
++	for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
++		if (spk[i] != 0)
++			return false;
++	return true;
++}
++
++static void diag_reset(void)
++{
++	diag_calls = diag_raw = diag_pcm = 0;
++	diag_sound = false;
++	mic_calls = 0;
++}
++
++// Granted on an idle path: the codec is the test's, the stream runs and the mic is routed until Release and a poll
++static void test_diag_grant(void *scratch, void *state, void *queues)
++{
++	m17VoiceEnd();
++	diag_reset();
++	CHECK(m17VoiceDiagRequest(true, diag_fn, NULL) == M17_DIAG_R_NO_SESSION, "a request without a session");
++	CHECK(!m17VoiceDiagActive(), "a refused request left the test active");
++	begin_at(scratch, state, queues);
++	CHECK(m17VoiceDiagRequest(true, NULL, NULL) != M17_DIAG_R_NONE, "a request without a block function");
++	m17VoiceInit(&audio_nomic);
++	CHECK(!m17VoiceDiagHasMic(), "a board without the route reports a microphone");
++	CHECK(m17VoiceDiagRequest(true, diag_fn, NULL) == M17_DIAG_R_NO_MIC, "a mic request on a board without the route");
++	m17VoiceInit(&audio);
++	CHECK(m17VoiceDiagHasMic(), "the route was not seen");
++
++	CHECK(m17VoiceDiagRequest(true, diag_fn, NULL) == M17_DIAG_R_NONE, "an idle path refused the test");
++	CHECK(m17VoiceDiagActive() && !running && !mic_routed, "the request acted before the radio task's poll");
++	CHECK(m17VoiceDiagRequest(true, diag_fn, NULL) == M17_DIAG_R_BUSY, "a second request while one is pending");
++	m17VoicePoll();
++	CHECK(running && starts == 1 && mic_routed && m17VoiceDiagRefused() == M17_DIAG_R_NONE, "the grant");
++	CHECK(!m17VoiceBenchEnter(), "the bench took the codec from the Audio Test");
++	diag_block();
++	CHECK(diag_calls == 1 && diag_raw == 1 && diag_pcm == 1, "the block did not reach the test");
++	CHECK(diag_last_pcm_peak > 0 && diag_last_pcm_peak <= MICLIMIT_CEILING, "the PCM is not the limited mic: %d",
++	      diag_last_pcm_peak);
++	CHECK(spk_silent() && !spk_on, "the speaker sounded while the test asked for silence");
++	diag_sound = true;
++	diag_block();
++	CHECK(!spk_silent() && spk_on, "the test's playback did not reach the speaker");
++	for (int i = 0; i < 20; i++) {
++		m17VoicePoll();
++		diag_block();
++	}
++	CHECK(running && stops == 0 && diag_calls == 22, "a poll stopped the granted test");
++
++	m17VoiceDiagRelease();
++	diag_block();
++	CHECK(diag_calls == 22 && spk_silent(), "a block reached the test after Release");
++	CHECK(m17VoiceDiagActive() && running, "the radio task's part was given back outside its poll");
++	m17VoicePoll();
++	CHECK(!running && stops == 1 && !mic_routed && !spk_on && !m17VoiceDiagActive(), "Release did not give back");
++	CHECK(m17VoiceBenchEnter(), "the codec was not released");
++	m17VoiceBenchLeave();
++	m17VoicePoll();
++	CHECK(starts == 1 && stops == 1, "an idle poll after the test touched the stream");
++
++	// Without the microphone: no route, no samples
++	diag_reset();
++	CHECK(m17VoiceDiagRequest(false, diag_fn, NULL) == M17_DIAG_R_NONE, "a test-signal request");
++	m17VoicePoll();
++	diag_block();
++	CHECK(running && !mic_routed && mic_calls == 0 && diag_calls == 1 && diag_raw == 0 && diag_pcm == 0,
++	      "the test signal opened the microphone");
++	m17VoiceDiagRelease();
++	m17VoicePoll();
++	CHECK(!running && !m17VoiceDiagActive(), "the test-signal run was not given back");
++	m17VoiceEnd();
++}
++
++// A received call, a transmission, the session's end or a failed start: the test never holds a busy path
++static void test_diag_busy(void *scratch, void *state, void *queues)
++{
++	// A call queued: refused, nothing touched
++	begin_at(scratch, state, queues);
++	diag_reset();
++	play_one(0x61, 0x62, 0x63, 0x64);
++	CHECK(m17VoiceDiagRequest(true, diag_fn, NULL) == M17_DIAG_R_NONE, "the request itself");
++	m17VoicePoll();
++	CHECK(m17VoiceDiagRefused() == M17_DIAG_R_BUSY && !m17VoiceDiagActive() && !mic_routed && mic_calls == 0,
++	      "a test during a call");
++	m17VoiceEnd();
++
++	// A call arriving during the test: the test gives way and the call plays
++	begin_at(scratch, state, queues);
++	diag_reset();
++	m17VoiceDiagRequest(true, diag_fn, NULL);
++	m17VoicePoll();
++	CHECK(running && mic_routed, "grant before the call");
++	set_type(M17_TYPE_STREAM | M17_TYPE_VOICE);
++	hk->rx_start(&rx, NULL);
++	feed(1, 0, 0x71, 0x72);
++	feed(2, 0, 0x73, 0x74);
++	diag_block();
++	CHECK(diag_calls == 1, "the test's block");
++	m17VoicePoll();
++	CHECK(m17VoiceDiagRefused() == M17_DIAG_R_PREEMPTED && !mic_routed && !m17VoiceDiagActive(),
++	      "a received call did not take the path back");
++	m17VoicePoll();
++	CHECK(running, "the call's stream did not start after the test");
++	diag_block();
++	CHECK(diag_calls == 1, "the test ran during the call");
++	m17VoiceEnd();
++
++	// PTT: the transmission takes the path at once, the test is gone before the encoder starts
++	begin_at(scratch, state, queues);
++	diag_reset();
++	m17VoiceDiagRequest(true, diag_fn, NULL);
++	m17VoicePoll();
++	CHECK(running && mic_routed, "grant before PTT");
++	CHECK(m17VoiceTxStart(&encoder), "PTT was refused during the Audio Test");
++	CHECK(m17VoiceDiagRefused() == M17_DIAG_R_PREEMPTED && !mic_routed && !m17VoiceDiagActive(),
++	      "PTT did not take the path back");
++	CHECK(running, "the transmission has no stream");
++	tx_block(1000);
++	CHECK(diag_calls == 0, "a transmission's block reached the test");
++	CHECK(m17VoiceDiagRequest(true, diag_fn, NULL) == M17_DIAG_R_NONE, "the request itself during TX");
++	m17VoicePoll();
++	CHECK(m17VoiceDiagRefused() == M17_DIAG_R_BUSY && !mic_routed, "a test started during a transmission");
++	m17VoiceTxStop();
++	m17VoiceEnd();
++
++	// A mode or channel change ends the session: the test is given back with it
++	begin_at(scratch, state, queues);
++	diag_reset();
++	m17VoiceDiagRequest(true, diag_fn, NULL);
++	m17VoicePoll();
++	m17VoiceEnd();
++	CHECK(!running && !mic_routed && !m17VoiceDiagActive() && m17VoiceDiagRefused() == M17_DIAG_R_PREEMPTED,
++	      "the session's end left the test holding the path");
++	CHECK(m17VoiceBenchEnter(), "the session's end kept the codec");
++	m17VoiceBenchLeave();
++
++	// The stream does not start: refused, the codec and the route given back
++	begin_at(scratch, state, queues);
++	diag_reset();
++	start_fails = true;
++	m17VoiceDiagRequest(true, diag_fn, NULL);
++	m17VoicePoll();
++	start_fails = false;
++	CHECK(m17VoiceDiagRefused() == M17_DIAG_R_BUSY && !mic_routed && !m17VoiceDiagActive(), "a failed start");
++	CHECK(m17VoiceBenchEnter(), "a failed start kept the codec");
++	m17VoiceBenchLeave();
++
++	// The bench holds the codec: refused
++	CHECK(m17VoiceBenchEnter(), "bench");
++	m17VoiceDiagRequest(false, diag_fn, NULL);
++	m17VoicePoll();
++	CHECK(m17VoiceDiagRefused() == M17_DIAG_R_BUSY && !running, "a test over the bench");
++	m17VoiceBenchLeave();
++	m17VoiceEnd();
++}
++
++// Many grant and release cycles: every start has its stop, every route its release
++static void test_diag_cycles(void *scratch, void *state, void *queues)
++{
++	begin_at(scratch, state, queues);
++	diag_reset();
++	int ok = 0;
++	for (int i = 0; i < 1000; i++) {
++		if (m17VoiceDiagRequest((i & 1) != 0, diag_fn, NULL) != M17_DIAG_R_NONE)
++			continue;
++		m17VoicePoll();
++		diag_block();
++		diag_block();
++		m17VoiceDiagRelease();
++		m17VoicePoll();
++		ok += !m17VoiceDiagActive() && !running && !mic_routed;
++	}
++	CHECK(ok == 1000 && starts == 1000 && stops == 1000 && mic_calls == 1000 && diag_calls == 2000,
++	      "cycles: %d ok, %d starts, %d stops, %d route calls, %d blocks", ok, starts, stops, mic_calls, diag_calls);
++	CHECK(m17VoiceBenchEnter(), "the codec after the cycles");
++	m17VoiceBenchLeave();
++	m17VoiceEnd();
++}
++#endif
++
+ int main(void)
+ {
+ 	static uint64_t scratch[8];
+@@ -1773,13 +2005,18 @@ int main(void)
+ 		test_c1600_rx(scratch, state16, queues);
+ 		test_c1600_tx(scratch, state16, queues);
+ 		test_c1600_release(scratch, state16, queues);
++#if CONFIG_M17LINK_AUDIO_TEST
++		test_diag_grant(scratch, state16, queues);
++		test_diag_busy(scratch, state16, queues);
++		test_diag_cycles(scratch, state16, queues);
++#endif
+ 	}
+ #endif
+ #else
+ 	CHECK(hk->tx_voice == NULL && !m17VoiceTxStart(state), "decoder-only voice exposed an encoder");
+ #endif
+ 
+-	printf("# %s: %d checks, %s\n", CONFIG_M17LINK_C2_1600 ? "m17VoiceC1600Test" :
++	printf("# %s: %d checks, %s\n", CONFIG_M17LINK_AUDIO_TEST ? "m17VoiceAtestTest" : CONFIG_M17LINK_C2_1600 ? "m17VoiceC1600Test" :
+ 	       CONFIG_M17_STATIC_CODEC ? "m17VoiceTxTest" : "m17VoiceTest",
+ 	       checks, failures ? "FAILED" : "PASSED");
+ 	return failures ? 1 : 0;
+diff --git a/tools/stack_check_edges.txt b/tools/stack_check_edges.txt
+index c73ac62b..04ba18db 100644
+--- a/tools/stack_check_edges.txt
++++ b/tools/stack_check_edges.txt
+@@ -55,3 +55,6 @@ ptr pcm_cb p25VoiceAudioBlock
+ 
+ # DM32-M17-Link (core/m17link): the TNC writes KISS bytes through its HAL's host_write, inside the PUTB/FLUSH macros
+ call out_frame3 core/m17link/m17link_port.c:hal_write
++
++# DM32-M17-Link (overlay 1300): a screen's leave hook, run for each screen that leaves the stack (ui_app.c left)
++call left core/ui/ui_menus.c:bt_leave core/ui/ui_satellite.c:satellite_leave core/m17link/m17link_atest_ui.c:at_leave core/m17link/m17link_atest_ui.c:run_leave

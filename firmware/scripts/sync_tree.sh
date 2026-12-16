@@ -5,6 +5,7 @@
 #   firmware/host_interface -> core/m17link/m17_tnc.[ch], m17link_port.[ch]   (TNC, port layer; host-tested here)
 #   firmware/rf_tree     -> the tree as is                    (RadioFoundry bindings)
 #   firmware/apps        -> m17link_apps/m17l_*.[ch]           (messenger, link tester, scope; built only with CONFIG_M17LINK_APPS)
+#   tools/audio-lab/native/adiag -> m17link_apps/m17l_adiag.[ch] (Phase 22C engine; compiled only with CONFIG_M17LINK_AUDIO_TEST >= 2)
 #   research/codec2/c2x1600 -> m17link_codec/c2x1600{,_env}.[ch] (Codec 2 1600 on c2fx; built only with CONFIG_M17LINK_C2_1600)
 #   firmware/scripts/sync_tree.sh [tree]
 set -eu
@@ -19,5 +20,7 @@ mkdir -p "$DST/m17link_codec"
 for f in c2x1600.c c2x1600.h c2x1600_env.c c2x1600_env.h; do cp "$ROOT/research/codec2/c2x1600/$f" "$DST/m17link_codec/$f"; done
 mkdir -p "$DST/m17link_apps"
 for f in "$HERE"/apps/m17l_*.c "$HERE"/apps/m17l_*.h; do cp "$f" "$DST/m17link_apps/"; done
+# Phase 22C: the audio diagnostic engine (canonical in the audio lab), used by the Audio Test (CONFIG_M17LINK_AUDIO_TEST)
+for f in m17l_adiag.c m17l_adiag.h; do cp "$ROOT/tools/audio-lab/native/adiag/$f" "$DST/m17link_apps/$f"; done
 (cd "$HERE/rf_tree" && find . -type f) | while read -r f; do mkdir -p "$DST/$(dirname "$f")"; cp "$HERE/rf_tree/$f" "$DST/$f"; done
 echo "synced DM32-M17-Link sources into $DST"

@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: MIT */
 /* Copyright (c) 2026 The DM32-M17-Link Authors */
 /*
- * M17Link local audio diagnostics ("Audio Test"), Phase 22B. A CANDIDATE for an optional firmware feature; today it is
- * built only by the host audio lab (tools/audio-lab/native) and its tests. No firmware profile links it.
+ * M17Link local audio diagnostics ("Audio Test"), Phase 22B/22C. Built by the host audio lab (tools/audio-lab/native)
+ * and, since Phase 22C, linked into the firmware only when CONFIG_M17LINK_AUDIO_TEST is 2 or 3 (overlay 1300,
+ * copied in by firmware/scripts/sync_tree.sh). No profile turns that switch on by default.
  *
  * Compile-time switch: M17L_AUDIO_DIAG. Without it (or with it 0) this file and m17l_adiag.c compile to nothing, so a
  * build that copies them in by accident gains no code and no RAM.
