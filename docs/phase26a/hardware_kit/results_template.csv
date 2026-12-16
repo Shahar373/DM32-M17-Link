@@ -1,0 +1,34 @@
+﻿test_id,group,title,firmware_identity,date,expected,observed,result,notes,snapshot,title_he,expected_he
+A1,A,Install,,,"It ends with ""Installed. Next: START_DIAGNOSTICS_DEMO.bat""; a .venv folder exists next to it; nothing is installed system-wide.",,NOT TESTED,,,התקנה,"מסתיים ב-""Installed. Next: START_DIAGNOSTICS_DEMO.bat""; נוצרה תיקיית .venv לידו; שום דבר לא הותקן ברמת המערכת."
+A2,A,Demo dashboard offline,,,"The dashboard opens with the SYNTHETIC banner, in English and Hebrew, dark and light.",,NOT TESTED,,,לוח הדגמה ללא רשת,"הלוח נפתח עם הכיתוב SYNTHETIC, באנגלית ובעברית, בערכה כהה ובהירה."
+A3,A,Self-check,,,"python OK, pyserial OK, dashboard OK; exit code 0.",,NOT TESTED,,,בדיקה עצמית,"python OK, pyserial OK, dashboard OK; קוד יציאה 0."
+A4,A,Backup analyzer on synthetic images,,,"A line starting ""selftest (SYNTHETIC)"" with ""inputs unchanged"" and ""private markers in outputs: 0""; no report calls a region free.",,NOT TESTED,,,מנתח הגיבויים על תמונות סינתטיות,"שורה שמתחילה ב-""selftest (SYNTHETIC)"" ובה ""inputs unchanged"" ו-""private markers in outputs: 0""; אף דוח לא מסמן אזור כפנוי."
+B1,B,Find the cable's port,,,One CH340 port is listed (for example COM5).,,NOT TESTED,,,איתור יציאת הכבל,מופיעה יציאת CH340 אחת (למשל COM5).
+B2,B,First snapshot,,,A snapshot JSON and an HTML report are saved under results\; schema 1; the firmware identity matches the installed build.,,NOT TESTED,,,תמונת מצב ראשונה,קובץ JSON ודוח HTML נשמרים תחת results\; schema 1; זהות הקושחה תואמת את הגרסה המותקנת.
+B3,B,Uptime and reset reason,,,Uptime grew by about 120 s; reset reason unchanged; no crash record.,,NOT TESTED,,,זמן פעולה וסיבת אתחול,זמן הפעולה גדל בכ-120 שניות; סיבת האתחול לא השתנתה; אין רשומת קריסה.
+B4,B,Heap and stacks,,,Heap free and lowest-ever are shown; every task's stack free (runtime high-water mark) is at least 128 B; the stacks source is m17_stack or tasks (runtime marks).,,NOT TESTED,,,ערימה ומחסניות,מוצגים הזיכרון הפנוי בערימה והנמוך ביותר אי פעם; לכל משימה נותרו לפחות 128 בתים במחסנית (סימן מים בזמן ריצה); מקור המחסניות הוא m17_stack או tasks (מדידה בזמן ריצה).
+B5,B,Error log,,,"No entries after a clean power-up, or only explained ones (for example battery low).",,NOT TESTED,,,יומן שגיאות,"אין רשומות אחרי הדלקה נקייה, או רק רשומות מוסברות (למשל סוללה חלשה)."
+B6,B,No transmission while collecting,,,The TX LED never lights; the SDR shows no carrier.,,NOT TESTED,,,אין שידור בזמן האיסוף,נורת השידור לא נדלקת; ה-SDR לא מראה נושא.
+C1,C,Open Device info,,,"The screen opens at 240x320 with the title ""Device info"".",,NOT TESTED,,,פתיחת מידע על המכשיר,"המסך נפתח ב-240x320 עם הכותרת ""מידע על המכשיר""."
+C2,C,Scroll every row,,,All rows are readable; nothing is cut off; a dash marks a value the radio does not measure.,,NOT TESTED,,,גלילה בכל השורות,כל השורות קריאות; שום דבר לא חתוך; מקף מסמן ערך שהמכשיר לא מודד.
+C3,C,Hebrew layout,,,"Labels are right-aligned, numbers and units read left to right.",,NOT TESTED,,,פריסה בעברית,"התוויות מיושרות לימין, מספרים ויחידות נקראים משמאל לימין."
+C4,C,Back and no side effects,,,The previous screen returns; no setting changed.,,NOT TESTED,,,חזרה וללא תופעות לוואי,המסך הקודם חוזר; אף הגדרה לא השתנתה.
+D1,D,Battery voltage,,,dd.batt_mv within 100 mV of the meter.,,NOT TESTED,,,מתח הסוללה,"dd.batt_mv בטווח של 100 מ""ו מהמודד."
+D2,D,Percent and level,,,They agree; a dash if this build does not estimate percent.,,NOT TESTED,,,אחוז ורמה,הם תואמים; מקף אם הבנייה הזו לא מעריכה אחוז.
+D3,D,Charging flag,,,"A dash both times: the DM32's power interface does not report charging (an unsupported value, shown honestly). Note it if a number appears.",,NOT TESTED,,,דגל טעינה,"מקף בשתי הפעמים: ממשק המתח של DM32 לא מדווח על טעינה (ערך שלא נתמך, ומוצג ככזה). רשמו אם מופיע מספר."
+E1,E,GPS present and enabled,,,present = 1; enabled follows the setting.,,NOT TESTED,,,GPS קיים ומופעל,present = 1; enabled תואם להגדרה.
+E2,E,Fix and satellites,,,"fix = 1, satellites > 0, fix age below 5000 ms.",,NOT TESTED,,,קיבוע ולוויינים,"fix = 1, מספר לוויינים גדול מ-0, גיל הקיבוע מתחת ל-5000 מ""ש."
+E3,E,No coordinates,,,None of them is in any saved file.,,NOT TESTED,,,אין קואורדינטות,אף אחד מהם לא מופיע באף קובץ שנשמר.
+F1,F,Audio test section,,,The Audio Test card shows 22 values; dat.dropped = 0.,,NOT TESTED,,,מקטע בדיקת השמע,כרטיס בדיקת השמע מציג 22 ערכים; dat.dropped = 0.
+F2,F,Audio test counters,,,sessions and blocks grew; errors unchanged; state idle or recorded.,,NOT TESTED,,,מוני בדיקת השמע,sessions ו-blocks גדלו; errors לא השתנה; state הוא idle או recorded.
+F3,F,Codec timing,,,codec_max_us is below one 20 ms frame (20000 us); underruns 0.,,NOT TESTED,,,תזמון הקודק,"codec_max_us מתחת למסגרת אחת של 20 מ""ש (20000 מיקרו-שניות); underruns 0."
+F4,F,Audio stays local,,,No transmission.,,NOT TESTED,,,השמע נשאר מקומי,אין שידור.
+G1,G,SDR monitor,,,No carrier from the radio at any time.,,NOT TESTED,,,ניטור SDR,אין נושא מהמכשיר בשום שלב.
+G2,G,Receive counters,,,The radio's receive state changed; no error log entry; the snapshot holds no message contents.,,NOT TESTED,,,מוני קליטה,מצב הקליטה של המכשיר השתנה; אין רשומה ביומן השגיאות; תמונת המצב לא מכילה תוכן הודעות.
+H1,H,Eight hours idle,,,Uptime about 28800 s more; no reset; no crash record.,,NOT TESTED,,,שמונה שעות במנוחה,זמן הפעולה גדל בכ-28800 שניות; אין אתחול; אין רשומת קריסה.
+H2,H,Heap trend,,,Heap lowest-ever did not fall by more than 256 B.,,NOT TESTED,,,מגמת הערימה,הערך הנמוך ביותר של הערימה לא ירד ביותר מ-256 בתים.
+H3,H,Stack trend,,,No task's free stack fell by more than 64 B; none below 128 B.,,NOT TESTED,,,מגמת המחסניות,בשום משימה המחסנית הפנויה לא ירדה ביותר מ-64 בתים; אף אחת לא מתחת ל-128 בתים.
+H4,H,Repeated collection,,,Every collection succeeds; the radio stays responsive; no error log entry.,,NOT TESTED,,,איסוף חוזר,כל האיסופים מצליחים; המכשיר נשאר מגיב; אין רשומה ביומן השגיאות.
+I1,I,Before and after,,,"Only expected changes: uptime, counters, battery.",,NOT TESTED,,,לפני ואחרי,"רק שינויים צפויים: זמן פעולה, מונים, סוללה."
+I2,I,Backups unchanged,,,Only regions the owner expects (for example message storage) differ; the diagnostics wrote nothing.,,NOT TESTED,,,גיבויים ללא שינוי,רק אזורים שהבעלים מצפים להם (למשל אחסון הודעות) שונים; האבחון לא כתב דבר.
+I3,I,Export the results,,,A file m17link-hwkit-results-<date>.json is downloaded.,,NOT TESTED,,,ייצוא התוצאות,יורד קובץ m17link-hwkit-results-<date>.json.
