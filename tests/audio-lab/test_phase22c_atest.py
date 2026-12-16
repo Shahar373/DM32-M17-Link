@@ -7,6 +7,7 @@ as the firmware overlay does; the "microphone" is generated in the test."""
 import os
 import re
 import shutil
+import sys
 import subprocess
 from pathlib import Path
 
@@ -208,3 +209,46 @@ def test_overlay_never_encodes_for_the_air_in_the_diagnostic_route():
     body = m.group(0)
     for word in ("tx_block", "c2fx_encode", "tx_enc", "m17_engine", "queue", "ptt"):
         assert word not in body, word
+
+
+# ------------------------------------------------------------------------------------------------ offline reproduction
+@pytest.mark.parametrize("engine", ENGINES)
+def test_offline_reproduction_follows_the_radio_pool(tmp_path, engine):
+    from audiolab import atest_offline as ao
+    raw, pcm = ao.source_synthetic("male", 2.0)
+    rep = ao.reproduce(raw, pcm, tmp_path, pool=ao.RADIO_POOL, engine=engine, name="t")
+    m = {r["mode"]: r for r in rep["modes"]}
+    assert rep["label"] == "HOST/SIMULATION"
+    assert m["original_pcm16"]["capacity_ms"] == 0 and m["original_pcm16"]["err"] == "NO_MEMORY"
+    assert m["original_alaw"]["recorded_ms"] == 1000 and m["original_alaw"]["truncated"]
+    for k in ("c3200", "c1600", "c1600_fix"):
+        assert m[k]["capacity_ms"] == 10000 and m[k]["recorded_ms"] == 2000 and not m[k]["truncated"]
+        assert (tmp_path / m[k]["wav"]).exists()
+    assert (tmp_path / "t_report.json").exists()
+
+
+@needs_native
+def test_offline_silence_shows_the_1600_click_and_its_fix():
+    from audiolab import atest_offline as ao
+    raw = np.full(16000, 2750, dtype=np.int16)
+    pcm, _ = rfdsp.m17_tx_chain(raw, rfdsp.m17_gain_q8())
+    rep = ao.reproduce(raw[:pcm.size], pcm, None, pool=65536, engine="native", modes=("c1600", "c1600_fix"))
+    m = {r["mode"]: r for r in rep["modes"]}
+    assert m["c1600"]["out_peak_dbfs"] > -36                 # the start-up click (about -30.7 dBFS)
+    assert m["c1600_fix"]["out_peak_dbfs"] < -45             # gone with the neutral frame
+
+
+def test_cli_atest_writes_wavs_and_a_report(tmp_path):
+    from audiolab import cli
+    assert cli.main(["atest", "--seconds", "1.5", "--out", str(tmp_path)]) == 0
+    assert (tmp_path / "synthetic_male_report.json").exists()
+    assert len(list(tmp_path.glob("synthetic_male_*.wav"))) >= 3
+    assert cli.main(["atest", "--pool", "1000", "--out", str(tmp_path)]) == 2
+
+
+def test_committed_comparison_matches_the_generator():
+    r = subprocess.run([sys.executable, str(LAB / "scripts" / "make_phase22c_audio.py"), "--check"],
+                       capture_output=True, text=True)
+    if not HAVE_NATIVE:
+        pytest.skip("the committed results come from the native engine")
+    assert r.returncode == 0, r.stderr

@@ -295,6 +295,23 @@ def cmd_selftest(a) -> int:
     return 0
 
 
+def cmd_atest(a) -> int:
+    from . import atest_offline as ao
+    if not 1024 <= a.pool <= 65536 or a.pool % 8:
+        print("ERROR: --pool must be 1024 .. 65536 bytes, a multiple of 8 (as CONFIG_M17LINK_AUDIO_TEST_POOL)")
+        return 2
+    if a.wav:
+        raw, pcm = ao.source_from_wav(a.wav, a.chain)
+        name = Path(a.wav).stem
+    else:
+        raw, pcm = ao.source_synthetic(a.voice, a.seconds)
+        name = f"synthetic_{a.voice}"
+    rep = ao.reproduce(raw, pcm, a.out, pool=a.pool, engine=a.engine, name=name)
+    print(ao.summary(rep))
+    print(f"WAV files and {name}_report.json in {a.out}")
+    return 0
+
+
 def main(argv=None) -> int:
     _utf8_console()
     p = argparse.ArgumentParser(prog="audiolab", description="M17Link offline audio lab (host only)")
@@ -335,8 +352,17 @@ def main(argv=None) -> int:
     s.add_argument("--out", default=str(Path(__file__).resolve().parents[1] / "recordings" /
                                         time.strftime("cli-%Y%m%d-%H%M%S.wav")))
     s.add_argument("--i-consent", action="store_true")
+    s = sub.add_parser("atest", help="Phase 22C: what the radio's Audio Test would play, for each mode (offline)")
+    s.add_argument("wav", nargs="?", help="a WAV used as the microphone; default: a synthetic voice")
+    s.add_argument("--voice", default="male", choices=["male", "female"])
+    s.add_argument("--seconds", type=float, default=3.0)
+    s.add_argument("--pool", type=int, default=8192, help="recording pool in bytes (the radio's default: 8192)")
+    s.add_argument("--chain", default="radio", choices=["radio", "none"],
+                   help="radio: through the radio's microphone chain first (gain, HPF, limiter); none: as it is")
+    s.add_argument("--engine", default="auto", choices=["auto", "native", "python"])
+    s.add_argument("--out", default=str(Path(__file__).resolve().parents[1] / "results" / "atest"))
     a = p.parse_args(argv)
-    fn = {"serve": cmd_serve, "process": cmd_process, "demo": cmd_demo, "corpus": cmd_corpus,
+    fn = {"atest": cmd_atest, "serve": cmd_serve, "process": cmd_process, "demo": cmd_demo, "corpus": cmd_corpus,
           "selftest": cmd_selftest, "doctor": cmd_doctor, "bench": cmd_bench, "play": cmd_play,
           "record": cmd_record}.get(a.cmd)
     if fn is None:
