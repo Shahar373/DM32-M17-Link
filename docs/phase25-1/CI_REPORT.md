@@ -36,5 +36,5 @@ per-push workflow (weekly `storage-endurance` in `long.yml`; the Phase 25.1 laun
 | `ae6d57d` | PR #11 head after update | 49799585435 / 49799596762 | success |
 | `b043a82` | develop after #11 | 49803017088 | success |
 
-Final rows (the integration PR and develop after it) are added in the final commit of the PR, or recorded in the
-hand-off if they finish after it.
+The integration PR is #15 (`claude/vigilant-brown-lnduzv` → `develop`). Its own CI run and the `develop` run after
+its merge finish after this file is committed, so they are recorded in the session's final report, not here.

@@ -26,7 +26,7 @@ the rehearsal's merged tree (git tree `384ee057`).
 | 2 | #13 Phase 19B Messenger V2 | `feature/messenger-v2` | `80a756a` | `ed894b8` + develop `250de69` → `80a756a` | green (49794172396 push, 49794184325 PR) | `c10b0d6` | 2026-12-16 12:28:40 | green (49796675863) |
 | 3 | #12 Phase 22B audio diagnostics | `feature/audio-loopback` | `72867ac` | `2ce7f65` + develop `c10b0d6` → `72867ac` | green (49796702208 push, 49796711431 PR) | `48d1dba` | 2026-12-16 12:44:26 | green (49799563889) |
 | 4 | #11 Phase 25A Home E.3 | `claude/fervent-newton-brdrgn` | `ae6d57d` | `6bc8d07` + develop `48d1dba` → `ae6d57d` | green (49799585435 push, 49799596762 PR) | `b043a82` | 2026-12-16 13:03:09 | green (49803017088) |
-| 5 | Phase 25.1 integration PR | `claude/vigilant-brown-lnduzv` | see [CI_REPORT.md](CI_REPORT.md) | – | – | – | – | – |
+| 5 | #15 Phase 25.1 integration | `claude/vigilant-brown-lnduzv` | the PR's last commit | based on develop `b043a82` | recorded in the final session report | – | – | – |
 
 All update merges were clean (no conflict). The only file changed by two PRs, `firmware/rf_tree/core/m17link/m17link_ui.c`
 (#13 and #11), merged automatically: the hunks are disjoint ([OVERLAY_AUDIT.md](OVERLAY_AUDIT.md)).
