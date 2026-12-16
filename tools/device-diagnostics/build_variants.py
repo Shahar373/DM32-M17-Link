@@ -35,6 +35,9 @@ SYMS_ANY = ("m17l_diag_begin", "m17l_diag_finish", "m17link_devdiag_view")
 OBJ_SYMS = {"core/m17link/m17link_devdiag_rf.o": ("m17l_devdiag_snapshot", "m17link_devdiag_view"),
             "core/m17link/m17link_devdiag_ui.o": ("m17l_devdiag_screen", "m17l_devdiag_open")}
 IMAGE_STRINGS = (b"Device info", b"dd.schema=")
+# Linked into the image at level 1 and 2 (any binding: LTO may localise or rename them, hence the prefix). The screen
+# is reached only through the UI's screen table, so this proves the table entry is built for this profile
+LINKED_PREFIXES = ("m17l_devdiag_screen",)
 SYMS_FULL = ("m17link_devdiag_audio_view", "m17link_devdiag_err_view", "vPortGetHeapStats")
 
 
@@ -63,6 +66,9 @@ def variant(profile: str, level: int) -> dict:
     for x in IMAGE_STRINGS:
         if (x in image) != (level >= 1):
             problems.append(f"string {x.decode()} {'missing' if level else 'in a disabled image'}")
+    for pre in LINKED_PREFIXES:
+        if any(n.startswith(pre) for n in syms) != (level >= 1):
+            problems.append(f"{pre} {'not linked' if level else 'linked into a disabled image'}")
     if level >= 1:
         for obj, names in OBJ_SYMS.items():
             defined = nm(em.TREE / r["build_dir"] / obj)

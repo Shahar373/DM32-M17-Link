@@ -38,9 +38,9 @@
 #define M17L_DIAG_VER_LEN	32	// firmware version text ("606f3fe-dirty" and the like), NUL included
 #define M17L_DIAG_NAME_LEN	16	// profile, board, preset and task names, NUL included
 
-// ---- the audio interface (versioned; Session 2 provides it, docs/phase26a/AUDIO_INTERFACE.md) -----------------------
+// ---- the audio figures (versioned; docs/phase26a/AUDIO_INTERFACE.md) -----------------------------------------------
 
-#define M17L_DIAG_AUDIO_IFACE	1u	// this struct's layout; a provider with another number is ignored
+#define M17L_DIAG_AUDIO_IFACE	1u	// this struct's layout; a provider with another number is ignored (host tests)
 // present: which fields the provider filled (the rest stay at their sentinel)
 #define M17L_DA_CODEC		0x0001u
 #define M17L_DA_ENC_US		0x0002u	// enc_us_avg, enc_us_peak
@@ -62,7 +62,7 @@ typedef struct {
 	uint16_t iface;		// M17L_DIAG_AUDIO_IFACE
 	uint16_t present;	// M17L_DA_* bits
 	uint8_t codec;		// M17L_DA_CODEC_*
-	uint8_t test_state;	// M17L_DA_TEST_*: the local audio test (Session 2), never a recording
+	uint8_t test_state;	// M17L_DA_TEST_*: unused on the radio (the Audio Test reports in section 53)
 	uint16_t buf_used, buf_cap;	// audio queue occupancy, in frames
 	uint32_t enc_us_avg, enc_us_peak, dec_us_avg, dec_us_peak;	// per 20 ms half, microseconds
 	uint32_t enc_cycles, dec_cycles;	// CPU cycles per frame, where the provider counts them
@@ -157,9 +157,9 @@ typedef struct {
 	uint32_t nmea_good, nmea_bad;
 	// message store (RAM only)
 	uint8_t msg_inbox, msg_inbox_cap, msg_sent, msg_sent_cap;
-	// audio (the interface above; the radio's own counters when no Session 2 provider is registered)
+	// audio (the struct above: on the radio, the voice engine's own counters, level 2 only)
 	m17l_diag_audio_t audio;
-	uint8_t audio_source;	// 0 none, 1 built-in counters, 2 registered provider
+	uint8_t audio_source;	// 0 none, 1 the voice engine's counters (the radio), 2 a test provider (host only)
 	// error log summary (entries in section 52)
 	uint8_t err_used;
 	uint32_t err_total, err_dropped, err_evicted;

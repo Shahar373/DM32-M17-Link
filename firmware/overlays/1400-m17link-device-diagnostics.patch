@@ -132,14 +132,13 @@ index fa112064..37da4476 100644
  	case DL_VIEW_USRP:
  #if CONFIG_NET_USRP
 diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
-index d739d31b..5c2c5f93 100644
+index d739d31b..0dacb83c 100644
 --- a/core/ui/lang/he.po
 +++ b/core/ui/lang/he.po
-@@ -8741,3 +8741,188 @@ msgstr "המכשיר לא יכול להשמיע את הקודק הזה"
- msgctxt "M17A_B_VC_TOAST_GONE"
- msgid "This recording is not on the radio"
- msgstr "ההקלטה הזו לא נמצאת במכשיר"
-+
+@@ -8738,6 +8738,191 @@ msgid "This radio cannot play this codec"
+ msgstr "המכשיר לא יכול להשמיע את הקודק הזה"
+ 
+ #: core/m17link/m17link_chats.h
 +#: core/m17link/m17link_devdiag_ui.c
 +msgctxt "M17D_TITLE"
 +msgid "Device info"
@@ -324,8 +323,12 @@ index d739d31b..5c2c5f93 100644
 +msgctxt "M17D_VAL_NO"
 +msgid "No"
 +msgstr "לא"
++
+ msgctxt "M17A_B_VC_TOAST_GONE"
+ msgid "This recording is not on the radio"
+ msgstr "ההקלטה הזו לא נמצאת במכשיר"
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 1b6ee195..e736c9b8 100644
+index 1b6ee195..68ae65b8 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
 @@ -67,6 +67,9 @@ extern const ui_scr_def_t ui_aprs_screen, ui_aprs_heard_screen, ui_aprs_station_
@@ -338,30 +341,30 @@ index 1b6ee195..e736c9b8 100644
  #if CONFIG_M17LINK_APPS	// core/m17link/m17link_ui.c
  extern const ui_scr_def_t m17a_msgs_screen, m17a_read_screen, m17a_sent_screen, m17a_compose_screen, m17a_to_screen,
  	m17a_quick_screen, m17a_stations_screen, m17a_set_screen, m17a_lt_screen, m17a_lt_ask_screen, m17a_health_screen,
-@@ -10272,6 +10275,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+@@ -10271,6 +10274,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ 	[SCR_INCOMING_CALL] = &incoming_call_screen,
  #endif
  	[SCR_DIAG] = &diag_screen, [SCR_EMERGENCY] = &emergency_screen, [SCR_SCAN] = &scan_screen,
- #if CONFIG_THERMAL
 +#if CONFIG_M17LINK_DEVDIAG
-+	[SCR_M17L_DEVDIAG] = &m17l_devdiag_screen,	// core/m17link/m17link_devdiag_ui.c (overlay 1400)
++	[SCR_M17L_DEVDIAG] = &m17l_devdiag_screen,	// core/m17link/m17link_devdiag_ui.c (overlay 1400; outside CONFIG_THERMAL)
 +#endif
+ #if CONFIG_THERMAL
  	[SCR_OVERHEAT] = &overheat_screen,
  #endif
- 	[SCR_ROAM] = &roam_screen, [SCR_APRS] = &ui_aprs_screen, [SCR_APRS_HEARD] = &ui_aprs_heard_screen,
 diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
-index 41cae498..c2d56da0 100644
+index 41cae498..064bb48b 100644
 --- a/core/ui/ui_nav.h
 +++ b/core/ui/ui_nav.h
-@@ -98,6 +98,9 @@ typedef enum {
- 	SCR_M17A_SCOPE,			// band scope, receive only (experimental)
+@@ -100,6 +100,9 @@ typedef enum {
  #endif
- #endif
-+#endif
-+#if CONFIG_M17LINK_DEVDIAG
-+	SCR_M17L_DEVDIAG,		// Device info: the device diagnostics snapshot, read only (overlay 1400)
  #endif
  	SCR_OVERHEAT,			// halted for heat: "Overheating, powering off" until the power goes (CONFIG_THERMAL)
++#if CONFIG_M17LINK_DEVDIAG
++	SCR_M17L_DEVDIAG,		// Device info: the device diagnostics snapshot, read only (overlay 1400)
++#endif
  	SCR_COUNT
+ } ui_scr_t;
+ 
 diff --git a/tests/host/Makefile b/tests/host/Makefile
 index 05006d1d..f59268e3 100644
 --- a/tests/host/Makefile
@@ -403,19 +406,19 @@ index 05006d1d..f59268e3 100644
 +		-DCONFIG_M17LINK_DEVDIAG=2 -DM17L_DIAG_PROVIDERS=1 -DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1 $(DEVDIAG_UI)
 +run-m17l-devdiag-ui: uiSimDevDiagHe
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index 883b6f24..57af47f7 100644
+index 883b6f24..11c8911a 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -3621,6 +3621,9 @@ static const char *screen(void)
- #define BCAST_SIM 0xFFFFFFFFFFFFull
- #include "m17l_apps_sim.c"
- #endif
+@@ -3617,6 +3617,9 @@ static const char *screen(void)
+ 	return s.screen;
+ }
+ 
 +#if CONFIG_M17LINK_DEVDIAG
 +#include "m17l_devdiag_sim.c"	// DM32-M17-Link Phase 26A (overlay 1400): synthetic device diagnostics
 +#endif
- 
- static bool check(const char *kv, char *err, size_t len)
- {
+ #if CONFIG_M17LINK_APPS
+ #define BCAST_SIM 0xFFFFFFFFFFFFull
+ #include "m17l_apps_sim.c"
 @@ -4560,6 +4563,16 @@ static bool run_token(char *t, char *err, size_t len)
  		advance(300);
  		return true;
