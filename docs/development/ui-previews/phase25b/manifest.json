@@ -1,7 +1,7 @@
 {
  "phase": "25B",
  "evidence": "SIMULATION (uiSim), SYNTHETIC data",
- "commit": "31128507d61f6b2de0a76a77be0e1b3e716aef7c",
+ "commit": "91c2728d70d9e015ec85f883a6466133d159284e",
  "base": "origin/develop",
  "geometry": "240x320",
  "shots": [
