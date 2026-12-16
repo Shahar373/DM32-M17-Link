@@ -332,7 +332,10 @@ static void chats_row(int y, int rh, uint8_t row, bool focus)
 	if (pre != NULL) {
 		int pw = gfx_text_width(f, pre);
 		gfx_text(f, v2_x(x, pw), y2, pre, s.draft ? (focus ? fg : ui_col.warn) : dim);
-		x += pw + 3;	// the prefix's space is not drawn at its end in a right-to-left row
+		// Phase 25B (KI-25.1-4): a Latin prefix ("4Z5XYZ: ") keeps its trailing space at its right end, which in a
+		// right-to-left row is its outer side: the inner side gets a whole cell of its own, so the sender never
+		// touches the text ("Copy all4Z5XYZ:" before). A left-to-right row is unchanged
+		x += pw + (v2_rtl() && !m17h_disp_has_rtl(pre) ? f->w : 3);
 	}
 	gfx_text_fit_end(f, v2_disp, right - x, v2_line, sizeof v2_line);
 	int lw = gfx_text_width(f, v2_line);
@@ -1411,12 +1414,16 @@ static void sr_item(uint16_t i, ui_item_t *it)
 	sbuf_t b;
 	(void)v2_who(m->peer, who, sizeof who);
 	sb_init(&b, it->label, sizeof it->label);
-	sb_str(&b, who);
-	sb_str(&b, ": ");
-	if (m17l_conv_ref_out(sr_rows[i]))
-		sb_str(&b, TR(M17A_CV_ME, "Me: "));
+	// Phase 25B (KI-25.1-5): the label is the message alone, so it is one paragraph in its own direction: a Hebrew
+	// preview is cut and marked at its left end, a Latin one at its right end. Before, "4X1LNG: <Hebrew>" was a
+	// left-to-right line whose ellipsis landed beside the start of the Hebrew run. Who and when go in the value
+	// (mine: "Me" first, as the chat rows say), whole: the preview is the part that gives way
 	label_preview(it, &b, m->text);
 	sb_init(&b, it->value, sizeof it->value);
+	if (m17l_conv_ref_out(sr_rows[i]))
+		sb_str(&b, TR(M17A_CV_ME, "Me: "));
+	sb_str(&b, who);
+	sb_chr(&b, ' ');
 	v2_age(&b, m);
 }
 
@@ -1537,6 +1544,17 @@ static const char *qr_body(void)
 	}
 	return body_text;
 }
+
+#if CONFIG_M17LINK_PREVIEW_MENU
+// Phase 25B (overlay 1200): the quick reply manager from the M17 screen (core/m17link/m17link_m17menu.c), set up as the
+// Chats menu's "Quick replies" row sets it up: a reply used from it is addressed to everyone, never to the station of
+// an earlier chat, and is sent only from the editor's own confirmation, as every message is
+void m17a_open_quick_replies(void)
+{
+	c_dst = BCAST;
+	ui_push(SCR_M17A_QR, 0);
+}
+#endif
 
 const ui_scr_def_t m17a_qr_screen = {
 	.name = "m17a-qr", .flags = SF_LIST, .prefix = TRN(M17A_V2_TITLE_QR, "Quick replies"),

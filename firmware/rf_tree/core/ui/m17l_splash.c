@@ -4,7 +4,19 @@
 // project has its own (docs/architecture/BOOT_LOGO.md); replace core/ui/m17l_logo_data.inc with boot_logo.py
 #include "config.h"
 
-#if CONFIG_M17LINK_SPLASH
+#if CONFIG_M17LINK_SPLASH && CONFIG_M17LINK_BOOT
+// Phase 25B (overlay 1200): the Preview start-up screen (core/ui/m17l_boot.c) in place of the screens below, which are
+// then not linked (nor their logo bitmaps)
+#include "m17l_splash.h"
+#include "m17l_boot.h"
+
+void m17l_splash_draw(const char *board_name, const char *version, const char *line1, const char *line2)
+{
+	(void)line1;	// the owner's boot lines are private by default: the Preview screen does not show them
+	(void)line2;
+	m17l_boot_draw(board_name, version);
+}
+#elif CONFIG_M17LINK_SPLASH
 #include <stdint.h>
 #include "ui_screens.h"
 #include "gfx.h"
