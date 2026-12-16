@@ -56,9 +56,9 @@ add_test(NAME m17b_voice COMMAND m17b_campaign voice)
 add_test(NAME m17b_endurance_short COMMAND m17b_campaign endurance --ops 1500 --restarts 30 --cuts 100 --kib 64 --seed 7)
 add_test(NAME m17b_corrupt COMMAND m17b_campaign corrupt)
 # regression: this seed stranded the store with no free sector after a power cut (fixed by move_head in m17s.c)
-add_test(NAME m17b_endurance_regress_nofree COMMAND m17b_campaign endurance --ops 961 --restarts 0 --cuts 100 --kib 64 --seed 7)
+add_test(NAME m17b_endurance_regress_nofree COMMAND m17b_campaign endurance --ops 961 --restarts 0 --cuts 100 --kib 64 --seed 7 --pick legacy)
 # regression: wear levelling chose a cold sector that fit nowhere while no sector was free (fixed in pick_victim)
-add_test(NAME m17b_endurance_regress_wear COMMAND m17b_campaign endurance --ops 700 --restarts 0 --cuts 700 --kib 64 --seed 3)
+add_test(NAME m17b_endurance_regress_wear COMMAND m17b_campaign endurance --ops 700 --restarts 0 --cuts 700 --kib 64 --seed 3 --pick legacy)
 
 # Phase 18B.4: the messenger persistence simulator. It compiles the Phase 19A messenger sources READ-ONLY from
 # firmware/apps (nothing there is changed) and serves their m17l_conv_store_t with M17P on synthetic flash.

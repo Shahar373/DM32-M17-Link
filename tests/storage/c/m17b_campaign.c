@@ -4,7 +4,8 @@
  *
  *   m17b_campaign voice     [--json F]                   18B.5 voice clips: capacity, overhead, interrupted
  *                                                        recording, cancel, independent deletion, retention, fragmentation
- *   m17b_campaign endurance [--ops N] [--restarts R] [--cuts C] [--kib K] [--seed S] [--json F]
+ *   m17b_campaign endurance [--ops N] [--restarts R] [--cuts C] [--kib K] [--seed S] [--json F] [--pick legacy]
+ *     --pick legacy: the original random-id pick (kept so the regression seeds replay the same sequence)
  *                                                        18B.7 mixed text + voice through m17a@1.0 with an
  *                                                        application-level shadow model, restarts and power cuts
  *   m17b_campaign corrupt   [--json F]                   18B.7 malformed metadata with VALID checksums, damaged sector
@@ -375,6 +376,23 @@ typedef struct {
 
 static smsg_t *SM;
 static svoice_t *SV;
+/* ids present in the shadow, for O(1) picks and verification over live ids only (a scan over every id ever issued
+ * made long runs quadratic and let picks miss once most ids were deleted) */
+static uint32_t *LIVE, *LPOS, nlive;
+static int pick_legacy;
+static void live_set(uint32_t id, bool on)
+{
+    if (on && !LPOS[id]) {
+        LIVE[nlive++] = id;
+        LPOS[id] = nlive;
+    } else if (!on && LPOS[id]) {
+        uint32_t j = LPOS[id] - 1u, last = LIVE[--nlive];
+        LIVE[j] = last;
+        LPOS[last] = j + 1u;
+        LPOS[id] = 0;
+    }
+    SM[id].present = on;
+}
 static const char *PEERS[8] = { "4X1ABC", "4Z5XYZ", "OH2CCC", "DL1AAA", "4X6TT", "W1AW", "JA1ZZZ", "VK2XX" };
 
 /* Text edge cases: Hebrew with niqqud, RLM/LRM marks, ZWJ emoji, mixed digits, max length, half characters */
@@ -435,7 +453,7 @@ static uint16_t make_text(uint8_t *out, uint32_t *crc, uint8_t *enc)
 typedef struct {
     uint64_t ops, restarts, cuts, cut_in_mount, verifies, mismatches, phantoms, lost, fav_lost, retention_msgs,
         retention_voice, migrations, migrated, quota_full, full_cycles, voice_rec, voice_del, rx, tx, del, convdel,
-        markread, fav, draft, prefs, errors, hebrew_edge, ok_old, ok_new;
+        markread, fav, draft, prefs, errors, hebrew_edge, ok_old, ok_new, retention_order;
 } est_t;
 static est_t E;
 static uint64_t bytes_user;
@@ -475,7 +493,8 @@ static int verify_msgs_cb(void *ctx, const m17s_info_t *in)
                     (if_kind == 5 && m.conv == if_conv) || ((if_kind == 2 || if_kind == 3) && in->id == if_msg);
     if (!sm->present) {
         if (inflight && if_kind == 1 && crc == if_newcrc) {
-            sm->present = 1;
+            live_set(in->id, true);
+            sm->len = 1;   /* seen in this pass */
             sm->crc = crc;
             sm->conv = m.conv;
             sm->out = (m.flags & M17M_F_OUT) != 0;
@@ -544,27 +563,34 @@ static void verify_part(bool msgs, bool voice)
 {
     E.verifies += msgs;
     vctx_t c = { 0, 0 };
-    static uint32_t hi = 0;
-    for (uint32_t i = 1; i < MAXID && i <= hi + 2; i++) {
-        SM[i].len = 0;
+    for (uint32_t j = 0; j < nlive; j++) {
+        SM[LIVE[j]].len = 0;
     }
     if (msgs) {
         m17s_iter(&S, M17M_T_MSG, verify_msgs_cb, &c);
     }
-    for (uint32_t i = 1; msgs && i < MAXID && i < A.m.next_id + 2; i++) {
-        hi = i;
+    /* retention deletes the oldest non-favorite first: anything taken as retention must be older than every
+     * non-favorite message still in the store, or a lost message is being excused as retention */
+    uint32_t ret_max = 0, keep_min = 0xFFFFFFFFu;
+    /* backwards: live_set(i, false) moves the last entry into slot j, which was already visited */
+    for (uint32_t j = nlive; msgs && j-- > 0;) {
+        uint32_t i = LIVE[j];
+        if (SM[i].present && SM[i].len && !SM[i].fav && i < keep_min) {
+            keep_min = i;
+        }
         if (!SM[i].present || SM[i].len) {
             continue;
         }
         /* in the shadow, not in the store */
         bool inflight = ((if_kind == 2) && i == if_msg) || (if_kind == 4 && SM[i].conv == if_conv);
         if (inflight) {
-            SM[i].present = 0;
+            live_set(i, false);
             continue;
         }
         if (!SM[i].fav && (if_kind == 8 || if_kind == 1)) {
-            SM[i].present = 0;   /* retention of the oldest non-favorite */
+            live_set(i, false);   /* retention of the oldest non-favorite */
             E.retention_msgs++;
+            ret_max = i > ret_max ? i : ret_max;
             continue;
         }
         if (SM[i].fav) {
@@ -575,7 +601,14 @@ static void verify_part(bool msgs, bool voice)
                     SM[i].fav, SM[i].legacy, SM[i].out, if_kind, A.m.retention_deleted, A.m.next_id);
         }
         E.lost++;
-        SM[i].present = 0;
+        live_set(i, false);
+    }
+    if (ret_max && keep_min != 0xFFFFFFFFu && ret_max > keep_min) {
+        E.retention_order++;
+        if (getenv("M17B_DEBUG")) {
+            fprintf(stderr, "op %llu: message %u taken as retention while the older non-favorite %u is still kept\n",
+                    (unsigned long long)cur_op, ret_max, keep_min);
+        }
     }
     /* voice */
     for (uint32_t i = 1; voice && i < MAXID / 8u && i < A.next_voice + 2; i++) {
@@ -626,13 +659,16 @@ static uint32_t pick_present(void)
     if (A.m.next_id <= 1) {
         return 0;
     }
-    for (int t = 0; t < 8; t++) {
-        uint32_t id = 1 + rn(A.m.next_id - 1);
-        if (id < MAXID && SM[id].present) {
-            return id;
+    if (pick_legacy) {   /* the original pick: misses once most ids are deleted */
+        for (int t = 0; t < 8; t++) {
+            uint32_t id = 1 + rn(A.m.next_id - 1);
+            if (id < MAXID && SM[id].present) {
+                return id;
+            }
         }
+        return 0;
     }
-    return 0;
+    return nlive ? LIVE[rn(nlive)] : 0;
 }
 
 static int do_endurance_op(uint64_t i)
@@ -656,6 +692,7 @@ static int do_endurance_op(uint64_t i)
             bytes_user += n;
             if (id < MAXID) {
                 SM[id] = (smsg_t){ crc, 0, 0, 1, 0, 0, 0 };
+                live_set(id, true);
                 m17m_msg_t m;
                 if (m17a_msg_get(&A, id, &m) == M17S_OK) {
                     SM[id].conv = m.conv;
@@ -687,6 +724,7 @@ static int do_endurance_op(uint64_t i)
             bytes_user += n;
             if (id < MAXID) {
                 SM[id] = (smsg_t){ crc, 0, 0, 1, 0, 1, 0 };
+                live_set(id, true);
                 m17m_msg_t m;
                 if (m17a_msg_get(&A, id, &m) == M17S_OK) {
                     SM[id].conv = m.conv;
@@ -727,7 +765,7 @@ static int do_endurance_op(uint64_t i)
             if_msg = id;
             r = m17a_msg_del(&A, id);
             if (r == M17S_OK) {
-                SM[id].present = 0;
+                live_set(id, false);
                 E.del++;
             }
         }
@@ -811,6 +849,7 @@ static int do_endurance_op(uint64_t i)
             A.m.next_id++;
             if (id < MAXID) {
                 SM[id] = (smsg_t){ m17s_crc32(0, t, strlen(t)), 0, 0, 1, 0, 0, 1 };
+                live_set(id, true);
             }
         }
         r = (r == M17S_ERR_QUOTA || r == M17S_ERR_FULL) ? M17S_OK : r;
@@ -838,6 +877,9 @@ static void run_endurance(uint64_t ops, uint64_t restarts, uint64_t cuts, uint32
     rs = seed ? seed : 1;
     SM = calloc(MAXID, sizeof(smsg_t));
     SV = calloc(MAXID / 8u, sizeof(svoice_t));
+    LIVE = calloc(MAXID, sizeof(uint32_t));
+    LPOS = calloc(MAXID, sizeof(uint32_t));
+    nlive = 0;
     flash_open(kib, seed, true);
     memset(&E, 0, sizeof(E));
     double t0 = now_s();
@@ -961,6 +1003,7 @@ static void run_endurance(uint64_t ops, uint64_t restarts, uint64_t cuts, uint32
     E.full_cycles = user_cap ? F.prog_bytes / user_cap : 0;
     double secs = now_s() - t0;
     int ok = E.mismatches == 0 && E.phantoms == 0 && E.lost == 0 && E.fav_lost == 0 && E.errors == 0 &&
+             E.retention_order == 0 &&
              F.violations_page + F.violations_align + F.violations_01 == 0;
     printf("endurance %u KiB seed %llu: %llu ops (rx %llu, tx %llu, del %llu, conv del %llu, mark read %llu, fav %llu, "
            "draft %llu, prefs %llu, voice rec %llu / del %llu, v0 records migrated %llu in %llu runs)\n",
@@ -972,10 +1015,11 @@ static void run_endurance(uint64_t ops, uint64_t restarts, uint64_t cuts, uint32
     printf("  restarts %llu, power cuts landed %llu (also in recovery %llu), full verifications %llu\n",
            (unsigned long long)E.restarts, (unsigned long long)E.cuts, (unsigned long long)E.cut_in_mount,
            (unsigned long long)E.verifies);
-    printf("  mismatches %llu, phantoms %llu, lost %llu, favorites lost %llu, errors %llu; retention: %llu messages, "
-           "%llu clips; quota-full events %llu\n",
+    printf("  mismatches %llu, phantoms %llu, lost %llu, favorites lost %llu, errors %llu; retention: %llu messages "
+           "(out of order %llu), %llu clips; quota-full events %llu\n",
            (unsigned long long)E.mismatches, (unsigned long long)E.phantoms, (unsigned long long)E.lost,
            (unsigned long long)E.fav_lost, (unsigned long long)E.errors, (unsigned long long)E.retention_msgs,
+           (unsigned long long)E.retention_order,
            (unsigned long long)E.retention_voice, (unsigned long long)E.quota_full);
     printf("  flash: %.1f full-area rewrites, erases min %u max %u mean %.1f, write amplification %.2f, max programs "
            "per page %u, bytes programmed twice %llu (in %llu programs), sim violations %llu, head moves %u\n",
@@ -994,7 +1038,7 @@ static void run_endurance(uint64_t ops, uint64_t restarts, uint64_t cuts, uint32
                 "\"prefs\":%llu,\"voice_rec\":%llu,\"voice_del\":%llu,\"edge_texts\":%llu,\"v0_migrated\":%llu,"
                 "\"migration_runs\":%llu,\"restarts\":%llu,\"cuts\":%llu,\"cuts_in_recovery\":%llu,\"verifications\":%llu,"
                 "\"mismatches\":%llu,\"phantoms\":%llu,\"lost\":%llu,\"favorites_lost\":%llu,\"errors\":%llu,"
-                "\"retention_msgs\":%llu,\"retention_clips\":%llu,\"quota_full_events\":%llu,\"area_rewrites\":%.2f,"
+                "\"retention_msgs\":%llu,\"retention_out_of_order\":%llu,\"retention_clips\":%llu,\"quota_full_events\":%llu,\"area_rewrites\":%.2f,"
                 "\"erase_min\":%u,\"erase_max\":%u,\"erase_mean\":%.2f,\"write_amplification\":%.3f,"
                 "\"max_page_programs\":%u,\"bytes_programmed_twice\":%llu,\"programs_over_programmed_bytes\":%llu,"
                 "\"sim_violations\":%llu,\"head_moves\":%u,\"gc_runs\":%u,\"seconds\":%.1f,\"pass\":%s}\n",
@@ -1006,8 +1050,8 @@ static void run_endurance(uint64_t ops, uint64_t restarts, uint64_t cuts, uint32
                 (unsigned long long)E.restarts, (unsigned long long)E.cuts, (unsigned long long)E.cut_in_mount,
                 (unsigned long long)E.verifies, (unsigned long long)E.mismatches, (unsigned long long)E.phantoms,
                 (unsigned long long)E.lost, (unsigned long long)E.fav_lost, (unsigned long long)E.errors,
-                (unsigned long long)E.retention_msgs, (unsigned long long)E.retention_voice,
-                (unsigned long long)E.quota_full, (double)F.prog_bytes / (F.sector_size * F.sector_count), emin, emax,
+                (unsigned long long)E.retention_msgs, (unsigned long long)E.retention_order,
+                (unsigned long long)E.retention_voice, (unsigned long long)E.quota_full, (double)F.prog_bytes / (F.sector_size * F.sector_count), emin, emax,
                 esum / F.sector_count, bytes_user ? (double)F.prog_bytes / bytes_user : 0.0, max_nop,
                 (unsigned long long)F.reprog_bytes, (unsigned long long)F.reprog_ops,
                 (unsigned long long)(F.violations_page + F.violations_align + F.violations_01), head_moves_total + S.st.head_moves, S.st.gc_runs, secs,
@@ -1015,6 +1059,8 @@ static void run_endurance(uint64_t ops, uint64_t restarts, uint64_t cuts, uint32
     }
     free(SM);
     free(SV);
+    free(LIVE);
+    free(LPOS);
 }
 
 /* ================================================================================================================ */
@@ -1433,6 +1479,8 @@ int main(int argc, char **argv)
             kib = (uint32_t)atoi(argv[++i]);
         } else if (!strcmp(argv[i], "--seed") && i + 1 < argc) {
             seed = strtoull(argv[++i], NULL, 10);
+        } else if (!strcmp(argv[i], "--pick") && i + 1 < argc) {
+            pick_legacy = !strcmp(argv[++i], "legacy");
         } else if (!strcmp(argv[i], "--json") && i + 1 < argc) {
             json = argv[++i];
         }
