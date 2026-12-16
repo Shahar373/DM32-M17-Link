@@ -1,0 +1,33 @@
+[     84.6s]   ... 20000 ops, 80 restarts, 39 cuts, 84 s
+[    105.8s]   ... 30000 ops, 120 restarts, 58 cuts, 106 s
+[    165.6s]   ... 50000 ops, 200 restarts, 97 cuts, 165 s
+[    316.4s]   ... 100000 ops, 400 restarts, 201 cuts, 315 s
+[    343.3s]   ... 110000 ops, 440 restarts, 221 cuts, 342 s
+[    397.0s]   ... 130000 ops, 520 restarts, 263 cuts, 394 s
+[    431.5s]   ... 140000 ops, 560 restarts, 282 cuts, 428 s
+[    460.8s]   ... 150000 ops, 600 restarts, 301 cuts, 454 s
+[    484.9s]   ... 160000 ops, 640 restarts, 325 cuts, 478 s
+[    514.4s]   ... 170000 ops, 680 restarts, 346 cuts, 507 s
+[    537.1s]   ... 180000 ops, 720 restarts, 364 cuts, 529 s
+[    577.5s]   ... 200000 ops, 800 restarts, 406 cuts, 569 s
+[    632.5s]   ... 220000 ops, 880 restarts, 446 cuts, 623 s
+[    698.5s]   ... 250000 ops, 1000 restarts, 495 cuts, 689 s
+[    722.1s]   ... 260000 ops, 1040 restarts, 513 cuts, 712 s
+[    748.2s]   ... 270000 ops, 1080 restarts, 530 cuts, 738 s
+[    773.3s]   ... 280000 ops, 1120 restarts, 550 cuts, 763 s
+[    794.9s]   ... 290000 ops, 1160 restarts, 566 cuts, 784 s
+[    900.4s]   ... 330000 ops, 1320 restarts, 658 cuts, 889 s
+[    929.5s]   ... 340000 ops, 1360 restarts, 675 cuts, 918 s
+[    958.7s]   ... 350000 ops, 1400 restarts, 691 cuts, 947 s
+[   1040.0s]   ... 380000 ops, 1520 restarts, 753 cuts, 1028 s
+[   1076.1s]   ... 390000 ops, 1560 restarts, 766 cuts, 1064 s
+[   1194.9s]   ... 430000 ops, 1720 restarts, 851 cuts, 1181 s
+[   1227.8s]   ... 440000 ops, 1760 restarts, 866 cuts, 1214 s
+[   1327.0s]   ... 470000 ops, 1880 restarts, 936 cuts, 1313 s
+[   1349.6s]   ... 480000 ops, 1920 restarts, 956 cuts, 1335 s
+[   1417.2s]   ... 500000 ops, 2000 restarts, 1000 cuts, 1402 s
+[   1417.3s] endurance 64 KiB seed 1: 500000 ops (rx 165012, tx 44792, del 45175, conv del 7172, mark read 28937, fav 39523, draft 25213, prefs 9979, voice rec 38845 / del 17297, v0 records migrated 3690 in 1269 runs)
+[   1417.3s]   restarts 2000, power cuts landed 1000 (also in recovery 8), full verifications 23653
+[   1417.3s]   mismatches 0, phantoms 0, lost 0, favorites lost 0, errors 0; retention: 19537 messages (out of order 0), 21475 clips; quota-full events 14480
+[   1417.3s]   flash: 3059.6 full-area rewrites, erases min 3240 max 3256 mean 3248.3, write amplification 1.91, max programs per page 29, bytes programmed twice 0 (in 0 programs), sim violations 0, head moves 7
+[   1417.3s] endurance: PASS, 1402.0 s

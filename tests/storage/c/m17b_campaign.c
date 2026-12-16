@@ -5,6 +5,7 @@
  *   m17b_campaign voice     [--json F]                   18B.5 voice clips: capacity, overhead, interrupted
  *                                                        recording, cancel, independent deletion, retention, fragmentation
  *   m17b_campaign endurance [--ops N] [--restarts R] [--cuts C] [--kib K] [--seed S] [--json F] [--pick legacy]
+ *                           [--progress N]   (Phase 25.1: a progress line every N ops; default 50000)
  *     --pick legacy: the original random-id pick (kept so the regression seeds replay the same sequence)
  *                                                        18B.7 mixed text + voice through m17a@1.0 with an
  *                                                        application-level shadow model, restarts and power cuts
@@ -376,6 +377,24 @@ typedef struct {
 
 static smsg_t *SM;
 static svoice_t *SV;
+/* candidate voice ids for verify_part: every id present in the shadow or live in the store. Visiting only these (in
+ * ascending order) gives the same result as visiting every id ever issued, which made long runs quadratic: each
+ * voice recording re-verified all earlier clip ids with an area scan each. */
+#define VCAND_MAX 8192u
+static uint32_t VCAND[VCAND_MAX], nvcand;
+static int vcand_cb(void *ctx, const m17s_info_t *in)
+{
+    (void)ctx;
+    if (nvcand < VCAND_MAX) {
+        VCAND[nvcand++] = in->id;
+    }
+    return 0;
+}
+static int u32_cmp(const void *a, const void *b)
+{
+    uint32_t x = *(const uint32_t *)a, y = *(const uint32_t *)b;
+    return x < y ? -1 : x > y;
+}
 /* ids present in the shadow, for O(1) picks and verification over live ids only (a scan over every id ever issued
  * made long runs quadratic and let picks miss once most ids were deleted) */
 static uint32_t *LIVE, *LPOS, nlive;
@@ -611,7 +630,30 @@ static void verify_part(bool msgs, bool voice)
         }
     }
     /* voice */
-    for (uint32_t i = 1; voice && i < MAXID / 8u && i < A.next_voice + 2; i++) {
+    nvcand = 0;
+    if (voice) {
+        uint32_t lim = A.next_voice + 2u < MAXID / 8u ? A.next_voice + 2u : MAXID / 8u;
+        m17s_iter(&S, M17M_T_VOICE, vcand_cb, NULL);
+        for (uint32_t j = 0; j < nvcand;) {   /* keep only the range the full scan visited */
+            if (VCAND[j] < 1u || VCAND[j] >= lim) {
+                VCAND[j] = VCAND[--nvcand];
+            } else {
+                j++;
+            }
+        }
+        for (uint32_t i = 1; i < lim; i++) {   /* RAM only: cheap */
+            if (SV[i].present && nvcand < VCAND_MAX) {
+                VCAND[nvcand++] = i;
+            }
+        }
+        REQUIRE(nvcand < VCAND_MAX, "voice candidate list full");
+        qsort(VCAND, nvcand, sizeof(VCAND[0]), u32_cmp);
+    }
+    for (uint32_t k = 0; voice && k < nvcand; k++) {
+        uint32_t i = VCAND[k];
+        if (k && VCAND[k - 1u] == i) {
+            continue;
+        }
         svoice_t *v = &SV[i];
         if (!v->present) {
             m17m_voice_t mv;
@@ -872,6 +914,8 @@ static int do_endurance_op(uint64_t i)
     return r;
 }
 
+static uint64_t progress_every = 50000;   /* Phase 25.1: --progress */
+
 static void run_endurance(uint64_t ops, uint64_t restarts, uint64_t cuts, uint32_t kib, uint64_t seed)
 {
     rs = seed ? seed : 1;
@@ -984,7 +1028,7 @@ static void run_endurance(uint64_t ops, uint64_t restarts, uint64_t cuts, uint32
         if (F.max_page_progs > max_nop) {
             max_nop = F.max_page_progs;
         }
-        if (i % 50000 == 0) {
+        if (i % progress_every == 0) {
             fprintf(stderr, "  ... %llu ops, %llu restarts, %llu cuts, %.0f s\n", (unsigned long long)i,
                     (unsigned long long)E.restarts, (unsigned long long)E.cuts, now_s() - t0);
         }
@@ -1464,6 +1508,7 @@ static void run_perf(void)
 
 int main(int argc, char **argv)
 {
+    /* --progress N: a progress line on stderr every N operations (default 50000; output only, the run is unchanged) */
     const char *mode = argc > 1 ? argv[1] : "voice";
     uint64_t ops = 20000, restarts = 400, cuts = 800, seed = 1;
     uint32_t kib = 128;
@@ -1483,6 +1528,11 @@ int main(int argc, char **argv)
             pick_legacy = !strcmp(argv[++i], "legacy");
         } else if (!strcmp(argv[i], "--json") && i + 1 < argc) {
             json = argv[++i];
+        } else if (!strcmp(argv[i], "--progress") && i + 1 < argc) {
+            progress_every = strtoull(argv[++i], NULL, 10);
+            if (progress_every == 0) {
+                progress_every = 50000;
+            }
         }
     }
     if (json) {

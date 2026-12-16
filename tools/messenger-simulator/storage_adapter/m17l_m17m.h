@@ -26,12 +26,16 @@ extern "C" {
 #define M17LA_ALIASES 8u
 #define M17LA_DRAFT_TEXT M17L_MSGR_TEXT
 
-/* Conversation ids (m17m T_CONV ids). 1 and 2 are fixed; a station gets the next free id from 16 up */
-#define M17LA_CONV_EVERYONE 1u      /* received broadcasts and own messages to everyone */
-#define M17LA_CONV_UNKNOWN 2u       /* received messages whose sender is not known */
-#define M17LA_CONV_FIRST 16u
-#define M17LA_CONV_FAV 0x01u        /* conversation flag: a favorite */
-#define M17LA_CONV_DIRECT 0x02u     /* conversation flag: the station's messages were addressed to this radio */
+/* Conversation ids and flags: the application contract m17a@1.1 (docs/phase18b/STORAGE_CONTRACT.md, Phase 25.1 single
+ * persistence contract; research/storage/integration/m17a.h holds the same numbers and m17l_m17m.c checks them at
+ * compile time). 1 and 2 are fixed, 3..15 reserved; a station gets the next id above both the live maximum and the
+ * deletion floor (META 4) from 16 up, so an id is never reused */
+#define M17LA_CONV_EVERYONE 1u      /* M17A_CONV_EVERYONE: received broadcasts and own messages to everyone */
+#define M17LA_CONV_UNKNOWN 2u       /* M17A_CONV_UNKNOWN: received messages whose sender is not known */
+#define M17LA_CONV_FIRST 16u        /* M17A_CONV_FIRST */
+#define M17LA_CONV_FAV 0x01u        /* M17A_CF_FAVORITE */
+#define M17LA_CONV_DIRECT 0x04u     /* M17A_CF_DIRECT (was 0x02 before Phase 25.1, which m17a uses for MUTED) */
+#define M17LA_META_CONV_FLOOR 4u    /* M17A_META_CONV_FLOOR: the highest conversation id ever deleted */
 
 /* Settings group M17M_G_UI tags this adapter uses (proposed to Session 1, INTEGRATION_REQUESTS.md IR-19B-3) */
 #define M17LA_TAG_FILTER 0x40u      /* u8: m17l_conv_filter_t */

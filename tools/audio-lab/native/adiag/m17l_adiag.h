@@ -146,7 +146,18 @@ typedef struct {
     int16_t work[M17L_ADIAG_BLOCK];   /* processing's PCM block: here, not on the caller's stack (C-SKY task margins) */
 } m17l_adiag_t;
 
-/* Enter the mode. pool may be NULL (then every recording fails with E_NO_MEMORY, monitoring still works). Returns 0 or
+/* Phase 25.1 (PR #12 review): the documented sizes on a 32-bit target (C-SKY), checked where they apply */
+#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L && defined(UINTPTR_MAX) && UINTPTR_MAX == 0xFFFFFFFFu
+_Static_assert(sizeof(m17l_adiag_status_t) == 56, "m17l_adiag_status_t is 56 B on 32-bit targets (adiag.py checks it)");
+_Static_assert(sizeof(m17l_adiag_t) == 408, "m17l_adiag_t is 408 B on 32-bit targets (docs/phase22b)");
+#endif
+
+/* The context must be zero-initialised before its FIRST m17l_adiag_init (static storage, or memset): init reads
+ * a->state to decide whether to leave an earlier session, and a stale non-OFF state with a stale pool would make it
+ * wipe memory it does not own (PR #12 review, research/audio-lab/phase25-1/uninit_ctx.c).
+ * m17l_adiag_exit does not re-initialise the borrowed codec memory: the voice path must initialise its encoder and
+ * decoder before their next use (IR-22B-1(d)).
+ * Enter the mode. pool may be NULL (then every recording fails with E_NO_MEMORY, monitoring still works). Returns 0 or
  * a negative m17l_adiag_err_t. Calling it again while entered re-enters cleanly (the old take is wiped). */
 int m17l_adiag_init(m17l_adiag_t *a, uint8_t *pool, uint32_t pool_len, const m17l_adiag_codec_t *codec);
 /* Leave the mode: stops whatever runs, wipes the pool, forgets the pool and the codec memory. Always safe. */

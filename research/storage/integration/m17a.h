@@ -31,9 +31,9 @@
 extern "C" {
 #endif
 
-#define M17A_CONTRACT "m17a@1.0"
+#define M17A_CONTRACT "m17a@1.1"
 #define M17A_VER_MAJOR 1u
-#define M17A_VER_MINOR 0u
+#define M17A_VER_MINOR 1u   /* 1.1 (Phase 25.1): conversation flag DIRECT, reserved conversation ids 1..15 */
 
 /* Record types added by m17a (m17m's numbers are unchanged; a number is never reused) */
 #define M17A_T_RAW 0x14u        /* original bytes of a received text, id = message id */
@@ -42,6 +42,12 @@ extern "C" {
 #define M17A_META_STAMP 3u
 #define M17A_META_CONV_FLOOR 4u   /* the highest conversation id ever deleted: ids are never reused */
 #define M17A_CONV_ID_LAST 0x00FFFFFFu
+/* Reserved conversation ids (Phase 25.1, m17a@1.1; one contract for the 18B store and the 19B messenger adapter):
+ *   1 Everyone (broadcasts; stored peer "ALL"), 2 unknown sender (stored peer ""), 3..15 reserved for later fixed
+ *   conversations. Station conversations get ids from M17A_CONV_FIRST up, never reused (META 4). */
+#define M17A_CONV_EVERYONE 1u
+#define M17A_CONV_UNKNOWN 2u
+#define M17A_CONV_FIRST 16u
 
 /* Text encodings of the original bytes */
 enum { M17A_ENC_UTF8 = 0, M17A_ENC_UNKNOWN = 1, M17A_ENC_ISO8859_8 = 2, M17A_ENC_M17_SMS = 3 };
@@ -50,7 +56,8 @@ enum { M17A_ENC_UTF8 = 0, M17A_ENC_UNKNOWN = 1, M17A_ENC_ISO8859_8 = 2, M17A_ENC
 /* Conversation flags */
 #define M17A_CF_FAVORITE 0x01u
 #define M17A_CF_MUTED 0x02u
-#define M17A_CF_STORED 0x03u    /* anything else is dropped */
+#define M17A_CF_DIRECT 0x04u    /* 1.1: the station's messages were addressed to this radio (messenger V2) */
+#define M17A_CF_STORED 0x07u    /* anything else is dropped */
 
 /* Voice clip flags: only these are stored. There is deliberately no "send later" flag (S3). */
 #define M17A_VF_FAVORITE 0x01u  /* exempt from voice retention */

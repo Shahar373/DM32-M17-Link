@@ -1,17 +1,17 @@
 {
  "schema": "m17link-project-status/1",
  "note": "Hand-maintained facts the project dashboard shows (tools/repo/make_project_dashboard.py). Each figure names its source; null means unknown. Update this file and regenerate; never type a figure here that no report or build gives.",
- "updated": "2026-12-15",
+ "updated": "2026-12-16",
  "firmware_sizes": {
-  "commit": "e77c3ac",
+  "commit": "6a1d20e",
   "label": "BUILD_VERIFIED",
-  "source": "firmware job of CI run 49653169520 on develop, identical to the local build (Phase 19A integration checkpoint)",
+  "source": "tools/phase25_1/eval_matrix.py on a pristine pinned tree at the Phase 25.1 integration commit (docs/phase25-1/BUILD_MATRIX.md); develop before the integration: 9aab6e6",
   "profiles": {
-   "m17link-lean": {"flash": 643596, "ram": 164584, "ui_free": 640, "role": {"en": "preferred daily image, pending hardware", "he": "קושחה יומית מועדפת, ממתינה לבדיקת חומרה"}},
-   "m17link-lean-net": {"flash": 671156, "ram": 172648, "ui_free": 640, "role": {"en": "lean with one TCP connection", "he": "רזה עם חיבור TCP אחד"}},
-   "m17link-integration": {"flash": 759784, "ram": 184448, "ui_free": 640, "role": {"en": "integration image", "he": "קושחת אינטגרציה"}},
-   "m17link-experimental": {"flash": 780708, "ram": 185168, "ui_free": 628, "role": {"en": "experimental; Messenger V2 on", "he": "ניסיונית; Messenger V2 פעיל"}},
-   "daily": {"flash": 684104, "ram": 183640, "ui_free": 640, "role": {"en": "RadioFoundry daily with M17", "he": "יומית של RadioFoundry עם M17"}}
+   "m17link-lean": {"flash": 643784, "ram": 164584, "ui_free": 640, "role": {"en": "preferred daily image, pending hardware", "he": "קושחה יומית מועדפת, ממתינה לבדיקת חומרה"}},
+   "m17link-lean-net": {"flash": 671344, "ram": 172648, "ui_free": 640, "role": {"en": "lean with one TCP connection", "he": "רזה עם חיבור TCP אחד"}},
+   "m17link-integration": {"flash": 759968, "ram": 184448, "ui_free": 640, "role": {"en": "integration image", "he": "קושחת אינטגרציה"}},
+   "m17link-experimental": {"flash": 782932, "ram": 185184, "ui_free": 628, "role": {"en": "experimental; Messenger V2 on", "he": "ניסיונית; Messenger V2 פעיל"}},
+   "daily": {"flash": 684224, "ram": 183640, "ui_free": 640, "role": {"en": "RadioFoundry daily with M17", "he": "יומית של RadioFoundry עם M17"}}
   }
  },
  "phases": [
@@ -24,16 +24,23 @@
   {"id": "18A", "name": {"en": "Persistent storage research", "he": "מחקר אחסון קבוע"}, "status": ["SIMULATION_VERIFIED", "BUILD_VERIFIED"], "link": "../phase18a/HANDOFF.md"},
   {"id": "19A", "name": {"en": "Messenger V2", "he": "Messenger V2"}, "status": ["IMPLEMENTED", "BUILD_VERIFIED", "SIMULATION_VERIFIED"], "link": "../phase19a/HANDOFF.md"},
   {"id": "22A", "name": {"en": "Offline audio lab", "he": "מעבדת שמע לא מקוונת"}, "status": ["HOST_VERIFIED"], "link": "../phase22a/HANDOFF.md"},
+  {"id": "18B", "name": {"en": "Storage contract and persistence simulator", "he": "חוזה אחסון וסימולטור שמירה"}, "status": ["SIMULATION_VERIFIED"], "link": "../phase18b/HANDOFF.md"},
+  {"id": "19B", "name": {"en": "Messenger V2: Everyone, Hebrew search, quick replies", "he": "Messenger V2: 'כולם', חיפוש בעברית, תשובות מהירות"}, "status": ["BUILD_VERIFIED", "SIMULATION_VERIFIED"], "link": "../phase19b/HANDOFF.md"},
+  {"id": "22B", "name": {"en": "Audio Test (self-listen) module", "he": "מודול בדיקת שמע (האזנה עצמית)"}, "status": ["HOST_VERIFIED"], "link": "../phase22b/HANDOFF.md"},
+  {"id": "25A", "name": {"en": "Home design E.3", "he": "מסך בית E.3"}, "status": ["BUILD_VERIFIED", "SIMULATION_VERIFIED"], "link": "../phase25a/HANDOFF.md"},
+  {"id": "25.1", "name": {"en": "Integration and combined firmware evaluation", "he": "אינטגרציה והערכת קושחה משולבת"}, "status": ["BUILD_VERIFIED", "HOST_VERIFIED", "SIMULATION_VERIFIED"], "link": "../phase25-1/HANDOFF.md"},
   {"id": "24", "name": {"en": "Frequency hopping", "he": "דילוג תדרים"}, "status": ["PAUSED"], "link": "../../ROADMAP.md"}
  ],
  "features": [
   {"name": {"en": "Messenger V2 (Chats)", "he": "Messenger V2 (צ'אטים)"}, "default": {"en": "On in m17link-experimental only", "he": "פעיל רק ב-m17link-experimental"}, "status": ["BUILD_VERIFIED", "SIMULATION_VERIFIED"], "hardware": "NOT_VERIFIED"},
-  {"name": {"en": "Persistent message storage", "he": "אחסון הודעות קבוע"}, "default": {"en": "Not in any image", "he": "לא נמצא באף קושחה"}, "status": ["SIMULATION_VERIFIED"], "hardware": "NOT_VERIFIED"},
+  {"name": {"en": "Persistent message storage", "he": "אחסון הודעות קבוע"}, "default": {"en": "Not in any image (contract m17a@1.1, simulation only)", "he": "לא נמצא באף קושחה (חוזה m17a@1.1, סימולציה בלבד)"}, "status": ["SIMULATION_VERIFIED"], "hardware": "NOT_VERIFIED"},
   {"name": {"en": "Audio lab (PC tool)", "he": "מעבדת שמע (כלי למחשב)"}, "default": {"en": "Optional, offline, never in firmware", "he": "אופציונלי, לא מקוון, אף פעם לא בקושחה"}, "status": ["HOST_VERIFIED"], "hardware": "NOT_VERIFIED"},
   {"name": {"en": "Radio Codec 2 (c2fx 3200, c2x1600)", "he": "Codec 2 במכשיר: c2fx 3200 ו-c2x1600"}, "default": {"en": "3200 in every voice profile; 1600 in the M17Link profiles", "he": "3200 בכל פרופיל קול; 1600 בפרופילי M17Link"}, "status": ["BUILD_VERIFIED", "HOST_VERIFIED"], "hardware": "NOT_VERIFIED"},
   {"name": {"en": "Home Station", "he": "תחנת בית"}, "default": {"en": "Optional application, off until started", "he": "אפליקציה אופציונלית, כבויה עד שמפעילים"}, "status": ["HOST_VERIFIED"], "hardware": "NOT_VERIFIED"},
   {"name": {"en": "Station Map", "he": "מפת תחנות"}, "default": {"en": "Optional application, off until started", "he": "אפליקציה אופציונלית, כבויה עד שמפעילים"}, "status": ["HOST_VERIFIED"], "hardware": "NOT_VERIFIED"},
   {"name": {"en": "Gateway", "he": "שער (Gateway)"}, "default": {"en": "Optional Pi application; owner's own Telegram bot only", "he": "אפליקציה אופציונלית ל-Pi; רק בוט הטלגרם של הבעלים"}, "status": ["HOST_VERIFIED"], "hardware": "NOT_VERIFIED"},
+  {"name": {"en": "Home design E.3", "he": "מסך בית E.3"}, "default": {"en": "No profile selects it", "he": "אף פרופיל לא בוחר בו"}, "status": ["BUILD_VERIFIED", "SIMULATION_VERIFIED"], "hardware": "NOT_VERIFIED"},
+  {"name": {"en": "Audio Test (self-listen)", "he": "בדיקת שמע (האזנה עצמית)"}, "default": {"en": "Not linked into any image", "he": "לא מקושר לאף קושחה"}, "status": ["HOST_VERIFIED"], "hardware": "NOT_VERIFIED"},
   {"name": {"en": "Encryption", "he": "הצפנה"}, "default": {"en": "Not implemented", "he": "לא מיושמת"}, "status": ["PAUSED"], "hardware": "PAUSED"},
   {"name": {"en": "Frequency hopping", "he": "דילוג תדרים"}, "default": {"en": "Not implemented", "he": "לא מיושם"}, "status": ["PAUSED"], "hardware": "PAUSED"}
  ],
@@ -42,17 +49,20 @@
   {"date": "2026-12-15", "text": {"en": "Phase 16: Phases 12.2-15 merged into develop", "he": "שלב 16: שלבים 12.2-15 מוזגו ל-develop"}, "label": "HOST"},
   {"date": "2026-12-15", "text": {"en": "PRs #4-#9 (16.2, 16.1, 17A, 22A, 18A, 19A) merged into develop", "he": "בקשות #4-#9 מוזגו ל-develop"}, "label": "HOST"},
   {"date": "2026-12-15", "text": {"en": "Phase 16.4: storage, messenger, audio lab and Windows lab suites in CI", "he": "שלב 16.4: בדיקות אחסון, מסנג'ר, מעבדת שמע ו-Windows ב-CI"}, "label": "HOST"},
-  {"date": null, "text": {"en": "Next: lean image on a DM32 (hardware matrix HW-F3)", "he": "הבא: קושחה רזה על DM32 (HW-F3)"}, "label": "PENDING"}
+  {"date": "2026-12-16", "text": {"en": "Phase 25.1: PRs #14, #13, #12, #11 (18B, 19B, 22B, 25A) merged; Lean + E.3 + V2 within budget and reproducible; storage 500k campaign PASS (simulation)", "he": "שלב 25.1: בקשות #14, #13, #12, #11 מוזגו; Lean + E.3 + V2 בתוך התקציב ושחזורי; קמפיין אחסון 500k עבר (סימולציה)"}, "label": "HOST"},
+  {"date": null, "text": {"en": "Next: owner picks a Phase 25.1 hardware group (A: one radio, no TX)", "he": "הבא: הבעלים בוחר קבוצת בדיקות חומרה משלב 25.1 (A: מכשיר אחד, בלי שידור)"}, "label": "PENDING"}
  ],
  "known_issues": [
+  {"id": "KI-25.1-1", "text": {"en": "Home E/E.3 \"Last heard\" counts only reports, not texts or voice", "he": "\"נשמע לאחרונה\" במסכי E/E.3 סופר רק דיווחים, לא הודעות או שיחות"}, "link": "../phase25-1/KNOWN_ISSUES.md"},
+  {"id": "KI-25.1-10", "text": {"en": "1600 start-up click: the encoder's all-zero first frame", "he": "נקישה בתחילת 1600: המסגרת הראשונה של המקודד אפסים"}, "link": "../phase25-1/AUDIO_REVIEW.md"},
   {"id": "16.1 K", "text": {"en": "experimental UI task stack 628 B free, 12 B under the 640 B of the other profiles (owner decision)", "he": "במחסנית ה-UI של experimental נותרו 628 בתים, 12 פחות מ-640 (החלטת בעלים)"}, "link": "../phase16-1/KNOWN_ISSUES.md"},
-  {"id": "IR-18A-2", "text": {"en": "No owner-approved flash area for persistent storage", "he": "אין אזור פלאש מאושר לאחסון קבוע"}, "link": "../phase18a/INTEGRATION_REQUESTS.md"},
+  {"id": "IR-18A-2 / IR-18B-2", "text": {"en": "No owner-approved flash area for persistent storage", "he": "אין אזור פלאש מאושר לאחסון קבוע"}, "link": "../phase18a/INTEGRATION_REQUESTS.md"},
   {"id": "22A", "text": {"en": "c2fx 3200 table licence question open: native codec builds stay on the runner", "he": "שאלת רישיון טבלת 3200 של c2fx פתוחה: בניות native לא מופצות"}, "link": "../phase22a/CODEC_AUDIT.md"},
-  {"id": "19A", "text": {"en": "Favourites and filter of the Chats are not persistent (needs 18B)", "he": "מועדפים ומסנן בצ'אטים אינם נשמרים (תלוי ב-18B)"}, "link": "../phase19a/KNOWN_ISSUES.md"},
   {"id": "HW", "text": {"en": "Nothing since Phase 12.1 has run on a radio, a Pi or an end user's Windows PC", "he": "דבר מאז שלב 12.1 לא רץ על מכשיר, Pi או מחשב Windows של משתמש"}, "link": "../release/HARDWARE_VALIDATION_MATRIX.md"}
  ],
  "links": [
   {"text": {"en": "Status and defaults", "he": "מצב וברירות מחדל"}, "href": "../../STATUS.md"},
+  {"text": {"en": "Phase 25.1 integration dashboard", "he": "לוח האינטגרציה של שלב 25.1"}, "href": "../phase25-1/INTEGRATION_DASHBOARD.html"},
   {"text": {"en": "Integration requests (register)", "he": "מרשם בקשות אינטגרציה"}, "href": "INTEGRATION_REQUESTS.md"},
   {"text": {"en": "Hardware validation matrix", "he": "מטריצת אימות חומרה"}, "href": "../release/HARDWARE_VALIDATION_MATRIX.md"},
   {"text": {"en": "Memory dashboard", "he": "לוח זיכרון"}, "href": "../memory/MEMORY_DASHBOARD.html"},

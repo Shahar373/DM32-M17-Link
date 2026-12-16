@@ -1,0 +1,21 @@
+{
+ "result": "PASS",
+ "full_campaign": true,
+ "label": "SIMULATION (synthetic NOR flash in RAM)",
+ "ops_target": 500000,
+ "ops_done": 500000,
+ "restarts": 2000,
+ "cuts_scheduled": 2000,
+ "cuts": 1000,
+ "cuts_in_recovery": 8,
+ "mismatches": 0,
+ "lost": 0,
+ "phantoms": 0,
+ "errors": 0,
+ "elapsed_s": 1402.0,
+ "seed": 1,
+ "kib": 64,
+ "source_commit": "37f147b7eb87b33b25f50cf8395834f8df374066",
+ "files": "research/storage/results/phase25-1/ (endurance_log.txt, endurance.json, summary.json)",
+ "source_note": "source_commit is the local rehearsal commit 37f147b (develop 9aab6e6 + the four PRs + the Phase 25.1 fixes, not pushed); its tree is identical to 164edc6 on claude/vigilant-brown-lnduzv (git tree 384ee05 + fixes), so the store and harness sources are the same"
+}

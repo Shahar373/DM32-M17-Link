@@ -1,0 +1,40 @@
+{
+ "schema": "m17link-endurance-summary/1",
+ "label": "SIMULATION (synthetic NOR flash in RAM)",
+ "result": "PASS",
+ "full_campaign": true,
+ "params": {
+  "ops": 500000,
+  "restarts": 2000,
+  "cuts": 2000,
+  "kib": 64,
+  "seed": 1
+ },
+ "command": [
+  "<repo>/build/storage-endurance-release/m17b_campaign",
+  "endurance",
+  "--ops",
+  "500000",
+  "--restarts",
+  "2000",
+  "--cuts",
+  "2000",
+  "--kib",
+  "64",
+  "--seed",
+  "1",
+  "--progress",
+  "10000",
+  "--json",
+  "<out>/endurance.json"
+ ],
+ "exit_code": 0,
+ "seconds": 1417.3,
+ "last_line": "endurance: PASS, 1402.0 s",
+ "host": {
+  "system": "Linux",
+  "machine": "x86_64",
+  "python": "3.13.18"
+ },
+ "commit": "37f147b7eb87b33b25f50cf8395834f8df374066"
+}

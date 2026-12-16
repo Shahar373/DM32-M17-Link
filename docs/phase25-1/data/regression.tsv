@@ -1,0 +1,23 @@
+suite	result	summary
+ctest	PASS	100% tests passed, 0 tests failed out of 15
+gateway	PASS	105 passed in 114.05s (0:01:54)
+home_station	PASS	145 passed in 88.84s (0:01:28)
+station_map	PASS	157 passed in 9.85s
+system	PASS	50 passed in 25.93s
+sdk	PASS	313 passed, 3 skipped in 324.14s (0:05:24)
+sdr	PASS	114 passed, 1 skipped in 72.46s (0:01:12)
+integration	PASS	124 passed, 6 skipped in 7.87s
+tools	PASS	149 passed, 1 skipped in 73.70s (0:01:13)
+memory	PASS	30 passed, 6 skipped in 0.18s
+firmware_validation	PASS	27 passed, 1 skipped in 0.45s
+storage	PASS	40 passed in 42.81s
+four-apps-one-process	PASS	457 passed in 215.23s (0:03:35)
+audio-lab	PASS	207 passed in 143.18s (0:02:23)
+audio-lab-selftest	PASS	selftest: 13/13 passed in 35.3 s (offline, no audio devices; full mode)
+storage-c	PASS	100% tests passed, 0 tests failed out of 15
+messenger-c	PASS	phase19b storage adapter: 1402 checks, 0 failed
+messenger-ui	PASS	2 passed in 41.69s
+home-e3	PASS	29 passed in 19.70s
+case-collisions	PASS	2932 paths checked, 0 case-insensitive collision(s)
+doc-links	PASS	1619 relative links checked, 0 broken (final tree; the interim run found 8 links to documents not yet written)
+dashboard-current	PASS	dashboard up to date

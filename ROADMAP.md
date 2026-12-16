@@ -1,10 +1,12 @@
 # Roadmap
 
-## Current state (2026-12-15, Phase 16.4)
+## Current state (2026-12-16, Phase 25.1)
 
 Phases 16.1, 16.2, 17A, 18A, 19A and 22A are merged into `develop` (software only); Phase 16.4 consolidated CI and
-this documentation. Status words: IMPLEMENTED, BUILD_VERIFIED, HOST_VERIFIED, SIMULATION_VERIFIED, HARDWARE_VERIFIED,
-NOT_VERIFIED, DESIGN_ONLY, PAUSED ([STATUS.md](STATUS.md)). Open work is tracked in one place:
+this documentation. Phase 25.1 merged 18B, 19B, 22B and 25A and evaluated their combination in Lean
+([docs/phase25-1](docs/phase25-1/EXECUTIVE_SUMMARY.md)); no default changed. Status words: IMPLEMENTED,
+BUILD_VERIFIED, HOST_VERIFIED, SIMULATION_VERIFIED, HARDWARE_VERIFIED, NOT_VERIFIED, DESIGN_ONLY, PAUSED
+([STATUS.md](STATUS.md)). Open work is tracked in one place:
 [docs/development/INTEGRATION_REQUESTS.md](docs/development/INTEGRATION_REQUESTS.md).
 
 | Phase | Scope | Status | Next step |
@@ -16,6 +18,11 @@ NOT_VERIFIED, DESIGN_ONLY, PAUSED ([STATUS.md](STATUS.md)). Open work is tracked
 | 18A | Persistent storage research | SIMULATION_VERIFIED; not in firmware | 18B: an owner-approved flash area (IR-18A-2), then integration |
 | 19A | Messenger V2 | BUILD_VERIFIED, SIMULATION_VERIFIED; experimental only | 19B: operator review on the radio, persistence through 18B |
 | 22A | Offline audio lab, Codec 2 audit | HOST_VERIFIED | 22B: recordings from the radio; c2fx 3200 table licence |
+| 18B | Storage contract, messenger and voice storage, endurance | SIMULATION_VERIFIED (full 500k campaign PASS in Phase 25.1); not in firmware | Owner-approved flash area (IR-18B-2), then hardware plan group F |
+| 19B | Messenger V2: broadcasts, Hebrew search, quick replies, storage adapter | BUILD_VERIFIED, SIMULATION_VERIFIED; experimental only | Hardware plan group A (one radio), then D (two radios) |
+| 22B | Audio diagnostics module (self-listen candidate) | HOST_VERIFIED; not in any profile | IR-22B-1 integration, IR-25.1-A1 1600 first frame, licence (A03) |
+| 25A | Home design E.3 | BUILD_VERIFIED, SIMULATION_VERIFIED; not a default | KI-25.1-1 ("Last heard"), hardware plan A-1…A-5, owner decision on a default |
+| 25.1 | Integration of 18B/19B/22B/25A; combined Lean + E.3 + V2 evaluation | BUILD_VERIFIED, HOST_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED | Owner picks a hardware group ([plan](docs/phase25-1/HARDWARE_VALIDATION_PLAN.md)) |
 | 24 | Frequency hopping | **PAUSED** | None while paused |
 
 ## Earlier priorities (2026-12-14)

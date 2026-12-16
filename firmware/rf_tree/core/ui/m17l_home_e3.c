@@ -670,9 +670,18 @@ static void draw_messages(const e3_info_t *h, int y, int bottom)
 	y += L->small->h;
 	if (y + L->small->h > bottom)
 		return;
-	// a station's status report with no words reads as the messenger lists it
+	// a station's status report with no words: "(status)" in the UI's language, with the messenger's own word for the
+	// type (Message info, M17A_MI_T_STATUS), so no new translation key and no other image changes
 	bool bare = (m->flags & M17L_MSG_F_STATUS) && m->text[0] == '\0';
-	text_line(L->small, bare ? "(status)" : m->text, y, bare ? ui_col.dim : ui_col.fg);
+	const char *t = m->text;
+	if (bare) {
+		sb_init(&b, buf, sizeof buf);
+		sb_chr(&b, '(');
+		sb_str(&b, TR(M17A_MI_T_STATUS, "status"));
+		sb_chr(&b, ')');
+		t = buf;
+	}
+	text_line(L->small, t, y, bare ? ui_col.dim : ui_col.fg);
 	y += L->small->h + 1;
 	if (!mine || y + L->tiny->h > bottom)
 		return;
@@ -736,7 +745,8 @@ bool m17l_home_draw(const radio_view_t *v, const ui_state_t *s)
 
 bool m17l_home_e3_rx(const radio_view_t *v, const ui_state_t *s, int top)
 {
-	if (!fits() || s->large_text)
+	// the digits being typed are RadioFoundry's place row's (draw_place), as m17l_home_draw declines for them
+	if (!fits() || s->large_text || s->entry)
 		return false;
 	draw_e3(v, s, top - 2);
 	return true;

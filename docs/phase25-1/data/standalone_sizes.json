@@ -1,0 +1,78 @@
+{
+ "evidence": "BUILD (object sizes, not linked)",
+ "toolchain": "csky-elf-gcc (GCC) 14.2.0",
+ "flags": "-mcpu=ck803s -std=c11 -ffunction-sections -fdata-sections -DM17S_MAX_SECTORS=64",
+ "tool": "tools/phase25_1/standalone_sizes.sh",
+ "rows": [
+  {
+   "module": "m17s.c",
+   "opt": "-Os",
+   "text": 10028,
+   "data": 0,
+   "bss": 332
+  },
+  {
+   "module": "m17s_model.c",
+   "opt": "-Os",
+   "text": 5623,
+   "data": 0,
+   "bss": 152
+  },
+  {
+   "module": "m17a.c",
+   "opt": "-Os",
+   "text": 5416,
+   "data": 0,
+   "bss": 0
+  },
+  {
+   "module": "m17l_m17m.c",
+   "opt": "-Os",
+   "text": 4221,
+   "data": 0,
+   "bss": 0
+  },
+  {
+   "module": "m17l_adiag.c",
+   "opt": "-Os",
+   "text": 2864,
+   "data": 0,
+   "bss": 0
+  },
+  {
+   "module": "m17s.c",
+   "opt": "-O2",
+   "text": 12617,
+   "data": 0,
+   "bss": 332
+  },
+  {
+   "module": "m17s_model.c",
+   "opt": "-O2",
+   "text": 6351,
+   "data": 0,
+   "bss": 152
+  },
+  {
+   "module": "m17a.c",
+   "opt": "-O2",
+   "text": 7068,
+   "data": 0,
+   "bss": 0
+  },
+  {
+   "module": "m17l_m17m.c",
+   "opt": "-O2",
+   "text": 5099,
+   "data": 0,
+   "bss": 0
+  },
+  {
+   "module": "m17l_adiag.c",
+   "opt": "-O2",
+   "text": 3616,
+   "data": 0,
+   "bss": 0
+  }
+ ]
+}

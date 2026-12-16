@@ -3,10 +3,14 @@
 # Integration requests and open known issues: central register
 
 This is the one place to look for open integration requests (IRs) and known issues from Phases 16, 16.1, 16.2,
-17A, 18A, 19A and 22A. Each phase's own register stays where it is and remains the source text. This file
+17A, 18A, 19A and 22A, extended in Phase 25.1 with the integration of 18B, 19B, 22B and 25A (their own registers:
+[18B](../phase18b/INTEGRATION_REQUESTS.md), [19B](../phase19b/INTEGRATION_REQUESTS.md),
+[22B](../phase22b/INTEGRATION_REQUESTS.md), [25A](../phase25a/INTEGRATION_REQUESTS.md),
+[25.1](../phase25-1/INTEGRATION_REQUESTS.md)). Each phase's own register stays where it is and remains the source text. This file
 deduplicates them, records their status as of Phase 16.4 (CI consolidation), and links back to the source.
 
-Baseline: `develop` @ `e77c3ac` plus the Phase 16.4 commits on `chore/phase16-4-ci-consolidation`.
+Baseline: `develop` @ `e77c3ac` plus the Phase 16.4 commits on `chore/phase16-4-ci-consolidation`. Updated in Phase 25.1 on
+`develop` after the merges of PRs #14, #13, #12 and #11.
 
 ## How to use this register
 
@@ -35,13 +39,14 @@ Remaining-verification text uses the labels HOST, SIMULATION, SYNTHETIC and HARD
 
 ## Summary
 
-Counted from the main table below (62 rows).
+Counted from the main table below (70 rows; Phase 25.1 added F10–F12, M07, S10–S12 and A07 and resolved M02 and
+M03).
 
 | Status | Rows |
 |---|---|
-| OPEN | 35 |
+| OPEN | 41 |
 | IN_PROGRESS | 0 |
-| RESOLVED | 11 |
+| RESOLVED | 13 |
 | BLOCKED_BY_HARDWARE | 4 |
 | PAUSED | 12 |
 | SUPERSEDED | 0 |
@@ -79,17 +84,21 @@ KI-22A-11 is SUPERSEDED but is a known issue, not a register row; it is listed u
 | F07 | K16.1-2, K16.1-3, K16.1-6, K16.1-8 (pre-16 overlap: SESSION3 S2-8) | 16.1 | RadioFoundry upstream / later UI pass | Idle-task headroom (upstream decision); a locked snapshot for the torn read of `ui_view()`; high-contrast theme chip colours; shorter "Band scope (RX only)" label (both catalogues) | Low / cosmetic | Upstream | OPEN | SIMULATION, STATIC | [phase16-1/KNOWN_ISSUES.md](../phase16-1/KNOWN_ISSUES.md) |
 | F08 | IR16.2-3, 16-K10 | 16, 16.2 | Firmware (profile decision) | Format B location (fix time, source) is host and simulation only. Announce any location wire-format change, because the Station Map's schema copy would need a new version | Non-blocking; Low (inferred) | Firmware profile decision | OPEN | HARDWARE (two radios) | [phase16-2/INTEGRATION_REQUESTS.md](../phase16-2/INTEGRATION_REQUESTS.md), [phase16/KNOWN_ISSUES.md](../phase16/KNOWN_ISSUES.md) |
 | F09 | IR16.2-6, 16.2-N9 (lock-folder part) | 16.2 | Firmware tooling | If CPS or flashing scripts add a device lock, use `m17link.devlock` with `/run/m17link` on Linux. The Gateway lock folder still defaults to `<data_dir>/run` | Non-blocking; Low (inferred) | Triggered only if firmware tooling adds a lock | OPEN (conditional, not triggered: no `devlock` use under `firmware/`) | HARDWARE P7 (two programs, one radio) | [phase16-2/INTEGRATION_REQUESTS.md](../phase16-2/INTEGRATION_REQUESTS.md) |
+| F10 | IR-25.1-H1, KI-25.1-1 | 25.1 (from 25A review) | E.3 / UI owner | "Last heard" on homes E and E.3 counts only reports, not texts or voice: rename it or feed it from the call source | Medium | owner decision | OPEN | SIMULATION, then HARDWARE (hardware plan A-4) | [phase25-1/INTEGRATION_REQUESTS.md](../phase25-1/INTEGRATION_REQUESTS.md) |
+| F11 | IR-25.1-H2, KI-25.1-2, KI-25.1-3 | 25.1 | E.3 / UI owner | E.3: RTL alignment of the VFO name row, translated "TX" label, received-stream codec, ellipsis on long channel names | Low | none | OPEN | SIMULATION | [phase25-1/INTEGRATION_REQUESTS.md](../phase25-1/INTEGRATION_REQUESTS.md) |
+| F12 | IR-25.1-C1, IR-25A-06 | 25.1, 25A | Owner | Choose whether Lean + E.3 + V2 (evaluation configuration D, within every budget) becomes a profile, after hardware plan group A | Low (inferred) | F10, F04 | OPEN | Owner decision, then HARDWARE | [phase25-1/MEMORY_REPORT.md](../phase25-1/MEMORY_REPORT.md) |
 
 ### Messenger
 
 | Row | Original ID(s) | Source phase | Owner | Description | Priority | Dependencies | Status | Remaining verification | Link |
 |---|---|---|---|---|---|---|---|---|---|
-| M01 | IR-18A-7, IR-19A-1, K-19A-1, K-19A-12 | 18A, 19A | Messaging UI ↔ storage | 18A asks the messenger side to review `m17m@0.1` (HELD handling, 255-byte limit). 19A asks storage to implement `m17l_conv_store_t` (133 B image): restore at start, save on idle after `cs.gen` changes, add a `cs` accessor or idle hook. Makes favorites and the filter survive a restart and could lift the 20-conversation limit | 18A-7 non-blocking; 19A-1 about 300 B flash; Medium (inferred) | S01 (approved area), S04 | OPEN: no review of `m17m@0.1` recorded; nothing implements `m17l_conv_store_t` on a store | HOST integration test, then HARDWARE (19A check 10) | [phase18a/MESSAGING_INTERFACE.md](../phase18a/MESSAGING_INTERFACE.md), [phase19a/STORAGE_INTERFACE.md](../phase19a/STORAGE_INTERFACE.md) |
-| M02 | IR-19A-2, K-19A-3 | 19A | Messenger store owner (decision) | Keep a received message's destination or a "was broadcast" flag (bit 0x80 of `flags`) in the save image (version bump), so received broadcasts go to "Everyone" | Not stated; Medium (inferred) | Owner decision | OPEN | HOST tests, then HARDWARE (two radios) | [phase19a/INTEGRATION_REQUESTS.md](../phase19a/INTEGRATION_REQUESTS.md) |
-| M03 | IR-19A-3, K-19A-2 | 19A | Phase 19A owner | Fold Hebrew final forms and strip niqqud in `m17l_conv_match` (about 40 B) | Not stated; Medium (inferred) | none | OPEN: `firmware/apps/m17l_conv.c` still matches with plain `contains()` | HOST test, then SIMULATION flows | [phase19a/INTEGRATION_REQUESTS.md](../phase19a/INTEGRATION_REQUESTS.md) |
+| M01 | IR-18A-7, IR-19A-1, K-19A-1, K-19A-12 | 18A, 19A | Messaging UI ↔ storage | 18A asks the messenger side to review `m17m@0.1` (HELD handling, 255-byte limit). 19A asks storage to implement `m17l_conv_store_t` (133 B image): restore at start, save on idle after `cs.gen` changes, add a `cs` accessor or idle hook. Makes favorites and the filter survive a restart and could lift the 20-conversation limit | 18A-7 non-blocking; 19A-1 about 300 B flash; Medium (inferred) | S01 (approved area), S04 | OPEN: Phase 19B implements the store side in SIMULATION (`tools/messenger-simulator/storage_adapter/m17l_m17m.c` on m17m) and Phase 25.1 makes it share the contract m17a@1.1 with the 18B store; nothing runs on a radio store (S01) | HOST integration test, then HARDWARE (19A check 10) | [phase18a/MESSAGING_INTERFACE.md](../phase18a/MESSAGING_INTERFACE.md), [phase19a/STORAGE_INTERFACE.md](../phase19a/STORAGE_INTERFACE.md) |
+| M02 | IR-19A-2, K-19A-3 | 19A | Messenger store owner (decision) | Keep a received message's destination or a "was broadcast" flag (bit 0x80 of `flags`) in the save image (version bump), so received broadcasts go to "Everyone" | Not stated; Medium (inferred) | Owner decision | RESOLVED (Phase 19B, merged in Phase 25.1). Evidence: a received message's destination is kept in the save image (`dst` byte in padding, older images load "not recorded"); broadcasts are grouped under Everyone; `tests/messenger-ui` C tests and the 133 simulator flows | HARDWARE (two radios; Phase 25.1 hardware plan D-2) | [phase19a/INTEGRATION_REQUESTS.md](../phase19a/INTEGRATION_REQUESTS.md) |
+| M03 | IR-19A-3, K-19A-2 | 19A | Phase 19A owner | Fold Hebrew final forms and strip niqqud in `m17l_conv_match` (about 40 B) | Not stated; Medium (inferred) | none | RESOLVED (Phase 19B, merged in Phase 25.1). Evidence: `cp_fold` in `firmware/apps/m17l_conv.c` folds final forms and skips niqqud and bidi marks; search tests in `tests/messenger-ui` (67 checks × 3 builds) | Keypad on the radio (Phase 25.1 hardware plan A-7) | [phase19a/INTEGRATION_REQUESTS.md](../phase19a/INTEGRATION_REQUESTS.md) |
 | M04 | IR-19A-4, K-19A-6 (pre-16 overlap: SESSION3 S2-6, S2-11) | 19A | Radio core / link-quality owner | Expose RSSI or link quality of the frame that carried each received message (1–2 B a message) | Not stated; Low (inferred) | Radio support at that point | OPEN | HARDWARE | [phase19a/INTEGRATION_REQUESTS.md](../phase19a/INTEGRATION_REQUESTS.md) |
 | M05 | 19A-FU-1 (K-19A-5), 19A-FU-2 (K-19A-8) | 19A | not named | A cancel action for queued messages (CANCELLED is defined but never set); consider a callsign picker for search | Low (inferred) | Messenger change | OPEN | SIMULATION | [phase19a/KNOWN_ISSUES.md](../phase19a/KNOWN_ISSUES.md) |
 | M06 | IR-22A-8 | 22A | Messaging UI session | If voice messages get a UI, show duration and size from VOICE_RECORDING_FEASIBILITY §1 | Low (inferred) | A voice-message feature | OPEN (conditional, not triggered) | SIMULATION | [phase22a/INTEGRATION_REQUESTS.md](../phase22a/INTEGRATION_REQUESTS.md) |
+| M07 | IR-25.1-M1, KI-25.1-4, KI-25.1-5, KI-25.1-6 | 25.1 | Messenger owner | Hebrew Everyone rows: space between text and sender; ellipsis side in RTL search; favorites cleanup limit of 16 per save | Low | none | OPEN | SIMULATION | [phase25-1/INTEGRATION_REQUESTS.md](../phase25-1/INTEGRATION_REQUESTS.md) |
 
 ### Storage
 
@@ -104,6 +113,9 @@ KI-22A-11 is SUPERSEDED but is a known issue, not a register row; it is listed u
 | S07 | IR-18A-4 | 18A | RadioFoundry maintainers | Clarify three POTENTIALLY USED ranges: image 0x10000–0x2FFFF and 0x90000–0x9AFFF; voice prompts at 0x7AF400; satellite store with `CONFIG_SATELLITE_TLE=n` | Non-blocking; Low (inferred) | none | OPEN (upstream) | Upstream answer | [phase18a/INTEGRATION_REQUESTS.md](../phase18a/INTEGRATION_REQUESTS.md) |
 | S08 | IR-18A-5 | 18A | RadioFoundry maintainers | Fix the stale Puya trap in `hardware-dm32.md` §16 item 11; add the 0x14A000 and 0x176000 gaps and the 0x278000 overlap to the stock table | Non-blocking; Low (inferred) | none | OPEN (upstream) | Upstream docs | [phase18a/INTEGRATION_REQUESTS.md](../phase18a/INTEGRATION_REQUESTS.md) |
 | S09 | 18A-K8, 18A-K9 | 18A | not named ("document for users") | User documentation: deletion is not a secure erase (optional "wipe" is the follow-up); going back to stock firmware may overwrite 0x6DC000–0xFFFFFF | Low (inferred) | S01 | OPEN | Docs review | [phase18a/KNOWN_ISSUES.md](../phase18a/KNOWN_ISSUES.md) |
+| S10 | IR-25.1-S1, KI-25.1-7 | 25.1 (from 18A code) | Storage owner | Record sequence-number wrap: saturate and go read-only (or renumber) before 0xFFFFFFFF | Medium | none | OPEN | HOST test from `seqwrap.c` | [phase25-1/INTEGRATION_REQUESTS.md](../phase25-1/INTEGRATION_REQUESTS.md) |
+| S11 | IR-25.1-S2, KI-25.1-8 | 25.1 | Messenger + storage owners | Route the 19B adapter's message and conversation writes through `m17a_*` (one writer for m17a@1.1) | Low | none | OPEN | HOST (`test_phase19b_store`, `tests/storage`) | [phase25-1/INTEGRATION_REQUESTS.md](../phase25-1/INTEGRATION_REQUESTS.md) |
+| S12 | IR-25.1-S3, KI-25.1-9 | 25.1 | Storage owner | Migration for an m17a@1.0 store with a station at conversation id 1 or 2, if such a store can exist on a radio | Low | S01 | OPEN | HOST test with a 1.0 image | [phase18b/STORAGE_CONTRACT.md](../phase18b/STORAGE_CONTRACT.md) |
 
 ### Audio and codec
 
@@ -115,6 +127,7 @@ KI-22A-11 is SUPERSEDED but is a known issue, not a register row; it is listed u
 | A04 | IR-22A-7, KI-22A-1 | 22A | Owner's choice (upstream Codec 2) | Report upstream that `codec2_rand()` state is process-global, so decoders interfere | Optional | Owner approves an outbound report | OPEN: upstream issue not filed | – | [phase22a/INTEGRATION_REQUESTS.md](../phase22a/INTEGRATION_REQUESTS.md) |
 | A05 | 22A-FU-1 (KI-22A-9) | 22A | not named | Raw `.c2` frame export from the lab, for storage tests | Low (inferred) | Useful for S05 | OPEN | HOST | [phase22a/KNOWN_ISSUES.md](../phase22a/KNOWN_ISSUES.md) |
 | A06 | 22A-HO-2 (KI-22A-5), 22A-FU-2 (KI-22A-4) | 22A | Owner; next session with a C-SKY toolchain | Owner records the Hebrew and English scripts (kept locally); re-run the `research/codec2` C-SKY build when a toolchain is available | Low (inferred) | Owner consent; toolchain | OPEN | HOST (C-SKY build); owner recordings | [phase22a/HANDOFF.md](../phase22a/HANDOFF.md), [phase22a/KNOWN_ISSUES.md](../phase22a/KNOWN_ISSUES.md) |
+| A07 | IR-25.1-A1, KI-25.1-10, IR-22B-3 (re-diagnosed) | 22B, 25.1 | c2x1600 / codec owner | The 1600 start-up click comes from the encoder's all-zero first frame: emit a valid silence frame, update the golden vectors, check whether the radio transmits it | Medium | none (code); SDR capture for the TX question | OPEN | HOST, then HARDWARE (plan C-3) | [phase25-1/AUDIO_REVIEW.md](../phase25-1/AUDIO_REVIEW.md) |
 
 ### Gateway, Home Station, Station Map, SDR and Studio
 
@@ -212,6 +225,12 @@ planned, and are listed so they are not lost.
 | KI-22A-10 | 22A | Loopback latency is a browser estimate | OPEN (documented) | – |
 | KI-22A-13 | 22A | Benchmark tails are noisy on a shared VM | OPEN (documented) | – |
 | KI-22A-14 | 22A | The 8 kHz AudioContext may be refused by some browsers; verified with Chromium only | OPEN (documented) | – |
+| KI-25.1-1 | 25.1 | "Last heard" on homes E/E.3 counts only reports | OPEN | F10 |
+| KI-25.1-2, KI-25.1-3 | 25.1 | E.3: Hebrew VFO name row alignment, "TX" label, codec label; long names cut without ellipsis | OPEN | F11 |
+| KI-25.1-4, KI-25.1-5, KI-25.1-6 | 25.1 | Hebrew Everyone sender spacing; RTL search ellipsis; favorites cleanup 16 per save | OPEN | M07 |
+| KI-25.1-7, KI-25.1-8, KI-25.1-9 | 25.1 | Storage sequence wrap; two writers of m17a@1.1; 1.0 → 1.1 id migration | OPEN | S10, S11, S12 |
+| KI-25.1-10 | 25.1 | 1600 start-up click from the encoder's zero first frame | OPEN | A07 |
+| KI-25.1-12 | 25.1 | Nothing from Phase 25.1 ran on a radio, SDR, Pi or Windows laptop | BLOCKED_BY_HARDWARE | F04 |
 
 Sources: [phase16/KNOWN_ISSUES.md](../phase16/KNOWN_ISSUES.md), [phase16-1/KNOWN_ISSUES.md](../phase16-1/KNOWN_ISSUES.md),
 [phase16-2/KNOWN_ISSUES_REVIEW.md](../phase16-2/KNOWN_ISSUES_REVIEW.md), [phase16-2/UI_REVIEW.md](../phase16-2/UI_REVIEW.md),

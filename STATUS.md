@@ -1,7 +1,8 @@
 # Status
 
-Last updated: 2026-12-15 (Phase 16.4: CI consolidation and repository maintenance; software only), branch
-`chore/phase16-4-ci-consolidation` → `develop`.
+Last updated: 2026-12-16 (Phase 25.1: integration of Phases 18B, 19B, 22B and 25A, stabilisation and combined
+firmware evaluation; software only), branch `claude/vigilant-brown-lnduzv` → `develop`
+([docs/phase25-1](docs/phase25-1/EXECUTIVE_SUMMARY.md)).
 
 `main` is unchanged at the Phase 12.1 hardware-validated baseline `5be7a85`. Everything below this line that is not
 marked HARDWARE_VERIFIED was checked on a host, in a simulator or with synthetic data only. Central open items:
@@ -26,6 +27,11 @@ decision; not active).
 | 18A | Persistent storage research: flash ownership, `m17s` record store, NOR simulator, backup analyzer | SIMULATION_VERIFIED (store), BUILD_VERIFIED (C-SKY size); **not in any firmware image** | [docs/phase18a](docs/phase18a/HANDOFF.md) |
 | 19A | Messenger V2 (Chats, threads, delivery states, search, filters) | IMPLEMENTED, BUILD_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED | [docs/phase19a](docs/phase19a/HANDOFF.md) |
 | 22A | Offline audio lab and Codec 2 audit | HOST_VERIFIED (full mode: 133 tests, self-test 13/13); Windows launchers checked in CI (Phase 16.4) | [docs/phase22a](docs/phase22a/HANDOFF.md) |
+| 18B | Storage contract (m17a), messenger and voice persistence simulator, flash investigation, endurance | SIMULATION_VERIFIED (full 500k campaign PASS in Phase 25.1, one seed); **not in any firmware image** | [docs/phase18b](docs/phase18b/HANDOFF.md) |
+| 19B | Messenger V2: Everyone grouping, Hebrew search, quick replies, storage adapter (simulation) | BUILD_VERIFIED, SIMULATION_VERIFIED (133 flows); experimental only; hardware NOT_VERIFIED | [docs/phase19b](docs/phase19b/HANDOFF.md) |
+| 22B | Audio Test (self-listen) diagnostic module, simulator, limiter and 1600 studies | HOST_VERIFIED (207 tests, selftest 13/13); **not in any profile** | [docs/phase22b](docs/phase22b/HANDOFF.md) |
+| 25A | Home design E.3 (`CONFIG_M17LINK_HOME=6`) | BUILD_VERIFIED, SIMULATION_VERIFIED; **no profile selects it** | [docs/phase25a](docs/phase25a/HANDOFF.md) |
+| 25.1 | Integration of 18B/19B/22B/25A; fixes; one storage contract m17a@1.1; combined Lean + E.3 + V2 evaluation (within budget, reproducible) | BUILD_VERIFIED, HOST_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED | [docs/phase25-1](docs/phase25-1/HANDOFF.md) |
 | 24 | Frequency hopping | **PAUSED**; not designed, not implemented | [ROADMAP.md](ROADMAP.md) |
 
 ## What is on by default
@@ -33,7 +39,9 @@ decision; not active).
 | Feature | Default | Where it is available | Status |
 |---|---|---|---|
 | Messenger V2 (Chats) | **On only in `m17link-experimental`**; off in lean, lean-net, integration and the daily profiles (`CONFIG_M17LINK_MSG_V2`, regression test `tests/memory/test_profile_feature_switches.py`) | firmware overlay 0900 | BUILD_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED |
-| Persistent message storage (Phase 18A) | **Off: not in any image.** Research code in `research/storage`; no write to the radio's flash | host simulator only | SIMULATION_VERIFIED; physical area not allocated (IR-18A-2) |
+| Persistent message storage (Phases 18A, 18B; contract m17a@1.1 since Phase 25.1) | **Off: not in any image.** Research code in `research/storage`, messenger adapter in `tools/messenger-simulator/storage_adapter`; no write to the radio's flash | host simulator only | SIMULATION_VERIFIED; physical area not allocated (IR-18A-2 / IR-18B-2) |
+| Home design E.3 (Phase 25A) | **Off: no profile selects it** (`CONFIG_M17LINK_HOME=6`) | evaluation builds only | BUILD_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED |
+| Audio Test / self-listen (Phase 22B) | **Off: not linked into any image** | PC lab and host-tested C module | HOST_VERIFIED |
 | Audio lab | A PC tool (`tools/audio-lab`), offline, local only; never part of the firmware | Windows and Linux | HOST_VERIFIED |
 | Radio Codec 2 backend | c2fx 3200 in every voice profile; c2x1600 (`CONFIG_M17LINK_C2_1600`) in the M17Link profiles (lean, lean-net, integration, experimental, m17link-daily), not in `daily` | firmware | BUILD_VERIFIED; the decoders HOST_VERIFIED in the audio lab; voice on the radio NOT_VERIFIED in these phases; c2fx 3200 table licence question open (Phase 22A) |
 | Home Station | Optional Pi/PC application, off until started (`home_station/`) | Pi, PC | HOST_VERIFIED; Pi NOT_VERIFIED |
@@ -42,24 +50,31 @@ decision; not active).
 | Encryption | **PAUSED.** Not implemented, not in any image | – | DESIGN_ONLY |
 | Frequency hopping | **PAUSED.** Not implemented | – | – |
 
-## Firmware sizes (`develop` @ `e77c3ac`, BUILD_VERIFIED, identical in CI and locally)
+## Firmware sizes (Phase 25.1 integration commit `6a1d20e`, BUILD_VERIFIED)
+
+Measured with `tools/phase25_1/eval_matrix.py` on a pristine pinned tree ([BUILD_MATRIX.md](docs/phase25-1/BUILD_MATRIX.md));
+develop before the integration (`9aab6e6`) in brackets.
 
 | Profile | Flash (B) | RAM (B) | UI task stack free (B) |
 |---|---|---|---|
-| m17link-lean (preferred daily, pending hardware) | 643,596 | 164,584 | 640 |
-| m17link-lean-net | 671,156 | 172,648 | 640 |
-| m17link-integration | 759,784 | 184,448 | 640 |
-| m17link-experimental (Messenger V2 on) | 780,708 | 185,168 | 628 |
-| daily | 684,104 | 183,640 | 640 |
+| m17link-lean (preferred daily, pending hardware) | 643,784 (643,596) | 164,584 | 640 |
+| m17link-lean-net | 671,344 (671,156) | 172,648 | 640 |
+| m17link-integration | 759,968 (759,784) | 184,448 | 640 |
+| m17link-experimental (Messenger V2 on) | 782,932 (780,708) | 185,184 (185,168) | 628 |
+| daily | 684,224 (684,104) | 183,640 | 640 |
+| *evaluation D: lean + E.3 + V2 (not a profile)* | *669,864* | *165,320* | *640* |
 
-## Continuous integration (Phase 16.4)
+## Continuous integration (Phase 16.4, extended in Phase 25.1)
 
 Required checks on `develop` are unchanged (linux, gateway, firmware, memory-and-docs, apps 3.11 and 3.12). New
 jobs: `storage` (ASan/UBSan CTest, bounded synthetic recovery campaign, `tests/storage`), `messenger-ui` (the 44
 Chats flows in the pinned simulator tree, a missing tree is a failure, menu audit with `#`), `audio-lab` (full mode:
 reference and native backends, skips fail; reduced mode reported), `windows-labs` (audio lab and backup analyzer
 launchers from a path with a space and Hebrew letters, offline wheelhouse, read-only synthetic backup). Weekly:
-`storage-endurance` (the full seed-18 campaign). No firmware or codec binary is uploaded.
+`storage-endurance` (the full seed-18 campaign). No firmware or codec binary is uploaded. Phase 25.1 added: the E.3
+tests (a missing simulator fails), the 19B flow floor 133, the combined Lean + E.3 + V2 build held to the lean floors
+and reserves, a fuzz run of the audio diagnostic module under ASan/UBSan, a case-collision check, and staleness
+checks for the project dashboard and the Phase 25.1 reports ([CI_REPORT](docs/phase25-1/CI_REPORT.md)).
 
 ## Needs physical testing
 

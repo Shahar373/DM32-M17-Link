@@ -182,6 +182,12 @@ jobs:
         run: python -m pytest -q -p no:cacheprovider tests/firmware_validation
       - name: Documentation links (offline; relative links and files only)
         run: python tools/repo/check_links.py
+      - name: No two tracked paths differ only in letter case (Windows and macOS checkouts; Phase 25.1)
+        run: python tools/repo/check_case_collisions.py
+      - name: The offline project dashboard is current (official generator; Phase 25.1)
+        run: python tools/repo/make_project_dashboard.py --check
+      - name: The generated Phase 25.1 reports match their recorded data (BUILD_MATRIX, MEMORY, STACK, dashboard)
+        run: python tools/phase25_1/make_reports.py --check
 
   sanitizers:
     runs-on: ubuntu-24.04
@@ -436,7 +442,7 @@ jobs:
       - name: "Backup analyzer: no file, a missing file, then a read-only synthetic backup (unchanged afterwards)"
         shell: pwsh
         run: |
-          $sa = Join-Path $env:LABS "tools\storage-analysis\analyze_backup.bat"
+          $sa = Join-Path $env:LABS "tools\storage-analysis\ANALYZE_BACKUP.bat"
           & cmd.exe /d /c "`"$sa`"" | Out-Null
           if ($LASTEXITCODE -ne 2) { throw "no argument: exit $LASTEXITCODE, expected 2" }
           & cmd.exe /d /c "`"$sa`" `"$env:LABS\no such backup.bin`"" | Out-Null
@@ -525,6 +531,10 @@ jobs:
           # Phase 16C: evidence-based floors per task (measured free minus 32 B), on top of "every task fits"
           python tools/fwmatrix/stack_gate.py --floors firmware/stack_floors.json \
             $(for p in m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net; do echo "$p=stack-$p.txt"; done)
+      - name: "Combined evaluation build (Phase 25.1): Lean + Home E.3 + Messenger V2, held to the lean floors and reserves (never a profile default)"
+        run: |
+          python tools/phase25_1/eval_matrix.py --only D --out "$RUNNER_TEMP/eval25.json"
+          python -c "import json,sys; r=json.load(open(sys.argv[1]))['configs'][0]; print({k: r[k] for k in ('flash_used','ram_used','stack_gate','flash_reserve_ok','ram_reserve_ok','e3_linked','msg_v2')}); assert r['e3_linked'] and r['msg_v2']" "$RUNNER_TEMP/eval25.json"
       - name: Feature preservation matrix (Phase 16.1 IR3; linked symbols per profile, exit 1 on a missing or leaked feature)
         run: python3 tools/firmware-validation/feature_matrix.py --out "$RUNNER_TEMP/feature_matrix.json"
       - name: LGPL relink kit for m17link-daily (relinked image must be identical; the kit is not uploaded)
@@ -641,11 +651,16 @@ jobs:
           M17LINK_REQUIRE_SIM: "1"
           M17LINK_FW_TREE: ${{ github.workspace }}/firmware/_work/pr
         run: pip install pytest && python -m pytest -q -p no:cacheprovider -rs tests/messenger-ui
+      - name: "Home design E.3 (Phase 25A): meter unit test, static checks and simulator states (no profile selects it)"
+        env:
+          M17LINK_REQUIRE_SIM: "1"
+          M17LINK_FW_TREE: ${{ github.workspace }}/firmware/_work/pr
+        run: python -m pytest -q -p no:cacheprovider -rs tests/home-e3
       - name: Flow evidence (each flow asserts m17a_sends and the layout check)
         run: |
           set -o pipefail
           python tools/messenger-simulator/messenger_sim.py --tree firmware/_work/pr flows | tee flows.txt | tail -3
-          n=$(grep -c '^PASS' flows.txt); echo "flow runs passed: $n"; [ "$n" -ge 83 ]
+          n=$(grep -c '^PASS' flows.txt); echo "flow runs passed: $n"; [ "$n" -ge 133 ]   # Phase 19B: 133 (was 83 in 19A)
           ! grep -q '^FAIL' flows.txt
       - name: Menu audit, OK and # (IR-19A-6; the Chats in experimental only, nothing asked of the radio through #)
         env:
@@ -694,6 +709,8 @@ jobs:
           key: codec2-src-${{ hashFiles('research/codec2/fetch.sh') }}
       - name: Native backend (radio fixed-point + pinned reference; built on the runner only)
         run: tools/audio-lab/build_native.sh
+      - name: "Audio diagnostic module (Phase 22B) under ASan + UBSan: random calls, shared codec memory, guard bytes, pool wipe (Phase 25.1)"
+        run: sh research/audio-lab/phase25-1/build_fuzz.sh "$PWD" && research/audio-lab/phase25-1/adiag_fuzz 1604 200
       - name: Playwright for the browser UI test (Chromium, headless; 127.0.0.1 only)
         run: |
           npm install -g playwright@1.63.0

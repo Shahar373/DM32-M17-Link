@@ -12,14 +12,24 @@ import subprocess
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-HOST = os.path.join(ROOT, "firmware", "_work", "pr", "tests", "host")
+# Phase 25.1: the prepared tree as build_profiles.sh finds it (M17LINK_FW_TREE), and M17LINK_REQUIRE_SIM=1 (CI) turns
+# a missing tree into a failure instead of a skip, as tests/messenger-ui does
+TREE = os.environ.get("M17LINK_FW_TREE") or os.path.join(ROOT, "firmware", "_work", "pr")
+HOST = os.path.join(TREE, "tests", "host")
+REQUIRE = os.environ.get("M17LINK_REQUIRE_SIM") == "1"
+
+
+def _no_tree(why="RF tree not prepared (firmware/scripts/build_profiles.sh --prepare)"):
+    if REQUIRE:
+        pytest.fail("M17LINK_REQUIRE_SIM=1: " + why)
+    pytest.skip(why)
 E3 = os.path.join(ROOT, "firmware", "rf_tree", "core", "ui", "m17l_home_e3.c")
 
 
 def test_meter_logic(tmp_path):
     cc = shutil.which("cc") or shutil.which("gcc")
     if cc is None:
-        pytest.skip("no C compiler")
+        _no_tree("no C compiler")
     exe = tmp_path / "e3meter"
     subprocess.run([cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-I",
                     os.path.join(ROOT, "firmware", "rf_tree", "core", "ui"),
@@ -34,10 +44,10 @@ def test_uses_only_existing_keys():
     import re
     src = open(E3, encoding="utf-8").read()
     keys = set(re.findall(r"\bTR\(([A-Z0-9_]+),", src))
-    po = open(os.path.join(ROOT, "firmware", "_work", "pr", "core", "ui", "lang", "he.po"), encoding="utf-8").read() \
+    po = open(os.path.join(TREE, "core", "ui", "lang", "he.po"), encoding="utf-8").read() \
         if os.path.isdir(HOST) else None
     if po is None:
-        pytest.skip("RF tree not prepared (firmware/scripts/build_profiles.sh --prepare)")
+        _no_tree()
     missing = [k for k in sorted(keys) if f'msgctxt "{k}"' not in po]
     assert not missing, missing
 
@@ -50,8 +60,9 @@ def test_no_transmit_calls():
         assert bad not in src, bad
 
 
-@pytest.mark.skipif(not os.path.isdir(HOST), reason="RF tree not prepared (build_profiles.sh --prepare)")
 def test_simulator_checks():
+    if not os.path.isdir(HOST):
+        _no_tree()
     r = subprocess.run(["make", "-s", "-C", HOST, "run-m17l-home-e3"], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-3000:]
 
@@ -86,6 +97,9 @@ CASES = {
     "mode_m17": f"{B} wait:500 expect:shows=CAN_3 expect:shows=V_3200",
     "mode_dmr": "dlmode:dmr wait:500 expect:shows=CC1 expect:shows=TS1",
     "mode_fm": "dlmode:fm wait:500 expect:shows=25k",
+    # Phase 25.1: the digits being typed stay visible while an M17 stream is received (E.3 yields to draw_place)
+    "entry_during_rx": "dlvfo:145500000 dlmode:m17 rssi:-90 m17rx:4X1ABC,ALL,3,voice wait:500 4 3 wait:300 "
+                       "expect:shows=43",
     "mode_am": "dlvfo:124500000 airam:on wait:500 expect:shows=Air_Band_AM expect:shows=RX_only",
     "vfo": "dlvfo:145500000 wait:500 expect:shows=VFO_A expect:shows=Step_25k",
     "host": f"{B} m17host:host wait:500 expect:shows=Host_Linked",
@@ -100,7 +114,7 @@ CASES = {
 @pytest.fixture(scope="module")
 def e3_sim():
     if not os.path.isdir(HOST):
-        pytest.skip("RF tree not prepared (build_profiles.sh --prepare)")
+        _no_tree()
     r = subprocess.run(["make", "-s", "-C", HOST, "uiSimHomeE3"], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     assert "warning" not in r.stderr, r.stderr

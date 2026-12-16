@@ -13,6 +13,7 @@
 #include "m17l_apps.h"
 #include "m17l_conv.h"
 #include "m17l_m17m.h"
+#include "m17a.h"
 #include "m17s.h"
 #include "m17s_model.h"
 #include "m17s_sim.h"
@@ -429,6 +430,84 @@ static void test_interrupted(void)
     printf("interrupted saves: %u of 60 cut, all 60 loaded and saved again\n", cuts);
 }
 
+/* review: a message loaded from an image without destinations (dst not recorded) must not come back "to one
+ * station"; a received message loads as received; conversations past the 256th station keep favorite and alias */
+static void test_legacy_dst_and_many_stations(void)
+{
+    model();
+    flash(16, NULL);
+    sms(a("4X1ABC"), a("N0SIM"), "legacy");
+    M.inbox[0].dst = M17L_DST_UNKNOWN;     /* as m17l_msgr_load leaves it for an older image */
+    CHECK(m17la_save(&A, &X) == M17S_OK);
+    CHECK(restart() == M17S_OK);
+    const m17l_msg_t *e = find_in("legacy");
+    CHECK(e && e->dst == M17L_DST_UNKNOWN && R.dst_not_recorded == 1 && m17l_conv_peer(e) == a("4X1ABC"));
+    CHECK(e && e->state == M17L_MSG_DELIVERED);
+
+    model();
+    flash(64, NULL);
+    /* a long-lived store: conversation ids are never reused, so a station can hold id 300 */
+    CHECK(m17m_conv_put(&MM, 300, "4X9LAST", 0, 0) == M17S_OK);
+    uint64_t last = a("4X9LAST");
+    sms(last, a("N0SIM"), "hi");
+    CHECK(m17la_conv_id(&A, last) == 300);
+    (void)m17l_conv_set_fav_peer(&S, last, true);
+    X.aliases[0].addr = last;
+    strcpy(X.aliases[0].alias, "Last");
+    CHECK(m17la_save(&A, &X) == M17S_OK);
+    CHECK(restart() == M17S_OK);
+    CHECK(m17l_conv_fav_peer(&S, last) && R.aliases == 1 && X.aliases[0].addr == last);
+    CHECK(sends == 0);
+}
+
+/* Phase 25.1: one persistence contract. The 19B adapter and the 18B application layer m17a@1.1 read each other's
+ * stores: conversation flags (DIRECT is 0x04, never MUTED), fixed ids (1 Everyone, 2 unknown, stations from 16), and
+ * ids are never reused across both writers (META 4). Then the combined restart scenarios the 18B/19B handoffs list:
+ * an incoming broadcast after a restart goes to Everyone, and Hebrew search finds restored text (final letters). */
+static void test_contract_m17a(void)
+{
+    model();
+    flash(32, NULL);
+    sms(a("4X1ABC"), a("N0SIM"), "direct one");
+    sms(a("4Z5XYZ"), BC, "bcast one");
+    (void)m17l_conv_set_fav_peer(&S, a("4X1ABC"), true);
+    CHECK(m17la_save(&A, &X) == M17S_OK);
+
+    /* the 18B layer reads the adapter's store */
+    static m17a_t AA;
+    m17a_report_t ar;
+    CHECK(m17a_open(&AA, &ST) == M17S_OK);
+    CHECK(m17a_recover(&AA, &ar) == M17S_OK);
+    CHECK(ar.actions_resumed == 0 && !ar.loc_sharing);
+    uint32_t c_abc = 0, c_all = 0, c_new = 0;
+    CHECK(m17a_conv_for_peer(&AA, "4x1abc", false, &c_abc) == M17S_OK);
+    CHECK(c_abc >= M17A_CONV_FIRST);
+    uint8_t fl = 0xFF;
+    CHECK(m17a_conv_get(&AA, c_abc, NULL, &fl, NULL, NULL) == M17S_OK);
+    CHECK((fl & M17A_CF_DIRECT) && (fl & M17A_CF_FAVORITE) && !(fl & M17A_CF_MUTED));
+    CHECK(AA.flags_dropped == 0);
+    CHECK(m17a_conv_for_peer(&AA, "ALL", true, &c_all) == M17S_OK && c_all == M17A_CONV_EVERYONE);
+    /* a station the 18B layer creates gets an id above the adapter's, never 1..15 */
+    CHECK(m17a_conv_for_peer(&AA, "OH2NEW", true, &c_new) == M17S_OK && c_new > c_abc);
+    /* the 18B layer deletes the newest conversation: the floor rises and the adapter never reuses its id */
+    CHECK(m17a_conv_del(&AA, c_new) == M17S_OK);
+    CHECK(m17la_conv_id(&A, a("4X7NXT")) > c_new);
+
+    /* restart: the adapter loads what both wrote; an incoming broadcast after it is grouped under Everyone */
+    CHECK(restart() == M17S_OK);
+    CHECK(m17l_conv_fav_peer(&S, a("4X1ABC")));
+    sms(a("4X6TT"), BC, "after restart");
+    const m17l_msg_t *e = find_in("after restart");
+    CHECK(e && m17l_conv_peer(e) == BC && e->peer == a("4X6TT"));
+    /* Hebrew search over restored history: the query typed without the final letter */
+    sms(a("4X1ABC"), a("N0SIM"), "שלום לכולם");
+    CHECK(m17la_save(&A, &X) == M17S_OK);
+    CHECK(restart() == M17S_OK);
+    uint8_t rows[M17L_CONV_ROWS];
+    CHECK(m17l_conv_search(&M, "שלומ", NULL, NULL, rows) == 1);
+    CHECK(sends == 0);
+}
+
 int main(void)
 {
     test_roundtrip();
@@ -438,6 +517,8 @@ int main(void)
     test_unavailable();
     test_full();
     test_interrupted();
+    test_legacy_dst_and_many_stations();
+    test_contract_m17a();
     m17s_sim_free(&F);
     printf("phase19b storage adapter: %d checks, %d failed\n", checks, fails);
     return fails != 0;
