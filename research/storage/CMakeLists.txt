@@ -28,9 +28,16 @@ target_compile_options(m17s PRIVATE -Wconversion)
 add_library(m17s_sim STATIC ${LIB}/m17s_sim.c)
 target_link_libraries(m17s_sim PUBLIC m17s)
 
-foreach(t test_m17s_basic test_m17s_model)
+# Phase 18B: the application storage contract m17a@1.0 (research/storage/integration)
+set(INTEG ${CMAKE_CURRENT_SOURCE_DIR}/integration)
+add_library(m17a STATIC ${INTEG}/m17a.c)
+target_include_directories(m17a PUBLIC ${INTEG})
+target_link_libraries(m17a PUBLIC m17s)
+target_compile_options(m17a PRIVATE -Wconversion)
+
+foreach(t test_m17s_basic test_m17s_model test_m17a)
   add_executable(${t} ${TST}/${t}.c)
-  target_link_libraries(${t} m17s_sim)
+  target_link_libraries(${t} m17s_sim m17a)
   add_test(NAME ${t} COMMAND ${t})
 endforeach()
 

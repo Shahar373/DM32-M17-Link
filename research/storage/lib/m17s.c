@@ -957,6 +957,12 @@ int m17s_put(m17s_t *s, uint8_t type, uint32_t id, uint8_t ver, const void *data
     if (type == M17S_T_NONE || type == M17S_T_CHUNK || type == M17S_T_ANY) {
         return M17S_ERR_INVAL;
     }
+    /* Phase 18B: a plain put over a blob's meta record would drop F_BLOB and orphan the blob's chunks (lost at the
+     * next mount). Refused: use m17s_blob_set_meta to change a blob's meta, m17s_blob_del to delete it. */
+    m17s_info_t in;
+    if (m17s_find(s, type, id, &in) == M17S_OK && (in.flags & M17S_F_BLOB)) {
+        return M17S_ERR_EXIST;
+    }
     return put_rec(s, type, id, ver, 0, data, len);
 }
 
@@ -1146,6 +1152,27 @@ int m17s_blob_read(m17s_t *s, uint8_t type, uint32_t id, uint32_t off, void *buf
         pos += h.len;
     }
     return len ? M17S_ERR_CORRUPT : M17S_OK;
+}
+
+int m17s_blob_set_meta(m17s_t *s, uint8_t type, uint32_t id, uint8_t ver, const void *meta, uint16_t meta_len)
+{
+    uint16_t n;
+    uint32_t total, crc;
+    int r = blob_meta(s, type, id, &n, &total, &crc);
+    if (r != M17S_OK) {
+        return r;
+    }
+    uint8_t b[256];
+    if (meta_len > sizeof(b) - BLOB_HDR || (meta_len && !meta)) {
+        return M17S_ERR_TOOBIG;
+    }
+    put16(b, n);   /* the blob header is kept: the chunks stay the blob's */
+    put32(b + 2, total);
+    put32(b + 6, crc);
+    if (meta_len) {
+        memcpy(b + BLOB_HDR, meta, meta_len);
+    }
+    return put_rec(s, type, id, ver, M17S_F_BLOB, b, (uint16_t)(BLOB_HDR + meta_len));
 }
 
 int m17s_blob_del(m17s_t *s, uint8_t type, uint32_t id)

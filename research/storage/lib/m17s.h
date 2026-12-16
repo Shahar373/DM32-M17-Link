@@ -170,6 +170,9 @@ int m17s_blob_abort(m17s_t *s);
 int m17s_blob_read(m17s_t *s, uint8_t meta_type, uint32_t id, uint32_t off, void *buf, uint32_t len);
 int m17s_blob_size(m17s_t *s, uint8_t meta_type, uint32_t id, uint32_t *total);
 int m17s_blob_del(m17s_t *s, uint8_t meta_type, uint32_t id);
+/* Replace a committed blob's caller meta, keeping its chunks (Phase 18B). m17s_put refuses a blob's meta record
+ * (M17S_ERR_EXIST): a plain record there would orphan the chunks. */
+int m17s_blob_set_meta(m17s_t *s, uint8_t meta_type, uint32_t id, uint8_t ver, const void *meta, uint16_t meta_len);
 
 /* Sizes */
 uint32_t m17s_rec_size(const m17s_t *s, uint16_t len);   /* flash bytes a record of len payload bytes takes */
