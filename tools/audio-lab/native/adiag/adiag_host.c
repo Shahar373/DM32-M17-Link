@@ -30,7 +30,7 @@ typedef struct {
     ah_codec_mem_t mem;
 } ah_t;
 
-AH_API int ah_abi_version(void) { return 2; }
+AH_API int ah_abi_version(void) { return 3; }   // 3: Phase 22C (PCM16 kind, play options)
 AH_API int ah_status_bytes(void) { return (int)sizeof(m17l_adiag_status_t); }
 AH_API int ah_ctx_bytes(void) { return (int)sizeof(m17l_adiag_t); }
 AH_API int ah_codec_bytes(void) { return (int)sizeof(ah_codec_mem_t); }
@@ -67,6 +67,7 @@ AH_API int ah_mic_block(ah_t *h, const int16_t *raw, const int16_t *pcm) { retur
 AH_API int ah_record_stop(ah_t *h) { return m17l_adiag_record_stop(&h->diag); }
 AH_API int ah_process_step(ah_t *h) { return m17l_adiag_process_step(&h->diag); }
 AH_API int ah_play_start(ah_t *h, int what) { return m17l_adiag_play_start(&h->diag, (m17l_adiag_play_t)what); }
+AH_API int ah_play_start_opt(ah_t *h, int what, unsigned flags) { return m17l_adiag_play_start_opt(&h->diag, (m17l_adiag_play_t)what, flags); }
 AH_API int ah_play_block(ah_t *h, int16_t *out) { return m17l_adiag_play_block(&h->diag, out); }
 AH_API void ah_cancel(ah_t *h) { m17l_adiag_cancel(&h->diag); }
 AH_API void ah_status(const ah_t *h, m17l_adiag_status_t *st) { m17l_adiag_status(&h->diag, st); }

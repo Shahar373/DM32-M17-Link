@@ -40,9 +40,12 @@ OFF, IDLE, MONITOR, RECORDING, PROCESSING, READY, PLAYING, ERROR = range(8)
 ERRORS = ["NONE", "NO_MEMORY", "CODEC", "EMPTY", "STATE", "ARG"]
 E_NONE, E_NO_MEMORY, E_CODEC, E_EMPTY, E_STATE, E_ARG = range(6)
 PLAY = {"original": 0, "3200": 1, "1600": 2}
-KINDS = {"compare": 0, "original": 1, "3200": 2, "1600": 3}
+KINDS = {"compare": 0, "original": 1, "3200": 2, "1600": 3, "pcm16": 4}   # pcm16: Phase 22C
 KIND_NAMES = {v: k for k, v in KINDS.items()}
-KIND_PLAYS = {0: ("original", "3200", "1600"), 1: ("original",), 2: ("3200",), 3: ("1600",)}
+KIND_PLAYS = {0: ("original", "3200", "1600"), 1: ("original",), 2: ("3200",), 3: ("1600",), 4: ("original",)}
+PF_SKIP_FIRST = 0x01                   # Phase 22C play option (1600): frame 0 played as silence
+PF_NEUTRAL_FIRST = 0x02                # Phase 22C play option (1600): frame 0 decoded as the warm silence frame
+NEUTRAL_1600 = bytes.fromhex("000000002575ddf2")
 W_CLIP, W_SILENCE, W_FULL, W_OUT_CLIP = 1, 2, 4, 8
 WARNINGS = {W_CLIP: "clipping", W_SILENCE: "silence", W_FULL: "full", W_OUT_CLIP: "output_clipping"}
 
@@ -53,9 +56,14 @@ def _has(kind: int):
     return kind in (0, 1), kind in (0, 2), kind in (0, 3)          # A-law, 3200, 1600
 
 
+def _orig_bytes(kind: int) -> int:
+    """Bytes of the uncoded copy a block: A-law 160, PCM16 320 (Phase 22C), none 0."""
+    return BLOCK if kind in (0, 1) else 2 * BLOCK if kind == 4 else 0
+
+
 def _per8_over(kind: int):
     a, b, c = _has(kind)
-    return (1280 if a else 0) + (64 if b else 0) + (32 if c else 0), (8 if b else 0) + (8 if c else 0)
+    return _orig_bytes(kind) * 8 + (64 if b else 0) + (32 if c else 0), (8 if b else 0) + (8 if c else 0)
 
 
 def pool_for_ms(ms: int, kind: str = "compare") -> int:
@@ -245,7 +253,7 @@ class PyAdiag:
         return -e
 
     def _off3200(self):
-        return self.cap_blocks * BLOCK if _has(self.kind)[0] else 0
+        return self.cap_blocks * _orig_bytes(self.kind)
 
     def _off1600(self):
         return self._off3200() + ((self.cap_blocks + 1) * 8 if _has(self.kind)[1] else 0)
@@ -287,7 +295,7 @@ class PyAdiag:
         cap = cap_blocks_for(self.pool_len, self.kind)
         if self.pool is None or cap * 20 < MIN_MS:
             return self._fail(E_NO_MEMORY)
-        if not self.codec_ok and self.kind != KINDS["original"]:
+        if not self.codec_ok and self.kind not in (KINDS["original"], KINDS["pcm16"]):
             return self._fail(E_CODEC)
         if max_ms:
             cap = min(cap, ((max_ms + 39) // 40) * 2)
@@ -347,6 +355,8 @@ class PyAdiag:
         k = self.rec_blocks
         if _has(self.kind)[0]:
             self.pool[k * BLOCK:(k + 1) * BLOCK] = alaw_encode(pcm).tobytes()
+        elif self.kind == 4:
+            self.pool[k * 2 * BLOCK:(k + 1) * 2 * BLOCK] = pcm.astype("<i2").tobytes()
         else:
             self._live(k, pcm)
         self.e_sum += e
@@ -377,9 +387,10 @@ class PyAdiag:
         else:
             if self.rec_blocks & 1:
                 self.rec_blocks -= 1
-                o = self.rec_blocks * BLOCK
-                self.pool[o:o + BLOCK] = bytes(BLOCK)
-            if self.kind == 1:
+                ob = _orig_bytes(self.kind)
+                o = self.rec_blocks * ob
+                self.pool[o:o + ob] = bytes(ob)
+            if self.kind in (1, 4):
                 self.total = 0
                 self.state = READY
                 return 0
@@ -436,19 +447,24 @@ class PyAdiag:
         self._close()
         return 0
 
-    def play_start(self, what: str) -> int:
-        if what not in PLAY:
+    def play_start(self, what: str, flags: int = 0) -> int:
+        if what not in PLAY or flags & ~(PF_SKIP_FIRST | PF_NEUTRAL_FIRST) or flags == PF_SKIP_FIRST | PF_NEUTRAL_FIRST:
             return -E_ARG
         if self.state != READY:
             return -E_STATE
         if what not in KIND_PLAYS[self.kind]:
             return -E_ARG
         self.play = PLAY[what]
+        skip = what == "1600" and bool(flags & PF_SKIP_FIRST)
+        neutral = what == "1600" and bool(flags & PF_NEUTRAL_FIRST)
         self.pos = 0
         self.out_peak = 0
         self.out_clip = 0
         self.warn &= ~W_OUT_CLIP
-        if what == "original":
+        if what == "original" and self.kind == 4:
+            self.total = self.rec_blocks * BLOCK
+            self._out = np.frombuffer(bytes(self.pool[:2 * self.total]), dtype="<i2").astype(np.int16)
+        elif what == "original":
             self.total = self.rec_blocks * BLOCK
             self._out = alaw_decode(np.frombuffer(bytes(self.pool[:self.total]), dtype=np.uint8))
         else:
@@ -464,7 +480,12 @@ class PyAdiag:
             else:
                 frames = [bytes(self.pool[self._off1600() + i * 8:self._off1600() + i * 8 + 8])
                           for i in range(self.rec_blocks // 2 + 1)]
-            parts = [s.decode(f) for f in frames]
+            if neutral and frames:
+                frames[0] = NEUTRAL_1600
+            if skip:   # frame 0 (the start-up placeholder) is not decoded: 40 ms of silence instead
+                parts = [np.zeros(2 * BLOCK, dtype=np.int16)] + [s.decode(f) for f in frames[1:]]
+            else:
+                parts = [s.decode(f) for f in frames]
             tail = s.flush()
             s.close()
             parts.append(tail if tail.size else np.zeros(BLOCK, dtype=np.int16))
@@ -553,7 +574,7 @@ def _lib():
     if p is None:
         raise CodecUnavailable("The native diagnostic engine is not built; run tools/audio-lab/build_native.sh")
     lib = ctypes.CDLL(str(p))
-    if lib.ah_abi_version() != 2 or lib.ah_status_bytes() != ctypes.sizeof(_CStatus):
+    if lib.ah_abi_version() != 3 or lib.ah_status_bytes() != ctypes.sizeof(_CStatus):
         raise CodecUnavailable("Native diagnostic ABI mismatch; rebuild with build_native.sh")
     vp, i16p = ctypes.c_void_p, ctypes.c_void_p
     lib.ah_new.restype = vp
@@ -568,6 +589,7 @@ def _lib():
     lib.ah_record_stop.argtypes = [vp]
     lib.ah_process_step.argtypes = [vp]
     lib.ah_play_start.argtypes = [vp, ctypes.c_int]
+    lib.ah_play_start_opt.argtypes = [vp, ctypes.c_int, ctypes.c_uint]
     lib.ah_play_block.argtypes = [vp, i16p]
     lib.ah_cancel.argtypes = [vp]
     lib.ah_status.argtypes = [vp, ctypes.POINTER(_CStatus)]
@@ -630,9 +652,11 @@ class NativeAdiag:
     def process_step(self) -> int:
         return self._l.ah_process_step(self._h)
 
-    def play_start(self, what: str) -> int:
+    def play_start(self, what: str, flags: int = 0) -> int:
         if what not in PLAY:
             return -E_ARG
+        if flags:
+            return self._l.ah_play_start_opt(self._h, PLAY[what], flags)
         return self._l.ah_play_start(self._h, PLAY[what])
 
     def play_block(self, out=None):
