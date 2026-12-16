@@ -136,6 +136,7 @@ def build(name: str, do_build: bool) -> dict:
         "image_sha256": hashlib.sha256(binp.read_bytes()).hexdigest() if binp.exists() else None,
         "e3_linked": " m17l_home_e3_rx" in sh([TC + "csky-elf-nm", str(elf)]).stdout,
         "msg_v2": "CONFIG_M17LINK_MSG_V2=y" in v,
+        "e3_requested": "CONFIG_M17LINK_HOME=6" in v,
     })
     return res
 
@@ -159,7 +160,8 @@ def main() -> int:
             bad = 1
             continue
         ok = (r["stack_check_every_task_fits"] and r["stack_gate"] == "PASS" and r["flash_reserve_ok"]
-              and r["ram_reserve_ok"] and not r["warnings"])
+              and r["ram_reserve_ok"] and not r["warnings"]
+              and r["e3_linked"] == r["e3_requested"])
         bad |= not ok
         print(f"{n}: flash {r['flash_used']} ({r['flash_pct']}%) RAM {r['ram_used']} ({r['ram_pct']}%) "
               f"ui free {r['tasks'].get('ui', {}).get('free')} gate {r['stack_gate']} warnings {len(r['warnings'])} "
