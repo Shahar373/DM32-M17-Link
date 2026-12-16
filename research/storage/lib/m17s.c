@@ -234,6 +234,37 @@ static int rec_state(m17s_t *s, uint32_t addr, const rhdr_t *h, bool check_paylo
     return all_is(u + cu, cu, 0xFF) ? R_LIVE : R_OBSOLETE;
 }
 
+/* Where appending may resume in sector i after unreadable bytes found at offset `from`: the first page boundary
+ * after the last programmed byte. A program never crosses a page, so a torn program leaves the later pages exactly as
+ * the erase left them, and no page that saw a torn program is programmed again before an erase. Returns ssz when the
+ * remaining tail cannot hold the smallest record. Without this, every torn write closed its sector for good; with
+ * power cuts inside recovery, all sectors could close and the store answered FULL while almost empty (Phase 18B). */
+static uint32_t tail_after_garbage(m17s_t *s, uint32_t i, uint32_t from)
+{
+    uint32_t base = i * ssz(s), pg = s->dev->page_size ? s->dev->page_size : 256u, last = from;
+    uint8_t b[CHUNK];
+    for (uint32_t o = ssz(s); o > from;) {
+        uint32_t k = o - from < CHUNK ? o - from : CHUNK;
+        o -= k;
+        if (rd(s, base + o, b, k) != M17S_OK) {
+            return ssz(s);
+        }
+        uint32_t j = k;
+        while (j && b[j - 1] == 0xFF) {
+            j--;
+        }
+        if (j) {
+            last = o + j;
+            break;
+        }
+    }
+    uint32_t t = (last + pg - 1u) / pg * pg;
+    if (t < from) {
+        t = from;
+    }
+    return t + m17s_rec_size(s, 0) <= ssz(s) ? t : ssz(s);
+}
+
 /* ---- sector walk ---- */
 typedef int (*walk_fn)(m17s_t *s, void *ctx, const rhdr_t *h, uint32_t addr, int state);
 
@@ -274,7 +305,8 @@ static int walk(m17s_t *s, uint32_t i, bool check_payload, bool count, walk_fn f
                 o2 += a;
             }
             if (!found) {
-                return M17S_OK;   /* the rest of the sector is unreadable: closed */
+                *end = tail_after_garbage(s, i, o);   /* resume on the next clean page, or closed */
+                return M17S_OK;
             }
             if (count) {
                 s->st.resyncs++;
@@ -455,6 +487,22 @@ typedef struct {
 
 #define NEEDSPACE 1
 
+/* Read a just-written record back (cfg.verify_writes). Out of line so its buffers are not in append's frame. */
+M17S_NOINLINE static int verify_rec(m17s_t *s, uint32_t addr, const rhdr_t *h)
+{
+    rhdr_t g;
+    uint8_t hb[M17S_REC_HDR];
+    if (rd(s, addr, hb, M17S_REC_HDR) != M17S_OK) {
+        return M17S_ERR_IO;
+    }
+    if (dec_hdr(hb, &g) <= 0 || g.seq != h->seq || rec_state(s, addr, &g, true) != R_LIVE) {
+        s->st.verify_failures++;
+        s->sec[s->head].woff = (uint16_t)ssz(s);
+        return NEEDSPACE;   /* the bad record is not live (or will be resolved as a duplicate): try elsewhere */
+    }
+    return M17S_OK;
+}
+
 /* Write one record at the head. NEEDSPACE when the head cannot take it (the head is then closed if its free space was
  * not blank). */
 static int append(m17s_t *s, const rhdr_t *h, const src_t *src, uint32_t *at)
@@ -470,7 +518,9 @@ static int append(m17s_t *s, const rhdr_t *h, const src_t *src, uint32_t *at)
         return r;
     }
     if (!is) {
-        s->sec[s->head].woff = (uint16_t)ssz(s);   /* garbage past the last record: close the sector */
+        /* garbage past the last record (a torn write before this mount): resume on the next clean page, or close */
+        uint32_t t = tail_after_garbage(s, s->head, s->sec[s->head].woff);
+        s->sec[s->head].woff = (uint16_t)(t > s->sec[s->head].woff ? t : ssz(s));
         return NEEDSPACE;
     }
     uint8_t b[CHUNK];
@@ -505,15 +555,9 @@ static int append(m17s_t *s, const rhdr_t *h, const src_t *src, uint32_t *at)
     }
     s->sec[s->head].woff = (uint16_t)(s->sec[s->head].woff + size);
     if (s->cfg.verify_writes) {
-        rhdr_t g;
-        uint8_t hb[M17S_REC_HDR];
-        if (rd(s, addr, hb, M17S_REC_HDR) != M17S_OK) {
-            return M17S_ERR_IO;
-        }
-        if (dec_hdr(hb, &g) <= 0 || g.seq != h->seq || rec_state(s, addr, &g, true) != R_LIVE) {
-            s->st.verify_failures++;
-            s->sec[s->head].woff = (uint16_t)ssz(s);
-            return NEEDSPACE;   /* the bad record is not live (or will be resolved as a duplicate): try elsewhere */
+        r = verify_rec(s, addr, h);
+        if (r != M17S_OK) {
+            return r;
         }
     }
     *at = addr;
@@ -542,8 +586,11 @@ static int pick_victim(m17s_t *s)
         }
     }
     uint32_t wd = s->cfg.wear_delta ? s->cfg.wear_delta : 16u;
-    if (cold >= 0 && emax - emin > wd) {
-        return cold;   /* static wear levelling: move cold data off its sector */
+    /* static wear levelling: move cold data off its sector, but only when a free sector can take it. With no free
+     * sector (after a power cut) reclaiming space comes first: choosing a cold sector whose data fits nowhere left the
+     * store answering FULL while it was almost empty (Phase 18B endurance, seed 3). */
+    if (cold >= 0 && emax - emin > wd && (s->nfree >= 1u || s->sec[cold].live <= room(s))) {
+        return cold;
     }
     return best;
 }
@@ -617,6 +664,43 @@ static int gc_one(m17s_t *s, uint32_t v)
     return r;
 }
 
+/* No free sector and the head's tail is too short for the smallest victim: this happens after a power cut that
+ * caught the reserve sector half filled (for example by a voice clip whose chunks mount then dropped). Records are
+ * ordered by sequence number, not by position, so the head may move to any sector with a clean tail (append checks
+ * the tail is blank before programming and closes the sector otherwise). Move it to the sector with the most tail
+ * room, if that room holds the smallest victim's live bytes. Returns true if the head moved. */
+static bool move_head(m17s_t *s)
+{
+    uint32_t best = NOHEAD, broom = room(s);
+    for (uint32_t i = 0; i < nsec(s); i++) {
+        if (s->sec[i].state == S_USED && s->sec[i].woff < ssz(s) && ssz(s) - s->sec[i].woff > broom) {
+            best = i;
+            broom = ssz(s) - s->sec[i].woff;
+        }
+    }
+    if (best == NOHEAD) {
+        return false;
+    }
+    uint16_t old = s->head;
+    if (old != NOHEAD) {
+        s->sec[old].state = S_USED;
+    }
+    s->head = (uint16_t)best;
+    s->sec[best].state = S_HEAD;
+    int v = pick_victim(s);
+    if (v >= 0 && s->sec[v].live <= room(s)) {
+        s->st.head_moves++;
+        return true;
+    }
+    /* no gain: put the head back */
+    s->sec[best].state = S_USED;
+    s->head = old;
+    if (old != NOHEAD) {
+        s->sec[old].state = S_HEAD;
+    }
+    return false;
+}
+
 /* Make room for size bytes at the head, collecting garbage if needed. Leaves at least one free sector. */
 static int ensure(m17s_t *s, uint32_t size)
 {
@@ -637,6 +721,9 @@ static int ensure(m17s_t *s, uint32_t size)
         }
         if (s->sec[v].live > room(s)) {
             if (s->nfree == 0u) {
+                if (move_head(s)) {
+                    continue;
+                }
                 return M17S_ERR_FULL;
             }
             int r = take_free(s);
@@ -879,6 +966,24 @@ static int writable(const m17s_t *s)
     return s->rdonly ? M17S_ERR_RDONLY : M17S_OK;
 }
 
+/* 1 when the stored payload at oaddr equals data. Its read buffer lives only here, not in put_rec's frame, which
+ * stays on the stack while garbage collection runs (Phase 18B stack reduction). */
+M17S_NOINLINE static int same_payload(m17s_t *s, uint32_t oaddr, const void *data, uint16_t len)
+{
+    uint8_t b[CHUNK];
+    uint32_t o = oaddr + up(M17S_REC_HDR, s->dev->prog_unit);
+    for (uint32_t k = 0; k < len; k += CHUNK) {
+        uint32_t n = len - k < CHUNK ? len - k : CHUNK;
+        if (rd(s, o + k, b, n) != M17S_OK) {
+            return M17S_ERR_IO;
+        }
+        if (memcmp(b, (const uint8_t *)data + k, n) != 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static int put_rec(m17s_t *s, uint8_t type, uint32_t id, uint8_t ver, uint8_t flags, const void *data, uint16_t len)
 {
     int r = writable(s);
@@ -894,17 +999,11 @@ static int put_rec(m17s_t *s, uint8_t type, uint32_t id, uint8_t ver, uint8_t fl
     if (have) {
         osize = m17s_rec_size(s, old.len);
         if (old.ver == ver && old.len == len && old.pcrc == crc && old.flags == (flags | (old.flags & M17S_F_COPY))) {
-            uint8_t b[CHUNK];
-            uint32_t o = oaddr + up(M17S_REC_HDR, s->dev->prog_unit);
-            bool same = true;
-            for (uint32_t k = 0; same && k < len; k += CHUNK) {
-                uint32_t n = len - k < CHUNK ? len - k : CHUNK;
-                if (rd(s, o + k, b, n) != M17S_OK) {
-                    return M17S_ERR_IO;
-                }
-                same = memcmp(b, (const uint8_t *)data + k, n) == 0;
+            r = same_payload(s, oaddr, data, len);
+            if (r < 0) {
+                return r;
             }
-            if (same) {
+            if (r) {
                 s->st.writes_skipped_same++;
                 return M17S_OK;
             }
@@ -956,6 +1055,12 @@ int m17s_put(m17s_t *s, uint8_t type, uint32_t id, uint8_t ver, const void *data
 {
     if (type == M17S_T_NONE || type == M17S_T_CHUNK || type == M17S_T_ANY) {
         return M17S_ERR_INVAL;
+    }
+    /* Phase 18B: a plain put over a blob's meta record would drop F_BLOB and orphan the blob's chunks (lost at the
+     * next mount). Refused: use m17s_blob_set_meta to change a blob's meta, m17s_blob_del to delete it. */
+    m17s_info_t in;
+    if (m17s_find(s, type, id, &in) == M17S_OK && (in.flags & M17S_F_BLOB)) {
+        return M17S_ERR_EXIST;
     }
     return put_rec(s, type, id, ver, 0, data, len);
 }
@@ -1146,6 +1251,27 @@ int m17s_blob_read(m17s_t *s, uint8_t type, uint32_t id, uint32_t off, void *buf
         pos += h.len;
     }
     return len ? M17S_ERR_CORRUPT : M17S_OK;
+}
+
+int m17s_blob_set_meta(m17s_t *s, uint8_t type, uint32_t id, uint8_t ver, const void *meta, uint16_t meta_len)
+{
+    uint16_t n;
+    uint32_t total, crc;
+    int r = blob_meta(s, type, id, &n, &total, &crc);
+    if (r != M17S_OK) {
+        return r;
+    }
+    uint8_t b[256];
+    if (meta_len > sizeof(b) - BLOB_HDR || (meta_len && !meta)) {
+        return M17S_ERR_TOOBIG;
+    }
+    put16(b, n);   /* the blob header is kept: the chunks stay the blob's */
+    put32(b + 2, total);
+    put32(b + 6, crc);
+    if (meta_len) {
+        memcpy(b + BLOB_HDR, meta, meta_len);
+    }
+    return put_rec(s, type, id, ver, M17S_F_BLOB, b, (uint16_t)(BLOB_HDR + meta_len));
 }
 
 int m17s_blob_del(m17s_t *s, uint8_t type, uint32_t id)
@@ -1546,6 +1672,10 @@ int m17s_mount(m17s_t *s, const m17s_dev_t *dev, const m17s_cfg_t *cfg)
         return r;
     }
     for (uint32_t i = 0; i < nsec(s); i++) {
+        /* a used sector whose records are all dead is garbage too (not the head: appending continues there) */
+        if (s->sec[i].state == S_USED && s->sec[i].live == 0 && i != s->head) {
+            s->sec[i].state = S_DIRTY;
+        }
         if (s->sec[i].state == S_DIRTY && s->sec[i].live == 0) {
             r = erase_sec(s, i);
             if (r != M17S_OK && s->sec[i].state != S_BAD) {
@@ -1558,6 +1688,9 @@ int m17s_mount(m17s_t *s, const m17s_dev_t *dev, const m17s_cfg_t *cfg)
     /* restore the free sector garbage collection needs (a cut inside a collection can leave none) */
     for (uint32_t it = 0; s->nfree == 0u && it < nsec(s); it++) {
         int v = pick_victim(s);
+        if (v >= 0 && s->sec[v].live > room(s) && move_head(s)) {
+            v = pick_victim(s);
+        }
         if (v < 0 || s->sec[v].live > room(s)) {
             break;
         }

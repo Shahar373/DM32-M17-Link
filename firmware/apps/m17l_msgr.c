@@ -535,7 +535,17 @@ static bool for_us(const m17l_msgr_t *m, uint64_t target)
     return me == 0 || target == me || target == BROADCAST;
 }
 
-static m17l_msg_t *inbox_add(m17l_msgr_t *m, uint64_t src, const char *text, uint8_t flags, uint16_t wire)
+/* Phase 19B: the class of a received message's destination, from the address the radio decoded */
+static uint8_t dst_class(const m17l_msgr_t *m, uint64_t target)
+{
+    uint64_t me = own(m);
+    if (target == BROADCAST)
+        return M17L_DST_BCAST;
+    return me != 0 && target == me ? (uint8_t)M17L_DST_ME : (uint8_t)M17L_DST_OTHER;
+}
+
+static m17l_msg_t *inbox_add(m17l_msgr_t *m, uint64_t src, uint64_t target, const char *text, uint8_t flags,
+                             uint16_t wire)
 {
     m17l_msg_t *e = list_push(m->inbox, &m->n_inbox, M17L_MSGR_INBOX, &m->c.inbox_evicted);
     e->local = m->next_local++;
@@ -545,7 +555,8 @@ static m17l_msg_t *inbox_add(m17l_msgr_t *m, uint64_t src, const char *text, uin
     e->peer = src;
     e->at_ms = now(m);
     e->state = M17L_MSG_DELIVERED;
-    e->flags = (uint8_t)(flags | M17L_MSG_F_UNREAD);
+    e->dst = dst_class(m, target);
+    e->flags = (uint8_t)(flags | M17L_MSG_F_UNREAD | (e->dst == M17L_DST_BCAST ? M17L_MSG_F_BCAST : 0u));
     strncpy(e->text, text, M17L_MSGR_TEXT);
     recount(m);
     if (m->ops.notify != NULL)
@@ -615,7 +626,7 @@ static void handle(m17l_msgr_t *m, uint64_t src, uint64_t lsf_dst, const m17l_vd
     switch (msg->type) {
     case M17L_VD_TEXT:
         if (m17l_vd_get_text(msg, text, sizeof text))
-            inbox_add(m, src, text, voice ? M17L_MSG_F_VOICE : 0, msg->id);
+            inbox_add(m, src, target, text, voice ? M17L_MSG_F_VOICE : 0, msg->id);
         break;
     case M17L_VD_STATUS: {
         s = station(m, src);
@@ -624,7 +635,7 @@ static void handle(m17l_msgr_t *m, uint64_t src, uint64_t lsf_dst, const m17l_vd
         s->at_ms = now(m);
         if (!m17l_vd_get_text(msg, text, sizeof text))
             text[0] = '\0';
-        m17l_msg_t *e = inbox_add(m, src, text, (uint8_t)(M17L_MSG_F_STATUS | (voice ? M17L_MSG_F_VOICE : 0)), msg->id);
+        m17l_msg_t *e = inbox_add(m, src, target, text, (uint8_t)(M17L_MSG_F_STATUS | (voice ? M17L_MSG_F_VOICE : 0)), msg->id);
         e->code = msg->body[0];
         break;
     }
@@ -674,11 +685,11 @@ void m17l_msgr_rx_sms(m17l_msgr_t *m, uint64_t src, uint64_t dst, const char *ut
         cut[n] = '\0';
         m->c.rx_sms++;
         m->c.rx_cut++;
-        inbox_add(m, src, cut, M17L_MSG_F_SMS | M17L_MSG_F_CUT, 0);
+        inbox_add(m, src, dst, cut, M17L_MSG_F_SMS | M17L_MSG_F_CUT, 0);
         return;
     }
     m->c.rx_sms++;
-    inbox_add(m, src, utf8, M17L_MSG_F_SMS, 0);
+    inbox_add(m, src, dst, utf8, M17L_MSG_F_SMS, 0);
 }
 
 bool m17l_msgr_rx_packet(m17l_msgr_t *m, uint64_t src, uint64_t dst, const uint8_t *data, size_t len)
@@ -814,6 +825,16 @@ static bool v1_enough(const m17l_msgr_t *m)
     return true;
 }
 
+/* Phase 19B: the image records destinations (each received message's M17L_MSG_F_BCAST is then meaningful) only when
+ * every received message had one: a message loaded from an older image must not come back as "to one station" */
+static bool dst_all_known(const m17l_msgr_t *m)
+{
+    for (unsigned i = 0; i < m->n_inbox; i++)
+        if (m->inbox[i].dst == M17L_DST_UNKNOWN)
+            return false;
+    return true;
+}
+
 size_t m17l_msgr_save(const m17l_msgr_t *m, uint8_t *out, size_t cap)
 {
     wr_t w = { out, 0, cap, true };
@@ -823,7 +844,7 @@ size_t m17l_msgr_save(const m17l_msgr_t *m, uint8_t *out, size_t cap)
     w8(&w, v1 ? IMG_VERSION : IMG_VERSION_SIZES);
     w16(&w, 0);                         /* length, patched below */
     w8(&w, (uint8_t)(0 /* bit 0 share_location: never stored (Phase 16) */ | (m->set.share_battery ? 2 : 0) | (m->set.receipts ? 4 : 0) |
-                     (m->set.ask_receipt ? 8 : 0) | (m->set.via ? 16 : 0)));
+                     (m->set.ask_receipt ? 8 : 0) | (m->set.via ? 16 : 0) | (dst_all_known(m) ? M17L_MSGR_IMG_DST : 0)));
     w32(&w, m->next_local);
     w16(&w, m->next_wire);
     if (!v1) {
@@ -929,8 +950,17 @@ static bool parse(m17l_msgr_t *m, const uint8_t *in, size_t len)
                 next_local = e->local + 1;   /* ids stay unique */
         }
         if (m != NULL) {
-            if (list == 0)
+            if (list == 0) {
                 m->n_inbox = n;
+                /* Phase 19B: destinations only when the writer recorded them; older images: not recorded */
+                for (unsigned i = 0; i < n; i++) {
+                    if (!(f & M17L_MSGR_IMG_DST))
+                        m->inbox[i].flags &= (uint8_t)~M17L_MSG_F_BCAST;
+                    m->inbox[i].dst = !(f & M17L_MSGR_IMG_DST) ? (uint8_t)M17L_DST_UNKNOWN :
+                                      (m->inbox[i].flags & M17L_MSG_F_BCAST) ? (uint8_t)M17L_DST_BCAST :
+                                      (uint8_t)M17L_DST_STATION;
+                }
+            }
             else
                 m->n_sent = n;
         }

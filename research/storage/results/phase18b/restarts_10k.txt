@@ -1,0 +1,5 @@
+endurance 128 KiB seed 2: 60000 ops (rx 19673, tx 5428, del 5463, conv del 903, mark read 3454, fav 4773, draft 3104, prefs 1157, voice rec 4754 / del 2070, v0 records migrated 516 in 173 runs)
+  restarts 10000, power cuts landed 0 (also in recovery 0), full verifications 10904
+  mismatches 0, phantoms 0, lost 0, favorites lost 0, errors 0; retention: 0 messages (out of order 0), 2672 clips; quota-full events 0
+  flash: 155.0 full-area rewrites, erases min 154 max 171 mean 161.9, write amplification 1.56, max programs per page 29, bytes programmed twice 0 (in 0 programs), sim violations 0, head moves 0
+endurance: PASS, 3202.1 s
