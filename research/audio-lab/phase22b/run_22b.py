@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: MIT
 """Phase 22B studies (HOST; inputs SYNTHETIC). Writes research/audio-lab/phase22b/results/*.json and *.md.
 
-    python research/audio-lab/phase22b/run_22b.py memory|limiter|codec1600|examples|all
+    python research/audio-lab/phase22b/run_22b.py memory|limiter|codec1600|all
 
 memory     22B.3  bytes for PCM / A-law / Codec 2 at 1-30 s, the diagnostic pool, against each profile's free RAM
 limiter    22B.4  the radio's own mic chain (bit-exact hpf1 + miclimit) against candidates, through both codecs
 codec1600  22B.5  1600 silence hiss, saturation threshold, repeatability, init, partial frames, fx vs reference
-examples   genuine processed WAVs for the gallery (docs/development/ui-previews/phase22b/audio)
+(listening examples: tools/audio-lab/scripts/make_phase22b_gallery.py)
 
 Every figure is labelled by how it was obtained. Nothing here touches a radio, a microphone or the network.
 """
@@ -25,7 +25,6 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "audio-lab"))
 
 from audiolab import adiag, codecs, corpus, metrics, rfdsp  # noqa: E402
-from audiolab.wavio import write_wav  # noqa: E402
 
 RES = Path(__file__).resolve().parent / "results"
 FS = 8000
@@ -119,24 +118,17 @@ def memory():
 
 
 # ------------------------------------------------------------------------------------------------ 22B.4 limiter
-RAW_LEVELS = {"quiet": -68.0, "normal": -58.0, "loud": -48.0, "shout": -42.0}
-RAW_DC = 2750                 # boards/dm32/radio_dm32.c: "the standing offset (about 2750)"
+RAW_LEVELS = rfdsp.RAW_LEVELS
+RAW_DC = rfdsp.RAW_DC
 ITEMS = {"male": dict(f0=115, seed=31), "female": dict(f0=210, female=True, seed=32)}
 
 
 def raw_mic(clean: np.ndarray, level_db: float, seed: int = 1) -> np.ndarray:
     """A synthetic DM-32UV-like raw mic: speech at an active level, the standing DC offset and a -84 dBFS floor."""
-    g = 10 ** (level_db / 20) / max(1e-12, _active_rms(clean))
-    rng = np.random.default_rng(seed)
-    x = clean * g * 32768 + RAW_DC + rng.standard_normal(clean.size) * (10 ** (-84 / 20) * 32768)
-    return np.clip(np.round(x), -32768, 32767).astype(np.int16)
+    return rfdsp.synthetic_raw_mic(clean, level_db, seed)
 
 
-def _active_rms(x):
-    fr = x[: x.size // 160 * 160].reshape(-1, 160)
-    e = np.sqrt(np.mean(fr ** 2, axis=1))
-    act = e[e > np.median(e)]
-    return float(np.sqrt(np.mean(act ** 2))) if act.size else 0.0
+_active_rms = rfdsp.active_rms
 
 
 def _codec_metrics(clean, pcm, mode, backend, extra_delay=0):
@@ -415,38 +407,6 @@ def _codec1600_md(d, bks):
     return "\n".join(L) + "\n"
 
 
-# ------------------------------------------------------------------------------------------------ examples
-def examples(dest: Path | None = None):
-    """Genuine processed audio for the gallery: the synthetic raw mic through the radio's chain and a candidate, both
-    codecs, from the native diagnostic engine when built (radio fixed point), else the Python model."""
-    dest = dest or ROOT / "docs" / "development" / "ui-previews" / "phase22b" / "audio"
-    dest.mkdir(parents=True, exist_ok=True)
-    eng_name = "native" if adiag.native_path() else "python"
-    manifest = []
-    clean = corpus.synth_speech(4, level_db=-20, **ITEMS["male"])
-    for lname in ("normal", "shout"):
-        raw = raw_mic(clean, RAW_LEVELS[lname])
-        q8 = rfdsp.m17_gain_q8(5)
-        for chain in ("existing", "existing_soft"):
-            pcm, _ = rfdsp.apply_chain(chain, raw, q8)
-            t = adiag.run_take(adiag.make_engine(eng_name), raw[: pcm.size], pcm, pool_len=adiag.pool_for_ms(5000),
-                               kind="compare")
-            for what, y in t.outputs.items():
-                name = f"{lname}_{chain}_{what}.wav"
-                write_wav(dest / name, y.astype(float) / 32768, FS)
-                a = np.abs(y.astype(np.int32))
-                manifest.append({"file": name, "raw_level": lname, "chain": chain, "playback": what,
-                                 "engine": t.engine, "peak_dbfs": round(metrics.db(a.max() / 32768), 2),
-                                 "full_scale_samples": int(np.sum(a >= 32767)),
-                                 "rms_dbfs": round(metrics.db(np.sqrt(np.mean((y.astype(float) / 32768) ** 2))), 2),
-                                 "warnings": t.final.warnings})
-    (dest / "manifest.json").write_text(json.dumps({"label": "HOST / SYNTHETIC speech; codec output is genuine "
-                                                    f"({'radio fixed-point c2fx/c2x1600' if eng_name == 'native' else 'reference libcodec2'})",
-                                                    "files": manifest}, indent=1) + "\n")
-    print(f"wrote {len(manifest)} WAVs to {dest}")
-    return manifest
-
-
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "all"
     if what in ("memory", "all"):
@@ -455,5 +415,3 @@ if __name__ == "__main__":
         codec1600()
     if what in ("limiter", "all"):
         limiter(quick="--quick" in sys.argv)
-    if what in ("examples", "all"):
-        examples()

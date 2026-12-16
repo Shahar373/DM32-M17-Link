@@ -148,7 +148,7 @@ def m17_tx_chain(raw: np.ndarray, set_q8: int, *, hpf: bool = True, ceiling: int
         if set_q8 != MICLIMIT_UNITY:
             b = lim.block(b)
         out[i:i + BLOCK] = b
-    return out, {"low_gain_db": round(q8_db(lim.low_q8), 2), "set_gain_db": round(q8_db(set_q8), 2),
+    return out, {"low_q8": lim.low_q8, "low_gain_db": round(q8_db(lim.low_q8), 2), "set_gain_db": round(q8_db(set_q8), 2),
                  "limited_blocks": lim.limited, "blocks": n // BLOCK, "peak_out": lim.peak_out}
 
 
@@ -229,6 +229,8 @@ CHAINS = [
           "מסנן בלבד, הגבר ללא מגביל (קיטום)", 0, 8, 8),
     Chain("hard_clip", "Gain + hard clipping, no HPF (reference)", "הגבר + קיטום קשה (ייחוס)", 0, 3, 0),
     Chain("miclimit_24k", "HPF + miclimit with ceiling 24000 (-2.7 dBFS)", "מסנן + מגביל, תקרה 24000", 0, 14, 16),
+    Chain("miclimit_20k", "HPF + miclimit with ceiling 20000 (-4.3 dBFS)", "מסנן + מגביל, תקרה 20000", 0, 14, 16),
+    Chain("miclimit_16k", "HPF + miclimit with ceiling 16000 (-6.2 dBFS)", "מסנן + מגביל, תקרה 16000", 0, 14, 16),
     Chain("existing_soft", "Existing chain + soft knee (knee 16384, ceiling 26000)",
           "שרשרת קיימת + ברך רכה", 0, 20, 16),
     Chain("hpf_soft", "HPF + soft knee only (no miclimit)", "מסנן + ברך רכה בלבד", 0, 14, 8),
@@ -249,6 +251,10 @@ def apply_chain(chain: str, raw: np.ndarray, set_q8: int) -> tuple[np.ndarray, d
         y, info = m17_tx_chain(x, set_q8)
     elif chain == "miclimit_24k":
         y, info = m17_tx_chain(x, set_q8, ceiling=24000)
+    elif chain == "miclimit_20k":
+        y, info = m17_tx_chain(x, set_q8, ceiling=20000)
+    elif chain == "miclimit_16k":
+        y, info = m17_tx_chain(x, set_q8, ceiling=16000)
     elif chain == "hpf_only":
         h, _ = m17_tx_chain(x, MICLIMIT_UNITY)
         y = gain_hard_clip(h, set_q8)
@@ -266,3 +272,28 @@ def apply_chain(chain: str, raw: np.ndarray, set_q8: int) -> tuple[np.ndarray, d
     else:
         raise ValueError(f"unknown chain {chain!r}; choose one of {', '.join(CHAIN_IDS)}")
     return y.astype(np.int16), info
+
+
+# ------------------------------------------------------------------------------------------------ synthetic raw mic
+RAW_LEVELS = {"quiet": -68.0, "normal": -58.0, "loud": -48.0, "shout": -42.0}   # active speech RMS, dBFS, before gain
+RAW_DC = 2750                 # boards/dm32/radio_dm32.c: "the standing offset (about 2750)"
+RAW_FLOOR_DB = -84.0
+
+
+def active_rms(x: np.ndarray) -> float:
+    fr = np.asarray(x, dtype=np.float64)[: x.size // BLOCK * BLOCK].reshape(-1, BLOCK)
+    e = np.sqrt(np.mean(fr ** 2, axis=1))
+    act = e[e > np.median(e)]
+    return float(np.sqrt(np.mean(act ** 2))) if act.size else 0.0
+
+
+def synthetic_raw_mic(clean: np.ndarray, level_db: float, seed: int = 1, dc: int = RAW_DC,
+                      floor_db: float = RAW_FLOOR_DB) -> np.ndarray:
+    """A SYNTHETIC DM-32UV-like raw mic (int16): speech at an active level, the standing DC offset, a white floor.
+    Pass clean = zeros for the silence case (only the offset and the floor remain)."""
+    clean = np.asarray(clean, dtype=np.float64)
+    r = active_rms(clean)
+    g = 10 ** (level_db / 20) / r if r > 1e-12 else 0.0
+    rng = np.random.default_rng(seed)
+    x = clean * g * 32768 + dc + rng.standard_normal(clean.size) * (10 ** (floor_db / 20) * 32768)
+    return np.clip(np.round(x), -32768, 32767).astype(np.int16)
