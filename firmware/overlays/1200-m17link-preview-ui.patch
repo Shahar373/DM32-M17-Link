@@ -192,10 +192,19 @@ index 05006d1d..ad4cd5b7 100644
  run: run-m17l-lq
  run-m17l-lq: uiSimM17L
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index 883b6f24..f3e04d24 100644
+index 883b6f24..e0cf5090 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -3620,6 +3620,28 @@ static const char *screen(void)
+@@ -1660,6 +1660,8 @@ static void retune(void);
+ static void to_selected(void);
+ void radio_req_channel_step(int8_t dir)
+ {
++	if (view.zone_size == 0)	// an empty zone: nothing to step to, as the radio core (Phase 25B, KI-25B-2)
++		return;
+ 	retune();
+ 	view.vfo = false;
+ 	view.zone_pos = (uint16_t)((view.zone_pos + view.zone_size + dir) % view.zone_size);
+@@ -3620,6 +3622,28 @@ static const char *screen(void)
  #if CONFIG_M17LINK_APPS
  #define BCAST_SIM 0xFFFFFFFFFFFFull
  #include "m17l_apps_sim.c"
@@ -224,7 +233,7 @@ index 883b6f24..f3e04d24 100644
  #endif
  
  static bool check(const char *kv, char *err, size_t len)
-@@ -4268,6 +4290,9 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4268,6 +4292,9 @@ static bool run_token(char *t, char *err, size_t len)
  		}
  		if (view.m17.rx_state == RADIO_M17_RX_UNKNOWN || view.m17.rx_state == RADIO_M17_RX_NONE)
  			view.m17.caller[0] = view.m17.dest[0] = '\0';
@@ -234,7 +243,7 @@ index 883b6f24..f3e04d24 100644
  		changed();
  		advance(100);
  		return true;
-@@ -4304,6 +4329,9 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4304,6 +4331,9 @@ static bool run_token(char *t, char *err, size_t len)
  		return true;
  	}
  	if (strcmp(t, "m17end") == 0) {
@@ -244,7 +253,7 @@ index 883b6f24..f3e04d24 100644
  		view.state = RS_IDLE;
  		view.m17.flags = RADIO_M17_ON;
  		view.m17.rx_state = RADIO_M17_RX_NONE;
-@@ -5181,10 +5209,26 @@ int sim_color_find(const char *name)
+@@ -5181,10 +5211,26 @@ int sim_color_find(const char *name)
  	return -1;
  }
  
