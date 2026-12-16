@@ -925,16 +925,19 @@ int m17a_voice_del(m17a_t *a, uint32_t id)
     if (r != M17S_OK) {
         return r;
     }
-    r = m17s_blob_del(a->s, M17M_T_VOICE, id);
-    if (r != M17S_OK) {
+    m17s_info_t in;
+    if ((r = m17s_find(a->s, M17M_T_VOICE, id, &in)) != M17S_OK) {
         return r;
     }
+    /* the voice id floor first (a cut after the deletion must not let the id come back) */
     if (id + 1u == a->next_voice) {
         uint8_t b[4];
-        w32(b, id);   /* the voice id floor: a deleted newest id is never handed out again */
-        return m17s_put(a->s, M17M_T_META, M17A_META_VOICE_FLOOR, 1, b, 4);
+        w32(b, id);
+        if ((r = m17s_put(a->s, M17M_T_META, M17A_META_VOICE_FLOOR, 1, b, 4)) != M17S_OK) {
+            return r;
+        }
     }
-    return M17S_OK;
+    return m17s_blob_del(a->s, M17M_T_VOICE, id);
 }
 
 int m17a_voice_set_flags(m17a_t *a, uint32_t id, uint8_t set, uint8_t clear)

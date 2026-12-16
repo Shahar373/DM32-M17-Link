@@ -36,6 +36,7 @@ static FILE *J;
 static int fails;
 static uint64_t rs = 1;
 static uint32_t head_moves_total;   /* summed over mounts (S is cleared by each mount) */
+static uint64_t cur_op;
 
 static uint64_t rnd(void)
 {
@@ -503,6 +504,31 @@ static int verify_msgs_cb(void *ctx, const m17s_info_t *in)
     return 0;
 }
 
+/* every on-flash header of (type, id), whatever its state: address, seq, commit and obsolete units */
+static void dump_copies(const char *what, uint8_t type, uint32_t id)
+{
+    fprintf(stderr, "%s: copies of type %02x id %u\n", what, type, id);
+    for (uint32_t sct = 0; sct < F.sector_count; sct++) {
+        for (uint32_t o = 24; o + 24 <= F.sector_size; o += 4) {
+            const uint8_t *h = F.mem + sct * F.sector_size + o;
+            if (h[0] != 0x5A || h[1] != 0xC3 || h[2] != type) {
+                continue;
+            }
+            uint32_t rid = (uint32_t)h[4] | (uint32_t)h[5] << 8 | (uint32_t)h[6] << 16 | (uint32_t)h[7] << 24;
+            if (rid != id || m17s_crc32(0, h, 20) != ((uint32_t)h[20] | (uint32_t)h[21] << 8 | (uint32_t)h[22] << 16 |
+                                                       (uint32_t)h[23] << 24)) {
+                continue;
+            }
+            uint32_t seq = (uint32_t)h[8] | (uint32_t)h[9] << 8 | (uint32_t)h[10] << 16 | (uint32_t)h[11] << 24;
+            uint16_t len = (uint16_t)(h[12] | h[13] << 8);
+            uint32_t cu = S.cu ? S.cu : 4;
+            const uint8_t *u = h + 24 + ((len + 3u) & ~3u);
+            fprintf(stderr, "  sec %u off %u seq %u len %u flags %02x commit %02x%02x%02x%02x obsolete %02x%02x%02x%02x\n",
+                    sct, o, seq, len, h[14], u[0], u[1], u[2], u[3], u[cu], u[cu + 1], u[cu + 2], u[cu + 3]);
+        }
+    }
+}
+
 static void dump_secs(const char *what)
 {
     fprintf(stderr, "%s: head %u nfree %u room-ish woff %u live_total %u\n", what, S.head, S.nfree, S.sec[S.head].woff,
@@ -544,7 +570,7 @@ static void verify_part(bool msgs, bool voice)
             E.fav_lost++;
         }
         if (getenv("M17B_DEBUG") && E.lost < 6) {
-            fprintf(stderr, "lost msg %u (conv %u fav %d legacy %d out %d) kind %d retention %u next %u\n", i, SM[i].conv,
+            fprintf(stderr, "op %llu lost msg %u (conv %u fav %d legacy %d out %d) kind %d retention %u next %u\n", (unsigned long long)cur_op, i, SM[i].conv,
                     SM[i].fav, SM[i].legacy, SM[i].out, if_kind, A.m.retention_deleted, A.m.next_id);
         }
         E.lost++;
@@ -818,6 +844,18 @@ static void run_endurance(uint64_t ops, uint64_t restarts, uint64_t cuts, uint32
     uint64_t user_cap = (uint64_t)(S.limit);
     uint32_t max_nop = 0;
     for (uint64_t i = 1; i <= ops; i++) {
+        cur_op = i;
+        if (getenv("M17B_WATCH_ID")) {
+            static int was = -1;
+            m17s_info_t win;
+            int now = m17s_find(&S, M17M_T_MSG, (uint32_t)atol(getenv("M17B_WATCH_ID")), &win) == M17S_OK;
+            if (now != was) {
+                fprintf(stderr, "before op %llu (prev kind %d, cut %d): watched message %s\n", (unsigned long long)i, if_kind, (int)E.cuts,
+                        now ? "LIVE" : "gone");
+                dump_copies("watch", M17M_T_MSG, (uint32_t)atol(getenv("M17B_WATCH_ID")));
+                was = now;
+            }
+        }
         bool cut = cut_every && i % cut_every == 0;
         if (cut) {
             m17s_sim_cut_after(&F, (int64_t)rn(8), rn(2) ? M17S_CUT_SCATTER : M17S_CUT_PREFIX);
@@ -825,10 +863,13 @@ static void run_endurance(uint64_t ops, uint64_t restarts, uint64_t cuts, uint32
         bool trace = getenv("M17B_TRACE_OP") && (uint64_t)atoll(getenv("M17B_TRACE_OP")) == i;
         if (trace) {
             dump_secs("before");
+            if (getenv("M17B_TRACE_ID")) {
+                dump_copies("before", M17M_T_MSG, (uint32_t)atol(getenv("M17B_TRACE_ID")));
+            }
         }
         int r = do_endurance_op(i);
         if (trace) {
-            fprintf(stderr, "op result %d powered %d progs %llu erases %llu\n", r, F.powered,
+            fprintf(stderr, "op result %d kind %d if_msg %u if_conv %u powered %d progs %llu erases %llu\n", r, if_kind, if_msg, if_conv, F.powered,
                     (unsigned long long)F.progs, (unsigned long long)F.erases);
         }
         if (cut) {
@@ -837,9 +878,16 @@ static void run_endurance(uint64_t ops, uint64_t restarts, uint64_t cuts, uint32
             if (landed) {
                 E.cuts++;
                 if (trace) {
+                    fprintf(stderr, "cut mode %d\n", F.cut_mode);
+                    if (getenv("M17B_TRACE_ID")) {
+                        dump_copies("after cut", M17M_T_MSG, (uint32_t)atol(getenv("M17B_TRACE_ID")));
+                    }
                     memset(&S, 0, sizeof(S));
                     fprintf(stderr, "mount after cut: %d\n", m17s_mount(&S, &D, &C));
                     dump_secs("after mount");
+                    if (getenv("M17B_TRACE_ID")) {
+                        dump_copies("after mount", M17M_T_MSG, (uint32_t)atol(getenv("M17B_TRACE_ID")));
+                    }
                 }
                 /* sometimes the recovery itself is cut too */
                 if (rn(10) == 0) {
@@ -866,7 +914,8 @@ static void run_endurance(uint64_t ops, uint64_t restarts, uint64_t cuts, uint32
             }
             /* the cut was planned past the end of the operation: cancel it */
             F.ops_to_cut = -1;
-        } else if (r != M17S_OK && r != M17S_ERR_NOENT && r != M17S_ERR_QUOTA) {
+        }
+        if (F.powered && r != M17S_OK && r != M17S_ERR_NOENT && r != M17S_ERR_QUOTA) {
             E.errors++;
             if (E.errors <= 5) {
                 fprintf(stderr, "op %llu kind %d: %s live %u free %u limit %u msg live %u quota %u\n",

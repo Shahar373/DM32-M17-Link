@@ -234,6 +234,37 @@ static int rec_state(m17s_t *s, uint32_t addr, const rhdr_t *h, bool check_paylo
     return all_is(u + cu, cu, 0xFF) ? R_LIVE : R_OBSOLETE;
 }
 
+/* Where appending may resume in sector i after unreadable bytes found at offset `from`: the first page boundary
+ * after the last programmed byte. A program never crosses a page, so a torn program leaves the later pages exactly as
+ * the erase left them, and no page that saw a torn program is programmed again before an erase. Returns ssz when the
+ * remaining tail cannot hold the smallest record. Without this, every torn write closed its sector for good; with
+ * power cuts inside recovery, all sectors could close and the store answered FULL while almost empty (Phase 18B). */
+static uint32_t tail_after_garbage(m17s_t *s, uint32_t i, uint32_t from)
+{
+    uint32_t base = i * ssz(s), pg = s->dev->page_size ? s->dev->page_size : 256u, last = from;
+    uint8_t b[CHUNK];
+    for (uint32_t o = ssz(s); o > from;) {
+        uint32_t k = o - from < CHUNK ? o - from : CHUNK;
+        o -= k;
+        if (rd(s, base + o, b, k) != M17S_OK) {
+            return ssz(s);
+        }
+        uint32_t j = k;
+        while (j && b[j - 1] == 0xFF) {
+            j--;
+        }
+        if (j) {
+            last = o + j;
+            break;
+        }
+    }
+    uint32_t t = (last + pg - 1u) / pg * pg;
+    if (t < from) {
+        t = from;
+    }
+    return t + m17s_rec_size(s, 0) <= ssz(s) ? t : ssz(s);
+}
+
 /* ---- sector walk ---- */
 typedef int (*walk_fn)(m17s_t *s, void *ctx, const rhdr_t *h, uint32_t addr, int state);
 
@@ -274,7 +305,8 @@ static int walk(m17s_t *s, uint32_t i, bool check_payload, bool count, walk_fn f
                 o2 += a;
             }
             if (!found) {
-                return M17S_OK;   /* the rest of the sector is unreadable: closed */
+                *end = tail_after_garbage(s, i, o);   /* resume on the next clean page, or closed */
+                return M17S_OK;
             }
             if (count) {
                 s->st.resyncs++;
@@ -486,7 +518,9 @@ static int append(m17s_t *s, const rhdr_t *h, const src_t *src, uint32_t *at)
         return r;
     }
     if (!is) {
-        s->sec[s->head].woff = (uint16_t)ssz(s);   /* garbage past the last record: close the sector */
+        /* garbage past the last record (a torn write before this mount): resume on the next clean page, or close */
+        uint32_t t = tail_after_garbage(s, s->head, s->sec[s->head].woff);
+        s->sec[s->head].woff = (uint16_t)(t > s->sec[s->head].woff ? t : ssz(s));
         return NEEDSPACE;
     }
     uint8_t b[CHUNK];
@@ -552,8 +586,11 @@ static int pick_victim(m17s_t *s)
         }
     }
     uint32_t wd = s->cfg.wear_delta ? s->cfg.wear_delta : 16u;
-    if (cold >= 0 && emax - emin > wd) {
-        return cold;   /* static wear levelling: move cold data off its sector */
+    /* static wear levelling: move cold data off its sector, but only when a free sector can take it. With no free
+     * sector (after a power cut) reclaiming space comes first: choosing a cold sector whose data fits nowhere left the
+     * store answering FULL while it was almost empty (Phase 18B endurance, seed 3). */
+    if (cold >= 0 && emax - emin > wd && (s->nfree >= 1u || s->sec[cold].live <= room(s))) {
+        return cold;
     }
     return best;
 }
@@ -1635,6 +1672,10 @@ int m17s_mount(m17s_t *s, const m17s_dev_t *dev, const m17s_cfg_t *cfg)
         return r;
     }
     for (uint32_t i = 0; i < nsec(s); i++) {
+        /* a used sector whose records are all dead is garbage too (not the head: appending continues there) */
+        if (s->sec[i].state == S_USED && s->sec[i].live == 0 && i != s->head) {
+            s->sec[i].state = S_DIRTY;
+        }
         if (s->sec[i].state == S_DIRTY && s->sec[i].live == 0) {
             r = erase_sec(s, i);
             if (r != M17S_OK && s->sec[i].state != S_BAD) {

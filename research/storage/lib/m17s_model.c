@@ -576,16 +576,25 @@ int m17m_msg_set_flags(m17m_t *m, uint32_t id, uint8_t set, uint8_t clear)
 
 int m17m_msg_del(m17m_t *m, uint32_t id)
 {
-    int r = m17s_del(m->s, M17M_T_MSG, id);
+    m17s_info_t in;
+    int r = m17s_find(m->s, M17M_T_MSG, id, &in);
+    if (r != M17S_OK) {
+        return r;
+    }
+    /* The id floor goes first: a deleted newest id is never handed out again. Written after the deletion, a power cut
+     * between the two let the next boot hand the deleted id out again (Phase 18B endurance, seed 3). */
+    if (id + 1u == m->next_id) {
+        uint8_t b[4];
+        w32(b, id);
+        if ((r = m17s_put(m->s, M17M_T_META, 1, 1, b, 4)) != M17S_OK) {
+            return r;
+        }
+    }
+    r = m17s_del(m->s, M17M_T_MSG, id);
     if (r != M17S_OK) {
         return r;
     }
     m17s_del(m->s, M17M_T_DLV, id);   /* may not exist */
-    if (id + 1u == m->next_id) {
-        uint8_t b[4];
-        w32(b, id);   /* the id floor: a deleted newest id is never handed out again */
-        return m17s_put(m->s, M17M_T_META, 1, 1, b, 4);
-    }
     return M17S_OK;
 }
 
