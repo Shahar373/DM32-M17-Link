@@ -23,8 +23,10 @@ C-SKY toolchain GCC 14.2.0. The firmware is RadioFoundry, not OpenRTX.
 
 Bit compatibility: the reference 3200 encoder output is byte-identical to c2fx's own vectors (CODEC2_NATIVE_RESEARCH §4).
 c2fx/c2x1600 decoders are **not** bit-identical to the reference decoder (different arithmetic and synthesis); they
-are compatible at the bit-stream level. Phase 22A re-checked 3200 encoder equality on its own corpus
-([TEST_RESULTS.md](TEST_RESULTS.md)).
+are compatible at the bit-stream level. Correction (Phase 25.1, IR-22B-6): Phase 22A did not re-check encoder
+equality on its own corpus. On the lab corpus c2fx's encoder frames equal the reference encoder's on 61.4 % (3200) and
+about 50 % (1600) of frames, one frame later, and almost never unshifted
+([phase25-1/AUDIO_REVIEW.md](../phase25-1/AUDIO_REVIEW.md) §4).
 
 ## 2. Modes, frames, PCM
 

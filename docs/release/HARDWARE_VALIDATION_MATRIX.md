@@ -32,9 +32,14 @@ Status words: **PASS**, **NOT VERIFIED** (not yet run), **PARTIAL**, **FAIL**, *
 | HW-F14 | Messenger V2 is absent in lean, lean-net and integration images (menus show the Phase 11 Messages) | lean, lean-net, integration | profile test, menu audit | NOT VERIFIED |
 | HW-F15 | Two radios: delivery states change only on evidence (sent, receipt, failed) in the Chats | m17link-experimental | simulation | NOT VERIFIED |
 | HW-F16 | Voice with c2fx 3200 and c2x1600 compared with the audio lab's decoders on recordings from the radio (Phase 22A) | lean, integration | HOST_VERIFIED decoders | NOT VERIFIED |
-| HW-ST1 | Persistent storage (research store `M17P`) on the radio's flash (Phase 18A); plan: [HARDWARE_VALIDATION_PLAN](../phase18a/HARDWARE_VALIDATION_PLAN.md) | – | SIMULATION_VERIFIED store | **BLOCKED**: no owner-approved flash area (IR-18A-2); nothing may be written |
+| HW-ST1 | Persistent storage (research store `M17P`, contract m17a@1.1 shared by the 18B store and the 19B adapter, Phases 18A/18B/25.1) on the radio's flash; plans: [18A](../phase18a/HARDWARE_VALIDATION_PLAN.md), [25.1 group F](../phase25-1/HARDWARE_VALIDATION_PLAN.md) | – | SIMULATION_VERIFIED store; full 500k endurance campaign PASS (Phase 25.1, one seed) | **BLOCKED**: no owner-approved flash area (IR-18A-2 / IR-18B-2); nothing may be written |
 | HW-ST2 | Backup analyzer on a real backup file of the owner's radio (read-only) | `tools/storage-analysis` | synthetic backups in CI (Linux and Windows) | NOT VERIFIED |
 | HW-W1 | Audio lab and backup analyzer launchers on an end user's Windows PC, path with Hebrew letters | Windows | `windows-labs` CI job (Phase 16.4) | NOT VERIFIED |
+| HW-F17 | Home design E.3 on the radio's screen: states, meter, Hebrew, readability in daylight (Phase 25A/25.1) | evaluation image D (Lean + E.3 + V2), not a profile | SIMULATION_VERIFIED, 120-screen gallery | NOT VERIFIED |
+| HW-F18 | Lean + E.3 + V2 (config D) boots; `m17_stack` margins at run time (Phase 25.1) | evaluation image D | BUILD_VERIFIED: flash/RAM within reserves, stack gate PASS, reproducible | NOT VERIFIED |
+| HW-F19 | Messenger 19B: broadcasts grouped under Everyone, unknown sender, Hebrew search on the keypad | experimental, image D | SIMULATION_VERIFIED, 133 flows | NOT VERIFIED |
+| HW-F20 | Does the radio's 1600 TX send the encoder's all-zero first frame (KI-25.1-10)? SDR capture, supervised TX into a dummy load | lean | HOST (click probe) | NOT VERIFIED |
+| HW-A1 | Audio diagnostics (self-listen) on the radio (Phase 22B) | not in any image | HOST_VERIFIED module | **BLOCKED**: not integrated (IR-22B-1) |
 | HW-SEC | Encryption | – | research only | **PAUSED**: not implemented |
 | HW-FH | Frequency hopping | – | – | **PAUSED**: not implemented |
 

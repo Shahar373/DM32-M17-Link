@@ -19,7 +19,7 @@ Start here. Newest material first; older phase folders are kept as history.
 [PROJECT_DASHBOARD.html](development/PROJECT_DASHBOARD.html) (offline overview, EN/HE; regenerate with
 `python tools/repo/make_project_dashboard.py`) · [HARDWARE_VALIDATION_MATRIX](release/HARDWARE_VALIDATION_MATRIX.md)
 
-## Phases 16.1–22A
+## Phases 16.1–25.1
 
 | Phase | Hand-off | Report (Hebrew) | Other |
 |---|---|---|---|
@@ -29,6 +29,11 @@ Start here. Newest material first; older phase folders are kept as history.
 | 18A persistent storage research | [HANDOFF](phase18a/HANDOFF.md) | [REPORT_HE](phase18a/REPORT_HE.md) | [STORAGE_DASHBOARD](phase18a/STORAGE_DASHBOARD.html) · [backup analyzer](phase18a/BACKUP_ANALYZER.md) |
 | 19A Messenger V2 | [HANDOFF](phase19a/HANDOFF.md) | [REPORT_HE](phase19a/REPORT_HE.md) | [MEMORY_REPORT](phase19a/MEMORY_REPORT.md) · [screenshots](development/ui-previews/phase19a/index.html) |
 | 22A offline audio lab | [HANDOFF](phase22a/HANDOFF.md) | [REPORT_HE](phase22a/REPORT_HE.md) | [AUDIO_LAB](phase22a/AUDIO_LAB.md) · [RESEARCH_DASHBOARD](phase22a/RESEARCH_DASHBOARD.html) · [screenshots](development/ui-previews/phase22a/index.html) |
+| 18B storage integration (research, SIMULATION) | [HANDOFF](phase18b/HANDOFF.md) | [REPORT_HE](phase18b/REPORT_HE.md) | [STORAGE_CONTRACT](phase18b/STORAGE_CONTRACT.md) · [STORAGE_DASHBOARD_18B](phase18b/STORAGE_DASHBOARD_18B.html) · [ENDURANCE](phase18b/ENDURANCE.md) |
+| 19B Messenger V2 integration | [HANDOFF](phase19b/HANDOFF.md) | [REPORT_HE](phase19b/REPORT_HE.md) | [STORAGE_ADAPTER](phase19b/STORAGE_ADAPTER.md) · [screenshots](development/ui-previews/phase19b/index.html) |
+| 22B audio diagnostics (not in any profile) | [HANDOFF](phase22b/HANDOFF.md) | [REPORT_HE](phase22b/REPORT_HE.md) | [AUDIO_DIAGNOSTICS](phase22b/AUDIO_DIAGNOSTICS.md) · [screenshots](development/ui-previews/phase22b/index.html) |
+| 25A home design E.3 (not a default) | [HANDOFF](phase25a/HANDOFF.md) | [REPORT_HE](phase25a/REPORT_HE.md) | [gallery](development/ui-previews/phase25a/HOME_E3_GALLERY.html) · [selector](development/ui-previews/phase25a/HOME_E3_SELECTOR.html) |
+| **25.1 integration and combined firmware evaluation** | [HANDOFF](phase25-1/HANDOFF.md) | [REPORT_HE](phase25-1/REPORT_HE.md) | [EXECUTIVE_SUMMARY](phase25-1/EXECUTIVE_SUMMARY.md) · [BUILD_MATRIX](phase25-1/BUILD_MATRIX.md) · [INTEGRATION_DASHBOARD](phase25-1/INTEGRATION_DASHBOARD.html) · [gallery](development/ui-previews/phase25-1/GALLERY.html) · [selector](development/ui-previews/phase25-1/SELECTOR.html) |
 
 ## Phase 16 (integration and stabilization)
 
