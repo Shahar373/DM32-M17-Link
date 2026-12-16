@@ -4502,8 +4502,9 @@ uint8_t ui_m17a_unread(void)
 	return a != NULL ? a->msgr.unread : 0;
 }
 
-#if CONFIG_M17LINK_HOME == 5
-// Home design E (core/ui/m17l_home.c): a sent message's status in the same words as Sent and the conversations
+#if CONFIG_M17LINK_HOME == 5 || CONFIG_M17LINK_HOME == 6
+// Home designs E and E.3 (core/ui/m17l_home.c, m17l_home_e3.c): a sent message's status in the same words as Sent and
+// the conversations
 const char *ui_m17a_msg_status(const m17l_msg_t *m)
 {
 	return msg_status(m);

@@ -18,7 +18,8 @@
 // or shown as "-": nothing is made up.
 #include "config.h"
 
-#if CONFIG_M17LINK_HOME
+// Design E.3 (6) has its own file, core/ui/m17l_home_e3.c (Phase 25A); this one holds A to E
+#if CONFIG_M17LINK_HOME && CONFIG_M17LINK_HOME != 6
 #include <string.h>
 #include "ui_screens.h"
 #include "ui_svc.h"
