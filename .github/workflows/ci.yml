@@ -530,10 +530,17 @@ jobs:
         run: |
           set -o pipefail
           firmware/scripts/build_profiles.sh m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net m17link-preview | tee build-checks-rxtx.txt
-          for p in m17link-daily m17link-integration m17link-experimental m17link-preview; do
+          for p in m17link-daily m17link-integration m17link-experimental; do
             python tools/preflight/m17link_preflight.py --rxtx --release-only --firmware firmware/_work/pr/build/m17link-$p --json pf-$p.json
             python tools/preflight/check_fw_report.py pf-$p.json
           done
+          # The Lean-based Preview leaves the network services out by design, as Lean does, and the preflight's
+          # required list is the full profiles': its report must pass every other firmware/profile check (TX guard
+          # proofs included) and miss exactly what Lean's misses (tools/phase27a/check_preview_preflight.py)
+          for p in m17link-lean m17link-preview; do
+            python tools/preflight/m17link_preflight.py --rxtx --release-only --firmware firmware/_work/pr/build/m17link-$p --json pf-$p.json || true
+          done
+          python tools/phase27a/check_preview_preflight.py pf-m17link-lean.json pf-m17link-preview.json
       - name: RadioFoundry host tests with the overlays
         run: make -C firmware/_work/pr/tests/host -j"$(nproc)"
       - name: UI flows, including the on-radio apps in uiSimApps (Messages, Link test, Health, Band scope)

@@ -27,7 +27,7 @@ before the remote merges. CI results: CI_REPORT.md.
 | device diagnostics (pytest) | PASS, 83 | 3 tests added in 27A |
 | device diagnostics C, plain + ASan, with the real Audio Test module | PASS (13 + 41 checks; 20,000 cycles) | |
 | diagnostics dashboard / hardware kit / 27A examples checks | PASS | |
-| preview (Phase 25B + RC1 simulator, EN/HE) | PASS, 119 | 27 RC1 cases |
+| preview (Phase 25B + RC1 simulator, EN/HE) | PASS, 120 | 28 RC1 cases (incl. the F-8 regression case) |
 | RF tree host tests, `make run`, `run-ui`, `run-m17l-rc1` | PASS | |
 | case collisions, documentation links, project dashboard | PASS | |
 | stability campaigns | PASS | STABILITY_TESTS.md |
