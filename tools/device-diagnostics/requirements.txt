@@ -1,0 +1,4 @@
+# Only `collect` needs pyserial (through RadioFoundry's debug client); demo, parse, compare and the dashboard need
+# nothing beyond Python 3.10+. pytest runs the host tests.
+pyserial>=3.5
+pytest>=8

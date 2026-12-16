@@ -1,0 +1,454 @@
+diff --git a/config/features.mk b/config/features.mk
+index 13c632cb..8383d965 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -653,6 +653,22 @@ $(error CONFIG_M17LINK_STACK_DIAG=y needs CONFIG_M17LINK_CSMA_DIAG=y and CONFIG_
+ endif
+ endif
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_STACK_DIAG)),-DCONFIG_M17LINK_STACK_DIAG=1)
++# DM32-M17-Link Phase 26A (overlay 1400, docs/phase26a): device diagnostics. 0 off, 1 minimal (debug link section 50
++# m17_diag and the Device info screen), 2 full (adds the RTOS heap statistics, sections 51 m17_diag_audio and 52
++# m17_diag_err, and 53 m17_diag_atest in a build with the Audio Test). Read only, on demand, RAM only. The sections
++# follow m17_stack (49), so it needs CONFIG_M17LINK_STACK_DIAG. M17LINK_PROFILE names the build's profile on the screen (empty: unknown). Off by default:
++# images built without it stay byte for byte as before
++CONFIG_M17LINK_DEVDIAG ?= 0
++M17LINK_PROFILE ?=
++ifneq ($(filter-out 0 1 2,$(CONFIG_M17LINK_DEVDIAG)),)
++$(error CONFIG_M17LINK_DEVDIAG must be 0, 1 or 2)
++endif
++ifneq ($(CONFIG_M17LINK_DEVDIAG),0)
++ifneq ($(CONFIG_M17LINK_STACK_DIAG),y)
++$(error CONFIG_M17LINK_DEVDIAG needs CONFIG_M17LINK_STACK_DIAG=y)
++endif
++FEATURE_DEFS += -DCONFIG_M17LINK_DEVDIAG=$(CONFIG_M17LINK_DEVDIAG) -DM17LINK_PROFILE_NAME=\"$(M17LINK_PROFILE)\"
++endif
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_STACK_MARGIN)),-DUI_TASK_STACK_WORDS=572 -DRF_TASK_STACK=336 -DM17LINK_HEAP_EXTRA=544)
+ # DM32-M17-Link experimental: Codec 2 1600 (M17 voice+data) decoded and encoded on the radio (m17link_codec/c2x1600, on
+ # c2fx's kernels). Needs the static codec (encoder) and the KISS path (the LSF's voice+data type). Not in FEATURES:
+diff --git a/core/config.h b/core/config.h
+index 8367ee71..5b15027d 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -360,6 +360,23 @@
+ #if CONFIG_M17LINK_STACK_DIAG && !(CONFIG_M17LINK_CSMA_DIAG && CONFIG_TASK_STACKS)
+ #error "CONFIG_M17LINK_STACK_DIAG needs CONFIG_M17LINK_CSMA_DIAG (section 48) and CONFIG_TASK_STACKS"
+ #endif
++// DM32-M17-Link Phase 26A (overlay 1400): device diagnostics, 0 off, 1 minimal, 2 full (core/m17link/m17link_devdiag.h)
++#ifndef CONFIG_M17LINK_DEVDIAG
++#define CONFIG_M17LINK_DEVDIAG	0
++#endif
++#if CONFIG_M17LINK_DEVDIAG && !CONFIG_M17LINK_STACK_DIAG
++#error "CONFIG_M17LINK_DEVDIAG needs CONFIG_M17LINK_STACK_DIAG (its sections follow section 49)"
++#endif
++// With the Audio Test (overlay 1300, CONFIG_M17LINK_AUDIO_TEST, set by config/features.mk) at the full level: section 53
++// m17_diag_atest passes its telemetry on. Tested with defined(): overlay 1300 gives its own default further down
++#if CONFIG_M17LINK_DEVDIAG >= 2 && defined(CONFIG_M17LINK_AUDIO_TEST)
++#if CONFIG_M17LINK_AUDIO_TEST
++#define M17L_DIAG_ATEST		1
++#endif
++#endif
++#ifndef M17L_DIAG_ATEST
++#define M17L_DIAG_ATEST		0
++#endif
+ #ifndef CONFIG_M17LINK_C2_1600
+ #define CONFIG_M17LINK_C2_1600		0
+ #endif
+diff --git a/core/debuglink/debuglink.h b/core/debuglink/debuglink.h
+index 9c8ac186..50de32c3 100644
+--- a/core/debuglink/debuglink.h
++++ b/core/debuglink/debuglink.h
+@@ -38,6 +38,24 @@ void debuglink_start(void);
+ #else
+ #define DL_VIEW_M17_STACK_ROW(X)
+ #endif
++// DM32-M17-Link (overlay 1400, Phase 26A): the device diagnostics snapshot (50), its audio interface (51) and its error
++// log (52), read only (core/m17link/m17link_devdiag_view.h). 50 with CONFIG_M17LINK_DEVDIAG, 51 and 52 at level 2
++#if CONFIG_M17LINK_DEVDIAG
++#define DL_VIEW_M17_DIAG_ROW(X)	X(M17_DIAG, 50, "m17_diag")
++#else
++#define DL_VIEW_M17_DIAG_ROW(X)
++#endif
++#if CONFIG_M17LINK_DEVDIAG >= 2
++#define DL_VIEW_M17_DIAG_EXT_ROWS(X)	X(M17_DIAG_AUDIO, 51, "m17_diag_audio") X(M17_DIAG_ERR, 52, "m17_diag_err")
++#else
++#define DL_VIEW_M17_DIAG_EXT_ROWS(X)
++#endif
++// 53: the Audio Test's telemetry (overlay 1300) passed on, at level 2 in a build with the Audio Test
++#if M17L_DIAG_ATEST
++#define DL_VIEW_M17_DIAG_ATEST_ROW(X)	X(M17_DIAG_ATEST, 53, "m17_diag_atest")
++#else
++#define DL_VIEW_M17_DIAG_ATEST_ROW(X)
++#endif
+ #define DL_VIEW_TABLE(X) \
+ 	X(CORE, 0, "core")		/* state, channel position, squelch, RSSI, power, TX timer */ \
+ 	X(CHANNEL, 1, "channel")	/* the channel / VFO settings in effect */ \
+@@ -88,7 +106,10 @@ void debuglink_start(void);
+ 	X(M17LINK, 46, "m17link")	/* the M17 KISS host link: personality, session, arming, counters (core/m17link, read only) */ \
+ 	X(M17_C16, 47, "m17_c16")	/* the Codec 2 1600 decode bench: per-half timing, preemption, histogram (debuglink_m17_bench.c) */ \
+ 	DL_VIEW_M17_CSMA_ROW(X) \
+-	DL_VIEW_M17_STACK_ROW(X)
++	DL_VIEW_M17_STACK_ROW(X) \
++	DL_VIEW_M17_DIAG_ROW(X) \
++	DL_VIEW_M17_DIAG_EXT_ROWS(X) \
++	DL_VIEW_M17_DIAG_ATEST_ROW(X)
+ 
+ typedef enum {
+ #define DL_VIEW_ID(id, n, name)	DL_VIEW_##id = (n),
+diff --git a/core/debuglink/debuglink_view.c b/core/debuglink/debuglink_view.c
+index fa112064..37da4476 100644
+--- a/core/debuglink/debuglink_view.c
++++ b/core/debuglink/debuglink_view.c
+@@ -14,6 +14,7 @@
+ #endif
+ #include "radio/m17link_csma_diag.h"	// DM32-M17-Link: view section m17_csma (overlay 0309)
+ #include "m17link/m17link_stack_view.h"	// DM32-M17-Link: view section m17_stack (overlay 0601)
++#include "m17link/m17link_devdiag_view.h"	// DM32-M17-Link: view sections m17_diag* (overlay 1400)
+ #include "hostlink/hostlink.h"
+ #include "input/input.h"
+ #include "ui/ui.h"
+@@ -899,6 +900,24 @@ void debuglink_view_section(uint8_t section, const radio_view_t *v, dl_text_t *t
+ 	case DL_VIEW_M17_STACK:
+ 		m17link_stack_view(t);
+ 		break;
++#endif
++#if CONFIG_M17LINK_DEVDIAG
++	case DL_VIEW_M17_DIAG:
++		m17link_devdiag_view(v, t);
++		break;
++#endif
++#if CONFIG_M17LINK_DEVDIAG >= 2
++	case DL_VIEW_M17_DIAG_AUDIO:
++		m17link_devdiag_audio_view(v, t);
++		break;
++	case DL_VIEW_M17_DIAG_ERR:
++		m17link_devdiag_err_view(v, t);
++		break;
++#endif
++#if M17L_DIAG_ATEST
++	case DL_VIEW_M17_DIAG_ATEST:
++		m17link_devdiag_atest_view(v, t);
++		break;
+ #endif
+ 	case DL_VIEW_USRP:
+ #if CONFIG_NET_USRP
+diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
+index d739d31b..0dacb83c 100644
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -8738,6 +8738,191 @@ msgid "This radio cannot play this codec"
+ msgstr "המכשיר לא יכול להשמיע את הקודק הזה"
+ 
+ #: core/m17link/m17link_chats.h
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_TITLE"
++msgid "Device info"
++msgstr "מידע על המכשיר"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_FOOT"
++msgid "Read only. A dash means this radio does not measure the value."
++msgstr "לקריאה בלבד. מקף פירושו שהמכשיר לא מודד את הערך."
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_PRODUCT"
++msgid "Product"
++msgstr "מוצר"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_FIRMWARE"
++msgid "Firmware"
++msgstr "קושחה"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_COMMIT"
++msgid "Commit"
++msgstr "גרסת קוד"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_PROFILE"
++msgid "Build profile"
++msgstr "פרופיל בנייה"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_BUILD"
++msgid "Build time"
++msgstr "זמן בנייה"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_HARDWARE"
++msgid "Hardware"
++msgstr "חומרה"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_UPTIME"
++msgid "Uptime"
++msgstr "זמן פעולה"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_RESET"
++msgid "Last reset"
++msgstr "הפעלה אחרונה"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_CRASH"
++msgid "Crash record"
++msgstr "רישום קריסה"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_DIAG"
++msgid "Diagnostics"
++msgstr "אבחון"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_HEAP_FREE"
++msgid "Heap free"
++msgstr "זיכרון פנוי"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_HEAP_MIN"
++msgid "Heap lowest"
++msgstr "זיכרון פנוי מינימלי"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_STACK_MIN"
++msgid "Stack lowest"
++msgstr "מחסנית מינימלית"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_BATT_V"
++msgid "Battery"
++msgstr "סוללה"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_BATT_PCT"
++msgid "Battery level"
++msgstr "רמת סוללה"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_BATT_WARN"
++msgid "Battery warning"
++msgstr "אזהרת סוללה"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_CHARGING"
++msgid "Charging"
++msgstr "טעינה"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_GPS"
++msgid "GPS"
++msgstr "GPS"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_GPS_FIX"
++msgid "GPS fix"
++msgstr "קליטת מיקום"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_GPS_SATS"
++msgid "Satellites"
++msgstr "לוויינים"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_GPS_AGE"
++msgid "Fix age"
++msgstr "גיל המיקום"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_MSGS"
++msgid "Messages in/sent"
++msgstr "הודעות נכנס/יצא"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_CODEC"
++msgid "Voice codec"
++msgstr "קודק קול"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_AUDIO_ERR"
++msgid "Audio under/over"
++msgstr "שמע חסר/עודף"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_ERRORS"
++msgid "Errors logged"
++msgstr "שגיאות שנרשמו"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_ROW_ERR_DROPPED"
++msgid "Errors dropped"
++msgstr "שגיאות שאבדו"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_VAL_OK"
++msgid "OK"
++msgstr "תקין"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_VAL_LOW"
++msgid "Low"
++msgstr "נמוכה"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_VAL_CRITICAL"
++msgid "Critical"
++msgstr "קריטית"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_VAL_NO_GPS"
++msgid "Not fitted"
++msgstr "לא קיים"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_VAL_OFF"
++msgid "Off"
++msgstr "כבוי"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_VAL_ON"
++msgid "On"
++msgstr "פועל"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_VAL_SILENT"
++msgid "On, no data"
++msgstr "פועל, ללא נתונים"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_VAL_YES"
++msgid "Yes"
++msgstr "כן"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17D_VAL_NO"
++msgid "No"
++msgstr "לא"
++
+ msgctxt "M17A_B_VC_TOAST_GONE"
+ msgid "This recording is not on the radio"
+ msgstr "ההקלטה הזו לא נמצאת במכשיר"
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 1b6ee195..68ae65b8 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -67,6 +67,9 @@ extern const ui_scr_def_t ui_aprs_screen, ui_aprs_heard_screen, ui_aprs_station_
+ extern const ui_scr_def_t ui_fixed_pos_screen;	// ui_position.c
+ #endif
+ extern const ui_scr_def_t ui_gps_screen;	// ui_gps.c
++#if CONFIG_M17LINK_DEVDIAG
++extern const ui_scr_def_t m17l_devdiag_screen;	// core/m17link/m17link_devdiag_ui.c (overlay 1400)
++#endif
+ #if CONFIG_M17LINK_APPS	// core/m17link/m17link_ui.c
+ extern const ui_scr_def_t m17a_msgs_screen, m17a_read_screen, m17a_sent_screen, m17a_compose_screen, m17a_to_screen,
+ 	m17a_quick_screen, m17a_stations_screen, m17a_set_screen, m17a_lt_screen, m17a_lt_ask_screen, m17a_health_screen,
+@@ -10271,6 +10274,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ 	[SCR_INCOMING_CALL] = &incoming_call_screen,
+ #endif
+ 	[SCR_DIAG] = &diag_screen, [SCR_EMERGENCY] = &emergency_screen, [SCR_SCAN] = &scan_screen,
++#if CONFIG_M17LINK_DEVDIAG
++	[SCR_M17L_DEVDIAG] = &m17l_devdiag_screen,	// core/m17link/m17link_devdiag_ui.c (overlay 1400; outside CONFIG_THERMAL)
++#endif
+ #if CONFIG_THERMAL
+ 	[SCR_OVERHEAT] = &overheat_screen,
+ #endif
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index 41cae498..064bb48b 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -100,6 +100,9 @@ typedef enum {
+ #endif
+ #endif
+ 	SCR_OVERHEAT,			// halted for heat: "Overheating, powering off" until the power goes (CONFIG_THERMAL)
++#if CONFIG_M17LINK_DEVDIAG
++	SCR_M17L_DEVDIAG,		// Device info: the device diagnostics snapshot, read only (overlay 1400)
++#endif
+ 	SCR_COUNT
+ } ui_scr_t;
+ 
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 05006d1d..f59268e3 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -2864,3 +2864,35 @@ run: run-m17l-stack-view
+ run-m17l-stack-view: m17lStackViewTest
+ 	./m17lStackViewTest
+ .PHONY: run-m17l-stack-view
++
++# DM32-M17-Link Phase 26A (overlay 1400, docs/phase26a): the device diagnostics module on synthetic providers with the
++# real dl_fmt (the same test as tests/device_diagnostics/c in DM32-M17-Link: limits, widest replies under the 1024 B
++# reply, the bounded error log, the clock's wrap, 20,000 stability cycles), and the Device info screen in uiSim at
++# 240x320, English and Hebrew, with every value and with every value unknown
++DEVDIAG := $(CORE)/m17link/m17link_devdiag.c $(CORE)/debuglink/dl_fmt.c
++TESTS   += m17lDevDiagTest
++m17lDevDiagTest: m17lDevDiagTest.c $(DEVDIAG) $(CORE)/m17link/m17link_devdiag.h
++	$(CC) $(CFLAGS) $(CORE_HAL) -DM17L_DIAG_HOST -I. -o $@ m17lDevDiagTest.c $(DEVDIAG)
++run: run-m17l-devdiag
++run-m17l-devdiag: m17lDevDiagTest
++	./m17lDevDiagTest 20000 > /dev/null
++.PHONY: run-m17l-devdiag
++DEVDIAG_UI := $(CORE)/m17link/m17link_devdiag.c $(CORE)/m17link/m17link_devdiag_ui.c $(CORE)/debuglink/dl_fmt.c
++uiSimDevDiag: $(M17L_SIM_DEPS) $(DEVDIAG_UI) $(CORE)/m17link/m17link_devdiag.h sim/m17l_devdiag_sim.c
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=4 -DCONFIG_M17LINK_CSMA_DIAG=1 -DCONFIG_TASK_STACKS=1 -DCONFIG_M17LINK_STACK_DIAG=1 \
++		-DCONFIG_M17LINK_DEVDIAG=2 -DM17L_DIAG_PROVIDERS=1 $(DEVDIAG_UI)
++run: run-m17l-devdiag-ui
++run-m17l-devdiag-ui: uiSimDevDiag
++	mkdir -p out/m17d
++	./uiSimDevDiag --geom 240x320 --out out/m17d/en.png --script "devdiag expect:screen=m17d-info expect:shows=Device_info expect:shows=DM-32UV expect:shows=SIM" > out/m17d/last.txt || { cat out/m17d/last.txt; exit 1; }
++	./uiSimDevDiag --geom 240x320 --out out/m17d/unknown.png --script "devdiag:unknown expect:screen=m17d-info expect:hides=DM-32UV" > out/m17d/last.txt || { cat out/m17d/last.txt; exit 1; }
++	./uiSimDevDiag --geom 240x320 --out out/m17d/lowbatt.png --script "devdiag:lowbatt expect:screen=m17d-info" > out/m17d/last.txt || { cat out/m17d/last.txt; exit 1; }
++	./uiSimDevDiag --geom 240x320 --out out/m17d/back.png --script "devdiag back expect:hides=Device_info devdiag back devdiag back devdiag expect:screen=m17d-info" > out/m17d/last.txt || { cat out/m17d/last.txt; exit 1; }
++	./uiSimDevDiag --geom 240x320 --out out/m17d/en_end.png --script "devdiag $(foreach i,1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25,down) expect:shows=Errors_dropped expect:hides=Product" > out/m17d/last.txt || { cat out/m17d/last.txt; exit 1; }
++	./uiSimDevDiagHe --geom 240x320 --out out/m17d/he.png --script "devdiag expect:screen=m17d-info expect:shows=DM-32UV" > out/m17d/last.txt || { cat out/m17d/last.txt; exit 1; }
++	./uiSimDevDiagHe --geom 240x320 --out out/m17d/he_end.png --script "devdiag $(foreach i,1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25,down) expect:screen=m17d-info" > out/m17d/last.txt || { cat out/m17d/last.txt; exit 1; }
++.PHONY: run-m17l-devdiag-ui
++uiSimDevDiagHe: $(M17L_SIM_DEPS) $(DEVDIAG_UI) $(CORE)/m17link/m17link_devdiag.h sim/m17l_devdiag_sim.c
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=4 -DCONFIG_M17LINK_CSMA_DIAG=1 -DCONFIG_TASK_STACKS=1 -DCONFIG_M17LINK_STACK_DIAG=1 \
++		-DCONFIG_M17LINK_DEVDIAG=2 -DM17L_DIAG_PROVIDERS=1 -DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1 $(DEVDIAG_UI)
++run-m17l-devdiag-ui: uiSimDevDiagHe
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 883b6f24..11c8911a 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -3617,6 +3617,9 @@ static const char *screen(void)
+ 	return s.screen;
+ }
+ 
++#if CONFIG_M17LINK_DEVDIAG
++#include "m17l_devdiag_sim.c"	// DM32-M17-Link Phase 26A (overlay 1400): synthetic device diagnostics
++#endif
+ #if CONFIG_M17LINK_APPS
+ #define BCAST_SIM 0xFFFFFFFFFFFFull
+ #include "m17l_apps_sim.c"
+@@ -4560,6 +4563,16 @@ static bool run_token(char *t, char *err, size_t len)
+ 		advance(300);
+ 		return true;
+ 	}
++#endif
++#if CONFIG_M17LINK_DEVDIAG
++	// DM32-M17-Link Phase 26A (overlay 1400): open the Device info screen on synthetic diagnostics
++	// (sim/m17l_devdiag_sim.c): devdiag, devdiag:unknown, devdiag:lowbatt
++	if (strcmp(t, "devdiag") == 0) {
++		dd_sim_open(arg);
++		changed();
++		advance(300);
++		return true;
++	}
+ #endif
+ 	// DM32-M17-Link Phase 25A (overlay 1100): synthetic receiver values for home design E.3's meter. rssi:<dbm> the
+ 	// reading (0: none), rxsleep:on|off battery save has the receiver off, chname:<text> the current channel's name as
+diff --git a/tools/rfoundry_debug.py b/tools/rfoundry_debug.py
+index 228f0ef3..93a450f7 100644
+--- a/tools/rfoundry_debug.py
++++ b/tools/rfoundry_debug.py
+@@ -245,7 +245,10 @@ VIEW_SECTIONS = ["core", "channel", "dmr", "dmr_call", "dmr_stats", "hotspot", "
+                  "t3_svc", "t3_roam", "voice_cap", "t3_msg", "t3_ra", "p25", "p25_trunk", "nxdn", "power", "dmrip",
+                  "sensors", "m17", "m17_cal", "tasks_cpu", "m17_rx", "m17link", "m17_c16",
+                  "m17_csma",  # 48: DM32-M17-Link images built with CONFIG_M17LINK_CSMA_DIAG only
+-                 "m17_stack"]  # 49: DM32-M17-Link images built with CONFIG_M17LINK_STACK_DIAG only
++                 "m17_stack",  # 49: DM32-M17-Link images built with CONFIG_M17LINK_STACK_DIAG only
++                 "m17_diag",  # 50: DM32-M17-Link images built with CONFIG_M17LINK_DEVDIAG (overlay 1400)
++                 "m17_diag_audio", "m17_diag_err",  # 51, 52: CONFIG_M17LINK_DEVDIAG=2 only
++                 "m17_diag_atest"]  # 53: CONFIG_M17LINK_DEVDIAG=2 with the Audio Test (overlay 1300)
+ 
+ OP_CHANNEL_STEP, OP_ZONE_POS, OP_ZONE, OP_VFO, OP_VFO_SET, OP_VFO_STEP, OP_POWER, OP_SQUELCH, OP_BANDWIDTH, \
+     OP_TONE, OP_MONITOR, OP_CLEAR_TEMP, OP_REPLY_CANCEL, OP_HOTSPOT_EXIT, OP_DMR_TARGET, OP_DMR_CONTACT, \

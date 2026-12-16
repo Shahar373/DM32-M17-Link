@@ -1,0 +1,29 @@
+{
+ "kind": "SYNTHETIC/HOST",
+ "cycles": 10000,
+ "exceptions": 0,
+ "seconds": 22.334,
+ "us_per_cycle": 2233.4,
+ "largest_snapshot_json_bytes": 7804,
+ "compat_states": {
+  "OK": 8488,
+  "PARTIAL": 522,
+  "NO_DATA": 785,
+  "UNSUPPORTED": 205
+ },
+ "traced_memory_bytes_samples": [
+  14463,
+  72453,
+  78239,
+  76472,
+  76867,
+  79441,
+  76989,
+  79129,
+  83101,
+  76832
+ ],
+ "traced_memory_end": 82646,
+ "traced_memory_peak": 120641,
+ "memory_stable": true
+}
