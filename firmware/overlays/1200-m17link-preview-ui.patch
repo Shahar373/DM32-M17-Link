@@ -1,0 +1,275 @@
+diff --git a/config/features.mk b/config/features.mk
+index 13c632cb..e1089603 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -758,6 +758,28 @@ $(error CONFIG_M17LINK_MSG_V2=y needs CONFIG_M17LINK_MSG_UX=y and CONFIG_M17LINK
+ endif
+ endif
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_MSG_V2)),-DCONFIG_M17LINK_MSG_V2=1)
++# DM32-M17-Link (Phase 25B, overlay 1200, docs/phase25b/PREVIEW_PROFILE.md): the M17 screen on the Hub's eighth row
++# (Chats, M17 mode, quick replies, stations, link quality, the classic lists, M17 Apps & Link). Needs CONFIG_M17LINK_MENU,
++# CONFIG_M17LINK_APPS and CONFIG_M17LINK_MSG_V2. No new translation key
++CONFIG_M17LINK_PREVIEW_MENU ?= n
++ifeq ($(CONFIG_M17LINK_PREVIEW_MENU),y)
++ifneq ($(CONFIG_M17LINK_MENU)$(CONFIG_M17LINK_APPS)$(CONFIG_M17LINK_MSG_V2),yyy)
++$(error CONFIG_M17LINK_PREVIEW_MENU=y needs CONFIG_M17LINK_MENU=y, CONFIG_M17LINK_APPS=y and CONFIG_M17LINK_MSG_V2=y)
++endif
++endif
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_PREVIEW_MENU)),-DCONFIG_M17LINK_PREVIEW_MENU=1)
++# The Preview start-up screen (core/ui/m17l_boot.c): 0 off (CONFIG_M17LINK_SPLASH's screen, as before), 1 wordmark,
++# 2 radio symbol, 3 technical. CONFIG_M17LINK_BOOT_ART=y: the owner's artwork (core/ui/m17l_boot_art.inc) as the mark.
++# Needs CONFIG_M17LINK_SPLASH; replaces its screen and its logo bitmap
++CONFIG_M17LINK_BOOT ?= 0
++CONFIG_M17LINK_BOOT_ART ?= n
++ifneq ($(CONFIG_M17LINK_BOOT),0)
++ifneq ($(CONFIG_M17LINK_SPLASH),y)
++$(error CONFIG_M17LINK_BOOT needs CONFIG_M17LINK_SPLASH=y)
++endif
++endif
++FEATURE_DEFS += $(if $(filter-out 0,$(CONFIG_M17LINK_BOOT)),-DCONFIG_M17LINK_BOOT=$(CONFIG_M17LINK_BOOT))
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_BOOT_ART)),-DCONFIG_M17LINK_BOOT_ART=1)
+ 
+ ## Numeric build values (board config.mk sets the defaults; the command line overrides)
+ # Display safe area in pixels: edges hidden by the bezel or lens. CONFIG_DISPLAY_INSET sets all four
+diff --git a/core/config.h b/core/config.h
+index 8367ee71..3315a703 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -456,6 +456,27 @@
+ #if CONFIG_M17LINK_MSG_V2 && !(CONFIG_M17LINK_MSG_UX && CONFIG_M17LINK_QUICK_EDIT)
+ #error "CONFIG_M17LINK_MSG_V2 needs CONFIG_M17LINK_MSG_UX and CONFIG_M17LINK_QUICK_EDIT"
+ #endif
++// DM32-M17-Link (Phase 25B, overlay 1200): the M17 screen on the Hub's eighth row (core/m17link/m17link_m17menu.c),
++// and the Preview start-up screen (core/ui/m17l_boot.c: 1 wordmark, 2 radio symbol, 3 technical; 0 off, as before)
++// with the owner's artwork in place of its mark (CONFIG_M17LINK_BOOT_ART, core/ui/m17l_boot_art.inc)
++#ifndef CONFIG_M17LINK_PREVIEW_MENU
++#define CONFIG_M17LINK_PREVIEW_MENU	0
++#endif
++#if CONFIG_M17LINK_PREVIEW_MENU && !(CONFIG_M17LINK_MENU && CONFIG_M17LINK_APPS && CONFIG_M17LINK_MSG_V2)
++#error "CONFIG_M17LINK_PREVIEW_MENU needs CONFIG_M17LINK_MENU, CONFIG_M17LINK_APPS and CONFIG_M17LINK_MSG_V2"
++#endif
++#ifndef CONFIG_M17LINK_BOOT
++#define CONFIG_M17LINK_BOOT		0
++#endif
++#ifndef CONFIG_M17LINK_BOOT_ART
++#define CONFIG_M17LINK_BOOT_ART		0
++#endif
++#if CONFIG_M17LINK_BOOT && !CONFIG_M17LINK_SPLASH
++#error "CONFIG_M17LINK_BOOT needs CONFIG_M17LINK_SPLASH"
++#endif
++#if CONFIG_M17LINK_BOOT_ART && !CONFIG_M17LINK_BOOT
++#error "CONFIG_M17LINK_BOOT_ART needs CONFIG_M17LINK_BOOT"
++#endif
+ // DM32-M17-Link (Phase 11.8, overlay 0306): the voice message prototype's screen, simulator only. Only
+ // tests/host/Makefile (uiSimVmsg) sets it; config/features.mk has no switch for it, so no radio image can
+ #ifndef CONFIG_M17LINK_VMSG_SIM
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 1b6ee195..25af2309 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -75,6 +75,9 @@ extern const ui_scr_def_t m17a_msgs_screen, m17a_read_screen, m17a_sent_screen,
+ #if CONFIG_M17LINK_MSG_V2
+ extern const ui_scr_def_t m17a_chats_screen, m17a_chat_screen, m17a_minfo_screen, m17a_mact_screen, m17a_cact_screen,
+ 	m17a_confirm_screen, m17a_search_screen, m17a_qr_screen, m17a_qprev_screen;
++#if CONFIG_M17LINK_PREVIEW_MENU
++extern const ui_scr_def_t m17p_menu_screen;	// core/m17link/m17link_m17menu.c (Phase 25B, overlay 1200)
++#endif
+ #if defined(M17LINK_V2_VOICE_CONCEPT) && M17LINK_V2_VOICE_CONCEPT
+ extern const ui_scr_def_t m17a_vconcept_screen;	// Phase 19B.6 (overlay 0910), simulator builds only
+ #endif
+@@ -140,6 +143,10 @@ static void hub_item(uint16_t i, ui_item_t *it)
+ 	};
+ 	uint8_t e = hub_entry(i);
+ 	str_copy(it->label, sizeof it->label, tr(names[e]));
++#if CONFIG_M17LINK_PREVIEW_MENU
++	if (e == HUB_M17)	// Phase 25B (overlay 1200): the row opens the M17 screen; the protocol's name, untranslated
++		str_copy(it->label, sizeof it->label, "M17");
++#endif
+ 	item_num(it, e);
+ 	sbuf_t b;
+ 	sb_init(&b, it->value, sizeof it->value);
+@@ -167,7 +174,9 @@ static void hub_select(uint16_t i, bool hold)
+ {
+ 	static const uint8_t scr[] = { SCR_RECENT, SCR_CONTACTS, SCR_MESSAGES, SCR_RECENT, SCR_ZONES, SCR_CHANNELS,
+ 				       SCR_TOOLS, SCR_SETTINGS,
+-#if HUB_M17_ROW
++#if HUB_M17_ROW && CONFIG_M17LINK_PREVIEW_MENU
++				       SCR_M17P_MENU,	// Phase 25B (overlay 1200): Chats, M17 mode and the rest one key away
++#elif HUB_M17_ROW
+ 				       SCR_M17A_MSGS,
+ #endif
+ 	};
+@@ -10254,6 +10263,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ 	[SCR_M17A_MINFO] = &m17a_minfo_screen, [SCR_M17A_MACT] = &m17a_mact_screen,
+ 	[SCR_M17A_CACT] = &m17a_cact_screen, [SCR_M17A_CONFIRM] = &m17a_confirm_screen,
+ 	[SCR_M17A_SEARCH] = &m17a_search_screen, [SCR_M17A_QR] = &m17a_qr_screen, [SCR_M17A_QPREV] = &m17a_qprev_screen,
++#if CONFIG_M17LINK_PREVIEW_MENU
++	[SCR_M17P_MENU] = &m17p_menu_screen,
++#endif
+ #if defined(M17LINK_V2_VOICE_CONCEPT) && M17LINK_V2_VOICE_CONCEPT
+ 	[SCR_M17A_VCONCEPT] = &m17a_vconcept_screen,
+ #endif
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index 41cae498..2c6a1e5e 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -85,6 +85,9 @@ typedef enum {
+ 	// search results, the quick reply manager and one reply's preview
+ 	SCR_M17A_CHATS, SCR_M17A_CHAT, SCR_M17A_MINFO, SCR_M17A_MACT, SCR_M17A_CACT, SCR_M17A_CONFIRM,
+ 	SCR_M17A_SEARCH, SCR_M17A_QR, SCR_M17A_QPREV,
++#if CONFIG_M17LINK_PREVIEW_MENU
++	SCR_M17P_MENU,			// Phase 25B (overlay 1200): the M17 screen on the Hub's eighth row
++#endif
+ #if defined(M17LINK_V2_VOICE_CONCEPT) && M17LINK_V2_VOICE_CONCEPT
+ 	SCR_M17A_VCONCEPT,		// Phase 19B.6 (overlay 0910): the voice message concept, simulator builds only
+ #endif
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 05006d1d..ad4cd5b7 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1189,7 +1189,7 @@ uiSim: uiSim.c $(UIDEPS) $(CJK)
+ # DM32-M17-Link's on-radio applications (CONFIG_M17LINK_APPS, CONFIG_M17LINK_SCOPE): Messages, Link test, Radio health
+ # and Band scope on the M17 host link screen, with the real service (m17link_apps/) on uiSim's fakes
+ # (sim/m17l_apps_sim.c). Its own binary: the host link screen's rows move down by four here
+-M17APPS_SRC := $(wildcard $(ROOT)/m17link_apps/m17l_*.c) $(CORE)/m17link/m17link_ui.c
++M17APPS_SRC := $(wildcard $(ROOT)/m17link_apps/m17l_*.c) $(CORE)/m17link/m17link_ui.c $(CORE)/m17link/m17link_m17menu.c
+ uiSimApps: uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(wildcard $(ROOT)/m17link_apps/*.h) sim/m17l_apps_sim.c
+ 	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 -DCONFIG_M17LINK_KISS=1 \
+ 		-DCONFIG_M17LINK_TX_GUARD=1 -DCONFIG_M17LINK_C2_1600=1 -DCONFIG_M17LINK_APPS=1 -DCONFIG_M17LINK_SCOPE=1 \
+@@ -1199,7 +1199,7 @@ uiSimApps: uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(wildcard $(ROOT)/m17link_ap
+ # DM32-M17-Link Session 3 (overlay 0200): uiSimApps with the radio UI work on top: Hebrew text (CONFIG_M17LINK_HEBREW,
+ # core/ui/m17h_*.c). uiSimApps stays the "before" build for screenshots
+ M17H_SRC := $(CORE)/ui/m17h_text.c $(CORE)/ui/m17h_font.c $(CORE)/ui/m17l_home.c $(CORE)/ui/m17l_splash.c \
+-		$(CORE)/ui/m17h_input.c $(CORE)/ui/m17l_home_e3.c
++		$(CORE)/ui/m17h_input.c $(CORE)/ui/m17l_home_e3.c $(CORE)/ui/m17l_boot.c
+ M17L_HOME ?= 3
+ M17L_MENU ?= 1
+ M17L_HEBREW ?= 1
+@@ -1217,6 +1217,11 @@ M17L_MSG_UX ?= 1
+ M17L_MSG_V2 ?= 1
+ # Phase 19A: M17 contacts (names for callsigns) as the firmware has them; off keeps the older galleries as they were
+ M17L_CONTACTS ?= 0
++# DM32-M17-Link Phase 25B (overlay 1200): the M17 screen on the Hub's eighth row, and the Preview start-up screen
++# (0 off, 1 wordmark, 2 radio symbol, 3 technical). Both off keep every earlier simulator build as it was
++M17L_PREVIEW_MENU ?= 0
++M17L_BOOT ?= 0
++M17L_BOOT_ART ?= 0
+ # The extended message store (firmware/scripts/build_profiles.sh m17link-msg-long, overlay 0104)
+ M17L_MSG_LONG ?= 0
+ M17L_MSG_LONG_FLAGS := $(if $(filter 1,$(M17L_MSG_LONG)),-DCONFIG_M17LINK_MSG_LONG=1 -DM17L_MSGR_TEXT=160u -DM17L_MSGR_QUICK=12u -DM17L_MSGR_QUICK_LEN=48u)
+@@ -1230,7 +1235,8 @@ M17L_SIM = $(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_M1
+ 		-DCONFIG_M17LINK_NOTICES=$(M17L_EXTRAS) -DCONFIG_M17LINK_LINKQ=$(M17L_EXTRAS) \
+ 		-DCONFIG_M17LINK_QUICK_EDIT=$(if $(filter 1,$(M17L_INPUT)),$(M17L_EXTRAS),0) -DCONFIG_M17LINK_INBOX_ALL=$(M17L_EXTRAS) \
+ 		-DCONFIG_M17LINK_MSG_UX=$(if $(filter 1,$(M17L_INPUT)),$(M17L_MSG_UX),0) \
+-		-DCONFIG_M17LINK_MSG_V2=$(if $(filter 1,$(M17L_INPUT)),$(if $(filter 1,$(M17L_MSG_UX)),$(if $(filter 1,$(M17L_EXTRAS)),$(M17L_MSG_V2),0),0),0) $(M17L_MSG_LONG_FLAGS) -I$(ROOT)/m17link_apps -Isim -o $@ $(M17L_MAIN) $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
++		-DCONFIG_M17LINK_MSG_V2=$(if $(filter 1,$(M17L_INPUT)),$(if $(filter 1,$(M17L_MSG_UX)),$(if $(filter 1,$(M17L_EXTRAS)),$(M17L_MSG_V2),0),0),0) $(M17L_MSG_LONG_FLAGS) \
++		-DCONFIG_M17LINK_PREVIEW_MENU=$(M17L_PREVIEW_MENU) -DCONFIG_M17LINK_BOOT=$(M17L_BOOT) -DCONFIG_M17LINK_BOOT_ART=$(M17L_BOOT_ART) -I$(ROOT)/m17link_apps -Isim -o $@ $(M17L_MAIN) $(UIAPP) $(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(M17H_SRC) $(CJK) -lz
+ M17L_SIM_DEPS := uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(M17H_SRC) $(CORE)/ui/m17h_font_data.inc $(wildcard $(CORE)/ui/m17l_logo_*.inc) \
+ 		$(wildcard $(ROOT)/m17link_apps/*.h) sim/m17l_apps_sim.c
+ # the recommended layout (C), and A and B for the review gallery (docs/development/ui-previews/session3)
+@@ -1253,6 +1259,23 @@ run-m17l-home-e3: uiSimHomeE3
+ 	./uiSimHomeE3 --geom 240x320 --map D --out out/m17l-home-e3.png --script "m17 dlmode:m17 pttdown wait:2000 expect:shows=TX expect:hides=dBm pttup" > /dev/null
+ 	./uiSimHomeE3 --geom 240x320 --map D --out out/m17l-home-e3.png --script "rssi:0 expect:shows=--_dBm expect:hides=Receiving" > /dev/null
+ 	./uiSimHomeE3 --geom 160x128 --map D --out out/m17l-home-e3-small.png --script "expect:screen=home expect:hides=RSSI" > /dev/null
++# DM32-M17-Link Phase 25B (overlay 1200, docs/phase25b): the m17link-preview profile's screens: home E.3, Messenger V2,
++# the M17 screen and the Preview start-up screen, with the lean profile's removals (no roaming, no DMR SMS or GPS, no
++# IP gateway). tests/preview drives it; the checks below open the M17 screen, toggle the mode and see the start-up screen
++M17L_PREVIEW_DEFS := -DCONFIG_DMR_ROAMING=0 -DCONFIG_DMR_SMS=0 -DCONFIG_DMR_GPS=0 -DCONFIG_DMR_LRRP=0 -DCONFIG_DMR_ARS=0 \
++		-DCONFIG_DMR_SIGNALING=0 -DCONFIG_DMR_PRIVACY=0 -DCONFIG_DMR_TALKER_ALIAS=0
++uiSimPreview: M17L_PREVIEW_MENU = 1
++uiSimPreview: M17L_MSG_V2 = 1
++uiSimPreview: M17L_SPLASH_MIN = 1
++uiSimPreview: M17L_BOOT = 1
++uiSimPreview: $(M17L_SIM_DEPS) $(CORE)/m17link/m17link_m17menu.c $(CORE)/ui/m17l_boot.c $(CORE)/ui/m17l_e3_heard.h
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS)
++run: run-m17l-preview
++run-m17l-preview: uiSimPreview
++	./uiSimPreview --geom 240x320 --map D --out out/m17l-preview.png --script "ok 8 expect:screen=m17p-menu expect:shows=Chats expect:shows=Voice_3200" > /dev/null
++	./uiSimPreview --geom 240x320 --map D --out out/m17l-preview.png --script "ok 8 2 expect:shows=Voice_+_data_1600 2 expect:shows=Voice_3200" > /dev/null
++	./uiSimPreview --geom 240x320 --map D --out out/m17l-preview.png --script "splash expect:shows=LINK expect:shows=Preview_1 expect:hides=shahar" > /dev/null
++	./uiSimPreview --geom 240x320 --map D --out out/m17l-preview.png --script "m17 dlmode:m17 m17apps:msg,4X1ABC,hi wait:4500 expect:shows=4X1ABC expect:hides=Nobody" > /dev/null
+ # The SCALED note on a station's link quality screen (overlay 0302): shown only when the counts were halved
+ run: run-m17l-lq
+ run-m17l-lq: uiSimM17L
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 883b6f24..f3e04d24 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -3620,6 +3620,28 @@ static const char *screen(void)
+ #if CONFIG_M17LINK_APPS
+ #define BCAST_SIM 0xFFFFFFFFFFFFull
+ #include "m17l_apps_sim.c"
++// DM32-M17-Link Phase 25B (overlay 1200): the radio's link quality collector (m17link_apps/m17l_lq.c, the real one)
++// fed by the simulator's M17 calls: m17rx gives the LSF's source and one frame, m17end ends the stream. What the radio's
++// glue (m17l_rf_glue.c, not in the simulator) gives the home and the debug link. SYNTHETIC: no receiver measured it
++static m17l_lq_t sim_lq;
++static bool sim_lq_ready;
++const m17l_lq_t *m17l_rf_lq(void) { return sim_lq_ready ? &sim_lq : NULL; }
++static void sim_lq_call(const char *src)
++{
++	uint64_t a;
++	if (!sim_lq_ready) {
++		m17l_lq_init(&sim_lq);
++		sim_lq_ready = true;
++	}
++	if (src[0] && m17l_addr_parse(src, &a))
++		m17l_lq_lsf(&sim_lq, a, now_ms);
++	m17l_lq_frame(&sim_lq, 0, 0, false, view.rssi_dbm ? view.rssi_dbm : M17L_LQ_RSSI_NONE, now_ms);
++}
++static void sim_lq_end(void)
++{
++	if (sim_lq_ready)
++		m17l_lq_end(&sim_lq, now_ms);
++}
+ #endif
+ 
+ static bool check(const char *kv, char *err, size_t len)
+@@ -4268,6 +4290,9 @@ static bool run_token(char *t, char *err, size_t len)
+ 		}
+ 		if (view.m17.rx_state == RADIO_M17_RX_UNKNOWN || view.m17.rx_state == RADIO_M17_RX_NONE)
+ 			view.m17.caller[0] = view.m17.dest[0] = '\0';
++#if CONFIG_M17LINK_APPS
++		sim_lq_call(view.m17.caller);	// Phase 25B: the collector hears the stream as the radio's would
++#endif
+ 		changed();
+ 		advance(100);
+ 		return true;
+@@ -4304,6 +4329,9 @@ static bool run_token(char *t, char *err, size_t len)
+ 		return true;
+ 	}
+ 	if (strcmp(t, "m17end") == 0) {
++#if CONFIG_M17LINK_APPS
++		sim_lq_end();
++#endif
+ 		view.state = RS_IDLE;
+ 		view.m17.flags = RADIO_M17_ON;
+ 		view.m17.rx_state = RADIO_M17_RX_NONE;
+@@ -5181,10 +5209,26 @@ int sim_color_find(const char *name)
+ 	return -1;
+ }
+ 
++static bool sim_run_tokens(char *buf, char *err, size_t err_len);
++
+ bool sim_run(const char *script, char *err, size_t err_len)
+ {
+-	char buf[1024];
+-	snprintf(buf, sizeof buf, "%s", script);
++	// The whole script, however long (Phase 25B): a fixed buffer cut long scripts short without a word, so their
++	// last checks never ran and a run passed that should not have (docs/phase25b/KNOWN_ISSUES.md, KI-25B-1)
++	size_t n = strlen(script) + 1;
++	char *buf = malloc(n);
++	if (buf == NULL) {
++		snprintf(err, err_len, "script too long (%zu bytes)", n);
++		return false;
++	}
++	memcpy(buf, script, n);
++	bool ok = sim_run_tokens(buf, err, err_len);
++	free(buf);
++	return ok;
++}
++
++static bool sim_run_tokens(char *buf, char *err, size_t err_len)
++{
+ 	char *save = NULL;
+ 	for (char *t = strtok_r(buf, " \t\n", &save); t != NULL; t = strtok_r(NULL, " \t\n", &save)) {
+ 		char tok[256];
