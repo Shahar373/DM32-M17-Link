@@ -1,9 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Hand-off: Phase 22B (local audio diagnostics, Codec 2 loopback, voice quality)
 
-- Branch and last commit: `feature/audio-loopback` @ see `git log` (based on `develop` @ 9aab6e6); PR: see the PR
-  "Phase 22B: local Audio Test (self-listen) candidate, simulator and voice-quality studies" → develop (not merged
-  by this session).
+- Branch and last commit: `feature/audio-loopback` (based on `develop` @ 9aab6e6; last commit: `git log -1`);
+  PR: #12 → develop (not merged by this session). The same commits are also on `claude/sweet-euler-yuxypc`.
 - Done (with evidence label):
   - HOST + CSKY-BUILD: C candidate `tools/audio-lab/native/adiag/m17l_adiag.[ch]` behind `M17L_AUDIO_DIAG`
     (default off → 0 B); record-then-play for original (A-law), live 3200, live 1600 and compare takes; levels,
