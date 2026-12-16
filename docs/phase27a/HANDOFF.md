@@ -8,8 +8,8 @@
   - SOURCE REVIEW: the three PRs, overlays, the radio task's deepest stack chain, recovery and compatibility.
   - HOST: full regression, device diagnostics (+3 tests), audio lab in full mode, Audio Test host checks, 10,000 +
     40,000 diagnostic snapshots.
-  - SIMULATION: RC1 screens in uiSimRC1 (28 cases EN/HE, 6 make flows), 160,000-action campaigns and a 60-minute
-    endurance run under ASan + UBSan, gallery.
+  - SIMULATION: RC1 screens in uiSimRC1 (28 cases EN/HE, 6 make flows), 160,000-action campaigns and 60-minute
+    endurance runs (run 1 found simulator defect F-8; run 3 under ASan + UBSan: 0 failures), gallery.
   - SYNTHETIC: six example diagnostics reports.
   - CI: new steps (CI_REPORT.md).
 - Not done / blocked (and why): every physical test (not authorized in 27A: Phase 27B, owner only); reading the

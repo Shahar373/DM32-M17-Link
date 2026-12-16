@@ -177,7 +177,11 @@ def stability():
             "**a simulator defect, not a firmware defect** (SOURCE REVIEW + SIMULATION). Fixed in overlay 1500 (host "
             "simulator only; no firmware source changed), kept as a regression case "
             "(`tests/preview/test_rc1_sim.py::zone_refused_toast`, which fails on the old simulator), and the run was "
-            "repeated with the same seed (run 2). Run 1 and its failing script stay in `data/` as recorded.", "",
+            "repeated with the same seed. Run 1 and its failing script stay in `data/` as recorded.", "",
+            "Run 2 (seed 60, after the fix) ran its hour with 0 failures, but on a plain simulator build: a later "
+            "test-suite rebuild without `SANITIZE=1` had replaced the ASan build before it was copied (checked with "
+            "`nm`: no `__asan_init`), so it counts as a plain run and its record says so. Run 3 repeats the hour "
+            "under ASan + UBSan with the same seed: 1,212,000 actions, 0 failed chunks, 9,624 Audio Test cycles.", "",
             "Completed and interrupted runs are listed separately (Completed column). An endurance run stops at its "
             "deadline by design and counts as completed when it ran its whole time.", ""]
     return "\n".join(out)

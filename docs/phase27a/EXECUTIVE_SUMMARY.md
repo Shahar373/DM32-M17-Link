@@ -17,8 +17,10 @@ conditions below. This is not a release: no image is published, nothing was flas
 - Build matrix of 11 configurations; RC1 flash 77.39 %, RAM 83.18 %, both reserves and planning targets met, 0
   warnings (BUILD_MATRIX.md, MEMORY_REPORT.md).
 - Reproducible: two independent clean worktrees give the same SHA-256 (REPRODUCIBILITY.md).
-- Stability: 160,000 seeded navigation actions + a 60-minute endurance run under ASan + UBSan, 1,257+ Audio Test cycles,
-  50,000 diagnostic snapshots; 0 failures after correcting the campaign's own checks (STABILITY_TESTS.md).
+- Stability: 160,000 seeded navigation actions under ASan + UBSan, 0 failures. 60-minute endurance (seed 60): run 1
+  found a simulator defect (F-8: the host simulator's zone-edit stub; not firmware), fixed; run 3 under ASan + UBSan,
+  1,212,000 actions, 0 failures (run 2 was a plain build, recorded as such). 38,975 Audio Test cycles, 50,000
+  diagnostic snapshots (STABILITY_TESTS.md).
 - Full host regression green (TEST_RESULTS.md); CI extended (CI_REPORT.md).
 - Diagnostics collector: 5 defects fixed (PR_REVIEW.md); 6 synthetic example reports.
 - Windows evaluation package generator (no image in git, no flashing tool), Hebrew documents, gallery (48 frames,
