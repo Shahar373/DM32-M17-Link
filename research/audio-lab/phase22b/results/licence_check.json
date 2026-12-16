@@ -1,0 +1,105 @@
+{
+ "label": "HOST, read-only, primary sources at the pinned commits; not legal advice",
+ "c2fx_commit": "d0b42dc98ce030b88d37a3b0f25862b6daa6e848",
+ "codec2_commit": "c7d739e5d3b1f3dd90a5324c20e016715c204865",
+ "table_rows": 10,
+ "table_values": 320,
+ "table_equals_two_uniform_grids": true,
+ "distinct_rows": 2,
+ "codebook_files": {
+  "1": {
+   "sha256": "6c8563ad9adedadeed06acae4dd0fed981981cd75953de54c71a262a15768334",
+   "dims": [
+    1,
+    32
+   ],
+   "values_equal_c2fx_row": true,
+   "has_copyright_text": false
+  },
+  "2": {
+   "sha256": "6c8563ad9adedadeed06acae4dd0fed981981cd75953de54c71a262a15768334",
+   "dims": [
+    1,
+    32
+   ],
+   "values_equal_c2fx_row": true,
+   "has_copyright_text": false
+  },
+  "3": {
+   "sha256": "6c8563ad9adedadeed06acae4dd0fed981981cd75953de54c71a262a15768334",
+   "dims": [
+    1,
+    32
+   ],
+   "values_equal_c2fx_row": true,
+   "has_copyright_text": false
+  },
+  "4": {
+   "sha256": "4ea3cc664caa017150f9bdf4d75a67db67abd7b9b2745baa577ed4a6604776ad",
+   "dims": [
+    1,
+    32
+   ],
+   "values_equal_c2fx_row": true,
+   "has_copyright_text": false
+  },
+  "5": {
+   "sha256": "4ea3cc664caa017150f9bdf4d75a67db67abd7b9b2745baa577ed4a6604776ad",
+   "dims": [
+    1,
+    32
+   ],
+   "values_equal_c2fx_row": true,
+   "has_copyright_text": false
+  },
+  "6": {
+   "sha256": "4ea3cc664caa017150f9bdf4d75a67db67abd7b9b2745baa577ed4a6604776ad",
+   "dims": [
+    1,
+    32
+   ],
+   "values_equal_c2fx_row": true,
+   "has_copyright_text": false
+  },
+  "7": {
+   "sha256": "6c8563ad9adedadeed06acae4dd0fed981981cd75953de54c71a262a15768334",
+   "dims": [
+    1,
+    32
+   ],
+   "values_equal_c2fx_row": true,
+   "has_copyright_text": false
+  },
+  "8": {
+   "sha256": "6c8563ad9adedadeed06acae4dd0fed981981cd75953de54c71a262a15768334",
+   "dims": [
+    1,
+    32
+   ],
+   "values_equal_c2fx_row": true,
+   "has_copyright_text": false
+  },
+  "9": {
+   "sha256": "6c8563ad9adedadeed06acae4dd0fed981981cd75953de54c71a262a15768334",
+   "dims": [
+    1,
+    32
+   ],
+   "values_equal_c2fx_row": true,
+   "has_copyright_text": false
+  },
+  "10": {
+   "sha256": "6c8563ad9adedadeed06acae4dd0fed981981cd75953de54c71a262a15768334",
+   "dims": [
+    1,
+    32
+   ],
+   "values_equal_c2fx_row": true,
+   "has_copyright_text": false
+  }
+ },
+ "c2fx_header_upstream_commit": "310777b1c6f1af0bc7c72f5b32f80f6fd9136962",
+ "c2fx_header_grant_line": "MIT grant from the Codec 2 authors: not yet requested (see NOTICE).",
+ "c2fx_notice_says_requested": true,
+ "codec2_copying_is_lgpl21": true
+}
