@@ -17,13 +17,13 @@ int main(void)
     m17l_adiag_status_t st;
     sink = m17l_adiag_init(&diag, pool, sizeof pool, &c);
     sink += m17l_adiag_monitor_start(&diag);
-    sink += m17l_adiag_record_start(&diag, 0);
+    sink += m17l_adiag_record_start(&diag, 0, M17L_ADIAG_C1600);
     sink += m17l_adiag_mic_block(&diag, blk, blk);
     sink += m17l_adiag_record_stop(&diag);
     sink += m17l_adiag_process_step(&diag);
     sink += m17l_adiag_play_start(&diag, M17L_ADIAG_PLAY_3200);
     sink += m17l_adiag_play_block(&diag, blk);
-    sink += (int)m17l_adiag_capacity_ms(sizeof pool);
+    sink += (int)m17l_adiag_capacity_ms(sizeof pool, M17L_ADIAG_COMPARE);
     m17l_adiag_cancel(&diag);
     m17l_adiag_status(&diag, &st);
     m17l_adiag_exit(&diag);

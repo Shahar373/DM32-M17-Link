@@ -68,10 +68,17 @@ def test_pool_arithmetic():
         assert adiag.capacity_ms(adiag.pool_for_ms(ms) - 1) < ms
     assert adiag.capacity_ms(adiag.pool_for_ms(30000)) == adiag.MAX_MS
     assert adiag.capacity_ms(adiag.pool_for_ms(1000) - 1) == 0           # under 1 s: memory unavailable
+    # direct kinds: 3200 keeps 400 B/s, 1600 200 B/s, original 8,000 B/s
+    assert adiag.pool_for_ms(10000, "3200") == 500 * 8 + 8
+    assert adiag.pool_for_ms(10000, "1600") == 500 * 4 + 8
+    assert adiag.pool_for_ms(1000, "original") == 8000
+    assert adiag.capacity_ms(6144, "3200") == 10000 and adiag.capacity_ms(6144, "original") == 0
+    assert adiag.capacity_ms(8192, "original") == 1000 and adiag.capacity_ms(8192, "compare") == 0
     if HAVE_NATIVE:
         L = adiag._lib()
-        for n in (0, 15, 16, 8615, 8616, 17216, 86016, 200000):
-            assert L.ah_capacity_ms(n) == adiag.capacity_ms(n), n
+        for n in list(range(0, 30000, 97)) + [8615, 8616, 17216, 86016, 200000]:
+            for k, v in adiag.KINDS.items():
+                assert L.ah_capacity_ms(n, v) == adiag.capacity_ms(n, k), (n, k)
 
 
 # ------------------------------------------------------------------------------------------------ the flow
@@ -101,6 +108,54 @@ def test_record_process_play(engine):
     rec = [s for k, s in t.statuses if k == "recording"]
     assert all(a.rec_samples <= b.rec_samples for a, b in zip(rec, rec[1:]))
     assert rec[-1].remaining_ms == (40000 - rec[-1].rec_samples) // 8
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+@pytest.mark.parametrize("kind,blocks", [("3200", 150), ("1600", 150), ("1600", 151), ("original", 151)])
+def test_direct_kinds(engine, kind, blocks):
+    """Direct takes: one kind recorded (codec frames encoded live, or A-law), only its playback allowed."""
+    raw, pcm = mic(seconds=3.2)
+    n = blocks * 160
+    t = adiag.run_take(adiag.make_engine(engine), raw[:n], pcm[:n], pool_len=adiag.pool_for_ms(10000, kind), kind=kind,
+                       keep_every=1)
+    st = t.final
+    assert st.err == "NONE" and st.kind == kind and set(t.outputs) == {kind}
+    rec = blocks + (blocks & 1) if kind == "1600" else (blocks & ~1 if kind == "original" else blocks)
+    assert st.rec_samples == rec * 160
+    want = {"original": rec * 160, "3200": (rec + 2) * 160, "1600": (rec + 3) * 160}[kind]
+    assert t.outputs[kind].size == want
+    # direct codec takes need no PROCESSING pass over the take: only the flush blocks
+    procs = [s for k, s in t.statuses if k == "stopped"]
+    assert procs[0].total in (0, 1, 2, 3)
+    e = adiag.make_engine(engine)
+    adiag.run_take(e, raw[:n], pcm[:n], pool_len=adiag.pool_for_ms(10000, kind), kind=kind, plays=(), exit_after=False)
+    for other in {"original", "3200", "1600"} - {kind}:
+        assert e.play_start(other) == -adiag.E_ARG
+    e.exit()
+
+
+@needs_native
+@pytest.mark.parametrize("mode", [3200, 1600])
+def test_native_direct_equals_lab_radio_fx(mode):
+    """Live-encoded frames decode to exactly the lab's radio-fx run on the same PCM (no A-law in direct takes)."""
+    from audiolab import codecs
+    raw, pcm = mic()
+    t = adiag.run_take(adiag.make_engine("native"), raw, pcm, pool_len=adiag.pool_for_ms(10000, str(mode)),
+                       kind=str(mode))
+    r = codecs.run_codec(pcm.astype(np.float64) / 32768, mode, "radio-fx", align=False).raw_decoded
+    o = t.outputs[str(mode)]
+    assert np.array_equal(o[:o.size - 160], r[:o.size - 160])
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_original_needs_no_codec(engine):
+    raw, pcm = mic(seconds=1.2)
+    t = adiag.run_take(adiag.make_engine(engine), raw, pcm, pool_len=adiag.pool_for_ms(2000, "original"),
+                       kind="original", codec_ok=False)
+    assert t.final.err == "NONE" and t.outputs["original"].size == 9600
+    t = adiag.run_take(adiag.make_engine(engine), raw, pcm, pool_len=adiag.pool_for_ms(2000, "3200"),
+                       kind="3200", codec_ok=False)
+    assert t.final.err == "CODEC"
 
 
 @needs_native

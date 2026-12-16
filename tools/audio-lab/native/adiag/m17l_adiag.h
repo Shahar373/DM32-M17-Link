@@ -9,10 +9,14 @@
  *
  * What it does: record-then-play self-listening on one radio, with no radio transmission of any kind.
  *   Test microphone   levels of each 20 ms mic block (nothing stored, speaker silent)
- *   Record            the mic PCM the encoder would see is stored as G.711 A-law (8 bits a sample) in a pool the
- *                     integrator owns; the speaker is silent the whole time (no acoustic feedback path)
- *   Process           not real time: one 20 ms block per call is encoded with Codec 2 3200 (c2fx) and 1600 (c2x1600)
- *                     into the same pool, so all three playbacks are the SAME take
+ *   Record            into a pool the integrator owns, while the speaker is silent (no acoustic feedback path). What
+ *                     is kept depends on the take's kind:
+ *                       ORIGINAL  the mic PCM the encoder would see, as G.711 A-law (8,000 B/s)
+ *                       C3200     Codec 2 3200 frames, encoded live block by block (c2fx: the TX encoder's
+ *                                 workload; 400 B/s)
+ *                       C1600     Codec 2 1600 frames, encoded live in halves (c2x1600; 200 B/s)
+ *                       COMPARE   A-law, then both codecs encoded from it after the take (not real time), so all
+ *                                 three playbacks are the SAME take (8,600 B/s: a large pool only)
  *   Play              original (A-law), Codec 2 3200 or Codec 2 1600, one 20 ms block per call; the mic is not read
  *
  * Isolation (by construction, checked by the host tests on the object file):
@@ -46,11 +50,12 @@ extern "C" {
 
 #define M17L_ADIAG_BLOCK 160u            /* samples per call: 20 ms at 8 kHz, the audio task's block */
 #define M17L_ADIAG_RATE 8000u
-/* Bytes of pool per recorded 20 ms block: 160 (A-law) + 8 (one 3200 frame) + 4 (half a 1600 frame) */
-#define M17L_ADIAG_BYTES_PER_BLOCK 172u
-/* Fixed overhead: one extra 3200 and one extra 1600 frame (the encoders' look-ahead flush) */
-#define M17L_ADIAG_POOL_OVERHEAD 16u
-/* Pool bytes for a recording of ms milliseconds (rounded up to whole 1600 frames) */
+/* Kinds of take, and the pool bytes each keeps per 20 ms block (+ a fixed overhead: one look-ahead flush frame per
+ * codec): COMPARE 160 + 8 + 4 (+16), ORIGINAL 160, C3200 8 (+8), C1600 4 (+8) */
+typedef enum { M17L_ADIAG_COMPARE = 0, M17L_ADIAG_ORIGINAL = 1, M17L_ADIAG_C3200 = 2, M17L_ADIAG_C1600 = 3 } m17l_adiag_kind_t;
+#define M17L_ADIAG_BYTES_PER_BLOCK 172u  /* COMPARE */
+#define M17L_ADIAG_POOL_OVERHEAD 16u     /* COMPARE */
+/* Pool bytes for a COMPARE take of ms milliseconds (rounded up to whole 1600 frames) */
 #define M17L_ADIAG_POOL_FOR_MS(ms) ((((uint32_t)(ms) + 39u) / 40u) * 2u * M17L_ADIAG_BYTES_PER_BLOCK + M17L_ADIAG_POOL_OVERHEAD)
 #ifndef M17L_ADIAG_MAX_MS
 #define M17L_ADIAG_MAX_MS 10000u         /* the longest recording offered, whatever the pool */
@@ -109,6 +114,7 @@ typedef struct {
 
 typedef struct {
     uint8_t state, err, play, warn;
+    uint8_t kind, pad8[3];
     uint32_t rec_samples;      /* recorded so far */
     uint32_t cap_samples;      /* the most this take can hold (pool and time limit) */
     uint32_t pos;              /* processing: blocks done; playing: samples played */
@@ -126,6 +132,7 @@ typedef struct {
 
 typedef struct {
     uint8_t state, err, play, warn;
+    uint8_t kind, pad8[3];
     uint8_t *pool;
     uint32_t pool_len;
     m17l_adiag_codec_t codec;
@@ -145,19 +152,22 @@ int m17l_adiag_init(m17l_adiag_t *a, uint8_t *pool, uint32_t pool_len, const m17
 /* Leave the mode: stops whatever runs, wipes the pool, forgets the pool and the codec memory. Always safe. */
 void m17l_adiag_exit(m17l_adiag_t *a);
 
-/* The recording length this pool allows, ms (0: under 1 s, memory unavailable) */
-uint32_t m17l_adiag_capacity_ms(uint32_t pool_len);
+/* The recording length this pool allows for a kind of take, ms (0: under 1 s, memory unavailable) */
+uint32_t m17l_adiag_capacity_ms(uint32_t pool_len, m17l_adiag_kind_t kind);
 
 int m17l_adiag_monitor_start(m17l_adiag_t *a);
-/* Start a take of at most max_ms (0: as long as allowed). The previous take is discarded. */
-int m17l_adiag_record_start(m17l_adiag_t *a, uint32_t max_ms);
+/* Start a take of a kind, at most max_ms long (0: as long as allowed). The previous take is discarded. */
+int m17l_adiag_record_start(m17l_adiag_t *a, uint32_t max_ms, m17l_adiag_kind_t kind);
 /* One 20 ms mic block. raw: the board's samples (levels only; may be NULL), pcm: what the encoder would be given
  * (the integrator's high-pass and limiter applied). Monitoring: levels only. Recording: stored; returns 1 while
- * recording continues, 0 when the take is full (then it is PROCESSING). Negative: an error (nothing stored). */
+ * recording continues, 0 when the take is full (then it is PROCESSING or READY). Negative: an error (nothing
+ * stored). C3200/C1600 takes encode here: call it where the encoder would run (the audio task). */
 int m17l_adiag_mic_block(m17l_adiag_t *a, const int16_t *raw, const int16_t pcm[M17L_ADIAG_BLOCK]);
-/* End the take: PROCESSING, or ERROR/E_EMPTY when it is too short. From MONITOR: back to IDLE. */
+/* End the take: PROCESSING (codec takes: flush or encode), READY (ORIGINAL) or ERROR/E_EMPTY when it is too
+ * short. From MONITOR: back to IDLE. */
 int m17l_adiag_record_stop(m17l_adiag_t *a);
-/* One block of encoding. Returns 1 while more remain, 0 when the take is READY. */
+/* One block of encoding. Returns 1 while more remain, 0 when the take is READY. E_ARG from play_start: that
+ * playback is not part of this kind of take. */
 int m17l_adiag_process_step(m17l_adiag_t *a);
 int m17l_adiag_play_start(m17l_adiag_t *a, m17l_adiag_play_t what);
 /* One 20 ms output block. Returns 1 with a block in out, 0 at the end (out is silence; the state is READY again). */

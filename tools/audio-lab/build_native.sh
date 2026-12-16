@@ -27,6 +27,7 @@ fi
 RF=""
 # Phase 22B: a RadioFoundry tree (firmware/_work/pr, or AUDIOLAB_RF_TREE) adds the upstream mic DSP reference library
 RFT=${AUDIOLAB_RF_TREE:-$ROOT/firmware/_work/pr}
+[ -f "$RFT/core/dsp/miclimit.h" ] || RFT=$HERE/build/rf
 [ -f "$RFT/core/dsp/miclimit.h" ] && RF="-DAL_RF_TREE=$RFT"
 cmake -S "$HERE/native" -B "$B/native" -DCMAKE_BUILD_TYPE=Release -DAL_SRC="$W" $REF $RF > "$B/native-cmake.log" 2>&1
 cmake --build "$B/native" -j"$J" > "$B/native-build.log" 2>&1

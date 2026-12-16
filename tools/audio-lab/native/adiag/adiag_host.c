@@ -30,7 +30,7 @@ typedef struct {
     ah_codec_mem_t mem;
 } ah_t;
 
-AH_API int ah_abi_version(void) { return 1; }
+AH_API int ah_abi_version(void) { return 2; }
 AH_API int ah_status_bytes(void) { return (int)sizeof(m17l_adiag_status_t); }
 AH_API int ah_ctx_bytes(void) { return (int)sizeof(m17l_adiag_t); }
 AH_API int ah_codec_bytes(void) { return (int)sizeof(ah_codec_mem_t); }
@@ -60,9 +60,9 @@ AH_API int ah_init(ah_t *h, uint8_t *pool, uint32_t pool_len, int codec_ok)
 }
 
 AH_API void ah_exit(ah_t *h) { m17l_adiag_exit(&h->diag); }
-AH_API uint32_t ah_capacity_ms(uint32_t pool_len) { return m17l_adiag_capacity_ms(pool_len); }
+AH_API uint32_t ah_capacity_ms(uint32_t pool_len, int kind) { return m17l_adiag_capacity_ms(pool_len, (m17l_adiag_kind_t)kind); }
 AH_API int ah_monitor_start(ah_t *h) { return m17l_adiag_monitor_start(&h->diag); }
-AH_API int ah_record_start(ah_t *h, uint32_t max_ms) { return m17l_adiag_record_start(&h->diag, max_ms); }
+AH_API int ah_record_start(ah_t *h, uint32_t max_ms, int kind) { return m17l_adiag_record_start(&h->diag, max_ms, (m17l_adiag_kind_t)kind); }
 AH_API int ah_mic_block(ah_t *h, const int16_t *raw, const int16_t *pcm) { return m17l_adiag_mic_block(&h->diag, raw, pcm); }
 AH_API int ah_record_stop(ah_t *h) { return m17l_adiag_record_stop(&h->diag); }
 AH_API int ah_process_step(ah_t *h) { return m17l_adiag_process_step(&h->diag); }

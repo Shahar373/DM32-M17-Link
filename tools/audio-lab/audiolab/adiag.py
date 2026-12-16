@@ -40,25 +40,43 @@ OFF, IDLE, MONITOR, RECORDING, PROCESSING, READY, PLAYING, ERROR = range(8)
 ERRORS = ["NONE", "NO_MEMORY", "CODEC", "EMPTY", "STATE", "ARG"]
 E_NONE, E_NO_MEMORY, E_CODEC, E_EMPTY, E_STATE, E_ARG = range(6)
 PLAY = {"original": 0, "3200": 1, "1600": 2}
+KINDS = {"compare": 0, "original": 1, "3200": 2, "1600": 3}
+KIND_NAMES = {v: k for k, v in KINDS.items()}
+KIND_PLAYS = {0: ("original", "3200", "1600"), 1: ("original",), 2: ("3200",), 3: ("1600",)}
 W_CLIP, W_SILENCE, W_FULL, W_OUT_CLIP = 1, 2, 4, 8
 WARNINGS = {W_CLIP: "clipping", W_SILENCE: "silence", W_FULL: "full", W_OUT_CLIP: "output_clipping"}
 
 LOG2_FRAC = [round(math.log2(1 + i / 256) * 256) for i in range(256)]
 
 
-def pool_for_ms(ms: int) -> int:
-    return ((ms + 39) // 40) * 2 * BYTES_PER_BLOCK + POOL_OVERHEAD
+def _has(kind: int):
+    return kind in (0, 1), kind in (0, 2), kind in (0, 3)          # A-law, 3200, 1600
 
 
-def cap_blocks_for(pool_len: int) -> int:
-    if pool_len < POOL_OVERHEAD:
+def _per8_over(kind: int):
+    a, b, c = _has(kind)
+    return (1280 if a else 0) + (64 if b else 0) + (32 if c else 0), (8 if b else 0) + (8 if c else 0)
+
+
+def pool_for_ms(ms: int, kind: str = "compare") -> int:
+    """Smallest pool for a take of ms milliseconds (whole 40 ms) of a kind."""
+    per8, over = _per8_over(KINDS[kind])
+    blocks = ((ms + 39) // 40) * 2
+    return (blocks * per8 + 7) // 8 + over
+
+
+def cap_blocks_for(pool_len: int, kind: int = 0) -> int:
+    per8, over = _per8_over(kind)
+    if kind not in KIND_NAMES or pool_len < over:
         return 0
-    b = ((pool_len - POOL_OVERHEAD) // BYTES_PER_BLOCK) & ~1
+    r = pool_len - over
+    b = (r // per8) * 8 + ((r % per8) * 8) // per8
+    b &= ~1
     return min(b, (MAX_MS // 20) & ~1)
 
 
-def capacity_ms(pool_len: int) -> int:
-    ms = cap_blocks_for(pool_len) * 20
+def capacity_ms(pool_len: int, kind: str = "compare") -> int:
+    ms = cap_blocks_for(pool_len, KINDS[kind]) * 20
     return 0 if ms < MIN_MS else ms
 
 
@@ -128,6 +146,7 @@ class Status:
     state: str
     err: str
     play: str
+    kind: str
     warnings: list[str]
     rec_samples: int
     cap_samples: int
@@ -157,9 +176,9 @@ class Status:
         return d
 
 
-def _status_from(state, err, play, warn, rec, cap, pos, total, clip, rclip, oclip, trms, tpk, opk, pk, rms, rpk, hold,
+def _status_from(state, err, play, kind, warn, rec, cap, pos, total, clip, rclip, oclip, trms, tpk, opk, pk, rms, rpk, hold,
                  cycles) -> Status:
-    return Status(STATES[state], ERRORS[err], [k for k, v in PLAY.items() if v == play][0],
+    return Status(STATES[state], ERRORS[err], [k for k, v in PLAY.items() if v == play][0], KIND_NAMES.get(kind, "?"),
                   [n for b, n in WARNINGS.items() if warn & b], rec, cap, pos, total, clip, rclip, oclip, trms, tpk,
                   opk, pk, rms, rpk, hold, cycles)
 
@@ -181,6 +200,7 @@ class PyAdiag:
     def _reset_fields(self):
         self.err = E_NONE
         self.play = 0
+        self.kind = 0
         self.warn = 0
         self.cap_blocks = self.rec_blocks = 0
         self.pos = self.total = 0
@@ -225,14 +245,17 @@ class PyAdiag:
         return -e
 
     def _off3200(self):
-        return self.cap_blocks * BLOCK
+        return self.cap_blocks * BLOCK if _has(self.kind)[0] else 0
 
     def _off1600(self):
-        return self._off3200() + (self.cap_blocks + 1) * 8
+        return self._off3200() + ((self.cap_blocks + 1) * 8 if _has(self.kind)[1] else 0)
+
+    def _used(self):
+        return self._off1600() + ((self.cap_blocks // 2 + 1) * 8 if _has(self.kind)[2] else 0)
 
     def _clear_take(self):
         if self.pool is not None and self.cap_blocks:
-            end = self._off1600() + (self.cap_blocks // 2 + 1) * 8
+            end = self._used()
             self.pool[:end] = bytes(end)
         self._close()
         self.cap_blocks = self.rec_blocks = 0
@@ -253,21 +276,44 @@ class PyAdiag:
         self.state = MONITOR
         return 0
 
-    def record_start(self, max_ms: int = 0) -> int:
+    def record_start(self, max_ms: int = 0, kind: str = "compare") -> int:
+        if kind not in KINDS:
+            return -E_ARG
         if self.state not in (IDLE, READY, ERROR):
             return -E_STATE
         self._clear_take()
         self.err = E_NONE
-        cap = cap_blocks_for(self.pool_len)
+        self.kind = KINDS[kind]
+        cap = cap_blocks_for(self.pool_len, self.kind)
         if self.pool is None or cap * 20 < MIN_MS:
             return self._fail(E_NO_MEMORY)
-        if not self.codec_ok:
+        if not self.codec_ok and self.kind != KINDS["original"]:
             return self._fail(E_CODEC)
         if max_ms:
             cap = min(cap, ((max_ms + 39) // 40) * 2)
         self.cap_blocks = cap
+        if self.kind in (2, 3):
+            from .codecs import open_session
+            try:
+                mode = 3200 if self.kind == 2 else 1600
+                self._sess = {mode: open_session(mode, self.backend)}
+            except Exception:  # noqa: BLE001
+                self._close()
+                return self._fail(E_CODEC)
+            self._pend1600 = np.zeros(0, dtype=np.int16)
         self.state = RECORDING
         return 0
+
+    def _live(self, k: int, pcm: np.ndarray):
+        """C3200 / C1600: encode one block where the radio's encoder would run."""
+        if self.kind == 2:
+            o = self._off3200() + k * 8
+            self.pool[o:o + 8] = self._sess[3200].encode(pcm)
+        elif k % 2 == 0:
+            self._pend1600 = pcm
+        else:
+            o = self._off1600() + (k // 2) * 8
+            self.pool[o:o + 8] = self._sess[1600].encode(np.concatenate([self._pend1600, pcm]))
 
     @staticmethod
     def _block_peak(x):
@@ -298,8 +344,11 @@ class PyAdiag:
             self.warn |= W_CLIP
         if self.state == MONITOR:
             return 1
-        o = self.rec_blocks * BLOCK
-        self.pool[o:o + BLOCK] = alaw_encode(pcm).tobytes()
+        k = self.rec_blocks
+        if _has(self.kind)[0]:
+            self.pool[k * BLOCK:(k + 1) * BLOCK] = alaw_encode(pcm).tobytes()
+        else:
+            self._live(k, pcm)
         self.e_sum += e
         self.peak = max(self.peak, p)
         self.rec_blocks += 1
@@ -318,29 +367,49 @@ class PyAdiag:
         if self.rec_blocks * 20 < MIN_REC_MS:
             self._clear_take()
             return self._fail(E_EMPTY)
-        if self.rec_blocks & 1:
-            self.rec_blocks -= 1
-            o = self.rec_blocks * BLOCK
-            self.pool[o:o + BLOCK] = bytes(BLOCK)
         if db10(self.e_sum // max(self.rec_blocks, 1)) < SILENT_DB10:
             self.warn |= W_SILENCE
-        from .codecs import open_session
-        self._close()
-        try:
-            self._sess = {3200: open_session(3200, self.backend), 1600: open_session(1600, self.backend)}
-        except Exception:  # noqa: BLE001 - reported as the codec failure state
-            self._close()
-            self._clear_take()
-            return self._fail(E_CODEC)
-        self._pend1600 = np.zeros(0, dtype=np.int16)
         self.pos = 0
-        self.total = 2 * (self.rec_blocks + 2)
+        if self.kind == 2:
+            self.total = 1
+        elif self.kind == 3:
+            self.total = 2 + (self.rec_blocks & 1)
+        else:
+            if self.rec_blocks & 1:
+                self.rec_blocks -= 1
+                o = self.rec_blocks * BLOCK
+                self.pool[o:o + BLOCK] = bytes(BLOCK)
+            if self.kind == 1:
+                self.total = 0
+                self.state = READY
+                return 0
+            from .codecs import open_session
+            self._close()
+            try:
+                self._sess = {3200: open_session(3200, self.backend), 1600: open_session(1600, self.backend)}
+            except Exception:  # noqa: BLE001 - reported as the codec failure state
+                self._close()
+                self._clear_take()
+                return self._fail(E_CODEC)
+            self._pend1600 = np.zeros(0, dtype=np.int16)
+            self.total = 2 * (self.rec_blocks + 2)
         self.state = PROCESSING
         return 0
 
     def process_step(self) -> int:
         if self.state != PROCESSING:
             return -E_STATE
+        if self.kind in (2, 3):
+            self._live(self.rec_blocks + self.pos, np.zeros(BLOCK, dtype=np.int16))
+            self.pos += 1
+            if self.pos < self.total:
+                return 1
+            if self.kind == 3:
+                self.rec_blocks += self.rec_blocks & 1
+            self.state = READY
+            self.pos = self.total = 0
+            self._close()
+            return 0
         span = self.rec_blocks + 2
         pass2 = self.pos >= span
         k = self.pos - span if pass2 else self.pos
@@ -372,6 +441,8 @@ class PyAdiag:
             return -E_ARG
         if self.state != READY:
             return -E_STATE
+        if what not in KIND_PLAYS[self.kind]:
+            return -E_ARG
         self.play = PLAY[what]
         self.pos = 0
         self.out_peak = 0
@@ -438,7 +509,7 @@ class PyAdiag:
 
     def status(self) -> Status:
         r = self.rec_blocks
-        return _status_from(self.state, self.err, self.play, self.warn, r * BLOCK, self.cap_blocks * BLOCK, self.pos,
+        return _status_from(self.state, self.err, self.play, self.kind, self.warn, r * BLOCK, self.cap_blocks * BLOCK, self.pos,
                             self.total, self.clip, self.raw_clip, self.out_clip,
                             db10(self.e_sum // r) if r else DB10_NONE, peak_db10(self.peak) if r else DB10_NONE,
                             peak_db10(self.out_peak) if self.out_peak else DB10_NONE, *self.lv, self.cycles)
@@ -450,6 +521,7 @@ class PyAdiag:
 # ------------------------------------------------------------------------------------------------ native engine
 class _CStatus(ctypes.Structure):
     _fields_ = [("state", ctypes.c_uint8), ("err", ctypes.c_uint8), ("play", ctypes.c_uint8), ("warn", ctypes.c_uint8),
+                ("kind", ctypes.c_uint8), ("pad8", ctypes.c_uint8 * 3),
                 ("rec_samples", ctypes.c_uint32), ("cap_samples", ctypes.c_uint32), ("pos", ctypes.c_uint32),
                 ("total", ctypes.c_uint32), ("clip_samples", ctypes.c_uint32), ("raw_clip_samples", ctypes.c_uint32),
                 ("out_clip_samples", ctypes.c_uint32), ("take_rms_db10", ctypes.c_int16),
@@ -481,17 +553,17 @@ def _lib():
     if p is None:
         raise CodecUnavailable("The native diagnostic engine is not built; run tools/audio-lab/build_native.sh")
     lib = ctypes.CDLL(str(p))
-    if lib.ah_abi_version() != 1 or lib.ah_status_bytes() != ctypes.sizeof(_CStatus):
+    if lib.ah_abi_version() != 2 or lib.ah_status_bytes() != ctypes.sizeof(_CStatus):
         raise CodecUnavailable("Native diagnostic ABI mismatch; rebuild with build_native.sh")
     vp, i16p = ctypes.c_void_p, ctypes.c_void_p
     lib.ah_new.restype = vp
     lib.ah_free.argtypes = [vp]
     lib.ah_init.argtypes = [vp, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int]
     lib.ah_exit.argtypes = [vp]
-    lib.ah_capacity_ms.argtypes = [ctypes.c_uint32]
+    lib.ah_capacity_ms.argtypes = [ctypes.c_uint32, ctypes.c_int]
     lib.ah_capacity_ms.restype = ctypes.c_uint32
     lib.ah_monitor_start.argtypes = [vp]
-    lib.ah_record_start.argtypes = [vp, ctypes.c_uint32]
+    lib.ah_record_start.argtypes = [vp, ctypes.c_uint32, ctypes.c_int]
     lib.ah_mic_block.argtypes = [vp, i16p, i16p]
     lib.ah_record_stop.argtypes = [vp]
     lib.ah_process_step.argtypes = [vp]
@@ -540,8 +612,10 @@ class NativeAdiag:
     def monitor_start(self) -> int:
         return self._l.ah_monitor_start(self._h)
 
-    def record_start(self, max_ms: int = 0) -> int:
-        return self._l.ah_record_start(self._h, max_ms)
+    def record_start(self, max_ms: int = 0, kind: str = "compare") -> int:
+        if kind not in KINDS:
+            return -E_ARG
+        return self._l.ah_record_start(self._h, max_ms, KINDS[kind])
 
     def mic_block(self, raw, pcm) -> int:
         p = np.ascontiguousarray(pcm, dtype=np.int16)
@@ -572,7 +646,7 @@ class NativeAdiag:
     def status(self) -> Status:
         s = _CStatus()
         self._l.ah_status(self._h, ctypes.byref(s))
-        return _status_from(s.state, s.err, s.play, s.warn, s.rec_samples, s.cap_samples, s.pos, s.total,
+        return _status_from(s.state, s.err, s.play, s.kind, s.warn, s.rec_samples, s.cap_samples, s.pos, s.total,
                             s.clip_samples, s.raw_clip_samples, s.out_clip_samples, s.take_rms_db10,
                             s.take_peak_db10, s.out_peak_db10, s.peak_db10, s.rms_db10, s.raw_peak_db10, s.hold_db10,
                             s.cycles)
@@ -602,12 +676,13 @@ class Take:
 
 
 def run_take(eng, raw: np.ndarray, pcm: np.ndarray, *, pool_len: int = pool_for_ms(5000), max_ms: int = 0,
-             plays=("original", "3200", "1600"), codec_ok: bool = True, keep_every: int = 25,
-             exit_after: bool = True) -> Take:
+             plays=None, codec_ok: bool = True, keep_every: int = 25, exit_after: bool = True,
+             kind: str = "compare") -> Take:
     """Record pcm (int16, the encoder's input) with raw for levels, process, play each variant; returns everything."""
     t = Take(engine=eng.engine)
     eng.init(pool_len, codec_ok)
-    rc = eng.record_start(max_ms)
+    plays = KIND_PLAYS[KINDS[kind]] if plays is None else plays
+    rc = eng.record_start(max_ms, kind)
     t.statuses.append(("record_start", eng.status()))
     if rc < 0:
         t.final = eng.status()
