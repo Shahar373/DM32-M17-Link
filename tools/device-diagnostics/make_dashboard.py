@@ -28,7 +28,7 @@ def examples() -> dict:
 
 
 def render(page: str) -> str:
-    blob = json.dumps(examples(), ensure_ascii=False, separators=(",", ":"), sort_keys=True).replace("</", "<\\/")
+    blob = json.dumps(examples(), ensure_ascii=False, separators=(",", ":"), sort_keys=True).replace("<", "\\u003c")
     if not BLOCK.search(page):
         raise SystemExit("dashboard.html has no examples block")
     return BLOCK.sub(lambda m: m.group(1) + blob + m.group(3), page, count=1)

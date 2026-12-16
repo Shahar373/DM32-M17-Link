@@ -63,10 +63,11 @@ NAME_RE = re.compile(r"^[A-Za-z0-9 ._+\-/]{0,40}$")
 ALLOWED_REQUESTS = (("version",),
                     ("view", "--section", "m17_diag"), ("view", "--section", "m17_diag_audio"),
                     ("view", "--section", "m17_diag_err"), ("view", "--section", "m17_stack"),
-                    ("view", "--section", "tasks"))
+                    ("view", "--section", "tasks"), ("view", "--section", "m17_diag_atest"))
 # Which keys each section may contribute (a key of another prefix in its answer is dropped)
 SECTION_PREFIXES = {"m17_diag": ("dd.",), "m17_diag_audio": ("da.",), "m17_diag_err": ("de.",),
-                    "m17_stack": ("m17_stack.", "stk."), "tasks": ("tasks.",)}
+                    "m17_stack": ("m17_stack.", "stk."), "tasks": ("tasks.",),
+                    "m17_diag_atest": ("dat.", "atest.")}
 
 # ---- the documented fields (docs/phase26a/TELEMETRY_SCHEMA.md) -------------------------------------------------------
 # key: (kind) with kind int, str, hex or special. A key not listed here is dropped
@@ -99,6 +100,22 @@ STACK_KEYS = {"m17_stack.built", "m17_stack.schema", "m17_stack.units", "m17_sta
               "m17_stack.irq_free"}
 TASKS_KEYS = {"tasks.count", "tasks.untracked", "tasks.min_free", "tasks.min_task", "tasks.heap_free",
               "tasks.heap_min_free", "tasks.irq_free"}
+# Section 53: the Audio Test's telemetry v1 (Phase 22C, IR-22C-3), its 22 keys as the Audio Test names them
+DAT_KEYS = {"dat.built", "dat.schema", "dat.seq", "dat.keys", "dat.dropped"}
+ATEST_NAMED = {"state": {"disabled", "idle", "acquiring", "ready", "meter", "recording", "processing", "recorded",
+                         "playing", "stopping", "error"},
+               "mode": {"none", "alaw", "3200", "1600", "pcm16"}, "play": {"original", "3200", "1600", "?"},
+               "source": {"mic", "test_signal"},
+               "last_error": {"none", "busy", "no_session", "no_mic", "no_memory", "codec", "empty", "timeout",
+                              "preempted", "state", "arg", "disabled"}}
+ATEST_NUMBERS = ("version", "level", "pool_bytes", "pool_used", "codec_last_us", "codec_max_us", "codec_avg_us",
+                 "saturated", "out_clipped", "underruns", "overruns", "blocks", "sessions", "cycles", "errors",
+                 "rec_ms", "cap_ms")
+ATEST_KEYS = tuple(f"atest.{k}" for k in ("version", "level", "state", "mode", "play", "source", "last_error",
+                                           "pool_bytes", "pool_used", "codec_last_us", "codec_max_us",
+                                           "codec_avg_us", "saturated", "out_clipped", "underruns", "overruns",
+                                           "blocks", "sessions", "cycles", "errors", "rec_ms", "cap_ms"))
+ATEST_TLM_VERSIONS = (1,)
 TASK_NAME_RE = re.compile(r"^[A-Za-z0-9_]{1,15}$")
 
 RESET_WHY = {0: "none", ord("S"): "software (other)", ord("D"): "debug link reboot", ord("K"): "debug link key run",
@@ -179,10 +196,12 @@ def split_answer(text: str) -> tuple[dict, dict]:
         if not m:
             continue
         key, val = m.group(1), m.group(2)
+        if key in ("ms", "section"):
+            continue        # the debug link's own framing of each answer
         sec = next((s for s, pre in SECTION_PREFIXES.items() if key.startswith(pre)), None)
         if sec is None or not allowed_key(sec, key):
             stats["dropped_keys"] += 1
-            if len(stats["dropped_names"]) < 20 and key not in ("ms", "section"):
+            if len(stats["dropped_names"]) < 20:
                 stats["dropped_names"].append(clean_text(key)[:40])
             continue
         if key in secs[sec]:
@@ -201,6 +220,8 @@ def allowed_key(sec: str, key: str) -> bool:
         return key in DE_KEYS or bool(DE_ENTRY_RE.match(key))
     if sec == "m17_stack":
         return key in STACK_KEYS or (key.startswith("stk.") and bool(TASK_NAME_RE.match(key[4:])))
+    if sec == "m17_diag_atest":
+        return key in DAT_KEYS or key in ATEST_KEYS
     if sec == "tasks":
         return key in TASKS_KEYS or (key.startswith("tasks.free.") and bool(TASK_NAME_RE.match(key[11:])))
     return False
@@ -312,6 +333,7 @@ def build_snapshot(secs: dict, *, kind: str, source: str, label: str | None = No
                 "contents": "never collected"}
     audio = audio_part(da)
     errors = errors_part(dd, de)
+    audio_test = atest_part(secs.get("m17_diag_atest", {}), notes)
     snap = {
         "schema": SCHEMA, "tool_version": TOOL_VERSION, "kind": kind, "source": source,
         "label": clean_text(label)[:60] if label else None,
@@ -319,7 +341,7 @@ def build_snapshot(secs: dict, *, kind: str, source: str, label: str | None = No
         "compat": {"state": compat, "firmware_schema": fw_schema, "tool_reads": list(FW_SCHEMAS), "notes": notes},
         "sections": {s: ("read" if secs.get(s) else unavailable.get(s, "absent")) for s in SECTION_PREFIXES},
         "identity": identity, "uptime": uptime, "reset": reset, "memory": memory, "stacks": stacks,
-        "battery": battery, "gps": gps, "messages": messages, "audio": audio, "errors": errors,
+        "battery": battery, "gps": gps, "messages": messages, "audio": audio, "audio_test": audio_test, "errors": errors,
         "privacy": {"coordinates": False, "message_contents": False, "callsigns": False, "audio": False,
                     "raw_memory": False, "crash_registers": False},
     }
@@ -404,6 +426,27 @@ def audio_part(da: dict) -> dict:
     return out
 
 
+def atest_part(at: dict, notes: list) -> dict:
+    """Section 53: the Audio Test's 22 keys (telemetry v1). Names are checked against the Audio Test's own lists"""
+    if not at or at.get("dat.built") != "1":
+        return {"available": False, "note": "only in a full-level build that has the Audio Test (overlay 1300)"}
+    if to_int(at.get("dat.schema")) not in FW_SCHEMAS:
+        notes.append(f"m17_diag_atest: schema {at.get('dat.schema')} not read")
+        return {"available": False, "note": "schema not read"}
+    out: dict = {"available": True, "keys_given": to_int(at.get("dat.keys")), "keys_dropped": to_int(at.get("dat.dropped"))}
+    for k in ATEST_NUMBERS:
+        out[k] = to_int(at.get("atest." + k))
+    for k, names in ATEST_NAMED.items():
+        v = at.get("atest." + k)
+        out[k] = v if v in names else None
+    if out["version"] is not None and out["version"] not in ATEST_TLM_VERSIONS:
+        notes.append(f"Audio Test telemetry version {out['version']} is newer than this tool reads (1): known keys only")
+    out["units"] = {"*_us": "microseconds per 20 ms block (encode or decode)", "pool_*": "bytes",
+                    "rec_ms/cap_ms": "milliseconds", "others": "counts since start"}
+    out["recordings"] = "never collected"
+    return out
+
+
 def errors_part(dd: dict, de: dict) -> dict:
     used = total = dropped = None
     v = dd.get("dd.err")
@@ -458,7 +501,8 @@ def overall(s: dict) -> str:
 
 def unknown_fields(s: dict) -> list[str]:
     out = []
-    for part in ("identity", "uptime", "reset", "memory", "stacks", "battery", "gps", "messages", "audio"):
+    for part in ("identity", "uptime", "reset", "memory", "stacks", "battery", "gps", "messages", "audio",
+                 "audio_test"):
         for k, v in s[part].items():
             if v is None:
                 out.append(f"{part}.{k}")
@@ -492,7 +536,10 @@ def compare(a: dict, b: dict) -> dict:
                                ("battery.percent", "battery (%)", None),
                                ("errors.total", "error events", "up"), ("errors.dropped", "error events lost", "up"),
                                ("audio.underruns", "audio underruns", "up"), ("audio.late_frames", "codec late", "up"),
-                               ("gps.nmea_bad", "bad NMEA", "up")):
+                               ("gps.nmea_bad", "bad NMEA", "up"),
+                               ("audio_test.errors", "Audio Test errors", "up"),
+                               ("audio_test.saturated", "Audio Test saturated samples", "up"),
+                               ("audio_test.underruns", "Audio Test underruns", "up")):
         va, vb = num(path, a), num(path, b)
         d = None if va is None or vb is None or isinstance(va, str) else vb - va
         flag = bool(d and worse and ((worse == "down" and d < 0) or (worse == "up" and d > 0)))
@@ -564,6 +611,11 @@ def summary_text(s: dict) -> str:
                      f"{v(au['late_frames'])}")
     else:
         lines.append("audio      not reported (minimal level)")
+    at = s["audio_test"]
+    if at.get("available"):
+        lines.append(f"audio test {v(at['state'])} mode {v(at['mode'])} last error {v(at['last_error'])}  codec "
+                     f"{v(at['codec_avg_us'])}/{v(at['codec_max_us'])} us  cycles {v(at['cycles'])} errors "
+                     f"{v(at['errors'])}  (telemetry v{v(at['version'])}, no audio)")
     lines.append(f"errors     {v(e['used'])}/{e['capacity']} entries, {v(e['total'])} events, {v(e['dropped'])} lost"
                  f", worst {v(e['max_severity'])}")
     for r in e["entries"]:
@@ -588,7 +640,7 @@ def compare_text(c: dict) -> str:
 def render_html(data: dict) -> str:
     """The offline dashboard with this snapshot or comparison in it (no network, no script from elsewhere)"""
     page = DASHBOARD.read_text(encoding="utf-8")
-    blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    blob = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")    # no tag can end the data block
     marker = '<script type="application/json" id="embedded">null</script>'
     if marker not in page:
         raise SystemExit("dashboard.html has no embedded-data slot")
@@ -627,7 +679,9 @@ def run_client(client: pathlib.Path, port: str, req: tuple, timeout: float) -> t
     try:
         r = subprocess.run([sys.executable, str(client), "--port", port, *req], capture_output=True, text=True,
                            timeout=timeout, errors="replace")
-        return r.returncode, r.stdout[:MAX_ANSWER]
+        if len(r.stdout) > MAX_ANSWER:
+            return 125, ""      # far more than a section can be: not an answer to trust
+        return r.returncode, r.stdout
     except subprocess.TimeoutExpired:
         return 124, ""
     except OSError as e:
@@ -655,7 +709,8 @@ def collect(port: str, client: pathlib.Path, *, timeout: float = 10.0, label: st
             continue
         sec = req[2]
         if rc != 0:
-            unavailable[sec] = {124: "timeout", 127: "client did not start"}.get(rc, f"error {rc}")
+            unavailable[sec] = {124: "timeout", 125: "answer too large", 127: "client did not start"}.get(rc,
+                                                                                                         f"error {rc}")
             if rc in (124, 127) and sec == "m17_diag":
                 # the radio did not answer the first view: stop, do not keep knocking
                 for r2 in ALLOWED_REQUESTS[2:]:
