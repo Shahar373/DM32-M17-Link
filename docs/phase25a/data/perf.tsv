@@ -1,0 +1,13 @@
+design	home	scenario	draw_us_host	idle_tick_rows	change_rows
+D	4	m17_idle	153.4	0	18
+D	4	m17_rx	144.9	0	11
+D	4	fm_rx	152.8	0	14
+D	4	msg_arrives	152.8	0	88
+E	5	m17_idle	142.3	0	16
+E	5	m17_rx	140.5	0	11
+E	5	fm_rx	148.2	0	14
+E	5	msg_arrives	144.1	0	88
+E.3	6	m17_idle	163.1	0	28
+E.3	6	m17_rx	185.5	0	31
+E.3	6	fm_rx	160.5	0	20
+E.3	6	msg_arrives	162.0	0	52
