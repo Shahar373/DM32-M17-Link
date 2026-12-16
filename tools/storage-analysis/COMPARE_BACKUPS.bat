@@ -15,10 +15,10 @@ if not defined PY (
   if not defined M17_NOPAUSE pause
   exit /b 9
 )
-if "%~1"=="" (
-  %PY% "%HERE%storage_tools.py" gui
-  exit /b %errorlevel%
-)
+if not "%~1"=="" goto :args
+%PY% "%HERE%storage_tools.py" gui
+exit /b
+:args
 if "%~2"=="" (
   %PY% "%HERE%storage_tools.py" compare --folder "%~1"
 ) else (

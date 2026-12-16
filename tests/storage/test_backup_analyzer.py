@@ -223,6 +223,18 @@ def test_windows_launcher_text():
     assert "chcp 65001" in bat and '"%~1"' in bat and "storage_tools.py" in bat
     assert raw.count(b"\n") == raw.count(b"\r\n")
     assert "exit /b 2" in bat and "exit /b 1" in bat and "m17link-storage-report" in bat
+    # cmd expands %errorlevel% when it parses a ( ) block, and non-ASCII text inside blocks has broken parsing after
+    # chcp 65001 (CI exit 0 instead of 2): keep Hebrew text and errorlevel expansion out of blocks in every launcher.
+    for f in os.listdir(TOOL):
+        if f.lower().endswith(".bat"):
+            depth = 0
+            for line in open(os.path.join(TOOL, f), encoding="utf-8").read().splitlines():
+                if line.lstrip().lower().startswith("rem "):
+                    continue
+                if depth:
+                    assert "%errorlevel%" not in line.lower(), (f, line)
+                    assert line.isascii(), (f, line)
+                depth += line.count("(") - line.count(")")
 
 
 def test_no_network_imports():
