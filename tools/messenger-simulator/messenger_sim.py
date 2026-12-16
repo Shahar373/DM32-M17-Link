@@ -36,6 +36,8 @@ DMRX = ("-DCONFIG_DMR_SMS=0 -DCONFIG_DMR_GPS=0 -DCONFIG_DMR_LRRP=0 -DCONFIG_DMR_
 LEAN = (f"{DM32} -DCONFIG_NET_PPP=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_DMR_UDP_COMPRESS=0 {DMRX} "
         "-UCONFIG_M17LINK_SCOPE -DCONFIG_M17LINK_SCOPE=0 -UM17L_APPS_SCOPE -DM17L_APPS_SCOPE=0 "
         "-UCONFIG_M17LINK_INBOX_ALL -DCONFIG_M17LINK_INBOX_ALL=0")
+# Phase 19B.6: the voice message concept screen (synthetic metadata, no audio). Only this simulator defines it
+CONCEPT = "-DM17LINK_V2_VOICE_CONCEPT=1"
 
 # ---- synthetic data (no real station: callsigns from the simulator's examples, texts made up) ----
 PADDY = "m17contacts m17apps:msg,MM9PDY,Hello_from_Paddy"          # MM9PDY is the simulator's contact "Paddy"
@@ -180,6 +182,46 @@ FLOWS = [
     ("rtl-unsupported", f"m17apps:msg,4X1ABC,👍_תודה_✓ {CHATS} ok expect:m17a_layout=0 ok", "expect:screen=m17a-minfo"),
     ("rtl-hebrew-only-long", f"m17apps:msg,4X1ABC,הודעה_ארוכה_בעברית_שממלאת_את_הבועה {CHATS} ok expect:m17a_layout=0 ok", "expect:screen=m17a-minfo"),
 ]
+# Phase 19B flows (docs/phase19b/TEST_RESULTS.md): received broadcasts, destinations, the unknown station, Hebrew
+# search, quick reply order and duplicate, the voice message concept. Same rules: no UI action may send anything
+B2 = "m17apps:bmsg,4X1ABC,Net_check_at_20:00 m17apps:bsms,4Z5XYZ,Copy_all"
+HE_SHALOM = "8 8 8 5 5 5 5 3 3 3 6 ok ok"     # ש ל ו מ on layout A, typed without the final form
+FLOWS += [
+    ("19b-bcast-everyone", f"{B2} {CHATS}", "expect:m17a_cv_n=1 expect:m17a_cv_first=ALL expect:m17a_unread=2"),
+    ("19b-bcast-row-sender", f"{B2} {CHATS}", "expect:shows=4Z5XYZ"),
+    ("19b-bcast-chat", f"{B2} {CHATS} ok", "expect:screen=m17a-chat expect:m17a_cv_peer=ALL expect:m17a_unread=0"),
+    ("19b-bcast-chat-senders", f"{B2} {CHATS} ok", "expect:shows=4X1ABC expect:shows=4Z5XYZ"),
+    ("19b-bcast-info", f"{B2} {CHATS} ok ok", "expect:screen=m17a-minfo expect:shows=everyone_(broadcast)"),
+    ("19b-direct-info", f"m17apps:msg,4X1ABC,Hi {CHATS} ok ok", "expect:shows=this_radio"),
+    ("19b-direct-and-bcast-split", f"m17apps:msg,4X1ABC,direct m17apps:bmsg,4X1ABC,to_all {CHATS}", "expect:m17a_cv_n=2"),
+    ("19b-own-bcast-joins", f"{B2} m17apps:send,ALL,Copy wait:300 {CHATS}", "expect:m17a_cv_n=1 expect:m17a_cv_first=ALL"),
+    ("19b-nodst", f"m17apps:bmsg,4X1ABC,x m17apps:nodst {CHATS}", "expect:m17a_cv_first=4X1ABC"),
+    ("19b-nodst-info", f"m17apps:bmsg,4X1ABC,x m17apps:nodst {CHATS} ok ok", "expect:shows=not_recorded"),
+    ("19b-restart-keeps-dst", f"m17apps:bmsg,4Z5XYZ,x m17apps:msg,4Z5XYZ,y m17apps:restart {CHATS}",
+     "expect:m17a_cv_n=2 expect:m17a_inbox=2"),  # one station, two routes: still two after a restart
+    ("19b-restart-info", f"m17apps:msg,4Z5XYZ,y m17apps:restart {CHATS} ok ok", "expect:shows=one_station_(direct)"),
+    ("19b-other-dst", f"m17apps:nocall m17apps:omsg,4X1ABC,z {CHATS} ok ok", "expect:shows=another_station"),
+    ("19b-unknown-sender", f"m17apps:msg,0,anon {CHATS}", "expect:m17a_cv_n=1 expect:shows=Unknown_station"),
+    ("19b-unknown-no-reply", f"m17apps:msg,0,anon {CHATS} ok ctx ok", "expect:screen=m17a-minfo"),
+    ("19b-bcast-reply-label", f"m17apps:bmsg,4X1ABC,x {CHATS} ok ctx", "expect:shows=Reply_to_the_sender_only"),
+    ("19b-search-final-letter", f"m17apps:msg,4X1ABC,שלום_לכולם {CHATS} {menu_row(6, 1)} {HE_SHALOM}",
+     "expect:screen=m17a-search expect:m17a_cv_sr=1"),
+    ("19b-search-final-none", f"m17apps:msg,4X1ABC,שלוש_לכולם {CHATS} {menu_row(6, 1)} {HE_SHALOM}",
+     "expect:screen=m17a-search expect:m17a_cv_sr=0"),
+    ("19b-search-reads-nothing", f"{MIX} {CHATS} {menu_row(5, 1)} long:0 long:8 ok", "expect:m17a_unread=3"),
+    ("19b-quick-duplicate", f"{QPARTIAL} {CHATS} {menu_row(0, 4)} ok down down down down ok",
+     "expect:m17a_quick_used=7 expect:screen=m17a-qprev expect:m17a_cv_qrow=1"),
+    ("19b-quick-down", f"{CHATS} {menu_row(0, 4)} ok" + " down" * 6 + " ok", "expect:m17a_cv_qrow=1 expect:m17a_quick_used=8"),
+    ("19b-quick-up-first", f"{CHATS} {menu_row(0, 4)} ok" + " down" * 5 + " ok", "expect:m17a_cv_qrow=0 expect:toast=*"),
+    ("19b-quick-down-up", f"{CHATS} {menu_row(0, 4)} ok" + " down" * 6 + " ok up ok", "expect:m17a_cv_qrow=0"),
+    ("19b-quick-use-no-send", f"{CHATS} {menu_row(0, 4)} ok ok back", "expect:m17a_sends=0"),
+    ("19b-detail-chars", f"m17apps:msg,4X1ABC,שלום {CHATS} ok ok", "expect:shows=4_characters"),
+    ("19b-voice-open", f"{CHATS} {menu_row(0, 6)}", "expect:screen=m17a-vconcept expect:m17a_cv_vplay=none"),
+    ("19b-voice-play-stop", f"{CHATS} {menu_row(0, 6)} ok expect:m17a_cv_vplay=0 ok", "expect:m17a_cv_vplay=none"),
+    ("19b-voice-unavailable", f"{CHATS} {menu_row(0, 6)} down down down ok", "expect:m17a_cv_vplay=none expect:toast=*"),
+    ("19b-voice-codec", f"{CHATS} {menu_row(0, 6)} down down down down ok", "expect:m17a_cv_vplay=none expect:toast=*"),
+    ("19b-voice-incomplete-plays", f"{CHATS} {menu_row(0, 6)} down down ok", "expect:m17a_cv_vplay=2"),
+]
 # the packet sends each flow's own setup makes (the UI may add none). A voice-route message makes none: it waits for
 # the operator's next 1600 PTT
 def setup_sends(script: str) -> int:
@@ -205,7 +247,7 @@ def build(host: pathlib.Path, v2: bool) -> pathlib.Path:
     r = sh(["sh", str(sync), str(host.parent.parent)], ROOT)
     if r.returncode != 0:
         sys.exit(r.stderr)
-    r = sh(["make", "-s", "-B", "m17lReasonsHe", f"M17L_DM32={LEAN}", "M17L_CONTACTS=1",
+    r = sh(["make", "-s", "-B", "m17lReasonsHe", f"M17L_DM32={LEAN} {CONCEPT if v2 else ''}", "M17L_CONTACTS=1",
             f"M17L_MSG_V2={1 if v2 else 0}"], host, timeout=900)
     if r.returncode != 0:
         sys.exit(f"simulator build failed\n{r.stderr[-3000:]}")
