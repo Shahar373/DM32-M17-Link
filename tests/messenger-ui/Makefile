@@ -16,11 +16,28 @@ SAN := -g -fsanitize=address,undefined -fno-sanitize-recover=all
 P19B := phase19b_conv phase19b_search phase19b_quick
 P19B_BINS := $(foreach t,$(P19B),$(OUT)/$(t)_san $(OUT)/$(t)_long $(OUT)/$(t)_o2)
 
-run: $(OUT)/conv_san $(OUT)/conv_long $(OUT)/conv_o2 $(P19B_BINS)
+# Phase 19B.4: the storage adapter on the Phase 18A record model (SIMULATION; research/storage/lib, read only)
+SL := $(ROOT)/research/storage/lib
+SA := $(ROOT)/tools/messenger-simulator/storage_adapter
+STORE_SRCS := $(SA)/m17l_m17m.c $(SL)/m17s.c $(SL)/m17s_model.c $(SL)/m17s_sim.c
+STORE_CF := -I $(SL) -I $(SA)
+STORE_BINS := $(OUT)/store_san $(OUT)/store_long $(OUT)/store_o2
+
+run: $(OUT)/conv_san $(OUT)/conv_long $(OUT)/conv_o2 $(P19B_BINS) $(STORE_BINS)
 	$(OUT)/conv_san
 	$(OUT)/conv_long
 	$(OUT)/conv_o2
-	@for b in $(P19B_BINS); do echo $$b; $$b || exit 1; done
+	@for b in $(P19B_BINS) $(STORE_BINS); do echo $$b; $$b || exit 1; done
+
+$(OUT)/store_san: test_phase19b_store.c $(SRCS) $(STORE_SRCS) $(SA)/m17l_m17m.h
+	@mkdir -p $(OUT)
+	@$(CC) $(CFLAGS) $(STORE_CF) $(SAN) $< $(SRCS) $(STORE_SRCS) -o $@
+$(OUT)/store_long: test_phase19b_store.c $(SRCS) $(STORE_SRCS) $(SA)/m17l_m17m.h
+	@mkdir -p $(OUT)
+	@$(CC) $(CFLAGS) $(STORE_CF) $(SAN) $(LONG) $< $(SRCS) $(STORE_SRCS) -o $@
+$(OUT)/store_o2: test_phase19b_store.c $(SRCS) $(STORE_SRCS) $(SA)/m17l_m17m.h
+	@mkdir -p $(OUT)
+	@$(CC) $(CFLAGS) $(STORE_CF) -O2 $< $(SRCS) $(STORE_SRCS) -o $@
 
 $(OUT)/%_san: test_%.c $(SRCS) $(A)/m17l_conv.h
 	@mkdir -p $(OUT)

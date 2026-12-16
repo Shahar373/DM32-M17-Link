@@ -316,9 +316,9 @@ static void chats_row(int y, int rh, uint8_t row, bool focus)
 			static char from[CODEPLUG_NAME_LEN + 3];
 			sbuf_t fb;
 			sb_init(&fb, from, sizeof from);
-			char who[CODEPLUG_NAME_LEN + 1];
-			(void)v2_who(last->peer, who, sizeof who);
-			sb_str(&fb, who);
+			char sender[CODEPLUG_NAME_LEN + 1];
+			(void)v2_who(last->peer, sender, sizeof sender);
+			sb_str(&fb, sender);
 			sb_str(&fb, ": ");
 			pre = from;
 		}

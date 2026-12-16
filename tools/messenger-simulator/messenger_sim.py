@@ -9,6 +9,7 @@ simulator's fake radio ops, counted by expect:m17a_sends.
   messenger_sim.py demo <scenario> [--lang he]   run one, write its screens as PNG, print the paths
   messenger_sim.py flows                         the assertion flows (tests/messenger-ui runs them); exit 1 on a failure
   messenger_sim.py gallery [--out DIR]           24 screens before/after, EN and HE, results.json, index.html, gallery.pdf
+  messenger_sim.py gallery19b [--before-tree T]  Phase 19B: 35 screens EN and HE, light theme, before pairs, concepts
 
 The tree (--tree or M17LINK_FW_TREE; default firmware/_work/pr) must carry the overlays, 0900 included:
 firmware/scripts/build_profiles.sh applies them (or see docs/phase19a/HANDOFF.md). The simulator is built with the
@@ -222,6 +223,87 @@ FLOWS += [
     ("19b-voice-codec", f"{CHATS} {menu_row(0, 6)} down down down down ok", "expect:m17a_cv_vplay=none expect:toast=*"),
     ("19b-voice-incomplete-plays", f"{CHATS} {menu_row(0, 6)} down down ok", "expect:m17a_cv_vplay=2"),
 ]
+# ---- Phase 19B gallery: (id, title, kind, before, script, checks). kind: "impl" (implemented, the radio's UI code) or
+# "concept" (the voice message concept: simulator only, synthetic metadata, no audio). before: also captured with the
+# Phase 19A simulator built from develop (--before-tree), for a before/after pair ----
+HE_CHAT = ("m17apps:msg,4X1ABC,שלום,_מה_שלומך? m17apps:send,4X1ABC,הכול_בסדר,_תודה wait:300 "
+           "m17apps:msg,4X1ABC,נתראה_ב-20:00_ליד_השער")
+QHE = " ".join(f"m17apps:quick,{i},{t}" for i, t in enumerate((
+    "קיבלתי", "תודה", "אני_בדרך", "תתקשר_אליי", "הכול_בסדר", "אני_זמין", "אני_לא_זמין", "הודעה_התקבלה")))
+QEN = " ".join(f"m17apps:quick,{i},{t}" for i, t in enumerate((
+    "Received", "Thank_you", "On_my_way", "Please_call_me", "All_is_well", "I_am_available", "Not_available",
+    "Message_received")))
+FULL = " ".join(f"m17apps:msg,4X{i:02d}AB,msg_{i}_הודעה" for i in range(1, 16))
+GALLERY19B = [
+    ("01-list-everyone", "Chats: broadcasts grouped in Everyone", "impl", True, f"{MIX} {B2} {CHATS}",
+     "expect:m17a_cv_first=ALL"),
+    ("02-list-bcast-sender", "Everyone row shows the last sender", "impl", True, f"{B2} {CHATS}", "expect:m17a_cv_n=1"),
+    ("03-everyone-chat", "Everyone chat: each message keeps its sender", "impl", True,
+     f"{B2} m17apps:send,ALL,Copy wait:300 {CHATS} ok", "expect:m17a_cv_peer=ALL"),
+    ("04-direct-chat", "Direct chat with one station", "impl", True,
+     f"m17apps:msg,4X1ABC,Radio_check m17apps:send,4X1ABC,Loud_and_clear wait:300 {CHATS} ok",
+     "expect:m17a_cv_peer=4X1ABC"),
+    ("05-info-broadcast", "Message information: to everyone (broadcast)", "impl", True, f"{B2} {CHATS} ok ok",
+     "expect:screen=m17a-minfo"),
+    ("06-info-direct", "Message information: to this radio, with the character count", "impl", True,
+     f"m17apps:msg,4X1ABC,שלום {CHATS} ok ok", "expect:screen=m17a-minfo"),
+    ("07-info-not-recorded", "Message information: destination not recorded (older record)", "impl", False,
+     f"m17apps:bmsg,4X1ABC,Saved_by_an_older_build m17apps:nodst {CHATS} ok ok", "expect:screen=m17a-minfo"),
+    ("08-info-after-restart", "Message information after a restart", "impl", True,
+     f"m17apps:msg,4Z5XYZ,Before_the_restart m17apps:restart {CHATS} ok ok", "expect:screen=m17a-minfo"),
+    ("09-bcast-reply-sender", "Broadcast actions: reply to the sender only", "impl", True, f"{B2} {CHATS} ok ctx",
+     "expect:screen=m17a-mact"),
+    ("10-unknown-sender", "Unknown sender: its own conversation", "impl", True, f"m17apps:msg,0,anon {CHATS}",
+     "expect:m17a_cv_n=1"),
+    ("11-unknown-actions", "Unknown sender: no reply offered", "impl", True, f"m17apps:msg,0,anon {CHATS} ok ctx",
+     "expect:screen=m17a-mact"),
+    ("12-hebrew-chat", "Hebrew conversation", "impl", True, f"{HE_CHAT} {CHATS} ok", "expect:screen=m17a-chat"),
+    ("13-search-final", "Search: שלום typed without the final mem finds שלום", "impl", True,
+     f"m17apps:msg,4X1ABC,שלום_לכולם {CHATS} {menu_row(6, 1)} {HE_SHALOM}", "expect:screen=m17a-search"),
+    ("14-search-digits", "Search for numbers (08)", "impl", True, f"{MIX} {CHATS} {menu_row(5, 1)} long:0 long:8 ok",
+     "expect:screen=m17a-search"),
+    ("15-search-en", "Search, English (layout ABC)", "impl", False,
+     f"{MIX} {CHATS} {menu_row(5, 1)} ctx 6 6 3 3 8 ok ok", "expect:screen=m17a-search"),
+    ("16-search-input-mixed", "Search editor: Hebrew letters and digits", "impl", False,
+     f"{MIX} {CHATS} {menu_row(5, 1)} 8 8 8 5 5 5 5 long:2 long:0", "expect:screen=m17a-input"),
+    ("17-unread", "Chats filtered: unread", "impl", True, f"{MIX} {B2} {CHATS} 0", "expect:m17a_cv_filter=unread"),
+    ("18-favorite", "A favorite conversation first", "impl", True,
+     f"{MIX} {CHATS} down ctx down down down down ok", ""),
+    ("19-draft", "A draft kept in the list", "impl", True,
+     "m17apps:msg,4X1ABC,Hi " + f"{CHATS} ok ctx ok long:5 long:5 ok back back", "expect:m17a_cv_draft=yes"),
+    ("20-quick-he", "Quick replies: the Hebrew set", "impl", True, f"{QHE} {CHATS} {menu_row(0, 4)}",
+     "expect:screen=m17a-qr"),
+    ("21-quick-en", "Quick replies: the English set", "impl", True, f"{QEN} {CHATS} {menu_row(0, 4)}",
+     "expect:screen=m17a-qr"),
+    ("22-quick-preview", "Quick reply preview: duplicate, move up, move down", "impl", True,
+     f"{QHE} {CHATS} {menu_row(0, 4)} ok", "expect:screen=m17a-qprev"),
+    ("23-quick-duplicated", "Quick reply duplicated below the original", "impl", False,
+     f"{QPARTIAL} {CHATS} {menu_row(0, 4)} ok down down down down ok", "expect:m17a_cv_qrow=1"),
+    ("24-quick-moved", "Quick reply moved down", "impl", False,
+     f"{QHE} {CHATS} {menu_row(0, 4)} ok" + " down" * 6 + " ok", "expect:m17a_cv_qrow=1"),
+    ("25-quick-edit", "Quick reply: edit it into a message (nothing is sent)", "impl", True,
+     f"{QHE} {CHATS} {menu_row(0, 4)} ok down ok", "expect:screen=m17a-input"),
+    ("26-quick-delete", "Quick reply: delete asks first", "impl", True,
+     f"{QHE} {CHATS} {menu_row(0, 4)} ok down down down ok", "expect:screen=m17a-confirm"),
+    ("27-chat-delete", "Delete a chat: the confirmation", "impl", True,
+     f"{MIX} {CHATS} down ctx down down down down down ok", "expect:screen=m17a-confirm"),
+    ("28-empty", "Chats, empty", "impl", True, CHATS, "expect:m17a_cv_n=0"),
+    ("29-full", "Full inbox (12 received; the oldest dropped)", "impl", True, f"{FULL} {CHATS}", "expect:m17a_inbox=12"),
+    ("30-failed", "A failed message", "impl", True, f"{FAILED} {CHATS} ok", "expect:m17a_cv_ds=FAILED"),
+    ("31-uncertain", "Delivery unknown (no receipt in time)", "impl", True, f"{UNCERTAIN} {CHATS} ok ok",
+     "expect:m17a_cv_ds=UNCERTAIN"),
+    ("32-no-time", "Missing timestamp", "impl", True, f"{NOTIME} {CHATS} ok ok", ""),
+    ("33-voice-list", "CONCEPT: voice messages (synthetic, no audio)", "concept", False, f"{CHATS} {menu_row(0, 6)}",
+     "expect:screen=m17a-vconcept"),
+    ("34-voice-playing", "CONCEPT: playing (a simulated position)", "concept", False,
+     f"{CHATS} {menu_row(0, 6)} ok", "expect:m17a_cv_vplay=0"),
+    ("35-voice-codec", "CONCEPT: unsupported codec", "concept", False,
+     f"{CHATS} {menu_row(0, 6)} down down down down ok", "expect:toast=*"),
+]
+THEMES19B = [("01-list-everyone", f"{MIX} {B2} {CHATS}"), ("12-hebrew-chat", f"{HE_CHAT} {CHATS} ok"),
+             ("05-info-broadcast", f"{B2} {CHATS} ok ok")]
+
+
 # the packet sends each flow's own setup makes (the UI may add none). A voice-route message makes none: it waits for
 # the operator's next 1600 PTT
 def setup_sends(script: str) -> int:
@@ -438,6 +520,133 @@ def write_pdf(out, results):
         pages[0].save(out / "gallery.pdf", save_all=True, append_images=pages[1:])
 
 
+def build_before(tree: pathlib.Path) -> pathlib.Path:
+    """The Phase 19A simulator (develop's sources and overlays 0001-0900, with this phase's simulator commands) for
+    the before/after pairs. tree: a RadioFoundry tree prepared that way (docs/phase19b/TEST_RESULTS.md, gallery)"""
+    host = tree / "tests" / "host"
+    exe = host / "sim-19a-develop"
+    if not exe.exists():
+        r = sh(["make", "-s", "-B", "m17lReasonsHe", f"M17L_DM32={LEAN}", "M17L_CONTACTS=1", "M17L_MSG_V2=1"], host,
+               timeout=900)
+        if r.returncode != 0:
+            sys.exit(f"before simulator build failed\n{r.stderr[-3000:]}")
+        (host / "m17lReasonsHe").replace(exe)
+    return exe
+
+
+def cmd_gallery19b(a) -> int:
+    host = host_dir(a.tree)
+    out = pathlib.Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    commit = a.commit or sh(["git", "rev-parse", "--short", "HEAD"], ROOT).stdout.strip()
+    after = build(host, True)
+    before = build_before(pathlib.Path(a.before_tree)) if a.before_tree else None
+    results, fails = [], 0
+    for sid, title, kind, has_before, script, checks in GALLERY19B:
+        for lang in ("en", "he"):
+            c = checks if lang == "en" else " ".join(x for x in checks.split() if "shows=" not in x)
+            png = out / lang / f"{sid}.png"
+            png.parent.mkdir(exist_ok=True)
+            # the keypad editor (Phase 16.2) draws one glyph per cell and its cursor bar touches the glyph next to it,
+            # which the layout check reports: not applied on editor screens, inspected by eye (KNOWN_ISSUES K-19B-3)
+            lay = "" if "m17a-input" in checks else " expect:m17a_layout=0"
+            full = f"{script} {c} expect:m17a_sends={setup_sends(script)}{lay}".strip()
+            ok, msg = run(after, full, lang, png)
+            fails += not ok
+            r = {"id": sid, "title": title, "kind": kind, "lang": lang, "script": script, "checks": full, "ok": ok,
+                 "layout_check": "applied" if lay else "not applied (editor, K-19B-3)",
+                 "message": msg, "file": f"{lang}/{sid}.png"}
+            if has_before and before is not None:
+                bpng = out / "before" / lang / f"{sid}.png"
+                bpng.parent.mkdir(parents=True, exist_ok=True)
+                bok, bmsg = run(before, script, lang, bpng)
+                r["before"] = f"before/{lang}/{sid}.png" if bok else None
+                r["before_message"] = bmsg
+            results.append(r)
+            print(f"{'ok  ' if ok else 'FAIL'} {lang} {sid}" + ("" if ok else f": {msg}"))
+    for sid, script in THEMES19B:
+        png = out / "themes" / f"light-{sid}.png"
+        png.parent.mkdir(exist_ok=True)
+        ok, msg = run(after, f"theme:light {script} expect:m17a_layout=0", "he", png)
+        fails += not ok
+        results.append({"id": f"light-{sid}", "title": f"{sid}, light theme (Hebrew)", "kind": "impl", "lang": "he",
+                        "script": script, "checks": "expect:m17a_layout=0", "ok": ok, "message": msg,
+                        "file": f"themes/light-{sid}.png"})
+    (out / "results.json").write_text(json.dumps({"label": "SIMULATION", "commit": commit, "profile":
+                                                  "m17link-lean switches with Messenger V2 on (simulator only)",
+                                                  "before": "Phase 19A, develop" if before else None,
+                                                  "screens": results}, ensure_ascii=False, indent=1))
+    write_html19b(out, results, commit)
+    write_pdf19b(out, results)
+    print(f"# gallery 19B: {len(results)} screens, {fails} failed; {out / 'index.html'}")
+    return 1 if fails else 0
+
+
+def write_html19b(out, results, commit):
+    e = html.escape
+    def fig(src, cap, cls=""):
+        return (f'<figure class="{cls}"><img src="{e(src)}" width="240" height="320" alt="{e(cap)}">'
+                f'<figcaption>{cap}</figcaption></figure>')
+    rows = []
+    for r in results:
+        tag = ('<span class="c">CONCEPT: simulator only, synthetic data, no audio</span>' if r["kind"] == "concept"
+               else '<span class="i">IMPLEMENTED (radio UI code)</span>')
+        cap = (f'<b>{e(r["id"])}</b> {e(r["lang"].upper())}<br>{e(r["title"])}<br>{tag}<br>'
+               f'<small>{"checks passed" if r["ok"] else "CHECK FAILED"}'
+               f'{"" if r.get("layout_check", "applied") == "applied" else "; layout check not applied (K-19B-3)"}</small>')
+        cells = ""
+        if r.get("before"):
+            cells += fig(r["before"], f'<b>BEFORE</b> (Phase 19A, develop)<br>{e(r["title"])}', "before")
+        cells += fig(r["file"], cap, ("concept " if r["kind"] == "concept" else "") + ("" if r["ok"] else "bad"))
+        rows.append(f'<div class="pair">{cells}</div>')
+    n_impl = sum(1 for r in results if r["kind"] == "impl")
+    n_con = sum(1 for r in results if r["kind"] == "concept")
+    n_pair = sum(1 for r in results if r.get("before"))
+    (out / "index.html").write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Phase 19B messenger gallery (SIMULATION)</title>
+<style>body{{font:14px sans-serif;margin:16px;background:#f4f4f4}}.pair{{display:inline-block;margin:6px;
+vertical-align:top;background:#fff;border:1px solid #ccc;padding:4px}}figure{{display:inline-block;margin:4px;
+vertical-align:top;width:244px}}figure.bad{{outline:3px solid #c00}}figure.concept img{{outline:3px dashed #a00}}
+figure.before img{{opacity:.92;outline:2px solid #888}}img{{image-rendering:pixelated}}small{{color:#555}}
+.c{{color:#a00;font-weight:bold}}.i{{color:#060}}</style>
+<h1>Phase 19B messenger: simulator screens</h1>
+<p><b>SIMULATION.</b> Every screen is a capture of the radio's own UI code built for RadioFoundry's host simulator
+(m17link-lean switches with Messenger V2 on, which no shipped profile but m17link-experimental carries), 240x320,
+driven by scripted keys on synthetic messages. None is a photograph of a radio and none is hardware verified. Each
+capture ran its checks, including that no step sent anything (expect:m17a_sends) and that nothing is drawn outside the
+screen (expect:m17a_layout=0). Source commit {e(commit)}. {n_impl} implemented captures, {n_con} concept captures,
+{n_pair} with a BEFORE capture from the Phase 19A simulator built from develop.
+Data: <a href="results.json">results.json</a>.</p>
+{''.join(rows)}
+</html>
+""", encoding="utf-8")
+
+
+def write_pdf19b(out, results):
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        return
+    items = []
+    for r in results:
+        if r.get("before"):
+            items.append((r["before"], f"{r['id']} {r['lang']} BEFORE (19A)"))
+        items.append((r["file"], f"{r['id']} {r['lang']} {'CONCEPT' if r['kind'] == 'concept' else '19B'}"))
+    pages, per = [], 8
+    for i in range(0, len(items), per):
+        page = Image.new("RGB", (4 * 260 + 20, 2 * 360 + 40), "white")
+        d = ImageDraw.Draw(page)
+        d.text((10, 8), "Phase 19B messenger, SIMULATION (host simulator, synthetic data). CONCEPT = not implemented",
+               fill="black")
+        for j, (f, cap) in enumerate(items[i:i + per]):
+            x, y = 10 + (j % 4) * 260, 30 + (j // 4) * 360
+            page.paste(Image.open(out / f).convert("RGB"), (x, y))
+            d.text((x, y + 324), cap, fill="red" if "CONCEPT" in cap else "black")
+        pages.append(page)
+    if pages:
+        pages[0].save(out / "gallery.pdf", save_all=True, append_images=pages[1:])
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--tree", default=os.environ.get("M17LINK_FW_TREE", str(ROOT / "firmware" / "_work" / "pr")))
@@ -451,8 +660,14 @@ def main() -> int:
     g = sub.add_parser("gallery")
     g.add_argument("--out", default=str(ROOT / "docs" / "development" / "ui-previews" / "phase19a"))
     g.add_argument("--commit", default=None)
+    g2 = sub.add_parser("gallery19b")
+    g2.add_argument("--out", default=str(ROOT / "docs" / "development" / "ui-previews" / "phase19b"))
+    g2.add_argument("--before-tree", default=os.environ.get("M17LINK_BEFORE_TREE"),
+                    help="a RadioFoundry tree with develop's sources and overlays 0001-0900 (the before captures)")
+    g2.add_argument("--commit", default=None)
     a = ap.parse_args()
-    return {"list": cmd_list, "flows": cmd_flows, "demo": cmd_demo, "gallery": cmd_gallery}[a.cmd](a)
+    return {"list": cmd_list, "flows": cmd_flows, "demo": cmd_demo, "gallery": cmd_gallery,
+            "gallery19b": cmd_gallery19b}[a.cmd](a)
 
 
 if __name__ == "__main__":
