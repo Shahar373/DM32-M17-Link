@@ -1,0 +1,27 @@
+DM32-M17-Link device diagnostics (SYNTHETIC)  overall: WARN
+collected 2026-12-01T09:00:00Z  source phase27a:missing_fields  label missing_fields
+compatibility: OK (firmware schema 1, tool 1.0.0)
+
+firmware   rc1-synthetic  commit 0606f3fe  profile m17link-preview  built 2025-12-16T00:00:00Z
+hardware   DM-32UV  preset custom  diagnostics 1.0.0 level full
+uptime     0d 00:10:00  last reset power
+heap       free 4300 B  lowest unknown of 33152 B  [UNKNOWN]
+stacks     lowest 248 B (IDLE)  [PASS]  source m17_stack
+             IDLE          248 B  PASS
+             input         524 B  PASS
+             dmrrf         564 B  PASS
+             Tmr_Svc       660 B  PASS
+             ui            768 B  PASS
+             start         824 B  PASS
+             dmr           836 B  PASS
+             radio         864 B  PASS
+             host         1356 B  PASS
+             audio        1748 B  PASS
+battery    unknown  unknown  ok  charging unknown
+gps        present 1 enabled 1 fix 1 satellites 8 fix age 900 ms  (no coordinates)
+messages   inbox 3/12 sent 1/8  (no contents)
+audio      NOT ANSWERED by a full-level radio (m17_diag_audio: absent): a partial snapshot
+audio test recorded mode 3200 last error none  codec 6050/unknown us  cycles 1 errors 0  (telemetry v1, no audio)
+errors     0/16 entries, 0 events, 0 lost, worst unknown
+
+unknown (12): identity.version_line, reset.requested_by, reset.previous_uptime_ms, reset.crash_kind, reset.crash_task, memory.heap_min_free_b, memory.heap_peak_used_pct, battery.voltage_mv, battery.percent, battery.charging, audio_test.pool_used, audio_test.codec_max_us

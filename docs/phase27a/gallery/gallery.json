@@ -1,0 +1,438 @@
+{
+ "evidence": "SIMULATION",
+ "simulator": "uiSimRC1 (overlay 1500)",
+ "items": [
+  {
+   "id": "home",
+   "en": "Home (E.3)",
+   "he": "מסך הבית (E.3)",
+   "lang": "en",
+   "theme": "dark",
+   "png": "png/en-dark-home.png",
+   "keys": ""
+  },
+  {
+   "id": "m17",
+   "en": "M17 screen (Hub 8)",
+   "he": "מסך M17 (מרכז 8)",
+   "lang": "en",
+   "theme": "dark",
+   "png": "png/en-dark-m17.png",
+   "keys": "ok 8"
+  },
+  {
+   "id": "m17-rows",
+   "en": "M17 screen: Audio Test and Device info rows",
+   "he": "מסך M17: שורות בדיקת שמע ומידע מכשיר",
+   "lang": "en",
+   "theme": "dark",
+   "png": "png/en-dark-m17-rows.png",
+   "keys": "ok 8, then Down 7 times"
+  },
+  {
+   "id": "atest",
+   "en": "Audio Test menu",
+   "he": "תפריט בדיקת שמע",
+   "lang": "en",
+   "theme": "dark",
+   "png": "png/en-dark-atest.png",
+   "keys": "ok 8 8"
+  },
+  {
+   "id": "atest-meter",
+   "en": "Audio Test: microphone level meter",
+   "he": "בדיקת שמע: מד עוצמת מיקרופון",
+   "lang": "en",
+   "theme": "dark",
+   "png": "png/en-dark-atest-meter.png",
+   "keys": "ok 8 8, OK"
+  },
+  {
+   "id": "atest-recording",
+   "en": "Audio Test: recording (Codec 2 3200)",
+   "he": "בדיקת שמע: הקלטה (Codec 2 3200)",
+   "lang": "en",
+   "theme": "dark",
+   "png": "png/en-dark-atest-recording.png",
+   "keys": "ok 8 8, Down Down, OK"
+  },
+  {
+   "id": "atest-recorded",
+   "en": "Audio Test: recording ready",
+   "he": "בדיקת שמע: ההקלטה מוכנה",
+   "lang": "en",
+   "theme": "dark",
+   "png": "png/en-dark-atest-recorded.png",
+   "keys": "... OK to stop"
+  },
+  {
+   "id": "atest-playing",
+   "en": "Audio Test: playback",
+   "he": "בדיקת שמע: השמעה",
+   "lang": "en",
+   "theme": "dark",
+   "png": "png/en-dark-atest-playing.png",
+   "keys": "Back, Down Down, OK"
+  },
+  {
+   "id": "atest-ptt",
+   "en": "Audio Test: stopped by the PTT",
+   "he": "בדיקת שמע: נעצרה בלחיצת PTT",
+   "lang": "en",
+   "theme": "dark",
+   "png": "png/en-dark-atest-ptt.png",
+   "keys": "PTT during a recording"
+  },
+  {
+   "id": "devinfo",
+   "en": "Device info",
+   "he": "מידע מכשיר",
+   "lang": "en",
+   "theme": "dark",
+   "png": "png/en-dark-devinfo.png",
+   "keys": "ok 8 9"
+  },
+  {
+   "id": "devinfo-more",
+   "en": "Device info, scrolled",
+   "he": "מידע מכשיר, גלילה",
+   "lang": "en",
+   "theme": "dark",
+   "png": "png/en-dark-devinfo-more.png",
+   "keys": "ok 8 9, Down 12 times"
+  },
+  {
+   "id": "chats",
+   "en": "Chats (Messenger V2)",
+   "he": "שיחות (Messenger V2)",
+   "lang": "en",
+   "theme": "dark",
+   "png": "png/en-dark-chats.png",
+   "keys": "ok 8 1"
+  },
+  {
+   "id": "home",
+   "en": "Home (E.3)",
+   "he": "מסך הבית (E.3)",
+   "lang": "en",
+   "theme": "light",
+   "png": "png/en-light-home.png",
+   "keys": ""
+  },
+  {
+   "id": "m17",
+   "en": "M17 screen (Hub 8)",
+   "he": "מסך M17 (מרכז 8)",
+   "lang": "en",
+   "theme": "light",
+   "png": "png/en-light-m17.png",
+   "keys": "ok 8"
+  },
+  {
+   "id": "m17-rows",
+   "en": "M17 screen: Audio Test and Device info rows",
+   "he": "מסך M17: שורות בדיקת שמע ומידע מכשיר",
+   "lang": "en",
+   "theme": "light",
+   "png": "png/en-light-m17-rows.png",
+   "keys": "ok 8, then Down 7 times"
+  },
+  {
+   "id": "atest",
+   "en": "Audio Test menu",
+   "he": "תפריט בדיקת שמע",
+   "lang": "en",
+   "theme": "light",
+   "png": "png/en-light-atest.png",
+   "keys": "ok 8 8"
+  },
+  {
+   "id": "atest-meter",
+   "en": "Audio Test: microphone level meter",
+   "he": "בדיקת שמע: מד עוצמת מיקרופון",
+   "lang": "en",
+   "theme": "light",
+   "png": "png/en-light-atest-meter.png",
+   "keys": "ok 8 8, OK"
+  },
+  {
+   "id": "atest-recording",
+   "en": "Audio Test: recording (Codec 2 3200)",
+   "he": "בדיקת שמע: הקלטה (Codec 2 3200)",
+   "lang": "en",
+   "theme": "light",
+   "png": "png/en-light-atest-recording.png",
+   "keys": "ok 8 8, Down Down, OK"
+  },
+  {
+   "id": "atest-recorded",
+   "en": "Audio Test: recording ready",
+   "he": "בדיקת שמע: ההקלטה מוכנה",
+   "lang": "en",
+   "theme": "light",
+   "png": "png/en-light-atest-recorded.png",
+   "keys": "... OK to stop"
+  },
+  {
+   "id": "atest-playing",
+   "en": "Audio Test: playback",
+   "he": "בדיקת שמע: השמעה",
+   "lang": "en",
+   "theme": "light",
+   "png": "png/en-light-atest-playing.png",
+   "keys": "Back, Down Down, OK"
+  },
+  {
+   "id": "atest-ptt",
+   "en": "Audio Test: stopped by the PTT",
+   "he": "בדיקת שמע: נעצרה בלחיצת PTT",
+   "lang": "en",
+   "theme": "light",
+   "png": "png/en-light-atest-ptt.png",
+   "keys": "PTT during a recording"
+  },
+  {
+   "id": "devinfo",
+   "en": "Device info",
+   "he": "מידע מכשיר",
+   "lang": "en",
+   "theme": "light",
+   "png": "png/en-light-devinfo.png",
+   "keys": "ok 8 9"
+  },
+  {
+   "id": "devinfo-more",
+   "en": "Device info, scrolled",
+   "he": "מידע מכשיר, גלילה",
+   "lang": "en",
+   "theme": "light",
+   "png": "png/en-light-devinfo-more.png",
+   "keys": "ok 8 9, Down 12 times"
+  },
+  {
+   "id": "chats",
+   "en": "Chats (Messenger V2)",
+   "he": "שיחות (Messenger V2)",
+   "lang": "en",
+   "theme": "light",
+   "png": "png/en-light-chats.png",
+   "keys": "ok 8 1"
+  },
+  {
+   "id": "home",
+   "en": "Home (E.3)",
+   "he": "מסך הבית (E.3)",
+   "lang": "he",
+   "theme": "dark",
+   "png": "png/he-dark-home.png",
+   "keys": ""
+  },
+  {
+   "id": "m17",
+   "en": "M17 screen (Hub 8)",
+   "he": "מסך M17 (מרכז 8)",
+   "lang": "he",
+   "theme": "dark",
+   "png": "png/he-dark-m17.png",
+   "keys": "ok 8"
+  },
+  {
+   "id": "m17-rows",
+   "en": "M17 screen: Audio Test and Device info rows",
+   "he": "מסך M17: שורות בדיקת שמע ומידע מכשיר",
+   "lang": "he",
+   "theme": "dark",
+   "png": "png/he-dark-m17-rows.png",
+   "keys": "ok 8, then Down 7 times"
+  },
+  {
+   "id": "atest",
+   "en": "Audio Test menu",
+   "he": "תפריט בדיקת שמע",
+   "lang": "he",
+   "theme": "dark",
+   "png": "png/he-dark-atest.png",
+   "keys": "ok 8 8"
+  },
+  {
+   "id": "atest-meter",
+   "en": "Audio Test: microphone level meter",
+   "he": "בדיקת שמע: מד עוצמת מיקרופון",
+   "lang": "he",
+   "theme": "dark",
+   "png": "png/he-dark-atest-meter.png",
+   "keys": "ok 8 8, OK"
+  },
+  {
+   "id": "atest-recording",
+   "en": "Audio Test: recording (Codec 2 3200)",
+   "he": "בדיקת שמע: הקלטה (Codec 2 3200)",
+   "lang": "he",
+   "theme": "dark",
+   "png": "png/he-dark-atest-recording.png",
+   "keys": "ok 8 8, Down Down, OK"
+  },
+  {
+   "id": "atest-recorded",
+   "en": "Audio Test: recording ready",
+   "he": "בדיקת שמע: ההקלטה מוכנה",
+   "lang": "he",
+   "theme": "dark",
+   "png": "png/he-dark-atest-recorded.png",
+   "keys": "... OK to stop"
+  },
+  {
+   "id": "atest-playing",
+   "en": "Audio Test: playback",
+   "he": "בדיקת שמע: השמעה",
+   "lang": "he",
+   "theme": "dark",
+   "png": "png/he-dark-atest-playing.png",
+   "keys": "Back, Down Down, OK"
+  },
+  {
+   "id": "atest-ptt",
+   "en": "Audio Test: stopped by the PTT",
+   "he": "בדיקת שמע: נעצרה בלחיצת PTT",
+   "lang": "he",
+   "theme": "dark",
+   "png": "png/he-dark-atest-ptt.png",
+   "keys": "PTT during a recording"
+  },
+  {
+   "id": "devinfo",
+   "en": "Device info",
+   "he": "מידע מכשיר",
+   "lang": "he",
+   "theme": "dark",
+   "png": "png/he-dark-devinfo.png",
+   "keys": "ok 8 9"
+  },
+  {
+   "id": "devinfo-more",
+   "en": "Device info, scrolled",
+   "he": "מידע מכשיר, גלילה",
+   "lang": "he",
+   "theme": "dark",
+   "png": "png/he-dark-devinfo-more.png",
+   "keys": "ok 8 9, Down 12 times"
+  },
+  {
+   "id": "chats",
+   "en": "Chats (Messenger V2)",
+   "he": "שיחות (Messenger V2)",
+   "lang": "he",
+   "theme": "dark",
+   "png": "png/he-dark-chats.png",
+   "keys": "ok 8 1"
+  },
+  {
+   "id": "home",
+   "en": "Home (E.3)",
+   "he": "מסך הבית (E.3)",
+   "lang": "he",
+   "theme": "light",
+   "png": "png/he-light-home.png",
+   "keys": ""
+  },
+  {
+   "id": "m17",
+   "en": "M17 screen (Hub 8)",
+   "he": "מסך M17 (מרכז 8)",
+   "lang": "he",
+   "theme": "light",
+   "png": "png/he-light-m17.png",
+   "keys": "ok 8"
+  },
+  {
+   "id": "m17-rows",
+   "en": "M17 screen: Audio Test and Device info rows",
+   "he": "מסך M17: שורות בדיקת שמע ומידע מכשיר",
+   "lang": "he",
+   "theme": "light",
+   "png": "png/he-light-m17-rows.png",
+   "keys": "ok 8, then Down 7 times"
+  },
+  {
+   "id": "atest",
+   "en": "Audio Test menu",
+   "he": "תפריט בדיקת שמע",
+   "lang": "he",
+   "theme": "light",
+   "png": "png/he-light-atest.png",
+   "keys": "ok 8 8"
+  },
+  {
+   "id": "atest-meter",
+   "en": "Audio Test: microphone level meter",
+   "he": "בדיקת שמע: מד עוצמת מיקרופון",
+   "lang": "he",
+   "theme": "light",
+   "png": "png/he-light-atest-meter.png",
+   "keys": "ok 8 8, OK"
+  },
+  {
+   "id": "atest-recording",
+   "en": "Audio Test: recording (Codec 2 3200)",
+   "he": "בדיקת שמע: הקלטה (Codec 2 3200)",
+   "lang": "he",
+   "theme": "light",
+   "png": "png/he-light-atest-recording.png",
+   "keys": "ok 8 8, Down Down, OK"
+  },
+  {
+   "id": "atest-recorded",
+   "en": "Audio Test: recording ready",
+   "he": "בדיקת שמע: ההקלטה מוכנה",
+   "lang": "he",
+   "theme": "light",
+   "png": "png/he-light-atest-recorded.png",
+   "keys": "... OK to stop"
+  },
+  {
+   "id": "atest-playing",
+   "en": "Audio Test: playback",
+   "he": "בדיקת שמע: השמעה",
+   "lang": "he",
+   "theme": "light",
+   "png": "png/he-light-atest-playing.png",
+   "keys": "Back, Down Down, OK"
+  },
+  {
+   "id": "atest-ptt",
+   "en": "Audio Test: stopped by the PTT",
+   "he": "בדיקת שמע: נעצרה בלחיצת PTT",
+   "lang": "he",
+   "theme": "light",
+   "png": "png/he-light-atest-ptt.png",
+   "keys": "PTT during a recording"
+  },
+  {
+   "id": "devinfo",
+   "en": "Device info",
+   "he": "מידע מכשיר",
+   "lang": "he",
+   "theme": "light",
+   "png": "png/he-light-devinfo.png",
+   "keys": "ok 8 9"
+  },
+  {
+   "id": "devinfo-more",
+   "en": "Device info, scrolled",
+   "he": "מידע מכשיר, גלילה",
+   "lang": "he",
+   "theme": "light",
+   "png": "png/he-light-devinfo-more.png",
+   "keys": "ok 8 9, Down 12 times"
+  },
+  {
+   "id": "chats",
+   "en": "Chats (Messenger V2)",
+   "he": "שיחות (Messenger V2)",
+   "lang": "he",
+   "theme": "light",
+   "png": "png/he-light-chats.png",
+   "keys": "ok 8 1"
+  }
+ ]
+}

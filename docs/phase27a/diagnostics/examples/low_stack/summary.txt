@@ -1,0 +1,28 @@
+DM32-M17-Link device diagnostics (SYNTHETIC)  overall: WARN
+collected 2026-12-01T09:00:00Z  source phase27a:low_stack  label low_stack
+compatibility: OK (firmware schema 1, tool 1.0.0)
+
+firmware   rc1-synthetic  commit 0606f3fe  profile m17link-preview  built 2025-12-16T00:00:00Z
+hardware   DM-32UV  preset custom  diagnostics 1.0.0 level full
+uptime     0d 00:10:00  last reset power
+heap       free 4300 B  lowest 4012 B of 33152 B  [PASS]
+stacks     lowest 96 B (radio)  [WARN]  source m17_stack
+             radio          96 B  WARN
+             IDLE          248 B  PASS
+             input         524 B  PASS
+             dmrrf         564 B  PASS
+             Tmr_Svc       660 B  PASS
+             ui            768 B  PASS
+             start         824 B  PASS
+             dmr           836 B  PASS
+             gps          1116 B  PASS
+             host         1356 B  PASS
+             audio        1748 B  PASS
+battery    7920 mV  82 %  ok  charging unknown
+gps        present 1 enabled 1 fix 1 satellites 8 fix age 900 ms  (no coordinates)
+messages   inbox 3/12 sent 1/8  (no contents)
+audio      Codec 2 3200  enc 6100/9800 us  dec 3900/6400 us  underruns 0 late 0
+audio test recorded mode 3200 last error none  codec 6050/9700 us  cycles 1 errors 0  (telemetry v1, no audio)
+errors     0/16 entries, 0 events, 0 lost, worst unknown
+
+unknown (13): identity.version_line, reset.requested_by, reset.previous_uptime_ms, reset.crash_kind, reset.crash_task, battery.charging, audio.test_state, audio.enc_cycles, audio.dec_cycles, audio.peak_us, audio.saturations, audio.buffer_used, audio.buffer_capacity

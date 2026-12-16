@@ -1,0 +1,14 @@
+{
+ "evidence": "HOST, SYNTHETIC",
+ "seed": 27,
+ "snapshots": 10000,
+ "failures": 0,
+ "first_failures": [],
+ "grades": {
+  "WARN": 2077,
+  "FAIL": 1193,
+  "PASS": 5257,
+  "UNKNOWN": 1473
+ },
+ "seconds": 4.2
+}

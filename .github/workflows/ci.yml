@@ -188,6 +188,17 @@ jobs:
         run: python tools/repo/make_project_dashboard.py --check
       - name: The generated Phase 25.1 reports match their recorded data (BUILD_MATRIX, MEMORY, STACK, dashboard)
         run: python tools/phase25_1/make_reports.py --check
+      - name: "Device diagnostics (Phase 26A; synthetic, no radio): collector, backup audit, hardware kit, C module under ASan/UBSan, the Audio Test bridge"
+        run: |
+          python -m pytest -q -p no:cacheprovider -rs tests/device_diagnostics
+          tests/device_diagnostics/c/run.sh
+          M17L_ATEST_SRC=firmware/apps tests/device_diagnostics/c/run.sh
+          python tools/device-diagnostics/make_dashboard.py --check
+          python tools/device-diagnostics/make_kit.py --check
+      - name: "Audio Test host checks (Phase 22C): levels 1-3, 1,000 record/play cycles, fuzz, ASan + UBSan"
+        run: tests/audio-selftest/run_all.sh "$RUNNER_TEMP/atest"
+      - name: The generated Phase 27A reports and evaluation package manifest match their recorded data
+        run: python tools/phase27a/make_reports.py --check
 
   sanitizers:
     runs-on: ubuntu-24.04
@@ -462,6 +473,21 @@ jobs:
           if (-not (Test-Path (Join-Path $rep "report.html"))) { throw "no report.html" }
           Get-ChildItem $rep | ForEach-Object { Write-Host "  report: $($_.Name) $($_.Length)" }
           exit 0  # an expected non-zero exit above would otherwise end the step as a failure
+      - name: "Device diagnostics (Phase 26A): START_DIAGNOSTICS_DEMO.bat offline (SYNTHETIC), and COLLECT_DIAGNOSTICS.bat with no port stops before any connection"
+        shell: pwsh
+        run: |
+          $dd = Join-Path $env:LABS "tools\device-diagnostics"
+          $out = & cmd.exe /d /c "`"$dd\START_DIAGNOSTICS_DEMO.bat`" < nul 2>&1" | Out-String
+          $rc = $LASTEXITCODE
+          Write-Host $out
+          if ($rc -ne 0) { throw "START_DIAGNOSTICS_DEMO.bat failed ($rc)" }
+          if (-not (Get-ChildItem -Recurse (Join-Path $dd "results") -Filter *.html)) { throw "the demo wrote no report" }
+          $out = & cmd.exe /d /c "`"$dd\COLLECT_DIAGNOSTICS.bat`" < nul 2>&1" | Out-String
+          $rc = $LASTEXITCODE
+          Write-Host $out
+          if ($rc -ne 2) { throw "COLLECT_DIAGNOSTICS.bat without a port: exit $rc, expected 2 (refused before connecting)" }
+          if ($out -match "Type READ") { throw "it reached the connection question without a port" }
+          exit 0  # the expected exit 2 above would otherwise end the step as a failure
       - name: Analyzer, capacity model and dashboard tests on Windows (pytest)
         shell: pwsh
         run: |
@@ -505,8 +531,8 @@ jobs:
       - name: Build and check the RX+TX profiles (TX guard proofs; images are not uploaded)
         run: |
           set -o pipefail
-          firmware/scripts/build_profiles.sh m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net | tee build-checks-rxtx.txt
-          for p in m17link-daily m17link-integration m17link-experimental; do
+          firmware/scripts/build_profiles.sh m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net m17link-preview | tee build-checks-rxtx.txt
+          for p in m17link-daily m17link-integration m17link-experimental m17link-preview; do
             python tools/preflight/m17link_preflight.py --rxtx --release-only --firmware firmware/_work/pr/build/m17link-$p --json pf-$p.json
             python tools/preflight/check_fw_report.py pf-$p.json
           done
@@ -517,24 +543,42 @@ jobs:
       - name: Stack check of the RX+TX images (static worst case per task)
         run: |
           set -o pipefail
-          for p in m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net; do
+          for p in m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net m17link-preview; do
             (cd firmware/_work/pr && make -s BOARD=dm32 BUILD=build/m17link-$p \
               CSKY_GCC_DIR="$GITHUB_WORKSPACE/firmware/_work/toolchain/opt/csky-elf/bin/" \
               $(../../scripts/build_profiles.sh --vars $p) stack-check) | tee stack-$p.txt
             grep -q "every task fits" stack-$p.txt
           done
           # Phase 11.11: the UI task keeps at least 384 bytes free in the Hebrew UI profiles
-          for p in m17link-integration m17link-experimental; do
+          for p in m17link-integration m17link-experimental m17link-preview; do
             free=$(awk '$1 == "ui" {print $8}' stack-$p.txt)
             echo "$p: ui task free $free bytes"; [ "$free" -ge 384 ]
           done
           # Phase 16C: evidence-based floors per task (measured free minus 32 B), on top of "every task fits"
           python tools/fwmatrix/stack_gate.py --floors firmware/stack_floors.json \
-            $(for p in m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net; do echo "$p=stack-$p.txt"; done)
+            $(for p in m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net m17link-preview; do echo "$p=stack-$p.txt"; done)
       - name: "Combined evaluation build (Phase 25.1): Lean + Home E.3 + Messenger V2, held to the lean floors and reserves (never a profile default)"
         run: |
           python tools/phase25_1/eval_matrix.py --only D --out "$RUNNER_TEMP/eval25.json"
           python -c "import json,sys; r=json.load(open(sys.argv[1]))['configs'][0]; print({k: r[k] for k in ('flash_used','ram_used','stack_gate','flash_reserve_ok','ram_reserve_ok','e3_linked','msg_v2')}); assert r['e3_linked'] and r['msg_v2']" "$RUNNER_TEMP/eval25.json"
+      - name: "Preview 1 RC1 (Phase 27A): m17link-preview as shipped (Audio Test 3 + diagnostics 2) and the Phase 25B Preview, held to the m17link-preview floors and the reserves; the modules must be linked exactly as switched"
+        run: |
+          python tools/phase27a/rc1_matrix.py --only D A --out "$RUNNER_TEMP/rc1.json"
+          python - "$RUNNER_TEMP/rc1.json" <<'PY'
+          import json, sys
+          rows = {r["name"]: r for r in json.load(open(sys.argv[1]))["configs"]}
+          for n, r in rows.items():
+              print(n, {k: r.get(k) for k in ("flash_used", "ram_used", "stack_gate", "floors_profile", "audio_test_level",
+                                               "diag_level", "atest_linked", "devdiag_screen_linked", "section53_linked",
+                                               "atest_pool_bytes", "image_sha256")})
+              assert r["stack_gate"] == "PASS" and r["flash_reserve_ok"] and r["ram_reserve_ok"] and not r["warnings"], n
+              assert r["floors_profile"] == "m17link-preview", n
+          d, a = rows["D"], rows["A"]
+          assert (d["audio_test_level"], d["diag_level"]) == (3, 2), "the profile is not the RC1 configuration"
+          assert d["atest_linked"] and d["atest_record_linked"] and d["devdiag_screen_linked"] and d["section53_linked"]
+          assert d["atest_pool_bytes"] == 8192
+          assert not a["atest_linked"] and not a["devdiag_screen_linked"]
+          PY
       - name: Feature preservation matrix (Phase 16.1 IR3; linked symbols per profile, exit 1 on a missing or leaked feature)
         run: python3 tools/firmware-validation/feature_matrix.py --out "$RUNNER_TEMP/feature_matrix.json"
       - name: LGPL relink kit for m17link-daily (relinked image must be identical; the kit is not uploaded)
@@ -656,6 +700,18 @@ jobs:
           M17LINK_REQUIRE_SIM: "1"
           M17LINK_FW_TREE: ${{ github.workspace }}/firmware/_work/pr
         run: python -m pytest -q -p no:cacheprovider -rs tests/home-e3
+      - name: "Preview 1 (Phase 25B) and RC1 (Phase 27A): profile definition, the M17 screen with the Audio Test and Device info rows, EN/HE, dark/light, Back, no transmission (uiSimPreview, uiSimRC1)"
+        env:
+          M17LINK_REQUIRE_SIM: "1"
+          M17LINK_FW_TREE: ${{ github.workspace }}/firmware/_work/pr
+        run: |
+          python -m pytest -q -p no:cacheprovider -rs tests/preview
+          make -C firmware/_work/pr/tests/host run-m17l-rc1 run-m17l-atest run-m17l-devdiag run-m17l-devdiag-ui
+      - name: "Combined stability campaign, short (Phase 27A; seeded, ASan + UBSan simulator; the long campaign runs in long.yml)"
+        run: |
+          make -s -B -C firmware/_work/pr/tests/host SANITIZE=1 uiSimRC1
+          python tools/phase27a/stability.py --sim firmware/_work/pr/tests/host/uiSimRC1 --actions 5000 --seed 2027 \
+            --sanitizers "ASan+UBSan" --source "$GITHUB_SHA" --out "$RUNNER_TEMP/stability.json"
       - name: Flow evidence (each flow asserts m17a_sends and the layout check)
         run: |
           set -o pipefail

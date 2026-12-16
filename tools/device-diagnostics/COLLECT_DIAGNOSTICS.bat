@@ -5,7 +5,7 @@ rem READ ONLY: it lists the exact requests and asks you to type READ before it c
 rem view requests through RadioFoundry's debug client. It never flashes, transmits, changes a setting, writes the
 rem flash or reads memory by address. Nothing is uploaded: the results stay in the results folder.
 setlocal
-call "%~dp0_env.bat" || (pause & exit /b 9)
+call "%~dp0_env.bat" || ((if not defined M17_NOPAUSE pause) & exit /b 9)
 echo Serial ports on this PC (none is opened):
 %DD_PY% "%~dp0devdiag.py" ports
 set /p "PORT=Serial port of the radio cable (for example COM4): "
@@ -17,5 +17,5 @@ if defined LABEL set "ARGS=%ARGS% --label "%LABEL%""
 %DD_PY% "%~dp0devdiag.py" collect %ARGS%
 set "RC=%ERRORLEVEL%"
 echo.
-pause
+if not defined M17_NOPAUSE pause
 exit /b %RC%

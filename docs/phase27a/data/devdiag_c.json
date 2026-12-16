@@ -1,0 +1,40 @@
+{
+ "evidence": "HOST, SYNTHETIC",
+ "command": "M17L_ATEST_SRC=firmware/apps tests/device_diagnostics/c/run.sh 20000",
+ "plain": {
+  "kind": "SYNTHETIC/HOST",
+  "checks": 160,
+  "failures": 0,
+  "cycles": 20000,
+  "restarts": 19,
+  "bad_cycles": 0,
+  "widest_main_bytes": 872,
+  "widest_err_bytes": 775,
+  "widest_audio_bytes": 397,
+  "seen_main_bytes": 755,
+  "seen_err_bytes": 586,
+  "reply_max": 1024,
+  "host_us_per_cycle": 11.76,
+  "snapshot_bytes": 308,
+  "errlog_bytes": 212,
+  "state_bytes": 40
+ },
+ "sanitizers": {
+  "kind": "SYNTHETIC/HOST",
+  "checks": 160,
+  "failures": 0,
+  "cycles": 20000,
+  "restarts": 19,
+  "bad_cycles": 0,
+  "widest_main_bytes": 872,
+  "widest_err_bytes": 775,
+  "widest_audio_bytes": 397,
+  "seen_main_bytes": 755,
+  "seen_err_bytes": 586,
+  "reply_max": 1024,
+  "host_us_per_cycle": 46.04,
+  "snapshot_bytes": 308,
+  "errlog_bytes": 212,
+  "state_bytes": 40
+ }
+}
