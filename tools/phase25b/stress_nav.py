@@ -59,9 +59,9 @@ def script(rng, n):
 
 def _probe(exe, host, text, key, png):
     """read one value the simulator checks: an expectation that cannot hold prints what it got"""
-    r = subprocess.run([exe, "--geom", "240x320", "--map", "D", "--script", f"{text} expect:{key}=__probe__",
+    r = subprocess.run([exe, "--geom", "240x320", "--map", "D", "--script", f"{text} expect:{key}=PROBE",
                         "--out", str(png)], cwd=host, capture_output=True, text=True, timeout=600)
-    m = re.search(rf"expected {key}=__probe__, got (\S*)", r.stdout + r.stderr)
+    m = re.search(rf"expected {key}=PROBE, got (\S*)", r.stdout + r.stderr)
     return m.group(1) if m else None
 
 
@@ -131,7 +131,7 @@ def main():
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     exe = os.path.abspath(a.sim)
-    res = run(exe, os.path.dirname(exe), a.seed, a.actions, a.chunk, pathlib.Path(a.out).with_suffix(""))
+    res = run(exe, os.path.dirname(exe), a.seed, a.actions, a.chunk, pathlib.Path(a.out).resolve().with_suffix(""))
     res["sanitizers"] = a.sanitizers
     pathlib.Path(a.out).write_text(json.dumps(res, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"{a.actions} actions, {len(res['chunks'])} chunks, {len(res['failures'])} failed, {res['seconds']} s, "
