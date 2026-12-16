@@ -319,8 +319,9 @@ static void run_voice(void)
         uint32_t b;
         favs_ok &= m17a_voice_get(&A, favid[i], &v, &b) == M17S_OK;
     }
+    uint32_t ret_deleted = A.m.retention_deleted - ret0;   /* before flash_open below resets the model */
     printf("voice: retention: %u clips of 30 s recorded into a %u B quota, %u deleted oldest-first, %u favorites %s\n",
-           recorded, quota, A.m.retention_deleted - ret0, favs, favs_ok ? "all kept" : "LOST");
+           recorded, quota, ret_deleted, favs, favs_ok ? "all kept" : "LOST");
     REQUIRE(favs_ok, "favorites kept");
     /* fragmentation: text and voice interleaved, every other clip deleted, then one 60 s @3200 clip */
     flash_open(96, 11, false);
@@ -352,7 +353,7 @@ static void run_voice(void)
                 "\"favorites\":%u,\"favorites_kept\":%s},\"fragmentation\":{\"ok\":%s,\"gc_runs\":%u,"
                 "\"worst_append_ms\":%.2f},\"seconds\":%.1f,\"failures\":%d}\n",
                 cuts, (unsigned long long)nops, gone, kept, bad, free1 == free0 ? "true" : "false",
-                indep ? "true" : "false", recorded, A.m.retention_deleted - ret0, favs, favs_ok ? "true" : "false",
+                indep ? "true" : "false", recorded, ret_deleted, favs, favs_ok ? "true" : "false",
                 r60 == M17S_OK ? "true" : "false", S.st.gc_runs - gc0, worst, now_s() - t0, fails);
     }
     printf("voice: %s (%d failures), %.1f s\n", fails ? "FAIL" : "PASS", fails, now_s() - t0);
@@ -1348,7 +1349,7 @@ static void run_perf(void)
         /* fill to the message quota with typical text, then keep going (retention) */
         uint64_t text_bytes = 0;
         uint32_t ids[16];
-        for (uint32_t i = 0; i < kib * 20u; i++) {
+        for (uint32_t i = 0; i < kib * 6u; i++) {   /* about 1.5x the message quota at typical lengths */
             uint8_t txt[260], enc;
             uint32_t crc, id;
             uint16_t n = make_text(txt, &crc, &enc);

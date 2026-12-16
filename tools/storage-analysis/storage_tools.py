@@ -470,7 +470,7 @@ def render_html(rep, infos_obs):
         o.append("<div class='%s'>%s</div>" % (cls, T(esc(c["en"]), esc(c["he"]))))
         for wmsg in c["warnings"]:
             o.append("<div class='warn'>%s</div>" % T(esc(wmsg["en"]), esc(wmsg["he"])))
-        o.append("<table><tr><th>%s</th><td>%d (%.2f MiB)</td></tr><tr><th>SHA-256</th><td><code>%s</code></td></tr>"
+        o.append("<table><tr><th>%s</th><td><bdi dir='ltr'>%d (%.2f MiB)</bdi></td></tr><tr><th>SHA-256</th><td><code>%s</code></td></tr>"
                  "<tr><th>%s</th><td>%s</td></tr></table>" % (T("Size (bytes)", "גודל (בתים)"), f["size"],
                                                                f["size"] / 1048576, f["sha256"], T("Kind", "סוג"),
                                                                esc(f["kind"])))

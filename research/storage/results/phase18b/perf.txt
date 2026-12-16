@@ -1,0 +1,6 @@
+perf: per area (device time estimated; 4 KiB sectors; default quotas; text mix of the endurance run)
+    64 KiB:  209 msgs; add avg 34.10 max 179.9 ms; get avg 12.8 max 12.9 ms; list16 avg 6.4 ms; mount 53 ms + open 38 ms; GC step avg 107 max 115 ms; index RAM 520 B; text/flash-programmed 14%
+   128 KiB:  470 msgs; add avg 59.84 max 470.8 ms; get avg 25.4 max 25.5 ms; list16 avg 12.7 ms; mount 117 ms + open 76 ms; GC step avg 118 max 141 ms; index RAM 712 B; text/flash-programmed 22%
+   256 KiB:  992 msgs; add avg 108.64 max 868.8 ms; get avg 50.4 max 50.5 ms; list16 avg 25.2 ms; mount 309 ms + open 148 ms; GC step avg 94 max 110 ms; index RAM 1096 B; text/flash-programmed 32%
+   512 KiB: 1963 msgs; add avg 216.26 max 1822.1 ms; get avg 100.4 max 100.5 ms; list16 avg 50.2 ms; mount 887 ms + open 270 ms; GC step avg 87 max 113 ms; index RAM 1864 B; text/flash-programmed 42%
+  1024 KiB: 4011 msgs; add avg 416.92 max 3797.5 ms; get avg 199.3 max 199.4 ms; list16 avg 99.6 ms; mount 2869 ms + open 575 ms; GC step avg 59 max 110 ms; index RAM 3400 B; text/flash-programmed 51%

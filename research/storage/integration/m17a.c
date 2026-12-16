@@ -448,6 +448,17 @@ int m17a_conv_del(m17a_t *a, uint32_t conv)
 }
 
 /* ---- messages ---- */
+/* Out of line: its 256-byte buffer is not on the stack while m17m_msg_add runs (Phase 18B stack work) */
+static M17S_NOINLINE int put_raw(m17a_t *a, uint32_t id, uint8_t enc, const uint8_t *raw, uint16_t len)
+{
+    uint8_t b[1 + M17A_RAW_MAX];
+    b[0] = enc;
+    if (len) {
+        memcpy(b + 1, raw, len);
+    }
+    return m17s_put(a->s, M17A_T_RAW, id, 1, b, (uint16_t)(1u + len));
+}
+
 int m17a_msg_rx(m17a_t *a, const char *peer, const uint8_t *raw, uint16_t len, uint8_t enc, m17a_time_t t,
                 uint32_t *id)
 {
@@ -499,12 +510,7 @@ int m17a_msg_rx(m17a_t *a, const char *peer, const uint8_t *raw, uint16_t len, u
     }
     bool differs = enc != M17A_ENC_UTF8 || msg.text_len != len || memcmp(msg.text, raw, len) != 0;
     if (differs) {
-        uint8_t b[1 + M17A_RAW_MAX];
-        b[0] = enc;
-        if (len) {
-            memcpy(b + 1, raw, len);
-        }
-        r = m17s_put(a->s, M17A_T_RAW, want, 1, b, (uint16_t)(1u + len));
+        r = put_raw(a, want, enc, raw, len);
     } else {
         r = m17s_del(a->s, M17A_T_RAW, want);   /* a stale original left by a cut */
         r = r == M17S_ERR_NOENT ? M17S_OK : r;

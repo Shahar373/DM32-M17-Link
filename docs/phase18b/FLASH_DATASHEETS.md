@@ -138,8 +138,9 @@ erase that was not suspended.**
   - an interrupted erase that leaves bits that read as 1 but are weakly erased;
   - bytes that read differently on successive reads.
 
-  The store has a read-back check for each (`verify_writes`, and the second read in mount). Its realism needs a
-  bench test (H-18B-3).
+  The store has one read-back check (`verify_writes`: every program is read back and compared). It does **not**
+  read twice at mount, so a byte that reads differently on two reads is caught only if the record CRC fails.
+  Whether that is enough needs a bench test (H-18B-3).
 
 **Suspend:** erase suspend is on every part. Program suspend is on all except BY-ES. **The store uses neither.**
 An erase keeps the bus for up to 400 ms, so scheduling stays the answer (IR-18A-8).
