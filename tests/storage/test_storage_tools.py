@@ -222,5 +222,8 @@ def test_launchers():
         assert b'\\"' not in raw, b                                      # cmd.exe misreads escaped quotes
     for sh in ["install_storage_tools.sh", "analyze_backup_v2.sh", "compare_backups.sh", "open_storage_report.sh",
                "test_storage_tools.sh", "run_messenger_demo.sh"]:
-        mode = os.stat(os.path.join(TOOL, sh)).st_mode
-        assert mode & stat.S_IXUSR, sh
+        with open(os.path.join(TOOL, sh), "rb") as fh:
+            assert fh.read().startswith(b"#!"), sh
+        if os.name != "nt":                                              # Windows has no execute bit
+            mode = os.stat(os.path.join(TOOL, sh)).st_mode
+            assert mode & stat.S_IXUSR, sh
