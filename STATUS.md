@@ -1,8 +1,8 @@
 # Status
 
-Last updated: 2026-12-16 (Phase 25.1: integration of Phases 18B, 19B, 22B and 25A, stabilisation and combined
-firmware evaluation; software only), branch `claude/vigilant-brown-lnduzv` → `develop`
-([docs/phase25-1](docs/phase25-1/EXECUTIVE_SUMMARY.md)).
+Last updated: 2026-12-16 (Phase 27A: Preview 1 RC1, integration of Phases 22C, 25B and 26A, stabilization and the
+hardware evaluation package; software only), branch `integration/preview-1-rc1` → `develop`
+([docs/phase27a](docs/phase27a/EXECUTIVE_SUMMARY.md)).
 
 `main` is unchanged at the Phase 12.1 hardware-validated baseline `5be7a85`. Everything below this line that is not
 marked HARDWARE_VERIFIED was checked on a host, in a simulator or with synthetic data only. Central open items:
@@ -32,6 +32,10 @@ decision; not active).
 | 22B | Audio Test (self-listen) diagnostic module, simulator, limiter and 1600 studies | HOST_VERIFIED (207 tests, selftest 13/13); **not in any profile** | [docs/phase22b](docs/phase22b/HANDOFF.md) |
 | 25A | Home design E.3 (`CONFIG_M17LINK_HOME=6`) | BUILD_VERIFIED, SIMULATION_VERIFIED; **no profile selects it** | [docs/phase25a](docs/phase25a/HANDOFF.md) |
 | 25.1 | Integration of 18B/19B/22B/25A; fixes; one storage contract m17a@1.1; combined Lean + E.3 + V2 evaluation (within budget, reproducible) | BUILD_VERIFIED, HOST_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED | [docs/phase25-1](docs/phase25-1/HANDOFF.md) |
+| 22C | Audio Test (meter, recordings in the original, 3200 and 1600 modes, playback, statistics; never transmits) | HOST_VERIFIED, BUILD_VERIFIED, SIMULATION_VERIFIED; only in `m17link-preview` (level 3); hardware NOT_VERIFIED | [docs/phase22c](docs/phase22c/HANDOFF.md) |
+| 25B | Preview 1 UI: `m17link-preview` (Lean + E.3 + Messenger V2 + M17 screen + boot screen A) | BUILD_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED | [docs/phase25b](docs/phase25b/HANDOFF.md) |
+| 26A | Device diagnostics (debug-link sections 50–53, Device info, read-only PC collector) | HOST_VERIFIED, SYNTHETIC; level 2 only in `m17link-preview`; hardware NOT_VERIFIED | [docs/phase26a](docs/phase26a/HANDOFF.md) |
+| 27A | Preview 1 RC1: #16–#18 merged, Audio Test and Device info on the M17 screen, RC1 profile, floors, CI, stability campaigns, evaluation package, Phase 27B plan | BUILD_VERIFIED (reproducible), HOST_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED; decision CONDITIONAL GO for the owner's evaluation | [docs/phase27a](docs/phase27a/HANDOFF.md) |
 | 24 | Frequency hopping | **PAUSED**; not designed, not implemented | [ROADMAP.md](ROADMAP.md) |
 
 ## What is on by default
@@ -40,8 +44,9 @@ decision; not active).
 |---|---|---|---|
 | Messenger V2 (Chats) | **On only in `m17link-experimental`**; off in lean, lean-net, integration and the daily profiles (`CONFIG_M17LINK_MSG_V2`, regression test `tests/memory/test_profile_feature_switches.py`) | firmware overlay 0900 | BUILD_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED |
 | Persistent message storage (Phases 18A, 18B; contract m17a@1.1 since Phase 25.1) | **Off: not in any image.** Research code in `research/storage`, messenger adapter in `tools/messenger-simulator/storage_adapter`; no write to the radio's flash | host simulator only | SIMULATION_VERIFIED; physical area not allocated (IR-18A-2 / IR-18B-2) |
-| Home design E.3 (Phase 25A) | **Off: no profile selects it** (`CONFIG_M17LINK_HOME=6`) | evaluation builds only | BUILD_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED |
-| Audio Test / self-listen (Phase 22B) | **Off: not linked into any image** | PC lab and host-tested C module | HOST_VERIFIED |
+| Home design E.3 (Phase 25A) | **Only in `m17link-preview`** (`CONFIG_M17LINK_HOME=6`); no other profile | Preview | BUILD_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED |
+| Audio Test / self-listen (Phases 22B, 22C) | **Only in `m17link-preview`** (level 3, 8192 B pool; Phase 27A); off in every other profile | M17 screen row 8 | HOST_VERIFIED, SIMULATION_VERIFIED, BUILD_VERIFIED; hardware NOT_VERIFIED |
+| Device diagnostics (Phase 26A) | **Only in `m17link-preview`** (level 2; Phase 27A); off elsewhere | M17 screen row 9, debug link, PC collector | HOST_VERIFIED, SYNTHETIC; hardware NOT_VERIFIED |
 | Audio lab | A PC tool (`tools/audio-lab`), offline, local only; never part of the firmware | Windows and Linux | HOST_VERIFIED |
 | Radio Codec 2 backend | c2fx 3200 in every voice profile; c2x1600 (`CONFIG_M17LINK_C2_1600`) in the M17Link profiles (lean, lean-net, integration, experimental, m17link-daily), not in `daily` | firmware | BUILD_VERIFIED; the decoders HOST_VERIFIED in the audio lab; voice on the radio NOT_VERIFIED in these phases; c2fx 3200 table licence question open (Phase 22A) |
 | Home Station | Optional Pi/PC application, off until started (`home_station/`) | Pi, PC | HOST_VERIFIED; Pi NOT_VERIFIED |

@@ -17,6 +17,7 @@ before installing; **Medium** worth fixing before a release; **Low** cosmetic or
 | KI-10 | Info | RAM 83.18 %, inside the 85 % planning target; 27,376 B over the mandatory 8 KiB reserve | MEMORY_REPORT.md | no more modules in Preview |
 | KI-11 | Info | Random key presses can reach the operator's own Remote TX switch and the messenger's Send (by design: the radio's own keys are the operator). Nothing arms the host link | STABILITY_TESTS.md | — |
 | KI-12 | Info | Existing integration/experimental profiles exceed the 82 %/85 % planning targets (unchanged by 27A; mandatory reserves met) | BUILD_MATRIX.md | not Preview |
+| KI-13 | Info | Upstream (pinned RadioFoundry): `core/satellite/ui.c` posts `UI_EV_SAVE_FAILED` with text in the union the UI reads as a key, the pattern of the simulator defect F-8. Not compiled in RC1 (`CONFIG_SATELLITE_TLE=n`) | SOURCE REVIEW | report upstream; nothing in RC1 |
 
 ## Fixed in Phase 27A
 
@@ -29,5 +30,6 @@ before installing; **Medium** worth fixing before a release; **Low** cosmetic or
 | F-5 | Collector graded a partial full-level snapshot PASS | WARN + "NOT ANSWERED" |
 | F-6 | Raw schema/units values in the summary | cleaned |
 | F-7 | Phase 22C test forbade any profile enabling the Audio Test | now: only m17link-preview may |
+| F-8 | Simulator zone-edit stub posted text where the UI reads a key: ASan SEGV in the 60-minute endurance run (seed 60, chunk 696). Simulator only; the radio posts a key | overlay 1500 (host simulator), regression case `zone_refused_toast`; endurance repeated |
 
 No Blocker is open.

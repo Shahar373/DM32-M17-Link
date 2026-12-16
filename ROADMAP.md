@@ -1,10 +1,12 @@
 # Roadmap
 
-## Current state (2026-12-16, Phase 25.1)
+## Current state (2026-12-16, Phase 27A)
 
 Phases 16.1, 16.2, 17A, 18A, 19A and 22A are merged into `develop` (software only); Phase 16.4 consolidated CI and
 this documentation. Phase 25.1 merged 18B, 19B, 22B and 25A and evaluated their combination in Lean
-([docs/phase25-1](docs/phase25-1/EXECUTIVE_SUMMARY.md)); no default changed. Status words: IMPLEMENTED,
+([docs/phase25-1](docs/phase25-1/EXECUTIVE_SUMMARY.md)); no default changed. Phase 27A merged 22C, 25B and 26A
+and made Preview 1 RC1 (`m17link-preview` with the Audio Test and device diagnostics) and its hardware evaluation
+package ([docs/phase27a](docs/phase27a/EXECUTIVE_SUMMARY.md)); hardware NOT_VERIFIED. Status words: IMPLEMENTED,
 BUILD_VERIFIED, HOST_VERIFIED, SIMULATION_VERIFIED, HARDWARE_VERIFIED, NOT_VERIFIED, DESIGN_ONLY, PAUSED
 ([STATUS.md](STATUS.md)). Open work is tracked in one place:
 [docs/development/INTEGRATION_REQUESTS.md](docs/development/INTEGRATION_REQUESTS.md).
@@ -23,6 +25,7 @@ BUILD_VERIFIED, HOST_VERIFIED, SIMULATION_VERIFIED, HARDWARE_VERIFIED, NOT_VERIF
 | 22B | Audio diagnostics module (self-listen candidate) | HOST_VERIFIED; not in any profile | IR-22B-1 integration, IR-25.1-A1 1600 first frame, licence (A03) |
 | 25A | Home design E.3 | BUILD_VERIFIED, SIMULATION_VERIFIED; not a default | KI-25.1-1 ("Last heard"), hardware plan A-1…A-5, owner decision on a default |
 | 25.1 | Integration of 18B/19B/22B/25A; combined Lean + E.3 + V2 evaluation | BUILD_VERIFIED, HOST_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED | Owner picks a hardware group ([plan](docs/phase25-1/HARDWARE_VALIDATION_PLAN.md)) |
+| 27A | Preview 1 RC1: integration of 22C/25B/26A, stabilization, evaluation package | BUILD_VERIFIED, HOST_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED; CONDITIONAL GO | Phase 27B: the owner's physical validation ([plan](docs/phase27a/HARDWARE_VALIDATION_PLAN.md)), only after the owner's own install decision |
 | 24 | Frequency hopping | **PAUSED** | None while paused |
 
 ## Earlier priorities (2026-12-14)

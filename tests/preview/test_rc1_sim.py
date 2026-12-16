@@ -85,6 +85,10 @@ CASES = {
     "diag_scroll": DD + " " + " ".join(["down"] * 25) + " expect:screen=m17d-info " + " ".join(["up"] * 25),
     "apps_no_duplicate": "ok 8 7 expect:screen=m17link expect:hides=Audio_Test",
     "phase25b_rows_kept": "ok 8 1 expect:screen=m17a-chats back 3 expect:screen=m17a-qr back 7 expect:screen=m17link",
+    # Phase 27A endurance (seed 60, chunk 696): a refused zone edit made the simulator's stub post its text where the
+    # UI reads a key, and the toast pointed into the text (a crash). The radio posts a key (ui_svc_storage.c)
+    "zone_refused_toast": "ok 8 ok back back 4 6 ok down ok ok up ok ctx down ok ok 8 ok expect:screen=zones "
+                          "expect:toast=Couldn't_save:_try_again",
     "diag_during_atest_meter": f"{AT} ok wait:800 long:back {DD} expect:screen=m17d-info long:back {AT} "
                                "expect:screen=m17a-atest expect:shows=No_recording",
 }

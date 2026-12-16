@@ -6,8 +6,9 @@ Generated from `data/stability_*.json`, `data/endurance_*.json` and `data/diag_c
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | stability_en_seed2027 (count) | uiSimRC1_en_asan | 2027 | 100,000 | 200 | 0 | 786 | 0 | 129 / 3 | 1 | 1 | ASan+UBSan | yes | 323.5 |
 | stability_he_seed27 (count) | uiSimRC1_he_asan | 27 | 60,000 | 120 | 0 | 471 | 4 | 78 / 5 | 1 | 0 | ASan+UBSan | yes | 230.9 |
+| endurance_60min_seed60_run1 (endurance) | uiSimRC1_en_asan | 60 | 1,166,000 | 2332 | 1 | 9275 | 26 | 1365 / 26 | 19 | 8 | ASan+UBSan | yes (deadline) | 3601.0 |
 
-**Totals:** 160,000 navigation actions, 1,257 Audio Test cycles (targets: ≥ 50,000 and ≥ 1,000).
+**Totals:** 1,326,000 navigation actions, 10,532 Audio Test cycles (targets: ≥ 50,000 and ≥ 1,000).
 
 ## Diagnostic snapshots
 
@@ -21,5 +22,9 @@ See `tools/phase27a/stability.py` for the exact checks. The first runs (before t
 - 7 `tx` mismatches: the radio refused TX on a PTT press because random keys had tuned the VFO outside the TX bands (e.g. 162.550 MHz). Correct behaviour; the check is now `tx ≤ PTT presses`.
 - 4 `m17a_sends=1`: random keys opened a received message, chose Reply > Quick reply and pressed OK on Send: the operator's own path. Each send is now traced to its key and must be OK on a Send row.
 - 1 stuck screen: random Settings changes had turned auto key lock on and a 60 s wait locked the keys (the feature). The unwind now unlocks (held *) when the keys are locked.
+
+## The endurance run's ASan report (run 1, seed 60, chunk 696)
+
+The first 60-minute run completed with 1 failed chunk of 2,332: an AddressSanitizer SEGV drawing a toast. Replayed, reduced to 19 keys (Zones, a find term, Create New Zone three times, a name, OK) and traced with a watchpoint: the simulator's zone-edit stub (`tests/host/sim/ui_sim.c`, as in the pinned RadioFoundry tree) wrote a text into `ui_event_t`'s union where the UI reads the `why` key, so the toast pointed into the text's bytes. The radio's own path (`ui_svc_storage.c`, `save_failed(zone_edit_text(r))`) posts a key: **a simulator defect, not a firmware defect** (SOURCE REVIEW + SIMULATION). Fixed in overlay 1500 (host simulator only; no firmware source changed), kept as a regression case (`tests/preview/test_rc1_sim.py::zone_refused_toast`, which fails on the old simulator), and the run was repeated with the same seed (run 2). Run 1 and its failing script stay in `data/` as recorded.
 
 Completed and interrupted runs are listed separately (Completed column). An endurance run stops at its deadline by design and counts as completed when it ran its whole time.

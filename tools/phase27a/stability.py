@@ -261,6 +261,8 @@ def run(exe, host, seed=2027, actions=50000, chunk=500, out=None, deadline_s=Non
     res["seconds"] = round(time.monotonic() - t0, 1)
     res["max_rss_kib"] = max((c["max_rss_kib"] for c in res["chunks"]), default=0)
     # memory growth: each chunk is a fresh process, so growth shows as a rising RSS between chunks of equal length
+    # RUSAGE_CHILDREN keeps the largest child so far: a high-water mark over all simulator runs, not a per-chunk size
+    # and not a leak measure (every chunk is a fresh process)
     rss = [c["max_rss_kib"] for c in res["chunks"]]
     res["rss_first_last_kib"] = [rss[0], rss[-1]] if rss else []
     return res

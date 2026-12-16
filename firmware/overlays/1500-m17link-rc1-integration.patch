@@ -44,3 +44,18 @@ diff --git a/tests/host/Makefile b/tests/host/Makefile
 +	./uiSimRC1 --geom 240x320 --map D --out out/m17l-rc1.png --script "ok 8 7 expect:screen=m17link expect:hides=Audio_Test" > /dev/null
 +	./uiSimRC1 --geom 240x320 --map D --out out/m17l-rc1.png --script "dlmode:m17 ok 8 8 down down ok wait:2000 expect:shows=Recording pttdown wait:400 pttup wait:300 expect:shows=Stopped expect:shows=0_/_8192 back expect:screen=m17a-atest back back back expect:screen=home" > /dev/null
 +.PHONY: run-m17l-rc1
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -1233,7 +1233,10 @@ bool ui_svc_zone_edit(const zone_op_t *op)
+ 		ui_event_t ev;
+ 		memset(&ev, 0, sizeof ev);
+ 		ev.kind = UI_EV_SAVE_FAILED;
+-		snprintf(ev.text, sizeof ev.text, "Zone edit refused (%d)", (int)r);
++		// why, not text: the two share a union and the UI reads why (a key, TR_NONE here: the general toast). The
++		// text written here was read as a key and the toast pointed into it (Phase 27A endurance, seed 60)
++		ev.why = TR_NONE;
++		(void)r;
+ 		ui_notify(&ev);
+ 		return true;
+ 	}

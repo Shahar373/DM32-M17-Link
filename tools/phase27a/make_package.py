@@ -49,7 +49,7 @@ PRIVATE_BUILD = """<div dir="rtl">
 
 ```bash
 git clone https://github.com/Shahar373/DM32-M17-Link.git && cd DM32-M17-Link
-git checkout <source_commit מתוך BUILD_MANIFEST.json>
+git checkout <matrix_source_commit מתוך BUILD_MANIFEST.json>
 firmware/scripts/fetch_radiofoundry.sh
 firmware/scripts/fetch_toolchain.sh
 firmware/scripts/build_profiles.sh --prepare
@@ -57,7 +57,9 @@ firmware/scripts/build_profiles.sh m17link-preview
 sha256sum firmware/_work/pr/build/m17link-m17link-preview/rfoundry_dm32.bin
 ```
 
-הטביעה חייבת להיות זהה ל-`image_sha256` ב-`BUILD_MANIFEST.json`. אם לא – לא מתקינים.
+הטביעה חייבת להיות זהה ל-`image_sha256_recorded` ב-`BUILD_MANIFEST.json`. אם לא – לא מתקינים.
+(זמן הקומיט נכנס לזהות הבנייה, ולכן כל קומיט נותן טביעה אחרת: משווים רק לטביעה של אותו קומיט.
+הטביעה של קומיט המיזוג הסופי ב-develop רשומה ב-`reports/REPRODUCIBILITY.md`.)
 את החבילה עם הקובץ אפשר להרכיב: `python tools/phase27a/make_package.py --image <הנתיב> --zip`.
 
 הבנייה לא צורבת ולא מתחברת למכשיר. ההתקנה היא החלטה נפרדת שלכם, לפי `docs/hardware/READINESS_KIT.md` §5.

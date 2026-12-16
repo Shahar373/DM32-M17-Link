@@ -168,6 +168,16 @@ def stability():
             "Send: the operator's own path. Each send is now traced to its key and must be OK on a Send row.",
             "- 1 stuck screen: random Settings changes had turned auto key lock on and a 60 s wait locked the keys "
             "(the feature). The unwind now unlocks (held *) when the keys are locked.", "",
+            "## The endurance run's ASan report (run 1, seed 60, chunk 696)", "",
+            "The first 60-minute run completed with 1 failed chunk of 2,332: an AddressSanitizer SEGV drawing a toast. "
+            "Replayed, reduced to 19 keys (Zones, a find term, Create New Zone three times, a name, OK) and traced with "
+            "a watchpoint: the simulator's zone-edit stub (`tests/host/sim/ui_sim.c`, as in the pinned RadioFoundry "
+            "tree) wrote a text into `ui_event_t`'s union where the UI reads the `why` key, so the toast pointed into "
+            "the text's bytes. The radio's own path (`ui_svc_storage.c`, `save_failed(zone_edit_text(r))`) posts a key: "
+            "**a simulator defect, not a firmware defect** (SOURCE REVIEW + SIMULATION). Fixed in overlay 1500 (host "
+            "simulator only; no firmware source changed), kept as a regression case "
+            "(`tests/preview/test_rc1_sim.py::zone_refused_toast`, which fails on the old simulator), and the run was "
+            "repeated with the same seed (run 2). Run 1 and its failing script stay in `data/` as recorded.", "",
             "Completed and interrupted runs are listed separately (Completed column). An endurance run stops at its "
             "deadline by design and counts as completed when it ran its whole time.", ""]
     return "\n".join(out)
