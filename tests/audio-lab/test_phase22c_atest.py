@@ -252,3 +252,9 @@ def test_committed_comparison_matches_the_generator():
     if not HAVE_NATIVE:
         pytest.skip("the committed results come from the native engine")
     assert r.returncode == 0, r.stderr
+
+
+def test_committed_dashboard_matches_the_generator():
+    r = subprocess.run([sys.executable, str(LAB / "scripts" / "make_phase22c_dashboard.py"), "--check"],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><title>טופס תוצאות, בדיקת שמע (שלב 22C)</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:24px;max-width:1000px}
+table{border-collapse:collapse;width:100%;margin-bottom:18px} td,th{border:1px solid #bbb;padding:5px;font-size:14px}
+input,select,textarea{font:inherit;width:100%;box-sizing:border-box} .ltr{direction:ltr;text-align:left}
+.note{background:#fff3cd;border:1px solid #d6b656;padding:8px;margin-bottom:16px}
+button{font:inherit;padding:8px 16px;margin-left:8px}
+</style></head><body>
+<h1>טופס תוצאות: בדיקת שמע במכשיר (שלב 22C)</h1>
+<div class="note">הטופס עובד ללא רשת. הנתונים נשמרים רק בקובץ שתורידו בלחיצה על "שמירת התוצאות". אין בו הקלטות.</div>
+<table>
+<tr><th>תאריך</th><td><input id="date" type="date"></td><th>מכשיר</th><td><input id="radio" placeholder="DM-32UV"></td></tr>
+<tr><th>גרסת קושחה</th><td><input id="fw" class="ltr"></td><th>רמת הבדיקה</th><td><select id="level"><option>3</option><option>2</option><option>1</option></select></td></tr>
+<tr><th>דרגת הגבר המיקרופון</th><td><input id="step" type="number" min="0" max="10" value="5"></td><th>עומס דמה מחובר</th><td><select id="dummy"><option>כן</option><option>לא</option></select></td></tr>
+</table>
+<h2>סבב 1: עוצמת המיקרופון</h2>
+<table id="meter"><tr><th>משפט</th><th>קול</th><th class="ltr">Peak dBFS</th><th class="ltr">RMS dBFS</th><th class="ltr">Raw peak dBFS</th><th>דגימות קטועות</th></tr></table>
+<h2>סבב 2: הקלטות</h2>
+<table id="takes"><tr><th>מצב</th><th>משפט</th><th>משך (שניות)</th><th>קטועות בכניסה</th><th>קטועות ביציאה</th><th>איכות (1-5)</th><th>הערות</th></tr></table>
+<h2>סבב 3: נקישת הפתיחה ב-1600</h2>
+<table><tr><th>תיקון כבוי: נשמעה נקישה?</th><td><select id="click_off"><option></option><option>כן</option><option>לא</option></select></td>
+<th>תיקון פעיל: נשמעה נקישה?</th><td><select id="click_on"><option></option><option>כן</option><option>לא</option></select></td></tr></table>
+<h2>בטיחות ומשאבים</h2>
+<table>
+<tr><th>נורת השידור נדלקה בזמן הבדיקה?</th><td><select id="tx_led"><option></option><option>לא</option><option>כן</option></select></td></tr>
+<tr><th>מקלט ניטור שמע משהו?</th><td><select id="monitor"><option></option><option>לא</option><option>כן</option><option>לא נבדק</option></select></td></tr>
+<tr><th class="ltr">atest.codec_max_us</th><td><input id="codec_max" class="ltr"></td></tr>
+<tr><th class="ltr">atest.underruns / overruns</th><td><input id="xruns" class="ltr"></td></tr>
+<tr><th>הערות כלליות</th><td><textarea id="notes" rows="4"></textarea></td></tr>
+</table>
+<button id="save">שמירת התוצאות</button><button id="clear">ניקוי</button>
+<script>
+"use strict";
+const SENT = ["1: אחת, שתיים, שלוש", "2: הקשר נשמע ברור", "3: שישה שקלים"];
+const MODES = ["מקורית", "Codec 2 3200", "Codec 2 1600"];
+const TAKES = ["1: בדיקה, בדיקה", "2: קיבלתי, תודה רבה", "3: חזק וברור (רם)"];
+function cell(tr, id, cls) { const td = tr.insertCell(); const i = document.createElement("input"); i.id = id;
+  if (cls) i.className = cls; td.appendChild(i); }
+const m = document.getElementById("meter");
+SENT.forEach((s, i) => ["רגיל", "רם"].forEach((v, j) => { const tr = m.insertRow(); tr.insertCell().textContent = s;
+  tr.insertCell().textContent = v; ["peak", "rms", "raw", "clip"].forEach(k => cell(tr, `m_${i}_${j}_${k}`, "ltr")); }));
+const t = document.getElementById("takes");
+MODES.forEach((md, i) => TAKES.forEach((s, j) => { const tr = t.insertRow(); tr.insertCell().textContent = md;
+  tr.insertCell().textContent = s; ["len", "cin", "cout", "q", "note"].forEach(k => cell(tr, `t_${i}_${j}_${k}`)); }));
+const fields = () => Array.from(document.querySelectorAll("input,select,textarea"));
+fields().forEach(f => { const v = localStorage.getItem("p22c_" + f.id); if (v !== null) f.value = v;
+  f.addEventListener("change", () => localStorage.setItem("p22c_" + f.id, f.value)); });
+document.getElementById("save").onclick = () => {
+  const o = { form: "phase22c-audio-test-results", version: 1, label: "HARDWARE", values: {} };
+  fields().forEach(f => { o.values[f.id] = f.value; });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], { type: "application/json" }));
+  a.download = "phase22c_results_" + (o.values.date || "undated") + ".json"; a.click();
+};
+document.getElementById("clear").onclick = () => { if (!confirm("למחוק את כל השדות?")) return;
+  fields().forEach(f => { f.value = ""; localStorage.removeItem("p22c_" + f.id); }); };
+</script>
+</body></html>
