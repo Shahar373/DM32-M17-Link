@@ -258,7 +258,7 @@ static void t_meter(void)
 	steps(49);
 	m17l_atest_view_t v = view();
 	CHECK(v.meter_samples == 50 * 160);
-	CHECK(v.rms_db10 > -400 && v.rms_db10 < -100);	// the test signal's syllables: about -14 .. -40 dBFS a block
+	CHECK(v.rms_db10 > -400 && v.rms_db10 < -100);	// the test signal's syllables: about -20 .. -40 dBFS a block
 	CHECK(v.hold_db10 >= v.peak_db10);
 	CHECK(fk.spk_on_blocks == 0);		// the meter never plays
 	CHECK(m17l_atest_stop(&at) == 0);

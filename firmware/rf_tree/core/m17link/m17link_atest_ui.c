@@ -142,7 +142,7 @@ static const char *kind_name(unsigned k)
 static const char *err_text(unsigned e)
 {
 	switch (e) {
-	case M17L_AT_E_BUSY: return TR(M17AT_ERR_BUSY, "The audio path is busy. Try again when the radio is idle.");
+	case M17L_AT_E_BUSY: return TR(M17AT_ERR_BUSY, "The audio is busy. Try again when the radio is idle.");
 	case M17L_AT_E_NO_SESSION: return TR(M17AT_ERR_SESSION, "Select an M17 channel first.");
 	case M17L_AT_E_NO_MIC: return TR(M17AT_ERR_MIC, "No local microphone route. Use the test signal.");
 	case M17L_AT_E_NO_MEMORY: return TR(M17AT_ERR_MEMORY, "Not enough memory for this mode.");
@@ -437,6 +437,39 @@ static int line(int y, const char *s, color_t c)
 	return y + ui_layout.small->h + 2;
 }
 
+/* A message that may not fit one line (errors and warnings; a translation can be longer): word-wrapped at spaces, so a
+ * UTF-8 character is never split. A single word wider than the screen is drawn as it is. */
+static int wrapped(int y, const char *s, color_t c)
+{
+	char l[64];
+	const int max_w = gfx_width() - 8;
+
+	while (*s != '\0') {
+		size_t n = 0, fit = 0;
+		while (s[n] != '\0' && n < sizeof l - 1) {
+			size_t e = n;
+			while (s[e] != '\0' && s[e] != ' ' && e < sizeof l - 1)
+				e++;
+			memcpy(l, s, e);
+			l[e] = '\0';
+			if (fit != 0 && gfx_text_width(ui_layout.small, l) > max_w)
+				break;
+			fit = n = e;
+			if (s[n] == ' ')
+				n++;
+		}
+		if (fit == 0)
+			fit = n;
+		memcpy(l, s, fit);
+		l[fit] = '\0';
+		y = line(y, l, c);
+		s += fit;
+		while (*s == ' ')
+			s++;
+	}
+	return y;
+}
+
 static void run_draw(void)
 {
 	m17l_atest_view_t v;
@@ -475,7 +508,7 @@ static void run_draw(void)
 	sb_str(&b, state_text(v.state));
 	y = line(y, t, v.state == M17L_AT_ERROR ? ui_col.warn : ui_col.fg);
 	if (v.state == M17L_AT_ERROR)
-		y = line(y, err_text(v.err), ui_col.warn);
+		y = wrapped(y, err_text(v.err), ui_col.warn);
 	y += 4;
 
 	if (v.action == M17L_AT_ACT_METER || v.action == M17L_AT_ACT_RECORD) {
@@ -509,7 +542,7 @@ static void run_draw(void)
 		sb_secs(&b, v.meter_samples / 8u);
 		y = line(y, t, ui_col.dim);
 		if (v.saturated)
-			y = line(y, TR(M17AT_WARN_SAT, "The input is too loud and reached full scale"), ui_col.warn);
+			y = wrapped(y, TR(M17AT_WARN_SAT, "The input is too loud"), ui_col.warn);
 	}
 #if M17L_ATEST_LEVEL >= 2
 	if (v.action == M17L_AT_ACT_RECORD) {
@@ -542,7 +575,7 @@ static void run_draw(void)
 		sb_str(&b, " dBFS");
 		y = line(y, t, ui_col.dim);
 		if (v.out_clipped != 0)
-			y = line(y, TR(M17AT_WARN_OUT, "The decoder output reached full scale"), ui_col.warn);
+			y = wrapped(y, TR(M17AT_WARN_OUT, "The playback clipped"), ui_col.warn);
 	}
 #endif
 	(void)y;

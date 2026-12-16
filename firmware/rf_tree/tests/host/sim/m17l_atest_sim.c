@@ -4,9 +4,17 @@
 // core/m17/m17Voice.c's diag path (grant on an idle M17 channel, release, preemption by PTT or a call) and for the
 // audio task, which it runs from the UI tick: one 20 ms block for each 20 ms the simulator's clock advanced. The
 // microphone is synthetic (a vowel-like tone at about -20 dBFS); nothing here opens a real device.
+//
+// Gallery fixtures, the environment variable M17L_ATEST_SIM (the simulator's only):
+//   loud     the synthetic voice clips (peaks over full scale), for the saturation warning
+//   quiet    about -46 dBFS
+//   silent   digital silence
+//   busy     every request is refused as busy (a call or another owner holds the audio path)
+//   nomic    this radio has no local microphone route (the test signal still works)
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "config.h"
@@ -55,6 +63,12 @@ uint32_t hal_cycles(void)
 	return 0;
 }
 
+static bool fixture(const char *name)
+{
+	const char *e = getenv("M17L_ATEST_SIM");
+	return e != NULL && strcmp(e, name) == 0;
+}
+
 static bool session(void)
 {
 	return (ui_view()->m17.flags & RADIO_M17_ON) != 0;
@@ -66,8 +80,10 @@ int m17VoiceDiagRequest(bool with_mic, m17_voice_diag_block_t f, void *ctx)
 		return M17_DIAG_R_BUSY;
 	if (!session())
 		return M17_DIAG_R_NO_SESSION;
-	if (want || on)
+	if (want || on || fixture("busy"))
 		return M17_DIAG_R_BUSY;
+	if (with_mic && fixture("nomic"))
+		return M17_DIAG_R_NO_MIC;
 	refused = M17_DIAG_R_NONE;
 	fn = f;
 	fn_ctx = ctx;
@@ -93,7 +109,7 @@ uint8_t m17VoiceDiagRefused(void)
 
 bool m17VoiceDiagHasMic(void)
 {
-	return true;
+	return !fixture("nomic");
 }
 
 static void take_back(uint8_t why)
@@ -107,9 +123,11 @@ static void synth(int16_t *out)
 {
 	for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++, phase++) {
 		double t = phase / 8000.0, a = (phase % 4800u) < 3200u ? 2600.0 : 0.0;
+		a *= fixture("loud") ? 24.0 : fixture("quiet") ? 0.05 : fixture("silent") ? 0.0 : 1.0;
 		double v = sin(2 * M_PI * 140 * t) + 0.6 * sin(2 * M_PI * 280 * t) + 0.35 * sin(2 * M_PI * 700 * t) +
 			   0.2 * sin(2 * M_PI * 1100 * t);
-		out[i] = (int16_t)(a * v);
+		v *= a;
+		out[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
 	}
 }
 

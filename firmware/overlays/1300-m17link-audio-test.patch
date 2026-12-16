@@ -471,7 +471,7 @@ index 99d68117..65342b88 100644
  #endif
  
 diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
-index d739d31b..31e21b3a 100644
+index d739d31b..c9bb3c92 100644
 --- a/core/ui/lang/he.po
 +++ b/core/ui/lang/he.po
 @@ -8741,3 +8741,383 @@ msgstr "המכשיר לא יכול להשמיע את הקודק הזה"
@@ -486,8 +486,8 @@ index d739d31b..31e21b3a 100644
 +
 +#: core/m17link/m17link_atest_ui.c
 +msgctxt "M17AT_ERR_BUSY"
-+msgid "The audio path is busy. Try again when the radio is idle."
-+msgstr "נתיב השמע תפוס. נסו שוב כשהמכשיר פנוי."
++msgid "The audio is busy. Try again when the radio is idle."
++msgstr "השמע תפוס. נסו שוב כשהמכשיר פנוי."
 +
 +#: core/m17link/m17link_atest_ui.c
 +msgctxt "M17AT_ERR_CODEC"
@@ -657,7 +657,7 @@ index d739d31b..31e21b3a 100644
 +#: core/m17link/m17link_atest_ui.c
 +msgctxt "M17AT_ROW_FIX"
 +msgid "1600 start-up click fix"
-+msgstr "תיקון נקישת פתיחה ב-1600"
++msgstr "תיקון נקישה ב-1600"
 +
 +#: core/m17link/m17link_atest_ui.c
 +msgctxt "M17AT_ROW_INPUT"
@@ -752,17 +752,17 @@ index d739d31b..31e21b3a 100644
 +#: core/m17link/m17link_atest_ui.c
 +msgctxt "M17AT_S_CMAX"
 +msgid "Codec time, longest"
-+msgstr "זמן קודק, הארוך ביותר"
++msgstr "זמן קודק, מרבי"
 +
 +#: core/m17link/m17link_atest_ui.c
 +msgctxt "M17AT_S_CYCLES"
 +msgid "Record and play cycles"
-+msgstr "מחזורי הקלטה והשמעה"
++msgstr "מחזורי הקלטה"
 +
 +#: core/m17link/m17link_atest_ui.c
 +msgctxt "M17AT_S_ERRORS"
 +msgid "Actions ended in error"
-+msgstr "פעולות שהסתיימו בשגיאה"
++msgstr "פעולות שנכשלו"
 +
 +#: core/m17link/m17link_atest_ui.c
 +msgctxt "M17AT_S_LAST"
@@ -782,12 +782,12 @@ index d739d31b..31e21b3a 100644
 +#: core/m17link/m17link_atest_ui.c
 +msgctxt "M17AT_S_OCLIP"
 +msgid "Clipped output samples"
-+msgstr "דגימות יציאה קטועות"
++msgstr "קטיעות ביציאה"
 +
 +#: core/m17link/m17link_atest_ui.c
 +msgctxt "M17AT_S_OVER"
 +msgid "Dropped audio blocks"
-+msgstr "בלוקי שמע שנזרקו"
++msgstr "בלוקים שנזרקו"
 +
 +#: core/m17link/m17link_atest_ui.c
 +msgctxt "M17AT_S_POOL"
@@ -797,12 +797,12 @@ index d739d31b..31e21b3a 100644
 +#: core/m17link/m17link_atest_ui.c
 +msgctxt "M17AT_S_SAT"
 +msgid "Clipped input samples"
-+msgstr "דגימות כניסה קטועות"
++msgstr "קטיעות בכניסה"
 +
 +#: core/m17link/m17link_atest_ui.c
 +msgctxt "M17AT_S_UNDER"
 +msgid "Late audio blocks"
-+msgstr "בלוקי שמע באיחור"
++msgstr "בלוקים באיחור"
 +
 +#: core/m17link/m17link_atest_ui.c
 +msgctxt "M17AT_TITLE"
@@ -851,13 +851,13 @@ index d739d31b..31e21b3a 100644
 +
 +#: core/m17link/m17link_atest_ui.c
 +msgctxt "M17AT_WARN_OUT"
-+msgid "The decoder output reached full scale"
-+msgstr "יציאת המפענח הגיעה לקצה הסקאלה"
++msgid "The playback clipped"
++msgstr "ההשמעה נקטעה בקצה הסקאלה"
 +
 +#: core/m17link/m17link_atest_ui.c
 +msgctxt "M17AT_WARN_SAT"
-+msgid "The input is too loud and reached full scale"
-+msgstr "הכניסה חזקה מדי והגיעה לקצה הסקאלה"
++msgid "The input is too loud"
++msgstr "הכניסה חזקה מדי"
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
 index 2a50b39f..4fb4211b 100644
 --- a/core/ui/ui_app.c
@@ -992,7 +992,7 @@ index ae750675..0edcf904 100644
  
  #endif
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 05006d1d..0f0f9346 100644
+index 05006d1d..0ec77528 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -359,7 +359,13 @@ m17VoiceC1600Test: M17VOICE_TEST_GAIN = $(CORE)/radio/mic_gain.c $(CORE)/m17/m17
@@ -1018,7 +1018,7 @@ index 05006d1d..0f0f9346 100644
  	./m17VoiceHpfTest
  	./m17VoiceBeepTest
  	./hrc6000AirTest
-@@ -1295,6 +1302,28 @@ run: run-m17l-input
+@@ -1295,6 +1302,30 @@ run: run-m17l-input
  uiSimVmsg: $(M17L_SIM_DEPS)
  	$(M17L_SIM) -DCONFIG_M17LINK_HOME=$(M17L_HOME) $(M17L_DM32) -DM17L_VMSG_PROTOTYPE=1 -DCONFIG_M17LINK_VMSG_SIM=1
  run: run-m17l-vmsg
@@ -1028,12 +1028,14 @@ index 05006d1d..0f0f9346 100644
 +ATEST_SIM_SRC := $(CORE)/m17link/m17link_atest_ui.c sim/m17l_atest_sim.c $(M17_CODEC_SRC) $(M17_CODEC_ENC_SRC) \
 +		$(M17_CODEC_DSP) $(ROOT)/m17link_codec/c2x1600.c $(ROOT)/m17link_codec/c2x1600_env.c
 +ATEST_SIM_FLAGS = -DCONFIG_M17LINK_AUDIO_TEST=$(ATEST_LEVEL) -DM17L_ATEST_LEVEL=$(ATEST_LEVEL) \
-+		$(if $(filter 2 3,$(ATEST_LEVEL)),-DM17L_AUDIO_DIAG=1) -DM17L_ATEST_SIM=1 -DCONFIG_M17_STATIC_CODEC=1 \
++		$(if $(filter 2 3,$(ATEST_LEVEL)),-DM17L_AUDIO_DIAG=1 $(if $(ATEST_POOL),-DM17L_ATEST_POOL=$(ATEST_POOL)u)) \
++		-DM17L_ATEST_SIM=1 -DCONFIG_M17_STATIC_CODEC=1 \
 +		-DC2FX_EXTERNAL_DSP $(M17_CODEC_INC) -I$(M17_CODEC_DIR)/include -I$(ROOT)/m17link_codec -I$(CORE)/mbe -I$(ROOT)/hal
 +uiSimAtest uiSimAtest1 uiSimAtest2: $(M17L_SIM_DEPS) $(ATEST_SIM_SRC) $(ROOT)/m17link_apps/m17l_atest.h
 +	$(M17L_SIM) -DCONFIG_M17LINK_HOME=$(M17L_HOME) $(M17L_DM32) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) -lm
 +uiSimAtest1: ATEST_LEVEL = 1
 +uiSimAtest2: ATEST_LEVEL = 2
++# ATEST_POOL=<bytes>: another recording pool (the gallery's "not enough memory" state: make -B uiSimAtest ATEST_POOL=4096)
 +run: run-m17l-atest
 +run-m17l-atest: uiSimAtest uiSimAtest1
 +	./uiSimAtest --geom 240x320 --out out/m17l-atest.png --script "dlmode:m17 ok 6 0 down down down down ok expect:screen=m17a-atest expect:shows=Microphone expect:shows=3200" > /dev/null

@@ -2,8 +2,9 @@
 # Copyright (c) 2026 The DM32-M17-Link Authors
 """Phase 22C: the Audio Test's built-in synthetic test signal (firmware/apps/m17l_atest.c, sig_a / sig_i).
 
-Two one-period (64 samples = 125 Hz at 8 kHz) vowel-like harmonic complexes, /a/ and /i/, about -14 dBFS RMS before
-the syllable envelope. Deterministic: no randomness, no recording. Prints the C tables; --check compares them with the
+Two one-period (64 samples = 125 Hz at 8 kHz) vowel-like harmonic complexes, /a/ and /i/, about -20 dBFS RMS before
+the syllable envelope, with peaks at -6 dBFS at most: a reference that never sets off the meter's saturation warning
+(-1 dBFS) or the clip count. Phase 22C review: the first tables (-14 dBFS RMS, peaks to -0.8 dBFS) did. Deterministic: no randomness, no recording. Prints the C tables; --check compares them with the
 tables in m17l_atest.c (exit 1 on a difference).
 """
 import math
@@ -25,9 +26,9 @@ def period(formants):
             x[n] += g * math.cos(2 * math.pi * h * n / N + ph)
     m = max(abs(v) for v in x)
     rms = math.sqrt(sum(v * v for v in x) / N)
-    s = 32767 * 10 ** (-14 / 20) / rms
-    if m * s > 30000:
-        s = 30000 / m
+    s = 32767 * 10 ** (-20 / 20) / rms
+    if m * s > 16384:
+        s = 16384 / m
     return [int(round(v * s)) for v in x]
 
 
