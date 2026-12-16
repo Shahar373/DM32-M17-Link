@@ -58,8 +58,8 @@ SECTIONS = [
          "נפתחים בלי שגיאה, בלי להתחבר למכשיר.", True, False),
     ]),
     ("D", "Installation (owner's decision)", "ההתקנה (החלטת הבעלים)", [
-        ("D1", "Image identity", "זהות קובץ הקושחה", "לחשב SHA-256 לקובץ שנבנה ולהשוות ל-BUILD_MANIFEST.json.",
-         "הטביעה זהה לרשומה (שתי בניות נקיות נתנו אותה טביעה).", True, False),
+        ("D1", "Image identity", "זהות קובץ הקושחה", "להריץ VERIFY_RC1_IMAGE.bat בתיקיית הקובץ (או Get-FileHash), מול firmware/FINAL_BUILD_EVIDENCE.json.",
+         "PASS: הטביעה והגודל זהים לראיה הסופית (קומיט 1579c0e; שלוש בניות נקיות נתנו אותה טביעה).", True, False),
         ("D2", "Install by the documented route", "התקנה בדרך המתועדת", "להתקין רק בדרך שבמסמך ההתקנה של הפרויקט, ידנית.",
          "ההתקנה הסתיימה בלי שגיאה. אין כלי שמתקין אוטומטית.", True, False),
         ("D3", "First boot", "הפעלה ראשונה", "לכבות ולהדליק.", "המכשיר עולה תוך פחות מ-10 שניות.", True, False),

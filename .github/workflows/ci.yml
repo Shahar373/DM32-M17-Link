@@ -486,6 +486,32 @@ jobs:
           if ($rc -ne 2) { throw "COLLECT_DIAGNOSTICS.bat without a port: exit $rc, expected 2 (refused before connecting)" }
           if ($out -match "Type READ") { throw "it reached the connection question without a port" }
           exit 0  # the expected exit 2 above would otherwise end the step as a failure
+      - name: "RC1 image check (Phase 27A): VERIFY_RC1_IMAGE.bat with no image (2), a matching SYNTHETIC file (0) and a changed one (1)"
+        shell: pwsh
+        run: |
+          $he = -join [char[]](0x05D1, 0x05D3, 0x05D9, 0x05E7, 0x05D4)
+          $dir = Join-Path $env:LABS "rc1 verify $he"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item (Join-Path $env:LABS "tools\phase27a\rc1_kit\VERIFY_RC1_IMAGE.bat") $dir
+          $bat = Join-Path $dir "VERIFY_RC1_IMAGE.bat"
+          $env:M17_NOPAUSE = "1"
+          # a SYNTHETIC stand-in, not firmware: the check compares a file with the evidence's name, size and SHA-256
+          $f = Join-Path $dir "M17Link-Preview-1-RC1-synthetic000.bin"
+          [IO.File]::WriteAllBytes($f, [Text.Encoding]::ASCII.GetBytes("SYNTHETIC test file, not firmware"))
+          $h = (Get-FileHash -Algorithm SHA256 $f).Hash.ToLower()
+          $n = (Get-Item $f).Length
+          $ev = @{ source = @{ commit = "synthetic" }; image = @{ file_name = "M17Link-Preview-1-RC1-synthetic000.bin"; bytes = $n; sha256 = $h } }
+          Remove-Item $f
+          $ev | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 (Join-Path $dir "FINAL_BUILD_EVIDENCE.json")
+          $out = & cmd.exe /d /c "`"$bat`" < nul 2>&1" | Out-String; $rc = $LASTEXITCODE; Write-Host $out
+          if ($rc -ne 2) { throw "no image: exit $rc, expected 2" }
+          [IO.File]::WriteAllBytes($f, [Text.Encoding]::ASCII.GetBytes("SYNTHETIC test file, not firmware"))
+          $out = & cmd.exe /d /c "`"$bat`" < nul 2>&1" | Out-String; $rc = $LASTEXITCODE; Write-Host $out
+          if ($rc -ne 0 -or $out -notmatch "PASS") { throw "matching file: exit $rc, expected 0 and PASS" }
+          [IO.File]::WriteAllBytes($f, [Text.Encoding]::ASCII.GetBytes("SYNTHETIC test file, not firmwarX"))
+          $out = & cmd.exe /d /c "`"$bat`" < nul 2>&1" | Out-String; $rc = $LASTEXITCODE; Write-Host $out
+          if ($rc -ne 1 -or $out -notmatch "FAIL") { throw "changed file: exit $rc, expected 1 and FAIL" }
+          exit 0  # the expected non-zero exits above would otherwise end the step as a failure
       - name: Analyzer, capacity model and dashboard tests on Windows (pytest)
         shell: pwsh
         run: |

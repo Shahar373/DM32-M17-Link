@@ -1,0 +1,167 @@
+{
+ "kind": "M17Link Preview 1 RC1 final-build evidence",
+ "evidence": "BUILD (two independent clean worktrees; no hardware test, nothing flashed)",
+ "source": {
+  "repository": "https://github.com/Shahar373/DM32-M17-Link",
+  "commit": "1579c0ed48ab4221fc4fdb1cbefa7881b8dca104",
+  "commit_time_unix": 1797458321,
+  "commit_time_utc": "2026-12-16T21:58:41Z",
+  "branch": "develop",
+  "merge_of_pr": 19,
+  "tree_clean": true,
+  "note": "the commit is immutable; the image's build identity includes its commit time, so this SHA-256 belongs to this commit only"
+ },
+ "upstream": {
+  "radiofoundry_url": "https://github.com/RadioFoundry/RadioFoundry",
+  "radiofoundry_main_sha": "606f3fe3a963dd30a3a56be5a435a959af53a0da",
+  "radiofoundry_pr_url": "https://github.com/pskillen/RadioFoundry",
+  "radiofoundry_pr_sha": "56417e3ea1660122d5911e94bd4f761efbc46b74",
+  "measured_radiofoundry_commit": "56417e3ea1660122d5911e94bd4f761efbc46b74"
+ },
+ "toolchain": {
+  "gcc": "csky-elf-gcc (GCC) 14.2.0",
+  "container_image": "ghcr.io/radiofoundry/rfoundry-csky-gcc14:20261011b",
+  "layer_sha256": "1375ddea5d102e07053d7b1989e717e1ad5a6c8889742e5be470f82db4f2c6b0"
+ },
+ "build": {
+  "profile": "m17link-preview",
+  "command": "firmware/scripts/build_profiles.sh m17link-preview",
+  "output": "firmware/_work/pr/build/m17link-m17link-preview/rfoundry_dm32.bin",
+  "build_identity": "RFOUNDRY_GIT_TIME=1797458321 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link",
+  "make_vars": "RFOUNDRY_GIT_TIME=1797458321 BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n CONFIG_LANG_ES=n CONFIG_M17LINK_KISS=y CONFIG_M17LINK_TX_GUARD=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_C2_1600=y CONFIG_M17LINK_APPS=y CONFIG_M17LINK_HEBREW=y CONFIG_M17LINK_MENU=y CONFIG_M17LINK_CSMA_DIAG=y CONFIG_M17LINK_STACK_DIAG=y CONFIG_M17LINK_STACK_MARGIN=y CONFIG_M17LINK_HOME=6 CONFIG_M17LINK_SPLASH=y CONFIG_M17LINK_SPLASH_MIN=y CONFIG_M17LINK_INPUT=y CONFIG_M17LINK_NOTICES=y CONFIG_M17LINK_LINKQ=y CONFIG_M17LINK_QUICK_EDIT=y CONFIG_M17LINK_MSG_UX=y CONFIG_LANG_HE=y CONFIG_M17LINK_INPUT_LAYOUT=0 CONFIG_M17LINK_SCOPE=n CONFIG_M17LINK_INBOX_ALL=n CONFIG_DMR_SMS=n CONFIG_DMR_GPS=n CONFIG_DMR_LRRP=n CONFIG_DMR_ARS=n CONFIG_DMR_SIGNALING=n CONFIG_DMR_ROAMING=n CONFIG_DMR_PRIVACY=n CONFIG_DMR_TALKER_ALIAS=n CONFIG_IDDB_COMPACT=n CONFIG_DMR_IP_GATEWAY=n CONFIG_DMR_UDP_COMPRESS=n CONFIG_M17LINK_MSG_V2=y CONFIG_M17LINK_PREVIEW_MENU=y CONFIG_M17LINK_BOOT=1 CONFIG_M17LINK_AUDIO_TEST=3 CONFIG_M17LINK_AUDIO_TEST_POOL=8192 CONFIG_M17LINK_DEVDIAG=2 M17LINK_PROFILE=m17link-preview"
+ },
+ "image": {
+  "file_name": "M17Link-Preview-1-RC1-1579c0ed48ab.bin",
+  "built_as": "rfoundry_dm32.bin",
+  "bytes": 697356,
+  "sha256": "9cccd8fc258a3dd593c1e77bd26a05cb69f8f826c83e46997418b38b6339cd6e"
+ },
+ "linked": {
+  "flash_used": 697356,
+  "flash_free": 203764,
+  "flash_pct": 77.39,
+  "ram_used": 175888,
+  "ram_free": 35568,
+  "ram_pct": 83.18,
+  "data": 1032,
+  "bss": 120756,
+  "reserve_flash_left": 170996,
+  "reserve_ram_left": 27376,
+  "flash_total": 901120,
+  "ram_total": 211456
+ },
+ "features": {
+  "audio_test_level": 3,
+  "diagnostics_level": 2,
+  "atest_pool_bytes": 8192,
+  "section53_linked": true,
+  "atest_linked": true,
+  "devdiag_screen_linked": true,
+  "menu_linked": true,
+  "boot_linked": true
+ },
+ "stack": {
+  "gate": "PASS",
+  "floors_profile": "m17link-preview",
+  "every_task_fits": true,
+  "tasks": {
+   "start": {
+    "stack": 2560,
+    "deepest": 1688,
+    "free": 676,
+    "ok": true
+   },
+   "host": {
+    "stack": 3008,
+    "deepest": 1584,
+    "free": 1228,
+    "ok": true
+   },
+   "input": {
+    "stack": 1024,
+    "deepest": 432,
+    "free": 396,
+    "ok": true
+   },
+   "radio": {
+    "stack": 3104,
+    "deepest": 2192,
+    "free": 716,
+    "ok": true
+   },
+   "ui": {
+    "stack": 2288,
+    "deepest": 1452,
+    "free": 640,
+    "ok": true
+   },
+   "audio": {
+    "stack": 6144,
+    "deepest": 4328,
+    "free": 1620,
+    "ok": true
+   },
+   "dmr": {
+    "stack": 2048,
+    "deepest": 1144,
+    "free": 708,
+    "ok": true
+   },
+   "dmrrf": {
+    "stack": 1344,
+    "deepest": 712,
+    "free": 436,
+    "ok": true
+   },
+   "gps": {
+    "stack": 1536,
+    "deepest": 352,
+    "free": 988,
+    "ok": true
+   },
+   "prvTimerTask": {
+    "stack": 1024,
+    "deepest": 296,
+    "free": 532,
+    "ok": true
+   },
+   "prvIdleTask": {
+    "stack": 576,
+    "deepest": 260,
+    "free": 120,
+    "ok": true
+   },
+   "start-up": {
+    "stack": 2048,
+    "deepest": 308,
+    "free": 1544,
+    "ok": true
+   },
+   "irq": {
+    "stack": 2048,
+    "deepest": 424,
+    "free": 1496,
+    "ok": true
+   }
+  },
+  "kind": "static analysis (RadioFoundry stack check), not a runtime measurement"
+ },
+ "warnings": [],
+ "builds": [
+  {
+   "run": 1,
+   "image_sha256": "9cccd8fc258a3dd593c1e77bd26a05cb69f8f826c83e46997418b38b6339cd6e",
+   "seconds": 27
+  },
+  {
+   "run": 2,
+   "image_sha256": "9cccd8fc258a3dd593c1e77bd26a05cb69f8f826c83e46997418b38b6339cd6e",
+   "seconds": 27
+  }
+ ],
+ "evidence_written_utc": "2026-12-16T22:21:09Z",
+ "supersedes": "docs/phase27a/data/rc1_matrix.json for the RC1 image: that file is the rehearsal measurement (source d510b66, a local rehearsal commit that was never pushed); it stays as historical evidence",
+ "licence": "the image links c2fx, whose Codec 2 3200 table licence is unresolved: private evaluation by the owner only; not published, not redistributed (docs/phase27a/LICENSING_STATUS.md)",
+ "public_release": false,
+ "flashed": false
+}
