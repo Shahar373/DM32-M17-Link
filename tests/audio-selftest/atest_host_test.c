@@ -726,10 +726,101 @@ static void t_telemetry(void)
 }
 #endif
 
+
+// ------------------------------------------------------------------------------------------ fuzz (random operations)
+// Random key presses, sources, kinds, play options, preemptions, lost sessions and stalled streams, in any order. After
+// every step: the state is valid, the speaker never sounds while the microphone route is on, the pool use stays
+// within the pool, the integrator's resources are given back in every resting state, and leave wipes everything.
+static uint32_t frng = 1;
+static uint32_t fr(uint32_t n)
+{
+	frng = frng * 1103515245u + 12345u;
+	return (frng >> 8) % n;
+}
+
+static unsigned long fz_seen[M17L_AT_STATE_COUNT], fz_err[M17L_AT_E_COUNT];
+static void fuzz_invariants(void)
+{
+	m17l_atest_view_t v = view();
+	if (v.state < M17L_AT_STATE_COUNT)
+		fz_seen[v.state]++;
+	if (v.err < M17L_AT_E_COUNT)
+		fz_err[v.err]++;
+	CHECK(v.state < M17L_AT_STATE_COUNT);
+	CHECK(v.err < M17L_AT_E_COUNT);
+	CHECK(v.pool_used <= v.pool_bytes);
+	CHECK(fk.spk_while_mic == 0);
+	CHECK(v.rec_ms <= v.cap_ms || v.cap_ms == 0);
+	if (v.state == M17L_AT_IDLE || v.state == M17L_AT_RECORDED || v.state == M17L_AT_ERROR) {
+		// a resting state never keeps the routing (the stream or codec may still be on the way back)
+		CHECK(!fk.routed || !fk.granted);
+	}
+	if (v.state == M17L_AT_PLAYING)
+		CHECK(!fk.mic_route);
+}
+
+static void t_fuzz(unsigned seed, int rounds)
+{
+	frng = seed ? seed : 1;
+	int ops_done = 0;
+	for (int r = 0; r < rounds; r++) {
+		begin(fr(5) != 0);
+		fk.has_mic = fr(4) != 0;
+		ops.has_mic = fk.has_mic;
+		for (int k = 0; k < 60; k++) {
+			unsigned kinds[] = {M17L_AT_KIND_ALAW, M17L_AT_KIND_C3200, M17L_AT_KIND_C1600, M17L_AT_KIND_PCM16,
+					    0, 7, M17L_AT_KIND_NONE};
+			m17l_atest_source_t src = fr(2) ? M17L_AT_SRC_TEST : M17L_AT_SRC_MIC;
+			switch (fr(12)) {
+			case 0: m17l_atest_meter(&at, src); break;
+			case 1: case 2: m17l_atest_record(&at, kinds[fr(7)], src); break;
+			case 3: case 4: m17l_atest_play(&at, fr(4)); break;
+			case 5: m17l_atest_stop(&at); break;
+			case 6: m17l_atest_cancel(&at); break;
+			case 7: m17l_atest_clear(&at); break;
+			case 8: fk.refuse_after = (int)fr(40) + 1; break;		// PTT after a while
+			case 9: fk.session = fr(3) != 0; fk.busy = fr(5) == 0; break;	// mode change, a call
+			case 10: fk.deliver = fr(6) != 0; break;			// the stream stalls (timeout)
+			default: fk.mic_mode = (int)fr(4); break;
+			}
+			ops_done++;
+			int n = (int)fr(80);
+			for (int i = 0; i < n; i++) {
+				step();
+				fuzz_invariants();
+				if (!fk.routed && fk.refuse_after && fk.refused)
+					fk.refuse_after = 0;
+			}
+		}
+		fk.deliver = true;
+		m17l_atest_cancel(&at);
+		settle(200);
+		steps(3);
+		CHECK(resources_back());
+		m17l_atest_leave(&at);
+		steps(2);
+		m17l_atest_view_t v = view();
+		CHECK(v.state == M17L_AT_DISABLED && !v.has_take && v.pool_used == 0);
+		CHECK(resources_back());
+	}
+	printf("fuzz: seed %u, %d rounds, %d operations\n  steps per state:", seed, rounds, ops_done);
+	for (unsigned i = 0; i < M17L_AT_STATE_COUNT; i++)
+		printf(" %s=%lu", m17l_atest_state_name(i), fz_seen[i]);
+	printf("\n  steps per error:");
+	for (unsigned i = 0; i < M17L_AT_E_COUNT; i++)
+		printf(" %s=%lu", m17l_atest_err_name(i), fz_err[i]);
+	printf("\n");
+}
+
 int main(int argc, char **argv)
 {
 	int cycles = argc > 1 ? atoi(argv[1]) : 1000;
 	(void)cycles;
+	if (argc > 2 && !strcmp(argv[1], "fuzz")) {
+		t_fuzz((unsigned)atoi(argv[2]), argc > 3 ? atoi(argv[3]) : 200);
+		printf("%d checks, %d failed\n", checks, fails);
+		return fails ? 1 : 0;
+	}
 	printf("Audio Test host tests, level %d, pool %u B (HOST, SYNTHETIC)\n", M17L_ATEST_LEVEL, (unsigned)M17L_ATEST_POOL);
 	t_disabled_and_args();
 	t_meter();
