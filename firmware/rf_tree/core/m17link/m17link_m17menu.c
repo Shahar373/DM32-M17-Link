@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 The DM32-M17-Link Authors
+// The M17 screen (Phase 25B, overlay 1200, CONFIG_M17LINK_PREVIEW_MENU; docs/phase25b/MENU_STRUCTURE.md): the Hub's
+// eighth row in the Preview profile. Everything M17 the operator uses often, one numbered key away:
+//
+//   Hub 8  M17
+//     1 Chats             3 new           Messenger V2 (the conversations)
+//     2 M17 mode          Voice 3200      the radio's own M17 voice, toggled in place (Voice + data 1600 the other)
+//     3 Quick replies                     the quick reply manager
+//     4 Stations heard                    battery, position and status reports
+//     5 Link quality                      what this radio measured of each station (only with CONFIG_M17LINK_LINKQ)
+//     6 Messages                          the classic lists: inbox, sent, write, settings (# there opens the Chats)
+//     7 M17 Apps & Link                   Tools > M17 Apps & Link: host link, link test, health, Remote TX
+//
+// It only opens screens that exist and changes one setting the operator already has (Tools > M17 Apps & Link >
+// M17 mode) the same way, from the radio's own keys only. It sends nothing, arms nothing and starts no test. A row
+// whose feature is not in the build is not listed (no dead ends). Rows are added in this table only; the integration
+// points for the Audio Test (Session 2) and Diagnostics (Session 3) are described in docs/phase25b/INTEGRATION_REQUESTS.md
+// and are not listed until their modules are linked.
+#include "config.h"
+
+#if CONFIG_M17LINK_PREVIEW_MENU && CONFIG_M17LINK_APPS && CONFIG_M17LINK_MSG_V2
+#include <string.h>
+#include "ui/ui_nav.h"
+#include "ui/ui_screens.h"
+#include "ui/ui_svc.h"
+#include "ui/fmt.h"
+#include "ui/i18n.h"
+
+uint8_t ui_m17a_unread(void);			// core/m17link/m17link_ui.c
+void m17a_open_quick_replies(void);		// core/m17link/m17link_chats.h
+void item_num_set(ui_item_t *it, uint16_t n);	// core/ui/ui_menus.c
+
+enum { MM_CHATS, MM_MODE, MM_QUICK, MM_STATIONS, MM_LINKQ, MM_MSGS, MM_APPS, MM_N };
+
+// Whether a row is in this build
+static bool mm_built(uint8_t e)
+{
+	switch (e) {
+	case MM_MODE: return CONFIG_M17LINK_C2_1600 && CONFIG_M17LINK_KISS;
+	case MM_LINKQ: return CONFIG_M17LINK_LINKQ;
+	case MM_APPS: return CONFIG_M17LINK_KISS;
+	default: return true;
+	}
+}
+
+static uint8_t mm_entry(uint16_t i)
+{
+	for (uint8_t e = 0; e < MM_N; e++)
+		if (mm_built(e) && i-- == 0)
+			return e;
+	return MM_N;
+}
+
+static uint16_t mm_count(void)
+{
+	uint16_t n = 0;
+	for (uint8_t e = 0; e < MM_N; e++)
+		n = (uint16_t)(n + mm_built(e));
+	return n;
+}
+
+#if CONFIG_M17LINK_C2_1600 && CONFIG_M17LINK_KISS
+// The radio's own M17 voice mode now: true for voice + data 1600 (the same snapshot Tools > M17 Apps & Link reads)
+static bool mm_c1600(void)
+{
+	ui_m17link_t s;
+	return ui_svc_m17link(&s) && s.c1600_built && s.c1600_tx;
+}
+#endif
+
+static void mm_item(uint16_t i, ui_item_t *it)
+{
+	uint8_t e = mm_entry(i);
+	sbuf_t b;
+	item_num_set(it, (uint16_t)(i + 1u));
+	sb_init(&b, it->value, sizeof it->value);
+	switch (e) {
+	case MM_CHATS: {
+		str_copy(it->label, sizeof it->label, TR(M17A_V2_TITLE_CHATS, "Chats"));
+		uint8_t n = ui_m17a_unread();
+		if (n) {
+			sb_u32(&b, n, 1);
+			sb_str(&b, TR(HUB_VALUE_NEW, " new"));
+			it->flags |= UI_ITEM_WARN;
+		}
+		break;
+	}
+#if CONFIG_M17LINK_C2_1600 && CONFIG_M17LINK_KISS
+	case MM_MODE:
+		// the mode by what it carries, the words Tools > M17 Apps & Link uses
+		str_copy(it->label, sizeof it->label, TR(M17L_ROW_COMM_MODE, "M17 mode"));
+		sb_str(&b, mm_c1600() ? TR(M17L_VALUE_VOICE_DATA, "Voice + data 1600") : TR(M17L_VALUE_VOICE, "Voice 3200"));
+		break;
+#endif
+	case MM_QUICK: str_copy(it->label, sizeof it->label, TR(M17A_V2_TITLE_QR, "Quick replies")); break;
+	case MM_STATIONS: str_copy(it->label, sizeof it->label, TR(M17A_ROW_STATIONS, "Stations heard")); break;
+#if CONFIG_M17LINK_LINKQ
+	case MM_LINKQ: str_copy(it->label, sizeof it->label, TR(M17A_ROW_LINKQ, "Link quality")); break;
+#endif
+	case MM_MSGS: str_copy(it->label, sizeof it->label, TR(M17A_TITLE_MSGS, "Messages")); break;
+#if CONFIG_M17LINK_KISS
+	case MM_APPS: str_copy(it->label, sizeof it->label, TR(M17L_TITLE_APPS, "M17 Apps & Link")); break;
+#endif
+	default: break;
+	}
+}
+
+static void mm_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	switch (mm_entry(i)) {
+	case MM_CHATS: ui_push(SCR_M17A_CHATS, 0); return;
+#if CONFIG_M17LINK_C2_1600 && CONFIG_M17LINK_KISS
+	case MM_MODE: {
+#if CONFIG_M17LINK_TX_GUARD
+		// a setting of the radio's own transmissions: only from the radio's own keys, never a host's injected key
+		if (!ui_svc_m17link_local())
+			return;
+#endif
+		bool c1600 = mm_c1600();
+		ui_svc_m17link_codec(!c1600);
+		ui_toast(c1600 ? TR(M17L_TOAST_MODE_VOICE, "M17 mode: voice 3200") :
+			TR(M17L_TOAST_MODE_VOICE_DATA, "M17 mode: voice and data 1600, experimental"));
+		return;
+	}
+#endif
+	case MM_QUICK: m17a_open_quick_replies(); return;
+	case MM_STATIONS: ui_push(SCR_M17A_STATIONS, 0); return;
+#if CONFIG_M17LINK_LINKQ
+	case MM_LINKQ: ui_push(SCR_M17A_LINKQ, 0); return;
+#endif
+	case MM_MSGS: ui_push(SCR_M17A_MSGS, 0); return;
+#if CONFIG_M17LINK_KISS
+	case MM_APPS: ui_push(SCR_M17LINK, 0); return;
+#endif
+	default: return;
+	}
+}
+
+// The title is the protocol's name, the same in every language: no translation key
+static const char *mm_title(void) { return "M17"; }
+
+const ui_scr_def_t m17p_menu_screen = {
+	.name = "m17p-menu", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .prefix = TR_NONE,
+	.hint = TRN(HINT_BACK, "Back"), .count = mm_count, .item = mm_item, .select = mm_select, .title = mm_title,
+};
+#endif

@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 The DM32-M17-Link Authors
+"""Phase 25B: the m17link-preview profile (docs/phase25b/PREVIEW_PROFILE.md) and the overlay that serves it.
+
+Reads the profiles through `build_profiles.sh --vars` (no tree, no toolchain) and the overlay as text. HOST only.
+  python -m pytest -q tests/preview
+"""
+import os
+import re
+import shutil
+import subprocess
+
+import pytest
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+SCRIPT = os.path.join(ROOT, "firmware", "scripts", "build_profiles.sh")
+OVERLAY = os.path.join(ROOT, "firmware", "overlays", "1200-m17link-preview-ui.patch")
+NEW = ("CONFIG_M17LINK_PREVIEW_MENU", "CONFIG_M17LINK_BOOT")
+
+pytestmark = pytest.mark.skipif(shutil.which("sh") is None, reason="needs a POSIX shell")
+
+
+def _vars(profile, **env):
+    e = {k: v for k, v in os.environ.items() if not k.startswith("M17LINK_")}
+    e.update(env)
+    r = subprocess.run(["sh", SCRIPT, "--vars", profile], capture_output=True, text=True, env=e, timeout=60)
+    assert r.returncode == 0, r.stderr
+    return r.stdout.split()
+
+
+def _profiles():
+    text = open(SCRIPT, encoding="utf-8").read()
+    body = text[text.index("vars()"):]
+    return sorted(set(re.findall(r"^\t([a-z0-9][a-z0-9-]*)\)\s", body, re.M)))
+
+
+def test_preview_is_lean_plus_four_switches():
+    """Preview = m17link-lean with the E.3 home, Messenger V2, the M17 screen and the boot screen: nothing else"""
+    lean, pv = _vars("m17link-lean"), _vars("m17link-preview")
+    added = sorted(set(pv) - set(lean))
+    removed = sorted(set(lean) - set(pv))
+    assert added == ["CONFIG_M17LINK_BOOT=1", "CONFIG_M17LINK_HOME=6", "CONFIG_M17LINK_MSG_V2=y",
+                     "CONFIG_M17LINK_PREVIEW_MENU=y"], added
+    assert removed == ["CONFIG_M17LINK_HOME=4"], removed
+
+
+@pytest.mark.parametrize("cap", ["CONFIG_M17=y", "CONFIG_M17_VOICE=y", "CONFIG_M17_PACKET=y", "CONFIG_LANG_HE=y",
+                                 "CONFIG_M17LINK_HEBREW=y", "CONFIG_M17LINK_TX_GUARD=y", "CONFIG_M17LINK_C2_1600=y",
+                                 "CONFIG_M17LINK_APPS=y", "CONFIG_M17LINK_KISS=y", "CONFIG_M17LINK_SPLASH=y"])
+def test_preview_keeps_mandatory(cap):
+    assert cap in _vars("m17link-preview")
+
+
+def test_preview_keeps_analog_dmr_gps():
+    """nothing turns FM, DMR voice or the GPS off (none of them has a switch the profile could set to n)"""
+    v = " ".join(_vars("m17link-preview"))
+    for bad in ("CONFIG_FM=n", "CONFIG_DMR=n", "CONFIG_GPS=n", "CONFIG_CRASH_REPORT=n", "CONFIG_M17LINK_RX_ONLY=y"):
+        assert bad not in v, bad
+
+
+@pytest.mark.parametrize("profile", [p for p in _profiles() if p != "m17link-preview"])
+def test_other_profiles_unchanged(profile):
+    """no other profile gains a Phase 25B switch"""
+    v = " ".join(_vars(profile))
+    for k in NEW:
+        assert k not in v, f"{profile}: {k}"
+
+
+def test_boot_screen_can_be_left_out():
+    v = _vars("m17link-preview", M17LINK_PREVIEW_BOOT="")
+    assert not any(x.startswith("CONFIG_M17LINK_BOOT") for x in v)
+    assert "CONFIG_M17LINK_SPLASH_MIN=y" in v
+    assert "CONFIG_M17LINK_BOOT=3" in _vars("m17link-preview", M17LINK_PREVIEW_BOOT="CONFIG_M17LINK_BOOT=3")
+
+
+def test_overlay_defaults_off():
+    """the overlay's switches default to off, so a tree with it applied builds every other profile as before"""
+    text = open(OVERLAY, encoding="utf-8").read()
+    assert "+CONFIG_M17LINK_PREVIEW_MENU ?= n" in text
+    assert "+CONFIG_M17LINK_BOOT ?= 0" in text
+    assert "+CONFIG_M17LINK_BOOT_ART ?= n" in text
+
+
+def test_overlay_number_in_session_range():
+    for name in os.listdir(os.path.dirname(OVERLAY)):
+        if "preview" in name:
+            assert 1200 <= int(name[:4]) <= 1299, name
+
+
+def _code(path):
+    """the C source without its comments (they explain what is left out, by name)"""
+    src = open(path, encoding="utf-8").read()
+    return re.sub(r"//[^\n]*|/\*.*?\*/", "", src, flags=re.S)
+
+
+def test_boot_screen_has_no_private_data():
+    src = _code(os.path.join(ROOT, "firmware", "rf_tree", "core", "ui", "m17l_boot.c"))
+    for bad in ("callsign", "radio_id", "dmr_id", "serial", "codeplug", "ui_svc_setting", "hal_delay", "vTaskDelay",
+                "malloc"):
+        assert bad not in src, bad
+
+
+def test_new_screens_never_transmit():
+    """the M17 screen and the heard logic only read, open screens and switch the codec through the existing service"""
+    for rel in ("core/m17link/m17link_m17menu.c", "core/ui/m17l_e3_heard.h", "core/ui/m17l_boot.c"):
+        src = _code(os.path.join(ROOT, "firmware", "rf_tree", rel))
+        for bad in ("radio_ptt", "radio_tx", "m17l_apps_send", "m17l_msgr_send", "radio_req_m17_stream_send",
+                    "malloc", "calloc", "realloc"):
+            assert bad not in src, f"{rel}: {bad}"

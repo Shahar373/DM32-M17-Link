@@ -15,6 +15,7 @@
 //   -120    -100     -80     -60
 //   ---------------------------------------
 //   Last heard  4X1ABC              3m ago      the last station heard, and its average as this radio measured it
+//                                               (Phase 25B: every source, and "Receiving" while a call is open)
 //   ---------------------------------------
 //   Messages  2 new                             the newest message either way, with its delivery state
 //
@@ -39,6 +40,7 @@
 #include "m17l_home.h"
 #include "m17l_home_e3.h"
 #include "m17l_e3_meter.h"
+#include "m17l_e3_heard.h"
 #if CONFIG_M17LINK_HEBREW
 #include "m17h_text.h"
 #endif
@@ -68,6 +70,8 @@ typedef struct {
 	char heard[12];			// the last station heard, "" none
 	uint64_t heard_addr;
 	uint32_t heard_age_ms;
+	bool now;			// an M17 call is being received now: heard is its caller ("" not decoded yet)
+	uint8_t rx_state;		// with now: radio_m17_rx_state_t of the call
 #if CONFIG_M17LINK_APPS
 	const m17l_msg_t *last;		// the newest received message
 	uint32_t last_age_ms;
@@ -163,6 +167,14 @@ static void gather(const radio_view_t *v, e3_info_t *h)
 	h->rtl = is_rtl(TR(M17H_HOME_LAST, "Last heard"));
 	h->rx_only = CONFIG_M17LINK_RX_ONLY;
 	h->unread = -1;
+#if CONFIG_M17
+	// The call being received now (Phase 25B): its caller as the radio decoded it, never a station from before
+	if (v->ch.mode == RADIO_MODE_M17 && v->state == RS_RX && (v->m17.flags & RADIO_M17_RX)) {
+		h->now = true;
+		h->rx_state = v->m17.rx_state;
+		str_copy(h->heard, sizeof h->heard, v->m17.caller);
+	}
+#endif
 #if CONFIG_M17LINK_KISS
 	h->link_ok = ui_svc_m17link(&h->link);
 	if (h->link_ok) {
@@ -181,18 +193,36 @@ static void gather(const radio_view_t *v, e3_info_t *h)
 		return;
 	uint32_t now = a->ops.now_ms(a->ops.ctx);
 	h->unread = ui_m17a_unread();
-	const m17l_station_t *best = NULL;
+	h->last = m17l_msgr_inbox_at(&a->msgr, 0);
+	// Phase 25B (KI-25.1-1): the newest of every source the receiver feeds (m17l_e3_heard.h), the most specific first
+	e3h_cand_t c[3];
+	memset(c, 0, sizeof c);
+	const m17l_lq_t *q = m17l_rf_lq();
+	m17l_lq_station_t lq;
+	if (q != NULL && m17l_lq_heard(q, 0, &lq) && (lq.last.flags & M17L_LQ_F_SRC)) {
+		c[0].addr = lq.last.src;
+		c[0].at_ms = lq.heard_ms;
+		c[0].src = lq.last.frames != 0 ? E3H_STREAM : E3H_PACKET;
+	}
+	if (h->last != NULL) {
+		c[1].addr = h->last->peer;
+		c[1].at_ms = h->last->at_ms;
+		c[1].src = E3H_TEXT;
+	}
 	for (unsigned i = 0; i < M17L_MSGR_STATIONS; i++) {
 		const m17l_station_t *st = &a->msgr.stations[i];
-		if (st->addr != 0 && (best == NULL || (int32_t)(st->at_ms - best->at_ms) > 0))
-			best = st;
+		if (st->addr != 0 && (c[2].addr == 0 || (int32_t)(st->at_ms - c[2].at_ms) > 0)) {
+			c[2].addr = st->addr;
+			c[2].at_ms = st->at_ms;
+			c[2].src = E3H_REPORT;
+		}
 	}
-	if (best != NULL) {
-		m17l_addr_text(best->addr, h->heard);
-		h->heard_addr = best->addr;
-		h->heard_age_ms = now - best->at_ms;
+	int k = h->now ? -1 : e3h_newest(c, 3, now);
+	if (k >= 0 && c[k].addr != BCAST_ADDR) {
+		m17l_addr_text(c[k].addr, h->heard);
+		h->heard_addr = c[k].addr;
+		h->heard_age_ms = e3h_age(now, c[k].at_ms);
 	}
-	h->last = m17l_msgr_inbox_at(&a->msgr, 0);
 	if (h->last != NULL)
 		h->last_age_ms = now - h->last->at_ms;
 	for (unsigned i = 0; h->mine == NULL && i < a->msgr.n_sent; i++) {
@@ -312,8 +342,8 @@ static int draw_name_row(const radio_view_t *v, const e3_info_t *h, int y)
 	// A channel's name keeps its own direction (a Hebrew name from the right) and is shortened in the middle
 	char out[64];
 	int tw = disp_fit(f, buf, gfx_width(), out, sizeof out);
-	gfx_text(f, !v->vfo && is_rtl(buf) ? gfx_width() - tw : 0, y, out, c);
-	(void)h;
+	// the VFO's transmit side is a label of the UI: at the start side of a right-to-left UI (KI-25.1-2)
+	gfx_text(f, (v->vfo ? h->rtl : is_rtl(buf)) ? gfx_width() - tw : 0, y, out, c);
 	return (v->vfo ? y - (ui_layout.medium->h - f->h) / 2 : y) + ui_layout.medium->h + 2;
 }
 
@@ -563,12 +593,40 @@ static int draw_meter(const radio_view_t *v, const e3_info_t *h, int y)
 // ------------------------------------------------------------------ last heard
 
 // The last station heard, how long ago, and its average signal as this radio measured it over that station's
-// transmissions (the link-quality collector). Only what was measured: no average, no line
+// transmissions (the link-quality collector). Only what was measured: no average, no line. Phase 25B: while an M17
+// call is open the row is the call itself ("Receiving", its caller or "Unknown station" before the LSF, and what it
+// carries), with no average beside it: the meter above is the signal now. An average older than E3H_FRESH_MS is left
+// out and the station is dimmed (expired), its age still shown
 static int draw_heard(const e3_info_t *h, int y)
 {
 	const ui_layout_t *L = &ui_layout;
 	char buf[48];
 	sbuf_t b;
+	int ty = y + L->small->ascent - L->tiny->ascent;
+	if (h->now) {
+		// the current reception: its type at the end, the caller after the state word
+		const char *what = "";
+#if CONFIG_M17
+		switch (h->rx_state) {
+		case RADIO_M17_RX_VOICE: what = TR(M17_STATE_VOICE, "Voice"); break;
+		case RADIO_M17_RX_VOICE_DATA: what = TR(M17_STATE_VOICE_DATA, "Voice + data"); break;
+		case RADIO_M17_RX_DATA: what = TR(M17_STATE_DATA, "Data"); break;
+		default: break;
+		}
+#endif
+		int aw = what[0] ? at_end(h, L->tiny, ty, what, ui_col.rx) + L->tiny->w : 0;
+		int lx = at_start(h, L->tiny, ty, TR(STATE_RECEIVING, "Receiving"), gfx_width() - aw, ui_col.rx);
+		const char *who = h->heard[0] ? h->heard : TR(M17A_B_UNKNOWN, "Unknown station");
+		const font_t *wf = h->heard[0] ? L->small : L->tiny;
+		int lw = h->rtl ? gfx_width() - lx : lx;
+		int room = gfx_width() - lw - aw - L->tiny->w;
+		char out[24];
+		int cw = disp_fit(wf, who, room, out, sizeof out);
+		int cx = h->rtl ? lx - L->tiny->w - cw : lw + L->tiny->w;
+		if (cw > 0 && cx >= 0 && cx + cw <= gfx_width())
+			gfx_text(wf, cx, h->heard[0] ? y : ty, out, h->heard[0] ? ui_col.fg : ui_col.dim);
+		return y + L->small->h + 2;
+	}
 	const char *label = TR(M17H_HOME_LAST, "Last heard");
 	if (!h->heard[0]) {
 		sb_init(&b, buf, sizeof buf);
@@ -578,20 +636,21 @@ static int draw_heard(const e3_info_t *h, int y)
 		at_start(h, L->tiny, y + 2, buf, gfx_width(), ui_col.dim);
 		return y + L->small->h + 2;
 	}
+	bool fresh = e3h_fresh(h->heard_age_ms);
 	sb_init(&b, buf, sizeof buf);
 	sb_age_long(&b, h->heard_age_ms);
-	int aw = at_end(h, L->tiny, y + L->small->ascent - L->tiny->ascent, buf, ui_col.dim);
-	int lx = at_start(h, L->tiny, y + L->small->ascent - L->tiny->ascent, label, gfx_width() - aw, ui_col.dim);
+	int aw = at_end(h, L->tiny, ty, buf, ui_col.dim);
+	int lx = at_start(h, L->tiny, ty, label, gfx_width() - aw, ui_col.dim);
 	// the callsign left to right, after the label on the inside
 	int lw = h->rtl ? gfx_width() - lx : lx;
 	int cw = gfx_text_width(L->small, h->heard);
 	int cx = h->rtl ? lx - L->tiny->w - cw : lw + L->tiny->w;
 	if (cx >= 0 && cx + cw <= gfx_width())
-		gfx_text(L->small, cx, y, h->heard, ui_col.fg);
+		gfx_text(L->small, cx, y, h->heard, fresh ? ui_col.fg : ui_col.dim);
 	y += L->small->h + 1;
 #if CONFIG_M17LINK_LINKQ
 	ui_linkq_t q;
-	if (ui_svc_m17_linkq(h->heard_addr, &q) && (q.valid & UI_LQ_RSSI_AVG)) {
+	if (fresh && ui_svc_m17_linkq(h->heard_addr, &q) && (q.valid & UI_LQ_RSSI_AVG)) {
 		char val[40];
 		sb_init(&b, val, sizeof val);
 		sb_i32(&b, q.rssi_avg_dbm);

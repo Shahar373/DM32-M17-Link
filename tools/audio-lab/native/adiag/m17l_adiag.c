@@ -89,9 +89,12 @@ int16_t m17l_adiag_alaw_dec(uint8_t a)
  *   3200       (cap + 1) x 8 B            (COMPARE, C3200): a frame a block, plus the look-ahead flush frame
  *   1600       (cap / 2 + 1) x 8 B        (COMPARE, C1600): a frame per two blocks, plus the flush frame */
 static int has_alaw(unsigned k) { return k == M17L_ADIAG_COMPARE || k == M17L_ADIAG_ORIGINAL; }
+static int has_pcm(unsigned k) { return k == M17L_ADIAG_PCM16; }
+/* bytes of the uncoded copy a block: A-law 160, PCM16 320, none 0 */
+static uint32_t orig_bytes(unsigned k) { return has_alaw(k) ? M17L_ADIAG_BLOCK : has_pcm(k) ? 2u * M17L_ADIAG_BLOCK : 0u; }
 static int has3200(unsigned k) { return k == M17L_ADIAG_COMPARE || k == M17L_ADIAG_C3200; }
 static int has1600(unsigned k) { return k == M17L_ADIAG_COMPARE || k == M17L_ADIAG_C1600; }
-static uint32_t off3200(const m17l_adiag_t *a) { return has_alaw(a->kind) ? a->cap_blocks * M17L_ADIAG_BLOCK : 0u; }
+static uint32_t off3200(const m17l_adiag_t *a) { return a->cap_blocks * orig_bytes(a->kind); }
 static uint32_t off1600(const m17l_adiag_t *a) { return off3200(a) + (has3200(a->kind) ? (a->cap_blocks + 1u) * 8u : 0u); }
 static uint32_t used_bytes(const m17l_adiag_t *a)
 {
@@ -101,9 +104,9 @@ static uint32_t used_bytes(const m17l_adiag_t *a)
 static uint32_t cap_blocks_for(uint32_t pool_len, unsigned kind)
 {
     /* per block in eighths of a byte (a 1600 frame is 4 B a block), and the fixed flush frames */
-    uint32_t per8 = (has_alaw(kind) ? 160u * 8u : 0u) + (has3200(kind) ? 64u : 0u) + (has1600(kind) ? 32u : 0u);
+    uint32_t per8 = orig_bytes(kind) * 8u + (has3200(kind) ? 64u : 0u) + (has1600(kind) ? 32u : 0u);
     uint32_t over = (has3200(kind) ? 8u : 0u) + (has1600(kind) ? 8u : 0u);
-    if (kind > (unsigned)M17L_ADIAG_C1600 || pool_len < over)
+    if (kind > (unsigned)M17L_ADIAG_KIND_LAST || pool_len < over)
         return 0;
     uint32_t b = ((pool_len - over) / per8) * 8u + (((pool_len - over) % per8) * 8u) / per8;
     b &= ~1u;                                    /* whole 40 ms */
@@ -200,7 +203,7 @@ int m17l_adiag_monitor_start(m17l_adiag_t *a)
 
 int m17l_adiag_record_start(m17l_adiag_t *a, uint32_t max_ms, m17l_adiag_kind_t kind)
 {
-    if (a == NULL || (unsigned)kind > (unsigned)M17L_ADIAG_C1600)
+    if (a == NULL || (unsigned)kind > (unsigned)M17L_ADIAG_KIND_LAST)
         return -(int)M17L_ADIAG_E_ARG;
     if (a->state != M17L_ADIAG_IDLE && a->state != M17L_ADIAG_READY && a->state != M17L_ADIAG_ERROR)
         return -(int)M17L_ADIAG_E_STATE;
@@ -276,6 +279,13 @@ int m17l_adiag_mic_block(m17l_adiag_t *a, const int16_t *raw, const int16_t pcm[
         uint8_t *dst = a->pool + k * M17L_ADIAG_BLOCK;
         for (unsigned i = 0; i < M17L_ADIAG_BLOCK; i++)
             dst[i] = m17l_adiag_alaw_enc(pcm[i]);
+    } else if (has_pcm(a->kind)) {
+        uint8_t *dst = a->pool + k * 2u * M17L_ADIAG_BLOCK;     /* little-endian, whatever the CPU */
+        for (unsigned i = 0; i < M17L_ADIAG_BLOCK; i++) {
+            uint16_t v = (uint16_t)pcm[i];
+            dst[2u * i] = (uint8_t)v;
+            dst[2u * i + 1u] = (uint8_t)(v >> 8);
+        }
     } else if (a->kind == M17L_ADIAG_C3200) {
         c2fx_encode(a->codec.enc3200, pcm, a->pool + off3200(a) + k * 8u, a->codec.scratch);
     } else {
@@ -321,9 +331,9 @@ int m17l_adiag_record_stop(m17l_adiag_t *a)
     } else {
         if (a->rec_blocks & 1u) {                /* whole 1600 frames: drop the odd last 20 ms (its A-law too) */
             a->rec_blocks--;
-            memset(a->pool + a->rec_blocks * M17L_ADIAG_BLOCK, 0, M17L_ADIAG_BLOCK);
+            memset(a->pool + a->rec_blocks * orig_bytes(a->kind), 0, orig_bytes(a->kind));
         }
-        if (a->kind == M17L_ADIAG_ORIGINAL) {
+        if (a->kind == M17L_ADIAG_ORIGINAL || a->kind == M17L_ADIAG_PCM16) {
             a->total = 0;
             a->state = M17L_ADIAG_READY;
             return 0;
@@ -398,14 +408,21 @@ int m17l_adiag_process_step(m17l_adiag_t *a)
 
 int m17l_adiag_play_start(m17l_adiag_t *a, m17l_adiag_play_t what)
 {
-    if (a == NULL || (unsigned)what > (unsigned)M17L_ADIAG_PLAY_1600)
+    return m17l_adiag_play_start_opt(a, what, 0u);
+}
+
+int m17l_adiag_play_start_opt(m17l_adiag_t *a, m17l_adiag_play_t what, unsigned flags)
+{
+    if (a == NULL || (unsigned)what > (unsigned)M17L_ADIAG_PLAY_1600 || (flags & ~(unsigned)(M17L_ADIAG_PF_SKIP_FIRST | M17L_ADIAG_PF_NEUTRAL_FIRST)) != 0 ||
+        flags == (M17L_ADIAG_PF_SKIP_FIRST | M17L_ADIAG_PF_NEUTRAL_FIRST))
         return -(int)M17L_ADIAG_E_ARG;
     if (a->state != M17L_ADIAG_READY)
         return -(int)M17L_ADIAG_E_STATE;
-    if ((what == M17L_ADIAG_PLAY_ORIGINAL && !has_alaw(a->kind)) || (what == M17L_ADIAG_PLAY_3200 && !has3200(a->kind)) ||
+    if ((what == M17L_ADIAG_PLAY_ORIGINAL && orig_bytes(a->kind) == 0u) || (what == M17L_ADIAG_PLAY_3200 && !has3200(a->kind)) ||
         (what == M17L_ADIAG_PLAY_1600 && !has1600(a->kind)))
         return -(int)M17L_ADIAG_E_ARG;
     a->play = (uint8_t)what;
+    a->pflags = (uint8_t)(what == M17L_ADIAG_PLAY_1600 ? flags : 0u);
     a->pos = 0;
     a->out_peak = 0;
     a->out_clip = 0;
@@ -439,7 +456,11 @@ int m17l_adiag_play_block(m17l_adiag_t *a, int16_t out[M17L_ADIAG_BLOCK])
     }
     uint32_t k = a->pos / M17L_ADIAG_BLOCK;
     uint32_t last = a->total / M17L_ADIAG_BLOCK - 1u;
-    if (a->play == M17L_ADIAG_PLAY_ORIGINAL) {
+    if (a->play == M17L_ADIAG_PLAY_ORIGINAL && has_pcm(a->kind)) {
+        const uint8_t *src = a->pool + k * 2u * M17L_ADIAG_BLOCK;
+        for (unsigned i = 0; i < M17L_ADIAG_BLOCK; i++)
+            out[i] = (int16_t)(uint16_t)((uint16_t)src[2u * i] | ((uint16_t)src[2u * i + 1u] << 8));
+    } else if (a->play == M17L_ADIAG_PLAY_ORIGINAL) {
         const uint8_t *src = a->pool + k * M17L_ADIAG_BLOCK;
         for (unsigned i = 0; i < M17L_ADIAG_BLOCK; i++)
             out[i] = m17l_adiag_alaw_dec(src[i]);
@@ -448,9 +469,15 @@ int m17l_adiag_play_block(m17l_adiag_t *a, int16_t out[M17L_ADIAG_BLOCK])
             c2fx_decode(a->codec.dec3200, a->pool + off3200(a) + k * 8u, out, a->codec.scratch);
         else
             c2fx_dec_flush(a->codec.dec3200, out);
+    } else if ((a->pflags & M17L_ADIAG_PF_SKIP_FIRST) != 0u && k < 2u) {
+        memset(out, 0, M17L_ADIAG_BLOCK * sizeof out[0]);   /* frame 0 (the placeholder) is not decoded */
     } else {
+        /* the encoder's silence frame after warm-up, for frame 0 with M17L_ADIAG_PF_NEUTRAL_FIRST */
+        static const uint8_t neutral1600[8] = {0x00, 0x00, 0x00, 0x00, 0x25, 0x75, 0xdd, 0xf2};
+        const uint8_t *bits = (a->pflags & M17L_ADIAG_PF_NEUTRAL_FIRST) != 0u && k < 2u ? neutral1600 :
+                              a->pool + off1600(a) + (k / 2u) * 8u;
         if (k < last)
-            c2x1600_decode_half(a->codec.dec1600, a->pool + off1600(a) + (k / 2u) * 8u, out, a->codec.scratch);
+            c2x1600_decode_half(a->codec.dec1600, bits, out, a->codec.scratch);
         else
             c2x1600_dec_flush(a->codec.dec1600, out);
     }

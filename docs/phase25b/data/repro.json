@@ -1,0 +1,24 @@
+{
+ "evidence": "BUILD",
+ "commit": "9d5e996a3899a7a439ccfe0704ba31a05540fcf1",
+ "config": "m17link-preview",
+ "runs": [
+  {
+   "image_sha256": "e0fe5ed74e5cd65a615c41b7c6d795ae551a0736fccdb42ef0f571c394593129",
+   "flash_used": 670992,
+   "ram_used": 165320,
+   "data": 1032,
+   "bss": 110188,
+   "seconds": 54
+  },
+  {
+   "image_sha256": "e0fe5ed74e5cd65a615c41b7c6d795ae551a0736fccdb42ef0f571c394593129",
+   "flash_used": 670992,
+   "ram_used": 165320,
+   "data": 1032,
+   "bss": 110188,
+   "seconds": 47
+  }
+ ],
+ "identical": true
+}
