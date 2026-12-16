@@ -60,3 +60,7 @@ htmlcov/
 .mypy_cache/
 .ruff_cache/
 node_modules/
+
+# Phase 25.1 probe binaries (built by research/audio-lab/phase25-1/build_*.sh)
+research/audio-lab/phase25-1/adiag_fuzz
+research/audio-lab/phase25-1/click_probe
