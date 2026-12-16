@@ -1,7 +1,11 @@
 @echo off
-rem M17Link storage tools (Phase 18B): analyse ONE backup, read-only, offline.
-rem Drag q128.bin onto this file, or run:  ANALYZE_BACKUP.bat "C:\Radio\read1\q128.bin"
-rem With no file, a window opens to choose one. The report goes to %USERPROFILE%\M17Link-storage-reports\
+rem M17Link storage tools (Phase 18B): analyse ONE backup, or compare TWO, read-only, offline.
+rem   ANALYZE_BACKUP.bat "C:\Radio\read1\q128.bin"                  one backup
+rem   ANALYZE_BACKUP.bat "C:\Radio\read1\q128.bin" "C:\Radio\read2\q128.bin"   two backups (as COMPARE_BACKUPS.bat)
+rem Drag a file onto this one. Double-clicked with no file, a window opens to choose one.
+rem The report goes next to the (first) backup: ...\m17link-storage-report\report.html
+rem This file replaces the Phase 18A analyze_backup.bat (Windows treats both names as one file).
+rem Exit codes: 0 ok, 1 the analysis failed, 2 no file given (scripted, M17_NOPAUSE set), 9 Python missing.
 chcp 65001 >nul
 setlocal
 set PYTHONIOENCODING=utf-8
@@ -15,14 +19,25 @@ if not defined PY (
   exit /b 9
 )
 if "%~1"=="" (
+  if defined M17_NOPAUSE (
+    echo Drag a backup file onto ANALYZE_BACKUP.bat, or give its path.
+    echo גררו קובץ גיבוי אל הקובץ הזה, או כתבו את הנתיב שלו.
+    exit /b 2
+  )
   %PY% "%HERE%storage_tools.py" gui
   exit /b %errorlevel%
 )
-%PY% "%HERE%storage_tools.py" analyze "%~1"
+set "OUT=%~dp1m17link-storage-report"
+if "%~2"=="" (
+  %PY% "%HERE%storage_tools.py" analyze "%~1" --out "%OUT%"
+) else (
+  %PY% "%HERE%storage_tools.py" compare "%~1" "%~2" --out "%OUT%"
+)
 if errorlevel 1 (
-  echo The analysis did not finish. Read the message above.
+  echo The analysis did not finish. Read the message above. / הניתוח לא הסתיים.
   if not defined M17_NOPAUSE pause
   exit /b 1
 )
-if not defined M17_NO_OPEN %PY% "%HERE%storage_tools.py" open
+if not defined M17_NO_OPEN start "" "%OUT%\report.html"
 if not defined M17_NOPAUSE pause
+exit /b 0

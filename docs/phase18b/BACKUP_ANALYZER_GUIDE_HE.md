@@ -82,7 +82,9 @@ COMPARE_BACKUPS.bat "C:\Radio\read1\q128.bin" "C:\Radio\read2\q128.bin"
 
 - הדוח נפתח לבד בדפדפן.
 - כדי לפתוח שוב את הדוח האחרון: לוחצים פעמיים על **`OPEN_STORAGE_REPORT.bat`**.
-- הדוחות נשמרים בתיקייה `%USERPROFILE%\M17Link-storage-reports\`, למשל
+- דוח של גיבוי אחד (`ANALYZE_BACKUP.bat`) נשמר בתיקייה `m17link-storage-report` ליד קובץ הגיבוי, למשל
+  `C:\Radio\read1\m17link-storage-report\`. הגיבוי עצמו רק נקרא ולא משתנה.
+- דוחות השוואה ודוחות מהחלון נשמרים בתיקייה `%USERPROFILE%\M17Link-storage-reports\`, למשל
   `C:\Users\<השם שלכם>\M17Link-storage-reports\20261216-090000-compare\`.
 
 בכל תיקיית דוח יש:

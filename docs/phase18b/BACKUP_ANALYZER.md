@@ -30,7 +30,9 @@
 
 ## 2. Outputs
 
-Written to `%USERPROFILE%\M17Link-storage-reports\<time>-<name>\` (Linux: `~/M17Link-storage-reports/…`).
+Written to `%USERPROFILE%\M17Link-storage-reports\<time>-<name>\` (Linux: `~/M17Link-storage-reports/…`), unless `--out DIR` is
+given. `ANALYZE_BACKUP.bat FILE` keeps the 18A behaviour and passes `--out`: the report goes to
+`m17link-storage-report\` next to the backup. The backup itself is only read.
 `LATEST.txt` points at the newest folder.
 
 | File | Content |
@@ -51,7 +53,7 @@ Screenshots (synthetic pair):
 | Windows (double-click or drag files onto it) | Linux | Python |
 |---|---|---|
 | `INSTALL_STORAGE_TOOLS.bat`: checks Python, tkinter and an optional C compiler, then runs the self-test. **Installs nothing** | `install_storage_tools.sh` | `storage_tools.py selftest` |
-| `ANALYZE_BACKUP.bat [file]`: no file opens a small window | `analyze_backup_v2.sh FILE` | `storage_tools.py analyze FILE [--out DIR]` |
+| `ANALYZE_BACKUP.bat [file] [file2]`: no file opens a small window (exits 2 when `M17_NOPAUSE` is set); two files compare; failure exits 1. Replaces the 18A `analyze_backup.bat` (K18B-15) | `analyze_backup_v2.sh FILE` | `storage_tools.py analyze FILE [--out DIR]` |
 | `COMPARE_BACKUPS.bat FOLDER` or `COMPARE_BACKUPS.bat FILE1 FILE2` | `compare_backups.sh …` | `storage_tools.py compare --folder DIR` / `compare A B` |
 | `OPEN_STORAGE_REPORT.bat`: opens the latest report | `open_storage_report.sh` | `storage_tools.py open [--print-only]` |
 | `TEST_STORAGE_TOOLS.bat`: self-test on synthetic images, then the messenger demo if a compiler exists | `test_storage_tools.sh` | – |

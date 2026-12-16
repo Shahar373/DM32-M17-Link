@@ -209,9 +209,20 @@ def test_linux_launcher_with_hebrew_path(hebrew_dir):
 
 
 def test_windows_launcher_text():
-    bat = open(os.path.join(TOOL, "analyze_backup.bat"), encoding="utf-8").read()
-    assert "chcp 65001" in bat and '"%~1"' in bat and "analyze_backup.py" in bat
-    assert "\r\n" in open(os.path.join(TOOL, "analyze_backup.bat"), "rb").read().decode("utf-8")
+    # Phase 18B merged the 18A analyze_backup.bat into ANALYZE_BACKUP.bat: Windows file names ignore case, so the two
+    # could not exist side by side. The 18A contract stays: no file (scripted) exits 2, a failed analysis exits 1, and
+    # the report goes next to the backup in m17link-storage-report.
+    names = [f for f in os.listdir(TOOL) if f.lower() == "analyze_backup.bat"]
+    assert names == ["ANALYZE_BACKUP.bat"]
+    lower = {}
+    for f in os.listdir(TOOL):
+        assert f.lower() not in lower, (f, lower.get(f.lower()))   # no names that collide on Windows
+        lower[f.lower()] = f
+    raw = open(os.path.join(TOOL, "ANALYZE_BACKUP.bat"), "rb").read()
+    bat = raw.decode("utf-8")
+    assert "chcp 65001" in bat and '"%~1"' in bat and "storage_tools.py" in bat
+    assert raw.count(b"\n") == raw.count(b"\r\n")
+    assert "exit /b 2" in bat and "exit /b 1" in bat and "m17link-storage-report" in bat
 
 
 def test_no_network_imports():

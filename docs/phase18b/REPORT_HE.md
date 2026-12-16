@@ -96,7 +96,8 @@
 8. **לוח המחוונים:** פותחים בדפדפן את `docs\phase18b\STORAGE_DASHBOARD_18B.html`. הוא עובד בלי אינטרנט.
    במחשבון הקיבולת אפשר לשנות גודל אזור, אורך הודעה, מצב Codec 2 ואורך הקלטה.
 
-**מה לשלוח אלינו:** את `summary.json` ואת `report.html` מתוך `%USERPROFILE%\M17Link-storage-reports\`.
+**מה לשלוח אלינו:** את `summary.json` ואת `report.html` מתיקיית הדוח: `m17link-storage-report` ליד הגיבוי (גיבוי אחד),
+או `%USERPROFILE%\M17Link-storage-reports\` (השוואה).
 **לא את הגיבוי עצמו.**
 
 קבצי ה-BAT לא הורצו בפועל על Windows אצלנו (KNOWN_ISSUES K18B-7). אם משהו לא עובד, שלחו את הטקסט שהופיע בחלון.

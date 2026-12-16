@@ -31,6 +31,7 @@ These continue Phase 18A's list ([../phase18a/KNOWN_ISSUES.md](../phase18a/KNOWN
 | K18B-12 | **Hebrew report text** was written by the session, not reviewed by a native speaker | Wording | Owner review | – |
 | K18B-13 | Branch: `feature/storage-integration`, as the brief asked | – | – | – |
 | K18B-14 | **Re-programming after a cut that changed nothing:** a program cut before it changes a bit leaves bytes that read erased, and the store writes them again (292 bytes in 15 programs over 43,050 cuts; 0 without cuts) | A cell with a partial charge from the interrupted program could read wrong after the second program | Bench H-18B-3; if it matters, skip to the next page at mount (≤ 255 B per restart) and past a torn record's stated length (ENDURANCE 3) | SIMULATION |
+| K18B-15 | **18A launcher merged:** the 18A `analyze_backup.bat` and the 18B `ANALYZE_BACKUP.bat` are one file name on Windows (a zip of the tree failed to extract). The 18A file was removed and `ANALYZE_BACKUP.bat` keeps its contract: exit 2 with no file when `M17_NOPAUSE` is set, exit 1 on failure, report in `m17link-storage-report` next to the backup, two files compare. The 18A docs still name the lower-case file; on Windows that name opens the same file | 18A guide text differs in case only | A test fails if two tool file names collide ignoring case | HOST |
 
 ## Defects found and fixed in 18B
 
