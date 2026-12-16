@@ -315,7 +315,8 @@ int m17l_atest_play(m17l_atest_t *t, unsigned opt)
 	int rc = may_start(t);
 	if (rc < 0)
 		return rc;
-	if ((opt & ~M17L_AT_OPT_SKIP_FIRST) != 0)
+	if ((opt & ~(M17L_AT_OPT_SKIP_FIRST | M17L_AT_OPT_NEUTRAL_FIRST)) != 0 ||
+	    opt == (M17L_AT_OPT_SKIP_FIRST | M17L_AT_OPT_NEUTRAL_FIRST))
 		return -(int)M17L_AT_E_ARG;
 	if (!t->has_take)
 		return -(int)M17L_AT_E_STATE;
@@ -517,7 +518,8 @@ static void begin_action(m17l_atest_t *t)
 		}
 	} else if (t->action == M17L_AT_ACT_PLAY) {
 		rc = m17l_adiag_play_start_opt(&t->eng, (m17l_adiag_play_t)t->a_play,
-					       t->a_opt & M17L_AT_OPT_SKIP_FIRST ? M17L_ADIAG_PF_SKIP_FIRST : 0u);
+					       (t->a_opt & M17L_AT_OPT_SKIP_FIRST ? M17L_ADIAG_PF_SKIP_FIRST : 0u) |
+					       (t->a_opt & M17L_AT_OPT_NEUTRAL_FIRST ? M17L_ADIAG_PF_NEUTRAL_FIRST : 0u));
 		if (rc == 0) {
 			t->play_kind = t->a_play;
 			t->state = M17L_AT_PLAYING;
@@ -655,6 +657,7 @@ static void view_once(const m17l_atest_t *t, m17l_atest_view_t *v)
 	v->has_mic = t->ops != NULL && t->ops->has_mic;
 	v->has_take = t->has_take != 0;
 	v->skip_first = (t->a_opt & M17L_AT_OPT_SKIP_FIRST) != 0;
+	v->neutral_first = (t->a_opt & M17L_AT_OPT_NEUTRAL_FIRST) != 0;
 	v->kind = t->a_kind;
 	v->play_kind = t->play_kind;
 	v->peak_db10 = t->m_peak_db10;

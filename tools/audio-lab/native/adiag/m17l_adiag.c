@@ -413,7 +413,8 @@ int m17l_adiag_play_start(m17l_adiag_t *a, m17l_adiag_play_t what)
 
 int m17l_adiag_play_start_opt(m17l_adiag_t *a, m17l_adiag_play_t what, unsigned flags)
 {
-    if (a == NULL || (unsigned)what > (unsigned)M17L_ADIAG_PLAY_1600 || (flags & ~(unsigned)M17L_ADIAG_PF_SKIP_FIRST) != 0)
+    if (a == NULL || (unsigned)what > (unsigned)M17L_ADIAG_PLAY_1600 || (flags & ~(unsigned)(M17L_ADIAG_PF_SKIP_FIRST | M17L_ADIAG_PF_NEUTRAL_FIRST)) != 0 ||
+        flags == (M17L_ADIAG_PF_SKIP_FIRST | M17L_ADIAG_PF_NEUTRAL_FIRST))
         return -(int)M17L_ADIAG_E_ARG;
     if (a->state != M17L_ADIAG_READY)
         return -(int)M17L_ADIAG_E_STATE;
@@ -471,8 +472,12 @@ int m17l_adiag_play_block(m17l_adiag_t *a, int16_t out[M17L_ADIAG_BLOCK])
     } else if ((a->pflags & M17L_ADIAG_PF_SKIP_FIRST) != 0u && k < 2u) {
         memset(out, 0, M17L_ADIAG_BLOCK * sizeof out[0]);   /* frame 0 (the placeholder) is not decoded */
     } else {
+        /* the encoder's silence frame after warm-up, for frame 0 with M17L_ADIAG_PF_NEUTRAL_FIRST */
+        static const uint8_t neutral1600[8] = {0x00, 0x00, 0x00, 0x00, 0x25, 0x75, 0xdd, 0xf2};
+        const uint8_t *bits = (a->pflags & M17L_ADIAG_PF_NEUTRAL_FIRST) != 0u && k < 2u ? neutral1600 :
+                              a->pool + off1600(a) + (k / 2u) * 8u;
         if (k < last)
-            c2x1600_decode_half(a->codec.dec1600, a->pool + off1600(a) + (k / 2u) * 8u, out, a->codec.scratch);
+            c2x1600_decode_half(a->codec.dec1600, bits, out, a->codec.scratch);
         else
             c2x1600_dec_flush(a->codec.dec1600, out);
     }

@@ -44,6 +44,8 @@ KINDS = {"compare": 0, "original": 1, "3200": 2, "1600": 3, "pcm16": 4}   # pcm1
 KIND_NAMES = {v: k for k, v in KINDS.items()}
 KIND_PLAYS = {0: ("original", "3200", "1600"), 1: ("original",), 2: ("3200",), 3: ("1600",), 4: ("original",)}
 PF_SKIP_FIRST = 0x01                   # Phase 22C play option (1600): frame 0 played as silence
+PF_NEUTRAL_FIRST = 0x02                # Phase 22C play option (1600): frame 0 decoded as the warm silence frame
+NEUTRAL_1600 = bytes.fromhex("000000002575ddf2")
 W_CLIP, W_SILENCE, W_FULL, W_OUT_CLIP = 1, 2, 4, 8
 WARNINGS = {W_CLIP: "clipping", W_SILENCE: "silence", W_FULL: "full", W_OUT_CLIP: "output_clipping"}
 
@@ -446,7 +448,7 @@ class PyAdiag:
         return 0
 
     def play_start(self, what: str, flags: int = 0) -> int:
-        if what not in PLAY or flags & ~PF_SKIP_FIRST:
+        if what not in PLAY or flags & ~(PF_SKIP_FIRST | PF_NEUTRAL_FIRST) or flags == PF_SKIP_FIRST | PF_NEUTRAL_FIRST:
             return -E_ARG
         if self.state != READY:
             return -E_STATE
@@ -454,6 +456,7 @@ class PyAdiag:
             return -E_ARG
         self.play = PLAY[what]
         skip = what == "1600" and bool(flags & PF_SKIP_FIRST)
+        neutral = what == "1600" and bool(flags & PF_NEUTRAL_FIRST)
         self.pos = 0
         self.out_peak = 0
         self.out_clip = 0
@@ -477,6 +480,8 @@ class PyAdiag:
             else:
                 frames = [bytes(self.pool[self._off1600() + i * 8:self._off1600() + i * 8 + 8])
                           for i in range(self.rec_blocks // 2 + 1)]
+            if neutral and frames:
+                frames[0] = NEUTRAL_1600
             if skip:   # frame 0 (the start-up placeholder) is not decoded: 40 ms of silence instead
                 parts = [np.zeros(2 * BLOCK, dtype=np.int16)] + [s.decode(f) for f in frames[1:]]
             else:

@@ -97,6 +97,11 @@ typedef enum { M17L_ADIAG_PLAY_ORIGINAL = 0, M17L_ADIAG_PLAY_3200 = 1, M17L_ADIA
  * output), which decodes as a click of about 40 ms (docs/phase22c/STARTUP_CLICK.md); it is played as 40 ms of
  * silence and the decoder starts at frame 1. No effect on the other playbacks. */
 #define M17L_ADIAG_PF_SKIP_FIRST 0x01u
+/* NEUTRAL_FIRST (1600): frame 0 is decoded as the encoder's own silence frame after warm-up (00 00 00 00 25 75 dd f2:
+ * the same zero voicing, pitch and energy, LSPs spread evenly instead of all-zero indices). Removes the click on every
+ * synthetic input of the Phase 22C study, where SKIP_FIRST leaves one (research/audio-lab/phase22c/CLICK_RESULTS.md).
+ * The stored frame is not changed. At most one of the two options. */
+#define M17L_ADIAG_PF_NEUTRAL_FIRST 0x02u
 
 #define M17L_ADIAG_W_CLIP 0x01u     /* input reached M17L_ADIAG_CLIP */
 #define M17L_ADIAG_W_SILENCE 0x02u  /* the take's RMS is under M17L_ADIAG_SILENT_DB10 */

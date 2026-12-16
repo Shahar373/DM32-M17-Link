@@ -493,7 +493,11 @@ static void t_limits_and_flush(void)
 	double p1 = peak_of(play_buf, 2 * 160);
 	CHECK(n0 == n1);
 	CHECK(p1 == 0.0);
-	printf("  1600 first 40 ms peak: %.0f as recorded, %.0f with the start-up frame skipped\n", p0, p1);
+	int n2 = play(M17L_AT_OPT_NEUTRAL_FIRST);
+	double p2 = peak_of(play_buf, 2 * 160);
+	CHECK(n2 == n0 && p2 < 200.0 && p0 > 900.0);
+	CHECK(m17l_atest_play(&at, M17L_AT_OPT_SKIP_FIRST | M17L_AT_OPT_NEUTRAL_FIRST) == -(int)M17L_AT_E_ARG);
+	printf("  1600 first 40 ms peak: %.0f as recorded, %.0f start-up frame skipped, %.0f neutral frame\n", p0, p1, p2);
 	// 3200 frame 0 is a real frame (not all zero)
 	CHECK(m17l_atest_record(&at, M17L_AT_KIND_C3200, M17L_AT_SRC_TEST) == 0);
 	steps(30);
@@ -673,7 +677,7 @@ static void t_cycles(int n)
 			continue;
 		if (st() != M17L_AT_RECORDED)
 			continue;
-		if (play((i & 1) ? M17L_AT_OPT_SKIP_FIRST : 0) <= 0)
+		if (play((unsigned)(i % 3)) <= 0)	// none, skip, neutral
 			continue;
 		if (st() == M17L_AT_RECORDED && resources_back())
 			ok++;

@@ -110,6 +110,7 @@ typedef enum { M17L_AT_ACT_NONE = 0, M17L_AT_ACT_METER, M17L_AT_ACT_RECORD, M17L
 #define M17L_AT_KIND_PCM16 4u
 #define M17L_AT_KIND_NONE 0xFFu
 #define M17L_AT_OPT_SKIP_FIRST 0x01u    /* play: the 1600 start-up placeholder frame as silence (M17L_ADIAG_PF_*) */
+#define M17L_AT_OPT_NEUTRAL_FIRST 0x02u /* play: it decoded as the encoder's silence frame (the Audio Test's fix) */
 
 /* What the integrator provides. Every call is made from the UI task. */
 typedef struct {
@@ -145,7 +146,7 @@ typedef struct {
     uint8_t play_kind;              /* what plays: 0 original, 1 3200, 2 1600 */
     uint8_t warn;                   /* M17L_ADIAG_W_* of the recording (0 at level 1) */
     bool saturated;                 /* the meter: a block peak reached -1 dBFS, or a sample was clipped */
-    bool has_take, has_mic, skip_first;
+    bool has_take, has_mic, skip_first, neutral_first;
     uint8_t level;                  /* M17L_ATEST_LEVEL */
     /* Meter (the last block, and since the meter started) */
     int16_t peak_db10, rms_db10, raw_peak_db10, hold_db10;
