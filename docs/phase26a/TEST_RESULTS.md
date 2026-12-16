@@ -52,6 +52,7 @@ Data: [MEMORY_REPORT.md](MEMORY_REPORT.md).
 | `tests/station_map` | 157 passed |
 | `tests/system` (after building `m17link_core`) | 50 passed |
 | `tests/tools` | 150 passed |
+| RadioFoundry host tests with overlay 1400 applied (`make -j8 -k run` in `tests/host` of the development tree) | every target passed (exit code 0; 114 test summaries, no failure) — HOST, SIMULATION |
 | `tools/repo/check_links.py` | all relative links resolve (after this document existed) |
 | `tools/repo/check_case_collisions.py` | 0 collisions |
 | `tools/repo/make_project_dashboard.py --check` | up to date |
