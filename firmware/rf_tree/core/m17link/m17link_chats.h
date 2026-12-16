@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
-// Messenger V2 (Chats): Phase 19A screens, moved here unchanged in Phase 19B (docs/phase19b/HANDOFF.md) so that the
-// messaging work no longer edits the shared m17link_ui.c. It is not a separate translation unit: m17link_ui.c
-// includes it inside #if CONFIG_M17LINK_MSG_V2 at the place it had, so every static helper it uses is still in
-// scope and the image is byte for byte the same. It is a .h only so that RadioFoundry's text-key scanner
-// (tools/i18n.py, which reads *.c and *.h) finds its TR() marks. Never include it anywhere else.
+// Messenger V2 (Chats): the Phase 19A screens, moved here in Phase 19B (docs/phase19b/HANDOFF.md) so that the
+// messaging work no longer edits the shared m17link_ui.c, together with the Phase 19B changes (destination metadata,
+// search, quick-reply management, the voice concept). Phase 25.1 review: it is NOT byte-identical to the block it
+// replaced; the differences are the Phase 19B changes. It is not a separate translation unit:
+// m17link_ui.c includes it inside #if CONFIG_M17LINK_MSG_V2 at the place it had, so every static helper it uses is
+// still in scope. Images without CONFIG_M17LINK_MSG_V2 do not see it. It is a .h only so that RadioFoundry's
+// text-key scanner (tools/i18n.py, which reads *.c and *.h) finds its TR() marks. Never include it anywhere else.
 #ifndef M17LINK_CHATS_H
 #define M17LINK_CHATS_H
 #ifndef M17LINK_V2_VOICE_CONCEPT

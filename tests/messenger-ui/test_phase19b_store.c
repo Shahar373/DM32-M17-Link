@@ -429,6 +429,36 @@ static void test_interrupted(void)
     printf("interrupted saves: %u of 60 cut, all 60 loaded and saved again\n", cuts);
 }
 
+/* review: a message loaded from an image without destinations (dst not recorded) must not come back "to one
+ * station"; a received message loads as received; conversations past the 256th station keep favorite and alias */
+static void test_legacy_dst_and_many_stations(void)
+{
+    model();
+    flash(16, NULL);
+    sms(a("4X1ABC"), a("N0SIM"), "legacy");
+    M.inbox[0].dst = M17L_DST_UNKNOWN;     /* as m17l_msgr_load leaves it for an older image */
+    CHECK(m17la_save(&A, &X) == M17S_OK);
+    CHECK(restart() == M17S_OK);
+    const m17l_msg_t *e = find_in("legacy");
+    CHECK(e && e->dst == M17L_DST_UNKNOWN && R.dst_not_recorded == 1 && m17l_conv_peer(e) == a("4X1ABC"));
+    CHECK(e && e->state == M17L_MSG_DELIVERED);
+
+    model();
+    flash(64, NULL);
+    /* a long-lived store: conversation ids are never reused, so a station can hold id 300 */
+    CHECK(m17m_conv_put(&MM, 300, "4X9LAST", 0, 0) == M17S_OK);
+    uint64_t last = a("4X9LAST");
+    sms(last, a("N0SIM"), "hi");
+    CHECK(m17la_conv_id(&A, last) == 300);
+    (void)m17l_conv_set_fav_peer(&S, last, true);
+    X.aliases[0].addr = last;
+    strcpy(X.aliases[0].alias, "Last");
+    CHECK(m17la_save(&A, &X) == M17S_OK);
+    CHECK(restart() == M17S_OK);
+    CHECK(m17l_conv_fav_peer(&S, last) && R.aliases == 1 && X.aliases[0].addr == last);
+    CHECK(sends == 0);
+}
+
 int main(void)
 {
     test_roundtrip();
@@ -438,6 +468,7 @@ int main(void)
     test_unavailable();
     test_full();
     test_interrupted();
+    test_legacy_dst_and_many_stations();
     m17s_sim_free(&F);
     printf("phase19b storage adapter: %d checks, %d failed\n", checks, fails);
     return fails != 0;

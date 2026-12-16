@@ -86,6 +86,14 @@ static int conv_cb(void *ctx, const m17s_info_t *info)
     return 0;
 }
 
+/* the highest conversation id stored (M17LA_CONV_FIRST - 1: none); conversation ids are never reused */
+static uint32_t conv_max(m17m_t *m)
+{
+    convfind_t c = { m, 0, 1u, M17LA_CONV_FIRST - 1u };     /* found != 0: only the maximum is collected */
+    (void)m17s_iter(m->s, M17M_T_CONV, conv_cb, &c);
+    return c.max;
+}
+
 uint32_t m17la_conv_id(const m17la_t *a, uint64_t key)
 {
     if (key == M17L_CONV_BCAST)
@@ -186,7 +194,9 @@ static int save_msg(m17la_t *a, const m17la_model_t *x, const m17l_msg_t *e, boo
     s.state = st;
     s.time = M17M_TIME_UNKNOWN;     /* the RAM stamps are uptime, not a date: never stored as one */
     s.time_q = M17M_TQ_UNKNOWN;
-    s.conv = m17la_conv_id(a, m17l_conv_peer(e));
+    /* a received message whose destination was not recorded (an older image) is stored without a conversation, so
+     * load reports it as "not recorded" again instead of "one station" (it is still grouped by its sender) */
+    s.conv = !out && e->dst == M17L_DST_UNKNOWN ? 0u : m17la_conv_id(a, m17l_conv_peer(e));
     if (s.conv >= M17LA_CONV_FIRST) {
         char p[M17M_CALL_MAX + 1];
         uint32_t lr;
@@ -337,7 +347,7 @@ int m17la_save(m17la_t *a, const m17la_model_t *x)
         TRY(m17m_alias_put(a->m, call, al->alias));
     }
     /* aliases the operator deleted: gone from the store too */
-    for (uint32_t id = M17LA_CONV_FIRST; id < M17LA_CONV_FIRST + 256u; id++) {
+    for (uint32_t id = M17LA_CONV_FIRST, last = conv_max(a->m); id <= last; id++) {
         char p[M17M_CALL_MAX + 1], s[M17M_ALIAS_MAX + 1];
         uint32_t lr;
         uint8_t cf;
@@ -439,7 +449,7 @@ int m17la_load(m17la_t *a, m17la_model_t *x, m17la_report_t *rep)
             if (out) {
                 state_from_store(s.state, e, &rep->held);
             } else {
-                e->state = M17L_MSG_SENT;
+                e->state = M17L_MSG_DELIVERED;     /* as inbox_add files a received message */
                 if (s.flags & M17M_F_UNREAD) {
                     e->flags |= M17L_MSG_F_UNREAD;
                     g->unread++;
@@ -472,7 +482,7 @@ int m17la_load(m17la_t *a, m17la_model_t *x, m17la_report_t *rep)
         uint32_t lr;
         if (m17m_conv_get(a->m, M17LA_CONV_EVERYONE, p, &lr, &f) == M17S_OK && (f & M17LA_CONV_FAV))
             (void)m17l_conv_set_fav_peer(x->st, M17L_CONV_BCAST, true);
-        for (uint32_t id = M17LA_CONV_FIRST; id < M17LA_CONV_FIRST + 256u; id++) {
+        for (uint32_t id = M17LA_CONV_FIRST, last = conv_max(a->m); id <= last; id++) {
             if (m17m_conv_get(a->m, id, p, &lr, &f) == M17S_OK && (f & M17LA_CONV_FAV) && addr_of(p) != 0)
                 (void)m17l_conv_set_fav_peer(x->st, addr_of(p), true);
         }
@@ -533,7 +543,7 @@ int m17la_load(m17la_t *a, m17la_model_t *x, m17la_report_t *rep)
     }
     /* aliases: one per conversation station */
     unsigned na = 0;
-    for (uint32_t id = M17LA_CONV_FIRST; id < M17LA_CONV_FIRST + 256u && na < M17LA_ALIASES; id++) {
+    for (uint32_t id = M17LA_CONV_FIRST, last = conv_max(a->m); id <= last && na < M17LA_ALIASES; id++) {
         char p[M17M_CALL_MAX + 1], s[M17M_ALIAS_MAX + 1];
         uint32_t lr;
         uint8_t f;
