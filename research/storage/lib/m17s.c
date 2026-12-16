@@ -996,6 +996,11 @@ static int put_rec(m17s_t *s, uint8_t type, uint32_t id, uint8_t ver, uint8_t fl
     uint32_t size = m17s_rec_size(s, len), crc = m17s_crc32(0, data, len), oaddr = 0, osize = 0;
     rhdr_t old;
     bool have = find(s, type, id, &old, &oaddr) == M17S_OK;
+    /* a plain record over a blob's meta would drop F_BLOB and orphan the chunks (see m17s_put). Checked on this
+     * lookup instead of a second scan of the area in m17s_put. */
+    if (have && !(flags & M17S_F_BLOB) && (old.flags & M17S_F_BLOB)) {
+        return M17S_ERR_EXIST;
+    }
     if (have) {
         osize = m17s_rec_size(s, old.len);
         if (old.ver == ver && old.len == len && old.pcrc == crc && old.flags == (flags | (old.flags & M17S_F_COPY))) {
@@ -1058,11 +1063,7 @@ int m17s_put(m17s_t *s, uint8_t type, uint32_t id, uint8_t ver, const void *data
     }
     /* Phase 18B: a plain put over a blob's meta record would drop F_BLOB and orphan the blob's chunks (lost at the
      * next mount). Refused: use m17s_blob_set_meta to change a blob's meta, m17s_blob_del to delete it. */
-    m17s_info_t in;
-    if (m17s_find(s, type, id, &in) == M17S_OK && (in.flags & M17S_F_BLOB)) {
-        return M17S_ERR_EXIST;
-    }
-    return put_rec(s, type, id, ver, 0, data, len);
+    return put_rec(s, type, id, ver, 0, data, len);   /* refuses a blob's meta record (M17S_ERR_EXIST) */
 }
 
 int m17s_del(m17s_t *s, uint8_t type, uint32_t id)

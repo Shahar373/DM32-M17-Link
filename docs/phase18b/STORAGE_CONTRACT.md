@@ -1,4 +1,11 @@
-# Phase 18B.3: application storage contract `m17a@1.0`
+# Phase 18B.3: application storage contract `m17a@1.x` (1.1 since Phase 25.1)
+
+> **Phase 25.1: this document is the single source of truth for the messenger's persistence contract.** The
+> Phase 18B application layer (`research/storage/integration/m17a.{h,c}`) and the Phase 19B messenger storage adapter
+> (`tools/messenger-simulator/storage_adapter/m17l_m17m.{h,c}`) both follow it; the adapter checks the shared numbers
+> at compile time against `m17a.h`, and `tests/messenger-ui/test_phase19b_store.c` (`test_contract_m17a`) checks that
+> each reads the other's store. Both are HOST / SIMULATION only: neither is connected to a radio's flash. Changes in
+> 1.1 are listed in [section 8](#8-version-11-phase-251).
 
 **Label: HOST / SIMULATION.**
 - Code: `research/storage/integration/m17a.{h,c}`.
@@ -35,6 +42,7 @@ m17s container M17P v1 (log-structured NOR records; commit/obsolete marks; GC; q
 | QUICK, ALIAS | 0x30, 0x31 | slot | m17m | quick replies, callsign aliases |
 | LOC | 0x40 | id | m17m | positions; consent is RAM only |
 | VOICE | 0x50 | clip id | m17m | blob: Codec 2 frames, meta with codec, duration, time, peer, flags, message id |
+| IMAGE | 0x60 | record number | m17p_conv_store (18B research) | a whole Phase 19A application image (research path only; registered in Phase 25.1 so the number is never reused; not part of the m17a API) |
 
 Rules:
 - **A type number is never reused.** New types get new numbers.
@@ -137,3 +145,24 @@ The full list is in `m17a.h`.
 Phase 18B made no change in meaning after the first commit of 1.0, so it stays **1.0**:
 - META 4 was added.
 - The id rules were tightened (ids can no longer wrap).
+
+## 8. Version 1.1 (Phase 25.1)
+
+Phase 25.1 integrated the 18B store with the 19B messenger adapter and found two conflicts (PR #13/#14 review,
+[docs/phase25-1/STORAGE_INTEGRATION.md](../phase25-1/STORAGE_INTEGRATION.md)). Both are resolved by additions only;
+no existing record changes meaning, so this is a minor version (an older 1.0 reader drops the new flag bit, as §2
+says for anything it does not know).
+
+| Item | 1.0 | 1.1 |
+|---|---|---|
+| Conversation flag 0x02 | MUTED (m17a); the 19B adapter used 0x02 for DIRECT (conflict) | MUTED only |
+| Conversation flag 0x04 | not defined (dropped) | **DIRECT** (`M17A_CF_DIRECT`): the station's messages were addressed to this radio |
+| Conversation id 1 | first station | **Everyone** (stored peer `ALL`; `m17a_conv_for_peer("ALL")` returns 1) |
+| Conversation id 2 | second station | **unknown sender** (stored peer empty) |
+| Conversation ids 3–15 | stations | reserved |
+| New station ids | above max and META 4 | from 16 up, above max and META 4; the 19B adapter now honours META 4 too |
+| Type 0x60 | not listed | listed (§2) |
+
+Stores written under 1.0 exist only in simulation (no radio has an approved flash area, IR-18A-2), so no migration
+is defined. A 1.0 store whose station sits at id 1 or 2 would be read by the 19B adapter as Everyone/unknown: if a
+1.0 store ever reaches a radio, a migration step must renumber those conversations first (IR-25.1-S3).

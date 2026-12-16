@@ -7,6 +7,12 @@ ASan+UBSan and -O2) and 1,606 (long store). **Nothing persists on a radio.** The
 firmware image, and no test writes a radio's flash. `research/storage/lib` (Phase 18A, Session 1) is used read only,
 through its public `m17m_*` API; no file there was changed.
 
+> **Phase 25.1:** the persistence contract is [`m17a@1.1`](../phase18b/STORAGE_CONTRACT.md) (single source of
+> truth). This adapter now uses conversation flag 0x04 for DIRECT (0x02 is m17a's MUTED), honours the conversation
+> id floor (META 4), stores a received message whose destination was not recorded without a conversation id, scans
+> every stored conversation id, and loads received messages as DELIVERED. Evidence:
+> [docs/phase25-1/STORAGE_INTEGRATION.md](../phase25-1/STORAGE_INTEGRATION.md).
+
 ## What it keeps
 
 | Data | RAM owner | Phase 18A record | Key |

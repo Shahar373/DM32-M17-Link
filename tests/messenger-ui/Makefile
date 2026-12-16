@@ -19,8 +19,8 @@ P19B_BINS := $(foreach t,$(P19B),$(OUT)/$(t)_san $(OUT)/$(t)_long $(OUT)/$(t)_o2
 # Phase 19B.4: the storage adapter on the Phase 18A record model (SIMULATION; research/storage/lib, read only)
 SL := $(ROOT)/research/storage/lib
 SA := $(ROOT)/tools/messenger-simulator/storage_adapter
-STORE_SRCS := $(SA)/m17l_m17m.c $(SL)/m17s.c $(SL)/m17s_model.c $(SL)/m17s_sim.c
-STORE_CF := -I $(SL) -I $(SA)
+STORE_SRCS := $(SA)/m17l_m17m.c $(SL)/m17s.c $(SL)/m17s_model.c $(SL)/m17s_sim.c $(ROOT)/research/storage/integration/m17a.c
+STORE_CF := -I $(SL) -I $(SA) -I $(ROOT)/research/storage/integration
 STORE_BINS := $(OUT)/store_san $(OUT)/store_long $(OUT)/store_o2
 
 run: $(OUT)/conv_san $(OUT)/conv_long $(OUT)/conv_o2 $(P19B_BINS) $(STORE_BINS)

@@ -10,6 +10,18 @@
 
 #include "m17l_apps.h"
 
+#if defined(__has_include)
+#if __has_include("m17a.h")
+#include "m17a.h"
+/* one persistence contract (Phase 25.1): the adapter's numbers are m17a@1.1's */
+_Static_assert(M17LA_CONV_EVERYONE == M17A_CONV_EVERYONE && M17LA_CONV_UNKNOWN == M17A_CONV_UNKNOWN &&
+               M17LA_CONV_FIRST == M17A_CONV_FIRST, "conversation ids differ from m17a");
+_Static_assert(M17LA_CONV_FAV == M17A_CF_FAVORITE && M17LA_CONV_DIRECT == M17A_CF_DIRECT &&
+               (M17LA_CONV_DIRECT & M17A_CF_MUTED) == 0, "conversation flags differ from m17a");
+_Static_assert(M17LA_META_CONV_FLOOR == M17A_META_CONV_FLOOR, "META 4 differs from m17a");
+#endif
+#endif
+
 /* ---- mapping ------------------------------------------------------------------------------------------------------ */
 
 uint8_t m17la_state_to_store(uint8_t s)
@@ -94,6 +106,16 @@ static uint32_t conv_max(m17m_t *m)
     return c.max;
 }
 
+/* the deletion floor the 18B contract keeps (META 4): ids at or below it are never handed out again */
+static uint32_t conv_floor(m17m_t *m)
+{
+    uint8_t b[4];
+    uint16_t len = 0;
+    if (m17s_get(m->s, M17M_T_META, M17LA_META_CONV_FLOOR, b, sizeof b, &len, NULL) != M17S_OK || len != 4)
+        return 0;
+    return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
+}
+
 uint32_t m17la_conv_id(const m17la_t *a, uint64_t key)
 {
     if (key == M17L_CONV_BCAST)
@@ -102,7 +124,10 @@ uint32_t m17la_conv_id(const m17la_t *a, uint64_t key)
         return M17LA_CONV_UNKNOWN;
     convfind_t c = { a->m, key, 0, M17LA_CONV_FIRST - 1u };
     (void)m17s_iter(a->m->s, M17M_T_CONV, conv_cb, &c);
-    return c.found != 0 ? c.found : c.max + 1u;
+    if (c.found != 0)
+        return c.found;
+    uint32_t fl = conv_floor(a->m);
+    return (fl > c.max ? fl : c.max) + 1u;
 }
 
 /* ---- save ---------------------------------------------------------------------------------------------------------- */

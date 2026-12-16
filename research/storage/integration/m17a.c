@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* m17a: the proposed application storage contract m17a@1.0 (research, Phase 18B.3). See m17a.h. HOST only. */
+/* m17a: the proposed application storage contract m17a@1.1 (research, Phase 18B.3). See m17a.h. HOST only. */
 #include "m17a.h"
 
 #include <string.h>
@@ -189,6 +189,8 @@ int m17a_conv_for_peer(m17a_t *a, const char *peer, bool create, uint32_t *conv)
         return M17S_ERR_INVAL;
     }
     upcase(peer, p);
+    /* Everyone has its fixed id (m17a@1.1); it is found or made there, never under a station id */
+    bool everyone = strcmp(p, "ALL") == 0;
     peerctx_t c = { a, p, 0, 0 };
     int r = m17s_iter(a->s, M17M_T_CONV, peer_cb, &c);
     if (r < 0) {
@@ -206,8 +208,18 @@ int m17a_conv_for_peer(m17a_t *a, const char *peer, bool create, uint32_t *conv)
     }
     /* a deleted conversation's id is never handed out again (its id may still be remembered by a screen, a reply or
      * a later firmware): new ids start above both the live maximum and the stored floor */
+    if (everyone) {
+        r = m17m_conv_put(&a->m, M17A_CONV_EVERYONE, p, 0, 0);
+        if (r == M17S_OK) {
+            *conv = M17A_CONV_EVERYONE;
+        }
+        return r;
+    }
     uint32_t floor = meta_u32(a->s, M17A_META_CONV_FLOOR);
     uint32_t base = c.max > floor ? c.max : floor;
+    if (base < M17A_CONV_FIRST - 1u) {
+        base = M17A_CONV_FIRST - 1u;    /* ids 1..15 are reserved (m17a@1.1) */
+    }
     if (base >= M17A_CONV_ID_LAST) {
         return M17S_ERR_FULL;
     }
