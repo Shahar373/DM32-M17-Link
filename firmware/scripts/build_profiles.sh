@@ -105,6 +105,11 @@ vars() {
 CONFIG_M17LINK_PREVIEW_MENU=y ${M17LINK_PREVIEW_BOOT-CONFIG_M17LINK_BOOT=1}\
 ${M17LINK_PREVIEW_RC1-" CONFIG_M17LINK_AUDIO_TEST=3 CONFIG_M17LINK_AUDIO_TEST_POOL=8192 CONFIG_M17LINK_DEVDIAG=2 M17LINK_PROFILE=m17link-preview"}\
 ${M17LINK_PREVIEW_EXTRA:+ $M17LINK_PREVIEW_EXTRA}" ;;
+	# Post-RC1 development image (the next Preview): m17link-preview plus the post-RC1 fixes, each behind its own switch
+	# so it can be measured and reviewed on its own. KI-14 (overlay 1600): received M17 messages only in M17Link's
+	# inbox, one banner with the text as M17 > Messages shows it. m17link-preview itself stays the RC1 configuration
+	m17link-preview-next) echo "$(vars m17link-preview | sed 's/M17LINK_PROFILE=m17link-preview/M17LINK_PROFILE=m17link-preview-next/') \
+CONFIG_M17LINK_OWN_M17_INBOX=y" ;;
 	# The same with the radio's HTTP status server kept over PPP (/status and /api/view, which the gateway, Studio and
 	# the SDK read): no web control (/ws), rigctld, SNMP, TFTP, mDNS or control station, and one TCP connection
 	# (Phase 16C owner decision: one client at a time; measured −1,480 B RAM, −524 B flash, stack unchanged)

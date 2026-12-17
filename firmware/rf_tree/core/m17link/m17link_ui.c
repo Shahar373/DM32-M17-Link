@@ -2920,6 +2920,47 @@ const char *ui_m17a_msg_status(const m17l_msg_t *m)
 }
 #endif
 
+#if CONFIG_M17LINK_OWN_M17_INBOX
+#include "ui/ui_app.h"
+// KI-14: a received message's banner opens it here (ui_app.c): the read screen when it is still in the inbox, else
+// the inbox itself
+void ui_m17a_open_message(uint32_t local)
+{
+	m17l_apps_t *a = apps();
+	const m17l_msg_t *m = NULL;
+	for (unsigned i = 0; a != NULL && (m = m17l_msgr_inbox_at(&a->msgr, i)) != NULL; i++) {
+		if (m->local == local)
+			break;
+	}
+	if (m == NULL) {
+		ui_push(SCR_M17A_MSGS, 0);
+		return;
+	}
+	cur_local = m->local;
+	m17l_msgr_mark_read(&a->msgr, m->local);
+	ui_push(SCR_M17A_READ, 0);
+}
+
+// KI-14: the one notice of a received M17 message (SMS or VD): a banner with the sender and the text as the inbox
+// draws it, Hebrew included. A newer message of the same burst (NOTICE merges them) replaces an open banner's text
+// silently, so the banner always shows, and opens, the newest message. Not inlined: its line buffer stays off the UI
+// task's deepest path (the messenger poll)
+__attribute__((noinline)) static void announce(const m17l_msg_t *m, char *t, size_t cap)
+{
+	char call[12], disp[UI_BANNER_TEXT];
+	sbuf_t b;
+	sb_init(&b, t, cap);
+	m17l_addr_text(m->peer, call);
+	sb_str(&b, TR(M17A_TOAST_FROM, "Message from "));
+	size_t name_at = strlen(t);
+	sb_str(&b, call);
+	TO_DISPLAY(m->text, disp, sizeof disp);	// whole characters, an ellipsis when cut
+	bool pop = NOTICE(NT_MSG, m->peer);
+	if (pop || ui_app_m17l_banner_up())
+		ui_app_m17l_message(m->local, t, name_at, disp, pop);
+}
+#endif
+
 // Every UI tick (ui_m17link_tick): run the service, and say when a message came that the radio's own M17 messages
 // did not already announce (VD messages; standard M17 SMS is announced by RadioFoundry's own inbox)
 void ui_m17a_tick(void)
@@ -2961,12 +3002,16 @@ void ui_m17a_tick(void)
 #else
 		if (m != NULL && (m->flags & M17L_MSG_F_UNREAD) && !(m->flags & M17L_MSG_F_SMS)) {
 #endif
+#if CONFIG_M17LINK_OWN_M17_INBOX
+			announce(m, t, sizeof t);
+#else
 			sb_init(&b, t, sizeof t);
 			m17l_addr_text(m->peer, call);
 			sb_str(&b, TR(M17A_TOAST_FROM, "Message from "));
 			sb_str(&b, call);
 			if (NOTICE(NT_MSG, m->peer))
 				ui_toast(t);
+#endif
 		}
 	}
 #if CONFIG_M17LINK_MENU
