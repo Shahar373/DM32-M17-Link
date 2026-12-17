@@ -267,10 +267,12 @@ def test_synthetic_hebrew_loopback_through_radio():
     assert got[0].label == "SYNTHETIC" and dev.tx_log == []
 
 
-GW = "/tmp/claude-0/s/915103810570/scratchpad/gw/gateway/vgw"
+# the gateway's package directory: M17LINK_GATEWAY_VGW, else this checkout's gateway/vgw when it has one
+GW = os.environ.get("M17LINK_GATEWAY_VGW") or os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "gateway", "vgw")
 
 
-@pytest.mark.skipif(not os.path.isdir(GW), reason="gateway worktree not available")
+@pytest.mark.skipif(not os.path.isdir(GW), reason="gateway package not available (set M17LINK_GATEWAY_VGW)")
 def test_gateway_plutodevice_against_fake():
     """Compatibility evidence: the gateway's own PlutoDevice (feature/gateway, unmodified) opens, reads and idles
     against this fake through sys.modules['adi']. Runs in a subprocess so the gateway's path set-up stays isolated."""
