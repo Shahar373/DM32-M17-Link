@@ -96,8 +96,12 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: gateway/frontend/package-lock.json
-      - name: Native core library
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+      - name: System packages (ffmpeg with libopus for voice messages)
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - name: Native core library and Codec 2 (the voice screens need both)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+          tools/scripts/build_codec2.sh
       - name: Python packages
         run: |
           pip install -e host/sdk/python

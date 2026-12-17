@@ -85,6 +85,7 @@ test('send a Hebrew message: it reaches TRANSMITTED, shown as "no receipt", neve
   await p.getByTestId('composer-input').fill(text);
   assert((await p.getByTestId('byte-counter').innerText()).startsWith(String(Buffer.byteLength(text, 'utf8'))), 'byte counter counts UTF-8 bytes');
   const resp = p.waitForResponse((r) => r.url().endsWith('/api/v1/messages') && r.request().method() === 'POST');
+  resp.catch(() => {}); // handled where awaited; keeps a failed step from crashing the runner
   await p.getByTestId('composer-send').click();
   assert((await resp).status() === 201, 'POST /messages 201');
   const bubble = p.getByTestId('bubble').filter({ hasText: text });
@@ -196,6 +197,7 @@ test('voice: list renders the waveform and plays audio (src set, 200)', async ()
   const bars = await item.getByTestId('waveform').locator('rect').count();
   assert(bars === v.peaks.length && bars > 0, `waveform bars ${bars} vs peaks ${v.peaks.length}`);
   const resp = p.waitForResponse((r) => r.url().includes(`/api/v1/voice/${id}/audio`), { timeout: 10000 });
+  resp.catch(() => {}); // handled where awaited; keeps a failed step from crashing the runner
   await item.getByTestId('voice-play').click();
   const r = await resp;
   assert(r.status() === 200 || r.status() === 206, `audio status ${r.status()}`);
@@ -219,6 +221,7 @@ test('voice: upload an audio file to a station (converted to Codec 2 and queued)
   await p.getByTestId('voice-station').selectOption('4X5DEF');
   await p.getByTestId('voice-file').setInputFiles({ name: 'tone.wav', mimeType: 'audio/wav', buffer: buf });
   const resp = p.waitForResponse((r) => r.url().endsWith('/api/v1/voice') && r.request().method() === 'POST', { timeout: 20000 });
+  resp.catch(() => {}); // handled where awaited; keeps a failed step from crashing the runner
   await p.getByTestId('voice-send').click();
   const r = await resp;
   assert(r.status() === 201, `POST /voice ${r.status()} ${await r.text()}`);
@@ -271,6 +274,7 @@ test('stations: permission toggle PATCHes and persists', async () => {
   const sw = row.locator('label:has([data-perm="allow_telegram"]) [role="switch"]');
   const before = (await sw.getAttribute('aria-checked')) === 'true';
   const resp = p.waitForResponse((r) => r.url().endsWith('/api/v1/stations/4X5DEF') && r.request().method() === 'PATCH');
+  resp.catch(() => {}); // handled where awaited; keeps a failed step from crashing the runner
   await sw.click();
   assert((await resp).status() === 200, 'PATCH 200');
   await until(async () => ((await sw.getAttribute('aria-checked')) === 'true') === !before, 'toggle flipped');
@@ -340,6 +344,7 @@ test('login flow with --auth (separate backend): token, CSRF-protected action, v
     await p.goto(be.base + '/messages/4X1ABC');
     await p.getByTestId('composer-input').fill('auth test / בדיקה');
     const resp = p.waitForResponse((r) => r.url().endsWith('/api/v1/messages') && r.request().method() === 'POST');
+    resp.catch(() => {}); // handled where awaited; keeps a failed step from crashing the runner
     await p.getByTestId('composer-send').click();
     const r = await resp;
     assert(r.status() === 201, `POST with CSRF: ${r.status()}`);
