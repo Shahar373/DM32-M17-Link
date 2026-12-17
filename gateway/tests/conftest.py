@@ -64,6 +64,12 @@ def _no_network(monkeypatch):
     yield
 
 
+@pytest.fixture(autouse=True)
+def _private_lock_dir(tmp_path, monkeypatch):
+    """Device locks (m17link.devlock) go to a per-test directory, never /run/m17link (K17)."""
+    monkeypatch.setenv("M17LINK_RUN_DIR", str(tmp_path / "run-locks"))
+
+
 @pytest.fixture(autouse=True, scope="session")
 def _quiet_logs():
     logging.getLogger("m17link_vgw").setLevel(logging.CRITICAL)

@@ -245,22 +245,51 @@ class PlutoBackend(RadioBackend):
         except AttributeError:
             return None
 
-    def _iq_for(self, frame: TxFrame) -> np.ndarray:
-        if frame.kind == "text":
-            z = self.mod.text_iq(frame.src, frame.dst, frame.text or "")
-        elif frame.kind == "voice":
-            z = self.mod.voice_iq(frame.src, frame.dst, frame.voice_frames, frame.voice_mode or 3200)
-        else:
-            raise RadioError(f"cannot transmit {frame.kind}")
-        pad = np.zeros(int(self.cfg.radio.pluto.sample_rate * 0.05), np.complex64)
-        return np.concatenate([pad, z, pad]) * np.float32(TX_SCALE)
+    def _baseband(self, frame: TxFrame) -> np.ndarray:
+        return self.mod.baseband(frame.kind, frame.src, frame.dst, text=frame.text or "",
+                                 codec_frames=frame.voice_frames or b"", mode=frame.voice_mode or 3200)
+
+    def _iq_for(self, frame: TxFrame, bb: np.ndarray | None = None) -> np.ndarray:
+        """The burst as Pluto TX samples: 50 ms of silence, the modulated frame, 50 ms of silence, scaled. Built in
+        one preallocated complex64 array (no full-length temporary copies)."""
+        from ..modem import fm_iq, fm_samples
+        if bb is None:
+            bb = self._baseband(frame)
+        rate = self.cfg.radio.pluto.sample_rate
+        pad = int(rate * 0.05)
+        n = fm_samples(len(bb), rate)
+        out = np.zeros(n + 2 * pad, np.complex64)
+        fm_iq(bb, rate, self.mod.offset_hz, out=out[pad:pad + n])
+        out *= np.float32(TX_SCALE)
+        return out
+
+    def iq_mb(self, n_baseband: int) -> float:
+        from ..modem import fm_samples
+        rate = self.cfg.radio.pluto.sample_rate
+        return (fm_samples(n_baseband, rate) + 2 * int(rate * 0.05)) * 8 / 1e6
 
     async def transmit(self, frame: TxFrame) -> TxResult:
+        def fail(why: str) -> TxResult:
+            return TxResult(False, time.time(), time.time(), 0.0, why)
         if not self.cfg.radio.tx_enabled:
-            return TxResult(False, time.time(), time.time(), 0.0, "radio.tx_enabled is false")
+            return fail("radio.tx_enabled is false")
+        if frame.kind not in ("text", "voice"):
+            return fail(f"unsupported: the Pluto backend transmits text and voice, not {frame.kind}")
         if self.state not in ("connected", "rx") or self.mod is None:
-            return TxResult(False, time.time(), time.time(), 0.0, f"Pluto not ready ({self.state})")
-        iq = await asyncio.to_thread(self._iq_for, frame)
+            return fail(f"Pluto not ready ({self.state})")
+        try:
+            bb = await asyncio.to_thread(self._baseband, frame)
+        except ValueError as e:                  # too long, empty voice, bad mode: refused before anything keys
+            return fail(f"rejected: {e}")
+        mb = self.iq_mb(len(bb))
+        if mb > self.cfg.radio.pluto.max_tx_iq_mb:
+            return fail(f"rejected: this burst needs {mb:.0f} MB of IQ at {self.cfg.radio.pluto.sample_rate} S/s, "
+                        f"more than radio.pluto.max_tx_iq_mb ({self.cfg.radio.pluto.max_tx_iq_mb} MB); lower the "
+                        "sample rate or voice.max_seconds")
+        try:
+            iq = await asyncio.to_thread(self._iq_for, frame, bb)
+        except (ValueError, MemoryError) as e:
+            return fail(f"rejected: {type(e).__name__}: {e}")
         dur = len(iq) / self.cfg.radio.pluto.sample_rate
         t0 = time.time()
         self._txing.set()

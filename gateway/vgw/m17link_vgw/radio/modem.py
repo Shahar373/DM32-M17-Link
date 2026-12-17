@@ -65,21 +65,40 @@ def sms_payload(text: str) -> bytes:
     return bytes([SMS_TYPE]) + b + b"\x00"
 
 
-def fm_iq(bb48: np.ndarray, rate: float, offset_hz: float) -> np.ndarray:
-    """48 kHz deviation (Hz) -> complex64 IQ at ``rate``, unit amplitude, centred at ``offset_hz``."""
+FM_CHUNK = 1 << 20       # output samples per step: bounds the temporary arrays for long (voice) bursts
+
+
+def fm_samples(n_bb: int, rate: float) -> int:
+    return n_bb if rate == BB_RATE else int(n_bb * rate / BB_RATE)
+
+
+def fm_iq(bb48: np.ndarray, rate: float, offset_hz: float, out: np.ndarray | None = None) -> np.ndarray:
+    """48 kHz deviation (Hz) -> complex64 IQ at ``rate``, unit amplitude, centred at ``offset_hz``.
+
+    Works in chunks of ``FM_CHUNK`` output samples (the oscillator phase carries over), so a 30 s voice burst at
+    1 MS/s needs the output array plus a few MB, not several full-length float64 copies. ``out`` (complex64,
+    ``fm_samples(len(bb48), rate)`` long) is written in place when given."""
     core = _core()
-    if rate != BB_RATE:
-        t_in = np.arange(len(bb48)) / BB_RATE
-        t_out = np.arange(int(len(bb48) * rate / BB_RATE)) / rate
-        x = np.interp(t_out, t_in, bb48).astype(np.float32)
-    else:
-        x = np.asarray(bb48, dtype=np.float32)
-    x = np.ascontiguousarray(x)
-    out = np.empty(2 * len(x), dtype=np.float32)
+    bb = np.ascontiguousarray(bb48, dtype=np.float32)
+    n = fm_samples(len(bb), rate)
+    if out is None:
+        out = np.empty(n, dtype=np.complex64)
+    elif out.dtype != np.complex64 or len(out) != n or not out.flags.c_contiguous:
+        raise ValueError("out must be a contiguous complex64 array of fm_samples(len(bb48), rate) samples")
+    flat = out.view(np.float32)
+    idx = np.arange(len(bb), dtype=np.float64) if rate != BB_RATE else None
     ph = C.c_double(0.0)
-    core.lib.m17_fm_iq(x.ctypes.data_as(C.POINTER(C.c_float)), len(x), float(rate), float(offset_hz), C.byref(ph),
-                       out.ctypes.data_as(C.POINTER(C.c_float)))
-    return out.view(np.complex64)
+    for k0 in range(0, n, FM_CHUNK):
+        k1 = min(n, k0 + FM_CHUNK)
+        if idx is not None:
+            x = np.interp(np.arange(k0, k1, dtype=np.float64) * (BB_RATE / rate), idx, bb).astype(np.float32)
+        else:
+            x = bb[k0:k1]
+        x = np.ascontiguousarray(x)
+        seg = flat[2 * k0:2 * k1]
+        core.lib.m17_fm_iq(x.ctypes.data_as(C.POINTER(C.c_float)), len(x), float(rate), float(offset_hz),
+                           C.byref(ph), seg.ctypes.data_as(C.POINTER(C.c_float)))
+    return out
 
 
 class M17Modulator:
@@ -113,6 +132,14 @@ class M17Modulator:
             raise ValueError("no voice frames")
         bb = _core().synth_stream_baseband(lsf(src, dst, self.can, dt), pay, n)
         return np.frombuffer(bb, dtype=np.float32)
+
+    def baseband(self, frame_kind: str, src: str, dst: str, *, text: str = "", codec_frames: bytes = b"",
+                 mode: int = 3200) -> np.ndarray:
+        if frame_kind == "text":
+            return self.text_baseband(src, dst, text)
+        if frame_kind == "voice":
+            return self.voice_baseband(src, dst, codec_frames, mode)
+        raise ValueError(f"cannot modulate {frame_kind}")
 
     def iq(self, bb48: np.ndarray, amplitude: float = 1.0) -> np.ndarray:
         z = fm_iq(bb48, self.rate, self.offset_hz)

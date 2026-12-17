@@ -335,10 +335,17 @@ class TelegramService:
         if not p:
             self.enqueue(chat, "text", f"{r['callsign']}: no position. / אין מיקום.")
             return
+        # a position answer is only worth sending while it is still about now: it expires with the fix's freshness
+        # window, and a newer answer for the same chat and station replaces one still waiting (Internet down)
+        ttl = float(self.cfg.location.lost_after_s)
+        self.db.execute("UPDATE tg_outbox SET state=?, updated_at=?, error='superseded by a newer position' "
+                        "WHERE chat_id=? AND kind='location' AND ref=? AND state=?",
+                        (EXPIRED, time.time(), chat, r["station_id"], QUEUED))
         self.enqueue(chat, "text", f"{r['callsign']}: {p['status'].upper()}, fix {int(p['age_s'])} s old"
                                    + (" (fix time not sent by the radio; age from reception)" if not p["fix_known"]
-                                      else ""))
-        self.enqueue(chat, "location", json.dumps({"lat": p["lat"], "lon": p["lon"]}), ref=r["station_id"])
+                                      else ""), ttl_s=ttl)
+        self.enqueue(chat, "location", json.dumps({"lat": p["lat"], "lon": p["lon"]}), ref=r["station_id"],
+                     ttl_s=ttl)
 
     # ---- outbound (radio -> Telegram) ---------------------------------------------------------------------------
     def forward_message(self, m: dict) -> None:
@@ -380,7 +387,7 @@ class TelegramService:
             self.enqueue(m["tg_chat_id"], "text", f"{m['station_id']}: {w}", reply_to=m.get("tg_message_id"))
 
     def enqueue(self, chat_id: int, kind: str, body: str, *, ref: str | None = None,
-                reply_to: int | None = None) -> str | None:
+                reply_to: int | None = None, ttl_s: float | None = None) -> str | None:
         n = self.db.scalar("SELECT COUNT(*) FROM tg_outbox WHERE state IN (?,?)", (QUEUED, SENDING))
         if n >= self.tcfg.max_outbox:
             self.counters["outbox_full"] += 1
@@ -390,7 +397,7 @@ class TelegramService:
         b = body if kind != "text" or reply_to is None else json.dumps({"text": body, "reply_to": reply_to})
         self.db.insert("tg_outbox", {"id": oid, "chat_id": chat_id, "kind": kind if reply_to is None or kind != "text"
                                      else "reply", "body": b, "ref": ref, "state": QUEUED, "created_at": now,
-                                     "updated_at": now, "expires_at": now + OUTBOX_TTL_S})
+                                     "updated_at": now, "expires_at": now + (ttl_s or OUTBOX_TTL_S)})
         self._wake.set()
         return oid
 

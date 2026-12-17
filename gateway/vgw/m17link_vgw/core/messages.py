@@ -20,6 +20,17 @@ reported; a TX gate refusal (not armed, inhibited) keeps the message QUEUED with
 shown. After an unexpected restart QUEUED messages are *held* until an operator releases them
 (``messaging.hold_queued_after_restart``), so a reboot never starts transmitting on its own.
 
+Queue policy (the radio is half duplex and its budgets are small, so the queue must stay bounded):
+
+* order: urgent (``priority`` 0) before normal (5), then oldest first;
+* ``messaging.urgent_reserve`` (default 10 %) of both hourly TX budgets is kept for urgent messages: normal messages
+  wait with ``waiting: budget_reserved`` once the rest is used;
+* every message expires ``messaging.ttl_s`` after it was queued (EXPIRED; the Telegram sender is told), also when
+  it was held after a restart;
+* at most ``messaging.queue_limit`` messages wait; a new one beyond that is refused (429 ``queue_full``), never
+  silently dropped, and nothing already queued is pushed out;
+* a wait (radio down, budget, not armed) never uses an attempt.
+
 Duplicates: an inbound frame with the same source and text within ``dedup_window_s`` (or the same VD id) is counted,
 not stored twice. An outbound request with the same idempotency key (Telegram update id, client request id) is
 returned, not queued twice.
@@ -57,6 +68,7 @@ TRANSITIONS = {
     RECEIVED: set(),
 }
 RETRYABLE = {FAILED, EXPIRED, CANCELLED, DELIVERY_UNKNOWN}
+PRIORITIES = {"urgent": 0, "normal": 5}
 
 
 class MessageError(Exception):
@@ -96,7 +108,9 @@ class MessageService:
 
     # ---- outbound ---------------------------------------------------------------------------------------------
     def create(self, station: str, text: str, *, origin: str, author: str = "", idempotency_key: str | None = None,
-               tg_chat_id: int | None = None, tg_message_id: int | None = None) -> dict:
+               tg_chat_id: int | None = None, tg_message_id: int | None = None, priority: str = "normal") -> dict:
+        if priority not in PRIORITIES:
+            raise MessageError("bad_priority", f"priority must be one of {', '.join(PRIORITIES)}", 422)
         try:
             dst = norm_callsign(station) if station.upper() != "@ALL" else "@ALL"
         except ValueError:
@@ -128,7 +142,8 @@ class MessageService:
         row = {"id": mid, "direction": "out", "station_id": dst, "origin": origin, "text": text, "state": CREATED,
                "created_at": now, "updated_at": now, "expires_at": now + self.cfg.messaging.ttl_s,
                "max_attempts": self.cfg.messaging.max_attempts, "dedup_key": key, "author": author[:80],
-               "tg_chat_id": tg_chat_id, "tg_message_id": tg_message_id, "simulated": int(self.cfg.simulated)}
+               "tg_chat_id": tg_chat_id, "tg_message_id": tg_message_id, "simulated": int(self.cfg.simulated),
+               "priority": PRIORITIES[priority]}
         self.db.insert("messages", row)
         self._log(mid, CREATED, origin)
         if dst != "@ALL":
@@ -265,10 +280,14 @@ class MessageService:
             self._set(r["id"], EXPIRED, "time to live passed")
             self.counters["expired"] += 1
         rows = self.db.all("SELECT * FROM messages WHERE direction='out' AND state=? AND held=0 "
-                           "AND (next_attempt_at IS NULL OR next_attempt_at <= ?) ORDER BY created_at LIMIT 5",
-                           (QUEUED, now))
+                           "AND (next_attempt_at IS NULL OR next_attempt_at <= ?) ORDER BY priority, created_at "
+                           "LIMIT 5", (QUEUED, now))
         for m in rows:
             d = self.sched.check()
+            if d.allowed and m.get("priority", 5) > 0:
+                ok, why = self.sched.gate.headroom(self.cfg.messaging.urgent_reserve)
+                if not ok:
+                    d = type(d)(False, "budget_reserved", why)
             if not d.allowed:
                 if self.wait_reason != d.reason:
                     self.counters["refused_waits"] += 1
@@ -399,6 +418,18 @@ class MessageService:
     def queue_depth(self) -> int:
         return int(self.db.scalar("SELECT COUNT(*) FROM messages WHERE direction='out' AND state IN (?,?)",
                                   (QUEUED, TRANSMITTING)))
+
+    def queue_stats(self) -> dict:
+        """What the queue looks like now: depth, how long the oldest has waited, why the head waits."""
+        now = _now()
+        r = self.db.one("SELECT COUNT(*) n, MIN(created_at) oldest, SUM(CASE WHEN priority=0 THEN 1 ELSE 0 END) urgent,"
+                        " SUM(held) held FROM messages WHERE direction='out' AND state=?", (QUEUED,)) or {}
+        n = int(r.get("n") or 0)
+        return {"depth": n, "limit": self.cfg.messaging.queue_limit, "urgent": int(r.get("urgent") or 0),
+                "held": int(r.get("held") or 0),
+                "oldest_wait_s": round(now - r["oldest"], 1) if n and r.get("oldest") else 0.0,
+                "ttl_s": self.cfg.messaging.ttl_s, "waiting": self.wait_reason,
+                "expired_total": self.counters["expired"]}
 
     def held_count(self) -> int:
         return int(self.db.scalar("SELECT COUNT(*) FROM messages WHERE held=1 AND state=?", (QUEUED,)))

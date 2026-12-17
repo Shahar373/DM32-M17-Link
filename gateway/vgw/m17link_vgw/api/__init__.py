@@ -6,7 +6,8 @@ Roles: GET endpoints need ``viewer``; anything that changes state needs ``admin`
 sessions). ``security.auth_required = false`` (allowed only on loopback) treats every caller as admin, for a local
 simulator demo.
 
-Errors are JSON ``{"error": code, "detail": text}`` with a meaningful status (400/401/403/404/409/413/422/429/503).
+Errors are JSON ``{"error": code, "detail": text}`` with a meaningful status (400/401/403/404/409/413/422/429/502/503,
+500 ``internal`` without any exception text). A 422 from request validation adds ``fields``.
 """
 from __future__ import annotations
 
@@ -16,10 +17,13 @@ import json
 import os
 import time
 import zipfile
+from typing import Literal
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile, WebSocket
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.websockets import WebSocketDisconnect
 
 from ..core.gateway import Gateway
@@ -36,6 +40,7 @@ class SendText(BaseModel):
     station: str = Field(..., max_length=12)
     text: str = Field(..., max_length=2000)
     request_id: str | None = Field(None, max_length=64)
+    priority: Literal["normal", "urgent"] = "normal"
 
 
 class StationPatch(BaseModel):
@@ -115,10 +120,28 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
     async def _me(_r, e: MessageError):
         return JSONResponse({"error": e.code, "detail": e.detail}, e.status)
 
-    @app.exception_handler(HTTPException)
-    async def _he(_r, e: HTTPException):
+    # every error answer has the same shape: {"error": <machine code>, "detail": <text>} (plus "fields" for 422)
+    @app.exception_handler(StarletteHTTPException)       # also FastAPI's HTTPException (a subclass)
+    async def _he(_r, e: StarletteHTTPException):
         d = e.detail if isinstance(e.detail, dict) else {"error": _code(e.status_code), "detail": str(e.detail)}
         return JSONResponse(d, e.status_code, headers=getattr(e, "headers", None))
+
+    @app.exception_handler(RequestValidationError)
+    async def _ve(_r, e: RequestValidationError):
+        fields = [{"field": ".".join(str(x) for x in err.get("loc", ()) if x not in ("body", "query", "path")),
+                   "problem": str(err.get("msg", ""))[:200]} for err in e.errors()[:20]]
+        detail = "; ".join(f"{f['field'] or 'request'}: {f['problem']}" for f in fields)[:500]
+        return JSONResponse({"error": "invalid", "detail": detail, "fields": fields}, 422)
+
+    @app.exception_handler(RadioError)
+    async def _re(_r, e: RadioError):
+        return JSONResponse({"error": "radio", "detail": redact(str(e))[:500]}, 502)
+
+    @app.exception_handler(Exception)
+    async def _xe(_r, e: Exception):
+        # never a traceback or an exception text to the client (it may hold paths or secrets); the log has it
+        gw.log("error", "api", f"unhandled {type(e).__name__}: {e}")
+        return JSONResponse({"error": "internal", "detail": "internal error (see Diagnostics)"}, 500)
 
     # ---- auth -----------------------------------------------------------------------------------------------------
     def user(request: Request) -> dict:
@@ -298,7 +321,8 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
     @app.post("/api/v1/messages", status_code=201)
     async def send(body: SendText, u=Depends(admin)):
         return gw.messages.create(body.station, body.text, origin="web", author=u["name"],
-                                  idempotency_key=f"web:{body.request_id}" if body.request_id else None)
+                                  idempotency_key=f"web:{body.request_id}" if body.request_id else None,
+                                  priority=body.priority)
 
     @app.post("/api/v1/messages/{mid}/retry")
     async def retry(mid: str, u=Depends(admin)):
@@ -590,8 +614,8 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
     else:
         @app.get("/", include_in_schema=False)
         async def no_ui():
-            return JSONResponse({"detail": "The web application is not built. Run gateway/scripts/build_frontend.sh "
-                                           "(the API is at /api/v1/docs)."}, 200)
+            return JSONResponse({"error": "", "detail": "The web application is not built. Run "
+                                 "gateway/scripts/build_frontend.sh (the API is at /api/v1/docs)."}, 200)
 
     return app
 

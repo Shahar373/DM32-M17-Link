@@ -57,14 +57,25 @@ class ServerCfg(_M):
 
 class PlutoCfg(_M):
     uri: str = "ip:192.168.2.1"
-    sample_rate: int = 1_000_000
+    # AD936x: at least 521 kS/s without the FPGA decimation filters; 1 MS/s keeps the decoder at ~10 % of one core
+    sample_rate: int = Field(1_000_000, ge=521_000, le=61_440_000)
     rx_gain_db: float = 40.0
     rx_gain_mode: Literal["manual", "slow_attack", "fast_attack"] = "slow_attack"
     tx_attenuation_db: float = Field(-30.0, le=0.0, ge=-89.75)
     # per-unit corrections, measured by the operator; +3600 Hz was used once on one Pluto: not a default
     tx_freq_correction_hz: int = 0
     rx_freq_correction_hz: int = 0
-    lo_offset_hz: int = 100_000          # RX tuned below the channel so the DC spike stays out of it
+    lo_offset_hz: int = Field(100_000, ge=-1_000_000, le=1_000_000)  # RX tuned below the channel (DC spike)
+    # IQ memory for one burst (8 bytes per sample): 30 s of voice at 1 MS/s is about 241 MB. A longer burst is
+    # refused before anything keys, instead of running the service out of memory (systemd MemoryMax=600M)
+    max_tx_iq_mb: int = Field(256, ge=16, le=2048)
+
+    @model_validator(mode="after")
+    def _rates(self):
+        if abs(self.lo_offset_hz) + 12_500 > self.sample_rate / 2 * 0.8:
+            raise ValueError("radio.pluto.lo_offset_hz must leave the 12.5 kHz channel inside 80 % of "
+                             "sample_rate / 2")
+        return self
 
 
 class SplitSdrCfg(_M):
@@ -95,9 +106,14 @@ class RadioCfg(_M):
     max_voice_tx_seconds: float = Field(31.0, gt=0, le=125)  # one voice transmission (voice.max_seconds + framing)
     min_tx_gap_s: float = Field(1.0, ge=0.1, le=60)
     max_tx_per_hour: int = Field(120, ge=1, le=3600)
+    # total time on air in any 60 minutes (a 30 s voice message weighs 30 s, a short text about 0.3 s)
+    max_airtime_s_per_hour: float = Field(360.0, gt=0, le=3600)
     channel_clear_timeout_s: float = Field(5.0, ge=0, le=60)
     reconnect_backoff_s: float = Field(2.0, ge=0.1, le=300)
     reconnect_backoff_max_s: float = Field(60.0, ge=1, le=3600)
+    # device locks are also taken in these directories when they exist (K17). The default is the Phase 10 gateway's
+    # serial lock directory, so the two gateways installed side by side never open the same radio.
+    extra_lock_dirs: list[str] = ["/var/lib/m17link-gateway/run"]
     pluto: PlutoCfg = PlutoCfg()
     split_sdr: SplitSdrCfg = SplitSdrCfg()
     dm32: Dm32Cfg = Dm32Cfg()
@@ -110,6 +126,8 @@ class MessagingCfg(_M):
     max_attempts: int = Field(3, ge=1, le=10)
     retry_backoff_s: float = Field(15.0, ge=1, le=3600)
     queue_limit: int = Field(200, ge=1, le=10000)
+    # share of both hourly TX budgets that only urgent messages may use (normal traffic stops earlier)
+    urgent_reserve: float = Field(0.1, ge=0.0, le=0.5)
     dedup_window_s: int = Field(600, ge=1, le=86400)
     # after an unexpected restart queued messages are held until an operator releases them
     hold_queued_after_restart: bool = True
@@ -161,6 +179,7 @@ class VoiceCfg(_M):
     max_seconds: float = Field(30.0, gt=0, le=120)
     codec_mode: Literal[3200, 1600] = 3200
     ttl_s: int = Field(1800, ge=60, le=86400)
+    queue_limit: int = Field(20, ge=1, le=200)
     ffmpeg: str = "ffmpeg"
     max_upload_bytes: int = 2_000_000
 

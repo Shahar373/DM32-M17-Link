@@ -104,8 +104,15 @@ async def test_pluto_transmit_one_buffer_with_attenuation(make_cfg, fake_adi):
         dem.flush()
         assert [(f.src, f.dst, f.text) for f in out] == [("GW1TST", "4X1ABC", "שלום מהשער")]
         from m17link_vgw.radio.base import RadioError
-        with pytest.raises(RadioError):                             # cannot transmit that kind (the scheduler
-            await be.transmit(TxFrame("location", "GW1TST", "4X1ABC", airtime_s=0.1))   # turns it into a failure)
+        # K14: a kind the modem cannot send is a failed result, not an exception, and nothing keys
+        bad = await be.transmit(TxFrame("location", "GW1TST", "4X1ABC", airtime_s=0.1))
+        assert not bad.ok and "unsupported" in bad.detail and bad.airtime_s == 0.0
+        assert len(dev.tx_buffers) == 1 and dev.tx_hardwaregain_chan0 == IDLE_ATTEN
+        # memory guard: a burst whose IQ would exceed radio.pluto.max_tx_iq_mb is refused before keying
+        assert 10 < be.iq_mb(int(1.44 * 48_000)) < 13         # an 821-byte SMS at 1 MS/s is about 11.5 MB of IQ
+        be.cfg.radio.pluto.sample_rate = 30_000_000            # same SMS at 30 MS/s: about 350 MB > 256 MB
+        big = await be.transmit(TxFrame("text", "GW1TST", "4X1ABC", text="x" * 800, airtime_s=1.5))
+        assert not big.ok and "max_tx_iq_mb" in big.detail
         assert len(dev.tx_buffers) == 1 and dev.tx_hardwaregain_chan0 == IDLE_ATTEN
     finally:
         await be.stop()

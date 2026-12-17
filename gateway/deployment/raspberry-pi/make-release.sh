@@ -109,6 +109,8 @@ fi
 if find "$D" \( -name '*.token' -o -name 'tokens.json' -o -name '*.sqlite3' -o -name '*.bin' -o -name '*.rdt' \) | grep -q .; then
   echo "refusing: the release contains a token, database or radio image file" >&2; exit 1
 fi
+# per-file checksums inside the release: install.sh refuses an incomplete or altered copy (K18)
+(cd "$D" && find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS)
 mkdir -p "$OUT"
 tar -C "$STAGE" -czf "$OUT/$NAME.tar.gz" "$NAME"
 (cd "$OUT" && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256")

@@ -31,6 +31,12 @@ SRC=$(cd "$HERE/../.." && pwd)
 [ -f "$SRC/RELEASE" ] || die "run this from an extracted release (gateway/deployment/raspberry-pi/make-release.sh builds one)"
 NAME=$(sed -n 's/^name=//p' "$SRC/RELEASE")
 [ -n "$NAME" ] || die "$SRC/RELEASE has no name"
+if [ -f "$SRC/SHA256SUMS" ]; then           # K18: every file of the release, as make-release.sh built it
+  (cd "$SRC" && sha256sum --quiet -c SHA256SUMS) || die "the release is incomplete or was changed after it was built (SHA256SUMS); extract it again"
+  ok "release files verified (SHA256SUMS)"
+else
+  warn "this release has no SHA256SUMS (built before K18); its files cannot be verified"
+fi
 "$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' || die "Python 3.11 or newer is needed"
 
 title "Checks"
@@ -45,7 +51,9 @@ else
 fi
 if unit_exists "$PHASE10_UNIT"; then
   warn "the Phase 10 gateway ($PHASE10_UNIT) is installed. Both can be installed side by side (different port, config,"
-  warn "data directory and unit), but only ONE may use the radio at a time: the M17Link device lock enforces that."
+  warn "data directory and unit), but only ONE may use the radio at a time. The vehicle gateway takes the M17Link"
+  warn "device lock in /run/m17link AND in the Phase 10 lock directory (/var/lib/m17link-gateway/run), so whichever"
+  warn "starts second shows the radio as 'in use' and waits. To switch: systemctl stop $PHASE10_UNIT"
 fi
 
 title "User and directories"

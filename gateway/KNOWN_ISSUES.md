@@ -25,15 +25,15 @@ Status words are as in the [validation matrix](docs/hardware/HARDWARE_VALIDATION
 | K12 | WebSocket replay covers the last 2000 events held in memory | After a gateway restart, or a longer client outage, the web app reloads its state over REST |
 | K13 | Text messages are limited to 821 UTF-8 bytes (`max_text_bytes` ≤ 821; default 800) | One M17 packet holds 823 bytes of data: type byte + text + NUL |
 
-## Code issues found in review, not yet changed
+## Code issues found in review: resolved in the stabilization round
 
-| # | Issue | Impact |
+| # | Issue | Resolution (HOST-tested) |
 |---|---|---|
-| K14 | `PlutoBackend.transmit` raises on an unsupported frame kind or oversized text, where the split-SDR backend returns a failed result | None in practice: the scheduler turns both into a failed result. Inconsistent API. |
-| K15 | The voice service does not enforce a state-transition table the way text messages do | A programming error could make an illegal voice state change. No such path is known. |
-| K16 | Starting and stopping the same `Gateway` object twice (e.g. two test-client lifespans) leaves its database closed | Production starts once per process. The tests avoid it. |
-| K17 | Two gateways (Phase 10 and vehicle) can be installed side by side | They share `/opt`, `/etc` and `/var/lib/m17link-gateway` parent directories, with separate units, config files, data sub-directories and ports. Convergence: [P5](docs/integration/INTEGRATION_PROPOSALS.md) |
-| K18 | `m17link_sdr` has no packaging metadata | The release vendors a copy ([P4](docs/integration/INTEGRATION_PROPOSALS.md)) |
+| K14 | `PlutoBackend.transmit` raised on an unsupported frame kind or oversized text, where the split-SDR backend returned a failed result | **Fixed.** Every refusal is a failed `TxResult` and nothing keys: TX disabled, unsupported kind, not ready, text too long, and a burst whose IQ would need more than `radio.pluto.max_tx_iq_mb` (default 256 MB). The IQ is now built in one preallocated buffer (peak for a 30 s voice burst at 1 MS/s: 392 MB RSS instead of about 500–620 MB, HOST). `tests/unit/test_backends.py` |
+| K15 | The voice service did not enforce a state-transition table | **Fixed.** `core/voice.py` `TRANSITIONS`; an illegal change raises `bad_transition` and is logged. `tests/unit/test_queue_policy.py` |
+| K16 | Starting and stopping the same `Gateway` object twice left its database closed | **Fixed.** `start()` reopens the database, refuses a second start while running; `stop()` is idempotent. `tests/integration/test_stabilization.py` |
+| K17 | Two gateways (Phase 10 and vehicle) can be installed side by side, and the vehicle gateway did not take the device lock that the installer said it did (Phase 10 locks in `/var/lib/m17link-gateway/run`, the vehicle gateway in `/run/m17link`) | **Fixed for the radio; side-by-side install kept by design.** The vehicle gateway now takes the shared M17Link device lock for its Pluto / SDR / serial port in `/run/m17link` **and** in every existing directory of `radio.extra_lock_dirs` (default: the Phase 10 lock directory). If the device is busy the radio shows `unavailable: device in use: <holder>` and the gateway retries every 15 s; the web app stays up. Units, ports (8017 / 8480), config files and data directories stay separate. Convergence of the two gateways remains proposal [P5](docs/integration/INTEGRATION_PROPOSALS.md). `tests/unit/test_devlocks.py` |
+| K18 | `m17link_sdr` has no packaging metadata | **Justified, and hardened.** The SDR package is outside this session's write scope ([P4](docs/integration/INTEGRATION_PROPOSALS.md)); the release vendors a copy and the release self-test imports it. New: the release carries `SHA256SUMS` for every file and `install.sh` refuses a release whose files changed after the build; `test-dry-run.sh` checks both. |
 
 ## Owned elsewhere (not touched by this session)
 

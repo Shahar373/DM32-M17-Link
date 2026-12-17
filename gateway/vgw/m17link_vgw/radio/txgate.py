@@ -8,7 +8,9 @@ Physical backends (pluto, split_sdr, dm32) transmit only when all of these hold:
    survives a restart, so a gateway that reboots unattended comes back disarmed;
 3. the arming has not lapsed: ``radio.arm_timeout_s`` (default 600 s) after the last transmission or arming;
 4. no inhibit: the gateway's own inhibit switch (persisted, so an inhibit *does* survive a restart), the device's own
-   inhibit when the backend can read it, and the hourly TX budget;
+   inhibit when the backend can read it, and the hourly TX budgets: a number of transmissions and a number of seconds
+   on air in any 60 minutes. The gateway stores every transmission and reloads the last hour at start-up
+   (``load_history``), so a restart, or a restart loop, does not reset the budgets;
 5. the device itself is ready (the DM32 needs its operator's "Host TX?" answer; the gateway never arms the radio).
 
 The simulator never touches hardware; its transmissions are always allowed and are labelled simulated. A gate made
@@ -26,7 +28,7 @@ from dataclasses import dataclass
 class GateDecision:
     allowed: bool
     reason: str = ""          # machine code: tx_disabled | not_armed | arm_expired | inhibited | device_inhibited |
-    #                           budget | device_not_ready | ""
+    #                           budget | airtime_budget | device_not_ready | ""
     detail: str = ""
 
     def to_dict(self) -> dict:
@@ -35,17 +37,18 @@ class GateDecision:
 
 class TxGate:
     def __init__(self, physical: bool, tx_enabled: bool, arm_timeout_s: float, max_tx_per_hour: int,
-                 inhibited: bool = False, clock=time.monotonic):
+                 inhibited: bool = False, clock=time.monotonic, max_airtime_s_per_hour: float = 3600.0):
         self.physical = physical
         self.tx_enabled = tx_enabled
         self.arm_timeout_s = arm_timeout_s
         self.max_tx_per_hour = max_tx_per_hour
+        self.max_airtime_s_per_hour = max_airtime_s_per_hour
         self.inhibited = inhibited
         self._clock = clock
         self._armed_at: float | None = None
         self._last_activity: float = 0.0
         self.armed_by = ""
-        self._history: collections.deque[float] = collections.deque()
+        self._history: collections.deque[tuple[float, float]] = collections.deque()   # (clock, airtime_s)
 
     # ---- operator actions -------------------------------------------------------------------------------------
     def arm(self, by: str) -> GateDecision:
@@ -70,10 +73,18 @@ class TxGate:
         if on:
             self.disarm()
 
-    def note_tx(self) -> None:
+    def note_tx(self, airtime_s: float = 0.0) -> None:
         now = self._clock()
         self._last_activity = now
-        self._history.append(now)
+        self._history.append((now, max(0.0, float(airtime_s))))
+
+    def load_history(self, items: list[tuple[float, float]]) -> int:
+        """Earlier transmissions as (seconds ago, airtime_s), e.g. from the database after a restart. They count
+        against the budgets only; they never re-arm or extend an arming."""
+        now = self._clock()
+        old = sorted(((now - max(0.0, ago), max(0.0, a)) for ago, a in items if ago < 3600), key=lambda x: x[0])
+        self._history = collections.deque(sorted([*old, *self._history], key=lambda x: x[0]))
+        return len(old)
 
     # ---- state ----------------------------------------------------------------------------------------------
     @property
@@ -92,11 +103,33 @@ class TxGate:
             return None
         return max(0.0, self.arm_timeout_s - (self._clock() - self._last_activity))
 
-    def tx_last_hour(self) -> int:
+    def _trim(self) -> None:
         cut = self._clock() - 3600
-        while self._history and self._history[0] < cut:
+        while self._history and self._history[0][0] < cut:
             self._history.popleft()
+
+    def tx_last_hour(self) -> int:
+        self._trim()
         return len(self._history)
+
+    def airtime_last_hour(self) -> float:
+        self._trim()
+        return sum(a for _, a in self._history)
+
+    def headroom(self, reserve: float) -> tuple[bool, str]:
+        """Whether normal (not urgent) traffic may still use the budgets when ``reserve`` (0..0.5) of each is kept
+        for urgent messages. The gate's own check still applies on top."""
+        if reserve <= 0:
+            return True, ""
+        n_cap = self.max_tx_per_hour * (1 - reserve)
+        a_cap = self.max_airtime_s_per_hour * (1 - reserve)
+        if self.tx_last_hour() >= n_cap:
+            return False, f"{self.tx_last_hour()} of {self.max_tx_per_hour} transmissions used; the rest is kept " \
+                          "for urgent messages"
+        if self.airtime_last_hour() >= a_cap:
+            return False, f"{self.airtime_last_hour():.0f} of {self.max_airtime_s_per_hour:.0f} s on air used; " \
+                          "the rest is kept for urgent messages"
+        return True, ""
 
     def check(self, device_inhibited: bool | None = None, device_ready: tuple[bool, str] = (True, "")) \
             -> GateDecision:
@@ -106,6 +139,10 @@ class TxGate:
             return GateDecision(False, "device_inhibited", "the radio reports its own TX inhibit")
         if self.tx_last_hour() >= self.max_tx_per_hour:
             return GateDecision(False, "budget", f"{self.max_tx_per_hour} transmissions in the last hour")
+        if self.airtime_last_hour() >= self.max_airtime_s_per_hour:
+            return GateDecision(False, "airtime_budget",
+                                f"{self.airtime_last_hour():.0f} s on air in the last hour "
+                                f"(limit {self.max_airtime_s_per_hour:.0f} s)")
         if not self.physical:
             return GateDecision(True, "", "simulated")
         if not self.tx_enabled:
@@ -123,4 +160,6 @@ class TxGate:
         return {"physical": self.physical, "tx_enabled": self.tx_enabled, "armed": self.armed,
                 "armed_by": self.armed_by if self.armed else "", "arm_remaining_s": self.arm_remaining_s(),
                 "inhibited": self.inhibited, "tx_last_hour": self.tx_last_hour(),
-                "max_tx_per_hour": self.max_tx_per_hour}
+                "max_tx_per_hour": self.max_tx_per_hour,
+                "airtime_last_hour_s": round(self.airtime_last_hour(), 1),
+                "max_airtime_s_per_hour": self.max_airtime_s_per_hour}

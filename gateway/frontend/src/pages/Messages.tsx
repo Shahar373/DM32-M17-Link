@@ -153,6 +153,7 @@ function Thread({ station }: { station: string }) {
   const bytes = utf8Bytes(text);
   const over = bytes > maxBytes;
   const pendingId = useRef<string | null>(null);
+  const [urgent, setUrgent] = useState(false);
 
   useEffect(() => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight }); }, [msgs.length, station]);
 
@@ -163,8 +164,8 @@ function Thread({ station }: { station: string }) {
     setSending(true);
     pendingId.current = pendingId.current ?? requestId(); // the same id if the user retries after a network error
     try {
-      await api.post<Message>('/messages', { station, text: body, request_id: pendingId.current });
-      setText(''); pendingId.current = null;
+      await api.post<Message>('/messages', { station, text: body, request_id: pendingId.current, priority: urgent ? 'urgent' : 'normal' });
+      setText(''); pendingId.current = null; setUrgent(false);
       thread.reload();
     } catch (err) {
       const x = err as { detail?: string; code?: string };
@@ -235,6 +236,10 @@ function Thread({ station }: { station: string }) {
         <div className="flex items-center gap-2 text-[11px]">
           <span className={cls('num', over ? 'font-semibold text-bad' : bytes > maxBytes * 0.9 ? 'text-warn' : 'text-faint')} data-testid="byte-counter" dir="ltr">{bytes} / {maxBytes} B</span>
           {over && <span className="text-bad">{t('msg.tooLong')}</span>}
+          <label className={cls('flex cursor-pointer items-center gap-1', urgent ? 'font-semibold text-bad' : 'text-muted')} title={t('msg.urgentHint')}>
+            <input type="checkbox" className="accent-current" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} disabled={!isAdmin} data-testid="composer-urgent" />
+            {t('msg.urgent')}
+          </label>
           <span className="ms-auto text-faint">{t('msg.noReceiptNote')}</span>
         </div>
       </form>

@@ -30,6 +30,18 @@ from .messages import MessageError
 CONVERTING, QUEUED, TRANSMITTING, TRANSMITTED = "CONVERTING", "QUEUED", "TRANSMITTING", "TRANSMITTED"
 FAILED, EXPIRED, CANCELLED, DELIVERY_UNKNOWN, RECEIVED = "FAILED", "EXPIRED", "CANCELLED", "DELIVERY_UNKNOWN", \
     "RECEIVED"
+# every state change goes through _set, which refuses anything not listed here (as for text messages)
+TRANSITIONS = {
+    CONVERTING: {QUEUED, FAILED},
+    QUEUED: {TRANSMITTING, EXPIRED, CANCELLED, FAILED},
+    TRANSMITTING: {TRANSMITTED, FAILED, QUEUED, DELIVERY_UNKNOWN},   # QUEUED: the gate closed before key-up
+    TRANSMITTED: set(),
+    FAILED: {QUEUED},                 # operator retry
+    EXPIRED: {QUEUED},
+    CANCELLED: {QUEUED},
+    DELIVERY_UNKNOWN: {QUEUED, CANCELLED},
+    RECEIVED: set(),
+}
 
 
 class VoiceService:
@@ -152,8 +164,8 @@ class VoiceService:
                                f"{self.cfg.retention.min_free_disk_mb} MB", 507)
         depth = self.db.scalar("SELECT COUNT(*) FROM voice WHERE direction='out' AND state IN (?,?)",
                                (QUEUED, CONVERTING))
-        if depth >= 20:
-            raise MessageError("queue_full", "20 voice messages are already queued", 429)
+        if depth >= self.cfg.voice.queue_limit:
+            raise MessageError("queue_full", f"{depth} voice messages are already queued", 429)
         mode = self.cfg.voice.codec_mode
         try:
             pcm = self.conv.to_pcm(data, self.cfg.voice.max_seconds)
@@ -256,6 +268,11 @@ class VoiceService:
         if not v:
             return
         d = self.sched.check()
+        if d.allowed:
+            # voice is never urgent: it leaves the reserved share of the budgets to urgent text messages
+            ok, why = self.sched.gate.headroom(self.cfg.messaging.urgent_reserve)
+            if not ok:
+                d = type(d)(False, "budget_reserved", why)
         if not d.allowed:
             self.db.update("voice", "id", v["id"], {"error": f"waiting: {d.reason}"})
             return
@@ -290,6 +307,11 @@ class VoiceService:
             self._set(v["id"], FAILED, res.detail)
 
     def _set(self, vid: str, state: str, detail: str, evidence: dict | None = None) -> None:
+        cur = self.db.one("SELECT state FROM voice WHERE id=?", (vid,))
+        if cur is None:
+            return
+        if state != cur["state"] and state not in TRANSITIONS.get(cur["state"], set()):
+            raise MessageError("bad_transition", f"voice {cur['state']} -> {state}", 500)
         f = {"state": state, "updated_at": time.time()}
         if state in (FAILED, CANCELLED, EXPIRED) or detail:
             f["error"] = detail if state in (FAILED, EXPIRED, DELIVERY_UNKNOWN) else ""

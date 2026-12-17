@@ -8,7 +8,11 @@
 * duplicate jobs (same ``ref``) are refused while one is queued or on air;
 * priorities: lower number first (0 = operator test, 5 = messages, 7 = voice);
 * no retries here: a failed or refused job returns to its owner (messaging / voice), whose bounded retry policy
-  decides. The scheduler never re-sends anything on its own.
+  decides. The scheduler never re-sends anything on its own;
+* a TX watchdog: a transmission that has not returned ``TX_WATCHDOG_MARGIN_S`` after its own airtime is reported
+  failed, TX is disarmed, and nothing else is keyed (``tx_stuck``) until the backend call really returns. The
+  backend's own thread cannot be killed from here; the alert tells the operator, and the systemd watchdog still
+  restarts the service if the event loop itself stops.
 """
 from __future__ import annotations
 
@@ -22,6 +26,7 @@ from .base import RadioBackend, TxFrame, TxResult
 from .txgate import GateDecision, TxGate
 
 FRAME_S = 0.040          # one M17 frame: 192 symbols at 4800 Bd
+TX_WATCHDOG_MARGIN_S = 10.0
 
 
 def packet_airtime(nbytes: int) -> float:
@@ -77,6 +82,8 @@ class RadioScheduler:
         self.stats = {"submitted": 0, "transmitted": 0, "failed": 0, "refused": 0, "busy_waits": 0,
                       "busy_timeouts": 0, "airtime_s": 0.0, "cancelled": 0}
         self.last_result: dict | None = None
+        self.tx_hooks: list = []     # fn(frame, result, airtime_s) after every key-up (the gateway stores them)
+        self.stuck: dict | None = None   # set while a transmission overran its watchdog and has not returned
 
     # ---- life cycle -----------------------------------------------------------------------------------------
     def start(self) -> None:
@@ -109,6 +116,8 @@ class RadioScheduler:
     READY_STATES = ("connected", "rx", "tx")
 
     def check(self) -> GateDecision:
+        if self.stuck is not None:
+            return GateDecision(False, "tx_stuck", f"the transmission {self.stuck['ref']} has not returned")
         # a radio that is down, reconnecting or missing is a reason to wait, not a failed attempt
         d = self.gate.check(self.backend.device_inhibited(), self.backend.device_tx_ready())
         if d.allowed and self.backend.state not in self.READY_STATES:
@@ -203,15 +212,30 @@ class RadioScheduler:
         self.tx_active = f
         self.bus.publish("radio.tx", {"phase": "start", "ref": f.ref, "kind": f.kind, "dst": f.dst,
                                       "airtime_s": round(f.airtime_s, 2), "simulated": not self.backend.physical})
+        t_key = time.time()
+        task = asyncio.ensure_future(self.backend.transmit(f))
         try:
-            res = await self.backend.transmit(f)
+            res = await asyncio.wait_for(asyncio.shield(task), f.airtime_s + TX_WATCHDOG_MARGIN_S)
+        except asyncio.TimeoutError:
+            self._stuck(f, task, t_key)
+            res = TxResult(False, t_key, time.time(), 0.0,
+                           f"TX watchdog: no return after {f.airtime_s + TX_WATCHDOG_MARGIN_S:.0f} s",
+                           simulated=not self.backend.physical)
         except Exception as e:  # noqa: BLE001
             res = TxResult(False, time.time(), time.time(), 0.0, f"backend error: {e}",
                            simulated=not self.backend.physical)
         finally:
             self.tx_active = None
             self._last_tx_end = time.monotonic()
-        self.gate.note_tx()
+        # what counts against the budgets: the measured airtime, or the estimate when the backend reported none
+        # (a failed transmission may still have put RF out, so it counts too)
+        counted = res.airtime_s if res.airtime_s > 0 else f.airtime_s
+        self.gate.note_tx(counted)
+        for fn in self.tx_hooks:
+            try:
+                fn(f, res, counted)
+            except Exception:  # noqa: BLE001
+                pass
         if res.ok:
             self.stats["transmitted"] += 1
             self.stats["airtime_s"] = round(self.stats["airtime_s"] + res.airtime_s, 3)
@@ -225,8 +249,23 @@ class RadioScheduler:
                                       "simulated": res.simulated})
         return res
 
+    def _stuck(self, f: TxFrame, task: asyncio.Future, t_key: float) -> None:
+        self.stuck = {"ref": f.ref, "kind": f.kind, "since": t_key}
+        self.stats["watchdog"] = self.stats.get("watchdog", 0) + 1
+        self.gate.disarm()
+        self.bus.publish("radio.tx", {"phase": "stuck", "ref": f.ref, "kind": f.kind, "since": t_key,
+                                      "simulated": not self.backend.physical})
+
+        def _done(_t) -> None:
+            if not _t.cancelled():
+                _t.exception()           # retrieved: the late result is only logged by the watchdog event
+            self.stuck = None
+            self.bus.publish("radio.tx", {"phase": "unstuck", "ref": f.ref, "kind": f.kind,
+                                          "simulated": not self.backend.physical})
+        task.add_done_callback(_done)
+
     def to_dict(self) -> dict:
-        return {"depth": self.depth, "on_air": self.tx_active.ref if self.tx_active else None,
+        return {"depth": self.depth, "stuck": self.stuck, "on_air": self.tx_active.ref if self.tx_active else None,
                 "stats": dict(self.stats), "last_result": self.last_result, "queue": self.queue_view(),
                 "limits": {"max_tx_seconds": self.max_tx_seconds, "max_voice_seconds": self.max_voice_seconds,
                            "min_gap_s": self.min_gap_s}}

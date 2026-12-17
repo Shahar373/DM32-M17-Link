@@ -19,7 +19,7 @@ import threading
 import time
 import uuid
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 MIGRATIONS: dict[int, list[str]] = {
     1: [
@@ -129,6 +129,15 @@ MIGRATIONS: dict[int, list[str]] = {
         "ALTER TABLE stations ADD COLUMN last_message_at REAL",
         "ALTER TABLE voice ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0",
     ],
+    4: [
+        # every transmission (also simulated ones), so the hourly budgets survive a restart
+        """CREATE TABLE tx_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL NOT NULL, airtime_s REAL NOT NULL, kind TEXT NOT NULL,
+            ref TEXT, ok INTEGER NOT NULL, simulated INTEGER NOT NULL)""",
+        "CREATE INDEX tx_log_at ON tx_log(at)",
+        # 0 = urgent, 5 = normal (lower first)
+        "ALTER TABLE messages ADD COLUMN priority INTEGER NOT NULL DEFAULT 5",
+    ],
 }
 
 
@@ -148,6 +157,7 @@ class Database:
         d = os.path.dirname(os.path.abspath(path))
         os.makedirs(d, exist_ok=True)
         self.conn = self._open()
+        self.closed = False
         self.migrate()
 
     def _open(self) -> sqlite3.Connection:
@@ -298,3 +308,12 @@ class Database:
             except sqlite3.Error:  # pragma: no cover
                 pass
             self.conn.close()
+            self.closed = True
+
+    def reopen(self) -> None:
+        """Open the file again after ``close()`` (a Gateway that is started again in the same process)."""
+        with self.lock:
+            if self.closed:
+                self.conn = self._open()
+                self.closed = False
+                self.migrate()
