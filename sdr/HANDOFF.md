@@ -48,3 +48,29 @@ Template from `docs/development/PARALLEL_SESSIONS.md`. The other sessions runnin
   class T tests SDR-PL-14 and -15 (dummy load, operator approval) and the interop tests SDR-PL-12 and -13 with a DM32.
   The procedure is in `sdr/docs/LAB_VALIDATION_HE.md`.
 - **Next step:** the gateway session applies G1 and G2. The operator runs SDR-PL-01…05.
+
+## Follow-up: receiver performance (`feature/sdr-rx-performance`)
+
+- **Branch:** `feature/sdr-rx-performance`, from `feature/sdr-modem` after PR #27 merged into `develop`. PR to `develop`,
+  not merged.
+- **Done (with evidence label):**
+  - Runtime fallback in `ReceiverRun`: a modem constructor or `feed` failure rebuilds the baseline `Decoder`, re-feeds
+    the block, logs `RECEIVER_FALLBACK` and reports `status()["receiver"]`. **HOST** (5 tests).
+  - Coherent demodulator assessment: 2.7–2.9 dB uncoded, about 2 dB coded with hard output; PSP pull-in ±75 Hz.
+    **SYNTHETIC**. The recommendation is an offline prototype only after physical recordings
+    (`docs/COHERENT_DEMOD_ASSESSMENT.md`).
+  - Multipath and fading analysis: a 200 µs / −3 dB echo is a detector limit (SER 0.15 at 30 dB). Fading losses are
+    frame-level, worst at 5–10 Hz; the modem is significantly better than the baseline in fading (p = 1.6·10⁻⁶).
+    **SYNTHETIC** (`docs/MULTIPATH_FADING.md`).
+  - Paired comparison tool `python -m m17link_sdr.compare` with a `--gate`. The committed campaign passes: modem never
+    significantly worse, 0 wrong payloads. **HOST** on SYNTHETIC data.
+  - Raspberry Pi receive-only package `sdr/pi/rx_validate.sh` and its Hebrew guide. Stage A ran on the development
+    host only: **HOST, not a Pi**.
+  - Calibration: `calibration-aggregate`, `calibration-sign-check`, `calibration-show`, with profiles stored as host
+    files only. **SYNTHETIC**.
+  - 400 kHz review: **MODEL**; no default changed (`docs/RF_BANDWIDTH_REVIEW.md`).
+- **Not done / blocked:** anything physical. Stage B of the Pi package, SDR-PL-04/05, the coherent prototype on real
+  recordings.
+- **Contracts:** `GATEWAY_INTEGRATION_CONTRACT.md` §2a (v1.1): baseline default, opt-in modem, fallback, and a
+  `receiver` status block. The existing v1 imports are unchanged.
+- **Hot files touched:** none outside `sdr/`.

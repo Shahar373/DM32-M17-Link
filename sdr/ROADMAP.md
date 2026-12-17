@@ -40,9 +40,24 @@ No stage is PI_VERIFIED or HARDWARE_VERIFIED. No hardware was used in this sessi
 | S16 | Reliability and endurance (1 h accelerated, 1 h real time) | SYNTHETIC_VERIFIED, HOST_VERIFIED | `results/endurance` | 24 h on a Pi with a live SDR (SDR-PL-11) |
 | S17 | Documentation and the hardware test package | IMPLEMENTED | `docs/HARDWARE_VALIDATION_MATRIX.md`, `docs/LAB_VALIDATION_HE.md`, `docs/INSTALL_HE.md` | operator runs SDR-PL-01…15 |
 
+
+### Receiver performance (branch `feature/sdr-rx-performance`)
+
+| Stage | Content | State | Evidence | Next |
+|---|---|---|---|---|
+| S18 | Runtime fallback: modem → baseline on constructor or `feed` failure, `RECEIVER_FALLBACK` event, `status()["receiver"]` | IMPLEMENTED, HOST_VERIFIED | `runner.py`, `tests/test_runner_fallback.py` | gateway adopts contract §2a |
+| S19 | Coherent demodulator assessment (CPM h=1/3 trellis, PSP, coded comparison) | SYNTHETIC_VERIFIED (assessment only) | `docs/COHERENT_DEMOD_ASSESSMENT.md`, `results/demod_study` | physical recordings, then an offline prototype |
+| S20 | Multipath and fast-fading analysis | SYNTHETIC_VERIFIED | `docs/MULTIPATH_FADING.md`, `results/multipath_study`, `results/compare` | recordings from a mobile station |
+| S21 | Paired receiver comparison (exact McNemar, threshold CNR, failure modes, regression gate) | IMPLEMENTED, HOST_VERIFIED | `compare.py`, `tests/test_compare.py`, `results/compare/COMPARE.md` | run in CI on every sweep change |
+| S22 | Raspberry Pi receive-only validation package | IMPLEMENTED; stage A HOST_VERIFIED, not run on a Pi | `pi/rx_validate.sh`, `pi/README_HE.md`, `tests/test_pi_package.py` | operator runs it on a Pi (PI_VERIFIED, then HARDWARE) |
+| S23 | Per-device calibration: aggregation, sign check, suggested settings (host files only) | IMPLEMENTED, SYNTHETIC_VERIFIED | `calibration.py`, `docs/FREQUENCY_CALIBRATION.md`, `tests/test_calibration.py` | SDR-PL-05 recordings |
+| S24 | Review of `rx_rf_bandwidth` 400 kHz (G6) | MODEL only; no default changed | `docs/RF_BANDWIDTH_REVIEW.md`, `benchmarks/rf_bw_model.py` | SDR-PL-04 noise-floor PSD at 200/250/400 kHz |
+
 ## What would move the numbers next
 
 1. **A coherent 4FSK demodulator in the core** (integration proposal P2). The modem gains only 0.5–1 dB in CNR because
-   the FM discriminator is non-coherent. This is a `core/` change and needs its own branch.
-2. **An equaliser for 200 µs multipath.** Both receivers fail there.
+   the FM discriminator is non-coherent. The assessment (S19) measured 2.7–2.9 dB uncoded and about 2 dB coded with
+   hard output, SYNTHETIC. Recommendation: offline prototype first, `core/` only after physical recordings.
+2. **An equaliser or diversity for long multipath.** Both receivers fail at 200 µs / −3 dB; it is a channel limit for
+   the discriminator (S20). Repetition at the application layer is the cheapest fix for fading losses.
 3. **Per-device calibration from SDR-PL-05.** It narrows the AFC search and moves the channel off the band edge.

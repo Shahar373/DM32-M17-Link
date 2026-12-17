@@ -13,6 +13,9 @@ a transmit buffer; hw-inspect reads a device and never calls its TX path.
   make-fixture        write a SYNTHETIC SigMF IQ fixture for offline lab analysis
   replay              decode a SigMF/raw recording deterministically (realtime / accelerated / fast)
   calibration-report  frequency offset from a recording (M17 sync residual or a CW tone) -> profile JSON
+  calibration-aggregate  several recordings of one device -> robust median, spread, outliers -> optional profile
+  calibration-sign-check  before/after measurements around a temporary correction -> SIGN_OK / SIGN_INVERTED
+  calibration-show    a stored profile and the session settings it suggests (printed, never applied)
   modem-bench         receiver throughput / real-time backlog on this machine
   endurance           long continuous synthetic run with interval reports
 
@@ -387,6 +390,67 @@ def cmd_calibration_report(a) -> int:
     return EXIT_OK
 
 
+def cmd_calibration_aggregate(a) -> int:
+    from . import calibration
+    from .sources import SourceError
+    reports, meas = [], []
+    for path in a.paths:
+        try:
+            rep = calibration.analyze_recording(_recording(path), method=a.method, offset_hz=a.offset,
+                                                expected_hz=a.expected_hz)
+        except (FileNotFoundError, SourceError) as e:
+            return _missing(e)
+        est = rep["estimate"]
+        reports.append({"recording": path, "label": rep["label"], "error_hz": est.get("error_hz"),
+                        "uncertainty_hz": est.get("uncertainty_hz"), "centre_hz": rep.get("centre_hz")})
+        if est.get("error_hz") is not None:
+            meas.append(calibration.Measurement(est["error_hz"], est.get("uncertainty_hz") or 0.0,
+                                                int(est.get("n", 1) or 1), est.get("method", a.method)))
+    agg = calibration.aggregate(meas, max_spread_hz=a.max_spread_hz)
+    labels = {r["label"] for r in reports}
+    doc = {"label": "FILE_REPLAY" if labels - {"SYNTHETIC"} else "SYNTHETIC", "serial": a.serial,
+           "direction": a.direction, "recordings": reports, "aggregate": agg}
+    if a.save:
+        if not agg["consistent"]:
+            doc["profile_saved"] = None
+            doc["not_saved_because"] = agg["reason"]
+        else:
+            centres = [r["centre_hz"] for r in reports if r["centre_hz"]]
+            prof = calibration.CalibrationProfile(
+                device_model=a.model, serial=a.serial, reference_frequency_hz=float(sorted(centres)[len(centres) // 2]) if centres else None,
+                method=a.method, n_measurements=agg["n_used"], label=doc["label"],
+                notes=f"aggregate of {agg['n_used']} recordings, spread {agg['spread_hz']} Hz",
+                **{f"{a.direction}_error_hz": agg["error_hz"], f"{a.direction}_uncertainty_hz": agg["uncertainty_hz"]})
+            store = calibration.CalibrationStore(a.dir or calibration.default_store_dir())
+            doc["profile_saved"] = str(store.save(prof))
+            doc["suggested"] = calibration.suggested_settings(prof)
+    _out(a, doc, lambda d: print(json.dumps(d, indent=1, ensure_ascii=False, default=str)))
+    return EXIT_OK if agg["consistent"] else EXIT_FAIL
+
+
+def cmd_calibration_sign_check(a) -> int:
+    from . import calibration
+    r = calibration.verify_sign(a.before, a.after, a.correction, tolerance_hz=a.tolerance)
+    _out(a, r, lambda d: print(f"{d['verdict']}: {d['reason']}"))
+    return EXIT_OK if r["verdict"] == "SIGN_OK" else EXIT_FAIL
+
+
+def cmd_calibration_show(a) -> int:
+    from . import calibration
+    store = calibration.CalibrationStore(a.dir or calibration.default_store_dir())
+    if not a.serial:
+        doc = {"dir": str(store.dir), "serials": store.list()}
+        _out(a, doc, lambda d: print(f"{d['dir']}: {', '.join(d['serials']) or '(no profiles)'}"))
+        return EXIT_OK
+    prof = store.load(a.serial)
+    if prof is None:
+        print(f"no profile for {a.serial!r} in {store.dir}", file=sys.stderr)
+        return EXIT_USAGE
+    doc = {"profile": prof.to_dict(), "suggested": calibration.suggested_settings(prof)}
+    _out(a, doc, lambda d: print(json.dumps(d, indent=1, ensure_ascii=False, default=str)))
+    return EXIT_OK
+
+
 # ---- performance ----------------------------------------------------------------------------------------------------------
 def cmd_modem_bench(a) -> int:
     from . import bench
@@ -523,6 +587,34 @@ def register(sub) -> None:
     p.add_argument("--direction", default="rx", choices=["rx", "tx"])
     p.add_argument("--json", action="store_true")
     p.set_defaults(f=cmd_calibration_report)
+
+    p = sub.add_parser("calibration-aggregate", help="several recordings of one device -> robust estimate")
+    p.add_argument("paths", nargs="+")
+    p.add_argument("--method", default="m17-sync-residual", choices=["m17-sync-residual", "cw-tone-fft"])
+    p.add_argument("--offset", type=float, default=None)
+    p.add_argument("--expected-hz", type=float, default=0.0)
+    p.add_argument("--max-spread-hz", type=float, default=100.0)
+    p.add_argument("--serial", default="unknown")
+    p.add_argument("--model", default="ADALM-PLUTO")
+    p.add_argument("--direction", default="rx", choices=["rx", "tx"])
+    p.add_argument("--save", action="store_true", help="store a profile (host file only) when the set is consistent")
+    p.add_argument("--dir", help="profile directory (default $M17LINK_CALIBRATION_DIR or ~/.config/m17link/calibration)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(f=cmd_calibration_aggregate)
+
+    p = sub.add_parser("calibration-sign-check", help="did a temporary correction move the error the right way?")
+    p.add_argument("--before", type=float, required=True, help="measured error without correction, Hz")
+    p.add_argument("--after", type=float, required=True, help="measured error with the temporary correction, Hz")
+    p.add_argument("--correction", type=float, required=True, help="the correction that was applied, Hz")
+    p.add_argument("--tolerance", type=float, default=50.0)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(f=cmd_calibration_sign_check)
+
+    p = sub.add_parser("calibration-show", help="list profiles, or show one and its suggested session settings")
+    p.add_argument("--serial")
+    p.add_argument("--dir")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(f=cmd_calibration_show)
 
     p = sub.add_parser("modem-bench", help="receiver performance on this machine (SYNTHETIC)")
     p.add_argument("--rate", nargs="+", default=["250k", "1M"])
