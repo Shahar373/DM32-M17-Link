@@ -10,7 +10,7 @@ Status words are as in the [validation matrix](docs/hardware/HARDWARE_VALIDATION
 | K2 | Nothing has run on a Raspberry Pi | Pi CPU, RAM, temperature, SD-card wear and boot behaviour are unknown. Endurance numbers are from an x86_64 development container | PI-1…PI-8 |
 | K3 | Telegram has run only against the mock transport | Real API corner cases (e.g. message-thread chats, edits of old live locations) are untested | TG-2 with a test bot owned by the operator |
 | K4 | Codec 2 interoperability with a DM32's own voice is not checked | A DM32 may play gateway voice differently (both use libcodec2 3200, so it is expected to work, but this is not claimed) | Hardware voice test |
-| K5 | The operator's lab scripts `telegram_to_m17.py` / `telegram_rc1_once.py` are not in the repository | Their behaviour and compatibility are not known or assumed | Commit them (without secrets) if they are to be compared |
+| K5 | The operator's lab scripts `telegram_to_m17.py` / `telegram_rc1_once.py` are not in the repository | Their behaviour and compatibility are not known or assumed. On 2026-12-17 the operator reported that these lab paths work on real hardware (LAB-1…LAB-5); that proves the physical path, not the gateway | Commit them (without secrets) if they are to be compared |
 
 ## Functional limits (by design or pending firmware)
 

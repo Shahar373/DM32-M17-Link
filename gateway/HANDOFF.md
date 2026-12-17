@@ -89,6 +89,15 @@ Only files under `gateway/` (`gateway/vgw/`, `gateway/frontend/`, `gateway/tests
 `gateway/docs/`, `gateway/scripts/`, top-level `gateway/*.md`, `gateway/pytest.ini`) and
 `.github/workflows/gateway-ci.yml`. The Phase 10 package `gateway/m17link_gateway/` was not modified.
 
+## Operator hardware report of 2026-12-17
+
+LAB_VERIFIED, by the operator's lab scripts and **not by this gateway**: DM32 → Pluto → Pi → Telegram (10/10 Hebrew
+messages), Telegram → Pi → Pluto → DM32 (one message), pyadi-iio reception at 1 MSPS, one 242000-sample TX burst
+(Pi 5, Pluto Rev.C fw 0.32, pyadi-iio 0.0.17, DM32-UV on RC1). **Not validated:** continuous half-duplex switching,
+the production gateway on the Pi, continuous bidirectional operation. The matrix rows are LAB-1…LAB-9 and PL-14…PL-16;
+the integration order is in [LAB_PATH_INTEGRATION](docs/integration/LAB_PATH_INTEGRATION.md). The evidence files are
+not yet attached.
+
 ## Hardware checks needed before this can be called validated
 
 PI-1…PI-8, PL-1…PL-13, SP-1…SP-4, DM-1…DM-7, H1–H6, AU-1…AU-3 and TG-2 in the

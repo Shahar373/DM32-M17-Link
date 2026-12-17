@@ -1,7 +1,8 @@
 # Hardware validation matrix: vehicle gateway
 
 This session had **no access** to a Raspberry Pi, a radio, an SDR or Telegram. Every row is therefore one of the
-statuses below. A row becomes HARDWARE_VERIFIED or PI_VERIFIED only with the operator's recorded evidence: date,
+statuses below. The only hardware evidence so far is the operator's report of 2026-12-17, below: it was produced by the
+operator's **laboratory scripts**, not by this gateway application. A row becomes HARDWARE_VERIFIED or PI_VERIFIED only with the operator's recorded evidence: date,
 unit, setup, log or capture.
 
 **Statuses:**
@@ -13,7 +14,8 @@ unit, setup, log or capture.
 | SIMULATION_VERIFIED | passed in the simulator or with a simulated device |
 | HOST_VERIFIED | passed on the development machine (x86_64), including SYNTHETIC IQ/audio |
 | PI_VERIFIED | passed on a Raspberry Pi |
-| HARDWARE_VERIFIED | passed with real radio/SDR hardware |
+| HARDWARE_VERIFIED | passed with real radio/SDR hardware, by this gateway application |
+| LAB_VERIFIED | passed with real hardware by the operator's laboratory scripts (not this gateway); operator-reported, files not yet attached. Proves the physical path, not the gateway code |
 | BLOCKED | cannot be done in this session |
 
 **Rules for every hardware step** (repository [AGENTS.md](../../../AGENTS.md) and
@@ -23,6 +25,36 @@ unit, setup, log or capture.
 - TX only into a dummy load or a licensed, legal test setup, at the lowest power.
 - Use the operator's own callsign.
 - Nothing is sent automatically after a restart.
+
+## Operator hardware report, 2026-12-17 (LAB_VERIFIED, not the gateway)
+
+Reported by the operator; the evidence files (logs, captures, script versions) are **not yet in the repository**. Each
+row says what was run. Nothing here is a claim about this gateway application, and nothing is a claim of continuous
+bidirectional operation.
+
+Setup: Raspberry Pi 5 (4 GB, Debian 13 arm64, hostname `oldsdr`), ADALM-PLUTO Rev.C (firmware v0.32), pyadi-iio 0.0.17,
+direct IIO connection, DM32-UV running RC1. No Windows computer took part in signal processing.
+
+| ID | Check | Status | Missing for the evidence file |
+|---|---|---|---|
+| LAB-1 | DM32 → Pluto → Pi → Telegram: real Hebrew messages delivered | LAB_VERIFIED | script name and version, log, the RX frequency correction used, rx gain and mode |
+| LAB-2 | Telegram → Pi → Pluto → DM32: a real message received and confirmed by the operator | LAB_VERIFIED | script, log, TX attenuation, the TX frequency correction used, load or antenna, power |
+| LAB-3 | Reception reliability: 10 of 10 Hebrew messages decoded | LAB_VERIFIED (a count of 10, no confidence interval; it says nothing about weak signals, other stations or a busy channel) | the 10 messages and their decode log |
+| LAB-4 | Direct pyadi-iio reception at 1 MSPS | LAB_VERIFIED | sample-loss or buffer-overrun counts, if kept |
+| LAB-5 | One physical TX burst of 242000 encoded IQ samples | LAB_VERIFIED. For scale only, SYNTHETIC: this gateway's modulator makes 241666 samples at 1 MS/s for a 35-character Hebrew text, so the size agrees with a short text (not proof of identical content) | the TX spectrum if captured |
+
+**Not validated (state this wherever the results are quoted):**
+
+| ID | Check | Status |
+|---|---|---|
+| LAB-6 | Continuous half-duplex switching (receive, transmit, receive again, repeatedly) | NOT VALIDATED |
+| LAB-7 | The production gateway application on the Pi (service, API, queue, Telegram bot, TX gate, scheduler) | NOT VALIDATED |
+| LAB-8 | Continuous bidirectional operation | NOT VALIDATED; do not claim it |
+| LAB-9 | Voice over RF, location, ACK round trips through the gateway | NOT VALIDATED |
+
+What the report moves in the Pluto table below: PL-1, PL-2 and PL-4 are now proven **physically** by the lab path; each
+still needs the same check run through the gateway before it can be HARDWARE_VERIFIED (see
+[LAB_PATH_INTEGRATION](../integration/LAB_PATH_INTEGRATION.md)).
 
 ## Raspberry Pi 5 platform
 
@@ -49,10 +81,10 @@ unit, setup, log or capture.
 
 | ID | Check | Status | Notes |
 |---|---|---|---|
-| PL-1 | Open with pyadi-iio, read RX, no TX | IMPLEMENTED; BLOCKED | unit tests use a fake device only |
-| PL-2 | Receive an M17 SMS from a DM32 (stock RC1) | BLOCKED | per-unit frequency correction must be measured first. The +3600 Hz seen on one lab Pluto is **not** a default |
+| PL-1 | Open with pyadi-iio, read RX, no TX | LAB_VERIFIED (LAB-4: pyadi-iio 0.0.17, 1 MSPS, direct IIO); gateway: IMPLEMENTED, not yet run on the Pi | unit tests use a fake device only; run `PlutoDevice` through the gateway (PL-14) |
+| PL-2 | Receive an M17 SMS from a DM32 (stock RC1) | LAB_VERIFIED (LAB-1, LAB-3: 10/10 Hebrew messages); gateway: not yet run on the Pi | the correction value the lab used must be recorded; the +3600 Hz seen on one lab Pluto is **not** a default |
 | PL-3 | TX into a dummy load at −30 dB attenuation; spectrum check with the RSP1B | BLOCKED | `tx_enabled = true` + admin arm required |
-| PL-4 | A DM32 receives an SMS sent by the gateway | BLOCKED | the operator's lab scripts (`telegram_to_m17.py`, `telegram_rc1_once.py`) are not in the repository; compatibility is **not assumed** |
+| PL-4 | A DM32 receives an SMS sent by the gateway | LAB_VERIFIED for the lab path (LAB-2, LAB-5); **gateway TX not yet run** | the lab scripts (`telegram_to_m17.py`, `telegram_rc1_once.py`) are still not in the repository; compatibility with the gateway is **not assumed** until PL-14/PL-15 pass |
 | PL-5 | RX blanking during own TX (no self-decode) | IMPLEMENTED | |
 | PL-6 | TX LO powered down and attenuation −89.75 dB between bursts | IMPLEMENTED | measure leakage with the SDR |
 | PL-7 | Carrier offset readout (`health.modem.carrier_offset_hz`) agrees with an external measurement of a DM32 | IMPLEMENTED (SYNTHETIC: +3600 Hz read as +3554 Hz) | measurement only, never applied |
@@ -62,6 +94,10 @@ unit, setup, log or capture.
 | PL-11 | Listen before talk: unknown, stale or inconsistent channel state = no transmission (G1) | HOST_VERIFIED; SIMULATION_VERIFIED (12 h run) | channel state before/during/after a DM32 call |
 | PL-12 | RF bandwidth (G6): stays 200 kHz by default (SDR RF_BANDWIDTH_REVIEW: no change until SDR-PL-04 is measured); `rx_rf_bandwidth_hz` / `tx_rf_bandwidth_hz` are configurable and `check-config` notes a channel near the filter edge | HOST_VERIFIED with a fake device (default and a configured value reach the device) | SDR-PL-04: filter floor at 200, 250 and 400 kHz, receive only |
 | PL-13 | TX burst edges ramped with m17link_sdr `shape()` (G5), same level | HOST_VERIFIED (equal to `shape()`), SYNTHETIC | spectrum of one burst into a dummy load |
+
+| PL-14 | The gateway (`backend = "pluto"`, `tx_enabled = false`) receives the same DM32 Hebrew messages that LAB-1 received, and forwards them to the (mock or the operator's own test) Telegram chat | NOT RUN: first gateway-on-Pi hardware step; compare with the lab result message by message | `radio.json`, the messages, the lab's correction value |
+| PL-15 | The gateway transmits one SMS (armed, lowest power, dummy load or a legal test setup) and the DM32 shows it | NOT RUN: needs PL-14 first; the TX gate stays on | arm record, TX log, DM32 screen |
+| PL-16 | Half-duplex switching through the gateway: receive, one transmit, receive again, 20 cycles; no self-decode, no stuck TX, receiver recovers | NOT RUN (LAB-6 is also open) | counters `blanked_samples`, `rx_invalid`, TX count, channel state after each cycle |
 
 Step-by-step operator procedure for PL-1…PL-9 (receive-only steps first): [PLUTO_PATH_REVIEW.md §14](PLUTO_PATH_REVIEW.md).
 

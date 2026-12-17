@@ -6,6 +6,13 @@ what you record here.
 
 The honest answers are `PASS`, `FAIL` and `NOT DONE`. `NOT DONE` is always acceptable.
 
+## Attach the lab evidence first
+
+The operator's 2026-12-17 results (LAB-1…LAB-5 in the matrix) are recorded as reported. To make them evidence, add to
+this archive: the lab scripts or a description of them, the logs, the 10 decoded messages, the RX and TX frequency
+corrections used, the rx gain and mode, the TX attenuation and the load. They are compared with the gateway's values in
+[LAB_PATH_INTEGRATION §3](../integration/LAB_PATH_INTEGRATION.md). Redact secrets (the Telegram token) first.
+
 ## Rules (repeat them before each session)
 
 - You perform every step yourself. The gateway never starts a step on its own.
@@ -51,6 +58,7 @@ The honest answers are `PASS`, `FAIL` and `NOT DONE`. `NOT DONE` is always accep
 | PL-11 | G1: channel state turns `busy` while a DM32 transmits nearby, `IDLE` after; `channel_unknown` while the Pluto is unplugged | | `radio.json` before/during/after |
 | PL-12 | G6: RF bandwidth as configured (default 200 kHz); SDR-PL-04 filter-floor results at 200, 250 and 400 kHz attached | | note |
 | PL-9 | refused while `m17link_sdr` holds the same Pluto (device lock) | | `status.json` |
+| PL-14 | the **gateway** (not the lab script) receives the same DM32 Hebrew messages as LAB-1, text exact, 10 of 10 | | `radio.json`, messages, the correction value used |
 
 ## Pluto, transmit (dummy load, your decision)
 
@@ -59,6 +67,8 @@ The honest answers are `PASS`, `FAIL` and `NOT DONE`. `NOT DONE` is always accep
 | PL-3 | one SMS into the dummy load at −30 dB; spectrum with the RSP1B (G5: no key clicks at the burst edges) | | screenshot |
 | PL-6 | LO leakage between bursts | | screenshot |
 | PL-4 | a DM32 receives the gateway's SMS | | photo of the DM32 |
+| PL-15 | one SMS sent by the **gateway** (armed, then disarmed), the DM32 shows it; compare with LAB-2 | | arm record, TX log, photo |
+| PL-16 | half-duplex switching through the gateway: 20 cycles receive, transmit, receive; no self-decode, no stuck TX, receiver recovers (this is not a soak; do not call it continuous) | | `blanked_samples`, `rx_invalid`, TX count, channel state per cycle |
 
 ## DM32 on the programming cable (firmware session checks H1–H6, PR #26)
 
