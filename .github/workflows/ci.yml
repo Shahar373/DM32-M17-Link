@@ -512,6 +512,40 @@ jobs:
           $out = & cmd.exe /d /c "`"$bat`" < nul 2>&1" | Out-String; $rc = $LASTEXITCODE; Write-Host $out
           if ($rc -ne 1 -or $out -notmatch "FAIL") { throw "changed file: exit $rc, expected 1 and FAIL" }
           exit 0  # the expected non-zero exits above would otherwise end the step as a failure
+      - name: "RC1 offline preflight kit (SYNTHETIC): generated, 1_VERIFY_KIT (0), 2_PREFLIGHT_APP_ONLY (0), a changed image (1), a changed kit file (1)"
+        shell: pwsh
+        run: |
+          # no PYTHONUTF8 here: the owner's console code page, with a path that has a space and Hebrew letters
+          $env:PYTHONUTF8 = $null
+          $env:M17_NOPAUSE = "1"
+          $src = python -c "import json,sys; sys.path.insert(0,'tests/preview'); import rc1_kit_fixtures as f; print(json.load(open(f.evidence_path()))['source']['commit'])"
+          git fetch -q --depth 1 origin $src
+          $lock = Get-Content (Join-Path $env:GITHUB_WORKSPACE "firmware/upstream.lock")
+          $pin = ($lock | Select-String '^RF_PR_SHA=([0-9a-f]{40})').Matches[0].Groups[1].Value
+          $url = ($lock | Select-String '^RF_PR_URL=(\S+)').Matches[0].Groups[1].Value
+          $rf = Join-Path $env:RUNNER_TEMP "rf"
+          git init -q $rf
+          git -C $rf fetch -q --depth 1 $url $pin
+          $he = -join [char[]](0x05D1, 0x05D3, 0x05D9, 0x05E7, 0x05D4)
+          $t = Join-Path $env:RUNNER_TEMP "kit $he"
+          New-Item -ItemType Directory -Force $t | Out-Null
+          python tests/preview/rc1_kit_fixtures.py (Join-Path $t "fx")
+          if ($LASTEXITCODE -ne 0) { throw "fixtures" }
+          python tools/phase27a/make_preflight_kit.py --evidence (Join-Path $t "fx\evidence.json") --preview-dir (Join-Path $t "fx\preview") --lean-dir (Join-Path $t "fx\lean") --rf-repo $rf --label SYNTHETIC --out (Join-Path $t "kit.zip")
+          if ($LASTEXITCODE -ne 0) { throw "kit generation" }
+          Expand-Archive (Join-Path $t "kit.zip") -DestinationPath (Join-Path $t "x")
+          $k = Join-Path $t "x\M17Link-RC1-Offline-Preflight-Kit"
+          $name = (Get-Content (Join-Path $t "fx\evidence.json") -Raw | ConvertFrom-Json).image.file_name
+          Copy-Item (Join-Path $t "fx\$name") $k
+          function Run-Bat($bat) { $o = & cmd.exe /d /c "`"$(Join-Path $k $bat)`" < nul 2>&1" | Out-String; $script:rc = $LASTEXITCODE; Write-Host $o; return $o }
+          $o = Run-Bat "1_VERIFY_KIT.bat"; if ($rc -ne 0 -or $o -notmatch "KIT PASS") { throw "verify: exit $rc" }
+          $o = Run-Bat "2_PREFLIGHT_APP_ONLY.bat"; if ($rc -ne 0 -or $o -notmatch "APP PASS" -or $o -notmatch "RESULT: NO-GO \(release files only") { throw "app: exit $rc" }
+          $img = Join-Path $k $name
+          $b = [IO.File]::ReadAllBytes($img); $b[100] = $b[100] -bxor 1; [IO.File]::WriteAllBytes($img, $b)
+          $o = Run-Bat "2_PREFLIGHT_APP_ONLY.bat"; if ($rc -ne 1 -or $o -notmatch "not the verified RC1") { throw "changed image: exit $rc, expected 1" }
+          Add-Content (Join-Path $k "reference\pf-m17link-lean.json") " "
+          $o = Run-Bat "1_VERIFY_KIT.bat"; if ($rc -ne 1 -or $o -notmatch "KIT FAIL") { throw "changed kit file: exit $rc, expected 1" }
+          exit 0  # the expected non-zero exits above would otherwise end the step as a failure
       - name: Analyzer, capacity model and dashboard tests on Windows (pytest)
         shell: pwsh
         run: |
@@ -738,6 +772,8 @@ jobs:
           M17LINK_REQUIRE_SIM: "1"
           M17LINK_FW_TREE: ${{ github.workspace }}/firmware/_work/pr
         run: |
+          # the RC1 source commit, for the offline preflight kit tests (the checkout is shallow)
+          git fetch -q --depth 1 origin "$(python -c "import json,sys; sys.path.insert(0,'tests/preview'); import rc1_kit_fixtures as f; print(json.load(open(f.evidence_path()))['source']['commit'])")"
           python -m pytest -q -p no:cacheprovider -rs tests/preview
           make -C firmware/_work/pr/tests/host run-m17l-rc1 run-m17l-atest run-m17l-devdiag run-m17l-devdiag-ui
       - name: "Combined stability campaign, short (Phase 27A; seeded, ASan + UBSan simulator; the long campaign runs in long.yml)"
