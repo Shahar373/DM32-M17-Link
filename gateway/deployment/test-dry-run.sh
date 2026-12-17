@@ -1,0 +1,53 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Dry run of the Raspberry Pi deployment scripts on a development machine or CI runner (HOST verification only:
+# no systemd, no system user, nothing outside a temporary test root). Builds a release, installs it under
+# M17VGW_ROOT, starts the installed gateway (simulator) briefly, checks /api/v1/health, backs up, installs again
+# (idempotency: the configuration must be kept), then uninstalls without and with --purge.
+#   gateway/deployment/test-dry-run.sh [--web]
+set -eu
+REPO=$(cd "$(dirname "$0")/../.." && pwd)
+W=$(mktemp -d); R=$W/root; mkdir -p "$R"
+PORT=${M17VGW_TEST_PORT:-18480}
+PID=""
+cleanup() { [ -n "$PID" ] && kill "$PID" 2>/dev/null; rm -rf "$W"; }
+trap cleanup EXIT
+fail() { echo "DRY-RUN FAILED: $*" >&2; exit 1; }
+WEBARG="--no-web"; [ "${1:-}" = "--web" ] && WEBARG=""
+# shellcheck disable=SC2086
+TAR=$(sh "$REPO/gateway/deployment/raspberry-pi/make-release.sh" $WEBARG --out "$W/dist" | tail -n 1)
+tar -C "$W" -xzf "$TAR"
+REL=$(find "$W" -maxdepth 1 -type d -name 'm17link-vgw-*' | head -n 1)
+export M17VGW_ROOT="$R" M17VGW_PORT="$PORT"
+sh "$REL/deployment/raspberry-pi/install.sh" > "$W/install1.log" 2>&1 || { cat "$W/install1.log"; fail "install"; }
+C=$R/etc/m17link-gateway/vehicle-gateway.toml
+[ -f "$C" ] || fail "no configuration written"
+grep -q '^tx_enabled = false' "$C" || fail "physical TX is not disabled in the installed configuration"
+grep -q '^sharing_enabled = false' "$C" || fail "location sharing is not disabled in the installed configuration"
+# point the installed configuration at the test root
+sed -i "s|^data_dir = .*|data_dir = \"$R/var/lib/m17link-gateway/vehicle\"|; s|^port = 8480|port = $PORT|; \
+s|^token_file = \"/var/lib|token_file = \"$R/var/lib|" "$C"
+echo "# test marker" >> "$C"
+CUR=$R/opt/m17link-gateway/current
+M17LINK_VGW_VENDOR=$CUR/vendor M17LINK_LIB=$CUR/lib/libm17link.so "$CUR/venv/bin/python" -m m17link_vgw run --config "$C" \
+  > "$W/run.log" 2>&1 &
+PID=$!
+i=0; until curl -fsS "http://127.0.0.1:$PORT/api/v1/health" 2>/dev/null | grep -q '"ok":true'; do
+  i=$((i + 1)); [ $i -gt 30 ] && { cat "$W/run.log"; fail "health"; }; sleep 1; done
+echo "health ok"
+code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/v1/status")
+[ "$code" = 401 ] || fail "status without login answered $code (expected 401)"
+sh "$CUR/deployment/raspberry-pi/backup.sh" || fail "backup"
+find "$R/var/lib/m17link-gateway/vehicle-backups" -name gateway.sqlite3 | grep -q . || fail "no backup database"
+kill "$PID"; wait "$PID" 2>/dev/null || true; PID=""
+sh "$REL/deployment/raspberry-pi/install.sh" > "$W/install2.log" 2>&1 || { cat "$W/install2.log"; fail "second install"; }
+grep -q '^# test marker' "$C" || fail "the second install overwrote the configuration"
+cp -R "$CUR/deployment/raspberry-pi" "$W/scripts"
+sh "$W/scripts/uninstall.sh" --yes > /dev/null || fail "uninstall"
+[ -f "$C" ] && [ -d "$R/var/lib/m17link-gateway/vehicle" ] || fail "uninstall without --purge removed data"
+[ ! -e "$CUR" ] || fail "uninstall left the program files"
+sh "$REL/deployment/raspberry-pi/install.sh" > /dev/null 2>&1 || fail "reinstall"
+sh "$W/scripts/uninstall.sh" --purge --yes > /dev/null || fail "purge"
+[ ! -e "$C" ] || fail "purge kept the configuration"
+find "$R/root" -name gateway.sqlite3 | grep -q . || fail "purge made no final backup"
+echo "DRY-RUN PASSED (HOST: scripts under a test root; systemd, user creation and the Pi itself not exercised)"

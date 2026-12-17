@@ -15,6 +15,8 @@ dependencies = [
   "pydantic>=2.5,<3",
   "numpy>=1.24,<3",
   "pyserial>=3.5,<4",
+  "python-multipart>=0.0.9",
+  "websockets>=12,<18",
 ]
 
 [project.optional-dependencies]

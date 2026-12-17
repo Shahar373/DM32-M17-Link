@@ -1,0 +1,47 @@
+# Vehicle gateway roadmap
+
+**Stage plan:**
+
+- The stage plan of the original brief, G0–G15, and where each stands.
+- Status words as in the [validation matrix](docs/hardware/HARDWARE_VALIDATION_MATRIX.md).
+- **Nothing is PI_VERIFIED or HARDWARE_VERIFIED yet.**
+
+| Stage | Content | Status |
+|---|---|---|
+| G0 | Repository survey, reuse matrix, parallel-session boundaries | done ([REUSE_MATRIX](docs/architecture/REUSE_MATRIX.md)) |
+| G1 | Configuration, storage with migrations, event bus | HOST_VERIFIED |
+| G2 | Radio abstraction, TX gate, half-duplex scheduler | HOST_VERIFIED |
+| G3 | Simulator backend and simulated world | SIMULATION_VERIFIED |
+| G4 | Messages (state machine, dedup, recovery), stations | SIMULATION_VERIFIED |
+| G5 | REST + WebSocket API, authentication | HOST_VERIFIED |
+| G6 | Web app (10 screens, English/Hebrew, PWA) | HOST_VERIFIED (browser tests) |
+| G7 | Telegram (commands, routing, outbox) | HOST_VERIFIED with the mock transport |
+| G8 | Location, live map, Telegram live location | HOST_VERIFIED with the mock transport |
+| G9 | Voice messages (Codec 2 ⇄ OGG/Opus) | HOST_VERIFIED (conversion, codec, framing levels) |
+| G10 | Reliability: recovery, retention, watchdog, backups | HOST_VERIFIED; Pi power-loss test pending |
+| G11 | Pluto and split-SDR backends | IMPLEMENTED; hardware BLOCKED |
+| G12 | Network monitoring (interfaces, Tailscale, probes) | HOST_VERIFIED (read-only) |
+| G13 | DM32 backend and contract | SIMULATION_VERIFIED (text); firmware requests F1–F5 open |
+| G14 | Raspberry Pi deployment scripts and systemd | HOST_VERIFIED under a test root; Pi pending |
+| G15 | Tests, CI, documentation, hand-off | done; endurance on the Pi pending |
+
+## Next, in order
+
+1. **Pi bring-up (operator).**
+   - Run `inspect.sh`, then `install.sh`, using the simulator backend.
+   - Run the PI-1…PI-8 checks.
+   - Run a 24 h soak and record the real Pi numbers.
+2. **Pluto receive only (operator).** Measure the per-unit frequency correction, then receive a DM32 SMS
+   (PL-1, PL-2).
+3. **Pluto TX into a dummy load (operator).** Do PL-3 and PL-6, then a DM32 receiving the gateway's SMS (PL-4).
+4. **DM32 over KISS (operator + firmware session).** Do DM-1…DM-4, then the firmware requests F1–F3 (channel busy,
+   location forwarding, RX metadata).
+5. **DM32 voice by segmentation (gateway).** Only after F4 is confirmed.
+6. **Convergence with the Phase 10 gateway (P5).** After the hardware results.
+
+## Not planned
+
+- Remote control of frequency, power or mode of a DM32.
+- Text-to-speech or speech-to-text.
+- Any cloud service.
+- Automatic re-sending after a restart.

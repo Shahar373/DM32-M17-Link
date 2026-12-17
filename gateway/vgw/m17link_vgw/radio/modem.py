@@ -29,6 +29,7 @@ from .base import RxFrame, SignalReport
 SYMBOL_RATE = 4800
 BB_RATE = 48000.0
 SMS_TYPE = 0x05
+PACKET_DATA_MAX = 823   # M17 packet data: type specifier + data (the CRC-16 makes 825); SMS text <= 821 bytes
 DT_VOICE_3200 = 2
 DT_VOICE_DATA_1600 = 3
 STREAM_GAP_S = 0.6      # a stream with no frame for this long is closed (lost EoT)
@@ -58,6 +59,9 @@ def sms_payload(text: str) -> bytes:
     b = text.encode("utf-8")
     if b"\x00" in b:
         raise ValueError("text contains NUL")
+    if len(b) + 2 > PACKET_DATA_MAX:
+        # the C core returns no symbols for an oversized packet: refuse instead of "sending" silence
+        raise ValueError(f"text is {len(b)} bytes; one M17 SMS packet holds at most {PACKET_DATA_MAX - 2}")
     return bytes([SMS_TYPE]) + b + b"\x00"
 
 
@@ -87,6 +91,8 @@ class M17Modulator:
                              dtype=np.float32)
 
     def packet_baseband(self, src: str, dst: str, type_and_data: bytes) -> np.ndarray:
+        if not 1 <= len(type_and_data) <= PACKET_DATA_MAX:
+            raise ValueError(f"packet data must be 1..{PACKET_DATA_MAX} bytes, not {len(type_and_data)}")
         return np.frombuffer(_core().synth_packet_baseband(lsf(src, dst, self.can), type_and_data), dtype=np.float32)
 
     def voice_baseband(self, src: str, dst: str, codec_frames: bytes, mode: int, data: bytes = b"") -> np.ndarray:

@@ -1,0 +1,138 @@
+# SPDX-License-Identifier: MIT
+# M17Link vehicle gateway (gateway/vgw, gateway/frontend, gateway/tests, gateway/deployment). Runs only when those
+# paths change. Software only: simulator, synthetic IQ and mocked Telegram. No radio, SDR, Raspberry Pi or network
+# service beyond package downloads is used, and no secret is needed.
+name: gateway-ci
+on:
+  push:
+    paths:
+      - "gateway/vgw/**"
+      - "gateway/frontend/**"
+      - "gateway/tests/**"
+      - "gateway/deployment/**"
+      - "gateway/pytest.ini"
+      - ".github/workflows/gateway-ci.yml"
+  pull_request:
+    paths:
+      - "gateway/vgw/**"
+      - "gateway/frontend/**"
+      - "gateway/tests/**"
+      - "gateway/deployment/**"
+      - "gateway/pytest.ini"
+      - ".github/workflows/gateway-ci.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: gateway-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: System packages (ffmpeg with libopus for voice messages)
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - name: Native core library and Codec 2 (pinned, LGPL, loaded at run time)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+          tools/scripts/build_codec2.sh
+      - name: Python packages
+        run: |
+          pip install -e host/sdk/python
+          pip install -r gateway/vgw/requirements.txt -r sdr/requirements.txt pytest pytest-asyncio httpx
+          pip install --no-deps -e gateway -e station_map -e gateway/vgw
+      - name: Gateway tests (unit + integration)
+        run: python -m pytest -q gateway/tests -m "not endurance"
+      - name: Configuration examples
+        run: |
+          python -m m17link_vgw check-config --config gateway/vgw/m17link_vgw/config/example.toml > /dev/null
+          python -m m17link_vgw check-config --config gateway/vgw/m17link_vgw/config/demo.toml > /dev/null
+      - name: Phase 10 gateway suite still passes (the vehicle gateway reuses its DM32 adapter)
+        run: python -m pytest -q tests/gateway
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: gateway/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: gateway/frontend/package-lock.json
+      - run: npm ci
+      - name: Type check
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+
+  browser:
+    # The real backend (simulator) + the built web app in Chromium: desktop, phone and tablet sizes, English and Hebrew.
+    needs: frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: gateway/frontend/package-lock.json
+      - name: Native core library
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+      - name: Python packages
+        run: |
+          pip install -e host/sdk/python
+          pip install -r gateway/vgw/requirements.txt -r sdr/requirements.txt
+          pip install --no-deps -e gateway -e station_map -e gateway/vgw
+      - name: Web app and Chromium
+        working-directory: gateway/frontend
+        run: npm ci && npm run build && npx playwright install --with-deps chromium
+      - name: Browser tests
+        run: gateway/tests/browser/run.sh
+      - name: Screenshots (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gateway-browser-screenshots
+          path: gateway/tests/browser/out/
+          retention-days: 7
+
+  deployment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Shell scripts (shellcheck)
+        run: shellcheck -x -s sh --source-path=SCRIPTDIR --severity=warning gateway/deployment/raspberry-pi/*.sh gateway/deployment/test-dry-run.sh
+      - name: systemd units
+        run: |
+          for u in gateway/deployment/systemd/*.service gateway/deployment/systemd/*.timer; do
+            systemd-analyze verify --man=no "$u" 2>&1 | grep -v -e 'Command .* is not executable' -e 'No such file' \
+              -e 'Failed to prepare filename' -e 'Unit configuration has fatal error' || true
+          done
+          grep -q '^Type=notify' gateway/deployment/systemd/m17link-vgw.service
+          grep -q '^NoNewPrivileges=yes' gateway/deployment/systemd/m17link-vgw.service
+      - name: Install / backup / uninstall dry run under a test root (no systemd, no Pi)
+        run: gateway/deployment/test-dry-run.sh

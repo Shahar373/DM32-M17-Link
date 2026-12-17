@@ -212,6 +212,9 @@ class Gateway:
                 f"Radio {st}" + (f": {self.backend.last_error}" if self.backend.last_error else ""))
         if self.gate.inhibited:
             add("warning", "tx_inhibited", "TX inhibited")
+        if self.recovery and self.recovery.get("previous_clean_stop") is False:
+            add("warning", "unclean_stop", "The previous run did not stop cleanly (power loss or crash): "
+                "check held and delivery-unknown items")
         if self.network.internet_ok is False:
             add("warning", "internet", "No Internet connection")
         if self.telegram and self.telegram.state in ("offline", "degraded"):

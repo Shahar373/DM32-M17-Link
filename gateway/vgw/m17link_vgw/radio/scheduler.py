@@ -106,8 +106,14 @@ class RadioScheduler:
         n = len((frame.text or "").encode("utf-8")) + 2 if frame.text is not None else len(frame.payload) + 1
         return packet_airtime(n)
 
+    READY_STATES = ("connected", "rx", "tx")
+
     def check(self) -> GateDecision:
-        return self.gate.check(self.backend.device_inhibited(), self.backend.device_tx_ready())
+        # a radio that is down, reconnecting or missing is a reason to wait, not a failed attempt
+        d = self.gate.check(self.backend.device_inhibited(), self.backend.device_tx_ready())
+        if d.allowed and self.backend.state not in self.READY_STATES:
+            return GateDecision(False, "radio_unavailable", f"the radio is {self.backend.state}")
+        return d
 
     def submit(self, frame: TxFrame, prio: int = 5) -> asyncio.Future:
         """Queue one transmission; the future resolves to a TxResult or raises TxRefused / TxRejected."""

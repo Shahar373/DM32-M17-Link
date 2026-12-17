@@ -104,7 +104,8 @@ class RadioCfg(_M):
 
 
 class MessagingCfg(_M):
-    max_text_bytes: int = Field(800, ge=16, le=822)        # one M17 packet holds 822 bytes with type and NUL
+    # one M17 packet holds 823 bytes of data: the SMS type byte + text + NUL, so at most 821 bytes of text
+    max_text_bytes: int = Field(800, ge=16, le=821)
     ttl_s: int = Field(3600, ge=60, le=7 * 86400)
     max_attempts: int = Field(3, ge=1, le=10)
     retry_backoff_s: float = Field(15.0, ge=1, le=3600)

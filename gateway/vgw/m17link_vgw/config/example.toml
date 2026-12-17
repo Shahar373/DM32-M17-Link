@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: MIT
-# M17Link vehicle gateway: example configuration for the Raspberry Pi (/etc/m17link-gateway/gateway.toml).
-# Validate with:  m17link-vgw check-config --config /etc/m17link-gateway/gateway.toml
+# M17Link vehicle gateway: example configuration for the Raspberry Pi (/etc/m17link-gateway/vehicle-gateway.toml).
+# Validate with:  m17link-vgw check-config --config /etc/m17link-gateway/vehicle-gateway.toml
 # No secret belongs in this file: only paths to files that hold secrets (mode 600, owner m17gw).
 
 [gateway]
 callsign = "N0CALL"                 # the gateway's own callsign: every transmission carries it
 name = "M17Link Gateway"
-data_dir = "/var/lib/m17link-gateway"
+data_dir = "/var/lib/m17link-gateway/vehicle"   # a sub-directory: the Phase 10 gateway owns /var/lib/m17link-gateway/gateway.sqlite3
 # latitude = 31.0                   # fixed gateway position for distance/bearing (optional)
 # longitude = 35.0
 
@@ -55,7 +55,7 @@ hold_queued_after_restart = true
 [telegram]
 enabled = true
 mode = "mock"                       # "live" needs token_file
-# token_file = "/etc/m17link-gateway/telegram_token"   # chmod 600, owner m17gw
+# token_file = "/etc/m17link-gateway/vehicle-telegram.token"   # chmod 600, owner m17gw
 allowed_users = []                  # Telegram user ids allowed to send to the radio
 admin_users = []                    # may also /arm and /disarm
 
@@ -82,7 +82,7 @@ ttl_s = 1800
 
 [security]
 auth_required = true
-token_file = "/etc/m17link-gateway/tokens.json"
+token_file = "/var/lib/m17link-gateway/vehicle/tokens.json"   # hashes only; written by the service and `token create`
 
 [retention]
 messages_days = 90

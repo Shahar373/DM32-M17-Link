@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import shutil
 import time
 
 from ..audio import AudioError, Codec, Converter, normalize, peaks
@@ -142,6 +143,13 @@ class VoiceService:
             raise MessageError("empty", "no audio", 422)
         if not self.codec.available:
             raise MessageError("unavailable", f"Codec 2 is not available: {self.codec.problem}", 503)
+        try:
+            free_mb = shutil.disk_usage(self.cfg.gateway.data_dir).free / 1e6
+        except OSError:
+            free_mb = None
+        if free_mb is not None and free_mb < self.cfg.retention.min_free_disk_mb:
+            raise MessageError("disk_full", f"only {free_mb:.0f} MB free; voice messages need "
+                               f"{self.cfg.retention.min_free_disk_mb} MB", 507)
         depth = self.db.scalar("SELECT COUNT(*) FROM voice WHERE direction='out' AND state IN (?,?)",
                                (QUEUED, CONVERTING))
         if depth >= 20:
@@ -247,7 +255,9 @@ class VoiceService:
                         (QUEUED,))
         if not v:
             return
-        if not self.sched.check().allowed:
+        d = self.sched.check()
+        if not d.allowed:
+            self.db.update("voice", "id", v["id"], {"error": f"waiting: {d.reason}"})
             return
         with open(v["c2_path"], "rb") as f:
             frames = f.read()
@@ -258,7 +268,10 @@ class VoiceService:
                                                   voice_frames=frames, voice_mode=v["codec_mode"], ref=v["id"]),
                                           prio=7)
         except TxRefused as e:
-            self._set(v["id"], QUEUED, e.decision.detail)
+            # the gate closed between the check and key-up: not an attempt (as for text messages)
+            self.db.update("voice", "id", v["id"], {"attempts": v["attempts"]})
+            self._set(v["id"], QUEUED, "")
+            self.db.update("voice", "id", v["id"], {"error": f"waiting: {e.decision.reason}"})
             return
         except TxRejected as e:
             if e.code == "cancelled":

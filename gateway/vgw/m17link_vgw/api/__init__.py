@@ -384,8 +384,10 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         data, fmt = maps.tile(source, z, x, yy)
         if data is None:
             return Response(status_code=204)
-        return Response(data, media_type={"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}.get(
-            fmt or "png", "application/octet-stream"), headers={"Cache-Control": "private, max-age=86400"})
+        # MapRegistry.tile returns the MIME type already ("image/png"); a bare format name is mapped too
+        ctype = fmt if fmt and "/" in fmt else {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}.get(
+            fmt or "png", "application/octet-stream")
+        return Response(data, media_type=ctype, headers={"Cache-Control": "private, max-age=86400"})
 
     # ---- telegram --------------------------------------------------------------------------------------------------
     @app.get("/api/v1/telegram")
@@ -433,7 +435,8 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
             args.append(kind)
         sql += " ORDER BY id DESC LIMIT ?"
         args.append(limit)
-        return {"events": gw.db.all(sql, tuple(args)), "radio": gw.backend.health(),
+        events = [redact(_json_fields(dict(e), "data")) for e in gw.db.all(sql, tuple(args))]
+        return {"events": events, "radio": gw.backend.health(),
                 "scheduler": gw.scheduler.to_dict(), "messages": gw.messages.counters, "voice": gw.voice.counters,
                 "location": gw.location.counters, "telegram": gw.telegram.health() if gw.telegram else None,
                 "bus": {"published": gw.bus.published, "subscribers": gw.bus.subscribers},
@@ -451,7 +454,8 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
             put("status.json", gw.status())
             put("radio.json", gw.backend.describe())
             put("scheduler.json", gw.scheduler.to_dict())
-            put("events.json", gw.db.all("SELECT * FROM events ORDER BY id DESC LIMIT 2000"))
+            put("events.json", [_json_fields(e, "data") for e in
+                                gw.db.all("SELECT * FROM events ORDER BY id DESC LIMIT 2000")])
             put("metrics.json", gw.db.all("SELECT * FROM metrics ORDER BY at DESC LIMIT 2000"))
             put("connectivity.json", gw.db.all("SELECT * FROM connectivity ORDER BY at DESC LIMIT 500"))
             put("counters.json", {"messages": gw.messages.counters, "voice": gw.voice.counters,
@@ -592,6 +596,17 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
 
 
 # ---- helpers ------------------------------------------------------------------------------------------------------
+def _json_fields(row: dict, *keys: str) -> dict:
+    """Decode JSON text columns so that redact() sees their keys (a secret-named key inside a JSON string would
+    otherwise pass through as plain text)."""
+    for k in keys:
+        try:
+            row[k] = json.loads(row[k]) if isinstance(row.get(k), str) else row.get(k)
+        except ValueError:
+            pass
+    return row
+
+
 def _client(r) -> str:
     return r.client.host if r.client else "?"
 
@@ -634,6 +649,8 @@ def _maps(cfg):
         bundled = b if b.is_dir() else None
     except ImportError:
         pass
+    if bundled is not None:
+        dirs.append(bundled)            # the registry scans only ``dirs``; the bundled directory must be one of them
     try:
         reg = MapRegistry(dirs, cache_mb=16, bundled_dir=bundled)
         reg.rescan()
