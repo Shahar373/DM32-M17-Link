@@ -498,7 +498,7 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
     @app.post("/api/v1/settings/restore")
     async def settings_restore(request: Request, u=Depends(admin)):
         """Restores station names and permissions and the run-time settings. The configuration file itself is not
-        rewritten from the browser (an operator edits /etc/m17link-gateway/gateway.toml)."""
+        rewritten from the browser (an operator edits /etc/m17link-gateway/vehicle-gateway.toml)."""
         try:
             d = await request.json()
         except ValueError:
