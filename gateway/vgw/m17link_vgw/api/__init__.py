@@ -479,8 +479,9 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
                 gw.live.set_enabled(body.location_sharing)
             else:
                 cfg.location.sharing_enabled = body.location_sharing
-            gw.db.kv_set("location.sharing_enabled", body.location_sharing)
-            gw.log("warning", "settings", f"location sharing {'ON' if body.location_sharing else 'off'} by {u['name']}")
+            # run time only, on purpose: a restart returns to the configuration file's value (off by default)
+            gw.log("warning", "settings", f"location sharing {'ON' if body.location_sharing else 'off'} by "
+                   f"{u['name']} (until restart; the configuration file decides after a restart)")
         if body.quick_messages is not None:
             cfg.messaging.quick_messages = [q[:120] for q in body.quick_messages[:20] if q.strip()]
         if body.telegram_status_notifications is not None:

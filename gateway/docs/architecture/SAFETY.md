@@ -26,7 +26,7 @@ the test ran on a development machine, never on the Pi or on hardware.
 | Rule | Where |
 |---|---|
 | The bot token lives in a file (mode 600). It is never in the configuration, a log, an API answer, an export or an exception message. | `telegram/transport.read_token`, `security.redact`, `config.public_dict` |
-| Only listed users are answered; only admins may send to the radio or arm | `telegram/service.py` |
+| Only listed users (`allowed_users`, `admin_users`) are answered and may send to the radio; only admins may arm or disarm TX (`/arm`, `/disarm`) | `telegram/service.py` |
 | Per-user rate limit (10/min) | same |
 | No loops: Telegram-originated messages are never forwarded back to Telegram | `forward_message` (origin check) |
 | No delivery claims: "sent by radio" is not "delivered"; only an ACK is | `report_outcome` |

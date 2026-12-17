@@ -93,10 +93,12 @@ def test_settings_location_sharing(client):
     assert client.get("/api/v1/settings").json()["runtime"]["location_sharing"] is False
     r = client.post("/api/v1/settings", json={"location_sharing": True, "quick_messages": ["  ", "בסדר", "x" * 300]})
     assert r.status_code == 200
-    assert gw.cfg.location.sharing_enabled is True and gw.db.kv_get("location.sharing_enabled") is True
+    assert gw.cfg.location.sharing_enabled is True
+    # run time only: nothing is persisted, so a restart returns to the configuration file (off by default)
+    assert gw.db.kv_get("location.sharing_enabled") is None
     assert gw.cfg.messaging.quick_messages == ["בסדר", "x" * 120]
     ev = gw.db.all("SELECT message FROM events WHERE kind='settings'")
-    assert any("location sharing ON" in e["message"] for e in ev)
+    assert any("location sharing ON" in e["message"] and "until restart" in e["message"] for e in ev)
 
 
 def test_station_patch_and_backup_restore(client):

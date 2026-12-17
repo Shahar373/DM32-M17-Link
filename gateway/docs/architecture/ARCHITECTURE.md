@@ -133,7 +133,8 @@ it shows an `unclean_stop` warning until the next clean restart.
 
 - **Polling.** Long polling with an offset persisted in the database. The token is read from `token_file`
   (mode 600) and never logged or returned.
-- **Users.** Only `allowed_users` are answered; `admin_users` may send and arm. An unauthorised user gets one
+- **Users.** Only `allowed_users` and `admin_users` are answered, and both may send to the radio; only
+  `admin_users` may arm or disarm TX. An unauthorised user gets one
   refusal, then silence.
 - **Loop prevention.** Only messages that came from the radio are forwarded to Telegram. A message that came from
   Telegram is never echoed back.
