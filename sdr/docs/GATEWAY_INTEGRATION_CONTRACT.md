@@ -100,6 +100,12 @@ def feed(self, iq):
         self.dec.feed(iq)
 ```
 
+**Adopted** by the gateway session on `feature/gateway` @ `eb87aa6` (HOST/SYNTHETIC, not yet in `develop`). The key is
+`[radio] receiver`, with `baseline` as the default. The status is reported as `health.modem.receiver_selection`
+= {requested, active, fallbacks, last_fallback, name}. Fallback covers constructor failure, a missing module and a
+run-time `feed()` failure. `rx_rf_bandwidth_hz` and `tx_rf_bandwidth_hz` stay at 200 kHz, are configurable, and
+`check-config` notes a channel near the filter edge. The gateway session reports its suite at 371 passed.
+
 Acceptance on the gateway side (its own tests): default `baseline` with no behaviour change (the 257/257 run above);
 with `modem`, the `carrier_offset` tests pass; a monkeypatched failing `ModemReceiver` falls back and still decodes.
 
