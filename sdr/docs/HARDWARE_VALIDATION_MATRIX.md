@@ -4,8 +4,10 @@ Status (2026-12): **Stage A of `sdr/pi/rx_validate.sh` has been run by the opera
 synthetic IQ** (PI_VERIFIED, see [PI5_STAGE_A.md](PI5_STAGE_A.md)). **The first physical reception is also operator-reported** (DM32 RC1 -> M17 RF -> ADALM-PLUTO -> Raspberry Pi 5 ->
 `ModemReceiver` -> one Hebrew SMS; see [PLUTO_IIO_RECEPTION.md](PLUTO_IIO_RECEPTION.md)). A later operator report adds
 both directions with a single Pluto and the Pi 5, **each validated independently by laboratory scripts** (see
-PLUTO_IIO_RECEPTION.md, "Operator report 2"). Still **not verified**: continuous half-duplex switching, the production
-Gateway application on the Pi, calibration, RF voice, sensitivity, long-term reliability, and the SDRplay. The development sessions
+PLUTO_IIO_RECEPTION.md, "Operator report 2"). **Latest operator report (HARDWARE_VERIFIED, short supervised laboratory
+demonstration, independent lab bridge script only):** continuous single-frequency half-duplex on one Pluto Rev.C +
+Pi 5 (see "Operator report 3" below). Still **not verified**: the production Gateway application on the Pi, calibration,
+RF voice, sensitivity, long-term reliability, delivery acknowledgements, production readiness, and the SDRplay. The development sessions
 had no hardware and transmitted nothing.
 
 - Every row says what has been shown without hardware: SYNTHETIC, FILE_REPLAY, HOST, ARM64_CI.
@@ -43,7 +45,7 @@ PI_VERIFIED, HARDWARE_VERIFIED, BLOCKED.
 | SDR-PL-11 | R1 | Recording → replay determinism: the same recording decodes the same way twice, on two machines | FILE_REPLAY_VERIFIED (synthetic) | SP-3 |
 | SDR-PL-12 | T | TX waveform into a dummy load, observed by a second SDR: ramp, OBW, deviation, out-of-band energy | SYNTHETIC_VERIFIED (analyzer). Operator-reported: one physical single-burst transmission (242 000 encoded IQ samples) by a lab script; ramp/OBW/deviation/out-of-band **not measured** | PL-3, PL-6, SP-4 |
 | SDR-PL-13 | T | A DM32 receives a Hebrew SMS sent through the gateway with the shaped burst | **Operator-reported HARDWARE: Telegram -> Pi -> Pluto -> DM32, a real message received and confirmed by the operator, via a laboratory script (not the production gateway application, not this package's shaped-burst code unless the operator says so). Through the production Gateway: NOT verified** | PL-4, DM-3 |
-| SDR-PL-14 | T | Half duplex: no self-decode during own TX; RX recovers; RX→TX→RX switching time measured | IMPLEMENTED (state machine, 20 tests); switching time unmeasured. **Continuous half-duplex switching: NOT verified** (each direction was run separately) | PL-5 |
+| SDR-PL-14 | T | Half duplex: no self-decode during own TX; RX recovers; RX→TX→RX switching time measured | IMPLEMENTED (state machine, 20 tests). **HARDWARE_VERIFIED, short supervised laboratory demonstration (operator-reported, independent lab bridge script, NOT the production Gateway):** 3 TX cycles, each followed by an automatic return to RX and real reception, TX function 1669 ms average (1669/1654/1684 ms, TX function only, not the end-to-end RX recovery interval), no queue expiry, no persistent busy lock, no restart, no manual intervention. **Not verified:** long-term reliability, the full RX-recovery interval, production Gateway | PL-5 |
 | SDR-PL-15 | T | TX frequency correction sign and size: the DM32/second SDR measures the Pluto's carrier | IMPLEMENTED (sign test); not measured | PL-2/PL-3, G8 |
 
 ## Mapping to the gateway's IDs
@@ -73,3 +75,26 @@ Pluto, the SDRplay, an antenna or RF sensitivity.
 
 Only after a pass may a row say HARDWARE_VERIFIED, and then only for the device serial, firmware, host and cabling
 in its evidence.
+
+## Operator report 3: continuous single-frequency half-duplex (HARDWARE_VERIFIED, short supervised laboratory demonstration)
+
+Operator-reported; applies to the independent laboratory bridge script, **not** to the production Gateway.
+
+Configuration: Raspberry Pi 5 4GB (Debian 13 ARM64, hostname oldsdr), ADALM-PLUTO Rev.C, pyadi-iio 0.0.17, DM32-UV RC1,
+real Telegram Bot API, no Windows computer in the path. Channel 431 850 000 Hz; RX 1 MS/s, TX 1.2 MS/s; RX LO offset
+-50 000 Hz; TX correction +3600 Hz (an operator-measured laboratory value, not a default of this package); RF bandwidth
+200 kHz; RX gain manual 40 dB; AFC on; local noise reference 18-35 kHz; listen-before-talk on.
+
+Results: 4 real DM32 messages decoded and 4 Telegram API deliveries accepted; 3 Telegram-originated messages received and
+encoded; 3 physical TX submissions completed; 3 automatic returns to RX with real reception after every TX; no queue
+expiry, no persistent busy-channel lock, no process restart, no manual intervention between messages. TX function time
+1669, 1654, 1684 ms (mean 1669 ms); this is the TX function only, not the complete end-to-end RX recovery interval.
+
+Findings: the local noise-floor reference together with manual RX gain removed the previously observed persistent busy
+channel in this short experiment. The earlier AGC hypothesis remains under investigation (the AGC and the reference
+are confounded in this run). Why the wide reference failed and what replaces it: `NOISE_FLOOR_ESTIMATOR.md` (PR #34)
+(the 18-35 kHz reference is also blind when a neighbouring channel is occupied; SYNTHETIC).
+
+Not claimed: long-term reliability, automatic delivery acknowledgements, production readiness, full duplex (out of scope),
+the production Gateway. Selected architecture: single-frequency half-duplex, listen before talk, addressed delivery
+acknowledgements, bounded retries, duplicate suppression.
