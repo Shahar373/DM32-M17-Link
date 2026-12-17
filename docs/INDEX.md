@@ -38,6 +38,7 @@ Start here. Newest material first; older phase folders are kept as history.
 | 25B Preview 1 UI (`m17link-preview`) | [HANDOFF](phase25b/HANDOFF.md) | [REPORT_HE](phase25b/REPORT_HE.md) | [DASHBOARD](phase25b/DASHBOARD.html) |
 | 26A device diagnostics (read only) | [HANDOFF](phase26a/HANDOFF.md) | [REPORT_HE](phase26a/REPORT_HE.md) | |
 | **27A Preview 1 RC1: integration, stabilization, evaluation package** | [HANDOFF](phase27a/HANDOFF.md) | [REPORT_HE](phase27a/REPORT_HE.md) | [EXECUTIVE_SUMMARY](phase27a/EXECUTIVE_SUMMARY.md) · [DASHBOARD](phase27a/PREVIEW_RC1_DASHBOARD.html) · [gallery](phase27a/gallery/index.html) · [Phase 27B plan](phase27a/HARDWARE_VALIDATION_PLAN.md) · [user guide (HE)](phase27a/USER_GUIDE_HE.md) |
+| **Post-RC1 firmware (next Preview)** | [KI-14 fix](phase27a/HEBREW_NOTIFICATION_BUG.md) | [Gateway F1–F5](post-rc1/GATEWAY_REQUESTS_F1_F5.md) | profile `m17link-preview-next` |
 
 ## Phase 16 (integration and stabilization)
 
