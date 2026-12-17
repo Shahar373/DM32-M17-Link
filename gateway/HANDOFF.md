@@ -36,7 +36,8 @@ Endurance numbers (HOST, x86_64 container, simulator): [docs/reports/ENDURANCE_H
 - The operator's lab scripts `telegram_to_m17.py` / `telegram_rc1_once.py` are not in the repository and were
   not assumed. The Pluto +3600 Hz correction is not a default.
 - The DM32 Hebrew notification asterisk bug belongs to the firmware session and was not touched.
-- Open code issues: [KNOWN_ISSUES](KNOWN_ISSUES.md) K14–K18.
+- Code issues K14–K18 are resolved or justified in the stabilization round ([KNOWN_ISSUES](KNOWN_ISSUES.md)).
+- Unattended physical TX: only a [proposal](docs/architecture/AUTONOMOUS_OPERATION.md), awaiting approval.
 
 ## Tests run and results (commands)
 
@@ -47,8 +48,10 @@ cd .. && python -m pytest -q tests/gateway              # Phase 10 gateway, unch
 python -m pytest -q tests/tools/test_ci_policy.py tests/tools/test_systemd_units.py
 cd gateway/frontend && npm ci && npm run typecheck && npm run build
 gateway/tests/browser/run.sh                            # 16 browser scenarios
-sh gateway/deployment/test-dry-run.sh                   # install/upgrade/backup/uninstall under a test root
-python gateway/tests/endurance/run_endurance.py --minutes 30 --time-scale 10 --out <json>
+sh gateway/deployment/test-dry-run.sh [--web]           # install/upgrade/backup/uninstall under a test root, SHA256SUMS
+powershell -File gateway\scripts\windows\run-sim.ps1 -Check   # Windows (CI job windows-sim)
+python gateway/tests/endurance/run_endurance.py --minutes 120 --profile realistic --out <json>
+python gateway/tests/endurance/run_endurance.py --minutes 120 --profile congestion --out <json>
 ```
 
 The results of the final run are in the PR description.
@@ -62,12 +65,12 @@ only proposals: [DM32_GATEWAY_CONTRACT](docs/integration/DM32_GATEWAY_CONTRACT.m
 
 - Firmware session: [FIRMWARE_HANDOFF](docs/integration/FIRMWARE_HANDOFF.md) (F1 channel busy, F2 location
   forwarding, F3 capability bit 10 + RX_META 0x40, F4 session confirmation, F5 host role).
-- Repository owners: [INTEGRATION_PROPOSALS](docs/integration/INTEGRATION_PROPOSALS.md) P1–P9 (for example,
+- Repository owners: [INTEGRATION_PROPOSALS](docs/integration/INTEGRATION_PROPOSALS.md) P1–P10 (for example,
   packaging metadata for `m17link_sdr`, and converging the Phase 10 and vehicle gateways).
 
 ## Hot files touched
 
-Only new files under `gateway/` (`gateway/vgw/`, `gateway/frontend/`, `gateway/tests/`, `gateway/deployment/`,
+Only files under `gateway/` (`gateway/vgw/`, `gateway/frontend/`, `gateway/tests/`, `gateway/deployment/`,
 `gateway/docs/`, `gateway/scripts/`, top-level `gateway/*.md`, `gateway/pytest.ini`) and
 `.github/workflows/gateway-ci.yml`. The Phase 10 package `gateway/m17link_gateway/` was not modified.
 

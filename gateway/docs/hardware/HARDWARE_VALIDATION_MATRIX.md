@@ -55,6 +55,11 @@ unit, setup, log or capture.
 | PL-4 | A DM32 receives an SMS sent by the gateway | BLOCKED | the operator's lab scripts (`telegram_to_m17.py`, `telegram_rc1_once.py`) are not in the repository; compatibility is **not assumed** |
 | PL-5 | RX blanking during own TX (no self-decode) | IMPLEMENTED | |
 | PL-6 | TX LO powered down and attenuation −89.75 dB between bursts | IMPLEMENTED | measure leakage with the SDR |
+| PL-7 | Carrier offset readout (`health.modem.carrier_offset_hz`) agrees with an external measurement of a DM32 | IMPLEMENTED (SYNTHETIC: +3600 Hz read as +3554 Hz) | measurement only, never applied |
+| PL-8 | A 30 s voice burst stays under `MemoryMax=600M` on the Pi | HOST measured 392 MB peak RSS (x86_64) | Pi value unknown; `max_tx_iq_mb` refuses larger bursts |
+| PL-9 | The Pluto is refused while another program holds its device lock | HOST_VERIFIED with a fake device | check with `m17link_sdr run` holding the same Pluto |
+
+Step-by-step operator procedure for PL-1…PL-9 (receive-only steps first): [PLUTO_PATH_REVIEW.md §14](PLUTO_PATH_REVIEW.md).
 
 ## Split SDR backend (`split_sdr`: RSP1B/SDRconnect RX + Pluto TX)
 

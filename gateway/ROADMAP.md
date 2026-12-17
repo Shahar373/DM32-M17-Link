@@ -24,10 +24,12 @@
 | G13 | DM32 backend and contract | SIMULATION_VERIFIED (text); firmware requests F1–F5 open |
 | G14 | Raspberry Pi deployment scripts and systemd | HOST_VERIFIED under a test root; Pi pending |
 | G15 | Tests, CI, documentation, hand-off | done; 30-minute HOST endurance run in [ENDURANCE_HOST](docs/reports/ENDURANCE_HOST.md); endurance on the Pi pending |
+| S1 | Stabilization round: K14–K18, queue policy, airtime budget, TX watchdog, device locks, Windows simulator, oldsdr runbook | HOST_VERIFIED / SIMULATION_VERIFIED (see [KNOWN_ISSUES](KNOWN_ISSUES.md), [CHANGELOG](CHANGELOG.md)) |
+| G16 | Authorized autonomous session ([proposal](docs/architecture/AUTONOMOUS_OPERATION.md)) | PROPOSED, **awaiting the licence holder's approval**; not implemented |
 
 ## Next, in order
 
-1. **Pi bring-up (operator).**
+1. **Pi bring-up (operator).** Follow [RUNBOOK_OLDSDR_HE.md](docs/hebrew/RUNBOOK_OLDSDR_HE.md).
    - Run `inspect.sh`, then `install.sh`, using the simulator backend.
    - Run the PI-1…PI-8 checks.
    - Run a 24 h soak and record the real Pi numbers.
@@ -38,6 +40,8 @@
    location forwarding, RX metadata).
 5. **DM32 voice by segmentation (gateway).** Only after F4 is confirmed.
 6. **Convergence with the Phase 10 gateway (P5).** After the hardware results.
+7. **Autonomous session (G16).** Only after the licence holder approves the policy, and after steps 2–3. Build it
+   behind `[autonomy] enabled = false`, simulate a 12 h session, then validate on the dummy load.
 
 ## Not planned
 
