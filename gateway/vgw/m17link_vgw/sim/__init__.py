@@ -76,7 +76,7 @@ class SimWorld:
         self.pending: list[tuple[float, RxFrame]] = []        # delayed deliveries (due wall time, frame)
         self.voice_seconds = 3.0
         self.counters = {"positions": 0, "texts": 0, "voices": 0, "duplicates": 0, "invalid": 0, "delayed": 0,
-                         "out_of_order": 0, "heard": 0}
+                         "out_of_order": 0, "heard": 0, "acks": 0, "acks_lost": 0}
 
     # ---- movement -------------------------------------------------------------------------------------------
     def _move(self, st: _St, dt: float) -> None:
@@ -191,13 +191,26 @@ class SimWorld:
         old.location["lat"] -= 0.0004
         return [new, old]
 
-    def hear(self, src: str, dst: str, kind: str, text: str | None) -> None:
-        """A gateway transmission reached the simulated stations (all of them, or the addressed one)."""
+    def hear(self, src: str, dst: str, kind: str, text: str | None, ref: str = "") -> None:
+        """A gateway transmission reached the simulated stations (all of them, or the addressed one).
+
+        A station addressed directly by a text answers with an ACK for ``ref`` after 1-3 s (simulated time), with
+        probability ``ack_probability``; the rest are lost, so TRANSMITTED and ACKNOWLEDGED stay visibly different.
+        """
         self.counters["heard"] += 1
+        now = time.time()
         for cs, st in self.stations.items():
             if dst in ("@ALL", cs):
-                st.heard.append((time.time(), kind, text))
+                st.heard.append((now, kind, text))
                 del st.heard[:-20]
+                if kind == "text" and dst == cs and ref:
+                    if self.rng.random() < self.cfg.ack_probability:
+                        self.counters["acks"] += 1
+                        self.pending.append((now + self.rng.uniform(1.0, 3.0) / self.cfg.time_scale,
+                                             RxFrame("ack", cs, src, payload=ref.encode(), signal=self._signal(st),
+                                                     rx_time=now, simulated=True, raw_id=f"ack:{cs}:{ref}")))
+                    else:
+                        self.counters["acks_lost"] += 1
 
     def snapshot(self) -> dict:
         return {"connected": self.connected, "internet": self.internet, "time_scale": self.cfg.time_scale,

@@ -38,7 +38,7 @@ Then open <http://127.0.0.1:8480>. In the simulator:
 - Four simulated stations near Latrun move, send messages in Hebrew and English, report their batteries and
   positions, and send voice messages.
 - Telegram is simulated: watch the *Telegram* screen.
-- The *Settings → Simulator* panel injects faults: duplicates, invalid frames, out-of-order positions, a radio
+- The *Simulator* screen injects faults: duplicates, invalid frames, out-of-order positions, a radio
   disconnect, the internet down.
 
 **Options:**

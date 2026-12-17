@@ -129,3 +129,20 @@ def test_sim_refused_on_non_simulator(make_cfg):
     with TestClient(create_app(gw, static_dir="/nonexistent")) as c:
         assert c.post("/api/v1/sim", json={"action": "link", "value": 0}).status_code == 404
         assert c.get("/api/v1/sim").status_code == 404
+
+
+def test_simulated_station_acknowledges_addressed_text(client):
+    """An addressed simulated station answers with an ACK (most of the time): only then is a message ACKNOWLEDGED."""
+    world = client.gw.backend.world
+    world.cfg.ack_probability = 1.0
+    m = client.post("/api/v1/messages", json={"station": "4X5DEF", "text": "ack please"}).json()
+    d = wait_until(lambda: (lambda x: x["state"] == "ACKNOWLEDGED" and x)(
+        client.get(f"/api/v1/messages/{m['id']}").json()), timeout=10, what="ACKNOWLEDGED")
+    assert d["evidence"]["ack_from"] == "4X5DEF"
+    world.cfg.ack_probability = 0.0
+    m2 = client.post("/api/v1/messages", json={"station": "4X5DEF", "text": "this ack is lost"}).json()
+    wait_until(lambda: client.get(f"/api/v1/messages/{m2['id']}").json()["state"] == "TRANSMITTED", what="sent")
+    import time
+    time.sleep(1.0)
+    assert client.get(f"/api/v1/messages/{m2['id']}").json()["state"] == "TRANSMITTED"   # no ACK, no delivery claim
+    assert world.counters["acks"] >= 1 and world.counters["acks_lost"] >= 1

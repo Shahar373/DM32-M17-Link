@@ -143,7 +143,7 @@ class SimulatorBackend(RadioBackend):
                 if not ok:
                     return TxResult(False, t0, time.time(), 0.0, detail, simulated=True, evidence="simulated")
             await asyncio.sleep(min(frame.airtime_s, 30.0) / self.cfg.simulation.time_scale)
-            self.world.hear(frame.src, frame.dst, frame.kind, frame.text)
+            self.world.hear(frame.src, frame.dst, frame.kind, frame.text, frame.ref)
         finally:
             self.set_state(prev if prev not in ("tx",) else "connected")
         t1 = time.time()

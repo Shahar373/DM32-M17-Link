@@ -202,6 +202,7 @@ class SimulationCfg(_M):
     stations: list[SimStation] = []
     use_modem: bool = False                  # run every burst through the real M17 modem (IQ) - slower, for tests
     internet: bool = True
+    ack_probability: float = Field(0.85, ge=0, le=1)   # an addressed station answers a text with an ACK (else lost)
 
 
 class Config(_M):
