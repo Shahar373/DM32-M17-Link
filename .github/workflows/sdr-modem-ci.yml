@@ -59,6 +59,8 @@ jobs:
         run: |
           PYTHONPATH=sdr:host/sdk/python /tmp/sdrvenv/bin/python sdr/benchmarks/run_sweeps.py --trials 10 \
             --only cnr,cfo_cnr8,dropout_in_payload,corpus --out sdr-ci-results/sweeps
+      - name: Paired regression gate (modem not significantly worse than baseline, no wrong payload)
+        run: PYTHONPATH=sdr:host/sdk/python /tmp/sdrvenv/bin/python -m m17link_sdr.compare sdr-ci-results/sweeps --gate --out sdr-ci-results/compare
       - name: Benchmark (${{ matrix.label }}; not a Raspberry Pi measurement)
         run: |
           PYTHONPATH=sdr:host/sdk/python /tmp/sdrvenv/bin/python -m m17link_sdr modem-bench --seconds 10 \
@@ -96,6 +98,8 @@ jobs:
           pip install -q "./sdr[testing,plotting,benchmark]"
       - name: Full SYNTHETIC sweep campaign
         run: PYTHONPATH=sdr:host/sdk/python python sdr/benchmarks/run_sweeps.py --trials 100 --out sdr-ci-results/sweeps
+      - name: Paired regression gate on the full campaign
+        run: PYTHONPATH=sdr:host/sdk/python python -m m17link_sdr.compare sdr-ci-results/sweeps --gate --out sdr-ci-results/compare
       - name: Accelerated endurance (30 min of signal at 1 MS/s)
         run: |
           PYTHONPATH=sdr:host/sdk/python python -m m17link_sdr endurance --seconds 1800 --rate 1M --report-every 300 \

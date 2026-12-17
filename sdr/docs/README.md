@@ -27,6 +27,11 @@ Every number here comes with a label:
 | [AUDIT.md](AUDIT.md) | reviewer | audit of the receive chain (A1–A11) |
 | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | everyone | limits and open issues (S1–S19) |
 | [INTEGRATION_PROPOSALS.md](INTEGRATION_PROPOSALS.md) | other owners | proposed changes outside `sdr/` |
+| [COHERENT_DEMOD_ASSESSMENT.md](COHERENT_DEMOD_ASSESSMENT.md) | developer | coherent (MLSE/PSP) demodulator: math, synthetic gain, go/no-go |
+| [MULTIPATH_FADING.md](MULTIPATH_FADING.md) | developer | remaining losses in multipath and fading, by failure mode |
+| [RF_BANDWIDTH_REVIEW.md](RF_BANDWIDTH_REVIEW.md) | gateway session, operator | the 400 kHz `rx_rf_bandwidth` proposal (G6): model and measurement plan |
+| [FREQUENCY_CALIBRATION.md](FREQUENCY_CALIBRATION.md) | operator, developer | per-device frequency calibration without touching the device |
+| [../pi/README_HE.md](../pi/README_HE.md) | operator (Hebrew) | Raspberry Pi receive-only validation package, exact commands |
 
 Machine-readable results are in [`../results`](../results), and the stage status is in [`../ROADMAP.md`](../ROADMAP.md).
 The session hand-off is [`../HANDOFF.md`](../HANDOFF.md).
