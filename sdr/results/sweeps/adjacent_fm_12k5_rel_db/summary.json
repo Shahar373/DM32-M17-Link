@@ -1,0 +1,241 @@
+{
+ "label": "SYNTHETIC",
+ "machine": "Linux-6.18.44-fc-v2771-x86_64-with-glibc2.39",
+ "python": "3.13.18",
+ "sweep": "adjacent_fm_12k5_rel_db",
+ "param": "interferers",
+ "trials": 50,
+ "seed": 2026,
+ "rate": 250000.0,
+ "offset_hz": 50000.0,
+ "receivers": [
+  "baseline",
+  "modem"
+ ],
+ "base": {
+  "cnr_db": "15"
+ },
+ "command": "sdr/benchmarks/run_sweeps.py --trials 100",
+ "summary": [
+  {
+   "sweep": "adjacent_fm_12k5_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 0}]",
+   "receiver": "baseline",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 50,
+   "success_rate": 1.0,
+   "ci95": [
+    0.9286,
+    1.0
+   ],
+   "wrong_payload": 0,
+   "missed": 0,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.49,
+   "decode_latency_ms_median": 77.77,
+   "x_realtime": 43.6
+  },
+  {
+   "sweep": "adjacent_fm_12k5_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 0}]",
+   "receiver": "modem",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 50,
+   "success_rate": 1.0,
+   "ci95": [
+    0.9286,
+    1.0
+   ],
+   "wrong_payload": 0,
+   "missed": 0,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.57,
+   "decode_latency_ms_median": 96.47,
+   "x_realtime": 30.3
+  },
+  {
+   "sweep": "adjacent_fm_12k5_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 10}]",
+   "receiver": "baseline",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 50,
+   "success_rate": 1.0,
+   "ci95": [
+    0.9286,
+    1.0
+   ],
+   "wrong_payload": 0,
+   "missed": 0,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.49,
+   "decode_latency_ms_median": 72.12,
+   "x_realtime": 44.1
+  },
+  {
+   "sweep": "adjacent_fm_12k5_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 10}]",
+   "receiver": "modem",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 50,
+   "success_rate": 1.0,
+   "ci95": [
+    0.9286,
+    1.0
+   ],
+   "wrong_payload": 0,
+   "missed": 0,
+   "duplicates": 0,
+   "crc_fail": 1,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.57,
+   "decode_latency_ms_median": 89.15,
+   "x_realtime": 30.5
+  },
+  {
+   "sweep": "adjacent_fm_12k5_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 20}]",
+   "receiver": "baseline",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 50,
+   "success_rate": 1.0,
+   "ci95": [
+    0.9286,
+    1.0
+   ],
+   "wrong_payload": 0,
+   "missed": 0,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.49,
+   "decode_latency_ms_median": 96.14,
+   "x_realtime": 43.9
+  },
+  {
+   "sweep": "adjacent_fm_12k5_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 20}]",
+   "receiver": "modem",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 50,
+   "success_rate": 1.0,
+   "ci95": [
+    0.9286,
+    1.0
+   ],
+   "wrong_payload": 0,
+   "missed": 0,
+   "duplicates": 0,
+   "crc_fail": 1,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.57,
+   "decode_latency_ms_median": 119.25,
+   "x_realtime": 30.9
+  },
+  {
+   "sweep": "adjacent_fm_12k5_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 30}]",
+   "receiver": "baseline",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 50,
+   "success_rate": 1.0,
+   "ci95": [
+    0.9286,
+    1.0
+   ],
+   "wrong_payload": 0,
+   "missed": 0,
+   "duplicates": 0,
+   "crc_fail": 1,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.49,
+   "decode_latency_ms_median": 105.08,
+   "x_realtime": 44.5
+  },
+  {
+   "sweep": "adjacent_fm_12k5_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 30}]",
+   "receiver": "modem",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 50,
+   "success_rate": 1.0,
+   "ci95": [
+    0.9286,
+    1.0
+   ],
+   "wrong_payload": 0,
+   "missed": 0,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.57,
+   "decode_latency_ms_median": 123.02,
+   "x_realtime": 30.7
+  },
+  {
+   "sweep": "adjacent_fm_12k5_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 40}]",
+   "receiver": "baseline",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 46,
+   "success_rate": 0.92,
+   "ci95": [
+    0.8116,
+    0.9685
+   ],
+   "wrong_payload": 0,
+   "missed": 4,
+   "duplicates": 0,
+   "crc_fail": 2,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.49,
+   "decode_latency_ms_median": 109.91,
+   "x_realtime": 43.8
+  },
+  {
+   "sweep": "adjacent_fm_12k5_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 40}]",
+   "receiver": "modem",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 48,
+   "success_rate": 0.96,
+   "ci95": [
+    0.8654,
+    0.989
+   ],
+   "wrong_payload": 0,
+   "missed": 2,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.57,
+   "decode_latency_ms_median": 109.91,
+   "x_realtime": 29.4
+  }
+ ]
+}

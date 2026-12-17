@@ -12,6 +12,9 @@
   run            the live receiver with a status display (Ctrl+C stops)
   devices        what SDRconnect (or SoapySDR) can see
 
+SDR modem lab commands (SYNTHETIC, file or read-only; labcli.py): doctor, hw-inspect, compat-check, loopback,
+  impairment-test, voice-loopback, analyze, make-fixture, replay, calibration-report, modem-bench, endurance
+
 RECEIVE ONLY: no command here transmits, keys a radio or sends an acknowledgement.
 """
 from __future__ import annotations
@@ -469,7 +472,7 @@ def _run_locked(a, cfg, api) -> int:
             rec["r"] = None
 
     run = ReceiverRun(cfg, src, api, on_block=record if a.record else None,
-                      status_file=getattr(a, "status_file", None))
+                      status_file=getattr(a, "status_file", None), receiver=getattr(a, "receiver", "baseline"))
     try:
         run.open()
     except sources.SourceError as e:
@@ -632,6 +635,8 @@ def main(argv=None) -> int:
     p.add_argument("--device-name", help="SDRconnect receiver display name (default: the active one)")
     p.add_argument("--device-serial", help="SDRconnect receiver serial number (default: the active one)")
     p.add_argument("--plain", action="store_true", help="one JSON status line per second instead of the screen")
+    p.add_argument("--receiver", choices=["baseline", "modem"], default="baseline",
+                   help="baseline: the existing decoder (default); modem: AFC + 6 kHz channel filter (receive only)")
     p.add_argument("--record", type=float, metavar="SECONDS", default=0,
                    help="also record the first SECONDS of IQ to SigMF ci16 (at most 600; off by default)")
     p.add_argument("--record-dir", help="where to put the recording (default: <config dir>/recordings)")
@@ -661,5 +666,7 @@ def main(argv=None) -> int:
     p.add_argument("--seconds", type=float, default=20.0)
     p.add_argument("--json", action="store_true")
     p.set_defaults(f=cmd_bench)
+    from . import labcli
+    labcli.register(sub)
     a = ap.parse_args(argv)
     return a.f(a)
