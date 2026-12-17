@@ -126,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
         cfg = load(demo_config_path(), over)
         if a.auth:
             tok = _tokens(cfg).create("sim-admin", "admin")
-            print(f"admin token (shown once): {tok}")
+            print(f"admin token (shown once): {tok}", flush=True)
         print(f"M17Link Gateway SIMULATION on http://{cfg.server.host}:{cfg.server.port}/  (Ctrl+C to stop)")
         print("No radio, no RF, no Internet and no Telegram credentials are used.")
         return serve(cfg, static_dir=a.static)

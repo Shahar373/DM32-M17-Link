@@ -56,6 +56,7 @@ export function StatusBar() {
   useTick(1000);
   const s = lv.status;
   const tx = txView(s, lv.statusAt);
+  const short = tx.key !== 'tx.onAir' && tx.key !== 'tx.simOnAir';
   const recent = lv.activityAt && Date.now() - lv.activityAt < 2500 ? lv.activity : '';
   const act = recent === 'tx' ? 'TX' : recent === 'rx' ? 'RX' : '';
   const connTone: Tone = lv.conn === 'open' ? 'ok' : lv.conn === 'connecting' ? 'warn' : 'bad';
@@ -94,7 +95,8 @@ export function StatusBar() {
 
         <Item testid="tx-state" title={s?.radio.tx_check && !s.radio.tx_check.allowed ? `${t('tx.blocked')}: ${s.radio.tx_check.reason} ${s.radio.tx_check.detail}` : undefined}>
           <Chip tone={tx.tone} className={tx.key === 'tx.onAir' || tx.key === 'tx.simOnAir' ? 'blink' : ''} dot>
-            <span className={tx.key === 'tx.disarmed' ? 'hidden sm:inline' : ''}>{t(tx.key)}</span>{tx.key === 'tx.disarmed' && <span className="sm:hidden">TX</span>}{tx.remaining != null && <span className="num ms-1 font-mono" dir="ltr">{fmtClock(tx.remaining)}</span>}
+            {/* phones: a short "TX" (the chip's colour and the SIM badge still tell the state); on air keeps its full label */}
+            <span className={short ? 'hidden sm:inline' : ''}>{t(tx.key)}</span>{short && <span className="sm:hidden">TX</span>}{tx.remaining != null && <span className="num ms-1 font-mono" dir="ltr">{fmtClock(tx.remaining)}</span>}
           </Chip>
         </Item>
 
