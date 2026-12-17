@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Install (or reinstall) the M17Link vehicle gateway on Raspberry Pi OS 12 / Debian 12 (arm64; amd64 works too).
 #
-#   sudo ./deployment/raspberry-pi/install.sh [--start] [--yes] [--no-build] [--offline]
+#   sudo ./deployment/raspberry-pi/install.sh [--start] [--yes] [--no-build] [--offline] [--with-pluto]
 #
 # Run it from an extracted release (make-release.sh). It is idempotent: running it again installs the release
 # into /opt/m17link-gateway/releases/<name> and switches /opt/m17link-gateway/current to it.
@@ -15,13 +15,14 @@
 # (the shipped configuration uses the simulator with physical TX disabled). Run inspect.sh and check-deps.sh first.
 # shellcheck source=common.sh
 . "$(dirname "$0")/common.sh"
-START=0; BUILD=1; OFFLINE=0
+START=0; BUILD=1; OFFLINE=0; WITH_PLUTO=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --start) START=1; shift ;;
     --yes|-y) ASSUME_YES=1; shift ;;
     --no-build) BUILD=0; shift ;;
     --offline) OFFLINE=1; shift ;;
+    --with-pluto) WITH_PLUTO=1; shift ;;
     -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
     *) die "unknown option $1" ;;
   esac
@@ -91,6 +92,14 @@ $PIP install $PIPSRC --upgrade pip setuptools wheel >/dev/null 2>&1 || true
 $PIP install $PIPSRC --no-build-isolation "$DEST/pkgs/m17link-sdk" "$DEST/pkgs/m17link-station-map" \
   "$DEST/pkgs/m17link-gateway" "$DEST/pkgs/m17link-vgw" || die "pip install failed (no internet? build the release with --wheels)"
 ok "Python packages installed in $DEST/venv"
+# pyadi-iio (ADALM-PLUTO) lives in each release's own venv: install it with --with-pluto, and again automatically on
+# every reinstall / upgrade while the configuration uses a Pluto backend. libiio itself comes from apt (libiio0).
+if [ -f "$CONFIG" ] && grep -Eq '^backend[[:space:]]*=[[:space:]]*"(pluto|split_sdr)"' "$CONFIG"; then WITH_PLUTO=1; fi
+if [ "$WITH_PLUTO" = 1 ]; then
+  # shellcheck disable=SC2086
+  if $PIP install $PIPSRC "pyadi-iio>=0.0.17" >/dev/null 2>&1; then ok "pyadi-iio installed (Pluto backends)"
+  else warn "pyadi-iio could not be installed (sudo apt install libiio0 libiio-utils; with --offline it is not in the wheels). The Pluto will show 'unavailable' until it is."; fi
+fi
 
 if [ "$BUILD" = 1 ]; then
   BT=$(mktemp -d); trap 'rm -rf "$BT"' EXIT

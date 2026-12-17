@@ -3,3 +3,4 @@ build/
 gateway-demo-data/
 gateway-data/
 dist/
+.venv-vgw/

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # M17Link vehicle gateway: run the SIMULATOR on a Windows PC, to explore the web app before a Raspberry Pi install.
 # No radio, no SDR, no RF, no Internet service and no Telegram credentials are used. The server listens on
-# 127.0.0.1 only (this PC). Nothing is installed system-wide: a virtual environment is made in .venv-vgw at the
+# 127.0.0.1 only (this PC). Nothing is installed system-wide: a virtual environment is made in gateway\.venv-vgw of the
 # repository root, and the simulator's data goes to %LOCALAPPDATA%\M17Link\vgw-sim.
 #
 #   powershell -ExecutionPolicy Bypass -File gateway\scripts\windows\run-sim.ps1            (opens the browser)
@@ -18,7 +18,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $Repo = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
-$Venv = Join-Path $Repo ".venv-vgw"
+$Venv = Join-Path $Repo "gateway\.venv-vgw"
 $Py = Join-Path $Venv "Scripts\python.exe"
 $Data = Join-Path $env:LOCALAPPDATA "M17Link\vgw-sim"
 
