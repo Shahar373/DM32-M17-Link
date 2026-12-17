@@ -23,7 +23,7 @@
 | G12 | Network monitoring (interfaces, Tailscale, probes) | HOST_VERIFIED (read-only) |
 | G13 | DM32 backend and contract | SIMULATION_VERIFIED (text); firmware requests F1–F5 open |
 | G14 | Raspberry Pi deployment scripts and systemd | HOST_VERIFIED under a test root; Pi pending |
-| G15 | Tests, CI, documentation, hand-off | done; 30-minute HOST endurance run in [ENDURANCE_HOST](docs/reports/ENDURANCE_HOST.md); endurance on the Pi pending |
+| G15 | Tests, CI, documentation, hand-off | done; HOST endurance: 30 min ([ENDURANCE_HOST](docs/reports/ENDURANCE_HOST.md)) and two 2 h real-time runs, [realistic](docs/reports/ENDURANCE_HOST_2H_REALISTIC.md) and [congestion](docs/reports/ENDURANCE_HOST_2H_CONGESTION.md) ([notes](docs/reports/ENDURANCE_HOST_2H_NOTES.md)); endurance on the Pi pending |
 | S1 | Stabilization round: K14–K18, queue policy, airtime budget, TX watchdog, device locks, Windows simulator, oldsdr runbook | HOST_VERIFIED / SIMULATION_VERIFIED (see [KNOWN_ISSUES](KNOWN_ISSUES.md), [CHANGELOG](CHANGELOG.md)) |
 | G16 | Authorized autonomous session ([proposal](docs/architecture/AUTONOMOUS_OPERATION.md)) | PROPOSED, **awaiting the licence holder's approval**; not implemented |
 

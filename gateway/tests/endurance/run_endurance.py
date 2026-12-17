@@ -253,7 +253,7 @@ def _main() -> int:
     urgent_sent: dict[str, float] = {}
     refused: dict[str, int] = {}
     voice_ids: list[str] = []
-    ooo_checks = {"injected": 0, "newer_fix_stayed_current": 0, "older_fix_shown_current": 0}
+    ooo_checks = {"injected": 0, "newer_fix_stayed_current": 0, "older_fix_shown_current": 0, "not_received": 0}
     queue_samples = []
     outages = []
     wav = tone_wav(prof.get("voice_seconds", 20.0)) if prof.get("voice_every") else b""
@@ -314,15 +314,22 @@ def _main() -> int:
             next_voice += prof["voice_every"]
         if next_ooo is not None and now >= next_ooo:
             try:
+                t_inj = time.time()
                 http(port, "POST", "/api/v1/sim", {"action": "out_of_order", "station": "4X5DEF"})
                 ooo_checks["injected"] += 1
                 cur = {s["station_id"]: s for s in http(port, "GET", "/api/v1/positions")["stations"]}
                 pos = (cur.get("4X5DEF") or {}).get("position") or {}
-                # the injected older fix is 40 s old; the current one must be the newer
-                if pos.get("age_s") is not None and pos["age_s"] < 30:
-                    ooo_checks["newer_fix_stayed_current"] += 1
-                else:
+                # Compare with what the gateway really stored, not with the age of the current fix: the simulated
+                # receiver drops frames while it transmits (half duplex), so an injection can go unheard.
+                track = http(port, "GET", f"/api/v1/tracks/4X5DEF?since={t_inj - 120:.3f}")
+                heard = [p for p in track if p["rx_time"] >= t_inj - 0.5]
+                newest = max((p["time"] for p in track), default=None)
+                if not heard:
+                    ooo_checks["not_received"] += 1
+                elif pos.get("out_of_order") or (newest is not None and pos.get("time", 0) < newest - 0.01):
                     ooo_checks["older_fix_shown_current"] += 1
+                else:
+                    ooo_checks["newer_fix_stayed_current"] += 1
             except Exception as e:  # noqa: BLE001
                 errors.append(f"ooo: {e!r}")
             next_ooo += prof["ooo_every"]

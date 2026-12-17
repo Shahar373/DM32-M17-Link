@@ -25,6 +25,9 @@
 | G15 Tests, CI, docs | `gateway/tests` (unit, integration, endurance runner, browser), path-filtered CI | HOST_VERIFIED |
 
 Endurance numbers (HOST, x86_64 container, simulator): [docs/reports/ENDURANCE_HOST.md](docs/reports/ENDURANCE_HOST.md).
+Two 2-hour real-time runs: [realistic](docs/reports/ENDURANCE_HOST_2H_REALISTIC.md),
+[congestion](docs/reports/ENDURANCE_HOST_2H_CONGESTION.md), with hand-written [notes](docs/reports/ENDURANCE_HOST_2H_NOTES.md)
+(the congestion page's "older fix shown as current: 2" is a runner error, explained there and fixed in the runner).
 
 ## Not done / blocked (and why)
 

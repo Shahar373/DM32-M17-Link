@@ -96,12 +96,20 @@ def main(path: str) -> None:
     w("## How to read these numbers")
     w("")
     rate = 3600 / p["send_every"]
-    w(f"- **The queue grows by design.** The runner posts {rate:.0f} messages per hour (one every "
-      f"{p['send_every']:g} s), and the simulated stations add their own traffic. The TX budget "
-      "(`radio.max_tx_per_hour`, default 120, counted in real time and not scaled) stops the scheduler once 120 "
-      "transmissions were made in the last hour. Messages then wait in QUEUED (the head of the queue shows "
-      "`waiting: budget`) instead of being sent. This is what drives the high p95/max of POST → TRANSMITTED and "
-      "the QUEUED count at the end. The median shows the latency while the budget had room.")
+    qdepths = [q.get("depth") for q in (d.get("queue_samples") or []) if q.get("depth") is not None]
+    if qdepths and max(qdepths) <= 5:
+        w(f"- **The queue stayed short.** The runner posts {rate:.0f} messages per hour (one every "
+          f"{p['send_every']:g} s) and the TX budget had room, so messages left the queue right away (deepest "
+          f"queue seen: {max(qdepths)}).")
+    else:
+        w(f"- **The queue grows by design.** The runner posts {rate:.0f} messages per hour (one every "
+          f"{p['send_every']:g} s), and the simulated stations add their own traffic. The TX budgets "
+          "(`radio.max_tx_per_hour` and `radio.max_airtime_s_per_hour`, counted in real time and not scaled, with "
+          "a reserve kept for urgent messages) stop the scheduler. Messages then wait in QUEUED (the head of the "
+          "queue shows the reason, e.g. `budget_reserved`) until they are sent, expire at their TTL, or the API "
+          "refuses new ones with 429 `queue_full` at the queue limit. This is what drives the high p95/max of "
+          "POST → TRANSMITTED and the QUEUED count at the end. The median shows the latency while the budget had "
+          "room.")
     w("- **TRANSMITTED without ACKNOWLEDGED** are transmissions whose simulated ACK did not arrive "
       "(`simulation.ack_probability`, default 0.85) or had not yet arrived when the run ended.")
     w("- **WebSocket reconnects** counts every failed connection attempt, including the attempts made every 0.5 s "
@@ -179,8 +187,14 @@ def _queue_sections(d: dict, w) -> None:
     w(f"| Refused by the API (code: count) | {_states(d.get('refused') or {})} |")
     o = d.get("out_of_order_positions") or {}
     if o:
-        w(f"| Out-of-order positions: injected / newer fix stayed current / older fix shown as current | "
-          f"{o['injected']} / {o['newer_fix_stayed_current']} / **{o['older_fix_shown_current']}** (must be 0) |")
+        if "not_received" in o:
+            w(f"| Out-of-order positions: injected / newer fix stayed current / not received (receiver blanked) / "
+              f"older fix shown as current | {o['injected']} / {o['newer_fix_stayed_current']} / {o['not_received']} / "
+              f"**{o['older_fix_shown_current']}** (must be 0) |")
+        else:
+            w(f"| Out-of-order positions: injected / newer fix stayed current / older fix shown as current | "
+              f"{o['injected']} / {o['newer_fix_stayed_current']} / **{o['older_fix_shown_current']}** (must be 0; "
+              f"this run used the older age-based check, see ENDURANCE_HOST_2H_NOTES.md) |")
     w(f"| Telegram outbox states at the end | {_states(d.get('telegram_outbox_states_at_end') or {})} |")
     outs = d.get("outages") or []
     if outs:

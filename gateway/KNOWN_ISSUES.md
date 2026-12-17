@@ -24,6 +24,7 @@ Status words are as in the [validation matrix](docs/hardware/HARDWARE_VALIDATION
 | K11 | The bundled map is the low-resolution Natural Earth demo | For street detail, copy your own `.mbtiles` files into `<data_dir>/maps` (on the Pi: `/var/lib/m17link-gateway/vehicle/maps`) and restart. The Station Map's offline map files work. |
 | K12 | WebSocket replay covers the last 2000 events held in memory | After a gateway restart, or a longer client outage, the web app reloads its state over REST |
 | K13 | Text messages are limited to 821 UTF-8 bytes (`max_text_bytes` ≤ 821; default 800) | One M17 packet holds 823 bytes of data: type byte + text + NUL |
+| K20 | Voice and normal text share one airtime budget (`max_airtime_s_per_hour`, 360 s); only urgent messages have a reserve | Under sustained voice load, normal text can wait on `budget_reserved` until it expires. Seen in the 2 h congestion run: 329.5 s of airtime in 28 transmissions, then text expired ([notes](docs/reports/ENDURANCE_HOST_2H_NOTES.md)). Possible change, not made: a separate voice share of the airtime budget |
 
 ## Code issues found in review: resolved in the stabilization round
 

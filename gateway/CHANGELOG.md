@@ -27,7 +27,8 @@ our own callsign dropped; the measured carrier offset shown in `health.modem.car
 
 **Deployment and tools:** `install.sh --with-pluto` (pyadi-iio, reinstalled on upgrade while a Pluto backend is
 configured); Windows simulator launcher `gateway/scripts/windows/run-sim.ps1` with a `windows-sim` CI job; endurance
-runner profiles `realistic` and `congestion`; `report_md.py` renders the queue sections.
+runner profiles `realistic` and `congestion`; `report_md.py` renders the queue sections; the runner checks
+out-of-order positions against the stored track and counts unheard injections as `not_received`.
 
 **Documents:** autonomous-operation proposal (not enabled) in English and Hebrew; Hebrew runbook for `oldsdr`;
 Pluto path review with a hardware checklist; visual review package; queue policy in API.md.
