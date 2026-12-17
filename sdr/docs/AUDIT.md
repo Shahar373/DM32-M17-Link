@@ -31,7 +31,7 @@ Everything else in `sdr/` is new. `tests/sdr` (114 passed, 1 skipped) is unchang
 | Pluto ADC scaling | 12-bit, full scale 2^11 | gateway code, pyadi-iio | assumed |
 | Pluto frequency error | +3600 Hz once observed on one lab unit | operator report | **not a default**; per-device profile only |
 | Channel filter | 8 kHz (core default) → 6 kHz (modem) | sweep `channel_bw` | measured (SYNTHETIC) |
-| AFC range | ±8 kHz (limited by `rate/2 − offset − 6 kHz`) | code + CFO sweeps | measured (SYNTHETIC) |
+| AFC range | ±8 kHz (limited by `rate/2 − \|offset\| − 7 kHz`) | code + CFO sweeps | measured (SYNTHETIC) |
 | Timing | re-acquired at every sync burst (core) | SRO sweep ±2000 ppm | measured (SYNTHETIC) |
 | DM32 TX deviation and frequency error | unknown | — | **unknown**; SDR-PL-05/06 |
 | Channel activity thresholds | 3 dB on / 1.5 dB off over the learned floor, 4 ms segments | code | not tuned on air (SDR-PL-07) |
@@ -50,6 +50,7 @@ Everything else in `sdr/` is new. `tests/sdr` (114 passed, 1 skipped) is unchang
 | A8 | A short packet's mean instantaneous frequency is about +340 Hz (data-dependent) | info | — | calibration uses the sync residual, not the mean |
 | A9 | pyadi-iio exposes no RX overflow counter; `read(timeout)` ignores its timeout | medium for diagnostics | pyadi-iio | the HAL counts timeouts, errors and reconnects as gaps and reports overflows as unknown (`None`) |
 | A10 | The AFC (first version) was pulled by a strong adjacent channel (+40 dB at 12.5 kHz: 72 % vs 97 %) | found and fixed in this branch | `modem_rx.py` | per-bin background; regression test |
+| A11 | The AFC treated only `sync` events as lock evidence, so during a long packet or a voice stream it re-estimated every 200 ms, adopted the signal itself as background and applied a wrong estimate to the last frames (the `long_mixed` text failed in 1 of 20 campaign trials at CNR 15) | found and fixed in this branch | `modem_rx.py` | `packet_frame`, CRC-valid LSF and trusted stream frames count as lock; regression test on the failing seed |
 
 Findings A1–A5 and A10 come from sweeps or code reading on this branch. A9 is from reading the pyadi-iio
 API and is implemented against the fake device only.

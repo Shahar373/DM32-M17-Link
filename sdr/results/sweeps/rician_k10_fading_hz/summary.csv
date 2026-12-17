@@ -1,0 +1,7 @@
+sweep,param,value,receiver,trials,transmissions,decoded_ok,success_rate,wrong_payload,missed,duplicates,crc_fail,lsf_fail,sync_time_ms_median,decode_latency_ms_median,x_realtime,ci95_lo,ci95_hi
+rician_k10_fading_hz,fading_hz,1,baseline,50,50,49,0.98,0,1,0,0,0,42.49,108.29,48.1,0.895,0.9965
+rician_k10_fading_hz,fading_hz,1,modem,50,50,49,0.98,0,1,0,0,0,42.58,109.56,33.4,0.895,0.9965
+rician_k10_fading_hz,fading_hz,10,baseline,50,50,49,0.98,0,1,0,0,1,42.49,72.66,45.0,0.895,0.9965
+rician_k10_fading_hz,fading_hz,10,modem,50,50,50,1.0,0,0,0,0,0,42.57,108.07,31.5,0.9286,1.0
+rician_k10_fading_hz,fading_hz,50,baseline,50,50,49,0.98,0,1,0,0,0,42.49,100.56,44.1,0.895,0.9965
+rician_k10_fading_hz,fading_hz,50,modem,50,50,50,1.0,0,0,0,0,0,42.57,119.87,30.6,0.9286,1.0

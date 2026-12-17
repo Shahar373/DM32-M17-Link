@@ -313,7 +313,7 @@ def plot(out: pathlib.Path, summary: list[dict]) -> list[str]:
         ax.set_title(f"{name}  [SYNTHETIC, n={ss[0]['transmissions']} per point, 95% Wilson]", fontsize=9,
                      color=text1)
         if len(rec) > 1:
-            ax.legend(fontsize=8, frameon=False, labelcolor=text1, loc="lower right")
+            ax.legend(fontsize=8, frameon=False, labelcolor=text1, loc="best")
         fig.tight_layout()
         p = out / f"{name}.png"
         fig.savefig(p)

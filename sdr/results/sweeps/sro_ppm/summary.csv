@@ -1,0 +1,15 @@
+sweep,param,value,receiver,trials,transmissions,decoded_ok,success_rate,wrong_payload,missed,duplicates,crc_fail,lsf_fail,sync_time_ms_median,decode_latency_ms_median,x_realtime,ci95_lo,ci95_hi
+sro_ppm,sro_ppm,-2000,baseline,50,50,48,0.96,0,2,0,0,0,41.96,64.31,45.1,0.8654,0.989
+sro_ppm,sro_ppm,-2000,modem,50,50,49,0.98,0,1,0,0,0,42.04,120.7,31.2,0.895,0.9965
+sro_ppm,sro_ppm,-1000,baseline,50,50,48,0.96,0,2,0,0,0,42.23,78.78,47.1,0.8654,0.989
+sro_ppm,sro_ppm,-1000,modem,50,50,48,0.96,0,2,0,0,0,42.31,129.62,32.3,0.8654,0.989
+sro_ppm,sro_ppm,-200,baseline,50,50,45,0.9,0,5,0,2,0,42.44,73.45,48.8,0.7864,0.9565
+sro_ppm,sro_ppm,-200,modem,50,50,47,0.94,0,3,0,2,0,42.52,104.32,33.4,0.8378,0.9794
+sro_ppm,sro_ppm,0,baseline,50,50,50,1.0,0,0,0,0,0,42.49,92.38,48.6,0.9286,1.0
+sro_ppm,sro_ppm,0,modem,50,50,50,1.0,0,0,0,0,0,42.57,130.16,33.7,0.9286,1.0
+sro_ppm,sro_ppm,200,baseline,50,50,44,0.88,0,6,0,2,0,42.55,93.86,49.1,0.7619,0.9438
+sro_ppm,sro_ppm,200,modem,50,50,47,0.94,0,3,0,0,0,42.63,128.33,33.9,0.8378,0.9794
+sro_ppm,sro_ppm,1000,baseline,50,50,49,0.98,0,1,0,0,0,42.76,20.55,48.4,0.895,0.9965
+sro_ppm,sro_ppm,1000,modem,50,50,49,0.98,0,1,0,0,0,42.84,73.19,33.3,0.895,0.9965
+sro_ppm,sro_ppm,2000,baseline,50,50,47,0.94,0,3,0,1,1,43.02,111.83,47.9,0.8378,0.9794
+sro_ppm,sro_ppm,2000,modem,50,50,48,0.96,0,2,0,0,0,43.1,114.92,32.9,0.8654,0.989
