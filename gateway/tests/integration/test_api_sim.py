@@ -157,3 +157,33 @@ def test_gps_actions_set_the_fix_explicitly(client):
     for body, expected in steps:
         sim(client, station="4X1ABC", **body)
         assert st.gps_ok is expected, body
+
+
+
+def test_channel_fault_action(client):
+    """SIMULATION (G1): the `channel` action sets the receiver's channel report; an unknown fault name is refused."""
+    from m17link_vgw.radio.base import channel_verdict
+    b = client.gw.backend
+    sim(client, action="channel", text="unknown")
+    assert b.channel_fault == "unknown"
+    assert channel_verdict(b.channel_state())[0] is False
+    sim(client, action="channel", text="")
+    assert b.channel_fault == ""
+    r = client.post("/api/v1/sim", json={"action": "channel", "text": "sideways"})
+    assert r.status_code == 422
+    assert b.channel_fault == ""
+
+
+def test_tx_fail_action(client):
+    """SIMULATION: `tx_fail` makes the next N simulated transmissions fail with a reason, counting down."""
+    import asyncio
+
+    from m17link_vgw.radio.base import TxFrame
+    b = client.gw.backend
+    sim(client, action="tx_fail", value=2)
+    assert b.fail_next_tx == 2
+    f = TxFrame(kind="text", src="4X0GW", dst="4X1ABC", text="x")
+    for left in (1, 0):
+        r = asyncio.run(b.transmit(f))
+        assert r.ok is False and "injected" in r.detail
+        assert b.fail_next_tx == left

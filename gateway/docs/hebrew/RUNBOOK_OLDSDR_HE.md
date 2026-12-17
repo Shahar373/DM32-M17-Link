@@ -362,6 +362,24 @@ cat /opt/m17link-gateway/current/RELEASE > "$D/release.txt"; vcgencmd get_thrott
 tar -C ~/m17link-logs -czf "$D.tar.gz" "$(basename "$D")" && ls -l "$D.tar.gz"
 ```
 
+### 10א. איסוף ראיות לסשן אינטגרציה
+
+הסקריפט קורא בלבד: הוא לא משנה הגדרות, לא פותח רדיו ולא משדר. הוא אוסף את קבצי הבדיקה לארכיון אחד ומוסיף אליו טופס
+(`EVIDENCE.md`) שאתם ממלאים ידנית. בכל שורה כותבים PASS, FAIL או NOT DONE. ‏NOT DONE היא תמיד תשובה מקובלת.
+
+```bash
+sudo TOKEN="$TOKEN" /opt/m17link-gateway/current/deployment/raspberry-pi/collect-evidence.sh
+```
+
+**מצופה בקובץ `release.txt`:**
+
+- `m17link_sdr copies (G7, must be 1)`: רשימה עם נתיב אחד בלבד.
+- `physical autonomy authorized (code constant): False`.
+
+הטופס: [OPERATOR_EVIDENCE.md](../hardware/OPERATOR_EVIDENCE.md). יש בו את שלבי ה-Pluto ואת בדיקות ה-DM32 ‏H1–H6.
+בדיקה H3 בודקת "היתפסות" של קו ה-PTT. בבדיקה הזו רושמים את המונה
+`health.line.wire.counters.writes_while_radio_sending` (מצופה: 0).
+
 קובץ האבחון (`diagnostics.zip`) עובר סינון סודות: טוקנים וסיסמאות מוסתרים. היומן (`journal.txt`) עובר אותו סינון
 בתוך השער. ובכל זאת, עברו על הקובץ לפני שאתם שולחים אותו למישהו.
 

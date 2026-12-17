@@ -41,6 +41,7 @@ class SimulatorBackend(RadioBackend):
         # fault injection for the channel report (tests, endurance): "" = normal, or one of
         # "unknown" | "stale" | "inconsistent" | "busy" | "raise"
         self.channel_fault = ""
+        self.fail_next_tx = 0          # SIMULATION: the next N transmissions fail (radio failure injection)
         self._modem = None
         if cfg.simulation.use_modem:
             from ..modem import M17Demodulator, M17Modulator
@@ -136,6 +137,9 @@ class SimulatorBackend(RadioBackend):
     async def transmit(self, frame: TxFrame) -> TxResult:
         if not self.world.connected:
             return TxResult(False, time.time(), time.time(), 0.0, "simulated radio link down", simulated=True)
+        if self.fail_next_tx > 0:
+            self.fail_next_tx -= 1
+            return TxResult(False, time.time(), time.time(), 0.0, "simulated radio failure (injected)", simulated=True)
         prev = self.state
         self.set_state("tx")
         t0 = time.time()

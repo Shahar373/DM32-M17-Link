@@ -25,7 +25,8 @@
 | G14 | Raspberry Pi deployment scripts and systemd | HOST_VERIFIED under a test root; Pi pending |
 | G15 | Tests, CI, documentation, hand-off | done; HOST endurance: 30 min ([ENDURANCE_HOST](docs/reports/ENDURANCE_HOST.md)) and two 2 h real-time runs, [realistic](docs/reports/ENDURANCE_HOST_2H_REALISTIC.md) and [congestion](docs/reports/ENDURANCE_HOST_2H_CONGESTION.md) ([notes](docs/reports/ENDURANCE_HOST_2H_NOTES.md)); endurance on the Pi pending |
 | S1 | Stabilization round: K14–K18, queue policy, airtime budget, TX watchdog, device locks, Windows simulator, oldsdr runbook | HOST_VERIFIED / SIMULATION_VERIFIED (see [KNOWN_ISSUES](KNOWN_ISSUES.md), [CHANGELOG](CHANGELOG.md)) |
-| G16 | Authorized autonomous session ([proposal](docs/architecture/AUTONOMOUS_OPERATION.md)) | PROPOSED, **awaiting the licence holder's approval**; not implemented |
+| I1 | SDR PR #27 integration (G1–G9), DM32 line discipline (PR #26) | SIMULATION/SYNTHETIC verified; CI job `sdr-modem` |
+| G16 | Authorized autonomous session ([design](docs/architecture/AUTONOMOUS_OPERATION.md)) | IMPLEMENTED, disabled by default, **SIMULATION only**; physical unattended TX refused in code; 12 h simulated run in [ENDURANCE_VEHICLE_12H](docs/reports/ENDURANCE_VEHICLE_12H.md) |
 
 ## Next, in order
 
@@ -38,10 +39,11 @@
 3. **Pluto TX into a dummy load (operator).** Do PL-3 and PL-6, then a DM32 receiving the gateway's SMS (PL-4).
 4. **DM32 over KISS (operator + firmware session).** Do DM-1…DM-4, then the firmware requests F1–F3 (channel busy,
    location forwarding, RX metadata).
-5. **DM32 voice by segmentation (gateway).** Only after F4 is confirmed.
+5. **DM32 voice (gateway).** Only after the firmware supports session retention (R2/F6) and H1–H6 pass.
 6. **Convergence with the Phase 10 gateway (P5).** After the hardware results.
-7. **Autonomous session (G16).** Only after the licence holder approves the policy, and after steps 2–3. Build it
-   behind `[autonomy] enabled = false`, simulate a 12 h session, then validate on the dummy load.
+7. **Autonomous session on hardware (G16).** Code is done for the simulator. Physical use needs a separate written
+   authorization from the licence holder, a code change to `PHYSICAL_AUTONOMY_AUTHORIZED`, and the AU-1…AU-3
+   checks on a dummy load.
 
 ## Not planned
 

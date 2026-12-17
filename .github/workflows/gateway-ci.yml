@@ -64,6 +64,43 @@ jobs:
       - name: Phase 10 gateway suite still passes (the vehicle gateway reuses its DM32 adapter)
         run: python -m pytest -q tests/gateway
 
+  sdr-modem:
+    # The gateway against the SDR session's receiver (PR #27, branch feature/sdr-modem: ModemReceiver, AFC,
+    # ActivityDetector, VoiceAssembler, modem_tx.shape). Only sdr/ is taken from that branch; the gateway code is
+    # this commit's. When the branch no longer exists (merged or deleted), the job tests the sdr/ of this commit
+    # and says so. Software only: synthetic IQ.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: System packages (ffmpeg with libopus for voice messages)
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - name: sdr/ from the SDR session's branch
+        run: |
+          if git fetch --depth 1 origin feature/sdr-modem; then
+            git checkout FETCH_HEAD -- sdr
+            echo "testing against sdr/ of feature/sdr-modem $(git rev-parse --short FETCH_HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "feature/sdr-modem not found: testing this commit's sdr/" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Native core library and Codec 2
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+          tools/scripts/build_codec2.sh
+      - name: Python packages
+        run: |
+          pip install -e host/sdk/python
+          pip install -r gateway/vgw/requirements.txt -r sdr/requirements.txt pytest pytest-asyncio httpx
+          pip install --no-deps -e gateway -e station_map -e gateway/vgw
+      - name: Which receiver the gateway uses
+        run: |
+          python -c "from m17link_vgw.radio.modem import sdr_modem_parts, sdr_version; print('m17link_sdr', sdr_version(), 'ModemReceiver:', sdr_modem_parts() is not None)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Gateway tests against that sdr/
+        run: python -m pytest -q gateway/tests -m "not endurance" -o faulthandler_timeout=120
+
   frontend:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

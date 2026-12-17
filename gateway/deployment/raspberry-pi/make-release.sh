@@ -72,6 +72,9 @@ add_compile_options(-Wall -Wextra -Wno-unused-parameter)
 add_subdirectory(core)
 CMK
 copy_tree "$REPO/gateway/deployment" "$D/deployment"
+# the operator's evidence form, so collect-evidence.sh can add it to the archive on the Pi
+mkdir -p "$D/docs/hardware"
+cp "$REPO/gateway/docs/hardware/OPERATOR_EVIDENCE.md" "$D/docs/hardware/"
 cp "$REPO/LICENSE" "$D/LICENSE" 2>/dev/null || true
 
 if [ "$WEB" = 1 ]; then

@@ -1,4 +1,4 @@
-# Hand-off: Vehicle gateway session (G0–G15)
+# Hand-off: Vehicle gateway session (G0–G16)
 
 - **Branch and last commit:** `feature/gateway` @ see `git log -1 origin/feature/gateway`; PR [Shahar373/DM32-M17-Link#23](https://github.com/Shahar373/DM32-M17-Link/pull/23) → `develop` (not merged).
 - **Write scope kept:** `gateway/` and `.github/workflows/gateway-ci.yml` only. No firmware, Studio, shared protocol,
@@ -23,6 +23,11 @@
 | G13 DM32 | KISS/M17L serial backend over the Phase 10 adapter and the exclusive device lock; contract and firmware hand-off | SIMULATION_VERIFIED (text, with the Phase 10 `SimWorld`/`PeerTransport`) |
 | G14 Pi deployment | inspect, deps, install, configure, start, stop, status, upgrade, backup, rollback, uninstall; systemd units | HOST_VERIFIED under a test root (`deployment/test-dry-run.sh`); not run on a Pi |
 | G15 Tests, CI, docs | `gateway/tests` (unit, integration, endurance runner, browser), path-filtered CI | HOST_VERIFIED |
+| SDR G1 | Unknown, stale, inconsistent, disconnected or raising channel reports inhibit TX (36 regression tests) | SIMULATION_VERIFIED |
+| SDR G2–G9 | PR #27 ModemReceiver/ActivityDetector/VoiceAssembler used when installed (detected, not copied), `offset_total_hz`, `shape()` edge ramps, Pluto bandwidth, single-copy check, SNR display; CI job `sdr-modem` | SYNTHETIC/HOST_VERIFIED against PR #27 head `f6ec11a` and against develop's `sdr/` |
+| DM32 line discipline | No host write while the radio sends (data line = PTT line, PR #26); adaptive polling; F1 channel state | SIMULATION_VERIFIED; hardware checks H1–H6 are operator work |
+| G16 autonomous session | Disabled by default, explicit bounded activation, all end conditions, queue held, limits, heartbeat, STOP from every channel; physical refused in code | SIMULATION_VERIFIED |
+| Pi evidence package | `collect-evidence.sh` (read only), `docs/hardware/OPERATOR_EVIDENCE.md` | HOST (shellcheck, dry-run); not run on a Pi |
 
 Endurance numbers (HOST, x86_64 container, simulator): [docs/reports/ENDURANCE_HOST.md](docs/reports/ENDURANCE_HOST.md).
 Two 2-hour real-time runs: [realistic](docs/reports/ENDURANCE_HOST_2H_REALISTIC.md),
@@ -35,12 +40,15 @@ Two 2-hour real-time runs: [realistic](docs/reports/ENDURANCE_HOST_2H_REALISTIC.
   [HARDWARE_VALIDATION_MATRIX](docs/hardware/HARDWARE_VALIDATION_MATRIX.md) for the operator steps.
 - Anything on the Raspberry Pi (install, 24 h soak, power cut, temperature): forbidden in this session.
 - Real Telegram: only the mock was used.
-- DM32 voice, location, channel-busy and RSSI over KISS: need firmware F1–F4.
+- DM32 voice, location and RSSI over KISS: need firmware F2–F4. Without F1 (RC1) the DM32 cannot transmit
+  through the gateway at all (G1, K7).
 - The operator's lab scripts `telegram_to_m17.py` / `telegram_rc1_once.py` are not in the repository and were
   not assumed. The Pluto +3600 Hz correction is not a default.
 - The DM32 Hebrew notification asterisk bug belongs to the firmware session and was not touched.
 - Code issues K14–K18 are resolved or justified in the stabilization round ([KNOWN_ISSUES](KNOWN_ISSUES.md)).
-- Unattended physical TX: only a [proposal](docs/architecture/AUTONOMOUS_OPERATION.md), awaiting approval.
+- Unattended physical TX: not authorized. G16 is implemented for the simulator only, and a code constant
+  (`PHYSICAL_AUTONOMY_AUTHORIZED = False`) refuses it on physical backends
+  ([AUTONOMOUS_OPERATION](docs/architecture/AUTONOMOUS_OPERATION.md)).
 
 ## Tests run and results (commands)
 
@@ -55,6 +63,8 @@ sh gateway/deployment/test-dry-run.sh [--web]           # install/upgrade/backup
 powershell -File gateway\scripts\windows\run-sim.ps1 -Check   # Windows (CI job windows-sim)
 python gateway/tests/endurance/run_endurance.py --minutes 120 --profile realistic --out <json>
 python gateway/tests/endurance/run_endurance.py --minutes 120 --profile congestion --out <json>
+python gateway/tests/endurance/run_vehicle12h.py --hours 12 --out <json> --progress <json>   # G16 vehicle scenario
+PYTHONPATH=<sdr-modem checkout>/sdr python -m pytest -q gateway/tests/unit/test_sdr_integration.py
 ```
 
 The results of the final run are in the PR description.
@@ -67,7 +77,9 @@ only proposals: [DM32_GATEWAY_CONTRACT](docs/integration/DM32_GATEWAY_CONTRACT.m
 ## Integration requests for other owners
 
 - Firmware session: [FIRMWARE_HANDOFF](docs/integration/FIRMWARE_HANDOFF.md) (F1 channel busy, F2 location
-  forwarding, F3 capability bit 10 + RX_META 0x40, F4 session confirmation, F5 host role).
+  forwarding, F3 capability bit 10 + RX_META 0x40, F5 host role, F6 announce session retention; F4 withdrawn in
+  its original form). Line discipline: [DM32_LINE_DISCIPLINE](docs/integration/DM32_LINE_DISCIPLINE.md).
+- SDR session: the gateway uses PR #27's modules as installed; nothing was copied into `gateway/`.
 - Repository owners: [INTEGRATION_PROPOSALS](docs/integration/INTEGRATION_PROPOSALS.md) P1–P10 (for example,
   packaging metadata for `m17link_sdr`, and converging the Phase 10 and vehicle gateways).
 
@@ -79,7 +91,7 @@ Only files under `gateway/` (`gateway/vgw/`, `gateway/frontend/`, `gateway/tests
 
 ## Hardware checks needed before this can be called validated
 
-PI-1…PI-8, PL-1…PL-6, SP-1…SP-4, DM-1…DM-4 and TG-2 in the
+PI-1…PI-8, PL-1…PL-13, SP-1…SP-4, DM-1…DM-7, H1–H6, AU-1…AU-3 and TG-2 in the
 [validation matrix](docs/hardware/HARDWARE_VALIDATION_MATRIX.md). Each needs saved operator evidence.
 
 ## Next step
@@ -88,3 +100,4 @@ PI-1…PI-8, PL-1…PL-6, SP-1…SP-4, DM-1…DM-4 and TG-2 in the
 2. On the Pi: `make-release.sh`, `install.sh`, `start.sh` with the simulator backend; run PI-1…PI-5.
 3. Pluto receive-only checks (PL-1, PL-2) with the per-unit frequency correction measured.
 4. Firmware F1 and F3, then the DM32 checks.
+5. Collect evidence with `collect-evidence.sh` and fill in [OPERATOR_EVIDENCE](docs/hardware/OPERATOR_EVIDENCE.md).

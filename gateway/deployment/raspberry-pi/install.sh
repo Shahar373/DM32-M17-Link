@@ -120,7 +120,13 @@ assert core.lib is not None  # importing m17link.core loaded libm17link.so
 from m17link_vgw import config
 cfg = config.load(sys.argv[1] + "/pkgs/m17link-vgw/m17link_vgw/config/example.toml")
 assert cfg.radio.tx_enabled is False and cfg.location.sharing_enabled is False
-print("self-test ok: m17link_vgw", m17link_vgw.__version__)
+assert cfg.autonomy.enabled is False                       # G16: off unless the operator turns it on
+from m17link_vgw import _paths
+sdr = _paths.copies("m17link_sdr")
+# SDR handoff G7: exactly one m17link_sdr, the vendored one (a pip copy in this venv would shadow it)
+assert len(sdr) == 1, f"more than one m17link_sdr is importable: {sdr}"
+print("self-test ok: m17link_vgw", m17link_vgw.__version__, "| m17link_sdr",
+      getattr(m17link_sdr, "__version__", "?"), "from", sdr[0])
 PYEOF
 
 title "Configuration"

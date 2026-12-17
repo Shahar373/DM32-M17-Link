@@ -129,15 +129,16 @@ def pct(values: list[float], q: float) -> float | None:
 
 
 class Gateway:
-    def __init__(self, data: str, port: int, time_scale: float, log_path: str):
+    def __init__(self, data: str, port: int, time_scale: float, log_path: str, extra: tuple = ()):
         self.data, self.port, self.time_scale, self.log_path = data, port, time_scale, log_path
+        self.extra = list(extra)
         self.p: subprocess.Popen | None = None
 
     def start(self) -> float:
         t0 = time.monotonic()
         log = open(self.log_path, "ab")
         self.p = subprocess.Popen([sys.executable, "-m", "m17link_vgw", "sim", "--data", self.data, "--port",
-                                   str(self.port), "--time-scale", str(self.time_scale)],
+                                   str(self.port), "--time-scale", str(self.time_scale), *self.extra],
                                   stdout=log, stderr=subprocess.STDOUT)
         while time.monotonic() - t0 < 60:
             if self.p.poll() is not None:

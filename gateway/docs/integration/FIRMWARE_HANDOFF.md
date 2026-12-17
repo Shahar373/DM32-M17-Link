@@ -24,6 +24,17 @@ every 0.25 s and does not assume that polling during a received call is safe. It
 sending to it; see [DM32_LINE_DISCIPLINE.md](DM32_LINE_DISCIPLINE.md). What it still asks for is hardware check H3
 (latch test), run by the operator with a dummy load.
 
+**Update after PR #25 merged into `develop` (F1–F5 in the `m17link-preview-next` profile, capability
+GATEWAY_META).**
+
+- F1: used. The gateway reads `channel_busy` and `rx_active` from the status extension. Without the valid bit 0x20
+  (an RC1 radio), the channel is unknown and the gateway does not transmit (G1).
+- F3 and F5: not used yet. The gateway does not declare `ROLE_GATEWAY` in GET_INFO, so the radio sends no RX_META.
+  Reading RX_META would add unsolicited frames from the radio, and so more moments when the host must stay quiet
+  on the shared PTT line. It is postponed until the H1–H6 line checks pass on hardware.
+- After the merge: Phase 10 `tests/gateway` 105 passed, `tests/sdk/test_gateway_meta.py` 9 passed, and the
+  gateway's DM32 and backend tests 60 passed (HOST/SIMULATION).
+
 ## Not requested (deliberately)
 
 - **No longer TX caps.**

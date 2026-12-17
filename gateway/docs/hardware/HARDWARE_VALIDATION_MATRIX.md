@@ -58,6 +58,10 @@ unit, setup, log or capture.
 | PL-7 | Carrier offset readout (`health.modem.carrier_offset_hz`) agrees with an external measurement of a DM32 | IMPLEMENTED (SYNTHETIC: +3600 Hz read as +3554 Hz) | measurement only, never applied |
 | PL-8 | A 30 s voice burst stays under `MemoryMax=600M` on the Pi | HOST measured 392 MB peak RSS (x86_64) | Pi value unknown; `max_tx_iq_mb` refuses larger bursts |
 | PL-9 | The Pluto is refused while another program holds its device lock | HOST_VERIFIED with a fake device | check with `m17link_sdr run` holding the same Pluto |
+| PL-10 | PR #27 receiver (ModemReceiver, AFC ±8 kHz, `offset_total_hz`) used when the installed m17link_sdr has it (G2–G4) | HOST_VERIFIED, SYNTHETIC IQ (±5 kHz station decoded and reported) | `health.modem.receiver` |
+| PL-11 | Listen before talk: unknown, stale or inconsistent channel state = no transmission (G1) | HOST_VERIFIED; SIMULATION_VERIFIED (12 h run) | channel state before/during/after a DM32 call |
+| PL-12 | RF bandwidth ≥ 2·(\|lo_offset\|+7 kHz), at least 400 kHz (G6) | IMPLEMENTED; unit-tested with a fake device | SDR-PL-04 filter-edge check |
+| PL-13 | TX burst edges ramped with m17link_sdr `shape()` (G5), same level | HOST_VERIFIED (equal to `shape()`), SYNTHETIC | spectrum of one burst into a dummy load |
 
 Step-by-step operator procedure for PL-1…PL-9 (receive-only steps first): [PLUTO_PATH_REVIEW.md §14](PLUTO_PATH_REVIEW.md).
 
@@ -78,7 +82,20 @@ Step-by-step operator procedure for PL-1…PL-9 (receive-only steps first): [PLU
 | DM-2 | GET_INFO / GET_STATUS v3 decode | SIMULATION_VERIFIED | Phase 10 simulated peer |
 | DM-3 | Arm request → operator confirms → SMS sent → second radio receives | SIMULATION_VERIFIED; BLOCKED on hardware | |
 | DM-4 | Received SMS with correct SRC | SIMULATION_VERIFIED | |
-| DM-5 | Voice, location, channel busy, RSSI | NOT_IMPLEMENTED | needs firmware changes F1–F4 ([FIRMWARE_HANDOFF](../integration/FIRMWARE_HANDOFF.md)) |
+| DM-5 | Voice, location, RSSI | NOT_IMPLEMENTED | needs firmware changes F2–F4 ([FIRMWARE_HANDOFF](../integration/FIRMWARE_HANDOFF.md)) |
+| DM-6 | Channel state from firmware F1 (`channel_busy`, `rx_active`); without F1 (RC1) the channel is unknown and the gateway does not transmit (G1) | SIMULATION_VERIFIED (peer_sim with and without F1) | an RC1 DM32 therefore cannot transmit through the gateway |
+| DM-7 | Line discipline: no write while the radio sends, slow polling ([DM32_LINE_DISCIPLINE](../integration/DM32_LINE_DISCIPLINE.md)) | SIMULATION_VERIFIED (a 40 ms unsolicited stream: 0 writes) | H3 latch test by the operator |
+
+## Autonomous session (G16)
+
+| ID | Check | Status |
+|---|---|---|
+| AU-1 | Explicit, bounded activation; every end condition; queue held at the end; never resumed after restart | SIMULATION_VERIFIED (28 unit tests, browser test, 12 h run) |
+| AU-2 | Refused on every physical backend (`physical_autonomy_not_authorized`, code constant) | HOST_VERIFIED |
+| AU-3 | Unattended transmission through a physical radio | **NOT AUTHORIZED**; not to be tested |
+
+Operator evidence form: [OPERATOR_EVIDENCE.md](OPERATOR_EVIDENCE.md), collected with
+`deployment/raspberry-pi/collect-evidence.sh`.
 
 ## Voice verification levels (kept separate on purpose)
 

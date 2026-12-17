@@ -724,7 +724,7 @@ async def _sim(gw, b, body: SimAction) -> dict:
     now = time.time()
     cs = (body.station or next(iter(w.stations))).upper()
     if cs not in w.stations and body.action not in ("link", "internet", "traffic", "telegram_fail",
-                                                    "telegram_user_text", "time_scale"):
+                                                    "telegram_user_text", "time_scale", "channel", "tx_fail"):
         raise HTTPException(404, {"error": "not_found", "detail": "no such simulated station"})
     a = body.action
     if a == "text":
@@ -758,6 +758,15 @@ async def _sim(gw, b, body: SimAction) -> dict:
     elif a == "internet":
         w.internet = bool(body.value)
         await gw.network.check()
+    elif a == "channel":
+        # SIMULATION: the receiver's channel report ("" normal, unknown, stale, inconsistent, busy, raise): G1
+        f = (body.text or "").strip()
+        if f not in ("", "unknown", "stale", "inconsistent", "busy", "raise"):
+            raise HTTPException(422, {"error": "bad_value", "detail": f"unknown channel fault {f!r}"})
+        b.channel_fault = f
+        gw.messages.kick()
+    elif a == "tx_fail":
+        b.fail_next_tx = max(0, int(body.value or 1))           # SIMULATION: the next N transmissions fail
     elif a == "traffic":
         b.auto_traffic = bool(body.value)
     elif a == "time_scale":

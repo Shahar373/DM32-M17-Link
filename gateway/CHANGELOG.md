@@ -1,5 +1,46 @@
 # Vehicle gateway changelog
 
+## 0.1.0 integration round: G16 and SDR PR #27 (unreleased, branch `feature/gateway`)
+
+- **G1, listen before talk:** only a fresh (≤ 2 s), consistent, plain-boolean idle report clears the channel.
+  - Unknown, stale, inconsistent, disconnected or raising reports block transmission; the message waits and the
+    attempt is not counted.
+  - A really busy channel still times out as `channel_busy`.
+  - The verdict is checked again right before key-up.
+  - An RC1 DM32 (no F1) therefore cannot transmit (K7).
+- **SDR PR #27 (G2–G9):**
+  - The receiver is `ModemReceiver`, with `ActivityDetector`, `VoiceAssembler` and `telemetry`, when the installed
+    m17link_sdr has them. It is detected at run time and not duplicated.
+  - The carrier offset comes from `offset_total_hz`.
+  - TX edges are ramped with `modem_tx.shape()`, in place and at the same level.
+  - The Pluto RF bandwidth is ≥ 2·(|lo_offset|+7 kHz), at least 400 kHz.
+  - `check-config` and the install self-test check for a single m17link_sdr copy.
+  - The frequency-correction sign convention is documented.
+  - SNR is shown when RSSI is uncalibrated.
+  - A new `sdr-modem` CI job runs the gateway tests against PR #27's `sdr/`.
+- **DM32 data line = PTT line (PR #26):**
+  - The gateway never writes while the radio sends to it. This covers status polls, messages and the "Host TX?"
+    arm request, which a new SIMULATION test caught writing.
+  - Polling is adaptive: idle 5 s, 0.5 s while a transmission waits, 2 s during `rx_active`.
+  - The channel state comes from F1.
+  - Firmware request F6 asks how a radio would announce session retention.
+- **G16 autonomous session**, disabled by default and SIMULATION only:
+  - explicit, bounded activation, on the web and in Telegram;
+  - every end condition from the approved policy, with the queue held at the end and no resume after a restart;
+  - session airtime and voice limits;
+  - a heartbeat to the admins;
+  - STOP for every user, and a radio STOP SMS from `stop_callsigns`;
+  - `sim --autonomy` and `simulation.enforce_arming`;
+  - schema 5 (`autonomy_sessions`).
+
+  Physical unattended transmission is refused in code.
+- **Endurance:** `tests/endurance/run_vehicle12h.py`, a 12 h real-time simulated run with sessions, outages, radio
+  failures, restarts and congestion. New simulator actions `channel` and `tx_fail`.
+- **Pi package:**
+  - `deployment/raspberry-pi/collect-evidence.sh` (read only);
+  - the operator form `docs/hardware/OPERATOR_EVIDENCE.md`, shipped in the release;
+  - runbook step 10a.
+
 ## 0.1.0 stabilization round (unreleased, branch `feature/gateway`)
 
 **TX safety and queue (HOST-tested):**

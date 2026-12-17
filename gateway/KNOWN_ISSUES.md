@@ -16,8 +16,8 @@ Status words are as in the [validation matrix](docs/hardware/HARDWARE_VALIDATION
 
 | # | Limit | Why |
 |---|---|---|
-| K6 | DM32 backend: text only. No voice, location, channel busy or RSSI. | Needs firmware F1–F4 ([FIRMWARE_HANDOFF](docs/integration/FIRMWARE_HANDOFF.md)) |
-| K7 | DM32 listen-before-talk is a fixed 1 s gap | No channel-busy over KISS yet (F1) |
+| K6 | DM32 backend: text only. No voice, location or RSSI. | Needs firmware F2–F4 ([FIRMWARE_HANDOFF](docs/integration/FIRMWARE_HANDOFF.md)) |
+| K7 | **An RC1 DM32 cannot transmit through the gateway.** Listen-before-talk now needs a known channel (G1): without firmware F1 (`channel_busy` / `rx_active`, only on `m17link-preview-next` with GW_META) the channel is `channel_unknown` and every message waits. With F1 the radio's own report is used. | Safety (SDR handoff G1). Not overridable by configuration. An attended override is a decision for the licence holder (not implemented) |
 | K8 | TX arming is forgotten at every restart | Safety rule: an admin re-arms after a reboot |
 | K9 | Location sharing switched on in Settings lasts until restart | Privacy rule: after a restart the configuration file decides (off by default). It is logged in Diagnostics. |
 | K10 | Voice is never retried automatically, and nothing is re-sent after a restart without an operator | Safety rule |
@@ -25,6 +25,10 @@ Status words are as in the [validation matrix](docs/hardware/HARDWARE_VALIDATION
 | K12 | WebSocket replay covers the last 2000 events held in memory | After a gateway restart, or a longer client outage, the web app reloads its state over REST |
 | K13 | Text messages are limited to 821 UTF-8 bytes (`max_text_bytes` ≤ 821; default 800) | One M17 packet holds 823 bytes of data: type byte + text + NUL |
 | K20 | Voice and normal text share one airtime budget (`max_airtime_s_per_hour`, 360 s); only urgent messages have a reserve | Under sustained voice load, normal text can wait on `budget_reserved` until it expires. Seen in the 2 h congestion run: 329.5 s of airtime in 28 transmissions, then text expired ([notes](docs/reports/ENDURANCE_HOST_2H_NOTES.md)). Possible change, not made: a separate voice share of the airtime budget |
+
+| K21 | Autonomous sessions (G16) run on the simulator only | Physical unattended transmission is not authorized; a code constant refuses it ([AUTONOMOUS_OPERATION](docs/architecture/AUTONOMOUS_OPERATION.md)) |
+| K22 | DM32: a forwarded call longer than 30 s has a gap at each 30 s boundary | The gateway never writes while the radio sends (PTT/data-line latch risk, PR #26), so the host session lapses; firmware session retention (R2) would remove the gap; F6 asks how a radio would announce it ([DM32_LINE_DISCIPLINE](docs/integration/DM32_LINE_DISCIPLINE.md)). No effect today: the DM32 backend takes no voice from the cable |
+| K23 | The receiver depends on which m17link_sdr is installed: PR #27's ModemReceiver (AFC ±8 kHz) when present, the legacy Decoder (no AFC) otherwise | develop's `sdr/` does not have PR #27 yet; the gateway detects the modules at run time and names the receiver in `health.modem.receiver`. The `sdr-modem` CI job tests both |
 
 ## Code issues found in review: resolved in the stabilization round
 
