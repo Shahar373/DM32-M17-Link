@@ -160,8 +160,9 @@ class Gateway:
                 await asyncio.to_thread(self.voice.inbound, f)     # Codec 2 + ffmpeg off the event loop
             elif f.kind == "location":
                 self.location.ingest(f)
-            elif f.kind == "ack" and f.ack_for is not None:
-                ref = self.db.kv_get(f"vdid:{f.src.upper()}:{f.ack_for}")
+            elif f.kind == "ack":
+                # the backend names the message it acknowledges (DM32: the SDK's receipt for that wire id)
+                ref = f.payload.decode("ascii", "replace") if f.payload else None
                 if ref:
                     self.messages.acknowledged(f.src, ref)
             else:
