@@ -58,3 +58,38 @@ python -m m17link_sdr run --config live.toml --source pluto_iio --pluto-uri ip:1
 `sdr/pi/rx_validate.sh --live` now uses `pluto_iio` (`LIVE_SOURCE=pluto` selects SoapySDR); `--uri` is passed through.
 `doctor` checks pyadi-iio and opens the URI read-only. No default changed: the source is opt-in and `baseline` stays the
 default receiver.
+
+## Operator report 2: both directions with one Pluto and the Pi 5 (laboratory scripts)
+
+Operator-reported (not run by the development sessions). Pi 5 (4 GB, Debian 13 ARM64, host `oldsdr`), ADALM-PLUTO Rev.C fw v0.32,
+pyadi-iio 0.0.17, DM32-UV on RC1, direct IIO connection; no Windows computer took part in the signal processing.
+
+| Test | Result | How |
+|---|---|---|
+| DM32 -> Pluto -> Pi -> Telegram | PASS, real Hebrew messages delivered | lab script |
+| Telegram -> Pi -> Pluto -> DM32 | PASS, a real message received, confirmed by the operator | lab script |
+| Physical reception reliability | 10/10 Hebrew messages decoded | lab script |
+| Direct pyadi-iio reception at 1 MS/s | PASS | |
+| Single-burst transmission | PASS, 242 000 encoded IQ samples | lab script |
+
+**Not verified, and not claimed:** continuous half-duplex switching (the two directions were validated independently); the
+production Gateway application on the physical Pi; calibration; RF voice; sensitivity or reliability beyond 10 messages;
+TX spectrum (ramp, occupied bandwidth, deviation, out-of-band energy) and TX frequency accuracy; the SDRplay.
+The laboratory scripts are the operator's; their contents are not in this repository and were not reviewed here.
+
+## Integration of the proven paths into the Gateway architecture
+
+The Gateway owns keying, arming, `tx_enabled`, rate limiting and consent (`gateway/`, not modified by the SDR session).
+This package supplies the two proven building blocks behind the existing contract
+([GATEWAY_INTEGRATION_CONTRACT.md](GATEWAY_INTEGRATION_CONTRACT.md) section 9):
+
+- **RX:** `PlutoIioSource` (receive-only HAL, no TX attribute written) feeding the existing receiver and event stream.
+- **TX:** the existing HAL transmit path (`PlutoRadio.transmit`: refused unless `allow_tx` and `arm()`, TX LO powered down
+  between bursts, TX attenuation idle) and the half-duplex controller (`hw/halfduplex.py`), driven only by the Gateway.
+- **One device, both directions:** the single Pluto cannot be opened by two processes. A Gateway that both receives and
+  transmits must open it **once** with the full (non-rx-only) HAL under the half-duplex controller, not combine a
+  `pluto_iio` source process with a separate TX process. That combination is exactly what remains to be validated.
+
+The step that is still missing is physical validation of the Gateway application with the half-duplex controller on the
+Pi (SDR-PL-14, gateway PL-5), then a time-boxed continuous run. Until then neither continuous bidirectional operation nor
+the production Gateway path may be called verified.
