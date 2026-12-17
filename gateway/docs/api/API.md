@@ -102,8 +102,9 @@ Generated from `m17link_vgw/api/__init__.py`. "role" is the minimum role.
 
 **Messages.**
 
-- `POST /api/v1/messages` with `{"station": "4X1ABC", "text": "...", "request_id": "..."}` creates a QUEUED
-  message. `station` may be `@ALL`. Sending the same `request_id` again returns the same message (idempotent).
+- `POST /api/v1/messages` with `{"station": "4X1ABC", "text": "...", "request_id": "...", "priority": "normal"}`
+  creates a QUEUED message. `station` may be `@ALL`. Sending the same `request_id` again returns the same message
+  (idempotent). `priority` is `normal` (default) or `urgent`; see "Queue policy" below.
 - Errors come back as `{"error": <code>, "detail": <text>}`. The codes are listed in the following table.
 
   | Code | Meaning |
@@ -114,7 +115,17 @@ Generated from `m17link_vgw/api/__init__.py`. "role" is the minimum role.
   | `too_long` (422) | more than `max_text_bytes` (800) UTF-8 bytes |
   | `station_blocked` (403) | sending to this station is disabled |
   | `queue_full` (429) | the outgoing queue is full |
+  | `bad_priority` (422) | `priority` is not `normal` or `urgent` |
   | `conflict` / `bad_transition` | the action does not fit the message's state |
+
+- **Every error has the same shape** (`api/__init__.py` exception handlers):
+
+  | Case | Status | Body |
+  |---|---|---|
+  | unknown path / method | 404 / 405 | `{"error": "not_found" \| "method_not_allowed", "detail": ...}` |
+  | request fails validation | 422 | `{"error": "invalid", "detail": ..., "fields": [{"field": "body.text", "problem": ...}]}` |
+  | the radio driver failed | 502 | `{"error": "radio", "detail": <redacted text>}` |
+  | anything unexpected | 500 | `{"error": "internal", "detail": "internal error (see Diagnostics)"}`; the trace goes to the log, never to the client |
 
 - States:
   - CREATED → QUEUED → TRANSMITTING → TRANSMITTED → ACKNOWLEDGED.
@@ -122,6 +133,27 @@ Generated from `m17link_vgw/api/__init__.py`. "role" is the minimum role.
 - TRANSMITTED means the radio sent it, with the evidence `iq_sent`, `radio_reported` or `simulated` in the
   `evidence` field. It does not mean delivered.
 - Only ACKNOWLEDGED, which needs an ACK from the far station, claims delivery.
+
+**Queue policy** (`core/messages.py`, `radio/txgate.py`):
+
+- Order: priority first (`urgent` = 0, `normal` = 5), then age. Voice is never urgent.
+- Capacity: at most `messaging.queue_limit` (200) text messages and `voice.queue_limit` (20) voice messages wait. A
+  new one beyond that is refused with `queue_full` (429); queued messages are never dropped to make room.
+- Expiry: a text message expires `messaging.ttl_s` (3600 s) after it was created, a voice message after
+  `voice.ttl_s` (1800 s), whether held, waiting for arming or waiting for a budget. EXPIRED is final unless an
+  operator retries it.
+- Budgets (persisted in `tx_log`, so a restart does not reset them): `radio.max_tx_per_hour` (120) and
+  `radio.max_airtime_s_per_hour` (360 s). Normal traffic stops at 90 % of either (`messaging.urgent_reserve` 0.1);
+  the last 10 % is kept for urgent messages. A waiting message shows why: `budget`, `airtime_budget`,
+  `budget_reserved`, `not_armed`, `arm_expired`, `tx_disabled`, `inhibited`, `device_not_ready`, `radio_unavailable`.
+- Connectivity loss: while the radio is down, messages wait without using an attempt; the Telegram outbox keeps its
+  order and expires after 6 h.
+- Positions: an inbound position older than the station's current one never replaces it. A Telegram location answer
+  that is still queued is marked EXPIRED ("superseded by a newer position") when a newer one is queued for the same
+  chat and station, and expires after `location.lost_after_s` anyway.
+- `GET /api/v1/status` → `queue.detail`: `depth`, `limit`, `urgent`, `held`, `waiting` (count per reason),
+  `oldest_wait_s`, `ttl_s`, `expired_total`. An alert `queue_congested` is raised when the depth reaches half the
+  limit or the oldest message has waited half its TTL.
 
 **After a restart:**
 
@@ -148,7 +180,9 @@ Generated from `m17link_vgw/api/__init__.py`. "role" is the minimum role.
 
 - `POST /api/v1/radio/arm` succeeds only if `[radio] tx_enabled = true` in the configuration file and the radio is
   not inhibited. Arming lasts `arm_timeout_s`, default 600 s.
-- Arming is not kept across restarts.
+- Arming is not kept across restarts. The TX inhibit is.
+- A transmission that has not returned after its airtime + 10 s is reported failed; TX is disarmed and refused with
+  `tx_stuck` until the driver call returns (alert `tx_stuck`).
 - The simulator is always allowed: it never transmits RF.
 
 ## WebSocket `/api/v1/ws`

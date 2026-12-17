@@ -17,7 +17,8 @@ def main(path: str) -> None:
     lat = ws["latency_ms"]
     out = []
     w = out.append
-    w("# Endurance run of the vehicle gateway (HOST measurement)")
+    prof = d.get("profile")
+    w("# Endurance run of the vehicle gateway (HOST measurement" + (f", profile `{prof}`)" if prof else ")"))
     w("")
     w(f"**Label: {d['label']}.** These numbers come from a development container, **not** from a Raspberry Pi.")
     w("A Pi 5 has a different CPU, memory and storage. PI-5 in the hardware validation matrix is the Pi run.")
@@ -32,6 +33,16 @@ def main(path: str) -> None:
     w(f"| Wall time | {d['duration_s']} s ({p['minutes']} min requested) |")
     w(f"| Simulation time scale | {p['time_scale']}× (simulated stations talk and move {p['time_scale']}× faster) |")
     w(f"| Outgoing text rate | one message every {p['send_every']} s through the REST API |")
+    pp = d.get("profile_params") or {}
+    if pp:
+        w(f"| Urgent text | one every {pp['urgent_every']:g} s |")
+        w(f"| Voice upload | one {pp['voice_seconds']:g} s message every {pp['voice_every']:g} s |")
+        w(f"| Out-of-order position injected | every {pp['ooo_every']:g} s (an older fix after a newer one) |")
+        io, lo = pp.get("internet_outage"), pp.get("link_outage")
+        if io:
+            w(f"| Internet outage (simulated) | at {io[0]:.0%} of the run, {io[1]:g} s |")
+        if lo:
+            w(f"| Radio link outage (simulated) | at {lo[0]:.0%} of the run, {lo[1]:g} s |")
     w(f"| Gateway start to healthy | {d['startup_s']} s |")
     w("")
     w("## Resources")
@@ -47,7 +58,12 @@ def main(path: str) -> None:
     w(f"| CPU after the restart (% of one core) | {d['cpu_percent_of_one_core_after_restart']} |")
     w(f"| Database incl. WAL (MB): first sample / last | {d['db_mb']['first']} / {d['db_mb']['last']} |")
     w(f"| Incoming messages stored / positions stored | {d['incoming_messages_stored']} / {d['positions_stored']} |")
+    g = _growth(d)
+    if g:
+        w(f"| RSS growth after the restart, from +10 min to the end | {g['rss']} |")
+        w(f"| Database growth over the whole run | {g['db']} |")
     w("")
+    _queue_sections(d, w)
     w("## Latency and throughput")
     w("")
     w("| Metric | Value |")
@@ -102,10 +118,87 @@ def main(path: str) -> None:
     w("## How to reproduce")
     w("")
     w("```bash")
-    w(f"python gateway/tests/endurance/run_endurance.py --minutes {p['minutes']:g} --time-scale {p['time_scale']:g} "
+    pr = f"--profile {p['profile']} " if p.get("profile") else ""
+    w(f"python gateway/tests/endurance/run_endurance.py --minutes {p['minutes']:g} {pr}--time-scale {p['time_scale']:g} "
       f"--send-every {p['send_every']:g} --out report.json")
     w("```")
     print("\n".join(out))
+
+
+def _growth(d: dict) -> dict:
+    """Memory slope after warm-up (second process, from 10 min after the restart) and database growth per hour."""
+    smp = d.get("samples") or []
+    if len(smp) < 4:
+        return {}
+    cr = d.get("crash_recovery") or {}
+    # the restart shows as a drop in cpu_s (a new process); take the samples after it
+    cut = next((i for i in range(1, len(smp)) if smp[i]["cpu_s"] < smp[i - 1]["cpu_s"]), 0) if cr else 0
+    tail = smp[cut:]
+    t0 = tail[0]["t_s"] + 600
+    tail = [x for x in tail if x["t_s"] >= t0] or tail
+    out = {}
+    if len(tail) >= 2 and tail[-1]["t_s"] > tail[0]["t_s"]:
+        h = (tail[-1]["t_s"] - tail[0]["t_s"]) / 3600
+        dr = tail[-1]["rss_mb"] - tail[0]["rss_mb"]
+        out["rss"] = (f"{tail[0]['rss_mb']} → {tail[-1]['rss_mb']} MB over {h * 60:.0f} min "
+                      f"({dr / h:+.1f} MB/h)")
+    h = (smp[-1]["t_s"] - smp[0]["t_s"]) / 3600
+    if h > 0:
+        dd = smp[-1]["db_mb"] - smp[0]["db_mb"]
+        out["db"] = f"{smp[0]['db_mb']} → {smp[-1]['db_mb']} MB ({dd / h:+.2f} MB/h, including WAL)"
+    return out
+
+
+def _states(x: dict) -> str:
+    return ", ".join(f"{k} {v}" for k, v in sorted(x.items())) or "none"
+
+
+def _queue_sections(d: dict, w) -> None:
+    q = d.get("queue")
+    if not q:
+        return
+    w("## Queue behaviour")
+    w("")
+    w("| Metric | Value |")
+    w("|---|---|")
+    w(f"| Queue depth: max / at the end | {q['max_depth']} / {q['last_depth']} |")
+    w(f"| Longest wait of the oldest queued message | {q['max_oldest_wait_s']} s |")
+    tb = d.get("tx_budget_check") or {}
+    if tb:
+        w(f"| Transmissions (from tx_log) / most in any 60 min | {tb['transmissions']} / {tb['max_in_any_hour']} "
+          "(limit 120) |")
+        w(f"| Most airtime in any 60 min | {tb['max_airtime_s_in_any_hour']} s (limit 360 s) |")
+    u = d.get("urgent") or {}
+    if u:
+        t = u.get("post_to_transmitted_s") or {}
+        w(f"| Urgent messages: sent / states at the end | {u['sent']} / {_states(u.get('states_at_end') or {})} |")
+        w(f"| Urgent POST → TRANSMITTED (s): n / median / max | {t.get('n')} / {t.get('median')} / {t.get('max')} |")
+    v = d.get("voice") or {}
+    if v:
+        w(f"| Voice messages: posted / states at the end | {v['posted']} / {_states(v.get('states_at_end') or {})} |")
+    w(f"| Refused by the API (code: count) | {_states(d.get('refused') or {})} |")
+    o = d.get("out_of_order_positions") or {}
+    if o:
+        w(f"| Out-of-order positions: injected / newer fix stayed current / older fix shown as current | "
+          f"{o['injected']} / {o['newer_fix_stayed_current']} / **{o['older_fix_shown_current']}** (must be 0) |")
+    w(f"| Telegram outbox states at the end | {_states(d.get('telegram_outbox_states_at_end') or {})} |")
+    outs = d.get("outages") or []
+    if outs:
+        names = ", ".join(f"{x['what']} at {x['down_at_s']:g} s" for x in outs)
+        w(f"| Outages injected | {names} |")
+    w("")
+    qs = d.get("queue_samples") or []
+    if qs:
+        step = max(1, len(qs) // 13)
+        w("Queue over time (every ~" + f"{(qs[min(step, len(qs) - 1)]['t_s'] - qs[0]['t_s']) / 60:.0f}" + " min):")
+        w("")
+        w("| t (min) | depth | oldest wait (s) | held | waiting (reason: count) | voice queued | TX last hour | "
+          "airtime last hour (s) | internet | radio |")
+        w("|---|---|---|---|---|---|---|---|---|---|")
+        for x in qs[::step] + ([qs[-1]] if (len(qs) - 1) % step else []):
+            w(f"| {x['t_s'] / 60:.0f} | {x['depth']} | {x['oldest_wait_s']} | {x['held']} | {x['waiting'] or '-'} | "
+              f"{x['voice']} | {x['tx_last_hour']} | {x['airtime_last_hour_s']} | {x['internet']} | {x['radio']} |")
+        w("")
 
 
 if __name__ == "__main__":
