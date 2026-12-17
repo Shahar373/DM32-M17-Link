@@ -1,0 +1,45 @@
+{
+ "label": "SYNTHETIC",
+ "rows": [
+  {
+   "esn0_db": 6.0,
+   "trials": 200,
+   "genie_fixed": 0.015000000000000013,
+   "acq_bcjr": 0.615,
+   "psp_blind": 0.48,
+   "psp_preamble": 0.405
+  },
+  {
+   "esn0_db": 7.0,
+   "trials": 200,
+   "genie_fixed": 0.0,
+   "acq_bcjr": 0.47,
+   "psp_blind": 0.09499999999999997,
+   "psp_preamble": 0.07499999999999996
+  },
+  {
+   "esn0_db": 8.0,
+   "trials": 200,
+   "genie_fixed": 0.0,
+   "acq_bcjr": 0.365,
+   "psp_blind": 0.030000000000000027,
+   "psp_preamble": 0.020000000000000018
+  },
+  {
+   "esn0_db": 9.0,
+   "trials": 200,
+   "genie_fixed": 0.0,
+   "acq_bcjr": 0.21499999999999997,
+   "psp_blind": 0.0,
+   "psp_preamble": 0.0
+  },
+  {
+   "esn0_db": 10.0,
+   "trials": 200,
+   "genie_fixed": 0.0,
+   "acq_bcjr": 0.125,
+   "psp_blind": 0.0,
+   "psp_preamble": 0.0
+  }
+ ]
+}
