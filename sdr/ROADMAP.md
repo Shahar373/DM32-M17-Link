@@ -24,7 +24,7 @@ No stage is PI_VERIFIED or HARDWARE_VERIFIED. No hardware was used in this sessi
 | S0 | Audit of the receive chain, gateway use, risks | IMPLEMENTED | `docs/AUDIT.md` (A1–A11) | — |
 | S1 | Baseline measurements of the existing decoder | SYNTHETIC_VERIFIED | `results/sweeps/*` (receiver `baseline`) | — |
 | S2 | M17 compatibility, golden vectors, independent reference encoder | SYNTHETIC_VERIFIED, HOST_VERIFIED | `m17ref.py`, `compat-check` (25 checks), `docs/M17_COMPATIBILITY_MATRIX.md` | on-air interop with a DM32 and another M17 implementation (SDR-PL-12) |
-| S3 | Packaging (`pyproject.toml`, `m17link-sdr` entry point, extras) | HOST_VERIFIED, ARM64_CI_VERIFIED (once CI passes) | clean venv install, `doctor` | install on a Pi (SDR-PL-10) |
+| S3 | Packaging (`pyproject.toml`, `m17link-sdr` entry point, extras) | HOST_VERIFIED, ARM64_CI_VERIFIED | clean venv install, `doctor` | install on a Pi (SDR-PL-10) |
 | S4 | Synthetic channel (CNR, CFO, SRO, fading, multipath, adjacent and co-channel, dropouts, DC, IQ imbalance, clipping, phase noise, chunking) | IMPLEMENTED | `channel.py`, `sweep.py`, deterministic seeds | — |
 | S5 | CFO, timing and sensitivity analysis | SYNTHETIC_VERIFIED | `docs/RECEIVER_DSP.md`, `results/estimators` | — |
 | S6 | Receiver improvements: AFC, per-bin background, 6 kHz channel filter | SYNTHETIC_VERIFIED | before/after sweeps, n=100 per point | confirm on air (SDR-PL-05, -06) |
