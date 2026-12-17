@@ -290,12 +290,45 @@ def cmd_analyze(a) -> int:
         b = tx.sms("4Z5ABC", "@ALL", a.text)
         z, rate, label = b.iq, b.rate, "SYNTHETIC"
         syms = waveform.sms_symbols(a.text)
+    if a.psd:
+        if not a.file:
+            print("--psd needs --file (a recording)", file=sys.stderr)
+            return EXIT_USAGE
+        rep = psd_report(z, rate, a.offset, label)
+        _out(a, rep, lambda d: print(json.dumps(d, indent=1, ensure_ascii=False, default=str)))
+        return EXIT_OK
     rep = waveform.analyze_iq(z, rate, a.offset if a.file else 0.0, syms, label=label)
     if a.plot:
         waveform.plot(z, rate, a.plot, a.offset if a.file else 0.0, syms)
         rep["plot"] = a.plot
     _out(a, rep, lambda d: print(json.dumps(d, indent=1, ensure_ascii=False, default=str)))
     return EXIT_OK
+
+
+def psd_report(z, rate: float, offset_hz: float, label: str) -> dict:
+    """Receiver-chain check on a recording (SDR-PL-04): is the floor flat across the channel, how does it compare
+    with its surroundings, and where is the DC spike. Relative dB only."""
+    import numpy as np
+
+    from . import waveform
+    f, p = waveform.welch_psd(z, rate, res_hz=100.0)
+    db = 10 * np.log10(p + 1e-30)
+    rel = f - offset_hz
+    k = max(1, int(round(1000.0 / (f[1] - f[0]))))           # 1 kHz smoothing
+    sm = np.convolve(db, np.ones(k) / k, mode="same")
+    ch = np.abs(rel) <= 6_000
+    near = (np.abs(rel) > 8_000) & (np.abs(rel) <= 30_000)
+    floor_all = float(np.median(db))
+    dc = np.abs(f) <= 2 * (f[1] - f[0])
+    return {"label": label, "rate_hz": rate, "offset_hz": offset_hz, "resolution_hz": round(float(f[1] - f[0]), 1),
+            "channel_flatness_db": round(float(sm[ch].max() - sm[ch].min()), 2) if ch.any() else None,
+            "channel_minus_surroundings_db": round(float(np.median(db[ch]) - np.median(db[near])), 2)
+            if ch.any() and near.any() else None,
+            "channel_minus_band_median_db": round(float(np.median(db[ch]) - floor_all), 2) if ch.any() else None,
+            "dc_spike_above_floor_db": round(float(db[dc].max() - floor_all), 2) if dc.any() else None,
+            "dc_distance_from_channel_hz": abs(offset_hz),
+            "note": "relative dB of the recording (no absolute power). On a terminated input the channel should match "
+                    "its surroundings within about 1 dB; a slope means the analog filter edge is near the channel"}
 
 
 def cmd_make_fixture(a) -> int:
@@ -456,6 +489,8 @@ def register(sub) -> None:
     p.add_argument("--offset", type=float, default=0.0)
     p.add_argument("--ramp-ms", type=float, default=2.0)
     p.add_argument("--plot", help="write a PNG")
+    p.add_argument("--psd", action="store_true",
+                   help="receiver-chain check of a recording (channel flatness, DC spike), not a TX analysis")
     p.add_argument("--json", action="store_true")
     p.set_defaults(f=cmd_analyze)
 

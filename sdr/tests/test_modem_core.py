@@ -336,3 +336,19 @@ def test_cfo_total_reported_at_message_time():
         rx.feed(c)
     rx.close()
     assert len(seen) == 1 and abs(seen[0] - 3600) < 150, seen
+
+
+def test_waveform_reads_ci16_recordings(tmp_path):
+    # regression: read_fixture assumed cf32, while 'run --record' writes ci16_le (half the samples, garbage values)
+    from m17link_sdr import replay, waveform
+    tr = testsig.build(["HELLO"], rate=RATE, offset_hz=OFF, seed=2)
+    p = replay.write_sigmf(tmp_path / "rec", tr.z, RATE, 433.425e6, label="SYNTHETIC", datatype="ci16_le")
+    z, meta = waveform.read_fixture(p)
+    assert len(z) == len(tr.z) and np.max(np.abs(z - tr.z)) < 2e-4
+
+
+def test_psd_report_on_noise():
+    rng = np.random.default_rng(1)
+    z = ((rng.standard_normal(2_500_000) + 1j * rng.standard_normal(2_500_000)) * 0.01).astype(np.complex64)
+    r = labcli.psd_report(z, RATE, OFF, "SYNTHETIC")
+    assert abs(r["channel_minus_surroundings_db"]) < 0.5 and r["channel_flatness_db"] < 1.0

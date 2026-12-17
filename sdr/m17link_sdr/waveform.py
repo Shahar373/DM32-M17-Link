@@ -321,7 +321,15 @@ def read_fixture(path) -> tuple[np.ndarray, dict]:
     if p.suffix in (".sigmf-meta", ".sigmf-data"):
         p = p.with_suffix("")
     meta = json.loads(p.with_name(p.name + ".sigmf-meta").read_text(encoding="utf-8"))
-    z = np.fromfile(p.with_name(p.name + ".sigmf-data"), "<f4").view(np.complex64)
+    from .sources import DTYPES
+    dt = meta.get("global", {}).get("core:datatype") or "cf32_le"
+    if dt not in DTYPES:
+        raise ValueError(f"unsupported SigMF datatype {dt!r} (supported: {', '.join(DTYPES)})")
+    np_dt, scale, bias = DTYPES[dt]
+    # the same conversion as sources.FileSource: lab recordings from 'run --record' are ci16_le
+    raw = np.fromfile(p.with_name(p.name + ".sigmf-data"), np_dt).astype(np.float32)
+    x = (raw - np.float32(bias)) / np.float32(scale)
+    z = x[: len(x) // 2 * 2].view(np.complex64)
     return z, meta
 
 
