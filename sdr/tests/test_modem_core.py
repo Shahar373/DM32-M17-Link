@@ -310,3 +310,14 @@ def test_runner_with_modem_receiver(tmp_path):
     assert len([e for e in ev if e["event"] == "LOCATION"]) == 1
     with pytest.raises(ValueError):
         ReceiverRun(cfg, src, None, receiver="other")
+
+
+def test_afc_is_not_pulled_by_a_strong_adjacent_channel():
+    # regression (found by the campaign): a +40 dB FM signal at +12.5 kHz leaked into the AFC search window and
+    # pulled the estimate (modem 0.72 vs baseline 0.97). The AFC now works on the excess over a per-bin background.
+    sw = sweep.Sweep("aci40", "interferers", [[{"kind": "noise_fm", "offset_hz": 12_500, "rel_db": 40}]], trials=20,
+                     base={"cnr_db": 15}, texts=["mixed"])
+    _, summ = sweep.run([sw], ["baseline", "modem"], base_seed=2026)
+    rate = {s["receiver"]: s["success_rate"] for s in summ}
+    assert rate["modem"] >= rate["baseline"] and rate["modem"] >= 0.85, rate
+    assert all(s["wrong_payload"] == 0 for s in summ)

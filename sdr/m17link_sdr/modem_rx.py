@@ -60,6 +60,11 @@ class SpectralFrontEnd:
         self.wpow = float(np.sum(self.w ** 2))
         self.tail = np.zeros(0, np.complex64)
         self.floor_bin: float | None = None                  # noise power per bin (full-scale units)
+        # per-bin background of the AFC search window (learned while the AFC is idle). The AFC works on the excess
+        # over it, so energy that was there before a burst (an adjacent-channel signal leaking into the window, a
+        # non-flat floor) does not pull the carrier estimate. Flat noise: identical to a scalar floor.
+        self.bg: np.ndarray | None = None
+        self.bg_n = 0
 
     def segments(self, z: np.ndarray) -> np.ndarray:
         """Return per-segment bin powers (k x nfft) for every whole segment in tail + z."""
@@ -245,16 +250,27 @@ class ModemReceiver:
             pk = self.burst["peak_channel_dbfs"]
             self.burst["peak_channel_dbfs"] = self.m["channel_dbfs"] if pk is None else max(pk, self.m["channel_dbfs"])
         if self.afc_enabled:
-            self._afc(p, nf, energetic, seg_start)
+            self._afc(p, nf, seg_start)
         for fn in self.segment_listeners:
             fn(self.seg_pos, energetic, self.m)
 
-    def _afc(self, p: np.ndarray, nf: float, energetic: bool, seg_start: int) -> None:
+    def _afc(self, p: np.ndarray, nf: float, seg_start: int) -> None:
         """idle -> acquiring (energy for 2 segments) -> holding (estimate applied) -> idle (quiet for hang_s).
-        No estimate below the minimum SNR; a held estimate with no sync burst after reacquire_s is re-estimated."""
+        No estimate below the minimum SNR; a held estimate with no sync burst after reacquire_s is re-estimated; after
+        the last re-estimate the energy is taken as background (not M17) and the AFC returns to idle.
+        Energy here is the whitened excess over the per-bin background (``SpectralFrontEnd.bg``)."""
         st = self._afc_state
-        if self.m["segments"] < self.floor_learn:
+        fe = self.fe
+        pw = p[fe.win_mask].astype(np.float64)
+        if fe.bg is None or fe.bg_n < self.floor_learn:
+            fe.bg = pw.copy() if fe.bg is None else fe.bg + (pw - fe.bg) / (fe.bg_n + 1)
+            fe.bg_n += 1
             return
+        bg = np.maximum(fe.bg, max(0.1 * nf, 1e-20))     # digital silence: no 0/0
+        ratio = float(np.mean(pw / bg))
+        energetic = ratio >= (self.off_thr if st != "idle" else self.on_thr)
+        if st == "idle" and not energetic:
+            fe.bg += 0.05 * (pw - fe.bg)
         if st == "idle":
             self._run = self._run + 1 if energetic else 0
             if self._run == 1:
@@ -277,11 +293,18 @@ class ModemReceiver:
                     self._schedule(self.seg_pos, self.prior)
                 return
         if st == "holding":
-            if (not self._synced and self.seg_pos - self._applied_at > self.reacquire
-                    and self._reacquired < 3):
-                self._afc_state, self._acc, self._acc_n = "acquiring", None, 0
-                self._burst_start = seg_start
-                self._reacquired += 1
+            if not self._synced and self.seg_pos - self._applied_at > self.reacquire:
+                if self._reacquired < 3:
+                    self._afc_state, self._acc, self._acc_n = "acquiring", None, 0
+                    self._burst_start = seg_start
+                    self._reacquired += 1
+                else:
+                    # energy that never produced an M17 sync: background (e.g. a steady adjacent signal)
+                    fe.bg = pw.copy()
+                    self.m["afc_background_adopted"] = self.m.get("afc_background_adopted", 0) + 1
+                    self._afc_state, self._burst, self._acc, self._run = "idle", False, None, 0
+                    if self.cfo_applied != self.prior:
+                        self._schedule(self.seg_pos, self.prior)
             return
         # acquiring
         if self._acc is None:
@@ -293,11 +316,10 @@ class ModemReceiver:
             return
         avg, k = self._acc / self._acc_n, self._acc_n
         self._acc = None
-        fe = self.fe
         m = fe.win_mask
-        e = np.maximum(avg[m] - nf, 0.0)
+        e = np.maximum(avg[m] / bg - 1.0, 0.0)          # whitened excess over the background, per bin
         tot = float(e.sum())
-        snr_win = tot / (nf * m.sum() + 1e-30)
+        snr_win = tot / (m.sum() + 1e-30)
         if tot <= 0 or snr_win < self.min_snr_win:
             self._burst_start = self.seg_pos           # keep acquiring on the next segments
             return
