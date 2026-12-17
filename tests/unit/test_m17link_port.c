@@ -89,6 +89,112 @@ static void full_packet(const uint8_t lsf[30], const uint8_t *td, size_t n)
     host(1, 0, b, n + 32);
 }
 
+#if M17L_GW_META
+/* F1-F3, F5 (gateway/docs/integration/FIRMWARE_HANDOFF.md, KISS_INTERFACE.md 2.4) */
+static void rstatus_ch(void *c, m17_tnc_radio_t *o)
+{ (void)c; memset(o, 0, sizeof *o); o->valid = M17_TNC_RS_CHANNEL | M17_TNC_RS_INHIBIT; o->channel_busy = true; o->rx_active = true; }
+static int8_t rssi_fn(void *c) { (void)c; return -93; }
+static const m17l_ops_t OPS_G = {.lock = lk, .unlock = ul, .now_ms = now_ms, .submit_packet = submit, .station = station,
+                                 .radio_status = rstatus_ch, .rx_rssi = rssi_fn};
+
+static void ctl_args(uint8_t op, const uint8_t *a, size_t n)
+{
+    uint8_t b[32]; size_t k = m17l_ctl_build(op, 9, a, n, b, sizeof b); host(0, KISS_CMD_SETHARDWARE, b, k);
+}
+/* F[i] = type byte, then 'M17L' version opcode seq args */
+static bool is_meta(int i) { return F[i][0] == 0x06 && L[i] == 1 + 7 + 6 && F[i][6] == M17L_OP_RX_META; }
+static const uint8_t *meta_args(int i) { return F[i] + 8; }
+
+static void test_gateway_meta(void)
+{
+    m17_tnc_config_t cfg = {0, 0, M17L_CAP_RX_STREAM | M17L_CAP_RX_PACKET | M17L_CAP_TX_PACKET, 10, "test", "next"};
+    /* backward compatibility: a binding without rx_rssi never offers the capability, whatever the profile claims */
+    m17_tnc_config_t claim = cfg; claim.capabilities |= M17L_CAP_GATEWAY_META;
+    m17l_port_init(&P, &OPS_X, &claim);
+    CHECK(!(P.tnc.cfg.capabilities & M17L_CAP_GATEWAY_META));
+    m17l_port_init(&P, &OPS_G, &cfg);
+    CHECK((P.tnc.cfg.capabilities & M17L_CAP_GATEWAY_META) && (P.tnc.cfg.capabilities & M17L_CAP_STATUS_EXT));
+
+    /* GET_INFO without a role: gw_ext_version 1 and role 0 trail the own address; RX gets no RX_META */
+    R.now += 1000;
+    ctl(M17L_OP_GET_INFO);
+    int k = drain();
+    CHECK(k == 1 && F[0][6] == (M17L_OP_GET_INFO | 0x80));
+    CHECK(F[0][L[0] - 2] == M17L_GW_EXT_VERSION && F[0][L[0] - 1] == M17L_ROLE_NONE);
+    CHECK(m17l_port_host_role(&P) == M17L_ROLE_NONE);
+    uint8_t lsf[30], sms[] = {0x05, 'h', 'i', 0};
+    make_lsf(lsf, 0xFFFFFFFFFFFFull, enc("AB1CD"), 3, 0);
+    m17l_port_rx_packet(&P, lsf, sms, sizeof sms);
+    k = drain();
+    CHECK(k == 1 && F[0][0] == 0x10);   /* port 1 only: no unsolicited frame for a host that did not ask */
+
+    /* F5: GET_INFO with the gateway role; the radio echoes it */
+    uint8_t role = M17L_ROLE_GATEWAY;
+    ctl_args(M17L_OP_GET_INFO, &role, 1);
+    k = drain();
+    CHECK(k == 1 && F[0][L[0] - 2] == M17L_GW_EXT_VERSION && F[0][L[0] - 1] == M17L_ROLE_GATEWAY);
+    CHECK(m17l_port_host_role(&P) == M17L_ROLE_GATEWAY);
+
+    /* ref counts every packet forwarded in this port (the SMS above was the first), so the host sees gaps */
+    /* F2 + F3: a location VD (RAW packet, magic 0xD1, type 2) reaches the host on ports 1 and 0, then its RX_META */
+    uint8_t vd[1 + 4 + 11 + 2] = {0x00, 0xD1, 0x02, 0x00, 0x0B, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0xAA, 0xBB};
+    m17l_port_rx_packet(&P, lsf, vd, sizeof vd);
+    k = drain();
+    CHECK(k == 3 && F[0][0] == 0x10 && F[1][0] == 0x00 && is_meta(2));
+    CHECK(L[0] == 1 + 30 + sizeof vd + 2 && memcmp(F[0] + 31, vd, sizeof vd) == 0);
+    CHECK(L[1] == 1 + sizeof vd - 1 && memcmp(F[1] + 1, vd + 1, sizeof vd - 1) == 0);
+    const uint8_t *m = meta_args(2);
+    CHECK(m[0] == M17L_META_PACKET && m[1] == 2 && (int8_t)m[2] == -93 && m[3] == M17L_META_QUALITY_UNKNOWN);
+    CHECK(m[4] == 3 && m[5] == (M17L_META_CRC_OK | M17L_META_LOCATION_VD));
+    uint8_t seq0 = F[2][7];
+    /* an SMS: no location flag, next ref and sequence */
+    m17l_port_rx_packet(&P, lsf, sms, sizeof sms);
+    k = drain();
+    CHECK(k == 2 && is_meta(1) && meta_args(1)[0] == M17L_META_PACKET && meta_args(1)[1] == 3);
+    CHECK(meta_args(1)[5] == M17L_META_CRC_OK && F[1][7] == (uint8_t)(seq0 + 1));
+
+    /* F3: a stream: start after its LSF, end after the loss frame with the quality of every frame heard */
+    uint8_t slsf[30], pay[16] = {0}, chunk[5] = {1, 2, 3, 4, 5};
+    make_lsf(slsf, 0xFFFFFFFFFFFFull, enc("AB1CD"), 7, 0);
+    slsf[13] = (uint8_t)((slsf[13] & 0x80) | 0x05);
+    { uint16_t c = m17kiss_crc16(slsf, 28); slsf[28] = (uint8_t)(c >> 8); slsf[29] = (uint8_t)c; }
+    m17l_port_rx_lsf(&P, slsf);
+    m17l_port_rx_stream(&P, 0, chunk, 0, pay, 0, false);
+    m17l_port_rx_stream(&P, 1, chunk, 1, pay, 9, false);
+    m17l_port_rx_stream(&P, 2, chunk, 2, pay, 2, true);       /* LICH failed: not forwarded, counted as 18 */
+    m17l_port_rx_end(&P);
+    k = drain();
+    CHECK(k == 6 && L[0] == 31 && is_meta(1) && L[2] == 27 && L[3] == 27 && L[4] == 1 && is_meta(5));
+    CHECK(meta_args(1)[0] == M17L_META_STREAM_START && meta_args(1)[1] == 1 && meta_args(1)[4] == 7);
+    CHECK(meta_args(1)[3] == M17L_META_QUALITY_UNKNOWN && meta_args(1)[5] == M17L_META_CRC_OK);
+    CHECK(meta_args(5)[0] == M17L_META_STREAM_END && meta_args(5)[1] == 1 && meta_args(5)[4] == 7);
+    CHECK(meta_args(5)[3] == 50);    /* (0 + 9 + 18) / (3 x 18) = 50 % loss */
+    /* a loss of signal outside a stream (after a packet) has no stream end */
+    m17l_port_rx_end(&P);
+    k = drain();
+    CHECK(k == 1 && L[0] == 1);
+
+    /* F1: the binding's channel activity reaches GET_STATUS, bits 2 and 3, valid 0x20 */
+    ctl(M17L_OP_GET_STATUS);
+    k = drain();
+    CHECK(k == 1 && L[0] == 1 + 7 + M17_TNC_STATUS_V1_LEN + M17_TNC_STATUS_EXT_LEN);
+    const uint8_t *e = F[0] + 1 + 7 + M17_TNC_STATUS_V1_LEN;
+    CHECK((e[1] & (M17_TNC_ST_CHANNEL_BUSY | M17_TNC_ST_RX_ACTIVE)) == (M17_TNC_ST_CHANNEL_BUSY | M17_TNC_ST_RX_ACTIVE));
+    CHECK(e[16] & M17_TNC_RS_CHANNEL);
+
+    /* the role ends with the session: a new host gets no RX_META until it declares itself again */
+    R.now += M17L_SESSION_MS + 100;
+    m17l_port_poll(&P);
+    CHECK(!m17l_port_session(&P) && m17l_port_host_role(&P) == M17L_ROLE_NONE);
+    ctl(M17L_OP_GET_INFO);
+    k = drain();
+    CHECK(k == 1 && F[0][L[0] - 1] == M17L_ROLE_NONE);
+    m17l_port_rx_packet(&P, lsf, vd, sizeof vd);
+    k = drain();
+    CHECK(k == 2 && !is_meta(0) && !is_meta(1));
+}
+#endif
+
 int main(void)
 {
     srand(1);
@@ -321,6 +427,9 @@ int main(void)
     P.tnc.hal.radio_status(P.tnc.hal.ctx, &rs_got);
     CHECK(rs_got.valid == M17_TNC_RS_ZERO_FILL && rs_got.zero_fill == 41);
 
+#if M17L_GW_META
+    test_gateway_meta();
+#endif
     printf("m17link_port: %d checks, %d failures; sizeof(m17l_port_t)=%zu bytes\n", checks, fails, sizeof(m17l_port_t));
     return fails != 0;
 }

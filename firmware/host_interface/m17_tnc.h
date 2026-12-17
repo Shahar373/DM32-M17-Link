@@ -27,6 +27,19 @@
 extern "C" {
 #endif
 
+/* Gateway metadata (F1-F5 of gateway/docs/integration/FIRMWARE_HANDOFF.md, KISS_INTERFACE.md 2.4): the host role, RX_META
+ * and GET_INFO's gateway bytes. A RadioFoundry build (it always defines CONFIG_M17LINK_KISS) has them only with
+ * CONFIG_M17LINK_GW_META=1, so every other image builds the TNC as before; this repository's host builds: on */
+#ifndef M17L_GW_META
+#if defined(CONFIG_M17LINK_GW_META)
+#define M17L_GW_META CONFIG_M17LINK_GW_META
+#elif defined(CONFIG_M17LINK_KISS)
+#define M17L_GW_META 0
+#else
+#define M17L_GW_META 1
+#endif
+#endif
+
 #define M17_TNC_STREAM_QUEUE 4      /* frames buffered ahead of the modem (spec: about 2) */
 #define M17_TNC_UNDERRUN_MS 80
 #define M17_TNC_FRAME_MS 40
@@ -147,6 +160,10 @@ typedef struct {
     uint8_t packet_id, packet_result, packet_refusal;
     bool draining;
     uint32_t drain_zero_fill;
+#if M17L_GW_META
+    uint8_t host_role;         /* M17L_ROLE_*, from GET_INFO's argument; the port clears it when the session ends */
+    uint8_t meta_seq;          /* RX_META sequence (wraps) */
+#endif
 } m17_tnc_t;
 
 void m17_tnc_init(m17_tnc_t *t, const m17_tnc_hal_t *hal, const m17_tnc_config_t *cfg);
@@ -167,6 +184,12 @@ void m17_tnc_rx_lsf(m17_tnc_t *t, const uint8_t lsf[30]);       /* CRC already v
 void m17_tnc_rx_stream(m17_tnc_t *t, const uint8_t lich6[6], uint16_t fn_raw, const uint8_t payload[16]);
 void m17_tnc_rx_packet(m17_tnc_t *t, const uint8_t lsf[30], const uint8_t *type_and_data, size_t len);
 void m17_tnc_rx_lost(m17_tnc_t *t);
+#if M17L_GW_META
+/* RX_META after a forwarded reception: sent only with M17L_CAP_GATEWAY_META and a host that declared the gateway role
+ * (older hosts never see the unsolicited frame). rssi in dBm (M17L_META_RSSI_UNKNOWN), quality 0..100 or 0xFF */
+void m17_tnc_rx_meta(m17_tnc_t *t, uint8_t kind, uint8_t ref, int8_t rssi, uint8_t quality, uint8_t can, uint8_t flags);
+bool m17_tnc_meta_wanted(const m17_tnc_t *t);
+#endif
 
 #ifdef __cplusplus
 }
