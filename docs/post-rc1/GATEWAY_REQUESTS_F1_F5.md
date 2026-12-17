@@ -15,7 +15,7 @@ the `m17link-preview` profile are unchanged. `gateway/` is not changed.
 | F1 | `channel_busy`, `rx_active` in status ext byte 1, valid 0x20 | **Implemented** behind `CONFIG_M17LINK_GW_META`. Busy: squelch open or M17 call; RX active: M17 call. Sampled every 20 ms | `m17link_rf.c` `station()`, `radio_status()` |
 | F2 | Location VD to the host | **Already in place** (no change): every CRC-valid, unencrypted packet with the channel's CAN goes to port 1, RAW packets also to port 0. Location VD is a RAW packet. Now proven by tests, and flagged in RX_META | `m17_air.c` → `m17link_tap_packet()`; tests below |
 | F3 | Capability bit 10, RX_META | **Implemented**, with two deviations (below) | `m17_tnc.c`, `m17link_port.c`, `host/kiss` |
-| F4 | Session stays open while polling; streams on port 2 | **Confirmed in writing** in KISS_INTERFACE.md §2.4 (from the code: `M17L_SESSION_MS` 30 s, any valid KISS frame renews it) | `m17link_port.c` |
+| F4 | Session stays open while polling; streams on port 2 | **Confirmed in writing** in KISS_INTERFACE.md §2.4 (from the code: `M17L_SESSION_MS` 30 s, any valid KISS frame renews it), **with a caution**: polling during a received stream sends in both directions at once on the shared PTT line, a latch risk (see `docs/post-rc1/VOICE_OVER_CABLE.md` §5–6 in PR #26, proposal R2) | `m17link_port.c` |
 | F5 | Host-role byte | **Implemented in the protocol** (GET_INFO argument, echoed). The radio's "GW" indicator is **not** implemented: the role is exposed as `m17l_port_host_role()` for a later UI change | `m17_tnc.c`, `m17link_port.c` |
 
 ## Deviations from the contract (for the gateway session)

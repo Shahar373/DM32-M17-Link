@@ -189,6 +189,14 @@ open: a session opens with any valid KISS frame from the host and closes 30 s af
 GET_STATUS every 0.25 s keeps the session open indefinitely. When it closes, the radio clears its RX queue, disarms
 host TX and forgets the host role.
 
+**Caution (DM32 cable, HARDWARE_UNVERIFIED).** The host's data line is also the radio's PTT line. On another radio with
+the same jack, traffic in both directions at once latched the line low until a power cycle (RadioFoundry
+`docs/spec/gotchas.md` 16.5), and `HARDWARE_PROFILE.md` says the host must not poll during calls. Polling while the
+radio forwards a stream is exactly that pattern. Until hardware check H3 of
+`docs/post-rc1/VOICE_OVER_CABLE.md` (PR #26) passes, a host should stop sending when `rx_active` is set or
+port 2 frames arrive, and resume about 100 ms after the loss frame. A firmware change that keeps the session open
+during a forwarded stream (proposal R2 there) would remove the need to poll.
+
 ## 3. Safety rules the TNC must enforce (firmware requirements)
 
 1. It powers up **disarmed**, and any data frame is dropped and counted as `tx_refused`. Arming cannot be done from
