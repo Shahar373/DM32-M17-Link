@@ -1,0 +1,1100 @@
+{
+ "label": "SYNTHETIC (receiver-filtered noise model, rxfilter.py); HOST timing; not a hardware result",
+ "false_busy": [
+  {
+   "bw_khz": 200.0,
+   "scenario": "idle",
+   "estimator": "wide",
+   "false_busy_segments": 1.0,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "idle",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "idle",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "lo_spike",
+   "estimator": "wide",
+   "false_busy_segments": 1.0,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "lo_spike",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "lo_spike",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "cw_+60k",
+   "estimator": "wide",
+   "false_busy_segments": 1.0,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "cw_+60k",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "cw_+60k",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "adjacent_+25k",
+   "estimator": "wide",
+   "false_busy_segments": 1.0,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "adjacent_+25k",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "adjacent_+25k",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "adjacent_-25k",
+   "estimator": "wide",
+   "false_busy_segments": 1.0,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "adjacent_-25k",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "adjacent_-25k",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "adjacent_both",
+   "estimator": "wide",
+   "false_busy_segments": 1.0,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "adjacent_both",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "adjacent_both",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "tilt_3dB/100k",
+   "estimator": "wide",
+   "false_busy_segments": 0.999,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "tilt_3dB/100k",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "tilt_3dB/100k",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "broadband_+6dB",
+   "estimator": "wide",
+   "false_busy_segments": 1.0,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "broadband_+6dB",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 200.0,
+   "scenario": "broadband_+6dB",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "idle",
+   "estimator": "wide",
+   "false_busy_segments": 0.9997,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "idle",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "idle",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "lo_spike",
+   "estimator": "wide",
+   "false_busy_segments": 0.9997,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "lo_spike",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "lo_spike",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "cw_+60k",
+   "estimator": "wide",
+   "false_busy_segments": 0.9995,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "cw_+60k",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "cw_+60k",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "adjacent_+25k",
+   "estimator": "wide",
+   "false_busy_segments": 0.9995,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "adjacent_+25k",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "adjacent_+25k",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "adjacent_-25k",
+   "estimator": "wide",
+   "false_busy_segments": 0.9995,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "adjacent_-25k",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "adjacent_-25k",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "adjacent_both",
+   "estimator": "wide",
+   "false_busy_segments": 0.9992,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "adjacent_both",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "adjacent_both",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "tilt_3dB/100k",
+   "estimator": "wide",
+   "false_busy_segments": 0.8707,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "tilt_3dB/100k",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "tilt_3dB/100k",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "broadband_+6dB",
+   "estimator": "wide",
+   "false_busy_segments": 1.0,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "broadband_+6dB",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 400.0,
+   "scenario": "broadband_+6dB",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "idle",
+   "estimator": "wide",
+   "false_busy_segments": 0.3398,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "idle",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "idle",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "lo_spike",
+   "estimator": "wide",
+   "false_busy_segments": 0.3364,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "lo_spike",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "lo_spike",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "cw_+60k",
+   "estimator": "wide",
+   "false_busy_segments": 0.3287,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "cw_+60k",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "cw_+60k",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "adjacent_+25k",
+   "estimator": "wide",
+   "false_busy_segments": 0.3113,
+   "idle_share": 0.0013,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "adjacent_+25k",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "adjacent_+25k",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "adjacent_-25k",
+   "estimator": "wide",
+   "false_busy_segments": 0.3108,
+   "idle_share": 0.0013,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "adjacent_-25k",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "adjacent_-25k",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "adjacent_both",
+   "estimator": "wide",
+   "false_busy_segments": 0.2781,
+   "idle_share": 0.0013,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "adjacent_both",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "adjacent_both",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "tilt_3dB/100k",
+   "estimator": "wide",
+   "false_busy_segments": 0.1047,
+   "idle_share": 0.2978,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "tilt_3dB/100k",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "tilt_3dB/100k",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "broadband_+6dB",
+   "estimator": "wide",
+   "false_busy_segments": 1.0,
+   "idle_share": 0.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "broadband_+6dB",
+   "estimator": "local",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  },
+  {
+   "bw_khz": 1000.0,
+   "scenario": "broadband_+6dB",
+   "estimator": "passband",
+   "false_busy_segments": 0.0,
+   "idle_share": 1.0,
+   "reliable_at_end": true
+  }
+ ],
+ "detection": [
+  {
+   "bw_khz": 200.0,
+   "cnr_db": 0,
+   "estimator": "wide",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 0,
+   "cfo_median_hz": 1297.9
+  },
+  {
+   "bw_khz": 200.0,
+   "cnr_db": 0,
+   "estimator": "local",
+   "n": 4,
+   "burst_segments_energetic_ok": 1,
+   "decoded": 0,
+   "cfo_median_hz": 1297.9
+  },
+  {
+   "bw_khz": 200.0,
+   "cnr_db": 0,
+   "estimator": "passband",
+   "n": 4,
+   "burst_segments_energetic_ok": 1,
+   "decoded": 0,
+   "cfo_median_hz": 1297.9
+  },
+  {
+   "bw_khz": 200.0,
+   "cnr_db": 3,
+   "estimator": "wide",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 0,
+   "cfo_median_hz": 659.2
+  },
+  {
+   "bw_khz": 200.0,
+   "cnr_db": 3,
+   "estimator": "local",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 0,
+   "cfo_median_hz": 659.2
+  },
+  {
+   "bw_khz": 200.0,
+   "cnr_db": 3,
+   "estimator": "passband",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 0,
+   "cfo_median_hz": 659.2
+  },
+  {
+   "bw_khz": 200.0,
+   "cnr_db": 6,
+   "estimator": "wide",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 2,
+   "cfo_median_hz": 20.2
+  },
+  {
+   "bw_khz": 200.0,
+   "cnr_db": 6,
+   "estimator": "local",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 2,
+   "cfo_median_hz": 20.2
+  },
+  {
+   "bw_khz": 200.0,
+   "cnr_db": 6,
+   "estimator": "passband",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 2,
+   "cfo_median_hz": 20.2
+  },
+  {
+   "bw_khz": 200.0,
+   "cnr_db": 10,
+   "estimator": "wide",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 4,
+   "cfo_median_hz": 49.2
+  },
+  {
+   "bw_khz": 200.0,
+   "cnr_db": 10,
+   "estimator": "local",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 4,
+   "cfo_median_hz": 49.2
+  },
+  {
+   "bw_khz": 200.0,
+   "cnr_db": 10,
+   "estimator": "passband",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 4,
+   "cfo_median_hz": 49.2
+  },
+  {
+   "bw_khz": 200.0,
+   "cnr_db": 15,
+   "estimator": "wide",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 4,
+   "cfo_median_hz": 54.8
+  },
+  {
+   "bw_khz": 200.0,
+   "cnr_db": 15,
+   "estimator": "local",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 4,
+   "cfo_median_hz": 54.8
+  },
+  {
+   "bw_khz": 200.0,
+   "cnr_db": 15,
+   "estimator": "passband",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 4,
+   "cfo_median_hz": 54.8
+  },
+  {
+   "bw_khz": 400.0,
+   "cnr_db": 0,
+   "estimator": "wide",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 0,
+   "cfo_median_hz": 1298.4
+  },
+  {
+   "bw_khz": 400.0,
+   "cnr_db": 0,
+   "estimator": "local",
+   "n": 4,
+   "burst_segments_energetic_ok": 1,
+   "decoded": 0,
+   "cfo_median_hz": 1298.4
+  },
+  {
+   "bw_khz": 400.0,
+   "cnr_db": 0,
+   "estimator": "passband",
+   "n": 4,
+   "burst_segments_energetic_ok": 1,
+   "decoded": 0,
+   "cfo_median_hz": 1298.4
+  },
+  {
+   "bw_khz": 400.0,
+   "cnr_db": 3,
+   "estimator": "wide",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 0,
+   "cfo_median_hz": 655.5
+  },
+  {
+   "bw_khz": 400.0,
+   "cnr_db": 3,
+   "estimator": "local",
+   "n": 4,
+   "burst_segments_energetic_ok": 2,
+   "decoded": 0,
+   "cfo_median_hz": 655.5
+  },
+  {
+   "bw_khz": 400.0,
+   "cnr_db": 3,
+   "estimator": "passband",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 0,
+   "cfo_median_hz": 655.5
+  },
+  {
+   "bw_khz": 400.0,
+   "cnr_db": 6,
+   "estimator": "wide",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 2,
+   "cfo_median_hz": 13.2
+  },
+  {
+   "bw_khz": 400.0,
+   "cnr_db": 6,
+   "estimator": "local",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 2,
+   "cfo_median_hz": 13.2
+  },
+  {
+   "bw_khz": 400.0,
+   "cnr_db": 6,
+   "estimator": "passband",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 2,
+   "cfo_median_hz": 13.2
+  },
+  {
+   "bw_khz": 400.0,
+   "cnr_db": 10,
+   "estimator": "wide",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 4,
+   "cfo_median_hz": 42.1
+  },
+  {
+   "bw_khz": 400.0,
+   "cnr_db": 10,
+   "estimator": "local",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 4,
+   "cfo_median_hz": 42.1
+  },
+  {
+   "bw_khz": 400.0,
+   "cnr_db": 10,
+   "estimator": "passband",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 4,
+   "cfo_median_hz": 42.1
+  },
+  {
+   "bw_khz": 400.0,
+   "cnr_db": 15,
+   "estimator": "wide",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 4,
+   "cfo_median_hz": 48.0
+  },
+  {
+   "bw_khz": 400.0,
+   "cnr_db": 15,
+   "estimator": "local",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 4,
+   "cfo_median_hz": 48.0
+  },
+  {
+   "bw_khz": 400.0,
+   "cnr_db": 15,
+   "estimator": "passband",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 4,
+   "cfo_median_hz": 48.0
+  },
+  {
+   "bw_khz": 1000.0,
+   "cnr_db": 0,
+   "estimator": "wide",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 0,
+   "cfo_median_hz": 1298.4
+  },
+  {
+   "bw_khz": 1000.0,
+   "cnr_db": 0,
+   "estimator": "local",
+   "n": 4,
+   "burst_segments_energetic_ok": 1,
+   "decoded": 0,
+   "cfo_median_hz": 1298.4
+  },
+  {
+   "bw_khz": 1000.0,
+   "cnr_db": 0,
+   "estimator": "passband",
+   "n": 4,
+   "burst_segments_energetic_ok": 1,
+   "decoded": 0,
+   "cfo_median_hz": 1298.4
+  },
+  {
+   "bw_khz": 1000.0,
+   "cnr_db": 3,
+   "estimator": "wide",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 0,
+   "cfo_median_hz": 655.4
+  },
+  {
+   "bw_khz": 1000.0,
+   "cnr_db": 3,
+   "estimator": "local",
+   "n": 4,
+   "burst_segments_energetic_ok": 2,
+   "decoded": 0,
+   "cfo_median_hz": 655.4
+  },
+  {
+   "bw_khz": 1000.0,
+   "cnr_db": 3,
+   "estimator": "passband",
+   "n": 4,
+   "burst_segments_energetic_ok": 3,
+   "decoded": 0,
+   "cfo_median_hz": 655.4
+  },
+  {
+   "bw_khz": 1000.0,
+   "cnr_db": 6,
+   "estimator": "wide",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 2,
+   "cfo_median_hz": 13.1
+  },
+  {
+   "bw_khz": 1000.0,
+   "cnr_db": 6,
+   "estimator": "local",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 2,
+   "cfo_median_hz": 13.1
+  },
+  {
+   "bw_khz": 1000.0,
+   "cnr_db": 6,
+   "estimator": "passband",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 2,
+   "cfo_median_hz": 13.1
+  },
+  {
+   "bw_khz": 1000.0,
+   "cnr_db": 10,
+   "estimator": "wide",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 4,
+   "cfo_median_hz": 42.0
+  },
+  {
+   "bw_khz": 1000.0,
+   "cnr_db": 10,
+   "estimator": "local",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 4,
+   "cfo_median_hz": 42.0
+  },
+  {
+   "bw_khz": 1000.0,
+   "cnr_db": 10,
+   "estimator": "passband",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 4,
+   "cfo_median_hz": 42.0
+  },
+  {
+   "bw_khz": 1000.0,
+   "cnr_db": 15,
+   "estimator": "wide",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 4,
+   "cfo_median_hz": 47.9
+  },
+  {
+   "bw_khz": 1000.0,
+   "cnr_db": 15,
+   "estimator": "local",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 4,
+   "cfo_median_hz": 47.9
+  },
+  {
+   "bw_khz": 1000.0,
+   "cnr_db": 15,
+   "estimator": "passband",
+   "n": 4,
+   "burst_segments_energetic_ok": 4,
+   "decoded": 4,
+   "cfo_median_hz": 47.9
+  }
+ ],
+ "cost": {
+  "wide": {
+   "s_per_s_of_iq": 0.0588
+  },
+  "passband": {
+   "s_per_s_of_iq": 0.0778
+  }
+ },
+ "gain_step": {
+  "wide": {
+   "busy_s_after_step": 2.001,
+   "busy_s_last_second": 0.999
+  },
+  "wide+notify": {
+   "busy_s_after_step": 2.001,
+   "busy_s_last_second": 0.999
+  },
+  "passband": {
+   "busy_s_after_step": 0.004,
+   "busy_s_last_second": 0.0
+  },
+  "passband+notify": {
+   "busy_s_after_step": 0.004,
+   "busy_s_last_second": 0.0
+  }
+ },
+ "interference_detection": [
+  {
+   "scenario": "adjacent_both",
+   "cnr_db": 3,
+   "estimator": "local",
+   "bursts": 6,
+   "detected": 0
+  },
+  {
+   "scenario": "adjacent_both",
+   "cnr_db": 3,
+   "estimator": "passband",
+   "bursts": 6,
+   "detected": 2
+  },
+  {
+   "scenario": "adjacent_both",
+   "cnr_db": 6,
+   "estimator": "local",
+   "bursts": 6,
+   "detected": 0
+  },
+  {
+   "scenario": "adjacent_both",
+   "cnr_db": 6,
+   "estimator": "passband",
+   "bursts": 6,
+   "detected": 6
+  },
+  {
+   "scenario": "adjacent_both",
+   "cnr_db": 10,
+   "estimator": "local",
+   "bursts": 6,
+   "detected": 0
+  },
+  {
+   "scenario": "adjacent_both",
+   "cnr_db": 10,
+   "estimator": "passband",
+   "bursts": 6,
+   "detected": 6
+  },
+  {
+   "scenario": "cw_+60k",
+   "cnr_db": 3,
+   "estimator": "local",
+   "bursts": 6,
+   "detected": 2
+  },
+  {
+   "scenario": "cw_+60k",
+   "cnr_db": 3,
+   "estimator": "passband",
+   "bursts": 6,
+   "detected": 2
+  },
+  {
+   "scenario": "cw_+60k",
+   "cnr_db": 6,
+   "estimator": "local",
+   "bursts": 6,
+   "detected": 6
+  },
+  {
+   "scenario": "cw_+60k",
+   "cnr_db": 6,
+   "estimator": "passband",
+   "bursts": 6,
+   "detected": 6
+  },
+  {
+   "scenario": "cw_+60k",
+   "cnr_db": 10,
+   "estimator": "local",
+   "bursts": 6,
+   "detected": 6
+  },
+  {
+   "scenario": "cw_+60k",
+   "cnr_db": 10,
+   "estimator": "passband",
+   "bursts": 6,
+   "detected": 6
+  }
+ ]
+}
