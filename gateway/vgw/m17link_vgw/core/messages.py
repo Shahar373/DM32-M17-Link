@@ -295,7 +295,8 @@ class MessageService:
         attempts = m["attempts"] + 1
         self.db.update("messages", "id", mid, {"attempts": attempts, "error": ""})
         self._set(mid, TRANSMITTING, f"attempt {attempts}")
-        frame = TxFrame("text", self.cfg.gateway.callsign, m["station_id"], text=m["text"], ref=mid)
+        frame = TxFrame("text", self.cfg.gateway.callsign, m["station_id"], text=m["text"], ref=mid,
+                        accepted_at=m.get("created_at") or 0.0)
         try:
             res = await self.sched.submit(frame, prio=5)
         except TxRefused as e:

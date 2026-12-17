@@ -10,6 +10,8 @@
 #   release.txt      release, versions, m17link_sdr copies (G7), throttling, temperature
 #   check-config.txt the effective non-secret configuration and its warnings
 #   status.json radio.json autonomy.json  the gateway's own view (radio health, line discipline, G1 channel state)
+#   timing.json      half-duplex timing summary and the last timelines (docs/integration/HALF_DUPLEX_TIMING.md)
+#   receiver.json    which receiver was requested and which runs (baseline | modem), fallbacks, channel state
 #   diagnostics.zip  the gateway's redacted diagnostics export
 #   journal.txt      the service log of the last 6 hours
 #   inspect.txt      inspect.sh (system, ports, radio/SDR services left alone, USB devices)
@@ -62,6 +64,22 @@ fi
 get /status "$OUT/status.json"
 get /radio "$OUT/radio.json"
 get /autonomy "$OUT/autonomy.json"
+if [ -s "$OUT/radio.json" ] && command -v python3 >/dev/null 2>&1; then
+  # read only: pick two views out of the file just fetched
+  if python3 - "$OUT" <<'PYEOF' 2>&1
+import json, sys
+o = sys.argv[1]
+d = json.load(open(o + "/radio.json"))
+h = d.get("health", {}) or {}
+m = h.get("modem", {}) or {}
+json.dump((d.get("scheduler") or {}).get("timing", {}), open(o + "/timing.json", "w"), indent=1, ensure_ascii=False)
+json.dump({"receiver_selection": m.get("receiver_selection"), "receiver": m.get("receiver"),
+           "channel": h.get("channel"), "afc": m.get("afc"), "activity": m.get("activity"),
+           "rx_lo": h.get("rx_lo"), "tx_lo": h.get("tx_lo"), "state": h.get("state"),
+           "tx_check": d.get("tx_check")}, open(o + "/receiver.json", "w"), indent=1, ensure_ascii=False)
+PYEOF
+  then ok "$OUT/timing.json, $OUT/receiver.json"; else warn "could not split radio.json"; fi
+fi
 get /diagnostics/export "$OUT/diagnostics.zip"
 if have_systemd; then
   if journalctl -u "$UNIT" --since "-6 hours" --no-pager > "$OUT/journal.txt" 2>&1; then

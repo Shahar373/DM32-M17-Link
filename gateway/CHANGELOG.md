@@ -2,6 +2,17 @@
 
 ## 0.1.0 integration round: G16 and SDR PR #27 (unreleased, branch `feature/gateway`)
 
+- **oldsdr laboratory integration (operator decisions of 2026-12-17):**
+  - opt-in profile `deployment/raspberry-pi/profiles/oldsdr-lab.toml` (ModemReceiver with AFC, manual RX gain 40 dB,
+    `lo_offset_hz = 50000`, TX correction +3600 Hz as an experimental per-unit value, TX still disabled); no global default
+    changed; tests in `tests/unit/test_oldsdr_profile.py`;
+  - half-duplex timing instrumentation (`radio/timing.py`): queue wait, encoding, radio configuration, waveform, receiver
+    blind time, full RX recovery, end to end; in `GET /api/v1/radio` → `scheduler.timing`; measurement only;
+    [HALF_DUPLEX_TIMING](docs/integration/HALF_DUPLEX_TIMING.md) with the procedure for reducing delays;
+  - offline sample-rate evaluation at common 1.0 and 1.2 MS/s (`tests/lab/eval_sample_rate.py`, SYNTHETIC);
+  - docs: RX-only checklist, SDR dependencies, reliable-messaging proposal (not implemented), evidence collection now saves
+    `timing.json` and `receiver.json`, the profile and checklist ship in the release.
+
 - **Operator hardware report (2026-12-17), documentation only:** the lab path (Pi 5, Pluto Rev.C, DM32-UV on RC1) is
   recorded as LAB_VERIFIED in both directions, in the hardware matrix (LAB-1…LAB-9, PL-1/2/4 revised, new PL-14…PL-16)
   and in [LAB_PATH_INTEGRATION](docs/integration/LAB_PATH_INTEGRATION.md). It is not a validation of this gateway.

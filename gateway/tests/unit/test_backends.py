@@ -119,6 +119,32 @@ async def test_pluto_transmit_one_buffer_with_attenuation(make_cfg, fake_adi):
         await be.stop()
 
 
+async def test_pluto_transmit_records_a_timeline_and_the_receiver_recovery(make_cfg, fake_adi):
+    """Timing instrumentation (measurement only): every step of a burst is marked, in order, and after the burst the
+    receive thread marks the first valid buffer and the receiver being ready again. The Pluto backend does not
+    reconfigure the receive path, and says so."""
+    from m17link_vgw.radio.timing import TxTimeline
+    be, got, dev = await started_pluto(pluto_cfg(make_cfg, tx_enabled=True))
+    try:
+        fr = TxFrame("text", "GW1TST", "4X1ABC", text="timing", airtime_s=0.3)
+        fr.timeline = TxTimeline("t1", "text")
+        r = await be.transmit(fr)
+        assert r.ok
+        m = fr.timeline.marks
+        order = ["encode_start", "encode_done", "rx_suspended", "tx_configured", "iq_submitted", "tx_done_est",
+                 "tx_cleanup_done"]
+        assert all(k in m for k in order), sorted(m)
+        assert [m[k] for k in order] == sorted(m[k] for k in order)
+        assert fr.timeline.waveform_s == pytest.approx(len(dev.tx_buffers[0][0]) / 1_000_000)
+        assert fr.timeline.rx_reconfigured is False
+        await wait_for(lambda: "first_rx_buffer" in fr.timeline.marks, what="first RX buffer after the burst")
+        p = fr.timeline.phases()
+        assert p["receiver_blind_s"] is not None and p["receiver_blind_s"] >= 0.2 - 0.05   # at least the RX guard
+        assert p["tx_function_s"] >= fr.timeline.waveform_s                                  # waveform + cleanup
+    finally:
+        await be.stop()
+
+
 async def test_pluto_without_adi_is_unavailable(make_cfg, monkeypatch):
     monkeypatch.setitem(sys.modules, "adi", None)                   # pyadi-iio not installed
     be = PlutoBackend(pluto_cfg(make_cfg, tx_enabled=True))

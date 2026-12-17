@@ -47,6 +47,24 @@ corrections used, the rx gain and mode, the TX attenuation and the load. They ar
 | PI-5 | soak hours with the simulator: RSS start/end, temperature, `get_throttled` | | `status.json`, `release.txt` |
 | AU-P | Radio → Autonomous session shows "physical_autonomy_not_authorized" with a physical backend | | `autonomy.json` |
 
+## oldsdr laboratory profile (opt-in; see [RX_ONLY_CHECKLIST](RX_ONLY_CHECKLIST.md))
+
+| ID | Step | Result | Evidence |
+|---|---|---|---|
+| OS-1 | profile `profiles/oldsdr-lab.toml` installed; `check-config` OK; `tx_enabled = false`, `autonomy.enabled = false`, `telegram.mode = mock` | | `check-config.txt` |
+| OS-2 | `receiver.json`: requested `modem`, active `modem`, fallbacks 0 | | `receiver.json` |
+| OS-3 | idle channel for 60 s reads `IDLE` (no false busy); `afc.noise_floor_dbfs` stable | | `receiver.json` x3 |
+| OS-4 | DM32 messages decoded by the gateway: ___ of 10 (compare LAB-3: 10 of 10) | | table |
+| OS-5 | the lab bridge was stopped before the gateway started (one owner of the Pluto) | | note |
+
+## Half-duplex timing (after PL-15/PL-16; see [HALF_DUPLEX_TIMING](../integration/HALF_DUPLEX_TIMING.md))
+
+| ID | Step | Result | Evidence |
+|---|---|---|---|
+| TM-1 | `timing.json` saved after at least 20 cycles; `summary` has mean and max for every phase | | `timing.json` |
+| TM-2 | per cycle: did the DM32 decode the gateway's burst? (needed to judge any delay change) | | table of 20 |
+| TM-3 | any delay you changed: old value, new value, both summaries, both decode counts (one change at a time) | | note |
+
 ## Pluto, receive only (`tx_enabled = false`)
 
 | ID | Step | Result | Evidence |

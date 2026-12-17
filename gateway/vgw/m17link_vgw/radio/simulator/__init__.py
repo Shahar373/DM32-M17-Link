@@ -141,8 +141,13 @@ class SimulatorBackend(RadioBackend):
         if self.fail_next_tx > 0:
             self.fail_next_tx -= 1
             return TxResult(False, time.time(), time.time(), 0.0, "simulated radio failure (injected)", simulated=True)
+        frame.mark("encode_start")
+        frame.mark("encode_done")                  # SIMULATION: no real encoding step unless the modem path runs
         prev = self.state
         self.set_state("tx")
+        frame.mark("rx_suspended")
+        for m in ("tx_configured", "iq_submitted"):
+            frame.mark(m)                          # SIMULATION: marks exist so the pipeline is testable; no hardware
         t0 = time.time()
         detail = ""
         try:
@@ -161,8 +166,11 @@ class SimulatorBackend(RadioBackend):
                     return TxResult(False, t0, time.time(), 0.0, detail, simulated=True, evidence="simulated")
             await asyncio.sleep(min(frame.airtime_s, 30.0) / self.cfg.simulation.time_scale)
             self.world.hear(frame.src, frame.dst, frame.kind, frame.text, frame.ref)
+            frame.mark("tx_done_est")
         finally:
             self.set_state(prev if prev not in ("tx",) else "connected")
+            for m in ("tx_cleanup_done", "rx_configured", "first_rx_buffer", "receiver_ready"):
+                frame.mark(m)
         t1 = time.time()
         self.tx_log.append({"at": t1, "kind": frame.kind, "dst": frame.dst, "ref": frame.ref,
                             "airtime_s": frame.airtime_s, "text": frame.text})

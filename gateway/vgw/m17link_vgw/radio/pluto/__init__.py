@@ -28,7 +28,8 @@ import time
 import numpy as np
 
 from ...config import Config
-from ..base import Capabilities, ChannelState, Identity, RadioBackend, RadioError, RxFrame, TxFrame, TxResult
+from ..base import (CHANNEL_MAX_AGE_S, Capabilities, ChannelState, Identity, RadioBackend, RadioError, RxFrame, TxFrame,
+                    TxResult)
 from ..modem import receiver_fallback
 
 TX_SCALE = 2 ** 14 * 0.5       # pyadi-iio expects ±2^14 for full scale on Pluto TX
@@ -125,11 +126,16 @@ class PlutoDevice:
         self.sdr.tx_hardwaregain_chan0 = IDLE_ATTEN
         self._tx_lo_power(False)
 
-    def tx_burst(self, iq: np.ndarray) -> None:
+    def tx_burst(self, iq: np.ndarray, mark=None) -> None:
+        """``mark(name)``: timing marks (measurement only): tx_configured before the driver call, iq_submitted after."""
         s = self.sdr
         self._tx_lo_power(True)
         s.tx_hardwaregain_chan0 = float(self.p.tx_attenuation_db)
+        if mark:
+            mark("tx_configured")
         s.tx(iq)
+        if mark:
+            mark("iq_submitted")
 
     def read(self) -> np.ndarray:
         return self.sdr.rx()
@@ -166,6 +172,8 @@ class PlutoBackend(RadioBackend):
         self._stop = threading.Event()
         self._txing = threading.Event()
         self._rx_guard_until = 0.0
+        self._recovery = None                 # the TxTimeline of the last burst until the receiver is ready again
+        self._last_tl = None                  # ... and until the first frame decoded after it
         self._lock = threading.Lock()
         self.demod = None
         self.mod = None
@@ -206,6 +214,10 @@ class PlutoBackend(RadioBackend):
         self.set_state("stopped")
 
     def _emit(self, f: RxFrame) -> None:
+        tl = self._last_tl
+        if tl is not None and "first_decoded" not in tl.marks:
+            tl.mark("first_decoded")
+            self._last_tl = None
         if self._loop and not self._loop.is_closed():
             asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)
 
@@ -241,6 +253,18 @@ class PlutoBackend(RadioBackend):
                         continue
                     z = (np.asarray(z, dtype=np.complex64) / np.float32(RX_FULL_SCALE)).astype(np.complex64)
                     self.demod.feed(z)
+                    tl = self._recovery
+                    if tl is not None:                 # timing only: how long after a burst the receiver is back
+                        tl.mark("first_rx_buffer")
+                        try:
+                            cs = self.demod.channel_state()   # ready = a known, fresh verdict (busy or idle)
+                            if cs.busy is not None and (cs.age_s is None or cs.age_s <= CHANNEL_MAX_AGE_S):
+                                tl.mark("receiver_ready")
+                                self._recovery = None
+                        except Exception:  # noqa: BLE001
+                            pass
+                        if tl.marks.get("tx_done_est") and time.monotonic() - tl.marks["tx_done_est"] > 60:
+                            self._recovery = None      # give up measuring after a minute
                     p = float(np.mean(np.abs(z) ** 2)) if len(z) else 0.0
                     self.level_dbfs = round(10 * np.log10(p + 1e-12), 1)
             except RadioError as e:
@@ -299,6 +323,7 @@ class PlutoBackend(RadioBackend):
             return fail(f"unsupported: the Pluto backend transmits text and voice, not {frame.kind}")
         if self.state not in ("connected", "rx") or self.mod is None:
             return fail(f"Pluto not ready ({self.state})")
+        frame.mark("encode_start")
         try:
             bb = await asyncio.to_thread(self._baseband, frame)
         except ValueError as e:                  # too long, empty voice, bad mode: refused before anything keys
@@ -313,16 +338,24 @@ class PlutoBackend(RadioBackend):
         except (ValueError, MemoryError) as e:
             return fail(f"rejected: {type(e).__name__}: {e}")
         dur = len(iq) / self.cfg.radio.pluto.sample_rate
+        frame.mark("encode_done")
+        tl = frame.timeline
+        if tl is not None:
+            tl.waveform_s, tl.samples, tl.sample_rate = dur, len(iq), float(self.cfg.radio.pluto.sample_rate)
         t0 = time.time()
         self._txing.set()
+        frame.mark("rx_suspended")
         self.set_state("tx")
         try:
             def _go():
                 with self._lock:
-                    self.dev.tx_burst(iq)
+                    self.dev.tx_burst(iq, frame.mark)
                 time.sleep(dur + 0.05)
+                frame.mark("tx_done_est")
                 with self._lock:
                     self.dev.tx_idle()
+                frame.mark("tx_cleanup_done")
+                frame.mark("rx_configured")      # the receive path is not reconfigured by the gateway
             await asyncio.to_thread(_go)
             ok, detail = True, f"{len(iq)} samples sent ({dur:.2f} s)"
         except Exception as e:  # noqa: BLE001
@@ -334,6 +367,9 @@ class PlutoBackend(RadioBackend):
                     pass
         finally:
             self._rx_guard_until = time.monotonic() + POST_TX_GUARD_S
+            if tl is not None:
+                self._last_tl = tl
+                self._recovery = tl             # first_rx_buffer, receiver_ready, first_decoded: the RX thread
             self._txing.clear()
             self.set_state("connected" if self.dev.sdr is not None else "reconnecting")
         return TxResult(ok, t0, time.time(), dur if ok else 0.0, detail, evidence="iq_sent" if ok else "")

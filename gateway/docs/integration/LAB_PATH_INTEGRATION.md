@@ -44,33 +44,34 @@ demonstration (see the matrix, LAB-10…LAB-14).
 |---|---|---|---|
 | Channel | `frequency_hz`, default 433475000 | 431850000 Hz | configuration only |
 | RX sample rate | `pluto.sample_rate`, 1000000 | 1000000 | same |
-| **TX sample rate** | the same `pluto.sample_rate` (one value for the device and the modulator) | **1200000** | **differs.** The gateway has no separate TX rate. See decision D1 |
-| RX LO offset | `lo_offset_hz = 100000` (RX tuned that far below the channel) | −50000 Hz | the sign and meaning in the lab script are not known; compare with the convention in `config/example.toml` before setting anything |
+| **TX sample rate** | the same `pluto.sample_rate` (one value for the device and the modulator) | 1200000 (then back to 1000000 for RX) | differs; a historical choice per the operator, not a requirement. See D1 |
+| RX LO offset | `lo_offset_hz` (default 100000; RX tuned that far below the channel) | `rx_lo = FREQ - 50000` (readback 431799998 Hz) | the same as `lo_offset_hz = 50000`; no sign conflict (operator-confirmed). Set in the oldsdr profile only |
 | TX frequency correction | `tx_freq_correction_hz = 0` | +3600 Hz | hardware-specific to this Pluto, never a default; the gateway's sign convention is in `config/example.toml` |
 | RX frequency correction | `rx_freq_correction_hz = 0` | not reported | ask the operator |
 | RF bandwidth | 200000 | 200000 | same |
-| **RX gain** | `slow_attack` (AGC), 40 dB | **manual, 40 dB** | **differs.** `rx_gain_mode = "manual"` is already supported by the gateway; see decision D2 |
+| RX gain | default `slow_attack` (AGC), 40 dB | manual, 40 dB | the oldsdr profile sets `manual`; the global default is unchanged. See D2 |
 | AFC | opt-in `receiver = "modem"` (baseline has none) | enabled | the gateway's default receiver has no AFC |
 | Noise reference | baseline: the decoder's carrier flag; modem: the ActivityDetector's own noise-floor estimate | local, 18–35 kHz | the lab's estimate is its own; not the same code |
 | Listen before talk | G1: only a fresh, consistent, known idle report clears the channel | enabled | same intent |
 | TX attenuation | `-30 dB` | not reported | ask the operator |
 | TX function time | scheduler records TX time | 1669 ms mean (1654…1684, 3 samples) | the lab figure is the TX function only |
 
-## 3a. Decisions this needs (nothing is changed before the operator or the owner chooses)
+## 3a. Operator decisions (2026-12-17) and what they changed
 
-- **D1, TX sample rate.** The lab transmitted at 1.2 MS/s and received at 1 MS/s. The AD936x shares one sample-rate
-  setting between RX and TX, so the lab bridge must change it between receiving and transmitting; that would belong to the
-  1.67 s TX time. The gateway keeps one rate. Options: keep 1 MS/s for both (what the gateway does; the first Pi run will
-  show whether the DM32 decodes it), or add a per-direction rate with a switch step. Adding the switch changes the
-  half-duplex sequence, so it needs the lab script to be read first. Not implemented.
-- **D2, RX gain mode.** The report ties the end of the persistent busy channel to *manual* gain together with a local
-  noise-floor estimate; the AGC hypothesis is still open. The gateway default stays `slow_attack` (one lab Pluto is not a
-  reason to change a default). For PL-14 the operator can set `rx_gain_mode = "manual"` in their own config and record
-  which receiver was used; if the channel then reads busy without cause, try the opt-in modem receiver, which estimates
-  its own noise floor.
-- **D3, what "acknowledgement" means.** The lab bridge has none. The gateway's selected architecture (addressed delivery
-  acknowledgements, bounded retries, duplicate suppression) is implemented and SIMULATION_VERIFIED; no part of it has met
-  a radio. A Telegram "delivery accepted" is the Bot API accepting a message, not delivery to a person or to a radio.
+- **D1, sample rate: decided.** No separate RX/TX rate configuration as a production requirement. The lab's 1.0 / 1.2 MS/s
+  split is a historical implementation choice, not a hardware requirement. The lab bridge sets `sample_rate` to 1000000 for
+  RX, 1200000 for TX, then back to 1000000; its TX function also contains two intentional sleeps (0.5 s after TX
+  configuration, 0.6 s after submission): **1100 ms of the 1669 ms mean is sleep.** Order of investigation: (A) a common
+  1.2 MS/s, (B) a common 1.0 MS/s, (C) separate rates only on physical evidence. 1.2 MS/s has 250 samples per symbol and an
+  integer ratio of 25 to the 48 kHz baseband. The software side is evaluated offline on synthetic IQ in
+  [SAMPLE_RATE_EVALUATION](../reports/SAMPLE_RATE_EVALUATION.md); hardware compatibility is **not** claimed from it.
+- **D2, gain and receiver: decided.** The initial physical integration uses manual RX gain (40 dB) and the opt-in
+  ModemReceiver, in a dedicated profile for `oldsdr` (`deployment/raspberry-pi/profiles/oldsdr-lab.toml`). No global default
+  changed. The LO convention is confirmed: the lab's `rx_lo = FREQ - 50000` is `lo_offset_hz = 50000` here, no sign conflict.
+- **D3, acknowledgements.** The selected architecture (addressed acknowledgements, bounded retries, duplicate suppression) is
+  proposed in [RELIABLE_MESSAGING_PROPOSAL](RELIABLE_MESSAGING_PROPOSAL.md); nothing is implemented, and a broadcast or plain
+  SMS is never retried automatically.
+- **D4, noise reference.** The permanent fix belongs to the SDR session; see [SDR_DEPENDENCIES](SDR_DEPENDENCIES.md).
 
 ## 4. Order of integration (each step keeps every safety control)
 

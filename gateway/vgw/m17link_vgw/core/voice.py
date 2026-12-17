@@ -275,7 +275,8 @@ class VoiceService:
         self._set(v["id"], TRANSMITTING, "")
         try:
             res = await self.sched.submit(TxFrame("voice", self.cfg.gateway.callsign, v["station_id"],
-                                                  voice_frames=frames, voice_mode=v["codec_mode"], ref=v["id"]),
+                                                  voice_frames=frames, voice_mode=v["codec_mode"], ref=v["id"],
+                                                  accepted_at=v.get("created_at") or 0.0),
                                           prio=7)
         except TxRefused as e:
             # the gate closed between the check and key-up: not an attempt (as for text messages)

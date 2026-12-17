@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from ..aio import stop_task, wait_within
 from ..events import EventBus
 from .base import CHANNEL_MAX_AGE_S, RadioBackend, TxFrame, TxResult, channel_verdict
+from .timing import TimelineLog, TxTimeline
 from .txgate import GateDecision, TxGate
 
 FRAME_S = 0.040          # one M17 frame: 192 symbols at 4800 Bd
@@ -71,6 +72,7 @@ class RadioScheduler:
     def __init__(self, backend: RadioBackend, gate: TxGate, bus: EventBus, *, max_tx_seconds: float,
                  max_voice_seconds: float, min_gap_s: float, channel_clear_timeout_s: float):
         self.backend = backend
+        self.timing = TimelineLog()
         self.gate = gate
         self.bus = bus
         self.max_tx_seconds = max_tx_seconds
@@ -160,6 +162,10 @@ class RadioScheduler:
             fut.set_exception(TxRejected("stopped", "the scheduler is not running"))
             return fut
         job = _Job(prio, next(self._seq), frame, fut)
+        tl = TxTimeline(frame.ref, frame.kind, simulated=not self.backend.physical)
+        tl.mark_wall("accepted", frame.accepted_at)
+        tl.mark("submitted")
+        frame.timeline = tl
         if frame.ref:
             self._refs[frame.ref] = job
         self._q.put_nowait(job)
@@ -236,8 +242,14 @@ class RadioScheduler:
 
     async def _one(self, job: _Job) -> TxResult:
         f = job.frame
+        tl = f.timeline
+        if tl is not None:
+            tl.mark("dequeued")
+            self.timing.add(tl)
         # listen before talk: a fresh, consistent "clear"; then the minimum gap; then the same verdict again right
         # before key-up (the channel may have changed while we waited for the gap)
+        if tl is not None:
+            tl.mark("clear_wait_start")
         for _ in range(3):
             await self._wait_clear()
             gap = self.min_gap_s - (time.monotonic() - self._last_tx_end)
@@ -252,6 +264,8 @@ class RadioScheduler:
                     raise TxRefused(GateDecision(False, code, why))
                 self.stats["busy_timeouts"] += 1
                 raise TxRejected(code, why)
+        if tl is not None:
+            tl.mark("clear_granted")
         if job.cancelled:
             raise TxRejected("cancelled", "cancelled before transmission")
         # the gate, immediately before key-up
@@ -283,8 +297,12 @@ class RadioScheduler:
         finally:
             self.tx_active = None
             self._last_tx_end = time.monotonic()
+            if tl is not None:
+                tl.mark("returned")
         # what counts against the budgets: the measured airtime, or the estimate when the backend reported none
         # (a failed transmission may still have put RF out, so it counts too)
+        if tl is not None:
+            tl.ok = res.ok
         counted = res.airtime_s if res.airtime_s > 0 else f.airtime_s
         self.gate.note_tx(counted)
         for fn in self.tx_hooks:
@@ -323,5 +341,6 @@ class RadioScheduler:
     def to_dict(self) -> dict:
         return {"depth": self.depth, "stuck": self.stuck, "on_air": self.tx_active.ref if self.tx_active else None,
                 "stats": dict(self.stats), "last_result": self.last_result, "queue": self.queue_view(),
+                "timing": self.timing.to_dict(),
                 "limits": {"max_tx_seconds": self.max_tx_seconds, "max_voice_seconds": self.max_voice_seconds,
                            "min_gap_s": self.min_gap_s}}

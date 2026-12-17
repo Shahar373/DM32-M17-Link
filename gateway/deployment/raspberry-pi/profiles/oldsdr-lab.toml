@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: MIT
+# OPT-IN laboratory profile for the operator's Raspberry Pi 5 "oldsdr" with one ADALM-PLUTO (operator decision,
+# 2026-12-17). It is NOT a production default and changes no default in the code. Copy it to
+# /etc/m17link-gateway/vehicle-gateway.toml only on that Pi, only for the physical integration steps in
+# docs/hardware/RX_ONLY_CHECKLIST.md, and only when you are present.
+#
+# Evidence label of every value below: the operator's laboratory bridge (LAB-10..LAB-14 in the hardware matrix), not this
+# gateway application. Nothing here has been run on hardware by the gateway.
+#
+# Safety, unchanged:
+#   * radio.tx_enabled = false. Transmitting needs YOU to set it true (PL-15) AND an administrator to arm at run time.
+#   * autonomy.enabled = false, and physical unattended transmission is refused in code anyway.
+#   * telegram.mode = "mock": no real Telegram message is sent until you choose "live" (PL-14 uses the mock first).
+#   * The unknown-channel TX inhibition (G1) is not configurable and is not weakened by anything here.
+#
+# Validate:  m17link-vgw check-config --config /etc/m17link-gateway/vehicle-gateway.toml
+
+[gateway]
+callsign = "SHAHAR-2"               # the gateway's own (source) callsign
+name = "oldsdr lab"
+data_dir = "/var/lib/m17link-gateway/vehicle"
+
+[server]
+host = "127.0.0.1"
+port = 8480
+static_dir = "/opt/m17link-gateway/current/web"
+
+[radio]
+backend = "pluto"
+receiver = "modem"                  # ModemReceiver with AFC: opt-in, laboratory reference. Falls back to baseline on failure
+frequency_hz = 431850000
+can = 0
+tx_enabled = false                  # <- keep false for the RX-only checklist; set true yourself only for PL-15
+arm_timeout_s = 600
+max_tx_seconds = 10.5
+min_tx_gap_s = 1.0
+max_tx_per_hour = 120
+max_airtime_s_per_hour = 360
+
+[radio.pluto]
+uri = "usb:"                        # direct IIO (the lab used a direct IIO connection); or "ip:192.168.2.1"
+sample_rate = 1000000               # common RX/TX rate. 1.2 MS/s is under evaluation (docs/reports/SAMPLE_RATE_EVALUATION.md)
+rx_gain_mode = "manual"             # laboratory reference: manual. AGC returned a persistent busy channel in the lab
+rx_gain_db = 40.0
+tx_attenuation_db = -30.0           # start here; raise only into a dummy load / measured setup
+rx_rf_bandwidth_hz = 200000
+tx_rf_bandwidth_hz = 200000
+# Convention: rx_lo = frequency - lo_offset_hz + rx_freq_correction_hz. The lab script sets rx_lo = FREQ - 50000
+# (device readback 431799998 Hz), so the equivalent here is lo_offset_hz = 50000 (no sign conflict).
+lo_offset_hz = 50000
+rx_freq_correction_hz = 0
+# +3600 Hz is this ONE Pluto's experimental per-unit value (it was measured as a TX error). Never a default; never copy
+# it to another unit. tx_lo = frequency + tx_freq_correction_hz (the operator's lab uses the same value).
+tx_freq_correction_hz = 3600
+max_tx_iq_mb = 256
+
+[messaging]
+max_text_bytes = 800
+ttl_s = 3600
+max_attempts = 3                    # bounded retries apply to addressed messages only; no automatic repeat of a broadcast SMS
+queue_limit = 200
+urgent_reserve = 0.1
+hold_queued_after_restart = true
+
+[telegram]
+enabled = true
+mode = "mock"                       # "live" needs token_file; switch only when you decide to (PL-14 first with the mock)
+# token_file = "/etc/m17link-gateway/vehicle-telegram.token"   # chmod 600; never in Git
+allowed_users = []
+admin_users = []
+
+# [[telegram.routes]]
+# chat_id = 0                        # your own chat id
+# station = "SHAHAR-1"               # the DM32's callsign (remote)
+
+[location]
+sharing_enabled = false
+
+[security]
+auth_required = true
+token_file = "/var/lib/m17link-gateway/vehicle/tokens.json"
+
+[autonomy]
+enabled = false

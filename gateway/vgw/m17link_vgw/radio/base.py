@@ -154,6 +154,17 @@ class TxFrame:
     vd_id: int | None = None
     ref: str = ""                            # message / voice id
     airtime_s: float = 0.0                   # estimated by the scheduler before it keys up
+    accepted_at: float = 0.0                 # wall time the message was accepted (timing only; 0 = unknown)
+    timeline: object | None = field(default=None, compare=False, repr=False)   # radio.timing.TxTimeline
+
+    def mark(self, name: str) -> None:
+        """Record a timing mark when the scheduler attached a timeline (measurement only; never raises)."""
+        t = self.timeline
+        if t is not None:
+            try:
+                t.mark(name)
+            except Exception:  # noqa: BLE001
+                pass
 
 
 @dataclass
