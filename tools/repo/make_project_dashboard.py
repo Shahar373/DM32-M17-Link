@@ -62,7 +62,7 @@ def chip(s):
            "SIMULATION_VERIFIED": "info", "IMPLEMENTED": "info", "DESIGN_ONLY": "muted", "PAUSED": "paused",
            "SUPERSEDED": "muted", "NOT_VERIFIED": "warn", "NOT VERIFIED": "warn", "OPEN": "warn",
            "IN_PROGRESS": "info", "BLOCKED": "bad", "BLOCKED_BY_HARDWARE": "bad", "FAIL": "bad", "PARTIAL": "warn",
-           "PENDING": "warn", "HARDWARE": "ok", "HOST": "info"}.get(s, "muted")
+           "PENDING": "warn", "BUG": "bad", "HARDWARE": "ok", "HOST": "info"}.get(s, "muted")
     return f'<span class="chip {cls}"><bdi>{e(s)}</bdi></span>'
 
 
@@ -123,7 +123,7 @@ def hardware():
             if len(r) <= hi:
                 continue
             c = r[hi].upper()
-            st = next((w for w in ("PAUSED", "BLOCKED", "PARTIAL", "FAIL", "NOT VERIFIED", "PASS") if w in c), "OTHER")
+            st = next((w for w in ("PAUSED", "BLOCKED", "PARTIAL", "FAIL", "BUG", "PENDING", "NOT VERIFIED", "PASS") if w in c), "OTHER")
             counts[st] = counts.get(st, 0) + 1
             total += 1
     return {"counts": counts, "total": total}
