@@ -41,20 +41,50 @@ The generator mixes several kinds of traffic:
 
 The run fails on any false detection or any accepted damaged transmission.
 
-| | Accelerated (seed 2026) | Real time (seed 17) |
+| | Accelerated (seed 2026, corrected generator) | Real time (seed 17, before the correction) |
 |---|---|---|
-| Signal / wall time | 3600.1 s / 390.5 s (9.0× real time) | REALTIME_PENDING |
-| CPU share of real time | 10.8 % | REALTIME_PENDING |
-| Clean texts decoded exactly | 1725 / 1725 | REALTIME_PENDING |
-| Texts through a dropout | 177 / 177 | REALTIME_PENDING |
-| Damaged transmissions accepted | 0 of 429 (221 truncated, 208 corrupted) | REALTIME_PENDING |
-| False detections | 0 | REALTIME_PENDING |
-| Voice streams, frames missing | 291 / 291, 0 missing (19 375 frames) | REALTIME_PENDING |
-| RSS first / last / max | 281 / 177 / 338 MB | REALTIME_PENDING |
-| Longest block | 9.9 ms | REALTIME_PENDING |
-| Max lag behind live | — (not paced) | REALTIME_PENDING |
+| Signal / wall time | 3601.0 s / 390.6 s (9.2× real time) | 3600.4 s / 3600.4 s (paced at 1.0×) |
+| CPU share of real time | 10.8 % | 13.8 % |
+| Clean texts decoded exactly | 1727 / 1727 | 1611 / 1611 |
+| Texts through a dropout | 177 / 177 | 185 / 187 (decoding is allowed, not required) |
+| Damaged transmissions accepted | 0 of 429 (221 truncated, 208 corrupted) | **1 flagged** of 401 (208 truncated, 193 corrupted): an exact, CRC-valid FEC recovery of a frame cut 10–15 ms before its end, not accepted damage (section 3.1) |
+| False detections | 0 | 0 |
+| Voice streams, frames missing | 291 / 291, 0 missing (19 375 frames) | 319 / 319, 0 missing (20 525 frames) |
+| RSS first / last / max | 281 / 192 / 338 MB | 176 / 206 / 296 MB |
+| Longest block | 17.2 ms | 17.3 ms |
+| Max lag behind live | — (not paced) | 0.27 s |
 
 RSS does not grow over the hour. Peak RSS is not attributed between the generator and the receiver (KNOWN_ISSUES S17).
+
+### 3.1 The one flagged transmission in the real-time run
+
+The real-time run (seed 17, generator at commit `090a77c`) flagged one transmission as "accepted damaged". It was
+investigated, and the result is committed exactly as measured (`results/endurance/realtime_1h_1MSps.json`):
+
+- **The transmission:** segment 1045, a *truncated* copy of the two-frame text `frame_boundary_24`.
+- **Reproduced:** the same stream fed without pacing gives the same count, so this is not a timing effect.
+- **Decoded alone:** the segment decodes to **exactly the transmitted payload with a valid CRC**. No wrong text was
+  ever produced (0 false detections).
+- **Cause:** the generator cut "at least 10 ms before the last payload frame ends". Measured over 20 seeds at CNR 18
+  for each cut (SYNTHETIC, both receivers):
+
+  | Missing from the end of the final frame | Decoded: baseline / modem | Wrong |
+  |---|---|---|
+  | 0 ms (only the EOT cut; n=100) | 99 / 99 % | 0 |
+  | 2–6 ms | 100 / 100 % | 0 |
+  | 8 ms | 60 / 65 % | 0 |
+  | 10 ms | 40 / 45 % | 0 |
+  | 12–15 ms | 5–10 % | 0 |
+  | 20 ms or more | 0 / 0 % | 0 |
+
+  Through the FEC, a frame missing its last 6–15 ms is usually still recoverable. The generator labelled those cuts as
+  damage. The receiver behaved correctly; the label was wrong. This is the same kind of mislabelling as the EOT cut
+  fixed earlier.
+- **Fix:** the generator now cuts at least 20 ms (half a frame) before the end. The pass criterion is unchanged.
+- **Replay:** the same seed-17 hour with the corrected generator (same segment schedule: 208 truncated, 193 corrupted)
+  gives 0 damaged accepted and 0 false detections, with 1612 / 1612 exact
+  (`results/endurance/accelerated_1h_1MSps_seed17_replay.json`, SYNTHETIC, not paced).
+- **Accelerated seed-2026 column:** rerun with the corrected generator.
 
 ## 4. On a Raspberry Pi (SDR-PL-10)
 

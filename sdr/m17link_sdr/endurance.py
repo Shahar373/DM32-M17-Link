@@ -86,9 +86,12 @@ class Generator:
             text = TEXTS[int(self.rng.integers(len(TEXTS)))]
             z = self._iq_text(text, 1)
             f0, f1 = self._payload_span(z)
-            # cut inside the payload frames (at least 10 ms before the last frame ends): the packet is incomplete.
-            # A cut in the EOT would leave every payload frame intact, and accepting that is correct, not damage.
-            z = z[: int(float(self.rng.uniform(f0, f1 - 0.010)) * self.rate)]
+            # cut inside the payload frames, at least 20 ms (half a frame) before the last frame ends: the packet is
+            # incomplete. A cut in the EOT leaves every payload frame intact, and accepting that is correct, not
+            # damage. Measured (SYNTHETIC, CNR 18, both receivers): with the last 6-15 ms of the final frame missing,
+            # the FEC still rebuilds the exact payload with a valid CRC; with 20 ms or more missing, never. A 10 ms
+            # margin labelled such FEC recoveries as damage (sdr/docs/PERFORMANCE.md).
+            z = z[: int(float(self.rng.uniform(f0, f1 - 0.020)) * self.rate)]
             desc |= {"kind": "truncated", "text": text, "expected": False}
         elif r < 0.79:
             text = TEXTS[int(self.rng.integers(len(TEXTS)))]
