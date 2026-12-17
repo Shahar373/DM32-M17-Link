@@ -78,3 +78,7 @@ add_executable(test_m17l_location_v2 ${M17L_LOC_SRC})
 target_include_directories(test_m17l_location_v2 PRIVATE ${M17L_APPS})
 target_compile_definitions(test_m17l_location_v2 PRIVATE M17L_VD_LOC_V2=1)
 add_test(NAME m17l_location_v2_unit COMMAND test_m17l_location_v2)
+# Automatic position reports (post-RC1 proposal, docs/post-rc1/HANDHELD_GPS_REPORTING.md): a pure decision function, host only
+add_executable(test_m17l_posrep test_m17l_posrep.c ${PROJECT_SOURCE_DIR}/firmware/apps/m17l_posrep.c)
+target_include_directories(test_m17l_posrep PRIVATE ${PROJECT_SOURCE_DIR}/firmware/apps)
+add_test(NAME m17l_posrep_unit COMMAND test_m17l_posrep)
