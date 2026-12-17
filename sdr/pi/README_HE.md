@@ -148,3 +148,9 @@ KEEP_IQ=1 sdr/pi/rx_validate.sh --live ~/rx_validation.toml --i-confirm-receive-
 
 שלחו את קובץ ה-`.tar.gz`. הוא כולל את `system.txt` (דגם ה-Pi, מערכת ההפעלה, הטמפרטורה), את כל קובצי ה-JSON ואת
 `run.log`. הוא לא כולל טוקנים ולא קובצי IQ, אלא אם הרצתם עם `KEEP_IQ=1`.
+
+## מקור pyadi-iio (ללא SoapySDR)
+
+ב-Debian 13 אין חבילת `soapysdr-module-plutosdr`. השלב החי של `rx_validate.sh` משתמש עכשיו במקור `pluto_iio`
+(‏pyadi-iio ישירות, קליטה בלבד, אין כתיבה לשום פרמטר TX). לקבלת SoapySDR: `LIVE_SOURCE=pluto`. פרטים והוכחה שהוצגה
+על ידי המפעיל: `sdr/docs/PLUTO_IIO_RECEPTION.md`.
