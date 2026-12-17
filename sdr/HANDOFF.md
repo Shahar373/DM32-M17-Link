@@ -3,7 +3,7 @@
 Template from `docs/development/PARALLEL_SESSIONS.md`. The other sessions running at the same time were Session 1
 (DM32 firmware) and Session 2 (gateway, Telegram, web, DB, deployment).
 
-- **Branch and last commit:** `feature/sdr-modem` @ the PR head; PR → `develop` (not merged). Based on `develop` @
+- **Branch and last commit:** `feature/sdr-modem` @ the PR head; PR [Shahar373/DM32-M17-Link#27](https://github.com/Shahar373/DM32-M17-Link/pull/27) → `develop` (not merged). Based on `develop` @
   `b7d2421`, which has not moved.
 - **Done (with evidence label):**
   - `ModemReceiver`: AFC ±8 kHz, per-bin background, 6 kHz channel filter, `cfo_total_hz` and `offset_total_hz`.

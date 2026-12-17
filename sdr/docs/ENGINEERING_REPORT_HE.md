@@ -48,7 +48,7 @@
 |---|---|
 | ענף | `feature/sdr-modem` (נדחף) |
 | בסיס | `develop` @ `b7d2421`. `develop` לא זז מאז, והענף מתמזג בלי קונפליקטים |
-| PR | אל `develop`. **לא ממוזג** |
+| PR | [Shahar373/DM32-M17-Link#27](https://github.com/Shahar373/DM32-M17-Link/pull/27) אל `develop`. **לא ממוזג** |
 | שינויים מחוץ ל-`sdr/` | קובץ אחד חדש: `.github/workflows/sdr-modem-ci.yml` |
 | לא נגעתי ב- | `firmware/`, `gateway/`, `core/`, `host/`, `studio/`, תיעוד ברמת השורש, workflows קיימים, `firmware/upstream.lock` |
 
