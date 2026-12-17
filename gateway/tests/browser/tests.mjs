@@ -206,7 +206,15 @@ test('map: track time filter requests the selected window', async () => {
 });
 
 test('voice: list renders the waveform and plays audio (src set, 200)', async () => {
-  await apiCall(BASE, 'POST', '/sim', { action: 'voice', station: '4X1ABC', value: 2 });
+  // the simulated receiver is blanked while the gateway transmits (half duplex), and messages queued by earlier
+  // scenarios may still be on air: inject again until the API shows the reception, then test the page
+  const incoming = async () => (await apiCall(BASE, 'GET', '/voice')).items.filter((x) => x.direction === 'in').length;
+  const before = await incoming();
+  for (let i = 0; i < 5 && (await incoming()) === before; i++) {
+    await apiCall(BASE, 'POST', '/sim', { action: 'voice', station: '4X1ABC', value: 2 });
+    for (let k = 0; k < 20 && (await incoming()) === before; k++) await new Promise((r) => setTimeout(r, 100));
+  }
+  assert((await incoming()) > before, 'the simulated voice reception was not stored after 5 attempts');
   const p = await page();
   await p.goto(BASE + '/voice');
   const item = p.getByTestId('voice-item').first();
