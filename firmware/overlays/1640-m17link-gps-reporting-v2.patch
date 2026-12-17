@@ -1,0 +1,126 @@
+diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
+index 945a168..ef6c295 100644
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -1164,6 +1164,46 @@ msgctxt "M17A_UNIT_M"
+ msgid "m"
+ msgstr "מ'"
+ 
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_UNIT_S"
++msgid "s"
++msgstr "שנ'"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_SET_ACC"
++msgid "Only if accurate to"
++msgstr "רק אם מדויק עד"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_SET_SEND"
++msgid "Send my location now"
++msgstr "שלח מיקום עכשיו"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_SEND_OK"
++msgid "Sent"
++msgstr "נשלח"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_SEND_OFF"
++msgid "Sharing is off"
++msgstr "השיתוף כבוי"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_SEND_NOFIX"
++msgid "No good GPS fix"
++msgstr "אין קליטת GPS טובה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_SEND_PRESS"
++msgid "OK to send"
++msgstr "OK לשליחה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_SEND_WAIT"
++msgid "Not now"
++msgstr "לא כרגע"
++
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_TITLE_SET"
+ msgid "Sharing"
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index dfa0398..84c764e 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -2990,12 +2990,20 @@ run-m17l-next: uiSimNext
+ 	# automatic setting alone sends nothing; with sharing on: the first report at once, then every minute, or on 50 m
+ 	# of movement; never a stale, typed-in or missing fix; never during a transmission; nothing more once sharing is off
+ 	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings wait:65000 expect:m17a_locs=0 expect:m17a_posrep=off" > /dev/null
+-	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings down expect:focusvalue=Off ok expect:focusvalue=every_1_min wait:65000 expect:m17a_locs=0 up ok expect:focusvalue=ON wait:1500 expect:m17a_locs=1 wait:58000 expect:m17a_locs=1 wait:3000 expect:m17a_locs=2" > /dev/null
+-	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings ok down down ok expect:focusvalue=50_m wait:1500 expect:m17a_locs=1 wait:600000 expect:m17a_locs=1 m17apps:gps,32.0863,34.7818 wait:1500 expect:m17a_locs=2" > /dev/null
+-	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 m17apps:gpsstale wait:11000 dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings ok down ok wait:3000 expect:m17a_locs=0 expect:m17a_posrep=stale m17apps:gps,32.0853,34.7818 wait:1500 expect:m17a_locs=1" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings down expect:focusvalue=Off ok ok ok expect:focusvalue=every_1_min wait:65000 expect:m17a_locs=0 up ok expect:focusvalue=ON wait:2500 expect:m17a_locs=1 wait:57000 expect:m17a_locs=1 wait:3000 expect:m17a_locs=2" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings ok down down ok ok expect:focusvalue=50_m wait:2500 expect:m17a_locs=1 wait:600000 expect:m17a_locs=1 m17apps:gps,32.0863,34.7818 wait:2500 expect:m17a_locs=2" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 m17apps:gpsstale wait:11000 dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings ok down ok wait:3000 expect:m17a_locs=0 expect:m17a_posrep=stale m17apps:gps,32.0853,34.7818 wait:2500 expect:m17a_locs=1" > /dev/null
+ 	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 m17apps:gpstyped dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings ok down ok wait:3000 expect:m17a_locs=0 expect:m17a_posrep=no_fix m17apps:nogps wait:2000 expect:m17a_posrep=no_fix" > /dev/null
+-	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 m17apps:ptt dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings ok down ok wait:3000 expect:m17a_locs=0 expect:m17a_posrep=tx_blocked m17apps:unptt wait:1500 expect:m17a_locs=1" > /dev/null
+-	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings ok down ok wait:1500 expect:m17a_locs=1 up ok expect:focusvalue=Off wait:120000 expect:m17a_locs=1 expect:m17a_posrep=off" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 m17apps:ptt dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings ok down ok wait:3000 expect:m17a_locs=0 expect:m17a_posrep=tx_blocked m17apps:unptt wait:2500 expect:m17a_locs=1" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings ok down ok wait:2500 expect:m17a_locs=1 up ok expect:focusvalue=Off wait:120000 expect:m17a_locs=1 expect:m17a_posrep=off" > /dev/null
++	# post-RC1 (overlay 1640, GPS reporting v2): "Send my location now" needs sharing and a receiver fix; one report per press,
++	# a second press at once is refused; the accuracy limit holds back a poor fix; "M17 POS" in the menu title while sharing
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings down down down down ok expect:m17a_locs=0 expect:m17a_manual=off expect:focusvalue=Sharing_is_off" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings ok down down down down ok expect:m17a_locs=1 expect:m17a_manual=send_manual expect:focusvalue=Sent ok expect:m17a_locs=1 expect:m17a_manual=too_soon wait:60000 expect:m17a_locs=1" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 m17apps:gpstyped dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings ok down down down down ok expect:m17a_locs=0 expect:m17a_manual=no_fix expect:focusvalue=No_good_GPS_fix" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 m17apps:acc,80 dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings ok down ok down down ok expect:focusvalue=20_m wait:4000 expect:m17a_locs=0 expect:m17a_posrep=poor_accuracy m17apps:acc,10 wait:2500 expect:m17a_locs=1" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings ok back back expect:screen=m17p-menu expect:shows=M17_POS" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings back back expect:screen=m17p-menu expect:hides=M17_POS" > /dev/null
+ run-m17l-rc1: uiSimRC1
+ 	./uiSimRC1 --geom 240x320 --map D --out out/m17l-rc1.png --script "ok 8 expect:screen=m17p-menu expect:shows=Audio_Test expect:shows=Device_info" > /dev/null
+ 	./uiSimRC1 --geom 240x320 --map D --out out/m17l-rc1.png --script "dlmode:m17 ok 8 8 expect:screen=m17a-atest expect:shows=Microphone back expect:screen=m17p-menu back back expect:screen=home" > /dev/null
+diff --git a/tests/host/sim/m17l_apps_sim.c b/tests/host/sim/m17l_apps_sim.c
+index d2e2c2f..5ff8940 100644
+--- a/tests/host/sim/m17l_apps_sim.c
++++ b/tests/host/sim/m17l_apps_sim.c
+@@ -50,7 +50,8 @@ static struct {
+ 	uint8_t last[M17L_APPS_PKT_MAX];
+ 	size_t last_len;
+ 	uint32_t tuned_hz, scope_hz;
+-	bool gps, gps_typed, gps_stale;	// CONFIG_M17LINK_POSREP: a synthetic GPS
++	bool gps, gps_typed, gps_stale;
++	uint16_t gps_acc;	// CONFIG_M17LINK_POSREP: a synthetic GPS
+ 	int32_t gps_lat, gps_lon;
+ 	uint32_t gps_ms;
+ 	unsigned locs;
+@@ -201,6 +202,7 @@ static bool as_pfix(void *ctx, m17l_posrep_fix_t *o)
+ 	o->fix_ms = as_sim.gps_stale ? as_sim.gps_ms : now_ms;
+ 	o->lat_e7 = as_sim.gps_lat;
+ 	o->lon_e7 = as_sim.gps_lon;
++	o->acc_m = as_sim.gps_acc != 0 ? as_sim.gps_acc : M17L_POSREP_ACC_UNKNOWN;
+ 	return true;
+ }
+ static bool as_ptx(void *ctx) { (void)ctx; return !as_sim.nocall && !as_sim.ptt && as_sim.done == 0; }
+@@ -334,6 +336,8 @@ static bool m17apps_token(const char *arg)
+ 		as_sim.gps_typed = as_sim.gps_stale = false;
+ 		as_sim.gps_lat = (int32_t)(strtod(call, NULL) * 1e7);
+ 		as_sim.gps_lon = (int32_t)(strtod(text, NULL) * 1e7);
++	} else if (strcmp(a, "acc") == 0 && call != NULL) {
++		as_sim.gps_acc = (uint16_t)atoi(call);
+ 	} else if (strcmp(a, "gpsstale") == 0) {
+ 		as_sim.gps_stale = true;
+ 		as_sim.gps_ms = now_ms;
+@@ -457,7 +461,12 @@ static bool m17apps_expect(const char *key, char *got, size_t cap)
+ #if CONFIG_M17LINK_POSREP
+ 	else if (strcmp(key, "m17a_locs") == 0)
+ 		snprintf(got, cap, "%u", as_sim.locs);
+-	else if (strcmp(key, "m17a_posrep") == 0) {
++	else if (strcmp(key, "m17a_manual") == 0) {
++		snprintf(got, cap, "%s", m17l_apps_posrep_name(a != NULL ? a->pr.man : 0));
++		for (char *c = got; *c; c++)
++			if (*c == '_')
++				*c = ' ';
++	} else if (strcmp(key, "m17a_posrep") == 0) {
+ 		snprintf(got, cap, "%s", m17l_apps_posrep_name(a != NULL ? a->pr.last : 0));
+ 		for (char *c = got; *c; c++)	// the script reads _ as a space
+ 			if (*c == '_')

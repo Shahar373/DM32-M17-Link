@@ -189,6 +189,14 @@ static bool p_fix(void *ctx, m17l_posrep_fix_t *out)
 	out->fix_ms = f.ms;
 	out->lat_e7 = f.lat;
 	out->lon_e7 = f.lon;
+	out->acc_m = M17L_POSREP_ACC_UNKNOWN;
+	{
+		// The receiver's horizontal dilution of precision (x10) is the only accuracy figure the radio has: about
+		// 5 m of error per unit of HDOP for a consumer receiver. Unknown (no GPS data) passes the filter
+		position_gps_t g;
+		if (src == POSITION_SRC_GPS && position_gps(&g, hal_millis()) && g.hdop10 != 0 && g.hdop10 != 0xFFFFu)
+			out->acc_m = (uint16_t)((uint32_t)g.hdop10 * 5u / 10u);
+	}
 	return true;
 #else
 	(void)out;
@@ -208,13 +216,17 @@ static bool p_tx_ok(void *ctx)
 		   pending_serial == 0 && g_own(NULL) != 0;
 }
 
-// The radio's battery at or under 20 %: reports go out half as often
+// The radio's battery: at or under 20 % reports go out half as often, at or under 10 % only the operator's own
+// request sends one. 0 % means "not known"
 #define POSREP_LOW_PCT 20u
-static bool p_low(void *ctx)
+#define POSREP_CRIT_PCT 10u
+static uint8_t p_battery(void *ctx)
 {
 	(void)ctx;
 	uint8_t pct = ui_view()->battery_pct;
-	return pct != 0 && pct <= POSREP_LOW_PCT;
+	if (pct == 0)
+		return M17L_POSREP_BAT_OK;
+	return pct <= POSREP_CRIT_PCT ? M17L_POSREP_BAT_CRITICAL : pct <= POSREP_LOW_PCT ? M17L_POSREP_BAT_LOW : M17L_POSREP_BAT_OK;
 }
 #endif
 
@@ -456,7 +468,7 @@ static __attribute__((noinline)) void apps_start(void)
 #if CONFIG_M17LINK_POSREP
 	o.posrep_fix = p_fix;
 	o.posrep_tx_ok = p_tx_ok;
-	o.battery_low = p_low;
+	o.battery_level = p_battery;
 #endif
 #if CONFIG_M17LINK_SCOPE
 	o.scope.tune_rx = s_tune;
