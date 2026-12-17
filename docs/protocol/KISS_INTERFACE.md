@@ -60,7 +60,7 @@ error   : 'M' '1' '7' 'L'  version(1)  0xFF       seq    original_opcode  error_
 
 Error codes: 1 unknown opcode, 2 bad length, 3 not allowed, 4 busy, 5 version.
 Capability bits: RX_STREAM 0, RX_PACKET 1, TX_STREAM 2, TX_PACKET 3, BERT 4, VOICE_3200 5, VOICE_1600 6,
-STATUS_EXT 8, QUICK_REPLIES 9, GATEWAY_META 10 (section 2.4), **SIMULATION 15**. A simulator always sets bit 15. Tools print a warning when it is set, so that a simulated result is
+STATUS_EXT 8, QUICK_REPLIES 9, GATEWAY_META 10 (section 2.4), SESSION_HOLD 11 (section 2.5), **SIMULATION 15**. A simulator always sets bit 15. Tools print a warning when it is set, so that a simulated result is
 never reported as a hardware result.
 
 ### 2.1 Status extension (capability STATUS_EXT, bit 8)
@@ -186,16 +186,50 @@ them. Positions inside a 1600 voice+data stream arrive in the port 2 frames, for
 
 **Voice RX while a gateway is attached (F4).** Received streams are forwarded on port 2 only while a host session is
 open: a session opens with any valid KISS frame from the host and closes 30 s after the last one. A host that polls
-GET_STATUS every 0.25 s keeps the session open indefinitely. When it closes, the radio clears its RX queue, disarms
-host TX and forgets the host role.
+GET_STATUS every 0.25 s keeps the session open indefinitely, but see the caution below and section 2.5: with
+SESSION_HOLD a host needs no polling during a call. When it closes, the radio clears its RX queue, disarms host TX and
+forgets the host role.
 
 **Caution (DM32 cable, HARDWARE_UNVERIFIED).** The host's data line is also the radio's PTT line. On another radio with
 the same jack, traffic in both directions at once latched the line low until a power cycle (RadioFoundry
 `docs/spec/gotchas.md` 16.5), and `HARDWARE_PROFILE.md` says the host must not poll during calls. Polling while the
 radio forwards a stream is exactly that pattern. Until hardware check H3 of
 `docs/post-rc1/VOICE_OVER_CABLE.md` (PR #26) passes, a host should stop sending when `rx_active` is set or
-port 2 frames arrive, and resume about 100 ms after the loss frame. A firmware change that keeps the session open
-during a forwarded stream (proposal R2 there) would remove the need to poll.
+port 2 frames arrive, and resume about 100 ms after the loss frame. Section 2.5 (proposal R2 there) keeps the session open for such a host.
+
+### 2.5 Session hold (capability SESSION_HOLD, bit 11; post-RC1)
+
+Lets a host stay silent for a whole received call. Additive: no new opcode, no changed byte. Built only with
+`CONFIG_M17LINK_RX_HOLD=y` (profile `m17link-preview-next`, overlay 1630); every other image, RC1 included, closes the
+session 30 s after the host's last frame as before and does not set bit 11. HOST and SIMULATION verified;
+**HARDWARE_UNVERIFIED**.
+
+When the host has been silent for 30 s, the radio keeps the session open, for RX only, while:
+
+- a received stream goes on (its LSF seen, its end not yet, a frame within the last 1 s), or
+- records the host has not yet read are queued, for at most 2 s after the last one (a packet just before the 30 s);
+
+and then for 2 s after the last record of that reception. A frame from the host in that time turns it back into an
+ordinary session, role included. After that the session closes exactly as without the hold. It is never held for more
+than 300 s past the 30 s.
+
+The same overlay's `CONFIG_M17LINK_HOST_TX_IDLE=y` (also in `m17link-preview-next`) makes every host port write wait
+until the host has been quiet for 2 ms (50 ms at most), RadioFoundry's `HRC_HOST_TX_IDLE_MS`: the radio's half of one
+direction at a time on the DM32 cable. It changes no byte of this interface.
+
+What the hold does **not** keep: **TX rights lapse at 30 s of host silence as before** (the radio disarms host TX when
+the hold starts; the operator has to confirm a new TX_ARM_REQUEST). Nothing is persisted, nothing is resent.
+
+Host rules (the gateway's side; see [SESSION_HOLD_AND_PTT_LINE.md](../post-rc1/SESSION_HOLD_AND_PTT_LINE.md)):
+
+1. Read bit 11 in GET_INFO. Without it, keep the section 2.4 caution: a host that must not write during a call loses
+   the session after 30 s.
+2. Write only when the link is idle: no port 2 frame or `rx_active` in the last 1 s, and the last GET_STATUS answer did
+   not show `channel_busy`.
+3. While idle, send one keepalive (GET_INFO with the role, or GET_STATUS) about every 20 s. Never poll faster than
+   needed for the UI; never write while port 2 frames arrive.
+4. After the loss frame (0-byte port 2), wait about 100 ms, then send one keepalive within 2 s: the session and the
+   role carry on. If the host misses that window, the session has closed: open it again with GET_INFO and the role.
 
 ## 3. Safety rules the TNC must enforce (firmware requirements)
 
