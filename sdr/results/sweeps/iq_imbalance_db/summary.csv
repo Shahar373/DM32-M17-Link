@@ -1,0 +1,7 @@
+sweep,param,value,receiver,trials,transmissions,decoded_ok,success_rate,wrong_payload,missed,duplicates,crc_fail,lsf_fail,sync_time_ms_median,decode_latency_ms_median,x_realtime,ci95_lo,ci95_hi
+iq_imbalance_db,iq_amp_db,0,baseline,33,33,33,1.0,0,0,0,0,0,42.49,107.43,49.2,0.8957,1.0
+iq_imbalance_db,iq_amp_db,0,modem,33,33,33,1.0,0,0,0,0,0,42.57,132.4,33.9,0.8957,1.0
+iq_imbalance_db,iq_amp_db,1,baseline,33,33,33,1.0,0,0,0,0,0,42.49,12.74,48.7,0.8957,1.0
+iq_imbalance_db,iq_amp_db,1,modem,33,33,33,1.0,0,0,0,0,0,42.58,107.34,33.5,0.8957,1.0
+iq_imbalance_db,iq_amp_db,3,baseline,33,33,33,1.0,0,0,0,0,0,42.49,76.05,49.5,0.8957,1.0
+iq_imbalance_db,iq_amp_db,3,modem,33,33,33,1.0,0,0,0,0,0,42.57,119.54,34.0,0.8957,1.0

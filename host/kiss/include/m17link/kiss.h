@@ -139,8 +139,19 @@ enum {
     M17L_OP_ABORT = 0x07,       /* cancel current TX and flush queues */
     M17L_OP_QR_GET = 0x08,      /* quick replies (M17L_CAP_QUICK_REPLIES): -> version, flags, set_seq, set_status, record */
     M17L_OP_QR_SET = 0x09,      /* args: a m17link.quick_replies v1 record -> status, set_seq (KISS_INTERFACE.md 2.3) */
+    M17L_OP_RX_META = 0x40,     /* radio -> host, unsolicited (M17L_CAP_GATEWAY_META): metadata of a forwarded reception */
     M17L_OP_ERROR = 0x7F,       /* response only: args = original opcode, error code */
 };
+
+/* GET_INFO request, optional first argument: the host's role (M17L_CAP_GATEWAY_META). Older firmware ignores it */
+enum { M17L_ROLE_NONE = 0, M17L_ROLE_GATEWAY = 1 };
+/* RX_META: kind, and flags */
+enum { M17L_META_PACKET = 1, M17L_META_STREAM_START = 2, M17L_META_STREAM_END = 3 };
+#define M17L_META_CRC_OK      0x01u
+#define M17L_META_LOCATION_VD 0x02u
+#define M17L_META_RSSI_UNKNOWN 0x7F
+#define M17L_META_QUALITY_UNKNOWN 0xFF
+#define M17L_GW_EXT_VERSION 1
 
 enum {
     M17L_ERR_NONE = 0,
@@ -161,6 +172,7 @@ enum {
 #define M17L_CAP_VOICE_1600  (1u << 6)
 #define M17L_CAP_STATUS_EXT  (1u << 8)  /* GET_STATUS/GET_INFO carry the extension (KISS_INTERFACE.md, CR-003..006) */
 #define M17L_CAP_QUICK_REPLIES (1u << 9) /* QR_GET / QR_SET: read and replace the radio's quick replies (volatile) */
+#define M17L_CAP_GATEWAY_META (1u << 10) /* channel activity, RX_META, host role (KISS_INTERFACE.md 2.4) */
 #define M17L_CAP_SIMULATION  (1u << 15)  /* the far end is a simulator, not a radio */
 
 typedef struct {

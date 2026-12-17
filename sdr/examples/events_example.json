@@ -1,0 +1,321 @@
+[
+ {
+  "schema": "m17link.sdr.event.v1",
+  "type": "activity",
+  "label": "SYNTHETIC",
+  "time": 1797522577.7011433,
+  "signal_time_s": 0.066,
+  "state": "IDLE",
+  "busy": false,
+  "confidence": 0.52,
+  "since_signal_s": 0.049,
+  "measurement_age_s": 0.001,
+  "transitions": 1
+ },
+ {
+  "schema": "m17link.sdr.event.v1",
+  "type": "activity",
+  "label": "SYNTHETIC",
+  "time": 1797522577.715723,
+  "signal_time_s": 0.262,
+  "state": "ENERGY_DETECTED",
+  "busy": true,
+  "confidence": 0.5,
+  "since_signal_s": 0.061,
+  "measurement_age_s": 0.002,
+  "transitions": 2
+ },
+ {
+  "schema": "m17link.sdr.event.v1",
+  "type": "activity",
+  "label": "SYNTHETIC",
+  "time": 1797522577.7203317,
+  "signal_time_s": 0.328,
+  "state": "M17_DETECTED",
+  "busy": true,
+  "confidence": 1.0,
+  "since_signal_s": 0.0,
+  "measurement_age_s": 0.002,
+  "transitions": 3
+ },
+ {
+  "schema": "m17link.sdr.event.v1",
+  "type": "packet",
+  "label": "SYNTHETIC",
+  "time": 1797522577.7287443,
+  "signal_time_s": 0.3612,
+  "kind": "sms",
+  "src": "4Z5ABC",
+  "dst": "@ALL",
+  "can": 0,
+  "text": "שלום מהטלגרם",
+  "payload_hex": "05d7a9d79cd795d79d20d79ed794d798d79cd792d7a8d79d00",
+  "vd_id": null,
+  "vd_ack_requested": false,
+  "message_id": "fedb3ab010c0",
+  "signal": {
+   "rssi_dbm": null,
+   "level_dbfs": -9.6,
+   "snr_db": 14.9,
+   "above_floor_db": 14.9,
+   "fec_corrected": null
+  },
+  "rf": {
+   "cfo_hz": 3607.0,
+   "frequency_hz": null,
+   "sync_error": 0.014
+  }
+ },
+ {
+  "schema": "m17link.sdr.event.v1",
+  "type": "telemetry",
+  "label": "SYNTHETIC",
+  "time": 1797522577.7352505,
+  "signal_time_s": 0.4923,
+  "telemetry": {
+   "schema": "m17link.sdr.telemetry.v1",
+   "time": "2026-12-17T15:49:37.735+00:00",
+   "label": "SYNTHETIC",
+   "source": {
+    "kind": "synthetic",
+    "rate": 1000000.0,
+    "offset_hz": 100000.0
+   },
+   "metrics": {
+    "level_dbfs": {
+     "value": -24.4,
+     "unit": "dBFS",
+     "kind": "measured",
+     "note": "power in the 12.5 kHz channel, last 4 ms segment"
+    },
+    "burst_peak_level_dbfs": {
+     "value": -9.6,
+     "unit": "dBFS",
+     "kind": "measured"
+    },
+    "input_rms_dbfs": {
+     "value": -6.4,
+     "unit": "dBFS",
+     "kind": "measured",
+     "note": "whole IQ band, last block"
+    },
+    "input_peak_dbfs": {
+     "value": 4.2,
+     "unit": "dBFS",
+     "kind": "measured"
+    },
+    "noise_floor_dbfs": {
+     "value": -25.4,
+     "unit": "dBFS/12.5kHz",
+     "kind": "estimated",
+     "note": "median bin power outside the channel window, scaled to 12.5 kHz"
+    },
+    "snr_db": {
+     "value": 14.9,
+     "unit": "dB",
+     "kind": "estimated",
+     "note": "CNR in 12.5 kHz, median over the last burst"
+    },
+    "rssi_dbm": {
+     "value": null,
+     "unit": "dBm",
+     "kind": "unsupported",
+     "note": "no calibrated power reference"
+    },
+    "clip_fraction": {
+     "value": 0.0059347,
+     "unit": "ratio",
+     "kind": "measured",
+     "note": "I or Q at >= 0.999 full scale"
+    },
+    "dc_dbfs": {
+     "value": -54.2,
+     "unit": "dBFS",
+     "kind": "measured",
+     "note": "mean of the last block"
+    },
+    "cfo_hz": {
+     "value": 3607.0,
+     "unit": "Hz",
+     "kind": "estimated",
+     "note": "AFC correction + residual from the sync fit"
+    },
+    "cfo_afc_estimate_hz": {
+     "value": 3657.5,
+     "unit": "Hz",
+     "kind": "estimated",
+     "note": "spectral centroid at burst start"
+    },
+    "cfo_residual_hz": {
+     "value": -50.5,
+     "unit": "Hz",
+     "kind": "estimated"
+    },
+    "cfo_estimate_snr_db": {
+     "value": 10.9,
+     "unit": "dB",
+     "kind": "estimated"
+    },
+    "sync_error": {
+     "value": 0.014,
+     "unit": "normalised MSE",
+     "kind": "measured",
+     "note": "least-squares misfit of the last sync burst (0 = perfect)"
+    },
+    "timing_error": {
+     "value": null,
+     "unit": "symbols",
+     "kind": "unsupported",
+     "note": "the C core re-times at every sync burst but does not report the correction"
+    },
+    "lsf_ok": {
+     "value": 1,
+     "unit": "count",
+     "kind": "measured"
+    },
+    "lsf_crc_fail": {
+     "value": 0,
+     "unit": "count",
+     "kind": "measured"
+    },
+    "packets_crc_ok": {
+     "value": 1,
+     "unit": "count",
+     "kind": "measured"
+    },
+    "packets_crc_fail": {
+     "value": 0,
+     "unit": "count",
+     "kind": "measured"
+    },
+    "stream_frames_trusted": {
+     "value": 0,
+     "unit": "count",
+     "kind": "measured"
+    },
+    "stream_frames_untrusted": {
+     "value": 0,
+     "unit": "count",
+     "kind": "measured"
+    },
+    "messages": {
+     "value": 1,
+     "unit": "count",
+     "kind": "measured"
+    },
+    "messages_rejected": {
+     "value": 0,
+     "unit": "count",
+     "kind": "measured"
+    },
+    "frame_error_rate": {
+     "value": 0.0,
+     "unit": "ratio",
+     "kind": "estimated",
+     "note": "LSF CRC failures / LSF candidates; candidates include noise locks"
+    },
+    "packet_error_rate": {
+     "value": 0.0,
+     "unit": "ratio",
+     "kind": "estimated",
+     "note": "packet CRC failures / assembled packets"
+    },
+    "fec_corrected": {
+     "value": 0,
+     "unit": "bits",
+     "kind": "measured",
+     "note": "bits the Viterbi decoder changed"
+    },
+    "fec_corrected_ratio": {
+     "value": 0.0,
+     "unit": "ratio",
+     "kind": "estimated",
+     "note": "corrected / decoded coded bits: a channel BER estimate, not a BER"
+    },
+    "ber": {
+     "value": null,
+     "unit": "ratio",
+     "kind": "unsupported",
+     "note": "needs reference bits (M17 BERT frames)"
+    },
+    "processing_latency_p50_ms": {
+     "value": 4.948,
+     "unit": "ms",
+     "kind": "measured",
+     "note": "feed() time per block"
+    },
+    "processing_latency_p95_ms": {
+     "value": 8.684,
+     "unit": "ms",
+     "kind": "measured"
+    },
+    "processing_latency_p99_ms": {
+     "value": 10.167,
+     "unit": "ms",
+     "kind": "measured"
+    },
+    "realtime_factor": {
+     "value": 11.8,
+     "unit": "x",
+     "kind": "measured",
+     "note": "signal seconds per CPU second"
+    },
+    "decoder_lookahead_ms": {
+     "value": 32.0,
+     "unit": "ms",
+     "kind": "measured"
+    },
+    "nonfinite_samples": {
+     "value": 0,
+     "unit": "count",
+     "kind": "measured"
+    },
+    "discontinuities": {
+     "value": 0,
+     "unit": "count",
+     "kind": "measured"
+    },
+    "sample_rate_sps": {
+     "value": 1000000.0,
+     "unit": "S/s",
+     "kind": "measured"
+    },
+    "rx_gain_db": {
+     "value": null,
+     "unit": "dB",
+     "kind": "unsupported"
+    },
+    "buffer_overflows": {
+     "value": null,
+     "unit": "count",
+     "kind": "unsupported",
+     "note": "the source does not report overflows"
+    },
+    "dropped_samples": {
+     "value": null,
+     "unit": "count",
+     "kind": "unsupported"
+    },
+    "device_reconnects": {
+     "value": null,
+     "unit": "count",
+     "kind": "unsupported"
+    },
+    "hardware_temperature_c": {
+     "value": null,
+     "unit": "degC",
+     "kind": "unsupported"
+    }
+   },
+   "channel": {
+    "state": "M17_DETECTED",
+    "busy": true,
+    "confidence": 1.0,
+    "since_signal_s": 0.197,
+    "measurement_age_s": 0.003,
+    "signal_time_s": 0.524,
+    "transitions": 3
+   }
+  }
+ }
+]

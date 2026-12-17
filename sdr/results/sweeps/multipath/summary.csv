@@ -1,0 +1,11 @@
+sweep,param,value,receiver,trials,transmissions,decoded_ok,success_rate,wrong_payload,missed,duplicates,crc_fail,lsf_fail,sync_time_ms_median,decode_latency_ms_median,x_realtime,ci95_lo,ci95_hi
+multipath,multipath,[],baseline,50,50,50,1.0,0,0,0,0,0,42.49,88.14,46.4,0.9286,1.0
+multipath,multipath,[],modem,50,50,50,1.0,0,0,0,0,0,42.57,121.94,31.9,0.9286,1.0
+multipath,multipath,"[(1e-05, 0.5)]",baseline,50,50,50,1.0,0,0,0,0,0,42.49,24.26,44.7,0.9286,1.0
+multipath,multipath,"[(1e-05, 0.5)]",modem,50,50,50,1.0,0,0,0,0,0,42.57,101.44,31.0,0.9286,1.0
+multipath,multipath,"[(5e-05, 0.5j)]",baseline,50,50,50,1.0,0,0,0,0,0,42.5,78.48,44.7,0.9286,1.0
+multipath,multipath,"[(5e-05, 0.5j)]",modem,50,50,50,1.0,0,0,0,3,0,42.59,98.47,31.0,0.9286,1.0
+multipath,multipath,"[(0.0001, 0.7)]",baseline,50,50,43,0.86,0,7,0,1,0,42.53,75.62,43.6,0.7381,0.9305
+multipath,multipath,"[(0.0001, 0.7)]",modem,50,50,45,0.9,0,5,0,1,0,42.61,84.22,29.7,0.7864,0.9565
+multipath,multipath,"[(0.0002, 0.7)]",baseline,50,50,0,0.0,0,50,0,2,0,122.5,,42.4,0.0,0.0714
+multipath,multipath,"[(0.0002, 0.7)]",modem,50,50,0,0.0,0,50,0,1,0,-2.65,,29.3,0.0,0.0714

@@ -1,0 +1,13 @@
+sweep,param,value,receiver,trials,transmissions,decoded_ok,success_rate,wrong_payload,missed,duplicates,crc_fail,lsf_fail,sync_time_ms_median,decode_latency_ms_median,x_realtime,ci95_lo,ci95_hi
+cnr_hebrew_long,cnr_db,5,baseline,100,100,2,0.02,0,98,0,95,14,82.49,57.02,48.3,0.0055,0.07
+cnr_hebrew_long,cnr_db,5,modem,100,100,30,0.3,0,70,0,47,2,82.56,106.07,33.2,0.2189,0.3959
+cnr_hebrew_long,cnr_db,6,baseline,100,100,36,0.36,0,64,0,42,3,42.5,62.3,47.7,0.2727,0.4576
+cnr_hebrew_long,cnr_db,6,modem,100,100,56,0.56,0,44,0,22,1,42.58,77.91,32.0,0.4623,0.6533
+cnr_hebrew_long,cnr_db,7,baseline,100,100,66,0.66,0,34,0,17,1,42.49,54.36,48.0,0.5628,0.7454
+cnr_hebrew_long,cnr_db,7,modem,100,100,80,0.8,0,20,0,7,1,42.58,62.88,32.6,0.7112,0.8666
+cnr_hebrew_long,cnr_db,8,baseline,100,100,90,0.9,0,10,0,5,1,42.49,51.61,46.0,0.8256,0.9448
+cnr_hebrew_long,cnr_db,8,modem,100,100,93,0.93,0,7,0,3,1,42.57,77.66,31.2,0.8625,0.9657
+cnr_hebrew_long,cnr_db,10,baseline,100,100,100,1.0,0,0,0,1,0,42.49,72.5,48.0,0.963,1.0
+cnr_hebrew_long,cnr_db,10,modem,100,100,100,1.0,0,0,0,0,0,42.57,106.22,32.5,0.963,1.0
+cnr_hebrew_long,cnr_db,12,baseline,100,100,100,1.0,0,0,0,0,0,42.49,66.85,47.7,0.963,1.0
+cnr_hebrew_long,cnr_db,12,modem,100,100,100,1.0,0,0,0,1,0,42.57,79.72,32.4,0.963,1.0
