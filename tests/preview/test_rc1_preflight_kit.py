@@ -22,18 +22,21 @@ KITNAME = "M17Link-RC1-Offline-Preflight-Kit"
 
 
 def _rf_pin():
+    """the RadioFoundry pin of the RC1 source commit, or None in a checkout without that commit"""
     ev = json.loads(fx.evidence_path().read_text(encoding="utf-8"))
     lock = subprocess.run(["git", "-C", str(ROOT), "show", f"{ev['source']['commit']}:firmware/upstream.lock"],
                           capture_output=True, text=True).stdout
-    return next(l.split("=", 1)[1].split()[0] for l in lock.splitlines() if l.startswith("RF_PR_SHA="))
+    return next((l.split("=", 1)[1].split()[0] for l in lock.splitlines() if l.startswith("RF_PR_SHA=")), None)
 
 
 def _have_rf():
-    return (RF / ".git").exists() and subprocess.run(
-        ["git", "-C", str(RF), "cat-file", "-e", _rf_pin() + "^{commit}"], capture_output=True).returncode == 0
+    pin = _rf_pin()
+    return bool(pin) and (RF / ".git").exists() and subprocess.run(
+        ["git", "-C", str(RF), "cat-file", "-e", pin + "^{commit}"], capture_output=True).returncode == 0
 
 
-needs_rf = pytest.mark.skipif(not _have_rf(), reason="pinned RadioFoundry tree not fetched (firmware/scripts/fetch_radiofoundry.sh)")
+needs_rf = pytest.mark.skipif(not _have_rf(), reason="the RC1 source commit or the pinned RadioFoundry tree is not "
+                              "in this checkout (git fetch the commit; firmware/scripts/fetch_radiofoundry.sh)")
 
 
 def _gen(fix, out, extra=()):

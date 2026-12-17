@@ -31,6 +31,10 @@ import re
 import shutil
 import subprocess
 import sys
+
+for _s in (sys.stdout, sys.stderr):     # a path with Hebrew letters must not stop a cp1252 console
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(errors="backslashreplace")
 import tempfile
 import zipfile
 

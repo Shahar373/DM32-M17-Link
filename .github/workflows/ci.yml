@@ -772,6 +772,8 @@ jobs:
           M17LINK_REQUIRE_SIM: "1"
           M17LINK_FW_TREE: ${{ github.workspace }}/firmware/_work/pr
         run: |
+          # the RC1 source commit, for the offline preflight kit tests (the checkout is shallow)
+          git fetch -q --depth 1 origin "$(python -c "import json,sys; sys.path.insert(0,'tests/preview'); import rc1_kit_fixtures as f; print(json.load(open(f.evidence_path()))['source']['commit'])")"
           python -m pytest -q -p no:cacheprovider -rs tests/preview
           make -C firmware/_work/pr/tests/host run-m17l-rc1 run-m17l-atest run-m17l-devdiag run-m17l-devdiag-ui
       - name: "Combined stability campaign, short (Phase 27A; seeded, ASan + UBSan simulator; the long campaign runs in long.yml)"

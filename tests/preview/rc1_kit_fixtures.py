@@ -92,5 +92,8 @@ def merged(app, seed=4, slot_len=95_748):
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):     # a path with Hebrew letters must not stop a cp1252 console
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(errors="backslashreplace")
     o, _, e = make(sys.argv[1])
     print(f"SYNTHETIC fixtures in {o}: image {e['image']['sha256']}")
