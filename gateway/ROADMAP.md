@@ -23,7 +23,7 @@
 | G12 | Network monitoring (interfaces, Tailscale, probes) | HOST_VERIFIED (read-only) |
 | G13 | DM32 backend and contract | SIMULATION_VERIFIED (text); firmware requests F1–F5 open |
 | G14 | Raspberry Pi deployment scripts and systemd | HOST_VERIFIED under a test root; Pi pending |
-| G15 | Tests, CI, documentation, hand-off | done; endurance on the Pi pending |
+| G15 | Tests, CI, documentation, hand-off | done; 30-minute HOST endurance run in [ENDURANCE_HOST](docs/reports/ENDURANCE_HOST.md); endurance on the Pi pending |
 
 ## Next, in order
 

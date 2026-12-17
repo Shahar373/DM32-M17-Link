@@ -32,7 +32,7 @@ unit, setup, log or capture.
 | PI-2 | `install.sh` from a release, then `start.sh` → health ok | HOST_VERIFIED under a test root (no systemd, no user creation); BLOCKED on the Pi | install log, `status.sh` output |
 | PI-3 | systemd: Type=notify ready, watchdog restart after a hang (kill -STOP), restart after kill -9 | IMPLEMENTED | journal lines |
 | PI-4 | Power cut while messages are queued and one is transmitting (simulator backend) → after boot: held + DELIVERY_UNKNOWN, nothing sent | SIMULATION_VERIFIED (recovery tests on host) | DB rows before and after, journal |
-| PI-5 | 24 h soak with the simulator: RSS, CPU, DB growth, temperature, throttling | BLOCKED (host numbers in the endurance report only) | metrics export |
+| PI-5 | 24 h soak with the simulator: RSS, CPU, DB growth, temperature, throttling | BLOCKED. A 30-minute HOST run (x86_64, simulator, SIGKILL halfway) is in [ENDURANCE_HOST](../reports/ENDURANCE_HOST.md); it says nothing about the Pi | metrics export |
 | PI-6 | `upgrade.sh` to a second release and automatic rollback on a failed health check | IMPLEMENTED | log |
 | PI-7 | Remote access over Tailscale from a phone (PWA install, Hebrew UI) | IMPLEMENTED; browser tests on host | screenshot from the phone |
 | PI-8 | Cellular modem / Wi-Fi switch-over: network screen and the Telegram outbox recover | IMPLEMENTED (detection read-only) | network screen, outbox states |

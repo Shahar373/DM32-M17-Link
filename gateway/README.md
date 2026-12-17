@@ -67,6 +67,8 @@ Voice Center says what is missing.
 | Hardware validation status | [docs/hardware/HARDWARE_VALIDATION_MATRIX.md](docs/hardware/HARDWARE_VALIDATION_MATRIX.md) |
 | Raspberry Pi installation (Hebrew) | [docs/hebrew/INSTALLATION_HE.md](docs/hebrew/INSTALLATION_HE.md) |
 | Operator guide (Hebrew) | [docs/hebrew/OPERATOR_GUIDE_HE.md](docs/hebrew/OPERATOR_GUIDE_HE.md) |
+| Endurance run (HOST measurement) | [docs/reports/ENDURANCE_HOST.md](docs/reports/ENDURANCE_HOST.md) |
+| Screenshots (simulator) | [docs/screenshots/](docs/screenshots/) |
 | Engineering report (Hebrew) | [docs/hebrew/ENGINEERING_REPORT_HE.md](docs/hebrew/ENGINEERING_REPORT_HE.md) |
 | Hand-off, roadmap, known issues, changes | [HANDOFF.md](HANDOFF.md), [ROADMAP.md](ROADMAP.md), [KNOWN_ISSUES.md](KNOWN_ISSUES.md), [CHANGELOG.md](CHANGELOG.md) |
 | Configuration example | [vgw/m17link_vgw/config/example.toml](vgw/m17link_vgw/config/example.toml) |
