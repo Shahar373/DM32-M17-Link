@@ -17,6 +17,8 @@ static_dir = "/opt/m17link-gateway/current/web"
 
 [radio]
 backend = "simulator"               # simulator | pluto | split_sdr | dm32
+receiver = "baseline"               # SDR receive path: baseline (Decoder, default) | modem (ModemReceiver + AFC,
+                                    # opt-in until SDR-PL-01..05 pass; falls back to baseline on any failure)
 frequency_hz = 433475000
 can = 0
 tx_enabled = false                  # physical TX needs this AND an administrator arming it at run time
@@ -42,6 +44,8 @@ tx_attenuation_db = -30.0           # start low; raise only with a dummy load / 
 tx_freq_correction_hz = 0
 rx_freq_correction_hz = 0
 lo_offset_hz = 100000              # |offset| + 12.5 kHz must stay inside 80% of sample_rate/2
+rx_rf_bandwidth_hz = 200000         # analog filter; stays 200 kHz until SDR-PL-04 is measured (RF_BANDWIDTH_REVIEW)
+tx_rf_bandwidth_hz = 200000
 max_tx_iq_mb = 256                  # refuse a burst whose IQ would need more memory (30 s voice at 1 MS/s = 242 MB)
 
 [radio.split_sdr]

@@ -29,20 +29,24 @@ import numpy as np
 
 from ...config import Config
 from ..base import Capabilities, ChannelState, Identity, RadioBackend, RadioError, RxFrame, TxFrame, TxResult
+from ..modem import receiver_fallback
 
 TX_SCALE = 2 ** 14 * 0.5       # pyadi-iio expects ±2^14 for full scale on Pluto TX
 CHANNEL_HALF_WIDTH_HZ = 7_000   # M17 occupies about +-7 kHz around its centre
-MIN_RF_BANDWIDTH_HZ = 400_000   # the SDR session's PlutoConfig.rf_bandwidth_hz default
 
 
-def rf_bandwidth_hz(lo_offset_hz: float) -> int:
-    """The analog RF bandwidth (complex, total) for RX and TX (SDR handoff G6): at least 2 x (|lo_offset| + 7 kHz),
-    so the channel is not at the filter edge, and never below the SDR session's 400 kHz default; rounded up to
-    10 kHz. The gateway used 200 kHz before, which put a channel at 100 kHz offset (+-7 kHz) at the edge. The
-    filter's real response is unmeasured on hardware (SDR-PL-04)."""
+def filter_edge_warning(rf_bandwidth_hz: int, lo_offset_hz: float) -> str:
+    """A note when the channel sits near the analog filter's edge (below 2 x (|lo_offset| + 7 kHz)), or "".
+
+    Not an error: the SDR session's RF_BANDWIDTH_REVIEW keeps the production default at 200 kHz until SDR-PL-04 is
+    measured (a wider filter lets more nearby signals reach the AGC). The check is the SDR HAL's conservative one."""
     need = 2 * (abs(float(lo_offset_hz)) + CHANNEL_HALF_WIDTH_HZ)
-    bw = max(MIN_RF_BANDWIDTH_HZ, need)
-    return int(-(-bw // 10_000) * 10_000)
+    if rf_bandwidth_hz >= need:
+        return ""
+    return (f"rf_bandwidth {rf_bandwidth_hz} Hz is below 2 x (|lo_offset| + 7 kHz) = {int(need)} Hz: the channel is "
+            "near the analog filter edge (kept by design until SDR-PL-04 is measured)")
+
+
 RX_FULL_SCALE = 2 ** 11        # 12-bit ADC samples
 IDLE_ATTEN = -89.75
 AD9364_MIN_HZ, AD9364_MAX_HZ = 70_000_000, 6_000_000_000
@@ -74,12 +78,12 @@ class PlutoDevice:
             raise RadioError(f"cannot open Pluto at {self.p.uri}: {e}") from None
         s = self.sdr
         s.sample_rate = int(self.p.sample_rate)
-        s.tx_rf_bandwidth = rf_bandwidth_hz(self.p.lo_offset_hz)
+        s.tx_rf_bandwidth = int(self.p.tx_rf_bandwidth_hz)
         s.tx_cyclic_buffer = False
         self.tx_idle()
         s.tx_lo = self.tx_lo_hz
         if self.rx_enabled:
-            s.rx_rf_bandwidth = rf_bandwidth_hz(self.p.lo_offset_hz)
+            s.rx_rf_bandwidth = int(self.p.rx_rf_bandwidth_hz)
             s.rx_lo = self.rx_lo_hz
             s.gain_control_mode_chan0 = self.p.rx_gain_mode
             if self.p.rx_gain_mode == "manual":
@@ -215,7 +219,8 @@ class PlutoBackend(RadioBackend):
         self.mod = M17Modulator(p.sample_rate, 0.0, self.cfg.radio.can)
         if self.demod:
             self.demod.close()
-        self.demod = M17Demodulator(p.sample_rate, p.lo_offset_hz, self._emit, frequency_hz=self.cfg.radio.frequency_hz)
+        self.demod = M17Demodulator(p.sample_rate, p.lo_offset_hz, self._emit, frequency_hz=self.cfg.radio.frequency_hz,
+                                    receiver=self.cfg.radio.receiver, on_fallback=receiver_fallback)
 
     def _run(self) -> None:
         backoff = self.cfg.radio.reconnect_backoff_s

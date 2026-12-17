@@ -12,16 +12,21 @@ import numpy as np
 import pytest
 
 from m17link_vgw.audio import Codec, speech_like_pcm
-from m17link_vgw.radio.modem import M17Demodulator, M17Modulator, sms_payload
+from m17link_vgw.radio.modem import M17Demodulator, M17Modulator, sdr_modem_parts, sms_payload
 
 RATE, OFFSET = 250_000.0, 50_000.0
 
 
-@pytest.fixture
-def modem():
+# both receive paths of the SDR integration contract v1.1: baseline (default) and modem (opt-in)
+RECEIVERS = ["baseline", pytest.param("modem", marks=pytest.mark.skipif(
+    sdr_modem_parts() is None, reason="m17link_sdr without ModemReceiver"))]
+
+
+@pytest.fixture(params=RECEIVERS)
+def modem(request):
     got = []
     mod = M17Modulator(RATE, OFFSET)
-    dem = M17Demodulator(RATE, OFFSET, got.append)
+    dem = M17Demodulator(RATE, OFFSET, got.append, receiver=request.param)
     yield mod, dem, got
     dem.close()
 
@@ -126,13 +131,15 @@ def test_blanking_counts_samples(modem):
     assert dem.counters()["blanked_samples"] == 12345
 
 
+@pytest.mark.parametrize("receiver", RECEIVERS)
 @pytest.mark.parametrize("err", [0, 3600, -2500])
-def test_carrier_offset_is_measured_not_applied(err):
+def test_carrier_offset_is_measured_not_applied(err, receiver):
     """SYNTHETIC: a station +3600 Hz off frequency reads about +3600 Hz (the per-unit correction the operator sets by
     hand; the gateway never changes a correction itself)."""
     rate, off = 1_000_000.0, 100_000.0
     got = []
-    dem = M17Demodulator(rate, off, got.append)
+    dem = M17Demodulator(rate, off, got.append, receiver=receiver)
+    assert dem.receiver_active == receiver
     assert "carrier_offset_hz" not in dem.counters()          # nothing received yet: no value, not 0
     z = M17Modulator(rate, off + err).text_iq("4X1ABC", "GW1TST", "שלום / freq", 0.3)
     run(dem, z, noise=0.01)

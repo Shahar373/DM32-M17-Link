@@ -28,7 +28,7 @@ Status words are as in the [validation matrix](docs/hardware/HARDWARE_VALIDATION
 
 | K21 | Autonomous sessions (G16) run on the simulator only | Physical unattended transmission is not authorized; a code constant refuses it ([AUTONOMOUS_OPERATION](docs/architecture/AUTONOMOUS_OPERATION.md)) |
 | K22 | DM32: a forwarded call longer than 30 s has a gap at each 30 s boundary | The gateway never writes while the radio sends (PTT/data-line latch risk, PR #26), so the host session lapses; firmware session retention (R2) would remove the gap; F6 asks how a radio would announce it ([DM32_LINE_DISCIPLINE](docs/integration/DM32_LINE_DISCIPLINE.md)). No effect today: the DM32 backend takes no voice from the cable |
-| K23 | The receiver depends on which m17link_sdr is installed: PR #27's ModemReceiver (AFC ±8 kHz) when present, the legacy Decoder (no AFC) otherwise | develop's `sdr/` does not have PR #27 yet; the gateway detects the modules at run time and names the receiver in `health.modem.receiver`. The `sdr-modem` CI job tests both |
+| K23 | The default receiver is the baseline `Decoder` (no AFC). The modem receiver (AFC ±8 kHz) is opt-in with `[radio] receiver = "modem"` until SDR-PL-01…05 pass | Contract v1.1. A modem failure falls back to the Decoder and is reported in `health.modem.receiver_selection`. The RX/TX analog bandwidth stays 200 kHz until SDR-PL-04 |
 
 ## Code issues found in review: resolved in the stabilization round
 

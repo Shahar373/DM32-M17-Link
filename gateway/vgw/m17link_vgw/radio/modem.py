@@ -10,13 +10,14 @@ Nothing here is a new protocol implementation:
   with data type 2 = voice (Codec 2 3200) and 3 = voice+data (Codec 2 1600).
 * RX uses the SDR session's receiver, never a copy of it (gateway/docs/integration/SDR_INTEGRATION.md):
 
-  - with ``m17link_sdr`` 0.5 or later (PR #27): ``modem_rx.ModemReceiver`` (AFC ±8 kHz, 6 kHz channel filter, the
+  - ``[radio] receiver = "modem"`` (opt-in, contract v1.1) with ``m17link_sdr`` 0.5 or later (PR #27):
+    ``modem_rx.ModemReceiver`` (AFC ±8 kHz, 6 kHz channel filter, the
     same decoder inside), ``voice.VoiceAssembler`` (frames placed by frame number, losses concealed, untrusted frames
     kept out), ``activity.ActivityDetector`` (listen before talk: UNKNOWN, IDLE, ENERGY, M17, OTHER) and
     ``telemetry.signal_report`` (an estimated SNR; RSSI stays empty without calibration);
-  - with an older ``m17link_sdr`` (the copy on develop before PR #27): ``decoder.Decoder``, the voice assembly below
-    and the decoder's carrier flag. This path is kept only until develop carries 0.5; ``receiver`` in the counters
-    says which one runs.
+  - ``[radio] receiver = "baseline"`` (the default), an older ``m17link_sdr``, or after a RECEIVER_FALLBACK:
+    ``decoder.Decoder``, the voice assembly below and the decoder's carrier flag. ``receiver_selection`` in the
+    counters says what was requested and what runs.
 
 SMS is the only text format RC1 radios show in their inbox (an M17 packet, type 0x05, UTF-8, one NUL), so text goes
 out as SMS. The modem produces samples only: keying a transmitter is the backend's job, after the TX gate.
@@ -225,16 +226,40 @@ def sdr_version() -> str:
         return "missing"
 
 
+RECEIVERS = ("baseline", "modem")
+
+
+def receiver_fallback(ev: dict) -> None:
+    """Default ``on_fallback`` of the backends: one WARNING line with the contract's RECEIVER_FALLBACK fields."""
+    import logging
+    logging.getLogger("m17link_vgw.radio").warning(
+        "RECEIVER_FALLBACK requested=%s active=%s offset_hz=%s reason=%s", ev.get("requested"), ev.get("active"),
+        ev.get("offset_hz"), ev.get("reason"))
+
+
 class M17Demodulator:
-    """IQ in, :class:`RxFrame` out (through ``on_frame``), and the channel's occupancy for listen before talk."""
+    """IQ in, :class:`RxFrame` out (through ``on_frame``), and the channel's occupancy for listen before talk.
+
+    Receiver selection follows the SDR integration contract v1.1 (sdr/docs/GATEWAY_INTEGRATION_CONTRACT.md 2a):
+    ``baseline`` (``decoder.Decoder``) is the default; ``modem`` (``modem_rx.ModemReceiver``) is opt-in until the
+    physical checks SDR-PL-01..05 pass. If the modem receiver cannot be built, or its ``feed()`` raises, the gateway
+    builds a ``Decoder`` with the same arguments, feeds it the same block again and records one RECEIVER_FALLBACK
+    (``on_fallback`` is called with it). It never falls back the other way."""
 
     def __init__(self, rate: float, offset_hz: float, on_frame: Callable[[RxFrame], None], *,
                  label: str = "LIVE", frequency_hz: float | None = None, simulated: bool = False,
-                 conceal: str = "repeat_then_mute", prefer_modem: bool = True):
+                 conceal: str = "repeat_then_mute", receiver: str = "baseline",
+                 on_fallback: Callable[[dict], None] | None = None):
+        if receiver not in RECEIVERS:
+            raise ValueError(f"receiver must be one of {RECEIVERS}, not {receiver!r}")
         self.on_frame = on_frame
+        self.on_fallback = on_fallback
         self.simulated = simulated
         self.rate = rate
+        self.offset_hz = offset_hz
         self.conceal = conceal
+        self._kw = dict(label=label, frequency_hz=frequency_hz, on_message=self._msg, on_event=self._event,
+                        on_location=self._loc)
         self._lsf: dict | None = None
         self._stream: _Stream | None = None
         self.voice_streams = 0
@@ -244,22 +269,61 @@ class M17Demodulator:
         # correction + the decoder's residual ('offset_total_hz'), not the residual alone. Measurement only.
         self._offsets: deque[float] = deque(maxlen=64)
         self.voice_stats: deque[dict] = deque(maxlen=16)
-        parts = sdr_modem_parts() if prefer_modem else None
-        self._parts = parts
-        if parts:
-            self.receiver = f"ModemReceiver (m17link_sdr {sdr_version()})"
-            self.rx = parts["ModemReceiver"](rate, offset_hz, label=label, frequency_hz=frequency_hz,
-                                             on_message=self._msg, on_event=self._event, on_location=self._loc)
-            self.voice = parts["VoiceAssembler"](on_stream=self._voice_done,
-                                                 clock=lambda: self.rx.n_out / self.rx.rate)
-            self.activity = parts["ActivityDetector"](rate).attach(self.rx)
-            self.dec = self.rx
-        else:
-            from m17link_sdr.decoder import Decoder
-            self.receiver = f"Decoder (m17link_sdr {sdr_version()}; no AFC, carrier flag for channel busy)"
-            self.rx = self.voice = self.activity = None
-            self.dec = Decoder(rate, offset_hz, label=label, frequency_hz=frequency_hz, on_message=self._msg,
-                               on_event=self._event, on_location=self._loc)
+        self.receiver_requested = receiver
+        self.fallbacks = 0
+        self.last_fallback: dict | None = None
+        self._parts = None
+        self.rx = self.voice = self.activity = None
+        if receiver == "modem":
+            parts = sdr_modem_parts()
+            if parts is None:
+                self._fallback("init: this m17link_sdr has no modem_rx.ModemReceiver")
+            else:
+                try:
+                    self._parts = parts
+                    self.rx = parts["ModemReceiver"](rate, offset_hz, **self._kw)
+                    self.voice = parts["VoiceAssembler"](on_stream=self._voice_done,
+                                                         clock=lambda: self.rx.n_out / self.rx.rate)
+                    self.activity = parts["ActivityDetector"](rate).attach(self.rx)
+                    self.dec = self.rx
+                except Exception as e:  # noqa: BLE001 - any failure falls back
+                    self._parts = None
+                    self.rx = self.voice = self.activity = None
+                    self._fallback(f"init: {e!r}")
+        if self._parts is None:
+            self._make_baseline()
+
+    def _make_baseline(self) -> None:
+        from m17link_sdr.decoder import Decoder
+        self._parts = None
+        self.rx = self.voice = self.activity = None
+        self.dec = Decoder(self.rate, self.offset_hz, **self._kw)
+
+    def _fallback(self, reason: str) -> None:
+        self.fallbacks += 1
+        self.last_fallback = {"event": "RECEIVER_FALLBACK", "requested": self.receiver_requested,
+                              "active": "baseline", "reason": reason[:300], "offset_hz": self.offset_hz,
+                              "t": time.time()}
+        if self.on_fallback is not None:
+            try:
+                self.on_fallback(dict(self.last_fallback))
+            except Exception:  # noqa: BLE001
+                pass
+
+    @property
+    def receiver_active(self) -> str:
+        return "modem" if self._parts is not None else "baseline"
+
+    @property
+    def receiver(self) -> str:
+        if self._parts is not None:
+            return f"ModemReceiver (m17link_sdr {sdr_version()})"
+        return f"Decoder (m17link_sdr {sdr_version()}; no AFC, carrier flag for channel busy)"
+
+    def receiver_status(self) -> dict:
+        """The contract's status shape: requested, active, fallbacks, last_fallback (plus the receiver's name)."""
+        return {"requested": self.receiver_requested, "active": self.receiver_active, "fallbacks": self.fallbacks,
+                "last_fallback": self.last_fallback, "name": self.receiver}
 
     @property
     def modem(self) -> bool:
@@ -359,9 +423,21 @@ class M17Demodulator:
     def feed(self, z: np.ndarray) -> None:
         self._last_feed = time.time()
         if self.rx is not None:
-            self.rx.feed(z)
-            self.voice.poll()
-            return
+            try:
+                self.rx.feed(z)
+                self.voice.poll()
+                return
+            except Exception as e:  # noqa: BLE001 - contract v1.1: fall back to the Decoder, never the other way
+                try:
+                    self.voice.flush()
+                except Exception:  # noqa: BLE001
+                    pass
+                try:
+                    self.rx.close()
+                except Exception:  # noqa: BLE001
+                    pass
+                self._fallback(f"feed: {e!r}")
+                self._make_baseline()
         self.dec.feed(z)
         s = self._stream
         if s is not None and time.time() - s.last > STREAM_GAP_S:
@@ -415,6 +491,7 @@ class M17Demodulator:
         except Exception:  # noqa: BLE001
             c = {}
         c["receiver"] = self.receiver
+        c["receiver_selection"] = self.receiver_status()
         c["voice_streams"] = self.voice_streams
         c["blanked_samples"] = self.blanked_samples
         if self._offsets:

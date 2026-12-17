@@ -58,9 +58,9 @@ unit, setup, log or capture.
 | PL-7 | Carrier offset readout (`health.modem.carrier_offset_hz`) agrees with an external measurement of a DM32 | IMPLEMENTED (SYNTHETIC: +3600 Hz read as +3554 Hz) | measurement only, never applied |
 | PL-8 | A 30 s voice burst stays under `MemoryMax=600M` on the Pi | HOST measured 392 MB peak RSS (x86_64) | Pi value unknown; `max_tx_iq_mb` refuses larger bursts |
 | PL-9 | The Pluto is refused while another program holds its device lock | HOST_VERIFIED with a fake device | check with `m17link_sdr run` holding the same Pluto |
-| PL-10 | PR #27 receiver (ModemReceiver, AFC ±8 kHz, `offset_total_hz`) used when the installed m17link_sdr has it (G2–G4) | HOST_VERIFIED, SYNTHETIC IQ (±5 kHz station decoded and reported) | `health.modem.receiver` |
+| PL-10 | Receiver selection (contract v1.1): `[radio] receiver = "baseline"` is the default; `"modem"` (PR #27 ModemReceiver, AFC ±8 kHz, `offset_total_hz`) is opt-in until SDR-PL-01…05 pass; a modem failure falls back to baseline (G2–G4) | HOST_VERIFIED, SYNTHETIC IQ (both receivers; ±5 kHz station decoded and reported; constructor and run-time fallback) | `health.modem.receiver_selection` (requested, active, fallbacks, last_fallback) |
 | PL-11 | Listen before talk: unknown, stale or inconsistent channel state = no transmission (G1) | HOST_VERIFIED; SIMULATION_VERIFIED (12 h run) | channel state before/during/after a DM32 call |
-| PL-12 | RF bandwidth ≥ 2·(\|lo_offset\|+7 kHz), at least 400 kHz (G6) | IMPLEMENTED; unit-tested with a fake device | SDR-PL-04 filter-edge check |
+| PL-12 | RF bandwidth (G6): stays 200 kHz by default (SDR RF_BANDWIDTH_REVIEW: no change until SDR-PL-04 is measured); `rx_rf_bandwidth_hz` / `tx_rf_bandwidth_hz` are configurable and `check-config` notes a channel near the filter edge | HOST_VERIFIED with a fake device (default and a configured value reach the device) | SDR-PL-04: filter floor at 200, 250 and 400 kHz, receive only |
 | PL-13 | TX burst edges ramped with m17link_sdr `shape()` (G5), same level | HOST_VERIFIED (equal to `shape()`), SYNTHETIC | spectrum of one burst into a dummy load |
 
 Step-by-step operator procedure for PL-1…PL-9 (receive-only steps first): [PLUTO_PATH_REVIEW.md §14](PLUTO_PATH_REVIEW.md).

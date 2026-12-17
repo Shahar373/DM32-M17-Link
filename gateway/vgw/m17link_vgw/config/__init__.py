@@ -68,6 +68,10 @@ class PlutoCfg(_M):
     tx_freq_correction_hz: int = 0
     rx_freq_correction_hz: int = 0
     lo_offset_hz: int = Field(100_000, ge=-1_000_000, le=1_000_000)  # RX tuned below the channel (DC spike)
+    # analog RF bandwidth (AD936x, complex): 200 kHz until SDR-PL-04 is measured (sdr/docs/RF_BANDWIDTH_REVIEW.md:
+    # a wider filter lets more nearby signals reach the AGC). check-config notes when the channel is near the edge.
+    rx_rf_bandwidth_hz: int = Field(200_000, ge=200_000, le=56_000_000)
+    tx_rf_bandwidth_hz: int = Field(200_000, ge=200_000, le=56_000_000)
     # IQ memory for one burst (8 bytes per sample): 30 s of voice at 1 MS/s is about 241 MB. A longer burst is
     # refused before anything keys, instead of running the service out of memory (systemd MemoryMax=600M)
     max_tx_iq_mb: int = Field(256, ge=16, le=2048)
@@ -105,6 +109,9 @@ class Dm32Cfg(_M):
 
 class RadioCfg(_M):
     backend: Literal["simulator", "pluto", "split_sdr", "dm32"] = "simulator"
+    # SDR receive path (SDR integration contract v1.1): "baseline" = m17link_sdr Decoder (default); "modem" =
+    # ModemReceiver with AFC, opt-in until SDR-PL-01..05 pass on hardware. A modem failure falls back to baseline.
+    receiver: Literal["baseline", "modem"] = "baseline"
     frequency_hz: int = 433_475_000
     can: int = Field(0, ge=0, le=15)
     # physical TX: refused unless true here AND armed at run time by an administrator

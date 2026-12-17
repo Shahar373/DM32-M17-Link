@@ -152,6 +152,14 @@ def main(argv: list[str] | None = None) -> int:
         if cfg.server.host not in ("127.0.0.1", "::1", "localhost"):
             warn.append(f"server.host = {cfg.server.host}: make sure only Tailscale / the LAN reaches it")
         from . import _paths
+        if cfg.radio.backend == "pluto":
+            from .radio.pluto import filter_edge_warning
+            note = filter_edge_warning(cfg.radio.pluto.rx_rf_bandwidth_hz, cfg.radio.pluto.lo_offset_hz)
+            if note:
+                print("note: radio.pluto." + note, file=sys.stderr)
+        if cfg.radio.backend in ("pluto", "split_sdr") and cfg.radio.receiver == "modem":
+            warn.append("radio.receiver = modem: opt-in until the SDR physical checks SDR-PL-01..05 pass; "
+                        "it falls back to baseline on failure")
         sdr = _paths.copies("m17link_sdr")
         if len(sdr) > 1:
             warn.append("more than one m17link_sdr is importable (" + ", ".join(sdr) + "): install exactly one "

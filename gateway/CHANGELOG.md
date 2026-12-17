@@ -9,11 +9,16 @@
   - The verdict is checked again right before key-up.
   - An RC1 DM32 (no F1) therefore cannot transmit (K7).
 - **SDR PR #27 (G2–G9):**
-  - The receiver is `ModemReceiver`, with `ActivityDetector`, `VoiceAssembler` and `telemetry`, when the installed
-    m17link_sdr has them. It is detected at run time and not duplicated.
+  - Receiver selection follows the SDR integration contract v1.1: `[radio] receiver = "baseline"` (the `Decoder`) is
+    the default; `"modem"` (`ModemReceiver` with `ActivityDetector`, `VoiceAssembler` and `telemetry`) is opt-in
+    until the physical checks SDR-PL-01…05 pass. If the modem cannot be built, or its `feed()` raises, the gateway
+    builds a `Decoder`, feeds it the same block, and logs one RECEIVER_FALLBACK. It never falls back the other way.
+    `health.modem.receiver_selection` reports requested, active, fallbacks and last_fallback. Nothing is copied from
+    the SDR session.
   - The carrier offset comes from `offset_total_hz`.
   - TX edges are ramped with `modem_tx.shape()`, in place and at the same level.
-  - The Pluto RF bandwidth is ≥ 2·(|lo_offset|+7 kHz), at least 400 kHz.
+  - The Pluto RF bandwidth stays 200 kHz (SDR RF_BANDWIDTH_REVIEW: no change until SDR-PL-04 is measured). It is
+    configurable (`rx_rf_bandwidth_hz`, `tx_rf_bandwidth_hz`) and `check-config` notes a channel near the edge.
   - `check-config` and the install self-test check for a single m17link_sdr copy.
   - The frequency-correction sign convention is documented.
   - SNR is shown when RSSI is uncalibrated.

@@ -47,9 +47,9 @@ The honest answers are `PASS`, `FAIL` and `NOT DONE`. `NOT DONE` is always accep
 | PL-1 | the radio opens, `health.state = connected`, `tx_check.reason = tx_disabled` | | `radio.json` |
 | PL-2 | SMS from a DM32 received once, text exact | | screenshot / `radio.json` |
 | PL-7 | `health.modem.carrier_offset_hz` vs an external measurement (G2: the full offset, not the residual) | | numbers |
-| PL-10 | `health.modem.receiver` names `ModemReceiver` (PR #27 receiver) or `Decoder` | | `radio.json` |
+| PL-10 | `health.modem.receiver_selection` shows `requested` and `active` (default `baseline`; `modem` only when opted in) and `fallbacks` = 0 | | `radio.json` |
 | PL-11 | G1: channel state turns `busy` while a DM32 transmits nearby, `IDLE` after; `channel_unknown` while the Pluto is unplugged | | `radio.json` before/during/after |
-| PL-12 | G6: RF bandwidth 400 kHz (rx and tx) reported; reception unchanged at the channel edge (SDR-PL-04) | | note |
+| PL-12 | G6: RF bandwidth as configured (default 200 kHz); SDR-PL-04 filter-floor results at 200, 250 and 400 kHz attached | | note |
 | PL-9 | refused while `m17link_sdr` holds the same Pluto (device lock) | | `status.json` |
 
 ## Pluto, transmit (dummy load, your decision)

@@ -44,11 +44,12 @@ class SimulatorBackend(RadioBackend):
         self.fail_next_tx = 0          # SIMULATION: the next N transmissions fail (radio failure injection)
         self._modem = None
         if cfg.simulation.use_modem:
-            from ..modem import M17Demodulator, M17Modulator
+            from ..modem import M17Demodulator, M17Modulator, receiver_fallback
             self._rate = 250000.0
             self._mod = M17Modulator(self._rate, 50000)
             self._rx_frames: list[RxFrame] = []
-            self._dem = M17Demodulator(self._rate, 50000, self._rx_frames.append, label="SIM", simulated=True)
+            self._dem = M17Demodulator(self._rate, 50000, self._rx_frames.append, label="SIM", simulated=True,
+                                       receiver=cfg.radio.receiver, on_fallback=receiver_fallback)
             self._modem = True
 
     def identity(self) -> Identity:
