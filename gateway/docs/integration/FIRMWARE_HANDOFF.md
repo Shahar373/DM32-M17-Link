@@ -17,6 +17,12 @@ Full reasoning, byte layouts and the memory estimate are in
 | F3 | Capability bit 10 GATEWAY_META + unsolicited RX_META frame (RSSI, quality, CAN, flags) after each forwarded packet / stream start / stream end | < 1.5 KB flash, ≈ 4 B RAM (uses the existing output buffer) | 4.1, 4.3 | signal column, station quality, diagnostics |
 | F4 | Confirm in writing: the host session (30 s) stays open while the host polls GET_STATUS every 0.25 s, and received streams are forwarded on port 2 during it | documentation only | 4.5 | voice RX through the DM32 |
 | F5 | Optional: a host-role byte so the radio can show "GW" while a gateway is attached | tiny | 2.3 | nothing (cosmetic) |
+| F6 | Announce session retention (PR #26 proposal R2) when it exists: a capability bit or a GET_INFO field saying "the host session stays open while a stream is forwarded, and the 30 s count restarts at the stream's end". Until then the gateway assumes it is absent. | tiny | [DM32_LINE_DISCIPLINE.md](DM32_LINE_DISCIPLINE.md) | gap-free forwarded calls longer than 30 s (voice RX through the DM32, not yet implemented) |
+
+**Update after PR #26 (data line = PTT line).** F4 is withdrawn in its original form. The gateway no longer polls
+every 0.25 s and does not assume that polling during a received call is safe. It never writes while the radio is
+sending to it; see [DM32_LINE_DISCIPLINE.md](DM32_LINE_DISCIPLINE.md). What it still asks for is hardware check H3
+(latch test), run by the operator with a dummy load.
 
 ## Not requested (deliberately)
 

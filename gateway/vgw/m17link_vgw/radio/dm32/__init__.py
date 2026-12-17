@@ -201,7 +201,8 @@ class Dm32SerialBackend(RadioBackend):
         if a.armed:
             return True, ""
         now = time.monotonic()
-        if now - self._last_arm_req > ARM_REQUEST_EVERY_S:
+        # the arm request is a write like any other: it waits while the radio is sending to us (line rule 1)
+        if now - self._last_arm_req > ARM_REQUEST_EVERY_S and self.line_decision(now).may_write:
             self._last_arm_req = now
             with self._lock:
                 try:
