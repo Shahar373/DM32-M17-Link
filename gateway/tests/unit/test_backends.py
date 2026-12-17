@@ -104,6 +104,7 @@ async def test_pluto_transmit_one_buffer_with_attenuation(make_cfg, fake_adi):
         dem.flush()
         assert [(f.src, f.dst, f.text) for f in out] == [("GW1TST", "4X1ABC", "שלום מהשער")]
         from m17link_vgw.radio.base import RadioError
+        assert be._rx_guard_until > 0                               # RX stays blanked briefly after the burst
         # K14: a kind the modem cannot send is a failed result, not an exception, and nothing keys
         bad = await be.transmit(TxFrame("location", "GW1TST", "4X1ABC", airtime_s=0.1))
         assert not bad.ok and "unsupported" in bad.detail and bad.airtime_s == 0.0

@@ -131,6 +131,9 @@ class PlutoDevice:
             self.sdr = None
 
 
+# after a burst, RX stays blanked this long: buffers captured while the transmitter was still on (about 4 buffers)
+POST_TX_GUARD_S = 0.2
+
 class PlutoBackend(RadioBackend):
     kind = "pluto"
     physical = True
@@ -146,6 +149,7 @@ class PlutoBackend(RadioBackend):
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self._txing = threading.Event()
+        self._rx_guard_until = 0.0
         self._lock = threading.Lock()
         self.demod = None
         self.mod = None
@@ -215,8 +219,8 @@ class PlutoBackend(RadioBackend):
                 first = False
                 while not self._stop.is_set():
                     z = self.dev.read()
-                    if self._txing.is_set():
-                        self.demod.blank(len(z))
+                    if self._txing.is_set() or time.monotonic() < self._rx_guard_until:
+                        self.demod.blank(len(z))      # our own burst, and its tail still in the RX buffers
                         continue
                     z = (np.asarray(z, dtype=np.complex64) / np.float32(RX_FULL_SCALE)).astype(np.complex64)
                     self.demod.feed(z)
@@ -311,6 +315,7 @@ class PlutoBackend(RadioBackend):
                 except Exception:  # noqa: BLE001
                     pass
         finally:
+            self._rx_guard_until = time.monotonic() + POST_TX_GUARD_S
             self._txing.clear()
             self.set_state("connected" if self.dev.sdr is not None else "reconnecting")
         return TxResult(ok, t0, time.time(), dur if ok else 0.0, detail, evidence="iq_sent" if ok else "")

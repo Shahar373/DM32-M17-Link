@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import ctypes as C
 import time
+from collections import deque
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -181,6 +182,9 @@ class M17Demodulator:
         self._stream: _Stream | None = None
         self.voice_streams = 0
         self.blanked_samples = 0
+        # the core reports each frame's carrier offset (discriminator DC, Hz). A running median of recent good frames
+        # tells the operator how far a received station is off frequency: measurement only, never applied.
+        self._offsets: deque[float] = deque(maxlen=64)
 
     # the decoder's callbacks ----------------------------------------------------------------------------------
     def _sig(self, level, above) -> SignalReport:
@@ -209,6 +213,8 @@ class M17Demodulator:
     def _event(self, d: dict) -> None:
         ev = d.get("event")
         now = time.time()
+        if ev in ("lsf", "stream", "packet_frame") and d.get("offset") is not None and (ev != "lsf" or d.get("crc_ok")):
+            self._offsets.append(float(d["offset"]))
         if ev == "lsf" and d.get("crc_ok"):
             from m17link_sdr.decoder import lsf_fields
             f = lsf_fields(bytes.fromhex(d["lsf"]))
@@ -269,6 +275,9 @@ class M17Demodulator:
             c = {}
         c["voice_streams"] = self.voice_streams
         c["blanked_samples"] = self.blanked_samples
+        if self._offsets:
+            c["carrier_offset_hz"] = round(float(np.median(self._offsets)), 0)
+            c["carrier_offset_frames"] = len(self._offsets)
         return c
 
     def close(self) -> None:

@@ -6,6 +6,9 @@ ADALM-PLUTO Rev.C setup), the shared M17 modem, the SDR decoder and native core 
 sessions had uncommitted changes to `scheduler.py`, `txgate.py`, `config/__init__.py`, `api/__init__.py` and
 `core/*.py` while this review ran. The Pluto, modem, split-SDR, base and decoder files had none.
 
+**Status after the stabilization round.** Several findings below were fixed after this review; see §16. The body
+of the review is kept as written, against `eacd1df`.
+
 **Evidence labels.** HOST = run on this x86_64 development container. SYNTHETIC = IQ produced by the repository's
 own modulator. Nothing in this document is HARDWARE: no Pluto, SDR or radio was connected, opened or probed, and
 `pyadi-iio`/`libiio` are not installed here. Statements about pyadi-iio, libiio or AD9363 behaviour that come from
@@ -534,8 +537,10 @@ verified in this session.
   stays in `mock` mode.
 - **Pass/fail.** 3/3 received, intact. Repeat 20 times to get a loss figure. On failure, record
   `health.modem` and try `rx_gain_db` 30/50 dB.
-- **Frequency offset.** The gateway does not show the measured carrier offset yet (§5). Until it does, record the
-  DM32's offset from the external receiver if one is available.
+- **Frequency offset.** Record `health.modem.carrier_offset_hz` and `carrier_offset_frames` (added after this
+  review, §16): the median carrier offset of the last 64 good frames, in Hz. It combines the DM32's error and this
+  Pluto's RX LO error. It is shown only; the gateway never changes a correction by itself. Compare it with the
+  external receiver if one is available.
 - **Evidence.** The JSON (`06_rx.json`), the DM32 screen photo, and the RX/decode counters before and after.
 
 ### Step 7: Disconnect and recovery (RX-only)
@@ -551,7 +556,8 @@ verified in this session.
 - **Pass/fail.**
   - The gateway recovers without a service restart.
   - There is no `watchdog` or `SIGKILL` in the journal.
-  - Count the "Radio reconnecting" alerts during the 30 s and record the number (expected: one per attempt, §9).
+  - Count the Telegram (mock) radio alerts during the 30 s: expected one "radio down" alert and one "connected
+    again" alert per outage (changed after this review, §16), not one per attempt.
 - **Evidence.** `journalctl -u m17link-vgw --since "-10 min"` saved to `07_disconnect.txt`, with the times of unplug
   and replug.
 
@@ -648,3 +654,21 @@ Keep `POST /api/v1/radio/inhibit?on=true` ready as the abort. Unplugging the Plu
 7. Detect RX overruns (a wall-clock vs sample-count check) and call `discontinuity()`. Count them.
 8. Test with the fake `adi`: a disconnect, LO power-down (give `FakePluto` a `_ctrl`), blanking of RX during TX, and
    RX frequency correction.
+
+## 16. Changes made after this review (stabilization round, HOST-tested)
+
+| Finding | Change | Test |
+|---|---|---|
+| 30 s voice needs about 620 MB of IQ, over `MemoryMax=600M` (TX) | The IQ is built in one preallocated complex64 buffer in 1 M-sample chunks (`modem.fm_iq(out=...)`). New `radio.pluto.max_tx_iq_mb` (default 256): a larger burst is refused before anything keys. HOST: 30 s voice at 1 MS/s, 242 MB of IQ, peak RSS 392 MB including an approximation of pyadi's int16 copy (5 s: 97 MB, 10 s: 151 MB) | `test_pluto_transmit_one_buffer_with_attenuation` |
+| No timeout on a stuck transmission (§10, rec. 4) | Scheduler TX watchdog: a call not returned after its airtime + 10 s is reported failed, TX is disarmed and blocked (`tx_stuck`, error alert) until the call returns. The watchdog does not call `tx_idle()` itself: the backend's own `finally` does that when the call ends. | `test_queue_policy.py`, `test_stabilization.py` |
+| `transmit` raises on unsupported kinds (K14) | Every refusal is a failed result; nothing keys | `test_backends.py` |
+| No config bounds (rec. 2) | `sample_rate` 521 000…61 440 000 S/s, `lo_offset_hz` ±1 MHz, and \|offset\| + 12.5 kHz within 80 % of sample_rate/2 (config error at load). The AD9363 frequency range check is still not done. | `check-config` |
+| Carrier offset discarded (§5, rec. 1) | `health.modem.carrier_offset_hz` / `carrier_offset_frames`: running median, measurement only. SYNTHETIC: +3600 Hz read as +3554 Hz, −2500 Hz as −2529 Hz, 0 as −24 Hz | `test_carrier_offset_is_measured_not_applied` |
+| No post-TX guard on `pluto`, no own-callsign filter (§10, rec. 3) | RX blanked for 0.2 s after each burst (`POST_TX_GUARD_S`); frames whose source is the gateway's own callsign are dropped on physical backends (`counters.rx_own`) | `test_backends.py` |
+| Telegram alert per reconnect attempt (§9, rec. 6) | One alert when the radio goes down, one when it is back | integration tests |
+| Two programs could open the same Pluto (K17) | The gateway takes the shared M17Link device lock for the Pluto URI before opening it, and waits while another program holds it | `test_devlocks.py` |
+
+Still open (not changed): RX overrun detection (rec. 7), `stop()` taking the lock on the event loop (rec. 6),
+`rx_rf_bandwidth` fixed at 200 kHz, the LO power-down path untested with a fake `_ctrl` (rec. 8), the AD9363 range
+check, and pyadi-iio not installed by the installer (the runbook installs it explicitly). None of these is HARDWARE
+verified; nothing here changes the checklist's rule that steps 9–11 need the operator's own decision.

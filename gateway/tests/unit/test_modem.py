@@ -124,3 +124,18 @@ def test_blanking_counts_samples(modem):
     mod, dem, got = modem
     dem.blank(12345)
     assert dem.counters()["blanked_samples"] == 12345
+
+
+@pytest.mark.parametrize("err", [0, 3600, -2500])
+def test_carrier_offset_is_measured_not_applied(err):
+    """SYNTHETIC: a station +3600 Hz off frequency reads about +3600 Hz (the per-unit correction the operator sets by
+    hand; the gateway never changes a correction itself)."""
+    rate, off = 1_000_000.0, 100_000.0
+    got = []
+    dem = M17Demodulator(rate, off, got.append)
+    assert "carrier_offset_hz" not in dem.counters()          # nothing received yet: no value, not 0
+    z = M17Modulator(rate, off + err).text_iq("4X1ABC", "GW1TST", "שלום / freq", 0.3)
+    run(dem, z, noise=0.01)
+    c = dem.counters()
+    assert [g.text for g in got] == ["שלום / freq"]
+    assert abs(c["carrier_offset_hz"] - err) < 150 and c["carrier_offset_frames"] >= 1

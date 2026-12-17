@@ -10,6 +10,7 @@ on:
       - "gateway/frontend/**"
       - "gateway/tests/**"
       - "gateway/deployment/**"
+      - "gateway/scripts/**"
       - "gateway/pytest.ini"
       - ".github/workflows/gateway-ci.yml"
   pull_request:
@@ -18,6 +19,7 @@ on:
       - "gateway/frontend/**"
       - "gateway/tests/**"
       - "gateway/deployment/**"
+      - "gateway/scripts/**"
       - "gateway/pytest.ini"
       - ".github/workflows/gateway-ci.yml"
   workflow_dispatch:
@@ -140,3 +142,22 @@ jobs:
           grep -q '^NoNewPrivileges=yes' gateway/deployment/systemd/m17link-vgw.service
       - name: Install / backup / uninstall dry run under a test root (no systemd, no Pi)
         run: gateway/deployment/test-dry-run.sh
+
+  windows-sim:
+    # the operator's "explore the web app on a Windows PC" procedure (gateway/scripts/windows/run-sim.ps1), run as
+    # written in Windows PowerShell 5.1: venv, requirements, web app build, simulator start, health, web page, stop.
+    # SIMULATION only: no native library, no radio, no Telegram.
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Simulator on Windows (start, check, stop)
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File gateway\scripts\windows\run-sim.ps1 -Check -Port 8490
+
