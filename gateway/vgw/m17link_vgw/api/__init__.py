@@ -65,6 +65,12 @@ class SettingsBody(BaseModel):
     telegram_status_notifications: bool | None = None
 
 
+class AutonomyStart(BaseModel):
+    hours: float = Field(..., gt=0, le=24)
+    terms_digest: str = Field(..., max_length=64)
+    confirm: str = Field(..., max_length=12)
+
+
 class SimAction(BaseModel):
     action: str
     station: str | None = None
@@ -167,6 +173,13 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
             raise HTTPException(403, {"error": "csrf", "detail": "missing or wrong X-CSRF-Token"})
         return u
 
+    def actor(request: Request, u: dict = Depends(user)) -> dict:
+        """Any signed-in user taking an action that only stops something (inhibit, end a session): no role
+        needed, but a cookie session still needs its CSRF token."""
+        if u.get("via") == "cookie" and request.headers.get("x-csrf-token") != u.get("csrf"):
+            raise HTTPException(403, {"error": "csrf", "detail": "missing or wrong X-CSRF-Token"})
+        return u
+
     @app.post("/api/v1/auth/login")
     async def login(body: LoginBody, request: Request, response: Response):
         if not login_rl.allow(_client(request)):
@@ -243,9 +256,31 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         return gw.gate.to_dict()
 
     @app.post("/api/v1/radio/inhibit")
-    async def inhibit(on: bool = Query(...), u=Depends(admin)):
+    async def inhibit(on: bool = Query(...), u=Depends(actor)):
+        # stopping is always allowed to any signed-in user; resuming is administrators only (G16)
+        if not on and u["role"] != "admin":
+            raise HTTPException(403, {"error": "forbidden", "detail": "only an administrator can clear the inhibit"})
         gw.set_inhibit(on, u["name"])
         return gw.gate.to_dict()
+
+    # ---- G16 autonomous session ------------------------------------------------------------------------------------
+    @app.get("/api/v1/autonomy")
+    async def autonomy(_=Depends(viewer)):
+        return gw.autonomy.status() | {"terms": gw.autonomy.terms(), "history": gw.autonomy.history(10)}
+
+    @app.post("/api/v1/autonomy/start")
+    async def autonomy_start(body: AutonomyStart, u=Depends(admin)):
+        from ..core.autonomy import AutonomyError
+        try:
+            return gw.autonomy.start(hours=body.hours, by=u["name"], terms_digest=body.terms_digest,
+                                     confirm=body.confirm, source="web")
+        except AutonomyError as e:
+            raise HTTPException(e.status, {"error": e.code, "detail": e.message}) from None
+
+    @app.post("/api/v1/autonomy/stop")
+    async def autonomy_stop(u=Depends(actor)):
+        r = gw.autonomy.stop("stopped", by=u["name"])
+        return gw.autonomy.status() | {"stopped": r is not None}
 
     @app.post("/api/v1/radio/reconnect")
     async def reconnect(u=Depends(admin)):

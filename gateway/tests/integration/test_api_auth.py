@@ -75,7 +75,9 @@ def test_viewer_cannot_change_anything(secured):
     assert v.get("/api/v1/messages").status_code == 200
     h = {"X-CSRF-Token": csrf}
     for method, path, kw in [("post", "/api/v1/messages", {"json": SEND}), ("post", "/api/v1/radio/arm", {}),
-                             ("post", "/api/v1/radio/inhibit?on=true", {}),
+                             ("post", "/api/v1/radio/inhibit?on=false", {}),
+                             ("post", "/api/v1/autonomy/start", {"json": {"hours": 1, "terms_digest": "x",
+                                                                         "confirm": "GW1TST"}}),
                              ("post", "/api/v1/settings", {"json": {"location_sharing": True}}),
                              ("post", "/api/v1/sim", {"json": {"action": "link", "value": 0}})]:
         r = getattr(v, method)(path, headers=h, **kw)
@@ -83,6 +85,21 @@ def test_viewer_cannot_change_anything(secured):
         assert r.json()["error"] == "forbidden"
     assert gw.db.scalar("SELECT COUNT(*) FROM messages") == 0
     assert gw.cfg.location.sharing_enabled is False
+
+
+def test_viewer_may_stop_but_not_resume(secured):
+    """G16 policy: stopping (inhibit on, ending an autonomous session) is open to every signed-in user, with the
+    CSRF token; clearing the inhibit stays administrators only (checked above)."""
+    gw, app, c, admin, viewer = secured
+    v = TestClient(app)
+    csrf = v.post("/api/v1/auth/login", json={"token": viewer}).json()["csrf"]
+    assert v.post("/api/v1/radio/inhibit?on=true").status_code == 403          # no CSRF token
+    assert gw.gate.inhibited is False
+    r = v.post("/api/v1/radio/inhibit?on=true", headers={"X-CSRF-Token": csrf})
+    assert r.status_code == 200 and gw.gate.inhibited is True
+    r = v.post("/api/v1/radio/inhibit?on=false", headers={"X-CSRF-Token": csrf})
+    assert r.status_code == 403 and gw.gate.inhibited is True
+    assert v.post("/api/v1/autonomy/stop", headers={"X-CSRF-Token": csrf}).status_code == 200
 
 
 def test_bearer_token_without_csrf(secured):

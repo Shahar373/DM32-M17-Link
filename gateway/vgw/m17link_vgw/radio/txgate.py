@@ -13,15 +13,25 @@ Physical backends (pluto, split_sdr, dm32) transmit only when all of these hold:
    (``load_history``), so a restart, or a restart loop, does not reset the budgets;
 5. the device itself is ready (the DM32 needs its operator's "Host TX?" answer; the gateway never arms the radio).
 
-The simulator never touches hardware; its transmissions are always allowed and are labelled simulated. A gate made
-for the simulator refuses to be used with a physical backend (``bind``), so a configuration change that swaps the
-backend cannot inherit an "always allowed" gate.
+The simulator never touches hardware; its transmissions are always allowed and are labelled simulated, unless
+``simulation.enforce_arming`` asks the simulated gate to apply the physical rules 1-3 (to test them, G16).
+
+**Autonomous session (G16).** An administrator may start a bounded autonomous session instead of arming: it
+replaces rule 2/3 (an arming that lapses after 10 quiet minutes) with a hard end time. Everything else still
+applies, inhibit first. ``disarm()`` (an administrator, the TX watchdog, an inhibit) also ends it. **Physical
+unattended transmission is not authorized**: ``PHYSICAL_AUTONOMY_AUTHORIZED`` is False, so a gate for a physical
+backend refuses to start a session and never treats one as active (defence in depth; core/autonomy.py refuses
+first). Changing that constant is a licence holder's decision, not a configuration value.
 """
 from __future__ import annotations
 
 import collections
 import time
 from dataclasses import dataclass
+
+# Physical unattended transmission is not authorized (the licence holder's decision of 2026-12). A code constant on
+# purpose: no configuration file, API call or radio message can change it. tests/unit/test_autonomy.py pins it.
+PHYSICAL_AUTONOMY_AUTHORIZED = False
 
 
 @dataclass
@@ -37,8 +47,12 @@ class GateDecision:
 
 class TxGate:
     def __init__(self, physical: bool, tx_enabled: bool, arm_timeout_s: float, max_tx_per_hour: int,
-                 inhibited: bool = False, clock=time.monotonic, max_airtime_s_per_hour: float = 3600.0):
+                 inhibited: bool = False, clock=time.monotonic, max_airtime_s_per_hour: float = 3600.0,
+                 enforce_arming: bool = False):
         self.physical = physical
+        # the rules that need an operator (tx_enabled, arming) apply to physical backends, and to the simulator when
+        # simulation.enforce_arming asks for them
+        self.needs_arming = physical or enforce_arming
         self.tx_enabled = tx_enabled
         self.arm_timeout_s = arm_timeout_s
         self.max_tx_per_hour = max_tx_per_hour
@@ -48,11 +62,13 @@ class TxGate:
         self._armed_at: float | None = None
         self._last_activity: float = 0.0
         self.armed_by = ""
+        self._auto_until: float | None = None        # clock() time the autonomous session ends
+        self.autonomous_by = ""
         self._history: collections.deque[tuple[float, float]] = collections.deque()   # (clock, airtime_s)
 
     # ---- operator actions -------------------------------------------------------------------------------------
     def arm(self, by: str) -> GateDecision:
-        if not self.physical:
+        if not self.needs_arming:
             return GateDecision(True, "", "simulator: no arming needed")
         if not self.tx_enabled:
             return GateDecision(False, "tx_disabled", "radio.tx_enabled is false in the configuration")
@@ -65,8 +81,50 @@ class TxGate:
         return GateDecision(True)
 
     def disarm(self) -> None:
+        """Back to not transmitting: ends an arming and an autonomous session."""
+        self._clear_arming()
+        self.end_autonomous()
+
+    def _clear_arming(self) -> None:
         self._armed_at = None
         self.armed_by = ""
+
+    # ---- autonomous session (G16) -------------------------------------------------------------------------------
+    def start_autonomous(self, duration_s: float, by: str) -> GateDecision:
+        if self.physical and not PHYSICAL_AUTONOMY_AUTHORIZED:
+            return GateDecision(False, "physical_autonomy_not_authorized",
+                                "unattended transmission through a physical radio is not authorized")
+        if not self.needs_arming:
+            return GateDecision(False, "not_applicable", "the simulator transmits without arming; set "
+                                                         "simulation.enforce_arming to test autonomous sessions")
+        if not self.tx_enabled:
+            return GateDecision(False, "tx_disabled", "radio.tx_enabled is false in the configuration")
+        if self.inhibited:
+            return GateDecision(False, "inhibited", "clear the TX inhibit first")
+        if not 0 < duration_s:
+            return GateDecision(False, "bad_duration", "the session needs a positive duration")
+        self._auto_until = self._clock() + float(duration_s)
+        self.autonomous_by = by
+        return GateDecision(True)
+
+    def end_autonomous(self) -> None:
+        self._auto_until = None
+        self.autonomous_by = ""
+
+    @property
+    def autonomous(self) -> bool:
+        if self._auto_until is None:
+            return False
+        if self.physical and not PHYSICAL_AUTONOMY_AUTHORIZED:
+            self.end_autonomous()                     # never active on a physical backend, however it was set
+            return False
+        if self._clock() >= self._auto_until:
+            self.end_autonomous()                     # the hard end time, enforced here too
+            return False
+        return True
+
+    def autonomous_remaining_s(self) -> float | None:
+        return max(0.0, self._auto_until - self._clock()) if self.autonomous else None
 
     def set_inhibit(self, on: bool) -> None:
         self.inhibited = on
@@ -89,17 +147,17 @@ class TxGate:
     # ---- state ----------------------------------------------------------------------------------------------
     @property
     def armed(self) -> bool:
-        if not self.physical:
+        if not self.needs_arming:
             return True
         if self._armed_at is None:
             return False
         if self._clock() - self._last_activity > self.arm_timeout_s:
-            self.disarm()
+            self._clear_arming()
             return False
         return True
 
     def arm_remaining_s(self) -> float | None:
-        if not self.physical or self._armed_at is None:
+        if not self.needs_arming or self._armed_at is None:
             return None
         return max(0.0, self.arm_timeout_s - (self._clock() - self._last_activity))
 
@@ -143,12 +201,12 @@ class TxGate:
             return GateDecision(False, "airtime_budget",
                                 f"{self.airtime_last_hour():.0f} s on air in the last hour "
                                 f"(limit {self.max_airtime_s_per_hour:.0f} s)")
-        if not self.physical:
+        if not self.needs_arming:
             return GateDecision(True, "", "simulated")
         if not self.tx_enabled:
             return GateDecision(False, "tx_disabled", "radio.tx_enabled is false in the configuration")
         was = self._armed_at is not None
-        if not self.armed:
+        if not self.autonomous and not self.armed:
             return GateDecision(False, "arm_expired" if was else "not_armed",
                                 "an administrator must arm TX" if not was else "the TX arming lapsed")
         ok, why = device_ready
@@ -158,6 +216,9 @@ class TxGate:
 
     def to_dict(self) -> dict:
         return {"physical": self.physical, "tx_enabled": self.tx_enabled, "armed": self.armed,
+                "needs_arming": self.needs_arming, "autonomous": self.autonomous,
+                "autonomous_remaining_s": None if self.autonomous_remaining_s() is None
+                else round(self.autonomous_remaining_s()),
                 "armed_by": self.armed_by if self.armed else "", "arm_remaining_s": self.arm_remaining_s(),
                 "inhibited": self.inhibited, "tx_last_hour": self.tx_last_hour(),
                 "max_tx_per_hour": self.max_tx_per_hour,

@@ -34,7 +34,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export { sleep };
 
 /** Start `python -m m17link_vgw sim`. Returns {base, token, dataDir, stop}. */
-export async function startBackend({ auth = false, timeScale = 5, port, viewerToken = false } = {}) {
+export async function startBackend({ auth = false, timeScale = 5, port, viewerToken = false, extra = [] } = {}) {
   port = port ?? await freePort();
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'm17gw-browser-'));
   const python = process.env.PYTHON || 'python3';
@@ -42,6 +42,7 @@ export async function startBackend({ auth = false, timeScale = 5, port, viewerTo
     PYTHONPATH: [path.join(GATEWAY, 'vgw'), path.join(REPO, 'station_map'), process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) };
   const args = ['-m', 'm17link_vgw', 'sim', '--port', String(port), '--data', dataDir, '--time-scale', String(timeScale), '--static', DIST];
   if (auth) args.push('--auth');
+  args.push(...extra);
   const proc = spawn(python, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   proc.stdout.on('data', (d) => { out += d; });

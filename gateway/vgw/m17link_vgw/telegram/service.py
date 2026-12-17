@@ -68,6 +68,7 @@ class TelegramService:
         self.offset = int(db.kv_get("telegram.offset", 0) or 0)
         self.rate = RateLimiter(self.tcfg.rate_limit_per_min)
         self.counters = collections.Counter()
+        self._autonomy_pending: dict[int, tuple[float, str, float]] = {}   # chat -> (hours, code, asked at)
         self._tasks: list[asyncio.Task] = []
         self._wake = asyncio.Event()
         self._refused_once: set[int] = set()
@@ -313,8 +314,85 @@ class TelegramService:
             else:
                 g.disarm_tx(f"tg:{name}")
                 self.enqueue(chat, "text", "TX disarmed.")
+        elif cmd == "/inhibit":
+            # stopping is always allowed to any allowed user (G16); clearing the inhibit is admin only
+            g.autonomy.emergency_stop(f"tg:{name}", source="telegram")
+            self.enqueue(chat, "text", "TX INHIBITED. Nothing is transmitted until an administrator clears it "
+                                       "(/uninhibit). / השידור נחסם.")
+        elif cmd == "/uninhibit" and role == "admin":
+            g.set_inhibit(False, f"tg:{name}")
+            self.enqueue(chat, "text", "TX inhibit cleared. TX is still disarmed. / חסימת השידור הוסרה.")
+        elif cmd == "/autonomy":
+            self._cmd_autonomy(arg, name, role, chat)
         else:
             self.enqueue(chat, "text", "Unknown command. /help")
+
+    def _cmd_autonomy(self, arg: str, name: str, role: str, chat: int) -> None:
+        """/autonomy status | stop (any allowed user) | start HOURS, then confirm CODE CALLSIGN (admins). Two steps:
+        the terms are shown first and the session starts only with their code and the gateway's callsign typed."""
+        from ..core.autonomy import AutonomyError
+        am = self.gw.autonomy
+        sub, _, rest = arg.partition(" ")
+        sub = sub.lower() or "status"
+        if sub == "status":
+            st = am.status()
+            if st["active"]:
+                x = st["session"]
+                txt = (f"Autonomous session ACTIVE{' [SIMULATION]' if st['simulated'] else ''}: "
+                       f"{x['remaining_s'] / 3600:.1f} h left, {x['tx']} TX, {x['airtime_s']:.0f} s on air, by "
+                       f"{x['by']}. Stop: /autonomy stop or /inhibit")
+            else:
+                txt = "No autonomous session. " + ("Available to administrators." if st["available"]
+                                                   else f"Not available: {st['unavailable_detail']}")
+            self.enqueue(chat, "text", txt)
+        elif sub == "stop":
+            r = am.stop("stopped", by=f"tg:{name}")
+            self.enqueue(chat, "text", "Autonomous session stopped; TX disarmed." if r else
+                         "No autonomous session was running. TX disarmed.")
+        elif sub == "start" and role == "admin":
+            try:
+                hours = float(rest.strip())
+            except ValueError:
+                self.enqueue(chat, "text", "Usage: /autonomy start HOURS")
+                return
+            av = am.available()
+            if not av.allowed:
+                self.enqueue(chat, "text", f"Not available: {av.detail}")
+                return
+            t = am.terms()
+            code = t["digest"][:6]
+            self._autonomy_pending[chat] = (hours, code, time.monotonic())
+            self.enqueue(chat, "text",
+                         f"Autonomous session terms{' [SIMULATION]' if t['simulated'] else ''}:\n"
+                         f"callsign {t['callsign']}, {t['frequency_hz'] / 1e6:.4f} MHz, backend {t['backend']}\n"
+                         f"duration {hours:g} h (max {t['max_session_h']:g} h)\n"
+                         f"budgets {t['max_tx_per_hour']} TX / {t['max_airtime_s_per_hour']:g} s per hour, "
+                         f"{t['max_airtime_s_per_session']:g} s per session, voice {t['max_voice_per_hour']}/h "
+                         f"{'(admins only)' if t['voice_admin_only'] else ''}\n"
+                         f"ends on: radio down {t['radio_down_s']:g} s, {t['max_consecutive_tx_failures']} failures, "
+                         f"stuck TX, inhibit, restart, {t['max_temp_c']:g} °C\n"
+                         f"To start, within 2 minutes: /autonomy confirm {code} {t['callsign']}")
+        elif sub == "confirm" and role == "admin":
+            parts = rest.split()
+            p = self._autonomy_pending.pop(chat, None)
+            if not p or len(parts) != 2 or time.monotonic() - p[2] > 120 or parts[0] != p[1]:
+                self.enqueue(chat, "text", "No matching request (or it is older than 2 minutes). /autonomy start HOURS")
+                return
+            t = am.terms()
+            if not t["digest"].startswith(parts[0]):
+                self.enqueue(chat, "text", "The terms changed since they were shown. /autonomy start HOURS")
+                return
+            try:
+                st = am.start(hours=p[0], by=f"tg:{name}", terms_digest=t["digest"], confirm=parts[1],
+                              source="telegram")
+            except AutonomyError as e:
+                self.enqueue(chat, "text", f"Not started: {e.message}")
+                return
+            self.enqueue(chat, "text", f"Autonomous session started for {st['session']['hours']:g} h. "
+                                       "Stop: /autonomy stop or /inhibit")
+        else:
+            self.enqueue(chat, "text", "Usage: /autonomy status | stop" + (" | start HOURS" if role == "admin"
+                                                                         else ""))
 
     async def _cmd_location(self, chat, arg) -> None:
         loc = self.gw.location
@@ -369,6 +447,12 @@ class TelegramService:
             return
         for r in self.tcfg.routes:
             self.enqueue(r.chat_id, "text", f"ℹ️ {text}")
+
+    def notify_admins(self, text: str) -> None:
+        """Autonomous-session notices (G16): the admins' private chats and the routed chats, each once."""
+        chats = list(dict.fromkeys([*self.tcfg.admin_users, *(r.chat_id for r in self.tcfg.routes)]))
+        for chat in chats:
+            self.enqueue(chat, "text", f"🛰 {text}")
 
     def report_outcome(self, m: dict) -> None:
         """Tell the Telegram sender what happened to their message (no delivery claim without evidence)."""
@@ -503,6 +587,8 @@ HELP_EN = """M17Link Gateway
 /map - link to the web map
 /battery - battery reports
 /send CALL text - send text to a radio station
+/inhibit - STOP all transmission now (any user; an admin clears it with /uninhibit)
+/autonomy status|stop - the autonomous session (admins: start HOURS)
 Plain text goes to this chat's default station; reply to a forwarded radio message to answer that station.
 A voice note goes to the default station as a voice message (30 s at most)."""
 
@@ -513,5 +599,7 @@ HELP_HE = """שער M17Link
 ‏/map - קישור למפה
 ‏/battery - דיווחי סוללה
 ‏/send אות-קריאה טקסט - שליחת טקסט לתחנה
+‏/inhibit - עצירת כל שידור מיד (כל משתמש; מנהל מבטל עם ‎/uninhibit)
+‏/autonomy status|stop - מצב/עצירת סשן אוטונומי (מנהלים: start שעות)
 טקסט רגיל נשלח לתחנת ברירת המחדל של הצ'אט; השיבו להודעה שהגיעה מהרדיו כדי לענות לאותה תחנה.
 הודעה קולית נשלחת לתחנת ברירת המחדל (עד 30 שניות)."""

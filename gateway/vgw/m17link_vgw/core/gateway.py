@@ -65,7 +65,8 @@ class Gateway:
         self._claim_task = None
         self.gate = TxGate(self.backend.physical, cfg.radio.tx_enabled, cfg.radio.arm_timeout_s,
                            cfg.radio.max_tx_per_hour, inhibited=bool(self.db.kv_get("tx.inhibited", False)),
-                           max_airtime_s_per_hour=cfg.radio.max_airtime_s_per_hour)
+                           max_airtime_s_per_hour=cfg.radio.max_airtime_s_per_hour,
+                           enforce_arming=cfg.simulation.enforce_arming and not self.backend.physical)
         self.scheduler = RadioScheduler(self.backend, self.gate, self.bus, max_tx_seconds=cfg.radio.max_tx_seconds,
                                         max_voice_seconds=cfg.radio.max_voice_tx_seconds,
                                         min_gap_s=cfg.radio.min_tx_gap_s,
@@ -97,6 +98,8 @@ class Gateway:
             self.messages.outcome_hooks.append(self.telegram.report_outcome)
             self.voice.inbound_hooks.append(self.telegram.forward_voice)
             self.location.hooks.append(self.live.on_position)
+        from .autonomy import AutonomyManager
+        self.autonomy = AutonomyManager(self)
         self.backend.on_rx(self._dispatch)
         self.backend.on_state(self._radio_state)
         self.recovery: dict = {}
@@ -118,6 +121,7 @@ class Gateway:
         rows = self.db.all("SELECT at, airtime_s FROM tx_log WHERE at > ?", (now - 3600,))
         self.gate.load_history([(now - r["at"], r["airtime_s"]) for r in rows])
         self.recovery = {"messages": self.messages.recover(), "voice": self.voice.recover(),
+                         "autonomy_sessions_ended": self.autonomy.recover(),
                          "telegram_uncertain": self.telegram.recover() if self.telegram else 0,
                          "database_recovered_from": self.db.recovered_from,
                          "previous_clean_stop": bool(self.db.kv_get("clean_stop", True))}
@@ -139,12 +143,14 @@ class Gateway:
         self._tasks = [asyncio.create_task(self._metrics_loop(), name="metrics"),
                        asyncio.create_task(self._status_loop(), name="status"),
                        asyncio.create_task(self._maintenance_loop(), name="maintenance")]
+        self.autonomy.start_loop()
         self.running = True
 
     async def stop(self) -> None:
         if self.db.closed:
             return                       # stopped already
         self.running = False
+        await self.autonomy.stop_loop()          # a session never outlives the service
         for t in self._tasks:
             await stop_task(t)
         if self.telegram:
@@ -249,11 +255,14 @@ class Gateway:
 
     def disarm_tx(self, by: str) -> None:
         self.gate.disarm()
+        self.autonomy.stop("disarmed", by=by)
         self.bus.publish("radio.arm", {"action": "disarm", "by": by, "gate": self.gate.to_dict()})
         self.log("info", "tx", f"TX disarmed by {by}")
 
     def set_inhibit(self, on: bool, by: str) -> None:
         self.gate.set_inhibit(on)
+        if on:
+            self.autonomy.stop("inhibited", by=by)
         self.db.kv_set("tx.inhibited", on)
         self.bus.publish("radio.arm", {"action": "inhibit" if on else "uninhibit", "by": by,
                                        "gate": self.gate.to_dict()})
@@ -307,6 +316,10 @@ class Gateway:
             add("error", "database", "Database was recovered from corruption")
         if self.scheduler.check().reason in ("budget", "airtime_budget"):
             add("warning", "tx_budget", "Hourly TX budget used up")
+        if self.autonomy.session is not None:
+            left = max(0.0, self.autonomy.session["mono_end"] - self.autonomy.mono())
+            add("info", "autonomy", f"Autonomous session active, {left / 3600:.1f} h left"
+                + (" (simulation)" if not self.backend.physical else ""))
         q = self.messages.queue_stats()
         if q["depth"] >= max(1, q["limit"] // 2) or (q["depth"] and q["oldest_wait_s"] >= q["ttl_s"] / 2):
             add("warning", "queue_congested", f"{q['depth']} message(s) queued, the oldest for "
@@ -328,8 +341,14 @@ class Gateway:
                 "queue": {"messages": self.messages.queue_depth(), "voice": self.voice.queue_depth(),
                           "radio": self.scheduler.depth, "held": self.messages.held_count(),
                           "detail": self.messages.queue_stats()},
+                "autonomy": self._autonomy_brief(),
                 "stations_active": self.stations.active_count(self.cfg.location.lost_after_s),
                 "alerts": self.alerts(), "at": time.time()}
+
+    def _autonomy_brief(self) -> dict:
+        s = self.autonomy.session
+        return {"enabled": self.cfg.autonomy.enabled, "active": s is not None,
+                "remaining_min": None if s is None else int(max(0.0, s["mono_end"] - self.autonomy.mono()) // 60)}
 
     # ---- loops -------------------------------------------------------------------------------------------------
     async def _status_loop(self) -> None:

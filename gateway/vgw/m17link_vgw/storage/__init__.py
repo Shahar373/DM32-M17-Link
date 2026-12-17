@@ -19,7 +19,7 @@ import threading
 import time
 import uuid
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 MIGRATIONS: dict[int, list[str]] = {
     1: [
@@ -137,6 +137,15 @@ MIGRATIONS: dict[int, list[str]] = {
         "CREATE INDEX tx_log_at ON tx_log(at)",
         # 0 = urgent, 5 = normal (lower first)
         "ALTER TABLE messages ADD COLUMN priority INTEGER NOT NULL DEFAULT 5",
+    ],
+    5: [
+        # G16 autonomous sessions: who started one, under which terms, how and why it ended
+        """CREATE TABLE autonomy_sessions (
+            id TEXT PRIMARY KEY, started_at REAL NOT NULL, planned_end_at REAL NOT NULL, ended_at REAL,
+            end_reason TEXT, by TEXT NOT NULL, ended_by TEXT, source TEXT, terms TEXT, identity TEXT,
+            tx INTEGER NOT NULL DEFAULT 0, tx_failed INTEGER NOT NULL DEFAULT 0, airtime_s REAL NOT NULL DEFAULT 0,
+            voice INTEGER NOT NULL DEFAULT 0, held INTEGER NOT NULL DEFAULT 0, simulated INTEGER NOT NULL DEFAULT 1,
+            detail TEXT)""",
     ],
 }
 

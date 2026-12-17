@@ -390,6 +390,37 @@ test('login flow with --auth (separate backend): token, CSRF-protected action, v
   }
 });
 
+test('autonomous session (G16, SIMULATION, separate backend): typed callsign, banner, STOP for everyone', async () => {
+  const be = await startBackend({ extra: ['--autonomy'] });
+  try {
+    const st = await apiCall(be.base, 'GET', '/status');
+    const call = st.gateway.callsign;
+    const p = await page();
+    await p.goto(be.base + '/radio');
+    await p.getByTestId('autonomy-card').waitFor();
+    assert((await p.getByTestId('autonomy-banner').count()) === 0, 'no banner before a session');
+    await p.getByTestId('autonomy-open').click();
+    await p.getByTestId('autonomy-terms').waitFor();
+    assert((await p.getByTestId('autonomy-terms').innerText()).includes(call), 'terms show the callsign');
+    assert(await p.getByTestId('autonomy-start').isDisabled(), 'start disabled until the callsign is typed');
+    await p.getByTestId('autonomy-confirm-callsign').fill('WRONG');
+    assert(await p.getByTestId('autonomy-start').isDisabled(), 'wrong callsign keeps it disabled');
+    await p.getByTestId('autonomy-hours').fill('1');
+    await p.getByTestId('autonomy-confirm-callsign').fill(call.toLowerCase());
+    await p.getByTestId('autonomy-start').click();
+    await p.getByTestId('autonomy-banner').waitFor();
+    const a = await apiCall(be.base, 'GET', '/autonomy');
+    assert(a.active && a.simulated && a.session.hours === 1, 'session active (simulated, 1 h)');
+    await p.getByTestId('autonomy-banner').getByRole('button').click();
+    await until(async () => (await p.getByTestId('autonomy-banner').count()) === 0, 'banner gone after STOP');
+    const b = await apiCall(be.base, 'GET', '/autonomy');
+    assert(!b.active && b.last.end_reason === 'stopped', `ended: ${b.last && b.last.end_reason}`);
+    await close(p);
+  } finally {
+    await be.stop();
+  }
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 const only = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
 browser = await chromium.launch();

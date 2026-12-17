@@ -10,6 +10,7 @@ import { Icon } from './Icon';
 import { NAV, MOBILE_TABS } from './nav';
 import { StatusBar } from './StatusBar';
 import { HeldBanner } from './HeldBanner';
+import { AutonomyBanner } from './Autonomy';
 import { SimBadge } from './ui';
 
 function useNavItems() {
@@ -119,6 +120,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <StatusBar />
+        <AutonomyBanner />
         <HeldBanner />
         <main className={cls('min-w-0 flex-1', full ? 'flex flex-col' : 'px-3 pb-24 pt-3 md:px-5 md:pb-8 md:pt-4')} id="main">
           {children}

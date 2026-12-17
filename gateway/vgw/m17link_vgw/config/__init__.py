@@ -231,6 +231,40 @@ class SimulationCfg(_M):
     use_modem: bool = False                  # run every burst through the real M17 modem (IQ) - slower, for tests
     internet: bool = True
     ack_probability: float = Field(0.85, ge=0, le=1)   # an addressed station answers a text with an ACK (else lost)
+    # apply the physical TX rules (tx_enabled, arming) to the simulator, so arming and autonomous sessions can be
+    # tested end to end without hardware (G16). Off: the simulator transmits without arming, as before
+    enforce_arming: bool = False
+
+
+class AutonomyCfg(_M):
+    """G16 autonomous session (docs/architecture/AUTONOMOUS_OPERATION.md). Off by default; even when enabled, a
+    session starts only by an administrator's explicit activation, and never on a physical radio
+    (txgate.PHYSICAL_AUTONOMY_AUTHORIZED is False: unattended physical transmission is not authorized)."""
+    enabled: bool = False
+    max_session_h: float = Field(12.0, gt=0, le=24)
+    radio_down_s: float = Field(120.0, ge=5, le=3600)            # radio not connected this long ends the session
+    max_consecutive_tx_failures: int = Field(3, ge=1, le=50)
+    max_airtime_s_per_session: float = Field(1800.0, ge=1, le=86400)   # reached: traffic is held, never dropped
+    max_voice_per_hour: int = Field(3, ge=0, le=120)
+    voice_admin_only: bool = True
+    stop_callsigns: list[str] = []                               # an M17 SMS STOP from these inhibits TX (stop only)
+    stop_words: list[str] = ["STOP", "עצור"]
+    report_every_min: float = Field(60.0, ge=1, le=1440)          # heartbeat to the Telegram admins
+    max_temp_c: float = Field(80.0, ge=40, le=110)
+    min_free_disk_mb: float = Field(200.0, ge=0)
+    max_clock_jump_s: float = Field(300.0, ge=5)
+    check_interval_s: float = Field(1.0, gt=0, le=30)
+    # after a restart the session is always ended (the gateway comes back disarmed). Resuming would be a separate,
+    # second approval; it is not implemented, so true is refused
+    resume_after_reboot: bool = False
+
+    @model_validator(mode="after")
+    def _no_resume(self):
+        if self.resume_after_reboot:
+            raise ValueError("autonomy.resume_after_reboot = true is not implemented (not approved): a restart always "
+                             "ends the autonomous session")
+        self.stop_callsigns = [c.strip().upper() for c in self.stop_callsigns if c.strip()]
+        return self
 
 
 class Config(_M):
@@ -244,6 +278,7 @@ class Config(_M):
     security: SecurityCfg = SecurityCfg()
     retention: RetentionCfg = RetentionCfg()
     simulation: SimulationCfg = SimulationCfg()
+    autonomy: AutonomyCfg = AutonomyCfg()
 
     @property
     def simulated(self) -> bool:

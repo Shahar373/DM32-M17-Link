@@ -10,6 +10,7 @@ import { ActionButton, Card, Chip, Confirm, Dot, Empty, ErrorNote, Ltr, PageHead
 import { radioTone, txView } from '../components/StatusBar';
 import { Sparkline } from '../components/charts';
 import { Icon } from '../components/Icon';
+import { AutonomyCard } from '../components/Autonomy';
 import { fmtAgo, fmtClock, fmtDbm, fmtFreq, fmtTime, fmtDb, cls } from '../lib/format';
 import type { Key } from '../i18n/en';
 
@@ -98,6 +99,8 @@ export default function Radio() {
               <p className="mt-2 text-[11px] text-faint">{t('radio.inhibitNote')}{cap('tx_inhibit') ? '' : ` ${t('radio.noDeviceInhibit')}`}</p>
             </Card>
           </div>
+
+          <AutonomyCard />
 
           <div className="grid gap-3 lg:grid-cols-3">
             <RadioConfig d={d} onDone={after} />

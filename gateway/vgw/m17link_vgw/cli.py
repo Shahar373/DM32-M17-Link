@@ -2,7 +2,7 @@
 """Command line: ``m17link-vgw`` (or ``python -m m17link_vgw``).
 
   run   --config FILE          the service (systemd runs this)
-  sim   [--port N] [--data D]  the complete simulated gateway on http://127.0.0.1:8480 (no hardware, no Internet,
+  sim   [--port N] [--data D] [--autonomy]  the complete simulated gateway on http://127.0.0.1:8480 (no hardware, no Internet,
                                no Telegram credentials; Telegram is the in-memory mock)
   check-config --config FILE   validate a configuration file and print the effective, non-secret values
   token create NAME --role admin|viewer | token list | token revoke NAME
@@ -100,6 +100,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--time-scale", type=float, default=1.0)
     s.add_argument("--modem", action="store_true", help="run every burst through the real M17 modem (IQ)")
     s.add_argument("--auth", action="store_true", help="require login (prints an admin token)")
+    s.add_argument("--autonomy", action="store_true",
+                   help="SIMULATION of the G16 autonomous session: the simulator applies the arming rules "
+                        "(simulation.enforce_arming) and [autonomy] is enabled")
     c = sub.add_parser("check-config")
     c.add_argument("--config", required=True)
     t = sub.add_parser("token")
@@ -123,6 +126,10 @@ def main(argv: list[str] | None = None) -> int:
         over = {"gateway": {"data_dir": a.data}, "server": {"port": a.port},
                 "simulation": {"time_scale": a.time_scale, "use_modem": a.modem},
                 "security": {"auth_required": bool(a.auth)}}
+        if a.autonomy:
+            over["simulation"]["enforce_arming"] = True
+            over["autonomy"] = {"enabled": True}
+            over["radio"] = {"tx_enabled": True}
         cfg = load(demo_config_path(), over)
         if a.auth:
             tok = _tokens(cfg).create("sim-admin", "admin")

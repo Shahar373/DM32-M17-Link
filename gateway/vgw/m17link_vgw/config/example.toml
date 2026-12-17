@@ -101,3 +101,22 @@ positions_days = 30
 voice_days = 14
 max_db_mb = 512
 min_free_disk_mb = 500
+
+[autonomy]
+# G16 autonomous session: OFF. Even when enabled, a session starts only by an administrator's explicit activation
+# (web app or Telegram /autonomy), for a bounded time, and ends at any doubt. Unattended transmission through a
+# physical radio (pluto, split_sdr, dm32) is NOT authorized and is refused in code, whatever this section says.
+enabled = false
+max_session_h = 12
+radio_down_s = 120
+max_consecutive_tx_failures = 3
+max_airtime_s_per_session = 1800
+max_voice_per_hour = 3
+voice_admin_only = true
+stop_callsigns = []                 # e.g. ["4X1ABC"]: an M17 SMS "STOP" from these sets the TX inhibit (stop only)
+stop_words = ["STOP", "עצור"]
+report_every_min = 60
+max_temp_c = 80
+min_free_disk_mb = 200
+max_clock_jump_s = 300
+resume_after_reboot = false         # true is refused: a restart always ends the session

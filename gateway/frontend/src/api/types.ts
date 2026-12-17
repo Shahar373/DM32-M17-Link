@@ -10,6 +10,7 @@ export interface Alert { level: 'info' | 'warning' | 'error' | 'critical' | stri
 export interface TxGate {
   physical: boolean; tx_enabled: boolean; armed: boolean; armed_by?: string; arm_remaining_s: number | null;
   inhibited: boolean; tx_last_hour?: number; max_tx_per_hour?: number;
+  needs_arming?: boolean; autonomous?: boolean; autonomous_remaining_s?: number | null;
 }
 export interface TxCheck { allowed: boolean; reason: string; detail: string }
 export interface OnAir { ref?: string; kind?: string; dst?: string; airtime_s?: number; started?: number }
@@ -21,6 +22,25 @@ export interface Status {
   internet: string; telegram: string; telegram_simulated: boolean; location_sharing: boolean;
   queue: { messages: number; voice: number; radio: number; held: number };
   stations_active: number; alerts: Alert[]; at: number;
+  autonomy?: { enabled: boolean; active: boolean; remaining_min: number | null };
+}
+
+export interface AutonomyTerms {
+  callsign: string; frequency_hz: number; backend: string; physical: boolean; simulated: boolean;
+  max_session_h: number; max_tx_per_hour: number; max_airtime_s_per_hour: number; max_airtime_s_per_session: number;
+  max_voice_per_hour: number; voice_admin_only: boolean; radio_down_s: number; max_consecutive_tx_failures: number;
+  max_temp_c: number; stop_callsigns: string[]; report_every_min: number; resume_after_reboot: boolean; digest: string;
+}
+export interface AutonomySession {
+  id: string; by: string; source: string; started_at: number; ends_at: number; remaining_s: number; hours: number;
+  tx: number; tx_failed: number; airtime_s: number; voice: number; max_airtime_s: number;
+}
+export interface AutonomyStatus {
+  enabled: boolean; available: boolean; unavailable_reason: string; unavailable_detail: string;
+  physical_authorized: boolean; simulated: boolean; active: boolean; session?: AutonomySession;
+  last: { end_reason: string; ended_at: number; ended_by: string | null; detail: string | null; tx: number;
+    airtime_s: number; held: number } | null;
+  terms: AutonomyTerms;
 }
 
 export interface Metrics {
