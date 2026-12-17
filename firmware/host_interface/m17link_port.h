@@ -57,6 +57,11 @@ typedef struct {
      * TNC offers M17L_CAP_QUICK_REPLIES (QR_GET / QR_SET) */
     size_t (*quick_get)(void *ctx, const uint8_t **out);
     uint8_t (*quick_set)(void *ctx, const uint8_t *rec, size_t len, uint8_t *seq);
+#if M17L_GW_META
+    /* optional, host link task: the signal of the reception now or just ended, dBm, M17L_META_RSSI_UNKNOWN if none.
+     * Set together with radio_status (which then reports channel activity), the TNC offers M17L_CAP_GATEWAY_META */
+    int8_t (*rx_rssi)(void *ctx);
+#endif
 } m17l_ops_t;
 
 typedef struct {
@@ -81,6 +86,14 @@ typedef struct {
     bool session;
     uint32_t generation;
     bool confirm_request, confirmed;
+#if M17L_GW_META
+    /* producer side: Viterbi corrections over the stream being received, for RX_META's quality at its end */
+    uint32_t st_errs;
+    uint16_t st_frames;
+    /* host link task: RX_META waits until the frame it describes has left the staging buffer */
+    bool in_stream, meta_pending;
+    uint8_t pkt_ref, stream_ref, stream_can, meta[6];
+#endif
 } m17l_port_t;
 
 void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_t *cfg);
@@ -106,6 +119,9 @@ void m17l_port_confirm(m17l_port_t *p, bool allow);
 void m17l_port_disarm(m17l_port_t *p);
 void m17l_port_abort(m17l_port_t *p);          /* m17_tnc_abort: the stream or its drain stops, TX stays armed */
 bool m17l_port_armed(const m17l_port_t *p);
+#if M17L_GW_META
+uint8_t m17l_port_host_role(const m17l_port_t *p);   /* M17L_ROLE_*: what the host declared (UI: "GW") */
+#endif
 
 #ifdef __cplusplus
 }

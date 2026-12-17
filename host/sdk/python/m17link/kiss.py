@@ -219,6 +219,15 @@ CAP_SIMULATION = 1 << 15
 # never a zero: parse_status() returns None for it.
 CAP_STATUS_EXT = 1 << 8
 CAP_QUICK_REPLIES = 1 << 9
+# Gateway metadata (capability GATEWAY_META, bit 10; post-RC1, docs/protocol/KISS_INTERFACE.md 2.4): channel activity
+# in GET_STATUS (valid bit 0x20), GET_INFO's optional host-role argument and its gw_ext_version + role echo, and the
+# unsolicited RX_META frame, which the radio sends only to a host that declared ROLE_GATEWAY
+CAP_GATEWAY_META = 1 << 10
+OP_RX_META = 0x40
+ROLE_NONE, ROLE_GATEWAY = 0, 1
+META_PACKET, META_STREAM_START, META_STREAM_END = 1, 2, 3
+META_CRC_OK, META_LOCATION_VD = 0x01, 0x02
+META_RSSI_UNKNOWN, META_QUALITY_UNKNOWN = 0x7F, 0xFF
 STATUS_V1_LEN = 27
 STATUS_EXT_VERSION = 1             # the oldest extension layout this parser accepts
 STATUS_EXT_LEN = 12                # v1: ext_version, flags, zero_fill u32, tx_completed u32, channel_can, last_refusal
@@ -279,6 +288,8 @@ class TncInfo:
     max_tx_seconds: int
     channel_can: int | None = None     # proposed extension only; None = not reported
     own_src: int | None = None         # proposed extension only (encoded M17 address)
+    gw_ext_version: int | None = None  # GATEWAY_META only: 1; None = not reported
+    host_role: int | None = None       # GATEWAY_META only: the role the radio took from this GET_INFO's argument
 
     def pack(self) -> bytes:
         fw, pr = self.firmware.encode()[:32], self.profile.encode()[:32]
@@ -286,7 +297,8 @@ class TncInfo:
                 + self.max_tx_seconds.to_bytes(2, "big") + bytes([len(fw)]) + fw + bytes([len(pr)]) + pr
                 + (b"" if self.channel_can is None and self.own_src is None else
                    bytes([1, 0xFF if self.channel_can is None else self.channel_can & 0xF])
-                   + (self.own_src or 0).to_bytes(6, "big")))
+                   + (self.own_src or 0).to_bytes(6, "big")
+                   + (b"" if self.gw_ext_version is None else bytes([self.gw_ext_version, self.host_role or 0]))))
 
     @classmethod
     def unpack(cls, b: bytes) -> "TncInfo":
@@ -305,7 +317,40 @@ class TncInfo:
         if len(e) >= 8 and e[0] >= 1:
             info.channel_can = None if e[1] == 0xFF else e[1] & 0xF
             info.own_src = int.from_bytes(e[2:8], "big") or None
+            if len(e) >= 10 and e[8] >= 1:
+                info.gw_ext_version, info.host_role = e[8], e[9]
         return info
+
+
+@dataclass
+class RxMeta:
+    """RX_META (GATEWAY_META): what the radio measured about a reception it just forwarded. Information only: a host
+    that misses one shows the signal as unknown."""
+    seq: int
+    kind: int                  # META_PACKET, META_STREAM_START, META_STREAM_END
+    ref: int                   # counts packets (kind 1) or streams (kinds 2, 3) the radio forwarded (u8, wraps)
+    rssi_dbm: int | None       # None: unknown
+    quality: int | None        # 0..100, None: unknown
+    can: int
+    crc_ok: bool
+    location_vd: bool
+
+    def pack(self) -> bytes:
+        rssi = META_RSSI_UNKNOWN if self.rssi_dbm is None else self.rssi_dbm & 0xFF
+        q = META_QUALITY_UNKNOWN if self.quality is None else self.quality
+        flags = (META_CRC_OK if self.crc_ok else 0) | (META_LOCATION_VD if self.location_vd else 0)
+        """the control payload (Control.frame() wraps it in KISS)"""
+        return Control(OP_RX_META, self.seq, bytes([self.kind, self.ref & 0xFF, rssi, q, self.can & 0xF, flags])).payload()
+
+
+def parse_rx_meta(c: "Control") -> RxMeta | None:
+    """RxMeta from an unsolicited control frame, None if it is not one (or is too short)"""
+    if c.opcode != OP_RX_META or len(c.args) < 6:
+        return None
+    a = c.args
+    rssi = None if a[2] == META_RSSI_UNKNOWN else (a[2] - 256 if a[2] >= 128 else a[2])
+    return RxMeta(c.seq, a[0], a[1], rssi, None if a[3] == META_QUALITY_UNKNOWN else a[3], a[4] & 0xF,
+                  bool(a[5] & META_CRC_OK), bool(a[5] & META_LOCATION_VD))
 
 
 STATUS_COUNTERS = ("tx_bursts", "tx_refused", "underruns", "dropped_host_frames", "dropped_rx_frames",
