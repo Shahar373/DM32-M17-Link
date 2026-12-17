@@ -1,7 +1,7 @@
 {
  "schema": "m17link-project-status/1",
  "note": "Hand-maintained facts the project dashboard shows (tools/repo/make_project_dashboard.py). Each figure names its source; null means unknown. Update this file and regenerate; never type a figure here that no report or build gives.",
- "updated": "2026-12-16",
+ "updated": "2026-12-17",
  "firmware_sizes": {
   "commit": "6a1d20e",
   "label": "BUILD_VERIFIED",
@@ -29,6 +29,7 @@
   {"id": "22B", "name": {"en": "Audio Test (self-listen) module", "he": "מודול בדיקת שמע (האזנה עצמית)"}, "status": ["HOST_VERIFIED"], "link": "../phase22b/HANDOFF.md"},
   {"id": "25A", "name": {"en": "Home design E.3", "he": "מסך בית E.3"}, "status": ["BUILD_VERIFIED", "SIMULATION_VERIFIED"], "link": "../phase25a/HANDOFF.md"},
   {"id": "25.1", "name": {"en": "Integration and combined firmware evaluation", "he": "אינטגרציה והערכת קושחה משולבת"}, "status": ["BUILD_VERIFIED", "HOST_VERIFIED", "SIMULATION_VERIFIED"], "link": "../phase25-1/HANDOFF.md"},
+  {"id": "27A", "name": {"en": "Preview 1 RC1, offline preflight kit; RC1 on the radio (operator-reported)", "he": "Preview 1 RC1, ערכת בדיקה לא מקוונת; RC1 על המכשיר (לפי דיווח המפעיל)"}, "status": ["BUILD_VERIFIED", "SIMULATION_VERIFIED", "HARDWARE"], "link": "../phase27a/OPERATOR_HARDWARE_RESULTS.md"},
   {"id": "24", "name": {"en": "Frequency hopping", "he": "דילוג תדרים"}, "status": ["PAUSED"], "link": "../../ROADMAP.md"}
  ],
  "features": [
@@ -50,15 +51,18 @@
   {"date": "2026-12-15", "text": {"en": "PRs #4-#9 (16.2, 16.1, 17A, 22A, 18A, 19A) merged into develop", "he": "בקשות #4-#9 מוזגו ל-develop"}, "label": "HOST"},
   {"date": "2026-12-15", "text": {"en": "Phase 16.4: storage, messenger, audio lab and Windows lab suites in CI", "he": "שלב 16.4: בדיקות אחסון, מסנג'ר, מעבדת שמע ו-Windows ב-CI"}, "label": "HOST"},
   {"date": "2026-12-16", "text": {"en": "Phase 25.1: PRs #14, #13, #12, #11 (18B, 19B, 22B, 25A) merged; Lean + E.3 + V2 within budget and reproducible; storage 500k campaign PASS (simulation)", "he": "שלב 25.1: בקשות #14, #13, #12, #11 מוזגו; Lean + E.3 + V2 בתוך התקציב ושחזורי; קמפיין אחסון 500k עבר (סימולציה)"}, "label": "HOST"},
-  {"date": null, "text": {"en": "Next: owner picks a Phase 25.1 hardware group (A: one radio, no TX)", "he": "הבא: הבעלים בוחר קבוצת בדיקות חומרה משלב 25.1 (A: מכשיר אחד, בלי שידור)"}, "label": "PENDING"}
+  {"date": "2026-12-17", "text": {"en": "PR #21 (offline preflight kit) merged into develop (2e0f68a); RC1 image unchanged", "he": "בקשה #21 (ערכת בדיקה לא מקוונת) מוזגה ל-develop (2e0f68a); קובץ RC1 לא השתנה"}, "label": "HOST"},
+  {"date": "2026-12-17", "text": {"en": "RC1 on the DM-32UV: boots; M17 packet TX and RX; DM32 to Telegram via RSP1B and Telegram to DM32 via Pluto, Hebrew both ways (operator-reported, proof of concept)", "he": "RC1 על ה-DM-32UV: עולה; שידור וקליטה של מנות M17; DM32 לטלגרם דרך RSP1B וטלגרם ל-DM32 דרך Pluto, עברית בשני הכיוונים (לפי דיווח המפעיל, הוכחת היתכנות)"}, "label": "HARDWARE"},
+  {"date": null, "text": {"en": "Next: fix KI-14 (Hebrew in the notification) after RC1; owner runs kit stage B and the read-back; gateway service design", "he": "הבא: תיקון KI-14 (עברית בהתראה) אחרי RC1; הבעלים מריץ שלב B של הערכה ואת בדיקת הקריאה החוזרת; תכנון שירות שער"}, "label": "PENDING"}
  ],
  "known_issues": [
+  {"id": "KI-14", "text": {"en": "Hebrew in the home-screen message notification is unreadable on the radio; the inbox shows it correctly", "he": "עברית בהתראת ההודעה במסך הבית לא קריאה במכשיר; תיבת ההודעות מציגה אותה נכון"}, "link": "../phase27a/HEBREW_NOTIFICATION_BUG.md"},
   {"id": "KI-25.1-1", "text": {"en": "Home E/E.3 \"Last heard\" counts only reports, not texts or voice", "he": "\"נשמע לאחרונה\" במסכי E/E.3 סופר רק דיווחים, לא הודעות או שיחות"}, "link": "../phase25-1/KNOWN_ISSUES.md"},
   {"id": "KI-25.1-10", "text": {"en": "1600 start-up click: the encoder's all-zero first frame", "he": "נקישה בתחילת 1600: המסגרת הראשונה של המקודד אפסים"}, "link": "../phase25-1/AUDIO_REVIEW.md"},
   {"id": "16.1 K", "text": {"en": "experimental UI task stack 628 B free, 12 B under the 640 B of the other profiles (owner decision)", "he": "במחסנית ה-UI של experimental נותרו 628 בתים, 12 פחות מ-640 (החלטת בעלים)"}, "link": "../phase16-1/KNOWN_ISSUES.md"},
   {"id": "IR-18A-2 / IR-18B-2", "text": {"en": "No owner-approved flash area for persistent storage", "he": "אין אזור פלאש מאושר לאחסון קבוע"}, "link": "../phase18a/INTEGRATION_REQUESTS.md"},
   {"id": "22A", "text": {"en": "c2fx 3200 table licence question open: native codec builds stay on the runner", "he": "שאלת רישיון טבלת 3200 של c2fx פתוחה: בניות native לא מופצות"}, "link": "../phase22a/CODEC_AUDIT.md"},
-  {"id": "HW", "text": {"en": "Nothing since Phase 12.1 has run on a radio, a Pi or an end user's Windows PC", "he": "דבר מאז שלב 12.1 לא רץ על מכשיר, Pi או מחשב Windows של משתמש"}, "link": "../release/HARDWARE_VALIDATION_MATRIX.md"}
+  {"id": "HW", "text": {"en": "Since Phase 12.1 only RC1 basics ran on the radio (operator-reported, 2026-12-17); nothing on a Pi or an end user's Windows PC", "he": "מאז שלב 12.1 רק יסודות RC1 רצו על המכשיר (לפי דיווח המפעיל, 2026-12-17); שום דבר על Pi או על מחשב Windows של משתמש"}, "link": "../release/HARDWARE_VALIDATION_MATRIX.md"}
  ],
  "links": [
   {"text": {"en": "Status and defaults", "he": "מצב וברירות מחדל"}, "href": "../../STATUS.md"},

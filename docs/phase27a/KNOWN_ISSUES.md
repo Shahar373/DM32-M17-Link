@@ -5,9 +5,9 @@ before installing; **Medium** worth fixing before a release; **Low** cosmetic or
 
 | # | Severity | Issue | Evidence | Disposition |
 |---|---|---|---|---|
-| KI-1 | High (process) | No test on a real radio. Everything is SOURCE REVIEW, HOST, BUILD, SIMULATION, SYNTHETIC, CI | — | Phase 27B plan (56 tests) |
+| KI-1 | High (process) | Most of RC1 is untested on the radio. 2026-12-17: the operator reports install, boot, M17 packet TX and RX, Hebrew inbox and Telegram both ways ([OPERATOR_HARDWARE_RESULTS.md](OPERATOR_HARDWARE_RESULTS.md); operator-reported, no logs in the repo). The rest is SOURCE REVIEW, HOST, BUILD, SIMULATION, SYNTHETIC, CI | operator report | Phase 27B plan (56 tests) for the rest |
 | KI-2 | High (process) | Recovery route R1 rehearsed on the emulator only, never run on this radio (F-REC-1) | RECOVERY.md | Owner accepts or closes before install; double backups |
-| KI-3 | Medium | The firmware installed on the radio now is unknown (`installed_firmware_confirmed: false`) | dm32_identity.json | Read-only check A2 before install |
+| KI-3 | Medium | 2026-12-17: the operator reports RC1 installed. The installed bytes are not yet confirmed against `9cccd8fc…` (`installed_firmware_confirmed` stays `false` in dm32_identity.json until a read-back matches) | operator report | read-back comparison with the offline kit (`5_CHECK_READBACK_FILE.bat`); stage B of the kit PENDING |
 | KI-4 | Medium | c2fx 3200 table licence grant still open | LICENSING_STATUS.md | Private evaluation only; nothing published |
 | KI-5 | Low | Radio task 716 B static free (Lean 736, floor 704); start task 676 (floor 664). The static tail through the tick hook is infeasible in task context (≈ +168 B) | STACK_REPORT.md | Runtime check K1/K3 |
 | KI-6 | Low | `tools/memory/menu_audit.sh` does not cover the Preview menu | SOURCE REVIEW | covered by tests/preview and the RC1 simulator flows |
@@ -18,6 +18,7 @@ before installing; **Medium** worth fixing before a release; **Low** cosmetic or
 | KI-11 | Info | Random key presses can reach the operator's own Remote TX switch and the messenger's Send (by design: the radio's own keys are the operator). Nothing arms the host link | STABILITY_TESTS.md | — |
 | KI-12 | Info | Existing integration/experimental profiles exceed the 82 %/85 % planning targets (unchanged by 27A; mandatory reserves met) | BUILD_MATRIX.md | not Preview |
 | KI-13 | Info | Upstream (pinned RadioFoundry): `core/satellite/ui.c` posts `UI_EV_SAVE_FAILED` with text in the union the UI reads as a key, the pattern of the simulator defect F-8. Not compiled in RC1 (`CONFIG_SATELLITE_TLE=n`) | SOURCE REVIEW | report upstream; nothing in RC1 |
+| KI-14 | Medium | Hebrew text in the home-screen incoming-message notification is unreadable (placeholders); M17 → Messages shows it correctly. The banner takes the radio-decoder text that keeps only Latin-1 | operator report (hardware), SOURCE REVIEW, SIMULATION reproduction | [HEBREW_NOTIFICATION_BUG.md](HEBREW_NOTIFICATION_BUG.md); fix proposed for after RC1, RC1 image unchanged |
 
 ## Fixed in Phase 27A
 

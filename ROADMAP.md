@@ -1,6 +1,31 @@
 # Roadmap
 
-## Current state (2026-12-16, Phase 27A)
+## Current state (2026-12-17, RC1 on the radio)
+
+The operator installed RC1 and reports the first over-the-air messages in both directions, Hebrew included:
+- DM32 → RSP1B → Telegram.
+- Telegram → Pluto → DM32, through an experimental gateway on their PC.
+
+See [results](docs/phase27a/OPERATOR_HARDWARE_RESULTS.md) and
+[architecture](docs/architecture/EXPERIMENTAL_RF_GATEWAY.md). This is a proof of concept. Not established yet:
+- Unattended operation.
+- Simultaneous RX/TX.
+- Long-duration reliability.
+- Acks, retry and duplicate suppression.
+- Multiple radios.
+- A Pi deployment.
+- Field range.
+- Voice.
+
+Proposed order, pending the owner's decisions ([assessment](docs/phase27a/NEXT_STEPS_ASSESSMENT.md)):
+1. Owner: kit stage B and the read-back on the real radio.
+2. A post-RC1 image with the KI-14 fix only.
+3. A gateway service in the repo: Pluto TX modem, half duplex, queue, ids and dedup, allow-list, rate limit; tested
+   on synthetic data first.
+4. Pi 5 bring-up, receive-only first.
+5. A decision on radio-side receipts (an on-air format question).
+
+## State on 2026-12-16 (Phase 27A)
 
 Phases 16.1, 16.2, 17A, 18A, 19A and 22A are merged into `develop` (software only); Phase 16.4 consolidated CI and
 this documentation. Phase 25.1 merged 18B, 19B, 22B and 25A and evaluated their combination in Lean

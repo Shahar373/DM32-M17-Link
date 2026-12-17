@@ -1,5 +1,10 @@
 # Hand-off: Phase 16 (integration, consolidation, stabilization)
 
+> **Latest (2026-12-17):** Preview 1 RC1 runs on the operator's DM-32UV. Its first over-the-air messages went both
+> ways through Telegram (operator-reported). PR #21 is merged as `2e0f68a`. Real-device stage B of the offline kit is
+> **pending**. New bug KI-14 (Hebrew in the notification). Current state:
+> [docs/phase27a/HANDOFF.md](../phase27a/HANDOFF.md). The rest of this file is the Phase 16 hand-off.
+
 This document replaces the earlier `CHATGPT_HANDOFF` and `CLAUDE_STATUS` documents as the starting point for the
 next session. Template: [PARALLEL_SESSIONS.md](../development/PARALLEL_SESSIONS.md).
 
