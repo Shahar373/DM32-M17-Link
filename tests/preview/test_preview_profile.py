@@ -34,6 +34,10 @@ def _profiles():
     return sorted(set(re.findall(r"^\t([a-z0-9][a-z0-9-]*)\)\s", body, re.M)))
 
 
+# m17link-preview-next is the RC1 Preview plus post-RC1 fixes (docs/phase27a/HEBREW_NOTIFICATION_BUG.md)
+PREVIEW_FAMILY = ("m17link-preview", "m17link-preview-next")
+NEXT = ["CONFIG_M17LINK_OWN_M17_INBOX=y"]
+
 RC1 = ["CONFIG_M17LINK_AUDIO_TEST=3", "CONFIG_M17LINK_AUDIO_TEST_POOL=8192", "CONFIG_M17LINK_DEVDIAG=2",
        "M17LINK_PROFILE=m17link-preview"]
 
@@ -59,7 +63,7 @@ def test_preview_rc1_adds_exactly_audio_test_and_diagnostics():
     assert not any("LIMIT" in x for x in pv)
 
 
-@pytest.mark.parametrize("profile", [p for p in _profiles() if p != "m17link-preview"])
+@pytest.mark.parametrize("profile", [p for p in _profiles() if p not in PREVIEW_FAMILY])
 def test_other_profiles_have_no_audio_test_or_diagnostics(profile):
     v = " ".join(_vars(profile))
     for k in ("CONFIG_M17LINK_AUDIO_TEST", "CONFIG_M17LINK_DEVDIAG"):
@@ -80,12 +84,24 @@ def test_preview_keeps_analog_dmr_gps():
         assert bad not in v, bad
 
 
-@pytest.mark.parametrize("profile", [p for p in _profiles() if p != "m17link-preview"])
+@pytest.mark.parametrize("profile", [p for p in _profiles() if p not in PREVIEW_FAMILY])
 def test_other_profiles_unchanged(profile):
     """no other profile gains a Phase 25B switch"""
     v = " ".join(_vars(profile))
     for k in NEW:
         assert k not in v, f"{profile}: {k}"
+
+
+def test_preview_next_is_preview_plus_post_rc1_switches():
+    """post-RC1: m17link-preview-next = the RC1 Preview (unchanged) plus exactly the post-RC1 switches"""
+    pv, nx = _vars("m17link-preview"), _vars("m17link-preview-next")
+    assert sorted(set(nx) - set(pv)) == sorted(NEXT + ["M17LINK_PROFILE=m17link-preview-next"])
+    assert sorted(set(pv) - set(nx)) == ["M17LINK_PROFILE=m17link-preview"]
+
+
+def test_rc1_preview_has_no_post_rc1_switch():
+    v = " ".join(_vars("m17link-preview"))
+    assert "CONFIG_M17LINK_OWN_M17_INBOX" not in v
 
 
 def test_boot_screen_can_be_left_out():

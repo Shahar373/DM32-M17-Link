@@ -193,7 +193,8 @@ def test_overlay_defaults_off_and_no_profile_turns_it_on():
     assert "upstream.lock" not in ov
     for p in (ROOT / "firmware" / "profiles.md", ROOT / "firmware" / "lean" / "build_lean.sh"):
         assert "AUDIO_TEST" not in p.read_text(), p
-    # Phase 27A (Preview 1 RC1, owner-specified): m17link-preview, and only it, turns the Audio Test on (level 3,
+    # Phase 27A (Preview 1 RC1, owner-specified): m17link-preview (and the post-RC1 m17link-preview-next derived from
+    # it), and only it, turns the Audio Test on (level 3,
     # 8192 B pool). Every other profile stays without it: one line of build_profiles.sh names it, inside the
     # m17link-preview case, and every profile's --vars but m17link-preview's is free of it
     bp = (ROOT / "firmware" / "scripts" / "build_profiles.sh").read_text()
@@ -204,7 +205,8 @@ def test_overlay_defaults_off_and_no_profile_turns_it_on():
     for name in sorted(names):
         v = subprocess.run(["sh", str(ROOT / "firmware" / "scripts" / "build_profiles.sh"), "--vars", name],
                            capture_output=True, text=True).stdout
-        assert ("CONFIG_M17LINK_AUDIO_TEST=3" in v) == (name == "m17link-preview"), name
+        # m17link-preview-next is the RC1 Preview plus post-RC1 fixes (tests/preview checks it adds only those)
+        assert ("CONFIG_M17LINK_AUDIO_TEST=3" in v) == (name in ("m17link-preview", "m17link-preview-next")), name
     files = set(re.findall(r"^diff --git a/(\S+)", ov, re.M))
     # the overlay touches only what the Audio Test needs: no profile, no codec or limiter default, no upstream pin
     assert not {f for f in files if "miclimit" in f or "c2fx" in f or f.startswith("config/profiles")}

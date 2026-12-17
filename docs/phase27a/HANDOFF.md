@@ -18,8 +18,10 @@
   DM32 → RSP1B → Telegram and Telegram → Pluto → DM32 each delivered one message, with Hebrew preserved and shown
   correctly in the inbox. This is a bidirectional proof of concept, not a service.
   See [OPERATOR_HARDWARE_RESULTS.md](OPERATOR_HARDWARE_RESULTS.md). No logs, hashes or credentials are in the repo.
-- **New bug KI-14:** Hebrew in the home-screen notification is unreadable. Cause and proposed fix are in
-  [HEBREW_NOTIFICATION_BUG.md](HEBREW_NOTIFICATION_BUG.md). Not fixed: RC1 stays frozen.
+- **Bug KI-14:** a received M17 message is also stored and announced by RadioFoundry's shared inbox (the "DMR
+  messages" screen), which drops Hebrew. Operator observation corrected 2026-12-17. Cause and the post-RC1 fix
+  (`CONFIG_M17LINK_OWN_M17_INBOX`, not verified on hardware) are in
+  [HEBREW_NOTIFICATION_BUG.md](HEBREW_NOTIFICATION_BUG.md). RC1 stays frozen.
 - **Experimental gateway (operator lab, not in the repo):**
   [EXPERIMENTAL_RF_GATEWAY.md](../architecture/EXPERIMENTAL_RF_GATEWAY.md).
 - **Next:** [NEXT_STEPS_ASSESSMENT.md](NEXT_STEPS_ASSESSMENT.md) (items A–I). No new phase is started; owner
