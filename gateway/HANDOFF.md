@@ -1,6 +1,6 @@
 # Hand-off: Vehicle gateway session (G0–G15)
 
-- **Branch and last commit:** `feature/gateway` @ see `git log -1 origin/feature/gateway`; PR → `develop` (not merged).
+- **Branch and last commit:** `feature/gateway` @ see `git log -1 origin/feature/gateway`; PR [Shahar373/DM32-M17-Link#23](https://github.com/Shahar373/DM32-M17-Link/pull/23) → `develop` (not merged).
 - **Write scope kept:** `gateway/` and `.github/workflows/gateway-ci.yml` only. No firmware, Studio, shared protocol,
   build infrastructure or root documentation was changed. `firmware/upstream.lock` was not touched.
 
