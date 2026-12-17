@@ -144,6 +144,11 @@ def main(argv: list[str] | None = None) -> int:
             warn.append("telegram live mode with no allowed users: nobody can use the bot")
         if cfg.server.host not in ("127.0.0.1", "::1", "localhost"):
             warn.append(f"server.host = {cfg.server.host}: make sure only Tailscale / the LAN reaches it")
+        from . import _paths
+        sdr = _paths.copies("m17link_sdr")
+        if len(sdr) > 1:
+            warn.append("more than one m17link_sdr is importable (" + ", ".join(sdr) + "): install exactly one "
+                        "copy, vendored or pip, never both (SDR handoff G7)")
         for w in warn:
             print(f"WARNING: {w}", file=sys.stderr)
         print("OK", file=sys.stderr)

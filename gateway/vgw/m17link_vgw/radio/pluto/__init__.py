@@ -28,9 +28,21 @@ import time
 import numpy as np
 
 from ...config import Config
-from ..base import Capabilities, Identity, RadioBackend, RadioError, RxFrame, TxFrame, TxResult
+from ..base import Capabilities, ChannelState, Identity, RadioBackend, RadioError, RxFrame, TxFrame, TxResult
 
 TX_SCALE = 2 ** 14 * 0.5       # pyadi-iio expects ±2^14 for full scale on Pluto TX
+CHANNEL_HALF_WIDTH_HZ = 7_000   # M17 occupies about +-7 kHz around its centre
+MIN_RF_BANDWIDTH_HZ = 400_000   # the SDR session's PlutoConfig.rf_bandwidth_hz default
+
+
+def rf_bandwidth_hz(lo_offset_hz: float) -> int:
+    """The analog RF bandwidth (complex, total) for RX and TX (SDR handoff G6): at least 2 x (|lo_offset| + 7 kHz),
+    so the channel is not at the filter edge, and never below the SDR session's 400 kHz default; rounded up to
+    10 kHz. The gateway used 200 kHz before, which put a channel at 100 kHz offset (+-7 kHz) at the edge. The
+    filter's real response is unmeasured on hardware (SDR-PL-04)."""
+    need = 2 * (abs(float(lo_offset_hz)) + CHANNEL_HALF_WIDTH_HZ)
+    bw = max(MIN_RF_BANDWIDTH_HZ, need)
+    return int(-(-bw // 10_000) * 10_000)
 RX_FULL_SCALE = 2 ** 11        # 12-bit ADC samples
 IDLE_ATTEN = -89.75
 AD9364_MIN_HZ, AD9364_MAX_HZ = 70_000_000, 6_000_000_000
@@ -62,12 +74,12 @@ class PlutoDevice:
             raise RadioError(f"cannot open Pluto at {self.p.uri}: {e}") from None
         s = self.sdr
         s.sample_rate = int(self.p.sample_rate)
-        s.tx_rf_bandwidth = 200_000
+        s.tx_rf_bandwidth = rf_bandwidth_hz(self.p.lo_offset_hz)
         s.tx_cyclic_buffer = False
         self.tx_idle()
         s.tx_lo = self.tx_lo_hz
         if self.rx_enabled:
-            s.rx_rf_bandwidth = 200_000
+            s.rx_rf_bandwidth = rf_bandwidth_hz(self.p.lo_offset_hz)
             s.rx_lo = self.rx_lo_hz
             s.gain_control_mode_chan0 = self.p.rx_gain_mode
             if self.p.rx_gain_mode == "manual":
@@ -241,22 +253,22 @@ class PlutoBackend(RadioBackend):
             first = False
 
     # ---- TX -----------------------------------------------------------------------------------------------------
-    def channel_busy(self) -> bool | None:
-        if self.demod is None:
-            return None
-        try:
-            return bool(self.demod.dec._rf_on)
-        except AttributeError:
-            return None
+    def channel_state(self) -> ChannelState:
+        """Listen before talk (G1): unknown unless the receiver runs and has measured the channel recently."""
+        d = self.demod
+        if d is None or self.state not in ("connected", "rx", "tx"):
+            return ChannelState(None, "none", detail=f"the Pluto receiver is not running ({self.state})")
+        return d.channel_state()
 
     def _baseband(self, frame: TxFrame) -> np.ndarray:
         return self.mod.baseband(frame.kind, frame.src, frame.dst, text=frame.text or "",
                                  codec_frames=frame.voice_frames or b"", mode=frame.voice_mode or 3200)
 
     def _iq_for(self, frame: TxFrame, bb: np.ndarray | None = None) -> np.ndarray:
-        """The burst as Pluto TX samples: 50 ms of silence, the modulated frame, 50 ms of silence, scaled. Built in
-        one preallocated complex64 array (no full-length temporary copies)."""
-        from ..modem import fm_iq, fm_samples
+        """The burst as Pluto TX samples: 50 ms of silence, the modulated frame, 50 ms of silence, scaled; the
+        carrier's edges are ramped (2 ms raised cosine, m17link_sdr shape(), G5) when that m17link_sdr has it. Built
+        in one preallocated complex64 array (no full-length temporary copies)."""
+        from ..modem import fm_iq, fm_samples, ramp_burst
         if bb is None:
             bb = self._baseband(frame)
         rate = self.cfg.radio.pluto.sample_rate
@@ -264,6 +276,7 @@ class PlutoBackend(RadioBackend):
         n = fm_samples(len(bb), rate)
         out = np.zeros(n + 2 * pad, np.complex64)
         fm_iq(bb, rate, self.mod.offset_hz, out=out[pad:pad + n])
+        self.last_tx_edges = ramp_burst(out, pad, n, rate)      # G5: raised-cosine edges inside the padding
         out *= np.float32(TX_SCALE)
         return out
 

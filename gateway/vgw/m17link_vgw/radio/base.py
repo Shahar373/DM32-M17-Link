@@ -49,6 +49,53 @@ class Capabilities:
         return d
 
 
+# ---- channel occupancy (listen before talk) -----------------------------------------------------------------------
+# Unknown is never clear. A transmission may start only when a backend reports, from a measurement no older than
+# ``max_age_s``, that the channel is idle, and nothing in the report contradicts that. Everything else blocks TX:
+# no receiver, no measurement yet, a stale measurement, a disconnected device, a report that is not a plain bool, or
+# a report that contradicts itself (the DM32 says "M17 call in progress" but "channel free").
+CHANNEL_MAX_AGE_S = 2.0
+
+
+@dataclass(frozen=True)
+class ChannelState:
+    busy: bool | None                 # True busy, False idle, None unknown
+    source: str = "none"              # activity_detector | decoder_carrier | dm32_status | simulator | none
+    age_s: float | None = None        # seconds since the measurement this rests on (None: no measurement)
+    state: str = ""                   # the detector's own word (IDLE, M17_DETECTED, OTHER_ACTIVITY, ...)
+    detail: str = ""
+    rx_active: bool | None = None     # the device says it is receiving an M17 call now (DM32 F1)
+
+    def to_dict(self) -> dict:
+        d = asdict(self)
+        clear, code, why = channel_verdict(self)
+        d.update(clear=clear, verdict=code, verdict_detail=why)
+        return d
+
+
+def channel_verdict(cs: "ChannelState | None", max_age_s: float = CHANNEL_MAX_AGE_S) -> tuple[bool, str, str]:
+    """(clear, code, detail). ``clear`` is True only for a fresh, consistent "idle". Codes:
+    ``""`` (clear), ``channel_busy``, ``channel_unknown``, ``channel_stale``, ``channel_inconsistent``."""
+    if not isinstance(cs, ChannelState):
+        return False, "channel_unknown", "the backend gave no channel report"
+    if cs.busy is None:
+        return False, "channel_unknown", cs.detail or f"no channel measurement ({cs.source})"
+    if not isinstance(cs.busy, bool) or (cs.rx_active is not None and not isinstance(cs.rx_active, bool)):
+        return False, "channel_inconsistent", f"channel report is not a yes/no answer ({cs.busy!r}, {cs.rx_active!r})"
+    if not cs.busy and cs.rx_active:
+        return False, "channel_inconsistent", "the device reports an M17 call in progress on a free channel"
+    if not cs.busy and cs.state and cs.state not in ("IDLE", "idle"):
+        return False, "channel_inconsistent", f"'free' while the detector says {cs.state}"
+    age = cs.age_s
+    if age is None or not isinstance(age, (int, float)) or age != age or age < 0:
+        return False, "channel_stale", f"the channel report has no usable age ({age!r})"
+    if age > max_age_s:
+        return False, "channel_stale", f"the last channel measurement is {age:.1f} s old (limit {max_age_s:g} s)"
+    if cs.busy:
+        return False, "channel_busy", cs.detail or f"channel busy ({cs.state or cs.source})"
+    return True, "", ""
+
+
 @dataclass
 class Identity:
     backend: str                     # simulator | pluto | split_sdr | dm32
@@ -196,9 +243,19 @@ class RadioBackend(abc.ABC):
     async def transmit(self, frame: TxFrame) -> TxResult:
         """Key up, send one frame, key down. Only the scheduler calls this, after the TX gate allowed it."""
 
-    def channel_busy(self) -> bool | None:
-        """True / False when the backend can tell, None when it cannot."""
-        return None
+    def channel_state(self) -> ChannelState:
+        """What the backend knows about the channel now. The default: nothing, which blocks transmission."""
+        return ChannelState(None, "none", detail=f"the {self.kind} backend cannot measure the channel")
+
+    def want_channel_report(self) -> None:
+        """A transmission waits: a backend that polls its device (DM32) may fetch a fresh report sooner."""
+
+    def channel_busy(self) -> bool:
+        """True unless the channel is known to be clear (unknown, stale and inconsistent count as busy)."""
+        try:
+            return not channel_verdict(self.channel_state())[0]
+        except Exception:  # noqa: BLE001  - a failing report is an unknown channel, never a clear one
+            return True
 
     def device_tx_ready(self) -> tuple[bool, str]:
         """Whether the device itself will transmit now (DM32: its operator armed Host TX). Default: yes."""
@@ -221,8 +278,16 @@ class RadioBackend(abc.ABC):
     def health(self) -> dict:
         return {"state": self.state, "since": self.state_since, "last_error": self.last_error,
                 "counters": dict(self.counters), "channel_busy": self.channel_busy(),
+                "channel": _safe_channel(self),
                 "config": dict(self.config_values)}
 
     def describe(self) -> dict:
         return {"identity": self.identity().to_dict(), "capabilities": self.capabilities().to_dict(),
                 "health": self.health(), "physical": self.physical, "kind": self.kind}
+
+
+def _safe_channel(b: "RadioBackend") -> dict:
+    try:
+        return b.channel_state().to_dict()
+    except Exception as e:  # noqa: BLE001
+        return {"busy": None, "clear": False, "verdict": "channel_unknown", "verdict_detail": f"report failed: {e}"}

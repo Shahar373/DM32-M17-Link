@@ -222,14 +222,16 @@ async def test_split_sdr_transmit_refused_when_tx_disabled(make_cfg, fake_adi):
 
 # ---- DM32 over the Phase 10 adapter, against virtual radios --------------------------------------------------------------
 class Dm32Rig:
-    def __init__(self, make_cfg, auto: bool, sub: str):
+    def __init__(self, make_cfg, auto: bool, sub: str, report_channel: bool = True):
         from m17link.peer_sim import PeerTransport
         from m17link_gateway.simworld import SimWorld
 
         from m17link_vgw.core.gateway import Gateway
         from m17link_vgw.radio.dm32 import Dm32SerialBackend
         self.cfg = make_cfg(sub, radio={"backend": "dm32", "tx_enabled": True})
-        self.world = SimWorld("GW1TST", ["4X1ABC", "4X5DEF"], seed=3, gateway_operator_auto=auto)
+        # report_channel: firmware F1 (preview-next with GW_META); False = RC1, which does not report the channel
+        self.world = SimWorld("GW1TST", ["4X1ABC", "4X5DEF"], seed=3, gateway_operator_auto=auto,
+                              gateway_radio={"report_channel": report_channel})
         self.be = Dm32SerialBackend(self.cfg, transport_factory=lambda: PeerTransport(self.world.gateway_radio),
                                     describe="peer_sim", device_simulated=True)
         self.gw = Gateway(self.cfg, backend=self.be)
@@ -259,7 +261,7 @@ async def test_dm32_armed_text_transmitted_then_acknowledged(make_cfg):
         gw = r.gw
         assert gw.scheduler.check().reason == "not_armed"
         caps = r.be.capabilities()
-        assert caps.tx_packet and caps.device_arming and not caps.tx_voice and not caps.channel_occupancy
+        assert caps.tx_packet and caps.device_arming and not caps.tx_voice and caps.channel_occupancy
         assert gw.arm_tx("test").allowed
         m = gw.messages.create("4X1ABC", "שלום", origin="web")
         done = await wait_for(lambda: (gw.messages.get(m["id"]) or {}).get("state") == "ACKNOWLEDGED"

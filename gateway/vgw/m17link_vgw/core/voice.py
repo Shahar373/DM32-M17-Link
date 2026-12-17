@@ -260,7 +260,7 @@ class VoiceService:
                         (QUEUED,))
         if not v:
             return
-        d = self.sched.check()
+        d = self.sched.check(channel=True)
         if d.allowed:
             # voice is never urgent: it leaves the reserved share of the budgets to urgent text messages
             ok, why = self.sched.gate.headroom(self.cfg.messaging.urgent_reserve)

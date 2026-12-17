@@ -17,7 +17,7 @@ import time
 import numpy as np
 
 from ...config import Config
-from ..base import Capabilities, Identity, RadioBackend, RadioError, RxFrame, TxFrame, TxResult
+from ..base import Capabilities, ChannelState, Identity, RadioBackend, RadioError, RxFrame, TxFrame, TxResult
 from ..pluto import TX_SCALE, PlutoDevice
 
 
@@ -142,11 +142,12 @@ class SplitSdrBackend(RadioBackend):
                 return
             backoff = min(self.cfg.radio.reconnect_backoff_max_s, backoff * 2)
 
-    def channel_busy(self) -> bool | None:
-        try:
-            return bool(self.demod.dec._rf_on) if self.demod else None
-        except AttributeError:
-            return None
+    def channel_state(self) -> ChannelState:
+        """Listen before talk (G1): unknown unless the receiver runs and has measured the channel recently."""
+        d = self.demod
+        if d is None or self.state not in ("connected", "rx", "tx"):
+            return ChannelState(None, "none", detail=f"the split-SDR receiver is not running ({self.state})")
+        return d.channel_state()
 
     def device_tx_ready(self) -> tuple[bool, str]:
         return (True, "") if self.tx_state == "open" else (False, f"Pluto TX unavailable: {self.tx_error}")
@@ -163,8 +164,13 @@ class SplitSdrBackend(RadioBackend):
         else:
             return TxResult(False, time.time(), time.time(), 0.0, f"cannot transmit {frame.kind}")
         rate = self.cfg.radio.pluto.sample_rate
-        pad = np.zeros(int(rate * 0.05), np.complex64)
-        iq = np.concatenate([pad, z, pad]) * np.float32(TX_SCALE)
+        from ..modem import ramp_burst
+        pad = int(rate * 0.05)
+        iq = np.zeros(len(z) + 2 * pad, np.complex64)
+        iq[pad:pad + len(z)] = z
+        del z
+        self.last_tx_edges = ramp_burst(iq, pad, len(iq) - 2 * pad, rate)    # G5
+        iq *= np.float32(TX_SCALE)
         dur = len(iq) / rate
         t0 = time.time()
         prev = self.state

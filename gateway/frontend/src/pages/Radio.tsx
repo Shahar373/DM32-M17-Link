@@ -109,10 +109,13 @@ export default function Radio() {
                       <Stat label="RSSI" value={fmtDbm(rx[rx.length - 1].rssi)} />
                       <Stat label="SNR" value={fmtDb(rx[rx.length - 1].snr)} />
                     </div>
-                    <div className="text-accent"><Sparkline values={rx.map((x) => x.rssi)} width={300} height={36} className="w-full" label="RSSI" /></div>
+                    {/* G9: SDR receivers report SNR; RSSI stays empty unless the receiver is calibrated */}
+                    {rx.some((x) => x.rssi != null)
+                      ? <div className="text-accent"><Sparkline values={rx.map((x) => x.rssi)} width={300} height={36} className="w-full" label="RSSI" /></div>
+                      : <div className="text-accent"><Sparkline values={rx.map((x) => x.snr)} width={300} height={36} className="w-full" label="SNR" /></div>}
                     <ul className="max-h-32 space-y-0.5 overflow-y-auto text-[12px]">
                       {[...rx].reverse().slice(0, 12).map((x, i) => (
-                        <li key={i} className="flex gap-2"><span className="num text-faint">{fmtTime(x.at, locale)}</span><Ltr className="w-16 font-mono">{x.src}</Ltr><span className="text-muted">{x.kind}</span><Ltr className="ms-auto">{fmtDbm(x.rssi)}</Ltr></li>
+                        <li key={i} className="flex gap-2"><span className="num text-faint">{fmtTime(x.at, locale)}</span><Ltr className="w-16 font-mono">{x.src}</Ltr><span className="text-muted">{x.kind}</span><Ltr className="ms-auto">{x.rssi != null ? fmtDbm(x.rssi) : `SNR ${fmtDb(x.snr)}`}</Ltr></li>
                       ))}
                     </ul>
                   </div>

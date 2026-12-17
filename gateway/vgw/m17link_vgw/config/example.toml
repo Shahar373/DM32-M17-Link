@@ -33,7 +33,13 @@ sample_rate = 1000000
 rx_gain_db = 40.0
 rx_gain_mode = "slow_attack"
 tx_attenuation_db = -30.0           # start low; raise only with a dummy load / measured setup
-tx_freq_correction_hz = 0           # per unit, measured (one lab Pluto needed +3600 Hz; do not copy blindly)
+# Frequency corrections (per unit, measured; 0 = not calibrated). Sign convention, the same as m17link_sdr
+# calibration (SDR handoff G8):  rx_lo = frequency - lo_offset + rx_freq_correction_hz,
+#                                tx_lo = frequency + tx_freq_correction_hz
+#   rx_freq_correction_hz = + the measured RX error (the offset_total_hz a known-good on-frequency signal shows)
+#   tx_freq_correction_hz = - the measured TX error (how far above the channel the Pluto lands, negated)
+# One lab Pluto once needed +3600 Hz on TX: hardware-specific, never a default, do not copy it.
+tx_freq_correction_hz = 0
 rx_freq_correction_hz = 0
 lo_offset_hz = 100000              # |offset| + 12.5 kHz must stay inside 80% of sample_rate/2
 max_tx_iq_mb = 256                  # refuse a burst whose IQ would need more memory (30 s voice at 1 MS/s = 242 MB)

@@ -8,9 +8,15 @@ Nothing here is a new protocol implementation:
   code checked against the M17 conformance vectors in tests/conformance) and ``m17_fm_iq`` (FM to complex IQ).
   LSF TYPE values are the DM32's (sdr/m17link_sdr/synth.py ``lsf``): packet ``CAN<<7``; stream ``1|dt<<1|CAN<<7``
   with data type 2 = voice (Codec 2 3200) and 3 = voice+data (Codec 2 1600).
-* RX uses the SDR receiver's decoder unchanged (``m17link_sdr.decoder.Decoder``): CRC, strict UTF-8, encrypted
-  traffic dropped, duplicate filter, VD and location decoding. Voice streams, which that decoder does not turn into
-  messages, are assembled here from its raw core events (LSF + stream frames).
+* RX uses the SDR session's receiver, never a copy of it (gateway/docs/integration/SDR_INTEGRATION.md):
+
+  - with ``m17link_sdr`` 0.5 or later (PR #27): ``modem_rx.ModemReceiver`` (AFC ±8 kHz, 6 kHz channel filter, the
+    same decoder inside), ``voice.VoiceAssembler`` (frames placed by frame number, losses concealed, untrusted frames
+    kept out), ``activity.ActivityDetector`` (listen before talk: UNKNOWN, IDLE, ENERGY, M17, OTHER) and
+    ``telemetry.signal_report`` (an estimated SNR; RSSI stays empty without calibration);
+  - with an older ``m17link_sdr`` (the copy on develop before PR #27): ``decoder.Decoder``, the voice assembly below
+    and the decoder's carrier flag. This path is kept only until develop carries 0.5; ``receiver`` in the counters
+    says which one runs.
 
 SMS is the only text format RC1 radios show in their inbox (an M17 packet, type 0x05, UTF-8, one NUL), so text goes
 out as SMS. The modem produces samples only: keying a transmitter is the backend's job, after the TX gate.
@@ -25,7 +31,7 @@ from typing import Callable
 
 import numpy as np
 
-from .base import RxFrame, SignalReport
+from .base import ChannelState, RxFrame, SignalReport
 
 SYMBOL_RATE = 4800
 BB_RATE = 48000.0
@@ -102,6 +108,37 @@ def fm_iq(bb48: np.ndarray, rate: float, offset_hz: float, out: np.ndarray | Non
     return out
 
 
+TX_RAMP_MS = 2.0
+
+
+def sdr_tx_shape():
+    """``m17link_sdr.modem_tx.shape`` when this m17link_sdr has it (0.5+), else None."""
+    try:
+        from m17link_sdr.modem_tx import shape
+    except ImportError:
+        return None
+    return shape
+
+
+def ramp_burst(out: np.ndarray, start: int, n: int, rate: float, *, ramp_ms: float = TX_RAMP_MS) -> str:
+    """Give the carrier in ``out[start:start+n]`` raised-cosine edges, in place (SDR handoff G5).
+
+    The ramps are computed by the SDR session's ``modem_tx.shape`` (not re-implemented here) on two-sample slices
+    at each end of the carrier, so no full-length copy is made, and written into the silence on either side of the
+    carrier: the preamble keeps its full amplitude and the burst keeps its length. The level is unchanged (shape is
+    called with back-off 0; the caller scales the whole burst as before). Returns how the edges were made:
+    ``"shape"`` (m17link_sdr ramp), or ``"step"`` when that m17link_sdr has no shape() or there is no room."""
+    shape = sdr_tx_shape()
+    nr = int(round(ramp_ms * 1e-3 * rate))
+    if shape is None or nr <= 0 or n < 2 or start < nr or len(out) - (start + n) < nr:
+        return "step"
+    head = shape(out[start:start + 2], rate, ramp_ms=ramp_ms, pad_s=0.0, backoff_db=0.0)
+    tail = shape(out[start + n - 2:start + n], rate, ramp_ms=ramp_ms, pad_s=0.0, backoff_db=0.0)
+    out[start - nr:start] = head[:nr]
+    out[start + n:start + n + nr] = tail[-nr:]
+    return "shape"
+
+
 class M17Modulator:
     def __init__(self, rate: float, offset_hz: float = 0.0, can: int = 0):
         self.rate, self.offset_hz, self.can = float(rate), float(offset_hz), can
@@ -167,33 +204,80 @@ class _Stream:
     level_dbfs: float | None = None
 
 
+def sdr_modem_parts():
+    """The SDR session's receiver components when this ``m17link_sdr`` has them (0.5+), else None."""
+    try:
+        from m17link_sdr import telemetry as sdr_telemetry
+        from m17link_sdr.activity import UNKNOWN, ActivityDetector
+        from m17link_sdr.modem_rx import ModemReceiver
+        from m17link_sdr.voice import VoiceAssembler
+    except ImportError:
+        return None
+    return {"ModemReceiver": ModemReceiver, "ActivityDetector": ActivityDetector, "VoiceAssembler": VoiceAssembler,
+            "telemetry": sdr_telemetry, "UNKNOWN": UNKNOWN}
+
+
+def sdr_version() -> str:
+    try:
+        import m17link_sdr
+        return str(getattr(m17link_sdr, "__version__", "unknown"))
+    except ImportError:
+        return "missing"
+
+
 class M17Demodulator:
-    """IQ in, :class:`RxFrame` out (through ``on_frame``). Wraps the SDR receiver's decoder."""
+    """IQ in, :class:`RxFrame` out (through ``on_frame``), and the channel's occupancy for listen before talk."""
 
     def __init__(self, rate: float, offset_hz: float, on_frame: Callable[[RxFrame], None], *,
-                 label: str = "LIVE", frequency_hz: float | None = None, simulated: bool = False):
-        from m17link_sdr.decoder import Decoder
+                 label: str = "LIVE", frequency_hz: float | None = None, simulated: bool = False,
+                 conceal: str = "repeat_then_mute", prefer_modem: bool = True):
         self.on_frame = on_frame
         self.simulated = simulated
         self.rate = rate
-        self.dec = Decoder(rate, offset_hz, label=label, frequency_hz=frequency_hz, on_message=self._msg,
-                           on_event=self._event, on_location=self._loc)
+        self.conceal = conceal
         self._lsf: dict | None = None
         self._stream: _Stream | None = None
         self.voice_streams = 0
         self.blanked_samples = 0
-        # the core reports each frame's carrier offset (discriminator DC, Hz). A running median of recent good frames
-        # tells the operator how far a received station is off frequency: measurement only, never applied.
+        self._last_feed: float | None = None          # wall time of the last IQ block (legacy channel age)
+        # the received station's carrier offset from the channel, per good frame: with the AFC this is the applied
+        # correction + the decoder's residual ('offset_total_hz'), not the residual alone. Measurement only.
         self._offsets: deque[float] = deque(maxlen=64)
+        self.voice_stats: deque[dict] = deque(maxlen=16)
+        parts = sdr_modem_parts() if prefer_modem else None
+        self._parts = parts
+        if parts:
+            self.receiver = f"ModemReceiver (m17link_sdr {sdr_version()})"
+            self.rx = parts["ModemReceiver"](rate, offset_hz, label=label, frequency_hz=frequency_hz,
+                                             on_message=self._msg, on_event=self._event, on_location=self._loc)
+            self.voice = parts["VoiceAssembler"](on_stream=self._voice_done,
+                                                 clock=lambda: self.rx.n_out / self.rx.rate)
+            self.activity = parts["ActivityDetector"](rate).attach(self.rx)
+            self.dec = self.rx
+        else:
+            from m17link_sdr.decoder import Decoder
+            self.receiver = f"Decoder (m17link_sdr {sdr_version()}; no AFC, carrier flag for channel busy)"
+            self.rx = self.voice = self.activity = None
+            self.dec = Decoder(rate, offset_hz, label=label, frequency_hz=frequency_hz, on_message=self._msg,
+                               on_event=self._event, on_location=self._loc)
+
+    @property
+    def modem(self) -> bool:
+        return self._parts is not None
 
     # the decoder's callbacks ----------------------------------------------------------------------------------
     def _sig(self, level, above) -> SignalReport:
-        return SignalReport(level_dbfs=None if level is None else round(float(level), 1),
-                            above_floor_db=None if above is None else round(float(above), 1))
+        if self._parts:
+            r = self._parts["telemetry"].signal_report(self.rx)
+            return SignalReport(level_dbfs=_r1(r.get("level_dbfs") if level is None else level),
+                                snr_db=_r1(r.get("snr_db")),
+                                above_floor_db=_r1(r.get("above_floor_db") if above is None else above))
+        return SignalReport(level_dbfs=_r1(level), above_floor_db=_r1(above))
 
     def _msg(self, m) -> None:
-        if m.kind == "vd_stream":
-            return                         # VD text inside a 1600 stream: delivered with the voice (data half)
+        if m.kind == "vd_stream" and not self._parts:
+            return                         # legacy path: VD text inside a 1600 stream goes with the voice (data half)
+        # SDR path: the assembler returns Codec 2 bits only, so VD text riding on a 1600 stream is a text message
         if m.vd_id is not None and m.kind == "vd_packet":
             self.on_frame(RxFrame("text", m.src, m.dst, text=m.text, vd_id=m.vd_id,
                                   payload=bytes.fromhex(m.payload_hex or ""),
@@ -212,9 +296,29 @@ class M17Demodulator:
 
     def _event(self, d: dict) -> None:
         ev = d.get("event")
-        now = time.time()
         if ev in ("lsf", "stream", "packet_frame") and d.get("offset") is not None and (ev != "lsf" or d.get("crc_ok")):
-            self._offsets.append(float(d["offset"]))
+            # G2: behind the AFC 'offset' is only the residual; 'offset_total_hz' is the station's real offset
+            self._offsets.append(float(d.get("offset_total_hz", d["offset"])))
+        if self.voice is not None:
+            self.voice.event(d)
+            return
+        self._legacy_voice(d)
+
+    # voice, SDR path (G3) -----------------------------------------------------------------------------------------
+    def _voice_done(self, s) -> None:
+        codec, fill = s.codec_bytes(self.conceal)
+        st = s.stats()
+        self.voice_stats.append(st)
+        self.voice_streams += 1
+        sig = self._sig(None, None)
+        self.on_frame(RxFrame("voice", s.src, s.dst, voice_frames=codec, voice_mode=s.mode, signal=sig,
+                              rx_time=s.started_wall, can=s.can, simulated=self.simulated,
+                              raw_id=f"voice:{s.src}:{int(s.started_wall * 1000)}"))
+
+    # voice, legacy path (m17link_sdr < 0.5) ------------------------------------------------------------------------
+    def _legacy_voice(self, d: dict) -> None:
+        ev = d.get("event")
+        now = time.time()
         if ev == "lsf" and d.get("crc_ok"):
             from m17link_sdr.decoder import lsf_fields
             f = lsf_fields(bytes.fromhex(d["lsf"]))
@@ -253,35 +357,84 @@ class M17Demodulator:
 
     # feeding ------------------------------------------------------------------------------------------------
     def feed(self, z: np.ndarray) -> None:
+        self._last_feed = time.time()
+        if self.rx is not None:
+            self.rx.feed(z)
+            self.voice.poll()
+            return
         self.dec.feed(z)
         s = self._stream
         if s is not None and time.time() - s.last > STREAM_GAP_S:
             self._close_stream()
 
     def blank(self, n: int) -> None:
-        """Half duplex: while our own transmitter is on, the receiver gets silence instead of our own signal."""
+        """Half duplex: while our own transmitter is on, the receiver gets silence instead of our own signal. The
+        channel is then unknown until the receiver has measured it again."""
         self.blanked_samples += n
+        if self.rx is not None:
+            self.rx.discontinuity("tx")
+            self.voice.flush()
+            self.activity.reset()
+            return
         self.dec.discontinuity("tx") if hasattr(self.dec, "discontinuity") else None
 
     def flush(self) -> None:
+        if self.rx is not None:
+            self.rx.flush()
+            self.voice.flush()
+            return
         self.dec.flush()
         if self._stream is not None:
             self._close_stream()
+
+    # listen before talk (G1, G4) ---------------------------------------------------------------------------------
+    def channel_state(self) -> ChannelState:
+        if self.activity is not None:
+            r = self.activity.report()
+            state = str(r.get("state") or "")
+            if state == self._parts["UNKNOWN"]:
+                return ChannelState(None, "activity_detector", age_s=r.get("measurement_age_s"), state=state,
+                                    detail="the receiver has not measured the channel yet (start, retune or "
+                                           "after our own transmission) or the measurement is stale")
+            return ChannelState(bool(r.get("busy")), "activity_detector", age_s=r.get("measurement_age_s"),
+                                state=state)
+        if self._last_feed is None:
+            return ChannelState(None, "decoder_carrier", detail="no IQ received yet")
+        try:
+            on = self.dec._rf_on
+        except AttributeError:
+            return ChannelState(None, "decoder_carrier", detail="this decoder has no carrier flag")
+        return ChannelState(on, "decoder_carrier",
+                            age_s=max(0.0, time.time() - self._last_feed),
+                            state="CARRIER" if on is True else "IDLE" if on is False else "",
+                            detail="carrier flag of the M17 decoder (it does not see non-M17 users)")
 
     def counters(self) -> dict:
         try:
             c = dict(self.dec.counters())
         except Exception:  # noqa: BLE001
             c = {}
+        c["receiver"] = self.receiver
         c["voice_streams"] = self.voice_streams
         c["blanked_samples"] = self.blanked_samples
         if self._offsets:
             c["carrier_offset_hz"] = round(float(np.median(self._offsets)), 0)
             c["carrier_offset_frames"] = len(self._offsets)
+        if self.rx is not None:
+            m = self.rx.m
+            c["afc"] = {"cfo_estimate_hz": m.get("cfo_estimate_hz"), "cfo_total_hz": m.get("cfo_total_hz"),
+                        "cfo_residual_hz": m.get("cfo_residual_hz"), "cnr_est_db": m.get("cnr_est_db"),
+                        "noise_floor_dbfs": m.get("noise_floor_dbfs"), "clip_fraction": m.get("clip_fraction")}
+            c["activity"] = self.activity.report()
+            c["voice"] = dict(self.voice.counters) | {"last": list(self.voice_stats)[-3:]}
         return c
 
     def close(self) -> None:
         try:
-            self.dec.close()
+            (self.rx or self.dec).close()
         except Exception:  # noqa: BLE001
             pass
+
+
+def _r1(v) -> float | None:
+    return None if v is None else round(float(v), 1)

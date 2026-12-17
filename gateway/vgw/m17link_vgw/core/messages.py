@@ -276,7 +276,7 @@ class MessageService:
                            "AND (next_attempt_at IS NULL OR next_attempt_at <= ?) ORDER BY priority, created_at "
                            "LIMIT 5", (QUEUED, now))
         for m in rows:
-            d = self.sched.check()
+            d = self.sched.check(channel=True)
             if d.allowed and m.get("priority", 5) > 0:
                 ok, why = self.sched.gate.headroom(self.cfg.messaging.urgent_reserve)
                 if not ok:

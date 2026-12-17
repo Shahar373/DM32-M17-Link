@@ -3,7 +3,10 @@
 
 * one transmission at a time (half duplex; the backend blanks its receiver while it transmits);
 * the TX gate is asked immediately before each key-up, not when the job was queued;
-* waits for a clear channel when the backend can tell (``channel_busy``), up to ``channel_clear_timeout_s``;
+* listen before talk: transmits only on a fresh, consistent "clear" from the backend (``channel_state`` and
+  ``base.channel_verdict``). Busy, unknown, stale and inconsistent reports all block; the job waits up to
+  ``channel_clear_timeout_s`` and is then refused with the verdict's code (``channel_busy``, ``channel_unknown``,
+  ``channel_stale``, ``channel_inconsistent``). The verdict is taken again right before key-up;
 * a minimum gap between transmissions and an airtime limit per transmission;
 * duplicate jobs (same ``ref``) are refused while one is queued or on air;
 * priorities: lower number first (0 = operator test, 5 = messages, 7 = voice);
@@ -23,7 +26,7 @@ from dataclasses import dataclass, field
 
 from ..aio import stop_task, wait_within
 from ..events import EventBus
-from .base import RadioBackend, TxFrame, TxResult
+from .base import CHANNEL_MAX_AGE_S, RadioBackend, TxFrame, TxResult, channel_verdict
 from .txgate import GateDecision, TxGate
 
 FRAME_S = 0.040          # one M17 frame: 192 symbols at 4800 Bd
@@ -85,6 +88,9 @@ class RadioScheduler:
         self.last_result: dict | None = None
         self.tx_hooks: list = []     # fn(frame, result, airtime_s) after every key-up (the gateway stores them)
         self.stuck: dict | None = None   # set while a transmission overran its watchdog and has not returned
+        self.channel_max_age_s = CHANNEL_MAX_AGE_S
+        # extra per-frame checks (G16: the autonomous session's limits); each fn(frame) -> GateDecision
+        self.frame_checks: list = []
 
     # ---- life cycle -----------------------------------------------------------------------------------------
     def start(self) -> None:
@@ -111,14 +117,32 @@ class RadioScheduler:
 
     READY_STATES = ("connected", "rx", "tx")
 
-    def check(self) -> GateDecision:
+    def check(self, channel: bool = False) -> GateDecision:
+        """Whether a transmission could start now. ``channel=True`` (the services, before they submit) also asks for
+        a channel report and waits on one that is unknown, stale or inconsistent; a busy channel is waited for in
+        the worker instead (up to ``channel_clear_timeout_s``)."""
         if self.stuck is not None:
             return GateDecision(False, "tx_stuck", f"the transmission {self.stuck['ref']} has not returned")
         # a radio that is down, reconnecting or missing is a reason to wait, not a failed attempt
         d = self.gate.check(self.backend.device_inhibited(), self.backend.device_tx_ready())
         if d.allowed and self.backend.state not in self.READY_STATES:
             return GateDecision(False, "radio_unavailable", f"the radio is {self.backend.state}")
+        if d.allowed and channel:
+            self.backend.want_channel_report()
+            clear, code, why = self.channel()
+            if not clear and code != "channel_busy":
+                return GateDecision(False, code, why)
         return d
+
+    def _frame_check(self, f: TxFrame) -> GateDecision:
+        for fn in self.frame_checks:
+            try:
+                d = fn(f)
+            except Exception as e:  # noqa: BLE001
+                d = GateDecision(False, "gate_error", f"{type(e).__name__}: {e}")
+            if not d.allowed:
+                return d
+        return GateDecision(True)
 
     def submit(self, frame: TxFrame, prio: int = 5) -> asyncio.Future:
         """Queue one transmission; the future resolves to a TxResult or raises TxRefused / TxRejected."""
@@ -182,26 +206,61 @@ class RadioScheduler:
                 if job.frame.ref and self._refs.get(job.frame.ref) is job:
                     self._refs.pop(job.frame.ref, None)
 
-    async def _one(self, job: _Job) -> TxResult:
-        f = job.frame
-        # wait for a clear channel (only when the backend can tell)
+    def channel(self) -> tuple[bool, str, str]:
+        """The listen-before-talk verdict now. Any failure to get one is an unknown channel."""
+        try:
+            return channel_verdict(self.backend.channel_state(), self.channel_max_age_s)
+        except Exception as e:  # noqa: BLE001
+            return False, "channel_unknown", f"channel report failed: {type(e).__name__}: {e}"
+
+    async def _wait_clear(self) -> None:
         t0 = time.monotonic()
         waited = False
-        while self.backend.channel_busy():
+        while True:
+            clear, code, why = self.channel()
+            if clear:
+                break
             waited = True
-            if time.monotonic() - t0 > self.channel_clear_timeout_s:
+            if time.monotonic() - t0 >= self.channel_clear_timeout_s:
+                if code != "channel_busy":
+                    # nothing was sent and nothing is known: a reason to wait (like a radio that is down), not a
+                    # failed attempt
+                    self.stats["channel_unknown_refusals"] = self.stats.get("channel_unknown_refusals", 0) + 1
+                    raise TxRefused(GateDecision(False, code, why))
                 self.stats["busy_timeouts"] += 1
-                raise TxRejected("channel_busy", f"channel busy for {self.channel_clear_timeout_s} s")
+                raise TxRejected(code, f"{why} (waited {self.channel_clear_timeout_s:g} s)")
+            self.backend.want_channel_report()
             await asyncio.sleep(0.1)
         if waited:
             self.stats["busy_waits"] += 1
-        gap = self.min_gap_s - (time.monotonic() - self._last_tx_end)
-        if gap > 0:
-            await asyncio.sleep(gap)
+
+    async def _one(self, job: _Job) -> TxResult:
+        f = job.frame
+        # listen before talk: a fresh, consistent "clear"; then the minimum gap; then the same verdict again right
+        # before key-up (the channel may have changed while we waited for the gap)
+        for _ in range(3):
+            await self._wait_clear()
+            gap = self.min_gap_s - (time.monotonic() - self._last_tx_end)
+            if gap > 0:
+                await asyncio.sleep(gap)
+            if self.channel()[0]:
+                break
+        else:
+            clear, code, why = self.channel()
+            if not clear:
+                if code != "channel_busy":
+                    raise TxRefused(GateDecision(False, code, why))
+                self.stats["busy_timeouts"] += 1
+                raise TxRejected(code, why)
         if job.cancelled:
             raise TxRejected("cancelled", "cancelled before transmission")
         # the gate, immediately before key-up
-        d = self.check()
+        try:
+            d = self.check()
+        except Exception as e:  # noqa: BLE001  - fail safe: a gate that cannot answer refuses
+            d = GateDecision(False, "gate_error", f"{type(e).__name__}: {e}")
+        if d.allowed:
+            d = self._frame_check(f)
         if not d.allowed:
             self.stats["refused"] += 1
             raise TxRefused(d)

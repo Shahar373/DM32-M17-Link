@@ -20,7 +20,7 @@ import numpy as np
 from ...aio import stop_task
 from ...config import Config
 from ...sim import SimWorld
-from ..base import Capabilities, Identity, RadioBackend, RxFrame, TxFrame, TxResult
+from ..base import Capabilities, ChannelState, Identity, RadioBackend, RxFrame, TxFrame, TxResult
 
 
 class SimulatorBackend(RadioBackend):
@@ -38,6 +38,9 @@ class SimulatorBackend(RadioBackend):
                               "tx_attenuation_db": -30.0, "freq_correction_hz": 0}
         self.tx_log: list[dict] = []
         self.auto_traffic = True
+        # fault injection for the channel report (tests, endurance): "" = normal, or one of
+        # "unknown" | "stale" | "inconsistent" | "busy" | "raise"
+        self.channel_fault = ""
         self._modem = None
         if cfg.simulation.use_modem:
             from ..modem import M17Demodulator, M17Modulator
@@ -114,8 +117,21 @@ class SimulatorBackend(RadioBackend):
             return
         await self.deliver(f)
 
-    def channel_busy(self) -> bool | None:
-        return time.time() < self._busy_until
+    def channel_state(self) -> ChannelState:
+        f = self.channel_fault
+        if f == "raise":
+            raise RuntimeError("simulated channel report failure")
+        if f == "unknown":
+            return ChannelState(None, "simulator", detail="simulated: no channel measurement")
+        if not self.world.connected or self.state not in ("connected", "rx", "tx"):
+            return ChannelState(None, "simulator", detail=f"simulated receiver not running ({self.state})")
+        if f == "stale":
+            return ChannelState(False, "simulator", age_s=30.0, state="IDLE", detail="simulated: stale measurement")
+        if f == "inconsistent":
+            return ChannelState(False, "simulator", age_s=0.0, state="IDLE", rx_active=True,
+                                detail="simulated: call in progress on a free channel")
+        busy = f == "busy" or time.time() < self._busy_until
+        return ChannelState(busy, "simulator", age_s=0.0, state="M17_DETECTED" if busy else "IDLE")
 
     async def transmit(self, frame: TxFrame) -> TxResult:
         if not self.world.connected:

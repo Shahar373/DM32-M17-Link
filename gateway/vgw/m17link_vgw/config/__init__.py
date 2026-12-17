@@ -62,7 +62,9 @@ class PlutoCfg(_M):
     rx_gain_db: float = 40.0
     rx_gain_mode: Literal["manual", "slow_attack", "fast_attack"] = "slow_attack"
     tx_attenuation_db: float = Field(-30.0, le=0.0, ge=-89.75)
-    # per-unit corrections, measured by the operator; +3600 Hz was used once on one Pluto: not a default
+    # per-unit corrections, measured by the operator; +3600 Hz was used once on one Pluto: not a default.
+    # Sign (SDR handoff G8): rx = + measured RX error (rx_lo = f - lo_offset + rx); tx = - measured TX error
+    # (tx_lo = f + tx)
     tx_freq_correction_hz: int = 0
     rx_freq_correction_hz: int = 0
     lo_offset_hz: int = Field(100_000, ge=-1_000_000, le=1_000_000)  # RX tuned below the channel (DC spike)
@@ -92,6 +94,13 @@ class Dm32Cfg(_M):
     port: str = "/dev/ttyUSB0"
     baudrate: int = 115200
     lock_dir: str = ""                   # shared M17Link device lock directory; default /run/m17link
+    # serial-line discipline (radio/dm32/line.py): the cable's data line is the PTT line, so the gateway never writes
+    # while the radio sends on its own, and polls GET_STATUS slowly unless a transmission waits
+    idle_status_interval_s: float = Field(5.0, ge=1.0, le=10.0)      # < the radio's 30 s session
+    pre_tx_status_interval_s: float = Field(0.5, ge=0.25, le=1.5)    # fresh channel report (< 2 s) before TX
+    rx_active_status_interval_s: float = Field(2.0, ge=0.5, le=10.0)
+    quiet_resume_s: float = Field(0.3, ge=0.1, le=5.0)
+    guard_s: float = Field(0.1, ge=0.0, le=2.0)
 
 
 class RadioCfg(_M):

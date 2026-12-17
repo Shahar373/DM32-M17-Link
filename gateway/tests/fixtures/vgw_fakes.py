@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from m17link_vgw.radio.base import Capabilities, Identity, RadioBackend, RxFrame, TxFrame, TxResult
+from m17link_vgw.radio.base import Capabilities, ChannelState, Identity, RadioBackend, RxFrame, TxFrame, TxResult
 
 
 async def wait_for(cond, timeout: float = 5.0, step: float = 0.02, what: str = "condition"):
@@ -56,8 +56,10 @@ class FakeRadio(RadioBackend):
         self.transmissions: list[dict] = []
         self.result_ok = True
         self.raise_on_tx: Exception | None = None
-        self.busy = False
+        self.busy: bool | None = False
         self.busy_fn = None
+        self.channel_age = 0.0
+        self.channel_report = None
         self.ready: tuple[bool, str] = (True, "")
         self.ready_fn = None
         self.inhibit: bool | None = None
@@ -80,8 +82,15 @@ class FakeRadio(RadioBackend):
     async def stop(self) -> None:
         self.set_state("stopped")
 
-    def channel_busy(self):
-        return self.busy_fn() if self.busy_fn else self.busy
+    def channel_state(self) -> ChannelState:
+        """``busy`` True / False / None (unknown), measured ``channel_age`` seconds ago; ``channel_report`` (a
+        ChannelState, or a callable returning one) replaces the whole report when a test needs an odd one."""
+        r = self.channel_report
+        if r is not None:
+            return r() if callable(r) else r
+        b = self.busy_fn() if self.busy_fn else self.busy
+        return ChannelState(b, "fake", age_s=None if b is None else self.channel_age,
+                            state="" if b is None else ("BUSY" if b else "IDLE"))
 
     def device_tx_ready(self):
         return self.ready_fn() if self.ready_fn else self.ready

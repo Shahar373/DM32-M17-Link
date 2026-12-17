@@ -10,9 +10,15 @@ the persisted VD wire id, and the rule that the gateway never arms the radio. Th
 own operator answers "Host TX?" on the keypad; ``device_tx_ready`` reports that, and the gateway asks the radio to
 show the question (``request_arm``) at most every 30 s while traffic waits.
 
-What the current firmware does not give the host (gateway/docs/integration/DM32_GATEWAY_CONTRACT.md), and so this
-backend reports as unavailable rather than pretending: channel busy, RSSI/SNR per frame, frequency/channel control,
-voice streams through this adapter, location reports.
+Channel occupancy comes from the radio's own report (firmware F1, PR #25: GET_STATUS valid bit 0x20, profile
+``m17link-preview-next``). RC1 firmware does not report it, so the channel is unknown and **the gateway does not
+transmit through an RC1 radio** (G1: unknown is never clear).
+
+The serial line is also the radio's PTT line. ``line.py`` keeps the gateway silent while the radio sends on its own
+(a forwarded call, an inbound message) and polls slowly otherwise (PR #26 VOICE_OVER_CABLE §5–6).
+
+What this backend still reports as unavailable rather than pretending (DM32_GATEWAY_CONTRACT.md): RSSI/SNR per frame
+(F3 RX_META is not read yet), frequency/channel control, voice streams through this adapter, location reports.
 """
 from __future__ import annotations
 
@@ -23,7 +29,9 @@ import time
 
 from ...aio import wait_within
 from ...config import Config
-from ..base import Capabilities, Identity, RadioBackend, RadioError, RxFrame, SignalReport, TxFrame, TxResult
+from ..base import (Capabilities, ChannelState, Identity, RadioBackend, RadioError, RxFrame, SignalReport, TxFrame,
+                    TxResult)
+from .line import LineConfig, LineState, LineWatch, decide
 
 ARM_REQUEST_EVERY_S = 30.0
 
@@ -49,6 +57,12 @@ class Dm32SerialBackend(RadioBackend):
         self._refs: dict[int, str] = {}
         self._last_arm_req = 0.0
         self.config_values = {"port": cfg.radio.dm32.port, "baudrate": cfg.radio.dm32.baudrate}
+        d = cfg.radio.dm32
+        self.line = LineState(LineConfig(idle_interval_s=d.idle_status_interval_s,
+                                         pre_tx_interval_s=d.pre_tx_status_interval_s,
+                                         rx_active_interval_s=d.rx_active_status_interval_s,
+                                         quiet_resume_s=d.quiet_resume_s, guard_s=d.guard_s))
+        self.watch: LineWatch | None = None
 
     # ---- wiring ---------------------------------------------------------------------------------------------
     def _make_adapter(self):
@@ -64,8 +78,14 @@ class Dm32SerialBackend(RadioBackend):
             os.makedirs(lock_dir, exist_ok=True)
             factory = lambda: ExclusiveSerialTransport(d.port, d.baudrate, lock_dir=lock_dir,  # noqa: E731
                                                        owner="m17link-vgw")
-        a = RadioAdapter(self.cfg.gateway.callsign, factory, simulated=self.device_simulated, describe=desc,
-                         reconnect_backoff=self.cfg.radio.reconnect_backoff_s)
+        inner = factory
+
+        def watched():
+            self.watch = LineWatch(inner(), self.line.cfg)
+            return self.watch
+        a = RadioAdapter(self.cfg.gateway.callsign, watched, simulated=self.device_simulated, describe=desc,
+                         reconnect_backoff=self.cfg.radio.reconnect_backoff_s,
+                         status_interval=self.line.cfg.idle_interval_s)
         a.on("message_in", self._on_in)
         a.on("message_state", self._on_state)
         a.on("connection", self._on_conn)
@@ -83,9 +103,13 @@ class Dm32SerialBackend(RadioBackend):
         from m17link import kiss as K
         return Capabilities(rx_packet=bool(caps & K.CAP_RX_PACKET), tx_packet=bool(caps & K.CAP_TX_PACKET),
                             rx_voice=False, tx_voice=False, voice_modes=(), rx_location=False,
-                            channel_occupancy=False, signal_quality=False, frequency_control=False,
+                            channel_occupancy=self._reports_channel(), signal_quality=False, frequency_control=False,
                             gain_control=False, tx_power_control=False, frequency_correction=False,
                             tx_inhibit=bool(caps & K.CAP_STATUS_EXT), device_arming=True)
+
+    def _reports_channel(self) -> bool:
+        st = self.adapter.state.status if self.adapter else {}
+        return st.get("channel_busy") is not None
 
     async def start(self) -> None:
         self._loop = asyncio.get_running_loop()
@@ -111,11 +135,28 @@ class Dm32SerialBackend(RadioBackend):
         self._pending.clear()
         self.set_state("stopped")
 
+    def line_decision(self, now: float | None = None):
+        now = time.monotonic() if now is None else now
+        w = self.watch
+        st = self.adapter.state.status if self.adapter else {}
+        return decide(now, self.line.cfg, last_unsolicited=w.last_unsolicited if w else None,
+                      want_fresh_until=self.line.want_fresh_until, rx_active=st.get("rx_active"),
+                      last_write=w.last_write if w else None)
+
     def _run(self) -> None:
         while not self._stop.is_set():
             try:
                 with self._lock:
-                    self.adapter.process()
+                    now = time.monotonic()
+                    d = self.line_decision(now)
+                    self.line.note(d, now)
+                    a = self.adapter
+                    if d.may_write or not a.connected:
+                        # the reader thread keeps reading either way; process() is where the SDK writes (status
+                        # polls, our own messages), so it waits while the radio is sending to us
+                        if a.m.status_interval != d.interval_s:
+                            a.m.status_interval = d.interval_s
+                        a.process()
             except Exception as e:  # noqa: BLE001
                 self._call(self.set_state, "error", f"{type(e).__name__}: {e}")
             self._stop.wait(0.02)
@@ -172,6 +213,25 @@ class Dm32SerialBackend(RadioBackend):
     def device_inhibited(self) -> bool | None:
         return self.adapter.tx_inhibit if self.adapter else None
 
+    def want_channel_report(self) -> None:
+        self.line.want_fresh_until = time.monotonic() + 3.0      # line rule 2: poll faster while TX waits
+
+    def channel_state(self) -> ChannelState:
+        """From the radio's own report (firmware F1: GET_STATUS ext v2+, valid bit 0x20). Without it the channel is
+        unknown, and the gateway does not transmit through this radio (G1)."""
+        a = self.adapter
+        if a is None or not a.connected:
+            return ChannelState(None, "dm32_status", detail="the DM32 is not connected")
+        st = a.state.status or {}
+        if "channel_busy" not in st or st.get("channel_busy") is None:
+            return ChannelState(None, "dm32_status",
+                                detail="this radio's firmware does not report channel activity (F1: GET_STATUS "
+                                       "valid bit 0x20, M17Link preview-next with GW_META); TX stays blocked")
+        age = max(0.0, time.time() - a.state.last_status_at) if a.state.last_status_at else None
+        busy, active = st.get("channel_busy"), st.get("rx_active")
+        word = "M17_CALL" if active is True else "BUSY" if busy is True else "IDLE" if busy is False else ""
+        return ChannelState(busy, "dm32_status", age_s=age, state=word, rx_active=active)
+
     # ---- TX -------------------------------------------------------------------------------------------------------
     async def transmit(self, frame: TxFrame) -> TxResult:
         if not self.cfg.radio.tx_enabled:
@@ -206,6 +266,7 @@ class Dm32SerialBackend(RadioBackend):
         h = super().health()
         if self.adapter:
             h["radio"] = self.adapter.snapshot()
+        h["line"] = self.line.to_dict() | ({"wire": self.watch.snapshot()} if self.watch else {})
         return h
 
 

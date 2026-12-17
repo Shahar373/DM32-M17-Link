@@ -53,3 +53,14 @@ def have(pkg: str) -> bool:
         return importlib.util.find_spec(pkg) is not None
     except (ImportError, ValueError):
         return False
+
+
+def copies(pkg: str, path: list[str] | None = None) -> list[str]:
+    """Every directory on ``path`` (default ``sys.path``) that holds a ``pkg`` package. SDR handoff G7: exactly one
+    m17link_sdr may be installed, vendored or pip, never both, or the copy that wins depends on sys.path order."""
+    found: list[str] = []
+    for d in path if path is not None else sys.path:
+        d = os.path.realpath(d or os.getcwd())
+        if os.path.isfile(os.path.join(d, pkg, "__init__.py")) and d not in found:
+            found.append(d)
+    return found
