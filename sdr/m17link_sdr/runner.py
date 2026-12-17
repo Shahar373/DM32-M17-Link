@@ -291,10 +291,11 @@ class ReceiverRun:
         except Exception as e:  # noqa: BLE001
             if self.receiver_active != "modem":
                 raise
-            # the opt-in receiver failed while running: the original decoder continues from the next block (a partial
-            # frame in flight is lost, as at any discontinuity)
+            # the opt-in receiver failed while running: the original decoder takes over and is fed this same block
+            # (a frame that started in earlier blocks is lost, as at any discontinuity)
             self._fallback(f"{type(e).__name__}: {e}", self.channel_hz - (self.src.centre_hz or 0))
             self.decoder = Decoder(self.src.rate, self.channel_hz - (self.src.centre_hz or 0), **self._rx_kw)
+            rf = self.decoder.stages.c["rf_detected"]
             self.decoder.feed(b.z, b.wall)
         if self.on_block:
             self.on_block(b.z)
