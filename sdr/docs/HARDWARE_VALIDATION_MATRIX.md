@@ -1,6 +1,9 @@
 # SDR modem: hardware validation matrix
 
-Nothing in this matrix has been run on hardware. This session had no hardware and transmitted nothing.
+Status (2026-12): **Stage A of `sdr/pi/rx_validate.sh` has been run by the operator on a physical Raspberry Pi 5 with
+synthetic IQ** (PI_VERIFIED, see [PI5_STAGE_A.md](PI5_STAGE_A.md)). **No Pluto, no SDRplay and no RF has been
+involved anywhere**: every R0/R1/T row below that needs an SDR or a radio is still pending. The development sessions
+had no hardware and transmitted nothing.
 
 - Every row says what has been shown without hardware: SYNTHETIC, FILE_REPLAY, HOST, ARM64_CI.
 - Every row also says what a physical test must still show.
@@ -24,7 +27,7 @@ PI_VERIFIED, HARDWARE_VERIFIED, BLOCKED.
 
 | ID | Class | What it validates | Status now | Gateway / other IDs |
 |---|---|---|---|---|
-| SDR-PL-01 | R0 | Installation and `doctor` on the lab machine (Windows/Pi): one package copy, native library, Codec 2 | HOST_VERIFIED (Linux, clean venv); not run on the lab machines | K18 |
+| SDR-PL-01 | R0 | Installation and `doctor` on the lab machine (Windows/Pi): one package copy, native library, Codec 2 | HOST_VERIFIED (Linux, clean venv); **PI_VERIFIED on the Pi 5 (Stage A, `doctor` exit 0, 25/25 compatibility checks)**; Windows lab machine not run | K18 |
 | SDR-PL-02 | R0 | `hw-inspect`: read-only identity, capabilities, configuration checks of a real Pluto | IMPLEMENTED; SYNTHETIC_VERIFIED with the fake IIO device (41 tests) | PL-1 |
 | SDR-PL-03 | R0 | Idle noise capture: activity IDLE, noise floor, no false sync, telemetry, overflow behaviour | SYNTHETIC_VERIFIED (noise → IDLE, 0 false detections in 2 × 1 h endurance) | PL-1, SP-3 |
 | SDR-PL-04 | R0 | Channel position in the analog passband (`rf_bandwidth` vs `lo_offset`), DC spike distance | IMPLEMENTED (`validate()` rule); not measured | G6, PL-1 |
@@ -33,7 +36,7 @@ PI_VERIFIED, HARDWARE_VERIFIED, BLOCKED.
 | SDR-PL-07 | R1 | Channel activity on a real channel: IDLE, M17_DETECTED (DM32), OTHER_ACTIVITY (FM), stale → busy | SYNTHETIC_VERIFIED; thresholds not tuned on air | G1, G4 |
 | SDR-PL-08 | R1 | Relative sensitivity: success rate against a calibrated step attenuator | NOT run. Only relative dB unless the attenuators and the source level are calibrated | — |
 | SDR-PL-09 | R1 | DM32 voice (3200) received: frame map, missing/duplicate counts, audio by ear | SYNTHETIC_VERIFIED (golden bit-exact) | — |
-| SDR-PL-10 | R0/R1 | Raspberry Pi benchmark and a 1-hour live run (`run --receiver modem`) | ARM64 CI job defined (ARM64_CI, not Pi); HOST x86_64 measured | Pi validation |
+| SDR-PL-10 | R0/R1 | Raspberry Pi benchmark and a 1-hour live run (`run --receiver modem`) | **PI_VERIFIED for Stage A only (synthetic IQ on the physical Pi 5): throughput, 1 MS/s real-time, 602.7 s endurance**; the 1-hour run and any live Pluto/RF run are pending (Stage B) | Pi validation |
 | SDR-PL-11 | R1 | Recording → replay determinism: the same recording decodes the same way twice, on two machines | FILE_REPLAY_VERIFIED (synthetic) | SP-3 |
 | SDR-PL-12 | T | TX waveform into a dummy load, observed by a second SDR: ramp, OBW, deviation, out-of-band energy | SYNTHETIC_VERIFIED (analyzer) | PL-3, PL-6, SP-4 |
 | SDR-PL-13 | T | A DM32 receives a Hebrew SMS sent through the gateway with the shaped burst | BLOCKED (gateway arming + hardware) | PL-4, DM-3 |
@@ -61,6 +64,9 @@ PI_VERIFIED, HARDWARE_VERIFIED, BLOCKED.
 2. SDR-PL-05, then SDR-PL-06, SDR-PL-11, SDR-PL-07, SDR-PL-09, SDR-PL-08, SDR-PL-10 (R1).
 3. T tests only after every R test passed, with the gateway's own PL-3 procedure. SDR-PL-12 first, then SDR-PL-15,
    SDR-PL-14 and SDR-PL-13.
+
+`PI_VERIFIED` means the software ran on the physical Pi with synthetic or replayed IQ. It says nothing about the
+Pluto, the SDRplay, an antenna or RF sensitivity.
 
 Only after a pass may a row say HARDWARE_VERIFIED, and then only for the device serial, firmware, host and cabling
 in its evidence.
