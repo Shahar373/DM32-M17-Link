@@ -1,0 +1,15 @@
+sweep,param,value,receiver,trials,transmissions,decoded_ok,success_rate,wrong_payload,missed,duplicates,crc_fail,lsf_fail,sync_time_ms_median,decode_latency_ms_median,x_realtime,ci95_lo,ci95_hi
+cnr_1MSps,cnr_db,4,baseline,50,50,0,0.0,0,50,0,10,8,42.54,,16.8,0.0,0.0714
+cnr_1MSps,cnr_db,4,modem,50,50,2,0.04,0,48,0,14,9,82.59,47.96,12.6,0.011,0.1346
+cnr_1MSps,cnr_db,5,baseline,50,50,5,0.1,0,45,0,14,4,82.54,-23.13,16.9,0.0435,0.2136
+cnr_1MSps,cnr_db,5,modem,50,50,15,0.3,0,35,0,11,1,82.6,5.46,12.5,0.191,0.4375
+cnr_1MSps,cnr_db,6,baseline,50,50,18,0.36,0,32,0,12,2,42.54,-0.87,18.0,0.2414,0.4986
+cnr_1MSps,cnr_db,6,modem,50,50,27,0.54,0,23,0,8,0,42.62,17.75,13.0,0.404,0.6703
+cnr_1MSps,cnr_db,7,baseline,50,50,33,0.66,0,17,0,5,1,42.54,-10.2,16.4,0.5215,0.7756
+cnr_1MSps,cnr_db,7,modem,50,50,38,0.76,0,12,0,3,0,42.62,11.82,12.1,0.6259,0.857
+cnr_1MSps,cnr_db,8,baseline,50,50,43,0.86,0,7,0,1,0,42.53,-20.66,16.7,0.7381,0.9305
+cnr_1MSps,cnr_db,8,modem,50,50,43,0.86,0,7,0,2,0,42.61,11.22,12.0,0.7381,0.9305
+cnr_1MSps,cnr_db,10,baseline,50,50,50,1.0,0,0,0,1,0,42.53,-9.71,16.6,0.9286,1.0
+cnr_1MSps,cnr_db,10,modem,50,50,50,1.0,0,0,0,0,0,42.61,17.77,12.1,0.9286,1.0
+cnr_1MSps,cnr_db,12,baseline,50,50,50,1.0,0,0,0,0,0,42.53,-18.02,17.3,0.9286,1.0
+cnr_1MSps,cnr_db,12,modem,50,50,50,1.0,0,0,0,0,0,42.61,22.45,12.5,0.9286,1.0
