@@ -1,0 +1,114 @@
+/* SPDX-License-Identifier: MIT */
+@import 'leaflet/dist/leaflet.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Colours are RGB channels so Tailwind's opacity modifiers work (bg-ok/15). */
+:root, [data-theme='dark'] {
+  --bg: 11 18 32;        /* #0b1220 */
+  --panel: 17 24 39;     /* #111827 */
+  --panel2: 15 23 42;    /* #0f172a */
+  --raised: 26 35 52;
+  --line: 36 48 66;
+  --fg: 226 232 240;
+  --muted: 148 163 184;
+  --faint: 100 116 139;
+  --accent: 34 211 238;  /* #22d3ee */
+  --teal: 20 184 166;    /* #14b8a6 */
+  --ok: 52 211 153;
+  --warn: 251 191 36;
+  --bad: 248 113 113;
+  --info: 56 189 248;
+  --sim: 167 139 250;
+  --idle: 100 116 139;
+  --map-filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.5);
+  color-scheme: dark;
+}
+/* Night: dimmer, lower-contrast variant for a dark vehicle cabin. */
+[data-theme='night'] {
+  --bg: 4 6 10;
+  --panel: 9 12 18;
+  --panel2: 7 10 15;
+  --raised: 16 20 28;
+  --line: 26 32 42;
+  --fg: 176 184 196;
+  --muted: 118 128 142;
+  --faint: 82 92 106;
+  --accent: 22 150 168;
+  --teal: 16 132 120;
+  --ok: 40 160 116;
+  --warn: 196 148 30;
+  --bad: 196 84 84;
+  --info: 44 140 186;
+  --sim: 128 104 196;
+  --idle: 80 92 108;
+  --map-filter: invert(1) hue-rotate(180deg) brightness(.6) contrast(.85) saturate(.35);
+}
+
+html, body, #root { height: 100%; }
+body {
+  @apply bg-bg text-fg font-sans antialiased;
+  font-size: 14px;
+  -webkit-tap-highlight-color: transparent;
+}
+* { scrollbar-color: rgb(var(--line)) transparent; scrollbar-width: thin; }
+:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
+button:disabled { cursor: not-allowed; }
+
+/* bidi-safe user text: direction comes from the text itself */
+.bidi { unicode-bidi: plaintext; white-space: pre-wrap; overflow-wrap: anywhere; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* icons that point somewhere mirror in RTL */
+[dir='rtl'] .flip-rtl { transform: scaleX(-1); }
+
+@layer components {
+  .card { @apply bg-panel border border-line rounded-lg min-w-0; }
+  .card-h { @apply flex items-center gap-2 px-3 pt-2.5 pb-2 text-xs font-semibold uppercase tracking-wide text-muted; }
+  [lang='he'] .card-h { @apply normal-case tracking-normal text-[13px]; }
+  .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-raised px-3 py-1.5 text-sm
+    font-medium text-fg hover:border-accent/60 hover:bg-raised/80 disabled:opacity-45 disabled:hover:border-line transition-colors; }
+  .btn-sm { @apply px-2 py-1 text-xs; }
+  .btn-primary { @apply border-accent/70 bg-accent/15 text-accent hover:bg-accent/25; }
+  .btn-danger { @apply border-bad/60 bg-bad/10 text-bad hover:bg-bad/20; }
+  .btn-warn { @apply border-warn/60 bg-warn/10 text-warn hover:bg-warn/20; }
+  .btn-ghost { @apply border-transparent bg-transparent hover:bg-raised; }
+  .input { @apply w-full rounded-md border border-line bg-panel2 px-2.5 py-1.5 text-sm text-fg placeholder:text-faint
+    focus:border-accent/70 focus:outline-none; }
+  .label { @apply text-xs text-muted; }
+  .kv { @apply grid gap-x-3 gap-y-1 text-[13px]; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); }
+  .kv > dt { @apply text-muted truncate; }
+  .kv > dd { @apply text-end min-w-0 truncate num; }
+  .tbl { @apply w-full text-[13px] border-collapse; }
+  .tbl th { @apply text-start font-medium text-xs text-muted px-2 py-1.5 border-b border-line whitespace-nowrap; }
+  .tbl td { @apply px-2 py-1.5 border-b border-line/60 align-top; }
+  .tbl tr:last-child td { @apply border-b-0; }
+}
+
+/* Leaflet in the app's colours */
+.leaflet-container { background: rgb(var(--panel2)); font: inherit; }
+.m17-tiles { filter: var(--map-filter); }
+.leaflet-control-attribution { background: rgb(var(--panel) / .85) !important; color: rgb(var(--muted)) !important; font-size: 10px; }
+.leaflet-control-attribution a { color: rgb(var(--accent)) !important; }
+.leaflet-bar a, .leaflet-bar a:hover { background: rgb(var(--raised)); color: rgb(var(--fg)); border-color: rgb(var(--line)); }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: rgb(var(--panel)); color: rgb(var(--fg)); border: 1px solid rgb(var(--line)); }
+.leaflet-popup-content { margin: 10px 12px; font-size: 13px; }
+.leaflet-container a.leaflet-popup-close-button { color: rgb(var(--muted)); }
+.m17-marker { background: none; border: 0; }
+.m17-pin { display: flex; align-items: center; gap: 4px; transform: translate(-7px, -7px); white-space: nowrap; }
+.m17-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgb(var(--bg)); box-shadow: 0 0 0 1px rgb(var(--fg) / .5); flex: none; }
+.m17-lbl { font: 600 11px/1.2 ui-monospace, monospace; padding: 1px 4px; border-radius: 3px; background: rgb(var(--bg) / .85);
+  color: rgb(var(--fg)); border: 1px solid rgb(var(--line)); direction: ltr; }
+.m17-lbl small { font-weight: 400; color: rgb(var(--warn)); margin-inline-start: 3px; }
+.m17-gw { width: 16px; height: 16px; transform: translate(-8px, -8px) rotate(45deg); background: rgb(var(--accent)); border: 2px solid rgb(var(--bg)); }
+.m17-sel .m17-dot { box-shadow: 0 0 0 3px rgb(var(--accent)); }
+
+/* audio waveform */
+.wave rect { transition: fill .15s; }
+
+@keyframes blink { 50% { opacity: .35; } }
+.blink { animation: blink 1s steps(2, start) infinite; }
+@media (prefers-reduced-motion: reduce) { .blink { animation: none; } }
+
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }

@@ -685,8 +685,14 @@ async def _sim(gw, b, body: SimAction) -> dict:
     elif a == "delayed":
         w.delayed(w.text_frame(cs, now - (body.value or 30), body.text or "הודעה מושהית / delayed"), body.value or 5,
                   now)
-    elif a == "gps_loss":
-        w.stations[cs].gps_ok = not (body.value or 0) == 0 if body.value is not None else not w.stations[cs].gps_ok
+    elif a in ("gps", "gps_loss"):
+        # "gps": value 1 = the station has a fix, 0 = it lost it. "gps_loss": value 1 = lose the fix, 0 = regain it.
+        # Without a value, either action toggles.
+        if body.value is None:
+            w.stations[cs].gps_ok = not w.stations[cs].gps_ok
+        else:
+            has_fix = bool(body.value)
+            w.stations[cs].gps_ok = has_fix if a == "gps" else not has_fix
         await b.inject(w.position_frame(cs, now))
     elif a == "link":
         b.set_link(bool(body.value))

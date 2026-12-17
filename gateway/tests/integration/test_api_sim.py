@@ -146,3 +146,14 @@ def test_simulated_station_acknowledges_addressed_text(client):
     time.sleep(1.0)
     assert client.get(f"/api/v1/messages/{m2['id']}").json()["state"] == "TRANSMITTED"   # no ACK, no delivery claim
     assert world.counters["acks"] >= 1 and world.counters["acks_lost"] >= 1
+
+
+def test_gps_actions_set_the_fix_explicitly(client):
+    """'gps' value 1 = fix, 0 = lost; 'gps_loss' value 1 = lose the fix, 0 = regain; no value toggles."""
+    st = client.gw.backend.world.stations["4X1ABC"]
+    steps = [({"action": "gps", "value": 0}, False), ({"action": "gps", "value": 1}, True),
+             ({"action": "gps_loss", "value": 1}, False), ({"action": "gps_loss", "value": 0}, True),
+             ({"action": "gps"}, False), ({"action": "gps_loss"}, True)]
+    for body, expected in steps:
+        sim(client, station="4X1ABC", **body)
+        assert st.gps_ok is expected, body

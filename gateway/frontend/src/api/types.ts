@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: MIT
+// Shapes of the gateway API (/api/v1) as the backend returns them. Optional fields are optional because older or
+// other backends may omit them; the UI never fills a missing value with an invented one.
+
+export type Role = 'admin' | 'viewer';
+export interface Me { name: string; role: Role; csrf: string | null; auth_required: boolean }
+
+export interface Alert { level: 'info' | 'warning' | 'error' | 'critical' | string; code: string; text: string }
+
+export interface TxGate {
+  physical: boolean; tx_enabled: boolean; armed: boolean; armed_by?: string; arm_remaining_s: number | null;
+  inhibited: boolean; tx_last_hour?: number; max_tx_per_hour?: number;
+}
+export interface TxCheck { allowed: boolean; reason: string; detail: string }
+export interface OnAir { ref?: string; kind?: string; dst?: string; airtime_s?: number; started?: number }
+
+export interface Status {
+  gateway: { name: string; callsign: string; version: string; started: number; host: string };
+  radio: { backend: string; state: string; physical: boolean; simulated: boolean; tx: TxGate; tx_check: TxCheck;
+    on_air: OnAir | null };
+  internet: string; telegram: string; telegram_simulated: boolean; location_sharing: boolean;
+  queue: { messages: number; voice: number; radio: number; held: number };
+  stations_active: number; alerts: Alert[]; at: number;
+}
+
+export interface Metrics {
+  at: number; host: string; machine?: string; cpu_pct: number | null; process_cpu_pct: number | null;
+  mem_used_pct: number | null; mem_total_mb?: number; rss_mb: number | null; temp_c: number | null;
+  disk: { free_mb: number; total_mb: number; used_pct: number } | null; uptime_s: number | null;
+  service_uptime_s: number | null; load?: number[]; throttled?: unknown; is_raspberry_pi: boolean;
+  db_mb?: number; queue_depth?: number; ws_subscribers?: number;
+}
+
+export type MsgState = 'CREATED' | 'QUEUED' | 'TRANSMITTING' | 'TRANSMITTED' | 'ACKNOWLEDGED' | 'FAILED' |
+  'EXPIRED' | 'CANCELLED' | 'DELIVERY_UNKNOWN' | 'RECEIVED' | 'CONVERTING';
+
+export interface Message {
+  id: string; direction: 'in' | 'out'; station_id: string; origin: string; text: string; state: MsgState;
+  created_at: number; updated_at: number; expires_at: number | null; attempts: number; max_attempts: number;
+  next_attempt_at: number | null; held: boolean; author: string; rssi_dbm: number | null; snr_db: number | null;
+  error: string; evidence: Record<string, unknown>; simulated: boolean;
+  history?: { at: number; state: string; detail: string }[];
+}
+
+export interface Conversation { station_id: string; n: number; last_at: number; problems: number;
+  last: { text: string; direction: 'in' | 'out'; state: MsgState } }
+
+export interface Position {
+  lat: number; lon: number; alt_m: number | null; speed_mps: number | null; course_deg: number | null;
+  accuracy_m: number | null; time: number; time_iso: string; rx_time?: number; fix_time?: number; fix_known: boolean;
+  battery_pct?: number | null; rssi_dbm?: number | null; snr_db?: number | null; source?: string; simulated?: boolean;
+  out_of_order?: boolean; age_s?: number; status?: PosStatus; distance_m?: number | null; bearing_deg?: number | null;
+}
+export type PosStatus = 'valid' | 'stale' | 'lost' | 'missing';
+
+export interface StationPos {
+  station_id: string; callsign: string; display_name: string; position: Position | null; status: PosStatus;
+  no_fix_since: number | null; battery_pct: number | null; last_seen: number | null; rssi_dbm: number | null;
+  snr_db: number | null; simulated: boolean;
+}
+export interface Positions {
+  stations: StationPos[]; gateway: { lat: number; lon: number; source?: string } | null;
+  thresholds: { stale_after_s: number; lost_after_s: number }; bounds: { a: number | null; b: number | null; n: number };
+  counters?: Record<string, number>;
+}
+
+export interface Station {
+  id: string; callsign: string; display_name: string; first_seen: number | null; last_seen: number | null;
+  last_rx_kind?: string; battery_pct: number | null; battery_at?: number | null; rssi_dbm: number | null;
+  snr_db: number | null; link_at?: number | null; allow_tx: boolean; allow_telegram: boolean; allow_location: boolean;
+  notes: string; simulated: boolean; last_message_at?: number | null; position: Position | null;
+  position_status?: PosStatus;
+  messages?: Message[]; voice?: VoiceItem[]; activity?: { kind: string; at: number; direction: string; state: string }[];
+}
+
+export interface VoiceItem {
+  id: string; direction: 'in' | 'out'; station_id: string; origin: string; state: MsgState; created_at: number;
+  updated_at: number; expires_at: number | null; duration_s: number | null; codec_mode: number | null;
+  frames?: number; peaks: number[]; author: string; held: boolean; error: string; simulated: boolean;
+  attempts?: number; has_audio: boolean; tg_chat_id?: number | null;
+}
+export interface VoiceInfo { codec2: boolean; codec2_problem?: string; ffmpeg: boolean; mode: number; max_seconds: number;
+  ttl_s?: number }
+
+export interface Capabilities { [k: string]: boolean | number[] | undefined; simulated?: boolean }
+export interface SchedQueueItem { ref: string; kind: string; dst?: string; airtime_s?: number; queued_at?: number;
+  [k: string]: unknown }
+export interface Scheduler {
+  depth: number; on_air: OnAir | null; stats: Record<string, number>; last_result: { ref: string; ok: boolean;
+    detail: string; at: number; airtime_s?: number; evidence?: string } | null;
+  queue: SchedQueueItem[]; limits: { max_tx_seconds: number; max_voice_seconds: number; min_gap_s: number };
+}
+export interface RadioHealth { state: string; since?: number; last_error?: string; counters: Record<string, number>;
+  channel_busy?: boolean | null; config?: Record<string, number | null>; world?: SimWorld; modem?: Record<string, unknown>;
+  signal?: Record<string, number | null> }
+export interface Radio {
+  identity: { backend: string; physical: boolean; model: string; serial: string; firmware: string; driver: string;
+    detail?: Record<string, unknown> };
+  capabilities: Capabilities; health: RadioHealth; physical: boolean; kind: string; gate: TxGate; tx_check: TxCheck;
+  scheduler: Scheduler; configured_backend: string; frequency_hz: number | null; can?: number;
+  device_ready: [boolean, string]; available_backends: { kind: string; physical: boolean }[];
+}
+
+export interface SimStation { callsign: string; name: string; lat: number; lon: number; battery_pct: number;
+  speed_mps: number; gps_ok: boolean; heard: number }
+export interface SimWorld { connected: boolean; internet: boolean; time_scale: number; counters: Record<string, number>;
+  stations: SimStation[]; auto_traffic?: boolean }
+
+export interface OutboxItem { id: string; chat_id: number; kind: string; ref: string; state: string; attempts: number;
+  created_at: number; updated_at: number; error: string; tg_message_id: number | null }
+export interface LiveEntry { station_id: string; chat_id: number; message_id: number; started_at: number;
+  expires_at: number; last_edit_at: number | null; last_lat?: number | null; last_lon?: number | null; state: string;
+  error: string }
+export interface Telegram {
+  health: { state: string; since?: number; mode?: string; enabled?: boolean; simulated?: boolean; last_ok?: number | null;
+    last_error?: string; bot?: string; outbox?: Record<string, number>; counters?: Record<string, number> };
+  config: { enabled: boolean; mode: string; token_configured: boolean; allowed_users: number[]; admin_users: number[];
+    routes: { chat_id: number; station: string; forward_text: boolean; forward_voice: boolean;
+      forward_location: boolean; stations: string[] }[]; rate_limit_per_min: number; status_notifications: boolean };
+  live_location: { enabled: boolean; counters: Record<string, number>; live: number } | null;
+  live_entries: LiveEntry[]; outbox: OutboxItem[];
+}
+
+export interface NetIface { name: string; kind: string; state: string; mac?: string; driver: string | null;
+  addresses: (string | { addr?: string; address?: string; family?: string })[]; rx_bytes: number | null;
+  tx_bytes: number | null; [k: string]: unknown }
+export interface Network {
+  internet: boolean | null; latency_ms: number | null; last_check: number | null; simulated: boolean;
+  interfaces: NetIface[]; cellular: Record<string, unknown>[]; tailscale: Record<string, unknown>;
+  changes?: { at: number; ok: boolean }[]; history: { at: number; target: string; ok: number; latency_ms: number | null }[];
+}
+
+export interface EventRow { id?: number; at: number; level: string; kind: string; message: string; data?: string }
+export interface MetricRow { at: number; cpu_pct: number | null; mem_pct: number | null; temp_c: number | null;
+  disk_free_mb: number | null; rss_mb: number | null; db_mb: number | null; queue_depth: number | null }
+
+export interface Recovery { messages: { delivery_unknown: number; held: number };
+  voice: { delivery_unknown: number; held: number; failed_conversion: number }; telegram_uncertain: number;
+  database_recovered_from: string | null; previous_clean_stop: boolean }
+
+export interface Dashboard {
+  status: Status; metrics: Metrics; last_message: Message | null; last_position: StationPos | null;
+  positions: StationPos[]; scheduler: Scheduler; recent: EventRow[];
+  network: { internet: boolean | null; latency_ms: number | null; simulated: boolean }; recovery: Recovery;
+}
+
+export interface Diagnostics {
+  events: EventRow[]; radio: RadioHealth; scheduler: Scheduler; messages: Record<string, number>;
+  voice: Record<string, number>; location: Record<string, number>; telegram: Record<string, unknown> | null;
+  bus: { published: number; subscribers: number }; database: { schema: number; size_mb: number;
+    recovered_from: string | null }; recovery: Recovery;
+}
+
+export interface MapSource { id: string; name: string; format: string; minzoom: number; maxzoom: number;
+  bounds: number[] | null; center: number[] | null; attribution?: string; description?: string; available: boolean;
+  reason?: string; full_zoom?: number }
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type Config = Record<string, any>;
+export interface SettingsResp { config: Config; runtime: { location_sharing: boolean } }
+
+export interface WsEvent { seq: number; ts: number; type: string; data: any; dropped?: number } // eslint-disable-line

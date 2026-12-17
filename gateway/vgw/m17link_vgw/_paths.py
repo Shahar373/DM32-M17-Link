@@ -3,7 +3,7 @@
 
 From a checkout the gateway reuses ``sdr/m17link_sdr``, ``station_map/m17link_station_map``,
 ``gateway/m17link_gateway`` and ``host/sdk/python/m17link`` in place. An installed gateway (deployment/) ships them
-under ``/opt/m17link-gateway/app/vendor``; ``M17LINK_VGW_VENDOR`` can name another directory. Nothing is
+under ``/opt/m17link-gateway/current/vendor``; ``M17LINK_VGW_VENDOR`` can name another directory. Nothing is
 downloaded and nothing is copied at run time.
 """
 from __future__ import annotations
