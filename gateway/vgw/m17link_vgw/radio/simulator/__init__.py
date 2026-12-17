@@ -49,7 +49,8 @@ class SimulatorBackend(RadioBackend):
             self._mod = M17Modulator(self._rate, 50000)
             self._rx_frames: list[RxFrame] = []
             self._dem = M17Demodulator(self._rate, 50000, self._rx_frames.append, label="SIM", simulated=True,
-                                       receiver=cfg.radio.receiver, on_fallback=receiver_fallback)
+                                       receiver=cfg.radio.receiver, on_fallback=receiver_fallback,
+                                       floor_estimator=cfg.radio.floor_estimator)
             self._modem = True
 
     def identity(self) -> Identity:

@@ -85,7 +85,8 @@ class SplitSdrBackend(RadioBackend):
         s = self.cfg.radio.split_sdr
         self.demod = M17Demodulator(s.rx_sample_rate, s.rx_lo_offset_hz, self._emit,
                                     frequency_hz=self.cfg.radio.frequency_hz, receiver=self.cfg.radio.receiver,
-                                    on_fallback=receiver_fallback)
+                                    on_fallback=receiver_fallback,
+                                    floor_estimator=self.cfg.radio.floor_estimator)
         self.mod = M17Modulator(self.cfg.radio.pluto.sample_rate, 0.0, self.cfg.radio.can)
         try:
             await asyncio.to_thread(self.tx.open)

@@ -282,3 +282,28 @@ def test_c11_baseline_failure_is_not_hidden(monkeypatch):
     with pytest.raises(RuntimeError):
         dem.feed(np.zeros(100, np.complex64))
     assert dem.fallbacks == 0
+
+
+# --- passband noise-floor estimator pass-through (SDR session, feature/sdr-passband-noise-floor) --------------------
+def test_floor_estimator_default_passes_nothing_and_notify_is_safe():
+    from m17link_vgw.radio.modem import M17Demodulator
+    d = M17Demodulator(1_000_000, 50_000.0, lambda *a, **k: None, receiver="modem")
+    assert d.floor_estimator_requested == "default" and "floor_estimator" not in d.receiver_status()
+    d.notify_gain_change()          # never raises, with or without SDR support
+    d.close()
+
+
+def test_floor_estimator_requested_is_reported_visibly():
+    import inspect
+    from m17link_vgw.radio.modem import M17Demodulator
+    d = M17Demodulator(1_000_000, 50_000.0, lambda *a, **k: None, receiver="modem", floor_estimator="wide")
+    st = d.receiver_status()
+    assert st["floor_estimator"]["requested"] == "wide"
+    if d.receiver_active == "modem":
+        try:
+            from m17link_sdr.modem_rx import ModemReceiver
+            supported = "floor_estimator" in inspect.signature(ModemReceiver).parameters
+        except Exception:  # noqa: BLE001
+            supported = False
+        assert bool(st["floor_estimator"]["note"]) is (not supported)
+    d.close()

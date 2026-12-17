@@ -232,7 +232,8 @@ class PlutoBackend(RadioBackend):
         if self.demod:
             self.demod.close()
         self.demod = M17Demodulator(p.sample_rate, p.lo_offset_hz, self._emit, frequency_hz=self.cfg.radio.frequency_hz,
-                                    receiver=self.cfg.radio.receiver, on_fallback=receiver_fallback)
+                                    receiver=self.cfg.radio.receiver, on_fallback=receiver_fallback,
+                                    floor_estimator=self.cfg.radio.floor_estimator)
 
     def _run(self) -> None:
         backoff = self.cfg.radio.reconnect_backoff_s
@@ -405,6 +406,8 @@ class PlutoBackend(RadioBackend):
                 s.tx_lo = self.dev.tx_lo_hz
                 if p.rx_gain_mode == "manual":
                     s.rx_hardwaregain_chan0 = float(p.rx_gain_db)
+                if self.demod is not None and ("rx_gain_db" in values):
+                    self.demod.notify_gain_change()       # the SDR receiver relearns its noise floor (UNKNOWN meanwhile)
         self.config_values.update(values)
         return dict(self.config_values)
 

@@ -112,6 +112,10 @@ class RadioCfg(_M):
     # SDR receive path (SDR integration contract v1.1): "baseline" = m17link_sdr Decoder (default); "modem" =
     # ModemReceiver with AFC, opt-in until SDR-PL-01..05 pass on hardware. A modem failure falls back to baseline.
     receiver: Literal["baseline", "modem"] = "baseline"
+    # ModemReceiver noise-floor estimator, a pass-through of the SDR session's own parameter (floor_estimator): "default"
+    # = do not pass one (the SDR default applies); "passband" or "wide" (the original, for an A/B test). The SDR session
+    # owns the DSP; the gateway only forwards the name when the installed m17link_sdr supports it.
+    floor_estimator: Literal["default", "passband", "wide"] = "default"
     frequency_hz: int = 433_475_000
     can: int = Field(0, ge=0, le=15)
     # physical TX: refused unless true here AND armed at run time by an administrator

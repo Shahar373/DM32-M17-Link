@@ -249,7 +249,7 @@ class M17Demodulator:
     def __init__(self, rate: float, offset_hz: float, on_frame: Callable[[RxFrame], None], *,
                  label: str = "LIVE", frequency_hz: float | None = None, simulated: bool = False,
                  conceal: str = "repeat_then_mute", receiver: str = "baseline",
-                 on_fallback: Callable[[dict], None] | None = None):
+                 on_fallback: Callable[[dict], None] | None = None, floor_estimator: str = "default"):
         if receiver not in RECEIVERS:
             raise ValueError(f"receiver must be one of {RECEIVERS}, not {receiver!r}")
         self.on_frame = on_frame
@@ -270,6 +270,9 @@ class M17Demodulator:
         self._offsets: deque[float] = deque(maxlen=64)
         self.voice_stats: deque[dict] = deque(maxlen=16)
         self.receiver_requested = receiver
+        self.floor_estimator_requested = floor_estimator
+        self.floor_estimator_note = ""
+        self.gain_notifications = 0
         self.fallbacks = 0
         self.last_fallback: dict | None = None
         self._parts = None
@@ -281,7 +284,19 @@ class M17Demodulator:
             else:
                 try:
                     self._parts = parts
-                    self.rx = parts["ModemReceiver"](rate, offset_hz, **self._kw)
+                    extra = {}
+                    if floor_estimator != "default":
+                        import inspect
+                        try:
+                            ok = "floor_estimator" in inspect.signature(parts["ModemReceiver"]).parameters
+                        except (TypeError, ValueError):
+                            ok = False
+                        if ok:
+                            extra["floor_estimator"] = floor_estimator
+                        else:
+                            self.floor_estimator_note = (f"floor_estimator={floor_estimator!r} requested, but this "
+                                                         "m17link_sdr's ModemReceiver has no such parameter: ignored")
+                    self.rx = parts["ModemReceiver"](rate, offset_hz, **self._kw, **extra)
                     self.voice = parts["VoiceAssembler"](on_stream=self._voice_done,
                                                          clock=lambda: self.rx.n_out / self.rx.rate)
                     self.activity = parts["ActivityDetector"](rate).attach(self.rx)
@@ -322,8 +337,26 @@ class M17Demodulator:
 
     def receiver_status(self) -> dict:
         """The contract's status shape: requested, active, fallbacks, last_fallback (plus the receiver's name)."""
-        return {"requested": self.receiver_requested, "active": self.receiver_active, "fallbacks": self.fallbacks,
-                "last_fallback": self.last_fallback, "name": self.receiver}
+        d = {"requested": self.receiver_requested, "active": self.receiver_active, "fallbacks": self.fallbacks,
+             "last_fallback": self.last_fallback, "name": self.receiver}
+        if self.floor_estimator_requested != "default" or self.floor_estimator_note:
+            d["floor_estimator"] = {"requested": self.floor_estimator_requested,
+                                    "active": (self.rx.m.get("floor_estimator") if self.rx is not None else None),
+                                    "note": self.floor_estimator_note}
+        return d
+
+    def notify_gain_change(self) -> None:
+        """Call right after any RX gain or gain-mode write (SDR session request): the modem receiver then relearns its
+        noise floor and reads the channel UNKNOWN (no transmission) for a moment. A no-op for the baseline decoder or an
+        m17link_sdr without the method."""
+        rx = self.rx
+        fn = getattr(rx, "notify_gain_change", None) if rx is not None else None
+        if fn is not None:
+            try:
+                fn()
+                self.gain_notifications += 1
+            except Exception:  # noqa: BLE001
+                pass
 
     @property
     def modem(self) -> bool:
@@ -501,7 +534,12 @@ class M17Demodulator:
             m = self.rx.m
             c["afc"] = {"cfo_estimate_hz": m.get("cfo_estimate_hz"), "cfo_total_hz": m.get("cfo_total_hz"),
                         "cfo_residual_hz": m.get("cfo_residual_hz"), "cnr_est_db": m.get("cnr_est_db"),
-                        "noise_floor_dbfs": m.get("noise_floor_dbfs"), "clip_fraction": m.get("clip_fraction")}
+                        "noise_floor_dbfs": m.get("noise_floor_dbfs"), "clip_fraction": m.get("clip_fraction"),
+                        # SDR passband estimator (when present; None otherwise). floor_resets that the gateway did not
+                        # cause (see gain_notifications) are worth watching: a broadband interferer looks like a gain step
+                        "floor_reliable": m.get("floor_reliable"), "floor_reference_bins": m.get("floor_reference_bins"),
+                        "floor_correction_db": m.get("floor_correction_db"), "floor_resets": m.get("floor_resets"),
+                        "floor_estimator": m.get("floor_estimator"), "gain_notifications": self.gain_notifications}
             c["activity"] = self.activity.report()
             c["voice"] = dict(self.voice.counters) | {"last": list(self.voice_stats)[-3:]}
         return c
