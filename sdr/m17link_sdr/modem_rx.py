@@ -176,6 +176,11 @@ class ModemReceiver:
             r = float(d["offset"])
             self.m["cfo_residual_hz"] = round(r, 1)
             self.m["cfo_total_hz"] = round(self._event_hz + r, 1)
+        if d.get("offset") is not None:
+            # 'offset' stays the decoder's residual (after the AFC's de-rotation); a consumer that wants the carrier's
+            # offset from the nominal channel reads 'offset_total_hz' (the gateway's carrier_offset_hz counter does)
+            d["afc_hz"] = round(self._event_hz, 1)
+            d["offset_total_hz"] = round(self._event_hz + float(d["offset"]), 1)
         if self._user_event:
             self._user_event(d)
 

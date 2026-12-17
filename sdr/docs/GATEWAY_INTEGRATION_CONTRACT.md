@@ -33,13 +33,26 @@ self.dec = ModemReceiver(rate, offset_hz, label=label, frequency_hz=frequency_hz
                          on_event=self._event, on_location=self._loc)
 ```
 
-Evidence (HOST, SYNTHETIC; scratch worktree of `origin/feature/gateway` @ `eacd1df`, not committed):
+**Second line, required since gateway `141430a`.** `M17Demodulator._event` keeps a median of each event's `offset`
+as `carrier_offset_hz`, the received station's offset from the channel. Behind the AFC, `offset` is only the residual
+after de-rotation. `ModemReceiver` therefore adds `offset_total_hz` (the applied AFC correction + the residual) and
+`afc_hz` to every event that carries an offset. Read the total:
 
-- `tests/gateway` passes 105/105 with this one line changed. Those tests do not drive `M17Demodulator`, so this
-  only shows that nothing else breaks.
-- With the same change, `M17Demodulator(1e6, 1e5, …)` decoded a Hebrew SMS ("שלום מהטלגרם") at CNR 12 dB with a
-  **5 kHz** frequency error. `SignalReport(level_dbfs=-9.4, above_floor_db=12.0)`. The unchanged `Decoder`
-  decodes 0 % at |CFO| ≥ 5 kHz in the CFO sweep.
+```python
+# radio/modem.py, M17Demodulator._event
+self._offsets.append(float(d.get("offset_total_hz", d["offset"])))   # works with Decoder and ModemReceiver
+```
+
+Evidence (HOST, SYNTHETIC; scratch worktree of `origin/feature/gateway` @ `68d63a0`, not committed):
+
+- **The gateway's unit and integration tests** (`gateway/tests/unit`, `gateway/tests/integration`, not the browser
+  scenarios) pass 257/257 with both lines changed, and 257/257 without any change.
+- **With only the first line, 3 tests fail:** `test_carrier_offset_is_measured_not_applied[0, 3600, −2500]`. With a
+  −4000 Hz station, the gateway reported `carrier_offset_hz` = 1 Hz. That is the reason for the second line.
+- With both lines, `M17Demodulator(1e6, 1e5, …)` decoded a Hebrew SMS ("שלום מהטלגרם") at CNR 12 dB with a **5 kHz**
+  frequency error, `SignalReport(level_dbfs=-9.4, above_floor_db=12.0)`. The unchanged `Decoder` decodes 0 % at
+  |CFO| ≥ 5 kHz in the CFO sweep.
+- `sdr/tests/test_modem_core.py::test_events_carry_the_total_carrier_offset` guards `offset_total_hz`.
 
 `ModemReceiver` provides `feed`, `flush`, `close`, `discontinuity`, `retune`, `_rf_on`, `stages`, and the same
 `on_message`/`on_event`/`on_location` payloads. `M17Demodulator._event` keeps working unchanged.
@@ -128,7 +141,7 @@ Measured with the waveform analyzer (SYNTHETIC, 1 MS/s):
 - Energy beyond ±12.5 kHz: −43.8 dBc without a ramp, −72.7 dBc with a 1–5 ms ramp.
 - Every variant still decodes.
 
-The gateway's `_iq_for()` can call `shape()` in place of its own padding. Then it multiplies by `TX_SCALE` as
+The gateway's `_iq_for()` (since `141430a`: one preallocated array, 50 ms of zeros on each side, `fm_iq(out=…)`) can call `shape()` in place of its zero padding, or apply the same raised-cosine ramp to the first and last 2 ms of the modulated part in place. Then it multiplies by `TX_SCALE` as
 today; `shape()` already applies the back-off, so the gateway's 0.5 factor should be reviewed so the back-off is
 not applied twice. Keying, `tx_enabled`, arming, LO power-down and attenuation stay on the gateway side.
 `hw/halfduplex.py` describes the state machine the SDR layer expects, but does not replace the gateway's.

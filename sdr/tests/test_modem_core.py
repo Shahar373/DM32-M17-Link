@@ -373,3 +373,16 @@ def test_afc_does_not_reestimate_during_a_long_transmission():
         pytest.skip("no golden vectors")
     r = voice.loopback(bits, 3200, imp=channel.Impairments(cnr_db=20, cfo_hz=3000), seed=3)   # 6 s stream
     assert r["frames_bit_exact"] == r["frames_sent"] and r["streams"] == 1
+
+
+def test_events_carry_the_total_carrier_offset():
+    # the gateway's M17Demodulator keeps a median of event 'offset' values as the received station's carrier offset.
+    # Behind the AFC 'offset' is only the residual, so events also carry offset_total_hz (and afc_hz).
+    tr = testsig.build([testsig.CORPUS["mixed"]], rate=RATE, offset_hz=OFF, seed=4)
+    z = channel.apply(tr.z, RATE, channel.Impairments(cnr_db=20, cfo_hz=5000), seed=4, signal_power=tr.signal_power)
+    evs = []
+    rx, got = decode(z, on_event=lambda d: evs.append(dict(d)))
+    assert [m.text for m in got] == tr.texts
+    tot = [d["offset_total_hz"] for d in evs if d.get("event") in ("lsf", "packet_frame") and "offset_total_hz" in d]
+    assert tot and all(abs(t - 5000) < 300 for t in tot), tot
+    assert all(abs(d["offset"]) < 1500 for d in evs if d.get("event") == "lsf" and d.get("offset") is not None)
