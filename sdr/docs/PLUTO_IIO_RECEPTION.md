@@ -23,15 +23,25 @@ failure count (1) is unexplained: it may be a second, damaged copy or noise. Not
 
 ## Finding 1: capability detection ("1 MS/s unsupported, minimum 2083333")
 
-`sampling_frequency_available` lists only the rates reachable *without* the decimating FIR; 2 083 333 S/s is the lowest of
-those. Below it the driver goes through its FIR/half-band chain, which setting `sample_rate` engages, so 1 MS/s works
-(and was received). Our `capabilities()` took the listed minimum as the device limit and `validate()` refused 1 MS/s.
+Five different numbers, kept apart in `hw/pluto.py` (reviewed after the first version of this fix mixed them):
 
-Fix (`hw/pluto.py`): when the reported minimum is above the documented low bound, the device is treated as FIR-capable:
-effective minimum `FIR_MIN_RATE` = 65 105 S/s, `sample_rate.source = "reported+fir"`, the listed minimum is kept as
-`reported_min` and a note says so; `fir_low_rates` is true. Rates below 65 105 S/s are still refused. After opening, the
-rate, LO and RF bandwidth are read back into `identity()` / the source's `caps` so a silent rounding by the driver is
-visible. Tested with the fake device (`reported_min_rate` = 2083333 yet 1 MS/s accepted). **Not re-run on the real unit.**
+| Quantity | Value | Meaning |
+|---|---|---|
+| Hardware theoretical minimum | 65 105 S/s | AD936x documentation, full decimating chain. **Not reachable through the selected API; never advertised as supported** |
+| IIO driver-reported minimum | 2 083 333 S/s (this Rev.C, fw v0.32) | what `sampling_frequency_available` lists without a loaded FIR: a report, not a limit |
+| FIR-assisted minimum | about 520 834 S/s | 2 083 333 / 4: the decimate-by-4, 128-tap FIR that the pyadi-iio setter loads |
+| Python API achievable minimum | **521 000 S/s** | `adi.ad936x.sample_rate` raises `ValueError` below `521e3`; checked in the source of pyadi-iio **0.0.17** (the Pi) and 0.0.21 |
+| Physically verified | **1 000 000 S/s** only (received; 999 966 S/s measured over 306 buffers) | operator-reported |
+
+Why 1 MS/s worked although the driver lists 2.083 MS/s: the setter of pyadi-iio builds a decimating FIR (the port of
+libad9361's `ad9361_set_bb_rate()`) and loads it, so rates down to 521 kS/s are reached through it. The old check read the
+listed minimum as the limit and refused 1 MS/s.
+
+Behaviour now: `capabilities()["sample_rate"]` has `value = [521000, max]`, `reported_min`, `api_min`,
+`hardware_theoretical_min` (documentation only) and `verified_rates`, source `reported+fir(api)`. `validate()` refuses below 521 000 S/s.
+`rate_status(rate)` returns `verified` (1 MS/s), `api_supported_unverified` (anything else at or above 521 000 S/s that was never
+received on hardware) or `unsupported`; `identity()["sample_rate_status"]` carries it after `open()`, with the rate/LO/bandwidth
+read back. **Not re-run on the real unit.** The earlier constant `FIR_MIN_RATE = 65105` (which claimed too much) is now an alias of the API minimum.
 
 ## Finding 2: no `soapysdr-module-plutosdr` on Debian 13
 

@@ -44,12 +44,35 @@ ASSUMED = {
     "AD9364": {"lo_hz": (70_000_000, 6_000_000_000), "sample_rate": (520_834, 61_440_000),
                "rf_bandwidth_hz": (200_000, 56_000_000)},
 }
-# Without a loaded FIR the AD936x reports sampling_frequency_available from 2.083333 MS/s (the lowest the base clock
-# chain gives). Below that the driver uses its decimating FIR/half-band chain, which setting ``sample_rate`` through
-# pyadi-iio engages: 1 MS/s was set and received on an ADALM-PLUTO Rev.C (fw v0.32) although the attribute said
-# "minimum 2083333" (operator-reported, 2026-12). The documented lower bound with the FIR chain is 65.105 kS/s.
-FIR_MIN_RATE = 65_105
+# Sample-rate limits, kept apart on purpose (they are different things):
+#   HARDWARE_MIN_RATE   documented theoretical minimum of the AD936x with the full decimating chain (65.105 kS/s). Not
+#                       reachable through the pyadi-iio API selected here: never advertised as supported.
+#   BASE_MIN_RATE       what the IIO driver of a Pluto without a loaded FIR lists in sampling_frequency_available
+#                       (2 083 333 S/s on the Rev.C fw v0.32 of the first physical reception): a driver report, not a limit.
+#   FIR_ASSISTED_MIN    BASE_MIN_RATE / 4 = 520 833 S/s: the lowest rate the 128-tap decimate-by-4 FIR that the pyadi-iio
+#                       setter loads can reach (its ad9361_set_bb_rate() port).
+#   API_MIN_RATE        what ``adi.ad936x.sample_rate`` accepts: it raises ValueError below 521e3 (checked in the source of
+#                       pyadi-iio 0.0.17, the version on the Pi, and of 0.0.21). The lowest rate THIS code may select.
+#   VERIFIED_RATES      rates actually received on hardware (operator-reported). Everything else is "unverified".
+HARDWARE_MIN_RATE = 65_105
 BASE_MIN_RATE = 2_083_333
+FIR_ASSISTED_MIN = 520_834
+API_MIN_RATE = 521_000
+VERIFIED_RATES = (1_000_000,)
+FIR_MIN_RATE = API_MIN_RATE      # backwards-compatible name: the lowest rate this layer will select (not 65 105)
+
+
+def rate_status(rate: float, caps: dict | None = None) -> str:
+    """'verified' (received on hardware), 'api_supported_unverified' (above the Python API minimum, never run on
+    hardware), or 'unsupported' (below the API minimum / outside the reported maximum)."""
+    hi = (caps or {}).get("sample_rate", {}).get("value", [0, 61_440_000])[1]
+    if int(rate) in VERIFIED_RATES:
+        return "verified"
+    if API_MIN_RATE <= rate <= hi:
+        return "api_supported_unverified"
+    return "unsupported"
+
+
 ASSUMED_RX_GAIN = (-3.0, 71.0)
 ASSUMED_TX_ATTEN = (-89.75, 0.0)
 
@@ -151,13 +174,22 @@ def capabilities(sdr) -> dict:
     field("lo_hz", _attr(sdr, "altvoltage0", True, "frequency_available"), a["lo_hz"])
     field("sample_rate", _attr(sdr, "voltage0", False, "sampling_frequency_available"), a["sample_rate"])
     reported_min = out["sample_rate"]["value"][0]
-    if out["sample_rate"]["source"] == "reported" and reported_min > a["sample_rate"][0]:
-        # the attribute only lists the rates that need no FIR: rates down to FIR_MIN_RATE are reachable through it
-        out["sample_rate"]["reported_min"] = reported_min
-        out["sample_rate"]["value"][0] = FIR_MIN_RATE
-        out["sample_rate"]["source"] = "reported+fir"
-        out["sample_rate"]["note"] = (f"the device lists {reported_min:.0f} S/s as its minimum; the decimating FIR "
-                                      f"chain reaches {FIR_MIN_RATE} S/s (1 MS/s received on a Rev.C, operator-reported)")
+    sr = out["sample_rate"]
+    sr["hardware_theoretical_min"] = HARDWARE_MIN_RATE      # documentation only, not reachable through this API
+    sr["api_min"] = API_MIN_RATE
+    sr["verified_rates"] = list(VERIFIED_RATES)
+    if sr["source"] == "reported" and reported_min > a["sample_rate"][0]:
+        # the attribute lists only the rates that need no FIR; the pyadi-iio setter loads a decimate-by-4 FIR and so
+        # reaches down to API_MIN_RATE, not to the hardware minimum
+        sr["reported_min"] = reported_min
+        sr["value"][0] = max(API_MIN_RATE, FIR_ASSISTED_MIN)
+        sr["source"] = "reported+fir(api)"
+        sr["note"] = (f"the driver lists {reported_min:.0f} S/s as its minimum; the pyadi-iio setter engages a "
+                      f"decimating FIR and accepts {API_MIN_RATE} S/s and above. The hardware's theoretical "
+                      f"{HARDWARE_MIN_RATE} S/s is NOT reachable through this API. Only {list(VERIFIED_RATES)} S/s "
+                      "has been received on hardware (operator-reported)")
+    else:
+        sr["value"][0] = max(sr["value"][0], API_MIN_RATE)      # the Python setter refuses lower rates anyway
     field("rf_bandwidth_hz", _attr(sdr, "voltage0", False, "rf_bandwidth_available"), a["rf_bandwidth_hz"])
     field("rx_gain_db", _attr(sdr, "voltage0", False, "hardwaregain_available"), ASSUMED_RX_GAIN)
     out["tx_attenuation_db"] = {"value": list(ASSUMED_TX_ATTEN), "step": 0.25, "source": "assumed"}
@@ -165,7 +197,7 @@ def capabilities(sdr) -> dict:
     out["temperature_c"] = {"value": round(float(t) / 1000, 1) if t else None, "source": "reported" if t else "unsupported"}
     out["tx_lo_powerdown"] = {"value": _attr(sdr, "altvoltage1", True, "powerdown") is not None,
                               "source": "reported"}
-    out["fir_low_rates"] = {"value": out["sample_rate"]["value"][0] < 520_834 or "reported_min" in out["sample_rate"],
+    out["fir_low_rates"] = {"value": "reported_min" in out["sample_rate"],
                             "source": out["sample_rate"]["source"]}
     out["overflow_reporting"] = {"value": False, "source": "assumed",
                                  "note": "pyadi-iio rx() does not report buffer overflows; gaps are inferred"}
@@ -316,6 +348,7 @@ class PlutoRadio:
                      "serial": attrs.get("hw_serial", ""), "firmware": attrs.get("fw_version", ""),
                      "driver": "pyadi-iio" if not getattr(self._adi, "FAKE", False) else "fakeiio",
                      "fake": bool(getattr(self._adi, "FAKE", False))}
+        self.info["sample_rate_status"] = rate_status(self.cfg.sample_rate, self.caps)
         try:
             self.info["rate_readback"] = int(self.sdr.sample_rate)
             self.info["rx_lo_readback"] = int(self.sdr.rx_lo)

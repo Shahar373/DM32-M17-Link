@@ -26,20 +26,45 @@ def test_capabilities_account_for_the_fir_path():
     dev, adi = real_like()
     caps = pluto.capabilities(adi.Pluto("ip:x"))
     sr = caps["sample_rate"]
-    assert sr["reported_min"] == 2_083_333 and sr["value"][0] == pluto.FIR_MIN_RATE and sr["source"] == "reported+fir"
+    assert sr["reported_min"] == 2_083_333 and sr["source"] == "reported+fir(api)"
+    assert sr["value"][0] == pluto.API_MIN_RATE == 521_000          # what adi.ad936x.sample_rate accepts, NOT 65105
+    assert sr["hardware_theoretical_min"] == 65_105 and sr["verified_rates"] == [1_000_000]
+    assert pluto.rate_status(1_000_000, caps) == "verified"
+    assert pluto.rate_status(2_000_000, caps) == "api_supported_unverified"
+    assert pluto.rate_status(300_000, caps) == "unsupported" and pluto.rate_status(65_105, caps) == "unsupported"
     assert caps["fir_low_rates"]["value"] is True
     cfg = pluto.PlutoConfig(uri="ip:x", sample_rate=1_000_000, frequency_hz=431_850_000, lo_offset_hz=50_000,
                             rf_bandwidth_hz=200_000)
     assert pluto.validate(cfg, caps) == []                       # 1 MS/s is no longer reported as unsupported
-    bad = pluto.PlutoConfig(uri="ip:x", sample_rate=50_000, frequency_hz=431_850_000, lo_offset_hz=50_000,
+    bad = pluto.PlutoConfig(uri="ip:x", sample_rate=300_000, frequency_hz=431_850_000, lo_offset_hz=50_000,
                             rf_bandwidth_hz=200_000)
-    assert any("sample_rate" in p for p in pluto.validate(bad, caps))   # below the FIR bound is still refused
+    assert any("sample_rate" in p for p in pluto.validate(bad, caps))   # below the Python API minimum is refused (65105 is never advertised)
 
 
-def test_capabilities_unchanged_when_the_device_lists_low_rates():
+def test_capabilities_when_the_device_lists_low_rates_still_respect_the_api_minimum():
     _, adi = fake(fir_low_rates=True)
     caps = pluto.capabilities(adi.Pluto())
     assert "reported_min" not in caps["sample_rate"]
+    assert caps["sample_rate"]["value"][0] == pluto.API_MIN_RATE        # the Python setter raises below 521e3
+
+
+def test_the_source_reports_the_rate_status():
+    dev, adi = real_like()
+    r = pluto.PlutoRadio(pluto.PlutoConfig(uri="ip:x", sample_rate=1_000_000, lo_offset_hz=50_000, rf_bandwidth_hz=200_000),
+                         adi_module=adi, rx_only=True)
+    r.open()
+    assert r.identity()["sample_rate_status"] == "verified"
+    r.close()
+    r2 = pluto.PlutoRadio(pluto.PlutoConfig(uri="ip:x", sample_rate=2_000_000, lo_offset_hz=50_000, rf_bandwidth_hz=200_000),
+                          adi_module=adi, rx_only=True)
+    r2.open()
+    assert r2.identity()["sample_rate_status"] == "api_supported_unverified"
+    r2.close()
+
+
+def test_pyadi_iio_api_minimum_is_documented_from_its_source():
+    # pyadi-iio 0.0.17 and 0.0.21: adi/ad936x.py `if rate < 521e3: raise ValueError(...)`
+    assert pluto.API_MIN_RATE == 521_000 and pluto.HARDWARE_MIN_RATE == 65_105 and pluto.VERIFIED_RATES == (1_000_000,)
 
 
 def test_receive_only_radio_writes_no_tx_attribute():

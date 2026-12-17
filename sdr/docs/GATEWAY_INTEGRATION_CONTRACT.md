@@ -242,9 +242,10 @@ transmitted a single physical burst that a DM32 received; both directions were r
 For the Gateway (additive, nothing removed):
 1. `source = "pluto_iio"` is the pyadi-iio receive source (receive-only HAL; `pluto` stays SoapySDR). Keys: `pluto_uri`,
    `pluto_gain_mode`, `pluto_buffer_samples`, plus the existing `sample_rate`, `lo_offset_hz`, `bandwidth_hz`.
-2. `hw.pluto.capabilities()["sample_rate"]` may carry `reported_min` and `source = "reported+fir"`: the device's listed
-   minimum is not its limit when the FIR chain is available. Gateways that implement their own rate check should accept
-   rates down to `FIR_MIN_RATE` (65 105 S/s) and read the rate back after setting it.
+2. `hw.pluto.capabilities()["sample_rate"]` may carry `reported_min` and `source = "reported+fir(api)"`: the device's listed
+   minimum (2 083 333 S/s) is a driver report, not the limit, because the pyadi-iio setter loads a decimating FIR. The lowest
+   rate the Python API accepts is **521 000 S/s** (`api_min`); the hardware's theoretical 65 105 S/s is not reachable through it
+   and must not be advertised. Only 1 MS/s is physically verified (`verified_rates`). Read the rate back after setting it.
 3. Single device, both directions: open the Pluto once with `PlutoRadio` (not `rx_only`) under `halfduplex`. `rx_only=True` is
    for RX-only processes and refuses `arm()`.
 4. Safety is unchanged: no TX without the Gateway's `tx_enabled`, arming, dummy-load procedure and the operator's licence.
