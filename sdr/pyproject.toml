@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: MIT
+# Packaging for the M17Link SDR modem (gateway known issue K18). The import name stays m17link_sdr and the
+# command line stays "python -m m17link_sdr ..."; "m17link-sdr" is the same entry point.
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "m17link-sdr"
+dynamic = ["version"]
+description = "M17Link SDR modem: M17 IQ receiver (C core), AFC, telemetry, channel activity, voice framing, Pluto HAL, lab tools"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+# numpy only: synthetic, file and replay work needs nothing else. The M17Link Core library (libm17link, built with
+# cmake) and the m17link SDK (host/sdk/python) are found at run time (M17LINK_LIB, or the repository layout).
+dependencies = ["numpy>=1.24"]
+
+[project.optional-dependencies]
+sdk = ["m17link"]                          # host/sdk/python, when it is installed from a local path or wheel
+pluto = ["pyadi-iio>=0.0.17", "pylibiio>=0.25"]
+soapy = []                                 # SoapySDR's Python module comes with SoapySDR / PothosSDR, not from pip
+testing = ["pytest>=7"]
+benchmark = ["psutil>=5.9"]
+plotting = ["matplotlib>=3.6"]
+development = ["pytest>=7", "psutil>=5.9", "matplotlib>=3.6"]
+
+[project.scripts]
+m17link-sdr = "m17link_sdr.cli:main"
+
+[tool.setuptools]
+packages = ["m17link_sdr", "m17link_sdr.hw"]
+
+[tool.setuptools.dynamic]
+version = {attr = "m17link_sdr.__version__"}
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -232,7 +232,7 @@ class Decoder:
     def __init__(self, rate: float, tune_offset_hz: float, *, label: str = "LIVE", invert: bool = False,
                  frequency_hz: float | None = None, rf_detect_db: float = 10.0, on_message=None, on_event=None,
                  on_location=None, decode_location: bool = True, location_format_b: bool = False,
-                 channel_bw_hz: float = 0.0):
+                 channel_bw_hz: float = 0.0, measure_level: bool = True):
         if rate < 48_000:
             raise ValueError(f"sample rate {rate:.0f} S/s is below the 48000 S/s minimum")
         if abs(tune_offset_hz) > rate / 2 - 7_000:
@@ -240,6 +240,7 @@ class Decoder:
                              f"{rate:.0f} S/s band (keep it within +/-{rate / 2 - 7000:.0f} Hz)")
         self.rate, self.offset, self.label, self.invert = rate, tune_offset_hz, label, invert
         self.channel_bw_hz = channel_bw_hz     # 0: the C core's default (8000 Hz one-sided cutoff)
+        self.measure_level = measure_level     # False: the caller measures levels (modem_rx.ModemReceiver)
         self.frequency_hz = frequency_hz
         self.rf_detect_db = rf_detect_db
         self.on_message, self.on_event = on_message, on_event
@@ -302,8 +303,11 @@ class Decoder:
         self._block_wall = block_wall if block_wall is not None else time.time()
         self.stages.inc("iq_blocks")
         self.stages.inc("iq_samples", len(z))
-        _, above = self.level.measure(z)
-        on = above is not None and above >= self.rf_detect_db
+        if self.measure_level:
+            _, above = self.level.measure(z)
+            on = above is not None and above >= self.rf_detect_db
+        else:
+            on = False
         if on and not self._rf_on:
             self.stages.inc("rf_detected")
         self._rf_on = on

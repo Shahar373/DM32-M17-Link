@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 The DM32-M17-Link Authors
+"""The SDR modem as one object: IQ in, gateway-compatible events out (schema ``m17link.sdr.event.v1``).
+
+  ModemSession(rate, offset) = ModemReceiver (AFC + the existing decoder) + VoiceAssembler + ActivityDetector
+                               + telemetry, emitting dict events through one callback.
+
+Event types (every event: ``schema``, ``type``, ``label``, ``time`` (wall, s), ``signal_time_s``):
+  packet     a validated text message (SMS / VD packet / VD in a 1600 stream): src, dst, can, kind, text,
+             payload_hex, vd_id, signal {level_dbfs, snr_db, above_floor_db, rssi_dbm: null}, rf {cfo_hz, ...}
+  location   a validated position report (VD location, META GNSS): src, protocol, location
+  voice      a finished voice stream: src, dst, mode, codec_hex (time-ordered, gaps concealed), frame stats
+  activity   a channel state change: state, busy, confidence, measurement_age_s
+  telemetry  a periodic snapshot (telemetry.py), when ``telemetry_every_s`` is set
+
+``to_rx_frame_kwargs`` maps an event onto the gateway's RxFrame fields (gateway/vgw/m17link_vgw/radio/base.py) without
+importing the gateway. The SDR layer knows nothing of Telegram, users, routing or storage.
+"""
+from __future__ import annotations
+
+import time
+from typing import Callable
+
+import numpy as np
+
+from . import telemetry
+from .activity import ActivityDetector
+from .modem_rx import ModemReceiver
+from .voice import VoiceAssembler, VoiceStream
+
+SCHEMA = "m17link.sdr.event.v1"
+
+
+class ModemSession:
+    def __init__(self, rate: float, offset_hz: float, on_event: Callable[[dict], None], *, label: str = "LIVE",
+                 frequency_hz: float | None = None, telemetry_every_s: float | None = None,
+                 conceal: str = "repeat_then_mute", source: dict | None = None, hw_stats=None, **rx_kw):
+        self.on_event, self.label, self.conceal = on_event, label, conceal
+        self.source = source or {}
+        self.hw_stats = hw_stats            # callable -> dict (device stats), or None
+        self.voice = VoiceAssembler(on_stream=self._voice)
+        self.rx = ModemReceiver(rate, offset_hz, label=label, frequency_hz=frequency_hz, on_message=self._message,
+                                on_location=self._location, on_event=self.voice.event, **rx_kw)
+        self.activity = ActivityDetector(rate).attach(self.rx)
+        self._last_state = self.activity.state
+        self.telemetry_every = telemetry_every_s
+        self._next_tel = telemetry_every_s or 0.0
+        self.counts = {"packet": 0, "location": 0, "voice": 0, "activity": 0, "telemetry": 0}
+
+    # ---- emit ----------------------------------------------------------------------------------------------------
+    def _base(self, typ: str) -> dict:
+        return {"schema": SCHEMA, "type": typ, "label": self.label, "time": time.time(),
+                "signal_time_s": round(self.rx.n_out / self.rx.rate, 4)}
+
+    def _emit(self, ev: dict) -> None:
+        self.counts[ev["type"]] += 1
+        self.on_event(ev)
+
+    def _message(self, m) -> None:
+        if m.kind == "vd_stream" and self.voice.cur is not None:
+            pass          # VD text riding on a 1600 voice stream is still a text message: reported here too
+        self._emit(self._base("packet") | {
+            "kind": m.kind, "src": m.src, "dst": m.dst, "can": m.can, "text": m.text, "payload_hex": m.payload_hex,
+            "vd_id": m.vd_id, "vd_ack_requested": m.vd_ack_requested, "message_id": m.id,
+            "signal": telemetry.signal_report(self.rx),
+            "rf": {"cfo_hz": self.rx.m["cfo_total_hz"], "frequency_hz": m.frequency_hz,
+                   "sync_error": self.rx.m["sync_error"]}})
+
+    def _location(self, r) -> None:
+        self._emit(self._base("location") | {"kind": r.kind, "src": r.src, "protocol": r.protocol,
+                                              "location": r.location, "vd_id": r.vd_id,
+                                              "signal": telemetry.signal_report(self.rx)})
+
+    def _voice(self, s: VoiceStream) -> None:
+        codec, fill = s.codec_bytes(self.conceal)
+        self._emit(self._base("voice") | {"src": s.src, "dst": s.dst, "mode": s.mode, "can": s.can,
+                                          "codec_hex": codec.hex(), "fill": fill, "stats": s.stats(),
+                                          "signal": telemetry.signal_report(self.rx)})
+
+    # ---- input ---------------------------------------------------------------------------------------------------
+    def feed(self, z: np.ndarray, block_wall: float | None = None) -> None:
+        self.rx.feed(z, block_wall)
+        self._after()
+
+    def _after(self) -> None:
+        self.voice.poll(self.rx.n_out / self.rx.rate)
+        st = self.activity.state
+        if st != self._last_state:
+            self._last_state = st
+            self._emit(self._base("activity") | self.activity.report())
+        if self.telemetry_every is not None and self.rx.n_in / self.rx.rate >= self._next_tel:
+            self._next_tel += self.telemetry_every
+            self._emit(self._base("telemetry") | {"telemetry": self.telemetry()})
+
+    def telemetry(self) -> dict:
+        hw = self.hw_stats() if callable(self.hw_stats) else (self.hw_stats or None)
+        return telemetry.snapshot(self.rx, label=self.label, source=self.source, hw=hw, activity=self.activity)
+
+    def discontinuity(self, why: str = "gap") -> None:
+        self.rx.discontinuity(why)
+        self.voice.flush()
+        self.activity.reset()
+
+    def flush(self) -> None:
+        self.rx.flush()
+        self.voice.flush()
+        self._after()
+
+    def close(self) -> None:
+        self.flush()
+        self.rx.decoder.close()
+
+    def channel_busy(self) -> bool:
+        return self.activity.busy()
+
+
+def to_rx_frame_kwargs(ev: dict) -> dict | None:
+    """Keyword arguments for the gateway's RxFrame(...) (no gateway import here)."""
+    sig = {k: v for k, v in (ev.get("signal") or {}).items() if k in ("rssi_dbm", "level_dbfs", "snr_db",
+                                                                      "above_floor_db", "fec_corrected")}
+    simulated = ev.get("label") != "LIVE"
+    if ev["type"] == "packet":
+        return {"kind": "text", "src": ev["src"], "dst": ev["dst"], "text": ev["text"],
+                "payload": bytes.fromhex(ev["payload_hex"]), "vd_id": ev.get("vd_id"), "signal": sig,
+                "rx_time": ev["time"], "can": ev.get("can"), "simulated": simulated, "raw_id": ev["message_id"]}
+    if ev["type"] == "voice":
+        return {"kind": "voice", "src": ev["src"], "dst": ev["dst"], "voice_frames": bytes.fromhex(ev["codec_hex"]),
+                "voice_mode": ev["mode"], "signal": sig, "rx_time": ev["time"], "can": ev.get("can"),
+                "simulated": simulated, "raw_id": f"voice:{ev['src']}:{int(ev['time'] * 1000)}"}
+    if ev["type"] == "location":
+        return {"kind": "location", "src": ev["src"], "location": dict(ev["location"]) | {"protocol": ev["protocol"]},
+                "vd_id": ev.get("vd_id"), "signal": sig, "rx_time": ev["time"], "simulated": simulated}
+    return None

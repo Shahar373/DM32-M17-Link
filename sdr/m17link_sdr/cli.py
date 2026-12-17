@@ -12,6 +12,9 @@
   run            the live receiver with a status display (Ctrl+C stops)
   devices        what SDRconnect (or SoapySDR) can see
 
+SDR modem lab commands (SYNTHETIC, file or read-only; labcli.py): doctor, hw-inspect, compat-check, loopback,
+  impairment-test, voice-loopback, analyze, make-fixture, replay, calibration-report, modem-bench, endurance
+
 RECEIVE ONLY: no command here transmits, keys a radio or sends an acknowledgement.
 """
 from __future__ import annotations
@@ -661,5 +664,7 @@ def main(argv=None) -> int:
     p.add_argument("--seconds", type=float, default=20.0)
     p.add_argument("--json", action="store_true")
     p.set_defaults(f=cmd_bench)
+    from . import labcli
+    labcli.register(sub)
     a = ap.parse_args(argv)
     return a.f(a)

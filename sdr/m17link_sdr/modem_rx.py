@@ -53,6 +53,7 @@ class SpectralFrontEnd:
         f = (f + rate / 2) % rate - rate / 2                 # relative to the nominal channel, wrapped
         self.f = f
         self.win_mask = np.abs(f) <= M17_HALF_BW_HZ + max_cfo_hz
+        self.win_n = int(self.win_mask.sum())
         outside = ~self.win_mask & (np.abs(f) <= rate * 0.45)
         self.out_mask = outside if outside.sum() >= max(16, self.nfft // 8) else None
         self.w = np.hanning(self.nfft).astype(np.float32)
@@ -97,8 +98,12 @@ class ModemReceiver:
         self.prior = float(prior_cfo_hz)
         self.dc_block = dc_block
         self._user_event = decoder_kw.pop("on_event", None)
+        decoder_kw.setdefault("measure_level", False)
+        self._user_message = decoder_kw.pop("on_message", None)
+        decoder_kw["on_message"] = self._message     # the front end measures levels (no second FFT)
         self.decoder = Decoder(rate, tune_offset_hz, channel_bw_hz=channel_bw_hz, on_event=self._event, **decoder_kw)
         self.fe = SpectralFrontEnd(rate, tune_offset_hz, self.max_cfo)
+        self._masks: dict[int, np.ndarray] = {}
         self._q: collections.deque[np.ndarray] = collections.deque()
         self._qn = 0
         self.n_in = 0                     # input samples received
@@ -125,6 +130,8 @@ class ModemReceiver:
                   "clipped_samples": 0, "dc_dbfs": None, "input_rms_dbfs": None, "input_peak_dbfs": None,
                   "segments": 0, "energetic_segments": 0, "proc_s": 0.0, "max_block_proc_s": 0.0}
         self.segment_listeners: list = []          # called with (seg_end_sample, energetic, stats dict)
+        self.block_proc: collections.deque = collections.deque(maxlen=2000)   # (seconds, samples) per feed()
+        self.burst = {"cnr": collections.deque(maxlen=512), "peak_channel_dbfs": None, "start_sample": None}
 
     # ---- decoder passthrough ------------------------------------------------------------------------------------
     @property
@@ -133,6 +140,14 @@ class ModemReceiver:
 
     def counters(self) -> dict:
         return self.decoder.counters()
+
+    def _message(self, msg) -> None:
+        """Fill the message's level from the front end's burst measurement (the decoder's own meter is off)."""
+        if msg.level_dbfs is None:
+            b = self.burst_summary()
+            msg.level_dbfs, msg.above_floor_db = b["peak_channel_dbfs"], b["cnr_est_db"]
+        if self._user_message:
+            self._user_message(msg)
 
     def _event(self, d: dict) -> None:
         ev = d.get("event")
@@ -161,8 +176,14 @@ class ModemReceiver:
             if self.dc_block:
                 self._dc = 0.999 * self._dc + 0.001 * complex(np.mean(z))
                 z = z - np.complex64(self._dc)
-            for p in self.fe.segments(z):
-                self._segment(p)
+            P = self.fe.segments(z)
+            if len(P):
+                fe = self.fe
+                src = P[:, fe.out_mask] if fe.out_mask is not None else P
+                floors = np.median(src, axis=1) / math.log(2)
+                wins = P[:, fe.win_mask].sum(axis=1)
+                for i in range(len(P)):
+                    self._segment(P[i], float(floors[i]), float(wins[i]))
         self.n_in += len(z)
         if self.lookahead:
             self._q.append(z)
@@ -173,6 +194,7 @@ class ModemReceiver:
         dt = time.perf_counter() - t0
         self.m["proc_s"] += dt
         self.m["max_block_proc_s"] = max(self.m["max_block_proc_s"], dt)
+        self.block_proc.append((dt, len(z)))
 
     def _measure_input(self, z: np.ndarray) -> None:
         x = z.view(np.float32)
@@ -184,21 +206,28 @@ class ModemReceiver:
         self.m["clip_fraction"] = round(self.m["clipped_samples"] / max(1, 2 * (self.n_in + len(z))), 7)
         self.m["dc_dbfs"] = round(20 * math.log10(abs(complex(np.mean(z))) + 1e-10), 1)
 
-    def _segment(self, p: np.ndarray) -> None:
+    def _chan_mask(self, cfo: float) -> np.ndarray:
+        key = round(cfo / self.fe.bin_hz)
+        if key not in self._masks:
+            if len(self._masks) > 64:
+                self._masks.clear()
+            self._masks[key] = np.abs(self.fe.f - key * self.fe.bin_hz) <= REF_BW_HZ / 2
+        return self._masks[key]
+
+    def _segment(self, p: np.ndarray, floor: float, winsum: float) -> None:
         fe = self.fe
         seg_start = self.seg_pos
         self.seg_pos += fe.nfft
         self.m["segments"] += 1
-        floor = fe.floor_of(p)
         if not self._burst:
             fe.floor_bin = floor if fe.floor_bin is None else 0.95 * fe.floor_bin + 0.05 * floor
         nf = fe.floor_bin if fe.floor_bin is not None else floor
-        win = p[fe.win_mask]
-        ratio = float(win.sum()) / (nf * win.size + 1e-30)
+        ratio = winsum / (nf * fe.win_n + 1e-30)
         energetic = ratio >= (self.off_thr if self._burst else self.on_thr)
-        # in-channel level around the (corrected) carrier, and the CNR estimate in the 12.5 kHz reference band
-        ch = np.abs(fe.f - (self.cfo_applied if self._burst else 0.0)) <= REF_BW_HZ / 2
-        pch = float(p[ch].sum())
+        # in-channel level around the carrier (as estimated for this burst), and the CNR estimate in the 12.5 kHz
+        # reference band
+        cfo_now = (self.m["cfo_estimate_hz"] or 0.0) if self._afc_state == "holding" else 0.0
+        pch = float(p[self._chan_mask(cfo_now)].sum())
         noise_ref = nf * REF_BW_HZ / fe.bin_hz
         self.m["channel_dbfs"] = round(10 * math.log10(pch + 1e-20), 1)
         self.m["noise_floor_dbfs"] = round(10 * math.log10(noise_ref + 1e-20), 1)
@@ -206,6 +235,10 @@ class ModemReceiver:
         self.m["cnr_est_db"] = round(10 * math.log10(exc / noise_ref), 1) if exc > 0 else None
         if energetic:
             self.m["energetic_segments"] += 1
+            if self.m["cnr_est_db"] is not None:
+                self.burst["cnr"].append(self.m["cnr_est_db"])
+            pk = self.burst["peak_channel_dbfs"]
+            self.burst["peak_channel_dbfs"] = self.m["channel_dbfs"] if pk is None else max(pk, self.m["channel_dbfs"])
         if self.afc_enabled:
             self._afc(p, nf, energetic, seg_start)
         for fn in self.segment_listeners:
@@ -225,6 +258,8 @@ class ModemReceiver:
                 self._acc += p
                 self._acc_n += 1
                 self._afc_state, self._burst, self._quiet, self._reacquired = "acquiring", True, 0, 0
+                self.burst = {"cnr": collections.deque(maxlen=512), "peak_channel_dbfs": None,
+                              "start_sample": self._burst_start}
                 self.m["bursts"] += 1
             return
         if energetic:
@@ -313,8 +348,11 @@ class ModemReceiver:
             seg = z[a - start:b - start]
             if hz:
                 w = -2 * math.pi * hz / self.rate
-                ph = self._phase + w * np.arange(len(seg))
-                out[a - start:b - start] = seg * np.exp(1j * ph).astype(np.complex64)
+                ph = (self._phase + w * np.arange(len(seg))).astype(np.float32)
+                rot = np.empty(len(seg), np.complex64)
+                rot.real = np.cos(ph)
+                rot.imag = np.sin(ph)
+                out[a - start:b - start] = seg * rot
                 self._phase = (self._phase + w * len(seg)) % (2 * math.pi)
             else:
                 out[a - start:b - start] = seg
@@ -336,6 +374,7 @@ class ModemReceiver:
         self._release(self.n_in, None)
         self.rate, self.offset = float(rate), float(tune_offset_hz)
         self.fe = SpectralFrontEnd(rate, tune_offset_hz, self.max_cfo)
+        self._masks = {}
         self.lookahead = int(0.032 * rate) if self.afc_enabled else 0
         self.seg_pos = self.n_in
         self._burst, self._acc, self._sched, self._afc_state, self._run = False, None, [], "idle", 0
@@ -347,6 +386,14 @@ class ModemReceiver:
             self.flush()
         finally:
             self.decoder.close()
+
+    def burst_summary(self) -> dict:
+        """The current (or last) burst: median CNR estimate over its energetic segments, its peak in-channel level
+        and the carrier offset measured for it."""
+        c = list(self.burst["cnr"])
+        return {"cnr_est_db": round(float(np.median(c)), 1) if c else None,
+                "peak_channel_dbfs": self.burst["peak_channel_dbfs"], "cfo_total_hz": self.m["cfo_total_hz"],
+                "cfo_estimate_hz": self.m["cfo_estimate_hz"], "sync_error": self.m["sync_error"]}
 
     @property
     def last_message(self):
