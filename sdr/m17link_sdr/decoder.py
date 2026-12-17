@@ -231,13 +231,15 @@ class Decoder:
 
     def __init__(self, rate: float, tune_offset_hz: float, *, label: str = "LIVE", invert: bool = False,
                  frequency_hz: float | None = None, rf_detect_db: float = 10.0, on_message=None, on_event=None,
-                 on_location=None, decode_location: bool = True, location_format_b: bool = False):
+                 on_location=None, decode_location: bool = True, location_format_b: bool = False,
+                 channel_bw_hz: float = 0.0):
         if rate < 48_000:
             raise ValueError(f"sample rate {rate:.0f} S/s is below the 48000 S/s minimum")
         if abs(tune_offset_hz) > rate / 2 - 7_000:
             raise ValueError(f"the channel is {tune_offset_hz:+.0f} Hz from the centre: outside the "
                              f"{rate:.0f} S/s band (keep it within +/-{rate / 2 - 7000:.0f} Hz)")
         self.rate, self.offset, self.label, self.invert = rate, tune_offset_hz, label, invert
+        self.channel_bw_hz = channel_bw_hz     # 0: the C core's default (8000 Hz one-sided cutoff)
         self.frequency_hz = frequency_hz
         self.rf_detect_db = rf_detect_db
         self.on_message, self.on_event = on_message, on_event
@@ -263,8 +265,8 @@ class Decoder:
         self._tx: dict | None = None       # the current transmission: LSF fields
         self._slots = vdata.SlotReceiver(loc_v2=self.location_format_b)
         self._block_wall = time.time()
-        self._rx = core.IqReceiver(self.rate, tune_offset_hz=self.offset, invert=self.invert,
-                                   on_event=self._event, keep_events=False)
+        self._rx = core.IqReceiver(self.rate, tune_offset_hz=self.offset, channel_bw_hz=self.channel_bw_hz,
+                                   invert=self.invert, on_event=self._event, keep_events=False)
 
     def discontinuity(self, why: str = "gap") -> None:
         """The source lost samples or retuned: drop partial frames (never stitch across a gap)."""
