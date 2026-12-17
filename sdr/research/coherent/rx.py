@@ -117,7 +117,7 @@ def track_phase(r: np.ndarray, tau: int, sym_all: np.ndarray, block_syms: int = 
     return r * np.exp(-1j * corr)
 
 
-def receive(x48: np.ndarray, tr: Trellis | None = None, *, kappa: float = 0.3, snr_scale=None, psp: bool = False, track_iters: int = 2):
+def receive(x48: np.ndarray, tr: Trellis | None = None, *, kappa: float = 0.3, snr_scale=None, psp: bool = False, track_iters: int = 2, psp_fallback: bool = True):
     """Decode every burst found in a 48 kS/s baseband stream. Returns a list of dicts (text, info, detection)."""
     tr = tr or Trellis(4)
     out = []
@@ -148,6 +148,17 @@ def receive(x48: np.ndarray, tr: Trellis | None = None, *, kappa: float = 0.3, s
                     r = r2
                     if body is not None:
                         break
+            if body is None and psp_fallback:
+                k0 = HEAD - tr.L // 2
+                st = tr.start_state(F.known_head()[k0 - 1:k0 + tr.L - 2], head_phase_index(F.known_head(), k0 - 1))
+                dec, _ = tr.viterbi(r, d.tau + 4 * SPS + k0 * SPS, nfr * FRAME - 8, st, psp=True)
+                hl = np.zeros((len(dec), 2))
+                for i, sy in enumerate(dec):
+                    bb = F.GRAY[int(sy)]
+                    hl[i] = [1.0 - 2.0 * bb[0], 1.0 - 2.0 * bb[1]]
+                b2, i2 = frames_to_text(hl, nfr, 3.0)
+                if i2["lsf_ok"]:
+                    body, info = b2, i2
             if info["lsf_ok"]:
                 out.append({"body": body, "info": info, "det": d})
                 break
