@@ -6,7 +6,7 @@
 #   sdr/pi/rx_validate.sh --live CONFIG.toml --i-confirm-receive-only [--minutes 10] [--uri usb:]   # + stage B
 #
 # Stage A (always): doctor, compat-check, modem-bench (throughput + real-time) and a real-time synthetic endurance.
-# Stage B (only with --live and --i-confirm-receive-only): read-only hw-inspect, then `run --source pluto --receiver
+# Stage B (only with --live and --i-confirm-receive-only): read-only hw-inspect, then `run --source pluto_iio (pyadi-iio; LIVE_SOURCE=pluto selects SoapySDR) --receiver
 # modem --no-telegram` with an IQ recording, then OFFLINE replay of that recording through both receivers and a
 # calibration report. Nothing here transmits, opens a TX buffer, writes the device's flash/EEPROM/xo_correction,
 # changes a production config or sends Telegram. Session-only device settings (LO, rate, gain) last until the device
@@ -107,7 +107,7 @@ if [[ -n "$LIVE" ]]; then
   else
     run_step hw-inspect hw_inspect.json M hw-inspect --json
   fi
-  run_step live-rx-modem live_status.jsonl M run --config "$LIVE" --source pluto --receiver modem --no-telegram \
+  run_step live-rx-modem live_status.jsonl M run --config "$LIVE" --source "${LIVE_SOURCE:-pluto_iio}" ${URI:+--pluto-uri "$URI"} --receiver modem --no-telegram \
       --seconds "$SECS" --plain --record "$REC" --record-dir "$OUT/recordings" --log-dir "$OUT/logs" \
       --status-file "$OUT/live_status.json"
   shopt -s nullglob

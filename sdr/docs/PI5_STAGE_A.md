@@ -43,6 +43,6 @@ and 15 decoder rebuilds; 32 CRC failures; **peak RSS 392 MB; maximum lag 0.363 s
 
 ## Use for the coherent-receiver feasibility question
 
-See [COHERENT_RESEARCH.md](COHERENT_RESEARCH.md). The Pi numbers are the **real-time budget**, not a measurement of the
+The research branch (`sdr/research/coherent/`, not merged here) uses these numbers: the Pi figures are the **real-time budget**, not a measurement of the
 coherent prototype. The prototype is HOST-only and unmeasured on the Pi; a Pi estimate would only be a scaling of host
 time by roughly 1.6 to 1.9 (the HOST/Pi ratio of the existing receivers above), which is an indication, not a result.

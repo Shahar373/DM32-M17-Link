@@ -138,7 +138,7 @@ class _Ctrl:
                                              "frequency_available": _Attr(lambda: f"[{lim['lo'][0]} 1 {lim['lo'][1]}]")}),
             ("altvoltage0", True): _Channel({"frequency_available": _Attr(lambda: f"[{lim['lo'][0]} 1 {lim['lo'][1]}]")}),
             ("voltage0", False): _Channel({
-                "sampling_frequency_available": _Attr(lambda: f"[{dev.min_rate} 1 {lim['rate'][1]}]"),
+                "sampling_frequency_available": _Attr(lambda: f"[{dev.reported_min_rate or dev.min_rate} 1 {lim['rate'][1]}]"),
                 "rf_bandwidth_available": _Attr(lambda: f"[{lim['bw'][0]} 1 {lim['bw'][1]}]"),
                 "hardwaregain_available": _Attr(lambda: f"[{RX_GAIN_RANGE[0]:g} 1 {RX_GAIN_RANGE[1]:g}]")}),
             ("temp0", False): _Channel({"input": _Attr(lambda: str(int(dev.temperature_c * 1000)))}),
@@ -169,6 +169,7 @@ class FakeDevice:
         self.serial, self.fw_version, self.uri = serial, fw_version, uri
         self.fir_low_rates = fir_low_rates
         self.min_rate = FIR_MIN_RATE if fir_low_rates else self.limits["rate"][0]
+        self.reported_min_rate: int | None = None     # what sampling_frequency_available lists (a real Pluto: 2083333 without a FIR)
         self.temperature_c = temperature_c
         self.present = True
         self.reconnect_fails_left = 0

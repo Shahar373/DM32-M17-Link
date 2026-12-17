@@ -1,8 +1,10 @@
 # SDR modem: hardware validation matrix
 
 Status (2026-12): **Stage A of `sdr/pi/rx_validate.sh` has been run by the operator on a physical Raspberry Pi 5 with
-synthetic IQ** (PI_VERIFIED, see [PI5_STAGE_A.md](PI5_STAGE_A.md)). **No Pluto, no SDRplay and no RF has been
-involved anywhere**: every R0/R1/T row below that needs an SDR or a radio is still pending. The development sessions
+synthetic IQ** (PI_VERIFIED, see [PI5_STAGE_A.md](PI5_STAGE_A.md)). **The first physical reception is also operator-reported** (DM32 RC1 -> M17 RF -> ADALM-PLUTO -> Raspberry Pi 5 ->
+`ModemReceiver` -> one Hebrew SMS; see [PLUTO_IIO_RECEPTION.md](PLUTO_IIO_RECEPTION.md)). That is evidence for
+SDR-PL-02, -06 and -10 in the form below and for nothing else: no reliability figure, no calibration, no RF voice, no
+half duplex and no TX has been verified, and no SDRplay has been involved. The development sessions
 had no hardware and transmitted nothing.
 
 - Every row says what has been shown without hardware: SYNTHETIC, FILE_REPLAY, HOST, ARM64_CI.
@@ -28,15 +30,15 @@ PI_VERIFIED, HARDWARE_VERIFIED, BLOCKED.
 | ID | Class | What it validates | Status now | Gateway / other IDs |
 |---|---|---|---|---|
 | SDR-PL-01 | R0 | Installation and `doctor` on the lab machine (Windows/Pi): one package copy, native library, Codec 2 | HOST_VERIFIED (Linux, clean venv); **PI_VERIFIED on the Pi 5 (Stage A, `doctor` exit 0, 25/25 compatibility checks)**; Windows lab machine not run | K18 |
-| SDR-PL-02 | R0 | `hw-inspect`: read-only identity, capabilities, configuration checks of a real Pluto | IMPLEMENTED; SYNTHETIC_VERIFIED with the fake IIO device (41 tests) | PL-1 |
+| SDR-PL-02 | R0 | `hw-inspect`: read-only identity, capabilities, configuration checks of a real Pluto | IMPLEMENTED; SYNTHETIC_VERIFIED with the fake IIO device (41 tests). **Operator-reported on a real Rev.C (fw v0.32): it ran, and it wrongly listed 1 MS/s as unsupported (the device lists 2083333 S/s as its minimum without a FIR); fixed in the capability logic (FIR-aware), HOST_VERIFIED with the fake only, not re-run on the device** | PL-1 |
 | SDR-PL-03 | R0 | Idle noise capture: activity IDLE, noise floor, no false sync, telemetry, overflow behaviour | SYNTHETIC_VERIFIED (noise → IDLE, 0 false detections in 2 × 1 h endurance) | PL-1, SP-3 |
 | SDR-PL-04 | R0 | Channel position in the analog passband (`rf_bandwidth` vs `lo_offset`), DC spike distance | IMPLEMENTED (`validate()` rule); not measured | G6, PL-1 |
 | SDR-PL-05 | R1 | Frequency offset of the RX path from a DM32 M17 burst → calibration profile (per serial) | IMPLEMENTED; SYNTHETIC_VERIFIED (`calibration-report` −9 Hz on a 0 Hz fixture) | PL-2 prerequisite |
-| SDR-PL-06 | R1 | Hebrew / English / mixed SMS from a DM32 decoded exactly; baseline vs modem on the same recording | SYNTHETIC_VERIFIED, FILE_REPLAY_VERIFIED (synthetic SigMF) | PL-2, DM-4, SP-3 |
+| SDR-PL-06 | R1 | Hebrew / English / mixed SMS from a DM32 decoded exactly; baseline vs modem on the same recording | SYNTHETIC_VERIFIED, FILE_REPLAY_VERIFIED (synthetic SigMF). **Operator-reported HARDWARE reception of ONE Hebrew SMS (`בדרך`, DM32 RC1, Pluto Rev.C, Pi 5, modem receiver; LSF 1, CRC valid 1, CRC fail 1). One message: not a success rate. No baseline-vs-modem comparison on the same real recording yet** | PL-2, DM-4, SP-3 |
 | SDR-PL-07 | R1 | Channel activity on a real channel: IDLE, M17_DETECTED (DM32), OTHER_ACTIVITY (FM), stale → busy | SYNTHETIC_VERIFIED; thresholds not tuned on air | G1, G4 |
 | SDR-PL-08 | R1 | Relative sensitivity: success rate against a calibrated step attenuator | NOT run. Only relative dB unless the attenuators and the source level are calibrated | — |
 | SDR-PL-09 | R1 | DM32 voice (3200) received: frame map, missing/duplicate counts, audio by ear | SYNTHETIC_VERIFIED (golden bit-exact) | — |
-| SDR-PL-10 | R0/R1 | Raspberry Pi benchmark and a 1-hour live run (`run --receiver modem`) | **PI_VERIFIED for Stage A only (synthetic IQ on the physical Pi 5): throughput, 1 MS/s real-time, 602.7 s endurance**; the 1-hour run and any live Pluto/RF run are pending (Stage B) | Pi validation |
+| SDR-PL-10 | R0/R1 | Raspberry Pi benchmark and a 1-hour live run (`run --receiver modem`) | **PI_VERIFIED for Stage A (synthetic IQ on the physical Pi 5): throughput, 1 MS/s real-time, 602.7 s endurance.** Live: operator-reported 999966 S/s measured over 10 s / 306 buffers from the Pluto on the Pi (streaming only); the 1-hour live run is pending | Pi validation |
 | SDR-PL-11 | R1 | Recording → replay determinism: the same recording decodes the same way twice, on two machines | FILE_REPLAY_VERIFIED (synthetic) | SP-3 |
 | SDR-PL-12 | T | TX waveform into a dummy load, observed by a second SDR: ramp, OBW, deviation, out-of-band energy | SYNTHETIC_VERIFIED (analyzer) | PL-3, PL-6, SP-4 |
 | SDR-PL-13 | T | A DM32 receives a Hebrew SMS sent through the gateway with the shaped burst | BLOCKED (gateway arming + hardware) | PL-4, DM-3 |
