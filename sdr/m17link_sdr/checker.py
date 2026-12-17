@@ -199,6 +199,23 @@ def check_soapy(rep: Report, args: str | None) -> None:
         rep.add(WARN, "SoapySDR", f"enumerate failed: {e}")
 
 
+def check_pluto_iio(rep: Report, uri: str) -> None:
+    """pyadi-iio is importable and (if a URI is given) the Pluto answers. Read-only: nothing is written."""
+    try:
+        import adi  # noqa: F401
+    except ImportError:
+        rep.add(FAIL, "pyadi-iio", "not installed", "pip install pyadi-iio (libiio from the OS: apt install libiio0 libiio-utils)")
+        return
+    ver = getattr(adi, "__version__", "?")
+    try:
+        import iio
+        ctx = iio.Context(uri) if uri else iio.scan_contexts() and iio.Context()
+        rep.add(OK, "Pluto (libiio)", f"pyadi-iio {ver}; {uri or 'default'}: {ctx.attrs.get('hw_model', '?')} "
+                f"fw {ctx.attrs.get('fw_version', '?')}")
+    except Exception as e:  # noqa: BLE001
+        rep.add(WARN, "Pluto (libiio)", f"pyadi-iio {ver} is installed; the device did not answer at {uri!r}: {e}")
+
+
 def check_config(rep: Report, path: str | None, online: bool) -> object:
     from . import config as C
     try:
@@ -253,6 +270,8 @@ def run(path: str | None = None, *, online: bool = False, as_json: bool = False)
     if src == "sdrconnect":
         check_sdrconnect(rep, cfg.receiver.host if cfg else "127.0.0.1", cfg.receiver.port if cfg else 5454, procs,
                          cfg.receiver.device_name if cfg else "", cfg.receiver.device_serial if cfg else "")
+    if src == "pluto_iio":
+        check_pluto_iio(rep, cfg.receiver.pluto_uri if cfg else "")
     if src in ("soapy", "pluto") or shutil.which("SoapySDRUtil"):
         check_soapy(rep, cfg.receiver.soapy_args if cfg and src == "soapy" else None)
     if as_json:
