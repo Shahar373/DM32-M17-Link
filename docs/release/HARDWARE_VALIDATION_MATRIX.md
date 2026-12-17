@@ -1,11 +1,34 @@
-# Hardware validation matrix (Phase 16, extended in Phase 16.4)
+# Hardware validation matrix (Phase 16, extended in Phase 16.4 and Phase 27A)
 
 Every row that needs a real radio, SDR or Raspberry Pi. **A software result never passes a row here.** A row passes
 only when the licensed operator ran it on the real equipment and recorded what was seen (use the
 "Hardware validation result" issue form). Earlier gates: [READINESS_MATRIX.md](READINESS_MATRIX.md). Step-by-step
 for Phase 16: [docs/phase16/HARDWARE_CHECKLIST.md](../phase16/HARDWARE_CHECKLIST.md).
 
-Status words: **PASS**, **NOT VERIFIED** (not yet run), **PARTIAL**, **FAIL**, **BLOCKED** (reason given).
+Status words: **PASS**, **NOT VERIFIED** (not yet run), **PARTIAL**, **FAIL**, **BLOCKED** (reason given), **BUG**
+(a defect seen on the hardware), **PENDING** (owner step not yet run).
+
+## Preview 1 RC1 (Phase 27A, added 2026-12-17)
+
+Image `m17link-preview` RC1, source `1579c0e`, SHA-256 `9cccd8fc…6cd6e`. All rows are **operator-reported**: the
+licensed operator ran them on their own equipment and reported the outcome. No log, capture or hash from these runs
+is in the repository. Details and the list of what this does not establish:
+[OPERATOR_HARDWARE_RESULTS.md](../phase27a/OPERATOR_HARDWARE_RESULTS.md).
+
+| ID | Item | Software evidence | Hardware status |
+|---|---|---|---|
+| HW-R1 | RC1 installed on the DM-32UV; boots and operates | build, reproducibility, RC1 simulator flows | **PASS** (operator, 2026-12-17) |
+| HW-R2 | M17 packet message sent by the DM32, received by RSP1B + Python decoder | SDR synthetic | **PASS** (operator) |
+| HW-R3 | M17 packet message from a Python encoder + Pluto, received on the DM32 (`HELLO FROM PLUTO`) | host encoder tests | **PASS** (operator; Pluto correction +3600 Hz, that unit only) |
+| HW-R4 | Hebrew text survives the air path both ways | UTF-8 host tests | **PASS** (operator) |
+| HW-R5 | Hebrew shown correctly in M17 → Messages (received message) | RC1 simulator | **PASS** (operator) |
+| HW-R6 | DM32 → RSP1B → decoder → Telegram, Hebrew "הכול תקין", `forwarded=1` | mock Telegram tests | **PASS** (operator, 1 message) |
+| HW-R7 | Telegram → Bot API → Python gateway → encoder → Pluto → DM32, Hebrew "שלום מהטלגרם" | – (lab scripts not in the repo) | **PASS** (operator, experimental gateway) |
+| HW-R8 | Bidirectional messaging, proof of concept (R6 + R7) | – | **PASS** (operator; proof of concept only) |
+| HW-R9 | Hebrew text in the home-screen incoming-message notification | RC1 simulator shows the defect class | **BUG** ([KI-14](../phase27a/HEBREW_NOTIFICATION_BUG.md)) |
+| HW-R10 | Offline preflight kit stage B (codec-merged image, real backups) and read-back comparison | kit CI on synthetic data | **PENDING** (owner); no check is marked passed without the kit's output |
+| HW-R11 | Unattended gateway, simultaneous RX/TX, long-duration reliability, acks/retry/duplicate suppression, multiple radios, Pi deployment, range and weak signal, full voice | – | NOT VERIFIED |
+
 
 ## Radio firmware
 
@@ -48,10 +71,10 @@ Status words: **PASS**, **NOT VERIFIED** (not yet run), **PARTIAL**, **FAIL**, *
 | ID | Item | Software evidence | Hardware status |
 |---|---|---|---|
 | HW-S1 | RSP1A via SDRconnect on Windows, SMS → private Telegram | synthetic 100/100 | **PASS** (Phase 12.1) |
-| HW-S2 | RSP1B in place of RSP1A | CI on Windows | NOT VERIFIED |
+| HW-S2 | RSP1B in place of RSP1A | CI on Windows | **PASS** for M17 packet text with the operator's decoder (HW-R2, operator-reported); `m17link_sdr` with the RSP1B NOT VERIFIED |
 | HW-S3 | Location report from a DM32 decoded into `LOCATION` (`m17link.location.v1`) | synthetic tests, s05 | NOT VERIFIED |
 | HW-S4 | Second `m17link_sdr run` on the same device is refused (`DEVICE_BUSY`) | devlock tests | NOT VERIFIED |
-| HW-S5 | Pluto / SoapySDR live path | stand-in tests | NOT VERIFIED |
+| HW-S5 | Pluto / SoapySDR live path | stand-in tests | Pluto as a **transmitter** to the DM32: PASS (HW-R3, operator-reported, experimental scripts). `m17link_sdr` Pluto RX path NOT VERIFIED |
 
 ## Raspberry Pi applications
 

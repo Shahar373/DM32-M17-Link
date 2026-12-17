@@ -1,7 +1,10 @@
 # Status
 
-Last updated: 2026-12-16 (Phase 27A: Preview 1 RC1, integration of Phases 22C, 25B and 26A, stabilization and the
-hardware evaluation package; software only), branch `integration/preview-1-rc1` → `develop`
+Last updated: 2026-12-17. RC1 is on the operator's radio, and the first over-the-air messages went both ways
+through Telegram (operator-reported, [results](docs/phase27a/OPERATOR_HARDWARE_RESULTS.md)). The offline preflight
+kit is merged (PR #21, `2e0f68a`). Real-device stage B is pending. New bug
+[KI-14](docs/phase27a/HEBREW_NOTIFICATION_BUG.md). Earlier, 2026-12-16 (Phase 27A): Preview 1 RC1, integration of
+Phases 22C, 25B and 26A, stabilization and the hardware evaluation package
 ([docs/phase27a](docs/phase27a/EXECUTIVE_SUMMARY.md)).
 
 `main` is unchanged at the Phase 12.1 hardware-validated baseline `5be7a85`. Everything below this line that is not
@@ -35,7 +38,7 @@ decision; not active).
 | 22C | Audio Test (meter, recordings in the original, 3200 and 1600 modes, playback, statistics; never transmits) | HOST_VERIFIED, BUILD_VERIFIED, SIMULATION_VERIFIED; only in `m17link-preview` (level 3); hardware NOT_VERIFIED | [docs/phase22c](docs/phase22c/HANDOFF.md) |
 | 25B | Preview 1 UI: `m17link-preview` (Lean + E.3 + Messenger V2 + M17 screen + boot screen A) | BUILD_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED | [docs/phase25b](docs/phase25b/HANDOFF.md) |
 | 26A | Device diagnostics (debug-link sections 50–53, Device info, read-only PC collector) | HOST_VERIFIED, SYNTHETIC; level 2 only in `m17link-preview`; hardware NOT_VERIFIED | [docs/phase26a](docs/phase26a/HANDOFF.md) |
-| 27A | Preview 1 RC1: #16–#18 merged, Audio Test and Device info on the M17 screen, RC1 profile, floors, CI, stability campaigns, evaluation package, Phase 27B plan | BUILD_VERIFIED (reproducible), HOST_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED; decision CONDITIONAL GO for the owner's evaluation | [docs/phase27a](docs/phase27a/HANDOFF.md) |
+| 27A | Preview 1 RC1: #16–#18 merged, Audio Test and Device info on the M17 screen, RC1 profile, floors, CI, stability campaigns, evaluation package, Phase 27B plan | BUILD_VERIFIED (reproducible), HOST_VERIFIED, SIMULATION_VERIFIED. Hardware, operator-reported (2026-12-17): install, boot, M17 packet TX/RX, Hebrew inbox, Telegram both ways (proof of concept). Bug KI-14. Kit stage B pending; the rest of the 27B plan NOT_VERIFIED | [docs/phase27a](docs/phase27a/HANDOFF.md) |
 | 24 | Frequency hopping | **PAUSED**; not designed, not implemented | [ROADMAP.md](ROADMAP.md) |
 
 ## What is on by default

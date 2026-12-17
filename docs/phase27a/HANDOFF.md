@@ -1,5 +1,32 @@
 # Hand-off: Phase 27A (Preview 1 RC1)
 
+## Current validation status (2026-12-17)
+
+- **Merged:** PR #21 (offline preflight kit) into `develop` as merge commit `2e0f68a`. All six required checks were
+  green before the merge. The `release` job is skipped on pull requests by design: it assembles a release zip that is
+  never uploaded, and it is not a required check. `main` is unchanged at `5be7a85`.
+- **RC1 identity unchanged:**
+  - Source `1579c0e`, image `M17Link-Preview-1-RC1-1579c0ed48ab.bin`, 697,356 B, SHA-256
+    `9cccd8fc258a3dd593c1e77bd26a05cb69f8f826c83e46997418b38b6339cd6e`.
+  - `git diff 1579c0e..develop -- firmware core` is empty.
+  - The kit only reads the image.
+- **Offline preflight kit:** [OFFLINE_PREFLIGHT_KIT.md](OFFLINE_PREFLIGHT_KIT.md). Delivered privately. Stage A
+  (app-only) passed on the real RC1 image; the kit's own self-check also passed.
+- **Real-device stage B: PENDING.** The kit's stage B (codec-merged image, real backups) and the program-flash
+  read-back have not been run by the owner. No individual preflight check is marked passed for the radio.
+- **On the radio (operator-reported, HARDWARE):** RC1 installed and booting. M17 packet TX and RX work.
+  DM32 → RSP1B → Telegram and Telegram → Pluto → DM32 each delivered one message, with Hebrew preserved and shown
+  correctly in the inbox. This is a bidirectional proof of concept, not a service.
+  See [OPERATOR_HARDWARE_RESULTS.md](OPERATOR_HARDWARE_RESULTS.md). No logs, hashes or credentials are in the repo.
+- **New bug KI-14:** Hebrew in the home-screen notification is unreadable. Cause and proposed fix are in
+  [HEBREW_NOTIFICATION_BUG.md](HEBREW_NOTIFICATION_BUG.md). Not fixed: RC1 stays frozen.
+- **Experimental gateway (operator lab, not in the repo):**
+  [EXPERIMENTAL_RF_GATEWAY.md](../architecture/EXPERIMENTAL_RF_GATEWAY.md).
+- **Next:** [NEXT_STEPS_ASSESSMENT.md](NEXT_STEPS_ASSESSMENT.md) (items A–I). No new phase is started; owner
+  decisions first.
+
+## Phase 27A hand-off (2026-12-16)
+
 - Branch and last commit: `integration/preview-1-rc1` (rebuilt on `develop` after the three PR merges); PR and merge
   commits: MERGE_LOG.md. PRs #16, #17, #18 merged into `develop` in that order.
 - Done (with evidence label):
