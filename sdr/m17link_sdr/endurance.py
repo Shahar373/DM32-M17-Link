@@ -28,6 +28,9 @@ TEXTS = [testsig.CORPUS[k] for k in ("he_short", "he_telegram", "en_short", "mix
                                      "multi_frame_he", "frame_boundary_24", "emoji_utf8_4byte")]
 
 
+FRAME_S = 0.040
+
+
 class Generator:
     def __init__(self, rate: float, offset: float, seed: int = 1, cnr_db: float = 18.0):
         self.rate, self.offset, self.seed, self.cnr = rate, offset, seed, cnr_db
@@ -43,6 +46,14 @@ class Generator:
         if key not in self._cache:
             self._cache[key] = synth.to_iq(synth.baseband("sms", text, "4Z5ABC", msg_id=mid), self.rate, self.offset)
         return self._cache[key]
+
+    def _payload_span(self, z: np.ndarray) -> tuple[float, float]:
+        """Start and end (s) of the packet frames in one transmission from the core: 4 lead-in symbols, preamble,
+        LSF, N frames, EOT, 4 tail symbols."""
+        dur = len(z) / self.rate
+        f0 = (4 + 2 * 192) / 4800.0
+        f1 = dur - (4 + 192) / 4800.0
+        return f0, f1
 
     def _iq_voice(self, mode: int) -> np.ndarray:
         key = ("v", mode)
@@ -74,14 +85,20 @@ class Generator:
         elif r < 0.72:
             text = TEXTS[int(self.rng.integers(len(TEXTS)))]
             z = self._iq_text(text, 1)
-            z = z[: int(len(z) * float(self.rng.uniform(0.2, 0.85)))]
+            f0, f1 = self._payload_span(z)
+            # cut inside the payload frames (at least 10 ms before the last frame ends): the packet is incomplete.
+            # A cut in the EOT would leave every payload frame intact, and accepting that is correct, not damage.
+            z = z[: int(float(self.rng.uniform(f0, f1 - 0.010)) * self.rate)]
             desc |= {"kind": "truncated", "text": text, "expected": False}
         elif r < 0.79:
             text = TEXTS[int(self.rng.integers(len(TEXTS)))]
             bb = synth.baseband("sms", text, "4Z5ABC")
             # a burst of strong interference in the middle of the packet frames (after preamble + LSF)
             z = synth.to_iq(bb, self.rate, self.offset).copy()
-            a = int(0.09 * self.rate)
+            f0, f1 = self._payload_span(z)
+            nfr = max(1, int(round((f1 - f0) / FRAME_S)))
+            fa = f0 + FRAME_S * int(self.rng.integers(nfr)) + 0.005       # 30 ms inside one payload frame
+            a = int(fa * self.rate)
             b = min(len(z), a + int(0.03 * self.rate))
             z[a:b] = np.exp(1j * self.rng.uniform(0, 2 * np.pi, b - a)).astype(np.complex64)
             desc |= {"kind": "corrupted", "text": text, "expected": False}

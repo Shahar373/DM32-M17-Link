@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: MIT
+# SDR modem layer (sdr/): reference-encoder compatibility, receiver tests, a clean package install, short SYNTHETIC
+# sweeps and a benchmark on x86_64 and on an ARM64 runner. Nothing here touches hardware or transmits. ARM64 runner
+# results are labelled ARM64_CI: they are not Raspberry Pi results.
+name: sdr-modem
+on:
+  push:
+    paths: ["sdr/**", "core/**", "host/sdk/python/m17link/**", "tests/sdr/**", ".github/workflows/sdr-modem-ci.yml"]
+  pull_request:
+    paths: ["sdr/**", "core/**", "host/sdk/python/m17link/**", "tests/sdr/**", ".github/workflows/sdr-modem-ci.yml"]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 0"        # weekly extended run (Sunday 03:17 UTC)
+
+concurrency:
+  group: sdr-modem-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  sdr-modem:
+    if: github.event_name != 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            label: HOST_CI_x86_64
+          - runner: ubuntu-24.04-arm
+            label: ARM64_CI
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build the core library and Codec 2 (LGPL, dynamic)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+          tools/scripts/build_codec2.sh
+      - name: Clean install of the m17link-sdr package in a fresh venv
+        run: |
+          python -m venv /tmp/sdrvenv
+          /tmp/sdrvenv/bin/pip install -q "./sdr[testing,plotting,benchmark]"
+          cd /tmp && PYTHONPATH=$GITHUB_WORKSPACE/host/sdk/python M17LINK_LIB=$GITHUB_WORKSPACE/build/core/libm17link.so \
+            /tmp/sdrvenv/bin/m17link-sdr doctor
+      - name: Reference encoder vs core (bit for bit)
+        run: PYTHONPATH=sdr:host/sdk/python /tmp/sdrvenv/bin/python -m m17link_sdr compat-check
+      - name: SDR modem tests (sdr/tests)
+        run: /tmp/sdrvenv/bin/python -m pytest -q -p no:cacheprovider sdr/tests
+      - name: Existing SDR tests (tests/sdr), unchanged
+        run: |
+          /tmp/sdrvenv/bin/pip install -q -r sdr/requirements.txt
+          /tmp/sdrvenv/bin/python -m pytest -q -p no:cacheprovider tests/sdr
+      - name: Short SYNTHETIC sweeps (no wrong payload may be accepted)
+        run: |
+          PYTHONPATH=sdr:host/sdk/python /tmp/sdrvenv/bin/python sdr/benchmarks/run_sweeps.py --trials 10 \
+            --only cnr,cfo_cnr8,dropout_in_payload,corpus --out sdr-ci-results/sweeps
+      - name: Benchmark (${{ matrix.label }}; not a Raspberry Pi measurement)
+        run: |
+          PYTHONPATH=sdr:host/sdk/python /tmp/sdrvenv/bin/python -m m17link_sdr modem-bench --seconds 10 \
+            --rate 250k 1M --output sdr-ci-results/bench_${{ matrix.label }}.json
+          PYTHONPATH=sdr:host/sdk/python /tmp/sdrvenv/bin/python -m m17link_sdr modem-bench --seconds 10 \
+            --rate 1M --mode realtime --output sdr-ci-results/bench_realtime_${{ matrix.label }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sdr-modem-results-${{ matrix.label }}
+          path: sdr-ci-results/
+
+  sdr-modem-extended:
+    # manual or weekly: the full sweep campaign and a 30-minute accelerated endurance run, on both architectures
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            label: HOST_CI_x86_64
+          - runner: ubuntu-24.04-arm
+            label: ARM64_CI
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build the core library and Codec 2
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+          tools/scripts/build_codec2.sh
+          pip install -q "./sdr[testing,plotting,benchmark]"
+      - name: Full SYNTHETIC sweep campaign
+        run: PYTHONPATH=sdr:host/sdk/python python sdr/benchmarks/run_sweeps.py --trials 100 --out sdr-ci-results/sweeps
+      - name: Accelerated endurance (30 min of signal at 1 MS/s)
+        run: |
+          PYTHONPATH=sdr:host/sdk/python python -m m17link_sdr endurance --seconds 1800 --rate 1M --report-every 300 \
+            --seed 2026 --output sdr-ci-results/endurance_${{ matrix.label }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sdr-modem-extended-${{ matrix.label }}
+          path: sdr-ci-results/

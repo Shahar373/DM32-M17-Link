@@ -266,7 +266,7 @@ def write(out: pathlib.Path, rows: list[TrialResult], summary: list[dict], meta:
             w.writerow(d)
     doc = {"label": LABEL, "machine": platform.platform(), "python": platform.python_version(), **meta,
            "summary": summary}
-    (out / "summary.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False), encoding="utf-8")
+    (out / "summary.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
 
 
 def plot(out: pathlib.Path, summary: list[dict]) -> list[str]:
@@ -277,27 +277,43 @@ def plot(out: pathlib.Path, summary: list[dict]) -> list[str]:
     except ImportError:
         return []
     made = []
-    colors = {"baseline": "#3b6ea8", "modem": "#c2571a"}
+    # fixed categorical slots per receiver (identity never follows rank); at most three series per chart
+    slots = ["#257de0", "#f47230", "#00b894"]
+    fixed = {"baseline": slots[0], "modem": slots[1]}
+    text1, text2 = "#191919", "#666666"
     for name in dict.fromkeys(s["sweep"] for s in summary):
         ss = [s for s in summary if s["sweep"] == name]
         try:
-            float(ss[0]["value"])
+            [float(s["value"]) for s in ss]
         except (TypeError, ValueError):
-            continue
-        fig, ax = plt.subplots(figsize=(6.4, 3.8), dpi=110)
-        for r in dict.fromkeys(s["receiver"] for s in ss):
+            continue            # categorical values (chunking modes, texts): the tables carry them
+        fig, ax = plt.subplots(figsize=(6.4, 3.8), dpi=150)
+        rec = list(dict.fromkeys(s["receiver"] for s in ss))[:3]
+        spare = [c for c in slots if c not in [fixed.get(r) for r in rec]]
+        xs = [float(s["value"]) for s in ss]
+        dodge = (max(xs) - min(xs) or 1.0) * 0.008       # overlapping points stay visible
+        for i, r in enumerate(rec):
             rr = [s for s in ss if s["receiver"] == r]
-            x = [float(s["value"]) for s in rr]
+            x = [float(s["value"]) + (i - (len(rec) - 1) / 2) * dodge for s in rr]
             y = [s["success_rate"] for s in rr]
             lo = [s["success_rate"] - s["ci95"][0] for s in rr]
             hi = [s["ci95"][1] - s["success_rate"] for s in rr]
-            ax.errorbar(x, y, yerr=[lo, hi], marker="o", ms=4, capsize=3, label=r, color=colors.get(r))
-        ax.set_xlabel(ss[0]["param"])
-        ax.set_ylabel("exact payload decoded (fraction)")
+            c = fixed.get(r) or spare.pop(0)
+            ax.errorbar(x, y, yerr=[lo, hi], marker="o", ms=5, lw=2, elinewidth=1, capsize=3, label=r, color=c,
+                        markeredgecolor="white", markeredgewidth=1)
+        ax.set_xlabel(ss[0]["param"], color=text2)
+        ax.set_ylabel("exact payload decoded (fraction)", color=text2)
         ax.set_ylim(-0.02, 1.02)
-        ax.grid(alpha=0.3)
-        ax.set_title(f"{name}  [SYNTHETIC, n={ss[0]['transmissions']} per point, 95% Wilson]", fontsize=9)
-        ax.legend(fontsize=8)
+        ax.grid(alpha=0.25, lw=0.6)
+        for sp in ("top", "right"):
+            ax.spines[sp].set_visible(False)
+        for sp in ("left", "bottom"):
+            ax.spines[sp].set_color("#bbbbbb")
+        ax.tick_params(colors=text2, labelsize=8)
+        ax.set_title(f"{name}  [SYNTHETIC, n={ss[0]['transmissions']} per point, 95% Wilson]", fontsize=9,
+                     color=text1)
+        if len(rec) > 1:
+            ax.legend(fontsize=8, frameon=False, labelcolor=text1, loc="lower right")
         fig.tight_layout()
         p = out / f"{name}.png"
         fig.savefig(p)
