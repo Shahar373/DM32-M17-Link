@@ -74,3 +74,10 @@ Template from `docs/development/PARALLEL_SESSIONS.md`. The other sessions runnin
 - **Contracts:** `GATEWAY_INTEGRATION_CONTRACT.md` §2a (v1.1): baseline default, opt-in modem, fallback, and a
   `receiver` status block. The existing v1 imports are unchanged.
 - **Hot files touched:** none outside `sdr/`.
+
+## Coherent research session (branch `feature/sdr-coherent-research`)
+
+- **Done:** prototype receiver, three-receiver paired comparison, sensitivity, FER-floor re-measurement, reduced-state and native cost, characterisation tool, Hebrew recording checklist, diversity analysis (`docs/COHERENT_RESEARCH.md`). Corrected the MAC-count error in `COHERENT_DEMOD_ASSESSMENT.md`.
+- **Labels:** SYNTHETIC / HOST only. Nothing on the Pi, nothing on RF. Baseline remains the default; production untouched.
+- **Open:** acquisition at low SNR, streaming implementation, real DM32 recordings (operator), Pi measurement of any native version.
+- **Hot files touched:** none outside `sdr/`.

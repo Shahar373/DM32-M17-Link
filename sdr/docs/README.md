@@ -31,6 +31,8 @@ Every number here comes with a label:
 | [MULTIPATH_FADING.md](MULTIPATH_FADING.md) | developer | remaining losses in multipath and fading, by failure mode |
 | [RF_BANDWIDTH_REVIEW.md](RF_BANDWIDTH_REVIEW.md) | gateway session, operator | the 400 kHz `rx_rf_bandwidth` proposal (G6): model and measurement plan |
 | [FREQUENCY_CALIBRATION.md](FREQUENCY_CALIBRATION.md) | operator, developer | per-device frequency calibration without touching the device |
+| [COHERENT_RESEARCH.md](COHERENT_RESEARCH.md) | developer | EXPERIMENTAL offline coherent receiver: three-receiver comparison, sensitivity, cost, diversity (SYNTHETIC) |
+| [DM32_RECORDING_CHECKLIST_HE.md](DM32_RECORDING_CHECKLIST_HE.md) | operator (Hebrew) | receive-only recording checklist for characterising the DM32 transmitter |
 | [../pi/README_HE.md](../pi/README_HE.md) | operator (Hebrew) | Raspberry Pi receive-only validation package, exact commands |
 
 Machine-readable results are in [`../results`](../results), and the stage status is in [`../ROADMAP.md`](../ROADMAP.md).

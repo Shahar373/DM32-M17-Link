@@ -61,3 +61,10 @@ No stage is PI_VERIFIED or HARDWARE_VERIFIED. No hardware was used in this sessi
 2. **An equaliser or diversity for long multipath.** Both receivers fail at 200 µs / −3 dB; it is a channel limit for
    the discriminator (S20). Repetition at the application layer is the cheapest fix for fading losses.
 3. **Per-device calibration from SDR-PL-05.** It narrows the AFC search and moves the channel off the band edge.
+
+## S25 - experimental coherent receiver (research branch `feature/sdr-coherent-research`)
+
+Offline prototype in `sdr/research/coherent/` (never imported by production). SYNTHETIC: about 3 dB over the modem at 50 % success,
+robust to CFO / audio-path filter / clock error, no false payloads; weak points are acquisition below Es/N0 9 dB and a deviation mismatch above 5 %.
+The earlier 3-5 % PSP floor did not reproduce with the real FEC chain. `L = 2` reduced state fails; M = 16 survivors lose nothing measurable.
+Next, and blocked on the operator: high-SNR DM32 recordings (`DM32_RECORDING_CHECKLIST_HE.md`) -> `coherent.characterize`. See `docs/COHERENT_RESEARCH.md`.
