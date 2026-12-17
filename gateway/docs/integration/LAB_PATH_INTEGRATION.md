@@ -63,7 +63,17 @@ description) so each value can be compared. A different value is not a bug: it i
    and "continuous" needs a longer run on top (the PL-16 count is a start, not a soak).
 6. Only then: Telegram live mode on the Pi (an explicit operator decision), voice, location, the 24 h soak (PI-5).
 
-## 5. Open points that this report does not settle
+## 5. Note from the SDR session (information; PR 32, not merged)
+
+- A single Pluto is opened **once**, for receive and transmit together. The gateway does this (one `PlutoDevice`, and
+  the device lock refuses a second program, PL-9). Do not run an `m17link_sdr` `pluto_iio` source (receive only) and a
+  separate transmit process on the same Pluto while the gateway runs.
+- The Pluto lists a minimum sample rate of 2.08 MS/s but accepts 1 MS/s (the SDR session's HAL reports the effective
+  minimum, about 65 kS/s). The gateway sets 1 MS/s directly and its configuration allows 521 kS/s and up, so nothing
+  changes here. This comes from the SDR session's reading of the operator's report; the gateway has not checked it
+  on hardware.
+
+## 6. Open points that this report does not settle
 
 - **Channel state on the Pluto.** With the baseline receiver the channel state comes from the decoder's carrier flag,
   which sees only M17 and is known only while IQ flows (G1: unknown means no transmission). With the opt-in modem
