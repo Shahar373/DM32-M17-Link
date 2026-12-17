@@ -1,0 +1,9 @@
+sweep,param,value,receiver,trials,transmissions,decoded_ok,success_rate,wrong_payload,missed,duplicates,crc_fail,lsf_fail,sync_time_ms_median,decode_latency_ms_median,x_realtime,ci95_lo,ci95_hi
+adjacent_m17_12k5_rel_db,interferers,"[{'kind': 'm17', 'offset_hz': 12500, 'rel_db': 0}]",baseline,50,50,50,1.0,0,0,0,0,0,42.49,46.28,44.6,0.9286,1.0
+adjacent_m17_12k5_rel_db,interferers,"[{'kind': 'm17', 'offset_hz': 12500, 'rel_db': 0}]",modem,50,50,50,1.0,0,0,0,0,0,42.57,103.67,31.0,0.9286,1.0
+adjacent_m17_12k5_rel_db,interferers,"[{'kind': 'm17', 'offset_hz': 12500, 'rel_db': 10}]",baseline,50,50,50,1.0,0,0,0,1,0,42.49,84.78,48.4,0.9286,1.0
+adjacent_m17_12k5_rel_db,interferers,"[{'kind': 'm17', 'offset_hz': 12500, 'rel_db': 10}]",modem,50,50,50,1.0,0,0,0,1,0,42.57,106.78,33.8,0.9286,1.0
+adjacent_m17_12k5_rel_db,interferers,"[{'kind': 'm17', 'offset_hz': 12500, 'rel_db': 20}]",baseline,50,50,50,1.0,0,0,0,0,0,42.49,83.41,47.5,0.9286,1.0
+adjacent_m17_12k5_rel_db,interferers,"[{'kind': 'm17', 'offset_hz': 12500, 'rel_db': 20}]",modem,50,50,50,1.0,0,0,0,0,0,42.57,103.78,32.9,0.9286,1.0
+adjacent_m17_12k5_rel_db,interferers,"[{'kind': 'm17', 'offset_hz': 12500, 'rel_db': 30}]",baseline,50,50,50,1.0,0,0,0,1,0,42.49,87.81,46.9,0.9286,1.0
+adjacent_m17_12k5_rel_db,interferers,"[{'kind': 'm17', 'offset_hz': 12500, 'rel_db': 30}]",modem,50,50,50,1.0,0,0,0,2,0,42.57,119.32,32.6,0.9286,1.0

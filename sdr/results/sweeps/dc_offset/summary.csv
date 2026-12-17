@@ -1,0 +1,9 @@
+sweep,param,value,receiver,trials,transmissions,decoded_ok,success_rate,wrong_payload,missed,duplicates,crc_fail,lsf_fail,sync_time_ms_median,decode_latency_ms_median,x_realtime,ci95_lo,ci95_hi
+dc_offset,dc,0j,baseline,33,33,33,1.0,0,0,0,0,0,42.49,91.98,48.2,0.8957,1.0
+dc_offset,dc,0j,modem,33,33,33,1.0,0,0,0,0,0,42.58,123.31,33.7,0.8957,1.0
+dc_offset,dc,(0.05+0.05j),baseline,33,33,33,1.0,0,0,0,0,0,42.49,28.96,48.9,0.8957,1.0
+dc_offset,dc,(0.05+0.05j),modem,33,33,32,0.9697,0,1,0,0,0,42.57,44.02,33.8,0.8468,0.9946
+dc_offset,dc,(0.3+0j),baseline,33,33,33,1.0,0,0,0,0,0,42.49,9.42,47.9,0.8957,1.0
+dc_offset,dc,(0.3+0j),modem,33,33,33,1.0,0,0,0,0,0,42.57,106.8,33.2,0.8957,1.0
+dc_offset,dc,(0.5+0j),baseline,33,33,33,1.0,0,0,0,0,0,42.49,53.88,49.0,0.8957,1.0
+dc_offset,dc,(0.5+0j),modem,33,33,33,1.0,0,0,0,1,0,42.57,141.45,33.9,0.8957,1.0

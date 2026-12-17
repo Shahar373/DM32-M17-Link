@@ -1,0 +1,285 @@
+{
+ "label": "SYNTHETIC",
+ "machine": "Linux-6.18.44-fc-v2771-x86_64-with-glibc2.39",
+ "python": "3.13.18",
+ "sweep": "fading_hz",
+ "param": "fading_hz",
+ "trials": 100,
+ "seed": 2026,
+ "rate": 250000.0,
+ "offset_hz": 50000.0,
+ "receivers": [
+  "baseline",
+  "modem"
+ ],
+ "base": {
+  "cnr_db": "15"
+ },
+ "command": "sdr/benchmarks/run_sweeps.py --trials 100",
+ "summary": [
+  {
+   "sweep": "fading_hz",
+   "param": "fading_hz",
+   "value": 0.5,
+   "receiver": "baseline",
+   "trials": 100,
+   "transmissions": 100,
+   "decoded_ok": 90,
+   "success_rate": 0.9,
+   "ci95": [
+    0.8256,
+    0.9448
+   ],
+   "wrong_payload": 0,
+   "missed": 10,
+   "duplicates": 0,
+   "crc_fail": 4,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.49,
+   "decode_latency_ms_median": 78.62,
+   "x_realtime": 44.5
+  },
+  {
+   "sweep": "fading_hz",
+   "param": "fading_hz",
+   "value": 0.5,
+   "receiver": "modem",
+   "trials": 100,
+   "transmissions": 100,
+   "decoded_ok": 90,
+   "success_rate": 0.9,
+   "ci95": [
+    0.8256,
+    0.9448
+   ],
+   "wrong_payload": 0,
+   "missed": 10,
+   "duplicates": 0,
+   "crc_fail": 4,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.57,
+   "decode_latency_ms_median": 103.19,
+   "x_realtime": 31.2
+  },
+  {
+   "sweep": "fading_hz",
+   "param": "fading_hz",
+   "value": 1,
+   "receiver": "baseline",
+   "trials": 100,
+   "transmissions": 100,
+   "decoded_ok": 75,
+   "success_rate": 0.75,
+   "ci95": [
+    0.657,
+    0.8245
+   ],
+   "wrong_payload": 0,
+   "missed": 25,
+   "duplicates": 0,
+   "crc_fail": 8,
+   "lsf_fail": 1,
+   "sync_time_ms_median": 42.49,
+   "decode_latency_ms_median": 82.07,
+   "x_realtime": 41.0
+  },
+  {
+   "sweep": "fading_hz",
+   "param": "fading_hz",
+   "value": 1,
+   "receiver": "modem",
+   "trials": 100,
+   "transmissions": 100,
+   "decoded_ok": 77,
+   "success_rate": 0.77,
+   "ci95": [
+    0.6785,
+    0.8416
+   ],
+   "wrong_payload": 0,
+   "missed": 23,
+   "duplicates": 0,
+   "crc_fail": 7,
+   "lsf_fail": 1,
+   "sync_time_ms_median": 42.58,
+   "decode_latency_ms_median": 133.28,
+   "x_realtime": 29.0
+  },
+  {
+   "sweep": "fading_hz",
+   "param": "fading_hz",
+   "value": 5,
+   "receiver": "baseline",
+   "trials": 100,
+   "transmissions": 100,
+   "decoded_ok": 60,
+   "success_rate": 0.6,
+   "ci95": [
+    0.502,
+    0.6906
+   ],
+   "wrong_payload": 0,
+   "missed": 40,
+   "duplicates": 0,
+   "crc_fail": 24,
+   "lsf_fail": 5,
+   "sync_time_ms_median": 42.49,
+   "decode_latency_ms_median": 71.68,
+   "x_realtime": 44.1
+  },
+  {
+   "sweep": "fading_hz",
+   "param": "fading_hz",
+   "value": 5,
+   "receiver": "modem",
+   "trials": 100,
+   "transmissions": 100,
+   "decoded_ok": 65,
+   "success_rate": 0.65,
+   "ci95": [
+    0.5525,
+    0.7364
+   ],
+   "wrong_payload": 0,
+   "missed": 35,
+   "duplicates": 0,
+   "crc_fail": 21,
+   "lsf_fail": 3,
+   "sync_time_ms_median": 42.58,
+   "decode_latency_ms_median": 107.03,
+   "x_realtime": 30.8
+  },
+  {
+   "sweep": "fading_hz",
+   "param": "fading_hz",
+   "value": 10,
+   "receiver": "baseline",
+   "trials": 100,
+   "transmissions": 100,
+   "decoded_ok": 70,
+   "success_rate": 0.7,
+   "ci95": [
+    0.6041,
+    0.7811
+   ],
+   "wrong_payload": 0,
+   "missed": 30,
+   "duplicates": 0,
+   "crc_fail": 13,
+   "lsf_fail": 8,
+   "sync_time_ms_median": 42.49,
+   "decode_latency_ms_median": 74.75,
+   "x_realtime": 42.7
+  },
+  {
+   "sweep": "fading_hz",
+   "param": "fading_hz",
+   "value": 10,
+   "receiver": "modem",
+   "trials": 100,
+   "transmissions": 100,
+   "decoded_ok": 75,
+   "success_rate": 0.75,
+   "ci95": [
+    0.657,
+    0.8245
+   ],
+   "wrong_payload": 0,
+   "missed": 25,
+   "duplicates": 0,
+   "crc_fail": 10,
+   "lsf_fail": 7,
+   "sync_time_ms_median": 42.58,
+   "decode_latency_ms_median": 98.22,
+   "x_realtime": 29.9
+  },
+  {
+   "sweep": "fading_hz",
+   "param": "fading_hz",
+   "value": 20,
+   "receiver": "baseline",
+   "trials": 100,
+   "transmissions": 100,
+   "decoded_ok": 65,
+   "success_rate": 0.65,
+   "ci95": [
+    0.5525,
+    0.7364
+   ],
+   "wrong_payload": 0,
+   "missed": 35,
+   "duplicates": 0,
+   "crc_fail": 17,
+   "lsf_fail": 9,
+   "sync_time_ms_median": 42.49,
+   "decode_latency_ms_median": 100.63,
+   "x_realtime": 43.6
+  },
+  {
+   "sweep": "fading_hz",
+   "param": "fading_hz",
+   "value": 20,
+   "receiver": "modem",
+   "trials": 100,
+   "transmissions": 100,
+   "decoded_ok": 76,
+   "success_rate": 0.76,
+   "ci95": [
+    0.6677,
+    0.8331
+   ],
+   "wrong_payload": 0,
+   "missed": 24,
+   "duplicates": 0,
+   "crc_fail": 11,
+   "lsf_fail": 6,
+   "sync_time_ms_median": 42.58,
+   "decode_latency_ms_median": 114.66,
+   "x_realtime": 30.4
+  },
+  {
+   "sweep": "fading_hz",
+   "param": "fading_hz",
+   "value": 50,
+   "receiver": "baseline",
+   "trials": 100,
+   "transmissions": 100,
+   "decoded_ok": 57,
+   "success_rate": 0.57,
+   "ci95": [
+    0.4722,
+    0.6627
+   ],
+   "wrong_payload": 0,
+   "missed": 43,
+   "duplicates": 0,
+   "crc_fail": 21,
+   "lsf_fail": 16,
+   "sync_time_ms_median": 42.49,
+   "decode_latency_ms_median": 88.23,
+   "x_realtime": 45.0
+  },
+  {
+   "sweep": "fading_hz",
+   "param": "fading_hz",
+   "value": 50,
+   "receiver": "modem",
+   "trials": 100,
+   "transmissions": 100,
+   "decoded_ok": 65,
+   "success_rate": 0.65,
+   "ci95": [
+    0.5525,
+    0.7364
+   ],
+   "wrong_payload": 0,
+   "missed": 35,
+   "duplicates": 0,
+   "crc_fail": 13,
+   "lsf_fail": 12,
+   "sync_time_ms_median": 42.57,
+   "decode_latency_ms_median": 110.06,
+   "x_realtime": 31.3
+  }
+ ]
+}

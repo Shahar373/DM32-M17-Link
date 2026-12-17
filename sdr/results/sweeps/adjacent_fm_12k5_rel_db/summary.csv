@@ -1,0 +1,11 @@
+sweep,param,value,receiver,trials,transmissions,decoded_ok,success_rate,wrong_payload,missed,duplicates,crc_fail,lsf_fail,sync_time_ms_median,decode_latency_ms_median,x_realtime,ci95_lo,ci95_hi
+adjacent_fm_12k5_rel_db,interferers,"[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 0}]",baseline,50,50,50,1.0,0,0,0,0,0,42.49,77.77,43.6,0.9286,1.0
+adjacent_fm_12k5_rel_db,interferers,"[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 0}]",modem,50,50,50,1.0,0,0,0,0,0,42.57,96.47,30.3,0.9286,1.0
+adjacent_fm_12k5_rel_db,interferers,"[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 10}]",baseline,50,50,50,1.0,0,0,0,0,0,42.49,72.12,44.1,0.9286,1.0
+adjacent_fm_12k5_rel_db,interferers,"[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 10}]",modem,50,50,50,1.0,0,0,0,1,0,42.57,89.15,30.5,0.9286,1.0
+adjacent_fm_12k5_rel_db,interferers,"[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 20}]",baseline,50,50,50,1.0,0,0,0,0,0,42.49,96.14,43.9,0.9286,1.0
+adjacent_fm_12k5_rel_db,interferers,"[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 20}]",modem,50,50,50,1.0,0,0,0,1,0,42.57,119.25,30.9,0.9286,1.0
+adjacent_fm_12k5_rel_db,interferers,"[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 30}]",baseline,50,50,50,1.0,0,0,0,1,0,42.49,105.08,44.5,0.9286,1.0
+adjacent_fm_12k5_rel_db,interferers,"[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 30}]",modem,50,50,50,1.0,0,0,0,0,0,42.57,123.02,30.7,0.9286,1.0
+adjacent_fm_12k5_rel_db,interferers,"[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 40}]",baseline,50,50,46,0.92,0,4,0,2,0,42.49,109.91,43.8,0.8116,0.9685
+adjacent_fm_12k5_rel_db,interferers,"[{'kind': 'noise_fm', 'offset_hz': 12500, 'rel_db': 40}]",modem,50,50,48,0.96,0,2,0,0,0,42.57,109.91,29.4,0.8654,0.989
