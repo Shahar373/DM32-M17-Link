@@ -72,7 +72,8 @@ class Subscription:
     async def get(self, timeout: float | None = None) -> Event:
         if timeout is None:
             return await self.q.get()
-        return await asyncio.wait_for(self.q.get(), timeout)
+        from ..aio import wait_within
+        return await wait_within(self.q.get(), timeout)
 
     def close(self) -> None:
         self.bus._subs.discard(self)

@@ -21,6 +21,7 @@ import os
 import threading
 import time
 
+from ...aio import wait_within
 from ...config import Config
 from ..base import Capabilities, Identity, RadioBackend, RadioError, RxFrame, SignalReport, TxFrame, TxResult
 
@@ -191,7 +192,7 @@ class Dm32SerialBackend(RadioBackend):
         prev = self.state
         self.set_state("tx")
         try:
-            st, err = await asyncio.wait_for(fut, timeout=frame.airtime_s + 20.0)
+            st, err = await wait_within(fut, frame.airtime_s + 20.0)
         except asyncio.TimeoutError:
             self._pending.pop(local, None)
             st, err = "failed", "no result from the radio in time (state unknown)"

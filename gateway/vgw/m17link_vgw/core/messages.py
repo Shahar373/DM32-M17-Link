@@ -42,6 +42,7 @@ import hashlib
 import json
 import time
 
+from ..aio import stop_task, wait_event
 from ..config import Config, norm_callsign
 from ..events import EventBus
 from ..radio.base import RxFrame, TxFrame
@@ -250,22 +251,14 @@ class MessageService:
 
     async def stop(self) -> None:
         t, self._task = self._task, None
-        if t:
-            t.cancel()
-            try:
-                await t
-            except (asyncio.CancelledError, Exception):  # noqa: BLE001
-                pass
+        await stop_task(t)
 
     def kick(self) -> None:
         self._wake.set()
 
     async def _run(self) -> None:
         while True:
-            try:
-                await asyncio.wait_for(self._wake.wait(), 1.0)
-            except asyncio.TimeoutError:
-                pass
+            await wait_event(self._wake, 1.0)
             self._wake.clear()
             try:
                 await self.process()

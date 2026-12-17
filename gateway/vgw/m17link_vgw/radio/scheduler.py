@@ -21,6 +21,7 @@ import itertools
 import time
 from dataclasses import dataclass, field
 
+from ..aio import stop_task, wait_within
 from ..events import EventBus
 from .base import RadioBackend, TxFrame, TxResult
 from .txgate import GateDecision, TxGate
@@ -92,12 +93,7 @@ class RadioScheduler:
 
     async def stop(self) -> None:
         t, self._task = self._task, None
-        if t:
-            t.cancel()
-            try:
-                await t
-            except (asyncio.CancelledError, Exception):  # noqa: BLE001
-                pass
+        await stop_task(t)
         while not self._q.empty():
             j = self._q.get_nowait()
             if not j.fut.done():
@@ -215,7 +211,8 @@ class RadioScheduler:
         t_key = time.time()
         task = asyncio.ensure_future(self.backend.transmit(f))
         try:
-            res = await asyncio.wait_for(asyncio.shield(task), f.airtime_s + TX_WATCHDOG_MARGIN_S)
+            # never cancelled on timeout: the driver call is left to finish (and key down) by itself
+            res = await wait_within(task, f.airtime_s + TX_WATCHDOG_MARGIN_S, cancel_on_timeout=False)
         except asyncio.TimeoutError:
             self._stuck(f, task, t_key)
             res = TxResult(False, t_key, time.time(), 0.0,

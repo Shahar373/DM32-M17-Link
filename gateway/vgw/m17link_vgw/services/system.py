@@ -17,6 +17,8 @@ import socket
 import subprocess
 import time
 
+from ..aio import stop_task, wait_within
+
 
 class SystemMonitor:
     def __init__(self, data_dir: str):
@@ -208,7 +210,7 @@ def tailscale_status() -> dict:
 async def tcp_probe(host: str, port: int, timeout: float = 3.0) -> tuple[bool, float | None, str]:
     t0 = time.perf_counter()
     try:
-        _, w = await asyncio.wait_for(asyncio.open_connection(host, port), timeout)
+        _, w = await wait_within(asyncio.open_connection(host, port), timeout)
         w.close()
         try:
             await w.wait_closed()
@@ -242,12 +244,7 @@ class NetworkMonitor:
 
     async def stop(self) -> None:
         t, self._task = self._task, None
-        if t:
-            t.cancel()
-            try:
-                await t
-            except (asyncio.CancelledError, Exception):  # noqa: BLE001
-                pass
+        await stop_task(t)
 
     async def check(self) -> bool:
         if self.world is not None:

@@ -15,6 +15,7 @@ import os
 import time
 
 from .. import __version__
+from ..aio import stop_task
 from ..config import Config
 from ..events import EventBus
 from ..location import LocationService
@@ -145,12 +146,7 @@ class Gateway:
             return                       # stopped already
         self.running = False
         for t in self._tasks:
-            t.cancel()
-        for t in self._tasks:
-            try:
-                await t
-            except (asyncio.CancelledError, Exception):  # noqa: BLE001
-                pass
+            await stop_task(t)
         if self.telegram:
             await self.live.stop()
             await self.telegram.stop()

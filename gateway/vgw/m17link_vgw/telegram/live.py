@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import time
 
+from ..aio import stop_task, wait_event
 from .transport import TelegramError
 
 
@@ -46,19 +47,11 @@ class LiveLocationManager:
 
     async def stop(self) -> None:
         t, self._task = self._task, None
-        if t:
-            t.cancel()
-            try:
-                await t
-            except (asyncio.CancelledError, Exception):  # noqa: BLE001
-                pass
+        await stop_task(t)
 
     async def _run(self) -> None:
         while True:
-            try:
-                await asyncio.wait_for(self._wake.wait(), 5.0)
-            except asyncio.TimeoutError:
-                pass
+            await wait_event(self._wake, 5.0)
             self._wake.clear()
             try:
                 await self.reconcile()

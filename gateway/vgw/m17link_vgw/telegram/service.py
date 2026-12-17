@@ -27,6 +27,7 @@ import collections
 import json
 import time
 
+from ..aio import stop_task, wait_event
 from ..config import Config, TelegramRoute
 from ..events import EventBus
 from ..storage import Database, new_id
@@ -84,12 +85,7 @@ class TelegramService:
 
     async def stop(self) -> None:
         for t in self._tasks:
-            t.cancel()
-        for t in self._tasks:
-            try:
-                await t
-            except (asyncio.CancelledError, Exception):  # noqa: BLE001
-                pass
+            await stop_task(t)
         self._tasks = []
         await self.api.close()
         self._set("stopped")
@@ -403,10 +399,7 @@ class TelegramService:
 
     async def _outbox(self) -> None:
         while True:
-            try:
-                await asyncio.wait_for(self._wake.wait(), 1.0)
-            except asyncio.TimeoutError:
-                pass
+            await wait_event(self._wake, 1.0)
             self._wake.clear()
             try:
                 await self.flush()

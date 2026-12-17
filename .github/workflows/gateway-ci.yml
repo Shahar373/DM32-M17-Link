@@ -56,7 +56,7 @@ jobs:
           pip install -r gateway/vgw/requirements.txt -r sdr/requirements.txt pytest pytest-asyncio httpx
           pip install --no-deps -e gateway -e station_map -e gateway/vgw
       - name: Gateway tests (unit + integration)
-        run: python -m pytest -q gateway/tests -m "not endurance"
+        run: python -m pytest -q gateway/tests -m "not endurance" -o faulthandler_timeout=120
       - name: Configuration examples
         run: |
           python -m m17link_vgw check-config --config gateway/vgw/m17link_vgw/config/example.toml > /dev/null

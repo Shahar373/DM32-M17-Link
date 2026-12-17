@@ -17,6 +17,7 @@ import time
 
 import numpy as np
 
+from ...aio import stop_task
 from ...config import Config
 from ...sim import SimWorld
 from ..base import Capabilities, Identity, RadioBackend, RxFrame, TxFrame, TxResult
@@ -68,12 +69,7 @@ class SimulatorBackend(RadioBackend):
 
     async def stop(self) -> None:
         t, self._task = self._task, None
-        if t:
-            t.cancel()
-            try:
-                await t
-            except (asyncio.CancelledError, Exception):  # noqa: BLE001
-                pass
+        await stop_task(t)
         self.set_state("stopped")
 
     async def _run(self) -> None:
