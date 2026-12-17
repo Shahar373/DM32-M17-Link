@@ -4,8 +4,10 @@
 
 - **Operator hardware report (2026-12-17), documentation only:** the lab path (Pi 5, Pluto Rev.C, DM32-UV on RC1) is
   recorded as LAB_VERIFIED in both directions, in the hardware matrix (LAB-1…LAB-9, PL-1/2/4 revised, new PL-14…PL-16)
-  and in [LAB_PATH_INTEGRATION](docs/integration/LAB_PATH_INTEGRATION.md). It is not a validation of this gateway, and
-  continuous half-duplex switching and bidirectional operation are explicitly not claimed.
+  and in [LAB_PATH_INTEGRATION](docs/integration/LAB_PATH_INTEGRATION.md). It is not a validation of this gateway.
+  A second report (a short supervised half-duplex demonstration by the lab bridge, 3 TX cycles, TX function 1669 ms
+  mean) is recorded as LAB-10…LAB-14 with the lab parameters compared against the gateway's. Long-term reliability,
+  automatic acknowledgements and production readiness are explicitly not claimed.
 
 - **G1, listen before talk:** only a fresh (≤ 2 s), consistent, plain-boolean idle report clears the channel.
   - Unknown, stale, inconsistent, disconnected or raising reports block transmission; the message waits and the

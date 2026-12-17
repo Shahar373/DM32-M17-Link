@@ -93,8 +93,12 @@ Only files under `gateway/` (`gateway/vgw/`, `gateway/frontend/`, `gateway/tests
 
 LAB_VERIFIED, by the operator's lab scripts and **not by this gateway**: DM32 → Pluto → Pi → Telegram (10/10 Hebrew
 messages), Telegram → Pi → Pluto → DM32 (one message), pyadi-iio reception at 1 MSPS, one 242000-sample TX burst
-(Pi 5, Pluto Rev.C fw 0.32, pyadi-iio 0.0.17, DM32-UV on RC1). **Not validated:** continuous half-duplex switching,
-the production gateway on the Pi, continuous bidirectional operation. The matrix rows are LAB-1…LAB-9 and PL-14…PL-16;
+(Pi 5, Pluto Rev.C fw 0.32, pyadi-iio 0.0.17, DM32-UV on RC1). A later short supervised
+half-duplex demonstration by the lab bridge (3 TX cycles, listen before talk, the real Telegram Bot API; matrix
+LAB-10…LAB-14) is recorded as the operator's HARDWARE_VERIFIED for that bridge only. **Not validated:** long-term
+reliability, automatic delivery acknowledgements, production readiness, and the production gateway on the Pi. Open
+decisions D1 (TX sample rate 1.2 MS/s in the lab, one rate in the gateway) and D2 (manual RX gain) are in
+LAB_PATH_INTEGRATION §3a. The matrix rows are LAB-1…LAB-9 and PL-14…PL-16;
 the integration order is in [LAB_PATH_INTEGRATION](docs/integration/LAB_PATH_INTEGRATION.md). The evidence files are
 not yet attached.
 

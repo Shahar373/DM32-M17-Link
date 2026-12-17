@@ -13,8 +13,12 @@ direct IIO, a DM32-UV on RC1. No Windows computer in the signal path.
 - Telegram → Pi → Pluto → DM32: one real message received and confirmed.
 - pyadi-iio reception at 1 MSPS, and one physical TX burst of 242000 encoded IQ samples.
 
-Each direction was proven on its own, by the lab scripts. **Not proven:** continuous half-duplex switching, the
-production gateway on the Pi, and therefore continuous bidirectional operation. The matrix rows are
+Each direction was first proven on its own. A later, short supervised demonstration by the operator's lab bridge ran
+single-frequency half-duplex with listen before talk and the real Telegram Bot API: 4 DM32 messages decoded, 4 Telegram
+deliveries accepted, 3 Telegram messages transmitted, 3 automatic returns to receive, with real reception after every
+transmission and no manual step between messages (matrix LAB-10…LAB-14). **Not proven:** long-term reliability, automatic
+delivery acknowledgements, production readiness, and anything about the gateway application on the Pi. The selected
+architecture is single-frequency half-duplex; full duplex is out of scope. The matrix rows are
 [LAB-1…LAB-9](../hardware/HARDWARE_VALIDATION_MATRIX.md).
 
 ## 2. What is already the same in the gateway
@@ -30,22 +34,43 @@ session has not read).
 | Transmit path | text as an M17 SMS (type 0x05, UTF-8, one NUL); 161666 to 241666 samples at 1 MS/s for short texts (SYNTHETIC) | 242000 samples |
 | Safety | `tx_enabled = false`, admin arm, TX gate, airtime budgets, listen before talk, TX watchdog | the lab scripts' own procedure |
 
-## 3. What must be compared before the gateway can be trusted on the Pi
+## 3. Lab values against the gateway's (filled in from the operator's second report)
 
-The lab scripts are not in the repository and nothing about them is assumed. The operator should attach them (or a
-description) so each value can be compared. A different value is not a bug: it is a question for the next step.
+The lab scripts are not in the repository and nothing about them is assumed beyond what the operator reported. A
+different value is not a bug: it is a question for the next step. Lab column: the short supervised half-duplex
+demonstration (see the matrix, LAB-10…LAB-14).
 
-| Parameter | Gateway default | Lab value (operator to fill in) | Why it matters |
+| Parameter | Gateway | Lab | Note |
 |---|---|---|---|
-| RX frequency correction | `rx_freq_correction_hz = 0` | | the +3600 Hz of one lab Pluto is hardware-specific, never a default; sign convention in `config/example.toml` |
-| TX frequency correction | `tx_freq_correction_hz = 0` | | the DM32 must decode the gateway's burst |
-| LO offset | `lo_offset_hz = 100000` | | where the channel sits in the baseband |
-| RX gain mode and gain | `slow_attack`, 40 dB | | decode reliability |
-| TX attenuation | `-30 dB` | | the first transmission goes into a dummy load or a legal test setup at the lowest power |
-| RF bandwidth | 200 kHz (SDR review) | | unmeasured (SDR-PL-04) |
-| RX buffer size | 50 ms | | overruns at 1 MS/s |
-| TX buffer | non-cyclic, LO powered down between bursts | | no carrier left on after a burst |
-| Burst edges | raised-cosine ramps from `m17link_sdr` `shape()` when present | | one more difference from a raw burst |
+| Channel | `frequency_hz`, default 433475000 | 431850000 Hz | configuration only |
+| RX sample rate | `pluto.sample_rate`, 1000000 | 1000000 | same |
+| **TX sample rate** | the same `pluto.sample_rate` (one value for the device and the modulator) | **1200000** | **differs.** The gateway has no separate TX rate. See decision D1 |
+| RX LO offset | `lo_offset_hz = 100000` (RX tuned that far below the channel) | −50000 Hz | the sign and meaning in the lab script are not known; compare with the convention in `config/example.toml` before setting anything |
+| TX frequency correction | `tx_freq_correction_hz = 0` | +3600 Hz | hardware-specific to this Pluto, never a default; the gateway's sign convention is in `config/example.toml` |
+| RX frequency correction | `rx_freq_correction_hz = 0` | not reported | ask the operator |
+| RF bandwidth | 200000 | 200000 | same |
+| **RX gain** | `slow_attack` (AGC), 40 dB | **manual, 40 dB** | **differs.** `rx_gain_mode = "manual"` is already supported by the gateway; see decision D2 |
+| AFC | opt-in `receiver = "modem"` (baseline has none) | enabled | the gateway's default receiver has no AFC |
+| Noise reference | baseline: the decoder's carrier flag; modem: the ActivityDetector's own noise-floor estimate | local, 18–35 kHz | the lab's estimate is its own; not the same code |
+| Listen before talk | G1: only a fresh, consistent, known idle report clears the channel | enabled | same intent |
+| TX attenuation | `-30 dB` | not reported | ask the operator |
+| TX function time | scheduler records TX time | 1669 ms mean (1654…1684, 3 samples) | the lab figure is the TX function only |
+
+## 3a. Decisions this needs (nothing is changed before the operator or the owner chooses)
+
+- **D1, TX sample rate.** The lab transmitted at 1.2 MS/s and received at 1 MS/s. The AD936x shares one sample-rate
+  setting between RX and TX, so the lab bridge must change it between receiving and transmitting; that would belong to the
+  1.67 s TX time. The gateway keeps one rate. Options: keep 1 MS/s for both (what the gateway does; the first Pi run will
+  show whether the DM32 decodes it), or add a per-direction rate with a switch step. Adding the switch changes the
+  half-duplex sequence, so it needs the lab script to be read first. Not implemented.
+- **D2, RX gain mode.** The report ties the end of the persistent busy channel to *manual* gain together with a local
+  noise-floor estimate; the AGC hypothesis is still open. The gateway default stays `slow_attack` (one lab Pluto is not a
+  reason to change a default). For PL-14 the operator can set `rx_gain_mode = "manual"` in their own config and record
+  which receiver was used; if the channel then reads busy without cause, try the opt-in modem receiver, which estimates
+  its own noise floor.
+- **D3, what "acknowledgement" means.** The lab bridge has none. The gateway's selected architecture (addressed delivery
+  acknowledgements, bounded retries, duplicate suppression) is implemented and SIMULATION_VERIFIED; no part of it has met
+  a radio. A Telegram "delivery accepted" is the Bot API accepting a message, not delivery to a person or to a radio.
 
 ## 4. Order of integration (each step keeps every safety control)
 

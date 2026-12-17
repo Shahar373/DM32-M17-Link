@@ -15,7 +15,7 @@ unit, setup, log or capture.
 | HOST_VERIFIED | passed on the development machine (x86_64), including SYNTHETIC IQ/audio |
 | PI_VERIFIED | passed on a Raspberry Pi |
 | HARDWARE_VERIFIED | passed with real radio/SDR hardware, by this gateway application |
-| LAB_VERIFIED | passed with real hardware by the operator's laboratory scripts (not this gateway); operator-reported, files not yet attached. Proves the physical path, not the gateway code |
+| LAB_VERIFIED | passed with real hardware by the operator's laboratory scripts or bridge (not this gateway); operator-reported, files not yet attached. Proves the physical path, not the gateway code. The operator classifies the short half-duplex demonstration (LAB-10…LAB-14) as HARDWARE_VERIFIED for the independent lab bridge; in this matrix it keeps the LAB tag so it is never read as a result of the gateway application |
 | BLOCKED | cannot be done in this session |
 
 **Rules for every hardware step** (repository [AGENTS.md](../../../AGENTS.md) and
@@ -47,12 +47,42 @@ direct IIO connection, DM32-UV running RC1. No Windows computer took part in sig
 
 | ID | Check | Status |
 |---|---|---|
-| LAB-6 | Continuous half-duplex switching (receive, transmit, receive again, repeatedly) | NOT VALIDATED |
+| LAB-6 | Half-duplex switching by the lab bridge | see LAB-10…LAB-14 below: a **short, supervised** demonstration (3 TX cycles); long-term operation NOT VALIDATED |
 | LAB-7 | The production gateway application on the Pi (service, API, queue, Telegram bot, TX gate, scheduler) | NOT VALIDATED |
-| LAB-8 | Continuous bidirectional operation | NOT VALIDATED; do not claim it |
-| LAB-9 | Voice over RF, location, ACK round trips through the gateway | NOT VALIDATED |
+| LAB-8 | Long-term reliability, soak, production readiness | NOT VALIDATED; do not claim it |
+| LAB-9 | Voice over RF, location, and **automatic delivery acknowledgements** (the lab bridge has none) | NOT VALIDATED |
 
-What the report moves in the Pluto table below: PL-1, PL-2 and PL-4 are now proven **physically** by the lab path; each
+### Short supervised half-duplex demonstration by the lab bridge (operator-reported, later 2026-12-17)
+
+Setup: the same Pi 5 and Pluto Rev.C (pyadi-iio 0.0.17), DM32-UV on RC1, the **real Telegram Bot API**, no Windows computer
+in the path. This is the operator's independent laboratory bridge script; it is **not** the production gateway.
+Single frequency, half-duplex, listen before talk; full duplex is out of scope.
+
+| Parameter | Lab value |
+|---|---|
+| Channel | 431850000 Hz |
+| RX sample rate / TX sample rate | 1000000 / 1200000 |
+| RX LO offset | −50000 Hz |
+| TX frequency correction | +3600 Hz (hardware-specific to this Pluto; **not** a default) |
+| RF bandwidth | 200000 Hz |
+| RX gain | manual, 40 dB |
+| AFC | enabled |
+| Noise reference | local, 18–35 kHz |
+| Listen before talk | enabled |
+
+| ID | Result | Status |
+|---|---|---|
+| LAB-10 | 4 real DM32 messages decoded; 4 Telegram API deliveries accepted (accepted by the API; not read receipts) | LAB_VERIFIED (HARDWARE_VERIFIED for the lab bridge) |
+| LAB-11 | 3 Telegram-originated messages received and encoded; 3 physical TX submissions completed | LAB_VERIFIED |
+| LAB-12 | 3 automatic returns to RX; real DM32 reception after every TX; no queue expiry, no persistent busy-channel lock, no process restart, no manual step between messages | LAB_VERIFIED (3 cycles: not a soak) |
+| LAB-13 | TX function time: 1669, 1654, 1684 ms (mean 1669 ms). This is the time of the TX function only, **not** the complete RX recovery interval | LAB_VERIFIED (3 samples; no distribution) |
+| LAB-14 | Finding: a local noise-floor estimate plus **manual** RX gain removed the persistent busy-channel behaviour seen earlier, in this short experiment. The earlier AGC hypothesis is still under investigation | observation, not a root cause |
+
+What this does **not** show: long-term reliability, automatic delivery acknowledgements (addressed ACKs, bounded retries and
+duplicate suppression are the selected architecture, not demonstrated here), production readiness, voice, location, or the
+gateway application. Three cycles say nothing about drift, load, weak signals, other stations or a busy band.
+
+What the reports move in the Pluto table below: PL-1, PL-2, PL-4 and the half-duplex step are now shown **physically** by the lab path; each
 still needs the same check run through the gateway before it can be HARDWARE_VERIFIED (see
 [LAB_PATH_INTEGRATION](../integration/LAB_PATH_INTEGRATION.md)).
 
@@ -97,7 +127,7 @@ still needs the same check run through the gateway before it can be HARDWARE_VER
 
 | PL-14 | The gateway (`backend = "pluto"`, `tx_enabled = false`) receives the same DM32 Hebrew messages that LAB-1 received, and forwards them to the (mock or the operator's own test) Telegram chat | NOT RUN: first gateway-on-Pi hardware step; compare with the lab result message by message | `radio.json`, the messages, the lab's correction value |
 | PL-15 | The gateway transmits one SMS (armed, lowest power, dummy load or a legal test setup) and the DM32 shows it | NOT RUN: needs PL-14 first; the TX gate stays on | arm record, TX log, DM32 screen |
-| PL-16 | Half-duplex switching through the gateway: receive, one transmit, receive again, 20 cycles; no self-decode, no stuck TX, receiver recovers | NOT RUN (LAB-6 is also open) | counters `blanked_samples`, `rx_invalid`, TX count, channel state after each cycle |
+| PL-16 | Half-duplex switching through the gateway: receive, one transmit, receive again, 20 cycles; no self-decode, no stuck TX, receiver recovers | NOT RUN. The lab bridge did 3 cycles (LAB-12); the gateway has none | counters `blanked_samples`, `rx_invalid`, TX count, channel state after each cycle |
 
 Step-by-step operator procedure for PL-1…PL-9 (receive-only steps first): [PLUTO_PATH_REVIEW.md §14](PLUTO_PATH_REVIEW.md).
 
