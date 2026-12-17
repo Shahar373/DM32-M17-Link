@@ -29,3 +29,17 @@ re-implement any DSP. Contract text: `sdr/docs/GATEWAY_INTEGRATION_CONTRACT.md` 
 `radio.json` → `health.modem.activity` (state, `measurement_age_s`, `busy`), `health.modem.afc` (`noise_floor_dbfs`,
 `cnr_est_db`, `clip_fraction`), the RX gain mode in the configuration, and `receiver.json` from `collect-evidence.sh`.
 Send them to the SDR session with the time. Do not change the mask, the thresholds or the gain mode mid-test.
+
+## D-10 Passband noise-floor estimator (SDR branch `feature/sdr-passband-noise-floor`, head `7d11f11`, not yet in develop)
+SYNTHETIC claims by the SDR session; the gateway only forwards and displays them. The SDR session owns the DSP.
+- Config `[radio] floor_estimator = "default" | "passband" | "wide"` (default `"default"`: nothing is passed, the SDR default
+  applies). If the installed `m17link_sdr` has no such parameter the request is ignored and `receiver_selection.floor_estimator.note`
+  says so (visible, not silent). Use `"wide"` once for the operator's A/B against the old behaviour.
+- The gateway calls `notify_gain_change()` after an `rx_gain_db` write through the config API (guarded; no-op if absent).
+  At device open the receiver is created after the gain is set, so no call is needed.
+- `counters()["afc"]` now carries `floor_reliable`, `floor_reference_bins`, `floor_correction_db`, `floor_resets`,
+  `floor_estimator`, `gain_notifications`. Unexpected `floor_resets` (more than the `gain_notifications` count) should be
+  logged by the operator in evidence collection (a broadband interferer can look like a gain step).
+- `floor_reliable == False` makes the SDR report the channel UNKNOWN, which the gateway treats as G1 (no transmission).
+  Nothing in G1 was weakened.
+- Verified: gateway suite 406 passed on develop's `sdr/`; the SDR-dependent tests also pass against the branch tree. Hardware: not verified (PL-17 stays open).

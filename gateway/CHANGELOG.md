@@ -124,3 +124,5 @@ Pluto path review with a hardware checklist; visual review package; queue policy
   - DM32 contract and firmware hand-off;
   - hardware validation matrix;
   - Hebrew installation and operator guides, Hebrew engineering report.
+
+- SDR passband noise-floor integration (pass-through `radio.floor_estimator`, `notify_gain_change()` after gain writes, extra `afc` diagnostics); sample-rate evaluation report (SYNTHETIC, no recommendation change: single `sample_rate`).
