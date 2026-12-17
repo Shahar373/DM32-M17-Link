@@ -1,0 +1,17 @@
+# M17Link SDR receive-only validation on a Raspberry Pi with an ADALM-PLUTO (sdr/pi/README_HE.md).
+# Copy, set channel_hz and allowed_sources, keep every "enabled" false. Nothing here is written to the device.
+[receiver]
+source = "pluto"
+soapy_args = "driver=plutosdr"
+channel_hz = 0                 # REQUIRED: the M17 channel in Hz, e.g. 433475000 (the validation refuses 0)
+sample_rate = 1000000          # as the gateway (1 MS/s)
+lo_offset_hz = 100000          # as the gateway (LO 100 kHz below the channel)
+gain_db = -1                   # -1: the device AGC (as the gateway's slow_attack)
+ppm = 0.0                      # session-only correction; from `calibration-show`, never written to the device
+bandwidth_hz = 0               # 0: leave the driver's analog bandwidth as it is (SDR-PL-04 compares 200k/250k/400k)
+
+[filters]
+allowed_sources = []           # your callsign(s); not needed when Telegram stays off
+
+[telegram]
+enabled = false                # MUST stay false for this validation

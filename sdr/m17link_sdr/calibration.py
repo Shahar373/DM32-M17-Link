@@ -303,3 +303,85 @@ def apply_profile(cfg: dict, profile: CalibrationProfile, *, replace: bool = Fal
             "applied_by": pid, "replaced": bool(rx0 or tx0),
             "afc_prior_hz": 0.0,
             "rule": "the profile corrects the LO once; the AFC estimates only the residual (its prior stays 0)"}
+
+
+# ---- several measurements of one device -----------------------------------------------------------------------------
+ENV_DIR = "M17LINK_CALIBRATION_DIR"
+
+
+def default_store_dir() -> pathlib.Path:
+    """Where profiles live when the operator does not name a directory: ``$M17LINK_CALIBRATION_DIR``, else
+    ``$XDG_CONFIG_HOME/m17link/calibration`` (``~/.config/m17link/calibration``). A host directory of the operator's,
+    never the repository, a production config or the device."""
+    import os
+    if os.environ.get(ENV_DIR):
+        return pathlib.Path(os.environ[ENV_DIR]).expanduser()
+    base = os.environ.get("XDG_CONFIG_HOME") or str(pathlib.Path.home() / ".config")
+    return pathlib.Path(base) / "m17link" / "calibration"
+
+
+def aggregate(measurements: list[Measurement], *, max_spread_hz: float = 100.0, outlier_hz: float = 50.0) -> dict:
+    """Combine several estimates of the same device's error (several recordings, or several transmissions).
+
+    Robust: the median is the estimate, the spread is 1.4826 * MAD (a sigma for Gaussian scatter), and a point more
+    than max(3 sigma, ``outlier_hz``) from the median is an outlier and left out of the final median. The result is
+    ``consistent`` only if at least 3 measurements remain and their max-min spread is within ``max_spread_hz``; a
+    profile should not be saved from an inconsistent set (the remote transmitter, temperature or the method moved)."""
+    xs = np.array([m.error_hz for m in measurements if m.error_hz is not None and math.isfinite(m.error_hz)], float)
+    if xs.size == 0:
+        return {"n": 0, "error_hz": None, "consistent": False, "reason": "no measurements"}
+    med = float(np.median(xs))
+    mad = float(np.median(np.abs(xs - med))) * 1.4826
+    lim = max(3.0 * mad, outlier_hz)
+    keep = np.abs(xs - med) <= lim
+    kx = xs[keep]
+    est = float(np.median(kx))
+    sigma = float(np.median(np.abs(kx - est))) * 1.4826 if kx.size > 1 else None
+    unc = [m.uncertainty_hz for m, k in zip([m for m in measurements if m.error_hz is not None], keep) if k]
+    se = (max(sigma or 0.0, float(np.median(unc)) if unc else 0.0) * 1.2533 / math.sqrt(kx.size)) if kx.size else None
+    spread = float(kx.max() - kx.min()) if kx.size else None
+    reasons = []
+    if kx.size < 3:
+        reasons.append(f"only {kx.size} usable measurement(s); at least 3 are needed")
+    if spread is not None and spread > max_spread_hz:
+        reasons.append(f"spread {spread:.0f} Hz > {max_spread_hz:.0f} Hz")
+    return {"n": int(xs.size), "n_used": int(kx.size), "outliers": [float(x) for x in xs[~keep]],
+            "error_hz": round(est, 1), "spread_hz": round(spread, 1) if spread is not None else None,
+            "scatter_sigma_hz": round(sigma, 1) if sigma is not None else None,
+            "uncertainty_hz": round(se, 1) if se is not None else None,
+            "consistent": not reasons, "reason": "; ".join(reasons) or "ok",
+            "methods": sorted({m.method for m in measurements})}
+
+
+def verify_sign(error_before_hz: float, error_after_hz: float, correction_hz: float, *,
+                tolerance_hz: float = 50.0) -> dict:
+    """Check, from two measurements, that a correction moved the error the right way.
+
+    With the convention of this module the error after correcting the LO by c is ``before - c`` for RX (c = +error)
+    and ``before + c`` for TX (c = -error); in both cases a right sign leaves about 0 and a wrong sign about twice the
+    original error. The operator applies ``correction_hz`` *temporarily* (a session-only setting) and measures again;
+    nothing here applies anything."""
+    b, a_, c = float(error_before_hz), float(error_after_hz), float(correction_hz)
+    if abs(c) < tolerance_hz:
+        return {"verdict": "INCONCLUSIVE", "reason": f"correction {c:+.0f} Hz is within the tolerance; nothing to see"}
+    if abs(a_) <= max(tolerance_hz, 0.25 * abs(b)):
+        v, why = "SIGN_OK", "the residual after the correction is small"
+    elif abs(a_ - 2 * b) <= max(tolerance_hz, 0.25 * abs(b)):
+        v, why = "SIGN_INVERTED", "the error roughly doubled: the correction was applied with the wrong sign"
+    else:
+        v, why = "INCONCLUSIVE", "neither near zero nor doubled: the reference or the device moved between measurements"
+    return {"verdict": v, "reason": why, "error_before_hz": b, "error_after_hz": a_, "correction_hz": c}
+
+
+def suggested_settings(profile: CalibrationProfile) -> dict:
+    """What an operator would put in a *session* configuration for this device. Printed, never written."""
+    out = {"profile_id": profile.profile_id, "serial": profile.serial, "label": profile.label,
+           "applied": False,
+           "note": "suggestion only: nothing was written to the device, the gateway or any production config"}
+    if profile.rx_correction_hz is not None:
+        out["rx_freq_correction_hz"] = int(round(profile.rx_correction_hz))
+        out["rx_error_ppm"] = None if profile.ppm(profile.rx_error_hz) is None else round(profile.ppm(profile.rx_error_hz), 3)
+    if profile.tx_correction_hz is not None:
+        out["tx_freq_correction_hz"] = int(round(profile.tx_correction_hz))
+        out["tx_error_ppm"] = None if profile.ppm(profile.tx_error_hz) is None else round(profile.ppm(profile.tx_error_hz), 3)
+    return out

@@ -74,6 +74,8 @@ class ReceiverRun:
         if receiver not in ("baseline", "modem"):
             raise ValueError(f"receiver must be baseline or modem, not {receiver!r}")
         self.receiver_kind = receiver
+        self.receiver_active: str | None = None    # what actually decodes: "modem", or "baseline" (also after a fallback)
+        self.receiver_fallbacks: list[dict] = []
         self.on_message = on_message
         self.on_location = on_location    # Phase 16: LocationReport callback (never Telegram)
         self.status_file = status_file    # IR-5 (Phase 16): a machine-readable status, written atomically
@@ -114,19 +116,34 @@ class ReceiverRun:
         self.channel_hz = channel
         self.log = SessionLog(self.log_root, self.src.label, self.cfg.public(), self.src.info())
         loc = getattr(self.cfg, "location", None)
-        rx_cls = Decoder
-        extra = {}
+        self._rx_kw = dict(label=self.src.label, invert=r.invert, frequency_hz=channel, on_message=self._message,
+                           on_event=self._dec_event, on_location=self._location,
+                           decode_location=loc.decode if loc is not None else True,
+                           location_format_b=loc.format_b if loc is not None else False)
+        self.decoder = None
         if self.receiver_kind == "modem":
-            from .modem_rx import ModemReceiver as rx_cls      # noqa: N813
-            extra = {"measure_level": True}                    # the session log keeps its RF_DETECTED levels
-        self.decoder = rx_cls(self.src.rate, offset, label=self.src.label, invert=r.invert, frequency_hz=channel,
-                               on_message=self._message, on_event=self._dec_event, on_location=self._location,
-                               decode_location=loc.decode if loc is not None else True,
-                               location_format_b=loc.format_b if loc is not None else False, **extra)
+            try:
+                from .modem_rx import ModemReceiver
+                # measure_level: the session log keeps its RF_DETECTED levels
+                self.decoder = ModemReceiver(self.src.rate, offset, measure_level=True, **self._rx_kw)
+                self.receiver_active = "modem"
+            except Exception as e:  # noqa: BLE001  any failure of the opt-in receiver: the original one takes over
+                self._fallback(f"{type(e).__name__}: {e}", offset)
+        if self.decoder is None:
+            self.decoder = Decoder(self.src.rate, offset, **self._rx_kw)
+            self.receiver_active = self.receiver_active or "baseline"
         self.bridge = Bridge(self.cfg, self.api, log=self.log, source_kind=self.src.kind, device=self.src.device)
         self.state = sources.RECEIVING_IQ
         self.log.event("DEVICE", device=self.src.device, serial=self.src.serial, source=self.src.kind,
                        rate=self.src.rate, centre_hz=self.src.centre_hz, caps=self.src.caps)
+
+    def _fallback(self, why: str, offset: float) -> None:
+        """Record a fall back from the modem receiver to the original Decoder (opt-in receiver only)."""
+        self.receiver_active = "baseline"
+        self.receiver_fallbacks.append({"t": time.time(), "reason": why[:300]})
+        if getattr(self, "log", None) is not None:
+            self.log.event("RECEIVER_FALLBACK", requested=self.receiver_kind, active="baseline", reason=why[:300],
+                           offset_hz=offset)
 
     def _dec_event(self, d: dict) -> None:
         """The receiver's stage events, as the session log's RF_DETECTED .. CRC_VALID trail."""
@@ -269,7 +286,17 @@ class ReceiverRun:
             self.decoder.discontinuity("gap")
             self.log.event("DISCONTINUITY", reason="samples lost before this block")
         rf = self.decoder.stages.c["rf_detected"]
-        self.decoder.feed(b.z, b.wall)
+        try:
+            self.decoder.feed(b.z, b.wall)
+        except Exception as e:  # noqa: BLE001
+            if self.receiver_active != "modem":
+                raise
+            # the opt-in receiver failed while running: the original decoder takes over and is fed this same block
+            # (a frame that started in earlier blocks is lost, as at any discontinuity)
+            self._fallback(f"{type(e).__name__}: {e}", self.channel_hz - (self.src.centre_hz or 0))
+            self.decoder = Decoder(self.src.rate, self.channel_hz - (self.src.centre_hz or 0), **self._rx_kw)
+            rf = self.decoder.stages.c["rf_detected"]
+            self.decoder.feed(b.z, b.wall)
         if self.on_block:
             self.on_block(b.z)
         if self.decoder.stages.c["rf_detected"] != rf:
@@ -347,4 +374,7 @@ class ReceiverRun:
             "telegram": self.bridge.status() if self.bridge else {"state": "TELEGRAM_DISABLED"},
             "locations": len(self.locations),
             "uptime_s": round(time.time() - self.t_start, 1), "notes": si["notes"][-3:],
+            "receiver": {"requested": self.receiver_kind, "active": self.receiver_active,
+                         "fallbacks": len(self.receiver_fallbacks),
+                         "last_fallback": self.receiver_fallbacks[-1]["reason"] if self.receiver_fallbacks else None},
         }

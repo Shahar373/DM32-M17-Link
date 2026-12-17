@@ -87,3 +87,72 @@ def test_correction_signs_cancel_the_error():
     tx_lo_actual = (f + v["tx_freq_correction_hz"]) + delta
     assert f - rx_lo_actual == pytest.approx(lo_offset, abs=1)
     assert tx_lo_actual == pytest.approx(f, abs=1)
+
+
+# ---- several measurements, sign check, suggested settings (SYNTHETIC; nothing touches a device) -------------------
+def test_aggregate_robust_median_and_outlier():
+    ms = [K.Measurement(e, 10.0) for e in (1210.0, 1195.0, 1203.0, 1190.0, 4000.0)]
+    r = K.aggregate(ms)
+    assert r["n"] == 5 and r["n_used"] == 4 and r["outliers"] == [4000.0]
+    assert 1190 <= r["error_hz"] <= 1210 and r["consistent"]
+    assert r["spread_hz"] == pytest.approx(20.0)
+
+
+def test_aggregate_refuses_too_few_or_scattered():
+    assert not K.aggregate([K.Measurement(100.0, 5.0), K.Measurement(110.0, 5.0)])["consistent"]
+    wide = K.aggregate([K.Measurement(e, 5.0) for e in (0.0, 60.0, 120.0, 180.0)], max_spread_hz=100.0)
+    assert not wide["consistent"] and "spread" in wide["reason"]
+    assert K.aggregate([])["error_hz"] is None
+
+
+@pytest.mark.parametrize("direction", ["rx", "tx"])
+def test_verify_sign(direction):
+    e = 2400.0
+    p = K.CalibrationProfile("ADALM-PLUTO", "SN1", **{f"{direction}_error_hz": e})
+    c = p.rx_correction_hz if direction == "rx" else p.tx_correction_hz
+    after_right = e - c if direction == "rx" else e + c
+    after_wrong = e + c if direction == "rx" else e - c
+    assert K.verify_sign(e, after_right + 12.0, c)["verdict"] == "SIGN_OK"
+    assert K.verify_sign(e, after_wrong, c)["verdict"] == "SIGN_INVERTED"
+    assert K.verify_sign(e, 1100.0, c)["verdict"] == "INCONCLUSIVE"
+    assert K.verify_sign(e, e, 10.0)["verdict"] == "INCONCLUSIVE"
+
+
+def test_default_store_dir_env(tmp_path, monkeypatch):
+    monkeypatch.setenv(K.ENV_DIR, str(tmp_path / "cal"))
+    assert K.default_store_dir() == tmp_path / "cal"
+    monkeypatch.delenv(K.ENV_DIR)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    assert K.default_store_dir() == tmp_path / "xdg" / "m17link" / "calibration"
+
+
+def test_suggested_settings_are_not_applied():
+    p = K.CalibrationProfile("ADALM-PLUTO", "SN9", reference_frequency_hz=433.475e6, rx_error_hz=1500.0)
+    s = K.suggested_settings(p)
+    assert s["applied"] is False and s["rx_freq_correction_hz"] == 1500 and "tx_freq_correction_hz" not in s
+    assert s["rx_error_ppm"] == pytest.approx(1500 / 433.475, abs=1e-3)
+
+
+def test_cli_aggregate_save_show(tmp_path, capsys):
+    from m17link_sdr import labcli
+    import argparse
+    paths = []
+    for i, cfo in enumerate((1500.0, 1520.0, 1480.0)):
+        tr = testsig.build([testsig.CORPUS["he_short"]], rate=250_000.0, offset_hz=50_000.0)
+        z = channel.apply(tr.z, tr.rate, channel.Impairments(cnr_db=20, cfo_hz=cfo), seed=10 + i,
+                          signal_power=tr.signal_power)
+        paths.append(str(replay.write_sigmf(tmp_path / f"r{i}", z, tr.rate, 433_475_000.0, label="SYNTHETIC",
+                                            offset_hz=50_000.0)))
+    ap = argparse.ArgumentParser()
+    labcli.register(ap.add_subparsers())
+    cal = tmp_path / "cal"
+    a = ap.parse_args(["calibration-aggregate", *paths, "--serial", "SN7", "--save", "--dir", str(cal), "--json"])
+    assert a.f(a) == 0
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["aggregate"]["consistent"] and abs(doc["aggregate"]["error_hz"] - 1500) <= 100
+    assert doc["suggested"]["applied"] is False and doc["profile_saved"].startswith(str(cal))
+    a = ap.parse_args(["calibration-show", "--serial", "SN7", "--dir", str(cal), "--json"])
+    assert a.f(a) == 0
+    assert json.loads(capsys.readouterr().out)["profile"]["serial"] == "SN7"
+    a = ap.parse_args(["calibration-sign-check", "--before", "1500", "--after", "3010", "--correction", "1500"])
+    assert a.f(a) == 1 and "SIGN_INVERTED" in capsys.readouterr().out
