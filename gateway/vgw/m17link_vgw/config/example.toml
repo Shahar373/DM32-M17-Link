@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: MIT
+# M17Link vehicle gateway: example configuration for the Raspberry Pi (/etc/m17link-gateway/gateway.toml).
+# Validate with:  m17link-vgw check-config --config /etc/m17link-gateway/gateway.toml
+# No secret belongs in this file: only paths to files that hold secrets (mode 600, owner m17gw).
+
+[gateway]
+callsign = "N0CALL"                 # the gateway's own callsign: every transmission carries it
+name = "M17Link Gateway"
+data_dir = "/var/lib/m17link-gateway"
+# latitude = 31.0                   # fixed gateway position for distance/bearing (optional)
+# longitude = 35.0
+
+[server]
+host = "127.0.0.1"                  # use the Tailscale address (100.x.y.z) to reach it remotely; never a public port
+port = 8480
+static_dir = "/opt/m17link-gateway/current/web"
+
+[radio]
+backend = "simulator"               # simulator | pluto | split_sdr | dm32
+frequency_hz = 433475000
+can = 0
+tx_enabled = false                  # physical TX needs this AND an administrator arming it at run time
+arm_timeout_s = 600
+max_tx_seconds = 10.5
+max_voice_tx_seconds = 31.0
+min_tx_gap_s = 1.0
+max_tx_per_hour = 120
+
+[radio.pluto]
+uri = "usb:"                        # or "ip:192.168.2.1"
+sample_rate = 1000000
+rx_gain_db = 40.0
+rx_gain_mode = "slow_attack"
+tx_attenuation_db = -30.0           # start low; raise only with a dummy load / measured setup
+tx_freq_correction_hz = 0           # per unit, measured (one lab Pluto needed +3600 Hz; do not copy blindly)
+rx_freq_correction_hz = 0
+lo_offset_hz = 100000
+
+[radio.split_sdr]
+rx_source = "sdrconnect"            # sdrconnect | soapy | file | synthetic (TX is the Pluto above)
+rx_args = ""
+rx_sample_rate = 250000
+rx_lo_offset_hz = 50000
+
+[radio.dm32]
+port = "/dev/ttyUSB0"
+baudrate = 115200
+
+[messaging]
+max_text_bytes = 800
+ttl_s = 3600
+max_attempts = 3
+hold_queued_after_restart = true
+
+[telegram]
+enabled = true
+mode = "mock"                       # "live" needs token_file
+# token_file = "/etc/m17link-gateway/telegram_token"   # chmod 600, owner m17gw
+allowed_users = []                  # Telegram user ids allowed to send to the radio
+admin_users = []                    # may also /arm and /disarm
+
+# [[telegram.routes]]
+# chat_id = 123456789
+# station = "4X1ABC"                # default destination for text and voice from this chat
+# forward_text = true
+# forward_voice = true
+# forward_location = true
+# stations = []                     # radio -> this chat: [] = all stations
+
+[location]
+sharing_enabled = false             # Telegram live location stays off until enabled
+moving_interval_s = 15
+stationary_interval_s = 60
+stale_after_s = 90
+lost_after_s = 180
+live_period_s = 28800
+
+[voice]
+max_seconds = 30
+codec_mode = 3200                   # 3200 (RC1 plays it natively) or 1600
+ttl_s = 1800
+
+[security]
+auth_required = true
+token_file = "/etc/m17link-gateway/tokens.json"
+
+[retention]
+messages_days = 90
+positions_days = 30
+voice_days = 14
+max_db_mb = 512
+min_free_disk_mb = 500

@@ -1,0 +1,517 @@
+# SPDX-License-Identifier: MIT
+"""Telegram service: long polling, authorization, routing, commands and a persistent outbox.
+
+Inbound (Telegram -> radio)
+* Only users in ``telegram.allowed_users`` (or ``admin_users``) reach the radio; anyone else gets one refusal and is
+  counted. Each user is rate limited (``rate_limit_per_min``).
+* Text goes to the station named by the chat's route, by ``/send CALL text``, or by replying to a forwarded radio
+  message. Voice notes are downloaded and converted (the voice service). The update id is the idempotency key, so a
+  replayed update (after a restart before the offset was saved) is not queued twice.
+
+Outbound (radio -> Telegram)
+* Messages and voice received on the radio, for stations allowed to Telegram, go to every route chat that accepts
+  that station. Only radio-origin traffic is forwarded: what came from Telegram is never sent back to Telegram (no
+  loops).
+* The outbox is persistent (``tg_outbox``): QUEUED -> SENDING -> SENT; network errors retry with back-off up to
+  ``send_attempts``; an error after which Telegram may have received the request (``maybe_sent``) makes the entry
+  UNCERTAIN, and it is never re-sent automatically (an operator can). Telegram gives no delivery receipt, so SENT is
+  the last state.
+* Entries left SENDING by a crash become UNCERTAIN at start.
+
+Commands: /status /stations /location [CALL] /map /battery /help /send CALL text, and for admins /arm /disarm.
+"""
+from __future__ import annotations
+
+import asyncio
+import collections
+import json
+import time
+
+from ..config import Config, TelegramRoute
+from ..events import EventBus
+from ..storage import Database, new_id
+from .transport import TelegramError, Transport
+
+QUEUED, SENDING, SENT, FAILED, UNCERTAIN, EXPIRED = "QUEUED", "SENDING", "SENT", "FAILED", "UNCERTAIN", "EXPIRED"
+OUTBOX_TTL_S = 6 * 3600
+
+
+def _he(s: str) -> bool:
+    return any("\u0590" <= c <= "\u05ff" for c in s)
+
+
+class RateLimiter:
+    def __init__(self, per_min: int):
+        self.per_min = per_min
+        self.hits: dict[int, collections.deque] = {}
+
+    def allow(self, key: int, now: float | None = None) -> bool:
+        now = now or time.monotonic()
+        q = self.hits.setdefault(key, collections.deque())
+        while q and now - q[0] > 60:
+            q.popleft()
+        if len(q) >= self.per_min:
+            return False
+        q.append(now)
+        return True
+
+
+class TelegramService:
+    def __init__(self, cfg: Config, db: Database, bus: EventBus, transport: Transport, *, gateway):
+        self.cfg, self.tcfg, self.db, self.bus, self.api = cfg, cfg.telegram, db, bus, transport
+        self.gw = gateway                               # the Gateway container (messages, voice, stations, ...)
+        self.state = "stopped"                          # stopped | connecting | online | degraded | offline
+        self.state_since = time.time()
+        self.last_error = ""
+        self.last_ok = 0.0
+        self.offset = int(db.kv_get("telegram.offset", 0) or 0)
+        self.rate = RateLimiter(self.tcfg.rate_limit_per_min)
+        self.counters = collections.Counter()
+        self._tasks: list[asyncio.Task] = []
+        self._wake = asyncio.Event()
+        self._refused_once: set[int] = set()
+        self.bot = None
+
+    # ---- life cycle -------------------------------------------------------------------------------------------
+    def recover(self) -> int:
+        return self.db.execute("UPDATE tg_outbox SET state=?, error='the gateway stopped during the send' "
+                               "WHERE state=?", (UNCERTAIN, SENDING)).rowcount
+
+    def start(self) -> None:
+        self._set("connecting")
+        self._tasks = [asyncio.create_task(self._poll(), name="tg-poll"),
+                       asyncio.create_task(self._outbox(), name="tg-outbox")]
+
+    async def stop(self) -> None:
+        for t in self._tasks:
+            t.cancel()
+        for t in self._tasks:
+            try:
+                await t
+            except (asyncio.CancelledError, Exception):  # noqa: BLE001
+                pass
+        self._tasks = []
+        await self.api.close()
+        self._set("stopped")
+
+    def _set(self, state: str, err: str = "") -> None:
+        if state != self.state:
+            self.state, self.state_since = state, time.time()
+            self.bus.publish("telegram.state", self.health())
+        if err:
+            self.last_error = err[:200]
+
+    def health(self) -> dict:
+        return {"state": self.state, "since": self.state_since, "mode": self.tcfg.mode, "enabled": self.tcfg.enabled,
+                "simulated": bool(getattr(self.api, "simulated", True)), "last_ok": self.last_ok,
+                "last_error": self.last_error, "bot": self.bot, "offset": self.offset,
+                "outbox": self.outbox_counts(), "counters": dict(self.counters)}
+
+    # ---- polling ----------------------------------------------------------------------------------------------
+    def _internet_up(self) -> bool:
+        net = getattr(self.gw, "network", None)
+        return True if net is None else net.internet_ok is not False
+
+    async def _poll(self) -> None:
+        backoff = 1.0
+        while True:
+            try:
+                if not self._internet_up():
+                    self._set("offline", "no Internet")
+                    await asyncio.sleep(2.0)
+                    continue
+                if self.bot is None:
+                    self.bot = (await self.api.get_me()).get("username")
+                ups = await self.api.get_updates(self.offset, self.tcfg.poll_timeout_s if not self.api.simulated
+                                                 else 0)
+                self.last_ok = time.time()
+                self._set("online")
+                backoff = 1.0
+                for u in ups:
+                    await self.handle_update(u)
+                    self.offset = max(self.offset, int(u["update_id"]) + 1)
+                    self.db.kv_set("telegram.offset", self.offset)
+                if self.api.simulated:
+                    await asyncio.sleep(0.25)
+            except asyncio.CancelledError:
+                raise
+            except TelegramError as e:
+                self.counters["poll_errors"] += 1
+                self._set("degraded" if not e.network else "offline", e.description)
+                await asyncio.sleep(e.retry_after or backoff)
+                backoff = min(60.0, backoff * 2)
+            except Exception as e:  # noqa: BLE001
+                self.counters["poll_errors"] += 1
+                self._set("degraded", repr(e))
+                await asyncio.sleep(backoff)
+                backoff = min(60.0, backoff * 2)
+
+    # ---- authorization and routing ------------------------------------------------------------------------------
+    def role(self, uid: int) -> str | None:
+        if uid in self.tcfg.admin_users:
+            return "admin"
+        if uid in self.tcfg.allowed_users:
+            return "user"
+        return None
+
+    def route_for(self, chat_id: int) -> TelegramRoute | None:
+        for r in self.tcfg.routes:
+            if r.chat_id == chat_id:
+                return r
+        return None
+
+    def chats_for_station(self, station: str, what: str) -> list[int]:
+        out = []
+        for r in self.tcfg.routes:
+            if what == "text" and not r.forward_text or what == "voice" and not r.forward_voice \
+                    or what == "location" and not r.forward_location:
+                continue
+            if r.stations and station.upper() not in [s.upper() for s in r.stations]:
+                continue
+            out.append(r.chat_id)
+        return out
+
+    # ---- inbound ----------------------------------------------------------------------------------------------
+    async def handle_update(self, u: dict) -> None:
+        self.counters["updates"] += 1
+        msg = u.get("message") or {}
+        frm = msg.get("from") or {}
+        uid, chat = int(frm.get("id", 0)), int((msg.get("chat") or {}).get("id", 0))
+        name = (frm.get("username") or frm.get("first_name") or str(uid))[:40]
+        role = self.role(uid)
+        if role is None:
+            self.counters["unauthorized"] += 1
+            self.bus.publish("log", {"level": "warning", "kind": "telegram",
+                                     "message": f"update from an unauthorized Telegram user ({uid})"})
+            if uid not in self._refused_once and chat:
+                self._refused_once.add(uid)
+                self.enqueue(chat, "text", "Not authorized. / אין הרשאה.")
+            return
+        if not self.rate.allow(uid):
+            self.counters["rate_limited"] += 1
+            self.enqueue(chat, "text", "Too many messages, wait a minute. / יותר מדי הודעות, המתינו דקה.")
+            return
+        text = (msg.get("text") or "").strip()
+        key = f"tg:{u['update_id']}"
+        if "voice" in msg or "audio" in msg:
+            await self._voice(msg, uid, name, chat, key)
+            return
+        if text.startswith("/"):
+            await self._command(text, uid, name, role, chat, msg, key)
+            return
+        if not text:
+            return
+        station = None
+        rt = (msg.get("reply_to_message") or {}).get("message_id")
+        if rt:
+            station = self._station_for_reply(chat, rt)
+        if station is None:
+            r = self.route_for(chat)
+            station = r.station if r and r.station else None
+        if not station:
+            self.enqueue(chat, "text", "No default station for this chat. Use /send CALL text.\n"
+                                       "אין תחנת ברירת מחדל לצ'אט הזה. השתמשו ב-/send CALL טקסט.")
+            return
+        self._to_radio(station, text, name, chat, msg, key)
+
+    def _to_radio(self, station: str, text: str, name: str, chat: int, msg: dict, key: str) -> None:
+        from ..core.messages import MessageError
+        try:
+            m = self.gw.messages.create(station, text, origin="telegram", author=f"tg:{name}", idempotency_key=key,
+                                        tg_chat_id=chat, tg_message_id=msg.get("message_id"))
+        except MessageError as e:
+            self.enqueue(chat, "text", f"Not queued: {e.detail}")
+            return
+        self.counters["to_radio"] += 1
+        self.enqueue(chat, "text", f"Queued for {m['station_id']} ({m['state']}). / בתור ל-{m['station_id']}.",
+                     reply_to=msg.get("message_id"))
+
+    async def _voice(self, msg, uid, name, chat, key) -> None:
+        from ..core.messages import MessageError
+        v = msg.get("voice") or msg.get("audio")
+        r = self.route_for(chat)
+        station = r.station if r and r.station else None
+        if not station:
+            self.enqueue(chat, "text", "No default station for voice in this chat.")
+            return
+        if r and not r.forward_voice:
+            self.enqueue(chat, "text", "Voice is disabled for this chat.")
+            return
+        if (v.get("duration") or 0) > self.cfg.voice.max_seconds:
+            self.enqueue(chat, "text", f"Voice longer than {self.cfg.voice.max_seconds:g} s is not sent. / "
+                                       f"הקלטה ארוכה מ-{self.cfg.voice.max_seconds:g} שניות לא נשלחת.")
+            return
+        if self.db.kv_get(f"tgvoice:{key}"):
+            return
+        try:
+            data = await self.api.download_file(v["file_id"], self.cfg.voice.max_upload_bytes)
+            vm = self.gw.voice.create(station, data, origin="telegram", author=f"tg:{name}", tg_chat_id=chat,
+                                      tg_message_id=msg.get("message_id"))
+        except (TelegramError, MessageError) as e:
+            self.enqueue(chat, "text", f"Voice not queued: {getattr(e, 'detail', None) or e}")
+            return
+        self.db.kv_set(f"tgvoice:{key}", vm["id"])
+        self.counters["voice_to_radio"] += 1
+        self.enqueue(chat, "text", f"Voice queued for {station} ({vm['duration_s']} s).", reply_to=msg.get("message_id"))
+
+    def _station_for_reply(self, chat: int, tg_mid: int) -> str | None:
+        r = self.db.one("SELECT ref FROM tg_outbox WHERE chat_id=? AND tg_message_id=?", (chat, tg_mid))
+        if not r or not r["ref"]:
+            return None
+        m = self.gw.messages.get(r["ref"]) or self.gw.voice.get(r["ref"])
+        return m["station_id"] if m else None
+
+    async def _command(self, text, uid, name, role, chat, msg, key) -> None:
+        cmd, _, arg = text.partition(" ")
+        cmd = cmd.split("@")[0].lower()
+        arg = arg.strip()
+        he = _he(arg) or (msg.get("from") or {}).get("language_code") == "he"
+        self.counters[f"cmd{cmd}"] += 1
+        g = self.gw
+        if cmd in ("/start", "/help"):
+            self.enqueue(chat, "text", HELP_HE if he else HELP_EN)
+        elif cmd == "/status":
+            s = g.status()
+            lines = [f"{self.cfg.gateway.name} ({self.cfg.gateway.callsign})",
+                     f"Radio: {s['radio']['backend']} {s['radio']['state']}"
+                     + (" [SIMULATED]" if s["radio"]["simulated"] else ""),
+                     f"TX: {'armed' if s['radio']['tx']['armed'] else 'not armed'}"
+                     + (" INHIBITED" if s['radio']['tx']['inhibited'] else ""),
+                     f"Internet: {s['internet']}", f"Queue: {s['queue']['messages']} text, {s['queue']['voice']} voice",
+                     f"Stations active: {s['stations_active']}"]
+            if s["alerts"]:
+                lines.append("Alerts: " + "; ".join(a["text"] for a in s["alerts"][:5]))
+            self.enqueue(chat, "text", "\n".join(lines))
+        elif cmd == "/stations":
+            rows = g.location.all_current()
+            if not rows:
+                self.enqueue(chat, "text", "No stations heard yet.")
+                return
+            out = []
+            for r in rows[:20]:
+                p = r["position"]
+                age = f"{int(time.time() - r['last_seen'])} s ago" if r["last_seen"] else "never"
+                pos = f"{r['status']}" + (f", {p['distance_m'] / 1000:.1f} km" if p and p.get("distance_m") else "")
+                out.append(f"{r['callsign']}: heard {age}; position {pos}")
+            self.enqueue(chat, "text", "\n".join(out))
+        elif cmd == "/location":
+            await self._cmd_location(chat, arg)
+        elif cmd == "/map":
+            url = self.cfg.server.host
+            self.enqueue(chat, "text", f"Map: open the gateway web application (http://{url}:{self.cfg.server.port}/map)"
+                                       " over Tailscale.")
+        elif cmd == "/battery":
+            rows = [s for s in g.stations.list() if s.get("battery_pct") is not None]
+            self.enqueue(chat, "text", "\n".join(f"{s['callsign']}: {s['battery_pct']:.0f}%" for s in rows)
+                         or "No battery reports.")
+        elif cmd == "/send":
+            call, _, body = arg.partition(" ")
+            if not call or not body.strip():
+                self.enqueue(chat, "text", "Usage: /send CALL text")
+                return
+            self._to_radio(call, body, name, chat, msg, key)
+        elif cmd in ("/arm", "/disarm") and role == "admin":
+            if cmd == "/arm":
+                d = g.arm_tx(f"tg:{name}")
+                self.enqueue(chat, "text", "TX armed." if d.allowed else f"Not armed: {d.detail}")
+            else:
+                g.disarm_tx(f"tg:{name}")
+                self.enqueue(chat, "text", "TX disarmed.")
+        else:
+            self.enqueue(chat, "text", "Unknown command. /help")
+
+    async def _cmd_location(self, chat, arg) -> None:
+        loc = self.gw.location
+        rows = [r for r in loc.all_current() if not arg or r["callsign"] == arg.upper()]
+        if not rows:
+            self.enqueue(chat, "text", "No such station.")
+            return
+        r = rows[0]
+        st = self.gw.stations.get(r["station_id"])
+        if not self.cfg.location.sharing_enabled or (st and not st["allow_location"]):
+            self.enqueue(chat, "text", "Location sharing is disabled. / שיתוף מיקום כבוי.")
+            return
+        p = r["position"]
+        if not p:
+            self.enqueue(chat, "text", f"{r['callsign']}: no position. / אין מיקום.")
+            return
+        self.enqueue(chat, "text", f"{r['callsign']}: {p['status'].upper()}, fix {int(p['age_s'])} s old"
+                                   + (" (fix time not sent by the radio; age from reception)" if not p["fix_known"]
+                                      else ""))
+        self.enqueue(chat, "location", json.dumps({"lat": p["lat"], "lon": p["lon"]}), ref=r["station_id"])
+
+    # ---- outbound (radio -> Telegram) ---------------------------------------------------------------------------
+    def forward_message(self, m: dict) -> None:
+        if m["origin"] != "radio":
+            return                                     # loop prevention
+        st = self.gw.stations.get(m["station_id"])
+        if st and not st["allow_telegram"]:
+            return
+        name = st["display_name"] if st and st["display_name"] else m["station_id"]
+        sim = " [SIM]" if m["simulated"] else ""
+        for chat in self.chats_for_station(m["station_id"], "text"):
+            self.enqueue(chat, "text", f"📻 {name} ({m['station_id']}){sim}:\n{m['text']}", ref=m["id"])
+
+    def forward_voice(self, v: dict) -> None:
+        if v["origin"] != "radio":
+            return
+        st = self.gw.stations.get(v["station_id"])
+        if st and not st["allow_telegram"]:
+            return
+        for chat in self.chats_for_station(v["station_id"], "voice"):
+            self.enqueue(chat, "voice", v["id"], ref=v["id"])
+
+    def notify(self, text: str) -> None:
+        if not self.tcfg.status_notifications:
+            return
+        for r in self.tcfg.routes:
+            self.enqueue(r.chat_id, "text", f"ℹ️ {text}")
+
+    def report_outcome(self, m: dict) -> None:
+        """Tell the Telegram sender what happened to their message (no delivery claim without evidence)."""
+        if m["origin"] != "telegram" or not m.get("tg_chat_id"):
+            return
+        words = {"TRANSMITTED": "transmitted on the radio (no delivery receipt) / שודר ברדיו (ללא אישור קבלה)",
+                 "ACKNOWLEDGED": "acknowledged by the station / אושר על ידי התחנה",
+                 "FAILED": "failed / נכשל", "EXPIRED": "expired / פג תוקף",
+                 "DELIVERY_UNKNOWN": "delivery unknown (gateway restarted) / מצב מסירה לא ידוע"}
+        w = words.get(m["state"])
+        if w:
+            self.enqueue(m["tg_chat_id"], "text", f"{m['station_id']}: {w}", reply_to=m.get("tg_message_id"))
+
+    def enqueue(self, chat_id: int, kind: str, body: str, *, ref: str | None = None,
+                reply_to: int | None = None) -> str | None:
+        n = self.db.scalar("SELECT COUNT(*) FROM tg_outbox WHERE state IN (?,?)", (QUEUED, SENDING))
+        if n >= self.tcfg.max_outbox:
+            self.counters["outbox_full"] += 1
+            return None
+        oid = new_id()
+        now = time.time()
+        b = body if kind != "text" or reply_to is None else json.dumps({"text": body, "reply_to": reply_to})
+        self.db.insert("tg_outbox", {"id": oid, "chat_id": chat_id, "kind": kind if reply_to is None or kind != "text"
+                                     else "reply", "body": b, "ref": ref, "state": QUEUED, "created_at": now,
+                                     "updated_at": now, "expires_at": now + OUTBOX_TTL_S})
+        self._wake.set()
+        return oid
+
+    async def _outbox(self) -> None:
+        while True:
+            try:
+                await asyncio.wait_for(self._wake.wait(), 1.0)
+            except asyncio.TimeoutError:
+                pass
+            self._wake.clear()
+            try:
+                await self.flush()
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # noqa: BLE001
+                self.bus.publish("log", {"level": "error", "kind": "telegram", "message": repr(e)})
+
+    async def flush(self, limit: int = 20) -> int:
+        now = time.time()
+        self.db.execute("UPDATE tg_outbox SET state=?, updated_at=? WHERE state=? AND expires_at < ?",
+                        (EXPIRED, now, QUEUED, now))
+        if not self._internet_up():
+            return 0
+        rows = self.db.all("SELECT * FROM tg_outbox WHERE state=? AND (next_attempt_at IS NULL OR next_attempt_at<=?)"
+                           " ORDER BY created_at LIMIT ?", (QUEUED, now, limit))
+        sent = 0
+        for r in rows:
+            ok = await self._send_one(r)
+            sent += ok
+            if not ok:
+                break                    # keep order per outage; try again later
+        return sent
+
+    async def _send_one(self, r: dict) -> bool:
+        self.db.update("tg_outbox", "id", r["id"], {"state": SENDING, "attempts": r["attempts"] + 1,
+                                                    "updated_at": time.time()})
+        try:
+            if r["kind"] == "text":
+                res = await self.api.send_message(r["chat_id"], r["body"])
+            elif r["kind"] == "reply":
+                d = json.loads(r["body"])
+                res = await self.api.send_message(r["chat_id"], d["text"], reply_to=d.get("reply_to"))
+            elif r["kind"] == "voice":
+                ogg = self.gw.voice.ogg_bytes(r["body"])
+                v = self.gw.voice.get(r["body"])
+                if ogg is None or v is None:
+                    self.db.update("tg_outbox", "id", r["id"], {"state": FAILED, "error": "no OGG audio (ffmpeg?)"})
+                    return True
+                st = self.gw.stations.get(v["station_id"])
+                cap = f"🎙 {(st or {}).get('display_name') or v['station_id']} ({v['station_id']})" + \
+                      (" [SIM]" if v["simulated"] else "")
+                res = await self.api.send_voice(r["chat_id"], ogg, int(round(v["duration_s"] or 0)), cap)
+            elif r["kind"] == "location":
+                d = json.loads(r["body"])
+                res = await self.api.send_location(r["chat_id"], d["lat"], d["lon"])
+            else:
+                raise TelegramError(f"unknown outbox kind {r['kind']}", 400)
+        except TelegramError as e:
+            self.counters["send_errors"] += 1
+            if e.maybe_sent:
+                self.db.update("tg_outbox", "id", r["id"], {"state": UNCERTAIN, "error": e.description,
+                                                            "updated_at": time.time()})
+                self._set("degraded", e.description)
+                return False
+            if e.network or e.code == 429 or e.code >= 500:
+                attempts = r["attempts"] + 1
+                if attempts >= self.tcfg.send_attempts:
+                    self.db.update("tg_outbox", "id", r["id"], {"state": FAILED, "error": e.description})
+                    return True
+                back = e.retry_after or min(300.0, 2.0 * 2 ** attempts)
+                self.db.update("tg_outbox", "id", r["id"], {"state": QUEUED, "error": e.description,
+                                                            "next_attempt_at": time.time() + back})
+                self._set("offline" if e.network else "degraded", e.description)
+                return False
+            self.db.update("tg_outbox", "id", r["id"], {"state": FAILED, "error": e.description})
+            return True
+        self.db.update("tg_outbox", "id", r["id"], {"state": SENT, "tg_message_id": res.get("message_id"),
+                                                    "updated_at": time.time(), "error": ""})
+        self.counters["sent"] += 1
+        self.last_ok = time.time()
+        self._set("online")
+        return True
+
+    def outbox_counts(self) -> dict:
+        return {r["state"]: r["n"] for r in self.db.all("SELECT state, COUNT(*) n FROM tg_outbox GROUP BY state")}
+
+    def outbox(self, state: str | None = None, limit: int = 100) -> list[dict]:
+        sql, args = "SELECT id, chat_id, kind, ref, state, attempts, created_at, updated_at, error, tg_message_id " \
+                    "FROM tg_outbox", []
+        if state:
+            sql += " WHERE state=?"
+            args.append(state)
+        sql += " ORDER BY created_at DESC LIMIT ?"
+        args.append(limit)
+        return self.db.all(sql, tuple(args))
+
+    def requeue(self, oid: str) -> bool:
+        return bool(self.db.execute("UPDATE tg_outbox SET state=?, next_attempt_at=NULL, attempts=0 WHERE id=? "
+                                    "AND state IN (?,?)", (QUEUED, oid, UNCERTAIN, FAILED)).rowcount)
+
+    def dismiss(self, oid: str) -> bool:
+        return bool(self.db.execute("UPDATE tg_outbox SET state=? WHERE id=? AND state IN (?,?,?)",
+                                    (EXPIRED, oid, UNCERTAIN, FAILED, QUEUED)).rowcount)
+
+
+HELP_EN = """M17Link Gateway
+/status - gateway, radio, Internet, queue
+/stations - stations heard and their positions
+/location [CALL] - a station's position (when sharing is on)
+/map - link to the web map
+/battery - battery reports
+/send CALL text - send text to a radio station
+Plain text goes to this chat's default station; reply to a forwarded radio message to answer that station.
+A voice note goes to the default station as a voice message (30 s at most)."""
+
+HELP_HE = """שער M17Link
+‏/status - מצב השער, הרדיו, האינטרנט והתור
+‏/stations - תחנות שנשמעו ומיקומן
+‏/location [אות קריאה] - מיקום תחנה (כששיתוף מיקום פעיל)
+‏/map - קישור למפה
+‏/battery - דיווחי סוללה
+‏/send אות-קריאה טקסט - שליחת טקסט לתחנה
+טקסט רגיל נשלח לתחנת ברירת המחדל של הצ'אט; השיבו להודעה שהגיעה מהרדיו כדי לענות לאותה תחנה.
+הודעה קולית נשלחת לתחנת ברירת המחדל (עד 30 שניות)."""

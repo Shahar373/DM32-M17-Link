@@ -1,0 +1,300 @@
+# SPDX-License-Identifier: MIT
+"""SQLite storage with versioned migrations.
+
+* WAL journal, ``synchronous=NORMAL`` (durable across a process crash; a power cut can lose the last few hundred
+  milliseconds, never corrupt the file), ``foreign_keys=ON``, busy timeout.
+* ``schema_version`` in ``meta``; migrations run in order inside one transaction each; a database written by a newer
+  gateway is refused rather than altered.
+* On open, ``PRAGMA quick_check``: a corrupt file is moved aside (``*.corrupt-<time>``) and a fresh database is
+  created, and the event is reported (never deleted silently).
+* One connection guarded by a lock: the gateway's traffic is a few rows per second; the calls are short and run in
+  the event loop thread. ``backup()`` uses SQLite's online backup API.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+import threading
+import time
+import uuid
+
+SCHEMA_VERSION = 3
+
+MIGRATIONS: dict[int, list[str]] = {
+    1: [
+        """CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)""",
+        """CREATE TABLE stations (
+            id TEXT PRIMARY KEY,                 -- stable identity: the normalised callsign
+            callsign TEXT NOT NULL,
+            display_name TEXT NOT NULL DEFAULT '',
+            first_seen REAL, last_seen REAL,
+            last_rx_kind TEXT, battery_pct REAL, battery_at REAL,
+            rssi_dbm REAL, snr_db REAL, link_at REAL,
+            allow_tx INTEGER NOT NULL DEFAULT 1,    -- gateway may transmit to this station
+            allow_telegram INTEGER NOT NULL DEFAULT 1, -- forward this station's traffic to Telegram
+            allow_location INTEGER NOT NULL DEFAULT 1, -- share this station's position (when sharing is on)
+            notes TEXT NOT NULL DEFAULT '',
+            simulated INTEGER NOT NULL DEFAULT 0)""",
+        """CREATE TABLE messages (
+            id TEXT PRIMARY KEY,
+            direction TEXT NOT NULL CHECK (direction IN ('in','out')),
+            station_id TEXT NOT NULL,
+            origin TEXT NOT NULL,                 -- radio | telegram | web | system | simulator
+            text TEXT NOT NULL,
+            state TEXT NOT NULL,
+            created_at REAL NOT NULL, updated_at REAL NOT NULL,
+            expires_at REAL,
+            attempts INTEGER NOT NULL DEFAULT 0, max_attempts INTEGER NOT NULL DEFAULT 3,
+            next_attempt_at REAL,
+            held INTEGER NOT NULL DEFAULT 0,       -- queued before a restart: waits for an operator release
+            dedup_key TEXT,
+            author TEXT NOT NULL DEFAULT '',       -- who created it (dashboard user, Telegram name)
+            tg_chat_id INTEGER, tg_message_id INTEGER,
+            rssi_dbm REAL, snr_db REAL,
+            error TEXT NOT NULL DEFAULT '',
+            evidence TEXT NOT NULL DEFAULT '{}',   -- JSON: what each state is based on
+            simulated INTEGER NOT NULL DEFAULT 0)""",
+        "CREATE INDEX messages_station ON messages(station_id, created_at)",
+        "CREATE INDEX messages_state ON messages(state)",
+        "CREATE UNIQUE INDEX messages_dedup ON messages(dedup_key) WHERE dedup_key IS NOT NULL",
+        """CREATE TABLE message_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, message_id TEXT NOT NULL, at REAL NOT NULL,
+            state TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '')""",
+        "CREATE INDEX message_log_msg ON message_log(message_id)",
+        """CREATE TABLE positions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            station_id TEXT NOT NULL,
+            lat REAL NOT NULL, lon REAL NOT NULL,
+            alt_m REAL, speed_mps REAL, course_deg REAL, accuracy_m REAL,
+            fix_time REAL,                         -- when the fix was taken, if the radio sent it
+            rx_time REAL NOT NULL,                 -- when the gateway received it
+            battery_pct REAL, rssi_dbm REAL, snr_db REAL,
+            source TEXT NOT NULL,                  -- vd-location-v1 | meta-gnss | simulator | ...
+            out_of_order INTEGER NOT NULL DEFAULT 0,
+            dedup_key TEXT UNIQUE,
+            simulated INTEGER NOT NULL DEFAULT 0)""",
+        "CREATE INDEX positions_station_time ON positions(station_id, rx_time)",
+        """CREATE TABLE voice (
+            id TEXT PRIMARY KEY,
+            direction TEXT NOT NULL CHECK (direction IN ('in','out')),
+            station_id TEXT NOT NULL,
+            origin TEXT NOT NULL,
+            state TEXT NOT NULL,
+            created_at REAL NOT NULL, updated_at REAL NOT NULL, expires_at REAL,
+            duration_s REAL, codec_mode INTEGER, frames INTEGER,
+            ogg_path TEXT, c2_path TEXT,
+            peaks TEXT NOT NULL DEFAULT '[]',      -- waveform summary for the UI
+            author TEXT NOT NULL DEFAULT '',
+            tg_chat_id INTEGER, tg_message_id INTEGER,
+            held INTEGER NOT NULL DEFAULT 0,
+            error TEXT NOT NULL DEFAULT '',
+            evidence TEXT NOT NULL DEFAULT '{}',
+            simulated INTEGER NOT NULL DEFAULT 0)""",
+        """CREATE TABLE tg_outbox (
+            id TEXT PRIMARY KEY,
+            chat_id INTEGER NOT NULL,
+            kind TEXT NOT NULL,                    -- text | voice
+            body TEXT NOT NULL,                    -- text, or the voice id
+            ref TEXT,                              -- message / voice id this forwards
+            state TEXT NOT NULL,                   -- QUEUED | SENDING | SENT | FAILED | UNCERTAIN | EXPIRED
+            attempts INTEGER NOT NULL DEFAULT 0,
+            next_attempt_at REAL, created_at REAL NOT NULL, updated_at REAL NOT NULL, expires_at REAL,
+            tg_message_id INTEGER, error TEXT NOT NULL DEFAULT '')""",
+        "CREATE INDEX tg_outbox_state ON tg_outbox(state)",
+        """CREATE TABLE live_locations (
+            station_id TEXT NOT NULL, chat_id INTEGER NOT NULL,
+            message_id INTEGER,                    -- Telegram's id of the live location message
+            started_at REAL, expires_at REAL, last_edit_at REAL,
+            last_lat REAL, last_lon REAL, last_fix_rx REAL,
+            state TEXT NOT NULL DEFAULT 'idle',    -- idle | live | stopped | expired | error
+            error TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY (station_id, chat_id))""",
+        """CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)""",
+        """CREATE TABLE events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL NOT NULL, level TEXT NOT NULL,
+            kind TEXT NOT NULL, message TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}')""",
+        "CREATE INDEX events_at ON events(at)",
+    ],
+    2: [
+        """CREATE TABLE connectivity (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL NOT NULL, target TEXT NOT NULL,
+            ok INTEGER NOT NULL, latency_ms REAL, detail TEXT NOT NULL DEFAULT '')""",
+        "CREATE INDEX connectivity_at ON connectivity(at)",
+        """CREATE TABLE metrics (
+            at REAL PRIMARY KEY, cpu_pct REAL, mem_pct REAL, temp_c REAL, disk_free_mb REAL,
+            rss_mb REAL, db_mb REAL, queue_depth INTEGER)""",
+    ],
+    3: [
+        "ALTER TABLE stations ADD COLUMN last_message_at REAL",
+        "ALTER TABLE voice ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0",
+    ],
+}
+
+
+class SchemaTooNew(RuntimeError):
+    pass
+
+
+def new_id() -> str:
+    return uuid.uuid4().hex
+
+
+class Database:
+    def __init__(self, path: str):
+        self.path = path
+        self.lock = threading.RLock()
+        self.recovered_from: str | None = None
+        d = os.path.dirname(os.path.abspath(path))
+        os.makedirs(d, exist_ok=True)
+        self.conn = self._open()
+        self.migrate()
+
+    def _open(self) -> sqlite3.Connection:
+        fresh = not os.path.exists(self.path)
+        conn = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None, timeout=10)
+        conn.row_factory = sqlite3.Row
+        if not fresh:
+            try:
+                ok = conn.execute("PRAGMA quick_check").fetchone()[0]
+            except sqlite3.DatabaseError as e:
+                ok = str(e)
+            if ok != "ok":
+                conn.close()
+                aside = f"{self.path}.corrupt-{int(time.time())}"
+                os.replace(self.path, aside)
+                for ext in ("-wal", "-shm"):
+                    if os.path.exists(self.path + ext):
+                        os.replace(self.path + ext, aside + ext)
+                self.recovered_from = aside
+                conn = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None, timeout=10)
+                conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("PRAGMA busy_timeout=5000")
+        try:
+            os.chmod(self.path, 0o640)
+        except OSError:  # pragma: no cover
+            pass
+        return conn
+
+    # ---- schema ---------------------------------------------------------------------------------------------
+    def version(self) -> int:
+        with self.lock:
+            r = self.conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='meta'").fetchone()
+            if not r:
+                return 0
+            v = self.conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+            return int(v[0]) if v else 0
+
+    def migrate(self, target: int = SCHEMA_VERSION) -> list[int]:
+        done = []
+        with self.lock:
+            cur = self.version()
+            if cur > SCHEMA_VERSION:
+                raise SchemaTooNew(f"database schema {cur} is newer than this gateway ({SCHEMA_VERSION})")
+            for v in range(cur + 1, target + 1):
+                self.conn.execute("BEGIN IMMEDIATE")
+                try:
+                    for sql in MIGRATIONS[v]:
+                        self.conn.execute(sql)
+                    self.conn.execute("INSERT OR REPLACE INTO meta(key,value) VALUES('schema_version',?)", (str(v),))
+                    self.conn.execute("COMMIT")
+                except Exception:
+                    self.conn.execute("ROLLBACK")
+                    raise
+                done.append(v)
+        return done
+
+    # ---- helpers --------------------------------------------------------------------------------------------
+    def execute(self, sql: str, args: tuple | dict = ()) -> sqlite3.Cursor:
+        with self.lock:
+            return self.conn.execute(sql, args)
+
+    def one(self, sql: str, args: tuple | dict = ()) -> dict | None:
+        with self.lock:
+            r = self.conn.execute(sql, args).fetchone()
+            return dict(r) if r else None
+
+    def all(self, sql: str, args: tuple | dict = ()) -> list[dict]:
+        with self.lock:
+            return [dict(r) for r in self.conn.execute(sql, args).fetchall()]
+
+    def scalar(self, sql: str, args: tuple | dict = ()):
+        with self.lock:
+            r = self.conn.execute(sql, args).fetchone()
+            return r[0] if r else None
+
+    def insert(self, table: str, row: dict, or_ignore: bool = False) -> int:
+        cols = ",".join(row)
+        qs = ",".join("?" for _ in row)
+        verb = "INSERT OR IGNORE" if or_ignore else "INSERT"
+        with self.lock:
+            cur = self.conn.execute(f"{verb} INTO {table} ({cols}) VALUES ({qs})", tuple(row.values()))
+            return cur.rowcount
+
+    def update(self, table: str, key: str, key_value, fields: dict) -> int:
+        if not fields:
+            return 0
+        sets = ",".join(f"{k}=?" for k in fields)
+        with self.lock:
+            return self.conn.execute(f"UPDATE {table} SET {sets} WHERE {key}=?",
+                                     (*fields.values(), key_value)).rowcount
+
+    def tx(self):
+        """``with db.tx():`` - one immediate transaction."""
+        db = self
+
+        class _Tx:
+            def __enter__(self):
+                db.lock.acquire()
+                db.conn.execute("BEGIN IMMEDIATE")
+
+            def __exit__(self, et, ev, tb):
+                try:
+                    db.conn.execute("ROLLBACK" if et else "COMMIT")
+                finally:
+                    db.lock.release()
+                return False
+
+        return _Tx()
+
+    # ---- kv ---------------------------------------------------------------------------------------------------
+    def kv_get(self, key: str, default=None):
+        r = self.one("SELECT value FROM kv WHERE key=?", (key,))
+        return json.loads(r["value"]) if r else default
+
+    def kv_set(self, key: str, value) -> None:
+        self.execute("INSERT OR REPLACE INTO kv(key,value) VALUES(?,?)", (key, json.dumps(value)))
+
+    # ---- maintenance ----------------------------------------------------------------------------------------
+    def size_mb(self) -> float:
+        tot = 0
+        for ext in ("", "-wal"):
+            try:
+                tot += os.path.getsize(self.path + ext)
+            except OSError:
+                pass
+        return tot / 1e6
+
+    def backup(self, dest: str) -> str:
+        with self.lock:
+            out = sqlite3.connect(dest)
+            try:
+                self.conn.backup(out)
+            finally:
+                out.close()
+        return dest
+
+    def checkpoint(self) -> None:
+        with self.lock:
+            self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+
+    def close(self) -> None:
+        with self.lock:
+            try:
+                self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            except sqlite3.Error:  # pragma: no cover
+                pass
+            self.conn.close()

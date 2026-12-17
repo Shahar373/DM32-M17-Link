@@ -1,0 +1,226 @@
+# SPDX-License-Identifier: MIT
+"""Central radio scheduler: the only path to ``backend.transmit``.
+
+* one transmission at a time (half duplex; the backend blanks its receiver while it transmits);
+* the TX gate is asked immediately before each key-up, not when the job was queued;
+* waits for a clear channel when the backend can tell (``channel_busy``), up to ``channel_clear_timeout_s``;
+* a minimum gap between transmissions and an airtime limit per transmission;
+* duplicate jobs (same ``ref``) are refused while one is queued or on air;
+* priorities: lower number first (0 = operator test, 5 = messages, 7 = voice);
+* no retries here: a failed or refused job returns to its owner (messaging / voice), whose bounded retry policy
+  decides. The scheduler never re-sends anything on its own.
+"""
+from __future__ import annotations
+
+import asyncio
+import itertools
+import time
+from dataclasses import dataclass, field
+
+from ..events import EventBus
+from .base import RadioBackend, TxFrame, TxResult
+from .txgate import GateDecision, TxGate
+
+FRAME_S = 0.040          # one M17 frame: 192 symbols at 4800 Bd
+
+
+def packet_airtime(nbytes: int) -> float:
+    """Preamble + LSF + packet frames (25 bytes each incl. type and CRC) + EoT."""
+    frames = (nbytes + 2 + 24) // 25
+    return (frames + 3) * FRAME_S
+
+
+def voice_airtime(nframes: int) -> float:
+    return (nframes + 3) * FRAME_S
+
+
+class TxRefused(Exception):
+    def __init__(self, decision: GateDecision):
+        super().__init__(f"{decision.reason}: {decision.detail}")
+        self.decision = decision
+
+
+class TxRejected(Exception):
+    """The job itself is not acceptable (too long, duplicate, scheduler stopped)."""
+
+    def __init__(self, code: str, detail: str):
+        super().__init__(f"{code}: {detail}")
+        self.code, self.detail = code, detail
+
+
+@dataclass(order=True)
+class _Job:
+    prio: int
+    seq: int
+    frame: TxFrame = field(compare=False)
+    fut: asyncio.Future = field(compare=False)
+    queued_at: float = field(compare=False, default_factory=time.time)
+    cancelled: bool = field(compare=False, default=False)
+
+
+class RadioScheduler:
+    def __init__(self, backend: RadioBackend, gate: TxGate, bus: EventBus, *, max_tx_seconds: float,
+                 max_voice_seconds: float, min_gap_s: float, channel_clear_timeout_s: float):
+        self.backend = backend
+        self.gate = gate
+        self.bus = bus
+        self.max_tx_seconds = max_tx_seconds
+        self.max_voice_seconds = max_voice_seconds
+        self.min_gap_s = min_gap_s
+        self.channel_clear_timeout_s = channel_clear_timeout_s
+        self._q: asyncio.PriorityQueue[_Job] = asyncio.PriorityQueue()
+        self._seq = itertools.count()
+        self._refs: dict[str, _Job] = {}
+        self._task: asyncio.Task | None = None
+        self.tx_active: TxFrame | None = None
+        self._last_tx_end = 0.0
+        self.stats = {"submitted": 0, "transmitted": 0, "failed": 0, "refused": 0, "busy_waits": 0,
+                      "busy_timeouts": 0, "airtime_s": 0.0, "cancelled": 0}
+        self.last_result: dict | None = None
+
+    # ---- life cycle -----------------------------------------------------------------------------------------
+    def start(self) -> None:
+        if self._task is None:
+            self._task = asyncio.create_task(self._run(), name="radio-scheduler")
+
+    async def stop(self) -> None:
+        t, self._task = self._task, None
+        if t:
+            t.cancel()
+            try:
+                await t
+            except (asyncio.CancelledError, Exception):  # noqa: BLE001
+                pass
+        while not self._q.empty():
+            j = self._q.get_nowait()
+            if not j.fut.done():
+                j.fut.set_exception(TxRejected("stopped", "the scheduler stopped"))
+        self._refs.clear()
+
+    # ---- API ------------------------------------------------------------------------------------------------
+    def estimate(self, frame: TxFrame) -> float:
+        if frame.kind == "voice":
+            # one M17 stream frame carries 16 bytes of Codec 2 at 3200 (two 20 ms frames), 8 bytes at 1600
+            per = 16 if frame.voice_mode == 3200 else 8
+            return voice_airtime(-(-len(frame.voice_frames) // per))
+        n = len((frame.text or "").encode("utf-8")) + 2 if frame.text is not None else len(frame.payload) + 1
+        return packet_airtime(n)
+
+    def check(self) -> GateDecision:
+        return self.gate.check(self.backend.device_inhibited(), self.backend.device_tx_ready())
+
+    def submit(self, frame: TxFrame, prio: int = 5) -> asyncio.Future:
+        """Queue one transmission; the future resolves to a TxResult or raises TxRefused / TxRejected."""
+        loop = asyncio.get_running_loop()
+        fut = loop.create_future()
+        frame.airtime_s = self.estimate(frame)
+        limit = self.max_voice_seconds if frame.kind == "voice" else self.max_tx_seconds
+        if frame.airtime_s > limit + 1e-6:
+            fut.set_exception(TxRejected("too_long", f"{frame.airtime_s:.2f} s on air, limit {limit} s"))
+            return fut
+        if frame.ref and frame.ref in self._refs:
+            fut.set_exception(TxRejected("duplicate", f"{frame.ref} is already queued or on air"))
+            return fut
+        if self._task is None:
+            fut.set_exception(TxRejected("stopped", "the scheduler is not running"))
+            return fut
+        job = _Job(prio, next(self._seq), frame, fut)
+        if frame.ref:
+            self._refs[frame.ref] = job
+        self._q.put_nowait(job)
+        self.stats["submitted"] += 1
+        return fut
+
+    def cancel(self, ref: str) -> bool:
+        """Cancel a queued job. A job already on air cannot be cancelled (it is a few seconds at most)."""
+        j = self._refs.get(ref)
+        if j is None or (self.tx_active is not None and self.tx_active.ref == ref):
+            return False
+        j.cancelled = True
+        if not j.fut.done():
+            j.fut.set_exception(TxRejected("cancelled", "cancelled before transmission"))
+        self._refs.pop(ref, None)
+        self.stats["cancelled"] += 1
+        return True
+
+    @property
+    def depth(self) -> int:
+        return len(self._refs)
+
+    def queue_view(self) -> list[dict]:
+        out = [{"ref": j.frame.ref, "kind": j.frame.kind, "dst": j.frame.dst, "prio": j.prio,
+                "airtime_s": round(j.frame.airtime_s, 2), "queued_at": j.queued_at,
+                "on_air": self.tx_active is j.frame}
+               for j in sorted(self._refs.values())]
+        return out
+
+    # ---- worker ---------------------------------------------------------------------------------------------
+    async def _run(self) -> None:
+        while True:
+            job = await self._q.get()
+            if job.cancelled or job.fut.done():
+                continue
+            try:
+                res = await self._one(job)
+                if not job.fut.done():
+                    job.fut.set_result(res)
+            except Exception as e:  # noqa: BLE001
+                if not job.fut.done():
+                    job.fut.set_exception(e)
+            finally:
+                if job.frame.ref and self._refs.get(job.frame.ref) is job:
+                    self._refs.pop(job.frame.ref, None)
+
+    async def _one(self, job: _Job) -> TxResult:
+        f = job.frame
+        # wait for a clear channel (only when the backend can tell)
+        t0 = time.monotonic()
+        waited = False
+        while self.backend.channel_busy():
+            waited = True
+            if time.monotonic() - t0 > self.channel_clear_timeout_s:
+                self.stats["busy_timeouts"] += 1
+                raise TxRejected("channel_busy", f"channel busy for {self.channel_clear_timeout_s} s")
+            await asyncio.sleep(0.1)
+        if waited:
+            self.stats["busy_waits"] += 1
+        gap = self.min_gap_s - (time.monotonic() - self._last_tx_end)
+        if gap > 0:
+            await asyncio.sleep(gap)
+        if job.cancelled:
+            raise TxRejected("cancelled", "cancelled before transmission")
+        # the gate, immediately before key-up
+        d = self.check()
+        if not d.allowed:
+            self.stats["refused"] += 1
+            raise TxRefused(d)
+        self.tx_active = f
+        self.bus.publish("radio.tx", {"phase": "start", "ref": f.ref, "kind": f.kind, "dst": f.dst,
+                                      "airtime_s": round(f.airtime_s, 2), "simulated": not self.backend.physical})
+        try:
+            res = await self.backend.transmit(f)
+        except Exception as e:  # noqa: BLE001
+            res = TxResult(False, time.time(), time.time(), 0.0, f"backend error: {e}",
+                           simulated=not self.backend.physical)
+        finally:
+            self.tx_active = None
+            self._last_tx_end = time.monotonic()
+        self.gate.note_tx()
+        if res.ok:
+            self.stats["transmitted"] += 1
+            self.stats["airtime_s"] = round(self.stats["airtime_s"] + res.airtime_s, 3)
+            self.backend.counters["tx_frames"] += 1
+        else:
+            self.stats["failed"] += 1
+            self.backend.counters["tx_failed"] += 1
+        self.last_result = {"ref": f.ref, "ok": res.ok, "detail": res.detail, "at": res.ended_at,
+                            "airtime_s": round(res.airtime_s, 3), "evidence": res.evidence}
+        self.bus.publish("radio.tx", {"phase": "end", **self.last_result, "kind": f.kind, "dst": f.dst,
+                                      "simulated": res.simulated})
+        return res
+
+    def to_dict(self) -> dict:
+        return {"depth": self.depth, "on_air": self.tx_active.ref if self.tx_active else None,
+                "stats": dict(self.stats), "last_result": self.last_result, "queue": self.queue_view(),
+                "limits": {"max_tx_seconds": self.max_tx_seconds, "max_voice_seconds": self.max_voice_seconds,
+                           "min_gap_s": self.min_gap_s}}

@@ -1,0 +1,185 @@
+# SPDX-License-Identifier: MIT
+"""Command line: ``m17link-vgw`` (or ``python -m m17link_vgw``).
+
+  run   --config FILE          the service (systemd runs this)
+  sim   [--port N] [--data D]  the complete simulated gateway on http://127.0.0.1:8480 (no hardware, no Internet,
+                               no Telegram credentials; Telegram is the in-memory mock)
+  check-config --config FILE   validate a configuration file and print the effective, non-secret values
+  token create NAME --role admin|viewer | token list | token revoke NAME
+  backup --config FILE --out F  online database backup (SQLite backup API)
+  migrate --config FILE        apply database migrations and exit
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import logging
+import os
+import signal
+import sys
+
+from . import __version__
+from .config import load
+
+
+def _setup_logging(level: str = "INFO") -> None:
+    logging.basicConfig(level=getattr(logging, level.upper(), logging.INFO),
+                        format="%(asctime)s %(levelname)s %(name)s %(message)s")
+
+
+def _tokens(cfg):
+    from .security import TokenStore
+    return TokenStore(cfg.security.token_file or os.path.join(cfg.gateway.data_dir, "tokens.json"))
+
+
+def demo_config_path() -> str:
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "config", "demo.toml")
+
+
+def serve(cfg, *, static_dir: str | None = None) -> int:
+    import uvicorn
+
+    from .api import create_app
+    from .core.gateway import Gateway
+    gw = Gateway(cfg)
+    app = create_app(gw, static_dir=static_dir)
+    config = uvicorn.Config(app, host=cfg.server.host, port=cfg.server.port, log_level="warning",
+                            proxy_headers=False, server_header=False, ws_ping_interval=20, ws_ping_timeout=20,
+                            timeout_graceful_shutdown=5)
+    server = uvicorn.Server(config)
+    _notify_systemd_later(server)
+    server.run()
+    return 0
+
+
+def _notify_systemd_later(server) -> None:
+    """sd_notify READY=1 once listening, and WATCHDOG=1 while the event loop is alive (Type=notify units)."""
+    sock_path = os.environ.get("NOTIFY_SOCKET")
+    if not sock_path:
+        return
+    import socket
+
+    def send(msg: str) -> None:
+        try:
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+            addr = "\0" + sock_path[1:] if sock_path.startswith("@") else sock_path
+            s.sendto(msg.encode(), addr)
+            s.close()
+        except OSError:
+            pass
+
+    wd_us = int(os.environ.get("WATCHDOG_USEC", "0") or 0)
+    orig = server.startup
+
+    async def startup(*a, **kw):
+        await orig(*a, **kw)
+        send("READY=1")
+        if wd_us:
+            async def beat():
+                while True:
+                    await asyncio.sleep(wd_us / 2e6)
+                    send("WATCHDOG=1")
+            asyncio.get_running_loop().create_task(beat())
+
+    server.startup = startup
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="m17link-vgw", description="M17Link vehicle gateway")
+    p.add_argument("--version", action="version", version=__version__)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("--config", required=True)
+    r.add_argument("--static", default=None)
+    r.add_argument("--log-level", default="INFO")
+    s = sub.add_parser("sim")
+    s.add_argument("--port", type=int, default=8480)
+    s.add_argument("--data", default="./vgw-sim-data")
+    s.add_argument("--static", default=None)
+    s.add_argument("--time-scale", type=float, default=1.0)
+    s.add_argument("--modem", action="store_true", help="run every burst through the real M17 modem (IQ)")
+    s.add_argument("--auth", action="store_true", help="require login (prints an admin token)")
+    c = sub.add_parser("check-config")
+    c.add_argument("--config", required=True)
+    t = sub.add_parser("token")
+    t.add_argument("action", choices=["create", "list", "revoke"])
+    t.add_argument("name", nargs="?")
+    t.add_argument("--role", default="viewer", choices=["viewer", "admin"])
+    t.add_argument("--config", default=None)
+    b = sub.add_parser("backup")
+    b.add_argument("--config", required=True)
+    b.add_argument("--out", required=True)
+    m = sub.add_parser("migrate")
+    m.add_argument("--config", required=True)
+    a = p.parse_args(argv)
+
+    if a.cmd == "run":
+        _setup_logging(a.log_level)
+        cfg = load(a.config)
+        return serve(cfg, static_dir=a.static)
+    if a.cmd == "sim":
+        _setup_logging("INFO")
+        over = {"gateway": {"data_dir": a.data}, "server": {"port": a.port},
+                "simulation": {"time_scale": a.time_scale, "use_modem": a.modem},
+                "security": {"auth_required": bool(a.auth)}}
+        cfg = load(demo_config_path(), over)
+        if a.auth:
+            tok = _tokens(cfg).create("sim-admin", "admin")
+            print(f"admin token (shown once): {tok}")
+        print(f"M17Link Gateway SIMULATION on http://{cfg.server.host}:{cfg.server.port}/  (Ctrl+C to stop)")
+        print("No radio, no RF, no Internet and no Telegram credentials are used.")
+        return serve(cfg, static_dir=a.static)
+    if a.cmd == "check-config":
+        try:
+            cfg = load(a.config)
+        except Exception as e:  # noqa: BLE001
+            print(f"INVALID: {e}", file=sys.stderr)
+            return 2
+        print(json.dumps(cfg.public_dict(), indent=1, ensure_ascii=False))
+        warn = []
+        if cfg.physical and cfg.radio.tx_enabled:
+            warn.append("radio.tx_enabled = true with a physical backend: TX is possible after an admin arms it")
+        if cfg.telegram.mode == "live" and not cfg.telegram.allowed_users and not cfg.telegram.admin_users:
+            warn.append("telegram live mode with no allowed users: nobody can use the bot")
+        if cfg.server.host not in ("127.0.0.1", "::1", "localhost"):
+            warn.append(f"server.host = {cfg.server.host}: make sure only Tailscale / the LAN reaches it")
+        for w in warn:
+            print(f"WARNING: {w}", file=sys.stderr)
+        print("OK", file=sys.stderr)
+        return 0
+    if a.cmd == "token":
+        cfg = load(a.config) if a.config else load(None)
+        ts = _tokens(cfg)
+        if a.action == "create":
+            if not a.name:
+                p.error("token create needs a NAME")
+            print(ts.create(a.name, a.role))
+            print(f"(token for {a.name!r}, role {a.role}; shown once, store it safely)", file=sys.stderr)
+        elif a.action == "list":
+            for x in ts.list():
+                print(f"{x['name']}\t{x['role']}")
+        else:
+            print("revoked" if ts.revoke(a.name or "") else "no such token")
+        return 0
+    if a.cmd == "backup":
+        from .storage import Database
+        cfg = load(a.config)
+        db = Database(os.path.join(cfg.gateway.data_dir, "gateway.sqlite3"))
+        db.backup(a.out)
+        db.close()
+        print(a.out)
+        return 0
+    if a.cmd == "migrate":
+        from .storage import Database
+        cfg = load(a.config)
+        db = Database(os.path.join(cfg.gateway.data_dir, "gateway.sqlite3"))
+        print(f"schema {db.version()}")
+        db.close()
+        return 0
+    return 1
+
+
+if __name__ == "__main__":  # pragma: no cover
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    sys.exit(main())

@@ -1,0 +1,228 @@
+# SPDX-License-Identifier: MIT
+"""The radio backend interface shared by every hardware option.
+
+Telegram, messaging, location, voice and the web application talk only to this interface (through the
+:class:`~m17link_vgw.radio.scheduler.RadioScheduler`), so the gateway's radio can change from the simulator to an
+ADALM-PLUTO, a split SDR pair or a second DM32 without touching them.
+
+A backend reports what it *can* do in :class:`Capabilities`. A capability that is not implemented, or that the
+connected device does not offer, is ``False``: the web application hides its controls, and the API refuses it.
+Nothing is reported as operational because it is planned.
+
+Frames are M17-level, not RF-level: a received text arrives as an :class:`RxFrame` with its source callsign, and a
+voice message leaves as Codec 2 frames in a :class:`TxFrame`. How the backend turns them into IQ, KISS or anything
+else is its own business.
+"""
+from __future__ import annotations
+
+import abc
+import time
+from dataclasses import asdict, dataclass, field
+from typing import Awaitable, Callable, Literal
+
+FrameKind = Literal["text", "voice", "location", "ack", "raw"]
+
+
+@dataclass
+class Capabilities:
+    rx_packet: bool = False          # receive M17 packet data (SMS, VD)
+    tx_packet: bool = False          # transmit M17 packet data
+    rx_voice: bool = False           # receive M17 voice streams (Codec 2)
+    tx_voice: bool = False           # transmit M17 voice streams
+    voice_modes: tuple[int, ...] = ()  # Codec 2 bit rates the backend can carry (3200, 1600)
+    rx_location: bool = False        # decode position reports (VD location, META GNSS)
+    channel_occupancy: bool = False  # can tell whether the channel is busy
+    signal_quality: bool = False     # reports RSSI / SNR / level per received frame
+    frequency_control: bool = False  # the gateway can set the frequency
+    gain_control: bool = False       # RX gain
+    tx_power_control: bool = False   # TX attenuation / power
+    frequency_correction: bool = False
+    tx_inhibit: bool = False         # the device has its own TX inhibit that the gateway can read
+    device_arming: bool = False      # the device needs its own operator arming (DM32 "Host TX?")
+    pcm_audio: bool = False
+    reconnect: bool = True
+    simulated: bool = False
+
+    def to_dict(self) -> dict:
+        d = asdict(self)
+        d["voice_modes"] = list(self.voice_modes)
+        return d
+
+
+@dataclass
+class Identity:
+    backend: str                     # simulator | pluto | split_sdr | dm32
+    physical: bool
+    model: str = ""
+    serial: str = ""
+    firmware: str = ""
+    driver: str = ""
+    detail: dict = field(default_factory=dict)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
+class SignalReport:
+    rssi_dbm: float | None = None    # absolute, only when the device is calibrated (else None)
+    level_dbfs: float | None = None  # relative to the converter's full scale
+    snr_db: float | None = None
+    above_floor_db: float | None = None
+    fec_corrected: int | None = None
+
+    def to_dict(self) -> dict:
+        return {k: v for k, v in asdict(self).items() if v is not None}
+
+
+@dataclass
+class RxFrame:
+    kind: FrameKind
+    src: str
+    dst: str = "@ALL"
+    text: str | None = None
+    payload: bytes = b""                     # raw packet payload / VD body
+    voice_frames: bytes = b""                # Codec 2 frames, concatenated
+    voice_mode: int | None = None
+    location: dict | None = None             # m17link.location fields (lat, lon, alt_m, ...)
+    vd_id: int | None = None
+    ack_for: int | None = None               # a VD ACK: the wire id it acknowledges
+    battery_pct: float | None = None
+    signal: SignalReport = field(default_factory=SignalReport)
+    rx_time: float = field(default_factory=time.time)
+    can: int | None = None
+    simulated: bool = False
+    raw_id: str = ""                         # backend-level id for duplicate tracking
+
+
+@dataclass
+class TxFrame:
+    kind: FrameKind
+    src: str
+    dst: str
+    text: str | None = None
+    payload: bytes = b""
+    voice_frames: bytes = b""
+    voice_mode: int | None = None
+    vd_id: int | None = None
+    ref: str = ""                            # message / voice id
+    airtime_s: float = 0.0                   # estimated by the scheduler before it keys up
+
+
+@dataclass
+class TxResult:
+    ok: bool
+    started_at: float
+    ended_at: float
+    airtime_s: float
+    detail: str = ""
+    simulated: bool = False
+    # what the result rests on: "iq_sent" (the SDR accepted all samples), "radio_reported" (the DM32's own TX
+    # counters), "simulated"; never "delivered" - delivery needs an acknowledgement from the receiver
+    evidence: str = ""
+
+
+RxHandler = Callable[[RxFrame], Awaitable[None] | None]
+
+
+class RadioError(RuntimeError):
+    pass
+
+
+class RadioBackend(abc.ABC):
+    """Life cycle: ``start()`` connects (and keeps reconnecting in the background), ``stop()`` releases the device.
+
+    State strings: ``stopped``, ``connecting``, ``connected`` (idle), ``rx``, ``tx``, ``reconnecting``,
+    ``unavailable`` (hardware or driver missing; the gateway keeps running), ``error``.
+    """
+
+    kind: str = "base"
+    physical: bool = True
+
+    def __init__(self):
+        self.state = "stopped"
+        self.state_since = time.time()
+        self.last_error = ""
+        self.counters: dict[str, int] = {"rx_frames": 0, "rx_text": 0, "rx_voice": 0, "rx_location": 0,
+                                         "rx_invalid": 0, "rx_duplicates": 0, "tx_frames": 0, "tx_failed": 0,
+                                         "reconnects": 0}
+        self._rx_handler: RxHandler | None = None
+        self._state_listeners: list[Callable[[str, str], None]] = []
+        self.config_values: dict = {}
+
+    # ---- wiring ---------------------------------------------------------------------------------------------
+    def on_rx(self, fn: RxHandler) -> None:
+        self._rx_handler = fn
+
+    def on_state(self, fn: Callable[[str, str], None]) -> None:
+        self._state_listeners.append(fn)
+
+    def set_state(self, state: str, detail: str = "") -> None:
+        if state == self.state and not detail:
+            return
+        self.state, self.state_since = state, time.time()
+        if detail:
+            self.last_error = detail if state in ("error", "unavailable", "reconnecting") else self.last_error
+        for fn in self._state_listeners:
+            try:
+                fn(state, detail)
+            except Exception:  # noqa: BLE001
+                pass
+
+    async def deliver(self, frame: RxFrame) -> None:
+        self.counters["rx_frames"] += 1
+        key = {"text": "rx_text", "voice": "rx_voice", "location": "rx_location"}.get(frame.kind)
+        if key:
+            self.counters[key] += 1
+        if self._rx_handler:
+            r = self._rx_handler(frame)
+            if r is not None:
+                await r
+
+    # ---- contract -------------------------------------------------------------------------------------------
+    @abc.abstractmethod
+    def identity(self) -> Identity: ...
+
+    @abc.abstractmethod
+    def capabilities(self) -> Capabilities: ...
+
+    @abc.abstractmethod
+    async def start(self) -> None: ...
+
+    @abc.abstractmethod
+    async def stop(self) -> None: ...
+
+    @abc.abstractmethod
+    async def transmit(self, frame: TxFrame) -> TxResult:
+        """Key up, send one frame, key down. Only the scheduler calls this, after the TX gate allowed it."""
+
+    def channel_busy(self) -> bool | None:
+        """True / False when the backend can tell, None when it cannot."""
+        return None
+
+    def device_tx_ready(self) -> tuple[bool, str]:
+        """Whether the device itself will transmit now (DM32: its operator armed Host TX). Default: yes."""
+        return True, ""
+
+    def device_inhibited(self) -> bool | None:
+        return None
+
+    async def reconnect(self) -> None:
+        await self.stop()
+        self.counters["reconnects"] += 1
+        await self.start()
+
+    async def configure(self, **values) -> dict:
+        """Apply supported settings (frequency_hz, rx_gain_db, tx_attenuation_db, ...). Unsupported keys raise."""
+        if values:
+            raise RadioError(f"{self.kind} does not support configuring {', '.join(values)}")
+        return {}
+
+    def health(self) -> dict:
+        return {"state": self.state, "since": self.state_since, "last_error": self.last_error,
+                "counters": dict(self.counters), "channel_busy": self.channel_busy(),
+                "config": dict(self.config_values)}
+
+    def describe(self) -> dict:
+        return {"identity": self.identity().to_dict(), "capabilities": self.capabilities().to_dict(),
+                "health": self.health(), "physical": self.physical, "kind": self.kind}

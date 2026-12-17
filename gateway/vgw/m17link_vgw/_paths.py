@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: MIT
+"""Locate the repository's sibling packages when they are not installed.
+
+From a checkout the gateway reuses ``sdr/m17link_sdr``, ``station_map/m17link_station_map``,
+``gateway/m17link_gateway`` and ``host/sdk/python/m17link`` in place. An installed gateway (deployment/) ships them
+under ``/opt/m17link-gateway/app/vendor``; ``M17LINK_VGW_VENDOR`` can name another directory. Nothing is
+downloaded and nothing is copied at run time.
+"""
+from __future__ import annotations
+
+import importlib.util
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+
+_CANDIDATES = {
+    "m17link": [os.path.join(REPO, "host", "sdk", "python")],
+    "m17link_sdr": [os.path.join(REPO, "sdr")],
+    "m17link_station_map": [os.path.join(REPO, "station_map")],
+    "m17link_gateway": [os.path.join(REPO, "gateway")],
+}
+
+
+def _add(pkg: str) -> None:
+    if importlib.util.find_spec(pkg) is not None:
+        return
+    dirs = list(_CANDIDATES.get(pkg, []))
+    vendor = os.environ.get("M17LINK_VGW_VENDOR")
+    if vendor:
+        dirs.insert(0, vendor)
+    for d in dirs:
+        if os.path.isdir(os.path.join(d, pkg)):
+            sys.path.append(d)
+            return
+
+
+for _p in _CANDIDATES:
+    _add(_p)
+
+# the native core library built in the repository (cmake --build build --target m17link_core)
+if "M17LINK_LIB" not in os.environ:
+    for _c in ("build/core/libm17link.so", "build/libm17link.so"):
+        _f = os.path.join(REPO, _c)
+        if os.path.exists(_f):
+            os.environ["M17LINK_LIB"] = _f
+            break
+
+
+def have(pkg: str) -> bool:
+    try:
+        return importlib.util.find_spec(pkg) is not None
+    except (ImportError, ValueError):
+        return False

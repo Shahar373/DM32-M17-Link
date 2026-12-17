@@ -1,0 +1,276 @@
+# SPDX-License-Identifier: MIT
+"""Gateway configuration: one TOML file, validated by Pydantic, with safe defaults.
+
+Defaults that matter for safety and privacy (see gateway/docs/architecture/SAFETY.md):
+* ``radio.backend = "simulator"``: no hardware is touched unless the file names a physical backend;
+* ``radio.tx_enabled = false``: a physical backend can never transmit unless the file allows it *and* an
+  administrator arms TX at run time (the arming is never persisted, so it does not survive a restart);
+* ``location.sharing_enabled = false``: no position leaves the gateway (Telegram live location) until enabled;
+* ``telegram.mode = "mock"``: no network call to Telegram; ``live`` needs a token *file* (never the token itself);
+* ``server.host = "127.0.0.1"``: the web application listens on loopback; Tailscale is the remote path.
+
+Secrets are never part of this model: only paths to files that hold them.
+"""
+from __future__ import annotations
+
+import os
+import re
+import tomllib
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+CALLSIGN_RE = re.compile(r"^[A-Z0-9/\-.]{1,9}$")
+BACKENDS = ("simulator", "pluto", "split_sdr", "dm32")
+PHYSICAL_BACKENDS = ("pluto", "split_sdr", "dm32")
+
+
+def norm_callsign(v: str) -> str:
+    v = (v or "").strip().upper()
+    if not CALLSIGN_RE.match(v):
+        raise ValueError(f"not a valid M17 callsign: {v!r}")
+    return v
+
+
+class _M(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class GatewayCfg(_M):
+    callsign: str = "GW0SIM"
+    name: str = "M17Link Gateway"
+    data_dir: str = "./vgw-data"
+    log_dir: str = ""
+    # fixed gateway position, used for distance/bearing when the gateway has no GPS of its own
+    latitude: float | None = None
+    longitude: float | None = None
+
+    _cs = field_validator("callsign")(lambda cls, v: norm_callsign(v))
+
+
+class ServerCfg(_M):
+    host: str = "127.0.0.1"
+    port: int = Field(8480, ge=1, le=65535)
+    static_dir: str = ""                 # prebuilt web application; default: gateway/frontend/dist
+    max_body_bytes: int = 2_500_000      # voice uploads are the largest bodies (30 s of Opus is ~120 kB)
+
+
+class PlutoCfg(_M):
+    uri: str = "ip:192.168.2.1"
+    sample_rate: int = 1_000_000
+    rx_gain_db: float = 40.0
+    rx_gain_mode: Literal["manual", "slow_attack", "fast_attack"] = "slow_attack"
+    tx_attenuation_db: float = Field(-30.0, le=0.0, ge=-89.75)
+    # per-unit corrections, measured by the operator; +3600 Hz was used once on one Pluto: not a default
+    tx_freq_correction_hz: int = 0
+    rx_freq_correction_hz: int = 0
+    lo_offset_hz: int = 100_000          # RX tuned below the channel so the DC spike stays out of it
+
+
+class SplitSdrCfg(_M):
+    rx_source: Literal["sdrconnect", "soapy", "file", "synthetic"] = "sdrconnect"
+    rx_args: str = ""                    # SoapySDR args or the SDRconnect URL
+    rx_sample_rate: int = 250_000
+    rx_lo_offset_hz: int = 50_000
+    rx_gain_db: float | None = None
+    rx_ppm: float = 0.0
+    rx_file: str = ""                    # for rx_source = "file" (SigMF/raw cf32), offline replay
+
+
+class Dm32Cfg(_M):
+    port: str = "/dev/ttyUSB0"
+    baudrate: int = 115200
+    lock_dir: str = ""                   # shared M17Link device lock directory; default /run/m17link
+
+
+class RadioCfg(_M):
+    backend: Literal["simulator", "pluto", "split_sdr", "dm32"] = "simulator"
+    frequency_hz: int = 433_475_000
+    can: int = Field(0, ge=0, le=15)
+    # physical TX: refused unless true here AND armed at run time by an administrator
+    tx_enabled: bool = False
+    # arming lapses after this many seconds without a transmission (the firmware's Remote TX lapses after 10 min)
+    arm_timeout_s: int = Field(600, ge=30, le=86400)
+    max_tx_seconds: float = Field(10.5, gt=0, le=30)     # one packet transmission
+    max_voice_tx_seconds: float = Field(31.0, gt=0, le=125)  # one voice transmission (voice.max_seconds + framing)
+    min_tx_gap_s: float = Field(1.0, ge=0.1, le=60)
+    max_tx_per_hour: int = Field(120, ge=1, le=3600)
+    channel_clear_timeout_s: float = Field(5.0, ge=0, le=60)
+    reconnect_backoff_s: float = Field(2.0, ge=0.1, le=300)
+    reconnect_backoff_max_s: float = Field(60.0, ge=1, le=3600)
+    pluto: PlutoCfg = PlutoCfg()
+    split_sdr: SplitSdrCfg = SplitSdrCfg()
+    dm32: Dm32Cfg = Dm32Cfg()
+
+
+class MessagingCfg(_M):
+    max_text_bytes: int = Field(800, ge=16, le=822)        # one M17 packet holds 822 bytes with type and NUL
+    ttl_s: int = Field(3600, ge=60, le=7 * 86400)
+    max_attempts: int = Field(3, ge=1, le=10)
+    retry_backoff_s: float = Field(15.0, ge=1, le=3600)
+    queue_limit: int = Field(200, ge=1, le=10000)
+    dedup_window_s: int = Field(600, ge=1, le=86400)
+    # after an unexpected restart queued messages are held until an operator releases them
+    hold_queued_after_restart: bool = True
+    quick_messages: list[str] = ["הכול תקין", "חוזר לרכב", "צריך עזרה", "OK", "On my way", "Need assistance"]
+
+
+class TelegramRoute(_M):
+    chat_id: int
+    station: str = ""            # default destination callsign for text from this chat ("" = ask with /send)
+    forward_text: bool = True
+    forward_voice: bool = True
+    forward_location: bool = True
+    stations: list[str] = []     # radio -> Telegram: only these stations ([] = all)
+
+
+class TelegramCfg(_M):
+    enabled: bool = True
+    mode: Literal["mock", "live"] = "mock"
+    token_file: str = ""                     # live mode only; file readable only by the service user
+    poll_timeout_s: int = Field(25, ge=1, le=50)
+    allowed_users: list[int] = []            # Telegram user ids allowed to send to the radio
+    admin_users: list[int] = []              # may also use admin commands
+    routes: list[TelegramRoute] = []
+    rate_limit_per_min: int = Field(10, ge=1, le=600)
+    status_notifications: bool = True
+    max_outbox: int = Field(500, ge=10, le=100000)
+    send_attempts: int = Field(5, ge=1, le=20)
+
+
+class LocationCfg(_M):
+    sharing_enabled: bool = False            # Telegram live location: off until the operator enables it
+    moving_interval_s: int = Field(15, ge=1)
+    stationary_interval_s: int = Field(60, ge=1)
+    stale_after_s: int = Field(90, ge=5)
+    lost_after_s: int = Field(180, ge=10)
+    live_period_s: int = Field(28800, ge=60, le=86400)     # Telegram live_period for each live message
+    min_edit_interval_s: int = Field(10, ge=1)
+    max_fix_age_s: int = Field(3600, ge=60)                  # older fixes are stored as history, never "current"
+    max_future_s: int = Field(300, ge=0)
+
+    @model_validator(mode="after")
+    def _order(self):
+        if self.lost_after_s <= self.stale_after_s:
+            raise ValueError("location.lost_after_s must be greater than stale_after_s")
+        return self
+
+
+class VoiceCfg(_M):
+    max_seconds: float = Field(30.0, gt=0, le=120)
+    codec_mode: Literal[3200, 1600] = 3200
+    ttl_s: int = Field(1800, ge=60, le=86400)
+    ffmpeg: str = "ffmpeg"
+    max_upload_bytes: int = 2_000_000
+
+
+class SecurityCfg(_M):
+    auth_required: bool = True
+    token_file: str = ""                     # default <data_dir>/tokens.json (hashes only)
+    session_ttl_s: int = Field(12 * 3600, ge=300)
+    login_attempts_per_min: int = Field(10, ge=1)
+    api_rate_per_min: int = Field(600, ge=10)
+
+
+class RetentionCfg(_M):
+    messages_days: int = Field(90, ge=1)
+    positions_days: int = Field(30, ge=1)
+    events_days: int = Field(14, ge=1)
+    voice_days: int = Field(14, ge=1)
+    max_db_mb: int = Field(512, ge=16)
+    min_free_disk_mb: int = Field(500, ge=50)
+
+
+class SimStation(_M):
+    callsign: str
+    name: str = ""
+    route: list[tuple[float, float]] = []    # waypoints (lat, lon); empty = stationary near the gateway
+    speed_mps: float = 1.4
+    battery_pct: float = 95.0
+    talkative: float = 1.0                   # relative message rate
+
+    _cs = field_validator("callsign")(lambda cls, v: norm_callsign(v))
+
+
+class SimulationCfg(_M):
+    seed: int = 17
+    time_scale: float = Field(1.0, gt=0, le=100)
+    message_interval_s: float = Field(45.0, gt=0)
+    position_interval_s: float = Field(15.0, gt=0)
+    signal_dbm: float = -85.0
+    stations: list[SimStation] = []
+    use_modem: bool = False                  # run every burst through the real M17 modem (IQ) - slower, for tests
+    internet: bool = True
+
+
+class Config(_M):
+    gateway: GatewayCfg = GatewayCfg()
+    server: ServerCfg = ServerCfg()
+    radio: RadioCfg = RadioCfg()
+    messaging: MessagingCfg = MessagingCfg()
+    telegram: TelegramCfg = TelegramCfg()
+    location: LocationCfg = LocationCfg()
+    voice: VoiceCfg = VoiceCfg()
+    security: SecurityCfg = SecurityCfg()
+    retention: RetentionCfg = RetentionCfg()
+    simulation: SimulationCfg = SimulationCfg()
+
+    @property
+    def simulated(self) -> bool:
+        return self.radio.backend == "simulator"
+
+    @property
+    def physical(self) -> bool:
+        return self.radio.backend in PHYSICAL_BACKENDS
+
+    @model_validator(mode="after")
+    def _checks(self):
+        if self.telegram.mode == "live" and not self.telegram.token_file:
+            raise ValueError("telegram.mode = 'live' needs telegram.token_file")
+        if self.server.host not in ("127.0.0.1", "::1", "localhost") and not self.security.auth_required:
+            raise ValueError("security.auth_required can be false only when the server listens on loopback")
+        return self
+
+    def public_dict(self) -> dict:
+        """The configuration without anything secret-adjacent (token paths are shown only as set / not set)."""
+        d = self.model_dump()
+        d["telegram"]["token_file"] = bool(self.telegram.token_file)
+        d["security"]["token_file"] = bool(self.security.token_file)
+        return d
+
+
+def load(path: str | None, overrides: dict | None = None) -> Config:
+    data: dict = {}
+    if path:
+        with open(path, "rb") as f:
+            data = tomllib.load(f)
+    if overrides:
+        data = _merge(data, overrides)
+    cfg = Config.model_validate(data)
+    cfg.gateway.data_dir = os.path.abspath(os.path.expanduser(cfg.gateway.data_dir))
+    return cfg
+
+
+def _merge(a: dict, b: dict) -> dict:
+    out = dict(a)
+    for k, v in b.items():
+        out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+def default_sim_stations() -> list[SimStation]:
+    """Four handhelds walking/driving around a point near Modi'in (the demo area; any area works)."""
+    base = (31.8969, 35.0095)
+
+    def ring(dlat, dlon, r, n=8):
+        import math
+        return [(round(base[0] + dlat + r * math.cos(2 * math.pi * i / n), 6),
+                 round(base[1] + dlon + 1.18 * r * math.sin(2 * math.pi * i / n), 6)) for i in range(n)]
+
+    return [
+        SimStation(callsign="4X1ABC", name="יוסי / Yossi", route=ring(0.004, 0.003, 0.004), speed_mps=1.5),
+        SimStation(callsign="4X5DEF", name="Dana", route=ring(-0.006, 0.006, 0.008), speed_mps=8.0, battery_pct=62),
+        SimStation(callsign="4Z4XYZ", name="מיכל / Michal", route=[], battery_pct=31, talkative=0.6),
+        SimStation(callsign="4X1QRP", name="Hiker", route=ring(0.010, -0.008, 0.006, 6), speed_mps=1.1,
+                   battery_pct=18, talkative=0.4),
+    ]
