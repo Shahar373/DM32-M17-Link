@@ -104,6 +104,25 @@ test('send a Hebrew message: it reaches TRANSMITTED, shown as "no receipt", neve
   await close(p);
 });
 
+test('urgent toggle sends priority "urgent"; the next message is normal again', async () => {
+  const p = await page();
+  await p.goto(BASE + '/messages/4X1ABC');
+  const bodies = [];
+  p.on('request', (r) => { if (r.url().endsWith('/api/v1/messages') && r.method() === 'POST') bodies.push(r.postDataJSON()); });
+  await p.getByTestId('composer-urgent').check();
+  await p.getByTestId('composer-input').fill(`urgent ${Date.now() % 100000}`);
+  await p.getByTestId('composer-send').click();
+  await until(() => bodies.length === 1, 'first POST');
+  assert(bodies[0].priority === 'urgent', `first POST priority: ${JSON.stringify(bodies[0])}`);
+  // the toggle resets after each send, so an urgent message is never sent by accident afterwards
+  await until(async () => !(await p.getByTestId('composer-urgent').isChecked()), 'urgent toggle reset after send');
+  await p.getByTestId('composer-input').fill(`normal ${Date.now() % 100000}`);
+  await p.getByTestId('composer-send').click();
+  await until(() => bodies.length === 2, 'second POST');
+  assert(bodies[1].priority === 'normal', `second POST priority: ${JSON.stringify(bodies[1])}`);
+  await close(p);
+});
+
 test('mixed Hebrew/English text renders with dir="auto" and unicode-bidi: plaintext', async () => {
   const he = 'שלום Yossi 433.475 MHz';
   const en = 'Hello יוסי, 3 km';

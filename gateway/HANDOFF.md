@@ -46,7 +46,7 @@ cd gateway && python -m pytest -q                       # unit + integration (en
 cd .. && python -m pytest -q tests/gateway              # Phase 10 gateway, unchanged
 python -m pytest -q tests/tools/test_ci_policy.py tests/tools/test_systemd_units.py
 cd gateway/frontend && npm ci && npm run typecheck && npm run build
-gateway/tests/browser/run.sh                            # 15 browser scenarios
+gateway/tests/browser/run.sh                            # 16 browser scenarios
 sh gateway/deployment/test-dry-run.sh                   # install/upgrade/backup/uninstall under a test root
 python gateway/tests/endurance/run_endurance.py --minutes 30 --time-scale 10 --out <json>
 ```
