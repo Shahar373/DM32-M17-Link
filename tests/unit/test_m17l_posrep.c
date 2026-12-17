@@ -115,10 +115,51 @@ static void test_rules(void)
     CHECK(m17l_posrep_is_send(M17L_POSREP_SEND_FIRST) && !m17l_posrep_is_send(M17L_POSREP_TX_BLOCKED));
 }
 
+/* 0 turns a trigger off: movement-only and periodic-only reporting */
+static void test_triggers_off(void)
+{
+    const m17l_posrep_cfg_t move_only = {30u, 0u, 100u, 10u};
+    const m17l_posrep_cfg_t periodic_only = {30u, 300u, 0u, 10u};
+    const m17l_posrep_cfg_t neither = {30u, 0u, 0u, 10u};
+    uint32_t t = 5000000;
+    m17l_posrep_t r;
+    m17l_posrep_fix_t f = fix_at(320000000, 348000000, t);
+
+    /* movement only: the first report, then nothing while standing, however long */
+    m17l_posrep_reset(&r);
+    CHECK(m17l_posrep_check(&r, &move_only, &f, true, true, false, t) == M17L_POSREP_SEND_FIRST);
+    m17l_posrep_sent(&r, &f, t);
+    f.fix_ms = t + 3600000u;
+    CHECK(m17l_posrep_check(&r, &move_only, &f, true, true, false, t + 3600000u) == M17L_POSREP_WAIT);
+    /* ... and a report once it moved 100 m (0.001 degree of latitude is 111 m) */
+    m17l_posrep_fix_t moved = fix_at(320010000, 348000000, t + 3600000u);
+    CHECK(m17l_posrep_check(&r, &move_only, &moved, true, true, false, t + 3600000u) == M17L_POSREP_SEND_MOVED);
+
+    /* periodic only: moving 1 km is no reason, the interval is */
+    m17l_posrep_reset(&r);
+    f = fix_at(320000000, 348000000, t);
+    CHECK(m17l_posrep_check(&r, &periodic_only, &f, true, true, false, t) == M17L_POSREP_SEND_FIRST);
+    m17l_posrep_sent(&r, &f, t);
+    m17l_posrep_fix_t far = fix_at(320090000, 348000000, t + 60000u);
+    CHECK(m17l_posrep_check(&r, &periodic_only, &far, true, true, false, t + 60000u) == M17L_POSREP_WAIT);
+    far.fix_ms = t + 300000u;
+    CHECK(m17l_posrep_check(&r, &periodic_only, &far, true, true, false, t + 300000u) == M17L_POSREP_SEND_PERIODIC);
+
+    /* neither: only the first report; validity and staleness rules still hold */
+    m17l_posrep_reset(&r);
+    f = fix_at(320000000, 348000000, t);
+    CHECK(m17l_posrep_check(&r, &neither, &f, true, true, false, t + 10001u) == M17L_POSREP_STALE);
+    CHECK(m17l_posrep_check(&r, &neither, &f, true, true, false, t) == M17L_POSREP_SEND_FIRST);
+    m17l_posrep_sent(&r, &f, t);
+    far.fix_ms = t + 86400000u;
+    CHECK(m17l_posrep_check(&r, &neither, &far, true, true, false, t + 86400000u) == M17L_POSREP_WAIT);
+}
+
 int main(void)
 {
     test_distance();
     test_rules();
+    test_triggers_off();
     printf("m17l_posrep: %d checks, %d failures; sizeof(m17l_posrep_t)=%zu bytes\n", checks, fails,
            sizeof(m17l_posrep_t));
     return fails != 0;

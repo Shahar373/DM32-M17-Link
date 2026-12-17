@@ -73,8 +73,10 @@ m17l_posrep_decision_t m17l_posrep_check(m17l_posrep_t *r, const m17l_posrep_cfg
     } else {
         uint32_t k = battery_low ? 2u : 1u;
         uint32_t since = now_ms - r->last_ms;
-        bool moved = m17l_posrep_distance_m(r->last_lat_e7, r->last_lon_e7, fix->lat_e7, fix->lon_e7) >= cfg->move_m;
-        bool due = since >= (uint32_t)cfg->max_interval_s * 1000u * k;
+        /* 0 turns a trigger off: movement-only or periodic-only reporting */
+        bool moved = cfg->move_m != 0u &&
+                     m17l_posrep_distance_m(r->last_lat_e7, r->last_lon_e7, fix->lat_e7, fix->lon_e7) >= cfg->move_m;
+        bool due = cfg->max_interval_s != 0u && since >= (uint32_t)cfg->max_interval_s * 1000u * k;
         if (!moved && !due) return M17L_POSREP_WAIT;
         if (since < (uint32_t)cfg->min_interval_s * 1000u * k) return M17L_POSREP_TOO_SOON;
         want = moved ? M17L_POSREP_SEND_MOVED : M17L_POSREP_SEND_PERIODIC;
