@@ -24,7 +24,7 @@ and are not part of this repository. Nothing here was run, observed or checked b
 | A | DM32 → Telegram | DM32 M17 packet → RSP1B → Python M17 decoder → Bot API → Telegram client. Hebrew text "הכול תקין"; forwarding counter `forwarded=1` | **PASS** |
 | B | Pluto → DM32 | Python M17 encoder → Pluto → DM32. Text `HELLO FROM PLUTO` | **PASS** |
 | C | Telegram → DM32 | Telegram client → Bot API → Python gateway → M17 packet encoder → Pluto → DM32. Hebrew text "שלום מהטלגרם"; the real-time workflow also demonstrated | **PASS** |
-| BUG | Hebrew text in the home-screen notification | shown as placeholder characters; correct in M17 → Messages | **BUG**, [KI-14](HEBREW_NOTIFICATION_BUG.md) |
+| BUG | Hebrew text in a message notification | shown as placeholder characters; correct in M17 → Messages. Corrected 2026-12-17: the notification belongs to the DMR messaging interface (RadioFoundry's shared inbox), not to M17Link | **BUG**, [KI-14](HEBREW_NOTIFICATION_BUG.md) |
 
 **Pluto frequency correction.** The Pluto transmitted on frequency with a correction of **+3600 Hz** in this
 experiment. This belongs to that Pluto unit's reference oscillator on that day. It is not a protocol value or a

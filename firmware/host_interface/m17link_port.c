@@ -220,6 +220,10 @@ void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_
     } else {
         c.capabilities &= ~M17L_CAP_QUICK_REPLIES;
     }
+#if M17L_GW_META   /* without it the binding never claims the bit: no code in images built as before */
+    c.capabilities &= ~M17L_CAP_GATEWAY_META;
+    if (ops->radio_status && ops->rx_rssi) c.capabilities |= M17L_CAP_GATEWAY_META;
+#endif
     m17_tnc_init(&p->tnc, &hal, &c);
     if (p->ops.station) {
         uint64_t own = 0; uint8_t can = 0;
@@ -234,6 +238,10 @@ bool m17l_port_session(const m17l_port_t *p) { return p->session; }
 void m17l_port_rx_lsf(m17l_port_t *p, const uint8_t lsf[30])
 {
     if (!p->session) { p->c.no_session_drops++; return; }
+#if M17L_GW_META
+    p->st_errs = 0;
+    p->st_frames = 0;
+#endif
     if (ring_push(p, REC_LSF, lsf, 30, NULL, 0)) p->c.rx_lsf++;
 }
 
@@ -241,6 +249,12 @@ void m17l_port_rx_stream(m17l_port_t *p, uint8_t lich_cnt, const uint8_t chunk[5
                          const uint8_t payload[16], int errs, bool lich_bad)
 {
     if (!p->session) { p->c.no_session_drops++; return; }
+#if M17L_GW_META
+    /* every frame counts for the quality, a frame not forwarded as the worst trusted one */
+    bool bad = errs < 0 || errs > M17L_TRUST_MAX_ERRS || lich_bad;
+    p->st_errs += bad ? (uint32_t)M17L_TRUST_MAX_ERRS : (uint32_t)errs;
+    if (p->st_frames < UINT16_MAX) p->st_frames++;
+#endif
     /* A stream frame has no CRC (spec 2.2.0): the host gets it only when the LICH decoded and the convolutional
      * decoder corrected few bits. The host still sees gaps through the frame number. */
     if (errs < 0 || errs > M17L_TRUST_MAX_ERRS || lich_bad || lich_cnt > 5) { p->c.untrusted_drops++; return; }
@@ -263,7 +277,19 @@ void m17l_port_rx_packet(m17l_port_t *p, const uint8_t lsf[30], const uint8_t *t
 void m17l_port_rx_end(m17l_port_t *p)
 {
     if (!p->session) return;
+#if M17L_GW_META
+    /* RX_META quality: 100 with no corrections, 0 at the trust limit on average; unknown without frames */
+    uint8_t q = M17L_META_QUALITY_UNKNOWN;
+    if (p->st_frames) {
+        uint32_t loss = p->st_errs * 100u / ((uint32_t)p->st_frames * M17L_TRUST_MAX_ERRS);
+        q = (uint8_t)(loss >= 100u ? 0u : 100u - loss);
+    }
+    p->st_errs = 0;
+    p->st_frames = 0;
+    if (ring_push(p, REC_END, &q, 1, NULL, 0)) p->c.rx_end++;
+#else
     if (ring_push(p, REC_END, NULL, 0, NULL, 0)) p->c.rx_end++;
+#endif
 }
 
 /* ---- host link task ---- */
@@ -282,13 +308,58 @@ bool m17l_port_in_frame(const m17l_port_t *p)
     return p->tnc.dec.in_frame;
 }
 
+#if M17L_GW_META
+static uint8_t lsf_can(const uint8_t *lsf) { return (uint8_t)((((lsf[12] << 8) | lsf[13]) >> 7) & 0x0F); }
+
+/* RX_META for the record just staged: sent once the staging buffer has drained, so it never shares it */
+static void meta_later(m17l_port_t *p, uint8_t kind, uint8_t ref, uint8_t quality, uint8_t can, uint8_t flags)
+{
+    if (!m17_tnc_meta_wanted(&p->tnc)) return;
+    int8_t rssi = p->ops.rx_rssi ? p->ops.rx_rssi(p->ops.ctx) : (int8_t)M17L_META_RSSI_UNKNOWN;
+    uint8_t m[6] = {kind, ref, (uint8_t)rssi, quality, can, flags};
+    memcpy(p->meta, m, sizeof m);
+    p->meta_pending = true;
+}
+
+/* M17Link VD (docs/protocol/M17LINK_VD.md): a RAW packet whose payload starts with magic 0xD1 and type 2 */
+static bool is_location_vd(const uint8_t *td, size_t n) { return n >= 3 && td[0] == 0x00 && td[1] == 0xD1 && td[2] == 2; }
+#endif
+
 static void emit_record(m17l_port_t *p, uint8_t kind, const uint8_t *d, size_t n)
 {
     switch (kind) {
-    case REC_LSF: if (n == 30) m17_tnc_rx_lsf(&p->tnc, d); break;
+    case REC_LSF:
+        if (n != 30) break;
+        m17_tnc_rx_lsf(&p->tnc, d);
+#if M17L_GW_META
+        if (m17kiss_lsf_is_stream(d)) {
+            p->in_stream = true;
+            p->stream_can = lsf_can(d);
+            meta_later(p, M17L_META_STREAM_START, ++p->stream_ref, M17L_META_QUALITY_UNKNOWN, p->stream_can,
+                       M17L_META_CRC_OK);
+        }
+#endif
+        break;
     case REC_STREAM: if (n == 24) m17_tnc_rx_stream(&p->tnc, d, (uint16_t)((d[6] << 8) | d[7]), d + 8); break;
-    case REC_PACKET: if (n > 30) m17_tnc_rx_packet(&p->tnc, d, d + 30, n - 30); break;
-    case REC_END: m17_tnc_rx_lost(&p->tnc); break;
+    case REC_PACKET:
+        if (n <= 30) break;
+        m17_tnc_rx_packet(&p->tnc, d, d + 30, n - 30);
+#if M17L_GW_META
+        /* the radio forwards a packet only after its CRC checked (m17_air.c) */
+        meta_later(p, M17L_META_PACKET, ++p->pkt_ref, M17L_META_QUALITY_UNKNOWN, lsf_can(d),
+                   (uint8_t)(M17L_META_CRC_OK | (is_location_vd(d + 30, n - 30) ? M17L_META_LOCATION_VD : 0)));
+#endif
+        break;
+    case REC_END:
+        m17_tnc_rx_lost(&p->tnc);
+#if M17L_GW_META
+        if (p->in_stream) {
+            p->in_stream = false;
+            meta_later(p, M17L_META_STREAM_END, p->stream_ref, n == 1 ? d[0] : M17L_META_QUALITY_UNKNOWN,
+                       p->stream_can, 0);
+        }
+#endif
+        break;
     default: break;
     }
 }
@@ -307,6 +378,13 @@ size_t m17l_port_output(m17l_port_t *p, uint8_t *buf, size_t max)
         }
         p->out_pos = p->out_len = 0;
         if (!p->session) break;
+#if M17L_GW_META
+        if (p->meta_pending) {
+            p->meta_pending = false;
+            m17_tnc_rx_meta(&p->tnc, p->meta[0], p->meta[1], (int8_t)p->meta[2], p->meta[3], p->meta[4], p->meta[5]);
+            continue;
+        }
+#endif
         uint8_t kind; size_t len; uint32_t adv;
         const uint8_t *r = ring_peek(p, &kind, &len, &adv);
         if (!r) break;
@@ -337,6 +415,10 @@ void m17l_port_poll(m17l_port_t *p)
     if (p->session && (uint32_t)(t - p->last_host_ms) > M17L_SESSION_MS) {
         p->session = false;                  /* host gone: stop queueing RX, and drop TX rights */
         ring_clear(p);
+#if M17L_GW_META
+        p->tnc.host_role = M17L_ROLE_NONE;   /* a new host declares itself again */
+        p->in_stream = p->meta_pending = false;
+#endif
         m17l_port_disarm(p);
     }
 }
@@ -359,3 +441,6 @@ void m17l_port_disarm(m17l_port_t *p)
 
 void m17l_port_abort(m17l_port_t *p) { m17_tnc_abort(&p->tnc); }
 bool m17l_port_armed(const m17l_port_t *p) { return p->tnc.armed; }
+#if M17L_GW_META
+uint8_t m17l_port_host_role(const m17l_port_t *p) { return p->session ? p->tnc.host_role : M17L_ROLE_NONE; }
+#endif
