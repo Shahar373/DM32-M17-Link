@@ -7,7 +7,9 @@ says which of these it is: **implemented** (code in `develop`), **hardware-confi
 
 ## A. Firmware stabilization and the notification bug
 
-- KI-14 has a known cause: the banner takes the radio decoder's Latin-1-only text
+- **Superseded 2026-12-17** by the corrected operator observation and the implemented fix in
+  [HEBREW_NOTIFICATION_BUG.md](HEBREW_NOTIFICATION_BUG.md) (M17Link owns the M17 inbox and notification).
+- Original text: KI-14 has a known cause: the banner takes the radio decoder's Latin-1-only text
   ([HEBREW_NOTIFICATION_BUG.md](HEBREW_NOTIFICATION_BUG.md)). The proposed fix sits in the banner path and uses the
   inbox's own UTF-8 to display conversion. It needs no new font. The estimate is +150 to 400 B flash (not measured),
   0 B static RAM and no new UI stack frame. **Planned**, in a post-RC1 image (RC2 or Preview 1.1). RC1 stays frozen.

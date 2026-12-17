@@ -1,0 +1,250 @@
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -771,6 +771,12 @@
+ CONFIG_M17LINK_LINKQ ?= n
+ CONFIG_M17LINK_QUICK_EDIT ?= n
+ CONFIG_M17LINK_INBOX_ALL ?= n
++# DM32-M17-Link (post-RC1, overlay 1600, KI-14): M17Link owns received M17 messages. RadioFoundry's shared inbox (the
++# "DMR messages" screen) no longer stores them, so one message is one inbox entry, and M17Link shows one banner with
++# the text as its inbox draws it (Hebrew included) that opens the message in M17 > Messages. Needs CONFIG_M17LINK_APPS
++# and CONFIG_M17LINK_MENU
++CONFIG_M17LINK_OWN_M17_INBOX ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_OWN_M17_INBOX)),-DCONFIG_M17LINK_OWN_M17_INBOX=1)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_NOTICES)),-DCONFIG_M17LINK_NOTICES=1)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_LINKQ)),-DCONFIG_M17LINK_LINKQ=1)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_QUICK_EDIT)),-DCONFIG_M17LINK_QUICK_EDIT=1)
+--- a/core/config.h
++++ b/core/config.h
+@@ -455,6 +455,12 @@
+ #ifndef CONFIG_M17LINK_QUICK_EDIT
+ #define CONFIG_M17LINK_QUICK_EDIT	0
+ #endif
++#ifndef CONFIG_M17LINK_OWN_M17_INBOX
++#define CONFIG_M17LINK_OWN_M17_INBOX	0
++#endif
++#if CONFIG_M17LINK_OWN_M17_INBOX && !(CONFIG_M17LINK_APPS && CONFIG_M17LINK_MENU)
++#error "CONFIG_M17LINK_OWN_M17_INBOX needs CONFIG_M17LINK_APPS and CONFIG_M17LINK_MENU"
++#endif
+ #ifndef CONFIG_M17LINK_INBOX_ALL
+ #define CONFIG_M17LINK_INBOX_ALL	0
+ #endif
+--- a/core/radio/radio_m17.c
++++ b/core/radio/radio_m17.c
+@@ -277,11 +277,19 @@
+ 	inbox_lock();
+ 	switch (result) {
+ 	case RADIO_M17_MSG_ADMITTED: {
++#if CONFIG_M17LINK_OWN_M17_INBOX
++		// DM32-M17-Link KI-14: M17Link's messenger keeps received M17 messages (UTF-8, Hebrew) and announces them.
++		// RadioFoundry's shared inbox (the DMR messages screen) does not store a second copy, so the message is not
++		// listed twice and no second banner shows it as '?'. The debug link's snapshot still counts it
++		(void)now;
++		packet_rx_snap.rx_seq++;
++#else
+ 		radio_m17_msg_summary_t summary;
+ 
+ 		last_received_id = radio_m17_msg_store_add(&inbox, &b->msg, now);
+ 		radio_m17_msg_store_summary(&inbox, &summary);
+ 		packet_rx_snap.rx_seq = summary.received_seq;
++#endif
+ 		packet_rx_snap.rx_len = (uint16_t)(len > 0 ? len - 1u : 0u);
+ 		packet_rx_snap.rx_cut = b->msg.cut;
+ 		(void)m17_addr_decode(b->msg.caller, packet_rx_snap.rx_src, sizeof packet_rx_snap.rx_src);
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -641,6 +641,28 @@
+ 	wake_req = true;
+ }
+ 
++#if CONFIG_M17LINK_OWN_M17_INBOX
++uint8_t ui_m17a_unread(void);			// core/m17link/m17link_ui.c
++void ui_m17a_open_message(uint32_t local);	// core/m17link/m17link_ui.c
++static void vibrate(uint8_t vibe);
++
++void ui_app_m17l_message(uint32_t local, const char *title, size_t name_at, const char *text, bool sound)
++{
++	name_mark = name_at < strlen(title) ? title + name_at : NULL;
++	banner(UI_BANNER_M17L_MESSAGE, false, local, title, text);
++	if (!sound)
++		return;
++	if (ui_st.message_tone)
++		ui_svc_beep(UI_BEEP_MESSAGE);
++	vibrate(UI_VIBE_MESSAGE);
++}
++
++bool ui_app_m17l_banner_up(void)
++{
++	return ui_st.banner.kind == UI_BANNER_M17L_MESSAGE;
++}
++#endif
++
+ bool ui_app_take_wake(void)
+ {
+ 	bool w = wake_req;
+@@ -890,6 +912,12 @@
+ 	uint32_t m17_id = b->id;
+ #endif
+ 	b->kind = UI_BANNER_NONE;
++#if CONFIG_M17LINK_OWN_M17_INBOX
++	if (kind == UI_BANNER_M17L_MESSAGE) {
++		ui_m17a_open_message(m17_id);	// M17 > Messages: the message, or the inbox when it is gone
++		return;
++	}
++#endif
+ #if CONFIG_M17_PACKET
+ 	if (kind == UI_BANNER_M17_MESSAGE) {
+ 		// The ID may have been evicted while the banner was visible; the detail handles that case.
+@@ -2920,6 +2948,9 @@
+ #if CONFIG_M17_PACKET
+ 	unread += m17_summary.unread;
+ #endif
++#if CONFIG_M17LINK_OWN_M17_INBOX
++	unread += ui_m17a_unread();	// the M17 messages are in M17Link's inbox, not in m17_summary
++#endif
+ 	if (unread > UINT16_MAX)
+ 		unread = UINT16_MAX;
+ 	if (unread != ui_st.unread) {
+--- a/core/ui/ui_app.h
++++ b/core/ui/ui_app.h
+@@ -8,6 +8,8 @@
+ 
+ #include <stdint.h>
+ #include <stdbool.h>
++#include <stddef.h>
++#include "config.h"
+ #include "hal_input.h"
+ #include "radio/radio.h"
+ 
+@@ -58,6 +60,15 @@
+ 	uint8_t volbar_side;	// ... the side marked: 0 A, 1 B
+ } ui_app_status_t;
+ void ui_app_status(ui_app_status_t *st);
++#if CONFIG_M17LINK_OWN_M17_INBOX
++// DM32-M17-Link KI-14: M17Link announces a received M17 message (core/m17link/m17link_ui.c). title: "Message from
++// <call>", the station starting at name_at; text: the message in display text, at most UI_BANNER_TEXT - 1 bytes and cut
++// on a whole character; local: the message's number in M17Link's inbox, opened with # (ui_m17a_open_message). sound:
++// beep and vibrate as for any message (false when an open banner only changes to a newer message of the same burst)
++void ui_app_m17l_message(uint32_t local, const char *title, size_t name_at, const char *text, bool sound);
++// True while that banner is up (a newer message of the burst replaces its text)
++bool ui_app_m17l_banner_up(void);
++#endif
+ // The label of the focused row on a list screen ("" otherwise), for scripted checks
+ const char *ui_app_focus_label(void);
+ 
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -157,8 +157,15 @@
+ 	item_num(it, e);
+ 	sbuf_t b;
+ 	sb_init(&b, it->value, sizeof it->value);
+-	if (e == HUB_MESSAGES && ui_st.unread) {
+-		sb_u32(&b, ui_st.unread, 1);
++#if CONFIG_M17LINK_OWN_M17_INBOX
++	// DM32-M17-Link KI-14: the status bar's envelope counts every unread message; this row only those it lists (DMR,
++	// APRS). The M17 messages are M17Link's, counted on the M17 row
++	uint32_t row_unread = ui_st.unread > ui_m17a_unread() ? ui_st.unread - ui_m17a_unread() : 0;
++#else
++	uint32_t row_unread = ui_st.unread;
++#endif
++	if (e == HUB_MESSAGES && row_unread) {
++		sb_u32(&b, row_unread, 1);
+ 		sb_str(&b, TR(HUB_VALUE_NEW, " new"));
+ 		it->flags |= UI_ITEM_WARN;
+ #if HUB_M17_ROW
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -3340,6 +3340,9 @@
+ #if CONFIG_M17_PACKET
+ 	message = message || bn->kind == UI_BANNER_M17_MESSAGE;
+ #endif
++#if CONFIG_M17LINK_OWN_M17_INBOX
++	message = message || bn->kind == UI_BANNER_M17L_MESSAGE;
++#endif
+ 	int nx = bn->text[0] ? wrap_lines(f, bn->text, w - 4, 2, text, message) : 0;
+ 	int pad = gfx_height() >= UI_TALL_PX ? 2 : 1;
+ 	int h = (nt + nx + 1) * f->h + 2 * pad;
+--- a/core/ui/ui_screens.h
++++ b/core/ui/ui_screens.h
+@@ -35,6 +35,9 @@
+ #if CONFIG_M17_PACKET
+ 	UI_BANNER_M17_MESSAGE,	// M17 message: id is the stable inbox reference
+ #endif
++#if CONFIG_M17LINK_OWN_M17_INBOX
++	UI_BANNER_M17L_MESSAGE,	// DM32-M17-Link: an M17 message in M17Link's inbox: id is its local number
++#endif
+ } ui_banner_kind_t;
+ 
+ typedef struct {
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -2965,6 +2965,27 @@
+ 		$(ATEST_SIM_SRC) $(ROOT)/m17link_apps/m17l_atest.h $(DEVDIAG_UI) $(CORE)/m17link/m17link_devdiag.h sim/m17l_devdiag_sim.c
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) $(DEVDIAG_UI) -lm
+ run: run-m17l-rc1
++# DM32-M17-Link post-RC1 (overlay 1600, KI-14): the RC1 simulator with CONFIG_M17LINK_OWN_M17_INBOX, as the
++# m17link-preview-next profile builds it. A received M17 message reaches M17Link's inbox only: one banner, its Hebrew
++# text drawn as M17 > Messages draws it, # opens it there, the newest of a burst wins, and the DMR messages stay apart
++uiSimNext: M17L_PREVIEW_MENU = 1
++uiSimNext: M17L_MSG_V2 = 1
++uiSimNext: M17L_SPLASH_MIN = 1
++uiSimNext: M17L_BOOT = 1
++uiSimNext: ATEST_LEVEL = 3
++uiSimNext: $(M17L_SIM_DEPS) $(CORE)/m17link/m17link_m17menu.c $(CORE)/ui/m17l_boot.c $(CORE)/ui/m17l_e3_heard.h \
++		$(ATEST_SIM_SRC) $(ROOT)/m17link_apps/m17l_atest.h $(DEVDIAG_UI) $(CORE)/m17link/m17link_devdiag.h sim/m17l_devdiag_sim.c
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
++		-DCONFIG_M17LINK_OWN_M17_INBOX=1 $(DEVDIAG_UI) -lm
++run: run-m17l-next
++run-m17l-next: uiSimNext
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17 m17msg:N0CALL,שלום_מהטלגרם,0 expect:shows=שלום_מהטלגרם expect:shows=Message_from_N0CALL ctx expect:screen=m17a-read expect:shows=שלום_מהטלגרם" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17 m17msg:N0CALL,ראשון,0 m17msg:N0CALL,שני_חדש,0 expect:shows=שני_חדש expect:hides=ראשון ctx expect:screen=m17a-read expect:shows=שני_חדש" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17 m17msg:N0CALL,ראשון,0 m17msg:4X1AB,מתחנה_אחרת,0 expect:shows=מתחנה_אחרת expect:shows=4X1AB ctx expect:screen=m17a-read expect:shows=מתחנה_אחרת" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17 msg:9991234,Hello_DMR m17msg:N0CALL,שלום,0 wait:9000 ok 2 expect:screen=messages expect:shows=Hello_DMR expect:hides=N0CALL" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17 m17msg:N0CALL,שלום,0 wait:9000 ok expect:screen=hub expect:hides=DMR_messages_1_new" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17 msg:9991234,Hello_DMR expect:shows=Hello_DMR ctx expect:screen=message expect:shows=Hello_DMR" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17 m17msg:N0CALL,Plain_English,0 expect:shows=Plain_English ctx expect:screen=m17a-read" > /dev/null
+ run-m17l-rc1: uiSimRC1
+ 	./uiSimRC1 --geom 240x320 --map D --out out/m17l-rc1.png --script "ok 8 expect:screen=m17p-menu expect:shows=Audio_Test expect:shows=Device_info" > /dev/null
+ 	./uiSimRC1 --geom 240x320 --map D --out out/m17l-rc1.png --script "dlmode:m17 ok 8 8 expect:screen=m17a-atest expect:shows=Microphone back expect:screen=m17p-menu back back expect:screen=home" > /dev/null
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -2838,6 +2838,7 @@
+ 	sim_rec.m17_done++;
+ 	ui_notify(&ev);
+ }
++#if !CONFIG_M17LINK_OWN_M17_INBOX	// DM32-M17-Link KI-14: with it, m17msg feeds M17Link instead
+ static void add_m17_message(const char *call, const char *text, bool cut)
+ {
+ 	if (n_m17_inbox == 4)
+@@ -2855,6 +2856,7 @@
+ 	snprintf(m17_inbox[0].m.text, sizeof m17_inbox[0].m.text, "%s", text);
+ }
+ #endif
++#endif
+ 
+ uint16_t ui_svc_msg_count(void) { return n_inbox; }
+ uint16_t ui_svc_msg_unread(void)
+@@ -4721,9 +4723,24 @@
+ 			if (*p == '_')
+ 				*p = ' ';
+ 		m17_messages = true;
++#if CONFIG_M17LINK_OWN_M17_INBOX
++		// DM32-M17-Link KI-14: as on the radio, the message goes to M17Link's messenger (an SMS to this radio, its
++		// text as sent) and not to RadioFoundry's shared inbox. cut has no meaning there: the messenger cuts by itself
++		(void)cut;
++		char apps[200];
++		snprintf(apps, sizeof apps, "sms,%s,%s", call, arg + strlen(call) + 1);
++		*strrchr(apps, ',') = '\0';	// the ",<cut>" of the token
++		if (!m17apps_token(apps)) {
++			snprintf(err, len, "bad m17msg");
++			return false;
++		}
++		advance(300);
++		return true;
++#else
+ 		add_m17_message(call, text, cut != 0);
+ 		advance(200);
+ 		return true;
++#endif
+ 	}
+ #endif
+ 	if (strcmp(t, "msg") == 0 && arg != NULL) {
