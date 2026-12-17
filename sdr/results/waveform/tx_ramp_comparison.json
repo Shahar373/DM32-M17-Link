@@ -1,0 +1,92 @@
+{
+ "label": "SYNTHETIC",
+ "note": "Analyse one transmission of complex IQ centred at ``offset_hz``",
+ "rate_hz": 1000000.0,
+ "text": "שלום מהטלגרם",
+ "rows": [
+  {
+   "ramp_ms": 0.0,
+   "airtime_s": 0.2017,
+   "peak_abs": 0.8913,
+   "decoded_exact": true,
+   "hard_on_step": true,
+   "rise_samples_to_90pct": 0,
+   "oob_beyond_12k5_dbc_whole_burst": -43.75,
+   "oob_beyond_12k5_dbc_steady": -72.82,
+   "acpr_upper_dbc": -31.04,
+   "acpr_lower_dbc": -30.96,
+   "obw99_hz": 9643.6,
+   "bw_26db_hz": 14465.3,
+   "levels_after_rx_rrc_hz": {
+    "3": 2391.1,
+    "1": 794.8,
+    "-1": -796.5,
+    "-3": -2384.7
+   },
+   "deviation_peak_hz": 3396.7
+  },
+  {
+   "ramp_ms": 1.0,
+   "airtime_s": 0.2017,
+   "peak_abs": 0.8913,
+   "decoded_exact": true,
+   "hard_on_step": false,
+   "rise_samples_to_90pct": 775,
+   "oob_beyond_12k5_dbc_whole_burst": -72.73,
+   "oob_beyond_12k5_dbc_steady": -72.83,
+   "acpr_upper_dbc": -31.26,
+   "acpr_lower_dbc": -31.16,
+   "obw99_hz": 9643.6,
+   "bw_26db_hz": 14465.3,
+   "levels_after_rx_rrc_hz": {
+    "3": 2391.1,
+    "1": 794.8,
+    "-1": -796.5,
+    "-3": -2384.7
+   },
+   "deviation_peak_hz": 3396.7
+  },
+  {
+   "ramp_ms": 2.0,
+   "airtime_s": 0.2017,
+   "peak_abs": 0.8913,
+   "decoded_exact": true,
+   "hard_on_step": false,
+   "rise_samples_to_90pct": 1550,
+   "oob_beyond_12k5_dbc_whole_burst": -72.75,
+   "oob_beyond_12k5_dbc_steady": -72.83,
+   "acpr_upper_dbc": -31.29,
+   "acpr_lower_dbc": -31.2,
+   "obw99_hz": 9643.6,
+   "bw_26db_hz": 14465.3,
+   "levels_after_rx_rrc_hz": {
+    "3": 2391.1,
+    "1": 794.8,
+    "-1": -796.5,
+    "-3": -2384.7
+   },
+   "deviation_peak_hz": 3396.7
+  },
+  {
+   "ramp_ms": 5.0,
+   "airtime_s": 0.2017,
+   "peak_abs": 0.8913,
+   "decoded_exact": true,
+   "hard_on_step": false,
+   "rise_samples_to_90pct": 3875,
+   "oob_beyond_12k5_dbc_whole_burst": -72.76,
+   "oob_beyond_12k5_dbc_steady": -72.84,
+   "acpr_upper_dbc": -31.26,
+   "acpr_lower_dbc": -31.2,
+   "obw99_hz": 9643.6,
+   "bw_26db_hz": 14465.3,
+   "levels_after_rx_rrc_hz": {
+    "3": 2391.1,
+    "1": 794.8,
+    "-1": -796.5,
+    "-3": -2384.7
+   },
+   "deviation_peak_hz": 3396.7
+  }
+ ]
+}
