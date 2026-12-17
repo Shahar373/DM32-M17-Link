@@ -1,0 +1,45 @@
+{
+ "label": "SYNTHETIC",
+ "rows": [
+  {
+   "cnr_db": 8.0,
+   "fading_hz": 5.0,
+   "receiver": "modem",
+   "trials": 60,
+   "branch_a": 0.23333333333333334,
+   "branch_b": 0.08333333333333333,
+   "selection": 0.3,
+   "independent_prediction": 0.292
+  },
+  {
+   "cnr_db": 10.0,
+   "fading_hz": 5.0,
+   "receiver": "modem",
+   "trials": 60,
+   "branch_a": 0.4166666666666667,
+   "branch_b": 0.23333333333333334,
+   "selection": 0.5833333333333334,
+   "independent_prediction": 0.544
+  },
+  {
+   "cnr_db": 14.0,
+   "fading_hz": 5.0,
+   "receiver": "modem",
+   "trials": 60,
+   "branch_a": 0.65,
+   "branch_b": 0.55,
+   "selection": 0.8666666666666667,
+   "independent_prediction": 0.84
+  },
+  {
+   "cnr_db": 18.0,
+   "fading_hz": 5.0,
+   "receiver": "modem",
+   "trials": 60,
+   "branch_a": 0.8666666666666667,
+   "branch_b": 0.7833333333333333,
+   "selection": 0.9666666666666667,
+   "independent_prediction": 0.969
+  }
+ ]
+}

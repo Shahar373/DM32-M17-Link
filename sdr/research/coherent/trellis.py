@@ -57,8 +57,10 @@ class Trellis:
     # ---- helpers --------------------------------------------------------------------------------------------
     def costs(self, M: int | None = None) -> dict:
         """Per symbol: complex multiply-accumulates of the branch-metric stage, real adds of the ACS stage."""
-        mac = 4 ** self.L * SPS                    # one complex correlation per distinct waveform (shared by states)
         surv = self.nst if M is None else min(M, self.nst)
+        # one complex correlation per distinct waveform, shared by states; only the 4 branches of each kept survivor
+        # need one, so an M-algorithm decoder needs at most min(4^L, 4M) of them
+        mac = min(4 ** self.L, 4 * surv) * SPS
         return {"states": self.nst, "survivors": surv, "waveforms": 4 ** self.L, "complex_mac_per_symbol": mac,
                 "acs_per_symbol": surv * 4, "L": self.L}
 

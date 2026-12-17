@@ -1,0 +1,367 @@
+{
+ "label": "SYNTHETIC",
+ "a": "modem",
+ "b": "coherent",
+ "alpha": 0.01,
+ "sweeps": {
+  "cnr": {
+   "param": "cnr_db",
+   "points": [
+    {
+     "value": -3000.0,
+     "n": 60,
+     "a_success": 0.8166666666666667,
+     "a_ci95": [
+      0.701,
+      0.894
+     ],
+     "b_success": 0.9833333333333333,
+     "b_ci95": [
+      0.911,
+      0.997
+     ],
+     "a_only": 1,
+     "b_only": 11,
+     "p_mcnemar": 0.00635,
+     "a_wrong_payload": 0,
+     "b_wrong_payload": 0,
+     "a_modes": {
+      "ok": 49,
+      "crc_fail_only": 1,
+      "no_sync": 10
+     },
+     "b_modes": {
+      "ok": 59,
+      "lsf_fail": 1
+     }
+    },
+    {
+     "value": -1000.0,
+     "n": 60,
+     "a_success": 0.9166666666666666,
+     "a_ci95": [
+      0.819,
+      0.964
+     ],
+     "b_success": 0.9666666666666667,
+     "b_ci95": [
+      0.886,
+      0.991
+     ],
+     "a_only": 2,
+     "b_only": 5,
+     "p_mcnemar": 0.453,
+     "a_wrong_payload": 0,
+     "b_wrong_payload": 0,
+     "a_modes": {
+      "ok": 55,
+      "no_sync": 5
+     },
+     "b_modes": {
+      "ok": 58,
+      "lsf_fail": 2
+     }
+    },
+    {
+     "value": 0.0,
+     "n": 60,
+     "a_success": 0.8166666666666667,
+     "a_ci95": [
+      0.701,
+      0.894
+     ],
+     "b_success": 0.9833333333333333,
+     "b_ci95": [
+      0.911,
+      0.997
+     ],
+     "a_only": 1,
+     "b_only": 11,
+     "p_mcnemar": 0.00635,
+     "a_wrong_payload": 0,
+     "b_wrong_payload": 0,
+     "a_modes": {
+      "ok": 49,
+      "no_sync": 9,
+      "crc_fail_only": 2
+     },
+     "b_modes": {
+      "ok": 59,
+      "lsf_fail": 1
+     }
+    },
+    {
+     "value": 2.0,
+     "n": 60,
+     "a_success": 0.0,
+     "a_ci95": [
+      0.0,
+      0.06
+     ],
+     "b_success": 0.5333333333333333,
+     "b_ci95": [
+      0.409,
+      0.654
+     ],
+     "a_only": 0,
+     "b_only": 32,
+     "p_mcnemar": 4.66e-10,
+     "a_wrong_payload": 0,
+     "b_wrong_payload": 0,
+     "a_modes": {
+      "no_sync": 48,
+      "lsf_fail": 3,
+      "crc_fail_only": 9
+     },
+     "b_modes": {
+      "lsf_fail": 28,
+      "ok": 32
+     }
+    },
+    {
+     "value": 3.0,
+     "n": 60,
+     "a_success": 0.0,
+     "a_ci95": [
+      0.0,
+      0.06
+     ],
+     "b_success": 0.8333333333333334,
+     "b_ci95": [
+      0.72,
+      0.907
+     ],
+     "a_only": 0,
+     "b_only": 50,
+     "p_mcnemar": 1.78e-15,
+     "a_wrong_payload": 0,
+     "b_wrong_payload": 0,
+     "a_modes": {
+      "no_sync": 40,
+      "crc_fail_only": 7,
+      "lsf_fail": 13
+     },
+     "b_modes": {
+      "ok": 50,
+      "lsf_fail": 10
+     }
+    },
+    {
+     "value": 4.0,
+     "n": 60,
+     "a_success": 0.05,
+     "a_ci95": [
+      0.017,
+      0.137
+     ],
+     "b_success": 0.8833333333333333,
+     "b_ci95": [
+      0.778,
+      0.942
+     ],
+     "a_only": 0,
+     "b_only": 50,
+     "p_mcnemar": 1.78e-15,
+     "a_wrong_payload": 0,
+     "b_wrong_payload": 0,
+     "a_modes": {
+      "no_sync": 42,
+      "crc_fail_only": 12,
+      "lsf_fail": 3,
+      "ok": 3
+     },
+     "b_modes": {
+      "ok": 53,
+      "lsf_fail": 7
+     }
+    },
+    {
+     "value": 5.0,
+     "n": 60,
+     "a_success": 0.26666666666666666,
+     "a_ci95": [
+      0.171,
+      0.39
+     ],
+     "b_success": 0.9333333333333333,
+     "b_ci95": [
+      0.841,
+      0.974
+     ],
+     "a_only": 0,
+     "b_only": 40,
+     "p_mcnemar": 1.82e-12,
+     "a_wrong_payload": 0,
+     "b_wrong_payload": 0,
+     "a_modes": {
+      "no_sync": 32,
+      "lsf_fail": 4,
+      "ok": 16,
+      "crc_fail_only": 8
+     },
+     "b_modes": {
+      "ok": 56,
+      "lsf_fail": 4
+     }
+    },
+    {
+     "value": 6.0,
+     "n": 60,
+     "a_success": 0.6166666666666667,
+     "a_ci95": [
+      0.49,
+      0.729
+     ],
+     "b_success": 0.95,
+     "b_ci95": [
+      0.863,
+      0.983
+     ],
+     "a_only": 1,
+     "b_only": 21,
+     "p_mcnemar": 1.1e-05,
+     "a_wrong_payload": 0,
+     "b_wrong_payload": 0,
+     "a_modes": {
+      "ok": 37,
+      "no_sync": 18,
+      "crc_fail_only": 5
+     },
+     "b_modes": {
+      "ok": 57,
+      "lsf_fail": 3
+     }
+    },
+    {
+     "value": 8.0,
+     "n": 60,
+     "a_success": 0.95,
+     "a_ci95": [
+      0.863,
+      0.983
+     ],
+     "b_success": 1.0,
+     "b_ci95": [
+      0.94,
+      1.0
+     ],
+     "a_only": 0,
+     "b_only": 3,
+     "p_mcnemar": 0.25,
+     "a_wrong_payload": 0,
+     "b_wrong_payload": 0,
+     "a_modes": {
+      "ok": 57,
+      "no_sync": 3
+     },
+     "b_modes": {
+      "ok": 60
+     }
+    },
+    {
+     "value": 12.0,
+     "n": 60,
+     "a_success": 1.0,
+     "a_ci95": [
+      0.94,
+      1.0
+     ],
+     "b_success": 1.0,
+     "b_ci95": [
+      0.94,
+      1.0
+     ],
+     "a_only": 0,
+     "b_only": 0,
+     "p_mcnemar": 1.0,
+     "a_wrong_payload": 0,
+     "b_wrong_payload": 0,
+     "a_modes": {
+      "ok": 60
+     },
+     "b_modes": {
+      "ok": 60
+     }
+    },
+    {
+     "value": 1000.0,
+     "n": 60,
+     "a_success": 0.9,
+     "a_ci95": [
+      0.799,
+      0.953
+     ],
+     "b_success": 0.9333333333333333,
+     "b_ci95": [
+      0.841,
+      0.974
+     ],
+     "a_only": 4,
+     "b_only": 6,
+     "p_mcnemar": 0.754,
+     "a_wrong_payload": 0,
+     "b_wrong_payload": 0,
+     "a_modes": {
+      "ok": 54,
+      "no_sync": 5,
+      "crc_fail_only": 1
+     },
+     "b_modes": {
+      "ok": 56,
+      "lsf_fail": 4
+     }
+    },
+    {
+     "value": 3000.0,
+     "n": 60,
+     "a_success": 0.7333333333333333,
+     "a_ci95": [
+      0.61,
+      0.829
+     ],
+     "b_success": 0.9333333333333333,
+     "b_ci95": [
+      0.841,
+      0.974
+     ],
+     "a_only": 2,
+     "b_only": 14,
+     "p_mcnemar": 0.00418,
+     "a_wrong_payload": 0,
+     "b_wrong_payload": 0,
+     "a_modes": {
+      "crc_fail_only": 4,
+      "ok": 44,
+      "no_sync": 12
+     },
+     "b_modes": {
+      "lsf_fail": 4,
+      "ok": 56
+     }
+    }
+   ],
+   "unpaired": 0,
+   "pooled": {
+    "n": 720,
+    "a_ok": 424,
+    "b_ok": 656,
+    "a_only": 11,
+    "b_only": 243,
+    "p_mcnemar": 4.13e-58,
+    "a_wrong_payload": 0,
+    "b_wrong_payload": 0
+   },
+   "threshold_cnr_db": {
+    "a": {
+     "0.5": null,
+     "0.9": -1333.33
+    },
+    "b": {
+     "0.5": null,
+     "0.9": null
+    }
+   },
+   "verdict": "B_BETTER"
+  }
+ }
+}

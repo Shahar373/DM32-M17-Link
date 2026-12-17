@@ -24,7 +24,7 @@
    "lsf_fail": 0,
    "sync_time_ms_median": 122.5,
    "decode_latency_ms_median": null,
-   "x_realtime": 44.6
+   "x_realtime": 41.2
   },
   {
    "sweep": "cnr",
@@ -46,7 +46,7 @@
    "lsf_fail": 3,
    "sync_time_ms_median": 122.57,
    "decode_latency_ms_median": null,
-   "x_realtime": 33.3
+   "x_realtime": 31.1
   },
   {
    "sweep": "cnr",
@@ -55,20 +55,20 @@
    "receiver": "coherent",
    "trials": 60,
    "transmissions": 60,
-   "decoded_ok": 27,
-   "success_rate": 0.45,
+   "decoded_ok": 32,
+   "success_rate": 0.5333,
    "ci95": [
-    0.3309,
-    0.5751
+    0.4089,
+    0.6537
    ],
    "wrong_payload": 0,
-   "missed": 33,
+   "missed": 28,
    "duplicates": 0,
-   "crc_fail": 4,
-   "lsf_fail": 29,
+   "crc_fail": 0,
+   "lsf_fail": 28,
    "sync_time_ms_median": 0.01,
    "decode_latency_ms_median": -76.66,
-   "x_realtime": 1.4
+   "x_realtime": 0.4
   },
   {
    "sweep": "cnr",
@@ -90,7 +90,7 @@
    "lsf_fail": 5,
    "sync_time_ms_median": 82.49,
    "decode_latency_ms_median": null,
-   "x_realtime": 43.2
+   "x_realtime": 39.6
   },
   {
    "sweep": "cnr",
@@ -112,7 +112,7 @@
    "lsf_fail": 13,
    "sync_time_ms_median": 82.56,
    "decode_latency_ms_median": null,
-   "x_realtime": 32.8
+   "x_realtime": 29.8
   },
   {
    "sweep": "cnr",
@@ -121,20 +121,20 @@
    "receiver": "coherent",
    "trials": 60,
    "transmissions": 60,
-   "decoded_ok": 35,
-   "success_rate": 0.5833,
+   "decoded_ok": 50,
+   "success_rate": 0.8333,
    "ci95": [
-    0.4573,
-    0.6994
+    0.7197,
+    0.9069
    ],
    "wrong_payload": 0,
-   "missed": 25,
+   "missed": 10,
    "duplicates": 0,
-   "crc_fail": 2,
-   "lsf_fail": 23,
+   "crc_fail": 0,
+   "lsf_fail": 10,
    "sync_time_ms_median": 0.01,
    "decode_latency_ms_median": -76.66,
-   "x_realtime": 1.4
+   "x_realtime": 0.6
   },
   {
    "sweep": "cnr",
@@ -156,7 +156,7 @@
    "lsf_fail": 8,
    "sync_time_ms_median": 82.48,
    "decode_latency_ms_median": null,
-   "x_realtime": 45.0
+   "x_realtime": 37.5
   },
   {
    "sweep": "cnr",
@@ -178,7 +178,7 @@
    "lsf_fail": 3,
    "sync_time_ms_median": 82.56,
    "decode_latency_ms_median": 46.38,
-   "x_realtime": 33.2
+   "x_realtime": 29.2
   },
   {
    "sweep": "cnr",
@@ -187,20 +187,20 @@
    "receiver": "coherent",
    "trials": 60,
    "transmissions": 60,
-   "decoded_ok": 42,
-   "success_rate": 0.7,
+   "decoded_ok": 53,
+   "success_rate": 0.8833,
    "ci95": [
-    0.5749,
-    0.801
+    0.7782,
+    0.9423
    ],
    "wrong_payload": 0,
-   "missed": 18,
+   "missed": 7,
    "duplicates": 0,
    "crc_fail": 0,
-   "lsf_fail": 18,
-   "sync_time_ms_median": 0.0,
+   "lsf_fail": 7,
+   "sync_time_ms_median": 0.01,
    "decode_latency_ms_median": -76.66,
-   "x_realtime": 1.5
+   "x_realtime": 0.7
   },
   {
    "sweep": "cnr",
@@ -222,7 +222,7 @@
    "lsf_fail": 12,
    "sync_time_ms_median": 82.48,
    "decode_latency_ms_median": -9.19,
-   "x_realtime": 46.2
+   "x_realtime": 41.1
   },
   {
    "sweep": "cnr",
@@ -244,7 +244,7 @@
    "lsf_fail": 4,
    "sync_time_ms_median": 42.6,
    "decode_latency_ms_median": 128.97,
-   "x_realtime": 32.7
+   "x_realtime": 31.8
   },
   {
    "sweep": "cnr",
@@ -253,20 +253,20 @@
    "receiver": "coherent",
    "trials": 60,
    "transmissions": 60,
-   "decoded_ok": 46,
-   "success_rate": 0.7667,
+   "decoded_ok": 56,
+   "success_rate": 0.9333,
    "ci95": [
-    0.6456,
-    0.8556
+    0.8407,
+    0.9738
    ],
    "wrong_payload": 0,
-   "missed": 14,
+   "missed": 4,
    "duplicates": 0,
    "crc_fail": 0,
-   "lsf_fail": 14,
+   "lsf_fail": 4,
    "sync_time_ms_median": 0.01,
    "decode_latency_ms_median": -76.66,
-   "x_realtime": 1.6
+   "x_realtime": 0.9
   },
   {
    "sweep": "cnr",
@@ -288,7 +288,7 @@
    "lsf_fail": 2,
    "sync_time_ms_median": 42.49,
    "decode_latency_ms_median": 104.95,
-   "x_realtime": 44.8
+   "x_realtime": 43.4
   },
   {
    "sweep": "cnr",
@@ -310,7 +310,7 @@
    "lsf_fail": 0,
    "sync_time_ms_median": 42.58,
    "decode_latency_ms_median": 116.5,
-   "x_realtime": 31.5
+   "x_realtime": 31.7
   },
   {
    "sweep": "cnr",
@@ -319,20 +319,20 @@
    "receiver": "coherent",
    "trials": 60,
    "transmissions": 60,
-   "decoded_ok": 47,
-   "success_rate": 0.7833,
+   "decoded_ok": 57,
+   "success_rate": 0.95,
    "ci95": [
-    0.6638,
-    0.8688
+    0.863,
+    0.9829
    ],
    "wrong_payload": 0,
-   "missed": 13,
+   "missed": 3,
    "duplicates": 0,
    "crc_fail": 0,
-   "lsf_fail": 14,
+   "lsf_fail": 3,
    "sync_time_ms_median": 0.0,
    "decode_latency_ms_median": -76.66,
-   "x_realtime": 1.5
+   "x_realtime": 1.0
   },
   {
    "sweep": "cnr",
@@ -354,7 +354,7 @@
    "lsf_fail": 0,
    "sync_time_ms_median": 42.49,
    "decode_latency_ms_median": 73.69,
-   "x_realtime": 44.9
+   "x_realtime": 45.0
   },
   {
    "sweep": "cnr",
@@ -376,7 +376,7 @@
    "lsf_fail": 0,
    "sync_time_ms_median": 42.57,
    "decode_latency_ms_median": 134.0,
-   "x_realtime": 32.1
+   "x_realtime": 32.4
   },
   {
    "sweep": "cnr",
@@ -385,20 +385,20 @@
    "receiver": "coherent",
    "trials": 60,
    "transmissions": 60,
-   "decoded_ok": 51,
-   "success_rate": 0.85,
+   "decoded_ok": 60,
+   "success_rate": 1.0,
    "ci95": [
-    0.7389,
-    0.919
+    0.9398,
+    1.0
    ],
    "wrong_payload": 0,
-   "missed": 9,
+   "missed": 0,
    "duplicates": 0,
    "crc_fail": 0,
-   "lsf_fail": 9,
-   "sync_time_ms_median": 0.01,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 0.0,
    "decode_latency_ms_median": -76.66,
-   "x_realtime": 1.8
+   "x_realtime": 1.7
   },
   {
    "sweep": "cnr",
@@ -420,7 +420,7 @@
    "lsf_fail": 0,
    "sync_time_ms_median": 42.49,
    "decode_latency_ms_median": 68.62,
-   "x_realtime": 45.2
+   "x_realtime": 43.9
   },
   {
    "sweep": "cnr",
@@ -442,12 +442,144 @@
    "lsf_fail": 0,
    "sync_time_ms_median": 42.57,
    "decode_latency_ms_median": 108.56,
-   "x_realtime": 31.8
+   "x_realtime": 31.7
   },
   {
    "sweep": "cnr",
    "param": "cnr_db",
    "value": 12,
+   "receiver": "coherent",
+   "trials": 60,
+   "transmissions": 60,
+   "decoded_ok": 60,
+   "success_rate": 1.0,
+   "ci95": [
+    0.9398,
+    1.0
+   ],
+   "wrong_payload": 0,
+   "missed": 0,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 0.0,
+   "decode_latency_ms_median": -76.66,
+   "x_realtime": 1.7
+  },
+  {
+   "sweep": "cfo",
+   "param": "cfo_hz",
+   "value": -3000,
+   "receiver": "baseline",
+   "trials": 60,
+   "transmissions": 60,
+   "decoded_ok": 28,
+   "success_rate": 0.4667,
+   "ci95": [
+    0.3463,
+    0.5911
+   ],
+   "wrong_payload": 0,
+   "missed": 32,
+   "duplicates": 0,
+   "crc_fail": 8,
+   "lsf_fail": 2,
+   "sync_time_ms_median": 42.5,
+   "decode_latency_ms_median": 19.94,
+   "x_realtime": 45.4
+  },
+  {
+   "sweep": "cfo",
+   "param": "cfo_hz",
+   "value": -3000,
+   "receiver": "modem",
+   "trials": 60,
+   "transmissions": 60,
+   "decoded_ok": 49,
+   "success_rate": 0.8167,
+   "ci95": [
+    0.7008,
+    0.8944
+   ],
+   "wrong_payload": 0,
+   "missed": 11,
+   "duplicates": 0,
+   "crc_fail": 1,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.58,
+   "decode_latency_ms_median": 127.16,
+   "x_realtime": 32.7
+  },
+  {
+   "sweep": "cfo",
+   "param": "cfo_hz",
+   "value": -3000,
+   "receiver": "coherent",
+   "trials": 60,
+   "transmissions": 60,
+   "decoded_ok": 59,
+   "success_rate": 0.9833,
+   "ci95": [
+    0.9114,
+    0.9971
+   ],
+   "wrong_payload": 0,
+   "missed": 1,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 1,
+   "sync_time_ms_median": 0.0,
+   "decode_latency_ms_median": -76.66,
+   "x_realtime": 1.6
+  },
+  {
+   "sweep": "cfo",
+   "param": "cfo_hz",
+   "value": -1000,
+   "receiver": "baseline",
+   "trials": 60,
+   "transmissions": 60,
+   "decoded_ok": 50,
+   "success_rate": 0.8333,
+   "ci95": [
+    0.7197,
+    0.9069
+   ],
+   "wrong_payload": 0,
+   "missed": 10,
+   "duplicates": 0,
+   "crc_fail": 1,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.49,
+   "decode_latency_ms_median": 73.71,
+   "x_realtime": 46.2
+  },
+  {
+   "sweep": "cfo",
+   "param": "cfo_hz",
+   "value": -1000,
+   "receiver": "modem",
+   "trials": 60,
+   "transmissions": 60,
+   "decoded_ok": 55,
+   "success_rate": 0.9167,
+   "ci95": [
+    0.8193,
+    0.9639
+   ],
+   "wrong_payload": 0,
+   "missed": 5,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.58,
+   "decode_latency_ms_median": 136.92,
+   "x_realtime": 33.1
+  },
+  {
+   "sweep": "cfo",
+   "param": "cfo_hz",
+   "value": -1000,
    "receiver": "coherent",
    "trials": 60,
    "transmissions": 60,
@@ -462,9 +594,207 @@
    "duplicates": 0,
    "crc_fail": 0,
    "lsf_fail": 2,
+   "sync_time_ms_median": 0.0,
+   "decode_latency_ms_median": -76.66,
+   "x_realtime": 1.4
+  },
+  {
+   "sweep": "cfo",
+   "param": "cfo_hz",
+   "value": 0,
+   "receiver": "baseline",
+   "trials": 60,
+   "transmissions": 60,
+   "decoded_ok": 47,
+   "success_rate": 0.7833,
+   "ci95": [
+    0.6638,
+    0.8688
+   ],
+   "wrong_payload": 0,
+   "missed": 13,
+   "duplicates": 0,
+   "crc_fail": 3,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.49,
+   "decode_latency_ms_median": 73.87,
+   "x_realtime": 44.8
+  },
+  {
+   "sweep": "cfo",
+   "param": "cfo_hz",
+   "value": 0,
+   "receiver": "modem",
+   "trials": 60,
+   "transmissions": 60,
+   "decoded_ok": 49,
+   "success_rate": 0.8167,
+   "ci95": [
+    0.7008,
+    0.8944
+   ],
+   "wrong_payload": 0,
+   "missed": 11,
+   "duplicates": 0,
+   "crc_fail": 2,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.58,
+   "decode_latency_ms_median": 103.33,
+   "x_realtime": 32.2
+  },
+  {
+   "sweep": "cfo",
+   "param": "cfo_hz",
+   "value": 0,
+   "receiver": "coherent",
+   "trials": 60,
+   "transmissions": 60,
+   "decoded_ok": 59,
+   "success_rate": 0.9833,
+   "ci95": [
+    0.9114,
+    0.9971
+   ],
+   "wrong_payload": 0,
+   "missed": 1,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 1,
    "sync_time_ms_median": 0.01,
    "decode_latency_ms_median": -76.66,
-   "x_realtime": 2.3
+   "x_realtime": 1.4
+  },
+  {
+   "sweep": "cfo",
+   "param": "cfo_hz",
+   "value": 1000,
+   "receiver": "baseline",
+   "trials": 60,
+   "transmissions": 60,
+   "decoded_ok": 47,
+   "success_rate": 0.7833,
+   "ci95": [
+    0.6638,
+    0.8688
+   ],
+   "wrong_payload": 0,
+   "missed": 13,
+   "duplicates": 0,
+   "crc_fail": 5,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.49,
+   "decode_latency_ms_median": 33.63,
+   "x_realtime": 44.9
+  },
+  {
+   "sweep": "cfo",
+   "param": "cfo_hz",
+   "value": 1000,
+   "receiver": "modem",
+   "trials": 60,
+   "transmissions": 60,
+   "decoded_ok": 54,
+   "success_rate": 0.9,
+   "ci95": [
+    0.7985,
+    0.9534
+   ],
+   "wrong_payload": 0,
+   "missed": 6,
+   "duplicates": 0,
+   "crc_fail": 1,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.57,
+   "decode_latency_ms_median": 96.32,
+   "x_realtime": 32.3
+  },
+  {
+   "sweep": "cfo",
+   "param": "cfo_hz",
+   "value": 1000,
+   "receiver": "coherent",
+   "trials": 60,
+   "transmissions": 60,
+   "decoded_ok": 56,
+   "success_rate": 0.9333,
+   "ci95": [
+    0.8407,
+    0.9738
+   ],
+   "wrong_payload": 0,
+   "missed": 4,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 4,
+   "sync_time_ms_median": 0.0,
+   "decode_latency_ms_median": -76.66,
+   "x_realtime": 1.3
+  },
+  {
+   "sweep": "cfo",
+   "param": "cfo_hz",
+   "value": 3000,
+   "receiver": "baseline",
+   "trials": 60,
+   "transmissions": 60,
+   "decoded_ok": 27,
+   "success_rate": 0.45,
+   "ci95": [
+    0.3309,
+    0.5751
+   ],
+   "wrong_payload": 0,
+   "missed": 33,
+   "duplicates": 0,
+   "crc_fail": 12,
+   "lsf_fail": 2,
+   "sync_time_ms_median": 42.5,
+   "decode_latency_ms_median": 34.3,
+   "x_realtime": 47.3
+  },
+  {
+   "sweep": "cfo",
+   "param": "cfo_hz",
+   "value": 3000,
+   "receiver": "modem",
+   "trials": 60,
+   "transmissions": 60,
+   "decoded_ok": 44,
+   "success_rate": 0.7333,
+   "ci95": [
+    0.6099,
+    0.8287
+   ],
+   "wrong_payload": 0,
+   "missed": 16,
+   "duplicates": 0,
+   "crc_fail": 4,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.58,
+   "decode_latency_ms_median": 135.03,
+   "x_realtime": 33.6
+  },
+  {
+   "sweep": "cfo",
+   "param": "cfo_hz",
+   "value": 3000,
+   "receiver": "coherent",
+   "trials": 60,
+   "transmissions": 60,
+   "decoded_ok": 56,
+   "success_rate": 0.9333,
+   "ci95": [
+    0.8407,
+    0.9738
+   ],
+   "wrong_payload": 0,
+   "missed": 4,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 4,
+   "sync_time_ms_median": 0.01,
+   "decode_latency_ms_median": -76.66,
+   "x_realtime": 1.4
   }
  ]
 }

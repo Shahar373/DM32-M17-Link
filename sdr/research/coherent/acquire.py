@@ -46,7 +46,7 @@ def full_ref(n_use: int = 200) -> tuple[np.ndarray, int, int]:
 
 
 # ---- front end ---------------------------------------------------------------------------------------------------
-def to_48k(z: np.ndarray, rate: float, offset_hz: float, half_bw_hz: float = 12_000.0, edge_hz: float = 1_500.0) -> np.ndarray:
+def to_48k(z: np.ndarray, rate: float, offset_hz: float, half_bw_hz: float = 22_000.0, edge_hz: float = 1_500.0) -> np.ndarray:
     """Whole-buffer FFT resampling: shift ``offset_hz`` to DC, keep |f| <= half_bw (raised-cosine edge), output 48 kS/s.
     ``rate`` must make rate*k/48000 integral for the chosen padding (250 kS/s and 1 MS/s do)."""
     z = np.asarray(z, np.complex128)

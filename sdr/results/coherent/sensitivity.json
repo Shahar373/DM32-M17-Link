@@ -1,0 +1,312 @@
+{
+ "label": "SYNTHETIC",
+ "seconds": 334,
+ "rows": [
+  {
+   "point": "dev_scale=0.9",
+   "esn0_db": 11.0,
+   "trials": 30,
+   "baseline": {
+    "ok": 16,
+    "wrong": 0
+   },
+   "modem": {
+    "ok": 23,
+    "wrong": 0
+   },
+   "coherent": {
+    "ok": 21,
+    "wrong": 0
+   }
+  },
+  {
+   "point": "dev_scale=0.95",
+   "esn0_db": 11.0,
+   "trials": 30,
+   "baseline": {
+    "ok": 17,
+    "wrong": 0
+   },
+   "modem": {
+    "ok": 22,
+    "wrong": 0
+   },
+   "coherent": {
+    "ok": 29,
+    "wrong": 0
+   }
+  },
+  {
+   "point": "dev_scale=1.0",
+   "esn0_db": 11.0,
+   "trials": 30,
+   "baseline": {
+    "ok": 19,
+    "wrong": 0
+   },
+   "modem": {
+    "ok": 23,
+    "wrong": 0
+   },
+   "coherent": {
+    "ok": 30,
+    "wrong": 0
+   }
+  },
+  {
+   "point": "dev_scale=1.05",
+   "esn0_db": 11.0,
+   "trials": 30,
+   "baseline": {
+    "ok": 20,
+    "wrong": 0
+   },
+   "modem": {
+    "ok": 27,
+    "wrong": 0
+   },
+   "coherent": {
+    "ok": 29,
+    "wrong": 0
+   }
+  },
+  {
+   "point": "dev_scale=1.1",
+   "esn0_db": 11.0,
+   "trials": 30,
+   "baseline": {
+    "ok": 22,
+    "wrong": 0
+   },
+   "modem": {
+    "ok": 28,
+    "wrong": 0
+   },
+   "coherent": {
+    "ok": 21,
+    "wrong": 0
+   }
+  },
+  {
+   "point": "lpf_hz=0.0",
+   "esn0_db": 11.0,
+   "trials": 30,
+   "baseline": {
+    "ok": 19,
+    "wrong": 0
+   },
+   "modem": {
+    "ok": 23,
+    "wrong": 0
+   },
+   "coherent": {
+    "ok": 30,
+    "wrong": 0
+   }
+  },
+  {
+   "point": "lpf_hz=4000.0",
+   "esn0_db": 11.0,
+   "trials": 30,
+   "baseline": {
+    "ok": 12,
+    "wrong": 0
+   },
+   "modem": {
+    "ok": 12,
+    "wrong": 0
+   },
+   "coherent": {
+    "ok": 30,
+    "wrong": 0
+   }
+  },
+  {
+   "point": "lpf_hz=2400.0",
+   "esn0_db": 11.0,
+   "trials": 30,
+   "baseline": {
+    "ok": 3,
+    "wrong": 0
+   },
+   "modem": {
+    "ok": 3,
+    "wrong": 0
+   },
+   "coherent": {
+    "ok": 30,
+    "wrong": 0
+   }
+  },
+  {
+   "point": "lpf_hz=1500.0",
+   "esn0_db": 11.0,
+   "trials": 30,
+   "baseline": {
+    "ok": 0,
+    "wrong": 0
+   },
+   "modem": {
+    "ok": 0,
+    "wrong": 0
+   },
+   "coherent": {
+    "ok": 28,
+    "wrong": 0
+   }
+  },
+  {
+   "point": "cfo_hz=0",
+   "esn0_db": 11.0,
+   "trials": 30,
+   "baseline": {
+    "ok": 19,
+    "wrong": 0
+   },
+   "modem": {
+    "ok": 23,
+    "wrong": 0
+   },
+   "coherent": {
+    "ok": 30,
+    "wrong": 0
+   }
+  },
+  {
+   "point": "cfo_hz=1000",
+   "esn0_db": 11.0,
+   "trials": 30,
+   "baseline": {
+    "ok": 25,
+    "wrong": 0
+   },
+   "modem": {
+    "ok": 29,
+    "wrong": 0
+   },
+   "coherent": {
+    "ok": 29,
+    "wrong": 0
+   }
+  },
+  {
+   "point": "cfo_hz=2500",
+   "esn0_db": 11.0,
+   "trials": 30,
+   "baseline": {
+    "ok": 22,
+    "wrong": 0
+   },
+   "modem": {
+    "ok": 25,
+    "wrong": 0
+   },
+   "coherent": {
+    "ok": 30,
+    "wrong": 0
+   }
+  },
+  {
+   "point": "cfo_hz=4000",
+   "esn0_db": 11.0,
+   "trials": 30,
+   "baseline": {
+    "ok": 4,
+    "wrong": 0
+   },
+   "modem": {
+    "ok": 25,
+    "wrong": 0
+   },
+   "coherent": {
+    "ok": 30,
+    "wrong": 0
+   }
+  },
+  {
+   "point": "sro_ppm=-100",
+   "esn0_db": 11.0,
+   "trials": 30,
+   "baseline": {
+    "ok": 20,
+    "wrong": 0
+   },
+   "modem": {
+    "ok": 25,
+    "wrong": 0
+   },
+   "coherent": {
+    "ok": 29,
+    "wrong": 0
+   }
+  },
+  {
+   "point": "sro_ppm=-20",
+   "esn0_db": 11.0,
+   "trials": 30,
+   "baseline": {
+    "ok": 20,
+    "wrong": 0
+   },
+   "modem": {
+    "ok": 24,
+    "wrong": 0
+   },
+   "coherent": {
+    "ok": 30,
+    "wrong": 0
+   }
+  },
+  {
+   "point": "sro_ppm=0",
+   "esn0_db": 11.0,
+   "trials": 30,
+   "baseline": {
+    "ok": 19,
+    "wrong": 0
+   },
+   "modem": {
+    "ok": 23,
+    "wrong": 0
+   },
+   "coherent": {
+    "ok": 30,
+    "wrong": 0
+   }
+  },
+  {
+   "point": "sro_ppm=20",
+   "esn0_db": 11.0,
+   "trials": 30,
+   "baseline": {
+    "ok": 20,
+    "wrong": 0
+   },
+   "modem": {
+    "ok": 24,
+    "wrong": 0
+   },
+   "coherent": {
+    "ok": 30,
+    "wrong": 0
+   }
+  },
+  {
+   "point": "sro_ppm=100",
+   "esn0_db": 11.0,
+   "trials": 30,
+   "baseline": {
+    "ok": 17,
+    "wrong": 0
+   },
+   "modem": {
+    "ok": 20,
+    "wrong": 0
+   },
+   "coherent": {
+    "ok": 27,
+    "wrong": 0
+   }
+  }
+ ]
+}
