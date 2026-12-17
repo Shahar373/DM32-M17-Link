@@ -68,8 +68,12 @@ def make_source(cfg, *, label: str | None = None, items: list | None = None, rea
 
 class ReceiverRun:
     def __init__(self, cfg, source, api=None, *, log_root=None, on_message=None, quiet_decoder=False,
-                 on_block=None, on_location=None, status_file=None):
+                 on_block=None, on_location=None, status_file=None, receiver: str = "baseline"):
         self.cfg, self.src, self.api = cfg, source, api
+        # "baseline": the Decoder (unchanged default); "modem": ModemReceiver (AFC, 6 kHz channel filter), opt-in
+        if receiver not in ("baseline", "modem"):
+            raise ValueError(f"receiver must be baseline or modem, not {receiver!r}")
+        self.receiver_kind = receiver
         self.on_message = on_message
         self.on_location = on_location    # Phase 16: LocationReport callback (never Telegram)
         self.status_file = status_file    # IR-5 (Phase 16): a machine-readable status, written atomically
@@ -110,10 +114,15 @@ class ReceiverRun:
         self.channel_hz = channel
         self.log = SessionLog(self.log_root, self.src.label, self.cfg.public(), self.src.info())
         loc = getattr(self.cfg, "location", None)
-        self.decoder = Decoder(self.src.rate, offset, label=self.src.label, invert=r.invert, frequency_hz=channel,
+        rx_cls = Decoder
+        extra = {}
+        if self.receiver_kind == "modem":
+            from .modem_rx import ModemReceiver as rx_cls      # noqa: N813
+            extra = {"measure_level": True}                    # the session log keeps its RF_DETECTED levels
+        self.decoder = rx_cls(self.src.rate, offset, label=self.src.label, invert=r.invert, frequency_hz=channel,
                                on_message=self._message, on_event=self._dec_event, on_location=self._location,
                                decode_location=loc.decode if loc is not None else True,
-                               location_format_b=loc.format_b if loc is not None else False)
+                               location_format_b=loc.format_b if loc is not None else False, **extra)
         self.bridge = Bridge(self.cfg, self.api, log=self.log, source_kind=self.src.kind, device=self.src.device)
         self.state = sources.RECEIVING_IQ
         self.log.event("DEVICE", device=self.src.device, serial=self.src.serial, source=self.src.kind,

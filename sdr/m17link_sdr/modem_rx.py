@@ -138,6 +138,11 @@ class ModemReceiver:
     def stages(self):
         return self.decoder.stages
 
+    @property
+    def level(self):
+        """The decoder's ChannelLevel (meaningful with measure_level=True; the front end measures levels anyway)."""
+        return self.decoder.level
+
     def counters(self) -> dict:
         return self.decoder.counters()
 

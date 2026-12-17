@@ -136,6 +136,8 @@ def run(signal_seconds: float, rate: float = 1_000_000.0, offset: float = 100_00
     last_c, last_w, last_sig = c0, w0, 0.0
     next_report = report_every_s
     max_block_ms = 0.0
+    fed = 0
+    max_lag_s = 0.0
     while t_sig < signal_seconds:
         z, d = gen.next()
         if d["kind"] == "discontinuity":
@@ -152,12 +154,19 @@ def run(signal_seconds: float, rate: float = 1_000_000.0, offset: float = 100_00
             optional[d["text"]] += 1
         for i in range(0, len(z), n_block):
             b = z[i:i + n_block]
+            if realtime:
+                # deadline pacing: block k may be fed once its last sample would have arrived from a live device
+                due = w0 + fed / rate + len(b) / rate
+                now = time.perf_counter()
+                if now < due:
+                    time.sleep(due - now)
+                else:
+                    max_lag_s = max(max_lag_s, now - due)     # the receiver (or the generator) fell behind
             t = time.perf_counter()
             sess.feed(b)
             dt = time.perf_counter() - t
+            fed += len(b)
             max_block_ms = max(max_block_ms, dt * 1000)
-            if realtime:
-                time.sleep(max(0.0, len(b) / rate - dt))
         t_sig += len(z) / rate
         if t_sig >= next_report:
             next_report += report_every_s
@@ -169,7 +178,7 @@ def run(signal_seconds: float, rate: float = 1_000_000.0, offset: float = 100_00
                   "events": len(events), "messages": st["message_decoded"], "lsf_ok": st["lsf_valid"],
                   "crc_fail": st["crc_fail"], "rebuilds": st["decoder_rebuilds"], "queue": len(sess.rx._q),
                   "afc_state": sess.rx._afc_state, "activity": sess.activity.state,
-                  "max_block_ms": round(max_block_ms, 2)}
+                  "max_block_ms": round(max_block_ms, 2), "max_lag_s": round(max_lag_s, 3) if realtime else None}
             intervals.append(iv)
             if progress:
                 progress(iv)
@@ -187,7 +196,8 @@ def run(signal_seconds: float, rate: float = 1_000_000.0, offset: float = 100_00
     rss = [iv["rss_mb"] for iv in intervals]
     return {
         "label": "SYNTHETIC", "machine": bench.machine(), "rate": rate, "seed": seed, "signal_s": round(t_sig, 1),
-        "wall_s": round(wall, 1), "realtime_paced": realtime, "cpu_share_of_realtime_pct": round(100 * cpu / t_sig, 1),
+        "wall_s": round(wall, 1), "realtime_paced": realtime,
+        "max_lag_behind_live_s": round(max_lag_s, 3) if realtime else None, "cpu_share_of_realtime_pct": round(100 * cpu / t_sig, 1),
         "segments": dict(totals), "texts_sent_clean": sum(sent.values()), "texts_decoded_exact": exact,
         "texts_missed": sum(sent.values()) - exact,
         "texts_through_dropout": sum(optional.values()),

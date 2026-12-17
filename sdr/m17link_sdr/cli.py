@@ -472,7 +472,7 @@ def _run_locked(a, cfg, api) -> int:
             rec["r"] = None
 
     run = ReceiverRun(cfg, src, api, on_block=record if a.record else None,
-                      status_file=getattr(a, "status_file", None))
+                      status_file=getattr(a, "status_file", None), receiver=getattr(a, "receiver", "baseline"))
     try:
         run.open()
     except sources.SourceError as e:
@@ -635,6 +635,8 @@ def main(argv=None) -> int:
     p.add_argument("--device-name", help="SDRconnect receiver display name (default: the active one)")
     p.add_argument("--device-serial", help="SDRconnect receiver serial number (default: the active one)")
     p.add_argument("--plain", action="store_true", help="one JSON status line per second instead of the screen")
+    p.add_argument("--receiver", choices=["baseline", "modem"], default="baseline",
+                   help="baseline: the existing decoder (default); modem: AFC + 6 kHz channel filter (receive only)")
     p.add_argument("--record", type=float, metavar="SECONDS", default=0,
                    help="also record the first SECONDS of IQ to SigMF ci16 (at most 600; off by default)")
     p.add_argument("--record-dir", help="where to put the recording (default: <config dir>/recordings)")

@@ -286,3 +286,27 @@ def test_cli_smoke(args):
                        timeout=300)
     assert p.returncode == 0, p.stderr[-2000:]
     json.loads(p.stdout)
+
+
+# ---- live runner, opt-in modem receiver (synthetic source) --------------------------------------------------------------
+def test_runner_with_modem_receiver(tmp_path):
+    import pathlib as _p
+
+    from m17link_sdr import config as C
+    from m17link_sdr.runner import ReceiverRun, make_source
+    cfg = C.Config()
+    cfg.receiver.source = "synthetic"
+    cfg.filters.allowed_sources = ["SIM1"]
+    cfg.logs.dir = str(tmp_path / "logs")
+    cfg.location.jsonl = str(tmp_path / "loc.jsonl")
+    src = make_source(cfg, items=[{"kind": "location", "text": "31.5,34.5", "src": "SIM1", "msg_id": 1},
+                                  {"kind": "sms", "text": "שלום מהטלגרם", "src": "SIM1"}], realtime=False)
+    run_ = ReceiverRun(cfg, src, None, receiver="modem")
+    run_.open()
+    assert type(run_.decoder).__name__ == "ModemReceiver"
+    summary = run_.run(seconds=20)
+    ev = [json.loads(x) for x in (_p.Path(summary["log_dir"]) / "events.jsonl").read_text().splitlines()]
+    assert [e["text"] for e in ev if e["event"] == "MESSAGE_DECODED"] == ["שלום מהטלגרם"]
+    assert len([e for e in ev if e["event"] == "LOCATION"]) == 1
+    with pytest.raises(ValueError):
+        ReceiverRun(cfg, src, None, receiver="other")
