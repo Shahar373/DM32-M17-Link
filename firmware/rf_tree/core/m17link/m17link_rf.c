@@ -54,6 +54,12 @@ static uint32_t last_poll;
 static uint32_t cached_generation;
 static bool cached_inhibit;		// the radio refuses every TX now (station(), each poll)
 static uint8_t cached_deny;		// M17_TNC_REFUSE_* of a refusal the radio shows now, 0 none
+#if M17L_GW_META
+// Gateway metadata (CONFIG_M17LINK_GW_META, KISS_INTERFACE.md 2.4), sampled by station() on every 20 ms poll: channel
+// activity for GET_STATUS, and the signal of the reception now or the last one for RX_META
+static bool cached_busy, cached_rx;
+static int8_t cached_rssi = M17L_META_RSSI_UNKNOWN;
+#endif
 
 static void lock(void *ctx)
 {
@@ -96,6 +102,13 @@ static void station(void *ctx, uint64_t *own, uint8_t *can, uint32_t *generation
 
 	radio_get_settings(&set);
 	cached_inhibit = CONFIG_M17LINK_RX_ONLY || set.tx_inhibit || v->ch.rx_only;
+#if M17L_GW_META
+	// F1: busy while the squelch is open or the M17 receiver is in a call; receiving while that call lasts
+	cached_rx = (v->m17.flags & RADIO_M17_RX) != 0;
+	cached_busy = cached_rx || v->state == RS_RX;
+	if (cached_busy && v->rssi_dbm != 0)
+		cached_rssi = (int8_t)(v->rssi_dbm < -127 ? -127 : v->rssi_dbm > 0 ? 0 : v->rssi_dbm);
+#endif
 	cached_deny = 0;
 	if (v->state == RS_TX_DENIED) {
 		switch (v->tx_deny) {
@@ -109,13 +122,18 @@ static void station(void *ctx, uint64_t *own, uint8_t *can, uint32_t *generation
 }
 
 // The radio's side of host TX for GET_STATUS (CR-003..006): only what it knows. Channel activity (busy, receiving)
-// is not reported yet, so its bit stays clear and the host reads those flags as unknown
+// only with CONFIG_M17LINK_GW_META; without it its bit stays clear and the host reads those flags as unknown
 static void radio_status(void *ctx, m17_tnc_radio_t *out)
 {
 	(void)ctx;
 	out->valid = M17_TNC_RS_INHIBIT | M17_TNC_RS_DENY;
 	out->inhibit = cached_inhibit;
 	out->deny = cached_deny;
+#if M17L_GW_META
+	out->valid |= M17_TNC_RS_CHANNEL;
+	out->channel_busy = cached_busy;
+	out->rx_active = cached_rx;
+#endif
 #if CONFIG_M17_PACKET && !CONFIG_M17LINK_RX_ONLY
 	out->valid |= M17_TNC_RS_ZERO_FILL | M17_TNC_RS_BUSY | M17_TNC_RS_QUEUE;
 	out->zero_fill = radio_m17_host_stream_underruns();
@@ -125,6 +143,15 @@ static void radio_status(void *ctx, m17_tnc_radio_t *out)
 	out->capacity = (uint8_t)RADIO_M17_HOST_STREAM_FRAMES;
 #endif
 }
+
+#if M17L_GW_META
+// RX_META's signal: the last RSSI the radio core measured during the reception (or the one before), host link task
+static int8_t rx_rssi(void *ctx)
+{
+	(void)ctx;
+	return cached_rssi;
+}
+#endif
 
 static bool submit_packet(void *ctx, uint64_t dst, uint8_t type, const uint8_t *data, size_t len)
 {
@@ -338,6 +365,9 @@ void m17link_host_start(void)
 		.radio_status = radio_status,
 #if CONFIG_M17LINK_APPS
 		.quick_get = quick_get, .quick_set = quick_set,
+#endif
+#if M17L_GW_META
+		.rx_rssi = rx_rssi,
 #endif
 	};
 	m17_tnc_config_t cfg = {
