@@ -329,6 +329,15 @@ static void on_control(m17_tnc_t *t, const m17l_ctl_t *r)
             a[k++] = 1;
             a[k++] = (uint8_t)(t->cfg.can & 0x0F);
             for (int i = 0; i < 6; i++) a[k++] = (uint8_t)(t->cfg.own_src >> (40 - 8 * i));
+#if M17L_GW_META
+            /* F3/F5: an optional first argument is the host's role; gw_ext_version and the role as the radio took it
+             * follow the own address (hosts ignore trailing bytes they do not know) */
+            if (t->cfg.capabilities & M17L_CAP_GATEWAY_META) {
+                if (r->args_len >= 1) t->host_role = r->args[0];
+                a[k++] = M17L_GW_EXT_VERSION;
+                a[k++] = t->host_role;
+            }
+#endif
         }
         ctl_reply(t, r, a, k);
         return;
@@ -533,3 +542,18 @@ void m17_tnc_rx_lost(m17_tnc_t *t)
 {
     out_frame(t, M17KISS_PORT_STREAM, KISS_CMD_DATA, NULL, 0, NULL, 0);
 }
+
+#if M17L_GW_META
+bool m17_tnc_meta_wanted(const m17_tnc_t *t)
+{
+    return (t->cfg.capabilities & M17L_CAP_GATEWAY_META) && t->host_role == M17L_ROLE_GATEWAY;
+}
+
+void m17_tnc_rx_meta(m17_tnc_t *t, uint8_t kind, uint8_t ref, int8_t rssi, uint8_t quality, uint8_t can, uint8_t flags)
+{
+    if (!m17_tnc_meta_wanted(t)) return;
+    uint8_t hdr[M17L_CTL_HDR], args[6] = {kind, ref, (uint8_t)rssi, quality, (uint8_t)(can & 0x0F), flags};
+    m17l_ctl_build(M17L_OP_RX_META, t->meta_seq++, NULL, 0, hdr, sizeof hdr);
+    out_frame(t, 0, KISS_CMD_SETHARDWARE, hdr, sizeof hdr, args, sizeof args);
+}
+#endif

@@ -1,8 +1,9 @@
 # KISS interface (host ⇄ DM32)
 
 Status: **IMPLEMENTED + SIMULATION_VERIFIED** on the host side (C codec, Python SDK, simulated TNC).
-Firmware side: **not written yet** (see [firmware/README.md](../../firmware/README.md)). The DM32 has never been
-connected to this code. **HARDWARE_UNVERIFIED**.
+Firmware side: **implemented** in `firmware/host_interface/m17_tnc.c` and `m17link_port.c`, linked into RadioFoundry
+by `firmware/rf_tree/core/m17link/m17link_rf.c` (HOST and SIMULATION verified). The host TNC path has never run
+against a real DM32. **HARDWARE_UNVERIFIED**.
 
 ## 1. Base standard
 
@@ -59,7 +60,7 @@ error   : 'M' '1' '7' 'L'  version(1)  0xFF       seq    original_opcode  error_
 
 Error codes: 1 unknown opcode, 2 bad length, 3 not allowed, 4 busy, 5 version.
 Capability bits: RX_STREAM 0, RX_PACKET 1, TX_STREAM 2, TX_PACKET 3, BERT 4, VOICE_3200 5, VOICE_1600 6,
-STATUS_EXT 8, QUICK_REPLIES 9, **SIMULATION 15**. A simulator always sets bit 15. Tools print a warning when it is set, so that a simulated result is
+STATUS_EXT 8, QUICK_REPLIES 9, GATEWAY_META 10 (section 2.4), **SIMULATION 15**. A simulator always sets bit 15. Tools print a warning when it is set, so that a simulated result is
 never reported as a hardware result.
 
 ### 2.1 Status extension (capability STATUS_EXT, bit 8)
@@ -78,7 +79,7 @@ built before Phase 9 (for example the `fef59f1` diagnostic package) answer versi
 | Byte | Field | Meaning |
 |---|---|---|
 | 0 | status_ext_version | 3 (2 in images before Phase 9) |
-| 1 | flags | bit 0 `on_air`: a host stream is in the TNC or still queued or on air in the radio (after the EOS frame too). bit 1 `tx_inhibit`: the profile has no TX or the radio refuses every TX now (TX inhibit setting, RX-only channel or build). bit 2 `channel_busy`, bit 3 `rx_active`: reserved, valid only when byte 16 has bit 0x20 (no radio reports them yet) |
+| 1 | flags | bit 0 `on_air`: a host stream is in the TNC or still queued or on air in the radio (after the EOS frame too). bit 1 `tx_inhibit`: the profile has no TX or the radio refuses every TX now (TX inhibit setting, RX-only channel or build). bit 2 `channel_busy`, bit 3 `rx_active`: valid only when byte 16 has bit 0x20 (radios with GATEWAY_META, section 2.4; others leave them unknown) |
 | 2..5 | zero_fill (u32) | stream frames the radio filled with zeros because the host's frame was late (since boot). 0xFFFFFFFF unknown |
 | 6..9 | tx_completed (u32) | host streams the radio aired to their EOS frame |
 | 10 | channel_can | the CAN the radio transmits with (its channel's, not the host's) |
@@ -143,6 +144,58 @@ In the firmware the TNC runs in the host task and the messenger in the UI task. 
 (`firmware/apps/m17l_qsync.h`). The UI task applies it on its next tick, so no task writes another task's data.
 The critical section covers only the exchange's state changes; copies and the CRC run outside it.
 `KissClient.quick_replies_get` and `quick_replies_set` implement the host side.
+
+### 2.4 Gateway metadata (capability GATEWAY_META, bit 10; post-RC1)
+
+For the vehicle gateway (requests F1–F5 of `gateway/docs/integration/FIRMWARE_HANDOFF.md`). Additive: no new port, no
+changed byte. Built only with `CONFIG_M17LINK_GW_META=y` (profile `m17link-preview-next`); every other image, RC1
+included, answers as before and does not set bit 10. HOST and SIMULATION verified; **HARDWARE_UNVERIFIED**.
+
+**Channel activity (F1).** GET_STATUS extension byte 1 bit 2 `channel_busy`: the squelch is open or the M17 receiver
+is in a call. Bit 3 `rx_active`: the M17 receiver is in a call. Byte 16 sets 0x20. The radio samples both on every
+20 ms poll of the host task, so a change shows within about 20 ms plus the host's polling interval.
+
+**Host role (F5).** GET_INFO takes one optional argument, the host's role: 0 none, 1 gateway. Firmware without
+bit 10 ignores it. With bit 10, two bytes follow the own address: `gw_ext_version` (1) and the role the radio took.
+The role lasts until the host session ends (30 s without a valid KISS frame); a new host declares itself again. The
+binding exposes it to the UI (`m17l_port_host_role()`). The radio does not show a "GW" indicator yet.
+
+**RX_META (F3).** Unsolicited, on port 0 SetHardware, sent **only to a host that declared role 1**, so Studio and
+older hosts never receive an unexpected frame:
+
+```
+'M' '1' '7' 'L'  version(1)  0x40  seq(u8, wraps)  kind  ref  rssi_dbm  quality  can  flags
+```
+
+| Field | Meaning |
+|---|---|
+| kind | 1 packet, 2 stream start (after its LSF), 3 stream end (after the 0-byte loss frame) |
+| ref | 1, 2, 3 … per kind: packets the radio forwarded, or streams (start and end share it). Wraps. A gap means a reception the host did not see described. Not the TX `packet_id`/`stream_id` of section 2.1 |
+| rssi_dbm | i8, the last RSSI the radio core measured during the reception (sampled every 20 ms), 0x7F unknown |
+| quality | 0..100, 0xFF unknown. Packets and stream start: unknown. Stream end: 100 − 100 × (mean Viterbi corrections per frame ÷ 18); a frame not forwarded (LICH failed, more than 18 corrections) counts as 18 |
+| can | the CAN in the LSF |
+| flags | bit 0 `crc_ok` (always set: the radio forwards only packets whose CRC checked, and stream LSFs), bit 1 `location_vd`: the packet is an M17Link VD location message (RAW, magic 0xD1, type 2) |
+
+An RX_META follows the frame it describes and never shares the staging buffer with it. It is information only, never
+repeated: a host that misses one shows the signal as unknown.
+
+**Positions (F2).** No change was needed. Every received packet with a valid CRC, the channel's CAN and no
+encryption is forwarded while a host session is open: on port 1 (LSF, type, data, CRC), and on port 0 when its type is
+0x00 RAW. M17Link VD location messages are RAW packets, so they already reach the host. `location_vd` in RX_META marks
+them. Positions inside a 1600 voice+data stream arrive in the port 2 frames, for the host to decode.
+
+**Voice RX while a gateway is attached (F4).** Received streams are forwarded on port 2 only while a host session is
+open: a session opens with any valid KISS frame from the host and closes 30 s after the last one. A host that polls
+GET_STATUS every 0.25 s keeps the session open indefinitely. When it closes, the radio clears its RX queue, disarms
+host TX and forgets the host role.
+
+**Caution (DM32 cable, HARDWARE_UNVERIFIED).** The host's data line is also the radio's PTT line. On another radio with
+the same jack, traffic in both directions at once latched the line low until a power cycle (RadioFoundry
+`docs/spec/gotchas.md` 16.5), and `HARDWARE_PROFILE.md` says the host must not poll during calls. Polling while the
+radio forwards a stream is exactly that pattern. Until hardware check H3 of
+`docs/post-rc1/VOICE_OVER_CABLE.md` (PR #26) passes, a host should stop sending when `rx_active` is set or
+port 2 frames arrive, and resume about 100 ms after the loss frame. A firmware change that keeps the session open
+during a forwarded stream (proposal R2 there) would remove the need to poll.
 
 ## 3. Safety rules the TNC must enforce (firmware requirements)
 

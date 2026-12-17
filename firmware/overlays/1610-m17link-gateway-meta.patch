@@ -1,0 +1,19 @@
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -632,6 +632,16 @@
+ # images built without it (the RX-only profiles, Alpha 0.2) stay byte for byte as before
+ CONFIG_M17LINK_TX_GUARD ?= n
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_TX_GUARD)),-DCONFIG_M17LINK_TX_GUARD=1)
++# DM32-M17-Link post-RC1: gateway metadata on the M17 KISS TNC (docs/protocol/KISS_INTERFACE.md 2.4): channel activity
++# in GET_STATUS, the RX_META frame and the host role. Defined only when on, so that images built without it stay byte
++# for byte as before
++CONFIG_M17LINK_GW_META ?= n
++ifeq ($(CONFIG_M17LINK_GW_META),y)
++ifneq ($(CONFIG_M17LINK_KISS),y)
++$(error CONFIG_M17LINK_GW_META=y needs CONFIG_M17LINK_KISS=y)
++endif
++endif
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_GW_META)),-DCONFIG_M17LINK_GW_META=1)
+ # DM32-M17-Link Phase 12.2: a read-only record of the last M17 message request's channel access (CSMA), shown in the
+ # debug link's view section m17_csma (core/radio/m17link_csma_diag.h). Observation only; defined only when on so that
+ # images built without it stay byte for byte as before
