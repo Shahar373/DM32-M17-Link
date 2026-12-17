@@ -52,6 +52,9 @@ class RxRaw:
     frame: K.Frame
 
 
+RxMeta = K.RxMeta              # RX_META (GATEWAY_META): queued like the frames it describes
+
+
 @dataclass
 class ClientStats:
     rx_frames: int = 0
@@ -300,6 +303,9 @@ class KissClient:
                         self._pending[ctl.seq].append(ctl)
                         self._pcond.notify_all()
                 return
+            meta = K.parse_rx_meta(ctl) if ctl is not None else None
+            if meta is not None:
+                return self._put(meta)
             return self._put(RxRaw(f))
         if f.cmd != K.CMD_DATA:
             return self._put(RxRaw(f))
@@ -424,8 +430,10 @@ class KissClient:
     def ping(self, data: bytes = b"m17") -> bool:
         return self.control(K.OP_PING, data) == data
 
-    def get_info(self) -> K.TncInfo:
-        return K.TncInfo.unpack(self.control(K.OP_GET_INFO))
+    def get_info(self, role: int | None = None) -> K.TncInfo:
+        """GET_INFO. role (K.ROLE_*): declare this host's role; a radio with GATEWAY_META echoes it in host_role and,
+        for ROLE_GATEWAY, sends RX_META until the session ends. Older radios ignore the argument."""
+        return K.TncInfo.unpack(self.control(K.OP_GET_INFO, b"" if role is None else bytes([role])))
 
     def get_status(self, timeout: float = 1.0) -> dict:
         """GET_STATUS. The 27-byte v1 answer always; the proposed extension (docs/coordination/
