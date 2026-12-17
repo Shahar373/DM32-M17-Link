@@ -352,3 +352,24 @@ def test_psd_report_on_noise():
     z = ((rng.standard_normal(2_500_000) + 1j * rng.standard_normal(2_500_000)) * 0.01).astype(np.complex64)
     r = labcli.psd_report(z, RATE, OFF, "SYNTHETIC")
     assert abs(r["channel_minus_surroundings_db"]) < 0.5 and r["channel_flatness_db"] < 1.0
+
+
+def test_afc_does_not_reestimate_during_a_long_transmission():
+    # regression: only 'sync' events counted as sync, so during a long packet (packet_frame events) or a voice
+    # stream (stream events) the AFC re-estimated every 200 ms and finally adopted the signal itself as background,
+    # then applied a garbage estimate to the last frames (long_mixed failed at CNR 15 in the campaign).
+    # seed 581647300 is the campaign case: the previous code re-estimated 6 times, adopted the signal as background
+    # and lost the message; with locked frames counted as sync evidence it decodes with no adoption.
+    seed = 581647300
+    for key in ("long_mixed", "max_hebrew"):
+        tr = testsig.build([testsig.CORPUS[key]], rate=RATE, offset_hz=OFF, seed=seed, jitter_s=0.05)
+        z = channel.apply(tr.z, RATE, channel.Impairments(cnr_db=15), seed=seed, signal_power=tr.signal_power)
+        rx, got = decode(z, seed=seed)
+        assert [m.text for m in got] == tr.texts, key
+        assert not rx.m.get("afc_background_adopted"), key
+        assert rx.m["afc_estimates"] <= 3, key
+    bits = voice.golden_codec_bits(3200)
+    if bits is None:
+        pytest.skip("no golden vectors")
+    r = voice.loopback(bits, 3200, imp=channel.Impairments(cnr_db=20, cfo_hz=3000), seed=3)   # 6 s stream
+    assert r["frames_bit_exact"] == r["frames_sent"] and r["streams"] == 1

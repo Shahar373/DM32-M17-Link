@@ -162,9 +162,14 @@ class ModemReceiver:
 
     def _event(self, d: dict) -> None:
         ev = d.get("event")
-        if ev == "sync":
+        # any frame the decoder locked onto is sync evidence for the AFC: a long packet or a voice stream emits
+        # 'packet_frame' / 'stream' events after its first 'sync'. Counting only 'sync' made the AFC re-estimate
+        # (and finally adopt the signal as background) in the middle of transmissions longer than ~0.6 s.
+        if ev in ("sync", "packet_frame") or (ev == "lsf" and d.get("crc_ok")) or (
+                ev == "stream" and (d.get("trusted") or d.get("lich_ok"))):
             self._synced = True
-            self.m["sync_error"] = d.get("sync_error")
+            if d.get("sync_error") is not None:
+                self.m["sync_error"] = d.get("sync_error")
             self.m["last_sync_wall"] = time.time()
         if ev in ("lsf", "packet", "stream") and d.get("offset") is not None and (d.get("crc_ok") or d.get("trusted")
                                                                                     or d.get("lich_ok")):
