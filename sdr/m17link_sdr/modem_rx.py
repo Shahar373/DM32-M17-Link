@@ -116,6 +116,7 @@ class ModemReceiver:
         self.seg_pos = 0                  # input sample index of the next spectral segment
         self._sched: list[tuple[int, float]] = []   # (from sample, correction Hz)
         self.cfo_applied = self.prior
+        self._event_hz = self.prior          # the correction applied to the samples the decoder is processing now
         self._phase = 0.0
         self._dc = 0j
         # burst state
@@ -169,7 +170,7 @@ class ModemReceiver:
                                                                                     or d.get("lich_ok")):
             r = float(d["offset"])
             self.m["cfo_residual_hz"] = round(r, 1)
-            self.m["cfo_total_hz"] = round(self.cfo_applied + r, 1)
+            self.m["cfo_total_hz"] = round(self._event_hz + r, 1)
         if self._user_event:
             self._user_event(d)
 
@@ -383,7 +384,12 @@ class ModemReceiver:
                 self._phase = (self._phase + w * len(seg)) % (2 * math.pi)
             else:
                 out[a - start:b - start] = seg
-        self.decoder.feed(out, block_wall)
+        # feed piece by piece so that an event reports the correction in effect for its own samples (one chunk can
+        # hold the end of a burst and the return to the prior)
+        for a, b, hz in pieces:
+            self._event_hz = hz
+            self.decoder.feed(out[a - start:b - start], block_wall)
+        self._event_hz = self.cfo_applied
         self.n_out = end
 
     # ---- life cycle ---------------------------------------------------------------------------------------------------

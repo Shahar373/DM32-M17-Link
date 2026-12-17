@@ -321,3 +321,18 @@ def test_afc_is_not_pulled_by_a_strong_adjacent_channel():
     rate = {s["receiver"]: s["success_rate"] for s in summ}
     assert rate["modem"] >= rate["baseline"] and rate["modem"] >= 0.85, rate
     assert all(s["wrong_payload"] == 0 for s in summ)
+
+
+def test_cfo_total_reported_at_message_time():
+    # regression: when one released chunk held the end of a burst and the AFC's return to the prior, the decoder's
+    # events ran after the return, so cfo_total_hz lost the AFC part (-47 Hz reported for a 3600 Hz offset in this
+    # case). Decoding was unaffected. Case found by sdr/benchmarks/estimators.py.
+    seed = 15011
+    tr = testsig.build([testsig.CORPUS["mixed"]], rate=RATE, offset_hz=OFF, seed=seed, jitter_s=0.05)
+    z = channel.apply(tr.z, RATE, channel.Impairments(cnr_db=15, cfo_hz=3600), seed=seed, signal_power=tr.signal_power)
+    seen = []
+    rx = ModemReceiver(RATE, OFF, on_message=lambda m: seen.append(rx.m["cfo_total_hz"]))
+    for c in channel.chunks(z, "variable", seed=seed):
+        rx.feed(c)
+    rx.close()
+    assert len(seen) == 1 and abs(seen[0] - 3600) < 150, seen
