@@ -38,7 +38,9 @@ class ModemSession:
         self.on_event, self.label, self.conceal = on_event, label, conceal
         self.source = source or {}
         self.hw_stats = hw_stats            # callable -> dict (device stats), or None
-        self.voice = VoiceAssembler(on_stream=self._voice)
+        # one time base for the assembler's events and its timeout: the session's signal time (samples released to
+        # the decoder / rate). The decoder's own sample count restarts at every discontinuity.
+        self.voice = VoiceAssembler(on_stream=self._voice, clock=lambda: self.rx.n_out / self.rx.rate)
         self.rx = ModemReceiver(rate, offset_hz, label=label, frequency_hz=frequency_hz, on_message=self._message,
                                 on_location=self._location, on_event=self.voice.event, **rx_kw)
         self.activity = ActivityDetector(rate).attach(self.rx)
@@ -83,7 +85,7 @@ class ModemSession:
         self._after()
 
     def _after(self) -> None:
-        self.voice.poll(self.rx.n_out / self.rx.rate)
+        self.voice.poll()
         st = self.activity.state
         if st != self._last_state:
             self._last_state = st
