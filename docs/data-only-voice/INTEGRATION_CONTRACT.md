@@ -63,8 +63,9 @@ caller. Proposed firmware hook: see DATA_ONLY_STANDALONE.md section 5 (nothing a
 Attempts count **on-air copies only**. A busy channel, a busy packet slot or a refusal by the radio is a *deferral* (2 s, <= 30), and the
 Gateway's existing radio-failure retry (`messaging.max_attempts`, for a message that never left) must not be added to the ack retries:
 use one counter. Delivered = an ack from that station for that id (result 0 or 1); a Bot API acceptance or a transmission is not.
-Differences found, not changed here (Gateway tree): fixed 30 s ack wait vs the radio's 6/12/18 s (safe, slower); `acknowledged()` accepts
-only TRANSMITTING/TRANSMITTED, so a late ack after DELIVERY_UNKNOWN is ignored (PR #40 turns UNKNOWN into DELIVERED); dedup key (G-2).
+Status of the Gateway tree at `feature/gateway` 824dc91: window 6 s x n, <= 3 copies, 0.4 s ack delay, single retry owner (`reliable_owner`), receiver role
+and CRC-keyed dedup are implemented and agree with the contract (simulator only, off by default). Still different: `acknowledged()` accepts
+only TRANSMITTING/TRANSMITTED, so a late ack after DELIVERY_UNKNOWN is ignored (PR #40 turns UNKNOWN into DELIVERED).
 
 ## Session 3 (SDR): read-only dependency
 

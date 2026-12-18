@@ -40,8 +40,10 @@
 16. **Gateway defects found by running its real adapter (not fixed here; the Gateway tree is not ours):**
     **G-1** in codec mode 1600 `core/voice_engine.py` hands 16-byte payloads to a modulator that wants 8-byte codec frames:
     a 2 s message goes on air as 100 frames (4 s), every other frame zero (patch: `patches/gateway-voice-engine-1600.patch`;
-    mode 3200, the default, is correct). **G-2** inbound VD dedup key `in:vd:<src>:<id>` is permanent and has no CRC: a restarted
-    handheld that reuses id 1 for a new text is dropped (PR #40 section 4 keys on source+id+type+CRC, 10 min). Both are `xfail(strict)`.
+    mode 3200, the default, is correct). **G-2** (inbound VD dedup key without CRC: a restarted handheld reusing an id lost the new text) was found against PR #23 at
+    `212ec`... and is **fixed in `feature/gateway` 824dc91** (key now includes the CRC; the test is a normal test). G-1 remains and is `xfail(strict)`.
+    The same head implements the contract's Gateway roles (`core/reliable.py`: 6 s linear window, <= 3 copies, 0.4 s ack delay, one retry owner,
+    receiver role, off by default, simulator only); its defaults equal the model's constants (tested).
 17. **Digital-zero gaps (no noise at all) between two calls defeat the passband floor estimator of PR #34** at some gap lengths
     (0.3 s, 0.6 s): the second call arrives untrusted. A real channel always has noise; the tests use a noisy gap. SDR session to confirm.
 18. **A received voice call is never "played on the handheld" as far as the Gateway can know**, and the radio->Telegram direction

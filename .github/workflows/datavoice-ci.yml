@@ -146,14 +146,14 @@ jobs:
           DV_GATEWAY_TREE: _gateway
           DV_FIRMWARE_TREE: _firmware
         run: python -m pytest -q -rxXs -p no:cacheprovider --junitxml=dv-int-junit.xml tests/datavoice/test_gateway_integration.py tests/datavoice/test_firmware_contract.py
-      - name: "Guard (9 ran; the only skips allowed are the 2 documented xfail defects)"
-        run: python datavoice/tools/ci_guard.py dv-int-junit.xml --min-tests 9 --max-skipped 2
+      - name: "Guard (9 ran; the only skip allowed is the documented xfail defect G-1)"
+        run: python datavoice/tools/ci_guard.py dv-int-junit.xml --min-tests 9 --max-skipped 1
       - name: "The Gateway's own dv-engine tests, with this PR's datavoice on the path"
         working-directory: _gateway/gateway
         env:
           PYTHONPATH: ../../../host/sdk/python:../../../sdr:../../../datavoice:vgw
           M17LINK_LIB: ../../../build/core/libm17link.so
-        run: python -m pytest -q -p no:cacheprovider tests/unit/test_voice_engine_dv.py tests/unit/test_voice.py tests/unit/test_delivery.py
+        run: python -m pytest -q -p no:cacheprovider tests/unit/test_voice_engine_dv.py tests/unit/test_voice.py tests/unit/test_delivery.py tests/unit/test_reliable_gateway.py
       - name: "The firmware's own reliable-messaging unit tests (host build, ASan/UBSan)"
         working-directory: _firmware
         run: |

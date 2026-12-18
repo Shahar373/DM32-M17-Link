@@ -16,16 +16,15 @@ Columns: **RC2-core** = frozen RC1 + core library; **RC2-next** = `m17link-previ
 | DM32 PTT -> Gateway -> OGG | SIMULATION_VERIFIED (simulated PTT) | n/a | SIMULATION_VERIFIED | same |
 | Half-duplex transitions (own TX blanked, reply heard once, gaps 20 ms - 1 s) | SIMULATION_VERIFIED | n/a | SIMULATION_VERIFIED | same |
 | Channel impairments | SIMULATION_VERIFIED; multipath limitation **diagnosed** (ISI, phase dependent, SDR-side) | n/a | - | same |
-| Reliable text (VD ack, retries) | no | **PR #40: IMPLEMENTED + host unit-tested (86+19 checks), off by default, in no shipped profile; not on a radio**. Model constants == header (CI) | `core/delivery.py` agrees on the bound (3), differs on timing (fixed 30 s vs 6/12/18 s: safe). **Nothing sends ACKREQ yet; the Gateway does not acknowledge. Defect G-2 (dedup)** | - |
+| Reliable text (VD ack, retries) | no | **PR #40: IMPLEMENTED + host unit-tested (86+19 checks), off by default, in no shipped profile; not on a radio**. Model constants == header (CI) | **`core/reliable.py` implements the Gateway roles and agrees with the contract (6 s linear, 3 copies, 0.4 s ack delay, one retry owner, CRC-keyed dedup); off by default, simulator backend only, physical backends still send plain SMS.** Late ack after DELIVERY_UNKNOWN not accepted | - |
 | DATA ONLY (mode C) over the bounded C layer | HOST_VERIFIED | **not in any firmware image** (BLOCKED: IR-S4-3) | status model only (`core/dataonly.py`, simulator) | HOST_VERIFIED loopback + throughput |
 | C layer cost | - | **csky-elf-gcc 14.2.0 ck803s -Os: 2.4 KB code, 88 B stack, 2.3 KB RAM (1024 B message slot); compiled object, not linked** | - | - |
 | Persistent voice storage | **none** | **none** | allowed | allowed |
 | Delivery levels | - | - | gateway received / submitted / transmitted / app delivered; **"played on the handheld" is never produced** | - |
 
 ## What blocks each status
-1. **Gateway** (merge PR #23, then): fix G-1 (`patches/gateway-voice-engine-1600.patch`) and G-2 (dedup key = src + id + type + CRC, 10 min);
-   implement the receiver role (acknowledge once per copy after >= 400 ms, never a broadcast, behind the TX gate) and the sender role
-   (same bytes, <= 3 on-air copies) from PR #40 section 8. Then remove the two `xfail` markers (the CI job turns red when it is time).
+1. **Gateway** (merge PR #23, then): fix G-1 (`patches/gateway-voice-engine-1600.patch`; the `xfail` marker turns the CI job red when it is time to
+   remove it); carry the reliable roles to the physical backends; accept a late ack. (G-2 and the roles are already done at 824dc91.)
 2. **RC2-next / PR #40**: decide whether `CONFIG_M17LINK_RELIABLE` goes into a profile; an on-air test of the real ack timing is operator-only
    (`HARDWARE_CHECKLIST_HE.md`). Until then the 400 ms turnaround and the 6 s window are unmeasured on air.
 3. **C-SKY integration of DATA ONLY**: see `HANDOFF.md` "What remains for firmware integration".

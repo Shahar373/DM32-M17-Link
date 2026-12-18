@@ -194,27 +194,27 @@ def test_mode_1600_with_the_proposed_fix_is_correct(gw):
     assert r["state"] == "RECEIVED" and r["duration_s"] == pytest.approx(2.0, abs=0.15)
 
 
-@pytest.mark.xfail(strict=True, reason="DEFECT G-2: gateway inbound dedup key `in:vd:<src>:<id>` is permanent and ignores "
-                   "the message CRC; a restarted DM32 reusing an id loses the new text (PR #40 contract section 4)")
 def test_restarted_handheld_reusing_a_vd_id_is_not_dropped(gw):
+    """G-2 (found against PR #23 head 212ec..., fixed in 824dc91): the dedup key now includes the message CRC, so a
+    restarted DM32 that reuses an id for a different text is shown; the identical text is still a repeat."""
     from m17link_vgw.radio.base import RxFrame
     g = gw()
     mk = lambda t, rt: RxFrame("text", "4X1AAA", "GW1TST", text=t, vd_id=1, rx_time=rt)   # noqa: E731
     assert g.messages.inbound(mk("first", time.time()))
     assert g.messages.inbound(mk("a different text after a restart", time.time() + 5 * 3600))
+    assert g.messages.inbound(mk("first", time.time() + 5 * 3600 + 1)) is None
 
 
-def test_gateway_delivery_policy_agrees_with_the_contract_constants(vgw):
-    """`core/delivery.py` vs PR #40: same attempt bound; the Gateway waits a fixed 30 s (the radio 6/12/18 s)."""
+def test_gateway_reliable_config_equals_the_contract_constants(vgw):
+    """The Gateway's `ReliableCfg` defaults (receiver/sender roles of PR #40 section 8) against the model's constants."""
     from m17link_dv.dataonly import f7
+    from m17link_vgw.config import ReliableCfg
     from m17link_vgw.core import delivery as D
+    c = ReliableCfg()
+    assert c.max_attempts == f7.MAX_TRIES and c.ack_timeout_s * 1000 == f7.ACK_WAIT_MS
+    assert c.ack_delay_s * 1000 == f7.ACK_DELAY_MS and c.enabled is False          # off by default
     pol = D.Policy(enabled=True, ack_capable=frozenset({"4X1BBB"}))
-    assert pol.max_attempts == f7.MAX_TRIES
     p = D.plan(pol, dst="4X1BBB", text="hi", backend_can_ack=True)
     assert p.mode == D.VD_ACK
-    for dst, text in (("@ALL", "x"), ("4X1CCC", "x"), ("4X1BBB", "é" * 41)):      # broadcast, unknown station, > 80 B
+    for dst, text in (("@ALL", "x"), ("4X1CCC", "x"), ("4X1BBB", "\u00e9" * 41)):   # broadcast, unknown station, > 80 B
         assert D.plan(pol, dst=dst, text=text, backend_can_ack=True).mode == D.PLAIN_SMS
-    assert D.next_step(pol, p, attempts=3, transmitted_at=0.0, now=40.0, expires_at=None)[0] == D.Delivery.RECEIPT_MISSING
-    assert D.next_step(pol, p, attempts=1, transmitted_at=0.0, now=10.0, expires_at=None)[0] == D.Delivery.AWAITING_RECEIPT
-    assert D.next_step(pol, p, attempts=1, transmitted_at=0.0, now=40.0, expires_at=None)[0] == D.Delivery.RETRY_DUE
-    assert pol.ack_timeout_s >= f7.MAX_TRIES * f7.ACK_WAIT_MS / 1000 / 3                   # never shorter than one window
