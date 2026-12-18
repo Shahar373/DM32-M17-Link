@@ -29,6 +29,9 @@
 #include "ui/ui_svc.h"
 #include "ui/fmt.h"
 #include "ui/i18n.h"
+#if CONFIG_M17LINK_POSREP
+#include "../../m17link_apps/m17l_rf_apps.h"
+#endif
 #include "m17link/m17link_devdiag_ui.h"
 
 uint8_t ui_m17a_unread(void);			// core/m17link/m17link_ui.c
@@ -162,8 +165,17 @@ static void mm_select(uint16_t i, bool hold)
 	}
 }
 
-// The title is the protocol's name, the same in every language: no translation key
-static const char *mm_title(void) { return "M17"; }
+// The title is the protocol's name, the same in every language: no translation key. Post-RC1 (CONFIG_M17LINK_POSREP):
+// "M17 POS" while position sharing is on, so the operator sees from the menu that the radio may send the position
+static const char *mm_title(void)
+{
+#if CONFIG_M17LINK_POSREP
+	const m17l_apps_t *a = m17l_rf_apps();
+	if (a != NULL && m17l_apps_posrep_sharing(a))
+		return "M17 POS";
+#endif
+	return "M17";
+}
 
 const ui_scr_def_t m17p_menu_screen = {
 	.name = "m17p-menu", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .prefix = TR_NONE,
