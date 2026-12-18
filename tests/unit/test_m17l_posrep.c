@@ -1,0 +1,166 @@
+/* SPDX-License-Identifier: MIT */
+/* Host tests for firmware/apps/m17l_posrep.c (automatic position reports, post-RC1 proposal). HOST only: the fixes
+ * are synthetic, nothing is transmitted. */
+#include "m17l_posrep.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+
+static int fails, checks;
+#define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); } } while (0)
+
+static const m17l_posrep_cfg_t CFG = M17L_POSREP_CFG_DEFAULT;   /* 30 s, 300 s, 100 m, 10 s */
+
+static m17l_posrep_fix_t fix_at(int32_t lat, int32_t lon, uint32_t ms)
+{
+    m17l_posrep_fix_t f = {true, true, ms, lat, lon};
+    return f;
+}
+
+static void test_distance(void)
+{
+    /* 0.001 degree of latitude is 111.3 m anywhere */
+    CHECK(abs((int)m17l_posrep_distance_m(320000000, 348000000, 320010000, 348000000) - 111) <= 1);
+    /* 0.001 degree of longitude at 32 N (Israel) is 111.3 x cos 32 = 94.4 m */
+    CHECK(abs((int)m17l_posrep_distance_m(320000000, 348000000, 320000000, 348010000) - 94) <= 1);
+    /* at 60 N it is half of the equator's */
+    CHECK(abs((int)m17l_posrep_distance_m(600000000, 0, 600000000, 10000) - 56) <= 1);
+    /* southern and western hemispheres, symmetric */
+    CHECK(m17l_posrep_distance_m(-320000000, -348000000, -320010000, -348000000) ==
+          m17l_posrep_distance_m(320000000, 348000000, 320010000, 348000000));
+    /* 1 km north-east: sqrt(dx^2 + dy^2) within 1 % */
+    uint32_t d = m17l_posrep_distance_m(320000000, 348000000, 320063600, 348075000);
+    CHECK(d > 990 && d < 1010);
+    /* across the antimeridian: the short way round */
+    CHECK(m17l_posrep_distance_m(0, 1799990000, 0, -1799990000) < 300);
+    CHECK(m17l_posrep_distance_m(0, 0, 0, 0) == 0);
+    /* at the pole (cos 90 = 0): no division by zero, latitude still counts */
+    CHECK(abs((int)m17l_posrep_distance_m(900000000, 1000000000, 899990000, 1000000000) - 111) <= 1);
+}
+
+static void test_rules(void)
+{
+    m17l_posrep_t r;
+    m17l_posrep_reset(&r);
+    uint32_t t = 1000000;
+    m17l_posrep_fix_t f = fix_at(320000000, 348000000, t);
+
+    /* sharing off: nothing, whatever the fix */
+    CHECK(m17l_posrep_check(&r, &CFG, &f, false, true, false, t) == M17L_POSREP_DISABLED);
+    /* no fix, a typed-in position, a stale fix: never sent */
+    m17l_posrep_fix_t none = f; none.valid = false;
+    m17l_posrep_fix_t typed = f; typed.from_receiver = false;
+    CHECK(m17l_posrep_check(&r, &CFG, &none, true, true, false, t) == M17L_POSREP_NO_FIX);
+    CHECK(m17l_posrep_check(&r, &CFG, &typed, true, true, false, t) == M17L_POSREP_NO_FIX);
+    CHECK(m17l_posrep_check(&r, &CFG, NULL, true, true, false, t) == M17L_POSREP_NO_FIX);
+    CHECK(m17l_posrep_check(&r, &CFG, &f, true, true, false, t + 10001) == M17L_POSREP_STALE);
+    CHECK(m17l_posrep_check(&r, &CFG, &f, true, true, false, t + 10000) == M17L_POSREP_SEND_FIRST);
+    CHECK(r.no_fix == 3 && r.stale == 1 && r.sent == 0);
+
+    /* the first report goes out at once, unless the radio may not transmit */
+    CHECK(m17l_posrep_check(&r, &CFG, &f, true, false, false, t) == M17L_POSREP_TX_BLOCKED && r.blocked == 1);
+    CHECK(m17l_posrep_check(&r, &CFG, &f, true, true, false, t) == M17L_POSREP_SEND_FIRST);
+    m17l_posrep_sent(&r, &f, t);
+    CHECK(r.sent == 1);
+
+    /* standing still: nothing until max_interval_s, then periodic */
+    for (uint32_t s = 1; s < 300; s += 7) {
+        m17l_posrep_fix_t g = fix_at(320000000, 348000000, t + s * 1000);
+        CHECK(m17l_posrep_check(&r, &CFG, &g, true, true, false, t + s * 1000) == M17L_POSREP_WAIT);
+    }
+    m17l_posrep_fix_t g = fix_at(320000000, 348000000, t + 300000);
+    CHECK(m17l_posrep_check(&r, &CFG, &g, true, true, false, t + 300000) == M17L_POSREP_SEND_PERIODIC);
+    t += 300000;
+    m17l_posrep_sent(&r, &g, t);
+
+    /* moving 150 m: too soon inside min_interval_s, sent at 30 s */
+    m17l_posrep_fix_t m = fix_at(320013500, 348000000, t + 20000);
+    CHECK(m17l_posrep_check(&r, &CFG, &m, true, true, false, t + 20000) == M17L_POSREP_TOO_SOON);
+    m.fix_ms = t + 30000;
+    CHECK(m17l_posrep_check(&r, &CFG, &m, true, true, false, t + 30000) == M17L_POSREP_SEND_MOVED);
+    /* a busy channel defers it; the next check after the channel cleared sends it */
+    CHECK(m17l_posrep_check(&r, &CFG, &m, true, false, false, t + 30000) == M17L_POSREP_TX_BLOCKED);
+    m.fix_ms = t + 33000;
+    CHECK(m17l_posrep_check(&r, &CFG, &m, true, true, false, t + 33000) == M17L_POSREP_SEND_MOVED);
+    t += 33000;
+    m17l_posrep_sent(&r, &m, t);
+    /* 90 m more is under move_m: wait */
+    m17l_posrep_fix_t n = fix_at(320021600, 348000000, t + 40000);
+    CHECK(m17l_posrep_check(&r, &CFG, &n, true, true, false, t + 40000) == M17L_POSREP_WAIT);
+
+    /* low battery doubles both intervals */
+    m17l_posrep_fix_t b = fix_at(320013500, 348000000, t + 300000);
+    CHECK(m17l_posrep_check(&r, &CFG, &b, true, true, true, t + 300000) == M17L_POSREP_WAIT);
+    b.fix_ms = t + 600000;
+    CHECK(m17l_posrep_check(&r, &CFG, &b, true, true, true, t + 600000) == M17L_POSREP_SEND_PERIODIC);
+    m17l_posrep_fix_t bm = fix_at(320040000, 348000000, t + 45000);
+    CHECK(m17l_posrep_check(&r, &CFG, &bm, true, true, true, t + 45000) == M17L_POSREP_TOO_SOON);
+    bm.fix_ms = t + 60000;
+    CHECK(m17l_posrep_check(&r, &CFG, &bm, true, true, true, t + 60000) == M17L_POSREP_SEND_MOVED);
+
+    /* turning sharing off and on (or a reboot) forgets the last report: the next one is a first again */
+    m17l_posrep_reset(&r);
+    CHECK(!r.have_last && r.sent == 0);
+    CHECK(m17l_posrep_check(&r, &CFG, &bm, true, true, false, t + 60000) == M17L_POSREP_SEND_FIRST);
+
+    /* the millisecond clock wraps */
+    m17l_posrep_reset(&r);
+    uint32_t w = 0xFFFFF000u;
+    m17l_posrep_fix_t wf = fix_at(320000000, 348000000, w);
+    m17l_posrep_sent(&r, &wf, w);
+    wf.fix_ms = w + 300000u;
+    CHECK(m17l_posrep_check(&r, &CFG, &wf, true, true, false, w + 300000u) == M17L_POSREP_SEND_PERIODIC);
+    wf.fix_ms = w + 1000u;
+    CHECK(m17l_posrep_check(&r, &CFG, &wf, true, true, false, w + 1000u) == M17L_POSREP_WAIT);
+    CHECK(m17l_posrep_is_send(M17L_POSREP_SEND_FIRST) && !m17l_posrep_is_send(M17L_POSREP_TX_BLOCKED));
+}
+
+/* 0 turns a trigger off: movement-only and periodic-only reporting */
+static void test_triggers_off(void)
+{
+    const m17l_posrep_cfg_t move_only = {30u, 0u, 100u, 10u};
+    const m17l_posrep_cfg_t periodic_only = {30u, 300u, 0u, 10u};
+    const m17l_posrep_cfg_t neither = {30u, 0u, 0u, 10u};
+    uint32_t t = 5000000;
+    m17l_posrep_t r;
+    m17l_posrep_fix_t f = fix_at(320000000, 348000000, t);
+
+    /* movement only: the first report, then nothing while standing, however long */
+    m17l_posrep_reset(&r);
+    CHECK(m17l_posrep_check(&r, &move_only, &f, true, true, false, t) == M17L_POSREP_SEND_FIRST);
+    m17l_posrep_sent(&r, &f, t);
+    f.fix_ms = t + 3600000u;
+    CHECK(m17l_posrep_check(&r, &move_only, &f, true, true, false, t + 3600000u) == M17L_POSREP_WAIT);
+    /* ... and a report once it moved 100 m (0.001 degree of latitude is 111 m) */
+    m17l_posrep_fix_t moved = fix_at(320010000, 348000000, t + 3600000u);
+    CHECK(m17l_posrep_check(&r, &move_only, &moved, true, true, false, t + 3600000u) == M17L_POSREP_SEND_MOVED);
+
+    /* periodic only: moving 1 km is no reason, the interval is */
+    m17l_posrep_reset(&r);
+    f = fix_at(320000000, 348000000, t);
+    CHECK(m17l_posrep_check(&r, &periodic_only, &f, true, true, false, t) == M17L_POSREP_SEND_FIRST);
+    m17l_posrep_sent(&r, &f, t);
+    m17l_posrep_fix_t far = fix_at(320090000, 348000000, t + 60000u);
+    CHECK(m17l_posrep_check(&r, &periodic_only, &far, true, true, false, t + 60000u) == M17L_POSREP_WAIT);
+    far.fix_ms = t + 300000u;
+    CHECK(m17l_posrep_check(&r, &periodic_only, &far, true, true, false, t + 300000u) == M17L_POSREP_SEND_PERIODIC);
+
+    /* neither: only the first report; validity and staleness rules still hold */
+    m17l_posrep_reset(&r);
+    f = fix_at(320000000, 348000000, t);
+    CHECK(m17l_posrep_check(&r, &neither, &f, true, true, false, t + 10001u) == M17L_POSREP_STALE);
+    CHECK(m17l_posrep_check(&r, &neither, &f, true, true, false, t) == M17L_POSREP_SEND_FIRST);
+    m17l_posrep_sent(&r, &f, t);
+    far.fix_ms = t + 86400000u;
+    CHECK(m17l_posrep_check(&r, &neither, &far, true, true, false, t + 86400000u) == M17L_POSREP_WAIT);
+}
+
+int main(void)
+{
+    test_distance();
+    test_rules();
+    test_triggers_off();
+    printf("m17l_posrep: %d checks, %d failures; sizeof(m17l_posrep_t)=%zu bytes\n", checks, fails,
+           sizeof(m17l_posrep_t));
+    return fails != 0;
+}

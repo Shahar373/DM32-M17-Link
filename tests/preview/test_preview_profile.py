@@ -36,7 +36,8 @@ def _profiles():
 
 # m17link-preview-next is the RC1 Preview plus post-RC1 fixes (docs/phase27a/HEBREW_NOTIFICATION_BUG.md)
 PREVIEW_FAMILY = ("m17link-preview", "m17link-preview-next")
-NEXT = ["CONFIG_M17LINK_OWN_M17_INBOX=y", "CONFIG_M17LINK_GW_META=y"]
+NEXT = ["CONFIG_M17LINK_OWN_M17_INBOX=y", "CONFIG_M17LINK_GW_META=y", "CONFIG_M17LINK_POSREP=y",
+        "CONFIG_M17LINK_RX_HOLD=y", "CONFIG_M17LINK_HOST_TX_IDLE=y"]
 
 RC1 = ["CONFIG_M17LINK_AUDIO_TEST=3", "CONFIG_M17LINK_AUDIO_TEST_POOL=8192", "CONFIG_M17LINK_DEVDIAG=2",
        "M17LINK_PROFILE=m17link-preview"]
@@ -102,6 +103,8 @@ def test_preview_next_is_preview_plus_post_rc1_switches():
 def test_rc1_preview_has_no_post_rc1_switch():
     v = " ".join(_vars("m17link-preview"))
     assert "CONFIG_M17LINK_OWN_M17_INBOX" not in v and "CONFIG_M17LINK_GW_META" not in v
+    assert "CONFIG_M17LINK_POSREP" not in v
+    assert "CONFIG_M17LINK_RX_HOLD" not in v and "CONFIG_M17LINK_HOST_TX_IDLE" not in v
 
 
 def test_boot_screen_can_be_left_out():
