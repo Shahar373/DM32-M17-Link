@@ -129,18 +129,18 @@ static bool pr_send(m17l_apps_t *a, const m17l_posrep_fix_t *f, uint32_t now)
     return true;
 }
 
+#if M17L_RELIABLE
 /* The radio is free for a report: the host says so, and (reliable messaging) no acknowledgement or message is
  * waiting for its turn or for its first acknowledgement. Reports yield; they are not dropped. */
 static bool pr_radio_free(const m17l_apps_t *a)
 {
     if (a->ops.posrep_tx_ok == NULL || !a->ops.posrep_tx_ok(a->ops.ctx))
         return false;
-#if M17L_RELIABLE
-    if (m17l_msgr_reliable_busy(&a->msgr))
-        return false;
-#endif
-    return true;
+    return !m17l_msgr_reliable_busy(&a->msgr);
 }
+#else
+#define pr_radio_free(a) ((a)->ops.posrep_tx_ok != NULL && (a)->ops.posrep_tx_ok((a)->ops.ctx))
+#endif
 
 uint8_t m17l_apps_posrep_manual(m17l_apps_t *a)
 {

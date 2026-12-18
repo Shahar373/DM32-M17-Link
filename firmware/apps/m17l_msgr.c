@@ -55,9 +55,14 @@ void m17l_msgr_init(m17l_msgr_t *m, const m17l_msgr_ops_t *ops, m17l_vd_tx_t *vt
 
 const char *m17l_state_name(uint8_t state)
 {
+#if M17L_RELIABLE
     static const char *const names[] = { "queued", "sending", "sent", "delivered", "failed", "awaiting", "rejected",
                                          "unknown", "expired" };
     return state <= M17L_MSG_EXPIRED ? names[state] : "?";
+#else
+    static const char *const names[] = { "queued", "sending", "sent", "delivered", "failed" };
+    return state <= M17L_MSG_FAILED ? names[state] : "?";
+#endif
 }
 
 /* 1..max bytes of strict UTF-8 */
@@ -365,14 +370,14 @@ static void rel_poll(m17l_msgr_t *m)
         m17l_ack_t *a = &m->ackq[i];
         if (a->dst == 0 || (int32_t)(t - a->due_ms) < 0)
             continue;
-        m17l_vd_msg_t msg;
-        uint8_t buf[M17L_VD_MSG_MAX];
-        memset(&msg, 0, sizeof msg);
-        m17l_vd_set_ack(&msg, a->id, a->result);
-        msg.id = m->next_wire++;
-        msg.flags = M17L_VD_F_DST;
-        msg.dst = a->dst;
-        size_t n = m17l_vd_encode(&msg, buf);
+        m17l_vd_msg_t *msg = &m->tx.msg;
+        uint8_t *buf = m->tx.buf;
+        memset(msg, 0, sizeof *msg);
+        m17l_vd_set_ack(msg, a->id, a->result);
+        msg->id = m->next_wire++;
+        msg->flags = M17L_VD_F_DST;
+        msg->dst = a->dst;
+        size_t n = m17l_vd_encode(msg, buf);
         uint32_t tok = n != 0 && m->ops.send_packet != NULL ? m->ops.send_packet(m->ops.ctx, a->dst, 0x00, buf, n) : 0;
         if (tok != 0) {
             m->ack_tok = tok;
@@ -382,7 +387,7 @@ static void rel_poll(m17l_msgr_t *m)
         }
         a->tries++;
         if (a->tries >= M17L_REL_ACK_TRIES) {
-            if (vpush(m, &msg, 0, 2))       /* last resort: with the operator's next voice transmission */
+            if (vpush(m, msg, 0, 2))       /* last resort: with the operator's next voice transmission */
                 m->c.tx_acks_queued++;
             m->rel.ack_fallback++;
             a->dst = 0;
@@ -523,9 +528,16 @@ static void build_vd(const m17l_msgr_t *m, const m17l_msg_t *e, uint64_t dst, m1
 
 static bool transmit(m17l_msgr_t *m, m17l_msg_t *e)
 {
+#if M17L_RELIABLE
+#define TX_MSG (m->tx.msg)
+#define TX_BUF (m->tx.buf)
+#else
     m17l_vd_msg_t msg;
     /* SMS: the text and its NUL. A store limit above the VD one needs the larger buffer (UI task stack) */
     uint8_t buf[(M17L_MSGR_TEXT > M17L_VD_MSG_MAX ? M17L_MSGR_TEXT : M17L_VD_MSG_MAX) + 1];
+#define TX_MSG msg
+#define TX_BUF buf
+#endif
     size_t n;
 
     e->at_ms = now(m);
@@ -549,8 +561,8 @@ static bool transmit(m17l_msgr_t *m, m17l_msg_t *e)
     }
     e->why = M17L_WHY_NONE;
     if (e->via == M17L_VIA_VOICE) {
-        build_vd(m, e, e->peer, &msg);
-        if (!vpush(m, &msg, e->local, 2)) {
+        build_vd(m, e, e->peer, &TX_MSG);
+        if (!vpush(m, &TX_MSG, e->local, 2)) {
             e->state = M17L_MSG_FAILED;
             e->why = M17L_WHY_QUEUE_FULL;
             m->c.tx_refused++;
@@ -563,15 +575,15 @@ static bool transmit(m17l_msgr_t *m, m17l_msg_t *e)
     uint8_t type;
     if (e->flags & M17L_MSG_F_SMS) {
         n = strlen(e->text);
-        memcpy(buf, e->text, n + 1);
+        memcpy(TX_BUF, e->text, n + 1);
         n++;
         type = 0x05;
     } else {
-        build_vd(m, e, e->peer, &msg);
-        n = m17l_vd_encode(&msg, buf);
+        build_vd(m, e, e->peer, &TX_MSG);
+        n = m17l_vd_encode(&TX_MSG, TX_BUF);
         type = 0x00;
     }
-    e->tok = n != 0 && m->ops.send_packet != NULL ? m->ops.send_packet(m->ops.ctx, e->peer, type, buf, n) : 0;
+    e->tok = n != 0 && m->ops.send_packet != NULL ? m->ops.send_packet(m->ops.ctx, e->peer, type, TX_BUF, n) : 0;
     if (e->tok == 0) {
         e->state = M17L_MSG_FAILED;
         uint8_t w = m->ops.why != NULL ? m->ops.why(m->ops.ctx) : 0;
@@ -583,6 +595,8 @@ static bool transmit(m17l_msgr_t *m, m17l_msg_t *e)
     m->c.tx_packets++;
     return true;
 }
+#undef TX_MSG
+#undef TX_BUF
 
 static uint32_t send_new(m17l_msgr_t *m, uint64_t dst, const char *utf8, bool status, uint8_t code, m17l_via_t via,
                          unsigned opts)

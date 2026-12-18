@@ -224,6 +224,13 @@ typedef struct {
     uint32_t ack_tok, ack_sent_ms;      /* the acknowledgement the radio has now (0: none) */
     uint8_t ack_cur;
     m17l_rel_counts_t rel;
+    /* Scratch for building one packet. The retry and acknowledgement pump runs from the poll, deep in the UI task's call
+     * chain, where a stack frame of this size would cut the task's free stack below its floor; the messenger is used
+     * from that one task only */
+    struct {
+        m17l_vd_msg_t msg;
+        uint8_t buf[(M17L_VD_TEXT_MAX > M17L_VD_MSG_MAX ? M17L_VD_TEXT_MAX : M17L_VD_MSG_MAX) + 1u];
+    } tx;
 #endif
     m17l_msgr_ops_t ops;
 } m17l_msgr_t;

@@ -181,7 +181,9 @@ typedef struct {
     uint64_t src;
     uint16_t id;
     uint8_t type;
+#if M17L_RELIABLE
     uint16_t crc;       /* the message's own CRC: a new message that reuses an id (after a restart) is not a repeat */
+#endif
     uint32_t at_ms;
 } m17l_vd_seen_t;
 

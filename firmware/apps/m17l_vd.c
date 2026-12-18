@@ -469,7 +469,11 @@ static bool seen_before(m17l_vd_rx_t *r, uint64_t src, uint16_t id, uint8_t type
             return true;
         }
     }
+#if M17L_RELIABLE
     r->seen[r->seen_next] = (m17l_vd_seen_t){ src, id, type, crc, now };
+#else
+    r->seen[r->seen_next] = (m17l_vd_seen_t){ src, id, type, now };
+#endif
     r->seen_next = (uint8_t)((r->seen_next + 1u) % M17L_VD_DEDUP);
     return false;
 }

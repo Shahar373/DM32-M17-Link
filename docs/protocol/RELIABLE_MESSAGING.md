@@ -142,3 +142,29 @@ persistent ids; acknowledging long texts (needs a VD fragment or a different car
 | Reboot of sender (id reuse, different text; same text), reboot of receiver, 16-bit id wrap | yes |
 | Broadcast and plain SMS never acknowledged or retried; a foreign broadcast with ACKREQ; a message for someone else | yes |
 | Receipts off at the peer; rejected; acknowledgement queue bound; acknowledgement fallback to voice; no identity; voice route unchanged; save image | yes |
+
+## 10. Cost and how to build it (BUILD, C-SKY images, GCC from the project toolchain; not measured on a radio)
+
+Switch: `CONFIG_M17LINK_RELIABLE=y` (overlay 1650, default off). It is **in no shipped profile and not in `m17link-preview-next`**; the
+experimental profile is `m17link-preview-reliable` (= `m17link-preview-next` + the switch):
+
+```bash
+firmware/scripts/build_profiles.sh m17link-preview-reliable
+```
+
+| Image (develop with PR #37) | Flash (B) | Static RAM (B) | Free stack, least per task |
+|---|---|---|---|
+| `m17link-preview-next`, overlay 1650 not applied (RC2-next checkpoint) | 703,808 | 176,032 | ui 640, input 396, dmrrf 436, host 1,228, radio 716 |
+| `m17link-preview-next`, overlay 1650 applied, switch off | 703,820 (+12) | 176,032 (+0) | identical |
+| `m17link-preview-reliable` (switch on) | 706,120 (+2,300 over next) | 176,688 (+656 over next) | **identical in every task** |
+| `m17link-preview` (RC1 configuration), overlay applied | 697,412 (+8 over 697,404) | 175,888 (+0) | identical |
+
+- The +8 / +12 bytes with the switch off are the three Hebrew strings of overlay 1650 in `he.po`; the C code is compiled out
+  (`M17L_RELIABLE=0`). RC1 itself (source `1579c0e`) is not touched. The RC2-next checkpoint stays reproducible from its own commit.
+- RAM: about 330 B for the larger sent/received entries (a retry deadline per message), 224 B for the packet scratch,
+  the acknowledgement queue and the counters. The scratch is in the messenger, not on the stack: the retry pump runs from the
+  poll, deep in the UI task, and a frame of that size on the stack had cut the UI task's free stack from 640 to 464 B, below its
+  floor of 608 B. The stack gate was not changed; `m17link-preview-reliable` got the same floors as `m17link-preview-next`.
+- `stack_gate` passes for `m17link-preview`, `-next` and `-reliable`; preview preflight (against Lean) passes.
+- Host tests: `tests/unit/test_m17l_reliable.c` (86 checks) and `test_m17l_apps_reliable.c` (19 checks, GPS reports against messages
+  and acknowledgements in the apps service), both under ASan/UBSan with `-Werror`, plus the whole ctest suite (19/19).
