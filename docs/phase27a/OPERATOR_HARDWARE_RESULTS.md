@@ -61,3 +61,65 @@ project default. Every Pluto, and every temperature, needs its own correction, m
 Phase 12.1 proved DM32 → Telegram with the integration image via an RSP1A, 2 of 2 broadcast messages
 ([VALIDATION_AND_NEXT_HE.md](../phase12/VALIDATION_AND_NEXT_HE.md)). RC1 adds the opposite direction through a
 Pluto, a full Telegram → radio path, and the RSP1B.
+
+## Single-Pluto half-duplex laboratory bridge on a Raspberry Pi 5 (operator-reported, 2026-12-17)
+
+**Classification: HARDWARE_VERIFIED, short supervised laboratory half-duplex demonstration, operator-reported.**
+It applies to the operator's **independent laboratory bridge script**, not to the production Gateway (`gateway/`) and
+not to `sdr/`. As above, no log, capture or measurement from the session is in this repository, and nothing here was
+run or observed by an automated session.
+
+### Configuration
+
+- Raspberry Pi 5 (4 GB), Debian 13 ARM64, hostname `oldsdr`. No Windows computer in the communications path.
+- One **ADALM-PLUTO Rev.C** for both receive and transmit (`pyadi-iio` 0.0.17).
+- DM32-UV running RC1. Real Telegram Bot API (operator's own bot).
+
+| Parameter | Value |
+|---|---|
+| Channel | 431,850,000 Hz |
+| RX sample rate / TX sample rate | 1,000,000 / 1,200,000 |
+| RX LO offset | -50,000 Hz |
+| TX frequency correction | +3,600 Hz (that Pluto unit's oscillator, see above; not a protocol value) |
+| RF bandwidth | 200,000 Hz |
+| RX gain | manual, 40 dB |
+| AFC | enabled |
+| Noise reference | local, 18 to 35 kHz |
+| Listen Before Talk | enabled |
+
+### Results (operator)
+
+| Item | Result |
+|---|---|
+| Real DM32 messages decoded | 4 |
+| Telegram API deliveries accepted | 4 |
+| Telegram-originated messages received and encoded | 3 |
+| Physical TX submissions completed | 3 |
+| Automatic returns to RX | 3 of 3 |
+| Real radio reception after every TX | yes |
+| Queue expiration, persistent busy-channel lock, process restart, manual intervention between messages | none |
+| TX cycle (the TX function only) | 1,669 / 1,654 / 1,684 ms, mean 1,669 ms |
+
+The TX figures cover the TX function, **not** the complete end-to-end RX recovery interval.
+
+### Finding
+
+The combination of a **local noise-floor estimate** and **manual RX gain** resolved the previously seen persistent
+busy-channel behavior in this short experiment. The earlier AGC hypothesis remains **under investigation**: this run
+does not confirm or exclude it.
+
+### Not claimed
+
+Long-term reliability, delivery acknowledgements (none were exercised), production readiness, a Gateway result,
+full-duplex operation (out of scope), range or field performance, the number of runs beyond the counts above.
+
+### Selected architecture (unchanged)
+
+Single-frequency half-duplex, Listen Before Talk, addressed delivery acknowledgements, bounded retries, duplicate
+suppression. Full-duplex development is out of scope.
+
+### Consequence for the firmware work
+
+None for RC1/RC2: this concerns the SDR side. It does support the position-report rules (the radio never reports
+into a busy channel; see [HANDHELD_GPS_REPORTING.md](../post-rc1/HANDHELD_GPS_REPORTING.md)) only as a design
+parallel, not as evidence.
