@@ -77,21 +77,25 @@ typedef struct {
     /* The radio may start a transmission of its own now: an M17 channel, not receiving or transmitting, no TX
      * inhibit, the packet slot free. The radio core still makes all its own checks when the report is sent */
     bool (*posrep_tx_ok)(void *ctx);
-    bool (*battery_low)(void *ctx);             /* the radio's own low-battery level; may be NULL */
+    /* The radio's own battery level: M17L_POSREP_BAT_OK / _LOW (20 % or less) / _CRITICAL (10 % or less); may be NULL */
+    uint8_t (*battery_level)(void *ctx);
 #endif
     void *ctx;
 } m17l_apps_ops_t;
 
 #if M17L_APPS_POSREP
 /* Automatic position reports: the operator's choices (indexes into these tables; 0 is Off) */
-#define M17L_POSREP_EVERY_N 5u          /* Off, 1, 2, 5, 10 minutes */
-#define M17L_POSREP_MOVE_N 5u           /* Off, 50, 100, 250, 500 m */
-#define M17L_POSREP_MIN_S 30u           /* never more often */
+#define M17L_POSREP_EVERY_N 7u          /* Off, 15, 30, 60, 120, 300, 600 s */
+#define M17L_POSREP_MOVE_N 6u           /* Off, 25, 50, 100, 250, 500 m */
+#define M17L_POSREP_ACC_N 4u            /* accuracy limit: Off, 20, 50, 100 m */
+#define M17L_POSREP_MIN_S 10u           /* never more often (the 15 s choice must work) */
 #define M17L_POSREP_STALE_S 10u         /* never a fix older than this */
 #define M17L_POSREP_CHECK_MS 1000u      /* how often the decision runs */
 typedef struct {
     m17l_posrep_t r;
-    uint8_t every, move;                /* RAM only: Off at every power-up, never stored */
+    uint8_t every, move, acc;           /* RAM only: Off at every power-up, never stored */
+    uint8_t man;                        /* m17l_posrep_decision_t of the last manual request, for the UI */
+    bool tx_prev;                       /* the radio could transmit at the previous check (channel debounce) */
     uint8_t last;                       /* m17l_posrep_decision_t of the last check */
     bool active;
     uint32_t tok;                       /* the report the radio has now, 0: none */
@@ -176,6 +180,13 @@ size_t m17l_utf8_to_display(const char *utf8, char *out, size_t cap);
 /* Automatic position reports (UI task). every and move index the tables above; out-of-range reads Off. Reports go out
  * only while Location sharing is also on. Turning both off, or sharing off, forgets the last report */
 void m17l_apps_posrep_set(m17l_apps_t *a, uint8_t every, uint8_t move);
+void m17l_apps_posrep_set_acc(m17l_apps_t *a, uint8_t acc);
+uint16_t m17l_apps_posrep_acc_m(uint8_t acc);
+/* "Send my location now": needs sharing on, a receiver fix, a free channel. Returns the decision: SEND_MANUAL when the
+ * report went to the radio, else why not (DISABLED when sharing is off). Never sends typed coordinates */
+uint8_t m17l_apps_posrep_manual(m17l_apps_t *a);
+/* Location sharing is on (a manual or automatic report may go out): for the on-screen indicator */
+bool m17l_apps_posrep_sharing(const m17l_apps_t *a);
 uint16_t m17l_apps_posrep_every_s(uint8_t every);
 uint16_t m17l_apps_posrep_move_m(uint8_t move);
 const char *m17l_apps_posrep_name(uint8_t decision);

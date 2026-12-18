@@ -132,3 +132,36 @@ one per key). There is no code.
 | G7 | As G5, then indoors until the fix is lost | reports stop; `posrep.last` = `stale` or `no_fix`; they resume outdoors |
 | G8 | As G5, then restart the radio | both settings and sharing are Off; nothing is sent |
 | G9 | As G5 with TX inhibit on, and during a received call | nothing is sent; `posrep.last` = `tx_blocked` |
+
+## GPS reporting v2 (branch `claude/post-rc1-gps-reporting-v2`, overlay 1640)
+
+Same switch (`CONFIG_M17LINK_POSREP`, off by default), same privacy rules: sharing is off at every power-up, the
+automatic settings are RAM only, typed-in coordinates are never sent, nothing is resent after a restart.
+Labels: HOST (unit tests, 119 + apps tests), SIMULATION (uiSimNext flows), BUILD (C-SKY images). Not verified on hardware.
+
+| Request | Implementation |
+|---|---|
+| Intervals 15, 30, 60, 120, 300, 600 s | `PR_EVERY_S` table; minimum interval between automatic reports is 10 s (`M17L_POSREP_MIN_S`), so 15 s works |
+| Movement 25, 50, 100, 250, 500 m | `PR_MOVE_M` table |
+| Movement-dependent reporting | a movement report needs the distance to hold on 2 checks in a row (`confirm_n`) |
+| GPS jitter | distance is measured from the last report sent; the threshold grows to twice the fix error (`acc_m`); confirm_n = 2. A position wobbling around the threshold reports once |
+| Reduced reporting while stationary | after 2 reports within 25 m of the one before, the periodic interval is multiplied by 2 (cap 1 h); a report that moved ends it |
+| Manual "Send my location now" | Sharing screen, last row. Needs sharing on and a fresh receiver fix; refuses typed coordinates, repeats within 5 s, a busy channel; the row shows the answer. Works with the automatic settings off |
+| Fix age and validity | unchanged: receiver source, not older than 10 s |
+| Accuracy filter | "Only if accurate to" Off / 20 / 50 / 100 m; accuracy is HDOP x 5 m from the radio's own GPS data; an unknown accuracy passes |
+| Channel occupancy | the radio must have been free at the previous check as well (1 s debounce), on top of the existing "not receiving, not transmitting, packet slot free" test |
+| Low battery | 20 % or less: intervals doubled. 10 % or less: no automatic reports at all; a manual one still goes out |
+| Clear indication | the M17 menu title reads "M17 POS" while position sharing is on; the Sharing screen shows every setting; no home-screen change (stack margin) |
+
+Not done: a "stationary" detector based on speed (the radio's GPS speed is only on the screen, not in a service API), and an
+indicator on the home screen (overlay 1100, UI stack free 640 B).
+
+### Resource cost (C-SKY images, this branch merged with develop 7b9e233)
+
+| Image | Flash | RAM | Change |
+|---|---|---|---|
+| `m17link-preview` (RC1 configuration, switches off) | 697,404 | 175,888 | +48 B flash over the frozen RC1 (697,356): 20 B from the six POSREP keys (approved) and 28 B from the eight GPS v2 keys, all empty slots in the translation tables. RAM identical |
+| `m17link-preview-next` (all five switches, GPS v2) | 703,808 | 176,032 | v2 adds 1,528 B flash and 16 B RAM over the combined image without v2 (702,280 / 176,016) |
+
+Stack free is unchanged in every task (ui 640, input 396, dmrrf 436, host 1,228, radio 716); `stack_gate` ok for both
+profiles. Preview preflight against the Lean reference passes for both (misses only Lean's network features).

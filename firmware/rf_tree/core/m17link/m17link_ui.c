@@ -2353,7 +2353,7 @@ const ui_scr_def_t m17a_stations_screen = {
 enum {
 	SE_LOC,
 #if CONFIG_M17LINK_POSREP
-	SE_AUTO, SE_MOVE,
+	SE_AUTO, SE_MOVE, SE_ACC, SE_SEND,
 #endif
 	SE_BAT, SE_RECEIPTS, SE_ASK, SE_ROUTE,
 #if CONFIG_M17LINK_INPUT
@@ -2375,12 +2375,13 @@ static void set_item(uint16_t i, ui_item_t *it)
 	case SE_LOC: str_copy(it->label, sizeof it->label, TR(M17A_SET_LOC, "Share my position")); v = a->msgr.set.share_location; break;
 #if CONFIG_M17LINK_POSREP
 	case SE_AUTO:
-	case SE_MOVE: {
+	case SE_MOVE:
+	case SE_ACC: {
 		sbuf_t b;
-		uint16_t n = i == SE_AUTO ? (uint16_t)(m17l_apps_posrep_every_s(a->pr.every) / 60u) :
-			m17l_apps_posrep_move_m(a->pr.move);
+		uint16_t n = i == SE_AUTO ? m17l_apps_posrep_every_s(a->pr.every) :
+			i == SE_MOVE ? m17l_apps_posrep_move_m(a->pr.move) : m17l_apps_posrep_acc_m(a->pr.acc);
 		str_copy(it->label, sizeof it->label, i == SE_AUTO ? TR(M17A_SET_AUTO, "Automatic position") :
-			TR(M17A_SET_MOVE, "When I move"));
+			i == SE_MOVE ? TR(M17A_SET_MOVE, "When I move") : TR(M17A_SET_ACC, "Only if accurate to"));
 		sb_init(&b, it->value, sizeof it->value);
 		if (n == 0) {
 			sb_str(&b, TR(M17L_VALUE_OFF, "Off"));
@@ -2389,11 +2390,29 @@ static void set_item(uint16_t i, ui_item_t *it)
 		if (i == SE_AUTO) {
 			sb_str(&b, TR(M17A_SET_AUTO_EVERY, "every"));
 			sb_str(&b, " ");
+			if (n >= 60u)
+				n = (uint16_t)(n / 60u);
 		}
 		sb_u32(&b, n, 1);
 		sb_str(&b, " ");
-		sb_str(&b, i == SE_AUTO ? TR(M17A_UNIT_MIN, "min") : TR(M17A_UNIT_M, "m"));
-		it->flags |= UI_ITEM_WARN;
+		sb_str(&b, i == SE_AUTO ? (m17l_apps_posrep_every_s(a->pr.every) >= 60u ? TR(M17A_UNIT_MIN, "min") :
+			TR(M17A_UNIT_S, "s")) : TR(M17A_UNIT_M, "m"));
+		if (i != SE_ACC)
+			it->flags |= UI_ITEM_WARN;
+		return;
+	}
+	case SE_SEND: {
+		// The operator's own request, now. The value is the answer to the last press
+		str_copy(it->label, sizeof it->label, TR(M17A_SET_SEND, "Send my location now"));
+		switch (a->pr.man) {
+		case M17L_POSREP_SEND_MANUAL: str_copy(it->value, sizeof it->value, TR(M17A_SEND_OK, "Sent")); break;
+		case M17L_POSREP_DISABLED: str_copy(it->value, sizeof it->value, TR(M17A_SEND_OFF, "Sharing is off")); break;
+		case M17L_POSREP_NO_FIX:
+		case M17L_POSREP_STALE:
+		case M17L_POSREP_POOR_ACCURACY: str_copy(it->value, sizeof it->value, TR(M17A_SEND_NOFIX, "No good GPS fix")); break;
+		case M17L_POSREP_WAIT: str_copy(it->value, sizeof it->value, TR(M17A_SEND_PRESS, "OK to send")); break;
+		default: str_copy(it->value, sizeof it->value, TR(M17A_SEND_WAIT, "Not now")); break;
+		}
 		return;
 	}
 #endif
@@ -2438,6 +2457,8 @@ static void set_select(uint16_t i, bool hold)
 	// each press steps to the next choice, back to Off after the last
 	case SE_AUTO: m17l_apps_posrep_set(a, (uint8_t)((a->pr.every + 1u) % M17L_POSREP_EVERY_N), a->pr.move); break;
 	case SE_MOVE: m17l_apps_posrep_set(a, a->pr.every, (uint8_t)((a->pr.move + 1u) % M17L_POSREP_MOVE_N)); break;
+	case SE_ACC: m17l_apps_posrep_set_acc(a, (uint8_t)((a->pr.acc + 1u) % M17L_POSREP_ACC_N)); break;
+	case SE_SEND: (void)m17l_apps_posrep_manual(a); break;
 #endif
 	case SE_BAT: a->msgr.set.share_battery = !a->msgr.set.share_battery; break;
 	case SE_RECEIPTS: a->msgr.set.receipts = !a->msgr.set.receipts; break;
