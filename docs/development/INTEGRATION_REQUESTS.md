@@ -321,6 +321,20 @@ Earlier phases:
     delete them. Observation only.
 11. **Inferred priorities** are a starting point. "Non-blocking" in a source table was not read as Low by itself.
 
+## Session 4 (DATA ONLY and voice), 2026-12-18
+
+Product decision: **no stored voice on the DM32** (see [data-only-voice/ARCHITECTURE.md](../data-only-voice/ARCHITECTURE.md)). Rows M06 and S05 (and the stored-voice parts of
+IR-18B / IR-22A) are **proposed SUPERSEDED** by that decision; their owners decide, this session did not change their status.
+Details and proposed patches: [data-only-voice/INTEGRATION_CONTRACT.md](../data-only-voice/INTEGRATION_CONTRACT.md).
+
+| ID | Area | To | Request | Status |
+|---|---|---|---|---|
+| IR-S4-1 | G | Gateway session | Call `m17link_dv.bridge.to_radio/to_telegram` for voice conversion; record `VoicePlan.report()` / `CallResult.stats` as evidence | OPEN |
+| IR-S4-2 | F | Reliable-messaging session | Own the `ReliabilityPort` policy (retry, TTL, immediate ACK) for DATA ONLY; agree the handheld duplicate window (C layer: 8) | OPEN |
+| IR-S4-3 | F | Firmware session | Integrate `datavoice/c/m17l_aplmin` behind a new switch; measure flash/RAM/stack with `m17_stack`; add the transfer screen to the UI simulator | OPEN (not applied; HOST estimate 2.8 KB code, ~1.3 KB RAM) |
+| IR-S4-4 | S | SDR session | Add a real DM32 **voice** recording to the IQ recording requirements; keep `VoiceStream.frames` public | OPEN |
+| IR-S4-5 | X | Owner | Run `datavoice/pi/run_pi_validation.sh` on the Pi 5, then the physical checklist ([HE](../data-only-voice/HARDWARE_CHECKLIST_HE.md)) | BLOCKED_BY_HARDWARE |
+
 ## Older registers
 
 These registers predate Phase 16. They are historical and were not re-inventoried here; their statuses were not
