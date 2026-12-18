@@ -112,9 +112,12 @@ ${M17LINK_PREVIEW_EXTRA:+ $M17LINK_PREVIEW_EXTRA}" ;;
 	# rows in M17 > Sharing, off at every power-up and never stored. Overlay 1630: session hold (2.5), a quiet host
 	# keeps its session for a call being received, and host port writes that wait for a quiet line (the DM32 cable's
 	# PTT line). m17link-preview itself stays the RC1 configuration
-	m17link-preview-next) echo "$(vars m17link-preview | sed 's/M17LINK_PROFILE=m17link-preview/M17LINK_PROFILE=m17link-preview-next/') \
+	# RC2-next boot experience (overlay 1660, docs/post-rc1/BOOT_EXPERIENCE.md): the original Phase 11 start-up screen (black,
+	# the blue badge, "shahar"), not the Preview 1 screen of RC1: CONFIG_M17LINK_BOOT=0 (the Preview screen wins over
+	# CONFIG_M17LINK_SPLASH_MIN when both are set, m17l_splash.c), and the start-up melody D. m17link-preview (RC1) keeps its screen
+	m17link-preview-next) echo "$(M17LINK_PREVIEW_BOOT=${M17LINK_PREVIEW_BOOT-CONFIG_M17LINK_BOOT=0} vars m17link-preview | sed 's/M17LINK_PROFILE=m17link-preview/M17LINK_PROFILE=m17link-preview-next/') \
 CONFIG_M17LINK_OWN_M17_INBOX=y CONFIG_M17LINK_GW_META=y CONFIG_M17LINK_POSREP=y CONFIG_M17LINK_RX_HOLD=y \
-CONFIG_M17LINK_HOST_TX_IDLE=y" ;;
+CONFIG_M17LINK_HOST_TX_IDLE=y CONFIG_M17LINK_STARTUP_TONE=${M17LINK_STARTUP_TONE-y}" ;;
 	# The same with the radio's HTTP status server kept over PPP (/status and /api/view, which the gateway, Studio and
 	# the SDK read): no web control (/ws), rigctld, SNMP, TFTP, mDNS or control station, and one TCP connection
 	# (Phase 16C owner decision: one client at a time; measured −1,480 B RAM, −524 B flash, stack unchanged)
