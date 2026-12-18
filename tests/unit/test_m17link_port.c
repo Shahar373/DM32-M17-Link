@@ -195,6 +195,123 @@ static void test_gateway_meta(void)
 }
 #endif
 
+#if M17L_RX_HOLD
+/* R2: a quiet host keeps its session while it receives a call, without polling; TX rights lapse as before */
+static void stream_frames(int n, const uint8_t chunk[5])
+{
+    uint8_t pay[16] = {0};
+    for (int i = 0; i < n; i++) { R.now += 40; m17l_port_rx_stream(&P, 0, chunk, (uint16_t)i, pay, 0, false); (void)drain(); m17l_port_poll(&P); }
+}
+
+static void test_session_hold(void)
+{
+    m17_tnc_config_t cfg = {0, 0, M17L_CAP_RX_STREAM | M17L_CAP_RX_PACKET | M17L_CAP_TX_PACKET, 10, "test", "hold"};
+    uint8_t lsf[30], slsf[30], chunk[5] = {1, 2, 3, 4, 5};
+    make_lsf(lsf, 0xFFFFFFFFFFFFull, enc("AB1CD"), 3, 0);
+    memcpy(slsf, lsf, 30); slsf[13] = (uint8_t)((slsf[13] & 0x80) | 0x05);
+    { uint16_t c = m17kiss_crc16(slsf, 28); slsf[28] = (uint8_t)(c >> 8); slsf[29] = (uint8_t)c; }
+
+    m17l_port_init(&P, &OPS, &cfg);
+    CHECK(P.tnc.cfg.capabilities & M17L_CAP_SESSION_HOLD);
+    R.now = 500000;
+    ctl(M17L_OP_GET_INFO); (void)drain(); m17l_port_poll(&P);
+    ctl(M17L_OP_TX_ARM_REQUEST); (void)drain(); m17l_port_poll(&P); m17l_port_confirm(&P, true); m17l_port_poll(&P);
+    CHECK(m17l_port_session(&P) && m17l_port_armed(&P) && !m17l_port_held(&P));
+
+    /* a call starts 25 s after the host's last frame and lasts 20 s: the session outlives the 30 s */
+    R.now += 25000;
+    m17l_port_rx_lsf(&P, slsf); (void)drain();
+    stream_frames(500, chunk);                       /* 20 s of frames, polled every 40 ms */
+    CHECK(m17l_port_session(&P) && m17l_port_held(&P));
+    CHECK(P.c.session_holds == 1);                   /* counted once per hold */
+    CHECK(!m17l_port_armed(&P));                     /* TX rights lapsed at 30 s, as without the hold */
+    CHECK(P.c.rx_stream == 500 && P.c.no_session_drops == 0);
+
+    /* the call ends: the records left reach the host, then the session ends as it would have */
+    m17l_port_rx_end(&P);
+    R.now += 100; m17l_port_poll(&P);
+    CHECK(m17l_port_session(&P));                    /* end record still in the ring */
+    (void)drain();
+    R.now += M17L_HOLD_DRAIN_MS + 1; m17l_port_poll(&P);
+    CHECK(!m17l_port_session(&P) && !m17l_port_held(&P));
+#if M17L_GW_META
+    CHECK(m17l_port_host_role(&P) == M17L_ROLE_NONE);
+#endif
+    m17l_port_rx_lsf(&P, slsf);
+    CHECK(P.c.no_session_drops == 1);
+
+    /* a stream that stops without an end (fade): over after 1 s without a frame; ends like any held reception */
+    ctl(M17L_OP_GET_INFO); (void)drain(); m17l_port_poll(&P);
+    R.now += M17L_SESSION_MS - 500;
+    m17l_port_rx_lsf(&P, slsf); (void)drain();
+    stream_frames(50, chunk);
+    CHECK(m17l_port_held(&P));
+    R.now += M17L_HOLD_GAP_MS; m17l_port_poll(&P);
+    CHECK(m17l_port_session(&P));                    /* a gap of up to 1 s is still the same call */
+    R.now += M17L_HOLD_DRAIN_MS - M17L_HOLD_GAP_MS; m17l_port_poll(&P);
+    CHECK(m17l_port_session(&P));
+    R.now += 1; m17l_port_poll(&P);
+    CHECK(!m17l_port_session(&P));
+
+    /* the host speaks during a hold: an ordinary session again, its next silence counts from that frame */
+    ctl(M17L_OP_GET_INFO); (void)drain(); m17l_port_poll(&P);
+    R.now += M17L_SESSION_MS - 500;
+    m17l_port_rx_lsf(&P, slsf); (void)drain();
+    stream_frames(50, chunk);
+    CHECK(m17l_port_held(&P));
+    ctl(M17L_OP_GET_STATUS); (void)drain(); m17l_port_poll(&P);
+    CHECK(m17l_port_session(&P) && !m17l_port_held(&P));
+    m17l_port_rx_end(&P); (void)drain();
+    R.now += M17L_SESSION_MS; m17l_port_poll(&P);
+    CHECK(m17l_port_session(&P));
+    R.now += 1; m17l_port_poll(&P);
+    CHECK(!m17l_port_session(&P));
+
+    /* never past the cap, whatever the receiver says */
+    ctl(M17L_OP_GET_INFO); (void)drain(); m17l_port_poll(&P);
+    uint32_t start = R.now;
+    m17l_port_rx_lsf(&P, slsf); (void)drain();
+    while (m17l_port_session(&P) && R.now - start < M17L_SESSION_MS + M17L_HOLD_MAX_MS + 10000) stream_frames(25, chunk);
+    CHECK(!m17l_port_session(&P));
+    CHECK(R.now - start > M17L_SESSION_MS + M17L_HOLD_MAX_MS && R.now - start <= M17L_SESSION_MS + M17L_HOLD_MAX_MS + 1000);
+
+    /* a packet received just before the 30 s: held only until the host has read it, at most 2 s */
+    uint8_t vd[] = {0x05, 'h', 'i', 0};
+    ctl(M17L_OP_GET_INFO); (void)drain(); m17l_port_poll(&P);
+    R.now += M17L_SESSION_MS - 200;
+    m17l_port_rx_packet(&P, lsf, vd, sizeof vd);
+    R.now += 300; m17l_port_poll(&P);
+    CHECK(m17l_port_held(&P));                       /* unread: held */
+    CHECK(drain() == 1);
+    R.now += 40; m17l_port_poll(&P);
+    CHECK(m17l_port_held(&P));                       /* read: the host may still speak within 2 s */
+    ctl(M17L_OP_GET_STATUS); (void)drain(); m17l_port_poll(&P);
+    CHECK(m17l_port_session(&P) && !m17l_port_held(&P));
+    R.now += M17L_SESSION_MS + 1; m17l_port_poll(&P);
+    CHECK(!m17l_port_session(&P));                   /* nothing pending: ends as without the hold */
+    /* an unread packet with a host that never reads: the drain cap ends it */
+    ctl(M17L_OP_GET_INFO); (void)drain(); m17l_port_poll(&P);
+    R.now += M17L_SESSION_MS - 200;
+    m17l_port_rx_packet(&P, lsf, vd, sizeof vd);
+    R.now += 300; m17l_port_poll(&P);
+    CHECK(m17l_port_held(&P));
+    R.now += M17L_HOLD_DRAIN_MS; m17l_port_poll(&P);
+    CHECK(!m17l_port_session(&P) && drain() == 0);   /* ring dropped as before */
+
+    /* a packet stream long after the host went quiet does not revive anything: no session, no hold */
+    R.now += 60000;
+    m17l_port_rx_lsf(&P, slsf); m17l_port_poll(&P);
+    CHECK(!m17l_port_session(&P) && !m17l_port_held(&P));
+    /* a clock stamp from the receiver task newer than the poll's clock still holds */
+    ctl(M17L_OP_GET_INFO); (void)drain(); m17l_port_poll(&P);
+    R.now += M17L_SESSION_MS + 1;
+    m17l_port_rx_lsf(&P, slsf); (void)drain();
+    P.rx_seen_ms = R.now + 5;
+    m17l_port_poll(&P);
+    CHECK(m17l_port_held(&P));
+}
+#endif
+
 int main(void)
 {
     srand(1);
@@ -429,6 +546,11 @@ int main(void)
 
 #if M17L_GW_META
     test_gateway_meta();
+#endif
+#if M17L_RX_HOLD
+    test_session_hold();
+#else
+    CHECK(!(P.tnc.cfg.capabilities & M17L_CAP_SESSION_HOLD));
 #endif
     printf("m17link_port: %d checks, %d failures; sizeof(m17l_port_t)=%zu bytes\n", checks, fails, sizeof(m17l_port_t));
     return fails != 0;

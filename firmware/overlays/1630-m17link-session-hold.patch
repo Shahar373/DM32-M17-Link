@@ -1,0 +1,25 @@
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -642,6 +642,22 @@
+ endif
+ endif
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_GW_META)),-DCONFIG_M17LINK_GW_META=1)
++# DM32-M17-Link post-RC1: session hold on the M17 KISS TNC (docs/protocol/KISS_INTERFACE.md 2.5): a host that has gone
++# quiet still gets the rest of a call being received, so it never has to write to the radio during one. Only RX is held;
++# TX rights lapse as before. Defined only when on, so that images built without it stay byte for byte as before
++CONFIG_M17LINK_RX_HOLD ?= n
++ifeq ($(CONFIG_M17LINK_RX_HOLD),y)
++ifneq ($(CONFIG_M17LINK_KISS),y)
++$(error CONFIG_M17LINK_RX_HOLD=y needs CONFIG_M17LINK_KISS=y)
++endif
++endif
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_RX_HOLD)),-DCONFIG_M17LINK_RX_HOLD=1)
++# DM32-M17-Link post-RC1: the DM32 cable's host data line is also the PTT line, and both directions at once have latched
++# such a line (docs/spec/gotchas.md 16.5). With this, a host port write (KISS and debug link) waits until no character
++# has arrived for 2 ms, 50 ms at most (platform/hrc7000/uart.c, the setting another board already uses). Defined only
++# when on, so that images built without it stay byte for byte as before
++CONFIG_M17LINK_HOST_TX_IDLE ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_HOST_TX_IDLE)),-DHRC_HOST_TX_IDLE_MS=2u)
+ # DM32-M17-Link Phase 12.2: a read-only record of the last M17 message request's channel access (CSMA), shown in the
+ # debug link's view section m17_csma (core/radio/m17link_csma_diag.h). Observation only; defined only when on so that
+ # images built without it stay byte for byte as before
