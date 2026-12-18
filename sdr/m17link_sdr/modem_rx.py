@@ -42,6 +42,179 @@ def _nfft_for(rate: float, seg_s: float = 0.004) -> int:
     return n
 
 
+class PassbandReference:
+    """Noise-floor reference that follows the receiver's actual passband (see docs/NOISE_FLOOR_ESTIMATOR.md).
+
+    The original reference was every bin from the AFC window out to 0.45 x the sample rate. With a Pluto (analogue
+    filter 200 kHz..56 MHz, 1 MS/s) most of those bins lie in the filter skirt or the stop band, where the noise is
+    several dB *below* the noise in the channel, so the median under-estimated the in-channel floor by 5.4 dB (measured
+    on the operator's Pi 5 + Pluto, RF bandwidth 200 and 400 kHz) and the channel read busy for ever.
+
+    This class instead
+      1. measures the noise level in narrow frequency bands (median of a few bins: a CW tone or the LO spike spoils
+         one band, not the level) on both sides of the AFC window, smoothed over time while the channel is quiet;
+      2. walks outward on each side from the window and stops where the level falls away (filter skirt); bands that
+         stick out above the local level (an adjacent channel, a carrier, the LO spike) are skipped;
+      3. fits the level of the accepted bands against frequency (both sides: interpolation across the window; one
+         side: a bounded extrapolation) and takes the *predicted* in-window noise level, so a sloping or asymmetric
+         passband does not bias the floor;
+      4. reports ``ok=False`` when too few bins remain, the two sides disagree, or the fit is poor. The receiver then
+         keeps the legacy estimate for its own energy decision but the activity detector reads the channel as
+         UNKNOWN (busy): never a false IDLE.
+    Nothing here changes a threshold.
+    """
+
+    BAND_HZ = 2_000.0
+    GUARD_HZ = 4_000.0
+    LIMIT_HZ = 160_000.0
+    INNER_BANDS = 16
+    DROP_DB = 2.0           # a band this far below the inner level is skirt: stop walking outward
+    RISE_DB = 1.5           # a band this far above the inner level is interference: skip it
+    MIN_BINS = 24
+    MIN_BANDS_SIDE = 3
+    MAX_SIDE_DISAGREE_DB = 3.0
+    MAX_RESID_DB = 1.5
+    MAX_CORR_DB = 3.0
+    SEL_EVERY = 8
+    WARM = 12
+    SMOOTH = 1.0 / 16.0
+
+    @classmethod
+    def feasible(cls, fe: "SpectralFrontEnd") -> bool:
+        return (np.abs(fe.f) <= cls.LIMIT_HZ).sum() > 0 and fe.out_mask is not None
+
+    def __init__(self, fe: "SpectralFrontEnd"):
+        self.fe = fe
+        self.edge = float(np.max(np.abs(fe.f[fe.win_mask])))
+        self.band = max(self.BAND_HZ, 4 * fe.bin_hz)
+        lim = min(self.LIMIT_HZ, 0.45 * fe.rate)
+        self.sides: list[list[tuple[np.ndarray, float]]] = []       # per side: [(bin indices, centre Hz)] outward
+        for sign in (+1, -1):
+            bands = []
+            lo = self.edge + self.GUARD_HZ
+            while lo + self.band <= lim:
+                sel = np.nonzero((sign * fe.f >= lo) & (sign * fe.f < lo + self.band))[0]
+                if len(sel) >= 2:
+                    bands.append((sel, float(np.mean(fe.f[sel]))))
+                lo += self.band
+            self.sides.append(bands)
+        self.nb = [len(b) for b in self.sides]
+        width = max([len(sel) for b in self.sides for sel, _ in b] or [1])
+        self.allb = [bc for b in self.sides for bc in b]
+        idx = np.zeros((len(self.allb), width), np.int64)
+        for i, (sel, _) in enumerate(self.allb):
+            idx[i, :len(sel)] = sel
+            idx[i, len(sel):] = sel[-1]
+        self.idx = idx
+        self.cent = np.array([c for _, c in self.allb], np.float64)
+        self.lev: np.ndarray | None = None               # smoothed per-bin noise power of each band
+        self.n = 0
+        self.ok = False
+        self.mask: np.ndarray | None = None              # accepted bins
+        self.corr = 1.0                                  # in-window prediction / accepted-band median
+        self.info: dict = {}
+        self.selections = 0
+
+    def reset(self) -> None:
+        self.lev, self.n, self.ok, self.mask, self.corr, self.info = None, 0, False, None, 1.0, {}
+
+    def update(self, P: np.ndarray, freeze: bool = False) -> None:
+        """Fold the segment spectra P (k x nfft) in; re-select the reference every SEL_EVERY segments."""
+        if not len(self.allb):
+            return
+        if freeze and self.lev is not None and self.mask is not None:
+            return
+        bm = np.median(P[:, self.idx], axis=2) / math.log(2)          # (k, nbands) per-segment band floor
+        for row in bm:
+            if self.lev is None:
+                self.lev = row.astype(np.float64)
+            else:
+                a = max(self.SMOOTH, 1.0 / (self.n + 1))
+                self.lev += a * (row - self.lev)
+            self.n += 1
+            if self.n >= self.WARM and (self.n % self.SEL_EVERY == 0 or self.mask is None):
+                self._select()
+
+    def _select(self) -> None:
+        self.selections += 1
+        L = 10 * np.log10(np.maximum(self.lev, 1e-30))
+        off = 0
+        acc_f, acc_l, side_anchor, side_used, mask_idx = [], [], [], [], []
+        for sd, nb in zip(self.sides, self.nb):
+            if nb == 0:
+                side_anchor.append(None)
+                off += nb
+                continue
+            Ls = L[off:off + nb]
+            inner = Ls[:self.INNER_BANDS]
+            anchor = float(np.percentile(inner, 20))
+            side_anchor.append(anchor)
+            low_run, used = 0, 0
+            for j in range(nb):
+                lv = Ls[j]
+                if lv < anchor - self.DROP_DB:
+                    low_run += 1
+                    if low_run >= 2:
+                        break
+                    continue
+                low_run = 0
+                if lv > anchor + self.RISE_DB:
+                    continue
+                acc_f.append(self.cent[off + j])
+                acc_l.append(lv)
+                mask_idx.append(sd[j][0])
+                used += 1
+            side_used.append(used)
+            off += nb
+        anchors = [a for a in side_anchor if a is not None]
+        bins = int(sum(len(m) for m in mask_idx))
+        reasons = []
+        if bins < self.MIN_BINS or sum(side_used) < 2 * self.MIN_BANDS_SIDE:
+            reasons.append("few_bins")
+        if len(anchors) == 2 and abs(anchors[0] - anchors[1]) > self.MAX_SIDE_DISAGREE_DB:
+            reasons.append("sides_disagree")
+        if reasons:
+            self.ok, self.mask = False, None
+            self.info = {"reasons": reasons, "bins": bins, "bands": sum(side_used)}
+            return
+        f = np.array(acc_f)
+        y = np.array(acc_l)
+        w = 1.0 / (1.0 + np.abs(f) / 20_000.0)
+        two_sided = (f > 0).any() and (f < 0).any()
+        quad = len(f) >= 12 and two_sided
+        cols = [np.ones_like(f), f / 50_000.0] + ([(f / 50_000.0) ** 2] if quad else [])
+        A = np.vstack(cols).T
+        beta = np.linalg.lstsq(A * w[:, None], y * w, rcond=None)[0]
+        resid = y - A @ beta
+        keep = np.ones(len(y), bool)
+        for _ in range(2):                                          # drop outliers once, refit
+            keep = np.abs(resid) <= 2.0 * max(0.3, float(np.sqrt(np.mean(resid ** 2))))
+            if keep.all() or keep.sum() < 2 * self.MIN_BANDS_SIDE:
+                break
+            beta = np.linalg.lstsq(A[keep] * w[keep, None], y[keep] * w[keep], rcond=None)[0]
+            resid = y - A @ beta
+        rms = float(np.sqrt(np.mean(resid[keep] ** 2)))
+        fw = self.fe.f[self.fe.win_mask]
+        pred_win_db = beta[0] + beta[1] * fw / 50_000.0 + (beta[2] * (fw / 50_000.0) ** 2 if quad else 0.0)
+        pred_win = float(np.mean(10 ** (pred_win_db / 10)))
+        ref_db = float(np.median(y))
+        corr_db = 10 * math.log10(pred_win) - ref_db
+        # one side only: the window is extrapolated, bounded by MAX_CORR_DB below
+        if rms > self.MAX_RESID_DB:
+            reasons.append("poor_fit")
+        if abs(corr_db) > self.MAX_CORR_DB:
+            reasons.append("large_correction")
+        m = np.zeros(self.fe.nfft, bool)
+        for sel in mask_idx:
+            m[sel] = True
+        self.mask = m
+        self.corr = float(10 ** (corr_db / 10))
+        self.ok = not reasons
+        self.info = {"reasons": reasons, "bins": bins, "bands": sum(side_used), "two_sided": two_sided,
+                     "fit_rms_db": round(rms, 2), "correction_db": round(corr_db, 2),
+                     "sides_db": [None if a is None else round(a, 1) for a in side_anchor]}
+
+
 class SpectralFrontEnd:
     """Per-segment power spectrum of the input around the channel; noise floor tracked while idle."""
 
@@ -56,6 +229,10 @@ class SpectralFrontEnd:
         self.win_n = int(self.win_mask.sum())
         outside = ~self.win_mask & (np.abs(f) <= rate * 0.45)
         self.out_mask = outside if outside.sum() >= max(16, self.nfft // 8) else None
+        self.legacy_mask = self.out_mask                      # the original wide reference (estimator="wide")
+        self.estimator = "passband"
+        self.ref = PassbandReference(self) if PassbandReference.feasible(self) else None
+        self.ref_ok = self.ref is None                        # no estimator -> the legacy answer, flagged as is
         self.w = np.hanning(self.nfft).astype(np.float32)
         self.wpow = float(np.sum(self.w ** 2))
         self.tail = np.zeros(0, np.complex64)
@@ -77,10 +254,23 @@ class SpectralFrontEnd:
         s = z[: k * n].reshape(k, n) * self.w
         return (np.abs(np.fft.fft(s, axis=1)) ** 2 / (self.wpow * n)).astype(np.float32)
 
+    def floors(self, P: np.ndarray, freeze: bool = False) -> np.ndarray:
+        """Per-segment noise power per bin in the AFC window (the 'floor'), with the active estimator.
+        ``freeze`` keeps the reference unchanged (a burst is in progress). Sets ``self.ref_ok``."""
+        if self.estimator == "passband" and self.ref is not None:
+            self.ref.update(P, freeze)
+            self.ref_ok = self.ref.ok
+            if self.ref.ok and self.ref.mask is not None:
+                return np.median(P[:, self.ref.mask], axis=1) / math.log(2) * self.ref.corr
+        else:
+            self.ref_ok = True          # the legacy estimator makes no claim about itself
+        src = P[:, self.legacy_mask] if self.legacy_mask is not None else P
+        return np.median(src, axis=1) / math.log(2)
+
     def floor_of(self, p: np.ndarray) -> float:
         """Noise power per bin of one segment: the median outside the search window when the band is wide enough
         (robust to the signal), else the median of the whole spectrum."""
-        src = p[self.out_mask] if self.out_mask is not None else p
+        src = p[self.legacy_mask] if self.legacy_mask is not None else p
         # the median of an exponential (chi-square 2 dof) variable is ln 2 times its mean
         return float(np.median(src)) / math.log(2)
 
@@ -91,7 +281,10 @@ class ModemReceiver:
     def __init__(self, rate: float, tune_offset_hz: float, *, afc: bool = True, max_cfo_hz: float = 8_000.0,
                  lookahead_s: float = 0.032, afc_acquire_s: float = 0.016, hang_s: float = 0.12,
                  energy_on_db: float = 3.0, energy_off_db: float = 1.5, prior_cfo_hz: float = 0.0,
-                 channel_bw_hz: float = 6_000.0, dc_block: bool = False, **decoder_kw):
+                 channel_bw_hz: float = 6_000.0, dc_block: bool = False, floor_estimator: str = "passband",
+                 **decoder_kw):
+        if floor_estimator not in ("passband", "wide"):
+            raise ValueError("floor_estimator must be 'passband' or 'wide'")
         if afc and abs(tune_offset_hz) + M17_HALF_BW_HZ + max_cfo_hz > rate / 2:
             max_cfo_hz = max(0.0, rate / 2 - abs(tune_offset_hz) - M17_HALF_BW_HZ - 1000.0)
         self.rate, self.offset = float(rate), float(tune_offset_hz)
@@ -108,6 +301,10 @@ class ModemReceiver:
         decoder_kw["on_message"] = self._message     # the front end measures levels (no second FFT)
         self.decoder = Decoder(rate, tune_offset_hz, channel_bw_hz=channel_bw_hz, on_event=self._event, **decoder_kw)
         self.fe = SpectralFrontEnd(rate, tune_offset_hz, self.max_cfo)
+        self.fe.estimator = floor_estimator
+        self._last_energetic = False
+        self._step_run = 0
+        self._settle = 0
         self._masks: dict[int, np.ndarray] = {}
         self._q: collections.deque[np.ndarray] = collections.deque()
         self._qn = 0
@@ -134,7 +331,9 @@ class ModemReceiver:
                   "cfo_residual_hz": None, "cfo_total_hz": None, "sync_error": None, "last_sync_wall": None,
                   "channel_dbfs": None, "noise_floor_dbfs": None, "cnr_est_db": None, "clip_fraction": 0.0,
                   "clipped_samples": 0, "dc_dbfs": None, "input_rms_dbfs": None, "input_peak_dbfs": None,
-                  "segments": 0, "energetic_segments": 0, "proc_s": 0.0, "max_block_proc_s": 0.0}
+                  "segments": 0, "energetic_segments": 0, "proc_s": 0.0, "max_block_proc_s": 0.0,
+                  "floor_estimator": floor_estimator, "floor_reliable": False, "floor_reference_bins": None,
+                  "floor_correction_db": None, "floor_resets": 0}
         self.segment_listeners: list = []          # called with (seg_end_sample, energetic, stats dict)
         self.block_proc: collections.deque = collections.deque(maxlen=2000)   # (seconds, samples) per feed()
         self.burst = {"cnr": collections.deque(maxlen=512), "peak_channel_dbfs": None, "start_sample": None}
@@ -200,8 +399,10 @@ class ModemReceiver:
             P = self.fe.segments(z)
             if len(P):
                 fe = self.fe
-                src = P[:, fe.out_mask] if fe.out_mask is not None else P
-                floors = np.median(src, axis=1) / math.log(2)
+                floors = fe.floors(P, freeze=self._burst or self._last_energetic)
+                if fe.ref is not None and fe.estimator == "passband":
+                    self.m["floor_reference_bins"] = fe.ref.info.get("bins")
+                    self.m["floor_correction_db"] = fe.ref.info.get("correction_db")
                 wins = P[:, fe.win_mask].sum(axis=1)
                 for i in range(len(P)):
                     self._segment(P[i], float(floors[i]), float(wins[i]))
@@ -216,6 +417,48 @@ class ModemReceiver:
         self.m["proc_s"] += dt
         self.m["max_block_proc_s"] = max(self.m["max_block_proc_s"], dt)
         self.block_proc.append((dt, len(z)))
+
+    STEP_DB = 4.0           # a reference level this far from the tracked floor ...
+    STEP_SEGMENTS = 3       # ... for this many segments in a row is a common-mode level step (gain / AGC)
+    SETTLE_SEGMENTS = 32    # segments (about 0.13 s) the channel reads UNKNOWN while the floor is learned again
+
+    def _track_level_step(self, floor: float) -> None:
+        """The receive gain moved (the Pluto's slow_attack AGC does this on its own): every level, reference and window,
+        moves together. The tracked floor and a held AFC state are then stale (they would read the new noise as a
+        carrier for as long as the AFC needs to adopt it as background), so relearn at once. The channel reads UNKNOWN
+        (busy) while that happens. A broadband interferer that raises the whole reference looks the same and is
+        adopted as noise after the settle time: ``floor_resets`` counts these so the caller can see them."""
+        fb = self.fe.floor_bin
+        if fb is None or not self.fe.ref_ok or floor <= 0 or fb <= 0:
+            self._step_run = 0
+            return
+        if abs(10 * math.log10(floor / fb)) > self.STEP_DB:
+            self._step_run += 1
+            if self._step_run >= self.STEP_SEGMENTS:
+                self._reset_level(floor)
+        else:
+            self._step_run = 0
+
+    def _reset_level(self, floor: float | None = None) -> None:
+        fe = self.fe
+        fe.floor_bin = floor
+        fe.bg, fe.bg_n = None, 0
+        self._afc_state, self._burst, self._acc, self._run, self._quiet = "idle", False, None, 0, 0
+        if self.cfo_applied != self.prior:
+            self._schedule(self.seg_pos, self.prior)
+        self._step_run = 0
+        self._settle = self.SETTLE_SEGMENTS
+        self.m["floor_resets"] += 1
+
+    def notify_gain_change(self) -> None:
+        """The caller changed the receive gain: every level moves together, so forget the learned reference and the
+        floor (the activity detector reads UNKNOWN until they are measured again). Call it right after the gain write."""
+        if self.fe.ref is not None:
+            self.fe.ref.reset()
+        self.fe.ref_ok = False
+        self._reset_level(None)
+        self.m["floor_reliable"] = False
+        self._last_energetic = False
 
     def _measure_input(self, z: np.ndarray) -> None:
         x = z.view(np.float32)
@@ -240,11 +483,17 @@ class ModemReceiver:
         seg_start = self.seg_pos
         self.seg_pos += fe.nfft
         self.m["segments"] += 1
+        if fe.estimator == "passband":
+            self._track_level_step(floor)
+        self.m["floor_reliable"] = bool(fe.ref_ok) and self._settle == 0
+        if self._settle:
+            self._settle -= 1
         if not self._burst:
             fe.floor_bin = floor if fe.floor_bin is None else 0.95 * fe.floor_bin + 0.05 * floor
         nf = fe.floor_bin if fe.floor_bin is not None else floor
         ratio = winsum / (nf * fe.win_n + 1e-30)
         energetic = ratio >= (self.off_thr if self._burst else self.on_thr)
+        self._last_energetic = energetic
         # in-channel level around the carrier (as estimated for this burst), and the CNR estimate in the 12.5 kHz
         # reference band
         cfo_now = (self.m["cfo_estimate_hz"] or 0.0) if self._afc_state == "holding" else 0.0
@@ -417,6 +666,8 @@ class ModemReceiver:
         self._release(self.n_in, None)
         self.rate, self.offset = float(rate), float(tune_offset_hz)
         self.fe = SpectralFrontEnd(rate, tune_offset_hz, self.max_cfo)
+        self.fe.estimator = floor_estimator
+        self._last_energetic = False
         self._masks = {}
         self.lookahead = int(0.032 * rate) if self.afc_enabled else 0
         self.seg_pos = self.n_in

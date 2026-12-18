@@ -27,7 +27,10 @@ STATES = (UNKNOWN, IDLE, ENERGY, M17, OTHER)
 
 class ActivityDetector:
     def __init__(self, rate: float, *, classify_s: float = 0.25, hang_s: float = 0.3, m17_hang_s: float = 0.5,
-                 stale_s: float = 2.0, clock=time.time):
+                 stale_s: float = 2.0, min_energy_segments: int = 2, clock=time.time):
+        self.min_energy_segments = max(1, int(min_energy_segments))
+        self._hot_run = 0
+        self._floor_ok = True
         self.rate = float(rate)
         self.classify_s, self.hang_s, self.m17_hang_s, self.stale_s = classify_s, hang_s, m17_hang_s, stale_s
         self.clock = clock
@@ -62,11 +65,15 @@ class ActivityDetector:
         self.t = end_sample / self.rate
         self.wall = self.clock()
         self._segments += 1
-        if energetic:
+        self._floor_ok = bool((m or {}).get("floor_reliable", True))
+        self._hot_run = self._hot_run + 1 if energetic else 0
+        if energetic and self._hot_run >= self.min_energy_segments:
             self._last_energy = self.t
             if self._energy_since is None:
                 self._energy_since = self.t
             self._idle_run = 0
+        elif energetic:
+            pass                              # one isolated energetic segment: not yet evidence (noise tail)
         else:
             self._idle_run += 1
             if self._last_energy is None or self.t - self._last_energy > self.hang_s:
@@ -85,7 +92,7 @@ class ActivityDetector:
     def reset(self) -> None:
         """A discontinuity or retune: the floor and the evidence are gone."""
         self._energy_since = self._last_energy = self._last_sync = self._last_valid = None
-        self._segments = self._idle_run = 0
+        self._segments = self._idle_run = self._hot_run = 0
         self._set(UNKNOWN)
 
     # ---- state ----------------------------------------------------------------------------------------------------
@@ -104,6 +111,9 @@ class ActivityDetector:
         energy_now = self._energy_since is not None
         if valid_recent or (energy_now and sync_recent):
             self._set(M17)
+        elif not getattr(self, "_floor_ok", True):
+            # the reference cannot be trusted (gain step being relearned, too few clean bins, sides disagree)
+            self._set(UNKNOWN)
         elif energy_now:
             if t - self._energy_since >= self.classify_s and not sync_recent:
                 self._set(OTHER)
