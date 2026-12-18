@@ -257,7 +257,7 @@ Why: [NOISE_FLOOR_ESTIMATOR.md](NOISE_FLOOR_ESTIMATOR.md). SYNTHETIC/HOST eviden
 
 * **Config:** `ModemReceiver(floor_estimator="passband" | "wide")`, default `"passband"` (`"wide"` = the original wide
   reference, for A/B only). There is no manual reference band: the reference follows the measured passband. Pass one value
-  through (`receiver.floor_estimator`).
+  through (the gateway names it `radio.floor_estimator`, values `default`|`passband`|`wide`; `default` passes nothing).
 * **Diagnostics** in `ModemReceiver.m` (alongside `noise_floor_dbfs`, `cnr_est_db`, `clip_fraction`): `floor_estimator`,
   `floor_reliable`, `floor_reference_bins`, `floor_correction_db`, `floor_resets`. Detail in `rx.fe.ref.info`
   (`reasons`, `fit_rms_db`, `sides_db`).
