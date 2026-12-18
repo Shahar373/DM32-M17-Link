@@ -40,6 +40,9 @@ extern "C" {
 #ifndef M17L_VD_DEDUP
 #define M17L_VD_DEDUP 16u
 #endif
+#ifndef M17L_RELIABLE
+#define M17L_RELIABLE 0                 /* CONFIG_M17LINK_RELIABLE: acknowledged addressed messages (RELIABLE_MESSAGING.md) */
+#endif
 #define M17L_VD_DEDUP_MS 600000u        /* a (source, id) seen in the last 10 min is a duplicate */
 #define M17L_VD_TEXT_MAX 80u            /* UTF-8 bytes of a text message */
 
@@ -178,6 +181,7 @@ typedef struct {
     uint64_t src;
     uint16_t id;
     uint8_t type;
+    uint16_t crc;       /* the message's own CRC: a new message that reuses an id (after a restart) is not a repeat */
     uint32_t at_ms;
 } m17l_vd_seen_t;
 

@@ -78,6 +78,22 @@ m17l_ds_info_t m17l_conv_ds(const m17l_msg_t *msg, bool out, uint32_t now_ms, bo
     case M17L_MSG_DELIVERED:
         r.state = M17L_DS_DELIVERED;
         break;
+    case M17L_MSG_AWAITING:
+        r.state = M17L_DS_SENT;
+        r.why = M17L_DSW_AWAIT_RECEIPT;
+        break;
+    case M17L_MSG_REJECTED:
+        r.state = M17L_DS_FAILED;
+        r.why = M17L_DSW_REJECTED;
+        break;
+    case M17L_MSG_UNKNOWN:
+        r.state = M17L_DS_UNCERTAIN;
+        r.why = M17L_DSW_NO_ACK;
+        break;
+    case M17L_MSG_EXPIRED:
+        r.state = M17L_DS_FAILED;
+        r.why = M17L_DSW_EXPIRED;
+        break;
     case M17L_MSG_FAILED:
     default:
         if (msg->why == M17L_WHY_NO_RESULT) {
@@ -109,7 +125,7 @@ const char *m17l_dsw_name(uint8_t why)
 {
     static const char *const n[M17L_DSW_COUNT] = {
         "none", "wait_ptt", "wait_channel", "await_receipt", "no_receipt_asked", "broadcast", "long_sms",
-        "receipt_late", "no_result", "restart", "radio",
+        "receipt_late", "no_result", "restart", "radio", "rejected", "no_ack", "expired",
     };
     return why < M17L_DSW_COUNT ? n[why] : "?";
 }

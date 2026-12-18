@@ -86,6 +86,9 @@ typedef enum {
     M17L_DSW_NO_RESULT,         /* UNCERTAIN: the radio gave no result in time (M17L_WHY_NO_RESULT) */
     M17L_DSW_RESTART,           /* UNCERTAIN: loaded from a saved image after a restart, the result was not kept */
     M17L_DSW_RADIO,             /* FAILED: the radio's reason is in the message's why (m17l_why_t) */
+    M17L_DSW_REJECTED,          /* FAILED: the station answered "rejected" (reliable messaging) */
+    M17L_DSW_NO_ACK,            /* UNCERTAIN: sent up to the retry limit, no acknowledgement (reliable messaging) */
+    M17L_DSW_EXPIRED,           /* FAILED: never got on the air in the bounded wait (reliable messaging) */
     M17L_DSW_COUNT
 } m17l_dsw_t;
 

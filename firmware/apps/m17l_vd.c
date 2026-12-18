@@ -446,16 +446,30 @@ void m17l_vd_rx_init(m17l_vd_rx_t *r)
     memset(r, 0, sizeof *r);
 }
 
-static bool seen_before(m17l_vd_rx_t *r, uint64_t src, uint16_t id, uint8_t type, uint32_t now)
+static bool seen_before(m17l_vd_rx_t *r, uint64_t src, uint16_t id, uint8_t type, uint16_t crc, uint32_t now)
 {
+#if M17L_RELIABLE
+    /* Only what a person reads is filtered (texts and statuses). Reports, receipts and tests are repeatable: they must
+     * not push a text out of this small table (a station reporting every 15 s would do so in four minutes). The key
+     * is the sender, the id and the message's CRC, so a restarted sender that reuses id 1 for a different text is new,
+     * while a retry (the same bytes) is a repeat */
+    if (type != M17L_VD_TEXT && type != M17L_VD_STATUS)
+        return false;
+#else
+    (void)crc;
+#endif
     for (unsigned i = 0; i < M17L_VD_DEDUP; i++) {
         m17l_vd_seen_t *s = &r->seen[i];
-        if (s->src == src && s->id == id && s->type == type && s->src != 0 && (uint32_t)(now - s->at_ms) < M17L_VD_DEDUP_MS) {
+        if (s->src == src && s->id == id && s->type == type && s->src != 0 && (uint32_t)(now - s->at_ms) < M17L_VD_DEDUP_MS
+#if M17L_RELIABLE
+            && s->crc == crc
+#endif
+            ) {
             s->at_ms = now;
             return true;
         }
     }
-    r->seen[r->seen_next] = (m17l_vd_seen_t){ src, id, type, now };
+    r->seen[r->seen_next] = (m17l_vd_seen_t){ src, id, type, crc, now };
     r->seen_next = (uint8_t)((r->seen_next + 1u) % M17L_VD_DEDUP);
     return false;
 }
@@ -474,7 +488,7 @@ m17l_vd_rx_result_t m17l_vd_rx_message(m17l_vd_rx_t *r, uint64_t src, const uint
         return M17L_VD_RX_NONE;
     }
     /* an anonymous source (0) is never filtered: it cannot be told apart */
-    if (src != 0 && seen_before(r, src, m->id, m->type, now_ms)) {
+    if (src != 0 && seen_before(r, src, m->id, m->type, (uint16_t)(((uint16_t)in[len - 2] << 8) | in[len - 1]), now_ms)) {
         r->dups++;
         return M17L_VD_RX_DUP;
     }

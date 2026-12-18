@@ -62,7 +62,13 @@ typedef enum {
     M17L_MSG_SENDING,       /* packet: handed to the radio, result not yet known */
     M17L_MSG_SENT,          /* on air (packet sent, or the whole message went out in a voice transmission) */
     M17L_MSG_DELIVERED,     /* the peer's receipt (ACK) arrived */
-    M17L_MSG_FAILED         /* the radio refused (TX inhibit, busy channel, no callsign, ...): Resend is manual */
+    M17L_MSG_FAILED,        /* the radio refused (TX inhibit, busy channel, no callsign, ...): Resend is manual */
+    /* Reliable messaging (M17L_RELIABLE, docs/protocol/RELIABLE_MESSAGING.md). Never produced without it; a saved image
+     * stores them as SENT or FAILED */
+    M17L_MSG_AWAITING,      /* on air; the peer's acknowledgement has not arrived; a bounded retry is scheduled */
+    M17L_MSG_REJECTED,      /* the peer answered "rejected" */
+    M17L_MSG_UNKNOWN,       /* on air, retries used up, no acknowledgement: delivery unknown (a late one still counts) */
+    M17L_MSG_EXPIRED        /* never got on air within the bounded wait (busy channel) */
 } m17l_msg_state_t;
 
 typedef enum { M17L_VIA_PACKET = 0, M17L_VIA_VOICE = 1 } m17l_via_t;
@@ -99,6 +105,10 @@ typedef struct {
     uint8_t state, via, flags, code;
     uint8_t why;                /* sent: why it is FAILED (m17l_why_t), or 0; kept in RAM only, not in the store */
     uint8_t dst;                /* received: m17l_dst_t (Phase 19B; in the struct's padding: no RAM added) */
+#if M17L_RELIABLE
+    uint8_t tries, defers;      /* on-air transmissions so far; deferrals for a busy channel or radio */
+    uint32_t due_ms, first_ms;  /* the next retry or acknowledgement deadline (0: none); when it was first handed over */
+#endif
     char text[M17L_MSGR_TEXT + 1];  /* UTF-8 */
 } m17l_msg_t;
 
@@ -169,6 +179,28 @@ typedef struct {
     uint32_t rx_cut;                    /* received texts stored with M17L_MSG_F_CUT */
 } m17l_msgr_counts_t;
 
+#if M17L_RELIABLE
+/* Timing and bounds of the experimental acknowledgement mechanism (the contract numbers: RELIABLE_MESSAGING.md §5) */
+#define M17L_REL_MAX_TRIES 3u           /* on-air transmissions of one message: the first and two retries */
+#define M17L_REL_ACK_WAIT_MS 6000u      /* after attempt n the acknowledgement may take n x this */
+#define M17L_REL_DEFER_MS 2000u         /* a busy channel or radio: try again after this */
+#define M17L_REL_MAX_DEFERS 30u         /* ... at most this often per message (then EXPIRED, or UNKNOWN once on air) */
+#define M17L_REL_EXPIRE_MS 90000u       /* a message that is not on air after this long is EXPIRED */
+#define M17L_REL_ACK_DELAY_MS 400u      /* the peer finished transmitting: give it time to turn round (+0..300 by id) */
+#define M17L_REL_ACKQ 4u                /* acknowledgements waiting to go out (bounded; a retry from the sender asks again) */
+#define M17L_REL_ACK_TRIES 3u           /* packet attempts per acknowledgement, then the voice route */
+typedef struct {
+    uint64_t dst;                       /* 0: free */
+    uint16_t id;                        /* the message being acknowledged */
+    uint8_t result, tries;
+    uint32_t due_ms;
+} m17l_ack_t;
+typedef struct {
+    uint32_t retries, acks_tx, acks_rx, ack_fallback, ack_dropped, dup_reacked, rejected, expired, unknown, deferred,
+             late_acks, stray_acks;
+} m17l_rel_counts_t;
+#endif
+
 typedef struct {
     m17l_msg_t inbox[M17L_MSGR_INBOX];  /* newest first */
     uint8_t n_inbox, unread;
@@ -187,6 +219,12 @@ typedef struct {
     uint32_t next_local;
     uint16_t next_wire;
     m17l_msgr_counts_t c;
+#if M17L_RELIABLE
+    m17l_ack_t ackq[M17L_REL_ACKQ];
+    uint32_t ack_tok, ack_sent_ms;      /* the acknowledgement the radio has now (0: none) */
+    uint8_t ack_cur;
+    m17l_rel_counts_t rel;
+#endif
     m17l_msgr_ops_t ops;
 } m17l_msgr_t;
 
@@ -226,6 +264,11 @@ uint32_t m17l_msgr_send_location(m17l_msgr_t *m, const m17l_vd_location_t *l);
 #endif
 /* Housekeeping (UI task, any rate): voice messages the stream has carried become SENT */
 void m17l_msgr_poll(m17l_msgr_t *m);
+#if M17L_RELIABLE
+/* true while the radio's packet slot or the channel is wanted by a message or an acknowledgement: automatic position
+ * reports wait (m17l_apps.c). Bounded: a pending acknowledgement, a message not yet on air, or the first wait */
+bool m17l_msgr_reliable_busy(const m17l_msgr_t *m);
+#endif
 
 /* ---- receiving (one task: the binding serialises) ---------------------------------------------------------------- */
 void m17l_msgr_rx_sms(m17l_msgr_t *m, uint64_t src, uint64_t dst, const char *utf8);

@@ -75,7 +75,7 @@ core and Studio: [ARCHITECTURE](architecture/ARCHITECTURE.md) · [TX_AUTHORIZATI
 
 ## Protocols
 
-[M17LINK_VD](protocol/M17LINK_VD.md) (incl. location v1 and format B) · [KISS_INTERFACE](protocol/KISS_INTERFACE.md) ·
+[M17LINK_VD](protocol/M17LINK_VD.md) (incl. location v1 and format B) · [RELIABLE_MESSAGING](protocol/RELIABLE_MESSAGING.md) (experimental ack-by-packet and retry contract v1) · [KISS_INTERFACE](protocol/KISS_INTERFACE.md) ·
 [APP_LAYER](protocol/APP_LAYER.md) · [SDR_DECODER](protocol/SDR_DECODER.md) · [M17_IP](protocol/M17_IP.md) ·
 [LOCATION_SCHEMA](station-map/LOCATION_SCHEMA.md)
 
