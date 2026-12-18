@@ -32,6 +32,23 @@ extern "C" {
 #define M17L_TRUST_MAX_ERRS 18         /* stream frames with more Viterbi corrections are not forwarded */
 #define M17L_PACKET_MAX 823u           /* type byte + data, CRC excluded (spec 2.2.0: 33 frames x 25 - 2) */
 
+/* Session hold (post-RC1, KISS_INTERFACE.md 2.5): a host that has gone quiet still gets the rest of a stream that is
+ * being received, so it never has to write to the radio during a call (on radios whose host data line is also the PTT
+ * line, writing while the radio sends has latched that line). Only RX is held: the host's TX rights lapse at
+ * M17L_SESSION_MS as before. A RadioFoundry build has it only with CONFIG_M17LINK_RX_HOLD=1; host builds: on */
+#ifndef M17L_RX_HOLD
+#if defined(CONFIG_M17LINK_RX_HOLD)
+#define M17L_RX_HOLD CONFIG_M17LINK_RX_HOLD
+#elif defined(CONFIG_M17LINK_KISS)
+#define M17L_RX_HOLD 0
+#else
+#define M17L_RX_HOLD 1
+#endif
+#endif
+#define M17L_HOLD_GAP_MS 1000u         /* a held stream with no frame for this long is over (its end was lost) */
+#define M17L_HOLD_DRAIN_MS 2000u       /* after the last record: time for it to reach the host */
+#define M17L_HOLD_MAX_MS 300000u       /* a hold never lasts more than this past M17L_SESSION_MS of host silence */
+
 typedef struct {
     /* lock/unlock around ring pushes and pops (the binding: a short critical section). NULL: single task */
     void (*lock)(void *ctx);
@@ -71,6 +88,9 @@ typedef struct {
     uint32_t no_session_drops;    /* decoded while no host session was open (normal; not an error) */
     uint32_t tx_submitted, tx_rejected_lsf, tx_refused_radio;
     uint32_t tx_streams, tx_stream_frames, tx_stream_aborts;
+#if M17L_RX_HOLD
+    uint32_t session_holds;       /* the host went quiet during a reception: the session stayed open for it */
+#endif
 } m17l_port_counters_t;
 
 typedef struct {
@@ -94,6 +114,11 @@ typedef struct {
     bool in_stream, meta_pending;
     uint8_t pkt_ref, stream_ref, stream_can, meta[6];
 #endif
+#if M17L_RX_HOLD
+    volatile bool rx_call;         /* producer: a stream is being received (its LSF seen, its end not yet) */
+    volatile uint32_t rx_seen_ms;  /* producer: the last record queued */
+    bool held;                     /* host link task: the host is quiet, the session stays open only for RX */
+#endif
 } m17l_port_t;
 
 void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_t *cfg);
@@ -106,6 +131,10 @@ void m17l_port_rx_packet(m17l_port_t *p, const uint8_t lsf[30], const uint8_t *t
 void m17l_port_rx_end(m17l_port_t *p);
 /* cheap check before decoding work on the radio side */
 bool m17l_port_session(const m17l_port_t *p);
+#if M17L_RX_HOLD
+/* the session is open only because a reception is still reaching a quiet host (M17L_RX_HOLD) */
+bool m17l_port_held(const m17l_port_t *p);
+#endif
 
 /* host link task */
 void m17l_port_feed(m17l_port_t *p, const uint8_t *buf, size_t len);

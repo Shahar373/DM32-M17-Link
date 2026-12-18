@@ -173,6 +173,7 @@ enum {
 #define M17L_CAP_STATUS_EXT  (1u << 8)  /* GET_STATUS/GET_INFO carry the extension (KISS_INTERFACE.md, CR-003..006) */
 #define M17L_CAP_QUICK_REPLIES (1u << 9) /* QR_GET / QR_SET: read and replace the radio's quick replies (volatile) */
 #define M17L_CAP_GATEWAY_META (1u << 10) /* channel activity, RX_META, host role (KISS_INTERFACE.md 2.4) */
+#define M17L_CAP_SESSION_HOLD (1u << 11) /* a quiet host still gets a reception to its end (KISS_INTERFACE.md 2.5) */
 #define M17L_CAP_SIMULATION  (1u << 15)  /* the far end is a simulator, not a radio */
 
 typedef struct {
