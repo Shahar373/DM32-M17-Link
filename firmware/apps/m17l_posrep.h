@@ -2,8 +2,8 @@
 /*
  * M17Link automatic position reports (post-RC1 proposal, docs/post-rc1/HANDHELD_GPS_REPORTING.md): when a handheld
  * should send its position to the vehicle gateway. A pure decision function: no RTOS, no radio, no clock of its own,
- * no transmission. The caller (a future binding) owns the timer, reads the fix and sends the VD location message.
- * Not linked into any image yet: nothing calls it.
+ * no transmission. The caller owns the timer, reads the fix and sends the VD location message: the apps service
+ * (m17l_apps.c, M17L_APPS_POSREP, CONFIG_M17LINK_POSREP) in the firmware, the unit test on the host.
  *
  * Rules (each tested in tests/unit/test_m17l_posrep.c):
  *   - nothing is sent unless the user enabled sharing (sharing stays off after every reboot: the caller passes
@@ -12,6 +12,7 @@
  *     (older than stale_s) never are;
  *   - never more often than min_interval_s; low battery doubles both intervals;
  *   - a report as soon as the radio has moved move_m from the last one sent, else one every max_interval_s;
+ *     move_m = 0 turns movement reports off, max_interval_s = 0 periodic ones (the first report still goes out);
  *   - the first report after sharing is turned on goes out at once (with a valid fix);
  *   - a report the radio may not send now (TX inhibit, no callsign, busy channel, a transmission under way) waits:
  *     the decision repeats on the next check, nothing is queued.
@@ -28,8 +29,8 @@ extern "C" {
 
 typedef struct {
     uint16_t min_interval_s;   /* never more often (default 30) */
-    uint16_t max_interval_s;   /* a report at least this often while sharing, if the fix allows (default 300) */
-    uint16_t move_m;           /* moved this far from the last report: send (after min_interval_s) (default 100) */
+    uint16_t max_interval_s;   /* a report at least this often while sharing, if the fix allows (default 300; 0: none) */
+    uint16_t move_m;           /* moved this far from the last report: send (after min_interval_s) (default 100; 0: never) */
     uint16_t stale_s;          /* a fix older than this is not sent (default 10) */
 } m17l_posrep_cfg_t;
 
