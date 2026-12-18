@@ -112,7 +112,9 @@ PI-1…PI-8, PL-1…PL-13, SP-1…SP-4, DM-1…DM-7, H1–H6, AU-1…AU-3 and TG
 - **12 h endurance:** not completed (two container interruptions). Partial evidence in `docs/reports/evidence/`; run it on the Pi ([INSTALL_OLDSDR](docs/hardware/INSTALL_OLDSDR.md) step 1).
 - **DM32 session policy:** `radio/dm32/session.py` replaces the adapter's 3 s stale test for arming (K26); firmware PR #36 handoff followed except the SDK pause API (the gateway pumps `process()` only when the line allows it instead).
 - **SDR contract v1.3:** `radio.floor_estimator`, `notify_gain_change()`, floor diagnostics (D-10 in SDR_DEPENDENCIES).
-- **Reliable messaging:** interface only (`core/delivery.py`); the packet contract is the firmware session's (F7).
+- **Reliable messaging, Gateway side (SIMULATION):** capability negotiation, single retry owner, same-id repeats, duplicate suppression, receiver role, `GET /api/v1/reliable` ([RELIABLE_GATEWAY_SIDE](docs/integration/RELIABLE_GATEWAY_SIDE.md)); physical backends stay plain SMS until R-TX-1 / R-SDR-1 / Q1 are answered by the SDR, firmware and backend owners. PR #40 is not merged.
+- **Voice engine:** `voice.engine = "dv"` stays optional (builtin is the default); tests use the real `m17link_dv` of PR #39 (not merged) and run in CI automatically once `datavoice/` is in the tree.
+- **`ci / linux` failure of 9808a22:** an SDK wall-clock test unrelated to this branch (K31).
 - **Install:** `install.sh --profile`, three profiles, exact instructions in INSTALL_OLDSDR.
 
 ## Next step

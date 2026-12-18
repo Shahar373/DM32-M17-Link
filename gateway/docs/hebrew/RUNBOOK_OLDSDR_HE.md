@@ -207,7 +207,7 @@ cd m17link-vgw-*/ && sudo sh ./deployment/raspberry-pi/install.sh --profile olds
 בדיקת עמידות 12 שעות (רצה ברקע, שורדת ניתוק SSH, כל הרצה בתיקיית ראיות חדשה שלא נמחקת):
 
 ```bash
-sh /opt/m17link-gateway/current/deployment/raspberry-pi/run-endurance.sh start --hours 0.05   # בדיקה קצרה קודם
+sh /opt/m17link-gateway/current/deployment/raspberry-pi/run-endurance.sh start --hours 0.3   # הרצת ניסיון קצרה קודם (18 דקות; מתחת ל-0.25 שעה הסקריפט מסרב)
 sh /opt/m17link-gateway/current/deployment/raspberry-pi/run-endurance.sh start --hours 12
 sh /opt/m17link-gateway/current/deployment/raspberry-pi/run-endurance.sh status
 ```

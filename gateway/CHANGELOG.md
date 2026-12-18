@@ -2,6 +2,7 @@
 
 ## 0.1.0 integration round: G16 and SDR PR #27 (unreleased, branch `feature/gateway`)
 
+- **Round 7 (owner decisions of 2026-12-18, second set):** reliable messaging on the Gateway side (SIMULATION; [RELIABLE_GATEWAY_SIDE](docs/integration/RELIABLE_GATEWAY_SIDE.md)): per-station capability negotiation with a one-shot probe, a single retry owner declared by the backend, same-wire-id repeats bounded at 3 transmissions, duplicate suppression with the message CRC, receiver role through the TX gate, `GET/POST /api/v1/reliable`, receipt row in the message detail; real-`m17link_dv` chain tests and a gateway-ci guard; `datavoice/` discovered by `_paths.py`; `develop` merged.
 - **Round 6 (owner decisions of 2026-12-18):** no RC1 operator override (G1 and every TX safety unchanged);
   - optional Session 4 voice engine `voice.engine = "dv"` (IR-S4-1; offline fixtures only, default stays builtin because PR #39 is not merged), evidence of the plan and call statistics;
   - DATA ONLY status service, API (`/api/v1/dataonly`) and web page `/data` (simulation stage, never "played");

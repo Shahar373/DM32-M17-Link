@@ -38,7 +38,7 @@ def env_for(tmp, mode):
     stub = tmp / f"stub_{mode}.py"
     stub.write_text(STUB % mode)
     return {**os.environ, "PYTHON": sys.executable, "M17_ENDURANCE_RUNNER": str(stub), "M17_EVIDENCE_BASE": str(tmp / "ev"),
-            "PYTHONPATH": str(pathlib.Path(__file__).resolve().parents[2] / "vgw")}
+            "PYTHONPATH": str(pathlib.Path(__file__).resolve().parents[2] / "vgw"), "M17_ENDURANCE_ALLOW_SHORT": "1"}
 
 
 def wait(cond, t=15):
@@ -83,4 +83,12 @@ def test_a_missing_runner_is_an_error_not_a_silent_start(tmp_path):
     env = {**env_for(tmp_path, "finish"), "M17_ENDURANCE_RUNNER": str(tmp_path / "nope.py")}
     r = run(["start"], env, tmp_path)
     assert r.returncode != 0 and "runner not found" in r.stderr
+    assert not (tmp_path / "ev").exists() or not list((tmp_path / "ev").glob("endurance-*"))
+
+
+def test_a_run_shorter_than_the_scenario_can_honour_is_refused(tmp_path):
+    env = {k: v for k, v in env_for(tmp_path, "finish").items() if k != "M17_ENDURANCE_ALLOW_SHORT"}
+    for h in ("0.02", "0.2", "0"):
+        r = run(["start", "--hours", h], env, tmp_path)
+        assert r.returncode != 0 and "too short" in r.stderr
     assert not (tmp_path / "ev").exists() or not list((tmp_path / "ev").glob("endurance-*"))

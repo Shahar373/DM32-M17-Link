@@ -260,6 +260,13 @@ function MessageDetail({ id, onClose }: { id: string | null; onClose: () => void
             <dt>{t('msg.direction')}</dt><dd>{m.data.direction === 'in' ? t('msg.in') : t('msg.out')}</dd>
             <dt>{t('st.callsign')}</dt><dd><Ltr className="font-mono">{m.data.station_id}</Ltr></dd>
             <dt>{t('msg.state')}</dt><dd><StateChip state={m.data.state} held={m.data.held} /></dd>
+            {(m.data.evidence as any)?.delivery && (<>
+              <dt>{t('msg.receipt')}</dt>
+              <dd data-testid="msg-receipt">
+                {t(`delivery.${(m.data.evidence as any).delivery}` as any)}
+                {(m.data.evidence as any).reliable?.tx ? ` · ${t('msg.receiptTx')} ${(m.data.evidence as any).reliable.tx}/${(m.data.evidence as any).reliable.max}` : ''}
+                {(m.data.evidence as any).reliable?.wire_id ? <span className="num text-faint" dir="ltr"> · id {(m.data.evidence as any).reliable.wire_id}</span> : null}
+              </dd></>)}
             <dt>{t('msg.origin')}</dt><dd><OriginBadge origin={m.data.origin} /></dd>
             {m.data.author && <><dt>{t('msg.author')}</dt><dd><bdi>{m.data.author}</bdi></dd></>}
             <dt>{t('msg.created')}</dt><dd>{fmtDateTime(m.data.created_at, locale)}</dd>

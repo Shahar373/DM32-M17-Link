@@ -43,6 +43,11 @@ case "$cmd" in
     done
     [ -n "$DIR" ] || DIR=$BASE/endurance-$(date -u +%Y%m%dT%H%M%SZ)
     [ -e "$DIR" ] && die "$DIR already exists: evidence directories are never reused"
+    # the scenario has fixed minimum waits (outage and expiry phases): below 0.25 h it overruns its own plan (measured: a 0.02 h
+    # request ran for more than 6 minutes and failed a check). 0.3 h is the shortest validated dry run
+    if [ "${M17_ENDURANCE_ALLOW_SHORT:-0}" != 1 ] && ! awk -v h="$HOURS" 'BEGIN { exit !(h + 0 >= 0.25) }'; then
+      die "--hours $HOURS is too short: the scenario needs at least 0.25 h (use 0.3 for a short dry run, 12 for the campaign)"
+    fi
     mkdir -p "$DIR"
     {
       echo "started_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"; echo "host=$(hostname)"; echo "hours=$HOURS"
@@ -83,7 +88,7 @@ if run == "finished" and r:
     for c in bad: print("  FAIL:", c.get("check"), c.get("observed"))
 elif p:
     t, of = p.get("t_s", 0), p.get("of_s", 0)
-    eta = f", {int((of - t) / 60)} min left" if run == "running" and of else ""
+    eta = (f", {int((of - t) / 60)} min left" if t <= of else ", overrunning its plan (fixed waits)") if run == "running" and of else ""
     print(f"state     : {run.upper()}  t={t:.0f} s of {of:.0f} s ({100 * t / of if of else 0:.1f} %){eta}")
     print(f"            failed checks {p.get('checks_failed')}  errors {p.get('errors')}  sent {p.get('sent')}  rss {p.get('rss_mb')} MB")
     if p.get("phases"): print("            last phase:", p["phases"][-1].get("what"))

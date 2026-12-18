@@ -49,7 +49,7 @@ sh /opt/m17link-gateway/current/deployment/raspberry-pi/run-endurance.sh status 
 sh /opt/m17link-gateway/current/deployment/raspberry-pi/run-endurance.sh list
 ```
 It starts its own simulator Gateway in a temporary directory (random port, `--autonomy` simulator): it does not touch the
-installed service, the radio or the lab scripts. A short check first: `... start --hours 0.05`.
+installed service, the radio or the lab scripts. A short dry run first (18 minutes, the shortest the scenario supports; below 0.25 h the script refuses): `... start --hours 0.3`.
 
 ## 2a. Isolated installation next to the laboratory checkout (oldsdr)
 `~/m17link/DM32-M17-Link` holds the lab scripts and stays untouched: a separate git worktree only adds metadata under that

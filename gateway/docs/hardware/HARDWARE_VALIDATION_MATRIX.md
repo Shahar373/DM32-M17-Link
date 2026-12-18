@@ -190,3 +190,16 @@ Operator evidence form: [OPERATOR_EVIDENCE.md](OPERATOR_EVIDENCE.md), collected 
 | PI-9 | `install.sh --profile oldsdr-sim` under a test root; profiles load and keep the safety defaults | HOST_VERIFIED | `deployment/test-dry-run.sh`, `tests/unit/test_oldsdr_profile.py`. Not run on the Pi |
 | SDR-C13 | `floor_estimator` pass-through, `notify_gain_change()` after gain writes, `afc` floor diagnostics, G1 unchanged (contract v1.3) | HOST_VERIFIED against the SDR branch tree (66 tests) | SDR PR #34 not merged at the time; hardware PL-17 open |
 | ENDUR-1 | 12 h simulated endurance | **NOT_COMPLETED** | interrupted twice by container restarts (5.0 h, 4 min); to run on the Pi |
+
+## Reliable messaging (Gateway side), voice engine and release tooling (this round; HOST / SIMULATION only)
+
+| ID | Check | Status | Notes |
+|---|---|---|---|
+| REL-1 | Unknown peer: one probe, never repeated; receipt proves the capability; old peer demoted to plain after 2 misses; operator word not overruled | SIMULATION_VERIFIED | `tests/unit/test_reliable_gateway.py` |
+| REL-2 | Lost receipt: repeat with the same wire id and bytes, peer shows it once, repeat acknowledged "duplicate"; bounded at 3 transmissions; a late receipt still counts | SIMULATION_VERIFIED | simulated peers only |
+| REL-3 | Single retry owner (backend owner "radio"/"none" never repeats; owner re-checked; one window = one repeat; restart never repeats; receipt withdraws a queued repeat) | SIMULATION_VERIFIED | |
+| REL-4 | Receiver role: one receipt per copy (0 then 1), never broadcast / other destination, TX gate applies, bounded queue | SIMULATION_VERIFIED | |
+| REL-5 | A receipt or a VD text over RF; an acknowledged exchange between the Gateway and a real radio | **NOT_VERIFIED** (no physical backend sends VD/ACKREQ; R-TX-1, R-SDR-1, Q1) | |
+| VOI-1 | Real `m17link_dv` through `VoiceService`: Telegram voice to radio frames and back to OGG; DM32 live call to Telegram voice; key click ignored; rejections; TX gate holds voice | SIMULATION/SYNTHETIC_VERIFIED against the PR #39 head | skipped while `datavoice/` is not in the tree |
+| REL-6 | `run-endurance.sh` detached start, progress, interrupted run keeps evidence, no directory reuse (stub runner) | HOST_VERIFIED | `tests/unit/test_run_endurance_sh.py`; the real 12 h run is ENDUR-1 |
+

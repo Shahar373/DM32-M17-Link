@@ -44,6 +44,16 @@ PID=$!
 i=0; until curl -fsS "http://127.0.0.1:$PORT/api/v1/health" 2>/dev/null | grep -q '"ok":true'; do
   i=$((i + 1)); [ $i -gt 30 ] && { cat "$W/run.log"; fail "health"; }; sleep 1; done
 echo "health ok"
+if [ "${DRYRUN_ENDURANCE_SMOKE:-0}" = 1 ]; then
+  # opt-in (about 20 minutes): the real runner of the INSTALLED release in its own venv, detached, for DRYRUN_ENDURANCE_HOURS (default 0.3 h = 18 min)
+  export M17_EVIDENCE_BASE="$W/evidence"
+  sh "$CUR/deployment/raspberry-pi/run-endurance.sh" start --hours "${DRYRUN_ENDURANCE_HOURS:-0.3}" > "$W/endurance-start.log" 2>&1 || { cat "$W/endurance-start.log"; fail "run-endurance start"; }
+  ED=$(ls -d "$W"/evidence/endurance-* | tail -n 1)
+  i=0; until [ -f "$ED/result.json" ]; do i=$((i + 1)); [ $i -gt 1500 ] && { tail -n 20 "$ED/run.log"; fail "the installed endurance run did not finish"; }; sleep 1; done
+  sh "$CUR/deployment/raspberry-pi/run-endurance.sh" status "$ED" | grep -q "FINISHED" || fail "status does not say FINISHED"
+  [ -s "$ED/progress.json" ] && [ -s "$ED/meta.txt" ] && [ -s "$ED/run.log" ] || fail "endurance evidence files missing"
+  echo "installed-release endurance smoke ok"
+fi
 # the 12 h endurance command is part of the installed release (never started here: a stub runner is used by the unit tests)
 for f in run_endurance.py run_vehicle12h.py report_md.py; do [ -f "$CUR/endurance/$f" ] || fail "release lacks endurance/$f"; done
 [ -x "$CUR/deployment/raspberry-pi/run-endurance.sh" ] || [ -f "$CUR/deployment/raspberry-pi/run-endurance.sh" ] || fail "release lacks run-endurance.sh"
