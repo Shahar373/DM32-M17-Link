@@ -92,7 +92,7 @@ expiry, no persistent busy-channel lock, no process restart, no manual intervent
 
 Findings: the local noise-floor reference together with manual RX gain removed the previously observed persistent busy
 channel in this short experiment. The earlier AGC hypothesis remains under investigation (the AGC and the reference
-are confounded in this run). Why the wide reference failed and what replaces it: `NOISE_FLOOR_ESTIMATOR.md` (PR #34)
+are confounded in this run). Why the wide reference failed and what replaces it: [NOISE_FLOOR_ESTIMATOR.md](NOISE_FLOOR_ESTIMATOR.md)
 (the 18-35 kHz reference is also blind when a neighbouring channel is occupied; SYNTHETIC).
 
 Not claimed: long-term reliability, automatic delivery acknowledgements, production readiness, full duplex (out of scope),
