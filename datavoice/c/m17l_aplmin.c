@@ -282,3 +282,68 @@ int aplm_tx_query_packet(const aplm_tx_t *tx, uint8_t *out)
 	out[0] = VER << 4 | APLM_T_QUERY; out[1] = 0; put16(out + 2, tx->id);
 	return 4;
 }
+
+/* ---- DATA ONLY datagram framing ------------------------------------------------------------------------ */
+uint16_t aplm_crc16(const uint8_t *p, size_t n)
+{
+	uint16_t crc = 0xFFFFu;
+	while (n--) {
+		crc ^= (uint16_t)((uint16_t)*p++ << 8);
+		for (int k = 0; k < 8; k++)
+			crc = (uint16_t)((crc & 0x8000u) ? (uint16_t)((crc << 1) ^ 0x5935u) : (uint16_t)(crc << 1));
+	}
+	return crc;
+}
+
+uint32_t aplm_do_frames(uint32_t len) { return (len + 4u + 15u) / 16u; }
+
+void aplm_do_frame(const uint8_t *data, uint32_t len, uint32_t i, uint8_t out[16])
+{
+	/* byte at datagram offset o: 0..1 length, 2..2+len-1 data, then CRC-16 (2), then zero */
+	uint16_t crc = 0xFFFFu;
+	uint8_t hdr[2] = { (uint8_t)(len >> 8), (uint8_t)len };
+	crc = aplm_crc16(hdr, 2);
+	/* continue the CRC over the data without a copy */
+	for (uint32_t k = 0; k < len; k++) {
+		crc ^= (uint16_t)((uint16_t)data[k] << 8);
+		for (int b = 0; b < 8; b++)
+			crc = (uint16_t)((crc & 0x8000u) ? (uint16_t)((crc << 1) ^ 0x5935u) : (uint16_t)(crc << 1));
+	}
+	for (uint32_t j = 0; j < 16; j++) {
+		uint32_t o = i * 16u + j;
+		uint8_t v = 0;
+		if (o < 2) v = hdr[o];
+		else if (o < 2u + len) v = data[o - 2];
+		else if (o == 2u + len) v = (uint8_t)(crc >> 8);
+		else if (o == 3u + len) v = (uint8_t)crc;
+		out[j] = v;
+	}
+}
+
+void aplm_do_rx_start(aplm_do_rx_t *rx) { rx->next = 0; rx->active = 1; rx->len = 0; }
+
+int aplm_do_rx_frame(aplm_do_rx_t *rx, uint16_t fn, const uint8_t *payload16, int eos)
+{
+	if (!rx->active)
+		return APLM_DO_REJECT;
+	if (fn != rx->next || (uint32_t)(fn + 1u) * 16u > APLM_DO_BUF) {
+		rx->active = 0;
+		rx->rejected++;
+		return APLM_DO_REJECT;
+	}
+	memcpy(rx->buf + (uint32_t)fn * 16u, payload16, 16);
+	rx->next++;
+	if (!eos)
+		return APLM_DO_MORE;
+	rx->active = 0;
+	uint32_t have = (uint32_t)rx->next * 16u;
+	uint32_t n = (uint32_t)(rx->buf[0] << 8 | rx->buf[1]);
+	if (have < 4u || 4u + n > have || n > APLM_MAX_MSG || aplm_crc16(rx->buf, 2u + n + 2u) != 0 ||
+	    aplm_do_frames(n) != rx->next) {
+		rx->rejected++;
+		return APLM_DO_REJECT;
+	}
+	rx->len = (uint16_t)n;
+	rx->ok++;
+	return APLM_DO_COMPLETE;
+}

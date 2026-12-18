@@ -16,3 +16,9 @@ size_t shim_tx_sizeof(void) { return sizeof(aplm_tx_t); }
 aplm_tx_t *shim_tx_new(void) { return calloc(1, sizeof(aplm_tx_t)); }
 void shim_tx_free(aplm_tx_t *t) { free(t); }
 int shim_tx_done(aplm_tx_t *t) { return t->done; }
+
+aplm_do_rx_t *shim_do_new(void) { return calloc(1, sizeof(aplm_do_rx_t)); }
+void shim_do_free(aplm_do_rx_t *r) { free(r); }
+const uint8_t *shim_do_data(aplm_do_rx_t *r) { return r->buf + 2; }
+uint32_t shim_do_len(aplm_do_rx_t *r) { return r->len; }
+size_t shim_do_sizeof(void) { return sizeof(aplm_do_rx_t); }

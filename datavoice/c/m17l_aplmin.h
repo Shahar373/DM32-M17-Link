@@ -94,4 +94,24 @@ int aplm_tx_cancel_packet(const aplm_tx_t *tx, uint8_t *out);     /* 4 bytes */
 int aplm_tx_query_packet(const aplm_tx_t *tx, uint8_t *out);       /* 4 bytes */
 
 uint32_t aplm_crc32(const uint8_t *p, size_t n);
+uint16_t aplm_crc16(const uint8_t *p, size_t n);        /* M17 CRC-16, poly 0x5935, init 0xFFFF */
+
+/* ---- DATA ONLY datagram framing (stream data type 1; same bytes as m17link.bearer.stream_frame_payloads) ----
+ * datagram = u16 length | data | CRC-16 over both | zero padding to 16 bytes; one 16-byte payload per 40 ms frame.
+ * Bounded both ways: TX builds frame i straight from the caller's buffer; RX keeps ONE datagram in a fixed buffer. */
+#define APLM_DO_BUF (((APLM_MAX_MSG + 4u) + 15u) / 16u * 16u)
+uint32_t aplm_do_frames(uint32_t len);
+void aplm_do_frame(const uint8_t *data, uint32_t len, uint32_t i, uint8_t out[16]);
+typedef struct {
+	uint8_t buf[APLM_DO_BUF];
+	uint16_t next;          /* expected frame number */
+	uint8_t active;
+	uint16_t len;           /* datagram length after a successful APLM_DO_COMPLETE */
+	uint32_t ok, rejected;
+} aplm_do_rx_t;
+enum { APLM_DO_MORE = 0, APLM_DO_COMPLETE = 1, APLM_DO_REJECT = -1 };
+void aplm_do_rx_start(aplm_do_rx_t *rx);                       /* a new LSF for DATA ONLY arrived */
+/* fn: frame number without the EOS bit; eos: end-of-stream flag. A gap, repeat, overflow or bad CRC rejects the whole
+ * datagram (partial data is never delivered). The caller treats a repeat of the previous frame as a duplicate. */
+int aplm_do_rx_frame(aplm_do_rx_t *rx, uint16_t fn, const uint8_t *payload16, int eos);
 #endif

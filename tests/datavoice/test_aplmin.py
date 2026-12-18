@@ -166,3 +166,43 @@ def test_garbage_never_crashes():
             p = bytes([0x10 | rnd.randrange(1, 5)]) + p[1:]
         rx.packet(rnd.randrange(3), i, p)
     assert rx.stats["malformed"] + rx.stats["rejected"] + rx.stats["stray"] > 0
+
+
+# ---- DATA ONLY datagram framing -------------------------------------------------------------------------------------
+@pytest.mark.parametrize("n", [0, 1, 11, 12, 13, 100, 500, 1020])
+def test_do_framing_equals_python_bearer(n):
+    d = random.Random(n).randbytes(n)
+    assert cnode.do_frames(d) == B.stream_frame_payloads(d)
+
+
+@pytest.mark.parametrize("n", [0, 1, 12, 13, 700, 1020])
+def test_do_rx_round_trip_and_python_unframe(n):
+    d = random.Random(n + 1).randbytes(n)
+    fr = B.stream_frame_payloads(d)
+    rx = cnode.CDoRx()
+    out = None
+    for i, f in enumerate(fr):
+        out = rx.frame(i, f, eos=i == len(fr) - 1)
+    assert out == d and B.stream_unframe(b"".join(fr)) == d
+
+
+def test_do_rx_rejects_gap_corruption_overflow_and_recovers():
+    d = random.Random(3).randbytes(100)
+    fr = B.stream_frame_payloads(d)
+    rx = cnode.CDoRx()
+    assert rx.frame(0, fr[0]) is None
+    assert rx.frame(2, fr[2]) is False                         # gap: whole datagram dropped, nothing delivered
+    rx.start()
+    bad = [bytearray(f) for f in fr]
+    bad[3][5] ^= 1
+    res = [rx.frame(i, bytes(f), i == len(bad) - 1) for i, f in enumerate(bad)]
+    assert res[-1] is False
+    rx.start()
+    for i in range(70):                                        # more frames than the fixed buffer holds
+        r = rx.frame(i, bytes(16), False)
+        if r is False:
+            break
+    assert r is False
+    rx.start()
+    out = [rx.frame(i, f, i == len(fr) - 1) for i, f in enumerate(fr)][-1]
+    assert out == d                                            # and the next good datagram still arrives

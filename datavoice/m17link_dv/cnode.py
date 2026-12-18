@@ -56,6 +56,14 @@ def build(max_msg: int = 1024, max_frags: int = 64, opt: str = "-O2") -> C.CDLL:
     L.aplm_tx_on_ack.argtypes = [P, C.c_char_p, C.c_size_t]
     L.aplm_tx_cancel_packet.argtypes = [P, C.c_char_p]
     L.aplm_tx_query_packet.argtypes = [P, C.c_char_p]
+    L.shim_do_new.restype, L.shim_do_free.argtypes = P, [P]
+    L.shim_do_data.restype, L.shim_do_data.argtypes = C.POINTER(C.c_uint8), [P]
+    L.shim_do_len.restype, L.shim_do_len.argtypes = C.c_uint32, [P]
+    L.aplm_do_rx_start.argtypes = [P]
+    L.aplm_do_rx_frame.argtypes = [P, C.c_uint16, C.c_char_p, C.c_int]
+    L.aplm_do_frames.restype, L.aplm_do_frames.argtypes = C.c_uint32, [C.c_uint32]
+    L.aplm_do_frame.argtypes = [C.c_char_p, C.c_uint32, C.c_uint32, C.c_char_p]
+    L.aplm_crc16.restype, L.aplm_crc16.argtypes = C.c_uint16, [C.c_char_p, C.c_size_t]
     L.aplm_crc32.restype, L.aplm_crc32.argtypes = C.c_uint32, [C.c_char_p, C.c_size_t]
     _LIBS[key] = L
     return L
@@ -154,3 +162,40 @@ class CTx:
         b = C.create_string_buffer(4)
         self.L.aplm_tx_query_packet(self.h, b)
         return b.raw
+
+
+def do_frames(data: bytes) -> list[bytes]:
+    """DATA ONLY datagram -> 16-byte stream payloads, by the C code intended for the handheld."""
+    L = build()
+    n = L.aplm_do_frames(len(data))
+    out = []
+    for i in range(n):
+        b = C.create_string_buffer(16)
+        L.aplm_do_frame(data, len(data), i, b)
+        out.append(b.raw)
+    return out
+
+
+class CDoRx:
+    def __init__(self, **kw):
+        self.L = build(**kw)
+        self.h = self.L.shim_do_new()
+        self.L.aplm_do_rx_start(self.h)
+
+    def close(self):
+        if self.h:
+            self.L.shim_do_free(self.h)
+            self.h = None
+
+    def __del__(self):
+        self.close()
+
+    def start(self):
+        self.L.aplm_do_rx_start(self.h)
+
+    def frame(self, fn: int, payload: bytes, eos: bool = False):
+        """-> None (more), bytes (datagram complete) or False (rejected)."""
+        r = self.L.aplm_do_rx_frame(self.h, fn, payload, int(eos))
+        if r == 1:
+            return C.string_at(self.L.shim_do_data(self.h), self.L.shim_do_len(self.h))
+        return False if r < 0 else None
