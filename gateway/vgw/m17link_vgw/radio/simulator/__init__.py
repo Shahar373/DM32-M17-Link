@@ -61,7 +61,7 @@ class SimulatorBackend(RadioBackend):
         return Capabilities(rx_packet=True, tx_packet=True, rx_voice=True, tx_voice=True, voice_modes=(3200, 1600),
                             rx_location=True, channel_occupancy=True, signal_quality=True, frequency_control=True,
                             gain_control=True, tx_power_control=True, frequency_correction=True, tx_inhibit=False,
-                            simulated=True)
+                            simulated=True, reliable_owner="gateway")
 
     async def start(self) -> None:
         self.set_state("connecting")
@@ -166,7 +166,8 @@ class SimulatorBackend(RadioBackend):
                 if not ok:
                     return TxResult(False, t0, time.time(), 0.0, detail, simulated=True, evidence="simulated")
             await asyncio.sleep(min(frame.airtime_s, 30.0) / self.cfg.simulation.time_scale)
-            self.world.hear(frame.src, frame.dst, frame.kind, frame.text, frame.ref)
+            self.world.hear(frame.src, frame.dst, frame.kind, frame.text, frame.ref, vd_id=frame.vd_id,
+                            ackreq=frame.ackreq, payload=frame.payload)
             frame.mark("tx_done_est")
         finally:
             self.set_state(prev if prev not in ("tx",) else "connected")

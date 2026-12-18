@@ -40,6 +40,11 @@ class Capabilities:
     tx_inhibit: bool = False         # the device has its own TX inhibit that the gateway can read
     device_arming: bool = False      # the device needs its own operator arming (DM32 "Host TX?")
     pcm_audio: bool = False
+    # who may repeat an addressed text that got no acknowledgement (docs/protocol RELIABLE_MESSAGING.md, section 8):
+    # "gateway" = this backend sends a VD text with a wire id the gateway chooses and the gateway owns the retries;
+    # "radio" = the radio's firmware owns them (the gateway never repeats); "none" = no acknowledged exchange here
+    # (plain SMS only). Only a backend that really supports it says anything but "none".
+    reliable_owner: str = "none"
     reconnect: bool = True
     simulated: bool = False
 
@@ -134,6 +139,9 @@ class RxFrame:
     location: dict | None = None             # m17link.location fields (lat, lon, alt_m, ...)
     vd_id: int | None = None
     ack_for: int | None = None               # a VD ACK: the wire id it acknowledges
+    ack_result: int | None = None            # VD ACK result: 0 ok, 1 duplicate, 2 rejected
+    ackreq: bool = False                     # a VD text that asks for a receipt
+    text_crc: int | None = None              # the VD message's own CRC-16 (duplicate key, contract section 4)
     battery_pct: float | None = None
     signal: SignalReport = field(default_factory=SignalReport)
     rx_time: float = field(default_factory=time.time)
@@ -151,7 +159,9 @@ class TxFrame:
     payload: bytes = b""
     voice_frames: bytes = b""
     voice_mode: int | None = None
-    vd_id: int | None = None
+    vd_id: int | None = None                 # VD wire id (text: chosen by the gateway; ack: the id acknowledged)
+    ackreq: bool = False                     # VD text that asks the addressed station for a receipt
+    attempt: int = 1                         # on-air transmission number of this wire id (1 = first)
     ref: str = ""                            # message / voice id
     airtime_s: float = 0.0                   # estimated by the scheduler before it keys up
     accepted_at: float = 0.0                 # wall time the message was accepted (timing only; 0 = unknown)

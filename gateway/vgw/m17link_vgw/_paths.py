@@ -20,6 +20,8 @@ _CANDIDATES = {
     "m17link_sdr": [os.path.join(REPO, "sdr")],
     "m17link_station_map": [os.path.join(REPO, "station_map")],
     "m17link_gateway": [os.path.join(REPO, "gateway")],
+    # Session 4 voice / DATA ONLY modules (PR #39): present in a checkout once merged; the engine stays optional
+    "m17link_dv": [os.path.join(REPO, "datavoice")],
 }
 
 

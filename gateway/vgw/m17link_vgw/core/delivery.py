@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: MIT
-"""Application-side delivery model for reliable addressed messages (PROPOSAL stage R1, SIMULATION only).
+"""Delivery model for reliable addressed messages: the pure decisions (SIMULATION only).
 
-Status: the interface and the pure state logic. **Nothing here puts a packet on the air.** The packet contract (ACKREQ +
-DST VD text, type 6 ack, the firmware's immediate-ack request F7) belongs to ``docs/protocol/M17LINK_VD.md`` and is being
-settled with the firmware session; this module only decides *whether* a retry or a receipt wait is legitimate and *what to
-call the outcome*, using the existing message states (``core/messages.py``). It adds no wire format and no protocol.
+**Nothing here puts a packet on the air.** The packet contract is ``docs/protocol/RELIABLE_MESSAGING.md`` (PR #40; VD v1
+unchanged: ACKREQ + DST text, type 6 ack); the code that uses these decisions is ``core/reliable.py`` and
+``core/messages.py``. This module only decides *whether* a retry or a receipt wait is legitimate and *what to call the
+outcome*, using the existing message states. It adds no wire format and no protocol.
 
 Rules (operator decisions, RELIABLE_MESSAGING_PROPOSAL.md §3):
 * ordinary broadcast (@ALL) and plain SMS (type 0x05, no ack mechanism) are never retried automatically;
@@ -37,27 +37,49 @@ class Policy:
     ack_timeout_s: float = 30.0
     max_attempts: int = 3
     ack_capable: frozenset[str] = frozenset()
+    linear_window: bool = False             # contract section 5: after transmission n the window is n x ack_timeout_s
 
 
 @dataclass(frozen=True)
 class Plan:
     mode: str                               # PLAIN_SMS | VD_ACK
     reason: str
+    retries: bool = True                    # False: asks for a receipt but never repeats the text (probe, or the radio owns it)
+    owner: str = "gateway"                  # who repeats an unanswered text: "gateway" | "radio" | "none" (single owner)
+    probe: bool = False                     # the station's capability is unknown: this transmission is the question
 
 
-def plan(policy: Policy, *, dst: str, text: str, backend_can_ack: bool) -> Plan:
-    """How a message should be sent. Anything not clearly eligible stays a plain SMS (today's behaviour)."""
+def plan(policy: Policy, *, dst: str, text: str, backend_can_ack: bool, peer_acks: str | None = None,
+         retry_owner: str = "gateway", probe_unknown: bool = True) -> Plan:
+    """How a message should be sent. Anything not clearly eligible stays a plain SMS (today's behaviour).
+
+    ``peer_acks`` is the negotiated capability of the station: "yes" (an operator said so, or it acknowledged before),
+    "no" (it never did), "unknown". ``None`` keeps the earlier rule (the station must be in ``policy.ack_capable``).
+    ``retry_owner`` is the backend's: only "gateway" lets the Gateway repeat a text; "radio" means the firmware does,
+    so the Gateway sends once and only listens."""
     d = (dst or "").upper()
     if not policy.enabled:
         return Plan(PLAIN_SMS, "reliable messaging is off")
     if d in ("", "@ALL") or d.startswith("@"):
         return Plan(PLAIN_SMS, "broadcast: no receipt mechanism, never retried")
-    if d not in {s.upper() for s in policy.ack_capable}:
+    known = {s.upper() for s in policy.ack_capable}
+    if peer_acks is None:
+        peer_acks = "yes" if d in known else "no"
+    elif d in known:
+        peer_acks = "yes"
+    if peer_acks == "no":
         return Plan(PLAIN_SMS, "station not marked ack-capable")
     if not backend_can_ack:
-        return Plan(PLAIN_SMS, "this radio path cannot carry the acknowledgement exchange (firmware F7 pending)")
+        return Plan(PLAIN_SMS, "this radio path cannot carry the acknowledgement exchange")
     if len(text.encode("utf-8")) > VD_TEXT_MAX_BYTES:
         return Plan(PLAIN_SMS, f"text longer than {VD_TEXT_MAX_BYTES} bytes does not fit one VD message")
+    if peer_acks == "unknown":
+        if not probe_unknown:
+            return Plan(PLAIN_SMS, "capability of the station unknown (probing is off)")
+        return Plan(VD_ACK, "capability unknown: one probe, never repeated", retries=False, owner=retry_owner, probe=True)
+    if retry_owner != "gateway":
+        return Plan(VD_ACK, f"addressed to an ack-capable station; retries belong to the {retry_owner}", retries=False,
+                    owner=retry_owner)
     return Plan(VD_ACK, "addressed to an ack-capable station")
 
 
@@ -72,8 +94,12 @@ def next_step(policy: Policy, p: Plan, *, attempts: int, transmitted_at: float |
         return Delivery.REJECTED, "the station rejected the message"
     if transmitted_at is None:
         return Delivery.AWAITING_RECEIPT, "not transmitted yet"
-    if now - transmitted_at < policy.ack_timeout_s:
-        return Delivery.AWAITING_RECEIPT, f"waiting {policy.ack_timeout_s - (now - transmitted_at):.0f} s more"
+    window = policy.ack_timeout_s * (max(1, attempts) if policy.linear_window else 1)
+    if now - transmitted_at < window:
+        return Delivery.AWAITING_RECEIPT, f"waiting {window - (now - transmitted_at):.0f} s more"
+    if not p.retries:
+        return Delivery.RECEIPT_MISSING, ("no receipt: the text is not repeated by the gateway "
+                                          f"({'probe' if p.probe else 'the ' + p.owner + ' owns the retries'})")
     if attempts >= policy.max_attempts:
         return Delivery.RECEIPT_MISSING, f"no receipt after {attempts} tries"
     if expires_at is not None and now >= expires_at:

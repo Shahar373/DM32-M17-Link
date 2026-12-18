@@ -4,6 +4,8 @@ SIMULATION / SYNTHETIC. No radio, no real Telegram, nothing on the air. Skipped 
 (PR #39 not merged): run with PYTHONPATH=host/sdk/python:sdr:datavoice."""
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 from vgw_fakes import wait_for
 
@@ -99,3 +101,46 @@ def test_rejections_map_to_api_errors(gw):
         gw.voice.create("4X1ABC", b"\x00garbage" * 100, origin="web")
     assert e.value.code == "undecodable"
     assert gw.db.scalar("SELECT COUNT(*) FROM voice") == 0
+
+
+async def test_full_chain_with_the_real_engine_telegram_to_radio_and_back(gw):
+    """Telegram voice -> VoiceService -> m17link_dv.to_radio -> scheduler/TX gate -> the frames that went on the
+    (simulated) air -> fed back as a received call -> m17link_dv.to_telegram -> OGG. Both directions use the real modules;
+    the only simulated part is the radio. The call that comes back is about as long as the message and loses nothing."""
+    await gw.start()
+    try:
+        frames = []
+        orig = gw.backend.transmit
+
+        async def spy(f):
+            frames.append(f)
+            return await orig(f)
+        gw.backend.transmit = spy
+        v = gw.voice.create("4X1ABC", wav(2.0, seed=3), origin="telegram", author="tg:mock")
+        await wait_for(lambda: (gw.voice.get(v["id"]) or {}).get("state") == "TRANSMITTED", timeout=15, what="TRANSMITTED")
+        tx = [f for f in frames if f.kind == "voice"]
+        assert len(tx) == 1 and tx[0].voice_frames
+        # the evidence of the plan is kept (IR-S4-1) and is not a claim of playback
+        ev = gw.voice.get(v["id"])["evidence"]
+        assert ev["engine"]["name"] == "dv" and ev["engine"]["plan"]["frames"] > 0 and "played" not in str(ev).lower()
+        back = gw.voice.inbound(RxFrame("voice", "4X1ABC", "@ALL", voice_frames=tx[0].voice_frames,
+                                        voice_mode=tx[0].voice_mode, raw_id="dv:loop:1", simulated=True))
+        assert back["state"] == "RECEIVED" and back["duration_s"] == pytest.approx(2.0, abs=0.2)
+        assert back["evidence"]["engine"]["stats"]["lost"] == 0
+    finally:
+        await gw.stop()
+
+
+async def test_voice_waits_behind_the_tx_gate_and_the_limits_are_visible(make_cfg):
+    """Voice is behind the same gate as everything else: with arming enforced and nobody armed it stays QUEUED, never on the air."""
+    g = Gateway(make_cfg("dvg", voice={"engine": "dv"}, radio={"tx_enabled": True, "channel_clear_timeout_s": 0.2},
+                         simulation={"time_scale": 100.0, "enforce_arming": True}))
+    g.backend.auto_traffic = False
+    await g.start()
+    try:
+        assert g.voice.info()["max_voice_tx_seconds"] == g.cfg.radio.max_voice_tx_seconds
+        v = g.voice.create("4X1ABC", wav(1.5), origin="web")
+        await asyncio.sleep(1.5)
+        assert g.voice.get(v["id"])["state"] == "QUEUED" and not [t for t in g.backend.tx_log if t["kind"] == "voice"]
+    finally:
+        await g.stop()

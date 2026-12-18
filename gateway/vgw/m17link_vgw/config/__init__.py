@@ -140,14 +140,24 @@ class RadioCfg(_M):
 
 
 class ReliableCfg(_M):
-    """Application-side reliable addressed messaging (core/delivery.py). PROPOSAL stage R1: the interface and the state
-    model exist and are tested in simulation; **nothing sends a VD/ACKREQ packet yet** and the packet contract is
-    pending the firmware session (docs/integration/RELIABLE_MESSAGING_PROPOSAL.md, F7). Off by default."""
+    """Reliable addressed messaging, Gateway side (core/reliable.py; contract docs/protocol/RELIABLE_MESSAGING.md,
+    section 8). Off by default. SIMULATION only: only a backend that reports ``reliable_owner`` other than "none" takes
+    part (today the simulator); the Pluto, split SDR and DM32 backends send plain SMS until their transmit path can
+    carry a VD text with a gateway-chosen wire id. Even when on: broadcasts and plain SMS are never acknowledged or
+    retried, every transmission (a retry and an acknowledgement too) passes the full TX gate again, and exactly one
+    side owns the retries (``reliable_owner`` of the backend)."""
     enabled: bool = False
-    # ack window, a PLACEHOLDER until PL-16 measures receiver recovery and the peer's turnaround
-    ack_timeout_s: float = Field(30.0, ge=2.0, le=3600.0)
-    max_attempts: int = Field(3, ge=1, le=10)
-    ack_capable_stations: list[str] = []          # operator-marked; "learned from the first receipt" is an open question
+    # the first acknowledgement window; after transmission n the window is n x this (contract: 6, 12, 18 s). 6 s is the
+    # contract's figure for the single-Pluto bridge; do not shorten it without a measured end-to-end figure (PL-16)
+    ack_timeout_s: float = Field(6.0, ge=2.0, le=600.0)
+    max_attempts: int = Field(3, ge=1, le=3)                      # on-air transmissions per message (contract: 3)
+    ack_capable_stations: list[str] = []          # operator-configured capability ("yes", source "config")
+    # a station nobody knows anything about: "probe" = one transmission that asks for a receipt and never repeats it
+    # (an ack proves the capability: later messages are repeated); "plain" = ordinary SMS until an operator marks it
+    unknown_peers: Literal["probe", "plain"] = "probe"
+    no_ack_after: int = Field(2, ge=1, le=20)     # consecutive messages without any receipt -> the station is marked "no"
+    send_acks: bool = True                        # answer a VD text addressed to the gateway that asks for a receipt
+    ack_delay_s: float = Field(0.4, ge=0.0, le=5.0)   # the peer needs this long to turn its radio round (contract: 400 ms+)
 
 
 class MessagingCfg(_M):
@@ -243,6 +253,7 @@ class SimStation(_M):
     speed_mps: float = 1.4
     battery_pct: float = 95.0
     talkative: float = 1.0                   # relative message rate
+    acks: bool = True                        # answers a VD text that asks for a receipt (False: an old radio that never does)
 
     _cs = field_validator("callsign")(lambda cls, v: norm_callsign(v))
 

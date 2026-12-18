@@ -64,6 +64,7 @@ class VoiceService:
                 "engine": {"requested": self.cfg.voice.engine, "active": self.engine.name if self.engine else "builtin",
                            "note": self.engine_note},
                 "mode": self.cfg.voice.codec_mode, "max_seconds": self.cfg.voice.max_seconds,
+                "max_voice_tx_seconds": self.cfg.radio.max_voice_tx_seconds,        # the scheduler refuses a longer transmission
                 "ttl_s": self.cfg.voice.ttl_s}
 
     def recover(self) -> dict:

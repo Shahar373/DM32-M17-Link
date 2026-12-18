@@ -24,6 +24,12 @@ TEXTS_MIX = ["OK, מגיע ב-15:30", "נקודה 3 / checkpoint 3 reached", "GP
              "ערוץ 433.475 MHz תקין"]
 
 
+def text_crc(text: str) -> int:
+    """CRC-16 of a message text (the duplicate key of the contract, section 4)."""
+    import binascii
+    return binascii.crc_hqx(text.encode("utf-8"), 0xFFFF)
+
+
 def haversine_m(lat1, lon1, lat2, lon2) -> float:
     r = 6371008.8
     p1, p2 = math.radians(lat1), math.radians(lat2)
@@ -55,6 +61,8 @@ class _St:
     seq: int = 0
     heard: list = field(default_factory=list)
     gps_ok: bool = True
+    seen: set = field(default_factory=set)      # (src, wire id, crc) of VD texts already shown (duplicate suppression)
+    shown: list = field(default_factory=list)   # texts shown to this station's user, once each
 
 
 class SimWorld:
@@ -76,7 +84,9 @@ class SimWorld:
         self.pending: list[tuple[float, RxFrame]] = []        # delayed deliveries (due wall time, frame)
         self.voice_seconds = 3.0
         self.counters = {"positions": 0, "texts": 0, "voices": 0, "duplicates": 0, "invalid": 0, "delayed": 0,
-                         "out_of_order": 0, "heard": 0, "acks": 0, "acks_lost": 0}
+                         "out_of_order": 0, "heard": 0, "acks": 0, "acks_lost": 0, "vd_texts": 0, "vd_repeats": 0,
+                         "acks_never": 0}
+        self.drop_acks = 0                                     # fault injection: lose the next N acknowledgements
 
     # ---- movement -------------------------------------------------------------------------------------------
     def _move(self, st: _St, dt: float) -> None:
@@ -191,7 +201,8 @@ class SimWorld:
         old.location["lat"] -= 0.0004
         return [new, old]
 
-    def hear(self, src: str, dst: str, kind: str, text: str | None, ref: str = "") -> None:
+    def hear(self, src: str, dst: str, kind: str, text: str | None, ref: str = "", *, vd_id: int | None = None,
+             ackreq: bool = False, payload: bytes = b"") -> None:
         """A gateway transmission reached the simulated stations (all of them, or the addressed one).
 
         A station addressed directly by a text answers with an ACK for ``ref`` after 1-3 s (simulated time), with
@@ -203,6 +214,9 @@ class SimWorld:
             if dst in ("@ALL", cs):
                 st.heard.append((now, kind, text))
                 del st.heard[:-20]
+                if kind == "text" and dst == cs and vd_id is not None:
+                    self._vd_text(st, cs, src, vd_id, text or "", ackreq, now)
+                    continue
                 if kind == "text" and dst == cs and ref:
                     if self.rng.random() < self.cfg.ack_probability:
                         self.counters["acks"] += 1
@@ -211,6 +225,36 @@ class SimWorld:
                                                      rx_time=now, simulated=True, raw_id=f"ack:{cs}:{ref}")))
                     else:
                         self.counters["acks_lost"] += 1
+
+    def _vd_text(self, st: _St, cs: str, src: str, vd_id: int, text: str, ackreq: bool, now: float) -> None:
+        """A VD text addressed to a simulated station (contract section 4): shown once per (sender, id, CRC), a repeat is
+        acknowledged again as a duplicate, an old radio (``acks = False``) never acknowledges, and acknowledgements can
+        be lost (``ack_probability`` and ``drop_acks``)."""
+        self.counters["vd_texts"] += 1
+        key = (src, vd_id, text_crc(text))
+        dup = key in st.seen
+        if dup:
+            self.counters["vd_repeats"] += 1
+        else:
+            st.seen.add(key)
+            st.shown.append(text)
+        if not ackreq:
+            return
+        if not st.cfg.acks:
+            self.counters["acks_never"] += 1
+            return
+        if self.drop_acks > 0:
+            self.drop_acks -= 1
+            self.counters["acks_lost"] += 1
+            return
+        if self.rng.random() >= self.cfg.ack_probability:
+            self.counters["acks_lost"] += 1
+            return
+        self.counters["acks"] += 1
+        self.pending.append((now + self.rng.uniform(1.0, 3.0) / self.cfg.time_scale,
+                             RxFrame("ack", cs, src, ack_for=vd_id, ack_result=1 if dup else 0,
+                                     signal=self._signal(st), rx_time=now, simulated=True,
+                                     raw_id=f"vdack:{cs}:{vd_id}:{now:.3f}")))
 
     def snapshot(self) -> dict:
         return {"connected": self.connected, "internet": self.internet, "time_scale": self.cfg.time_scale,

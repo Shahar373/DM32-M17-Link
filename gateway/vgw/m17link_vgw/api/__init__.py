@@ -19,6 +19,7 @@ import time
 import zipfile
 from typing import Literal
 
+from ..config import norm_callsign
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile, WebSocket
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.exceptions import RequestValidationError
@@ -69,6 +70,10 @@ class AutonomyStart(BaseModel):
     hours: float = Field(..., gt=0, le=24)
     terms_digest: str = Field(..., max_length=64)
     confirm: str = Field(..., max_length=12)
+
+
+class ReliablePeer(BaseModel):
+    acks: str = "unknown"            # yes | no | unknown
 
 
 class DataOnlySim(BaseModel):
@@ -427,6 +432,18 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
     @app.post("/api/v1/dataonly/{ref}/cancel")
     async def dataonly_cancel(ref: str, u=Depends(admin)):
         return gw.dataonly.cancel(ref)
+
+    # ---- reliable messaging (simulation only; contract docs/protocol/RELIABLE_MESSAGING.md) --------------------------
+    @app.get("/api/v1/reliable")
+    async def reliable_info(_=Depends(viewer)):
+        return gw.reliable.info()
+
+    @app.post("/api/v1/reliable/peers/{station}")
+    async def reliable_peer(station: str, body: ReliablePeer, u=Depends(admin)):
+        try:
+            return gw.reliable.caps.set(norm_callsign(station), body.acks, "operator")
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from None
 
     # ---- location --------------------------------------------------------------------------------------------------
     @app.get("/api/v1/positions")

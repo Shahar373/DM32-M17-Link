@@ -38,6 +38,7 @@ returned, not queued twice.
 from __future__ import annotations
 
 import asyncio
+import binascii
 import hashlib
 import json
 import time
@@ -48,6 +49,7 @@ from ..events import EventBus
 from ..radio.base import RxFrame, TxFrame
 from ..radio.scheduler import RadioScheduler, TxRefused, TxRejected
 from ..storage import Database, new_id
+from .delivery import VD_ACK
 from .stations import StationService
 
 CREATED, QUEUED, TRANSMITTING, TRANSMITTED, ACKNOWLEDGED = "CREATED", "QUEUED", "TRANSMITTING", "TRANSMITTED", \
@@ -60,11 +62,11 @@ TRANSITIONS = {
     CREATED: {QUEUED, FAILED, CANCELLED},
     QUEUED: {TRANSMITTING, FAILED, EXPIRED, CANCELLED, QUEUED},
     TRANSMITTING: {TRANSMITTED, QUEUED, FAILED, DELIVERY_UNKNOWN, ACKNOWLEDGED},
-    TRANSMITTED: {ACKNOWLEDGED, QUEUED},
+    TRANSMITTED: {ACKNOWLEDGED, QUEUED, FAILED},        # QUEUED: one repeat (core/reliable.py); FAILED: the station rejected it
     FAILED: {QUEUED},
     EXPIRED: {QUEUED},
     CANCELLED: {QUEUED},
-    DELIVERY_UNKNOWN: {QUEUED, TRANSMITTED, CANCELLED},
+    DELIVERY_UNKNOWN: {QUEUED, TRANSMITTED, CANCELLED, ACKNOWLEDGED},
     ACKNOWLEDGED: set(),
     RECEIVED: set(),
 }
@@ -93,6 +95,7 @@ class MessageService:
         self.counters = {"received": 0, "duplicates": 0, "queued": 0, "transmitted": 0, "failed": 0,
                          "expired": 0, "refused_waits": 0}
         self.wait_reason = ""
+        self.reliable = None                   # core.reliable.Reliable, set by the gateway (None: plain SMS only)
 
     # ---- startup recovery ---------------------------------------------------------------------------------------
     def recover(self) -> dict:
@@ -102,6 +105,13 @@ class MessageService:
             self._set(r["id"], DELIVERY_UNKNOWN, "the gateway stopped during the transmission; it may have gone out",
                       evidence={"delivery_unknown": "restart"})
             n_unknown += 1
+        for r in self.db.all("SELECT id, evidence FROM messages WHERE direction='out' AND state=?", (TRANSMITTED,)):
+            ev = _ev(r)
+            rel = ev.get("reliable")
+            if isinstance(rel, dict) and rel.get("awaiting"):
+                rel["awaiting"] = False        # a restart never repeats anything by itself (contract section 3)
+                self._note(r["id"], "the gateway restarted while waiting for a receipt; nothing is repeated",
+                           {"reliable": rel, "delivery": "receipt_unknown"})
         n_held = 0
         if self.cfg.messaging.hold_queued_after_restart:
             n_held = self.db.execute("UPDATE messages SET held=1 WHERE state=? AND held=0", (QUEUED,)).rowcount
@@ -163,7 +173,8 @@ class MessageService:
         now = _now()
         self.db.update("messages", "id", mid, {"attempts": 0, "expires_at": now + self.cfg.messaging.ttl_s,
                                                "next_attempt_at": None, "held": 0, "error": ""})
-        self._set(mid, QUEUED, f"retry by {by}".strip())
+        # an operator's resend is a new message on the air: a new wire id (the earlier one stays in the history)
+        self._set(mid, QUEUED, f"retry by {by}".strip(), evidence={"reliable": None, "delivery": None})
         self._wake.set()
         return self.get(mid)
 
@@ -199,13 +210,17 @@ class MessageService:
         text = f.text or ""
         src = f.src.upper()
         if f.vd_id is not None:
-            key = f"in:vd:{src}:{f.vd_id}"
+            # contract section 4: sender + id + the message's own CRC-16. A retry is byte-identical and matches; a restarted
+            # sender that reuses an id for a different text does not.
+            crc = f.text_crc if f.text_crc is not None else binascii.crc_hqx(f.payload or text.encode("utf-8"), 0xFFFF)
+            key = f"in:vd:{src}:{f.vd_id}:{crc:04x}"
         else:
             bucket = int(f.rx_time // self.cfg.messaging.dedup_window_s)
             h = hashlib.sha256(f"{src}|{f.dst}|{text}".encode()).hexdigest()[:20]
             key = f"in:{src}:{h}:{bucket}"
         if self.db.one("SELECT id FROM messages WHERE dedup_key=?", (key,)):
             self.counters["duplicates"] += 1
+            self._answer(f, duplicate=True)      # shown once, but acknowledged again: the first receipt may have been lost
             return None
         # also the previous bucket (a duplicate across a bucket boundary)
         if f.vd_id is None:
@@ -233,7 +248,58 @@ class MessageService:
                 fn(m)
             except Exception:  # noqa: BLE001
                 pass
+        self._answer(f, duplicate=False)
         return m
+
+    def _answer(self, f: RxFrame, duplicate: bool) -> None:
+        """Receiver role: schedule the receipt for a VD text addressed to the gateway (core/reliable.py)."""
+        if self.reliable is not None and f.ackreq:
+            try:
+                self.reliable.responder.respond(f, duplicate)
+            except Exception as e:  # noqa: BLE001
+                self.bus.publish("log", {"level": "error", "kind": "reliable", "message": repr(e)})
+
+    def acknowledged_wire(self, src: str, wire_id: int, result: int = 0, dst: str = "") -> str:
+        """A VD ack (type 6) heard from ``src`` for ``wire_id``. Matches only a message *we* sent to *that* station with
+        *that* id; anything else is counted and ignored (contract section 8). Returns what happened."""
+        rel_svc = self.reliable
+        cs = src.upper()
+        if dst and dst.upper() not in ("", "@ALL", self.cfg.gateway.callsign.upper()):
+            return self._ignored("not_for_us")
+        rows = self.db.all("SELECT * FROM messages WHERE direction='out' AND station_id=? AND state IN (?,?,?,?) "
+                           "ORDER BY created_at DESC LIMIT 50", (cs, QUEUED, TRANSMITTING, TRANSMITTED, DELIVERY_UNKNOWN))
+        for r in rows:
+            rel = _ev(r).get("reliable")
+            if not isinstance(rel, dict) or rel.get("wire_id") != wire_id:
+                continue
+            mid = r["id"]
+            rel["awaiting"] = False
+            if rel_svc is not None:
+                rel_svc.caps.learned(cs)
+            if result == 2:
+                if rel_svc is not None:
+                    rel_svc.counters["rejected"] += 1
+                self.counters["failed"] += 1
+                self.db.update("messages", "id", mid, {"error": "rejected by the station"})
+                self._set(mid, FAILED, f"{cs} rejected the message (receipt result 2); it is never repeated",
+                          evidence={"reliable": rel, "delivery": "rejected", "ack_from": cs, "ack_result": 2})
+                return "rejected"
+            if rel_svc is not None:
+                rel_svc.counters["receipts_duplicate" if result == 1 else "receipts"] += 1
+            late = r["state"] == DELIVERY_UNKNOWN
+            self.sched.cancel(mid)             # a repeat that is queued but not on the air is withdrawn
+            self._set(mid, ACKNOWLEDGED, f"acknowledged by {cs}" + (" (duplicate: already shown there)" if result == 1 else "")
+                      + (" (late)" if late else ""),
+                      evidence={"reliable": rel, "delivery": "receipt_received", "ack_from": cs, "ack_result": result,
+                                "ack_after_transmissions": rel.get("tx", 0)}, via_receipt=True)
+            return "acknowledged"
+        # no such message, or it is already final: a repeated receipt is harmless
+        return self._ignored("no_match")
+
+    def _ignored(self, why: str) -> str:
+        if self.reliable is not None:
+            self.reliable.counters["ack_ignored"] += 1
+        return f"ignored:{why}"
 
     def acknowledged(self, src: str, ref_id: str, detail: str = "") -> bool:
         m = self.get(ref_id)
@@ -267,8 +333,57 @@ class MessageService:
             except Exception as e:  # noqa: BLE001
                 self.bus.publish("log", {"level": "error", "kind": "messages", "message": repr(e)})
 
+    def _reliable_pump(self, now: float) -> None:
+        """The ONLY place that repeats a text for lack of a receipt. A message is repeated at most ``max`` transmissions, with
+        the same wire id, only by the owner recorded at its first transmission, and only while that is still the backend's
+        owner; the "awaiting" flag is cleared before the repeat is queued, so one expired window yields one repeat."""
+        svc = self.reliable
+        if svc is None:
+            return
+        for r in self.db.all("SELECT * FROM messages WHERE direction='out' AND state=?", (TRANSMITTED,)):
+            ev = _ev(r)
+            rel = ev.get("reliable")
+            if not isinstance(rel, dict) or not rel.get("awaiting") or (rel.get("due_at") or 0) > now:
+                continue
+            mid, tx = r["id"], int(rel.get("tx", 0))
+            rel["awaiting"] = False
+            owner_ok = rel.get("owner") == "gateway" and svc.owner() == "gateway"
+            if rel.get("retries") and not owner_ok:
+                svc.counters["retry_blocked_owner"] += 1
+            if rel.get("retries") and owner_ok and tx < int(rel.get("max", 1)) and (r["expires_at"] is None
+                                                                                   or now < r["expires_at"]):
+                self.db.update("messages", "id", mid, {"attempts": 0, "next_attempt_at": None, "error": ""})
+                svc.counters["retries"] += 1
+                self._set(mid, QUEUED, f"no receipt after transmission {tx}: repeat {tx + 1} of {rel['max']} "
+                                       f"(same wire id {rel['wire_id']})", evidence={"reliable": rel, "delivery": "retry_due"})
+                self._wake.set()
+                continue
+            if rel.get("probe"):
+                why = "no receipt to the probe: the station is not known to acknowledge; the text is not repeated"
+            elif not rel.get("retries"):
+                why = f"no receipt; the {rel.get('owner')} owns the retries, the gateway does not repeat"
+            elif not owner_ok:
+                why = "no receipt; the retry owner changed, the gateway does not repeat"
+            else:
+                why = f"no receipt after {tx} transmissions (limit {rel.get('max')}) or the message expired"
+            svc.counters["missed"] += 1
+            svc.caps.missed(r["station_id"])
+            self._note(mid, why, {"reliable": rel, "delivery": "receipt_missing"})
+
+    def _note(self, mid: str, detail: str, evidence: dict) -> None:
+        """Record evidence and a log line without a state change (so no outcome hook fires again)."""
+        m = self.db.one("SELECT evidence, state FROM messages WHERE id=?", (mid,))
+        if m is None:
+            return
+        ev = json.loads(m["evidence"] or "{}")
+        ev.update(evidence)
+        self.db.update("messages", "id", mid, {"evidence": json.dumps(ev), "updated_at": _now()})
+        self._log(mid, m["state"], detail)
+        self.bus.publish("message.state", {"id": mid, "state": m["state"], "detail": detail, "message": self.get(mid)})
+
     async def process(self) -> None:
         now = _now()
+        self._reliable_pump(now)
         for r in self.db.all("SELECT id FROM messages WHERE state=? AND expires_at < ?", (QUEUED, now)):
             self._set(r["id"], EXPIRED, "time to live passed")
             self.counters["expired"] += 1
@@ -290,13 +405,38 @@ class MessageService:
             self.wait_reason = ""
             await self._send(m)
 
+    def _plan_reliable(self, m: dict) -> dict | None:
+        """The reliable record of this message (decided once, at its first transmission), or None for a plain SMS."""
+        svc = self.reliable
+        if svc is None or not svc.enabled or m["station_id"] == "@ALL":
+            return None
+        rel = _ev(m).get("reliable")
+        if isinstance(rel, dict):
+            return rel
+        p = svc.plan(m["station_id"], m["text"])
+        if p.mode != VD_ACK:
+            self._note(m["id"], p.reason, {"delivery": "not_applicable", "delivery_reason": p.reason})
+            return None
+        rel = svc.start(m["station_id"], p)
+        self._note(m["id"], f"reliable: {p.reason} (wire id {rel['wire_id']}, owner {p.owner})",
+                   {"reliable": rel, "delivery": "awaiting_receipt"})
+        return rel
+
     async def _send(self, m: dict) -> None:
         mid = m["id"]
+        rel = self._plan_reliable(m)
+        if rel is not None and int(rel.get("tx", 0)) > 0 and not (
+                rel.get("retries") and rel.get("owner") == "gateway" and self.reliable.owner() == "gateway"):
+            self._fail(mid, "not repeated: the gateway is not the retry owner")          # single-owner guard
+            return
         attempts = m["attempts"] + 1
         self.db.update("messages", "id", mid, {"attempts": attempts, "error": ""})
-        self._set(mid, TRANSMITTING, f"attempt {attempts}")
+        self._set(mid, TRANSMITTING, f"attempt {attempts}" + (f", transmission {rel['tx'] + 1} of {rel['max']}, wire id "
+                                                                f"{rel['wire_id']}" if rel else ""))
         frame = TxFrame("text", self.cfg.gateway.callsign, m["station_id"], text=m["text"], ref=mid,
                         accepted_at=m.get("created_at") or 0.0)
+        if rel is not None:
+            frame.vd_id, frame.ackreq, frame.attempt = rel["wire_id"], True, int(rel["tx"]) + 1
         try:
             res = await self.sched.submit(frame, prio=5)
         except TxRefused as e:
@@ -314,10 +454,18 @@ class MessageService:
             return
         if res.ok:
             self.counters["transmitted"] += 1
-            self._set(mid, TRANSMITTED, res.detail, evidence={"transmitted": res.evidence,
-                                                              "airtime_s": round(res.airtime_s, 3),
-                                                              "tx_started": res.started_at, "tx_ended": res.ended_at,
-                                                              "simulated": res.simulated})
+            ev = {"transmitted": res.evidence, "airtime_s": round(res.airtime_s, 3), "tx_started": res.started_at,
+                  "tx_ended": res.ended_at, "simulated": res.simulated}
+            if rel is not None:
+                rel["tx"] = int(rel["tx"]) + 1
+                rel["awaiting"] = True
+                rel["due_at"] = (res.ended_at or _now()) + self.reliable.window_s(rel["tx"])
+                ev.update({"reliable": rel, "delivery": "awaiting_receipt"})
+            cur = self.db.one("SELECT state FROM messages WHERE id=?", (mid,))
+            if cur and cur["state"] == ACKNOWLEDGED:
+                self._note(mid, "transmission finished after the receipt had arrived", {"transmitted": res.evidence})
+            else:
+                self._set(mid, TRANSMITTED, res.detail, evidence=ev)
         else:
             self._retry_or_fail(mid, attempts, m["max_attempts"], res.detail)
 
@@ -335,11 +483,15 @@ class MessageService:
         self._set(mid, FAILED, why)
 
     # ---- state ------------------------------------------------------------------------------------------------
-    def _set(self, mid: str, state: str, detail: str = "", evidence: dict | None = None) -> None:
+    def _set(self, mid: str, state: str, detail: str = "", evidence: dict | None = None, *,
+             via_receipt: bool = False) -> None:
         m = self.db.one("SELECT state, evidence FROM messages WHERE id=?", (mid,))
         if m is None:
             return
-        if state != m["state"] and state not in TRANSITIONS.get(m["state"], set()):
+        # via_receipt: a receipt for a text whose repeat is queued (QUEUED -> ACKNOWLEDGED) is the one extra edge, and only
+        # for acknowledged_wire(); every other caller still gets the strict machine
+        ok_edge = via_receipt and m["state"] == QUEUED and state == ACKNOWLEDGED
+        if state != m["state"] and not ok_edge and state not in TRANSITIONS.get(m["state"], set()):
             raise MessageError("bad_transition", f"{m['state']} -> {state}", 500)
         f = {"state": state, "updated_at": _now()}
         if evidence:
@@ -427,6 +579,14 @@ class MessageService:
 
     def held_count(self) -> int:
         return int(self.db.scalar("SELECT COUNT(*) FROM messages WHERE held=1 AND state=?", (QUEUED,)))
+
+
+def _ev(r: dict) -> dict:
+    try:
+        v = json.loads(r.get("evidence") or "{}")
+    except ValueError:
+        return {}
+    return v if isinstance(v, dict) else {}
 
 
 def _row(r: dict) -> dict:

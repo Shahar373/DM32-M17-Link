@@ -75,6 +75,9 @@ class Gateway:
         self.scheduler.tx_hooks.append(self._record_tx)
         self.stations = StationService(self.db, self.bus)
         self.messages = MessageService(cfg, self.db, self.bus, self.stations, self.scheduler)
+        from .reliable import Reliable
+        self.reliable = Reliable(cfg, self.db, self.bus, self.scheduler, self.backend)
+        self.messages.reliable = self.reliable
         self.voice = VoiceService(cfg, self.db, self.bus, self.stations, self.scheduler)
         self.dataonly = DataOnlyService(cfg, self.bus)
         self.location = LocationService(cfg, self.db, self.bus, self.stations)
@@ -161,6 +164,7 @@ class Gateway:
         await self.messages.stop()
         await self.voice.stop()
         await self.dataonly.stop()
+        await self.reliable.stop()
         await self.network.stop()
         await self.scheduler.stop()
         if self._claim_task:
@@ -224,6 +228,9 @@ class Gateway:
                 ref = f.payload.decode("ascii", "replace") if f.payload else None
                 if ref:
                     self.messages.acknowledged(f.src, ref)
+                elif f.ack_for is not None:
+                    # a VD ack for a wire id the gateway chose (core/reliable.py); wrong sender or id is ignored
+                    self.messages.acknowledged_wire(f.src, f.ack_for, f.ack_result or 0, f.dst)
             else:
                 self.backend.counters["rx_invalid"] += 1
         except Exception as e:  # noqa: BLE001
