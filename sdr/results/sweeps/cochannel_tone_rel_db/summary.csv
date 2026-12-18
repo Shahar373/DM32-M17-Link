@@ -1,0 +1,11 @@
+sweep,param,value,receiver,trials,transmissions,decoded_ok,success_rate,wrong_payload,missed,duplicates,crc_fail,lsf_fail,sync_time_ms_median,decode_latency_ms_median,x_realtime,ci95_lo,ci95_hi
+cochannel_tone_rel_db,interferers,"[{'kind': 'tone', 'offset_hz': 300, 'rel_db': -20}]",baseline,50,50,50,1.0,0,0,0,0,0,42.48,31.21,42.6,0.9286,1.0
+cochannel_tone_rel_db,interferers,"[{'kind': 'tone', 'offset_hz': 300, 'rel_db': -20}]",modem,50,50,50,1.0,0,0,0,0,0,42.57,110.94,30.3,0.9286,1.0
+cochannel_tone_rel_db,interferers,"[{'kind': 'tone', 'offset_hz': 300, 'rel_db': -10}]",baseline,50,50,50,1.0,0,0,0,0,0,42.49,17.62,43.6,0.9286,1.0
+cochannel_tone_rel_db,interferers,"[{'kind': 'tone', 'offset_hz': 300, 'rel_db': -10}]",modem,50,50,50,1.0,0,0,0,0,0,42.58,60.5,30.0,0.9286,1.0
+cochannel_tone_rel_db,interferers,"[{'kind': 'tone', 'offset_hz': 300, 'rel_db': -6}]",baseline,50,50,50,1.0,0,0,0,1,0,42.49,121.31,44.3,0.9286,1.0
+cochannel_tone_rel_db,interferers,"[{'kind': 'tone', 'offset_hz': 300, 'rel_db': -6}]",modem,50,50,50,1.0,0,0,0,0,0,42.58,141.07,30.6,0.9286,1.0
+cochannel_tone_rel_db,interferers,"[{'kind': 'tone', 'offset_hz': 300, 'rel_db': -3}]",baseline,50,50,50,1.0,0,0,0,0,0,42.49,62.75,43.5,0.9286,1.0
+cochannel_tone_rel_db,interferers,"[{'kind': 'tone', 'offset_hz': 300, 'rel_db': -3}]",modem,50,50,50,1.0,0,0,0,0,0,42.58,125.8,30.5,0.9286,1.0
+cochannel_tone_rel_db,interferers,"[{'kind': 'tone', 'offset_hz': 300, 'rel_db': 0}]",baseline,50,50,50,1.0,0,0,0,0,0,42.49,115.97,44.9,0.9286,1.0
+cochannel_tone_rel_db,interferers,"[{'kind': 'tone', 'offset_hz': 300, 'rel_db': 0}]",modem,50,50,50,1.0,0,0,0,1,0,42.57,151.24,31.5,0.9286,1.0

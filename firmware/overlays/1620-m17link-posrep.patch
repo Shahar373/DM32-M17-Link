@@ -1,0 +1,222 @@
+diff --git a/config/features.mk b/config/features.mk
+index e2d18cf7..b4405011 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -777,6 +777,12 @@ CONFIG_M17LINK_INBOX_ALL ?= n
+ # and CONFIG_M17LINK_MENU
+ CONFIG_M17LINK_OWN_M17_INBOX ?= n
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_OWN_M17_INBOX)),-DCONFIG_M17LINK_OWN_M17_INBOX=1)
++# DM32-M17-Link (post-RC1, overlay 1620): automatic position reports (docs/post-rc1/HANDHELD_GPS_REPORTING.md). The
++# M17 > Sharing screen gets "Automatic position" (every 1-10 min) and "When I move" (50-500 m). A report is one VD
++# location packet to everyone, sent only while Location sharing is also on, only from a fresh fix of the radio's own
++# GPS. Both settings are off at every power-up and never stored. Needs CONFIG_M17LINK_APPS and CONFIG_M17LINK_MENU
++CONFIG_M17LINK_POSREP ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_POSREP)),-DCONFIG_M17LINK_POSREP=1 -DM17L_APPS_POSREP=1)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_NOTICES)),-DCONFIG_M17LINK_NOTICES=1)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_LINKQ)),-DCONFIG_M17LINK_LINKQ=1)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_QUICK_EDIT)),-DCONFIG_M17LINK_QUICK_EDIT=1)
+diff --git a/core/config.h b/core/config.h
+index b944df70..18e3b964 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -461,6 +461,15 @@
+ #if CONFIG_M17LINK_OWN_M17_INBOX && !(CONFIG_M17LINK_APPS && CONFIG_M17LINK_MENU)
+ #error "CONFIG_M17LINK_OWN_M17_INBOX needs CONFIG_M17LINK_APPS and CONFIG_M17LINK_MENU"
+ #endif
++#ifndef CONFIG_M17LINK_POSREP
++#define CONFIG_M17LINK_POSREP	0
++#endif
++#if CONFIG_M17LINK_POSREP && !(CONFIG_M17LINK_APPS && CONFIG_M17LINK_MENU)
++#error "CONFIG_M17LINK_POSREP needs CONFIG_M17LINK_APPS and CONFIG_M17LINK_MENU"
++#endif
++#if CONFIG_M17LINK_POSREP && CONFIG_M17LINK_RX_ONLY
++#error "CONFIG_M17LINK_POSREP transmits: not in an RX-only image"
++#endif
+ #ifndef CONFIG_M17LINK_INBOX_ALL
+ #define CONFIG_M17LINK_INBOX_ALL	0
+ #endif
+diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
+index 3f5704a9..945a1683 100644
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -1134,6 +1134,36 @@ msgctxt "M17A_SET_BODY"
+ msgid "Position and battery go only inside your own 1600 voice transmissions, and only while on. Receipts too: the radio never transmits by itself. All off at power-up."
+ msgstr "מיקום וסוללה נשלחים רק בתוך שידורי הקול שלך ב-1600, ורק כשהם פועלים. גם אישורי קבלה: המכשיר לעולם לא משדר מעצמו. הכול כבוי בהדלקה."
+ 
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_SET_BODY_AUTO"
++msgid "Position, battery and receipts go inside your own 1600 voice transmissions, and only while on. Automatic position and When I move make the radio transmit your GPS position by itself, to everyone, while Share my position is on. All off at power-up."
++msgstr "מיקום, סוללה ואישורים: רק בשידורי הקול שלך ב-1600. מיקום אוטומטי ובתזוזה: המכשיר משדר מעצמו את מיקומו לכולם כשהשיתוף פועל. הכול כבוי בהדלקה."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_SET_AUTO"
++msgid "Automatic position"
++msgstr "מיקום אוטומטי"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_SET_MOVE"
++msgid "When I move"
++msgstr "בתזוזה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_SET_AUTO_EVERY"
++msgid "every"
++msgstr "כל"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_UNIT_MIN"
++msgid "min"
++msgstr "דק'"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_UNIT_M"
++msgid "m"
++msgstr "מ'"
++
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_TITLE_SET"
+ msgid "Sharing"
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 937d4a73..dfa0398d 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -2976,7 +2976,7 @@ uiSimNext: ATEST_LEVEL = 3
+ uiSimNext: $(M17L_SIM_DEPS) $(CORE)/m17link/m17link_m17menu.c $(CORE)/ui/m17l_boot.c $(CORE)/ui/m17l_e3_heard.h \
+ 		$(ATEST_SIM_SRC) $(ROOT)/m17link_apps/m17l_atest.h $(DEVDIAG_UI) $(CORE)/m17link/m17link_devdiag.h sim/m17l_devdiag_sim.c
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
+-		-DCONFIG_M17LINK_OWN_M17_INBOX=1 $(DEVDIAG_UI) -lm
++		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_POSREP=1 -DM17L_APPS_POSREP=1 $(DEVDIAG_UI) -lm
+ run: run-m17l-next
+ run-m17l-next: uiSimNext
+ 	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17 m17msg:N0CALL,שלום_מהטלגרם,0 expect:shows=שלום_מהטלגרם expect:shows=Message_from_N0CALL ctx expect:screen=m17a-read expect:shows=שלום_מהטלגרם" > /dev/null
+@@ -2986,6 +2986,16 @@ run-m17l-next: uiSimNext
+ 	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17 m17msg:N0CALL,שלום,0 wait:9000 ok expect:screen=hub expect:hides=DMR_messages_1_new" > /dev/null
+ 	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17 msg:9991234,Hello_DMR expect:shows=Hello_DMR ctx expect:screen=message expect:shows=Hello_DMR" > /dev/null
+ 	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17 m17msg:N0CALL,Plain_English,0 expect:shows=Plain_English ctx expect:screen=m17a-read" > /dev/null
++	# post-RC1 (overlay 1620, CONFIG_M17LINK_POSREP): automatic position reports. Off at power-up even with a fix; the
++	# automatic setting alone sends nothing; with sharing on: the first report at once, then every minute, or on 50 m
++	# of movement; never a stale, typed-in or missing fix; never during a transmission; nothing more once sharing is off
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings wait:65000 expect:m17a_locs=0 expect:m17a_posrep=off" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings down expect:focusvalue=Off ok expect:focusvalue=every_1_min wait:65000 expect:m17a_locs=0 up ok expect:focusvalue=ON wait:1500 expect:m17a_locs=1 wait:58000 expect:m17a_locs=1 wait:3000 expect:m17a_locs=2" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings ok down down ok expect:focusvalue=50_m wait:1500 expect:m17a_locs=1 wait:600000 expect:m17a_locs=1 m17apps:gps,32.0863,34.7818 wait:1500 expect:m17a_locs=2" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 m17apps:gpsstale wait:11000 dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings ok down ok wait:3000 expect:m17a_locs=0 expect:m17a_posrep=stale m17apps:gps,32.0853,34.7818 wait:1500 expect:m17a_locs=1" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 m17apps:gpstyped dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings ok down ok wait:3000 expect:m17a_locs=0 expect:m17a_posrep=no_fix m17apps:nogps wait:2000 expect:m17a_posrep=no_fix" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 m17apps:ptt dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings ok down ok wait:3000 expect:m17a_locs=0 expect:m17a_posrep=tx_blocked m17apps:unptt wait:1500 expect:m17a_locs=1" > /dev/null
++	./uiSimNext --geom 240x320 --map D --out out/m17l-next.png --script "m17apps:gps,32.0853,34.7818 dlmode:m17 ok 8 6 down down down down ok expect:screen=m17a-settings ok down ok wait:1500 expect:m17a_locs=1 up ok expect:focusvalue=Off wait:120000 expect:m17a_locs=1 expect:m17a_posrep=off" > /dev/null
+ run-m17l-rc1: uiSimRC1
+ 	./uiSimRC1 --geom 240x320 --map D --out out/m17l-rc1.png --script "ok 8 expect:screen=m17p-menu expect:shows=Audio_Test expect:shows=Device_info" > /dev/null
+ 	./uiSimRC1 --geom 240x320 --map D --out out/m17l-rc1.png --script "dlmode:m17 ok 8 8 expect:screen=m17a-atest expect:shows=Microphone back expect:screen=m17p-menu back back expect:screen=home" > /dev/null
+diff --git a/tests/host/sim/m17l_apps_sim.c b/tests/host/sim/m17l_apps_sim.c
+index ffb0bc7c..d2e2c2ff 100644
+--- a/tests/host/sim/m17l_apps_sim.c
++++ b/tests/host/sim/m17l_apps_sim.c
+@@ -29,6 +29,12 @@
+ //   m17apps:nodst                    the newest received message's destination is not recorded (an older image)
+ //   m17apps:restart                  the messenger's save image is written and read back, as a restart with a
+ //                                    working store would do (stamps and radio reasons are not in the image)
++//   m17apps:gps,<lat>,<lon>		  (CONFIG_M17LINK_POSREP) the radio's GPS has a fix there, kept fresh
++//   m17apps:gpsstale				 the GPS stops updating: the fix ages from now on
++//   m17apps:gpstyped				 the position is the typed-in (fixed) one, not the receiver's
++//   m17apps:nogps					no position at all
++//   expect:m17a_locs=<n>			 automatic location reports the radio was given (VD location packets to all)
++//   expect:m17a_posrep=<decision>	the last automatic report decision (m17l_apps_posrep_name: off, no fix, ...)
+ //   expect:m17a_layout=0            the layout check found nothing on the screen drawn last (problems on stderr)
+ //   expect:m17a_cv_<key>=<v>        the Chats' local state (m17a_chats_expect in core/m17link/m17link_ui.c)
+ #include "m17l_rf_apps.h"
+@@ -44,6 +50,10 @@ static struct {
+ 	uint8_t last[M17L_APPS_PKT_MAX];
+ 	size_t last_len;
+ 	uint32_t tuned_hz, scope_hz;
++	bool gps, gps_typed, gps_stale;	// CONFIG_M17LINK_POSREP: a synthetic GPS
++	int32_t gps_lat, gps_lon;
++	uint32_t gps_ms;
++	unsigned locs;
+ } as_sim;
+ 
+ static uint64_t as_addr(const char *c)
+@@ -65,6 +75,13 @@ static uint32_t as_send(void *ctx, uint64_t dst, uint8_t type, const uint8_t *da
+ 		return 0;
+ 	}
+ 	as_sim.sends++;
++#if CONFIG_M17LINK_POSREP
++	{
++		m17l_vd_msg_t m;
++		if (type == 0x00 && dst == 0xFFFFFFFFFFFFull && m17l_vd_decode(data, len, &m) > 0 && m.type == M17L_VD_LOCATION)
++			as_sim.locs++;
++	}
++#endif
+ 	as_sim.last_dst = dst;
+ 	as_sim.last_type = type;
+ 	as_sim.last_len = len < sizeof as_sim.last ? len : sizeof as_sim.last;
+@@ -173,6 +190,22 @@ static bool as_busy(void *ctx) { (void)ctx; return m17l_rf_scope_why() != 0; }
+ 
+ m17l_apps_t *m17l_rf_apps(void) { return as_sim.started ? &as_app : NULL; }
+ 
++#if CONFIG_M17LINK_POSREP
++static bool as_pfix(void *ctx, m17l_posrep_fix_t *o)
++{
++	(void)ctx;
++	if (!as_sim.gps)
++		return false;
++	o->valid = true;
++	o->from_receiver = !as_sim.gps_typed;
++	o->fix_ms = as_sim.gps_stale ? as_sim.gps_ms : now_ms;
++	o->lat_e7 = as_sim.gps_lat;
++	o->lon_e7 = as_sim.gps_lon;
++	return true;
++}
++static bool as_ptx(void *ctx) { (void)ctx; return !as_sim.nocall && !as_sim.ptt && as_sim.done == 0; }
++#endif
++
+ void m17l_rf_apps_poll(void)
+ {
+ 	if (!as_sim.started) {
+@@ -187,6 +220,10 @@ void m17l_rf_apps_poll(void)
+ 		o.battery = as_battery;
+ 		o.voice_tx_1600 = as_voice;
+ 		o.rssi = as_rssi;
++#if CONFIG_M17LINK_POSREP
++		o.posrep_fix = as_pfix;
++		o.posrep_tx_ok = as_ptx;
++#endif
+ #if CONFIG_M17LINK_SCOPE
+ 		o.scope.tune_rx = as_tune;
+ 		o.scope.rssi = as_srssi;
+@@ -291,6 +328,20 @@ static bool m17apps_token(const char *arg)
+ 		as_sim.refuse_why = call != NULL ? as_why_named(call) : M17L_WHY_REFUSED;
+ 	} else if (strcmp(a, "fail") == 0)
+ 		as_sim.fail_why = as_why_named(call);
++#if CONFIG_M17LINK_POSREP
++	else if (strcmp(a, "gps") == 0 && call != NULL && text != NULL) {
++		as_sim.gps = true;
++		as_sim.gps_typed = as_sim.gps_stale = false;
++		as_sim.gps_lat = (int32_t)(strtod(call, NULL) * 1e7);
++		as_sim.gps_lon = (int32_t)(strtod(text, NULL) * 1e7);
++	} else if (strcmp(a, "gpsstale") == 0) {
++		as_sim.gps_stale = true;
++		as_sim.gps_ms = now_ms;
++	} else if (strcmp(a, "gpstyped") == 0)
++		as_sim.gps_typed = true;
++	else if (strcmp(a, "nogps") == 0)
++		as_sim.gps = false;
++#endif
+ 	else if (strcmp(a, "hold") == 0)
+ 		as_sim.hold = true;
+ 	else if (strcmp(a, "release") == 0)
+@@ -403,6 +454,16 @@ static bool m17apps_expect(const char *key, char *got, size_t cap)
+ 			if (*c == '_')
+ 				*c = ' ';
+ 	}
++#if CONFIG_M17LINK_POSREP
++	else if (strcmp(key, "m17a_locs") == 0)
++		snprintf(got, cap, "%u", as_sim.locs);
++	else if (strcmp(key, "m17a_posrep") == 0) {
++		snprintf(got, cap, "%s", m17l_apps_posrep_name(a != NULL ? a->pr.last : 0));
++		for (char *c = got; *c; c++)	// the script reads _ as a space
++			if (*c == '_')
++				*c = ' ';
++	}
++#endif
+ 	else if (strcmp(key, "m17a_sent") == 0)
+ 		snprintf(got, cap, "%u", a != NULL ? a->msgr.n_sent : 0u);
+ 	else if (strcmp(key, "m17a_quick_used") == 0) {

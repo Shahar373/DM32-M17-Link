@@ -218,6 +218,12 @@ void m17l_msgr_tx_result(m17l_msgr_t *m, uint32_t token, bool sent);
 void m17l_msgr_tx_result_why(m17l_msgr_t *m, uint32_t token, bool sent, uint8_t why);
 /* A locally initiated 1600 voice+data transmission starts: queue the opt-in reports (location, battery) */
 void m17l_msgr_voice_tx_start(m17l_msgr_t *m);
+#if defined(M17L_APPS_POSREP) && M17L_APPS_POSREP
+/* An automatic position report (m17l_apps.c, CONFIG_M17LINK_POSREP): one VD location message to broadcast, as an M17
+ * packet of its own. Not a message of the operator's: nothing is kept in the sent list, and a refusal is not retried
+ * here. The token from send_packet (0: refused now, or no own station address) */
+uint32_t m17l_msgr_send_location(m17l_msgr_t *m, const m17l_vd_location_t *l);
+#endif
 /* Housekeeping (UI task, any rate): voice messages the stream has carried become SENT */
 void m17l_msgr_poll(m17l_msgr_t *m);
 

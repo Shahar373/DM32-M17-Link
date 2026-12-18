@@ -1,0 +1,293 @@
+{
+ "label": "SYNTHETIC",
+ "esn0_db": 30.0,
+ "symbols_per_point": 20000,
+ "seed": 2026,
+ "two_ray": [
+  {
+   "echo_amplitude": 0.3,
+   "echo_rel_db": -10.5,
+   "delay_us": 0,
+   "delay_symbols": 0.0,
+   "discriminator": 0.0,
+   "mlse_psp_no_channel_model": 0.0
+  },
+  {
+   "echo_amplitude": 0.3,
+   "echo_rel_db": -10.5,
+   "delay_us": 10,
+   "delay_symbols": 0.048,
+   "discriminator": 0.0,
+   "mlse_psp_no_channel_model": 0.0
+  },
+  {
+   "echo_amplitude": 0.3,
+   "echo_rel_db": -10.5,
+   "delay_us": 25,
+   "delay_symbols": 0.12,
+   "discriminator": 0.0,
+   "mlse_psp_no_channel_model": 0.0
+  },
+  {
+   "echo_amplitude": 0.3,
+   "echo_rel_db": -10.5,
+   "delay_us": 50,
+   "delay_symbols": 0.24,
+   "discriminator": 0.0,
+   "mlse_psp_no_channel_model": 0.0
+  },
+  {
+   "echo_amplitude": 0.3,
+   "echo_rel_db": -10.5,
+   "delay_us": 100,
+   "delay_symbols": 0.48,
+   "discriminator": 0.0,
+   "mlse_psp_no_channel_model": 0.0
+  },
+  {
+   "echo_amplitude": 0.3,
+   "echo_rel_db": -10.5,
+   "delay_us": 150,
+   "delay_symbols": 0.72,
+   "discriminator": 0.0,
+   "mlse_psp_no_channel_model": 0.0
+  },
+  {
+   "echo_amplitude": 0.3,
+   "echo_rel_db": -10.5,
+   "delay_us": 200,
+   "delay_symbols": 0.96,
+   "discriminator": 0.0,
+   "mlse_psp_no_channel_model": 0.0
+  },
+  {
+   "echo_amplitude": 0.3,
+   "echo_rel_db": -10.5,
+   "delay_us": 250,
+   "delay_symbols": 1.2,
+   "discriminator": 0.0,
+   "mlse_psp_no_channel_model": 0.0
+  },
+  {
+   "echo_amplitude": 0.5,
+   "echo_rel_db": -6.0,
+   "delay_us": 0,
+   "delay_symbols": 0.0,
+   "discriminator": 0.0,
+   "mlse_psp_no_channel_model": 0.0
+  },
+  {
+   "echo_amplitude": 0.5,
+   "echo_rel_db": -6.0,
+   "delay_us": 10,
+   "delay_symbols": 0.048,
+   "discriminator": 0.0,
+   "mlse_psp_no_channel_model": 0.0
+  },
+  {
+   "echo_amplitude": 0.5,
+   "echo_rel_db": -6.0,
+   "delay_us": 25,
+   "delay_symbols": 0.12,
+   "discriminator": 0.0,
+   "mlse_psp_no_channel_model": 0.0
+  },
+  {
+   "echo_amplitude": 0.5,
+   "echo_rel_db": -6.0,
+   "delay_us": 50,
+   "delay_symbols": 0.24,
+   "discriminator": 0.0,
+   "mlse_psp_no_channel_model": 0.0
+  },
+  {
+   "echo_amplitude": 0.5,
+   "echo_rel_db": -6.0,
+   "delay_us": 100,
+   "delay_symbols": 0.48,
+   "discriminator": 0.01774,
+   "mlse_psp_no_channel_model": 0.0
+  },
+  {
+   "echo_amplitude": 0.5,
+   "echo_rel_db": -6.0,
+   "delay_us": 150,
+   "delay_symbols": 0.72,
+   "discriminator": 0.04068,
+   "mlse_psp_no_channel_model": 0.0004
+  },
+  {
+   "echo_amplitude": 0.5,
+   "echo_rel_db": -6.0,
+   "delay_us": 200,
+   "delay_symbols": 0.96,
+   "discriminator": 0.03407,
+   "mlse_psp_no_channel_model": 0.0001
+  },
+  {
+   "echo_amplitude": 0.5,
+   "echo_rel_db": -6.0,
+   "delay_us": 250,
+   "delay_symbols": 1.2,
+   "discriminator": 0.02878,
+   "mlse_psp_no_channel_model": 0.0
+  },
+  {
+   "echo_amplitude": 0.7,
+   "echo_rel_db": -3.1,
+   "delay_us": 0,
+   "delay_symbols": 0.0,
+   "discriminator": 0.0,
+   "mlse_psp_no_channel_model": 0.0
+  },
+  {
+   "echo_amplitude": 0.7,
+   "echo_rel_db": -3.1,
+   "delay_us": 10,
+   "delay_symbols": 0.048,
+   "discriminator": 0.0,
+   "mlse_psp_no_channel_model": 0.0
+  },
+  {
+   "echo_amplitude": 0.7,
+   "echo_rel_db": -3.1,
+   "delay_us": 25,
+   "delay_symbols": 0.12,
+   "discriminator": 0.0,
+   "mlse_psp_no_channel_model": 0.0
+  },
+  {
+   "echo_amplitude": 0.7,
+   "echo_rel_db": -3.1,
+   "delay_us": 50,
+   "delay_symbols": 0.24,
+   "discriminator": 0.01754,
+   "mlse_psp_no_channel_model": 0.013
+  },
+  {
+   "echo_amplitude": 0.7,
+   "echo_rel_db": -3.1,
+   "delay_us": 100,
+   "delay_symbols": 0.48,
+   "discriminator": 0.09047,
+   "mlse_psp_no_channel_model": 0.07238
+  },
+  {
+   "echo_amplitude": 0.7,
+   "echo_rel_db": -3.1,
+   "delay_us": 150,
+   "delay_symbols": 0.72,
+   "discriminator": 0.18362,
+   "mlse_psp_no_channel_model": 0.12061
+  },
+  {
+   "echo_amplitude": 0.7,
+   "echo_rel_db": -3.1,
+   "delay_us": 200,
+   "delay_symbols": 0.96,
+   "discriminator": 0.15086,
+   "mlse_psp_no_channel_model": 0.08327
+  },
+  {
+   "echo_amplitude": 0.7,
+   "echo_rel_db": -3.1,
+   "delay_us": 250,
+   "delay_symbols": 1.2,
+   "discriminator": 0.1439,
+   "mlse_psp_no_channel_model": 0.07308
+  }
+ ],
+ "rayleigh_fades": [
+  {
+   "fd_hz": 1,
+   "threshold_rel_db": -5.0,
+   "p_below": 0.2711,
+   "fades_per_s": 1.027,
+   "avg_fade_ms": 263.87,
+   "avg_fade_symbols": 1266.6,
+   "frames_per_fade": 6.597
+  },
+  {
+   "fd_hz": 1,
+   "threshold_rel_db": -10.0,
+   "p_below": 0.0952,
+   "fades_per_s": 0.717,
+   "avg_fade_ms": 132.68,
+   "avg_fade_symbols": 636.9,
+   "frames_per_fade": 3.317
+  },
+  {
+   "fd_hz": 5,
+   "threshold_rel_db": -5.0,
+   "p_below": 0.2711,
+   "fades_per_s": 5.137,
+   "avg_fade_ms": 52.77,
+   "avg_fade_symbols": 253.3,
+   "frames_per_fade": 1.319
+  },
+  {
+   "fd_hz": 5,
+   "threshold_rel_db": -10.0,
+   "p_below": 0.0952,
+   "fades_per_s": 3.586,
+   "avg_fade_ms": 26.54,
+   "avg_fade_symbols": 127.4,
+   "frames_per_fade": 0.663
+  },
+  {
+   "fd_hz": 10,
+   "threshold_rel_db": -5.0,
+   "p_below": 0.2711,
+   "fades_per_s": 10.274,
+   "avg_fade_ms": 26.39,
+   "avg_fade_symbols": 126.7,
+   "frames_per_fade": 0.66
+  },
+  {
+   "fd_hz": 10,
+   "threshold_rel_db": -10.0,
+   "p_below": 0.0952,
+   "fades_per_s": 7.172,
+   "avg_fade_ms": 13.27,
+   "avg_fade_symbols": 63.7,
+   "frames_per_fade": 0.332
+  },
+  {
+   "fd_hz": 20,
+   "threshold_rel_db": -5.0,
+   "p_below": 0.2711,
+   "fades_per_s": 20.549,
+   "avg_fade_ms": 13.19,
+   "avg_fade_symbols": 63.3,
+   "frames_per_fade": 0.33
+  },
+  {
+   "fd_hz": 20,
+   "threshold_rel_db": -10.0,
+   "p_below": 0.0952,
+   "fades_per_s": 14.345,
+   "avg_fade_ms": 6.63,
+   "avg_fade_symbols": 31.8,
+   "frames_per_fade": 0.166
+  },
+  {
+   "fd_hz": 50,
+   "threshold_rel_db": -5.0,
+   "p_below": 0.2711,
+   "fades_per_s": 51.372,
+   "avg_fade_ms": 5.28,
+   "avg_fade_symbols": 25.3,
+   "frames_per_fade": 0.132
+  },
+  {
+   "fd_hz": 50,
+   "threshold_rel_db": -10.0,
+   "p_below": 0.0952,
+   "fades_per_s": 35.862,
+   "avg_fade_ms": 2.65,
+   "avg_fade_symbols": 12.7,
+   "frames_per_fade": 0.066
+  }
+ ],
+ "note": "threshold_rel_db: the receiver's threshold relative to the mean SNR (mean CNR 15 dB and a 5 dB threshold -> -10 dB)"
+}

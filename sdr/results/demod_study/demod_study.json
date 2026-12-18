@@ -1,0 +1,437 @@
+{
+ "label": "SYNTHETIC",
+ "study": "uncoded symbol detection, ideal timing",
+ "symbols_per_point": 20000,
+ "block": 2000,
+ "seed": 2026,
+ "psp_residual_cfo_hz": 25.0,
+ "machine": "x86_64 3.13.18",
+ "points": [
+  {
+   "esn0_db": 4,
+   "cnr_12k5_db": -0.16,
+   "discriminator": {
+    "ser": 0.34692540322580645,
+    "ber": 0.21008064516129032,
+    "symbols": 19840
+   },
+   "mlse_genie": {
+    "ser": 0.15120967741935484,
+    "ber": 0.0908266129032258,
+    "symbols": 19840
+   },
+   "mlse_psp": {
+    "ser": 0.1738407258064516,
+    "ber": 0.1028225806451613,
+    "symbols": 19840
+   }
+  },
+  {
+   "esn0_db": 6,
+   "cnr_12k5_db": 1.84,
+   "discriminator": {
+    "ser": 0.2064516129032258,
+    "ber": 0.12018649193548388,
+    "symbols": 19840
+   },
+   "mlse_genie": {
+    "ser": 0.046723790322580644,
+    "ber": 0.02673891129032258,
+    "symbols": 19840
+   },
+   "mlse_psp": {
+    "ser": 0.057358870967741934,
+    "ber": 0.03203125,
+    "symbols": 19840
+   }
+  },
+  {
+   "esn0_db": 8,
+   "cnr_12k5_db": 3.84,
+   "discriminator": {
+    "ser": 0.09601814516129033,
+    "ber": 0.0546875,
+    "symbols": 19840
+   },
+   "mlse_genie": {
+    "ser": 0.010534274193548387,
+    "ber": 0.005997983870967742,
+    "symbols": 19840
+   },
+   "mlse_psp": {
+    "ser": 0.012550403225806452,
+    "ber": 0.006930443548387097,
+    "symbols": 19840
+   }
+  },
+  {
+   "esn0_db": 9,
+   "cnr_12k5_db": 4.84,
+   "discriminator": {
+    "ser": 0.05186491935483871,
+    "ber": 0.028729838709677418,
+    "symbols": 19840
+   },
+   "mlse_genie": {
+    "ser": 0.002772177419354839,
+    "ber": 0.0015120967741935483,
+    "symbols": 19840
+   },
+   "mlse_psp": {
+    "ser": 0.0036290322580645163,
+    "ber": 0.0019909274193548386,
+    "symbols": 19840
+   }
+  },
+  {
+   "esn0_db": 10,
+   "cnr_12k5_db": 5.84,
+   "discriminator": {
+    "ser": 0.023639112903225807,
+    "ber": 0.012978830645161291,
+    "symbols": 19840
+   },
+   "mlse_genie": {
+    "ser": 0.0007560483870967742,
+    "ber": 0.0003780241935483871,
+    "symbols": 19840
+   },
+   "mlse_psp": {
+    "ser": 0.0008568548387096774,
+    "ber": 0.0004284274193548387,
+    "symbols": 19840
+   }
+  },
+  {
+   "esn0_db": 11,
+   "cnr_12k5_db": 6.84,
+   "discriminator": {
+    "ser": 0.009223790322580645,
+    "ber": 0.004989919354838709,
+    "symbols": 19840
+   },
+   "mlse_genie": {
+    "ser": 0.00015120967741935485,
+    "ber": 7.560483870967742e-05,
+    "symbols": 19840
+   },
+   "mlse_psp": {
+    "ser": 0.00020161290322580645,
+    "ber": 0.00010080645161290323,
+    "symbols": 19840
+   }
+  },
+  {
+   "esn0_db": 12,
+   "cnr_12k5_db": 7.84,
+   "discriminator": {
+    "ser": 0.0029233870967741936,
+    "ber": 0.0016129032258064516,
+    "symbols": 19840
+   },
+   "mlse_genie": {
+    "ser": 0.0,
+    "ber": 0.0,
+    "symbols": 19840
+   },
+   "mlse_psp": {
+    "ser": 0.0,
+    "ber": 0.0,
+    "symbols": 19840
+   }
+  },
+  {
+   "esn0_db": 14,
+   "cnr_12k5_db": 9.84,
+   "discriminator": {
+    "ser": 0.00015120967741935485,
+    "ber": 7.560483870967742e-05,
+    "symbols": 19840
+   },
+   "mlse_genie": {
+    "ser": 0.0,
+    "ber": 0.0,
+    "symbols": 19840
+   },
+   "mlse_psp": {
+    "ser": 0.0,
+    "ber": 0.0,
+    "symbols": 19840
+   }
+  },
+  {
+   "esn0_db": 16,
+   "cnr_12k5_db": 11.84,
+   "discriminator": {
+    "ser": 0.0,
+    "ber": 0.0,
+    "symbols": 19840
+   },
+   "mlse_genie": {
+    "ser": 0.0,
+    "ber": 0.0,
+    "symbols": 19840
+   },
+   "mlse_psp": {
+    "ser": 0.0,
+    "ber": 0.0,
+    "symbols": 19840
+   }
+  }
+ ],
+ "esn0_needed_db": {
+  "discriminator": {
+   "0.1": 7.89,
+   "0.05": 9.05,
+   "0.01": 10.91
+  },
+  "mlse_genie": {
+   "0.1": 4.7,
+   "0.05": 5.88,
+   "0.01": 8.04
+  },
+  "mlse_psp": {
+   "0.1": 5.0,
+   "0.05": 6.18,
+   "0.01": 8.18
+  }
+ },
+ "psp_residual_cfo_tolerance": [
+  {
+   "esn0_db": 8.0,
+   "residual_cfo_hz": 0.0,
+   "ser": 0.010080645161290322
+  },
+  {
+   "esn0_db": 8.0,
+   "residual_cfo_hz": 25.0,
+   "ser": 0.01189516129032258
+  },
+  {
+   "esn0_db": 8.0,
+   "residual_cfo_hz": 50.0,
+   "ser": 0.010080645161290322
+  },
+  {
+   "esn0_db": 8.0,
+   "residual_cfo_hz": 75.0,
+   "ser": 0.016028225806451614
+  },
+  {
+   "esn0_db": 8.0,
+   "residual_cfo_hz": 100.0,
+   "ser": 0.13256048387096775
+  },
+  {
+   "esn0_db": 8.0,
+   "residual_cfo_hz": 150.0,
+   "ser": 0.18044354838709678
+  },
+  {
+   "esn0_db": 10.0,
+   "residual_cfo_hz": 0.0,
+   "ser": 0.001411290322580645
+  },
+  {
+   "esn0_db": 10.0,
+   "residual_cfo_hz": 25.0,
+   "ser": 0.0012096774193548388
+  },
+  {
+   "esn0_db": 10.0,
+   "residual_cfo_hz": 50.0,
+   "ser": 0.0006048387096774194
+  },
+  {
+   "esn0_db": 10.0,
+   "residual_cfo_hz": 75.0,
+   "ser": 0.0012096774193548388
+  },
+  {
+   "esn0_db": 10.0,
+   "residual_cfo_hz": 100.0,
+   "ser": 0.05231854838709677
+  },
+  {
+   "esn0_db": 10.0,
+   "residual_cfo_hz": 150.0,
+   "ser": 0.27288306451612904
+  }
+ ],
+ "coded": {
+  "code": "rate 1/2 K=5 (G1 0b11001, G2 0b10111), no puncturing, terminated",
+  "info_bits": 200,
+  "decoder": "soft Viterbi (hard outputs fed as +-1)",
+  "points": [
+   {
+    "esn0_db": 4,
+    "cnr_12k5_db": -0.16,
+    "discriminator_soft": {
+     "ber": 0.29056666666666664,
+     "fer": 1.0,
+     "frames": 150
+    },
+    "mlse_genie_hard": {
+     "ber": 0.07743333333333334,
+     "fer": 0.9866666666666667,
+     "frames": 150
+    },
+    "mlse_psp_hard": {
+     "ber": 0.1115,
+     "fer": 0.9933333333333333,
+     "frames": 150
+    },
+    "discriminator_hard": {
+     "ber": 0.31456666666666666,
+     "fer": 1.0,
+     "frames": 150
+    }
+   },
+   {
+    "esn0_db": 5,
+    "cnr_12k5_db": 0.84,
+    "discriminator_soft": {
+     "ber": 0.18903333333333333,
+     "fer": 1.0,
+     "frames": 150
+    },
+    "mlse_genie_hard": {
+     "ber": 0.029933333333333333,
+     "fer": 0.8466666666666667,
+     "frames": 150
+    },
+    "mlse_psp_hard": {
+     "ber": 0.047066666666666666,
+     "fer": 0.9133333333333333,
+     "frames": 150
+    },
+    "discriminator_hard": {
+     "ber": 0.22006666666666666,
+     "fer": 1.0,
+     "frames": 150
+    }
+   },
+   {
+    "esn0_db": 6,
+    "cnr_12k5_db": 1.84,
+    "discriminator_soft": {
+     "ber": 0.11013333333333333,
+     "fer": 0.9866666666666667,
+     "frames": 150
+    },
+    "mlse_genie_hard": {
+     "ber": 0.007633333333333333,
+     "fer": 0.35333333333333333,
+     "frames": 150
+    },
+    "mlse_psp_hard": {
+     "ber": 0.016166666666666666,
+     "fer": 0.6,
+     "frames": 150
+    },
+    "discriminator_hard": {
+     "ber": 0.13826666666666668,
+     "fer": 1.0,
+     "frames": 150
+    }
+   },
+   {
+    "esn0_db": 7,
+    "cnr_12k5_db": 2.84,
+    "discriminator_soft": {
+     "ber": 0.0451,
+     "fer": 0.88,
+     "frames": 150
+    },
+    "mlse_genie_hard": {
+     "ber": 0.0014333333333333333,
+     "fer": 0.06666666666666667,
+     "frames": 150
+    },
+    "mlse_psp_hard": {
+     "ber": 0.0032,
+     "fer": 0.19333333333333333,
+     "frames": 150
+    },
+    "discriminator_hard": {
+     "ber": 0.0637,
+     "fer": 0.96,
+     "frames": 150
+    }
+   },
+   {
+    "esn0_db": 8,
+    "cnr_12k5_db": 3.84,
+    "discriminator_soft": {
+     "ber": 0.0191,
+     "fer": 0.6266666666666667,
+     "frames": 150
+    },
+    "mlse_genie_hard": {
+     "ber": 0.0003,
+     "fer": 0.02666666666666667,
+     "frames": 150
+    },
+    "mlse_psp_hard": {
+     "ber": 0.0011333333333333334,
+     "fer": 0.08666666666666667,
+     "frames": 150
+    },
+    "discriminator_hard": {
+     "ber": 0.023766666666666665,
+     "fer": 0.74,
+     "frames": 150
+    }
+   },
+   {
+    "esn0_db": 9,
+    "cnr_12k5_db": 4.84,
+    "discriminator_soft": {
+     "ber": 0.0033,
+     "fer": 0.18666666666666668,
+     "frames": 150
+    },
+    "mlse_genie_hard": {
+     "ber": 0.0,
+     "fer": 0.0,
+     "frames": 150
+    },
+    "mlse_psp_hard": {
+     "ber": 0.0006666666666666666,
+     "fer": 0.04666666666666667,
+     "frames": 150
+    },
+    "discriminator_hard": {
+     "ber": 0.006066666666666666,
+     "fer": 0.29333333333333333,
+     "frames": 150
+    }
+   },
+   {
+    "esn0_db": 10,
+    "cnr_12k5_db": 5.84,
+    "discriminator_soft": {
+     "ber": 0.0004333333333333333,
+     "fer": 0.04666666666666667,
+     "frames": 150
+    },
+    "mlse_genie_hard": {
+     "ber": 0.0,
+     "fer": 0.0,
+     "frames": 150
+    },
+    "mlse_psp_hard": {
+     "ber": 0.0003,
+     "fer": 0.02666666666666667,
+     "frames": 150
+    },
+    "discriminator_hard": {
+     "ber": 0.0008,
+     "fer": 0.06666666666666667,
+     "frames": 150
+    }
+   }
+  ]
+ },
+ "wall_s": 55.8
+}

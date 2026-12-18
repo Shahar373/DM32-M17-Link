@@ -1,0 +1,146 @@
+{
+ "label": "SYNTHETIC",
+ "seed": 2026,
+ "sweeps": [
+  {
+   "sweep": "cnr",
+   "points": 22,
+   "trials": 100,
+   "wrong_payloads": 0,
+   "wall_s": 56.7
+  },
+  {
+   "sweep": "cnr_hebrew_long",
+   "points": 12,
+   "trials": 100,
+   "wrong_payloads": 0,
+   "wall_s": 47.1
+  },
+  {
+   "sweep": "cnr_1MSps",
+   "points": 14,
+   "trials": 50,
+   "wrong_payloads": 0,
+   "wall_s": 52.8
+  },
+  {
+   "sweep": "channel_bw",
+   "points": 21,
+   "trials": 100,
+   "wrong_payloads": 0,
+   "wall_s": 55.1
+  },
+  {
+   "sweep": "cfo_cnr8",
+   "points": 18,
+   "trials": 100,
+   "wrong_payloads": 0,
+   "wall_s": 47.7
+  },
+  {
+   "sweep": "cfo_cnr12",
+   "points": 16,
+   "trials": 100,
+   "wrong_payloads": 0,
+   "wall_s": 39.3
+  },
+  {
+   "sweep": "sro_ppm",
+   "points": 14,
+   "trials": 50,
+   "wrong_payloads": 0,
+   "wall_s": 17.5
+  },
+  {
+   "sweep": "fading_hz",
+   "points": 12,
+   "trials": 100,
+   "wrong_payloads": 0,
+   "wall_s": 113.2
+  },
+  {
+   "sweep": "rician_k10_fading_hz",
+   "points": 6,
+   "trials": 50,
+   "wrong_payloads": 0,
+   "wall_s": 27.9
+  },
+  {
+   "sweep": "multipath",
+   "points": 10,
+   "trials": 50,
+   "wrong_payloads": 0,
+   "wall_s": 12.2
+  },
+  {
+   "sweep": "adjacent_fm_12k5_rel_db",
+   "points": 10,
+   "trials": 50,
+   "wrong_payloads": 0,
+   "wall_s": 16.8
+  },
+  {
+   "sweep": "adjacent_m17_12k5_rel_db",
+   "points": 8,
+   "trials": 50,
+   "wrong_payloads": 0,
+   "wall_s": 10.3
+  },
+  {
+   "sweep": "cochannel_tone_rel_db",
+   "points": 10,
+   "trials": 50,
+   "wrong_payloads": 0,
+   "wall_s": 14.2
+  },
+  {
+   "sweep": "dropout_in_payload",
+   "points": 12,
+   "trials": 50,
+   "wrong_payloads": 0,
+   "wall_s": 29.8
+  },
+  {
+   "sweep": "dc_offset",
+   "points": 8,
+   "trials": 33,
+   "wrong_payloads": 0,
+   "wall_s": 5.8
+  },
+  {
+   "sweep": "iq_imbalance_db",
+   "points": 6,
+   "trials": 33,
+   "wrong_payloads": 0,
+   "wall_s": 4.5
+  },
+  {
+   "sweep": "clipping",
+   "points": 6,
+   "trials": 33,
+   "wrong_payloads": 0,
+   "wall_s": 4.5
+  },
+  {
+   "sweep": "phase_noise_deg_rms",
+   "points": 8,
+   "trials": 33,
+   "wrong_payloads": 0,
+   "wall_s": 6.7
+  },
+  {
+   "sweep": "chunking",
+   "points": 10,
+   "trials": 20,
+   "wrong_payloads": 0,
+   "wall_s": 33.9
+  },
+  {
+   "sweep": "corpus",
+   "points": 30,
+   "trials": 20,
+   "wrong_payloads": 0,
+   "wall_s": 18.3
+  }
+ ]
+}

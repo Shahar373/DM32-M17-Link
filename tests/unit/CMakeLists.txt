@@ -26,6 +26,8 @@ target_include_directories(test_m17link_port PRIVATE ${PROJECT_SOURCE_DIR}/firmw
 target_link_libraries(test_m17link_port PRIVATE m17link_kiss)
 add_test(NAME m17link_port_unit COMMAND test_m17link_port)
 set(M17L_APPS ${PROJECT_SOURCE_DIR}/firmware/apps)
+set(M17L_APPS_SRC_LIB ${M17L_APPS}/m17l_vd.c ${M17L_APPS}/m17l_msgr.c ${M17L_APPS}/m17l_quick.c ${M17L_APPS}/m17l_qsync.c ${M17L_APPS}/m17l_lq.c
+  ${M17L_APPS}/m17l_store.c ${M17L_APPS}/m17l_log.c ${M17L_APPS}/m17l_lt.c ${M17L_APPS}/m17l_scope.c ${M17L_APPS}/m17l_apps.c)
 set(M17L_APPS_SRC test_m17l_apps.c ${M17L_APPS}/m17l_vd.c ${M17L_APPS}/m17l_msgr.c ${M17L_APPS}/m17l_quick.c ${M17L_APPS}/m17l_qsync.c ${M17L_APPS}/m17l_lq.c
   ${M17L_APPS}/m17l_store.c ${M17L_APPS}/m17l_log.c ${M17L_APPS}/m17l_lt.c ${M17L_APPS}/m17l_scope.c ${M17L_APPS}/m17l_apps.c)
 add_executable(test_m17l_apps ${M17L_APPS_SRC})
@@ -78,3 +80,13 @@ add_executable(test_m17l_location_v2 ${M17L_LOC_SRC})
 target_include_directories(test_m17l_location_v2 PRIVATE ${M17L_APPS})
 target_compile_definitions(test_m17l_location_v2 PRIVATE M17L_VD_LOC_V2=1)
 add_test(NAME m17l_location_v2_unit COMMAND test_m17l_location_v2)
+# Automatic position reports (post-RC1 proposal, docs/post-rc1/HANDHELD_GPS_REPORTING.md): a pure decision function, host only
+add_executable(test_m17l_posrep test_m17l_posrep.c ${PROJECT_SOURCE_DIR}/firmware/apps/m17l_posrep.c)
+target_include_directories(test_m17l_posrep PRIVATE ${PROJECT_SOURCE_DIR}/firmware/apps)
+add_test(NAME m17l_posrep_unit COMMAND test_m17l_posrep)
+
+# Automatic position reports bound into the apps service (CONFIG_M17LINK_POSREP, post-RC1)
+add_executable(test_m17l_apps_posrep test_m17l_apps_posrep.c ${M17L_APPS_SRC_LIB} ${M17L_APPS}/m17l_posrep.c)
+target_include_directories(test_m17l_apps_posrep PRIVATE ${M17L_APPS})
+target_compile_definitions(test_m17l_apps_posrep PRIVATE M17L_APPS_POSREP=1)
+add_test(NAME m17l_apps_posrep_unit COMMAND test_m17l_apps_posrep)

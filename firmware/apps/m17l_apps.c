@@ -38,6 +38,109 @@ static uint8_t a_why(void *c) { m17l_apps_t *a = c; return a->ops.packet_why != 
 static bool a_loc(void *c, m17l_vd_location_t *o) { m17l_apps_t *a = c; return a->ops.location != NULL && a->ops.location(a->ops.ctx, o); }
 static bool a_bat(void *c, m17l_vd_battery_t *o) { m17l_apps_t *a = c; return a->ops.battery != NULL && a->ops.battery(a->ops.ctx, o); }
 
+/* ---- automatic position reports (CONFIG_M17LINK_POSREP) ---- */
+#if M17L_APPS_POSREP
+static const uint16_t PR_EVERY_S[M17L_POSREP_EVERY_N] = {0u, 60u, 120u, 300u, 600u};
+static const uint16_t PR_MOVE_M[M17L_POSREP_MOVE_N] = {0u, 50u, 100u, 250u, 500u};
+
+uint16_t m17l_apps_posrep_every_s(uint8_t every) { return every < M17L_POSREP_EVERY_N ? PR_EVERY_S[every] : 0u; }
+uint16_t m17l_apps_posrep_move_m(uint8_t move) { return move < M17L_POSREP_MOVE_N ? PR_MOVE_M[move] : 0u; }
+
+const char *m17l_apps_posrep_name(uint8_t d)
+{
+    static const char *const n[] = {"wait", "off", "no_fix", "stale", "too_soon", "tx_blocked", "send_first",
+                                    "send_moved", "send_periodic"};
+    return d < sizeof n / sizeof n[0] ? n[d] : "?";
+}
+
+static void pr_forget(m17l_apps_posrep_t *p)
+{
+    uint32_t failed = p->failed;
+    uint8_t every = p->every, move = p->move;
+    memset(p, 0, sizeof *p);
+    p->every = every;
+    p->move = move;
+    p->failed = failed;
+    p->last = M17L_POSREP_DISABLED;
+}
+
+void m17l_apps_posrep_set(m17l_apps_t *a, uint8_t every, uint8_t move)
+{
+    a->pr.every = every < M17L_POSREP_EVERY_N ? every : 0u;
+    a->pr.move = move < M17L_POSREP_MOVE_N ? move : 0u;
+}
+
+/* The radio's verdict on the report in flight: a report it did not send is not counted as the last one, and the next
+ * try waits the minimum interval (a busy channel is not hammered) */
+static void pr_result(m17l_apps_t *a, bool sent, uint32_t now)
+{
+    m17l_apps_posrep_t *p = &a->pr;
+    p->tok = 0;
+    if (sent)
+        return;
+    p->r.have_last = p->undo_have;
+    p->r.last_ms = p->undo_ms;
+    p->r.last_lat_e7 = p->undo_lat;
+    p->r.last_lon_e7 = p->undo_lon;
+    if (p->r.sent != 0)
+        p->r.sent--;
+    p->failed++;
+    p->hold_until_ms = (now + M17L_POSREP_MIN_S * 1000u) | 1u;
+}
+
+/* Once a second (UI task). Noinline: its locals stay off the poll's frame when nothing is due */
+#if defined(_MSC_VER)
+#define M17L_NOINLINE __declspec(noinline)
+#else
+#define M17L_NOINLINE __attribute__((noinline))
+#endif
+static M17L_NOINLINE void pr_tick(m17l_apps_t *a, uint32_t now)
+{
+    m17l_apps_posrep_t *p = &a->pr;
+    bool on = a->msgr.set.share_location && (p->every != 0u || p->move != 0u);
+    if (!on) {
+        if (p->active || p->last != M17L_POSREP_DISABLED)
+            pr_forget(p);       /* a report in flight is left to the radio; its result is no longer ours */
+        return;
+    }
+    p->active = true;
+    if (p->tok != 0u || (uint32_t)(now - p->check_ms) < M17L_POSREP_CHECK_MS)
+        return;
+    p->check_ms = now;
+    if (p->hold_until_ms != 0u) {
+        if ((int32_t)(now - p->hold_until_ms) < 0)
+            return;
+        p->hold_until_ms = 0;
+    }
+    m17l_posrep_fix_t f;
+    memset(&f, 0, sizeof f);
+    bool have = a->ops.posrep_fix != NULL && a->ops.posrep_fix(a->ops.ctx, &f);
+    m17l_posrep_cfg_t cfg = {M17L_POSREP_MIN_S, PR_EVERY_S[p->every], PR_MOVE_M[p->move], M17L_POSREP_STALE_S};
+    bool tx_ok = a->ops.posrep_tx_ok != NULL && a->ops.posrep_tx_ok(a->ops.ctx);
+    bool low = a->ops.battery_low != NULL && a->ops.battery_low(a->ops.ctx);
+    m17l_posrep_decision_t d = m17l_posrep_check(&p->r, &cfg, have ? &f : NULL, true, tx_ok, low, now);
+    p->last = (uint8_t)d;
+    if (!m17l_posrep_is_send(d))
+        return;
+    m17l_vd_location_t l;
+    memset(&l, 0, sizeof l);
+    l.lat_e7 = f.lat_e7;
+    l.lon_e7 = f.lon_e7;
+    uint32_t tok = m17l_msgr_send_location(&a->msgr, &l);
+    if (tok == 0u) {
+        p->failed++;
+        p->hold_until_ms = (now + M17L_POSREP_MIN_S * 1000u) | 1u;
+        return;
+    }
+    p->undo_have = p->r.have_last;
+    p->undo_ms = p->r.last_ms;
+    p->undo_lat = p->r.last_lat_e7;
+    p->undo_lon = p->r.last_lon_e7;
+    m17l_posrep_sent(&p->r, &f, now);
+    p->tok = tok;
+}
+#endif
+
 void m17l_apps_init(m17l_apps_t *a, const m17l_apps_ops_t *ops)
 {
     memset(a, 0, sizeof *a);
@@ -50,6 +153,9 @@ void m17l_apps_init(m17l_apps_t *a, const m17l_apps_ops_t *ops)
     m17l_lt_init(&a->lt, &lo);
 #if M17L_APPS_SCOPE
     m17l_scope_init(&a->scope, &a->ops.scope);
+#endif
+#if M17L_APPS_POSREP
+    a->pr.last = M17L_POSREP_DISABLED;
 #endif
 #if !M17L_APPS_NO_PERSIST
     if (a->ops.load != NULL) {
@@ -204,8 +310,15 @@ void m17l_apps_poll(m17l_apps_t *a)
     uint32_t tok;
     bool sent;
     if (a->ops.packet_result != NULL && a->ops.packet_result(a->ops.ctx, &tok, &sent)) {
-        m17l_msgr_tx_result(&a->msgr, tok, sent);     /* a failure's reason: the msgr asks a_why */
-        a->dirty = true;
+#if M17L_APPS_POSREP
+        if (a->pr.tok != 0u && tok == a->pr.tok)
+            pr_result(a, sent, now);
+        else
+#endif
+        {
+            m17l_msgr_tx_result(&a->msgr, tok, sent);     /* a failure's reason: the msgr asks a_why */
+            a->dirty = true;
+        }
     }
     /* the operator's own 1600 voice transmission began: opt-in reports ride on it */
     bool vtx = a->ops.voice_tx_1600 != NULL && a->ops.voice_tx_1600(a->ops.ctx);
@@ -222,6 +335,9 @@ void m17l_apps_poll(m17l_apps_t *a)
         a->c.txq_hwm = (uint8_t)q;
 #if M17L_APPS_SCOPE
     m17l_scope_tick(&a->scope, now, a->ops.scope_busy != NULL && a->ops.scope_busy(a->ops.ctx));
+#endif
+#if M17L_APPS_POSREP
+    pr_tick(a, now);
 #endif
     if (a->dirty) {
         if (a->dirty_ms == 0)
@@ -344,6 +460,16 @@ void m17l_apps_view(const m17l_apps_t *a, m17l_kv_fn kv, void *ctx)
     kvu(kv, ctx, "apps.vd_txq_hwm", a->c.txq_hwm);
     kv(ctx, "apps.share_location", a->msgr.set.share_location ? "1" : "0");
     kv(ctx, "apps.share_battery", a->msgr.set.share_battery ? "1" : "0");
+#if M17L_APPS_POSREP
+    kvu(kv, ctx, "posrep.every_s", m17l_apps_posrep_every_s(a->pr.every));
+    kvu(kv, ctx, "posrep.move_m", m17l_apps_posrep_move_m(a->pr.move));
+    kv(ctx, "posrep.last", m17l_apps_posrep_name(a->pr.last));
+    kvu(kv, ctx, "posrep.sent", a->pr.r.sent);
+    kvu(kv, ctx, "posrep.failed", a->pr.failed);
+    kvu(kv, ctx, "posrep.blocked", a->pr.r.blocked);
+    kvu(kv, ctx, "posrep.stale", a->pr.r.stale);
+    kvu(kv, ctx, "posrep.no_fix", a->pr.r.no_fix);
+#endif
     kv(ctx, "apps.receipts", a->msgr.set.receipts ? "1" : "0");
     kv(ctx, "apps.storage", M17L_APPS_NO_PERSIST ? "ram" : a->ops.save != NULL ? "store" : "ram");
     static const char *const lts[] = {"idle", "running", "done", "stopped"};
