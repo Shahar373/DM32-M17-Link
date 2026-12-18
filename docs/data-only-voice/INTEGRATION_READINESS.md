@@ -23,3 +23,9 @@ storage, history and audio files belong to the Gateway and Telegram.
 3. **C-SKY cost**: firmware session builds `m17l_aplmin.c` with the pinned toolchain and reports flash/RAM/`m17_stack` (IR-S4-3).
 4. **Pi**: operator runs `datavoice/pi/run_pi_validation.sh` on the Pi and returns the zip (Hebrew steps in `PI_INSTALL_HE.md`).
 5. **Radio**: the Hebrew physical checklist (`HARDWARE_CHECKLIST_HE.md`) is the only route to HARDWARE_VERIFIED.
+
+## CI evidence (GitHub Actions, commit f453ad1)
+- `datavoice-ci.yml` / `suite (3.12)` and `suite (3.13)` (Ubuntu x86_64): **132 collected, 132 executed, 0 skipped**, guard ok.
+- `debian13-arm64` (`debian:trixie` container on an ARM64 runner, **aarch64, Python 3.13.5**, ffmpeg 7.1.6): 132 collected,
+  131 executed, **1 skipped** (path F needs the optional radio-fx native build; allowed by `--max-skipped 1`), guard ok,
+  Pi validation script PASS. This is a CI container, **not a physical Raspberry Pi**: label HOST_VERIFIED, not PI_VERIFIED.
