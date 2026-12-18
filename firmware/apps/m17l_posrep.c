@@ -60,23 +60,46 @@ void m17l_posrep_reset(m17l_posrep_t *r)
 
 static void bump(uint32_t *c) { if (*c != UINT32_MAX) (*c)++; }
 
-m17l_posrep_decision_t m17l_posrep_check(m17l_posrep_t *r, const m17l_posrep_cfg_t *cfg, const m17l_posrep_fix_t *fix,
-                                         bool enabled, bool tx_ok, bool battery_low, uint32_t now_ms)
+/* A fix the rules can use at all: from the radio's receiver, not stale, accurate enough. Else why not */
+static m17l_posrep_decision_t usable(m17l_posrep_t *r, const m17l_posrep_cfg_t *cfg, const m17l_posrep_fix_t *fix,
+                                     uint32_t now_ms)
 {
-    if (!enabled) return M17L_POSREP_DISABLED;
     if (fix == NULL || !fix->valid || !fix->from_receiver) { bump(&r->no_fix); return M17L_POSREP_NO_FIX; }
     if ((uint32_t)(now_ms - fix->fix_ms) > (uint32_t)cfg->stale_s * 1000u) { bump(&r->stale); return M17L_POSREP_STALE; }
+    if (cfg->max_acc_m != 0u && fix->acc_m != M17L_POSREP_ACC_UNKNOWN && fix->acc_m > cfg->max_acc_m) {
+        bump(&r->poor);
+        return M17L_POSREP_POOR_ACCURACY;
+    }
+    return M17L_POSREP_WAIT;
+}
+
+m17l_posrep_decision_t m17l_posrep_check(m17l_posrep_t *r, const m17l_posrep_cfg_t *cfg, const m17l_posrep_fix_t *fix,
+                                         bool enabled, bool tx_ok, m17l_posrep_bat_t battery, uint32_t now_ms)
+{
+    if (!enabled) return M17L_POSREP_DISABLED;
+    m17l_posrep_decision_t u = usable(r, cfg, fix, now_ms);
+    if (u != M17L_POSREP_WAIT) return u;
+    if (battery >= M17L_POSREP_BAT_CRITICAL) { bump(&r->battery); return M17L_POSREP_BATTERY; }
 
     m17l_posrep_decision_t want;
     if (!r->have_last) {
         want = M17L_POSREP_SEND_FIRST;
     } else {
-        uint32_t k = battery_low ? 2u : 1u;
+        uint32_t k = battery == M17L_POSREP_BAT_LOW ? 2u : 1u;
         uint32_t since = now_ms - r->last_ms;
         /* 0 turns a trigger off: movement-only or periodic-only reporting */
-        bool moved = cfg->move_m != 0u &&
-                     m17l_posrep_distance_m(r->last_lat_e7, r->last_lon_e7, fix->lat_e7, fix->lon_e7) >= cfg->move_m;
-        bool due = cfg->max_interval_s != 0u && since >= (uint32_t)cfg->max_interval_s * 1000u * k;
+        uint32_t thr = cfg->move_m;
+        if (thr != 0u && fix->acc_m != M17L_POSREP_ACC_UNKNOWN && 2u * (uint32_t)fix->acc_m > thr) thr = 2u * fix->acc_m;
+        bool past = thr != 0u && m17l_posrep_distance_m(r->last_lat_e7, r->last_lon_e7, fix->lat_e7, fix->lon_e7) >= thr;
+        if (past) { if (r->move_seen != UINT8_MAX) r->move_seen++; } else r->move_seen = 0;
+        bool moved = past && r->move_seen >= (cfg->confirm_n != 0u ? cfg->confirm_n : 1u);
+        uint32_t period = (uint32_t)cfg->max_interval_s * 1000u * k;
+        if (cfg->still_mult > 1u && r->still_n >= (cfg->still_after != 0u ? cfg->still_after : 2u)) {
+            uint32_t cap = M17L_POSREP_STILL_MAX_S * 1000u;
+            uint64_t stretched = (uint64_t)period * cfg->still_mult;
+            period = stretched > cap && period < cap ? cap : stretched > UINT32_MAX ? UINT32_MAX : (uint32_t)stretched;
+        }
+        bool due = cfg->max_interval_s != 0u && since >= period;
         if (!moved && !due) return M17L_POSREP_WAIT;
         if (since < (uint32_t)cfg->min_interval_s * 1000u * k) return M17L_POSREP_TOO_SOON;
         want = moved ? M17L_POSREP_SEND_MOVED : M17L_POSREP_SEND_PERIODIC;
@@ -85,8 +108,22 @@ m17l_posrep_decision_t m17l_posrep_check(m17l_posrep_t *r, const m17l_posrep_cfg
     return want;
 }
 
+m17l_posrep_decision_t m17l_posrep_check_manual(m17l_posrep_t *r, const m17l_posrep_cfg_t *cfg,
+                                                const m17l_posrep_fix_t *fix, bool tx_ok, uint32_t now_ms)
+{
+    m17l_posrep_decision_t u = usable(r, cfg, fix, now_ms);
+    if (u != M17L_POSREP_WAIT) return u;
+    if (r->have_last && (uint32_t)(now_ms - r->last_ms) < M17L_POSREP_MANUAL_MIN_MS) return M17L_POSREP_TOO_SOON;
+    if (!tx_ok) { bump(&r->blocked); return M17L_POSREP_TX_BLOCKED; }
+    return M17L_POSREP_SEND_MANUAL;
+}
+
 void m17l_posrep_sent(m17l_posrep_t *r, const m17l_posrep_fix_t *fix, uint32_t now_ms)
 {
+    bool still = r->have_last &&
+                 m17l_posrep_distance_m(r->last_lat_e7, r->last_lon_e7, fix->lat_e7, fix->lon_e7) < M17L_POSREP_STILL_M;
+    if (still) { if (r->still_n != UINT8_MAX) r->still_n++; } else r->still_n = 0;
+    r->move_seen = 0;
     r->have_last = true;
     r->last_ms = now_ms;
     r->last_lat_e7 = fix->lat_e7;
