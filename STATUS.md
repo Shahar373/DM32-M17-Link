@@ -48,6 +48,9 @@ Product decision: **no stored voice on the handheld**. New, additive, host-side 
 bounded C application layer on the existing APL/DATA ONLY wire, routing and transfer-state model, Pi validation package.
 HOST_VERIFIED and SIMULATION_VERIFIED; **nothing is HARDWARE_VERIFIED** (no DM32 voice to or from the Gateway has been
 tested), nothing is linked into a firmware image, and the Pi package is PI_VERIFIED only after the operator runs it.
+The real Gateway voice adapter (PR #23 tree) and the PR #40 reliable-messaging contract are exercised in simulation only;
+the C layer is compiled for the firmware CPU (C-SKY ck803s) but not linked. Readiness per RC2-core / RC2-next / Gateway / Pi:
+[INTEGRATION_READINESS](docs/data-only-voice/INTEGRATION_READINESS.md).
 Report: [docs/data-only-voice/REPORT_HE.md](docs/data-only-voice/REPORT_HE.md) · [HANDOFF](docs/data-only-voice/HANDOFF.md).
 
 ## What is on by default

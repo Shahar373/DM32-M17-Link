@@ -50,6 +50,22 @@ type-6 ack with `acked_id`/`result`) and states what DATA ONLY needs from the sh
 caller. Proposed firmware hook: see DATA_ONLY_STANDALONE.md section 5 (nothing applied; hot file
 `firmware/scripts/build_profiles.sh` would get one new switch). Voice stays real-time: no retransmission of calls.
 
+## Reconciled with PR #40 (reliable messaging, contract 1.0) - retry ownership
+
+| Message | Owner of ack + retries | Everyone else |
+|---|---|---|
+| Handheld -> station, VD text <= 80 B, ACKREQ, DST | the **sending handheld** (PR #40: 3 copies, same bytes, 6/12/18 s, then UNKNOWN) | a relaying Gateway acknowledges and forwards **once** (dedup key src+id+type+CRC); it never retries the first hop for the handheld |
+| Gateway/Telegram -> handheld, VD text | the **Gateway** (`core/delivery.py`: <= `max_attempts` (3), same id, full TX gate each time) | the handheld only acknowledges; firmware never retries a message it received |
+| Plain SMS (type 0x05), broadcast, text > 80 B, non-ack-capable station | nobody: sent once, label "sent, no receipt" | no retry anywhere |
+| DATA ONLY / large transfer | **APL** selective ACK (`reliability.AplReliability`) | VD acks are not used for it: `f7.Owner` refuses a second owner for the same (originator, id) |
+| Voice | nobody (real time; no automatic resend) | Gateway shows "submitted/transmitted"; never "played on handheld" |
+
+Attempts count **on-air copies only**. A busy channel, a busy packet slot or a refusal by the radio is a *deferral* (2 s, <= 30), and the
+Gateway's existing radio-failure retry (`messaging.max_attempts`, for a message that never left) must not be added to the ack retries:
+use one counter. Delivered = an ack from that station for that id (result 0 or 1); a Bot API acceptance or a transmission is not.
+Differences found, not changed here (Gateway tree): fixed 30 s ack wait vs the radio's 6/12/18 s (safe, slower); `acknowledged()` accepts
+only TRANSMITTING/TRANSMITTED, so a late ack after DELIVERY_UNKNOWN is ignored (PR #40 turns UNKNOWN into DELIVERED); dedup key (G-2).
+
 ## Session 3 (SDR): read-only dependency
 
 Used as is: `ModemReceiver` events -> `VoiceAssembler` (`VoiceStream.frames`, `.stats()`), `stream_iq`, `channel`.

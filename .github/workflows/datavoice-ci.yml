@@ -58,10 +58,10 @@ jobs:
         env:
           PYTHONPATH: host/sdk/python:sdr:datavoice
           M17LINK_LIB: build/core/libm17link.so
-        run: python -m pytest -q -rs -p no:cacheprovider --junitxml=dv-junit.xml tests/datavoice
+        run: python -m pytest -q -rs -p no:cacheprovider --junitxml=dv-junit.xml tests/datavoice --ignore=tests/datavoice/test_gateway_integration.py --ignore=tests/datavoice/test_firmware_contract.py
       - name: "Guard (the tests really ran: none skipped, none missing)"
         if: always()
-        run: python datavoice/tools/ci_guard.py dv-junit.xml --min-tests 130 --max-skipped 0
+        run: python datavoice/tools/ci_guard.py dv-junit.xml --min-tests 150 --max-skipped 0
       - name: Offline validation package (same script the operator runs)
         env:
           PYTHONPATH: host/sdk/python:sdr:datavoice
@@ -97,10 +97,10 @@ jobs:
         env:
           PYTHONPATH: host/sdk/python:sdr:datavoice
           M17LINK_LIB: build/core/libm17link.so
-        run: python3 -m pytest -q -rs -p no:cacheprovider --junitxml=dv-junit.xml tests/datavoice
+        run: python3 -m pytest -q -rs -p no:cacheprovider --junitxml=dv-junit.xml tests/datavoice --ignore=tests/datavoice/test_gateway_integration.py --ignore=tests/datavoice/test_firmware_contract.py
       - name: Guard (at most the path-F test may skip)
         if: always()
-        run: python3 datavoice/tools/ci_guard.py dv-junit.xml --min-tests 129 --max-skipped 1
+        run: python3 datavoice/tools/ci_guard.py dv-junit.xml --min-tests 149 --max-skipped 1
       - name: Offline validation package on aarch64 / Debian 13
         env:
           PYTHONPATH: host/sdk/python:sdr:datavoice
@@ -112,3 +112,51 @@ jobs:
           path: |
             dv_pi_report_*.zip
             dv-junit.xml
+
+  integration:
+    # The model against the REAL trees of the open PRs: the Gateway (PR #23, feature/gateway) and the reliable-messaging
+    # firmware (PR #40, claude/reliable-messaging). Informational: it must not block this PR when one of those branches
+    # moves. Defects found there are xfail(strict) in the tests, so a fix on their side turns the run red on purpose.
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/gateway
+          path: _gateway
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/reliable-messaging
+          path: _firmware
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: System packages
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg libopus0 libcodec2-1.2 build-essential cmake
+      - name: Python packages
+        run: pip install numpy pytest pytest-asyncio httpx fastapi uvicorn pydantic python-multipart websockets pyserial
+      - name: Native core library
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build build --target m17link_core -j4
+      - name: Integration tests (real Gateway adapter and real firmware header)
+        env:
+          PYTHONPATH: host/sdk/python:sdr:datavoice
+          M17LINK_LIB: build/core/libm17link.so
+          DV_GATEWAY_TREE: _gateway
+          DV_FIRMWARE_TREE: _firmware
+        run: python -m pytest -q -rxXs -p no:cacheprovider --junitxml=dv-int-junit.xml tests/datavoice/test_gateway_integration.py tests/datavoice/test_firmware_contract.py
+      - name: Guard (nothing skipped)
+        run: python datavoice/tools/ci_guard.py dv-int-junit.xml --min-tests 10 --max-skipped 0
+      - name: "The Gateway's own dv-engine tests, with this PR's datavoice on the path"
+        working-directory: _gateway/gateway
+        env:
+          PYTHONPATH: ../../../host/sdk/python:../../../sdr:../../../datavoice:vgw
+          M17LINK_LIB: ../../../build/core/libm17link.so
+        run: python -m pytest -q -p no:cacheprovider tests/unit/test_voice_engine_dv.py tests/unit/test_voice.py tests/unit/test_delivery.py
+      - name: "The firmware's own reliable-messaging unit tests (host build, ASan/UBSan)"
+        working-directory: _firmware
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug >/dev/null
+          cmake --build build -j4 >/dev/null
+          ctest --test-dir build -R reliable --output-on-failure

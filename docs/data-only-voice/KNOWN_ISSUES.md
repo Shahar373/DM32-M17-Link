@@ -15,19 +15,34 @@
 7. **DATA ONLY is not faster than packets** in the model; it is not a throughput feature.
 8. **C layer limits:** one reassembly slot; fragment before fragment 0 is dropped; a new message evicts the old partial;
    <= 64 fragments; uniform fragments only (what `Endpoint` sends; a different fragmenter would be rejected as malformed).
-9. **Reliability policy is Session 1's:** retries, TTL and immediate ACK (F7) are open there.
+9. **Reliability policy:** PR #40 (`docs/protocol/RELIABLE_MESSAGING.md`, contract 1.0, `CONFIG_M17LINK_RELIABLE`, off by default,
+   in no shipped profile) now defines it for VD text; `dataonly/f7.py` models that contract. APL (large transfers) keeps its own
+   selective ACK; one message has exactly one owner.
 10. **Cable path:** the DM32 data line is also the PTT line; one direction at a time and no host writes during a call.
     Unverified on the DM32. Stream TX through the cable ends at 10.5 s; 30 s voice goes by IQ (Gateway radio backend).
-11. **Firmware resource costs of the C layer: cross-compiled ARM proxies only** (Cortex-M4 Thumb-2: ~2.2 KB code, <=104 B
-    stack, 788-4380 B RAM depending on `APLM_MAX_MSG`; `data/c_layer_resources.json`). The real C-SKY GCC 14.2.0 build and
-    the firmware link are NOT measured (firmware session owns `firmware/_work`; IR-S4-3). UI stack margin 640 B must be
-    re-measured with `m17_stack` after any integration.
-12. **PR #23 (Gateway) is still open**, so the Gateway integration could only be specified, not exercised.
+11. **C layer cost on the firmware's own CPU and toolchain** (csky-elf-gcc 14.2.0, `-mcpu=ck803s -Os`, fetched with the
+    pinned `fetch_toolchain.sh`): **2,376 B code, 88 B worst stack, 2,332 B RAM at `APLM_MAX_MSG=1024`** (788 B at 256).
+    **Compiled object only: not linked into any firmware image, not run on a radio.** The integrated stack/flash impact
+    (UI task margin 640 B in `m17link-preview-next`; `m17_stack` / stack gate) is the firmware session's measurement (IR-S4-3).
+12. **The Gateway (PR #23) is still open;** this PR is validated against its tree in an isolated worktree (CI job `integration`),
+    not against develop.
 13. `tools/audio-lab/build_native.sh` downloads the pinned Codec 2 sources (network); path F is skipped without it.
-14. **Multipath 200 us at 0.7 amplitude (SYNTHETIC) decodes no stream** (100 us at 0.5 and flat fading 5-100 Hz are fine).
-    Asserted as a limitation in `tests/datavoice/test_e2e.py`. A dropout of 1 s splits a call into two partial streams; an
-    interrupted transmission (no EOT) still yields the part that was on the air (48/100 frames in the sweep).
-15. **F7 is a proposal.** `dataonly/f7.py` models it (SIMULATION); no firmware implements it and Session 1's own reliable
-    messaging implementation was not found in any branch. Re-validate when F7 lands.
-16. **Gateway voice service was not exercised** (PR #23 open); the end-to-end chains use `bridge.to_radio/to_telegram`,
-    the functions the Gateway is meant to call.
+14. **Multipath (SYNTHETIC), diagnosed:** a 2-ray channel with delay near one symbol (208 us at 4800 sym/s) and echo amplitude
+    0.7 is inter-symbol interference the receiver has no equaliser for. It depends on the echo phase (200 us / 0.7: perfect at
+    135 deg, nothing decoded at 0 deg) and not on noise (45 dB CNR does not help). 0.3 keeps >= 88 % of frames at every delay
+    tried, 0.5 >= 64 %. 200 us is a 60 km path difference: not a vehicle-gateway scenario. A decision-feedback or
+    sync-word-trained equaliser would be the SDR session's work (IR-S4-7); `data/multipath_map.json` (96 cells) is the evidence.
+    **One wrong frame was delivered in 96 cells x 50 frames** (300 us / 0.7 / 180 deg): an M17 stream frame has no CRC, so FEC can
+    mis-correct under extreme ISI. For voice that is one 40 ms click; for any use that needs integrity, use packet/APL (CRC).
+15. **The reliable-messaging firmware (PR #40) is host-tested only** (86 + 19 checks, ASan/UBSan; 706,120 B flash / 176,688 B RAM
+    for `m17link-preview-reliable`, measured by that PR). Nothing was transmitted. The model in `f7.py` follows its document and its
+    header constants (test against the real header in CI); it is not the firmware code.
+16. **Gateway defects found by running its real adapter (not fixed here; the Gateway tree is not ours):**
+    **G-1** in codec mode 1600 `core/voice_engine.py` hands 16-byte payloads to a modulator that wants 8-byte codec frames:
+    a 2 s message goes on air as 100 frames (4 s), every other frame zero (patch: `patches/gateway-voice-engine-1600.patch`;
+    mode 3200, the default, is correct). **G-2** inbound VD dedup key `in:vd:<src>:<id>` is permanent and has no CRC: a restarted
+    handheld that reuses id 1 for a new text is dropped (PR #40 section 4 keys on source+id+type+CRC, 10 min). Both are `xfail(strict)`.
+17. **Digital-zero gaps (no noise at all) between two calls defeat the passband floor estimator of PR #34** at some gap lengths
+    (0.3 s, 0.6 s): the second call arrives untrusted. A real channel always has noise; the tests use a noisy gap. SDR session to confirm.
+18. **A received voice call is never "played on the handheld" as far as the Gateway can know**, and the radio->Telegram direction
+    keeps only what the receiver trusted: untrusted frames are concealed.

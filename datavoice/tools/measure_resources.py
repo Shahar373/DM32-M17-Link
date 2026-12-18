@@ -23,6 +23,16 @@ def sh(*a, **k):
     return subprocess.run(a, capture_output=True, text=True, **k)
 
 
+def _csky(tool: str) -> str:
+    """The pinned C-SKY toolchain (firmware/scripts/fetch_toolchain.sh; sha256-checked against firmware/upstream.lock):
+    on PATH, or under $M17LINK_FW_WORK/toolchain/opt/csky-elf/bin, or firmware/_work of the repository."""
+    import os
+    for d in (os.environ.get("M17LINK_FW_WORK"), str(pathlib.Path(__file__).resolve().parents[2] / "firmware/_work")):
+        if d and (pathlib.Path(d) / "toolchain/opt/csky-elf/bin" / tool).exists():
+            return str(pathlib.Path(d) / "toolchain/opt/csky-elf/bin" / tool)
+    return tool
+
+
 TARGETS = {
     # name: (compiler, extra flags, size tool, nm tool, what it stands for)
     "x86_64": ("gcc", [], "size", "nm", "host"),
@@ -30,13 +40,15 @@ TARGETS = {
                             "arm-none-eabi-nm", "32-bit ARM Thumb-2 (nearest installable proxy for a 32-bit embedded core)"),
     "arm-armv5-eabi": ("arm-linux-gnueabi-gcc", ["-march=armv5te"], "arm-linux-gnueabi-size", "arm-linux-gnueabi-nm",
                        "32-bit ARM A32 (the CI cross toolchain)"),
+    "csky-ck803s": (_csky("csky-elf-gcc"), ["-mcpu=ck803s", "-ffreestanding"], _csky("csky-elf-size"), _csky("csky-elf-nm"),
+                    "the DM32 firmware's CPU and toolchain (csky-elf-gcc 14.2.0, -Os): compiled object, NOT linked into the firmware"),
     "aarch64": ("aarch64-linux-gnu-gcc", [], "aarch64-linux-gnu-size", "aarch64-linux-gnu-nm", "Raspberry Pi 5 class"),
 }
 
 
 def measure(max_msg: int, frags: int, arch: str) -> dict:
     cc, extra, size, nm, _ = TARGETS[arch]
-    if not shutil.which(cc):
+    if not (shutil.which(cc) or pathlib.Path(cc).exists()):
         return {"arch": arch, "skipped": f"{cc} not installed"}
     d = pathlib.Path(tempfile.mkdtemp())
     o = d / "a.o"
@@ -76,8 +88,8 @@ def main() -> int:
     for arch in TARGETS:
         for mm, fr in ((256, 32), (512, 64), (1024, 64), (2048, 64)):
             rows.append(measure(mm, fr, arch))
-    print(json.dumps({"label": "CROSS_COMPILED_ESTIMATE (gcc -Os; ARM proxies, NOT the C-SKY firmware toolchain, "
-                               "not linked into the firmware, not run on a radio)",
+    print(json.dumps({"label": "CROSS_COMPILED (gcc -Os). csky-ck803s is the firmware toolchain and CPU but the object is NOT linked into "
+                               "the firmware and nothing ran on a radio; the ARM rows are proxies",
                       "targets": {k: v[4] for k, v in TARGETS.items()}, "rows": rows}, indent=1))
     return 0
 

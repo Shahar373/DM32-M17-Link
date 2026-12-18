@@ -334,6 +334,9 @@ Details and proposed patches: [data-only-voice/INTEGRATION_CONTRACT.md](../data-
 | IR-S4-3 | F | Firmware session | Integrate `datavoice/c/m17l_aplmin` behind a new switch; measure flash/RAM/stack with `m17_stack`; add the transfer screen to the UI simulator | OPEN (not applied; HOST estimate 2.8 KB code, ~1.3 KB RAM) |
 | IR-S4-4 | S | SDR session | Add a real DM32 **voice** recording to the IQ recording requirements; keep `VoiceStream.frames` public | OPEN |
 | IR-S4-5 | X | Owner | Run `datavoice/pi/run_pi_validation.sh` on the Pi 5, then the physical checklist ([HE](../data-only-voice/HARDWARE_CHECKLIST_HE.md)) | BLOCKED_BY_HARDWARE |
+| IR-S4-6 | G | Gateway session | **G-1:** in codec mode 1600 `core/voice_engine.py` sends 16-byte payloads to a modulator that wants 8-byte codec frames (airtime x2). Patch: [gateway-voice-engine-1600.patch](../data-only-voice/patches/gateway-voice-engine-1600.patch). **G-2:** inbound VD dedup key `in:vd:<src>:<id>` is permanent and ignores the CRC, so a restarted handheld reusing an id loses the new text (PR #40 section 4: source+id+type+CRC, 10 min). Also: implement the PR #40 section 8 roles (ack once per copy, never a broadcast; same-bytes retries, <= 3 on-air copies, one counter with the radio-failure retry); accept a late ack after DELIVERY_UNKNOWN | Open |
+| IR-S4-7 | S | SDR session | Two-ray multipath with delay near one symbol and echo >= 0.5 is ISI the receiver cannot equalise (phase dependent; `data/multipath_map.json`); one wrong frame in 4800 at the extreme (no frame CRC). Optional: a decision-feedback / sync-trained equaliser | Open (optional) |
+| IR-S4-8 | S | SDR session | The passband floor estimator (PR #34) loses the second call after digital-zero gaps of 0.3 s / 0.6 s (noiseless synthetic gaps only). Please confirm it cannot happen with a real front end | Open |
 
 ## Older registers
 

@@ -58,11 +58,34 @@ def test_multipath_within_symbol_scale(clip, codec2, mp):
     assert r["exact"] >= r["sent"] - 1 and r["wrong"] == 0
 
 
-def test_multipath_200us_is_a_documented_limitation(clip, codec2):
-    """Measured: a 200 us echo at 0.7 amplitude prevents any stream from being decoded. Asserted so a change is noticed."""
-    r = e2e.impaired(clip, 3200, _imp(multipath=[(200e-6, 0.7 + 0j)]))
-    assert r["wrong"] == 0                       # whatever happens, no wrong frame is delivered
-    assert r["exact"] < r["sent"] // 2           # KNOWN LIMITATION (see KNOWN_ISSUES)
+def _mp(clip, delay_us, amp, phase_deg, cnr=35.0):
+    import cmath
+    import math
+    return e2e.impaired(clip, 3200, _imp(cnr_db=cnr, multipath=[(delay_us * 1e-6, amp * cmath.exp(1j * math.radians(phase_deg)))]))
+
+
+def test_multipath_200us_is_phase_dependent_isi_not_noise(clip, codec2):
+    """KNOWN_ISSUES 14, diagnosed (SYNTHETIC): a 200 us echo (0.96 symbol at 4800 sym/s) at 0.7 amplitude is inter-symbol
+    interference that the receiver has no equaliser for. It depends on the echo PHASE (135 deg: perfect; 0 deg: nothing is
+    decoded) and not on noise (45 dB CNR is no better than 30 dB). 0.3 amplitude keeps at least 88 % of the frames at every delay tried."""
+    c = clip[:50]
+    good, bad = _mp(c, 200, 0.7, 135), _mp(c, 200, 0.7, 0)
+    assert good["exact"] == good["sent"] and bad["exact"] < bad["sent"] // 2
+    assert _mp(c, 200, 0.7, 0, cnr=45.0)["exact"] < bad["sent"] // 2            # more CNR does not help
+    for d in (50, 150, 200, 300, 416):
+        assert _mp(c, d, 0.3, 0)["exact"] >= 0.88 * bad["sent"]
+
+
+def test_multipath_map_is_the_stored_data(codec2):
+    """The stored map (data/multipath_map.json) is the evidence behind KNOWN_ISSUES 14."""
+    import json
+    import pathlib
+    rows = json.loads((pathlib.Path(__file__).resolve().parents[2] / "docs/data-only-voice/data/multipath_map.json")
+                      .read_text())["rows"]
+    assert all(r["exact"] >= 0.88 * r["sent"] for r in rows if r["amp"] <= 0.3)
+    assert all(r["exact"] >= 0.6 * r["sent"] for r in rows if r["amp"] <= 0.5)
+    assert any(r["exact"] < r["sent"] // 2 for r in rows if r["amp"] == 0.7)     # the failing region is real
+    assert sum(r["wrong"] for r in rows) <= 1                                    # 1 wrong frame in 4800 (no frame CRC)
 
 
 @pytest.mark.parametrize("fd", [20.0, 100.0])
@@ -95,6 +118,14 @@ def test_interrupted_transmission_no_eot(clip, codec2, need_ffmpeg):
     assert call.seconds >= 1.5
 
 
+def test_noiseless_gap_is_a_documented_limitation_of_the_floor_estimator(codec2):
+    """Digital-zero gaps (no noise at all) defeat the passband floor estimator of PR #34 for some gap lengths: the second
+    call comes out untrusted. Real receivers always have noise. No wrong frame, and the first call is intact."""
+    for gap in (0.3, 0.6):
+        r = e2e.turnaround(gap, 1.0, cnr_db=None)
+        assert r["frames_per_stream"][0] == 25 and all(n in (0, 17, 25) for n in r["frames_per_stream"])
+
+
 def test_one_second_dropout_splits_into_two_streams(clip, codec2):
     from m17link_sdr import channel
     z = np.concatenate([np.zeros(int(0.2 * e2e.RATE), np.complex64), e2e.burst_iq(clip, 3200)])
@@ -120,46 +151,112 @@ def test_turnaround_two_calls_stay_two_calls(codec2, gap):
     assert r["streams"] == 2 and r["frames_per_stream"] == [25, 25]
 
 
-# ---- DATA ONLY reliability vs the F7 contract ------------------------------------------------------------------
-def test_f7_clean_one_transmission():
-    rep = f7.send_text("hi", 5, f7.VD_ACK, f7.F7Radio())
-    assert (rep.transmissions, rep.delivered, rep.displayed_once) == (1, True, True)
+# ---- DATA ONLY reliability vs the PR #40 contract (RELIABLE_MESSAGING.md 1.0) -----------------------------------
+ME, PEER = 0xA1, 0xB2
 
 
-@pytest.mark.parametrize("seed", range(20))
-def test_f7_lossy_is_exactly_once_and_bounded(seed):
-    r = f7.F7Radio()
-    rep = f7.send_text("hello", 9, f7.VD_ACK, r, p_data=0.4, p_ack=0.4, max_attempts=4, seed=seed)
-    assert rep.transmissions <= 4
-    assert r.displayed.count("hello") <= 1                       # a lost ack never shows the text twice
-    if rep.delivered:
-        assert rep.displayed_once
+def _run(**kw):
+    rx = kw.pop("rx", None) or f7.Receiver(PEER)
+    link = f7.Link(**{k: kw.pop(k) for k in ("p_data", "p_ack", "busy", "seed") if k in kw})
+    return f7.run(kw.pop("text", "hello"), kw.pop("msg_id", 9), kw.pop("mode", f7.VD_ACK), rx, link, src=ME, **kw), rx
 
 
-def test_f7_duplicate_gets_result_1_and_no_second_display():
-    r = f7.F7Radio()
-    raw = vdata.Message.text("x", id=3, ack=True).encode()
-    a1, _ = r.rx(raw, 1)
-    a2, _ = r.rx(raw, 1)
+def test_contract_clean_one_transmission_no_ptt_delay():
+    rep, rx = _run()
+    assert (rep.state, rep.transmissions, rep.displayed) == (f7.DELIVERED, 1, 1)
+    assert 400 <= rep.finished_ms <= 700                       # the receiver's turnaround, not a 6 s wait
+
+
+def test_contract_lost_ack_retries_same_id_and_shows_once():
+    rep, rx = _run(p_ack=1.0)
+    assert rep.state == f7.UNKNOWN and rep.transmissions == f7.MAX_TRIES and rep.displayed == 1
+    assert rep.acks_sent == f7.MAX_TRIES                     # re-acknowledged once per copy, never shown twice
+    assert [t for t, e in rep.timeline if e.startswith("tx")] == [0, 6000, 18000]      # 6 s, then 12 s windows
+
+
+def test_contract_duplicate_is_acked_with_result_1():
+    rx = f7.Receiver(PEER)
+    raw = vdata.Message.text("x", id=3, ack=True, dst=PEER).encode()
+    a1, _, _ = rx.rx(raw, ME, 0)
+    a2, _, _ = rx.rx(raw, ME, 5000)
     assert vdata.decode(a1).as_ack() == (3, vdata.ACK_OK) and vdata.decode(a2).as_ack() == (3, vdata.ACK_DUP)
-    assert r.displayed == ["x"]
+    assert rx.displayed == ["x"]
 
 
-def test_no_retry_without_ack_mechanism():
-    r = f7.F7Radio()
-    rep = f7.send_text("sms", 1, f7.NONE, r, p_data=1.0, max_attempts=9)
-    assert rep.transmissions == 1 and not rep.delivered and rep.final == "SENT_UNCONFIRMED"
+def test_contract_late_ack_after_unknown_turns_delivered_and_nothing_resent():
+    rep, rx = _run(late_ack_ms=30_000)
+    assert rep.state == f7.DELIVERED and rep.transmissions <= f7.MAX_TRIES and rep.displayed == 1
+    rep2, _ = _run(p_ack=1.0)
+    assert rep2.transmissions == f7.MAX_TRIES                 # UNKNOWN never resends by itself
 
 
-def test_receipts_off_gives_up_bounded_never_claims_delivery():
-    rep = f7.send_text("a", 2, f7.VD_ACK, f7.F7Radio(send_receipts=False), max_attempts=3)
-    assert rep.transmissions == 3 and not rep.delivered and rep.final == "GAVE_UP" and rep.displayed_once
+@pytest.mark.parametrize("seed", range(30))
+def test_contract_lossy_is_bounded_and_exactly_once(seed):
+    rep, rx = _run(p_data=0.4, p_ack=0.4, seed=seed)
+    assert rep.transmissions <= f7.MAX_TRIES and rep.displayed <= 1
+    assert rep.state in (f7.DELIVERED, f7.UNKNOWN) and (rep.state != f7.DELIVERED or rep.displayed == 1)
+    assert rep.acks_sent <= rep.transmissions
+
+
+def test_contract_broadcast_and_plain_sms_never_acked_or_retried():
+    rx = f7.Receiver(PEER)
+    bc = vdata.Message.text("all", id=4, ack=True).encode()        # ACKREQ on a broadcast (no DST): shown, never acked
+    assert rx.rx(bc, ME, 0) is None and rx.displayed == ["all"]
+    rep, _ = _run(mode=f7.NONE, p_data=1.0)
+    assert (rep.state, rep.transmissions) == (f7.SENT, 1)
+
+
+def test_contract_message_for_someone_else_is_ignored():
+    rx = f7.Receiver(PEER)
+    assert rx.rx(vdata.Message.text("no", id=5, ack=True, dst=0xC3).encode(), ME, 0) is None and rx.displayed == []
+
+
+def test_contract_receipts_off_ends_unknown_after_three():
+    rep, _ = _run(rx=f7.Receiver(PEER, send_receipts=False))
+    assert (rep.state, rep.transmissions, rep.displayed) == (f7.UNKNOWN, 3, 1)
+
+
+def test_contract_busy_channel_is_a_deferral_not_an_attempt():
+    rep, _ = _run(busy=[(0, 7000)])
+    assert rep.state == f7.DELIVERED and rep.transmissions == 1 and rep.deferrals >= 3
+    rep, _ = _run(busy=[(0, 10**9)])
+    assert rep.state == f7.EXPIRED and rep.transmissions == 0 and rep.deferrals <= f7.MAX_DEFERS + 1
+
+
+def test_contract_radio_refusal_does_not_consume_a_try():
+    rep, _ = _run(radio_refusals=5, p_ack=1.0)
+    assert rep.transmissions == f7.MAX_TRIES                  # the 5 refusals were deferrals; tries are on-air copies only
+
+
+def test_contract_rejected_is_never_retried():
+    class Rej(f7.Receiver):
+        def rx(self, raw, src, now):
+            m = vdata.decode(raw)
+            return vdata.Message.ack(m.id, vdata.ACK_REJECT, id=1, dst=src).encode(), now + 400, src
+    rep, _ = _run(rx=Rej(PEER))
+    assert rep.state == f7.REJECTED and rep.transmissions == 1
+
+
+def test_contract_restarted_sender_reusing_id_with_a_different_text_is_shown():
+    rx = f7.Receiver(PEER)
+    f7.run("first", 1, f7.VD_ACK, rx, f7.Link(), src=ME)
+    f7.run("second", 1, f7.VD_ACK, rx, f7.Link(), src=ME, owner=f7.Owner())      # new CRC: not a repeat
+    assert rx.displayed == ["first", "second"]
+
+
+def test_contract_filter_not_flushed_by_reports():
+    rx = f7.Receiver(PEER)
+    rx.rx(vdata.Message.text("keep", id=1, ack=True, dst=PEER).encode(), ME, 0)
+    for i in range(40):
+        rx.rx(vdata.Message.location(32.0, 34.8, id=100 + i).encode(), ME, 1000 * i)
+    a, _, _ = rx.rx(vdata.Message.text("keep", id=1, ack=True, dst=PEER).encode(), ME, 50_000)
+    assert vdata.decode(a).as_ack()[1] == vdata.ACK_DUP and rx.displayed == ["keep"]
 
 
 def test_one_owner_per_message():
     o = f7.Owner()
-    o.claim(7, f7.VD_ACK)
+    o.claim((ME, 7), f7.VD_ACK)
     with pytest.raises(RuntimeError):
-        o.claim(7, f7.APL_ACK)
+        o.claim((ME, 7), f7.APL_ACK)
     with pytest.raises(ValueError):
-        f7.send_text("x", 8, f7.APL_ACK, f7.F7Radio())
+        f7.run("x", 8, f7.APL_ACK, f7.Receiver(PEER), f7.Link(), src=ME)

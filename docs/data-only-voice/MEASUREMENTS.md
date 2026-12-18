@@ -87,14 +87,28 @@ received 3200 stream through the existing upstream c2fx path, and the playout bu
 | Multipath 200 us at 0.7 | **no stream decoded** (limitation) | 0 |
 | Half-duplex gap 20 ms / 100 ms / 300 ms / 1 s between two calls | always 2 streams of 25 + 25 | 0 |
 
-No received-but-wrong frame appeared in any scenario. These are model results, not air measurements.
+No received-but-wrong frame appeared in these scenarios; the 96-cell multipath map (`data/multipath_map.json`) has one in 4800 frames (KNOWN_ISSUES 14). These are model results, not air measurements.
 
 ## C layer cost, cross-compiled (gcc -Os; `data/c_layer_resources.json`)
 
 | Target | Code | Worst stack | RAM (`APLM_MAX_MSG` 256 / 1024 / 2048) |
 |---|---|---|---|
-| Cortex-M4 Thumb-2 (proxy) | 2.2 KB | 104 B | 788 / 2332 / 4380 B |
-| ARMv5 EABI (CI toolchain) | 3.8 KB | 112-120 B | 788 / 2332 / 4380 B |
-| AArch64 | 3.2 KB | 128 B | 800 / 2348 / 4396 B |
+| **C-SKY ck803s, csky-elf-gcc 14.2.0 (the firmware's CPU and pinned toolchain)** | **2,378 B** | **84-88 B** | **788 / 2,332 / 4,380 B** |
+| Cortex-M4 Thumb-2 (proxy) | 2.2 KB | 104 B | 788 / 2,332 / 4,380 B |
+| ARMv5 EABI (CI toolchain) | 3.8 KB | 112-120 B | 788 / 2,332 / 4,380 B |
+| AArch64 | 3.2 KB | 128 B | 800 / 2,348 / 4,396 B |
 
-Not the C-SKY toolchain; not linked into the firmware; not run on a radio.
+The C-SKY row is a compiled object (`-c`), **not linked into a firmware image** and not run on a radio. For scale (PR #40's own
+C-SKY build): the reliable-messaging switch costs +2,300 B flash / +656 B RAM over `m17link-preview-next` (703,808 / 176,032) with
+identical task stack margins. The C layer's 88 B stack is far below the UI task's 640 B margin, but the call chain it would sit in
+is not integrated, so the real margin is **not measured**.
+
+## Reliable messaging model vs PR #40 (SIMULATION, virtual clock)
+Clean: 1 transmission, DELIVERED at 400-700 ms (the receiver's turnaround, no PTT). Lost ack: 3 copies at 0 / 6 / 18 s, UNKNOWN at 36 s,
+text shown once, re-acknowledged once per copy. Busy channel: deferrals, not tries. Late ack after UNKNOWN: DELIVERED, nothing resent.
+Constants are compared with the real `m17l_msgr.h` in CI.
+
+## Real Gateway adapter over synthetic IQ (`tests/datavoice/test_gateway_integration.py`, Gateway tree = PR #23 head)
+Telegram voice -> `VoiceService.create` -> `M17Modulator` -> IQ (CFO 3 kHz, CNR 25 dB) -> `M17Demodulator` (modem receiver) ->
+`VoiceService.inbound`: 3200 bytes identical on arrival, duration 2.0 s, OGG. Dropout 0.12 s: timing kept (concealed). Half duplex:
+the blanked own transmission is not heard, the reply is, once. Mode 1600: defects G-1 (airtime x2) and G-2 (dedup) documented.

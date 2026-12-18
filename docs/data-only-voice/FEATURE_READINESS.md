@@ -24,8 +24,10 @@ label it has earned; a missing label means "not done", and HARDWARE_VERIFIED is 
 | No stored voice on the handheld | IMPLEMENTED (decision recorded, nothing added to firmware) | - |
 | End-to-end chains (Telegram OGG -> IQ -> decoded; simulated PTT -> OGG) | IMPLEMENTED, SIMULATION_VERIFIED | Gateway `VoiceService` not exercised (PR #23 open) |
 | Impairment matrix (CFO, SRO, fading, burst loss, interruption, turnaround) | SIMULATION_VERIFIED | 200 us / 0.7 multipath fails (KNOWN_ISSUES 14); no real-air data |
-| DATA ONLY vs F7 contract (single owner, bounded retries, exactly-once display) | SIMULATION_VERIFIED | F7 is a proposal; firmware does not implement it |
-| C layer ARM cost (cross-compiled proxies) | HOST_VERIFIED (estimate) | C-SKY toolchain build / `m17_stack`: BLOCKED (firmware session) |
+| DATA ONLY / VD text vs the reliable-messaging contract of PR #40 (single owner, <= 3 copies, exactly-once display, late ack, deferrals) | SIMULATION_VERIFIED | PR #40 is host-tested firmware, off by default; nothing on air |
+| C layer cost on C-SKY ck803s (compiled object) | HOST_VERIFIED (build) | linked-image flash / `m17_stack` margin: BLOCKED (firmware session) |
+| Real Gateway adapter + synthetic IQ (3200) | SIMULATION_VERIFIED | 1600 defect G-1, dedup defect G-2 (Gateway tree) |
+| Multipath limitation diagnosed | SIMULATION_VERIFIED | equaliser not built (SDR) |
 | Dedicated CI (`datavoice-ci.yml`, 132 tests, skip guard, Debian 13 ARM64 job) | IMPLEMENTED | verify the first run on the PR |
 
 See `INTEGRATION_READINESS.md` for RC2-core / RC2-next / Gateway / Pi.

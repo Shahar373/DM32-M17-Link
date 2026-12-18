@@ -147,13 +147,17 @@ def ptt_to_telegram(seconds: float = 3.0, mode: int = 3200, cnr_db: float | None
     return out
 
 
-def turnaround(gap_s: float, seconds: float = 1.5, mode: int = 3200, seed: int = 1) -> dict:
-    """Two calls separated by a half-duplex gap. Reports how many streams the receiver produced and the frames."""
+def turnaround(gap_s: float, seconds: float = 1.5, mode: int = 3200, seed: int = 1, cnr_db: float | None = 25.0) -> dict:
+    """Two calls separated by a half-duplex gap. Reports how many streams the receiver produced and the frames.
+
+    The gap carries the channel noise like a real one (`cnr_db`). With `cnr_db=None` the gap is digital zero: since the
+    receiver's passband noise-floor estimator (PR #34) a noiseless gap defeats it (see KNOWN_ISSUES 17)."""
     a = clip_payloads(seconds, mode, 1)
     b = clip_payloads(seconds, mode, 2)
     za, zb = burst_iq(a, mode), burst_iq(b, mode)
     z = np.concatenate([za, np.zeros(int(gap_s * RATE), np.complex64), zb])
-    streams = receive(z, None, seed)
+    from m17link_sdr import channel
+    streams = receive(z, None if cnr_db is None else channel.Impairments(cnr_db=cnr_db), seed)
     return {"gap_s": gap_s, "streams": len(streams),
             "frames_per_stream": [len(s.frames) for s in streams], "sent": [len(a) + 0, len(b) + 0],
             "end_reasons": [s.end_reason for s in streams]}
