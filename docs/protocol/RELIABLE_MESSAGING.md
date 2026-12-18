@@ -161,8 +161,8 @@ firmware/scripts/build_profiles.sh m17link-preview-reliable
 
 - The +8 / +12 bytes with the switch off are the three Hebrew strings of overlay 1650 in `he.po`; the C code is compiled out
   (`M17L_RELIABLE=0`). RC1 itself (source `1579c0e`) is not touched. The RC2-next checkpoint stays reproducible from its own commit.
-- RAM: about 330 B for the larger sent/received entries (a retry deadline per message), 224 B for the packet scratch,
-  the acknowledgement queue and the counters. The scratch is in the messenger, not on the stack: the retry pump runs from the
+- RAM (+656 B in total): the larger sent/received entries (a retry deadline per message), a 224 B packet scratch, the
+  acknowledgement queue and the counters (the split was not measured separately). The scratch is in the messenger, not on the stack: the retry pump runs from the
   poll, deep in the UI task, and a frame of that size on the stack had cut the UI task's free stack from 640 to 464 B, below its
   floor of 608 B. The stack gate was not changed; `m17link-preview-reliable` got the same floors as `m17link-preview-next`.
 - `stack_gate` passes for `m17link-preview`, `-next` and `-reliable`; preview preflight (against Lean) passes.
