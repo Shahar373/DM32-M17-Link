@@ -56,3 +56,11 @@ bash datavoice/pi/run_pi_validation.sh
 | `m17link core library FAIL` | `cmake -S . -B build && cmake --build build -j4` |
 | חריגה בטמפרטורה / `throttled` שונה מ-`0x0` | קירור ומקור מתח מתאימים, ואז הרצה חוזרת |
 | בדיקה אחרת נכשלה | שלחו את ה-zip כפי שהוא |
+
+
+## יעד מאומת: Debian 13 (trixie) ARM64, Python 3.13.5
+
+- `pi_check.py` רושם את גרסת Python והארכיטקטורה, ומציג **WARN** אם זה לא aarch64 עם Python 3.13.x (הבדיקות עדיין רצות).
+- ב-GitHub Actions רץ עבור זה ה-job `debian13-arm64` (מכולת `debian:trixie` על runner מסוג ARM64) באותו סט בדיקות.
+  זו **אינה** בדיקה על Raspberry Pi פיזי ולכן התווית היא HOST_VERIFIED ולא PI_VERIFIED.
+- בדיקות end-to-end בשרשרת סינתטית (טלגרם->IQ->קליטה, PTT מדומה->OGG, פגמי ערוץ) נכללות עכשיו בהרצה.

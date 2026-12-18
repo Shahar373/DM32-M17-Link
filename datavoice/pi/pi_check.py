@@ -52,6 +52,10 @@ def check_deps() -> list[dict]:
         rows.append({"check": name, "status": status, "detail": detail, "hint": hint})
 
     add("python >= 3.10", OK if sys.version_info >= (3, 10) else FAIL, platform.python_version(), "sudo apt install python3")
+    tgt = platform.python_version().startswith("3.13") and platform.machine() in ("aarch64", "arm64")
+    add("target platform: Debian 13 ARM64, Python 3.13.x", OK if tgt else WARN,
+        f"{platform.machine()} python {platform.python_version()}",
+        "validated target is Debian 13 (trixie) aarch64 with Python 3.13.5; other platforms are HOST_VERIFIED only")
     try:
         import numpy
         add("numpy", OK, numpy.__version__)
@@ -127,6 +131,7 @@ def main(argv=None) -> int:
     if a.long:
         step(rep, "recording length 30 s", lambda: {"30": harness.duration_case(30)})
         step(rep, "60 s soak (repeated 5 s conversions)", lambda: _soak(harness, 60))
+    step(rep, "end-to-end chains + impairments (synthetic IQ)", _e2e)
     step(rep, "DATA ONLY loopback (C layer, lossy sim channel)", _dataonly)
     step(rep, "DATA ONLY simulated throughput", lambda: {"rows": throughput.campaign(losses=(0.0, 0.02), sizes=(20, 400, 1000), runs=10)})
     summary = {"env": env, "deps": deps, "checks": rep, "when": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
@@ -171,6 +176,23 @@ def _e(h):
     r = h.path_e()
     r["_status"] = OK if all(v.get("bit_exact_all") for v in r["rows"].values() if "skipped" not in v) else FAIL
     return r
+
+
+def _e2e(h=None):
+    from m17link_dv import e2e
+    rows = {"telegram_to_decoded_3200": e2e.telegram_to_decoded(2.0, 3200, 25.0),
+            "ptt_to_telegram_3200": e2e.ptt_to_telegram(2.0, 3200, 25.0),
+            "turnaround_100ms": e2e.turnaround(0.1, 1.0),
+            "cfo_3000Hz": e2e.impaired(e2e.clip_payloads(2.0), 3200, _imp(cfo_hz=3000.0))}
+    ok = (rows["telegram_to_decoded_3200"]["exact"] == rows["telegram_to_decoded_3200"]["sent"]
+          and rows["ptt_to_telegram_3200"]["exact"] == rows["ptt_to_telegram_3200"]["sent"]
+          and rows["turnaround_100ms"]["streams"] == 2 and rows["cfo_3000Hz"]["wrong"] == 0)
+    return {**rows, "_status": OK if ok else FAIL}
+
+
+def _imp(**kw):
+    from m17link_sdr import channel
+    return channel.Impairments(cnr_db=25.0, **kw)
 
 
 def _f(h):

@@ -22,3 +22,10 @@ label it has earned; a missing label means "not done", and HARDWARE_VERIFIED is 
 | Standalone DATA ONLY on the DM32 | BLOCKED | needs firmware integration (not done) and hardware test |
 | Pi validation package | IMPLEMENTED, HOST_VERIFIED | **PI_VERIFIED after the operator runs it** (`docs/data-only-voice/PI_INSTALL_HE.md`) |
 | No stored voice on the handheld | IMPLEMENTED (decision recorded, nothing added to firmware) | - |
+| End-to-end chains (Telegram OGG -> IQ -> decoded; simulated PTT -> OGG) | IMPLEMENTED, SIMULATION_VERIFIED | Gateway `VoiceService` not exercised (PR #23 open) |
+| Impairment matrix (CFO, SRO, fading, burst loss, interruption, turnaround) | SIMULATION_VERIFIED | 200 us / 0.7 multipath fails (KNOWN_ISSUES 14); no real-air data |
+| DATA ONLY vs F7 contract (single owner, bounded retries, exactly-once display) | SIMULATION_VERIFIED | F7 is a proposal; firmware does not implement it |
+| C layer ARM cost (cross-compiled proxies) | HOST_VERIFIED (estimate) | C-SKY toolchain build / `m17_stack`: BLOCKED (firmware session) |
+| Dedicated CI (`datavoice-ci.yml`, 132 tests, skip guard, Debian 13 ARM64 job) | IMPLEMENTED | verify the first run on the PR |
+
+See `INTEGRATION_READINESS.md` for RC2-core / RC2-next / Gateway / Pi.

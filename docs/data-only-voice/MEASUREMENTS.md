@@ -73,3 +73,28 @@ The two receive buffers need not both exist (one incoming transfer at a time): s
 so the build baseline is unchanged; the C-SKY flash cost and stack impact of integrating the layer are NOT measured**
 (they need the pinned tree and toolchain). The voice features need no new firmware code at all: the handheld plays a
 received 3200 stream through the existing upstream c2fx path, and the playout buffer in this branch is a host model.
+
+## Impairment matrix (SYNTHETIC IQ, 4 s call = 100 frames, mode 3200, CNR 25 dB, `tests/datavoice/test_e2e.py`)
+
+| Scenario | Frames exact | Wrong |
+|---|---|---|
+| Clean; CFO -5000...+5000 Hz; SRO 5 / 20 ppm; multipath 20 / 100 us at 0.5; FM interferer +6 kHz -10 dB | 100/100 | 0 |
+| Fading 5 Hz | 99/100 | 0 |
+| Fading 20 / 100 Hz; Rician K=6 dB | 100/100 | 0 |
+| Dropout 0.04 s / 0.12 s / 0.3 s | 99 / 97 / 92 | 0 |
+| Dropout 1.0 s | 2 streams, 51/100 | 0 |
+| Truncated at 2.2 s (no EOT) | 1 stream, 48/100 | 0 |
+| Multipath 200 us at 0.7 | **no stream decoded** (limitation) | 0 |
+| Half-duplex gap 20 ms / 100 ms / 300 ms / 1 s between two calls | always 2 streams of 25 + 25 | 0 |
+
+No received-but-wrong frame appeared in any scenario. These are model results, not air measurements.
+
+## C layer cost, cross-compiled (gcc -Os; `data/c_layer_resources.json`)
+
+| Target | Code | Worst stack | RAM (`APLM_MAX_MSG` 256 / 1024 / 2048) |
+|---|---|---|---|
+| Cortex-M4 Thumb-2 (proxy) | 2.2 KB | 104 B | 788 / 2332 / 4380 B |
+| ARMv5 EABI (CI toolchain) | 3.8 KB | 112-120 B | 788 / 2332 / 4380 B |
+| AArch64 | 3.2 KB | 128 B | 800 / 2348 / 4396 B |
+
+Not the C-SKY toolchain; not linked into the firmware; not run on a radio.

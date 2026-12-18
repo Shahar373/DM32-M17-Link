@@ -15,14 +15,14 @@ Template: [PARALLEL_SESSIONS.md](../development/PARALLEL_SESSIONS.md). Hebrew re
   - HOST_VERIFIED: streaming Codec 2 3200/1600 <-> M17 payloads; bounded playout; Telegram <-> M17 conversion with
     limits (30 s configurable), normalisation, clipping/silence/length checks; bounded C application layer on the
     existing APL and DATA ONLY wire, interoperating with the Python APL; router, `0xA1` envelope, transfer screen model,
-    reliability contract and an `AplReliability` adapter; 81 tests.
+    reliability contract and an `AplReliability` adapter; 132 tests.
   - SIMULATION_VERIFIED: voice paths A-F (including synthetic IQ, golden vectors bit-exact, radio fixed-point decoder),
     DATA ONLY throughput with the C code in the loop.
   - Pi validation package (`datavoice/pi/`), Hebrew instructions and checklists.
 - **Not done / blocked:** every hardware claim (DM32 voice to/from the Gateway, Telegram conversion with a real bot);
   firmware integration of the C layer (C-SKY size/stack unmeasured); UI simulator screen; Gateway wiring (PR #23 open);
   Session 1's reliability policy; PI_VERIFIED (operator must run the package).
-- **Tests run:** `python -m pytest -q tests/datavoice` (81 passed, ~12 s; needs libcodec2, ffmpeg, gcc, the built core).
+- **Tests run:** `python -m pytest -q tests/datavoice` (132 passed, ~20 s; needs libcodec2, ffmpeg, gcc, the built core).
   Also run before the first commit: `tests/sdk` (326 passed, 3 skipped) and `ctest` (17/17) by the audit.
   `python -m m17link_dv --out DIR` (full, ~11 s) and `bash datavoice/pi/run_pi_validation.sh --quick`.
 - **Contracts changed:** none. APL v1, VD v1, DATA ONLY datagram, KISS, `m17link.location.v1` untouched.
