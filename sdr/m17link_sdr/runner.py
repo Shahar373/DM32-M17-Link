@@ -43,6 +43,11 @@ def make_source(cfg, *, label: str | None = None, items: list | None = None, rea
                                      control=r.control, lna_state=None if r.lna_state < 0 else r.lna_state,
                                      antenna=r.antenna or None, device_serial=r.device_serial or None,
                                      device_name=r.device_name or None)
+    elif r.source == "pluto_iio":
+        s = sources.PlutoIioSource(r.pluto_uri, rate=r.sample_rate, channel_hz=r.channel_hz,
+                                   lo_offset_hz=r.lo_offset_hz, gain_db=None if r.gain_db < 0 else r.gain_db,
+                                   gain_mode=r.pluto_gain_mode, bandwidth_hz=r.bandwidth_hz or None,
+                                   buffer_samples=r.pluto_buffer_samples)
     elif r.source in ("soapy", "pluto"):
         args = r.soapy_args if r.source == "soapy" else (r.soapy_args if "pluto" in r.soapy_args
                                                          else "driver=plutosdr")

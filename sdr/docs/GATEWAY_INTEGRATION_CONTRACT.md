@@ -232,3 +232,21 @@ in `hw/pluto.py` is 400 kHz. Not measured on hardware (SDR-PL-04).
   calibration schema (`m17link.sdr.calibration.v1`) change only by adding fields.
 - Removing or renaming a field creates `v2`, and `v1` stays readable for one release.
 - `telemetry.validate(doc)` returns a list of problems (empty when valid).
+
+## 9. Pluto through pyadi-iio (operator-validated lab paths; contract v1.2, additive)
+
+Operator-reported facts (not verified by the SDR session; see [PLUTO_IIO_RECEPTION.md](PLUTO_IIO_RECEPTION.md)): on a single
+ADALM-PLUTO Rev.C (fw v0.32) and a Pi 5, laboratory scripts received 10/10 Hebrew messages at 1 MS/s through pyadi-iio and
+transmitted a single physical burst that a DM32 received; both directions were run **separately**.
+
+For the Gateway (additive, nothing removed):
+1. `source = "pluto_iio"` is the pyadi-iio receive source (receive-only HAL; `pluto` stays SoapySDR). Keys: `pluto_uri`,
+   `pluto_gain_mode`, `pluto_buffer_samples`, plus the existing `sample_rate`, `lo_offset_hz`, `bandwidth_hz`.
+2. `hw.pluto.capabilities()["sample_rate"]` may carry `reported_min` and `source = "reported+fir(api)"`: the device's listed
+   minimum (2 083 333 S/s) is a driver report, not the limit, because the pyadi-iio setter loads a decimating FIR. The lowest
+   rate the Python API accepts is **521 000 S/s** (`api_min`); the hardware's theoretical 65 105 S/s is not reachable through it
+   and must not be advertised. Only 1 MS/s is physically verified (`verified_rates`). Read the rate back after setting it.
+3. Single device, both directions: open the Pluto once with `PlutoRadio` (not `rx_only`) under `halfduplex`. `rx_only=True` is
+   for RX-only processes and refuses `arm()`.
+4. Safety is unchanged: no TX without the Gateway's `tx_enabled`, arming, dummy-load procedure and the operator's licence.
+   Continuous half-duplex and the production Gateway application on the Pi are **not validated**.
