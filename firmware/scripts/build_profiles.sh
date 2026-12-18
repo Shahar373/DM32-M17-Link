@@ -108,10 +108,13 @@ ${M17LINK_PREVIEW_EXTRA:+ $M17LINK_PREVIEW_EXTRA}" ;;
 	# Post-RC1 development image (the next Preview): m17link-preview plus the post-RC1 fixes, each behind its own switch
 	# so it can be measured and reviewed on its own. KI-14 (overlay 1600): received M17 messages only in M17Link's
 	# inbox, one banner with the text as M17 > Messages shows it. Gateway metadata (overlay 1610, KISS_INTERFACE.md 2.4):
-	# channel activity, RX_META and the host role for the vehicle gateway. m17link-preview itself stays the RC1
-	# configuration
+	# channel activity, RX_META and the host role for the vehicle gateway. Automatic position reports (overlay 1620): two
+	# rows in M17 > Sharing, off at every power-up and never stored. Overlay 1630: session hold (2.5), a quiet host
+	# keeps its session for a call being received, and host port writes that wait for a quiet line (the DM32 cable's
+	# PTT line). m17link-preview itself stays the RC1 configuration
 	m17link-preview-next) echo "$(vars m17link-preview | sed 's/M17LINK_PROFILE=m17link-preview/M17LINK_PROFILE=m17link-preview-next/') \
-CONFIG_M17LINK_OWN_M17_INBOX=y CONFIG_M17LINK_GW_META=y" ;;
+CONFIG_M17LINK_OWN_M17_INBOX=y CONFIG_M17LINK_GW_META=y CONFIG_M17LINK_POSREP=y CONFIG_M17LINK_RX_HOLD=y \
+CONFIG_M17LINK_HOST_TX_IDLE=y" ;;
 	# The same with the radio's HTTP status server kept over PPP (/status and /api/view, which the gateway, Studio and
 	# the SDK read): no web control (/ws), rigctld, SNMP, TFTP, mDNS or control station, and one TCP connection
 	# (Phase 16C owner decision: one client at a time; measured −1,480 B RAM, −524 B flash, stack unchanged)

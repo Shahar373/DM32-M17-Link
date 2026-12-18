@@ -170,6 +170,54 @@ static bool g_location(void *ctx, m17l_vd_location_t *out)
 #endif
 }
 
+#if CONFIG_M17LINK_POSREP
+// Automatic position reports (post-RC1, m17l_apps.h). Only the radio's own GPS counts as a receiver fix: a typed-in
+// (fixed) position, one from a host's NMEA or from DMR is never sent by itself. The fix time is when the position
+// service last updated it (position_fix_t.ms, hal_millis), so m17l_posrep can refuse a stale one (10 s), well inside
+// the service's own limit (POSITION_STALE_MS)
+static bool p_fix(void *ctx, m17l_posrep_fix_t *out)
+{
+	(void)ctx;
+#if CONFIG_POSITION
+	position_fix_t f;
+	uint32_t err;
+	uint8_t src = position_report(&f, &err, hal_millis());
+	if (src == POSITION_SRC_NONE)
+		return false;
+	out->valid = true;
+	out->from_receiver = src == POSITION_SRC_GPS;
+	out->fix_ms = f.ms;
+	out->lat_e7 = f.lat;
+	out->lon_e7 = f.lon;
+	return true;
+#else
+	(void)out;
+	return false;
+#endif
+}
+
+// A first look before the report is built: an M17 channel with a station address, the receiver quiet (no carrier, no
+// M17 stream), no transmission, scan, hotspot or TX inhibit, and the radio core's one packet slot free. The radio core
+// still makes every one of its own checks when the packet is sent (busy channel, band, TX guard, time-out)
+static bool p_tx_ok(void *ctx)
+{
+	(void)ctx;
+	const radio_view_t *v = ui_view();
+	return v->ch.mode == RADIO_MODE_M17 && v->state == RS_IDLE && (v->m17.flags & RADIO_M17_RX) == 0 &&
+		   !v->ch.rx_only && v->scan == 0 && !v->hotspot && !m17link_tx_inhibited(v->ch.rx_only) &&
+		   pending_serial == 0 && g_own(NULL) != 0;
+}
+
+// The radio's battery at or under 20 %: reports go out half as often
+#define POSREP_LOW_PCT 20u
+static bool p_low(void *ctx)
+{
+	(void)ctx;
+	uint8_t pct = ui_view()->battery_pct;
+	return pct != 0 && pct <= POSREP_LOW_PCT;
+}
+#endif
+
 static bool g_battery(void *ctx, m17l_vd_battery_t *out)
 {
 	(void)ctx;
@@ -405,6 +453,11 @@ static __attribute__((noinline)) void apps_start(void)
 	o.battery = g_battery;
 	o.voice_tx_1600 = g_voice_tx;
 	o.rssi = g_rssi;
+#if CONFIG_M17LINK_POSREP
+	o.posrep_fix = p_fix;
+	o.posrep_tx_ok = p_tx_ok;
+	o.battery_low = p_low;
+#endif
 #if CONFIG_M17LINK_SCOPE
 	o.scope.tune_rx = s_tune;
 	o.scope.rssi = s_rssi;

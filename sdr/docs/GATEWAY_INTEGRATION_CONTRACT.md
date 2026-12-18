@@ -57,6 +57,58 @@ Evidence (HOST, SYNTHETIC; scratch worktree of `origin/feature/gateway` @ `68d63
 `ModemReceiver` provides `feed`, `flush`, `close`, `discontinuity`, `retune`, `_rf_on`, `stages`, and the same
 `on_message`/`on_event`/`on_location` payloads. `M17Demodulator._event` keeps working unchanged.
 
+## 2a. Receiver selection, default and fallback (contract v1.1)
+
+**Final integration contract** (agreed scope for the gateway session; the gateway owns the change):
+
+| Item | Contract |
+|---|---|
+| Default | `baseline` (`Decoder`). `ModemReceiver` is **opt-in** until SDR-PL-01…05 pass on real hardware. It must not become the unconditional default before then. |
+| Switch | One configuration value, e.g. `[radio] receiver = "baseline" \| "modem"`. Read at start-up; no hot switch needed. |
+| Required lines with `modem` | Both lines of §2: the constructor, and `offset_total_hz` in `_event`. |
+| Fallback | If `ModemReceiver(...)` raises, or its `feed()` raises at run time, build a `Decoder(rate, offset_hz, **same kwargs)` and feed it the **same** block again. Log one `RECEIVER_FALLBACK` event (requested, active, reason, offset). Never fall back the other way. |
+| Status | Report `receiver: {requested, active, fallbacks, last_fallback}` wherever the gateway shows radio status. |
+| Imports | Unchanged: `m17link_sdr.sources`, `decoder.Decoder`, `decoder.lsf_fields`, plus `modem_rx.ModemReceiver` when opted in. The release keeps vendoring `sdr/m17link_sdr` only. |
+| Not in scope | Telemetry v1, `ModemSession`, TX shaping, calibration profiles (§3–§6 stay offers, not requirements). |
+
+The reference implementation is `m17link_sdr.runner.ReceiverRun` (`--receiver baseline|modem`, `_fallback()`,
+`status()["receiver"]`), tested by `sdr/tests/test_runner_fallback.py` (constructor failure, run-time failure, default,
+modem active). A minimal gateway version, in `M17Demodulator` (a sketch: attribute names are illustrative, not the gateway's):
+
+```python
+def _make_rx(self, kind):
+    kw = dict(label=self.label, frequency_hz=self.frequency_hz, on_message=self._msg, on_event=self._event,
+              on_location=self._loc)
+    if kind == "modem":
+        try:
+            from m17link_sdr.modem_rx import ModemReceiver
+            self.receiver_active = "modem"
+            return ModemReceiver(self.rate, self.offset_hz, **kw)
+        except Exception as e:                       # noqa: BLE001 - any failure falls back
+            self._fallback(f"init: {e!r}")
+    self.receiver_active = "baseline"
+    return Decoder(self.rate, self.offset_hz, **kw)
+
+def feed(self, iq):
+    try:
+        self.dec.feed(iq)
+    except Exception as e:                           # noqa: BLE001
+        if self.receiver_active != "modem":
+            raise
+        self._fallback(f"feed: {e!r}")
+        self.dec = self._make_rx("baseline")
+        self.dec.feed(iq)
+```
+
+**Adopted** by the gateway session on `feature/gateway` @ `eb87aa6` (HOST/SYNTHETIC, not yet in `develop`). The key is
+`[radio] receiver`, with `baseline` as the default. The status is reported as `health.modem.receiver_selection`
+= {requested, active, fallbacks, last_fallback, name}. Fallback covers constructor failure, a missing module and a
+run-time `feed()` failure. `rx_rf_bandwidth_hz` and `tx_rf_bandwidth_hz` stay at 200 kHz, are configurable, and
+`check-config` notes a channel near the filter edge. The gateway session reports its suite at 371 passed.
+
+Acceptance on the gateway side (its own tests): default `baseline` with no behaviour change (the 257/257 run above);
+with `modem`, the `carrier_offset` tests pass; a monkeypatched failing `ModemReceiver` falls back and still decodes.
+
 ## 3. Recommended integration (receive path)
 
 Use `m17link_sdr.modem.ModemSession` instead of `M17Demodulator`'s own voice assembly:
@@ -180,3 +232,21 @@ in `hw/pluto.py` is 400 kHz. Not measured on hardware (SDR-PL-04).
   calibration schema (`m17link.sdr.calibration.v1`) change only by adding fields.
 - Removing or renaming a field creates `v2`, and `v1` stays readable for one release.
 - `telemetry.validate(doc)` returns a list of problems (empty when valid).
+
+## 9. Pluto through pyadi-iio (operator-validated lab paths; contract v1.2, additive)
+
+Operator-reported facts (not verified by the SDR session; see [PLUTO_IIO_RECEPTION.md](PLUTO_IIO_RECEPTION.md)): on a single
+ADALM-PLUTO Rev.C (fw v0.32) and a Pi 5, laboratory scripts received 10/10 Hebrew messages at 1 MS/s through pyadi-iio and
+transmitted a single physical burst that a DM32 received; both directions were run **separately**.
+
+For the Gateway (additive, nothing removed):
+1. `source = "pluto_iio"` is the pyadi-iio receive source (receive-only HAL; `pluto` stays SoapySDR). Keys: `pluto_uri`,
+   `pluto_gain_mode`, `pluto_buffer_samples`, plus the existing `sample_rate`, `lo_offset_hz`, `bandwidth_hz`.
+2. `hw.pluto.capabilities()["sample_rate"]` may carry `reported_min` and `source = "reported+fir(api)"`: the device's listed
+   minimum (2 083 333 S/s) is a driver report, not the limit, because the pyadi-iio setter loads a decimating FIR. The lowest
+   rate the Python API accepts is **521 000 S/s** (`api_min`); the hardware's theoretical 65 105 S/s is not reachable through it
+   and must not be advertised. Only 1 MS/s is physically verified (`verified_rates`). Read the rate back after setting it.
+3. Single device, both directions: open the Pluto once with `PlutoRadio` (not `rx_only`) under `halfduplex`. `rx_only=True` is
+   for RX-only processes and refuses `arm()`.
+4. Safety is unchanged: no TX without the Gateway's `tx_enabled`, arming, dummy-load procedure and the operator's licence.
+   Continuous half-duplex and the production Gateway application on the Pi are **not validated**.

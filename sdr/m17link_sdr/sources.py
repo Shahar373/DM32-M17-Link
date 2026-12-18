@@ -554,6 +554,75 @@ class SoapySource(IqSource):
                 self.dev = None        # releases the device (SoapySDR closes it when the object goes)
 
 
+class PlutoIioSource(IqSource):
+    """ADALM-PLUTO through pyadi-iio / libiio directly (no SoapySDR needed): the hw.pluto HAL in receive-only mode.
+    It never writes a TX attribute and has no transmit path. SoapySDR stays available (``source = "pluto"``)."""
+    kind = "pluto_iio"
+
+    def __init__(self, uri: str = "ip:192.168.2.1", *, rate: float = 1_000_000.0, channel_hz: float,
+                 lo_offset_hz: float = 50_000.0, gain_db: float | None = None, gain_mode: str = "slow_attack",
+                 bandwidth_hz: float | None = None, buffer_samples: int = 0, rx_correction_hz: int = 0,
+                 adi_module=None):
+        super().__init__()
+        self.uri, self.want_rate, self.channel_hz, self.lo_offset = uri, rate, channel_hz, lo_offset_hz
+        self.gain_db, self.gain_mode, self.bandwidth = gain_db, gain_mode, bandwidth_hz
+        self.buffer_samples, self.rx_correction_hz, self._adi = buffer_samples, rx_correction_hz, adi_module
+        self.radio = None
+
+    def open(self) -> None:
+        from .hw import pluto
+        bw = int(self.bandwidth) if self.bandwidth else 200_000
+        cfg = pluto.PlutoConfig(uri=self.uri, frequency_hz=int(self.channel_hz), sample_rate=int(self.want_rate),
+                                lo_offset_hz=int(self.lo_offset), rf_bandwidth_hz=bw,
+                                rx_gain_mode="manual" if self.gain_db is not None else self.gain_mode,
+                                rx_gain_db=float(self.gain_db) if self.gain_db is not None else 40.0,
+                                rx_freq_correction_hz=int(self.rx_correction_hz))
+        if self.buffer_samples:
+            cfg.buffer_s = self.buffer_samples / cfg.sample_rate
+        try:
+            self.radio = pluto.PlutoRadio(cfg, adi_module=self._adi, rx_only=True)
+            self.radio.open()
+        except pluto.HwUnavailable as e:
+            self.radio = None
+            raise SourceError(NO_DEVICE, f"{e} (pyadi-iio: pip install pyadi-iio; libiio from the OS)") from None
+        except pluto.HwError as e:
+            self.radio = None
+            raise SourceError("CONFIG", str(e)) from None
+        info = self.radio.identity()
+        self.rate = float(self.want_rate)
+        self.centre_hz = float(cfg.rx_lo_hz)
+        self.device = f"{info.get('model') or 'ADALM-PLUTO'} {info.get('firmware', '')}".strip()
+        self.serial = str(info.get("serial", ""))
+        self.caps = {"driver": info.get("driver"), "uri": self.uri,
+                     "rate_readback": info.get("rate_readback"), "rx_lo_readback": info.get("rx_lo_readback"),
+                     "rx_rf_bandwidth_readback": info.get("rx_rf_bandwidth_readback"),
+                     "buffer_samples": cfg.buffer_samples, "receive_only": True}
+        if self.radio.caps.get("sample_rate", {}).get("reported_min"):
+            self.notes.append(f"sample rate {self.want_rate:.0f} S/s is below the {self.radio.caps['sample_rate']['reported_min']:.0f}"
+                              " S/s the device lists: reached through the decimating FIR chain")
+
+    def read(self, timeout: float = 1.0) -> Block | None:
+        from .hw import pluto
+        try:
+            z = self.radio.read(timeout)
+        except pluto.HwError as e:
+            raise SourceError(NO_DEVICE, f"Pluto lost: {e}") from None
+        gap = self.radio.last_gap
+        if gap:
+            self.stats["gaps"] += 1
+        if gap == "timeout" or len(z) == 0:
+            return None
+        self._account(z)
+        return Block(z, time.time(), gap=bool(gap))
+
+    def close(self) -> None:
+        if self.radio is not None:
+            try:
+                self.radio.close()
+            finally:
+                self.radio = None
+
+
 # ---- recordings ---------------------------------------------------------------------------------------------------
 DTYPES = {"cf32_le": ("<f4", 1.0, 0.0), "ci16_le": ("<i2", 32768.0, 0.0), "ci8": ("i1", 128.0, 0.0),
           "cu8": ("u1", 127.5, 127.5)}

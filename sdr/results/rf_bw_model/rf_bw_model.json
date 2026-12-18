@@ -1,0 +1,104 @@
+{
+ "label": "MODEL",
+ "rows": [
+  {
+   "rf_bandwidth_hz": 200000.0,
+   "corner_scale": 0.8,
+   "corner_hz": 80000.0,
+   "att_db_min": 6.47,
+   "att_db_max": 9.14,
+   "tilt_db": 2.68,
+   "group_delay_us": 4.13,
+   "group_delay_var_us": 0.889,
+   "blocker_20db_rejection_from_hz": 158480.0
+  },
+  {
+   "rf_bandwidth_hz": 200000.0,
+   "corner_scale": 1.0,
+   "corner_hz": 100000.0,
+   "att_db_min": 2.85,
+   "att_db_max": 4.55,
+   "tilt_db": 1.7,
+   "group_delay_us": 4.52,
+   "group_delay_var_us": 0.486,
+   "blocker_20db_rejection_from_hz": 198100.0
+  },
+  {
+   "rf_bandwidth_hz": 200000.0,
+   "corner_scale": 1.4,
+   "corner_hz": 140000.0,
+   "att_db_min": 0.68,
+   "att_db_max": 1.13,
+   "tilt_db": 0.45,
+   "group_delay_us": 3.46,
+   "group_delay_var_us": 0.107,
+   "blocker_20db_rejection_from_hz": 277340.0
+  },
+  {
+   "rf_bandwidth_hz": 250000.0,
+   "corner_scale": 0.8,
+   "corner_hz": 100000.0,
+   "att_db_min": 2.85,
+   "att_db_max": 4.55,
+   "tilt_db": 1.7,
+   "group_delay_us": 4.52,
+   "group_delay_var_us": 0.486,
+   "blocker_20db_rejection_from_hz": 198100.0
+  },
+  {
+   "rf_bandwidth_hz": 250000.0,
+   "corner_scale": 1.0,
+   "corner_hz": 125000.0,
+   "att_db_min": 1.1,
+   "att_db_max": 1.85,
+   "tilt_db": 0.75,
+   "group_delay_us": 3.94,
+   "group_delay_var_us": 0.03,
+   "blocker_20db_rejection_from_hz": 247620.0
+  },
+  {
+   "rf_bandwidth_hz": 250000.0,
+   "corner_scale": 1.4,
+   "corner_hz": 175000.0,
+   "att_db_min": 0.3,
+   "att_db_max": 0.46,
+   "tilt_db": 0.16,
+   "group_delay_us": 2.58,
+   "group_delay_var_us": 0.1,
+   "blocker_20db_rejection_from_hz": 346670.0
+  },
+  {
+   "rf_bandwidth_hz": 400000.0,
+   "corner_scale": 0.8,
+   "corner_hz": 160000.0,
+   "att_db_min": 0.41,
+   "att_db_max": 0.65,
+   "tilt_db": 0.24,
+   "group_delay_us": 2.9,
+   "group_delay_var_us": 0.116,
+   "blocker_20db_rejection_from_hz": 316960.0
+  },
+  {
+   "rf_bandwidth_hz": 400000.0,
+   "corner_scale": 1.0,
+   "corner_hz": 200000.0,
+   "att_db_min": 0.2,
+   "att_db_max": 0.29,
+   "tilt_db": 0.09,
+   "group_delay_us": 2.17,
+   "group_delay_var_us": 0.07,
+   "blocker_20db_rejection_from_hz": 396200.0
+  },
+  {
+   "rf_bandwidth_hz": 400000.0,
+   "corner_scale": 1.4,
+   "corner_hz": 280000.0,
+   "att_db_min": 0.08,
+   "att_db_max": 0.11,
+   "tilt_db": 0.03,
+   "group_delay_us": 1.45,
+   "group_delay_var_us": 0.023,
+   "blocker_20db_rejection_from_hz": 554670.0
+  }
+ ]
+}

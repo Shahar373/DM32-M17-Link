@@ -228,6 +228,10 @@ ROLE_NONE, ROLE_GATEWAY = 0, 1
 META_PACKET, META_STREAM_START, META_STREAM_END = 1, 2, 3
 META_CRC_OK, META_LOCATION_VD = 0x01, 0x02
 META_RSSI_UNKNOWN, META_QUALITY_UNKNOWN = 0x7F, 0xFF
+# Session hold (capability SESSION_HOLD, bit 11; post-RC1, KISS_INTERFACE.md 2.5): once the host has gone quiet, the
+# radio keeps the session open until the stream it is receiving has ended and reached the host. A host that sees this
+# bit never needs to write to the radio during a received call. TX rights still lapse after 30 s of host silence
+CAP_SESSION_HOLD = 1 << 11
 STATUS_V1_LEN = 27
 STATUS_EXT_VERSION = 1             # the oldest extension layout this parser accepts
 STATUS_EXT_LEN = 12                # v1: ext_version, flags, zero_fill u32, tx_completed u32, channel_can, last_refusal
