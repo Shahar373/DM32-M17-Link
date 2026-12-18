@@ -156,11 +156,12 @@ Labels: HOST (unit tests, 119 + apps tests), SIMULATION (uiSimNext flows), BUILD
 Not done: a "stationary" detector based on speed (the radio's GPS speed is only on the screen, not in a service API), and an
 indicator on the home screen (overlay 1100, UI stack free 640 B).
 
-### Resource cost (C-SKY images, this branch on top of #30)
+### Resource cost (C-SKY images, this branch merged with develop 7b9e233)
 
 | Image | Flash | RAM | Change |
 |---|---|---|---|
-| `m17link-preview` (RC1 configuration, switches off) | 697,404 | 175,888 | +28 B flash over the merged baseline 697,376: 8 new translation keys (empty slots in every language table) |
-| `m17link-preview-next` (KI-14 + GW_META + POSREP v2) | 703,516 | 176,016 | v2 adds about 1.5 KB flash, 16 B RAM over #30 |
+| `m17link-preview` (RC1 configuration, switches off) | 697,404 | 175,888 | +48 B flash over the frozen RC1 (697,356): 20 B from the six POSREP keys (approved) and 28 B from the eight GPS v2 keys, all empty slots in the translation tables. RAM identical |
+| `m17link-preview-next` (all five switches, GPS v2) | 703,808 | 176,032 | v2 adds 1,528 B flash and 16 B RAM over the combined image without v2 (702,280 / 176,016) |
 
-Stack free is unchanged in every task (ui 640, input 396, dmrrf 436, host 1,228, radio 716).
+Stack free is unchanged in every task (ui 640, input 396, dmrrf 436, host 1,228, radio 716); `stack_gate` ok for both
+profiles. Preview preflight against the Lean reference passes for both (misses only Lean's network features).
