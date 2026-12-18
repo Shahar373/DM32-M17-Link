@@ -12,6 +12,7 @@ import { Dashboard } from './pages/Dashboard';
 const MapPage = lazy(() => import('./pages/MapPage'));
 const Messages = lazy(() => import('./pages/Messages'));
 const Voice = lazy(() => import('./pages/Voice'));
+const DataOnly = lazy(() => import('./pages/DataOnly'));
 const Radio = lazy(() => import('./pages/Radio'));
 const Stations = lazy(() => import('./pages/Stations'));
 const StationDetail = lazy(() => import('./pages/StationDetail'));
@@ -48,6 +49,7 @@ export function App() {
           <Route path="/messages" element={<Messages />} />
           <Route path="/messages/:station" element={<Messages />} />
           <Route path="/voice" element={<Voice />} />
+          <Route path="/data" element={<DataOnly />} />
           <Route path="/radio" element={<Radio />} />
           <Route path="/stations" element={<Stations />} />
           <Route path="/stations/:id" element={<StationDetail />} />

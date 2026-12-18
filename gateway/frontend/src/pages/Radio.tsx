@@ -11,6 +11,7 @@ import { radioTone, txView } from '../components/StatusBar';
 import { Sparkline } from '../components/charts';
 import { Icon } from '../components/Icon';
 import { AutonomyCard } from '../components/Autonomy';
+import { ChannelActivityCard, TimingCard } from '../components/RadioDiagnostics';
 import { fmtAgo, fmtClock, fmtDbm, fmtFreq, fmtTime, fmtDb, cls } from '../lib/format';
 import type { Key } from '../i18n/en';
 
@@ -101,6 +102,11 @@ export default function Radio() {
           </div>
 
           <AutonomyCard />
+
+          <div className="grid gap-3 lg:grid-cols-2">
+            <ChannelActivityCard d={d} />
+            <TimingCard d={d} />
+          </div>
 
           <div className="grid gap-3 lg:grid-cols-3">
             <RadioConfig d={d} onDone={after} />

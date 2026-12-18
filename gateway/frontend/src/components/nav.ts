@@ -9,6 +9,7 @@ export const NAV: NavItem[] = [
   { to: '/map', icon: 'map', label: 'nav.map' },
   { to: '/messages', icon: 'messages', label: 'nav.messages' },
   { to: '/voice', icon: 'voice', label: 'nav.voice' },
+  { to: '/data', icon: 'network', label: 'nav.dataonly' },
   { to: '/radio', icon: 'radio', label: 'nav.radio' },
   { to: '/stations', icon: 'stations', label: 'nav.stations' },
   { to: '/telegram', icon: 'telegram', label: 'nav.telegram' },

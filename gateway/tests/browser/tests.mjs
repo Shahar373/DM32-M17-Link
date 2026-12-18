@@ -260,6 +260,61 @@ test('voice: upload an audio file to a station (converted to Codec 2 and queued)
   await close(p);
 });
 
+
+test('DATA ONLY page: simulation stage banner, a simulated transfer reaches Delivered with ACK received, a failed one never does', async () => {
+  const p = await page();
+  await p.goto(BASE + '/data');
+  await p.getByTestId('do-stage').waitFor();
+  assert(/no DATA ONLY transport/i.test(await p.getByTestId('do-stage').innerText()), 'states that no transport exists');
+  await p.getByTestId('do-sim').click();
+  await until(async () => (await p.locator('[data-testid=do-table] tr[data-state=delivered]').count()) > 0, 'a delivered row', 15000);
+  const row = p.locator('[data-testid=do-table] tr[data-state=delivered]').first();
+  assert(/ACK received/i.test(await row.getByTestId('do-ack').innerText()), 'ACK received shown');
+  await p.getByTestId('do-sim-fail').click();
+  await until(async () => (await p.locator('[data-testid=do-table] tr[data-state=failed]').count()) > 0, 'a failed row', 15000);
+  const bad = p.locator('[data-testid=do-table] tr[data-state=failed]').first();
+  assert(/ACK missing/i.test(await bad.getByTestId('do-ack').innerText()), 'ACK missing shown for the failed transfer');
+  assert(!/played/i.test((await p.locator('[data-testid=do-table]').innerText())), 'never "played"');
+  await close(p);
+});
+
+test('radio page: channel activity, receiver and half-duplex timing cards', async () => {
+  const p = await page();
+  await p.goto(BASE + '/radio');
+  await p.getByTestId('radio-identity').waitFor();
+  await p.locator('#half-duplex-timing').waitFor();
+  const body = await p.locator('body').innerText();
+  assert(/Half-duplex timing/i.test(body), 'timing card; body starts: ' + body.slice(0, 200).replace(/\n/g, ' | '));
+  assert(await p.locator('#channel-activity').isVisible(), 'channel activity card');
+  await close(p);
+});
+
+test('voice page: engine row and the "never shown as played" note', async () => {
+  const p = await page();
+  await p.goto(BASE + '/voice');
+  await p.getByTestId('voice-info').waitFor();
+  assert(/builtin|dv/.test(await p.getByTestId('voice-engine').innerText()), 'engine shown');
+  assert(/never shown as played/i.test(await p.getByTestId('voice-noplayed').innerText()), 'no-played note');
+  await close(p);
+});
+
+test('Hebrew RTL: DATA ONLY and Radio pages are right-to-left, translated, with no horizontal overflow on a phone', async () => {
+  const d = devices['Pixel 7'];
+  const p = await page({ lang: 'he', ctx: { ...d, viewport: d.viewport } });
+  for (const route of ['/data', '/radio', '/voice']) {
+    await p.goto(BASE + route);
+    await p.getByTestId('statusbar').waitFor();
+    await p.waitForTimeout(700);
+    assert((await p.evaluate(() => document.documentElement.dir)) === 'rtl', `${route}: dir=rtl`);
+    const ov = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert(ov <= 0, `${route}: horizontal overflow ${ov}px`);
+  }
+  await p.goto(BASE + '/data');
+  await p.getByTestId('do-stage').waitFor();
+  assert(/שלב סימולציה/.test(await p.getByTestId('do-stage').innerText()), 'Hebrew banner');
+  await close(p);
+});
+
 test('radio page shows only the controls whose capability is true', async () => {
   const radio = await apiCall(BASE, 'GET', '/radio');
   const caps = ['frequency_control', 'gain_control', 'tx_power_control', 'frequency_correction', 'reconnect', 'channel_occupancy'];
@@ -332,7 +387,7 @@ for (const dev of ['iPhone 13', 'Pixel 7']) {
   test(`mobile layout (${dev}): bottom nav, no sidebar, no horizontal overflow`, async () => {
     const d = devices[dev];
     const p = await page({ ctx: { ...d, viewport: d.viewport } });
-    for (const route of ['/', '/map', '/messages', '/messages/4X1ABC', '/voice', '/radio', '/stations', '/telegram', '/network', '/diagnostics', '/settings', '/simulator']) {
+    for (const route of ['/', '/map', '/messages', '/messages/4X1ABC', '/voice', '/data', '/radio', '/stations', '/telegram', '/network', '/diagnostics', '/settings', '/simulator']) {
       await p.goto(BASE + route);
       await p.getByTestId('statusbar').waitFor();
       await p.waitForTimeout(700);

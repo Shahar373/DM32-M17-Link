@@ -26,6 +26,7 @@ from ..services.system import NetworkMonitor, SystemMonitor
 from ..storage import Database
 from .messages import MessageService
 from .stations import StationService
+from .dataonly import DataOnlyService
 from .voice import VoiceService
 
 
@@ -75,6 +76,7 @@ class Gateway:
         self.stations = StationService(self.db, self.bus)
         self.messages = MessageService(cfg, self.db, self.bus, self.stations, self.scheduler)
         self.voice = VoiceService(cfg, self.db, self.bus, self.stations, self.scheduler)
+        self.dataonly = DataOnlyService(cfg, self.bus)
         self.location = LocationService(cfg, self.db, self.bus, self.stations)
         self.sysmon = SystemMonitor(cfg.gateway.data_dir)
         world = getattr(self.backend, "world", None)
@@ -158,6 +160,7 @@ class Gateway:
             await self.telegram.stop()
         await self.messages.stop()
         await self.voice.stop()
+        await self.dataonly.stop()
         await self.network.stop()
         await self.scheduler.stop()
         if self._claim_task:

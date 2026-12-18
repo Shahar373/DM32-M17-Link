@@ -85,8 +85,10 @@ export default function Voice() {
               <dl className="kv" data-testid="voice-info">
                 <dt>Codec 2</dt><dd>{info.codec2 ? <Chip tone="ok">{t('c.available')}</Chip> : <Chip tone="bad" title={info.codec2_problem}>{t('c.unavailable')}</Chip>}</dd>
                 <dt>ffmpeg</dt><dd>{info.ffmpeg ? <Chip tone="ok">{t('c.available')}</Chip> : <Chip tone="bad">{t('c.unavailable')}</Chip>}</dd>
+                {info.engine && <><dt>{t('voice.engine')}</dt><dd data-testid="voice-engine"><Ltr>{info.engine.active}</Ltr>{info.engine.requested !== info.engine.active && <span className="ms-1 text-warn"><bdi>{info.engine.note}</bdi></span>}</dd></>}
                 <dt>{t('voice.mode')}</dt><dd><Ltr>Codec 2 {info.mode}</Ltr></dd>
                 <dt>{t('voice.maxLen')}</dt><dd><Ltr>{fmtClock(info.max_seconds)}</Ltr></dd>
+                <dt /><dd className="text-[11px] text-faint" data-testid="voice-noplayed">{t('voice.noPlayed')}</dd>
                 {info.codec2_problem && <><dt>{t('c.problem')}</dt><dd className="text-bad"><bdi>{info.codec2_problem}</bdi></dd></>}
               </dl>
             ) : null}

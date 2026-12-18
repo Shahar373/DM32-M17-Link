@@ -99,7 +99,12 @@ export interface VoiceItem {
   frames?: number; peaks: number[]; author: string; held: boolean; error: string; simulated: boolean;
   attempts?: number; has_audio: boolean; tg_chat_id?: number | null;
 }
-export interface VoiceInfo { codec2: boolean; codec2_problem?: string; ffmpeg: boolean; mode: number; max_seconds: number;
+export interface DataOnlyItem { ref: string; direction: 'in' | 'out'; peer: string; bytes: number; confirmed: boolean; state: string;
+  level: string | null; fragments: number; done: number; attempts: number; reason: string; created_at: number; updated_at: number;
+  simulated: boolean; ack: 'pending' | 'received' | 'missing' | 'rejected' | 'none'; route: Record<string, unknown> }
+export interface DataOnlyList { info: { stage: string; transport: boolean; note: string; can_simulate: boolean; max_bytes: number;
+  states: string[]; levels: string[] }; items: DataOnlyItem[] }
+export interface VoiceInfo { engine?: { requested: string; active: string; note: string }; codec2: boolean; codec2_problem?: string; ffmpeg: boolean; mode: number; max_seconds: number;
   ttl_s?: number }
 
 export interface Capabilities { [k: string]: boolean | number[] | undefined; simulated?: boolean }

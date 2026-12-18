@@ -27,6 +27,7 @@ from ..radio.base import RxFrame, TxFrame
 from ..radio.scheduler import RadioScheduler, TxRefused, TxRejected
 from ..storage import Database, new_id
 from .messages import MessageError
+from .voice_engine import EngineRejected, load as load_engine
 
 CONVERTING, QUEUED, TRANSMITTING, TRANSMITTED = "CONVERTING", "QUEUED", "TRANSMITTING", "TRANSMITTED"
 FAILED, EXPIRED, CANCELLED, DELIVERY_UNKNOWN, RECEIVED = "FAILED", "EXPIRED", "CANCELLED", "DELIVERY_UNKNOWN", \
@@ -52,6 +53,7 @@ class VoiceService:
         self.conv = Converter(cfg.voice.ffmpeg)
         self.dir = os.path.join(cfg.gateway.data_dir, "voice")
         os.makedirs(self.dir, mode=0o750, exist_ok=True)
+        self.engine, self.engine_note = load_engine(cfg.voice.engine)
         self.inbound_hooks: list = []
         self._task: asyncio.Task | None = None
         self._wake = asyncio.Event()
@@ -59,6 +61,8 @@ class VoiceService:
 
     def info(self) -> dict:
         return {"codec2": self.codec.available, "codec2_problem": self.codec.problem, "ffmpeg": self.conv.available,
+                "engine": {"requested": self.cfg.voice.engine, "active": self.engine.name if self.engine else "builtin",
+                           "note": self.engine_note},
                 "mode": self.cfg.voice.codec_mode, "max_seconds": self.cfg.voice.max_seconds,
                 "ttl_s": self.cfg.voice.ttl_s}
 
@@ -118,6 +122,36 @@ class VoiceService:
                "created_at": f.rx_time, "updated_at": now, "codec_mode": mode, "c2_path": c2,
                "evidence": json.dumps({"raw_id": f.raw_id, "rx": f.signal.to_dict(), "dst": f.dst}),
                "simulated": int(f.simulated)}
+        if self.engine is not None:
+            try:
+                r = self.engine.to_telegram(f.voice_frames, mode)
+                self._write(self._path(vid, "ogg"), r.ogg)
+                row.update(ogg_path=self._path(vid, "ogg"), duration_s=round(r.seconds, 2),
+                           frames=len(f.voice_frames) // (self.codec.geometry(mode)[1] if self.codec.available else 8), peaks=json.dumps(peaks(r.pcm)))
+                ev = json.loads(row["evidence"])
+                ev["engine"] = {"name": "dv", "stats": r.stats}
+                row["evidence"] = json.dumps(ev)
+            except EngineRejected as e:
+                if e.reason == "too_short":
+                    self.counters["too_short"] = self.counters.get("too_short", 0) + 1
+                    return None                          # a key click is not a message
+                self.counters["conversion_errors"] += 1
+                row["error"] = str(e)
+            except Exception as e:  # noqa: BLE001
+                self.counters["conversion_errors"] += 1
+                row["error"] = f"{type(e).__name__}: {e}"
+            self.db.insert("voice", row)
+            self.counters["received"] += 1
+            self.stations.touch(src, kind="voice", rssi_dbm=f.signal.rssi_dbm, snr_db=f.signal.snr_db,
+                                simulated=f.simulated, message=True)
+            v = self.get(vid)
+            self.bus.publish("voice.new", v)
+            for fn in self.inbound_hooks:
+                try:
+                    fn(v)
+                except Exception:  # noqa: BLE001
+                    pass
+            return v
         try:
             pcm = self.codec.decode(f.voice_frames, mode)
             row["duration_s"] = round(len(pcm) / 8000, 2)
@@ -154,7 +188,7 @@ class VoiceService:
             raise MessageError("too_large", "audio file too large", 413)
         if not data:
             raise MessageError("empty", "no audio", 422)
-        if not self.codec.available:
+        if self.engine is None and not self.codec.available:
             raise MessageError("unavailable", f"Codec 2 is not available: {self.codec.problem}", 503)
         try:
             free_mb = shutil.disk_usage(self.cfg.gateway.data_dir).free / 1e6
@@ -168,21 +202,35 @@ class VoiceService:
         if depth >= self.cfg.voice.queue_limit:
             raise MessageError("queue_full", f"{depth} voice messages are already queued", 429)
         mode = self.cfg.voice.codec_mode
+        plan_report = None
+        if self.engine is not None:
+            try:
+                o = self.engine.to_radio(data, mode, self.cfg.voice.max_seconds)
+            except EngineRejected as e:
+                self.counters["conversion_errors"] += 1
+                raise MessageError(e.reason, str(e), 422) from None
+            pcm, frames, plan_report = o.pcm, o.frames, o.report
         try:
-            pcm = self.conv.to_pcm(data, self.cfg.voice.max_seconds)
+            if self.engine is None:
+                pcm = self.conv.to_pcm(data, self.cfg.voice.max_seconds)
         except AudioError as e:
             self.counters["conversion_errors"] += 1
             raise MessageError("bad_audio", str(e), 422) from None
         if len(pcm) < 0.3 * 8000:
             raise MessageError("too_short", "shorter than 0.3 s", 422)
-        pcm = normalize(pcm)
-        frames = self.codec.encode(pcm, mode)
+        if self.engine is None:
+            pcm = normalize(pcm)
+            frames = self.codec.encode(pcm, mode)
         vid = new_id()
         now = time.time()
         c2 = self._path(vid, "c2")
         self._write(c2, frames)
         ogg_path = None
-        if self.conv.available:
+        if self.engine is not None:
+            if o.ogg:
+                self._write(self._path(vid, "ogg"), o.ogg)
+                ogg_path = self._path(vid, "ogg")
+        elif self.conv.available:
             # what the radio will play: the Codec 2 version, decoded (so the operator hears the real quality)
             try:
                 self._write(self._path(vid, "ogg"), self.conv.to_ogg_opus(self.codec.decode(frames, mode)))
@@ -195,7 +243,9 @@ class VoiceService:
                                  "frames": len(frames) // self.codec.geometry(mode)[1], "c2_path": c2,
                                  "ogg_path": ogg_path, "peaks": json.dumps(peaks(pcm)), "author": author[:80],
                                  "tg_chat_id": tg_chat_id, "tg_message_id": tg_message_id,
-                                 "simulated": int(self.cfg.simulated)})
+                                 "simulated": int(self.cfg.simulated),
+                                 **({"evidence": json.dumps({"engine": {"name": "dv", "plan": plan_report}})}
+                                    if plan_report else {})})
         v = self.get(vid)
         self.bus.publish("voice.new", v)
         self._wake.set()

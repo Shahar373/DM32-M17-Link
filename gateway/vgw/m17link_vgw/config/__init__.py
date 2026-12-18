@@ -214,6 +214,9 @@ class VoiceCfg(_M):
     queue_limit: int = Field(20, ge=1, le=200)
     ffmpeg: str = "ffmpeg"
     max_upload_bytes: int = 2_000_000
+    # conversion engine: "builtin" (ffmpeg + Codec 2, as always) or "dv" (Session 4, PR #39: m17link_dv, offline/simulation
+    # only until its hardware checks pass). "dv" without m17link_dv falls back to builtin, visibly (GET /api/v1/voice/info)
+    engine: Literal["builtin", "dv"] = "builtin"
 
 
 class SecurityCfg(_M):

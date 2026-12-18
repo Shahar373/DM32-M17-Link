@@ -71,6 +71,15 @@ class AutonomyStart(BaseModel):
     confirm: str = Field(..., max_length=12)
 
 
+class DataOnlySim(BaseModel):
+    peer: str = "4X1ABC"
+    size: int = 400
+    direction: str = "out"
+    confirmed: bool = True
+    outcome: str = "delivered"
+    frame_loss: float = 0.02
+
+
 class SimAction(BaseModel):
     action: str
     station: str | None = None
@@ -404,6 +413,20 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
     @app.post("/api/v1/voice/{vid}/retry")
     async def voice_retry(vid: str, u=Depends(admin)):
         return gw.voice.retry(vid, u["name"])
+
+    # ---- DATA ONLY (simulation stage: no transport to a radio exists) -----------------------------------------------
+    @app.get("/api/v1/dataonly")
+    async def dataonly_list(_=Depends(viewer)):
+        return {"info": gw.dataonly.info(), "items": gw.dataonly.list()}
+
+    @app.post("/api/v1/dataonly/simulate", status_code=201)
+    async def dataonly_simulate(body: DataOnlySim, u=Depends(admin)):
+        return gw.dataonly.simulate(body.peer, body.size, direction=body.direction, confirmed=body.confirmed,
+                                    outcome=body.outcome, frame_loss=body.frame_loss)
+
+    @app.post("/api/v1/dataonly/{ref}/cancel")
+    async def dataonly_cancel(ref: str, u=Depends(admin)):
+        return gw.dataonly.cancel(ref)
 
     # ---- location --------------------------------------------------------------------------------------------------
     @app.get("/api/v1/positions")

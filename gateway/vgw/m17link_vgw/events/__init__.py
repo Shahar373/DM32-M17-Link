@@ -26,6 +26,7 @@ TYPES = {
     "message.state": "a message changed state",
     "station.update": "a station was created or its data changed",
     "position.new": "a new position (current or history) was stored",
+    "dataonly.update": "a DATA ONLY transfer was created or changed state (simulation stage)",
     "voice.new": "a voice message was created or received",
     "voice.state": "a voice message changed state",
     "telegram.state": "Telegram connectivity changed",
