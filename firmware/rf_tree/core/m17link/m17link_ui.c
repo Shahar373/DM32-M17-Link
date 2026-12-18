@@ -2346,13 +2346,21 @@ const ui_scr_def_t m17a_stations_screen = {
 };
 
 // ======================= sharing and receipts =======================
-#if CONFIG_M17LINK_INPUT
 // The keypad editor's two choices: until the messenger's saved settings hold them (SESSION3_REQUESTS S2-9), they
-// last until power-off
-enum { SE_LOC, SE_BAT, SE_RECEIPTS, SE_ASK, SE_ROUTE, SE_KEYPAD, SE_FINALS, SE_NOTICES, SE_N };
-#else
-enum { SE_LOC, SE_BAT, SE_RECEIPTS, SE_ASK, SE_ROUTE, SE_NOTICES, SE_N };
+// last until power-off.
+// Post-RC1 (CONFIG_M17LINK_POSREP): automatic position reports, right under "Share my position", which they need. Both
+// rows are off at every power-up and never stored (m17l_apps.h)
+enum {
+	SE_LOC,
+#if CONFIG_M17LINK_POSREP
+	SE_AUTO, SE_MOVE,
 #endif
+	SE_BAT, SE_RECEIPTS, SE_ASK, SE_ROUTE,
+#if CONFIG_M17LINK_INPUT
+	SE_KEYPAD, SE_FINALS,
+#endif
+	SE_NOTICES, SE_N
+};
 
 // The notification row is the last: left out without the notification center
 static uint16_t set_count(void) { return CONFIG_M17LINK_NOTICES ? SE_N : SE_NOTICES; }
@@ -2365,6 +2373,30 @@ static void set_item(uint16_t i, ui_item_t *it)
 		return;
 	switch (i) {
 	case SE_LOC: str_copy(it->label, sizeof it->label, TR(M17A_SET_LOC, "Share my position")); v = a->msgr.set.share_location; break;
+#if CONFIG_M17LINK_POSREP
+	case SE_AUTO:
+	case SE_MOVE: {
+		sbuf_t b;
+		uint16_t n = i == SE_AUTO ? (uint16_t)(m17l_apps_posrep_every_s(a->pr.every) / 60u) :
+			m17l_apps_posrep_move_m(a->pr.move);
+		str_copy(it->label, sizeof it->label, i == SE_AUTO ? TR(M17A_SET_AUTO, "Automatic position") :
+			TR(M17A_SET_MOVE, "When I move"));
+		sb_init(&b, it->value, sizeof it->value);
+		if (n == 0) {
+			sb_str(&b, TR(M17L_VALUE_OFF, "Off"));
+			return;
+		}
+		if (i == SE_AUTO) {
+			sb_str(&b, TR(M17A_SET_AUTO_EVERY, "every"));
+			sb_str(&b, " ");
+		}
+		sb_u32(&b, n, 1);
+		sb_str(&b, " ");
+		sb_str(&b, i == SE_AUTO ? TR(M17A_UNIT_MIN, "min") : TR(M17A_UNIT_M, "m"));
+		it->flags |= UI_ITEM_WARN;
+		return;
+	}
+#endif
 	case SE_BAT: str_copy(it->label, sizeof it->label, TR(M17A_SET_BAT, "Share my battery")); v = a->msgr.set.share_battery; break;
 	case SE_RECEIPTS: str_copy(it->label, sizeof it->label, TR(M17A_SET_RECEIPTS, "Send receipts")); v = a->msgr.set.receipts; break;
 	case SE_ASK: str_copy(it->label, sizeof it->label, TR(M17A_SET_ASK, "Ask for receipts")); v = a->msgr.set.ask_receipt; break;
@@ -2402,6 +2434,11 @@ static void set_select(uint16_t i, bool hold)
 		return;
 	switch (i) {
 	case SE_LOC: a->msgr.set.share_location = !a->msgr.set.share_location; break;
+#if CONFIG_M17LINK_POSREP
+	// each press steps to the next choice, back to Off after the last
+	case SE_AUTO: m17l_apps_posrep_set(a, (uint8_t)((a->pr.every + 1u) % M17L_POSREP_EVERY_N), a->pr.move); break;
+	case SE_MOVE: m17l_apps_posrep_set(a, a->pr.every, (uint8_t)((a->pr.move + 1u) % M17L_POSREP_MOVE_N)); break;
+#endif
 	case SE_BAT: a->msgr.set.share_battery = !a->msgr.set.share_battery; break;
 	case SE_RECEIPTS: a->msgr.set.receipts = !a->msgr.set.receipts; break;
 	case SE_ASK: a->msgr.set.ask_receipt = !a->msgr.set.ask_receipt; break;
@@ -2421,8 +2458,14 @@ static void set_select(uint16_t i, bool hold)
 
 static const char *set_body(void)
 {
+#if CONFIG_M17LINK_POSREP
+	return TR(M17A_SET_BODY_AUTO, "Position, battery and receipts go inside your own 1600 voice transmissions, and "
+		  "only while on. Automatic position and When I move make the radio transmit your GPS position by itself, to "
+		  "everyone, while Share my position is on. All off at power-up.");
+#else
 	return TR(M17A_SET_BODY, "Position and battery go only inside your own 1600 voice transmissions, and only while on. "
 		  "Receipts too: the radio never transmits by itself. All off at power-up.");
+#endif
 }
 
 const ui_scr_def_t m17a_set_screen = {

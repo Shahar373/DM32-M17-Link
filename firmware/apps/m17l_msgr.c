@@ -528,6 +528,31 @@ void m17l_msgr_voice_tx_start(m17l_msgr_t *m)
     }
 }
 
+#if defined(M17L_APPS_POSREP) && M17L_APPS_POSREP
+uint32_t m17l_msgr_send_location(m17l_msgr_t *m, const m17l_vd_location_t *l)
+{
+    m17l_vd_msg_t msg;
+    uint8_t buf[M17L_VD_MSG_MAX];
+    size_t n;
+
+    if (own(m) == 0 || m->ops.send_packet == NULL)
+        return 0;
+    memset(&msg, 0, sizeof msg);
+    if (!m17l_vd_set_location(&msg, l))
+        return 0;
+    msg.id = m->next_wire;
+    n = m17l_vd_encode(&msg, buf);
+    if (n == 0)
+        return 0;
+    uint32_t tok = m->ops.send_packet(m->ops.ctx, BROADCAST, 0x00, buf, n);
+    if (tok != 0) {
+        m->next_wire++;     /* a refused report does not use an id up */
+        m->c.tx_packets++;
+    }
+    return tok;
+}
+#endif
+
 /* ---- receiving --------------------------------------------------------------------------------------------------- */
 static bool for_us(const m17l_msgr_t *m, uint64_t target)
 {
