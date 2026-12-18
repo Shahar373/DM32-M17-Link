@@ -76,3 +76,33 @@ def test_profile_opens_the_pluto_as_configured(prof, monkeypatch):
     assert s.rx_lo == 431_800_000 and s.tx_lo == 431_853_600
     assert s.gain_control_mode_chan0 == "manual" and s.rx_hardwaregain_chan0 == 40.0
     assert s.rx_rf_bandwidth == 200_000 and s.tx_rf_bandwidth == 200_000 and s.sample_rate == 1_000_000
+
+
+# ---- the clean hardware profile and the simulation profile (install.sh --profile) ----------------------------------
+import pathlib as _pl
+
+import pytest as _pytest
+
+from m17link_vgw.config import load as _load
+
+_PROF = _pl.Path(__file__).resolve().parents[2] / "deployment" / "raspberry-pi" / "profiles"
+
+
+@_pytest.mark.parametrize("name", ["oldsdr-sim", "oldsdr-hardware", "oldsdr-lab"])
+def test_every_profile_loads_and_keeps_the_safety_defaults(name):
+    c = _load(str(_PROF / f"{name}.toml"), {})
+    assert c.location.sharing_enabled is False
+    assert c.autonomy.enabled is False
+    assert c.telegram.mode == "mock"
+    assert c.messaging.reliable.enabled is False
+    if name != "oldsdr-sim":
+        assert c.radio.backend == "pluto" and c.radio.tx_enabled is False
+
+
+def test_hardware_profile_is_clean_and_sim_profile_is_not_physical():
+    hw = _load(str(_PROF / "oldsdr-hardware.toml"), {})
+    assert hw.radio.receiver == "baseline" and hw.radio.pluto.tx_freq_correction_hz == 0
+    lab = _load(str(_PROF / "oldsdr-lab.toml"), {})
+    assert lab.radio.pluto.tx_freq_correction_hz == 3600 and lab.radio.receiver == "modem"
+    sim = _load(str(_PROF / "oldsdr-sim.toml"), {})
+    assert sim.radio.backend == "simulator"

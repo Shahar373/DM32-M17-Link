@@ -180,3 +180,13 @@ Operator evidence form: [OPERATOR_EVIDENCE.md](OPERATOR_EVIDENCE.md), collected 
 |---|---|---|
 | TG-1 | Commands, routing, auth, rate limit, outbox, live location against `MockTransport` | HOST_VERIFIED |
 | TG-2 | A real bot with a real token | BLOCKED (no real credentials may be used in this session) |
+
+## DM32 session policy and Pi installation (this round; HOST / SIMULATION only)
+
+| ID | Check | Status | Notes |
+|---|---|---|---|
+| DM-8 | A status older than 3 s does not drop `armed`; no TX during a received call; rights lapse after 30 s of host silence or a restart and need a newer armed status; one keepalive after a call inside 2 s | SIMULATION_VERIFIED | `tests/unit/test_dm32_session.py` (fake clock + virtual radio + injected cable fault). Hardware H2b/H7/H8 (`docs/post-rc1/SESSION_HOLD_AND_PTT_LINE.md` §6): not run |
+| DM-9 | A radio without capability bit 11 produces a visible warning | SIMULATION_VERIFIED (unit) | |
+| PI-9 | `install.sh --profile oldsdr-sim` under a test root; profiles load and keep the safety defaults | HOST_VERIFIED | `deployment/test-dry-run.sh`, `tests/unit/test_oldsdr_profile.py`. Not run on the Pi |
+| SDR-C13 | `floor_estimator` pass-through, `notify_gain_change()` after gain writes, `afc` floor diagnostics, G1 unchanged (contract v1.3) | HOST_VERIFIED against the SDR branch tree (66 tests) | SDR PR #34 not merged at the time; hardware PL-17 open |
+| ENDUR-1 | 12 h simulated endurance | **NOT_COMPLETED** | interrupted twice by container restarts (5.0 h, 4 min); to run on the Pi |

@@ -107,6 +107,14 @@ not yet attached.
 PI-1…PI-8, PL-1…PL-13, SP-1…SP-4, DM-1…DM-7, H1–H6, AU-1…AU-3 and TG-2 in the
 [validation matrix](docs/hardware/HARDWARE_VALIDATION_MATRIX.md). Each needs saved operator evidence.
 
+## This round (HOST / SIMULATION only)
+
+- **12 h endurance:** not completed (two container interruptions). Partial evidence in `docs/reports/evidence/`; run it on the Pi ([INSTALL_OLDSDR](docs/hardware/INSTALL_OLDSDR.md) step 1).
+- **DM32 session policy:** `radio/dm32/session.py` replaces the adapter's 3 s stale test for arming (K26); firmware PR #36 handoff followed except the SDK pause API (the gateway pumps `process()` only when the line allows it instead).
+- **SDR contract v1.3:** `radio.floor_estimator`, `notify_gain_change()`, floor diagnostics (D-10 in SDR_DEPENDENCIES).
+- **Reliable messaging:** interface only (`core/delivery.py`); the packet contract is the firmware session's (F7).
+- **Install:** `install.sh --profile`, three profiles, exact instructions in INSTALL_OLDSDR.
+
 ## Next step
 
 1. Review and merge the PR (owner's decision).

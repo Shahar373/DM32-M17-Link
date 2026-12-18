@@ -26,12 +26,13 @@ if sh "$W/tampered/deployment/raspberry-pi/install.sh" > "$W/install0.log" 2>&1;
 grep -q "SHA256SUMS" "$W/install0.log" || { cat "$W/install0.log"; fail "the changed release was refused for another reason"; }
 [ -e "$R/opt/m17link-gateway/current" ] && fail "the changed release left an installation behind"
 rm -rf "$W/tampered"
-sh "$REL/deployment/raspberry-pi/install.sh" > "$W/install1.log" 2>&1 || { cat "$W/install1.log"; fail "install"; }
+sh "$REL/deployment/raspberry-pi/install.sh" --profile oldsdr-sim > "$W/install1.log" 2>&1 || { cat "$W/install1.log"; fail "install"; }
 grep -q "release files verified (SHA256SUMS)" "$W/install1.log" || fail "install did not verify SHA256SUMS"
 C=$R/etc/m17link-gateway/vehicle-gateway.toml
 [ -f "$C" ] || fail "no configuration written"
 grep -q '^tx_enabled = false' "$C" || fail "physical TX is not disabled in the installed configuration"
 grep -q '^sharing_enabled = false' "$C" || fail "location sharing is not disabled in the installed configuration"
+grep -q "^backend = \"simulator\"" "$C" || fail "profile oldsdr-sim was not installed"
 # point the installed configuration at the test root
 sed -i "s|^data_dir = .*|data_dir = \"$R/var/lib/m17link-gateway/vehicle\"|; s|^port = 8480|port = $PORT|; \
 s|^token_file = \"/var/lib|token_file = \"$R/var/lib|" "$C"

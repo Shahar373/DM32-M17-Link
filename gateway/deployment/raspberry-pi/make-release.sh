@@ -76,9 +76,10 @@ copy_tree "$REPO/gateway/deployment" "$D/deployment"
 mkdir -p "$D/docs/hardware"
 cp "$REPO/gateway/docs/hardware/OPERATOR_EVIDENCE.md" "$D/docs/hardware/"
 cp "$REPO/gateway/docs/hardware/RX_ONLY_CHECKLIST.md" "$D/docs/hardware/"
+cp "$REPO/gateway/docs/hardware/INSTALL_OLDSDR.md" "$D/docs/hardware/"
 mkdir -p "$D/docs/integration" "$D/profiles"
 cp "$REPO/gateway/docs/integration/HALF_DUPLEX_TIMING.md" "$D/docs/integration/"
-cp "$REPO/gateway/deployment/raspberry-pi/profiles/oldsdr-lab.toml" "$D/profiles/"
+cp "$REPO/gateway/deployment/raspberry-pi/profiles/"oldsdr-*.toml "$D/profiles/"
 cp "$REPO/LICENSE" "$D/LICENSE" 2>/dev/null || true
 
 if [ "$WEB" = 1 ]; then

@@ -43,12 +43,12 @@ import threading
 import time
 from dataclasses import dataclass, field
 
-QUIET, PRE_TX, RX_ACTIVE, IDLE = "quiet", "pre_tx", "rx_active", "idle"
+QUIET, PRE_TX, RX_ACTIVE, IDLE, POST_CALL = "quiet", "pre_tx", "rx_active", "idle", "post_call"
 
 
 @dataclass
 class LineConfig:
-    idle_interval_s: float = 5.0
+    idle_interval_s: float = 10.0
     pre_tx_interval_s: float = 0.5
     rx_active_interval_s: float = 2.0
     answer_window_s: float = 0.15
@@ -67,12 +67,16 @@ class LineDecision:
 
 
 def decide(now: float, cfg: LineConfig, *, last_unsolicited: float | None, want_fresh_until: float,
-           rx_active: bool | None, last_write: float | None) -> LineDecision:
+           rx_active: bool | None, last_write: float | None, keepalive_pending: bool = False) -> LineDecision:
     """The line rule at ``now`` (monotonic seconds). Pure: the same inputs give the same answer."""
     if last_unsolicited is not None and now - last_unsolicited < cfg.quiet_resume_s + cfg.guard_s:
         return LineDecision(QUIET, False, float("inf"),
                             f"the radio sent on its own {now - last_unsolicited:.2f} s ago; silent until the line "
                             f"has been quiet {cfg.quiet_resume_s + cfg.guard_s:g} s")
+    if keepalive_pending:
+        # a call just ended: one keepalive inside the radio's 2 s window keeps the session and the role (firmware
+        # handoff §5); the line has been quiet for quiet_resume + guard already
+        return LineDecision(POST_CALL, True, cfg.answer_window_s + 0.1, "one keepalive after the call (2 s window)")
     if rx_active:
         return LineDecision(RX_ACTIVE, True, max(cfg.rx_active_interval_s, cfg.answer_window_s + 0.1),
                             "the radio reports an M17 call; polling slowly")

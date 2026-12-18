@@ -100,7 +100,7 @@ class Dm32Cfg(_M):
     lock_dir: str = ""                   # shared M17Link device lock directory; default /run/m17link
     # serial-line discipline (radio/dm32/line.py): the cable's data line is the PTT line, so the gateway never writes
     # while the radio sends on its own, and polls GET_STATUS slowly unless a transmission waits
-    idle_status_interval_s: float = Field(5.0, ge=1.0, le=10.0)      # < the radio's 30 s session
+    idle_status_interval_s: float = Field(10.0, ge=1.0, le=20.0)     # < the radio's 30 s session; firmware handoff: ~20 s keepalive
     pre_tx_status_interval_s: float = Field(0.5, ge=0.25, le=1.5)    # fresh channel report (< 2 s) before TX
     rx_active_status_interval_s: float = Field(2.0, ge=0.5, le=10.0)
     quiet_resume_s: float = Field(0.3, ge=0.1, le=5.0)
@@ -139,6 +139,17 @@ class RadioCfg(_M):
     dm32: Dm32Cfg = Dm32Cfg()
 
 
+class ReliableCfg(_M):
+    """Application-side reliable addressed messaging (core/delivery.py). PROPOSAL stage R1: the interface and the state
+    model exist and are tested in simulation; **nothing sends a VD/ACKREQ packet yet** and the packet contract is
+    pending the firmware session (docs/integration/RELIABLE_MESSAGING_PROPOSAL.md, F7). Off by default."""
+    enabled: bool = False
+    # ack window, a PLACEHOLDER until PL-16 measures receiver recovery and the peer's turnaround
+    ack_timeout_s: float = Field(30.0, ge=2.0, le=3600.0)
+    max_attempts: int = Field(3, ge=1, le=10)
+    ack_capable_stations: list[str] = []          # operator-marked; "learned from the first receipt" is an open question
+
+
 class MessagingCfg(_M):
     # one M17 packet holds 823 bytes of data: the SMS type byte + text + NUL, so at most 821 bytes of text
     max_text_bytes: int = Field(800, ge=16, le=821)
@@ -151,6 +162,7 @@ class MessagingCfg(_M):
     dedup_window_s: int = Field(600, ge=1, le=86400)
     # after an unexpected restart queued messages are held until an operator releases them
     hold_queued_after_restart: bool = True
+    reliable: ReliableCfg = ReliableCfg()
     quick_messages: list[str] = ["הכול תקין", "חוזר לרכב", "צריך עזרה", "OK", "On my way", "Need assistance"]
 
 

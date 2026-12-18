@@ -539,7 +539,9 @@ class M17Demodulator:
                         # cause (see gain_notifications) are worth watching: a broadband interferer looks like a gain step
                         "floor_reliable": m.get("floor_reliable"), "floor_reference_bins": m.get("floor_reference_bins"),
                         "floor_correction_db": m.get("floor_correction_db"), "floor_resets": m.get("floor_resets"),
-                        "floor_estimator": m.get("floor_estimator"), "gain_notifications": self.gain_notifications}
+                        "floor_estimator": m.get("floor_estimator"), "gain_notifications": self.gain_notifications,
+                        "floor_resets_unexplained": (None if m.get("floor_resets") is None else
+                                                     max(0, int(m["floor_resets"]) - self.gain_notifications))}
             c["activity"] = self.activity.report()
             c["voice"] = dict(self.voice.counters) | {"last": list(self.voice_stats)[-3:]}
         return c

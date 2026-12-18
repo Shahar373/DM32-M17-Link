@@ -31,7 +31,7 @@ def d(now, **kw):
 def test_idle_polls_slowly_and_well_inside_the_session():
     r = d(100.0)
     assert (r.mode, r.may_write) == (IDLE, True)
-    assert r.interval_s == 5.0 and r.interval_s <= CFG.session_s / 3
+    assert r.interval_s == CFG.idle_interval_s and r.interval_s <= CFG.session_s / 3
 
 
 def test_idle_interval_is_bounded_by_the_session():
@@ -213,10 +213,10 @@ async def test_no_write_while_the_radio_forwards_a_stream_and_the_message_waits(
 
 async def test_idle_line_is_polled_slowly(make_cfg):
     async with LineRig(make_cfg, "l2") as r:
-        await asyncio.sleep(1.0)                                  # let the connection settle
+        await asyncio.sleep(4.5)       # settle: the connect-time arm request opens one 3 s pre-TX polling window
         n0 = len(r.chatty.writes)
         await asyncio.sleep(4.0)
-        # 0.25 s polling (the SDK default) would be 16 requests; the idle rule allows one every 5 s
+        # 0.25 s polling (the SDK default) would be 16 requests; the idle rule allows one every 10 s
         assert len(r.chatty.writes) - n0 <= 2
         h = r.be.health()["line"]
-        assert h["mode"] == IDLE and h["rules"]["idle_interval_s"] == 5.0
+        assert h["mode"] == IDLE and h["rules"]["idle_interval_s"] == 10.0

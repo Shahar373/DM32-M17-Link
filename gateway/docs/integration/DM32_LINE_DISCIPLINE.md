@@ -63,3 +63,19 @@ The hardware advice from PR #26 also stands, since this software cannot replace 
 - an adapter that carries TX/RX/GND only;
 - isolation;
 - a ferrite.
+
+## Update: firmware session hold (PR #29/#36) and the three conflicting numbers (K26)
+
+Firmware handoff: `docs/post-rc1/GATEWAY_VOICE_HANDOFF.md`, `SESSION_HOLD_AND_PTT_LINE.md` (HOST/SIMULATION verified there,
+HARDWARE_UNVERIFIED). The gateway rules (`radio/dm32/session.py`, `line.py`), SIMULATION only:
+
+| Number | Source | Gateway behaviour |
+|---|---|---|
+| 0.25 s status poll | SDK default | not used: idle poll 10 s (config max 20 s; the firmware suggests a keepalive about every 20 s), 0.5 s only while a transmission waits for a fresh channel report, never during a call |
+| 3 s stale | Phase 10 adapter `STALE_S` (unchanged) | not used for arming: a status is current for arming for max(15 s, 1.5 x idle interval); the adapter's own `stale` flag is informational |
+| 30 s session | radio | keepalive well inside it; **TX rights lapse after 30 s of host silence or a radio restart** and need a *newer* status showing `armed` (the operator's confirmation) |
+| Call active | `line.py` rule 1 | no write, no TX; after the line has been quiet (0.4 s) **one** keepalive follows (POST_CALL), inside the radio's 2 s window, then idle polling resumes |
+| Capability bit 11 `SESSION_HOLD` | GET_INFO | read; absent = visible warning that a call longer than 30 s loses its tail (the gateway still does not poll during calls) |
+
+Not done: the SDK `pause_status()` API (the gateway only calls `process()` when the line allows writes), declaring the
+host role (RX_META is not read yet), and everything hardware (H2b, H7, H8).

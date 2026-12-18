@@ -32,6 +32,7 @@ from ...config import Config
 from ..base import (Capabilities, ChannelState, Identity, RadioBackend, RadioError, RxFrame, SignalReport, TxFrame,
                     TxResult)
 from .line import LineConfig, LineState, LineWatch, decide
+from .session import SessionPolicy, SessionTracker
 
 ARM_REQUEST_EVERY_S = 30.0
 
@@ -63,6 +64,8 @@ class Dm32SerialBackend(RadioBackend):
                                          rx_active_interval_s=d.rx_active_status_interval_s,
                                          quiet_resume_s=d.quiet_resume_s, guard_s=d.guard_s))
         self.watch: LineWatch | None = None
+        self.session = SessionTracker(SessionPolicy(session_s=self.line.cfg.session_s,
+                                                    arm_status_max_age_s=max(15.0, min(25.0, 1.5 * d.idle_status_interval_s))))
 
     # ---- wiring ---------------------------------------------------------------------------------------------
     def _make_adapter(self):
@@ -141,25 +144,61 @@ class Dm32SerialBackend(RadioBackend):
         st = self.adapter.state.status if self.adapter else {}
         return decide(now, self.line.cfg, last_unsolicited=w.last_unsolicited if w else None,
                       want_fresh_until=self.line.want_fresh_until, rx_active=st.get("rx_active"),
-                      last_write=w.last_write if w else None)
+                      last_write=w.last_write if w else None, keepalive_pending=self.session.keepalive_pending)
 
     def _run(self) -> None:
         while not self._stop.is_set():
             try:
                 with self._lock:
                     now = time.monotonic()
+                    a = self.adapter
+                    self._observe_session(now)
                     d = self.line_decision(now)
                     self.line.note(d, now)
-                    a = self.adapter
                     if d.may_write or not a.connected:
                         # the reader thread keeps reading either way; process() is where the SDK writes (status
                         # polls, our own messages), so it waits while the radio is sending to us
                         if a.m.status_interval != d.interval_s:
                             a.m.status_interval = d.interval_s
+                        # the SDK schedules the next poll when it polls, so a shorter interval would only apply after
+                        # the old (idle) one ran out: pull the next poll forward (a faster mode must really be faster)
+                        nxt = getattr(a.m, "_next_status", None)
+                        if nxt is not None and d.interval_s != float("inf") and nxt > time.monotonic() + d.interval_s:
+                            a.m._next_status = time.monotonic() + d.interval_s
                         a.process()
             except Exception as e:  # noqa: BLE001
                 self._call(self.set_state, "error", f"{type(e).__name__}: {e}")
             self._stop.wait(0.02)
+
+    def _observe_session(self, now: float) -> None:
+        a, w = self.adapter, self.watch
+        if a is None or w is None:
+            return
+        st = a.state.status or {}
+        from m17link import kiss as K
+        if a.connected and a.info.capabilities:
+            self.session.p.has_hold = bool(a.info.capabilities & getattr(K, "CAP_SESSION_HOLD", 1 << 11))
+        self.session.observe(now, last_write=w.last_write, last_unsolicited=w.last_unsolicited,
+                             quiet_s=self.line.cfg.quiet_resume_s + self.line.cfg.guard_s,
+                             status_at=self._status_mono(now), status_armed=bool(st.get("armed")),
+                             restarts_seen=a.state.restarts_seen)
+
+    def _status_mono(self, now: float) -> float:
+        """The adapter stamps statuses with wall time; the tracker works in monotonic seconds."""
+        at = self.adapter.state.last_status_at if self.adapter else 0.0
+        return now - max(0.0, time.time() - at) if at else 0.0
+
+    def armed_effective(self, now: float | None = None) -> tuple[bool, str]:
+        """The firmware's arming rules instead of the adapter's 3 s stale test (see session.py)."""
+        a = self.adapter
+        now = time.monotonic() if now is None else now
+        if a is None:
+            return False, "the DM32 is not connected"
+        w = self.watch
+        quiet = self.line.cfg.quiet_resume_s + self.line.cfg.guard_s
+        in_call = self.session.in_call(now, w.last_unsolicited if w else None, quiet)
+        return self.session.armed(now, connected=a.connected, status_armed=bool((a.state.status or {}).get("armed")),
+                                  status_at=self._status_mono(now), in_call=in_call)
 
     def _call(self, fn, *a) -> None:
         if self._loop and not self._loop.is_closed():
@@ -198,7 +237,8 @@ class Dm32SerialBackend(RadioBackend):
         a = self.adapter
         if a is None or not a.connected:
             return False, "the DM32 is not connected"
-        if a.armed:
+        ok, why = self.armed_effective()
+        if ok:
             return True, ""
         now = time.monotonic()
         # the arm request is a write like any other: it waits while the radio is sending to us (line rule 1)
@@ -207,9 +247,11 @@ class Dm32SerialBackend(RadioBackend):
             with self._lock:
                 try:
                     a.request_arm()                 # only shows "Host TX?" on the radio; never arms it
+                    self.line.want_fresh_until = max(self.line.want_fresh_until, now + 3.0)   # notice the answer soon
                 except Exception:  # noqa: BLE001
                     pass
-        return False, "waiting for the radio operator to allow Host TX on the DM32 keypad"
+        return False, why if "lapsed" in why or "call" in why else \
+            "waiting for the radio operator to allow Host TX on the DM32 keypad"
 
     def device_inhibited(self) -> bool | None:
         return self.adapter.tx_inhibit if self.adapter else None
@@ -267,6 +309,7 @@ class Dm32SerialBackend(RadioBackend):
         h = super().health()
         if self.adapter:
             h["radio"] = self.adapter.snapshot()
+        h["session"] = self.session.to_dict()
         h["line"] = self.line.to_dict() | ({"wire": self.watch.snapshot()} if self.watch else {})
         return h
 

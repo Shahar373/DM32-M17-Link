@@ -42,4 +42,4 @@ SYNTHETIC claims by the SDR session; the gateway only forwards and displays them
   logged by the operator in evidence collection (a broadband interferer can look like a gain step).
 - `floor_reliable == False` makes the SDR report the channel UNKNOWN, which the gateway treats as G1 (no transmission).
   Nothing in G1 was weakened.
-- Verified: gateway suite 406 passed on develop's `sdr/`; the SDR-dependent tests also pass against the branch tree. Hardware: not verified (PL-17 stays open).
+- Verified (HOST): gateway suite on develop's `sdr/`; the SDR-dependent tests (66) also pass against the PR #34 branch tree (`3a73d6b`). The SDR session's contract v1.3 (§10) names the same key, `radio.floor_estimator`. `afc.floor_resets_unexplained` = `floor_resets` minus the resets the gateway caused. Hardware: not verified (PL-17 stays open).

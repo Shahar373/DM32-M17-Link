@@ -3,6 +3,7 @@
 # Install (or reinstall) the M17Link vehicle gateway on Raspberry Pi OS 12 / Debian 12 (arm64; amd64 works too).
 #
 #   sudo ./deployment/raspberry-pi/install.sh [--start] [--yes] [--no-build] [--offline] [--with-pluto]
+#                                             [--profile oldsdr-sim|oldsdr-hardware|oldsdr-lab]
 #
 # Run it from an extracted release (make-release.sh). It is idempotent: running it again installs the release
 # into /opt/m17link-gateway/releases/<name> and switches /opt/m17link-gateway/current to it.
@@ -15,7 +16,7 @@
 # (the shipped configuration uses the simulator with physical TX disabled). Run inspect.sh and check-deps.sh first.
 # shellcheck source=common.sh
 . "$(dirname "$0")/common.sh"
-START=0; BUILD=1; OFFLINE=0; WITH_PLUTO=0
+START=0; BUILD=1; OFFLINE=0; WITH_PLUTO=0; PROFILE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --start) START=1; shift ;;
@@ -23,10 +24,12 @@ while [ $# -gt 0 ]; do
     --no-build) BUILD=0; shift ;;
     --offline) OFFLINE=1; shift ;;
     --with-pluto) WITH_PLUTO=1; shift ;;
+    --profile) [ $# -ge 2 ] || die "--profile needs a name: oldsdr-sim | oldsdr-hardware | oldsdr-lab"; PROFILE=$2; shift 2 ;;
     -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
     *) die "unknown option $1" ;;
   esac
 done
+case "$PROFILE" in oldsdr-hardware|oldsdr-lab) WITH_PLUTO=1 ;; esac    # the Pluto driver goes into this release's venv
 need_root
 SRC=$(cd "$HERE/../.." && pwd)
 [ -f "$SRC/RELEASE" ] || die "run this from an extracted release (gateway/deployment/raspberry-pi/make-release.sh builds one)"
@@ -132,10 +135,16 @@ PYEOF
 title "Configuration"
 if [ -f "$CONFIG" ]; then
   ok "keeping your configuration $CONFIG (the new example is $DEST/pkgs/m17link-vgw/m17link_vgw/config/example.toml)"
+  [ -z "$PROFILE" ] || warn "--profile $PROFILE ignored: $CONFIG exists and is never overwritten (copy $SRC/profiles/$PROFILE.toml over it yourself, after a backup)"
 else
-  sed -e "s|^static_dir = .*|static_dir = \"$OPT/current/web\"|" \
-      "$DEST/pkgs/m17link-vgw/m17link_vgw/config/example.toml" > "$CONFIG"
-  ok "wrote $CONFIG from the example (simulator, physical TX disabled, location sharing disabled)"
+  SRCCFG="$DEST/pkgs/m17link-vgw/m17link_vgw/config/example.toml"
+  if [ -n "$PROFILE" ]; then
+    case "$PROFILE" in oldsdr-sim|oldsdr-hardware|oldsdr-lab) ;; *) die "unknown profile $PROFILE (oldsdr-sim | oldsdr-hardware | oldsdr-lab)" ;; esac
+    [ -f "$SRC/profiles/$PROFILE.toml" ] || die "this release has no profiles/$PROFILE.toml"
+    SRCCFG="$SRC/profiles/$PROFILE.toml"
+  fi
+  sed -e "s|^static_dir = .*|static_dir = \"$OPT/current/web\"|" "$SRCCFG" > "$CONFIG"
+  ok "wrote $CONFIG from ${PROFILE:-the example} (physical TX disabled, location sharing disabled, Telegram mock)"
   info "edit it with configure.sh (callsign, backend, Telegram token file) before using a radio"
 fi
 chmod 0640 "$CONFIG"

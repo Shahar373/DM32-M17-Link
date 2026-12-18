@@ -126,3 +126,7 @@ Pluto path review with a hardware checklist; visual review package; queue policy
   - Hebrew installation and operator guides, Hebrew engineering report.
 
 - SDR passband noise-floor integration (pass-through `radio.floor_estimator`, `notify_gain_change()` after gain writes, extra `afc` diagnostics); sample-rate evaluation report (SYNTHETIC, no recommendation change: single `sample_rate`).
+- DM32 session/arming policy (`radio/dm32/session.py`) resolving the 250 ms poll / 3 s stale / 30 s session-hold conflict; POST_CALL keepalive; idle poll default 10 s (max 20 s); SIMULATION tests with injected cable faults.
+- Reliable-messaging application interface and delivery states (`core/delivery.py`, `messaging.reliable`, off by default); no wire protocol.
+- `install.sh --profile oldsdr-sim|oldsdr-hardware|oldsdr-lab`, new profiles, `docs/hardware/INSTALL_OLDSDR.md`.
+- Honest 12 h endurance status (not completed). SDR contract v1.3 verified against the SDR branch.

@@ -75,3 +75,9 @@ the usual hardware rules: the operator, a dummy load, nothing automatic.
   - The rest of the gateway reads only `Capabilities`, so no other module changes.
 - The simulated peer used by the gateway tests is the Phase 10 `SimWorld` / `m17link.peer_sim.PeerTransport`.
   New fields should be added there first, by whoever owns `host/sdk/python`.
+
+## Status note (reliable messaging, gateway side)
+The gateway now has the application-side delivery model (`core/delivery.py`, `messaging.reliable`, off by default). It
+sends no ACKREQ packet and reads no receipt. The packet contract (ACKREQ + DST VD text, type 6 `acked_id:u16 result:u8`)
+and the immediate-ack request F7/F7a/F7b are to be settled with the firmware session; the gateway adopts whatever that
+session specifies in `docs/protocol/M17LINK_VD.md` and does not define a protocol of its own.
