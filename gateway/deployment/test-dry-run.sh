@@ -44,6 +44,15 @@ PID=$!
 i=0; until curl -fsS "http://127.0.0.1:$PORT/api/v1/health" 2>/dev/null | grep -q '"ok":true'; do
   i=$((i + 1)); [ $i -gt 30 ] && { cat "$W/run.log"; fail "health"; }; sleep 1; done
 echo "health ok"
+# the 12 h endurance command is part of the installed release (never started here: a stub runner is used by the unit tests)
+for f in run_endurance.py run_vehicle12h.py report_md.py; do [ -f "$CUR/endurance/$f" ] || fail "release lacks endurance/$f"; done
+[ -x "$CUR/deployment/raspberry-pi/run-endurance.sh" ] || [ -f "$CUR/deployment/raspberry-pi/run-endurance.sh" ] || fail "release lacks run-endurance.sh"
+M17_EVIDENCE_BASE="$W/evidence" sh "$CUR/deployment/raspberry-pi/run-endurance.sh" list > /dev/null || fail "run-endurance.sh list"
+if [ -z "$WEBARG" ]; then
+  [ -f "$CUR/web/index.html" ] || fail "release lacks the web app (web/index.html)"
+  curl -fsS "http://127.0.0.1:$PORT/" | grep -qi "<html" || fail "the web app is not served at /"
+  echo "web app served"
+fi
 code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/v1/status")
 [ "$code" = 401 ] || fail "status without login answered $code (expected 401)"
 sh "$CUR/deployment/raspberry-pi/backup.sh" || fail "backup"

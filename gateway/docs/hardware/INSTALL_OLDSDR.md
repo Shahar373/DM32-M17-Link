@@ -38,14 +38,33 @@ sudo -u m17gw /opt/m17link-gateway/current/venv/bin/python -m m17link_vgw token 
      --config /etc/m17link-gateway/vehicle-gateway.toml           # shown once: store it outside Git
 ```
 Open `http://127.0.0.1:8480` (the service listens on localhost only; use an SSH tunnel from another machine).
-Optional: the 12 h endurance campaign on the Pi's own CPU (SIMULATION; measures the Gateway software on that host):
+### The 12 h endurance command (SIMULATION; measures the Gateway software on this host)
+The release ships `endurance/` and `deployment/raspberry-pi/run-endurance.sh`. The run is detached (`setsid nohup`, stdin from
+`/dev/null`), so closing the SSH session does not stop it; it writes `progress.json` every minute and the `result.json` only at the
+end. Each run gets a new evidence directory under `~/m17link-evidence/` that is never reused or deleted; a run that dies leaves
+`INTERRUPTED.txt` and keeps all files.
 ```bash
-cd /opt/m17link-gateway/current && sudo -u m17gw mkdir -p /var/lib/m17link-gateway/evidence
-sudo -u m17gw setsid nohup ./venv/bin/python gateway/tests/endurance/run_vehicle12h.py --hours 12 \
-  --out /var/lib/m17link-gateway/evidence/v12.json --progress /var/lib/m17link-gateway/evidence/v12_progress.json \
-  > /var/lib/m17link-gateway/evidence/v12.log 2>&1 &
+sh /opt/m17link-gateway/current/deployment/raspberry-pi/run-endurance.sh start --hours 12     # refuses if one is already running
+sh /opt/m17link-gateway/current/deployment/raspberry-pi/run-endurance.sh status               # progress, ETA, failed checks
+sh /opt/m17link-gateway/current/deployment/raspberry-pi/run-endurance.sh list
 ```
-(If the endurance runner is not in the release tree on your Pi, run it from the source checkout with `PYTHONPATH=gateway/vgw`.)
+It starts its own simulator Gateway in a temporary directory (random port, `--autonomy` simulator): it does not touch the
+installed service, the radio or the lab scripts. A short check first: `... start --hours 0.05`.
+
+## 2a. Isolated installation next to the laboratory checkout (oldsdr)
+`~/m17link/DM32-M17-Link` holds the lab scripts and stays untouched: a separate git worktree only adds metadata under that
+repository's `.git/worktrees/`, it does not change its working tree or branch.
+```bash
+git -C ~/m17link/DM32-M17-Link fetch origin feature/gateway
+git -C ~/m17link/DM32-M17-Link worktree add --detach ~/m17link-gw/wt origin/feature/gateway
+cd ~/m17link-gw/wt && sh gateway/deployment/raspberry-pi/check-deps.sh      # Debian 13 / Python 3.13 / numpy / libiio0
+sh gateway/deployment/raspberry-pi/make-release.sh --out ~/m17link-gw/dist  # builds the web app: needs Node on the build machine
+cd ~/m17link-gw/dist && sha256sum -c m17link-vgw-*.tar.gz.sha256 && tar xzf m17link-vgw-*.tar.gz
+cd m17link-vgw-*/ && sudo sh ./deployment/raspberry-pi/install.sh --profile oldsdr-sim --start
+```
+Check that the web app is in the release and served: `ls /opt/m17link-gateway/current/web/index.html` and
+`curl -s http://127.0.0.1:8480/ | head -n 3` on the Pi. From your computer: `ssh -L 8480:127.0.0.1:8480 oldsdr`, then open
+`http://127.0.0.1:8480`. If the Pi has no Node, build the release on another machine and copy the tar.gz and its `.sha256`.
 
 ## 3. Step 2: switch to the Pluto, receive only (you are present)
 ```bash

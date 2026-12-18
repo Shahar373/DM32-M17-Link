@@ -2,6 +2,12 @@
 
 ## 0.1.0 integration round: G16 and SDR PR #27 (unreleased, branch `feature/gateway`)
 
+- **Round 6 (owner decisions of 2026-12-18):** no RC1 operator override (G1 and every TX safety unchanged);
+  - optional Session 4 voice engine `voice.engine = "dv"` (IR-S4-1; offline fixtures only, default stays builtin because PR #39 is not merged), evidence of the plan and call statistics;
+  - DATA ONLY status service, API (`/api/v1/dataonly`) and web page `/data` (simulation stage, never "played");
+  - radio page: channel activity and half-duplex timing cards; browser tests incl. Hebrew RTL on a phone;
+  - `run-endurance.sh` (detached, progress, evidence kept, never reuses a directory) and `endurance/` in the release; dry-run checks the release and the served web app;
+  - isolated oldsdr installation through a git worktree ([INSTALL_OLDSDR](docs/hardware/INSTALL_OLDSDR.md) 2a).
 - **oldsdr laboratory integration (operator decisions of 2026-12-17):**
   - opt-in profile `deployment/raspberry-pi/profiles/oldsdr-lab.toml` (ModemReceiver with AFC, manual RX gain 40 dB,
     `lo_offset_hz = 50000`, TX correction +3600 Hz as an experimental per-unit value, TX still disabled); no global default

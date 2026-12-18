@@ -187,6 +187,34 @@ sudo /opt/m17link-gateway/current/deployment/raspberry-pi/start.sh
 **מצופה:** השירות `active (running)`, ובדיקת התקינות עוברת. הסימולטור יוצר תחנות מדומות, הודעות ומיקומים. שום דבר לא
 משודר ושום הודעת טלגרם אמיתית לא נשלחת.
 
+## שלב 6א: התקנה מבודדת (git worktree) ובדיקת 12 שעות
+
+הערה: הכול כאן הוא סימולציה (SIMULATION). לא משדרים, לא נוגעים ברדיו ולא ב-Telegram אמיתי.
+סקריפטי המעבדה ב-`~/m17link/DM32-M17-Link` נשארים כפי שהם: worktree מוסיף רק מטא-דאטה תחת `.git/worktrees/`.
+
+```bash
+git -C ~/m17link/DM32-M17-Link fetch origin feature/gateway
+git -C ~/m17link/DM32-M17-Link worktree add --detach ~/m17link-gw/wt origin/feature/gateway
+cd ~/m17link-gw/wt && sh gateway/deployment/raspberry-pi/check-deps.sh
+sh gateway/deployment/raspberry-pi/make-release.sh --out ~/m17link-gw/dist
+cd ~/m17link-gw/dist && sha256sum -c m17link-vgw-*.tar.gz.sha256 && tar xzf m17link-vgw-*.tar.gz
+cd m17link-vgw-*/ && sudo sh ./deployment/raspberry-pi/install.sh --profile oldsdr-sim --start
+```
+
+גישה מהמחשב שלך (השירות מאזין ל-localhost בלבד): `ssh -L 8480:127.0.0.1:8480 oldsdr` ואז `http://127.0.0.1:8480`.
+בדיקה שהווב נכלל בחבילה: `ls /opt/m17link-gateway/current/web/index.html`.
+
+בדיקת עמידות 12 שעות (רצה ברקע, שורדת ניתוק SSH, כל הרצה בתיקיית ראיות חדשה שלא נמחקת):
+
+```bash
+sh /opt/m17link-gateway/current/deployment/raspberry-pi/run-endurance.sh start --hours 0.05   # בדיקה קצרה קודם
+sh /opt/m17link-gateway/current/deployment/raspberry-pi/run-endurance.sh start --hours 12
+sh /opt/m17link-gateway/current/deployment/raspberry-pi/run-endurance.sh status
+```
+
+הראיות ב-`~/m17link-evidence/endurance-<זמן>/`: `meta.txt`, `progress.json` (כל דקה), `run.log`, `result.json` (רק בסיום).
+אם התהליך מת, נכתב `INTERRUPTED.txt` והקבצים נשמרים.
+
 ## שלב 7: גישה לאפליקציית הווב והתחברות
 
 - **מה-Pi עצמו:** `http://127.0.0.1:8480`
