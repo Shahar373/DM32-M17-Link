@@ -561,6 +561,15 @@ class PlutoRadio:
         t = _attr(self.sdr, "temp0", False, "input")
         return round(float(t) / 1000, 1) if t else None
 
+    def rx_gain_readback(self) -> float | None:
+        """The receive gain the device reports now (dB; moves by itself under AGC). A read, never a write."""
+        if self.sdr is None:
+            return None
+        try:
+            return float(self.sdr.rx_hardwaregain_chan0)
+        except Exception:  # noqa: BLE001
+            return None
+
     def current_settings(self) -> dict:
         """The device's attributes as read back (not the requested ones)."""
         out = {}
