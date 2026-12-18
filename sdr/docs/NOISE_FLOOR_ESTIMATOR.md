@@ -91,3 +91,24 @@ the Pi with `sdr/pi/rx_validate.sh` / `bench` before relying on it.
   widen the RF bandwidth or move the LO offset; the channel stays UNKNOWN (busy) meanwhile.
 
 Reproduce: `python -m m17link_sdr.noise_floor_study --out results/noise_floor`; tests `sdr/tests/test_noise_floor.py`.
+
+## 5. Follow-up found by the validation tool (`floor_validate`, SYNTHETIC)
+
+Running the same synthetic channel with static gain exposed three problems that the first study (idle noise only) did
+not, and which are fixed on the follow-up branch:
+
+1. **AFC hang restarted by noise outliers.** After a burst the AFC releases only after `hang` consecutive quiet
+   segments, judged against the 1.5 dB release level. With a per-bin background learned from 8 segments the idle ratio
+   has a mean above 1 and a tail above 1.41, so a single outlier restarted the hang and noise alone kept the AFC
+   `holding` (floor and reference frozen, channel `OTHER_ACTIVITY`) for seconds. Now a lone energetic segment counts as
+   quiet; two in a row restart the hang. Real bursts (continuous energy) are unaffected.
+2. **Legacy floor leaking into the tracked floor at start-up.** Until the reference is learned (12 segments) the
+   receiver uses the legacy floor; its biased-low value fed the tracked floor EMA, so the channel read busy for ~0.3 s at
+   1.2 MS/s. The tracked floor now restarts when the reference first becomes reliable.
+3. **Evidence from an unreliable floor lingered.** `ActivityDetector` now ignores energetic segments while
+   `floor_reliable` is False, so they cannot hold the channel busy for `hang_s` after the floor becomes reliable.
+
+None changes a threshold. The paired regression gate (`compare --gate`) still passes and no wrong payload is accepted.
+With AGC-like gain motion (drop after each burst, slow recovery) the synthetic model does **not** reproduce the
+operator's "local reference + AGC: busy after real transmissions"; a real AGC may behave differently, which is what the
+operator comparison (`sdr/pi/FLOOR_VALIDATE_HE.md`) is for.
