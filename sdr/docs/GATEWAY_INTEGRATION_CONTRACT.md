@@ -250,3 +250,20 @@ For the Gateway (additive, nothing removed):
    for RX-only processes and refuses `arm()`.
 4. Safety is unchanged: no TX without the Gateway's `tx_enabled`, arming, dummy-load procedure and the operator's licence.
    Continuous half-duplex and the production Gateway application on the Pi are **not validated**.
+
+## 10. Noise-floor reference and channel-activity diagnostics (contract v1.3, additive)
+
+Why: [NOISE_FLOOR_ESTIMATOR.md](NOISE_FLOOR_ESTIMATOR.md). SYNTHETIC/HOST evidence; not verified on hardware.
+
+* **Config:** `ModemReceiver(floor_estimator="passband" | "wide")`, default `"passband"` (`"wide"` = the original wide
+  reference, for A/B only). There is no manual reference band: the reference follows the measured passband. Pass one value
+  through (the gateway names it `radio.floor_estimator`, values `default`|`passband`|`wide`; `default` passes nothing).
+* **Diagnostics** in `ModemReceiver.m` (alongside `noise_floor_dbfs`, `cnr_est_db`, `clip_fraction`): `floor_estimator`,
+  `floor_reliable`, `floor_reference_bins`, `floor_correction_db`, `floor_resets`. Detail in `rx.fe.ref.info`
+  (`reasons`, `fit_rms_db`, `sides_db`).
+* **Safety semantics:** `floor_reliable=False` makes `ActivityDetector` report UNKNOWN, so `busy()` is True. IDLE is never
+  reported without a reliable floor. The gateway's unknown-channel TX inhibition is unchanged.
+* **Gain changes:** call `rx.notify_gain_change()` immediately after any gain or gain-mode write. It resets the floor,
+  the reference and the AFC background and the channel reads UNKNOWN for about 0.13 s. A common-mode step of more than
+  4 dB for 3 segments does the same automatically. An increment of `floor_resets` that the gateway did not cause is worth logging.
+* `ActivityDetector(min_energy_segments=2)`: energy needs two consecutive energetic segments (8 ms at 1 MS/s).
