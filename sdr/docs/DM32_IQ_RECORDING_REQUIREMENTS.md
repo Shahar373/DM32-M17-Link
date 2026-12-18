@@ -69,5 +69,5 @@ validated. Requirements for V3/V4 (everything in the sections above also applies
   `VoiceAssembler` (`frames_ok / frames_span`), EOS seen, no `frames_trusted_but_wrong` against a parallel capture
   (if a second receiver was recording).
 - What it validates: that the SDR `VoiceAssembler` and `VoiceStream.frames` (public, frame number → 16-byte payload;
-  pinned by `sdr/tests/integration/test_voice_chain.py`) handle the radio's real stream, including its LICH cycle and
+  pinned by `sdr/tests/offline_integration/test_voice_chain.py`) handle the radio's real stream, including its LICH cycle and
   frame-number wrap behaviour. Until then voice remains SYNTHETIC-verified only.

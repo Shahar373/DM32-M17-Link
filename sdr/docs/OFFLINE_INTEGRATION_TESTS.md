@@ -1,6 +1,6 @@
 # Offline integration tests (no hardware, no RF)
 
-Location: `sdr/tests/integration/`. Run: `PYTHONPATH=sdr:host/sdk/python:gateway python -m pytest -q sdr/tests/integration`
+Location: `sdr/tests/offline_integration/`. Run: `PYTHONPATH=sdr:host/sdk/python:gateway python -m pytest -q sdr/tests/offline_integration`
 (with `M17LINK_LIB` pointing at the built native library). Evidence label: **SIMULATION / SYNTHETIC / HOST**. None of
 this is a hardware result.
 

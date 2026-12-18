@@ -85,12 +85,12 @@ Template from `docs/development/PARALLEL_SESSIONS.md`. The other sessions runnin
   - Comparative validation tool `floor_validate` (five modes, CSV/JSON, Hebrew procedure): **HOST/SYNTHETIC**; never run on hardware.
   - 1.0 vs 1.2 MS/s study: **SYNTHETIC/HOST**. Baseline stays **RX 1.0 / TX 1.2 MS/s** (hardware timing not measured).
   - Pi offline benchmark package and DM32 IQ recording requirements incl. real voice V3/V4 (IR-S4-4): documentation + tool, **FILE_REPLAY** only.
-  - Offline integration tests `sdr/tests/integration/` (voice with the real Gateway `VoiceService`, half-duplex scheduling with the real `HalfDuplexController`, reliable messaging with a reference double): **SIMULATION/SYNTHETIC**.
+  - Offline integration tests `sdr/tests/offline_integration/` (voice with the real Gateway `VoiceService`, half-duplex scheduling with the real `HalfDuplexController`, reliable messaging with a reference double): **SIMULATION/SYNTHETIC**.
   - Consolidated hardware checklist `docs/HARDWARE_VALIDATION_CHECKLIST.md`, PR #39 review `docs/INTEGRATION_REVIEW_PR39.md`.
 - **Not done / blocked:** every hardware check (Pluto USB connector damaged); real DM32 voice recording; real
   `ReliabilityPort`/Gateway scheduler integration (not importable from the SDR tree); coherent receiver stays research-only
   (PR #33, not merged, not a production option).
-- **Tests run:** `python -m pytest -q sdr/tests tests/sdr sdr/tests/integration` with `M17LINK_LIB=build/core/libm17link.so`,
+- **Tests run:** `python -m pytest -q sdr/tests tests/sdr sdr/tests/offline_integration` with `M17LINK_LIB=build/core/libm17link.so`,
   `PYTHONPATH=sdr:host/sdk/python:gateway`; `python tools/repo/check_links.py` (0 broken). CI results are on the PR.
 - **Contracts changed:** `GATEWAY_INTEGRATION_CONTRACT.md` §10 v1.3 (`radio.floor_estimator`, diagnostics); old versions still accepted.
 - **Integration requests for other owners:** Gateway: replace `refmodel.LbtScheduler` with the real scheduler, call `notify_gain_change()` after gain writes (already wired), treat UNKNOWN as busy. Reliable messaging / data-only-voice: run `test_reliable_messaging.py` against the real `ReliabilityPort` when PR #39 merges.
