@@ -12,6 +12,9 @@
   run            the live receiver with a status display (Ctrl+C stops)
   devices        what SDRconnect (or SoapySDR) can see
 
+SDR modem lab commands (SYNTHETIC, file or read-only; labcli.py): doctor, hw-inspect, compat-check, loopback,
+  impairment-test, voice-loopback, analyze, make-fixture, replay, calibration-report, modem-bench, endurance
+
 RECEIVE ONLY: no command here transmits, keys a radio or sends an acknowledgement.
 """
 from __future__ import annotations
@@ -142,7 +145,7 @@ def cmd_setup(a) -> int:
         except ValueError:
             pass
         print("   That is not a frequency in MHz.")
-    r.source = _ask("   SDR source: sdrconnect (SDRplay RSP1A / RSP1B through SDRconnect), soapy, pluto", r.source)
+    r.source = _ask("   SDR source: sdrconnect (SDRplay RSP1A / RSP1B through SDRconnect), soapy, pluto (SoapySDR), pluto_iio (pyadi-iio)", r.source)
     if r.source == "sdrconnect":
         print("   SDRconnect must be running with Preferences -> WebSocket Server enabled (port 5454).")
         rep = checker.Report()
@@ -161,6 +164,10 @@ def cmd_setup(a) -> int:
     elif r.source in ("soapy", "pluto"):
         r.soapy_args = _ask("   SoapySDR device args", "driver=plutosdr" if r.source == "pluto" else r.soapy_args)
         r.sample_rate = float(_ask("   IQ sample rate", "2000000" if r.sample_rate < 1e6 else f"{r.sample_rate:.0f}"))
+    elif r.source == "pluto_iio":
+        r.pluto_uri = _ask("   libiio URI of the Pluto (ip:192.168.2.1 or usb:)", r.pluto_uri)
+        r.sample_rate = float(_ask("   IQ sample rate (1000000 was used in the first reception)", "1000000" if r.sample_rate < 1e6 else f"{r.sample_rate:.0f}"))
+        r.lo_offset_hz = float(_ask("   LO offset in Hz (the Pluto is tuned this far below the channel)", f"{r.lo_offset_hz:.0f}"))
     r.receiver_name = _ask("   Optional station label for notifications (the actual receiver is always shown)",
                            r.receiver_name)
     f = cfg.filters
@@ -419,13 +426,15 @@ def cmd_run(a) -> int:
         return 2
     if a.source:
         cfg.receiver.source = a.source
+    if getattr(a, "pluto_uri", None):
+        cfg.receiver.pluto_uri = a.pluto_uri
     if getattr(a, "repeat", False):
         cfg.receiver.synthetic_repeat = True     # IR-7: a long synthetic run is one session
     if a.device_name is not None:
         cfg.receiver.device_name = a.device_name
     if a.device_serial is not None:
         cfg.receiver.device_serial = a.device_serial
-    errs = C.validate(cfg, for_live=cfg.receiver.source in ("sdrconnect", "soapy", "pluto"))
+    errs = C.validate(cfg, for_live=cfg.receiver.source in ("sdrconnect", "soapy", "pluto", "pluto_iio"))
     if errs:
         print("Configuration problems:\n  " + "\n  ".join(errs))
         return 2
@@ -439,7 +448,7 @@ def cmd_run(a) -> int:
     elif a.no_telegram:
         cfg.telegram.enabled = False
     lock = None
-    if cfg.receiver.source in ("sdrconnect", "soapy", "pluto") and not a.no_lock:
+    if cfg.receiver.source in ("sdrconnect", "soapy", "pluto", "pluto_iio") and not a.no_lock:
         # Phase 16 IR-9: the shared device lock (m17link/devlock.py), as the Home Station worker and the gateway
         from m17link.devlock import DeviceBusy, DeviceLock, default_run_dir, key_for
         r = cfg.receiver
@@ -469,7 +478,7 @@ def _run_locked(a, cfg, api) -> int:
             rec["r"] = None
 
     run = ReceiverRun(cfg, src, api, on_block=record if a.record else None,
-                      status_file=getattr(a, "status_file", None))
+                      status_file=getattr(a, "status_file", None), receiver=getattr(a, "receiver", "baseline"))
     try:
         run.open()
     except sources.SourceError as e:
@@ -624,7 +633,7 @@ def main(argv=None) -> int:
     p.add_argument("--lock-dir", help="device lock directory (IR-9; default $M17LINK_RUN_DIR, /run/m17link or the "
                                       "temp directory)")
     p.add_argument("--no-lock", action="store_true", help="do not take the device lock (the caller holds it)")
-    p.add_argument("--source", choices=["sdrconnect", "soapy", "pluto", "file", "synthetic"])
+    p.add_argument("--source", choices=["sdrconnect", "soapy", "pluto", "pluto_iio", "file", "synthetic"])
     p.add_argument("--seconds", type=float, default=0)
     p.add_argument("--repeat", action="store_true",
                    help="synthetic source: start the generated scene again at its end (one long session; IR-7)")
@@ -632,6 +641,9 @@ def main(argv=None) -> int:
     p.add_argument("--device-name", help="SDRconnect receiver display name (default: the active one)")
     p.add_argument("--device-serial", help="SDRconnect receiver serial number (default: the active one)")
     p.add_argument("--plain", action="store_true", help="one JSON status line per second instead of the screen")
+    p.add_argument("--pluto-uri", help="libiio URI of the Pluto for --source pluto_iio (overrides [receiver] pluto_uri)")
+    p.add_argument("--receiver", choices=["baseline", "modem"], default="baseline",
+                   help="baseline: the existing decoder (default); modem: AFC + 6 kHz channel filter (receive only)")
     p.add_argument("--record", type=float, metavar="SECONDS", default=0,
                    help="also record the first SECONDS of IQ to SigMF ci16 (at most 600; off by default)")
     p.add_argument("--record-dir", help="where to put the recording (default: <config dir>/recordings)")
@@ -661,5 +673,7 @@ def main(argv=None) -> int:
     p.add_argument("--seconds", type=float, default=20.0)
     p.add_argument("--json", action="store_true")
     p.set_defaults(f=cmd_bench)
+    from . import labcli
+    labcli.register(sub)
     a = ap.parse_args(argv)
     return a.f(a)

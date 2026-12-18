@@ -153,7 +153,12 @@ uint8_t m17l_apps_posrep_manual(m17l_apps_t *a)
 }
 
 /* Once a second (UI task). Noinline: its locals stay off the poll's frame when nothing is due */
-static __attribute__((noinline)) void pr_tick(m17l_apps_t *a, uint32_t now)
+#if defined(_MSC_VER)
+#define M17L_NOINLINE __declspec(noinline)
+#else
+#define M17L_NOINLINE __attribute__((noinline))
+#endif
+static M17L_NOINLINE void pr_tick(m17l_apps_t *a, uint32_t now)
 {
     m17l_apps_posrep_t *p = &a->pr;
     bool share = a->msgr.set.share_location;

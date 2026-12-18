@@ -1,0 +1,241 @@
+{
+ "label": "SYNTHETIC",
+ "machine": "Linux-6.18.44-fc-v2771-x86_64-with-glibc2.39",
+ "python": "3.13.18",
+ "sweep": "cochannel_tone_rel_db",
+ "param": "interferers",
+ "trials": 50,
+ "seed": 2026,
+ "rate": 250000.0,
+ "offset_hz": 50000.0,
+ "receivers": [
+  "baseline",
+  "modem"
+ ],
+ "base": {
+  "cnr_db": "20"
+ },
+ "command": "sdr/benchmarks/run_sweeps.py --trials 100",
+ "summary": [
+  {
+   "sweep": "cochannel_tone_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'tone', 'offset_hz': 300, 'rel_db': -20}]",
+   "receiver": "baseline",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 50,
+   "success_rate": 1.0,
+   "ci95": [
+    0.9286,
+    1.0
+   ],
+   "wrong_payload": 0,
+   "missed": 0,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.48,
+   "decode_latency_ms_median": 31.21,
+   "x_realtime": 42.6
+  },
+  {
+   "sweep": "cochannel_tone_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'tone', 'offset_hz': 300, 'rel_db': -20}]",
+   "receiver": "modem",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 50,
+   "success_rate": 1.0,
+   "ci95": [
+    0.9286,
+    1.0
+   ],
+   "wrong_payload": 0,
+   "missed": 0,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.57,
+   "decode_latency_ms_median": 110.94,
+   "x_realtime": 30.3
+  },
+  {
+   "sweep": "cochannel_tone_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'tone', 'offset_hz': 300, 'rel_db': -10}]",
+   "receiver": "baseline",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 50,
+   "success_rate": 1.0,
+   "ci95": [
+    0.9286,
+    1.0
+   ],
+   "wrong_payload": 0,
+   "missed": 0,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.49,
+   "decode_latency_ms_median": 17.62,
+   "x_realtime": 43.6
+  },
+  {
+   "sweep": "cochannel_tone_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'tone', 'offset_hz': 300, 'rel_db': -10}]",
+   "receiver": "modem",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 50,
+   "success_rate": 1.0,
+   "ci95": [
+    0.9286,
+    1.0
+   ],
+   "wrong_payload": 0,
+   "missed": 0,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.58,
+   "decode_latency_ms_median": 60.5,
+   "x_realtime": 30.0
+  },
+  {
+   "sweep": "cochannel_tone_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'tone', 'offset_hz': 300, 'rel_db': -6}]",
+   "receiver": "baseline",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 50,
+   "success_rate": 1.0,
+   "ci95": [
+    0.9286,
+    1.0
+   ],
+   "wrong_payload": 0,
+   "missed": 0,
+   "duplicates": 0,
+   "crc_fail": 1,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.49,
+   "decode_latency_ms_median": 121.31,
+   "x_realtime": 44.3
+  },
+  {
+   "sweep": "cochannel_tone_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'tone', 'offset_hz': 300, 'rel_db': -6}]",
+   "receiver": "modem",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 50,
+   "success_rate": 1.0,
+   "ci95": [
+    0.9286,
+    1.0
+   ],
+   "wrong_payload": 0,
+   "missed": 0,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.58,
+   "decode_latency_ms_median": 141.07,
+   "x_realtime": 30.6
+  },
+  {
+   "sweep": "cochannel_tone_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'tone', 'offset_hz': 300, 'rel_db': -3}]",
+   "receiver": "baseline",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 50,
+   "success_rate": 1.0,
+   "ci95": [
+    0.9286,
+    1.0
+   ],
+   "wrong_payload": 0,
+   "missed": 0,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.49,
+   "decode_latency_ms_median": 62.75,
+   "x_realtime": 43.5
+  },
+  {
+   "sweep": "cochannel_tone_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'tone', 'offset_hz': 300, 'rel_db': -3}]",
+   "receiver": "modem",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 50,
+   "success_rate": 1.0,
+   "ci95": [
+    0.9286,
+    1.0
+   ],
+   "wrong_payload": 0,
+   "missed": 0,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.58,
+   "decode_latency_ms_median": 125.8,
+   "x_realtime": 30.5
+  },
+  {
+   "sweep": "cochannel_tone_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'tone', 'offset_hz': 300, 'rel_db': 0}]",
+   "receiver": "baseline",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 50,
+   "success_rate": 1.0,
+   "ci95": [
+    0.9286,
+    1.0
+   ],
+   "wrong_payload": 0,
+   "missed": 0,
+   "duplicates": 0,
+   "crc_fail": 0,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.49,
+   "decode_latency_ms_median": 115.97,
+   "x_realtime": 44.9
+  },
+  {
+   "sweep": "cochannel_tone_rel_db",
+   "param": "interferers",
+   "value": "[{'kind': 'tone', 'offset_hz': 300, 'rel_db': 0}]",
+   "receiver": "modem",
+   "trials": 50,
+   "transmissions": 50,
+   "decoded_ok": 50,
+   "success_rate": 1.0,
+   "ci95": [
+    0.9286,
+    1.0
+   ],
+   "wrong_payload": 0,
+   "missed": 0,
+   "duplicates": 0,
+   "crc_fail": 1,
+   "lsf_fail": 0,
+   "sync_time_ms_median": 42.57,
+   "decode_latency_ms_median": 151.24,
+   "x_realtime": 31.5
+  }
+ ]
+}

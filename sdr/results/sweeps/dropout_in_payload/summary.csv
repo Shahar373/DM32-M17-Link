@@ -1,0 +1,13 @@
+sweep,param,value,receiver,trials,transmissions,decoded_ok,success_rate,wrong_payload,missed,duplicates,crc_fail,lsf_fail,sync_time_ms_median,decode_latency_ms_median,x_realtime,ci95_lo,ci95_hi
+dropout_in_payload,dropouts,[],baseline,50,50,50,1.0,0,0,0,1,0,42.49,20.39,49.9,0.9286,1.0
+dropout_in_payload,dropouts,[],modem,50,50,50,1.0,0,0,0,0,0,42.57,56.16,32.7,0.9286,1.0
+dropout_in_payload,dropouts,"[(0.32, 0.001)]",baseline,50,50,48,0.96,0,2,0,2,0,42.49,62.73,49.0,0.8654,0.989
+dropout_in_payload,dropouts,"[(0.32, 0.001)]",modem,50,50,48,0.96,0,2,0,2,0,42.58,111.24,32.1,0.8654,0.989
+dropout_in_payload,dropouts,"[(0.32, 0.002)]",baseline,50,50,45,0.9,0,5,0,5,1,42.49,73.3,54.7,0.7864,0.9565
+dropout_in_payload,dropouts,"[(0.32, 0.002)]",modem,50,50,45,0.9,0,5,0,5,0,42.57,84.36,36.1,0.7864,0.9565
+dropout_in_payload,dropouts,"[(0.32, 0.005)]",baseline,50,50,35,0.7,0,15,0,6,10,42.49,51.88,54.8,0.5625,0.809
+dropout_in_payload,dropouts,"[(0.32, 0.005)]",modem,50,50,36,0.72,0,14,0,5,9,42.57,86.02,35.8,0.5833,0.8253
+dropout_in_payload,dropouts,"[(0.32, 0.01)]",baseline,50,50,5,0.1,0,45,0,45,7,42.49,87.22,55.3,0.0435,0.2136
+dropout_in_payload,dropouts,"[(0.32, 0.01)]",modem,50,50,2,0.04,0,48,0,50,7,42.58,59.8,36.2,0.011,0.1346
+dropout_in_payload,dropouts,"[(0.32, 0.02)]",baseline,50,50,0,0.0,0,50,0,63,5,42.49,,54.7,0.0,0.0714
+dropout_in_payload,dropouts,"[(0.32, 0.02)]",modem,50,50,0,0.0,0,50,0,61,5,42.57,,36.1,0.0,0.0714

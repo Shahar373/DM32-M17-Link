@@ -224,6 +224,9 @@ void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_
     c.capabilities &= ~M17L_CAP_GATEWAY_META;
     if (ops->radio_status && ops->rx_rssi) c.capabilities |= M17L_CAP_GATEWAY_META;
 #endif
+#if M17L_RX_HOLD
+    c.capabilities |= M17L_CAP_SESSION_HOLD;
+#endif
     m17_tnc_init(&p->tnc, &hal, &c);
     if (p->ops.station) {
         uint64_t own = 0; uint8_t can = 0;
@@ -238,6 +241,10 @@ bool m17l_port_session(const m17l_port_t *p) { return p->session; }
 void m17l_port_rx_lsf(m17l_port_t *p, const uint8_t lsf[30])
 {
     if (!p->session) { p->c.no_session_drops++; return; }
+#if M17L_RX_HOLD
+    p->rx_seen_ms = now(p);
+    if (m17kiss_lsf_is_stream(lsf)) p->rx_call = true;
+#endif
 #if M17L_GW_META
     p->st_errs = 0;
     p->st_frames = 0;
@@ -249,6 +256,9 @@ void m17l_port_rx_stream(m17l_port_t *p, uint8_t lich_cnt, const uint8_t chunk[5
                          const uint8_t payload[16], int errs, bool lich_bad)
 {
     if (!p->session) { p->c.no_session_drops++; return; }
+#if M17L_RX_HOLD
+    p->rx_seen_ms = now(p);     /* a frame not forwarded still says the stream goes on */
+#endif
 #if M17L_GW_META
     /* every frame counts for the quality, a frame not forwarded as the worst trusted one */
     bool bad = errs < 0 || errs > M17L_TRUST_MAX_ERRS || lich_bad;
@@ -271,12 +281,19 @@ void m17l_port_rx_packet(m17l_port_t *p, const uint8_t lsf[30], const uint8_t *t
 {
     if (!p->session) { p->c.no_session_drops++; return; }
     if (len == 0 || len > M17L_PACKET_MAX) return;
+#if M17L_RX_HOLD
+    p->rx_seen_ms = now(p);     /* not a call, but a quiet host still gets it (M17L_HOLD_DRAIN_MS) */
+#endif
     if (ring_push(p, REC_PACKET, lsf, 30, type_and_data, len)) p->c.rx_packets++;
 }
 
 void m17l_port_rx_end(m17l_port_t *p)
 {
     if (!p->session) return;
+#if M17L_RX_HOLD
+    p->rx_seen_ms = now(p);
+    p->rx_call = false;
+#endif
 #if M17L_GW_META
     /* RX_META quality: 100 with no corrections, 0 at the trust limit on average; unknown without frames */
     uint8_t q = M17L_META_QUALITY_UNKNOWN;
@@ -300,6 +317,9 @@ void m17l_port_feed(m17l_port_t *p, const uint8_t *buf, size_t len)
         p->last_frames_in = p->tnc.c.frames_in;
         p->last_host_ms = now(p);
         p->session = true;
+#if M17L_RX_HOLD
+        p->held = false;
+#endif
     }
 }
 
@@ -397,6 +417,28 @@ size_t m17l_port_output(m17l_port_t *p, uint8_t *buf, size_t max)
     return n;
 }
 
+#if M17L_RX_HOLD
+bool m17l_port_held(const m17l_port_t *p) { return p->session && p->held; }
+
+/* The host has been quiet for M17L_SESSION_MS: keep the session open for a reception it has not had in full. A stream
+ * holds it while frames keep coming, an unread packet until it reaches the host. A held session then ends
+ * M17L_HOLD_DRAIN_MS after the last record: time for the end of the call to reach the host and for the host to speak
+ * again, which keeps the session (and its role) without a new GET_INFO. Never past M17L_HOLD_MAX_MS */
+static bool hold_rx(const m17l_port_t *p, uint32_t t)
+{
+    if ((uint32_t)(t - p->last_host_ms) > M17L_SESSION_MS + M17L_HOLD_MAX_MS) return false;
+    int32_t d = (int32_t)(t - p->rx_seen_ms);      /* the receiver task may have stamped it after t was read */
+    uint32_t since = d < 0 ? 0u : (uint32_t)d;
+    if (p->rx_call && since <= M17L_HOLD_GAP_MS) return true;
+    if (p->held) return since <= M17L_HOLD_DRAIN_MS;
+    bool pending = p->head != p->tail || p->out_pos < p->out_len;
+#if M17L_GW_META
+    pending = pending || p->meta_pending;
+#endif
+    return pending && since <= M17L_HOLD_DRAIN_MS;
+}
+#endif
+
 void m17l_port_poll(m17l_port_t *p)
 {
     uint32_t t = now(p);
@@ -413,6 +455,18 @@ void m17l_port_poll(m17l_port_t *p)
     p->confirm_request = p->tnc.arm_pending;
     if (!p->confirm_request) p->confirmed = false;
     if (p->session && (uint32_t)(t - p->last_host_ms) > M17L_SESSION_MS) {
+#if M17L_RX_HOLD
+        if (hold_rx(p, t)) {
+            if (!p->held) {
+                p->held = true;
+                p->c.session_holds++;
+                m17l_port_disarm(p);         /* TX rights lapse as without the hold: only RX is held */
+            }
+            return;
+        }
+        p->held = false;
+        p->rx_call = false;
+#endif
         p->session = false;                  /* host gone: stop queueing RX, and drop TX rights */
         ring_clear(p);
 #if M17L_GW_META

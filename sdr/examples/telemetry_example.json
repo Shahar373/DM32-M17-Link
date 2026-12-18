@@ -1,0 +1,245 @@
+{
+ "schema": "m17link.sdr.telemetry.v1",
+ "time": "2026-12-17T15:49:37.742+00:00",
+ "label": "SYNTHETIC",
+ "source": {
+  "kind": "synthetic",
+  "rate": 1000000.0,
+  "offset_hz": 100000.0
+ },
+ "metrics": {
+  "level_dbfs": {
+   "value": -24.9,
+   "unit": "dBFS",
+   "kind": "measured",
+   "note": "power in the 12.5 kHz channel, last 4 ms segment"
+  },
+  "burst_peak_level_dbfs": {
+   "value": -9.6,
+   "unit": "dBFS",
+   "kind": "measured"
+  },
+  "input_rms_dbfs": {
+   "value": -6.4,
+   "unit": "dBFS",
+   "kind": "measured",
+   "note": "whole IQ band, last block"
+  },
+  "input_peak_dbfs": {
+   "value": 3.1,
+   "unit": "dBFS",
+   "kind": "measured"
+  },
+  "noise_floor_dbfs": {
+   "value": -25.4,
+   "unit": "dBFS/12.5kHz",
+   "kind": "estimated",
+   "note": "median bin power outside the channel window, scaled to 12.5 kHz"
+  },
+  "snr_db": {
+   "value": 14.9,
+   "unit": "dB",
+   "kind": "estimated",
+   "note": "CNR in 12.5 kHz, median over the last burst"
+  },
+  "rssi_dbm": {
+   "value": null,
+   "unit": "dBm",
+   "kind": "unsupported",
+   "note": "no calibrated power reference"
+  },
+  "clip_fraction": {
+   "value": 0.0055654,
+   "unit": "ratio",
+   "kind": "measured",
+   "note": "I or Q at >= 0.999 full scale"
+  },
+  "dc_dbfs": {
+   "value": -48.6,
+   "unit": "dBFS",
+   "kind": "measured",
+   "note": "mean of the last block"
+  },
+  "cfo_hz": {
+   "value": 3607.0,
+   "unit": "Hz",
+   "kind": "estimated",
+   "note": "AFC correction + residual from the sync fit"
+  },
+  "cfo_afc_estimate_hz": {
+   "value": 3657.5,
+   "unit": "Hz",
+   "kind": "estimated",
+   "note": "spectral centroid at burst start"
+  },
+  "cfo_residual_hz": {
+   "value": -50.5,
+   "unit": "Hz",
+   "kind": "estimated"
+  },
+  "cfo_estimate_snr_db": {
+   "value": 10.9,
+   "unit": "dB",
+   "kind": "estimated"
+  },
+  "sync_error": {
+   "value": 0.014,
+   "unit": "normalised MSE",
+   "kind": "measured",
+   "note": "least-squares misfit of the last sync burst (0 = perfect)"
+  },
+  "timing_error": {
+   "value": null,
+   "unit": "symbols",
+   "kind": "unsupported",
+   "note": "the C core re-times at every sync burst but does not report the correction"
+  },
+  "lsf_ok": {
+   "value": 1,
+   "unit": "count",
+   "kind": "measured"
+  },
+  "lsf_crc_fail": {
+   "value": 0,
+   "unit": "count",
+   "kind": "measured"
+  },
+  "packets_crc_ok": {
+   "value": 1,
+   "unit": "count",
+   "kind": "measured"
+  },
+  "packets_crc_fail": {
+   "value": 0,
+   "unit": "count",
+   "kind": "measured"
+  },
+  "stream_frames_trusted": {
+   "value": 0,
+   "unit": "count",
+   "kind": "measured"
+  },
+  "stream_frames_untrusted": {
+   "value": 0,
+   "unit": "count",
+   "kind": "measured"
+  },
+  "messages": {
+   "value": 1,
+   "unit": "count",
+   "kind": "measured"
+  },
+  "messages_rejected": {
+   "value": 0,
+   "unit": "count",
+   "kind": "measured"
+  },
+  "frame_error_rate": {
+   "value": 0.0,
+   "unit": "ratio",
+   "kind": "estimated",
+   "note": "LSF CRC failures / LSF candidates; candidates include noise locks"
+  },
+  "packet_error_rate": {
+   "value": 0.0,
+   "unit": "ratio",
+   "kind": "estimated",
+   "note": "packet CRC failures / assembled packets"
+  },
+  "fec_corrected": {
+   "value": 0,
+   "unit": "bits",
+   "kind": "measured",
+   "note": "bits the Viterbi decoder changed"
+  },
+  "fec_corrected_ratio": {
+   "value": 0.0,
+   "unit": "ratio",
+   "kind": "estimated",
+   "note": "corrected / decoded coded bits: a channel BER estimate, not a BER"
+  },
+  "ber": {
+   "value": null,
+   "unit": "ratio",
+   "kind": "unsupported",
+   "note": "needs reference bits (M17 BERT frames)"
+  },
+  "processing_latency_p50_ms": {
+   "value": 4.693,
+   "unit": "ms",
+   "kind": "measured",
+   "note": "feed() time per block"
+  },
+  "processing_latency_p95_ms": {
+   "value": 8.155,
+   "unit": "ms",
+   "kind": "measured"
+  },
+  "processing_latency_p99_ms": {
+   "value": 10.061,
+   "unit": "ms",
+   "kind": "measured"
+  },
+  "realtime_factor": {
+   "value": 12.0,
+   "unit": "x",
+   "kind": "measured",
+   "note": "signal seconds per CPU second"
+  },
+  "decoder_lookahead_ms": {
+   "value": 32.0,
+   "unit": "ms",
+   "kind": "measured"
+  },
+  "nonfinite_samples": {
+   "value": 0,
+   "unit": "count",
+   "kind": "measured"
+  },
+  "discontinuities": {
+   "value": 0,
+   "unit": "count",
+   "kind": "measured"
+  },
+  "sample_rate_sps": {
+   "value": 1000000.0,
+   "unit": "S/s",
+   "kind": "measured"
+  },
+  "rx_gain_db": {
+   "value": null,
+   "unit": "dB",
+   "kind": "unsupported"
+  },
+  "buffer_overflows": {
+   "value": null,
+   "unit": "count",
+   "kind": "unsupported",
+   "note": "the source does not report overflows"
+  },
+  "dropped_samples": {
+   "value": null,
+   "unit": "count",
+   "kind": "unsupported"
+  },
+  "device_reconnects": {
+   "value": null,
+   "unit": "count",
+   "kind": "unsupported"
+  },
+  "hardware_temperature_c": {
+   "value": null,
+   "unit": "degC",
+   "kind": "unsupported"
+  }
+ },
+ "channel": {
+  "state": "M17_DETECTED",
+  "busy": true,
+  "confidence": 1.0,
+  "since_signal_s": 0.272,
+  "measurement_age_s": 0.001,
+  "signal_time_s": 0.6,
+  "transitions": 3
+ }
+}

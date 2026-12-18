@@ -91,11 +91,25 @@ def test_s05_synthetic_location_through_the_decoder_to_the_map(tmp_path, make_ma
     assert abs(pos["lat"] - 31.25) < 1e-6 and abs(pos["lon"] - 34.75) < 1e-6
 
 
-def test_s06_duplicate_reception_through_two_receivers(tmp_path, make_home, make_map):
+def _pin_decoder_clock(monkeypatch, t):
+    """The SDR decoder stamps each reception with time.time(). A VD v1 location carries no fix time, so its event_id
+    holds received_time // 30 (m17link.location.vd_location_event). On the wall clock two receivers can land on either
+    side of a 30 s boundary and get different ids, which made S06 fail at random. Pin the decoder's clock instead."""
+    import types
+    from m17link_sdr import decoder
+    monkeypatch.setattr(decoder, "time", types.SimpleNamespace(time=lambda: t))
+
+
+def test_s06_duplicate_reception_through_two_receivers(tmp_path, make_home, make_map, monkeypatch):
     hs = make_home()
     item = {"kind": "location", "text": "31.5,34.5", "src": "SIM1", "msg_id": 11}
     ja, jb = tmp_path / "a.jsonl", tmp_path / "b.jsonl"
+    # One transmission, heard by two receivers 0.25 s apart, both well inside one 30 s window. The window that
+    # straddles a boundary is a known limit, recorded in docs/post-rc1/LOCATION_DEDUP_WINDOW.md.
+    t0 = (time.time() // 30) * 30 + 10.0
+    _pin_decoder_clock(monkeypatch, t0)
     receive(sessions(hs), [dict(item), SMS], jsonl=str(ja), station_id="sdr-a")
+    _pin_decoder_clock(monkeypatch, t0 + 0.25)
     receive(sessions(hs), [dict(item), SMS], jsonl=str(jb), station_id="sdr-b")
     _, _, eng = make_map()
     out = map_ingest(eng, [json.loads(x) for x in ja.read_text().splitlines()] +

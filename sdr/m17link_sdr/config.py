@@ -43,7 +43,7 @@ class ConfigError(ValueError):
 
 @dataclasses.dataclass
 class Receiver:
-    source: str = "sdrconnect"          # sdrconnect | soapy | pluto | file | synthetic
+    source: str = "sdrconnect"          # sdrconnect | soapy | pluto | pluto_iio | file | synthetic
     channel_hz: float = 0.0             # the M17 channel the DM32 transmits on (required)
     sample_rate: float = 250_000.0
     lo_offset_hz: float = 50_000.0      # the SDR is tuned this far below the channel (keeps the DC spike out)
@@ -62,6 +62,10 @@ class Receiver:
     antenna: str = ""
     ppm: float = 0.0
     bandwidth_hz: float = 0.0
+    # ADALM-PLUTO through pyadi-iio (source = "pluto_iio"); the SoapySDR keys above are not used by it
+    pluto_uri: str = "ip:192.168.2.1"   # libiio URI: ip:..., usb:..., or "" to let libiio pick
+    pluto_gain_mode: str = "slow_attack"  # used when gain_db is -1: manual | slow_attack | fast_attack | hybrid
+    pluto_buffer_samples: int = 0       # 0: 50 ms of samples; 32768 was used in the first reception
     # replay
     file: str = ""
     invert: bool = False
@@ -175,9 +179,9 @@ def validate(cfg: Config, *, for_live: bool = True) -> list[str]:
     """Problems that stop the receiver or forwarding (empty list: fine)."""
     errs = []
     r = cfg.receiver
-    if r.source not in ("sdrconnect", "soapy", "pluto", "file", "synthetic"):
-        errs.append(f"[receiver] source {r.source!r}: use sdrconnect, soapy, pluto, file or synthetic")
-    if for_live and r.source in ("sdrconnect", "soapy", "pluto") and not 1e6 <= r.channel_hz <= 6e9:
+    if r.source not in ("sdrconnect", "soapy", "pluto", "pluto_iio", "file", "synthetic"):
+        errs.append(f"[receiver] source {r.source!r}: use sdrconnect, soapy, pluto, pluto_iio, file or synthetic")
+    if for_live and r.source in ("sdrconnect", "soapy", "pluto", "pluto_iio") and not 1e6 <= r.channel_hz <= 6e9:
         errs.append("[receiver] channel_hz is not set to an M17 channel frequency in Hz (e.g. 433475000)")
     if r.sample_rate < 48000:
         errs.append("[receiver] sample_rate must be 48000 or more")
@@ -188,6 +192,13 @@ def validate(cfg: Config, *, for_live: bool = True) -> list[str]:
             62500, 125000, 250000, 500000, 1000000, 2000000, 6000000, 8000000, 10000000):
         errs.append("[receiver] SDRconnect accepts 62500, 125000, 250000, 500000, 1000000, 2000000, 6000000, "
                     "8000000 or 10000000 S/s (250000 recommended)")
+    if r.source == "pluto_iio":
+        if r.pluto_gain_mode not in ("manual", "slow_attack", "fast_attack", "hybrid"):
+            errs.append(f"[receiver] pluto_gain_mode {r.pluto_gain_mode!r}: use manual, slow_attack, fast_attack or hybrid")
+        if r.pluto_buffer_samples < 0 or r.pluto_buffer_samples > 1 << 20:
+            errs.append("[receiver] pluto_buffer_samples must be 0 (default) or at most 1048576")
+        if r.bandwidth_hz and not 200_000 <= r.bandwidth_hz <= 56_000_000:
+            errs.append("[receiver] bandwidth_hz for the Pluto must be 0 (200 kHz) or 200 kHz..56 MHz")
     if r.host not in ("127.0.0.1", "localhost", "::1") and r.source == "sdrconnect":
         errs.append("[receiver] host: only this computer (127.0.0.1) is supported in Milestone A")
     for cs in cfg.filters.allowed_sources:
