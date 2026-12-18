@@ -615,6 +615,9 @@ class PlutoIioSource(IqSource):
         self._account(z)
         return Block(z, time.time(), gap=bool(gap))
 
+    def gain_readback(self) -> float | None:
+        return self.radio.rx_gain_readback() if self.radio is not None else None
+
     def close(self) -> None:
         if self.radio is not None:
             try:

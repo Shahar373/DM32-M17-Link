@@ -305,6 +305,8 @@ class ModemReceiver:
         self._last_energetic = False
         self._step_run = 0
         self._settle = 0
+        self._arun = 0
+        self._ref_was_ok = False
         self._masks: dict[int, np.ndarray] = {}
         self._q: collections.deque[np.ndarray] = collections.deque()
         self._qn = 0
@@ -400,6 +402,9 @@ class ModemReceiver:
             if len(P):
                 fe = self.fe
                 floors = fe.floors(P, freeze=self._burst or self._last_energetic)
+                if fe.ref_ok and not self._ref_was_ok and fe.estimator == "passband":
+                    fe.floor_bin = None        # the tracked floor came from the legacy fallback: start from the good one
+                self._ref_was_ok = bool(fe.ref_ok)
                 if fe.ref is not None and fe.estimator == "passband":
                     self.m["floor_reference_bins"] = fe.ref.info.get("bins")
                     self.m["floor_correction_db"] = fe.ref.info.get("correction_db")
@@ -543,7 +548,10 @@ class ModemReceiver:
                               "start_sample": self._burst_start}
                 self.m["bursts"] += 1
             return
-        if energetic:
+        # a single energetic segment (a noise outlier above the 1.5 dB release level) is not carrier evidence: it must not
+        # restart the hang, or noise alone keeps the AFC 'holding' (floor frozen, channel busy) for ever
+        self._arun = self._arun + 1 if energetic else 0
+        if energetic and self._arun >= 2:
             self._quiet = 0
         else:
             self._quiet += 1

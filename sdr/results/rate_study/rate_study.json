@@ -1,0 +1,50 @@
+{
+ "label": "SYNTHETIC + FILE_REPLAY + HOST timing (x86_64, not a Pi); no hardware",
+ "results": {
+  "1.0MSps": {
+   "rate": 1000000.0,
+   "decode": {
+    "cnr6": "20/30",
+    "cnr8": "29/30",
+    "cnr12": "30/30"
+   },
+   "tx_samples_for_one_short_message": null,
+   "cpu_s_per_signal_s": 0.0797,
+   "idle_noise": {
+    "busy_segments": 0.0,
+    "idle_share": 1.0,
+    "nfft": 2048,
+    "bin_hz": 488.3,
+    "ref_bins": 355,
+    "reliable": true,
+    "afc_max_cfo_hz": 8000.0
+   },
+   "burst_samples_one_message": 161666,
+   "burst_seconds": 0.1617,
+   "replay_modem_messages": 1
+  },
+  "1.2MSps": {
+   "rate": 1200000.0,
+   "decode": {
+    "cnr6": "15/30",
+    "cnr8": "28/30",
+    "cnr12": "30/30"
+   },
+   "tx_samples_for_one_short_message": null,
+   "cpu_s_per_signal_s": 0.1078,
+   "idle_noise": {
+    "busy_segments": 0.0,
+    "idle_share": 1.0,
+    "nfft": 4096,
+    "bin_hz": 293.0,
+    "ref_bins": 607,
+    "reliable": true,
+    "afc_max_cfo_hz": 8000.0
+   },
+   "burst_samples_one_message": 194000,
+   "burst_seconds": 0.1617,
+   "replay_modem_messages": 1
+  },
+  "rss_mb": 711.6
+ }
+}
