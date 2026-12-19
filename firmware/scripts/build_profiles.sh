@@ -123,6 +123,9 @@ CONFIG_M17LINK_HOST_TX_IDLE=y" ;;
 	# (Handheld, Gateway, PC / Terminal) and the Gateway status screen. A role never authorizes transmission and is not
 	# stored; Handheld after every power-up. Its own profile, so the RC2 candidates stay what they are
 	m17link-preview-reliable-roles) echo "$(vars m17link-preview-reliable | sed 's/M17LINK_PROFILE=m17link-preview-reliable/M17LINK_PROFILE=m17link-preview-reliable-roles/') CONFIG_M17LINK_ROLE=y" ;;
+	# Experimental (overlay 1670, docs/post-rc1/APL_FIRMWARE_POLICY.md): m17link-preview-reliable plus the DATA ONLY application
+	# layer's receiver (APL fragments reassembled in one RAM slot, acknowledged by packet). In no other profile
+	m17link-preview-reliable-dataonly) echo "$(vars m17link-preview-reliable | sed 's/M17LINK_PROFILE=m17link-preview-reliable/M17LINK_PROFILE=m17link-preview-reliable-dataonly/') CONFIG_M17LINK_DATAONLY=y" ;;
 	# The same with the radio's HTTP status server kept over PPP (/status and /api/view, which the gateway, Studio and
 	# the SDK read): no web control (/ws), rigctld, SNMP, TFTP, mDNS or control station, and one TCP connection
 	# (Phase 16C owner decision: one client at a time; measured −1,480 B RAM, −524 B flash, stack unchanged)

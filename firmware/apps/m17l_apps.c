@@ -220,6 +220,9 @@ void m17l_apps_init(m17l_apps_t *a, const m17l_apps_ops_t *ops)
     m17l_msgr_init(&a->msgr, &mo, &a->vtx);
     m17l_lt_ops_t lo = {a_send, a_own, a};
     m17l_lt_init(&a->lt, &lo);
+#if M17L_DATAONLY
+    aplm_rx_init(&a->dataonly.rx, 0, M17L_DATAONLY_PARTIAL_TTL_MS);
+#endif
 #if M17L_APPS_SCOPE
     m17l_scope_init(&a->scope, &a->ops.scope);
 #endif
@@ -268,8 +271,12 @@ void m17l_apps_rx_packet(m17l_apps_t *a, uint64_t src, uint64_t dst, uint8_t typ
          * messenger cuts it on a character boundary and marks it M17L_MSG_F_CUT, so the UI can say so */
         len = M17L_APPS_PKT_MAX;
     }
-    if (type != 0x05 && !(type == 0x00 && len >= M17L_VD_HDR_MIN && data[0] == M17L_VD_MAGIC))
-        return;                         /* only SMS and VD messages are ours: everything else costs nothing */
+    bool ours = type == 0x05 || (type == 0x00 && len >= M17L_VD_HDR_MIN && data[0] == M17L_VD_MAGIC);
+#if M17L_DATAONLY
+    ours = ours || (type == 0x00 && len >= 4 && (data[0] >> 4) == 1u && (data[0] & 15u) >= APLM_T_DATA && (data[0] & 15u) <= APLM_T_QUERY);
+#endif
+    if (!ours)
+        return;                         /* only SMS and VD messages (and APL with the DATA ONLY receiver) are ours: everything else costs nothing */
     uint8_t h = a->pkt_head;
     if ((uint8_t)(h - a->pkt_tail) >= M17L_APPS_PKT_RING) {
         a->c.pkts_dropped++;
@@ -318,8 +325,66 @@ static void deliver_slot(m17l_apps_t *a, const m17l_apps_slot_t *s, uint32_t now
     m17l_msgr_rx_slot(&a->msgr, s->src, s->dst, s->data, s->lost != 0);
 }
 
+#if M17L_DATAONLY
+/* An APL packet (first byte 0x1t: version 1, type t) for the receiver. VD starts with 0xD1, an SMS is another packet type */
+static bool do_is_apl(const m17l_apps_pkt_t *p)
+{
+    return p->type == 0x00 && p->len >= 4 && (p->data[0] >> 4) == 1u && (p->data[0] & 15u) >= APLM_T_DATA &&
+           (p->data[0] & 15u) <= APLM_T_QUERY;
+}
+
+static void do_rx(m17l_apps_t *a, const m17l_apps_pkt_t *p, uint32_t now)
+{
+    m17l_apps_dataonly_t *d = &a->dataonly;
+    uint8_t ack[APLM_ACK_MAX];
+    size_t al = 0;
+    d->packets++;
+#if M17L_RELIABLE
+    /* a gateway host on the cable owns acknowledgements (RELIABLE_MESSAGING.md 8.4): the radio keeps no second APL
+     * receiver, so exactly one side answers the sender */
+    if (a->ops.host_gateway != NULL && a->ops.host_gateway(a->ops.ctx)) {
+        d->host_owned++;
+        return;
+    }
+#endif
+    if (aplm_rx_packet(&d->rx, (uint32_t)p->src ^ (uint32_t)(p->src >> 32), now, p->data, p->len, ack, &al) == APLM_RX_COMPLETE)
+        d->delivered++;
+    if (al != 0) {
+        if (d->ack_len != 0)
+            d->acks_dropped++;          /* one waiting at most: the sender asks again (QUERY) */
+        memcpy(d->ack, ack, al);
+        d->ack_len = (uint8_t)al;
+        d->ack_dst = p->src;
+    }
+}
+
+/* From the poll: age out a stalled partial, and send the waiting acknowledgement when the radio is free for it, through
+ * the same packet slot, TX gate and channel check as a message (m17l_msgr_reliable_busy is the arbitration) */
+static void do_poll(m17l_apps_t *a, uint32_t now)
+{
+    m17l_apps_dataonly_t *d = &a->dataonly;
+    (void)aplm_rx_expire(&d->rx, now);
+    if (d->ack_len == 0 || d->tok != 0u || a->ops.send_packet == NULL || m17l_msgr_reliable_busy(&a->msgr))
+        return;
+    if (a->ops.posrep_tx_ok != NULL && !a->ops.posrep_tx_ok(a->ops.ctx))
+        return;
+    uint32_t tok = a->ops.send_packet(a->ops.ctx, d->ack_dst, 0x00, d->ack, d->ack_len);
+    if (tok != 0u) {
+        d->tok = tok;
+        d->ack_len = 0;
+    }
+}
+#endif
+
 static void deliver_pkt(m17l_apps_t *a, const m17l_apps_pkt_t *p, uint32_t now)
 {
+#if M17L_DATAONLY
+    if (do_is_apl(p)) {
+        do_rx(a, p, now);
+        a->dirty = false;               /* nothing of it is stored */
+        return;
+    }
+#endif
     if (p->type == 0x05) {
         char text[M17L_APPS_PKT_MAX + 1];
         size_t n = p->len;
@@ -379,6 +444,15 @@ void m17l_apps_poll(m17l_apps_t *a)
     uint32_t tok;
     bool sent;
     if (a->ops.packet_result != NULL && a->ops.packet_result(a->ops.ctx, &tok, &sent)) {
+#if M17L_DATAONLY
+        if (a->dataonly.tok != 0u && tok == a->dataonly.tok) {
+            a->dataonly.tok = 0;
+            if (sent)
+                a->dataonly.acks_sent++;
+            else
+                a->dataonly.ack_failed++;
+        } else
+#endif
 #if M17L_APPS_POSREP
         if (a->pr.tok != 0u && tok == a->pr.tok)
             pr_result(a, sent, now);
@@ -397,6 +471,9 @@ void m17l_apps_poll(m17l_apps_t *a)
     uint32_t before = a->msgr.c.tx_voice_sent;
 #if M17L_RELIABLE
     m17l_msgr_set_host_owner(&a->msgr, a->ops.host_gateway != NULL && a->ops.host_gateway(a->ops.ctx));
+#endif
+#if M17L_DATAONLY
+    do_poll(a, now);
 #endif
     m17l_msgr_poll(&a->msgr);
     if (a->msgr.c.tx_voice_sent != before)
