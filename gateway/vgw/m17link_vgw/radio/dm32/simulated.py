@@ -39,3 +39,34 @@ class Dm32SimBackend(Dm32SerialBackend):
             self._tick_task.cancel()
         await super().stop()
         self.world.close()
+
+    # ---- SIMULATION controls (the API exposes them only for this class; a real DM32 backend has none) --------------------
+    def sim_action(self, action: str, value=None) -> dict:
+        r = self.world.gateway_radio
+        if action == "unplug":
+            self.world.unplug_gateway(bool(value))                 # the CH340 cable pulled / plugged
+        elif action == "radio_restart":
+            self.world.restart_gateway_radio()                     # the radio rebooted: role and arming forgotten
+            r.host_role = 0
+        elif action == "role":
+            r.device_role = int(value)                             # the operator's key press on the radio (0 handheld, 1 gateway, 2 PC)
+        elif action == "device_mode":
+            if value not in ("ok", "short", "incomplete", "badversion", "busy", "unknown_opcode", "silent"):
+                raise ValueError(f"unknown device mode {value!r}")
+            r.dev_mode = value
+        elif action == "inhibit":
+            self.world.set_inhibit(bool(value))
+        elif action == "poll_fast":
+            self.DEVICE_POLL_S = max(0.2, float(value or 5.0))
+        else:
+            raise ValueError(f"unknown simulation action {action!r}")
+        return {"ok": True, "action": action, "simulated": True}
+
+    async def restart_host_link(self) -> None:
+        """The Gateway host restarted: the adapter (and so the session and any declared role) is closed and opened again."""
+        with self._lock:
+            if self.adapter:
+                self.adapter.stop()
+            self._reset_device()
+            self.adapter = self._make_adapter()
+            self.adapter.start()

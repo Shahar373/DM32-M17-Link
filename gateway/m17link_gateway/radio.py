@@ -318,6 +318,12 @@ class RadioAdapter:
             raise
         return local
 
+    def get_device_record(self, timeout: float = 1.0) -> bytes:
+        """GET_DEVICE (opcode 0x0A, capability bit 13): the raw read-only status record. Raises ControlError / TimeoutError."""
+        if not self.connected or self.client is None:
+            raise MessengerError("not connected to the radio")
+        return self.client.control(0x0A, timeout=timeout)
+
     def declare_role(self, role: int) -> int | None:
         """GET_INFO with the host-role argument. Returns the role the radio echoed (None: it does not report one, i.e. no
         GATEWAY_META). Never transmits and never arms. The role lasts until the session ends."""

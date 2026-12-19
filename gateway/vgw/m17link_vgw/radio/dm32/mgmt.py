@@ -15,7 +15,7 @@ import time
 # KISS capability bits (docs/protocol/KISS_INTERFACE.md). Bit 12 (RELIABLE) comes with firmware PR #45; the Gateway names
 # it here so that a radio that reports it is shown correctly even with an older SDK.
 CAP_BITS = {0: "RX_STREAM", 1: "RX_PACKET", 2: "TX_STREAM", 3: "TX_PACKET", 4: "BERT", 5: "VOICE_3200", 6: "VOICE_1600",
-            8: "STATUS_EXT", 9: "QUICK_REPLIES", 10: "GATEWAY_META", 11: "SESSION_HOLD", 12: "RELIABLE", 15: "SIMULATION"}
+            8: "STATUS_EXT", 9: "QUICK_REPLIES", 10: "GATEWAY_META", 11: "SESSION_HOLD", 12: "RELIABLE", 13: "DEVICE_STATUS", 15: "SIMULATION"}
 ALLOWED_BAUD = (115200,)                    # the radio's UART0 (CH340 cable) speed; others are refused by validate()
 
 
@@ -34,6 +34,8 @@ def features(caps: int, status: dict, connected: bool, *, role_declared: bool, r
                 "reason": "" if supported and connected else (why if connected else "the DM32 is not connected")}
     return [
         row("identity", True, True, ""),
+        row("device_status", has(13), has(13),
+            "no DEVICE_STATUS capability (bit 13, firmware PR #50/#51): the radio does not report its role, link state or counters"),
         row("role", has(10), role_declared, "no GATEWAY_META capability: the radio has no host-role concept" if not has(10)
             else "the radio supports the gateway role; the Gateway declares it only while it can acknowledge (see reliable_ownership)"),
         row("host_session", ext, ext, "no STATUS_EXT capability: no session / arming report"),
@@ -52,6 +54,43 @@ def features(caps: int, status: dict, connected: bool, *, role_declared: bool, r
             "RSSI / quality arrive only in RX_META (gateway role); not read, so the Gateway reports none (never invented)"),
         row("health", True, True, ""),
     ]
+
+
+def classify(be, caps: int, connected: bool, stale: bool) -> dict:
+    """One honest classification of the link and one of the device role, from what the radio reported (never from config).
+
+    ``link``: disconnected | unsupported_firmware | stale | limited | degraded | healthy | unknown
+      * disconnected: the serial link is down (cable, reconnecting, host restart in progress);
+      * unsupported_firmware: the radio answered but is not M17Link firmware the Gateway can drive;
+      * stale: connected, but the radio's last status or device record is older than the freshness bound (never shown as live);
+      * limited: supported firmware that lacks capabilities the full management view uses (older firmware);
+      * degraded: the radio itself reports a degraded link (role / declaration mismatch, TX inhibit, no channel report);
+      * unknown: connected, but the radio's device record is incomplete or of an unknown version.
+    ``role``: HANDHELD | GATEWAY | PC / TERMINAL | UNKNOWN (UNKNOWN = the radio does not report it, e.g. firmware without GET_DEVICE)."""
+    a = be.adapter
+    dev = be.device
+    rec = dev["rec"] if be.device_fresh() else None
+    role = rec.to_view()["role"] if rec is not None else None
+    if a is None or be.state in ("stopped",) or (not connected and a.state.connection != "unsupported"):
+        return {"link": "disconnected", "role": "UNKNOWN", "role_source": "none",
+                "why": f"serial link {be.state}" + (f": {be.last_error}" if be.last_error else "")}
+    if a.state.connection == "unsupported" or not (a.info and a.info.supported):
+        return {"link": "unsupported_firmware", "role": "UNKNOWN", "role_source": "none",
+                "why": (a.info.problem if a.info else "") or "not M17Link firmware"}
+    out = {"role": role or "UNKNOWN", "role_source": "radio (GET_DEVICE)" if role else "not reported by this firmware"}
+    if stale or (caps & (1 << 13) and dev["rec"] is not None and not be.device_fresh()):
+        return out | {"link": "stale", "why": "the radio has not answered recently: shown values are the last known, not live"}
+    if caps & (1 << 13) and dev["rec"] is None and dev["error"]:
+        return out | {"link": "unknown", "why": dev["error"]}
+    if rec is not None:
+        v = rec.to_view()
+        if v["link"] in ("degraded", "held", "disconnected") or v["link_why"]:
+            return out | {"link": "degraded" if v["link"] != "held" else "degraded",
+                          "why": "the radio reports: " + ", ".join(v["link_why"] or [v["link"]])}
+    missing = [n for b, n in ((8, "STATUS_EXT"), (10, "GATEWAY_META"), (12, "RELIABLE"), (13, "DEVICE_STATUS")) if not caps & (1 << b)]
+    if missing:
+        return out | {"link": "limited", "why": "older firmware: no " + ", ".join(missing)}
+    return out | {"link": "healthy", "why": ""}
 
 
 def snapshot(be) -> dict:
@@ -76,6 +115,7 @@ def snapshot(be) -> dict:
                      "max_tx_seconds": (info.max_tx_seconds if info else None), "supported": bool(info and info.supported),
                      "problem": (info.problem if info else "") or None},
         "role": {"declared": "gateway" if (info and info.host_role == 1) else "none" if (info and info.host_role == 0) else "none",
+                 "selected_on_radio": (be.device["rec"].to_view()["role"] if be.device["rec"] and be.device_fresh() else None),
                  "echoed_by_radio": (info.host_role if info else None), "radio": "host-attached DM32 (text TNC)",
                  "meta_available": bool(caps & (1 << 10)),
                  "note": "the Gateway declares the gateway role only while it can acknowledge texts itself; RX_META is not read"},
@@ -103,7 +143,13 @@ def snapshot(be) -> dict:
                                      else "idle"), "reconnects": snap.get("reconnects", 0),
                        "backoff_s": be.cfg.radio.reconnect_backoff_s},
         "line": be.line.to_dict(),
+        "device": {"supported": bool(caps & (1 << 13)), "record": (be.device["rec"].to_view() if be.device["rec"] else None),
+                   "age_s": round(now - be.device["wall"], 1) if be.device["wall"] else None, "fresh": be.device_fresh(),
+                   "error": be.device["error"] or None, "polls": be.device["polls"], "errors": be.device["errors"],
+                   "refused": be.device["refused"], "poll_every_s": be.DEVICE_POLL_S,
+                   "note": "read-only GET_DEVICE; a field without its valid bit is UNKNOWN (None), never a default"},
     }
+    out["state"] = classify(be, caps, connected, bool(snap.get("stale")))
     return out
 
 

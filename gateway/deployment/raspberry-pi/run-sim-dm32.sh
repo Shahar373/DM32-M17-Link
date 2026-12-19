@@ -21,4 +21,4 @@ done
 port_in_use "$PORT" && die "port $PORT is in use"
 mkdir -p "$DATA"
 export M17LINK_VGW_VENDOR="$CURRENT/vendor" M17LINK_LIB="$CURRENT/lib/libm17link.so"
-exec "$CURRENT/venv/bin/python" -m m17link_vgw sim --dm32 --port "$PORT" --data "$DATA" --static "$CURRENT/web"
+exec "$CURRENT/venv/bin/python" -m m17link_vgw sim --dm32 --dm32-fw roles --port "$PORT" --data "$DATA" --static "$CURRENT/web"

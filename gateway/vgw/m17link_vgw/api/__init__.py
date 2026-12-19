@@ -44,6 +44,11 @@ class SendText(BaseModel):
     priority: Literal["normal", "urgent"] = "normal"
 
 
+class Dm32SimAction(BaseModel):
+    action: str
+    value: float | int | str | bool | None = None
+
+
 class StationPatch(BaseModel):
     display_name: str | None = Field(None, max_length=60)
     allow_tx: bool | None = None
@@ -253,7 +258,8 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
                     "configured_port": cfg.radio.dm32.port, "configured_baudrate": cfg.radio.dm32.baudrate,
                     "validation": mgmt.validate_config(cfg.radio.dm32.port, cfg.radio.dm32.baudrate, cfg.radio.dm32.lock_dir),
                     "note": "the DM32 is not the selected radio backend (radio.backend)"}
-        return {"selected": True} | await asyncio.to_thread(mgmt.snapshot, gw.backend)
+        from ..radio.dm32.simulated import Dm32SimBackend
+        return {"selected": True, "sim_controls": isinstance(gw.backend, Dm32SimBackend)} | await asyncio.to_thread(mgmt.snapshot, gw.backend)
 
     @app.get("/api/v1/radio/dm32/validate")
     async def radio_dm32_validate(_=Depends(viewer)):
@@ -667,6 +673,22 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         if not isinstance(b, SimulatorBackend):
             raise HTTPException(404, {"error": "not_simulated", "detail": "the radio is not the simulator"})
         return await _sim(gw, b, body)
+
+    @app.post("/api/v1/radio/dm32/sim")
+    async def dm32_sim(body: Dm32SimAction, u=Depends(admin)):
+        """SIMULATION controls of the simulated DM32 (cable, role key, firmware answers). 404 for any other backend: a real DM32
+        can never be driven from here."""
+        from ..radio.dm32.simulated import Dm32SimBackend
+        b = gw.backend
+        if not isinstance(b, Dm32SimBackend):
+            raise HTTPException(404, {"error": "not_simulated", "detail": "the radio is not the simulated DM32"})
+        try:
+            if body.action == "host_restart":
+                await b.restart_host_link()
+                return {"ok": True, "action": "host_restart", "simulated": True}
+            return b.sim_action(body.action, body.value)
+        except ValueError as e:
+            raise HTTPException(422, {"error": "bad_value", "detail": str(e)}) from None
 
     # ---- WebSocket ---------------------------------------------------------------------------------------------------
     @app.websocket("/api/v1/ws")

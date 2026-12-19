@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // DM32 management section (Radio page): what the Gateway KNOWS about the connected DM32 (GET /radio/dm32), display only.
 // A feature is shown as supported only when the radio reported it; every unsupported one says why. Nothing here writes to the radio.
+import { api } from '../api/client';
 import { useResource } from '../api/live';
 import { usePrefs } from '../lib/prefs';
 import { fmtAgo } from '../lib/format';
@@ -22,6 +23,11 @@ export function Dm32Card() {
   const ch: Rec = d.channel ?? {};
   const au: Rec = d.authorization ?? {};
   const cn: Rec = d.connection ?? {};
+  const st: Rec = d.state ?? {};
+  const dev: Rec = d.device ?? {};
+  const rec: Rec | null = dev.record ?? null;
+  const rel: Rec = d.reliable ?? {};
+  const act = (action: string, value?: unknown) => { void api.post('/radio/dm32/sim', { action, value }).then(() => r.reload?.()); };
   const tone: Tone = !sel ? 'muted' : ser.connected ? (d.simulated ? 'warn' : 'ok') : 'bad';
   return (
     <Card title={t('dm32.title')} id="dm32">
@@ -32,12 +38,19 @@ export function Dm32Card() {
           {sel && <Chip tone={ser.connected ? 'ok' : 'bad'}><span data-testid="dm32-conn">{ser.connected ? t('dm32.connected') : t('dm32.disconnected')}</span></Chip>}
           {d.simulated && <span data-testid="dm32-sim"><Chip tone="warn">{t('dm32.simulated')}</Chip></span>}
         </div>
+        {sel && st.link && (
+          <div className="flex flex-wrap items-center gap-2" data-testid="dm32-state" data-link={st.link} data-role={st.role}>
+            <Chip tone={st.link === 'healthy' ? 'ok' : st.link === 'disconnected' || st.link === 'unsupported_firmware' ? 'bad' : 'warn'}>{t(`dm32.state.${st.link}` as never)}</Chip>
+            <Chip tone={st.role === 'UNKNOWN' ? 'muted' : 'ok'}><span data-testid="dm32-device-role">{t(`dm32.roleName.${String(st.role).replace(/[^A-Z]/g, '')}` as never)}</span></Chip>
+            {st.why && <span className="text-[12px] text-faint" data-testid="dm32-state-why">{String(st.why)}</span>}
+          </div>
+        )}
         {!sel && <p className="text-[12px] text-muted" data-testid="dm32-note">{t('dm32.notSelectedNote')} <Ltr>{String(d.backend ?? '')}</Ltr></p>}
         {sel && (
           <dl className="kv">
             <dt>{t('dm32.identity')}</dt><dd data-testid="dm32-identity">{id.model ? <Ltr>{String(id.model)}</Ltr> : '—'}{id.own_callsign && <span className="ms-1"><Ltr>{String(id.own_callsign)}</Ltr></span>}</dd>
             <dt>{t('dm32.firmware')}</dt><dd data-testid="dm32-firmware"><Ltr>{id.firmware ? `${id.firmware}${id.profile ? ` / ${id.profile}` : ''}` : '—'}</Ltr></dd>
-            <dt>{t('dm32.role')}</dt><dd data-testid="dm32-role"><Ltr>{String(d.role?.declared ?? 'none')}</Ltr><span className="ms-1 text-faint">{d.role?.note}</span></dd>
+            <dt>{t('dm32.role')}</dt><dd data-testid="dm32-role">{d.role?.selected_on_radio ? <Ltr>{String(d.role.selected_on_radio)}</Ltr> : <span className="text-faint">{t('dm32.roleNotReported')}</span>}<span className="ms-1 text-faint">· {t('dm32.declared')} <Ltr>{String(d.role?.declared ?? 'none')}</Ltr></span></dd>
             <dt>{t('dm32.serial')}</dt><dd data-testid="dm32-serial"><Ltr>{`${ser.port} @ ${ser.baudrate}`}</Ltr><span className="ms-1 text-faint">({String(ser.state)})</span></dd>
             <dt>{t('dm32.kiss')}</dt><dd><Ltr>{d.kiss?.protocol_version != null ? `v${d.kiss.protocol_version}, ext ${d.kiss.status_ext}` : '—'}</Ltr></dd>
             <dt>{t('dm32.channel')}</dt><dd data-testid="dm32-channel">{ch.reported ? <><Dot tone={ch.busy ? 'bad' : 'ok'} /> <Ltr>{String(ch.state ?? (ch.busy ? 'BUSY' : 'IDLE'))}</Ltr></> : <span className="text-warn">{t('dm32.channelUnknown')}</span>}</dd>
@@ -68,6 +81,47 @@ export function Dm32Card() {
                   {f.reason && <span className="text-faint">{String(f.reason)}</span>}
                 </li>))}
             </ul>
+          </div>
+        )}
+        {sel && (
+          <div data-testid="dm32-device" data-fresh={dev.fresh ? '1' : '0'}>
+            <h3 className="mb-1 text-xs font-semibold text-muted">{t('dm32.deviceRecord')} <Chip tone={dev.fresh ? 'ok' : 'warn'}>{dev.supported ? (dev.fresh ? t('dm32.fresh') : t('dm32.staleRec')) : t('dm32.unsupported')}</Chip></h3>
+            {!dev.supported && <p className="text-[12px] text-faint" data-testid="dm32-device-unsupported">{t('dm32.noDeviceStatus')}</p>}
+            {dev.error && <p className="text-[12px] text-warn" data-testid="dm32-device-error">{String(dev.error)}</p>}
+            {rec && (
+              <dl className="kv" data-testid="dm32-device-record">
+                {([['role', rec.role], ['authorization', rec.authorization], ['session', rec.session], ['channel', rec.channel], ['tx_inhibit', rec.tx_inhibit],
+                  ['host_role_declared', rec.host_role_declared], ['ack_owner', rec.ack_owner], ['link', rec.link],
+                  ['link_why', Array.isArray(rec.link_why) ? rec.link_why.join(', ') || null : rec.link_why], ['host_role_lost', rec.host_role_lost],
+                  ['role_switches', rec.role_switches], ['rights_dropped', rec.rights_dropped]] as [string, unknown][]).map(([k, v]) => (
+                  <><dt key={`k${k}`}>{t(`dm32.rec.${k}` as never)}</dt><dd key={`v${k}`} data-testid={`dm32-rec-${k}`} data-unknown={v == null ? '1' : '0'}>{v == null ? <span className="text-faint">{t('dm32.unknown')}</span> : <Ltr>{String(v)}</Ltr>}</dd></>))}
+              </dl>
+            )}
+          </div>
+        )}
+        {sel && rel.requirements && (
+          <div data-testid="dm32-reliable" data-owner={rel.owner}>
+            <h3 className="mb-1 text-xs font-semibold text-muted">{t('dm32.reliableTitle')} <Chip tone={rel.owner === 'gateway' ? 'ok' : 'muted'}><Ltr>{String(rel.owner)}</Ltr></Chip></h3>
+            <p className="text-[12px] text-faint" data-testid="dm32-reliable-reason">{String(rel.reason ?? '')}</p>
+            <ul className="mt-1 space-y-0.5 text-[12px]">
+              {(rel.requirements as Rec[]).map((q) => <li key={q.key} data-testid={`dm32-req-${q.key}`} data-ok={q.ok ? '1' : '0'}><Dot tone={q.ok ? 'ok' : 'muted'} /> <Ltr>{q.key}</Ltr>{!q.ok && <span className="ms-1 text-faint">{String(q.reason)}</span>}</li>)}
+            </ul>
+          </div>
+        )}
+        {sel && d.sim_controls && (
+          <div data-testid="dm32-simctl" className="rounded border border-dashed border-warn/60 p-2">
+            <h3 className="mb-1 text-xs font-semibold text-warn">{t('dm32.simControls')}</h3>
+            <div className="flex flex-wrap gap-1">
+              <button className="btn" data-testid="sim-unplug" onClick={() => act('unplug', true)}>{t('dm32.sim.unplug')}</button>
+              <button className="btn" data-testid="sim-plug" onClick={() => act('unplug', false)}>{t('dm32.sim.plug')}</button>
+              <button className="btn" data-testid="sim-role-0" onClick={() => act('role', 0)}>{t('dm32.sim.handheld')}</button>
+              <button className="btn" data-testid="sim-role-1" onClick={() => act('role', 1)}>{t('dm32.sim.gateway')}</button>
+              <button className="btn" data-testid="sim-role-2" onClick={() => act('role', 2)}>{t('dm32.sim.pc')}</button>
+              <button className="btn" data-testid="sim-mode-incomplete" onClick={() => act('device_mode', 'incomplete')}>{t('dm32.sim.incomplete')}</button>
+              <button className="btn" data-testid="sim-mode-ok" onClick={() => act('device_mode', 'ok')}>{t('dm32.sim.complete')}</button>
+              <button className="btn" data-testid="sim-host-restart" onClick={() => act('host_restart')}>{t('dm32.sim.hostRestart')}</button>
+              <button className="btn" data-testid="sim-fast" onClick={() => act('poll_fast', 0.5)}>{t('dm32.sim.fast')}</button>
+            </div>
           </div>
         )}
         {val && (

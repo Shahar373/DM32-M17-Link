@@ -31,6 +31,7 @@ from ...aio import wait_within
 from ...config import Config
 from ..base import (Capabilities, ChannelState, Identity, RadioBackend, RadioError, RxFrame, SignalReport, TxFrame,
                     TxResult)
+from . import devstatus
 from .line import LineConfig, LineState, LineWatch, decide
 from .session import SessionPolicy, SessionTracker
 
@@ -71,6 +72,8 @@ class Dm32SerialBackend(RadioBackend):
         self._role_next = 0.0
         self._role_err = ""
         self._role_task: asyncio.Task | None = None
+        self.device = {"rec": None, "wall": 0.0, "error": "", "supported": None, "polls": 0, "errors": 0, "refused": 0, "next": 0.0}
+        self.DEVICE_POLL_S = 5.0
         self.role_counters = {"declared": 0, "withdrawn": 0, "errors": 0, "vd_in": 0, "vd_ack": 0, "vd_ack_late": 0}
         self.session = SessionTracker(SessionPolicy(session_s=self.line.cfg.session_s,
                                                     arm_status_max_age_s=max(15.0, min(25.0, 1.5 * d.idle_status_interval_s))))
@@ -152,6 +155,13 @@ class Dm32SerialBackend(RadioBackend):
             req("tx_gate", ok, f"the TX gate would refuse an acknowledgement now: {why}")
         else:
             req("tx_gate", False, "the reliable engine is not attached yet")
+        if a is not None and a.connected and caps & devstatus.CAP_DEVICE_STATUS:
+            rec = self.device["rec"]
+            req("device_status_fresh", self.device_fresh(), "the radio's device status record (GET_DEVICE) is missing or stale: "
+                + (self.device["error"] or "not read yet"))
+            if rec is not None and self.device_fresh():
+                req("device_role_gateway", rec.role == 1, f"the radio is set to {devstatus.ROLES.get(rec.role, 'an unknown role')}, "
+                    "not GATEWAY: the operator chooses the role on the radio's keys, the Gateway never does")
         armed, why = self.armed_effective() if a else (False, "the DM32 is not connected")
         req("armed", armed, f"the radio is not armed for host TX: {why}")
         inh = self.device_inhibited() if a else None
@@ -172,12 +182,61 @@ class Dm32SerialBackend(RadioBackend):
             return "none", "the DM32 is not connected"
         want, why = self._role_want, self._role_why
         echoed = a.info.host_role
+        rec = self.device["rec"] if self.device_fresh() else None
+        if want and echoed == 1 and rec is not None and rec.known(devstatus.V_OWNER) and rec.ack_owner != 1:
+            return "none", "the radio's own status still says it acknowledges (ack_owner = radio): waiting for it to hand over"
         if want and echoed == 1:
             return "gateway", ("the radio reports RELIABLE and echoed the gateway role; the Gateway owns repeats (same wire id) "
                                "and receipts")
         if not want:
             return "none", why or "not eligible"
         return "none", ("waiting for the radio to confirm the gateway role" if echoed != 1 else "")
+
+    # ---- GET_DEVICE (read only; capability bit 13, GATEWAY_SESSION_V1.md) -----------------------------------------------
+    def _reset_device(self) -> None:
+        self.device.update(rec=None, wall=0.0, error="", supported=None, next=0.0, unknown_opcode=False)
+
+    def device_fresh(self) -> bool:
+        d = self.device
+        return d["rec"] is not None and time.time() - d["wall"] <= 3 * self.DEVICE_POLL_S
+
+    def _device_step(self, now: float, may_write: bool) -> None:
+        a = self.adapter
+        d = self.device
+        if a is None or not a.connected:
+            return
+        if not a.info.capabilities & devstatus.CAP_DEVICE_STATUS:
+            d["supported"] = False
+            return
+        if d.get("unknown_opcode"):
+            return                                           # it said UNKNOWN_OPCODE: never retry in a loop (contract section 2)
+        if now < d["next"] or not may_write:
+            return
+        from m17link.client import ControlError
+        d["polls"] += 1
+        d["next"] = now + self.DEVICE_POLL_S
+        try:
+            raw = a.get_device_record(timeout=1.0)
+            rec, why = devstatus.parse(raw)
+            d["supported"] = True
+            if rec is None:
+                d.update(rec=None, error=why)
+                d["refused"] += 1                            # an incomplete or unknown-version record: UNKNOWN, never a guess
+            else:
+                d.update(rec=rec, wall=time.time(), error="")
+        except ControlError as e:
+            code = getattr(e, "code", -1)
+            d["errors"] += 1
+            if code == 1:
+                d.update(rec=None, supported=False, unknown_opcode=True, error="the radio answered UNKNOWN_OPCODE for GET_DEVICE although it reports the bit")
+            elif code == 4:
+                d["error"] = "the radio has nothing to report yet (BUSY)"
+                d["next"] = now + 2.0
+            else:
+                d["error"] = f"GET_DEVICE error {code}"
+        except Exception as e:  # noqa: BLE001
+            d["errors"] += 1
+            d["error"] = f"{type(e).__name__}: {e}"            # the last record stays but ages: it is shown as STALE, never as live
 
     async def _role_watch(self) -> None:
         """Loop side: re-evaluate every 0.5 s whether the Gateway can really be the acknowledger. The pump thread applies it."""
@@ -212,6 +271,7 @@ class Dm32SerialBackend(RadioBackend):
         try:
             got = a.declare_role(K.ROLE_GATEWAY if want else K.ROLE_NONE)
             self._role_err = ""
+            self.device["next"] = 0.0                        # read the radio's own view of the hand-over right away
             if want:
                 self.role_counters["declared"] += 1
                 if got == 1:
@@ -289,6 +349,7 @@ class Dm32SerialBackend(RadioBackend):
                             a.m._next_status = time.monotonic() + d.interval_s
                         a.process()
                     self._role_step(now, d.may_write)
+                    self._device_step(now, d.may_write)
             except Exception as e:  # noqa: BLE001
                 self._call(self.set_state, "error", f"{type(e).__name__}: {e}")
             self._stop.wait(0.02)
@@ -329,6 +390,8 @@ class Dm32SerialBackend(RadioBackend):
 
     # ---- adapter events (pump thread) ----------------------------------------------------------------------------
     def _on_conn(self, conn: str, detail: str = "") -> None:
+        if conn != "connected":
+            self._reset_device()
         m = {"connected": "connected", "connecting": "connecting", "reconnecting": "reconnecting",
              "disconnected": "reconnecting", "unsupported": "unavailable"}
         self._call(self.set_state, m.get(conn, "error"), detail or (self.adapter.info.problem if self.adapter else ""))

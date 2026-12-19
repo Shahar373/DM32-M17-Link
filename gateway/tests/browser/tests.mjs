@@ -638,6 +638,95 @@ for (const v of [{ name: 'desktop English', lang: 'en', ctx: {}, sel: /selected 
   });
 }
 
+// ---- DM32 device status and roles (GET_DEVICE, SIMULATED firmware generations) ------------------------------------------------
+async function dm32Page(be, v) {
+  const p = await page({ lang: v.lang, ctx: v.ctx });
+  await p.goto(be.base + '/radio');
+  await p.getByTestId('dm32-card').waitFor();
+  await until(async () => (await p.getByTestId('dm32-state').count()) > 0, 'device state shown', 25000);
+  return p;
+}
+const linkOf = (p) => p.getByTestId('dm32-state').getAttribute('data-link');
+const roleOf = (p) => p.getByTestId('dm32-state').getAttribute('data-role');
+
+for (const v of [{ name: 'desktop English', lang: 'en', ctx: {}, healthy: /healthy/i, gw: /Gateway connected/i, hh: /Handheld connected/i, pc: /PC \/ Terminal connected/i, dis: /Disconnected/i },
+                 { name: 'mobile Hebrew', lang: 'he', ctx: { ...devices['Pixel 5'] }, healthy: /תקין/, gw: /Gateway מחובר/, hh: /מכשיר ידני מחובר/, pc: /מחשב \/ מסוף מחובר/, dis: /מנותק/ }]) {
+  test(`DM32 roles (${v.name}, SIMULATED): healthy Gateway, Handheld, PC / Terminal, stale-free live role changes`, async () => {
+    const be = await startBackend({ extra: ['--dm32', '--dm32-fw', 'roles'] });
+    try {
+      const p = await dm32Page(be, v);
+      await p.getByTestId('sim-fast').click();
+      await until(async () => (await linkOf(p)) === 'healthy', 'healthy', 25000);
+      assert(v.healthy.test(await p.getByTestId('dm32-state').innerText()), 'healthy label');
+      assert(v.hh.test(await p.getByTestId('dm32-device-role').innerText()), 'Handheld connected label');
+      assert(await p.getByTestId('dm32-sim').isVisible(), 'a simulated radio is never shown as a physical one');
+      assert((await p.getByTestId('dm32-device').getAttribute('data-fresh')) === '1', 'fresh record');
+      await p.getByTestId('sim-role-1').click();
+      await until(async () => (await roleOf(p)) === 'GATEWAY', 'gateway role', 20000);
+      assert(v.gw.test(await p.getByTestId('dm32-device-role').innerText()), 'Gateway connected label');
+      await p.getByTestId('sim-role-2').click();
+      await until(async () => (await roleOf(p)) === 'PC / TERMINAL', 'pc role', 20000);
+      assert(v.pc.test(await p.getByTestId('dm32-device-role').innerText()), 'PC / Terminal connected label');
+      assert((await p.getByTestId('dm32-rec-role').innerText()).includes('PC'), 'record role');
+      const api = await apiCall(be.base, 'GET', '/radio/dm32');
+      assert(api.simulated === true && api.state.role === 'PC / TERMINAL' && api.device.record.authorization, 'API agrees');
+      if (v.lang === 'he') assert((await p.evaluate(() => document.documentElement.dir)) === 'rtl', 'rtl');
+      const overflow = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert(overflow <= 1, `horizontal overflow ${overflow}px`);
+      assert(p.errors.length === 0, `page errors: ${p.errors.join('; ')}`);
+      await close(p);
+    } finally { await be.stop(); }
+  });
+}
+
+test('DM32 connection states (desktop English, SIMULATED): cable disconnect, reconnect, host restart', async () => {
+  const be = await startBackend({ extra: ['--dm32', '--dm32-fw', 'roles'] });
+  try {
+    const p = await dm32Page(be, { lang: 'en', ctx: {} });
+    await p.getByTestId('sim-fast').click();
+    await until(async () => (await linkOf(p)) === 'healthy', 'healthy', 25000);
+    await p.getByTestId('sim-unplug').click();
+    await until(async () => (await linkOf(p)) === 'disconnected', 'disconnected after the cable was pulled', 30000);
+    assert(/Disconnected/.test(await p.getByTestId('dm32-conn').innerText()), 'serial badge says disconnected');
+    assert((await roleOf(p)) === 'UNKNOWN', 'a disconnected radio has no known role (never the last one shown as live)');
+    assert(/serial link|reconnect/i.test(await p.getByTestId('dm32-state-why').innerText()), 'says why');
+    await p.getByTestId('sim-plug').click();
+    await until(async () => (await linkOf(p)) === 'healthy', 'healthy again after reconnect', 40000);
+    assert(/Connected/.test(await p.getByTestId('dm32-conn').innerText()), 'serial badge says connected');
+    await p.getByTestId('sim-host-restart').click();
+    await until(async () => (await linkOf(p)) === 'healthy' && (await p.getByTestId('dm32-device').getAttribute('data-fresh')) === '1', 'healthy after the host restart', 40000);
+    assert(p.errors.length === 0, `page errors: ${p.errors.join('; ')}`);
+    await close(p);
+  } finally { await be.stop(); }
+});
+
+test('DM32 incomplete answers and older firmware (desktop English, SIMULATED): unknown, never a default or a fake online state', async () => {
+  const be = await startBackend({ extra: ['--dm32', '--dm32-fw', 'roles'] });
+  try {
+    const p = await dm32Page(be, { lang: 'en', ctx: {} });
+    await p.getByTestId('sim-fast').click();
+    await until(async () => (await linkOf(p)) === 'healthy', 'healthy', 25000);
+    await p.getByTestId('sim-mode-incomplete').click();
+    await until(async () => (await linkOf(p)) === 'unknown', 'unknown after an incomplete record', 25000);
+    assert((await roleOf(p)) === 'UNKNOWN', 'role UNKNOWN, not guessed');
+    assert(/incomplete record/.test(await p.getByTestId('dm32-device-error').innerText()), 'the refusal is explained');
+    assert((await p.getByTestId('dm32-device-record').count()) === 0, 'no record is shown for a refused answer');
+    await p.getByTestId('sim-mode-ok').click();
+    await until(async () => (await linkOf(p)) === 'healthy', 'healthy after complete answers', 25000);
+    await close(p);
+  } finally { await be.stop(); }
+  const old = await startBackend({ extra: ['--dm32', '--dm32-fw', 'reliable'] });
+  try {
+    const p = await dm32Page(old, { lang: 'en', ctx: {} });
+    await until(async () => (await linkOf(p)) === 'limited', 'limited (older firmware)', 25000);
+    assert((await roleOf(p)) === 'UNKNOWN', 'older firmware: role unknown');
+    assert(await p.getByTestId('dm32-device-unsupported').isVisible(), 'says the firmware has no device status record');
+    assert((await p.getByTestId('dm32-feature-device_status').getAttribute('data-supported')) === '0', 'device_status unsupported');
+    assert(await p.getByTestId('dm32-sim').isVisible(), 'still labelled simulated');
+    await close(p);
+  } finally { await old.stop(); }
+});
+
 test('reliable messaging UI: a message that cannot be sent in time is shown as Expired, never delivered (desktop English)', async () => {
   const be = await startBackend({ extra: ['--reliable'] });
   try {
