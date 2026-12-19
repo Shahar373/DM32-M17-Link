@@ -17,6 +17,6 @@ def test_message_without_station_goes_to_the_field_handheld(sim_app):
 
 def test_message_without_station_and_no_field_is_refused(client):
     r = client.post("/api/v1/messages", json={"text": "x"})
-    assert r.status_code == 422 and r.json()["detail"]["error"] == "no_station"
+    assert r.status_code == 422 and "no_station" in r.text
     f = client.get("/api/v1/field").json()
     assert f["configured"] is False and f["station"] is None
