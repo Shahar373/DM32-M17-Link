@@ -84,6 +84,37 @@ mkdir -p "$D/docs/integration" "$D/profiles"
 cp "$REPO/gateway/docs/integration/HALF_DUPLEX_TIMING.md" "$D/docs/integration/"
 cp "$REPO/gateway/deployment/raspberry-pi/profiles/"oldsdr-*.toml "$D/profiles/"
 cp "$REPO/LICENSE" "$D/LICENSE" 2>/dev/null || true
+mkdir -p "$D/docs/hebrew"
+cp "$REPO/gateway/docs/hebrew/RUNBOOK_OLDSDR_HE.md" "$D/docs/hebrew/"
+# dependency manifest: the DECLARED requirements only (deterministic: no machine-specific versions in the archive)
+{
+  echo "# M17Link vehicle gateway $VERSION: dependency manifest (declared requirements)"
+  echo "## Python 3.11+ runtime (gateway/vgw/pyproject.toml)"
+  "$PY" - "$REPO/gateway/vgw/pyproject.toml" <<'PYM'
+import re, sys
+t = open(sys.argv[1]).read()
+m = re.search(r"dependencies = \[(.*?)\]", t, re.S)
+print("\n".join("  " + x.strip().strip(",").strip('"') for x in m.group(1).splitlines() if x.strip()))
+PYM
+  echo "## Optional (Pluto): pyadi-iio>=0.0.17   (not needed for oldsdr-sim)"
+  echo "## Native core (built on the Pi): cmake>=3.16, a C11 compiler"
+  echo "## Optional audio: ffmpeg (OGG <-> PCM), libcodec2 (voice)   (the gateway reports them missing; nothing else breaks)"
+  echo "## Web app: prebuilt in this archive (web/); Node is NOT needed on the Pi"
+  echo "## Release contents are listed with their SHA-256 in SHA256SUMS"
+} > "$D/DEPENDENCIES.txt"
+cat > "$D/README-RELEASE.txt" <<'RDM'
+M17Link vehicle gateway release (see RELEASE for the exact version and commit).
+Verify : sha256sum -c <name>.tar.gz.sha256        (next to the archive); then extract, and install.sh re-checks SHA256SUMS
+Install: sudo ./deployment/raspberry-pi/install.sh --profile oldsdr-sim     (no radio, no RF, mock Telegram)
+Start  : sudo ./deployment/raspberry-pi/start.sh   Status: ./deployment/raspberry-pi/status.sh
+Health : curl -s http://127.0.0.1:8480/api/v1/health      Logs: journalctl -u m17link-vgw -n 100 --no-pager
+Diagnostics archive: ./deployment/raspberry-pi/collect-evidence.sh      Stop: sudo ./deployment/raspberry-pi/stop.sh
+Rollback: sudo ./deployment/raspberry-pi/rollback.sh      (keeps data and backups; the previous release is restored)
+Simulated DM32 (no hardware): sh ./deployment/raspberry-pi/run-sim-dm32.sh       -> http://127.0.0.1:8481/radio
+Short endurance smoke (about 20 min, SIMULATION): sh ./deployment/raspberry-pi/run-endurance.sh start --hours 0.3
+12 h endurance (SIMULATION): sh ./deployment/raspberry-pi/run-endurance.sh start --hours 12 ; status/stop as in docs/hebrew/RUNBOOK_OLDSDR_HE.md
+Defaults: voice.engine builtin, reliable messaging off, TX disabled, no hardware access. Read docs/hebrew/RUNBOOK_OLDSDR_HE.md.
+RDM
 
 if [ "$WEB" = 1 ]; then
   if [ ! -f "$REPO/gateway/frontend/dist/index.html" ]; then
