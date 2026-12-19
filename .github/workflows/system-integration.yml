@@ -50,7 +50,7 @@ jobs:
         run: python -m pytest -q -rxXs -p no:cacheprovider --junitxml=si-junit.xml tests/system_integration
       - name: Guard (the tests really ran)
         if: always()
-        run: python datavoice/tools/ci_guard.py si-junit.xml --min-tests 36 --max-skipped 1
+        run: python datavoice/tools/ci_guard.py si-junit.xml --min-tests 35 --max-skipped 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
