@@ -14,7 +14,7 @@ scenario are in `data/matrix_round3.json`.
 | ID | Round-2 status | Round-3 status | Evidence (all run on the round-3 composite) |
 |---|---|---|---|
 | G-1 (1600 airtime) | closed | **closed, re-verified** | V `1600_airtime_g1_closed`, `8 consecutive calls[1600]`; datavoice suite 161 passed |
-| G-3 (voice record `lost=0`) | open | **CLOSED** (Gateway `c5c436b`): `stats.lost == frames_missing` exactly (0 / 3 / 10 for 0 / 120 / 400 ms dropouts) plus the receiver block | V `lost_frames_are_visible_in_the_gateway_voice_record_g3_closed[3 params]` (the strict xfail turned XPASS and was replaced by an exact-value test) |
+| G-3 (voice record `lost=0`) | open | closed in `c5c436b`, **REGRESSED in `edb2cf6` for 3200 (G-3r)**; was CLOSED (Gateway `c5c436b`): `stats.lost == frames_missing` exactly (0 / 3 / 10 for 0 / 120 / 400 ms dropouts) plus the receiver block | V `lost_frames_are_visible_in_the_gateway_voice_record_g3_closed[3 params]` (the strict xfail turned XPASS and was replaced by an exact-value test) |
 | R-SDR-1 (SDR hands over no VD ack) | open | **CLOSED**: SDR PR #48 (`on_ack`, `vd_repeats="report"`) + Gateway `9f303ee` feature detection; real path ACK reaches the Gateway with NO glue | R `physical_gateway_backend_hands_reliable...R_SDR_1_closed`, R `gateway_to_fw_real_path_ack_reaches_gateway_without_glue_R_SDR_1_closed`; the D7 glue is retired (fleet default off) |
 | R-TX-1 (physical TX adapter) | in Gateway, gated | **closed in code, unverified on a radio**: Gateway `frame_baseband` and SDR `modem_tx` produce frames the Gateway receiver decodes with the same fields; deterministic (retry = same samples); `allow_physical` still defaults off | RE `r_tx_1_*` |
 | Q1 (who repeats a host packet) | open | **firmware half answered** (RELIABLE bit 12, section 8.4 of the contract) / **Gateway half OPEN = G-5** | P `q1_state_today...`, strict xfail P `lost_air_packet_is_repeated_by_the_gateway_q1_gateway_half` |
@@ -95,3 +95,14 @@ architecture itself is NOT in any head: not available).
 | F-4 | DATA ONLY needs RELIABLE and POSREP to compile | build-config constraint | Firmware | document / guard in CMake |
 
 ## Round 2 blockers: superseded by the round-3 table at the top
+
+## Round 4 verdicts (composite `02de192`, see ACCEPTANCE_REPORT_HE.md)
+| Item | Verdict |
+|---|---|
+| G-6 | CLOSED and verified (PR #49 + #54 + Gateway guard; original 8082-frame case, 0/40 inflation, wrap, memory bounds) |
+| G-5 | Gateway to handheld FIXED in the supported config (9 scenarios); handheld to Gateway **G-5b OPEN** (22/60 DELIVERED in 60 min at the default status cadence); G-5c open (safe) |
+| G-3 | **G-3r**: regressed for Codec 2 3200 in Gateway `edb2cf6` (frame-unit bug in the guard) |
+| I-2 | CLOSED (SDR PR #48) |
+| GET_DEVICE 69/74/93 | PASS |
+| Device Roles (#50/#51/#53) | PASS (real firmware code) |
+Detailed per-test rows: `data/matrix_round4.json`.

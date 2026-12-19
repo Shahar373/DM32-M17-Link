@@ -25,18 +25,21 @@ CAP_GATEWAY_META, CAP_SESSION_HOLD, CAP_RELIABLE = 1 << 10, 1 << 11, 1 << 12
 _libs: dict = {}
 
 
-def load(reliable: bool, gw_meta: bool = True):
-    key = (str(fw.tree()), reliable, gw_meta)
+def load(reliable: bool, gw_meta: bool = True, role: bool = False, tree=None):
+    """tree: another firmware source tree (an older composite) whose port/role code is compiled instead of SI_TREE's: used to get the
+    69-byte and 74-byte GET_DEVICE records from the firmware that really produced them."""
+    t = pathlib.Path(tree) if tree else fw.tree()
+    key = (str(t), reliable, gw_meta, role)
     if key in _libs:
         return _libs[key]
-    t = fw.tree()
     tag = hashlib.sha1(str(key).encode()).hexdigest()[:8]
     out = pathlib.Path(tempfile.gettempdir()) / f"fwport_{tag}.so"
-    defs = [f"-DM17L_RELIABLE={int(reliable)}", f"-DM17L_GW_META={int(gw_meta)}"]
+    defs = [f"-DM17L_RELIABLE={int(reliable)}", f"-DM17L_GW_META={int(gw_meta)}", f"-DM17L_ROLE={int(role)}"]
+    extra = [str(t / "firmware/host_interface/m17link_role.c")] if role else []
     cmd = ["gcc", "-shared", "-fPIC", "-O1", "-std=gnu11", *defs, "-I", str(t / "firmware/host_interface"),
            "-I", str(t / "host/kiss/include"), "-I", str(t / "firmware/apps"), str(HERE / "fwport.c"),
            str(t / "firmware/host_interface/m17link_port.c"), str(t / "firmware/host_interface/m17_tnc.c"),
-           str(t / "host/kiss/src/kiss.c"), "-o", str(out)]
+           str(t / "host/kiss/src/kiss.c"), *extra, "-o", str(out)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError("fwport build failed:\n" + r.stderr[-1500:])
@@ -54,6 +57,15 @@ def load(reliable: bool, gw_meta: bool = True):
     for n in ("fp_confirm_pending", "fp_armed", "fp_session", "fp_host_role"):
         getattr(lib, n).restype = C.c_int
         getattr(lib, n).argtypes = [C.c_void_p]
+    if role:
+        lib.fp_set_role.argtypes = [C.c_void_p, C.c_int]
+        lib.fp_set_role.restype = C.c_int
+        lib.fp_role.argtypes = [C.c_void_p]
+        lib.fp_role.restype = C.c_int
+        lib.fp_role_counter.argtypes = [C.c_void_p, C.c_int]
+        lib.fp_role_counter.restype = C.c_uint32
+    if role:
+        lib.fp_hear.argtypes = [C.c_void_p, C.c_uint64, C.c_uint64]
     lib.fp_caps.restype = C.c_uint32
     lib.fp_caps.argtypes = [C.c_void_p]
     lib.fp_pop_air.restype = C.c_int
@@ -67,8 +79,9 @@ def load(reliable: bool, gw_meta: bool = True):
 class FwPort:
     """One radio's KISS host port (real firmware code)."""
 
-    def __init__(self, own_call: str = GW_CALL, *, reliable=True, gw_meta=True, chan_mode=1, caps=None):
-        self.lib = load(reliable, gw_meta)
+    def __init__(self, own_call: str = GW_CALL, *, reliable=True, gw_meta=True, chan_mode=1, caps=None, role=False, tree=None):
+        self.lib = load(reliable, gw_meta, role, tree)
+        self.has_role = role
         self.own = addr(own_call)
         c = caps if caps is not None else (CAP_RX_STREAM | CAP_RX_PACKET | CAP_TX_PACKET | CAP_STATUS_EXT |
                                            (CAP_GATEWAY_META if gw_meta else 0) | (CAP_RELIABLE if reliable else 0))
@@ -85,9 +98,10 @@ class FwPort:
         self.skew_ms += ms
 
     def close(self):
-        if self.h:
-            self.lib.fp_free(self.h)
-            self.h = None
+        """Mark closed. The native handle is deliberately NOT freed: the Gateway's reader thread and the air ticker may still hold a call in
+        flight on this port (a restart/reboot races with them) and a freed handle was a harness SEGFAULT (found by the 60-minute
+        endurance runs, two crashes). The leak is one small struct per reboot; the process is short-lived."""
+        self.closed = True
 
     def feed(self, b: bytes):
         with self.lock:
@@ -145,6 +159,24 @@ class FwPort:
     def caps(self) -> int:
         return self.lib.fp_caps(self.h)
 
+    # ---- Device Roles (REAL firmware/host_interface/m17link_role.c, build with role=True) ----
+    def set_role(self, role: int) -> bool:
+        """The operator selects a role on the radio's own keys."""
+        with self.lock:
+            self.lib.fp_set_now(self.h, self.now())
+            return bool(self.lib.fp_set_role(self.h, role))
+
+    def role(self) -> int:
+        return self.lib.fp_role(self.h)
+
+    def role_counters(self) -> tuple[int, int]:
+        return self.lib.fp_role_counter(self.h, 0), self.lib.fp_role_counter(self.h, 1)
+
+    def hear(self, src: int, dst: int):
+        with self.lock:
+            self.lib.fp_set_now(self.h, self.now())
+            self.lib.fp_hear(self.h, src, dst)
+
     def set_chan(self, mode: int):
         with self.lock:
             self.lib.fp_set_chan(self.h, mode)
@@ -198,14 +230,14 @@ class PathB:
     firmware messenger). Reverse direction the same way."""
 
     def __init__(self, tmp, *, fw_reliable=True, port_reliable=True, gw_meta=True, chan_mode=1, field_reliable=True, K=4.0,
-                 radio=None, caps=None, messaging=None, vehicle_messenger=True, telegram=None):
+                 radio=None, caps=None, messaging=None, vehicle_messenger=True, telegram=None, role=False):
         from m17link_vgw.config import load as cfg_load
         self.cfg = cfg_load(None, {"gateway": {"data_dir": str(tmp), "callsign": GW_CALL, "latitude": 31.9, "longitude": 35.0},
                                    "radio": {"backend": "dm32", "tx_enabled": True, "min_tx_gap_s": 0.1} | (radio or {}),
                                    "messaging": {"retry_backoff_s": 1.0} | (messaging or {}),
                                    "simulation": {"time_scale": 100.0}, "telegram": telegram or {"enabled": False},
                                    "voice": {"engine": "dv", "codec_mode": 3200}})
-        self.port_args = dict(reliable=port_reliable, gw_meta=gw_meta, chan_mode=chan_mode, caps=caps)
+        self.port_args = dict(reliable=port_reliable, gw_meta=gw_meta, chan_mode=chan_mode, caps=caps, role=role)
         self.port = FwPort(**self.port_args)
         self.cable = True
         self.K = K

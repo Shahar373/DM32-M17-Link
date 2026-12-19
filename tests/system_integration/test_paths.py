@@ -161,24 +161,27 @@ async def test_b_without_operator_confirmation_nothing_is_aired(tmp_path, need_f
         await r.stop()
 
 
-@pytest.mark.xfail(strict=True, reason="DEFECT G-5 (owner: Gateway, radio/dm32): the Gateway does not consume capability bit 12 "
-                                       "(RELIABLE) nor declare the gateway role, so reliable_owner stays 'none': a Gateway text lost on "
-                                       "the air is sent ONCE and never repeated (the radio does not repeat host packets, RELIABLE_MESSAGING.md 8.4)")
-async def test_b_lost_air_packet_is_repeated_by_the_gateway_q1_gateway_half(tmp_path, need_fw):
-    r, op = await bring_up(tmp_path)
+async def test_b_lost_air_packet_is_repeated_by_the_gateway_q1_gateway_half(tmp_path, need_fw, matrix):
+    """Q1 Gateway half / G-5, CLOSED by Gateway a915a5b in the supported reliable configuration (a strict xfail until round 4)."""
+    from m17link_si.pathb_helpers import REL
+    r, op = await bring_up(tmp_path, messaging=REL)
     try:
+        assert await until(lambda: r.be.capabilities().reliable_owner == "gateway", 20, 0.1)
         r.drop_air.append("to_field")
         m = r.gw.messages.create(FW_CALL, "lost once", origin="web")
         assert await until(lambda: gw_state(r, m["id"]) == "ACKNOWLEDGED", 30, 0.1)
         assert [t for t, _ in r.field.inbox()] == ["lost once"]
+        assert len([1 for _, t, d in r.air_out if t == 0 and d[:1] == b"\xd1" and d[1] != 6]) == 2      # the original and ONE repeat
+        matrix("B", "Gateway -> handheld", "lost air packet, supported reliable config: repeated by the Gateway (same id), ACKNOWLEDGED, presented once", "PASS (SIMULATION)", B_TEXT)
     finally:
         op.stop()
         await r.stop()
 
 
 async def test_b_q1_state_today_one_attempt_no_repeat_honest_state(tmp_path, need_fw, matrix):
-    """What the single-handheld system does TODAY with a lost packet (the witness of G-5): one transmission, no repeat by anyone,
-    the message stays TRANSMITTED (never 'delivered'), the handheld shows nothing."""
+    """What a DEFAULT-configured Gateway (messaging.reliable.enabled = false, the shipped default) does with a lost packet: one transmission,
+    no repeat by anyone, the message stays TRANSMITTED (never 'delivered'), the handheld shows nothing. The supported reliable
+    configuration repeats (test above, G-5 closed by Gateway a915a5b)."""
     r, op = await bring_up(tmp_path)
     try:
         assert r.be.capabilities().reliable_owner == "none" and r.port.caps() & (1 << 12)    # firmware half answered, Gateway half open

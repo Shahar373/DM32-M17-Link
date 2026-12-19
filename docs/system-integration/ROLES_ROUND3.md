@@ -35,3 +35,7 @@ event dropped them).
   Gateway shows "waiting for the radio operator"; recovery needs a human `arm_tx` on the Gateway and the keypad confirmation. Safe, but a
   vehicle deployment must document it for the operator.
 * **F-3**: closed, #46/#45 and #42 now merge without conflicts.
+
+## Round 4 update
+Device Roles are now tested with the REAL firmware code (#50 `m17link_role.c`, #51 GET_DEVICE, #53 identity record) in `tests/system_integration/test_roles_real.py`
+and `test_get_device.py`; the role-only reference model above is kept as a regression. See ACCEPTANCE_REPORT_HE.md sections 5-6.

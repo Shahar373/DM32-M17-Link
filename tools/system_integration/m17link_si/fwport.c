@@ -4,6 +4,9 @@
  * is this file's stand-in (SIMULATION). The KISS framing, capability report, arming, host session, packet submit, RX forwarding
  * and the gateway role are the firmware's. Nothing here transmits. */
 #include "m17link_port.h"
+#if M17L_ROLE
+#include "m17link_role.h"
+#endif
 #include <stdlib.h>
 #include <string.h>
 
@@ -22,6 +25,9 @@ typedef struct {
     txp_t q[QN];
     unsigned qh, qt;
     unsigned submits;
+#if M17L_ROLE
+    m17l_role_t role;
+#endif
 } fp_t;
 
 static uint16_t crc16_m17(const uint8_t *d, size_t n)
@@ -51,6 +57,23 @@ static void f_status(void *c, m17_tnc_radio_t *o)
     if (f->chan_mode) { o->valid |= M17_TNC_RS_CHANNEL; o->channel_busy = f->chan_mode == 2; }
 }
 
+#if M17L_ROLE
+/* the binding's GET_DEVICE hook (firmware/rf_tree/core/m17link/m17link_rf.c device_status), with this file's radio as the source */
+static size_t f_device_status(void *c, const uint8_t **out)
+{
+    static uint8_t rec[M17L_GWREC_LEN];
+    fp_t *f = c;
+    m17_tnc_radio_t rs;
+    m17l_role_radio_t rr;
+    m17l_gwstat_t s;
+    memset(&rs, 0, sizeof rs); f_status(f, &rs);
+    memset(&rr, 0, sizeof rr);
+    rr.valid = rs.valid; rr.channel_busy = rs.channel_busy; rr.rx_active = rs.rx_active; rr.tx_inhibit = rs.inhibit;
+    m17l_role_status(&f->role, &f->p, &rr, f->now, &s);
+    *out = rec;
+    return m17l_gwstat_encode(&s, rec, sizeof rec);
+}
+#endif
 #if M17L_GW_META
 static int8_t f_rssi(void *c) { (void)c; return -90; }
 #endif
@@ -65,6 +88,10 @@ fp_t *fp_new(uint64_t own, uint8_t can, uint32_t caps, int chan_mode, int gw_met
     if (gw_meta) ops.rx_rssi = f_rssi;      /* with radio_status: the TNC claims GATEWAY_META (a host may declare the gateway role) */
 #endif
     m17_tnc_config_t cfg = {own, can, caps, 10, "host-build", "preview-reliable"};
+#if M17L_ROLE
+    m17l_role_init(&f->role);
+    ops.device_status = f_device_status;
+#endif
     m17l_port_init(&f->p, &ops, &cfg);
     return f;
 }
@@ -125,3 +152,15 @@ uint32_t fp_counter(fp_t *f, int which)
     default: return 0;
     }
 }
+
+#if M17L_ROLE
+/* the operator picks a role on the radio's keys (REAL m17l_role_set: drops host TX rights, a question and a stream; arms nothing) */
+int fp_set_role(fp_t *f, int role) { return m17l_role_set(&f->role, &f->p, (uint8_t)role); }
+int fp_role(fp_t *f) { return f->role.role; }
+uint32_t fp_role_counter(fp_t *f, int which) { return which ? f->role.rights_dropped : f->role.switches; }
+void fp_hear(fp_t *f, uint64_t src, uint64_t dst)
+{
+    uint8_t d[1] = {0};
+    fp_air_packet(f, src, dst, d, 1);
+}
+#endif

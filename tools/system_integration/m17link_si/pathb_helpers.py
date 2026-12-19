@@ -13,6 +13,11 @@ TELEGRAM = {"enabled": True, "mode": "mock", "allowed_users": [USER], "admin_use
             "routes": [{"chat_id": CHAT, "station": FW_CALL}]}
 
 
+# the SUPPORTED reliable DM32 configuration (Gateway PR #23 a915a5b, G-5): the operator turns reliable messaging on, allows it on a physical
+# backend and names the handheld as acknowledging (one handheld is the mandatory topology; "probe" would send the first text once).
+REL = {"reliable": {"enabled": True, "allow_physical": True, "ack_capable_stations": [FW_CALL]}}
+
+
 async def until(pred, timeout=12.0, step=0.05):
     t0 = time.monotonic()
     while time.monotonic() - t0 < timeout:

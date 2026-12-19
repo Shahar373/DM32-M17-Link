@@ -1,8 +1,8 @@
-"""ROUND 3: Device Roles. SIMULATION / HOST. No radio, no serial port.
+"""ROUND 3 (kept in round 4): the host-declared role and the authorisation chain. SIMULATION / HOST. No radio, no serial port.
 
-A "Device Roles architecture" (a first-class role object, role switching UI/commands, authorisation records) is NOT in any head of
-the composite as of this round (checked by grep in test_device_roles_architecture_presence). What exists, and is tested here with the
-REAL firmware KISS port (host build) and the REAL Gateway Dm32SerialBackend:
+The round-3 reference model of a role object is superseded: the real Device Roles implementation (drafts #50/#51) is tested in
+test_roles_real.py. This file tests what exists in EVERY variant, with the REAL firmware KISS port (host build) and the REAL Gateway
+Dm32SerialBackend:
   * the host role declared over KISS (GET_INFO argument ROLE_NONE / ROLE_GATEWAY, GATEWAY_META capability, echo in TncInfo.host_role)
   * what that role changes in the radio (who acknowledges texts; RX_META)
   * the radio's authorisation chain: host session (30 s lapse), keypad "Host TX?" confirmation, the Gateway's own arming
@@ -12,7 +12,6 @@ is aired (air_out empty) until a human-modelled action (operator confirm on the 
 Roles named in the brief: Handheld, Gateway, PC / Terminal; their mapping is in docs/system-integration/ROLES_ROUND3.md."""
 import asyncio
 import pathlib
-import subprocess
 
 import pytest
 
@@ -27,17 +26,13 @@ def aired_vd(r):
 
 
 def test_device_roles_architecture_presence(matrix):
-    """Honest probe: is there a Device Roles implementation in the tree? (round 3: no). If one appears this test SKIPS and says so,
-    so the role scenarios below are extended instead of silently going stale."""
+    """Honest probe (round 4): the Device Roles implementation (draft PR #50 role selector, #51 GET_DEVICE) is present only in the
+    `full` composite variant. Round 3 reported NOT AVAILABLE; this round it is tested for real in test_roles_real.py. The tests below
+    keep covering the host-declared role (GET_INFO ROLE_NONE / ROLE_GATEWAY), which exists in every variant."""
     import os
-    tree = os.environ["SI_TREE"]
-    out = subprocess.run(["grep", "-rIlE", r"DeviceRole|device_role|DEVICE_ROLE|device-roles", "--include=*.c", "--include=*.h",
-                          "--include=*.py", "--include=*.md", "firmware", "gateway", "host", "sdr", "docs"], cwd=tree,
-                         capture_output=True, text=True).stdout.split()
-    out = [p for p in out if "system-integration" not in p]
-    matrix("ROLES", "-", "Device Roles architecture present in the tree", "NOT AVAILABLE" if not out else "PRESENT: " + ",".join(out[:5]), [])
-    if out:
-        pytest.skip(f"a Device Roles implementation exists ({out[:3]}): extend test_roles.py")
+    import pathlib
+    here = (pathlib.Path(os.environ["SI_TREE"]) / "firmware/host_interface/m17link_role.c").exists()
+    matrix("ROLES", "-", "Device Roles implementation in the tree (drafts #50/#51)", "PRESENT (tested in test_roles_real.py)" if here else "NOT IN THIS VARIANT", [])
 
 
 # ---- the role a host declares ------------------------------------------------------------------------------------------

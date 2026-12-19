@@ -3,23 +3,28 @@
 
 Independent of the component sessions: nothing here changes Firmware, Gateway or SDR code. Everything runs on **HOST / SIMULATION /
 SYNTHETIC** data. No RF, no radio or SDR, no real Telegram, no flashing. **Product decision unchanged: no stored voice on the DM32
-(live PTT and live playback only); storage belongs to the Gateway and Telegram.** Hebrew reports: **[ACCEPTANCE_REPORT_HE.md](ACCEPTANCE_REPORT_HE.md) (round 3, single handheld)**, [REPORT_HE.md](REPORT_HE.md) (rounds 1-2).
+(live PTT and live playback only); storage belongs to the Gateway and Telegram.** Hebrew reports: **[ACCEPTANCE_REPORT_HE.md](ACCEPTANCE_REPORT_HE.md) (round 4, single handheld)**, [REPORT_HE.md](REPORT_HE.md) (rounds 1-2).
 Single matrix: [INTEGRATION_MATRIX.md](INTEGRATION_MATRIX.md).
 
-## 1. The composite tree (exact component SHAs, round 3)
+## 1. The composite tree (exact component SHAs, round 4)
 `tools/system_integration/build_composite.sh [dir]` creates a detached worktree of `origin/develop`, merges the open component heads
-with `--no-ff`, builds the core library and writes `COMPOSITE_SHAS.json`. Nothing is pushed and no component branch is touched.
-A branch that conflicts is **never dropped silently**: it is merged with a documented resolution script
-(`tools/system_integration/resolutions/<branch>.sh`, status `merged-with-resolution`) or recorded as `CONFLICT`.
+with `--no-ff` and writes `COMPOSITE_SHAS.json`. Nothing is pushed and no component branch is touched. `SI_VARIANT=full` (default: Gateway,
+boot, #52, draft #50/#51/#53) or `stable` (no drafts; not run on the final heads). A branch that conflicts is **never dropped silently**:
+it is merged with a documented resolution script (`resolutions/<branch>.sh`, only `docs/INDEX.md` rows; status `merged-with-resolution`) or recorded as `CONFLICT`.
 
 | Component | Ref | SHA (this report) | Merge |
 |---|---|---|---|
-| develop (incl. PR #39, #40 reliable messaging, #43 SDR integration, #45 firmware Gateway interoperability, #46 experimental DATA ONLY receiver, #48 SDR reliable interface) | `origin/develop` | `fef616487850514a5cfb4e2e6f18a2c2540663e9` | base |
-| Gateway, PR #23 | `feature/gateway` | `32a04ce50bbfed01df06c33263086148387c6b3c` | clean |
-| Boot experience, PR #42 | `feature/rc2-boot` | `ebab7887f9a57c0fb1c465dc2b5cfc373245cca6` | clean (merges without a resolution after its develop merge) |
-| composite (local only) | detached | `7f0f813e6560a7ea60e288dff3170a50bb5ca95b` | - |
+| develop (incl. #39 #40 #43 #45 #46 #48 #49 #54) | `origin/develop` | `d3b19a12864901869cb119e1e4ddedb63258601f` | base |
+| Gateway, PR #23 | `feature/gateway` | `edb2cf640952f60a3e9668d2262ae552820dc86b` | clean |
+| Boot experience, PR #42 | `feature/rc2-boot` | `ebab7887f9a57c0fb1c465dc2b5cfc373245cca6` | with documented resolution |
+| Storage audit, PR #52 | `docs/persistent-settings-audit` | `e00ba8436d89b0a8b96a18475cb466326f93dc5e` | with documented resolution |
+| Device roles, draft #50 | `feature/device-roles` | `b253d7dfa1957138d5ceae1f2f591a3ca861d667` | with documented resolution |
+| GET_DEVICE, draft #51 (stacked on #50) | `feature/gateway-session-v1` | `7c830baaabbbc6ebb41076cc8b1d8e16d557be04` | with documented resolution |
+| Identity record, #53 (on #51) | `feature/gateway-hostid` | `736902d21efd46dc7ba9f4cefdb300c4630ceb93` | with documented resolution |
+| composite (local only) | detached | `02de192ce1fccf0370179035ce3c8fd7be66f815` | - |
 
-No unresolved conflicts at these SHAs (the resolution hook in `build_composite.sh` stays available but unused). The composite's 23 firmware unit tests pass (HOST). PR #48 (SDR) is already merged into develop. Not in the composite: PR #47 (docs), PR #33
+Branch heads move (after this composite: Gateway `03efe8f`, #50 `f145a4b`, develop `5fbc3d9`): re-run the script; `data/composite_shas.json` is the record.
+The composite is built on the final heads of the round; its firmware unit tests (ctest 24/24) pass (HOST). Not in the composite: PR #47 (docs), PR #33 (coherent-receiver research).
 (coherent-receiver research). Branch heads move: re-run the script; `data/composite_shas.json` is the record.
 
 ## 2. What is real and what is not
@@ -53,10 +58,10 @@ receiver / decoder / voice assembler / channel model, M17Link core library, SDK 
 tools/system_integration/build_composite.sh /tmp/m17link-composite       # prints the SHAs and every resolution used
 export SI_TREE=/tmp/m17link-composite
 pip install numpy pytest fastapi uvicorn pydantic python-multipart websockets pyserial httpx    # + ffmpeg, libcodec2, gcc
-SI_MATRIX_OUT=docs/system-integration/data/matrix_round3.json \
-python -m pytest -q -rxXs -p no:cacheprovider --junitxml=si.xml tests/system_integration     # ~9 min (async tests need no plugin)
+SI_MATRIX_OUT=docs/system-integration/data/matrix_round4.json \
+python -m pytest -q -rxXs -p no:cacheprovider --junitxml=si.xml tests/system_integration     # ~15 min (async tests need no plugin)
 python tools/system_integration/guard.py si.xml --total TOTAL --xfail-file tests/system_integration/EXPECTED_XFAIL.txt   # TOTAL = the workflow value
-# endurance (real time, every safety limit unchanged): 31 minutes, then the accelerated simulation-only stress run
+# endurance (real time, every safety limit unchanged): 60 minutes (supported config), then the accelerated simulation-only stress run
 python tools/system_integration/endurance.py --tree $SI_TREE --mode normal --duration 1860 --out normal.json
 python tools/system_integration/endurance.py --tree $SI_TREE --mode stress --duration 300 --out stress.json
 python tools/system_integration/fn_inflation.py --tree $SI_TREE > docs/system-integration/data/fn_inflation.json   # G-6 rate
@@ -76,6 +81,10 @@ Procedure when a defect is genuinely fixed: verify the fix on the component, del
 | `test_delivery_levels.py` | queued / transmitted / received / delivered / played; "played" cannot exist |
 | `test_traffic.py` | 4 stations, station-to-station, host-owned receipts (PR #45), delayed/lost acks, Gateway restart, 8 consecutive bidirectional calls (both modes), concurrent GPS+voice+text, hourly TX budget, firmware table wrap, 240 s mixed soak with memory/queue bounds |
 | `test_paths.py` | round 3: PATH A and PATH B matrices (Hebrew text both ways, voice, operator gate, G-5) |
+| `test_roles_real.py` | round 4: REAL #50/#51 firmware role code through the real KISS port (safe default, role change, session interruption, restart, unsupported commands, GET_DEVICE accuracy, Gateway reads role/owner) |
+| `test_get_device.py` | round 4: GET_DEVICE 69/74/93-byte records vs Gateway and SDK parsers; missing fields, extended bits, malformed, old firmware, ownership loss |
+| `test_g5.py`, `test_g5_modes.py` | round 4: G-5 in default-disabled and supported-enabled mode (lost original, lost first ACK, duplicate, late ACK, disconnect, ownership transfer, older radio, unsupported id, exactly-once); G-5b strict xfail; Gateway witness |
+| `test_g6_fix.py` | round 4: G-6 original scenario unchanged, sweeps, wrap, airtime bound (#54), 8082-frame guard, memory bounds |
 | `test_roles.py` | round 3: Device Roles (host role over KISS, disconnect, Pi restart, reconnection, lost authorisation, unsupported firmware, missing capabilities) |
 | `test_acceptance.py` | round 3: one-to-one acceptance scenarios (single handheld) |
 | `test_reeval.py` | round 3: R-TX-1, IR-S4-8, long-carrier BUSY, firmware compile of the composite |

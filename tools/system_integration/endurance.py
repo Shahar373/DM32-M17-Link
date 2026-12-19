@@ -130,7 +130,8 @@ async def main_async(a):
     tmp = tempfile.mkdtemp(prefix="si-endurance-")
     rnd = random.Random(5)
     radio = {"max_tx_per_hour": 3600, "max_airtime_s_per_hour": 3600, "min_tx_gap_s": 0.1} if stress else {}
-    messaging = {}
+    from m17link_si.pathb_helpers import REL
+    messaging = {} if a.default_config else dict(REL)   # the SUPPORTED reliable DM32 configuration (G-5), unless --default-config
     K = 20.0 if stress else 1.0
     r = PathB(tmp, K=K, radio=radio, messaging=messaging)
     r.loss = {"to_field": a.loss, "to_gw": a.loss}                 # random loss per aired packet, each direction
@@ -263,7 +264,8 @@ async def main_async(a):
                 gate["wait_reasons"][wr] = gate["wait_reasons"].get(wr, 0) + 1
                 tn, cn = time.monotonic(), cpu_s()
                 samples.append({"t": round(now), "rss_mb": round(rss_mb(), 1), "cpu_pct": round(100 * (cn - cpu_last) / max(1e-6, tn - t_last), 1),
-                                "queued": qd, "fw_sent_table": len(ls), "fw_inbox": len(r.field.inbox())})
+                                "queued": qd, "fw_sent_table": len(ls), "fw_inbox": len(r.field.inbox()),
+                                "owner": r.be.capabilities().reliable_owner, "host_role": r.port.host_role()})
                 cpu_last, t_last = cn, tn
             await asyncio.sleep(0.25)
         # drain: let the last messages finish (up to 70 s real time; stress 10 s)
@@ -367,6 +369,7 @@ def main():
     p.add_argument("--radio-every", type=float, default=1000.0)
     p.add_argument("--sample-every", type=float, default=30.0)
     p.add_argument("--loss", type=float, default=-1.0, help="random air loss per packet and direction (default 2 %% normal, 5 %% stress)")
+    p.add_argument("--default-config", action="store_true", help="run with the default (reliable messaging OFF) configuration")
     p.add_argument("--out", required=True)
     a = p.parse_args()
     if a.loss < 0:

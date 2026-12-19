@@ -2,8 +2,11 @@
 # Build the isolated composite integration worktree: develop + the open component PR heads, merged --no-ff, never
 # pushed. Prints the exact SHAs (also written to <dir>/COMPOSITE_SHAS.json). Nothing here touches the PR branches.
 #   usage: tools/system_integration/build_composite.sh [dir]   (default /tmp/m17link-composite)
-# Default branch list (round 3): PR #23 Gateway, PR #46 experimental DATA ONLY receiver, PR #42 boot experience.
-# PR #39/#40/#43/#45/#48 are merged into develop already. Override: SI_BRANCHES="...".
+# Variants (round 4), SI_VARIANT=full (default) | stable:
+#   stable = PR #23 Gateway, PR #42 boot experience, PR #52 storage audit (docs only)   (no draft firmware branches)
+#   full   = stable + draft PR #50 device roles + draft PR #51 GET_DEVICE + draft PR #53 identity record (#51 is STACKED on #50
+#            and #53 on #51: each contains its base's commits, so merging in this order applies every change once)
+# PR #39/#40/#43/#45/#46/#48/#49 are merged into develop already. Override the list: SI_BRANCHES="...".
 # A branch that conflicts is NOT dropped silently: if tools/system_integration/resolutions/<branch with / as _>.sh exists it is run
 # in the composite worktree (it must leave a resolved tree), the result is committed and recorded as "merged-with-resolution"
 # (the resolution file is the documentation of the unresolved upstream conflict); otherwise the merge is aborted and recorded
@@ -11,7 +14,11 @@
 set -eu
 DIR=${1:-/tmp/m17link-composite}
 HERE=$(cd "$(dirname "$0")" && pwd)
-BRANCHES=${SI_BRANCHES:-"feature/gateway feature/rc2-aplmin feature/rc2-boot"}
+case "${SI_VARIANT:-full}" in
+  stable) DEFAULT="feature/gateway feature/rc2-boot docs/persistent-settings-audit";;
+  *) DEFAULT="feature/gateway feature/rc2-boot docs/persistent-settings-audit feature/device-roles feature/gateway-session-v1 feature/gateway-hostid";;
+esac
+BRANCHES=${SI_BRANCHES:-$DEFAULT}
 git fetch -q origin develop $BRANCHES
 [ -e "$DIR" ] && git worktree remove --force "$DIR" 2>/dev/null || true
 git worktree add -q --detach "$DIR" origin/develop

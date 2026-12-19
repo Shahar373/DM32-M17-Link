@@ -1,0 +1,40 @@
+{
+ "tree": "<composite tree>",
+ "call_frames": 50,
+ "trials_per_case": 40,
+ "label": "SYNTHETIC",
+ "cases": {
+  "one 60 ms dropout": {
+   "calls_inflated": 0,
+   "fraction": 0.0,
+   "max_frames": 50,
+   "max_duration_s": 2.0,
+   "median_inflated_frames": null,
+   "calls_not_delivered": 0
+  },
+  "one 120 ms dropout": {
+   "calls_inflated": 0,
+   "fraction": 0.0,
+   "max_frames": 50,
+   "max_duration_s": 2.0,
+   "median_inflated_frames": null,
+   "calls_not_delivered": 0
+  },
+  "no dropout, 14 dB": {
+   "calls_inflated": 0,
+   "fraction": 0.0,
+   "max_frames": 50,
+   "max_duration_s": 2.0,
+   "median_inflated_frames": null,
+   "calls_not_delivered": 0
+  },
+  "no dropout, 22 dB": {
+   "calls_inflated": 0,
+   "fraction": 0.0,
+   "max_frames": 50,
+   "max_duration_s": 2.0,
+   "median_inflated_frames": null,
+   "calls_not_delivered": 0
+  }
+ }
+}
