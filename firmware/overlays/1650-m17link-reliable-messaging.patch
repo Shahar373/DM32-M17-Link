@@ -1,0 +1,65 @@
+diff --git a/config/features.mk b/config/features.mk
+index 1aa188a..8f0b003 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -658,6 +658,12 @@ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_RX_HOLD)),-DCONFIG_M17LINK_RX_H
+ # when on, so that images built without it stay byte for byte as before
+ CONFIG_M17LINK_HOST_TX_IDLE ?= n
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_HOST_TX_IDLE)),-DHRC_HOST_TX_IDLE_MS=2u)
++# DM32-M17-Link (post-RC1, overlay 1650): reliable addressed messaging (docs/protocol/RELIABLE_MESSAGING.md). A message to
++# one station is acknowledged by an independent packet (no PTT), sent again up to twice when no acknowledgement comes,
++# shown once to the receiver, and ends Delivered / Refused / Delivery unknown / Not sent. The wire format is unchanged.
++# Experimental, off by default. Needs CONFIG_M17LINK_APPS and CONFIG_M17LINK_MENU
++CONFIG_M17LINK_RELIABLE ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_RELIABLE)),-DCONFIG_M17LINK_RELIABLE=1 -DM17L_RELIABLE=1)
+ # DM32-M17-Link Phase 12.2: a read-only record of the last M17 message request's channel access (CSMA), shown in the
+ # debug link's view section m17_csma (core/radio/m17link_csma_diag.h). Observation only; defined only when on so that
+ # images built without it stay byte for byte as before
+diff --git a/core/config.h b/core/config.h
+index 18e3b96..edd049f 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -470,6 +470,15 @@
+ #if CONFIG_M17LINK_POSREP && CONFIG_M17LINK_RX_ONLY
+ #error "CONFIG_M17LINK_POSREP transmits: not in an RX-only image"
+ #endif
++#ifndef CONFIG_M17LINK_RELIABLE
++#define CONFIG_M17LINK_RELIABLE	0
++#endif
++#if CONFIG_M17LINK_RELIABLE && !(CONFIG_M17LINK_APPS && CONFIG_M17LINK_MENU)
++#error "CONFIG_M17LINK_RELIABLE needs CONFIG_M17LINK_APPS and CONFIG_M17LINK_MENU"
++#endif
++#if CONFIG_M17LINK_RELIABLE && CONFIG_M17LINK_RX_ONLY
++#error "CONFIG_M17LINK_RELIABLE transmits: not in an RX-only image"
++#endif
+ #ifndef CONFIG_M17LINK_INBOX_ALL
+ #define CONFIG_M17LINK_INBOX_ALL	0
+ #endif
+diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
+index ef6c295..49666d5 100644
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -9376,3 +9376,23 @@ msgstr "ההשמעה נקטעה בקצה הסקאלה"
+ msgctxt "M17AT_WARN_SAT"
+ msgid "The input is too loud"
+ msgstr "הכניסה חזקה מדי"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_ST_REJECTED"
++msgid "refused by station"
++msgstr "נדחתה בתחנה"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_DSD_REJECTED"
++msgid "The station received it but refused it. The radio does not send it again."
++msgstr "התחנה קיבלה אותה אך דחתה אותה. המכשיר לא ישלח אותה שוב."
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_DSD_NO_ACK"
++msgid "Sent up to 3 times with no receipt. It may still have arrived. The radio does not send it again by itself."
++msgstr "נשלחה עד 3 פעמים בלי אישור. ייתכן שהגיעה. המכשיר לא ישלח אותה שוב מעצמו."
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17A_DSD_EXPIRED"
++msgid "The channel stayed busy, so it was never sent. Send it again when the channel is free."
++msgstr "הערוץ נשאר תפוס ולכן ההודעה לא נשלחה. שלח שוב כשהערוץ פנוי."
