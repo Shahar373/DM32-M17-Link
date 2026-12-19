@@ -41,6 +41,18 @@ decision; not active).
 | 27A | Preview 1 RC1: #16–#18 merged, Audio Test and Device info on the M17 screen, RC1 profile, floors, CI, stability campaigns, evaluation package, Phase 27B plan | BUILD_VERIFIED (reproducible), HOST_VERIFIED, SIMULATION_VERIFIED. Hardware, operator-reported (2026-12-17): install, boot, M17 packet TX/RX, Hebrew inbox, Telegram both ways (proof of concept). Bug KI-14. Kit stage B pending; the rest of the 27B plan NOT_VERIFIED | [docs/phase27a](docs/phase27a/HANDOFF.md) |
 | 24 | Frequency hopping | **PAUSED**; not designed, not implemented | [ROADMAP.md](ROADMAP.md) |
 
+## Session 4: DATA ONLY and bidirectional voice (2026-12-18, branch `feature/data-only-voice`)
+
+Product decision: **no stored voice on the handheld**. New, additive, host-side only (`datavoice/`, `tests/datavoice`,
+`docs/data-only-voice`): streaming voice bridge (Telegram <-> M17), bounded playout model, offline harness paths A-F,
+bounded C application layer on the existing APL/DATA ONLY wire, routing and transfer-state model, Pi validation package.
+HOST_VERIFIED and SIMULATION_VERIFIED; **nothing is HARDWARE_VERIFIED** (no DM32 voice to or from the Gateway has been
+tested), nothing is linked into a firmware image, and the Pi package is PI_VERIFIED only after the operator runs it.
+The real Gateway voice adapter (PR #23 tree) and the PR #40 reliable-messaging contract are exercised in simulation only;
+the C layer is compiled for the firmware CPU (C-SKY ck803s) but not linked. Readiness per RC2-core / RC2-next / Gateway / Pi:
+[INTEGRATION_READINESS](docs/data-only-voice/INTEGRATION_READINESS.md).
+Report: [docs/data-only-voice/REPORT_HE.md](docs/data-only-voice/REPORT_HE.md) · [HANDOFF](docs/data-only-voice/HANDOFF.md).
+
 ## What is on by default
 
 | Feature | Default | Where it is available | Status |

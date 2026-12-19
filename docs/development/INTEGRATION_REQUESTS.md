@@ -321,6 +321,23 @@ Earlier phases:
     delete them. Observation only.
 11. **Inferred priorities** are a starting point. "Non-blocking" in a source table was not read as Low by itself.
 
+## Session 4 (DATA ONLY and voice), 2026-12-18
+
+Product decision: **no stored voice on the DM32** (see [data-only-voice/ARCHITECTURE.md](../data-only-voice/ARCHITECTURE.md)). Rows M06 and S05 (and the stored-voice parts of
+IR-18B / IR-22A) are **proposed SUPERSEDED** by that decision; their owners decide, this session did not change their status.
+Details and proposed patches: [data-only-voice/INTEGRATION_CONTRACT.md](../data-only-voice/INTEGRATION_CONTRACT.md).
+
+| ID | Area | To | Request | Status |
+|---|---|---|---|---|
+| IR-S4-1 | G | Gateway session | Call `m17link_dv.bridge.to_radio/to_telegram` for voice conversion; record `VoicePlan.report()` / `CallResult.stats` as evidence | OPEN |
+| IR-S4-2 | F | Reliable-messaging session | Own the `ReliabilityPort` policy (retry, TTL, immediate ACK) for DATA ONLY; agree the handheld duplicate window (C layer: 8) | OPEN |
+| IR-S4-3 | F | Firmware session | Integrate `datavoice/c/m17l_aplmin` behind a new switch; measure flash/RAM/stack with `m17_stack`; add the transfer screen to the UI simulator | OPEN (not applied; HOST estimate 2.8 KB code, ~1.3 KB RAM) |
+| IR-S4-4 | S | SDR session | Add a real DM32 **voice** recording to the IQ recording requirements; keep `VoiceStream.frames` public | OPEN |
+| IR-S4-5 | X | Owner | Run `datavoice/pi/run_pi_validation.sh` on the Pi 5, then the physical checklist ([HE](../data-only-voice/HARDWARE_CHECKLIST_HE.md)) | BLOCKED_BY_HARDWARE |
+| IR-S4-6 | G | Gateway session | **G-1:** in codec mode 1600 `core/voice_engine.py` sends 16-byte payloads to a modulator that wants 8-byte codec frames (airtime x2). Patch: [gateway-voice-engine-1600.patch](../data-only-voice/patches/gateway-voice-engine-1600.patch). **G-2** (dedup key without CRC) and the PR #40 section 8 roles: **done in `feature/gateway` 824dc91**, verified. Remaining: accept a late ack after DELIVERY_UNKNOWN; physical backends still send plain SMS | Open |
+| IR-S4-7 | S | SDR session | Two-ray multipath with delay near one symbol and echo >= 0.5 is ISI the receiver cannot equalise (phase dependent; `data/multipath_map.json`); one wrong frame in 4800 at the extreme (no frame CRC). Optional: a decision-feedback / sync-trained equaliser | Open (optional) |
+| IR-S4-8 | S | SDR session | The passband floor estimator (PR #34) loses the second call after digital-zero gaps of 0.3 s / 0.6 s (noiseless synthetic gaps only). Please confirm it cannot happen with a real front end | Open |
+
 ## Older registers
 
 These registers predate Phase 16. They are historical and were not re-inventoried here; their statuses were not
