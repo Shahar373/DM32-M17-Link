@@ -16,6 +16,7 @@ when they are missing, so an SDK refactor cannot silently turn the reliable path
 """
 from __future__ import annotations
 
+import inspect
 import time
 
 from m17link import vdata as V
@@ -23,7 +24,47 @@ from m17link.bearer import decode_callsign, encode_callsign, make_lsf, packet_ai
 from m17link.messenger import VD_RAW, Messenger, MessengerError, State
 
 
+# Feature detection of the SDK host interfaces R-SDK-1..4 (PR #56). With them the Gateway uses the SDK's own implementation and the
+# private-name workarounds below stay dormant; without them (the SDK of today's develop) the workarounds run unchanged.
+_SIG = inspect.signature(Messenger.compose).parameters
+NATIVE_WIRE = "wire_id" in _SIG                                                       # R-SDK-1
+NATIVE_ACK = hasattr(Messenger, "compose_ack") and "wire_id" in inspect.signature(Messenger.compose_ack).parameters   # R-SDK-2
+NATIVE_HOOKS = hasattr(Messenger, "on_ack") and hasattr(Messenger, "on_vd")           # R-SDK-3
+_SUPER_COMPOSE_ACK = Messenger.compose_ack if NATIVE_ACK else None
+
+
+def sdk_interfaces() -> dict:
+    """Which SDK interfaces the Gateway uses natively (shown in the DM32 management view)."""
+    return {"wire_id": NATIVE_WIRE, "ack_result": NATIVE_ACK, "hooks": NATIVE_HOOKS,
+            "mode": "native SDK (R-SDK-1..4)" if (NATIVE_WIRE and NATIVE_ACK and NATIVE_HOOKS) else
+                    "Gateway workaround (SDK without R-SDK interfaces)" if not (NATIVE_WIRE or NATIVE_ACK or NATIVE_HOOKS) else "mixed"}
+
+
 class HostMessenger(Messenger):
+    def __init__(self, *a, **k):  # noqa: ANN002, ANN003
+        super().__init__(*a, **k)
+        if NATIVE_HOOKS:
+            self.on_ack(self._native_ack)
+            self.on_vd(self._native_vd)
+
+    # ---- R-SDK-3 through the SDK's own hooks (PR #56): the same two events as the workaround emits ------------------------
+    def _native_ack(self, ev) -> None:  # noqa: ANN001
+        self._emit("vd_ack", {"peer": ev.peer, "acked": ev.acked, "result": ev.result, "dup": bool(ev.dup), "for_us": True,
+                              "matched": ev.local is not None, "via": ev.via, "id": None})
+
+    def _native_vd(self, ev) -> None:  # noqa: ANN001
+        msg = ev.msg
+        if msg.type not in (V.TEXT, V.STATUS):
+            return
+        try:
+            for_us = bool(ev.dst) and ev.dst.upper() == self.own
+            enc = msg.encode()
+            self._emit("vd_in", {"peer": ev.peer, "id": msg.id, "type": msg.type, "ackreq": bool(msg.flags & V.F_ACKREQ),
+                                 "for_us": for_us, "broadcast": ev.dst in ("", "@ALL"), "dup": bool(ev.dup),
+                                 "crc": int.from_bytes(enc[-2:], "big"), "text": msg.as_text() or "", "via": ev.via})
+        except Exception as e:  # noqa: BLE001 - observation must never break reception
+            self.last_error = f"vd observer: {type(e).__name__}: {e}"
+
     @staticmethod
     def check_sdk() -> bool:
         return all(hasattr(Messenger, n) for n in ("_handle_vd", "_transmit", "_new", "_changed", "_wire"))
@@ -34,6 +75,8 @@ class HostMessenger(Messenger):
         the same id."""
         if not 1 <= int(wire_id) <= 0xFFFF:
             raise MessengerError("a wire id is 1..65535")
+        if NATIVE_WIRE:
+            return self.compose(dst, text, receipt=receipt, wire_id=int(wire_id))
         local = self.compose(dst, text, receipt=receipt)
         m = self.find(local)
         m.wire_id = int(wire_id)
@@ -44,6 +87,8 @@ class HostMessenger(Messenger):
         id, exactly as ``radio.modem.vd_raw`` does, so a repeat of the same receipt is idempotent."""
         if result not in (V.ACK_OK, 1, V.ACK_REJECT):
             raise MessengerError("an acknowledgement result is 0, 1 or 2")
+        if NATIVE_ACK:
+            return _SUPER_COMPOSE_ACK(self, dst, int(acked), int(result), wire_id=(int(acked) ^ 0x8000) or 1)
         if sum(x.state in (State.QUEUED, State.SUBMITTED) for x in self.messages) >= 32:
             raise MessengerError("the outbox is full")
         m = self._new("out", dst.strip().upper(), f"receipt for #{acked}", State.QUEUED, kind="receipt")
@@ -60,7 +105,7 @@ class HostMessenger(Messenger):
 
     def _transmit_inner(self, m, now):                  # noqa: ANN001
         res = getattr(m, "ack_result", None)
-        if m.kind != "receipt" or res is None or res == V.ACK_OK:
+        if NATIVE_ACK or m.kind != "receipt" or res is None or res == V.ACK_OK:
             return super()._transmit(m, now)
         # a receipt with a non-zero result: the SDK's own sequence (TX lease, baseline, send, in-flight bookkeeping)
         # with the result byte it would not send
@@ -99,6 +144,8 @@ class HostMessenger(Messenger):
         super()._on_event(ev)
 
     def _handle_vd(self, src, lsf_dst, msg, dup, via):  # noqa: ANN001
+        if NATIVE_HOOKS:
+            return super()._handle_vd(src, lsf_dst, msg, dup, via)             # the SDK emits on_ack / on_vd itself
         try:
             target = msg.dst if msg.flags & V.F_DST else lsf_dst
             peer = decode_callsign(src)

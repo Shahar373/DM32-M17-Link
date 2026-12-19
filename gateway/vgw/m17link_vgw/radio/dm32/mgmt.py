@@ -58,6 +58,14 @@ def features(caps: int, status: dict, connected: bool, *, role_declared: bool, r
     ]
 
 
+def _sdk() -> dict:
+    try:
+        from m17link_gateway.hostmsg import sdk_interfaces
+        return sdk_interfaces()
+    except Exception:  # noqa: BLE001
+        return {"mode": "unknown"}
+
+
 def identity_check(gw_last: tuple | None, rec) -> dict:  # noqa: ANN001
     """Does the radio's "latest host packet" carry the message id the Gateway handed over last? ``agree`` is None whenever either
     side is unknown. Agreement means the radio QUEUED that very message id; it never means aired or delivered."""
@@ -135,7 +143,7 @@ def snapshot(be) -> dict:
                  "note": "the Gateway declares the gateway role only while it can acknowledge texts itself; RX_META is not read"},
         "reliable": {"owner": be.capabilities().reliable_owner, "reason": be.capabilities().reliable_reason,
                      "requirements": be.reliable_requirements(), "role_error": be._role_err or None,
-                     "counters": dict(be.role_counters)},
+                     "counters": dict(be.role_counters), "sdk": _sdk()},
         "serial": {"state": be.state, "connected": connected, "port": d.port, "baudrate": d.baudrate,
                    "since": be.state_since, "exclusive_lock": True, "lock_dir": d.lock_dir or None},
         "kiss": {"protocol_version": (info.protocol_version if info else None), "status_ext": st.get("status_ext", 0),
