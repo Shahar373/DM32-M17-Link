@@ -66,6 +66,8 @@ class ActivityDetector:
         self.wall = self.clock()
         self._segments += 1
         self._floor_ok = bool((m or {}).get("floor_reliable", True))
+        if not self._floor_ok:
+            energetic = False                 # no evidence from a floor that cannot be trusted (it would linger for hang_s)
         self._hot_run = self._hot_run + 1 if energetic else 0
         if energetic and self._hot_run >= self.min_energy_segments:
             self._last_energy = self.t

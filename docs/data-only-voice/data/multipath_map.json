@@ -1,0 +1,871 @@
+{
+ "label": "SYNTHETIC",
+ "symbol_us": 208.3,
+ "cnr_db": 35.0,
+ "rows": [
+  {
+   "delay_us": 50,
+   "amp": 0.3,
+   "phase_deg": 0,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 50,
+   "amp": 0.3,
+   "phase_deg": 90,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 50,
+   "amp": 0.3,
+   "phase_deg": 180,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 50,
+   "amp": 0.3,
+   "phase_deg": 270,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 50,
+   "amp": 0.5,
+   "phase_deg": 0,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 50,
+   "amp": 0.5,
+   "phase_deg": 90,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 50,
+   "amp": 0.5,
+   "phase_deg": 180,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 50,
+   "amp": 0.5,
+   "phase_deg": 270,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 50,
+   "amp": 0.7,
+   "phase_deg": 0,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 50,
+   "amp": 0.7,
+   "phase_deg": 90,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 50,
+   "amp": 0.7,
+   "phase_deg": 180,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 50,
+   "amp": 0.7,
+   "phase_deg": 270,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 100,
+   "amp": 0.3,
+   "phase_deg": 0,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 100,
+   "amp": 0.3,
+   "phase_deg": 90,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 100,
+   "amp": 0.3,
+   "phase_deg": 180,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 100,
+   "amp": 0.3,
+   "phase_deg": 270,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 100,
+   "amp": 0.5,
+   "phase_deg": 0,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 100,
+   "amp": 0.5,
+   "phase_deg": 90,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 100,
+   "amp": 0.5,
+   "phase_deg": 180,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 100,
+   "amp": 0.5,
+   "phase_deg": 270,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 100,
+   "amp": 0.7,
+   "phase_deg": 0,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 100,
+   "amp": 0.7,
+   "phase_deg": 90,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 100,
+   "amp": 0.7,
+   "phase_deg": 180,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 100,
+   "amp": 0.7,
+   "phase_deg": 270,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 150,
+   "amp": 0.3,
+   "phase_deg": 0,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 150,
+   "amp": 0.3,
+   "phase_deg": 90,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 150,
+   "amp": 0.3,
+   "phase_deg": 180,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 150,
+   "amp": 0.3,
+   "phase_deg": 270,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 150,
+   "amp": 0.5,
+   "phase_deg": 0,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 150,
+   "amp": 0.5,
+   "phase_deg": 90,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 150,
+   "amp": 0.5,
+   "phase_deg": 180,
+   "exact": 44,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 150,
+   "amp": 0.5,
+   "phase_deg": 270,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 150,
+   "amp": 0.7,
+   "phase_deg": 0,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 150,
+   "amp": 0.7,
+   "phase_deg": 90,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 150,
+   "amp": 0.7,
+   "phase_deg": 180,
+   "exact": 17,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 150,
+   "amp": 0.7,
+   "phase_deg": 270,
+   "exact": 0,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 0
+  },
+  {
+   "delay_us": 200,
+   "amp": 0.3,
+   "phase_deg": 0,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 200,
+   "amp": 0.3,
+   "phase_deg": 90,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 200,
+   "amp": 0.3,
+   "phase_deg": 180,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 200,
+   "amp": 0.3,
+   "phase_deg": 270,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 200,
+   "amp": 0.5,
+   "phase_deg": 0,
+   "exact": 32,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 200,
+   "amp": 0.5,
+   "phase_deg": 90,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 200,
+   "amp": 0.5,
+   "phase_deg": 180,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 200,
+   "amp": 0.5,
+   "phase_deg": 270,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 200,
+   "amp": 0.7,
+   "phase_deg": 0,
+   "exact": 0,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 0
+  },
+  {
+   "delay_us": 200,
+   "amp": 0.7,
+   "phase_deg": 90,
+   "exact": 4,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 200,
+   "amp": 0.7,
+   "phase_deg": 180,
+   "exact": 35,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 200,
+   "amp": 0.7,
+   "phase_deg": 270,
+   "exact": 1,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 208,
+   "amp": 0.3,
+   "phase_deg": 0,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 208,
+   "amp": 0.3,
+   "phase_deg": 90,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 208,
+   "amp": 0.3,
+   "phase_deg": 180,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 208,
+   "amp": 0.3,
+   "phase_deg": 270,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 208,
+   "amp": 0.5,
+   "phase_deg": 0,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 208,
+   "amp": 0.5,
+   "phase_deg": 90,
+   "exact": 49,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 208,
+   "amp": 0.5,
+   "phase_deg": 180,
+   "exact": 32,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 208,
+   "amp": 0.5,
+   "phase_deg": 270,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 208,
+   "amp": 0.7,
+   "phase_deg": 0,
+   "exact": 49,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 208,
+   "amp": 0.7,
+   "phase_deg": 90,
+   "exact": 1,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 208,
+   "amp": 0.7,
+   "phase_deg": 180,
+   "exact": 0,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 0
+  },
+  {
+   "delay_us": 208,
+   "amp": 0.7,
+   "phase_deg": 270,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 250,
+   "amp": 0.3,
+   "phase_deg": 0,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 250,
+   "amp": 0.3,
+   "phase_deg": 90,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 250,
+   "amp": 0.3,
+   "phase_deg": 180,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 250,
+   "amp": 0.3,
+   "phase_deg": 270,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 250,
+   "amp": 0.5,
+   "phase_deg": 0,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 250,
+   "amp": 0.5,
+   "phase_deg": 90,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 250,
+   "amp": 0.5,
+   "phase_deg": 180,
+   "exact": 42,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 250,
+   "amp": 0.5,
+   "phase_deg": 270,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 250,
+   "amp": 0.7,
+   "phase_deg": 0,
+   "exact": 47,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 250,
+   "amp": 0.7,
+   "phase_deg": 90,
+   "exact": 6,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 250,
+   "amp": 0.7,
+   "phase_deg": 180,
+   "exact": 0,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 0
+  },
+  {
+   "delay_us": 250,
+   "amp": 0.7,
+   "phase_deg": 270,
+   "exact": 37,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 300,
+   "amp": 0.3,
+   "phase_deg": 0,
+   "exact": 44,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 300,
+   "amp": 0.3,
+   "phase_deg": 90,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 300,
+   "amp": 0.3,
+   "phase_deg": 180,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 300,
+   "amp": 0.3,
+   "phase_deg": 270,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 300,
+   "amp": 0.5,
+   "phase_deg": 0,
+   "exact": 44,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 300,
+   "amp": 0.5,
+   "phase_deg": 90,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 300,
+   "amp": 0.5,
+   "phase_deg": 180,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 300,
+   "amp": 0.5,
+   "phase_deg": 270,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 300,
+   "amp": 0.7,
+   "phase_deg": 0,
+   "exact": 7,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 300,
+   "amp": 0.7,
+   "phase_deg": 90,
+   "exact": 31,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 300,
+   "amp": 0.7,
+   "phase_deg": 180,
+   "exact": 35,
+   "sent": 50,
+   "wrong": 1,
+   "streams": 1
+  },
+  {
+   "delay_us": 300,
+   "amp": 0.7,
+   "phase_deg": 270,
+   "exact": 30,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 416,
+   "amp": 0.3,
+   "phase_deg": 0,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 416,
+   "amp": 0.3,
+   "phase_deg": 90,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 416,
+   "amp": 0.3,
+   "phase_deg": 180,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 416,
+   "amp": 0.3,
+   "phase_deg": 270,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 416,
+   "amp": 0.5,
+   "phase_deg": 0,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 416,
+   "amp": 0.5,
+   "phase_deg": 90,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 416,
+   "amp": 0.5,
+   "phase_deg": 180,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 416,
+   "amp": 0.5,
+   "phase_deg": 270,
+   "exact": 50,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 416,
+   "amp": 0.7,
+   "phase_deg": 0,
+   "exact": 26,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 416,
+   "amp": 0.7,
+   "phase_deg": 90,
+   "exact": 20,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 416,
+   "amp": 0.7,
+   "phase_deg": 180,
+   "exact": 3,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  },
+  {
+   "delay_us": 416,
+   "amp": 0.7,
+   "phase_deg": 270,
+   "exact": 27,
+   "sent": 50,
+   "wrong": 0,
+   "streams": 1
+  }
+ ]
+}
