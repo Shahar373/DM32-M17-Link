@@ -157,7 +157,20 @@ class TelegramService:
                 return r
         return None
 
+    def default_station(self, chat_id: int) -> str | None:
+        """Destination without choosing one: the chat's own route station, else the configured single field handheld."""
+        r = self.route_for(chat_id)
+        return (r.station if r and r.station else None) or self.cfg.field.station or None
+
+    def _other_station(self, station: str) -> bool:
+        """With a field handheld configured, any other callsign is "another station": never treated as the handheld."""
+        f = self.cfg.field
+        return bool(f.station) and station.upper() != f.station and not f.forward_others
+
     def chats_for_station(self, station: str, what: str) -> list[int]:
+        if self._other_station(station):
+            self.counters["other_station_not_forwarded"] += 1
+            return []
         out = []
         for r in self.tcfg.routes:
             if what == "text" and not r.forward_text or what == "voice" and not r.forward_voice \
@@ -203,8 +216,7 @@ class TelegramService:
         if rt:
             station = self._station_for_reply(chat, rt)
         if station is None:
-            r = self.route_for(chat)
-            station = r.station if r and r.station else None
+            station = self.default_station(chat)
         if not station:
             self.enqueue(chat, "text", "No default station for this chat. Use /send CALL text.\n"
                                        "אין תחנת ברירת מחדל לצ'אט הזה. השתמשו ב-/send CALL טקסט.")
@@ -227,7 +239,7 @@ class TelegramService:
         from ..core.messages import MessageError
         v = msg.get("voice") or msg.get("audio")
         r = self.route_for(chat)
-        station = r.station if r and r.station else None
+        station = self.default_station(chat)
         if not station:
             self.enqueue(chat, "text", "No default station for voice in this chat.")
             return

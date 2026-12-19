@@ -48,6 +48,17 @@ class GatewayCfg(_M):
     _cs = field_validator("callsign")(lambda cls, v: norm_callsign(v))
 
 
+class FieldCfg(_M):
+    """The single field handheld of the initial deployment. ``station`` is the default destination of Telegram text and voice
+    (a Telegram route's own ``station`` still wins) and of the web composer when no station is chosen. With a field station
+    configured, radio traffic from ANY OTHER callsign is stored and shown in the web UI but is not forwarded to Telegram
+    unless ``forward_others`` is true, and it is never treated as the field handheld."""
+    station: str = ""
+    forward_others: bool = False
+
+    _cs = field_validator("station")(lambda cls, v: norm_callsign(v) if v else "")
+
+
 class ServerCfg(_M):
     host: str = "127.0.0.1"
     port: int = Field(8480, ge=1, le=65535)
@@ -312,6 +323,7 @@ class AutonomyCfg(_M):
 
 class Config(_M):
     gateway: GatewayCfg = GatewayCfg()
+    field: FieldCfg = FieldCfg()
     server: ServerCfg = ServerCfg()
     radio: RadioCfg = RadioCfg()
     messaging: MessagingCfg = MessagingCfg()

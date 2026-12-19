@@ -38,7 +38,7 @@ COOKIE = "m17gw_session"
 
 
 class SendText(BaseModel):
-    station: str = Field(..., max_length=12)
+    station: str = Field("", max_length=12)          # empty: the configured field handheld (config [field] station)
     text: str = Field(..., max_length=2000)
     request_id: str | None = Field(None, max_length=64)
     priority: Literal["normal", "urgent"] = "normal"
@@ -367,9 +367,23 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         m["history"] = gw.messages.history(mid)
         return m
 
+    @app.get("/api/v1/field")
+    async def field_info(_=Depends(viewer)):
+        """The single field handheld (default destination) and what the Gateway knows about it. Nothing is assumed: ``heard`` is
+        false until a frame from exactly that callsign has been received."""
+        st = cfg.field.station
+        row = gw.stations.get(st) if st else None
+        return {"station": st or None, "configured": bool(st), "forward_others": cfg.field.forward_others,
+                "heard": bool(row and row.get("last_seen")), "last_seen": (row or {}).get("last_seen"),
+                "display_name": (row or {}).get("display_name"),
+                "other_stations_heard": [s["callsign"] for s in gw.stations.list() if st and s["callsign"] != st][:20]}
+
     @app.post("/api/v1/messages", status_code=201)
     async def send(body: SendText, u=Depends(admin)):
-        return gw.messages.create(body.station, body.text, origin="web", author=u["name"],
+        station = body.station or cfg.field.station
+        if not station:
+            raise HTTPException(422, {"error": "no_station", "detail": "no station given and no field handheld configured"})
+        return gw.messages.create(station, body.text, origin="web", author=u["name"],
                                   idempotency_key=f"web:{body.request_id}" if body.request_id else None,
                                   priority=body.priority)
 
@@ -401,9 +415,12 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         return {"items": gw.voice.list(station, direction), "info": gw.voice.info()}
 
     @app.post("/api/v1/voice", status_code=201)
-    async def voice_send(station: str = Form(...), audio: UploadFile = File(...), u=Depends(admin)):
+    async def voice_send(station: str = Form(""), audio: UploadFile = File(...), u=Depends(admin)):
         data = await audio.read(cfg.voice.max_upload_bytes + 1)
         # ffmpeg and Codec 2 run in a worker thread, so the event loop (radio, WebSocket) is not held up
+        station = station or cfg.field.station
+        if not station:
+            raise HTTPException(422, {"error": "no_station", "detail": "no station given and no field handheld configured"})
         return await asyncio.to_thread(gw.voice.create, station, data, origin="web", author=u["name"])
 
     @app.get("/api/v1/voice/{vid}/audio")
