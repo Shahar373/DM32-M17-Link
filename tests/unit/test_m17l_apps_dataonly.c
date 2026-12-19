@@ -54,6 +54,9 @@ static uint64_t f_own(void *c) { (void)c; return ME; }
 static uint32_t f_now(void *c) { (void)c; return R.now; }
 static bool f_tx_ok(void *c) { (void)c; return R.tx_ok; }
 
+static bool g_host;
+static bool f_host(void *c) { (void)c; return g_host; }
+
 static m17l_apps_t A;
 
 static void boot(void)
@@ -68,6 +71,8 @@ static void boot(void)
     o.own = f_own;
     o.now_ms = f_now;
     o.posrep_tx_ok = f_tx_ok;
+    o.host_gateway = f_host;
+    g_host = false;
     m17l_apps_init(&A, &o);
 }
 
@@ -159,6 +164,20 @@ int main(void)
     m17l_apps_rx_packet(&A, PEER, ME, 0x00, b, (size_t)m17l_vd_encode(&t, b));
     run_ms(200);
     CHECK(A.dataonly.packets == pk && A.msgr.n_inbox == 1);
+
+    /* a gateway host on the cable owns acknowledgements: neither an APL ack nor a VD receipt comes from the radio */
+    boot();
+    g_host = true;
+    feed_message(31, 0, 1);
+    run_ms(3000);
+    CHECK(A.dataonly.host_owned > 0 && A.dataonly.delivered == 0 && A.dataonly.ack_len == 0 && R.sends == 0);
+    g_host = false;                                                /* the host leaves: the radio answers again */
+    feed_message(32, 0, 1);
+    run_ms(3000);
+    R.result_sent = true;
+    R.result_ready = true;
+    run_ms(500);
+    CHECK(A.dataonly.delivered == 1 && A.dataonly.acks_sent == 1 && R.sends == 1);
 
     printf("test_m17l_apps_dataonly: %d checks, %d failures; sizeof(m17l_apps_dataonly_t)=%zu\n", checks, fails, sizeof(m17l_apps_dataonly_t));
     return fails != 0;

@@ -24,6 +24,8 @@ import dataclasses
 
 import numpy as np
 
+from m17link import vdata
+
 from . import synth
 
 SMS_TYPE = 0x05
@@ -135,3 +137,61 @@ class M17Transmitter:
         bb = np.frombuffer(core.synth_stream_baseband(synth.lsf(src, dst, self.can, stream_type=dt), b"".join(pays),
                                                       len(pays)), np.float32).copy()
         return self._burst(bb, "voice", len(pays), {"src": src, "dst": dst, "mode": mode})
+
+
+# ---- reliable addressed messaging, transmit side (R-TX-1; sdr/docs/RELIABLE_MESSAGING_INTERFACE.md) ----------------------
+# Pure functions of their arguments. There is NO state here: no counter, no timer, no retry. The caller (the Gateway)
+# chooses the wire id and decides whether to send again; sending again means calling these with the SAME wire id, which
+# yields the SAME bytes (and the same samples), exactly as the contract requires for a retry.
+
+def vd_text_wire(text: str, wire_id: int, *, dst: str | None, ackreq: bool = True) -> bytes:
+    """The M17 RAW packet payload (type byte 0x00 + VD text) of an addressed message: ACKREQ and DST set as asked.
+
+    ``dst`` None or "@ALL" is a broadcast: no DST, and ACKREQ is refused (a broadcast is never acknowledged)."""
+    if not 0 < wire_id <= 0xFFFF:
+        raise TxRefused("wire id must be 1..65535")
+    broadcast = dst is None or dst.upper() in ("@ALL", "ALL", "BROADCAST")
+    if broadcast and ackreq:
+        raise TxRefused("a broadcast cannot ask for a receipt")
+    b = text.encode("utf-8")
+    if not b or len(b) > vdata.TEXT_MAX or b"\x00" in b:
+        raise TxRefused(f"VD text must be 1..{vdata.TEXT_MAX} UTF-8 bytes without NUL (longer text goes as plain SMS)")
+    try:
+        m = vdata.Message.text(text, id=wire_id, dst=0 if broadcast else synth.addr(dst), ack=ackreq)
+        return b"\x00" + m.encode()
+    except vdata.VDError as e:
+        raise TxRefused(str(e)) from None
+
+
+def vd_ack_wire(acked_id: int, result: int, *, dst: str, wire_id: int | None = None) -> bytes:
+    """The M17 RAW packet payload of a standalone VD ACK (type 6) for ``acked_id``, addressed (DST) to ``dst``.
+    ``result``: 0 ok, 1 duplicate, 2 rejected. ``wire_id`` is the ACK's own id (default: the acked id)."""
+    if not 0 < acked_id <= 0xFFFF or result not in (0, 1, 2):
+        raise TxRefused("acked id 1..65535, result 0, 1 or 2")
+    if dst.upper() in ("@ALL", "ALL", "BROADCAST"):
+        raise TxRefused("an acknowledgement is never sent to a broadcast")
+    try:
+        return b"\x00" + vdata.Message.ack(acked_id, result, id=acked_id if wire_id is None else wire_id,
+                                           dst=synth.addr(dst)).encode()
+    except vdata.VDError as e:
+        raise TxRefused(str(e)) from None
+
+
+def _m17_tx_vd(self, src: str, dst: str, payload: bytes, kind: str) -> TxBurst:
+    burst = self.packet(src, dst, payload)
+    burst.kind = kind
+    burst.meta |= {"wire_bytes": len(payload), "retry_owner": "caller"}     # this layer never repeats anything
+    return burst
+
+
+def _vd_text(self, src: str, dst: str, text: str, wire_id: int, *, ackreq: bool = True) -> TxBurst:
+    """An addressed VD text as a RAW packet (the LSF destination is ``dst`` as well as the VD DST field)."""
+    return _m17_tx_vd(self, src, dst, vd_text_wire(text, wire_id, dst=dst, ackreq=ackreq), "vd_text")
+
+
+def _vd_ack(self, src: str, dst: str, acked_id: int, result: int = 0, *, wire_id: int | None = None) -> TxBurst:
+    return _m17_tx_vd(self, src, dst, vd_ack_wire(acked_id, result, dst=dst, wire_id=wire_id), "vd_ack")
+
+
+M17Transmitter.vd_text = _vd_text          # type: ignore[attr-defined]
+M17Transmitter.vd_ack = _vd_ack            # type: ignore[attr-defined]

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Reliable addressed messaging: acknowledgement packets and bounded retries
 
-**Contract version 1.0 (experimental).** Status: designed and implemented behind `CONFIG_M17LINK_RELIABLE` (off by default, in no
+**Contract version 1.1 (experimental; 1.1 adds section 8.4 and KISS capability bit 12).** Status: designed and implemented behind `CONFIG_M17LINK_RELIABLE` (off by default, in no
 shipped profile), host-tested in simulation. **Not verified on a radio, not tested over the air.** Labels in this document:
 SIMULATION (the unit test `tests/unit/test_m17l_reliable.c`), BUILD (C-SKY image measurements), SOURCE REVIEW.
 
@@ -124,7 +124,25 @@ Listen for VD type 6 from S with `DST = gateway address` and `acked_id = id`; ig
 address, the destination (LSF or VD `DST`) and the message CRC so the gateway can apply §4; it never transmits. For the
 single-Pluto bridge, RX recovery time after a transmission bounds how soon an acknowledgement can be heard: use 6 s as the first wait
 and do not shorten it without a measured end-to-end figure.
-**Not yet defined** (open points): a capability bit telling a sender that the peer acknowledges by packet; a random initial id;
+### 8.4 Who repeats and who acknowledges when a Gateway uses a radio (answer to Gateway question Q1; contract 1.1)
+
+One owner per message, always. The firmware's rule, in terms of what the radio sees:
+
+| Case | Owner | Why |
+|---|---|---|
+| A message composed in the radio's own messenger (Messages screen) | The radio: retries and delivery states of §3/§5 | It is in the messenger's sent table |
+| A packet the host sends over KISS (a Gateway message, VD text or ack) | The host | The radio airs it **once**, through the same TX gate, and never repeats it: it is not in the sent table, so no timer exists for it. The host reads the result (`last_result`) as for any packet |
+| A receipt for a text addressed to the radio's own station, no host attached or a host without the gateway role | The radio | §4 and §5 as before |
+| The same text, a host that declared the gateway role (GET_INFO argument, KISS_INTERFACE 2.4) is attached | The host | The radio shows the text (inbox, banner) but sends **no** receipt (`rel.ack_host_owned` counts them); the Gateway acknowledges it and forwards it once |
+
+The Gateway therefore sets `reliable_owner = "gateway"` for a DM32 path whose GET_INFO shows capability **RELIABLE** (bit 12,
+KISS_INTERFACE 2.6) and the radio will not repeat what the Gateway sends. Without the bit the radio has no reliable
+messaging, and a host that wants repeats owns them as well. The bit says nothing about the *peer* (it is not on the air): the open
+point below, a capability of the far station, stays open. Receipt timing for a host packet is the Gateway's: the radio adds
+no hold-back (the 400 ms of §5 is the Gateway's own wait; the radio's `F7` limit, that a voice-carried receipt leaves with the next
+voice transmission, applies only to the VD-in-voice route, which a host packet does not use).
+
+**Not yet defined** (open points): an on-air capability bit telling a sender that the peer acknowledges by packet; a random initial id;
 persistent ids; acknowledging long texts (needs a VD fragment or a different carrier).
 
 ## 9. Test matrix (SIMULATION, `tests/unit/test_m17l_reliable.c`, 86 checks, ASan/UBSan, -Werror)

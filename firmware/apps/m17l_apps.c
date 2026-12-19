@@ -339,6 +339,14 @@ static void do_rx(m17l_apps_t *a, const m17l_apps_pkt_t *p, uint32_t now)
     uint8_t ack[APLM_ACK_MAX];
     size_t al = 0;
     d->packets++;
+#if M17L_RELIABLE
+    /* a gateway host on the cable owns acknowledgements (RELIABLE_MESSAGING.md 8.4): the radio keeps no second APL
+     * receiver, so exactly one side answers the sender */
+    if (a->ops.host_gateway != NULL && a->ops.host_gateway(a->ops.ctx)) {
+        d->host_owned++;
+        return;
+    }
+#endif
     if (aplm_rx_packet(&d->rx, (uint32_t)p->src ^ (uint32_t)(p->src >> 32), now, p->data, p->len, ack, &al) == APLM_RX_COMPLETE)
         d->delivered++;
     if (al != 0) {
@@ -461,6 +469,9 @@ void m17l_apps_poll(m17l_apps_t *a)
         m17l_msgr_voice_tx_start(&a->msgr);
     a->in_voice_tx = vtx;
     uint32_t before = a->msgr.c.tx_voice_sent;
+#if M17L_RELIABLE
+    m17l_msgr_set_host_owner(&a->msgr, a->ops.host_gateway != NULL && a->ops.host_gateway(a->ops.ctx));
+#endif
 #if M17L_DATAONLY
     do_poll(a, now);
 #endif

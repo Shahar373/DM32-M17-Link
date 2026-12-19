@@ -552,6 +552,11 @@ int main(void)
 #else
     CHECK(!(P.tnc.cfg.capabilities & M17L_CAP_SESSION_HOLD));
 #endif
+#if defined(M17L_RELIABLE) && M17L_RELIABLE
+    CHECK(P.tnc.cfg.capabilities & M17L_CAP_RELIABLE);
+#else
+    CHECK(!(P.tnc.cfg.capabilities & M17L_CAP_RELIABLE));
+#endif
     printf("m17link_port: %d checks, %d failures; sizeof(m17l_port_t)=%zu bytes\n", checks, fails, sizeof(m17l_port_t));
     return fails != 0;
 }
