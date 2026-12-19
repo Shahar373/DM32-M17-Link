@@ -74,7 +74,8 @@ class Dm32SerialBackend(RadioBackend):
         self._role_task: asyncio.Task | None = None
         self.device = {"rec": None, "wall": 0.0, "error": "", "supported": None, "polls": 0, "errors": 0, "refused": 0, "next": 0.0}
         self.DEVICE_POLL_S = 5.0
-        self.role_counters = {"declared": 0, "withdrawn": 0, "errors": 0, "vd_in": 0, "vd_ack": 0, "vd_ack_late": 0}
+        self.role_counters = {"declared": 0, "withdrawn": 0, "errors": 0, "vd_in": 0, "vd_ack": 0, "vd_ack_late": 0,
+                              "loc_in": 0, "loc_bad": 0, "loc_dup": 0, "loc_other": 0}
         self.session = SessionTracker(SessionPolicy(session_s=self.line.cfg.session_s,
                                                     arm_status_max_age_s=max(15.0, min(25.0, 1.5 * d.idle_status_interval_s))))
 
@@ -404,6 +405,9 @@ class Dm32SerialBackend(RadioBackend):
         """Every VD text the SDK parsed (also a repeat its own filter dropped). With the gateway role this is the only inbound
         text path: the Gateway sees the ACKREQ flag, the sender's CRC and the repeat, so it can acknowledge and suppress."""
         self.role_counters["vd_in"] += 1
+        if d.get("type") == 2:
+            self._on_vd_location(d)                  # a position needs no host role: it is received like any broadcast
+            return
         if not self._gateway_role() or d.get("type") != 1 or not d.get("text"):     # V.TEXT == 1 (statuses are not delivered)
             return
         own = self.cfg.gateway.callsign
@@ -412,6 +416,33 @@ class Dm32SerialBackend(RadioBackend):
         f = RxFrame("text", d["peer"], own if d["for_us"] else "@ALL", text=d["text"], vd_id=d["id"] or None,
                     ackreq=bool(d["ackreq"] and d["for_us"]), text_crc=d["crc"], vd_repeat=bool(d["dup"]),
                     signal=SignalReport(), rx_time=time.time(), raw_id=f"dm32vd:{d['peer']}:{d['id']}:{d['crc']}:{time.time_ns()}",
+                    simulated=self.device_simulated)
+        if self._loop and not self._loop.is_closed():
+            asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)
+
+    def _on_vd_location(self, d: dict) -> None:
+        """F2: the field handheld's location VD packet, received through the DM32 KISS connection. Only the configured field
+        station is a source (one field handheld). The body is decoded as VD location v1: latitude, longitude and an optional
+        altitude. It carries no fix time, no accuracy and no source, so none is invented: the position's age counts from
+        the moment of reception and the Gateway says so (``fix_known`` false). A bad body or a repeat is counted, not stored."""
+        from m17link import location as L
+        self.role_counters["loc_in"] += 1
+        field = (getattr(getattr(self.cfg, "field", None), "station", "") or "").upper()
+        if not field or str(d["peer"]).upper() != field:
+            self.role_counters["loc_other"] += 1
+            return
+        if d.get("dup"):
+            self.role_counters["loc_dup"] += 1
+            return
+        try:
+            loc = L.decode_vd_location(bytes.fromhex(d.get("body") or ""))
+        except (L.LocationError, ValueError):
+            self.role_counters["loc_bad"] += 1
+            return
+        f = RxFrame("location", d["peer"], "@ALL",
+                    location={"lat": loc["latitude"], "lon": loc["longitude"], "alt_m": loc["altitude_m"], "fix_valid": True,
+                              "fix_time": None, "protocol": "m17-vd-location-v1"},
+                    signal=SignalReport(), rx_time=time.time(), raw_id=f"dm32loc:{d['peer']}:{d['id']}:{time.time_ns()}",
                     simulated=self.device_simulated)
         if self._loop and not self._loop.is_closed():
             asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)

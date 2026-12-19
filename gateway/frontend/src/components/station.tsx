@@ -14,6 +14,7 @@ export function PosChip({ status, pos }: { status: PosStatus; pos?: Position | n
     <Chip tone={POS_TONE[status] ?? 'idle'} dot className="font-medium" title={t('pos.title')}>
       <span data-pos-status={status}>{t(`pos.${status}`)}</span>
       {status !== 'missing' && status !== 'valid' && age != null && <bdi className="num font-normal opacity-90">{fmtDur(age, t)}</bdi>}
+      {status !== 'missing' && pos?.fix_known === false && <small data-testid="pos-fix-unknown" title={t('pos.fixUnknownTitle')} className="font-normal opacity-80">{t('pos.fixUnknown')}</small>}
     </Chip>
   );
 }

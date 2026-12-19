@@ -57,7 +57,7 @@ export const en = {
   'perm.allow_tx': 'TX', 'perm.allow_telegram': 'Telegram', 'perm.allow_location': 'Location',
   'perm.allow_txHint': 'Allow transmitting to this station', 'perm.allow_telegramHint': 'Forward this station to Telegram',
   'perm.allow_locationHint': 'Store and share this station\'s location',
-  'pos.valid': 'Current', 'pos.stale': 'Stale', 'pos.lost': 'Lost', 'pos.missing': 'No fix', 'pos.title': 'Position freshness',
+  'pos.valid': 'Current', 'pos.stale': 'Stale', 'pos.lost': 'Lost', 'pos.missing': 'No fix', 'pos.title': 'Position freshness', 'pos.fixUnknown': 'time of reception', 'pos.fixUnknownTitle': 'The radio sends no fix time: the age counts from when the Gateway received the position',
   // map
   'map.gateway': 'Gateway', 'map.noTiles': 'No offline map installed: markers only', 'map.offline': 'Offline map',
   'map.autoCenter': 'Auto-centre', 'map.tracks': 'Tracks', 'map.showTracks': 'Show', 'map.range': 'Time range',

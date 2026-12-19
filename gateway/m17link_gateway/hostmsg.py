@@ -54,14 +54,16 @@ class HostMessenger(Messenger):
 
     def _native_vd(self, ev) -> None:  # noqa: ANN001
         msg = ev.msg
-        if msg.type not in (V.TEXT, V.STATUS):
+        if msg.type not in (V.TEXT, V.STATUS, V.LOCATION):
             return
         try:
             for_us = bool(ev.dst) and ev.dst.upper() == self.own
             enc = msg.encode()
             self._emit("vd_in", {"peer": ev.peer, "id": msg.id, "type": msg.type, "ackreq": bool(msg.flags & V.F_ACKREQ),
                                  "for_us": for_us, "broadcast": ev.dst in ("", "@ALL"), "dup": bool(ev.dup),
-                                 "crc": int.from_bytes(enc[-2:], "big"), "text": msg.as_text() or "", "via": ev.via})
+                                 "crc": int.from_bytes(enc[-2:], "big"),
+                                 "text": (msg.as_text() or "") if msg.type != V.LOCATION else "",
+                                 "body": bytes(msg.body).hex() if msg.type == V.LOCATION else "", "via": ev.via})
         except Exception as e:  # noqa: BLE001 - observation must never break reception
             self.last_error = f"vd observer: {type(e).__name__}: {e}"
 
@@ -155,11 +157,13 @@ class HostMessenger(Messenger):
                 matched = any(x.direction == "out" and x.wire_id == acked and x.peer in (peer, "@ALL") for x in self.messages)
                 self._emit("vd_ack", {"peer": peer, "acked": acked, "result": result, "dup": bool(dup), "for_us": for_us,
                                       "matched": matched, "via": via, "id": msg.id})
-            elif msg.type in (V.TEXT, V.STATUS):
+            elif msg.type in (V.TEXT, V.STATUS, V.LOCATION):
                 enc = msg.encode()
                 self._emit("vd_in", {"peer": peer, "id": msg.id, "type": msg.type, "ackreq": bool(msg.flags & V.F_ACKREQ),
                                      "for_us": for_us, "broadcast": target in (V.BROADCAST, 0), "dup": bool(dup),
-                                     "crc": int.from_bytes(enc[-2:], "big"), "text": msg.as_text() or "", "via": via})
+                                     "crc": int.from_bytes(enc[-2:], "big"),
+                                     "text": (msg.as_text() or "") if msg.type != V.LOCATION else "",
+                                     "body": bytes(msg.body).hex() if msg.type == V.LOCATION else "", "via": via})
         except Exception as e:  # noqa: BLE001 - observation must never break reception
             self.last_error = f"vd observer: {type(e).__name__}: {e}"
         return super()._handle_vd(src, lsf_dst, msg, dup, via)

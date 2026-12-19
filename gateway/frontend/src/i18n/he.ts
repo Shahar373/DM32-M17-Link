@@ -51,7 +51,7 @@ export const he: Record<Key, string> = {
   'perm.allow_tx': 'שידור', 'perm.allow_telegram': 'טלגרם', 'perm.allow_location': 'מיקום',
   'perm.allow_txHint': 'לאפשר שידור לתחנה זו', 'perm.allow_telegramHint': 'להעביר את התחנה לטלגרם',
   'perm.allow_locationHint': 'לשמור ולשתף את מיקום התחנה',
-  'pos.valid': 'עדכני', 'pos.stale': 'ישן', 'pos.lost': 'אבד', 'pos.missing': 'אין קליטת GPS', 'pos.title': 'עדכניות המיקום',
+  'pos.valid': 'עדכני', 'pos.stale': 'ישן', 'pos.lost': 'אבד', 'pos.missing': 'אין קליטת GPS', 'pos.title': 'עדכניות המיקום', 'pos.fixUnknown': 'זמן קליטה', 'pos.fixUnknownTitle': 'המכשיר לא שולח זמן קביעת מיקום: הגיל נמדד מרגע הקליטה בשער',
   'map.gateway': 'השער', 'map.noTiles': 'לא מותקנת מפה לא מקוונת: סמנים בלבד', 'map.offline': 'מפה לא מקוונת',
   'map.autoCenter': 'מרכוז אוטומטי', 'map.tracks': 'מסלולים', 'map.showTracks': 'הצגה', 'map.range': 'טווח זמן',
   'map.r15m': '15 דק׳', 'map.r1h': 'שעה', 'map.r6h': '6 שע׳', 'map.r24h': '24 שע׳', 'map.custom': 'מותאם', 'map.from': 'מ־', 'map.to': 'עד',
