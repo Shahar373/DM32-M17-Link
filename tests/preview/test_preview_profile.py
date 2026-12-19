@@ -37,7 +37,7 @@ def _profiles():
 # m17link-preview-next is the RC1 Preview plus post-RC1 fixes (docs/phase27a/HEBREW_NOTIFICATION_BUG.md)
 PREVIEW_FAMILY = ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable", "m17link-preview-reliable-dataonly")
 NEXT = ["CONFIG_M17LINK_OWN_M17_INBOX=y", "CONFIG_M17LINK_GW_META=y", "CONFIG_M17LINK_POSREP=y",
-        "CONFIG_M17LINK_RX_HOLD=y", "CONFIG_M17LINK_HOST_TX_IDLE=y"]
+        "CONFIG_M17LINK_RX_HOLD=y", "CONFIG_M17LINK_HOST_TX_IDLE=y", "CONFIG_M17LINK_STARTUP_TONE=y"]
 
 RC1 = ["CONFIG_M17LINK_AUDIO_TEST=3", "CONFIG_M17LINK_AUDIO_TEST_POOL=8192", "CONFIG_M17LINK_DEVDIAG=2",
        "M17LINK_PROFILE=m17link-preview"]
@@ -96,8 +96,19 @@ def test_other_profiles_unchanged(profile):
 def test_preview_next_is_preview_plus_post_rc1_switches():
     """post-RC1: m17link-preview-next = the RC1 Preview (unchanged) plus exactly the post-RC1 switches"""
     pv, nx = _vars("m17link-preview"), _vars("m17link-preview-next")
-    assert sorted(set(nx) - set(pv)) == sorted(NEXT + ["M17LINK_PROFILE=m17link-preview-next"])
-    assert sorted(set(pv) - set(nx)) == ["M17LINK_PROFILE=m17link-preview"]
+    # the boot experience (overlay 1675): RC2-next shows the original Phase 11 screen (CONFIG_M17LINK_BOOT=0), RC1 the Preview 1 one
+    assert sorted(set(nx) - set(pv)) == sorted(NEXT + ["M17LINK_PROFILE=m17link-preview-next", "CONFIG_M17LINK_BOOT=0"])
+    assert sorted(set(pv) - set(nx)) == ["CONFIG_M17LINK_BOOT=1", "M17LINK_PROFILE=m17link-preview"]
+
+
+def test_boot_experience_switches():
+    """RC1 keeps the Preview 1 screen and has no melody; RC2-next has the Phase 11 screen and melody D; both can be changed"""
+    rc1, nx = _vars("m17link-preview"), _vars("m17link-preview-next")
+    assert "CONFIG_M17LINK_BOOT=1" in rc1 and not any(x.startswith("CONFIG_M17LINK_STARTUP_TONE") for x in rc1)
+    assert "CONFIG_M17LINK_BOOT=0" in nx and "CONFIG_M17LINK_SPLASH=y" in nx and "CONFIG_M17LINK_SPLASH_MIN=y" in nx
+    assert "CONFIG_M17LINK_STARTUP_TONE=y" in nx
+    assert "CONFIG_M17LINK_STARTUP_TONE=n" in _vars("m17link-preview-next", M17LINK_STARTUP_TONE="n")
+    assert "CONFIG_M17LINK_BOOT=1" in _vars("m17link-preview-next", M17LINK_PREVIEW_BOOT="CONFIG_M17LINK_BOOT=1")
 
 
 def test_reliable_is_a_separate_profile():
@@ -123,6 +134,7 @@ def test_rc1_preview_has_no_post_rc1_switch():
     assert "CONFIG_M17LINK_OWN_M17_INBOX" not in v and "CONFIG_M17LINK_GW_META" not in v
     assert "CONFIG_M17LINK_POSREP" not in v
     assert "CONFIG_M17LINK_RX_HOLD" not in v and "CONFIG_M17LINK_HOST_TX_IDLE" not in v
+    assert "CONFIG_M17LINK_STARTUP_TONE" not in v
     assert "CONFIG_M17LINK_RELIABLE" not in v
 
 
