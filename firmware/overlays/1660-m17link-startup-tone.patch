@@ -1,11 +1,11 @@
 diff --git a/config/features.mk b/config/features.mk
-index 1aa188a..92f88b1 100644
+index 8f0b003..300d546 100644
 --- a/config/features.mk
 +++ b/config/features.mk
-@@ -658,6 +658,12 @@ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_RX_HOLD)),-DCONFIG_M17LINK_RX_H
- # when on, so that images built without it stay byte for byte as before
- CONFIG_M17LINK_HOST_TX_IDLE ?= n
- FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_HOST_TX_IDLE)),-DHRC_HOST_TX_IDLE_MS=2u)
+@@ -664,6 +664,12 @@ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_HOST_TX_IDLE)),-DHRC_HOST_TX_ID
+ # Experimental, off by default. Needs CONFIG_M17LINK_APPS and CONFIG_M17LINK_MENU
+ CONFIG_M17LINK_RELIABLE ?= n
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_RELIABLE)),-DCONFIG_M17LINK_RELIABLE=1 -DM17L_RELIABLE=1)
 +# DM32-M17-Link (RC2-next, overlay 1660): the start-up melody (docs/post-rc1/BOOT_EXPERIENCE.md). One short tone sequence, "D, Signature"
 +# (six tones, 1.8 s), played once at power-up through the radio's own beep engine: not blocking, no stored audio. It follows
 +# Settings > Sound (a beep level of 0 is silent) and the volume, stops at the first PTT or received signal, and yields to any
@@ -16,12 +16,12 @@ index 1aa188a..92f88b1 100644
  # debug link's view section m17_csma (core/radio/m17link_csma_diag.h). Observation only; defined only when on so that
  # images built without it stay byte for byte as before
 diff --git a/core/config.h b/core/config.h
-index 18e3b96..8df0db8 100644
+index edd049f..6e2b7e2 100644
 --- a/core/config.h
 +++ b/core/config.h
-@@ -470,6 +470,12 @@
- #if CONFIG_M17LINK_POSREP && CONFIG_M17LINK_RX_ONLY
- #error "CONFIG_M17LINK_POSREP transmits: not in an RX-only image"
+@@ -479,6 +479,12 @@
+ #if CONFIG_M17LINK_RELIABLE && CONFIG_M17LINK_RX_ONLY
+ #error "CONFIG_M17LINK_RELIABLE transmits: not in an RX-only image"
  #endif
 +#ifndef CONFIG_M17LINK_STARTUP_TONE
 +#define CONFIG_M17LINK_STARTUP_TONE	0
