@@ -227,6 +227,9 @@ void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_
 #if M17L_RX_HOLD
     c.capabilities |= M17L_CAP_SESSION_HOLD;
 #endif
+#if defined(M17L_RELIABLE) && M17L_RELIABLE   /* CONFIG_M17LINK_RELIABLE: other images never claim the bit */
+    c.capabilities |= M17L_CAP_RELIABLE;
+#endif
     m17_tnc_init(&p->tnc, &hal, &c);
     if (p->ops.station) {
         uint64_t own = 0; uint8_t can = 0;

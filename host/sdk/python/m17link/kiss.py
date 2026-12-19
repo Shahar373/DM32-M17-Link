@@ -232,6 +232,9 @@ META_RSSI_UNKNOWN, META_QUALITY_UNKNOWN = 0x7F, 0xFF
 # radio keeps the session open until the stream it is receiving has ended and reached the host. A host that sees this
 # bit never needs to write to the radio during a received call. TX rights still lapse after 30 s of host silence
 CAP_SESSION_HOLD = 1 << 11
+# Reliable messaging (capability RELIABLE, bit 12; post-RC1, KISS_INTERFACE.md 2.6): the radio repeats only the messages of
+# its own messenger. A packet the host sends is aired once and never repeated by the radio
+CAP_RELIABLE = 1 << 12
 STATUS_V1_LEN = 27
 STATUS_EXT_VERSION = 1             # the oldest extension layout this parser accepts
 STATUS_EXT_LEN = 12                # v1: ext_version, flags, zero_fill u32, tx_completed u32, channel_can, last_refusal

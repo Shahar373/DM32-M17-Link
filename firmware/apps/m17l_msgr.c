@@ -452,6 +452,8 @@ static void rel_ack_schedule(m17l_msgr_t *m, uint64_t dst, uint16_t id, uint8_t 
     free_slot->due_ms = t + M17L_REL_ACK_DELAY_MS + (uint32_t)(id & 3u) * 100u;
 }
 
+void m17l_msgr_set_host_owner(m17l_msgr_t *m, bool owned) { m->host_owner = owned; }
+
 bool m17l_msgr_reliable_busy(const m17l_msgr_t *m)
 {
     if (m->ack_tok != 0)
@@ -898,7 +900,9 @@ static void handle(m17l_msgr_t *m, uint64_t src, uint64_t lsf_dst, const m17l_vd
     /* Addressed to this radio only: a broadcast (or another station's message heard in passing) is never acknowledged.
      * An independent packet, not the next voice transmission; a repeat (the first acknowledgement was lost) is
      * acknowledged again, without a second inbox entry */
-    if ((msg->flags & M17L_VD_F_ACKREQ) && m->set.receipts && src != 0 && own(m) != 0 && target == own(m)) {
+    if ((msg->flags & M17L_VD_F_ACKREQ) && m->set.receipts && src != 0 && own(m) != 0 && target == own(m) && m->host_owner) {
+        m->rel.ack_host_owned++;        /* one acknowledger per message: the gateway's (RELIABLE_MESSAGING.md 8.4) */
+    } else if ((msg->flags & M17L_VD_F_ACKREQ) && m->set.receipts && src != 0 && own(m) != 0 && target == own(m)) {
         uint8_t result = dup ? M17L_VD_ACK_DUP : M17L_VD_ACK_OK;
         char chk[M17L_MSGR_TEXT + 1];
         if (!dup && msg->type == M17L_VD_TEXT && !m17l_vd_get_text(msg, chk, sizeof chk))

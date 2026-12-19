@@ -267,3 +267,14 @@ Why: [NOISE_FLOOR_ESTIMATOR.md](NOISE_FLOOR_ESTIMATOR.md). SYNTHETIC/HOST eviden
   the reference and the AFC background and the channel reads UNKNOWN for about 0.13 s. A common-mode step of more than
   4 dB for 3 segments does the same automatically. An increment of `floor_resets` that the gateway did not cause is worth logging.
 * `ActivityDetector(min_energy_segments=2)`: energy needs two consecutive energetic segments (8 ms at 1 MS/s).
+
+## 11. Reliable messaging interface and receiver fixes (contract v1.4, additive)
+
+* New: the `ack` event, `vd_dst`/`vd_crc`/`vd_repeat` on `packet`, opt-in `vd_repeats="report"`, `modem_tx.vd_text_wire`/`vd_ack_wire`
+  and `M17Transmitter.vd_text`/`vd_ack` (R-SDR-1, R-TX-1). The SDR layer is never a retry owner. Full text:
+  [RELIABLE_MESSAGING_INTERFACE.md](RELIABLE_MESSAGING_INTERFACE.md).
+* Fixed (IR-S4-8): a digital-zero gap (or any silence the next burst's skirts outshine) no longer makes the level-step relearn fire in
+  the middle of the next call's preamble. The second call is no longer lost. See [NOISE_FLOOR_ESTIMATOR.md](NOISE_FLOOR_ESTIMATOR.md) §6.
+* Fixed: a steady non-M17 carrier longer than ~1 s no longer leaves the channel falsely BUSY for the rest of the session (the
+  AFC's adopted background was a single noisy periodogram). Detection during the carrier is unchanged: never IDLE while it is on air.
+* `floor_resets` and `afc_background_adopted` remain the counters to log.

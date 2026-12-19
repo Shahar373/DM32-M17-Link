@@ -242,6 +242,14 @@ static bool g_battery(void *ctx, m17l_vd_battery_t *out)
 	return true;
 }
 
+#if CONFIG_M17LINK_RELIABLE
+static bool g_host_gateway(void *ctx)
+{
+	(void)ctx;
+	return m17link_host_gateway();
+}
+#endif
+
 static bool g_voice_tx(void *ctx)
 {
 	(void)ctx;
@@ -464,6 +472,9 @@ static __attribute__((noinline)) void apps_start(void)
 	o.location = g_location;
 	o.battery = g_battery;
 	o.voice_tx_1600 = g_voice_tx;
+#if CONFIG_M17LINK_RELIABLE
+	o.host_gateway = g_host_gateway;
+#endif
 	o.rssi = g_rssi;
 #if CONFIG_M17LINK_POSREP
 	o.posrep_fix = p_fix;

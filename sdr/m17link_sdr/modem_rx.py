@@ -425,9 +425,10 @@ class ModemReceiver:
 
     STEP_DB = 4.0           # a reference level this far from the tracked floor ...
     STEP_SEGMENTS = 3       # ... for this many segments in a row is a common-mode level step (gain / AGC)
+    SIGNAL_OVER_REF = 3.0   # window power per bin above this many times the reference floor is a signal, not a level step
     SETTLE_SEGMENTS = 32    # segments (about 0.13 s) the channel reads UNKNOWN while the floor is learned again
 
-    def _track_level_step(self, floor: float) -> None:
+    def _track_level_step(self, floor: float, winsum: float = 0.0) -> None:
         """The receive gain moved (the Pluto's slow_attack AGC does this on its own): every level, reference and window,
         moves together. The tracked floor and a held AFC state are then stale (they would read the new noise as a
         carrier for as long as the AFC needs to adopt it as background), so relearn at once. The channel reads UNKNOWN
@@ -435,6 +436,14 @@ class ModemReceiver:
         adopted as noise after the settle time: ``floor_resets`` counts these so the caller can see them."""
         fb = self.fe.floor_bin
         if fb is None or not self.fe.ref_ok or floor <= 0 or fb <= 0:
+            self._step_run = 0
+            return
+        # A gain step moves the reference AND the channel window together: the window still reads like the noise around
+        # it. A transmission arriving moves the window far above the reference (the reference bands lie outside the
+        # signal's own spectrum; only its skirts reach them). IR-S4-8: after a digital-zero gap the skirts of the next
+        # burst alone raised the reference by tens of dB, which looked like a level step, and the receiver reset itself in
+        # the middle of the burst's preamble. A window clearly above its own reference is a signal, never a level step.
+        if winsum > self.SIGNAL_OVER_REF * self.fe.win_n * floor:
             self._step_run = 0
             return
         if abs(10 * math.log10(floor / fb)) > self.STEP_DB:
@@ -489,7 +498,7 @@ class ModemReceiver:
         self.seg_pos += fe.nfft
         self.m["segments"] += 1
         if fe.estimator == "passband":
-            self._track_level_step(floor)
+            self._track_level_step(floor, winsum)
         self.m["floor_reliable"] = bool(fe.ref_ok) and self._settle == 0
         if self._settle:
             self._settle -= 1
@@ -518,6 +527,20 @@ class ModemReceiver:
             self._afc(p, nf, seg_start)
         for fn in self.segment_listeners:
             fn(self.seg_pos, energetic, self.m)
+
+    BG_SMOOTH_BINS = 9      # width (bins) of the boxcar applied to a snapshot adopted as background
+
+    @classmethod
+    def _smooth_bg(cls, pw: np.ndarray) -> np.ndarray:
+        """A background adopted from ONE 4 ms segment is a periodogram: every bin is an exponential variate, so the
+        ratio ``mean(pw / bg)`` of later noise against it is inflated (E[1/chi2] is unbounded) and noise alone keeps
+        re-triggering the AFC for seconds after a long carrier has gone. Smoothing over a few bins keeps the carrier's
+        shape and removes the per-bin scatter (long-carrier finding of the offline integration tests)."""
+        k = cls.BG_SMOOTH_BINS
+        if k <= 1 or len(pw) < 2 * k:
+            return pw.copy()
+        pad = np.concatenate([pw[:k // 2][::-1], pw, pw[-(k // 2):][::-1]])
+        return np.convolve(pad, np.ones(k) / k, mode="valid")[:len(pw)]
 
     def _afc(self, p: np.ndarray, nf: float, seg_start: int) -> None:
         """idle -> acquiring (energy for 2 segments) -> holding (estimate applied) -> idle (quiet for hang_s).
@@ -568,7 +591,7 @@ class ModemReceiver:
                     self._reacquired += 1
                 else:
                     # energy that never produced an M17 sync: background (e.g. a steady adjacent signal)
-                    fe.bg = pw.copy()
+                    fe.bg = self._smooth_bg(pw)
                     self.m["afc_background_adopted"] = self.m.get("afc_background_adopted", 0) + 1
                     self._afc_state, self._burst, self._acc, self._run = "idle", False, None, 0
                     if self.cfo_applied != self.prior:
