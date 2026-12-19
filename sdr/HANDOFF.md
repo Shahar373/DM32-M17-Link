@@ -96,5 +96,21 @@ Template from `docs/development/PARALLEL_SESSIONS.md`. The other sessions runnin
 - **Integration requests for other owners:** Gateway: replace `refmodel.LbtScheduler` with the real scheduler, call `notify_gain_change()` after gain writes (already wired), treat UNKNOWN as busy. Reliable messaging / data-only-voice: run `test_reliable_messaging.py` against the real `ReliabilityPort` when PR #39 merges.
 - **Hot files touched:** none outside `sdr/` (STATUS.md unchanged: no component state changed beyond SYNTHETIC/HOST evidence).
 - **Hardware checks needed before validated:** see `sdr/docs/HARDWARE_VALIDATION_CHECKLIST.md` (all PENDING).
-- **Known finding:** a steady non-M17 carrier > ~1 s is adopted as AFC background and the detector flickers busy for seconds after it ends (busy-side, safe); see `docs/OFFLINE_INTEGRATION_TESTS.md`.
+- **Known finding:** a steady non-M17 carrier > ~1 s is adopted as AFC background and the detector flickers busy for seconds after it ends (busy-side, safe); see `docs/OFFLINE_INTEGRATION_TESTS.md`.  (Fixed in the follow-up branch `feature/sdr-reliable-interop`.)
 - **Next step:** repair the Pluto; run checklist rows 0–5 under supervision; then rows 6–10.
+
+## Hand-off: SDR session, round "reliable messaging interoperability + receiver correctness" (PARALLEL_SESSIONS.md template)
+
+- **Branch and last commit:** `feature/sdr-reliable-interop` (on develop after PR #43 and PR #40 merged); PR to `develop`, not merged by the author.
+- **Done (label):**
+  - R-SDR-1: `ack` event, wire id / CRC / DST preserved, opt-in `vd_repeats="report"`, duplicate and late ACK delivered: **SYNTHETIC/SIMULATION**.
+  - R-TX-1: `vd_text_wire`/`vd_ack_wire`, `M17Transmitter.vd_text`/`vd_ack`, byte- and sample-identical retries, **no retry owner in the SDR layer**: **SYNTHETIC**.
+  - IR-S4-8 reproduced (digital-zero gap lost the second call) and fixed (level-step gate); long non-M17 carrier false BUSY fixed (smoothed AFC background); never false IDLE: **SYNTHETIC/HOST**.
+  - Real Gateway code (PR #23 checkout via `M17LINK_VGW_DIR`, read-only): `AckResponder`, `acknowledged_wire`, `RxFrame` accept the SDR output: **SIMULATION**.
+  - Paired old/new receiver comparison: outcomes identical in all 1680 sweep trials, 0 wrong payloads: **SYNTHETIC/HOST**.
+- **Not done / blocked:** every hardware check (Pluto USB damaged); real firmware ACK over the air; Gateway-side adoption (PR #23 unmerged) of `vd_repeats="report"`, the `ack` event mapping and the `signal` dict wrapping; clean CPU measurement on a Pi.
+- **Tests run:** `sdr/tests tests/sdr` (375 passed, 3 skipped), `sdr/tests/offline_integration` with and without `M17LINK_VGW_DIR`; `check_links.py`.
+- **Contracts changed:** `GATEWAY_INTEGRATION_CONTRACT.md` §11 v1.4 (additive).
+- **Integration requests:** Gateway owner: enable `vd_repeats="report"` with `messaging.reliable.enabled`, wrap `signal` into `SignalReport`, map the `ack` event, own all retries. Data-only-voice owner: `KNOWN_ISSUES` 17 / IR-S4-8 is fixed on the SDR side; the test docstring can be updated (PR #39 files not edited here).
+- **Hot files touched:** none outside `sdr/`.
+- **Next step:** repair the Pluto, run the checklist rows under supervision.
