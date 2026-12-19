@@ -108,6 +108,21 @@ class VoiceService:
         return None
 
     # ---- inbound --------------------------------------------------------------------------------------------
+    @staticmethod
+    def _with_rx_loss(stats: dict, f: RxFrame) -> dict:
+        """G-3: the receiver hands the engine a stream whose missing frames are already concealed in place (timing kept), so
+        the engine cannot see the loss. What the receiver observed is carried into the record: ``lost`` counts the frames that
+        never arrived (what the engine reported is kept as ``engine_lost``), ``untrusted`` the frames it did not trust."""
+        rx = f.voice_rx
+        if not rx:
+            return stats
+        stats["engine_lost"] = stats.get("lost", 0)
+        stats["lost"] = int(rx.get("frames_missing", 0)) + int(stats["engine_lost"])
+        stats["untrusted"] = int(rx.get("frames_untrusted", 0))
+        stats["rx"] = {k: rx.get(k) for k in ("frames_span", "frames_ok", "frames_untrusted", "frames_missing", "duplicates",
+                                              "out_of_order", "eos_seen", "end_reason", "fec_corrected_mean")}
+        return stats
+
     def inbound(self, f: RxFrame) -> dict | None:
         src = f.src.upper()
         mode = f.voice_mode or 3200
@@ -121,7 +136,8 @@ class VoiceService:
         self._write(c2, f.voice_frames)
         row = {"id": vid, "direction": "in", "station_id": src, "origin": "radio", "state": RECEIVED,
                "created_at": f.rx_time, "updated_at": now, "codec_mode": mode, "c2_path": c2,
-               "evidence": json.dumps({"raw_id": f.raw_id, "rx": f.signal.to_dict(), "dst": f.dst}),
+               "evidence": json.dumps({"raw_id": f.raw_id, "rx": f.signal.to_dict(), "dst": f.dst}
+                                  | ({"receiver": f.voice_rx} if f.voice_rx else {})),
                "simulated": int(f.simulated)}
         if self.engine is not None:
             try:
@@ -130,7 +146,7 @@ class VoiceService:
                 row.update(ogg_path=self._path(vid, "ogg"), duration_s=round(r.seconds, 2),
                            frames=len(f.voice_frames) // (self.codec.geometry(mode)[1] if self.codec.available else 8), peaks=json.dumps(peaks(r.pcm)))
                 ev = json.loads(row["evidence"])
-                ev["engine"] = {"name": "dv", "stats": r.stats}
+                ev["engine"] = {"name": "dv", "stats": self._with_rx_loss(dict(r.stats), f)}
                 row["evidence"] = json.dumps(ev)
             except EngineRejected as e:
                 if e.reason == "too_short":

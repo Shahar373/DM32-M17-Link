@@ -506,7 +506,7 @@ class M17Demodulator:
         self.voice_stats.append(st)
         self.voice_streams += 1
         sig = self._sig(None, None)
-        self.on_frame(RxFrame("voice", s.src, s.dst, voice_frames=codec, voice_mode=s.mode, signal=sig,
+        self.on_frame(RxFrame("voice", s.src, s.dst, voice_frames=codec, voice_mode=s.mode, signal=sig, voice_rx=dict(st),
                               rx_time=s.started_wall, can=s.can, simulated=self.simulated,
                               raw_id=f"voice:{s.src}:{int(s.started_wall * 1000)}"))
 

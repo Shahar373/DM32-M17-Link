@@ -137,6 +137,7 @@ class RxFrame:
     payload: bytes = b""                     # raw packet payload / VD body
     voice_frames: bytes = b""                # Codec 2 frames, concatenated
     voice_mode: int | None = None
+    voice_rx: dict | None = None             # what the receiver observed of this stream: frames_ok / missing / untrusted, duplicates ...
     location: dict | None = None             # m17link.location fields (lat, lon, alt_m, ...)
     vd_id: int | None = None
     ack_for: int | None = None               # a VD ACK: the wire id it acknowledges
