@@ -60,6 +60,8 @@ typedef struct {
 
 // UI task (any task): a snapshot, the operator's answer, disarm, and the TNC choice when APRS is built too
 void m17link_host_status(m17link_host_status_t *out);
+// A host session is open and the host declared the gateway role (KISS GET_INFO argument). Any task
+bool m17link_host_gateway(void);
 void m17link_host_confirm(bool allow);
 void m17link_host_disarm(void);
 // The operator cancels a host transfer on the radio: the stream stops, or its drain after the EOS frame; the result
