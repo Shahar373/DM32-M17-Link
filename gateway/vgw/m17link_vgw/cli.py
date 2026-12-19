@@ -47,7 +47,7 @@ def serve(cfg, *, static_dir: str | None = None, simulated_dm32: bool = False, d
         from .radio.dm32.simulated import Dm32SimBackend
         # SIMULATED firmware generations: plain = the Phase 10 radio (no role, no bit 12/13); reliable = bits 10 + 12 (PR #45);
         # roles = + DEVICE_STATUS bit 13 and the operator-selected role (PR #50/#51)
-        fw = {"plain": None, "reliable": {}, "roles": {"device_status": True, "device_role": 0}}[dm32_fw]  # the operator starts on Handheld
+        fw = {"plain": None, "reliable": {}, "roles": {"device_status": True, "device_role": 0, "identity": True}}[dm32_fw]  # the operator starts on Handheld
         backend = Dm32SimBackend(cfg, firmware=fw)
     gw = Gateway(cfg, backend=backend)
     app = create_app(gw, static_dir=static_dir)

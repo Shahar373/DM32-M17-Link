@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-from test_dm32_reliable import FIELD, build, owner_is
+from test_dm32_reliable import FIELD, build, owner_is, send, state
 from vgw_fakes import wait_for
 
 from m17link_vgw.radio.dm32 import mgmt
@@ -174,5 +174,45 @@ async def test_firmware_that_is_not_m17link_is_unsupported_not_online(make_cfg):
         await wait_for(lambda: snap(be)["state"]["link"] == "unsupported_firmware", timeout=15, what="unsupported firmware")
         s = snap(be)
         assert s["serial"]["connected"] is False and s["identity"]["supported"] is False and s["identity"]["problem"]
+    finally:
+        await gw.stop()
+
+
+# ---- PR #53: message identity and receipt evidence (93-byte record) --------------------------------------------------------
+async def test_the_93_byte_record_shows_the_message_identity_the_radio_was_handed_never_aired_or_delivered(make_cfg):
+    gw, be, field = await build(make_cfg, "ident", fw={"device_status": True, "device_role": 1, "identity": True})
+    try:
+        await fast(be)
+        await owner_is(be, "gateway")
+        mid = send(gw)
+        await wait_for(lambda: state(gw, mid) == "ACKNOWLEDGED", timeout=20, what="ACKNOWLEDGED")
+        wire = gw.messages.get(mid)["evidence"]["reliable"]["wire_id"]
+        await wait_for(lambda: be.device["rec"] is not None and be.device["rec"].length == 93
+                       and be.device["rec"].to_view()["last_receipt"] not in (None, {"heard": False}), timeout=15, what="a 93-byte record with a receipt")
+        s = snap(be)
+        rec = s["device"]["record"]
+        assert rec["record_bytes"] == 93
+        hp = rec["last_host_packet"]
+        assert hp["vd_id"] == wire and hp["queued"] is True and hp["aired"] is None and hp["delivered"] is None
+        assert rec["last_receipt"]["acked_id"] == wire and rec["last_receipt"]["result"] == "ok"
+        chk = s["device"]["identity_check"]
+        assert chk["agree"] is True and chk["gateway_last"]["vd_id"] == wire
+        assert "not transmitted" in chk["meaning"]
+        assert gw.messages.get(mid)["state"] == "ACKNOWLEDGED"                    # only the receipt, never the queued flag, decides this
+    finally:
+        await gw.stop()
+
+
+async def test_an_older_74_byte_radio_leaves_identity_unknown_and_the_check_unknown(make_cfg):
+    gw, be, field = await build(make_cfg, "ident74", fw={"device_status": True, "device_role": 1})
+    try:
+        await fast(be)
+        await owner_is(be, "gateway")
+        mid = send(gw)
+        await wait_for(lambda: state(gw, mid) == "ACKNOWLEDGED", timeout=20, what="ACKNOWLEDGED")
+        await wait_for(lambda: be.device["rec"] is not None, timeout=10, what="a record")
+        s = snap(be)
+        assert s["device"]["record"]["record_bytes"] == 74 and s["device"]["record"]["last_host_packet"] is None
+        assert s["device"]["identity_check"]["agree"] is None
     finally:
         await gw.stop()

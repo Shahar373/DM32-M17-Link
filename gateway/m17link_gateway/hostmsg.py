@@ -54,6 +54,11 @@ class HostMessenger(Messenger):
         return m.local
 
     def _transmit(self, m, now):                        # noqa: ANN001
+        self._transmit_inner(m, now)
+        if m.state == State.SENDING and getattr(m, "wire_id", None):   # handed to the radio: remember it for the identity cross-check
+            self.last_host_vd = (V.ACK if m.kind == "receipt" else V.TEXT, int(m.wire_id), time.time())
+
+    def _transmit_inner(self, m, now):                  # noqa: ANN001
         res = getattr(m, "ack_result", None)
         if m.kind != "receipt" or res is None or res == V.ACK_OK:
             return super()._transmit(m, now)
@@ -81,6 +86,7 @@ class HostMessenger(Messenger):
 
     # ---- observation -----------------------------------------------------------------------------------------------
     rx_meta: dict | None = None
+    last_host_vd: tuple | None = None
     rx_meta_count = 0
 
     def _on_event(self, ev) -> None:  # noqa: ANN001

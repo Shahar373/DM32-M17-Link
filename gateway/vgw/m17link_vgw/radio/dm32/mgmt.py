@@ -58,6 +58,18 @@ def features(caps: int, status: dict, connected: bool, *, role_declared: bool, r
     ]
 
 
+def identity_check(gw_last: tuple | None, rec) -> dict:  # noqa: ANN001
+    """Does the radio's "latest host packet" carry the message id the Gateway handed over last? ``agree`` is None whenever either
+    side is unknown. Agreement means the radio QUEUED that very message id; it never means aired or delivered."""
+    hp = rec.to_view()["last_host_packet"] if rec is not None else None
+    out = {"gateway_last": None if gw_last is None else {"vd_type": gw_last[0], "vd_id": gw_last[1]},
+           "radio_last": None if hp is None else {"vd_type": hp["vd_type"], "vd_id": hp["vd_id"], "queued": hp["queued"]},
+           "agree": None, "meaning": "agreement = the radio was handed that exact message id; not transmitted, not delivered"}
+    if gw_last is not None and hp is not None and hp["vd_id"] is not None:
+        out["agree"] = (gw_last[0], gw_last[1]) == (hp["vd_type"], hp["vd_id"])
+    return out
+
+
 def classify(be, caps: int, connected: bool, stale: bool) -> dict:
     """One honest classification of the link and one of the device role, from what the radio reported (never from config).
 
@@ -149,6 +161,7 @@ def snapshot(be) -> dict:
                    "age_s": round(now - be.device["wall"], 1) if be.device["wall"] else None, "fresh": be.device_fresh(),
                    "error": be.device["error"] or None, "polls": be.device["polls"], "errors": be.device["errors"],
                    "refused": be.device["refused"], "poll_every_s": be.DEVICE_POLL_S,
+                   "identity_check": identity_check(snap.get("last_host_vd"), be.device["rec"] if be.device_fresh() else None),
                    "note": "read-only GET_DEVICE; a field without its valid bit is UNKNOWN (None), never a default"},
     }
     rm = snap.get("rx_meta")

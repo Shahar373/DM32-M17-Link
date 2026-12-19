@@ -378,7 +378,7 @@ class RadioAdapter:
     def snapshot(self) -> dict:
         st = self.state.status
         return {"connection": self.state.connection, "since": self.state.since, "transport": self.describe,
-                "simulated": self.simulated, "callsign": self.callsign, "info": self.info.to_dict(), "host_role": self.info.host_role, "rx_meta": self.m.rx_meta, "rx_meta_count": self.m.rx_meta_count,
+                "simulated": self.simulated, "callsign": self.callsign, "info": self.info.to_dict(), "host_role": self.info.host_role, "rx_meta": self.m.rx_meta, "last_host_vd": self.m.last_host_vd, "rx_meta_count": self.m.rx_meta_count,
                 "armed": self.armed, "arm_pending": bool(st.get("arm_pending")), "tx_inhibit": self.tx_inhibit,
                 "on_air": st.get("on_air"), "channel_can": st.get("channel_can", self.info.channel_can),
                 "status_ext": st.get("status_ext", 0), "stale": self.stale,

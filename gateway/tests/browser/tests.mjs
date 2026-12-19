@@ -700,6 +700,23 @@ test('DM32 connection states (desktop English, SIMULATED): cable disconnect, rec
   } finally { await be.stop(); }
 });
 
+test('DM32 93-byte record (desktop English, SIMULATED): size, identity block unknown until a packet exists, never "delivered"', async () => {
+  const be = await startBackend({ extra: ['--dm32', '--dm32-fw', 'roles'] });
+  try {
+    const p = await dm32Page(be, { lang: 'en', ctx: {} });
+    await p.getByTestId('sim-fast').click();
+    await until(async () => (await linkOf(p)) === 'healthy', 'healthy', 25000);
+    await until(async () => (await p.getByTestId('dm32-rec-record_bytes').count()) > 0, 'record size row', 15000);
+    assert((await p.getByTestId('dm32-rec-record_bytes').innerText()).includes('93'), '93-byte record');
+    assert((await p.getByTestId('dm32-rec-identity_check').getAttribute('data-unknown')) === '1', 'identity cross-check unknown before any host packet');
+    const api = await apiCall(be.base, 'GET', '/radio/dm32');
+    assert(api.device.identity_check.agree === null && api.device.record.last_receipt.heard === false, 'API agrees: no receipt heard');
+    assert(!/delivered/i.test(await p.getByTestId('dm32-device-record').innerText()) || /not delivered/i.test(await p.getByTestId('dm32-device-record').innerText()), 'never claims delivery');
+    assert(p.errors.length === 0, `page errors: ${p.errors.join('; ')}`);
+    await close(p);
+  } finally { await be.stop(); }
+});
+
 test('DM32 incomplete answers and older firmware (desktop English, SIMULATED): unknown, never a default or a fake online state', async () => {
   const be = await startBackend({ extra: ['--dm32', '--dm32-fw', 'roles'] });
   try {

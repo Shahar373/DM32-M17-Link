@@ -93,7 +93,11 @@ export function Dm32Card() {
                 {([['role', rec.role], ['authorization', rec.authorization], ['session', rec.session], ['channel', rec.channel], ['tx_inhibit', rec.tx_inhibit],
                   ['host_role_declared', rec.host_role_declared], ['ack_owner', rec.ack_owner], ['link', rec.link],
                   ['link_why', Array.isArray(rec.link_why) ? rec.link_why.join(', ') || null : rec.link_why], ['host_role_lost', rec.host_role_lost],
-                  ['role_switches', rec.role_switches], ['rights_dropped', rec.rights_dropped]] as [string, unknown][]).map(([k, v]) => (
+                  ['role_switches', rec.role_switches], ['rights_dropped', rec.rights_dropped],
+                  ['record_bytes', rec.record_bytes],
+                  ['host_packet', rec.last_host_packet ? `#${rec.last_host_packet.vd_id ?? '—'}: ${rec.last_host_packet.queued ? t('dm32.queuedOnly') : String(rec.last_host_packet.result ?? rec.last_host_packet.result_code)}` : null],
+                  ['receipt', rec.last_receipt ? (rec.last_receipt.heard ? `#${rec.last_receipt.acked_id}: ${rec.last_receipt.result ?? rec.last_receipt.result_code}${rec.last_receipt.age_ms != null ? ` (${rec.last_receipt.age_ms} ms)` : ''}` : t('dm32.noReceipt')) : null],
+                  ['identity_check', dev.identity_check?.agree == null ? null : dev.identity_check.agree ? t('dm32.idAgree') : t('dm32.idDisagree')]] as [string, unknown][]).map(([k, v]) => (
                   <><dt key={`k${k}`}>{t(`dm32.rec.${k}` as never)}</dt><dd key={`v${k}`} data-testid={`dm32-rec-${k}`} data-unknown={v == null ? '1' : '0'}>{v == null ? <span className="text-faint">{t('dm32.unknown')}</span> : <Ltr>{String(v)}</Ltr>}</dd></>))}
               </dl>
             )}

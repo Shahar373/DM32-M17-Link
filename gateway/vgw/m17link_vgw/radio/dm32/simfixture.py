@@ -11,7 +11,7 @@ from m17link import kiss as K
 
 
 def install(radio, *, reliable: bool = True, gateway_meta: bool = True, role_echo: bool = True, gw_ext: int = 1,
-            device_status: bool = False, device_role: int = 1) -> None:
+            device_status: bool = False, device_role: int = 1, identity: bool = False) -> None:
     """``reliable=False, gateway_meta=False`` is an older firmware (bits absent); ``role_echo=False`` is a radio that has the bits
     but never echoes the role (a broken build): the Gateway must not claim ownership then."""
     radio.host_role = 0
@@ -20,6 +20,39 @@ def install(radio, *, reliable: bool = True, gateway_meta: bool = True, role_ech
     radio.dev_polls = 0
     radio.role_log = []                                # every role byte the host sent (tests assert on it)
     base_caps, base_ctl = radio._caps, radio._on_control
+    radio.last_host_pkt = (0, 0, 0, 0, 0)               # packet_id, result, refusal, vd_type, vd_id (what PR #53 reports)
+    radio.last_rxack = None                              # (result, acked id, src, heard at)
+    if identity:
+        from m17link import vdata as V
+        base_hp, base_rx = radio._host_packet, radio._rx
+
+        def host_packet(p, now):  # noqa: ANN001
+            before = (radio.c.packet_id, radio.c.packet_result, radio.c.packet_refusal)
+            base_hp(p, now)
+            after = (radio.c.packet_id, radio.c.packet_result, radio.c.packet_refusal)
+            if after != before or radio.c.packet_id != before[0]:
+                body = p[K.LSF_LEN:-2]
+                vt = vid = 0
+                try:
+                    if body[:1] == b"\x00":
+                        m = V.decode(body[1:])
+                        vt, vid = m.type, m.id
+                except Exception:  # noqa: BLE001
+                    pass
+                radio.last_host_pkt = (radio.c.packet_id, radio.c.packet_result, radio.c.packet_refusal, vt, vid)
+
+        def rx(kind, kw, t):  # noqa: ANN001
+            base_rx(kind, kw, t)
+            if kind == "packet" and not kw.get("corrupt"):
+                try:
+                    body = kw["body"]
+                    if body[:1] == b"\x00":
+                        m = V.decode(body[1:])
+                        if m.type == V.ACK:
+                            radio.last_rxack = (m.body[2], int.from_bytes(m.body[0:2], "big"), int.from_bytes(kw["lsf"][6:12], "big"), t)
+                except Exception:  # noqa: BLE001
+                    pass
+        radio._host_packet, radio._rx = host_packet, rx
 
     def caps() -> int:
         c = base_caps()
@@ -59,7 +92,12 @@ def install(radio, *, reliable: bool = True, gateway_meta: bool = True, role_ech
         if req.args:
             return radio._reply(req, error=K.ERR_BAD_LENGTH)
         mism = int((radio.device_role == 1) != (radio.host_role == 1))
-        rec = D.pack(valid=0x7F, role=radio.device_role, auth=2 if radio.armed else 0, flags=1 | (16 if radio.inhibit else 0),
+        extra = {}
+        if identity and m != "short":
+            ra = radio.last_rxack
+            age = 0xFFFFFFFF if ra is None else int(max(0.0, radio.medium.clock() - ra[3]) * 1000)
+            extra = dict(host_pkt=radio.last_host_pkt, rxack=(0xFF, 0, 0, 0xFFFFFFFF) if ra is None else (ra[0], ra[1], ra[2], age))
+        rec = D.pack(**extra, valid=0x1FF if extra else 0x7F, role=radio.device_role, auth=2 if radio.armed else 0, flags=1 | (16 if radio.inhibit else 0),
                      host_role=radio.host_role, caps=caps(), ack_owner=int(radio.host_role == 1), link=2 if mism else 1,
                      link_why=mism, counters={"tx_packets": radio.c.tx_bursts}, short=(m == "short"))
         if m == "incomplete":
