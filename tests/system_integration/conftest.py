@@ -19,6 +19,8 @@ def pytest_collection_modifyitems(config, items):
         return
     skip = pytest.mark.skip(reason="SI_TREE not set to a built composite tree (tools/system_integration/build_composite.sh)")
     for it in items:
+        if it.module.__name__.endswith("test_guard"):
+            continue                                  # the junit guard test needs no tree
         it.add_marker(skip)
 
 

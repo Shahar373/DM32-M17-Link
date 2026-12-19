@@ -37,7 +37,9 @@ def load(reliable: bool):
     apps = tree() / "firmware/apps"
     tag = hashlib.sha1(f"{key}".encode()).hexdigest()[:8]
     out = pathlib.Path(tempfile.gettempdir()) / f"fwnode_{tag}.so"
-    cmd = ["gcc", "-shared", "-fPIC", "-O1", "-std=gnu11", f"-DM17L_RELIABLE={int(reliable)}", "-I", str(apps),
+    hdr = (apps / "m17l_msgr.h").read_text()
+    host_owner = ["-DSI_HOST_OWNER=1"] if "ack_host_owned" in hdr and "host_owner" in hdr else []
+    cmd = ["gcc", "-shared", "-fPIC", "-O1", "-std=gnu11", f"-DM17L_RELIABLE={int(reliable)}", *host_owner, "-I", str(apps),
            str(HERE / "fwnode.c"), *[str(apps / s) for s in SRC], "-o", str(out)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
@@ -65,6 +67,8 @@ def load(reliable: bool):
     lib.fw_inbox_text.argtypes = [C.c_void_p, C.c_uint, C.c_char_p, C.c_size_t, C.POINTER(C.c_uint64)]
     lib.fw_busy.restype = C.c_int
     lib.fw_busy.argtypes = [C.c_void_p]
+    lib.fw_set_host_owner.restype = C.c_int
+    lib.fw_set_host_owner.argtypes = [C.c_void_p, C.c_int]
     lib.fw_counter.restype = C.c_uint32
     lib.fw_counter.argtypes = [C.c_void_p, C.c_int]
     _libs[key] = lib
@@ -72,7 +76,8 @@ def load(reliable: bool):
 
 
 COUNTERS = {"rx_dup": 0, "tx_packets": 1, "rx_acks": 2, "rx_vd": 3, "tx_refused": 4, "retries": 5, "acks_tx": 6,
-            "late_acks": 7, "dup_reacked": 8, "deferred": 9, "unknown": 10, "stray_acks": 11, "ack_fallback": 12}
+            "late_acks": 7, "dup_reacked": 8, "deferred": 9, "unknown": 10, "stray_acks": 11, "ack_fallback": 12,
+            "ack_host_owned": 13}
 
 
 class Node:
@@ -136,6 +141,10 @@ class Node:
             self.lib.fw_inbox_text(self.h, i, buf, 300, C.byref(peer))
             out.append((buf.value.decode("utf-8", "replace"), peer.value))
         return out
+
+    def set_host_owner(self, on: bool) -> bool:
+        """A Gateway-role host is attached to this radio (PR #45): the radio must not acknowledge. False on older firmware."""
+        return bool(self.lib.fw_set_host_owner(self.h, int(on)))
 
     def busy(self) -> bool:
         return bool(self.lib.fw_busy(self.h))

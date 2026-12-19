@@ -101,6 +101,15 @@ int fw_busy(fw_t *f) {
     return 0;
 #endif
 }
+int fw_set_host_owner(fw_t *f, int on)
+{
+#if defined(SI_HOST_OWNER) && M17L_RELIABLE
+    f->m.host_owner = on ? 1 : 0;      /* a Gateway-role host is attached: the radio must not acknowledge (RELIABLE_MESSAGING 8.4) */
+    return 1;
+#else
+    (void)f; (void)on; return 0;
+#endif
+}
 uint32_t fw_counter(fw_t *f, int which)
 {
     switch (which) {
@@ -110,6 +119,9 @@ uint32_t fw_counter(fw_t *f, int which)
     case 5: return f->m.rel.retries; case 6: return f->m.rel.acks_tx; case 7: return f->m.rel.late_acks;
     case 8: return f->m.rel.dup_reacked; case 9: return f->m.rel.deferred; case 10: return f->m.rel.unknown;
     case 11: return f->m.rel.stray_acks; case 12: return f->m.rel.ack_fallback;
+#ifdef SI_HOST_OWNER
+    case 13: return f->m.rel.ack_host_owned;
+#endif
 #endif
     default: return 0;
     }

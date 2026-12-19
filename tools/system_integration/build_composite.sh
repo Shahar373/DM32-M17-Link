@@ -2,10 +2,10 @@
 # Build the isolated composite integration worktree: develop + the open component PR heads, merged --no-ff, never
 # pushed. Prints the exact SHAs (also written to <dir>/COMPOSITE_SHAS.json). Nothing here touches the PR branches.
 #   usage: tools/system_integration/build_composite.sh [dir]   (default /tmp/m17link-composite)
-# Branch list: override with SI_BRANCHES="feature/gateway claude/reliable-messaging feature/sdr-offline-integration".
+# Branch list (reliable messaging, PR #40, is merged into develop; PR #45 = firmware gateway-interop). Override: SI_BRANCHES="...".
 set -eu
 DIR=${1:-/tmp/m17link-composite}
-BRANCHES=${SI_BRANCHES:-"feature/gateway claude/reliable-messaging feature/sdr-offline-integration"}
+BRANCHES=${SI_BRANCHES:-"feature/gateway feature/sdr-offline-integration feature/rc2-gateway-interop"}
 git fetch -q origin develop $BRANCHES
 [ -e "$DIR" ] && git worktree remove --force "$DIR" 2>/dev/null || true
 git worktree add -q --detach "$DIR" origin/develop

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Session 4 system integration: the composite tree (develop + the open Gateway, reliable-messaging and SDR heads) and
+# Session 4 system integration: the composite tree (develop + the open Gateway, SDR and firmware gateway-interop (#45) heads) and
 # tests/system_integration. A dedicated file keeps ci.yml (a hot file) untouched. HOST / SIMULATION only: nothing here
 # transmits, flashes or talks to Telegram. Informational (continue-on-error): it must not block a PR when a component
 # branch moves; a fix in a component flips the named tests on purpose.
@@ -41,7 +41,7 @@ jobs:
         run: pip install numpy pytest httpx fastapi uvicorn pydantic python-multipart websockets pyserial
       - name: Composite tree (develop + component heads), SHAs recorded
         run: |
-          git fetch -q origin develop feature/gateway claude/reliable-messaging feature/sdr-offline-integration
+          git fetch -q origin develop feature/gateway feature/sdr-offline-integration feature/rc2-gateway-interop
           tools/system_integration/build_composite.sh "$RUNNER_TEMP/composite" | tee composite.txt
           cp "$RUNNER_TEMP/composite/COMPOSITE_SHAS.json" composite_shas.json
       - name: system integration suite (own pytest process)
@@ -50,7 +50,7 @@ jobs:
         run: python -m pytest -q -rxXs -p no:cacheprovider --junitxml=si-junit.xml tests/system_integration
       - name: Guard (the tests really ran)
         if: always()
-        run: python datavoice/tools/ci_guard.py si-junit.xml --min-tests 35 --max-skipped 1
+        run: python tools/system_integration/guard.py si-junit.xml --total 55 --xfail test_lost_frames_are_visible_in_the_gateway_voice_record
       - uses: actions/upload-artifact@v4
         if: always()
         with:
