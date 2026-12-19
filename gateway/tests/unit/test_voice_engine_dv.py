@@ -144,3 +144,18 @@ async def test_voice_waits_behind_the_tx_gate_and_the_limits_are_visible(make_cf
         assert g.voice.get(v["id"])["state"] == "QUEUED" and not [t for t in g.backend.tx_log if t["kind"] == "voice"]
     finally:
         await g.stop()
+
+
+def test_g6_an_absurd_stream_and_absurd_loss_counts_are_bounded(gw):
+    """G-6 (SYNTHETIC): a stream far longer than any call is clamped (duration, file size, memory), the record says so,
+    and an implausible loss count from the receiver is refused instead of being shown or summed."""
+    pcm = speech_like_pcm(2.0, seed=9)
+    plan = dv.to_radio(wav_bytes(pcm), 3200, 30)
+    one = b"".join(plan.payloads)
+    huge = one * 100                                                  # ~200 s
+    rx = {"frames_span": 10**9, "frames_missing": 10**9, "frames_ok": 1, "tail_unknown": True}
+    v = gw.voice.inbound(RxFrame("voice", "4X5DEF", "@ALL", voice_frames=huge, voice_mode=3200, raw_id="g6:huge", simulated=True, voice_rx=rx))
+    st = v["evidence"]["engine"]["stats"]
+    assert v["duration_s"] <= gw.voice.RX_MAX_S + 1 and st["span_clamped"] > 0
+    assert st["rx_valid"] is False and st["loss"]["measured"] is None and st["loss"]["tail_unknown"] is True
+    assert st["lost"] < 10_000 and gw.voice.counters["rx_clamped"] == 1

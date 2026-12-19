@@ -16,6 +16,8 @@ when they are missing, so an SDK refactor cannot silently turn the reliable path
 """
 from __future__ import annotations
 
+import time
+
 from m17link import vdata as V
 from m17link.bearer import decode_callsign, encode_callsign, make_lsf, packet_air_time
 from m17link.messenger import VD_RAW, Messenger, MessengerError, State
@@ -78,6 +80,18 @@ class HostMessenger(Messenger):
         self._changed(m)
 
     # ---- observation -----------------------------------------------------------------------------------------------
+    rx_meta: dict | None = None
+    rx_meta_count = 0
+
+    def _on_event(self, ev) -> None:  # noqa: ANN001
+        """RX_META (the radio sends it only to a host that declared the gateway role): remembered READ-ONLY as "the last
+        reception the radio measured". It is not tied to a particular message (the radio's own reference is a wrapping u8)."""
+        if type(ev).__name__ == "RxMeta":
+            self.rx_meta = {"rssi_dbm": ev.rssi_dbm, "quality": ev.quality, "can": ev.can, "crc_ok": ev.crc_ok,
+                            "location_vd": ev.location_vd, "kind": ev.kind, "ref": ev.ref, "at": time.time()}
+            self.rx_meta_count += 1
+        super()._on_event(ev)
+
     def _handle_vd(self, src, lsf_dst, msg, dup, via):  # noqa: ANN001
         try:
             target = msg.dst if msg.flags & V.F_DST else lsf_dst

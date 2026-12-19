@@ -45,13 +45,15 @@ def features(caps: int, status: dict, connected: bool, *, role_declared: bool, r
             "no RELIABLE capability bit (firmware without PR #45): the radio's repeat behaviour for host packets is not announced; "
             "the Gateway sends once and reports TRANSMITTED, never delivered" if not has(12) else
             reliable_reason or "reported by the radio; the Gateway has not taken ownership"),
-        row("inbound_metadata", has(10) and role_declared, False,
-            "RX_META needs the gateway role (GATEWAY_META capability and a declared role); the Gateway declares none yet"),
+        row("inbound_metadata", has(10) and role_declared, has(10) and role_declared,
+            "RX_META needs the gateway role (GATEWAY_META capability and a declared role); the Gateway declares it only while it can "
+            "acknowledge (see reliable_ownership), so none is read now"),
         row("gps_position", False, False,
             "location VD packets are not forwarded to the host by this firmware profile (F2) and the adapter does not read them"),
         row("voice", has(5) or has(6), False, "the adapter carries text only; the voice path through the DM32 is not implemented"),
-        row("signal_quality", has(10) and role_declared, False,
-            "RSSI / quality arrive only in RX_META (gateway role); not read, so the Gateway reports none (never invented)"),
+        row("signal_quality", has(10) and role_declared, has(10) and role_declared,
+            "RSSI / quality arrive only in RX_META (gateway role); none is read while the role is not declared, so the Gateway "
+            "reports none (never invented)"),
         row("health", True, True, ""),
     ]
 
@@ -149,6 +151,12 @@ def snapshot(be) -> dict:
                    "refused": be.device["refused"], "poll_every_s": be.DEVICE_POLL_S,
                    "note": "read-only GET_DEVICE; a field without its valid bit is UNKNOWN (None), never a default"},
     }
+    rm = snap.get("rx_meta")
+    out["rx_meta"] = {"available": rm is not None, "count": snap.get("rx_meta_count", 0),
+                      "last": None if rm is None else {k: rm[k] for k in ("rssi_dbm", "quality", "can", "crc_ok", "location_vd")}
+                      | {"age_s": round(max(0.0, now - rm["at"]), 1)},
+                      "note": "the radio's measurement of its LAST reception (read-only); not tied to a message; absent unless the "
+                              "gateway role is declared"}
     out["state"] = classify(be, caps, connected, bool(snap.get("stale")))
     return out
 

@@ -14,6 +14,7 @@ the browser and Telegram), owner-only permissions.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import os
 import shutil
@@ -108,19 +109,78 @@ class VoiceService:
         return None
 
     # ---- inbound --------------------------------------------------------------------------------------------
-    @staticmethod
-    def _with_rx_loss(stats: dict, f: RxFrame) -> dict:
-        """G-3: the receiver hands the engine a stream whose missing frames are already concealed in place (timing kept), so
-        the engine cannot see the loss. What the receiver observed is carried into the record: ``lost`` counts the frames that
-        never arrived (what the engine reported is kept as ``engine_lost``), ``untrusted`` the frames it did not trust."""
-        rx = f.voice_rx
-        if not rx:
+    # ---- G-6: the receiver's loss metadata is data from another process: validate it before it is shown or acted on ---------------
+    RX_MAX_S = 125.0                 # longest received stream the Gateway converts (the upper bound of radio.max_voice_tx_seconds)
+    FRAME_S = 0.04                   # one M17 stream frame
+
+    @classmethod
+    def sanitize_rx(cls, rx: dict | None, n_frames: int) -> tuple[dict | None, list[str]]:
+        """Return (clean metadata, anomalies). Counts must be non-negative integers no larger than the stream the receiver
+        delivered plus a small margin and no larger than ``RX_MAX_S``; ``frames_missing`` can never exceed the span; a
+        ``frames_span`` that disagrees with the frames actually delivered is implausible. A field that fails is dropped (UNKNOWN,
+        never a default) and listed in the anomalies; ``tail_unknown`` is kept exactly as reported (absent -> True, the safe
+        reading). Nothing here inserts silence or lengthens audio: the audio always has exactly the frames delivered."""
+        if not isinstance(rx, dict) or not rx:
+            return None, []
+        cap = int(cls.RX_MAX_S / cls.FRAME_S)
+        margin = max(4, n_frames // 10)
+        out: dict = {}
+        bad: list[str] = []
+
+        def count(key: str, hi: int) -> int | None:
+            v = rx.get(key)
+            if v is None:
+                return None
+            if isinstance(v, bool) or not isinstance(v, int | float) or v != v or v < 0 or v != int(v) or v > hi:
+                bad.append(f"{key}={v!r}")
+                return None
+            return int(v)
+
+        span = count("frames_span", min(cap, n_frames + margin))
+        if span is not None and abs(span - n_frames) > margin:
+            bad.append(f"frames_span={span} but {n_frames} frames were delivered")
+            span = None
+        hi = span if span is not None else min(cap, n_frames + margin)
+        for k in ("frames_ok", "frames_untrusted", "frames_missing", "duplicates", "out_of_order"):
+            out[k] = count(k, hi if k not in ("duplicates", "out_of_order") else cap)
+        out["frames_span"] = span
+        if None not in (span, out["frames_ok"], out["frames_untrusted"], out["frames_missing"]) \
+                and out["frames_ok"] + out["frames_untrusted"] + out["frames_missing"] > span + margin:
+            bad.append("frame classes add up to more than the span")
+            out["frames_ok"] = out["frames_untrusted"] = out["frames_missing"] = None
+        out["frames_lead_missing"] = count("frames_lead_missing", cap)
+        out["frames_lost_min"] = count("frames_lost_min", cap)
+        out["tail_unknown"] = bool(rx.get("tail_unknown", True))
+        for k in ("eos_seen", "end_reason", "fec_corrected_mean"):
+            if k in rx:
+                out[k] = rx[k] if isinstance(rx[k], str | bool | int | float | type(None)) else None
+        out["valid"] = not bad
+        return out, bad
+
+    @classmethod
+    def _with_rx_loss(cls, stats: dict, f: RxFrame, n_frames: int | None = None) -> dict:
+        """G-3/G-6: the receiver hands the engine a stream whose missing frames are already concealed in place (timing kept), so
+        the engine cannot see the loss. What the receiver observed is carried into the record, validated first.
+
+        ``loss.measured`` = frame numbers the receiver saw skipped (a count, trustworthy only when ``rx_valid``);
+        ``loss.inferred`` = what the decoder guessed from the audio (``engine_lost``); ``loss.lead`` = frames before the first one
+        heard (a lower bound only); ``tail_unknown`` = the end of the stream was never heard, so frames lost at the end cannot be
+        counted at all. ``lost`` stays the sum the earlier versions reported (measured + inferred)."""
+        rx, bad = cls.sanitize_rx(f.voice_rx, n_frames if n_frames is not None else 0)
+        if rx is None and not f.voice_rx:
             return stats
         stats["engine_lost"] = stats.get("lost", 0)
-        stats["lost"] = int(rx.get("frames_missing", 0)) + int(stats["engine_lost"])
-        stats["untrusted"] = int(rx.get("frames_untrusted", 0))
-        stats["rx"] = {k: rx.get(k) for k in ("frames_span", "frames_ok", "frames_untrusted", "frames_missing", "duplicates",
-                                              "out_of_order", "eos_seen", "end_reason", "fec_corrected_mean")}
+        measured = (rx or {}).get("frames_missing") if not bad else None
+        stats["lost"] = int(measured or 0) + int(stats["engine_lost"])
+        stats["untrusted"] = int((rx or {}).get("frames_untrusted") or 0)
+        stats["rx"] = rx
+        stats["rx_valid"] = not bad
+        if bad:
+            stats["rx_anomalies"] = bad[:8]
+        stats["loss"] = {"measured": measured, "inferred": int(stats["engine_lost"]), "lead": (rx or {}).get("frames_lead_missing"),
+                         "tail_unknown": (rx or {}).get("tail_unknown", True),
+                         "basis": "receiver frame numbers" if measured is not None else "unknown: the receiver's counts were refused"
+                         if bad else "none reported"}
         return stats
 
     def inbound(self, f: RxFrame) -> dict | None:
@@ -128,6 +188,16 @@ class VoiceService:
         mode = f.voice_mode or 3200
         if not f.voice_frames:
             return None
+        frames = f.voice_frames
+        clamp = 0
+        fbytes = self.codec.geometry(mode)[1] if self.codec.available else 8
+        max_bytes = int(self.RX_MAX_S / self.FRAME_S) * fbytes
+        if len(frames) > max_bytes:                       # a stream longer than any real call: bounded, never converted whole
+            clamp = len(frames) // fbytes - max_bytes // fbytes
+            frames = frames[:max_bytes]
+            f = dataclasses.replace(f, voice_frames=frames,
+                                    voice_rx=dict(f.voice_rx or {}, tail_unknown=True))
+            self.counters["rx_clamped"] = self.counters.get("rx_clamped", 0) + 1
         if self.db.one("SELECT id FROM voice WHERE evidence LIKE ?", (f'%"raw_id": "{f.raw_id}"%',)) and f.raw_id:
             return None
         vid = new_id()
@@ -146,7 +216,9 @@ class VoiceService:
                 row.update(ogg_path=self._path(vid, "ogg"), duration_s=round(r.seconds, 2),
                            frames=len(f.voice_frames) // (self.codec.geometry(mode)[1] if self.codec.available else 8), peaks=json.dumps(peaks(r.pcm)))
                 ev = json.loads(row["evidence"])
-                ev["engine"] = {"name": "dv", "stats": self._with_rx_loss(dict(r.stats), f)}
+                ev["engine"] = {"name": "dv", "stats": self._with_rx_loss(dict(r.stats), f, len(f.voice_frames) // fbytes)}
+                if clamp:
+                    ev["engine"]["stats"]["span_clamped"] = clamp
                 row["evidence"] = json.dumps(ev)
             except EngineRejected as e:
                 if e.reason == "too_short":
