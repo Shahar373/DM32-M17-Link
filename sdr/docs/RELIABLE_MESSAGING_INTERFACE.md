@@ -1,8 +1,8 @@
 # Reliable addressed messaging: the SDR interface (R-SDR-1 and R-TX-1)
 
-Contract v1.4 (additive; v1.1 to v1.3 consumers are unchanged). Sources read: `docs/protocol/RELIABLE_MESSAGING.md` §8 (PR #40,
-firmware, experimental, not merged) and `gateway/docs/integration/RELIABLE_GATEWAY_SIDE.md` (PR #23, Gateway, not merged), the
-Gateway's `RxFrame`/`TxFrame` (PR #23 `radio/base.py`). Evidence label for everything here: **SYNTHETIC / SIMULATION / HOST**. Nothing
+Contract v1.4 (additive; v1.1 to v1.3 consumers are unchanged). Sources read: `docs/protocol/RELIABLE_MESSAGING.md` §2, §4 and §8 (PR #40, merged into develop;
+the firmware side is experimental and unverified on a radio) and `gateway/docs/integration/RELIABLE_GATEWAY_SIDE.md` (PR #23, Gateway, not merged), the
+Gateway's `RxFrame`/`TxFrame` (PR #23 `radio/base.py`, still unmerged). Evidence label for everything here: **SYNTHETIC / SIMULATION / HOST**. Nothing
 was transmitted and nothing is verified on a radio.
 
 ## The rule
@@ -60,3 +60,13 @@ receiver is ready again after a transmission is bounded by the RX recovery of th
 
 `sdr/tests/test_reliable_interface.py` (28, SDR only) and `sdr/tests/offline_integration/test_gateway_vgw_real.py` (5, run against the
 Gateway's real `Gateway` simulator, `AckResponder`, `acknowledged_wire` and scheduler through `M17LINK_VGW_DIR`; skipped otherwise).
+
+## Cross-check with the merged protocol contract (PR #40)
+
+Read after PR #40 merged: the radio acknowledges as an **independent M17 packet** (VD type 6, `DST` = the sender, after 400 ms + id mod 4 x 100 ms)
+or, as the fallback, on its next 1600 voice transmission; both routes are parsed here. The radio's own duplicate filter
+(source + id + type + CRC, texts and statuses only, 10 minutes, 16 entries) does not filter ACKs, matching the SDR rule that an ACK is
+always delivered (with an informational `duplicate` flag). A radio re-acknowledges a repeated text with result 1; the Gateway side of a
+`vd_repeats="report"` receiver does the same. The one point the contract leaves to the sender, a random start id to avoid reuse after a
+restart (§4), is the Gateway's. **Not verified:** that the real firmware's ACK, as transmitted by a radio and received through the
+Pluto, decodes (no radio, no Pluto here); only SDR-generated ACKs and the reference encoder were exercised.
