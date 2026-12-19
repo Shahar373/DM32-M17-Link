@@ -85,7 +85,7 @@ cp "$REPO/gateway/docs/integration/HALF_DUPLEX_TIMING.md" "$D/docs/integration/"
 cp "$REPO/gateway/deployment/raspberry-pi/profiles/"oldsdr-*.toml "$D/profiles/"
 cp "$REPO/LICENSE" "$D/LICENSE" 2>/dev/null || true
 mkdir -p "$D/docs/hebrew"
-cp "$REPO/gateway/docs/hebrew/RUNBOOK_OLDSDR_HE.md" "$D/docs/hebrew/"
+cp "$REPO/gateway/docs/hebrew/RUNBOOK_OLDSDR_HE.md" "$REPO/gateway/docs/hebrew/FIRST_INSTALL_PI5_HE.md" "$D/docs/hebrew/"
 # dependency manifest: the DECLARED requirements only (deterministic: no machine-specific versions in the archive)
 {
   echo "# M17Link vehicle gateway $VERSION: dependency manifest (declared requirements)"
@@ -113,7 +113,7 @@ Rollback: sudo ./deployment/raspberry-pi/rollback.sh      (keeps data and backup
 Simulated DM32 (no hardware): sh ./deployment/raspberry-pi/run-sim-dm32.sh       -> http://127.0.0.1:8481/radio
 Short endurance smoke (about 20 min, SIMULATION): sh ./deployment/raspberry-pi/run-endurance.sh start --hours 0.3
 12 h endurance (SIMULATION): sh ./deployment/raspberry-pi/run-endurance.sh start --hours 12 ; status/stop as in docs/hebrew/RUNBOOK_OLDSDR_HE.md
-Defaults: voice.engine builtin, reliable messaging off, TX disabled, no hardware access. Read docs/hebrew/RUNBOOK_OLDSDR_HE.md.
+Defaults: voice.engine builtin, reliable messaging off, TX disabled, no hardware access. Read docs/hebrew/FIRST_INSTALL_PI5_HE.md (minimal first install) and docs/hebrew/RUNBOOK_OLDSDR_HE.md.
 RDM
 
 if [ "$WEB" = 1 ]; then

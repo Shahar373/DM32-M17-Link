@@ -54,10 +54,10 @@ sh /opt/m17link-gateway/current/deployment/raspberry-pi/run-sim-dm32.sh --port 8
 
 פתחו `http://127.0.0.1:8481/radio` (מרחוק: `ssh -L 8481:127.0.0.1:8481`). בכרטיס "DM32" צריך להופיע **SIMULATED**, תפקיד המכשיר ומצב החיבור.
 
-5. עמידות קצרה (אופציונלי, כ-20 דקות; ריצה אחת בלבד):
+5. בדיקת התקנה יבשה ועמידות קצרה (אופציונלי, כ-20 דקות; ריצה אחת בלבד; מתוך קוד המקור, לא מהחבילה המותקנת):
 
 ```bash
-DRYRUN_ENDURANCE_SMOKE=1 sh /opt/m17link-gateway/current/deployment/test-dry-run.sh --web
+DRYRUN_ENDURANCE_SMOKE=1 sh ~/m17link-src/gateway/deployment/test-dry-run.sh --web
 ```
 
 6. עדכון וחזרה לגרסה קודמת: `upgrade.sh` ו-`rollback.sh` באותה תיקייה (ראו RUNBOOK שלב 11 ו-12). גיבוי: `backup.sh`.
