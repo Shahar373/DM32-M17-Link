@@ -299,7 +299,9 @@ async def test_receiver_role_acknowledges_once_per_copy_and_forwards_once(rig):
     assert rig.sent("ack")[1].payload == bytes([1])                                      # result 1: duplicate
     assert shown == ["hello gw"]                                                          # shown to the user once
     assert len([x for x in gw.messages.list(direction="in") if x["text"] == "hello gw"]) == 1
-    # the same id with a different text (a restarted sender): shown, acknowledged as new
+    # the same id with a different text (a restarted sender): shown, acknowledged as new. The answer to the repeat must have left
+    # first: a message with the same (sender, id) that arrives while an answer is pending is coalesced into it, by design.
+    await wait_for(lambda: gw.reliable.responder.info()["pending"] == 0, what="the second answer left")
     gw.messages.inbound(vd_in("4X1ABC", "another text", 1234))
     await wait_for(lambda: len(rig.sent("ack")) == 3, what="third receipt")
     assert rig.sent("ack")[2].payload == bytes([0]) and shown == ["hello gw", "another text"]

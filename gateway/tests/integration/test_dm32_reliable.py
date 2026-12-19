@@ -243,16 +243,25 @@ async def test_a_repeat_is_acknowledged_again_as_a_duplicate_and_delivered_once(
     gw, be, field = await build(make_cfg, "dup")
     try:
         await owner_is(be, "gateway")
-        drop(be, to=FIELD, n=1)                                      # the Gateway's first receipt is lost: the handheld repeats
+        lost = drop(be, to=FIELD, n=1)                               # the Gateway's first receipt is lost: the handheld repeats
         local = field_send(field, gw, "once only")
-        await wait_for(lambda: len(be.acks_sent) >= 1, timeout=20, what="a first receipt was sent")
+        await wait_for(lambda: len(be.acks_sent) >= 1 and lost["n"] == 0, timeout=20,
+                       what="the first receipt was aired (and lost): the radio is half duplex, a repeat sent earlier would be lost too")
+        await wait_for(lambda: gw.reliable.responder.info()["pending"] == 0, timeout=20,
+                       what="the first answer left (a repeat that arrives earlier is coalesced into it, by design)")
         # the lost-receipt handheld repeats the same wire id (firmware behaviour); here the same SDK message again
         m = field.st.m.find(local)
-        again = field.st.m.compose(gw.cfg.gateway.callsign, "once only", receipt=True)
-        field.st.m.find(again).wire_id = m.wire_id
-        field.st.m.submit(again)
-        await wait_for(lambda: len(be.acks_sent) >= 2, timeout=20, what="the repeat was acknowledged again")
-        assert [r for _, r in be.acks_sent] == [0, 1]                # ok, then duplicate: the result is preserved
+        for _ in range(4):                                           # firmware behaviour: repeat until a receipt arrives
+            again = field.st.m.compose(gw.cfg.gateway.callsign, "once only", receipt=True)
+            field.st.m.find(again).wire_id = m.wire_id
+            field.st.m.submit(again)
+            try:
+                await wait_for(lambda: len(be.acks_sent) >= 2, timeout=6, what="the repeat was acknowledged again")
+                break
+            except AssertionError:
+                continue                                             # the repeat was lost or queued behind the first: repeat again
+        assert len(be.acks_sent) >= 2, "no repeat was ever acknowledged again"
+        assert be.acks_sent[0][1] == 0 and all(r == 1 for _, r in be.acks_sent[1:])    # ok, then duplicate: the result is preserved
         rows = gw.db.all("SELECT * FROM messages WHERE direction='in' AND text='once only'")
         assert len(rows) == 1                                        # delivered once
     finally:
