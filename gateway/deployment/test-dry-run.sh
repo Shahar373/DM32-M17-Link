@@ -63,6 +63,14 @@ if [ -z "$WEBARG" ]; then
   curl -fsS "http://127.0.0.1:$PORT/" | grep -qi "<html" || fail "the web app is not served at /"
   echo "web app served"
 fi
+# the installed release can run the SIMULATED DM32 (own port and data dir; never a serial port)
+SP=$((PORT+1)); sh "$CUR/deployment/raspberry-pi/run-sim-dm32.sh" --port "$SP" --data "$W/simdm32" > "$W/simdm32.log" 2>&1 &
+SPID=$!
+n=0; until curl -fsS "http://127.0.0.1:$SP/api/v1/health" > /dev/null 2>&1; do n=$((n+1)); [ $n -gt 40 ] && { cat "$W/simdm32.log"; kill $SPID 2>/dev/null; fail "simulated DM32 did not start"; }; sleep 0.5; done
+sleep 1
+curl -fsS "http://127.0.0.1:$SP/api/v1/radio/dm32" | grep -q '"simulated": *true' || { kill $SPID 2>/dev/null; fail "dm32 view not simulated"; }
+kill $SPID 2>/dev/null; wait $SPID 2>/dev/null || true
+echo "simulated DM32 from the installed release ok"
 code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/v1/status")
 [ "$code" = 401 ] || fail "status without login answered $code (expected 401)"
 sh "$CUR/deployment/raspberry-pi/backup.sh" || fail "backup"
