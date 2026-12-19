@@ -34,7 +34,7 @@ target_compile_definitions(test_m17link_port_reliable PRIVATE M17L_RELIABLE=1)
 add_test(NAME m17link_port_reliable_unit COMMAND test_m17link_port_reliable)
 set(M17L_APPS ${PROJECT_SOURCE_DIR}/firmware/apps)
 set(M17L_APPS_SRC_LIB ${M17L_APPS}/m17l_vd.c ${M17L_APPS}/m17l_msgr.c ${M17L_APPS}/m17l_quick.c ${M17L_APPS}/m17l_qsync.c ${M17L_APPS}/m17l_lq.c
-  ${M17L_APPS}/m17l_store.c ${M17L_APPS}/m17l_log.c ${M17L_APPS}/m17l_lt.c ${M17L_APPS}/m17l_scope.c ${M17L_APPS}/m17l_apps.c)
+  ${M17L_APPS}/m17l_store.c ${M17L_APPS}/m17l_log.c ${M17L_APPS}/m17l_lt.c ${M17L_APPS}/m17l_scope.c ${M17L_APPS}/m17l_apps.c ${M17L_APPS}/m17l_aplmin.c)
 set(M17L_APPS_SRC test_m17l_apps.c ${M17L_APPS}/m17l_vd.c ${M17L_APPS}/m17l_msgr.c ${M17L_APPS}/m17l_quick.c ${M17L_APPS}/m17l_qsync.c ${M17L_APPS}/m17l_lq.c
   ${M17L_APPS}/m17l_store.c ${M17L_APPS}/m17l_log.c ${M17L_APPS}/m17l_lt.c ${M17L_APPS}/m17l_scope.c ${M17L_APPS}/m17l_apps.c)
 add_executable(test_m17l_apps ${M17L_APPS_SRC})
@@ -109,3 +109,18 @@ add_executable(test_m17l_apps_reliable test_m17l_apps_reliable.c ${M17L_APPS_SRC
 target_include_directories(test_m17l_apps_reliable PRIVATE ${M17L_APPS})
 target_compile_definitions(test_m17l_apps_reliable PRIVATE M17L_APPS_POSREP=1 M17L_RELIABLE=1)
 add_test(NAME m17l_apps_reliable_unit COMMAND test_m17l_apps_reliable)
+
+# The DATA ONLY receiver (CONFIG_M17LINK_DATAONLY, post-RC1, docs/post-rc1/APL_FIRMWARE_POLICY.md): the module alone, with no retention
+# (APP_LAYER.md) and with the experimental 120 s policy, then inside the apps layer next to reliable messaging. SIMULATION
+add_executable(test_m17l_aplmin test_m17l_aplmin.c ${M17L_APPS}/m17l_aplmin.c)
+target_include_directories(test_m17l_aplmin PRIVATE ${M17L_APPS})
+target_compile_definitions(test_m17l_aplmin PRIVATE M17L_DATAONLY=1)
+add_test(NAME m17l_aplmin_unit COMMAND test_m17l_aplmin)
+add_executable(test_m17l_aplmin_retain test_m17l_aplmin.c ${M17L_APPS}/m17l_aplmin.c)
+target_include_directories(test_m17l_aplmin_retain PRIVATE ${M17L_APPS})
+target_compile_definitions(test_m17l_aplmin_retain PRIVATE M17L_DATAONLY=1 APLM_SEEN_RETAIN_MS=120000u)
+add_test(NAME m17l_aplmin_retain_unit COMMAND test_m17l_aplmin_retain)
+add_executable(test_m17l_apps_dataonly test_m17l_apps_dataonly.c ${M17L_APPS_SRC_LIB} ${M17L_APPS}/m17l_posrep.c)
+target_include_directories(test_m17l_apps_dataonly PRIVATE ${M17L_APPS})
+target_compile_definitions(test_m17l_apps_dataonly PRIVATE M17L_DATAONLY=1 M17L_RELIABLE=1 M17L_APPS_POSREP=1 APLM_SEEN_RETAIN_MS=120000u)
+add_test(NAME m17l_apps_dataonly_unit COMMAND test_m17l_apps_dataonly)
