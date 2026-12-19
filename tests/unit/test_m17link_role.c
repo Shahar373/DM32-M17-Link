@@ -31,12 +31,12 @@ static bool sframe(void *c, const uint8_t p[16], bool eos)
 { (void)c; if (R.sfull) return false; R.sframes++; memcpy(R.slast, p, 16); R.seos = eos; return true; }
 static void send_(void *c, bool aborted) { (void)c; R.sends++; R.saborts += aborted; }
 /* the firmware binding before host streams (packets only), and with them */
-__attribute__((unused)) static const m17l_ops_t OPS = {.lock = lk, .unlock = ul, .now_ms = now_ms, .submit_packet = submit, .station = station};
-__attribute__((unused)) static const m17l_ops_t OPS_S = {.lock = lk, .unlock = ul, .now_ms = now_ms, .submit_packet = submit, .station = station,
+static const m17l_ops_t OPS = {.lock = lk, .unlock = ul, .now_ms = now_ms, .submit_packet = submit, .station = station};
+static const m17l_ops_t OPS_S = {.lock = lk, .unlock = ul, .now_ms = now_ms, .submit_packet = submit, .station = station,
                                  .stream_begin = sbegin, .stream_frame = sframe, .stream_end = send_};
 
 static void rstatus(void *c, m17_tnc_radio_t *o) { (void)c; memset(o, 0, sizeof *o); o->valid = M17_TNC_RS_ZERO_FILL; o->zero_fill = 41; }
-__attribute__((unused)) static const m17l_ops_t OPS_X = {.lock = lk, .unlock = ul, .now_ms = now_ms, .submit_packet = submit, .station = station,
+static const m17l_ops_t OPS_X = {.lock = lk, .unlock = ul, .now_ms = now_ms, .submit_packet = submit, .station = station,
                                  .stream_begin = sbegin, .stream_frame = sframe, .stream_end = send_,
                                  .radio_status = rstatus};
 
@@ -83,7 +83,7 @@ static void make_lsf(uint8_t lsf[30], uint64_t dst, uint64_t src, uint8_t can, u
     uint16_t c = m17kiss_crc16(lsf, 28); lsf[28] = (uint8_t)(c >> 8); lsf[29] = (uint8_t)c;
 }
 
-__attribute__((unused)) static void full_packet(const uint8_t lsf[30], const uint8_t *td, size_t n)
+static void full_packet(const uint8_t lsf[30], const uint8_t *td, size_t n)
 {
     static uint8_t b[1000]; memcpy(b, lsf, 30); memcpy(b + 30, td, n);
     uint16_t c = m17kiss_crc16(td, n); b[30 + n] = (uint8_t)(c >> 8); b[31 + n] = (uint8_t)c;
@@ -117,6 +117,7 @@ static m17l_gwstat_t status(void)
 
 int main(void)
 {
+    (void)OPS; (void)OPS_S; (void)OPS_X; (void)full_packet;    /* helpers not every scenario uses (no compiler-specific attribute: MSVC builds this too) */
     R.own = enc("N0CALL"); R.can = 3; R.generation = 1; R.now = 100000;
     m17_tnc_config_t cfg = {0, 0, M17L_CAP_RX_STREAM | M17L_CAP_RX_PACKET | M17L_CAP_TX_PACKET | M17L_CAP_TX_STREAM, 10, "test", "next"};
     m17l_port_init(&P, &OPS_R, &cfg);
