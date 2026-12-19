@@ -113,4 +113,73 @@ void m17l_role_status(const m17l_role_t *r, const m17l_port_t *port, const m17l_
     o->err_protocol = port->tnc.c.protocol_violations;
 }
 
+/* ---- the record on the wire ---- */
+static void p16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)(v >> 8); p[1] = (uint8_t)v; }
+static void p32(uint8_t *p, uint32_t v) { p16(p, (uint16_t)(v >> 16)); p16(p + 2, (uint16_t)v); }
+static uint16_t g16(const uint8_t *p) { return (uint16_t)((p[0] << 8) | p[1]); }
+static uint32_t g32(const uint8_t *p) { return ((uint32_t)g16(p) << 16) | g16(p + 2); }
+
+enum { F_SESSION = 1, F_HELD = 2, F_BUSY = 4, F_RX = 8, F_INHIBIT = 16 };
+
+size_t m17l_gwstat_encode(const m17l_gwstat_t *s, uint8_t *o, size_t cap)
+{
+    if (cap < M17L_GWREC_LEN) return 0;
+    memset(o, 0, M17L_GWREC_LEN);
+    o[0] = M17L_GWREC_VERSION;
+    p16(o + 1, s->valid);
+    o[3] = s->role;
+    o[4] = s->auth;
+    o[5] = (uint8_t)((s->session ? F_SESSION : 0) | (s->held ? F_HELD : 0) | (s->channel_busy ? F_BUSY : 0) |
+                     (s->rx_active ? F_RX : 0) | (s->tx_inhibit ? F_INHIBIT : 0));
+    o[6] = s->host_role;
+    p32(o + 7, s->caps);
+    for (unsigned i = 0; i < 6; i++) o[11 + i] = (uint8_t)(s->last_rx_src >> (40 - 8 * i));
+    p32(o + 17, (s->valid & M17L_GWS_V_LAST_RX) ? s->last_rx_age_ms : M17L_GWREC_AGE_UNKNOWN);
+    const uint32_t v[11] = { s->rx_lsf, s->rx_packets, s->rx_stream_frames, s->tx_packets, s->tx_streams,
+                             s->err_ring_drops, s->err_untrusted, s->err_tx_rejected, s->err_tx_refused,
+                             s->err_stream_aborts, s->err_protocol };
+    for (unsigned i = 0; i < 11; i++) p32(o + 21 + 4 * i, v[i]);
+    p16(o + 65, (uint16_t)(s->role_switches > 0xFFFFu ? 0xFFFFu : s->role_switches));
+    p16(o + 67, (uint16_t)(s->rights_dropped > 0xFFFFu ? 0xFFFFu : s->rights_dropped));
+    /* ownership block (valid bit OWNER): who acknowledges addressed messages, the link, why it is degraded */
+    o[69] = s->ack_owner;
+    o[70] = s->link;
+    o[71] = s->link_why;
+    p16(o + 72, (uint16_t)(s->host_role_lost > 0xFFFFu ? 0xFFFFu : s->host_role_lost));
+    return M17L_GWREC_LEN;
+}
+
+bool m17l_gwstat_decode(const uint8_t *in, size_t len, m17l_gwstat_t *s)
+{
+    memset(s, 0, sizeof *s);
+    if (len < M17L_GWREC_CORE || in[0] != M17L_GWREC_VERSION) return false;   /* a longer record of version 1 is read as 1 */
+    s->valid = (uint8_t)g16(in + 1);
+    s->role = in[3];
+    s->auth = in[4];
+    s->session = (in[5] & F_SESSION) != 0;
+    s->held = (in[5] & F_HELD) != 0;
+    s->channel_busy = (in[5] & F_BUSY) != 0;
+    s->rx_active = (in[5] & F_RX) != 0;
+    s->tx_inhibit = (in[5] & F_INHIBIT) != 0;
+    s->host_role = in[6];
+    s->caps = g32(in + 7);
+    for (unsigned i = 0; i < 6; i++) s->last_rx_src = (s->last_rx_src << 8) | in[11 + i];
+    s->last_rx_age_ms = g32(in + 17);
+    uint32_t *v[11] = { &s->rx_lsf, &s->rx_packets, &s->rx_stream_frames, &s->tx_packets, &s->tx_streams,
+                        &s->err_ring_drops, &s->err_untrusted, &s->err_tx_rejected, &s->err_tx_refused,
+                        &s->err_stream_aborts, &s->err_protocol };
+    for (unsigned i = 0; i < 11; i++) *v[i] = g32(in + 21 + 4 * i);
+    s->role_switches = g16(in + 65);
+    s->rights_dropped = g16(in + 67);
+    if (len >= M17L_GWREC_LEN) {                     /* a shorter record (an older radio) has no ownership block */
+        s->ack_owner = in[69];
+        s->link = in[70];
+        s->link_why = in[71];
+        s->host_role_lost = g16(in + 72);
+    } else {
+        s->valid &= (uint16_t)~M17L_GWS_V_OWNER;     /* UNKNOWN, never a default shown as a value */
+    }
+    return true;
+}
+
 #endif

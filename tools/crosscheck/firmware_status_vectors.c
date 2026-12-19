@@ -132,7 +132,7 @@ static m17_tnc_t T;
 static void boot(bool ext, bool radio, uint64_t me)
 {
     m17_tnc_hal_t hal = {now_ms, host_write, tx_packet, tx_begin, tx_frame, tx_end, confirmed, polarity, NULL,
-                         radio ? radio_status : NULL, NULL, NULL};
+                         radio ? radio_status : NULL, NULL, NULL, NULL};
     static m17_tnc_config_t cfg;
     cfg = (m17_tnc_config_t){me, 5, CAPS | (ext ? M17L_CAP_STATUS_EXT : 0), 10, "fw", "prof"};
     memset(&R, 0, sizeof R);

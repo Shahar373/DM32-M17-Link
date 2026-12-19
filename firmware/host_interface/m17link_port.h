@@ -84,6 +84,11 @@ typedef struct {
      * TNC offers M17L_CAP_QUICK_REPLIES (QR_GET / QR_SET) */
     size_t (*quick_get)(void *ctx, const uint8_t **out);
     uint8_t (*quick_set)(void *ctx, const uint8_t *rec, size_t len, uint8_t *seq);
+#if M17L_ROLE
+    /* optional, host link task: the device status record v1 (m17link_role.h, GATEWAY_SESSION_V1.md), in a buffer the
+     * binding owns until the next call; its length, 0 if none. Set, the TNC offers M17L_CAP_DEVICE_STATUS (bit 13) */
+    size_t (*device_status)(void *ctx, const uint8_t **out);
+#endif
 #if M17L_GW_META
     /* optional, host link task: the signal of the reception now or just ended, dBm, M17L_META_RSSI_UNKNOWN if none.
      * Set together with radio_status (which then reports channel activity), the TNC offers M17L_CAP_GATEWAY_META */

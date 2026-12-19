@@ -18,6 +18,7 @@
 #define M17LINK_ROLE_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "m17link_port.h"
@@ -89,6 +90,15 @@ typedef struct {
 
 void m17l_role_status(const m17l_role_t *r, const m17l_port_t *port, const m17l_role_radio_t *radio,
                       uint32_t now_ms, m17l_gwstat_t *out);
+
+/* The device status record v1 on the wire (GET_DEVICE, GATEWAY_SESSION_V1.md 3): big endian, fixed length. A field whose
+ * valid bit is clear is sent as zero and means "unknown"; the host reads the valid bits, never the zero */
+#define M17L_GWREC_VERSION 1u
+#define M17L_GWREC_CORE 69u       /* the first record: everything above this is additive within version 1 */
+#define M17L_GWREC_LEN 74u        /* core + the ownership block (ack_owner, link, link_why, host_role_lost) */
+#define M17L_GWREC_AGE_UNKNOWN 0xFFFFFFFFu
+size_t m17l_gwstat_encode(const m17l_gwstat_t *s, uint8_t *out, size_t cap);   /* 0: cap too small */
+bool m17l_gwstat_decode(const uint8_t *in, size_t len, m17l_gwstat_t *s);      /* false: wrong version or length */
 
 /* Text of a role for the screen and the logs */
 const char *m17l_role_name(uint8_t role);

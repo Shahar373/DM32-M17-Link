@@ -46,6 +46,10 @@ class SimConfig:
     seed: int = 1
     tnc_id: str = "M17LINK"
     firmware: str = "m17link-sim 0.1.0"
+    # Gateway session v1 (docs/protocol/GATEWAY_SESSION_V1.md): GET_DEVICE, and the firmware's rule that a host silent
+    # for session_timeout_s loses its session and its TX rights. None: as before (no timeout, no GET_DEVICE)
+    device_status: bool = False
+    session_timeout_s: float | None = None
 
 
 @dataclass
@@ -82,12 +86,86 @@ class SimulatedTNC:
         self._rx_lsf: bytes | None = None
         self._rx_stream_open = False
         self.channel_log: list[str] = []
+        # Gateway session v1 state (device_status): the role is the operator's label, volatile, Handheld at start
+        self.role = 0
+        self.role_switches = 0
+        self.rights_dropped = 0
+        self.last_rx_src = None
+        self._rx_age_t = 0.0
+        self.channel_busy = self.rx_active = self.tx_inhibit = False
+        self._last_host_t: float | None = None
+        self.host_role = 0              # declared in GET_INFO (1 gateway); forgotten when the session ends
+        self.host_role_lost = 0
 
     # ---- host side -------------------------------------------------------
     def write(self, data: bytes) -> None:
         self.poll()
         for f in self.dec.feed(data):
+            self._last_host_t = self.clock()
             self._on_frame(f)
+
+    # ---- Gateway session v1 (the operator's side of the radio) -------------
+    def set_role(self, role: int) -> bool:
+        """The operator selects a role on the radio's keys. Drops TX rights, a pending question and a stream; arms nothing."""
+        if role not in (0, 1, 2):
+            return False
+        if role == self.role:
+            return True
+        if self.armed or self.arm_pending or self._stream_lsf is not None:
+            self.rights_dropped += 1
+        self._abort_stream()
+        self.armed = self.arm_pending = False
+        self.role = role
+        self.role_switches += 1
+        return True
+
+    def hear(self, src: int) -> None:
+        """A station was received (for 'last heard')."""
+        self.last_rx_src, self._rx_age_t = src, self.clock()
+
+    def session_open(self) -> bool:
+        if self._last_host_t is None:
+            return False
+        if self.cfg.session_timeout_s is None:
+            return True
+        return self.clock() - self._last_host_t <= self.cfg.session_timeout_s
+
+    def _expire_session(self) -> None:
+        if self.cfg.session_timeout_s is not None and self._last_host_t is not None and not self.session_open():
+            self.armed = self.arm_pending = False          # a host that went silent loses its rights, and never gets them back
+            if self.host_role:
+                self.host_role_lost += 1                   # the radio acknowledges again, at once
+            self.host_role = 0
+            self._abort_stream()
+            self._last_host_t = None
+
+    def _device_record(self) -> bytes:
+        from . import gwsession as G
+        sess = self.session_open()
+        c = self.counters
+        valid = G.V_SESSION | G.V_COUNTERS | G.V_CHANNEL | G.V_INHIBIT | G.V_HOSTROLE | G.V_OWNER
+        age = G.AGE_UNKNOWN
+        if self.last_rx_src is not None:
+            valid |= G.V_LAST_RX
+            age = int((self.clock() - self._rx_age_t) * 1000)
+        auth = (G.AUTH_NO_SESSION if not sess else G.AUTH_INHIBITED if self.tx_inhibit else G.AUTH_ARMED if self.armed
+                else G.AUTH_ASKED if self.arm_pending else G.AUTH_NONE)
+        flags = ((G.F_SESSION if sess else 0) | (G.F_BUSY if self.channel_busy or self.rx_active else 0)
+                 | (G.F_RX if self.rx_active else 0) | (G.F_INHIBIT if self.tx_inhibit else 0))
+        counters = {"rx_lsf": 0, "rx_packets": 0, "rx_stream_frames": 0, "tx_packets": c.tx_bursts, "tx_streams": 0,
+                    "err_tx_refused": c.tx_refused, "err_stream_aborts": c.tx_aborted,
+                    "err_protocol": c.protocol_violations, "err_ring_drops": c.dropped_rx_frames}
+        declared = sess and self.host_role == 1
+        why = 0
+        if sess:
+            if declared != (self.role == G.ROLE_GATEWAY):
+                why |= G.LINKWHY_MISMATCH
+            if self.tx_inhibit:
+                why |= G.LINKWHY_INHIBIT
+        link = G.LINK_DISCONNECTED if not sess else G.LINK_DEGRADED if why else G.LINK_CONNECTED
+        return G.pack_record(valid, self.role, auth, flags, self.host_role if sess else 0, self._caps(),
+                             self.last_rx_src or 0, age, counters, self.role_switches, self.rights_dropped,
+                             G.OWNER_HOST if declared else G.OWNER_RADIO, link, why, self.host_role_lost)
 
     def read(self) -> bytes:
         self.poll()
@@ -104,6 +182,7 @@ class SimulatedTNC:
 
     def poll(self) -> None:
         """Watchdog: called on every interaction. Terminates an underrun stream."""
+        self._expire_session()
         if self._stream_lsf is not None and self.clock() - self._last_frame_t > self.cfg.underrun_seconds:
             self.counters.underruns += 1
             self._transmit_stream(eos_seen=False)
@@ -127,6 +206,8 @@ class SimulatedTNC:
         c = K.CAP_RX_STREAM | K.CAP_RX_PACKET | K.CAP_BERT | K.CAP_SIMULATION
         if self.cfg.tx_capable:
             c |= K.CAP_TX_STREAM | K.CAP_TX_PACKET
+        if self.cfg.device_status:
+            c |= K.CAP_DEVICE_STATUS
         return c
 
     def _on_frame(self, f: K.Frame) -> None:
@@ -162,9 +243,16 @@ class SimulatedTNC:
         if req.version != K.CTL_VERSION:
             return self._ctl_reply(req, error=K.ERR_VERSION)
         op = req.opcode
+        self._expire_session()
+        if op == K.OP_GET_DEVICE and self.cfg.device_status:
+            if req.args:
+                return self._ctl_reply(req, error=K.ERR_BAD_LENGTH)
+            return self._ctl_reply(req, self._device_record())      # read only
         if op == K.OP_PING:
             return self._ctl_reply(req, req.args)
         if op == K.OP_GET_INFO:
+            if self.cfg.device_status and len(req.args) >= 1:
+                self.host_role = req.args[0] if req.args[0] in (0, 1) else 0
             info = K.TncInfo(K.CTL_VERSION, self.cfg.firmware, self._caps(), self.cfg.profile,
                              int(self.cfg.max_tx_seconds))
             return self._ctl_reply(req, info.pack())
