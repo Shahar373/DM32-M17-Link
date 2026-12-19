@@ -49,17 +49,18 @@ Same code base, same seeds; "old" = the modem of PR #43 (merged develop), "new" 
 | Item | Old | New |
 |---|---|---|
 | wrong payloads (false accepts), all four sweeps | 0 | 0 |
-| sweep results (frames decoded per point) | reference | identical in every row of the four sweeps |
+| every non-timing column of all 1680 trials (decoded, missed, duplicates, CRC and LSF failures, sync time, decode latency) | reference | identical in every trial (checked row by row; only `proc_s` differs) |
 | compare gate | PASS | PASS |
 | missed frames in the sweeps | reference | no change; the only effect is the gap and carrier cases above |
 | zero-gap second call | 17 to 24 of 25 frames or lost | 25 of 25 |
 | false IDLE during a non-M17 carrier | 0 | 0 |
 | BUSY more than 1 s after a 1.5 to 5 s carrier | 90 to 100 % | 0 % |
 | CPU, 1 MS/s modem, 10 s synthetic | 9.1 % of one core, block p95 6.3 ms | 10.0 %, p95 7.3 ms |
+| summed `proc_s` of the 1680 sweep trials | 48.3 s | 51.3 s (+6 %; per sweep -1.5 %, +14.6 %, +4.9 %, +10.5 %) |
 | CPU, 250 kS/s modem | 5.6 %, p95 4.2 ms | 5.6 %, p95 4.0 ms |
 
 Latency and CPU: the added work is one comparison per segment and a 9-bin boxcar when the AFC adopts a background, which is
-negligible by construction. The 1 MS/s difference (9.1 to 10.0 %) is inside the run-to-run noise: the two benchmarks were run one
+negligible by construction. The 1 MS/s difference (9.1 to 10.0 %) and the +6 % in `proc_s` are in the range of run-to-run noise (the same sweep type moves from -1.5 % to +14.6 %): the two benchmarks were run one
 after the other on a shared CI-class container while other jobs were active (the baseline column moved similarly). It is **not** a
 measured regression and not a clean measurement either; the Raspberry Pi 5 figure is still the PL-bench result of PR #35.
 Decode latency (frame to event) is unchanged: no buffering was added. HARDWARE: none.
