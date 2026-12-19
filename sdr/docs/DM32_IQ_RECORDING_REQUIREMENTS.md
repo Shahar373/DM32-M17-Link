@@ -27,6 +27,8 @@ no gateway.** The radio transmitting is the operator's own licensed DM32 doing i
 | P2 | short SMS (≈ 20 bytes) | ≥ 50 bursts | preamble/sync/LSF timing, power ramp |
 | V1 | voice stream with Codec 2 3200, spoken test pattern, fixed content | ≥ 20 transmissions of 5 s | continuous-stream deviation and clock |
 | V2 | voice with GPS/data slots if used | 10 × 5 s | LICH/data slot behaviour |
+| V3 | **real DM32 PTT voice call** (IR-S4-4): Codec 2 **3200**, a person or a fixed audio source speaking a known counting pattern | ≥ 10 calls of 3–5 s | the one recording the data-only-voice bridge still lacks: real stream framing, LICH cycle, EOS, frame numbering |
+| V4 | the same PTT call in Codec 2 **1600 + data** mode (if the firmware offers it) | ≥ 10 calls of 3–5 s | 8+8-byte payload split used by `frame_payloads(…, 1600)` |
 | T1 | warm vs cold: first 5 min after power-on, then again after 30 min of repeated TX | 5 + 5 min | carrier drift and deviation vs temperature |
 | L1 | power levels (low, medium, high) of P1 | ≥ 15 bursts each | PA distortion, ramp shape |
 | F1 | channel offsets ±3 kHz of the nominal (if the operator can retune) | ≥ 10 bursts each | CFO accuracy |
@@ -52,3 +54,20 @@ Deviation scale (Hz per symbol level) and its spread; the effective pulse (RRC r
 symbol-clock offset in ppm and its drift over a burst and over temperature; CFO and drift; preamble/sync alignment
 jitter; amplitude ramp; residual vs the ideal CPM model. These decide whether a coherent receiver model (PR #33,
 synthetic-only so far) matches the real transmitter. Until then coherent stays research-only.
+
+## Real DM32 voice recording (IR-S4-4, from PR #39)
+
+The data-only-voice session needs real DM32 voice streams, not only data packets, before its bridge can be called
+validated. Requirements for V3/V4 (everything in the sections above also applies):
+
+- Press PTT on the DM32 in voice mode; do **not** use the data-only/APL path. Record ≥ 1 s of lead and tail.
+- Speak (or inject) a **known, fixed audio pattern** (for example a counting sequence); write it, the call duration and
+  the codec mode into the `.expect.json` sidecar. Never record a private conversation: the analysis keeps codec bytes
+  and statistics, not audio, and the recording itself stays off the repository (hashes only).
+- Mode: 3200 (V3) and 1600/data (V4). The mode comes from the stream's type field; the analysis prints it.
+- Acceptance: `clipped_values = 0`, CNR ≥ 25 dB, `dropped_samples = 0`, **≥ 95 % of frames trusted** by
+  `VoiceAssembler` (`frames_ok / frames_span`), EOS seen, no `frames_trusted_but_wrong` against a parallel capture
+  (if a second receiver was recording).
+- What it validates: that the SDR `VoiceAssembler` and `VoiceStream.frames` (public, frame number → 16-byte payload;
+  pinned by `sdr/tests/offline_integration/test_voice_chain.py`) handle the radio's real stream, including its LICH cycle and
+  frame-number wrap behaviour. Until then voice remains SYNTHETIC-verified only.
