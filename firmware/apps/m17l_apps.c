@@ -129,6 +129,19 @@ static bool pr_send(m17l_apps_t *a, const m17l_posrep_fix_t *f, uint32_t now)
     return true;
 }
 
+#if M17L_RELIABLE
+/* The radio is free for a report: the host says so, and (reliable messaging) no acknowledgement or message is
+ * waiting for its turn or for its first acknowledgement. Reports yield; they are not dropped. */
+static bool pr_radio_free(const m17l_apps_t *a)
+{
+    if (a->ops.posrep_tx_ok == NULL || !a->ops.posrep_tx_ok(a->ops.ctx))
+        return false;
+    return !m17l_msgr_reliable_busy(&a->msgr);
+}
+#else
+#define pr_radio_free(a) ((a)->ops.posrep_tx_ok != NULL && (a)->ops.posrep_tx_ok((a)->ops.ctx))
+#endif
+
 uint8_t m17l_apps_posrep_manual(m17l_apps_t *a)
 {
     m17l_apps_posrep_t *p = &a->pr;
@@ -142,7 +155,7 @@ uint8_t m17l_apps_posrep_manual(m17l_apps_t *a)
         m17l_posrep_fix_t f;
         memset(&f, 0, sizeof f);
         bool have = a->ops.posrep_fix != NULL && a->ops.posrep_fix(a->ops.ctx, &f);
-        bool tx_ok = a->ops.posrep_tx_ok != NULL && a->ops.posrep_tx_ok(a->ops.ctx);
+        bool tx_ok = pr_radio_free(a);
         m17l_posrep_cfg_t cfg = pr_cfg(p);
         d = m17l_posrep_check_manual(&p->r, &cfg, have ? &f : NULL, tx_ok, now);
         if (d == M17L_POSREP_SEND_MANUAL && !pr_send(a, &f, now))
@@ -184,7 +197,7 @@ static M17L_NOINLINE void pr_tick(m17l_apps_t *a, uint32_t now)
     m17l_posrep_cfg_t cfg = pr_cfg(p);
     /* the channel must have been free at the previous check too: a call or another station starting is not
      * interrupted by a report that was decided in the same second */
-    bool free_now = a->ops.posrep_tx_ok != NULL && a->ops.posrep_tx_ok(a->ops.ctx);
+    bool free_now = pr_radio_free(a);
     bool tx_ok = free_now && p->tx_prev;
     p->tx_prev = free_now;
     uint8_t bat = a->ops.battery_level != NULL ? a->ops.battery_level(a->ops.ctx) : 0u;

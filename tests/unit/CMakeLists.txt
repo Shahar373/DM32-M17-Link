@@ -90,3 +90,15 @@ add_executable(test_m17l_apps_posrep test_m17l_apps_posrep.c ${M17L_APPS_SRC_LIB
 target_include_directories(test_m17l_apps_posrep PRIVATE ${M17L_APPS})
 target_compile_definitions(test_m17l_apps_posrep PRIVATE M17L_APPS_POSREP=1)
 add_test(NAME m17l_apps_posrep_unit COMMAND test_m17l_apps_posrep)
+
+# Reliable addressed messaging (CONFIG_M17LINK_RELIABLE, post-RC1, docs/protocol/RELIABLE_MESSAGING.md): two messengers on a
+# lossy half-duplex air with one packet slot per radio, a busy channel and a clock. SIMULATION
+add_executable(test_m17l_reliable test_m17l_reliable.c ${M17L_APPS}/m17l_vd.c ${M17L_APPS}/m17l_msgr.c ${M17L_APPS}/m17l_quick.c ${M17L_APPS}/m17l_lq.c)
+target_include_directories(test_m17l_reliable PRIVATE ${M17L_APPS})
+target_compile_definitions(test_m17l_reliable PRIVATE M17L_RELIABLE=1)
+add_test(NAME m17l_reliable_unit COMMAND test_m17l_reliable)
+
+add_executable(test_m17l_apps_reliable test_m17l_apps_reliable.c ${M17L_APPS_SRC_LIB} ${M17L_APPS}/m17l_posrep.c)
+target_include_directories(test_m17l_apps_reliable PRIVATE ${M17L_APPS})
+target_compile_definitions(test_m17l_apps_reliable PRIVATE M17L_APPS_POSREP=1 M17L_RELIABLE=1)
+add_test(NAME m17l_apps_reliable_unit COMMAND test_m17l_apps_reliable)

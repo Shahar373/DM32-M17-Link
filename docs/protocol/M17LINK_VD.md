@@ -101,6 +101,9 @@ can read it, and text that asks for a receipt as a VD packet.
 
 ## 4. Receipts and reports
 
+> **Experimental (off by default):** [RELIABLE_MESSAGING.md](RELIABLE_MESSAGING.md) defines an acknowledgement sent as an
+> independent packet (no PTT) with bounded retries and a stricter duplicate filter. The wire format here is unchanged.
+
 - A radio with "Send receipts" on answers a message addressed to it that asked for one with an `ack` (`DST` = the
   sender). The ack is queued as stream data and **leaves with that radio's next 1600 voice transmission**: it does
   not key the transmitter. The sender shows *delivered* when it arrives.
