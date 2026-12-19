@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 PLAIN_SMS, VD_ACK = "plain_sms", "vd_ack"
+REASON_BACKEND = "this radio path cannot carry the acknowledgement exchange"
 VD_TEXT_MAX_BYTES = 80                      # M17LINK_VD.md type 1 (about 40 Hebrew letters)
 
 
@@ -70,7 +71,7 @@ def plan(policy: Policy, *, dst: str, text: str, backend_can_ack: bool, peer_ack
     if peer_acks == "no":
         return Plan(PLAIN_SMS, "station not marked ack-capable")
     if not backend_can_ack:
-        return Plan(PLAIN_SMS, "this radio path cannot carry the acknowledgement exchange")
+        return Plan(PLAIN_SMS, REASON_BACKEND)
     if len(text.encode("utf-8")) > VD_TEXT_MAX_BYTES:
         return Plan(PLAIN_SMS, f"text longer than {VD_TEXT_MAX_BYTES} bytes does not fit one VD message")
     if peer_acks == "unknown":

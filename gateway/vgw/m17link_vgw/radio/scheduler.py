@@ -9,7 +9,7 @@
   ``channel_stale``, ``channel_inconsistent``). The verdict is taken again right before key-up;
 * a minimum gap between transmissions and an airtime limit per transmission;
 * duplicate jobs (same ``ref``) are refused while one is queued or on air;
-* priorities: lower number first (0 = operator test, 5 = messages, 7 = voice);
+* priorities: lower number first (0 = operator test, 3 = receipts, 4 = voice, 5 = messages);
 * no retries here: a failed or refused job returns to its owner (messaging / voice), whose bounded retry policy
   decides. The scheduler never re-sends anything on its own;
 * a TX watchdog: a transmission that has not returned ``TX_WATCHDOG_MARGIN_S`` after its own airtime is reported

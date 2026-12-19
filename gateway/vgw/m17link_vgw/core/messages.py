@@ -49,7 +49,7 @@ from ..events import EventBus
 from ..radio.base import RxFrame, TxFrame
 from ..radio.scheduler import RadioScheduler, TxRefused, TxRejected
 from ..storage import Database, new_id
-from .delivery import VD_ACK
+from .delivery import REASON_BACKEND, VD_ACK
 from .stations import StationService
 
 CREATED, QUEUED, TRANSMITTING, TRANSMITTED, ACKNOWLEDGED = "CREATED", "QUEUED", "TRANSMITTING", "TRANSMITTED", \
@@ -415,7 +415,10 @@ class MessageService:
             return rel
         p = svc.plan(m["station_id"], m["text"])
         if p.mode != VD_ACK:
-            self._note(m["id"], p.reason, {"delivery": "not_applicable", "delivery_reason": p.reason})
+            # "unsupported": reliable messaging is on but this radio path cannot carry it (plain SMS, honestly labelled)
+            self._note(m["id"], p.reason, {"delivery": "unsupported" if p.reason == REASON_BACKEND else "not_applicable",
+                                           "delivery_reason": p.reason + (f" ({svc.owner_reason()})" if p.reason == REASON_BACKEND
+                                                                           and svc.owner_reason() else "")})
             return None
         rel = svc.start(m["station_id"], p)
         self._note(m["id"], f"reliable: {p.reason} (wire id {rel['wire_id']}, owner {p.owner})",

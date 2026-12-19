@@ -190,9 +190,12 @@ class PlutoBackend(RadioBackend):
                         firmware=i.get("firmware", ""), driver="pyadi-iio", detail=dict(i))
 
     def capabilities(self) -> Capabilities:
+        from ..modem import physical_reliable_capability
+        owner, why = physical_reliable_capability(self.cfg, self.mod is not None, self.demod)
         return Capabilities(rx_packet=True, tx_packet=True, rx_voice=True, tx_voice=True, voice_modes=(3200, 1600),
                             rx_location=True, channel_occupancy=True, signal_quality=True, frequency_control=True,
-                            gain_control=True, tx_power_control=True, frequency_correction=True)
+                            gain_control=True, tx_power_control=True, frequency_correction=True,
+                            reliable_owner=owner, reliable_reason=why)
 
     # ---- life cycle -------------------------------------------------------------------------------------------
     async def start(self) -> None:
@@ -291,8 +294,7 @@ class PlutoBackend(RadioBackend):
         return d.channel_state()
 
     def _baseband(self, frame: TxFrame) -> np.ndarray:
-        return self.mod.baseband(frame.kind, frame.src, frame.dst, text=frame.text or "",
-                                 codec_frames=frame.voice_frames or b"", mode=frame.voice_mode or 3200)
+        return self.mod.frame_baseband(frame)
 
     def _iq_for(self, frame: TxFrame, bb: np.ndarray | None = None) -> np.ndarray:
         """The burst as Pluto TX samples: 50 ms of silence, the modulated frame, 50 ms of silence, scaled; the
@@ -320,8 +322,8 @@ class PlutoBackend(RadioBackend):
             return TxResult(False, time.time(), time.time(), 0.0, why)
         if not self.cfg.radio.tx_enabled:
             return fail("radio.tx_enabled is false")
-        if frame.kind not in ("text", "voice"):
-            return fail(f"unsupported: the Pluto backend transmits text and voice, not {frame.kind}")
+        if frame.kind not in ("text", "voice", "ack"):
+            return fail(f"unsupported: the Pluto backend transmits text, VD receipts and voice, not {frame.kind}")
         if self.state not in ("connected", "rx") or self.mod is None:
             return fail(f"Pluto not ready ({self.state})")
         frame.mark("encode_start")

@@ -48,6 +48,31 @@ def _core():
     return core
 
 
+def vd_raw(frame) -> bytes | None:
+    """The VD message (M17LINK_VD.md, VD v1 unchanged) a frame carries, or None for a plain SMS / voice frame.
+
+    * ``text`` with ``vd_id``: a VD text with the gateway-chosen id, ``DST`` = the addressed station and ``ACKREQ`` when the
+      frame asks for a receipt (never for a broadcast);
+    * ``ack`` (``vd_id`` = the id acknowledged, ``payload[0]`` = result 0 ok / 1 duplicate / 2 rejected): a VD type 6
+      receipt addressed to the sender. Its own id is derived from the acknowledged id (idempotent, never filtered).
+    Interface R-TX-1 (docs/integration/RELIABLE_GATEWAY_SIDE.md section 6)."""
+    if frame.vd_id is None:
+        if frame.kind == "ack":
+            raise ValueError("an acknowledgement frame needs the wire id it acknowledges")
+        return None
+    from m17link import vdata
+    from m17link.bearer import encode_callsign
+    if frame.dst.startswith("@"):
+        raise ValueError("a VD receipt or receipt request is never sent to a broadcast address")
+    dst = encode_callsign(frame.dst)
+    if frame.kind == "text":
+        return vdata.Message.text(frame.text or "", id=frame.vd_id, dst=dst, ack=bool(frame.ackreq)).encode()
+    if frame.kind == "ack":
+        res = frame.payload[0] if frame.payload else vdata.ACK_OK
+        return vdata.Message.ack(frame.vd_id, res, id=(frame.vd_id ^ 0x8000) or 1, dst=dst).encode()
+    return None
+
+
 def addr(cs: str) -> int:
     cs = cs.strip().upper()
     if cs in ("@ALL", "ALL", "BROADCAST"):
@@ -153,6 +178,18 @@ class M17Modulator:
             raise ValueError(f"packet data must be 1..{PACKET_DATA_MAX} bytes, not {len(type_and_data)}")
         return np.frombuffer(_core().synth_packet_baseband(lsf(src, dst, self.can), type_and_data), dtype=np.float32)
 
+    def vd_baseband(self, src: str, dst: str, vd: bytes) -> np.ndarray:
+        """A VD message as one M17 packet of type 0x00 (RAW)."""
+        return self.packet_baseband(src, dst, b"\x00" + vd)
+
+    def frame_baseband(self, frame) -> np.ndarray:
+        """Any gateway frame (text, VD text, receipt, voice) -> 48 kHz baseband. The one place that decides the carriage."""
+        vd = vd_raw(frame)
+        if frame.kind in ("text", "ack") and vd is not None:
+            return self.vd_baseband(frame.src, frame.dst, vd)
+        return self.baseband(frame.kind, frame.src, frame.dst, text=frame.text or "",
+                             codec_frames=frame.voice_frames or b"", mode=frame.voice_mode or 3200)
+
     def voice_baseband(self, src: str, dst: str, codec_frames: bytes, mode: int, data: bytes = b"") -> np.ndarray:
         """Codec 2 frames -> M17 stream. 3200: 16 codec bytes per M17 frame. 1600: 8 codec bytes + 8 data bytes."""
         if mode == 3200:
@@ -229,6 +266,19 @@ def sdr_version() -> str:
 RECEIVERS = ("baseline", "modem")
 
 
+def physical_reliable_capability(cfg, tx_ok: bool, dem) -> tuple[str, str]:
+    """(``reliable_owner``, reason) of a physical SDR backend. "gateway" only when ALL of: the operator allowed it
+    (``messaging.reliable.allow_physical``, off by default: no VD/ACKREQ frame has been validated on the air), the
+    transmit side is open, and the receiver hands over VD receipts (R-SDR-1). Otherwise "none": plain SMS."""
+    if not cfg.messaging.reliable.allow_physical:
+        return "none", "messaging.reliable.allow_physical is false (no acknowledged exchange has been validated on the air)"
+    if not tx_ok:
+        return "none", "the transmit side is not open"
+    if dem is None or not getattr(dem, "ack_rx_supported", False):
+        return "none", "the receiver cannot hand over VD receipts (R-SDR-1: m17link_sdr's ModemReceiver has no on_ack)"
+    return "gateway", ""
+
+
 def receiver_fallback(ev: dict) -> None:
     """Default ``on_fallback`` of the backends: one WARNING line with the contract's RECEIVER_FALLBACK fields."""
     import logging
@@ -260,6 +310,8 @@ class M17Demodulator:
         self.conceal = conceal
         self._kw = dict(label=label, frequency_hz=frequency_hz, on_message=self._msg, on_event=self._event,
                         on_location=self._loc)
+        self.ack_rx_supported = False         # the active receiver hands over VD receipts (R-SDR-1)
+        self.acks_heard = 0
         self._lsf: dict | None = None
         self._stream: _Stream | None = None
         self.voice_streams = 0
@@ -296,6 +348,13 @@ class M17Demodulator:
                         else:
                             self.floor_estimator_note = (f"floor_estimator={floor_estimator!r} requested, but this "
                                                          "m17link_sdr's ModemReceiver has no such parameter: ignored")
+                    import inspect
+                    try:
+                        if "on_ack" in inspect.signature(parts["ModemReceiver"]).parameters:
+                            extra["on_ack"] = self._ack               # R-SDR-1: this m17link_sdr hands over VD type 6
+                            self.ack_rx_supported = True
+                    except (TypeError, ValueError):
+                        pass
                     self.rx = parts["ModemReceiver"](rate, offset_hz, **self._kw, **extra)
                     self.voice = parts["VoiceAssembler"](on_stream=self._voice_done,
                                                          clock=lambda: self.rx.n_out / self.rx.rate)
@@ -303,6 +362,7 @@ class M17Demodulator:
                     self.dec = self.rx
                 except Exception as e:  # noqa: BLE001 - any failure falls back
                     self._parts = None
+                    self.ack_rx_supported = False
                     self.rx = self.voice = self.activity = None
                     self._fallback(f"init: {e!r}")
         if self._parts is None:
@@ -311,6 +371,7 @@ class M17Demodulator:
     def _make_baseline(self) -> None:
         from m17link_sdr.decoder import Decoder
         self._parts = None
+        self.ack_rx_supported = False
         self.rx = self.voice = self.activity = None
         self.dec = Decoder(self.rate, self.offset_hz, **self._kw)
 
@@ -377,6 +438,7 @@ class M17Demodulator:
         # SDR path: the assembler returns Codec 2 bits only, so VD text riding on a 1600 stream is a text message
         if m.vd_id is not None and m.kind == "vd_packet":
             self.on_frame(RxFrame("text", m.src, m.dst, text=m.text, vd_id=m.vd_id,
+                                  ackreq=bool(getattr(m, "vd_ack_requested", False)),
                                   payload=bytes.fromhex(m.payload_hex or ""),
                                   signal=self._sig(m.level_dbfs, m.above_floor_db), rx_time=m.t_wall, can=m.can,
                                   simulated=self.simulated, raw_id=m.id))
@@ -384,6 +446,16 @@ class M17Demodulator:
         self.on_frame(RxFrame("text", m.src, m.dst, text=m.text, payload=bytes.fromhex(m.payload_hex or ""),
                               signal=self._sig(m.level_dbfs, m.above_floor_db), rx_time=m.t_wall, can=m.can,
                               simulated=self.simulated, raw_id=m.id))
+
+    def _ack(self, a) -> None:
+        """A VD receipt (type 6) decoded by the receiver (interface R-SDR-1): ``a.src``, ``a.dst``, ``a.acked_id`` (u16),
+        ``a.result`` (0/1/2). It is handed over as an ``ack`` frame with ``ack_for`` = the id acknowledged; the Gateway
+        matches it to a message it sent to that station with that id, and ignores anything else."""
+        self.acks_heard += 1
+        self.on_frame(RxFrame("ack", a.src, a.dst, ack_for=int(a.acked_id), ack_result=int(a.result),
+                              signal=self._sig(getattr(a, "level_dbfs", None), getattr(a, "above_floor_db", None)),
+                              rx_time=getattr(a, "t_wall", None) or time.time(), simulated=self.simulated,
+                              raw_id=getattr(a, "id", "") or f"vdack:{a.src}:{a.acked_id}:{self.acks_heard}"))
 
     def _loc(self, r) -> None:
         loc = dict(r.location)

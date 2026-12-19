@@ -152,6 +152,12 @@ class Reliable:
         except Exception:  # noqa: BLE001
             return "none"
 
+    def owner_reason(self) -> str:
+        try:
+            return self.backend.capabilities().reliable_reason or ""
+        except Exception:  # noqa: BLE001
+            return "the backend did not answer"
+
     def policy(self) -> Policy:
         yes = {c["station"] for c in self.caps.all() if c["acks"] == "yes"}
         return Policy(enabled=self.enabled, ack_timeout_s=self.rcfg.ack_timeout_s, max_attempts=self.rcfg.max_attempts,
@@ -177,7 +183,8 @@ class Reliable:
         return self.rcfg.ack_timeout_s * max(1, tx)
 
     def info(self) -> dict:
-        return {"enabled": self.enabled, "owner": self.owner(), "ack_timeout_s": self.rcfg.ack_timeout_s,
+        return {"enabled": self.enabled, "owner": self.owner(), "owner_reason": self.owner_reason(),
+                "backend": self.backend.kind, "allow_physical": self.rcfg.allow_physical, "ack_timeout_s": self.rcfg.ack_timeout_s,
                 "max_attempts": self.rcfg.max_attempts, "unknown_peers": self.rcfg.unknown_peers,
                 "no_ack_after": self.rcfg.no_ack_after, "send_acks": self.rcfg.send_acks,
                 "peers": self.caps.all(), "counters": dict(self.counters), "responder": self.responder.info(),

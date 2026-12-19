@@ -156,6 +156,10 @@ class ReliableCfg(_M):
     # (an ack proves the capability: later messages are repeated); "plain" = ordinary SMS until an operator marks it
     unknown_peers: Literal["probe", "plain"] = "probe"
     no_ack_after: int = Field(2, ge=1, le=20)     # consecutive messages without any receipt -> the station is marked "no"
+    # a PHYSICAL backend (Pluto, split SDR) takes part only when this is true AND its transmit side is open AND the
+    # receiver hands over VD receipts (R-SDR-1). Off: those backends send plain SMS. Turn on only after the lab has
+    # validated an acknowledged exchange on the air (docs/hardware/HARDWARE_VALIDATION_MATRIX.md REL-5)
+    allow_physical: bool = False
     send_acks: bool = True                        # answer a VD text addressed to the gateway that asks for a receipt
     ack_delay_s: float = Field(0.4, ge=0.0, le=5.0)   # the peer needs this long to turn its radio round (contract: 400 ms+)
 

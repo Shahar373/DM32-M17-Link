@@ -108,7 +108,10 @@ class Dm32SerialBackend(RadioBackend):
                             rx_voice=False, tx_voice=False, voice_modes=(), rx_location=False,
                             channel_occupancy=self._reports_channel(), signal_quality=False, frequency_control=False,
                             gain_control=False, tx_power_control=False, frequency_correction=False,
-                            tx_inhibit=bool(caps & K.CAP_STATUS_EXT), device_arming=True)
+                            tx_inhibit=bool(caps & K.CAP_STATUS_EXT), device_arming=True,
+                            reliable_owner="none",
+                            reliable_reason="the DM32 path chooses its own wire ids (SDK) and has no capability bit that says the firmware "
+                                            "repeats host packets (question Q1); its own receipts already give ACKNOWLEDGED")
 
     def _reports_channel(self) -> bool:
         st = self.adapter.state.status if self.adapter else {}

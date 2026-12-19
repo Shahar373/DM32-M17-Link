@@ -77,3 +77,53 @@ on ACKNOWLEDGED/FAILED, not on `receipt_missing` (a state-less note): this is a 
 * SDR session: R-SDR-1 (decode VD ack results, ACKREQ and VD DST, hand them over).
 * Modem/backends (Gateway owner): R-TX-1 (VD text and ack transmit path), then set `reliable_owner = "gateway"` for that
   backend only after a hardware step is approved by the owner.
+
+## 6. Physical backends: exact interfaces and ownership (Round 8)
+
+Labels: HOST / SIMULATION / SYNTHETIC. Nothing here was exercised on a radio or an SDR.
+
+### 6.1 Who owns what
+
+| Backend | `reliable_owner` | Condition | Fallback |
+|---|---|---|---|
+| Simulator | `gateway` | always | n/a |
+| Pluto, split SDR | `gateway` | ALL of: `messaging.reliable.allow_physical` (default false), TX open, receiver hands over VD receipts (R-SDR-1) | `none`: plain SMS, `delivery = "unsupported"` with the reason |
+| DM32 serial | `none` | firmware has no "radio repeats host packets" capability (Q1); its own SDK receipts already give ACKNOWLEDGED | plain SMS |
+
+`Capabilities.reliable_reason` carries the human reason and is shown in `GET /api/v1/reliable` (`owner_reason`, `backend`,
+`allow_physical`). A message that cannot use the exchange is stored with `evidence.delivery = "unsupported"`.
+Reliable delivery is never reported without a real matching receipt (sender, wire id and destination all match).
+
+### 6.2 R-TX-1 (Gateway, done on the Gateway side)
+
+* `radio.modem.vd_raw(frame: TxFrame) -> bytes | None`: VD text (`vd_id`, `DST`, `ACKREQ`) or a type-6 receipt whose id is
+  `(vd_id ^ 0x8000) or 1`. Returns `None` for a plain SMS. Raises `ValueError` for a broadcast destination or a receipt
+  without the id it acknowledges (nothing keys in that case).
+* `M17Modulator.vd_baseband(frame)` and `M17Modulator.frame_baseband(frame)` produce the IQ; Pluto and split-SDR
+  `transmit(TxFrame)` accept `kind="text"` and `kind="ack"`.
+* The real SDR decoder reads the Gateway's VD text back (test `tests/integration/test_reliable_air.py`, SYNTHETIC channel).
+
+### 6.3 R-SDR-1 (SDR owner, OPEN)
+
+The real `m17link_sdr` rejects VD type 6 ("VD type 6 is not text"), `ModemReceiver` has no `on_ack`, and `Message` has no
+`vd_dst`. The Gateway feature-detects it: if `"on_ack"` is in the signature of `ModemReceiver`, it passes
+`on_ack=cb` and `ack_rx_supported` becomes true. Required:
+
+```
+ModemReceiver(rate, offset_hz, *, on_ack: Callable[[Ack], None] | None = None, ...)
+Ack: src: str, dst: str, acked_id: int (u16), result: int (0 ok, 1 duplicate, 2 rejected)
+     optional: t_wall, level_dbfs, above_floor_db, id
+Message.vd_dst: str | None      # the VD DST field, so a message addressed to someone else is not acked
+```
+
+A guard test fails the moment the real SDR gains `on_ack`, so the gap cannot be forgotten.
+
+### 6.4 Q1 (firmware owner, OPEN)
+
+A capability bit (bit 12 is a proposal only) meaning "the radio repeats host packets". Until then the DM32 stays `none`.
+
+### 6.5 Scheduling deviation
+
+Priorities (lower first): 0 operator test, 3 receipts, 4 voice (was 7), 5 messages. Session 4 asked for "voice highest";
+short receipts go first so a pending acknowledgment is not starved by a long voice message. The Gateway sends no position
+reports over RF, so GPS coverage is for inbound locations only.

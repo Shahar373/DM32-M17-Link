@@ -45,6 +45,7 @@ class Capabilities:
     # "radio" = the radio's firmware owns them (the gateway never repeats); "none" = no acknowledged exchange here
     # (plain SMS only). Only a backend that really supports it says anything but "none".
     reliable_owner: str = "none"
+    reliable_reason: str = ""        # why it is "none" (shown by GET /api/v1/reliable)
     reconnect: bool = True
     simulated: bool = False
 
