@@ -103,24 +103,33 @@ Reliable delivery is never reported without a real matching receipt (sender, wir
   `transmit(TxFrame)` accept `kind="text"` and `kind="ack"`.
 * The real SDR decoder reads the Gateway's VD text back (test `tests/integration/test_reliable_air.py`, SYNTHETIC channel).
 
-### 6.3 R-SDR-1 (SDR owner, OPEN)
+### 6.3 R-SDR-1 (answered by PR #48, NOT merged) — Round 9
 
-The real `m17link_sdr` rejects VD type 6 ("VD type 6 is not text"), `ModemReceiver` has no `on_ack`, and `Message` has no
-`vd_dst`. The Gateway feature-detects it: if `"on_ack"` is in the signature of `ModemReceiver`, it passes
-`on_ack=cb` and `ack_rx_supported` becomes true. Required:
+PR #48 (`feature/sdr-reliable-interop`, SDR contract v1.4) adds the receive side. The Gateway uses it by feature detection on the
+`Decoder` signature (`ModemReceiver` forwards `**decoder_kw`, so its own signature has no `on_ack`):
 
 ```
-ModemReceiver(rate, offset_hz, *, on_ack: Callable[[Ack], None] | None = None, ...)
-Ack: src: str, dst: str, acked_id: int (u16), result: int (0 ok, 1 duplicate, 2 rejected)
-     optional: t_wall, level_dbfs, above_floor_db, id
-Message.vd_dst: str | None      # the VD DST field, so a message addressed to someone else is not acked
+Decoder(..., on_ack: Callable[[AckReport], None] | None, vd_repeats: "suppress" | "report")
+AckReport: src, dst, vd_dst, wire_id, acked_id, result (0 ok, 1 duplicate, 2 rejected), crc, duplicate, level_dbfs, id, t_wall, kind
+Message:   + vd_crc, vd_dst, vd_repeat
+modem event "ack"; to_rx_frame_kwargs maps the VD DST to vd_dst
 ```
 
-A guard test fails the moment the real SDR gains `on_ack`, so the gap cannot be forgotten.
+* `vd_repeats="report"` is requested only when `messaging.reliable.enabled` AND `allow_physical`; a repeat of a text arrives with
+  `vd_repeat=True` and the Gateway re-acknowledges it without delivering it twice (result 1).
+* The SDR is not a retry owner. The Gateway matches an ACK on sender, destination (`vd_dst`), wire id and CRC; duplicate, late,
+  wrong-station and unknown-id receipts never change a message.
+* Tests: `tests/integration/test_reliable_sdr_real.py` (6) run against the real SDR when it has `on_ack` (SYNTHETIC channel) and
+  skip otherwise; `test_reliable_air.py` and `test_reliable_adapters.py` switch from doubles to the real interface.
+* Status: PR #48 is not merged. Without it the physical SDR paths stay `none` (plain SMS, `delivery = unsupported`).
 
-### 6.4 Q1 (firmware owner, OPEN)
+### 6.4 Q1 (firmware owner; PR #45, NOT merged, HARDWARE_UNVERIFIED)
 
-A capability bit (bit 12 is a proposal only) meaning "the radio repeats host packets". Until then the DM32 stays `none`.
+PR #45 defines capability bit 12 RELIABLE (KISS_INTERFACE 2.6): the radio repeats only its own messenger's messages; a host packet
+is aired once and never repeated, so the host owns the retries; while a gateway-role host is attached the radio shows but does not
+acknowledge texts, so the host owns the receipt. The Gateway DM32 stays `reliable_owner = none` even when bit 12 is reported:
+the Phase 10 SDK `compose_and_submit` cannot set a host wire id, so the DM32 path cannot drive the exchange. The DM32 management
+view reports bit 12 as "reported, not used".
 
 ### 6.5 Scheduling deviation
 

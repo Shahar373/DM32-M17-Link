@@ -34,6 +34,26 @@ Two 2-hour real-time runs: [realistic](docs/reports/ENDURANCE_HOST_2H_REALISTIC.
 [congestion](docs/reports/ENDURANCE_HOST_2H_CONGESTION.md), with hand-written [notes](docs/reports/ENDURANCE_HOST_2H_NOTES.md)
 (the congestion page's "older fix shown as current: 2" is a runner error, explained there and fixed in the runner).
 
+## Round 9 (Gateway, DM32 host link, radio management)
+
+| Area | What | Label |
+|---|---|---|
+| PR #48 receipts | `on_ack` / `vd_repeats="report"` / `vd_dst` / wire metadata used by feature detection on the SDR `Decoder`; doubles replaced by the real interface when present; reliable stays off by default and physical needs `allow_physical` | SYNTHETIC against the PR #48 head (not merged) |
+| G-3 | Received voice records carry missing frames and loss | SIMULATION/SYNTHETIC; PR #44's strict xfail XPASSes, expected values untouched |
+| Busy vs attempt | A busy channel defers (no attempt, no TX); UNKNOWN keeps QUEUED; EXPIRED explains "never transmitted" | SIMULATION |
+| Field handheld | `[field] station` default destination; other stations not attributed to it | SIMULATION |
+| DM32 management | `/api/v1/radio/dm32`, Radio page section (EN/HE), static validation, `sim --dm32` / `run-sim-dm32.sh` (SIMULATED, never from config) | SIMULATION; hardware NOT verified |
+| Release | `DEPENDENCIES.txt`, `README-RELEASE.txt`, Hebrew runbook, simulated DM32 in the dry run, reproducible SHA256 | HOST |
+
+### Remaining blockers to merging PR #23 (exact)
+
+1. PR #48 (SDR receipts), PR #45 (firmware bit 12 / Q1) and PR #44 (composite suite) are open. #44's two I-2 tests flip once #48 is
+   in the tree; its owner must update them (not edited here).
+2. REL-5 (acknowledged exchange with a real radio), every DM32 hardware check and the Pluto / SDR hardware checks are NOT_VERIFIED.
+3. The 12 h endurance on the Pi (ENDUR-1) has not been run; only the 0.3 h smoke (HOST).
+4. DM32 reliable ownership stays `none`: the SDK cannot set a host wire id. No DM32 voice, GPS, RX_META or RSSI over KISS.
+5. Owner decision to merge (this session never merges). CI on the final head must be green (checked after the push, see the PR).
+
 ## Not done / blocked (and why)
 
 - Anything on real hardware (Pluto, RSP1B/SDRconnect, DM32): forbidden in this session. See

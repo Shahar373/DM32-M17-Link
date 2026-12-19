@@ -260,3 +260,18 @@ sudo /opt/m17link-gateway/current/deployment/raspberry-pi/uninstall.sh
 | טלגרם "offline" | האם יש אינטרנט (מסך Network)? האם הטוקן תקין? |
 
 </div>
+
+## 11. סבב 9: מכשיר שטח, DM32 מדומה והחבילה
+
+```bash
+# יעד ברירת מחדל למכשיר השטח יחיד (config.toml)
+#   [field]
+#   station = "4X1ABC"        # forward_others = false (ברירת מחדל)
+# הרצת DM32 מדומה מהחבילה המותקנת (בלי יציאה טורית, בלי RF, בלי טלגרם אמיתי)
+sh /opt/m17link-gateway/current/deployment/raspberry-pi/run-sim-dm32.sh --port 8481
+# ואז: http://127.0.0.1:8481/radio  (הכרטיס "DM32")
+# אימות החבילה לפני התקנה
+sha256sum -c SHA256SUMS
+```
+
+חזרה לגרסה קודמת, בדיקות בריאות, ריצת עמידות קצרה (0.3 שעות) ונוהל 12 שעות: ראו `README-RELEASE.txt` בתוך החבילה ו-`RUNBOOK_OLDSDR_HE.md`.
