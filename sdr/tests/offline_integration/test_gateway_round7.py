@@ -3,8 +3,8 @@
 span (``VoiceAssembler``) and the Gateway's own guards in ``VoiceService`` (125 s stream clamp, ``sanitize_rx``). Mandatory with
 ``M17LINK_REQUIRE_REAL=1``. SYNTHETIC; no hardware, no RF, no Telegram.
 
-Defects that exist in the Gateway head under test are pinned with strict ``xfail``: when the Gateway fixes them the test XPASSes, fails
-loudly and the marker is removed (the same convention as PR #44's G-1/G-6 tests)."""
+GW-1/GW-2 were pinned as strict ``xfail`` against edb2cf6; they XPASSed on 03efe8f (the Gateway fix), so the markers were removed.
+These two tests now REQUIRE Gateway 03efe8f or newer."""
 import json
 
 import pytest
@@ -106,15 +106,13 @@ def test_wraparound_through_the_gateway_1600(gw):
     assert st["loss"]["measured"] == 0 and r["duration_s"] == pytest.approx(2.4, abs=0.1)
 
 
-# ---- 3200 mode (the production voice mode): the Gateway head under test mis-counts frames --------------------------------------
-@pytest.mark.xfail(strict=True, reason="GW-1: " + GW_BUG_N_FRAMES)
+# ---- 3200 mode (the production voice mode): GW-1/GW-2 (8 B vs 16 B frame count) were found at edb2cf6 and fixed at 03efe8f; these pass on 03efe8f or newer --------------------------------------
 def test_3200_measured_loss_reaches_the_gateway_stats(gw):
     s = stream(100, 3200, drop={30, 31, 60})
     r, st, _ = gw(s)
     assert st["rx_valid"] and st["loss"]["measured"] == 3
 
 
-@pytest.mark.xfail(strict=True, reason="GW-2: " + GW_BUG_N_FRAMES)
 def test_3200_legitimate_100_s_call_is_not_truncated(gw):
     s = stream(int(100 / 0.04), 3200)
     r, st, _ = gw(s)

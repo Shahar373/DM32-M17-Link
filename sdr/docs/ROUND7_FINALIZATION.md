@@ -48,7 +48,7 @@ nowhere: "not verified"); there is no evidence that a smaller number is safe on 
 | 3200 mode, receiver bounds + Gateway 125 s cap | record never longer than the call and never beyond 125 s |
 
 **Two defects in the Gateway head under test (reported to the Gateway session; I changed nothing in `gateway/`):**
-* **GW-1** `VoiceService.inbound` counts delivered frames as `len(frames) // geometry(mode)[1]` = bytes per *Codec 2* frame (8 B), but the receiver's
+* **GW-1 (found at edb2cf6; FIXED at 03efe8f, verified, SIMULATION)** `VoiceService.inbound` counts delivered frames as `len(frames) // geometry(mode)[1]` = bytes per *Codec 2* frame (8 B), but the receiver's
   `frames_span` counts 40 ms *stream* frames (16 B in 3200 mode). `n_frames` is doubled, `sanitize_rx` refuses every genuine 3200 count
   ("frames_span=75 but 150 frames were delivered"), `rx_valid` is false, `loss.measured` is `None` and `lost` is 0 although 4 frames were measured missing.
   1600 mode is correct. Strict-xfail test `test_3200_measured_loss_reaches_the_gateway_stats`.
@@ -63,8 +63,8 @@ voice record, round-7 cases; the two GW defects are strict xfails).
 
 | Item | Status at `edb2cf6` |
 |---|---|
-| G-3 voice loss in the record | **Closed in design**: validated `engine.stats.loss` (measured / inferred / lead / tail_unknown) and `evidence.receiver`; **broken in practice for 3200 mode by GW-1** |
-| G-6 inflated call | Closed twice: the receiver's span bound (this repo) and the Gateway's 125 s guard + `sanitize_rx`; **the guard is wrong for 3200 mode (GW-2)** |
+| G-3 voice loss in the record | **Closed in design**: validated `engine.stats.loss` (measured / inferred / lead / tail_unknown) and `evidence.receiver`; was broken for 3200 mode at edb2cf6 (GW-1), **fixed at 03efe8f and verified** |
+| G-6 inflated call | Closed twice: the receiver's span bound (this repo) and the Gateway's 125 s guard + `sanitize_rx`; the guard was wrong for 3200 mode at edb2cf6 (GW-2), **fixed at 03efe8f and verified** |
 | `vd_repeats` | Closed (`M17Demodulator(vd_repeats=)`, Pluto/split-SDR pass `report` when reliable is enabled and physical allowed) |
 | ACK results 0/1/2, `text_crc`, VD `DST` | Closed on the SDR path; and now on the **DM32 host path** too (`radio/dm32`: `ack_result`, `text_crc`, `vd_repeat`, `reliable_owner` by capability bit 12) |
 | Signal metadata | SDR path: `SignalReport` (dBFS, CNR; `rssi_dbm` None). DM32: RX_META captured read-only, `signal_quality=False` |
