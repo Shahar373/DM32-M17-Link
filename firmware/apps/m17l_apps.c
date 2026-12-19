@@ -395,6 +395,9 @@ void m17l_apps_poll(m17l_apps_t *a)
         m17l_msgr_voice_tx_start(&a->msgr);
     a->in_voice_tx = vtx;
     uint32_t before = a->msgr.c.tx_voice_sent;
+#if M17L_RELIABLE
+    m17l_msgr_set_host_owner(&a->msgr, a->ops.host_gateway != NULL && a->ops.host_gateway(a->ops.ctx));
+#endif
     m17l_msgr_poll(&a->msgr);
     if (a->msgr.c.tx_voice_sent != before)
         a->dirty = true;
