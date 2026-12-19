@@ -113,10 +113,12 @@ async def test_pluto_capability_matrix_and_vd_transmit(make_cfg, monkeypatch):
 
 
 def test_dm32_stays_plain_and_says_why(make_cfg):
+    """Round 10 (G-5): the DM32 is no longer "plain because of Q1"; it owns retries only when every requirement holds (see
+    tests/integration/test_dm32_reliable.py). Unconnected and by default it owns nothing and names the first unmet requirement."""
     from m17link_vgw.radio.dm32 import Dm32SerialBackend
     be = Dm32SerialBackend(make_cfg("dm", radio={"backend": "dm32"}))
     c = be.capabilities()
-    assert c.reliable_owner == "none" and "Q1" in c.reliable_reason
+    assert c.reliable_owner == "none" and c.reliable_reason and "not connected" in c.reliable_reason
 
 
 async def test_pluto_with_the_real_sdr_interface_is_gateway_owned_only_when_allowed(make_cfg, monkeypatch):
