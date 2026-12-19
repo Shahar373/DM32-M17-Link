@@ -23,8 +23,10 @@ for i in range(1, 5):
     json.dump({"t_s": i * 10.0, "of_s": 40.0, "checks_failed": [], "errors": 0, "sent": i, "rss_mb": 50.0,
                "phases": [{"t_s": 1, "what": "stub phase"}]}, open(a.progress, "w"))
     time.sleep(1.5)
-if mode == "finish":
+if mode in ("finish", "finish_lingering"):
     json.dump({"hours": 0.01, "duration_s": 40.0, "checks": [{"check": "x", "result": "pass"}], "error_count": 0}, open(a.out, "w"))
+    if mode == "finish_lingering":
+        time.sleep(8)    # the process outlives its result (as the real runner does for a moment)
 else:
     sys.exit(3)          # dies without a result
 '''
@@ -92,3 +94,15 @@ def test_a_run_shorter_than_the_scenario_can_honour_is_refused(tmp_path):
         r = run(["start", "--hours", h], env, tmp_path)
         assert r.returncode != 0 and "too short" in r.stderr
     assert not (tmp_path / "ev").exists() or not list((tmp_path / "ev").glob("endurance-*"))
+
+
+def test_status_says_finished_when_the_result_exists_even_if_the_process_lingers(tmp_path):
+    """Found by the installed-release smoke: the result file appears a moment before the process exits."""
+    env = env_for(tmp_path, "finish_lingering")
+    assert run(["start", "--hours", "0.01"], env, tmp_path).returncode == 0
+    d = next((tmp_path / "ev").glob("endurance-*"))
+    assert wait(lambda: (d / "result.json").exists())
+    pid = int((d / "pid").read_text())
+    os.kill(pid, 0)                                                      # still alive
+    out = run(["status", str(d)], env, tmp_path).stdout
+    assert "FINISHED" in out and "RUNNING" not in out, out

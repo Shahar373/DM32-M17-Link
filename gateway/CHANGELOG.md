@@ -2,6 +2,7 @@
 
 ## 0.1.0 integration round: G16 and SDR PR #27 (unreleased, branch `feature/gateway`)
 
+- **Round 8 (real implementation integration):** G-1 fixed (Codec 2 1600 air time) and tested with the real datavoice/modem/scheduler; the strict xfail removed in its own commit; reliable messaging adapters for the physical SDR paths (VD encode, `on_ack` feature detection, `allow_physical` gate, `delivery = unsupported` fallback, DM32 stays plain); 16 real-SDR air-path integration tests; voice priority 4 (below receipts); browser tests of the reliable UI (EN/HE, desktop/mobile); `sim --reliable`; reproducible release archive; installed-release dry run and endurance smoke.
 - **Round 7 (owner decisions of 2026-12-18, second set):** reliable messaging on the Gateway side (SIMULATION; [RELIABLE_GATEWAY_SIDE](docs/integration/RELIABLE_GATEWAY_SIDE.md)): per-station capability negotiation with a one-shot probe, a single retry owner declared by the backend, same-wire-id repeats bounded at 3 transmissions, duplicate suppression with the message CRC, receiver role through the TX gate, `GET/POST /api/v1/reliable`, receipt row in the message detail; real-`m17link_dv` chain tests and a gateway-ci guard; `datavoice/` discovered by `_paths.py`; `develop` merged.
 - **Round 6 (owner decisions of 2026-12-18):** no RC1 operator override (G1 and every TX safety unchanged);
   - optional Session 4 voice engine `voice.engine = "dv"` (IR-S4-1; offline fixtures only, default stays builtin because PR #39 is not merged), evidence of the plan and call statistics;

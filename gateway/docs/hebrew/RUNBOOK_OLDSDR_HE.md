@@ -120,6 +120,19 @@ tar xzf m17link-vgw-*.tar.gz && cd "$(ls -d m17link-vgw-*/ | head -n 1)" && cat 
 
 **מצופה:** `...: OK`, ואחריו שם הגרסה ו-`web=1`.
 
+**שחזור זהה (reproducible):** החבילה נבנית מזמן ה-commit ולא משעון המחשב, עם סדר קבצים קבוע ובלי חותמת זמן ב-gzip.
+אותו commit נותן אותו SHA256. אפשר לבדוק: בנו פעמיים לתיקיות שונות והשוו.
+
+```bash
+sh ~/m17link-src/gateway/deployment/raspberry-pi/make-release.sh --out ~/m17link-dist2 && sha256sum ~/m17link-dist*/m17link-vgw-*.tar.gz
+```
+
+**מצופה:** שני ה-SHA256 זהים. אם יש שינויים שלא נעשה להם commit, שם הקובץ מסתיים ב-`-dirty` (לא לפרוס חבילה כזו).
+
+**הודעות עם אישור קבלה (ברירת מחדל: כבוי):** `messaging.reliable.enabled = false` ו-`allow_physical = false`. גם אם מפעילים,
+Pluto / SDR מפוצל ו-DM32 שולחים SMS רגיל ("לא נתמך") עד שה-SDR מחזיר אישורי VD (R-SDR-1) ועד שמאושר שלב חומרה
+(REL-5). הודעה לעולם לא מסומנת "נמסרה" בלי אישור קבלה אמיתי ותואם.
+
 ## שלב 4: התקנה
 
 מתוך תיקיית החבילה שנפתחה (ממשיכים מהשלב הקודם):

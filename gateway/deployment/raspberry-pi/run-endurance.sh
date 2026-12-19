@@ -69,7 +69,8 @@ case "$cmd" in
     [ -n "$DIR" ] || DIR=$(ls -d "$BASE"/endurance-* 2>/dev/null | sort | tail -n 1 || true)
     [ -d "${DIR:-/nonexistent}" ] || die "no evidence directory (looked in $BASE)"
     PY=$(pick_python)
-    if alive "$DIR"; then RUN=running; elif [ -s "$DIR/result.json" ]; then RUN=finished; else RUN=gone; fi
+    # a result wins over "still alive": the runner writes result.json a moment before its process exits
+    if [ -s "$DIR/result.json" ]; then RUN=finished; elif alive "$DIR"; then RUN=running; else RUN=gone; fi
     "$PY" - "$DIR" "$RUN" <<'PYEOF'
 import json, os, sys, time
 d, run = sys.argv[1:3]

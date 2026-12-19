@@ -114,6 +114,7 @@ PI-1…PI-8, PL-1…PL-13, SP-1…SP-4, DM-1…DM-7, H1–H6, AU-1…AU-3 and TG
 - **SDR contract v1.3:** `radio.floor_estimator`, `notify_gain_change()`, floor diagnostics (D-10 in SDR_DEPENDENCIES).
 - **Reliable messaging, Gateway side (SIMULATION):** capability negotiation, single retry owner, same-id repeats, duplicate suppression, receiver role, `GET /api/v1/reliable` ([RELIABLE_GATEWAY_SIDE](docs/integration/RELIABLE_GATEWAY_SIDE.md)); physical backends stay plain SMS until R-TX-1 / R-SDR-1 / Q1 are answered by the SDR, firmware and backend owners. PR #40 is not merged.
 - **Voice engine:** `voice.engine = "dv"` stays optional (builtin is the default); tests use the real `m17link_dv` of PR #39 (not merged) and run in CI automatically once `datavoice/` is in the tree.
+- **Round 8:** G-1 fixed and verified (VOI-2); physical-backend adapters and real-SDR air-path tests (REL-7); browser coverage of the reliable UI (K29); reproducible release (`make-release.sh` gives the same SHA256 for the same commit); dry run with web passed. Open: R-SDR-1 (SDR owner), Q1 (firmware owner), REL-5 on hardware, the 12 h endurance on the Pi. `allow_physical` stays false.
 - **`ci / linux` failure of 9808a22:** an SDK wall-clock test unrelated to this branch (K31).
 - **Install:** `install.sh --profile`, three profiles, exact instructions in INSTALL_OLDSDR.
 
