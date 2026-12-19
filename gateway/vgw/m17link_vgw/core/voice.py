@@ -148,6 +148,7 @@ class VoiceService:
                 and out["frames_ok"] + out["frames_untrusted"] + out["frames_missing"] > span + margin:
             bad.append("frame classes add up to more than the span")
             out["frames_ok"] = out["frames_untrusted"] = out["frames_missing"] = None
+        out["frames_implausible"] = count("frames_implausible", cap)
         out["frames_lead_missing"] = count("frames_lead_missing", cap)
         out["frames_lost_min"] = count("frames_lost_min", cap)
         out["tail_unknown"] = bool(rx.get("tail_unknown", True))
@@ -190,10 +191,10 @@ class VoiceService:
             return None
         frames = f.voice_frames
         clamp = 0
-        fbytes = self.codec.geometry(mode)[1] if self.codec.available else 8
+        fbytes = 16 if mode == 3200 else 8                 # codec bytes in one 40 ms M17 stream frame (3200: two 20 ms frames)
         max_bytes = int(self.RX_MAX_S / self.FRAME_S) * fbytes
         if len(frames) > max_bytes:                       # a stream longer than any real call: bounded, never converted whole
-            clamp = len(frames) // fbytes - max_bytes // fbytes
+            clamp = (len(frames) - max_bytes) // fbytes     # stream frames cut off
             frames = frames[:max_bytes]
             f = dataclasses.replace(f, voice_frames=frames,
                                     voice_rx=dict(f.voice_rx or {}, tail_unknown=True))
@@ -477,12 +478,29 @@ class VoiceService:
                                   (QUEUED, TRANSMITTING)))
 
 
+def _loss_view(ev: dict) -> dict | None:
+    """One consistent loss summary for the API and the page (``None`` for a stream with no receiver metadata, e.g. our own TX).
+
+    measured = frame numbers the receiver saw skipped; inferred = what the decoder guessed from the audio; lead = frames before the
+    first one heard (a lower bound); tail_unknown = the end of the stream was never heard, so a lost tail cannot be counted.
+    ``metadata_valid`` False means the receiver's counts were refused (implausible): measured is then None, never a made-up number."""
+    st = ((ev.get("engine") or {}).get("stats")) or {}
+    loss = st.get("loss")
+    if not isinstance(loss, dict):
+        return None
+    return {"measured_frames": loss.get("measured"), "inferred_frames": loss.get("inferred"), "lead_missing_frames": loss.get("lead"),
+            "tail_unknown": bool(loss.get("tail_unknown", True)), "metadata_valid": bool(st.get("rx_valid", False)),
+            "clamped_frames": int(st.get("span_clamped") or 0), "untrusted_frames": int(st.get("untrusted") or 0),
+            "basis": loss.get("basis")}
+
+
 def _row(r: dict) -> dict:
     d = dict(r)
     d["peaks"] = json.loads(d.get("peaks") or "[]")
     d["evidence"] = json.loads(d.get("evidence") or "{}")
     d["held"] = bool(d["held"])
     d["simulated"] = bool(d["simulated"])
+    d["loss"] = _loss_view(d["evidence"])
     d["has_audio"] = bool((d.get("ogg_path") and os.path.exists(d["ogg_path"])) or
                           (d.get("c2_path") and os.path.exists(d["c2_path"])))
     d.pop("ogg_path", None)

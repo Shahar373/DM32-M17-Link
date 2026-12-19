@@ -98,6 +98,8 @@ export interface VoiceItem {
   updated_at: number; expires_at: number | null; duration_s: number | null; codec_mode: number | null;
   frames?: number; peaks: number[]; author: string; held: boolean; error: string; simulated: boolean;
   attempts?: number; has_audio: boolean; tg_chat_id?: number | null;
+  loss?: { measured_frames: number | null; inferred_frames: number | null; lead_missing_frames: number | null; tail_unknown: boolean;
+    metadata_valid: boolean; clamped_frames: number; untrusted_frames: number; basis: string | null } | null;
 }
 export interface DataOnlyItem { ref: string; direction: 'in' | 'out'; peer: string; bytes: number; confirmed: boolean; state: string;
   level: string | null; fragments: number; done: number; attempts: number; reason: string; created_at: number; updated_at: number;

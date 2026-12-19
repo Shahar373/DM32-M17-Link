@@ -125,6 +125,17 @@ function VoiceRow({ item, playing, progress, onPlay, onChanged }: { item: VoiceI
         </div>
         <span className="num w-10 shrink-0 text-end text-[12px] text-muted" dir="ltr">{fmtClock(item.duration_s)}</span>
       </div>
+      {item.loss && (
+        <p className="mt-1 text-[11px] text-muted" data-testid="voice-loss" data-valid={item.loss.metadata_valid ? '1' : '0'}>
+          {item.loss.metadata_valid
+            ? <>{t('voice.loss.measured')}: <bdi>{item.loss.measured_frames ?? '—'}</bdi> · </>
+            : <span className="text-warn">{t('voice.loss.refused')} · </span>}
+          {t('voice.loss.inferred')}: <bdi>{item.loss.inferred_frames ?? '—'}</bdi>
+          {item.loss.lead_missing_frames ? <> · {t('voice.loss.lead')}: ≥<bdi>{item.loss.lead_missing_frames}</bdi></> : null}
+          {item.loss.tail_unknown && <> · <span data-testid="voice-tail-unknown">{t('voice.loss.tailUnknown')}</span></>}
+          {item.loss.clamped_frames > 0 && <> · <span className="text-warn">{t('voice.loss.clamped')}: <bdi>{item.loss.clamped_frames}</bdi></span></>}
+        </p>
+      )}
       <ErrorLine error={item.error} />
       {item.direction === 'out' && (
         <div className="mt-1.5 flex gap-1.5">

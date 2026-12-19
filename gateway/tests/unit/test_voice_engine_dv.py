@@ -159,3 +159,33 @@ def test_g6_an_absurd_stream_and_absurd_loss_counts_are_bounded(gw):
     assert v["duration_s"] <= gw.voice.RX_MAX_S + 1 and st["span_clamped"] > 0
     assert st["rx_valid"] is False and st["loss"]["measured"] is None and st["loss"]["tail_unknown"] is True
     assert st["lost"] < 10_000 and gw.voice.counters["rx_clamped"] == 1
+
+
+def test_g6_legitimate_long_ptt_is_kept_whole_and_a_longer_one_is_clamped_without_inserting_silence(gw):
+    """Round 11: about a minute is a normal long PTT (kept, nothing added); beyond 125 s the tail is cut and counted, the audio is never
+    longer than the frames delivered (no silence is generated), and the API record carries one consistent loss summary."""
+    one = b"".join(dv.to_radio(wav_bytes(speech_like_pcm(2.0, seed=3)), 3200, 30).payloads)           # ~2 s
+    keep = gw.voice.inbound(RxFrame("voice", "4X5DEF", "@ALL", voice_frames=one * 50, voice_mode=3200, raw_id="g6:100s", simulated=True,
+                                    voice_rx={"frames_span": 50 * (len(one) // 16), "frames_ok": 50 * (len(one) // 16), "frames_missing": 0,
+                                              "tail_unknown": False, "eos_seen": True}))
+    assert keep["frames"] == 50 * len(one) // 8 and 30 < keep["duration_s"] <= gw.voice.RX_MAX_S                   # a long PTT: whole, nothing added
+    assert keep["evidence"]["engine"]["stats"].get("span_clamped") is None
+    assert keep["loss"]["measured_frames"] == 0 and keep["loss"]["tail_unknown"] is False and keep["loss"]["metadata_valid"] is True
+    cut = gw.voice.inbound(RxFrame("voice", "4X5DEF", "@ALL", voice_frames=one * 110, voice_mode=3200, raw_id="g6:140s", simulated=True,
+                                   voice_rx={"frames_missing": 4, "tail_unknown": False}))
+    assert cut["duration_s"] <= gw.voice.RX_MAX_S + 1 and cut["loss"]["clamped_frames"] > 0
+    assert cut["loss"]["tail_unknown"] is True              # a cut stream never claims to have a known end
+    assert cut["frames"] * 8 <= gw.voice.RX_MAX_S / gw.voice.FRAME_S * 16
+
+
+def test_g6_the_voice_record_names_measured_inferred_lead_and_tail_consistently(gw):
+    one = b"".join(dv.to_radio(wav_bytes(speech_like_pcm(2.0, seed=4)), 3200, 30).payloads)
+    n = len(one) // 16                                              # 40 ms stream frames (3200: 16 codec bytes)
+    v = gw.voice.inbound(RxFrame("voice", "4X5DEF", "@ALL", voice_frames=one, voice_mode=3200, raw_id="g6:loss", simulated=True,
+                                 voice_rx={"frames_span": n, "frames_ok": n - 3, "frames_missing": 3, "frames_untrusted": 0,
+                                           "frames_lead_missing": 5, "frames_lost_min": 8, "tail_unknown": True}))
+    L = v["loss"]
+    assert L["measured_frames"] == 3 and L["lead_missing_frames"] == 5 and L["tail_unknown"] is True and L["metadata_valid"] is True
+    assert L["inferred_frames"] == v["evidence"]["engine"]["stats"]["engine_lost"]
+    plain = gw.voice.inbound(RxFrame("voice", "4X5DEF", "@ALL", voice_frames=one, voice_mode=3200, raw_id="g6:none", simulated=True))
+    assert plain["loss"] is None                              # no receiver metadata: nothing is claimed
