@@ -206,7 +206,7 @@ def test_overlay_defaults_off_and_no_profile_turns_it_on():
         v = subprocess.run(["sh", str(ROOT / "firmware" / "scripts" / "build_profiles.sh"), "--vars", name],
                            capture_output=True, text=True).stdout
         # m17link-preview-next is the RC1 Preview plus post-RC1 fixes (tests/preview checks it adds only those)
-        assert ("CONFIG_M17LINK_AUDIO_TEST=3" in v) == (name in ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable")), name
+        assert ("CONFIG_M17LINK_AUDIO_TEST=3" in v) == (name in ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable", "m17link-preview-reliable-dataonly")), name
     files = set(re.findall(r"^diff --git a/(\S+)", ov, re.M))
     # the overlay touches only what the Audio Test needs: no profile, no codec or limiter default, no upstream pin
     assert not {f for f in files if "miclimit" in f or "c2fx" in f or f.startswith("config/profiles")}
