@@ -64,10 +64,15 @@ class DvEngine:
             pcm, ogg = heard.pcm, heard.ogg
         except self._b.VoiceRejected:
             pcm, ogg = np.zeros(0, "<i2"), None
-        return Outbound(b"".join(plan.payloads), np.asarray(pcm, dtype=np.int16), ogg, plan.seconds, plan.report())
+        # what goes to the modulator is *codec frames*: 16 B per M17 frame in 3200, 8 B in 1600 (the other 8 payload
+        # bytes of a 1600 frame are the data channel, which the modulator fills itself)
+        codec = b"".join(plan.payloads if mode == 3200 else (p[:8] for p in plan.payloads))
+        return Outbound(codec, np.asarray(pcm, dtype=np.int16), ogg, plan.seconds, plan.report())
 
     def to_telegram(self, frames: bytes, mode: int, *, min_seconds: float = 0.3) -> Inbound:
-        payloads = [frames[i:i + PAYLOAD_BYTES] for i in range(0, len(frames) - PAYLOAD_BYTES + 1, PAYLOAD_BYTES)]
+        # the receiver hands over codec frames (16 B in 3200, 8 B in 1600): rebuild the 16-byte M17 payloads
+        per = PAYLOAD_BYTES if mode == 3200 else 8
+        payloads = [frames[i:i + per].ljust(PAYLOAD_BYTES, b"\x00") for i in range(0, len(frames) - per + 1, per)]
         try:
             r = self._b.to_telegram(payloads, mode, min_seconds=min_seconds)
         except self._b.VoiceRejected as e:
