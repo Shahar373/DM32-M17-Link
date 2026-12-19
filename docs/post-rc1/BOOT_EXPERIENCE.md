@@ -62,7 +62,7 @@ A persisted toggle was **not** added: Phase 27A forbids new persistent storage i
 | Default RC2-next (logo + melody D) | `sh firmware/scripts/build_profiles.sh m17link-preview-next` |
 | Logo only, no melody | `M17LINK_STARTUP_TONE=n sh firmware/scripts/build_profiles.sh m17link-preview-next` |
 | Previous Preview 1 screen in RC2-next | `M17LINK_PREVIEW_BOOT=CONFIG_M17LINK_BOOT=1 sh firmware/scripts/build_profiles.sh m17link-preview-next` |
-| Change the melody | Edit `p_startup[]` in `core/radio/beep.c` (overlay 1660), keep `BEEP_SEGS_MAX` (13) segments or fewer |
+| Change the melody | Edit `p_startup[]` in `core/radio/beep.c` (overlay 1675), keep `BEEP_SEGS_MAX` (13) segments or fewer |
 
 ## 4. Resources (BUILD, C-SKY, develop `a40a9af` base)
 

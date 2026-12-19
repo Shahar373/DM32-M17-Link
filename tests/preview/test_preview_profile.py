@@ -96,7 +96,7 @@ def test_other_profiles_unchanged(profile):
 def test_preview_next_is_preview_plus_post_rc1_switches():
     """post-RC1: m17link-preview-next = the RC1 Preview (unchanged) plus exactly the post-RC1 switches"""
     pv, nx = _vars("m17link-preview"), _vars("m17link-preview-next")
-    # the boot experience (overlay 1660): RC2-next shows the original Phase 11 screen (CONFIG_M17LINK_BOOT=0), RC1 the Preview 1 one
+    # the boot experience (overlay 1675): RC2-next shows the original Phase 11 screen (CONFIG_M17LINK_BOOT=0), RC1 the Preview 1 one
     assert sorted(set(nx) - set(pv)) == sorted(NEXT + ["M17LINK_PROFILE=m17link-preview-next", "CONFIG_M17LINK_BOOT=0"])
     assert sorted(set(pv) - set(nx)) == ["CONFIG_M17LINK_BOOT=1", "M17LINK_PROFILE=m17link-preview"]
 

@@ -1,12 +1,11 @@
 diff --git a/config/features.mk b/config/features.mk
-index 8f0b003..300d546 100644
 --- a/config/features.mk
 +++ b/config/features.mk
-@@ -664,6 +664,12 @@ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_HOST_TX_IDLE)),-DHRC_HOST_TX_ID
- # Experimental, off by default. Needs CONFIG_M17LINK_APPS and CONFIG_M17LINK_MENU
- CONFIG_M17LINK_RELIABLE ?= n
- FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_RELIABLE)),-DCONFIG_M17LINK_RELIABLE=1 -DM17L_RELIABLE=1)
-+# DM32-M17-Link (RC2-next, overlay 1660): the start-up melody (docs/post-rc1/BOOT_EXPERIENCE.md). One short tone sequence, "D, Signature"
+@@ -670,6 +670,12 @@
+ # The duplicate filter is the experimental policy: 16 delivered messages, forgotten after 120 s (APLM_SEEN_RETAIN_MS)
+ CONFIG_M17LINK_DATAONLY ?= n
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_DATAONLY)),-DCONFIG_M17LINK_DATAONLY=1 -DM17L_DATAONLY=1 -DAPLM_DEDUP=16u -DAPLM_SEEN_RETAIN_MS=120000u)
++# DM32-M17-Link (RC2-next, overlay 1675): the start-up melody (docs/post-rc1/BOOT_EXPERIENCE.md). One short tone sequence, "D, Signature"
 +# (six tones, 1.8 s), played once at power-up through the radio's own beep engine: not blocking, no stored audio. It follows
 +# Settings > Sound (a beep level of 0 is silent) and the volume, stops at the first PTT or received signal, and yields to any
 +# other beep (an emergency alert replaces it). Needs CONFIG_BEEP. Off by default
@@ -16,10 +15,9 @@ index 8f0b003..300d546 100644
  # debug link's view section m17_csma (core/radio/m17link_csma_diag.h). Observation only; defined only when on so that
  # images built without it stay byte for byte as before
 diff --git a/core/config.h b/core/config.h
-index edd049f..6e2b7e2 100644
 --- a/core/config.h
 +++ b/core/config.h
-@@ -479,6 +479,12 @@
+@@ -491,6 +491,12 @@
  #if CONFIG_M17LINK_RELIABLE && CONFIG_M17LINK_RX_ONLY
  #error "CONFIG_M17LINK_RELIABLE transmits: not in an RX-only image"
  #endif
@@ -151,7 +149,7 @@ index c1d2206..55d47ac 100644
  }
  
 +#if CONFIG_BEEP && CONFIG_M17LINK_STARTUP_TONE
-+// DM32-M17-Link (overlay 1660): the start-up melody (docs/post-rc1/BOOT_EXPERIENCE.md), once per power-up, started from the
++// DM32-M17-Link (overlay 1675): the start-up melody (docs/post-rc1/BOOT_EXPERIENCE.md), once per power-up, started from the
 +// radio poll and played by the beep engine, so nothing waits for it. It is skipped, not delayed, when a call or the
 +// PTT comes first, when the beep level is 0 (silent) or when it has not started within STARTUP_TONE_WINDOW_MS of power-up. It
 +// stops at the first PTT or received signal, and any other beep (an emergency alert) replaces it. It never keys the transmitter
@@ -240,7 +238,7 @@ index 84c764e..107ec36 100644
  sigToneTest: sigToneTest.c $(CORE)/radio/sigtone.c $(CORE)/radio/sigtone.h $(CORE)/radio/beep.c $(CORE)/radio/beep.h
  	$(CC) $(CFLAGS) -Wshadow -I$(ROOT)/hal -o $@ sigToneTest.c $(CORE)/radio/sigtone.c $(CORE)/radio/beep.c
  
-+# DM32-M17-Link (overlay 1660): the start-up melody D and beep_stop (CONFIG_M17LINK_STARTUP_TONE)
++# DM32-M17-Link (overlay 1675): the start-up melody D and beep_stop (CONFIG_M17LINK_STARTUP_TONE)
 +TESTS   += beepStartupTest
 +beepStartupTest: beepStartupTest.c $(CORE)/radio/beep.c $(CORE)/radio/beep.h
 +	$(CC) $(CFLAGS) -Wshadow -DCONFIG_M17LINK_STARTUP_TONE=1 -I$(ROOT)/hal -o $@ beepStartupTest.c $(CORE)/radio/beep.c
@@ -451,14 +449,14 @@ index 0000000..6a13110
 @@ -0,0 +1,126 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 The RadioFoundry Authors
-+// The start-up melody D through radio_sm.c (CONFIG_M17LINK_STARTUP_TONE, overlay 1660): once per power-up, silent at beep level 0,
++// The start-up melody D through radio_sm.c (CONFIG_M17LINK_STARTUP_TONE, overlay 1675): once per power-up, silent at beep level 0,
 +// stopped by the PTT or a received signal, replaced by any later beep. It reuses the fake board of radioFeaturesTest.c;
 +// the melody plays in every start(), so the rest of that suite is built without the switch. SIMULATION: nothing is played
 +#define main features_main
 +#include "radioFeaturesTest.c"
 +#undef main
 +
-+// ---- the start-up melody (overlay 1660) through radio_sm.c ----
++// ---- the start-up melody (overlay 1675) through radio_sm.c ----
 +// start() with the settings edited before the first poll, so the melody sees them
 +static void start_edit(void (*edit)(radio_settings_t *))
 +{
