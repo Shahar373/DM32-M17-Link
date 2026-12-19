@@ -120,7 +120,7 @@ class Dm32SerialBackend(RadioBackend):
         from m17link import kiss as K
         owner, why = self.reliable_owner_now()
         return Capabilities(rx_packet=bool(caps & K.CAP_RX_PACKET), tx_packet=bool(caps & K.CAP_TX_PACKET),
-                            rx_voice=False, tx_voice=False, voice_modes=(), rx_location=False,
+                            rx_voice=False, tx_voice=False, voice_modes=(), rx_location=bool(caps & K.CAP_RX_PACKET),
                             channel_occupancy=self._reports_channel(), signal_quality=False, frequency_control=False,
                             gain_control=False, tx_power_control=False, frequency_correction=False,
                             tx_inhibit=bool(caps & K.CAP_STATUS_EXT), device_arming=True,

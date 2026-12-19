@@ -62,3 +62,21 @@ the *off by default* behaviour and still holds when reliable is not enabled. (G-
 * The host never selects the radio's role: the operator does. A Handheld / PC role withdraws the Gateway role and ownership.
 * The simulator controls (`POST /api/v1/radio/dm32/sim`, cable, role key, incomplete answers, host restart) exist only on `sim --dm32`; any other backend answers 404. The page labels simulated data SIMULATED.
 * Browser tests (SIMULATION, EN desktop + HE mobile): roles, cable pull and reconnect, host restart, incomplete and unknown-version answers, older firmware.
+
+## 4. Round 11: matrix, SDK migration, long streams
+
+**Scenario matrix (SIMULATION, `tests/integration/test_dm32_reliable_matrix.py`, 11 tests):** reliable disabled; wrong destination
+(full path and responder); receipt results 0/1/2 inbound and outbound; host role loss on radio restart (needs an operator arm request
+and queued traffic to re-arm); cable disconnect and reconnect; Gateway restart; authorization expiry; exactly one acknowledgement per
+text. A watchdog fails any run in which the radio holds the gateway role while the Gateway cannot acknowledge for more than 2 s.
+Lost original packet and lost ACK are in `test_dm32_reliable.py`. The firmware's own session timeout while the cable is out is a
+firmware property: the Gateway cannot re-arm until the cable is back **and** traffic waits **and** the operator confirms.
+
+**SDK migration (R-SDK-1..4, PR #56):** `hostmsg.py` detects `compose(wire_id=)`, `compose_ack(wire_id=)`, `on_ack` and `on_vd` and
+uses them when present (`sdk_interfaces()`, shown in the API as `reliable.sdk`). The old workaround stays as the fallback until PR #56
+is merged and validated: the native path passed 40 simulated tests (reliable, matrix, device) in a scratch merge of PR #56.
+
+**Long PTT (G-3/G-6):** a received stream of up to **125 s** is kept whole; a longer one is cut at 125 s, the cut is counted
+(`span_clamped`, in 40 ms stream frames), `tail_unknown` is set and `rx_clamped` counted. No silence is ever generated: duration comes
+only from the frames delivered, so the queue cannot grow from a missing tail. `stats.loss` and the voice list's `loss` separate
+measured loss, inferred loss, missing leading frames and the unknown tail; with no receiver metadata, `loss` is `null` (unknown, not zero).
