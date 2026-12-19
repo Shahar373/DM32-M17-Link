@@ -136,6 +136,16 @@ static const char *why_detail(uint8_t why)
 
 static const char *msg_status(const m17l_msg_t *m)
 {
+#if CONFIG_M17LINK_RELIABLE
+	// Reliable messaging (docs/protocol/RELIABLE_MESSAGING.md): the states the messenger adds
+	switch (m->state) {
+	case M17L_MSG_AWAITING: return TR(M17A_ST_WAIT_RECEIPT, "awaiting receipt");
+	case M17L_MSG_UNKNOWN: return TR(M17A_ST_UNKNOWN, "delivery unknown");
+	case M17L_MSG_REJECTED: return TR(M17A_ST_REJECTED, "refused by station");
+	case M17L_MSG_EXPIRED: return TR(M17A_ST_FAILED, "not sent");
+	default: break;
+	}
+#endif
 #if CONFIG_M17LINK_MSG_UX
 	switch (msg_receipt_wait(m)) {
 	case 0: return TR(M17A_ST_UNKNOWN, "delivery unknown");

@@ -1,5 +1,10 @@
 # Voice messages: record, send as data, play (Phase 14)
 
+> **SUPERSEDED for RC2 (2026-12-18).** The operator decided that the DM32 stores **no** voice messages: no recording,
+> inbox, history, stored playback or flash allocation. Voice reaches the handheld as an ordinary live M17 transmission and
+> persistent voice lives on the Gateway and in Telegram. See [data-only-voice/ARCHITECTURE.md](../data-only-voice/ARCHITECTURE.md).
+> The study below is kept as history; its sizes remain correct, its proposal is not a requirement.
+
 Status: **feasibility study.** Nothing implemented.
 
 ## 1. Idea

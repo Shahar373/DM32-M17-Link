@@ -1,0 +1,254 @@
+[
+ {
+  "bytes": 100,
+  "frame_loss": 0.0,
+  "best": "stream",
+  "best_mtu": 256,
+  "packet_s": 0.82,
+  "stream_s": 0.82,
+  "best_bps": 976
+ },
+ {
+  "bytes": 100,
+  "frame_loss": 0.005,
+  "best": "packet",
+  "best_mtu": 128,
+  "packet_s": 0.94,
+  "stream_s": 0.97,
+  "best_bps": 847
+ },
+ {
+  "bytes": 100,
+  "frame_loss": 0.02,
+  "best": "packet",
+  "best_mtu": 128,
+  "packet_s": 1.37,
+  "stream_s": 1.51,
+  "best_bps": 585
+ },
+ {
+  "bytes": 100,
+  "frame_loss": 0.05,
+  "best": "packet",
+  "best_mtu": 128,
+  "packet_s": 2.5,
+  "stream_s": 3.0,
+  "best_bps": 320
+ },
+ {
+  "bytes": 400,
+  "frame_loss": 0.0,
+  "best": "packet",
+  "best_mtu": 512,
+  "packet_s": 1.3,
+  "stream_s": 1.58,
+  "best_bps": 2462
+ },
+ {
+  "bytes": 400,
+  "frame_loss": 0.005,
+  "best": "packet",
+  "best_mtu": 512,
+  "packet_s": 1.71,
+  "stream_s": 2.27,
+  "best_bps": 1874
+ },
+ {
+  "bytes": 400,
+  "frame_loss": 0.02,
+  "best": "packet",
+  "best_mtu": 256,
+  "packet_s": 2.83,
+  "stream_s": 3.95,
+  "best_bps": 1131
+ },
+ {
+  "bytes": 400,
+  "frame_loss": 0.05,
+  "best": "packet",
+  "best_mtu": 128,
+  "packet_s": 5.16,
+  "stream_s": 9.73,
+  "best_bps": 620
+ },
+ {
+  "bytes": 800,
+  "frame_loss": 0.0,
+  "best": "packet",
+  "best_mtu": 512,
+  "packet_s": 2.21,
+  "stream_s": 2.58,
+  "best_bps": 2896
+ },
+ {
+  "bytes": 800,
+  "frame_loss": 0.005,
+  "best": "packet",
+  "best_mtu": 512,
+  "packet_s": 2.75,
+  "stream_s": 3.93,
+  "best_bps": 2325
+ },
+ {
+  "bytes": 800,
+  "frame_loss": 0.02,
+  "best": "packet",
+  "best_mtu": 256,
+  "packet_s": 4.65,
+  "stream_s": 6.6,
+  "best_bps": 1378
+ },
+ {
+  "bytes": 800,
+  "frame_loss": 0.05,
+  "best": "packet",
+  "best_mtu": 128,
+  "packet_s": 8.25,
+  "stream_s": 15.66,
+  "best_bps": 775
+ },
+ {
+  "bytes": 1000,
+  "frame_loss": 0.0,
+  "best": "packet",
+  "best_mtu": 822,
+  "packet_s": 2.53,
+  "stream_s": 3.1,
+  "best_bps": 3162
+ },
+ {
+  "bytes": 1000,
+  "frame_loss": 0.005,
+  "best": "packet",
+  "best_mtu": 822,
+  "packet_s": 3.36,
+  "stream_s": 4.85,
+  "best_bps": 2381
+ },
+ {
+  "bytes": 1000,
+  "frame_loss": 0.02,
+  "best": "packet",
+  "best_mtu": 256,
+  "packet_s": 5.55,
+  "stream_s": 7.91,
+  "best_bps": 1443
+ },
+ {
+  "bytes": 1000,
+  "frame_loss": 0.05,
+  "best": "packet",
+  "best_mtu": 128,
+  "packet_s": 9.71,
+  "stream_s": 18.48,
+  "best_bps": 824
+ },
+ {
+  "bytes": 2000,
+  "frame_loss": 0.0,
+  "best": "packet",
+  "best_mtu": 822,
+  "packet_s": 4.4,
+  "stream_s": 5.58,
+  "best_bps": 3636
+ },
+ {
+  "bytes": 2000,
+  "frame_loss": 0.005,
+  "best": "packet",
+  "best_mtu": 512,
+  "packet_s": 5.81,
+  "stream_s": 8.59,
+  "best_bps": 2752
+ },
+ {
+  "bytes": 2000,
+  "frame_loss": 0.02,
+  "best": "packet",
+  "best_mtu": 256,
+  "packet_s": 9.58,
+  "stream_s": 13.82,
+  "best_bps": 1670
+ },
+ {
+  "bytes": 2000,
+  "frame_loss": 0.05,
+  "best": "packet",
+  "best_mtu": 128,
+  "packet_s": 16.46,
+  "stream_s": 30.59,
+  "best_bps": 972
+ },
+ {
+  "bytes": 3836,
+  "frame_loss": 0.0,
+  "best": "packet",
+  "best_mtu": 822,
+  "packet_s": 7.94,
+  "stream_s": 10.45,
+  "best_bps": 3865
+ },
+ {
+  "bytes": 3836,
+  "frame_loss": 0.005,
+  "best": "packet",
+  "best_mtu": 822,
+  "packet_s": 10.35,
+  "stream_s": 15.51,
+  "best_bps": 2966
+ },
+ {
+  "bytes": 3836,
+  "frame_loss": 0.02,
+  "best": "packet",
+  "best_mtu": 256,
+  "packet_s": 16.54,
+  "stream_s": 24.0,
+  "best_bps": 1855
+ },
+ {
+  "bytes": 3836,
+  "frame_loss": 0.05,
+  "best": "packet",
+  "best_mtu": 128,
+  "packet_s": 28.47,
+  "stream_s": 50.2,
+  "best_bps": 1078
+ },
+ {
+  "bytes": 10000,
+  "frame_loss": 0.0,
+  "best": "packet",
+  "best_mtu": 822,
+  "packet_s": 20.1,
+  "stream_s": 26.12,
+  "best_bps": 3980
+ },
+ {
+  "bytes": 10000,
+  "frame_loss": 0.005,
+  "best": "packet",
+  "best_mtu": 822,
+  "packet_s": 25.14,
+  "stream_s": 38.42,
+  "best_bps": 3182
+ },
+ {
+  "bytes": 10000,
+  "frame_loss": 0.02,
+  "best": "packet",
+  "best_mtu": 256,
+  "packet_s": 39.67,
+  "stream_s": 57.53,
+  "best_bps": 2017
+ },
+ {
+  "bytes": 10000,
+  "frame_loss": 0.05,
+  "best": "packet",
+  "best_mtu": 256,
+  "packet_s": 63.39,
+  "stream_s": 111.37,
+  "best_bps": 1262
+ }
+]

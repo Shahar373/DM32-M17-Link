@@ -35,7 +35,7 @@ def _profiles():
 
 
 # m17link-preview-next is the RC1 Preview plus post-RC1 fixes (docs/phase27a/HEBREW_NOTIFICATION_BUG.md)
-PREVIEW_FAMILY = ("m17link-preview", "m17link-preview-next")
+PREVIEW_FAMILY = ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable")
 NEXT = ["CONFIG_M17LINK_OWN_M17_INBOX=y", "CONFIG_M17LINK_GW_META=y", "CONFIG_M17LINK_POSREP=y",
         "CONFIG_M17LINK_RX_HOLD=y", "CONFIG_M17LINK_HOST_TX_IDLE=y", "CONFIG_M17LINK_STARTUP_TONE=y"]
 
@@ -111,12 +111,22 @@ def test_boot_experience_switches():
     assert "CONFIG_M17LINK_BOOT=1" in _vars("m17link-preview-next", M17LINK_PREVIEW_BOOT="CONFIG_M17LINK_BOOT=1")
 
 
+def test_reliable_is_a_separate_profile():
+    """overlay 1650: the experimental reliable-messaging switch is in its own profile; RC1 and RC2-next never carry it"""
+    nx, rl = _vars("m17link-preview-next"), _vars("m17link-preview-reliable")
+    assert sorted(set(rl) - set(nx)) == ["CONFIG_M17LINK_RELIABLE=y", "M17LINK_PROFILE=m17link-preview-reliable"]
+    assert sorted(set(nx) - set(rl)) == ["M17LINK_PROFILE=m17link-preview-next"]
+    for p in ("m17link-preview", "m17link-preview-next"):
+        assert "CONFIG_M17LINK_RELIABLE" not in " ".join(_vars(p))
+
+
 def test_rc1_preview_has_no_post_rc1_switch():
     v = " ".join(_vars("m17link-preview"))
     assert "CONFIG_M17LINK_OWN_M17_INBOX" not in v and "CONFIG_M17LINK_GW_META" not in v
     assert "CONFIG_M17LINK_POSREP" not in v
     assert "CONFIG_M17LINK_RX_HOLD" not in v and "CONFIG_M17LINK_HOST_TX_IDLE" not in v
     assert "CONFIG_M17LINK_STARTUP_TONE" not in v
+    assert "CONFIG_M17LINK_RELIABLE" not in v
 
 
 def test_boot_screen_can_be_left_out():

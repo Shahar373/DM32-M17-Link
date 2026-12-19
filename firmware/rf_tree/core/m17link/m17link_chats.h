@@ -179,6 +179,11 @@ static const char *ds_detail(m17l_ds_info_t d, const m17l_msg_t *m)
 	case M17L_DSW_NO_RESULT: return why_detail(M17L_WHY_NO_RESULT);
 	case M17L_DSW_RESTART: return TR(M17A_DSD_RESTART, "The radio restarted before the result was known.");
 	case M17L_DSW_RADIO: return why_detail(m->why);
+#if CONFIG_M17LINK_RELIABLE
+	case M17L_DSW_REJECTED: return TR(M17A_DSD_REJECTED, "The station received it but refused it. The radio does not send it again.");
+	case M17L_DSW_NO_ACK: return TR(M17A_DSD_NO_ACK, "Sent up to 3 times with no receipt. It may still have arrived. The radio does not send it again by itself.");
+	case M17L_DSW_EXPIRED: return TR(M17A_DSD_EXPIRED, "The channel stayed busy, so it was never sent. Send it again when the channel is free.");
+#endif
 	default: break;
 	}
 	if (d.state == M17L_DS_TRANSMITTING)
