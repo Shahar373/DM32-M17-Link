@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""OFFLINE integration: Gateway voice engine -> SDR modem -> Gateway voice engine. The sender side is the REAL Gateway
+"""[REAL Gateway VoiceService + REAL SDR modem] OFFLINE integration: Gateway voice engine -> SDR modem -> Gateway voice engine. The sender side is the REAL Gateway
 ``VoiceService`` (encode/pack/unpack/decode, over the SDK Codec 2 wrapper) with a minimal core stand-in (only
 ``cfg.gateway.data_dir`` is needed; no transfers, no database, no network). The air path is the SDR transmit synthesiser,
 a SYNTHETIC channel and the real ModemReceiver + VoiceAssembler. SYNTHETIC audio and IQ only: nothing here is a
@@ -35,7 +35,7 @@ def over_the_air(svc, seconds, bitrate, cnr_db, seed=1):
 
 
 @pytest.mark.parametrize("bitrate", [3200, 1600])
-def test_gateway_voice_blob_survives_the_modem_bit_exact_and_decodes(svc, bitrate):
+def test_real_gateway_voice_blob_survives_the_modem_bit_exact_and_decodes(svc, bitrate):
     sent, r = over_the_air(svc, 1.0, bitrate, 30.0)
     assert r["codec_bytes_exact"], r
     assert r["frames_trusted_but_wrong"] == 0
@@ -48,13 +48,13 @@ def test_gateway_voice_blob_survives_the_modem_bit_exact_and_decodes(svc, bitrat
     assert meta["frames"] == sent["frames"] and meta["duration_ms"] == sent["duration_ms"] and len(pcm) > 0
 
 
-def test_low_cnr_loses_frames_gracefully_and_never_delivers_a_wrong_trusted_frame(svc):
+def test_real_low_cnr_loses_frames_gracefully_and_never_delivers_a_wrong_trusted_frame(svc):
     sent, r = over_the_air(svc, 1.0, 3200, 4.0)
     assert r["frames_trusted_but_wrong"] == 0                 # corrupted frames are dropped/concealed, not trusted
     assert r["frames_bit_exact"] <= r["frames_sent"]
 
 
-def test_corrupted_container_is_rejected_by_the_gateway_check(svc):
+def test_real_corrupted_container_is_rejected_by_the_gateway_check(svc):
     pcm = voice_msg.synthetic_speech(0.5, seed=3)
     blob, _ = svc.encode(pcm, 3200, synthetic=True)
     bad = bytearray(blob)
@@ -63,7 +63,7 @@ def test_corrupted_container_is_rejected_by_the_gateway_check(svc):
         svc.decode(bytes(bad))
 
 
-def test_voice_stream_frames_attribute_stays_public():
+def test_real_voice_stream_frames_attribute_stays_public():
     """IR-S4-4: the data-only-voice bridge reads ``VoiceStream.frames`` (frame index -> 16-byte payload). A rename or a
     move to a private name breaks it: this test pins the public name, type and content."""
     import dataclasses

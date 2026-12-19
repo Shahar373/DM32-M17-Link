@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""OFFLINE integration: half-duplex scheduling with the REAL HalfDuplexController, PlutoRadio over the fake IIO device,
+"""[REAL HalfDuplexController/ModemReceiver + REFERENCE-DOUBLE LBT gate] OFFLINE integration: half-duplex scheduling with the REAL HalfDuplexController, PlutoRadio over the fake IIO device,
 the REAL ModemReceiver and ActivityDetector, and a reference LBT scheduler (refmodel.LbtScheduler). Receiver-filtered
 synthetic noise (rxfilter) with an occupied-channel episode. SIMULATION/SYNTHETIC; no hardware, no RF."""
 import numpy as np
@@ -66,7 +66,7 @@ def run_until(ctl, sig, t_end, sched=None, want_tx=None, tx_log=None):
     return sent
 
 
-def test_tx_waits_for_an_occupied_channel_then_goes_and_rx_recovers():
+def test_double_lbt_tx_waits_for_an_occupied_channel_then_goes_and_rx_recovers():
     dev, ctl, rx, det, sig = build(world(6.0, occupied=[(0.5, 1.0)]))
     sched = LbtScheduler(det, rx)
     sent = run_until(ctl, sig, 5.0, sched, want_tx=0.8)
@@ -80,14 +80,14 @@ def test_tx_waits_for_an_occupied_channel_then_goes_and_rx_recovers():
     assert ctl.status()["state"] in (H.State.RX_ACTIVE.value, "RX_ACTIVE")
 
 
-def test_never_transmits_while_occupied_even_if_requested_early():
+def test_double_lbt_never_transmits_while_occupied_even_if_requested_early():
     dev, ctl, rx, det, sig = build(world(4.0, occupied=[(0.2, 4.0)]))
     sched = LbtScheduler(det, rx)
     sent = run_until(ctl, sig, 3.5, sched, want_tx=0.3)
     assert sent is None and dev.tx_log == []                         # the request expires; nothing was radiated
 
 
-def test_unknown_channel_is_busy_the_filter_edge_channel_never_transmits():
+def test_double_lbt_unknown_channel_is_busy_the_filter_edge_channel_never_transmits():
     # channel on the filter edge: the reference cannot be trusted -> UNKNOWN -> LBT refuses (G1)
     z = world(4.0, bw=200e3, lo_offset=100_000.0)
     dev, ctl, rx, det, sig = build(z, lo_offset=100_000.0)
@@ -97,7 +97,7 @@ def test_unknown_channel_is_busy_the_filter_edge_channel_never_transmits():
     assert sent is None and dev.tx_log == []
 
 
-def test_gain_change_reads_unknown_then_the_gate_reopens():
+def test_double_lbt_gain_change_reads_unknown_then_the_gate_reopens():
     dev, ctl, rx, det, sig = build(world(5.0))
     sched = LbtScheduler(det, rx)
     run_until(ctl, sig, 1.0)
@@ -113,7 +113,7 @@ def test_gain_change_reads_unknown_then_the_gate_reopens():
     assert opened is not None and opened - t0 < 1.5                    # reopens within the relearn + quiet time
 
 
-def test_long_steady_carrier_is_never_cleared_while_present_and_errs_on_the_busy_side():
+def test_double_lbt_long_steady_carrier_is_never_cleared_while_present_and_errs_on_the_busy_side():
     """CHARACTERISATION (SYNTHETIC): a steady non-M17 carrier longer than the AFC re-estimates is adopted as background.
     LBT must still never see a clear channel while it is present; after it ends the detector may flicker busy for a few
     seconds (safe direction: a delayed transmission, never a collision). Finding recorded in the integration notes."""

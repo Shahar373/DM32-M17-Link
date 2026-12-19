@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""OFFLINE integration: addressed delivery acknowledgement, bounded retries and duplicate suppression running over the
+"""[REFERENCE DOUBLE] OFFLINE integration: addressed delivery acknowledgement, bounded retries and duplicate suppression running over the
 REAL SDR air path (testsig M17 packets -> impaired SYNTHETIC channel -> ModemReceiver). The reliability policy itself is
 the reference double in ``refmodel`` (the real policy owners are the reliable-messaging and Gateway sessions; their
 modules are not part of the SDR tree). What this proves is the SDR-side contract those policies rely on: a decoded
@@ -63,37 +63,37 @@ class Link:
         return None
 
 
-def test_clean_link_delivers_once_with_one_attempt():
+def test_double_clean_link_delivers_once_with_one_attempt():
     link = Link([])
     assert link.send_reliable(7, "שלום") == 1
     assert link.delivered == [("7", "שלום")]
 
 
-def test_lost_data_is_retried_and_delivered_once():
+def test_double_lost_data_is_retried_and_delivered_once():
     link = Link([LOST])
     assert link.send_reliable(8, "HELLO") == 2
     assert link.delivered == [("8", "HELLO")]
 
 
-def test_lost_ack_gives_a_duplicate_that_is_suppressed_and_re_acked():
+def test_double_lost_ack_gives_a_duplicate_that_is_suppressed_and_re_acked():
     link = Link([GOOD, LOST])                 # DATA ok, ACK lost, retry DATA ok (duplicate), ACK ok
     assert link.send_reliable(9, "TEST 009") == 2
     assert link.delivered == [("9", "TEST 009")]                      # exactly once at the application
     assert sum(1 for _, t, _ in link.air if t.startswith("ACK")) == 2   # but acknowledged twice
 
 
-def test_retries_are_bounded_and_failure_is_reported_not_hidden():
+def test_double_retries_are_bounded_and_failure_is_reported_not_hidden():
     link = Link([LOST] * 10, max_attempts=3)
     assert link.send_reliable(10, "X") is None
     assert len(link.air) == 3 and link.delivered == []
 
 
-def test_undecodable_air_never_produces_a_wrong_message():
+def test_double_undecodable_air_never_produces_a_wrong_message():
     for seed in range(6):
         assert hop("DATA 1 payload", "4Z5AAA", "4Z5BBB", LOST, seed) == []
 
 
-def test_every_transmission_waits_for_a_free_channel():
+def test_double_every_transmission_waits_for_a_free_channel():
     link = Link([], busy=[(0.0, 2.0), (3.0, 5.0)])
     assert link.send_reliable(11, "late") == 1
     starts = [t for t, _, _ in link.air]
@@ -101,5 +101,3 @@ def test_every_transmission_waits_for_a_free_channel():
     assert starts[0] >= 2.0
 
 
-def test_real_data_only_reliability_port_when_importable():
-    pytest.importorskip("m17link_dv.dataonly.reliability")      # PR #39 (not on develop yet): skipped until it merges
