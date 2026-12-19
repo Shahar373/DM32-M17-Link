@@ -248,11 +248,16 @@ def test_signal_report_wrapping_and_message_identity_fields():
 
 # ---- through the Gateway's OWN wrapper (radio/modem.py M17Demodulator), not through to_rx_frame_kwargs ---------------------------
 def _gw_demod(repeats=None):
-    """The Gateway's real ``M17Demodulator`` on the SDR ModemReceiver; ``repeats`` injects ``vd_repeats`` the way the Gateway
-    would pass it once it has the option (it has none at 9d3864a, so the injection wraps the receiver class: a test device only)."""
+    """The Gateway's real ``M17Demodulator`` on the SDR ModemReceiver. ``repeats="report"`` is passed through the wrapper's own
+    ``vd_repeats`` option (present since Gateway 32a04ce, commit 9f303ee); on an older Gateway tree the option does not exist and
+    the receiver class is wrapped instead (a test device only)."""
     import functools
+    import inspect
     from m17link_vgw.radio import modem as gm
     frames = []
+    if "vd_repeats" in inspect.signature(gm.M17Demodulator).parameters:
+        return gm.M17Demodulator(RATE, OFF, frames.append, receiver="modem", simulated=True,
+                                 **({"vd_repeats": repeats} if repeats else {})), frames
     orig = gm.sdr_modem_parts
     if repeats:
         def patched():
@@ -277,9 +282,8 @@ def _feed(dem, parts, cnr=30.0, seed=1):
 
 
 def test_gateway_own_wrapper_hands_over_text_ack_and_wire_facts():
-    """What PR #23's M17Demodulator maps today (9d3864a): wire id, ackreq, LSF dst, the ACK with ack_for/ack_result, both with
-    a SignalReport. NOT mapped (SDR provides them, the Gateway wrapper does not use them): the message CRC (text_crc), the VD DST
-    when it differs from the LSF destination, and repeats (``vd_repeats``)."""
+    """What PR #23's M17Demodulator maps (re-checked at 32a04ce): wire id, ackreq, LSF dst, the message CRC (``text_crc``), the ACK with
+    ack_for/ack_result, both with a SignalReport. (At 9d3864a ``text_crc`` and ``vd_repeats`` were not mapped; both are since.)"""
     dem, got = _gw_demod()
     assert dem.ack_rx_supported
     _feed(dem, [burst(ST, GW, "text", text="via gateway wrapper", wire_id=0x5151),
@@ -288,7 +292,7 @@ def test_gateway_own_wrapper_hands_over_text_ack_and_wire_facts():
     a = next(f for f in got if f.kind == "ack")
     assert (t.vd_id, t.ackreq, t.dst, t.src) == (0x5151, True, GW, ST) and isinstance(t.signal, SignalReport)
     assert (a.ack_for, a.ack_result, a.src, a.dst) == (0x6161, 1, ST, GW) and isinstance(a.signal, SignalReport)
-    assert t.text_crc is None          # not mapped by the Gateway wrapper today (SDR event field vd_crc exists)
+    assert isinstance(t.text_crc, int) and 0 <= t.text_crc <= 0xFFFF   # mapped since 9f303ee (SDR event field vd_crc)
 
 
 def test_gateway_own_wrapper_default_cannot_reacknowledge_a_retry_and_report_mode_can(tmp_path):

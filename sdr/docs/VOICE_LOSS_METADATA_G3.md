@@ -38,6 +38,10 @@ have a CRC-16 and no wrong message was accepted in any study.
 
 ## What the Gateway must do (not changed here)
 
+> **Round 6 (Gateway `32a04ce`):** the Gateway now carries the stats: `RxFrame.voice_rx`, `evidence.receiver` (all fields) and
+> `evidence.engine.stats.lost = frames_missing + engine_lost`. Head loss and `tail_unknown` are in `evidence.receiver` but not in `lost` or in
+> the `rx` summary. See [ROUND6_RECEIVER_AND_GATEWAY.md](ROUND6_RECEIVER_AND_GATEWAY.md) §2. The text below describes `9d3864a`.
+
 At `9d3864a` `radio/modem.py::_voice_done` stores `s.stats()` in `voice_stats` but builds `RxFrame("voice", ...)` without it, so
 `core/voice.py` records `lost=0`. The SDR side can now supply `modem.voice_loss_evidence(event)` (or the same dict from
 `VoiceStream.stats()`); mapping it into `evidence.engine.stats.lost` is Gateway-owned. PR #44's xfail test

@@ -7,6 +7,7 @@
 #include "m17l_vd.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define A_ADDR 0x000000000A01ull
@@ -18,6 +19,14 @@ static uint32_t T = 100000, tok;
 static air_t Q[16];
 static unsigned nq, seq_no, lose_ack_n, seen_ack, lose_text_n, seen_text;
 static const char *scenario;
+static char counters[2048];
+static void note(const char *name)
+{
+    size_t n = strlen(counters);
+    snprintf(counters + n, sizeof counters - n, "%s\"%s\": {\"A_retries\": %u, \"A_acks_rx\": %u, \"B_acks_tx\": %u, \"B_dup_reacked\": %u, \"B_ack_host_owned\": %u, \"B_inbox\": %u}",
+             n ? ", " : "", name, N[0].m.rel.retries, N[0].m.rel.acks_rx, N[1].m.rel.acks_tx, N[1].m.rel.dup_reacked,
+             N[1].m.rel.ack_host_owned, N[1].m.n_inbox);
+}
 
 static void hex(const uint8_t *p, size_t n) { for (size_t i = 0; i < n; i++) printf("%02x", p[i]); }
 
@@ -114,6 +123,21 @@ int main(void)
     m17l_msgr_rx_packet(&N[1].m, A_ADDR, B_ADDR, gw_text, sizeof gw_text);      /* the Gateway's retry */
     run(2000);
     fprintf(stderr, "inbox on B after text+repeat: %u\n", N[1].m.n_inbox);
-    printf("\n]}\n");
+    note("gateway_form_text_to_firmware");
+    /* PR #45/#46: a gateway-role host is attached to B (m17l_msgr_set_host_owner). B shows the text but sends NO receipt; the
+     * sender's retries are therefore heard by the gateway/SDR as repeats of the same wire id. Receipts belong to the host. */
+    reset("host_owned_radio_text", 0, 0);
+    m17l_msgr_set_host_owner(&N[1].m, true);
+    m17l_msgr_send_text(&N[0].m, B_ADDR, "host owns the receipt", M17L_VIA_PACKET);
+    run(20000);
+    note("host_owned_radio_text");
+    reset("host_owned_gateway_text", 0, 0);
+    m17l_msgr_set_host_owner(&N[1].m, true);
+    m17l_msgr_rx_packet(&N[1].m, A_ADDR, B_ADDR, gw_text, sizeof gw_text);
+    run(2000);
+    m17l_msgr_rx_packet(&N[1].m, A_ADDR, B_ADDR, gw_text, sizeof gw_text);
+    run(2000);
+    note("host_owned_gateway_text");
+    printf("\n], \"counters\": {%s}}\n", counters);
     return 0;
 }
