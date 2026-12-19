@@ -381,11 +381,17 @@ class MessageService:
         self._log(mid, m["state"], detail)
         self.bus.publish("message.state", {"id": mid, "state": m["state"], "detail": detail, "message": self.get(mid)})
 
+    def _expiry_note(self, mid: str) -> str:
+        m = self.db.one("SELECT evidence, attempts FROM messages WHERE id=?", (mid,))
+        ev = json.loads(m["evidence"] or "{}") if m else {}
+        n = int(ev.get("deferrals", 0))
+        return (f" (never transmitted: {n} deferral(s), last: {ev.get('last_deferral')})" if n and not m["attempts"] else "")
+
     async def process(self) -> None:
         now = _now()
         self._reliable_pump(now)
         for r in self.db.all("SELECT id FROM messages WHERE state=? AND expires_at < ?", (QUEUED, now)):
-            self._set(r["id"], EXPIRED, "time to live passed")
+            self._set(r["id"], EXPIRED, "time to live passed" + self._expiry_note(r["id"]))
             self.counters["expired"] += 1
         rows = self.db.all("SELECT * FROM messages WHERE direction='out' AND state=? AND held=0 "
                            "AND (next_attempt_at IS NULL OR next_attempt_at <= ?) ORDER BY priority, created_at "
@@ -452,6 +458,8 @@ class MessageService:
                 self._fail(mid, f"{e.code}: {e.detail}")
             elif e.code == "cancelled":
                 pass
+            elif e.code == "channel_busy":
+                self._defer_busy(mid, attempts, f"{e.code}: {e.detail}")
             else:
                 self._retry_or_fail(mid, attempts, m["max_attempts"], f"{e.code}: {e.detail}")
             return
@@ -471,6 +479,20 @@ class MessageService:
                 self._set(mid, TRANSMITTED, res.detail, evidence=ev)
         else:
             self._retry_or_fail(mid, attempts, m["max_attempts"], res.detail)
+
+    def _defer_busy(self, mid: str, attempts: int, why: str) -> None:
+        """The channel stayed busy, so NOTHING was transmitted: this is a scheduler deferral, not an on-air attempt. ``attempts``
+        (and a reliable message's transmission count) stay as they were; the message waits (bounded backoff) and ends EXPIRED when
+        its time to live passes. Four things are kept apart: ``attempts`` = real on-air attempts, ``deferrals`` = scheduler
+        retries that never keyed, ``expires_at`` = the message TTL, and the failure reason."""
+        m = self.db.one("SELECT evidence FROM messages WHERE id=?", (mid,))
+        ev = json.loads(m["evidence"] or "{}") if m else {}
+        n = int(ev.get("deferrals", 0)) + 1
+        back = min(30.0, self.cfg.messaging.retry_backoff_s * (2 ** min(n - 1, 5)))
+        self.counters["busy_deferrals"] = self.counters.get("busy_deferrals", 0) + 1
+        self.db.update("messages", "id", mid, {"attempts": attempts - 1, "next_attempt_at": _now() + back, "error": why})
+        self._set(mid, QUEUED, f"deferred {n}x, not transmitted (no attempt used), next try in {back:.0f} s: {why}",
+                  evidence={"deferrals": n, "last_deferral": why})
 
     def _retry_or_fail(self, mid: str, attempts: int, max_attempts: int, why: str) -> None:
         if attempts >= max_attempts:

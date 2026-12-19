@@ -570,6 +570,32 @@ for (const v of [
   });
 }
 
+for (const v of [{ name: 'desktop English', lang: 'en', ctx: {}, miss: /receipt missing/i }, { name: 'mobile Hebrew', lang: 'he', ctx: { ...devices['Pixel 5'] }, miss: /אין אישור קבלה/ }]) {
+  test(`reliable messaging UI (${v.name}): receipt_missing after every acknowledgement is lost; never delivered, never repeated again`, async () => {
+    const be = await startBackend({ extra: ['--reliable'] });
+    try {
+      const peer = (await apiCall(be.base, 'GET', '/sim')).stations[0].callsign;
+      await apiCall(be.base, 'POST', `/reliable/peers/${peer}`, { acks: 'yes' });
+      await apiCall(be.base, 'POST', '/sim', { action: 'drop_acks', value: 99 });
+      const text = `lost acks ${Date.now() % 100000}`;
+      const id = await relSend(be, peer, text);
+      const p = await page({ lang: v.lang, ctx: v.ctx });
+      const { dlg } = await openDetail(p, be.base, peer, text);
+      const row = p.getByTestId('msg-receipt');
+      await row.waitFor();
+      await until(async () => v.miss.test(await row.innerText()), `receipt row says missing (${await row.innerText()})`, 40000);
+      const m = await relMsg(be, id);
+      assert(m.state === 'TRANSMITTED' && m.evidence.delivery === 'receipt_missing', `API: ${m.state}/${m.evidence.delivery}`);
+      assert(m.evidence.reliable.tx === m.evidence.reliable.max, `repeated up to the limit: ${m.evidence.reliable.tx}/${m.evidence.reliable.max}`);
+      assert(/not delivered|לא נמסרה/.test(await row.innerText()), 'the wording says it was NOT delivered');
+      const before = m.evidence.reliable.tx;
+      await sleep(3000);
+      assert((await relMsg(be, id)).evidence.reliable.tx === before, 'not repeated again');
+      await close(p);
+    } finally { await be.stop(); }
+  });
+}
+
 test('reliable messaging UI: a message that cannot be sent in time is shown as Expired, never delivered (desktop English)', async () => {
   const be = await startBackend({ extra: ['--reliable'] });
   try {

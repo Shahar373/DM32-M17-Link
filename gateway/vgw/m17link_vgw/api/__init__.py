@@ -805,6 +805,8 @@ async def _sim(gw, b, body: SimAction) -> dict:
             raise HTTPException(422, {"error": "bad_value", "detail": f"unknown channel fault {f!r}"})
         b.channel_fault = f
         gw.messages.kick()
+    elif a == "drop_acks":
+        w.drop_acks = max(0, int(body.value or 0))               # SIMULATION: lose the next N acknowledgements
     elif a == "tx_fail":
         b.fail_next_tx = max(0, int(body.value or 1))           # SIMULATION: the next N transmissions fail
     elif a == "traffic":
