@@ -1,0 +1,40 @@
+{
+ "tree": "round-3 composite",
+ "call_frames": 50,
+ "trials_per_case": 40,
+ "label": "SYNTHETIC",
+ "cases": {
+  "one 60 ms dropout": {
+   "calls_inflated": 16,
+   "fraction": 0.4,
+   "max_frames": 8120,
+   "max_duration_s": 324.8,
+   "median_inflated_frames": 7407,
+   "calls_not_delivered": 1
+  },
+  "one 120 ms dropout": {
+   "calls_inflated": 15,
+   "fraction": 0.375,
+   "max_frames": 13482,
+   "max_duration_s": 539.3,
+   "median_inflated_frames": 7012,
+   "calls_not_delivered": 0
+  },
+  "no dropout, 14 dB": {
+   "calls_inflated": 0,
+   "fraction": 0.0,
+   "max_frames": 50,
+   "max_duration_s": 2.0,
+   "median_inflated_frames": null,
+   "calls_not_delivered": 0
+  },
+  "no dropout, 22 dB": {
+   "calls_inflated": 0,
+   "fraction": 0.0,
+   "max_frames": 50,
+   "max_duration_s": 2.0,
+   "median_inflated_frames": null,
+   "calls_not_delivered": 0
+  }
+ }
+}

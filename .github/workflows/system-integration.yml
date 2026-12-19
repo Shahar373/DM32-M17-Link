@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: MIT
+# Session 4 system integration: the composite tree (develop + the open Gateway (#23), firmware gateway-interop (#45), DATA ONLY
+# receiver (#46) and boot experience (#42) heads, conflicts resolved only by documented, labelled resolutions) and tests/system_integration. A dedicated file keeps ci.yml (a hot file) untouched. HOST / SIMULATION only: nothing here
+# transmits, flashes or talks to Telegram. Informational (continue-on-error): it must not block a PR when a component
+# branch moves; a fix in a component flips the named tests on purpose.
+name: system-integration
+on:
+  push:
+    paths:
+      - "tests/system_integration/**"
+      - "tools/system_integration/**"
+      - "docs/system-integration/**"
+      - ".github/workflows/system-integration.yml"
+  pull_request:
+    paths:
+      - "tests/system_integration/**"
+      - "tools/system_integration/**"
+      - ".github/workflows/system-integration.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  composite:
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: System packages
+        run: |
+          for i in 1 2 3; do sudo apt-get update -q && break; sleep 10; done
+          sudo apt-get install -y -q --no-install-recommends ffmpeg libopus0 libcodec2-1.2 build-essential cmake
+      - name: Python packages
+        run: pip install numpy pytest httpx fastapi uvicorn pydantic python-multipart websockets pyserial
+      - name: Composite tree (develop + component heads), SHAs recorded
+        run: |
+          tools/system_integration/build_composite.sh "$RUNNER_TEMP/composite" | tee composite.txt
+          cp "$RUNNER_TEMP/composite/COMPOSITE_SHAS.json" composite_shas.json
+      - name: system integration suite (own pytest process)
+        env:
+          SI_TREE: ${{ runner.temp }}/composite
+        run: python -m pytest -q -rxXs -p no:cacheprovider --junitxml=si-junit.xml tests/system_integration
+      - name: Guard (the tests really ran)
+        if: always()
+        run: python tools/system_integration/guard.py si-junit.xml --total 102 --xfail-file tests/system_integration/EXPECTED_XFAIL.txt
+      - name: Composite conflict report
+        if: always()
+        run: grep -E 'CONFLICT|with-resolution' composite.txt || echo 'no conflicts'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: system-integration
+          path: |
+            si-junit.xml
+            composite.txt
+            composite_shas.json

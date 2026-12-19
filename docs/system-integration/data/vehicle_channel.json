@@ -1,0 +1,447 @@
+{
+ "label": "SYNTHETIC",
+ "carrier_mhz": 435,
+ "rows": [
+  {
+   "scenario": "static_awgn",
+   "cnr_db": 12.0,
+   "doppler_hz": 0.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 0,
+    "corrupted_trusted": 0,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 0,
+    "calls_not_heard": 0,
+    "loss_pct": 0.0,
+    "corruption_ppm": 0.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 20,
+    "lost": 0,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "static_awgn",
+   "cnr_db": 18.0,
+   "doppler_hz": 0.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 0,
+    "corrupted_trusted": 0,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 0,
+    "calls_not_heard": 0,
+    "loss_pct": 0.0,
+    "corruption_ppm": 0.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 20,
+    "lost": 0,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "static_awgn",
+   "cnr_db": 25.0,
+   "doppler_hz": 0.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 0,
+    "corrupted_trusted": 0,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 0,
+    "calls_not_heard": 0,
+    "loss_pct": 0.0,
+    "corruption_ppm": 0.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 20,
+    "lost": 0,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "city_30kmh_rayleigh",
+   "cnr_db": 12.0,
+   "doppler_hz": 12.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 164,
+    "corrupted_trusted": 1,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 1,
+    "calls_not_heard": 0,
+    "loss_pct": 32.8,
+    "corruption_ppm": 2000.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 20,
+    "lost": 0,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "city_30kmh_rayleigh",
+   "cnr_db": 18.0,
+   "doppler_hz": 12.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 23,
+    "corrupted_trusted": 1,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 1,
+    "calls_not_heard": 0,
+    "loss_pct": 4.6,
+    "corruption_ppm": 2000.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 20,
+    "lost": 0,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "city_30kmh_rayleigh",
+   "cnr_db": 25.0,
+   "doppler_hz": 12.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 0,
+    "corrupted_trusted": 0,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 0,
+    "calls_not_heard": 0,
+    "loss_pct": 0.0,
+    "corruption_ppm": 0.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 20,
+    "lost": 0,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "city_60kmh_rayleigh_2ray",
+   "cnr_db": 12.0,
+   "doppler_hz": 24.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 61,
+    "corrupted_trusted": 1,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 1,
+    "calls_not_heard": 0,
+    "loss_pct": 12.2,
+    "corruption_ppm": 2000.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 20,
+    "lost": 0,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "city_60kmh_rayleigh_2ray",
+   "cnr_db": 18.0,
+   "doppler_hz": 24.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 8,
+    "corrupted_trusted": 0,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 0,
+    "calls_not_heard": 0,
+    "loss_pct": 1.6,
+    "corruption_ppm": 0.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 20,
+    "lost": 0,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "city_60kmh_rayleigh_2ray",
+   "cnr_db": 25.0,
+   "doppler_hz": 24.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 0,
+    "corrupted_trusted": 0,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 0,
+    "calls_not_heard": 0,
+    "loss_pct": 0.0,
+    "corruption_ppm": 0.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 20,
+    "lost": 0,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "suburb_60kmh_rician10",
+   "cnr_db": 12.0,
+   "doppler_hz": 24.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 0,
+    "corrupted_trusted": 0,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 0,
+    "calls_not_heard": 0,
+    "loss_pct": 0.0,
+    "corruption_ppm": 0.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 20,
+    "lost": 0,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "suburb_60kmh_rician10",
+   "cnr_db": 18.0,
+   "doppler_hz": 24.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 0,
+    "corrupted_trusted": 0,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 0,
+    "calls_not_heard": 0,
+    "loss_pct": 0.0,
+    "corruption_ppm": 0.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 20,
+    "lost": 0,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "suburb_60kmh_rician10",
+   "cnr_db": 25.0,
+   "doppler_hz": 24.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 0,
+    "corrupted_trusted": 0,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 0,
+    "calls_not_heard": 0,
+    "loss_pct": 0.0,
+    "corruption_ppm": 0.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 20,
+    "lost": 0,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "highway_120kmh_rician6",
+   "cnr_db": 12.0,
+   "doppler_hz": 48.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 55,
+    "corrupted_trusted": 3,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 2,
+    "calls_not_heard": 0,
+    "loss_pct": 11.0,
+    "corruption_ppm": 6000.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 20,
+    "lost": 0,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "highway_120kmh_rician6",
+   "cnr_db": 18.0,
+   "doppler_hz": 48.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 18,
+    "corrupted_trusted": 0,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 0,
+    "calls_not_heard": 0,
+    "loss_pct": 3.6,
+    "corruption_ppm": 0.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 20,
+    "lost": 0,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "highway_120kmh_rician6",
+   "cnr_db": 25.0,
+   "doppler_hz": 48.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 0,
+    "corrupted_trusted": 0,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 0,
+    "calls_not_heard": 0,
+    "loss_pct": 0.0,
+    "corruption_ppm": 0.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 20,
+    "lost": 0,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "highway_120kmh_rayleigh",
+   "cnr_db": 12.0,
+   "doppler_hz": 48.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 149,
+    "corrupted_trusted": 6,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 5,
+    "calls_not_heard": 0,
+    "loss_pct": 29.8,
+    "corruption_ppm": 12000.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 20,
+    "lost": 0,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "highway_120kmh_rayleigh",
+   "cnr_db": 18.0,
+   "doppler_hz": 48.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 11,
+    "corrupted_trusted": 0,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 0,
+    "calls_not_heard": 0,
+    "loss_pct": 2.2,
+    "corruption_ppm": 0.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 20,
+    "lost": 0,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "highway_120kmh_rayleigh",
+   "cnr_db": 25.0,
+   "doppler_hz": 48.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 0,
+    "corrupted_trusted": 0,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 0,
+    "calls_not_heard": 0,
+    "loss_pct": 0.0,
+    "corruption_ppm": 0.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 20,
+    "lost": 0,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "extreme_200kmh_rayleigh_hilly",
+   "cnr_db": 12.0,
+   "doppler_hz": 81.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 500,
+    "corrupted_trusted": 0,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 0,
+    "calls_not_heard": 10,
+    "loss_pct": 100.0,
+    "corruption_ppm": 0.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 13,
+    "lost": 7,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "extreme_200kmh_rayleigh_hilly",
+   "cnr_db": 18.0,
+   "doppler_hz": 81.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 162,
+    "corrupted_trusted": 12,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 7,
+    "calls_not_heard": 0,
+    "loss_pct": 32.4,
+    "corruption_ppm": 24000.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 16,
+    "lost": 4,
+    "false_delivery": 0
+   }
+  },
+  {
+   "scenario": "extreme_200kmh_rayleigh_hilly",
+   "cnr_db": 25.0,
+   "doppler_hz": 81.0,
+   "voice_3200": {
+    "frames": 500,
+    "lost": 8,
+    "corrupted_trusted": 0,
+    "calls": 10,
+    "calls_with_a_wrong_frame": 0,
+    "calls_not_heard": 0,
+    "loss_pct": 1.6,
+    "corruption_ppm": 0.0
+   },
+   "packet": {
+    "packets": 20,
+    "delivered_ok": 19,
+    "lost": 1,
+    "false_delivery": 0
+   }
+  }
+ ]
+}

@@ -1,0 +1,5 @@
+# Known defects whose test is a STRICT xfail. The guard (tools/system_integration/guard.py) requires the non-passing set to equal
+# this list exactly. A genuine fix turns the xfail into XPASS (red on purpose): verify the fix, delete the xfail marker in the test
+# and the line here.  G-3 (voice loss invisible) was fixed in Gateway c5c436b and is therefore no longer listed.
+test_b_lost_air_packet_is_repeated_by_the_gateway_q1_gateway_half   # G-5 (owner: Gateway, radio/dm32): Q1 Gateway half
+test_g6_a_short_dropout_must_not_inflate_the_call_duration   # G-6 (owner: SDR voice.py VoiceAssembler + Gateway VoiceService): corrupted frame number inflates a call
