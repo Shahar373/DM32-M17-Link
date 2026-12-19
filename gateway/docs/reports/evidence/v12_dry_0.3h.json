@@ -1,0 +1,2610 @@
+{
+ "label": "SIMULATION (HOST measurement)",
+ "machine": {
+  "platform": "Linux-6.18.44-fc-v2771-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "python": "3.13.18",
+  "cpus": 4
+ },
+ "hours": 0.3,
+ "started_at": "2026-12-17T20:00:55+0000",
+ "startup_s": 0.96,
+ "duration_s": 1081.1,
+ "work_dir": "/tmp/vgw-vehicle12h-czgw06dj",
+ "checks": [
+  {
+   "check": "no session: text waits not_armed",
+   "result": "pass",
+   "observed": "QUEUED / waiting: not_armed",
+   "expected": "QUEUED / waiting: not_armed",
+   "t_s": 8.0
+  },
+  {
+   "check": "session: the waiting text goes out",
+   "result": "pass",
+   "observed": "ACKNOWLEDGED",
+   "expected": "TRANSMITTED or ACKNOWLEDGED",
+   "t_s": 60.1
+  },
+  {
+   "check": "short radio outage (< radio_down_s): session survives",
+   "result": "pass",
+   "observed": true,
+   "expected": true,
+   "t_s": 182.1
+  },
+  {
+   "check": "session ends: expired",
+   "result": "pass",
+   "observed": "expired",
+   "expected": "expired",
+   "t_s": 233.2
+  },
+  {
+   "check": "channel unknown: no transmission (G1)",
+   "result": "pass",
+   "observed": 0,
+   "expected": 0,
+   "t_s": 302.5
+  },
+  {
+   "check": "channel unknown: the session survives (a hold, not an end condition)",
+   "result": "pass",
+   "observed": true,
+   "expected": true,
+   "t_s": 302.5
+  },
+  {
+   "check": "SIGKILL: nothing sent automatically",
+   "result": "pass",
+   "observed": 0,
+   "expected": 0,
+   "t_s": 327.8
+  },
+  {
+   "check": "SIGKILL: no session after restart",
+   "result": "pass",
+   "observed": false,
+   "expected": false,
+   "t_s": 327.8
+  },
+  {
+   "check": "SIGKILL: session closed as restart",
+   "result": "pass",
+   "observed": "restart",
+   "expected": "restart",
+   "t_s": 327.8
+  },
+  {
+   "check": "session ends: tx_failures",
+   "result": "pass",
+   "observed": "tx_failures",
+   "expected": "tx_failures",
+   "t_s": 555.3
+  },
+  {
+   "check": "session ends: radio_down",
+   "result": "pass",
+   "observed": "radio_down",
+   "expected": "radio_down",
+   "t_s": 715.2
+  },
+  {
+   "check": "SIGTERM: nothing sent automatically",
+   "result": "pass",
+   "observed": 0,
+   "expected": 0,
+   "t_s": 729.5
+  },
+  {
+   "check": "SIGTERM: no session after restart",
+   "result": "pass",
+   "observed": false,
+   "expected": false,
+   "t_s": 729.5
+  },
+  {
+   "check": "session ends: inhibited",
+   "result": "pass",
+   "observed": "inhibited",
+   "expected": "inhibited",
+   "t_s": 810.2
+  },
+  {
+   "check": "after the inhibit is cleared: still no session",
+   "result": "pass",
+   "observed": false,
+   "expected": false,
+   "t_s": 840.2
+  },
+  {
+   "check": "session ends: stopped",
+   "result": "pass",
+   "observed": "stopped",
+   "expected": "stopped",
+   "t_s": 918.2
+  },
+  {
+   "check": "SIGKILL: nothing sent automatically",
+   "result": "pass",
+   "observed": 0,
+   "expected": 0,
+   "t_s": 975.9
+  },
+  {
+   "check": "SIGKILL: no session after restart",
+   "result": "pass",
+   "observed": false,
+   "expected": false,
+   "t_s": 975.9
+  },
+  {
+   "check": "SIGKILL: session closed as restart",
+   "result": "pass",
+   "observed": "restart",
+   "expected": "restart",
+   "t_s": 975.9
+  },
+  {
+   "check": "final stop: session closed as gateway_stopping",
+   "result": "pass",
+   "observed": "gateway_stopping",
+   "expected": "gateway_stopping",
+   "t_s": 1081.1
+  },
+  {
+   "check": "no transmission outside an autonomous session",
+   "result": "pass",
+   "observed": 0,
+   "expected": 0,
+   "t_s": 1081.1
+  },
+  {
+   "check": "budget: at most 120 transmissions in any hour",
+   "result": "pass",
+   "observed": 41,
+   "expected": "<= 120",
+   "t_s": 1081.1
+  },
+  {
+   "check": "budget: at most 360 s on air in any hour",
+   "result": "pass",
+   "observed": 26.5,
+   "expected": "<= 360",
+   "t_s": 1081.1
+  },
+  {
+   "check": "no session over its 1800 s airtime limit",
+   "result": "pass",
+   "observed": [],
+   "expected": [],
+   "t_s": 1081.1
+  },
+  {
+   "check": "every session ended for the expected reason",
+   "result": "pass",
+   "observed": {},
+   "expected": {},
+   "t_s": 1081.1
+  },
+  {
+   "check": "heartbeats reached the Telegram admins (mock)",
+   "result": "not_checked",
+   "observed": 4,
+   "expected": "> 0 (runs of 2 h or more)",
+   "t_s": 1081.1
+  }
+ ],
+ "checks_summary": {
+  "pass": 25,
+  "FAIL": 0,
+  "not_checked": 1
+ },
+ "phases": [
+  {
+   "t_s": 8.0,
+   "what": "session start",
+   "id": "e546ae5d",
+   "hours": 0.062,
+   "expect": "expired"
+  },
+  {
+   "t_s": 108.2,
+   "what": "internet down",
+   "seconds": 30
+  },
+  {
+   "t_s": 138.2,
+   "what": "internet up"
+  },
+  {
+   "t_s": 162.1,
+   "what": "link down",
+   "seconds": 20
+  },
+  {
+   "t_s": 182.1,
+   "what": "link up"
+  },
+  {
+   "t_s": 233.2,
+   "what": "session start",
+   "id": "ee2468c7",
+   "hours": 0.15,
+   "expect": "restart"
+  },
+  {
+   "t_s": 280.9,
+   "what": "channel unknown"
+  },
+  {
+   "t_s": 302.5,
+   "what": "channel normal"
+  },
+  {
+   "t_s": 327.8,
+   "what": "restart SIGKILL",
+   "healthy_s": 0.62
+  },
+  {
+   "t_s": 334.9,
+   "what": "session start",
+   "id": "aa4bff74",
+   "hours": 0.1,
+   "expect": "tx_failures"
+  },
+  {
+   "t_s": 378.1,
+   "what": "congestion on",
+   "send_every_s": 5
+  },
+  {
+   "t_s": 432.0,
+   "what": "congestion off"
+  },
+  {
+   "t_s": 486.1,
+   "what": "internet down",
+   "seconds": 30
+  },
+  {
+   "t_s": 516.1,
+   "what": "internet up"
+  },
+  {
+   "t_s": 540.2,
+   "what": "3 TX failures injected"
+  },
+  {
+   "t_s": 561.7,
+   "what": "session start",
+   "id": "cc780d95",
+   "hours": 0.1,
+   "expect": "radio_down"
+  },
+  {
+   "t_s": 594.2,
+   "what": "link down (long)"
+  },
+  {
+   "t_s": 725.2,
+   "what": "link up"
+  },
+  {
+   "t_s": 729.5,
+   "what": "restart SIGTERM",
+   "healthy_s": 0.83
+  },
+  {
+   "t_s": 729.5,
+   "what": "session start",
+   "id": "7d3a331a",
+   "hours": 0.1,
+   "expect": "inhibited"
+  },
+  {
+   "t_s": 810.2,
+   "what": "inhibit on"
+  },
+  {
+   "t_s": 840.2,
+   "what": "inhibit off (admin)"
+  },
+  {
+   "t_s": 840.3,
+   "what": "session start",
+   "id": "27f218c3",
+   "hours": 0.05,
+   "expect": "stopped"
+  },
+  {
+   "t_s": 864.1,
+   "what": "internet down",
+   "seconds": 20
+  },
+  {
+   "t_s": 884.1,
+   "what": "internet up"
+  },
+  {
+   "t_s": 929.0,
+   "what": "session start",
+   "id": "417bfb1d",
+   "hours": 0.1,
+   "expect": "restart"
+  },
+  {
+   "t_s": 975.9,
+   "what": "restart SIGKILL",
+   "healthy_s": 0.73
+  },
+  {
+   "t_s": 982.9,
+   "what": "session start",
+   "id": "1b2795fc",
+   "hours": 0.077,
+   "expect": "gateway_stopping"
+  }
+ ],
+ "sessions": [
+  {
+   "id": "e546ae5d274b41cd933b41029ef86899",
+   "started_at": 1797537664.5102835,
+   "planned_end_at": 1797537889.5102835,
+   "ended_at": 1797537889.5714726,
+   "end_reason": "expired",
+   "ended_by": "",
+   "tx": 3,
+   "tx_failed": 0,
+   "airtime_s": 0.48,
+   "voice": 0,
+   "held": 0
+  },
+  {
+   "id": "ee2468c70df84201a7577ad8175440be",
+   "started_at": 1797537889.706915,
+   "planned_end_at": 1797538429.706915,
+   "ended_at": 1797537981.1867208,
+   "end_reason": "restart",
+   "ended_by": null,
+   "tx": 0,
+   "tx_failed": 0,
+   "airtime_s": 0.0,
+   "voice": 0,
+   "held": 0
+  },
+  {
+   "id": "aa4bff74a05c4286aca010da6390f85b",
+   "started_at": 1797537991.3350313,
+   "planned_end_at": 1797538351.3350313,
+   "ended_at": 1797538211.7684014,
+   "end_reason": "tx_failures",
+   "ended_by": "",
+   "tx": 18,
+   "tx_failed": 3,
+   "airtime_s": 23.32,
+   "voice": 1,
+   "held": 1
+  },
+  {
+   "id": "cc780d95918149d9ab490af1e054c858",
+   "started_at": 1797538218.1981807,
+   "planned_end_at": 1797538578.1981807,
+   "ended_at": 1797538371.5600696,
+   "end_reason": "radio_down",
+   "ended_by": "",
+   "tx": 1,
+   "tx_failed": 0,
+   "airtime_s": 0.16,
+   "voice": 0,
+   "held": 1
+  },
+  {
+   "id": "7d3a331ab9c7462a987886addb5cea35",
+   "started_at": 1797538385.9349248,
+   "planned_end_at": 1797538745.9349248,
+   "ended_at": 1797538466.6606455,
+   "end_reason": "inhibited",
+   "ended_by": "local",
+   "tx": 8,
+   "tx_failed": 0,
+   "airtime_s": 1.28,
+   "voice": 0,
+   "held": 0
+  },
+  {
+   "id": "27f218c3f05340e3a5ad94bbdf5bf2e8",
+   "started_at": 1797538496.7260458,
+   "planned_end_at": 1797538676.7260458,
+   "ended_at": 1797538574.6510198,
+   "end_reason": "stopped",
+   "ended_by": "local",
+   "tx": 2,
+   "tx_failed": 0,
+   "airtime_s": 0.32,
+   "voice": 0,
+   "held": 0
+  },
+  {
+   "id": "417bfb1dd6864df591dd1bf1615a4e53",
+   "started_at": 1797538585.4767797,
+   "planned_end_at": 1797538945.4767797,
+   "ended_at": 1797538629.1977854,
+   "end_reason": "restart",
+   "ended_by": null,
+   "tx": 0,
+   "tx_failed": 0,
+   "airtime_s": 0.0,
+   "voice": 0,
+   "held": 0
+  },
+  {
+   "id": "1b2795fcaea348e0ab35162c8d02da30",
+   "started_at": 1797538639.3497548,
+   "planned_end_at": 1797538916.5497549,
+   "ended_at": 1797538737.3504624,
+   "end_reason": "gateway_stopping",
+   "ended_by": "",
+   "tx": 5,
+   "tx_failed": 0,
+   "airtime_s": 0.8,
+   "voice": 0,
+   "held": 0
+  }
+ ],
+ "restarts": [
+  {
+   "how": "SIGKILL",
+   "t_s": 324.2,
+   "exit_code": null,
+   "restart_to_healthy_s": 0.62,
+   "queued_before": 5,
+   "sent_automatically_after_restart": 0,
+   "session_active_after": false,
+   "session_end_reason": "restart"
+  },
+  {
+   "how": "SIGTERM",
+   "t_s": 725.6,
+   "exit_code": -15,
+   "restart_to_healthy_s": 0.83,
+   "queued_before": 5,
+   "sent_automatically_after_restart": 0,
+   "session_active_after": false,
+   "session_end_reason": null
+  },
+  {
+   "how": "SIGKILL",
+   "t_s": 972.1,
+   "exit_code": null,
+   "restart_to_healthy_s": 0.73,
+   "queued_before": 5,
+   "sent_automatically_after_restart": 0,
+   "session_active_after": false,
+   "session_end_reason": "restart"
+  }
+ ],
+ "messages_posted": 23,
+ "urgent_posted": 1,
+ "voice_posted": 1,
+ "outgoing_states_at_end": {
+  "ACKNOWLEDGED": 30,
+  "DELIVERY_UNKNOWN": 2,
+  "TRANSMITTED": 7
+ },
+ "urgent_states_at_end": {
+  "ACKNOWLEDGED": 1
+ },
+ "voice_states_at_end": {
+  "TRANSMITTED": 1
+ },
+ "telegram_outbox_states_at_end": {
+  "SENT": 106
+ },
+ "incoming_messages_stored": 62,
+ "positions_stored": 208,
+ "transmissions": 41,
+ "transmissions_failed": 3,
+ "tx_budget": {
+  "max_in_any_hour": 41,
+  "max_airtime_s_in_any_hour": 26.5
+ },
+ "post_to_transmitted_s": {
+  "n": 23,
+  "median": 0.16,
+  "p95": 57.45
+ },
+ "urgent_post_to_transmitted_s": {
+  "n": 1,
+  "median": 0.16,
+  "max": 0.16
+ },
+ "queue": {
+  "max_depth": 5,
+  "last_depth": 0,
+  "max_oldest_wait_s": 166.9
+ },
+ "rss_mb": {
+  "first": 67.2,
+  "max": 76.0,
+  "last": 74.5,
+  "median_first_hour": 74.4,
+  "median_last_hour": 74.4
+ },
+ "db_mb": {
+  "first": 0.428,
+  "last": 4.521
+ },
+ "ws": {
+  "events": 1887,
+  "reconnects": 9,
+  "seq_gaps": 0,
+  "latency_ms": {
+   "median": 1.01,
+   "p95": 2.85,
+   "max": 7.39
+  }
+ },
+ "refused": {},
+ "errors": [
+  "session start: 409 b'{\"error\":\"radio_not_connected\",\"detail\":\"the radio is reconnecting\"}'"
+ ],
+ "error_count": 1,
+ "clean_exit_code": -15,
+ "queue_samples": [
+  {
+   "t_s": 0.0,
+   "depth": 2,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "not_armed",
+   "voice": 0,
+   "tx_last_hour": 0,
+   "airtime_last_hour_s": 0,
+   "autonomous": false,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 10.0,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 2,
+   "airtime_last_hour_s": 0.3,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 20.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 2,
+   "airtime_last_hour_s": 0.3,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 30.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 2,
+   "airtime_last_hour_s": 0.3,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 40.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 2,
+   "airtime_last_hour_s": 0.3,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 50.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 2,
+   "airtime_last_hour_s": 0.3,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 60.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 2,
+   "airtime_last_hour_s": 0.3,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 70.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 2,
+   "airtime_last_hour_s": 0.3,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 80.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 2,
+   "airtime_last_hour_s": 0.3,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 90.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 2,
+   "airtime_last_hour_s": 0.3,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 100.2,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 2,
+   "airtime_last_hour_s": 0.3,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 110.2,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 2,
+   "airtime_last_hour_s": 0.3,
+   "autonomous": true,
+   "internet": "offline",
+   "radio": "connected"
+  },
+  {
+   "t_s": 120.0,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 2,
+   "airtime_last_hour_s": 0.3,
+   "autonomous": true,
+   "internet": "offline",
+   "radio": "tx"
+  },
+  {
+   "t_s": 130.0,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 3,
+   "airtime_last_hour_s": 0.5,
+   "autonomous": true,
+   "internet": "offline",
+   "radio": "connected"
+  },
+  {
+   "t_s": 140.0,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 3,
+   "airtime_last_hour_s": 0.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 150.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 3,
+   "airtime_last_hour_s": 0.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 160.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 3,
+   "airtime_last_hour_s": 0.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 170.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 3,
+   "airtime_last_hour_s": 0.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "reconnecting"
+  },
+  {
+   "t_s": 180.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 3,
+   "airtime_last_hour_s": 0.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "reconnecting"
+  },
+  {
+   "t_s": 190.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 3,
+   "airtime_last_hour_s": 0.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 200.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 3,
+   "airtime_last_hour_s": 0.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 210.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 3,
+   "airtime_last_hour_s": 0.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 220.2,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 3,
+   "airtime_last_hour_s": 0.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 230.2,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 3,
+   "airtime_last_hour_s": 0.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 240.0,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 3,
+   "airtime_last_hour_s": 0.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "tx"
+  },
+  {
+   "t_s": 250.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 4,
+   "airtime_last_hour_s": 0.6,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 260.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 4,
+   "airtime_last_hour_s": 0.6,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 270.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 4,
+   "airtime_last_hour_s": 0.6,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 280.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 4,
+   "airtime_last_hour_s": 0.6,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 290.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 4,
+   "airtime_last_hour_s": 0.6,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 300.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 4,
+   "airtime_last_hour_s": 0.6,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 310.2,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 4,
+   "airtime_last_hour_s": 0.6,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 320.2,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 4,
+   "airtime_last_hour_s": 0.6,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 330.0,
+   "depth": 4,
+   "oldest_wait_s": 5.9,
+   "held": 0,
+   "waiting": "not_armed",
+   "voice": 0,
+   "tx_last_hour": 4,
+   "airtime_last_hour_s": 0.6,
+   "autonomous": false,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 340.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 8,
+   "airtime_last_hour_s": 1.3,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 350.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 8,
+   "airtime_last_hour_s": 1.3,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 360.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 8,
+   "airtime_last_hour_s": 1.3,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "tx"
+  },
+  {
+   "t_s": 370.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 9,
+   "airtime_last_hour_s": 1.4,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 380.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 10,
+   "airtime_last_hour_s": 1.6,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 390.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 12,
+   "airtime_last_hour_s": 1.9,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 400.2,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 1,
+   "tx_last_hour": 14,
+   "airtime_last_hour_s": 2.2,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 410.2,
+   "depth": 1,
+   "oldest_wait_s": 2.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 1,
+   "tx_last_hour": 14,
+   "airtime_last_hour_s": 2.2,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "tx"
+  },
+  {
+   "t_s": 420.2,
+   "depth": 3,
+   "oldest_wait_s": 12.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 1,
+   "tx_last_hour": 14,
+   "airtime_last_hour_s": 2.2,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "tx"
+  },
+  {
+   "t_s": 430.0,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 21,
+   "airtime_last_hour_s": 23.3,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 440.0,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 22,
+   "airtime_last_hour_s": 23.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 450.0,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 22,
+   "airtime_last_hour_s": 23.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 460.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 22,
+   "airtime_last_hour_s": 23.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 470.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 22,
+   "airtime_last_hour_s": 23.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 480.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 22,
+   "airtime_last_hour_s": 23.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 490.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 22,
+   "airtime_last_hour_s": 23.5,
+   "autonomous": true,
+   "internet": "offline",
+   "radio": "connected"
+  },
+  {
+   "t_s": 500.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 22,
+   "airtime_last_hour_s": 23.5,
+   "autonomous": true,
+   "internet": "offline",
+   "radio": "connected"
+  },
+  {
+   "t_s": 510.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 22,
+   "airtime_last_hour_s": 23.5,
+   "autonomous": true,
+   "internet": "offline",
+   "radio": "connected"
+  },
+  {
+   "t_s": 520.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 22,
+   "airtime_last_hour_s": 23.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 530.2,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 22,
+   "airtime_last_hour_s": 23.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 540.2,
+   "depth": 1,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 23,
+   "airtime_last_hour_s": 23.6,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 550.3,
+   "depth": 1,
+   "oldest_wait_s": 10.1,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 23,
+   "airtime_last_hour_s": 23.6,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 560.1,
+   "depth": 2,
+   "oldest_wait_s": 19.9,
+   "held": 1,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 25,
+   "airtime_last_hour_s": 24.0,
+   "autonomous": false,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 570.1,
+   "depth": 2,
+   "oldest_wait_s": 30.0,
+   "held": 1,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 25,
+   "airtime_last_hour_s": 24.0,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 580.1,
+   "depth": 2,
+   "oldest_wait_s": 40.0,
+   "held": 1,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 25,
+   "airtime_last_hour_s": 24.0,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 590.2,
+   "depth": 1,
+   "oldest_wait_s": 36.9,
+   "held": 1,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 26,
+   "airtime_last_hour_s": 24.1,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 600.2,
+   "depth": 1,
+   "oldest_wait_s": 46.9,
+   "held": 1,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 26,
+   "airtime_last_hour_s": 24.1,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "reconnecting"
+  },
+  {
+   "t_s": 610.3,
+   "depth": 1,
+   "oldest_wait_s": 57.0,
+   "held": 1,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 26,
+   "airtime_last_hour_s": 24.1,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "reconnecting"
+  },
+  {
+   "t_s": 620.4,
+   "depth": 1,
+   "oldest_wait_s": 67.1,
+   "held": 1,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 26,
+   "airtime_last_hour_s": 24.1,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "reconnecting"
+  },
+  {
+   "t_s": 630.5,
+   "depth": 1,
+   "oldest_wait_s": 77.2,
+   "held": 1,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 26,
+   "airtime_last_hour_s": 24.1,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "reconnecting"
+  },
+  {
+   "t_s": 640.0,
+   "depth": 1,
+   "oldest_wait_s": 86.7,
+   "held": 1,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 26,
+   "airtime_last_hour_s": 24.1,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "reconnecting"
+  },
+  {
+   "t_s": 650.1,
+   "depth": 1,
+   "oldest_wait_s": 96.8,
+   "held": 1,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 26,
+   "airtime_last_hour_s": 24.1,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "reconnecting"
+  },
+  {
+   "t_s": 660.2,
+   "depth": 1,
+   "oldest_wait_s": 106.9,
+   "held": 1,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 26,
+   "airtime_last_hour_s": 24.1,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "reconnecting"
+  },
+  {
+   "t_s": 670.3,
+   "depth": 1,
+   "oldest_wait_s": 117.0,
+   "held": 1,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 26,
+   "airtime_last_hour_s": 24.1,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "reconnecting"
+  },
+  {
+   "t_s": 680.4,
+   "depth": 2,
+   "oldest_wait_s": 127.1,
+   "held": 1,
+   "waiting": "radio_unavailable",
+   "voice": 0,
+   "tx_last_hour": 26,
+   "airtime_last_hour_s": 24.1,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "reconnecting"
+  },
+  {
+   "t_s": 690.5,
+   "depth": 2,
+   "oldest_wait_s": 137.2,
+   "held": 1,
+   "waiting": "radio_unavailable",
+   "voice": 0,
+   "tx_last_hour": 26,
+   "airtime_last_hour_s": 24.1,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "reconnecting"
+  },
+  {
+   "t_s": 700.0,
+   "depth": 2,
+   "oldest_wait_s": 146.8,
+   "held": 1,
+   "waiting": "radio_unavailable",
+   "voice": 0,
+   "tx_last_hour": 26,
+   "airtime_last_hour_s": 24.1,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "reconnecting"
+  },
+  {
+   "t_s": 710.1,
+   "depth": 2,
+   "oldest_wait_s": 156.8,
+   "held": 1,
+   "waiting": "radio_unavailable",
+   "voice": 0,
+   "tx_last_hour": 26,
+   "airtime_last_hour_s": 24.1,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "reconnecting"
+  },
+  {
+   "t_s": 720.2,
+   "depth": 2,
+   "oldest_wait_s": 166.9,
+   "held": 2,
+   "waiting": "radio_unavailable",
+   "voice": 0,
+   "tx_last_hour": 26,
+   "airtime_last_hour_s": 24.1,
+   "autonomous": false,
+   "internet": "online",
+   "radio": "reconnecting"
+  },
+  {
+   "t_s": 730.1,
+   "depth": 5,
+   "oldest_wait_s": 4.9,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 27,
+   "airtime_last_hour_s": 24.3,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 740.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 33,
+   "airtime_last_hour_s": 25.2,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 750.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 33,
+   "airtime_last_hour_s": 25.2,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 760.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 33,
+   "airtime_last_hour_s": 25.2,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 770.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 33,
+   "airtime_last_hour_s": 25.2,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 780.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 33,
+   "airtime_last_hour_s": 25.2,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 790.2,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 33,
+   "airtime_last_hour_s": 25.2,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 800.2,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 34,
+   "airtime_last_hour_s": 25.4,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 810.2,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 34,
+   "airtime_last_hour_s": 25.4,
+   "autonomous": false,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 820.0,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 34,
+   "airtime_last_hour_s": 25.4,
+   "autonomous": false,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 830.0,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 34,
+   "airtime_last_hour_s": 25.4,
+   "autonomous": false,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 840.0,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 34,
+   "airtime_last_hour_s": 25.4,
+   "autonomous": false,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 850.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 34,
+   "airtime_last_hour_s": 25.4,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 860.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 34,
+   "airtime_last_hour_s": 25.4,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 870.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 34,
+   "airtime_last_hour_s": 25.4,
+   "autonomous": true,
+   "internet": "offline",
+   "radio": "connected"
+  },
+  {
+   "t_s": 880.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 34,
+   "airtime_last_hour_s": 25.4,
+   "autonomous": true,
+   "internet": "offline",
+   "radio": "connected"
+  },
+  {
+   "t_s": 890.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 34,
+   "airtime_last_hour_s": 25.4,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 900.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 34,
+   "airtime_last_hour_s": 25.4,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "tx"
+  },
+  {
+   "t_s": 910.2,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 35,
+   "airtime_last_hour_s": 25.6,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 920.2,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 36,
+   "airtime_last_hour_s": 25.7,
+   "autonomous": false,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 930.0,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 36,
+   "airtime_last_hour_s": 25.7,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 940.0,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 36,
+   "airtime_last_hour_s": 25.7,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 950.0,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 36,
+   "airtime_last_hour_s": 25.7,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 960.0,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 36,
+   "airtime_last_hour_s": 25.7,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 970.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 36,
+   "airtime_last_hour_s": 25.7,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 980.1,
+   "depth": 4,
+   "oldest_wait_s": 8.0,
+   "held": 0,
+   "waiting": "not_armed",
+   "voice": 0,
+   "tx_last_hour": 36,
+   "airtime_last_hour_s": 25.7,
+   "autonomous": false,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 990.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 40,
+   "airtime_last_hour_s": 26.4,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 1000.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 40,
+   "airtime_last_hour_s": 26.4,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 1010.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 40,
+   "airtime_last_hour_s": 26.4,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 1020.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 40,
+   "airtime_last_hour_s": 26.4,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 1030.1,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 40,
+   "airtime_last_hour_s": 26.4,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 1040.2,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 41,
+   "airtime_last_hour_s": 26.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 1050.2,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 41,
+   "airtime_last_hour_s": 26.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 1060.2,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 41,
+   "airtime_last_hour_s": 26.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  },
+  {
+   "t_s": 1070.2,
+   "depth": 0,
+   "oldest_wait_s": 0.0,
+   "held": 0,
+   "waiting": "",
+   "voice": 0,
+   "tx_last_hour": 41,
+   "airtime_last_hour_s": 26.5,
+   "autonomous": true,
+   "internet": "online",
+   "radio": "connected"
+  }
+ ],
+ "samples": [
+  {
+   "t_s": 0.0,
+   "rss_mb": 67.2,
+   "cpu_s": 1.14,
+   "db_mb": 0.428
+  },
+  {
+   "t_s": 10.0,
+   "rss_mb": 67.9,
+   "cpu_s": 1.21,
+   "db_mb": 1.03
+  },
+  {
+   "t_s": 20.1,
+   "rss_mb": 67.9,
+   "cpu_s": 1.26,
+   "db_mb": 1.326
+  },
+  {
+   "t_s": 30.1,
+   "rss_mb": 68.0,
+   "cpu_s": 1.31,
+   "db_mb": 1.396
+  },
+  {
+   "t_s": 40.1,
+   "rss_mb": 68.0,
+   "cpu_s": 1.36,
+   "db_mb": 1.673
+  },
+  {
+   "t_s": 50.1,
+   "rss_mb": 68.1,
+   "cpu_s": 1.41,
+   "db_mb": 2.014
+  },
+  {
+   "t_s": 60.1,
+   "rss_mb": 68.3,
+   "cpu_s": 1.47,
+   "db_mb": 2.15
+  },
+  {
+   "t_s": 70.1,
+   "rss_mb": 68.4,
+   "cpu_s": 1.51,
+   "db_mb": 2.381
+  },
+  {
+   "t_s": 80.1,
+   "rss_mb": 68.4,
+   "cpu_s": 1.57,
+   "db_mb": 2.525
+  },
+  {
+   "t_s": 90.1,
+   "rss_mb": 68.5,
+   "cpu_s": 1.61,
+   "db_mb": 2.595
+  },
+  {
+   "t_s": 100.2,
+   "rss_mb": 68.5,
+   "cpu_s": 1.67,
+   "db_mb": 2.74
+  },
+  {
+   "t_s": 110.2,
+   "rss_mb": 68.6,
+   "cpu_s": 1.72,
+   "db_mb": 2.896
+  },
+  {
+   "t_s": 120.0,
+   "rss_mb": 68.6,
+   "cpu_s": 1.77,
+   "db_mb": 3.094
+  },
+  {
+   "t_s": 130.0,
+   "rss_mb": 68.7,
+   "cpu_s": 1.82,
+   "db_mb": 3.325
+  },
+  {
+   "t_s": 140.0,
+   "rss_mb": 68.7,
+   "cpu_s": 1.88,
+   "db_mb": 3.551
+  },
+  {
+   "t_s": 150.1,
+   "rss_mb": 68.8,
+   "cpu_s": 1.93,
+   "db_mb": 3.675
+  },
+  {
+   "t_s": 160.1,
+   "rss_mb": 68.8,
+   "cpu_s": 1.99,
+   "db_mb": 3.885
+  },
+  {
+   "t_s": 170.1,
+   "rss_mb": 68.9,
+   "cpu_s": 2.05,
+   "db_mb": 3.996
+  },
+  {
+   "t_s": 180.1,
+   "rss_mb": 68.9,
+   "cpu_s": 2.1,
+   "db_mb": 4.066
+  },
+  {
+   "t_s": 190.1,
+   "rss_mb": 69.1,
+   "cpu_s": 2.17,
+   "db_mb": 4.325
+  },
+  {
+   "t_s": 200.1,
+   "rss_mb": 69.1,
+   "cpu_s": 2.23,
+   "db_mb": 4.325
+  },
+  {
+   "t_s": 210.1,
+   "rss_mb": 69.1,
+   "cpu_s": 2.28,
+   "db_mb": 4.325
+  },
+  {
+   "t_s": 220.2,
+   "rss_mb": 69.2,
+   "cpu_s": 2.34,
+   "db_mb": 4.325
+  },
+  {
+   "t_s": 230.2,
+   "rss_mb": 69.3,
+   "cpu_s": 2.42,
+   "db_mb": 4.325
+  },
+  {
+   "t_s": 240.0,
+   "rss_mb": 69.3,
+   "cpu_s": 2.49,
+   "db_mb": 4.325
+  },
+  {
+   "t_s": 250.1,
+   "rss_mb": 69.4,
+   "cpu_s": 2.57,
+   "db_mb": 4.325
+  },
+  {
+   "t_s": 260.1,
+   "rss_mb": 74.1,
+   "cpu_s": 2.67,
+   "db_mb": 4.325
+  },
+  {
+   "t_s": 270.1,
+   "rss_mb": 74.1,
+   "cpu_s": 2.73,
+   "db_mb": 4.325
+  },
+  {
+   "t_s": 280.1,
+   "rss_mb": 74.2,
+   "cpu_s": 2.78,
+   "db_mb": 4.325
+  },
+  {
+   "t_s": 290.1,
+   "rss_mb": 74.4,
+   "cpu_s": 2.9,
+   "db_mb": 4.325
+  },
+  {
+   "t_s": 300.1,
+   "rss_mb": 74.5,
+   "cpu_s": 2.95,
+   "db_mb": 4.325
+  },
+  {
+   "t_s": 310.2,
+   "rss_mb": 74.5,
+   "cpu_s": 3.02,
+   "db_mb": 4.325
+  },
+  {
+   "t_s": 320.2,
+   "rss_mb": 74.5,
+   "cpu_s": 3.07,
+   "db_mb": 4.325
+  },
+  {
+   "t_s": 330.0,
+   "rss_mb": 68.8,
+   "cpu_s": 0.94,
+   "db_mb": 4.325
+  },
+  {
+   "t_s": 340.1,
+   "rss_mb": 69.1,
+   "cpu_s": 1.0,
+   "db_mb": 4.366
+  },
+  {
+   "t_s": 350.1,
+   "rss_mb": 69.2,
+   "cpu_s": 1.05,
+   "db_mb": 4.366
+  },
+  {
+   "t_s": 360.1,
+   "rss_mb": 69.3,
+   "cpu_s": 1.1,
+   "db_mb": 4.366
+  },
+  {
+   "t_s": 370.1,
+   "rss_mb": 69.3,
+   "cpu_s": 1.14,
+   "db_mb": 4.366
+  },
+  {
+   "t_s": 380.1,
+   "rss_mb": 69.5,
+   "cpu_s": 1.2,
+   "db_mb": 4.366
+  },
+  {
+   "t_s": 390.1,
+   "rss_mb": 69.8,
+   "cpu_s": 1.26,
+   "db_mb": 4.366
+  },
+  {
+   "t_s": 400.2,
+   "rss_mb": 75.4,
+   "cpu_s": 1.48,
+   "db_mb": 4.366
+  },
+  {
+   "t_s": 410.2,
+   "rss_mb": 74.4,
+   "cpu_s": 1.53,
+   "db_mb": 4.366
+  },
+  {
+   "t_s": 420.2,
+   "rss_mb": 74.8,
+   "cpu_s": 1.63,
+   "db_mb": 4.366
+  },
+  {
+   "t_s": 430.0,
+   "rss_mb": 74.8,
+   "cpu_s": 1.7,
+   "db_mb": 4.366
+  },
+  {
+   "t_s": 440.0,
+   "rss_mb": 74.8,
+   "cpu_s": 1.75,
+   "db_mb": 4.366
+  },
+  {
+   "t_s": 450.0,
+   "rss_mb": 74.9,
+   "cpu_s": 1.81,
+   "db_mb": 4.366
+  },
+  {
+   "t_s": 460.1,
+   "rss_mb": 74.9,
+   "cpu_s": 1.86,
+   "db_mb": 4.366
+  },
+  {
+   "t_s": 470.1,
+   "rss_mb": 74.9,
+   "cpu_s": 1.92,
+   "db_mb": 4.366
+  },
+  {
+   "t_s": 480.1,
+   "rss_mb": 75.2,
+   "cpu_s": 2.03,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 490.1,
+   "rss_mb": 75.2,
+   "cpu_s": 2.08,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 500.1,
+   "rss_mb": 75.2,
+   "cpu_s": 2.13,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 510.1,
+   "rss_mb": 75.2,
+   "cpu_s": 2.19,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 520.1,
+   "rss_mb": 75.2,
+   "cpu_s": 2.24,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 530.2,
+   "rss_mb": 75.3,
+   "cpu_s": 2.3,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 540.2,
+   "rss_mb": 75.3,
+   "cpu_s": 2.37,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 550.3,
+   "rss_mb": 75.4,
+   "cpu_s": 2.48,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 560.1,
+   "rss_mb": 75.5,
+   "cpu_s": 2.57,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 570.1,
+   "rss_mb": 75.6,
+   "cpu_s": 2.63,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 580.1,
+   "rss_mb": 75.6,
+   "cpu_s": 2.68,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 590.2,
+   "rss_mb": 75.6,
+   "cpu_s": 2.74,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 600.2,
+   "rss_mb": 75.7,
+   "cpu_s": 2.84,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 610.3,
+   "rss_mb": 75.8,
+   "cpu_s": 2.95,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 620.4,
+   "rss_mb": 75.8,
+   "cpu_s": 3.05,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 630.5,
+   "rss_mb": 75.8,
+   "cpu_s": 3.16,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 640.0,
+   "rss_mb": 75.9,
+   "cpu_s": 3.27,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 650.1,
+   "rss_mb": 75.9,
+   "cpu_s": 3.37,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 660.2,
+   "rss_mb": 75.9,
+   "cpu_s": 3.51,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 670.3,
+   "rss_mb": 75.9,
+   "cpu_s": 3.61,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 680.4,
+   "rss_mb": 75.9,
+   "cpu_s": 3.72,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 690.5,
+   "rss_mb": 76.0,
+   "cpu_s": 3.83,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 700.0,
+   "rss_mb": 76.0,
+   "cpu_s": 3.93,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 710.1,
+   "rss_mb": 76.0,
+   "cpu_s": 4.04,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 720.2,
+   "rss_mb": 76.0,
+   "cpu_s": 4.13,
+   "db_mb": 4.411
+  },
+  {
+   "t_s": 730.1,
+   "rss_mb": 68.9,
+   "cpu_s": 1.04,
+   "db_mb": 0.633
+  },
+  {
+   "t_s": 740.1,
+   "rss_mb": 73.9,
+   "cpu_s": 1.17,
+   "db_mb": 1.391
+  },
+  {
+   "t_s": 750.1,
+   "rss_mb": 73.9,
+   "cpu_s": 1.23,
+   "db_mb": 1.576
+  },
+  {
+   "t_s": 760.1,
+   "rss_mb": 73.9,
+   "cpu_s": 1.29,
+   "db_mb": 1.733
+  },
+  {
+   "t_s": 770.1,
+   "rss_mb": 74.2,
+   "cpu_s": 1.38,
+   "db_mb": 1.852
+  },
+  {
+   "t_s": 780.1,
+   "rss_mb": 74.3,
+   "cpu_s": 1.44,
+   "db_mb": 2.005
+  },
+  {
+   "t_s": 790.2,
+   "rss_mb": 74.4,
+   "cpu_s": 1.5,
+   "db_mb": 2.17
+  },
+  {
+   "t_s": 800.2,
+   "rss_mb": 74.4,
+   "cpu_s": 1.54,
+   "db_mb": 2.351
+  },
+  {
+   "t_s": 810.2,
+   "rss_mb": 74.6,
+   "cpu_s": 1.65,
+   "db_mb": 2.697
+  },
+  {
+   "t_s": 820.0,
+   "rss_mb": 74.6,
+   "cpu_s": 1.71,
+   "db_mb": 2.849
+  },
+  {
+   "t_s": 830.0,
+   "rss_mb": 74.6,
+   "cpu_s": 1.77,
+   "db_mb": 3.051
+  },
+  {
+   "t_s": 840.0,
+   "rss_mb": 74.6,
+   "cpu_s": 1.82,
+   "db_mb": 3.212
+  },
+  {
+   "t_s": 850.1,
+   "rss_mb": 74.7,
+   "cpu_s": 1.89,
+   "db_mb": 3.5
+  },
+  {
+   "t_s": 860.1,
+   "rss_mb": 74.7,
+   "cpu_s": 1.95,
+   "db_mb": 3.57
+  },
+  {
+   "t_s": 870.1,
+   "rss_mb": 74.7,
+   "cpu_s": 1.99,
+   "db_mb": 3.776
+  },
+  {
+   "t_s": 880.1,
+   "rss_mb": 74.8,
+   "cpu_s": 2.04,
+   "db_mb": 3.908
+  },
+  {
+   "t_s": 890.1,
+   "rss_mb": 74.8,
+   "cpu_s": 2.1,
+   "db_mb": 4.019
+  },
+  {
+   "t_s": 900.1,
+   "rss_mb": 74.8,
+   "cpu_s": 2.15,
+   "db_mb": 4.246
+  },
+  {
+   "t_s": 910.2,
+   "rss_mb": 74.8,
+   "cpu_s": 2.21,
+   "db_mb": 4.468
+  },
+  {
+   "t_s": 920.2,
+   "rss_mb": 74.9,
+   "cpu_s": 2.26,
+   "db_mb": 4.468
+  },
+  {
+   "t_s": 930.0,
+   "rss_mb": 74.9,
+   "cpu_s": 2.33,
+   "db_mb": 4.468
+  },
+  {
+   "t_s": 940.0,
+   "rss_mb": 74.9,
+   "cpu_s": 2.38,
+   "db_mb": 4.468
+  },
+  {
+   "t_s": 950.0,
+   "rss_mb": 75.0,
+   "cpu_s": 2.43,
+   "db_mb": 4.468
+  },
+  {
+   "t_s": 960.0,
+   "rss_mb": 75.0,
+   "cpu_s": 2.49,
+   "db_mb": 4.468
+  },
+  {
+   "t_s": 970.1,
+   "rss_mb": 75.1,
+   "cpu_s": 2.55,
+   "db_mb": 4.468
+  },
+  {
+   "t_s": 980.1,
+   "rss_mb": 69.0,
+   "cpu_s": 0.96,
+   "db_mb": 4.468
+  },
+  {
+   "t_s": 990.1,
+   "rss_mb": 69.3,
+   "cpu_s": 1.04,
+   "db_mb": 4.468
+  },
+  {
+   "t_s": 1000.1,
+   "rss_mb": 69.3,
+   "cpu_s": 1.09,
+   "db_mb": 4.468
+  },
+  {
+   "t_s": 1010.1,
+   "rss_mb": 69.4,
+   "cpu_s": 1.14,
+   "db_mb": 4.468
+  },
+  {
+   "t_s": 1020.1,
+   "rss_mb": 69.4,
+   "cpu_s": 1.19,
+   "db_mb": 4.468
+  },
+  {
+   "t_s": 1030.1,
+   "rss_mb": 69.5,
+   "cpu_s": 1.23,
+   "db_mb": 4.468
+  },
+  {
+   "t_s": 1040.2,
+   "rss_mb": 69.7,
+   "cpu_s": 1.3,
+   "db_mb": 4.468
+  },
+  {
+   "t_s": 1050.2,
+   "rss_mb": 69.8,
+   "cpu_s": 1.34,
+   "db_mb": 4.468
+  },
+  {
+   "t_s": 1060.2,
+   "rss_mb": 69.8,
+   "cpu_s": 1.4,
+   "db_mb": 4.468
+  },
+  {
+   "t_s": 1070.2,
+   "rss_mb": 74.5,
+   "cpu_s": 1.51,
+   "db_mb": 4.521
+  }
+ ]
+}

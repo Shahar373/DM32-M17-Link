@@ -1,0 +1,1 @@
+{"t_s": 240, "of_s": 43200, "phases": [{"t_s": 8.0, "what": "session start", "id": "1e7fc57c", "hours": 2.5, "expect": "expired"}], "checks_failed": [], "errors": 0, "sent": 4, "rss_mb": 73.8}

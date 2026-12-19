@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MIT
+# The simulated gateway (m17link-vgw sim). No hardware, no RF, no Internet, no Telegram credentials.
+# Everything shown by the web application in this mode is SIMULATED and labelled so.
+
+[gateway]
+callsign = "GW0SIM"
+name = "M17Link Gateway (simulation)"
+latitude = 31.8969
+longitude = 35.0095
+
+[server]
+host = "127.0.0.1"
+port = 8480
+
+[radio]
+backend = "simulator"
+frequency_hz = 433475000
+
+[telegram]
+enabled = true
+mode = "mock"
+allowed_users = [1001]
+admin_users = [1000]
+
+[[telegram.routes]]
+chat_id = 5001
+station = "4X1ABC"
+
+[location]
+# enabled in the simulation so live location can be demonstrated against the mock; the production default is false
+sharing_enabled = true
+
+[security]
+auth_required = false   # loopback only; `m17link-vgw sim --auth` requires login
+
+[simulation]
+seed = 17
+message_interval_s = 40
+position_interval_s = 15

@@ -85,6 +85,17 @@ class SimStation:
         self.log.sent.append({"to": dst, "text": text, "local": local, "at": time.time()})
         return local
 
+    def send_location(self, lat: float, lon: float, alt_m: int | None = None, dst: str = "@ALL") -> None:
+        """SIMULATION: the field handheld sends one VD location packet (type 2, 11-byte body) as a RAW packet, the way the
+        DM32 firmware forwards a location (F2). Nothing is estimated: what is given is what is sent."""
+        from m17link import vdata as V
+        from m17link.bearer import make_lsf
+        from m17link.messenger import VD_RAW
+        msg = V.Message.location(lat, lon, alt_m, id=self.m._wire())
+        self.radio.armed = True
+        lsf = make_lsf(dst, self.callsign, stream=False, data_type=1, can=self.world.can)
+        self.m._client.send_full_packet(lsf, bytes([VD_RAW]) + msg.encode())
+
     def state_of(self, local: int) -> str:
         hm = self.m.find(local)
         return hm.state.value if hm is not None else "unknown"

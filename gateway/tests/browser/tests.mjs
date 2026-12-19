@@ -1,0 +1,796 @@
+// SPDX-License-Identifier: MIT
+// Browser tests for the gateway web application (SIMULATION only: the simulated radio, mock Telegram).
+// Run through ./run.sh, which builds the app if needed and starts the backend. BASE = the open (no auth) backend.
+import fs from 'node:fs';
+import path from 'node:path';
+import { require, startBackend, apiCall, sleep, HERE } from './lib.mjs';
+
+const { chromium, devices } = require('playwright');
+const BASE = process.env.BASE;
+if (!BASE) { console.error('BASE is not set (use run.sh)'); process.exit(2); }
+
+const tests = [];
+const test = (name, fn) => tests.push({ name, fn });
+function assert(c, msg) { if (!c) throw new Error(msg); }
+async function until(fn, msg, timeout = 10000, every = 200) {
+  const end = Date.now() + timeout;
+  let last;
+  for (;;) {
+    try { last = await fn(); if (last) return last; } catch (e) { last = e; }
+    if (Date.now() > end) throw new Error(`timeout: ${msg} (last: ${last instanceof Error ? last.message : JSON.stringify(last)})`);
+    await sleep(every);
+  }
+}
+
+let browser;
+const openPages = new Set();
+const OUT = path.join(HERE, 'out');
+async function page(opts = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, ...opts.ctx });
+  if (opts.lang) await ctx.addInitScript((l) => localStorage.setItem('m17gw.lang', l), opts.lang);
+  else await ctx.addInitScript(() => { if (!localStorage.getItem('m17gw.lang')) localStorage.setItem('m17gw.lang', 'en'); });
+  const p = await ctx.newPage();
+  openPages.add(p);
+  ctx.on('close', () => openPages.delete(p));
+  p.errors = [];
+  p.on('pageerror', (e) => p.errors.push(e.message));
+  return p;
+}
+const close = (p) => p.context().close();
+
+// ---------------------------------------------------------------------------------------------------------------
+test('app loads with the SIMULATION badge and a live WebSocket', async () => {
+  const p = await page();
+  await p.goto(BASE + '/');
+  await p.getByTestId('sim-badge').first().waitFor();
+  const txt = await p.getByTestId('sim-badge').innerText();
+  assert(/simulation/i.test(txt), `badge text: ${txt}`);
+  await until(async () => (await p.getByTestId('ws-state').locator('[data-conn]').getAttribute('data-conn')) === 'open', 'ws open');
+  assert(await p.getByTestId('health-tiles').isVisible(), 'health tiles');
+  assert(/not a Raspberry Pi|vm|\w/.test(await p.getByTestId('host-label').innerText()), 'host label');
+  // a simulated backend never shows "TX armed": the TX badge reads "TX simulated" (on air: "Simulated TX")
+  const txBadge = await until(async () => { const v = await p.getByTestId('tx-state').innerText(); return /simulated/i.test(v) && v; }, 'TX simulated badge');
+  assert(!/armed/i.test(txBadge), `tx badge: ${txBadge}`);
+  assert(p.errors.length === 0, `page errors: ${p.errors.join('; ')}`);
+  await close(p);
+});
+
+test('status bar updates from the WebSocket; Simulator panel: Internet down -> status bar shows offline', async () => {
+  const p = await page();
+  let frames = 0;
+  p.on('websocket', (ws) => { if (ws.url().includes('/api/v1/ws')) ws.on('framereceived', () => { frames++; }); });
+  await p.goto(BASE + '/simulator');
+  await until(async () => (await p.getByTestId('ws-state').locator('[data-conn]').getAttribute('data-conn')) === 'open', 'ws open');
+  await until(async () => (await p.getByTestId('internet-state').locator('[data-value]').getAttribute('data-value')) === 'online', 'internet online first');
+  // RX activity appears in the status bar from radio.rx events (simulated traffic)
+  await apiCall(BASE, 'POST', '/sim', { action: 'position', station: '4X1ABC' });
+  await until(async () => (await p.getByTestId('activity').innerText()).trim() === 'RX', 'RX activity indicator', 6000, 100);
+  const sw = p.locator('#sim-internet');
+  await sw.click();
+  const t0 = Date.now();
+  await until(async () => (await p.getByTestId('internet-state').locator('[data-value]').getAttribute('data-value')) === 'offline', 'internet offline in status bar', 8000, 100);
+  const dt = Date.now() - t0;
+  assert(frames > 1, `WebSocket frames received: ${frames}`);
+  assert((await p.getByTestId('internet-state').innerText()).includes('Offline'), 'Offline label');
+  await sw.click(); // restore
+  await until(async () => (await p.getByTestId('internet-state').locator('[data-value]').getAttribute('data-value')) === 'online', 'internet back online', 8000);
+  console.log(`    (status bar changed ${dt} ms after the click; ${frames} WebSocket frames)`);
+  await close(p);
+});
+
+test('send a Hebrew message: it reaches TRANSMITTED, shown as "no receipt", never "Delivered"', async () => {
+  const p = await page();
+  await p.goto(BASE + '/messages/4X1ABC');
+  const text = `שלום יוסי, בדיקה ${Date.now() % 100000}`;
+  await p.getByTestId('composer-input').fill(text);
+  assert((await p.getByTestId('byte-counter').innerText()).startsWith(String(Buffer.byteLength(text, 'utf8'))), 'byte counter counts UTF-8 bytes');
+  const resp = p.waitForResponse((r) => r.url().endsWith('/api/v1/messages') && r.request().method() === 'POST');
+  resp.catch(() => {}); // handled where awaited; keeps a failed step from crashing the runner
+  await p.getByTestId('composer-send').click();
+  assert((await resp).status() === 201, 'POST /messages 201');
+  const bubble = p.getByTestId('bubble').filter({ hasText: text });
+  // the simulated station may acknowledge (ACKNOWLEDGED); TRANSMITTED must have been reached either way
+  const st = await until(async () => { const s = await bubble.getAttribute('data-state'); return ['TRANSMITTED', 'ACKNOWLEDGED'].includes(s) && s; }, 'bubble TRANSMITTED/ACKNOWLEDGED', 15000);
+  const chip = await bubble.innerText();
+  assert(chip.includes(st === 'TRANSMITTED' ? 'Transmitted (no receipt)' : 'Acknowledged'), `chip for ${st}: ${chip}`);
+  assert(!/deliver/i.test(chip), 'must not say delivered');
+  // the state history lists TRANSMITTED with the "no receipt" label
+  await bubble.locator('button.num').click();
+  const dlg = p.getByRole('dialog');
+  await until(async () => (await dlg.innerText()).includes('Transmitted (no receipt)'), 'history shows Transmitted (no receipt)');
+  assert(!/deliver/i.test(await dlg.innerText()), 'dialog must not say delivered');
+  await p.keyboard.press('Escape');
+  assert((await bubble.getAttribute('data-direction')) === 'out', 'outgoing');
+  await close(p);
+});
+
+test('urgent toggle sends priority "urgent"; the next message is normal again', async () => {
+  const p = await page();
+  await p.goto(BASE + '/messages/4X1ABC');
+  const bodies = [];
+  p.on('request', (r) => { if (r.url().endsWith('/api/v1/messages') && r.method() === 'POST') bodies.push(r.postDataJSON()); });
+  await p.getByTestId('composer-urgent').check();
+  await p.getByTestId('composer-input').fill(`urgent ${Date.now() % 100000}`);
+  await p.getByTestId('composer-send').click();
+  await until(() => bodies.length === 1, 'first POST');
+  assert(bodies[0].priority === 'urgent', `first POST priority: ${JSON.stringify(bodies[0])}`);
+  // the toggle resets after each send, so an urgent message is never sent by accident afterwards
+  await until(async () => !(await p.getByTestId('composer-urgent').isChecked()), 'urgent toggle reset after send');
+  await p.getByTestId('composer-input').fill(`normal ${Date.now() % 100000}`);
+  await p.getByTestId('composer-send').click();
+  await until(() => bodies.length === 2, 'second POST');
+  assert(bodies[1].priority === 'normal', `second POST priority: ${JSON.stringify(bodies[1])}`);
+  await close(p);
+});
+
+test('mixed Hebrew/English text renders with dir="auto" and unicode-bidi: plaintext', async () => {
+  const he = 'שלום Yossi 433.475 MHz';
+  const en = 'Hello יוסי, 3 km';
+  await apiCall(BASE, 'POST', '/messages', { station: '4X5DEF', text: he });
+  await apiCall(BASE, 'POST', '/messages', { station: '4X5DEF', text: en });
+  const p = await page();
+  await p.goto(BASE + '/messages/4X5DEF');
+  for (const [txt, want] of [[he, 'rtl'], [en, 'ltr']]) {
+    const el = p.getByTestId('msg-text').filter({ hasText: txt }).first();
+    await el.waitFor();
+    const r = await el.evaluate((e) => ({ dir: e.getAttribute('dir'), bidi: getComputedStyle(e).unicodeBidi, d: getComputedStyle(e).direction, m: e.matches(':dir(rtl)') }));
+    assert(r.dir === 'auto', `dir attr ${r.dir}`);
+    assert(r.bidi === 'plaintext', `unicode-bidi ${r.bidi}`);
+    assert((r.m ? 'rtl' : 'ltr') === want, `resolved direction of "${txt}": ${r.m ? 'rtl' : 'ltr'}, want ${want}`);
+  }
+  await close(p);
+});
+
+test('language switch to Hebrew sets <html dir=rtl lang=he> and mirrors the navigation', async () => {
+  const p = await page();
+  await p.goto(BASE + '/settings');
+  await p.getByRole('radio', { name: 'עברית' }).click();
+  await until(async () => (await p.evaluate(() => document.documentElement.dir)) === 'rtl', 'dir=rtl');
+  assert((await p.evaluate(() => document.documentElement.lang)) === 'he', 'lang=he');
+  const nav = await p.getByTestId('sidebar').boundingBox();
+  const main = await p.locator('#main').boundingBox();
+  assert(nav.x > main.x, `sidebar must be on the right in RTL (nav.x=${nav.x}, main.x=${main.x})`);
+  assert((await p.getByTestId('nav-messages').innerText()).includes('הודעות'), 'Hebrew nav label');
+  await p.reload();
+  assert((await p.evaluate(() => document.documentElement.dir)) === 'rtl', 'language persisted');
+  await p.getByRole('radio', { name: 'English' }).click();
+  await until(async () => (await p.evaluate(() => document.documentElement.dir)) === 'ltr', 'back to ltr');
+  await close(p);
+});
+
+test('map: a marker per located station, none for a station whose position is missing', async () => {
+  // a station that has never sent a position: created by addressing a message to it
+  await apiCall(BASE, 'POST', '/messages', { station: '4X9NOFX', text: 'test' });
+  const pos = await apiCall(BASE, 'GET', '/positions');
+  const missing = pos.stations.filter((s) => s.status === 'missing').map((s) => s.station_id);
+  const located = pos.stations.filter((s) => s.status !== 'missing' && s.position).map((s) => s.station_id);
+  assert(missing.includes('4X9NOFX'), 'API reports 4X9NOFX missing');
+  assert(located.length >= 3, `located stations: ${located}`);
+  const p = await page();
+  await p.goto(BASE + '/map');
+  await until(async () => (await p.locator('.m17-pin').count()) >= located.length, 'markers drawn');
+  for (const id of located) assert(await p.locator(`.m17-pin[data-station="${id}"]`).count() === 1, `marker for ${id}`);
+  for (const id of missing) assert(await p.locator(`.m17-pin[data-station="${id}"]`).count() === 0, `no marker for ${id}`);
+  const row = p.locator(`[data-testid="map-stations"] li[data-station="4X9NOFX"]`);
+  assert((await row.innerText()).includes('No fix'), 'list row says No fix');
+  assert(await p.locator('[data-gateway]').count() === (pos.gateway ? 1 : 0), 'gateway marker iff the gateway position is known');
+  // tiles come from the offline source, never from the Internet
+  await until(() => p.evaluate(() => performance.getEntriesByType('resource').some((e) => e.name.includes('/tiles/'))), 'tiles requested');
+  const bad = await p.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name)
+    .filter((n) => !n.startsWith(location.origin)));
+  assert(bad.length === 0, `requests outside the gateway: ${bad.slice(0, 3)}`);
+  const body = await p.content();
+  assert(!/>\s*0(\.0+)?, 0(\.0+)?\s*</.test(body), 'no 0,0 coordinate shown');
+  await close(p);
+});
+
+test('map: track time filter requests the selected window', async () => {
+  const p = await page();
+  await p.goto(BASE + '/map');
+  await p.locator('.m17-pin').first().waitFor({ state: 'attached' });
+  for (const [label, secs] of [['15 min', 900], ['6 h', 21600], ['24 h', 86400]]) {
+    const req = p.waitForRequest((r) => /\/api\/v1\/tracks\/[^/]+\?since=/.test(r.url()), { timeout: 8000 });
+    await p.getByRole('radio', { name: label, exact: true }).click();
+    const since = Number(new URL((await req).url()).searchParams.get('since'));
+    const want = Date.now() / 1000 - secs;
+    assert(Math.abs(since - want) < 90, `${label}: since=${since} want≈${Math.round(want)}`);
+  }
+  // select a station: replay controls and export links for that station
+  await p.locator('[data-testid="map-stations"] li[data-station="4X1ABC"] button').click();
+  await p.getByTestId('station-panel').waitFor();
+  const href = await p.getByTestId('export-gpx').getAttribute('href');
+  assert(/\/api\/v1\/tracks\/4X1ABC\/export\?fmt=gpx&since=\d+/.test(href), `export href ${href}`);
+  const r = await p.request.get(BASE + href);
+  assert(r.status() === 200 && (await r.text()).includes('<gpx'), 'GPX export downloads');
+  await close(p);
+});
+
+test('voice: list renders the waveform and plays audio (src set, 200)', async () => {
+  // the simulated receiver is blanked while the gateway transmits (half duplex), and messages queued by earlier
+  // scenarios may still be on air: inject again until the API shows the reception, then test the page
+  const incoming = async () => (await apiCall(BASE, 'GET', '/voice')).items.filter((x) => x.direction === 'in').length;
+  const before = await incoming();
+  for (let i = 0; i < 5 && (await incoming()) === before; i++) {
+    await apiCall(BASE, 'POST', '/sim', { action: 'voice', station: '4X1ABC', value: 2 });
+    for (let k = 0; k < 20 && (await incoming()) === before; k++) await new Promise((r) => setTimeout(r, 100));
+  }
+  assert((await incoming()) > before, 'the simulated voice reception was not stored after 5 attempts');
+  const p = await page();
+  await p.goto(BASE + '/voice');
+  const item = p.getByTestId('voice-item').first();
+  await item.waitFor({ timeout: 10000 });
+  const id = await item.getAttribute('data-id');
+  const v = (await apiCall(BASE, 'GET', '/voice')).items.find((x) => x.id === id);
+  const bars = await item.getByTestId('waveform').locator('rect').count();
+  assert(bars === v.peaks.length && bars > 0, `waveform bars ${bars} vs peaks ${v.peaks.length}`);
+  const resp = p.waitForResponse((r) => r.url().includes(`/api/v1/voice/${id}/audio`), { timeout: 10000 });
+  resp.catch(() => {}); // handled where awaited; keeps a failed step from crashing the runner
+  await item.getByTestId('voice-play').click();
+  const r = await resp;
+  assert(r.status() === 200 || r.status() === 206, `audio status ${r.status()}`);
+  assert(/audio\//.test(r.headers()['content-type'] || ''), `content-type ${r.headers()['content-type']}`);
+  const src = await p.getByTestId('voice-audio').evaluate((a) => a.src);
+  assert(src.endsWith(`/api/v1/voice/${id}/audio`), `audio src ${src}`);
+  // the browser can decode it (duration known)
+  await until(() => p.getByTestId('voice-audio').evaluate((a) => a.readyState >= 1 && a.duration > 0), 'audio metadata decoded', 8000);
+  await close(p);
+});
+
+test('voice: upload an audio file to a station (converted to Codec 2 and queued)', async () => {
+  // 1 s of a 440 Hz tone, 8 kHz mono 16-bit WAV
+  const n = 8000, buf = Buffer.alloc(44 + n * 2);
+  buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVEfmt ', 8); buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(8000, 24); buf.writeUInt32LE(16000, 28);
+  buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) buf.writeInt16LE(Math.round(8000 * Math.sin(2 * Math.PI * 440 * i / 8000)), 44 + i * 2);
+  const p = await page();
+  await p.goto(BASE + '/voice');
+  await p.getByTestId('voice-station').selectOption('4X5DEF');
+  await p.getByTestId('voice-file').setInputFiles({ name: 'tone.wav', mimeType: 'audio/wav', buffer: buf });
+  const resp = p.waitForResponse((r) => r.url().endsWith('/api/v1/voice') && r.request().method() === 'POST', { timeout: 20000 });
+  resp.catch(() => {}); // handled where awaited; keeps a failed step from crashing the runner
+  await p.getByTestId('voice-send').click();
+  const r = await resp;
+  assert(r.status() === 201, `POST /voice ${r.status()} ${await r.text()}`);
+  const created = await r.json();
+  await p.getByRole('radio', { name: /Outgoing/ }).click();
+  await until(async () => (await p.locator(`[data-testid="voice-item"][data-id="${created.id}"]`).count()) === 1, 'outgoing voice listed');
+  // microphone: headless Chromium on http://127.0.0.1 is a secure context, so recording is offered, not refused
+  assert(await p.getByTestId('rec-start').count() === 1, 'record button present');
+  await close(p);
+});
+
+
+test('DATA ONLY page: simulation stage banner, a simulated transfer reaches Delivered with ACK received, a failed one never does', async () => {
+  const p = await page();
+  await p.goto(BASE + '/data');
+  await p.getByTestId('do-stage').waitFor();
+  assert(/no DATA ONLY transport/i.test(await p.getByTestId('do-stage').innerText()), 'states that no transport exists');
+  await p.getByTestId('do-sim').click();
+  await until(async () => (await p.locator('[data-testid=do-table] tr[data-state=delivered]').count()) > 0, 'a delivered row', 15000);
+  const row = p.locator('[data-testid=do-table] tr[data-state=delivered]').first();
+  assert(/ACK received/i.test(await row.getByTestId('do-ack').innerText()), 'ACK received shown');
+  await p.getByTestId('do-sim-fail').click();
+  await until(async () => (await p.locator('[data-testid=do-table] tr[data-state=failed]').count()) > 0, 'a failed row', 15000);
+  const bad = p.locator('[data-testid=do-table] tr[data-state=failed]').first();
+  assert(/ACK missing/i.test(await bad.getByTestId('do-ack').innerText()), 'ACK missing shown for the failed transfer');
+  assert(!/played/i.test((await p.locator('[data-testid=do-table]').innerText())), 'never "played"');
+  await close(p);
+});
+
+test('radio page: channel activity, receiver and half-duplex timing cards', async () => {
+  const p = await page();
+  await p.goto(BASE + '/radio');
+  await p.getByTestId('radio-identity').waitFor();
+  await p.locator('#half-duplex-timing').waitFor();
+  const body = await p.locator('body').innerText();
+  assert(/Half-duplex timing/i.test(body), 'timing card; body starts: ' + body.slice(0, 200).replace(/\n/g, ' | '));
+  assert(await p.locator('#channel-activity').isVisible(), 'channel activity card');
+  await close(p);
+});
+
+test('voice page: engine row and the "never shown as played" note', async () => {
+  const p = await page();
+  await p.goto(BASE + '/voice');
+  await p.getByTestId('voice-info').waitFor();
+  assert(/builtin|dv/.test(await p.getByTestId('voice-engine').innerText()), 'engine shown');
+  assert(/never shown as played/i.test(await p.getByTestId('voice-noplayed').innerText()), 'no-played note');
+  await close(p);
+});
+
+test('Hebrew RTL: DATA ONLY and Radio pages are right-to-left, translated, with no horizontal overflow on a phone', async () => {
+  const d = devices['Pixel 7'];
+  const p = await page({ lang: 'he', ctx: { ...d, viewport: d.viewport } });
+  for (const route of ['/data', '/radio', '/voice']) {
+    await p.goto(BASE + route);
+    await p.getByTestId('statusbar').waitFor();
+    await p.waitForTimeout(700);
+    assert((await p.evaluate(() => document.documentElement.dir)) === 'rtl', `${route}: dir=rtl`);
+    const ov = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert(ov <= 0, `${route}: horizontal overflow ${ov}px`);
+  }
+  await p.goto(BASE + '/data');
+  await p.getByTestId('do-stage').waitFor();
+  assert(/שלב סימולציה/.test(await p.getByTestId('do-stage').innerText()), 'Hebrew banner');
+  await close(p);
+});
+
+test('radio page shows only the controls whose capability is true', async () => {
+  const radio = await apiCall(BASE, 'GET', '/radio');
+  const caps = ['frequency_control', 'gain_control', 'tx_power_control', 'frequency_correction', 'reconnect', 'channel_occupancy'];
+  const check = async (p, c) => {
+    for (const k of caps) {
+      const n = await p.locator(`[data-cap="${k}"]`).count();
+      assert((n > 0) === (c[k] === true), `capability ${k}=${c[k]} but ${n} control(s)`);
+    }
+  };
+  let p = await page();
+  await p.goto(BASE + '/radio');
+  await p.getByTestId('radio-identity').waitFor();
+  await check(p, radio.capabilities);
+  assert(await p.getByTestId('backend-readonly').isVisible(), 'backend shown read-only');
+  assert(await p.locator('select[name="backend"], [data-testid="backend-select"]').count() === 0, 'no backend switch');
+  await close(p);
+  // the same page against a radio that cannot do most things (response rewritten in the browser)
+  p = await page();
+  const reduced = { ...radio.capabilities, frequency_control: false, gain_control: false, tx_power_control: false, frequency_correction: false, reconnect: false, channel_occupancy: false };
+  await p.route('**/api/v1/radio', async (route) => {
+    const r = await route.fetch();
+    const j = await r.json();
+    j.capabilities = reduced;
+    await route.fulfill({ response: r, json: j });
+  });
+  await p.goto(BASE + '/radio');
+  await p.getByTestId('radio-identity').waitFor();
+  await check(p, reduced);
+  assert((await p.locator('body').innerText()).includes('no adjustable settings'), 'no-settings note');
+  // arm confirmation dialog (simulated radio: says nothing is transmitted)
+  await close(p);
+});
+
+test('stations: permission toggle PATCHes and persists', async () => {
+  const p = await page();
+  await p.goto(BASE + '/stations');
+  const row = p.locator('[data-testid="stations-table"] tr[data-station="4X5DEF"]');
+  await row.waitFor();
+  const sw = row.locator('label:has([data-perm="allow_telegram"]) [role="switch"]');
+  const before = (await sw.getAttribute('aria-checked')) === 'true';
+  const resp = p.waitForResponse((r) => r.url().endsWith('/api/v1/stations/4X5DEF') && r.request().method() === 'PATCH');
+  resp.catch(() => {}); // handled where awaited; keeps a failed step from crashing the runner
+  await sw.click();
+  assert((await resp).status() === 200, 'PATCH 200');
+  await until(async () => ((await sw.getAttribute('aria-checked')) === 'true') === !before, 'toggle flipped');
+  await p.reload();
+  await row.waitFor();
+  assert(((await sw.getAttribute('aria-checked')) === 'true') === !before, 'persisted after reload');
+  const st = await apiCall(BASE, 'GET', '/stations/4X5DEF');
+  assert(st.allow_telegram === !before, 'API agrees');
+  await sw.click(); // restore
+  await until(async () => ((await sw.getAttribute('aria-checked')) === 'true') === before, 'restored');
+  await close(p);
+});
+
+test('telegram page never shows a bot token', async () => {
+  const p = await page();
+  await p.goto(BASE + '/telegram');
+  await p.getByTestId('tg-health').waitFor();
+  const html = await p.content();
+  const text = await p.locator('body').innerText();
+  assert(!/\d{6,12}:[A-Za-z0-9_-]{30,}/.test(html), 'no Telegram bot token pattern in the page');
+  assert(!/token_file|bot_token|"token"/i.test(html), 'no token fields');
+  assert(/never shown here/.test(text), 'states that the credential is not shown');
+  assert(/Mock Telegram/.test(text), 'mock badge');
+  await close(p);
+});
+
+for (const dev of ['iPhone 13', 'Pixel 7']) {
+  test(`mobile layout (${dev}): bottom nav, no sidebar, no horizontal overflow`, async () => {
+    const d = devices[dev];
+    const p = await page({ ctx: { ...d, viewport: d.viewport } });
+    for (const route of ['/', '/map', '/messages', '/messages/4X1ABC', '/voice', '/data', '/radio', '/stations', '/telegram', '/network', '/diagnostics', '/settings', '/simulator']) {
+      await p.goto(BASE + route);
+      await p.getByTestId('statusbar').waitFor();
+      await p.waitForTimeout(700);
+      assert(await p.getByTestId('bottom-nav').isVisible(), `${route}: bottom nav visible`);
+      assert(!(await p.getByTestId('sidebar').isVisible()), `${route}: sidebar hidden`);
+      const ov = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert(ov <= 0, `${route}: horizontal overflow ${ov}px`);
+      const sb = await p.getByTestId('alerts-button').boundingBox();
+      assert(sb && sb.x + sb.width <= d.viewport.width + 1, `${route}: alerts button inside the viewport`);
+    }
+    await p.getByTestId('nav-more').click();
+    await p.getByTestId('more-sheet').waitFor();
+    assert(await p.getByTestId('more-sheet').getByText('Radio').isVisible(), 'more sheet lists Radio');
+    await close(p);
+  });
+}
+
+test('login flow with --auth (separate backend): token, CSRF-protected action, viewer role, logout', async () => {
+  const be = await startBackend({ auth: true, viewerToken: true });
+  try {
+    assert(be.token, 'token printed by the backend');
+    const p = await page();
+    await p.goto(be.base + '/');
+    await p.getByTestId('login-form').waitFor();
+    await p.getByTestId('login-token').fill('wrong-token');
+    await p.getByTestId('login-submit').click();
+    await p.getByTestId('login-error').waitFor();
+    await p.getByTestId('login-token').fill(be.token);
+    await p.getByTestId('login-submit').click();
+    await p.getByTestId('sim-badge').first().waitFor();
+    await until(async () => (await p.getByTestId('ws-state').locator('[data-conn]').getAttribute('data-conn')) === 'open', 'ws open with cookie');
+    const cookies = await p.context().cookies();
+    assert(cookies.some((c) => c.httpOnly && c.name === 'm17gw_session'), 'HttpOnly session cookie');
+    assert(!(await p.evaluate(() => JSON.stringify(localStorage))).includes(be.token), 'token not stored in localStorage');
+    // a state-changing request carries the CSRF header and succeeds
+    await p.goto(be.base + '/messages/4X1ABC');
+    await p.getByTestId('composer-input').fill('auth test / בדיקה');
+    const resp = p.waitForResponse((r) => r.url().endsWith('/api/v1/messages') && r.request().method() === 'POST');
+    resp.catch(() => {}); // handled where awaited; keeps a failed step from crashing the runner
+    await p.getByTestId('composer-send').click();
+    const r = await resp;
+    assert(r.status() === 201, `POST with CSRF: ${r.status()}`);
+    assert(r.request().headers()['x-csrf-token'], 'X-CSRF-Token header sent');
+    // logout
+    await p.goto(be.base + '/settings');
+    await p.getByRole('button', { name: 'Sign out' }).last().click();
+    await p.getByTestId('login-form').waitFor();
+    // viewer: controls disabled with a tooltip
+    await p.getByTestId('login-token').fill(be.viewer);
+    await p.getByTestId('login-submit').click();
+    await p.getByTestId('sim-badge').first().waitFor();
+    await p.goto(be.base + '/messages/4X1ABC');
+    const send = p.getByTestId('composer-send');
+    await send.waitFor();
+    assert(await send.isDisabled(), 'viewer: send disabled');
+    assert((await send.getAttribute('title')) === 'Requires the administrator role', 'viewer: tooltip');
+    await p.goto(be.base + '/radio');
+    await p.getByTestId('radio-identity').waitFor();
+    for (const b of await p.locator('[data-cap="reconnect"], [data-testid="arm"], [data-testid="disarm"]').all()) assert(await b.isDisabled(), 'viewer: radio control disabled');
+    await close(p);
+  } finally {
+    await be.stop();
+  }
+});
+
+test('autonomous session (G16, SIMULATION, separate backend): typed callsign, banner, STOP for everyone', async () => {
+  const be = await startBackend({ extra: ['--autonomy'] });
+  try {
+    const st = await apiCall(be.base, 'GET', '/status');
+    const call = st.gateway.callsign;
+    const p = await page();
+    await p.goto(be.base + '/radio');
+    await p.getByTestId('autonomy-card').waitFor();
+    assert((await p.getByTestId('autonomy-banner').count()) === 0, 'no banner before a session');
+    await p.getByTestId('autonomy-open').click();
+    await p.getByTestId('autonomy-terms').waitFor();
+    assert((await p.getByTestId('autonomy-terms').innerText()).includes(call), 'terms show the callsign');
+    assert(await p.getByTestId('autonomy-start').isDisabled(), 'start disabled until the callsign is typed');
+    await p.getByTestId('autonomy-confirm-callsign').fill('WRONG');
+    assert(await p.getByTestId('autonomy-start').isDisabled(), 'wrong callsign keeps it disabled');
+    await p.getByTestId('autonomy-hours').fill('1');
+    await p.getByTestId('autonomy-confirm-callsign').fill(call.toLowerCase());
+    await p.getByTestId('autonomy-start').click();
+    await p.getByTestId('autonomy-banner').waitFor();
+    const a = await apiCall(be.base, 'GET', '/autonomy');
+    assert(a.active && a.simulated && a.session.hours === 1, 'session active (simulated, 1 h)');
+    await p.getByTestId('autonomy-banner').getByRole('button').click();
+    await until(async () => (await p.getByTestId('autonomy-banner').count()) === 0, 'banner gone after STOP');
+    const b = await apiCall(be.base, 'GET', '/autonomy');
+    assert(!b.active && b.last.end_reason === 'stopped', `ended: ${b.last && b.last.end_reason}`);
+    await close(p);
+  } finally {
+    await be.stop();
+  }
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Reliable messaging UI (K29): SIMULATION with messaging.reliable on (a separate backend; off by default everywhere else)
+async function relSend(be, to, text) {
+  const r = await apiCall(be.base, 'POST', '/messages', { station: to, text });
+  return r.id || r.message?.id;
+}
+async function relMsg(be, id) { return apiCall(be.base, 'GET', `/messages/${id}`); }
+async function openDetail(p, base, station, text) {
+  await p.goto(`${base}/messages/${station}`);
+  const bubble = p.getByTestId('bubble').filter({ hasText: text });
+  await bubble.waitFor();
+  await bubble.locator('button.num').click();
+  return { bubble, dlg: p.getByRole('dialog') };
+}
+
+for (const v of [
+  { name: 'desktop English', lang: 'en', ctx: {}, ack: /receipt received/i, wait: /waiting for a receipt|receipt received/i, unsup: /cannot carry an acknowledged exchange/i, recLabel: 'Receipt' },
+  { name: 'mobile Hebrew', lang: 'he', ctx: { ...devices['Pixel 5'] }, ack: /אישור קבלה התקבל/, wait: /ממתינה לאישור קבלה|אישור קבלה התקבל/, unsup: /אינו תומך בחילופי אישור/, recLabel: 'אישור קבלה' },
+]) {
+  test(`reliable messaging UI (${v.name}): transmitted, receipt received, never "delivered"/"read"`, async () => {
+    const be = await startBackend({ extra: ['--reliable'] });
+    try {
+      const rel = await apiCall(be.base, 'GET', '/reliable');
+      assert(rel.enabled === true && rel.owner === 'gateway', `reliable info: ${JSON.stringify(rel)}`);
+      const stations = (await apiCall(be.base, 'GET', '/sim')).stations;
+      const peer = stations[0].callsign;
+      await apiCall(be.base, 'POST', `/reliable/peers/${peer}`, { acks: 'yes' });
+      const text = `בדיקת אישור ${Date.now() % 100000} ack`;
+      const id = await relSend(be, peer, text);
+      const p = await page({ lang: v.lang, ctx: v.ctx });
+      const { bubble, dlg } = await openDetail(p, be.base, peer, text);
+      const row = p.getByTestId('msg-receipt');
+      await row.waitFor();
+      await until(async () => v.ack.test(await row.innerText()), `receipt row shows receipt received (${await row.innerText()})`, 20000);
+      assert(await dlg.innerText().then((t) => t.includes(v.recLabel)), 'receipt label');
+      assert(!/deliver|נמסר|נקראה"?\s*$|\bread\b/i.test((await row.innerText()).replace(/לא "נקראה"|never "read"/g, '')), 'never delivered/read');
+      const m = await relMsg(be, id);
+      assert(m.state === 'ACKNOWLEDGED' && m.evidence.delivery === 'receipt_received', `API: ${m.state}/${m.evidence.delivery}`);
+      if (v.lang === 'he') assert((await p.evaluate(() => document.documentElement.dir)) === 'rtl', 'rtl');
+      const overflow = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert(overflow <= 1, `horizontal overflow ${overflow}px`);
+      assert(p.errors.length === 0, `page errors: ${p.errors.join('; ')}`);
+      await close(p);
+    } finally { await be.stop(); }
+  });
+
+  test(`reliable messaging UI (${v.name}): queued while the channel is unknown, then transmitted and receipt waiting`, async () => {
+    const be = await startBackend({ extra: ['--reliable'] });
+    try {
+      const peer = (await apiCall(be.base, 'GET', '/sim')).stations[0].callsign;
+      await apiCall(be.base, 'POST', '/sim', { action: 'channel', text: 'unknown' });
+      const text = `queued ${Date.now() % 100000}`;
+      const id = await relSend(be, peer, text);
+      const p = await page({ lang: v.lang, ctx: v.ctx });
+      await p.goto(`${be.base}/messages/${peer}`);
+      const bubble = p.getByTestId('bubble').filter({ hasText: text });
+      await bubble.waitFor();
+      await sleep(2500);
+      assert((await bubble.getAttribute('data-state')) === 'QUEUED', 'UNKNOWN channel keeps it QUEUED (G1)');
+      await apiCall(be.base, 'POST', '/sim', { action: 'channel', text: '' });
+      await until(async () => ['TRANSMITTED', 'ACKNOWLEDGED'].includes(await bubble.getAttribute('data-state')), 'transmitted after the channel is known again', 25000);
+      await close(p);
+    } finally { await be.stop(); }
+  });
+
+  test(`reliable messaging UI (${v.name}): unsupported backend falls back to plain SMS and says so`, async () => {
+    const be = await startBackend({ extra: ['--reliable', 'none'] });
+    try {
+      const rel = await apiCall(be.base, 'GET', '/reliable');
+      assert(rel.owner === 'none' && rel.owner_reason, `info: ${JSON.stringify(rel)}`);
+      const peer = (await apiCall(be.base, 'GET', '/sim')).stations[0].callsign;
+      const text = `unsupported ${Date.now() % 100000}`;
+      const id = await relSend(be, peer, text);
+      const p = await page({ lang: v.lang, ctx: v.ctx });
+      const { dlg } = await openDetail(p, be.base, peer, text);
+      const row = p.getByTestId('msg-receipt');
+      await row.waitFor();
+      assert(v.unsup.test(await row.innerText()), `unsupported wording: ${await row.innerText()}`);
+      const m = await relMsg(be, id);
+      assert(m.evidence.delivery === 'unsupported', `API delivery: ${m.evidence.delivery}`);
+      // A plain text can still get the simulator's link-level ack 1-3 s after sending (legacy ack, evidence.ack_from only), so the
+      // state is timing dependent. What must hold is that no reliable receipt is claimed.
+      assert(m.evidence.delivery !== 'receipt_received' && m.evidence.ack_result == null && m.evidence.reliable == null, `no receipt claimed: ${JSON.stringify(m.evidence)}`);
+      await close(p);
+    } finally { await be.stop(); }
+  });
+}
+
+for (const v of [{ name: 'desktop English', lang: 'en', ctx: {}, miss: /receipt missing/i }, { name: 'mobile Hebrew', lang: 'he', ctx: { ...devices['Pixel 5'] }, miss: /אין אישור קבלה/ }]) {
+  test(`reliable messaging UI (${v.name}): receipt_missing after every acknowledgement is lost; never delivered, never repeated again`, async () => {
+    const be = await startBackend({ extra: ['--reliable'] });
+    try {
+      const peer = (await apiCall(be.base, 'GET', '/sim')).stations[0].callsign;
+      await apiCall(be.base, 'POST', `/reliable/peers/${peer}`, { acks: 'yes' });
+      await apiCall(be.base, 'POST', '/sim', { action: 'drop_acks', value: 99 });
+      const text = `lost acks ${Date.now() % 100000}`;
+      const id = await relSend(be, peer, text);
+      const p = await page({ lang: v.lang, ctx: v.ctx });
+      const { dlg } = await openDetail(p, be.base, peer, text);
+      const row = p.getByTestId('msg-receipt');
+      await row.waitFor();
+      await until(async () => v.miss.test(await row.innerText()), `receipt row says missing (${await row.innerText()})`, 40000);
+      const m = await relMsg(be, id);
+      assert(m.state === 'TRANSMITTED' && m.evidence.delivery === 'receipt_missing', `API: ${m.state}/${m.evidence.delivery}`);
+      assert(m.evidence.reliable.tx === m.evidence.reliable.max, `repeated up to the limit: ${m.evidence.reliable.tx}/${m.evidence.reliable.max}`);
+      assert(/not delivered|לא נמסרה/.test(await row.innerText()), 'the wording says it was NOT delivered');
+      const before = m.evidence.reliable.tx;
+      await sleep(3000);
+      assert((await relMsg(be, id)).evidence.reliable.tx === before, 'not repeated again');
+      await close(p);
+    } finally { await be.stop(); }
+  });
+}
+
+test('radio page: the DM32 section says "not the selected radio" on the simulator backend, never a fake online state', async () => {
+  const p = await page();
+  await p.goto(BASE + '/radio');
+  await p.getByTestId('dm32-card').waitFor();
+  assert(/not the selected radio/i.test(await p.getByTestId('dm32-selected').innerText()), 'not selected');
+  assert((await p.getByTestId('dm32-conn').count()) === 0, 'no connection badge for a radio that is not selected');
+  assert(await p.getByTestId('dm32-validation').isVisible(), 'configuration check shown');
+  await close(p);
+});
+
+for (const v of [{ name: 'desktop English', lang: 'en', ctx: {}, sel: /selected radio/i, un: 'Not supported', ok: 'Supported' },
+                 { name: 'mobile Hebrew', lang: 'he', ctx: { ...devices['Pixel 5'] }, sel: /הרדיו שנבחר/, un: 'לא נתמך', ok: 'נתמך' }]) {
+  test(`DM32 management (${v.name}, SIMULATED DM32): identity, firmware, capabilities, explicit unsupported features`, async () => {
+    const be = await startBackend({ extra: ['--dm32'] });
+    try {
+      const p = await page({ lang: v.lang, ctx: v.ctx });
+      await p.goto(be.base + '/radio');
+      await p.getByTestId('dm32-card').waitFor();
+      await until(async () => (await p.getByTestId('dm32-conn').count()) && /connected|מחובר/i.test(await p.getByTestId('dm32-conn').innerText()), 'DM32 connected (simulated)', 25000);
+      assert(await p.getByTestId('dm32-sim').isVisible(), 'the SIMULATED DM32 label is shown');
+      assert(v.sel.test(await p.getByTestId('dm32-selected').innerText()), 'selected');
+      assert(/115200/.test(await p.getByTestId('dm32-serial').innerText()), 'port and baud rate');
+      await until(async () => !/^—$/.test((await p.getByTestId('dm32-firmware').innerText()).trim()), 'firmware version', 15000);
+      assert((await p.getByTestId('dm32-caps').innerText()).includes('TX_PACKET'), 'capability list');
+      await until(async () => (await p.getByTestId('dm32-feature-channel').getAttribute('data-supported')) === '1', 'channel reported (F1)', 20000);
+      for (const k of ['voice', 'gps_position', 'signal_quality', 'inbound_metadata']) {
+        const li = p.getByTestId(`dm32-feature-${k}`);
+        assert((await li.getAttribute('data-supported')) === '0' && (await li.innerText()).includes(v.un), `${k} is explicitly unsupported`);
+        assert((await li.innerText()).trim().length > v.un.length + 10, `${k} says why`);
+      }
+      assert((await p.getByTestId('dm32-feature-channel').innerText()).includes(v.ok), 'channel supported');
+      const api = await apiCall(be.base, 'GET', '/radio/dm32');
+      assert(api.simulated === true && api.serial.connected === true, 'API agrees');
+      if (v.lang === 'he') assert((await p.evaluate(() => document.documentElement.dir)) === 'rtl', 'rtl');
+      const overflow = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert(overflow <= 1, `horizontal overflow ${overflow}px`);
+      assert(p.errors.length === 0, `page errors: ${p.errors.join('; ')}`);
+      await close(p);
+    } finally { await be.stop(); }
+  });
+}
+
+// ---- DM32 device status and roles (GET_DEVICE, SIMULATED firmware generations) ------------------------------------------------
+async function dm32Page(be, v) {
+  const p = await page({ lang: v.lang, ctx: v.ctx });
+  await p.goto(be.base + '/radio');
+  await p.getByTestId('dm32-card').waitFor();
+  await until(async () => (await p.getByTestId('dm32-state').count()) > 0, 'device state shown', 25000);
+  return p;
+}
+const linkOf = (p) => p.getByTestId('dm32-state').getAttribute('data-link');
+const roleOf = (p) => p.getByTestId('dm32-state').getAttribute('data-role');
+
+for (const v of [{ name: 'desktop English', lang: 'en', ctx: {}, healthy: /healthy/i, gw: /Gateway connected/i, hh: /Handheld connected/i, pc: /PC \/ Terminal connected/i, dis: /Disconnected/i },
+                 { name: 'mobile Hebrew', lang: 'he', ctx: { ...devices['Pixel 5'] }, healthy: /תקין/, gw: /Gateway מחובר/, hh: /מכשיר ידני מחובר/, pc: /מחשב \/ מסוף מחובר/, dis: /מנותק/ }]) {
+  test(`DM32 roles (${v.name}, SIMULATED): healthy Gateway, Handheld, PC / Terminal, stale-free live role changes`, async () => {
+    const be = await startBackend({ extra: ['--dm32', '--dm32-fw', 'roles'] });
+    try {
+      const p = await dm32Page(be, v);
+      await p.getByTestId('sim-fast').click();
+      await until(async () => (await linkOf(p)) === 'healthy', 'healthy', 25000);
+      assert(v.healthy.test(await p.getByTestId('dm32-state').innerText()), 'healthy label');
+      assert(v.hh.test(await p.getByTestId('dm32-device-role').innerText()), 'Handheld connected label');
+      assert(await p.getByTestId('dm32-sim').isVisible(), 'a simulated radio is never shown as a physical one');
+      assert((await p.getByTestId('dm32-device').getAttribute('data-fresh')) === '1', 'fresh record');
+      await p.getByTestId('sim-role-1').click();
+      await until(async () => (await roleOf(p)) === 'GATEWAY', 'gateway role', 20000);
+      assert(v.gw.test(await p.getByTestId('dm32-device-role').innerText()), 'Gateway connected label');
+      await p.getByTestId('sim-role-2').click();
+      await until(async () => (await roleOf(p)) === 'PC / TERMINAL', 'pc role', 20000);
+      assert(v.pc.test(await p.getByTestId('dm32-device-role').innerText()), 'PC / Terminal connected label');
+      assert((await p.getByTestId('dm32-rec-role').innerText()).includes('PC'), 'record role');
+      const api = await apiCall(be.base, 'GET', '/radio/dm32');
+      assert(api.simulated === true && api.state.role === 'PC / TERMINAL' && api.device.record.authorization, 'API agrees');
+      if (v.lang === 'he') assert((await p.evaluate(() => document.documentElement.dir)) === 'rtl', 'rtl');
+      const overflow = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert(overflow <= 1, `horizontal overflow ${overflow}px`);
+      assert(p.errors.length === 0, `page errors: ${p.errors.join('; ')}`);
+      await close(p);
+    } finally { await be.stop(); }
+  });
+}
+
+test('DM32 connection states (desktop English, SIMULATED): cable disconnect, reconnect, host restart', async () => {
+  const be = await startBackend({ extra: ['--dm32', '--dm32-fw', 'roles'] });
+  try {
+    const p = await dm32Page(be, { lang: 'en', ctx: {} });
+    await p.getByTestId('sim-fast').click();
+    await until(async () => (await linkOf(p)) === 'healthy', 'healthy', 25000);
+    await p.getByTestId('sim-unplug').click();
+    await until(async () => (await linkOf(p)) === 'disconnected', 'disconnected after the cable was pulled', 30000);
+    assert(/Disconnected/.test(await p.getByTestId('dm32-conn').innerText()), 'serial badge says disconnected');
+    assert((await roleOf(p)) === 'UNKNOWN', 'a disconnected radio has no known role (never the last one shown as live)');
+    assert(/serial link|reconnect/i.test(await p.getByTestId('dm32-state-why').innerText()), 'says why');
+    await p.getByTestId('sim-plug').click();
+    await until(async () => (await linkOf(p)) === 'healthy', 'healthy again after reconnect', 40000);
+    assert(/Connected/.test(await p.getByTestId('dm32-conn').innerText()), 'serial badge says connected');
+    await p.getByTestId('sim-host-restart').click();
+    await until(async () => (await linkOf(p)) === 'healthy' && (await p.getByTestId('dm32-device').getAttribute('data-fresh')) === '1', 'healthy after the host restart', 40000);
+    assert(p.errors.length === 0, `page errors: ${p.errors.join('; ')}`);
+    await close(p);
+  } finally { await be.stop(); }
+});
+
+test('DM32 93-byte record (desktop English, SIMULATED): size, identity block unknown until a packet exists, never "delivered"', async () => {
+  const be = await startBackend({ extra: ['--dm32', '--dm32-fw', 'roles'] });
+  try {
+    const p = await dm32Page(be, { lang: 'en', ctx: {} });
+    await p.getByTestId('sim-fast').click();
+    await until(async () => (await linkOf(p)) === 'healthy', 'healthy', 25000);
+    await until(async () => (await p.getByTestId('dm32-rec-record_bytes').count()) > 0, 'record size row', 15000);
+    assert((await p.getByTestId('dm32-rec-record_bytes').innerText()).includes('93'), '93-byte record');
+    assert((await p.getByTestId('dm32-rec-identity_check').getAttribute('data-unknown')) === '1', 'identity cross-check unknown before any host packet');
+    const api = await apiCall(be.base, 'GET', '/radio/dm32');
+    assert(api.device.identity_check.agree === null && api.device.record.last_receipt.heard === false, 'API agrees: no receipt heard');
+    assert(!/delivered/i.test(await p.getByTestId('dm32-device-record').innerText()) || /not delivered/i.test(await p.getByTestId('dm32-device-record').innerText()), 'never claims delivery');
+    assert(p.errors.length === 0, `page errors: ${p.errors.join('; ')}`);
+    await close(p);
+  } finally { await be.stop(); }
+});
+
+test('DM32 incomplete answers and older firmware (desktop English, SIMULATED): unknown, never a default or a fake online state', async () => {
+  const be = await startBackend({ extra: ['--dm32', '--dm32-fw', 'roles'] });
+  try {
+    const p = await dm32Page(be, { lang: 'en', ctx: {} });
+    await p.getByTestId('sim-fast').click();
+    await until(async () => (await linkOf(p)) === 'healthy', 'healthy', 25000);
+    await p.getByTestId('sim-mode-incomplete').click();
+    await until(async () => (await linkOf(p)) === 'unknown', 'unknown after an incomplete record', 25000);
+    assert((await roleOf(p)) === 'UNKNOWN', 'role UNKNOWN, not guessed');
+    assert(/incomplete record/.test(await p.getByTestId('dm32-device-error').innerText()), 'the refusal is explained');
+    assert((await p.getByTestId('dm32-device-record').count()) === 0, 'no record is shown for a refused answer');
+    await p.getByTestId('sim-mode-ok').click();
+    await until(async () => (await linkOf(p)) === 'healthy', 'healthy after complete answers', 25000);
+    await close(p);
+  } finally { await be.stop(); }
+  const old = await startBackend({ extra: ['--dm32', '--dm32-fw', 'reliable'] });
+  try {
+    const p = await dm32Page(old, { lang: 'en', ctx: {} });
+    await until(async () => (await linkOf(p)) === 'limited', 'limited (older firmware)', 25000);
+    assert((await roleOf(p)) === 'UNKNOWN', 'older firmware: role unknown');
+    assert(await p.getByTestId('dm32-device-unsupported').isVisible(), 'says the firmware has no device status record');
+    assert((await p.getByTestId('dm32-feature-device_status').getAttribute('data-supported')) === '0', 'device_status unsupported');
+    assert(await p.getByTestId('dm32-sim').isVisible(), 'still labelled simulated');
+    await close(p);
+  } finally { await old.stop(); }
+});
+
+test('reliable messaging UI: a message that cannot be sent in time is shown as Expired, never delivered (desktop English)', async () => {
+  const be = await startBackend({ extra: ['--reliable'] });
+  try {
+    const peer = (await apiCall(be.base, 'GET', '/sim')).stations[0].callsign;
+    await apiCall(be.base, 'POST', '/sim', { action: 'channel', text: 'unknown' });
+    const text = `expires ${Date.now() % 100000}`;
+    const id = await relSend(be, peer, text);
+    const p = await page();
+    await p.goto(`${be.base}/messages/${peer}`);
+    const bubble = p.getByTestId('bubble').filter({ hasText: text });
+    await bubble.waitFor();
+    await until(async () => (await bubble.getAttribute('data-state')) === 'EXPIRED', 'EXPIRED after messaging.ttl_s (60 s, minimum)', 110000, 1000);
+    assert(/expired/i.test(await bubble.innerText()) && !/deliver/i.test(await bubble.innerText()), `chip: ${await bubble.innerText()}`);
+    const m = await relMsg(be, id);
+    assert(m.state === 'EXPIRED' && m.attempts === 0, `API: ${m.state}, attempts ${m.attempts} (an UNKNOWN channel never transmitted: G1)`);
+    await close(p);
+  } finally { await be.stop(); }
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+const only = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
+browser = await chromium.launch();
+let pass = 0, fail = 0;
+const started = Date.now();
+for (const t of tests) {
+  if (only && !only.test(t.name)) continue;
+  const t0 = Date.now();
+  try {
+    await t.fn();
+    pass++;
+    console.log(`  PASS  ${t.name} (${Date.now() - t0} ms)`);
+  } catch (e) {
+    fail++;
+    // failure screenshots of every page the test left open (CI uploads gateway/tests/browser/out/)
+    fs.mkdirSync(OUT, { recursive: true });
+    let i = 0;
+    for (const pg of [...openPages]) {
+      const f = path.join(OUT, `${t.name.replace(/[^a-z0-9]+/gi, '-').slice(0, 60)}-${i++}.png`);
+      await pg.screenshot({ path: f, fullPage: true }).catch(() => {});
+      await pg.context().close().catch(() => {});
+      console.log(`        screenshot: ${path.relative(process.cwd(), f)}`);
+    }
+    console.log(`  FAIL  ${t.name} (${Date.now() - t0} ms)\n        ${String(e && e.stack || e).split('\n').slice(0, 3).join('\n        ')}`);
+  }
+}
+await browser.close();
+console.log(`\n${pass} passed, ${fail} failed (${((Date.now() - started) / 1000).toFixed(1)} s)`);
+process.exit(fail ? 1 : 0);

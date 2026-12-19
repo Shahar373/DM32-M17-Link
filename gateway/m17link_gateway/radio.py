@@ -24,6 +24,7 @@ from m17link import kiss as K
 from m17link.client import ControlError
 from m17link.connection import ConnectionHub, SharedClient
 from m17link.messenger import Conn, HostMessage, Messenger, MessengerError, State
+from .hostmsg import HostMessenger
 from m17link.transport import SerialTransport, TcpTransport, Transport, TransportError
 
 CAP_NAMES = {K.CAP_RX_STREAM: "rx_stream", K.CAP_RX_PACKET: "rx_packet", K.CAP_TX_STREAM: "tx_stream",
@@ -105,6 +106,8 @@ class RadioInfo:
     simulated: bool = False
     supported: bool = False
     problem: str = ""
+    gw_ext_version: int | None = None   # GATEWAY_META: the radio reports its role echo
+    host_role: int | None = None        # the role the radio last echoed for this session (None = never declared / not reported)
 
     def to_dict(self) -> dict:
         d = dict(self.__dict__)
@@ -128,7 +131,7 @@ class RadioAdapter:
 
     def __init__(self, callsign: str, transport_factory: Callable[[], Transport], simulated: bool = False,
                  status_interval: float = 0.25, reconnect_backoff: float = 1.0, info_timeout: float = 1.0,
-                 describe: str = "", clock: Callable[[], float] = time.monotonic):
+                 describe: str = "", clock: Callable[[], float] = time.monotonic, send_receipts: bool = True):
         self.callsign = callsign.upper()
         self.factory = transport_factory
         self.simulated = simulated
@@ -141,7 +144,7 @@ class RadioAdapter:
         # own event subscription, and the connection's TX lease lets only one of them key the radio at a time
         self.hub = ConnectionHub(client_kw={"reconnect_attempts": 2, "reconnect_backoff": 0.05})
         self.target = describe or "radio"
-        self.m = Messenger(self.callsign, history=None, send_receipts=True, status_interval=status_interval,
+        self.m = HostMessenger(self.callsign, history=None, send_receipts=send_receipts, status_interval=status_interval,
                            reconnect_backoff=reconnect_backoff, mono=clock)
         self._listeners: dict[str, list[Callable]] = {}
         self._unsupported_retry = 0.0
@@ -149,6 +152,8 @@ class RadioAdapter:
         self._last_counters: dict = {}
         self.m.on("message_in", lambda hm: self._emit("message_in", hm))
         self.m.on("message_state", lambda hm: self._emit("message_state", hm))
+        self.m.on("vd_ack", lambda d: self._emit("vd_ack", d))
+        self.m.on("vd_in", lambda d: self._emit("vd_in", d))
         self.m.on("station", lambda c: self._emit("station", c))
         self.m.on("error", lambda e: self._emit("error", e))
         self.m.on("connection", self._on_conn)
@@ -218,6 +223,7 @@ class RadioAdapter:
             info.firmware, info.profile, info.protocol_version = ti.firmware, ti.profile, ti.protocol_version
             info.capabilities, info.max_tx_seconds, info.channel_can = ti.capabilities, ti.max_tx_seconds, \
                 ti.channel_can
+            info.gw_ext_version, info.host_role = ti.gw_ext_version, None     # a new session: no role declared yet
             if ti.own_src:
                 from m17link.bearer import decode_callsign
                 info.own_src = decode_callsign(ti.own_src)
@@ -292,6 +298,41 @@ class RadioAdapter:
             raise
         return local
 
+    def compose_host_and_submit(self, dst: str, text: str, receipt: bool, wire_id: int) -> int:
+        """Like ``compose_and_submit`` with a Gateway-chosen wire id (G-5): a repeat passes the same id again."""
+        local = self.m.compose_host(dst, text, receipt, wire_id)
+        try:
+            self.m.submit(local)
+        except MessengerError:
+            self.m.cancel(local)
+            raise
+        return local
+
+    def compose_ack_and_submit(self, dst: str, acked: int, result: int) -> int:
+        """One VD type 6 receipt with an explicit result (0 ok, 1 duplicate, 2 rejected), authorized by the caller."""
+        local = self.m.compose_ack(dst, acked, result)
+        try:
+            self.m.submit(local)
+        except MessengerError:
+            self.m.cancel(local)
+            raise
+        return local
+
+    def get_device_record(self, timeout: float = 1.0) -> bytes:
+        """GET_DEVICE (opcode 0x0A, capability bit 13): the raw read-only status record. Raises ControlError / TimeoutError."""
+        if not self.connected or self.client is None:
+            raise MessengerError("not connected to the radio")
+        return self.client.control(0x0A, timeout=timeout)
+
+    def declare_role(self, role: int) -> int | None:
+        """GET_INFO with the host-role argument. Returns the role the radio echoed (None: it does not report one, i.e. no
+        GATEWAY_META). Never transmits and never arms. The role lasts until the session ends."""
+        if not self.connected or self.client is None:
+            raise MessengerError("not connected to the radio")
+        ti = self.client.get_info(role=role)
+        self.info.gw_ext_version, self.info.host_role = ti.gw_ext_version, ti.host_role
+        return ti.host_role
+
     def submit_existing(self, local: int) -> None:
         """A message the SDK created itself (a receipt it owes) and the gateway has now authorized."""
         self.m.submit(local)
@@ -337,7 +378,7 @@ class RadioAdapter:
     def snapshot(self) -> dict:
         st = self.state.status
         return {"connection": self.state.connection, "since": self.state.since, "transport": self.describe,
-                "simulated": self.simulated, "callsign": self.callsign, "info": self.info.to_dict(),
+                "simulated": self.simulated, "callsign": self.callsign, "info": self.info.to_dict(), "host_role": self.info.host_role, "rx_meta": self.m.rx_meta, "last_host_vd": self.m.last_host_vd, "rx_meta_count": self.m.rx_meta_count,
                 "armed": self.armed, "arm_pending": bool(st.get("arm_pending")), "tx_inhibit": self.tx_inhibit,
                 "on_air": st.get("on_air"), "channel_can": st.get("channel_can", self.info.channel_can),
                 "status_ext": st.get("status_ext", 0), "stale": self.stale,
