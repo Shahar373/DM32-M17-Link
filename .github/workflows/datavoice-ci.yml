@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: MIT
+# Session 4 (DATA ONLY and voice): the datavoice suite on its own, because tests/datavoice is not part of ci.yml's
+# pytest lists. A dedicated file keeps ci.yml (a hot file owned by integration) untouched. HOST / SIMULATION only:
+# nothing here transmits, flashes or talks to Telegram.
+name: datavoice
+on:
+  push:
+    paths:
+      - "datavoice/**"
+      - "tests/datavoice/**"
+      - "docs/data-only-voice/**"
+      - ".github/workflows/datavoice-ci.yml"
+      - "sdr/m17link_sdr/**"
+      - "host/sdk/python/m17link/apl.py"
+      - "host/sdk/python/m17link/bearer.py"
+      - "host/sdk/python/m17link/vdata.py"
+      - "host/sdk/python/m17link/voice_msg.py"
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: datavoice-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    # Ubuntu runner, two Python versions. Every dependency is installed, so a skip is a failure (ci_guard).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: System packages (ffmpeg with libopus, libcodec2, compiler)
+        run: |
+          for i in 1 2 3; do sudo apt-get update -q && break; sleep 10; done
+          sudo apt-get install -y -q --no-install-recommends ffmpeg libopus0 libcodec2-1.2 build-essential cmake
+      - name: Python packages
+        run: pip install numpy pytest
+      - name: Native core library
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+      - name: "Pinned c2fx and Codec 2 sources (cached; fetch.sh pins both SHAs)"
+        uses: actions/cache@v4
+        with:
+          path: research/codec2/_work
+          key: codec2-src-${{ hashFiles('research/codec2/fetch.sh') }}
+      - name: "Radio fixed-point decoder (path F; built on the runner only)"
+        run: tools/audio-lab/build_native.sh
+      - name: datavoice suite
+        env:
+          PYTHONPATH: host/sdk/python:sdr:datavoice
+          M17LINK_LIB: build/core/libm17link.so
+        run: python -m pytest -q -rs -p no:cacheprovider --junitxml=dv-junit.xml tests/datavoice --ignore=tests/datavoice/test_gateway_integration.py --ignore=tests/datavoice/test_firmware_contract.py
+      - name: "Guard (the tests really ran: none skipped, none missing)"
+        if: always()
+        run: python datavoice/tools/ci_guard.py dv-junit.xml --min-tests 150 --max-skipped 0
+      - name: Offline validation package (same script the operator runs)
+        env:
+          PYTHONPATH: host/sdk/python:sdr:datavoice
+        run: bash datavoice/pi/run_pi_validation.sh --quick
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: datavoice-report-py${{ matrix.python }}
+          path: |
+            dv_pi_report_*.zip
+            dv-junit.xml
+
+  debian13-arm64:
+    # What the operator's Raspberry Pi 5 runs: Debian 13 (trixie), aarch64. A GitHub arm64 runner is not a Pi: this
+    # proves the software stack, not Pi timings.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    container: debian:trixie
+    steps:
+      - name: Packages
+        run: |
+          apt-get update -q
+          apt-get install -y -q --no-install-recommends git ca-certificates python3 python3-numpy python3-pytest \
+            ffmpeg libopus0 libcodec2-1.2 build-essential cmake
+      - uses: actions/checkout@v4
+      - name: Platform record
+        run: |
+          uname -m; cat /etc/debian_version; python3 --version; ffmpeg -version | head -1
+          python3 -c "import numpy; print('numpy', numpy.__version__)"
+      - name: Native core library
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j"$(nproc)"
+      - name: datavoice suite (path F, the fixed-point decoder, needs a download and is covered on the x86 job)
+        env:
+          PYTHONPATH: host/sdk/python:sdr:datavoice
+          M17LINK_LIB: build/core/libm17link.so
+        run: python3 -m pytest -q -rs -p no:cacheprovider --junitxml=dv-junit.xml tests/datavoice --ignore=tests/datavoice/test_gateway_integration.py --ignore=tests/datavoice/test_firmware_contract.py
+      - name: Guard (at most the path-F test may skip)
+        if: always()
+        run: python3 datavoice/tools/ci_guard.py dv-junit.xml --min-tests 149 --max-skipped 1
+      - name: Offline validation package on aarch64 / Debian 13
+        env:
+          PYTHONPATH: host/sdk/python:sdr:datavoice
+        run: bash datavoice/pi/run_pi_validation.sh --quick
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: datavoice-report-debian13-arm64
+          path: |
+            dv_pi_report_*.zip
+            dv-junit.xml
+
+  integration:
+    # The model against the REAL trees of the open PRs: the Gateway (PR #23, feature/gateway) and the reliable-messaging
+    # firmware (PR #40, claude/reliable-messaging). Informational: it must not block this PR when one of those branches
+    # moves. Defects found there are xfail(strict) in the tests, so a fix on their side turns the run red on purpose.
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/gateway
+          path: _gateway
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/reliable-messaging
+          path: _firmware
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: System packages
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg libopus0 libcodec2-1.2 build-essential cmake
+      - name: Python packages
+        run: pip install numpy pytest pytest-asyncio httpx fastapi uvicorn pydantic python-multipart websockets pyserial
+      - name: Native core library
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build build --target m17link_core -j4
+      - name: Integration tests (real Gateway adapter and real firmware header)
+        env:
+          PYTHONPATH: host/sdk/python:sdr:datavoice
+          M17LINK_LIB: build/core/libm17link.so
+          DV_GATEWAY_TREE: _gateway
+          DV_FIRMWARE_TREE: _firmware
+        run: python -m pytest -q -rxXs -p no:cacheprovider --junitxml=dv-int-junit.xml tests/datavoice/test_gateway_integration.py tests/datavoice/test_firmware_contract.py
+      - name: "Guard (9 ran; the only skip allowed is the documented xfail defect G-1)"
+        run: python datavoice/tools/ci_guard.py dv-int-junit.xml --min-tests 9 --max-skipped 1
+      - name: "The Gateway's own dv-engine tests, with this PR's datavoice on the path"
+        working-directory: _gateway/gateway
+        env:
+          PYTHONPATH: ../../../host/sdk/python:../../../sdr:../../../datavoice:vgw
+          M17LINK_LIB: ../../../build/core/libm17link.so
+        run: python -m pytest -q -p no:cacheprovider tests/unit/test_voice_engine_dv.py tests/unit/test_voice.py tests/unit/test_delivery.py tests/unit/test_reliable_gateway.py
+      - name: "The firmware's own reliable-messaging unit tests (host build, ASan/UBSan)"
+        working-directory: _firmware
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug >/dev/null
+          cmake --build build -j4 >/dev/null
+          ctest --test-dir build -R reliable --output-on-failure
