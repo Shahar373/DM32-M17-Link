@@ -104,11 +104,15 @@ if [ "$WHEELS" = 1 ]; then
     setuptools wheel
 fi
 
+# Reproducible: the timestamp is SOURCE_DATE_EPOCH, else the commit time of HEAD (never the wall clock), and the archive
+# has sorted names, fixed owner and mtime and no gzip header time: the same commit gives the same SHA256.
+EPOCH=${SOURCE_DATE_EPOCH:-$(git -C "$REPO" log -1 --format=%ct 2>/dev/null || echo 0)}
+BUILT=$(date -u -d "@$EPOCH" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$EPOCH" +%Y-%m-%dT%H:%M:%SZ)
 cat > "$D/RELEASE" <<REL
 name=$NAME
 version=$VERSION
 revision=$REV
-built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+built_at=$BUILT
 web=$WEB
 wheels=$WHEELS
 REL
@@ -123,6 +127,11 @@ fi
 # per-file checksums inside the release: install.sh refuses an incomplete or altered copy (K18)
 (cd "$D" && find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS)
 mkdir -p "$OUT"
-tar -C "$STAGE" -czf "$OUT/$NAME.tar.gz" "$NAME"
+find "$STAGE/$NAME" -exec touch -h -d "@$EPOCH" {} +
+if tar --version 2>/dev/null | grep -q GNU; then
+  tar -C "$STAGE" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$EPOCH" -cf - "$NAME" | gzip -n -9 > "$OUT/$NAME.tar.gz"
+else
+  tar -C "$STAGE" -cf - "$NAME" | gzip -n -9 > "$OUT/$NAME.tar.gz"      # not byte-reproducible without GNU tar
+fi
 (cd "$OUT" && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256")
 echo "$OUT/$NAME.tar.gz"
