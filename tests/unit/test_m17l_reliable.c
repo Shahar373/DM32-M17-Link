@@ -205,6 +205,26 @@ static void test_delivery(void)
     CHECK(N[1].vtx.msgs_sent == 0 && N[1].m.c.tx_voice_queued == 0);
 }
 
+/* ---- 1b. a gateway host owns the receipts: the radio does not acknowledge a message addressed to it as well ---- */
+static void test_host_owner(void)
+{
+    reset(true);
+    m17l_msgr_set_host_owner(&N[1].m, true);
+    m17l_msgr_send_text(&N[0].m, B_ADDR, "to the gateway", M17L_VIA_PACKET);
+    run(3000);
+    CHECK(N[1].m.n_inbox == 1);                                    /* still shown on the radio */
+    CHECK(N[1].sent_acks == 0 && N[1].m.rel.ack_host_owned == 1);  /* but not acknowledged by it */
+    /* the sender repeats (no receipt came); the radio still stays quiet and shows it once */
+    run(60000);
+    CHECK(N[1].m.n_inbox == 1 && N[1].sent_acks == 0 && N[1].m.rel.ack_host_owned >= 2);
+    /* the host leaves: the radio acknowledges again, and the repeat in flight gets its receipt */
+    m17l_msgr_set_host_owner(&N[1].m, false);
+    reset(true);
+    m17l_msgr_send_text(&N[0].m, B_ADDR, "after", M17L_VIA_PACKET);
+    run(2000);
+    CHECK(N[1].sent_acks == 1 && sent0()->state == M17L_MSG_DELIVERED);
+}
+
 /* ---- 2. the acknowledgement is lost ---- */
 static void test_lost_ack(void)
 {
@@ -535,6 +555,7 @@ static void test_states_and_image(void)
 int main(void)
 {
     test_delivery();
+    test_host_owner();
     test_lost_ack();
     test_lost_original();
     test_duplicate();

@@ -60,7 +60,7 @@ error   : 'M' '1' '7' 'L'  version(1)  0xFF       seq    original_opcode  error_
 
 Error codes: 1 unknown opcode, 2 bad length, 3 not allowed, 4 busy, 5 version.
 Capability bits: RX_STREAM 0, RX_PACKET 1, TX_STREAM 2, TX_PACKET 3, BERT 4, VOICE_3200 5, VOICE_1600 6,
-STATUS_EXT 8, QUICK_REPLIES 9, GATEWAY_META 10 (section 2.4), SESSION_HOLD 11 (section 2.5), **SIMULATION 15**. A simulator always sets bit 15. Tools print a warning when it is set, so that a simulated result is
+STATUS_EXT 8, QUICK_REPLIES 9, GATEWAY_META 10 (section 2.4), SESSION_HOLD 11 (section 2.5), RELIABLE 12 (section 2.6), **SIMULATION 15**. A simulator always sets bit 15. Tools print a warning when it is set, so that a simulated result is
 never reported as a hardware result.
 
 ### 2.1 Status extension (capability STATUS_EXT, bit 8)
@@ -230,6 +230,21 @@ Host rules (the gateway's side; see [SESSION_HOLD_AND_PTT_LINE.md](../post-rc1/S
    needed for the UI; never write while port 2 frames arrive.
 4. After the loss frame (0-byte port 2), wait about 100 ms, then send one keepalive within 2 s: the session and the
    role carry on. If the host misses that window, the session has closed: open it again with GET_INFO and the role.
+
+### 2.6 Reliable messaging (capability RELIABLE, bit 12; post-RC1, experimental)
+
+Additive: no opcode, no byte changed. Set only by an image built with `CONFIG_M17LINK_RELIABLE=y` (profile
+`m17link-preview-reliable`); every other image, RC1 and `m17link-preview-next` included, leaves it clear. HOST and SIMULATION
+verified; **HARDWARE_UNVERIFIED**.
+
+The bit tells the host what the radio does about [reliable messaging](RELIABLE_MESSAGING.md) (section 8.4):
+
+- the radio repeats and tracks only the messages of its own messenger;
+- a packet the host sends is aired once and never repeated by the radio: the host owns its retries;
+- while a host that declared the gateway role (section 2.4) is attached, the radio shows a text addressed to its station but
+  does not acknowledge it; the host owns the receipt.
+
+It says nothing about the far station, and it changes nothing on the air.
 
 ## 3. Safety rules the TNC must enforce (firmware requirements)
 

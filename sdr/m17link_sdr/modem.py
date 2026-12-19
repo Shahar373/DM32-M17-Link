@@ -7,7 +7,9 @@
 
 Event types (every event: ``schema``, ``type``, ``label``, ``time`` (wall, s), ``signal_time_s``):
   packet     a validated text message (SMS / VD packet / VD in a 1600 stream): src, dst, can, kind, text,
-             payload_hex, vd_id, signal {level_dbfs, snr_db, above_floor_db, rssi_dbm: null}, rf {cfo_hz, ...}
+             payload_hex, vd_id, vd_dst, vd_crc, vd_repeat, signal {level_dbfs, snr_db, above_floor_db, rssi_dbm: null}, rf {cfo_hz, ...}
+  ack        a standalone VD ACK (type 6), as heard: src, dst, vd_dst, wire_id, acked_id, result, vd_crc, duplicate
+             (reported only; the SDR layer never matches, times out or retries; contract v1.4)
   location   a validated position report (VD location, META GNSS): src, protocol, location
   voice      a finished voice stream: src, dst, mode, codec_hex (time-ordered, gaps concealed), frame stats
   activity   a channel state change: state, busy, confidence, measurement_age_s
@@ -42,12 +44,13 @@ class ModemSession:
         # the decoder / rate). The decoder's own sample count restarts at every discontinuity.
         self.voice = VoiceAssembler(on_stream=self._voice, clock=lambda: self.rx.n_out / self.rx.rate)
         self.rx = ModemReceiver(rate, offset_hz, label=label, frequency_hz=frequency_hz, on_message=self._message,
-                                on_location=self._location, on_event=self.voice.event, **rx_kw)
+                                on_location=self._location, on_ack=self._ack_report, on_event=self.voice.event,
+                                **rx_kw)
         self.activity = ActivityDetector(rate).attach(self.rx)
         self._last_state = self.activity.state
         self.telemetry_every = telemetry_every_s
         self._next_tel = telemetry_every_s or 0.0
-        self.counts = {"packet": 0, "location": 0, "voice": 0, "activity": 0, "telemetry": 0}
+        self.counts = {"packet": 0, "location": 0, "voice": 0, "activity": 0, "telemetry": 0, "ack": 0}
 
     # ---- emit ----------------------------------------------------------------------------------------------------
     def _base(self, typ: str) -> dict:
@@ -64,8 +67,18 @@ class ModemSession:
         self._emit(self._base("packet") | {
             "kind": m.kind, "src": m.src, "dst": m.dst, "can": m.can, "text": m.text, "payload_hex": m.payload_hex,
             "vd_id": m.vd_id, "vd_ack_requested": m.vd_ack_requested, "message_id": m.id,
+            "vd_dst": m.vd_dst, "vd_crc": m.vd_crc, "vd_repeat": m.vd_repeat,
             "signal": telemetry.signal_report(self.rx),
             "rf": {"cfo_hz": self.rx.m["cfo_total_hz"], "frequency_hz": m.frequency_hz,
+                   "sync_error": self.rx.m["sync_error"]}})
+
+    def _ack_report(self, a) -> None:
+        """A standalone VD ACK (contract v1.4). Reported as heard; matching, timeouts and retries are not done here."""
+        self._emit(self._base("ack") | {
+            "kind": a.kind, "src": a.src, "dst": a.dst, "vd_dst": a.vd_dst, "wire_id": a.wire_id,
+            "acked_id": a.acked_id, "result": a.result, "vd_crc": a.crc, "duplicate": a.duplicate, "ack_id": a.id,
+            "signal": telemetry.signal_report(self.rx),
+            "rf": {"cfo_hz": self.rx.m["cfo_total_hz"], "frequency_hz": a.frequency_hz,
                    "sync_error": self.rx.m["sync_error"]}})
 
     def _location(self, r) -> None:
@@ -122,9 +135,20 @@ def to_rx_frame_kwargs(ev: dict) -> dict | None:
                                                                       "above_floor_db", "fec_corrected")}
     simulated = ev.get("label") != "LIVE"
     if ev["type"] == "packet":
-        return {"kind": "text", "src": ev["src"], "dst": ev["dst"], "text": ev["text"],
-                "payload": bytes.fromhex(ev["payload_hex"]), "vd_id": ev.get("vd_id"), "signal": sig,
-                "rx_time": ev["time"], "can": ev.get("can"), "simulated": simulated, "raw_id": ev["message_id"]}
+        out = {"kind": "text", "src": ev["src"], "dst": ev["dst"], "text": ev["text"],
+               "payload": bytes.fromhex(ev["payload_hex"]), "vd_id": ev.get("vd_id"), "signal": sig,
+               "rx_time": ev["time"], "can": ev.get("can"), "simulated": simulated, "raw_id": ev["message_id"]}
+        if ev.get("vd_id") is not None:
+            # R-SDR-1: the wire facts the Gateway's duplicate key and receipt need, unchanged. ``vd_dst`` (the VD DST
+            # field) is not an RxFrame field; it is in the event, and when set it replaces ``dst`` for addressing.
+            out |= {"ackreq": bool(ev.get("vd_ack_requested")), "text_crc": ev.get("vd_crc")}
+            if ev.get("vd_dst"):
+                out["dst"] = ev["vd_dst"]
+        return out
+    if ev["type"] == "ack":
+        return {"kind": "ack", "src": ev["src"], "dst": ev.get("vd_dst") or ev["dst"], "vd_id": ev["wire_id"],
+                "ack_for": ev["acked_id"], "ack_result": ev["result"], "text_crc": ev.get("vd_crc"), "signal": sig,
+                "rx_time": ev["time"], "simulated": simulated, "raw_id": ev["ack_id"]}
     if ev["type"] == "voice":
         return {"kind": "voice", "src": ev["src"], "dst": ev["dst"], "voice_frames": bytes.fromhex(ev["codec_hex"]),
                 "voice_mode": ev["mode"], "signal": sig, "rx_time": ev["time"], "can": ev.get("can"),
