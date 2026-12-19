@@ -282,7 +282,10 @@ class ModemReceiver:
                  lookahead_s: float = 0.032, afc_acquire_s: float = 0.016, hang_s: float = 0.12,
                  energy_on_db: float = 3.0, energy_off_db: float = 1.5, prior_cfo_hz: float = 0.0,
                  channel_bw_hz: float = 6_000.0, dc_block: bool = False, floor_estimator: str = "passband",
-                 **decoder_kw):
+                 on_ack=None, vd_repeats: str = "suppress", **decoder_kw):
+        # ``on_ack`` and ``vd_repeats`` are NAMED on purpose: the Gateway decides whether this receiver can hand over VD receipts
+        # (R-SDR-1) by looking for ``on_ack`` in ``inspect.signature(ModemReceiver).parameters`` (radio/modem.py), and a keyword
+        # that only travels in **decoder_kw is invisible to that probe (found by the real-Gateway wrapper test)
         if floor_estimator not in ("passband", "wide"):
             raise ValueError("floor_estimator must be 'passband' or 'wide'")
         if afc and abs(tune_offset_hz) + M17_HALF_BW_HZ + max_cfo_hz > rate / 2:
@@ -299,7 +302,8 @@ class ModemReceiver:
         decoder_kw.setdefault("measure_level", False)
         self._user_message = decoder_kw.pop("on_message", None)
         decoder_kw["on_message"] = self._message     # the front end measures levels (no second FFT)
-        self.decoder = Decoder(rate, tune_offset_hz, channel_bw_hz=channel_bw_hz, on_event=self._event, **decoder_kw)
+        self.decoder = Decoder(rate, tune_offset_hz, channel_bw_hz=channel_bw_hz, on_event=self._event, on_ack=on_ack,
+                               vd_repeats=vd_repeats, **decoder_kw)
         self.fe = SpectralFrontEnd(rate, tune_offset_hz, self.max_cfo)
         self.fe.estimator = floor_estimator
         self._last_energetic = False
@@ -386,7 +390,18 @@ class ModemReceiver:
             self._user_event(d)
 
     # ---- input ----------------------------------------------------------------------------------------------------
+    MAX_BLOCK_S = 0.25      # longer blocks are processed in slices of this duration (found by the extended regression tests)
+
     def feed(self, z: np.ndarray, block_wall: float | None = None) -> None:
+        """One block of IQ. A block longer than ``MAX_BLOCK_S`` is processed in slices: the spectral decisions of a whole block
+        are made before its samples are released, so a block of seconds (an offline file read in one piece) used to lose
+        frames, while the same samples in blocks up to 0.25 s decode exactly (the receiver is chunk-size invariant again)."""
+        n_max = max(4096, int(self.MAX_BLOCK_S * self.rate))
+        if len(z) > n_max:
+            for i in range(0, len(z), n_max):
+                last = i + n_max >= len(z)
+                self.feed(z[i:i + n_max], block_wall if last else None)
+            return
         t0 = time.perf_counter()
         z = np.ascontiguousarray(z, dtype=np.complex64)
         if len(z) and not np.isfinite(z.view(np.float32)).all():
