@@ -64,6 +64,14 @@ class Dm32SerialBackend(RadioBackend):
                                          rx_active_interval_s=d.rx_active_status_interval_s,
                                          quiet_resume_s=d.quiet_resume_s, guard_s=d.guard_s))
         self.watch: LineWatch | None = None
+        # ---- G-5: the reliable path (docs/integration/DM32_HOST_PATH.md) ----------------------------------------------
+        self.ack_gate = None                    # set by core.reliable.Reliable: () -> (ok, why) from the scheduler / TX gate
+        self._role_want = False                 # the loop side's verdict: may the Gateway be the acknowledger now?
+        self._role_why = "not evaluated yet"
+        self._role_next = 0.0
+        self._role_err = ""
+        self._role_task: asyncio.Task | None = None
+        self.role_counters = {"declared": 0, "withdrawn": 0, "errors": 0, "vd_in": 0, "vd_ack": 0, "vd_ack_late": 0}
         self.session = SessionTracker(SessionPolicy(session_s=self.line.cfg.session_s,
                                                     arm_status_max_age_s=max(15.0, min(25.0, 1.5 * d.idle_status_interval_s))))
 
@@ -92,6 +100,8 @@ class Dm32SerialBackend(RadioBackend):
         a.on("message_in", self._on_in)
         a.on("message_state", self._on_state)
         a.on("connection", self._on_conn)
+        a.on("vd_in", self._on_vd_in)
+        a.on("vd_ack", self._on_vd_ack)
         return a
 
     def identity(self) -> Identity:
@@ -104,14 +114,119 @@ class Dm32SerialBackend(RadioBackend):
     def capabilities(self) -> Capabilities:
         caps = self.adapter.info.capabilities if self.adapter else 0
         from m17link import kiss as K
+        owner, why = self.reliable_owner_now()
         return Capabilities(rx_packet=bool(caps & K.CAP_RX_PACKET), tx_packet=bool(caps & K.CAP_TX_PACKET),
                             rx_voice=False, tx_voice=False, voice_modes=(), rx_location=False,
                             channel_occupancy=self._reports_channel(), signal_quality=False, frequency_control=False,
                             gain_control=False, tx_power_control=False, frequency_correction=False,
                             tx_inhibit=bool(caps & K.CAP_STATUS_EXT), device_arming=True,
-                            reliable_owner="none",
-                            reliable_reason="the DM32 path chooses its own wire ids (SDK) and has no capability bit that says the firmware "
-                                            "repeats host packets (question Q1); its own receipts already give ACKNOWLEDGED")
+                            reliable_owner=owner, reliable_reason=why)
+
+    # ---- G-5: who owns retries and receipts ---------------------------------------------------------------------------
+    REL_CAPS_BITS = {"TX_PACKET": 3, "RX_PACKET": 1, "RELIABLE": 12, "GATEWAY_META": 10}
+
+    def _rel_cfg(self):
+        return self.cfg.messaging.reliable
+
+    def reliable_requirements(self) -> list[dict]:
+        """Every condition for Gateway ownership, each with its verdict and the reason: the management page shows this list."""
+        a = self.adapter
+        caps = int(a.info.capabilities) if a and a.connected else 0
+        r = self._rel_cfg()
+        from m17link_gateway.hostmsg import HostMessenger
+        out = []
+
+        def req(key, ok, why_not):
+            out.append({"key": key, "ok": bool(ok), "reason": "" if ok else why_not})
+        req("connected", a is not None and a.connected, "the DM32 is not connected")
+        for name, bit in self.REL_CAPS_BITS.items():
+            req(f"cap_{name.lower()}", bool(caps & (1 << bit)),
+                f"the radio does not report capability bit {bit} ({name})" + (" (firmware without PR #45)" if bit == 12 else ""))
+        req("sdk_hooks", HostMessenger.check_sdk(), "the SDK Messenger lacks the hooks the Gateway needs (R-SDK-1..3)")
+        req("config_enabled", r.enabled, "reliable messaging is off (messaging.reliable.enabled = false, the default)")
+        req("config_allow_physical", r.allow_physical, "messaging.reliable.allow_physical is false (the default for any radio)")
+        req("config_send_acks", r.send_acks, "messaging.reliable.send_acks is false: the Gateway would not acknowledge")
+        req("tx_enabled", self.cfg.radio.tx_enabled, "radio.tx_enabled is false: the Gateway could not send the acknowledgements")
+        if self.ack_gate is not None:
+            ok, why = self.ack_gate()
+            req("tx_gate", ok, f"the TX gate would refuse an acknowledgement now: {why}")
+        else:
+            req("tx_gate", False, "the reliable engine is not attached yet")
+        armed, why = self.armed_effective() if a else (False, "the DM32 is not connected")
+        req("armed", armed, f"the radio is not armed for host TX: {why}")
+        inh = self.device_inhibited() if a else None
+        req("not_inhibited", inh is not True, "the radio's own TX inhibit is on")
+        return out
+
+    def _evaluate_role(self) -> tuple[bool, str]:
+        for r in self.reliable_requirements():
+            if not r["ok"]:
+                return False, r["reason"]
+        return True, ""
+
+    def reliable_owner_now(self) -> tuple[str, str]:
+        """``gateway`` only while the radio ECHOED the gateway role and every requirement still holds: the radio has then stopped
+        acknowledging, and the Gateway can acknowledge and repeat. Any lapse is ``none`` with the reason (honest fallback)."""
+        a = self.adapter
+        if a is None or not a.connected:
+            return "none", "the DM32 is not connected"
+        want, why = self._role_want, self._role_why
+        echoed = a.info.host_role
+        if want and echoed == 1:
+            return "gateway", ("the radio reports RELIABLE and echoed the gateway role; the Gateway owns repeats (same wire id) "
+                               "and receipts")
+        if not want:
+            return "none", why or "not eligible"
+        return "none", ("waiting for the radio to confirm the gateway role" if echoed != 1 else "")
+
+    async def _role_watch(self) -> None:
+        """Loop side: re-evaluate every 0.5 s whether the Gateway can really be the acknowledger. The pump thread applies it."""
+        while True:
+            try:
+                self._role_want, self._role_why = self._evaluate_role()
+            except Exception as e:  # noqa: BLE001
+                self._role_want, self._role_why = False, f"evaluation failed: {type(e).__name__}"
+            await asyncio.sleep(0.5)
+
+    def _role_step(self, now: float, may_write: bool) -> None:
+        """Pump thread, adapter lock held. Declare or withdraw the host role so that exactly one side acknowledges.
+
+        * declare ROLE_GATEWAY only while ``_role_want`` (all requirements hold): the radio then stops acknowledging texts for
+          us, and the Gateway's AckResponder takes over at the same moment (``send_receipts`` off for the SDK);
+        * withdraw (ROLE_NONE) as soon as a requirement lapses, so the radio acknowledges again and the dangerous state
+          'radio silent, Gateway unable' cannot persist (it is bounded by the 0.5 s evaluation plus one control exchange)."""
+        a = self.adapter
+        if a is None or not a.connected or not may_write:
+            return
+        echoed = a.info.host_role
+        want, have = self._role_want, a.info.host_role == 1
+        if have == want:
+            if want:
+                a.m.send_receipts = False
+            return
+        if not want and echoed is None:
+            return                                           # never declared: nothing to withdraw
+        if now < self._role_next:
+            return
+        from m17link import kiss as K
+        try:
+            got = a.declare_role(K.ROLE_GATEWAY if want else K.ROLE_NONE)
+            self._role_err = ""
+            if want:
+                self.role_counters["declared"] += 1
+                if got == 1:
+                    a.m.send_receipts = False                # the radio is silent from now on: the Gateway's responder answers
+                else:
+                    self._role_err = f"the radio did not echo the gateway role (echo: {got}); the Gateway does not claim it"
+                    self.role_counters["errors"] += 1
+                    self._role_next = now + 5.0
+            else:
+                a.m.send_receipts = True                     # the radio acknowledges again (the SDK's old behaviour)
+                self.role_counters["withdrawn"] += 1
+        except Exception as e:  # noqa: BLE001
+            self._role_err = f"{type(e).__name__}: {e}"
+            self.role_counters["errors"] += 1
+            self._role_next = now + 3.0
 
     def _reports_channel(self) -> bool:
         st = self.adapter.state.status if self.adapter else {}
@@ -126,8 +241,12 @@ class Dm32SerialBackend(RadioBackend):
         self._stop.clear()
         self._pump = threading.Thread(target=self._run, name="dm32-pump", daemon=True)
         self._pump.start()
+        self._role_task = asyncio.get_running_loop().create_task(self._role_watch(), name="dm32-role")
 
     async def stop(self) -> None:
+        if self._role_task:
+            self._role_task.cancel()
+            self._role_task = None
         self._stop.set()
         if self._pump:
             await asyncio.to_thread(self._pump.join, 3)
@@ -169,6 +288,7 @@ class Dm32SerialBackend(RadioBackend):
                         if nxt is not None and d.interval_s != float("inf") and nxt > time.monotonic() + d.interval_s:
                             a.m._next_status = time.monotonic() + d.interval_s
                         a.process()
+                    self._role_step(now, d.may_write)
             except Exception as e:  # noqa: BLE001
                 self._call(self.set_state, "error", f"{type(e).__name__}: {e}")
             self._stop.wait(0.02)
@@ -213,9 +333,45 @@ class Dm32SerialBackend(RadioBackend):
              "disconnected": "reconnecting", "unsupported": "unavailable"}
         self._call(self.set_state, m.get(conn, "error"), detail or (self.adapter.info.problem if self.adapter else ""))
 
+    def _gateway_role(self) -> bool:
+        a = self.adapter
+        return bool(a is not None and a.connected and a.info.host_role == 1 and self._role_want)
+
+    def _on_vd_in(self, d: dict) -> None:
+        """Every VD text the SDK parsed (also a repeat its own filter dropped). With the gateway role this is the only inbound
+        text path: the Gateway sees the ACKREQ flag, the sender's CRC and the repeat, so it can acknowledge and suppress."""
+        self.role_counters["vd_in"] += 1
+        if not self._gateway_role() or d.get("type") != 1 or not d.get("text"):     # V.TEXT == 1 (statuses are not delivered)
+            return
+        own = self.cfg.gateway.callsign
+        if not (d["for_us"] or d["broadcast"]):
+            return
+        f = RxFrame("text", d["peer"], own if d["for_us"] else "@ALL", text=d["text"], vd_id=d["id"] or None,
+                    ackreq=bool(d["ackreq"] and d["for_us"]), text_crc=d["crc"], vd_repeat=bool(d["dup"]),
+                    signal=SignalReport(), rx_time=time.time(), raw_id=f"dm32vd:{d['peer']}:{d['id']}:{d['crc']}:{time.time_ns()}",
+                    simulated=self.device_simulated)
+        if self._loop and not self._loop.is_closed():
+            asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)
+
+    def _on_vd_ack(self, d: dict) -> None:
+        """A receipt heard on the radio, with its result, also one that matches nothing in the SDK's memory (a late receipt
+        after a Gateway restart). The Gateway's own message table decides what it acknowledges (core.messages.acknowledged_wire)."""
+        self.role_counters["vd_ack"] += 1
+        if not d["for_us"] or not self._rel_cfg().enabled:
+            return
+        if not d["matched"]:
+            self.role_counters["vd_ack_late"] += 1
+        f = RxFrame("ack", d["peer"], self.cfg.gateway.callsign, ack_for=int(d["acked"]), ack_result=int(d["result"]),
+                    ack_duplicate=bool(d["dup"]), raw_id=f"dm32ack:{d['peer']}:{d['acked']}:{time.time_ns()}",
+                    simulated=self.device_simulated)
+        if self._loop and not self._loop.is_closed():
+            asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)
+
     def _on_in(self, hm) -> None:
         if hm.kind not in ("text", "sms"):
             return
+        if self._gateway_role() and hm.via != "sms":
+            return                                   # delivered through _on_vd_in (with ACKREQ, CRC and the repeat flag)
         f = RxFrame("text", hm.peer, self.cfg.gateway.callsign, text=hm.text, vd_id=hm.wire_id or None,
                     signal=SignalReport(), rx_time=hm.created or time.time(), raw_id=f"dm32:{hm.local}",
                     simulated=self.device_simulated)
@@ -282,14 +438,23 @@ class Dm32SerialBackend(RadioBackend):
     async def transmit(self, frame: TxFrame) -> TxResult:
         if not self.cfg.radio.tx_enabled:
             return TxResult(False, time.time(), time.time(), 0.0, "radio.tx_enabled is false")
-        if frame.kind != "text":
+        if frame.kind not in ("text", "ack"):
             return TxResult(False, time.time(), time.time(), 0.0, "this backend sends text only (voice: firmware "
                                                                   "contract item, not implemented)")
         t0 = time.time()
         fut = self._loop.create_future()
+        if (frame.vd_id is not None or frame.kind == "ack") and not self._gateway_role():
+            # never put a reliable frame on the air while the radio may still acknowledge by itself (or nobody may)
+            return TxResult(False, t0, time.time(), 0.0, "the DM32 gateway role is not active: no reliable frame is sent")
         try:
             with self._lock:
-                local = self.adapter.compose_and_submit(frame.dst, frame.text or "", receipt=frame.dst != "@ALL")
+                if frame.kind == "ack":
+                    local = self.adapter.compose_ack_and_submit(frame.dst, int(frame.vd_id),
+                                                                frame.payload[0] if frame.payload else 0)
+                elif frame.vd_id is not None:
+                    local = self.adapter.compose_host_and_submit(frame.dst, frame.text or "", bool(frame.ackreq), int(frame.vd_id))
+                else:
+                    local = self.adapter.compose_and_submit(frame.dst, frame.text or "", receipt=frame.dst != "@ALL")
         except Exception as e:  # noqa: BLE001
             return TxResult(False, t0, time.time(), 0.0, f"refused by the SDK: {e}")
         self._pending[local] = fut

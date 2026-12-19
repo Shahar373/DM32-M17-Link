@@ -133,6 +133,13 @@ class Reliable:
         self.caps = PeerCaps(cfg, db)
         self.ids = WireIds(db, rng)
         self.responder = AckResponder(self)
+        if hasattr(backend, "ack_gate"):
+            # a backend whose radio stops acknowledging while we hold the gateway role asks, every 0.5 s, whether the Gateway
+            # could really send an acknowledgement now (TX gate: enabled, armed, not inhibited, budgets). No arm request is made.
+            def _gate() -> tuple[bool, str]:
+                d = self.sched.gate.check(self.backend.device_inhibited(), (True, ""))
+                return d.allowed, d.detail or d.reason
+            backend.ack_gate = _gate
         self.counters = {"planned_vd": 0, "planned_plain": 0, "probes": 0, "retries": 0, "receipts": 0,
                          "receipts_duplicate": 0, "rejected": 0, "ack_ignored": 0, "ack_repeated": 0,
                          "missed": 0, "retry_blocked_owner": 0}

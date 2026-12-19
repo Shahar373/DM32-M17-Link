@@ -23,7 +23,8 @@ def capability_list(caps: int) -> list[dict]:
     return [{"bit": b, "name": n, "reported": bool(caps & (1 << b))} for b, n in CAP_BITS.items()]
 
 
-def features(caps: int, status: dict, connected: bool, *, role_declared: bool) -> list[dict]:
+def features(caps: int, status: dict, connected: bool, *, role_declared: bool, reliable_owner: str = "none",
+             reliable_reason: str = "") -> list[dict]:
     """The ten items of the DM32 plan, each with ``supported`` and, when not, why. ``used`` = the Gateway uses it today."""
     has = lambda b: bool(caps & (1 << b))  # noqa: E731
     ext = has(8)
@@ -33,15 +34,15 @@ def features(caps: int, status: dict, connected: bool, *, role_declared: bool) -
                 "reason": "" if supported and connected else (why if connected else "the DM32 is not connected")}
     return [
         row("identity", True, True, ""),
-        row("role", has(10), False, "no GATEWAY_META capability: the radio has no host-role concept" if not has(10)
-            else "the radio supports the gateway role, but this Gateway does not declare it yet (RX_META is not read)"),
+        row("role", has(10), role_declared, "no GATEWAY_META capability: the radio has no host-role concept" if not has(10)
+            else "the radio supports the gateway role; the Gateway declares it only while it can acknowledge (see reliable_ownership)"),
         row("host_session", ext, ext, "no STATUS_EXT capability: no session / arming report"),
         row("channel", status.get("channel_busy") is not None, status.get("channel_busy") is not None,
             "the firmware does not report channel activity (F1, STATUS_EXT valid bit 0x20): TX stays blocked (G1)"),
-        row("reliable_ownership", has(12), False,
-            "no RELIABLE capability bit (PR #45): the radio's repeat behaviour for host packets is not announced"
-            if not has(12) else "reported by the radio, but this Gateway's DM32 path cannot send a host-chosen wire id "
-                                "(the SDK picks ids): reliable messaging stays with the SDK's own receipts"),
+        row("reliable_ownership", has(12), reliable_owner == "gateway",
+            "no RELIABLE capability bit (firmware without PR #45): the radio's repeat behaviour for host packets is not announced; "
+            "the Gateway sends once and reports TRANSMITTED, never delivered" if not has(12) else
+            reliable_reason or "reported by the radio; the Gateway has not taken ownership"),
         row("inbound_metadata", has(10) and role_declared, False,
             "RX_META needs the gateway role (GATEWAY_META capability and a declared role); the Gateway declares none yet"),
         row("gps_position", False, False,
@@ -74,14 +75,20 @@ def snapshot(be) -> dict:
                      "own_callsign": (info.own_src if info else None), "channel_can": (info.channel_can if info else None),
                      "max_tx_seconds": (info.max_tx_seconds if info else None), "supported": bool(info and info.supported),
                      "problem": (info.problem if info else "") or None},
-        "role": {"declared": "none", "radio": "host-attached DM32 (text TNC)", "meta_available": False,
-                 "note": "this Gateway does not declare the gateway role: no RX_META, no signal report"},
+        "role": {"declared": "gateway" if (info and info.host_role == 1) else "none" if (info and info.host_role == 0) else "none",
+                 "echoed_by_radio": (info.host_role if info else None), "radio": "host-attached DM32 (text TNC)",
+                 "meta_available": bool(caps & (1 << 10)),
+                 "note": "the Gateway declares the gateway role only while it can acknowledge texts itself; RX_META is not read"},
+        "reliable": {"owner": be.capabilities().reliable_owner, "reason": be.capabilities().reliable_reason,
+                     "requirements": be.reliable_requirements(), "role_error": be._role_err or None,
+                     "counters": dict(be.role_counters)},
         "serial": {"state": be.state, "connected": connected, "port": d.port, "baudrate": d.baudrate,
                    "since": be.state_since, "exclusive_lock": True, "lock_dir": d.lock_dir or None},
         "kiss": {"protocol_version": (info.protocol_version if info else None), "status_ext": st.get("status_ext", 0),
                  "stale": bool(snap.get("stale"))},
         "capabilities": capability_list(caps),
-        "features": features(caps, st, connected, role_declared=False),
+        "features": features(caps, st, connected, role_declared=bool(info and info.host_role == 1),
+                              reliable_owner=be.capabilities().reliable_owner, reliable_reason=be.capabilities().reliable_reason),
         "channel": {"state": ch.state or None, "busy": ch.busy, "rx_active": ch.rx_active, "age_s": ch.age_s,
                     "detail": ch.detail or None, "reported": ch.busy is not None},
         "authorization": {"armed": armed, "reason": why or None, "device_armed": bool(st.get("armed")),

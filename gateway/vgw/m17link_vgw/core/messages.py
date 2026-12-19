@@ -474,7 +474,15 @@ class MessageService:
                 ev.update({"reliable": rel, "delivery": "awaiting_receipt"})
             cur = self.db.one("SELECT state FROM messages WHERE id=?", (mid,))
             if cur and cur["state"] == ACKNOWLEDGED:
-                self._note(mid, "transmission finished after the receipt had arrived", {"transmitted": res.evidence})
+                # the repeat WAS on the air: the count of real transmissions must include it (the receipt answered the earlier copy)
+                extra = {"transmitted": res.evidence}
+                if rel is not None:
+                    cur_ev = json.loads(self.db.one("SELECT evidence FROM messages WHERE id=?", (mid,))["evidence"] or "{}")
+                    r2 = dict(cur_ev.get("reliable") or rel)
+                    r2["tx"], r2["awaiting"] = max(int(r2.get("tx", 0)), int(rel["tx"])), False
+                    extra["reliable"] = r2
+                    extra["transmissions_after_receipt"] = int(cur_ev.get("transmissions_after_receipt", 0)) + 1
+                self._note(mid, "transmission finished after the receipt had arrived", extra)
             else:
                 self._set(mid, TRANSMITTED, res.detail, evidence=ev)
         else:

@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: MIT
+"""Gateway-side extensions of the SDK Messenger for the DM32 reliable path (G-5).
+
+The SDK Messenger (host/sdk/python/m17link/messenger.py) is not changed here. This subclass adds exactly what the Gateway
+needs and the SDK does not give it yet; each item is also a request to the SDK owner (docs/integration/DM32_HOST_PATH.md):
+
+* **R-SDK-1 host-assigned wire id**: ``compose_host()`` composes with an id chosen by the Gateway, so a repeat keeps the
+  original identity (the SDK's ``compose`` always draws its own id).
+* **R-SDK-2 ACK result on send**: ``compose_ack()`` sends a VD type 6 receipt with result 0 / 1 / 2 (the SDK sends result 0 only).
+* **R-SDK-3 ACK and VD observation**: ``vd_ack`` (every acknowledgement addressed to us, with its result, also one that matches
+  no outgoing message in memory, i.e. a late receipt after a restart) and ``vd_in`` (every VD text addressed to us, with the
+  ACKREQ flag, the sender's CRC and whether the SDK's own filter saw it before) events. The SDK keeps both private.
+
+It relies on three private names of the SDK (``_handle_vd``, ``_transmit``, ``_new``); ``HostMessenger.check_sdk()`` fails loudly
+when they are missing, so an SDK refactor cannot silently turn the reliable path into a no-op.
+"""
+from __future__ import annotations
+
+from m17link import vdata as V
+from m17link.bearer import decode_callsign, encode_callsign, make_lsf, packet_air_time
+from m17link.messenger import VD_RAW, Messenger, MessengerError, State
+
+
+class HostMessenger(Messenger):
+    @staticmethod
+    def check_sdk() -> bool:
+        return all(hasattr(Messenger, n) for n in ("_handle_vd", "_transmit", "_new", "_changed", "_wire"))
+
+    # ---- sending ---------------------------------------------------------------------------------------------------
+    def compose_host(self, dst: str, text: str, receipt: bool, wire_id: int) -> int:
+        """A text with a Gateway-chosen wire id (R-SDK-1). The id is never changed afterwards: a repeat composes again with
+        the same id."""
+        if not 1 <= int(wire_id) <= 0xFFFF:
+            raise MessengerError("a wire id is 1..65535")
+        local = self.compose(dst, text, receipt=receipt)
+        m = self.find(local)
+        m.wire_id = int(wire_id)
+        return local
+
+    def compose_ack(self, dst: str, acked: int, result: int) -> int:
+        """A VD type 6 receipt for ``acked`` with an explicit result (R-SDK-2). Its own id is derived from the acknowledged
+        id, exactly as ``radio.modem.vd_raw`` does, so a repeat of the same receipt is idempotent."""
+        if result not in (V.ACK_OK, 1, V.ACK_REJECT):
+            raise MessengerError("an acknowledgement result is 0, 1 or 2")
+        if sum(x.state in (State.QUEUED, State.SUBMITTED) for x in self.messages) >= 32:
+            raise MessengerError("the outbox is full")
+        m = self._new("out", dst.strip().upper(), f"receipt for #{acked}", State.QUEUED, kind="receipt")
+        m.acked = int(acked)
+        m.wire_id = (int(acked) ^ 0x8000) or 1
+        m.ack_result = int(result)                      # not a dataclass field: only this class reads it
+        self._changed(m)
+        return m.local
+
+    def _transmit(self, m, now):                        # noqa: ANN001
+        res = getattr(m, "ack_result", None)
+        if m.kind != "receipt" or res is None or res == V.ACK_OK:
+            return super()._transmit(m, now)
+        # a receipt with a non-zero result: the SDK's own sequence (TX lease, baseline, send, in-flight bookkeeping)
+        # with the result byte it would not send
+        payload = V.Message.ack(m.acked, res, id=m.wire_id, dst=encode_callsign(m.peer)).encode()
+        lsf = make_lsf(m.peer, self.own, stream=False, data_type=1)
+        lease = getattr(self._client, "tx", None)
+        owner = self._tx_owner()
+        if lease is not None and not lease.acquire(owner, hold_s=packet_air_time(len(payload)) + 6.0):
+            self.last_error = f"waiting: the radio is transmitting for {lease.holder()}"
+            self._emit("error", self.last_error)
+            return
+        if lease is not None:
+            self.radio = self._client.get_status()
+        self._inflight_base = dict(self.radio)
+        self._client.send_full_packet(lsf, bytes([VD_RAW]) + payload)
+        self._inflight = m
+        self._inflight_t0 = now
+        self._inflight_air = packet_air_time(len(payload))
+        self._next_status = now
+        m.state = State.SENDING
+        m.progress = 0.0
+        self._changed(m)
+
+    # ---- observation -----------------------------------------------------------------------------------------------
+    def _handle_vd(self, src, lsf_dst, msg, dup, via):  # noqa: ANN001
+        try:
+            target = msg.dst if msg.flags & V.F_DST else lsf_dst
+            peer = decode_callsign(src)
+            for_us = target == self.own_addr
+            if msg.type == V.ACK:
+                acked, result = msg.as_ack()
+                matched = any(x.direction == "out" and x.wire_id == acked and x.peer in (peer, "@ALL") for x in self.messages)
+                self._emit("vd_ack", {"peer": peer, "acked": acked, "result": result, "dup": bool(dup), "for_us": for_us,
+                                      "matched": matched, "via": via, "id": msg.id})
+            elif msg.type in (V.TEXT, V.STATUS):
+                enc = msg.encode()
+                self._emit("vd_in", {"peer": peer, "id": msg.id, "type": msg.type, "ackreq": bool(msg.flags & V.F_ACKREQ),
+                                     "for_us": for_us, "broadcast": target in (V.BROADCAST, 0), "dup": bool(dup),
+                                     "crc": int.from_bytes(enc[-2:], "big"), "text": msg.as_text() or "", "via": via})
+        except Exception as e:  # noqa: BLE001 - observation must never break reception
+            self.last_error = f"vd observer: {type(e).__name__}: {e}"
+        return super()._handle_vd(src, lsf_dst, msg, dup, via)

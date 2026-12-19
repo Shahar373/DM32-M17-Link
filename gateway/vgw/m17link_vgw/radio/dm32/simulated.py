@@ -13,11 +13,15 @@ from . import Dm32SerialBackend
 
 class Dm32SimBackend(Dm32SerialBackend):
     def __init__(self, cfg, *, callsign: str | None = None, stations=("4X1ABC", "4X5DEF"), operator_auto: bool = True,
-                 report_channel: bool = True, seed: int = 7):
+                 report_channel: bool = True, seed: int = 7, firmware: dict | None = None):
+        """``firmware``: kwargs of ``simfixture.install`` (SIMULATION of PR #45's bits and the role echo); None = the plain Phase 10 radio."""
         from m17link.peer_sim import PeerTransport
         from m17link_gateway.simworld import SimWorld
         self.world = SimWorld(callsign or cfg.gateway.callsign, list(stations), seed=seed, gateway_operator_auto=operator_auto,
                               gateway_radio={"report_channel": report_channel})
+        if firmware is not None:
+            from .simfixture import install
+            install(self.world.gateway_radio, **firmware)
         super().__init__(cfg, transport_factory=lambda: PeerTransport(self.world.gateway_radio),
                          describe="simulation:peer_sim", device_simulated=True)
         self._tick_task: asyncio.Task | None = None
