@@ -114,3 +114,21 @@ Template from `docs/development/PARALLEL_SESSIONS.md`. The other sessions runnin
 - **Integration requests:** Gateway owner: enable `vd_repeats="report"` with `messaging.reliable.enabled`, wrap `signal` into `SignalReport`, map the `ack` event, own all retries. Data-only-voice owner: `KNOWN_ISSUES` 17 / IR-S4-8 is fixed on the SDR side; the test docstring can be updated (PR #39 files not edited here).
 - **Hot files touched:** none outside `sdr/`.
 - **Next step:** repair the Pluto, run the checklist rows under supervision.
+
+## Hand-off: SDR session, round "interop validation, backend matrix, G-3" (PARALLEL_SESSIONS.md template)
+
+- **Branch:** `feature/sdr-backend-interop` (after PR #48 merged as `9fc519c`); PR to `develop`, not merged by the author.
+- **Done (label):** firmware-generated reliable vectors through synthetic IQ (HOST SIMULATION + SYNTHETIC); real-Gateway validation of the PR #48 interfaces including the Gateway's own wrapper (SIMULATION, latest PR #23 `9d3864a`); unskippable gate `M17LINK_REQUIRE_REAL=1`; Pluto vs DM32-KISS interoperability matrix (DOCUMENT/CODE REVIEW); G-3 voice loss metadata; extended regression (SYNTHETIC).
+- **Bugs found and fixed in SDR code:** `ModemReceiver` hid `on_ack`/`vd_repeats` from the Gateway's capability probe (physical SDR would report `reliable_owner="none"`); corrupted frame numbers inflated `frames_missing` to thousands; blocks of seconds lost frames.
+- **Not done / not verified:** all hardware; real firmware ACK on the air; PR #45 (open) vectors; Gateway adoption (`vd_repeats`, `text_crc`, `vd_dst`, loss evidence); DM32 backend reading VD type-6 packets; RSSI calibration; timestamps latency.
+- **Integration requests:** Gateway (PR #23 owner): pass `vd_repeats="report"`, map `text_crc`, use `modem.voice_loss_evidence` for G-3. Data-only-voice: the non-required `integration` job fails (strict XPASS of G-1, Gateway already fixed).
+- **Hot files touched:** none outside `sdr/`.
+
+## Hand-off: SDR session, round 6 "receiver correctness and G-6" (PARALLEL_SESSIONS.md template)
+
+- **Branch:** `feature/sdr-round6` (from develop after PR #49 merged as `ac955d6`); PR to `develop`, **not merged by the author**.
+- **Done (label):** G-6 reproduced with PR #44's own case (323 s / 8082 frames before PR #49; 41 frames now; SYNTHETIC) and 0/200 inflated calls in the 40-trial study with 60-500 ms dropouts (was ~45 %); airtime bound on the frame-number span, out-of-span frames never stored (`sdr/tests/test_g6_voice_span.py`, 75 tests, SYNTHETIC/HOST); real Gateway `32a04ce` re-evaluated with mandatory real tests (`test_gateway_round6.py`, SIMULATION); firmware vectors regenerated on develop with PR #45/#46 (14 packets byte-identical, host-owned scenarios and counters added, HOST SIMULATION); ownership transitions tested; Pluto vs DM32 matrix and `GET_DEVICE` (draft PR #51) comparison (DOCUMENT/CODE REVIEW): [sdr/docs/ROUND6_RECEIVER_AND_GATEWAY.md](docs/ROUND6_RECEIVER_AND_GATEWAY.md).
+- **Bug found and fixed in SDR code:** PR #49's plausibility rule still accepted one *trusted* corrupted number (up to 5 s) and chains of them; out-of-span frames were stored (memory grew with garbage).
+- **Not done / not verified:** all hardware; the airtime slack (0.48 s) is chosen from the block size (0.25 s), not from a measured USB jitter; `GET_DEVICE` field offsets not re-derived; coherent reception stays experimental.
+- **Integration requests (Gateway, PR #23 owner):** fold `frames_lead_missing`/`tail_unknown` into `engine.stats.lost`/`rx`; add a duration guard in `VoiceService`; DM32 backend: VD type-6 results, `ackreq`/`text_crc`/`vd_repeat`, `GET_DEVICE`. Data-only-voice: `integration` job strict XPASS of G-1 on develop.
+- **Hot files touched:** none outside `sdr/` (tests, docs, `sdr/m17link_sdr/voice.py`).

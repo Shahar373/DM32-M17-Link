@@ -64,3 +64,13 @@ negligible by construction. The 1 MS/s difference (9.1 to 10.0 %) and the +6 % i
 after the other on a shared CI-class container while other jobs were active (the baseline column moved similarly). It is **not** a
 measured regression and not a clean measurement either; the Raspberry Pi 5 figure is still the PL-bench result of PR #35.
 Decode latency (frame to event) is unchanged: no buffering was added. HARDWARE: none.
+
+## Extended regression and the composite gate (this round)
+
+`sdr/tests/test_extended_regression.py` (SYNTHETIC IQ, HOST): successive voice calls over noise and digital-zero gaps (0.05 to 1.0 s),
+text/voice/text with digital silence, gain steps of -12/-6/+6/+12 dB between calls and +6 dB inside a call, a 2 s carrier before and
+after a call, an interrupted call, receiver restart between and inside calls, `discontinuity()` mid-call, block sizes from 1000 samples
+to a whole file, and synthetic vehicle fading (Rayleigh/Rician, 5 to 60 Hz Doppler, CNR 25 dB). Findings fixed: a corrupted frame
+number could inflate the loss count; blocks of seconds lost frames. Characterised, not fixed (no per-frame CRC in M17 voice): one
+`ok` voice frame with 5 wrong bits in 1995 at Rayleigh 5 Hz. `M17LINK_REQUIRE_REAL=1` makes real-implementation tests unskippable (see
+[RELIABLE_MESSAGING_INTERFACE.md](RELIABLE_MESSAGING_INTERFACE.md)).
