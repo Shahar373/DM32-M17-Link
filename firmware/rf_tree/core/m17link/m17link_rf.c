@@ -387,7 +387,11 @@ void m17link_host_start(void)
 
 bool m17link_host_gateway(void)
 {
+#if M17L_GW_META	// the role exists only with the gateway metadata (CONFIG_M17LINK_GW_META)
 	return m17l_port_host_role(&port) == M17L_ROLE_GATEWAY;
+#else
+	return false;
+#endif
 }
 
 // ---- UI -------------------------------------------------------------------------------------------------------------
