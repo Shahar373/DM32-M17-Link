@@ -43,6 +43,13 @@ def make_rx_source(cfg: Config):
     raise RadioError(f"unknown rx_source {s.rx_source}")
 
 
+
+def _vd_repeats(cfg) -> str:
+    """"report" (a repeated text is delivered so it is acknowledged again) only when reliable messaging may use this backend."""
+    r = cfg.messaging.reliable
+    return "report" if r.enabled and r.allow_physical else "suppress"
+
+
 class SplitSdrBackend(RadioBackend):
     kind = "split_sdr"
     physical = True
@@ -88,7 +95,8 @@ class SplitSdrBackend(RadioBackend):
         self.demod = M17Demodulator(s.rx_sample_rate, s.rx_lo_offset_hz, self._emit,
                                     frequency_hz=self.cfg.radio.frequency_hz, receiver=self.cfg.radio.receiver,
                                     on_fallback=receiver_fallback,
-                                    floor_estimator=self.cfg.radio.floor_estimator)
+                                    floor_estimator=self.cfg.radio.floor_estimator,
+                                    vd_repeats=_vd_repeats(self.cfg))
         self.mod = M17Modulator(self.cfg.radio.pluto.sample_rate, 0.0, self.cfg.radio.can)
         try:
             await asyncio.to_thread(self.tx.open)

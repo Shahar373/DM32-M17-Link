@@ -61,6 +61,13 @@ def load_adi():
     return adi
 
 
+
+def _vd_repeats(cfg) -> str:
+    """"report" (a repeated text is delivered so it is acknowledged again) only when reliable messaging may use this backend."""
+    r = cfg.messaging.reliable
+    return "report" if r.enabled and r.allow_physical else "suppress"
+
+
 class PlutoDevice:
     """The device side: open, configure, read, write. Separate from the backend so the split-SDR backend reuses it
     for TX only."""
@@ -236,7 +243,8 @@ class PlutoBackend(RadioBackend):
             self.demod.close()
         self.demod = M17Demodulator(p.sample_rate, p.lo_offset_hz, self._emit, frequency_hz=self.cfg.radio.frequency_hz,
                                     receiver=self.cfg.radio.receiver, on_fallback=receiver_fallback,
-                                    floor_estimator=self.cfg.radio.floor_estimator)
+                                    floor_estimator=self.cfg.radio.floor_estimator,
+                                    vd_repeats=_vd_repeats(self.cfg))
 
     def _run(self) -> None:
         backoff = self.cfg.radio.reconnect_backoff_s

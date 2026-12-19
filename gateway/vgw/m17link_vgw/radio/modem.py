@@ -299,7 +299,8 @@ class M17Demodulator:
     def __init__(self, rate: float, offset_hz: float, on_frame: Callable[[RxFrame], None], *,
                  label: str = "LIVE", frequency_hz: float | None = None, simulated: bool = False,
                  conceal: str = "repeat_then_mute", receiver: str = "baseline",
-                 on_fallback: Callable[[dict], None] | None = None, floor_estimator: str = "default"):
+                 on_fallback: Callable[[dict], None] | None = None, floor_estimator: str = "default",
+                 vd_repeats: str = "suppress"):
         if receiver not in RECEIVERS:
             raise ValueError(f"receiver must be one of {RECEIVERS}, not {receiver!r}")
         self.on_frame = on_frame
@@ -310,6 +311,8 @@ class M17Demodulator:
         self.conceal = conceal
         self._kw = dict(label=label, frequency_hz=frequency_hz, on_message=self._msg, on_event=self._event,
                         on_location=self._loc)
+        self.vd_repeats_requested = vd_repeats     # "report": a text heard again is delivered (vd_repeat) so it is acknowledged again
+        self.vd_repeats_active = "suppress"
         self.ack_rx_supported = False         # the active receiver hands over VD receipts (R-SDR-1)
         self.acks_heard = 0
         self._lsf: dict | None = None
@@ -348,13 +351,7 @@ class M17Demodulator:
                         else:
                             self.floor_estimator_note = (f"floor_estimator={floor_estimator!r} requested, but this "
                                                          "m17link_sdr's ModemReceiver has no such parameter: ignored")
-                    import inspect
-                    try:
-                        if "on_ack" in inspect.signature(parts["ModemReceiver"]).parameters:
-                            extra["on_ack"] = self._ack               # R-SDR-1: this m17link_sdr hands over VD type 6
-                            self.ack_rx_supported = True
-                    except (TypeError, ValueError):
-                        pass
+                    extra |= self._reliable_kw(parts["ModemReceiver"])
                     self.rx = parts["ModemReceiver"](rate, offset_hz, **self._kw, **extra)
                     self.voice = parts["VoiceAssembler"](on_stream=self._voice_done,
                                                          clock=lambda: self.rx.n_out / self.rx.rate)
@@ -368,12 +365,35 @@ class M17Demodulator:
         if self._parts is None:
             self._make_baseline()
 
+    def _reliable_kw(self, cls) -> dict:
+        """R-SDR-1 (m17link_sdr contract v1.4): ``on_ack`` (a standalone VD ACK, type 6) and ``vd_repeats="report"`` are
+        keyword arguments of ``decoder.Decoder``; ``ModemReceiver`` passes unknown keywords on to it. Feature detection
+        only: an SDR without them leaves the receipts unsupported (``ack_rx_supported`` False) and changes nothing."""
+        import inspect
+        want = {}
+        try:
+            names = set(inspect.signature(cls).parameters)
+            var_kw = any(p.kind is p.VAR_KEYWORD for p in inspect.signature(cls).parameters.values())
+            if var_kw:                               # ModemReceiver(**decoder_kw): look at the Decoder it builds
+                from m17link_sdr.decoder import Decoder
+                names |= set(inspect.signature(Decoder).parameters)
+        except (TypeError, ValueError, ImportError):
+            names = set()
+        self.ack_rx_supported = "on_ack" in names
+        self.vd_repeats_active = "suppress"
+        if self.ack_rx_supported:
+            want["on_ack"] = self._ack
+            if self.vd_repeats_requested == "report" and "vd_repeats" in names:
+                want["vd_repeats"] = "report"
+                self.vd_repeats_active = "report"
+        return want
+
     def _make_baseline(self) -> None:
         from m17link_sdr.decoder import Decoder
         self._parts = None
         self.ack_rx_supported = False
         self.rx = self.voice = self.activity = None
-        self.dec = Decoder(self.rate, self.offset_hz, **self._kw)
+        self.dec = Decoder(self.rate, self.offset_hz, **self._kw, **self._reliable_kw(Decoder))
 
     def _fallback(self, reason: str) -> None:
         self.fallbacks += 1
@@ -437,8 +457,11 @@ class M17Demodulator:
             return                         # legacy path: VD text inside a 1600 stream goes with the voice (data half)
         # SDR path: the assembler returns Codec 2 bits only, so VD text riding on a 1600 stream is a text message
         if m.vd_id is not None and m.kind == "vd_packet":
-            self.on_frame(RxFrame("text", m.src, m.dst, text=m.text, vd_id=m.vd_id,
+            # contract v1.4: the VD DST (who the text is for) replaces the LSF destination for addressing, the message's own
+            # CRC-16 is the duplicate key, and vd_repeat says that the same text was heard in an earlier transmission
+            self.on_frame(RxFrame("text", m.src, getattr(m, "vd_dst", None) or m.dst, text=m.text, vd_id=m.vd_id,
                                   ackreq=bool(getattr(m, "vd_ack_requested", False)),
+                                  text_crc=getattr(m, "vd_crc", None), vd_repeat=bool(getattr(m, "vd_repeat", False)),
                                   payload=bytes.fromhex(m.payload_hex or ""),
                                   signal=self._sig(m.level_dbfs, m.above_floor_db), rx_time=m.t_wall, can=m.can,
                                   simulated=self.simulated, raw_id=m.id))
@@ -452,7 +475,10 @@ class M17Demodulator:
         ``a.result`` (0/1/2). It is handed over as an ``ack`` frame with ``ack_for`` = the id acknowledged; the Gateway
         matches it to a message it sent to that station with that id, and ignores anything else."""
         self.acks_heard += 1
-        self.on_frame(RxFrame("ack", a.src, a.dst, ack_for=int(a.acked_id), ack_result=int(a.result),
+        # the station being acknowledged is the ACK's VD DST (the LSF destination when the sender set none)
+        self.on_frame(RxFrame("ack", a.src, getattr(a, "vd_dst", None) or a.dst, ack_for=int(a.acked_id), ack_result=int(a.result),
+                              vd_id=getattr(a, "wire_id", None), text_crc=getattr(a, "crc", None),
+                              ack_duplicate=bool(getattr(a, "duplicate", False)),
                               signal=self._sig(getattr(a, "level_dbfs", None), getattr(a, "above_floor_db", None)),
                               rx_time=getattr(a, "t_wall", None) or time.time(), simulated=self.simulated,
                               raw_id=getattr(a, "id", "") or f"vdack:{a.src}:{a.acked_id}:{self.acks_heard}"))

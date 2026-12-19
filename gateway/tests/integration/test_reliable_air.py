@@ -203,19 +203,15 @@ async def test_the_gateways_vd_text_is_decoded_by_the_real_sdr_with_id_and_ackre
     assert [(h.src, h.dst, h.text, h.vd_id, h.ackreq) for h in heard] == [(GW, PEER, "Meet at 6", f.vd_id, True)]
 
 
-def test_the_real_sdr_decoder_does_not_hand_over_receipts_yet():
-    """R-SDR-1 is open: the SDR's ModemReceiver rejects VD type 6 and has no ``on_ack``. When that changes this test fails on
-    purpose: replace the mocked hand-over in ``AirBackend.send_receipt`` by the real one and delete this test."""
-    import inspect
+HAS_REAL_ACKS = "on_ack" in __import__("inspect").signature(__import__("m17link_sdr.decoder", fromlist=["Decoder"]).Decoder).parameters
 
-    from m17link_sdr.modem_rx import ModemReceiver
-    supported = "on_ack" in inspect.signature(ModemReceiver).parameters
-    if supported:
-        pytest.fail("m17link_sdr now has ModemReceiver(on_ack=...): wire the real hand-over (R-SDR-1 is answered)")
+
+@pytest.mark.skipif(HAS_REAL_ACKS, reason="this m17link_sdr has the reliable interface (PR #48): test_reliable_sdr_real.py covers it")
+def test_an_sdr_without_the_reliable_interface_hands_over_nothing():
+    """Before PR #48 the SDR rejects VD type 6 and has no ``on_ack``: the Gateway must see no receipt and say so (unsupported)."""
     be_frame = type("F", (), dict(kind="ack", vd_id=77, dst=PEER, src=GW, payload=bytes([0]), text=None, ackreq=False))()
     mod = M17Modulator(RATE, OFF)
-    rx_got = AirBackend.decode_with_real_sdr(mod.iq(mod.frame_baseband(be_frame)))
-    assert rx_got == []                                                                 # nothing is handed over today
+    assert AirBackend.decode_with_real_sdr(mod.iq(mod.frame_baseband(be_frame))) == []
 
 
 # ---- ACK timing and loss ----------------------------------------------------------------------------------------------
@@ -379,6 +375,8 @@ async def test_a_physical_backend_without_the_interfaces_falls_back_to_plain_sms
     from m17link_vgw.radio.pluto import PlutoBackend
     monkeypatch.setitem(sys.modules, "adi", fake_adi_module())
     for allow, why in ((False, "allow_physical"), (True, "R-SDR-1")):
+        if allow and HAS_REAL_ACKS:
+            continue                                  # with the PR #48 interface this combination is "gateway" (adapter tests)
         cfg = make_cfg(f"phys{allow}", radio={"backend": "pluto", "tx_enabled": True,
                                               "pluto": {"sample_rate": 1_000_000, "lo_offset_hz": 100_000, "tx_attenuation_db": -30.0}},
                        messaging={"reliable": {"enabled": True, "allow_physical": allow}})

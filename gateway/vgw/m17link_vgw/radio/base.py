@@ -143,6 +143,8 @@ class RxFrame:
     ack_result: int | None = None            # VD ACK result: 0 ok, 1 duplicate, 2 rejected
     ackreq: bool = False                     # a VD text that asks for a receipt
     text_crc: int | None = None              # the VD message's own CRC-16 (duplicate key, contract section 4)
+    vd_repeat: bool = False                  # a VD text heard before in an earlier transmission (vd_repeats="report")
+    ack_duplicate: bool = False              # informational: the same ACK was heard before (it is still delivered)
     battery_pct: float | None = None
     signal: SignalReport = field(default_factory=SignalReport)
     rx_time: float = field(default_factory=time.time)

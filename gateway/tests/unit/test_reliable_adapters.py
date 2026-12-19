@@ -3,6 +3,7 @@
 device and mocked SDR hand-over (SIMULATION / SYNTHETIC; no hardware)."""
 from __future__ import annotations
 
+import inspect
 import sys
 
 import numpy as np
@@ -14,6 +15,9 @@ from m17link_vgw.radio import modem
 from m17link_vgw.radio.base import TxFrame
 from m17link_vgw.radio.modem import M17Demodulator, M17Modulator, vd_raw
 from m17link_vgw.radio.pluto import TX_SCALE, PlutoBackend
+
+
+HAS_REAL_ACKS = "on_ack" in inspect.signature(__import__("m17link_sdr.decoder", fromlist=["Decoder"]).Decoder).parameters
 
 
 class _Msg:
@@ -53,7 +57,7 @@ def _fake_receiver():
 def test_demodulator_adapter_detects_on_ack_and_hands_over_receipts(monkeypatch):
     got = []
     dem = M17Demodulator(250_000.0, 50_000.0, got.append, receiver="modem", simulated=True)
-    assert dem.ack_rx_supported is False                         # today's real SDR: no on_ack
+    assert dem.ack_rx_supported is HAS_REAL_ACKS                 # the real SDR: on_ack only with contract v1.4 (PR #48)
     parts = modem.sdr_modem_parts()
     monkeypatch.setattr(modem, "sdr_modem_parts", lambda: {**parts, "ModemReceiver": _fake_receiver()})
     dem = M17Demodulator(250_000.0, 50_000.0, got.append, receiver="modem", simulated=True)
@@ -113,3 +117,22 @@ def test_dm32_stays_plain_and_says_why(make_cfg):
     be = Dm32SerialBackend(make_cfg("dm", radio={"backend": "dm32"}))
     c = be.capabilities()
     assert c.reliable_owner == "none" and "Q1" in c.reliable_reason
+
+
+async def test_pluto_with_the_real_sdr_interface_is_gateway_owned_only_when_allowed(make_cfg, monkeypatch):
+    """Real m17link_sdr (PR #48 interface present): allow_physical + open TX -> "gateway"; without allow_physical -> "none"."""
+    if not HAS_REAL_ACKS:
+        pytest.skip("this m17link_sdr has no reliable interface")
+    monkeypatch.setitem(sys.modules, "adi", fake_adi_module())
+    for allow, owner in ((False, "none"), (True, "gateway")):
+        cfg = make_cfg(f"real{allow}", radio={"backend": "pluto", "tx_enabled": True, "receiver": "modem",
+                                              "pluto": {"sample_rate": 1_000_000, "lo_offset_hz": 100_000, "tx_attenuation_db": -30.0}},
+                       messaging={"reliable": {"enabled": True, "allow_physical": allow}})
+        be = PlutoBackend(cfg)
+        await be.start()
+        try:
+            await wait_for(lambda: be.state == "connected", what="connected")
+            assert be.capabilities().reliable_owner == owner
+            assert be.demod.vd_repeats_active == ("report" if allow else "suppress")
+        finally:
+            await be.stop()
