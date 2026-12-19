@@ -144,9 +144,9 @@ typedef struct {
     uint32_t last_rx_lo, last_rx_hi, last_rx_at;
     /* the latest M17Link receipt (VD ack) addressed to this radio's station, as received, same seqcount rule */
     volatile uint32_t rxack_seq;
-    uint32_t rxack_lo, rxack_hi, rxack_at;
-    uint16_t rxack_id;
-    uint8_t rxack_result;
+    volatile uint32_t rxack_lo, rxack_hi, rxack_at;   /* volatile: the seqcount reader must not see them reordered across rxack_seq */
+    volatile uint16_t rxack_id;
+    volatile uint8_t rxack_result;
 #endif
 } m17l_port_t;
 

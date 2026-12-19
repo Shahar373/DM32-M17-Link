@@ -444,6 +444,9 @@ static void test_result_ownership(uint64_t me)
         body[30 + sizeof td - 2] = (uint8_t)(c >> 8); body[30 + sizeof td - 1] = (uint8_t)c;
         send(&X, 1, 0, body, 30 + sizeof td);
         CHECK(X.packet_vd_type == 1 && X.packet_vd_id == 0x1234 && X.packet_result == M17_TNC_RESULT_PACKET_QUEUED);
+        /* packet_id is a byte and wraps through 0; 'a host packet exists' must not depend on it (reviewer finding) */
+        for (int i = 0, todo = 256 - X.packet_id; i < todo; i++) send(&X, 1, 0, body, 30 + sizeof td);
+        CHECK(X.packet_id == 0 && X.packet_any && X.packet_vd_id == 0x1234);
     }
 
     /* the next stream gets a new id and a clean drop count; aborted mid-stream -> ABORTED for that id only */

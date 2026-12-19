@@ -92,7 +92,7 @@ void m17l_role_status(const m17l_role_t *r, const m17l_port_t *port, const m17l_
     }
 #endif
 
-    if (port->tnc.packet_id != 0) {                  /* the latest packet the host sent, with the message it carried */
+    if (port->tnc.packet_any) {                  /* the latest packet the host sent, with the message it carried */
         o->valid |= M17L_GWS_V_HOSTTX;
         o->host_pkt_id = port->tnc.packet_id;
         o->host_pkt_result = port->tnc.packet_result;

@@ -98,6 +98,7 @@ class SimulatedTNC:
         self.host_role_lost = 0
         self.host_pkt = (0, 0, 0, 0, 0)   # packet_id, result, refusal, vd_type, vd_id of the latest host packet
         self._pkt_n = 0
+        self.host_pkt_any = False
         self.rxack = None                  # (acked_id, result, src, time) of the latest receipt for this station
 
     # ---- host side -------------------------------------------------------
@@ -152,7 +153,7 @@ class SimulatedTNC:
         c = self.counters
         valid = G.V_SESSION | G.V_COUNTERS | G.V_CHANNEL | G.V_INHIBIT | G.V_HOSTROLE | G.V_OWNER
         age = G.AGE_UNKNOWN
-        if self.host_pkt[0]:
+        if self.host_pkt_any:
             valid |= G.V_HOSTTX
         rxack = (0xFF, 0, 0, G.AGE_UNKNOWN)
         if self.rxack:
@@ -329,12 +330,14 @@ class SimulatedTNC:
 
     def _tx_packet(self, lsf: bytes, type_and_data: bytes) -> None:
         nframes = (len(type_and_data) + 2 + 24) // 25
-        self._pkt_n = (self._pkt_n % 255) + 1
+        self._pkt_n = (self._pkt_n + 1) & 0xFF            # wraps through 0 like the radio's counter
         vd = (type_and_data[2], int.from_bytes(type_and_data[4:6], "big")) \
             if len(type_and_data) >= 6 and type_and_data[0] == 0 and type_and_data[1] == 0xD1 else (0, 0)
         if not self._tx_allowed((nframes + 3) * FRAME_SECONDS):
-            self.host_pkt = (self._pkt_n, 6, 1, *vd)          # REFUSED (not armed): never sent
+            self.host_pkt_any = True
+            self.host_pkt = (self._pkt_n, 6, 1, *vd)      # REFUSED (not armed): never sent
             return
+        self.host_pkt_any = True
         self.host_pkt = (self._pkt_n, 8, 0, *vd)              # handed to the TX pipeline (not "aired")
         n = (nframes + 3) * 192
         out = (C.c_int8 * n)()

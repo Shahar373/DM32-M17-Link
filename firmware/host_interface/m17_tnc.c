@@ -101,6 +101,7 @@ static void packet_result(m17_tnc_t *t, uint8_t result, uint8_t refusal)
 {
     set_result(t, result, refusal);
     t->packet_id++;
+    t->packet_any = true;
     t->packet_result = result;
     t->packet_refusal = refusal;
     t->packet_vd_type = t->pend_vd_type;      /* the identity of the packet this result is for */
