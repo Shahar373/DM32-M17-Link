@@ -84,6 +84,38 @@ class Message:
     vd_ack_requested: bool = False
     crc: str = "valid"
     frequency_hz: float | None = None
+    # reliable-messaging interface (contract v1.4): the message's own wire facts, passed on unchanged
+    vd_crc: int | None = None         # the VD message's own CRC-16 (the duplicate key of PR #40 section 4)
+    vd_dst: str | None = None         # the VD DST field (who the message is for) when the sender set DST, else None
+    vd_repeat: bool = False           # heard before (same source, id, type and CRC); only set when vd_repeats="report"
+
+    def to_dict(self) -> dict:
+        return dataclasses.asdict(self)
+
+
+@dataclasses.dataclass
+class AckReport:
+    """A standalone VD ACK (type 6) heard on the air: ``acked_id`` and ``result`` exactly as the sender put them.
+
+    Nothing here decides anything. The SDR layer does not match an ACK to a message, does not time one out and never
+    repeats a transmission: the retry owner is the Gateway (or the radio's firmware), see
+    ``sdr/docs/RELIABLE_MESSAGING_INTERFACE.md``. ``duplicate`` only says that the same (source, acked_id, result, CRC)
+    was heard before in this decoder's memory; the ACK is still delivered, whatever its age (a late ACK is valid)."""
+    id: str
+    kind: str                 # "vd_packet" | "vd_stream"
+    src: str                  # LSF source: who acknowledges
+    dst: str                  # LSF destination
+    vd_dst: str | None        # the VD DST field (the station being acknowledged), None when not set
+    wire_id: int              # the ACK message's own VD id
+    acked_id: int             # the id of the message it acknowledges
+    result: int               # 0 ok, 1 duplicate, 2 rejected (other values are kept as received)
+    crc: int                  # the ACK message's own CRC-16
+    label: str
+    t_wall: float
+    sample: int
+    duplicate: bool = False
+    level_dbfs: float | None = None
+    frequency_hz: float | None = None
 
     def to_dict(self) -> dict:
         return dataclasses.asdict(self)
@@ -129,7 +161,7 @@ class Stages:
              "packet_validated", "packet_no_session_lsf", "stream_trusted", "stream_voice_data", "lsf_expired",
              "nonfinite_samples",
              # Phase 16: location reports decoded (never forwarded to Telegram)
-             "location_decoded"]
+             "location_decoded", "ack_decoded", "ack_duplicate", "vd_repeat_reported"]
 
     # what each counter means, for the session summary and the Studio monitor
     CANDIDATE = ("m17_sync", "packet_received", "stream_frames")
@@ -232,7 +264,9 @@ class Decoder:
     def __init__(self, rate: float, tune_offset_hz: float, *, label: str = "LIVE", invert: bool = False,
                  frequency_hz: float | None = None, rf_detect_db: float = 10.0, on_message=None, on_event=None,
                  on_location=None, decode_location: bool = True, location_format_b: bool = False,
-                 channel_bw_hz: float = 0.0, measure_level: bool = True):
+                 channel_bw_hz: float = 0.0, measure_level: bool = True, on_ack=None, vd_repeats: str = "suppress"):
+        if vd_repeats not in ("suppress", "report"):
+            raise ValueError("vd_repeats must be 'suppress' or 'report'")
         if rate < 48_000:
             raise ValueError(f"sample rate {rate:.0f} S/s is below the 48000 S/s minimum")
         if abs(tune_offset_hz) > rate / 2 - 7_000:
@@ -245,6 +279,14 @@ class Decoder:
         self.rf_detect_db = rf_detect_db
         self.on_message, self.on_event = on_message, on_event
         self.on_location = on_location
+        self.on_ack = on_ack                 # called with an AckReport for each standalone VD ACK (type 6)
+        # "suppress" (default, the behaviour before contract v1.4): a VD text heard again within vdata.DEDUP_MS is dropped.
+        # "report": it is delivered again with vd_repeat=True so the Gateway can acknowledge it again (a lost ACK
+        # makes the sender repeat; PR #40 section 4: the receiver shows it once but acknowledges every copy).
+        self.vd_repeats = vd_repeats
+        self._ack_seen: dict[tuple, float] = {}
+        self._vd_rep: dict[tuple, tuple] = {}          # report mode: (src, id, type, crc) -> (time, transmission serial)
+        self._tx_serial = 0
         self.decode_location, self.location_format_b = decode_location, location_format_b
         self._meta_seen: dict[tuple, float] = {}       # (src, META bytes) -> time: one report per transmission
         self.stages = Stages()
@@ -328,6 +370,7 @@ class Decoder:
             if d.get("crc_ok"):
                 self.stages.inc("lsf_valid")
                 self._tx = lsf_fields(bytes.fromhex(d["lsf"])) | {"lsf_hex": d["lsf"], "sample": d.get("sample", 0)}
+                self._tx_serial += 1          # one LSF = one transmission (a retry has the identical LSF bytes)
                 self._meta_gnss(self._tx)
             else:
                 self.stages.inc("lsf_fail")
@@ -340,6 +383,8 @@ class Decoder:
                 prev = self._tx if self._tx is not None and self._tx.get("lsf_hex") == own else None
                 self._tx = (lsf_fields(bytes.fromhex(own)) | {"lsf_hex": own,
                             "sample": prev["sample"] if prev else d.get("sample", 0)} if own else None)
+                if own and prev is None:
+                    self._tx_serial += 1
             if d.get("crc_ok"):
                 self.stages.inc("crc_valid")
                 self._packet(bytes.fromhex(d["data"]), d.get("sample", 0))
@@ -365,17 +410,36 @@ class Decoder:
             self.stages.inc("duplicates")
             return
         self._recent.append((key, gs))
+        vd_repeat = False
+        vcrc = int.from_bytes(payload[-2:], "big") if vd is not None else None   # the VD CRC-16 as sent
         if vd is not None:
             # the same VD message (same sender and message number) heard again, e.g. the 1600 route's second copy
             # or a resend: one notification (vdata.DEDUP_MS, as the firmware's own receiver)
             now = time.time()
             self._vd_seen = {k: v for k, v in self._vd_seen.items() if now - v < vdata.DEDUP_MS / 1000}
-            vk = (t["src_raw"], vd.id, vd.type)
-            if vk in self._vd_seen:
+            self._vd_rep = {k: v for k, v in self._vd_rep.items() if now - v[0] < vdata.DEDUP_MS / 1000}
+            if self.vd_repeats == "report":
+                # contract v1.4: key = source, id, type AND the message's own CRC (PR #40 section 4). A copy heard in
+                # the SAME transmission (the 1600 route repeats a message) is still dropped; a copy in a LATER one is
+                # delivered, flagged vd_repeat, so the Gateway can acknowledge it again. A restarted sender that reuses
+                # an id for a different text has another CRC and is a new message.
+                vk = (t["src_raw"], vd.id, vd.type, vcrc)
+                prev = self._vd_rep.get(vk)
+                if prev is not None and prev[1] == self._tx_serial:
+                    self._vd_rep[vk] = (now, self._tx_serial)
+                    self.stages.inc("duplicates")
+                    return
+                vd_repeat = prev is not None
+                self._vd_rep[vk] = (now, self._tx_serial)
+                if vd_repeat:
+                    self.stages.inc("vd_repeat_reported")
+            else:
+                vk = (t["src_raw"], vd.id, vd.type)
+                if vk in self._vd_seen:
+                    self._vd_seen[vk] = now
+                    self.stages.inc("duplicates")
+                    return
                 self._vd_seen[vk] = now
-                self.stages.inc("duplicates")
-                return
-            self._vd_seen[vk] = now
         start = t.get("sample", sample)
         dur48 = max(0, int(sample) - int(start)) + int(0.1 * 48000)
         # the C receiver counts 48 kS/s samples since this decoder generation began, as does the level meter's
@@ -385,11 +449,37 @@ class Decoder:
         m = Message(id=uuid.uuid4().hex[:12], kind=kind, src=t["src"], dst=t["dst"], can=t["can"], text=text,
                     payload_hex=payload.hex(), label=self.label, t_wall=time.time(), block_wall=self._block_wall,
                     sample=gs, level_dbfs=dbfs, above_floor_db=above, frequency_hz=self.frequency_hz,
-                    vd_id=vd.id if vd else None, vd_ack_requested=bool(vd and vd.flags & vdata.F_ACKREQ))
+                    vd_id=vd.id if vd else None, vd_ack_requested=bool(vd and vd.flags & vdata.F_ACKREQ),
+                    vd_crc=vcrc,
+                    vd_dst=callsign(vd.dst) if vd is not None and vd.flags & vdata.F_DST else None,
+                    vd_repeat=vd_repeat)
         self.stages.inc("message_decoded")
         self.last_message = m
         if self.on_message:
             self.on_message(m)
+
+    def _ack(self, m, kind: str, sample: int, raw: bytes) -> None:
+        """A standalone VD ACK: validated by vdata.decode (magic, CRC, body), passed on with every field unchanged."""
+        t = self._tx
+        if len(m.body) != 3:
+            self.stages.reject("VD ack: bad body")
+            return
+        acked, result = m.as_ack()
+        crc = int.from_bytes(raw[-2:], "big")        # the CRC as sent (decode() verified it)
+        now = time.time()
+        self._ack_seen = {k: v for k, v in self._ack_seen.items() if now - v < vdata.DEDUP_MS / 1000}
+        key = (t["src_raw"], acked, result, crc, m.dst)
+        dup = key in self._ack_seen
+        self._ack_seen[key] = now
+        self.stages.inc("ack_decoded")
+        if dup:
+            self.stages.inc("ack_duplicate")
+        if self.on_ack:
+            self.on_ack(AckReport(
+                id=uuid.uuid4().hex[:12], kind=kind, src=t["src"], dst=t["dst"],
+                vd_dst=callsign(m.dst) if m.flags & vdata.F_DST else None, wire_id=m.id, acked_id=acked, result=result,
+                crc=crc, label=self.label, t_wall=now, sample=self.gen * (1 << 48) + int(sample), duplicate=dup,
+                level_dbfs=self.level.last_dbfs, frequency_hz=self.frequency_hz))
 
     def _vd_repeat(self, vd) -> bool:
         """The same VD message (sender, message number, type) heard again within vdata.DEDUP_MS."""
@@ -481,6 +571,9 @@ class Decoder:
             if m.type == vdata.LOCATION and self.decode_location:
                 self._location(m, "vd_packet")
                 return
+            if m.type == vdata.ACK:
+                self._ack(m, "vd_packet", sample, raw)
+                return
             if m.type != vdata.TEXT:
                 self.stages.inc("unsupported")
                 self.stages.reject(f"VD type {m.type} is not text")
@@ -514,6 +607,9 @@ class Decoder:
             return
         if m.type == vdata.LOCATION and self.decode_location:
             self._location(m, "vd_stream")
+            return
+        if m.type == vdata.ACK:
+            self._ack(m, "vd_stream", d.get("sample", 0), m.encode())
             return
         if m.type != vdata.TEXT:
             self.stages.inc("unsupported")
