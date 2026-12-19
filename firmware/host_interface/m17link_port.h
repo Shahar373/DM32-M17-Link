@@ -45,6 +45,16 @@ extern "C" {
 #define M17L_RX_HOLD 1
 #endif
 #endif
+/* Device roles (docs/post-rc1/DEVICE_ROLES.md): read-only accessors for the Gateway status screen. Off: no code */
+#ifndef M17L_ROLE
+#if defined(CONFIG_M17LINK_ROLE)
+#define M17L_ROLE CONFIG_M17LINK_ROLE
+#elif defined(CONFIG_M17LINK_KISS)
+#define M17L_ROLE 0
+#else
+#define M17L_ROLE 1
+#endif
+#endif
 #define M17L_HOLD_GAP_MS 1000u         /* a held stream with no frame for this long is over (its end was lost) */
 #define M17L_HOLD_DRAIN_MS 2000u       /* after the last record: time for it to reach the host */
 #define M17L_HOLD_MAX_MS 300000u       /* a hold never lasts more than this past M17L_SESSION_MS of host silence */
@@ -91,6 +101,9 @@ typedef struct {
 #if M17L_RX_HOLD
     uint32_t session_holds;       /* the host went quiet during a reception: the session stayed open for it */
 #endif
+#if M17L_GW_META
+    uint32_t host_role_lost;      /* a session that had declared the gateway role ended: receipts are the radio's again */
+#endif
 } m17l_port_counters_t;
 
 typedef struct {
@@ -119,7 +132,20 @@ typedef struct {
     volatile uint32_t rx_seen_ms;  /* producer: the last record queued */
     bool held;                     /* host link task: the host is quiet, the session stays open only for RX */
 #endif
+#if M17L_ROLE
+    /* the station of the latest received LSF, for the Gateway status screen. Producer task writes, UI task reads,
+     * under a sequence counter (odd while writing) so a 32-bit CPU never shows half a callsign */
+    volatile uint32_t last_rx_seq;
+    uint32_t last_rx_lo, last_rx_hi, last_rx_at;
+#endif
 } m17l_port_t;
+
+#if M17L_ROLE
+/* The source of the latest received LSF and when (the port's own clock); false before the first one */
+bool m17l_port_last_rx(const m17l_port_t *p, uint64_t *src, uint32_t *at_ms);
+/* The capability word this build offers a host (M17L_CAP_*) */
+uint32_t m17l_port_caps(const m17l_port_t *p);
+#endif
 
 void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_t *cfg);
 

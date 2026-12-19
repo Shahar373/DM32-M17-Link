@@ -241,8 +241,43 @@ void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_
 /* ---- producer side ---- */
 bool m17l_port_session(const m17l_port_t *p) { return p->session; }
 
+#if M17L_ROLE
+/* LSF bytes 6..11 are the source, big-endian. Called before the session test: the screen shows what was heard even
+ * with no host on the cable */
+static void note_rx(m17l_port_t *p, const uint8_t lsf[30])
+{
+    uint64_t s = 0;
+    for (unsigned i = 6; i < 12; i++) s = (s << 8) | lsf[i];
+    p->last_rx_seq++;
+    p->last_rx_lo = (uint32_t)s;
+    p->last_rx_hi = (uint32_t)(s >> 32);
+    p->last_rx_at = now(p);
+    p->last_rx_seq++;
+}
+
+bool m17l_port_last_rx(const m17l_port_t *p, uint64_t *src, uint32_t *at_ms)
+{
+    for (unsigned tries = 0; tries < 4; tries++) {
+        uint32_t a = p->last_rx_seq;
+        if (a == 0) return false;
+        uint32_t lo = p->last_rx_lo, hi = p->last_rx_hi, at = p->last_rx_at;
+        if ((a & 1u) == 0 && a == p->last_rx_seq) {
+            *src = ((uint64_t)hi << 32) | lo;
+            *at_ms = at;
+            return true;
+        }
+    }
+    return false;
+}
+
+uint32_t m17l_port_caps(const m17l_port_t *p) { return p->tnc.cfg.capabilities; }
+#endif
+
 void m17l_port_rx_lsf(m17l_port_t *p, const uint8_t lsf[30])
 {
+#if M17L_ROLE
+    note_rx(p, lsf);
+#endif
     if (!p->session) { p->c.no_session_drops++; return; }
 #if M17L_RX_HOLD
     p->rx_seen_ms = now(p);
@@ -282,6 +317,9 @@ void m17l_port_rx_stream(m17l_port_t *p, uint8_t lich_cnt, const uint8_t chunk[5
 
 void m17l_port_rx_packet(m17l_port_t *p, const uint8_t lsf[30], const uint8_t *type_and_data, size_t len)
 {
+#if M17L_ROLE
+    note_rx(p, lsf);
+#endif
     if (!p->session) { p->c.no_session_drops++; return; }
     if (len == 0 || len > M17L_PACKET_MAX) return;
 #if M17L_RX_HOLD
@@ -473,6 +511,7 @@ void m17l_port_poll(m17l_port_t *p)
         p->session = false;                  /* host gone: stop queueing RX, and drop TX rights */
         ring_clear(p);
 #if M17L_GW_META
+        if (p->tnc.host_role != M17L_ROLE_NONE) p->c.host_role_lost++;   /* the radio acknowledges again, at once */
         p->tnc.host_role = M17L_ROLE_NONE;   /* a new host declares itself again */
         p->in_stream = p->meta_pending = false;
 #endif

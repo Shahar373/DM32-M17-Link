@@ -35,7 +35,7 @@ def _profiles():
 
 
 # m17link-preview-next is the RC1 Preview plus post-RC1 fixes (docs/phase27a/HEBREW_NOTIFICATION_BUG.md)
-PREVIEW_FAMILY = ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable", "m17link-preview-reliable-dataonly")
+PREVIEW_FAMILY = ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable", "m17link-preview-reliable-dataonly", "m17link-preview-reliable-roles")
 NEXT = ["CONFIG_M17LINK_OWN_M17_INBOX=y", "CONFIG_M17LINK_GW_META=y", "CONFIG_M17LINK_POSREP=y",
         "CONFIG_M17LINK_RX_HOLD=y", "CONFIG_M17LINK_HOST_TX_IDLE=y"]
 
@@ -107,6 +107,15 @@ def test_reliable_is_a_separate_profile():
     assert sorted(set(nx) - set(rl)) == ["M17LINK_PROFILE=m17link-preview-next"]
     for p in ("m17link-preview", "m17link-preview-next"):
         assert "CONFIG_M17LINK_RELIABLE" not in " ".join(_vars(p))
+
+
+def test_roles_is_a_separate_experimental_profile():
+    """overlay 1680: the Device role switch is in its own profile, on top of reliable; no other profile carries it"""
+    rl, ro = _vars("m17link-preview-reliable"), _vars("m17link-preview-reliable-roles")
+    assert sorted(set(ro) - set(rl)) == ["CONFIG_M17LINK_ROLE=y", "M17LINK_PROFILE=m17link-preview-reliable-roles"]
+    assert sorted(set(rl) - set(ro)) == ["M17LINK_PROFILE=m17link-preview-reliable"]
+    for p in ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable"):
+        assert "CONFIG_M17LINK_ROLE" not in " ".join(_vars(p))
 
 
 def test_dataonly_is_a_separate_experimental_profile():
