@@ -1,0 +1,90 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 The DM32-M17-Link Authors */
+/*
+ * Device role (experimental, docs/post-rc1/DEVICE_ROLES.md): HANDHELD, GATEWAY or PC / TERMINAL, one firmware image.
+ *
+ * A role is a label with consequences for the SCREENS and the telemetry only. It never authorizes transmission: host
+ * TX is still armed only by the operator through the existing question (m17l_port_confirm), and every existing gate
+ * (TX inhibit, channel, TOT, Remote TX, the 30 s host timeout) applies unchanged in every role.
+ *
+ *  - HANDHELD is the default and the only value after a power-up. The role is volatile: there is no approved
+ *    persistent storage for it in Preview, so it is never saved and never restored (an explicit gap, not a bug).
+ *  - A change of role drops host TX rights (disarm), cancels a pending question and aborts a host stream in flight.
+ *    It never arms anything, and no later event re-arms it.
+ *
+ * Pure C, no RTOS call. Host-tested (tests/unit/test_m17link_role.c).
+ */
+#ifndef M17LINK_ROLE_H
+#define M17LINK_ROLE_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "m17link_port.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#if M17L_ROLE
+
+enum { M17L_DEVROLE_HANDHELD = 0, M17L_DEVROLE_GATEWAY = 1, M17L_DEVROLE_PC = 2, M17L_DEVROLE_COUNT };
+
+typedef struct {
+    uint8_t role;                /* M17L_DEVROLE_*; HANDHELD at init */
+    uint32_t switches;           /* role changes since power-up */
+    uint32_t rights_dropped;     /* changes that found host TX armed or asked, and dropped it */
+    uint32_t streams_aborted;    /* changes that cut a host stream in flight */
+} m17l_role_t;
+
+void m17l_role_init(m17l_role_t *r);
+
+/* Select a role (any task that owns the port: the binding calls it from the host link task). False: not a role.
+ * Selecting the role already held changes nothing. Never arms, never transmits */
+bool m17l_role_set(m17l_role_t *r, m17l_port_t *port, uint8_t role);
+
+/* What the radio itself reports about its TX: the binding fills it from m17_tnc_radio_t (NULL: nothing reported) */
+typedef struct {
+    uint8_t valid;               /* M17_TNC_RS_* of the fields below */
+    bool channel_busy, rx_active, tx_inhibit, on_air;
+} m17l_role_radio_t;
+
+/* The Gateway status screen's snapshot. A field counts only with its M17L_GWS_V_* bit: without it the screen says
+ * UNKNOWN (never a default shown as a value) */
+enum {
+    M17L_GWS_V_SESSION = 1u << 0,    /* session, held, host_role, caps, auth */
+    M17L_GWS_V_CHANNEL = 1u << 1,    /* channel_busy, rx_active */
+    M17L_GWS_V_LAST_RX = 1u << 2,    /* last_rx_src, last_rx_age_ms */
+    M17L_GWS_V_COUNTERS = 1u << 3,   /* rx_*, tx_*, error counters */
+    M17L_GWS_V_INHIBIT = 1u << 4,    /* tx_inhibit */
+    M17L_GWS_V_HOSTROLE = 1u << 5,   /* host_role: only a build with the gateway metadata (CONFIG_M17LINK_GW_META) knows it */
+};
+enum { M17L_AUTH_NONE, M17L_AUTH_ASKED, M17L_AUTH_ARMED, M17L_AUTH_INHIBITED, M17L_AUTH_NO_SESSION };
+
+typedef struct {
+    uint8_t valid;               /* M17L_GWS_V_* */
+    uint8_t role;
+    bool session, held;          /* a host spoke KISS in the last 30 s / only a reception is being held for it */
+    uint8_t host_role;           /* M17L_ROLE_* the host declared in GET_INFO (0 none) */
+    uint32_t caps;               /* the capability word this build offers (M17L_CAP_*) */
+    uint8_t auth;                /* M17L_AUTH_*: the current authorization state of host TX */
+    bool channel_busy, rx_active, tx_inhibit;
+    uint64_t last_rx_src;        /* base-40 source of the latest received LSF */
+    uint32_t last_rx_age_ms;
+    uint32_t rx_lsf, rx_packets, rx_stream_frames, tx_packets, tx_streams;
+    uint32_t err_ring_drops, err_untrusted, err_tx_rejected, err_tx_refused, err_stream_aborts, err_protocol;
+    uint32_t role_switches, rights_dropped;
+} m17l_gwstat_t;
+
+void m17l_role_status(const m17l_role_t *r, const m17l_port_t *port, const m17l_role_radio_t *radio,
+                      uint32_t now_ms, m17l_gwstat_t *out);
+
+/* Text of a role for the screen and the logs */
+const char *m17l_role_name(uint8_t role);
+
+#endif /* M17L_ROLE */
+
+#ifdef __cplusplus
+}
+#endif
+#endif

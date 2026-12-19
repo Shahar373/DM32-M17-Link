@@ -17,6 +17,9 @@
 #include "hostlink/hostlink_view.h"	// the host link task's one copy of the radio view
 #include "ui/ui_nav.h"
 #include "m17link/m17link_port.h"
+#if CONFIG_M17LINK_ROLE
+#include "m17link/m17link_role_ui.h"
+#endif
 #include "hostlink/hostlink.h"
 #include "debuglink/dl_fmt.h"
 #include "hal_time.h"
@@ -50,6 +53,12 @@
 static m17l_port_t port;
 static volatile bool ui_disarm, ui_allow, ui_deny, ui_cancel;
 static uint8_t personality;
+#if CONFIG_M17LINK_ROLE
+// Device role (overlay 1680, EXPERIMENTAL): the role lives in RAM only and is Handheld after every power-up. The UI
+// task asks for a change, the host link task applies it (it owns the port), as for Disarm above
+static m17l_role_t role;
+static volatile uint8_t ui_role_req = 0xFF;
+#endif
 static uint32_t last_poll;
 static uint32_t cached_generation;
 static bool cached_inhibit;		// the radio refuses every TX now (station(), each poll)
@@ -298,6 +307,13 @@ static void poll(void)
 		ui_cancel = false;
 		m17l_port_abort(&port);
 	}
+#if CONFIG_M17LINK_ROLE
+	if (ui_role_req != 0xFF) {
+		uint8_t r = ui_role_req;
+		ui_role_req = 0xFF;
+		(void)m17l_role_set(&role, &port, r);	// drops host TX rights, a question and a stream; arms nothing
+	}
+#endif
 	if (ui_deny) {
 		ui_deny = false;
 		m17l_port_confirm(&port, false);
@@ -381,6 +397,9 @@ void m17link_host_start(void)
 	};
 
 	m17l_port_init(&port, &ops, &cfg);
+#if CONFIG_M17LINK_ROLE
+	m17l_role_init(&role);
+#endif
 	personality = M17LINK_PERSONALITY_M17;
 	hostlink_set_tnc(&tnc);
 }
@@ -393,6 +412,40 @@ bool m17link_host_gateway(void)
 	return false;
 #endif
 }
+
+#if CONFIG_M17LINK_ROLE
+// ---- Device role (UI task) ----------------------------------------------------------------------------------------
+// A snapshot of counters and radio state written by other tasks: the same one-poll-old reading the Host Link screen has
+bool m17r_svc_status(m17l_gwstat_t *out)
+{
+	m17_tnc_radio_t rs;
+	m17l_role_radio_t rr;
+
+	memset(&rs, 0, sizeof rs);
+	radio_status(NULL, &rs);
+	memset(&rr, 0, sizeof rr);
+	rr.valid = rs.valid;
+	rr.channel_busy = rs.channel_busy;
+	rr.rx_active = rs.rx_active;
+	rr.tx_inhibit = rs.inhibit;
+	m17l_role_status(&role, &port, &rr, hal_millis(), out);
+	if (ui_role_req != 0xFF && ui_role_req < M17L_DEVROLE_COUNT)
+		out->role = ui_role_req;	// asked, not yet applied by the host link task: show the operator's choice
+	return true;
+}
+
+bool m17r_svc_set_role(uint8_t r)
+{
+	if (r >= M17L_DEVROLE_COUNT)
+		return false;
+#if CONFIG_M17LINK_TX_GUARD
+	if (!ui_svc_m17link_local())	// only the radio's own keys, as for arming (a key injected over the debug link says no)
+		return false;
+#endif
+	ui_role_req = r;
+	return true;
+}
+#endif
 
 // ---- UI -------------------------------------------------------------------------------------------------------------
 void m17link_host_status(m17link_host_status_t *out)
