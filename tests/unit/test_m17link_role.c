@@ -257,6 +257,30 @@ int main(void)
     CHECK(strcmp(m17l_role_name(0), "HANDHELD") == 0 && strcmp(m17l_role_name(1), "GATEWAY") == 0 &&
           strcmp(m17l_role_name(2), "PC / TERMINAL") == 0 && strcmp(m17l_role_name(9), "UNKNOWN") == 0);
 
+    /* 14. GET_DEVICE record: a fixed vector shared with tests/sdk/test_gwsession.py (docs/protocol/GATEWAY_SESSION_V1.md) */
+    {
+        static const char GOLD[] = "01003f01020d0100001b7f0000a1b2c3d4000009c40000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b00030002";
+        m17l_gwstat_t g;
+        memset(&g, 0, sizeof g);
+        g.valid = M17L_GWS_V_SESSION | M17L_GWS_V_CHANNEL | M17L_GWS_V_LAST_RX | M17L_GWS_V_COUNTERS | M17L_GWS_V_INHIBIT | M17L_GWS_V_HOSTROLE;
+        g.role = M17L_DEVROLE_GATEWAY; g.auth = M17L_AUTH_ARMED; g.session = true; g.channel_busy = true; g.rx_active = true;
+        g.host_role = 1; g.caps = 0x1B7F; g.last_rx_src = 0xA1B2C3D4u; g.last_rx_age_ms = 2500;
+        g.rx_lsf = 1; g.rx_packets = 2; g.rx_stream_frames = 3; g.tx_packets = 4; g.tx_streams = 5;
+        g.err_ring_drops = 6; g.err_untrusted = 7; g.err_tx_rejected = 8; g.err_tx_refused = 9; g.err_stream_aborts = 10; g.err_protocol = 11;
+        g.role_switches = 3; g.rights_dropped = 2;
+        uint8_t rec[M17L_GWREC_LEN + 4];
+        CHECK(m17l_gwstat_encode(&g, rec, M17L_GWREC_LEN - 1) == 0);             /* too small: nothing written */
+        CHECK(m17l_gwstat_encode(&g, rec, sizeof rec) == M17L_GWREC_LEN);
+        char hex[2 * M17L_GWREC_LEN + 1];
+        for (size_t i = 0; i < M17L_GWREC_LEN; i++) snprintf(hex + 2 * i, 3, "%02x", rec[i]);
+        CHECK(strcmp(hex, GOLD) == 0);
+        m17l_gwstat_t d;
+        CHECK(m17l_gwstat_decode(rec, M17L_GWREC_LEN, &d) && d.role == g.role && d.auth == g.auth && d.caps == g.caps &&
+              d.last_rx_src == g.last_rx_src && d.err_protocol == 11 && d.rights_dropped == 2 && d.tx_streams == 5);
+        CHECK(!m17l_gwstat_decode(rec, M17L_GWREC_LEN - 1, &d));                 /* wrong length */
+        rec[0] = 2; CHECK(!m17l_gwstat_decode(rec, M17L_GWREC_LEN, &d));         /* unknown version: never guessed */
+    }
+
     printf("test_m17link_role: %d checks, %d failures; sizeof(m17l_role_t)=%zu sizeof(m17l_gwstat_t)=%zu\n", checks, fails,
            sizeof(m17l_role_t), sizeof(m17l_gwstat_t));
     return fails != 0;

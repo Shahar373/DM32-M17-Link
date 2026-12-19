@@ -176,6 +176,14 @@ static void hal_radio_status(void *ctx, m17_tnc_radio_t *out)
     p->ops.radio_status(p->ops.ctx, out);
 }
 
+#if M17L_ROLE
+static size_t hal_device_status(void *ctx, const uint8_t **out)
+{
+    m17l_port_t *p = ctx;
+    return p->ops.device_status(p->ops.ctx, out);
+}
+#endif
+
 static size_t hal_quick_get(void *ctx, const uint8_t **out)
 {
     m17l_port_t *p = ctx;
@@ -220,6 +228,13 @@ void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_
     } else {
         c.capabilities &= ~M17L_CAP_QUICK_REPLIES;
     }
+#if M17L_ROLE      /* the device status record is offered only when the binding supplies it */
+    c.capabilities &= ~M17L_CAP_DEVICE_STATUS;
+    if (ops->device_status) {
+        hal.device_status = hal_device_status;
+        c.capabilities |= M17L_CAP_DEVICE_STATUS;
+    }
+#endif
 #if M17L_GW_META   /* without it the binding never claims the bit: no code in images built as before */
     c.capabilities &= ~M17L_CAP_GATEWAY_META;
     if (ops->radio_status && ops->rx_rssi) c.capabilities |= M17L_CAP_GATEWAY_META;

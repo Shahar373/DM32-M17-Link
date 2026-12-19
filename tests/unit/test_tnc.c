@@ -28,7 +28,7 @@ static void tx_end(void *c, bool aborted) { (void)c; R.stream_end++; if (aborted
 static bool confirmed(void *c) { (void)c; return R.confirm; }
 static void polarity(void *c, bool r, bool t) { (void)c; R.rx_inv = r; R.tx_inv = t; }
 
-static const m17_tnc_hal_t HAL = {now_ms, host_write, tx_packet, tx_begin, tx_frame, tx_end, confirmed, polarity, NULL, NULL, NULL, NULL};
+static const m17_tnc_hal_t HAL = {now_ms, host_write, tx_packet, tx_begin, tx_frame, tx_end, confirmed, polarity, NULL, NULL, NULL, NULL, NULL};
 /* "N0CALL" in base-40 */
 static uint64_t enc(const char *s) { uint64_t v = 0; size_t n = strlen(s);
     for (size_t i = n; i-- > 0;) { char ch = s[i]; int k = ch >= 'A' && ch <= 'Z' ? ch - 'A' + 1 : ch >= '0' && ch <= '9' ? ch - '0' + 27 : ch == '-' ? 37 : ch == '/' ? 38 : 39; v = v * 40 + (uint64_t)k; } return v; }
@@ -569,6 +569,11 @@ static void test_quick_sync(uint64_t me)
     CHECK(!X.armed && R.packets == 0 && R.stream_begin == 0);
 }
 
+/* GET_DEVICE fake: the radio supplies a record, or none */
+static const uint8_t DEV_REC[4] = {1, 2, 3, 4};
+static struct { int calls; size_t n; } DEV = {0, sizeof DEV_REC};
+static size_t dev_status(void *c, const uint8_t **out) { (void)c; DEV.calls++; *out = DEV_REC; return DEV.n; }
+
 int main(void)
 {
     uint64_t me = enc("N0CALL");
@@ -726,5 +731,42 @@ int main(void)
     test_quick_sync(me);
 
     printf("tnc: %d checks, %d failures; sizeof(m17_tnc_t)=%zu bytes\n", checks, fails, sizeof(m17_tnc_t));
+    /* 13. GET_DEVICE (GATEWAY_SESSION_V1): cap gated, read only, exact length, answers only what the radio supplied */
+    {
+        m17_tnc_hal_t h = HAL;
+        m17_tnc_t T4; m17_tnc_config_t c4 = cfg;
+        c4.capabilities = ALLCAPS | M17L_CAP_DEVICE_STATUS;
+        /* a: no callback -> unknown opcode, even with the cap bit set */
+        m17_tnc_init(&T4, &h, &c4); R.out_len = 0;
+        ctl(&T4, M17L_OP_GET_DEVICE, NULL, 0);
+        k = out_frames(F, L, 16);
+        CHECK(k == 1 && F[0][6] == 0xFF && F[0][9] == M17L_ERR_UNKNOWN_OPCODE);
+        /* b: callback present but the cap bit off -> unknown opcode */
+        h.device_status = dev_status;
+        c4.capabilities = ALLCAPS;
+        m17_tnc_init(&T4, &h, &c4); R.out_len = 0;
+        ctl(&T4, M17L_OP_GET_DEVICE, NULL, 0);
+        k = out_frames(F, L, 16);
+        CHECK(k == 1 && F[0][6] == 0xFF && F[0][9] == M17L_ERR_UNKNOWN_OPCODE && DEV.calls == 0);
+        /* c: both -> the record, unchanged, and the radio's state is untouched */
+        c4.capabilities = ALLCAPS | M17L_CAP_DEVICE_STATUS;
+        m17_tnc_init(&T4, &h, &c4); R.out_len = 0;
+        ctl(&T4, M17L_OP_GET_DEVICE, NULL, 0);
+        k = out_frames(F, L, 16);
+        CHECK(k == 1 && F[0][6] == (M17L_OP_GET_DEVICE | 0x80) && L[0] == 8 + 4 && memcmp(F[0] + 8, DEV_REC, 4) == 0);
+        CHECK(!T4.armed && DEV.calls == 1);
+        /* d: an argument is a bad length and never reaches the radio */
+        uint8_t junk = 1; ctl(&T4, M17L_OP_GET_DEVICE, &junk, 1);
+        k = out_frames(F, L, 16);
+        CHECK(k == 1 && F[0][6] == 0xFF && F[0][9] == M17L_ERR_BAD_LENGTH && DEV.calls == 1);
+        /* e: nothing to report yet -> busy, not an invented record */
+        DEV.n = 0;
+        ctl(&T4, M17L_OP_GET_DEVICE, NULL, 0);
+        k = out_frames(F, L, 16);
+        CHECK(k == 1 && F[0][6] == 0xFF && F[0][9] == M17L_ERR_BUSY);
+        /* f: the cap bit and opcode match the documented numbers */
+        CHECK(M17L_OP_GET_DEVICE == 0x0A && M17L_CAP_DEVICE_STATUS == (1u << 13));
+    }
+
     return fails ? 1 : 0;
 }

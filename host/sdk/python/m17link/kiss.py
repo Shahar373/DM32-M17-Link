@@ -206,6 +206,9 @@ OP_PING, OP_GET_INFO, OP_GET_STATUS, OP_TX_DISARM, OP_TX_ARM_REQUEST, OP_SET_POL
 # without it answers ERR_UNKNOWN_OPCODE. QR_GET -> version, flags, set_seq, set_status, record;
 # QR_SET(record) -> status, set_seq. The codec and parser are in quick_replies.py
 OP_QR_GET, OP_QR_SET = 0x08, 0x09
+# Device status (capability DEVICE_STATUS, bit 13; experimental, docs/protocol/GATEWAY_SESSION_V1.md 3): read only.
+# GET_DEVICE -> the record gwsession.parse_record() reads. Firmware without the bit answers ERR_UNKNOWN_OPCODE
+OP_GET_DEVICE = 0x0A
 OP_ERROR = 0x7F
 ERR_NONE, ERR_UNKNOWN_OPCODE, ERR_BAD_LENGTH, ERR_NOT_ALLOWED, ERR_BUSY, ERR_VERSION = range(6)
 CAP_RX_STREAM, CAP_RX_PACKET, CAP_TX_STREAM, CAP_TX_PACKET = 1, 2, 4, 8
@@ -235,6 +238,7 @@ CAP_SESSION_HOLD = 1 << 11
 # Reliable messaging (capability RELIABLE, bit 12; post-RC1, KISS_INTERFACE.md 2.6): the radio repeats only the messages of
 # its own messenger. A packet the host sends is aired once and never repeated by the radio
 CAP_RELIABLE = 1 << 12
+CAP_DEVICE_STATUS = 1 << 13
 STATUS_V1_LEN = 27
 STATUS_EXT_VERSION = 1             # the oldest extension layout this parser accepts
 STATUS_EXT_LEN = 12                # v1: ext_version, flags, zero_fill u32, tx_completed u32, channel_can, last_refusal

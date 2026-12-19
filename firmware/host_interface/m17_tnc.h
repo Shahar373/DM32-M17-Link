@@ -118,6 +118,9 @@ typedef struct {
      * still pending, otherwise the m17l_quick_status_t of the check (0: accepted, *seq set) */
     size_t (*quick_get)(void *ctx, const uint8_t **out);
     uint8_t (*quick_set)(void *ctx, const uint8_t *rec, size_t len, uint8_t *seq);
+    /* optional (NULL: GET_DEVICE answers ERR_UNKNOWN_OPCODE, as older firmware): the device status record v1
+     * (GATEWAY_SESSION_V1.md 3) in a buffer the binding owns until the next call; its length, 0 if there is none */
+    size_t (*device_status)(void *ctx, const uint8_t **out);
 } m17_tnc_hal_t;
 
 #define M17_TNC_QR_BUSY 0xFEu
