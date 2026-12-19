@@ -92,6 +92,24 @@ void m17l_role_status(const m17l_role_t *r, const m17l_port_t *port, const m17l_
     }
 #endif
 
+    if (port->tnc.packet_id != 0) {                  /* the latest packet the host sent, with the message it carried */
+        o->valid |= M17L_GWS_V_HOSTTX;
+        o->host_pkt_id = port->tnc.packet_id;
+        o->host_pkt_result = port->tnc.packet_result;
+        o->host_pkt_refusal = port->tnc.packet_refusal;
+        o->host_pkt_vd_type = port->tnc.packet_vd_type;
+        o->host_pkt_vd_id = port->tnc.packet_vd_id;
+    }
+    {
+        uint64_t asrc; uint16_t aid; uint8_t ares; uint32_t aat;
+        if (m17l_port_last_rx_ack(port, &asrc, &aid, &ares, &aat)) {
+            o->valid |= M17L_GWS_V_RXACK;
+            o->rxack_src = asrc;
+            o->rxack_id = aid;
+            o->rxack_result = ares;
+            o->rxack_age_ms = (uint32_t)(now_ms - aat);
+        }
+    }
     uint64_t src;
     uint32_t at;
     if (m17l_port_last_rx(port, &src, &at)) {
@@ -146,6 +164,16 @@ size_t m17l_gwstat_encode(const m17l_gwstat_t *s, uint8_t *o, size_t cap)
     o[70] = s->link;
     o[71] = s->link_why;
     p16(o + 72, (uint16_t)(s->host_role_lost > 0xFFFFu ? 0xFFFFu : s->host_role_lost));
+    /* identity block: valid bits HOSTTX and RXACK */
+    o[74] = s->host_pkt_id;
+    o[75] = s->host_pkt_result;
+    o[76] = s->host_pkt_refusal;
+    o[77] = s->host_pkt_vd_type;
+    p16(o + 78, s->host_pkt_vd_id);
+    o[80] = (s->valid & M17L_GWS_V_RXACK) ? s->rxack_result : 0xFFu;
+    p16(o + 81, s->rxack_id);
+    for (unsigned i = 0; i < 6; i++) o[83 + i] = (uint8_t)(s->rxack_src >> (40 - 8 * i));
+    p32(o + 89, (s->valid & M17L_GWS_V_RXACK) ? s->rxack_age_ms : M17L_GWREC_AGE_UNKNOWN);
     return M17L_GWREC_LEN;
 }
 
@@ -153,7 +181,7 @@ bool m17l_gwstat_decode(const uint8_t *in, size_t len, m17l_gwstat_t *s)
 {
     memset(s, 0, sizeof *s);
     if (len < M17L_GWREC_CORE || in[0] != M17L_GWREC_VERSION) return false;   /* a longer record of version 1 is read as 1 */
-    s->valid = (uint8_t)g16(in + 1);
+    s->valid = g16(in + 1);
     s->role = in[3];
     s->auth = in[4];
     s->session = (in[5] & F_SESSION) != 0;
@@ -171,13 +199,27 @@ bool m17l_gwstat_decode(const uint8_t *in, size_t len, m17l_gwstat_t *s)
     for (unsigned i = 0; i < 11; i++) *v[i] = g32(in + 21 + 4 * i);
     s->role_switches = g16(in + 65);
     s->rights_dropped = g16(in + 67);
-    if (len >= M17L_GWREC_LEN) {                     /* a shorter record (an older radio) has no ownership block */
+    if (len >= M17L_GWREC_OWNER) {                   /* a shorter record (an older radio) has no ownership block */
         s->ack_owner = in[69];
         s->link = in[70];
         s->link_why = in[71];
         s->host_role_lost = g16(in + 72);
     } else {
         s->valid &= (uint16_t)~M17L_GWS_V_OWNER;     /* UNKNOWN, never a default shown as a value */
+    }
+    if (len >= M17L_GWREC_LEN) {                     /* the identity block */
+        s->host_pkt_id = in[74];
+        s->host_pkt_result = in[75];
+        s->host_pkt_refusal = in[76];
+        s->host_pkt_vd_type = in[77];
+        s->host_pkt_vd_id = g16(in + 78);
+        s->rxack_result = in[80];
+        s->rxack_id = g16(in + 81);
+        s->rxack_src = 0;
+        for (unsigned i = 0; i < 6; i++) s->rxack_src = (s->rxack_src << 8) | in[83 + i];
+        s->rxack_age_ms = g32(in + 89);
+    } else {
+        s->valid &= (uint16_t)~(M17L_GWS_V_HOSTTX | M17L_GWS_V_RXACK);
     }
     return true;
 }

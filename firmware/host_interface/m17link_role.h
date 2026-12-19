@@ -59,6 +59,8 @@ enum {
     M17L_GWS_V_COUNTERS = 1u << 3,   /* rx_*, tx_*, error counters */
     M17L_GWS_V_INHIBIT = 1u << 4,    /* tx_inhibit */
     M17L_GWS_V_HOSTROLE = 1u << 5,
+    M17L_GWS_V_HOSTTX = 1u << 7,     /* host_pkt_*: at least one host packet reached the TNC */
+    M17L_GWS_V_RXACK = 1u << 8,      /* rxack_*: a receipt for this station was heard */
     M17L_GWS_V_OWNER = 1u << 6,      /* ack_owner, link, link_why, host_role_lost (a build with the gateway metadata) */   /* host_role: only a build with the gateway metadata (CONFIG_M17LINK_GW_META) knows it */
 };
 enum { M17L_AUTH_NONE, M17L_AUTH_ASKED, M17L_AUTH_ARMED, M17L_AUTH_INHIBITED, M17L_AUTH_NO_SESSION };
@@ -85,6 +87,15 @@ typedef struct {
     uint32_t err_ring_drops, err_untrusted, err_tx_rejected, err_tx_refused, err_stream_aborts, err_protocol;
     uint32_t role_switches, rights_dropped;
     uint8_t ack_owner, link, link_why;
+    /* the latest packet the host sent through the radio: counter, outcome (M17_TNC_RESULT_*), refusal (M17_TNC_REFUSE_*) and the
+     * M17Link message it carried (0 type: not a VD message). PACKET_QUEUED means handed to the radio's TX pipeline, not aired */
+    uint8_t host_pkt_id, host_pkt_result, host_pkt_refusal, host_pkt_vd_type;
+    uint16_t host_pkt_vd_id;
+    /* the latest receipt (VD ack) addressed to this station: which message it acknowledges, with what result, from whom */
+    uint8_t rxack_result;
+    uint16_t rxack_id;
+    uint64_t rxack_src;
+    uint32_t rxack_age_ms;
     uint32_t host_role_lost;     /* sessions that had declared the gateway role and ended (the radio took the receipts back) */
 } m17l_gwstat_t;
 
@@ -95,7 +106,8 @@ void m17l_role_status(const m17l_role_t *r, const m17l_port_t *port, const m17l_
  * valid bit is clear is sent as zero and means "unknown"; the host reads the valid bits, never the zero */
 #define M17L_GWREC_VERSION 1u
 #define M17L_GWREC_CORE 69u       /* the first record: everything above this is additive within version 1 */
-#define M17L_GWREC_LEN 74u        /* core + the ownership block (ack_owner, link, link_why, host_role_lost) */
+#define M17L_GWREC_OWNER 74u      /* core + the ownership block (ack_owner, link, link_why, host_role_lost) */
+#define M17L_GWREC_LEN 93u        /* + the message identity block (the latest host packet, the latest receipt for this station) */
 #define M17L_GWREC_AGE_UNKNOWN 0xFFFFFFFFu
 size_t m17l_gwstat_encode(const m17l_gwstat_t *s, uint8_t *out, size_t cap);   /* 0: cap too small */
 bool m17l_gwstat_decode(const uint8_t *in, size_t len, m17l_gwstat_t *s);      /* false: wrong version or length */

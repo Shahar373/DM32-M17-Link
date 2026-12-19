@@ -33,12 +33,12 @@ A timeout means the extension is not present (as for every control opcode). The 
 
 ## 3. Record (version 1), big-endian
 
-The record grows only by appending. This radio writes **74 bytes**. A host reads what the length covers and treats every field beyond it as UNKNOWN.
+The record grows only by appending. This radio writes **93 bytes**. A host reads what the length covers and treats every field beyond it as UNKNOWN.
 
 | Offset | Size | Field | Meaning |
 |---|---|---|---|
 | 0 | 1 | version | 1. Any other value: refuse the whole record (section 5) |
-| 1 | 2 | valid | bit 0 session, 1 channel, 2 last RX, 3 counters, 4 TX inhibit, 5 host role, 6 ownership block |
+| 1 | 2 | valid | bit 0 session, 1 channel, 2 last RX, 3 counters, 4 TX inhibit, 5 host role, 6 ownership block, 7 host packet, 8 receipt heard |
 | 3 | 1 | role | 0 HANDHELD, 1 GATEWAY, 2 PC / TERMINAL |
 | 4 | 1 | auth | 0 none, 1 asked, 2 armed, 3 inhibited, 4 no session |
 | 5 | 1 | flags | bit 0 session, 1 held (a reception only), 2 channel busy, 3 RX active, 4 TX inhibit |
@@ -55,11 +55,25 @@ The record grows only by appending. This radio writes **74 bytes**. A host reads
 | 71 | 1 | link_why | bit 0 role and host declaration disagree, 1 TX inhibit, 2 Gateway role without a channel report (valid bit 6) |
 | 72 | 2 | host_role_lost | sessions that had declared the gateway role and ended: receipts returned to the radio (saturating) |
 
-Bytes 0-68 are the first record. A radio from before the ownership block sends 69 bytes.
+| 74 | 1 | host_pkt_id | packet transaction counter of the latest packet the host sent through the radio (the `packet_id` of GET_STATUS) (valid bit 7) |
+| 75 | 1 | host_pkt_result | its result, the `M17_TNC_RESULT_*` code: 8 PACKET_QUEUED (handed to the radio's TX pipeline, **not** "aired"), 6 REFUSED |
+| 76 | 1 | host_pkt_refusal | `M17_TNC_REFUSE_*` when refused, else 0 |
+| 77 | 1 | host_pkt_vd_type | the M17Link message type the packet carried (`0xD1` header, type byte); 0: not a VD message |
+| 78 | 2 | host_pkt_vd_id | the message id the packet carried: the id the **host** assigned, copied from the wire, never renumbered |
+| 80 | 1 | rxack_result | result byte of the latest receipt (VD ack, type 6) addressed to this radio's station: 0 ok, 1 dup, 2 rejected; `0xFF` none (valid bit 8) |
+| 81 | 2 | rxack_id | the message id that receipt acknowledges |
+| 83 | 6 | rxack_src | base-40 source of the station that sent the receipt |
+| 89 | 4 | rxack_age_ms | age of that receipt; `0xFFFFFFFF` if none |
+
+Bytes 0-68 are the first record, 69-73 the ownership block, 74-92 the message identity block. A radio from before the ownership block sends 69 bytes, one from before the identity block 74. The identity block is read-only evidence: it carries no control, and it never reports "aired" or "delivered" (only a receipt does, and only for the message it names).
 
 ### Golden vectors (checked byte for byte by `tests/unit/test_m17link_role.c` and `tests/sdk/test_gwsession.py`)
 
-Full record (74 bytes): gateway role, armed, session, busy and receiving, host role 1, caps 0x1B7F, last RX source 0xA1B2C3D4 2.5 s ago, counters 1-5, errors 6-11, 3 switches, 2 rights dropped, host owns receipts, degraded (mismatch and inhibit), 5 sessions lost:
+Full record (93 bytes): gateway role, armed, session, busy and receiving, host role 1, caps 0x1B7F, last RX source 0xA1B2C3D4 2.5 s ago, counters 1-5, errors 6-11, 3 switches, 2 rights dropped, host owns receipts, degraded (mismatch and inhibit), 5 sessions lost, the latest host packet was packet 7, queued, a VD message of type 1 with id 0x1234, and a receipt for 0x1234 (DUP) from 0xAABBCCDDEEFF was heard 800 ms ago:
+
+`0101ff01020d0100001b7f0000a1b2c3d4000009c40000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b000300020102030005070800011234011234aabbccddeeff00000320`
+
+The record of a radio from before the identity block (74 bytes; valid bits 7 and 8 clear, identity UNKNOWN):
 
 `01007f01020d0100001b7f0000a1b2c3d4000009c40000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b000300020102030005`
 
@@ -77,7 +91,7 @@ The first record only (what an older radio sends, 69 bytes; ownership fields UNK
 |---|---|
 | Version byte | A host accepts version 1 only. A different byte means a different record: refuse it, show UNKNOWN, do not guess |
 | Longer record, same version | Fields are only appended. A host reads the offsets it knows and ignores the rest |
-| Shorter record | Fields past its end are UNKNOWN. An older radio sends 69 bytes |
+| Shorter record | Fields past its end are UNKNOWN. An older radio sends 69 or 74 bytes |
 | Valid bits | A field counts only if its valid bit is set. A clear bit means UNKNOWN even if the bytes are zero. Unknown valid bits are ignored |
 | Unsupported field | The radio clears the valid bit and writes zero (or `0xFFFFFFFF` for an age). A host never shows the zero |
 | Unknown enum value | An unknown `role`, `auth`, `link` or `ack_owner` value is shown as UNKNOWN, never mapped to the nearest known one |
@@ -105,6 +119,8 @@ EXISTS: already in firmware before this protocol. NEW: added by `GET_DEVICE`. UN
 | Device role reporting | NEW | `role`, `role_switches` |
 | Receipt ownership (one acknowledger) | NEW | `ack_owner`, `host_role_lost` |
 | Link state and why | NEW | `link`, `link_why` |
+| Host message identity (wire id) of the latest host packet | NEW | `host_pkt_vd_id`, `host_pkt_vd_type`, `host_pkt_result` |
+| Receipt for a message (ack id, result, from whom) | NEW (latest only) | `rxack_*`; the full stream of receipts is the `RX` data frames |
 | Firmware version and capability discovery | EXISTS | `GET_INFO` (also `caps` here) |
 | Channel busy / RX active | EXISTS (F1), repeated here | status extension §2.1/§2.4, `flags` |
 | Reliable message ownership | EXISTS | §2.6, `host_role` |

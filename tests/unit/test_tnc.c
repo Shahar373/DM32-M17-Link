@@ -432,6 +432,20 @@ static void test_result_ownership(uint64_t me)
         CHECK(e[V3_SRES] == M17_TNC_RESULT_SENT);
     }
 
+    /* message identity: a full packet carrying a VD message reports its type and id with the packet result (here: queued; a refusal reports it the same way);
+     * the encrypted packet above was not a VD message, so it reported none */
+    CHECK(X.packet_vd_type == 0 && X.packet_vd_id == 0);
+    {
+        uint8_t plsf[30], body[64];
+        uint8_t td[] = {0x00, 0xD1, 0x01, 0x01, 0x12, 0x34, 0x02, 'h', 'i', 0, 0};
+        make_lsf(plsf, me, false, 0x00);
+        memcpy(body, plsf, 30); memcpy(body + 30, td, sizeof td - 2);
+        uint16_t c = m17kiss_crc16(td, sizeof td - 2);
+        body[30 + sizeof td - 2] = (uint8_t)(c >> 8); body[30 + sizeof td - 1] = (uint8_t)c;
+        send(&X, 1, 0, body, 30 + sizeof td);
+        CHECK(X.packet_vd_type == 1 && X.packet_vd_id == 0x1234 && X.packet_result == M17_TNC_RESULT_PACKET_QUEUED);
+    }
+
     /* the next stream gets a new id and a clean drop count; aborted mid-stream -> ABORTED for that id only */
     send(&X, 2, 0, lsf, 30);
     ctl(&X, M17L_OP_ABORT, NULL, 0);

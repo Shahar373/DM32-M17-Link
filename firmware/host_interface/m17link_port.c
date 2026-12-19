@@ -270,6 +270,46 @@ static void note_rx(m17l_port_t *p, const uint8_t lsf[30])
     p->last_rx_seq++;
 }
 
+/* a VD receipt (type 6) addressed to our station: magic, flags, id, [dst], len, acked_id:u16 result:u8, crc (M17LINK_VD.md 1) */
+static void note_rx_ack(m17l_port_t *p, const uint8_t lsf[30], const uint8_t *td, size_t len)
+{
+    if (len < 1 + 5 + 1 + 3 + 2 || td[0] != 0x00 || td[1] != 0xD1 || td[2] != 6) return;
+    const uint8_t *m = td + 1;
+    size_t n = len - 1, off = 5;
+    if (m[2] & 2u) off += 6;                               /* DST follows the id */
+    if (n < off + 1 + 3 + 2 || m[off] != 3) return;
+    if (m17kiss_crc16(m, off + 1 + 3 + 2) != 0) return;    /* the whole message including its CRC checks to zero */
+    uint64_t dst = 0, src = 0;
+    for (unsigned i = 0; i < 6; i++) { dst = (dst << 8) | lsf[i]; src = (src << 8) | lsf[6 + i]; }
+    if (dst != p->tnc.cfg.own_src) return;                 /* only receipts for this radio's station */
+    p->rxack_seq++;
+    p->rxack_lo = (uint32_t)src;
+    p->rxack_hi = (uint32_t)(src >> 32);
+    p->rxack_at = now(p);
+    p->rxack_id = (uint16_t)((m[off + 1] << 8) | m[off + 2]);
+    p->rxack_result = m[off + 3];
+    p->rxack_seq++;
+}
+
+bool m17l_port_last_rx_ack(const m17l_port_t *p, uint64_t *src, uint16_t *acked_id, uint8_t *result, uint32_t *at_ms)
+{
+    for (unsigned tries = 0; tries < 4; tries++) {
+        uint32_t a = p->rxack_seq;
+        if (a == 0) return false;
+        uint32_t lo = p->rxack_lo, hi = p->rxack_hi, at = p->rxack_at;
+        uint16_t id = p->rxack_id;
+        uint8_t r = p->rxack_result;
+        if ((a & 1u) == 0 && a == p->rxack_seq) {
+            *src = ((uint64_t)hi << 32) | lo;
+            *acked_id = id;
+            *result = r;
+            *at_ms = at;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool m17l_port_last_rx(const m17l_port_t *p, uint64_t *src, uint32_t *at_ms)
 {
     for (unsigned tries = 0; tries < 4; tries++) {
@@ -334,6 +374,7 @@ void m17l_port_rx_packet(m17l_port_t *p, const uint8_t lsf[30], const uint8_t *t
 {
 #if M17L_ROLE
     note_rx(p, lsf);
+    if (len <= M17L_PACKET_MAX) note_rx_ack(p, lsf, type_and_data, len);
 #endif
     if (!p->session) { p->c.no_session_drops++; return; }
     if (len == 0 || len > M17L_PACKET_MAX) return;
