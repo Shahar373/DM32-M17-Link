@@ -38,7 +38,7 @@ Two 2-hour real-time runs: [realistic](docs/reports/ENDURANCE_HOST_2H_REALISTIC.
 
 | Area | What | Label |
 |---|---|---|
-| PR #48 receipts | `on_ack` / `vd_repeats="report"` / `vd_dst` / wire metadata used by feature detection on the SDR `Decoder`; doubles replaced by the real interface when present; reliable stays off by default and physical needs `allow_physical` | SYNTHETIC against the PR #48 head (not merged) |
+| PR #48 receipts | `on_ack` / `vd_repeats="report"` / `vd_dst` / wire metadata used by feature detection on the SDR `Decoder`; doubles replaced by the real interface when present; reliable stays off by default and physical needs `allow_physical` | SYNTHETIC against develop (PR #48 merged) |
 | G-3 | Received voice records carry missing frames and loss | SIMULATION/SYNTHETIC; PR #44's strict xfail XPASSes, expected values untouched |
 | Busy vs attempt | A busy channel defers (no attempt, no TX); UNKNOWN keeps QUEUED; EXPIRED explains "never transmitted" | SIMULATION |
 | Field handheld | `[field] station` default destination; other stations not attributed to it | SIMULATION |
@@ -47,8 +47,8 @@ Two 2-hour real-time runs: [realistic](docs/reports/ENDURANCE_HOST_2H_REALISTIC.
 
 ### Remaining blockers to merging PR #23 (exact)
 
-1. PR #48 (SDR receipts), PR #45 (firmware bit 12 / Q1) and PR #44 (composite suite) are open. #44's two I-2 tests flip once #48 is
-   in the tree; its owner must update them (not edited here).
+1. PR #45 (firmware bit 12 / Q1) and PR #44 (composite suite) are open (PR #48 is merged). #44's two I-2 tests now flip because #48 is
+   in develop; its owner must update them (not edited here).
 2. REL-5 (acknowledged exchange with a real radio), every DM32 hardware check and the Pluto / SDR hardware checks are NOT_VERIFIED.
 3. The 12 h endurance on the Pi (ENDUR-1) has not been run; only the 0.3 h smoke (HOST).
 4. DM32 reliable ownership stays `none`: the SDK cannot set a host wire id. No DM32 voice, GPS, RX_META or RSSI over KISS.

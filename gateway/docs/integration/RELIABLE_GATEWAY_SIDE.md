@@ -103,7 +103,7 @@ Reliable delivery is never reported without a real matching receipt (sender, wir
   `transmit(TxFrame)` accept `kind="text"` and `kind="ack"`.
 * The real SDR decoder reads the Gateway's VD text back (test `tests/integration/test_reliable_air.py`, SYNTHETIC channel).
 
-### 6.3 R-SDR-1 (answered by PR #48, NOT merged) — Round 9
+### 6.3 R-SDR-1 (answered by PR #48, merged into develop) — Round 9
 
 PR #48 (`feature/sdr-reliable-interop`, SDR contract v1.4) adds the receive side. The Gateway uses it by feature detection on the
 `Decoder` signature (`ModemReceiver` forwards `**decoder_kw`, so its own signature has no `on_ack`):
@@ -121,7 +121,7 @@ modem event "ack"; to_rx_frame_kwargs maps the VD DST to vd_dst
   wrong-station and unknown-id receipts never change a message.
 * Tests: `tests/integration/test_reliable_sdr_real.py` (6) run against the real SDR when it has `on_ack` (SYNTHETIC channel) and
   skip otherwise; `test_reliable_air.py` and `test_reliable_adapters.py` switch from doubles to the real interface.
-* Status: PR #48 is not merged. Without it the physical SDR paths stay `none` (plain SMS, `delivery = unsupported`).
+* Status: PR #48 is merged into develop (checked 2026-12-19); the tests run against it. Against an older SDR the physical SDR paths stay `none` (plain SMS, `delivery = unsupported`).
 
 ### 6.4 Q1 (firmware owner; PR #45, NOT merged, HARDWARE_UNVERIFIED)
 
