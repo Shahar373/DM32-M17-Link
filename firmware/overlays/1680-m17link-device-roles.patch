@@ -37,10 +37,10 @@ index edd049fe..ea79e842 100644
  #define CONFIG_M17LINK_MSG_V2		0
  #endif
 diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
-index 49666d52..8a584b9a 100644
+index 49666d52..cba3b51b 100644
 --- a/core/ui/lang/he.po
 +++ b/core/ui/lang/he.po
-@@ -8993,6 +8993,211 @@ msgctxt "M17D_VAL_NO"
+@@ -8993,6 +8993,251 @@ msgctxt "M17D_VAL_NO"
  msgid "No"
  msgstr "לא"
  
@@ -153,6 +153,46 @@ index 49666d52..8a584b9a 100644
 +msgctxt "M17R_ROW_TX"
 +msgid "TX"
 +msgstr "שידור"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_ROW_LINK"
++msgid "Link"
++msgstr "קישור"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_ROW_OWNER"
++msgid "Receipts"
++msgstr "אישורי קבלה"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_LINK_DEGRADED"
++msgid "Degraded"
++msgstr "מוגבל"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_WHY_MISMATCH"
++msgid "role mismatch"
++msgstr "אי התאמת תפקיד"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_WHY_INHIBIT"
++msgid "TX inhibit"
++msgstr "חסימת שידור"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_WHY_NOCHAN"
++msgid "no channel data"
++msgstr "אין נתוני ערוץ"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_OWN_HOST"
++msgid "Host (gateway)"
++msgstr "המארח (Gateway)"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_OWN_RADIO"
++msgid "This radio"
++msgstr "מכשיר זה"
 +
 +#: core/m17link/m17link_role_ui.c
 +msgctxt "M17R_ROW_ERRORS"
@@ -292,10 +332,10 @@ index b083ff60..8310622d 100644
  	SCR_M17L_DEVDIAG,		// Device info: the device diagnostics snapshot, read only (overlay 1400)
  #endif
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 84c764ee..0f7e0182 100644
+index 84c764ee..628726db 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -3012,3 +3012,51 @@ run-m17l-rc1: uiSimRC1
+@@ -3012,3 +3012,55 @@ run-m17l-rc1: uiSimRC1
  	./uiSimRC1 --geom 240x320 --map D --out out/m17l-rc1.png --script "ok 8 7 expect:screen=m17link expect:hides=Audio_Test" > /dev/null
  	./uiSimRC1 --geom 240x320 --map D --out out/m17l-rc1.png --script "dlmode:m17 ok 8 8 down down ok wait:2000 expect:shows=Recording pttdown wait:400 pttup wait:300 expect:shows=Stopped expect:shows=0_/_8192 back expect:screen=m17a-atest back back back expect:screen=home" > /dev/null
  .PHONY: run-m17l-rc1
@@ -339,7 +379,11 @@ index 84c764ee..0f7e0182 100644
 +	./uiSimRole --geom 240x320 --map D --out out/m17r/status_hostdown.png --script "m17 role:gateway host:up host:arm host:down gw expect:shows=Disconnected expect:hides=ARMED expect:shows=Off_(no_host) expect:shows=Gateway" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
 +	./uiSimRole --geom 240x320 --map D --out out/m17r/status_return.png --script "m17 role:gateway host:up host:arm host:down host:up gw expect:shows=Connected expect:hides=ARMED" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
 +	./uiSimRole --geom 240x320 --map D --out out/m17r/status_inhibit.png --script "m17 host:up inhibit:on host:ask gw expect:shows=Blocked" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
-+	./uiSimRole --geom 240x320 --map D --out out/m17r/status_errors.png --script "m17 host:up flood gw down down down down down down down down down expect:shows=drop" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/status_errors.png --script "m17 host:up flood gw down down down down down down down down down down down expect:shows=drop" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/status_mismatch.png --script "m17 host:up gw expect:shows=Degraded expect:shows=role_mismatch" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/status_owner_host.png --script "m17 role:gateway host:up gw down down down down down expect:shows=Host_(gateway) expect:shows=Connected" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/status_owner_back.png --script "m17 role:gateway host:up host:down gw down down down down down expect:shows=This_radio expect:shows=Disconnected" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/status_nochan.png --script "m17 role:gateway host:up chan:unknown gw expect:shows=Degraded" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
 +	./uiSimRole --geom 240x320 --map D --out out/m17r/status_nogw.png --script "m17 nogw host:up gw expect:hides=Not_declared expect:shows=UNKNOWN" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
 +	./uiSimRole --geom 240x320 --map D --out out/m17r/role_pick.png --script "m17 roles down ok expect:shows=Role:_Gateway" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
 +	./uiSimRole --geom 240x320 --map D --out out/m17r/role_pick_gw.png --script "m17 roles down ok wait:2500 gw expect:screen=m17r-status expect:shows=Gateway" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }

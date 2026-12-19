@@ -58,6 +58,11 @@ static void ctl(uint8_t op)
     uint8_t b[16]; size_t k = m17l_ctl_build(op, 7, NULL, 0, b, sizeof b); host(0, KISS_CMD_SETHARDWARE, b, k);
 }
 
+static void ctl_arg(uint8_t op, uint8_t arg)
+{
+    uint8_t b[16]; size_t k = m17l_ctl_build(op, 8, &arg, 1, b, sizeof b); host(0, KISS_CMD_SETHARDWARE, b, k);
+}
+
 /* drain the host side through a small UART-sized buffer and decode every KISS frame */
 static uint8_t F[256][KISS_MAX_FRAME]; static size_t L[256];
 static int drain(void)
@@ -97,8 +102,15 @@ static void rstatus_r(void *c, m17_tnc_radio_t *o)
     o->valid = M17_TNC_RS_INHIBIT | M17_TNC_RS_CHANNEL;
     o->inhibit = RAD.tx_inhibit; o->channel_busy = RAD.channel_busy; o->rx_active = RAD.rx_active;
 }
+#if M17L_GW_META
+static int8_t rssi(void *c) { (void)c; return -100; }
+#endif
 static const m17l_ops_t OPS_R = {.lock = lk, .unlock = ul, .now_ms = now_ms, .submit_packet = submit, .station = station,
-                                 .stream_begin = sbegin, .stream_frame = sframe, .stream_end = send_, .radio_status = rstatus_r};
+                                 .stream_begin = sbegin, .stream_frame = sframe, .stream_end = send_, .radio_status = rstatus_r
+#if M17L_GW_META
+                                 , .rx_rssi = rssi
+#endif
+};
 
 static m17l_role_t ROLE;
 static void arm(void)
@@ -257,6 +269,41 @@ int main(void)
     /* 13. names */
     CHECK(strcmp(m17l_role_name(0), "HANDHELD") == 0 && strcmp(m17l_role_name(1), "GATEWAY") == 0 &&
           strcmp(m17l_role_name(2), "PC / TERMINAL") == 0 && strcmp(m17l_role_name(9), "UNKNOWN") == 0);
+
+    /* 15. ownership and link (phase 2): one acknowledger, and the radio takes the receipts back when the host session ends */
+    {
+        m17l_role_set(&ROLE, &P, M17L_DEVROLE_HANDHELD);
+        R.now += 40000; m17l_port_poll(&P); (void)drain();                /* any old session has ended */
+        m17l_gwstat_t g = status();
+        CHECK(!g.session && g.ack_owner == M17L_OWNER_RADIO && g.link == M17L_LINK_DISCONNECTED && (g.valid & M17L_GWS_V_OWNER));
+        uint32_t lost0 = g.host_role_lost;
+        ctl_arg(M17L_OP_GET_INFO, M17L_ROLE_GATEWAY); (void)drain();     /* a host declares the gateway role */
+        g = status();
+        CHECK(g.session && g.ack_owner == M17L_OWNER_HOST);
+        CHECK(g.link == M17L_LINK_DEGRADED && (g.link_why & M17L_LINKWHY_MISMATCH));  /* HANDHELD label, gateway host */
+        m17l_role_set(&ROLE, &P, M17L_DEVROLE_GATEWAY);
+        g = status();
+        CHECK(g.ack_owner == M17L_OWNER_HOST && g.link == M17L_LINK_CONNECTED && g.link_why == 0);
+        CHECK(!m17l_port_armed(&P) && g.auth != M17L_AUTH_ARMED);        /* a role, or an owner, authorizes nothing */
+        RAD.tx_inhibit = true;
+        g = status();
+        CHECK(g.link == M17L_LINK_DEGRADED && (g.link_why & M17L_LINKWHY_INHIBIT));
+        RAD.tx_inhibit = false;
+        /* the host vanishes (crash, Pi reboot, cable out): after the session timeout the radio owns the receipts again,
+         * no rights come back, and the loss is counted */
+        R.now += 31000; m17l_port_poll(&P); (void)drain();
+        g = status();
+        CHECK(!g.session && g.ack_owner == M17L_OWNER_RADIO && g.link == M17L_LINK_DISCONNECTED);
+        CHECK(g.host_role_lost == lost0 + 1 && g.auth == M17L_AUTH_NO_SESSION && !m17l_port_armed(&P));
+        /* the host returns without declaring the gateway role: the radio keeps the receipts; a GATEWAY label is degraded */
+        ctl(M17L_OP_PING); (void)drain();
+        g = status();
+        CHECK(g.session && g.ack_owner == M17L_OWNER_RADIO && g.link == M17L_LINK_DEGRADED && (g.link_why & M17L_LINKWHY_MISMATCH));
+        CHECK(!m17l_port_armed(&P));
+        m17l_role_set(&ROLE, &P, M17L_DEVROLE_HANDHELD);
+        g = status();
+        CHECK(g.link == M17L_LINK_CONNECTED);
+    }
 
     printf("test_m17link_role: %d checks, %d failures; sizeof(m17l_role_t)=%zu sizeof(m17l_gwstat_t)=%zu\n", checks, fails,
            sizeof(m17l_role_t), sizeof(m17l_gwstat_t));

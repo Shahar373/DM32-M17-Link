@@ -76,6 +76,22 @@ void m17l_role_status(const m17l_role_t *r, const m17l_port_t *port, const m17l_
     else if (m17l_port_confirm_pending(port)) o->auth = M17L_AUTH_ASKED;
     else o->auth = M17L_AUTH_NONE;
 
+#if M17L_GW_META
+    /* ownership and link: one rule for the receipts (the host's declaration while its session lives), and the screen's
+     * reading of it. A session that ends returns the receipts to the radio on the same poll (m17l_port_poll) */
+    o->valid |= M17L_GWS_V_OWNER;
+    o->ack_owner = (o->session && o->host_role == M17L_ROLE_GATEWAY) ? M17L_OWNER_HOST : M17L_OWNER_RADIO;
+    o->host_role_lost = port->c.host_role_lost;
+    if (!o->session) o->link = M17L_LINK_DISCONNECTED;
+    else {
+        bool declared = o->host_role == M17L_ROLE_GATEWAY, is_gw = r->role == M17L_DEVROLE_GATEWAY;
+        if (declared != is_gw) o->link_why |= M17L_LINKWHY_MISMATCH;
+        if ((o->valid & M17L_GWS_V_INHIBIT) && o->tx_inhibit) o->link_why |= M17L_LINKWHY_INHIBIT;
+        if (is_gw && !(o->valid & M17L_GWS_V_CHANNEL)) o->link_why |= M17L_LINKWHY_NO_CHANNEL;
+        o->link = o->link_why ? M17L_LINK_DEGRADED : o->held ? M17L_LINK_HELD : M17L_LINK_CONNECTED;
+    }
+#endif
+
     uint64_t src;
     uint32_t at;
     if (m17l_port_last_rx(port, &src, &at)) {
