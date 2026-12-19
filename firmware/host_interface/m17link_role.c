@@ -76,6 +76,22 @@ void m17l_role_status(const m17l_role_t *r, const m17l_port_t *port, const m17l_
     else if (m17l_port_confirm_pending(port)) o->auth = M17L_AUTH_ASKED;
     else o->auth = M17L_AUTH_NONE;
 
+#if M17L_GW_META
+    /* ownership and link: one rule for the receipts (the host's declaration while its session lives), and the screen's
+     * reading of it. A session that ends returns the receipts to the radio on the same poll (m17l_port_poll) */
+    o->valid |= M17L_GWS_V_OWNER;
+    o->ack_owner = (o->session && o->host_role == M17L_ROLE_GATEWAY) ? M17L_OWNER_HOST : M17L_OWNER_RADIO;
+    o->host_role_lost = port->c.host_role_lost;
+    if (!o->session) o->link = M17L_LINK_DISCONNECTED;
+    else {
+        bool declared = o->host_role == M17L_ROLE_GATEWAY, is_gw = r->role == M17L_DEVROLE_GATEWAY;
+        if (declared != is_gw) o->link_why |= M17L_LINKWHY_MISMATCH;
+        if ((o->valid & M17L_GWS_V_INHIBIT) && o->tx_inhibit) o->link_why |= M17L_LINKWHY_INHIBIT;
+        if (is_gw && !(o->valid & M17L_GWS_V_CHANNEL)) o->link_why |= M17L_LINKWHY_NO_CHANNEL;
+        o->link = o->link_why ? M17L_LINK_DEGRADED : o->held ? M17L_LINK_HELD : M17L_LINK_CONNECTED;
+    }
+#endif
+
     uint64_t src;
     uint32_t at;
     if (m17l_port_last_rx(port, &src, &at)) {
@@ -125,13 +141,18 @@ size_t m17l_gwstat_encode(const m17l_gwstat_t *s, uint8_t *o, size_t cap)
     for (unsigned i = 0; i < 11; i++) p32(o + 21 + 4 * i, v[i]);
     p16(o + 65, (uint16_t)(s->role_switches > 0xFFFFu ? 0xFFFFu : s->role_switches));
     p16(o + 67, (uint16_t)(s->rights_dropped > 0xFFFFu ? 0xFFFFu : s->rights_dropped));
+    /* ownership block (valid bit OWNER): who acknowledges addressed messages, the link, why it is degraded */
+    o[69] = s->ack_owner;
+    o[70] = s->link;
+    o[71] = s->link_why;
+    p16(o + 72, (uint16_t)(s->host_role_lost > 0xFFFFu ? 0xFFFFu : s->host_role_lost));
     return M17L_GWREC_LEN;
 }
 
 bool m17l_gwstat_decode(const uint8_t *in, size_t len, m17l_gwstat_t *s)
 {
     memset(s, 0, sizeof *s);
-    if (len < M17L_GWREC_LEN || in[0] != M17L_GWREC_VERSION) return false;   /* a longer record of version 1 is read as 1 */
+    if (len < M17L_GWREC_CORE || in[0] != M17L_GWREC_VERSION) return false;   /* a longer record of version 1 is read as 1 */
     s->valid = (uint8_t)g16(in + 1);
     s->role = in[3];
     s->auth = in[4];
@@ -150,6 +171,14 @@ bool m17l_gwstat_decode(const uint8_t *in, size_t len, m17l_gwstat_t *s)
     for (unsigned i = 0; i < 11; i++) *v[i] = g32(in + 21 + 4 * i);
     s->role_switches = g16(in + 65);
     s->rights_dropped = g16(in + 67);
+    if (len >= M17L_GWREC_LEN) {                     /* a shorter record (an older radio) has no ownership block */
+        s->ack_owner = in[69];
+        s->link = in[70];
+        s->link_why = in[71];
+        s->host_role_lost = g16(in + 72);
+    } else {
+        s->valid &= (uint16_t)~M17L_GWS_V_OWNER;     /* UNKNOWN, never a default shown as a value */
+    }
     return true;
 }
 

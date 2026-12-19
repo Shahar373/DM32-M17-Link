@@ -17,30 +17,72 @@ a build with `CONFIG_M17LINK_ROLE=y` (profile `m17link-preview-reliable-roles`);
 
 ## 2. Request and answer
 
-Request: control frame, opcode 0x0A, no arguments (an argument is `ERR_BAD_LENGTH`). Answer: opcode 0x8A, the 69-byte
-record below. `ERR_BUSY` if the radio has nothing to report yet. A parser reads a record longer than 69 bytes as v1 (later
-fields are additive); a different version byte is refused, not guessed.
+**Request:** a control frame (SetHardware on port 0, `M17L` magic, control version 1), opcode `0x0A`, no arguments.
 
-## 3. Record, big-endian
+**Answer:** opcode `0x8A`, the record of section 3 as the result bytes.
+
+**Errors** (the standard error frame `0xFF`, original opcode `0x0A`):
+
+| Code | When | Host action |
+|---|---|---|
+| 1 `UNKNOWN_OPCODE` | the radio does not offer `DEVICE_STATUS` (the capability bit is off) or has no device source | Treat as "no device status"; never retry in a loop. Check bit 13 in `GET_INFO` first |
+| 2 `BAD_LENGTH` | the request carried arguments | A host bug; the radio changed nothing |
+| 4 `BUSY` | the radio has nothing to report yet (just started) | Ask again later; do not invent a record |
+
+A timeout means the extension is not present (as for every control opcode). The request is idempotent and read only, so a host may repeat it.
+
+## 3. Record (version 1), big-endian
+
+The record grows only by appending. This radio writes **74 bytes**. A host reads what the length covers and treats every field beyond it as UNKNOWN.
 
 | Offset | Size | Field | Meaning |
 |---|---|---|---|
-| 0 | 1 | version | 1 |
-| 1 | 2 | valid | bit 0 session, 1 channel, 2 last RX, 3 counters, 4 TX inhibit, 5 host role |
+| 0 | 1 | version | 1. Any other value: refuse the whole record (section 5) |
+| 1 | 2 | valid | bit 0 session, 1 channel, 2 last RX, 3 counters, 4 TX inhibit, 5 host role, 6 ownership block |
 | 3 | 1 | role | 0 HANDHELD, 1 GATEWAY, 2 PC / TERMINAL |
 | 4 | 1 | auth | 0 none, 1 asked, 2 armed, 3 inhibited, 4 no session |
-| 5 | 1 | flags | bit 0 session, 1 held (reception only), 2 channel busy, 3 RX active, 4 TX inhibit |
-| 6 | 1 | host_role | what the host declared in `GET_INFO` (0 none) |
+| 5 | 1 | flags | bit 0 session, 1 held (a reception only), 2 channel busy, 3 RX active, 4 TX inhibit |
+| 6 | 1 | host_role | what the host declared in `GET_INFO` (0 none, 1 gateway) |
 | 7 | 4 | caps | the capability word this build offers |
 | 11 | 6 | last_rx_src | base-40 source of the latest received LSF |
 | 17 | 4 | last_rx_age_ms | `0xFFFFFFFF` if unknown |
-| 21 | 4 x 5 | rx_lsf, rx_packets, rx_stream_frames, tx_packets, tx_streams | counters |
-| 41 | 4 x 6 | err_ring_drops, err_untrusted, err_tx_rejected, err_tx_refused, err_stream_aborts, err_protocol | errors |
+| 21 | 4 x 5 | rx_lsf, rx_packets, rx_stream_frames, tx_packets, tx_streams | counters since power-up |
+| 41 | 4 x 6 | err_ring_drops, err_untrusted, err_tx_rejected, err_tx_refused, err_stream_aborts, err_protocol | errors since power-up |
 | 65 | 2 | role_switches | saturating |
 | 67 | 2 | rights_dropped | TX rights dropped by a role change (saturating) |
+| 69 | 1 | ack_owner | who acknowledges addressed messages now: 0 this radio, 1 the host (valid bit 6) |
+| 70 | 1 | link | 0 disconnected, 1 connected, 2 degraded, 3 disconnected with RX held (valid bit 6) |
+| 71 | 1 | link_why | bit 0 role and host declaration disagree, 1 TX inhibit, 2 Gateway role without a channel report (valid bit 6) |
+| 72 | 2 | host_role_lost | sessions that had declared the gateway role and ended: receipts returned to the radio (saturating) |
 
-Golden vector (checked byte for byte by `tests/unit/test_m17link_role.c` and `tests/sdk/test_gwsession.py`):
-`01003f01020d0100001b7f0000a1b2c3d4000009c40000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b00030002`
+Bytes 0-68 are the first record. A radio from before the ownership block sends 69 bytes.
+
+### Golden vectors (checked byte for byte by `tests/unit/test_m17link_role.c` and `tests/sdk/test_gwsession.py`)
+
+Full record (74 bytes): gateway role, armed, session, busy and receiving, host role 1, caps 0x1B7F, last RX source 0xA1B2C3D4 2.5 s ago, counters 1-5, errors 6-11, 3 switches, 2 rights dropped, host owns receipts, degraded (mismatch and inhibit), 5 sessions lost:
+
+`01007f01020d0100001b7f0000a1b2c3d4000009c40000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b000300020102030005`
+
+The first record only (what an older radio sends, 69 bytes; ownership fields UNKNOWN):
+
+`01007f01020d0100001b7f0000a1b2c3d4000009c40000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b00030002`
+
+## 4. Capability bit
+
+`DEVICE_STATUS` is bit 13 of the `GET_INFO` capability word. Set means: this radio answers `GET_DEVICE` with a version-1 record, read only. Clear means: it answers `UNKNOWN_OPCODE` and the host must not rely on any field. The bit says nothing about which fields are valid: that is the `valid` word of each record. Bits 0-12 and 15 keep their meaning (RX/TX, BERT, voice, status extension, quick replies, gateway metadata 10, session hold 11, reliable 12, simulation 15). Bit 14 is unassigned.
+
+## 5. Version compatibility and unknown values
+
+| Rule | Detail |
+|---|---|
+| Version byte | A host accepts version 1 only. A different byte means a different record: refuse it, show UNKNOWN, do not guess |
+| Longer record, same version | Fields are only appended. A host reads the offsets it knows and ignores the rest |
+| Shorter record | Fields past its end are UNKNOWN. An older radio sends 69 bytes |
+| Valid bits | A field counts only if its valid bit is set. A clear bit means UNKNOWN even if the bytes are zero. Unknown valid bits are ignored |
+| Unsupported field | The radio clears the valid bit and writes zero (or `0xFFFFFFFF` for an age). A host never shows the zero |
+| Unknown enum value | An unknown `role`, `auth`, `link` or `ack_owner` value is shown as UNKNOWN, never mapped to the nearest known one |
+| New meaning | Gets a new offset or a new valid bit, never a changed meaning of an old field |
+| Authorization | Only `auth == 2` (armed) is authorization, and it is information: it never grants anything. An unknown value is not authorization |
 
 ## 4. Safe handling (what the radio does, what a host sees)
 
@@ -61,6 +103,8 @@ EXISTS: already in firmware before this protocol. NEW: added by `GET_DEVICE`. UN
 | Interface requested | State | Where |
 |---|---|---|
 | Device role reporting | NEW | `role`, `role_switches` |
+| Receipt ownership (one acknowledger) | NEW | `ack_owner`, `host_role_lost` |
+| Link state and why | NEW | `link`, `link_why` |
 | Firmware version and capability discovery | EXISTS | `GET_INFO` (also `caps` here) |
 | Channel busy / RX active | EXISTS (F1), repeated here | status extension §2.1/§2.4, `flags` |
 | Reliable message ownership | EXISTS | §2.6, `host_role` |

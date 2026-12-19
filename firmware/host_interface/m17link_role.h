@@ -58,12 +58,21 @@ enum {
     M17L_GWS_V_LAST_RX = 1u << 2,    /* last_rx_src, last_rx_age_ms */
     M17L_GWS_V_COUNTERS = 1u << 3,   /* rx_*, tx_*, error counters */
     M17L_GWS_V_INHIBIT = 1u << 4,    /* tx_inhibit */
-    M17L_GWS_V_HOSTROLE = 1u << 5,   /* host_role: only a build with the gateway metadata (CONFIG_M17LINK_GW_META) knows it */
+    M17L_GWS_V_HOSTROLE = 1u << 5,
+    M17L_GWS_V_OWNER = 1u << 6,      /* ack_owner, link, link_why, host_role_lost (a build with the gateway metadata) */   /* host_role: only a build with the gateway metadata (CONFIG_M17LINK_GW_META) knows it */
 };
 enum { M17L_AUTH_NONE, M17L_AUTH_ASKED, M17L_AUTH_ARMED, M17L_AUTH_INHIBITED, M17L_AUTH_NO_SESSION };
 
+/* Who answers an addressed message with a receipt (RELIABLE_MESSAGING.md 8.4): exactly one of them, always */
+enum { M17L_OWNER_RADIO = 0, M17L_OWNER_HOST = 1 };
+/* The link as the Gateway screen shows it. Never inferred from the role alone: it needs a live session */
+enum { M17L_LINK_DISCONNECTED = 0, M17L_LINK_CONNECTED = 1, M17L_LINK_DEGRADED = 2, M17L_LINK_HELD = 3 };
+/* why DEGRADED (bit set): the role and the host's declared role disagree (the radio then follows the host's declaration for
+ * receipts, so the screen says so), the radio's TX inhibit is on, a Gateway role without a channel report */
+enum { M17L_LINKWHY_MISMATCH = 1, M17L_LINKWHY_INHIBIT = 2, M17L_LINKWHY_NO_CHANNEL = 4 };
+
 typedef struct {
-    uint8_t valid;               /* M17L_GWS_V_* */
+    uint16_t valid;              /* M17L_GWS_V_* */
     uint8_t role;
     bool session, held;          /* a host spoke KISS in the last 30 s / only a reception is being held for it */
     uint8_t host_role;           /* M17L_ROLE_* the host declared in GET_INFO (0 none) */
@@ -75,6 +84,8 @@ typedef struct {
     uint32_t rx_lsf, rx_packets, rx_stream_frames, tx_packets, tx_streams;
     uint32_t err_ring_drops, err_untrusted, err_tx_rejected, err_tx_refused, err_stream_aborts, err_protocol;
     uint32_t role_switches, rights_dropped;
+    uint8_t ack_owner, link, link_why;
+    uint32_t host_role_lost;     /* sessions that had declared the gateway role and ended (the radio took the receipts back) */
 } m17l_gwstat_t;
 
 void m17l_role_status(const m17l_role_t *r, const m17l_port_t *port, const m17l_role_radio_t *radio,
@@ -83,7 +94,8 @@ void m17l_role_status(const m17l_role_t *r, const m17l_port_t *port, const m17l_
 /* The device status record v1 on the wire (GET_DEVICE, GATEWAY_SESSION_V1.md 3): big endian, fixed length. A field whose
  * valid bit is clear is sent as zero and means "unknown"; the host reads the valid bits, never the zero */
 #define M17L_GWREC_VERSION 1u
-#define M17L_GWREC_LEN 69u
+#define M17L_GWREC_CORE 69u       /* the first record: everything above this is additive within version 1 */
+#define M17L_GWREC_LEN 74u        /* core + the ownership block (ack_owner, link, link_why, host_role_lost) */
 #define M17L_GWREC_AGE_UNKNOWN 0xFFFFFFFFu
 size_t m17l_gwstat_encode(const m17l_gwstat_t *s, uint8_t *out, size_t cap);   /* 0: cap too small */
 bool m17l_gwstat_decode(const uint8_t *in, size_t len, m17l_gwstat_t *s);      /* false: wrong version or length */

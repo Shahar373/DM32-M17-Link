@@ -94,6 +94,8 @@ class SimulatedTNC:
         self._rx_age_t = 0.0
         self.channel_busy = self.rx_active = self.tx_inhibit = False
         self._last_host_t: float | None = None
+        self.host_role = 0              # declared in GET_INFO (1 gateway); forgotten when the session ends
+        self.host_role_lost = 0
 
     # ---- host side -------------------------------------------------------
     def write(self, data: bytes) -> None:
@@ -131,6 +133,9 @@ class SimulatedTNC:
     def _expire_session(self) -> None:
         if self.cfg.session_timeout_s is not None and self._last_host_t is not None and not self.session_open():
             self.armed = self.arm_pending = False          # a host that went silent loses its rights, and never gets them back
+            if self.host_role:
+                self.host_role_lost += 1                   # the radio acknowledges again, at once
+            self.host_role = 0
             self._abort_stream()
             self._last_host_t = None
 
@@ -138,7 +143,7 @@ class SimulatedTNC:
         from . import gwsession as G
         sess = self.session_open()
         c = self.counters
-        valid = G.V_SESSION | G.V_COUNTERS | G.V_CHANNEL | G.V_INHIBIT | G.V_HOSTROLE
+        valid = G.V_SESSION | G.V_COUNTERS | G.V_CHANNEL | G.V_INHIBIT | G.V_HOSTROLE | G.V_OWNER
         age = G.AGE_UNKNOWN
         if self.last_rx_src is not None:
             valid |= G.V_LAST_RX
@@ -150,8 +155,17 @@ class SimulatedTNC:
         counters = {"rx_lsf": 0, "rx_packets": 0, "rx_stream_frames": 0, "tx_packets": c.tx_bursts, "tx_streams": 0,
                     "err_tx_refused": c.tx_refused, "err_stream_aborts": c.tx_aborted,
                     "err_protocol": c.protocol_violations, "err_ring_drops": c.dropped_rx_frames}
-        return G.pack_record(valid, self.role, auth, flags, 0, self._caps(), self.last_rx_src or 0, age, counters,
-                             self.role_switches, self.rights_dropped)
+        declared = sess and self.host_role == 1
+        why = 0
+        if sess:
+            if declared != (self.role == G.ROLE_GATEWAY):
+                why |= G.LINKWHY_MISMATCH
+            if self.tx_inhibit:
+                why |= G.LINKWHY_INHIBIT
+        link = G.LINK_DISCONNECTED if not sess else G.LINK_DEGRADED if why else G.LINK_CONNECTED
+        return G.pack_record(valid, self.role, auth, flags, self.host_role if sess else 0, self._caps(),
+                             self.last_rx_src or 0, age, counters, self.role_switches, self.rights_dropped,
+                             G.OWNER_HOST if declared else G.OWNER_RADIO, link, why, self.host_role_lost)
 
     def read(self) -> bytes:
         self.poll()
@@ -237,6 +251,8 @@ class SimulatedTNC:
         if op == K.OP_PING:
             return self._ctl_reply(req, req.args)
         if op == K.OP_GET_INFO:
+            if self.cfg.device_status and len(req.args) >= 1:
+                self.host_role = req.args[0] if req.args[0] in (0, 1) else 0
             info = K.TncInfo(K.CTL_VERSION, self.cfg.firmware, self._caps(), self.cfg.profile,
                              int(self.cfg.max_tx_seconds))
             return self._ctl_reply(req, info.pack())

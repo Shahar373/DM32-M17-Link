@@ -526,6 +526,7 @@ void m17l_port_poll(m17l_port_t *p)
         p->session = false;                  /* host gone: stop queueing RX, and drop TX rights */
         ring_clear(p);
 #if M17L_GW_META
+        if (p->tnc.host_role != M17L_ROLE_NONE) p->c.host_role_lost++;   /* the radio acknowledges again, at once */
         p->tnc.host_role = M17L_ROLE_NONE;   /* a new host declares itself again */
         p->in_stream = p->meta_pending = false;
 #endif

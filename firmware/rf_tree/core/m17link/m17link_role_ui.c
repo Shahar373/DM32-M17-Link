@@ -81,7 +81,7 @@ const ui_scr_def_t m17r_role_screen = {
 
 // ----------------------------------------------------------------------------------------------------- Gateway status
 // The authorization row comes second: it is the one an operator must not have to scroll for
-enum { GS_ROLE, GS_AUTH, GS_HOST, GS_HOST_ROLE, GS_CAPS, GS_CHANNEL, GS_HEARD, GS_RX, GS_TX, GS_ERRORS, GS_N };
+enum { GS_ROLE, GS_AUTH, GS_HOST, GS_LINK, GS_HOST_ROLE, GS_OWNER, GS_CAPS, GS_CHANNEL, GS_HEARD, GS_RX, GS_TX, GS_ERRORS, GS_N };
 
 static m17l_gwstat_t gs;
 static bool gs_have;
@@ -104,8 +104,8 @@ static void gs_item(uint16_t i, ui_item_t *it)
 {
 	sbuf_t b;
 	static const tr_id_t labels[GS_N] = {
-		TRN(M17R_ROW_ROLE, "Role"), TRN(M17R_ROW_AUTH, "Host TX"), TRN(M17R_ROW_HOST, "Host"),
-		TRN(M17R_ROW_HOST_ROLE, "Host role"), TRN(M17R_ROW_CAPS, "Capabilities"), TRN(M17R_ROW_CHANNEL, "Channel"),
+		TRN(M17R_ROW_ROLE, "Role"), TRN(M17R_ROW_AUTH, "Host TX"), TRN(M17R_ROW_HOST, "Host"), TRN(M17R_ROW_LINK, "Link"),
+		TRN(M17R_ROW_HOST_ROLE, "Host role"), TRN(M17R_ROW_OWNER, "Receipts"), TRN(M17R_ROW_CAPS, "Capabilities"), TRN(M17R_ROW_CHANNEL, "Channel"),
 		TRN(M17R_ROW_HEARD, "Last heard"), TRN(M17R_ROW_RX, "RX"), TRN(M17R_ROW_TX, "TX"), TRN(M17R_ROW_ERRORS, "Errors"),
 	};
 	if (i >= GS_N)
@@ -127,6 +127,27 @@ static void gs_item(uint16_t i, ui_item_t *it)
 		else
 			sb_str(&b, gs.held ? TR(M17R_HOST_HELD, "Disconnected, RX held") :
 				   gs.session ? TR(M17R_HOST_UP, "Connected") : TR(M17R_HOST_DOWN, "Disconnected"));
+		break;
+	case GS_LINK:
+		if (!(gs.valid & M17L_GWS_V_OWNER))
+			put_unknown(it);
+		else if (gs.link == M17L_LINK_DEGRADED) {
+			sb_str(&b, TR(M17R_LINK_DEGRADED, "Degraded"));
+			sb_str(&b, ": ");
+			sb_str(&b, (gs.link_why & M17L_LINKWHY_MISMATCH) ? TR(M17R_WHY_MISMATCH, "role mismatch") :
+				   (gs.link_why & M17L_LINKWHY_INHIBIT) ? TR(M17R_WHY_INHIBIT, "TX inhibit") :
+				   TR(M17R_WHY_NOCHAN, "no channel data"));
+			it->flags |= UI_ITEM_WARN;
+		} else
+			sb_str(&b, gs.link == M17L_LINK_HELD ? TR(M17R_HOST_HELD, "Disconnected, RX held") :
+				   gs.link == M17L_LINK_CONNECTED ? TR(M17R_HOST_UP, "Connected") : TR(M17R_HOST_DOWN, "Disconnected"));
+		break;
+	case GS_OWNER:
+		if (!(gs.valid & M17L_GWS_V_OWNER))
+			put_unknown(it);
+		else
+			sb_str(&b, gs.ack_owner == M17L_OWNER_HOST ? TR(M17R_OWN_HOST, "Host (gateway)") :
+				   TR(M17R_OWN_RADIO, "This radio"));
 		break;
 	case GS_HOST_ROLE:
 		if (!(gs.valid & M17L_GWS_V_HOSTROLE) || !gs.session)

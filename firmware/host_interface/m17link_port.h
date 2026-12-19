@@ -106,6 +106,9 @@ typedef struct {
 #if M17L_RX_HOLD
     uint32_t session_holds;       /* the host went quiet during a reception: the session stayed open for it */
 #endif
+#if M17L_GW_META
+    uint32_t host_role_lost;      /* a session that had declared the gateway role ended: receipts are the radio's again */
+#endif
 } m17l_port_counters_t;
 
 typedef struct {

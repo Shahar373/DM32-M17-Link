@@ -98,3 +98,21 @@ Per-task free stack identical; stack gate `ok` with the reliable floors; no task
 
 Any hardware behavior (UART removal, PTT line, power cycles), start-up timing, real heap margin, and a host-side consumer of
 the role (the role is not yet on the wire; see `GATEWAY_SESSION_V1.md`).
+
+## Phase 2: what a role changes
+
+A role still never authorizes transmission and is still volatile (HANDHELD after every power-up). Phase 2 adds consequences for the **status** and the **receipt owner**, without a second host mechanism: everything reads the existing Host Link session and the host's `GET_INFO` role declaration.
+
+| Role | Behavior | State |
+|---|---|---|
+| HANDHELD | Local operation unchanged: local messages, PTT, audio, position policy. If a host that declared the gateway role is attached, the status screen shows "Degraded: role mismatch" (the host owns receipts while the label says handheld) | BUILD + SIMULATION |
+| GATEWAY | Status rows Host, Link, Host role, Receipts, Capabilities, Channel, Last heard, RX, TX, Errors. Explicit states: Disconnected, Connected, Degraded (role mismatch, TX inhibit, no channel data), Disconnected / RX held. Unavailable values read UNKNOWN | BUILD + SIMULATION |
+| PC / TERMINAL | Local interface retained. Same rows, with the host authorization row (Host TX: Off, Asked, ARMED, Blocked) | BUILD + SIMULATION |
+
+**Receipt owner (one acknowledger).** The rule is unchanged and stays one rule: while a host session is open and the host declared the gateway role, the host acknowledges addressed messages and the radio only shows them. The Receipts row shows who owns them. When the session ends (30 s without the host: crash, Pi reboot, cable out) the radio owns them again on the same poll, `host_role_lost` counts it, and no authorization returns. A message in flight when the host leaves is acknowledged by the radio at the sender's next repeat as a duplicate and shown once (`test_m17l_reliable`, `test_host_owner_leaves_midflight`).
+
+**Link states** (computed in `m17l_role_status`, never from the role alone): no session is Disconnected; a session whose host and role disagree, or with TX inhibit on, or a Gateway role without a channel report, is Degraded (with the reason); a session open only to hold a reception is "RX held"; otherwise Connected.
+
+**Not done:** configurable local audio monitoring. It needs a hook in the radio's audio path, and its effect cannot be verified without hardware; it is in the persistent-settings proposal as a preference to add once the audio owner agrees on the hook. No role is stored (see `PERSISTENT_SETTINGS_AUDIT.md`).
+
+Screenshots, all three roles in English and Hebrew (simulator): `device-roles/matrix_<role>_<en|he>_<down|host>.png`.

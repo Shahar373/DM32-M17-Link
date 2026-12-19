@@ -16,8 +16,8 @@ from m17link import kiss as K  # noqa: E402
 from m17link.tnc_sim import SimConfig, SimulatedTNC  # noqa: E402
 
 # The same vector tests/unit/test_m17link_role.c checks byte for byte against the firmware encoder
-GOLD = ("01003f01020d0100001b7f0000a1b2c3d4000009c40000000100000002000000030000000400000005000000060000000700000008"
-        "000000090000000a0000000b00030002")
+GOLD = ('01007f01020d0100001b7f0000a1b2c3d4000009c40000000100000002000000030000000400000005000000060000000700'
+        '000008000000090000000a0000000b000300020102030005')
 
 
 class Clock:
@@ -75,8 +75,10 @@ def test_golden_record_parses_and_repacks():
     assert s.last_heard == (0xA1B2C3D4, 2500) and s.declared_host_role == 1
     assert s.counters["tx_streams"] == 5 and s.counters["err_protocol"] == 11
     assert (s.role_switches, s.rights_dropped) == (3, 2)
+    assert s.receipt_owner == "host" and s.link_name == "degraded" and s.link_why == 3 and s.host_role_lost == 5
     again = G.pack_record(s.valid, s.role, s.auth, G.F_SESSION | G.F_BUSY | G.F_RX, s.host_role, s.caps,
-                          s.last_rx_src, s.last_rx_age_ms, s.counters, s.role_switches, s.rights_dropped)
+                          s.last_rx_src, s.last_rx_age_ms, s.counters, s.role_switches, s.rights_dropped,
+                          s.ack_owner, s.link, s.link_why, s.host_role_lost)
     assert again.hex() == GOLD
 
 
@@ -88,7 +90,7 @@ def test_unknown_stays_unknown():
 
 def test_other_versions_and_short_records_are_refused():
     b = bytearray.fromhex(GOLD)
-    assert G.parse_record(bytes(b[:-1])) is None
+    assert G.parse_record(bytes(b[:G.REC_CORE - 1])) is None
     b[0] = 2
     assert G.parse_record(bytes(b)) is None
     assert G.parse_record(bytes.fromhex(GOLD) + b"\x00\x00") is not None      # additive growth within v1
@@ -142,3 +144,32 @@ def test_a_radio_without_the_opcode_answers_unknown_opcode():
     tnc = SimulatedTNC(SimConfig(device_status=False))
     cs = send(tnc, K.OP_GET_DEVICE)
     assert cs and cs[0].opcode == 0xFF
+
+
+def test_an_older_radio_sends_the_first_record_and_the_new_fields_are_unknown():
+    old = bytes.fromhex(GOLD)[:G.REC_CORE]                      # firmware from before the ownership block
+    s = G.parse_record(old)
+    assert s is not None and s.role == G.ROLE_GATEWAY and s.tx_authorized
+    assert not s.known(G.V_OWNER) and s.receipt_owner is None and s.link_name is None   # UNKNOWN, not "radio"
+
+
+def test_receipt_owner_follows_the_hosts_declaration_and_returns_to_the_radio():
+    tnc, ck = make()
+    send(tnc, K.OP_GET_INFO, 1)                                  # no declaration: the host is a plain host
+    assert device(tnc).receipt_owner == "radio"
+    tnc.write(K.Control(K.OP_GET_INFO, 2, bytes([1])).frame()); tnc.read()   # declares the gateway role
+    s = device(tnc)
+    assert s.receipt_owner == "host" and s.host_role == 1 and s.link_name == "degraded" and s.link_why & G.LINKWHY_MISMATCH
+    tnc.set_role(G.ROLE_GATEWAY)
+    s = device(tnc)
+    assert s.link_name == "connected" and s.receipt_owner == "host" and s.auth != G.AUTH_ARMED
+    ck.t += 31.0                                                 # Pi reboot, crash, cable out
+    tnc.poll()
+    s = device(tnc)                                              # the host is back, without declaring
+    assert s.receipt_owner == "radio" and s.host_role_lost == 1 and s.auth != G.AUTH_ARMED and not tnc.armed
+
+
+def test_the_documented_vectors_are_the_tested_vectors():
+    doc = (ROOT / "docs/protocol/GATEWAY_SESSION_V1.md").read_text()
+    assert GOLD in doc and GOLD[:G.REC_CORE * 2] in doc
+    assert len(GOLD) // 2 == G.REC_LEN

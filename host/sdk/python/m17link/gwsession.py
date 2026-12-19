@@ -10,16 +10,21 @@ import struct
 from dataclasses import dataclass
 
 REC_VERSION = 1
-REC_LEN = 69
+REC_CORE = 69        # the first record; everything above it is additive within version 1
+REC_LEN = 74         # what this firmware writes: core + the ownership block
 AGE_UNKNOWN = 0xFFFFFFFF
 
 # valid bits
 V_SESSION, V_CHANNEL, V_LAST_RX, V_COUNTERS, V_INHIBIT, V_HOSTROLE = 1, 2, 4, 8, 16, 32
+V_OWNER = 64   # ack_owner, link, link_why, host_role_lost (a record of 74 bytes or more, and a build with gateway metadata)
 # device roles (what the operator selected on the radio)
 ROLE_HANDHELD, ROLE_GATEWAY, ROLE_PC = 0, 1, 2
 ROLE_NAMES = {ROLE_HANDHELD: "HANDHELD", ROLE_GATEWAY: "GATEWAY", ROLE_PC: "PC / TERMINAL"}
 # authorization of host TX now
 AUTH_NONE, AUTH_ASKED, AUTH_ARMED, AUTH_INHIBITED, AUTH_NO_SESSION = range(5)
+OWNER_RADIO, OWNER_HOST = 0, 1
+LINK_DISCONNECTED, LINK_CONNECTED, LINK_DEGRADED, LINK_HELD = range(4)
+LINKWHY_MISMATCH, LINKWHY_INHIBIT, LINKWHY_NO_CHANNEL = 1, 2, 4
 AUTH_NAMES = ["none", "asked", "armed", "inhibited", "no session"]
 F_SESSION, F_HELD, F_BUSY, F_RX, F_INHIBIT = 1, 2, 4, 8, 16
 
@@ -44,6 +49,10 @@ class DeviceStatus:
     counters: dict
     role_switches: int
     rights_dropped: int
+    ack_owner: int = 0
+    link: int = 0
+    link_why: int = 0
+    host_role_lost: int = 0
 
     def known(self, bit: int) -> bool:
         return bool(self.valid & bit)
@@ -68,28 +77,49 @@ class DeviceStatus:
         return (self.last_rx_src, self.last_rx_age_ms) if self.known(V_LAST_RX) else None
 
     @property
+    def receipt_owner(self) -> str | None:
+        """Who acknowledges addressed messages now: 'host' (the gateway host, this session) or 'radio'. None: unknown."""
+        if not self.known(V_OWNER):
+            return None
+        return "host" if self.ack_owner == OWNER_HOST else "radio"
+
+    @property
+    def link_name(self) -> str | None:
+        if not self.known(V_OWNER):
+            return None
+        return ["disconnected", "connected", "degraded", "held"][self.link] if self.link < 4 else None
+
+    @property
     def tx_authorized(self) -> bool:
         """True only for ARMED. Everything else, including an unknown field, is not authorization."""
         return self.auth == AUTH_ARMED
 
 
 def pack_record(valid: int, role: int, auth: int, flags: int, host_role: int, caps: int, last_rx_src: int,
-                last_rx_age_ms: int, counters: dict, role_switches: int, rights_dropped: int) -> bytes:
+                last_rx_age_ms: int, counters: dict, role_switches: int, rights_dropped: int,
+                ack_owner: int = 0, link: int = 0, link_why: int = 0, host_role_lost: int = 0) -> bytes:
     nums = [counters.get(k, 0) for k in _COUNTERS + _ERRORS]
     return (struct.pack(">BHBBBBI", REC_VERSION, valid, role, auth, flags, host_role, caps)
             + last_rx_src.to_bytes(6, "big") + struct.pack(">I", last_rx_age_ms)
-            + struct.pack(">11I", *nums) + struct.pack(">HH", min(role_switches, 0xFFFF), min(rights_dropped, 0xFFFF)))
+            + struct.pack(">11I", *nums) + struct.pack(">HH", min(role_switches, 0xFFFF), min(rights_dropped, 0xFFFF))
+            + struct.pack(">BBBH", ack_owner, link, link_why, min(host_role_lost, 0xFFFF)))
 
 
 def parse_record(b: bytes) -> DeviceStatus | None:
     """None: a version this parser does not know, or a short record. A longer v1 record is read as v1 (additive)."""
-    if len(b) < REC_LEN or b[0] != REC_VERSION:
+    if len(b) < REC_CORE or b[0] != REC_VERSION:
         return None
     _, valid, role, auth, flags, host_role, caps = struct.unpack(">BHBBBBI", b[:11])
     src = int.from_bytes(b[11:17], "big")
     age = struct.unpack(">I", b[17:21])[0]
     nums = struct.unpack(">11I", b[21:65])
     sw, rd = struct.unpack(">HH", b[65:69])
+    own = (0, 0, 0, 0)
+    if len(b) >= REC_LEN:
+        o, lk, why, lost = struct.unpack(">BBBH", b[69:74])
+        own = (o, lk, why, lost)
+    else:
+        valid &= ~V_OWNER                       # an older radio: UNKNOWN, never a default shown as a value
     return DeviceStatus(valid, role, auth, bool(flags & F_SESSION), bool(flags & F_HELD), bool(flags & F_BUSY),
                         bool(flags & F_RX), bool(flags & F_INHIBIT), host_role, caps, src, age,
-                        dict(zip(_COUNTERS + _ERRORS, nums)), sw, rd)
+                        dict(zip(_COUNTERS + _ERRORS, nums)), sw, rd, *own)

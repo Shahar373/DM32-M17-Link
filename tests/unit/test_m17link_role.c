@@ -58,6 +58,11 @@ static void ctl(uint8_t op)
     uint8_t b[16]; size_t k = m17l_ctl_build(op, 7, NULL, 0, b, sizeof b); host(0, KISS_CMD_SETHARDWARE, b, k);
 }
 
+static void ctl_arg(uint8_t op, uint8_t arg)
+{
+    uint8_t b[16]; size_t k = m17l_ctl_build(op, 8, &arg, 1, b, sizeof b); host(0, KISS_CMD_SETHARDWARE, b, k);
+}
+
 /* drain the host side through a small UART-sized buffer and decode every KISS frame */
 static uint8_t F[256][KISS_MAX_FRAME]; static size_t L[256];
 static int drain(void)
@@ -97,8 +102,15 @@ static void rstatus_r(void *c, m17_tnc_radio_t *o)
     o->valid = M17_TNC_RS_INHIBIT | M17_TNC_RS_CHANNEL;
     o->inhibit = RAD.tx_inhibit; o->channel_busy = RAD.channel_busy; o->rx_active = RAD.rx_active;
 }
+#if M17L_GW_META
+static int8_t rssi(void *c) { (void)c; return -100; }
+#endif
 static const m17l_ops_t OPS_R = {.lock = lk, .unlock = ul, .now_ms = now_ms, .submit_packet = submit, .station = station,
-                                 .stream_begin = sbegin, .stream_frame = sframe, .stream_end = send_, .radio_status = rstatus_r};
+                                 .stream_begin = sbegin, .stream_frame = sframe, .stream_end = send_, .radio_status = rstatus_r
+#if M17L_GW_META
+                                 , .rx_rssi = rssi
+#endif
+};
 
 static m17l_role_t ROLE;
 static void arm(void)
@@ -258,12 +270,48 @@ int main(void)
     CHECK(strcmp(m17l_role_name(0), "HANDHELD") == 0 && strcmp(m17l_role_name(1), "GATEWAY") == 0 &&
           strcmp(m17l_role_name(2), "PC / TERMINAL") == 0 && strcmp(m17l_role_name(9), "UNKNOWN") == 0);
 
+    /* 15. ownership and link (phase 2): one acknowledger, and the radio takes the receipts back when the host session ends */
+    {
+        m17l_role_set(&ROLE, &P, M17L_DEVROLE_HANDHELD);
+        R.now += 40000; m17l_port_poll(&P); (void)drain();                /* any old session has ended */
+        m17l_gwstat_t g = status();
+        CHECK(!g.session && g.ack_owner == M17L_OWNER_RADIO && g.link == M17L_LINK_DISCONNECTED && (g.valid & M17L_GWS_V_OWNER));
+        uint32_t lost0 = g.host_role_lost;
+        ctl_arg(M17L_OP_GET_INFO, M17L_ROLE_GATEWAY); (void)drain();     /* a host declares the gateway role */
+        g = status();
+        CHECK(g.session && g.ack_owner == M17L_OWNER_HOST);
+        CHECK(g.link == M17L_LINK_DEGRADED && (g.link_why & M17L_LINKWHY_MISMATCH));  /* HANDHELD label, gateway host */
+        m17l_role_set(&ROLE, &P, M17L_DEVROLE_GATEWAY);
+        g = status();
+        CHECK(g.ack_owner == M17L_OWNER_HOST && g.link == M17L_LINK_CONNECTED && g.link_why == 0);
+        CHECK(!m17l_port_armed(&P) && g.auth != M17L_AUTH_ARMED);        /* a role, or an owner, authorizes nothing */
+        RAD.tx_inhibit = true;
+        g = status();
+        CHECK(g.link == M17L_LINK_DEGRADED && (g.link_why & M17L_LINKWHY_INHIBIT));
+        RAD.tx_inhibit = false;
+        /* the host vanishes (crash, Pi reboot, cable out): after the session timeout the radio owns the receipts again,
+         * no rights come back, and the loss is counted */
+        R.now += 31000; m17l_port_poll(&P); (void)drain();
+        g = status();
+        CHECK(!g.session && g.ack_owner == M17L_OWNER_RADIO && g.link == M17L_LINK_DISCONNECTED);
+        CHECK(g.host_role_lost == lost0 + 1 && g.auth == M17L_AUTH_NO_SESSION && !m17l_port_armed(&P));
+        /* the host returns without declaring the gateway role: the radio keeps the receipts; a GATEWAY label is degraded */
+        ctl(M17L_OP_PING); (void)drain();
+        g = status();
+        CHECK(g.session && g.ack_owner == M17L_OWNER_RADIO && g.link == M17L_LINK_DEGRADED && (g.link_why & M17L_LINKWHY_MISMATCH));
+        CHECK(!m17l_port_armed(&P));
+        m17l_role_set(&ROLE, &P, M17L_DEVROLE_HANDHELD);
+        g = status();
+        CHECK(g.link == M17L_LINK_CONNECTED);
+    }
+
     /* 14. GET_DEVICE record: a fixed vector shared with tests/sdk/test_gwsession.py (docs/protocol/GATEWAY_SESSION_V1.md) */
     {
-        static const char GOLD[] = "01003f01020d0100001b7f0000a1b2c3d4000009c40000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b00030002";
+        static const char GOLD[] = "01007f01020d0100001b7f0000a1b2c3d4000009c40000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b000300020102030005";
         m17l_gwstat_t g;
         memset(&g, 0, sizeof g);
-        g.valid = M17L_GWS_V_SESSION | M17L_GWS_V_CHANNEL | M17L_GWS_V_LAST_RX | M17L_GWS_V_COUNTERS | M17L_GWS_V_INHIBIT | M17L_GWS_V_HOSTROLE;
+        g.valid = M17L_GWS_V_SESSION | M17L_GWS_V_CHANNEL | M17L_GWS_V_LAST_RX | M17L_GWS_V_COUNTERS | M17L_GWS_V_INHIBIT | M17L_GWS_V_HOSTROLE | M17L_GWS_V_OWNER;
+        g.ack_owner = M17L_OWNER_HOST; g.link = M17L_LINK_DEGRADED; g.link_why = M17L_LINKWHY_MISMATCH | M17L_LINKWHY_INHIBIT; g.host_role_lost = 5;
         g.role = M17L_DEVROLE_GATEWAY; g.auth = M17L_AUTH_ARMED; g.session = true; g.channel_busy = true; g.rx_active = true;
         g.host_role = 1; g.caps = 0x1B7F; g.last_rx_src = 0xA1B2C3D4u; g.last_rx_age_ms = 2500;
         g.rx_lsf = 1; g.rx_packets = 2; g.rx_stream_frames = 3; g.tx_packets = 4; g.tx_streams = 5;
@@ -278,7 +326,13 @@ int main(void)
         m17l_gwstat_t d;
         CHECK(m17l_gwstat_decode(rec, M17L_GWREC_LEN, &d) && d.role == g.role && d.auth == g.auth && d.caps == g.caps &&
               d.last_rx_src == g.last_rx_src && d.err_protocol == 11 && d.rights_dropped == 2 && d.tx_streams == 5);
-        CHECK(!m17l_gwstat_decode(rec, M17L_GWREC_LEN - 1, &d));                 /* wrong length */
+        CHECK(d.ack_owner == M17L_OWNER_HOST && d.link == M17L_LINK_DEGRADED && d.link_why == 3 && d.host_role_lost == 5 && (d.valid & M17L_GWS_V_OWNER));
+        CHECK(!m17l_gwstat_decode(rec, M17L_GWREC_CORE - 1, &d));                /* too short for even the first record */
+        /* an older radio sends the first 69 bytes: the ownership block is UNKNOWN, not zero shown as a value */
+        CHECK(m17l_gwstat_decode(rec, M17L_GWREC_CORE, &d) && !(d.valid & M17L_GWS_V_OWNER) && d.role == g.role);
+        /* a longer v1 record (later additive fields) is read as v1 */
+        { uint8_t big[M17L_GWREC_LEN + 8]; memset(big, 0xEE, sizeof big); memcpy(big, rec, M17L_GWREC_LEN);
+          CHECK(m17l_gwstat_decode(big, sizeof big, &d) && d.host_role_lost == 5); }
         rec[0] = 2; CHECK(!m17l_gwstat_decode(rec, M17L_GWREC_LEN, &d));         /* unknown version: never guessed */
     }
 
