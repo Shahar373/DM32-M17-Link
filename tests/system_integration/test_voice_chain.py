@@ -203,13 +203,19 @@ def test_lost_frames_keep_duration_and_the_receiver_counts_them(gw):
     assert r["duration_s"] == pytest.approx(0.040 * n, abs=0.3)          # concealed in place, timing kept
 
 
-@pytest.mark.xfail(strict=True, reason="DEFECT G-3 (owner: Gateway, radio/modem.py + core/voice.py): the receiver knows "
-                                       "frames_missing=3 but the voice record says stats.lost=0, so loss is invisible")
-def test_lost_frames_are_visible_in_the_gateway_voice_record(gw):
+@pytest.mark.parametrize("drop", [None, (1.0, 0.12), (1.0, 0.4)])
+def test_lost_frames_are_visible_in_the_gateway_voice_record_g3_closed(gw, drop):
+    """G-3 (Gateway, fixed in c5c436b; verified here against the real receiver): the voice record carries exactly the loss the
+    SDR receiver counted: stats.lost == frames_missing (0 for a clean call), and the receiver's own block is attached. Before the
+    fix the record said lost=0 while the receiver had counted frames_missing=3."""
     g = gw(3200)
     codec, n = ptt_frames(3.0, 3200)
-    heard, _ = hear(air(codec, 3200, "4X1ABC", "GW1TST"), imp(dropouts=[(1.0, 0.12)]))
-    assert g.voice.inbound(heard[0])["evidence"]["engine"]["stats"]["lost"] >= 1
+    heard, dem = hear(air(codec, 3200, "4X1ABC", "GW1TST"), imp(dropouts=[drop] if drop else []))
+    missing = dem.voice_stats[-1]["frames_missing"]
+    assert (missing == 0) == (drop is None) and missing <= 12
+    stats = g.voice.inbound(heard[0])["evidence"]["engine"]["stats"]
+    assert stats["lost"] == missing and stats["rx"]["frames_missing"] == missing
+    assert stats["untrusted"] == 0 and stats["rx"]["frames_span"] == n
 
 
 def test_replayed_burst_is_two_calls_not_one_merged_call(gw):
@@ -218,3 +224,48 @@ def test_replayed_burst_is_two_calls_not_one_merged_call(gw):
     z = air(codec, 3200, "4X1ABC", "GW1TST")
     heard, _ = hear(np.concatenate([z, noisy_gap(0.5), z]), imp())
     assert len(heard) == 2 and heard[0].voice_frames == heard[1].voice_frames == codec
+
+
+# ---- G-6 (new in round 3): one corrupted frame number inflates a call ---------------------------------------------------
+def _fn_inflation_case(gw):
+    """Deterministic reproduction found by the 31-minute endurance run (call 8, seed 8): a 60 ms dropout in a 1.6 s call."""
+    from m17link_sdr import channel
+    from m17link_dv.e2e import SimDM32
+    from m17link_dv.harness import fixture_pcm
+    dm = SimDM32(3200)
+    dm.key_up()
+    dm.mic(fixture_pcm(1.619, 8))
+    sent = b"".join(dm.key_down())
+    z = channel.apply(np.concatenate([np.zeros(int(0.2 * RATE), np.complex64), air(sent, 3200, "4X5DEF", "GW1TST"),
+                                      np.zeros(int(0.2 * RATE), np.complex64)]), RATE,
+                      channel.Impairments(cnr_db=22.0, cfo_hz=-2819.5, dropouts=[(0.7419, 0.06)]), seed=8, signal_power=0.09)
+    from m17link_vgw.radio.modem import M17Demodulator
+    got = []
+    dem = M17Demodulator(RATE, OFF, got.append, receiver="modem", simulated=True)
+    for c in channel.chunks(z, "variable", seed=8):
+        dem.feed(c)
+    dem.flush()
+    return sent, got, dem
+
+
+def test_g6_witness_a_short_dropout_can_inflate_the_call_to_minutes(gw):
+    """WITNESS of G-6 (owner: SDR voice.py VoiceAssembler, then Gateway VoiceService): the assembler moves `last_fn` forward on ANY
+    frame whose number is ahead by < 0x4000, even an untrusted one. One corrupted frame number turns a 1.6 s call into a record of
+    323 s (8082 frames, 8043 'lost') that is encoded and sent on. Passes while the defect exists; the xfail below states the fix."""
+    sent, got, dem = _fn_inflation_case(gw)
+    assert len(got) == 1
+    n = len(sent) // 16
+    span = dem.voice_stats[-1]["frames_span"]
+    r = gw(3200).voice.inbound(got[0])
+    if span <= n + 10:
+        pytest.skip("G-6 is fixed in this tree: the witness no longer reproduces")
+    assert span > 100 * n // 10 and r["duration_s"] > 60 and r["state"] == "RECEIVED"
+
+
+@pytest.mark.xfail(strict=True, reason="DEFECT G-6 (owner: SDR voice.py VoiceAssembler + Gateway VoiceService): a corrupted frame "
+                                       "number inflates a 1.6 s call to 323 s; ~40 % of calls with one 60-120 ms dropout (data/fn_inflation.json)")
+def test_g6_a_short_dropout_must_not_inflate_the_call_duration(gw):
+    sent, got, dem = _fn_inflation_case(gw)
+    n = len(sent) // 16
+    assert len(got) == 1 and len(got[0].voice_frames) // 16 <= n + 10
+    assert gw(3200).voice.inbound(got[0])["duration_s"] <= 0.040 * n + 0.5

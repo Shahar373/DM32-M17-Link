@@ -48,3 +48,26 @@ def test_rejects_g3_fixed_or_renamed(tmp_path):
 def test_rejects_a_failure_and_a_wrong_total(tmp_path):
     assert run(tmp_path, [("a", ""), ("b", '<failure message="x"/>'), ("c", ""), ("g3", XF)])
     assert run(tmp_path, [("a", ""), ("g3", XF)])
+
+
+# ---- round 3: the expected-failure list is a file; an empty list is valid (no known defect) ---------------------------------
+def test_xfail_file_with_comments_and_blank_lines(tmp_path):
+    f = tmp_path / "x.txt"
+    f.write_text("# known defects\n\ng3   # Gateway\n")
+    assert guard.read_xfail_file(str(f)) == ["g3"]
+
+
+def test_empty_expected_list_means_every_test_must_pass_and_a_skip_fails(tmp_path):
+    f = tmp_path / "x.txt"
+    f.write_text("# no known defect\n")
+    assert guard.read_xfail_file(str(f)) == []
+    assert guard.check(junit(tmp_path, [("a", ""), ("b", "")]), 2, [])[0] == []
+    assert guard.check(junit(tmp_path, [("a", ""), ("b", SK)]), 2, [])[0] != []          # an unexpected skip is red
+    assert guard.check(junit(tmp_path, [("a", ""), ("b", XF)]), 2, [])[0] != []          # an unexpected xfail too
+
+
+def test_the_checked_in_expected_list_names_a_test_that_exists():
+    names = guard.read_xfail_file(str(G.parents[2] / "tests" / "system_integration" / "EXPECTED_XFAIL.txt"))
+    src = "".join(p.read_text(encoding="utf-8") for p in (G.parents[2] / "tests" / "system_integration").glob("test_*.py"))
+    for n in names:
+        assert f"def {n}(" in src, f"{n} is in EXPECTED_XFAIL.txt but no such test exists"

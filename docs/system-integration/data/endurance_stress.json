@@ -1,0 +1,387 @@
+{
+ "mode": "stress",
+ "duration_s_requested": 300.0,
+ "firmware_clock_x": 20.0,
+ "limits": "SIMULATION-ONLY: firmware clock x20, hourly TX and airtime budgets at the configuration maximum (3600), min TX gap 0.1 s, texts every 3 s, 5 % random air loss per packet; retry back-off unchanged (1 s is the config minimum); arming, operator confirm and session gates stay on",
+ "tree": "<composite tree>",
+ "gateway_to_handheld": {
+  "messages": 103,
+  "delivered": 90,
+  "delivery_ratio": 0.8738,
+  "states": {
+   "ACKNOWLEDGED": 90,
+   "TRANSMITTED": 9,
+   "DELIVERY_UNKNOWN": 4
+  },
+  "ack_latency_s": {
+   "p50": 0.252,
+   "p95": 1.254,
+   "p99": 4.525,
+   "max": 4.531
+  }
+ },
+ "handheld_to_gateway": {
+  "messages": 99,
+  "delivered": 99,
+  "delivery_ratio": 1.0,
+  "states": {
+   "DELIVERED": 99
+  },
+  "ack_latency_s": {
+   "p50": 0.252,
+   "p95": 0.503,
+   "p99": 1.004,
+   "max": 1.005
+  }
+ },
+ "retries": {
+  "gateway_text_copies_histogram": {
+   "1": 1,
+   "4": 2,
+   "5": 18
+  },
+  "max_copies_of_one_wire_id": 5,
+  "firmware_retries": 12,
+  "firmware_late_acks": 0,
+  "firmware_dup_reacked": 0,
+  "firmware_ack_host_owned": 0
+ },
+ "duplicate_presentations": {
+  "gateway_inbound_texts": 99,
+  "gateway_inbound_duplicates": 0,
+  "handheld_inbox_len": 12,
+  "handheld_inbox_duplicates": 0,
+  "note": "the handheld inbox ring holds at most 12; the Gateway list is unbounded"
+ },
+ "queue_depth": {
+  "max_queued_or_transmitting": 1,
+  "firmware_sent_table_max": 8
+ },
+ "air_loss_injected": {
+  "probability_per_packet_each_direction": 0.05,
+  "packets_lost_to_field": 13,
+  "packets_lost_to_gateway": 8
+ },
+ "gps_updates_injected": 60,
+ "gps_positions_stored": 60,
+ "resources": {
+  "rss_mb_start": 54.4,
+  "rss_mb_end": 59.2,
+  "rss_mb_max": 58.9,
+  "rss_growth_second_half_mb": 2.0,
+  "cpu_pct_mean": 7.5,
+  "cpu_pct_max": 144.0,
+  "cpu_s_total": 8.5
+ },
+ "samples_every_s": 10.0,
+ "samples": [
+  {
+   "t": 0,
+   "rss_mb": 54.4,
+   "cpu_pct": 144.0,
+   "queued": 0,
+   "fw_sent_table": 0,
+   "fw_inbox": 0
+  },
+  {
+   "t": 10,
+   "rss_mb": 54.7,
+   "cpu_pct": 2.3,
+   "queued": 0,
+   "fw_sent_table": 3,
+   "fw_inbox": 3
+  },
+  {
+   "t": 20,
+   "rss_mb": 54.8,
+   "cpu_pct": 2.6,
+   "queued": 0,
+   "fw_sent_table": 6,
+   "fw_inbox": 6
+  },
+  {
+   "t": 30,
+   "rss_mb": 54.9,
+   "cpu_pct": 2.5,
+   "queued": 1,
+   "fw_sent_table": 8,
+   "fw_inbox": 9
+  },
+  {
+   "t": 40,
+   "rss_mb": 55.1,
+   "cpu_pct": 2.6,
+   "queued": 0,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 50,
+   "rss_mb": 55.2,
+   "cpu_pct": 2.5,
+   "queued": 0,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 60,
+   "rss_mb": 55.7,
+   "cpu_pct": 2.4,
+   "queued": 1,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 70,
+   "rss_mb": 55.8,
+   "cpu_pct": 3.0,
+   "queued": 0,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 80,
+   "rss_mb": 56.0,
+   "cpu_pct": 2.5,
+   "queued": 0,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 90,
+   "rss_mb": 56.1,
+   "cpu_pct": 3.3,
+   "queued": 1,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 100,
+   "rss_mb": 56.2,
+   "cpu_pct": 3.3,
+   "queued": 0,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 110,
+   "rss_mb": 56.3,
+   "cpu_pct": 2.6,
+   "queued": 0,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 120,
+   "rss_mb": 56.5,
+   "cpu_pct": 2.8,
+   "queued": 1,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 130,
+   "rss_mb": 56.6,
+   "cpu_pct": 2.8,
+   "queued": 0,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 140,
+   "rss_mb": 56.8,
+   "cpu_pct": 2.6,
+   "queued": 0,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 150,
+   "rss_mb": 56.9,
+   "cpu_pct": 3.0,
+   "queued": 1,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 160,
+   "rss_mb": 57.0,
+   "cpu_pct": 2.6,
+   "queued": 0,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 170,
+   "rss_mb": 57.1,
+   "cpu_pct": 3.2,
+   "queued": 0,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 180,
+   "rss_mb": 57.3,
+   "cpu_pct": 3.0,
+   "queued": 1,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 190,
+   "rss_mb": 57.5,
+   "cpu_pct": 2.8,
+   "queued": 0,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 200,
+   "rss_mb": 57.6,
+   "cpu_pct": 2.4,
+   "queued": 0,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 210,
+   "rss_mb": 57.7,
+   "cpu_pct": 2.4,
+   "queued": 1,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 220,
+   "rss_mb": 57.9,
+   "cpu_pct": 2.3,
+   "queued": 0,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 230,
+   "rss_mb": 58.0,
+   "cpu_pct": 2.8,
+   "queued": 0,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 240,
+   "rss_mb": 58.3,
+   "cpu_pct": 2.9,
+   "queued": 1,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 250,
+   "rss_mb": 58.4,
+   "cpu_pct": 3.3,
+   "queued": 0,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 260,
+   "rss_mb": 58.5,
+   "cpu_pct": 3.0,
+   "queued": 0,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 270,
+   "rss_mb": 58.7,
+   "cpu_pct": 2.7,
+   "queued": 1,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 280,
+   "rss_mb": 58.8,
+   "cpu_pct": 2.7,
+   "queued": 0,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  },
+  {
+   "t": 290,
+   "rss_mb": 58.9,
+   "cpu_pct": 2.8,
+   "queued": 0,
+   "fw_sent_table": 8,
+   "fw_inbox": 12
+  }
+ ],
+ "events": [
+  {
+   "t": 60.1,
+   "event": "gateway_restart",
+   "restart_s": 3.02
+  },
+  {
+   "t": 120.1,
+   "event": "gateway_restart",
+   "restart_s": 3.02
+  },
+  {
+   "t": 180.1,
+   "event": "gateway_restart",
+   "restart_s": 3.02
+  },
+  {
+   "t": 240.2,
+   "event": "gateway_restart",
+   "restart_s": 3.02
+  }
+ ],
+ "restart_recovery": [
+  {
+   "restart_at_s": 60.085680160000265,
+   "message": "772b5a2727f3422f916bbfc6f4a80e0e",
+   "final": [
+    "TRANSMITTED",
+    null
+   ]
+  },
+  {
+   "restart_at_s": 120.09756537800058,
+   "message": "91fd2e2609724e0bbf59d808757a6c0d",
+   "final": [
+    "ACKNOWLEDGED",
+    null
+   ]
+  },
+  {
+   "restart_at_s": 180.13374123500034,
+   "message": "078745ce2d7f456c89cbc3d826bdcb74",
+   "final": [
+    "ACKNOWLEDGED",
+    null
+   ]
+  },
+  {
+   "restart_at_s": 240.1837386850002,
+   "message": "50607c8904ac4c0aad87833a1b44b09e",
+   "final": [
+    "ACKNOWLEDGED",
+    null
+   ]
+  }
+ ],
+ "safety_gate": {
+  "wait_reasons_sampled": {
+   "": 30
+  },
+  "operator_confirmations_given": 1,
+  "firmware_tx_refused_radio": 0,
+  "firmware_protocol_violations": 0,
+  "firmware_no_session_drops": 0,
+  "tx_submitted_to_radio_by_gateway": 99,
+  "tx_without_arming_or_confirmation": 0,
+  "hourly_budget": ""
+ }
+}

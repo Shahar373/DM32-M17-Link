@@ -3,22 +3,24 @@
 
 Independent of the component sessions: nothing here changes Firmware, Gateway or SDR code. Everything runs on **HOST / SIMULATION /
 SYNTHETIC** data. No RF, no radio or SDR, no real Telegram, no flashing. **Product decision unchanged: no stored voice on the DM32
-(live PTT and live playback only); storage belongs to the Gateway and Telegram.** Hebrew report: [REPORT_HE.md](REPORT_HE.md).
+(live PTT and live playback only); storage belongs to the Gateway and Telegram.** Hebrew reports: **[ACCEPTANCE_REPORT_HE.md](ACCEPTANCE_REPORT_HE.md) (round 3, single handheld)**, [REPORT_HE.md](REPORT_HE.md) (rounds 1-2).
 Single matrix: [INTEGRATION_MATRIX.md](INTEGRATION_MATRIX.md).
 
-## 1. The composite tree (exact component SHAs)
+## 1. The composite tree (exact component SHAs, round 3)
 `tools/system_integration/build_composite.sh [dir]` creates a detached worktree of `origin/develop`, merges the open component heads
 with `--no-ff`, builds the core library and writes `COMPOSITE_SHAS.json`. Nothing is pushed and no component branch is touched.
+A branch that conflicts is **never dropped silently**: it is merged with a documented resolution script
+(`tools/system_integration/resolutions/<branch>.sh`, status `merged-with-resolution`) or recorded as `CONFLICT`.
 
 | Component | Ref | SHA (this report) | Merge |
 |---|---|---|---|
-| develop (incl. PR #39 and PR #40, reliable messaging) | `origin/develop` | `f48c6651ee60b7a6c27555630c361d17bf5b306a` | base |
-| Gateway, PR #23 | `feature/gateway` | `9d3864a0d7531c0cede916919ed564bfaaf77fd2` | clean |
-| SDR integration, PR #43 | `feature/sdr-offline-integration` | `cdc33c855eb2d1d8e7b211fe5f4fc766b5657e72` | clean |
-| Firmware gateway-interop (one retry owner, one acknowledger), PR #45 | `feature/rc2-gateway-interop` | `14ae1aa6f6f5055011d7d9984defa9ab06c2311a` | clean |
-| composite (local only) | detached | `2bef48a19ffb136ce9b3e6227132d4ee0eacdec6` | - |
+| develop (incl. PR #39, #40 reliable messaging, #43 SDR integration, #45 firmware Gateway interoperability, #46 experimental DATA ONLY receiver, #48 SDR reliable interface) | `origin/develop` | `fef616487850514a5cfb4e2e6f18a2c2540663e9` | base |
+| Gateway, PR #23 | `feature/gateway` | `32a04ce50bbfed01df06c33263086148387c6b3c` | clean |
+| Boot experience, PR #42 | `feature/rc2-boot` | `ebab7887f9a57c0fb1c465dc2b5cfc373245cca6` | clean (merges without a resolution after its develop merge) |
+| composite (local only) | detached | `7f0f813e6560a7ea60e288dff3170a50bb5ca95b` | - |
 
-Not in the composite: PR #46 `feature/rc2-aplmin` (`623da28f5e74`, DATA ONLY receiver in firmware): **merge CONFLICT with #45** in `firmware/apps/m17l_apps.c` (owner: Firmware); PR #42 `feature/rc2-boot` (boot, unrelated); PR #33 (coherent-receiver research); PR #47 (docs). Earlier reports of this PR used Gateway `0fa6d20`, `c323b24` (PR #40, now merged) and SDR `d92c47d`. Branch heads move: re-run the script; `data/composite_shas.json` is the record.
+No unresolved conflicts at these SHAs (the resolution hook in `build_composite.sh` stays available but unused). The composite's 23 firmware unit tests pass (HOST). PR #48 (SDR) is already merged into develop. Not in the composite: PR #47 (docs), PR #33
+(coherent-receiver research). Branch heads move: re-run the script; `data/composite_shas.json` is the record.
 
 ## 2. What is real and what is not
 REAL (the implementations the product uses): firmware messenger `m17l_msgr.c` + `m17l_vd.c` (compiled for the host, **reliable and
@@ -35,26 +37,36 @@ receiver / decoder / voice assembler / channel model, M17Link core library, SDK 
 | D5 | Telegram: OGG bytes in/out, no network | `VoiceService.create` | - |
 | D6 | Time: firmware clock is virtual (wall x 4); Gateway timers are wall-clock with a shortened ack window (0.35 s per try) | `world.py` | - |
 | D9 | Several stations: one real firmware messenger each (`fleet.py`), same scripted radios; station-to-station frames bypass the Gateway | `fleet.py` | operator lab |
-| D7 | `glue_vd_ack`: a decoded VD ack (type 6) is injected into the Gateway as an `RxFrame("ack")`, using the packet bodies the real SDR decoder validated | `world.py` | SDR `on_ack` (**R-SDR-1, open**) |
+| D7 | `glue_vd_ack`: **RETIRED in round 3** (default off; the real SDR `on_ack` -> Gateway path is used and asserted with `glued_rx == 0`) | `world.py` | closed (R-SDR-1) |
 | D8 | `glue_rx_fields` (only for older Gateway trees): fills `ackreq`/`text_crc`; unused on the current composite (`glued_rx == 0` is asserted) | `world.py` | closed in Gateway 0fa6d20 |
-| U1 | **SDR receiver hands over no VD receipt**: `ModemReceiver` has no `on_ack`; decoder rejects VD type != text/location | SDR `decoder.py` | **SDR** |
-| U2 | Physical Gateway backend therefore reports `reliable_owner="none"` and sends plain SMS (honest fallback, tested) | Gateway `modem.py` | follows U1 |
+| U1 | (closed in round 3) SDR hands over VD receipts (`on_ack`) | SDR PR #48 | - |
+| U2 | Physical SDR backend reports `reliable_owner="gateway"` only with receipts + `allow_physical` + TX enabled (tested); **DM32 serial backend stays "none" (G-5)** | Gateway | Gateway |
 | U3 | No firmware image has the reliable messenger enabled (profile `m17link-preview-reliable` only) and nothing was run on a handheld | firmware | Firmware / operator |
-| U4 | Gateway voice record does not show lost frames (G-3) | Gateway | **Gateway** |
+| U4 | (closed in round 3) voice record shows lost frames (G-3) | Gateway `c5c436b` | - |
+| D10 | **PATH B**: the firmware KISS host port (`m17link_port.c`, `m17_tnc.c`, `kiss.c`) and a second firmware messenger (the vehicle radio's own) are compiled for the host (`fwport.c`); the radio, the air and the keypad operator are scripted | `port.py`, `fwport.c` | operator lab |
+| D11 | Telegram = the Gateway's real `TelegramService` on its in-memory `MockTransport` (no network, no token) | Gateway | - |
+| U5 | **No voice, no GPS over the DM32 KISS cable** (Dm32 backend: rx/tx voice False, rx_location False) | Gateway/firmware | out of scope |
+| U6 | **Device Roles architecture** is in no head; only the host role over KISS exists (tested) | Firmware + Gateway | Firmware / Gateway |
 
 ## 3. Reproduce
 ```bash
-cmake -S . -B build && cmake --build build --target m17link_core        # not needed for the composite, it builds its own
-tools/system_integration/build_composite.sh /tmp/m17link-composite       # prints the SHAs
+tools/system_integration/build_composite.sh /tmp/m17link-composite       # prints the SHAs and every resolution used
 export SI_TREE=/tmp/m17link-composite
 pip install numpy pytest fastapi uvicorn pydantic python-multipart websockets pyserial httpx    # + ffmpeg, libcodec2, gcc
-python -m pytest -q -rxXs -p no:cacheprovider --junitxml=si.xml tests/system_integration     # 55 tests, ~2.5 min (async tests need no plugin)
-python tools/system_integration/guard.py si.xml --total 55 --xfail test_lost_frames_are_visible_in_the_gateway_voice_record
-SI_SOAK_S=240 python -m pytest -q -s -p no:cacheprovider tests/system_integration -k soak       # the long mixed-traffic run
+SI_MATRIX_OUT=docs/system-integration/data/matrix_round3.json \
+python -m pytest -q -rxXs -p no:cacheprovider --junitxml=si.xml tests/system_integration     # ~9 min (async tests need no plugin)
+python tools/system_integration/guard.py si.xml --total TOTAL --xfail-file tests/system_integration/EXPECTED_XFAIL.txt   # TOTAL = the workflow value
+# endurance (real time, every safety limit unchanged): 31 minutes, then the accelerated simulation-only stress run
+python tools/system_integration/endurance.py --tree $SI_TREE --mode normal --duration 1860 --out normal.json
+python tools/system_integration/endurance.py --tree $SI_TREE --mode stress --duration 300 --out stress.json
+python tools/system_integration/fn_inflation.py --tree $SI_TREE > docs/system-integration/data/fn_inflation.json   # G-6 rate
 python tools/system_integration/vehicle_channel.py --seeds 10 --packets 20 > docs/system-integration/data/vehicle_channel.json
 ```
-Without `SI_TREE` every test is **skipped and says why**. Each Python suite runs in its own pytest process.
-Result on the composite above: **54 passed, 1 xfailed (G-3)**, guard OK. The junit guard (`tools/system_integration/guard.py`) requires the *exact* set of non-passing tests to be the expected xfail, reported as `xfail` (a plain skip, a missing, renamed or extra test, or a G-3 fix all turn it red), and the exact total.
+Without `SI_TREE` every test is **skipped and says why** (except the guard's own tests). Each Python suite runs in its own pytest process.
+The junit guard (`tools/system_integration/guard.py`) requires the *exact* set of non-passing tests to be `EXPECTED_XFAIL.txt`, each reported as
+`xfail` (a plain skip, a missing, renamed or extra test, or a fix that turns a strict xfail into XPASS all turn it red), and the exact total.
+Procedure when a defect is genuinely fixed: verify the fix on the component, delete the xfail marker and the line in
+`EXPECTED_XFAIL.txt` (the total does not change). G-3 was removed this way in round 3.
 
 ## 4. Test map
 | File | Covers |
@@ -63,5 +75,10 @@ Result on the composite above: **54 passed, 1 xfailed (G-3)**, guard OK. The jun
 | `test_reliable.py` | both directions with the real firmware messenger: one attempt, lost data, lost ack, lost everything (3 copies max), late ack, one retry owner, legacy firmware both ways, busy-channel deferral (and EXPIRED), broadcast never acked, concurrent GPS + voice + messaging, physical-backend capability |
 | `test_delivery_levels.py` | queued / transmitted / received / delivered / played; "played" cannot exist |
 | `test_traffic.py` | 4 stations, station-to-station, host-owned receipts (PR #45), delayed/lost acks, Gateway restart, 8 consecutive bidirectional calls (both modes), concurrent GPS+voice+text, hourly TX budget, firmware table wrap, 240 s mixed soak with memory/queue bounds |
-| `test_guard.py` | the junit guard itself |
+| `test_paths.py` | round 3: PATH A and PATH B matrices (Hebrew text both ways, voice, operator gate, G-5) |
+| `test_roles.py` | round 3: Device Roles (host role over KISS, disconnect, Pi restart, reconnection, lost authorisation, unsupported firmware, missing capabilities) |
+| `test_acceptance.py` | round 3: one-to-one acceptance scenarios (single handheld) |
+| `test_reeval.py` | round 3: R-TX-1, IR-S4-8, long-carrier BUSY, firmware compile of the composite |
+| `test_guard.py` | the junit guard itself, incl. the expected-failure file |
+| `tools/system_integration/endurance.py` | 31-min real-time run + accelerated stress; `fn_inflation.py` G-6 rate |
 | `tools/system_integration/vehicle_channel.py` | loss vs corruption vs false delivery in vehicle channels |

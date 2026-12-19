@@ -63,3 +63,22 @@ def pytest_pyfunc_call(pyfuncitem):
         args = {k: pyfuncitem.funcargs[k] for k in pyfuncitem._fixtureinfo.argnames}
         asyncio.run(pyfuncitem.obj(**args))
         return True
+
+
+# ---- matrix recording: every PATH A / PATH B test adds one row (written when SI_MATRIX_OUT is set) -------------------------
+MATRIX: list[dict] = []
+
+
+@pytest.fixture
+def matrix():
+    def add(path, direction, scenario, result, hops, **extra):
+        MATRIX.append({"path": path, "direction": direction, "scenario": scenario, "result": result, "hops": hops} | extra)
+    return add
+
+
+def pytest_sessionfinish(session, exitstatus):
+    out = os.environ.get("SI_MATRIX_OUT")
+    if out and MATRIX:
+        import json
+        with open(out, "w") as f:
+            json.dump({"tree": TREE, "rows": MATRIX}, f, indent=1, ensure_ascii=False)

@@ -16,7 +16,7 @@ CALLS = ["4X5DEF", "4X6GHI", "4X7JKL", "4X8MNO"]
 
 class Fleet:
     def __init__(self, tmp, calls=None, *, K=4.0, gw_window_s=0.35, fw_reliable=True, host_owner=False, air=None,
-                 glue_vd_ack=True, retry_backoff_s=1.0, radio=None):
+                 glue_vd_ack=False, retry_backoff_s=1.0, radio=None):
         from m17link_vgw.config import load
         self.calls = list(calls or CALLS)
         self.cfg = load(None, {"gateway": {"data_dir": str(tmp), "callsign": GW_CALL, "latitude": 31.9, "longitude": 35.0},

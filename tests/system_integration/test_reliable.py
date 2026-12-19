@@ -2,10 +2,11 @@
 shim), Gateway Reliable/AckResponder/MessageService, Gateway modulator/demodulator, SDR decoder, SDK vdata.
 DOUBLES (named): the radio under the firmware (fwnode.c: slot, TX result, busy), the Gateway simulator backend (no
 physical backend can send VD text/ack yet), virtual firmware clock = wall x 4.
-Interfaces that do NOT exist in the real path (xfail strict, owners named) and the labelled glue that bridges them:
-  I-1 RxFrame.ackreq/text_crc are not filled from a decoded VD packet   (owner Gateway radio/modem.py)
-  I-2 a VD ACK (type 6) is not decoded/surfaced by the SDR decoder/Gateway (owner SDR decoder.py + Gateway)
-  I-3 physical Gateway backends transmit no VD text/ack                     (owner Gateway radio backends)
+Interfaces that were missing in round 2 and are CLOSED in round 3 (verified, not assumed):
+  I-1 RxFrame.ackreq/text_crc from a decoded VD packet   closed (SDR vd_ack_requested/vd_crc + Gateway)
+  I-2 / R-SDR-1 a VD ACK (type 6) decoded and handed over  closed (SDR PR #48 on_ack, Gateway 9f303ee); the D7 glue is now redundant
+  I-3 / R-TX-1  physical Gateway backends transmit VD text/ack  closed in the Gateway (M17Modulator.frame_baseband, allow_physical
+                default OFF); still unverified on a radio
 Label: HOST + SIMULATION + SYNTHETIC."""
 import asyncio
 import time
@@ -144,33 +145,35 @@ async def test_fw_to_gateway_late_ack_turns_unknown_into_delivered(tmp_path):
 
 
 # ---- Gateway -> firmware ----------------------------------------------------------------------------------------------
-def test_physical_gateway_backend_refuses_reliable_until_the_sdr_hands_over_receipts_I2():
-    """REAL: the Gateway's own capability decision for a physical SDR backend, with the real M17Demodulator. Even with the
-    operator opt-in the owner is "none" (plain SMS), because the SDR ModemReceiver has no `on_ack` (R-SDR-1, owner: SDR)."""
+def test_physical_gateway_backend_hands_reliable_to_the_gateway_only_with_receipts_and_opt_in_R_SDR_1_closed():
+    """REAL: the Gateway's own capability decision for a physical SDR backend with the real M17Demodulator. R-SDR-1 is closed
+    (SDR PR #48 `on_ack`/`vd_repeats` + Gateway 9f303ee feature detection): with the operator opt-in the owner is "gateway".
+    Every guard still holds: no opt-in -> none; TX not allowed -> none; a receiver without receipts -> none."""
     import types
     from m17link_vgw.radio import modem
-    if not hasattr(modem, "physical_reliable_capability"):
-        pytest.skip("this Gateway tree predates the physical reliable adapter (0fa6d20)")
     from m17link_vgw.config import load
     cfg = load(None, {"messaging": {"reliable": {"enabled": True, "allow_physical": True}}})
     dem = modem.M17Demodulator(world.RATE, world.OFF, lambda f: None, receiver="modem", simulated=False)
-    owner, why = modem.physical_reliable_capability(cfg, True, dem)
-    assert owner == "none" and "R-SDR-1" in why
-    assert not dem.ack_rx_supported
+    assert dem.ack_rx_supported and dem.vd_repeats_active in ("report", "suppress")
+    assert modem.physical_reliable_capability(cfg, True, dem)[0] == "gateway"
+    off = load(None, {"messaging": {"reliable": {"enabled": True}}})                    # allow_physical defaults to off
+    assert modem.physical_reliable_capability(off, True, dem)[0] == "none"
+    assert modem.physical_reliable_capability(cfg, False, dem)[0] == "none"             # TX not enabled
+    blind = types.SimpleNamespace(ack_rx_supported=False)
+    assert modem.physical_reliable_capability(cfg, True, blind)[0] == "none"
 
 
-async def test_gateway_to_fw_real_path_ack_never_reaches_gateway_I2(tmp_path):
-    """REAL PATH: the DM32 acks, but a VD ack is not decoded by the SDR/Gateway receive path (I-2), so the Gateway's
-    reliability engine never sees it: it retransmits up to its limit and ends without ACKNOWLEDGED. The handheld shows the
-    text once (duplicate suppression) and re-acks the repeats."""
+async def test_gateway_to_fw_real_path_ack_reaches_gateway_without_glue_R_SDR_1_closed(tmp_path):
+    """REAL PATH, no glue (this was the I-2 witness): the firmware messenger acks, the SDR decodes the VD ack, the Gateway
+    matches it: ACKNOWLEDGED after ONE transmission; the handheld shows the text once; the firmware did not retry Gateway traffic."""
     r = await rig_(tmp_path)
     try:
         m = r.gw.messages.create(FW_CALL, "gateway text", origin="web")
-        assert await until(missed(r, m["id"]), 40)
-        assert gw_msg(r, m["id"])["state"] == "TRANSMITTED"                     # I-2: honest, not "delivered"
-        assert len(text_frames(r)) == 3                                          # all three copies, never a fourth
-        assert [t for t, _ in r.fw.inbox()] == ["gateway text"]                  # handheld shows it once
-        assert r.fw.counter("retries") == 0                                      # the firmware did not retry Gateway traffic
+        assert await until(lambda: gw_msg(r, m["id"])["state"] == "ACKNOWLEDGED", 40)
+        assert gw_msg(r, m["id"])["evidence"]["ack_after_transmissions"] == 1
+        assert len(text_frames(r)) == 1
+        assert [t for t, _ in r.fw.inbox()] == ["gateway text"]
+        assert r.fw.counter("retries") == 0
     finally:
         await r.stop()
 
