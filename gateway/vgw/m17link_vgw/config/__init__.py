@@ -275,6 +275,8 @@ class SimulationCfg(_M):
     # apply the physical TX rules (tx_enabled, arming) to the simulator, so arming and autonomous sessions can be
     # tested end to end without hardware (G16). Off: the simulator transmits without arming, as before
     enforce_arming: bool = False
+    # SIMULATION: who owns the retries of the simulated radio ("none" shows the unsupported-backend fallback)
+    reliable_owner: Literal["gateway", "none"] = "gateway"
 
 
 class AutonomyCfg(_M):

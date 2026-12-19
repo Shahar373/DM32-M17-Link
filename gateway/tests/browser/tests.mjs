@@ -485,6 +485,111 @@ test('autonomous session (G16, SIMULATION, separate backend): typed callsign, ba
 });
 
 // ---------------------------------------------------------------------------------------------------------------
+// Reliable messaging UI (K29): SIMULATION with messaging.reliable on (a separate backend; off by default everywhere else)
+async function relSend(be, to, text) {
+  const r = await apiCall(be.base, 'POST', '/messages', { station: to, text });
+  return r.id || r.message?.id;
+}
+async function relMsg(be, id) { return apiCall(be.base, 'GET', `/messages/${id}`); }
+async function openDetail(p, base, station, text) {
+  await p.goto(`${base}/messages/${station}`);
+  const bubble = p.getByTestId('bubble').filter({ hasText: text });
+  await bubble.waitFor();
+  await bubble.locator('button.num').click();
+  return { bubble, dlg: p.getByRole('dialog') };
+}
+
+for (const v of [
+  { name: 'desktop English', lang: 'en', ctx: {}, ack: /receipt received/i, wait: /waiting for a receipt|receipt received/i, unsup: /cannot carry an acknowledged exchange/i, recLabel: 'Receipt' },
+  { name: 'mobile Hebrew', lang: 'he', ctx: { ...devices['Pixel 5'] }, ack: /אישור קבלה התקבל/, wait: /ממתינה לאישור קבלה|אישור קבלה התקבל/, unsup: /אינו תומך בחילופי אישור/, recLabel: 'אישור קבלה' },
+]) {
+  test(`reliable messaging UI (${v.name}): transmitted, receipt received, never "delivered"/"read"`, async () => {
+    const be = await startBackend({ extra: ['--reliable'] });
+    try {
+      const rel = await apiCall(be.base, 'GET', '/reliable');
+      assert(rel.enabled === true && rel.owner === 'gateway', `reliable info: ${JSON.stringify(rel)}`);
+      const stations = (await apiCall(be.base, 'GET', '/sim')).stations;
+      const peer = stations[0].callsign;
+      await apiCall(be.base, 'POST', `/reliable/peers/${peer}`, { acks: 'yes' });
+      const text = `בדיקת אישור ${Date.now() % 100000} ack`;
+      const id = await relSend(be, peer, text);
+      const p = await page({ lang: v.lang, ctx: v.ctx });
+      const { bubble, dlg } = await openDetail(p, be.base, peer, text);
+      const row = p.getByTestId('msg-receipt');
+      await row.waitFor();
+      await until(async () => v.ack.test(await row.innerText()), `receipt row shows receipt received (${await row.innerText()})`, 20000);
+      assert(await dlg.innerText().then((t) => t.includes(v.recLabel)), 'receipt label');
+      assert(!/deliver|נמסר|נקראה"?\s*$|\bread\b/i.test((await row.innerText()).replace(/לא "נקראה"|never "read"/g, '')), 'never delivered/read');
+      const m = await relMsg(be, id);
+      assert(m.state === 'ACKNOWLEDGED' && m.evidence.delivery === 'receipt_received', `API: ${m.state}/${m.evidence.delivery}`);
+      if (v.lang === 'he') assert((await p.evaluate(() => document.documentElement.dir)) === 'rtl', 'rtl');
+      const overflow = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert(overflow <= 1, `horizontal overflow ${overflow}px`);
+      assert(p.errors.length === 0, `page errors: ${p.errors.join('; ')}`);
+      await close(p);
+    } finally { await be.stop(); }
+  });
+
+  test(`reliable messaging UI (${v.name}): queued while the channel is unknown, then transmitted and receipt waiting`, async () => {
+    const be = await startBackend({ extra: ['--reliable'] });
+    try {
+      const peer = (await apiCall(be.base, 'GET', '/sim')).stations[0].callsign;
+      await apiCall(be.base, 'POST', '/sim', { action: 'channel', text: 'unknown' });
+      const text = `queued ${Date.now() % 100000}`;
+      const id = await relSend(be, peer, text);
+      const p = await page({ lang: v.lang, ctx: v.ctx });
+      await p.goto(`${be.base}/messages/${peer}`);
+      const bubble = p.getByTestId('bubble').filter({ hasText: text });
+      await bubble.waitFor();
+      await sleep(2500);
+      assert((await bubble.getAttribute('data-state')) === 'QUEUED', 'UNKNOWN channel keeps it QUEUED (G1)');
+      await apiCall(be.base, 'POST', '/sim', { action: 'channel', text: '' });
+      await until(async () => ['TRANSMITTED', 'ACKNOWLEDGED'].includes(await bubble.getAttribute('data-state')), 'transmitted after the channel is known again', 25000);
+      await close(p);
+    } finally { await be.stop(); }
+  });
+
+  test(`reliable messaging UI (${v.name}): unsupported backend falls back to plain SMS and says so`, async () => {
+    const be = await startBackend({ extra: ['--reliable', 'none'] });
+    try {
+      const rel = await apiCall(be.base, 'GET', '/reliable');
+      assert(rel.owner === 'none' && rel.owner_reason, `info: ${JSON.stringify(rel)}`);
+      const peer = (await apiCall(be.base, 'GET', '/sim')).stations[0].callsign;
+      const text = `unsupported ${Date.now() % 100000}`;
+      const id = await relSend(be, peer, text);
+      const p = await page({ lang: v.lang, ctx: v.ctx });
+      const { dlg } = await openDetail(p, be.base, peer, text);
+      const row = p.getByTestId('msg-receipt');
+      await row.waitFor();
+      assert(v.unsup.test(await row.innerText()), `unsupported wording: ${await row.innerText()}`);
+      const m = await relMsg(be, id);
+      assert(m.evidence.delivery === 'unsupported', `API delivery: ${m.evidence.delivery}`);
+      assert(m.state !== 'ACKNOWLEDGED', 'never acknowledged without a receipt');
+      await close(p);
+    } finally { await be.stop(); }
+  });
+}
+
+test('reliable messaging UI: a message that cannot be sent in time is shown as Expired, never delivered (desktop English)', async () => {
+  const be = await startBackend({ extra: ['--reliable'] });
+  try {
+    const peer = (await apiCall(be.base, 'GET', '/sim')).stations[0].callsign;
+    await apiCall(be.base, 'POST', '/sim', { action: 'channel', text: 'unknown' });
+    const text = `expires ${Date.now() % 100000}`;
+    const id = await relSend(be, peer, text);
+    const p = await page();
+    await p.goto(`${be.base}/messages/${peer}`);
+    const bubble = p.getByTestId('bubble').filter({ hasText: text });
+    await bubble.waitFor();
+    await until(async () => (await bubble.getAttribute('data-state')) === 'EXPIRED', 'EXPIRED after messaging.ttl_s (60 s, minimum)', 110000, 1000);
+    assert(/expired/i.test(await bubble.innerText()) && !/deliver/i.test(await bubble.innerText()), `chip: ${await bubble.innerText()}`);
+    const m = await relMsg(be, id);
+    assert(m.state === 'EXPIRED' && m.attempts === 0, `API: ${m.state}, attempts ${m.attempts} (an UNKNOWN channel never transmitted: G1)`);
+    await close(p);
+  } finally { await be.stop(); }
+});
+
+// ---------------------------------------------------------------------------------------------------------------
 const only = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
 browser = await chromium.launch();
 let pass = 0, fail = 0;

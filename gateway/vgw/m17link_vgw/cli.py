@@ -103,6 +103,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--autonomy", action="store_true",
                    help="SIMULATION of the G16 autonomous session: the simulator applies the arming rules "
                         "(simulation.enforce_arming) and [autonomy] is enabled")
+    s.add_argument("--reliable", nargs="?", const="gateway", choices=["gateway", "none"], default=None,
+                   help="SIMULATION of reliable messaging (messaging.reliable on; stations always answer a receipt "
+                        "request, 2 s window). 'none' = a simulated backend that cannot carry the exchange")
     c = sub.add_parser("check-config")
     c.add_argument("--config", required=True)
     t = sub.add_parser("token")
@@ -130,6 +133,10 @@ def main(argv: list[str] | None = None) -> int:
             over["simulation"]["enforce_arming"] = True
             over["autonomy"] = {"enabled": True}
             over["radio"] = {"tx_enabled": True}
+        if a.reliable:
+            over["messaging"] = {"ttl_s": 60, "reliable": {"enabled": True, "ack_timeout_s": 2.0}}
+            over["simulation"]["ack_probability"] = 1.0
+            over["simulation"]["reliable_owner"] = a.reliable
         cfg = load(demo_config_path(), over)
         if a.auth:
             tok = _tokens(cfg).create("sim-admin", "admin")

@@ -61,7 +61,9 @@ class SimulatorBackend(RadioBackend):
         return Capabilities(rx_packet=True, tx_packet=True, rx_voice=True, tx_voice=True, voice_modes=(3200, 1600),
                             rx_location=True, channel_occupancy=True, signal_quality=True, frequency_control=True,
                             gain_control=True, tx_power_control=True, frequency_correction=True, tx_inhibit=False,
-                            simulated=True, reliable_owner="gateway")
+                            simulated=True, reliable_owner=self.cfg.simulation.reliable_owner,
+                            reliable_reason="" if self.cfg.simulation.reliable_owner == "gateway"
+                            else "simulated backend without an acknowledged exchange (simulation.reliable_owner = none)")
 
     async def start(self) -> None:
         self.set_state("connecting")
