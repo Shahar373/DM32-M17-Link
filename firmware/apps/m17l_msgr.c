@@ -55,8 +55,14 @@ void m17l_msgr_init(m17l_msgr_t *m, const m17l_msgr_ops_t *ops, m17l_vd_tx_t *vt
 
 const char *m17l_state_name(uint8_t state)
 {
+#if M17L_RELIABLE
+    static const char *const names[] = { "queued", "sending", "sent", "delivered", "failed", "awaiting", "rejected",
+                                         "unknown", "expired" };
+    return state <= M17L_MSG_EXPIRED ? names[state] : "?";
+#else
     static const char *const names[] = { "queued", "sending", "sent", "delivered", "failed" };
     return state <= M17L_MSG_FAILED ? names[state] : "?";
+#endif
 }
 
 /* 1..max bytes of strict UTF-8 */
@@ -281,8 +287,194 @@ static bool vpush(m17l_msgr_t *m, const m17l_vd_msg_t *msg, uint32_t local, uint
     return true;
 }
 
+#if M17L_RELIABLE
+/* ---- reliable messaging: acknowledgement packets, bounded retries (docs/protocol/RELIABLE_MESSAGING.md) ---------------- */
+static bool deferrable(uint8_t why)
+{
+    return why == M17L_WHY_BUSY || why == M17L_WHY_SLOT_BUSY || why == M17L_WHY_NOT_NOW;
+}
+
+/* A message the mechanism looks after: an addressed packet that asked for an acknowledgement */
+static bool rel_msg(const m17l_msg_t *e)
+{
+    return e->via == M17L_VIA_PACKET && (e->flags & M17L_MSG_F_ACKREQ) && !(e->flags & M17L_MSG_F_SMS) && e->peer != BROADCAST;
+}
+
+static bool transmit(m17l_msgr_t *m, m17l_msg_t *e);
+
+/* The radio did not take the message (state FAILED just set, e->why its reason): wait and try again, or give up */
+static void rel_after_fail(m17l_msgr_t *m, m17l_msg_t *e)
+{
+    if (!rel_msg(e))
+        return;
+    uint32_t t = now(m);
+    if (deferrable(e->why) && e->defers < M17L_REL_MAX_DEFERS && (uint32_t)(t - e->first_ms) < M17L_REL_EXPIRE_MS) {
+        e->defers++;
+        e->due_ms = (t + M17L_REL_DEFER_MS) | 1u;
+        e->state = e->tries == 0 ? M17L_MSG_QUEUED : M17L_MSG_AWAITING;
+        m->rel.deferred++;
+        return;
+    }
+    if (e->tries == 0 && deferrable(e->why)) {
+        e->state = M17L_MSG_EXPIRED;       /* the channel never cleared in the bounded wait: nothing went out */
+        m->rel.expired++;
+    } else if (e->tries != 0) {
+        e->state = M17L_MSG_UNKNOWN;       /* on air before, and now nothing more to try: delivery unknown */
+        m->rel.unknown++;
+    }                                       /* else: a refusal that waiting does not cure (inhibit, identity): FAILED */
+}
+
+static void rel_try(m17l_msgr_t *m, m17l_msg_t *e)
+{
+    e->due_ms = 0;
+    if (e->tries > 0)
+        m->rel.retries++;
+    if (!transmit(m, e))
+        rel_after_fail(m, e);
+}
+
+static void rel_poll(m17l_msgr_t *m)
+{
+    uint32_t t = now(m);
+    for (unsigned i = 0; i < m->n_sent; i++) {
+        m17l_msg_t *e = &m->sent[i];
+        if (!rel_msg(e) || e->due_ms == 0 || (int32_t)(t - e->due_ms) < 0)
+            continue;
+        if (e->state == M17L_MSG_QUEUED) {
+            if ((uint32_t)(t - e->first_ms) >= M17L_REL_EXPIRE_MS) {
+                e->due_ms = 0;
+                e->state = M17L_MSG_EXPIRED;
+                m->rel.expired++;
+            } else {
+                rel_try(m, e);
+            }
+        } else if (e->state == M17L_MSG_AWAITING) {
+            if (e->tries >= M17L_REL_MAX_TRIES) {
+                e->due_ms = 0;
+                e->state = M17L_MSG_UNKNOWN;
+                m->rel.unknown++;
+            } else {
+                rel_try(m, e);
+            }
+        }
+    }
+    /* acknowledgements: one packet at a time through the radio's single slot */
+    if (m->ack_tok != 0) {
+        if ((uint32_t)(t - m->ack_sent_ms) >= M17L_MSGR_RESULT_WAIT_MS) {
+            m->ack_tok = 0;                 /* no result from the radio: the acknowledgement may or may not have gone */
+            m->ackq[m->ack_cur].dst = 0;
+        }
+        return;
+    }
+    for (unsigned i = 0; i < M17L_REL_ACKQ; i++) {
+        m17l_ack_t *a = &m->ackq[i];
+        if (a->dst == 0 || (int32_t)(t - a->due_ms) < 0)
+            continue;
+        m17l_vd_msg_t *msg = &m->tx.msg;
+        uint8_t *buf = m->tx.buf;
+        memset(msg, 0, sizeof *msg);
+        m17l_vd_set_ack(msg, a->id, a->result);
+        msg->id = m->next_wire++;
+        msg->flags = M17L_VD_F_DST;
+        msg->dst = a->dst;
+        size_t n = m17l_vd_encode(msg, buf);
+        uint32_t tok = n != 0 && m->ops.send_packet != NULL ? m->ops.send_packet(m->ops.ctx, a->dst, 0x00, buf, n) : 0;
+        if (tok != 0) {
+            m->ack_tok = tok;
+            m->ack_sent_ms = t;
+            m->ack_cur = (uint8_t)i;
+            return;
+        }
+        a->tries++;
+        if (a->tries >= M17L_REL_ACK_TRIES) {
+            if (vpush(m, msg, 0, 2))       /* last resort: with the operator's next voice transmission */
+                m->c.tx_acks_queued++;
+            m->rel.ack_fallback++;
+            a->dst = 0;
+        } else {
+            a->due_ms = t + M17L_REL_DEFER_MS;
+        }
+        return;
+    }
+}
+
+static void rel_ack_result(m17l_msgr_t *m, bool sent, uint8_t why)
+{
+    m17l_ack_t *a = &m->ackq[m->ack_cur];
+    uint32_t t = now(m);
+    m->ack_tok = 0;
+    if (sent) {
+        m->rel.acks_tx++;
+        m->c.tx_acks_queued++;
+        a->dst = 0;
+        return;
+    }
+    a->tries++;
+    if (a->tries < M17L_REL_ACK_TRIES && deferrable(why)) {
+        a->due_ms = t + M17L_REL_DEFER_MS;
+        return;
+    }
+    m17l_vd_msg_t msg;
+    memset(&msg, 0, sizeof msg);
+    m17l_vd_set_ack(&msg, a->id, a->result);
+    msg.id = m->next_wire++;
+    msg.flags = M17L_VD_F_DST;
+    msg.dst = a->dst;
+    if (vpush(m, &msg, 0, 2))
+        m->c.tx_acks_queued++;
+    m->rel.ack_fallback++;
+    a->dst = 0;
+}
+
+/* The peer asked for an acknowledgement of message `id` that is addressed to us: schedule one (coalesced, bounded) */
+static void rel_ack_schedule(m17l_msgr_t *m, uint64_t dst, uint16_t id, uint8_t result)
+{
+    uint32_t t = now(m);
+    m17l_ack_t *free_slot = NULL;
+    for (unsigned i = 0; i < M17L_REL_ACKQ; i++) {
+        m17l_ack_t *a = &m->ackq[i];
+        if (a->dst == dst && a->id == id) {
+            if (result == M17L_VD_ACK_REJECT)
+                a->result = result;     /* a pending acknowledgement is sent once: the first due time stays */
+            return;
+        }
+        if (a->dst == 0 && free_slot == NULL)
+            free_slot = a;
+    }
+    if (free_slot == NULL) {
+        m->rel.ack_dropped++;           /* full: the sender's retry will ask again */
+        return;
+    }
+    free_slot->dst = dst;
+    free_slot->id = id;
+    free_slot->result = result;
+    free_slot->tries = 0;
+    free_slot->due_ms = t + M17L_REL_ACK_DELAY_MS + (uint32_t)(id & 3u) * 100u;
+}
+
+bool m17l_msgr_reliable_busy(const m17l_msgr_t *m)
+{
+    if (m->ack_tok != 0)
+        return true;
+    for (unsigned i = 0; i < M17L_REL_ACKQ; i++)
+        if (m->ackq[i].dst != 0)
+            return true;
+    for (unsigned i = 0; i < m->n_sent; i++) {
+        const m17l_msg_t *e = &m->sent[i];
+        if (!rel_msg(e))
+            continue;
+        if (e->state == M17L_MSG_SENDING || e->state == M17L_MSG_QUEUED || (e->state == M17L_MSG_AWAITING && e->tries <= 1))
+            return true;
+    }
+    return false;
+}
+#endif
+
 void m17l_msgr_poll(m17l_msgr_t *m)
 {
+#if M17L_RELIABLE
+    rel_poll(m);
+#endif
     /* A packet the radio never answered (the radio core ends every request well within this): the outcome is
      * unknown, said as such. A late result for its token is then ignored; nothing is sent again by itself */
     uint32_t t = now(m);
@@ -293,6 +485,10 @@ void m17l_msgr_poll(m17l_msgr_t *m)
             e->why = M17L_WHY_NO_RESULT;
             e->tok = 0;
             m->c.tx_refused++;
+#if M17L_RELIABLE
+            if (rel_msg(e))
+                e->state = M17L_MSG_UNKNOWN;    /* the radio never said: it may have gone out. Not "failed" */
+#endif
         }
     }
     if (m->vtx == NULL)
@@ -332,9 +528,16 @@ static void build_vd(const m17l_msgr_t *m, const m17l_msg_t *e, uint64_t dst, m1
 
 static bool transmit(m17l_msgr_t *m, m17l_msg_t *e)
 {
+#if M17L_RELIABLE
+#define TX_MSG (m->tx.msg)
+#define TX_BUF (m->tx.buf)
+#else
     m17l_vd_msg_t msg;
     /* SMS: the text and its NUL. A store limit above the VD one needs the larger buffer (UI task stack) */
     uint8_t buf[(M17L_MSGR_TEXT > M17L_VD_MSG_MAX ? M17L_MSGR_TEXT : M17L_VD_MSG_MAX) + 1];
+#define TX_MSG msg
+#define TX_BUF buf
+#endif
     size_t n;
 
     e->at_ms = now(m);
@@ -358,8 +561,8 @@ static bool transmit(m17l_msgr_t *m, m17l_msg_t *e)
     }
     e->why = M17L_WHY_NONE;
     if (e->via == M17L_VIA_VOICE) {
-        build_vd(m, e, e->peer, &msg);
-        if (!vpush(m, &msg, e->local, 2)) {
+        build_vd(m, e, e->peer, &TX_MSG);
+        if (!vpush(m, &TX_MSG, e->local, 2)) {
             e->state = M17L_MSG_FAILED;
             e->why = M17L_WHY_QUEUE_FULL;
             m->c.tx_refused++;
@@ -372,15 +575,15 @@ static bool transmit(m17l_msgr_t *m, m17l_msg_t *e)
     uint8_t type;
     if (e->flags & M17L_MSG_F_SMS) {
         n = strlen(e->text);
-        memcpy(buf, e->text, n + 1);
+        memcpy(TX_BUF, e->text, n + 1);
         n++;
         type = 0x05;
     } else {
-        build_vd(m, e, e->peer, &msg);
-        n = m17l_vd_encode(&msg, buf);
+        build_vd(m, e, e->peer, &TX_MSG);
+        n = m17l_vd_encode(&TX_MSG, TX_BUF);
         type = 0x00;
     }
-    e->tok = n != 0 && m->ops.send_packet != NULL ? m->ops.send_packet(m->ops.ctx, e->peer, type, buf, n) : 0;
+    e->tok = n != 0 && m->ops.send_packet != NULL ? m->ops.send_packet(m->ops.ctx, e->peer, type, TX_BUF, n) : 0;
     if (e->tok == 0) {
         e->state = M17L_MSG_FAILED;
         uint8_t w = m->ops.why != NULL ? m->ops.why(m->ops.ctx) : 0;
@@ -392,6 +595,8 @@ static bool transmit(m17l_msgr_t *m, m17l_msg_t *e)
     m->c.tx_packets++;
     return true;
 }
+#undef TX_MSG
+#undef TX_BUF
 
 static uint32_t send_new(m17l_msgr_t *m, uint64_t dst, const char *utf8, bool status, uint8_t code, m17l_via_t via,
                          unsigned opts)
@@ -414,6 +619,9 @@ static uint32_t send_new(m17l_msgr_t *m, uint64_t dst, const char *utf8, bool st
     if (m->next_local == 0)
         m->next_local = 1;
     e->wire_id = m->next_wire++;
+#if M17L_RELIABLE
+    e->first_ms = now(m);
+#endif
     e->peer = dst;
     e->via = (uint8_t)via;
     e->code = code;
@@ -427,7 +635,11 @@ static uint32_t send_new(m17l_msgr_t *m, uint64_t dst, const char *utf8, bool st
         e->flags |= M17L_MSG_F_SMS;     /* plain text, no receipt: standard M17 SMS, readable by any M17 radio */
     if (utf8 != NULL)
         strncpy(e->text, utf8, M17L_MSGR_TEXT);
-    transmit(m, e);
+    if (!transmit(m, e)) {
+#if M17L_RELIABLE
+        rel_after_fail(m, e);
+#endif
+    }
     return e->local;    /* FAILED entries stay, so the operator sees why and can resend */
 }
 
@@ -463,11 +675,25 @@ bool m17l_msgr_resend(m17l_msgr_t *m, uint32_t local)
     m17l_msg_t *e = find_in(m->sent, m->n_sent, local);
     if (e == NULL || e->state == M17L_MSG_SENDING || e->state == M17L_MSG_QUEUED || e->state == M17L_MSG_DELIVERED)
         return false;
+#if M17L_RELIABLE
+    if (e->state == M17L_MSG_AWAITING || e->state == M17L_MSG_REJECTED)
+        return false;
+    e->tries = 0;
+    e->defers = 0;
+    e->due_ms = 0;
+    e->first_ms = now(m);
+#endif
     return transmit(m, e);   /* the same wire id: the peer's duplicate filter keeps one copy */
 }
 
 void m17l_msgr_tx_result_why(m17l_msgr_t *m, uint32_t token, bool sent, uint8_t why)
 {
+#if M17L_RELIABLE
+    if (token != 0 && token == m->ack_tok) {
+        rel_ack_result(m, sent, why != 0 && why < M17L_WHY_COUNT ? why : M17L_WHY_REFUSED);
+        return;
+    }
+#endif
     for (unsigned i = 0; i < m->n_sent; i++) {
         m17l_msg_t *e = &m->sent[i];
         if (e->tok == token && token != 0 && e->state == M17L_MSG_SENDING) {
@@ -476,6 +702,15 @@ void m17l_msgr_tx_result_why(m17l_msgr_t *m, uint32_t token, bool sent, uint8_t 
             e->tok = 0;
             if (!sent)
                 m->c.tx_refused++;
+#if M17L_RELIABLE
+            if (sent && rel_msg(e)) {
+                e->tries++;
+                e->state = M17L_MSG_AWAITING;
+                e->due_ms = (now(m) + (uint32_t)e->tries * M17L_REL_ACK_WAIT_MS) | 1u;
+            } else if (!sent) {
+                rel_after_fail(m, e);
+            }
+#endif
             return;
         }
     }
@@ -613,6 +848,34 @@ static void handle(m17l_msgr_t *m, uint64_t src, uint64_t lsf_dst, const m17l_vd
         uint8_t result;
         if (dup || !for_us(m, target) || !m17l_vd_get_ack(msg, &acked, &result))
             return;
+#if M17L_RELIABLE
+        /* strict: the id of a message we sent, from the station it went to, that asked for one; any state it is
+         * still in counts (a late acknowledgement turns UNKNOWN into DELIVERED) */
+        for (unsigned i = 0; i < m->n_sent; i++) {
+            m17l_msg_t *e = &m->sent[i];
+            if (e->wire_id != acked || e->peer != src || !(e->flags & M17L_MSG_F_ACKREQ) || e->peer == BROADCAST)
+                continue;
+            if (e->state == M17L_MSG_DELIVERED || e->state == M17L_MSG_REJECTED) {
+                return;
+            }
+            if (e->state == M17L_MSG_FAILED || e->state == M17L_MSG_QUEUED)
+                break;                  /* it was never on air from here: the id belongs to something else */
+            if (e->state == M17L_MSG_UNKNOWN)
+                m->rel.late_acks++;
+            e->due_ms = 0;
+            if (result == M17L_VD_ACK_REJECT) {
+                e->state = M17L_MSG_REJECTED;
+                m->rel.rejected++;
+            } else {
+                e->state = M17L_MSG_DELIVERED;
+            }
+            m->c.rx_acks++;
+            m->rel.acks_rx++;
+            return;
+        }
+        m->rel.stray_acks++;
+        return;
+#else
         for (unsigned i = 0; i < m->n_sent; i++) {
             m17l_msg_t *e = &m->sent[i];
             if (e->wire_id == acked && (e->peer == src || e->peer == BROADCAST) && result != M17L_VD_ACK_REJECT &&
@@ -623,6 +886,7 @@ static void handle(m17l_msgr_t *m, uint64_t src, uint64_t lsf_dst, const m17l_vd
             }
         }
         return;
+#endif
     }
     if (msg->type == M17L_VD_LINKTEST || msg->type == M17L_VD_ECHO)
         return;                         /* the link tester's (m17l_lt.h) */
@@ -630,6 +894,22 @@ static void handle(m17l_msgr_t *m, uint64_t src, uint64_t lsf_dst, const m17l_vd
         m->c.rx_not_for_us++;
         return;
     }
+#if M17L_RELIABLE
+    /* Addressed to this radio only: a broadcast (or another station's message heard in passing) is never acknowledged.
+     * An independent packet, not the next voice transmission; a repeat (the first acknowledgement was lost) is
+     * acknowledged again, without a second inbox entry */
+    if ((msg->flags & M17L_VD_F_ACKREQ) && m->set.receipts && src != 0 && own(m) != 0 && target == own(m)) {
+        uint8_t result = dup ? M17L_VD_ACK_DUP : M17L_VD_ACK_OK;
+        char chk[M17L_MSGR_TEXT + 1];
+        if (!dup && msg->type == M17L_VD_TEXT && !m17l_vd_get_text(msg, chk, sizeof chk))
+            result = M17L_VD_ACK_REJECT;
+        if (dup)
+            m->rel.dup_reacked++;
+        rel_ack_schedule(m, src, msg->id, result);
+        if (result == M17L_VD_ACK_REJECT)
+            return;
+    }
+#else
     if ((msg->flags & M17L_VD_F_ACKREQ) && m->set.receipts && src != 0 && own(m) != 0) {
         /* the receipt rides on our next own voice+data transmission: the messenger never keys by itself */
         m17l_vd_msg_t ack;
@@ -641,6 +921,7 @@ static void handle(m17l_msgr_t *m, uint64_t src, uint64_t lsf_dst, const m17l_vd
         if (vpush(m, &ack, 0, 2))
             m->c.tx_acks_queued++;
     }
+#endif
     if (dup) {
         m->c.rx_dup++;
         return;
@@ -814,7 +1095,10 @@ static void wmsg(wr_t *w, const m17l_msg_t *e)
     w16(w, e->wire_id);
     w48(w, e->peer);
     /* SENDING and QUEUED do not survive a restart: the radio forgot them, so they load as FAILED (resend by hand) */
-    w8(w, e->state == M17L_MSG_SENDING || e->state == M17L_MSG_QUEUED ? (uint8_t)M17L_MSG_FAILED : e->state);
+    /* the reliable states are not kept: on air and unacknowledged reads SENT, the rest FAILED */
+    w8(w, e->state == M17L_MSG_AWAITING ? (uint8_t)M17L_MSG_SENT
+          : e->state == M17L_MSG_SENDING || e->state == M17L_MSG_QUEUED || e->state > M17L_MSG_AWAITING
+              ? (uint8_t)M17L_MSG_FAILED : e->state);
     w8(w, e->via);
     w8(w, e->flags);
     w8(w, e->code);
