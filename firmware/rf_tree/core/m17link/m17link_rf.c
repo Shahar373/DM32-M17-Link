@@ -385,6 +385,11 @@ void m17link_host_start(void)
 	hostlink_set_tnc(&tnc);
 }
 
+bool m17link_host_gateway(void)
+{
+	return m17l_port_host_role(&port) == M17L_ROLE_GATEWAY;
+}
+
 // ---- UI -------------------------------------------------------------------------------------------------------------
 void m17link_host_status(m17link_host_status_t *out)
 {

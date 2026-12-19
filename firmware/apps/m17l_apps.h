@@ -80,6 +80,11 @@ typedef struct {
     /* The radio's own battery level: M17L_POSREP_BAT_OK / _LOW (20 % or less) / _CRITICAL (10 % or less); may be NULL */
     uint8_t (*battery_level)(void *ctx);
 #endif
+#if M17L_RELIABLE
+    /* A host that declared the gateway role is attached (m17l_port_host_role): it acknowledges what is addressed to
+     * this station, so the radio does not. May be NULL */
+    bool (*host_gateway)(void *ctx);
+#endif
     void *ctx;
 } m17l_apps_ops_t;
 
