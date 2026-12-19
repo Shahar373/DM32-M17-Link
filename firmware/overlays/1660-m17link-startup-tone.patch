@@ -233,7 +233,7 @@ index c1d2206..55d47ac 100644
  	if (sm->beep_due != BEEP_NONE && (int32_t)(now_ms - sm->beep_due_ms) >= 0) {
  		uint8_t b = sm->beep_due;
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 84c764e..9e5c7b7 100644
+index 84c764e..107ec36 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -425,6 +425,11 @@ TESTS   += sigToneTest
@@ -278,6 +278,15 @@ index 84c764e..9e5c7b7 100644
  	./roamTest
  	./radioListenBandsTest
  	./inputTest
+@@ -1376,7 +1388,7 @@ beepReel: beepReel.c beep_names.awk $(UIDEPS) $(BEEP_DIR)/beep.c $(BEEP_DIR)/bee
+ 	mkdir -p $(BEEPINC)/radio
+ 	cp $(BEEP_DIR)/beep.h $(BEEPINC)/radio/beep.h
+ 	awk -f beep_names.awk $(BEEP_DIR)/beep.h > $(BEEPINC)/beep_names.h
+-	$(CC) -I$(BEEPINC) $(UIFLAGS) -o $@ beepReel.c $(UIAPP) $(BEEP_DIR)/beep.c -lz
++	$(CC) -I$(BEEPINC) $(UIFLAGS) -DCONFIG_M17LINK_STARTUP_TONE=1 -o $@ beepReel.c $(UIAPP) $(BEEP_DIR)/beep.c -lz
+ 
+ # The highlight colors the gallery shows its color pages in: the list in .github/workflows/ui-gallery.yml, so the
+ # committed gallery and a pull request's before / after pictures show the same colors
 @@ -2971,7 +2983,7 @@ run: run-m17l-rc1
  uiSimNext: M17L_PREVIEW_MENU = 1
  uiSimNext: M17L_MSG_V2 = 1
@@ -287,6 +296,23 @@ index 84c764e..9e5c7b7 100644
  uiSimNext: ATEST_LEVEL = 3
  uiSimNext: $(M17L_SIM_DEPS) $(CORE)/m17link/m17link_m17menu.c $(CORE)/ui/m17l_boot.c $(CORE)/ui/m17l_e3_heard.h \
  		$(ATEST_SIM_SRC) $(ROOT)/m17link_apps/m17l_atest.h $(DEVDIAG_UI) $(CORE)/m17link/m17link_devdiag.h sim/m17l_devdiag_sim.c
+diff --git a/tests/host/beepReel.c b/tests/host/beepReel.c
+index e9f8def..8b5a13e 100644
+--- a/tests/host/beepReel.c
++++ b/tests/host/beepReel.c
+@@ -565,8 +565,10 @@ int main(int argc, char **argv)
+ 		}
+ 	}
+ 	for (int i = 0; i < BEEPS; i++)
+-		// The speaker test's sweep: no radio user hears it. By name: a base commit's beep.h has no BEEP_SWEEP
+-		if (!sounded[i] && strcmp(beeps[i].name, "SWEEP") != 0)
++		// The speaker test's sweep: no radio user hears it. The start-up melody plays at power-up, before any scene
++		// (tests/host/beepStartupTest.c and radioStartupToneTest.c cover it). By name: a base commit's beep.h has
++		// neither BEEP_SWEEP nor BEEP_STARTUP
++		if (!sounded[i] && strcmp(beeps[i].name, "SWEEP") != 0 && strcmp(beeps[i].name, "STARTUP") != 0)
+ 			fail(false, "BEEP_%s has no scene (tests/host/beepReel.c)", beeps[i].name);
+ 
+ 	snprintf(path, sizeof path, "%s/reel.wav", out_dir);
 diff --git a/tests/host/beepStartupTest.c b/tests/host/beepStartupTest.c
 new file mode 100644
 index 0000000..538b215
