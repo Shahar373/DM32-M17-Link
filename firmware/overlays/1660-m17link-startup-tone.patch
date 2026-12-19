@@ -233,7 +233,7 @@ index c1d2206..55d47ac 100644
  	if (sm->beep_due != BEEP_NONE && (int32_t)(now_ms - sm->beep_due_ms) >= 0) {
  		uint8_t b = sm->beep_due;
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 84c764e..9fcfec3 100644
+index 84c764e..9e5c7b7 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -425,6 +425,11 @@ TESTS   += sigToneTest
@@ -260,7 +260,25 @@ index 84c764e..9fcfec3 100644
  # The same without CONFIG_DUAL_WATCH: only the debug link's dual watch, two channels of one zone, ended by PTT
  TESTS   += radioFeaturesTestNoDual
  radioFeaturesTestNoDual: $(RFTEST) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(wildcard $(CORE)/usbaudio/*.h)
-@@ -2971,7 +2981,7 @@ run: run-m17l-rc1
+@@ -880,7 +890,7 @@ run-m17-lend: m17LendTestDecoder4504 m17LendTestEncoder5392 m17LendTestStatic
+ 	./m17LendTestStatic
+ 
+ run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestNxdn radioCoreTestNxdnModemVoice \
+-          radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest \
++          radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual beepStartupTest radioStartupToneTest roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest \
+           serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest adcPcmTest sampleTapTest lineTapTest rx2LinkTest rx2DmrTest dlMemTest keyassignTest volumePotTest powerSwitchTest powerKeyTest \
+           boardBandTest batteryTest afskTonegenTest radioCoreTestM17 m17MessageRadioTest m17MessageRadioKissTest m17MessageDebugTest m17MessageDebugTestNoPacket thermalTest
+ 	./aprsRadioTest
+@@ -904,6 +914,8 @@ run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreT
+ 	./radioCoreTestAprsDmr
+ 	./radioFeaturesTest
+ 	./radioFeaturesTestNoDual
++	./beepStartupTest
++	./radioStartupToneTest
+ 	./roamTest
+ 	./radioListenBandsTest
+ 	./inputTest
+@@ -2971,7 +2983,7 @@ run: run-m17l-rc1
  uiSimNext: M17L_PREVIEW_MENU = 1
  uiSimNext: M17L_MSG_V2 = 1
  uiSimNext: M17L_SPLASH_MIN = 1
