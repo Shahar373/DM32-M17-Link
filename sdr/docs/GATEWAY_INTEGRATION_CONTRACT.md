@@ -278,3 +278,13 @@ Why: [NOISE_FLOOR_ESTIMATOR.md](NOISE_FLOOR_ESTIMATOR.md). SYNTHETIC/HOST eviden
 * Fixed: a steady non-M17 carrier longer than ~1 s no longer leaves the channel falsely BUSY for the rest of the session (the
   AFC's adopted background was a single noisy periodogram). Detection during the carrier is unchanged: never IDLE while it is on air.
 * `floor_resets` and `afc_background_adopted` remain the counters to log.
+
+## 12. Interop fixes and voice loss metadata (contract v1.5, additive)
+
+* `ModemReceiver(on_ack=..., vd_repeats=...)` are now **named** parameters (a Gateway-side `inspect.signature` probe could not see them
+  inside `**decoder_kw`). Behaviour unchanged for existing callers.
+* `VoiceStream.stats()` gains `frames_lead_missing`, `tail_unknown`, `frames_lost_min`, `frames_implausible`; `frames_missing` can no
+  longer be inflated by a corrupted frame number (bug fixed). `modem.voice_loss_evidence(event)` is the G-3 hand-over.
+  See [VOICE_LOSS_METADATA_G3.md](VOICE_LOSS_METADATA_G3.md).
+* `ModemReceiver.feed` processes blocks longer than 0.25 s in slices (a whole file in one block used to lose frames).
+* Backend comparison with the DM32 KISS path: [BACKEND_INTEROPERABILITY_MATRIX.md](BACKEND_INTEROPERABILITY_MATRIX.md).
