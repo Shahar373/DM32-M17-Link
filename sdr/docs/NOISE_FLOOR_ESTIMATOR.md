@@ -112,3 +112,40 @@ None changes a threshold. The paired regression gate (`compare --gate`) still pa
 With AGC-like gain motion (drop after each burst, slow recovery) the synthetic model does **not** reproduce the
 operator's "local reference + AGC: busy after real transmissions"; a real AGC may behave differently, which is what the
 operator comparison (`sdr/pi/FLOOR_VALIDATE_HE.md`) is for.
+
+## 6. IR-S4-8 and the long-carrier finding (SYNTHETIC; `gap_study.py`, `tests/test_gap_and_carrier.py`)
+
+**IR-S4-8 reproduced.** Two 1 s calls with a digital-zero gap: with a 0.3 s gap the second call arrived with 1 of 2 streams (a `disc`
+variant lost it entirely), with 0.6 s gap the second stream had 17/25 (EOT) frames. Cause (traced segment by segment): in
+digital silence the reference reads 1e-20; the next burst's own spectral skirts reach the reference bands (outside the AFC window
+and its guard) and raise them by tens of dB; `_track_level_step` read that as a common-mode gain step (more than 4 dB for 3 segments)
+and called `_reset_level`, which drops the AFC state, the background and sets UNKNOWN for 32 segments **in the middle of the
+preamble and LSF** (30 resets for a 0.6 s gap). A real front end always has noise, which keeps the skirts below the reference, but a
+zero-filled buffer (a driver or pipeline that fills a lost block with zeros), a very strong close signal (CNR 60 dB and more) or a
+blanked own transmission can show the same pattern.
+
+**Fix.** A gain step moves the reference **and** the channel window together; a transmission moves the window far above the
+reference. `_track_level_step(floor, winsum)` now ignores segments whose window power per bin exceeds `SIGNAL_OVER_REF` = 3× the
+reference (a window clearly above its own reference is a signal, never a level step). A real +10 dB gain step on noise is still
+detected (`test_a_real_gain_step_is_still_a_level_step`); `notify_gain_change()` is unchanged.
+
+**Results** (`results/gap_study/gap_study.json`, 250 kS/s and 1 MS/s, gate off = before, on = after; wrong frames 0 and false IDLE 0.0 s in every row):
+
+| Case | Before | After |
+|---|---|---|
+| zero gap 0.3 s | second call 24/25, 3 resets | 25/25, 0 resets |
+| zero gap 0.6 s | second call 18/25, 30 resets | 25/25, 0 resets |
+| zero gap + `discontinuity()` | second call lost (1 stream) | 25/25 |
+| noise gap, CNR 25 / 60 / 70 dB, restart, half-duplex blanking | 25/25 | 25/25 (unchanged) |
+| 1 MS/s zero gaps | 25/25 with 1 to 2 resets mid-burst | 25/25, 0 resets |
+
+**Long non-M17 carrier.** A steady carrier longer than about 1 s is adopted by the AFC as background (`afc_background_adopted`) after
+three re-estimates. The adopted background was `pw.copy()`: one 4 ms periodogram, every bin an exponential variate, so the ratio
+`mean(pw / bg)` of later noise against it is inflated (E[1/χ²] is unbounded) and noise alone kept re-triggering the AFC, holding the
+detector BUSY: 90 to 100 % BUSY for the rest of a 8 s run after a 1.5, 3 or 5 s carrier. The snapshot is now smoothed over 9 bins
+(`_smooth_bg`). After: **0 % BUSY more than 1 s after the carrier ends, clean IDLE 0.3 s after it ends, never IDLE while it is on
+the air** (false-IDLE 0 % for 0.5, 1.5, 3 and 5 s carriers, `test_long_carrier_…`). LBT safety is unchanged in direction: the fix only
+removes false BUSY after the carrier; nothing was relaxed during it. A genuinely unreliable floor still reads UNKNOWN.
+
+**Not claimed:** no hardware. Whether a real front end shows skirts or zero-filled buffers at this level is unmeasured; the study
+shows the receiver no longer depends on it.

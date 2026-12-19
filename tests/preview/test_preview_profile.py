@@ -35,7 +35,7 @@ def _profiles():
 
 
 # m17link-preview-next is the RC1 Preview plus post-RC1 fixes (docs/phase27a/HEBREW_NOTIFICATION_BUG.md)
-PREVIEW_FAMILY = ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable")
+PREVIEW_FAMILY = ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable", "m17link-preview-reliable-dataonly")
 NEXT = ["CONFIG_M17LINK_OWN_M17_INBOX=y", "CONFIG_M17LINK_GW_META=y", "CONFIG_M17LINK_POSREP=y",
         "CONFIG_M17LINK_RX_HOLD=y", "CONFIG_M17LINK_HOST_TX_IDLE=y", "CONFIG_M17LINK_STARTUP_TONE=y"]
 
@@ -118,6 +118,15 @@ def test_reliable_is_a_separate_profile():
     assert sorted(set(nx) - set(rl)) == ["M17LINK_PROFILE=m17link-preview-next"]
     for p in ("m17link-preview", "m17link-preview-next"):
         assert "CONFIG_M17LINK_RELIABLE" not in " ".join(_vars(p))
+
+
+def test_dataonly_is_a_separate_experimental_profile():
+    """overlay 1670: the DATA ONLY receiver is in its own profile, on top of reliable messaging; no other profile has it"""
+    rl, do = _vars("m17link-preview-reliable"), _vars("m17link-preview-reliable-dataonly")
+    assert sorted(set(do) - set(rl)) == ["CONFIG_M17LINK_DATAONLY=y", "M17LINK_PROFILE=m17link-preview-reliable-dataonly"]
+    assert sorted(set(rl) - set(do)) == ["M17LINK_PROFILE=m17link-preview-reliable"]
+    for p in ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable"):
+        assert "CONFIG_M17LINK_DATAONLY" not in " ".join(_vars(p))
 
 
 def test_rc1_preview_has_no_post_rc1_switch():

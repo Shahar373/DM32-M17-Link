@@ -38,6 +38,7 @@
 #if M17L_APPS_POSREP
 #include "m17l_posrep.h"
 #endif
+#include "m17l_aplmin.h"           /* M17L_DATAONLY (default 0); the receiver itself only with it */
 
 #ifdef __cplusplus
 extern "C" {
@@ -79,6 +80,11 @@ typedef struct {
     bool (*posrep_tx_ok)(void *ctx);
     /* The radio's own battery level: M17L_POSREP_BAT_OK / _LOW (20 % or less) / _CRITICAL (10 % or less); may be NULL */
     uint8_t (*battery_level)(void *ctx);
+#endif
+#if M17L_RELIABLE
+    /* A host that declared the gateway role is attached (m17l_port_host_role): it acknowledges what is addressed to
+     * this station, so the radio does not. May be NULL */
+    bool (*host_gateway)(void *ctx);
 #endif
     void *ctx;
 } m17l_apps_ops_t;
@@ -128,9 +134,28 @@ typedef struct {
     uint8_t slot_hwm, pkt_hwm, txq_hwm;
 } m17l_apps_counts_t;
 
+#ifndef M17L_DATAONLY_PARTIAL_TTL_MS
+#define M17L_DATAONLY_PARTIAL_TTL_MS 120000u   /* a stalled partial message is dropped after this long (APP_LAYER.md: 600 s) */
+#endif
+#if M17L_DATAONLY
+/* The DATA ONLY application layer's receiver (docs/post-rc1/APL_FIRMWARE_POLICY.md): one message reassembled at a time,
+ * one acknowledgement waiting for the radio. RAM only; nothing is stored, nothing is resent after a restart */
+typedef struct {
+    aplm_rx_t rx;
+    uint8_t ack[APLM_ACK_MAX];
+    uint8_t ack_len;                    /* 0: no acknowledgement waiting */
+    uint64_t ack_dst;
+    uint32_t tok;                       /* the acknowledgement the radio has now, 0: none */
+    uint32_t packets, delivered, acks_sent, acks_dropped, ack_failed, host_owned;
+} m17l_apps_dataonly_t;
+#endif
+
 typedef struct {
     m17l_msgr_t msgr;
     m17l_lt_t lt;
+#if M17L_DATAONLY
+    m17l_apps_dataonly_t dataonly;
+#endif
     m17l_vd_tx_t vtx;
 #if M17L_APPS_SCOPE
     m17l_scope_t scope;

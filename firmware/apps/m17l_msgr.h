@@ -197,7 +197,7 @@ typedef struct {
 } m17l_ack_t;
 typedef struct {
     uint32_t retries, acks_tx, acks_rx, ack_fallback, ack_dropped, dup_reacked, rejected, expired, unknown, deferred,
-             late_acks, stray_acks;
+             late_acks, stray_acks, ack_host_owned;
 } m17l_rel_counts_t;
 #endif
 
@@ -223,6 +223,7 @@ typedef struct {
     m17l_ack_t ackq[M17L_REL_ACKQ];
     uint32_t ack_tok, ack_sent_ms;      /* the acknowledgement the radio has now (0: none) */
     uint8_t ack_cur;
+    bool host_owner;                    /* a gateway host owns the receipts (m17l_msgr_set_host_owner) */
     m17l_rel_counts_t rel;
     /* Scratch for building one packet. The retry and acknowledgement pump runs from the poll, deep in the UI task's call
      * chain, where a stack frame of this size would cut the task's free stack below its floor; the messenger is used
@@ -275,6 +276,9 @@ void m17l_msgr_poll(m17l_msgr_t *m);
 /* true while the radio's packet slot or the channel is wanted by a message or an acknowledgement: automatic position
  * reports wait (m17l_apps.c). Bounded: a pending acknowledgement, a message not yet on air, or the first wait */
 bool m17l_msgr_reliable_busy(const m17l_msgr_t *m);
+/* A gateway host is attached (its role, KISS_INTERFACE.md 2.4) and owns the receipts of messages addressed to this
+ * station: the radio does not acknowledge them too. Messages the radio's own messenger sends are unaffected */
+void m17l_msgr_set_host_owner(m17l_msgr_t *m, bool owned);
 #endif
 
 /* ---- receiving (one task: the binding serialises) ---------------------------------------------------------------- */
