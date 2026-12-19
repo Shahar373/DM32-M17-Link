@@ -243,6 +243,24 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
                 "recovery": gw.recovery}
 
     # ---- radio -----------------------------------------------------------------------------------------------------
+    @app.get("/api/v1/radio/dm32")
+    async def radio_dm32(_=Depends(viewer)):
+        """DM32 management view (capability driven; nothing is assumed from configuration)."""
+        from ..radio.dm32 import Dm32SerialBackend
+        from ..radio.dm32 import mgmt
+        if not isinstance(gw.backend, Dm32SerialBackend):
+            return {"backend": gw.backend.kind, "selected": False, "simulated": gw.backend.capabilities().simulated,
+                    "configured_port": cfg.radio.dm32.port, "configured_baudrate": cfg.radio.dm32.baudrate,
+                    "validation": mgmt.validate_config(cfg.radio.dm32.port, cfg.radio.dm32.baudrate, cfg.radio.dm32.lock_dir),
+                    "note": "the DM32 is not the selected radio backend (radio.backend)"}
+        return {"selected": True} | await asyncio.to_thread(mgmt.snapshot, gw.backend)
+
+    @app.get("/api/v1/radio/dm32/validate")
+    async def radio_dm32_validate(_=Depends(viewer)):
+        from ..radio.dm32 import mgmt
+        d = cfg.radio.dm32
+        return mgmt.validate_config(d.port, d.baudrate, d.lock_dir)
+
     @app.get("/api/v1/radio")
     async def radio(_=Depends(viewer)):
         d = gw.backend.describe()

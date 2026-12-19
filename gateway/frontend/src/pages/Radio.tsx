@@ -12,6 +12,7 @@ import { Sparkline } from '../components/charts';
 import { Icon } from '../components/Icon';
 import { AutonomyCard } from '../components/Autonomy';
 import { ChannelActivityCard, TimingCard } from '../components/RadioDiagnostics';
+import { Dm32Card } from '../components/Dm32Card';
 import { fmtAgo, fmtClock, fmtDbm, fmtFreq, fmtTime, fmtDb, cls } from '../lib/format';
 import type { Key } from '../i18n/en';
 
@@ -104,6 +105,7 @@ export default function Radio() {
           <AutonomyCard />
 
           <div className="grid gap-3 lg:grid-cols-2">
+            <Dm32Card />
             <ChannelActivityCard d={d} />
             <TimingCard d={d} />
           </div>

@@ -596,6 +596,48 @@ for (const v of [{ name: 'desktop English', lang: 'en', ctx: {}, miss: /receipt 
   });
 }
 
+test('radio page: the DM32 section says "not the selected radio" on the simulator backend, never a fake online state', async () => {
+  const p = await page();
+  await p.goto(BASE + '/radio');
+  await p.getByTestId('dm32-card').waitFor();
+  assert(/not the selected radio/i.test(await p.getByTestId('dm32-selected').innerText()), 'not selected');
+  assert((await p.getByTestId('dm32-conn').count()) === 0, 'no connection badge for a radio that is not selected');
+  assert(await p.getByTestId('dm32-validation').isVisible(), 'configuration check shown');
+  await close(p);
+});
+
+for (const v of [{ name: 'desktop English', lang: 'en', ctx: {}, sel: /selected radio/i, un: 'Not supported', ok: 'Supported' },
+                 { name: 'mobile Hebrew', lang: 'he', ctx: { ...devices['Pixel 5'] }, sel: /הרדיו שנבחר/, un: 'לא נתמך', ok: 'נתמך' }]) {
+  test(`DM32 management (${v.name}, SIMULATED DM32): identity, firmware, capabilities, explicit unsupported features`, async () => {
+    const be = await startBackend({ extra: ['--dm32'] });
+    try {
+      const p = await page({ lang: v.lang, ctx: v.ctx });
+      await p.goto(be.base + '/radio');
+      await p.getByTestId('dm32-card').waitFor();
+      await until(async () => (await p.getByTestId('dm32-conn').count()) && /connected|מחובר/i.test(await p.getByTestId('dm32-conn').innerText()), 'DM32 connected (simulated)', 25000);
+      assert(await p.getByTestId('dm32-sim').isVisible(), 'the SIMULATED DM32 label is shown');
+      assert(v.sel.test(await p.getByTestId('dm32-selected').innerText()), 'selected');
+      assert(/115200/.test(await p.getByTestId('dm32-serial').innerText()), 'port and baud rate');
+      await until(async () => !/^—$/.test((await p.getByTestId('dm32-firmware').innerText()).trim()), 'firmware version', 15000);
+      assert((await p.getByTestId('dm32-caps').innerText()).includes('TX_PACKET'), 'capability list');
+      await until(async () => (await p.getByTestId('dm32-feature-channel').getAttribute('data-supported')) === '1', 'channel reported (F1)', 20000);
+      for (const k of ['voice', 'gps_position', 'signal_quality', 'inbound_metadata']) {
+        const li = p.getByTestId(`dm32-feature-${k}`);
+        assert((await li.getAttribute('data-supported')) === '0' && (await li.innerText()).includes(v.un), `${k} is explicitly unsupported`);
+        assert((await li.innerText()).trim().length > v.un.length + 10, `${k} says why`);
+      }
+      assert((await p.getByTestId('dm32-feature-channel').innerText()).includes(v.ok), 'channel supported');
+      const api = await apiCall(be.base, 'GET', '/radio/dm32');
+      assert(api.simulated === true && api.serial.connected === true, 'API agrees');
+      if (v.lang === 'he') assert((await p.evaluate(() => document.documentElement.dir)) === 'rtl', 'rtl');
+      const overflow = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert(overflow <= 1, `horizontal overflow ${overflow}px`);
+      assert(p.errors.length === 0, `page errors: ${p.errors.join('; ')}`);
+      await close(p);
+    } finally { await be.stop(); }
+  });
+}
+
 test('reliable messaging UI: a message that cannot be sent in time is shown as Expired, never delivered (desktop English)', async () => {
   const be = await startBackend({ extra: ['--reliable'] });
   try {
