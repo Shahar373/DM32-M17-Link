@@ -142,12 +142,20 @@ typedef struct {
      * under a sequence counter (odd while writing) so a 32-bit CPU never shows half a callsign */
     volatile uint32_t last_rx_seq;
     uint32_t last_rx_lo, last_rx_hi, last_rx_at;
+    /* the latest M17Link receipt (VD ack) addressed to this radio's station, as received, same seqcount rule */
+    volatile uint32_t rxack_seq;
+    volatile uint32_t rxack_lo, rxack_hi, rxack_at;   /* volatile: the seqcount reader must not see them reordered across rxack_seq */
+    volatile uint16_t rxack_id;
+    volatile uint8_t rxack_result;
 #endif
 } m17l_port_t;
 
 #if M17L_ROLE
 /* The source of the latest received LSF and when (the port's own clock); false before the first one */
 bool m17l_port_last_rx(const m17l_port_t *p, uint64_t *src, uint32_t *at_ms);
+/* the latest receipt for this radio's station: who sent it, which message id it acknowledges, its result (0 ok, 1 duplicate,
+ * 2 rejected) and when. False: none yet */
+bool m17l_port_last_rx_ack(const m17l_port_t *p, uint64_t *src, uint16_t *acked_id, uint8_t *result, uint32_t *at_ms);
 /* The capability word this build offers a host (M17L_CAP_*) */
 uint32_t m17l_port_caps(const m17l_port_t *p);
 #endif

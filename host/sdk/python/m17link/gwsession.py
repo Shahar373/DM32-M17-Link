@@ -11,11 +11,13 @@ from dataclasses import dataclass
 
 REC_VERSION = 1
 REC_CORE = 69        # the first record; everything above it is additive within version 1
-REC_LEN = 74         # what this firmware writes: core + the ownership block
+REC_OWNER = 74       # core + the ownership block
+REC_LEN = 93         # what this firmware writes: + the message identity block
 AGE_UNKNOWN = 0xFFFFFFFF
 
 # valid bits
 V_SESSION, V_CHANNEL, V_LAST_RX, V_COUNTERS, V_INHIBIT, V_HOSTROLE = 1, 2, 4, 8, 16, 32
+V_HOSTTX, V_RXACK = 128, 256   # host_pkt_* (the latest packet the host sent) / rxack_* (the latest receipt addressed to this station)
 V_OWNER = 64   # ack_owner, link, link_why, host_role_lost (a record of 74 bytes or more, and a build with gateway metadata)
 # device roles (what the operator selected on the radio)
 ROLE_HANDHELD, ROLE_GATEWAY, ROLE_PC = 0, 1, 2
@@ -53,6 +55,15 @@ class DeviceStatus:
     link: int = 0
     link_why: int = 0
     host_role_lost: int = 0
+    host_pkt_id: int = 0
+    host_pkt_result: int = 0
+    host_pkt_refusal: int = 0
+    host_pkt_vd_type: int = 0
+    host_pkt_vd_id: int = 0
+    rxack_result: int = 0xFF
+    rxack_id: int = 0
+    rxack_src: int = 0
+    rxack_age_ms: int = AGE_UNKNOWN
 
     def known(self, bit: int) -> bool:
         return bool(self.valid & bit)
@@ -90,6 +101,22 @@ class DeviceStatus:
         return ["disconnected", "connected", "degraded", "held"][self.link] if self.link < 4 else None
 
     @property
+    def last_host_packet(self) -> dict | None:
+        """The latest packet the host sent through the radio. result: the TNC's PACKET_* outcome (handed to the TX pipeline is
+        not the same as aired). vd_type 0: it was not an M17Link VD message. None: unknown (an older radio)."""
+        if not self.known(V_HOSTTX):
+            return None
+        return {"packet_id": self.host_pkt_id, "result": self.host_pkt_result, "refusal": self.host_pkt_refusal,
+                "vd_type": self.host_pkt_vd_type, "vd_id": self.host_pkt_vd_id}
+
+    @property
+    def last_receipt(self) -> dict | None:
+        """The latest receipt (VD ack) addressed to this station, seen on air: which message, with what result, from whom."""
+        if not self.known(V_RXACK):
+            return None
+        return {"acked_id": self.rxack_id, "result": self.rxack_result, "src": self.rxack_src, "age_ms": self.rxack_age_ms}
+
+    @property
     def tx_authorized(self) -> bool:
         """True only for ARMED. Everything else, including an unknown field, is not authorization."""
         return self.auth == AUTH_ARMED
@@ -97,12 +124,15 @@ class DeviceStatus:
 
 def pack_record(valid: int, role: int, auth: int, flags: int, host_role: int, caps: int, last_rx_src: int,
                 last_rx_age_ms: int, counters: dict, role_switches: int, rights_dropped: int,
-                ack_owner: int = 0, link: int = 0, link_why: int = 0, host_role_lost: int = 0) -> bytes:
+                ack_owner: int = 0, link: int = 0, link_why: int = 0, host_role_lost: int = 0,
+                host_pkt: tuple = (0, 0, 0, 0, 0), rxack: tuple = (0xFF, 0, 0, AGE_UNKNOWN)) -> bytes:
     nums = [counters.get(k, 0) for k in _COUNTERS + _ERRORS]
     return (struct.pack(">BHBBBBI", REC_VERSION, valid, role, auth, flags, host_role, caps)
             + last_rx_src.to_bytes(6, "big") + struct.pack(">I", last_rx_age_ms)
             + struct.pack(">11I", *nums) + struct.pack(">HH", min(role_switches, 0xFFFF), min(rights_dropped, 0xFFFF))
-            + struct.pack(">BBBH", ack_owner, link, link_why, min(host_role_lost, 0xFFFF)))
+            + struct.pack(">BBBH", ack_owner, link, link_why, min(host_role_lost, 0xFFFF))
+            + struct.pack(">BBBBH", *host_pkt) + struct.pack(">BH", rxack[0], rxack[1]) + rxack[2].to_bytes(6, "big")
+            + struct.pack(">I", rxack[3]))
 
 
 def parse_record(b: bytes) -> DeviceStatus | None:
@@ -115,11 +145,17 @@ def parse_record(b: bytes) -> DeviceStatus | None:
     nums = struct.unpack(">11I", b[21:65])
     sw, rd = struct.unpack(">HH", b[65:69])
     own = (0, 0, 0, 0)
-    if len(b) >= REC_LEN:
+    if len(b) >= REC_OWNER:
         o, lk, why, lost = struct.unpack(">BBBH", b[69:74])
         own = (o, lk, why, lost)
     else:
         valid &= ~V_OWNER                       # an older radio: UNKNOWN, never a default shown as a value
+    ident = (0, 0, 0, 0, 0, 0xFF, 0, 0, AGE_UNKNOWN)
+    if len(b) >= REC_LEN:
+        ident = struct.unpack(">BBBBH", b[74:80]) + (b[80], struct.unpack(">H", b[81:83])[0],
+                                                     int.from_bytes(b[83:89], "big"), struct.unpack(">I", b[89:93])[0])
+    else:
+        valid &= ~(V_HOSTTX | V_RXACK)
     return DeviceStatus(valid, role, auth, bool(flags & F_SESSION), bool(flags & F_HELD), bool(flags & F_BUSY),
                         bool(flags & F_RX), bool(flags & F_INHIBIT), host_role, caps, src, age,
-                        dict(zip(_COUNTERS + _ERRORS, nums)), sw, rd, *own)
+                        dict(zip(_COUNTERS + _ERRORS, nums)), sw, rd, *own, *ident)

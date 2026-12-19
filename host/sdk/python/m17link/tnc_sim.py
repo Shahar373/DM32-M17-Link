@@ -96,6 +96,10 @@ class SimulatedTNC:
         self._last_host_t: float | None = None
         self.host_role = 0              # declared in GET_INFO (1 gateway); forgotten when the session ends
         self.host_role_lost = 0
+        self.host_pkt = (0, 0, 0, 0, 0)   # packet_id, result, refusal, vd_type, vd_id of the latest host packet
+        self._pkt_n = 0
+        self.host_pkt_any = False
+        self.rxack = None                  # (acked_id, result, src, time) of the latest receipt for this station
 
     # ---- host side -------------------------------------------------------
     def write(self, data: bytes) -> None:
@@ -123,6 +127,10 @@ class SimulatedTNC:
         """A station was received (for 'last heard')."""
         self.last_rx_src, self._rx_age_t = src, self.clock()
 
+    def hear_ack(self, src: int, acked_id: int, result: int = 0) -> None:
+        """A receipt (VD ack) addressed to this station was received."""
+        self.rxack = (acked_id, result, src, self.clock())
+
     def session_open(self) -> bool:
         if self._last_host_t is None:
             return False
@@ -145,6 +153,12 @@ class SimulatedTNC:
         c = self.counters
         valid = G.V_SESSION | G.V_COUNTERS | G.V_CHANNEL | G.V_INHIBIT | G.V_HOSTROLE | G.V_OWNER
         age = G.AGE_UNKNOWN
+        if self.host_pkt_any:
+            valid |= G.V_HOSTTX
+        rxack = (0xFF, 0, 0, G.AGE_UNKNOWN)
+        if self.rxack:
+            valid |= G.V_RXACK
+            rxack = (self.rxack[1], self.rxack[0], self.rxack[2], int((self.clock() - self.rxack[3]) * 1000))
         if self.last_rx_src is not None:
             valid |= G.V_LAST_RX
             age = int((self.clock() - self._rx_age_t) * 1000)
@@ -165,7 +179,8 @@ class SimulatedTNC:
         link = G.LINK_DISCONNECTED if not sess else G.LINK_DEGRADED if why else G.LINK_CONNECTED
         return G.pack_record(valid, self.role, auth, flags, self.host_role if sess else 0, self._caps(),
                              self.last_rx_src or 0, age, counters, self.role_switches, self.rights_dropped,
-                             G.OWNER_HOST if declared else G.OWNER_RADIO, link, why, self.host_role_lost)
+                             G.OWNER_HOST if declared else G.OWNER_RADIO, link, why, self.host_role_lost,
+                             self.host_pkt, rxack)
 
     def read(self) -> bytes:
         self.poll()
@@ -315,8 +330,15 @@ class SimulatedTNC:
 
     def _tx_packet(self, lsf: bytes, type_and_data: bytes) -> None:
         nframes = (len(type_and_data) + 2 + 24) // 25
+        self._pkt_n = (self._pkt_n + 1) & 0xFF            # wraps through 0 like the radio's counter
+        vd = (type_and_data[2], int.from_bytes(type_and_data[4:6], "big")) \
+            if len(type_and_data) >= 6 and type_and_data[0] == 0 and type_and_data[1] == 0xD1 else (0, 0)
         if not self._tx_allowed((nframes + 3) * FRAME_SECONDS):
+            self.host_pkt_any = True
+            self.host_pkt = (self._pkt_n, 6, 1, *vd)      # REFUSED (not armed): never sent
             return
+        self.host_pkt_any = True
+        self.host_pkt = (self._pkt_n, 8, 0, *vd)              # handed to the TX pipeline (not "aired")
         n = (nframes + 3) * 192
         out = (C.c_int8 * n)()
         k = core.lib.m17_tx_packet_symbols(core.buf(lsf), core.buf(type_and_data), len(type_and_data), out, n)
