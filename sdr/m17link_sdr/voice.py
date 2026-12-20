@@ -29,6 +29,7 @@ DT_VOICE_3200, DT_VOICE_1600 = 2, 3
 FRAME_S = 0.040                        # one M17 stream frame
 TRUSTED_JUMP = 125       # frame slots (5 s): the longest outage inside one call that a trusted frame may bridge
 UNTRUSTED_JUMP = 16      # frame slots (0.64 s): how far an untrusted frame may extend the span
+MAX_LEAD = 3125          # frame slots (125 s): a first heard frame number beyond this is not read as 'the head of the call was lost'
 AIR_SLACK = 12           # frame slots (0.48 s) of timing slack on top of the elapsed signal time: events of one input block share a time stamp (<= MAX_BLOCK_S) plus decode latency
 CODEC_BYTES = {3200: 8, 1600: 8}       # bytes per Codec 2 frame
 CODEC_FRAME_S = {3200: 0.020, 1600: 0.040}
@@ -101,15 +102,20 @@ class VoiceStream:
 
     def stats(self) -> dict:
         fm = self.frame_map()
+        first = self.first_fn or 0
+        lead_unknown = first > MAX_LEAD
+        lead = 0 if lead_unknown else first
         return {"src": self.src, "dst": self.dst, "mode": self.mode, "frames_span": len(fm),
                 "frames_ok": fm.count("ok"), "frames_untrusted": fm.count("untrusted"),
                 "frames_missing": fm.count("missing"), "duplicates": self.duplicates,
                 "out_of_order": self.out_of_order, "eos_seen": self.eos_seen, "end_reason": self.end_reason,
                 # loss metadata (G-3): a transmission starts at frame number 0, so ``first_fn`` frames at the head were never
                 # heard; the tail is only countable when the end-of-stream frame arrived (else the count is unknown)
-                "frames_lead_missing": self.first_fn or 0, "frames_implausible": self.implausible,
+                # INFERRED, not measured: the head is counted from the rule "a call starts at frame number 0"; a first number beyond
+                # MAX_LEAD (a number that wrapped, or garbage) makes no claim: lead 0 and ``lead_unknown``
+                "frames_lead_missing": lead, "lead_unknown": lead_unknown, "frames_implausible": self.implausible,
                 "tail_unknown": not self.eos_seen,
-                "frames_lost_min": fm.count("missing") + (self.first_fn or 0),
+                "frames_lost_min": fm.count("missing") + lead,
                 "duration_s": round(len(fm) * FRAME_S, 3),
                 "fec_corrected_mean": round(float(np.mean(self.fec_corrected)), 2) if self.fec_corrected else None}
 
@@ -244,7 +250,7 @@ class VoiceAssembler:
             s.last_fn = fn
         elif ahead:
             behind = (s.first_fn - fn) & 0x7FFF
-            if 0 < behind < 64 and behind <= room and trusted:
+            if 0 < behind < 64 and behind <= room and trusted and fn < s.first_fn:
                 s.first_fn = fn
             s.out_of_order += 1
             if not trusted or ahead > limit:

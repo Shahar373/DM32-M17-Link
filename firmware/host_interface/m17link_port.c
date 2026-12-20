@@ -176,6 +176,14 @@ static void hal_radio_status(void *ctx, m17_tnc_radio_t *out)
     p->ops.radio_status(p->ops.ctx, out);
 }
 
+#if M17L_ROLE
+static size_t hal_device_status(void *ctx, const uint8_t **out)
+{
+    m17l_port_t *p = ctx;
+    return p->ops.device_status(p->ops.ctx, out);
+}
+#endif
+
 static size_t hal_quick_get(void *ctx, const uint8_t **out)
 {
     m17l_port_t *p = ctx;
@@ -220,6 +228,13 @@ void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_
     } else {
         c.capabilities &= ~M17L_CAP_QUICK_REPLIES;
     }
+#if M17L_ROLE      /* the device status record is offered only when the binding supplies it */
+    c.capabilities &= ~M17L_CAP_DEVICE_STATUS;
+    if (ops->device_status) {
+        hal.device_status = hal_device_status;
+        c.capabilities |= M17L_CAP_DEVICE_STATUS;
+    }
+#endif
 #if M17L_GW_META   /* without it the binding never claims the bit: no code in images built as before */
     c.capabilities &= ~M17L_CAP_GATEWAY_META;
     if (ops->radio_status && ops->rx_rssi) c.capabilities |= M17L_CAP_GATEWAY_META;
@@ -241,8 +256,83 @@ void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_
 /* ---- producer side ---- */
 bool m17l_port_session(const m17l_port_t *p) { return p->session; }
 
+#if M17L_ROLE
+/* LSF bytes 6..11 are the source, big-endian. Called before the session test: the screen shows what was heard even
+ * with no host on the cable */
+static void note_rx(m17l_port_t *p, const uint8_t lsf[30])
+{
+    uint64_t s = 0;
+    for (unsigned i = 6; i < 12; i++) s = (s << 8) | lsf[i];
+    p->last_rx_seq++;
+    p->last_rx_lo = (uint32_t)s;
+    p->last_rx_hi = (uint32_t)(s >> 32);
+    p->last_rx_at = now(p);
+    p->last_rx_seq++;
+}
+
+/* a VD receipt (type 6) addressed to our station: magic, flags, id, [dst], len, acked_id:u16 result:u8, crc (M17LINK_VD.md 1) */
+static void note_rx_ack(m17l_port_t *p, const uint8_t lsf[30], const uint8_t *td, size_t len)
+{
+    if (len < 1 + 5 + 1 + 3 + 2 || td[0] != 0x00 || td[1] != 0xD1 || td[2] != 6) return;
+    const uint8_t *m = td + 1;
+    size_t n = len - 1, off = 5;
+    if (m[2] & 2u) off += 6;                               /* DST follows the id */
+    if (n < off + 1 + 3 + 2 || m[off] != 3) return;
+    if (m17kiss_crc16(m, off + 1 + 3 + 2) != 0) return;    /* the whole message including its CRC checks to zero */
+    uint64_t dst = 0, src = 0;
+    for (unsigned i = 0; i < 6; i++) { dst = (dst << 8) | lsf[i]; src = (src << 8) | lsf[6 + i]; }
+    if (dst != p->tnc.cfg.own_src) return;                 /* only receipts for this radio's station */
+    p->rxack_seq++;
+    p->rxack_lo = (uint32_t)src;
+    p->rxack_hi = (uint32_t)(src >> 32);
+    p->rxack_at = now(p);
+    p->rxack_id = (uint16_t)((m[off + 1] << 8) | m[off + 2]);
+    p->rxack_result = m[off + 3];
+    p->rxack_seq++;
+}
+
+bool m17l_port_last_rx_ack(const m17l_port_t *p, uint64_t *src, uint16_t *acked_id, uint8_t *result, uint32_t *at_ms)
+{
+    for (unsigned tries = 0; tries < 4; tries++) {
+        uint32_t a = p->rxack_seq;
+        if (a == 0) return false;
+        uint32_t lo = p->rxack_lo, hi = p->rxack_hi, at = p->rxack_at;
+        uint16_t id = p->rxack_id;
+        uint8_t r = p->rxack_result;
+        if ((a & 1u) == 0 && a == p->rxack_seq) {
+            *src = ((uint64_t)hi << 32) | lo;
+            *acked_id = id;
+            *result = r;
+            *at_ms = at;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool m17l_port_last_rx(const m17l_port_t *p, uint64_t *src, uint32_t *at_ms)
+{
+    for (unsigned tries = 0; tries < 4; tries++) {
+        uint32_t a = p->last_rx_seq;
+        if (a == 0) return false;
+        uint32_t lo = p->last_rx_lo, hi = p->last_rx_hi, at = p->last_rx_at;
+        if ((a & 1u) == 0 && a == p->last_rx_seq) {
+            *src = ((uint64_t)hi << 32) | lo;
+            *at_ms = at;
+            return true;
+        }
+    }
+    return false;
+}
+
+uint32_t m17l_port_caps(const m17l_port_t *p) { return p->tnc.cfg.capabilities; }
+#endif
+
 void m17l_port_rx_lsf(m17l_port_t *p, const uint8_t lsf[30])
 {
+#if M17L_ROLE
+    note_rx(p, lsf);
+#endif
     if (!p->session) { p->c.no_session_drops++; return; }
 #if M17L_RX_HOLD
     p->rx_seen_ms = now(p);
@@ -282,6 +372,10 @@ void m17l_port_rx_stream(m17l_port_t *p, uint8_t lich_cnt, const uint8_t chunk[5
 
 void m17l_port_rx_packet(m17l_port_t *p, const uint8_t lsf[30], const uint8_t *type_and_data, size_t len)
 {
+#if M17L_ROLE
+    note_rx(p, lsf);
+    if (len <= M17L_PACKET_MAX) note_rx_ack(p, lsf, type_and_data, len);
+#endif
     if (!p->session) { p->c.no_session_drops++; return; }
     if (len == 0 || len > M17L_PACKET_MAX) return;
 #if M17L_RX_HOLD
@@ -473,6 +567,7 @@ void m17l_port_poll(m17l_port_t *p)
         p->session = false;                  /* host gone: stop queueing RX, and drop TX rights */
         ring_clear(p);
 #if M17L_GW_META
+        if (p->tnc.host_role != M17L_ROLE_NONE) p->c.host_role_lost++;   /* the radio acknowledges again, at once */
         p->tnc.host_role = M17L_ROLE_NONE;   /* a new host declares itself again */
         p->in_stream = p->meta_pending = false;
 #endif

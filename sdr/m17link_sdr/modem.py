@@ -172,7 +172,7 @@ def voice_loss_evidence(ev: dict) -> dict | None:
         return None
     st = ev["stats"]
     return {"lost": int(st["frames_lost_min"]), "lost_interior": int(st["frames_missing"]),
-            "lost_lead": int(st["frames_lead_missing"]), "tail_unknown": bool(st["tail_unknown"]),
+            "lost_lead": int(st["frames_lead_missing"]), "lead_unknown": bool(st.get("lead_unknown", False)), "tail_unknown": bool(st["tail_unknown"]),
             "lost_exact": not st["tail_unknown"], "frames_ok": int(st["frames_ok"]),
             "frames_untrusted": int(st["frames_untrusted"]), "frames_span": int(st["frames_span"]),
             "frames_implausible": int(st.get("frames_implausible", 0)), "end_reason": st["end_reason"],

@@ -16,14 +16,13 @@ Same toolchain, same RadioFoundry pin (`56417e3e`), same measurement script and 
 | RAM as the build reports it, heap included (of 211,456) | 175,888 | 178,456 (84.39 %) | +2,568 |
 | Compiler warnings | 0 | 0 | |
 | Stack gate | ok | ok (floors copied from the DATAONLY profile, not lowered) | |
-| Two-tree build identity | n/a | identical SHA-256 `9be75370929850a6a88b8e8a97bebac82dd58813a58157432d8773fd85f3847a` | |
+| Two-tree build identity | n/a | identical SHA-256 in two clean trees (the hash depends on the commit built; the value for the integration commit is in section 3) | |
 
 The combined candidate is boot melody and splash (PR #42) + reliable messaging + DATA ONLY + device roles + GET_DEVICE
 with the ownership and identity blocks (PRs #50, #51, #53). It is a measurement build: it is not a release and the
 image is not published.
 
-The figures are of the tree after the Round 7 review fixes (`packet_any`, volatile receipt fields): flash and RAM moved
-by −36 bytes of flash and 0 bytes of RAM against the earlier measurement; stack margins did not change.
+The figures are of the integration tree after the Round 7 review fixes (`packet_any`, volatile receipt fields) and the round 8 merges (develop with #50, #51, #53 and the boot draft). Against the first combined measurement flash moved by −36 bytes and RAM by 0 bytes; stack margins did not change.
 
 ### Per-task free stack in the combined candidate (bytes; floor in brackets where it is the narrowest)
 
@@ -57,27 +56,19 @@ needs separate approval.
 
 ## 3. Recipe to rebuild `m17link-preview-combined` outside the scratch worktree
 
-The profile is defined, in `firmware/scripts/build_profiles.sh`, as `m17link-preview-reliable-roles` plus
-`CONFIG_M17LINK_DATAONLY=y`:
+Round 8: the profile, its stack floors, a test that pins its definition and the build script are tracked on the **integration
+branch** `integration/rc2-candidate` (develop plus #50, #51, #53 and the boot draft #42 merged; the boot draft is *not* merged
+into `develop`): `firmware/scripts/build_profiles.sh`, `firmware/stack_floors.json`, `tests/preview/test_preview_profile.py`,
+`tools/fwmatrix/build_combined.sh` and `docs/post-rc1/COMBINED_BUILD_RECIPE.md` on that branch.
 
 ```sh
-m17link-preview-combined) echo "$(vars m17link-preview-reliable-roles | sed 's/M17LINK_PROFILE=m17link-preview-reliable-roles/M17LINK_PROFILE=m17link-preview-combined/') CONFIG_M17LINK_DATAONLY=y" ;;
+git checkout integration/rc2-candidate
+tools/fwmatrix/build_combined.sh TREE_A TREE_B      # two clean RadioFoundry trees at the pin
 ```
 
-and its stack floors in `firmware/stack_floors.json` are the DATAONLY profile's floors (no floor lowered).
-
-Steps:
-
-1. Start from `develop` after PRs #50, #51 and the boot PR #42 have merged (the roles and GET_DEVICE code and the boot
-   melody are in them). While #53 (host identity block) is open, merge its branch `feature/gateway-hostid` too.
-2. Add the profile line and the floors entry above (one commit, no other change).
-3. Build with `firmware/scripts/build_profiles.sh m17link-preview-combined` in a clean RadioFoundry tree at the pin in
-   `firmware/upstream.lock`; run the stack gate
-   (`python tools/fwmatrix/stack_gate.py --floors firmware/stack_floors.json m17link-preview-combined=<stack txt>`).
-4. Build in a second clean tree and compare the SHA-256: they must be identical.
-
-The expected result is the table in section 1. The profile is not added to the repository by this PR because it would
-reference profiles that are not on `develop` yet; adding it is the single follow-up commit of step 2.
+Result at commit `32644db`: FLASH 714,564 B (79.30 %), RAM 178,456 B (84.39 %, heap reservations included), 0 warnings, stack
+gate ok with unchanged floors, image SHA-256 `b94e2746a43e44b46fb464806fb0d72079ff2950463d961ab818dd5e212dc332` identical in both
+trees. The hash is a property of that commit (the build identity uses the commit time of `HEAD`), not of the profile alone.
 
 ## 4. Not verified
 
