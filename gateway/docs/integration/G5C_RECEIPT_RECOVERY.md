@@ -15,3 +15,22 @@ transmission into DELIVERED without a matching receipt.
 | Host restart | `recover()` is unchanged: previously transmitted messages are never replayed; an unacknowledged one stays unknown. |
 
 Counters (DM32 status `role.counters`): `repeat_held`, `receipt_recovered`, `debounced`, `dup_route`.
+
+## Round 13: verification with the real firmware HOST implementation
+
+Witness: `g5c_composite_witness.py` (copy into `tests/system_integration/` of the PR #44 composite; `SI_TREE=<composite>`; 2 min). HOST.
+
+| Scenario | Result |
+|---|---|
+| Gateway text, the handheld's receipt lost on air, cable removed 25 s | Stays TRANSMITTED while the cable is out (no fabricated receipt). After replug and re-arm the held repeat goes out once with the same wire id (tx = 2); the handheld shows the text once; receipt arrives → ACKNOWLEDGED. `receipt_recovered` = 0 because the receipt never reached the radio: there was no evidence to recover. |
+| Handheld text while the cable is out | Handheld state UNKNOWN, never DELIVERED; 0 presentations at the Gateway (nothing replayed). |
+
+Not covered by this run: recovery of a receipt that the radio did store (covered by the unit/integration tests with the 93-byte identity block, SIMULATION).
+
+## The single UNKNOWN of the 60-minute run (Round 13, no rerun)
+
+The stored JSON has no per-message rows, so the exact message cannot be named. What the evidence allows: 4 of 60 handheld texts were never
+presented at the Gateway (56 presented) and 3 packets were dropped on air by injection; the 30 s samples show `owner = none` right after
+each of the 5 cable replugs (no automatic re-arm by design) and `host_role = 0` at the radio reboots. A handheld text sent in one of those
+windows, or one whose every copy was lost, ends UNKNOWN, consistent with the Round 13 witness above (cable out → UNKNOWN, never DELIVERED).
+Cause: **not determinable from the stored evidence**; the endurance runner should record per-message rows next time (K51).

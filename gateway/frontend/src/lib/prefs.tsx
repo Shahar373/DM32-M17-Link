@@ -24,7 +24,7 @@ interface Prefs { lang: Lang; setLang: (l: Lang) => void; theme: Theme; setTheme
 const Ctx = createContext<Prefs | null>(null);
 
 export function PrefsProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangS] = useState<Lang>(() => load('m17gw.lang', ['en', 'he'] as const, 'en'));
+  const [lang, setLangS] = useState<Lang>(() => load('m17gw.lang', ['en', 'he'] as const, document.documentElement.dataset.defaultLang === 'he' ? 'he' : 'en'));
   const [theme, setThemeS] = useState<Theme>(() => load('m17gw.theme', ['dark', 'night'] as const, 'dark'));
   const dir = lang === 'he' ? 'rtl' : 'ltr';
   useEffect(() => {

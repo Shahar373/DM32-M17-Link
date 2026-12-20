@@ -67,6 +67,7 @@ Status words are as in the [validation matrix](docs/hardware/HARDWARE_VALIDATION
 | K48 | G-5c receipt recovery and bounded repeat hold ([G5C_RECEIPT_RECOVERY](docs/integration/G5C_RECEIPT_RECOVERY.md)) | Real-firmware cable-away scenario not re-run on the fixed tree | Implemented, SIMULATION tests | composite scenario; hardware |
 | K49 | DM32 position through the SDK `PositionReceiver` (PR #59) is optional and used only when the SDK has it; the VD v1 adapter stays | v1 has no fix time, validity or accuracy; the map track is ordered by reception time | By design | firmware format with a fix time |
 | K50 | With receipts now working, a bidirectional ~1 message/min/direction load reaches the default `max_tx_per_hour = 120` (108 for normal traffic): 10 of 68 Gateway texts stayed QUEUED (`budget_reserved`) in the 60-minute run | Not a bug; the limit was not raised | Open (configuration decision) | an owner decision on the hourly budget for this use |
+| K51 | The endurance JSON has no per-message rows, so a single UNKNOWN (59/60) cannot be attributed | Likely a cable/reboot window or lost copies; unproven | Open | per-message records in the PR #44 endurance runner |
 
 
 ## Owned elsewhere (not touched by this session)

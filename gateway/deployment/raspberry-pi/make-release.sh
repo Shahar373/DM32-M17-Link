@@ -17,11 +17,13 @@ REPO=$(cd "$HERE/../../.." && pwd)
 OUT=$REPO/gateway/dist
 WEB=1
 WHEELS=0
+HEBREW=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --out) OUT=$2; shift 2 ;;
     --no-web) WEB=0; shift ;;
     --wheels) WHEELS=1; shift ;;
+    --hebrew-sim) HEBREW=1; shift ;;      # the oldsdr-sim archive: the web app opens in Hebrew, plus the Hebrew sim guide
     -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
@@ -33,6 +35,7 @@ REV=$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo unknown)
 DIRTY=$(git -C "$REPO" status --porcelain -- gateway host/sdk/python sdr station_map core host/kiss 2>/dev/null | head -n 1)
 [ -n "$DIRTY" ] && REV="$REV-dirty"
 NAME=m17link-vgw-$VERSION-$REV
+[ "$HEBREW" = 1 ] && NAME=m17link-vgw-oldsdr-sim-$VERSION-$REV
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 D=$STAGE/$NAME
@@ -85,6 +88,7 @@ cp "$REPO/gateway/docs/integration/HALF_DUPLEX_TIMING.md" "$D/docs/integration/"
 cp "$REPO/gateway/deployment/raspberry-pi/profiles/"oldsdr-*.toml "$D/profiles/"
 cp "$REPO/LICENSE" "$D/LICENSE" 2>/dev/null || true
 mkdir -p "$D/docs/hebrew"
+[ "$HEBREW" = 1 ] && cp "$REPO/gateway/docs/hebrew/INSTALL_OLDSDR_SIM_HE.md" "$D/docs/hebrew/"
 cp "$REPO/gateway/docs/hebrew/RUNBOOK_OLDSDR_HE.md" "$REPO/gateway/docs/hebrew/FIRST_INSTALL_PI5_HE.md" "$D/docs/hebrew/"
 # dependency manifest: the DECLARED requirements only (deterministic: no machine-specific versions in the archive)
 {
@@ -122,6 +126,10 @@ if [ "$WEB" = 1 ]; then
     (cd "$REPO/gateway/frontend" && { [ -d node_modules ] || npm ci; } && npm run build)
   fi
   copy_tree "$REPO/gateway/frontend/dist" "$D/web"
+  if [ "$HEBREW" = 1 ]; then      # Hebrew is the first-run language of this archive (the user can still switch; the choice is remembered)
+    sed -i 's/<html lang="en" dir="ltr"/<html lang="he" dir="rtl" data-default-lang="he"/' "$D/web/index.html"
+    grep -q 'data-default-lang="he"' "$D/web/index.html" || { echo "could not set the Hebrew default in web/index.html" >&2; exit 1; }
+  fi
 else
   echo "warning: --no-web: the release has no web app (API only)" >&2
 fi
