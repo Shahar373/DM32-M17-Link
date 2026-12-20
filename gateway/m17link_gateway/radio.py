@@ -155,6 +155,7 @@ class RadioAdapter:
         self.m.on("vd_ack", lambda d: self._emit("vd_ack", d))
         self.m.on("vd_in", lambda d: self._emit("vd_in", d))
         self.m.on("position", lambda d: self._emit("position", d))
+        self.m.on("stream_event", lambda ev: self._emit("stream_event", ev))      # raw RxLsf / RxStream / RxLoss
         self.m.on("station", lambda c: self._emit("station", c))
         self.m.on("error", lambda e: self._emit("error", e))
         self.m.on("connection", self._on_conn)

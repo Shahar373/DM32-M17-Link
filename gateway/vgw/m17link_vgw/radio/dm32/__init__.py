@@ -18,7 +18,8 @@ The serial line is also the radio's PTT line. ``line.py`` keeps the gateway sile
 (a forwarded call, an inbound message) and polls slowly otherwise (PR #26 VOICE_OVER_CABLE §5–6).
 
 What this backend still reports as unavailable rather than pretending (DM32_GATEWAY_CONTRACT.md): RSSI/SNR per frame
-(F3 RX_META is not read yet), frequency/channel control, voice streams through this adapter, location reports.
+(F3 RX_META is not read yet), frequency/channel control. Voice (both ways, off by default) is voice_rx.py / voice_tx.py,
+DM32_DIRECT_VOICE.md.
 """
 from __future__ import annotations
 
@@ -34,6 +35,7 @@ from ..base import (Capabilities, ChannelState, Identity, RadioBackend, RadioErr
 from . import devstatus
 from .line import LineConfig, LineState, LineWatch, decide
 from .session import SessionPolicy, SessionTracker
+from .voice_rx import Dm32VoiceRx
 
 ARM_REQUEST_EVERY_S = 30.0
 
@@ -79,6 +81,9 @@ class Dm32SerialBackend(RadioBackend):
         self.DEVICE_POLL_S = 5.0
         self.role_counters = {"declared": 0, "withdrawn": 0, "errors": 0, "vd_in": 0, "vd_ack": 0, "vd_ack_late": 0,
                               "loc_in": 0, "loc_bad": 0, "loc_dup": 0, "loc_other": 0, "debounced": 0, "dup_route": 0, "receipt_recovered": 0}
+        # Path A (docs/post-rc1/DM32_DIRECT_VOICE.md): forwarded M17 voice -> one voice message; read-only, off by default
+        self.voice_rx = Dm32VoiceRx(self._voice_rx_deliver, idle_close_s=d.voice_idle_close_s, simulated=device_simulated)
+        self.voice_rx_ignored = {"disabled": 0, "unsupported_firmware": 0}
         self.session = SessionTracker(SessionPolicy(session_s=self.line.cfg.session_s,
                                                     arm_status_max_age_s=max(15.0, min(25.0, 1.5 * d.idle_status_interval_s))))
 
@@ -110,6 +115,7 @@ class Dm32SerialBackend(RadioBackend):
         a.on("vd_in", self._on_vd_in)
         a.on("vd_ack", self._on_vd_ack)
         a.on("position", self._on_position)
+        a.on("stream_event", self._on_stream_event)
         return a
 
     def identity(self) -> Identity:
@@ -124,11 +130,107 @@ class Dm32SerialBackend(RadioBackend):
         from m17link import kiss as K
         owner, why = self.reliable_owner_now()
         return Capabilities(rx_packet=bool(caps & K.CAP_RX_PACKET), tx_packet=bool(caps & K.CAP_TX_PACKET),
-                            rx_voice=False, tx_voice=False, voice_modes=(), rx_location=bool(caps & K.CAP_RX_PACKET),
+                            rx_voice=self.voice_rx_ready()[0], tx_voice=bool(self._voice_tx_modes()),
+                            voice_modes=tuple(sorted(set(self._voice_tx_modes()) | ({3200, 1600} if self.voice_rx_ready()[0] else set()),
+                                                     reverse=True)), rx_location=bool(caps & K.CAP_RX_PACKET),
                             channel_occupancy=self._reports_channel(), signal_quality=False, frequency_control=False,
                             gain_control=False, tx_power_control=False, frequency_correction=False,
                             tx_inhibit=bool(caps & K.CAP_STATUS_EXT), device_arming=True,
                             reliable_owner=owner, reliable_reason=why)
+
+    def voice_rx_ready(self) -> tuple[bool, str]:
+        """May received voice streams become voice messages? Off unless configured; needs the radio to forward streams (capability
+        bit RX_STREAM from GET_INFO) and the SDR helpers (frame placement) to be importable. Says why not, never guesses."""
+        if not self.cfg.radio.dm32.voice_rx:
+            return False, "radio.dm32.voice_rx is false"
+        if not self.voice_rx.available:
+            return False, self.voice_rx.unavailable
+        from m17link import kiss as K
+        caps = self.adapter.info.capabilities if self.adapter else 0
+        if not caps & K.CAP_RX_STREAM:
+            return False, "this firmware does not forward received M17 streams (capability RX_STREAM absent)"
+        return True, ""
+
+    def _voice_tx_modes(self) -> tuple[int, ...]:
+        """Codec 2 modes this radio may be sent as a host stream: none unless ``radio.dm32.voice_tx`` and ``radio.tx_enabled`` are set
+        and the firmware advertises TX_STREAM plus the voice mode (VOICE_3200 / VOICE_1600). Never guessed from a profile name."""
+        d = self.cfg.radio
+        if not (d.dm32.voice_tx and d.tx_enabled and self.adapter):
+            return ()
+        from m17link import kiss as K
+        c = self.adapter.info.capabilities
+        if not c & K.CAP_TX_STREAM:
+            return ()
+        return tuple(m for m, bit in ((3200, K.CAP_VOICE_3200), (1600, K.CAP_VOICE_1600)) if c & bit)
+
+    def _send_segment(self, seg) -> tuple[int, str]:
+        """One stream on the wire (pump thread excluded by the lock), paced by the SDK on 40 ms deadlines. -> (frames written, the radio's
+        own result word for that stream, or why there is none)."""
+        with self._lock:
+            c = self.adapter.client
+            if c is None or not self.adapter.connected:
+                return 0, "the DM32 is not connected"
+            n = c.send_stream(seg.lsf, seg.payloads)
+            # the result stays NONE while the radio drains its ring (up to ~0.4 s after the last frame): ask a few times, slowly
+            end, st = time.monotonic() + 3.0, {}
+            while time.monotonic() < end:
+                try:
+                    st = c.get_status()
+                except Exception as e:  # noqa: BLE001
+                    return n, f"no stream result from the radio ({type(e).__name__})"
+                if st.get("stream_result_code", 1):
+                    break
+                time.sleep(0.3)
+        if "stream_result" not in st:
+            return n, "no stream result in the radio's status (firmware without the v3 status)"
+        return n, str(st["stream_result"])
+
+    async def _transmit_voice(self, frame: TxFrame) -> TxResult:
+        from . import voice_tx as VT
+        t0 = time.time()
+
+        def no(why: str, n: int = 0) -> TxResult:
+            return TxResult(False, t0, time.time(), 0.0, why, simulated=self.device_simulated)
+        mode = frame.voice_mode or 3200
+        if mode not in self._voice_tx_modes():
+            return no(f"voice {mode} is not available on this radio (radio.dm32.voice_tx off, TX disabled, or the firmware does not "
+                      f"advertise TX_STREAM and the mode)")
+        try:
+            segs = VT.plan(frame.voice_frames, mode, self.cfg.gateway.callsign, frame.dst, float(self.adapter.info.max_tx_seconds or 0))
+        except (VT.VoiceTxError, Exception) as e:  # noqa: BLE001
+            return no(f"voice not sent: {e}")
+        prev, done, aired, words = self.state, 0, 0.0, []
+        self.set_state("tx")
+        try:
+            for seg in segs:
+                ok, why = self.armed_effective()          # strict: not during a received call, not after the rights lapsed
+                if not ok:
+                    return no(f"segment {seg.index + 1}/{seg.count} not sent, {done} sent: {why} (never resent automatically)")
+                n, word = await asyncio.to_thread(self._send_segment, seg)
+                words.append(word)
+                if n < len(seg.payloads) or not word.startswith("sent"):
+                    return no(f"segment {seg.index + 1}/{seg.count} failed ({word}); {done} segment(s) aired; "
+                              f"the message is not resent automatically")
+                done += 1
+                aired += seg.seconds
+        finally:
+            self.set_state(prev if prev != "tx" else "connected")
+        return TxResult(True, t0, time.time(), aired, f"{done} segment(s) aired: " + "; ".join(words), simulated=self.device_simulated,
+                        evidence="radio_reported")
+
+    def _on_stream_event(self, ev) -> None:
+        from m17link import kiss as K
+        ok, why = self.voice_rx_ready()
+        if not ok:
+            k = "disabled" if not self.cfg.radio.dm32.voice_rx else "unsupported_firmware"
+            self.voice_rx_ignored[k] += 1
+            return
+        self.voice_rx.session_hold = bool(self.adapter.info.capabilities & K.CAP_SESSION_HOLD) if self.adapter else None
+        self.voice_rx.feed(ev)
+
+    def _voice_rx_deliver(self, f: RxFrame) -> None:
+        if self._loop and not self._loop.is_closed():
+            asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)
 
     # ---- G-5: who owns retries and receipts ---------------------------------------------------------------------------
     REL_CAPS_BITS = {"TX_PACKET": 3, "RX_PACKET": 1, "RELIABLE": 12, "GATEWAY_META": 10}
@@ -358,6 +460,7 @@ class Dm32SerialBackend(RadioBackend):
                     now = time.monotonic()
                     a = self.adapter
                     self._observe_session(now)
+                    self.voice_rx.poll()
                     d = self.line_decision(now)
                     self.line.note(d, now)
                     if d.may_write or not a.connected:
@@ -372,6 +475,8 @@ class Dm32SerialBackend(RadioBackend):
                             a.m._next_status = time.monotonic() + d.interval_s
                         a.process()
                         getattr(a.m, "flush_positions", lambda: None)()
+                    elif a.connected and self.cfg.radio.dm32.voice_rx:
+                        a.m.process_rx(0.02)            # the radio is sending: read it (voice), write nothing
                     self._role_step(now, d.may_write)
                     self._device_step(now, d.may_write)
             except Exception as e:  # noqa: BLE001
@@ -420,6 +525,7 @@ class Dm32SerialBackend(RadioBackend):
     def _on_conn(self, conn: str, detail: str = "") -> None:
         if conn != "connected":
             self._reset_device()
+            self.voice_rx.abort("disconnect")          # a stream cut by the cable is delivered as incomplete, never resumed
         m = {"connected": "connected", "connecting": "connecting", "reconnecting": "reconnecting",
              "disconnected": "reconnecting", "unsupported": "unavailable"}
         self._call(self.set_state, m.get(conn, "error"), detail or (self.adapter.info.problem if self.adapter else ""))
@@ -621,9 +727,10 @@ class Dm32SerialBackend(RadioBackend):
     async def transmit(self, frame: TxFrame) -> TxResult:
         if not self.cfg.radio.tx_enabled:
             return TxResult(False, time.time(), time.time(), 0.0, "radio.tx_enabled is false")
+        if frame.kind == "voice":
+            return await self._transmit_voice(frame)
         if frame.kind not in ("text", "ack"):
-            return TxResult(False, time.time(), time.time(), 0.0, "this backend sends text only (voice: firmware "
-                                                                  "contract item, not implemented)")
+            return TxResult(False, time.time(), time.time(), 0.0, f"this backend does not send {frame.kind!r}")
         t0 = time.time()
         fut = self._loop.create_future()
         if (frame.vd_id is not None or frame.kind == "ack") and not self._gateway_role():
@@ -661,6 +768,9 @@ class Dm32SerialBackend(RadioBackend):
         if self.adapter:
             h["radio"] = self.adapter.snapshot()
         h["session"] = self.session.to_dict()
+        ok, why = self.voice_rx_ready()
+        h["voice"] = {"rx": self.voice_rx.health() | {"ready": ok, "why_not": why, "ignored": dict(self.voice_rx_ignored)},
+                      "tx": {"modes": list(self._voice_tx_modes()), "enabled_in_config": bool(self.cfg.radio.dm32.voice_tx)}}
         h["line"] = self.line.to_dict() | ({"wire": self.watch.snapshot()} if self.watch else {})
         return h
 
