@@ -423,6 +423,22 @@ class Messenger:
             self._client.disarm_tx()
 
     # ---- the main loop ---------------------------------------------------------------------------------------------
+    def process_rx(self, budget: float = 0.05) -> int:
+        """Handle received frames only: **no write, no status poll, no reconnect**. For a host that must stay silent while the radio
+        forwards a call (the cable's data line is the PTT line) but still has to read it. ``_on_event`` only queues what it owes."""
+        c, n = self._client, 0
+        if c is None:
+            return 0
+        end = self.mono() + budget
+        while True:
+            ev = c.get_event(timeout=0)
+            if ev is None:
+                return n
+            self._on_event(ev)
+            n += 1
+            if self.mono() > end:
+                return n
+
     def process(self, budget: float = 0.05) -> int:
         """Handle received frames, the transmission in progress and the link. Call it often (GUI timer or loop).
         Returns the number of events handled."""
@@ -555,6 +571,8 @@ class Messenger:
     # ---- receive ---------------------------------------------------------------------------------------------------
     def _on_event(self, ev) -> None:
         now_ms = int(self.mono() * 1000) & 0xFFFFFFFF
+        if isinstance(ev, (RxLsf, RxStream, RxLoss)) and self._listeners.get("stream_event"):
+            self._emit("stream_event", ev)       # raw port-2 events for a host voice receiver (no listener: no cost)
         if isinstance(ev, RxPacket) and ev.port == 1 and ev.crc_ok and ev.data:
             src, dst = self._lsf_addrs(ev.lsf)
             t, body = ev.data[0], ev.data[1:]

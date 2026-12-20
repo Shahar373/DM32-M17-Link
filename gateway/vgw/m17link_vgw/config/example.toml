@@ -57,6 +57,9 @@ rx_lo_offset_hz = 50000
 [radio.dm32]
 port = "/dev/ttyUSB0"
 baudrate = 115200
+# direct digital voice over the cable (docs/post-rc1/DM32_DIRECT_VOICE.md); both stay off until hardware steps V1-V8 pass
+# voice_rx = false                 # forwarded M17 voice -> voice messages (read-only)
+# voice_tx = false                 # voice messages -> host stream (also needs radio.tx_enabled and an armed radio)
 
 [messaging]
 max_text_bytes = 800

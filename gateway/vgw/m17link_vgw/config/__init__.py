@@ -116,6 +116,11 @@ class Dm32Cfg(_M):
     rx_active_status_interval_s: float = Field(2.0, ge=0.5, le=10.0)
     quiet_resume_s: float = Field(0.3, ge=0.1, le=5.0)
     guard_s: float = Field(0.1, ge=0.0, le=2.0)
+    # direct digital voice over the cable (docs/post-rc1/DM32_DIRECT_VOICE.md). Both are OFF by default: nothing is received
+    # as voice and nothing voice is sent until an operator turns them on (and, for TX, arms the radio on its keypad)
+    voice_rx: bool = False               # turn the radio's forwarded M17 voice streams (KISS port 2) into voice messages
+    voice_tx: bool = False               # send a Gateway voice message as a host stream (needs radio.tx_enabled and an armed radio)
+    voice_idle_close_s: float = Field(1.0, ge=0.5, le=5.0)   # a stream with no frame for this long is closed (no EOS seen)
 
 
 class RadioCfg(_M):
