@@ -66,6 +66,7 @@ class DataOnlyView(QtWidgets.QWidget):
         self.event.connect(self._on_event)
         self._loaded_file = ""
         self._rx_rows: list[dict] = []
+        self._history_sig: tuple = ()
 
         outer = QtWidgets.QVBoxLayout(self)
         self.banner = _banner("Not connected. DATA ONLY sends one M17 type 1 stream per transfer, only when you press "
@@ -626,6 +627,10 @@ class DataOnlyView(QtWidgets.QWidget):
     def _refresh_history(self) -> None:
         with self.session._lock:
             recs = [t.to_dict() for t in self.session.transfers[-200:]]
+        sig = tuple((t["id"], t["state"], t["error"], t["frames"]) for t in recs)
+        if sig == self._history_sig:
+            return                      # nothing a row shows has changed
+        self._history_sig = sig
         self.history.setRowCount(len(recs))
         for row, t in enumerate(recs):
             created = t["milestones"].get("accepted", 0)
@@ -678,6 +683,10 @@ class DataOnlyView(QtWidgets.QWidget):
         self.send_btn.setEnabled(connected and not active)
         self.cancel_btn.setEnabled(active)
         self.retry_btn.setEnabled(bool(cur) and not active and connected)
+        # The state label above is read from the session's snapshot on this timer; the history rows used to change
+        # only on the session's "transfer" event, which arrives as a queued signal. A timer tick between the two
+        # showed the new state in the label and the old one in the table. Both now come from the same session state.
+        self._refresh_history()
         if not cur:
             return
         st = cur["state"]
