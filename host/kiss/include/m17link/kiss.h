@@ -139,6 +139,7 @@ enum {
     M17L_OP_ABORT = 0x07,       /* cancel current TX and flush queues */
     M17L_OP_QR_GET = 0x08,      /* quick replies (M17L_CAP_QUICK_REPLIES): -> version, flags, set_seq, set_status, record */
     M17L_OP_QR_SET = 0x09,      /* args: a m17link.quick_replies v1 record -> status, set_seq (KISS_INTERFACE.md 2.3) */
+    M17L_OP_GET_DEVICE = 0x0A,  /* -> the device status record v1 (M17L_CAP_DEVICE_STATUS; GATEWAY_SESSION_V1.md): role, authorization, session, channel, last heard, counters. Read only */
     M17L_OP_RX_META = 0x40,     /* radio -> host, unsolicited (M17L_CAP_GATEWAY_META): metadata of a forwarded reception */
     M17L_OP_ERROR = 0x7F,       /* response only: args = original opcode, error code */
 };
@@ -174,6 +175,7 @@ enum {
 #define M17L_CAP_QUICK_REPLIES (1u << 9) /* QR_GET / QR_SET: read and replace the radio's quick replies (volatile) */
 #define M17L_CAP_GATEWAY_META (1u << 10) /* channel activity, RX_META, host role (KISS_INTERFACE.md 2.4) */
 #define M17L_CAP_SESSION_HOLD (1u << 11) /* a quiet host still gets a reception to its end (KISS_INTERFACE.md 2.5) */
+#define M17L_CAP_DEVICE_STATUS (1u << 13) /* GET_DEVICE answers the device status record (GATEWAY_SESSION_V1.md 3); read only */
 #define M17L_CAP_RELIABLE    (1u << 12) /* reliable addressed messages: the radio repeats only its own messenger's (KISS_INTERFACE.md 2.6) */
 #define M17L_CAP_SIMULATION  (1u << 15)  /* the far end is a simulator, not a radio */
 
