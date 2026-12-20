@@ -45,6 +45,16 @@ extern "C" {
 #define M17L_RX_HOLD 1
 #endif
 #endif
+/* Device roles (docs/post-rc1/DEVICE_ROLES.md): read-only accessors for the Gateway status screen. Off: no code */
+#ifndef M17L_ROLE
+#if defined(CONFIG_M17LINK_ROLE)
+#define M17L_ROLE CONFIG_M17LINK_ROLE
+#elif defined(CONFIG_M17LINK_KISS)
+#define M17L_ROLE 0
+#else
+#define M17L_ROLE 1
+#endif
+#endif
 #define M17L_HOLD_GAP_MS 1000u         /* a held stream with no frame for this long is over (its end was lost) */
 #define M17L_HOLD_DRAIN_MS 2000u       /* after the last record: time for it to reach the host */
 #define M17L_HOLD_MAX_MS 300000u       /* a hold never lasts more than this past M17L_SESSION_MS of host silence */
@@ -74,6 +84,11 @@ typedef struct {
      * TNC offers M17L_CAP_QUICK_REPLIES (QR_GET / QR_SET) */
     size_t (*quick_get)(void *ctx, const uint8_t **out);
     uint8_t (*quick_set)(void *ctx, const uint8_t *rec, size_t len, uint8_t *seq);
+#if M17L_ROLE
+    /* optional, host link task: the device status record v1 (m17link_role.h, GATEWAY_SESSION_V1.md), in a buffer the
+     * binding owns until the next call; its length, 0 if none. Set, the TNC offers M17L_CAP_DEVICE_STATUS (bit 13) */
+    size_t (*device_status)(void *ctx, const uint8_t **out);
+#endif
 #if M17L_GW_META
     /* optional, host link task: the signal of the reception now or just ended, dBm, M17L_META_RSSI_UNKNOWN if none.
      * Set together with radio_status (which then reports channel activity), the TNC offers M17L_CAP_GATEWAY_META */
@@ -90,6 +105,9 @@ typedef struct {
     uint32_t tx_streams, tx_stream_frames, tx_stream_aborts;
 #if M17L_RX_HOLD
     uint32_t session_holds;       /* the host went quiet during a reception: the session stayed open for it */
+#endif
+#if M17L_GW_META
+    uint32_t host_role_lost;      /* a session that had declared the gateway role ended: receipts are the radio's again */
 #endif
 } m17l_port_counters_t;
 
@@ -119,7 +137,28 @@ typedef struct {
     volatile uint32_t rx_seen_ms;  /* producer: the last record queued */
     bool held;                     /* host link task: the host is quiet, the session stays open only for RX */
 #endif
+#if M17L_ROLE
+    /* the station of the latest received LSF, for the Gateway status screen. Producer task writes, UI task reads,
+     * under a sequence counter (odd while writing) so a 32-bit CPU never shows half a callsign */
+    volatile uint32_t last_rx_seq;
+    uint32_t last_rx_lo, last_rx_hi, last_rx_at;
+    /* the latest M17Link receipt (VD ack) addressed to this radio's station, as received, same seqcount rule */
+    volatile uint32_t rxack_seq;
+    volatile uint32_t rxack_lo, rxack_hi, rxack_at;   /* volatile: the seqcount reader must not see them reordered across rxack_seq */
+    volatile uint16_t rxack_id;
+    volatile uint8_t rxack_result;
+#endif
 } m17l_port_t;
+
+#if M17L_ROLE
+/* The source of the latest received LSF and when (the port's own clock); false before the first one */
+bool m17l_port_last_rx(const m17l_port_t *p, uint64_t *src, uint32_t *at_ms);
+/* the latest receipt for this radio's station: who sent it, which message id it acknowledges, its result (0 ok, 1 duplicate,
+ * 2 rejected) and when. False: none yet */
+bool m17l_port_last_rx_ack(const m17l_port_t *p, uint64_t *src, uint16_t *acked_id, uint8_t *result, uint32_t *at_ms);
+/* The capability word this build offers a host (M17L_CAP_*) */
+uint32_t m17l_port_caps(const m17l_port_t *p);
+#endif
 
 void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_t *cfg);
 
