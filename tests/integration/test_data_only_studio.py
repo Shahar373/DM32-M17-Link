@@ -253,3 +253,17 @@ def test_status_fields_name_their_source():
     assert inhibit_text({"status_ext": 2, "tx_inhibit": True}).startswith("ON")
     assert "needs status extension v2" in result_text({"status_ext": 1})
     assert result_text({"status_ext": 2, "last_result": "sent", "result_seq": 3}) == "sent (radio reports, seq 3)"
+
+
+def test_history_never_lags_the_state_label(app, view):
+    """The label is read from the session on the timer, the table used to change only on a queued 'transfer' event.
+    With the event delivery held back, label and table must still agree (they come from the same session state)."""
+    v = view
+    connect(app, v)
+    arm(app, v)
+    v.dest.setCurrentText("N0PEER")
+    v.text.setPlainText("hello")
+    v.event.disconnect(v._on_event)                      # the queued event never arrives: only the timer refreshes
+    v.send_btn.click()
+    assert pump(app, lambda: v.state.text() == "SUBMITTED", 10), v.state.text()
+    assert v.history.rowCount() == 1 and v.history.item(0, 6).text() == "SUBMITTED"

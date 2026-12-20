@@ -119,6 +119,10 @@ CONFIG_M17LINK_HOST_TX_IDLE=y" ;;
 	# messaging (acknowledgement by packet, bounded retries, strict duplicate filter). A separate profile, so that
 	# m17link-preview-next, the RC2-next checkpoint, stays byte-for-byte what it was
 	m17link-preview-reliable) echo "$(vars m17link-preview-next | sed 's/M17LINK_PROFILE=m17link-preview-next/M17LINK_PROFILE=m17link-preview-reliable/') CONFIG_M17LINK_RELIABLE=y" ;;
+	# Experimental (overlay 1680, docs/post-rc1/DEVICE_ROLES.md): the reliable profile plus the Device role selector
+	# (Handheld, Gateway, PC / Terminal) and the Gateway status screen. A role never authorizes transmission and is not
+	# stored; Handheld after every power-up. Its own profile, so the RC2 candidates stay what they are
+	m17link-preview-reliable-roles) echo "$(vars m17link-preview-reliable | sed 's/M17LINK_PROFILE=m17link-preview-reliable/M17LINK_PROFILE=m17link-preview-reliable-roles/') CONFIG_M17LINK_ROLE=y" ;;
 	# Experimental (overlay 1670, docs/post-rc1/APL_FIRMWARE_POLICY.md): m17link-preview-reliable plus the DATA ONLY application
 	# layer's receiver (APL fragments reassembled in one RAM slot, acknowledged by packet). In no other profile
 	m17link-preview-reliable-dataonly) echo "$(vars m17link-preview-reliable | sed 's/M17LINK_PROFILE=m17link-preview-reliable/M17LINK_PROFILE=m17link-preview-reliable-dataonly/') CONFIG_M17LINK_DATAONLY=y" ;;
