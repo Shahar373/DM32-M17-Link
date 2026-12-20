@@ -15,8 +15,8 @@ set -eu
 DIR=${1:-/tmp/m17link-composite}
 HERE=$(cd "$(dirname "$0")" && pwd)
 case "${SI_VARIANT:-full}" in
-  stable) DEFAULT="feature/gateway feature/sdr-round8 fix/message-state-monotonic";;
-  *) DEFAULT="feature/gateway feature/sdr-round8 fix/message-state-monotonic";;
+  stable) DEFAULT="";;
+  *) DEFAULT="";;
 esac
 BRANCHES=${SI_BRANCHES:-$DEFAULT}
 git fetch -q origin develop $BRANCHES
