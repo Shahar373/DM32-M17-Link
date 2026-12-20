@@ -132,3 +132,12 @@ Template from `docs/development/PARALLEL_SESSIONS.md`. The other sessions runnin
 - **Not done / not verified:** all hardware; the airtime slack (0.48 s) is chosen from the block size (0.25 s), not from a measured USB jitter; `GET_DEVICE` field offsets not re-derived; coherent reception stays experimental.
 - **Integration requests (Gateway, PR #23 owner):** fold `frames_lead_missing`/`tail_unknown` into `engine.stats.lost`/`rx`; add a duration guard in `VoiceService`; DM32 backend: VD type-6 results, `ackreq`/`text_crc`/`vd_repeat`, `GET_DEVICE`. Data-only-voice: `integration` job strict XPASS of G-1 on develop.
 - **Hot files touched:** none outside `sdr/` (tests, docs, `sdr/m17link_sdr/voice.py`).
+
+## Hand-off: SDR session, round 7 "receiver finalization and backend interoperability" (PARALLEL_SESSIONS.md template)
+
+- **Branch:** `feature/sdr-round7` (from develop after PR #54 merged as `d3b19a1`); PR to `develop`, **not merged by the author**.
+- **Done (label):** airtime allowance studied (needs 2 slots, up to 7 with 0.25 s blocks; 6 failed by one; derived minimum 8; **12 kept**, no hardware evidence to lower it) (SYNTHETIC); two further SDR faults fixed (trusted garbage before frame 0 moving the start back across zero; first heard number beyond 125 s no longer reported as 32752 lost frames: `lead_unknown`); combined SDR + Gateway guard tests against real Gateway `edb2cf6` (SIMULATION); Gateway re-evaluation; GET_DEVICE 93 B and provenance-classified Gateway-facing semantics (DOCUMENT/CODE REVIEW); offline corpus of 18 synthetic cases (SYNTHETIC): [sdr/docs/ROUND7_FINALIZATION.md](docs/ROUND7_FINALIZATION.md), [sdr/docs/GATEWAY_FACING_SEMANTICS.md](docs/GATEWAY_FACING_SEMANTICS.md), [sdr/corpus/README.md](corpus/README.md).
+- **Gateway defects found at edb2cf6 (reported; FIXED at feature/gateway 03efe8f, verified here: both strict xfails XPASSed and the markers were removed):** GW-1 `sanitize_rx` refuses every genuine 3200-mode count (frames counted with the 8 B Codec 2 size, not the 16 B stream frame); GW-2 the 125 s guard truncates 3200-mode calls at 62.5 s. Now ordinary tests in `test_gateway_round7.py` (need Gateway >= 03efe8f).
+- **Open:** F2 answer from the firmware session (questions sent); PR #53 is open (offsets from its document); real USB block timing (decides whether 12 slots can shrink).
+- **Not verified:** all hardware.
+- **Hot files touched:** none outside `sdr/`.

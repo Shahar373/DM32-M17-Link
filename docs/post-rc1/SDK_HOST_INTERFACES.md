@@ -13,3 +13,37 @@ Label: SIMULATION (SimRadio) + HOST unit tests. Not verified with a real radio.
 Compatibility: positional callers are unchanged (`wire_id` is last and optional); `result != ACK_REJECT` still marks DELIVERED exactly as before; history files load (new field defaults). Simulator and SDK share the code path; `SimRadio.reply_result` makes the simulated peer answer with another result.
 
 Not done: re-acknowledging a duplicate message automatically. The SDK cannot tell a peer's repeat from a repeated slot inside one transmission, so the host decides (`on_vd` shows `dup`, `compose_ack(..., ACK_DUP)` sends it).
+
+## Validation against the Gateway head (round 8)
+
+The branch of this PR was merged with `origin/feature/gateway` at `03efe8f` in a scratch tree (no conflict) and the whole Gateway
+suite was run from `gateway/` (`python -m pytest -q tests`): **618 passed, 4 skipped**, with `sdk_interfaces()` reporting
+`native SDK (R-SDK-1..4)` (`wire_id`, `ack_result` and `hooks` all true). SIMULATION and HOST only; nothing was run against a radio.
+`hostmsg.py` already detects the new interfaces, so it needs no change to start using them; the table below is how to delete its
+workaround once this PR is on `develop` and the Gateway branch is rebased onto it.
+
+## Migrating `hostmsg.py` off the workaround
+
+| Workaround in `gateway/m17link_gateway/hostmsg.py` | Replace with | Behavior kept |
+|---|---|---|
+| `compose_host()`: `compose()` then `m.wire_id = ...` | `m.compose(dst, text, receipt=r, wire_id=wid)` | The id is validated 1..65535 and is the key a receipt is matched by; a repeat composes again with the same id |
+| `compose_ack()`: private `_new(kind="receipt")` with an `ack_result` attribute, and the copy of the SDK's transmit tail (`_transmit_inner`) | `m.compose_ack(dst, acked, result, wire_id=(acked ^ 0x8000) or 1)` | Result 0/1/2 on the wire; the receipt still waits for `submit()`; the Gateway's idempotent receipt id is passed as `wire_id` |
+| `_handle_vd()` override emitting `vd_ack` / `vd_in` | `m.on_ack(fn)` and `m.on_vd(fn)` | `AckEvent` carries `peer, acked, result, dup, local, via`; `VdEvent` carries `peer, dst, msg, dup, via`. Duplicates and refusals are delivered (the workaround saw them too) |
+| `check_sdk()` over the private names `_handle_vd`, `_transmit`, `_new`, `_changed`, `_wire` | `sdk_interfaces()["mode"] == "native SDK (R-SDK-1..4)"` | A refactor of the SDK can no longer silently break the Gateway: the public parameters either exist or the import-time detection says so |
+
+```python
+# before (SDK of today's develop)
+local = hm.compose("N0PEER", text, receipt=True)
+hm.find(local).wire_id = wid
+hm.compose_ack("N0PEER", acked, 1)                # Gateway subclass with private _new / _transmit copy
+
+# after (this PR)
+local = hm.compose("N0PEER", text, receipt=True, wire_id=wid)
+hm.compose_ack("N0PEER", acked, ACK_DUP, wire_id=(acked ^ 0x8000) or 1)
+hm.on_ack(lambda ev: gateway.vd_ack(ev.peer, ev.acked, ev.result, ev.dup, matched=ev.local is not None))
+hm.on_vd(lambda ev: gateway.vd_in(ev.peer, ev.dst, ev.msg, ev.dup))
+```
+
+Deleting the workaround is a Gateway-branch change and is not done here. Until then the fallback stays, which keeps the Gateway
+working with an SDK that predates this PR. All ACK outcomes (0 stored, 1 duplicate, 2 rejected) and host-assigned ids are preserved
+end to end by `tests/sdk/test_messenger_host_api.py` (19 tests).
