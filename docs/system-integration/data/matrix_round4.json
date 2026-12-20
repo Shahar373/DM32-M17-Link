@@ -1,0 +1,1984 @@
+{
+ "tree": "/home/user/dm32-c14",
+ "rows": [
+  {
+   "path": "ACCEPT",
+   "direction": "both",
+   "scenario": "6+6 Hebrew texts: reliable delivery, exactly-once presentation",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "KISS port",
+     "FW-HOST"
+    ],
+    [
+     "air",
+     "SIM"
+    ],
+    [
+     "handheld messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ACCEPT",
+   "direction": "handheld -> Gateway",
+   "scenario": "lost ACK + repeated packet",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "KISS port",
+     "FW-HOST"
+    ],
+    [
+     "air",
+     "SIM"
+    ],
+    [
+     "handheld messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ACCEPT",
+   "direction": "Gateway -> handheld",
+   "scenario": "late ACK after Gateway restart",
+   "result": "PASS (SIMULATION): final state TRANSMITTED  (PATH B: the late receipt is not applied while reliable_owner is 'none', G-5; PATH A applies it: test_traffic::test_gateway_restart_with_a_delivery_pending)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "KISS port",
+     "FW-HOST"
+    ],
+    [
+     "air",
+     "SIM"
+    ],
+    [
+     "handheld messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ACCEPT",
+   "direction": "handheld -> Gateway",
+   "scenario": "GPS updates while 4 messages are pending",
+   "result": "PASS (SIMULATION; positions injected, no KISS location interface)",
+   "hops": [
+    [
+     "Gateway location pipeline",
+     "REAL"
+    ],
+    [
+     "location over the DM32 cable",
+     "UNAVAILABLE"
+    ],
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "KISS port",
+     "FW-HOST"
+    ],
+    [
+     "air",
+     "SIM"
+    ],
+    [
+     "handheld messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ACCEPT",
+   "direction": "handheld -> Telegram",
+   "scenario": "Telegram outage and recovery",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Telegram service on MockTransport",
+     "REAL"
+    ],
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "KISS port",
+     "FW-HOST"
+    ],
+    [
+     "air",
+     "SIM"
+    ],
+    [
+     "handheld messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ACCEPT",
+   "direction": "Gateway -> handheld",
+   "scenario": "Gateway restart with an unacknowledged message",
+   "result": "PASS: TRANSMITTED ",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "KISS port",
+     "FW-HOST"
+    ],
+    [
+     "air",
+     "SIM"
+    ],
+    [
+     "handheld messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ACCEPT",
+   "direction": "Gateway -> handheld",
+   "scenario": "radio disconnect and reconnect",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "KISS port",
+     "FW-HOST"
+    ],
+    [
+     "air",
+     "SIM"
+    ],
+    [
+     "handheld messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ACCEPT",
+   "direction": "Gateway -> handheld",
+   "scenario": "legacy handheld (no reliable messenger)",
+   "result": "PASS: TRANSMITTED",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "KISS port",
+     "FW-HOST"
+    ],
+    [
+     "air",
+     "SIM"
+    ],
+    [
+     "handheld messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ACCEPT",
+   "direction": "both",
+   "scenario": "concurrent voice + GPS + text",
+   "result": "PASS (SYNTHETIC/SIMULATION)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "SDR modem",
+     "REAL"
+    ],
+    [
+     "IQ+channel",
+     "SIM"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ],
+    [
+     "handheld voice path",
+     "UNAVAILABLE"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "lost original packet",
+   "scenario": "1 attempt, state TRANSMITTED, handheld shows nothing (no repeat)",
+   "result": "DEFAULT CONFIG (reliable off)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "lost first ACK (supported config)",
+   "scenario": "2 copies, same id; handheld presented once; Gateway ACKNOWLEDGED",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "lost first ACK",
+   "scenario": "handheld presented once; Gateway stays TRANSMITTED (cannot know); 1 air copy",
+   "result": "DEFAULT CONFIG (reliable off)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "duplicate original packet (default)",
+   "scenario": "3 copies at the handheld: 1 presentation; Gateway ACKNOWLEDGED",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "duplicate original packet (supported)",
+   "scenario": "3 copies at the handheld: 1 presentation; Gateway ACKNOWLEDGED",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "late ACK after restart (supported config)",
+   "scenario": "receipt applied after the Gateway restarted; handheld presented once",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "late ACK after restart",
+   "scenario": "handheld presented once; Gateway TRANSMITTED -> TRANSMITTED (late receipt not applied)",
+   "result": "DEFAULT CONFIG (reliable off)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "cable away while a receipt is pending (supported config)",
+   "scenario": "TRANSMITTED 49 s after replug; presented once; OPEN G-5c: the lost receipt is not repeated, the message stays TRANSMITTED",
+   "result": "OPEN G-5c (safe, not recovered)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "disconnect with receipt pending",
+   "scenario": "cable away during the receipt; after reconnect Gateway = TRANSMITTED; handheld presented once",
+   "result": "DEFAULT CONFIG (reliable off)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "handheld -> Gateway, receipt lost (default)",
+   "scenario": "handheld repeated, receipt repeated by the owner, Gateway presented once",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "handheld -> Gateway, receipt lost (supported)",
+   "scenario": "presented once; the handheld stayed UNKNOWN (OPEN G-5b)",
+   "result": "PASS (safety) / OPEN G-5b",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "older radio (no RELIABLE bit, default config)",
+   "scenario": "fallback: presented once, Gateway state ACKNOWLEDGED",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "older radio (no RELIABLE bit, supported config)",
+   "scenario": "fallback: presented once, Gateway state ACKNOWLEDGED",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "unsupported host-assigned id (legacy peer, default)",
+   "scenario": "presented once; Gateway state TRANSMITTED (a legacy receipt, if any, is its only evidence)",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "unsupported host-assigned id (legacy peer, supported)",
+   "scenario": "presented once; Gateway state TRANSMITTED (a legacy receipt, if any, is its only evidence)",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "ACK ownership transfer",
+   "scenario": "host declared GATEWAY: radio sent no receipt; host acked once; handheld DELIVERED; 1 ack on air",
+   "result": "PASS (FW-HOST, host DOUBLE)",
+   "hops": [
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ],
+    [
+     "host",
+     "DOUBLE"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "ownerless session (hazard)",
+   "scenario": "host declared GATEWAY without acking: handheld stays AWAITING, radio silent: Gateway must not declare the role before it acks",
+   "result": "HAZARD DOCUMENTED (FW-HOST)",
+   "hops": [
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ],
+    [
+     "host",
+     "DOUBLE"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "owner dies",
+   "scenario": "host role lapsed with the session; radio re-acked the handheld's repeat once; DELIVERED",
+   "result": "PASS (FW-HOST)",
+   "hops": [
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ],
+    [
+     "host",
+     "DOUBLE"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "ownership back to the radio",
+   "scenario": "host re-declared NONE: the radio acked once",
+   "result": "PASS (FW-HOST)",
+   "hops": [
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ],
+    [
+     "host",
+     "DOUBLE"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "ACK ownership transfer (real Gateway)",
+   "scenario": "Gateway declared the role only after its requirements held; radio sent no receipt; exactly 1 ack on air; presented once",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "ownership withdrawn / returned",
+   "scenario": "TX inhibit: Gateway stepped down, radio acked once; back: Gateway owner again, one ack; no ownerless window seen",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "Gateway dies while owner",
+   "scenario": "30 s lapse returns ownership to the radio; the handheld's text is acknowledged once",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "Hebrew both ways (supported config)",
+   "scenario": "Telegram->handheld ACKNOWLEDGED, handheld->Telegram once; exactly-once both sides",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "two modes: disabled",
+   "scenario": "lost packet NOT repeated (compat): TRANSMITTED; handheld text: DELIVERED, presented once, never two receipts",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G5",
+   "direction": "two modes: enabled",
+   "scenario": "lost packet repeated by the Gateway -> ACKNOWLEDGED; handheld text: DELIVERED, presented once, never two receipts",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "SDK messenger",
+     "REAL"
+    ],
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "original scenario",
+   "scenario": "frames 41->41, missing 3, record 1.64 s, OGG 1.65 s (was 8082 frames / 323 s)",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "SDR voice.py",
+     "REAL"
+    ],
+    [
+     "Gateway VoiceService",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "sweep 40 ms",
+   "scenario": "16 calls: 1 split in two records (G-7), 0 not delivered; max span over call 0 frames, max missing 3, max record over 0.00 s",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "SDR voice.py",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "sweep 60 ms",
+   "scenario": "16 calls: 0 split in two records (G-7), 0 not delivered; max span over call 0 frames, max missing 3, max record over 0.00 s",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "SDR voice.py",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "sweep 120 ms",
+   "scenario": "16 calls: 0 split in two records (G-7), 0 not delivered; max span over call 0 frames, max missing 4, max record over 0.00 s",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "SDR voice.py",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "sweep 200 ms",
+   "scenario": "16 calls: 0 split in two records (G-7), 0 not delivered; max span over call 0 frames, max missing 6, max record over 0.00 s",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "SDR voice.py",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "sweep 400 ms",
+   "scenario": "16 calls: 0 split in two records (G-7), 0 not delivered; max span over call 0 frames, max missing 11, max record over 0.00 s",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "SDR voice.py",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "unknown tail",
+   "scenario": "tail dropout: receiver tail_unknown=True; in Gateway evidence.receiver=True; in engine.stats/lost: yes",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "SDR voice.py",
+     "REAL"
+    ],
+    [
+     "Gateway VoiceService",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "clean call",
+   "scenario": "EOS seen, tail known, 0 missing",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "SDR voice.py",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "frame-number wrap",
+   "scenario": "0x7FF0..0x0020 across the 15-bit wrap with 3 real gaps: span 49, missing exactly 3, no implausible",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "SDR voice.py",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "garbage numbers",
+   "scenario": "span 12 (bounds: untrusted +16, trusted +125 slots); implausible counted 4",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "SDR voice.py",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "bounded memory (flood)",
+   "scenario": "200k random events: frames 90, untrusted 11, span 111, peak 0.0 MB",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "SDR voice.py",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "retained calls",
+   "scenario": "VoiceAssembler.done grows without a cap: 1.7 KB per 2 s call (1.7 MB per 1000 calls)",
+   "result": "PASS (SYNTHETIC) / finding S-1",
+   "hops": [
+    [
+     "SDR voice.py",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "airtime bound (#54)",
+   "scenario": "60 trusted frames, each number +100 slots, real-time spacing: span 1 <= 71 (elapsed + slack); 59 implausible",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "SDR voice.py",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "Gateway guard vs forged 8082 report",
+   "scenario": "41 real frames + forged span 8082: record 1.64 s, rx_valid=False, lost=0 (anomalies: ['frames_span=8082', 'frames_missing=8043', 'frames_lost_min=8043'])",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "Gateway VoiceService",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "forged frames_span=-5",
+   "scenario": "rx_valid=False lost=0 record 1.64 s",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "Gateway VoiceService",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "forged frames_span=nan",
+   "scenario": "rx_valid=False lost=0 record 1.64 s",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "Gateway VoiceService",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "forged frames_missing=1000000000",
+   "scenario": "rx_valid=False lost=0 record 1.64 s",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "Gateway VoiceService",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "forged frames_ok=True",
+   "scenario": "rx_valid=False lost=0 record 1.64 s",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "Gateway VoiceService",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "forged frames_span='41'",
+   "scenario": "rx_valid=False lost=0 record 1.64 s",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "Gateway VoiceService",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "forged frames_lost_min=10000000",
+   "scenario": "rx_valid=False lost=0 record 1.64 s",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "Gateway VoiceService",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "forged frames_missing=41",
+   "scenario": "rx_valid=False lost=0 record 1.64 s",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "Gateway VoiceService",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "G6",
+   "direction": "Gateway clamp",
+   "scenario": "200 s stream -> 62.48 s (RX_MAX_S 125 s), rx_clamped counted",
+   "result": "PASS (SYNTHETIC)",
+   "hops": [
+    [
+     "Gateway VoiceService",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "GETDEV",
+   "direction": "93-byte firmware record",
+   "scenario": "Gateway parser and SDK parser agree (role 1, auth 0, owner 1, link 1); identity block ignored as additive",
+   "result": "PASS (FW-HOST)",
+   "hops": [
+    [
+     "m17link_role.c",
+     "REAL"
+    ],
+    [
+     "Gateway devstatus.py",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "GETDEV",
+   "direction": "69-byte firmware record (older firmware)",
+   "scenario": "parsed by the current Gateway; ownership block UNKNOWN",
+   "result": "PASS (FW-HOST)",
+   "hops": [
+    [
+     "m17link_role.c (older tree)",
+     "REAL"
+    ],
+    [
+     "Gateway devstatus.py",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "GETDEV",
+   "direction": "74-byte firmware record (older firmware)",
+   "scenario": "parsed by the current Gateway; ownership block known",
+   "result": "PASS (FW-HOST)",
+   "hops": [
+    [
+     "m17link_role.c (older tree)",
+     "REAL"
+    ],
+    [
+     "Gateway devstatus.py",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "GETDEV",
+   "direction": "synthetic variants",
+   "scenario": "69/74/93 parsed; missing fields None; extended valid bits ignored; version!=1, short, empty refused; partial owner block not trusted; unknown role None",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Gateway devstatus.py",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "GETDEV",
+   "direction": "malformed / ownership-loss answers",
+   "scenario": "malformed record -> role withdrawn, radio acks once; ack_owner=radio -> owner none; truth back -> owner gateway again",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "m17link_role.c",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "GETDEV",
+   "direction": "old firmware (no GET_DEVICE)",
+   "scenario": "no bit 13: Gateway owns receipts without a role check; the management view says GET_DEVICE is unsupported",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "A",
+   "direction": "Telegram -> handheld",
+   "scenario": "Hebrew text, reliable",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Telegram fixture (origin=telegram message)",
+     "SIM"
+    ],
+    [
+     "Gateway MessageService + reliability engine",
+     "REAL"
+    ],
+    [
+     "Gateway TX adapter + SDR modulator",
+     "REAL"
+    ],
+    [
+     "synthetic IQ + channel (25 dB)",
+     "SIM"
+    ],
+    [
+     "SDR modem receiver",
+     "REAL"
+    ],
+    [
+     "firmware messenger (host build)",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "A",
+   "direction": "handheld -> Gateway",
+   "scenario": "Hebrew text, receipt requested",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "firmware messenger (host build)",
+     "FW-HOST"
+    ],
+    [
+     "SDR modulator-equivalent: Air.packet (Gateway modulator)",
+     "REAL"
+    ],
+    [
+     "synthetic IQ + channel",
+     "SIM"
+    ],
+    [
+     "SDR modem receiver",
+     "REAL"
+    ],
+    [
+     "Gateway Reliable/AckResponder + MessageService",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "A",
+   "direction": "Telegram -> handheld",
+   "scenario": "voice 3200",
+   "result": "PASS (SYNTHETIC); handheld end is a double",
+   "hops": [
+    [
+     "Telegram OGG bytes",
+     "SIM"
+    ],
+    [
+     "Gateway VoiceService + dv engine + Codec 2",
+     "REAL"
+    ],
+    [
+     "Gateway modulator + SDR modem",
+     "REAL"
+    ],
+    [
+     "synthetic IQ + channel",
+     "SIM"
+    ],
+    [
+     "SDR modem receiver",
+     "REAL"
+    ],
+    [
+     "firmware voice path on the handheld",
+     "UNAVAILABLE"
+    ],
+    [
+     "simulated DM32 PTT (datavoice StreamEncoder)",
+     "DOUBLE"
+    ]
+   ]
+  },
+  {
+   "path": "A",
+   "direction": "handheld -> Telegram",
+   "scenario": "voice 3200 (PTT)",
+   "result": "PASS (SYNTHETIC); handheld end is a double",
+   "hops": [
+    [
+     "Telegram OGG bytes",
+     "SIM"
+    ],
+    [
+     "Gateway VoiceService + dv engine + Codec 2",
+     "REAL"
+    ],
+    [
+     "Gateway modulator + SDR modem",
+     "REAL"
+    ],
+    [
+     "synthetic IQ + channel",
+     "SIM"
+    ],
+    [
+     "SDR modem receiver",
+     "REAL"
+    ],
+    [
+     "firmware voice path on the handheld",
+     "UNAVAILABLE"
+    ],
+    [
+     "simulated DM32 PTT (datavoice StreamEncoder)",
+     "DOUBLE"
+    ]
+   ]
+  },
+  {
+   "path": "B",
+   "direction": "Telegram -> handheld",
+   "scenario": "Hebrew text",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Telegram service on MockTransport",
+     "REAL"
+    ],
+    [
+     "Gateway MessageService",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend (KISS adapter)",
+     "REAL"
+    ],
+    [
+     "SDK KISS framing",
+     "REAL"
+    ],
+    [
+     "firmware KISS host port",
+     "FW-HOST"
+    ],
+    [
+     "air between vehicle radio and handheld",
+     "SIM"
+    ],
+    [
+     "field handheld messenger (host build)",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "B",
+   "direction": "handheld -> Telegram",
+   "scenario": "Hebrew text, receipt acknowledged by the vehicle radio's messenger",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "field handheld messenger (host build)",
+     "FW-HOST"
+    ],
+    [
+     "air between vehicle radio and handheld",
+     "SIM"
+    ],
+    [
+     "firmware KISS host port",
+     "FW-HOST"
+    ],
+    [
+     "SDK KISS framing",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend (KISS adapter)",
+     "REAL"
+    ],
+    [
+     "Gateway MessageService",
+     "REAL"
+    ],
+    [
+     "Telegram service on MockTransport",
+     "REAL"
+    ],
+    [
+     "vehicle radio messenger (acks, host build)",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "B",
+   "direction": "Telegram -> handheld",
+   "scenario": "voice",
+   "result": "UNAVAILABLE INTERFACE (honest FAILED, nothing aired)",
+   "hops": [
+    [
+     "Telegram OGG",
+     "SIM"
+    ],
+    [
+     "Gateway VoiceService",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "voice over the KISS cable",
+     "UNAVAILABLE"
+    ]
+   ]
+  },
+  {
+   "path": "B",
+   "direction": "handheld -> Telegram",
+   "scenario": "voice",
+   "result": "UNAVAILABLE INTERFACE (rx_voice False)",
+   "hops": [
+    [
+     "voice over the KISS cable",
+     "UNAVAILABLE"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "Gateway VoiceService",
+     "REAL"
+    ],
+    [
+     "Telegram OGG",
+     "SIM"
+    ]
+   ]
+  },
+  {
+   "path": "B",
+   "direction": "handheld -> Gateway",
+   "scenario": "GPS position",
+   "result": "UNAVAILABLE INTERFACE (Dm32 rx_location False)",
+   "hops": [
+    [
+     "voice over the KISS cable",
+     "UNAVAILABLE"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "Gateway VoiceService",
+     "REAL"
+    ],
+    [
+     "Telegram OGG",
+     "SIM"
+    ]
+   ]
+  },
+  {
+   "path": "B",
+   "direction": "Gateway -> handheld",
+   "scenario": "safety: no TX before the keypad confirmation",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Telegram service on MockTransport",
+     "REAL"
+    ],
+    [
+     "Gateway MessageService",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend (KISS adapter)",
+     "REAL"
+    ],
+    [
+     "SDK KISS framing",
+     "REAL"
+    ],
+    [
+     "firmware KISS host port",
+     "FW-HOST"
+    ],
+    [
+     "air between vehicle radio and handheld",
+     "SIM"
+    ],
+    [
+     "field handheld messenger (host build)",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "B",
+   "direction": "Gateway -> handheld",
+   "scenario": "lost air packet, supported reliable config: repeated by the Gateway (same id), ACKNOWLEDGED, presented once",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Telegram service on MockTransport",
+     "REAL"
+    ],
+    [
+     "Gateway MessageService",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend (KISS adapter)",
+     "REAL"
+    ],
+    [
+     "SDK KISS framing",
+     "REAL"
+    ],
+    [
+     "firmware KISS host port",
+     "FW-HOST"
+    ],
+    [
+     "air between vehicle radio and handheld",
+     "SIM"
+    ],
+    [
+     "field handheld messenger (host build)",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "B",
+   "direction": "Gateway -> handheld",
+   "scenario": "lost air packet (Q1 gateway half open, G-5)",
+   "result": "KNOWN GAP: one attempt, honest TRANSMITTED",
+   "hops": [
+    [
+     "Telegram service on MockTransport",
+     "REAL"
+    ],
+    [
+     "Gateway MessageService",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend (KISS adapter)",
+     "REAL"
+    ],
+    [
+     "SDK KISS framing",
+     "REAL"
+    ],
+    [
+     "firmware KISS host port",
+     "FW-HOST"
+    ],
+    [
+     "air between vehicle radio and handheld",
+     "SIM"
+    ],
+    [
+     "field handheld messenger (host build)",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "-",
+   "scenario": "Device Roles implementation in the tree (drafts #50/#51)",
+   "result": "PRESENT (tested in test_roles_real.py)",
+   "hops": []
+  },
+  {
+   "path": "ROLES",
+   "direction": "PC / Terminal",
+   "scenario": "role NONE: radio acknowledges, host TX needs keypad confirm",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "Gateway",
+   "scenario": "role GATEWAY: radio sends no receipt (host owns it); no arming",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "switching",
+   "scenario": "NONE<->GATEWAY x2 over one session",
+   "result": "PASS (HOST): [(1, 1, 1), (0, 0, 0), (1, 1, 1), (0, 0, 0)]",
+   "hops": [
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "Gateway (real backend)",
+   "scenario": "declares gateway role over KISS",
+   "result": "NO (G-5)",
+   "hops": [
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "host disconnect",
+   "scenario": "30 s session lapse drops arming; new keypad confirmation needed",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "Pi restart",
+   "scenario": "Gateway arming lost; queued message waits for a human",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "serial reconnection",
+   "scenario": "short unplug continues; long unplug (session lapse) needs a human",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "lost authorisation",
+   "scenario": "radio reboot forgets arming; keypad confirmation required again",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "unsupported firmware",
+   "scenario": "no channel report: Gateway holds the message (channel_unknown)",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "missing capability",
+   "scenario": "no TX_PACKET bit: held, device_inhibited, nothing aired",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ACCEPT",
+   "direction": "busy vs unknown",
+   "scenario": "BUSY waits, UNKNOWN waits, CLEAR transmits",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "Pi restart",
+   "scenario": "QUEUED messages are held after a restart until a human releases them",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES4",
+   "direction": "implementation",
+   "scenario": "GET_DEVICE offered only by the role build; older firmware answers ERR_UNKNOWN_OPCODE",
+   "result": "PASS (FW-HOST)",
+   "hops": [
+    [
+     "m17link_role.c",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES4",
+   "direction": "safe default",
+   "scenario": "power-up: HANDHELD, not armed, channel/last-heard UNKNOWN (never a default value)",
+   "result": "PASS (FW-HOST)",
+   "hops": [
+    [
+     "m17link_role.c",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES4",
+   "direction": "role changes",
+   "scenario": "HANDHELD<->GATEWAY<->PC applied and counted; same role no-op; invalid refused; host cannot set it",
+   "result": "PASS (FW-HOST)",
+   "hops": [
+    [
+     "m17link_role.c",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES4",
+   "direction": "role change vs authorization",
+   "scenario": "armed TX is dropped by a role change and never restored by polls/reads/more changes",
+   "result": "PASS (FW-HOST)",
+   "hops": [
+    [
+     "m17link_role.c",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES4",
+   "direction": "role change vs pending question",
+   "scenario": "a pending 'Host TX?' question is cancelled; a late yes arms nothing",
+   "result": "PASS (FW-HOST)",
+   "hops": [
+    [
+     "m17link_role.c",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES4",
+   "direction": "host session interruption/reconnect",
+   "scenario": "45 s silence drops session+rights; the returning host sees NOT armed; role kept; new keypad yes needed",
+   "result": "PASS (FW-HOST)",
+   "hops": [
+    [
+     "m17link_role.c",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES4",
+   "direction": "radio restart",
+   "scenario": "power cycle: HANDHELD, counters 0, not armed (the role is never saved or restored)",
+   "result": "PASS (FW-HOST)",
+   "hops": [
+    [
+     "m17link_role.c",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES4",
+   "direction": "unsupported commands",
+   "scenario": "GET_DEVICE with args -> BAD_LENGTH; any role-setting opcode -> UNKNOWN_OPCODE; role unchanged",
+   "result": "PASS (FW-HOST)",
+   "hops": [
+    [
+     "m17link_role.c",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES4",
+   "direction": "GET_DEVICE accuracy",
+   "scenario": "caps = GET_INFO caps; host role echo; channel clear/busy; inhibit; last heard; unknown stays unknown",
+   "result": "PASS (FW-HOST)",
+   "hops": [
+    [
+     "m17link_role.c",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES4",
+   "direction": "role change under the real Gateway",
+   "scenario": "queued text waits after a role change; flows only after a new keypad yes",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "m17link_role.c",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES4",
+   "direction": "Gateway consumer",
+   "scenario": "Gateway reads GET_DEVICE: HANDHELD -> PC / TERMINAL shown from the radio (not inferred)",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "m17link_role.c",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES4",
+   "direction": "ownership follows role",
+   "scenario": "HANDHELD: radio acks; GATEWAY: Gateway owns, radio silent; PC: Gateway steps down, radio acks; one receipt each",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "m17link_role.c",
+     "REAL"
+    ]
+   ]
+  }
+ ]
+}

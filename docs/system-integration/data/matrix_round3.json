@@ -1,0 +1,772 @@
+{
+ "tree": "round-3 composite",
+ "rows": [
+  {
+   "path": "ACCEPT",
+   "direction": "both",
+   "scenario": "6+6 Hebrew texts: reliable delivery, exactly-once presentation",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "KISS port",
+     "FW-HOST"
+    ],
+    [
+     "air",
+     "SIM"
+    ],
+    [
+     "handheld messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ACCEPT",
+   "direction": "handheld -> Gateway",
+   "scenario": "lost ACK + repeated packet",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "KISS port",
+     "FW-HOST"
+    ],
+    [
+     "air",
+     "SIM"
+    ],
+    [
+     "handheld messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ACCEPT",
+   "direction": "Gateway -> handheld",
+   "scenario": "late ACK after Gateway restart",
+   "result": "PASS (SIMULATION): final state TRANSMITTED  (PATH B: the late receipt is not applied while reliable_owner is 'none', G-5; PATH A applies it: test_traffic::test_gateway_restart_with_a_delivery_pending)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "KISS port",
+     "FW-HOST"
+    ],
+    [
+     "air",
+     "SIM"
+    ],
+    [
+     "handheld messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ACCEPT",
+   "direction": "handheld -> Gateway",
+   "scenario": "GPS updates while 4 messages are pending",
+   "result": "PASS (SIMULATION; positions injected, no KISS location interface)",
+   "hops": [
+    [
+     "Gateway location pipeline",
+     "REAL"
+    ],
+    [
+     "location over the DM32 cable",
+     "UNAVAILABLE"
+    ],
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "KISS port",
+     "FW-HOST"
+    ],
+    [
+     "air",
+     "SIM"
+    ],
+    [
+     "handheld messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ACCEPT",
+   "direction": "handheld -> Telegram",
+   "scenario": "Telegram outage and recovery",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Telegram service on MockTransport",
+     "REAL"
+    ],
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "KISS port",
+     "FW-HOST"
+    ],
+    [
+     "air",
+     "SIM"
+    ],
+    [
+     "handheld messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ACCEPT",
+   "direction": "Gateway -> handheld",
+   "scenario": "Gateway restart with an unacknowledged message",
+   "result": "PASS: TRANSMITTED ",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "KISS port",
+     "FW-HOST"
+    ],
+    [
+     "air",
+     "SIM"
+    ],
+    [
+     "handheld messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ACCEPT",
+   "direction": "Gateway -> handheld",
+   "scenario": "radio disconnect and reconnect",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "KISS port",
+     "FW-HOST"
+    ],
+    [
+     "air",
+     "SIM"
+    ],
+    [
+     "handheld messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ACCEPT",
+   "direction": "Gateway -> handheld",
+   "scenario": "legacy handheld (no reliable messenger)",
+   "result": "PASS: TRANSMITTED",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "KISS port",
+     "FW-HOST"
+    ],
+    [
+     "air",
+     "SIM"
+    ],
+    [
+     "handheld messenger",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ACCEPT",
+   "direction": "both",
+   "scenario": "concurrent voice + GPS + text",
+   "result": "PASS (SYNTHETIC/SIMULATION)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ],
+    [
+     "SDR modem",
+     "REAL"
+    ],
+    [
+     "IQ+channel",
+     "SIM"
+    ],
+    [
+     "firmware messenger",
+     "FW-HOST"
+    ],
+    [
+     "handheld voice path",
+     "UNAVAILABLE"
+    ]
+   ]
+  },
+  {
+   "path": "A",
+   "direction": "Telegram -> handheld",
+   "scenario": "Hebrew text, reliable",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Telegram fixture (origin=telegram message)",
+     "SIM"
+    ],
+    [
+     "Gateway MessageService + reliability engine",
+     "REAL"
+    ],
+    [
+     "Gateway TX adapter + SDR modulator",
+     "REAL"
+    ],
+    [
+     "synthetic IQ + channel (25 dB)",
+     "SIM"
+    ],
+    [
+     "SDR modem receiver",
+     "REAL"
+    ],
+    [
+     "firmware messenger (host build)",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "A",
+   "direction": "handheld -> Gateway",
+   "scenario": "Hebrew text, receipt requested",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "firmware messenger (host build)",
+     "FW-HOST"
+    ],
+    [
+     "SDR modulator-equivalent: Air.packet (Gateway modulator)",
+     "REAL"
+    ],
+    [
+     "synthetic IQ + channel",
+     "SIM"
+    ],
+    [
+     "SDR modem receiver",
+     "REAL"
+    ],
+    [
+     "Gateway Reliable/AckResponder + MessageService",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "A",
+   "direction": "Telegram -> handheld",
+   "scenario": "voice 3200",
+   "result": "PASS (SYNTHETIC); handheld end is a double",
+   "hops": [
+    [
+     "Telegram OGG bytes",
+     "SIM"
+    ],
+    [
+     "Gateway VoiceService + dv engine + Codec 2",
+     "REAL"
+    ],
+    [
+     "Gateway modulator + SDR modem",
+     "REAL"
+    ],
+    [
+     "synthetic IQ + channel",
+     "SIM"
+    ],
+    [
+     "SDR modem receiver",
+     "REAL"
+    ],
+    [
+     "firmware voice path on the handheld",
+     "UNAVAILABLE"
+    ],
+    [
+     "simulated DM32 PTT (datavoice StreamEncoder)",
+     "DOUBLE"
+    ]
+   ]
+  },
+  {
+   "path": "A",
+   "direction": "handheld -> Telegram",
+   "scenario": "voice 3200 (PTT)",
+   "result": "PASS (SYNTHETIC); handheld end is a double",
+   "hops": [
+    [
+     "Telegram OGG bytes",
+     "SIM"
+    ],
+    [
+     "Gateway VoiceService + dv engine + Codec 2",
+     "REAL"
+    ],
+    [
+     "Gateway modulator + SDR modem",
+     "REAL"
+    ],
+    [
+     "synthetic IQ + channel",
+     "SIM"
+    ],
+    [
+     "SDR modem receiver",
+     "REAL"
+    ],
+    [
+     "firmware voice path on the handheld",
+     "UNAVAILABLE"
+    ],
+    [
+     "simulated DM32 PTT (datavoice StreamEncoder)",
+     "DOUBLE"
+    ]
+   ]
+  },
+  {
+   "path": "B",
+   "direction": "Telegram -> handheld",
+   "scenario": "Hebrew text",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Telegram service on MockTransport",
+     "REAL"
+    ],
+    [
+     "Gateway MessageService",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend (KISS adapter)",
+     "REAL"
+    ],
+    [
+     "SDK KISS framing",
+     "REAL"
+    ],
+    [
+     "firmware KISS host port",
+     "FW-HOST"
+    ],
+    [
+     "air between vehicle radio and handheld",
+     "SIM"
+    ],
+    [
+     "field handheld messenger (host build)",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "B",
+   "direction": "handheld -> Telegram",
+   "scenario": "Hebrew text, receipt acknowledged by the vehicle radio's messenger",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "field handheld messenger (host build)",
+     "FW-HOST"
+    ],
+    [
+     "air between vehicle radio and handheld",
+     "SIM"
+    ],
+    [
+     "firmware KISS host port",
+     "FW-HOST"
+    ],
+    [
+     "SDK KISS framing",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend (KISS adapter)",
+     "REAL"
+    ],
+    [
+     "Gateway MessageService",
+     "REAL"
+    ],
+    [
+     "Telegram service on MockTransport",
+     "REAL"
+    ],
+    [
+     "vehicle radio messenger (acks, host build)",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "B",
+   "direction": "Telegram -> handheld",
+   "scenario": "voice",
+   "result": "UNAVAILABLE INTERFACE (honest FAILED, nothing aired)",
+   "hops": [
+    [
+     "Telegram OGG",
+     "SIM"
+    ],
+    [
+     "Gateway VoiceService",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "voice over the KISS cable",
+     "UNAVAILABLE"
+    ]
+   ]
+  },
+  {
+   "path": "B",
+   "direction": "handheld -> Telegram",
+   "scenario": "voice",
+   "result": "UNAVAILABLE INTERFACE (rx_voice False)",
+   "hops": [
+    [
+     "voice over the KISS cable",
+     "UNAVAILABLE"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "Gateway VoiceService",
+     "REAL"
+    ],
+    [
+     "Telegram OGG",
+     "SIM"
+    ]
+   ]
+  },
+  {
+   "path": "B",
+   "direction": "handheld -> Gateway",
+   "scenario": "GPS position",
+   "result": "UNAVAILABLE INTERFACE (Dm32 rx_location False)",
+   "hops": [
+    [
+     "voice over the KISS cable",
+     "UNAVAILABLE"
+    ],
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ],
+    [
+     "Gateway VoiceService",
+     "REAL"
+    ],
+    [
+     "Telegram OGG",
+     "SIM"
+    ]
+   ]
+  },
+  {
+   "path": "B",
+   "direction": "Gateway -> handheld",
+   "scenario": "safety: no TX before the keypad confirmation",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Telegram service on MockTransport",
+     "REAL"
+    ],
+    [
+     "Gateway MessageService",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend (KISS adapter)",
+     "REAL"
+    ],
+    [
+     "SDK KISS framing",
+     "REAL"
+    ],
+    [
+     "firmware KISS host port",
+     "FW-HOST"
+    ],
+    [
+     "air between vehicle radio and handheld",
+     "SIM"
+    ],
+    [
+     "field handheld messenger (host build)",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "B",
+   "direction": "Gateway -> handheld",
+   "scenario": "lost air packet (Q1 gateway half open, G-5)",
+   "result": "KNOWN GAP: one attempt, honest TRANSMITTED",
+   "hops": [
+    [
+     "Telegram service on MockTransport",
+     "REAL"
+    ],
+    [
+     "Gateway MessageService",
+     "REAL"
+    ],
+    [
+     "Dm32SerialBackend (KISS adapter)",
+     "REAL"
+    ],
+    [
+     "SDK KISS framing",
+     "REAL"
+    ],
+    [
+     "firmware KISS host port",
+     "FW-HOST"
+    ],
+    [
+     "air between vehicle radio and handheld",
+     "SIM"
+    ],
+    [
+     "field handheld messenger (host build)",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "-",
+   "scenario": "Device Roles architecture present in the tree",
+   "result": "NOT AVAILABLE",
+   "hops": []
+  },
+  {
+   "path": "ROLES",
+   "direction": "PC / Terminal",
+   "scenario": "role NONE: radio acknowledges, host TX needs keypad confirm",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "Gateway",
+   "scenario": "role GATEWAY: radio sends no receipt (host owns it); no arming",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "switching",
+   "scenario": "NONE<->GATEWAY x2 over one session",
+   "result": "PASS (HOST): [(1, 1, 1), (0, 0, 0), (1, 1, 1), (0, 0, 0)]",
+   "hops": [
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "Gateway (real backend)",
+   "scenario": "declares gateway role over KISS",
+   "result": "NO (G-5)",
+   "hops": [
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "host disconnect",
+   "scenario": "30 s session lapse drops arming; new keypad confirmation needed",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "Pi restart",
+   "scenario": "Gateway arming lost; queued message waits for a human",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "serial reconnection",
+   "scenario": "short unplug continues; long unplug (session lapse) needs a human",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "lost authorisation",
+   "scenario": "radio reboot forgets arming; keypad confirmation required again",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "unsupported firmware",
+   "scenario": "no channel report: Gateway holds the message (channel_unknown)",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "missing capability",
+   "scenario": "no TX_PACKET bit: held, device_inhibited, nothing aired",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "Dm32SerialBackend",
+     "REAL"
+    ]
+   ]
+  },
+  {
+   "path": "ACCEPT",
+   "direction": "busy vs unknown",
+   "scenario": "BUSY waits, UNKNOWN waits, CLEAR transmits",
+   "result": "PASS (HOST)",
+   "hops": [
+    [
+     "firmware KISS port",
+     "FW-HOST"
+    ]
+   ]
+  },
+  {
+   "path": "ROLES",
+   "direction": "Pi restart",
+   "scenario": "QUEUED messages are held after a restart until a human releases them",
+   "result": "PASS (SIMULATION)",
+   "hops": [
+    [
+     "Gateway",
+     "REAL"
+    ]
+   ]
+  }
+ ]
+}
