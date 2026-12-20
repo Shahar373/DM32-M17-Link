@@ -134,6 +134,10 @@ class VdEvent:
     via: str
 
 
+# states in which a receipt for a frame that did go to the radio still completes the message
+_RECEIPT_CAN_COMPLETE = (State.FAILED, State.CANCELLED, State.QUEUED, State.SUBMITTED)
+
+
 @dataclass
 class HostMessage:
     local: int
@@ -151,6 +155,7 @@ class HostMessage:
     error: str = ""
     unread: bool = False
     acked: int = -1             # kind "receipt": the wire id it acknowledges
+    sent_count: int = 0         # out: times the frame was handed to the radio (a receipt can only answer one that was)
     ack_result: int = 0         # kind "receipt": the result on the wire (V.ACK_OK, ACK_DUP, ACK_REJECT)
 
     def to_dict(self) -> dict:
@@ -517,6 +522,7 @@ class Messenger:
             self.radio = self._client.get_status()
         self._inflight_base = dict(self.radio)
         self._client.send_full_packet(lsf, bytes([ptype]) + payload)
+        m.sent_count += 1
         self._inflight = m
         self._inflight_t0 = now
         self._inflight_air = packet_air_time(len(payload))
@@ -537,6 +543,8 @@ class Messenger:
         if self._inflight is m:
             self._inflight = None
             self._release_tx()
+        if m.state == State.DELIVERED:
+            return      # the peer's receipt is proof; a later timeout, refusal or link loss does not undo it
         m.state = State.FAILED
         m.error = why
         m.progress = 0.0
@@ -600,8 +608,11 @@ class Messenger:
             if not dup:
                 for m in self.messages:
                     if m.direction == "out" and m.wire_id == acked and m.peer in (peer, "@ALL") and \
-                            result != V.ACK_REJECT and m.state in (State.SENT, State.SENDING):
-                        m.state = State.DELIVERED
+                            result != V.ACK_REJECT and (m.state in (State.SENT, State.SENDING) or
+                                                        (m.sent_count > 0 and m.state in _RECEIPT_CAN_COMPLETE)):
+                        # a receipt is proof of delivery even if this host had already given up (timeout, link loss, a
+                        # restart, a resend queued meanwhile): it completes the message, and nothing later undoes it
+                        m.state, m.error, m.progress = State.DELIVERED, "", 1.0
                         self.stats.rx_acks += 1
                         hit = m
                         self._changed(m)
