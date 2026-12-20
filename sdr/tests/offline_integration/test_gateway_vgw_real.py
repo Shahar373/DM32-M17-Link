@@ -17,12 +17,18 @@ import numpy as np
 import pytest
 
 VGW = os.environ.get("M17LINK_VGW_DIR", "")
+REQUIRED = os.environ.get("M17LINK_REQUIRE_REAL", "") == "1"   # composite environment: a skip is a FAILURE
 if not VGW or not os.path.isdir(os.path.join(VGW, "vgw", "m17link_vgw")):
+    if REQUIRED:
+        raise RuntimeError("M17LINK_REQUIRE_REAL=1 but M17LINK_VGW_DIR does not point at a gateway/ folder of feature/gateway")
     pytest.skip("M17LINK_VGW_DIR (a gateway/ folder of feature/gateway) is not set: real-Gateway tests skipped",
                 allow_module_level=True)
 sys.path.append(os.path.join(VGW, "vgw"))
 sys.path.append(os.path.join(VGW, "tests", "fixtures"))
-pytest.importorskip("m17link.core")
+if REQUIRED:
+    import m17link.core  # noqa: F401  (ImportError = failure, never a skip)
+else:
+    pytest.importorskip("m17link.core")
 
 from m17link_vgw.config import load  # noqa: E402
 from m17link_vgw.core.gateway import Gateway  # noqa: E402
@@ -195,3 +201,121 @@ def test_ack_from_the_wrong_station_or_for_an_unknown_id_is_ignored_by_the_gatew
         finally:
             await gw.stop()
     asyncio.run(go())
+
+
+def test_an_ack_addressed_to_another_station_is_not_ours(tmp_path):
+    """Foreign destination: the VD DST survives the SDR (RxFrame.dst) and the Gateway's own rule ignores it."""
+    async def go():
+        gw = Gateway(cfg(tmp_path))
+        await gw.start()
+        try:
+            frames = spy(gw)
+            gw.reliable.caps.set(ST, "yes", "operator")
+            mid = gw.messages.create(ST, "x", origin="web")["id"]
+            await until(lambda: any(x.kind == "text" and x.ackreq for x in frames))
+            wid = next(x for x in frames if x.kind == "text").vd_id
+            (e, f), = hear([burst(ST, "4X9ZZZ", "ack", acked=wid)])
+            assert f.dst == "4X9ZZZ" and e["vd_dst"] == "4X9ZZZ" and f.ack_for == wid
+            await gw._dispatch(f)
+            assert gw.messages.get(mid)["state"] != "ACKNOWLEDGED"
+            (e, f), = hear([burst(ST, GW, "ack", acked=wid)])      # the same ack, now for us: accepted
+            await gw._dispatch(f)
+            await until(lambda: gw.messages.get(mid)["state"] == "ACKNOWLEDGED")
+        finally:
+            await gw.stop()
+    asyncio.run(go())
+
+
+def test_a_corrupted_ack_never_reaches_the_gateway_as_an_ack(tmp_path):
+    """Corrupt acknowledgement rejection at the interface: IQ with the ACK's payload destroyed gives no ``ack`` RxFrame, so the
+    Gateway cannot be told a message was delivered by noise."""
+    rng = np.random.default_rng(5)
+    iq = burst(ST, GW, "ack", acked=0x3333).copy()
+    n = len(iq)
+    iq[int(n * 0.35):int(n * 0.8)] = (rng.normal(size=int(n * 0.8) - int(n * 0.35))
+                                      + 1j * rng.normal(size=int(n * 0.8) - int(n * 0.35))).astype(np.complex64) * 0.3
+    got = [f for _, f in hear([iq]) if f.kind == "ack"]
+    assert got == []
+
+
+def test_signal_report_wrapping_and_message_identity_fields():
+    """The dict returned by to_rx_frame_kwargs wraps into the real SignalReport; the wire id and CRC are the sender's."""
+    evs = hear([burst(ST, GW, "text", text="abc", wire_id=0xBEEF)], cnr=25.0)
+    (e, f), = evs
+    assert isinstance(f.signal, SignalReport) and f.vd_id == 0xBEEF and f.text_crc == e["vd_crc"]
+    assert f.text == "abc" and f.ackreq is True and f.src == ST and f.dst == GW
+
+
+# ---- through the Gateway's OWN wrapper (radio/modem.py M17Demodulator), not through to_rx_frame_kwargs ---------------------------
+def _gw_demod(repeats=None):
+    """The Gateway's real ``M17Demodulator`` on the SDR ModemReceiver. ``repeats="report"`` is passed through the wrapper's own
+    ``vd_repeats`` option (present since Gateway 32a04ce, commit 9f303ee); on an older Gateway tree the option does not exist and
+    the receiver class is wrapped instead (a test device only)."""
+    import functools
+    import inspect
+    from m17link_vgw.radio import modem as gm
+    frames = []
+    if "vd_repeats" in inspect.signature(gm.M17Demodulator).parameters:
+        return gm.M17Demodulator(RATE, OFF, frames.append, receiver="modem", simulated=True,
+                                 **({"vd_repeats": repeats} if repeats else {})), frames
+    orig = gm.sdr_modem_parts
+    if repeats:
+        def patched():
+            p = dict(orig())
+            p["ModemReceiver"] = functools.partial(p["ModemReceiver"], vd_repeats=repeats)
+            return p
+        gm.sdr_modem_parts = patched
+    try:
+        dem = gm.M17Demodulator(RATE, OFF, frames.append, receiver="modem", simulated=True)
+    finally:
+        gm.sdr_modem_parts = orig
+    return dem, frames
+
+
+def _feed(dem, parts, cnr=30.0, seed=1):
+    pad = np.zeros(int(0.2 * RATE), np.complex64)
+    z = channel.apply(np.concatenate([pad] + [x for p in parts for x in (p, pad)]), RATE, channel.Impairments(cnr_db=cnr),
+                      seed=seed, signal_power=0.09)
+    for c in channel.chunks(z, "variable", seed=seed):
+        dem.feed(c)
+    dem.flush()
+
+
+def test_gateway_own_wrapper_hands_over_text_ack_and_wire_facts():
+    """What PR #23's M17Demodulator maps (re-checked at 32a04ce): wire id, ackreq, LSF dst, the message CRC (``text_crc``), the ACK with
+    ack_for/ack_result, both with a SignalReport. (At 9d3864a ``text_crc`` and ``vd_repeats`` were not mapped; both are since.)"""
+    dem, got = _gw_demod()
+    assert dem.ack_rx_supported
+    _feed(dem, [burst(ST, GW, "text", text="via gateway wrapper", wire_id=0x5151),
+                burst(ST, GW, "ack", acked=0x6161, result=1)])
+    t = next(f for f in got if f.kind == "text")
+    a = next(f for f in got if f.kind == "ack")
+    assert (t.vd_id, t.ackreq, t.dst, t.src) == (0x5151, True, GW, ST) and isinstance(t.signal, SignalReport)
+    assert (a.ack_for, a.ack_result, a.src, a.dst) == (0x6161, 1, ST, GW) and isinstance(a.signal, SignalReport)
+    assert isinstance(t.text_crc, int) and 0 <= t.text_crc <= 0xFFFF   # mapped since 9f303ee (SDR event field vd_crc)
+
+
+def test_gateway_own_wrapper_default_cannot_reacknowledge_a_retry_and_report_mode_can(tmp_path):
+    """The one functional gap found in the paired run: with the wrapper's default receiver a retry of an addressed text (the
+    sender's ACK was lost) is dropped by the SDR 10-minute duplicate filter, so the Gateway never sees it and never
+    acknowledges it again. With ``vd_repeats="report"`` it does (ok, then duplicate)."""
+    async def go(repeats):
+        gw = Gateway(cfg(tmp_path / repeats))
+        await gw.start()
+        try:
+            frames = spy(gw)
+            dem, got = _gw_demod(None if repeats == "suppress" else "report")
+            t = burst(ST, GW, "text", text="retry me", wire_id=0x7171)
+            _feed(dem, [t, t])                                     # the second copy = the sender's retry (a later transmission)
+            texts = [f for f in got if f.kind == "text"]
+            for i, f in enumerate(texts):
+                await gw._dispatch(f)
+                await until(lambda: sum(x.kind == "ack" for x in frames) == i + 1)   # the first receipt is out before the retry
+            await asyncio.sleep(0.3)
+            return len(texts), [x.payload[0] for x in frames if x.kind == "ack"]
+        finally:
+            await gw.stop()
+    n_sup, acks_sup = asyncio.run(go("suppress"))
+    n_rep, acks_rep = asyncio.run(go("report"))
+    assert n_sup == 1 and acks_sup == [0]                  # default: the retry never arrives; no second receipt
+    assert n_rep == 2 and acks_rep == [0, 1]               # report: shown once, acknowledged again as duplicate
