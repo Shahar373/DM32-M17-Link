@@ -168,11 +168,10 @@ def _voice_record(tmp_path, drops=(), nfr=75, seed=2, cut_tail=False, cut_head=0
     return gw, got, n
 
 
-def test_voice_loss_reaches_the_gateway_record_and_what_it_omits(tmp_path):
-    """FINDING (32a04ce): the whole receiver stats dict is kept in ``evidence.receiver`` (so ``frames_lead_missing``, ``tail_unknown``,
-    ``frames_lost_min`` ARE in the stored record); ``evidence.engine.stats.lost`` counts interior ``frames_missing`` only and its ``rx``
-    summary omits the head/tail fields. A call with a lost head and no EOS therefore shows ``lost`` too low unless the reader uses
-    ``evidence.receiver``."""
+def test_voice_loss_reaches_the_gateway_record(tmp_path):
+    """Gateway 32a04ce kept the whole receiver stats in ``evidence.receiver``; edb2cf6 still does, and adds a validated
+    ``engine.stats.loss`` (measured / inferred / lead / tail_unknown). The ``loss`` block is tested in ``test_gateway_round7.py``
+    (1600 mode; in 3200 mode the Gateway head refuses the receiver's counts, GW-1)."""
     gw, got, n = _voice_record(tmp_path, drops=[(1.0, 0.12)], cut_tail=True, cut_head=0.2)
     try:
         (f,) = [x for x in got if x.kind == "voice"]
@@ -181,9 +180,6 @@ def test_voice_loss_reaches_the_gateway_record_and_what_it_omits(tmp_path):
         ev = rec["evidence"] if isinstance(rec["evidence"], dict) else json.loads(rec["evidence"])
         rx = ev["receiver"]
         assert rx["tail_unknown"] is True and rx["frames_lead_missing"] >= 4 and rx["frames_lost_min"] >= rx["frames_missing"]
-        stats = ev["engine"]["stats"]
-        assert stats["lost"] == rx["frames_missing"] < rx["frames_lost_min"]                       # head loss not in ``lost``
-        assert "tail_unknown" not in stats["rx"] and "frames_lead_missing" not in stats["rx"]       # summary omits them
     finally:
         gw.db.close()
 

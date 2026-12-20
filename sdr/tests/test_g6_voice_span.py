@@ -180,3 +180,20 @@ def test_iq_fade_never_inflates_the_call(dur, seed):
         # honest loss: counted losses never exceed the frames that were actually not heard (head/tail losses included)
         assert v["lost"] <= n - st["frames_ok"] + 2, (dur, seed, st, v)
         assert st["frames_span"] + st["frames_lead_missing"] <= n + 2
+
+
+def test_a_first_number_beyond_the_plausible_head_makes_no_lead_claim():
+    """INFERRED vs MEASURED: the head loss is inferred from 'a call starts at 0'. A first heard number of 0x7FF0 (wrapped or garbage) must not
+    report 32752 lost frames."""
+    (s,), air = run([((0x7FF0 + i) & 0x7FFF, True) for i in range(30)])
+    st = s.stats()
+    assert st["lead_unknown"] is True and st["frames_lead_missing"] == 0 and st["frames_lost_min"] == st["frames_missing"] == 0
+    (s2,), _ = run([(i, True) for i in range(5, 40)])
+    assert s2.stats()["lead_unknown"] is False and s2.stats()["frames_lead_missing"] == 5
+
+
+def test_a_trusted_garbage_number_just_before_zero_cannot_become_the_start_of_the_call():
+    fr = [(i, True) for i in range(20)] + [(0x7FFF, True)] + [(i, True) for i in range(20, 40)]
+    (s,), air = run(fr)
+    st = bounded(s, air)
+    assert s.first_fn == 0 and st["frames_lead_missing"] == 0 and st["frames_implausible"] >= 1
