@@ -133,7 +133,8 @@ def summarise(evs):
             st = e["stats"]
             out["events"].append({"type": "voice", "src": e["src"], "dst": e["dst"], "mode": e["mode"],
                                   "codec_sha256": hashlib.sha256(bytes.fromhex(e["codec_hex"])).hexdigest()[:16],
-                                  "duration_s": st["duration_s"],
+                                  "duration_s": st["duration_s"], "units": e["units"],
+                                  "codec_bytes": len(e["codec_hex"]) // 2,
                                   "stats": {k: st[k] for k in ("frames_span", "frames_ok", "frames_untrusted", "frames_missing",
                                                                "frames_lead_missing", "lead_unknown", "frames_lost_min", "frames_implausible",
                                                                "tail_unknown", "eos_seen", "end_reason") if k in st},

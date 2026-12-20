@@ -522,6 +522,7 @@
      "type": "activity"
     },
     {
+     "codec_bytes": 400,
      "codec_sha256": "297deaafbbe0bbb7",
      "dst": "GW1TST",
      "duration_s": 2.0,
@@ -541,7 +542,15 @@
       "lead_unknown": false,
       "tail_unknown": false
      },
-     "type": "voice"
+     "type": "voice",
+     "units": {
+      "codec2_frame_bytes": 8,
+      "codec2_frame_s": 0.04,
+      "codec2_frames_per_stream_frame": 1,
+      "frames_unit": "m17_stream_frame",
+      "stream_frame_bytes": 8,
+      "stream_frame_s": 0.04
+     }
     }
    ]
   },
@@ -573,6 +582,7 @@
      "type": "activity"
     },
     {
+     "codec_bytes": 800,
      "codec_sha256": "7c8cee42fdabf9db",
      "dst": "GW1TST",
      "duration_s": 2.0,
@@ -592,7 +602,15 @@
       "lead_unknown": false,
       "tail_unknown": false
      },
-     "type": "voice"
+     "type": "voice",
+     "units": {
+      "codec2_frame_bytes": 8,
+      "codec2_frame_s": 0.02,
+      "codec2_frames_per_stream_frame": 2,
+      "frames_unit": "m17_stream_frame",
+      "stream_frame_bytes": 16,
+      "stream_frame_s": 0.04
+     }
     }
    ]
   },
@@ -630,6 +648,7 @@
      "type": "activity"
     },
     {
+     "codec_bytes": 1200,
      "codec_sha256": "6ea49000bf2c2a0a",
      "dst": "GW1TST",
      "duration_s": 3.0,
@@ -649,7 +668,15 @@
       "lead_unknown": false,
       "tail_unknown": false
      },
-     "type": "voice"
+     "type": "voice",
+     "units": {
+      "codec2_frame_bytes": 8,
+      "codec2_frame_s": 0.02,
+      "codec2_frames_per_stream_frame": 2,
+      "frames_unit": "m17_stream_frame",
+      "stream_frame_bytes": 16,
+      "stream_frame_s": 0.04
+     }
     }
    ]
   },
@@ -682,6 +709,7 @@
      "type": "activity"
     },
     {
+     "codec_bytes": 608,
      "codec_sha256": "6b6fb72ef0091f34",
      "dst": "GW1TST",
      "duration_s": 1.52,
@@ -701,7 +729,15 @@
       "lead_unknown": false,
       "tail_unknown": false
      },
-     "type": "voice"
+     "type": "voice",
+     "units": {
+      "codec2_frame_bytes": 8,
+      "codec2_frame_s": 0.02,
+      "codec2_frames_per_stream_frame": 2,
+      "frames_unit": "m17_stream_frame",
+      "stream_frame_bytes": 16,
+      "stream_frame_s": 0.04
+     }
     }
    ]
   },
@@ -734,6 +770,7 @@
      "type": "activity"
     },
     {
+     "codec_bytes": 608,
      "codec_sha256": "3bb797c775b6a4c4",
      "dst": "GW1TST",
      "duration_s": 1.52,
@@ -753,7 +790,15 @@
       "lead_unknown": false,
       "tail_unknown": true
      },
-     "type": "voice"
+     "type": "voice",
+     "units": {
+      "codec2_frame_bytes": 8,
+      "codec2_frame_s": 0.02,
+      "codec2_frames_per_stream_frame": 2,
+      "frames_unit": "m17_stream_frame",
+      "stream_frame_bytes": 16,
+      "stream_frame_s": 0.04
+     }
     }
    ]
   },

@@ -11,7 +11,8 @@ Event types (every event: ``schema``, ``type``, ``label``, ``time`` (wall, s), `
   ack        a standalone VD ACK (type 6), as heard: src, dst, vd_dst, wire_id, acked_id, result, vd_crc, duplicate
              (reported only; the SDR layer never matches, times out or retries; contract v1.4)
   location   a validated position report (VD location, META GNSS): src, protocol, location
-  voice      a finished voice stream: src, dst, mode, codec_hex (time-ordered, gaps concealed), frame stats
+  voice      a finished voice stream: src, dst, mode, codec_hex (Codec 2 payload bytes; time-ordered, gaps concealed), frame stats
+             (all frame counts, ``fill`` and duration_s are in M17 STREAM frames of 40 ms; ``units`` spells both units out)
   activity   a channel state change: state, busy, confidence, measurement_age_s
   telemetry  a periodic snapshot (telemetry.py), when ``telemetry_every_s`` is set
 
@@ -28,6 +29,7 @@ import numpy as np
 from . import telemetry
 from .activity import ActivityDetector
 from .modem_rx import ModemReceiver
+from . import voice
 from .voice import VoiceAssembler, VoiceStream
 
 SCHEMA = "m17link.sdr.event.v1"
@@ -89,7 +91,7 @@ class ModemSession:
     def _voice(self, s: VoiceStream) -> None:
         codec, fill = s.codec_bytes(self.conceal)
         self._emit(self._base("voice") | {"src": s.src, "dst": s.dst, "mode": s.mode, "can": s.can,
-                                          "codec_hex": codec.hex(), "fill": fill, "stats": s.stats(),
+                                          "codec_hex": codec.hex(), "fill": fill, "stats": s.stats(), "units": voice.units(s.mode),
                                           "signal": telemetry.signal_report(self.rx)})
 
     # ---- input ---------------------------------------------------------------------------------------------------
@@ -141,7 +143,8 @@ def to_rx_frame_kwargs(ev: dict) -> dict | None:
         if ev.get("vd_id") is not None:
             # R-SDR-1: the wire facts the Gateway's duplicate key and receipt need, unchanged. ``vd_dst`` (the VD DST
             # field) is not an RxFrame field; it is in the event, and when set it replaces ``dst`` for addressing.
-            out |= {"ackreq": bool(ev.get("vd_ack_requested")), "text_crc": ev.get("vd_crc")}
+            out |= {"ackreq": bool(ev.get("vd_ack_requested")), "text_crc": ev.get("vd_crc"),
+                    "vd_repeat": bool(ev.get("vd_repeat", False))}
             if ev.get("vd_dst"):
                 out["dst"] = ev["vd_dst"]
         return out

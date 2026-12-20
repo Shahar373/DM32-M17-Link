@@ -25,9 +25,14 @@ Provenance classes (every value carries one):
 * **Validity of a reception** (separate from validity of a position): `src` valid only if the LSF CRC passed; a failed CRC is a diagnostic
   candidate, never a position.
 * Receive time of a position is its own field (section 7); it is not a fix time.
-* DM32: the location VD is a RAW packet on port 0/1 (CRC-valid only, CAN must match) and the same SDK decoder applies; whether the *radio*
-  forwards it is an open question to the firmware session (the firmware doc says "already in place", the Gateway roadmap says "F2 not
-  forwarded"; see ROUND7 doc §4). `RX_META.location_vd` only says that one was heard.
+* DM32: the location VD is a RAW packet on port 0/1 (CRC-valid only, CAN must match) and the same SDK decoder applies. The firmware session
+  has confirmed (Round 8, per the owner) that F2 forwarding already exists at the KISS level, and PR #59 (`docs/protocol/INBOUND_POSITION.md`,
+  `m17link.position_rx`) is the read-only host interface for it; the Gateway's own DM32 path (`_on_vd_location`) decodes the same v1 body.
+  `RX_META.location_vd` only says that one was heard. Details and open firmware answers: ROUND8 doc §2.
+* **`fix_valid` is not a measurement.** VD v1 has no fix flag. The legacy `m17link.location.v1` event (and the Gateway DM32 path) keep
+  `fix_valid = true` for a v1 position (the map's contract); PR #59's `InboundPosition` says `fix_valid = None`, `fix_basis = not_carried`;
+  the SDR event simply has no such field. All three mean the same thing: *a position was declared, nobody verified a fix*. A consumer that
+  needs honesty must read `fix_time`/`fix_basis`, not `fix_valid`.
 
 ## 2. Source station identity
 
@@ -56,8 +61,22 @@ Gateway rule: show `measured` and `inferred` as separate numbers (the Gateway he
 ## 4. Unknown tail
 
 `tail_unknown` is true when the end-of-stream frame was not heard. The number of frames lost at the end is then **unknown, not zero**.
-SDR: `eos_seen` false. DM32: a **0-byte stream frame** (signal lost before EOS, or TX underrun) marks an abnormal end: MEASURED that it ended
-abnormally, count unknown. A record with `tail_unknown` must not be summarised as "complete".
+SDR: `eos_seen` false (the cause, lost signal or interruption, is not known either). A record with `tail_unknown` must not be summarised
+as "complete".
+
+DM32 (firmware session's written answer, Round 8; source-read, **not executed on a radio**): a **0-byte KISS stream frame is the end-of-reception
+marker for every kind of call end** (EOT, loss of lock, a new LSF pre-empting the call, a LICH change), not only for a loss. So:
+
+| DM32 observation | Gateway-facing meaning | Class |
+|---|---|---|
+| last forwarded frame has EOS, then the 0-byte frame | normal end, `tail_unknown = false` | EOS DECLARED by the sender, end MEASURED |
+| 0-byte frame with **no** EOS frame before it | `tail_unknown = true`; cause (lost signal / pre-empted) not known | end MEASURED, cause INFERRED |
+| frame-number gap between forwarded frames | missing frames, **not necessarily lost on air**: frames the radio judged untrusted are not forwarded and a full ring drops records | INFERRED |
+| no 0-byte frame at all | do not conclude anything from its absence: with CAN squelch on the marker may not be sent (firmware caveat, unconfirmed) | Not verified |
+
+A DM32 backend that one day delivers voice must therefore set `tail_unknown` from "no EOS before the end marker", use a silence timeout as a
+second end condition, and keep gap counts in the *inferred* bucket. The SDR path counts a frame-number gap as measured only because the SDR
+sees every demodulated frame; the radio filters before it forwards.
 
 ## 5. RSSI versus relative signal measurements
 
@@ -78,14 +97,21 @@ DM32: `channel_busy` (squelch open **or** M17 call) and `rx_active` (M17 call), 
 vocabulary: `idle`, `busy_m17`, `busy_other` (SDR only), `busy` (DM32 cannot tell which), `unknown`. **Unknown is busy** for listen-before-talk.
 The DM32 cannot identify non-M17 energy; the SDR cannot see the radio's squelch.
 
-## 7. Timestamp provenance
+## 7. Timestamp provenance (three different times, never merged into one field)
 
-| Source | Meaning |
-|---|---|
-| `sdr_block_clock` | SDR event time: host wall clock advanced by the sample count; events of one input block share a stamp (<= 0.25 s); USB jitter not characterised |
-| `host_arrival` | DM32 path: the host stamps on arrival after UART/KISS latency (unknown) |
-| `radio_age_relative` | `last_rx_age_ms`, `rxack_age_ms`: age at the radio when the *request was answered*; host request latency adds to it; no absolute time |
-| `sender_declared` | position `fix_time`: GPS time stated by the sender |
+| Time | Who made it | Fields | Provenance | Meaning |
+|---|---|---|---|---|
+| **Host reception time** | the machine running the Gateway / SDR code | `RxFrame.rx_time`, PR #59 `received_time_utc` (+ `received_basis = host_clock`) | HOST (derived) | when *this host* learned of the reception. SDR path: host wall clock advanced by the sample count (`sdr_block_clock`; events of one input block share a stamp, <= 0.25 s; USB jitter not characterised). DM32 path: wall clock at KISS/UART delivery (`host_arrival`; UART and radio latency unknown) |
+| **Firmware observation time** | the radio | `last_rx_age_ms`, `rxack_age_ms` of `GET_DEVICE` (PR #53); no absolute time exists, and a forwarded packet carries none | MEASURED at the radio, **relative age only** | per the firmware session's written answer (source-read, not executed): the radio stamps `hal_millis` when it receives an LSF or CRC-valid packet (receipts: a CRC-checked ACK addressed to this radio) and the record holds `now - stamp` at the moment GET_DEVICE is answered. Cable and host latency are **not** included; wall time is DERIVED as `host_receive_time - host_request_time + age` with that latency as uncertainty. `0xFFFFFFFF` = unknown; modulo 2^32 ms, meaningful below ~49 days |
+| **GPS fix time** | the sender's GPS | position `fix_time` / `fix_time_utc` (+ `time_basis = sender_claimed_utc`) | DECLARED by the sender | when the sender says the fix was taken. **VD v1 and LSF META GNSS carry none** (`null`, `not_carried`); VD format B (host/simulation only) carries it. Not validated; a typed-in position is not a fix |
 
-Rules: `rx_time` is HOST/SDR clock and is never a fix time; do not order or compare receptions across backends to better than about a
-second; never convert `last_rx_age_ms` into a wall time without saying that it was derived at request time.
+Rules:
+
+* `rx_time` is a HOST time; it is never a fix time and never a radio time stamp. A position's age before it reaches the map is `now - rx_time`
+  at best (no fix time exists to count from); the Gateway marks this (`fix_known` false).
+* Do not order or compare receptions across backends to better than about a second.
+* The SDR block clock and the DM32 delivery time are *different kinds of host time*; the corpus comparison
+  (`sdr/corpus/compare_backends.py`) lists `rx_time` as an expected, explained difference.
+* PR #59 (`PositionReceiver`) keeps the same three-way split for positions: `received_time_utc` (host), `fix_time_utc` (sender claim, VD
+  v2 only). It has no field for the firmware observation time; if the firmware provides one, it should be a separate `radio_age_ms` with
+  an `age_basis`, not merged into either of the others.
