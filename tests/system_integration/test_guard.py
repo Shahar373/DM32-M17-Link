@@ -67,7 +67,14 @@ def test_empty_expected_list_means_every_test_must_pass_and_a_skip_fails(tmp_pat
 
 
 def test_the_checked_in_expected_list_names_a_test_that_exists():
-    names = guard.read_xfail_file(str(G.parents[2] / "tests" / "system_integration" / "EXPECTED_XFAIL.txt"))
+    f = str(G.parents[2] / "tests" / "system_integration" / "EXPECTED_XFAIL.txt")
+    names = guard.read_xfail_file(f) + guard.read_optional_file(f)
     src = "".join(p.read_text(encoding="utf-8") for p in (G.parents[2] / "tests" / "system_integration").glob("test_*.py"))
     for n in names:
         assert f"def {n.split('[')[0]}(" in src, f"{n} is in EXPECTED_XFAIL.txt but no such test exists"
+
+
+def test_an_optional_skip_is_tolerated_but_a_failure_or_unexpected_skip_is_not(tmp_path):
+    assert guard.check(junit(tmp_path, [("a", ""), ("opt[69]", SK)]), 2, [], ["opt"])[0] == []
+    assert guard.check(junit(tmp_path, [("a", ""), ("opt[69]", "")]), 2, [], ["opt"])[0] == []            # also fine when it ran
+    assert guard.check(junit(tmp_path, [("a", ""), ("other", SK)]), 2, [], ["opt"])[0] != []

@@ -3,5 +3,6 @@
 # and the line here.  G-3 (Gateway c5c436b), G-5 for Gateway->handheld (Gateway a915a5b, supported reliable configuration) and G-6
 # (SDR PR #49) were fixed and verified; they are no longer listed.
 # G-5b (owner: Gateway core/reliable + radio/dm32): handheld->Gateway receipts are refused when the channel report is stale
-test_handheld_texts_at_a_normal_pace_all_get_the_gateways_receipt_and_are_presented_once   # G-5b
 # G-3r (Gateway edb2cf6, 3200-mode frame unit) was fixed by Gateway 03efe8f: its 3 strict xfails flipped XPASS and were removed.
+?test_older_firmware_records_from_their_own_trees   # needs the 69/74-byte firmware trees (c10/c12 composites): skipped where absent, never failed
+test_a_text_without_a_wire_id_by_both_routes_is_presented_once   # residual G-5d

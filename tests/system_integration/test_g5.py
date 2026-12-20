@@ -485,9 +485,8 @@ async def test_hebrew_both_directions_exactly_once_with_reliable_ownership(tmp_p
         await r.stop()
 
 
-@pytest.mark.xfail(strict=True, reason="DEFECT G-5b (owner: Gateway core/reliable + radio/dm32): with the default DM32 status cadence (idle poll 10 s) the "
-                                       "channel report is older than 2 s when a handheld text arrives, the Gateway's receipt is refused (channel_stale), "
-                                       "the role flaps, the handheld goes UNKNOWN and a repeat can be presented twice")
+# G-5b: was a strict xfail until Gateway 46f4cc5 (ownership no longer flaps on a momentary incoming call); the ORIGINAL strict reproduction
+# (default 10 s poll, no fixture workaround) now passes on Gateway 8c7ef5f.
 async def test_handheld_texts_at_a_normal_pace_all_get_the_gateways_receipt_and_are_presented_once(tmp_path, need_fw, matrix):
     r, op = await up_rel(tmp_path, radio={})
     try:

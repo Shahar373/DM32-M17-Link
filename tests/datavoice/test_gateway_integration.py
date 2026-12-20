@@ -152,12 +152,10 @@ def test_both_directions_back_to_back(gw):
 
 
 # ---- known Gateway-side defects (asserted so they stay visible) -------------------------------------------------
-@pytest.mark.xfail(strict=True, reason="DEFECT G-1 (Gateway core/voice_engine.py): 1600 mode puts 2x the frames on air")
 def test_mode_1600_airtime_is_one_frame_per_40_ms(gw):
     """In 1600 mode `DvEngine.to_radio` hands 16-byte payloads to a modulator that wants 8-byte codec frames, so a 2 s
     message goes on air as 100 frames (4 s) with a zero frame between codec frames. The receiver side undoes it, so the
-    audio is still right; the airtime and a handheld's playback are not. Fix: docs/data-only-voice/patches/
-    gateway-voice-engine-1600.patch (XPASSes once applied: then delete this marker)."""
+    audio is still right; the airtime and a handheld's playback are not. FIXED in the Gateway (PR #23, verified in CI: the strict xfail flipped to XPASS), so this is an ordinary test now."""
     g = gw(1600)
     v = g.voice.create("4X1ABC", _wav(2.0), origin="telegram")
     heard, dem = _hear(_air(_stored(g, v), 1600))

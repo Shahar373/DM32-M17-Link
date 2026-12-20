@@ -2,9 +2,9 @@
 # Build the isolated composite integration worktree: develop + the open component PR heads, merged --no-ff, never
 # pushed. Prints the exact SHAs (also written to <dir>/COMPOSITE_SHAS.json). Nothing here touches the PR branches.
 #   usage: tools/system_integration/build_composite.sh [dir]   (default /tmp/m17link-composite)
-# Variants (round 4), SI_VARIANT=full (default) | stable:
-#   stable = PR #23 Gateway, PR #42 boot experience, PR #52 storage audit (docs only)   (no draft firmware branches)
-#   full   = stable + draft PR #50 device roles + draft PR #51 GET_DEVICE + draft PR #53 identity record (#51 is STACKED on #50
+# Round 6: firmware and SDK PRs (#42/#50/#51/#53/#55/#56/#58/#59) are merged into develop; open: Gateway #23, SDR #62, #63. Variants (round 4), SI_VARIANT=full (default) | stable:
+#   stable = PR #23 Gateway, #42 boot, #55 messenger receipt race, #56 SDK host interfaces, #58 SDR round 7 (no draft firmware experiments)
+#   full   = stable + #59 inbound position (draft) + draft PR #50 device roles + draft PR #51 GET_DEVICE + draft PR #53 identity record (#51 is STACKED on #50
 #            and #53 on #51: each contains its base's commits, so merging in this order applies every change once)
 # PR #39/#40/#43/#45/#46/#48/#49 are merged into develop already. Override the list: SI_BRANCHES="...".
 # A branch that conflicts is NOT dropped silently: if tools/system_integration/resolutions/<branch with / as _>.sh exists it is run
@@ -15,8 +15,8 @@ set -eu
 DIR=${1:-/tmp/m17link-composite}
 HERE=$(cd "$(dirname "$0")" && pwd)
 case "${SI_VARIANT:-full}" in
-  stable) DEFAULT="feature/gateway feature/rc2-boot docs/persistent-settings-audit";;
-  *) DEFAULT="feature/gateway feature/rc2-boot docs/persistent-settings-audit feature/device-roles feature/gateway-session-v1 feature/gateway-hostid";;
+  stable) DEFAULT="feature/gateway feature/sdr-round8 fix/message-state-monotonic";;
+  *) DEFAULT="feature/gateway feature/sdr-round8 fix/message-state-monotonic";;
 esac
 BRANCHES=${SI_BRANCHES:-$DEFAULT}
 git fetch -q origin develop $BRANCHES

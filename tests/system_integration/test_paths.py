@@ -132,7 +132,7 @@ async def test_b_voice_is_an_unavailable_interface_and_nothing_is_aired(tmp_path
     r, op = await bring_up(tmp_path)
     try:
         caps = r.be.capabilities()
-        assert caps.tx_voice is False and caps.rx_voice is False and caps.rx_location is False
+        assert caps.tx_voice is False and caps.rx_voice is False      # round 5: Gateway 03efe8f adds rx_location (VD location v1 over KISS): separate tests, voice stays unavailable
         before = len(r.air_out)
         v = r.gw.voice.create(FW_CALL, wav_bytes(speech_like_pcm(1.0, seed=1)), origin="telegram")
         assert await until(lambda: r.gw.voice.get(v["id"])["state"] in ("FAILED", "CANCELLED"), 15, 0.1)
@@ -140,7 +140,6 @@ async def test_b_voice_is_an_unavailable_interface_and_nothing_is_aired(tmp_path
         hops = [("Telegram OGG", SIM), ("Gateway VoiceService", REAL), ("Dm32SerialBackend", REAL), ("voice over the KISS cable", NA)]
         matrix("B", "Telegram -> handheld", "voice", "UNAVAILABLE INTERFACE (honest FAILED, nothing aired)", hops)
         matrix("B", "handheld -> Telegram", "voice", "UNAVAILABLE INTERFACE (rx_voice False)", list(reversed(hops)))
-        matrix("B", "handheld -> Gateway", "GPS position", "UNAVAILABLE INTERFACE (Dm32 rx_location False)", list(reversed(hops)))
     finally:
         op.stop()
         await r.stop()

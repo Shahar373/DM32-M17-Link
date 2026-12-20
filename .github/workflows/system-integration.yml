@@ -49,7 +49,7 @@ jobs:
         run: python -m pytest -q -rxXs -p no:cacheprovider --junitxml=si-junit.xml tests/system_integration
       - name: Guard (the tests really ran)
         if: always()
-        run: python tools/system_integration/guard.py si-junit.xml --total 169 --xfail-file tests/system_integration/EXPECTED_XFAIL.txt
+        run: python tools/system_integration/guard.py si-junit.xml --total 209 --xfail-file tests/system_integration/EXPECTED_XFAIL.txt
       - name: Composite conflict report
         if: always()
         run: grep -E 'CONFLICT|with-resolution' composite.txt || echo 'no conflicts'

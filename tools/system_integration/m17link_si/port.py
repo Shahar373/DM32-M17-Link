@@ -250,6 +250,7 @@ class PathB:
         self.gw = None
         self.tg = None                # the Gateway's REAL Telegram service on its in-memory MockTransport (no network, no token)
         self.air_out: list = []       # packets the vehicle radio aired
+        self.host_tx_log: list = []   # (monotonic time, radio armed?) for every packet the HOST made the radio air through the KISS port
         self.air_in: list = []        # packets the field handheld aired
         self._tick = None
         self.drop_air: list = []      # "to_field" / "to_gw": the next such packet is lost on air
@@ -314,6 +315,7 @@ class PathB:
             while (p := self.port.pop_air()) is not None:           # the vehicle radio airs a packet
                 dst, typ, data = p
                 self.air_out.append((dst, typ, data))
+                self.host_tx_log.append((time.monotonic(), bool(self.port.armed())))
                 if self.drop_air[:1] == ["to_field"]:
                     self.drop_air.pop(0)
                     continue

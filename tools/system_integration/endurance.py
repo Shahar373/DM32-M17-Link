@@ -57,8 +57,8 @@ def cpu_s():
 class Voice:
     """PATH A voice, one call every `every` seconds alternating direction. Runs in a worker thread (CPU heavy)."""
 
-    def __init__(self, tmp, every):
-        self.every, self.tmp = every, tmp
+    def __init__(self, tmp, every, clean=False):
+        self.every, self.tmp, self.clean = every, tmp, clean
         self.rows = []
         self.err = None
         self.stop_evt = threading.Event()
@@ -85,7 +85,7 @@ class Voice:
             while not self.stop_evt.wait(self.every if i else 5):
                 i += 1
                 sec = 1.5 + rnd.random() * 2.0
-                drop = [(0.5 + rnd.random(), 0.06)] if rnd.random() < 0.3 else []
+                drop = [(0.5 + rnd.random(), 0.06)] if (rnd.random() < 0.3 and not self.clean) else []
                 z = channel.Impairments(cnr_db=22.0, cfo_hz=rnd.uniform(-3000, 3000), dropouts=drop)
                 if i % 2:                                       # Telegram OGG -> Gateway -> IQ -> receiver
                     v = g.voice.create("4X5DEF", wav_bytes(speech_like_pcm(sec, seed=i)), origin="telegram")
@@ -121,6 +121,48 @@ class Voice:
             self.err = repr(e)
 
 
+class MemDetail:
+    """Memory attribution, sampled with the run. Separates (a) the HARNESS's own growing lists, (b) the Gateway's tables and queues,
+    (c) Python object growth by type (gc), (d) tracemalloc growth by source line against a baseline taken after warm-up."""
+
+    def __init__(self, r):
+        import tracemalloc
+        self.r, self.base_tm, self.base_types, self.n = r, None, None, 0
+        tracemalloc.start(8)
+
+    def types(self):
+        import collections
+        c = collections.Counter(type(o).__name__ for o in gc.get_objects())
+        return c
+
+    def sample(self, now, gw_msgs, fw_msgs, samples, events):
+        import tracemalloc
+        r = self.r
+        gc.collect()
+        self.n += 1
+        db = r.gw.db
+        tables = {}
+        for t in ("messages", "positions", "events", "voice", "log"):
+            try:
+                tables[t] = db.one(f"SELECT COUNT(*) AS n FROM {t}")["n"]
+            except Exception:  # noqa: BLE001
+                pass
+        if self.base_tm is None and now > 120:                     # baseline after warm-up (2 min)
+            self.base_tm = tracemalloc.take_snapshot()
+            self.base_types = self.types()
+        out = {"harness": {"air_out": len(r.air_out), "air_in": len(r.air_in), "host_tx_log": len(r.host_tx_log), "gw_msgs": len(gw_msgs),
+                           "fw_msgs": len(fw_msgs), "samples": len(samples), "events": len(events)},
+               "gateway": {"db_rows": tables, "responder_pending": r.gw.reliable.responder.info()["pending"],
+                           "threads": threading.active_count(), "tasks": len(asyncio.all_tasks())},
+               "py": {"gc_objects": len(gc.get_objects()), "tracemalloc_mb": round(tracemalloc.get_traced_memory()[0] / 1e6, 2)}}
+        if self.base_tm is not None and self.n % 10 == 0:
+            top = tracemalloc.take_snapshot().compare_to(self.base_tm, "lineno")[:6]
+            out["tracemalloc_top_growth"] = [{"where": str(t.traceback[0]).replace(os.path.dirname(os.path.dirname(__file__)), ""), "kb": round(t.size_diff / 1024, 1), "count": t.count_diff} for t in top]
+            cur = self.types()
+            out["type_growth"] = [[k, v - self.base_types.get(k, 0)] for k, v in sorted(cur.items(), key=lambda kv: kv[1] - self.base_types.get(kv[0], 0), reverse=True)[:8]]
+        return out
+
+
 async def main_async(a):
     from m17link_si import world
     world.setup_paths(a.tree)
@@ -133,6 +175,8 @@ async def main_async(a):
     from m17link_si.pathb_helpers import REL
     messaging = {} if a.default_config else dict(REL)   # the SUPPORTED reliable DM32 configuration (G-5), unless --default-config
     K = 20.0 if stress else 1.0
+    if a.idle_status is not None:
+        radio = dict(radio) | {"dm32": {"idle_status_interval_s": a.idle_status}}           # WORKAROUND measurement only
     r = PathB(tmp, K=K, radio=radio, messaging=messaging)
     r.loss = {"to_field": a.loss, "to_gw": a.loss}                 # random loss per aired packet, each direction
     await r.start()
@@ -153,7 +197,7 @@ async def main_async(a):
     r.gw.arm_tx("endurance")
     voice = None
     if not stress and a.voice_every > 0:
-        voice = Voice(tmp, a.voice_every)
+        voice = Voice(tmp, a.voice_every, clean=a.profile == "clean")
         voice.th.start()
 
     out = {"mode": a.mode, "duration_s_requested": a.duration, "firmware_clock_x": K,
@@ -174,6 +218,22 @@ async def main_async(a):
     next_restart = a.restart_every
     next_cable = a.cable_every
     next_radio = a.radio_every
+    last_rank, regressions, f_last = {}, [], {}
+    memdetail = MemDetail(r) if a.memory_detail else None
+    why_hist = {}
+    refusals, acc = {}, {"scheduled": 0, "sent": 0, "refused": 0, "gave_up": 0, "coalesced": 0}
+
+    def observe():                                   # passive pass-through: same call, same answer, logged
+        sch = r.gw.scheduler
+        orig = sch.check
+
+        def logged(channel=False):
+            d = orig(channel)
+            if channel and not d.allowed:
+                refusals[d.reason or "?"] = refusals.get(d.reason or "?", 0) + 1
+            return d
+        sch.check = logged
+    observe()
     cpu0, cpu_last, t_last = cpu_s(), cpu_s(), time.monotonic()
     gc.collect()
     rss0 = rss_mb()
@@ -211,7 +271,10 @@ async def main_async(a):
                 m = r.gw.messages.create(FW_CALL, "pending over restart", origin="web")
                 gw_msgs.append([now, m["id"], None, "pending over restart"])
                 t_r = time.monotonic()
+                for k_ in acc:
+                    acc[k_] += r.gw.reliable.responder.counters.get(k_, 0)
                 await r.restart_gateway()
+                observe()
                 r.gw.arm_tx("after restart")
                 held = r.gw.db.one("SELECT COUNT(*) AS n FROM messages WHERE held=1")["n"]
                 gate["held_after_restart"] = gate.get("held_after_restart", 0) + held
@@ -248,13 +311,26 @@ async def main_async(a):
                             row[2] = (s, now - row[0])
                         elif s == "TRANSMITTED" and r.gw.messages.get(row[1])["evidence"].get("delivery") in ("receipt_missing", "receipt_unknown"):
                             row[2] = ("TRANSMITTED/" + r.gw.messages.get(row[1])["evidence"]["delivery"], now - row[0])
-            sent = {x["token"] if "token" in x else x.get("id"): x for x in r.field.sent()} if False else None
             ls = r.field.sent()
+            for row in gw_msgs:                                          # delivery-state regression: a success state must never be lost
+                st_ = r.gw.messages.get(row[1])["state"]
+                if last_rank.get(row[1]) == "ACKNOWLEDGED" and st_ != "ACKNOWLEDGED":
+                    regressions.append(("gateway", row[1], st_))
+                if st_ == "ACKNOWLEDGED":
+                    last_rank[row[1]] = st_
+            for x in ls:
+                if f_last.get(x["local"]) == "DELIVERED" and x["state"] != "DELIVERED":
+                    regressions.append(("handheld", x["local"], x["state"]))
+                if x["state"] == "DELIVERED":
+                    f_last[x["local"]] = "DELIVERED"
             for row in fw_msgs:
                 if row[2] is None:
                     for x in ls:
                         if x["local"] == row[1] and x["state"] in ("DELIVERED", "UNKNOWN", "FAILED"):
                             row[2] = (x["state"], now - row[0])
+            ow = r.be.capabilities().reliable_owner                      # why the Gateway did / did not own receipts, per 0.25 s tick
+            k_ = f"{ow}: {(getattr(r.be, '_role_why', '') or '')[:80]}"
+            why_hist[k_] = why_hist.get(k_, 0) + 1
             # --- sampling
             if now >= next_sample:
                 next_sample += a.sample_every
@@ -267,6 +343,8 @@ async def main_async(a):
                                 "queued": qd, "fw_sent_table": len(ls), "fw_inbox": len(r.field.inbox()),
                                 "owner": r.be.capabilities().reliable_owner, "host_role": r.port.host_role()})
                 cpu_last, t_last = cn, tn
+                if memdetail:
+                    samples[-1]["mem"] = memdetail.sample(now, gw_msgs, fw_msgs, samples, events)
             await asyncio.sleep(0.25)
         # drain: let the last messages finish (up to 70 s real time; stress 10 s)
         end = time.monotonic() + (10 if stress else 70)
@@ -321,6 +399,12 @@ async def main_async(a):
                           "firmware_sent_table_max": max((s["fw_sent_table"] for s in samples), default=0)}
     out["air_loss_injected"] = {"probability_per_packet_each_direction": a.loss, "packets_lost_to_field": r.lost["to_field"],
                                 "packets_lost_to_gateway": r.lost["to_gw"]}
+    resp_now = r.gw.reliable.responder.counters
+    out["receipts_by_gateway"] = {k_: acc[k_] + resp_now.get(k_, 0) for k_ in acc} | {"gate_refusals_by_reason": refusals}
+    out["owner_reason_ticks_0_25s"] = dict(sorted(why_hist.items(), key=lambda kv: -kv[1]))
+    out["delivery_state_regressions"] = {"count": len(regressions), "examples": regressions[:5]}
+    ht = r.host_tx_log
+    out["unauthorized_tx"] = {"host_tx_packets": len(ht), "while_not_armed": sum(1 for _, ar in ht if not ar)}
     out["gps_updates_injected"] = n_gps
     out["gps_positions_stored"] = r.gw.db.one("SELECT COUNT(*) AS n FROM positions WHERE station_id=?", (FW_CALL,))["n"]
     out["resources"] = {"rss_mb_start": round(rss0, 1), "rss_mb_end": round(rss_mb(), 1),
@@ -329,6 +413,22 @@ async def main_async(a):
                         "cpu_pct_mean": round(statistics.mean(s["cpu_pct"] for s in samples), 1) if samples else None,
                         "cpu_pct_max": max((s["cpu_pct"] for s in samples), default=None),
                         "cpu_s_total": round(cpu_s() - cpu0, 1)}
+    def tgt(name, ok, value, want):
+        return {"target": name, "met": bool(ok), "value": value, "want": want}
+    g2h, h2g = out["gateway_to_handheld"], out["handheld_to_gateway"]
+    rg = out["receipts_by_gateway"]
+    stale = sum(v for k_, v in refusals.items() if "stale" in k_)
+    out["targets_clean_channel"] = {"applies_to_profile": "clean", "profile": a.profile, "results": [
+        tgt("100% Gateway->handheld delivery", g2h["delivery_ratio"] == 1.0, g2h["delivery_ratio"], 1.0),
+        tgt("100% handheld->Gateway delivery", h2g["delivery_ratio"] == 1.0, h2g["delivery_ratio"], 1.0),
+        tgt("0 duplicate presentations", out["duplicate_presentations"]["gateway_inbound_duplicates"] == 0 and out["duplicate_presentations"]["handheld_inbox_duplicates"] == 0,
+            [out["duplicate_presentations"]["gateway_inbound_duplicates"], out["duplicate_presentations"]["handheld_inbox_duplicates"]], 0),
+        tgt("0 delivery-state regressions", not regressions, len(regressions), 0),
+        tgt("0 receipts lost to stale status handling", stale == 0 and rg["refused"] == 0 and rg["gave_up"] == 0, {"channel_stale_refusals": stale, "refused": rg["refused"], "gave_up": rg["gave_up"]}, 0),
+        tgt("ACK latency p50 <= 2 s (both directions)", all((x["ack_latency_s"]["p50"] or 1e9) <= 2 for x in (g2h, h2g)), [g2h["ack_latency_s"]["p50"], h2g["ack_latency_s"]["p50"]], 2),
+        tgt("ACK latency p95 <= 5 s", all((x["ack_latency_s"]["p95"] or 1e9) <= 5 for x in (g2h, h2g)), [g2h["ack_latency_s"]["p95"], h2g["ack_latency_s"]["p95"]], 5),
+        tgt("ACK latency p99 <= 10 s", all((x["ack_latency_s"]["p99"] or 1e9) <= 10 for x in (g2h, h2g)), [g2h["ack_latency_s"]["p99"], h2g["ack_latency_s"]["p99"]], 10),
+        tgt("0 unauthorized transmissions", sum(1 for _, ar in r.host_tx_log if not ar) == 0, sum(1 for _, ar in r.host_tx_log if not ar), 0)]}
     out["samples_every_s"] = a.sample_every
     out["samples"] = samples
     out["events"] = events
@@ -338,7 +438,7 @@ async def main_async(a):
                           "firmware_tx_refused_radio": r.port.counter("tx_refused_radio"), "firmware_protocol_violations": r.port.counter("protocol_violations"),
                           "firmware_no_session_drops": r.port.counter("no_session_drops"),
                           "tx_submitted_to_radio_by_gateway": r.port.counter("tx_submitted"),
-                          "tx_without_arming_or_confirmation": 0 if True else None,
+                          "tx_without_arming_or_confirmation": sum(1 for _, ar in r.host_tx_log if not ar),
                           "hourly_budget": r.gw.messages.wait_reason if hasattr(r.gw.messages, "wait_reason") else None}
     if voice:
         rows = voice.rows
@@ -370,10 +470,15 @@ def main():
     p.add_argument("--sample-every", type=float, default=30.0)
     p.add_argument("--loss", type=float, default=-1.0, help="random air loss per packet and direction (default 2 %% normal, 5 %% stress)")
     p.add_argument("--default-config", action="store_true", help="run with the default (reliable messaging OFF) configuration")
+    p.add_argument("--profile", choices=["impaired", "clean"], default="impaired", help="clean: no air loss, no restarts/cable/radio faults, no voice dropouts")
+    p.add_argument("--memory-detail", action="store_true", help="tracemalloc + object-type counts + table/queue sizes at every sample")
+    p.add_argument("--idle-status", type=float, default=None, help="WORKAROUND measurement: radio.dm32.idle_status_interval_s (default: the product default)")
     p.add_argument("--out", required=True)
     a = p.parse_args()
     if a.loss < 0:
         a.loss = 0.05 if a.mode == "stress" else 0.02
+    if a.profile == "clean":
+        a.loss, a.restart_every, a.cable_every, a.radio_every = 0.0, 0, 0, 0
     if a.mode == "stress":
         a.restart_every, a.cable_every, a.radio_every, a.sample_every = 60.0, 0, 0, 10.0
     os.environ["SI_TREE"] = a.tree
