@@ -60,6 +60,27 @@ Evidence from the RadioFoundry sources of the pin `56417e3e` (STATIC ANALYSIS, n
 * **Radio task**: `radio_task > ... > channel_read > codeplug_channel > codeplug_kv_get > check_flash > rd` takes the flash mutex (stack-gate call graph). A channel or codeplug read during a write waits until the sequence ends: up to about 1.3 s of a stalled radio state machine. The same holds for `dmrrf` (`rf_task_fn > scan_usable > channel_read`) and any reader of the codeplug.
 * **Audio task**: the call graph `audio_task > block > ambeVoiceAudioBlock > conceal > decode` contains no storage or flash call; the codec runs from internal flash. It is not expected to wait on the mutex, but this is static analysis: **not verified on hardware**.
 
+### 4.1 Lock duration and write scheduling (simulation, round 8)
+
+`research/storage/settings/lock_sim.py` (tests: `tests/storage/test_lock_sim.py`) simulates one write against readers that need the
+storage lock. Label: SIMULATION. The write is the figure above (3 x 400 + 34 x 3 = 1302 ms, planning maxima, not measured). The reader
+periods are **assumptions** (radio 20 ms, dmrrf 40 ms, UI 50 ms, position 1 s, 1 ms hold each); audio has no storage call in its
+static call graph and is modelled as never waiting. The output shows how the stall depends on the policy, not what a radio does.
+
+| Policy | Write starts / done (ms) | Max reader stall | Notes |
+|---|---:|---:|---|
+| blocking (the write at the 2 s debounce) | 2,000 / 3,302 | **1,302 ms** for radio, dmrrf, UI and position | the whole hold |
+| idle-deferred (waits until no call is active) | 6,000 / 7,302 with a call over 1.5-6 s | 1,302 ms | the start moves past the call (4,000 ms deferred) but a reader that arrives later still waits: deferral chooses *when*, it does not shorten the hold |
+| phase-split (lock released between the three erase phases) | 2,000 / 3,301 | **433 ms** | **not available**: it needs `storage_sector_write` in the upstream flash driver to release the lock between J1, header and target and stay power-loss safe; no change is made or proposed upstream here |
+
+Sensitivity of the blocking hold to the erase time: 50 ms -> 252 ms, 100 -> 402, 200 -> 702, 400 -> 1,302, the driver's poll limit of
+1,000 -> 3,102. A hardware measurement of the real erase time (owner present, backup first) decides which row applies.
+
+Non-blocking persistence, as far as this prototype can go without a driver change: the value in force changes at once and the write is a
+separate step (`m17set_flush`) that the UI task calls only at idle (rule 1); a failed write leaves the value in force and the record
+dirty with a 10 s retry; never a write from the host link. Interaction with the UI task: the UI stays responsive unless it reads flash
+during the hold; with the radio task the exposure is the table above.
+
 Rules that follow (part of the design, enforced by the API where possible):
 
 1. Write only from the UI task context, at idle: never while PTT, TX, RX, a scan or a stream is active; defer the flush until then (the caller of `m17set_flush`).
