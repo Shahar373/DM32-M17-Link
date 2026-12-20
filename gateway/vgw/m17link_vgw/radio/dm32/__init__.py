@@ -109,6 +109,7 @@ class Dm32SerialBackend(RadioBackend):
         a.on("connection", self._on_conn)
         a.on("vd_in", self._on_vd_in)
         a.on("vd_ack", self._on_vd_ack)
+        a.on("position", self._on_position)
         return a
 
     def identity(self) -> Identity:
@@ -370,6 +371,7 @@ class Dm32SerialBackend(RadioBackend):
                         if nxt is not None and d.interval_s != float("inf") and nxt > time.monotonic() + d.interval_s:
                             a.m._next_status = time.monotonic() + d.interval_s
                         a.process()
+                        getattr(a.m, "flush_positions", lambda: None)()
                     self._role_step(now, d.may_write)
                     self._device_step(now, d.may_write)
             except Exception as e:  # noqa: BLE001
@@ -495,6 +497,28 @@ class Dm32SerialBackend(RadioBackend):
         self.role_counters["receipt_recovered"] += 1
         f = RxFrame("ack", peer, self.cfg.gateway.callsign, ack_for=int(aid), ack_result=int(res), ack_duplicate=False,
                     raw_id=f"dm32rec:{peer}:{aid}:{time.time_ns()}", simulated=self.device_simulated)
+        if self._loop and not self._loop.is_closed():
+            asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)
+
+    def _on_position(self, d: dict) -> None:
+        """PR #59's read-only receiver (``m17link.position_rx``): one record per received position with where each field came
+        from. Only the configured field handheld is a source. Fields the radio did not carry stay None (no fix flag, no fix time and
+        no accuracy for Location v1) and are never filled in here."""
+        self.role_counters["loc_in"] += 1
+        field = (getattr(getattr(self.cfg, "field", None), "station", "") or "").upper()
+        if not field or str(d.get("source", "")).upper() != field:
+            self.role_counters["loc_other"] += 1
+            return
+        if d.get("fix_valid") is False:
+            loc = {"fix_valid": False, "protocol": d.get("protocol")}              # a typed-in or invalid fix: no coordinates
+        else:
+            loc = {"lat": d["latitude"], "lon": d["longitude"], "alt_m": d.get("altitude_m"), "accuracy_m": d.get("accuracy_m"),
+                   "speed_kmh": d.get("speed_kmh"), "heading_deg": d.get("heading_deg"), "protocol": d.get("protocol"),
+                   "fix_valid": True if d.get("fix_valid") else None,
+                   "fix_time": None}                                               # a sender-claimed time is not used as a fix time
+        sig = SignalReport(rssi_dbm=d.get("rssi_dbm")) if d.get("radio_meta") else SignalReport()
+        f = RxFrame("location", d["source"], "@ALL", location=loc, signal=sig, rx_time=time.time(),
+                    raw_id=f"dm32pos:{d['source']}:{d.get('vd_id')}:{time.time_ns()}", simulated=self.device_simulated)
         if self._loop and not self._loop.is_closed():
             asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)
 

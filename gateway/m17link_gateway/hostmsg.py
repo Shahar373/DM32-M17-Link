@@ -31,11 +31,17 @@ NATIVE_WIRE = "wire_id" in _SIG                                                 
 NATIVE_ACK = hasattr(Messenger, "compose_ack") and "wire_id" in inspect.signature(Messenger.compose_ack).parameters   # R-SDK-2
 NATIVE_HOOKS = hasattr(Messenger, "on_ack") and hasattr(Messenger, "on_vd")           # R-SDK-3
 _SUPER_COMPOSE_ACK = Messenger.compose_ack if NATIVE_ACK else None
+try:                                                                                  # PR #59: read-only inbound position receiver
+    from m17link.position_rx import PositionReceiver
+    NATIVE_POSITION = True
+except ImportError:                                                                   # the SDK of today's develop: the Gateway decodes VD v1 itself
+    PositionReceiver = None
+    NATIVE_POSITION = False
 
 
 def sdk_interfaces() -> dict:
     """Which SDK interfaces the Gateway uses natively (shown in the DM32 management view)."""
-    return {"wire_id": NATIVE_WIRE, "ack_result": NATIVE_ACK, "hooks": NATIVE_HOOKS,
+    return {"wire_id": NATIVE_WIRE, "ack_result": NATIVE_ACK, "hooks": NATIVE_HOOKS, "position_rx": NATIVE_POSITION,
             "mode": "native SDK (R-SDK-1..4)" if (NATIVE_WIRE and NATIVE_ACK and NATIVE_HOOKS) else
                     "Gateway workaround (SDK without R-SDK interfaces)" if not (NATIVE_WIRE or NATIVE_ACK or NATIVE_HOOKS) else "mixed"}
 
@@ -46,6 +52,8 @@ class HostMessenger(Messenger):
         if NATIVE_HOOKS:
             self.on_ack(self._native_ack)
             self.on_vd(self._native_vd)
+        # accept_v2 stays off: the firmware sends Location v1 only, and a format-B body is a host/simulation convention
+        self.posrx = PositionReceiver(accept_v2=False) if NATIVE_POSITION else None
 
     # ---- R-SDK-3 through the SDK's own hooks (PR #56): the same two events as the workaround emits ------------------------
     def _native_ack(self, ev) -> None:  # noqa: ANN001
@@ -54,7 +62,7 @@ class HostMessenger(Messenger):
 
     def _native_vd(self, ev) -> None:  # noqa: ANN001
         msg = ev.msg
-        if msg.type not in (V.TEXT, V.STATUS, V.LOCATION):
+        if msg.type not in (V.TEXT, V.STATUS) and not (msg.type == V.LOCATION and self.posrx is None):
             return
         try:
             for_us = bool(ev.dst) and ev.dst.upper() == self.own
@@ -143,7 +151,20 @@ class HostMessenger(Messenger):
             self.rx_meta = {"rssi_dbm": ev.rssi_dbm, "quality": ev.quality, "can": ev.can, "crc_ok": ev.crc_ok,
                             "location_vd": ev.location_vd, "kind": ev.kind, "ref": ev.ref, "at": time.time()}
             self.rx_meta_count += 1
+        if self.posrx is not None:
+            try:
+                for pos in self.posrx.feed(ev):
+                    self._emit("position", pos.to_dict())
+            except Exception as e:  # noqa: BLE001 - observation must never break reception
+                self.last_error = f"position receiver: {type(e).__name__}: {e}"
         super()._on_event(ev)
+
+    def flush_positions(self) -> None:
+        """Release a position that still waits for its RX_META (called from the pump so a quiet link does not hold it back)."""
+        pend = getattr(self.posrx, "_pending", None) if self.posrx is not None else None
+        if pend and self.posrx.clock() >= min(due for _, due in pend):
+            for pos in self.posrx.flush():
+                self._emit("position", pos.to_dict())
 
     def _handle_vd(self, src, lsf_dst, msg, dup, via):  # noqa: ANN001
         if NATIVE_HOOKS:
@@ -157,7 +178,7 @@ class HostMessenger(Messenger):
                 matched = any(x.direction == "out" and x.wire_id == acked and x.peer in (peer, "@ALL") for x in self.messages)
                 self._emit("vd_ack", {"peer": peer, "acked": acked, "result": result, "dup": bool(dup), "for_us": for_us,
                                       "matched": matched, "via": via, "id": msg.id})
-            elif msg.type in (V.TEXT, V.STATUS, V.LOCATION):
+            elif msg.type in (V.TEXT, V.STATUS) or (msg.type == V.LOCATION and self.posrx is None):
                 enc = msg.encode()
                 self._emit("vd_in", {"peer": peer, "id": msg.id, "type": msg.type, "ackreq": bool(msg.flags & V.F_ACKREQ),
                                      "for_us": for_us, "broadcast": target in (V.BROADCAST, 0), "dup": bool(dup),

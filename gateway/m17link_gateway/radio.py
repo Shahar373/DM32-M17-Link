@@ -154,6 +154,7 @@ class RadioAdapter:
         self.m.on("message_state", lambda hm: self._emit("message_state", hm))
         self.m.on("vd_ack", lambda d: self._emit("vd_ack", d))
         self.m.on("vd_in", lambda d: self._emit("vd_in", d))
+        self.m.on("position", lambda d: self._emit("position", d))
         self.m.on("station", lambda c: self._emit("station", c))
         self.m.on("error", lambda e: self._emit("error", e))
         self.m.on("connection", self._on_conn)
