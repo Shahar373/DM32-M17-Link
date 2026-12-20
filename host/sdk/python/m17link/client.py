@@ -440,6 +440,13 @@ class KissClient:
         HOST_FIRMWARE_API_PROPOSAL.md) only when the radio appends it, so keys like on_air exist only then."""
         return K.parse_status(self.control(K.OP_GET_STATUS, timeout=timeout))
 
+    def get_device_status(self, timeout: float = 1.0):
+        """GET_DEVICE (capability DEVICE_STATUS, bit 13; GATEWAY_SESSION_V1.md): the read-only device status record, a
+        gwsession.DeviceStatus. None for a version this SDK does not know. Raises like control() when the radio has no
+        such opcode (ERR_UNKNOWN_OPCODE): check K.CAP_DEVICE_STATUS in get_info() first. Changes nothing in the radio."""
+        from . import gwsession
+        return gwsession.parse_record(self.control(K.OP_GET_DEVICE, timeout=timeout))
+
     def request_tx_arm(self) -> bool:
         """Ask the radio to arm TX. Returns True only if it is already armed;
         normally the operator must confirm on the radio first."""

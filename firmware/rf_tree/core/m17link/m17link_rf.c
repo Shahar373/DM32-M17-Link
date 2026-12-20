@@ -373,6 +373,37 @@ static uint8_t quick_set(void *ctx, const uint8_t *rec, size_t len, uint8_t *seq
 }
 
 #endif
+#if CONFIG_M17LINK_ROLE
+// The device status as the firmware has it now (UI task and host link task): counters and radio state written by other
+// tasks, the same one-poll-old reading the Host Link screen has
+static void role_snapshot(m17l_gwstat_t *out)
+{
+	m17_tnc_radio_t rs;
+	m17l_role_radio_t rr;
+
+	memset(&rs, 0, sizeof rs);
+	radio_status(NULL, &rs);
+	memset(&rr, 0, sizeof rr);
+	rr.valid = rs.valid;
+	rr.channel_busy = rs.channel_busy;
+	rr.rx_active = rs.rx_active;
+	rr.tx_inhibit = rs.inhibit;
+	m17l_role_status(&role, &port, &rr, hal_millis(), out);
+}
+
+// GET_DEVICE (GATEWAY_SESSION_V1.md 3): read only, the role as APPLIED (not the one still asked for)
+static size_t device_status(void *ctx, const uint8_t **out)
+{
+	static uint8_t rec[M17L_GWREC_LEN];
+	m17l_gwstat_t s;
+
+	(void)ctx;
+	role_snapshot(&s);
+	*out = rec;
+	return m17l_gwstat_encode(&s, rec, sizeof rec);
+}
+#endif
+
 void m17link_host_start(void)
 {
 	static const m17l_ops_t ops = {
@@ -384,6 +415,9 @@ void m17link_host_start(void)
 #endif
 #if M17L_GW_META
 		.rx_rssi = rx_rssi,
+#endif
+#if CONFIG_M17LINK_ROLE
+		.device_status = device_status,
 #endif
 	};
 	m17_tnc_config_t cfg = {
@@ -418,17 +452,7 @@ bool m17link_host_gateway(void)
 // A snapshot of counters and radio state written by other tasks: the same one-poll-old reading the Host Link screen has
 bool m17r_svc_status(m17l_gwstat_t *out)
 {
-	m17_tnc_radio_t rs;
-	m17l_role_radio_t rr;
-
-	memset(&rs, 0, sizeof rs);
-	radio_status(NULL, &rs);
-	memset(&rr, 0, sizeof rr);
-	rr.valid = rs.valid;
-	rr.channel_busy = rs.channel_busy;
-	rr.rx_active = rs.rx_active;
-	rr.tx_inhibit = rs.inhibit;
-	m17l_role_status(&role, &port, &rr, hal_millis(), out);
+	role_snapshot(out);
 	if (ui_role_req != 0xFF && ui_role_req < M17L_DEVROLE_COUNT)
 		out->role = ui_role_req;	// asked, not yet applied by the host link task: show the operator's choice
 	return true;
