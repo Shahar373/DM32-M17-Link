@@ -92,6 +92,13 @@ dictionaries that `hostmsg._handle_vd` builds; the SDK parse of wire bytes from 
 | voice (`voice_frames`, loss stats) | filled, 3200 and 1600 | **none** (`rx_voice=False`) | DM32 unsupported |
 | plain SMS | VD observer path n/a | radio text path (`_on_in`) | not compared |
 
-`GET_DEVICE` age fields (PR #53) against Gateway-facing semantics: `last_rx_age_ms`, `rxack_age_ms`, `last_rx_src` are firmware-side values with
-no absolute time and no per-reception identity; the Gateway's `devstatus.py` still parses 69/74 bytes and ignores the 93-byte tail.
-Exact meaning (event, clock, scope, 0-byte stream frames): **Not verified, firmware answer pending** (see ROUND8 doc §2).
+`GET_DEVICE` (PR #53) fields against Gateway-facing semantics, with the firmware session's written answers (source-read, **not executed on a radio**):
+
+| Field | Meaning (firmware answer) | Class |
+|---|---|---|
+| `last_rx_age_ms`, `rxack_age_ms` | radio capture stamp vs the moment GET_DEVICE is answered; cable/host latency excluded; `0xFFFFFFFF` unknown | MEASURED at the radio, relative |
+| `last_rx_src` | source of the latest LSF or CRC-valid packet at the host tap; any destination; CAN-filtered; per LSF/packet; only with an open M17 host session | MEASURED, device-level |
+| zero-length KISS stream frame | end-of-reception marker for every call end (EOS normal; no EOS = abnormal, cause inferred) | end MEASURED, cause INFERRED |
+| forwarded location VD | raw bytes only, VD v1 only, `RX_META.location_vd` flag, no radio timestamp | DECLARED by the sender |
+
+The Gateway's `devstatus.py` still parses 69/74 bytes and ignores the 93-byte tail. Open on the firmware side: a CAN-squelch caveat that may suppress the 0-byte frame (unconfirmed).

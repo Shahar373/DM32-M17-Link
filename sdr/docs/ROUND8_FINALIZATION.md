@@ -32,11 +32,24 @@ reception stays experimental. Hardware performance: **Not verified**.
 | Voice+data streams | Claimed handled over `SimTransport` (SIMULATION). Whether the real firmware sets `RX_META.location_vd` for stream-borne positions: **Not verified** |
 | Duplicates | 30 s window by VD id; the SDR path reports `vd_repeat` instead of dropping (default mode drops). Different mechanisms, same Gateway meaning |
 
-**Written firmware answers (asked of the firmware/integration session, Round 8):** `last_rx_age_ms`, `rxack_age_ms`, `last_rx_src` scope,
-zero-length KISS stream frames, radio-side timestamps, `location_vd` for stream positions. **Status when this document was written: no written
-answer received.** Until they arrive, these statements are labelled *Not verified (firmware answer pending)* in the matrix and the semantics
-doc, and the SDR receiver does not interpret a 0-byte stream frame at all (it is not an input of the SDR path). When the answers come,
-update: `GATEWAY_FACING_SEMANTICS.md` §7 (age basis), `BACKEND_INTEROPERABILITY_MATRIX.md` round-8 table, and this section.
+**Written firmware answers** (firmware/integration session, message of Round 8; the document is `docs/post-rc1/SDR_INTERFACE_ANSWERS.md` on
+branch `feature/inbound-position` = PR #59, not yet on develop, so it is cited by name and not linked). The session says it read the source
+and **executed nothing on a radio**; the RadioFoundry tree is not in this repository, so I could confirm that the document exists and what it
+says, **not** the source citations behind it. Incorporated, with that label:
+
+| Question | Answer (firmware session) | Where used |
+|---|---|---|
+| F2 status | A location VD is forwarded as raw bytes (RAW packet on KISS port 1 and 0, CRC-valid, unencrypted, CAN filter, host session open; `RX_META.location_vd` flags it). The roadmap wording is stale. No typed position event is planned; parsing is host-side (PR #59). The firmware sends **VD location v1 only** | semantics §1; matrix |
+| Radio timestamp on a forwarded packet | **None.** Receive time must stay a host time | semantics §7 |
+| `last_rx_age_ms`, `rxack_age_ms` | radio `hal_millis` capture stamp minus the clock when GET_DEVICE is answered; cable/host latency not included; `0xFFFFFFFF` unknown | semantics §7 |
+| `last_rx_src` | source of the latest LSF or CRC-valid packet that reached the host tap; destination never examined; CAN-filtered; per LSF/packet, not per stream frame; only while an M17-personality host session is open (the firmware's own code comment says otherwise: wrong) | matrix |
+| Zero-length stream frame | end-of-reception marker for **every** call end; lost-before-EOS = 0-byte frame without a preceding EOS (cause INFERRED); FN gaps may be frames the radio did not forward. Caveat, unconfirmed: with CAN squelch on the marker may not be sent | semantics §4 |
+
+Consequences for this repository: the SDR receiver is unaffected (it never sees these frames), but the DM32 half of the Gateway-facing
+semantics for `tail_unknown` and loss class is now defined (INFERRED, not MEASURED). The CAN-squelch caveat is a possible firmware defect
+that needs a host test in the RF tree; it is the firmware session's, **not verified here**. Merge window: the firmware session merges #55, #50, #51,
+#53, #56, #59, #60 one at a time; this PR (#62) changes no file they own, but `docs/INDEX.md` conflicts are possible only if it were touched
+(it is not).
 
 Three times, kept apart (full table in `GATEWAY_FACING_SEMANTICS.md` §7): **host reception time** (HOST, derived), **firmware observation
 time** (MEASURED at the radio, relative age only, meaning unverified), **GPS fix time** (DECLARED by the sender; absent in VD v1 and META GNSS).
@@ -77,7 +90,7 @@ semantics identical except the listed ones; voice has no DM32 counterpart (`rx_v
 
 ## 5. Remaining software-only blockers
 
-1. Firmware written answers (section 2) outstanding.
+1. The firmware answers are source-read only (not executed on a radio); the CAN-squelch 0-byte-frame caveat is open on their side.
 2. Gateway PR #23 not on develop: the real-Gateway tests are optional until it merges (section 1).
 3. The Gateway DM32 path maps no signal quality (`RX_META` -> `RxFrame.signal`), no voice, and `devstatus.py` ignores the 93-byte tail of
    `GET_DEVICE`: Gateway/firmware-owned, listed, not changed here.

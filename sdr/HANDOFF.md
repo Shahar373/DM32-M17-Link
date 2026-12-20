@@ -147,5 +147,5 @@ Template from `docs/development/PARALLEL_SESSIONS.md`. The other sessions runnin
 
 * **Owned files:** `sdr/` only (voice.py units, modem.py `vd_repeat`/`units`, corpus + `compare_backends.py`, tests, docs, `.github/workflows/sdr-modem-ci.yml` job `gateway-integration`).
 * **Done:** PR #58 merged (86e8a4b); combined Gateway 03efe8f tests for both Codec 2 modes; explicit frame units; corpus QA command; PR #59 reviewed; matrix and semantics updated. Details: `sdr/docs/ROUND8_FINALIZATION.md`.
-* **Open:** firmware written answers (last_rx_age_ms, rxack_age_ms, last_rx_src, 0-byte stream frames); switch the `gateway-integration` checkout to develop when PR #23 merges; hardware validation.
+* **Open:** the firmware answers arrived (source-read, not executed; incorporated); the CAN-squelch 0-byte-frame caveat is theirs; switch the `gateway-integration` checkout to develop when PR #23 merges; hardware validation.
 * **Do not:** change AIR_SLACK without hardware evidence; enable the coherent receiver by default; touch firmware/ or gateway/.
