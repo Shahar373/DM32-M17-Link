@@ -29,3 +29,17 @@ PYTHONPATH=sdr:host/sdk/python python sdr/corpus/make_corpus.py --write-iq DIR  
 The files are not committed (size); the generator is deterministic for a given numpy/C-core build and the per-file SHA-256 is
 informational only (floating point may differ between platforms); the decoded events are what is compared.
 Labels: SYNTHETIC. Not a measurement of any radio or of the Pluto.
+
+## System-QA command: SDR path vs DM32 host path (Round 8)
+
+```bash
+M17LINK_VGW_DIR=<gateway/ of a feature/gateway checkout, 03efe8f or newer> \
+  PYTHONPATH=sdr:host/sdk/python python sdr/corpus/compare_backends.py [--json out.json] [--cases text_clean,ack_ok]
+```
+
+For each case the SDR decodes the synthetic IQ; the same wire facts then go through the real Gateway DM32 backend (`_on_vd_in`/`_on_vd_ack`,
+observer dictionaries as the Gateway's `hostmsg` builds them); both Gateway frames are compared. Exit 0 = no unexpected difference (19 frames:
+text clean/impaired/Hebrew/retry, ACK 0/1/2, position v1), 1 = a difference outside the explained list, 2 = no Gateway tree (never a skip).
+Voice cases are reported as `DM32_UNSUPPORTED`, SMS as `OTHER_PATH`, silence and the carrier as `NO_FRAME_BOTH`. Label: SIMULATION; the DM32
+side is the Gateway's host path fed by dictionaries, not a radio. The explained differences are listed in the script and in
+`../docs/BACKEND_INTEROPERABILITY_MATRIX.md` (round 8).
