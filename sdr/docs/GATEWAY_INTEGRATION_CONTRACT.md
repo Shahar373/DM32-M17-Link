@@ -288,3 +288,10 @@ Why: [NOISE_FLOOR_ESTIMATOR.md](NOISE_FLOOR_ESTIMATOR.md). SYNTHETIC/HOST eviden
   See [VOICE_LOSS_METADATA_G3.md](VOICE_LOSS_METADATA_G3.md).
 * `ModemReceiver.feed` processes blocks longer than 0.25 s in slices (a whole file in one block used to lose frames).
 * Backend comparison with the DM32 KISS path: [BACKEND_INTEROPERABILITY_MATRIX.md](BACKEND_INTEROPERABILITY_MATRIX.md).
+
+## 13. Round 6 (contract v1.6, additive, no new field)
+
+* `VoiceAssembler` bounds the frame-number span by the signal time elapsed since the first placed frame (+ `AIR_SLACK` = 12 slots) and never stores
+  a frame outside the span: a corrupted number cannot lengthen a call or grow memory (G-6). Loss fields are unchanged and honest.
+* Gateway `32a04ce` now consumes `vd_repeats`, `text_crc`, `vd_dst` and `voice_rx`; what it still omits is listed in
+  [ROUND6_RECEIVER_AND_GATEWAY.md](ROUND6_RECEIVER_AND_GATEWAY.md) §2. The SDR layer remains a non-owner of retries and receipts.

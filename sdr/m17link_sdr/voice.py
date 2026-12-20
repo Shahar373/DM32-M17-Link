@@ -29,6 +29,7 @@ DT_VOICE_3200, DT_VOICE_1600 = 2, 3
 FRAME_S = 0.040                        # one M17 stream frame
 TRUSTED_JUMP = 125       # frame slots (5 s): the longest outage inside one call that a trusted frame may bridge
 UNTRUSTED_JUMP = 16      # frame slots (0.64 s): how far an untrusted frame may extend the span
+AIR_SLACK = 12           # frame slots (0.48 s) of timing slack on top of the elapsed signal time: events of one input block share a time stamp (<= MAX_BLOCK_S) plus decode latency
 CODEC_BYTES = {3200: 8, 1600: 8}       # bytes per Codec 2 frame
 CODEC_FRAME_S = {3200: 0.020, 1600: 0.040}
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -82,6 +83,7 @@ class VoiceStream:
     end_reason: str = ""
     fec_corrected: list[int] = dataclasses.field(default_factory=list)
     implausible: int = 0                                                    # frames whose number could not be placed
+    t_first: float | None = None                                            # signal time of the frame that started the span
 
     @property
     def span(self) -> int:
@@ -195,16 +197,19 @@ class VoiceAssembler:
             s = self.cur
             fn = int(d.get("fn", 0)) & 0x7FFF
             pay = bytes.fromhex(d.get("payload", ""))
-            if fn in s.frames or (not d.get("trusted") and fn in s.untrusted):
+            trusted = bool(d.get("trusted"))
+            self._place(s, fn, trusted, now)
+            if s.first_fn is None or ((fn - s.first_fn) & 0x7FFF) >= s.span:
+                pass                          # outside the span: counted as implausible, never stored (memory stays bounded by the span)
+            elif fn in s.frames or (not trusted and fn in s.untrusted):
                 s.duplicates += 1
-            elif d.get("trusted"):
+            elif trusted:
                 s.frames[fn] = pay
                 s.untrusted.pop(fn, None)
                 if "fec_corrected" in d:
                     s.fec_corrected.append(int(d["fec_corrected"]))
             else:
                 s.untrusted[fn] = pay
-            self._place(s, fn, bool(d.get("trusted")))
             self._last = now
             self._lost_at = None
             if d.get("eos") and d.get("trusted"):
@@ -216,7 +221,7 @@ class VoiceAssembler:
             self._lost_at = now           # keep it: the next frames may continue it (late entry, same LSF)
 
     @staticmethod
-    def _place(s: VoiceStream, fn: int, trusted: bool) -> None:
+    def _place(s: VoiceStream, fn: int, trusted: bool, now: float | None = None) -> None:
         """Move the stream's frame-number span for one frame. Only a frame whose number is plausible may move it: an untrusted
         frame (doubtful LICH, so possibly a corrupted number) may extend the span by at most ``UNTRUSTED_JUMP`` slots, a trusted
         one by at most ``TRUSTED_JUMP`` (a longer outage is a new call). Before this rule one corrupted number made
@@ -225,14 +230,21 @@ class VoiceAssembler:
             if not trusted:
                 return                        # never start a span on a frame whose number may be garbage
             s.first_fn = s.last_fn = fn
+            s.t_first = now
             return
         ahead = (fn - s.last_fn) & 0x7FFF
         limit = TRUSTED_JUMP if trusted else UNTRUSTED_JUMP
+        room = limit
+        if now is not None and s.t_first is not None:
+            # the whole span can never be longer than the signal time since the first frame (+ slack): chained corrupted numbers,
+            # trusted or not, cannot add up to more than the airtime that really elapsed
+            room = max(int(max(now - s.t_first, 0.0) / FRAME_S) + AIR_SLACK - s.span, 0)
+            limit = min(limit, room)
         if 0 < ahead <= limit:
             s.last_fn = fn
         elif ahead:
             behind = (s.first_fn - fn) & 0x7FFF
-            if 0 < behind < 64 and trusted:
+            if 0 < behind < 64 and behind <= room and trusted:
                 s.first_fn = fn
             s.out_of_order += 1
             if not trusted or ahead > limit:

@@ -71,7 +71,10 @@ always delivered (with an informational `duplicate` flag). A radio re-acknowledg
 restart (§4), is the Gateway's. **Not verified:** that the real firmware's ACK, as transmitted by a radio and received through the
 Pluto, decodes (no radio, no Pluto here); only SDR-generated ACKs and the reference encoder were exercised.
 
-## Validation against the latest Gateway (PR #23 head `9d3864a`, read-only checkout; SIMULATION)
+> **Round 6:** re-run at PR #23 head `32a04ce`; the Gateway wrapper now has `vd_repeats` and maps `text_crc`/`vd_dst` (table below is the
+> `9d3864a` state). See [ROUND6_RECEIVER_AND_GATEWAY.md](ROUND6_RECEIVER_AND_GATEWAY.md).
+
+## Validation against the Gateway (PR #23 head `9d3864a`, read-only checkout; SIMULATION)
 
 Run with `M17LINK_VGW_DIR` set, 10 tests in `sdr/tests/offline_integration/test_gateway_vgw_real.py`:
 

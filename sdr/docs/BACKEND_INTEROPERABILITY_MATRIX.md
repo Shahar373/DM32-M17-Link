@@ -10,6 +10,11 @@ open PR #45), `docs/protocol/M17LINK_VD.md`, `docs/protocol/RELIABLE_MESSAGING.m
 the SDR code at develop `9fc519c` plus this branch. "Gateway today" means what the Gateway code at `9d3864a` maps, not what the
 medium could carry.
 
+> **Round 6 update:** the Gateway was re-read at PR #23 head `32a04ce`. `text_crc`, the VD `DST`, `vd_repeats="report"` and the voice
+> stats (`voice_rx`) are now mapped on the SDR (Pluto/split-SDR) path, so the "not mapped" remarks for the SDR column below describe
+> `9d3864a`; the DM32 column is unchanged. The re-evaluated list, the host-ownership vectors and the `GET_DEVICE` (draft PR #51)
+> comparison are in [ROUND6_RECEIVER_AND_GATEWAY.md](ROUND6_RECEIVER_AND_GATEWAY.md). PR #45 and #46 are merged since.
+
 Legend: **yes** = available and mapped; **wire** = present on the medium but not mapped by the Gateway backend today;
 **partial**; **no** = not available (the field must be `None`/unknown, never invented); **n/v** = not verified on hardware.
 
@@ -43,7 +48,7 @@ Legend: **yes** = available and mapped; **wire** = present on the medium but not
 * **Switchover test that does not need hardware**: both backends are built from one `Capabilities` object; the SDR side now has
   firmware-generated vectors (`sdr/tests/test_firmware_vectors.py`) so the same on-air bytes feed both mappings.
 
-## Scratch check of PR #45 (not merged, not committed)
+## Scratch check of PR #45 (superseded: merged, vectors committed in round 6)
 
 The firmware generator (`sdr/tests/firmware_vectors/gen_reliable_vectors.c`) was rebuilt against the PR #45 head `a469262` in an
 isolated worktree with the host declared as gateway (`m17l_msgr_set_host_owner`): the radio showed the Gateway-form text once and
@@ -52,6 +57,6 @@ logic only; PR #45 is open, so no vectors from it are committed here.
 
 ## Open items (owners)
 
-* Gateway: map `text_crc` and the VD `DST`; pass `vd_repeats="report"` to the receiver (no option exists at `9d3864a`); carry the voice
-  loss evidence (G-3, [VOICE_LOSS_METADATA_G3.md](VOICE_LOSS_METADATA_G3.md)); DM32 backend: read VD type-6 packets for Gateway ids.
+* Gateway (state at `32a04ce`): `text_crc`, VD `DST`, `vd_repeats` and `voice_rx` are done on the SDR path; still open: head/tail loss in
+  `engine.stats.lost`, a duration guard, and the DM32 backend (VD type-6 results, `ackreq`/`text_crc`/`vd_repeat`, `GET_DEVICE`).
 * Firmware/hardware: RSSI calibration meaning, UART latency, whether RC1 images ever set the 0x20 valid bit: all **n/v**.

@@ -53,7 +53,7 @@ def vd(p):
 def test_vectors_come_from_the_firmware_generator_and_cover_the_scenarios():
     names = {p["scenario"] for p in PK}
     assert names >= {"delivery", "lost_ack_then_duplicate_ack", "lost_text_then_retry", "utf8", "broadcast"}
-    assert sum(p["event"] == "ack" for p in PK) >= 4 and sum(p["event"] == "text_retry" for p in PK) == 2
+    assert sum(p["event"] == "ack" for p in PK) >= 4 and sum(p["event"] == "text_retry" for p in PK if not p["scenario"].startswith("host_owned")) == 2
 
 
 @pytest.mark.parametrize("scenario", ["delivery", "lost_ack_then_duplicate_ack", "lost_text_then_retry", "utf8"])
@@ -137,3 +137,43 @@ def test_firmware_acknowledges_the_sdr_gateway_form_text_and_the_sdr_hears_those
     assert {e["vd_dst"] for e in ev} == {call(2561)} and {e["src"] for e in ev} == {call(2818)}
     kw = modem.to_rx_frame_kwargs(ev[0])
     assert kw["kind"] == "ack" and kw["ack_for"] == 0x1234 and kw["ack_result"] == 0 and kw["dst"] == call(2561)
+
+
+# ---- ownership (PR #45/#46 merged): who acknowledges and who retries -----------------------------------------------------------
+CNT = VEC["counters"]
+
+
+def test_host_owned_radio_airs_no_receipt_and_the_sender_radio_keeps_the_retry():
+    """B has a gateway-role host attached (``m17l_msgr_set_host_owner``): it shows the text, counts ``ack_host_owned`` and sends no
+    ACK. The retries on the air come from the *sender radio* A (firmware retry owner); the SDR layer neither acknowledges nor retries."""
+    sc = [p for p in PK if p["scenario"] == "host_owned_radio_text"]
+    assert [p["event"] for p in sc] == ["text", "text_retry", "text_retry"] and {p["from"] for p in sc} == {"A"}   # no ack, ever
+    c = CNT["host_owned_radio_text"]
+    assert c["B_acks_tx"] == 0 and c["B_ack_host_owned"] == 3 and c["B_inbox"] == 1 and c["A_retries"] == 2
+    assert len({p["hex"] for p in sc}) == 1                                  # byte-identical retries
+    ev = [e for e in hear(sc) if e["type"] == "packet"]
+    assert [e.get("vd_repeat", False) for e in ev] == [False, True, True]    # the host sees repeats of one wire id (report mode)
+    assert len({(e["vd_id"], e["vd_crc"]) for e in ev}) == 1
+    assert [e["type"] for e in hear(sc) if e["type"] == "ack"] == []         # nothing acknowledges on the radio side
+
+
+def test_host_owned_radio_does_not_acknowledge_a_gateway_text_either():
+    sc = [p for p in PK if p["scenario"] == "host_owned_gateway_text"]
+    assert sc == []                                                          # the radio put nothing on the air
+    c = CNT["host_owned_gateway_text"]
+    assert c["B_acks_tx"] == 0 and c["B_ack_host_owned"] == 2 and c["B_inbox"] == 1     # shown once; receipts are the host's job
+
+
+def test_radio_owned_receiver_acknowledges_and_counts_the_duplicate():
+    c = CNT["gateway_form_text_to_firmware"]
+    assert c["B_acks_tx"] == 2 and c["B_dup_reacked"] == 1 and c["B_ack_host_owned"] == 0 and c["B_inbox"] == 1
+
+
+def test_sdr_layer_exposes_no_retry_or_receipt_owner_of_its_own():
+    """The SDR never schedules a retry or a receipt: the capability record says the caller owns retries, and the receiver/transmitter
+    classes have no retry/ack-scheduling surface."""
+    import inspect
+    from m17link_sdr import modem_rx
+    for cls in (modem_rx.ModemReceiver, modem_tx.M17Transmitter):
+        names = {n for n, _ in inspect.getmembers(cls) if not n.startswith("_")}
+        assert not {n for n in names if "retry" in n.lower() or n in ("schedule", "resend")}, names
