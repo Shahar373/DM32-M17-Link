@@ -29,9 +29,17 @@ Labels: **SIMULATION** (the handheld is `SimStation.send_location`; nothing was 
 ## Statuses
 
 `valid` (age < `stale_after_s`), `stale`, `lost` (age >= `lost_after_s`), `missing` (nothing received: unavailable). An invalid body
-is never stored, so "invalid" shows only in the counters and the log, never as a position. The track line on the map keeps its
-existing rule of drawing only points with a known fix time, so a DM32 position shows as a marker and in the history table but does
-not extend the polyline: reception time is not the time the position was measured.
+is never stored, so "invalid" shows only in the counters and the log, never as a position. Round 12: the web map now draws the track of a DM32 station as one continuous **dashed** line ordered by *reception* time
+(legend `map.trackByRx`), because the fix time is unknown. The panel shows the Gateway receive time (`pos-rx-time`) and the fix
+time (`pos-fix-time`, "not carried" for v1) separately. Several reports from one radio form one track (browser test, EN desktop /
+HE mobile).
+
+## Native path (PR #59, `m17link.position_rx`)
+
+When the SDK has `PositionReceiver`, `HostMessenger` feeds every event to it and the adapter receives a `position` event
+(`Dm32Backend._on_position`); `fix_valid=False` gives no coordinates; no fix time, validity or accuracy is invented. Without it
+the VD v1 adapter above is used. Both paths pass `tests/integration/test_dm32_location.py` (native: PR #56 + #59 merged in a scratch
+worktree; legacy: this branch). Labels: SIMULATION.
 
 ## Open
 

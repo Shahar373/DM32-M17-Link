@@ -50,3 +50,44 @@ def test_a_voice_frame_is_refused_by_the_dm32_backend_and_says_why(make_cfg):
     assert caps.tx_voice is False and caps.rx_voice is False and caps.voice_modes == ()
     r = asyncio.run(be.transmit(TxFrame("voice", "4X1GW", "4X1ABC", voice_frames=bytes(16), voice_mode=3200)))
     assert r.ok is False and "voice" in r.detail.lower() and "firmware" in r.detail.lower()
+
+
+# ---- Round 12 (P4): offline RX interface of the SDK client; no serial port, no radio, no RF --------------------------------
+def _client_events(raw_frames):
+    """Feed decoded KISS frames to the SDK client's dispatcher and return its events (the real parser, no transport)."""
+    from m17link.client import KissClient
+    c = KissClient.__new__(KissClient)
+    import queue as _q
+    from m17link.client import ClientStats
+    c.stats = ClientStats()
+    c._events = _q.Queue()
+    c._put = c._events.put                                   # the client's own _put drops oldest when full; not needed here
+    out = []
+    for port, payload in raw_frames:
+        c._dispatch(K.Frame(port=port, cmd=K.CMD_DATA, payload=payload))
+    while not c._events.empty():
+        out.append(c._events.get())
+    return out, c.stats
+
+
+def test_zero_length_stream_frame_is_a_loss_marker_not_a_voice_frame():
+    from m17link.client import RxLoss
+    evs, st = _client_events([(K.PORT_STREAM, b"")])
+    assert [type(e) for e in evs] == [RxLoss]
+    assert st.rx_malformed == 0
+
+
+def test_malformed_stream_payloads_are_counted_and_never_delivered():
+    evs, st = _client_events([(K.PORT_STREAM, b"\x01" * 7), (K.PORT_STREAM, b"\x00" * K.LSF_LEN)])
+    assert evs == []
+    assert st.rx_malformed == 2
+
+
+def test_a_received_voice_stream_is_header_then_frames_then_eos():
+    from m17link.bearer import make_lsf
+    from m17link.client import RxLsf, RxStream
+    lsf = make_lsf("4X1ABC", "@ALL", stream=True, data_type=2)
+    frames = K.stream_frames(lsf, [bytes([i]) * 16 for i in range(3)])
+    evs, _ = _client_events([(K.PORT_STREAM, lsf)] + [(K.PORT_STREAM, f) for f in frames])
+    assert [type(e) for e in evs] == [RxLsf] + [RxStream] * 3
+    assert [e.frame.eos for e in evs[1:]] == [False, False, True]

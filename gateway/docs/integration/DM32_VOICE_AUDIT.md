@@ -62,3 +62,10 @@ for stream frames) was found by a test and fixed.
 Stream assembler (frame number gaps -> measured loss, EOS -> tail known), TX encoder and pacing, capability-driven UI (already
 capability-driven for text), line rules for TX. All additive; the simulated DM32 (`simfixture`) gets a stream source first so the
 assembler can be tested before any hardware.
+
+## 8. Offline RX interface checks (Round 12, P4)
+
+`tests/unit/test_dm32_voice_interface.py` drives the real SDK client parser (no port, no radio; HOST): a **zero-length stream frame is
+a loss marker** (`RxLoss`), not voice; a stream payload of the wrong size or with a bad LSF is counted `rx_malformed` and never
+delivered; a received stream is header (`RxLsf`), frames (`RxStream`), the last one with `eos`. Whether the DM32 firmware forwards
+a voice stream at all, and how long a session is retained, stays a firmware item (K45). Digital voice TX remains separately scoped.
