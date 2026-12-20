@@ -74,10 +74,10 @@ jobs:
           path: sdr-ci-results/
 
   gateway-integration:
-    # The SDR modem against the REAL Gateway of PR #23 (feature/gateway, 03efe8f or newer), read only. PR #23 is not on develop yet, so
+    # The SDR modem against the REAL Gateway (develop, PR #23 merged), read only.
     # the ordinary sdr-modem job SKIPS these tests (a skip is visible in its -rs summary); here they are MANDATORY
     # (M17LINK_REQUIRE_REAL=1: a missing Gateway tree or any skip is a failure). Informational, not a required check, so it cannot
-    # block develop while the Gateway branch moves. Once PR #23 is merged, change the checkout ref to develop and make it required.
+    # block develop while the Gateway code moves. Making it a required check is a repository setting, not changed here.
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     continue-on-error: true
@@ -86,7 +86,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: feature/gateway
+          ref: develop
           path: _gateway
       - uses: actions/setup-python@v5
         with:
