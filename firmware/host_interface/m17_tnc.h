@@ -161,6 +161,11 @@ typedef struct {
      * packet can never overwrite a stream's result, and a queue-full event is never a result */
     uint8_t stream_id, stream_result, stream_refusal, stream_drops;
     uint8_t packet_id, packet_result, packet_refusal;
+    bool packet_any;                 /* a host packet result exists (packet_id wraps through 0, so it cannot say this) */
+    /* the latest host packet's message identity, when it is an M17Link VD message (RAW, magic 0xD1): type and id as the host
+     * wrote them (the radio never rewrites them), valid for packet_id. 0 type: not a VD message */
+    uint8_t packet_vd_type, pend_vd_type;
+    uint16_t packet_vd_id, pend_vd_id;
     bool draining;
     uint32_t drain_zero_fill;
 #if M17L_GW_META

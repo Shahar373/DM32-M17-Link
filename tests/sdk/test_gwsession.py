@@ -16,8 +16,8 @@ from m17link import kiss as K  # noqa: E402
 from m17link.tnc_sim import SimConfig, SimulatedTNC  # noqa: E402
 
 # The same vector tests/unit/test_m17link_role.c checks byte for byte against the firmware encoder
-GOLD = ('01007f01020d0100001b7f0000a1b2c3d4000009c40000000100000002000000030000000400000005000000060000000700'
-        '000008000000090000000a0000000b000300020102030005')
+GOLD = ('0101ff01020d0100001b7f0000a1b2c3d4000009c40000000100000002000000030000000400000005000000060000000700'
+        '000008000000090000000a0000000b000300020102030005070800011234011234aabbccddeeff00000320')
 
 
 class Clock:
@@ -76,9 +76,13 @@ def test_golden_record_parses_and_repacks():
     assert s.counters["tx_streams"] == 5 and s.counters["err_protocol"] == 11
     assert (s.role_switches, s.rights_dropped) == (3, 2)
     assert s.receipt_owner == "host" and s.link_name == "degraded" and s.link_why == 3 and s.host_role_lost == 5
+    assert s.last_host_packet == {"packet_id": 7, "result": 8, "refusal": 0, "vd_type": 1, "vd_id": 0x1234}
+    assert s.last_receipt == {"acked_id": 0x1234, "result": 1, "src": 0xAABBCCDDEEFF, "age_ms": 800}
     again = G.pack_record(s.valid, s.role, s.auth, G.F_SESSION | G.F_BUSY | G.F_RX, s.host_role, s.caps,
                           s.last_rx_src, s.last_rx_age_ms, s.counters, s.role_switches, s.rights_dropped,
-                          s.ack_owner, s.link, s.link_why, s.host_role_lost)
+                          s.ack_owner, s.link, s.link_why, s.host_role_lost,
+                          (s.host_pkt_id, s.host_pkt_result, s.host_pkt_refusal, s.host_pkt_vd_type, s.host_pkt_vd_id),
+                          (s.rxack_result, s.rxack_id, s.rxack_src, s.rxack_age_ms))
     assert again.hex() == GOLD
 
 
@@ -173,3 +177,28 @@ def test_the_documented_vectors_are_the_tested_vectors():
     doc = (ROOT / "docs/protocol/GATEWAY_SESSION_V1.md").read_text()
     assert GOLD in doc and GOLD[:G.REC_CORE * 2] in doc
     assert len(GOLD) // 2 == G.REC_LEN
+    assert GOLD[:G.REC_OWNER * 2] in doc          # the 74-byte form an older radio sends
+
+
+def test_a_74_byte_record_leaves_the_identity_unknown():
+    s = G.parse_record(bytes.fromhex(GOLD)[:G.REC_OWNER])
+    assert s.receipt_owner == "host" and s.last_host_packet is None and s.last_receipt is None
+
+
+def test_the_host_message_id_is_preserved_and_a_refusal_is_reported():
+    tnc, ck = make()
+    vd = bytes([0xD1, 1, 1, 0x12, 0x34, 2]) + b"hi"
+    assert device(tnc).last_host_packet is None                 # nothing sent yet
+    tnc._tx_packet(tnc._lsf("@ALL", False, 1), b"\x00" + vd)    # not armed: refused, and the id is still reported
+    p = device(tnc).last_host_packet
+    assert p["vd_type"] == 1 and p["vd_id"] == 0x1234 and p["result"] == 6 and p["refusal"] == 1
+    arm(tnc)
+    tnc._tx_packet(tnc._lsf("@ALL", False, 1), b"\x00" + vd)
+    p2 = device(tnc).last_host_packet
+    assert p2["result"] == 8 and p2["vd_id"] == 0x1234 and p2["packet_id"] == p["packet_id"] + 1   # queued, not "aired"
+    tnc._tx_packet(tnc._lsf("@ALL", False, 1), b"\x00hello")                                   # not a VD message
+    assert device(tnc).last_host_packet["vd_type"] == 0
+    tnc.hear_ack(0xAB, 0x1234, 0)
+    ck.t += 2.0
+    r = device(tnc).last_receipt
+    assert r["acked_id"] == 0x1234 and r["result"] == 0 and r["src"] == 0xAB and 1900 <= r["age_ms"] <= 2100

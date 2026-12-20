@@ -307,10 +307,12 @@ int main(void)
 
     /* 14. GET_DEVICE record: a fixed vector shared with tests/sdk/test_gwsession.py (docs/protocol/GATEWAY_SESSION_V1.md) */
     {
-        static const char GOLD[] = "01007f01020d0100001b7f0000a1b2c3d4000009c40000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b000300020102030005";
+        static const char GOLD[] = "0101ff01020d0100001b7f0000a1b2c3d4000009c40000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b000300020102030005070800011234011234aabbccddeeff00000320";
         m17l_gwstat_t g;
         memset(&g, 0, sizeof g);
-        g.valid = M17L_GWS_V_SESSION | M17L_GWS_V_CHANNEL | M17L_GWS_V_LAST_RX | M17L_GWS_V_COUNTERS | M17L_GWS_V_INHIBIT | M17L_GWS_V_HOSTROLE | M17L_GWS_V_OWNER;
+        g.valid = M17L_GWS_V_SESSION | M17L_GWS_V_CHANNEL | M17L_GWS_V_LAST_RX | M17L_GWS_V_COUNTERS | M17L_GWS_V_INHIBIT | M17L_GWS_V_HOSTROLE | M17L_GWS_V_OWNER | M17L_GWS_V_HOSTTX | M17L_GWS_V_RXACK;
+        g.host_pkt_id = 7; g.host_pkt_result = 8; g.host_pkt_refusal = 0; g.host_pkt_vd_type = 1; g.host_pkt_vd_id = 0x1234;
+        g.rxack_result = 1; g.rxack_id = 0x1234; g.rxack_src = 0xAABBCCDDEEFFull; g.rxack_age_ms = 800;
         g.ack_owner = M17L_OWNER_HOST; g.link = M17L_LINK_DEGRADED; g.link_why = M17L_LINKWHY_MISMATCH | M17L_LINKWHY_INHIBIT; g.host_role_lost = 5;
         g.role = M17L_DEVROLE_GATEWAY; g.auth = M17L_AUTH_ARMED; g.session = true; g.channel_busy = true; g.rx_active = true;
         g.host_role = 1; g.caps = 0x1B7F; g.last_rx_src = 0xA1B2C3D4u; g.last_rx_age_ms = 2500;
@@ -322,11 +324,16 @@ int main(void)
         CHECK(m17l_gwstat_encode(&g, rec, sizeof rec) == M17L_GWREC_LEN);
         char hex[2 * M17L_GWREC_LEN + 1];
         for (size_t i = 0; i < M17L_GWREC_LEN; i++) snprintf(hex + 2 * i, 3, "%02x", rec[i]);
+        if (getenv("M17L_PRINT_GOLD")) printf("GOLD %s\n", hex);
         CHECK(strcmp(hex, GOLD) == 0);
         m17l_gwstat_t d;
         CHECK(m17l_gwstat_decode(rec, M17L_GWREC_LEN, &d) && d.role == g.role && d.auth == g.auth && d.caps == g.caps &&
               d.last_rx_src == g.last_rx_src && d.err_protocol == 11 && d.rights_dropped == 2 && d.tx_streams == 5);
         CHECK(d.ack_owner == M17L_OWNER_HOST && d.link == M17L_LINK_DEGRADED && d.link_why == 3 && d.host_role_lost == 5 && (d.valid & M17L_GWS_V_OWNER));
+        CHECK((d.valid & M17L_GWS_V_HOSTTX) && d.host_pkt_id == 7 && d.host_pkt_result == 8 && d.host_pkt_vd_type == 1 && d.host_pkt_vd_id == 0x1234);
+        CHECK((d.valid & M17L_GWS_V_RXACK) && d.rxack_result == 1 && d.rxack_id == 0x1234 && d.rxack_src == 0xAABBCCDDEEFFull && d.rxack_age_ms == 800);
+        /* an older radio (74 bytes: ownership, no identity block): identity is UNKNOWN */
+        CHECK(m17l_gwstat_decode(rec, M17L_GWREC_OWNER, &d) && (d.valid & M17L_GWS_V_OWNER) && !(d.valid & (M17L_GWS_V_HOSTTX | M17L_GWS_V_RXACK)));
         CHECK(!m17l_gwstat_decode(rec, M17L_GWREC_CORE - 1, &d));                /* too short for even the first record */
         /* an older radio sends the first 69 bytes: the ownership block is UNKNOWN, not zero shown as a value */
         CHECK(m17l_gwstat_decode(rec, M17L_GWREC_CORE, &d) && !(d.valid & M17L_GWS_V_OWNER) && d.role == g.role);
@@ -334,6 +341,35 @@ int main(void)
         { uint8_t big[M17L_GWREC_LEN + 8]; memset(big, 0xEE, sizeof big); memcpy(big, rec, M17L_GWREC_LEN);
           CHECK(m17l_gwstat_decode(big, sizeof big, &d) && d.host_role_lost == 5); }
         rec[0] = 2; CHECK(!m17l_gwstat_decode(rec, M17L_GWREC_LEN, &d));         /* unknown version: never guessed */
+    }
+
+    /* 16. message identity: a receipt addressed to this station is reported with the id it acknowledges; others are not */
+    {
+        m17l_gwstat_t g = status();
+        CHECK(!(g.valid & M17L_GWS_V_RXACK));       /* nothing yet: UNKNOWN, not zero */
+        P.tnc.cfg.own_src = 0x0000A1B2C3D4ull;
+        uint8_t lsf16[30] = {0}, td[16];
+        const uint64_t me = P.tnc.cfg.own_src, peer = 0x00000000AABBCCull;
+        for (unsigned i = 0; i < 6; i++) { lsf16[i] = (uint8_t)(me >> (40 - 8 * i)); lsf16[6 + i] = (uint8_t)(peer >> (40 - 8 * i)); }
+        td[0] = 0x00; td[1] = 0xD1; td[2] = 6; td[3] = 0; td[4] = 0x00; td[5] = 0x09; td[6] = 3;
+        td[7] = 0x12; td[8] = 0x34; td[9] = 1;                                         /* acked 0x1234, result DUP */
+        uint16_t c = m17kiss_crc16(td + 1, 9);
+        td[10] = (uint8_t)(c >> 8); td[11] = (uint8_t)c;
+        m17l_port_rx_packet(&P, lsf16, td, 12);
+        g = status();
+        CHECK((g.valid & M17L_GWS_V_RXACK) && g.rxack_id == 0x1234 && g.rxack_result == 1 && g.rxack_src == peer);
+        td[10] ^= 0x55;                                                                /* bad CRC: ignored */
+        td[8] = 0x99;
+        m17l_port_rx_packet(&P, lsf16, td, 12);
+        g = status();
+        CHECK(g.rxack_id == 0x1234);
+        td[8] = 0x34; td[10] ^= 0x55;
+        lsf16[5] ^= 0xFF;                                                                /* for another station: ignored */
+        td[8] = 0x77; c = m17kiss_crc16(td + 1, 9); td[10] = (uint8_t)(c >> 8); td[11] = (uint8_t)c;
+        m17l_port_rx_packet(&P, lsf16, td, 12);
+        g = status();
+        CHECK(g.rxack_id == 0x1234);
+        CHECK(!m17l_port_armed(&P));                                                   /* reading identity never grants TX */
     }
 
     printf("test_m17link_role: %d checks, %d failures; sizeof(m17l_role_t)=%zu sizeof(m17l_gwstat_t)=%zu\n", checks, fails,

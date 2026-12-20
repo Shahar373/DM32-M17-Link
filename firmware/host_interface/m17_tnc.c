@@ -101,8 +101,27 @@ static void packet_result(m17_tnc_t *t, uint8_t result, uint8_t refusal)
 {
     set_result(t, result, refusal);
     t->packet_id++;
+    t->packet_any = true;
     t->packet_result = result;
     t->packet_refusal = refusal;
+    t->packet_vd_type = t->pend_vd_type;      /* the identity of the packet this result is for */
+    t->packet_vd_id = t->pend_vd_id;
+    t->pend_vd_type = 0;
+    t->pend_vd_id = 0;
+}
+
+/* M17Link VD header (M17LINK_VD.md 1): 0xD1, type, flags, id(2). A RAW packet whose data starts so carries a message id */
+static void note_vd(m17_tnc_t *t, const uint8_t *head, size_t nhead, const uint8_t *data, size_t len)
+{
+    const uint8_t *body = nhead ? data : (len ? data + 1 : data);
+    size_t n = nhead ? len : (len ? len - 1 : 0);
+    uint8_t ptype = nhead ? head[0] : (len ? data[0] : 0xFF);
+    t->pend_vd_type = 0;
+    t->pend_vd_id = 0;
+    if (ptype == 0x00 && n >= 5 && body[0] == 0xD1) {
+        t->pend_vd_type = body[1];
+        t->pend_vd_id = (uint16_t)((body[3] << 8) | body[4]);
+    }
 }
 
 /* a new stream transaction (its LSF): its result is NONE until it ends */
@@ -213,6 +232,7 @@ static uint32_t packet_ms(size_t type_and_data_len)
 static void tx_packet(m17_tnc_t *t, const uint8_t lsf[30], const uint8_t *head, size_t nhead,
                       const uint8_t *data, size_t len)
 {
+    note_vd(t, head, nhead, data, len);
     if (!tx_allowed(t, TX_PACKET, M17L_CAP_TX_PACKET, packet_ms(nhead + len), lsf)) return;
     if (t->hal.tx_packet && t->hal.tx_packet(t->hal.ctx, lsf, head, nhead, data, len)) {
         t->c.tx_bursts++;
