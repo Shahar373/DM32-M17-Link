@@ -55,4 +55,32 @@ composite (HOST); there is no hardware number.
 
 ## Endurance
 
-60-minute normal endurance on the fixed composite: see the section "Endurance result" appended below when finished.
+60-minute normal endurance (real time, every safety limit unchanged, 2 % air loss each way, 10 Gateway restarts, 5 cable
+removals, 4 radio reboots; HOST/SIMULATION; `g5b_evidence/endurance_fix_60min.json`):
+
+| | Before (PR #44 acceptance, original Gateway) | After (this head) |
+|---|---|---|
+| handheld → Gateway delivered | 22 / 60 (57 presented) | **59 / 60** (1 UNKNOWN), ack latency p50 1.3 s, p95 6.8 s, max 7.3 s |
+| Gateway inbound duplicates | 0 | 0 |
+| Gateway → handheld acknowledged | 67 / 68 | **58 / 68**, the other 10 stay QUEUED |
+
+The 10 QUEUED are **not a delivery failure of the radio path**: they wait with `budget_reserved`. With the unchanged default of
+120 transmissions per hour and a 10 % reserve for urgent messages, normal traffic stops at 108 per hour. Before the fix the Gateway
+sent only 22 receipts; now it sends one receipt per handheld text (about 59), so receipts plus 58 texts plus repeats reach the
+hourly cap. Raising the budget was **not** done (a safety limit). Operators with a bidirectional rate of about one message per
+minute each way need a higher `max_tx_per_hour` set deliberately; this is a configuration decision, recorded as K50.
+One handheld text ended UNKNOWN (3 air packets were lost by injection; not analysed further here).
+Duplicate re-ack on the firmware side: 1; handheld inbox duplicates: 1 (the radio's 12-entry ring).
+
+Resource use: RSS 56 → 131 MB (+2.1 MB in the second half), CPU mean 5 %.
+
+## PR #44 suite on this tree
+
+`tests/system_integration` (without my two diagnostic files) on the composite with the fixed Gateway, 12 min 50 s, HOST/SIMULATION:
+**165 passed, 2 skipped, 2 failed**. Both failures are expected consequences, neither is a hidden defect:
+
+1. `test_g5.py::test_handheld_texts_at_a_normal_pace…` is a **strict XPASS** (the defect is fixed, so the strict xfail is red on
+   purpose). Its owner (PR #44) must delete the marker and the line in `EXPECTED_XFAIL.txt`; this branch did not edit PR #44.
+2. `test_paths.py::test_b_voice_is_an_unavailable_interface…` asserts `caps.rx_location is False`. Since Round 11/12 the DM32 backend
+   reports `rx_location` true when the radio advertises RX_PACKET (F2 position forwarding), so that assertion is outdated; voice
+   TX/RX stay false. To be updated by the PR #44 owner.
