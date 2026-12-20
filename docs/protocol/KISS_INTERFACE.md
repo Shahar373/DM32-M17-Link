@@ -246,6 +246,12 @@ The bit tells the host what the radio does about [reliable messaging](RELIABLE_M
 
 It says nothing about the far station, and it changes nothing on the air.
 
+### 2.7 Device status (capability DEVICE_STATUS, bit 13; post-RC1, experimental)
+
+`GET_DEVICE` (0x0A) returns a read-only record: the operator's device role, the authorization of host TX, session state,
+the channel, the last received station, counters and errors. It changes nothing in the radio and a role never authorizes
+TX. Layout, rules and the capability matrix: [GATEWAY_SESSION_V1.md](GATEWAY_SESSION_V1.md).
+
 ## 3. Safety rules the TNC must enforce (firmware requirements)
 
 1. It powers up **disarmed**, and any data frame is dropped and counted as `tx_refused`. Arming cannot be done from
