@@ -32,8 +32,7 @@ reception stays experimental. Hardware performance: **Not verified**.
 | Voice+data streams | Claimed handled over `SimTransport` (SIMULATION). Whether the real firmware sets `RX_META.location_vd` for stream-borne positions: **Not verified** |
 | Duplicates | 30 s window by VD id; the SDR path reports `vd_repeat` instead of dropping (default mode drops). Different mechanisms, same Gateway meaning |
 
-**Written firmware answers** (firmware/integration session, message of Round 8; the document is `docs/post-rc1/SDR_INTERFACE_ANSWERS.md` on
-branch `feature/inbound-position` = PR #59, not yet on develop, so it is cited by name and not linked). The session says it read the source
+**Written firmware answers** (firmware/integration session; now on develop: [SDR_INTERFACE_ANSWERS.md](../../docs/post-rc1/SDR_INTERFACE_ANSWERS.md); the position interface: [INBOUND_POSITION.md](../../docs/protocol/INBOUND_POSITION.md), PR #59 merged). The session says it read the source
 and **executed nothing on a radio**; the RadioFoundry tree is not in this repository, so I could confirm that the document exists and what it
 says, **not** the source citations behind it. Incorporated, with that label:
 
