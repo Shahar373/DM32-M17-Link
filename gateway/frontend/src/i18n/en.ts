@@ -65,7 +65,7 @@ export const en = {
   'map.window': 'Showing', 'map.nowLabel': 'now', 'map.replay': 'Track replay', 'map.points': '{n} points',
   'map.replayHint': 'Select a time with the slider or press play', 'map.export': 'Export track', 'map.stations': 'Stations',
   'map.showStation': 'Show {c} on the map', 'map.noFix': 'No fix', 'map.noFixSince': 'no GPS fix for {d}',
-  'map.fix': 'Fix', 'map.lastUpdate': 'Last fix', 'map.coords': 'Coordinates', 'map.fromGw': 'From gateway', 'map.speed': 'Speed',
+  'map.fix': 'Fix', 'map.lastUpdate': 'Last fix', 'map.rxTime': 'Received by the Gateway', 'map.fixNotCarried': 'not sent by the radio', 'map.trackByRx': 'dashed: placed by reception time', 'map.coords': 'Coordinates', 'map.fromGw': 'From gateway', 'map.speed': 'Speed',
   'map.altitude': 'Altitude', 'map.accuracy': 'Accuracy', 'map.noFixFrom': 'GPS fix lost', 'map.fixTime': 'Fix time',
   'map.noPositions': 'No positions received yet.',
   // messages

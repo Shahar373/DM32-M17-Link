@@ -24,7 +24,7 @@ function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }
 
-export interface TrackLine { id: string; color: string; points: [number, number][] }
+export interface TrackLine { id: string; color: string; points: [number, number][]; byReception?: boolean }
 
 interface Props {
   stations: StationPos[];
@@ -104,7 +104,7 @@ export function MapView({ stations, gateway, selected, onSelect, tracks = [], re
     g.clearLayers();
     for (const tr of tracks) {
       if (tr.points.length < 2) continue;
-      g.addLayer(L.polyline(tr.points, { color: tr.color, weight: tr.id === selected ? 3.5 : 2, opacity: tr.id === selected || !selected ? 0.9 : 0.45 }));
+      g.addLayer(L.polyline(tr.points, { color: tr.color, weight: tr.id === selected ? 3.5 : 2, opacity: tr.id === selected || !selected ? 0.9 : 0.45, dashArray: tr.byReception ? '6 6' : undefined }));
     }
   }, [tracks, selected]);
 

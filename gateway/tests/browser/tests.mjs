@@ -719,6 +719,34 @@ test('DM32 93-byte record (desktop English, SIMULATED): size, identity block unk
   } finally { await be.stop(); }
 });
 
+for (const v of [{ name: 'desktop English', lang: 'en', ctx: {}, nf: /not sent by the radio/i, rx: /Received by the Gateway/i },
+                 { name: 'mobile Hebrew', lang: 'he', ctx: { ...devices['Pixel 5'] }, nf: /המכשיר לא שלח/, rx: /התקבל בשער/ }]) {
+  test(`DM32 GPS (${v.name}, SIMULATED): reports through the KISS adapter make one continuous station track; receive time is separate from the fix time`, async () => {
+    const be = await startBackend({ extra: ['--dm32', '--dm32-fw', 'roles'] });
+    try {
+      const pts = ['32.0853,34.7818', '32.0861,34.7826,25', '32.0870,34.7835'];
+      for (const q of pts) { await apiCall(be.base, 'POST', '/radio/dm32/sim', { action: 'location', value: q }); await sleep(1200); }
+      await until(async () => { const tr = await apiCall(be.base, 'GET', '/tracks/4X1ABC'); return (tr.points ?? tr.track ?? tr ?? []).length >= 3; }, 'three reports stored as one track', 20000);
+      const pos = (await apiCall(be.base, 'GET', '/positions')).stations.find((x) => x.station_id === '4X1ABC');
+      assert(pos.position && pos.position.fix_known === false && pos.position.fix_time == null && pos.position.accuracy_m == null, `nothing invented: ${JSON.stringify(pos.position)}`);
+      assert(pos.position.rx_time > 0 && pos.status === 'valid', 'the receive time is known and the position is current');
+      assert(Math.abs(pos.position.lat - 32.0870) < 1e-4, 'the last report is the current position');
+      const p = await page({ lang: v.lang, ctx: v.ctx });
+      await p.goto(be.base + '/map');
+      await p.locator('.m17-pin[data-station="4X1ABC"]').waitFor({ state: 'attached' });
+      await p.locator('[data-testid="map-stations"] li[data-station="4X1ABC"] button').click();
+      await p.getByTestId('station-panel').waitFor();
+      const panel = await p.getByTestId('station-panel').innerText();
+      assert(v.rx.test(panel), `receive time row: ${panel}`);
+      assert(v.nf.test(await p.getByTestId('pos-fix-time').innerText()), 'the fix time says the radio sent none');
+      assert((await p.getByTestId('pos-rx-time').innerText()).trim().length > 2, 'receive time shown');
+      await until(async () => (await p.locator('path.leaflet-interactive[stroke-dasharray]').count()) >= 1, 'one dashed track line (placed by reception time)', 15000);
+      assert(p.errors.length === 0, `page errors: ${p.errors.join('; ')}`);
+      await close(p);
+    } finally { await be.stop(); }
+  });
+}
+
 test('DM32 incomplete answers and older firmware (desktop English, SIMULATED): unknown, never a default or a fake online state', async () => {
   const be = await startBackend({ extra: ['--dm32', '--dm32-fw', 'roles'] });
   try {

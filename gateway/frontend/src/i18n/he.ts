@@ -58,7 +58,7 @@ export const he: Record<Key, string> = {
   'map.window': 'מוצג', 'map.nowLabel': 'עכשיו', 'map.replay': 'הפעלה חוזרת של מסלול', 'map.points': '{n} נקודות',
   'map.replayHint': 'בחרו זמן במחוון או לחצו על הפעלה', 'map.export': 'ייצוא מסלול', 'map.stations': 'תחנות',
   'map.showStation': 'הצגת {c} במפה', 'map.noFix': 'אין קליטת GPS', 'map.noFixSince': 'אין קליטת GPS כבר {d}',
-  'map.fix': 'קליטה', 'map.lastUpdate': 'מיקום אחרון', 'map.coords': 'קואורדינטות', 'map.fromGw': 'מהשער', 'map.speed': 'מהירות',
+  'map.fix': 'קליטה', 'map.lastUpdate': 'מיקום אחרון', 'map.rxTime': 'התקבל בשער', 'map.fixNotCarried': 'המכשיר לא שלח', 'map.trackByRx': 'קו מקווקו: ממוקם לפי זמן הקליטה', 'map.coords': 'קואורדינטות', 'map.fromGw': 'מהשער', 'map.speed': 'מהירות',
   'map.altitude': 'גובה', 'map.accuracy': 'דיוק', 'map.noFixFrom': 'קליטת GPS אבדה', 'map.fixTime': 'זמן המיקום',
   'map.noPositions': 'עדיין לא התקבלו מיקומים.',
   'msg.sub': 'הודעות טקסט ב־M17 ובגשר הטלגרם', 'msg.search': 'חיפוש בהודעות', 'msg.direction': 'כיוון',

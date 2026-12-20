@@ -150,7 +150,7 @@ export function Dashboard() {
                 <dt>{t('st.position')}</dt><dd><PosChip status={lp.status} pos={p} /></dd>
                 <dt>{t('map.coords')}</dt><dd><Ltr>{p.lat.toFixed(5)}, {p.lon.toFixed(5)}</Ltr></dd>
                 <dt>{t('map.fromGw')}</dt><dd><Ltr>{fmtDist(p.distance_m)} · {fmtBearing(p.bearing_deg)}</Ltr></dd>
-                <dt>{t('map.fixTime')}</dt><dd>{fmtTime(p.time, locale)} <span className="text-faint">({fmtAgo(p.time, t)})</span></dd>
+                <dt>{p.fix_known ? t('map.fixTime') : t('map.rxTime')}</dt><dd>{fmtTime(p.time, locale)} <span className="text-faint">({fmtAgo(p.time, t)})</span></dd>
               </dl>
             );
           })() : <Empty>{t('map.noPositions')}</Empty>}

@@ -56,6 +56,16 @@ class Dm32SimBackend(Dm32SerialBackend):
             r.dev_mode = value
         elif action == "inhibit":
             self.world.set_inhibit(bool(value))
+        elif action == "location":
+            # the field handheld sends one VD location packet ("lat,lon[,alt_m]"); nothing is estimated or filled in
+            parts = str(value or "").split(",")
+            if len(parts) not in (2, 3):
+                raise ValueError("location needs 'lat,lon' or 'lat,lon,alt_m'")
+            field = (self.cfg.field.station or "").upper()
+            st = self.world.station(field) if field else None
+            if st is None:
+                raise ValueError("no field handheld is configured")
+            st.send_location(float(parts[0]), float(parts[1]), int(float(parts[2])) if len(parts) == 3 else None)
         elif action == "poll_fast":
             self.DEVICE_POLL_S = max(0.2, float(value or 5.0))
         else:

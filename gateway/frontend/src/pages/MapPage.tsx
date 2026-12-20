@@ -78,11 +78,14 @@ export default function MapPage() {
 
   const lines: TrackLine[] = useMemo(() => Object.entries(tracks).map(([id, pts]) => ({
     id, color: colorOf[id] ?? '#22d3ee',
-    points: pts.filter((p) => p.fix_known !== false && Number.isFinite(p.lat) && Number.isFinite(p.lon)).map((p) => [p.lat, p.lon] as [number, number]),
+    // one continuous track per station; a position whose radio sent no fix time is placed by the time the Gateway received it
+    // and the line is dashed so it is never read as a measured GPS time series
+    points: pts.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon)).map((p) => [p.lat, p.lon] as [number, number]),
+    byReception: pts.some((p) => p.fix_known === false),
   })), [tracks, colorOf]);
 
   // replay over the selected station's track
-  const selTrack = useMemo(() => (selected ? (tracks[selected] ?? []).filter((p) => p.fix_known !== false) : []), [tracks, selected]);
+  const selTrack = useMemo(() => (selected ? (tracks[selected] ?? []) : []), [tracks, selected]);
   useEffect(() => { setReplayIdx(null); setPlaying(false); }, [selected, qs]);
   const playRef = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -207,6 +210,8 @@ function StationDetails({ s }: { s: StationPos }) {
       <dt>{t('st.position')}</dt><dd><PosChip status={s.status} pos={p} /></dd>
       {!p ? (<><dt>{t('map.fix')}</dt><dd className="text-warn">{t('map.noFix')}</dd></>) : (<>
         <dt>{t('map.lastUpdate')}</dt><dd>{fmtTime(p.time, locale)} <span className="text-faint">({fmtAgo(p.time, t)})</span></dd>
+        <dt>{t('map.rxTime')}</dt><dd data-testid="pos-rx-time">{p.rx_time != null ? fmtTime(p.rx_time, locale) : '—'}</dd>
+        <dt>{t('map.fixTime')}</dt><dd data-testid="pos-fix-time">{p.fix_known && p.fix_time != null ? fmtTime(p.fix_time, locale) : <span className="text-warn">{t('map.fixNotCarried')}</span>}</dd>
         <dt>{t('map.coords')}</dt><dd><Ltr>{p.lat.toFixed(5)}, {p.lon.toFixed(5)}</Ltr></dd>
         <dt>{t('map.fromGw')}</dt><dd><Ltr>{fmtDist(p.distance_m)} · {fmtBearing(p.bearing_deg)}</Ltr></dd>
         <dt>{t('map.speed')}</dt><dd><Ltr>{fmtSpeed(p.speed_mps)}{p.course_deg != null ? ` · ${fmtNum(p.course_deg)}°` : ''}</Ltr></dd>
