@@ -73,3 +73,32 @@ logic only; PR #45 is open, so no vectors from it are committed here.
 | Last station heard | per event `src` | `last_rx_src`, `last_rx_age_ms` | DM32: MEASURED, device-level, any destination |
 | Counters / errors | receiver counters | rx/tx counters, six error counters since power-up | DM32 cumulative, not per call |
 | Per-reception signal | `level_dbfs`, CNR | none (RX_META is separate, bit 10) | not comparable |
+
+## Round 8: against Gateway 03efe8f, the GET_DEVICE age fields, and the F2 position interface
+
+Verified by `sdr/corpus/compare_backends.py` (SIMULATION: the real Gateway DM32 backend's `_on_vd_in` / `_on_vd_ack` fed with the observer
+dictionaries that `hostmsg._handle_vd` builds; the SDK parse of wire bytes from a real DM32 is *not* exercised) on the 18-case corpus:
+
+| Gateway frame field | Pluto SDR path | DM32 host path | Result |
+|---|---|---|---|
+| text: `src dst text vd_id ackreq text_crc vd_repeat` | filled | filled | **identical** (clean, impaired, Hebrew, retry pair) |
+| ack: `ack_for ack_result` (0 ok / 1 dup / 2 rejected) | filled | filled | **identical** |
+| ack: `vd_id` (wire id of the ACK), `text_crc` | filled | not set | explained difference |
+| position v1: `lat lon alt protocol fix_time` | filled | filled | **identical** (the SDR event spells `latitude`/`longitude`; the Gateway reads both) |
+| position v1: `fix_valid` | not present | `true` (legacy map contract) | explained: neither carries a fix flag |
+| `signal` (RSSI/SNR/level) | MEASURED from IQ | empty `SignalReport` (RX_META not mapped) | explained, DM32 `signal_quality=False` |
+| `rx_time` | SDR block clock (host) | host wall clock at delivery (host) | explained, both HOST; neither a radio time |
+| `can`, raw `payload` | filled | not forwarded | explained |
+| voice (`voice_frames`, loss stats) | filled, 3200 and 1600 | **none** (`rx_voice=False`) | DM32 unsupported |
+| plain SMS | VD observer path n/a | radio text path (`_on_in`) | not compared |
+
+`GET_DEVICE` (PR #53) fields against Gateway-facing semantics, with the firmware session's written answers (source-read, **not executed on a radio**):
+
+| Field | Meaning (firmware answer) | Class |
+|---|---|---|
+| `last_rx_age_ms`, `rxack_age_ms` | radio capture stamp vs the moment GET_DEVICE is answered; cable/host latency excluded; `0xFFFFFFFF` unknown | MEASURED at the radio, relative |
+| `last_rx_src` | source of the latest LSF or CRC-valid packet at the host tap; any destination; CAN-filtered; per LSF/packet; only with an open M17 host session | MEASURED, device-level |
+| zero-length KISS stream frame | end-of-reception marker for every call end (EOS normal; no EOS = abnormal, cause inferred) | end MEASURED, cause INFERRED |
+| forwarded location VD | raw bytes only, VD v1 only, `RX_META.location_vd` flag, no radio timestamp | DECLARED by the sender |
+
+The Gateway's `devstatus.py` still parses 69/74 bytes and ignores the 93-byte tail. Open on the firmware side: a CAN-squelch caveat that may suppress the 0-byte frame (unconfirmed).

@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: MIT
+# SIMULATION profile for the Raspberry Pi "oldsdr": the gateway runs against the built-in simulator. No radio, no SDR,
+# no RF, no real Telegram. Use it to install and exercise the whole gateway (web UI, API, queue, Telegram mock, G16
+# simulator sessions, the 12 h endurance runner) on the Pi's own CPU before any hardware step.
+# Label of everything it produces: SIMULATION.
+
+[gateway]
+callsign = "SHAHAR-2"               # the gateway's own (source) callsign
+name = "oldsdr lab"
+data_dir = "/var/lib/m17link-gateway/vehicle"
+
+[server]
+host = "127.0.0.1"
+port = 8480
+static_dir = "/opt/m17link-gateway/current/web"
+
+[radio]
+backend = "simulator"
+receiver = "baseline"
+frequency_hz = 431850000
+can = 0
+tx_enabled = false                  # same as the shipped example: the simulator needs no physical TX switch
+arm_timeout_s = 600
+max_tx_seconds = 10.5
+min_tx_gap_s = 1.0
+max_tx_per_hour = 120
+max_airtime_s_per_hour = 360
+
+
+[messaging]
+max_text_bytes = 800
+ttl_s = 3600
+max_attempts = 3                    # bounded retries apply to addressed messages only; no automatic repeat of a broadcast SMS
+queue_limit = 200
+urgent_reserve = 0.1
+hold_queued_after_restart = true
+
+[telegram]
+enabled = true
+mode = "mock"                       # "live" needs token_file; switch only when you decide to (PL-14 first with the mock)
+# token_file = "/etc/m17link-gateway/vehicle-telegram.token"   # chmod 600; never in Git
+allowed_users = []
+admin_users = []
+
+# [[telegram.routes]]
+# chat_id = 0                        # your own chat id
+# station = "SHAHAR-1"               # the DM32's callsign (remote)
+
+[location]
+sharing_enabled = false
+
+[security]
+auth_required = true
+token_file = "/var/lib/m17link-gateway/vehicle/tokens.json"
+
+[autonomy]
+enabled = false

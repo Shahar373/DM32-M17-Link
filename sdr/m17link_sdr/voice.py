@@ -31,8 +31,17 @@ TRUSTED_JUMP = 125       # frame slots (5 s): the longest outage inside one call
 UNTRUSTED_JUMP = 16      # frame slots (0.64 s): how far an untrusted frame may extend the span
 MAX_LEAD = 3125          # frame slots (125 s): a first heard frame number beyond this is not read as 'the head of the call was lost'
 AIR_SLACK = 12           # frame slots (0.48 s) of timing slack on top of the elapsed signal time: events of one input block share a time stamp (<= MAX_BLOCK_S) plus decode latency
-CODEC_BYTES = {3200: 8, 1600: 8}       # bytes per Codec 2 frame
-CODEC_FRAME_S = {3200: 0.020, 1600: 0.040}
+CODEC2_FRAME_BYTES = 8                 # one Codec 2 frame (3200 bit/s: 20 ms; 1600 bit/s: 40 ms) is 64 bits in both modes
+CODEC_FRAME_S = {3200: 0.020, 1600: 0.040}                  # airtime of one CODEC 2 frame
+STREAM_FRAME_BYTES = {3200: 16, 1600: 8}                    # payload bytes of one M17 STREAM frame (always 40 ms of air)
+
+
+def units(mode: int) -> dict:
+    """The two frame units of a voice event, spelled out (they differ by a factor of two in 3200 mode). Every ``frames_*``
+    count, ``fill`` entry and ``duration_s`` of a voice event is in M17 STREAM frames; ``codec_hex`` is Codec 2 payload."""
+    return {"frames_unit": "m17_stream_frame", "stream_frame_s": FRAME_S, "stream_frame_bytes": STREAM_FRAME_BYTES[mode],
+            "codec2_frame_bytes": CODEC2_FRAME_BYTES, "codec2_frame_s": CODEC_FRAME_S[mode],
+            "codec2_frames_per_stream_frame": STREAM_FRAME_BYTES[mode] // CODEC2_FRAME_BYTES}
 REPO = pathlib.Path(__file__).resolve().parents[2]
 GOLDEN = REPO / "tools" / "audio-lab" / "audiolab" / "golden_vectors.json"
 

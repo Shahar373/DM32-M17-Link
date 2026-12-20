@@ -141,3 +141,11 @@ Template from `docs/development/PARALLEL_SESSIONS.md`. The other sessions runnin
 - **Open:** F2 answer from the firmware session (questions sent); PR #53 is open (offsets from its document); real USB block timing (decides whether 12 slots can shrink).
 - **Not verified:** all hardware.
 - **Hot files touched:** none outside `sdr/`.
+
+
+## Round 8 hand-off (finalization)
+
+* **Owned files:** `sdr/` only (voice.py units, modem.py `vd_repeat`/`units`, corpus + `compare_backends.py`, tests, docs, `.github/workflows/sdr-modem-ci.yml` job `gateway-integration`).
+* **Done:** PR #58 merged (86e8a4b); combined Gateway 03efe8f tests for both Codec 2 modes; explicit frame units; corpus QA command; PR #59 reviewed; matrix and semantics updated. Details: `sdr/docs/ROUND8_FINALIZATION.md`.
+* **Open:** the firmware answers arrived (source-read, not executed; incorporated); the CAN-squelch 0-byte-frame caveat is theirs; switch the `gateway-integration` checkout to develop when PR #23 merges; hardware validation.
+* **Do not:** change AIR_SLACK without hardware evidence; enable the coherent receiver by default; touch firmware/ or gateway/.
