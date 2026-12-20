@@ -42,6 +42,7 @@ from .client import KissClient, RxLoss, RxLsf, RxPacket, RxStream
 from .transport import SimTransport, Transport, TransportError
 
 OUTBOX_MAX = 32
+RECEIPT_OWED_MAX = 32         # receipts we owe, waiting for the operator: a separate bound (R-SDK-4)
 HISTORY_MAX = 1000
 HISTORY_SCHEMA = 2      # the history file's layout (Messenger.save)
 
@@ -110,6 +111,29 @@ class MessengerError(RuntimeError):
     pass
 
 
+@dataclass(frozen=True)
+class AckEvent:
+    """A receipt addressed to this station (hook on_ack). result: 0 stored, 1 duplicate, 2 rejected, as on the wire.
+    local: the outgoing message it delivered, None when it matched nothing (a duplicate, a refusal, an unknown id)."""
+    peer: str
+    acked: int
+    result: int
+    dup: bool
+    local: int | None
+    via: str
+
+
+@dataclass(frozen=True)
+class VdEvent:
+    """Any M17Link VD message heard (hook on_vd), before the Messenger's own filtering. dst: the addressed station
+    ("" for a broadcast or none). dup: a repeat of a slot already seen in the same transmission."""
+    peer: str
+    dst: str
+    msg: V.Message
+    dup: bool
+    via: str
+
+
 @dataclass
 class HostMessage:
     local: int
@@ -127,6 +151,7 @@ class HostMessage:
     error: str = ""
     unread: bool = False
     acked: int = -1             # kind "receipt": the wire id it acknowledges
+    ack_result: int = 0         # kind "receipt": the result on the wire (V.ACK_OK, ACK_DUP, ACK_REJECT)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -204,8 +229,18 @@ class Messenger:
 
     # ---- events ----------------------------------------------------------------------------------------------------
     def on(self, kind: str, fn: Callable) -> None:
-        """kinds: message_in, message_state, progress, connection, station, error"""
+        """kinds: message_in, message_state, progress, connection, station, error, ack, vd.
+        ack: fn(AckEvent), every receipt heard for this station, duplicates and refusals included (R-SDK-3).
+        vd:  fn(VdEvent), every M17Link message heard, before any filtering (R-SDK-3). Observation only."""
         self._listeners.setdefault(kind, []).append(fn)
+
+    def on_ack(self, fn: Callable) -> None:
+        """fn(AckEvent): a receipt addressed to us arrived. result is the wire value (0 stored, 1 duplicate, 2 rejected)."""
+        self.on("ack", fn)
+
+    def on_vd(self, fn: Callable) -> None:
+        """fn(VdEvent): any M17Link VD message heard, with the sender, the LSF destination and the duplicate flag."""
+        self.on("vd", fn)
 
     def _emit(self, kind: str, *args) -> None:
         for fn in self._listeners.get(kind, []):
@@ -296,8 +331,11 @@ class Messenger:
                 "label": "SIMULATION" if self.simulated else "radio"}
 
     # ---- the outbox: compose, then the operator submits ----------------------------------------------------------------
-    def compose(self, dst: str, text: str, receipt: bool = True, status_code: int = 0) -> int:
-        """Put a message in the outbox (state queued). Nothing is transmitted until submit()."""
+    def compose(self, dst: str, text: str, receipt: bool = True, status_code: int = 0, wire_id: int | None = None) -> int:
+        """Put a message in the outbox (state queued). Nothing is transmitted until submit().
+
+        wire_id: the host chooses the message id on the wire (1..65535; R-SDK-1). Reusing an id is how a host repeats a
+        message (the peer's duplicate filter keeps one copy); the caller then owns the retries. None: the next free id."""
         dst = dst.strip().upper()
         addr = encode_callsign(dst)
         raw = text.encode("utf-8")
@@ -305,16 +343,39 @@ class Messenger:
             raise MessengerError("write the text first")
         if len(raw) > V.TEXT_MAX:
             raise MessengerError(f"too long: {V.TEXT_MAX} bytes at most ({len(raw)})")
-        if sum(m.state in (State.QUEUED, State.SUBMITTED) for m in self.messages) >= OUTBOX_MAX:
+        self._check_wire(wire_id)
+        if self._outbox_count() >= OUTBOX_MAX:
             raise MessengerError(f"the outbox is full ({OUTBOX_MAX})")
         receipt = receipt and addr != V.BROADCAST
         m = self._new("out", dst if addr != V.BROADCAST else "@ALL", text, State.QUEUED,
                       kind="status" if status_code else "text", receipt=receipt)
         m.via = "packet"
-        m.wire_id = self._wire()
+        m.wire_id = wire_id if wire_id is not None else self._wire()
         m.acked = status_code if status_code else -1
         self._changed(m)
         return m.local
+
+    @staticmethod
+    def _check_wire(wire_id: int | None) -> None:
+        if wire_id is not None and not (isinstance(wire_id, int) and 1 <= wire_id <= 0xFFFF):
+            raise MessengerError("the wire id is 1..65535")
+
+    def _outbox_count(self) -> int:
+        """Messages the operator composed and has not sent; receipts we owe are counted separately (R-SDK-4)."""
+        return sum(m.state in (State.QUEUED, State.SUBMITTED) and m.kind != "receipt" for m in self.messages)
+
+    def compose_ack(self, dst: str, acked: int, result: int = V.ACK_OK, wire_id: int | None = None) -> int:
+        """Queue a receipt for message `acked` from `dst` with an explicit result on the wire: 0 stored, 1 duplicate,
+        2 rejected (R-SDK-2). Like every transmission it waits for submit()."""
+        dst = dst.strip().upper()
+        encode_callsign(dst)
+        if not (isinstance(acked, int) and 0 <= acked <= 0xFFFF):
+            raise MessengerError("the acknowledged id is 0..65535")
+        if result not in (V.ACK_OK, V.ACK_DUP, V.ACK_REJECT):
+            raise MessengerError("the receipt result is 0 (stored), 1 (duplicate) or 2 (rejected)")
+        self._check_wire(wire_id)
+        r = self._queue_receipt(dst, acked, result, wire_id)
+        return r.local
 
     def submit(self, local: int) -> None:
         """The operator's explicit decision to transmit this message (or receipt) through the radio."""
@@ -432,7 +493,7 @@ class Messenger:
     def _transmit(self, m: HostMessage, now: float) -> None:
         dst = m.peer
         if m.kind == "receipt":
-            payload = V.Message.ack(m.acked, V.ACK_OK, id=m.wire_id, dst=encode_callsign(dst)).encode()
+            payload = V.Message.ack(m.acked, m.ack_result, id=m.wire_id, dst=encode_callsign(dst)).encode()
             ptype = VD_RAW
         elif m.receipt or m.kind == "status":
             msg = V.Message.status(m.acked, m.text, id=m.wire_id) if m.kind == "status" else \
@@ -530,17 +591,22 @@ class Messenger:
     def _handle_vd(self, src: int, lsf_dst: int, msg: V.Message, dup: bool, via: str) -> None:
         target = msg.dst if msg.flags & V.F_DST else lsf_dst
         peer = decode_callsign(src)
+        self._emit("vd", VdEvent(peer, decode_callsign(target) if target not in (0, V.BROADCAST) else "", msg, dup, via))
         if msg.type == V.ACK:
-            if dup or target != self.own_addr:
+            if target != self.own_addr:
                 return
             acked, result = msg.as_ack()
-            for m in self.messages:
-                if m.direction == "out" and m.wire_id == acked and m.peer in (peer, "@ALL") and \
-                        result != V.ACK_REJECT and m.state in (State.SENT, State.SENDING):
-                    m.state = State.DELIVERED
-                    self.stats.rx_acks += 1
-                    self._changed(m)
-                    return
+            hit = None
+            if not dup:
+                for m in self.messages:
+                    if m.direction == "out" and m.wire_id == acked and m.peer in (peer, "@ALL") and \
+                            result != V.ACK_REJECT and m.state in (State.SENT, State.SENDING):
+                        m.state = State.DELIVERED
+                        self.stats.rx_acks += 1
+                        hit = m
+                        self._changed(m)
+                        break
+            self._emit("ack", AckEvent(peer, acked, result, dup, hit.local if hit is not None else None, via))
             return
         if msg.type in (V.BATTERY, V.LOCATION, V.TELEMETRY, V.STATUS):
             self._heard(peer, msg)
@@ -560,10 +626,23 @@ class Messenger:
         self._incoming(src, text, "status" if msg.type == V.STATUS else "text", via, ack, msg.id)
         if ack and self.send_receipts and target == self.own_addr:
             # the receipt waits in the outbox like any transmission: the operator submits it
-            r = self._new("out", peer, f"receipt for #{msg.id}", State.QUEUED, kind="receipt")
-            r.acked = msg.id
-            r.wire_id = self._wire()
-            self._changed(r)
+            self._queue_receipt(peer, msg.id, V.ACK_OK, None)
+
+    def _queue_receipt(self, peer: str, acked: int, result: int, wire_id: int | None) -> HostMessage:
+        """A receipt we owe. Bounded (RECEIPT_OWED_MAX): when the operator ignores them the oldest ones expire as
+        CANCELLED, so they can neither grow without limit nor take the operator's outbox slots (R-SDK-4)."""
+        owed = [x for x in self.messages if x.kind == "receipt" and x.state == State.QUEUED]
+        while len(owed) >= RECEIPT_OWED_MAX:
+            old = owed.pop(0)
+            old.state = State.CANCELLED
+            old.error = "expired: the receipt was not sent before newer ones arrived"
+            self._changed(old)
+        r = self._new("out", peer, f"receipt for #{acked}", State.QUEUED, kind="receipt")
+        r.acked = acked
+        r.ack_result = result
+        r.wire_id = wire_id if wire_id is not None else self._wire()
+        self._changed(r)
+        return r
 
     def _incoming(self, src: int, text: str, kind: str, via: str, ack: bool, wire: int) -> None:
         peer = decode_callsign(src)
@@ -776,6 +855,7 @@ class SimRadio(SimulatedTNC):
         self._due: deque = deque()                         # (time, kind, args)
         self._wire = 100
         self.link_down = False
+        self.reply_result = V.ACK_OK                      # what the peer answers to a receipt request (tests: DUP, REJECT)
 
     # what the operator does on the radio
     def confirm(self) -> bool:
@@ -817,7 +897,7 @@ class SimRadio(SimulatedTNC):
         except V.VDError:
             return
         if m.flags & V.F_ACKREQ:
-            ack = V.Message.ack(m.id, V.ACK_OK, id=self._next(), dst=encode_callsign(self.own))
+            ack = V.Message.ack(m.id, self.reply_result, id=self._next(), dst=encode_callsign(self.own))
             self._due.append((self.clock() + self.reply_delay, "voice", ack))
 
     def tick(self) -> None:
