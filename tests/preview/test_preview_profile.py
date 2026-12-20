@@ -35,7 +35,7 @@ def _profiles():
 
 
 # m17link-preview-next is the RC1 Preview plus post-RC1 fixes (docs/phase27a/HEBREW_NOTIFICATION_BUG.md)
-PREVIEW_FAMILY = ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable", "m17link-preview-reliable-dataonly", "m17link-preview-reliable-roles")
+PREVIEW_FAMILY = ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable", "m17link-preview-reliable-dataonly", "m17link-preview-reliable-roles", "m17link-preview-combined")
 NEXT = ["CONFIG_M17LINK_OWN_M17_INBOX=y", "CONFIG_M17LINK_GW_META=y", "CONFIG_M17LINK_POSREP=y",
         "CONFIG_M17LINK_RX_HOLD=y", "CONFIG_M17LINK_HOST_TX_IDLE=y", "CONFIG_M17LINK_STARTUP_TONE=y"]
 
@@ -127,6 +127,13 @@ def test_roles_is_a_separate_experimental_profile():
     assert sorted(set(rl) - set(ro)) == ["M17LINK_PROFILE=m17link-preview-reliable"]
     for p in ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable"):
         assert "CONFIG_M17LINK_ROLE" not in " ".join(_vars(p))
+
+
+def test_combined_is_roles_plus_dataonly_and_nothing_else():
+    """the tracked integration-candidate profile (docs/post-rc1/MEMORY_AND_COMBINED_RECIPE.md): reliable + roles + DATA ONLY"""
+    ro, co = _vars("m17link-preview-reliable-roles"), _vars("m17link-preview-combined")
+    assert sorted(set(co) - set(ro)) == ["CONFIG_M17LINK_DATAONLY=y", "M17LINK_PROFILE=m17link-preview-combined"]
+    assert sorted(set(ro) - set(co)) == ["M17LINK_PROFILE=m17link-preview-reliable-roles"]
 
 
 def test_dataonly_is_a_separate_experimental_profile():

@@ -129,6 +129,8 @@ CONFIG_M17LINK_HOST_TX_IDLE=y CONFIG_M17LINK_STARTUP_TONE=${M17LINK_STARTUP_TONE
 	# Experimental (overlay 1670, docs/post-rc1/APL_FIRMWARE_POLICY.md): m17link-preview-reliable plus the DATA ONLY application
 	# layer's receiver (APL fragments reassembled in one RAM slot, acknowledged by packet). In no other profile
 	m17link-preview-reliable-dataonly) echo "$(vars m17link-preview-reliable | sed 's/M17LINK_PROFILE=m17link-preview-reliable/M17LINK_PROFILE=m17link-preview-reliable-dataonly/') CONFIG_M17LINK_DATAONLY=y" ;;
+	# Integration candidate (branch integration/rc2-candidate only, docs/post-rc1/MEMORY_AND_COMBINED_RECIPE.md): reliable + roles + DATA ONLY
+	m17link-preview-combined) echo "$(vars m17link-preview-reliable-roles | sed 's/M17LINK_PROFILE=m17link-preview-reliable-roles/M17LINK_PROFILE=m17link-preview-combined/') CONFIG_M17LINK_DATAONLY=y" ;;
 	# The same with the radio's HTTP status server kept over PPP (/status and /api/view, which the gateway, Studio and
 	# the SDK read): no web control (/ws), rigctld, SNMP, TFTP, mDNS or control station, and one TCP connection
 	# (Phase 16C owner decision: one client at a time; measured −1,480 B RAM, −524 B flash, stack unchanged)

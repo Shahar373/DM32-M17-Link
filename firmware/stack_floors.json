@@ -179,6 +179,21 @@
    "start": 664,
    "start-up": 1512,
    "ui": 608
+  },
+  "m17link-preview-combined": {
+   "audio": 1588,
+   "dmr": 676,
+   "dmrrf": 404,
+   "gps": 956,
+   "host": 1196,
+   "input": 364,
+   "irq": 1464,
+   "prvIdleTask": 88,
+   "prvTimerTask": 500,
+   "radio": 704,
+   "start": 664,
+   "start-up": 1512,
+   "ui": 608
   }
  },
  "radiofoundry_commit": "56417e3ea1660122d5911e94bd4f761efbc46b74",
