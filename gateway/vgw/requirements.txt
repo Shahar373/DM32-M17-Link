@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+# Runtime dependencies of the M17Link vehicle gateway. All have aarch64 / cp311+ wheels or are pure Python.
+fastapi>=0.110,<1
+uvicorn>=0.29,<1
+pydantic>=2.5,<3
+numpy>=1.24,<3
+pyserial>=3.5,<4
+python-multipart>=0.0.9
+websockets>=12,<18
+# Optional, only for the Pluto backends (libiio comes from the OS: apt install libiio0 python3-libiio):
+# pyadi-iio>=0.0.17

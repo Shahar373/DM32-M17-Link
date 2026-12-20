@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: MIT
+# M17Link vehicle gateway: example configuration for the Raspberry Pi (/etc/m17link-gateway/vehicle-gateway.toml).
+# Validate with:  m17link-vgw check-config --config /etc/m17link-gateway/vehicle-gateway.toml
+# No secret belongs in this file: only paths to files that hold secrets (mode 600, owner m17gw).
+
+[gateway]
+callsign = "N0CALL"                 # the gateway's own callsign: every transmission carries it
+name = "M17Link Gateway"
+data_dir = "/var/lib/m17link-gateway/vehicle"   # a sub-directory: the Phase 10 gateway owns /var/lib/m17link-gateway/gateway.sqlite3
+# latitude = 31.0                   # fixed gateway position for distance/bearing (optional)
+# longitude = 35.0
+
+[server]
+host = "127.0.0.1"                  # use the Tailscale address (100.x.y.z) to reach it remotely; never a public port
+port = 8480
+static_dir = "/opt/m17link-gateway/current/web"
+
+[radio]
+backend = "simulator"               # simulator | pluto | split_sdr | dm32
+receiver = "baseline"               # SDR receive path: baseline (Decoder, default) | modem (ModemReceiver + AFC,
+                                    # opt-in until SDR-PL-01..05 pass; falls back to baseline on any failure)
+frequency_hz = 433475000
+can = 0
+tx_enabled = false                  # physical TX needs this AND an administrator arming it at run time
+arm_timeout_s = 600
+max_tx_seconds = 10.5
+max_voice_tx_seconds = 31.0
+min_tx_gap_s = 1.0
+max_tx_per_hour = 120               # transmissions in any 60 minutes
+max_airtime_s_per_hour = 360        # seconds on air in any 60 minutes (10 %); both budgets survive a restart
+
+[radio.pluto]
+uri = "usb:"                        # or "ip:192.168.2.1"
+sample_rate = 1000000
+rx_gain_db = 40.0
+rx_gain_mode = "slow_attack"
+tx_attenuation_db = -30.0           # start low; raise only with a dummy load / measured setup
+# Frequency corrections (per unit, measured; 0 = not calibrated). Sign convention, the same as m17link_sdr
+# calibration (SDR handoff G8):  rx_lo = frequency - lo_offset + rx_freq_correction_hz,
+#                                tx_lo = frequency + tx_freq_correction_hz
+#   rx_freq_correction_hz = + the measured RX error (the offset_total_hz a known-good on-frequency signal shows)
+#   tx_freq_correction_hz = - the measured TX error (how far above the channel the Pluto lands, negated)
+# One lab Pluto once needed +3600 Hz on TX: hardware-specific, never a default, do not copy it.
+tx_freq_correction_hz = 0
+rx_freq_correction_hz = 0
+lo_offset_hz = 100000              # |offset| + 12.5 kHz must stay inside 80% of sample_rate/2
+rx_rf_bandwidth_hz = 200000         # analog filter; stays 200 kHz until SDR-PL-04 is measured (RF_BANDWIDTH_REVIEW)
+tx_rf_bandwidth_hz = 200000
+max_tx_iq_mb = 256                  # refuse a burst whose IQ would need more memory (30 s voice at 1 MS/s = 242 MB)
+
+[radio.split_sdr]
+rx_source = "sdrconnect"            # sdrconnect | soapy | file | synthetic (TX is the Pluto above)
+rx_args = ""
+rx_sample_rate = 250000
+rx_lo_offset_hz = 50000
+
+[radio.dm32]
+port = "/dev/ttyUSB0"
+baudrate = 115200
+
+[messaging]
+max_text_bytes = 800
+ttl_s = 3600                        # a queued message expires after this (the sender is told)
+max_attempts = 3
+queue_limit = 200                   # new messages are refused (429 queue_full) beyond this
+urgent_reserve = 0.1                # 10 % of both TX budgets only for messages marked urgent
+hold_queued_after_restart = true
+
+[telegram]
+enabled = true
+mode = "mock"                       # "live" needs token_file
+# token_file = "/etc/m17link-gateway/vehicle-telegram.token"   # chmod 600, owner m17gw
+allowed_users = []                  # Telegram user ids allowed to send to the radio
+admin_users = []                    # may also /arm and /disarm
+
+# [[telegram.routes]]
+# chat_id = 123456789
+# station = "4X1ABC"                # default destination for text and voice from this chat
+# forward_text = true
+# forward_voice = true
+# forward_location = true
+# stations = []                     # radio -> this chat: [] = all stations
+
+[location]
+sharing_enabled = false             # Telegram live location stays off until enabled
+moving_interval_s = 15
+stationary_interval_s = 60
+stale_after_s = 90
+lost_after_s = 180
+live_period_s = 28800
+
+[voice]
+max_seconds = 30
+codec_mode = 3200                   # 3200 (RC1 plays it natively) or 1600
+ttl_s = 1800
+queue_limit = 20
+
+[security]
+auth_required = true
+token_file = "/var/lib/m17link-gateway/vehicle/tokens.json"   # hashes only; written by the service and `token create`
+
+[retention]
+messages_days = 90
+positions_days = 30
+voice_days = 14
+max_db_mb = 512
+min_free_disk_mb = 500
+
+[autonomy]
+# G16 autonomous session: OFF. Even when enabled, a session starts only by an administrator's explicit activation
+# (web app or Telegram /autonomy), for a bounded time, and ends at any doubt. Unattended transmission through a
+# physical radio (pluto, split_sdr, dm32) is NOT authorized and is refused in code, whatever this section says.
+enabled = false
+max_session_h = 12
+radio_down_s = 120
+max_consecutive_tx_failures = 3
+max_airtime_s_per_session = 1800
+max_voice_per_hour = 3
+voice_admin_only = true
+stop_callsigns = []                 # e.g. ["4X1ABC"]: an M17 SMS "STOP" from these sets the TX inhibit (stop only)
+stop_words = ["STOP", "עצור"]
+report_every_min = 60
+max_temp_c = 80
+min_free_disk_mb = 200
+max_clock_jump_s = 300
+resume_after_reboot = false         # true is refused: a restart always ends the session

@@ -1,0 +1,670 @@
+# SPDX-License-Identifier: MIT
+"""Dm32SerialBackend: a second DM32 running M17Link firmware as the gateway's radio, over its serial link (the CH340
+programming cable, UART0 115200 8N1, KISS + the M17Link control extension).
+Status: IMPLEMENTED for text over the Phase 10 adapter; SIMULATION_VERIFIED against the Phase 10 virtual radios
+(``m17link.peer_sim``); HARDWARE_UNVERIFIED (the host TNC has never run against a real radio, HW-D1).
+
+It reuses the Phase 10 gateway's :class:`m17link_gateway.radio.RadioAdapter` unchanged: exclusive serial ownership
+with the shared M17Link device lock, capability discovery at every connection, stale-status detection, reconnection,
+the persisted VD wire id, and the rule that the gateway never arms the radio. The radio transmits only after its
+own operator answers "Host TX?" on the keypad; ``device_tx_ready`` reports that, and the gateway asks the radio to
+show the question (``request_arm``) at most every 30 s while traffic waits.
+
+Channel occupancy comes from the radio's own report (firmware F1, PR #25: GET_STATUS valid bit 0x20, profile
+``m17link-preview-next``). RC1 firmware does not report it, so the channel is unknown and **the gateway does not
+transmit through an RC1 radio** (G1: unknown is never clear).
+
+The serial line is also the radio's PTT line. ``line.py`` keeps the gateway silent while the radio sends on its own
+(a forwarded call, an inbound message) and polls slowly otherwise (PR #26 VOICE_OVER_CABLE §5–6).
+
+What this backend still reports as unavailable rather than pretending (DM32_GATEWAY_CONTRACT.md): RSSI/SNR per frame
+(F3 RX_META is not read yet), frequency/channel control, voice streams through this adapter, location reports.
+"""
+from __future__ import annotations
+
+import asyncio
+import os
+import threading
+import time
+
+from ...aio import wait_within
+from ...config import Config
+from ..base import (Capabilities, ChannelState, Identity, RadioBackend, RadioError, RxFrame, SignalReport, TxFrame,
+                    TxResult)
+from . import devstatus
+from .line import LineConfig, LineState, LineWatch, decide
+from .session import SessionPolicy, SessionTracker
+
+ARM_REQUEST_EVERY_S = 30.0
+
+
+class Dm32SerialBackend(RadioBackend):
+    kind = "dm32"
+    physical = True
+
+    def __init__(self, cfg: Config, transport_factory=None, describe: str = "", device_simulated: bool = False):
+        """``device_simulated``: the transport leads to a virtual radio (tests, m17link.peer_sim). The adapter then
+        accepts a device that says it is a simulation; the TX gate still applies the physical-radio rules."""
+        super().__init__()
+        self.device_simulated = device_simulated
+        self.cfg = cfg
+        self._factory = transport_factory
+        self._describe = describe
+        self.adapter = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._pump: threading.Thread | None = None
+        self._stop = threading.Event()
+        self._lock = threading.RLock()
+        self._pending: dict[int, asyncio.Future] = {}
+        self._refs: dict[int, str] = {}
+        self._last_arm_req = 0.0
+        self.config_values = {"port": cfg.radio.dm32.port, "baudrate": cfg.radio.dm32.baudrate}
+        d = cfg.radio.dm32
+        self.line = LineState(LineConfig(idle_interval_s=d.idle_status_interval_s,
+                                         pre_tx_interval_s=d.pre_tx_status_interval_s,
+                                         rx_active_interval_s=d.rx_active_status_interval_s,
+                                         quiet_resume_s=d.quiet_resume_s, guard_s=d.guard_s))
+        self.watch: LineWatch | None = None
+        # ---- G-5: the reliable path (docs/integration/DM32_HOST_PATH.md) ----------------------------------------------
+        self.ack_gate = None                    # set by core.reliable.Reliable: () -> (ok, why) from the scheduler / TX gate
+        self._role_want = False                 # the loop side's verdict: may the Gateway be the acknowledger now?
+        self._role_why = "not evaluated yet"
+        self._role_next = 0.0
+        self._role_err = ""
+        self._role_soft_since: float | None = None
+        self._rx_seen: dict[tuple[str, int], float] = {}      # receipts handed to the message table (live or recovered)
+        self._seen_in: dict[tuple[str, int], float] = {}      # (peer, wire id) of a text already presented: one route only
+        self._role_task: asyncio.Task | None = None
+        self.device = {"rec": None, "wall": 0.0, "error": "", "supported": None, "polls": 0, "errors": 0, "refused": 0, "next": 0.0}
+        self.DEVICE_POLL_S = 5.0
+        self.role_counters = {"declared": 0, "withdrawn": 0, "errors": 0, "vd_in": 0, "vd_ack": 0, "vd_ack_late": 0,
+                              "loc_in": 0, "loc_bad": 0, "loc_dup": 0, "loc_other": 0, "debounced": 0, "dup_route": 0, "receipt_recovered": 0}
+        self.session = SessionTracker(SessionPolicy(session_s=self.line.cfg.session_s,
+                                                    arm_status_max_age_s=max(15.0, min(25.0, 1.5 * d.idle_status_interval_s))))
+
+    # ---- wiring ---------------------------------------------------------------------------------------------
+    def _make_adapter(self):
+        try:
+            from m17link_gateway.radio import ExclusiveSerialTransport, RadioAdapter
+        except ImportError as e:
+            raise RadioError(f"the Phase 10 gateway package is not available: {e}") from None
+        d = self.cfg.radio.dm32
+        factory = self._factory
+        desc = self._describe or f"serial:{d.port}"
+        if factory is None:
+            lock_dir = d.lock_dir or os.environ.get("M17LINK_RUN_DIR") or os.path.join(self.cfg.gateway.data_dir, "run")
+            os.makedirs(lock_dir, exist_ok=True)
+            factory = lambda: ExclusiveSerialTransport(d.port, d.baudrate, lock_dir=lock_dir,  # noqa: E731
+                                                       owner="m17link-vgw")
+        inner = factory
+
+        def watched():
+            self.watch = LineWatch(inner(), self.line.cfg)
+            return self.watch
+        a = RadioAdapter(self.cfg.gateway.callsign, watched, simulated=self.device_simulated, describe=desc,
+                         reconnect_backoff=self.cfg.radio.reconnect_backoff_s,
+                         status_interval=self.line.cfg.idle_interval_s)
+        a.on("message_in", self._on_in)
+        a.on("message_state", self._on_state)
+        a.on("connection", self._on_conn)
+        a.on("vd_in", self._on_vd_in)
+        a.on("vd_ack", self._on_vd_ack)
+        a.on("position", self._on_position)
+        return a
+
+    def identity(self) -> Identity:
+        i = self.adapter.info if self.adapter else None
+        return Identity("dm32", True, model="Baofeng DM32-UV (M17Link firmware)",
+                        firmware=(i.firmware + " / " + i.profile) if i and i.firmware else "",
+                        driver="KISS + M17Link control extension (m17link SDK)",
+                        detail=(i.to_dict() if i else {}) | {"port": self.cfg.radio.dm32.port})
+
+    def capabilities(self) -> Capabilities:
+        caps = self.adapter.info.capabilities if self.adapter else 0
+        from m17link import kiss as K
+        owner, why = self.reliable_owner_now()
+        return Capabilities(rx_packet=bool(caps & K.CAP_RX_PACKET), tx_packet=bool(caps & K.CAP_TX_PACKET),
+                            rx_voice=False, tx_voice=False, voice_modes=(), rx_location=bool(caps & K.CAP_RX_PACKET),
+                            channel_occupancy=self._reports_channel(), signal_quality=False, frequency_control=False,
+                            gain_control=False, tx_power_control=False, frequency_correction=False,
+                            tx_inhibit=bool(caps & K.CAP_STATUS_EXT), device_arming=True,
+                            reliable_owner=owner, reliable_reason=why)
+
+    # ---- G-5: who owns retries and receipts ---------------------------------------------------------------------------
+    REL_CAPS_BITS = {"TX_PACKET": 3, "RX_PACKET": 1, "RELIABLE": 12, "GATEWAY_META": 10}
+
+    def _rel_cfg(self):
+        return self.cfg.messaging.reliable
+
+    def reliable_requirements(self) -> list[dict]:
+        """Every condition for Gateway ownership, each with its verdict and the reason: the management page shows this list."""
+        a = self.adapter
+        caps = int(a.info.capabilities) if a and a.connected else 0
+        r = self._rel_cfg()
+        from m17link_gateway.hostmsg import HostMessenger
+        out = []
+
+        def req(key, ok, why_not):
+            out.append({"key": key, "ok": bool(ok), "reason": "" if ok else why_not})
+        req("connected", a is not None and a.connected, "the DM32 is not connected")
+        for name, bit in self.REL_CAPS_BITS.items():
+            req(f"cap_{name.lower()}", bool(caps & (1 << bit)),
+                f"the radio does not report capability bit {bit} ({name})" + (" (firmware without PR #45)" if bit == 12 else ""))
+        req("sdk_hooks", HostMessenger.check_sdk(), "the SDK Messenger lacks the hooks the Gateway needs (R-SDK-1..3)")
+        req("config_enabled", r.enabled, "reliable messaging is off (messaging.reliable.enabled = false, the default)")
+        req("config_allow_physical", r.allow_physical, "messaging.reliable.allow_physical is false (the default for any radio)")
+        req("config_send_acks", r.send_acks, "messaging.reliable.send_acks is false: the Gateway would not acknowledge")
+        req("tx_enabled", self.cfg.radio.tx_enabled, "radio.tx_enabled is false: the Gateway could not send the acknowledgements")
+        if self.ack_gate is not None:
+            ok, why = self.ack_gate()
+            req("tx_gate", ok, f"the TX gate would refuse an acknowledgement now: {why}")
+        else:
+            req("tx_gate", False, "the reliable engine is not attached yet")
+        if a is not None and a.connected and caps & devstatus.CAP_DEVICE_STATUS:
+            rec = self.device["rec"]
+            req("device_status_fresh", self.device_fresh(), "the radio's device status record (GET_DEVICE) is missing or stale: "
+                + (self.device["error"] or "not read yet"))
+            if rec is not None and self.device_fresh():
+                req("device_role_gateway", rec.role == 1, f"the radio is set to {devstatus.ROLES.get(rec.role, 'an unknown role')}, "
+                    "not GATEWAY: the operator chooses the role on the radio's keys, the Gateway never does")
+        # authorization, not the line: a call being received for a moment must not withdraw the role (G-5b)
+        armed, why = self.armed_effective(ignore_call=True) if a else (False, "the DM32 is not connected")
+        req("armed", armed, f"the radio is not armed for host TX: {why}")
+        inh = self.device_inhibited() if a else None
+        req("not_inhibited", inh is not True, "the radio's own TX inhibit is on")
+        return out
+
+    # requirements that can lapse for a moment without the Gateway having lost the ability to acknowledge (a budget window, a
+    # device record that is one poll late). Losing the role costs a hand-over in both directions, so these must persist
+    # ROLE_DEBOUNCE_S before the role is withdrawn. Everything else (disconnect, authorization, inhibit, role change) is immediate.
+    SOFT_REQUIREMENTS = ("tx_gate", "device_status_fresh")
+    ROLE_DEBOUNCE_S = 3.0
+
+    def _evaluate_role(self) -> tuple[bool, str]:
+        for r in self.reliable_requirements():
+            if not r["ok"]:
+                if r["key"] in self.SOFT_REQUIREMENTS and self._role_want:
+                    now = time.monotonic()
+                    if self._role_soft_since is None:
+                        self._role_soft_since = now
+                    if now - self._role_soft_since < self.ROLE_DEBOUNCE_S:
+                        self.role_counters["debounced"] += 1
+                        return True, ""
+                else:
+                    self._role_soft_since = None
+                return False, r["reason"]
+        self._role_soft_since = None
+        return True, ""
+
+    def reliable_owner_now(self) -> tuple[str, str]:
+        """``gateway`` only while the radio ECHOED the gateway role and every requirement still holds: the radio has then stopped
+        acknowledging, and the Gateway can acknowledge and repeat. Any lapse is ``none`` with the reason (honest fallback)."""
+        a = self.adapter
+        if a is None or not a.connected:
+            return "none", "the DM32 is not connected"
+        want, why = self._role_want, self._role_why
+        echoed = a.info.host_role
+        rec = self.device["rec"] if self.device_fresh() else None
+        if want and echoed == 1 and rec is not None and rec.known(devstatus.V_OWNER) and rec.ack_owner != 1:
+            return "none", "the radio's own status still says it acknowledges (ack_owner = radio): waiting for it to hand over"
+        if want and echoed == 1:
+            return "gateway", ("the radio reports RELIABLE and echoed the gateway role; the Gateway owns repeats (same wire id) "
+                               "and receipts")
+        if not want:
+            return "none", why or "not eligible"
+        return "none", ("waiting for the radio to confirm the gateway role" if echoed != 1 else "")
+
+    # ---- GET_DEVICE (read only; capability bit 13, GATEWAY_SESSION_V1.md) -----------------------------------------------
+    def _reset_device(self) -> None:
+        self.device.update(rec=None, wall=0.0, error="", supported=None, next=0.0, unknown_opcode=False)
+
+    def device_fresh(self) -> bool:
+        d = self.device
+        return d["rec"] is not None and time.time() - d["wall"] <= 3 * self.DEVICE_POLL_S
+
+    def _device_step(self, now: float, may_write: bool) -> None:
+        a = self.adapter
+        d = self.device
+        if a is None or not a.connected:
+            return
+        if not a.info.capabilities & devstatus.CAP_DEVICE_STATUS:
+            d["supported"] = False
+            return
+        if d.get("unknown_opcode"):
+            return                                           # it said UNKNOWN_OPCODE: never retry in a loop (contract section 2)
+        if now < d["next"] or not may_write:
+            return
+        from m17link.client import ControlError
+        d["polls"] += 1
+        d["next"] = now + self.DEVICE_POLL_S
+        try:
+            raw = a.get_device_record(timeout=1.0)
+            rec, why = devstatus.parse(raw)
+            d["supported"] = True
+            if rec is None:
+                d.update(rec=None, error=why)
+                d["refused"] += 1                            # an incomplete or unknown-version record: UNKNOWN, never a guess
+            else:
+                d.update(rec=rec, wall=time.time(), error="")
+                self._recover_receipt(rec)
+        except ControlError as e:
+            code = getattr(e, "code", -1)
+            d["errors"] += 1
+            if code == 1:
+                d.update(rec=None, supported=False, unknown_opcode=True, error="the radio answered UNKNOWN_OPCODE for GET_DEVICE although it reports the bit")
+            elif code == 4:
+                d["error"] = "the radio has nothing to report yet (BUSY)"
+                d["next"] = now + 2.0
+            else:
+                d["error"] = f"GET_DEVICE error {code}"
+        except Exception as e:  # noqa: BLE001
+            d["errors"] += 1
+            d["error"] = f"{type(e).__name__}: {e}"            # the last record stays but ages: it is shown as STALE, never as live
+
+    async def _role_watch(self) -> None:
+        """Loop side: re-evaluate every 0.5 s whether the Gateway can really be the acknowledger. The pump thread applies it."""
+        while True:
+            try:
+                self._role_want, self._role_why = self._evaluate_role()
+            except Exception as e:  # noqa: BLE001
+                self._role_want, self._role_why = False, f"evaluation failed: {type(e).__name__}"
+            await asyncio.sleep(0.5)
+
+    def _role_step(self, now: float, may_write: bool) -> None:
+        """Pump thread, adapter lock held. Declare or withdraw the host role so that exactly one side acknowledges.
+
+        * declare ROLE_GATEWAY only while ``_role_want`` (all requirements hold): the radio then stops acknowledging texts for
+          us, and the Gateway's AckResponder takes over at the same moment (``send_receipts`` off for the SDK);
+        * withdraw (ROLE_NONE) as soon as a requirement lapses, so the radio acknowledges again and the dangerous state
+          'radio silent, Gateway unable' cannot persist (it is bounded by the 0.5 s evaluation plus one control exchange)."""
+        a = self.adapter
+        if a is None or not a.connected or not may_write:
+            return
+        echoed = a.info.host_role
+        want, have = self._role_want, a.info.host_role == 1
+        if have == want:
+            if want:
+                a.m.send_receipts = False
+            return
+        if not want and echoed is None:
+            return                                           # never declared: nothing to withdraw
+        if now < self._role_next:
+            return
+        from m17link import kiss as K
+        try:
+            got = a.declare_role(K.ROLE_GATEWAY if want else K.ROLE_NONE)
+            self._role_err = ""
+            self.device["next"] = 0.0                        # read the radio's own view of the hand-over right away
+            if want:
+                self.role_counters["declared"] += 1
+                if got == 1:
+                    a.m.send_receipts = False                # the radio is silent from now on: the Gateway's responder answers
+                else:
+                    self._role_err = f"the radio did not echo the gateway role (echo: {got}); the Gateway does not claim it"
+                    self.role_counters["errors"] += 1
+                    self._role_next = now + 5.0
+            else:
+                a.m.send_receipts = True                     # the radio acknowledges again (the SDK's old behaviour)
+                self.role_counters["withdrawn"] += 1
+        except Exception as e:  # noqa: BLE001
+            self._role_err = f"{type(e).__name__}: {e}"
+            self.role_counters["errors"] += 1
+            self._role_next = now + 3.0
+
+    def _reports_channel(self) -> bool:
+        st = self.adapter.state.status if self.adapter else {}
+        return st.get("channel_busy") is not None
+
+    async def start(self) -> None:
+        self._loop = asyncio.get_running_loop()
+        self.set_state("connecting")
+        with self._lock:
+            self.adapter = self._make_adapter()
+            self.adapter.start()
+        self._stop.clear()
+        self._pump = threading.Thread(target=self._run, name="dm32-pump", daemon=True)
+        self._pump.start()
+        self._role_task = asyncio.get_running_loop().create_task(self._role_watch(), name="dm32-role")
+
+    async def stop(self) -> None:
+        if self._role_task:
+            self._role_task.cancel()
+            self._role_task = None
+        self._stop.set()
+        if self._pump:
+            await asyncio.to_thread(self._pump.join, 3)
+        self._pump = None
+        with self._lock:
+            if self.adapter:
+                self.adapter.stop()
+        for f in self._pending.values():
+            if not f.done():
+                f.set_result(("failed", "backend stopped"))
+        self._pending.clear()
+        self.set_state("stopped")
+
+    def line_decision(self, now: float | None = None):
+        now = time.monotonic() if now is None else now
+        w = self.watch
+        st = self.adapter.state.status if self.adapter else {}
+        return decide(now, self.line.cfg, last_unsolicited=w.last_unsolicited if w else None,
+                      want_fresh_until=self.line.want_fresh_until, rx_active=st.get("rx_active"),
+                      last_write=w.last_write if w else None, keepalive_pending=self.session.keepalive_pending)
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            try:
+                with self._lock:
+                    now = time.monotonic()
+                    a = self.adapter
+                    self._observe_session(now)
+                    d = self.line_decision(now)
+                    self.line.note(d, now)
+                    if d.may_write or not a.connected:
+                        # the reader thread keeps reading either way; process() is where the SDK writes (status
+                        # polls, our own messages), so it waits while the radio is sending to us
+                        if a.m.status_interval != d.interval_s:
+                            a.m.status_interval = d.interval_s
+                        # the SDK schedules the next poll when it polls, so a shorter interval would only apply after
+                        # the old (idle) one ran out: pull the next poll forward (a faster mode must really be faster)
+                        nxt = getattr(a.m, "_next_status", None)
+                        if nxt is not None and d.interval_s != float("inf") and nxt > time.monotonic() + d.interval_s:
+                            a.m._next_status = time.monotonic() + d.interval_s
+                        a.process()
+                        getattr(a.m, "flush_positions", lambda: None)()
+                    self._role_step(now, d.may_write)
+                    self._device_step(now, d.may_write)
+            except Exception as e:  # noqa: BLE001
+                self._call(self.set_state, "error", f"{type(e).__name__}: {e}")
+            self._stop.wait(0.02)
+
+    def _observe_session(self, now: float) -> None:
+        a, w = self.adapter, self.watch
+        if a is None or w is None:
+            return
+        st = a.state.status or {}
+        from m17link import kiss as K
+        if a.connected and a.info.capabilities:
+            self.session.p.has_hold = bool(a.info.capabilities & getattr(K, "CAP_SESSION_HOLD", 1 << 11))
+        self.session.observe(now, last_write=w.last_write, last_unsolicited=w.last_unsolicited,
+                             quiet_s=self.line.cfg.quiet_resume_s + self.line.cfg.guard_s,
+                             status_at=self._status_mono(now), status_armed=bool(st.get("armed")),
+                             restarts_seen=a.state.restarts_seen)
+
+    def _status_mono(self, now: float) -> float:
+        """The adapter stamps statuses with wall time; the tracker works in monotonic seconds."""
+        at = self.adapter.state.last_status_at if self.adapter else 0.0
+        return now - max(0.0, time.time() - at) if at else 0.0
+
+    def armed_effective(self, now: float | None = None, *, ignore_call: bool = False) -> tuple[bool, str]:
+        """The firmware's arming rules instead of the adapter's 3 s stale test (see session.py).
+
+        ``ignore_call`` answers "is the radio AUTHORIZED for host TX", leaving out the line's momentary "a call is being received"
+        (G-5b: that condition passes in well under a second, and it says when the Gateway may WRITE, not whether it has the
+        right to). Writes keep the strict form: nothing is written over an incoming stream."""
+        a = self.adapter
+        now = time.monotonic() if now is None else now
+        if a is None:
+            return False, "the DM32 is not connected"
+        w = self.watch
+        quiet = self.line.cfg.quiet_resume_s + self.line.cfg.guard_s
+        in_call = False if ignore_call else self.session.in_call(now, w.last_unsolicited if w else None, quiet)
+        return self.session.armed(now, connected=a.connected, status_armed=bool((a.state.status or {}).get("armed")),
+                                  status_at=self._status_mono(now), in_call=in_call)
+
+    def _call(self, fn, *a) -> None:
+        if self._loop and not self._loop.is_closed():
+            self._loop.call_soon_threadsafe(fn, *a)
+
+    # ---- adapter events (pump thread) ----------------------------------------------------------------------------
+    def _on_conn(self, conn: str, detail: str = "") -> None:
+        if conn != "connected":
+            self._reset_device()
+        m = {"connected": "connected", "connecting": "connecting", "reconnecting": "reconnecting",
+             "disconnected": "reconnecting", "unsupported": "unavailable"}
+        self._call(self.set_state, m.get(conn, "error"), detail or (self.adapter.info.problem if self.adapter else ""))
+
+    def _gateway_role(self) -> bool:
+        a = self.adapter
+        return bool(a is not None and a.connected and a.info.host_role == 1 and self._role_want)
+
+    def _on_vd_in(self, d: dict) -> None:
+        """Every VD text the SDK parsed (also a repeat its own filter dropped). With the gateway role this is the only inbound
+        text path: the Gateway sees the ACKREQ flag, the sender's CRC and the repeat, so it can acknowledge and suppress."""
+        self.role_counters["vd_in"] += 1
+        if d.get("type") == 2:
+            self._on_vd_location(d)                  # a position needs no host role: it is received like any broadcast
+            return
+        if not self._gateway_role() or d.get("type") != 1 or not d.get("text"):     # V.TEXT == 1 (statuses are not delivered)
+            return
+        own = self.cfg.gateway.callsign
+        if not (d["for_us"] or d["broadcast"]):
+            return
+        if d["ackreq"] and d["for_us"]:
+            self.want_channel_report()               # C: a receipt will be sent: have a fresh channel report ready (line rules still apply)
+        self._remember_in(d["peer"], d["id"])
+        f = RxFrame("text", d["peer"], own if d["for_us"] else "@ALL", text=d["text"], vd_id=d["id"] or None,
+                    ackreq=bool(d["ackreq"] and d["for_us"]), text_crc=d["crc"], vd_repeat=bool(d["dup"]),
+                    signal=SignalReport(), rx_time=time.time(), raw_id=f"dm32vd:{d['peer']}:{d['id']}:{d['crc']}:{time.time_ns()}",
+                    simulated=self.device_simulated)
+        if self._loop and not self._loop.is_closed():
+            asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)
+
+    def _on_vd_location(self, d: dict) -> None:
+        """F2: the field handheld's location VD packet, received through the DM32 KISS connection. Only the configured field
+        station is a source (one field handheld). The body is decoded as VD location v1: latitude, longitude and an optional
+        altitude. It carries no fix time, no accuracy and no source, so none is invented: the position's age counts from
+        the moment of reception and the Gateway says so (``fix_known`` false). A bad body or a repeat is counted, not stored."""
+        from m17link import location as L
+        self.role_counters["loc_in"] += 1
+        field = (getattr(getattr(self.cfg, "field", None), "station", "") or "").upper()
+        if not field or str(d["peer"]).upper() != field:
+            self.role_counters["loc_other"] += 1
+            return
+        if d.get("dup"):
+            self.role_counters["loc_dup"] += 1
+            return
+        try:
+            loc = L.decode_vd_location(bytes.fromhex(d.get("body") or ""))
+        except (L.LocationError, ValueError):
+            self.role_counters["loc_bad"] += 1
+            return
+        f = RxFrame("location", d["peer"], "@ALL",
+                    location={"lat": loc["latitude"], "lon": loc["longitude"], "alt_m": loc["altitude_m"], "fix_valid": True,
+                              "fix_time": None, "protocol": "m17-vd-location-v1"},
+                    signal=SignalReport(), rx_time=time.time(), raw_id=f"dm32loc:{d['peer']}:{d['id']}:{time.time_ns()}",
+                    simulated=self.device_simulated)
+        if self._loop and not self._loop.is_closed():
+            asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)
+
+    def _recover_receipt(self, rec) -> None:
+        """G-5c, receipt EVIDENCE (never retransmission): the radio's own record names the last receipt it heard (id, sender,
+        result, age). If that receipt was not seen live (the cable was out, the Gateway restarted) it is handed to the message
+        table like a late receipt, which matches only a message the Gateway sent to that station with that id. Heard live or
+        recovered once, it is not handed over again."""
+        if not rec.known(devstatus.V_RXACK) or not self._rel_cfg().enabled:
+            return
+        res, aid, srcc, age = rec.rxack
+        peer = devstatus.b40(srcc)
+        if res not in (0, 1, 2) or not peer or age == 0xFFFFFFFF:
+            return
+        now = time.time()
+        key = (peer.upper(), int(aid))
+        self._rx_seen = {k: t for k, t in self._rx_seen.items() if now - t < 600.0}
+        if key in self._rx_seen:
+            return
+        self._rx_seen[key] = now
+        self.role_counters["receipt_recovered"] += 1
+        f = RxFrame("ack", peer, self.cfg.gateway.callsign, ack_for=int(aid), ack_result=int(res), ack_duplicate=False,
+                    raw_id=f"dm32rec:{peer}:{aid}:{time.time_ns()}", simulated=self.device_simulated)
+        if self._loop and not self._loop.is_closed():
+            asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)
+
+    def _on_position(self, d: dict) -> None:
+        """PR #59's read-only receiver (``m17link.position_rx``): one record per received position with where each field came
+        from. Only the configured field handheld is a source. Fields the radio did not carry stay None (no fix flag, no fix time and
+        no accuracy for Location v1) and are never filled in here."""
+        self.role_counters["loc_in"] += 1
+        field = (getattr(getattr(self.cfg, "field", None), "station", "") or "").upper()
+        if not field or str(d.get("source", "")).upper() != field:
+            self.role_counters["loc_other"] += 1
+            return
+        if d.get("fix_valid") is False:
+            loc = {"fix_valid": False, "protocol": d.get("protocol")}              # a typed-in or invalid fix: no coordinates
+        else:
+            loc = {"lat": d["latitude"], "lon": d["longitude"], "alt_m": d.get("altitude_m"), "accuracy_m": d.get("accuracy_m"),
+                   "speed_kmh": d.get("speed_kmh"), "heading_deg": d.get("heading_deg"), "protocol": d.get("protocol"),
+                   "fix_valid": True if d.get("fix_valid") else None,
+                   "fix_time": None}                                               # a sender-claimed time is not used as a fix time
+        sig = SignalReport(rssi_dbm=d.get("rssi_dbm")) if d.get("radio_meta") else SignalReport()
+        f = RxFrame("location", d["source"], "@ALL", location=loc, signal=sig, rx_time=time.time(),
+                    raw_id=f"dm32pos:{d['source']}:{d.get('vd_id')}:{time.time_ns()}", simulated=self.device_simulated)
+        if self._loop and not self._loop.is_closed():
+            asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)
+
+    def _on_vd_ack(self, d: dict) -> None:
+        """A receipt heard on the radio, with its result, also one that matches nothing in the SDK's memory (a late receipt
+        after a Gateway restart). The Gateway's own message table decides what it acknowledges (core.messages.acknowledged_wire)."""
+        self.role_counters["vd_ack"] += 1
+        if d["for_us"]:
+            self._rx_seen[(str(d["peer"]).upper(), int(d["acked"]))] = time.time()
+        if not d["for_us"] or not self._rel_cfg().enabled:
+            return
+        if not d["matched"]:
+            self.role_counters["vd_ack_late"] += 1
+        f = RxFrame("ack", d["peer"], self.cfg.gateway.callsign, ack_for=int(d["acked"]), ack_result=int(d["result"]),
+                    ack_duplicate=bool(d["dup"]), raw_id=f"dm32ack:{d['peer']}:{d['acked']}:{time.time_ns()}",
+                    simulated=self.device_simulated)
+        if self._loop and not self._loop.is_closed():
+            asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)
+
+    def _remember_in(self, peer: str, wid) -> None:
+        if not wid:
+            return
+        now = time.monotonic()
+        self._seen_in = {k: t for k, t in self._seen_in.items() if now - t < 120.0}
+        if len(self._seen_in) > 256:
+            self._seen_in.pop(next(iter(self._seen_in)))
+        self._seen_in[(str(peer).upper(), int(wid))] = now
+
+    def _on_in(self, hm) -> None:
+        if hm.kind not in ("text", "sms"):
+            return
+        if self._gateway_role() and hm.via != "sms":
+            return                                   # delivered through _on_vd_in (with ACKREQ, CRC and the repeat flag)
+        if hm.wire_id and hm.via != "sms" and (str(hm.peer).upper(), int(hm.wire_id)) in self._seen_in:
+            self.role_counters["dup_route"] += 1     # G-5b: the role changed between the two routes; the text was presented already
+            return
+        f = RxFrame("text", hm.peer, self.cfg.gateway.callsign, text=hm.text, vd_id=hm.wire_id or None,
+                    signal=SignalReport(), rx_time=hm.created or time.time(), raw_id=f"dm32:{hm.local}",
+                    simulated=self.device_simulated)
+        if self._loop and not self._loop.is_closed():
+            asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)
+
+    def _on_state(self, hm) -> None:
+        st = str(getattr(hm.state, "value", hm.state))
+        fut = self._pending.get(hm.local)
+        if st in ("sent", "failed", "cancelled") and fut is not None:
+            self._pending.pop(hm.local, None)
+            self._call(_resolve, fut, (st, hm.error))
+        if st == "delivered":
+            ref = self._refs.pop(hm.local, None)
+            if ref:
+                f = RxFrame("ack", hm.peer, payload=ref.encode(), ack_for=hm.wire_id, raw_id=f"ack:{hm.local}")
+                if self._loop and not self._loop.is_closed():
+                    asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)
+
+    # ---- gate inputs ----------------------------------------------------------------------------------------------
+    def device_tx_ready(self) -> tuple[bool, str]:
+        a = self.adapter
+        if a is None or not a.connected:
+            return False, "the DM32 is not connected"
+        ok, why = self.armed_effective()
+        if ok:
+            return True, ""
+        now = time.monotonic()
+        # the arm request is a write like any other: it waits while the radio is sending to us (line rule 1)
+        if now - self._last_arm_req > ARM_REQUEST_EVERY_S and self.line_decision(now).may_write:
+            self._last_arm_req = now
+            with self._lock:
+                try:
+                    a.request_arm()                 # only shows "Host TX?" on the radio; never arms it
+                    self.line.want_fresh_until = max(self.line.want_fresh_until, now + 3.0)   # notice the answer soon
+                except Exception:  # noqa: BLE001
+                    pass
+        return False, why if "lapsed" in why or "call" in why else \
+            "waiting for the radio operator to allow Host TX on the DM32 keypad"
+
+    def device_inhibited(self) -> bool | None:
+        return self.adapter.tx_inhibit if self.adapter else None
+
+    def want_channel_report(self) -> None:
+        self.line.want_fresh_until = time.monotonic() + 3.0      # line rule 2: poll faster while TX waits
+
+    def channel_state(self) -> ChannelState:
+        """From the radio's own report (firmware F1: GET_STATUS ext v2+, valid bit 0x20). Without it the channel is
+        unknown, and the gateway does not transmit through this radio (G1)."""
+        a = self.adapter
+        if a is None or not a.connected:
+            return ChannelState(None, "dm32_status", detail="the DM32 is not connected")
+        st = a.state.status or {}
+        if "channel_busy" not in st or st.get("channel_busy") is None:
+            return ChannelState(None, "dm32_status",
+                                detail="this radio's firmware does not report channel activity (F1: GET_STATUS "
+                                       "valid bit 0x20, M17Link preview-next with GW_META); TX stays blocked")
+        age = max(0.0, time.time() - a.state.last_status_at) if a.state.last_status_at else None
+        busy, active = st.get("channel_busy"), st.get("rx_active")
+        word = "M17_CALL" if active is True else "BUSY" if busy is True else "IDLE" if busy is False else ""
+        return ChannelState(busy, "dm32_status", age_s=age, state=word, rx_active=active)
+
+    # ---- TX -------------------------------------------------------------------------------------------------------
+    async def transmit(self, frame: TxFrame) -> TxResult:
+        if not self.cfg.radio.tx_enabled:
+            return TxResult(False, time.time(), time.time(), 0.0, "radio.tx_enabled is false")
+        if frame.kind not in ("text", "ack"):
+            return TxResult(False, time.time(), time.time(), 0.0, "this backend sends text only (voice: firmware "
+                                                                  "contract item, not implemented)")
+        t0 = time.time()
+        fut = self._loop.create_future()
+        if (frame.vd_id is not None or frame.kind == "ack") and not self._gateway_role():
+            # never put a reliable frame on the air while the radio may still acknowledge by itself (or nobody may)
+            return TxResult(False, t0, time.time(), 0.0, "the DM32 gateway role is not active: no reliable frame is sent")
+        try:
+            with self._lock:
+                if frame.kind == "ack":
+                    local = self.adapter.compose_ack_and_submit(frame.dst, int(frame.vd_id),
+                                                                frame.payload[0] if frame.payload else 0)
+                elif frame.vd_id is not None:
+                    local = self.adapter.compose_host_and_submit(frame.dst, frame.text or "", bool(frame.ackreq), int(frame.vd_id))
+                else:
+                    local = self.adapter.compose_and_submit(frame.dst, frame.text or "", receipt=frame.dst != "@ALL")
+        except Exception as e:  # noqa: BLE001
+            return TxResult(False, t0, time.time(), 0.0, f"refused by the SDK: {e}")
+        self._pending[local] = fut
+        if frame.ref:
+            self._refs[local] = frame.ref
+        prev = self.state
+        self.set_state("tx")
+        try:
+            st, err = await wait_within(fut, frame.airtime_s + 20.0)
+        except asyncio.TimeoutError:
+            self._pending.pop(local, None)
+            st, err = "failed", "no result from the radio in time (state unknown)"
+        finally:
+            self.set_state(prev if prev != "tx" else "connected")
+        ok = st == "sent"
+        return TxResult(ok, t0, time.time(), frame.airtime_s if ok else 0.0, err or st,
+                        simulated=self.device_simulated, evidence="radio_reported" if ok else "")
+
+    def health(self) -> dict:
+        h = super().health()
+        if self.adapter:
+            h["radio"] = self.adapter.snapshot()
+        h["session"] = self.session.to_dict()
+        h["line"] = self.line.to_dict() | ({"wire": self.watch.snapshot()} if self.watch else {})
+        return h
+
+
+def _resolve(fut: asyncio.Future, val) -> None:
+    if not fut.done():
+        fut.set_result(val)

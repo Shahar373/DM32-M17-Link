@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: MIT
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "m17link-vgw"
+version = "0.1.0"
+description = "M17Link vehicle gateway: radio backends, Telegram, live location, voice messages, web control"
+requires-python = ">=3.11"
+dependencies = [
+  "m17link>=0.3.0",
+  "fastapi>=0.110,<1",
+  "uvicorn>=0.29,<1",
+  "pydantic>=2.5,<3",
+  "numpy>=1.24,<3",
+  "pyserial>=3.5,<4",
+  "python-multipart>=0.0.9",
+  "websockets>=12,<18",
+]
+
+[project.optional-dependencies]
+pluto = ["pyadi-iio>=0.0.17"]
+test = ["pytest>=8", "httpx>=0.27"]
+
+[project.scripts]
+m17link-vgw = "m17link_vgw.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["m17link_vgw*"]
+
+[tool.setuptools.package-data]
+"m17link_vgw" = ["config/*.toml"]

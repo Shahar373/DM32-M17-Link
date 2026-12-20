@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: MIT
+# M17Link vehicle gateway (gateway/docs/hebrew/INSTALLATION_HE.md). Installed by deployment/raspberry-pi/install.sh.
+# Coexists with the Phase 10 unit m17link-gateway.service (different unit, config file, data directory and port).
+[Unit]
+Description=M17Link vehicle gateway
+Documentation=https://github.com/Shahar373/DM32-M17-Link/tree/develop/gateway
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=10
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=m17gw
+Group=m17gw
+# dialout: the DM32's serial cable; plugdev: the ADALM-PLUTO over USB (libiio udev rules)
+SupplementaryGroups=dialout plugdev
+Environment=PYTHONUNBUFFERED=1
+Environment=M17LINK_VGW_VENDOR=/opt/m17link-gateway/current/vendor
+Environment=M17LINK_LIB=/opt/m17link-gateway/current/lib/libm17link.so
+Environment=M17LINK_RUN_DIR=/run/m17link
+ExecStartPre=/opt/m17link-gateway/current/venv/bin/python -m m17link_vgw check-config --config /etc/m17link-gateway/vehicle-gateway.toml
+ExecStart=/opt/m17link-gateway/current/venv/bin/python -m m17link_vgw run --config /etc/m17link-gateway/vehicle-gateway.toml
+Restart=always
+RestartSec=5
+WatchdogSec=60
+TimeoutStartSec=90
+TimeoutStopSec=20
+KillSignal=SIGTERM
+# the gateway is the radio's only user: lower than an audio service, higher than batch jobs
+Nice=-2
+UMask=0027
+# directories (StateDirectory etc. are created and owned by systemd)
+StateDirectory=m17link-gateway
+StateDirectoryMode=0750
+LogsDirectory=m17link-gateway
+ConfigurationDirectory=m17link-gateway
+# hardening
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadWritePaths=/var/lib/m17link-gateway /var/log/m17link-gateway /run/m17link
+# USB (Pluto) and serial (DM32) devices must stay visible: no PrivateDevices
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+MemoryHigh=400M
+MemoryMax=600M
+TasksMax=128
+
+[Install]
+WantedBy=multi-user.target
