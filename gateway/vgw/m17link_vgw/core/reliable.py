@@ -36,6 +36,9 @@ from .delivery import VD_ACK, Plan, Policy, plan as make_plan
 WIRE_ID_QUIET_S = 600.0            # contract: an id does not repeat within 10 minutes
 ACK_QUEUE = 4                      # contract M17L_REL_ACKQ: more acknowledgements waiting are dropped (the sender repeats)
 ACK_TRIES = 3                      # contract M17L_REL_ACK_TRIES
+ACK_WAIT_S = 12.0                  # G-5b: how long a pending acknowledgement waits for the line / channel before it is dropped
+ACK_POLL_S = 0.25                  # how often the wait looks again (a gate check is cheap; it also asks for a fresh channel report)
+ACK_LATENCY_KEEP = 200
 ACK_PRIO = 3                       # before messages (5): an acknowledgement is the shortest frame and unblocks a sender
 
 
@@ -208,11 +211,12 @@ class AckResponder:
     def __init__(self, rel: Reliable):
         self.rel = rel
         self._pending: dict[tuple[str, int], asyncio.Task] = {}
+        self.latency: list[dict] = []
         self.counters = {"scheduled": 0, "sent": 0, "coalesced": 0, "dropped_queue": 0, "refused": 0, "gave_up": 0,
                          "ignored_broadcast": 0, "ignored_other_dst": 0, "ignored_off": 0}
 
     def info(self) -> dict:
-        return {"pending": len(self._pending), **self.counters}
+        return {"pending": len(self._pending), **self.counters, "latency": self.latency[-20:]}
 
     def respond(self, f: RxFrame, duplicate: bool) -> str:
         rel = self.rel
@@ -247,29 +251,59 @@ class AckResponder:
         return "scheduled"
 
     async def _send(self, key: tuple[str, int], result: int) -> None:
+        """One acknowledgement, bounded in time. A gate refusal that is only a matter of time (the line is busy with an incoming
+        stream, the channel report is not fresh yet, the radio session is catching up) is waited out until ``ACK_WAIT_S``
+        after the text arrived, polling every ``ACK_POLL_S``; it is not a transmission attempt. At most ``ACK_TRIES`` frames
+        are sent. Past the deadline the answer is dropped (``gave_up``): the sender's repeat asks again, and the Gateway
+        never invents a late success."""
         rel = self.rel
         src, vid = key
+        t0 = time.monotonic()
+        tl = {"queued": 0.0}
+        deadline = t0 + ACK_WAIT_S
         try:
             await asyncio.sleep(rel.rcfg.ack_delay_s + (vid % 4) * 0.1)      # contract: 400 ms + id mod 4 x 100 ms
-            for n in range(ACK_TRIES):
+            tl["delay_done"] = time.monotonic() - t0
+            sent_tries = 0
+            while True:
                 d = rel.sched.check(channel=True)
                 if d.allowed:
+                    tl.setdefault("gate_ok", time.monotonic() - t0)
                     frame = TxFrame("ack", rel.cfg.gateway.callsign, src, payload=bytes([result]), vd_id=vid,
                                     ref=f"ack:{src}:{vid}")
+                    sent_tries += 1
                     try:
                         res = await rel.sched.submit(frame, prio=ACK_PRIO)
                         if res.ok:
                             self.counters["sent"] += 1
+                            tl["sent"] = time.monotonic() - t0
+                            tl["tx_s"] = round(res.ended_at - res.started_at, 3)
+                            self._record(key, tl, "sent", sent_tries)
                             return
                     except (TxRefused, TxRejected):
                         pass
+                    if sent_tries >= ACK_TRIES:
+                        break
+                else:
+                    self.counters["waited"] = self.counters.get("waited", 0) + 1
+                    tl["last_refusal"] = d.reason
                 self.counters["refused"] += 1
-                await asyncio.sleep(2.0)
+                if time.monotonic() >= deadline:
+                    break
+                await asyncio.sleep(ACK_POLL_S)
             self.counters["gave_up"] += 1                   # contract: then the sender's repeat asks again (no voice fallback here)
+            self._record(key, tl, "gave_up", sent_tries)
         except asyncio.CancelledError:
             raise
         finally:
             self._pending.pop(key, None)
+
+    def _record(self, key, tl: dict, outcome: str, tries: int) -> None:
+        """Instrumented ACK latency, seconds from the moment the text reached the responder (bounded ring)."""
+        row = {"peer": key[0], "id": key[1], "outcome": outcome, "tries": tries,
+               **{k: (round(v, 3) if isinstance(v, float) else v) for k, v in tl.items()}}
+        self.latency.append(row)
+        del self.latency[:-ACK_LATENCY_KEEP]
 
     async def stop(self) -> None:
         tasks = list(self._pending.values())

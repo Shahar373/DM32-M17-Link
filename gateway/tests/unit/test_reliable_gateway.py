@@ -217,15 +217,39 @@ async def test_single_owner_the_radio_owning_the_retries_means_the_gateway_never
 
 
 async def test_single_owner_is_rechecked_before_a_repeat(rig, monkeypatch):
+    """G-5c: the owner is gone and stays gone: the repeat is held for REPEAT_HOLD_S, never sent by anyone else, and the outcome is
+    then declared UNKNOWN (never delivered, never silently left as an open transmission)."""
+    from m17link_vgw.core import messages as _m
+    monkeypatch.setattr(_m, "REPEAT_HOLD_S", 1.0)
     rig.gw.reliable.caps.set("4X1ABC", "yes", "operator")
     rig.world.drop_acks = 99
     mid = await send(rig, "4X1ABC")
     await wait_for(lambda: rig.rel(mid).get("tx") == 1 and rig.rel(mid).get("awaiting"), timeout=10, what="first tx")
     caps = rig.gw.backend.capabilities()
     monkeypatch.setattr(rig.gw.backend, "capabilities", lambda: type(caps)(**{**caps.__dict__, "reliable_owner": "none"}))
-    await delivery(rig, mid, "receipt_missing", timeout=10)
+    await delivery(rig, mid, "receipt_unknown", timeout=10)
+    assert rig.msg(mid)["state"] == "DELIVERY_UNKNOWN"
     assert rig.gw.reliable.counters["retry_blocked_owner"] == 1
     assert len([f for f in rig.sent() if f.dst == "4X1ABC"]) == 1
+
+
+async def test_a_repeat_is_held_while_the_owner_is_away_and_sent_when_it_returns(rig, monkeypatch):
+    """G-5c: cable out / authorization lost for a few seconds: the window is not used up. When the same owner returns the repeat
+    goes out once, with the same wire id."""
+    rig.gw.reliable.caps.set("4X1ABC", "yes", "operator")
+    rig.world.drop_acks = 1                                  # only the first receipt is lost
+    mid = await send(rig, "4X1ABC")
+    await wait_for(lambda: rig.rel(mid).get("tx") == 1 and rig.rel(mid).get("awaiting"), timeout=10, what="first tx")
+    caps = rig.gw.backend.capabilities()
+    real = rig.gw.backend.capabilities
+    monkeypatch.setattr(rig.gw.backend, "capabilities", lambda: type(caps)(**{**caps.__dict__, "reliable_owner": "none"}))
+    await asyncio.sleep(1.5)
+    assert rig.msg(mid)["state"] == "TRANSMITTED" and rig.gw.reliable.counters.get("repeat_held", 0) >= 1
+    assert len([f for f in rig.sent() if f.dst == "4X1ABC"]) == 1
+    monkeypatch.setattr(rig.gw.backend, "capabilities", real)
+    await wait_for(lambda: rig.msg(mid)["state"] == "ACKNOWLEDGED", timeout=10, what="repeat after the owner returned")
+    sent = [f for f in rig.sent() if f.dst == "4X1ABC"]
+    assert len(sent) == 2 and sent[0].vd_id == sent[1].vd_id
 
 
 async def test_an_expired_window_yields_exactly_one_repeat(rig):
@@ -329,7 +353,9 @@ async def test_coalesced_and_bounded_receipts(rig):
     assert gw.reliable.responder.counters["dropped_queue"] >= 2                          # contract ACKQ = 4
 
 
-async def test_receipts_pass_the_tx_gate_not_armed_means_no_receipt(make_cfg):
+async def test_receipts_pass_the_tx_gate_not_armed_means_no_receipt(make_cfg, monkeypatch):
+    from m17link_vgw.core import reliable as _rel
+    monkeypatch.setattr(_rel, "ACK_WAIT_S", 1.0)            # the wait is bounded (G-5b): after it the answer is dropped
     cfg = make_cfg("g2", messaging={"reliable": {"enabled": True}}, radio={"tx_enabled": True, "min_tx_gap_s": 0.1,
                                                                           "channel_clear_timeout_s": 0.2},
                    simulation={"time_scale": 100.0, "enforce_arming": True, "message_interval_s": 1e6,
@@ -340,7 +366,8 @@ async def test_receipts_pass_the_tx_gate_not_armed_means_no_receipt(make_cfg):
         r = Rig(gw)
         gw.messages.inbound(vd_in("4X1ABC", "hello", 77))
         await wait_for(lambda: gw.reliable.responder.counters["gave_up"] == 1, timeout=12, what="gave up")
-        assert r.sent("ack") == [] and gw.reliable.responder.counters["refused"] == 3
+        assert r.sent("ack") == [] and gw.reliable.responder.counters["refused"] >= 3
+        assert gw.reliable.responder.info()["pending"] == 0 and gw.reliable.responder.latency[-1]["outcome"] == "gave_up"
     finally:
         await gw.stop()
 

@@ -62,7 +62,7 @@ TRANSITIONS = {
     CREATED: {QUEUED, FAILED, CANCELLED},
     QUEUED: {TRANSMITTING, FAILED, EXPIRED, CANCELLED, QUEUED},
     TRANSMITTING: {TRANSMITTED, QUEUED, FAILED, DELIVERY_UNKNOWN, ACKNOWLEDGED},
-    TRANSMITTED: {ACKNOWLEDGED, QUEUED, FAILED},        # QUEUED: one repeat (core/reliable.py); FAILED: the station rejected it
+    TRANSMITTED: {ACKNOWLEDGED, QUEUED, FAILED, DELIVERY_UNKNOWN},  # QUEUED: one repeat; FAILED: rejected; DELIVERY_UNKNOWN: no receipt and no owner to repeat (G-5c)
     FAILED: {QUEUED},
     EXPIRED: {QUEUED},
     CANCELLED: {QUEUED},
@@ -82,6 +82,9 @@ class MessageError(Exception):
 
 def _now() -> float:
     return time.time()
+
+
+REPEAT_HOLD_S = 90.0    # G-5c: how long a repeat waits for its owner to return before the outcome is declared unknown
 
 
 class MessageService:
@@ -348,10 +351,29 @@ class MessageService:
             mid, tx = r["id"], int(rel.get("tx", 0))
             rel["awaiting"] = False
             owner_ok = rel.get("owner") == "gateway" and svc.owner() == "gateway"
+            # G-5c: the Gateway owned the retries and lost the ability for a moment (cable out, authorization, role). The
+            # window is not used up: the repeat is held for at most REPEAT_HOLD_S and goes out, with the same wire id, only if the
+            # same owner is back and the message is still alive. Receipt evidence may arrive meanwhile (the radio's own record).
+            if (not owner_ok and rel.get("retries") and rel.get("owner") == "gateway" and tx < int(rel.get("max", 1))
+                    and (r["expires_at"] is None or now < r["expires_at"])):
+                hold_from = rel.setdefault("hold_since", now)
+                if now - hold_from < REPEAT_HOLD_S:
+                    rel["awaiting"], rel["due_at"] = True, now + 1.0
+                    self.db.update("messages", "id", mid, {"evidence": json.dumps({**_ev(r), "reliable": rel})})
+                    svc.counters["repeat_held"] = svc.counters.get("repeat_held", 0) + 1
+                    continue
+                svc.counters["retry_blocked_owner"] += 1
+                svc.counters["missed"] += 1
+                svc.caps.missed(r["station_id"])
+                self._set(mid, DELIVERY_UNKNOWN, f"no receipt; the Gateway could not repeat for {REPEAT_HOLD_S:g} s (link, authorization or "
+                          "role); it may have been delivered, nothing is repeated now",
+                          evidence={"reliable": rel, "delivery": "receipt_unknown", "repeat_held_s": round(now - hold_from, 1)})
+                continue
             if rel.get("retries") and not owner_ok:
                 svc.counters["retry_blocked_owner"] += 1
             if rel.get("retries") and owner_ok and tx < int(rel.get("max", 1)) and (r["expires_at"] is None
                                                                                    or now < r["expires_at"]):
+                rel.pop("hold_since", None)
                 self.db.update("messages", "id", mid, {"attempts": 0, "next_attempt_at": None, "error": ""})
                 svc.counters["retries"] += 1
                 self._set(mid, QUEUED, f"no receipt after transmission {tx}: repeat {tx + 1} of {rel['max']} "

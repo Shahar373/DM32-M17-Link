@@ -71,11 +71,14 @@ class Dm32SerialBackend(RadioBackend):
         self._role_why = "not evaluated yet"
         self._role_next = 0.0
         self._role_err = ""
+        self._role_soft_since: float | None = None
+        self._rx_seen: dict[tuple[str, int], float] = {}      # receipts handed to the message table (live or recovered)
+        self._seen_in: dict[tuple[str, int], float] = {}      # (peer, wire id) of a text already presented: one route only
         self._role_task: asyncio.Task | None = None
         self.device = {"rec": None, "wall": 0.0, "error": "", "supported": None, "polls": 0, "errors": 0, "refused": 0, "next": 0.0}
         self.DEVICE_POLL_S = 5.0
         self.role_counters = {"declared": 0, "withdrawn": 0, "errors": 0, "vd_in": 0, "vd_ack": 0, "vd_ack_late": 0,
-                              "loc_in": 0, "loc_bad": 0, "loc_dup": 0, "loc_other": 0}
+                              "loc_in": 0, "loc_bad": 0, "loc_dup": 0, "loc_other": 0, "debounced": 0, "dup_route": 0, "receipt_recovered": 0}
         self.session = SessionTracker(SessionPolicy(session_s=self.line.cfg.session_s,
                                                     arm_status_max_age_s=max(15.0, min(25.0, 1.5 * d.idle_status_interval_s))))
 
@@ -163,16 +166,33 @@ class Dm32SerialBackend(RadioBackend):
             if rec is not None and self.device_fresh():
                 req("device_role_gateway", rec.role == 1, f"the radio is set to {devstatus.ROLES.get(rec.role, 'an unknown role')}, "
                     "not GATEWAY: the operator chooses the role on the radio's keys, the Gateway never does")
-        armed, why = self.armed_effective() if a else (False, "the DM32 is not connected")
+        # authorization, not the line: a call being received for a moment must not withdraw the role (G-5b)
+        armed, why = self.armed_effective(ignore_call=True) if a else (False, "the DM32 is not connected")
         req("armed", armed, f"the radio is not armed for host TX: {why}")
         inh = self.device_inhibited() if a else None
         req("not_inhibited", inh is not True, "the radio's own TX inhibit is on")
         return out
 
+    # requirements that can lapse for a moment without the Gateway having lost the ability to acknowledge (a budget window, a
+    # device record that is one poll late). Losing the role costs a hand-over in both directions, so these must persist
+    # ROLE_DEBOUNCE_S before the role is withdrawn. Everything else (disconnect, authorization, inhibit, role change) is immediate.
+    SOFT_REQUIREMENTS = ("tx_gate", "device_status_fresh")
+    ROLE_DEBOUNCE_S = 3.0
+
     def _evaluate_role(self) -> tuple[bool, str]:
         for r in self.reliable_requirements():
             if not r["ok"]:
+                if r["key"] in self.SOFT_REQUIREMENTS and self._role_want:
+                    now = time.monotonic()
+                    if self._role_soft_since is None:
+                        self._role_soft_since = now
+                    if now - self._role_soft_since < self.ROLE_DEBOUNCE_S:
+                        self.role_counters["debounced"] += 1
+                        return True, ""
+                else:
+                    self._role_soft_since = None
                 return False, r["reason"]
+        self._role_soft_since = None
         return True, ""
 
     def reliable_owner_now(self) -> tuple[str, str]:
@@ -225,6 +245,7 @@ class Dm32SerialBackend(RadioBackend):
                 d["refused"] += 1                            # an incomplete or unknown-version record: UNKNOWN, never a guess
             else:
                 d.update(rec=rec, wall=time.time(), error="")
+                self._recover_receipt(rec)
         except ControlError as e:
             code = getattr(e, "code", -1)
             d["errors"] += 1
@@ -373,15 +394,19 @@ class Dm32SerialBackend(RadioBackend):
         at = self.adapter.state.last_status_at if self.adapter else 0.0
         return now - max(0.0, time.time() - at) if at else 0.0
 
-    def armed_effective(self, now: float | None = None) -> tuple[bool, str]:
-        """The firmware's arming rules instead of the adapter's 3 s stale test (see session.py)."""
+    def armed_effective(self, now: float | None = None, *, ignore_call: bool = False) -> tuple[bool, str]:
+        """The firmware's arming rules instead of the adapter's 3 s stale test (see session.py).
+
+        ``ignore_call`` answers "is the radio AUTHORIZED for host TX", leaving out the line's momentary "a call is being received"
+        (G-5b: that condition passes in well under a second, and it says when the Gateway may WRITE, not whether it has the
+        right to). Writes keep the strict form: nothing is written over an incoming stream."""
         a = self.adapter
         now = time.monotonic() if now is None else now
         if a is None:
             return False, "the DM32 is not connected"
         w = self.watch
         quiet = self.line.cfg.quiet_resume_s + self.line.cfg.guard_s
-        in_call = self.session.in_call(now, w.last_unsolicited if w else None, quiet)
+        in_call = False if ignore_call else self.session.in_call(now, w.last_unsolicited if w else None, quiet)
         return self.session.armed(now, connected=a.connected, status_armed=bool((a.state.status or {}).get("armed")),
                                   status_at=self._status_mono(now), in_call=in_call)
 
@@ -413,6 +438,9 @@ class Dm32SerialBackend(RadioBackend):
         own = self.cfg.gateway.callsign
         if not (d["for_us"] or d["broadcast"]):
             return
+        if d["ackreq"] and d["for_us"]:
+            self.want_channel_report()               # C: a receipt will be sent: have a fresh channel report ready (line rules still apply)
+        self._remember_in(d["peer"], d["id"])
         f = RxFrame("text", d["peer"], own if d["for_us"] else "@ALL", text=d["text"], vd_id=d["id"] or None,
                     ackreq=bool(d["ackreq"] and d["for_us"]), text_crc=d["crc"], vd_repeat=bool(d["dup"]),
                     signal=SignalReport(), rx_time=time.time(), raw_id=f"dm32vd:{d['peer']}:{d['id']}:{d['crc']}:{time.time_ns()}",
@@ -447,10 +475,35 @@ class Dm32SerialBackend(RadioBackend):
         if self._loop and not self._loop.is_closed():
             asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)
 
+    def _recover_receipt(self, rec) -> None:
+        """G-5c, receipt EVIDENCE (never retransmission): the radio's own record names the last receipt it heard (id, sender,
+        result, age). If that receipt was not seen live (the cable was out, the Gateway restarted) it is handed to the message
+        table like a late receipt, which matches only a message the Gateway sent to that station with that id. Heard live or
+        recovered once, it is not handed over again."""
+        if not rec.known(devstatus.V_RXACK) or not self._rel_cfg().enabled:
+            return
+        res, aid, srcc, age = rec.rxack
+        peer = devstatus.b40(srcc)
+        if res not in (0, 1, 2) or not peer or age == 0xFFFFFFFF:
+            return
+        now = time.time()
+        key = (peer.upper(), int(aid))
+        self._rx_seen = {k: t for k, t in self._rx_seen.items() if now - t < 600.0}
+        if key in self._rx_seen:
+            return
+        self._rx_seen[key] = now
+        self.role_counters["receipt_recovered"] += 1
+        f = RxFrame("ack", peer, self.cfg.gateway.callsign, ack_for=int(aid), ack_result=int(res), ack_duplicate=False,
+                    raw_id=f"dm32rec:{peer}:{aid}:{time.time_ns()}", simulated=self.device_simulated)
+        if self._loop and not self._loop.is_closed():
+            asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)
+
     def _on_vd_ack(self, d: dict) -> None:
         """A receipt heard on the radio, with its result, also one that matches nothing in the SDK's memory (a late receipt
         after a Gateway restart). The Gateway's own message table decides what it acknowledges (core.messages.acknowledged_wire)."""
         self.role_counters["vd_ack"] += 1
+        if d["for_us"]:
+            self._rx_seen[(str(d["peer"]).upper(), int(d["acked"]))] = time.time()
         if not d["for_us"] or not self._rel_cfg().enabled:
             return
         if not d["matched"]:
@@ -461,11 +514,23 @@ class Dm32SerialBackend(RadioBackend):
         if self._loop and not self._loop.is_closed():
             asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)
 
+    def _remember_in(self, peer: str, wid) -> None:
+        if not wid:
+            return
+        now = time.monotonic()
+        self._seen_in = {k: t for k, t in self._seen_in.items() if now - t < 120.0}
+        if len(self._seen_in) > 256:
+            self._seen_in.pop(next(iter(self._seen_in)))
+        self._seen_in[(str(peer).upper(), int(wid))] = now
+
     def _on_in(self, hm) -> None:
         if hm.kind not in ("text", "sms"):
             return
         if self._gateway_role() and hm.via != "sms":
             return                                   # delivered through _on_vd_in (with ACKREQ, CRC and the repeat flag)
+        if hm.wire_id and hm.via != "sms" and (str(hm.peer).upper(), int(hm.wire_id)) in self._seen_in:
+            self.role_counters["dup_route"] += 1     # G-5b: the role changed between the two routes; the text was presented already
+            return
         f = RxFrame("text", hm.peer, self.cfg.gateway.callsign, text=hm.text, vd_id=hm.wire_id or None,
                     signal=SignalReport(), rx_time=hm.created or time.time(), raw_id=f"dm32:{hm.local}",
                     simulated=self.device_simulated)
