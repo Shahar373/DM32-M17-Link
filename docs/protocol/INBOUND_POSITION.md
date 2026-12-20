@@ -45,6 +45,24 @@ with `fix_valid = False` is dropped by the Station Map as before.
 3. No automatic sharing: receiving a position does not change any sharing setting of this host or of the radio.
 4. Encrypted LSF META is never interpreted.
 
+## 3a. Contract summary (v1 of `m17link.inbound_position`)
+
+Every field is labelled by where it comes from: MEASURED (the radio or this host observed it), DECLARED (the sender
+put it in the packet), DERIVED (computed from other fields) or INFERRED. The full table, with the answers about ages,
+`last_rx_src` and the zero-length stream frame, is in [SDR interface answers](../post-rc1/SDR_INTERFACE_ANSWERS.md).
+
+| Field | Label |
+|---|---|
+| `source` (LSF SRC), `destination` (LSF DST), `can`, `via` | MEASURED |
+| `latitude`, `longitude`, `altitude_m`, `accuracy_m` (META radius), `speed`/`heading` (META) | DECLARED |
+| `fix_valid` | DECLARED (META validity bit, VD v2 source); `None` for VD v1 |
+| `fix_time_utc` | DECLARED (v2 only, sender-claimed); `None` otherwise |
+| `received_time_utc` | DERIVED (`host_clock`); it is never a fix time |
+| `rssi_dbm`, `quality`, `radio_ref` | MEASURED (RX_META) |
+| gap or loss of a voice stream | INFERRED |
+
+A future on-air Location v2 is a proposal only: [LOCATION_V2_PROPOSAL](LOCATION_V2_PROPOSAL.md).
+
 ## 4. Evidence
 
 `tests/sdk/test_position_rx.py` (15 tests, SIMULATION): v1/v2 bodies, addressed destination, missing LSF, bad CRC,
