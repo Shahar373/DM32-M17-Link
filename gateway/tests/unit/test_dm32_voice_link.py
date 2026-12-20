@@ -60,10 +60,17 @@ class Rig:
         codec, evs = call_frames(seconds, mode)
         self.world.station(FIELD).radio.air_stream("@ALL", [e.frame.payload for e in evs[1:]], data_type=2 if mode == 3200 else 3)
 
-    async def tg_voices(self):
-        for _ in range(6):
-            if not await self.gw.telegram.flush():
-                break
+    async def tg_voices(self, timeout=10.0):
+        """Flush the Telegram outbox until the voice note shows up (the forward hook runs on a worker thread: not instant on a slow runner),
+        then once more so a duplicate would show too."""
+        import time
+        end = time.monotonic() + timeout
+        while time.monotonic() < end and not self.api.to(7, "sendVoice"):
+            await self.gw.telegram.flush()
+            await asyncio.sleep(0.1)
+        for _ in range(3):
+            await self.gw.telegram.flush()
+            await asyncio.sleep(0.1)
         return self.api.to(7, "sendVoice")
 
 
