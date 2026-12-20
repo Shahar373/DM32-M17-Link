@@ -394,6 +394,10 @@ class Dm32SerialBackend(RadioBackend):
             return
         from m17link import kiss as K
         try:
+            if not want:
+                # Hand the acknowledgements back BEFORE the radio hears the withdrawal: the SDK's responder is then already in place when
+                # the radio resumes, and nothing (a test, the UI, a health read) can see 'radio acknowledges again, SDK still silenced'
+                a.m.send_receipts = True
             got = a.declare_role(K.ROLE_GATEWAY if want else K.ROLE_NONE)
             self._role_err = ""
             self.device["next"] = 0.0                        # read the radio's own view of the hand-over right away
@@ -406,8 +410,7 @@ class Dm32SerialBackend(RadioBackend):
                     self.role_counters["errors"] += 1
                     self._role_next = now + 5.0
             else:
-                a.m.send_receipts = True                     # the radio acknowledges again (the SDK's old behaviour)
-                self.role_counters["withdrawn"] += 1
+                self.role_counters["withdrawn"] += 1         # (send_receipts was restored above: the SDK's old behaviour)
         except Exception as e:  # noqa: BLE001
             self._role_err = f"{type(e).__name__}: {e}"
             self.role_counters["errors"] += 1

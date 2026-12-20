@@ -55,7 +55,7 @@ ends the message: **nothing is resent automatically**, and the report says how m
 
 The radio closes the session 30 s after the host's last frame and lapses host-TX rights then. Polling during a call to hold the session is unsafe on the shared PTT/data line, so:
 
-* **Firmware with `SESSION_HOLD` (bit 11):** the radio holds a quiet host's session while it forwards a call (to 300 s past the 30 s). The host reads, writes nothing, sends one keepalive about 100 ms after the call ends. The 60 s case needs no host action. Host TX needs a fresh operator arm afterwards (already enforced by `SessionTracker`).
+* **Firmware with `SESSION_HOLD` (bit 11; `tests/sdk/test_session_hold.py` compiles the real `m17link_port.c` with and without it: with the hold a quiet host gets the whole call, without it the call is cut at 30 s):** the radio holds a quiet host's session while it forwards a call (to 300 s past the 30 s). The host reads, writes nothing, sends one keepalive about 100 ms after the call ends. The 60 s case needs no host action. Host TX needs a fresh operator arm afterwards (already enforced by `SessionTracker`).
 * **Firmware without it:** the radio stops forwarding at 30 s. The host sees silence, closes the stream at 1.0 s idle and records `session_limit_suspected` with `tail_unknown`. The audio up to the cut is delivered, never extended. Nothing is polled. Remedy: use firmware with bit 11.
 * **No host session timer is added and the host timeout is not bypassed.**
 
@@ -64,8 +64,24 @@ The radio closes the session 30 s after the host's last frame and lapses host-TX
 1. Port 2 receive: LSF (30 B), frames of 26 B with correct frame number and EOS bit, 0-byte frame when the signal is lost; only trusted frames forwarded.
 2. Capability bits `RX_STREAM`, `TX_STREAM`, `VOICE_3200` (and `VOICE_1600` only when really supported), `SESSION_HOLD`.
 3. Host stream: LSF then paced frames; the radio ends it at `max_tx_seconds` or an 80 ms underrun; GET_STATUS v3 reports `stream_result` for the last stream, stays `none` while it drains.
-4. After a stream, the radio's armed state: **unknown whether one confirmation covers several segments.** The host re-checks `armed` before each segment and stops if it is lost, so a 12 s message may stop after segment 1 and the operator must confirm again. If that is the firmware rule, the proposal is a 10 s TX limit per confirmation raised to the message length (a constant, no RAM, tens of bytes of flash); not proposed unless H4 shows it matters.
+4. Arming (V7, **read from the firmware host code, HOST evidence**): a completed stream does **not** consume the authorization. `armed` is cleared only by `m17_tnc_disarm` (TX_DISARM opcode, UI disarm, station/channel/zone/codeplug change in `m17l_port_poll`, a role change, the host session ending after 30 s of host silence or the start of a RX hold). EOS runs `stream_stop` which leaves `armed` set. So one operator confirmation legitimately covers several segments while the host keeps writing and the channel is unchanged. A new LSF while the previous stream still drains or is on air is **refused** (`STILL_ON_AIR`, counted as a stream transaction): the host therefore waits for the radio's final stream result before the next segment (it does). The radio also stops a stream at `(frames+2) x 40 ms > max_tx_seconds`; segments of at most 247 frames stay under 10 s. Hardware confirmation is still step V7.
 5. Resource impact of this change on firmware: **none** (no firmware change). Host: Pi RAM about 50 kB per stream plus ffmpeg during conversion; CPU in the table below.
+
+## 5a. What the RC2 candidate compiles (`integration/rc2-candidate` 32644db, profile `m17link-preview-combined`; HOST source evidence)
+
+| Capability | Compiled | Evidence |
+|---|---|---|
+| KISS | yes | `CONFIG_M17LINK_KISS=y` (`build_profiles.sh --vars`) |
+| RX_STREAM (bit 0) | yes, always | `m17link_rf.c capabilities()` starts from `M17L_CAP_RX_STREAM` |
+| TX_STREAM (2) | yes | `CONFIG_M17_PACKET=y`, `CONFIG_M17LINK_RX_ONLY` not set; also needs the binding's `stream_begin/frame` (`m17link_rf.c:411`, `m17link_port.c:217`) |
+| VOICE_3200 (5) | yes | `CONFIG_M17_VOICE=y` |
+| VOICE_1600 (6) | **no, never advertised** | `capabilities()` has no 1600 line; `CONFIG_M17LINK_C2_1600=y` is the on-radio codec for the apps, not a host capability |
+| SESSION_HOLD (11) | yes | `CONFIG_M17LINK_RX_HOLD=y` -> `m17link_port.c:243` |
+| GET_DEVICE / DEVICE_STATUS (13) | yes | `CONFIG_M17LINK_ROLE=y` and the binding supplies `device_status` (`m17link_rf.c:420`) |
+| RELIABLE (12) | yes | `CONFIG_M17LINK_RELIABLE=y` -> `m17link_port.c:246` |
+| GATEWAY_META (10) | yes | `CONFIG_M17LINK_GW_META=y` and the binding supplies `radio_status` and `rx_rssi` (`m17link_rf.c:412,417`) |
+
+So on RC2 voice TX works for **3200 only**; a 1600 message is refused by the Gateway (no bit), as designed. Nothing was built or run: source reading only.
 
 ## 6. Offline validation (synthetic, real Codec 2 and ffmpeg)
 
@@ -83,7 +99,7 @@ python gateway/scripts/validate_dm32_direct_voice.py --pytest      # table + 3 t
 | 1600 | 1 / 5 / 15 / 30 / 60 s | exact | 0 | no | 0.4-16 ms | 95-990 ms | 5-151 kB |
 
 Raw numbers: `docs/post-rc1/data/dm32_direct_voice_validation.json`. These are CPU times on the build host, not radio or cable latency (estimate for the cable: 150-250 ms, VOICE_OVER_CABLE section 3).
-Tests: `gateway/tests/unit/test_dm32_voice_rx.py` (22), `test_dm32_voice_link.py` (5, real backend + virtual radio), `test_dm32_voice_tx.py` (20).
+Tests: `gateway/tests/unit/test_dm32_voice_rx.py` (24, loss reporting for the builtin and dv engines: the builtin path keeps the receiver's measured loss and reports inferred 0), `test_dm32_voice_link.py` (5, real backend + virtual radio), `test_dm32_voice_tx.py` (20).
 
 ## 7. Remaining hardware validation (operator, dummy load, in this order; stop at the first PTT or latch)
 
@@ -95,5 +111,5 @@ Tests: `gateway/tests/unit/test_dm32_voice_rx.py` (22), `test_dm32_voice_link.py
 | V4 | Text and GPS from the handheld during and just after a call | all delivered; reliable messaging unchanged |
 | V5 | Cable pulled mid-call, then reconnected | incomplete voice delivered once; next call fine |
 | V6 | `voice_tx = true`, `tx_enabled`, TX gate armed, operator confirms: 3 s Telegram voice to the field radio | SENT, audible, no underrun |
-| V7 | 12 s message | does one confirmation cover both segments? Record. If not, decide about the firmware constant in section 5.4 |
+| V7 | 12 s message | one confirmation covers both segments, no `STILL_ON_AIR` refusal (source says yes; confirm) |
 | V8 | Measure cable latency each way with an SDR timestamp | record |

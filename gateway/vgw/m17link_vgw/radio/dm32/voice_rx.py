@@ -7,7 +7,7 @@ Input is what the SDK client already parses: ``RxLsf`` (stream LSF), ``RxStream`
 the line discipline. Pure logic with an injectable clock: no serial port, no thread of its own.
 
 Reused, not re-implemented: ``m17link_sdr.voice.VoiceStream`` (frames placed by frame number, loss and concealment maths, the
-same ``stats()`` the SDR path hands to ``VoiceService._with_rx_loss``) and ``VoiceAssembler._place`` (the span-jump rules).
+same ``stats()`` the SDR path hands to ``VoiceService._with_rx_loss``) and the SDR's public span-jump limits (``TRUSTED_JUMP``, ``UNTRUSTED_JUMP``).
 The state machine around them is new because a KISS stream has no sample clock and the firmware has already filtered
 untrusted frames: only the *host link* can corrupt a frame (CRC), and that frame is kept apart as ``untrusted``.
 
@@ -33,10 +33,30 @@ FRAME_S = 0.04
 
 
 def _sdr():
-    """``(VoiceStream, VoiceAssembler, lsf_fields)`` or raises ImportError (the SDR package is optional)."""
+    """``(VoiceStream, lsf_fields, TRUSTED_JUMP, UNTRUSTED_JUMP)`` or raises ImportError (the SDR package is optional)."""
     from m17link_sdr.decoder import lsf_fields
-    from m17link_sdr.voice import VoiceAssembler, VoiceStream
-    return VoiceStream, VoiceAssembler, lsf_fields
+    from m17link_sdr.voice import TRUSTED_JUMP, UNTRUSTED_JUMP, VoiceStream
+    return VoiceStream, lsf_fields, TRUSTED_JUMP, UNTRUSTED_JUMP
+
+
+def place(s, fn: int, trusted: bool, trusted_jump: int, untrusted_jump: int) -> None:
+    """Move the span of ``s`` for one frame number (same rules as the SDR assembler, without its air-time cap): an untrusted frame may extend
+    the span by at most ``untrusted_jump`` slots, a trusted one by ``trusted_jump``; a frame that cannot be placed counts as implausible."""
+    if s.first_fn is None:
+        if trusted:                                   # never start a span on a frame whose number may be garbage
+            s.first_fn = s.last_fn = fn
+        return
+    ahead = (fn - s.last_fn) & 0x7FFF
+    limit = trusted_jump if trusted else untrusted_jump
+    if 0 < ahead <= limit:
+        s.last_fn = fn
+    elif ahead:
+        behind = (s.first_fn - fn) & 0x7FFF
+        if 0 < behind < 64 and trusted and fn < s.first_fn:
+            s.first_fn = fn
+        s.out_of_order += 1
+        if not trusted or ahead > limit:
+            s.implausible += 1
 
 
 class Dm32VoiceRx:
@@ -48,9 +68,9 @@ class Dm32VoiceRx:
         self.clock, self.wall, self.simulated = clock, wall, simulated
         self.unavailable = ""
         try:
-            self._VS, self._VA, self._lsf_fields = _sdr()
+            self._VS, self._lsf_fields, self._tj, self._uj = _sdr()
         except Exception as e:  # noqa: BLE001
-            self._VS = self._VA = self._lsf_fields = None
+            self._VS = self._lsf_fields = None
             self.unavailable = f"m17link_sdr is not importable ({type(e).__name__}: {e})"
         self._lock = threading.Lock()
         self._boot = int(self.wall() * 1000)
@@ -126,7 +146,7 @@ class Dm32VoiceRx:
             self.counters["frames_bad_crc"] += 1
         fn = sf.fn & 0x7FFF
         self.counters["frames"] += 1
-        self._VA._place(s, fn, trusted)                    # now=None: no air-time cap (a stalled host must not look like garbage)
+        place(s, fn, trusted, self._tj, self._uj)                  # now=None: no air-time cap (a stalled host must not look like garbage)
         if s.first_fn is None or ((fn - s.first_fn) & 0x7FFF) >= s.span:
             pass                                           # outside the span: counted as implausible, never stored
         elif fn in s.frames or (not trusted and fn in s.untrusted):

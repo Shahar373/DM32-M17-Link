@@ -247,6 +247,10 @@ class VoiceService:
             row["duration_s"] = round(len(pcm) / 8000, 2)
             row["frames"] = len(f.voice_frames) // self.codec.geometry(mode)[1]
             row["peaks"] = json.dumps(peaks(pcm))
+            if f.voice_rx:                               # the built-in conversion infers nothing, but the receiver's measured loss is kept
+                ev = json.loads(row["evidence"])
+                ev["engine"] = {"name": "builtin", "stats": self._with_rx_loss({"lost": 0}, f, len(f.voice_frames) // fbytes)}
+                row["evidence"] = json.dumps(ev)
             if self.conv.available:
                 ogg = self.conv.to_ogg_opus(pcm)
                 self._write(self._path(vid, "ogg"), ogg)

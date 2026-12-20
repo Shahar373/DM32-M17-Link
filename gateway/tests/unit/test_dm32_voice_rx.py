@@ -169,3 +169,18 @@ def test_memory_stays_bounded_for_a_never_ending_stream():
     peak = tracemalloc.get_traced_memory()[1]
     tracemalloc.stop()
     assert peak < 1_000_000 and len(out) == 1 and out[0].voice_rx["end_reason"] == "max_duration"
+
+
+@pytest.mark.parametrize("engine", ["builtin", "dv"])
+def test_loss_is_reported_for_both_engines_measured_inferred_and_unknown_tail(make_cfg, engine):
+    g = Gateway(make_cfg("eng", voice={"engine": engine}), backend=FakeRadio())
+    try:
+        codec, evs = call_frames(5, 3200)
+        del evs[1 + 50:1 + 55]                                   # 5 frames missing
+        _, out = run_rx(evs[:100] + [RxLoss()])                   # and the call is cut: no EOS
+        v = g.voice.inbound(out[0])
+        assert v["evidence"]["engine"]["name"] == engine
+        assert v["loss"]["measured_frames"] == 5 and v["loss"]["tail_unknown"] is True and v["loss"]["metadata_valid"]
+        assert isinstance(v["loss"]["inferred_frames"], int)     # builtin: 0 (it cannot infer); dv: what the decoder guessed
+    finally:
+        g.db.close()
