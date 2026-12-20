@@ -870,6 +870,19 @@ class SimRadio(SimulatedTNC):
         msg = V.Message.text(text, id=self._wire, dst=encode_callsign(self.own), ack=receipt)
         self._due.append((self.clock(), "voice" if voice else "packet", msg))
 
+    def hear_location(self, lat: float, lon: float, alt_m: int | None = None, voice: bool = False, v2: dict | None = None,
+                      dst: str | None = None) -> int:
+        """The peer sends a location VD (RAW packet, or in a voice+data stream). v2: {fix_time, source, fix_dimension} makes
+        a format-B body (host and simulation only). Returns the VD id. SIMULATION."""
+        from . import location as L
+        mid = self._next()
+        if v2 is not None:
+            msg = V.Message(V.LOCATION, L.encode_vd_location_v2(lat, lon, alt_m=alt_m, **v2), mid)
+        else:
+            msg = V.Message.location(lat, lon, alt_m, id=mid)
+        self._due.append((self.clock(), "voice" if voice else "rawpacket", (msg, dst)))
+        return mid
+
     def report_battery(self, mv: int = 7400, pct: int = 80) -> None:
         self._due.append((self.clock(), "voice", V.Message.battery(mv, pct, id=self._next())))
 
@@ -904,15 +917,22 @@ class SimRadio(SimulatedTNC):
         now = self.clock()
         while self._due and self._due[0][0] <= now:
             _, kind, msg = self._due.popleft()
-            raw = msg.encode()
+            dst_call = None
+            if isinstance(msg, tuple):
+                msg, dst_call = msg
+            raw = msg.encode(loc_v2=len(msg.body) == 16 and msg.type == V.LOCATION)
             if kind == "voice":
-                lsf = make_lsf(self.own, self.peer, stream=True, data_type=DT_VOICE_DATA)
+                lsf = make_lsf(dst_call or self.own, self.peer, stream=True, data_type=DT_VOICE_DATA)
                 slots = list(V.slot_stream([raw], repeats=2))
                 slots += [V.IDLE_SLOT] * 2
                 payloads = [bytes(8) + s for s in slots]        # voice half: silence in the simulation
                 self._emit(K.PORT_STREAM, lsf)
                 for fr in K.stream_frames(lsf, payloads):
                     self._emit(K.PORT_STREAM, fr)
+            elif kind == "rawpacket":
+                lsf = make_lsf(dst_call or self.own, self.peer, stream=False, data_type=1)
+                body = bytes([VD_RAW]) + raw
+                self._emit(K.PORT_FULL, lsf + body + K.crc16(body).to_bytes(2, "big"))
             else:
                 ack = bool(msg.flags & V.F_ACKREQ)
                 lsf = make_lsf(self.own, self.peer, stream=False, data_type=1)
