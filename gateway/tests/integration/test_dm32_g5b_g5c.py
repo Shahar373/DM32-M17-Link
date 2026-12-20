@@ -42,7 +42,9 @@ async def test_a_lapsed_authorization_still_withdraws_the_role_at_once(make_cfg)
     gw, be, field = await build(make_cfg, "g5b_auth")
     try:
         await owner_is(be, "gateway")
-        be.adapter.state.status["armed"] = False if hasattr(be.adapter.state, "status") else None
+        # the firmware's arming answer is refreshed by every status poll, so a mutated status dict would race with it: replace
+        # the authorization rule itself (what the radio says about "armed") for the rest of the test
+        be.session.armed = lambda *a, **k: (False, "the radio is not armed for host TX")
         await wait_for(lambda: be.capabilities().reliable_owner == "none", timeout=6, what="role withdrawn on lost authorization")
     finally:
         await gw.stop()
