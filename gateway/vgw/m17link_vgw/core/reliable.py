@@ -276,6 +276,8 @@ class AckResponder:
                         res = await rel.sched.submit(frame, prio=ACK_PRIO)
                         if res.ok:
                             self.counters["sent"] += 1
+                            if self._pending.get(key) is asyncio.current_task():
+                                self._pending.pop(key, None)  # the answer has left: a repeat from here on is a new copy
                             tl["sent"] = time.monotonic() - t0
                             tl["tx_s"] = round(res.ended_at - res.started_at, 3)
                             self._record(key, tl, "sent", sent_tries)
@@ -296,7 +298,8 @@ class AckResponder:
         except asyncio.CancelledError:
             raise
         finally:
-            self._pending.pop(key, None)
+            if self._pending.get(key) is asyncio.current_task():     # not the entry of a newer copy
+                self._pending.pop(key, None)
 
     def _record(self, key, tl: dict, outcome: str, tries: int) -> None:
         """Instrumented ACK latency, seconds from the moment the text reached the responder (bounded ring)."""

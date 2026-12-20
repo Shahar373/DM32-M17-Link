@@ -318,6 +318,9 @@ async def test_receiver_role_acknowledges_once_per_copy_and_forwards_once(rig):
     assert time.time() - t0 >= gw.cfg.messaging.reliable.ack_delay_s                   # the peer needs time to turn round
     a = rig.sent("ack")[0]
     assert a.dst == "4X1ABC" and a.vd_id == 1234 and a.payload == bytes([0]) and a.ackreq is False
+    # the first answer must have left the responder (a copy that arrives while an answer is pending is coalesced into it, by
+    # design); on a slow runner "sent" is visible a moment before the pending entry is cleared
+    await wait_for(lambda: gw.reliable.responder.info()["pending"] == 0, what="the first answer left")
     gw.messages.inbound(vd_in("4X1ABC", "hello gw", 1234))                               # a repeat: the receipt was lost
     await wait_for(lambda: len(rig.sent("ack")) == 2, what="second receipt")
     assert rig.sent("ack")[1].payload == bytes([1])                                      # result 1: duplicate
