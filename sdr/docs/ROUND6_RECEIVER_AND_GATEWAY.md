@@ -43,6 +43,9 @@ head loss is `frames_lead_missing`, an unknown tail is `tail_unknown`, rejected 
 therefore not claimed: the tail without an EOS, and a corrupted number that happens to land inside the span and the airtime allowance (at most
 `AIR_SLACK` slots = 0.48 s of extra span).
 
+> **Superseded by round 7 for the current head:** items 1 and 2 of the "still missing" list below were done by the Gateway after `32a04ce`
+> (validated `loss` block, 125 s guard) and the DM32 backend now maps ACK results; see [ROUND7_FINALIZATION.md](ROUND7_FINALIZATION.md) for `edb2cf6`.
+
 ## 2. Gateway `32a04ce`: adoption findings re-evaluated
 
 Real Gateway code, `M17LINK_REQUIRE_REAL=1` (a missing tree fails, never skips): `sdr/tests/offline_integration/` 47 tests

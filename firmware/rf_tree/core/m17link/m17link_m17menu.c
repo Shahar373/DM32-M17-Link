@@ -33,6 +33,7 @@
 #include "../../m17link_apps/m17l_rf_apps.h"
 #endif
 #include "m17link/m17link_devdiag_ui.h"
+#include "m17link/m17link_role_ui.h"
 
 uint8_t ui_m17a_unread(void);			// core/m17link/m17link_ui.c
 void m17a_open_quick_replies(void);		// core/m17link/m17link_chats.h
@@ -42,7 +43,7 @@ void item_num_set(ui_item_t *it, uint16_t n);	// core/ui/ui_menus.c
 #define CONFIG_M17LINK_AUDIO_TEST	0
 #endif
 
-enum { MM_CHATS, MM_MODE, MM_QUICK, MM_STATIONS, MM_LINKQ, MM_MSGS, MM_APPS, MM_ATEST, MM_DIAG, MM_N };
+enum { MM_CHATS, MM_MODE, MM_QUICK, MM_STATIONS, MM_LINKQ, MM_MSGS, MM_APPS, MM_ATEST, MM_DIAG, MM_ROLE, MM_N };
 
 // Whether a row is in this build
 static bool mm_built(uint8_t e)
@@ -53,6 +54,7 @@ static bool mm_built(uint8_t e)
 	case MM_APPS: return CONFIG_M17LINK_KISS;
 	case MM_ATEST: return CONFIG_M17LINK_AUDIO_TEST != 0;
 	case MM_DIAG: return M17L_DEVDIAG_MENU_ROW;
+	case MM_ROLE: return M17R_MENU_ROW;
 	default: return true;
 	}
 }
@@ -121,6 +123,16 @@ static void mm_item(uint16_t i, ui_item_t *it)
 #if M17L_DEVDIAG_MENU_ROW
 	case MM_DIAG: str_copy(it->label, sizeof it->label, TR(M17D_TITLE, "Device info")); break;
 #endif
+#if CONFIG_M17LINK_ROLE
+	case MM_ROLE: {	// Experimental: the role in force now, Handheld after every power-up (overlay 1680)
+		m17l_gwstat_t g;
+		str_copy(it->label, sizeof it->label, TR(M17R_TITLE_ROLE, "Device role"));
+		if (m17r_svc_status(&g))
+			sb_str(&b, g.role == M17L_DEVROLE_GATEWAY ? TR(M17R_ROLE_GATEWAY, "Gateway") :
+				   g.role == M17L_DEVROLE_PC ? TR(M17R_ROLE_PC, "PC / Terminal") : TR(M17R_ROLE_HANDHELD, "Handheld"));
+		break;
+	}
+#endif
 	default: break;
 	}
 }
@@ -160,6 +172,9 @@ static void mm_select(uint16_t i, bool hold)
 #endif
 #if M17L_DEVDIAG_MENU_ROW
 	case MM_DIAG: m17l_devdiag_open(); return;	// a fresh read-only snapshot each time (overlay 1400)
+#endif
+#if CONFIG_M17LINK_ROLE
+	case MM_ROLE: m17r_open_role(); return;
 #endif
 	default: return;
 	}
