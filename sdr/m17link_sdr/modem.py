@@ -157,3 +157,23 @@ def to_rx_frame_kwargs(ev: dict) -> dict | None:
         return {"kind": "location", "src": ev["src"], "location": dict(ev["location"]) | {"protocol": ev["protocol"]},
                 "vd_id": ev.get("vd_id"), "signal": sig, "rx_time": ev["time"], "simulated": simulated}
     return None
+
+
+def voice_loss_evidence(ev: dict) -> dict | None:
+    """G-3: what the receiver knows about lost frames of one finished voice stream, for the Gateway's voice record
+    (``evidence.engine.stats``). A separate function, not an ``RxFrame`` field: ``RxFrame`` has no loss attribute and
+    unknown keyword arguments would break it.
+
+    ``lost`` is a LOWER BOUND of frames never heard: interior gaps (exact: slots of the frame-number span that did not
+    arrive) plus the ``lead`` frames before the first heard one (a call starts at frame number 0). Frames lost at the
+    TAIL cannot be counted when the end-of-stream frame was missed: then ``tail_unknown`` is true and ``lost_exact`` is
+    false. ``untrusted`` frames arrived with a doubtful frame number or FEC and are not in the audio. None: not a voice event."""
+    if ev.get("type") != "voice":
+        return None
+    st = ev["stats"]
+    return {"lost": int(st["frames_lost_min"]), "lost_interior": int(st["frames_missing"]),
+            "lost_lead": int(st["frames_lead_missing"]), "lead_unknown": bool(st.get("lead_unknown", False)), "tail_unknown": bool(st["tail_unknown"]),
+            "lost_exact": not st["tail_unknown"], "frames_ok": int(st["frames_ok"]),
+            "frames_untrusted": int(st["frames_untrusted"]), "frames_span": int(st["frames_span"]),
+            "frames_implausible": int(st.get("frames_implausible", 0)), "end_reason": st["end_reason"],
+            "fec_corrected_mean": st["fec_corrected_mean"], "source": "sdr_voice_assembler"}

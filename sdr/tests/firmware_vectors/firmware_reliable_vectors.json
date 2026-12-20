@@ -1,0 +1,19 @@
+{"generator": "gen_reliable_vectors.c over firmware/apps m17l_msgr.c + m17l_vd.c, M17L_RELIABLE=1, HOST SIMULATION", "addresses": {"A": 2561, "B": 2818}, "packets": [
+  {"scenario": "delivery", "n": 0, "t_ms": 0, "from": "A", "src": 2561, "dst": 2818, "ptype": 0, "event": "text", "lost": false, "hex": "d1010100010768656c6c6f20428fe6"},
+  {"scenario": "delivery", "n": 1, "t_ms": 800, "from": "B", "src": 2818, "dst": 2561, "ptype": 0, "event": "ack", "lost": false, "hex": "d106020001000000000a0103000100ceac"},
+  {"scenario": "lost_ack_then_duplicate_ack", "n": 2, "t_ms": 0, "from": "A", "src": 2561, "dst": 2818, "ptype": 0, "event": "text", "lost": false, "hex": "d101010001087265747279206d65652f"},
+  {"scenario": "lost_ack_then_duplicate_ack", "n": 3, "t_ms": 800, "from": "B", "src": 2818, "dst": 2561, "ptype": 0, "event": "ack", "lost": true, "hex": "d106020001000000000a0103000100ceac"},
+  {"scenario": "lost_ack_then_duplicate_ack", "n": 4, "t_ms": 6350, "from": "A", "src": 2561, "dst": 2818, "ptype": 0, "event": "text_retry", "lost": false, "hex": "d101010001087265747279206d65652f"},
+  {"scenario": "lost_ack_then_duplicate_ack", "n": 5, "t_ms": 7150, "from": "B", "src": 2818, "dst": 2561, "ptype": 0, "event": "ack", "lost": false, "hex": "d106020002000000000a0103000101077f"},
+  {"scenario": "lost_text_then_retry", "n": 6, "t_ms": 0, "from": "A", "src": 2561, "dst": 2818, "ptype": 0, "event": "text", "lost": true, "hex": "d1010100010d7365636f6e64206368616e6365b4aa"},
+  {"scenario": "lost_text_then_retry", "n": 7, "t_ms": 6350, "from": "A", "src": 2561, "dst": 2818, "ptype": 0, "event": "text_retry", "lost": false, "hex": "d1010100010d7365636f6e64206368616e6365b4aa"},
+  {"scenario": "lost_text_then_retry", "n": 8, "t_ms": 7150, "from": "B", "src": 2818, "dst": 2561, "ptype": 0, "event": "ack", "lost": false, "hex": "d106020001000000000a0103000100ceac"},
+  {"scenario": "utf8", "n": 9, "t_ms": 0, "from": "A", "src": 2561, "dst": 2818, "ptype": 0, "event": "text", "lost": false, "hex": "d1010100010bd7a9d79cd795d79d20373392a4"},
+  {"scenario": "utf8", "n": 10, "t_ms": 800, "from": "B", "src": 2818, "dst": 2561, "ptype": 0, "event": "ack", "lost": false, "hex": "d106020001000000000a0103000100ceac"},
+  {"scenario": "broadcast", "n": 11, "t_ms": 0, "from": "A", "src": 2561, "dst": 281474976710655, "ptype": 5, "event": "sms", "lost": false, "hex": "435120616c6c00"},
+  {"scenario": "gateway_form_text_to_firmware", "n": 12, "t_ms": 400, "from": "B", "src": 2818, "dst": 2561, "ptype": 0, "event": "ack", "lost": false, "hex": "d106020001000000000a01031234006c1e"},
+  {"scenario": "gateway_form_text_to_firmware", "n": 13, "t_ms": 2400, "from": "B", "src": 2818, "dst": 2561, "ptype": 0, "event": "ack", "lost": false, "hex": "d106020002000000000a0103123401a5cd"},
+  {"scenario": "host_owned_radio_text", "n": 14, "t_ms": 0, "from": "A", "src": 2561, "dst": 2818, "ptype": 0, "event": "text", "lost": false, "hex": "d10101000115686f7374206f776e73207468652072656365697074ebbe"},
+  {"scenario": "host_owned_radio_text", "n": 15, "t_ms": 6350, "from": "A", "src": 2561, "dst": 2818, "ptype": 0, "event": "text_retry", "lost": false, "hex": "d10101000115686f7374206f776e73207468652072656365697074ebbe"},
+  {"scenario": "host_owned_radio_text", "n": 16, "t_ms": 18700, "from": "A", "src": 2561, "dst": 2818, "ptype": 0, "event": "text_retry", "lost": false, "hex": "d10101000115686f7374206f776e73207468652072656365697074ebbe"}
+], "counters": {"gateway_form_text_to_firmware": {"A_retries": 0, "A_acks_rx": 0, "B_acks_tx": 2, "B_dup_reacked": 1, "B_ack_host_owned": 0, "B_inbox": 1}, "host_owned_radio_text": {"A_retries": 2, "A_acks_rx": 0, "B_acks_tx": 0, "B_dup_reacked": 0, "B_ack_host_owned": 3, "B_inbox": 1}, "host_owned_gateway_text": {"A_retries": 0, "A_acks_rx": 0, "B_acks_tx": 0, "B_dup_reacked": 0, "B_ack_host_owned": 2, "B_inbox": 1}}}

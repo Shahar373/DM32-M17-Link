@@ -1,0 +1,766 @@
+{
+ "ack_duplicate": {
+  "case": {
+   "acked": 8193,
+   "cnr_db": 30.0,
+   "kind": "ack",
+   "result": 1,
+   "wire_id": 12290
+  },
+  "iq_duration_s": 0.866,
+  "observed": {
+   "events": [
+    {
+     "state": "IDLE",
+     "type": "activity"
+    },
+    {
+     "state": "ENERGY_DETECTED",
+     "type": "activity"
+    },
+    {
+     "state": "M17_DETECTED",
+     "type": "activity"
+    },
+    {
+     "acked_id": 8193,
+     "dst": "GW1TST",
+     "result": 1,
+     "snr_db": 39.5,
+     "src": "4X1ABC",
+     "type": "ack",
+     "wire_id": 12290
+    }
+   ]
+  },
+  "truth": {
+   "acked_id": 8193,
+   "result": 1
+  }
+ },
+ "ack_impaired": {
+  "case": {
+   "acked": 8194,
+   "cfo_hz": -2000.0,
+   "cnr_db": 14.0,
+   "kind": "ack",
+   "result": 0,
+   "wire_id": 12292
+  },
+  "iq_duration_s": 0.866,
+  "observed": {
+   "events": [
+    {
+     "state": "IDLE",
+     "type": "activity"
+    },
+    {
+     "state": "ENERGY_DETECTED",
+     "type": "activity"
+    },
+    {
+     "state": "M17_DETECTED",
+     "type": "activity"
+    },
+    {
+     "acked_id": 8194,
+     "dst": "GW1TST",
+     "result": 0,
+     "snr_db": 23.5,
+     "src": "4X1ABC",
+     "type": "ack",
+     "wire_id": 12292
+    }
+   ]
+  },
+  "truth": {
+   "acked_id": 8194,
+   "result": 0
+  }
+ },
+ "ack_ok": {
+  "case": {
+   "acked": 8193,
+   "cnr_db": 30.0,
+   "kind": "ack",
+   "result": 0,
+   "wire_id": 12289
+  },
+  "iq_duration_s": 0.866,
+  "observed": {
+   "events": [
+    {
+     "state": "IDLE",
+     "type": "activity"
+    },
+    {
+     "state": "ENERGY_DETECTED",
+     "type": "activity"
+    },
+    {
+     "state": "M17_DETECTED",
+     "type": "activity"
+    },
+    {
+     "acked_id": 8193,
+     "dst": "GW1TST",
+     "result": 0,
+     "snr_db": 39.4,
+     "src": "4X1ABC",
+     "type": "ack",
+     "wire_id": 12289
+    }
+   ]
+  },
+  "truth": {
+   "acked_id": 8193,
+   "result": 0
+  }
+ },
+ "ack_rejected": {
+  "case": {
+   "acked": 8193,
+   "cnr_db": 30.0,
+   "kind": "ack",
+   "result": 2,
+   "wire_id": 12291
+  },
+  "iq_duration_s": 0.866,
+  "observed": {
+   "events": [
+    {
+     "state": "IDLE",
+     "type": "activity"
+    },
+    {
+     "state": "ENERGY_DETECTED",
+     "type": "activity"
+    },
+    {
+     "state": "M17_DETECTED",
+     "type": "activity"
+    },
+    {
+     "acked_id": 8193,
+     "dst": "GW1TST",
+     "result": 2,
+     "snr_db": 39.4,
+     "src": "4X1ABC",
+     "type": "ack",
+     "wire_id": 12291
+    }
+   ]
+  },
+  "truth": {
+   "acked_id": 8193,
+   "result": 2
+  }
+ },
+ "non_m17_carrier": {
+  "case": {
+   "cnr_db": 30.0,
+   "kind": "cw"
+  },
+  "iq_duration_s": 1.8,
+  "observed": {
+   "events": [
+    {
+     "state": "IDLE",
+     "type": "activity"
+    },
+    {
+     "state": "ENERGY_DETECTED",
+     "type": "activity"
+    },
+    {
+     "state": "OTHER_ACTIVITY",
+     "type": "activity"
+    }
+   ]
+  },
+  "truth": {
+   "carrier_offset_hz": 51000.0,
+   "note": "unmodulated carrier, not M17"
+  }
+ },
+ "position_v1_clean": {
+  "case": {
+   "cnr_db": 30.0,
+   "kind": "location",
+   "text": "31.5,34.5"
+  },
+  "iq_duration_s": 0.866,
+  "observed": {
+   "events": [
+    {
+     "state": "IDLE",
+     "type": "activity"
+    },
+    {
+     "state": "ENERGY_DETECTED",
+     "type": "activity"
+    },
+    {
+     "state": "M17_DETECTED",
+     "type": "activity"
+    },
+    {
+     "fix_time": null,
+     "latitude": 31.5,
+     "longitude": 34.5,
+     "position_source": null,
+     "protocol": "m17-vd-location-v1",
+     "snr_db": 39.5,
+     "src": "4X1ABC",
+     "type": "location"
+    }
+   ]
+  },
+  "truth": {
+   "location": "31.5,34.5"
+  }
+ },
+ "position_v1_impaired": {
+  "case": {
+   "cfo_hz": 1500.0,
+   "cnr_db": 14.0,
+   "kind": "location",
+   "text": "31.5,34.5"
+  },
+  "iq_duration_s": 0.866,
+  "observed": {
+   "events": [
+    {
+     "state": "IDLE",
+     "type": "activity"
+    },
+    {
+     "state": "ENERGY_DETECTED",
+     "type": "activity"
+    },
+    {
+     "state": "M17_DETECTED",
+     "type": "activity"
+    },
+    {
+     "fix_time": null,
+     "latitude": 31.5,
+     "longitude": 34.5,
+     "position_source": null,
+     "protocol": "m17-vd-location-v1",
+     "snr_db": 23.5,
+     "src": "4X1ABC",
+     "type": "location"
+    }
+   ]
+  },
+  "truth": {
+   "location": "31.5,34.5"
+  }
+ },
+ "silence": {
+  "case": {
+   "cnr_db": 30.0,
+   "kind": "silence"
+  },
+  "iq_duration_s": 1.2,
+  "observed": {
+   "events": [
+    {
+     "state": "IDLE",
+     "type": "activity"
+    }
+   ]
+  },
+  "truth": {}
+ },
+ "sms_broadcast": {
+  "case": {
+   "cnr_db": 30.0,
+   "kind": "sms",
+   "text": "CQ all"
+  },
+  "iq_duration_s": 0.866,
+  "observed": {
+   "events": [
+    {
+     "state": "IDLE",
+     "type": "activity"
+    },
+    {
+     "state": "ENERGY_DETECTED",
+     "type": "activity"
+    },
+    {
+     "state": "M17_DETECTED",
+     "type": "activity"
+    },
+    {
+     "ackreq": false,
+     "dst": "@ALL",
+     "kind": "sms",
+     "snr_db": 39.4,
+     "src": "4X1ABC",
+     "text": "CQ all",
+     "type": "packet",
+     "vd_crc": null,
+     "vd_id": null,
+     "vd_repeat": false
+    }
+   ]
+  },
+  "truth": {
+   "text": "CQ all"
+  }
+ },
+ "text_clean": {
+  "case": {
+   "cnr_db": 30.0,
+   "kind": "text",
+   "text": "hello from the corpus",
+   "wire_id": 4097
+  },
+  "iq_duration_s": 0.906,
+  "observed": {
+   "events": [
+    {
+     "state": "IDLE",
+     "type": "activity"
+    },
+    {
+     "state": "ENERGY_DETECTED",
+     "type": "activity"
+    },
+    {
+     "state": "M17_DETECTED",
+     "type": "activity"
+    },
+    {
+     "ackreq": true,
+     "dst": "GW1TST",
+     "kind": "vd_packet",
+     "snr_db": 39.3,
+     "src": "4X1ABC",
+     "text": "hello from the corpus",
+     "type": "packet",
+     "vd_crc": 52726,
+     "vd_id": 4097,
+     "vd_repeat": false
+    }
+   ]
+  },
+  "truth": {
+   "text": "hello from the corpus",
+   "wire_id": 4097
+  }
+ },
+ "text_hebrew_clean": {
+  "case": {
+   "cnr_db": 30.0,
+   "kind": "text",
+   "text": "שלום 73",
+   "wire_id": 4099
+  },
+  "iq_duration_s": 0.906,
+  "observed": {
+   "events": [
+    {
+     "state": "IDLE",
+     "type": "activity"
+    },
+    {
+     "state": "ENERGY_DETECTED",
+     "type": "activity"
+    },
+    {
+     "state": "M17_DETECTED",
+     "type": "activity"
+    },
+    {
+     "ackreq": true,
+     "dst": "GW1TST",
+     "kind": "vd_packet",
+     "snr_db": 39.5,
+     "src": "4X1ABC",
+     "text": "שלום 73",
+     "type": "packet",
+     "vd_crc": 61406,
+     "vd_id": 4099,
+     "vd_repeat": false
+    }
+   ]
+  },
+  "truth": {
+   "text": "שלום 73",
+   "wire_id": 4099
+  }
+ },
+ "text_impaired": {
+  "case": {
+   "cfo_hz": 2500.0,
+   "cnr_db": 14.0,
+   "kind": "text",
+   "text": "hello from the corpus",
+   "wire_id": 4098
+  },
+  "iq_duration_s": 0.906,
+  "observed": {
+   "events": [
+    {
+     "state": "IDLE",
+     "type": "activity"
+    },
+    {
+     "state": "ENERGY_DETECTED",
+     "type": "activity"
+    },
+    {
+     "state": "M17_DETECTED",
+     "type": "activity"
+    },
+    {
+     "ackreq": true,
+     "dst": "GW1TST",
+     "kind": "vd_packet",
+     "snr_db": 23.5,
+     "src": "4X1ABC",
+     "text": "hello from the corpus",
+     "type": "packet",
+     "vd_crc": 6098,
+     "vd_id": 4098,
+     "vd_repeat": false
+    }
+   ]
+  },
+  "truth": {
+   "text": "hello from the corpus",
+   "wire_id": 4098
+  }
+ },
+ "text_retry_pair": {
+  "case": {
+   "cnr_db": 30.0,
+   "kind": "text_twice",
+   "text": "retry me",
+   "wire_id": 4100
+  },
+  "iq_duration_s": 1.531,
+  "observed": {
+   "events": [
+    {
+     "state": "IDLE",
+     "type": "activity"
+    },
+    {
+     "state": "ENERGY_DETECTED",
+     "type": "activity"
+    },
+    {
+     "state": "M17_DETECTED",
+     "type": "activity"
+    },
+    {
+     "ackreq": true,
+     "dst": "GW1TST",
+     "kind": "vd_packet",
+     "snr_db": 39.4,
+     "src": "4X1ABC",
+     "text": "retry me",
+     "type": "packet",
+     "vd_crc": 6600,
+     "vd_id": 4100,
+     "vd_repeat": false
+    },
+    {
+     "state": "ENERGY_DETECTED",
+     "type": "activity"
+    },
+    {
+     "state": "M17_DETECTED",
+     "type": "activity"
+    },
+    {
+     "ackreq": true,
+     "dst": "GW1TST",
+     "kind": "vd_packet",
+     "snr_db": 39.3,
+     "src": "4X1ABC",
+     "text": "retry me",
+     "type": "packet",
+     "vd_crc": 6600,
+     "vd_id": 4100,
+     "vd_repeat": true
+    }
+   ]
+  },
+  "truth": {
+   "copies": 2,
+   "text": "retry me",
+   "wire_id": 4100
+  }
+ },
+ "voice_1600_clean": {
+  "case": {
+   "cnr_db": 30.0,
+   "frames": 50,
+   "kind": "voice",
+   "mode": 1600
+  },
+  "iq_duration_s": 2.722,
+  "observed": {
+   "events": [
+    {
+     "state": "IDLE",
+     "type": "activity"
+    },
+    {
+     "state": "ENERGY_DETECTED",
+     "type": "activity"
+    },
+    {
+     "state": "M17_DETECTED",
+     "type": "activity"
+    },
+    {
+     "codec_sha256": "297deaafbbe0bbb7",
+     "dst": "GW1TST",
+     "duration_s": 2.0,
+     "mode": 1600,
+     "snr_db": 30.1,
+     "src": "4X1ABC",
+     "stats": {
+      "end_reason": "eos",
+      "eos_seen": true,
+      "frames_implausible": 0,
+      "frames_lead_missing": 0,
+      "frames_lost_min": 0,
+      "frames_missing": 0,
+      "frames_ok": 50,
+      "frames_span": 50,
+      "frames_untrusted": 0,
+      "lead_unknown": false,
+      "tail_unknown": false
+     },
+     "type": "voice"
+    }
+   ]
+  },
+  "truth": {
+   "duration_s": 2.0,
+   "frames_sent": 50,
+   "mode": 1600
+  }
+ },
+ "voice_clean_2s": {
+  "case": {
+   "cnr_db": 30.0,
+   "frames": 50,
+   "kind": "voice"
+  },
+  "iq_duration_s": 2.722,
+  "observed": {
+   "events": [
+    {
+     "state": "IDLE",
+     "type": "activity"
+    },
+    {
+     "state": "ENERGY_DETECTED",
+     "type": "activity"
+    },
+    {
+     "state": "M17_DETECTED",
+     "type": "activity"
+    },
+    {
+     "codec_sha256": "7c8cee42fdabf9db",
+     "dst": "GW1TST",
+     "duration_s": 2.0,
+     "mode": 3200,
+     "snr_db": 30.2,
+     "src": "4X1ABC",
+     "stats": {
+      "end_reason": "eos",
+      "eos_seen": true,
+      "frames_implausible": 0,
+      "frames_lead_missing": 0,
+      "frames_lost_min": 0,
+      "frames_missing": 0,
+      "frames_ok": 50,
+      "frames_span": 50,
+      "frames_untrusted": 0,
+      "lead_unknown": false,
+      "tail_unknown": false
+     },
+     "type": "voice"
+    }
+   ]
+  },
+  "truth": {
+   "duration_s": 2.0,
+   "frames_sent": 50,
+   "mode": 3200
+  }
+ },
+ "voice_dropout_120ms": {
+  "case": {
+   "cnr_db": 25.0,
+   "dropouts": [
+    [
+     1.0,
+     0.12
+    ]
+   ],
+   "frames": 75,
+   "kind": "voice"
+  },
+  "iq_duration_s": 3.722,
+  "observed": {
+   "events": [
+    {
+     "state": "IDLE",
+     "type": "activity"
+    },
+    {
+     "state": "ENERGY_DETECTED",
+     "type": "activity"
+    },
+    {
+     "state": "M17_DETECTED",
+     "type": "activity"
+    },
+    {
+     "codec_sha256": "6ea49000bf2c2a0a",
+     "dst": "GW1TST",
+     "duration_s": 3.0,
+     "mode": 3200,
+     "snr_db": 24.9,
+     "src": "4X1ABC",
+     "stats": {
+      "end_reason": "eos",
+      "eos_seen": true,
+      "frames_implausible": 1,
+      "frames_lead_missing": 0,
+      "frames_lost_min": 4,
+      "frames_missing": 4,
+      "frames_ok": 71,
+      "frames_span": 75,
+      "frames_untrusted": 0,
+      "lead_unknown": false,
+      "tail_unknown": false
+     },
+     "type": "voice"
+    }
+   ]
+  },
+  "truth": {
+   "duration_s": 3.0,
+   "frames_sent": 75,
+   "mode": 3200
+  }
+ },
+ "voice_late_entry": {
+  "case": {
+   "cnr_db": 30.0,
+   "cut_head_s": 0.3,
+   "frames": 50,
+   "kind": "voice"
+  },
+  "iq_duration_s": 2.422,
+  "observed": {
+   "events": [
+    {
+     "state": "IDLE",
+     "type": "activity"
+    },
+    {
+     "state": "ENERGY_DETECTED",
+     "type": "activity"
+    },
+    {
+     "state": "M17_DETECTED",
+     "type": "activity"
+    },
+    {
+     "codec_sha256": "6b6fb72ef0091f34",
+     "dst": "GW1TST",
+     "duration_s": 1.52,
+     "mode": 3200,
+     "snr_db": 30.0,
+     "src": "4X1ABC",
+     "stats": {
+      "end_reason": "eos",
+      "eos_seen": true,
+      "frames_implausible": 0,
+      "frames_lead_missing": 12,
+      "frames_lost_min": 12,
+      "frames_missing": 0,
+      "frames_ok": 38,
+      "frames_span": 38,
+      "frames_untrusted": 0,
+      "lead_unknown": false,
+      "tail_unknown": false
+     },
+     "type": "voice"
+    }
+   ]
+  },
+  "truth": {
+   "duration_s": 2.0,
+   "frames_sent": 50,
+   "mode": 3200
+  }
+ },
+ "voice_no_eos": {
+  "case": {
+   "cnr_db": 30.0,
+   "cut_tail_s": 0.5,
+   "frames": 50,
+   "kind": "voice"
+  },
+  "iq_duration_s": 2.222,
+  "observed": {
+   "events": [
+    {
+     "state": "IDLE",
+     "type": "activity"
+    },
+    {
+     "state": "ENERGY_DETECTED",
+     "type": "activity"
+    },
+    {
+     "state": "M17_DETECTED",
+     "type": "activity"
+    },
+    {
+     "codec_sha256": "3bb797c775b6a4c4",
+     "dst": "GW1TST",
+     "duration_s": 1.52,
+     "mode": 3200,
+     "snr_db": 30.1,
+     "src": "4X1ABC",
+     "stats": {
+      "end_reason": "flush",
+      "eos_seen": false,
+      "frames_implausible": 1,
+      "frames_lead_missing": 0,
+      "frames_lost_min": 0,
+      "frames_missing": 0,
+      "frames_ok": 38,
+      "frames_span": 38,
+      "frames_untrusted": 0,
+      "lead_unknown": false,
+      "tail_unknown": true
+     },
+     "type": "voice"
+    }
+   ]
+  },
+  "truth": {
+   "duration_s": 2.0,
+   "frames_sent": 50,
+   "mode": 3200
+  }
+ }
+}

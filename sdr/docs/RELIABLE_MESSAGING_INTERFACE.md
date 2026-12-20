@@ -70,3 +70,40 @@ always delivered (with an informational `duplicate` flag). A radio re-acknowledg
 `vd_repeats="report"` receiver does the same. The one point the contract leaves to the sender, a random start id to avoid reuse after a
 restart (§4), is the Gateway's. **Not verified:** that the real firmware's ACK, as transmitted by a radio and received through the
 Pluto, decodes (no radio, no Pluto here); only SDR-generated ACKs and the reference encoder were exercised.
+
+> **Round 6:** re-run at PR #23 head `32a04ce`; the Gateway wrapper now has `vd_repeats` and maps `text_crc`/`vd_dst` (table below is the
+> `9d3864a` state). See [ROUND6_RECEIVER_AND_GATEWAY.md](ROUND6_RECEIVER_AND_GATEWAY.md).
+
+## Validation against the Gateway (PR #23 head `9d3864a`, read-only checkout; SIMULATION)
+
+Run with `M17LINK_VGW_DIR` set, 10 tests in `sdr/tests/offline_integration/test_gateway_vgw_real.py`:
+
+| Interface item | Result |
+|---|---|
+| `vd_repeats="report"` | A retry reaches the real `Gateway`, is shown once and acknowledged again (result 0, then 1). **The Gateway's own wrapper (`radio/modem.py::M17Demodulator`) has no option to pass it**, so with the default the retry is dropped by the SDR filter and never re-acknowledged (`test_gateway_own_wrapper_default_cannot_reacknowledge...`). Gateway-owned fix: pass `vd_repeats="report"` when `messaging.reliable.enabled` |
+| `ack` event mapping | `RxFrame("ack", ack_for, ack_result, src, dst)`; the wrapper builds it from `on_ack` (`AckReport.acked_id/.result/.src/.dst`), matching this interface |
+| **Capability probe (found and fixed here)** | The Gateway decides `reliable_owner` by `"on_ack" in inspect.signature(ModemReceiver).parameters`. `on_ack` and `vd_repeats` used to travel only in `**decoder_kw`, so the probe was false and a physical SDR backend would have reported `none`. They are now named parameters of `ModemReceiver` |
+| `vd_dst` | Preserved in the event and used for `RxFrame.dst` by `to_rx_frame_kwargs`; the Gateway wrapper uses the LSF `dst` instead (same value for firmware-generated frames; differs only for a sender that sets another VD DST) |
+| Message id and CRC | `vd_id` reaches the Gateway through both paths; `text_crc` only through `to_rx_frame_kwargs` (the Gateway wrapper leaves it `None` and the Gateway falls back to its own CRC of the payload: retry matching still works) |
+| `SignalReport` wrapping | `to_rx_frame_kwargs` returns a dict (wrap it in `SignalReport(**dict)`); the Gateway wrapper builds `SignalReport` itself (tested) |
+| Late and duplicate ACKs | Delivered unfiltered; the Gateway's `acknowledged_wire` accepts a late ACK for a DELIVERY_UNKNOWN message, a duplicate result 1 is harmless |
+| Foreign destination | An ACK whose VD DST is another station is ignored by the Gateway (`not_for_us`), the same ACK for the Gateway is accepted |
+| Corrupt ACK | Noise-destroyed ACK IQ produces no `ack` event, so no `RxFrame`; state unchanged |
+
+### Not-skippable gate
+
+`M17LINK_REQUIRE_REAL=1` (set by the composite integration environment together with `M17LINK_VGW_DIR`): a missing Gateway checkout,
+a missing real package (`importorskip` becomes an import) or any skip inside `sdr/tests/offline_integration` is a **failure**
+(`sdr/tests/test_require_real_gate.py` proves both modes). Without it the tests skip visibly (`-rs` shows why; pytest exit code 5
+when nothing ran). The SDR modem CI leaves it unset because PR #23 is not on develop.
+
+## Firmware vectors (merged PR #40, HOST SIMULATION + SYNTHETIC IQ)
+
+`sdr/tests/firmware_vectors/` runs the real `m17l_msgr.c`/`m17l_vd.c` (firmware untouched) as two radios and records 14 packets.
+`sdr/tests/test_firmware_vectors.py` encodes each as IQ and decodes it with the SDR modem: text id/ACKREQ/CRC/UTF-8, the radio's
+ACK (type 6, flags DST, result 0 then 1 for a repeat, ACK ids 1 and 2), a byte-identical retry (reported as a repeat in report mode), a
+broadcast (plain SMS, no ACKREQ, no ACK, no retry), and the Gateway form of a text (ACKREQ+DST, id 0x1234) which the firmware
+acknowledges (0, then 1; inbox stays 1). Differences found: the firmware's VD text has **no DST flag** (the LSF destination
+addresses it) while the Gateway's has; a firmware broadcast goes as plain SMS. PR #45 is **open**, not merged, so its behaviour
+(no receipt while a gateway-role host is attached) was only checked in a scratch worktree, see
+[BACKEND_INTEROPERABILITY_MATRIX.md](BACKEND_INTEROPERABILITY_MATRIX.md). Not verified: any real DM32 transmission or Pluto reception.
