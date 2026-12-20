@@ -92,11 +92,13 @@ jobs:
         with:
           python-version: "3.12"
       - name: System packages
-        run: sudo apt-get update -q && sudo apt-get install -y -q build-essential cmake libcodec2-1.2
+        run: sudo apt-get update -q && sudo apt-get install -y -q build-essential cmake
       - name: Python packages
         run: pip install -r sdr/requirements.txt pytest pytest-asyncio httpx fastapi uvicorn pydantic python-multipart websockets pyserial
-      - name: Native core library
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF >/dev/null && cmake --build build --target m17link_core -j4
+      - name: Native core library and Codec 2 (the Gateway's voice engine needs it; same build as the sdr-modem job)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF >/dev/null && cmake --build build --target m17link_core -j4
+          tools/scripts/build_codec2.sh
       - name: Real-Gateway offline integration (mandatory, no skips)
         env:
           PYTHONPATH: sdr:host/sdk/python
