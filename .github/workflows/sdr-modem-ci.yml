@@ -92,7 +92,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: System packages
-        run: sudo apt-get update -q && sudo apt-get install -y -q build-essential cmake
+        run: sudo apt-get update -q && sudo apt-get install -y -q build-essential cmake ffmpeg libopus0
       - name: Python packages
         run: pip install -r sdr/requirements.txt pytest pytest-asyncio httpx fastapi uvicorn pydantic python-multipart websockets pyserial
       - name: Native core library and Codec 2 (the Gateway's voice engine needs it; same build as the sdr-modem job)
@@ -101,7 +101,7 @@ jobs:
           tools/scripts/build_codec2.sh
       - name: Real-Gateway offline integration (mandatory, no skips)
         env:
-          PYTHONPATH: sdr:host/sdk/python
+          PYTHONPATH: sdr:host/sdk/python:datavoice
           M17LINK_LIB: build/core/libm17link.so
           M17LINK_VGW_DIR: _gateway/gateway
           M17LINK_REQUIRE_REAL: "1"
@@ -110,7 +110,7 @@ jobs:
         run: python datavoice/tools/ci_guard.py gw-int-junit.xml --min-tests 60 --max-skipped 0
       - name: SDR vs DM32 host-path comparison (the system-QA command)
         env:
-          PYTHONPATH: sdr:host/sdk/python
+          PYTHONPATH: sdr:host/sdk/python:datavoice
           M17LINK_LIB: build/core/libm17link.so
           M17LINK_VGW_DIR: _gateway/gateway
         run: python sdr/corpus/compare_backends.py --json compare-backends.json
