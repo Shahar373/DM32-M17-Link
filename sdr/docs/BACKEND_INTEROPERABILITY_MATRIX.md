@@ -10,6 +10,8 @@ open PR #45), `docs/protocol/M17LINK_VD.md`, `docs/protocol/RELIABLE_MESSAGING.m
 the SDR code at develop `9fc519c` plus this branch. "Gateway today" means what the Gateway code at `9d3864a` maps, not what the
 medium could carry.
 
+> **Round 7 update:** Gateway re-read at `edb2cf6`, firmware contract PR #53 (GET_DEVICE 93 bytes). The DM32 Gateway backend now maps `ack_result`, `text_crc`, `vd_repeat` and `reliable_owner` (G-5, needs firmware with PR #45, now on develop), so rows 2, 3 and 10 below describe `9d3864a` for the DM32 column. Voice, position and signal quality are still off on DM32. Provenance-classified semantics: [GATEWAY_FACING_SEMANTICS.md](GATEWAY_FACING_SEMANTICS.md); details and two Gateway defects (3200-mode frame counting): [ROUND7_FINALIZATION.md](ROUND7_FINALIZATION.md).
+>
 > **Round 6 update:** the Gateway was re-read at PR #23 head `32a04ce`. `text_crc`, the VD `DST`, `vd_repeats="report"` and the voice
 > stats (`voice_rx`) are now mapped on the SDR (Pluto/split-SDR) path, so the "not mapped" remarks for the SDR column below describe
 > `9d3864a`; the DM32 column is unchanged. The re-evaluated list, the host-ownership vectors and the `GET_DEVICE` (draft PR #51)
@@ -60,3 +62,14 @@ logic only; PR #45 is open, so no vectors from it are committed here.
 * Gateway (state at `32a04ce`): `text_crc`, VD `DST`, `vd_repeats` and `voice_rx` are done on the SDR path; still open: head/tail loss in
   `engine.stats.lost`, a duration guard, and the DM32 backend (VD type-6 results, `ackreq`/`text_crc`/`vd_repeat`, `GET_DEVICE`).
 * Firmware/hardware: RSSI calibration meaning, UART latency, whether RC1 images ever set the 0x20 valid bit: all **n/v**.
+
+## Round 7: GET_DEVICE v1 at 93 bytes (PR #53) in the matrix
+
+| Information | Pluto SDR path | DM32 `GET_DEVICE` (record 93 B) | Class |
+|---|---|---|---|
+| Who acknowledges now | Gateway (`reliable_owner`), SDR never | `ack_owner`, `host_role`, `link`, `link_why`, `host_role_lost` | DM32: MEASURED state of the radio |
+| Latest host packet handled by the radio | transmit result returned to the caller | `host_pkt_id/result/refusal/vd_type/vd_id` (QUEUED is not aired) | DM32: MEASURED, latest only |
+| Latest receipt for this radio | every heard ACK as an `ack` event | `rxack_result/id/src/age_ms` | both MEASURED; DM32 keeps one |
+| Last station heard | per event `src` | `last_rx_src`, `last_rx_age_ms` | DM32: MEASURED, device-level, any destination |
+| Counters / errors | receiver counters | rx/tx counters, six error counters since power-up | DM32 cumulative, not per call |
+| Per-reception signal | `level_dbfs`, CNR | none (RX_META is separate, bit 10) | not comparable |
