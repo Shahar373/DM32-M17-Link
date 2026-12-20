@@ -472,9 +472,10 @@ class Messenger:
             if st.get("tx_bursts", 0) > base.get("tx_bursts", 0):
                 self._inflight = None
                 self._release_tx()
-                m.state = State.SENT
                 m.progress = 1.0
                 self.stats.tx_sent += 1
+                if m.state == State.SENDING:       # a receipt can arrive before this status poll: DELIVERED stays DELIVERED
+                    m.state = State.SENT
                 return self._changed(m)
             if now - self._inflight_t0 > self._inflight_air + 5.0:
                 return self._fail(m, "the radio did not report the transmission")

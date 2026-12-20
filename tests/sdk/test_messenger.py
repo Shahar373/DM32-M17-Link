@@ -253,3 +253,29 @@ def test_cancel_resend_delete(ms):
     m.delete(a)
     assert m.find(a) is None
     assert m.status()["label"] == "SIMULATION"
+
+
+def test_a_receipt_that_beats_the_status_poll_is_not_overwritten(ms):
+    """The peer's receipt can arrive before the host has seen the radio's TX counter move (a stalled host, a busy runner).
+    The message is then DELIVERED already; the late TX counter must not turn it back into SENT, or the receipt is lost for good
+    (it is a duplicate when the peer repeats it). Deterministic: the status answer is held back until the receipt was handled."""
+    m, sim = ms
+    arm(m, sim)
+    real = m._poll_status
+    held = {"n": 0}
+
+    def late_poll(now):
+        if m.stats.rx_acks == 0 and m._inflight is not None:
+            held["n"] += 1
+            m._next_status = now           # the answer is "not yet" (as if the status reply were slow)
+            return
+        real(now)
+
+    m._poll_status = late_poll
+    local = m.compose("N0PEER", "Meet at 6", receipt=True)
+    m.submit(local)
+    assert run(m, WAIT, lambda: m.stats.rx_acks == 1)           # the receipt was handled while the message was still SENDING
+    assert held["n"] > 0
+    run(m, 0.5)                                                  # the radio's counter is now read
+    assert m.find(local).state == State.DELIVERED
+    assert m._inflight is None and m.stats.tx_sent == 1
