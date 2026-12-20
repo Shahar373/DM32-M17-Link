@@ -1,0 +1,423 @@
+diff --git a/config/features.mk b/config/features.mk
+index 8f0b0037..6da6fa67 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -835,6 +835,16 @@ $(error CONFIG_M17LINK_MSG_V2=y needs CONFIG_M17LINK_MSG_UX=y and CONFIG_M17LINK
+ endif
+ endif
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_MSG_V2)),-DCONFIG_M17LINK_MSG_V2=1)
++# DM32-M17-Link (overlay 1680, docs/post-rc1/DEVICE_ROLES.md), EXPERIMENTAL: the Device role selector (Handheld, Gateway,
++# PC / Terminal) and the Gateway status screen, read only. A role never authorizes transmission and is not stored (it is
++# Handheld after every power-up). Needs the M17 host link (CONFIG_M17LINK_KISS) and the M17 screen (PREVIEW_MENU)
++CONFIG_M17LINK_ROLE ?= n
++ifeq ($(CONFIG_M17LINK_ROLE),y)
++ifneq ($(CONFIG_M17LINK_KISS),y)
++$(error CONFIG_M17LINK_ROLE=y needs CONFIG_M17LINK_KISS=y)
++endif
++endif
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_ROLE)),-DCONFIG_M17LINK_ROLE=1)
+ # DM32-M17-Link (Phase 25B, overlay 1200, docs/phase25b/PREVIEW_PROFILE.md): the M17 screen on the Hub's eighth row
+ # (Chats, M17 mode, quick replies, stations, link quality, the classic lists, M17 Apps & Link). Needs CONFIG_M17LINK_MENU,
+ # CONFIG_M17LINK_APPS and CONFIG_M17LINK_MSG_V2. No new translation key
+diff --git a/core/config.h b/core/config.h
+index edd049fe..ea79e842 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -496,6 +496,12 @@
+ #error "CONFIG_M17LINK_MSG_UX needs CONFIG_M17LINK_INPUT and CONFIG_M17LINK_APPS"
+ #endif
+ // DM32-M17-Link (Phase 19A, overlay 0900): the Chats screens (docs/phase19a/MESSENGER_ARCHITECTURE.md)
++#ifndef CONFIG_M17LINK_ROLE
++#define CONFIG_M17LINK_ROLE		0
++#endif
++#if CONFIG_M17LINK_ROLE && !CONFIG_M17LINK_KISS
++#error "CONFIG_M17LINK_ROLE needs CONFIG_M17LINK_KISS"
++#endif
+ #ifndef CONFIG_M17LINK_MSG_V2
+ #define CONFIG_M17LINK_MSG_V2		0
+ #endif
+diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
+index 49666d52..cba3b51b 100644
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -8993,6 +8993,251 @@ msgctxt "M17D_VAL_NO"
+ msgid "No"
+ msgstr "לא"
+ 
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_TITLE_ROLE"
++msgid "Device role"
++msgstr "תפקיד המכשיר"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_ROLE_HANDHELD"
++msgid "Handheld"
++msgstr "מכשיר נייד"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_ROLE_GATEWAY"
++msgid "Gateway"
++msgstr "שער"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_ROLE_PC"
++msgid "PC / Terminal"
++msgstr "מחשב / מסוף"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_UNKNOWN"
++msgid "UNKNOWN"
++msgstr "לא ידוע"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_TITLE_STATUS"
++msgid "Gateway status"
++msgstr "מצב השער"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_SELECTED"
++msgid "Selected"
++msgstr "נבחר"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_TOAST_HANDHELD"
++msgid "Role: Handheld"
++msgstr "תפקיד: מכשיר נייד"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_TOAST_GATEWAY"
++msgid "Role: Gateway"
++msgstr "תפקיד: שער"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_TOAST_PC"
++msgid "Role: PC / Terminal"
++msgstr "תפקיד: מחשב / מסוף"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_TOAST_REFUSED"
++msgid "Role not changed"
++msgstr "התפקיד לא שונה"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_ROLE_BODY"
++msgid "Experimental. A role never allows transmission. Host TX still needs your answer, and changing the role drops it. Handheld again after every power-up."
++msgstr "ניסיוני. תפקיד לא מתיר שידור. שידור מהמחשב עדיין דורש את אישורך, ושינוי התפקיד מבטל אותו. אחרי כל הפעלה: מכשיר נייד."
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_STATUS_BODY"
++msgid "Read only. UNKNOWN: not reported."
++msgstr "לקריאה בלבד. לא ידוע: אין דיווח."
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_ROW_ROLE"
++msgid "Role"
++msgstr "תפקיד"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_ROW_AUTH"
++msgid "Host TX"
++msgstr "שידור מהמחשב"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_ROW_HOST"
++msgid "Host"
++msgstr "מחשב"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_ROW_HOST_ROLE"
++msgid "Host role"
++msgstr "תפקיד המחשב"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_ROW_CAPS"
++msgid "Capabilities"
++msgstr "יכולות"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_ROW_CHANNEL"
++msgid "Channel"
++msgstr "ערוץ"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_ROW_HEARD"
++msgid "Last heard"
++msgstr "נשמע לאחרונה"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_ROW_RX"
++msgid "RX"
++msgstr "קליטה"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_ROW_TX"
++msgid "TX"
++msgstr "שידור"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_ROW_LINK"
++msgid "Link"
++msgstr "קישור"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_ROW_OWNER"
++msgid "Receipts"
++msgstr "אישורי קבלה"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_LINK_DEGRADED"
++msgid "Degraded"
++msgstr "מוגבל"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_WHY_MISMATCH"
++msgid "role mismatch"
++msgstr "אי התאמת תפקיד"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_WHY_INHIBIT"
++msgid "TX inhibit"
++msgstr "חסימת שידור"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_WHY_NOCHAN"
++msgid "no channel data"
++msgstr "אין נתוני ערוץ"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_OWN_HOST"
++msgid "Host (gateway)"
++msgstr "המארח (Gateway)"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_OWN_RADIO"
++msgid "This radio"
++msgstr "מכשיר זה"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_ROW_ERRORS"
++msgid "Errors"
++msgstr "שגיאות"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_HOST_HELD"
++msgid "Disconnected, RX held"
++msgstr "מנותק, הקליטה נשמרת"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_HOST_UP"
++msgid "Connected"
++msgstr "מחובר"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_HOST_DOWN"
++msgid "Disconnected"
++msgstr "מנותק"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_HOST_ROLE_NONE"
++msgid "Not declared"
++msgstr "לא הוצהר"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_CH_RX"
++msgid "Receiving"
++msgstr "קולט"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_CH_BUSY"
++msgid "Busy"
++msgstr "תפוס"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_CH_CLEAR"
++msgid "Clear"
++msgstr "פנוי"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_NOTHING"
++msgid "None yet"
++msgstr "עדיין אין"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_CALLS"
++msgid " calls "
++msgstr " שיחות "
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_PKTS"
++msgid " pkts"
++msgstr " חבילות"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_STREAMS"
++msgid " streams"
++msgstr " זרמים"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_E_DROP"
++msgid " drop "
++msgstr " אבדו "
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_E_REFUSED"
++msgid " refused"
++msgstr " נדחו"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_AUTH_ARMED"
++msgid "ARMED"
++msgstr "מורשה"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_AUTH_ASKED"
++msgid "Asked, waiting for you"
++msgstr "נשאל, ממתין לך"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_AUTH_INHIBIT"
++msgid "Blocked (TX inhibit)"
++msgstr "חסום (איסור שידור)"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_AUTH_NOHOST"
++msgid "Off (no host)"
++msgstr "כבוי (אין מחשב)"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_AUTH_OFF"
++msgid "Off"
++msgstr "כבוי"
++
+ msgctxt "M17A_B_VC_TOAST_GONE"
+ msgid "This recording is not on the radio"
+ msgstr "ההקלטה הזו לא נמצאת במכשיר"
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 5a660328..2325b513 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -67,6 +67,9 @@ extern const ui_scr_def_t ui_aprs_screen, ui_aprs_heard_screen, ui_aprs_station_
+ extern const ui_scr_def_t ui_fixed_pos_screen;	// ui_position.c
+ #endif
+ extern const ui_scr_def_t ui_gps_screen;	// ui_gps.c
++#if CONFIG_M17LINK_ROLE
++extern const ui_scr_def_t m17r_role_screen, m17r_status_screen;	// core/m17link/m17link_role_ui.c (overlay 1680)
++#endif
+ #if CONFIG_M17LINK_DEVDIAG
+ extern const ui_scr_def_t m17l_devdiag_screen;	// core/m17link/m17link_devdiag_ui.c (overlay 1400)
+ #endif
+@@ -10316,6 +10319,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ 	[SCR_INCOMING_CALL] = &incoming_call_screen,
+ #endif
+ 	[SCR_DIAG] = &diag_screen, [SCR_EMERGENCY] = &emergency_screen, [SCR_SCAN] = &scan_screen,
++#if CONFIG_M17LINK_ROLE
++	[SCR_M17L_ROLE] = &m17r_role_screen, [SCR_M17L_GWSTAT] = &m17r_status_screen,	// core/m17link/m17link_role_ui.c (overlay 1680)
++#endif
+ #if CONFIG_M17LINK_DEVDIAG
+ 	[SCR_M17L_DEVDIAG] = &m17l_devdiag_screen,	// core/m17link/m17link_devdiag_ui.c (overlay 1400; outside CONFIG_THERMAL)
+ #endif
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index b083ff60..8310622d 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -106,6 +106,10 @@ typedef enum {
+ #endif
+ #endif
+ 	SCR_OVERHEAT,			// halted for heat: "Overheating, powering off" until the power goes (CONFIG_THERMAL)
++#if CONFIG_M17LINK_ROLE
++	SCR_M17L_ROLE,			// Device role: Handheld, Gateway, PC / Terminal (overlay 1680, experimental)
++	SCR_M17L_GWSTAT,		// Gateway status: read only (overlay 1680)
++#endif
+ #if CONFIG_M17LINK_DEVDIAG
+ 	SCR_M17L_DEVDIAG,		// Device info: the device diagnostics snapshot, read only (overlay 1400)
+ #endif
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 84c764ee..628726db 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -3012,3 +3012,55 @@ run-m17l-rc1: uiSimRC1
+ 	./uiSimRC1 --geom 240x320 --map D --out out/m17l-rc1.png --script "ok 8 7 expect:screen=m17link expect:hides=Audio_Test" > /dev/null
+ 	./uiSimRC1 --geom 240x320 --map D --out out/m17l-rc1.png --script "dlmode:m17 ok 8 8 down down ok wait:2000 expect:shows=Recording pttdown wait:400 pttup wait:300 expect:shows=Stopped expect:shows=0_/_8192 back expect:screen=m17a-atest back back back expect:screen=home" > /dev/null
+ .PHONY: run-m17l-rc1
++
++# DM32-M17-Link post-RC1 (overlay 1680, docs/post-rc1/DEVICE_ROLES.md): the Device role selector and the Gateway status
++# screen on the REAL port, TNC and role module, driven by synthetic host frames (sim/m17l_role_sim.c): nothing is
++# transmitted. The checks cover the default role, every status row known and UNKNOWN, host loss, a role change while
++# armed, and Hebrew
++ROLE_SRC := $(CORE)/m17link/m17link_role_ui.c $(CORE)/m17link/m17link_role.c $(CORE)/m17link/m17link_port.c \
++		$(CORE)/m17link/m17_tnc.c $(CORE)/m17link/kiss.c
++uiSimRole: M17L_PREVIEW_MENU = 1
++uiSimRole: M17L_MSG_V2 = 1
++uiSimRole: M17L_SPLASH_MIN = 1
++uiSimRole: M17L_BOOT = 1
++uiSimRole: ATEST_LEVEL = 3
++uiSimRole: $(M17L_SIM_DEPS) $(CORE)/m17link/m17link_m17menu.c $(CORE)/ui/m17l_boot.c $(CORE)/ui/m17l_e3_heard.h \
++		$(ATEST_SIM_SRC) $(ROOT)/m17link_apps/m17l_atest.h $(DEVDIAG_UI) $(CORE)/m17link/m17link_devdiag.h sim/m17l_devdiag_sim.c \
++		$(ROLE_SRC) sim/m17l_role_sim.c
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
++		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 $(DEVDIAG_UI) $(ROLE_SRC) -lm
++uiSimRoleHe: M17L_PREVIEW_MENU = 1
++uiSimRoleHe: M17L_MSG_V2 = 1
++uiSimRoleHe: M17L_SPLASH_MIN = 1
++uiSimRoleHe: M17L_BOOT = 1
++uiSimRoleHe: ATEST_LEVEL = 3
++uiSimRoleHe: $(M17L_SIM_DEPS) $(CORE)/m17link/m17link_m17menu.c $(CORE)/ui/m17l_boot.c $(CORE)/ui/m17l_e3_heard.h \
++		$(ATEST_SIM_SRC) $(ROOT)/m17link_apps/m17l_atest.h $(DEVDIAG_UI) $(CORE)/m17link/m17link_devdiag.h sim/m17l_devdiag_sim.c \
++		$(ROLE_SRC) sim/m17l_role_sim.c
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
++		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 -DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1 $(DEVDIAG_UI) $(ROLE_SRC) -lm
++run: run-m17l-role
++run-m17l-role: uiSimRole uiSimRoleHe
++	mkdir -p out/m17r
++	./uiSimRole --geom 240x320 --map D --out out/m17r/role.png --script "m17 roles expect:screen=m17r-role expect:shows=Handheld expect:shows=Selected expect:shows=Gateway_status" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/menu.png --script "m17 ok 8 expect:screen=m17p-menu expect:shows=Device_role expect:shows=Handheld" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/status_default.png --script "m17 gw expect:screen=m17r-status expect:shows=Handheld expect:shows=Disconnected expect:shows=UNKNOWN expect:shows=None_yet expect:shows=Off_(no_host) expect:hides=ARMED" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/status_gateway.png --script "m17 role:gateway host:up chan:rx heard:4X1AB gw expect:shows=Gateway expect:shows=Connected expect:shows=Receiving expect:shows=4X1AB expect:shows=Off expect:hides=Not_declared" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/status_asked.png --script "m17 role:gateway host:up host:ask gw expect:shows=Asked" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/status_armed.png --script "m17 role:gateway host:up host:arm gw expect:shows=ARMED" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/status_switched.png --script "m17 role:gateway host:up host:arm role:pc gw expect:shows=PC_/_Terminal expect:hides=ARMED expect:shows=Connected" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/status_hostdown.png --script "m17 role:gateway host:up host:arm host:down gw expect:shows=Disconnected expect:hides=ARMED expect:shows=Off_(no_host) expect:shows=Gateway" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/status_return.png --script "m17 role:gateway host:up host:arm host:down host:up gw expect:shows=Connected expect:hides=ARMED" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/status_inhibit.png --script "m17 host:up inhibit:on host:ask gw expect:shows=Blocked" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/status_errors.png --script "m17 host:up flood gw down down down down down down down down down down down expect:shows=drop" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/status_mismatch.png --script "m17 host:up gw expect:shows=Degraded expect:shows=role_mismatch" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/status_owner_host.png --script "m17 role:gateway host:up gw down down down down down expect:shows=Host_(gateway) expect:shows=Connected" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/status_owner_back.png --script "m17 role:gateway host:up host:down gw down down down down down expect:shows=This_radio expect:shows=Disconnected" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/status_nochan.png --script "m17 role:gateway host:up chan:unknown gw expect:shows=Degraded" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/status_nogw.png --script "m17 nogw host:up gw expect:hides=Not_declared expect:shows=UNKNOWN" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/role_pick.png --script "m17 roles down ok expect:shows=Role:_Gateway" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/role_pick_gw.png --script "m17 roles down ok wait:2500 gw expect:screen=m17r-status expect:shows=Gateway" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRole --geom 240x320 --map D --out out/m17r/role_keys.png --script "m17 m17host:hostkeys roles down ok expect:shows=Role_not_changed gw expect:shows=Handheld" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRoleHe --geom 240x320 --map D --out out/m17r/he_role.png --script "m17 roles expect:screen=m17r-role" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./uiSimRoleHe --geom 240x320 --map D --out out/m17r/he_status.png --script "m17 role:gateway host:up chan:busy heard:4X1AB gw expect:screen=m17r-status" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++.PHONY: run-m17l-role
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 4a7c4243..c9d0a9dc 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -3624,6 +3624,9 @@ static const char *screen(void)
+ 	return s.screen;
+ }
+ 
++#if CONFIG_M17LINK_ROLE
++#include "m17l_role_sim.c"	// DM32-M17-Link post-RC1 (overlay 1680): the real port and role on synthetic host frames
++#endif
+ #if CONFIG_M17LINK_DEVDIAG
+ #include "m17l_devdiag_sim.c"	// DM32-M17-Link Phase 26A (overlay 1400): synthetic device diagnostics
+ #endif
+@@ -4599,6 +4602,15 @@ static bool run_token(char *t, char *err, size_t len)
+ 		return true;
+ 	}
+ #endif
++#if CONFIG_M17LINK_ROLE
++	// DM32-M17-Link post-RC1 (overlay 1680, sim/m17l_role_sim.c): roles, gw, role:<r>, host:<what>, heard:<call>, flood,
++	// chan:<state>, inhibit:on|off, nogw
++	if (rs_token(t, arg)) {
++		changed();
++		advance(300);
++		return true;
++	}
++#endif
+ #if CONFIG_M17LINK_DEVDIAG
+ 	// DM32-M17-Link Phase 26A (overlay 1400): open the Device info screen on synthetic diagnostics
+ 	// (sim/m17l_devdiag_sim.c): devdiag, devdiag:unknown, devdiag:lowbatt
