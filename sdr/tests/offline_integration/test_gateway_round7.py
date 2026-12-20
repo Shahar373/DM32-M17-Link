@@ -50,59 +50,67 @@ def gw(tmp_path):
     g.db.close()
 
 
-# ---- 1600 mode: the Gateway's counting is right, so the combined protections are testable in full -------------------------------
-def test_long_legitimate_1600_calls_pass_both_protections_unchanged(gw):
+# ---- both Codec 2 modes (1600: 8 B per stream frame, 3200: 16 B per stream frame): the combined protections -------------------------------
+@pytest.mark.parametrize("mode", [1600, 3200])
+def test_long_legitimate_calls_pass_both_protections_unchanged(gw, mode):
     for secs in (5, 60, 120, 125):
-        s = stream(int(secs / 0.04), 1600)
-        r, st, _ = gw(s, 1600)
+        s = stream(int(secs / 0.04), mode)
+        r, st, _ = gw(s, mode)
         assert r["duration_s"] == pytest.approx(secs, abs=0.1) and st["rx_valid"] and "span_clamped" not in st
         assert st["loss"]["measured"] == 0 and st["loss"]["tail_unknown"] is False
 
 
-def test_a_stream_beyond_125_s_is_clamped_by_the_gateway_and_marked_unknown_tail_1600(gw):
-    s = stream(int(140 / 0.04), 1600)
-    r, st, _ = gw(s, 1600)
+@pytest.mark.parametrize("mode", [1600, 3200])
+def test_a_stream_beyond_125_s_is_clamped_by_the_gateway_and_marked_unknown_tail(gw, mode):
+    s = stream(int(140 / 0.04), mode)
+    r, st, _ = gw(s, mode)
     assert r["duration_s"] <= 125.1 and st["span_clamped"] > 0 and st["loss"]["tail_unknown"] is True
 
 
-def test_measured_and_inferred_loss_stay_distinct_1600(gw):
-    s = stream(100, 1600, drop={30, 31, 60}, eos=True)
-    r, st, ev = gw(s, 1600)
+@pytest.mark.parametrize("mode", [1600, 3200])
+def test_measured_and_inferred_loss_stay_distinct(gw, mode):
+    s = stream(100, mode, drop={30, 31, 60}, eos=True)
+    r, st, ev = gw(s, mode)
     assert st["loss"]["measured"] == 3 and st["loss"]["inferred"] == st["engine_lost"] and st["loss"]["basis"] == "receiver frame numbers"
     assert st["lost"] == st["loss"]["measured"] + st["loss"]["inferred"]
     assert ev["receiver"]["frames_missing"] == 3          # the receiver's own record is stored untouched
 
 
-def test_missing_eos_is_an_unknown_tail_not_a_zero_loss_1600(gw):
-    s = stream(80, 1600, eos=False)
-    r, st, _ = gw(s, 1600)
+@pytest.mark.parametrize("mode", [1600, 3200])
+def test_missing_eos_is_an_unknown_tail_not_a_zero_loss(gw, mode):
+    s = stream(80, mode, eos=False)
+    r, st, _ = gw(s, mode)
     assert st["loss"]["tail_unknown"] is True and st["rx"]["tail_unknown"] is True and st["loss"]["measured"] == 0
 
 
-def test_missing_first_frames_are_lead_loss_not_measured_loss_1600(gw):
-    s = stream(80, 1600, start=6)
-    r, st, _ = gw(s, 1600)
+@pytest.mark.parametrize("mode", [1600, 3200])
+def test_missing_first_frames_are_lead_loss_not_measured_loss(gw, mode):
+    s = stream(80, mode, start=6)
+    r, st, _ = gw(s, mode)
     assert st["loss"]["lead"] == 6 and st["loss"]["measured"] == 0
 
 
 @pytest.mark.parametrize("bad", [{20: (0x1234, False)}, {20: (0x7FFF, True)}, {20: (9999, True), 21: (4000, False), 22: (123, True)}])
-def test_malformed_numbers_never_lengthen_the_gateway_record_1600(gw, bad):
-    s = stream(100, 1600, bad=bad)
-    r, st, _ = gw(s, 1600)
+@pytest.mark.parametrize("mode", [1600, 3200])
+def test_malformed_numbers_never_lengthen_the_gateway_record(gw, bad, mode):
+    s = stream(100, mode, bad=bad)
+    r, st, _ = gw(s, mode)
     assert r["duration_s"] <= 4.0 + 0.5 and st["rx_valid"]
 
 
-def test_interrupted_stream_and_receiver_restart_give_two_honest_records_1600(gw):
-    a = stream(40, 1600, eos=False)                           # interrupted: no EOS
-    b = stream(40, 1600, eos=True)                            # the receiver restarted: numbering starts again
-    (r1, s1, _), (r2, s2, _) = gw(a, 1600), gw(b, 1600)
+@pytest.mark.parametrize("mode", [1600, 3200])
+def test_interrupted_stream_and_receiver_restart_give_two_honest_records(gw, mode):
+    a = stream(40, mode, eos=False)                           # interrupted: no EOS
+    b = stream(40, mode, eos=True)                            # the receiver restarted: numbering starts again
+    (r1, s1, _), (r2, s2, _) = gw(a, mode), gw(b, mode)
     assert s1["loss"]["tail_unknown"] is True and s2["loss"]["tail_unknown"] is False
     assert r1["duration_s"] == pytest.approx(1.6, abs=0.1) and r2["duration_s"] == pytest.approx(1.6, abs=0.1)
 
 
-def test_wraparound_through_the_gateway_1600(gw):
-    s = stream(60, 1600, start=0x7FF0)
-    r, st, _ = gw(s, 1600)
+@pytest.mark.parametrize("mode", [1600, 3200])
+def test_wraparound_through_the_gateway(gw, mode):
+    s = stream(60, mode, start=0x7FF0)
+    r, st, _ = gw(s, mode)
     assert st["loss"]["measured"] == 0 and r["duration_s"] == pytest.approx(2.4, abs=0.1)
 
 
