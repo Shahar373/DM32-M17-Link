@@ -225,6 +225,27 @@ static void test_host_owner(void)
     CHECK(N[1].sent_acks == 1 && sent0()->state == M17L_MSG_DELIVERED);
 }
 
+/* ---- 1c. ownership changes while a message is in flight: the host leaves (crash, cable out), the radio takes the receipts back,
+ * and the sender's next repeat is acknowledged as a duplicate: delivered once, shown once, never two acknowledgers ---- */
+static void test_host_owner_leaves_midflight(void)
+{
+    reset(true);
+    m17l_msgr_set_host_owner(&N[1].m, true);
+    m17l_msgr_send_text(&N[0].m, B_ADDR, "in flight", M17L_VIA_PACKET);
+    run(1000);
+    CHECK(N[1].m.n_inbox == 1 && N[1].sent_acks == 0 && sent0()->state == M17L_MSG_AWAITING);   /* nobody acknowledged yet */
+    m17l_msgr_set_host_owner(&N[1].m, false);                      /* the host session ended */
+    run(60000);                                                   /* the sender's bounded repeat arrives */
+    CHECK(N[1].m.n_inbox == 1);                                    /* still shown once */
+    CHECK(N[1].sent_acks == 1 && sent0()->state == M17L_MSG_DELIVERED);
+    /* and back: a host that returns owns the receipts again from its declaration on, one acknowledger at a time */
+    m17l_msgr_set_host_owner(&N[1].m, true);
+    uint32_t acks = N[1].sent_acks;
+    m17l_msgr_send_text(&N[0].m, B_ADDR, "second", M17L_VIA_PACKET);
+    run(3000);
+    CHECK(N[1].sent_acks == acks && N[1].m.n_inbox == 2);
+}
+
 /* ---- 2. the acknowledgement is lost ---- */
 static void test_lost_ack(void)
 {
@@ -556,6 +577,7 @@ int main(void)
 {
     test_delivery();
     test_host_owner();
+    test_host_owner_leaves_midflight();
     test_lost_ack();
     test_lost_original();
     test_duplicate();
