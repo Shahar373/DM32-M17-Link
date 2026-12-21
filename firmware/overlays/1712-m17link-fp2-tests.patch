@@ -1,0 +1,117 @@
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1443,13 +1443,13 @@
+ 	./uiSimApps --geom 240x320i10x5 --out out/m17a/msgs.png --script "m17apps:msg,N0PEER,Meet_at_the_repeater_at_6 ok 6 0 expect:focusvalue=1_new ok expect:screen=m17a-msgs expect:m17a_unread=1" > /dev/null
+ 	./uiSimApps --geom 240x320i10x5 --out out/m17a/read.png --script "m17apps:msg,N0PEER,Meet_at_the_repeater_at_6 ok 6 0 ok down down down down down ok expect:screen=m17a-read expect:shows=repeater expect:m17a_unread=0" > /dev/null
+ 	./uiSimApps --geom 240x320i10x5 --out out/m17a/sms_dup.png --script "m17apps:sms,N0PEER,Hello ok 6 0 expect:m17a_inbox=1" > /dev/null
+-	./uiSimApps --geom 240x320i10x5 --out out/m17a/compose.png --script "ok 6 0 ok ok expect:screen=m17a-write expect:focusvalue=Everyone" > /dev/null
+-	./uiSimApps --geom 240x320i10x5 --out out/m17a/quick.png --script "ok 6 0 ok down ok expect:screen=m17a-quick ok expect:screen=m17a-write down down down down ok expect:m17a_sends=1 expect:m17a_type=5 expect:m17a_state=sent" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/compose.png --script "ok 6 0 ok ok expect:screen=m17a-write expect:focusvalue=Choose expect:m17a_sends=0 ok expect:screen=m17a-to ok expect:screen=m17a-write expect:focusvalue=Everyone expect:m17a_sends=0" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/quick.png --script "ok 6 0 ok down ok expect:screen=m17a-quick ok expect:screen=m17a-write down down down down ok expect:screen=m17a-to expect:m17a_sends=0 ok expect:screen=m17a-write expect:m17a_sends=0 ok expect:m17a_sends=1 expect:m17a_type=5 expect:m17a_state=sent" > /dev/null
+ 	./uiSimApps --geom 240x320i10x5 --out out/m17a/reply.png --script "m17apps:msg,N0PEER,Are_you_on? ok 6 0 ok down down down down down ok down ok ok down down down down ok expect:m17a_sends=1 expect:m17a_type=0 expect:m17a_state=delivered" > /dev/null
+ 	./uiSimApps --geom 240x320i10x5 --out out/m17a/sent.png --script "m17apps:msg,N0PEER,Are_you_on? ok 6 0 ok down down down down down ok down ok ok down down down down ok back up up up up up down down ok expect:screen=m17a-sent expect:focusvalue=delivered" > /dev/null
+-	./uiSimApps --geom 240x320i10x5 --out out/m17a/refused.png --script "m17apps:refuse ok 6 0 ok down ok ok down down down down ok expect:m17a_sends=0 expect:m17a_state=failed expect:shows=refused" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/refused.png --script "m17apps:refuse ok 6 0 ok down ok ok down down down down ok expect:screen=m17a-to expect:m17a_sends=0 ok expect:screen=m17a-write expect:m17a_sends=0 ok expect:m17a_sends=0 expect:m17a_state=failed expect:shows=refused" > /dev/null
+ 	./uiSimApps --geom 240x320i10x5 --out out/m17a/nocall.png --script "m17apps:nocall ok 6 0 ok down ok ok down down down down ok expect:m17a_sends=0 expect:screen=m17a-write" > /dev/null
+-	./uiSimApps --geom 240x320i10x5 --out out/m17a/voice.png --script "ok 6 0 ok down ok ok down down ok down down ok expect:m17a_state=queued expect:m17a_sends=0 m17apps:ptt wait:2000 m17apps:unptt expect:m17a_state=sent expect:m17a_sends=0" > /dev/null
++	./uiSimApps --geom 240x320i10x5 --out out/m17a/voice.png --script "ok 6 0 ok down ok ok down down ok down down ok expect:screen=m17a-to expect:m17a_sends=0 ok expect:screen=m17a-write ok expect:m17a_state=queued expect:m17a_sends=0 m17apps:ptt wait:2000 m17apps:unptt expect:m17a_state=sent expect:m17a_sends=0" > /dev/null
+ 	./uiSimApps --geom 240x320i10x5 --out out/m17a/stations.png --script "m17apps:report,N0PEER ok 6 0 ok down down down ok expect:screen=m17a-stations expect:shows=N0PEER expect:focusvalue=7.42V_pos_S4_1s" > /dev/null
+ 	./uiSimApps --geom 240x320i10x5 --out out/m17a/settings.png --script "ok 6 0 ok down down down down ok expect:screen=m17a-settings expect:focusvalue=Off ok expect:focusvalue=ON" > /dev/null
+ 	./uiSimApps --geom 240x320i10x5 --out out/m17a/lt_ask.png --script "m17apps:msg,N0PEER,ready ok 6 0 down ok expect:screen=m17a-linktest ok ok expect:focusvalue=N0PEER down down down down ok expect:screen=m17a-linktest-ask expect:focus=No" > /dev/null
+@@ -3350,5 +3350,10 @@
+ 	./uiSimRC23GWHe --geom 240x320 --map D --out out/m17f/he_settings.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC ok 1 5 4 down down down down ok expect:screen=m17a-settings" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
+ 	./uiSimRC23GWHe --geom 240x320 --map D --out out/m17f/he_inhibit.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC ok 1 5 6 back back back dlmode:m17 wait:4000 expect:screen=home" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
+ 	./uiSimRC23GWHe --geom 240x320 --map D --out out/m17f/he_chat.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC m17apps:msg,N0PEER,שלום_abc_12 wait:9000 ok 2 ok" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
+-	@echo "m17l-fp2: 18 checked English scenes and 4 Hebrew renders, all expectations met"
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/fresh_boot.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC m17apps:reboot dlmode:m17 wait:1000 m17apps:msg,N0PEER,hello m17apps:report,N0PEER wait:900000 m17apps:ptt wait:3000 m17apps:unptt wait:60000 expect:m17a_sends=0 expect:m17a_locs=0 expect:m17a_tx_armed=0 expect:m17a_tx_sent=0" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/reboot_share.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC ok 4 4 down ok ok back back back wait:60000 expect:m17a_tx_sent=1 m17apps:reboot wait:900000 expect:m17a_tx_armed=0 expect:m17a_tx_sent=0 expect:m17a_locs=0" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/inhibit_retry.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC m17apps:send,4X1ABC,hi wait:1000 expect:m17a_state=awaiting expect:m17a_sends=1 ok 1 5 6 expect:toast=TX_inhibit_on back back back wait:60000 expect:m17a_sends=1" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GWHe --geom 240x320 --map D --out out/m17f/he_banner.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC m17apps:msg,N0PEER,שלום_מה_המצב? wait:300 expect:banner=הודעה expect:screen=home" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GWHe --geom 240x320 --map D --out out/m17f/he_banner2.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC m17apps:msg,N0PEER,שלום_ABC_12 wait:300 expect:shows=ABC" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	@echo "m17l-fp2: 21 checked English scenes and 6 Hebrew renders, all expectations met"
+ .PHONY: run-m17l-fp2
+--- a/tests/host/m17MessageRadioTest.c
++++ b/tests/host/m17MessageRadioTest.c
+@@ -481,8 +481,82 @@
+ 	CHECK(receiving());
+ }
+ 
++// DM32-M17-Link FP2 (F-12): with TX inhibit on nothing keys, whatever asks: PTT, a text (SMS), a binary packet (the
++// handheld's acknowledgements, retries, position and telemetry reports, and a host's KISS packets are all one of these in
++// the same slot), a host stream and the bit error test. Each packet is told why. Off again: a packet goes out. SIMULATION
++static void raw_submit(uint8_t type)
++{
++	memset(&message, 0, sizeof message);
++	message.serial = ++next_serial;
++	message.destination = m17_destination("INFO");
++	message.generation = sm.view.m17_selected.generation;
++	message.length = 4;
++	memcpy(message.text, "\xD1\x01\x02\x03", 4);
++#if CONFIG_M17LINK_KISS || CONFIG_M17LINK_APPS	// as the request has it (radio_m17_msg_tx.h)
++	message.type = type;
++#else
++	(void)type;
++#endif
++	completions = 0;
++	radio_sm_m17_msg_accept(&sm, &message, packet_complete, now);
++}
++
++static bool keyed_within(uint32_t ms)
++{
++	bool keyed = hw.keyed;
++	for (uint32_t t = 0; t < ms; t += 20) {
++		run(20);
++		keyed = keyed || hw.keyed || fair[0].on;
++	}
++	return keyed;
++}
++
++static void test_inhibit_every_path(void)
++{
++	packet_setup();
++	sm.set.tx_inhibit = true;
++	for (unsigned i = 0; i < 3; i++) {
++		if (i == 0)
++			packet_submit(m17_destination("INFO"), sm.view.m17_selected.generation);
++		else
++			raw_submit(i == 1 ? 0x00 : 0x80);
++		CHECK(!keyed_within(8000));		// past the 5 s channel wait and the longest packet
++		packet_result(RADIO_M17_MSG_TX_GUARD);
++	}
++	req(RREQ_PTT, 1);
++	CHECK(!keyed_within(1000));
++	CHECK(sm.view.tx_deny == TXDENY_INHIBIT);
++	req(RREQ_PTT, 0);
++	run(1000);
++#if CONFIG_M17LINK_KISS
++	radio_m17_host_stream_open();
++	stream_frames(3, true);
++	stream_submit(1);
++	CHECK(!keyed_within(1000));
++	CHECK(completions == 1 && completed_reason != RADIO_M17_MSG_TX_SENT);
++	packet_setup();
++	sm.set.tx_inhibit = true;
++#endif
++	req(RREQ_M17_BERT, 2);
++	CHECK(!keyed_within(1000));
++	packet_setup();
++	sm.set.tx_inhibit = false;
++	packet_start();
++	packet_provider_done(AIR_TX_END_DRAINED, false);
++	packet_result(RADIO_M17_MSG_TX_SENT);
++}
++
++// FP2: a radio left alone after it starts never keys by itself (the radio core's side; the services: run-m17l-fp2)
++static void test_idle_never_keys(void)
++{
++	packet_setup();
++	CHECK(!keyed_within(600000));
++}
++
+ int main(void)
+ {
++	test_inhibit_every_path();
++	test_idle_never_keys();
+ 	test_ptt_over_call();
+ 	test_packet_poll_jitter_clear();
+ 	test_packet_poll_jitter_busy();

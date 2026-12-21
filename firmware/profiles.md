@@ -203,3 +203,10 @@ and the Band scope off at power-on. Standard message store. It exists to test th
 it does not replace `m17link-daily`. 722,256 B flash, 184,032 B RAM at Phase 9. The build refuses an image whose
 linker map contains simulator code. Overlays 0300 (host TX state on Tools > M17 host link) and 0301 (a simulator
 build switch, no image change) are in every profile's tree. Sizes and hashes: docs/integration/BUILD_MATRIX.md.
+
+## m17link-preview-rc2-fp2 (Field Preview 2)
+
+`m17link-rc23-c4` with `CONFIG_M17LINK_DATAONLY=n` and no other difference: the experimental DATA ONLY (APL) receiver, which
+answers by radio, is not in the image. The build refuses an image that links it. Same stack floors as `m17link-rc23-c4`.
+753,412 B flash, 178,584 B RAM. For a supervised bench evaluation only; details in
+[docs/field-preview-2](../docs/field-preview-2/README.md).

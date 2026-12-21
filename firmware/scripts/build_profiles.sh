@@ -148,6 +148,9 @@ CONFIG_M17LINK_HOST_TX_IDLE=y CONFIG_M17LINK_STARTUP_TONE=${M17LINK_STARTUP_TONE
 	# Gateway's GWS1 status report, shown read only on Peer information. Receive only; never flashed by this project.
 	# Phase C5 (overlay 1701, docs/rc2-3/PHASE_C5.md): receive event ids in RX_META, for a Gateway host that asks
 	m17link-rc23-c4) echo "$(vars m17link-rc23-c2 | sed 's/M17LINK_PROFILE=m17link-rc23-c2/M17LINK_PROFILE=m17link-rc23-c4/') CONFIG_M17LINK_RC23_GWS1=y CONFIG_M17LINK_RX_EVENT=y" ;;
+	# Field Preview 2 (FP2, docs/field-preview-2/README.md): the m17link-rc23-c4 image without the experimental DATA ONLY (APL)
+	# receiver. Lab evaluation on one radio, installed by its owner only. Sharing, receipts and host TX are Off at power-up
+	m17link-preview-rc2-fp2) echo "$(vars m17link-rc23-c4 | sed 's/M17LINK_PROFILE=m17link-rc23-c4/M17LINK_PROFILE=m17link-preview-rc2-fp2/; s/CONFIG_M17LINK_DATAONLY=y/CONFIG_M17LINK_DATAONLY=n/')" ;;
 	m17link-preview-rc21) echo "$(vars m17link-preview-reliable-roles | sed 's/M17LINK_PROFILE=m17link-preview-reliable-roles/M17LINK_PROFILE=m17link-preview-rc21/') CONFIG_M17LINK_DATAONLY=y CONFIG_M17LINK_RC21=y${M17LINK_RC21_EXTRA:+ $M17LINK_RC21_EXTRA}" ;;
 	# The same with the radio's HTTP status server kept over PPP (/status and /api/view, which the gateway, Studio and
 	# the SDK read): no web control (/ws), rigctld, SNMP, TFTP, mDNS or control station, and one TCP connection
@@ -297,6 +300,12 @@ for p in "$@"; do
 			echo "$nm" | grep -qx "$s" || { echo "$p: $s not linked" >&2; exit 1; }
 		done
 		echo "$p: lean set checked (removed services absent, mandatory functions linked): OK" ;;
+	esac
+	case "$v" in *CONFIG_M17LINK_DATAONLY=n*)
+		# FP2: the experimental APL receiver (it answers by radio) must not be in the image
+		if "${TC}csky-elf-nm" "$elf" | grep -Eq " (aplm_|do_accept$)"; then
+			echo "$p: the DATA ONLY (APL) receiver is linked: DO NOT USE THIS IMAGE" >&2; exit 1; fi
+		echo "$p: no DATA ONLY (APL) receiver in the image: OK" ;;
 	esac
 	case "$v" in *CONFIG_M17LINK_RC23_TX=y*)
 		# RC2.3 Phase C2: the transmit stage, its encoders and the commit / charge on a sent packet are in; the build

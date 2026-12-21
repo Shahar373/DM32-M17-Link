@@ -5,6 +5,9 @@ Branch `fix/fp2-firmware-stability`, from `integration/rc23-rx-quality-c5` at `c
 F-19 of the independent pre-flash review. Everything here is **HOST, SIMULATION or BUILD** evidence. **Nothing was
 flashed, transmitted or measured on a radio.**
 
+This is the record of that branch. The integrated state, the profile and the install package are in
+[docs/field-preview-2](../field-preview-2/README.md).
+
 | Commit | Contents |
 |---|---|
 | `a327c28` | Address, channel and result binding; overlay `1710-m17link-fp2-radio.patch`; unit tests |

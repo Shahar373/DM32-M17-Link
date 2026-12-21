@@ -166,6 +166,33 @@ jobs:
       - name: Station Map, Home Station, Gateway
         run: python -m pytest -q tests/station_map && python -m pytest -q tests/home_station && python -m pytest -q tests/gateway && python -m pytest -q tests/system
 
+  system-integration:
+    # Field Preview 2: tests/system_integration against THIS tree (system-integration.yml runs them against a composite of
+    # develop and the open component branches). They need SI_TREE, a built core library, Codec 2, ffmpeg and a C compiler;
+    # without them pytest skips, and the guard makes that red. HOST / SIMULATION: nothing transmits, no Telegram.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: System packages
+        run: |
+          for i in 1 2 3; do sudo apt-get update -q && break; sleep 10; done
+          sudo apt-get install -y -q --no-install-recommends ffmpeg libopus0 libcodec2-1.2 build-essential cmake
+      - name: Python packages
+        run: pip install numpy pytest httpx fastapi uvicorn pydantic python-multipart websockets pyserial
+      - name: Core library
+        run: cmake -S . -B build && cmake --build build --target m17link_core
+      - name: System integration suite (own pytest process)
+        env:
+          SI_TREE: ${{ github.workspace }}
+        run: python -m pytest -q -rxXs -p no:cacheprovider --junitxml="$RUNNER_TEMP/si-junit.xml" tests/system_integration
+      - name: Guard (every test really ran)
+        if: always()
+        run: python tools/system_integration/guard.py "$RUNNER_TEMP/si-junit.xml" --total 209 --xfail-file tests/system_integration/EXPECTED_XFAIL.txt
+
   memory-and-docs:
     # Phase 16I: memory tooling, schema and golden files, and every relative link in the documentation
     runs-on: ubuntu-24.04
@@ -546,6 +573,18 @@ jobs:
           Add-Content (Join-Path $k "reference\pf-m17link-lean.json") " "
           $o = Run-Bat "1_VERIFY_KIT.bat"; if ($rc -ne 1 -or $o -notmatch "KIT FAIL") { throw "changed kit file: exit $rc, expected 1" }
           exit 0  # the expected non-zero exits above would otherwise end the step as a failure
+      - name: "FP2 lab kit (SYNTHETIC): checks, refusals, the simulated install and rollback, and the .bat launchers on Windows"
+        shell: pwsh
+        run: |
+          $env:PYTHONUTF8 = $null
+          $rf = Join-Path $env:RUNNER_TEMP "rf"   # fetched at the pin by the step above
+          git -C $rf checkout -q FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { throw "RadioFoundry checkout" }
+          $env:M17LINK_FW_TREE = $rf
+          python -m pip install -q pytest
+          python -m pytest -q -p no:cacheprovider -rs tests/preview/test_fp2_lab_kit.py | Tee-Object -Variable o
+          if ($LASTEXITCODE -ne 0) { throw "kit tests" }
+          if (($o -join " ") -match "skipped") { throw "a kit test was skipped on Windows" }
       - name: Analyzer, capacity model and dashboard tests on Windows (pytest)
         shell: pwsh
         run: |
@@ -589,7 +628,7 @@ jobs:
       - name: Build and check the RX+TX profiles (TX guard proofs; images are not uploaded)
         run: |
           set -o pipefail
-          firmware/scripts/build_profiles.sh m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net m17link-preview m17link-preview-next | tee build-checks-rxtx.txt
+          firmware/scripts/build_profiles.sh m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net m17link-preview m17link-preview-next m17link-preview-rc2-fp2 | tee build-checks-rxtx.txt
           for p in m17link-daily m17link-integration m17link-experimental; do
             python tools/preflight/m17link_preflight.py --rxtx --release-only --firmware firmware/_work/pr/build/m17link-$p --json pf-$p.json
             python tools/preflight/check_fw_report.py pf-$p.json
@@ -597,11 +636,12 @@ jobs:
           # The Lean-based Preview leaves the network services out by design, as Lean does, and the preflight's
           # required list is the full profiles': its report must pass every other firmware/profile check (TX guard
           # proofs included) and miss exactly what Lean's misses (tools/phase27a/check_preview_preflight.py)
-          for p in m17link-lean m17link-preview m17link-preview-next; do
+          for p in m17link-lean m17link-preview m17link-preview-next m17link-preview-rc2-fp2; do
             python tools/preflight/m17link_preflight.py --rxtx --release-only --firmware firmware/_work/pr/build/m17link-$p --json pf-$p.json || true
           done
           python tools/phase27a/check_preview_preflight.py pf-m17link-lean.json pf-m17link-preview.json
           python tools/phase27a/check_preview_preflight.py pf-m17link-lean.json pf-m17link-preview-next.json
+          python tools/phase27a/check_preview_preflight.py pf-m17link-lean.json pf-m17link-preview-rc2-fp2.json
       - name: RadioFoundry host tests with the overlays
         run: make -C firmware/_work/pr/tests/host -j"$(nproc)"
       - name: UI flows, including the on-radio apps in uiSimApps (Messages, Link test, Health, Band scope)
@@ -609,20 +649,20 @@ jobs:
       - name: Stack check of the RX+TX images (static worst case per task)
         run: |
           set -o pipefail
-          for p in m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net m17link-preview m17link-preview-next; do
+          for p in m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net m17link-preview m17link-preview-next m17link-preview-rc2-fp2; do
             (cd firmware/_work/pr && make -s BOARD=dm32 BUILD=build/m17link-$p \
               CSKY_GCC_DIR="$GITHUB_WORKSPACE/firmware/_work/toolchain/opt/csky-elf/bin/" \
               $(../../scripts/build_profiles.sh --vars $p) stack-check) | tee stack-$p.txt
             grep -q "every task fits" stack-$p.txt
           done
           # Phase 11.11: the UI task keeps at least 384 bytes free in the Hebrew UI profiles
-          for p in m17link-integration m17link-experimental m17link-preview m17link-preview-next; do
+          for p in m17link-integration m17link-experimental m17link-preview m17link-preview-next m17link-preview-rc2-fp2; do
             free=$(awk '$1 == "ui" {print $8}' stack-$p.txt)
             echo "$p: ui task free $free bytes"; [ "$free" -ge 384 ]
           done
           # Phase 16C: evidence-based floors per task (measured free minus 32 B), on top of "every task fits"
           python tools/fwmatrix/stack_gate.py --floors firmware/stack_floors.json \
-            $(for p in m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net m17link-preview m17link-preview-next; do echo "$p=stack-$p.txt"; done)
+            $(for p in m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net m17link-preview m17link-preview-next m17link-preview-rc2-fp2; do echo "$p=stack-$p.txt"; done)
       - name: "Combined evaluation build (Phase 25.1): Lean + Home E.3 + Messenger V2, held to the lean floors and reserves (never a profile default)"
         run: |
           python tools/phase25_1/eval_matrix.py --only D --out "$RUNNER_TEMP/eval25.json"
@@ -780,7 +820,7 @@ jobs:
           # the RC1 source commit, for the offline preflight kit tests (the checkout is shallow)
           git fetch -q --depth 1 origin "$(python -c "import json,sys; sys.path.insert(0,'tests/preview'); import rc1_kit_fixtures as f; print(json.load(open(f.evidence_path()))['source']['commit'])")"
           python -m pytest -q -p no:cacheprovider -rs tests/preview
-          make -C firmware/_work/pr/tests/host run-m17l-rc1 run-m17l-atest run-m17l-devdiag run-m17l-devdiag-ui run-m17l-next
+          make -C firmware/_work/pr/tests/host run-m17l-rc1 run-m17l-atest run-m17l-devdiag run-m17l-devdiag-ui run-m17l-next run-m17l-fp2
       - name: Return telemetry and receive metadata through the firmware's own code (RC2.3 C4B / C5; host process, no radio)
         env:
           M17LINK_FW_TREE: ${{ github.workspace }}/firmware/_work/pr
