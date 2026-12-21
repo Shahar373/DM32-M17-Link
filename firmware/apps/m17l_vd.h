@@ -43,6 +43,9 @@ extern "C" {
 #ifndef M17L_RELIABLE
 #define M17L_RELIABLE 0                 /* CONFIG_M17LINK_RELIABLE: acknowledged addressed messages (RELIABLE_MESSAGING.md) */
 #endif
+#ifndef M17L_RC21
+#define M17L_RC21 0                     /* CONFIG_M17LINK_RC21: per-message reception details, ACK latency (docs/rc2-1) */
+#endif
 #define M17L_VD_DEDUP_MS 600000u        /* a (source, id) seen in the last 10 min is a duplicate */
 #define M17L_VD_TEXT_MAX 80u            /* UTF-8 bytes of a text message */
 

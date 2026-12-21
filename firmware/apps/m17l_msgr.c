@@ -870,6 +870,12 @@ static void handle(m17l_msgr_t *m, uint64_t src, uint64_t lsf_dst, const m17l_vd
                 m->rel.rejected++;
             } else {
                 e->state = M17L_MSG_DELIVERED;
+#if M17L_RC21
+                /* RC2.1: the time from the first hand-over to this acknowledgement, retries included, in the
+                 * entry's packet token (ms + 1; tok is free once the message is on air and is never saved) */
+                if (e->first_ms != 0u)
+                    e->tok = (uint32_t)(now(m) - e->first_ms) + 1u;
+#endif
             }
             m->c.rx_acks++;
             m->rel.acks_rx++;

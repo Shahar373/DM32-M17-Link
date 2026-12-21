@@ -288,6 +288,9 @@ void m17l_apps_rx_packet(m17l_apps_t *a, uint64_t src, uint64_t dst, uint8_t typ
     p->type = type;
     p->len = (uint8_t)len;
     memcpy(p->data, data, len);
+#if M17L_RC21
+    p->rssi = a->ops.rssi != NULL ? a->ops.rssi(a->ops.ctx) : (int16_t)M17L_LT_NO_RSSI;   /* sampled now, with this packet */
+#endif
     BARRIER();
     a->pkt_head = (uint8_t)(h + 1);
     a->c.pkts_in++;
@@ -385,12 +388,22 @@ static void deliver_pkt(m17l_apps_t *a, const m17l_apps_pkt_t *p, uint32_t now)
         return;
     }
 #endif
+#if M17L_RC21
+    /* the inbox entry this packet makes, if any, is the one with the next local id: tag it with this packet's own
+     * measurement (a duplicate or an acknowledgement makes none, and keeps none) */
+    uint32_t first_new = a->msgr.next_local;
+    uint32_t meta = m17l_rxm_make(p->rssi, p->rssi != (int16_t)M17L_LT_NO_RSSI, p->type == 0x05);
+#define RXM_TAG() do { if (a->msgr.n_inbox > 0 && a->msgr.inbox[0].local == first_new) a->msgr.inbox[0].tok = meta; } while (0)
+#else
+#define RXM_TAG() do { } while (0)
+#endif
     if (p->type == 0x05) {
         char text[M17L_APPS_PKT_MAX + 1];
         size_t n = p->len;
         memcpy(text, p->data, n);
         text[n] = '\0';         /* the SMS's own NUL, if any, ends it earlier */
         m17l_msgr_rx_sms(&a->msgr, p->src, p->dst, text);
+        RXM_TAG();
         a->dirty = true;
         return;
     }
@@ -402,6 +415,8 @@ static void deliver_pkt(m17l_apps_t *a, const m17l_apps_pkt_t *p, uint32_t now)
     }
     if (m17l_msgr_rx_packet(&a->msgr, p->src, p->dst, p->data, p->len))
         a->dirty = true;
+    RXM_TAG();
+#undef RXM_TAG
 }
 
 void m17l_apps_flush(m17l_apps_t *a)

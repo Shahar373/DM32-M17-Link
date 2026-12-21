@@ -42,8 +42,19 @@ void ui_menus_m17a_text(char *target, uint8_t max, bool address, void (*done)(vo
 
 #define BCAST 0xFFFFFFFFFFFFull
 
-// One screen draws at a time: the screens' bodies share one buffer
+// One screen draws at a time: the screens' bodies share one buffer. RC2.1 (overlay 1690): 80 bytes more, for the
+// message details with their reception and receipt lines
+#if CONFIG_M17LINK_RC21
+// The RC2.1 Link quality screens are lists without a body: their working state (the station list, the station page's
+// snapshot) share this buffer's RAM instead of adding their own (lq_ws_t, lqs_t)
+static union {
+	char text[480];
+	uint64_t align;
+} body_u;
+#define body_text body_u.text
+#else
 static char body_text[400];
+#endif
 
 static m17l_apps_t *apps(void) { return m17l_rf_apps(); }
 
@@ -432,6 +443,48 @@ const ui_scr_def_t m17a_notices_screen = {
 // says "not reported": nothing is estimated, and no distance is ever derived from a signal level
 static uint64_t lq_addr;	// the station the detail screen shows
 
+#if CONFIG_M17LINK_RC21
+// RC2.1: every station this radio's receiver heard (the link quality cache, most recent first), then the stations
+// known only from their reports, then those this radio sent to and never heard. Rebuilt on each count; addresses only
+#define LQ_LIST_MAX 12u
+typedef struct {
+	uint64_t list[LQ_LIST_MAX];
+	uint16_t n;
+} lq_ws_t;
+_Static_assert(sizeof(lq_ws_t) <= sizeof body_u, "the station list must fit the shared body buffer");
+#define lq_list (((lq_ws_t *)(void *)&body_u)->list)
+#define lq_n (((lq_ws_t *)(void *)&body_u)->n)
+
+static void lq_add(uint64_t addr)
+{
+	if (addr == 0 || addr == BCAST || lq_n >= LQ_LIST_MAX)
+		return;
+	for (uint16_t j = 0; j < lq_n; j++)
+		if (lq_list[j] == addr)
+			return;
+	lq_list[lq_n++] = addr;
+}
+
+static uint16_t lq_count(void)
+{
+	m17l_apps_t *a = apps();
+	const m17l_lq_t *q = m17l_rf_lq();
+	m17l_lq_station_t st;
+	lq_n = 0;
+	for (unsigned i = 0; q != NULL && i < M17L_LQ_STATIONS && m17l_lq_heard(q, i, &st); i++)
+		lq_add(st.last.src);
+	for (unsigned k = 0; a != NULL && k < M17L_MSGR_STATIONS; k++) {
+		const m17l_station_t *s = m17l_msgr_station_at(&a->msgr, k);
+		if (s != NULL)
+			lq_add(s->addr);
+	}
+	for (unsigned k = 0; a != NULL && k < a->msgr.n_sent; k++)
+		lq_add(a->msgr.sent[k].peer);
+	return lq_n;
+}
+
+static uint64_t lq_at(uint16_t i) { return i < lq_n ? lq_list[i] : 0; }
+#else
 static uint16_t lq_count(void)
 {
 	m17l_apps_t *a = apps();
@@ -452,6 +505,13 @@ static const m17l_station_t *lq_station(uint16_t i)
 	return NULL;
 }
 
+static uint64_t lq_at(uint16_t i)
+{
+	const m17l_station_t *s = lq_station(i);
+	return s != NULL ? s->addr : 0;
+}
+#endif
+
 static void lq_pct(sbuf_t *b, uint32_t part, uint32_t whole)
 {
 	uint32_t t = whole ? (uint32_t)((uint64_t)part * 1000u / whole) : 0;	// tenths of a percent
@@ -463,14 +523,14 @@ static void lq_pct(sbuf_t *b, uint32_t part, uint32_t whole)
 
 static void lq_item(uint16_t i, ui_item_t *it)
 {
-	const m17l_station_t *s = lq_station(i);
+	uint64_t addr = lq_at(i);
 	ui_linkq_t q;
 	sbuf_t b;
-	if (s == NULL)
+	if (addr == 0)
 		return;
-	m17l_addr_text(s->addr, it->label);
+	m17l_addr_text(addr, it->label);
 	sb_init(&b, it->value, sizeof it->value);
-	if (ui_svc_m17_linkq(s->addr, &q) && (q.valid & UI_LQ_RSSI)) {
+	if (ui_svc_m17_linkq(addr, &q) && (q.valid & UI_LQ_RSSI)) {
 		// The station's last measured signal, with its age (Phase 11.6): a value from minutes ago must not read as
 		// the signal now
 		sb_i32(&b, q.rssi_dbm);
@@ -488,10 +548,10 @@ static void lq_item(uint16_t i, ui_item_t *it)
 static void lq_select(uint16_t i, bool hold)
 {
 	(void)hold;
-	const m17l_station_t *s = lq_station(i);
-	if (s == NULL)
+	uint64_t addr = lq_at(i);
+	if (addr == 0)
 		return;
-	lq_addr = s->addr;
+	lq_addr = addr;
 	ui_push(SCR_M17A_LQ_STATION, 0);
 }
 
@@ -506,6 +566,178 @@ const ui_scr_def_t m17a_linkq_screen = {
 	.hint = TRN(HINT_BACK, "Back"), .count = lq_count, .item = lq_item, .select = lq_select, .body = lq_body,
 };
 
+#if CONFIG_M17LINK_RC21
+// RC2.1 (docs/rc2-1/LINK_QUALITY.md): the station page as rows, scrolled with Up/Down. Three groups, each under its
+// heading: what this radio's receiver measured of the station; the delivery of this radio's own messages to it (the
+// sent list in RAM, its last M17L_MSGR_SENT messages); what the station reported of itself. A value nobody measured
+// says so. Nothing is estimated, and no remote signal report exists in the protocol
+enum { LQR_CALL, LQR_H_LOCAL, LQR_SIGNAL, LQR_AVG, LQR_BITS, LQR_LOST, LQR_PACKETS, LQR_TXS, LQR_H_SENT, LQR_SENT,
+       LQR_OUTCOME, LQR_RETRIES, LQR_ACK, LQR_H_REMOTE, LQR_REPORTS, LQR_REMOTE_RX, LQR_N };
+
+typedef struct {
+	bool got, heard;
+	ui_linkq_t q;
+	m17l_lq_station_t st;
+	uint32_t n, ok, wait, unk, bad, retries, lat_n, lat_sum, lat_last;
+	const m17l_station_t *rs;
+} lqs_t;
+// gathered once per count, in the shared body buffer (the station page is a list without a body; one screen draws at
+// a time): the UI task's stack is small, and no RAM is added for it
+_Static_assert(sizeof(lqs_t) <= sizeof body_u, "the station page must fit the shared body buffer");
+#define lqs (*(lqs_t *)(void *)&body_u)
+
+static void lq_secs(sbuf_t *b, uint32_t ms)
+{
+	sb_u32(b, ms / 1000u, 1);
+	sb_chr(b, '.');
+	sb_u32(b, (ms % 1000u) / 100u, 1);
+	sb_chr(b, 's');
+}
+
+static uint16_t lqs_count(void)
+{
+	lqs_t *x = &lqs;
+	m17l_apps_t *a = apps();
+	const m17l_lq_t *lq = m17l_rf_lq();
+	memset(x, 0, sizeof *x);
+	x->got = ui_svc_m17_linkq(lq_addr, &x->q);
+	x->heard = lq != NULL && m17l_lq_station(lq, lq_addr, &x->st);
+	for (unsigned i = 0; a != NULL && i < a->msgr.n_sent; i++) {
+		const m17l_msg_t *e = &a->msgr.sent[i];
+		if (e->peer != lq_addr)
+			continue;
+		x->n++;
+		switch (e->state) {
+		case M17L_MSG_DELIVERED: x->ok++; break;
+		case M17L_MSG_UNKNOWN: x->unk++; break;
+		case M17L_MSG_FAILED: case M17L_MSG_REJECTED: x->bad++; break;
+		case M17L_MSG_AWAITING: case M17L_MSG_SENDING: case M17L_MSG_QUEUED: x->wait++; break;
+		default: break;
+		}
+#if M17L_RELIABLE
+		if (e->tries > 1)
+			x->retries += e->tries - 1u;
+		uint32_t ms;
+		if (m17l_txm_latency(e, &ms)) {
+			if (x->lat_n == 0)
+				x->lat_last = ms;	// the list is newest first
+			x->lat_n++;
+			x->lat_sum += ms;
+		}
+#endif
+	}
+	for (unsigned k = 0; a != NULL && k < M17L_MSGR_STATIONS && x->rs == NULL; k++) {
+		const m17l_station_t *s = m17l_msgr_station_at(&a->msgr, k);
+		if (s != NULL && s->addr == lq_addr)
+			x->rs = s;
+	}
+	return LQR_N;
+}
+
+static void lqs_item(uint16_t i, ui_item_t *it)
+{
+	static const tr_id_t labels[LQR_N] = {
+		TRN(M17X_LQ_STATION, "Station"), TRN(M17X_LQ_LOCAL, "Measured by this radio"), TRN(M17X_LQ_SIGNAL, "Signal"),
+		TRN(M17X_LQ_AVERAGE, "Average"), TRN(M17X_LQ_CORRECTED, "Bits corrected"), TRN(M17X_LQ_LOST, "Frames lost"),
+		TRN(M17X_LQ_PACKETS, "Packets"), TRN(M17X_LQ_TXS, "Transmissions"), TRN(M17X_LQ_SENT_HDR, "Sent from this radio"),
+		TRN(M17X_LQ_SENT, "Delivered/sent"), TRN(M17X_LQ_OUTCOME, "Wait/unknown/failed"), TRN(M17X_LQ_RETRIES, "Retries"),
+		TRN(M17X_LQ_ACK, "Receipt time"), TRN(M17X_LQ_REMOTE_HDR, "Reported by the station"),
+		TRN(M17X_LQ_REPORTS, "Reports"), TRN(M17X_LQ_REMOTE_RX, "Its reception of us") };
+	const lqs_t *x = &lqs;
+	const ui_linkq_t *q = &x->q;
+	sbuf_t b;
+	if (i >= LQR_N)
+		return;
+	str_copy(it->label, sizeof it->label, tr(labels[i]));
+	sb_init(&b, it->value, sizeof it->value);
+	const char *nr = TR(M17X_UNKNOWN, "UNKNOWN");
+	switch (i) {
+	case LQR_CALL: {
+		char call[12];
+		m17l_addr_text(lq_addr, call);
+		sb_str(&b, call);
+		if (x->got && (q->valid & UI_LQ_AGE)) {
+			sb_str(&b, ", ");
+			age_text(&b, (apps() != NULL ? apps()->ops.now_ms(apps()->ops.ctx) : 0) - q->age_ms);
+		}
+		break;
+	}
+	case LQR_H_LOCAL: case LQR_H_SENT: case LQR_H_REMOTE: it->flags |= UI_ITEM_INFO | UI_ITEM_WARN; break;
+	case LQR_SIGNAL:
+		if (x->got && (q->valid & UI_LQ_RSSI)) { sb_i32(&b, q->rssi_dbm); sb_str(&b, " dBm"); } else sb_str(&b, nr);
+		break;
+	case LQR_AVG:
+		if (x->got && (q->valid & UI_LQ_RSSI_AVG)) { sb_i32(&b, q->rssi_avg_dbm); sb_str(&b, " dBm"); } else sb_str(&b, nr);
+		break;
+	case LQR_BITS:
+		if (x->got && (q->valid & UI_LQ_BITS)) {
+			lq_pct(&b, q->bits_corrected, q->bits);	// the ratio only: the counts do not fit beside the label
+		} else {
+			sb_str(&b, nr);
+		}
+		break;
+	case LQR_LOST:
+		if (x->got && (q->valid & UI_LQ_FRAMES)) {
+			lq_pct(&b, q->frames_lost, q->frames);
+			sb_str(&b, " (");
+			sb_u32(&b, q->frames_lost, 1);
+			sb_chr(&b, '/');
+			sb_u32(&b, q->frames, 1);
+			sb_chr(&b, ')');
+			if (q->valid & UI_LQ_SCALED)
+				sb_str(&b, " *");
+		} else {
+			sb_str(&b, nr);
+		}
+		break;
+	case LQR_PACKETS: if (x->heard) sb_u32(&b, x->st.packets, 1); else sb_str(&b, nr); break;
+	case LQR_TXS: if (x->heard) sb_u32(&b, x->st.transmissions, 1); else sb_str(&b, nr); break;
+	case LQR_SENT:	// numbers only, so the value reads the same in a right-to-left language
+		sb_u32(&b, x->ok, 1);
+		sb_chr(&b, '/');
+		sb_u32(&b, x->n, 1);
+		break;
+	case LQR_OUTCOME:
+		sb_u32(&b, x->wait, 1);
+		sb_chr(&b, '/');
+		sb_u32(&b, x->unk, 1);
+		sb_chr(&b, '/');
+		sb_u32(&b, x->bad, 1);
+		break;
+	case LQR_RETRIES: sb_u32(&b, x->retries, 1); break;
+	case LQR_ACK:
+		if (x->lat_n) {
+			lq_secs(&b, x->lat_last);
+			sb_str(&b, TR(M17X_LQ_AVG2, ", avg "));
+			lq_secs(&b, x->lat_sum / x->lat_n);
+		} else {
+			sb_str(&b, TR(M17X_LQ_NO_RECEIPT, "no receipt yet"));
+		}
+		break;
+	case LQR_REPORTS:
+		if (x->rs == NULL || !(x->rs->has_bat || x->rs->has_loc || x->rs->has_status)) {
+			sb_str(&b, TR(M17X_LQ_NONE, "none"));
+			break;
+		}
+		if (x->rs->has_bat)
+			sb_str(&b, TR(M17X_LQ_BATTERY, "battery "));
+		if (x->rs->has_loc)
+			sb_str(&b, TR(M17X_LQ_POSITION, "position "));
+		if (x->rs->has_status)
+			sb_str(&b, TR(M17X_LQ_STATUS, "status"));
+		break;
+	case LQR_REMOTE_RX: sb_str(&b, TR(M17X_LQ_NOT_IN_PROTOCOL, "not in the protocol")); it->flags |= UI_ITEM_DIM; break;
+	default: break;
+	}
+}
+
+static void lqs_select(uint16_t i, bool hold) { (void)i; (void)hold; }	// read only
+
+const ui_scr_def_t m17a_linkq_station_screen = {
+	.name = "m17a-linkq-station", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_LINKQ, "Link quality"),
+	.hint = TRN(HINT_BACK, "Back"), .count = lqs_count, .item = lqs_item, .select = lqs_select,
+};
+#else
 // One value line: its label, then the value or "not reported"
 static void lq_line(sbuf_t *b, const char *label, bool valid)
 {
@@ -574,6 +806,7 @@ const ui_scr_def_t m17a_linkq_station_screen = {
 	.name = "m17a-linkq-station", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_LINKQ, "Link quality"),
 	.hint = TRN(HINT_BACK, "Back"), .count = lqs_count, .body = lqs_body,
 };
+#endif /* CONFIG_M17LINK_RC21 */
 #endif
 
 #if CONFIG_M17LINK_VMSG_SIM
