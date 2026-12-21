@@ -383,7 +383,7 @@ static void do_poll(m17l_apps_t *a, uint32_t now)
 #if M17L_RC23
 /* Out of line, three arguments: the receiver's seven would put outgoing arguments in the frame deliver_pkt is
  * inlined into (m17l_apps_poll, on the UI task's deepest path) */
-static __attribute__((noinline)) bool rc23_rx(m17l_apps_t *a, const m17l_apps_pkt_t *p, uint32_t now)
+static M17L_NOINLINE bool rc23_rx(m17l_apps_t *a, const m17l_apps_pkt_t *p, uint32_t now)
 {
     return m17l_rtel_rx(&a->rc23.rx, p->src, p->dst, a_own(a), p->data, p->len, now) != M17L_RTEL_PASS;
 }
@@ -441,7 +441,7 @@ void m17l_apps_flush(m17l_apps_t *a)
 #define RC23_CHECK_MS 1000u
 /* Once a second, on its own frame (not under the messenger's): read the inputs, run the policy in dry run. Nothing
  * is built, queued or sent. busy: the radio cannot start a transmission of its own, or a message is pending */
-static __attribute__((noinline)) void rc23_tick(m17l_apps_t *a, uint32_t now)
+static M17L_NOINLINE void rc23_tick(m17l_apps_t *a, uint32_t now)
 {
     if (a->rc23.started && (uint32_t)(now - a->rc23.next_ms) >= 0x80000000u)
         return;
@@ -641,7 +641,7 @@ static void kvu(m17l_kv_fn kv, void *ctx, const char *k, uint32_t v)
 
 #if M17L_RC23
 /* rc23.*: read-only, the dry run and the receiver. Two frames of their own, so neither adds to the other */
-static __attribute__((noinline)) void rc23_view_dry(const m17l_apps_t *a, m17l_kv_fn kv, void *ctx)
+static M17L_NOINLINE void rc23_view_dry(const m17l_apps_t *a, m17l_kv_fn kv, void *ctx)
 {
     static const char *const why[] = { "none", "first", "periodic", "turn", "stop", "start", "recovery" };
     static const char *const hold[] = { "none", "off", "manual", "pending", "no_fix", "stale", "battery", "wait",
@@ -675,7 +675,7 @@ static __attribute__((noinline)) void rc23_view_dry(const m17l_apps_t *a, m17l_k
     kvu(kv, ctx, "rc23.uptime_s", a->rc23.uptime_s);
 }
 
-static __attribute__((noinline)) void rc23_view_rx(const m17l_apps_t *a, m17l_kv_fn kv, void *ctx)
+static M17L_NOINLINE void rc23_view_rx(const m17l_apps_t *a, m17l_kv_fn kv, void *ctx)
 {
     static const char *const res[] = { "legacy_v1", "d1", "dt1", "dup", "older", "not_for_us", "no_peer",
                                        "other_src", "bad_version", "malformed", "truncated" };

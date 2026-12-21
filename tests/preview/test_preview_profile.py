@@ -35,7 +35,8 @@ def _profiles():
 
 
 # m17link-preview-next is the RC1 Preview plus post-RC1 fixes (docs/phase27a/HEBREW_NOTIFICATION_BUG.md)
-PREVIEW_FAMILY = ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable", "m17link-preview-reliable-dataonly", "m17link-preview-reliable-roles")
+PREVIEW_FAMILY = ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable", "m17link-preview-reliable-dataonly", "m17link-preview-reliable-roles",
+                  "m17link-rc23-telemetry")
 NEXT = ["CONFIG_M17LINK_OWN_M17_INBOX=y", "CONFIG_M17LINK_GW_META=y", "CONFIG_M17LINK_POSREP=y",
         "CONFIG_M17LINK_RX_HOLD=y", "CONFIG_M17LINK_HOST_TX_IDLE=y"]
 
@@ -107,6 +108,17 @@ def test_reliable_is_a_separate_profile():
     assert sorted(set(nx) - set(rl)) == ["M17LINK_PROFILE=m17link-preview-next"]
     for p in ("m17link-preview", "m17link-preview-next"):
         assert "CONFIG_M17LINK_RELIABLE" not in " ".join(_vars(p))
+
+
+def test_rc23_is_roles_plus_rc23_only():
+    """RC2.3 Phase B (overlay 1695): the experimental telemetry profile is reliable-roles plus CONFIG_M17LINK_RC23 and
+    nothing else; no other profile carries the switch"""
+    ro, rc = _vars("m17link-preview-reliable-roles"), _vars("m17link-rc23-telemetry")
+    assert sorted(set(rc) - set(ro)) == ["CONFIG_M17LINK_RC23=y", "M17LINK_PROFILE=m17link-rc23-telemetry"]
+    assert sorted(set(ro) - set(rc)) == ["M17LINK_PROFILE=m17link-preview-reliable-roles"]
+    for p in _profiles():
+        if p != "m17link-rc23-telemetry":
+            assert "CONFIG_M17LINK_RC23" not in " ".join(_vars(p)), p
 
 
 def test_roles_is_a_separate_experimental_profile():
