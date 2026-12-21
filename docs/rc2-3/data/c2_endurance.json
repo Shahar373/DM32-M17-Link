@@ -1,0 +1,75 @@
+{
+ "label": "SIMULATION (simulated radio, synthetic GPS, battery and channel activity)",
+ "producer": "tests/unit/test_m17l_rtx --endurance FILE HOURS (seed 20261221, 50 ms ticks)",
+ "verifier": "tools/rc23/verify_c2_packets.py --ref <PR #66 f47b676>/host/sdk/python",
+ "run_24h": {
+  "hours": 24,
+  "reboots": 5,
+  "config_changes": 25,
+  "recommended_pos": 2303,
+  "recommended_tel": 302,
+  "sent_pos": 1651,
+  "sent_tel": 200,
+  "failed": 163,
+  "refused": 0,
+  "deferred_busy_checks": 11727,
+  "deferred_budget_checks": 4927,
+  "cancelled": 591,
+  "max_pos_rolling_hour": 119,
+  "max_tel_rolling_hour": 12,
+  "duplicates": 0,
+  "budget_accounting_errors": 0,
+  "commit_mismatch": 0,
+  "tx_while_sharing_disabled": 0,
+  "tx_while_radio_busy": 0,
+  "bad_frames": 0,
+  "f_dst": 0,
+  "texts_submitted": 115,
+  "texts_on_air": 308
+ },
+ "verify_24h": {
+  "checked": {
+   "d1": 957,
+   "v1": 694,
+   "dt1": 200
+  },
+  "max_pos_rolling_hour": 119,
+  "max_tel_rolling_hour": 12,
+  "mismatches": 0
+ },
+ "run_72h": {
+  "hours": 72,
+  "reboots": 15,
+  "config_changes": 57,
+  "recommended_pos": 5480,
+  "recommended_tel": 566,
+  "sent_pos": 3706,
+  "sent_tel": 436,
+  "failed": 395,
+  "refused": 0,
+  "deferred_busy_checks": 27016,
+  "deferred_budget_checks": 9867,
+  "cancelled": 1509,
+  "max_pos_rolling_hour": 119,
+  "max_tel_rolling_hour": 12,
+  "duplicates": 0,
+  "budget_accounting_errors": 0,
+  "commit_mismatch": 0,
+  "tx_while_sharing_disabled": 0,
+  "tx_while_radio_busy": 0,
+  "bad_frames": 0,
+  "f_dst": 0,
+  "texts_submitted": 270,
+  "texts_on_air": 727
+ },
+ "verify_72h": {
+  "checked": {
+   "d1": 2176,
+   "v1": 1530,
+   "dt1": 436
+  },
+  "max_pos_rolling_hour": 119,
+  "max_tel_rolling_hour": 12,
+  "mismatches": 0
+ }
+}
