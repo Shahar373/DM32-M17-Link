@@ -321,6 +321,16 @@ class RadioAdapter:
             raise
         return local
 
+    def compose_vd_and_submit(self, dst: str, raw: bytes) -> int:
+        """One ready VD message (RC2.3 C4B return telemetry) to one station: no receipt, never repeated."""
+        local = self.m.compose_vd(dst, raw)
+        try:
+            self.m.submit(local)
+        except MessengerError:
+            self.m.cancel(local)
+            raise
+        return local
+
     def get_device_record(self, timeout: float = 1.0) -> bytes:
         """GET_DEVICE (opcode 0x0A, capability bit 13): the raw read-only status record. Raises ControlError / TimeoutError."""
         if not self.connected or self.client is None:

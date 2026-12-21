@@ -86,11 +86,14 @@ class Gateway:
         self.sysmon = SystemMonitor(cfg.gateway.data_dir)
         world = getattr(self.backend, "world", None)
         self.network = NetworkMonitor(self.db, self.bus, simulated_world=world)
-        # RC2.3 C4: own position (read-only, provenance explicit) and GWS1 status, offline only: nothing transmits it
+        # RC2.3 C4: own position (read-only, provenance explicit) and GWS1 status
         from ..gwpos import GatewayPositionService, SimulatedGnss
         from ..gwstatus import GatewayStatusProvider
         self.gwpos = GatewayPositionService(cfg, SimulatedGnss() if not self.backend.physical else None)
         self.gwstatus = GatewayStatusProvider(self, self.gwpos)
+        # RC2.3 C4B: return telemetry to the field handheld through the scheduler (off by default)
+        from ..returntel import ReturnTelemetry
+        self.return_telemetry = ReturnTelemetry(self)
         self.telegram = None
         self.live = None
         if cfg.telegram.enabled:
@@ -156,6 +159,8 @@ class Gateway:
                        asyncio.create_task(self._status_loop(), name="status"),
                        asyncio.create_task(self._maintenance_loop(), name="maintenance")]
         self.autonomy.start_loop()
+        if self.cfg.telemetry.return_tx.enabled:
+            self.return_telemetry.start()
         self.running = True
 
     async def stop(self) -> None:
@@ -163,6 +168,7 @@ class Gateway:
             return                       # stopped already
         self.running = False
         await self.autonomy.stop_loop()          # a session never outlives the service
+        await self.return_telemetry.stop()
         for t in self._tasks:
             await stop_task(t)
         if self.telegram:

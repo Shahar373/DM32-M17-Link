@@ -40,7 +40,8 @@ static uint32_t fix_back_s(const m17l_d1_rx_t *d, uint32_t rx_ms, uint32_t now_m
 #if M17L_RC23_GWS1
 /* GWS1: directed only (the LSF destination must be this station; never broadcast, never F_DST), VD flags 0 (no ACK
  * request: nothing is ever acknowledged), from the configured Gateway only. A report with a lower VD id than the one
- * held, from the same Gateway start (boot epoch), is a delayed one: OLDER, the newer report stays. */
+ * held is a delayed one: OLDER, the newer report stays. A new boot epoch may restart the numbering, but only forward
+ * (1..8 starts on, modulo 16): a report from an earlier start is OLDER too. */
 static m17l_rtel_res_t gws1_rx(m17l_rtel_t *r, uint64_t src, uint64_t lsf_dst, uint64_t own, const uint8_t *data,
                                size_t len, uint32_t now_ms)
 {
@@ -69,16 +70,18 @@ static m17l_rtel_res_t gws1_rx(m17l_rtel_t *r, uint64_t src, uint64_t lsf_dst, u
     if (e != M17L_GWS1_OK)
         return count(r, M17L_RTEL_MALFORMED);
     uint16_t id = (uint16_t)((data[3] << 8) | data[4]);
-    if (r->have_gws1 && r->gws1_id == id && r->gws1_crc == crc && now_ms - r->gws1_seen_ms < M17L_RTEL_DUP_MS)
-        return count(r, M17L_RTEL_DUP);
-    bool restart = r->have_gws1 && g.boot_epoch != r->gws1.boot_epoch;
-    if (r->have_gws1 && !restart && (int16_t)(uint16_t)(id - r->gws1_id) < 0)
+    if (r->have_gws1 && r->gws1_id == id && r->gws1_crc == crc)
+        return count(r, M17L_RTEL_DUP);                   /* at any age: a repeat never refreshes what it repeats */
+    unsigned starts = r->have_gws1 ? (unsigned)(g.boot_epoch - r->gws1.boot_epoch) & 15u : 0u;
+    bool restart = starts != 0u;
+    if (r->have_gws1 && now_ms - r->gws1_rx_ms < M17L_RTEL_GWS1_RESYNC_MS &&
+        (restart ? starts > 8u : (int16_t)(uint16_t)(id - r->gws1_id) < 0))
         return count(r, M17L_RTEL_OLDER);
     r->gws1_restarted = restart;
     r->gws1 = g;
     r->gws1_id = id;
     r->gws1_crc = crc;
-    r->gws1_rx_ms = r->gws1_seen_ms = now_ms;
+    r->gws1_rx_ms = now_ms;
     r->have_gws1 = true;
     return count(r, M17L_RTEL_GWS1);
 }
@@ -142,8 +145,19 @@ m17l_rtel_res_t m17l_rtel_rx(m17l_rtel_t *r, uint64_t src, uint64_t lsf_dst, uin
     if (e != 0)
         return count(r, M17L_RTEL_MALFORMED);
     uint16_t id = (uint16_t)((data[3] << 8) | data[4]);
+#if M17L_RC23_GWS1
+    if (r->seen[k] && r->id[k] == id && r->crc[k] == crc)  /* at any age, as for GWS1 */
+#else
     if (r->seen[k] && r->id[k] == id && r->crc[k] == crc && now_ms - r->seen_ms[k] < M17L_RTEL_DUP_MS)
+#endif
         return count(r, M17L_RTEL_DUP);
+#if M17L_RC23_GWS1
+    /* one id sequence numbers all reports of a Gateway: a little lower than the one held is a delayed one. A larger
+     * step back is a sender that started again (a handheld peer picks a new id at each start). */
+    uint16_t back = (uint16_t)(r->id[k] - id);
+    if (r->seen[k] && now_ms - r->seen_ms[k] < M17L_RTEL_GWS1_RESYNC_MS && back >= 1u && back <= M17L_RTEL_ORDER_IDS)
+        return count(r, M17L_RTEL_OLDER);
+#endif
     if (k == K_D1 && r->have_d1) {
         uint32_t held = fix_back_s(&r->d1, r->d1_rx_ms, now_ms), got = fix_back_s(&d1, now_ms, now_ms);
         if (held != M17L_RTEL_UNKNOWN && got != M17L_RTEL_UNKNOWN && got > held + M17L_RTEL_ORDER_SLACK_S)
@@ -177,6 +191,11 @@ void m17l_rtel_snapshot(const m17l_rtel_t *r, uint64_t own, uint32_t now_ms, m17
         o->d1_rx_age_s = (now_ms - r->d1_rx_ms) / 1000u;
         o->d1_fix_age_s = fix_back_s(&r->d1, r->d1_rx_ms, now_ms);
         o->d1_stale = o->d1_fix_age_s == M17L_RTEL_UNKNOWN || o->d1_fix_age_s > M17L_RTEL_POS_STALE_S;
+#if M17L_RC23_GWS1
+        /* the Gateway's typed-in position: no fix time exists (the age stays unknown on the screen), it does not move */
+        if (r->d1.fix == M17L_D1_FIX_OTHER && r->d1.age_s == M17L_D1_UNKNOWN)
+            o->d1_stale = o->d1_rx_age_s > M17L_RTEL_FIXED_STALE_S;
+#endif
     }
     if (r->have_dt1) {
         o->have_dt1 = true;

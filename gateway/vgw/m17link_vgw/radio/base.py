@@ -20,7 +20,8 @@ import time
 from dataclasses import asdict, dataclass, field
 from typing import Awaitable, Callable, Literal
 
-FrameKind = Literal["text", "voice", "location", "ack", "raw", "rc23"]   # rc23: raw RC2.3 VD (gateway rc23.py)
+FrameKind = Literal["text", "voice", "location", "ack", "raw", "rc23", "telemetry"]
+# rc23: a received raw RC2.3 VD (rc23.py); telemetry: a return report to the field handheld, payload = the VD message
 
 
 @dataclass
@@ -29,6 +30,7 @@ class Capabilities:
     tx_packet: bool = False          # transmit M17 packet data
     rx_voice: bool = False           # receive M17 voice streams (Codec 2)
     tx_voice: bool = False           # transmit M17 voice streams
+    tx_telemetry: bool = False       # carry a "telemetry" frame (a raw VD message to one station, no ACK; RC2.3 C4B)
     voice_modes: tuple[int, ...] = ()  # Codec 2 bit rates the backend can carry (3200, 1600)
     rx_location: bool = False        # decode position reports (VD location, META GNSS)
     channel_occupancy: bool = False  # can tell whether the channel is busy
@@ -170,6 +172,8 @@ class TxFrame:
     airtime_s: float = 0.0                   # estimated by the scheduler before it keys up
     accepted_at: float = 0.0                 # wall time the message was accepted (timing only; 0 = unknown)
     timeline: object | None = field(default=None, compare=False, repr=False)   # radio.timing.TxTimeline
+    # called by the scheduler right before the backend: fn(frame) -> GateDecision (may replace ``payload``)
+    prepare: Callable | None = field(default=None, compare=False, repr=False)
 
     def mark(self, name: str) -> None:
         """Record a timing mark when the scheduler attached a timeline (measurement only; never raises)."""
@@ -288,6 +292,10 @@ class RadioBackend(abc.ABC):
 
     def device_inhibited(self) -> bool | None:
         return None
+
+    def local_tx_active(self) -> bool:
+        """The device is transmitting by itself (DM32: its operator holds PTT)."""
+        return False
 
     async def reconnect(self) -> None:
         await self.stop()

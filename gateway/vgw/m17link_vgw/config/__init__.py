@@ -295,6 +295,24 @@ class SimulationCfg(_M):
     reliable_owner: Literal["gateway", "none"] = "gateway"
 
 
+class ReturnTelemetryCfg(_M):
+    """RC2.3 C4B return telemetry, Gateway -> the ONE configured field handheld (``returntel.py``,
+    docs/rc2-3/PHASE_C4B.md). OFF by default. Turning it on grants nothing: every report still needs
+    ``radio.tx_enabled``, an armed TX gate, the device's own arming, a clear channel and room in the SHARED hourly
+    budgets. The defaults keep a healthy link from ever looking stale on the handheld (stale after 300 s), also when
+    one status report is lost."""
+    enabled: bool = False
+    # 240 s is the ceiling: interval + probe age (~36 s) + scheduler delay must stay below the handheld's 300 s
+    status_interval_s: float = Field(120.0, ge=60, le=240)       # GWS1
+    position_interval_s: float = Field(600.0, ge=60, le=780)     # D1, only with a Gateway position (handheld: 900 s)
+    device_interval_s: float = Field(600.0, ge=60, le=780)       # DT1 (handheld: stale after 900 s)
+    change_min_interval_s: float = Field(30.0, ge=10, le=240)    # a changed status is sent at most this often
+    startup_delay_s: float = Field(20.0, ge=5, le=600)
+    spacing_s: float = Field(5.0, ge=1, le=60)                   # between two return reports
+    # a further limit INSIDE the shared budgets (never an extra allowance): the most return reports in any hour
+    max_per_hour: int = Field(60, ge=1, le=120)
+
+
 class TelemetryCfg(_M):
     """RC2.3 C3 field telemetry (docs/rc2-3/PHASE_C3.md). Alerts are LOCAL and mock-only (no Telegram); the
     dead-reckoning overlay is a simulation-only display aid, off in the map unless chosen, and never beyond
@@ -312,6 +330,7 @@ class TelemetryCfg(_M):
     max_per_window: int = Field(10, ge=1)
     window_s: float = Field(600.0, ge=1)
     prediction_max_s: float = Field(30.0, gt=0, le=30)
+    return_tx: ReturnTelemetryCfg = ReturnTelemetryCfg()
 
 
 class AutonomyCfg(_M):

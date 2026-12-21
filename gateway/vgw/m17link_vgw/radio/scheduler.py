@@ -9,7 +9,10 @@
   ``channel_stale``, ``channel_inconsistent``). The verdict is taken again right before key-up;
 * a minimum gap between transmissions and an airtime limit per transmission;
 * duplicate jobs (same ``ref``) are refused while one is queued or on air;
-* priorities: lower number first (0 = operator test, 3 = receipts, 4 = voice, 5 = messages);
+* priorities: lower number first (0 = operator test, 3 = receipts, 4 = voice, 5 = messages, 9 = return
+  telemetry);
+* a frame may carry ``prepare``: called once, after the gate and right before the backend, to rebuild its payload from
+  current measurements or to refuse (return telemetry: destination changed, stale, higher-priority traffic waits);
 * no retries here: a failed or refused job returns to its owner (messaging / voice), whose bounded retry policy
   decides. The scheduler never re-sends anything on its own;
 * a TX watchdog: a transmission that has not returned ``TX_WATCHDOG_MARGIN_S`` after its own airtime is reported
@@ -184,6 +187,10 @@ class RadioScheduler:
         self.stats["cancelled"] += 1
         return True
 
+    def waiting_before(self, prio: int) -> int:
+        """Queued jobs that go before ``prio`` (not the one the worker holds now)."""
+        return sum(1 for j in self._q._queue if j.prio < prio and not j.cancelled and not j.fut.done())
+
     @property
     def depth(self) -> int:
         return len(self._refs)
@@ -275,6 +282,15 @@ class RadioScheduler:
             d = GateDecision(False, "gate_error", f"{type(e).__name__}: {e}")
         if d.allowed:
             d = self._frame_check(f)
+        if d.allowed and f.prepare is not None:
+            try:
+                d = f.prepare(f)
+                if d.allowed:
+                    f.airtime_s = self.estimate(f)
+                    if f.airtime_s > self.max_tx_seconds + 1e-6:
+                        d = GateDecision(False, "too_long", f"{f.airtime_s:.2f} s on air")
+            except Exception as e:  # noqa: BLE001  - a report that cannot be built is not sent
+                d = GateDecision(False, "prepare_error", f"{type(e).__name__}: {e}")
         if not d.allowed:
             self.stats["refused"] += 1
             raise TxRefused(d)
@@ -304,7 +320,7 @@ class RadioScheduler:
         if tl is not None:
             tl.ok = res.ok
         counted = res.airtime_s if res.airtime_s > 0 else f.airtime_s
-        self.gate.note_tx(counted)
+        self.gate.note_tx(counted, activity=f.kind != "telemetry")
         for fn in self.tx_hooks:
             try:
                 fn(f, res, counted)

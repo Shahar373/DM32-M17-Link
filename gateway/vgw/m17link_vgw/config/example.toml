@@ -127,3 +127,15 @@ max_temp_c = 80
 min_free_disk_mb = 200
 max_clock_jump_s = 300
 resume_after_reboot = false         # true is refused: a restart always ends the session
+
+[telemetry.return_tx]
+# RC2.3 C4B (EXPERIMENTAL): Gateway status, position and device telemetry sent to the ONE [field] station. OFF. Turning
+# it on authorizes nothing by itself: radio.tx_enabled, an armed TX gate, the radio's own "Host TX?" and a clear channel
+# are still needed, and the reports use the shared hourly budgets above (about 42 of the 120 transmissions, 7 s on air).
+# Automatic reports never keep an arming alive: they stop arm_timeout_s after the last operator traffic.
+enabled = false
+status_interval_s = 120             # GWS1; 240 at most (the handheld shows a report as stale after 300 s)
+position_interval_s = 600           # only with gateway latitude/longitude
+device_interval_s = 600
+change_min_interval_s = 30
+max_per_hour = 60                   # a further limit inside the shared budgets, not an extra allowance

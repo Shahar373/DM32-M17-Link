@@ -48,6 +48,24 @@ def _core():
     return core
 
 
+def telemetry_vd(frame) -> bytes:
+    """The VD message of a return ``telemetry`` frame, checked again at the backend: one intact D1 (type 2, 12 bytes), DT1
+    (type 9) or GWS1 (type 10) message with flags 0 (no ACK request), for exactly one station. Raises ValueError."""
+    from m17link import vdata
+    from m17link.telemetry import devtel, gws1, locv2d
+    b = bytes(frame.payload)
+    size = {vdata.LOCATION: locv2d.LEN, devtel.VD_TYPE_PROPOSED: devtel.LEN, gws1.VD_TYPE_PROPOSED: gws1.LEN}
+    if len(b) < 8 or b[0] != vdata.MAGIC or size.get(b[1]) != b[5] or len(b) != b[5] + 8:
+        raise ValueError("not a D1, DT1 or GWS1 message")
+    if b[2] != 0:
+        raise ValueError("return telemetry carries no flags (no ACK request)")
+    if vdata.crc16(b[:-2]) != int.from_bytes(b[-2:], "big"):
+        raise ValueError("bad VD checksum")
+    if not frame.dst or addr(frame.dst) >= 0xEE6B28000000 or frame.dst.upper() == frame.src.upper():
+        raise ValueError("return telemetry goes to one station, never to a broadcast address")
+    return b
+
+
 def vd_raw(frame) -> bytes | None:
     """The VD message (M17LINK_VD.md, VD v1 unchanged) a frame carries, or None for a plain SMS / voice frame.
 
@@ -56,6 +74,8 @@ def vd_raw(frame) -> bytes | None:
     * ``ack`` (``vd_id`` = the id acknowledged, ``payload[0]`` = result 0 ok / 1 duplicate / 2 rejected): a VD type 6
       receipt addressed to the sender. Its own id is derived from the acknowledged id (idempotent, never filtered).
     Interface R-TX-1 (docs/integration/RELIABLE_GATEWAY_SIDE.md section 6)."""
+    if frame.kind == "telemetry":
+        return telemetry_vd(frame)
     if frame.vd_id is None:
         if frame.kind == "ack":
             raise ValueError("an acknowledgement frame needs the wire id it acknowledges")
@@ -185,7 +205,7 @@ class M17Modulator:
     def frame_baseband(self, frame) -> np.ndarray:
         """Any gateway frame (text, VD text, receipt, voice) -> 48 kHz baseband. The one place that decides the carriage."""
         vd = vd_raw(frame)
-        if frame.kind in ("text", "ack") and vd is not None:
+        if frame.kind in ("text", "ack", "telemetry") and vd is not None:
             return self.vd_baseband(frame.src, frame.dst, vd)
         return self.baseband(frame.kind, frame.src, frame.dst, text=frame.text or "",
                              codec_frames=frame.voice_frames or b"", mode=frame.voice_mode or 3200)

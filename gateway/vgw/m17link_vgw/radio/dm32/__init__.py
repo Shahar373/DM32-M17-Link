@@ -132,6 +132,7 @@ class Dm32SerialBackend(RadioBackend):
         from m17link import kiss as K
         owner, why = self.reliable_owner_now()
         return Capabilities(rx_packet=bool(caps & K.CAP_RX_PACKET), tx_packet=bool(caps & K.CAP_TX_PACKET),
+                            tx_telemetry=bool(caps & K.CAP_TX_PACKET),
                             rx_voice=self.voice_rx_ready()[0], tx_voice=bool(self._voice_tx_modes()),
                             voice_modes=tuple(sorted(set(self._voice_tx_modes()) | ({3200, 1600} if self.voice_rx_ready()[0] else set()),
                                                      reverse=True)), rx_location=bool(caps & K.CAP_RX_PACKET),
@@ -750,7 +751,7 @@ class Dm32SerialBackend(RadioBackend):
             return TxResult(False, time.time(), time.time(), 0.0, "radio.tx_enabled is false")
         if frame.kind == "voice":
             return await self._transmit_voice(frame)
-        if frame.kind not in ("text", "ack"):
+        if frame.kind not in ("text", "ack", "telemetry"):
             return TxResult(False, time.time(), time.time(), 0.0, f"this backend does not send {frame.kind!r}")
         t0 = time.time()
         fut = self._loop.create_future()
@@ -759,7 +760,10 @@ class Dm32SerialBackend(RadioBackend):
             return TxResult(False, t0, time.time(), 0.0, "the DM32 gateway role is not active: no reliable frame is sent")
         try:
             with self._lock:
-                if frame.kind == "ack":
+                if frame.kind == "telemetry":
+                    from ..modem import telemetry_vd
+                    local = self.adapter.compose_vd_and_submit(frame.dst, telemetry_vd(frame))
+                elif frame.kind == "ack":
                     local = self.adapter.compose_ack_and_submit(frame.dst, int(frame.vd_id),
                                                                 frame.payload[0] if frame.payload else 0)
                 elif frame.vd_id is not None:
@@ -780,9 +784,28 @@ class Dm32SerialBackend(RadioBackend):
             st, err = "failed", "no result from the radio in time (state unknown)"
         finally:
             self.set_state(prev if prev != "tx" else "connected")
+            if frame.kind == "telemetry":
+                self._forget_telemetry(local)
         ok = st == "sent"
         return TxResult(ok, t0, time.time(), frame.airtime_s if ok else 0.0, err or st,
                         simulated=self.device_simulated, evidence="radio_reported" if ok else "")
+
+    def _forget_telemetry(self, local: int) -> None:
+        """A return report never stays in the SDK: one the radio has not taken yet is cancelled (it must not go out late), and a
+        finished one leaves the SDK's bounded message list, which receipts are matched against."""
+        with self._lock:
+            a = self.adapter
+            try:
+                if a is not None and a.find(local) is not None:
+                    a.cancel(local)
+                    a.m.delete(local)
+            except Exception:  # noqa: BLE001 - still on air: the SDK ends it by itself
+                pass
+
+    def local_tx_active(self) -> bool:
+        """The radio says it is on air while the Gateway sends nothing: its operator holds PTT."""
+        a = self.adapter
+        return bool(a is not None and a.connected and self.state != "tx" and (a.state.status or {}).get("on_air"))
 
     def health(self) -> dict:
         h = super().health()

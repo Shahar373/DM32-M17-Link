@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: MIT
-"""RC2.3 C4: Gateway status (GWS1) provider and the SIMULATED return-telemetry path. Nothing here transmits.
+"""RC2.3 C4: Gateway status (GWS1) provider and the return-telemetry bodies. Nothing here transmits: the production path
+that hands these bytes to a radio (off by default) is ``returntel.py`` (C4B).
 
 * :class:`GatewayStatusProvider` turns the Gateway's own recorded state (radio backend state, TX scheduler, alerts,
   NetworkMonitor's last probe, TelegramService state) into a :class:`m17link.telemetry.gws1.GWS1`. ``mock`` replaces
   any field with an explicit test input; nothing is probed (no Internet check, no Telegram request is made here).
 * :func:`build_return` builds the VD envelopes the Gateway WOULD send to the field handheld: GWS1 (type 10),
-  D1 (its own position, when it has a source) and DT1 (role gateway: uptime and its RSSI of the handheld). They are
-  returned as bytes; no backend is called and no TX queue is touched. The experimental firmware decodes them offline.
+  D1 (its own position, when it has a source) and DT1 (role gateway: uptime and its RSSI of the handheld), for the
+  preview only: no backend is called and no TX queue is touched.
 """
 from __future__ import annotations
 
@@ -23,6 +24,7 @@ HOST_CONNECTED = ("connected", "rx", "tx")
 HOST_DEGRADED = ("reconnecting", "connecting")
 HOST_DOWN = ("unavailable", "error", "disconnected")
 SERVICE_ALERTS = ("database", "disk", "tx_stuck")
+PROBE_MAX_S = 90.0           # an Internet probe (one every 30 s) older than this says nothing about now: unknown
 RSSI_FRESH_S = 1012          # DT1 rssi_age range
 
 
@@ -70,9 +72,11 @@ class GatewayStatusProvider:
         net = gw.network
         if net.internet_ok is None or not net.last_check:
             internet, prov["internet"] = None, "never checked"
+        elif now - net.last_check > PROBE_MAX_S:
+            internet, prov["internet"] = None, f"last probe {now - net.last_check:.0f} s ago: too old"
         else:
             internet = "connected" if net.internet_ok else "disconnected"
-            ages.append(now - net.last_check)
+            ages.append(max(0.0, now - net.last_check))
             prov["internet"] = "NetworkMonitor last probe" + (" (simulated world)" if net.world is not None else "")
         caps = ["rx_v1", "rx_d1", "rx_dt1"]
         tg = gw.telegram
@@ -86,6 +90,9 @@ class GatewayStatusProvider:
         p: Optional[GatewayPosition] = self.pos.current(now) if self.pos else None
         pos_src = p.gws1_pos_src if p else None
         prov["pos_src"] = p.source if p else "no position service"
+        rt = getattr(gw, "return_telemetry", None)
+        if rt is not None and rt.cfg.enabled:
+            caps += ["return_dt1"] + (["return_d1"] if p is not None and p.source != "none" else [])
         major, minor = _version(gw.version)
         v = dict(host=host, radio=radio, service=service, internet=internet, bridge=bridge, pos_src=pos_src,
                  status_age_s=max(ages) if ages else 0.0, caps=tuple(caps), sw_major=major, sw_minor=minor,

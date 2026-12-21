@@ -131,9 +131,12 @@ class TxGate:
         if on:
             self.disarm()
 
-    def note_tx(self, airtime_s: float = 0.0) -> None:
+    def note_tx(self, airtime_s: float = 0.0, *, activity: bool = True) -> None:
+        """One transmission against the hourly budgets. ``activity=False`` (automatic return telemetry): it counts, but
+        it is not operator traffic, so it never keeps an arming alive past ``arm_timeout_s``."""
         now = self._clock()
-        self._last_activity = now
+        if activity:
+            self._last_activity = now
         self._history.append((now, max(0.0, float(airtime_s))))
 
     def load_history(self, items: list[tuple[float, float]]) -> int:

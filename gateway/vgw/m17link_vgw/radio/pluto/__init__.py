@@ -199,7 +199,8 @@ class PlutoBackend(RadioBackend):
     def capabilities(self) -> Capabilities:
         from ..modem import physical_reliable_capability
         owner, why = physical_reliable_capability(self.cfg, self.mod is not None, self.demod)
-        return Capabilities(rx_packet=True, tx_packet=True, rx_voice=True, tx_voice=True, voice_modes=(3200, 1600),
+        return Capabilities(rx_packet=True, tx_packet=True, rx_voice=True, tx_voice=True, tx_telemetry=True,
+                            voice_modes=(3200, 1600),
                             rx_location=True, channel_occupancy=True, signal_quality=True, frequency_control=True,
                             gain_control=True, tx_power_control=True, frequency_correction=True,
                             reliable_owner=owner, reliable_reason=why)
@@ -330,7 +331,7 @@ class PlutoBackend(RadioBackend):
             return TxResult(False, time.time(), time.time(), 0.0, why)
         if not self.cfg.radio.tx_enabled:
             return fail("radio.tx_enabled is false")
-        if frame.kind not in ("text", "voice", "ack"):
+        if frame.kind not in ("text", "voice", "ack", "telemetry"):
             return fail(f"unsupported: the Pluto backend transmits text, VD receipts and voice, not {frame.kind}")
         if self.state not in ("connected", "rx") or self.mod is None:
             return fail(f"Pluto not ready ({self.state})")

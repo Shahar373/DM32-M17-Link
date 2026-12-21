@@ -5,6 +5,8 @@
  * firmware: a type-10 packet is passed on untouched and the VD decoder refuses it). HOST / SYNTHETIC. */
 #include "m17l_rtel.h"
 #include "m17l_vd.h"
+#include "m17l_d1.h"
+#include "m17l_dt1.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -161,6 +163,87 @@ static void test_rtel(void)
     m17l_rtel_snapshot(&r, ME, 7000, &s);
     CHECK(!s.have_gws1 && r.c.n[M17L_RTEL_GWS1] == 0);
 }
+/* C4B: delayed reports, repeats and the 4-bit boot epoch, with a Gateway that numbers its reports in one sequence */
+static void test_order(void)
+{
+    m17l_rtel_t r;
+    m17l_rtel_snap_t s;
+    m17l_gws1_t g;
+    uint8_t m[32], first[32], b[6];
+    memcpy(b, vec("healthy")->b, 6);
+    CHECK(m17l_gws1_decode(b, 6, &g) == 0 && g.boot_epoch == 3);
+    m17l_rtel_init(&r);
+    m17l_rtel_set_peer(&r, GW);
+    size_t n = vd(first, M17L_GWS1_VD_TYPE_PROPOSED, 0, 200, b, 6);
+    CHECK(m17l_rtel_rx(&r, GW, ME, ME, first, n, 1000) == M17L_RTEL_GWS1);
+    /* the same packet again and again, for 3 hours: it never becomes newer than its first reception */
+    for (uint32_t t = 60000u; t <= 10800000u; t += 60000u)
+        CHECK(m17l_rtel_rx(&r, GW, ME, ME, first, n, t) == M17L_RTEL_DUP);
+    m17l_rtel_snapshot(&r, ME, 10801000u, &s);
+    CHECK(s.gws1_rx_age_s == 10800u && m17l_gws1_view(&s.gws1, 0, s.gws1_rx_age_s) == M17L_GWS1_V_STALE);
+    /* after that silence any order is taken (a Gateway that lost its database), and the id order holds again */
+    uint32_t t0 = 10802000u;
+    n = vd(m, M17L_GWS1_VD_TYPE_PROPOSED, 0, 7, b, 6);
+    CHECK(m17l_rtel_rx(&r, GW, ME, ME, m, n, t0) == M17L_RTEL_GWS1);
+    CHECK(m17l_rtel_rx(&r, GW, ME, ME, first, vd(first, M17L_GWS1_VD_TYPE_PROPOSED, 0, 5, b, 6), t0 + 1000u) ==
+          M17L_RTEL_OLDER);
+    CHECK(m17l_rtel_rx(&r, GW, ME, ME, first, n, t0 + M17L_RTEL_GWS1_RESYNC_MS - 1u) == M17L_RTEL_OLDER);
+    /* the id wraps 65535 -> 1 */
+    m17l_rtel_init(&r);
+    m17l_rtel_set_peer(&r, GW);
+    n = vd(m, M17L_GWS1_VD_TYPE_PROPOSED, 0, 65535, b, 6);
+    CHECK(m17l_rtel_rx(&r, GW, ME, ME, m, n, 1000) == M17L_RTEL_GWS1);
+    n = vd(m, M17L_GWS1_VD_TYPE_PROPOSED, 0, 1, b, 6);
+    CHECK(m17l_rtel_rx(&r, GW, ME, ME, m, n, 2000) == M17L_RTEL_GWS1);
+    /* 40 Gateway restarts: the epoch wraps at 16 twice, each start is taken and flagged; a delayed report of the
+     * start before is refused */
+    uint16_t id = 2;
+    for (unsigned k = 1; k <= 40u; k++) {
+        uint8_t old[32];
+        size_t on = vd(old, M17L_GWS1_VD_TYPE_PROPOSED, 0, id++, b, 6);          /* never arrived in time */
+        unsigned ep = (3u + k) & 15u;                  /* bits 37..40 of the body */
+        b[4] = (uint8_t)((b[4] & 0xF8u) | (ep >> 1));
+        b[5] = (uint8_t)((b[5] & 0x7Fu) | ((ep & 1u) << 7));
+        CHECK(m17l_gws1_decode(b, 6, &g) == 0 && g.boot_epoch == ((3u + k) & 15u));
+        n = vd(m, M17L_GWS1_VD_TYPE_PROPOSED, 0, id++, b, 6);
+        CHECK(m17l_rtel_rx(&r, GW, ME, ME, m, n, 2000u + k * 30000u) == M17L_RTEL_GWS1);
+        m17l_rtel_snapshot(&r, ME, 2000u + k * 30000u, &s);
+        CHECK(s.gws1_restarted && s.gws1.boot_epoch == ((3u + k) & 15u));
+        CHECK(m17l_rtel_rx(&r, GW, ME, ME, old, on, 3000u + k * 30000u) == M17L_RTEL_OLDER);
+    }
+    /* DT1: repeats never refresh, a slightly lower id is delayed, a far one is a sender that started again */
+    static const uint8_t dt[M17L_DT1_LEN] = {0x12, 0xcd, 0x63, 0xc6, 0x69, 0x03, 0xf7, 0xb9, 0x00, 0x3f, 0xd0, 0x04};
+    m17l_dt1_t d;                                              /* the body of the first C2 golden DT1 packet */
+    CHECK(m17l_dt1_decode(dt, M17L_DT1_LEN, &d) == 0);
+    m17l_rtel_init(&r);
+    m17l_rtel_set_peer(&r, GW);
+    n = vd(first, M17L_DT1_VD_TYPE_PROPOSED, 0, 500, dt, M17L_DT1_LEN);
+    CHECK(m17l_rtel_rx(&r, GW, ME, ME, first, n, 1000) == M17L_RTEL_DT1);
+    CHECK(m17l_rtel_rx(&r, GW, ME, ME, first, n, 901000u + 5000u) == M17L_RTEL_DUP);
+    m17l_rtel_snapshot(&r, ME, 906000u, &s);
+    CHECK(s.dt1_stale);
+    n = vd(m, M17L_DT1_VD_TYPE_PROPOSED, 0, 510, dt, M17L_DT1_LEN);
+    CHECK(m17l_rtel_rx(&r, GW, ME, ME, m, n, 907000u) == M17L_RTEL_DT1);
+    n = vd(m, M17L_DT1_VD_TYPE_PROPOSED, 0, 505, dt, M17L_DT1_LEN);
+    CHECK(m17l_rtel_rx(&r, GW, ME, ME, m, n, 908000u) == M17L_RTEL_OLDER);
+    n = vd(m, M17L_DT1_VD_TYPE_PROPOSED, 0, 40, dt, M17L_DT1_LEN);
+    CHECK(m17l_rtel_rx(&r, GW, ME, ME, m, n, 909000u) == M17L_RTEL_DT1);
+    /* D1 of a typed-in Gateway position: no fix time (unknown stays unknown), current by reception for 900 s */
+    m17l_d1_t p;
+    uint8_t pb[M17L_D1_LEN];
+    memset(&p, 0, sizeof p);
+    p.fix = M17L_D1_FIX_OTHER;
+    p.lat_e7 = 320800000;
+    p.lon_e7 = 347800000;
+    p.age_s = p.speed_cmps = p.course_cdeg = p.acc_cm = M17L_D1_UNKNOWN;
+    CHECK(m17l_d1_encode(&p, pb) == 0);
+    n = vd(m, M17L_VD_LOCATION, 0, 41, pb, M17L_D1_LEN);
+    CHECK(m17l_rtel_rx(&r, GW, ME, ME, m, n, 910000u) == M17L_RTEL_D1);
+    m17l_rtel_snapshot(&r, ME, 910000u + 900000u, &s);
+    CHECK(s.have_d1 && !s.d1_stale && s.d1_fix_age_s == M17L_RTEL_UNKNOWN);
+    m17l_rtel_snapshot(&r, ME, 910000u + 901000u, &s);
+    CHECK(s.d1_stale);
+}
 #else
 static void test_legacy(void)
 {
@@ -183,6 +266,7 @@ int main(void)
     test_view();
 #if M17L_RC23_GWS1
     test_rtel();
+    test_order();
 #else
     test_legacy();
 #endif

@@ -12,6 +12,12 @@
  * malformed codes), duplicates (same id and CRC within 10 min), and for positions out-of-order fixes (OLDER). Only an
  * accepted report replaces the snapshot; nothing persists.
  *
+ * With M17L_RC23_GWS1 the peer is a Gateway that numbers its reports (one VD id sequence, kept across its restarts):
+ * an exact repeat of the report held is a DUP however late it comes, so it can never make old information look new;
+ * a GWS1 with a lower id, or with an earlier boot epoch, is OLDER. After M17L_RTEL_GWS1_RESYNC_MS without an accepted
+ * report the order is given up (a Gateway that lost its database starts again anywhere). Nothing here is authenticated:
+ * the rules keep honest delays and repeats out, not a forger.
+ *
  * Unknown fields stay unknown in the snapshot. A DT1 RSSI is about the station its tag names: rssi_ours is true only
  * when the tag is this station's, so an RSSI that belongs to another station is never shown as ours.
  */
@@ -42,6 +48,11 @@ extern "C" {
 #define M17L_RTEL_DT1_STALE_S 900u         /* telemetry received longer ago than this is stale */
 #define M17L_RTEL_ORDER_SLACK_S 2u         /* ages are whole seconds: a fix this much older still counts */
 #define M17L_RTEL_UNKNOWN 0xFFFFFFFFu
+#if M17L_RC23_GWS1
+#define M17L_RTEL_GWS1_RESYNC_MS 900000u   /* no accepted GWS1 for this long: take any order (three stale limits) */
+#define M17L_RTEL_ORDER_IDS 16u               /* D1/DT1: this many ids back is a delayed report, not a new start */
+#define M17L_RTEL_FIXED_STALE_S 900u       /* a typed-in position (D1 fix "other") has no fix time: by reception age */
+#endif
 
 typedef enum {
     M17L_RTEL_PASS = 0,        /* not D1/DT1: the caller's existing path handles it (legacy behaviour) */
@@ -78,7 +89,7 @@ typedef struct {
 #if M17L_RC23_GWS1
     bool have_gws1, gws1_restarted;
     m17l_gws1_t gws1;
-    uint32_t gws1_rx_ms, gws1_seen_ms;
+    uint32_t gws1_rx_ms;
     uint16_t gws1_id, gws1_crc;
 #endif
 } m17l_rtel_t;

@@ -58,7 +58,8 @@ class SimulatorBackend(RadioBackend):
                         detail={"stations": len(self.world.stations), "modem": bool(self._modem)})
 
     def capabilities(self) -> Capabilities:
-        return Capabilities(rx_packet=True, tx_packet=True, rx_voice=True, tx_voice=True, voice_modes=(3200, 1600),
+        return Capabilities(rx_packet=True, tx_packet=True, rx_voice=True, tx_voice=True, tx_telemetry=True,
+                            voice_modes=(3200, 1600),
                             rx_location=True, channel_occupancy=True, signal_quality=True, frequency_control=True,
                             gain_control=True, tx_power_control=True, frequency_correction=True, tx_inhibit=False,
                             simulated=True, reliable_owner=self.cfg.simulation.reliable_owner,
@@ -177,7 +178,8 @@ class SimulatorBackend(RadioBackend):
                 frame.mark(m)
         t1 = time.time()
         self.tx_log.append({"at": t1, "kind": frame.kind, "dst": frame.dst, "ref": frame.ref,
-                            "airtime_s": frame.airtime_s, "text": frame.text})
+                            "airtime_s": frame.airtime_s, "text": frame.text}
+                           | ({"payload": frame.payload.hex()} if frame.kind == "telemetry" else {}))
         del self.tx_log[:-200]
         return TxResult(True, t0, t1, frame.airtime_s, detail or "simulated transmission", simulated=True,
                         evidence="simulated")

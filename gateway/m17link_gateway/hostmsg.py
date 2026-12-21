@@ -21,7 +21,7 @@ import time
 
 from m17link import vdata as V
 from m17link.bearer import decode_callsign, encode_callsign, make_lsf, packet_air_time
-from m17link.messenger import VD_RAW, Messenger, MessengerError, State
+from m17link.messenger import OUTBOX_MAX, VD_RAW, Messenger, MessengerError, State
 
 
 # Feature detection of the SDK host interfaces R-SDK-1..4 (PR #56). With them the Gateway uses the SDK's own implementation and the
@@ -108,19 +108,45 @@ class HostMessenger(Messenger):
         self._changed(m)
         return m.local
 
+    def compose_vd(self, dst: str, raw: bytes) -> int:
+        """RC2.3 C4B: queue one complete VD message (the caller built and checked it) for one station. It asks for no
+        receipt and is never repeated; like every message it waits for submit()."""
+        dst = dst.strip().upper()
+        if encode_callsign(dst) == V.BROADCAST or dst.startswith("@"):
+            raise MessengerError("a raw VD message goes to one station")
+        if len(raw) < 8 or raw[0] != V.MAGIC or raw[2] & V.F_ACKREQ:
+            raise MessengerError("not a VD message without an ACK request")
+        if self._outbox_count() >= OUTBOX_MAX:
+            raise MessengerError(f"the outbox is full ({OUTBOX_MAX})")
+        m = self._new("out", dst, "", State.QUEUED, kind="vd_raw")
+        m.wire_id = 0                                   # a receipt can never match it
+        m.vd_raw = bytes(raw)                           # not a dataclass field: only this class reads it
+        self._changed(m)
+        return m.local
+
     def _transmit(self, m, now):                        # noqa: ANN001
         self._transmit_inner(m, now)
+        if m.kind == "vd_raw":
+            if m.state == State.SENDING:
+                self.last_host_vd = (m.vd_raw[1], int.from_bytes(m.vd_raw[3:5], "big"), time.time())
+            return
         if m.state == State.SENDING and getattr(m, "wire_id", None):   # handed to the radio: remember it for the identity cross-check
             self.last_host_vd = (V.ACK if m.kind == "receipt" else V.TEXT, int(m.wire_id), time.time())
 
     def _transmit_inner(self, m, now):                  # noqa: ANN001
         res = getattr(m, "ack_result", None)
+        if m.kind == "vd_raw":
+            # the radio refuses an LSF whose CAN is not its channel's (m17link_port.c hal_tx_packet): use the one it reports
+            can = self.radio.get("channel_can")
+            return self._send_vd(m, now, m.vd_raw, int(can) & 15 if can is not None else 0)
         if NATIVE_ACK or m.kind != "receipt" or res is None or res == V.ACK_OK:
             return super()._transmit(m, now)
         # a receipt with a non-zero result: the SDK's own sequence (TX lease, baseline, send, in-flight bookkeeping)
         # with the result byte it would not send
-        payload = V.Message.ack(m.acked, res, id=m.wire_id, dst=encode_callsign(m.peer)).encode()
-        lsf = make_lsf(m.peer, self.own, stream=False, data_type=1)
+        self._send_vd(m, now, V.Message.ack(m.acked, res, id=m.wire_id, dst=encode_callsign(m.peer)).encode(), 0)
+
+    def _send_vd(self, m, now, payload: bytes, can: int) -> None:  # noqa: ANN001
+        lsf = make_lsf(m.peer, self.own, stream=False, data_type=1, can=can)
         lease = getattr(self._client, "tx", None)
         owner = self._tx_owner()
         if lease is not None and not lease.acquire(owner, hold_s=packet_air_time(len(payload)) + 6.0):

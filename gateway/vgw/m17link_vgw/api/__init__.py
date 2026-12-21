@@ -583,7 +583,8 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
 
     @app.get("/api/v1/telemetry/gws1/preview")
     async def telemetry_gws1_preview(_=Depends(viewer)):
-        """RC2.3 C4: the return telemetry the Gateway WOULD send (GWS1, D1, DT1). Offline: never transmitted."""
+        """RC2.3 C4: the return telemetry the Gateway WOULD send (GWS1, D1, DT1). A preview: this
+        endpoint never transmits (production path: ``returntel.py``, counters in /api/v1/diagnostics)."""
         from ..gwstatus import build_return
         r = build_return(gw, gw.gwstatus, 0)
         st = r.pop("status", None)
@@ -698,7 +699,8 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         args.append(limit)
         events = [redact(_json_fields(dict(e), "data")) for e in gw.db.all(sql, tuple(args))]
         return {"events": events, "radio": gw.backend.health(),
-                "scheduler": gw.scheduler.to_dict(), "messages": gw.messages.counters, "voice": gw.voice.counters,
+                "scheduler": gw.scheduler.to_dict(), "return_telemetry": gw.return_telemetry.info(),
+                "messages": gw.messages.counters, "voice": gw.voice.counters,
                 "location": gw.location.counters, "telegram": gw.telegram.health() if gw.telegram else None,
                 "bus": {"published": gw.bus.published, "subscribers": gw.bus.subscribers},
                 "database": {"schema": gw.db.version(), "size_mb": round(gw.db.size_mb(), 2),

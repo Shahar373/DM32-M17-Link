@@ -1,0 +1,71 @@
+--- a/core/m17/m17_air.c
++++ b/core/m17/m17_air.c
+@@ -342,7 +342,12 @@
+ 			if (!packet_slot(rx, f))
+ 				return 0;
+ 			if (!end_word_at(f, M17_SYNC_SYMS)) {
++#if !M17L_RC23_GWS1
+ 				m17_rx_packet_end(rx);
++#endif
++				// RC2.3 C4B (overlay 1699): the frame's last symbols and the start of the real marker can read as
++				// one end word a few symbols early, inside the slot window (two last +3 symbols are enough). Not
++				// the marker, but no reason to lose the packet: the real one follows, or the window closes
+ 				return 0;
+ 			}
+ 			if (rx->pkt_phase == M17_PKT_ONE && !give_packet(rx))
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -3296,7 +3296,12 @@
+ uiSimRC23GWHe: $(RC23_SIM_DEPS)
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
+ 		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 $(RC21_FLAGS) $(RC23GW_FLAGS) -DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1 $(DEVDIAG_UI) $(ROLE_SRC) $(RC21_SRC) $(RC23_SRC) -lm
+-run-m17l-rc23gw: uiSimRC23GW uiSimRC23GWHe
++# RC2.3 C4B (overlay 1699): the packet receiver as the m17link-rc23-c4 image builds it
++m17PacketRxRC23Test: m17PacketRxTest.c $(M17ENG) $(CORE)/air/air_softmodem.c
++	$(CC) $(CFLAGS) -DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 -DM17L_RC23_GWS1=1 -I$(ROOT)/hal -Wshadow -o $@ $^ -lm
++
++run-m17l-rc23gw: uiSimRC23GW uiSimRC23GWHe m17PacketRxRC23Test
++	./m17PacketRxRC23Test
+ 	@mkdir -p out/m17g
+ 	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_none.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 7 expect:screen=m17t-peer expect:shows=None_received expect:shows=unverified expect:hides=Connected expect:m17a_gws1=0 expect:m17a_sends=0" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
+ 	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_ok.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:gws1,4X1ABC,155428784980,1 ok 4 7 expect:screen=m17t-peer expect:shows=Connected expect:shows=OK expect:shows=Online expect:shows=Fixed_(typed_in) expect:m17a_gws1=1 expect:m17a_sends=0 expect:m17a_tx_sent=0" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
+--- a/tests/host/m17PacketRxTest.c
++++ b/tests/host/m17PacketRxTest.c
+@@ -273,6 +273,27 @@
+ 	CHECK(r.delivered == 0 && r.rx.pkt_stats.crc_ok == 0 && r.rx.pkt_stats.crc_fail == 0);
+ }
+ 
++#if M17L_RC23_GWS1
++// RC2.3 C4B: a one-frame packet whose last two symbols are +3 +3 reads as an end word two symbols early
++static void test_early_end_word(void)
++{
++	receiver_t r;
++	packet_t p;
++	unsigned early = 0;
++
++	for (unsigned i = 0; i < 400; i++) {
++		begin(&r);
++		make_packet(&p, 22, M17_ADDR_AB1CD + i);
++		const uint8_t *last = frame(&p, 2);
++
++		early += air_sym_get(last, M17_FRAME_SYMS - 2) == 1 && air_sym_get(last, M17_FRAME_SYMS - 1) == 1;
++		feed(&r, p.air, p.nframes);
++		expect_packet(&r, &p, 22, M17_ADDR_AB1CD + i, 1);
++	}
++	CHECK(early > 0);
++}
++#endif
++
+ static void test_sequence(void)
+ {
+ 	receiver_t r;
+@@ -620,6 +641,9 @@
+ 	test_encrypted_discarded();
+ 	test_bad_crc_and_can();
+ 	test_eot_word();
++#if M17L_RC23_GWS1
++	test_early_end_word();
++#endif
+ 	test_sequence();
+ 	test_interleave();
+ 	test_fec_limit();

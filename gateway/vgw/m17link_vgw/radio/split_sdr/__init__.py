@@ -83,7 +83,7 @@ class SplitSdrBackend(RadioBackend):
         tx = self.tx_state == "open"
         from ..modem import physical_reliable_capability
         owner, why = physical_reliable_capability(self.cfg, tx and self.mod is not None, self.demod)
-        return Capabilities(reliable_owner=owner, reliable_reason=why, rx_packet=True, tx_packet=tx, rx_voice=True, tx_voice=tx, voice_modes=(3200, 1600),
+        return Capabilities(reliable_owner=owner, reliable_reason=why, rx_packet=True, tx_packet=tx, tx_telemetry=tx, rx_voice=True, tx_voice=tx, voice_modes=(3200, 1600),
                             rx_location=True, channel_occupancy=True, signal_quality=True, frequency_control=False,
                             gain_control=False, tx_power_control=tx, frequency_correction=tx)
 
@@ -169,7 +169,7 @@ class SplitSdrBackend(RadioBackend):
             return TxResult(False, time.time(), time.time(), 0.0, "radio.tx_enabled is false")
         if self.tx_state != "open":
             return TxResult(False, time.time(), time.time(), 0.0, f"Pluto TX unavailable: {self.tx_error}")
-        if frame.kind not in ("text", "voice", "ack"):
+        if frame.kind not in ("text", "voice", "ack", "telemetry"):
             return TxResult(False, time.time(), time.time(), 0.0, f"cannot transmit {frame.kind}")
         try:
             z = self.mod.iq(self.mod.frame_baseband(frame))
