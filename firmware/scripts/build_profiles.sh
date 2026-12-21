@@ -123,6 +123,11 @@ CONFIG_M17LINK_HOST_TX_IDLE=y" ;;
 	# (Handheld, Gateway, PC / Terminal) and the Gateway status screen. A role never authorizes transmission and is not
 	# stored; Handheld after every power-up. Its own profile, so the RC2 candidates stay what they are
 	m17link-preview-reliable-roles) echo "$(vars m17link-preview-reliable | sed 's/M17LINK_PROFILE=m17link-preview-reliable/M17LINK_PROFILE=m17link-preview-reliable-roles/') CONFIG_M17LINK_ROLE=y" ;;
+	# Experimental (overlay 1695, docs/rc2-3/PHASE_B.md): the roles profile plus RC2.3 Phase B, D1 / DT1 reception from one
+	# configured peer and the reporting policy in DRY RUN on the radio's real inputs (debug link rc23.*). It sends,
+	# queues and stores nothing; the build check below proves no commit and no D1 / DT1 encoder is linked. In no other
+	# profile
+	m17link-rc23-telemetry) echo "$(vars m17link-preview-reliable-roles | sed 's/M17LINK_PROFILE=m17link-preview-reliable-roles/M17LINK_PROFILE=m17link-rc23-telemetry/') CONFIG_M17LINK_RC23=y" ;;
 	# Experimental (overlay 1670, docs/post-rc1/APL_FIRMWARE_POLICY.md): m17link-preview-reliable plus the DATA ONLY application
 	# layer's receiver (APL fragments reassembled in one RAM slot, acknowledged by packet). In no other profile
 	m17link-preview-reliable-dataonly) echo "$(vars m17link-preview-reliable | sed 's/M17LINK_PROFILE=m17link-preview-reliable/M17LINK_PROFILE=m17link-preview-reliable-dataonly/') CONFIG_M17LINK_DATAONLY=y" ;;
@@ -274,6 +279,21 @@ for p in "$@"; do
 			echo "$nm" | grep -qx "$s" || { echo "$p: $s not linked" >&2; exit 1; }
 		done
 		echo "$p: lean set checked (removed services absent, mandatory functions linked): OK" ;;
+	esac
+	case "$v" in *CONFIG_M17LINK_RC23=y*)
+		# RC2.3 Phase B: the receiver and the dry run linked; no commit (no allowance can be consumed) and no D1 / DT1
+		# encoder (no report can be built), so the dry run cannot send a report
+		nm=$("${TC}csky-elf-nm" "$elf" | awk '{print $3}')
+		for s in m17l_rtel_rx m17l_rdry_step m17l_rpol_check m17l_rsrc_rpol_in m17l_d1_decode m17l_dt1_decode; do
+			echo "$nm" | grep -qx "$s" || { echo "$p: $s not linked" >&2; exit 1; }
+		done
+		for s in m17l_rpol_commit m17l_d1_encode m17l_dt1_encode m17l_rsrc_dt1 m17l_rsrc_d1; do
+			if echo "$nm" | grep -qx "$s"; then echo "$p: $s linked into the dry run: DO NOT USE THIS IMAGE" >&2; exit 1; fi
+		done
+		echo "$p: RC2.3 receiver and dry-run policy linked, no commit and no D1/DT1 encoder: OK" ;;
+	*)
+		if "${TC}csky-elf-nm" "$elf" | grep -Eq " m17l_(rtel|rdry|rpol|rsrc)_"; then
+			echo "$p: RC2.3 code in an image built without it" >&2; exit 1; fi ;;
 	esac
 	# no simulator source may reach a radio image: the UI's fixtures live only in tests/host/sim (uiSim)
 	if grep -q "tests/host/sim\|m17l_apps_sim" "build/m17link-$p/rfoundry_dm32.map"; then
