@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Simulator controls (only when the radio backend is the simulator). Everything here is SIMULATED: no RF, no
 // Internet, no Telegram.
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { api } from '../api/client';
 import { live, useResource } from '../api/live';
@@ -86,6 +87,15 @@ export default function Simulator() {
             </div>
           </Card>
 
+          <Card title={t('tm.demo')} className="lg:col-span-3">
+            <div className="flex flex-wrap items-center gap-2" data-testid="tm-demo">
+              <SimBadge />
+              <p className="min-w-0 flex-1 text-[13px] text-muted">{t('tm.demoNote')}</p>
+              <ActionButton className="btn-sm btn-primary" data-testid="tm-demo-run"
+                onClick={() => run(() => api.post('/telemetry/demo', {}).then(() => live.refreshStatus()), 'tm.demoDone')}>{t('tm.demoRun')}</ActionButton>
+              <Link className="btn btn-sm" to="/stations/N0FIELD">{t('tm.open')}</Link>
+            </div>
+          </Card>
           <Card title={t('sim.telegram')}>
             <div className="space-y-2.5">
               <div className="flex items-end gap-1.5">

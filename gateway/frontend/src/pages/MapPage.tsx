@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Live map: markers, tracks with a time range, replay, station filter, auto-centre and track export.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useResource, useTick } from '../api/live';
 import { api, API } from '../api/client';
 import type { Position, Positions, StationPos } from '../api/types';
 import { usePrefs } from '../lib/prefs';
-import { MapView, trackColor, type TrackLine } from '../components/MapView';
+import { MapView, trackColor, type MapOverlays, type TrackLine } from '../components/MapView';
+import { useTelemetry } from '../components/Telemetry';
+import type { LinkQualityMap, PredictedPosition } from '../api/types';
+import type { Key } from '../i18n/en';
 import { Chip, Ltr, Segmented, Toggle, ErrorNote } from '../components/ui';
 import { PosChip, Battery, Signal } from '../components/station';
 import { Icon } from '../components/Icon';
-import { cls, fmtAgo, fmtBearing, fmtDist, fmtSpeed, fmtTime, fmtDateTime, fmtNum } from '../lib/format';
+import { cls, fmtAgo, fmtBearing, fmtDist, fmtDur, fmtSpeed, fmtTime, fmtDateTime, fmtNum } from '../lib/format';
 
 type Range = '15m' | '1h' | '6h' | '24h' | 'custom';
 const RANGE_S: Record<Exclude<Range, 'custom'>, number> = { '15m': 900, '1h': 3600, '6h': 21600, '24h': 86400 };
@@ -38,11 +41,46 @@ export default function MapPage() {
   const [replayIdx, setReplayIdx] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [trackTick, setTrackTick] = useState(0);
+  // RC2.2 optional telemetry overlays for the selected station (off unless chosen; ?tm=1 turns them on)
+  const tmAll = params.get('tm') === '1';
+  const [tmLq, setTmLq] = useState(tmAll);
+  const [tmLine, setTmLine] = useState(tmAll);
+  const [tmStale, setTmStale] = useState(tmAll);
+  // simulation-only estimate: off by default, NOT turned on by ?tm=1 (only by its own toggle or ?tmpred=1)
+  const [tmPred, setTmPred] = useState(params.get('tmpred') === '1');
   const stations = pos.data?.stations ?? [];
   const visible = stations.filter((s) => !hidden.has(s.station_id));
   const sel = stations.find((s) => s.station_id === selected) ?? null;
 
-  useEffect(() => { if (selected) setParams({ station: selected }, { replace: true }); else setParams({}, { replace: true }); }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (selected) setParams(tmAll ? { station: selected, tm: '1' } : { station: selected }, { replace: true }); else setParams({}, { replace: true }); }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tm = useTelemetry(selected && (tmLine || tmStale) ? selected : null);
+  const lq = useResource<LinkQualityMap>(selected && tmLq ? `/stations/${encodeURIComponent(selected)}/telemetry/linkq` : null,
+    { events: ['position.new'], debounce: 2000 });
+  const pred = useResource<PredictedPosition>(selected && tmPred ? `/stations/${encodeURIComponent(selected)}/telemetry/predicted` : null,
+    { events: ['position.new'], interval: 5000 });
+  const overlays: MapOverlays = useMemo(() => {
+    const o: MapOverlays = {};
+    if (tmLq && lq.data) {
+      o.points = lq.data.features.filter((f) => f.properties.rssi_dbm != null).map((f) => {
+        const r = f.properties.rssi_dbm as number;
+        return { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0],
+          color: r >= -90 ? '#34d399' : r >= -105 ? '#fbbf24' : '#f87171',
+          title: `${fmtNum(r)} dBm · ${f.properties.time_utc}` };
+      });
+    }
+    const c = tm.data;
+    if (tmLine && c?.gateway && sel?.position && c.distance_m.available) {
+      o.line = { from: [c.gateway.lat, c.gateway.lon], to: [sel.position.lat, sel.position.lon],
+        label: `${fmtDist(c.distance_m.value)} · ${fmtBearing(c.bearing_deg.value)}${c.bearing_deg.cardinal ? ` ${c.bearing_deg.cardinal}` : ''}` };
+    }
+    const p = tmPred ? pred.data : undefined;
+    if (p?.available && p.from && p.lat != null && p.lon != null && p.radius_m != null) {
+      o.predicted = { from: [p.from.lat, p.from.lon], at: [p.lat, p.lon], radius_m: p.radius_m,
+        label: t('tm.p.label', { s: fmtNum(p.dt_s ?? 0), r: fmtNum(Math.round(p.radius_m)) }) };
+    }
+    return o;
+  }, [tmLq, tmLine, tmPred, pred.data, lq.data, tm.data, sel?.position?.lat, sel?.position?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
+  const staleInfo = tmStale && tm.data?.position_status.available ? tm.data.position_status : null;
 
   const window_ = useMemo((): { since: number; until?: number } => {
     if (range === 'custom') {
@@ -110,13 +148,18 @@ export default function MapPage() {
     <div className="flex min-h-0 flex-1 flex-col md:h-[calc(100dvh-2.75rem)] md:flex-row">
       <div className="relative h-[55dvh] min-h-[280px] md:h-auto md:flex-1">
         <MapView className="absolute inset-0" stations={visible} gateway={pos.data?.gateway ?? null} selected={selected}
-          onSelect={setSelected} tracks={showTracks ? lines : []} autoCenter={auto}
+          onSelect={setSelected} tracks={showTracks ? lines : []} autoCenter={auto} overlays={overlays}
           replay={rp ? { lat: rp.lat, lon: rp.lon, color: colorOf[selected!] ?? '#fff' } : null} />
         {/* physical right: the Leaflet map is LTR and its zoom control sits top-left in both languages */}
         <div className="absolute right-2 top-2 z-[600] flex flex-col items-end gap-1.5">
           <div className="card flex items-center gap-2 px-2 py-1 text-xs shadow">
             <Toggle checked={auto} onChange={setAuto} label={t('map.autoCenter')} />
           </div>
+          {staleInfo && tm.data && (
+            <div className={cls('card px-2 py-1 text-[11px] shadow', staleInfo.value === 'valid' ? 'text-ok' : staleInfo.value === 'stale' ? 'text-warn' : 'text-bad')} data-testid="tm-stale" data-status={staleInfo.value ?? ''}>
+              {t('tm.staleBadge', { s: t(`pos.${staleInfo.value}` as Key), a: fmtDur((tm.data.fix_age_s.available ? tm.data.fix_age_s.value : tm.data.report_age_s.value) ?? 0, t), b: t(`tm.basis.${staleInfo.basis ?? 'fix_time'}` as Key) })}
+            </div>
+          )}
           {pos.data && (
             <div className="card px-2 py-1 text-[11px] text-muted shadow" data-testid="map-legend">
               {(['valid', 'stale', 'lost'] as const).map((k) => <span key={k} className="me-2 inline-flex items-center gap-1"><span className={cls('h-2 w-2 rounded-full', k === 'valid' ? 'bg-ok' : k === 'stale' ? 'bg-warn' : 'bg-bad')} />{t(`pos.${k}`)}</span>)}
@@ -154,6 +197,17 @@ export default function MapPage() {
               <button className="btn btn-ghost btn-sm ms-auto" onClick={() => setSelected(null)} aria-label={t('c.close')}><Icon name="x" size={14} /></button>
             </div>
             <StationDetails s={sel} />
+            <div className="space-y-1.5 rounded-md border border-line p-2" data-testid="tm-layers">
+              <div className="text-xs font-medium text-muted">{t('tm.layers')}</div>
+              <Toggle checked={tmLq} onChange={setTmLq} label={t('tm.l.linkq')} id="tm-lq" />
+              <Toggle checked={tmLine} onChange={setTmLine} label={t('tm.l.gwLine')} id="tm-line" />
+              <Toggle checked={tmStale} onChange={setTmStale} label={t('tm.l.stale')} id="tm-stale" />
+              <Toggle checked={tmPred} onChange={setTmPred} label={t('tm.l.pred')} id="tm-pred" />
+              {tmPred && <p className="text-[11px] text-faint" data-testid="tm-pred-note" data-available={pred.data?.available ? '1' : '0'}>
+                {pred.data?.available ? t('tm.p.note') : t('tm.p.none', { r: pred.error ? t('tm.p.simOnly') : (pred.data?.reason ?? '…') })}</p>}
+              {tmLq && <p className="text-[11px] text-faint" data-testid="tm-lq-note">{t('tm.l.points', { n: overlays.points?.length ?? 0 })} · {t('tm.l.note')}</p>}
+              <Link className="btn btn-sm" to={`/stations/${encodeURIComponent(sel.station_id)}/telemetry`}><Icon name="map" size={13} />{t('tm.history')}</Link>
+            </div>
             <div className="space-y-1.5 rounded-md border border-line p-2">
               <div className="flex items-center gap-2 text-xs">
                 <span className="font-medium text-muted">{t('map.replay')}</span>

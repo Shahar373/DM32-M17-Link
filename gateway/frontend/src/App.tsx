@@ -16,6 +16,7 @@ const DataOnly = lazy(() => import('./pages/DataOnly'));
 const Radio = lazy(() => import('./pages/Radio'));
 const Stations = lazy(() => import('./pages/Stations'));
 const StationDetail = lazy(() => import('./pages/StationDetail'));
+const TelemetryPage = lazy(() => import('./pages/TelemetryPage'));
 const Telegram = lazy(() => import('./pages/Telegram'));
 const Network = lazy(() => import('./pages/Network'));
 const Diagnostics = lazy(() => import('./pages/Diagnostics'));
@@ -53,6 +54,7 @@ export function App() {
           <Route path="/radio" element={<Radio />} />
           <Route path="/stations" element={<Stations />} />
           <Route path="/stations/:id" element={<StationDetail />} />
+          <Route path="/stations/:id/telemetry" element={<TelemetryPage />} />
           <Route path="/telegram" element={<Telegram />} />
           <Route path="/network" element={<Network />} />
           <Route path="/diagnostics" element={<Diagnostics />} />

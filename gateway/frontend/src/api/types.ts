@@ -187,3 +187,41 @@ export type Config = Record<string, any>;
 export interface SettingsResp { config: Config; runtime: { location_sharing: boolean } }
 
 export interface WsEvent { seq: number; ts: number; type: string; data: any; dropped?: number } // eslint-disable-line
+
+// RC2.2 telemetry (experimental): every value says whether it is available, and why not when it is not
+export interface TmValue<T = number> {
+  available: boolean; value: T | null; unit: string | null; provenance?: string | null; reason?: string;
+  [extra: string]: unknown;
+}
+export interface TelemetryCard {
+  schema: string; station_id: string; now: number; simulated: boolean; reports: number;
+  gateway: { lat: number; lon: number; source: string } | null;
+  distance_m: TmValue; bearing_deg: TmValue & { cardinal?: string | null }; altitude_diff_m: TmValue;
+  movement: TmValue<string>; speed_mps: TmValue; course_deg: TmValue; altitude_m: TmValue;
+  cumulative_distance_m: TmValue & { points?: number; jitter?: number; out_of_order?: number; outliers?: number; time_basis?: string };
+  last_rx_time: TmValue; report_age_s: TmValue; fix_time: TmValue; fix_age_s: TmValue;
+  position_status: TmValue<string> & { basis?: string | null }; no_fix_since: TmValue;
+  rssi_dbm: TmValue; snr_db: TmValue; accuracy_m: TmValue; satellites: TmValue; battery_pct: TmValue;
+  protocol: string | null;
+}
+export interface TelemetryPoint {
+  t: number; time_basis: string; rx_time: number; lat: number; lon: number; in_track: boolean;
+  distance_m: number | null; cumulative_m: number | null; rssi_dbm: number | null; snr_db: number | null;
+  speed_mps: number | null; altitude_m: number | null; position_age_at_rx_s: number | null; battery_pct: number | null;
+  message_id: string | null;
+}
+export interface TelemetryHistory {
+  schema: string; station_id: string; points: TelemetryPoint[];
+  summary: { points_used: number; out_of_order: number; jitter: number; outliers: number; distance_m: number; movement: string };
+}
+/** RC2.2 simulation-only estimate (dead reckoning): never a measurement, never stored */
+export interface PredictedPosition {
+  available: boolean; estimated: true; measurement: false; label: string; reason?: string;
+  lat?: number; lon?: number; dt_s?: number; horizon_s: number; radius_m?: number; accuracy_assumed?: boolean;
+  from?: { lat: number; lon: number; fix_time: number | null; message_id: string | null };
+}
+
+export interface LinkQualityMap {
+  type: 'FeatureCollection'; coverage_inferred: false; refused_without_measurement: number;
+  features: { geometry: { coordinates: [number, number] }; properties: { message_id: string; time_utc: string; rssi_dbm: number | null; snr_db: number | null; provenance: string } }[];
+}

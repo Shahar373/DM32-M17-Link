@@ -37,7 +37,8 @@ def demo_config_path() -> str:
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), "config", "demo.toml")
 
 
-def serve(cfg, *, static_dir: str | None = None, simulated_dm32: bool = False, dm32_fw: str = "plain") -> int:
+def serve(cfg, *, static_dir: str | None = None, simulated_dm32: bool = False, dm32_fw: str = "plain",
+          quiet_sim: bool = False) -> int:
     import uvicorn
 
     from .api import create_app
@@ -50,6 +51,8 @@ def serve(cfg, *, static_dir: str | None = None, simulated_dm32: bool = False, d
         fw = {"plain": None, "reliable": {}, "roles": {"device_status": True, "device_role": 0, "identity": True}}[dm32_fw]  # the operator starts on Handheld
         backend = Dm32SimBackend(cfg, firmware=fw)
     gw = Gateway(cfg, backend=backend)
+    if quiet_sim and hasattr(gw.backend, "auto_traffic"):
+        gw.backend.auto_traffic = False     # SIMULATION: no automatic traffic; only explicit simulator actions
     app = create_app(gw, static_dir=static_dir)
     config = uvicorn.Config(app, host=cfg.server.host, port=cfg.server.port, log_level="warning",
                             proxy_headers=False, server_header=False, ws_ping_interval=20, ws_ping_timeout=20,
@@ -113,6 +116,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--reliable", nargs="?", const="gateway", choices=["gateway", "none"], default=None,
                    help="SIMULATION of reliable messaging (messaging.reliable on; stations always answer a receipt "
                         "request, 2 s window). 'none' = a simulated backend that cannot carry the exchange")
+    s.add_argument("--telemetry-demo", action="store_true",
+                   help="RC2.2 SIMULATION: one field handheld (N0FIELD), no automatic traffic; "
+                        "POST /api/v1/telemetry/demo injects the synthetic route")
     s.add_argument("--dm32", action="store_true",
                    help="SIMULATION of the DM32 backend: the real DM32 adapter over the Phase 10 virtual radio (stations 4X1ABC, 4X5DEF)")
     s.add_argument("--dm32-fw", choices=["plain", "reliable", "roles"], default="plain",
@@ -152,13 +158,16 @@ def main(argv: list[str] | None = None) -> int:
             over["radio"] = {"backend": "dm32", "tx_enabled": True}
             over["field"] = {"station": "4X1ABC"}
             over["simulation"]["enforce_arming"] = False
+        if a.telemetry_demo:
+            over["field"] = {"station": "N0FIELD"}
         cfg = load(demo_config_path(), over)
         if a.auth:
             tok = _tokens(cfg).create("sim-admin", "admin")
             print(f"admin token (shown once): {tok}", flush=True)
         print(f"M17Link Gateway SIMULATION on http://{cfg.server.host}:{cfg.server.port}/  (Ctrl+C to stop)")
         print("No radio, no RF, no Internet and no Telegram credentials are used.")
-        return serve(cfg, static_dir=a.static, simulated_dm32=a.dm32, dm32_fw=a.dm32_fw)
+        return serve(cfg, static_dir=a.static, simulated_dm32=a.dm32, dm32_fw=a.dm32_fw,
+                     quiet_sim=a.telemetry_demo)
     if a.cmd == "check-config":
         try:
             cfg = load(a.config)
