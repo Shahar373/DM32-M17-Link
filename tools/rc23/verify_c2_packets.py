@@ -84,6 +84,17 @@ def to_dt1(devtel, callsign, i: dict) -> bytes:
                                     **rssi))
 
 
+def reading(vdata, locv2d, devtel, kind: str, raw: bytes) -> dict:
+    """What the reference decoder reads in a packet (for the Gateway integration's expected values)."""
+    body = raw[6:-2]
+    if kind == "v1":
+        lat, lon, alt = vdata.decode(raw).as_location()
+        return {"lat": lat, "lon": lon, "alt_m": alt}
+    d = locv2d.decode(body) if kind == "d1" else devtel.decode(body)
+    out = {k: (sorted(v) if isinstance(v, frozenset) else v) for k, v in vars(d).items()}
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--ref", required=True, help="PR #66 host/sdk/python")
@@ -99,6 +110,7 @@ def main() -> int:
     bad, pos_t, tel_t, ids = [], deque(), deque(), deque(maxlen=64)
     max_pos = max_tel = 0
     golden: dict = {"d1": [], "v1": [], "dt1": []}
+    seen: set = set()
     for ln, line in enumerate(open(a.jsonl, encoding="utf-8"), 1):
         r = json.loads(line)
         raw, i, t = bytes.fromhex(r["hex"]), r["in"], r["t_ms"]
@@ -140,8 +152,14 @@ def main() -> int:
         n[kind] += 1
         if want != raw:
             bad.append((ln, f"{kind} differs: firmware {raw.hex()} reference {want.hex() if want else None}"))
-        elif len(golden[kind]) < 4:
-            golden[kind].append({"hex": raw.hex(), "dst": f"{r['dst']:012x}", "inputs": i})
+        else:
+            sig = (kind, r["dst"] == BROADCAST, i["have"] and i["receiver"], i["gsa"] == 3, i["course_deg"] < 360,
+                   i["gps_on"], i["lq_have"])
+            if sig not in seen and len(golden[kind]) < 8:
+                seen.add(sig)
+                golden[kind].append({"hex": raw.hex(), "lsf_dst": "BROADCAST" if r["dst"] == BROADCAST else
+                                     decode_callsign(r["dst"]), "m17_packet_type": r["m17_type"], "vd_id": wid,
+                                     "decoded": reading(vdata, locv2d, devtel, kind, raw), "firmware_inputs": i})
         q = tel_t if kind == "dt1" else pos_t
         q.append(t)
         while t - q[0] >= 3_600_000:
