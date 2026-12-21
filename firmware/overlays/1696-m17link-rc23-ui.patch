@@ -1,0 +1,990 @@
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -118,6 +118,17 @@
+ 	SCR_M17X_DIAG,			// RC2.1 Diagnostics: Device info, counters, Audio Test, M17 Apps & Link (overlay 1690)
+ 	SCR_M17X_COUNTERS,		// RC2.1 radio and link counters, read only (overlay 1690)
+ #endif
++#if CONFIG_M17LINK_RC23 && CONFIG_M17LINK_RC21
++	SCR_M17T_LOC,			// RC2.3 Location menu by task (overlay 1696, core/m17link/m17link_rc23_ui.c)
++	SCR_M17T_GW,			// RC2.3 Gateway: contact, typed callsign or recent station (RAM only)
++	SCR_M17T_PICK,			// RC2.3 a contact or a recent station for the Gateway
++	SCR_M17T_CONFIRM,		// RC2.3 confirm a recent station as the Gateway
++	SCR_M17T_SHARE,			// RC2.3 Location sharing Off / Directed / Broadcast (dry run)
++	SCR_M17T_POLICY,		// RC2.3 Reporting policy (dry run)
++	SCR_M17T_DEV,			// RC2.3 this radio's device telemetry, read only
++	SCR_M17T_PEER,			// RC2.3 the Gateway's latest D1 / DT1, read only
++	SCR_M17T_STATS,			// RC2.3 the policy's dry-run statistics, read only
++#endif
+ 	SCR_COUNT
+ } ui_scr_t;
+ 
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -76,6 +76,9 @@
+ #if CONFIG_M17LINK_RC21
+ #include "m17link/m17link_rc21.h"	// RC2.1 main menu by task and its screens (overlay 1690)
+ #endif
++#if CONFIG_M17LINK_RC23 && CONFIG_M17LINK_RC21
++#include "m17link/m17link_rc23_ui.h"	// RC2.3 Location menu and telemetry pages (overlay 1696)
++#endif
+ #if CONFIG_M17LINK_APPS	// core/m17link/m17link_ui.c
+ extern const ui_scr_def_t m17a_msgs_screen, m17a_read_screen, m17a_sent_screen, m17a_compose_screen, m17a_to_screen,
+ 	m17a_quick_screen, m17a_stations_screen, m17a_set_screen, m17a_lt_screen, m17a_lt_ask_screen, m17a_health_screen,
+@@ -10351,6 +10354,12 @@
+ 	[SCR_M17X_RADIO] = &m17x_radio_screen, [SCR_M17X_DIAG] = &m17x_diag_screen,	// m17link_rc21.c (overlay 1690)
+ 	[SCR_M17X_COUNTERS] = &m17x_counters_screen,
+ #endif
++#if CONFIG_M17LINK_RC23 && CONFIG_M17LINK_RC21
++	[SCR_M17T_LOC] = &m17t_loc_screen, [SCR_M17T_GW] = &m17t_gw_screen, [SCR_M17T_PICK] = &m17t_pick_screen,	// overlay 1696
++	[SCR_M17T_CONFIRM] = &m17t_confirm_screen, [SCR_M17T_SHARE] = &m17t_share_screen,
++	[SCR_M17T_POLICY] = &m17t_policy_screen, [SCR_M17T_DEV] = &m17t_dev_screen, [SCR_M17T_PEER] = &m17t_peer_screen,
++	[SCR_M17T_STATS] = &m17t_stats_screen,
++#endif
+ #if CONFIG_THERMAL
+ 	[SCR_OVERHEAT] = &overheat_screen,
+ #endif
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -10066,3 +10066,658 @@
+ msgctxt "ZRC21_HOME_DISARMED"
+ msgid "DISARMED"
+ msgstr "לא חמוש"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_CONFIRM_BODY"
++msgid "Use this station as the Gateway?"
++msgstr "להשתמש בתחנה זו כ-Gateway?"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_CONFIRM_NO"
++msgid "Cancel"
++msgstr "ביטול"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_CONFIRM_YES"
++msgid "Use as Gateway"
++msgstr "קבע כ-Gateway"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_DEG_TRUE"
++msgid " deg T"
++msgstr "° צפון אמיתי"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_DEV_BODY"
++msgid "Measured by this radio. Nothing is sent in this build."
++msgstr "נמדד על ידי מכשיר זה. דבר לא נשלח בגרסה זו."
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_DRY_RUN"
++msgid "Dry run"
++msgstr "הרצה יבשה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_D_BAT"
++msgid "Battery"
++msgstr "סוללה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_D_CHG"
++msgid "Charging"
++msgstr "טעינה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_D_GPS"
++msgid "GPS"
++msgstr "GPS"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_D_MV"
++msgid "Battery voltage"
++msgstr "מתח סוללה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_D_PWR"
++msgid "TX power (set)"
++msgstr "הספק שידור (מוגדר)"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_D_SATS"
++msgid "Satellites"
++msgstr "לוויינים"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_D_SENT"
++msgid "Reports sent"
++msgstr "דיווחים שנשלחו"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_D_UP"
++msgid "Uptime"
++msgstr "זמן פעולה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_FMT_D1"
++msgid "D1 (experimental)"
++msgstr "D1 (ניסיוני)"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_FMT_V1"
++msgid "Legacy v1"
++msgstr "v1 הקודם"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GPS_3D"
++msgid "3D fix"
++msgstr "קליטה תלת-ממדית"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GPS_FIX"
++msgid "GPS fix"
++msgstr "קליטת GPS"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GPS_OFF"
++msgid "Off or silent"
++msgstr "כבוי או שקט"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GPS_SEARCH"
++msgid "Searching"
++msgstr "מחפש"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GW_BODY"
++msgid "The station this radio reports to and shows on Peer information. The radio never picks a Gateway by itself. Not kept after a restart."
++msgstr "התחנה שהמכשיר מדווח אליה ומוצגת במידע על העמית. המכשיר לעולם לא בוחר Gateway בעצמו. לא נשמר אחרי הפעלה מחדש."
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GW_CLEAR"
++msgid "Clear the Gateway"
++msgstr "מחק את ה-Gateway"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GW_CONTACT"
++msgid "Choose a contact"
++msgstr "בחר איש קשר"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GW_RECENT"
++msgid "Recent stations"
++msgstr "תחנות אחרונות"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GW_TYPE"
++msgid "Type a callsign"
++msgstr "הקלד אות קריאה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_HEARD"
++msgid "heard "
++msgstr "נשמעה "
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_HOLD_BATTERY"
++msgid "Battery low"
++msgstr "סוללה חלשה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_HOLD_BUDGET"
++msgid "Hourly limit reached"
++msgstr "הגעת למגבלה השעתית"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_HOLD_BUSY"
++msgid "Channel busy"
++msgstr "הערוץ תפוס"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_HOLD_MANUAL"
++msgid "Manual mode"
++msgstr "מצב ידני"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_HOLD_NONE"
++msgid "Not deferred"
++msgstr "לא נדחה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_HOLD_NO_FIX"
++msgid "No GPS fix"
++msgstr "אין קליטת GPS"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_HOLD_OFF"
++msgid "Sharing is off"
++msgstr "השיתוף כבוי"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_HOLD_PENDING"
++msgid "Report pending"
++msgstr "דיווח ממתין"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_HOLD_SPACING"
++msgid "Too soon after the last"
++msgstr "מוקדם מדי אחרי הקודם"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_HOLD_STALE"
++msgid "GPS fix too old"
++msgstr "קליטת GPS ישנה מדי"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_HOLD_WAIT"
++msgid "Interval not reached"
++msgstr "המרווח טרם עבר"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_HOME_DRY"
++msgid "Telemetry dry run"
++msgstr "טלמטריה: הרצה יבשה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_HOME_NEW"
++msgid "New peer report"
++msgstr "דיווח עמית חדש"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_H_DEV"
++msgid "Device (reported)"
++msgstr "מכשיר (מדווח)"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_H_POS"
++msgid "Position (reported)"
++msgstr "מיקום (מדווח)"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_H_SIG"
++msgid "Signal"
++msgstr "אות"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_LOWBAT_IGNORE"
++msgid "No change"
++msgstr "ללא שינוי"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_LOWBAT_REDUCE"
++msgid "Report less"
++msgstr "דווח פחות"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_MODE_ADAPTIVE"
++msgid "Adaptive"
++msgstr "מסתגל"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_MODE_FIXED"
++msgid "Fixed"
++msgstr "קבוע"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_MODE_MANUAL"
++msgid "Manual"
++msgstr "ידני"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_MOVE_STATIONARY"
++msgid "Stationary"
++msgstr "במנוחה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_MOVE_VEHICLE"
++msgid "Vehicle"
++msgstr "רכב"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_MOVE_WALKING"
++msgid "Walking"
++msgstr "הליכה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_NEW_REPORT"
++msgid "New report"
++msgstr "דיווח חדש"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_NONE_DRY"
++msgid "None (dry run)"
++msgstr "אין (הרצה יבשה)"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_NONE_RECEIVED"
++msgid "None received"
++msgstr "לא התקבל"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_NONE_YET"
++msgid "None yet"
++msgstr "עדיין אין"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_NOT_GNSS"
++msgid " (not GPS)"
++msgstr " (לא GPS)"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_NOT_MEASURED"
++msgid "Not measured"
++msgstr "לא נמדד"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_NOT_SCHEDULED"
++msgid "Not scheduled"
++msgstr "לא מתוזמן"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_NOT_SET"
++msgid "Not set"
++msgstr "לא נקבע"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_NOW"
++msgid "Now"
++msgstr "עכשיו"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_NO_FIX"
++msgid "No fix"
++msgstr "אין קליטה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_OFF"
++msgid "Off"
++msgstr "כבוי"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_ON"
++msgid "On"
++msgstr "פועל"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_PICK_EMPTY"
++msgid "No stations to choose"
++msgstr "אין תחנות לבחירה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_POLICY_BODY"
++msgid "Dry run: automatic telemetry transmission is not available in this build. At most 120 positions and 12 telemetry reports per hour. Defaults after every restart."
++msgstr "הרצה יבשה: שידור טלמטריה אוטומטי אינו זמין בגרסה זו. לכל היותר 120 מיקומים ו-12 דיווחי טלמטריה בשעה. ברירות המחדל חוזרות אחרי כל הפעלה מחדש."
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_PWR_HIGH"
++msgid "High"
++msgstr "גבוה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_PWR_LOW"
++msgid "Low"
++msgstr "נמוך"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_PWR_MEDIUM"
++msgid "Medium"
++msgstr "בינוני"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_P_DEVTEL"
++msgid "Device telemetry"
++msgstr "טלמטריית מכשיר"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_P_DEVTEL_S"
++msgid "Telemetry interval"
++msgstr "מרווח טלמטריה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_P_FIXED"
++msgid "Fixed interval"
++msgstr "מרווח קבוע"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_P_FORMAT"
++msgid "Location format"
++msgstr "תבנית מיקום"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_P_LOWBAT"
++msgid "Low battery"
++msgstr "סוללה חלשה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_P_MODE"
++msgid "Reporting mode"
++msgstr "אופן דיווח"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_P_STAT"
++msgid "Stationary"
++msgstr "במנוחה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_P_VEH"
++msgid "Vehicle"
++msgstr "ברכב"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_P_WALK"
++msgid "Walking"
++msgstr "בהליכה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_RANGE_FAR"
++msgid "Over 500 km"
++msgstr "יותר מ-500 ק\"מ"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_RANGE_NEED"
++msgid "Needs both fixes"
++msgstr "נדרשים שני מיקומים"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_ROW_DEVICE"
++msgid "Device telemetry"
++msgstr "טלמטריית מכשיר"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_ROW_GATEWAY"
++msgid "Gateway"
++msgstr "Gateway"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_ROW_GPS"
++msgid "GPS status"
++msgstr "מצב GPS"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_ROW_MY_POS"
++msgid "My position"
++msgstr "המיקום שלי"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_ROW_PEER"
++msgid "Peer information"
++msgstr "מידע על העמית"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_ROW_POLICY"
++msgid "Reporting policy"
++msgstr "מדיניות דיווח"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_ROW_SHARING"
++msgid "Location sharing"
++msgstr "שיתוף מיקום"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_ROW_STATS"
++msgid "Reporting statistics"
++msgstr "סטטיסטיקת דיווח"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_RSSI_OTHER"
++msgid "Of another station"
++msgstr "של תחנה אחרת"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_R_ALT"
++msgid "Altitude"
++msgstr "גובה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_R_COURSE"
++msgid "Course"
++msgstr "כיוון תנועה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_R_FIX_AGE"
++msgid "GPS fix age"
++msgstr "גיל קליטת GPS"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_R_LAT"
++msgid "Latitude"
++msgstr "קו רוחב"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_R_LON"
++msgid "Longitude"
++msgstr "קו אורך"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_R_RANGE"
++msgid "Distance"
++msgstr "מרחק"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_R_RECEIVED"
++msgid "Received"
++msgstr "התקבל"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_R_RSSI_HERE"
++msgid "Local RSSI"
++msgstr "RSSI מקומי"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_R_RSSI_THERE"
++msgid "Remote RSSI"
++msgstr "RSSI מרוחק"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_R_SPEED"
++msgid "Speed"
++msgstr "מהירות"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_SHARE_BODY"
++msgid "Dry run: this build never transmits location or telemetry. The choice only feeds Reporting statistics. Off after every restart."
++msgstr "הרצה יבשה: גרסה זו לעולם לא משדרת מיקום או טלמטריה. הבחירה משפיעה רק על סטטיסטיקת הדיווח. כבוי אחרי כל הפעלה מחדש."
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_SHARE_BROADCAST"
++msgid "Broadcast"
++msgstr "שידור לכולם"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_SHARE_BROADCAST_LONG"
++msgid "Broadcast to everyone"
++msgstr "שידור לכולם"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_SHARE_DIRECTED"
++msgid "Directed"
++msgstr "מכוון"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_SHARE_DIRECTED_LONG"
++msgid "Directed to the Gateway"
++msgstr "מכוון ל-Gateway"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_STALE_SUFFIX"
++msgid ", stale"
++msgstr ", ישן"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_STATS_BODY"
++msgid "Automatic telemetry transmission is not available in this build. These are the decisions the policy would make, and nothing is sent."
++msgstr "שידור טלמטריה אוטומטי אינו זמין בגרסה זו. אלו ההחלטות שהמדיניות הייתה מקבלת, ודבר אינו נשלח."
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_S_GPS"
++msgid "GPS for reports"
++msgstr "GPS לדיווחים"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_S_LAST"
++msgid "Recommended"
++msgstr "המלצה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_S_MODE"
++msgid "Transmission"
++msgstr "שידור"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_S_MOVE"
++msgid "Movement"
++msgstr "תנועה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_S_NEXT_POS"
++msgid "Next position in"
++msgstr "המיקום הבא בעוד"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_S_NEXT_TEL"
++msgid "Next telemetry in"
++msgstr "הטלמטריה הבאה בעוד"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_S_POS_HOUR"
++msgid "Positions, last hour"
++msgstr "מיקומים, שעה אחרונה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_S_POS_SHORT"
++msgid " pos, "
++msgstr " מיקום, "
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_S_RECS"
++msgid "Recommended"
++msgstr "הומלצו"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_S_TEL_HOUR"
++msgid "Telemetry, last hour"
++msgstr "טלמטריה, שעה אחרונה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_S_TEL_SHORT"
++msgid " tel"
++msgstr " טלמטריה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_S_TOKENS"
++msgid "Position tokens"
++msgstr "אסימוני מיקום"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_S_OFF_DRY"
++msgid "Off (dry run)"
++msgstr "כבוי (הרצה יבשה)"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_S_WHY"
++msgid "Deferred because"
++msgstr "נדחה כי"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_TOAST_BAD_CALL"
++msgid "Not a station callsign"
++msgstr "זו לא אות קריאה של תחנה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_TOAST_GW_CLEARED"
++msgid "Gateway cleared"
++msgstr "ה-Gateway נמחק"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_TOAST_GW_SET"
++msgid "Gateway set"
++msgstr "ה-Gateway נקבע"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_TOAST_NEED_GW"
++msgid "Choose a Gateway first"
++msgstr "בחר תחילה Gateway"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_TOAST_NOT_CHANGED"
++msgid "Not changed"
++msgstr "לא שונה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_UNKNOWN"
++msgid "Unknown"
++msgstr "לא ידוע"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_VALID"
++msgid "Valid"
++msgstr "תקין"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_WHY_FIRST"
++msgid "First report"
++msgstr "דיווח ראשון"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_WHY_PERIODIC"
++msgid "Interval"
++msgstr "מרווח"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_WHY_RECOVERY"
++msgid "GPS back"
++msgstr "GPS חזר"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_WHY_START"
++msgid "Started moving"
++msgstr "תחילת תנועה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_WHY_STOP"
++msgid "Stopped"
++msgstr "עצירה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_WHY_TURN"
++msgid "Turn"
++msgstr "פנייה"
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -3161,3 +3161,76 @@
+ 	./uiSimRC21He --geom 240x320 --map D --out out/m17x/he_counters.png --script "m17 ok 8 2 expect:screen=m17x-counters" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
+ 	./uiSimRC21He --geom 240x320 --map D --out out/m17x/he_home_gw.png --script "m17 dlmode:m17 role:gateway host:up chan:rx heard:4X1AB wait:300 expect:screen=home" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
+ .PHONY: run-m17l-rc21 run-m17l-rc21-home
++
++# DM32-M17-Link RC2.3 Phase C1 (overlay 1696, docs/rc2-3/PHASE_C1.md): the Location menu's telemetry pages on the
++# RC2.1 simulator with the RC2.3 dry run (the m17link-rc23-field configuration's UI). SIMULATION, SYNTHETIC data:
++# nothing is transmitted; D1 / DT1 reports are injected by the script (m17apps:d1, m17apps:dt1)
++RC23_SRC := $(CORE)/m17link/m17link_rc23_ui.c
++RC23_FLAGS = -DCONFIG_M17LINK_POSREP=1 -DM17L_APPS_POSREP=1 -DCONFIG_M17LINK_RC23=1 -DM17L_RC23=1 -DM17L_D1=1 -DM17L_DT1=1
++uiSimRC23 uiSimRC23He: M17L_PREVIEW_MENU = 1
++uiSimRC23 uiSimRC23He: M17L_MSG_V2 = 1
++uiSimRC23 uiSimRC23He: M17L_SPLASH_MIN = 1
++uiSimRC23 uiSimRC23He: M17L_BOOT = 1
++uiSimRC23 uiSimRC23He: ATEST_LEVEL = 3
++uiSimRC23 uiSimRC23He: M17L_CONTACTS = 1
++RC23_SIM_DEPS = $(M17L_SIM_DEPS) $(CORE)/m17link/m17link_m17menu.c $(CORE)/ui/m17l_boot.c $(CORE)/ui/m17l_e3_heard.h \
++		$(ATEST_SIM_SRC) $(ROOT)/m17link_apps/m17l_atest.h $(DEVDIAG_UI) $(CORE)/m17link/m17link_devdiag.h sim/m17l_devdiag_sim.c \
++		$(ROLE_SRC) sim/m17l_role_sim.c $(RC21_SRC) $(CORE)/m17link/m17link_rc21.h $(RC23_SRC) $(CORE)/m17link/m17link_rc23_ui.h
++uiSimRC23: $(RC23_SIM_DEPS)
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
++		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 $(RC21_FLAGS) $(RC23_FLAGS) $(DEVDIAG_UI) $(ROLE_SRC) $(RC21_SRC) $(RC23_SRC) -lm
++uiSimRC23He: $(RC23_SIM_DEPS)
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
++		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 $(RC21_FLAGS) $(RC23_FLAGS) -DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1 $(DEVDIAG_UI) $(ROLE_SRC) $(RC21_SRC) $(RC23_SRC) -lm
++
++# The RC2.3 pages: Location menu, Gateway by contact / typed / recent station (with confirmation, never automatic),
++# replacement, Peer information (valid, missing, stale, another station, longitude wrap), sharing and policy settings,
++# Device telemetry, Reporting statistics, restart clearing the settings, Home's indicators. SIMULATION, SYNTHETIC
++run-m17l-rc23: uiSimRC23 uiSimRC23He
++	mkdir -p out/m17t
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/loc.png --script "m17 ok 4 expect:screen=m17t-location expect:shows=My_position expect:shows=GPS_status expect:shows=Gateway expect:shows=Location_sharing expect:shows=Reporting_policy expect:shows=Device_telemetry expect:shows=Peer_information expect:shows=Reporting_statistics expect:shows=1-8_open" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/loc_fix.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 expect:screen=m17t-location expect:shows=4X1ABC expect:hides=No_fix" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/hub.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:d1,4X1ABC,32.0853,34.7818,35,1200,27000,3,3 ok expect:screen=hub expect:shows=New_report" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/gw_empty.png --script "m17 ok 4 3 expect:screen=m17t-gateway expect:shows=Not_set expect:shows=never" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/gw_contact.png --script "m17 m17contacts ok 4 3 ok expect:screen=m17t-pick expect:shows=Paddy expect:shows=MM9PDY ok expect:screen=m17t-gateway expect:shows=MM9PDY" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/gw_typed_edit.png --script "m17 ok 4 3 down ok 4 4 4 4 9 9 9 9 5 5 5 5 9 9 wait:1500 9 9 9 wait:1500 9 9 9 9 wait:1500 expect:shows=4Z5XYZ" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/gw_typed.png --script "m17 ok 4 3 down ok 4 4 4 4 9 9 9 9 5 5 5 5 9 9 wait:1500 9 9 9 wait:1500 9 9 9 9 wait:1500 ok expect:screen=m17t-gateway expect:shows=4Z5XYZ expect:shows=Gateway_set" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/gw_bad.png --script "m17 ok 4 3 down ok 1 wait:1500 ok expect:shows=Not_a_station_callsign expect:hides=Gateway_set" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/gw_recent.png --script "m17 dlmode:m17 m17lq:full rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end ok 4 3 down down ok expect:screen=m17t-pick expect:shows=4X1ABC ok expect:screen=m17t-confirm expect:shows=4X1ABC expect:shows=Use_as_Gateway" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/gw_recent_ok.png --script "m17 dlmode:m17 m17lq:full rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end ok 4 3 down down ok ok ok expect:screen=m17t-gateway expect:shows=4X1ABC" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/gw_recent_cancel.png --script "m17 dlmode:m17 m17lq:full rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end ok 4 3 down down ok ok down ok expect:screen=m17t-pick back expect:screen=m17t-gateway expect:shows=Not_set" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/gw_replace.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:d1,4X1ABC,32.0853,34.7818,35,1200,27000,3,3 m17apps:dt1,4X1ABC,76,3950,11,-92,40,own,h,86400 ok 4 3 ok ok back 7 expect:screen=m17t-peer expect:shows=MM9PDY expect:hides=32.085 expect:shows=None_received" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/peer.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:d1,4X1ABC,32.0853,34.7818,35,1200,27000,3,3 m17apps:dt1,4X1ABC,76,3950,11,-92,40,own,h,86400 ok 4 7 expect:screen=m17t-peer expect:shows=4X1ABC expect:shows=32.085298_N expect:shows=34.781798_E expect:shows=43_km/h expect:shows=270_deg_T expect:shows=81.2_km expect:shows=194_deg_T" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/peer_dev.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:d1,4X1ABC,32.0853,34.7818,35,1200,27000,3,3 m17apps:dt1,4X1ABC,76,3950,11,-92,40,own,h,86400 ok 4 7 up  expect:screen=m17t-peer expect:shows=76_% expect:shows=3.95_V expect:shows=11 expect:shows=-92_dBm expect:shows=High" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/peer_nopos.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:d1,4X1ABC,0,0,-,-,-,-,n ok 4 7 expect:screen=m17t-peer expect:hides=Distance_ expect:shows=Unknown" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/peer_missing.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:dt1,4X1ABC,-,-,-,-,-,-,-,- ok 4 7 up  expect:screen=m17t-peer expect:shows=Unknown expect:hides=76_%" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/peer_stale.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:d1,4X1ABC,32.0853,34.7818,35,1200,27000,3,3 m17apps:dt1,4X1ABC,76,3950,11,-92,40,own,h,86400 wait:1900000 ok 4 7 expect:screen=m17t-peer expect:shows=stale expect:hides=81.2_km" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/peer_other.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:d1,4Z5XYZ,32.0853,34.7818 ok 4 7 expect:screen=m17t-peer expect:hides=32.085 expect:shows=None_received" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/peer_rssi_other.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:dt1,4X1ABC,76,3950,11,-92,40,other,h,86400 ok 4 7 down down down down down down down expect:shows=Of_another_station expect:hides=-92_dBm" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/peer_wrap.png --script "m17 m17apps:gps,10.0,179.95 m17apps:gpsx,5,0,-,8,3 m17apps:rgw,4X1ABC m17apps:d1,4X1ABC,10.0,-179.95,5,0,-,2,3 ok 4 7 expect:shows=11.0_km expect:shows=90_deg_T" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/peer_noown.png --script "m17 m17apps:rgw,4X1ABC m17apps:d1,4X1ABC,32.0853,34.7818,35,1200,27000,3,3 ok 4 7 expect:hides=81.2_km" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/share.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 4 expect:screen=m17t-sharing expect:shows=Dry_run expect:shows=Selected" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/share_need_gw.png --script "m17 ok 4 4 down ok expect:shows=Choose_a_Gateway_first" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/share_bcast.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 4 down down ok expect:screen=m17t-sharing" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/policy.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 5 expect:screen=m17t-policy expect:shows=Adaptive expect:shows=Legacy_v1" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/policy_fixed.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 5 down ok down ok ok expect:screen=m17t-policy expect:shows=Fixed" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/dev.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 6 expect:screen=m17t-device expect:shows=80_% expect:shows=7.65_V expect:shows=Not_measured expect:shows=None_(dry_run)" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/dev_unknown.png --script "m17 m17apps:bat,0,0 m17apps:pwr,0,0 ok 4 6 expect:screen=m17t-device expect:shows=Unknown expect:hides=80_%" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/stats.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 8 expect:screen=m17t-stats expect:shows=Off_(dry_run) expect:shows=/_120 expect:shows=/_12" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/stats_active.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 4 down down ok back back back wait:900000 ok 4 8 expect:screen=m17t-stats expect:shows=Broadcast expect:shows=Off_(dry_run) expect:m17a_locs=0 expect:m17a_sent=0" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/reboot.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 4 down down ok back back back m17apps:reboot ok 4 expect:screen=m17t-location expect:shows=Not_set expect:shows=Off" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/home_none.png --script "m17 dlmode:m17 gps:none wait:300 expect:screen=home expect:hides=Telemetry_dry_run" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/home_search.png --script "m17 dlmode:m17 gps:search wait:300 expect:screen=home expect:gps=2" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/home_dry.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC dlmode:m17 gps:fix ok 4 4 down down ok back back back wait:300 expect:screen=home expect:shows=Telemetry_dry_run" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23 --geom 240x320 --map D --out out/m17t/home_new.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC dlmode:m17 gps:fix m17apps:d1,4X1ABC,32.0853,34.7818,35,1200,27000,3,3 wait:300 expect:screen=home expect:shows=New_peer_report" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23He --geom 240x320 --map D --out out/m17t/he_loc.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 expect:screen=m17t-location" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23He --geom 240x320 --map D --out out/m17t/he_gw.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 3 expect:screen=m17t-gateway" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23He --geom 240x320 --map D --out out/m17t/he_peer.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:d1,4X1ABC,32.0853,34.7818,35,1200,27000,3,3 m17apps:dt1,4X1ABC,76,3950,11,-92,40,own,h,86400 ok 4 7 expect:screen=m17t-peer" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23He --geom 240x320 --map D --out out/m17t/he_peer_dev.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:d1,4X1ABC,32.0853,34.7818,35,1200,27000,3,3 m17apps:dt1,4X1ABC,76,3950,11,-92,40,own,h,86400 ok 4 7 up  expect:screen=m17t-peer" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23He --geom 240x320 --map D --out out/m17t/he_share.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 4 expect:screen=m17t-sharing" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23He --geom 240x320 --map D --out out/m17t/he_policy.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 5 expect:screen=m17t-policy" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23He --geom 240x320 --map D --out out/m17t/he_dev.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 6 expect:screen=m17t-device" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23He --geom 240x320 --map D --out out/m17t/he_stats.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 8 expect:screen=m17t-stats" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	./uiSimRC23He --geom 240x320 --map D --out out/m17t/he_home.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC dlmode:m17 gps:fix m17apps:d1,4X1ABC,32.0853,34.7818,35,1200,27000,3,3 wait:300 expect:screen=home" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
++	@echo "m17l-rc23: 35 checked English scenes and 9 Hebrew renders, all expectations met"
++.PHONY: run-m17l-rc23
+--- a/tests/host/sim/m17l_apps_sim.c
++++ b/tests/host/sim/m17l_apps_sim.c
+@@ -37,9 +37,25 @@
+ //   expect:m17a_posrep=<decision>	the last automatic report decision (m17l_apps_posrep_name: off, no fix, ...)
+ //   expect:m17a_layout=0            the layout check found nothing on the screen drawn last (problems on stderr)
+ //   expect:m17a_cv_<key>=<v>        the Chats' local state (m17a_chats_expect in core/m17link/m17link_ui.c)
++// RC2.3 Phase C1 (overlay 1696, CONFIG_M17LINK_RC23), SYNTHETIC: "-" leaves a field unknown
++//   m17apps:gpsx,<alt_m>,<kmh>,<course>,<sats>,<gsa>   the rest of this radio's fix (with m17apps:gps)
++//   m17apps:bat,<mv>,<pct>           this radio's battery as the radio reports it (0: unknown)
++//   m17apps:pwr,<idx>,<count>        the configured power level and the board's level count
++//   m17apps:d1,<call>,<lat>,<lon>[,<alt>,<cm/s>,<cdeg>,<age_s>,<fix n|g|3|o>]   a D1 position from call, to this radio
++//   m17apps:dt1,<call>,<pct>,<mv>,<sats>,<rssi>,<rssi_age_s>,<own|other>,<l|m|h>,<uptime_s>   a DT1 from call
++//   m17apps:rgw,<call>               the RC2.3 Gateway set directly (the pages set it through the UI)
++//   m17apps:reboot                   the apps service starts again: everything in RAM is gone, as at power-up
+ #include "m17l_rf_apps.h"
+ 
+ static m17l_apps_t as_app;
++#if M17L_RC23
++static struct {
++	int32_t alt;
++	uint16_t kmh, course, bat_mv;
++	uint8_t sats, gsa, bat_pct, pwr_idx, pwr_count;
++	bool pwr_set;
++} as_rc23 = { M17L_RSRC_ALT_NONE, M17L_RSRC_U16_NONE, M17L_RSRC_U16_NONE, 7650, 0, 0, 80, 0, 0, false };
++#endif
+ static struct {
+ 	bool started, nocall, refuse, ptt, echo, hold;
+ 	uint8_t refuse_why, fail_why;	// m17l_why_t the binding reports (Phase 12.2)
+@@ -215,6 +231,154 @@
+ static bool as_ptx(void *ctx) { (void)ctx; return !as_sim.nocall && !as_sim.ptt && as_sim.done == 0; }
+ #endif
+ 
++#if M17L_RC23
++// RC2.3: the inputs the firmware glue (m17l_rf_glue.c rc23_inputs) reads from the position service, the radio view and
++// Link Quality, here from the script's fixtures
++static void as_rc23_in(void *ctx, m17l_rsrc_pos_t *p, m17l_rsrc_dev_t *d, bool *radio_free)
++{
++	(void)ctx;
++	memset(p, 0, sizeof *p);
++	memset(d, 0, sizeof *d);
++	p->alt_m = M17L_RSRC_ALT_NONE;
++	p->speed_kmh = p->course_deg = p->hdop10 = M17L_RSRC_U16_NONE;
++	if (as_sim.gps) {
++		p->have = true;
++		p->receiver = !as_sim.gps_typed;
++		p->lat_e7 = as_sim.gps_lat;
++		p->lon_e7 = as_sim.gps_lon;
++		p->fix_ms = as_sim.gps_stale ? as_sim.gps_ms : now_ms;
++		p->gps_on = !as_sim.gps_typed;
++		p->alt_m = as_rc23.alt;
++		p->speed_kmh = as_rc23.kmh;
++		p->course_deg = as_rc23.course;
++		p->sats = as_rc23.sats;
++		p->gsa_mode = as_rc23.gsa;
++	}
++	d->bat_mv = as_rc23.bat_mv;
++	d->bat_pct = as_rc23.bat_pct;
++	d->power_idx = as_rc23.pwr_set ? as_rc23.pwr_idx : view.power;
++	d->power_count = as_rc23.pwr_set ? as_rc23.pwr_count : board.power_count;
++	d->peer = as_app.rc23.rx.peer;
++	m17l_lq_station_t s;
++	if (d->peer != 0 && m17l_rf_lq() != NULL && m17l_lq_station(m17l_rf_lq(), d->peer, &s)) {
++		d->lq_have = true;
++		d->rssi_last = s.last.rssi_last;
++		d->heard_ms = s.heard_ms;
++	} else {
++		d->rssi_last = M17L_RSRC_RSSI_NONE;
++	}
++	*radio_free = as_ptx(NULL);
++}
++
++static int32_t as_e7(const char *s) { double v = strtod(s, NULL) * 1e7; return (int32_t)(v < 0 ? v - 0.5 : v + 0.5); }
++static long as_num(const char *s, long unk) { return s == NULL || s[0] == '\0' || strcmp(s, "-") == 0 ? unk : strtol(s, NULL, 10); }
++
++// A VD envelope around a D1 or DT1 body, sent by call to this radio (the LSF's destination)
++static void as_rc23_rx(const char *call, uint8_t type, const uint8_t *body)
++{
++	static uint16_t id = 900;
++	uint8_t enc[32];
++	size_t n = 0;
++	enc[n++] = M17L_VD_MAGIC;
++	enc[n++] = type;
++	enc[n++] = 0;
++	enc[n++] = (uint8_t)(id >> 8);
++	enc[n++] = (uint8_t)id;
++	id++;
++	enc[n++] = 12;
++	memcpy(enc + n, body, 12);
++	n += 12;
++	uint16_t crc = m17l_vd_crc(enc, n);
++	enc[n++] = (uint8_t)(crc >> 8);
++	enc[n++] = (uint8_t)crc;
++	m17l_apps_rx_packet(&as_app, as_addr(call), as_own(NULL), 0x00, enc, n);
++	m17l_rf_apps_poll();
++}
++
++static bool as_rc23_token(const char *a, char *call, char *rest)
++{
++	char *f[10] = { 0 };
++	unsigned nf = 0;
++	for (char *s = rest; s != NULL && nf < 10; ) {
++		f[nf++] = s;
++		s = strchr(s, ',');
++		if (s != NULL)
++			*s++ = '\0';
++	}
++	if (strcmp(a, "gpsx") == 0) {	// here call is the first field
++		as_rc23.alt = (int32_t)as_num(call, M17L_RSRC_ALT_NONE);
++		as_rc23.kmh = (uint16_t)as_num(f[0], M17L_RSRC_U16_NONE);
++		as_rc23.course = (uint16_t)as_num(f[1], M17L_RSRC_U16_NONE);
++		as_rc23.sats = (uint8_t)as_num(f[2], 0);
++		as_rc23.gsa = (uint8_t)as_num(f[3], 0);
++	} else if (strcmp(a, "bat") == 0) {
++		as_rc23.bat_mv = (uint16_t)as_num(call, 0);
++		as_rc23.bat_pct = (uint8_t)as_num(f[0], 0);
++	} else if (strcmp(a, "pwr") == 0) {
++		as_rc23.pwr_set = true;
++		as_rc23.pwr_idx = (uint8_t)as_num(call, 0);
++		as_rc23.pwr_count = (uint8_t)as_num(f[0], 0);
++	} else if (strcmp(a, "d1") == 0 && call != NULL && nf >= 2) {
++		m17l_d1_t d;
++		uint8_t body[M17L_D1_LEN];
++		memset(&d, 0, sizeof d);
++		const char *fx = nf > 6 ? f[6] : "3";
++		d.fix = fx[0] == 'n' ? M17L_D1_FIX_NONE : fx[0] == 'g' ? M17L_D1_FIX_GNSS : fx[0] == 'o' ? M17L_D1_FIX_OTHER :
++			M17L_D1_FIX_3D;
++		if (d.fix != M17L_D1_FIX_NONE) {
++			d.lat_e7 = as_e7(f[0]);
++			d.lon_e7 = as_e7(f[1]);
++		}
++		d.alt_m = (int32_t)as_num(nf > 2 ? f[2] : NULL, M17L_D1_ALT_UNKNOWN);
++		d.speed_cmps = (uint32_t)as_num(nf > 3 ? f[3] : NULL, (long)M17L_D1_UNKNOWN);
++		d.course_cdeg = (uint32_t)as_num(nf > 4 ? f[4] : NULL, (long)M17L_D1_UNKNOWN);
++		d.age_s = (uint32_t)as_num(nf > 5 ? f[5] : NULL, (long)M17L_D1_UNKNOWN);
++		d.acc_cm = M17L_D1_UNKNOWN;
++		if (m17l_d1_encode(&d, body) != M17L_D1_OK)
++			return false;
++		as_rc23_rx(call, M17L_VD_LOCATION, body);
++	} else if (strcmp(a, "dt1") == 0 && call != NULL && nf >= 8) {
++		m17l_dt1_t d;
++		uint8_t body[M17L_DT1_LEN];
++		memset(&d, 0, sizeof d);
++		d.role = M17L_DT1_ROLE_GATEWAY;
++		d.bat_pct = (uint8_t)as_num(f[0], M17L_DT1_U8_UNKNOWN);
++		d.bat_mv = (uint32_t)as_num(f[1], (long)M17L_DT1_UNKNOWN);
++		d.charging = M17L_DT1_CHG_UNKNOWN;
++		d.gps = M17L_DT1_GPS_FIX;
++		d.sats = (uint8_t)as_num(f[2], M17L_DT1_U8_UNKNOWN);
++		long rssi = as_num(f[3], 1);
++		if (rssi > 0 || strcmp(f[5], "-") == 0) {
++			d.rssi_kind = M17L_DT1_RSSI_NONE;
++			d.rssi_dbm = M17L_DT1_RSSI_UNKNOWN;
++			d.rssi_age_s = M17L_DT1_UNKNOWN;
++		} else {
++			d.rssi_kind = M17L_DT1_RSSI_LAST;
++			d.rssi_dbm = (int16_t)rssi;
++			d.rssi_age_s = (uint32_t)as_num(f[4], (long)M17L_DT1_UNKNOWN);
++			d.rssi_tag = m17l_dt1_tag(strcmp(f[5], "own") == 0 ? as_own(NULL) : as_addr("4X9OTH"));
++		}
++		d.caps = M17L_DT1_CAP_LOC_D1 | M17L_DT1_CAP_DT1 | M17L_DT1_CAP_TEXT | M17L_DT1_CAP_ACK;
++		d.tx_power = f[6][0] == 'l' ? M17L_DT1_PWR_LOW : f[6][0] == 'm' ? M17L_DT1_PWR_MEDIUM :
++			f[6][0] == 'h' ? M17L_DT1_PWR_HIGH : M17L_DT1_PWR_UNKNOWN;
++		d.uptime_s = (uint32_t)as_num(f[7], (long)M17L_DT1_UNKNOWN);
++		if (m17l_dt1_encode(&d, body) != M17L_DT1_OK)
++			return false;
++		as_rc23_rx(call, M17L_DT1_VD_TYPE_PROPOSED, body);
++	} else if (strcmp(a, "rgw") == 0 && call != NULL) {
++		m17l_rcfg_t c = as_app.rc23.dry.pol.cfg;
++		c.gateway = as_addr(call);
++		return m17l_apps_rc23_set_cfg(&as_app, &c) == M17L_RPOL_OK;
++	} else if (strcmp(a, "reboot") == 0) {
++		as_sim.started = false;	// the next poll starts the service again from nothing (RAM only)
++		m17l_rf_apps_poll();
++	} else {
++		return false;
++	}
++	return true;
++}
++#endif
++
+ void m17l_rf_apps_poll(void)
+ {
+ 	if (!as_sim.started) {
+@@ -233,6 +397,9 @@
+ 		o.posrep_fix = as_pfix;
+ 		o.posrep_tx_ok = as_ptx;
+ #endif
++#if M17L_RC23
++		o.rc23_inputs = as_rc23_in;
++#endif
+ #if CONFIG_M17LINK_SCOPE
+ 		o.scope.tune_rx = as_tune;
+ 		o.scope.rssi = as_srssi;
+@@ -353,6 +520,11 @@
+ 	else if (strcmp(a, "nogps") == 0)
+ 		as_sim.gps = false;
+ #endif
++#if M17L_RC23
++	else if (strcmp(a, "gpsx") == 0 || strcmp(a, "bat") == 0 || strcmp(a, "pwr") == 0 || strcmp(a, "d1") == 0 ||
++		 strcmp(a, "dt1") == 0 || strcmp(a, "rgw") == 0 || strcmp(a, "reboot") == 0)
++		return as_rc23_token(a, call, text);
++#endif
+ 	else if (strcmp(a, "hold") == 0)
+ 		as_sim.hold = true;
+ 	else if (strcmp(a, "release") == 0)

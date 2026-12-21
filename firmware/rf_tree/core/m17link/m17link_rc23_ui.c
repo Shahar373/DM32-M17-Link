@@ -1,0 +1,1119 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 The DM32-M17-Link Authors
+// RC2.3 Phase C1 (overlay 1696, docs/rc2-3/PHASE_C1.md). EXPERIMENTAL, DRY RUN.
+//
+// Main menu > 4 Location, by task, every row one number key away:
+//
+//   1 My position          RadioFoundry's Position page (the receiver's fix, as Tools > Position opens it)
+//   2 GPS status           RadioFoundry's GPS pages (status, sky, signal, grid)
+//   3 Gateway              the configured Gateway: a contact, a typed callsign or a recent station (confirmed)
+//   4 Location sharing     Off / Directed to the Gateway / Broadcast
+//   5 Reporting policy     format, mode, intervals, device telemetry, low battery
+//   6 Device telemetry     what this radio measures about itself, read only
+//   7 Peer information     the Gateway's latest D1 and DT1, with this radio's own measurement of it
+//   8 Reporting statistics the policy's dry run: movement, budgets, last recommendation, next eligible, deferral
+//
+// Nothing here transmits, queues, acknowledges or stores anything. The settings are the Phase B RAM configuration
+// (m17l_rcfg_t): they drive the dry run only and are back to their defaults (sharing Off, no Gateway) after every
+// start. The image links no D1 / DT1 encoder and no reporting commit (build_profiles.sh checks it), so no setting
+// here can start a transmission. The legacy position sharing (Messages > Sharing) is a separate setting this file
+// never touches. Unknown values say so; nothing is estimated or simulated.
+#include "config.h"
+#if CONFIG_M17LINK_RC23 && CONFIG_M17LINK_RC21
+#include <string.h>
+#include "ui/ui.h"
+#include "ui/font.h"
+#include "ui/ui_nav.h"
+#include "ui/ui_screens.h"
+#include "ui/ui_svc.h"
+#include "ui/fmt.h"
+#include "ui/i18n.h"
+#include "../../m17link_apps/m17l_rf_apps.h"
+#include "../../m17link_apps/m17l_geo.h"
+#if CONFIG_M17_CONTACTS
+#include "m17/m17_contact.h"
+#endif
+#include "m17link/m17link_rc23_ui.h"
+
+void item_num_set(ui_item_t *it, uint16_t n);	// core/ui/ui_menus.c
+void ui_menus_m17a_text(char *target, uint8_t max, bool address, void (*done)(void));	// core/ui/ui_menus.c
+
+#define T_OWN_FRESH_S	60u	// this radio's fix: as RadioFoundry's position service (POSITION_STALE_MS)
+
+// One copy per screen draw (count() refreshes it), shared by the pages: kept off the UI task's stack
+static struct {
+	m17l_rsrc_pos_t pos;
+	m17l_rsrc_dev_t dev;
+	m17l_rtel_snap_t snap;
+	m17l_rdry_diag_t diag;
+	m17l_lq_station_t lq;
+	bool lq_have, have;
+	uint32_t now_ms;
+	uint64_t own;
+} t;
+static uint32_t t_seen;		// the receiver's accepted-report count the Peer page last showed
+
+static m17l_apps_t *app(void) { return m17l_rf_apps(); }
+
+static __attribute__((noinline)) bool refresh(void)
+{
+	m17l_apps_t *a = app();
+	memset(&t, 0, sizeof t);
+	if (a == NULL)
+		return false;
+	bool radio_free = false;
+	t.now_ms = a->ops.now_ms != NULL ? a->ops.now_ms(a->ops.ctx) : 0;
+	t.own = a->ops.own != NULL ? a->ops.own(a->ops.ctx) : 0;
+	if (a->ops.rc23_inputs != NULL)
+		a->ops.rc23_inputs(a->ops.ctx, &t.pos, &t.dev, &radio_free);
+	m17l_rtel_snapshot(&a->rc23.rx, t.own, t.now_ms, &t.snap);
+	m17l_rdry_diag(&a->rc23.dry, &t.diag);
+	const m17l_lq_t *q = m17l_rf_lq();
+	t.lq_have = q != NULL && t.snap.peer != 0 && m17l_lq_station(q, t.snap.peer, &t.lq);
+	t.have = true;
+	return true;
+}
+
+static const m17l_rcfg_t *cfg(void)
+{
+	m17l_apps_t *a = app();
+	return a != NULL ? &a->rc23.dry.pol.cfg : NULL;
+}
+
+static uint32_t accepted(const m17l_apps_t *a)
+{
+	return a->rc23.rx.c.n[M17L_RTEL_D1] + a->rc23.rx.c.n[M17L_RTEL_DT1];
+}
+
+static bool peer_new(void)
+{
+	m17l_apps_t *a = app();
+	return a != NULL && (a->rc23.rx.have_d1 || a->rc23.rx.have_dt1) && accepted(a) != t_seen;
+}
+
+static void unknown(ui_item_t *it, sbuf_t *b)
+{
+	sb_str(b, TR(M17T_UNKNOWN, "Unknown"));
+	it->flags |= UI_ITEM_DIM;
+}
+
+static void label(ui_item_t *it, const char *s) { str_copy(it->label, sizeof it->label, s); }
+
+static void call_text(uint64_t addr, sbuf_t *b)
+{
+	char c[12];
+	m17l_addr_text(addr, c);
+	sb_str(b, c);
+}
+
+static void secs_ago(sbuf_t *b, uint32_t s)
+{
+	sb_age(b, s > 0xFFFFFFFFu / 1000u ? 0xFFFFFFFFu : s * 1000u);
+}
+
+// A configuration change from a page: checked as the Phase B model checks it (sharing Directed needs a Gateway)
+static bool apply(const m17l_rcfg_t *c)
+{
+	m17l_apps_t *a = app();
+	if (a == NULL)
+		return false;
+	// The model's own check first, so its reason reaches the toast (the dry run reports any refusal alike)
+	int e = m17l_rcfg_check(c);
+	if (e == M17L_RCFG_OK)
+		e = m17l_apps_rc23_set_cfg(a, c);
+	if (e == M17L_RPOL_OK) {
+		ui_dirty();
+		return true;
+	}
+	ui_toast(e == M17L_RCFG_E_GATEWAY ? TR(M17T_TOAST_NEED_GW, "Choose a Gateway first") :
+		 TR(M17T_TOAST_NOT_CHANGED, "Not changed"));
+	return false;
+}
+
+static void set_gateway(uint64_t addr)
+{
+	const m17l_rcfg_t *now = cfg();
+	if (now == NULL)
+		return;
+	m17l_rcfg_t c = *now;
+	c.gateway = addr;
+	// Without a Gateway, Directed has nowhere to go: sharing returns to Off (never to Broadcast)
+	if (addr == 0 && c.sharing == M17L_SHARE_DIRECTED)
+		c.sharing = M17L_SHARE_OFF;
+	if (apply(&c))
+		ui_toast(addr != 0 ? TR(M17T_TOAST_GW_SET, "Gateway set") : TR(M17T_TOAST_GW_CLEARED, "Gateway cleared"));
+}
+
+static void read_only(uint16_t i, bool hold) { (void)i; (void)hold; }	// a page to read
+
+// ======================= Location =======================
+enum { L_POS, L_GPS, L_GW, L_SHARE, L_POLICY, L_DEV, L_PEER, L_STATS, L_N };
+
+static uint16_t l_count(void) { (void)refresh(); return L_N; }
+
+static const char *share_word(uint8_t s)
+{
+	return s == M17L_SHARE_DIRECTED ? TR(M17T_SHARE_DIRECTED, "Directed") :
+	       s == M17L_SHARE_BROADCAST ? TR(M17T_SHARE_BROADCAST, "Broadcast") : TR(M17T_OFF, "Off");
+}
+
+static const char *mode_word(uint8_t m)
+{
+	return m == M17L_RMODE_MANUAL ? TR(M17T_MODE_MANUAL, "Manual") : m == M17L_RMODE_FIXED ?
+	       TR(M17T_MODE_FIXED, "Fixed") : TR(M17T_MODE_ADAPTIVE, "Adaptive");
+}
+
+static void l_item(uint16_t i, ui_item_t *it)
+{
+	static const tr_id_t names[L_N] = { TRN(M17T_ROW_MY_POS, "My position"), TRN(M17T_ROW_GPS, "GPS status"),
+		TRN(M17T_ROW_GATEWAY, "Gateway"), TRN(M17T_ROW_SHARING, "Location sharing"),
+		TRN(M17T_ROW_POLICY, "Reporting policy"), TRN(M17T_ROW_DEVICE, "Device telemetry"),
+		TRN(M17T_ROW_PEER, "Peer information"), TRN(M17T_ROW_STATS, "Reporting statistics") };
+	const m17l_rcfg_t *c = cfg();
+	sbuf_t b;
+	if (i >= L_N)
+		return;
+	label(it, tr(names[i]));
+	item_num_set(it, (uint16_t)(i + 1u));
+	sb_init(&b, it->value, sizeof it->value);
+	switch (i) {
+	case L_POS:
+		sb_str(&b, t.pos.have && t.pos.receiver ? TR(M17T_GPS_FIX, "GPS fix") : TR(M17T_NO_FIX, "No fix"));
+		if (!(t.pos.have && t.pos.receiver))
+			it->flags |= UI_ITEM_DIM;
+		break;
+	case L_GW:
+		if (c != NULL && c->gateway != 0)
+			call_text(c->gateway, &b);
+		else
+			sb_str(&b, TR(M17T_NOT_SET, "Not set"));
+		break;
+	case L_SHARE:
+		if (c != NULL) {
+			sb_str(&b, share_word(c->sharing));
+			if (c->sharing != M17L_SHARE_OFF)
+				it->flags |= UI_ITEM_WARN;
+		}
+		break;
+	case L_POLICY:
+		if (c != NULL)
+			sb_str(&b, mode_word(c->mode));
+		break;
+	case L_PEER:
+		if (peer_new()) {
+			sb_str(&b, TR(M17T_NEW_REPORT, "New report"));
+			it->flags |= UI_ITEM_WARN;
+		}
+		break;
+	case L_STATS: sb_str(&b, TR(M17T_DRY_RUN, "Dry run")); break;
+	default: break;
+	}
+}
+
+static void l_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	switch (i) {
+	case L_POS: ui_push(SCR_INFO, 0); return;	// 0: INFO_POSITION, RadioFoundry's Position page
+	case L_GPS: ui_push(CONFIG_GPS_SKY ? SCR_GPS : SCR_INFO, 0); return;
+	case L_GW: ui_push(SCR_M17T_GW, 0); return;
+	case L_SHARE: ui_push(SCR_M17T_SHARE, 0); return;
+	case L_POLICY: ui_push(SCR_M17T_POLICY, 0); return;
+	case L_DEV: ui_push(SCR_M17T_DEV, 0); return;
+	case L_PEER: ui_push(SCR_M17T_PEER, 0); return;
+	case L_STATS: ui_push(SCR_M17T_STATS, 0); return;
+	default: return;
+	}
+}
+
+const ui_scr_def_t m17t_loc_screen = {
+	.name = "m17t-location", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .prefix = TRN(M17X_ROW_LOCATION, "Location"),
+	.hint = TRN(HINT_1_8_OPEN_BACK, "1-8 open  Back"), .count = l_count, .item = l_item, .select = l_select,
+};
+
+// ======================= Gateway =======================
+// The Gateway is chosen by the operator, never from what the radio hears: a contact, a typed callsign, or a station
+// heard recently after a confirmation. Changing it drops the reports held for the previous one (m17l_rtel_set_peer)
+enum { G_NOW, G_CONTACT, G_TYPE, G_RECENT, G_CLEAR, G_N };
+static char g_typed[12];
+
+static uint16_t g_count(void) { (void)refresh(); return G_N; }
+
+static void g_item(uint16_t i, ui_item_t *it)
+{
+	static const tr_id_t names[G_N] = { TRN(M17T_ROW_GATEWAY, "Gateway"), TRN(M17T_GW_CONTACT, "Choose a contact"),
+		TRN(M17T_GW_TYPE, "Type a callsign"), TRN(M17T_GW_RECENT, "Recent stations"),
+		TRN(M17T_GW_CLEAR, "Clear the Gateway") };
+	const m17l_rcfg_t *c = cfg();
+	sbuf_t b;
+	if (i >= G_N)
+		return;
+	label(it, tr(names[i]));
+	sb_init(&b, it->value, sizeof it->value);
+	if (i == G_NOW) {
+		it->flags |= UI_ITEM_INFO;
+		if (c != NULL && c->gateway != 0) {
+			call_text(c->gateway, &b);
+		} else {
+			sb_str(&b, TR(M17T_NOT_SET, "Not set"));
+			it->flags |= UI_ITEM_DIM;
+		}
+	} else if (i == G_CLEAR && (c == NULL || c->gateway == 0)) {
+		it->flags |= UI_ITEM_DIM;
+	} else if (i == G_CONTACT && !CONFIG_M17_CONTACTS) {
+		it->flags |= UI_ITEM_DIM;
+	}
+}
+
+static uint8_t pick_mode;	// 0 contacts, 1 recent stations
+
+// A Gateway is a station: 3 to 9 characters with a letter and a digit, starting with either, no space. The address
+// encoding alone also takes ".", "--" or a reflector's "M17-M17 A"
+static bool call_ok(uint64_t addr)
+{
+	char c[12];
+	bool letter = false, digit = false;
+	m17l_addr_text(addr, c);
+	size_t n = strlen(c);
+	if (n < 3 || n > 9 || !((c[0] >= 'A' && c[0] <= 'Z') || (c[0] >= '0' && c[0] <= '9')))
+		return false;
+	for (size_t i = 0; i < n; i++) {
+		if (c[i] == ' ')
+			return false;
+		letter |= c[i] >= 'A' && c[i] <= 'Z';
+		digit |= c[i] >= '0' && c[i] <= '9';
+	}
+	return letter && digit;
+}
+
+static void typed_done(void)
+{
+	uint64_t addr;
+	if (m17l_rcfg_callsign(g_typed, &addr) != M17L_RCFG_OK || !call_ok(addr)) {
+		ui_toast(TR(M17T_TOAST_BAD_CALL, "Not a station callsign"));
+		return;
+	}
+	set_gateway(addr);
+}
+
+static void g_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	switch (i) {
+	case G_CONTACT:
+		if (CONFIG_M17_CONTACTS) {
+			pick_mode = 0;
+			ui_push(SCR_M17T_PICK, 0);
+		}
+		return;
+	case G_TYPE:
+		g_typed[0] = '\0';
+		ui_menus_m17a_text(g_typed, 9, true, typed_done);
+		return;
+	case G_RECENT:
+		pick_mode = 1;
+		ui_push(SCR_M17T_PICK, 0);
+		return;
+	case G_CLEAR: {
+		const m17l_rcfg_t *c = cfg();
+		if (c != NULL && c->gateway != 0)
+			set_gateway(0);
+		return;
+	}
+	default: return;
+	}
+}
+
+static const char *g_body(void)
+{
+	return TR(M17T_GW_BODY, "The station this radio reports to and shows on Peer information. The radio never picks a "
+		  "Gateway by itself. Not kept after a restart.");
+}
+
+const ui_scr_def_t m17t_gw_screen = {
+	.name = "m17t-gateway", .flags = SF_LIST, .prefix = TRN(M17T_ROW_GATEWAY, "Gateway"),
+	.hint = TRN(HINT_OK_CHOOSE_BACK, "OK choose  Back"), .count = g_count, .item = g_item, .select = g_select,
+	.body = g_body,
+};
+
+// ---- the contact or recent station list ----
+#define PICK_MAX	12u
+static uint64_t pick_addr[PICK_MAX];
+#if CONFIG_M17_CONTACTS
+static uint16_t pick_slot[PICK_MAX];	// contacts: the codeplug slot, for the name
+#endif
+static uint8_t pick_n;
+static uint64_t pick_chosen;
+
+static void pick_enter(void)
+{
+	pick_n = 0;
+	if (pick_mode == 0) {
+#if CONFIG_M17_CONTACTS
+		// One pass over the contact table, as the Talk to picker does; the first PICK_MAX M17 contacts
+		for (uint16_t s = 1; s <= CODEPLUG_CONTACTS_MAX && pick_n < PICK_MAX; s++) {
+			contact_t c;
+			uint64_t a;
+			if (codeplug_kind_contact(s, M17_CONTACT_KIND, &c) && m17_contact_addr(&c, &a) && a <= M17L_RCFG_ADDR_MAX && call_ok(a)) {
+				pick_addr[pick_n] = a;
+				pick_slot[pick_n++] = s;
+			}
+		}
+#endif
+		return;
+	}
+	const m17l_lq_t *q = m17l_rf_lq();
+	for (unsigned k = 0; q != NULL && pick_n < PICK_MAX; k++) {
+		m17l_lq_station_t s;
+		if (!m17l_lq_heard(q, k, &s))
+			break;
+		if ((s.last.flags & M17L_LQ_F_SRC) && s.last.src != 0 && s.last.src <= M17L_RCFG_ADDR_MAX && call_ok(s.last.src))
+			pick_addr[pick_n++] = s.last.src;
+	}
+}
+
+static uint16_t pick_count(void) { (void)refresh(); return pick_n; }
+
+static void pick_item(uint16_t i, ui_item_t *it)
+{
+	sbuf_t b;
+	if (i >= pick_n)
+		return;
+	const m17l_rcfg_t *c = cfg();
+	char call[12];
+	m17l_addr_text(pick_addr[i], call);
+	sb_init(&b, it->value, sizeof it->value);
+#if CONFIG_M17_CONTACTS
+	if (pick_mode == 0) {
+		contact_t ct;
+		label(it, codeplug_kind_contact(pick_slot[i], M17_CONTACT_KIND, &ct) ? ct.name : call);
+		sb_str(&b, call);
+	} else
+#endif
+	{
+		label(it, call);
+		m17l_lq_station_t s;
+		const m17l_lq_t *q = m17l_rf_lq();
+		if (q != NULL && m17l_lq_station(q, pick_addr[i], &s)) {
+			sb_str(&b, TR(M17T_HEARD, "heard "));
+			sb_age(&b, t.now_ms - s.heard_ms);
+		}
+	}
+	if (c != NULL && c->gateway == pick_addr[i])
+		it->flags |= UI_ITEM_WARN;
+}
+
+static void pick_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	if (i >= pick_n)
+		return;
+	if (pick_mode == 0) {
+		ui_pop();
+		set_gateway(pick_addr[i]);
+		return;
+	}
+	pick_chosen = pick_addr[i];	// a station heard is only a candidate: the operator confirms it
+	ui_push(SCR_M17T_CONFIRM, 0);
+}
+
+static const char *pick_title(void)
+{
+	return pick_mode == 0 ? TR(M17T_GW_CONTACT, "Choose a contact") : TR(M17T_GW_RECENT, "Recent stations");
+}
+
+const ui_scr_def_t m17t_pick_screen = {
+	.name = "m17t-pick", .flags = SF_LIST, .prefix = TRN(M17T_ROW_GATEWAY, "Gateway"),
+	.hint = TRN(HINT_OK_PICK_BACK, "OK pick  Back"), .empty = TRN(M17T_PICK_EMPTY, "No stations to choose"),
+	.count = pick_count, .item = pick_item, .select = pick_select, .enter = pick_enter, .title = pick_title,
+};
+
+// ---- confirm a recent station ----
+enum { K_YES, K_NO, K_N };
+static char k_body[120];
+
+static uint16_t k_count(void) { return K_N; }
+
+static void k_item(uint16_t i, ui_item_t *it)
+{
+	label(it, i == K_YES ? TR(M17T_CONFIRM_YES, "Use as Gateway") : TR(M17T_CONFIRM_NO, "Cancel"));
+}
+
+static void k_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	ui_pop();	// the confirmation
+	if (i != K_YES)
+		return;
+	ui_pop();	// the list
+	set_gateway(pick_chosen);
+}
+
+static const char *k_bodyf(void)
+{
+	sbuf_t b;
+	sb_init(&b, k_body, sizeof k_body);
+	sb_str(&b, TR(M17T_CONFIRM_BODY, "Use this station as the Gateway?"));
+	sb_chr(&b, ' ');
+	call_text(pick_chosen, &b);
+	return k_body;
+}
+
+const ui_scr_def_t m17t_confirm_screen = {
+	.name = "m17t-confirm", .flags = SF_LIST, .prefix = TRN(M17T_ROW_GATEWAY, "Gateway"),
+	.hint = TRN(HINT_OK_CHOOSE_BACK_CANCELS, "OK choose  Back cancel"), .count = k_count, .item = k_item,
+	.select = k_select, .body = k_bodyf,
+};
+
+// ======================= Location sharing =======================
+static uint16_t s_count(void) { (void)refresh(); return 3; }
+
+static void s_item(uint16_t i, ui_item_t *it)
+{
+	static const tr_id_t names[3] = { TRN(M17T_OFF, "Off"), TRN(M17T_SHARE_DIRECTED_LONG, "Directed to the Gateway"),
+		TRN(M17T_SHARE_BROADCAST_LONG, "Broadcast to everyone") };
+	const m17l_rcfg_t *c = cfg();
+	if (i >= 3)
+		return;
+	label(it, tr(names[i]));
+	if (c != NULL && c->sharing == i)
+		str_copy(it->value, sizeof it->value, TR(M17R_SELECTED, "Selected"));
+	if (i == M17L_SHARE_DIRECTED && (c == NULL || c->gateway == 0))
+		it->flags |= UI_ITEM_DIM;
+}
+
+static void s_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	const m17l_rcfg_t *now = cfg();
+	if (now == NULL || i >= 3 || now->sharing == i)
+		return;
+	m17l_rcfg_t c = *now;
+	c.sharing = (uint8_t)i;
+	(void)apply(&c);
+}
+
+static const char *s_body(void)
+{
+	return TR(M17T_SHARE_BODY, "Dry run: this build never transmits location or telemetry. The choice only feeds "
+		  "Reporting statistics. Off after every restart.");
+}
+
+const ui_scr_def_t m17t_share_screen = {
+	.name = "m17t-sharing", .flags = SF_LIST, .prefix = TRN(M17T_ROW_SHARING, "Location sharing"),
+	.hint = TRN(HINT_OK_CHOOSE_BACK, "OK choose  Back"), .count = s_count, .item = s_item, .select = s_select,
+	.body = s_body,
+};
+
+// ======================= Reporting policy =======================
+enum { P_FORMAT, P_MODE, P_FIXED, P_STAT, P_WALK, P_VEH, P_DEVTEL, P_DEVTEL_S, P_LOWBAT, P_N };
+
+// Each press steps to the next value, back to the first after the last (as Messages > Sharing does)
+static const uint16_t steps_fixed[] = { 10, 30, 60, 120, 300, 600, 1800, 3600 };
+static const uint16_t steps_stat[] = { 60, 120, 300, 600, 1800, 3600 };
+static const uint16_t steps_move[] = { 10, 15, 30, 60, 120, 300, 600 };
+static const uint16_t steps_dt1[] = { 300, 600, 900, 1800, 3600 };
+#define N_OF(a)	((uint8_t)(sizeof(a) / sizeof((a)[0])))
+
+static uint16_t next_step(const uint16_t *s, uint8_t n, uint16_t v)
+{
+	for (uint8_t k = 0; k < n; k++)
+		if (s[k] > v)
+			return s[k];
+	return s[0];
+}
+
+static void interval(sbuf_t *b, uint32_t s)
+{
+	if (s >= 60u && s % 60u == 0) {
+		sb_u32(b, s / 60u, 1);
+		sb_chr(b, ' ');
+		sb_str(b, TR(M17A_UNIT_MIN, "min"));
+	} else {
+		sb_u32(b, s, 1);
+		sb_chr(b, ' ');
+		sb_str(b, TR(M17A_UNIT_S, "s"));
+	}
+}
+
+static uint16_t p_count(void) { (void)refresh(); return P_N; }
+
+static void p_item(uint16_t i, ui_item_t *it)
+{
+	static const tr_id_t names[P_N] = { TRN(M17T_P_FORMAT, "Location format"), TRN(M17T_P_MODE, "Reporting mode"),
+		TRN(M17T_P_FIXED, "Fixed interval"), TRN(M17T_P_STAT, "Stationary"), TRN(M17T_P_WALK, "Walking"),
+		TRN(M17T_P_VEH, "Vehicle"), TRN(M17T_P_DEVTEL, "Device telemetry"), TRN(M17T_P_DEVTEL_S, "Telemetry interval"),
+		TRN(M17T_P_LOWBAT, "Low battery") };
+	const m17l_rcfg_t *c = cfg();
+	sbuf_t b;
+	if (i >= P_N || c == NULL)
+		return;
+	label(it, tr(names[i]));
+	sb_init(&b, it->value, sizeof it->value);
+	switch (i) {
+	case P_FORMAT:
+		sb_str(&b, c->loc_format == M17L_LOCFMT_D1 ? TR(M17T_FMT_D1, "D1 (experimental)") : TR(M17T_FMT_V1, "Legacy v1"));
+		break;
+	case P_MODE: sb_str(&b, mode_word(c->mode)); break;
+	case P_FIXED: interval(&b, c->fixed_s); break;
+	case P_STAT: interval(&b, c->stationary_s); break;
+	case P_WALK: interval(&b, c->walking_s); break;
+	case P_VEH: interval(&b, c->vehicle_s); break;
+	case P_DEVTEL: sb_str(&b, c->devtel ? TR(M17T_ON, "On") : TR(M17T_OFF, "Off")); break;
+	case P_DEVTEL_S: interval(&b, c->devtel_s); break;
+	default:
+		sb_str(&b, c->lowbat == M17L_LOWBAT_REDUCE ? TR(M17T_LOWBAT_REDUCE, "Report less") :
+		       TR(M17T_LOWBAT_IGNORE, "No change"));
+		break;
+	}
+	// the intervals a mode does not use
+	if ((i == P_FIXED && c->mode != M17L_RMODE_FIXED) ||
+	    ((i == P_STAT || i == P_WALK || i == P_VEH) && c->mode != M17L_RMODE_ADAPTIVE) || (i == P_DEVTEL_S && !c->devtel))
+		it->flags |= UI_ITEM_DIM;
+}
+
+static void p_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	const m17l_rcfg_t *now = cfg();
+	if (now == NULL)
+		return;
+	m17l_rcfg_t c = *now;
+	switch (i) {
+	case P_FORMAT: c.loc_format = c.loc_format == M17L_LOCFMT_D1 ? M17L_LOCFMT_V1 : M17L_LOCFMT_D1; break;
+	case P_MODE: c.mode = (uint8_t)((c.mode + 1u) % 3u); break;
+	case P_FIXED: c.fixed_s = next_step(steps_fixed, N_OF(steps_fixed), c.fixed_s); break;
+	case P_STAT: c.stationary_s = next_step(steps_stat, N_OF(steps_stat), c.stationary_s); break;
+	case P_WALK: c.walking_s = next_step(steps_move, N_OF(steps_move), c.walking_s); break;
+	case P_VEH: c.vehicle_s = next_step(steps_move, N_OF(steps_move), c.vehicle_s); break;
+	case P_DEVTEL: c.devtel = !c.devtel; break;
+	case P_DEVTEL_S: c.devtel_s = next_step(steps_dt1, N_OF(steps_dt1), c.devtel_s); break;
+	case P_LOWBAT: c.lowbat = c.lowbat == M17L_LOWBAT_REDUCE ? M17L_LOWBAT_IGNORE : M17L_LOWBAT_REDUCE; break;
+	default: return;
+	}
+	(void)apply(&c);
+}
+
+static const char *p_body(void)
+{
+	return TR(M17T_POLICY_BODY, "Dry run: automatic telemetry transmission is not available in this build. At most "
+		  "120 positions and 12 telemetry reports per hour. Defaults after every restart.");
+}
+
+const ui_scr_def_t m17t_policy_screen = {
+	.name = "m17t-policy", .flags = SF_LIST, .prefix = TRN(M17T_ROW_POLICY, "Reporting policy"),
+	.hint = TRN(HINT_OK_CHANGE_BACK, "OK change  Back"), .count = p_count, .item = p_item, .select = p_select,
+	.body = p_body,
+};
+
+// ======================= Device telemetry (this radio) =======================
+enum { D_BAT, D_MV, D_CHG, D_PWR, D_GPS, D_SATS, D_UP, D_SENT, D_N };
+
+static const char *pwr_word(uint8_t p)
+{
+	return p == M17L_DT1_PWR_LOW ? TR(M17T_PWR_LOW, "Low") : p == M17L_DT1_PWR_MEDIUM ? TR(M17T_PWR_MEDIUM, "Medium") :
+	       p == M17L_DT1_PWR_HIGH ? TR(M17T_PWR_HIGH, "High") : NULL;
+}
+
+static void mv_text(sbuf_t *b, uint32_t mv)
+{
+	sb_u32(b, mv / 1000u, 1);
+	sb_chr(b, '.');
+	sb_u32(b, (mv % 1000u) / 10u, 2);
+	sb_str(b, " V");
+}
+
+static uint16_t d_count(void) { (void)refresh(); return D_N; }
+
+static void d_item(uint16_t i, ui_item_t *it)
+{
+	static const tr_id_t names[D_N] = { TRN(M17T_D_BAT, "Battery"), TRN(M17T_D_MV, "Battery voltage"),
+		TRN(M17T_D_CHG, "Charging"), TRN(M17T_D_PWR, "TX power (set)"), TRN(M17T_D_GPS, "GPS"),
+		TRN(M17T_D_SATS, "Satellites"), TRN(M17T_D_UP, "Uptime"), TRN(M17T_D_SENT, "Reports sent") };
+	m17l_apps_t *a = app();
+	sbuf_t b;
+	if (i >= D_N || a == NULL)
+		return;
+	label(it, tr(names[i]));
+	sb_init(&b, it->value, sizeof it->value);
+	switch (i) {
+	case D_BAT:
+		if (t.dev.bat_pct == 0 || t.dev.bat_pct > 100)
+			unknown(it, &b);
+		else {
+			sb_u32(&b, t.dev.bat_pct, 1);
+			sb_str(&b, " %");
+		}
+		break;
+	case D_MV:
+		if (t.dev.bat_mv == 0)
+			unknown(it, &b);
+		else
+			mv_text(&b, t.dev.bat_mv);
+		break;
+	case D_CHG:
+		sb_str(&b, TR(M17T_NOT_MEASURED, "Not measured"));
+		it->flags |= UI_ITEM_DIM;
+		break;
+	case D_PWR: {
+		const char *w = pwr_word(m17l_rsrc_tx_power(t.dev.power_idx, t.dev.power_count));
+		if (w == NULL) {
+			unknown(it, &b);
+		} else {
+			sb_str(&b, w);
+			sb_str(&b, " (");
+			sb_str(&b, ui_power_name(t.dev.power_idx, ui_view()->ch.tx_hz));
+			sb_chr(&b, ')');
+		}
+		break;
+	}
+	case D_GPS:
+		if (!t.pos.gps_on)
+			sb_str(&b, TR(M17T_GPS_OFF, "Off or silent"));
+		else if (t.pos.have && t.pos.receiver)
+			sb_str(&b, t.pos.gsa_mode == 3 ? TR(M17T_GPS_3D, "3D fix") : TR(M17T_GPS_FIX, "GPS fix"));
+		else
+			sb_str(&b, TR(M17T_GPS_SEARCH, "Searching"));
+		break;
+	case D_SATS:
+		if (!t.pos.gps_on || t.pos.sats == 0)
+			unknown(it, &b);
+		else
+			sb_u32(&b, t.pos.sats, 1);
+		break;
+	case D_UP: {
+		uint32_t s = a->rc23.uptime_s;
+		sb_u32(&b, s / 3600u, 1);
+		sb_str(&b, " h ");
+		sb_u32(&b, (s / 60u) % 60u, 2);
+		sb_str(&b, " min");
+		break;
+	}
+	default:
+		sb_str(&b, TR(M17T_NONE_DRY, "None (dry run)"));
+		it->flags |= UI_ITEM_DIM;
+		break;
+	}
+}
+
+static const char *d_body(void)
+{
+	return TR(M17T_DEV_BODY, "Measured by this radio. Nothing is sent in this build.");
+}
+
+const ui_scr_def_t m17t_dev_screen = {
+	.name = "m17t-device", .flags = SF_LIST, .prefix = TRN(M17T_ROW_DEVICE, "Device telemetry"),
+	.hint = TRN(HINT_BACK, "Back"), .count = d_count, .item = d_item, .select = read_only, .body = d_body,
+};
+
+// ======================= Peer information =======================
+// The Gateway's own reports (D1 position, DT1 device), each with its age, and this radio's measurement of the
+// Gateway's signal. Remote and local are on separate rows and say which they are; a stale report is marked
+enum { R_STATION, R_H_POS, R_POS_AGE, R_FIX_AGE, R_LAT, R_LON, R_ALT, R_SPEED, R_COURSE, R_RANGE, R_H_DEV, R_DEV_AGE,
+       R_SATS, R_BAT, R_MV, R_PWR, R_UP, R_H_SIG, R_RSSI_HERE, R_RSSI_THERE, R_N };
+
+static uint16_t r_count(void)
+{
+	m17l_apps_t *a = app();
+	(void)refresh();
+	if (a != NULL)
+		t_seen = accepted(a);	// shown: the main menu and the home stop calling it new
+	return R_N;
+}
+
+static bool own_fresh(void)
+{
+	return t.pos.have && t.pos.receiver && (uint32_t)(t.now_ms - t.pos.fix_ms) <= T_OWN_FRESH_S * 1000u;
+}
+
+static bool peer_pos(void) { return t.snap.have_d1 && t.snap.d1.fix != M17L_D1_FIX_NONE; }
+
+static __attribute__((noinline)) void r_range(ui_item_t *it, sbuf_t *b)
+{
+	uint32_t m = 0;
+	uint16_t deg = 0;
+	if (!peer_pos() || t.snap.d1_stale || !own_fresh()) {
+		sb_str(b, TR(M17T_RANGE_NEED, "Needs both fixes"));
+		it->flags |= UI_ITEM_DIM;
+		return;
+	}
+	if (!m17l_geo_range(t.pos.lat_e7, t.pos.lon_e7, t.snap.d1.lat_e7, t.snap.d1.lon_e7, &m, &deg)) {
+		if (m > M17L_GEO_RANGE_MAX_M)
+			sb_str(b, TR(M17T_RANGE_FAR, "Over 500 km"));
+		else
+			unknown(it, b);
+		return;
+	}
+	// north-referenced: the bearing from true north, with its compass point. Not the radio's heading
+	sb_range(b, m, deg);
+	sb_str(b, "  ");
+	sb_u32(b, deg, 3);
+	sb_str(b, TR(M17T_DEG_TRUE, " deg T"));
+}
+
+static __attribute__((noinline)) void r_rssi(uint16_t i, ui_item_t *it, sbuf_t *b)
+{
+	if (i == R_RSSI_HERE) {
+		// this radio's measurement of the Gateway: the last sample of its last transmission
+		if (!t.lq_have || t.lq.last.rssi_last == M17L_LQ_RSSI_NONE) {
+			sb_str(b, TR(M17T_NOT_MEASURED, "Not measured"));
+			it->flags |= UI_ITEM_DIM;
+			return;
+		}
+		sb_i32(b, t.lq.last.rssi_last);
+		sb_str(b, " dBm, ");
+		sb_age(b, t.now_ms - t.lq.heard_ms);
+		return;
+	}
+	// the Gateway's measurement, as its DT1 reported it: of this radio, or of another station (named as such)
+	const m17l_dt1_t *d = &t.snap.dt1;
+	if (!t.snap.have_dt1 || d->rssi_kind == M17L_DT1_RSSI_NONE || d->rssi_dbm == M17L_DT1_RSSI_UNKNOWN) {
+		unknown(it, b);
+		return;
+	}
+	if (!t.snap.rssi_ours) {
+		sb_str(b, TR(M17T_RSSI_OTHER, "Of another station"));
+		it->flags |= UI_ITEM_DIM;
+		return;
+	}
+	sb_i32(b, d->rssi_dbm);
+	sb_str(b, " dBm");
+	if (d->rssi_age_s != M17L_DT1_UNKNOWN) {
+		sb_str(b, ", ");
+		secs_ago(b, d->rssi_age_s + t.snap.dt1_rx_age_s);
+	}
+}
+
+static __attribute__((noinline)) void r_pos(uint16_t i, ui_item_t *it, sbuf_t *b)
+{
+	const m17l_d1_rx_t *d = &t.snap.d1;
+	bool have = peer_pos();
+	switch (i) {
+	case R_POS_AGE:
+		if (!t.snap.have_d1) {
+			sb_str(b, TR(M17T_NONE_RECEIVED, "None received"));
+			it->flags |= UI_ITEM_DIM;
+			return;
+		}
+		secs_ago(b, t.snap.d1_rx_age_s);
+		if (t.snap.d1_stale) {
+			sb_str(b, TR(M17T_STALE_SUFFIX, ", stale"));
+			it->flags |= UI_ITEM_WARN;
+		}
+		return;
+	case R_FIX_AGE:
+		if (!have) {
+			sb_str(b, t.snap.have_d1 ? TR(M17T_NO_FIX, "No fix") : TR(M17T_UNKNOWN, "Unknown"));
+			it->flags |= UI_ITEM_DIM;
+		} else if (t.snap.d1_fix_age_s == M17L_RTEL_UNKNOWN) {
+			unknown(it, b);
+		} else {
+			secs_ago(b, t.snap.d1_fix_age_s);
+		}
+		return;
+	case R_LAT:
+	case R_LON:
+		if (!have) {
+			unknown(it, b);
+			return;
+		}
+		if (i == R_LAT)
+			sb_coord(b, d->lat_e7, 'N', 'S');
+		else
+			sb_coord(b, d->lon_e7, 'E', 'W');
+		if (d->fix == M17L_D1_FIX_OTHER)
+			sb_str(b, TR(M17T_NOT_GNSS, " (not GPS)"));
+		break;
+	case R_ALT:
+		if (!have || d->alt_m == M17L_D1_ALT_UNKNOWN) {
+			unknown(it, b);
+			return;
+		}
+		sb_i32(b, d->alt_m);
+		sb_str(b, " m");
+		break;
+	case R_SPEED:
+		if (!have || d->speed_cmps == M17L_D1_UNKNOWN) {
+			unknown(it, b);
+			return;
+		}
+		sb_u32(b, (d->speed_cmps * 36u + 500u) / 1000u, 1);	// cm/s -> km/h
+		sb_str(b, " km/h");
+		break;
+	case R_COURSE:
+		if (!have || d->course_cdeg == M17L_D1_UNKNOWN) {
+			unknown(it, b);
+			return;
+		}
+		sb_u32(b, (d->course_cdeg + 50u) / 100u % 360u, 3);
+		sb_str(b, TR(M17T_DEG_TRUE, " deg T"));
+		break;
+	default: return;
+	}
+	if (t.snap.d1_stale)
+		it->flags |= UI_ITEM_DIM;
+}
+
+static __attribute__((noinline)) void r_dev(uint16_t i, ui_item_t *it, sbuf_t *b)
+{
+	const m17l_dt1_t *d = &t.snap.dt1;
+	if (i == R_DEV_AGE) {
+		if (!t.snap.have_dt1) {
+			sb_str(b, TR(M17T_NONE_RECEIVED, "None received"));
+			it->flags |= UI_ITEM_DIM;
+			return;
+		}
+		secs_ago(b, t.snap.dt1_rx_age_s);
+		if (t.snap.dt1_stale) {
+			sb_str(b, TR(M17T_STALE_SUFFIX, ", stale"));
+			it->flags |= UI_ITEM_WARN;
+		}
+		return;
+	}
+	if (!t.snap.have_dt1) {
+		unknown(it, b);
+		return;
+	}
+	switch (i) {
+	case R_SATS:
+		if (d->sats == M17L_DT1_U8_UNKNOWN) {
+			unknown(it, b);
+			return;
+		}
+		sb_u32(b, d->sats, 1);
+		break;
+	case R_BAT:
+		if (d->bat_pct == M17L_DT1_U8_UNKNOWN) {
+			unknown(it, b);
+			return;
+		}
+		sb_u32(b, d->bat_pct, 1);
+		sb_str(b, " %");
+		break;
+	case R_MV:
+		if (d->bat_mv == M17L_DT1_UNKNOWN) {
+			unknown(it, b);
+			return;
+		}
+		mv_text(b, d->bat_mv);
+		break;
+	case R_PWR: {
+		const char *w = pwr_word(d->tx_power);
+		if (w == NULL) {
+			unknown(it, b);
+			return;
+		}
+		sb_str(b, w);
+		break;
+	}
+	case R_UP:
+		if (d->uptime_s == M17L_DT1_UNKNOWN) {
+			unknown(it, b);
+			return;
+		}
+		sb_u32(b, d->uptime_s / 3600u, 1);
+		sb_str(b, " h ");
+		sb_u32(b, (d->uptime_s / 60u) % 60u, 2);
+		sb_str(b, " min");
+		break;
+	default: return;
+	}
+	if (t.snap.dt1_stale)
+		it->flags |= UI_ITEM_DIM;
+}
+
+static void r_item(uint16_t i, ui_item_t *it)
+{
+	static const tr_id_t names[R_N] = { TRN(M17T_ROW_GATEWAY, "Gateway"), TRN(M17T_H_POS, "Position (reported)"),
+		TRN(M17T_R_RECEIVED, "Received"), TRN(M17T_R_FIX_AGE, "GPS fix age"), TRN(M17T_R_LAT, "Latitude"),
+		TRN(M17T_R_LON, "Longitude"), TRN(M17T_R_ALT, "Altitude"), TRN(M17T_R_SPEED, "Speed"),
+		TRN(M17T_R_COURSE, "Course"), TRN(M17T_R_RANGE, "Distance"), TRN(M17T_H_DEV, "Device (reported)"),
+		TRN(M17T_R_RECEIVED, "Received"), TRN(M17T_D_SATS, "Satellites"), TRN(M17T_D_BAT, "Battery"),
+		TRN(M17T_D_MV, "Battery voltage"), TRN(M17T_D_PWR, "TX power (set)"), TRN(M17T_D_UP, "Uptime"),
+		TRN(M17T_H_SIG, "Signal"), TRN(M17T_R_RSSI_HERE, "Local RSSI"),
+		TRN(M17T_R_RSSI_THERE, "Remote RSSI") };
+	sbuf_t b;
+	if (i >= R_N)
+		return;
+	label(it, tr(names[i]));
+	sb_init(&b, it->value, sizeof it->value);
+	switch (i) {
+	case R_STATION:
+		it->flags |= UI_ITEM_INFO;
+		if (t.snap.peer != 0) {
+			call_text(t.snap.peer, &b);
+		} else {
+			sb_str(&b, TR(M17T_NOT_SET, "Not set"));
+			it->flags |= UI_ITEM_DIM;
+		}
+		return;
+	case R_H_POS:
+	case R_H_DEV:
+	case R_H_SIG:
+		it->flags |= UI_ITEM_INFO;
+		return;
+	case R_RANGE: r_range(it, &b); return;
+	case R_RSSI_HERE:
+	case R_RSSI_THERE: r_rssi(i, it, &b); return;
+	default:
+		if (i < R_H_DEV)
+			r_pos(i, it, &b);
+		else
+			r_dev(i, it, &b);
+		return;
+	}
+}
+
+const ui_scr_def_t m17t_peer_screen = {
+	.name = "m17t-peer", .flags = SF_LIST, .prefix = TRN(M17T_ROW_PEER, "Peer information"),
+	.hint = TRN(HINT_BACK, "Back"), .count = r_count, .item = r_item, .select = read_only,
+};
+
+// ======================= Reporting statistics =======================
+enum { S_MODE, S_SHARING, S_MOVE, S_GPS, S_TOKENS, S_POS_HOUR, S_TEL_HOUR, S_LAST, S_NEXT_POS, S_NEXT_TEL, S_WHY,
+       S_RECS, S_SENT, S_N };
+
+static const char *why_word(uint8_t w)
+{
+	switch (w) {
+	case M17L_RWHY_FIRST: return TR(M17T_WHY_FIRST, "First report");
+	case M17L_RWHY_PERIODIC: return TR(M17T_WHY_PERIODIC, "Interval");
+	case M17L_RWHY_TURN: return TR(M17T_WHY_TURN, "Turn");
+	case M17L_RWHY_STOP: return TR(M17T_WHY_STOP, "Stopped");
+	case M17L_RWHY_START: return TR(M17T_WHY_START, "Started moving");
+	case M17L_RWHY_RECOVERY: return TR(M17T_WHY_RECOVERY, "GPS back");
+	default: return TR(M17T_NONE_YET, "None yet");
+	}
+}
+
+static const char *hold_word(uint8_t h)
+{
+	switch (h) {
+	case M17L_HOLD_OFF: return TR(M17T_HOLD_OFF, "Sharing is off");
+	case M17L_HOLD_MANUAL: return TR(M17T_HOLD_MANUAL, "Manual mode");
+	case M17L_HOLD_PENDING: return TR(M17T_HOLD_PENDING, "Report pending");
+	case M17L_HOLD_NO_FIX: return TR(M17T_HOLD_NO_FIX, "No GPS fix");
+	case M17L_HOLD_STALE: return TR(M17T_HOLD_STALE, "GPS fix too old");
+	case M17L_HOLD_BATTERY: return TR(M17T_HOLD_BATTERY, "Battery low");
+	case M17L_HOLD_WAIT: return TR(M17T_HOLD_WAIT, "Interval not reached");
+	case M17L_HOLD_SPACING: return TR(M17T_HOLD_SPACING, "Too soon after the last");
+	case M17L_HOLD_BUSY: return TR(M17T_HOLD_BUSY, "Channel busy");
+	case M17L_HOLD_BUDGET: return TR(M17T_HOLD_BUDGET, "Hourly limit reached");
+	default: return TR(M17T_HOLD_NONE, "Not deferred");
+	}
+}
+
+static uint16_t st_count(void) { (void)refresh(); return S_N; }
+
+static void st_item(uint16_t i, ui_item_t *it)
+{
+	static const tr_id_t names[S_N] = { TRN(M17T_S_MODE, "Transmission"), TRN(M17T_ROW_SHARING, "Location sharing"),
+		TRN(M17T_S_MOVE, "Movement"), TRN(M17T_S_GPS, "GPS for reports"), TRN(M17T_S_TOKENS, "Position tokens"),
+		TRN(M17T_S_POS_HOUR, "Positions, last hour"), TRN(M17T_S_TEL_HOUR, "Telemetry, last hour"),
+		TRN(M17T_S_LAST, "Recommended"), TRN(M17T_S_NEXT_POS, "Next position in"),
+		TRN(M17T_S_NEXT_TEL, "Next telemetry in"), TRN(M17T_S_WHY, "Deferred because"),
+		TRN(M17T_S_RECS, "Recommended"), TRN(M17T_D_SENT, "Reports sent") };
+	const m17l_rcfg_t *c = cfg();
+	const m17l_rdry_diag_t *d = &t.diag;
+	sbuf_t b;
+	if (i >= S_N || c == NULL)
+		return;
+	label(it, tr(names[i]));
+	sb_init(&b, it->value, sizeof it->value);
+	switch (i) {
+	case S_MODE:
+		sb_str(&b, TR(M17T_S_OFF_DRY, "Off (dry run)"));
+		it->flags |= UI_ITEM_WARN;
+		break;
+	case S_SHARING: sb_str(&b, share_word(c->sharing)); break;
+	case S_MOVE:
+		sb_str(&b, d->move == M17L_MOVE_VEHICLE ? TR(M17T_MOVE_VEHICLE, "Vehicle") : d->move == M17L_MOVE_WALKING ?
+		       TR(M17T_MOVE_WALKING, "Walking") : TR(M17T_MOVE_STATIONARY, "Stationary"));
+		if (!d->fix_valid)
+			it->flags |= UI_ITEM_DIM;
+		break;
+	case S_GPS:
+		if (!d->fix_valid) {
+			sb_str(&b, TR(M17T_NO_FIX, "No fix"));
+			it->flags |= UI_ITEM_DIM;
+		} else {
+			sb_str(&b, TR(M17T_VALID, "Valid"));
+			if (d->fix_age_s != M17L_RPOL_UNKNOWN) {
+				sb_str(&b, ", ");
+				secs_ago(&b, d->fix_age_s);
+			}
+		}
+		break;
+	case S_TOKENS: sb_u32(&b, d->tokens, 1); sb_str(&b, " / 20"); break;
+	case S_POS_HOUR: sb_u32(&b, d->pos_in_hour, 1); sb_str(&b, " / 120"); break;
+	case S_TEL_HOUR: sb_u32(&b, d->tel_in_hour, 1); sb_str(&b, " / 12"); break;
+	case S_LAST: sb_str(&b, why_word(d->last_why)); break;
+	case S_NEXT_POS:
+	case S_NEXT_TEL: {
+		bool on = c->sharing != M17L_SHARE_OFF && (i == S_NEXT_POS ? c->mode != M17L_RMODE_MANUAL : c->devtel);
+		uint32_t s = i == S_NEXT_POS ? d->next_pos_s : d->next_tel_s;
+		if (!on) {
+			sb_str(&b, TR(M17T_NOT_SCHEDULED, "Not scheduled"));
+			it->flags |= UI_ITEM_DIM;
+		} else if (s == 0) {
+			sb_str(&b, TR(M17T_NOW, "Now"));
+		} else {
+			sb_mmss(&b, s);
+		}
+		break;
+	}
+	case S_WHY: sb_str(&b, hold_word(d->pos_hold)); break;
+	case S_RECS:
+		sb_u32(&b, d->recs_pos, 1);
+		sb_str(&b, TR(M17T_S_POS_SHORT, " pos, "));
+		sb_u32(&b, d->recs_tel, 1);
+		sb_str(&b, TR(M17T_S_TEL_SHORT, " tel"));
+		break;
+	default:
+		sb_u32(&b, d->commits_pos + d->commits_tel, 1);	// always 0: the image cannot commit (build check)
+		break;
+	}
+}
+
+static const char *st_body(void)
+{
+	return TR(M17T_STATS_BODY, "Automatic telemetry transmission is not available in this build. These are the "
+		  "decisions the policy would make, and nothing is sent.");
+}
+
+const ui_scr_def_t m17t_stats_screen = {
+	.name = "m17t-stats", .flags = SF_LIST, .prefix = TRN(M17T_ROW_STATS, "Reporting statistics"),
+	.hint = TRN(HINT_BACK, "Back"), .count = st_count, .item = st_item, .select = read_only, .body = st_body,
+};
+
+// ======================= main menu and home =======================
+void m17t_hub_value(ui_item_t *it)
+{
+	if (peer_new()) {
+		str_copy(it->value, sizeof it->value, TR(M17T_NEW_REPORT, "New report"));
+		it->flags |= UI_ITEM_WARN;
+	}
+}
+
+uint8_t m17t_home_status(sbuf_t *b, bool empty)
+{
+	const m17l_rcfg_t *c = cfg();
+	uint8_t col = 0;
+	if (c == NULL)
+		return 0;
+	if (c->sharing != M17L_SHARE_OFF) {
+		if (!empty)
+			sb_str(b, "  ");
+		empty = false;
+		sb_str(b, TR(M17T_HOME_DRY, "Telemetry dry run"));
+		col = 1;
+	}
+	if (peer_new()) {
+		if (!empty)
+			sb_str(b, "  ");
+		sb_str(b, TR(M17T_HOME_NEW, "New peer report"));
+		col = 2;
+	}
+	return col;
+}
+#endif

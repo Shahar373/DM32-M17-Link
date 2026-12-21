@@ -137,6 +137,10 @@ CONFIG_M17LINK_HOST_TX_IDLE=y CONFIG_M17LINK_STARTUP_TONE=${M17LINK_STARTUP_TONE
 	# Experimental RC2.1 (overlay 1690, docs/rc2-1/README.md): the develop equivalent of the RC2 combined candidate
 	# (reliable + roles + DATA ONLY) plus the handheld experience: menu cleanup, per-station Link Quality, per-message
 	# reception details and the Diagnostics screen. RC1, RC2-next and the RC2 candidates stay what they are
+	# Experimental RC2.3 Phase C1 (overlay 1696, docs/rc2-3/PHASE_C1.md): Field Preview 1 (m17link-preview-rc21) plus RC2.3
+	# Phase B and its Location menu pages (Gateway, sharing, policy, Device telemetry, Peer information, statistics). DRY
+	# RUN: the build check below proves no commit and no D1 / DT1 encoder is linked. Settings in RAM only, Off at power-up
+	m17link-rc23-field) echo "$(M17LINK_RC21_EXTRA= vars m17link-preview-rc21 | sed 's/M17LINK_PROFILE=m17link-preview-rc21/M17LINK_PROFILE=m17link-rc23-field/') CONFIG_M17LINK_RC23=y" ;;
 	m17link-preview-rc21) echo "$(vars m17link-preview-reliable-roles | sed 's/M17LINK_PROFILE=m17link-preview-reliable-roles/M17LINK_PROFILE=m17link-preview-rc21/') CONFIG_M17LINK_DATAONLY=y CONFIG_M17LINK_RC21=y${M17LINK_RC21_EXTRA:+ $M17LINK_RC21_EXTRA}" ;;
 	# The same with the radio's HTTP status server kept over PPP (/status and /api/view, which the gateway, Studio and
 	# the SDK read): no web control (/ws), rigctld, SNMP, TFTP, mDNS or control station, and one TCP connection
@@ -297,6 +301,12 @@ for p in "$@"; do
 		for s in m17l_rpol_commit m17l_d1_encode m17l_dt1_encode m17l_rsrc_dt1 m17l_rsrc_d1; do
 			if echo "$nm" | grep -qx "$s"; then echo "$p: $s linked into the dry run: DO NOT USE THIS IMAGE" >&2; exit 1; fi
 		done
+		case "$v" in *CONFIG_M17LINK_RC21=y*)
+			# Phase C1: the pages are in (the menu reaches them), and they built no encoder either (checked above)
+			for s in m17t_hub_value m17t_home_status; do
+				echo "$nm" | grep -qx "$s" || { echo "$p: $s not linked" >&2; exit 1; }
+			done ;;
+		esac
 		echo "$p: RC2.3 receiver and dry-run policy linked, no commit and no D1/DT1 encoder: OK" ;;
 	*)
 		if "${TC}csky-elf-nm" "$elf" | grep -Eq " m17l_(rtel|rdry|rpol|rsrc)_"; then

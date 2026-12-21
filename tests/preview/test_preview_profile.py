@@ -36,7 +36,7 @@ def _profiles():
 
 # m17link-preview-next is the RC1 Preview plus post-RC1 fixes (docs/phase27a/HEBREW_NOTIFICATION_BUG.md)
 PREVIEW_FAMILY = ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable", "m17link-preview-reliable-dataonly", "m17link-preview-reliable-roles",
-                  "m17link-preview-rc21", "m17link-rc23-telemetry")
+                  "m17link-preview-rc21", "m17link-rc23-telemetry", "m17link-rc23-field")
 NEXT = ["CONFIG_M17LINK_OWN_M17_INBOX=y", "CONFIG_M17LINK_GW_META=y", "CONFIG_M17LINK_POSREP=y",
         "CONFIG_M17LINK_RX_HOLD=y", "CONFIG_M17LINK_HOST_TX_IDLE=y", "CONFIG_M17LINK_STARTUP_TONE=y"]
 
@@ -128,8 +128,16 @@ def test_rc23_is_roles_plus_rc23_only():
     assert sorted(set(rc) - set(ro)) == ["CONFIG_M17LINK_RC23=y", "M17LINK_PROFILE=m17link-rc23-telemetry"]
     assert sorted(set(ro) - set(rc)) == ["M17LINK_PROFILE=m17link-preview-reliable-roles"]
     for p in _profiles():
-        if p != "m17link-rc23-telemetry":
+        if p not in ("m17link-rc23-telemetry", "m17link-rc23-field"):
             assert "CONFIG_M17LINK_RC23" not in " ".join(_vars(p)), p
+
+
+def test_rc23_field_is_rc21_plus_rc23_only():
+    """RC2.3 Phase C1 (overlay 1696): Field Preview 1 (m17link-preview-rc21) plus CONFIG_M17LINK_RC23 and nothing else,
+    whatever M17LINK_RC21_EXTRA holds"""
+    fp, rf = _vars("m17link-preview-rc21"), _vars("m17link-rc23-field")
+    assert sorted(set(rf) - set(fp)) == ["CONFIG_M17LINK_RC23=y", "M17LINK_PROFILE=m17link-rc23-field"]
+    assert sorted(set(fp) - set(rf)) == ["M17LINK_PROFILE=m17link-preview-rc21"]
 
 
 def test_roles_is_a_separate_experimental_profile():
@@ -209,5 +217,5 @@ def test_rc21_is_reliable_roles_plus_dataonly_and_rc21():
     norm = [x.replace("m17link-preview-rc21", "m17link-preview-reliable-roles") for x in rc]
     assert sorted(set(norm) - set(base)) == ["CONFIG_M17LINK_DATAONLY=y", "CONFIG_M17LINK_RC21=y"]
     assert sorted(set(base) - set(norm)) == []
-    for p in PREVIEW_FAMILY[:-1]:
+    for p in [p for p in PREVIEW_FAMILY if p not in ("m17link-preview-rc21", "m17link-rc23-field")]:  # rc23-field: below
         assert "CONFIG_M17LINK_RC21" not in " ".join(_vars(p)), p

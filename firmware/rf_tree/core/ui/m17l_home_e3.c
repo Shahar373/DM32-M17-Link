@@ -57,6 +57,9 @@
 #if CONFIG_M17LINK_RC21 && CONFIG_M17LINK_ROLE
 #include "m17link/m17link_role_ui.h"	// RC2.1: the role panel (Gateway, PC / Terminal) on the home (overlay 1690)
 #endif
+#if CONFIG_M17LINK_RC23 && CONFIG_M17LINK_RC21
+#include "m17link/m17link_rc23_ui.h"	// RC2.3: telemetry words on the status line (overlay 1696)
+#endif
 uint8_t ui_m17a_unread(void);				// core/m17link/m17link_ui.c
 const char *ui_m17a_msg_status(const m17l_msg_t *m);	// the words of Sent ("delivered" only on a receipt)
 #endif
@@ -548,6 +551,12 @@ static E3_ROW int draw_status_row(const radio_view_t *v, const e3_info_t *h, int
 		if (c == ui_col.dim)
 			c = ui_col.fg;
 	}
+#endif
+#if CONFIG_M17LINK_RC23 && CONFIG_M17LINK_RC21
+	// RC2.3 (overlay 1696): "Telemetry dry run" while a sharing mode is chosen, "New peer report" until it is read
+	uint8_t tc = m17t_home_status(&b, buf[0] == '\0');
+	if (tc == 2 || (tc == 1 && c == ui_col.dim))
+		c = tc == 2 ? ui_col.warn : ui_col.fg;
 #endif
 	(void)v;
 	if (buf[0])

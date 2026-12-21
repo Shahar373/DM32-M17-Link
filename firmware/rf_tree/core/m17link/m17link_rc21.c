@@ -33,6 +33,7 @@
 #include "m17link/m17link_devdiag_ui.h"
 #include "m17link/m17link_role_ui.h"
 #include "m17link/m17link_rc21.h"
+#include "m17link/m17link_rc23_ui.h"
 
 uint8_t ui_m17a_unread(void);			// core/m17link/m17link_ui.c
 void item_num_set(ui_item_t *it, uint16_t n);	// core/ui/ui_menus.c
@@ -75,6 +76,9 @@ void m17x_hub_item(uint16_t i, ui_item_t *it)
 		break;
 	}
 	case X_MSGS: x_new(it, ui_m17a_unread()); break;
+#if CONFIG_M17LINK_RC23
+	case X_LOCATION: m17t_hub_value(it); break;	// RC2.3: a peer report not yet shown (overlay 1696)
+#endif
 	case X_ROLE: {
 		m17l_gwstat_t g;
 		if (m17r_svc_status(&g))
@@ -93,6 +97,9 @@ bool m17x_hub_select(uint16_t i)
 	case X_RADIO: ui_push(SCR_M17X_RADIO, 0); return true;
 	case X_MSGS: ui_push(SCR_M17A_CHATS, 0); return true;
 	case X_CONTACTS: ui_push(SCR_CONTACTS, 0); return true;
+#if CONFIG_M17LINK_RC23
+	case X_LOCATION: ui_push(SCR_M17T_LOC, 0); return true;	// RC2.3: the Location menu by task (overlay 1696)
+#endif
 	case X_LINKQ: ui_push(SCR_M17A_LINKQ, 0); return true;
 	case X_ROLE: m17r_open_role(); return true;
 	case X_SETTINGS: ui_push(SCR_SETTINGS, 0); return true;
