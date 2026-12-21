@@ -130,3 +130,14 @@ add_executable(test_m17l_apps_dataonly test_m17l_apps_dataonly.c ${M17L_APPS_SRC
 target_include_directories(test_m17l_apps_dataonly PRIVATE ${M17L_APPS})
 target_compile_definitions(test_m17l_apps_dataonly PRIVATE M17L_DATAONLY=1 M17L_RELIABLE=1 M17L_APPS_POSREP=1 APLM_SEEN_RETAIN_MS=120000u)
 add_test(NAME m17l_apps_dataonly_unit COMMAND test_m17l_apps_dataonly)
+
+# RC2.3 Phase A (EXPERIMENTAL, not in any firmware profile): Location D1 / device telemetry DT1 codecs, the RAM-only
+# reporting configuration and the reporting policy state machine. HOST only.
+add_executable(test_m17l_d1_dt1 test_m17l_d1_dt1.c ${PROJECT_SOURCE_DIR}/firmware/apps/m17l_d1.c
+               ${PROJECT_SOURCE_DIR}/firmware/apps/m17l_dt1.c ${PROJECT_SOURCE_DIR}/firmware/apps/m17l_rcfg.c)
+target_include_directories(test_m17l_d1_dt1 PRIVATE ${PROJECT_SOURCE_DIR}/firmware/apps)
+add_test(NAME m17l_d1_dt1_unit COMMAND test_m17l_d1_dt1)
+add_executable(test_m17l_rpol test_m17l_rpol.c ${PROJECT_SOURCE_DIR}/firmware/apps/m17l_rpol.c
+               ${PROJECT_SOURCE_DIR}/firmware/apps/m17l_rcfg.c)
+target_include_directories(test_m17l_rpol PRIVATE ${PROJECT_SOURCE_DIR}/firmware/apps)
+add_test(NAME m17l_rpol_unit COMMAND test_m17l_rpol)
