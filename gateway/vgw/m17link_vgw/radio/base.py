@@ -20,7 +20,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from typing import Awaitable, Callable, Literal
 
-FrameKind = Literal["text", "voice", "location", "ack", "raw"]
+FrameKind = Literal["text", "voice", "location", "ack", "raw", "rc23"]   # rc23: raw RC2.3 VD (gateway rc23.py)
 
 
 @dataclass

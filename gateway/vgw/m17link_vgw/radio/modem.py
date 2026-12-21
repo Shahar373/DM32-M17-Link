@@ -314,6 +314,7 @@ class M17Demodulator:
         self.vd_repeats_requested = vd_repeats     # "report": a text heard again is delivered (vd_repeat) so it is acknowledged again
         self.vd_repeats_active = "suppress"
         self.ack_rx_supported = False         # the active receiver hands over VD receipts (R-SDR-1)
+        self.rc23_rx_supported = False        # RC2.3 C3: the active receiver hands over raw v1 / D1 / DT1 (on_rc23)
         self.acks_heard = 0
         self._lsf: dict | None = None
         self._stream: _Stream | None = None
@@ -359,7 +360,7 @@ class M17Demodulator:
                     self.dec = self.rx
                 except Exception as e:  # noqa: BLE001 - any failure falls back
                     self._parts = None
-                    self.ack_rx_supported = False
+                    self.ack_rx_supported = self.rc23_rx_supported = False
                     self.rx = self.voice = self.activity = None
                     self._fallback(f"init: {e!r}")
         if self._parts is None:
@@ -380,6 +381,9 @@ class M17Demodulator:
         except (TypeError, ValueError, ImportError):
             names = set()
         self.ack_rx_supported = "on_ack" in names
+        self.rc23_rx_supported = "on_rc23" in names
+        if self.rc23_rx_supported:
+            want["on_rc23"] = self._rc23             # RC2.3 C3: raw v1 / D1 / DT1 with the LSF destination
         self.vd_repeats_active = "suppress"
         if self.ack_rx_supported:
             want["on_ack"] = self._ack
@@ -391,7 +395,7 @@ class M17Demodulator:
     def _make_baseline(self) -> None:
         from m17link_sdr.decoder import Decoder
         self._parts = None
-        self.ack_rx_supported = False
+        self.ack_rx_supported = self.rc23_rx_supported = False
         self.rx = self.voice = self.activity = None
         self.dec = Decoder(self.rate, self.offset_hz, **self._kw, **self._reliable_kw(Decoder))
 
@@ -488,6 +492,13 @@ class M17Demodulator:
         self.on_frame(RxFrame("location", r.src, location=loc | {"protocol": r.protocol, "kind": r.kind},
                               vd_id=r.vd_id, signal=self._sig(r.level_dbfs, None), rx_time=r.t_wall,
                               simulated=self.simulated, raw_id=r.id))
+
+    def _rc23(self, r) -> None:
+        """RC2.3 C3: a raw v1 / D1 / DT1 VD packet with its LSF source and destination (``m17link_sdr.decoder.Rc23Raw``).
+        Validated by the Gateway's rc23 receiver. The signal is this transmission's level (dBFS) and SNR, not dBm."""
+        self.on_frame(RxFrame("rc23", r.src, r.dst, payload=bytes(r.raw), signal=self._sig(r.level_dbfs, None),
+                              rx_time=r.t_wall, simulated=self.simulated,
+                              raw_id=f"sdr-rc23:{r.src}:{r.raw.hex()}:{r.t_wall:.3f}"))
 
     def _event(self, d: dict) -> None:
         ev = d.get("event")

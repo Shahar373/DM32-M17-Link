@@ -60,7 +60,8 @@ class LocationService:
         return g.latitude, g.longitude
 
     # ---- ingest ---------------------------------------------------------------------------------------------
-    def ingest(self, f: RxFrame) -> dict | None:
+    def ingest(self, f: RxFrame, extra: dict | None = None) -> dict | None:
+        """``extra``: further ``positions`` columns of this report (RC2.3 C3: fix_time_kind, rc23_report_id)."""
         loc = f.location or {}
         sid = f.src.upper()
         now = time.time()
@@ -100,6 +101,8 @@ class LocationService:
                "battery_pct": f.battery_pct, "rssi_dbm": f.signal.rssi_dbm, "snr_db": f.signal.snr_db,
                "source": str(loc.get("protocol") or "unknown")[:40], "out_of_order": int(ooo), "dedup_key": key,
                "simulated": int(f.simulated)}
+        if extra:
+            row.update(extra)
         if not self.db.insert("positions", row, or_ignore=True):
             self.counters["duplicates"] += 1
             return None

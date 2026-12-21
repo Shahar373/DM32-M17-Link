@@ -6,7 +6,9 @@ Conditions (each configurable, each off when its threshold is None):
 * ``stale_position``   - no new report from a station for ``stale_after_s`` (host receive time; the label says so)
 * ``lost_fix``         - a station that had a valid fix now declares ``fix_valid = False``
 * ``low_battery``      - declared battery below ``low_battery_pct`` (cleared above it + ``battery_hysteresis_pct``)
-* ``link_restored``    - a report arrives after the station was stale
+* ``fix_restored``     - a station that declared ``lost_fix`` reports a valid fix again (RC2.3 C3)
+* ``link_restored``    - a report arrives after the station was stale (communication resumed; the silence before
+                         it is NOT a confirmed disconnection: ``stale_position`` only says no report was received)
 * ``distance``         - distance between two named stations above ``distance_m`` (cleared below it minus
                          ``distance_hysteresis_m``)
 
@@ -96,11 +98,13 @@ class AlertEngine:
             prev = self._latest.get(st)
             self._emit("link_restored", st, now, silent_s=None if prev is None else now - prev.received_time)
         self._latest[st] = r
+        was_lost = ("lost_fix", st) in self._active
         if r.fix_valid is True:
             self._had_fix.add(st)
         self._set("lost_fix", st, r.fix_valid is False and st in self._had_fix, now)
-        if r.fix_valid is True:
+        if r.fix_valid is True and was_lost:
             self._active.discard(("lost_fix", st))
+            self._emit("fix_restored", st, now)
         if c.low_battery_pct is not None and r.battery_pct is not None:
             k = ("low_battery", st)
             if r.battery_pct < c.low_battery_pct:

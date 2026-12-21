@@ -5,14 +5,14 @@
 import { Link } from 'react-router-dom';
 import { API } from '../api/client';
 import { useResource } from '../api/live';
-import type { TelemetryCard, TmValue } from '../api/types';
+import type { FieldOverview as FO, TelemetryCard, TmValue } from '../api/types';
 import type { Key } from '../i18n/en';
 import { usePrefs } from '../lib/prefs';
 import { fmtBearing, fmtDateTime, fmtDist, fmtDur, fmtNum, fmtSpeed } from '../lib/format';
 import { Card, Chip, ErrorNote, Ltr } from './ui';
 import { Icon } from './Icon';
 
-export const TM_EVENTS = ['position.new', 'station.update'];
+export const TM_EVENTS = ['position.new', 'station.update', 'telemetry.rc23'];
 
 export function useTelemetry(id: string | null) {
   return useResource<TelemetryCard>(id ? `/stations/${encodeURIComponent(id)}/telemetry` : null,
@@ -38,14 +38,24 @@ function Row({ k, v, fmt, testid, text }: { k: Key; v: TmValue<number | string>;
   </>);
 }
 
-export function TelemetryCardView({ id, compact }: { id: string; compact?: boolean }) {
+/** RC2.3 C3: the configured single field handheld (``[field] station``), if any. */
+export function FieldOverview() {
+  const { t } = usePrefs();
+  const r = useResource<FO>('/telemetry/field', { events: TM_EVENTS, debounce: 1500, interval: 15000 });
+  if (!r.data) return null;
+  if (!r.data.configured || !r.data.station_id) return <Card title={t('tm.field')}><p className="text-xs text-muted" data-testid="tm-field-none">{t('tm.fieldNone')}</p></Card>;
+  return <div data-testid="tm-field-overview" className="lg:col-span-2"><TelemetryCardView id={r.data.station_id} title={`${t('tm.field')} · ${r.data.station_id}`} /></div>;
+}
+
+export function TelemetryCardView({ id, compact, title }: { id: string; compact?: boolean; title?: string }) {
   const { t, locale } = usePrefs();
   const r = useTelemetry(id);
   const c = r.data;
   const exp = (f: string) => `${API}/stations/${encodeURIComponent(id)}/telemetry/export?fmt=${f}`;
   const dur = (s: number) => fmtDur(s, t);
+  const ub = c?.fix_time_kind === 'd1_upper_bound';
   return (
-    <Card title={<span className="inline-flex items-center gap-2">{t('tm.title')}{c?.simulated && <Chip tone="sim">{t('c.simulated')}</Chip>}</span>}
+    <Card title={<span className="inline-flex items-center gap-2">{title ?? t('tm.title')}{c?.simulated && <Chip tone="sim">{t('c.simulated')}</Chip>}</span>}
       actions={!compact && <Link className="btn btn-sm" to={`/stations/${encodeURIComponent(id)}/telemetry`} data-testid="tm-open-history"><Icon name="map" size={13} />{t('tm.openHistory')}</Link>}
       className={compact ? '' : 'lg:col-span-2'}>
       <ErrorNote error={r.error} />
@@ -62,8 +72,12 @@ export function TelemetryCardView({ id, compact }: { id: string; compact?: boole
             <Row k="tm.cumulative" v={c.cumulative_distance_m} fmt={(x: number) => fmtDist(x)} testid="cumulative" />
             <Row k="tm.lastRx" v={c.last_rx_time} fmt={(x: number) => fmtDateTime(x, locale)} testid="lastrx" />
             <Row k="tm.reportAge" v={c.report_age_s} fmt={dur} testid="reportage" />
-            <Row k="tm.fixTime" v={c.fix_time} fmt={(x: number) => fmtDateTime(x, locale)} testid="fixtime" />
-            <Row k="tm.fixAge" v={c.fix_age_s} fmt={dur} testid="fixage" />
+            {c.station_name?.available && <Row k="tm.name" v={c.station_name} fmt={(x: string) => x} testid="name" text />}
+            {c.last_comm_time && <Row k="tm.lastComm" v={c.last_comm_time} fmt={(x: number) => fmtDateTime(x, locale)} testid="lastcomm" />}
+            <Row k="tm.fixTime" v={c.fix_time} fmt={(x: number) => `${ub ? '≤ ' : ''}${fmtDateTime(x, locale)}`} testid="fixtime" />
+            <Row k="tm.fixAge" v={c.fix_age_s} fmt={(x: number) => `${ub ? '≥ ' : ''}${dur(x)}`} testid="fixage" />
+            {ub && <dd className="col-span-full whitespace-normal break-words text-[11px] text-faint" data-testid="tm-fix-bound" style={{ whiteSpace: "normal" }}>{t('tm.d1Bound')}</dd>}
+            {c.fix_type && <Row k="tm.fixType" v={c.fix_type} fmt={(x: string) => t(`tm.fix.${x}` as Key)} testid="fixtype" text />}
             <Row k="tm.status" v={c.position_status} fmt={(x: string) => `${t(`pos.${x}` as Key)} · ${t(`tm.basis.${c.position_status.basis ?? 'fix_time'}` as Key)}`} testid="status" text />
             {c.no_fix_since.available && <Row k="tm.noFixSince" v={c.no_fix_since} fmt={(x: number) => fmtDateTime(x, locale)} testid="nofix" />}
             <Row k="tm.rssi" v={c.rssi_dbm} fmt={(x: number) => `${fmtNum(x)} dBm`} testid="rssi" />
@@ -71,7 +85,14 @@ export function TelemetryCardView({ id, compact }: { id: string; compact?: boole
             <Row k="tm.accuracy" v={c.accuracy_m} fmt={(x: number) => `±${fmtNum(x)} m`} testid="accuracy" />
             <Row k="tm.satellites" v={c.satellites} fmt={(x: number) => fmtNum(x)} testid="satellites" />
             <Row k="tm.battery" v={c.battery_pct} fmt={(x: number) => `${fmtNum(x)}%`} testid="battery" />
+            {c.battery_mv && <Row k="tm.batteryV" v={c.battery_mv} fmt={(x: number) => `${fmtNum(x / 1000, 2)} V`} testid="batteryv" />}
+            {c.gps_state && <Row k="tm.gps" v={c.gps_state} fmt={(x: string) => t(`tm.gps.${x}` as Key)} testid="gps" text />}
+            {c.tx_power && <Row k="tm.txPower" v={c.tx_power} fmt={(x: string) => t(`tm.pw.${x}` as Key)} testid="txpower" text />}
+            {c.uptime_s && <Row k="tm.uptime" v={c.uptime_s} fmt={(x: number) => `${c.uptime_s?.longer ? '> ' : ''}${dur(x)}`} testid="uptime" />}
+            {c.remote_rssi_dbm && <Row k="tm.remoteRssi" v={c.remote_rssi_dbm} fmt={(x: number) => `${fmtNum(x)} dBm`} testid="remoterssi" />}
+            {c.telemetry_age_s && <Row k="tm.telAge" v={c.telemetry_age_s} fmt={dur} testid="telage" />}
           </dl>
+          {c.remote_rssi_dbm && <p className="mt-1 text-[11px] text-faint" data-testid="tm-rssi-note">{t('tm.rssiNote')}</p>}
           {!compact && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
               <span className="text-xs text-muted">{t('tm.export')}:</span>

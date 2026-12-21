@@ -81,6 +81,8 @@ class Gateway:
         self.voice = VoiceService(cfg, self.db, self.bus, self.stations, self.scheduler)
         self.dataonly = DataOnlyService(cfg, self.bus)
         self.location = LocationService(cfg, self.db, self.bus, self.stations)
+        from ..rc23 import Rc23Receiver
+        self.rc23 = Rc23Receiver(self)       # RC2.3 C3: v1 / D1 / DT1 from the SDR and DM32 receive paths
         self.sysmon = SystemMonitor(cfg.gateway.data_dir)
         world = getattr(self.backend, "world", None)
         self.network = NetworkMonitor(self.db, self.bus, simulated_world=world)
@@ -223,6 +225,8 @@ class Gateway:
                 await asyncio.to_thread(self.voice.inbound, f)     # Codec 2 + ffmpeg off the event loop
             elif f.kind == "location":
                 self.location.ingest(f)
+            elif f.kind == "rc23":
+                self.rc23.ingest(f)          # validated there; never acknowledged
             elif f.kind == "ack":
                 # the backend names the message it acknowledges (DM32: the SDK's receipt for that wire id)
                 ref = f.payload.decode("ascii", "replace") if f.payload else None
@@ -381,6 +385,10 @@ class Gateway:
             await asyncio.sleep(10.0)
             m = await asyncio.to_thread(self.sysmon.sample)
             m["db_mb"] = round(self.db.size_mb(), 2)
+            try:
+                self.rc23.tick()                 # RC2.3 C3: stale-position alerts (local, mock-only)
+            except Exception:  # noqa: BLE001
+                pass
             m["queue_depth"] = self.messages.queue_depth() + self.voice.queue_depth()
             m["ws_subscribers"] = self.bus.subscribers
             self.last_metrics = m
@@ -409,6 +417,9 @@ class Gateway:
         self.db.execute("DELETE FROM message_log WHERE message_id NOT IN (SELECT id FROM messages)")
         out["positions"] = self.db.execute("DELETE FROM positions WHERE rx_time < ?",
                                            (now - r.positions_days * day,)).rowcount
+        # RC2.3 C3: the raw v1 / D1 / DT1 reports follow the positions' retention (they are its source records)
+        out["rc23_reports"] = self.db.execute("DELETE FROM rc23_reports WHERE rx_time < ?",
+                                              (now - r.positions_days * day,)).rowcount
         out["events"] = self.db.execute("DELETE FROM events WHERE at < ?", (now - r.events_days * day,)).rowcount
         self.db.execute("DELETE FROM metrics WHERE at < ?", (now - 7 * day,))
         self.db.execute("DELETE FROM connectivity WHERE at < ?", (now - 7 * day,))

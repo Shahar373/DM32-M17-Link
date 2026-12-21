@@ -897,6 +897,40 @@ test('telemetry (SIMULATION): predicted position is off by default, labelled EST
   } finally { await be.stop(); }
 });
 
+// ---- RC2.3 C3: firmware packets -> production receiver -> field card (SIMULATION) ------------------------------------
+test('RC2.3 C3 (SIMULATION): firmware D1/DT1 fill the field card; wrong destinations never do; unknown stays unknown (EN + HE)', async () => {
+  const { feed } = await import('./rc23_feed.mjs');
+  const be = await startBackend({ extra: ['--rc23-demo'] });
+  try {
+    const ga = JSON.parse(fs.readFileSync(path.join(HERE, '..', '..', '..', 'docs', 'rc2-3', 'golden', 'c2_golden_packets.json'), 'utf8'));
+    // a D1 for ANOTHER gateway and a broadcast DT1, with new ids, sent BEFORE the real traffic: both must be refused
+    const bad = [{ src: '4X1XYZ', dst: '4Z5GW', hex: ga.d1[0].hex }, { src: '4X1XYZ', dst: '@ALL', hex: ga.dt1[0].hex }];
+    await apiCall(be.base, 'POST', '/telemetry/rc23/inject', { frames: bad });
+    const n = await feed(be.base, { minutes: 30 });
+    await until(async () => ((await apiCall(be.base, 'GET', '/telemetry/rc23')).counters.frames ?? 0) >= n + 2, 'all frames received', 20000);
+    const s = await apiCall(be.base, 'GET', '/telemetry/rc23');
+    assert(s.rejected.other_gateway >= 1 && s.rejected.broadcast_directed === 1 && s.acks_sent === 0, JSON.stringify(s.rejected));
+    for (const lang of ['en', 'he']) {
+      const p = await page({ lang });
+      await p.goto(be.base + '/');
+      await p.getByTestId('tm-field-overview').waitFor();
+      const card = p.getByTestId('tm-field-overview');
+      for (const k of ['batteryv', 'txpower', 'uptime', 'telage', 'fixtime', 'fixage']) {
+        await card.getByTestId(`tm-${k}`).waitFor();
+        assert(await card.getByTestId(`tm-${k}`).getAttribute('data-available') === '1', `${lang}: ${k} available`);
+      }
+      assert((await card.getByTestId('tm-fixtime').innerText()).includes('≤'), `${lang}: D1 fix time shown as an upper bound`);
+      assert(await card.getByTestId('tm-fix-bound').count() === 1, 'the bound is explained');
+      // the DM32/SDR-less simulator measured no local RSSI for these reports: unknown, never a remote value in its place
+      assert(await card.getByTestId('tm-rssi').getAttribute('data-available') === '0', `${lang}: local RSSI unknown`);
+      assert(await card.getByTestId('tm-remoterssi').getAttribute('data-available') === '1', `${lang}: remote RSSI (tag matches)`);
+      if (lang === 'he') assert(await p.evaluate(() => document.documentElement.dir) === 'rtl', 'RTL');
+      assert(p.errors.length === 0, `page errors: ${p.errors}`);
+      await close(p);
+    }
+  } finally { await be.stop(); }
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 const only = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
 browser = await chromium.launch();

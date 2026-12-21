@@ -1,0 +1,79 @@
+{
+ "accuracy": {
+  "bat_mv_max_err": 5,
+  "bat_pct_mismatch": 0,
+  "build_to_send_delay_s": {
+   "max": 1.6,
+   "n": 300,
+   "note": "first boot only (the firmware clock restarts with the device)",
+   "p50": 1.4
+  },
+  "d1_lat_max_e7": 27,
+  "d1_lon_max_e7": 27,
+  "fix_bound_violations": 0,
+  "gps_state_mismatch": 0,
+  "sats_compared": 194,
+  "sats_mismatch": 0,
+  "v1_pos_max_e7": 0
+ },
+ "acks_sent": 0,
+ "alerts": [
+  {
+   "kind": "distance",
+   "t_rel_s": 43998
+  },
+  {
+   "kind": "stale_position",
+   "t_rel_s": 47868509
+  },
+  {
+   "kind": "stale_position",
+   "t_rel_s": 47868509
+  }
+ ],
+ "backend_tx": 0,
+ "counters": {
+  "accepted": 1534,
+  "accepted_d1": 915,
+  "accepted_dt1": 165,
+  "accepted_v1": 454,
+  "frames": 1874
+ },
+ "db_bytes_after": 5078592,
+ "db_bytes_before": 4096,
+ "db_bytes_per_stored_report": 3308.0,
+ "duplicate_records": 0,
+ "expected_for_this_gateway": 1534,
+ "extra_copies_heard": 55,
+ "firmware_packets": 1851,
+ "frames_heard": 1874,
+ "host_latency_ms": {
+  "label": "HOST (this machine, Python, SQLite on tmpfs/disk); not a Raspberry Pi measurement",
+  "max": 13.318,
+  "n": 1874,
+  "p50": 1.886,
+  "p99": 5.417
+ },
+ "host_total_processing_s": 4.77,
+ "impairments": {
+  "duplicate": 0.03,
+  "gateway_restart_after_packet": 925,
+  "loss": 0.02,
+  "seed": 23
+ },
+ "input": "docs/rc2-3/data/c2_endurance_24h.jsonl.gz",
+ "label": "SIMULATION / HOST replay of FIRMWARE-generated packets (C2 transmit stage, host harness)",
+ "lost_in_channel": 32,
+ "missing_records": 0,
+ "positions_out_of_order": 0,
+ "positions_stored": 1369,
+ "positions_upper_bound_fix_time": 915,
+ "process_maxrss_mb": 73.6,
+ "python_heap_peak_mb": 5.07,
+ "rejected": {
+  "duplicate": 44,
+  "other_gateway": 296
+ },
+ "sent": 1851,
+ "stored_reports": 1534
+}

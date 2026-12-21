@@ -157,7 +157,35 @@ class HostMessenger(Messenger):
                     self._emit("position", pos.to_dict())
             except Exception as e:  # noqa: BLE001 - observation must never break reception
                 self.last_error = f"position receiver: {type(e).__name__}: {e}"
+        if self._rc23_packet(ev):
+            return
         super()._on_event(ev)
+
+    rc23_count = 0
+
+    def _rc23_packet(self, ev) -> bool:  # noqa: ANN001
+        """RC2.3 C3: a VD packet whose header announces Directed Location D1 or Directed Device Telemetry DT1 is handed to
+        the Gateway RAW (``rc23_vd``) with the LSF source and destination, before the SDK's VD decoder, which rejects both
+        (12-byte location body, VD type 9) and counts them as bad. Legacy Location v1 keeps its existing path (``vd_in``).
+        Only when a listener is attached; nothing is acknowledged, nothing is sent. The radio's RX_META cannot be tied
+        to this packet (wrapping u8 reference), so no local RSSI is attached."""
+        if not self._listeners.get("rc23_vd") or type(ev).__name__ != "RxPacket":
+            return False
+        if ev.port != 1 or not ev.crc_ok or not ev.data or ev.data[0] != VD_RAW:
+            return False
+        from m17link.telemetry import rc23rx
+        raw = bytes(ev.data[1:])
+        if rc23rx.kind_of(raw) not in (rc23rx.D1, rc23rx.DT1):
+            return False
+        try:
+            src, dst = self._lsf_addrs(ev.lsf)
+            self.rc23_count += 1
+            self._emit("rc23_vd", {"src": decode_callsign(src) if src else "",
+                                   "dst": "@ALL" if dst == V.BROADCAST else (decode_callsign(dst) if dst else ""),
+                                   "raw": raw.hex(), "at": time.time()})
+        except Exception as e:  # noqa: BLE001 - observation must never break reception
+            self.last_error = f"rc23 observer: {type(e).__name__}: {e}"
+        return True
 
     def flush_positions(self) -> None:
         """Release a position that still waits for its RX_META (called from the pump so a quiet link does not hold it back)."""

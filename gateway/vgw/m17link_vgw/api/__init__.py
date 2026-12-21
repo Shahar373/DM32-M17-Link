@@ -32,7 +32,7 @@ from ..core.messages import MessageError
 from .. import fieldtelemetry
 from ..events import TYPES
 from ..location import LocationError
-from ..radio.base import RadioError
+from ..radio.base import RadioError, RxFrame
 from ..security import RateLimit, Sessions, TokenStore, redact
 
 COOKIE = "m17gw_session"
@@ -552,6 +552,52 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
                                "value": len(frames)})
         return {"ok": True, "simulated": True, "label": "SYNTHETIC / SIMULATION", "station": fieldtelemetry.DEMO_STATION,
                 "frames": len(frames)}
+
+    # ---- RC2.3 C3 receive side (v1 / D1 / DT1; m17link_vgw.rc23) -------------------------------------------------
+    @app.get("/api/v1/telemetry/field")
+    async def telemetry_field(_=Depends(viewer)):
+        """The single field handheld's overview card (``[field] station``); ``configured`` false without one."""
+        sid = (cfg.field.station or "").upper()
+        if not sid:
+            return {"configured": False, "station_id": None}
+        return {"configured": True, **fieldtelemetry.card(gw, sid)}
+
+    @app.get("/api/v1/telemetry/rc23")
+    async def telemetry_rc23(_=Depends(viewer)):
+        return gw.rc23.stats()
+
+    @app.get("/api/v1/telemetry/alerts")
+    async def telemetry_alerts(_=Depends(viewer)):
+        return gw.rc23.alert_list()
+
+    @app.get("/api/v1/stations/{sid}/telemetry/reports")
+    async def telemetry_reports(sid: str, kind: str | None = Query(None, pattern="^(v1|d1|dt1)$"),
+                                limit: int = Query(200, ge=1, le=5000), _=Depends(viewer)):
+        return {"schema": "m17link.telemetry.rc23.reports.v1", "station_id": sid.upper(),
+                "reports": gw.rc23.reports(sid, kind, limit)}
+
+    @app.post("/api/v1/telemetry/rc23/inject")
+    async def telemetry_rc23_inject(body: dict, u=Depends(admin)):
+        """SIMULATION ONLY: raw RC2.3 VD packets (hex) received by the simulator as ``rc23`` frames, e.g. the C2
+        firmware's golden packets. ``frames``: [{src, dst, hex, rx_time?}]."""
+        from ..radio.simulator import SimulatorBackend
+        b = gw.backend
+        if not isinstance(b, SimulatorBackend):
+            raise HTTPException(404, {"error": "not_simulated", "detail": "the radio is not the simulator"})
+        frames = body.get("frames") or []
+        if not isinstance(frames, list) or len(frames) > 500:
+            raise HTTPException(422, {"error": "bad_frames", "detail": "frames: a list of at most 500"})
+        n = 0
+        for x in frames:
+            try:
+                raw = bytes.fromhex(str(x["hex"]))
+                f = RxFrame("rc23", str(x["src"]), str(x.get("dst") or ""), payload=raw,
+                            rx_time=float(x.get("rx_time") or time.time()), simulated=True, raw_id=f"sim-rc23:{n}")
+            except (KeyError, ValueError, TypeError) as e:
+                raise HTTPException(422, {"error": "bad_frame", "detail": str(e)}) from None
+            await b.inject(f)
+            n += 1
+        return {"ok": True, "simulated": True, "label": "SIMULATION", "frames": n}
 
     # ---- maps (offline MBTiles; reuses the Station Map's reader) ------------------------------------------------
     maps = _maps(cfg)

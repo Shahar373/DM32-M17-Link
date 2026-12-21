@@ -9,6 +9,7 @@ import { StateChip, OriginBadge } from '../components/StateChip';
 import { PosChip, Battery, Signal } from '../components/station';
 import { radioTone, svcTone, svcLabel, txView, levelLabel } from '../components/StatusBar';
 import { Sparkline } from '../components/charts';
+import { FieldOverview } from '../components/Telemetry';
 import { Icon, type IconName } from '../components/Icon';
 import { cls, fmtAgo, fmtDur, fmtMB, fmtNum, fmtPct, fmtTime, fmtDist, fmtBearing } from '../lib/format';
 import type { Key } from '../i18n/en';
@@ -140,6 +141,7 @@ export function Dashboard() {
             </Link>
           ) : <Empty>{t('msg.none')}</Empty>}
         </Card>
+        <FieldOverview />
         <Card title={t('dash.lastPosition')}>
           {d.data?.last_position?.position ? (() => {
             const lp = d.data.last_position;

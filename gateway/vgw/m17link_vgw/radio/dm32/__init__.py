@@ -80,7 +80,8 @@ class Dm32SerialBackend(RadioBackend):
         self.device = {"rec": None, "wall": 0.0, "error": "", "supported": None, "polls": 0, "errors": 0, "refused": 0, "next": 0.0}
         self.DEVICE_POLL_S = 5.0
         self.role_counters = {"declared": 0, "withdrawn": 0, "errors": 0, "vd_in": 0, "vd_ack": 0, "vd_ack_late": 0,
-                              "loc_in": 0, "loc_bad": 0, "loc_dup": 0, "loc_other": 0, "debounced": 0, "dup_route": 0, "receipt_recovered": 0}
+                              "loc_in": 0, "loc_bad": 0, "loc_dup": 0, "loc_other": 0, "debounced": 0, "dup_route": 0, "receipt_recovered": 0,
+                              "loc_other_dst": 0, "rc23_in": 0}
         # Path A (docs/post-rc1/DM32_DIRECT_VOICE.md): forwarded M17 voice -> one voice message; read-only, off by default
         self.voice_rx = Dm32VoiceRx(self._voice_rx_deliver, idle_close_s=d.voice_idle_close_s, simulated=device_simulated)
         self.voice_rx_ignored = {"disabled": 0, "unsupported_firmware": 0}
@@ -115,6 +116,7 @@ class Dm32SerialBackend(RadioBackend):
         a.on("vd_in", self._on_vd_in)
         a.on("vd_ack", self._on_vd_ack)
         a.on("position", self._on_position)
+        a.on("rc23_vd", self._on_rc23_vd)
         a.on("stream_event", self._on_stream_event)
         return a
 
@@ -570,6 +572,10 @@ class Dm32SerialBackend(RadioBackend):
         if not field or str(d["peer"]).upper() != field:
             self.role_counters["loc_other"] += 1
             return
+        if not (d.get("for_us", True) or d.get("broadcast", True)):
+            # RC2.3 C3: a v1 report sent to ANOTHER station (LSF destination) is never this Gateway's field telemetry
+            self.role_counters["loc_other_dst"] += 1
+            return
         if d.get("dup"):
             self.role_counters["loc_dup"] += 1
             return
@@ -582,6 +588,18 @@ class Dm32SerialBackend(RadioBackend):
                     location={"lat": loc["latitude"], "lon": loc["longitude"], "alt_m": loc["altitude_m"], "fix_valid": True,
                               "fix_time": None, "protocol": "m17-vd-location-v1"},
                     signal=SignalReport(), rx_time=time.time(), raw_id=f"dm32loc:{d['peer']}:{d['id']}:{time.time_ns()}",
+                    simulated=self.device_simulated)
+        if self._loop and not self._loop.is_closed():
+            asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)
+
+    def _on_rc23_vd(self, d: dict) -> None:
+        """RC2.3 C3: a raw Directed Location D1 or Directed Device Telemetry DT1 packet with its LSF source and destination
+        (``hostmsg._rc23_packet``). Validated and stored by the Gateway's rc23 receiver (``m17link_vgw.rc23``), from ANY
+        source (each sender is its own identity; only the configured field station becomes the field card). No local RSSI:
+        the radio's RX_META cannot be tied to one packet."""
+        self.role_counters["rc23_in"] += 1
+        f = RxFrame("rc23", d["src"], d["dst"] or "", payload=bytes.fromhex(d["raw"]), signal=SignalReport(),
+                    rx_time=d.get("at") or time.time(), raw_id=f"dm32rc23:{d['src']}:{d['raw']}:{time.time_ns()}",
                     simulated=self.device_simulated)
         if self._loop and not self._loop.is_closed():
             asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)

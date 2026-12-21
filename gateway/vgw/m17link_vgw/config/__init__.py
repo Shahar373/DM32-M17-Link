@@ -295,6 +295,20 @@ class SimulationCfg(_M):
     reliable_owner: Literal["gateway", "none"] = "gateway"
 
 
+class TelemetryCfg(_M):
+    """RC2.3 C3 field telemetry (docs/rc2-3/PHASE_C3.md). Alerts are LOCAL and mock-only (no Telegram); the
+    dead-reckoning overlay is a simulation-only display aid, off in the map unless chosen, and never beyond
+    ``prediction_max_s`` (at most 30 s) after the fix."""
+    alerts_enabled: bool = False
+    low_battery_pct: float = Field(20.0, ge=1, le=99)
+    stale_after_s: float = Field(600.0, ge=30)
+    distance_m: float | None = Field(None, gt=0)
+    cooldown_s: float = Field(300.0, ge=0)
+    max_per_window: int = Field(10, ge=1)
+    window_s: float = Field(600.0, ge=1)
+    prediction_max_s: float = Field(30.0, gt=0, le=30)
+
+
 class AutonomyCfg(_M):
     """G16 autonomous session (docs/architecture/AUTONOMOUS_OPERATION.md). Off by default; even when enabled, a
     session starts only by an administrator's explicit activation, and never on a physical radio
@@ -339,6 +353,7 @@ class Config(_M):
     retention: RetentionCfg = RetentionCfg()
     simulation: SimulationCfg = SimulationCfg()
     autonomy: AutonomyCfg = AutonomyCfg()
+    telemetry: TelemetryCfg = TelemetryCfg()
 
     @property
     def simulated(self) -> bool:

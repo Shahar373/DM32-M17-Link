@@ -26,6 +26,7 @@ TYPES = {
     "message.state": "a message changed state",
     "station.update": "a station was created or its data changed",
     "position.new": "a new position (current or history) was stored",
+    "telemetry.rc23": "an RC2.3 v1 / D1 / DT1 report was accepted or rejected (kind, source, reason)",
     "dataonly.update": "a DATA ONLY transfer was created or changed state (simulation stage)",
     "voice.new": "a voice message was created or received",
     "voice.state": "a voice message changed state",

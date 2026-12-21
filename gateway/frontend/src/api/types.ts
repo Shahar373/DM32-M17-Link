@@ -203,7 +203,12 @@ export interface TelemetryCard {
   position_status: TmValue<string> & { basis?: string | null }; no_fix_since: TmValue;
   rssi_dbm: TmValue; snr_db: TmValue; accuracy_m: TmValue; satellites: TmValue; battery_pct: TmValue;
   protocol: string | null;
+  // RC2.3 C3 (Directed Location D1, Directed Device Telemetry DT1); absent from an older gateway
+  callsign?: string; field_station?: boolean; station_name?: TmValue<string>; last_comm_time?: TmValue;
+  fix_time_kind?: string | null; fix_type?: TmValue<string>; telemetry_age_s?: TmValue; battery_mv?: TmValue;
+  gps_state?: TmValue<string>; tx_power?: TmValue<string>; uptime_s?: TmValue; remote_rssi_dbm?: TmValue;
 }
+export interface FieldOverview extends Partial<Omit<TelemetryCard, 'station_id'>> { configured: boolean; station_id: string | null }
 export interface TelemetryPoint {
   t: number; time_basis: string; rx_time: number; lat: number; lon: number; in_track: boolean;
   distance_m: number | null; cumulative_m: number | null; rssi_dbm: number | null; snr_db: number | null;

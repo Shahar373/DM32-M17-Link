@@ -26,6 +26,7 @@ import numpy as np
 
 from m17link import core, vdata  # noqa: E402
 from m17link import location as m17loc  # noqa: E402
+from m17link.telemetry import rc23rx  # noqa: E402
 
 CS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-/."
 BROADCAST = 0xFFFFFFFFFFFF
@@ -119,6 +120,20 @@ class AckReport:
 
     def to_dict(self) -> dict:
         return dataclasses.asdict(self)
+
+
+@dataclasses.dataclass
+class Rc23Raw:
+    """RC2.3 C3: one raw VD packet (v1 / D1 / DT1 header) with what the receiver knows of it. Not validated here.
+    ``dst`` is the LSF destination (``@ALL`` for broadcast). ``level_dbfs`` is the channel level of this
+    transmission (relative to full scale, NOT a calibrated dBm RSSI)."""
+    src: str
+    dst: str
+    raw: bytes
+    t_wall: float
+    frequency_hz: float | None = None
+    level_dbfs: float | None = None
+    packet_type: int = 0
 
 
 @dataclasses.dataclass
@@ -264,7 +279,8 @@ class Decoder:
     def __init__(self, rate: float, tune_offset_hz: float, *, label: str = "LIVE", invert: bool = False,
                  frequency_hz: float | None = None, rf_detect_db: float = 10.0, on_message=None, on_event=None,
                  on_location=None, decode_location: bool = True, location_format_b: bool = False,
-                 channel_bw_hz: float = 0.0, measure_level: bool = True, on_ack=None, vd_repeats: str = "suppress"):
+                 channel_bw_hz: float = 0.0, measure_level: bool = True, on_ack=None, vd_repeats: str = "suppress",
+                 on_rc23=None):
         if vd_repeats not in ("suppress", "report"):
             raise ValueError("vd_repeats must be 'suppress' or 'report'")
         if rate < 48_000:
@@ -280,6 +296,11 @@ class Decoder:
         self.on_message, self.on_event = on_message, on_event
         self.on_location = on_location
         self.on_ack = on_ack                 # called with an AckReport for each standalone VD ACK (type 6)
+        # RC2.3 C3 (opt-in; None keeps the behaviour before C3): every VD packet whose header announces Legacy Location
+        # v1, Directed Location D1 or Directed Device Telemetry DT1 is handed over RAW with its LSF source AND
+        # destination (an Rc23Raw), unvalidated; the receiver (gateway rc23.py) validates it. Without this hook D1
+        # and DT1 are rejected here (VD type 9 / 12-byte location body) and v1 loses its LSF destination.
+        self.on_rc23 = on_rc23
         # "suppress" (default, the behaviour before contract v1.4): a VD text heard again within vdata.DEDUP_MS is dropped.
         # "report": it is delivered again with vd_repeat=True so the Gateway can acknowledge it again (a lost ACK
         # makes the sender repeat; PR #40 section 4: the receiver shows it once but acknowledges every copy).
@@ -560,6 +581,13 @@ class Decoder:
             self._accept("sms", text, body, sample)
         elif body[0] == 0x00 and len(body) > 1 and body[1] == vdata.MAGIC:
             raw = body[1:]
+            if self.on_rc23 is not None and rc23rx.kind_of(raw):
+                t = self._tx
+                self.stages.inc("rc23_raw")
+                self.on_rc23(Rc23Raw(src=t["src"], dst=t["dst"], raw=bytes(raw), t_wall=time.time(),
+                                     frequency_hz=self.frequency_hz, level_dbfs=self.level.last_dbfs,
+                                     packet_type=0))
+                return
             try:
                 m = vdata.decode(raw, self.location_format_b)
             except vdata.VDError as e:

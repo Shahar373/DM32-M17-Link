@@ -19,7 +19,7 @@ import threading
 import time
 import uuid
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 MIGRATIONS: dict[int, list[str]] = {
     1: [
@@ -146,6 +146,23 @@ MIGRATIONS: dict[int, list[str]] = {
             tx INTEGER NOT NULL DEFAULT 0, tx_failed INTEGER NOT NULL DEFAULT 0, airtime_s REAL NOT NULL DEFAULT 0,
             voice INTEGER NOT NULL DEFAULT 0, held INTEGER NOT NULL DEFAULT 0, simulated INTEGER NOT NULL DEFAULT 1,
             detail TEXT)""",
+    ],
+    6: [
+        # RC2.3 C3: every accepted Legacy Location v1 / Directed Location D1 / Directed Device Telemetry DT1 report,
+        # with the raw packet, the path it came by and what is known of its times and RSSI (m17link_vgw.rc23)
+        """CREATE TABLE rc23_reports (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, rx_time REAL NOT NULL, src TEXT NOT NULL, dst TEXT NOT NULL,
+            path TEXT NOT NULL, kind TEXT NOT NULL, vd_id INTEGER NOT NULL, crc INTEGER NOT NULL, raw TEXT NOT NULL,
+            fix_age_s REAL, fix_age_older INTEGER, fix_time_latest REAL, fields TEXT NOT NULL,
+            local_rssi_dbm REAL, local_snr_db REAL, local_level_dbfs REAL,
+            remote_rssi_dbm REAL, remote_rssi_scope TEXT, remote_rssi_age_s REAL,
+            field_station INTEGER NOT NULL DEFAULT 0, simulated INTEGER NOT NULL DEFAULT 0)""",
+        "CREATE INDEX rc23_reports_src ON rc23_reports(src, rx_time)",
+        "CREATE INDEX rc23_reports_dup ON rc23_reports(src, vd_id, crc)",
+        # how a stored position's fix_time was obtained: NULL (as before C3: the sender's or none),
+        # 'd1_upper_bound' (reception time minus the D1 fix age: the LATEST possible fix time)
+        "ALTER TABLE positions ADD COLUMN fix_time_kind TEXT",
+        "ALTER TABLE positions ADD COLUMN rc23_report_id INTEGER",
     ],
 }
 

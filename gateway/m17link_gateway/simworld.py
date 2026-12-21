@@ -96,6 +96,15 @@ class SimStation:
         lsf = make_lsf(dst, self.callsign, stream=False, data_type=1, can=self.world.can)
         self.m._client.send_full_packet(lsf, bytes([VD_RAW]) + msg.encode())
 
+    def send_raw_vd(self, raw: bytes, dst: str) -> None:
+        """SIMULATION (RC2.3 C3): the field handheld sends one VD packet given BYTE FOR BYTE (e.g. a C2 firmware golden
+        D1 / DT1 packet) as a RAW M17 packet (type 0x00) with the given LSF destination. No re-encoding."""
+        from m17link.bearer import make_lsf
+        from m17link.messenger import VD_RAW
+        self.radio.armed = True
+        lsf = make_lsf(dst, self.callsign, stream=False, data_type=1, can=self.world.can)
+        self.m._client.send_full_packet(lsf, bytes([VD_RAW]) + bytes(raw))
+
     def state_of(self, local: int) -> str:
         hm = self.m.find(local)
         return hm.state.value if hm is not None else "unknown"

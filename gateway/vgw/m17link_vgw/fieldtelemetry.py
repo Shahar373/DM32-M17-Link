@@ -84,7 +84,8 @@ def predicted(gw, sid: str, now: float | None = None) -> dict:
     now = time.time() if now is None else now
     recs = records(gw, sid)
     base = {"schema": "m17link.telemetry.predicted.v1", "station_id": sid.upper(), "now": now,
-            "label": "ESTIMATED (simulation)", "measurement": False, "horizon_s": P.HORIZON_S}
+            "label": "ESTIMATED (simulation)", "measurement": False,
+            "horizon_s": min(P.HORIZON_S, gw.cfg.telemetry.prediction_max_s)}     # RC2.3 C3: at most 30 s
     if not recs:
         return {**base, "available": False, "reason": NO_DATA, "estimated": True}
     last = max(recs, key=lambda r: (r.fix_time if r.fix_time is not None else r.received_time))
@@ -92,8 +93,11 @@ def predicted(gw, sid: str, now: float | None = None) -> dict:
     no_fix_since = gw.location.no_fix.get(sid.upper())       # a later report declared no fix: stop predicting
     if not last.has_position or (no_fix_since is not None and no_fix_since >= last.received_time):
         return {**base, "available": False, "reason": "fix_invalid", "estimated": True}
+    if age is not None and age > base["horizon_s"]:
+        return {**base, "available": False, "reason": "stale", "estimated": True, "fix_age_s": round(age, 1)}
     e = P.estimate(last.latitude, last.longitude, fix_valid=last.fix_valid, fix_age_s=age,
                    speed_mps=last.speed_mps, course_deg=last.course_deg, accuracy_m=last.accuracy_m)
+    e.pop("horizon_s", None)
     out = {**base, **e, "from": {"lat": last.latitude, "lon": last.longitude, "fix_time": last.fix_time,
                                  "message_id": last.message_id}}
     return out
@@ -160,7 +164,52 @@ def card(gw, sid: str, now: float | None = None) -> dict:
         "satellites": _v(None, "count", None, NOT_CARRIED),
         "battery_pct": _v(battery.battery_pct if battery else None, "%", "DECLARED", NOT_CARRIED),
         "protocol": last.protocol if last else None,
-    }
+    } | _rc23_card(gw, sid, now, st, latest)
+
+
+def _rc23_card(gw, sid: str, now: float, st: dict, latest: TelemetryRecord | None) -> dict:
+    """RC2.3 C3 additions (Directed Location D1, Directed Device Telemetry DT1). Each DT1 value is DECLARED by the
+    field radio at the time it BUILT the report; ``measured_age_s`` is the age of that report at this Gateway (the
+    transmission delay is not known, so it is a lower bound of the measurement's age). Missing values stay unknown."""
+    rc = getattr(gw, "rc23", None)
+    out: dict = {"callsign": sid.upper(), "field_station": sid.upper() == (gw.cfg.field.station or "").upper(),
+                 "station_name": _v(st.get("display_name") or None, None, "CONFIGURED", "not_configured"),
+                 "last_comm_time": _v(st.get("last_seen"), "s", "MEASURED", NO_DATA,
+                                      basis="any reception from this callsign")}
+    if rc is None:
+        return out
+    pos_row = None
+    if latest and latest.message_id and latest.message_id.startswith("pos:"):
+        pos_row = gw.db.one("SELECT fix_time_kind, rc23_report_id FROM positions WHERE id=?",
+                            (int(latest.message_id[4:]),))
+    kind = (pos_row or {}).get("fix_time_kind")
+    out["fix_time_kind"] = kind                     # None: the sender's (or no) fix time; d1_upper_bound: rx - age
+    d1 = rc.latest(sid, "d1")
+    out["fix_type"] = _v(d1["fields"]["fix"] if d1 else None, None, "DECLARED", NOT_CARRIED if latest else NO_DATA,
+                         report_id=d1["id"] if d1 else None)
+    dt = rc.latest(sid, "dt1")
+    if not dt:
+        why = NO_DATA
+        for k in ("battery_mv", "gps_state", "tx_power", "uptime_s", "remote_rssi_dbm", "telemetry_age_s"):
+            out[k] = _v(None, None, None, why)
+        return out
+    f, age = dt["fields"], _r(now - dt["rx_time"])
+    m = {"measured_at_rx": dt["rx_time"], "measured_age_s": age, "report_id": dt["id"]}
+    out["telemetry_age_s"] = _v(age, "s", "DERIVED", NO_DATA, basis="dt1_received_time")
+    out["satellites"] = _v(f["satellites"], "count", "DECLARED", "not_reported", **m)
+    out["battery_pct"] = _v(f["battery_pct"], "%", "DECLARED", "not_reported", **m)
+    out["battery_mv"] = _v(f["battery_mv"], "mV", "DECLARED", "not_reported", **m)
+    out["gps_state"] = _v(f["gps"], None, "DECLARED", "not_reported", **m)
+    out["tx_power"] = _v(f["tx_power"], None, "DECLARED", "not_reported", basis="configured_level", **m)
+    out["uptime_s"] = _v(f["uptime_s"], "s", "DECLARED", "not_reported", longer=f["uptime_longer"],
+                         basis="at_report_build", **m)
+    scope = dt["remote_rssi_scope"]
+    mine = scope == "this_gateway"
+    out["remote_rssi_dbm"] = _v(dt["remote_rssi_dbm"] if mine else None, "dBm", "REMOTE",
+                                "rssi_not_this_gateway" if scope else "not_reported", scope=scope,
+                                kind=f["rssi_kind"], age_at_build_s=f["rssi_age_s"], age_older=f["rssi_age_older"],
+                                tag_note="16-bit tag, not authentication; may collide", **m)
+    return out
 
 
 def history(gw, sid: str, limit: int = 5000) -> dict:
@@ -169,6 +218,8 @@ def history(gw, sid: str, limit: int = 5000) -> dict:
     ts = track_summary(recs)
     steps = {(t, la, lo): d for t, la, lo, d in ts.segments}
     g = _gw_record(gw)
+    kinds = {f"pos:{r['id']}": r["fix_time_kind"] for r in gw.db.all(
+        "SELECT id, fix_time_kind FROM positions WHERE station_id=? AND fix_time_kind IS NOT NULL", (sid.upper(),))}
     pts, cum = [], 0.0
     seen = set()
     for r in sorted((r for r in recs if r.usable_position),
@@ -180,7 +231,9 @@ def history(gw, sid: str, limit: int = 5000) -> dict:
         key = (t, r.latitude, r.longitude)
         cum += steps.get(key, 0.0)
         rel = relative(g, r) if g else None
-        pts.append({"t": t, "time_basis": "fix_time" if r.fix_time is not None else "received_time",
+        pts.append({"t": t, "time_basis": ("fix_time_upper_bound" if kinds.get(r.message_id) == "d1_upper_bound"
+                                           else "fix_time") if r.fix_time is not None else "received_time",
+                    "location_kind": "reported",
                     "rx_time": r.received_time, "lat": r.latitude, "lon": r.longitude,
                     "in_track": key in steps,
                     "distance_m": _r(rel.distance_m) if rel else None, "cumulative_m": _r(cum),
@@ -200,6 +253,12 @@ def link_quality(gw, sid: str) -> dict:
         h.add_record(r)
     out = h.map_points("local", sid.upper())
     out["refused_without_measurement"] = h.refused
+    # RC2.3 C3: the field radio's REMOTE measurements (DT1). Kept apart from the local points and never placed on the
+    # map: a DT1 carries no position, and no coverage is inferred where nothing was measured.
+    rc = getattr(gw, "rc23", None)
+    out["remote"] = [{"t": r["rx_time"], "rssi_dbm": r["remote_rssi_dbm"], "scope": r["remote_rssi_scope"],
+                      "age_at_build_s": r["remote_rssi_age_s"], "report_id": r["id"], "map_position": None}
+                     for r in (rc.reports(sid, "dt1") if rc else []) if r["remote_rssi_dbm"] is not None][::-1]
     return out
 
 

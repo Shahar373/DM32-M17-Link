@@ -119,6 +119,10 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--telemetry-demo", action="store_true",
                    help="RC2.2 SIMULATION: one field handheld (N0FIELD), no automatic traffic; "
                         "POST /api/v1/telemetry/demo injects the synthetic route")
+    s.add_argument("--rc23-demo", action="store_true",
+                   help="RC2.3 C3 SIMULATION: gateway 4X1ABC at an explicitly configured stationary position, one "
+                        "field handheld 4X1XYZ, local mock alerts; POST /api/v1/telemetry/rc23/inject receives raw "
+                        "firmware packets (docs/rc2-3/golden)")
     s.add_argument("--dm32", action="store_true",
                    help="SIMULATION of the DM32 backend: the real DM32 adapter over the Phase 10 virtual radio (stations 4X1ABC, 4X5DEF)")
     s.add_argument("--dm32-fw", choices=["plain", "reliable", "roles"], default="plain",
@@ -160,6 +164,10 @@ def main(argv: list[str] | None = None) -> int:
             over["simulation"]["enforce_arming"] = False
         if a.telemetry_demo:
             over["field"] = {"station": "N0FIELD"}
+        if a.rc23_demo:
+            over["gateway"] |= {"callsign": "4X1ABC", "latitude": 32.0790, "longitude": 34.7700}
+            over["field"] = {"station": "4X1XYZ"}
+            over["telemetry"] = {"alerts_enabled": True, "distance_m": 2000.0}
         cfg = load(demo_config_path(), over)
         if a.auth:
             tok = _tokens(cfg).create("sim-admin", "admin")
@@ -167,7 +175,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"M17Link Gateway SIMULATION on http://{cfg.server.host}:{cfg.server.port}/  (Ctrl+C to stop)")
         print("No radio, no RF, no Internet and no Telegram credentials are used.")
         return serve(cfg, static_dir=a.static, simulated_dm32=a.dm32, dm32_fw=a.dm32_fw,
-                     quiet_sim=a.telemetry_demo)
+                     quiet_sim=a.telemetry_demo or a.rc23_demo)
     if a.cmd == "check-config":
         try:
             cfg = load(a.config)
