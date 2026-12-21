@@ -176,6 +176,11 @@ static M17L_NOINLINE void pr_tick(m17l_apps_t *a, uint32_t now)
     m17l_apps_posrep_t *p = &a->pr;
     bool share = a->msgr.set.share_location;
     bool on = share && (p->every != 0u || p->move != 0u);
+#if M17L_RC23_TX
+    /* one automatic path at a time: while RC2.3 sharing is chosen, the legacy automatic report stays quiet */
+    if (m17l_rcfg_dst(&a->rc23.dry.pol.cfg) != 0u)
+        on = false;
+#endif
     if (!on) {
         p->tx_prev = false;
         if (p->active || p->last != M17L_POSREP_DISABLED || (!share && p->r.have_last))
@@ -232,6 +237,9 @@ void m17l_apps_init(m17l_apps_t *a, const m17l_apps_ops_t *ops)
 #if M17L_RC23
     m17l_rdry_init(&a->rc23.dry, a_now(a));      /* sharing OFF, empty bucket, after every start */
     m17l_rtel_init(&a->rc23.rx);                 /* no peer */
+#endif
+#if M17L_RC23_TX
+    m17l_rtx_init(&a->rc23.tx);                  /* disarmed */
 #endif
 #if !M17L_APPS_NO_PERSIST
     if (a->ops.load != NULL) {
@@ -454,6 +462,17 @@ void m17l_apps_flush(m17l_apps_t *a)
 
 #if M17L_RC23
 #define RC23_CHECK_MS 1000u
+#if M17L_RC23_TX
+/* The packet slot as the messenger's location report uses it: M17 packet type 0x00 */
+static uint32_t rc23_send(void *c, uint64_t dst, const uint8_t *d, size_t n)
+{
+    m17l_apps_t *a = c;
+    uint32_t tok = a->ops.send_packet != NULL ? a->ops.send_packet(a->ops.ctx, dst, 0x00, d, n) : 0u;
+    if (tok != 0u)
+        a->msgr.c.tx_packets++;
+    return tok;
+}
+#endif
 /* Once a second, on its own frame (not under the messenger's): read the inputs, run the policy in dry run. Nothing
  * is built, queued or sent. busy: the radio cannot start a transmission of its own, or a message is pending */
 static M17L_NOINLINE void rc23_tick(m17l_apps_t *a, uint32_t now)
@@ -474,10 +493,27 @@ static M17L_NOINLINE void rc23_tick(m17l_apps_t *a, uint32_t now)
 #if M17L_RELIABLE
     busy = busy || m17l_msgr_reliable_busy(&a->msgr);
 #endif
+#if M17L_DATAONLY
+    busy = busy || a->dataonly.ack_len != 0u || a->dataonly.tok != 0u;     /* an acknowledgement goes first */
+#endif
+#if M17L_APPS_POSREP
+    busy = busy || a->pr.tok != 0u;              /* a legacy report (manual) still in the slot */
+#endif
     a->rc23.uptime_s = m17l_rsrc_uptime_s(&a->rc23.up, now);
     m17l_rpol_in_t in;
     m17l_rsrc_rpol_in(&pos, &dev, now, busy, &in);
+#if M17L_RC23_TX
+    bool able = a->ops.rc23_tx_able != NULL && a->ops.rc23_tx_able(a->ops.ctx) && a_own(a) != 0u;
+    uint16_t caps = M17L_DT1_CAP_LOC_V1 | M17L_DT1_CAP_LOC_D1 | M17L_DT1_CAP_POSREP | M17L_DT1_CAP_DT1 |
+                    M17L_DT1_CAP_TEXT | M17L_DT1_CAP_VOICE | (pos.gps_on ? M17L_DT1_CAP_GNSS : 0u);
+#if M17L_RELIABLE
+    caps |= M17L_DT1_CAP_ACK;
+#endif
+    m17l_rtx_ops_t o = { rc23_send, a, &a->msgr.next_wire, caps };
+    m17l_rtx_step(&a->rc23.tx, &a->rc23.dry, &in, able, &pos, &dev, a->rc23.uptime_s, &o);
+#else
     m17l_rdry_step(&a->rc23.dry, &in);
+#endif
 }
 
 const m17l_rdry_t *m17l_apps_rc23_dry(const m17l_apps_t *a) { return &a->rc23.dry; }
@@ -488,8 +524,26 @@ int m17l_apps_rc23_set_cfg(m17l_apps_t *a, const m17l_rcfg_t *cfg)
     int e = m17l_rdry_set_cfg(&a->rc23.dry, cfg);
     if (e == M17L_RPOL_OK)
         m17l_rtel_set_peer(&a->rc23.rx, cfg->gateway);
+#if M17L_RC23_TX
+    if (e == M17L_RPOL_OK && a->rc23.tx.armed_dst != m17l_rcfg_dst(cfg))
+        m17l_rtx_arm(&a->rc23.tx, 0);            /* a new destination needs the operator's confirmation again */
+#endif
     return e;
 }
+#if M17L_RC23_TX
+void m17l_apps_rc23_arm(m17l_apps_t *a, bool on)
+{
+    if (on) {
+        m17l_rtx_arm(&a->rc23.tx, m17l_rcfg_dst(&a->rc23.dry.pol.cfg));
+        return;
+    }
+    m17l_rcfg_t c = a->rc23.dry.pol.cfg;
+    c.sharing = M17L_SHARE_OFF;
+    (void)m17l_apps_rc23_set_cfg(a, &c);
+    m17l_rtx_arm(&a->rc23.tx, 0);
+}
+const m17l_rtx_t *m17l_apps_rc23_tx(const m17l_apps_t *a) { return &a->rc23.tx; }
+#endif
 #endif
 
 void m17l_apps_poll(m17l_apps_t *a)
@@ -530,6 +584,11 @@ void m17l_apps_poll(m17l_apps_t *a)
         if (a->pr.tok != 0u && tok == a->pr.tok)
             pr_result(a, sent, now);
         else
+#endif
+#if M17L_RC23_TX
+        if (m17l_rtx_result(&a->rc23.tx, &a->rc23.dry, tok, sent, now)) {
+            /* the report's verdict: the allowance is used only when the radio says SENT */
+        } else
 #endif
         {
             m17l_msgr_tx_result(&a->msgr, tok, sent);     /* a failure's reason: the msgr asks a_why */
@@ -664,7 +723,19 @@ static M17L_NOINLINE void rc23_view_dry(const m17l_apps_t *a, m17l_kv_fn kv, voi
     static const char *const move[] = { "stationary", "walking", "vehicle" };
     m17l_rdry_diag_t d;
     m17l_rdry_diag(&a->rc23.dry, &d);
+#if M17L_RC23_TX
+    kv(ctx, "rc23.mode", "tx");
+    const m17l_rtx_t *t = &a->rc23.tx;
+    kv(ctx, "rc23.armed", t->armed_dst != 0u ? "1" : "0");
+    kvu(kv, ctx, "rc23.tx_state", t->state);
+    kvu(kv, ctx, "rc23.sent_pos", t->c.sent[M17L_RPOL_POS]);
+    kvu(kv, ctx, "rc23.sent_tel", t->c.sent[M17L_RPOL_TEL]);
+    kvu(kv, ctx, "rc23.failed", t->c.failed[0] + t->c.failed[1]);
+    kvu(kv, ctx, "rc23.refused", t->c.refused[0] + t->c.refused[1]);
+    kvu(kv, ctx, "rc23.acct_errors", t->c.acct_errors);
+#else
     kv(ctx, "rc23.mode", "dry_run");
+#endif
     kv(ctx, "rc23.sharing", d.sharing ? "1" : "0");
     kv(ctx, "rc23.rec", d.why < 7u ? why[d.why] : "?");
     kv(ctx, "rc23.hold", d.pos_hold < 11u ? hold[d.pos_hold] : "?");

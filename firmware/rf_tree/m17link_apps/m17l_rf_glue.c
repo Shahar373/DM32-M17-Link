@@ -283,6 +283,17 @@ static __attribute__((noinline)) void rc23_inputs(void *ctx, m17l_rsrc_pos_t *po
 	}
 	*radio_free = p_tx_ok(NULL);
 }
+#if CONFIG_M17LINK_RC23_TX
+// RC2.3 Phase C2: may this radio send reports on this channel at all (the lasting part of p_tx_ok: an M17 channel that
+// is not receive-only, no TX inhibit, an own address)? Whether it is free this second is p_tx_ok, via rc23_inputs.
+// Every report still goes through radio_req_m17_packet_send and the radio core's own TX guard, CSMA and slot checks
+static bool rc23_tx_able(void *ctx)
+{
+	(void)ctx;
+	const radio_view_t *v = ui_view();
+	return v->ch.mode == RADIO_MODE_M17 && !v->ch.rx_only && !m17link_tx_inhibited(v->ch.rx_only) && g_own(NULL) != 0;
+}
+#endif
 #endif
 
 static bool g_battery(void *ctx, m17l_vd_battery_t *out)
@@ -538,6 +549,9 @@ static __attribute__((noinline)) void apps_start(void)
 #endif
 #if CONFIG_M17LINK_RC23
 	o.rc23_inputs = rc23_inputs;
+#endif
+#if CONFIG_M17LINK_RC23_TX
+	o.rc23_tx_able = rc23_tx_able;
 #endif
 #if CONFIG_M17LINK_SCOPE
 	o.scope.tune_rx = s_tune;

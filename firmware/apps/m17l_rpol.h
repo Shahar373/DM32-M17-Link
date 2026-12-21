@@ -123,6 +123,10 @@ int m17l_rpol_set_cfg(m17l_rpol_t *p, const m17l_rcfg_t *cfg);
 void m17l_rpol_check(m17l_rpol_t *p, const m17l_rpol_in_t *in, m17l_rpol_rec_t *rec);
 /* The report recommended last was sent (POS, TEL) or a manual report was sent (MANUAL: no automatic allowance). */
 int m17l_rpol_commit(m17l_rpol_t *p, uint8_t kind, uint32_t now_ms);
+/* RC2.3 Phase C2: a report the radio had already taken was sent after a configuration change cleared its
+ * recommendation (m17l_rpol_set_cfg). It was on air, so it uses the allowance (POS / TEL) like a commit, but the report
+ * state (interval, turn, the "first report" of the new destination) is left as the configuration change set it. */
+int m17l_rpol_charge(m17l_rpol_t *p, uint8_t kind, uint32_t now_ms);
 /* The report recommended last was not sent: nothing is consumed, its reason stays (it is recommended again). */
 void m17l_rpol_cancel(m17l_rpol_t *p, uint8_t kind);
 /* May a manual position report go now (fresh fix, >= 5 s after the last report)? Uses no automatic allowance. */

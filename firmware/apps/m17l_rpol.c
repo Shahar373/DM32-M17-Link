@@ -224,7 +224,11 @@ static bool telemetry(m17l_rpol_t *p, const m17l_rpol_in_t *in, uint8_t *hold)
 {
     const m17l_rcfg_t *c = &p->cfg;
     bool reduce = c->lowbat == M17L_LOWBAT_REDUCE;
-    if (m17l_rcfg_dst(c) == 0 || !c->devtel) { *hold = M17L_HOLD_OFF; return false; }
+    /* DT1 goes to the configured Gateway only (Phase C2): legacy radios drop it and it names the Gateway's tag */
+    if (c->sharing != M17L_SHARE_DIRECTED || m17l_rcfg_dst(c) == 0 || !c->devtel) {
+        *hold = M17L_HOLD_OFF;
+        return false;
+    }
     if (p->pend_tel) { *hold = M17L_HOLD_PENDING; return false; }
     if (reduce && in->battery == M17L_BAT_CRITICAL) { *hold = M17L_HOLD_BATTERY; return false; }
     uint32_t k = reduce && in->battery == M17L_BAT_LOW ? 2u : 1u;
@@ -308,6 +312,33 @@ int m17l_rpol_commit(m17l_rpol_t *p, uint8_t kind, uint32_t now_ms)
     default:
         return M17L_RPOL_E_ARG;
     }
+}
+
+int m17l_rpol_charge(m17l_rpol_t *p, uint8_t kind, uint32_t now_ms)
+{
+    if (p == NULL)
+        return M17L_RPOL_E_ARG;
+    tick(p, now_ms);
+    if (kind == M17L_RPOL_POS) {
+        /* the bucket may be short by then: the transmission happened, so the rolling hour counts it and the bucket
+           goes no lower than empty (credit is unsigned) */
+        p->credit_ms = p->credit_ms >= M17L_RPOL_REFILL_MS ? p->credit_ms - M17L_RPOL_REFILL_MS : 0u;
+        if (p->pos_n >= M17L_RPOL_POS_PER_HOUR)
+            return M17L_RPOL_E_BUDGET;   /* cannot happen: it was allowed when recommended and windows only empty */
+        ring_add(p->pos_t, M17L_RPOL_POS_PER_HOUR, p->pos_head, &p->pos_n, p->mono_s);
+        p->commits_pos++;
+        return M17L_RPOL_OK;
+    }
+    if (kind == M17L_RPOL_TEL) {
+        if (p->tel_n >= M17L_RPOL_TEL_PER_HOUR)
+            return M17L_RPOL_E_BUDGET;
+        ring_add(p->tel_t, M17L_RPOL_TEL_PER_HOUR, p->tel_head, &p->tel_n, p->mono_s);
+        p->commits_tel++;
+        p->have_tel = true;
+        p->tel_last_s = p->mono_s;
+        return M17L_RPOL_OK;
+    }
+    return M17L_RPOL_E_ARG;
 }
 
 void m17l_rpol_cancel(m17l_rpol_t *p, uint8_t kind)

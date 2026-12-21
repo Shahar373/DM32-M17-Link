@@ -52,6 +52,9 @@ static struct {
 	uint64_t own;
 } t;
 static uint32_t t_seen;		// the receiver's accepted-report count the Peer page last showed
+#if CONFIG_M17LINK_RC23_TX
+static uint8_t k_share;		// the confirmation page: 0 a Gateway; M17L_SHARE_DIRECTED / _BROADCAST start sharing
+#endif
 
 static m17l_apps_t *app(void) { return m17l_rf_apps(); }
 
@@ -146,6 +149,55 @@ static void set_gateway(uint64_t addr)
 
 static void read_only(uint16_t i, bool hold) { (void)i; (void)hold; }	// a page to read
 
+#if CONFIG_M17LINK_RC23_TX
+// Phase C2: the transmit stage's state as the operator sees it. A destination the operator has not confirmed (after
+// a change of Gateway or sharing mode) shows as such at once, before the next check updates the stage
+static uint8_t tx_state(void)
+{
+	m17l_apps_t *a = app();
+	const m17l_rcfg_t *c = cfg();
+	if (a == NULL || c == NULL || m17l_rcfg_dst(c) == 0)
+		return M17L_RTX_OFF;
+	const m17l_rtx_t *x = m17l_apps_rc23_tx(a);
+	return x->armed_dst != m17l_rcfg_dst(c) ? (uint8_t)M17L_RTX_CONFIRM : x->state;
+}
+
+static const char *tx_word(uint8_t st)
+{
+	switch (st) {
+	case M17L_RTX_CONFIRM: return TR(M17T_TX_CONFIRM, "Not confirmed");
+	case M17L_RTX_UNAVAILABLE: return TR(M17T_TX_UNAVAILABLE, "Unavailable");
+	case M17L_RTX_SENDING: return TR(M17T_TX_SENDING, "Sending");
+	case M17L_RTX_WAIT_GPS: return TR(M17T_TX_WAIT_GPS, "Waiting for GPS");
+	case M17L_RTX_DEFER_BUSY: return TR(M17T_TX_DEFER_BUSY, "Deferred: channel");
+	case M17L_RTX_DEFER_BUDGET: return TR(M17T_TX_DEFER_BUDGET, "Deferred: limit");
+	case M17L_RTX_BATTERY: return TR(M17T_HOLD_BATTERY, "Battery low");
+	case M17L_RTX_ON: return TR(M17T_ON, "On");
+	default: return TR(M17T_OFF, "Off");
+	}
+}
+
+// "Directed 2m ago" / "None yet": the last report the radio confirmed sent (RADIO_M17_MSG_TX_SENT)
+static void last_ok(sbuf_t *b)
+{
+	m17l_apps_t *a = app();
+	const m17l_rtx_t *x = a != NULL ? m17l_apps_rc23_tx(a) : NULL;
+	uint8_t k = 0xFF;
+	if (x != NULL && x->have_ok[M17L_RPOL_POS])
+		k = M17L_RPOL_POS;
+	if (x != NULL && x->have_ok[M17L_RPOL_TEL] && (k == 0xFF ||
+	    t.now_ms - x->ok_ms[M17L_RPOL_TEL] < t.now_ms - x->ok_ms[M17L_RPOL_POS]))
+		k = M17L_RPOL_TEL;
+	if (k == 0xFF) {
+		sb_str(b, TR(M17T_NONE_YET, "None yet"));
+		return;
+	}
+	sb_str(b, k == M17L_RPOL_TEL ? "DT1 " : x->ok_dst[k] == 0xFFFFFFFFFFFFull ? "v1 " :
+	       x->ok_fmt == M17L_LOCFMT_D1 ? "D1 " : "v1 ");
+	sb_age(b, t.now_ms - x->ok_ms[k]);
+}
+#endif
+
 // ======================= Location =======================
 enum { L_POS, L_GPS, L_GW, L_SHARE, L_POLICY, L_DEV, L_PEER, L_STATS, L_N };
 
@@ -191,6 +243,12 @@ static void l_item(uint16_t i, ui_item_t *it)
 	case L_SHARE:
 		if (c != NULL) {
 			sb_str(&b, share_word(c->sharing));
+#if CONFIG_M17LINK_RC23_TX
+			if (c->sharing != M17L_SHARE_OFF && tx_state() != M17L_RTX_ON) {
+				sb_str(&b, ", ");
+				sb_str(&b, tx_word(tx_state()));
+			}
+#endif
 			if (c->sharing != M17L_SHARE_OFF)
 				it->flags |= UI_ITEM_WARN;
 		}
@@ -205,7 +263,11 @@ static void l_item(uint16_t i, ui_item_t *it)
 			it->flags |= UI_ITEM_WARN;
 		}
 		break;
+#if CONFIG_M17LINK_RC23_TX
+	case L_STATS: last_ok(&b); break;
+#else
 	case L_STATS: sb_str(&b, TR(M17T_DRY_RUN, "Dry run")); break;
+#endif
 	default: break;
 	}
 }
@@ -414,6 +476,9 @@ static void pick_select(uint16_t i, bool hold)
 		return;
 	}
 	pick_chosen = pick_addr[i];	// a station heard is only a candidate: the operator confirms it
+#if CONFIG_M17LINK_RC23_TX
+	k_share = 0;
+#endif
 	ui_push(SCR_M17T_CONFIRM, 0);
 }
 
@@ -428,14 +493,25 @@ const ui_scr_def_t m17t_pick_screen = {
 	.count = pick_count, .item = pick_item, .select = pick_select, .enter = pick_enter, .title = pick_title,
 };
 
-// ---- confirm a recent station ----
+// ---- confirm a recent station (and, Phase C2, a sharing mode) ----
 enum { K_YES, K_NO, K_N };
+#if CONFIG_M17LINK_RC23_TX
+static char k_body[240];
+#else
 static char k_body[120];
+#endif
 
 static uint16_t k_count(void) { return K_N; }
 
 static void k_item(uint16_t i, ui_item_t *it)
 {
+#if CONFIG_M17LINK_RC23_TX
+	if (k_share != 0 && i == K_YES) {
+		label(it, k_share == M17L_SHARE_BROADCAST ? TR(M17T_CONFIRM_BCAST_YES, "Share with everyone") :
+		      TR(M17T_CONFIRM_SHARE_YES, "Start sharing"));
+		return;
+	}
+#endif
 	label(it, i == K_YES ? TR(M17T_CONFIRM_YES, "Use as Gateway") : TR(M17T_CONFIRM_NO, "Cancel"));
 }
 
@@ -445,6 +521,20 @@ static void k_select(uint16_t i, bool hold)
 	ui_pop();	// the confirmation
 	if (i != K_YES)
 		return;
+#if CONFIG_M17LINK_RC23_TX
+	if (k_share != 0) {	// the operator's explicit action: this mode, to the destination shown, until Off or restart
+		const m17l_rcfg_t *now = cfg();
+		if (now == NULL)
+			return;
+		m17l_rcfg_t c = *now;
+		c.sharing = k_share;
+		if (apply(&c)) {
+			m17l_apps_rc23_arm(app(), true);
+			ui_toast(TR(M17T_TOAST_SHARING, "Location sharing on"));
+		}
+		return;
+	}
+#endif
 	ui_pop();	// the list
 	set_gateway(pick_chosen);
 }
@@ -453,14 +543,41 @@ static const char *k_bodyf(void)
 {
 	sbuf_t b;
 	sb_init(&b, k_body, sizeof k_body);
+#if CONFIG_M17LINK_RC23_TX
+	if (k_share == M17L_SHARE_BROADCAST) {
+		sb_str(&b, TR(M17T_CONFIRM_BCAST, "Send this radio's position to every station automatically, as "
+			      "Location v1. Reports are not encrypted. Off after every restart."));
+		return k_body;
+	}
+	if (k_share == M17L_SHARE_DIRECTED) {
+		const m17l_rcfg_t *c = cfg();
+		sb_str(&b, TR(M17T_CONFIRM_DIRECTED, "Send this radio's position and telemetry automatically to"));
+		sb_chr(&b, ' ');
+		call_text(c != NULL ? c->gateway : 0, &b);
+		sb_str(&b, TR(M17T_CONFIRM_NOT_ENC, ". Directed reports are not encrypted: any M17 receiver can read them. "
+			      "Off after every restart."));
+		return k_body;
+	}
+#endif
 	sb_str(&b, TR(M17T_CONFIRM_BODY, "Use this station as the Gateway?"));
 	sb_chr(&b, ' ');
 	call_text(pick_chosen, &b);
 	return k_body;
 }
 
+#if CONFIG_M17LINK_RC23_TX
+static const char *k_title(void)
+{
+	return k_share != 0 ? TR(M17T_ROW_SHARING, "Location sharing") : TR(M17T_ROW_GATEWAY, "Gateway");
+}
+#endif
+
 const ui_scr_def_t m17t_confirm_screen = {
+#if CONFIG_M17LINK_RC23_TX
+	.name = "m17t-confirm", .flags = SF_LIST, .prefix = TR_NONE, .title = k_title,
+#else
 	.name = "m17t-confirm", .flags = SF_LIST, .prefix = TRN(M17T_ROW_GATEWAY, "Gateway"),
+#endif
 	.hint = TRN(HINT_OK_CHOOSE_BACK_CANCELS, "OK choose  Back cancel"), .count = k_count, .item = k_item,
 	.select = k_select, .body = k_bodyf,
 };
@@ -476,6 +593,12 @@ static void s_item(uint16_t i, ui_item_t *it)
 	if (i >= 3)
 		return;
 	label(it, tr(names[i]));
+#if CONFIG_M17LINK_RC23_TX
+	if (c != NULL && c->sharing == i && i != M17L_SHARE_OFF && tx_state() == M17L_RTX_CONFIRM) {
+		str_copy(it->value, sizeof it->value, TR(M17T_TX_CONFIRM, "Not confirmed"));
+		it->flags |= UI_ITEM_WARN;
+	} else
+#endif
 	if (c != NULL && c->sharing == i)
 		str_copy(it->value, sizeof it->value, TR(M17R_SELECTED, "Selected"));
 	if (i == M17L_SHARE_DIRECTED && (c == NULL || c->gateway == 0))
@@ -486,17 +609,41 @@ static void s_select(uint16_t i, bool hold)
 {
 	(void)hold;
 	const m17l_rcfg_t *now = cfg();
+#if CONFIG_M17LINK_RC23_TX
+	// Off at once; Directed and Broadcast only after the confirmation page (again after any change of destination)
+	if (now == NULL || i >= 3 || (now->sharing == i && (i == M17L_SHARE_OFF || tx_state() != M17L_RTX_CONFIRM)))
+		return;
+	if (i == M17L_SHARE_OFF) {
+		m17l_apps_rc23_arm(app(), false);
+		ui_dirty();
+		return;
+	}
+	m17l_rcfg_t c = *now;
+	c.sharing = (uint8_t)i;
+	if (m17l_rcfg_check(&c) == M17L_RCFG_E_GATEWAY) {
+		ui_toast(TR(M17T_TOAST_NEED_GW, "Choose a Gateway first"));
+		return;
+	}
+	k_share = (uint8_t)i;
+	ui_push(SCR_M17T_CONFIRM, 0);
+#else
 	if (now == NULL || i >= 3 || now->sharing == i)
 		return;
 	m17l_rcfg_t c = *now;
 	c.sharing = (uint8_t)i;
 	(void)apply(&c);
+#endif
 }
 
 static const char *s_body(void)
 {
+#if CONFIG_M17LINK_RC23_TX
+	return TR(M17T_SHARE_BODY_TX, "Reports go out only after you confirm, and never while the channel is busy. "
+		  "Not encrypted. Off after every restart.");
+#else
 	return TR(M17T_SHARE_BODY, "Dry run: this build never transmits location or telemetry. The choice only feeds "
 		  "Reporting statistics. Off after every restart.");
+#endif
 }
 
 const ui_scr_def_t m17t_share_screen = {
@@ -970,8 +1117,11 @@ const ui_scr_def_t m17t_peer_screen = {
 };
 
 // ======================= Reporting statistics =======================
-enum { S_MODE, S_SHARING, S_MOVE, S_GPS, S_TOKENS, S_POS_HOUR, S_TEL_HOUR, S_LAST, S_NEXT_POS, S_NEXT_TEL, S_WHY,
-       S_RECS, S_SENT, S_N };
+enum { S_MODE, S_SHARING,
+#if CONFIG_M17LINK_RC23_TX
+       S_LAST_OK,	// Phase C2: near the top, where the operator looks first
+#endif
+       S_MOVE, S_GPS, S_TOKENS, S_POS_HOUR, S_TEL_HOUR, S_LAST, S_NEXT_POS, S_NEXT_TEL, S_WHY, S_RECS, S_SENT, S_N };
 
 static const char *why_word(uint8_t w)
 {
@@ -1008,6 +1158,9 @@ static uint16_t st_count(void) { (void)refresh(); return S_N; }
 static void st_item(uint16_t i, ui_item_t *it)
 {
 	static const tr_id_t names[S_N] = { TRN(M17T_S_MODE, "Transmission"), TRN(M17T_ROW_SHARING, "Location sharing"),
+#if CONFIG_M17LINK_RC23_TX
+		TRN(M17T_S_LAST_OK, "Last report sent"),
+#endif
 		TRN(M17T_S_MOVE, "Movement"), TRN(M17T_S_GPS, "GPS for reports"), TRN(M17T_S_TOKENS, "Position tokens"),
 		TRN(M17T_S_POS_HOUR, "Positions, last hour"), TRN(M17T_S_TEL_HOUR, "Telemetry, last hour"),
 		TRN(M17T_S_LAST, "Recommended"), TRN(M17T_S_NEXT_POS, "Next position in"),
@@ -1022,8 +1175,14 @@ static void st_item(uint16_t i, ui_item_t *it)
 	sb_init(&b, it->value, sizeof it->value);
 	switch (i) {
 	case S_MODE:
+#if CONFIG_M17LINK_RC23_TX
+		sb_str(&b, tx_word(tx_state()));
+		if (tx_state() != M17L_RTX_OFF)
+			it->flags |= UI_ITEM_WARN;
+#else
 		sb_str(&b, TR(M17T_S_OFF_DRY, "Off (dry run)"));
 		it->flags |= UI_ITEM_WARN;
+#endif
 		break;
 	case S_SHARING: sb_str(&b, share_word(c->sharing)); break;
 	case S_MOVE:
@@ -1050,7 +1209,8 @@ static void st_item(uint16_t i, ui_item_t *it)
 	case S_LAST: sb_str(&b, why_word(d->last_why)); break;
 	case S_NEXT_POS:
 	case S_NEXT_TEL: {
-		bool on = c->sharing != M17L_SHARE_OFF && (i == S_NEXT_POS ? c->mode != M17L_RMODE_MANUAL : c->devtel);
+		bool on = i == S_NEXT_POS ? c->sharing != M17L_SHARE_OFF && c->mode != M17L_RMODE_MANUAL
+		                           : c->sharing == M17L_SHARE_DIRECTED && c->devtel;
 		uint32_t s = i == S_NEXT_POS ? d->next_pos_s : d->next_tel_s;
 		if (!on) {
 			sb_str(&b, TR(M17T_NOT_SCHEDULED, "Not scheduled"));
@@ -1069,16 +1229,33 @@ static void st_item(uint16_t i, ui_item_t *it)
 		sb_u32(&b, d->recs_tel, 1);
 		sb_str(&b, TR(M17T_S_TEL_SHORT, " tel"));
 		break;
+#if CONFIG_M17LINK_RC23_TX
+	case S_LAST_OK: last_ok(&b); break;
+	default: {	// what the radio confirmed sent (the allowance is used only then)
+		const m17l_rtx_t *x = m17l_apps_rc23_tx(app());
+		sb_u32(&b, x->c.sent[M17L_RPOL_POS], 1);
+		sb_str(&b, TR(M17T_S_POS_SHORT, " pos, "));
+		sb_u32(&b, x->c.sent[M17L_RPOL_TEL], 1);
+		sb_str(&b, TR(M17T_S_TEL_SHORT, " tel"));
+		break;
+	}
+#else
 	default:
 		sb_u32(&b, d->commits_pos + d->commits_tel, 1);	// always 0: the image cannot commit (build check)
 		break;
+#endif
 	}
 }
 
 static const char *st_body(void)
 {
+#if CONFIG_M17LINK_RC23_TX
+	return TR(M17T_STATS_BODY_TX, "Experimental. An allowance is used only when the radio reports a packet sent. "
+		  "Reports are not encrypted.");
+#else
 	return TR(M17T_STATS_BODY, "Automatic telemetry transmission is not available in this build. These are the "
 		  "decisions the policy would make, and nothing is sent.");
+#endif
 }
 
 const ui_scr_def_t m17t_stats_screen = {
@@ -1105,7 +1282,16 @@ uint8_t m17t_home_status(sbuf_t *b, bool empty)
 		if (!empty)
 			sb_str(b, "  ");
 		empty = false;
+#if CONFIG_M17LINK_RC23_TX
+		uint8_t st = tx_state();
+		sb_str(b, st == M17L_RTX_CONFIRM ? TR(M17T_HOME_CONFIRM, "Sharing: confirm") :
+		       st == M17L_RTX_UNAVAILABLE ? TR(M17T_HOME_UNAVAIL, "Sharing unavailable") :
+		       st == M17L_RTX_WAIT_GPS ? TR(M17T_HOME_NO_GPS, "Sharing: no GPS") :
+		       c->sharing == M17L_SHARE_BROADCAST ? TR(M17T_HOME_SHARE_ALL, "Sharing to all") :
+		       TR(M17T_HOME_SHARE_GW, "Sharing to Gateway"));
+#else
 		sb_str(b, TR(M17T_HOME_DRY, "Telemetry dry run"));
+#endif
 		col = 1;
 	}
 	if (peer_new()) {

@@ -141,6 +141,9 @@ CONFIG_M17LINK_HOST_TX_IDLE=y CONFIG_M17LINK_STARTUP_TONE=${M17LINK_STARTUP_TONE
 	# Phase B and its Location menu pages (Gateway, sharing, policy, Device telemetry, Peer information, statistics). DRY
 	# RUN: the build check below proves no commit and no D1 / DT1 encoder is linked. Settings in RAM only, Off at power-up
 	m17link-rc23-field) echo "$(M17LINK_RC21_EXTRA= vars m17link-preview-rc21 | sed 's/M17LINK_PROFILE=m17link-preview-rc21/M17LINK_PROFILE=m17link-rc23-field/') CONFIG_M17LINK_RC23=y" ;;
+	# RC2.3 Phase C2 (overlay 1697, docs/rc2-3/PHASE_C2.md): EXPERIMENTAL, the Phase C1 field image plus automatic D1 / DT1
+	# reports after the operator's confirmation on the radio. Not for release; never flashed by this project
+	m17link-rc23-c2) echo "$(vars m17link-rc23-field | sed 's/M17LINK_PROFILE=m17link-rc23-field/M17LINK_PROFILE=m17link-rc23-c2/') CONFIG_M17LINK_RC23_TX=y" ;;
 	m17link-preview-rc21) echo "$(vars m17link-preview-reliable-roles | sed 's/M17LINK_PROFILE=m17link-preview-reliable-roles/M17LINK_PROFILE=m17link-preview-rc21/') CONFIG_M17LINK_DATAONLY=y CONFIG_M17LINK_RC21=y${M17LINK_RC21_EXTRA:+ $M17LINK_RC21_EXTRA}" ;;
 	# The same with the radio's HTTP status server kept over PPP (/status and /api/view, which the gateway, Studio and
 	# the SDK read): no web control (/ws), rigctld, SNMP, TFTP, mDNS or control station, and one TCP connection
@@ -291,14 +294,24 @@ for p in "$@"; do
 		done
 		echo "$p: lean set checked (removed services absent, mandatory functions linked): OK" ;;
 	esac
-	case "$v" in *CONFIG_M17LINK_RC23=y*)
+	case "$v" in *CONFIG_M17LINK_RC23_TX=y*)
+		# RC2.3 Phase C2: the transmit stage, its encoders and the commit / charge on a sent packet are in; the build
+		# check below for the dry-run images is unchanged
+		nm=$("${TC}csky-elf-nm" "$elf" | awk '{print $3}')
+		for s in m17l_rtx_step m17l_rtx_result m17l_rtx_build m17l_rpol_commit m17l_rpol_charge m17l_d1_encode \
+			m17l_dt1_encode m17l_rsrc_d1 m17l_rsrc_dt1 m17l_rtel_rx m17t_home_status; do
+			echo "$nm" | grep -qx "$s" || { echo "$p: $s not linked" >&2; exit 1; }
+		done
+		echo "$p: RC2.3 transmit stage linked (experimental, sharing Off after every start): OK" ;;
+	*CONFIG_M17LINK_RC23=y*)
 		# RC2.3 Phase B: the receiver and the dry run linked; no commit (no allowance can be consumed) and no D1 / DT1
 		# encoder (no report can be built), so the dry run cannot send a report
 		nm=$("${TC}csky-elf-nm" "$elf" | awk '{print $3}')
 		for s in m17l_rtel_rx m17l_rdry_step m17l_rpol_check m17l_rsrc_rpol_in m17l_d1_decode m17l_dt1_decode; do
 			echo "$nm" | grep -qx "$s" || { echo "$p: $s not linked" >&2; exit 1; }
 		done
-		for s in m17l_rpol_commit m17l_d1_encode m17l_dt1_encode m17l_rsrc_dt1 m17l_rsrc_d1; do
+		for s in m17l_rpol_commit m17l_rpol_charge m17l_d1_encode m17l_dt1_encode m17l_rsrc_dt1 m17l_rsrc_d1 m17l_rtx_step \
+			m17l_rtx_result m17l_rtx_build; do
 			if echo "$nm" | grep -qx "$s"; then echo "$p: $s linked into the dry run: DO NOT USE THIS IMAGE" >&2; exit 1; fi
 		done
 		case "$v" in *CONFIG_M17LINK_RC21=y*)
@@ -309,7 +322,7 @@ for p in "$@"; do
 		esac
 		echo "$p: RC2.3 receiver and dry-run policy linked, no commit and no D1/DT1 encoder: OK" ;;
 	*)
-		if "${TC}csky-elf-nm" "$elf" | grep -Eq " m17l_(rtel|rdry|rpol|rsrc)_"; then
+		if "${TC}csky-elf-nm" "$elf" | grep -Eq " m17l_(rtel|rdry|rpol|rsrc|rtx)_"; then
 			echo "$p: RC2.3 code in an image built without it" >&2; exit 1; fi ;;
 	esac
 	# no simulator source may reach a radio image: the UI's fixtures live only in tests/host/sim (uiSim)

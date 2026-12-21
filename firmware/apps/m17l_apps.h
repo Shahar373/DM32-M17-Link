@@ -49,6 +49,17 @@
 #include "m17l_rsrc.h"
 #include "m17l_rtel.h"
 #endif
+/* RC2.3 Phase C2 (CONFIG_M17LINK_RC23_TX, docs/rc2-3/PHASE_C2.md): the policy's reports go on air through the packet
+ * slot, after the operator's confirmation. EXPERIMENTAL; without it the policy stays the Phase B dry run */
+#ifndef M17L_RC23_TX
+#define M17L_RC23_TX 0
+#endif
+#if M17L_RC23_TX
+#if !M17L_RC23
+#error "M17L_RC23_TX needs M17L_RC23"
+#endif
+#include "m17l_rtx.h"
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -100,6 +111,11 @@ typedef struct {
     /* RC2.3 dry run, once a second: the raw position and device values, read only (m17l_rsrc.h), and whether the
      * radio could start a transmission of its own now (radio_free). May be NULL: no inputs, no fix */
     void (*rc23_inputs)(void *ctx, m17l_rsrc_pos_t *pos, m17l_rsrc_dev_t *dev, bool *radio_free);
+#endif
+#if M17L_RC23_TX
+    /* RC2.3 C2: this radio may send reports at all now: an M17 channel, not RX only, no TX inhibit, an own address.
+     * NULL: never (reports stay unavailable). Whether it is free this second is rc23_inputs' radio_free */
+    bool (*rc23_tx_able)(void *ctx);
 #endif
     void *ctx;
 } m17l_apps_ops_t;
@@ -209,6 +225,9 @@ typedef struct {
         m17l_rdry_t dry;                /* policy in dry run: never commits, never sends */
         m17l_rtel_t rx;                 /* the peer's latest D1 / DT1 */
         m17l_rsrc_up_t up;              /* uptime across the 49.7-day wrap */
+#if M17L_RC23_TX
+        m17l_rtx_t tx;                  /* the transmit stage: disarmed after every start */
+#endif
         uint32_t uptime_s, next_ms;
         bool started;
     } rc23;
@@ -250,6 +269,11 @@ void m17l_apps_flush(m17l_apps_t *a);
 const m17l_rdry_t *m17l_apps_rc23_dry(const m17l_apps_t *a);
 const m17l_rtel_t *m17l_apps_rc23_rx(const m17l_apps_t *a);
 int m17l_apps_rc23_set_cfg(m17l_apps_t *a, const m17l_rcfg_t *cfg);
+#endif
+#if M17L_RC23_TX
+/* The operator confirmed sharing to the configured destination (true), or stopped it (false: sharing OFF too) */
+void m17l_apps_rc23_arm(m17l_apps_t *a, bool on);
+const m17l_rtx_t *m17l_apps_rc23_tx(const m17l_apps_t *a);
 #endif
 
 /* Station addresses (M17 base-40): text <-> 48-bit. "ALL" / "@ALL" is broadcast */
