@@ -242,6 +242,8 @@ def demo_moving_tail(gw, now: float | None = None, station: str = DEMO_STATION) 
     last = (records(gw, station) or [None])[-1]
     lat, lon = (last.latitude, last.longitude) if last and last.has_position else (gw.location.gateway_position
                                                                                   or (31.8969, 35.0095))
+    # newer than every stored fix (the route ends "now" too), so it is the latest report even right after the route
+    fix = max([now - 2] + [r.fix_time + 1 for r in records(gw, station) if r.fix_time is not None])
     loc = {"lat": lat + 0.0003, "lon": lon + 0.0003, "speed_mps": 8.0, "course_deg": 45.0, "accuracy_m": 6.0,
-           "fix_valid": True, "fix_time": now - 2, "protocol": DEMO_PROTOCOL}
+           "fix_valid": True, "fix_time": fix, "protocol": DEMO_PROTOCOL}
     return RxFrame("location", station, location=loc, rx_time=now, simulated=True, raw_id=f"rc22demo:tail:{now:.0f}")

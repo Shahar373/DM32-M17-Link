@@ -879,6 +879,7 @@ test('telemetry (SIMULATION): predicted position is off by default, labelled EST
     assert(!(await p.locator('#tm-pred').isChecked()), 'prediction stays off with ?tm=1');
     assert(await p.locator('.m17-pred').count() === 0, 'no estimate drawn by default');
     const n0 = (await apiCall(be.base, 'GET', '/stations/N0FIELD/telemetry')).reports;
+    await new Promise((r) => setTimeout(r, 1500));  // the route ends "now": let the clock pass its last fix
     await apiCall(be.base, 'POST', '/telemetry/demo?moving_tail=true');
     await until(async () => (await apiCall(be.base, 'GET', '/stations/N0FIELD/telemetry')).reports > n0, 'moving tail ingested');
     const n1 = (await apiCall(be.base, 'GET', '/stations/N0FIELD/telemetry/history')).points.length;
