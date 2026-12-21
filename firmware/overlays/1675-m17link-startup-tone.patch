@@ -1,0 +1,575 @@
+diff --git a/config/features.mk b/config/features.mk
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -670,6 +670,12 @@
+ # The duplicate filter is the experimental policy: 16 delivered messages, forgotten after 120 s (APLM_SEEN_RETAIN_MS)
+ CONFIG_M17LINK_DATAONLY ?= n
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_DATAONLY)),-DCONFIG_M17LINK_DATAONLY=1 -DM17L_DATAONLY=1 -DAPLM_DEDUP=16u -DAPLM_SEEN_RETAIN_MS=120000u)
++# DM32-M17-Link (RC2-next, overlay 1675): the start-up melody (docs/post-rc1/BOOT_EXPERIENCE.md). One short tone sequence, "D, Signature"
++# (six tones, 1.8 s), played once at power-up through the radio's own beep engine: not blocking, no stored audio. It follows
++# Settings > Sound (a beep level of 0 is silent) and the volume, stops at the first PTT or received signal, and yields to any
++# other beep (an emergency alert replaces it). Needs CONFIG_BEEP. Off by default
++CONFIG_M17LINK_STARTUP_TONE ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_STARTUP_TONE)),-DCONFIG_M17LINK_STARTUP_TONE=1)
+ # DM32-M17-Link Phase 12.2: a read-only record of the last M17 message request's channel access (CSMA), shown in the
+ # debug link's view section m17_csma (core/radio/m17link_csma_diag.h). Observation only; defined only when on so that
+ # images built without it stay byte for byte as before
+diff --git a/core/config.h b/core/config.h
+--- a/core/config.h
++++ b/core/config.h
+@@ -491,6 +491,12 @@
+ #if CONFIG_M17LINK_RELIABLE && CONFIG_M17LINK_RX_ONLY
+ #error "CONFIG_M17LINK_RELIABLE transmits: not in an RX-only image"
+ #endif
++#ifndef CONFIG_M17LINK_STARTUP_TONE
++#define CONFIG_M17LINK_STARTUP_TONE	0
++#endif
++#if CONFIG_M17LINK_STARTUP_TONE && !CONFIG_BEEP
++#error "CONFIG_M17LINK_STARTUP_TONE needs CONFIG_BEEP"
++#endif
+ #ifndef CONFIG_M17LINK_INBOX_ALL
+ #define CONFIG_M17LINK_INBOX_ALL	0
+ #endif
+diff --git a/core/radio/beep.c b/core/radio/beep.c
+index abf3838..400ed53 100644
+--- a/core/radio/beep.c
++++ b/core/radio/beep.c
+@@ -48,6 +48,13 @@ static const beep_seg_t p_call_alert[] = { { 1400, 40 }, { 1100, 40 }, { 1400, 4
+ 					   { 1100, 40 }, { 1400, 40 }, { 1100, 40 } };
+ // The speaker test (tests/hil/test_speaker.py): silence with the route up (a pop or a click there is the route's, not
+ // the sweep's), the sweep, a short tail
++#if CONFIG_M17LINK_STARTUP_TONE
++// DM32-M17-Link start-up melody D, "Signature" (owner-approved): { Hz, tone ms } then { 0, silence ms }. 1,800 ms in all
++static const beep_seg_t p_startup[] = {
++	{ 587, 145 }, { 0, 45 }, { 880, 170 }, { 0, 50 }, { 1109, 240 }, { 0, 95 },
++	{ 988, 120 }, { 0, 40 }, { 880, 140 }, { 0, 45 }, { 1175, 560 }, { 0, 150 },
++};
++#endif
+ static const beep_seg_t p_sweep[] = { { 0, 400 }, { BEEP_HZ_SWEEP, 4000 }, { 0, 200 } };
+ 
+ #define PAT(p)	{ p, sizeof(p) / sizeof(p[0]) }
+@@ -71,6 +78,9 @@ static const struct {
+ 	[BEEP_SYSTEM_BACK] = PAT(p_system_back),
+ 	[BEEP_CALL_ALERT] = PAT(p_call_alert),
+ 	[BEEP_OVERHEAT] = PAT(p_overheat),
++#if CONFIG_M17LINK_STARTUP_TONE
++	[BEEP_STARTUP] = PAT(p_startup),
++#endif
+ };
+ 
+ // One period of a sine, Q15
+@@ -116,6 +126,10 @@ static uint8_t req_slot;
+ #endif
+ static uint8_t req_level;
+ static uint8_t req_seq;
++#if CONFIG_M17LINK_STARTUP_TONE
++static volatile uint8_t req_stop;	// beep_stop: the audio side drops the pattern it has
++static uint8_t stop_seq;		// the request count at that time: a later request still plays
++#endif
+ 
+ // Radio task only
+ static bool own_stream;
+@@ -277,8 +291,30 @@ uint8_t beep_pattern(beep_t b, const beep_seg_t **segs)
+ 	return patterns[b].count;
+ }
+ 
++#if CONFIG_M17LINK_STARTUP_TONE
++void beep_stop(void)
++{
++#if RFOUNDRY_NO_PCM
++	if (tone_on) {
++		tone_on = false;
++		tone_pending = false;
++		if (tone_fn != NULL) {
++			tone_fn(0, 0);
++		}
++	}
++#endif
++	stop_seq = LOAD(req_seq);
++	STORE(req_stop, 1);
++}
++#endif
++
+ bool beep_busy(void)
+ {
++#if CONFIG_M17LINK_STARTUP_TONE
++	if (LOAD(req_stop) && LOAD(req_seq) == stop_seq) {
++		return false;	// beep_stop has the pattern: the audio side only has not seen it yet
++	}
++#endif
+ 	return tone_on || cb_active || LOAD(req_seq) != cb_seq;
+ }
+ 
+@@ -493,6 +529,13 @@ bool beep_gen_block(beep_gen_t *g, int16_t *pcm, unsigned count)
+ // The pattern into one block (both streams)
+ static bool tone_mix(int16_t *spk)
+ {
++#if CONFIG_M17LINK_STARTUP_TONE
++	if (req_stop) {
++		req_stop = 0;
++		cb_active = false;
++		cb_seq = stop_seq;
++	}
++#endif
+ 	uint8_t seq = LOAD(req_seq);
+ 	if (seq != cb_seq) {
+ 		cb_seq = seq;
+diff --git a/core/radio/beep.h b/core/radio/beep.h
+index 3f942b9..6ebb4ca 100644
+--- a/core/radio/beep.h
++++ b/core/radio/beep.h
+@@ -36,6 +36,9 @@ typedef enum {
+ 	BEEP_SYSTEM_BACK,	// a trunked system found again, the radio back on it from its fallback channel
+ 	BEEP_CALL_ALERT,	// DMR: a call alert paged this radio (the UI asks for it)
+ 	BEEP_OVERHEAT,		// the radio is too hot (radio/thermal.h): the warning, once as it starts
++#if defined(CONFIG_M17LINK_STARTUP_TONE) && CONFIG_M17LINK_STARTUP_TONE
++	BEEP_STARTUP,		// DM32-M17-Link: the start-up melody, once at power-up
++#endif
+ 	BEEP_COUNT
+ } beep_t;
+ 
+@@ -155,6 +158,11 @@ bool beep_mix(int16_t *spk);
+ // task as beep_mix, before it in the block
+ bool beep_mic_echo(void);
+ #define BEEP_ECHO_BLOCKS	3	// 60 ms: the speaker's block is heard in the mic's two blocks later (I2S, on the radio)
++#if defined(CONFIG_M17LINK_STARTUP_TONE) && CONFIG_M17LINK_STARTUP_TONE
++// Stop the pattern now (a PTT or a received signal while the start-up melody plays). A beep started after this call still
++// plays. Radio task
++void beep_stop(void);
++#endif
+ // Whether a pattern is still playing (as last seen by the audio side)
+ bool beep_busy(void);
+ // The pattern's segments (for tests and docs); count returned
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index c1d2206..55d47ac 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -357,6 +357,52 @@ static void beep(radio_sm_t *sm, uint8_t b)
+ #endif
+ }
+ 
++#if CONFIG_BEEP && CONFIG_M17LINK_STARTUP_TONE
++// DM32-M17-Link (overlay 1675): the start-up melody (docs/post-rc1/BOOT_EXPERIENCE.md), once per power-up, started from the
++// radio poll and played by the beep engine, so nothing waits for it. It is skipped, not delayed, when a call or the
++// PTT comes first, when the beep level is 0 (silent) or when it has not started within STARTUP_TONE_WINDOW_MS of power-up. It
++// stops at the first PTT or received signal, and any other beep (an emergency alert) replaces it. It never keys the transmitter
++#define STARTUP_TONE_WINDOW_MS	4000u
++#define STARTUP_TONE_SETTLE_MS	1500u	// wait this long at most for the volume to be read
++#define STARTUP_TONE_MAX_LEVEL	40u	// gentle: below the usual beep level (50), and the volume still scales it
++static uint8_t startup_tone_st;		// 0 waiting, 1 playing, 2 done
++static void startup_tone_poll(radio_sm_t *sm, uint32_t now_ms)
++{
++	if (startup_tone_st == 2) {
++		return;
++	}
++	bool air = sm->ptt || sm->view.state != RS_IDLE || voice_streaming() || sm->host_audio;
++	if (startup_tone_st == 1) {
++		if (air) {
++			beep_stop();
++			startup_tone_st = 2;
++		} else if (!beep_busy()) {
++			startup_tone_st = 2;
++		}
++		return;
++	}
++	if (air || (int32_t)(now_ms - STARTUP_TONE_WINDOW_MS) >= 0) {
++		startup_tone_st = 2;
++		return;
++	}
++	// Give the volume a moment to be read (the beep follows it); after that the gentle level cap below is what limits it
++	const hal_radio_t *r = board.radio;
++	bool known = r == NULL || (r->volume != NULL ? sm->volume_sent >= 0 : r->volume_db10 == NULL || sm->view.volume_knob >= 0);
++	if (!known && (int32_t)(now_ms - STARTUP_TONE_SETTLE_MS) < 0) {
++		return;
++	}
++	uint8_t level = beep_level_now(sm);
++	if (level > STARTUP_TONE_MAX_LEVEL) {
++		level = STARTUP_TONE_MAX_LEVEL;
++	}
++	startup_tone_st = 2;
++	if (level != 0) {
++		beep_play(BEEP_STARTUP, level, false);
++		startup_tone_st = 1;
++	}
++}
++#endif
++
+ // --- Signaling tones (sigtone.h, docs/spec/radio-features.md 4.3) ---
+ 
+ _Static_assert(SIG_EV_COUNT == 3, "radio_settings_t.sig_* hold three events");
+@@ -9533,6 +9579,9 @@ void radio_sm_init(radio_sm_t *sm, uint32_t now_ms)
+ #endif
+ 
+ 	memset(sm, 0, sizeof(*sm));
++#if CONFIG_BEEP && CONFIG_M17LINK_STARTUP_TONE
++	startup_tone_st = 0;	// once per power-up
++#endif
+ #if CONFIG_DMR_AES
+ 	radio_aes_start(st.aes_mi_res);
+ #endif
+@@ -9925,6 +9974,12 @@ static void vfo_step_size_request(radio_sm_t *sm, const radio_req_t *req, uint32
+ 
+ static void ptt_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+ {
++#if CONFIG_BEEP && CONFIG_M17LINK_STARTUP_TONE
++	if (req->arg != 0 && startup_tone_st == 1) {
++		beep_stop();		// the PTT first: the melody never holds the keying (permit_busy) or reaches the modulator
++		startup_tone_st = 2;
++	}
++#endif
+ #if CONFIG_M17LINK_TX_GUARD
+ 	if (req->arg == 2 && !m17link_remote_tx_use(M17L_TXSRC_HOST_PTT, now_ms)) {
+ 		return;	// radio_req_ptt_host (USB / network audio): only with the operator's Remote TX permission
+@@ -11274,6 +11329,9 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
+ 		radio_aes_poll(&sm->view.ch, sm->own_id, now_ms);
+ #endif
+ #if CONFIG_BEEP
++#if CONFIG_M17LINK_STARTUP_TONE
++	startup_tone_poll(sm, now_ms);
++#endif
+ 	bool shared = voice_streaming();
+ 	if (sm->beep_due != BEEP_NONE && (int32_t)(now_ms - sm->beep_due_ms) >= 0) {
+ 		uint8_t b = sm->beep_due;
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 84c764e..107ec36 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -425,6 +425,11 @@ TESTS   += sigToneTest
+ sigToneTest: sigToneTest.c $(CORE)/radio/sigtone.c $(CORE)/radio/sigtone.h $(CORE)/radio/beep.c $(CORE)/radio/beep.h
+ 	$(CC) $(CFLAGS) -Wshadow -I$(ROOT)/hal -o $@ sigToneTest.c $(CORE)/radio/sigtone.c $(CORE)/radio/beep.c
+ 
++# DM32-M17-Link (overlay 1675): the start-up melody D and beep_stop (CONFIG_M17LINK_STARTUP_TONE)
++TESTS   += beepStartupTest
++beepStartupTest: beepStartupTest.c $(CORE)/radio/beep.c $(CORE)/radio/beep.h
++	$(CC) $(CFLAGS) -Wshadow -DCONFIG_M17LINK_STARTUP_TONE=1 -I$(ROOT)/hal -o $@ beepStartupTest.c $(CORE)/radio/beep.c
++
+ # Tables of settings-area keys (core/codeplug/codeplug_keys.c) and the radio core's (core/radio/radio_keys.h): lookup,
+ # the types and ranges, apply, write-back
+ TESTS   += radioKeysTest
+@@ -735,6 +740,11 @@ radioFeaturesTest: $(RFTEST) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dm
+ 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_HOTSPOT=0 -DCONFIG_APRS=0 \
+ 		-DCONFIG_NET_USRP=1 -o $@ $(RFTEST) -lm
+ 
++# The same with the start-up melody (CONFIG_M17LINK_STARTUP_TONE): radioFeaturesTest runs test_startup_tone first
++TESTS   += radioStartupToneTest
++radioStartupToneTest: radioStartupToneTest.c $(RFTEST) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(wildcard $(CORE)/usbaudio/*.h) $(wildcard $(CORE)/codeplug/*.h)
++	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_HOTSPOT=0 -DCONFIG_APRS=0 -DCONFIG_NET_USRP=1 -DCONFIG_M17LINK_STARTUP_TONE=1 -o $@ radioStartupToneTest.c $(filter-out radioFeaturesTest.c,$(RFTEST)) -lm
++
+ # The same without CONFIG_DUAL_WATCH: only the debug link's dual watch, two channels of one zone, ended by PTT
+ TESTS   += radioFeaturesTestNoDual
+ radioFeaturesTestNoDual: $(RFTEST) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(wildcard $(CORE)/usbaudio/*.h)
+@@ -880,7 +890,7 @@ run-m17-lend: m17LendTestDecoder4504 m17LendTestEncoder5392 m17LendTestStatic
+ 	./m17LendTestStatic
+ 
+ run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestNxdn radioCoreTestNxdnModemVoice \
+-          radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest \
++          radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual beepStartupTest radioStartupToneTest roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest \
+           serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest adcPcmTest sampleTapTest lineTapTest rx2LinkTest rx2DmrTest dlMemTest keyassignTest volumePotTest powerSwitchTest powerKeyTest \
+           boardBandTest batteryTest afskTonegenTest radioCoreTestM17 m17MessageRadioTest m17MessageRadioKissTest m17MessageDebugTest m17MessageDebugTestNoPacket thermalTest
+ 	./aprsRadioTest
+@@ -904,6 +914,8 @@ run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreT
+ 	./radioCoreTestAprsDmr
+ 	./radioFeaturesTest
+ 	./radioFeaturesTestNoDual
++	./beepStartupTest
++	./radioStartupToneTest
+ 	./roamTest
+ 	./radioListenBandsTest
+ 	./inputTest
+@@ -1376,7 +1388,7 @@ beepReel: beepReel.c beep_names.awk $(UIDEPS) $(BEEP_DIR)/beep.c $(BEEP_DIR)/bee
+ 	mkdir -p $(BEEPINC)/radio
+ 	cp $(BEEP_DIR)/beep.h $(BEEPINC)/radio/beep.h
+ 	awk -f beep_names.awk $(BEEP_DIR)/beep.h > $(BEEPINC)/beep_names.h
+-	$(CC) -I$(BEEPINC) $(UIFLAGS) -o $@ beepReel.c $(UIAPP) $(BEEP_DIR)/beep.c -lz
++	$(CC) -I$(BEEPINC) $(UIFLAGS) -DCONFIG_M17LINK_STARTUP_TONE=1 -o $@ beepReel.c $(UIAPP) $(BEEP_DIR)/beep.c -lz
+ 
+ # The highlight colors the gallery shows its color pages in: the list in .github/workflows/ui-gallery.yml, so the
+ # committed gallery and a pull request's before / after pictures show the same colors
+@@ -2971,7 +2983,7 @@ run: run-m17l-rc1
+ uiSimNext: M17L_PREVIEW_MENU = 1
+ uiSimNext: M17L_MSG_V2 = 1
+ uiSimNext: M17L_SPLASH_MIN = 1
+-uiSimNext: M17L_BOOT = 1
++uiSimNext: M17L_BOOT = 0
+ uiSimNext: ATEST_LEVEL = 3
+ uiSimNext: $(M17L_SIM_DEPS) $(CORE)/m17link/m17link_m17menu.c $(CORE)/ui/m17l_boot.c $(CORE)/ui/m17l_e3_heard.h \
+ 		$(ATEST_SIM_SRC) $(ROOT)/m17link_apps/m17l_atest.h $(DEVDIAG_UI) $(CORE)/m17link/m17link_devdiag.h sim/m17l_devdiag_sim.c
+diff --git a/tests/host/beepReel.c b/tests/host/beepReel.c
+index e9f8def..8b5a13e 100644
+--- a/tests/host/beepReel.c
++++ b/tests/host/beepReel.c
+@@ -565,8 +565,10 @@ int main(int argc, char **argv)
+ 		}
+ 	}
+ 	for (int i = 0; i < BEEPS; i++)
+-		// The speaker test's sweep: no radio user hears it. By name: a base commit's beep.h has no BEEP_SWEEP
+-		if (!sounded[i] && strcmp(beeps[i].name, "SWEEP") != 0)
++		// The speaker test's sweep: no radio user hears it. The start-up melody plays at power-up, before any scene
++		// (tests/host/beepStartupTest.c and radioStartupToneTest.c cover it). By name: a base commit's beep.h has
++		// neither BEEP_SWEEP nor BEEP_STARTUP
++		if (!sounded[i] && strcmp(beeps[i].name, "SWEEP") != 0 && strcmp(beeps[i].name, "STARTUP") != 0)
+ 			fail(false, "BEEP_%s has no scene (tests/host/beepReel.c)", beeps[i].name);
+ 
+ 	snprintf(path, sizeof path, "%s/reel.wav", out_dir);
+diff --git a/tests/host/beepStartupTest.c b/tests/host/beepStartupTest.c
+new file mode 100644
+index 0000000..538b215
+--- /dev/null
++++ b/tests/host/beepStartupTest.c
+@@ -0,0 +1,124 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The RadioFoundry Authors
++// The start-up melody D (CONFIG_M17LINK_STARTUP_TONE, core/radio/beep.c): the owner-approved tuples, 1,800 ms in all, a
++// bounded level, a gentle start, and beep_stop (a PTT or a received signal) which silences it at once and lets the next
++// beep play. SIMULATION: the audio callback is driven by hand; nothing is played
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include "radio/beep.h"
++
++#if !CONFIG_M17LINK_STARTUP_TONE
++#error "build with -DCONFIG_M17LINK_STARTUP_TONE=1"
++#endif
++
++static int failures, checks;
++#define CHECK(c) do { checks++; if (!(c)) { failures++; printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
++
++static int starts, stops;
++static bool fake_start(audio_block_cb_t cb, void *ctx)
++{
++	(void)cb;
++	(void)ctx;
++	starts++;
++	return true;
++}
++static void fake_stop(void) { stops++; }
++
++// One block through the beep's own callback: peak and samples that are not zero
++static void block(int *peak, int *nz)
++{
++	int16_t mic[AUDIO_BLOCK_SAMPLES] = { 0 }, spk[AUDIO_BLOCK_SAMPLES] = { 0 };
++	beep_audio_block(mic, spk, NULL);
++	*peak = 0;
++	*nz = 0;
++	for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
++		int a = abs(spk[i]);
++		*peak = a > *peak ? a : *peak;
++		*nz += spk[i] != 0;
++	}
++}
++
++static void test_tuples(void)
++{
++	// owner-approved D: { Hz, tone ms, silence ms }
++	static const uint16_t want[6][3] = { { 587, 145, 45 }, { 880, 170, 50 }, { 1109, 240, 95 },
++					     { 988, 120, 40 }, { 880, 140, 45 }, { 1175, 560, 150 } };
++	const beep_seg_t *s;
++	uint8_t n = beep_pattern(BEEP_STARTUP, &s);
++	CHECK(n == 12 && n <= BEEP_SEGS_MAX);
++	uint32_t total = 0;
++	for (int i = 0; i < 6 && n == 12; i++) {
++		CHECK(s[2 * i].hz == want[i][0] && s[2 * i].ms == want[i][1]);
++		CHECK(s[2 * i + 1].hz == 0 && s[2 * i + 1].ms == want[i][2]);
++	}
++	for (uint8_t i = 0; i < n; i++) {
++		total += s[i].ms;
++	}
++	CHECK(total == 1800);
++}
++
++static void test_play_and_stop(void)
++{
++	static const hal_audio_t a = { .start = fake_start, .stop = fake_stop };
++	beep_init(&a);
++	beep_reset_stats();
++	int peak, nz;
++
++	// the whole melody: 1,800 ms = 90 blocks, then idle; the peak stays within the level; the first block starts gently
++	beep_play(BEEP_STARTUP, 40, false);
++	CHECK(beep_busy());
++	block(&peak, &nz);
++	CHECK(peak < 600);	// the 2 ms fade: the first block's first sound is not at full amplitude
++	int blocks = 1, maxpeak = peak, sound = nz;
++	while (beep_busy() && blocks < 200) {
++		block(&peak, &nz);
++		blocks++;
++		sound += nz;
++		maxpeak = peak > maxpeak ? peak : maxpeak;
++	}
++	CHECK(!beep_busy() && blocks >= 90 && blocks <= 92);
++	CHECK(maxpeak > 0 && maxpeak <= 40 * 160);	// level 40: at most 6,400 of 32,767
++	CHECK(sound >= 6 * 8 * 100);	// tones are 1,415 ms of the 1,800: many non-zero samples (zero crossings aside)
++
++	// beep_stop mid-melody: the next block is silent and the pattern is over
++	beep_play(BEEP_STARTUP, 40, false);
++	for (int i = 0; i < 20; i++) {
++		block(&peak, &nz);
++	}
++	CHECK(beep_busy() && peak >= 0);
++	beep_stop();
++	block(&peak, &nz);
++	CHECK(peak == 0 && nz == 0);
++	CHECK(!beep_busy());
++
++	// a beep asked for after the stop still plays (an emergency alert, a PTT permit tone)
++	beep_play(BEEP_KEY, 50, false);
++	beep_stop();
++	beep_play(BEEP_ERROR, 50, false);
++	block(&peak, &nz);
++	CHECK(peak > 0);
++	while (beep_busy()) {
++		block(&peak, &nz);
++	}
++
++	// a stop with nothing playing does nothing to the next one
++	beep_stop();
++	beep_play(BEEP_STARTUP, 40, false);
++	block(&peak, &nz);
++	CHECK(beep_busy());
++
++	// level 0 (silent) plays nothing
++	beep_stop();
++	block(&peak, &nz);
++	beep_play(BEEP_STARTUP, 0, false);
++	CHECK(!beep_busy());
++}
++
++int main(void)
++{
++	test_tuples();
++	test_play_and_stop();
++	printf("beepStartupTest: %d checks, %d failures\n", checks, failures);
++	return failures != 0;
++}
+diff --git a/tests/host/radioStartupToneTest.c b/tests/host/radioStartupToneTest.c
+new file mode 100644
+index 0000000..6a13110
+--- /dev/null
++++ b/tests/host/radioStartupToneTest.c
+@@ -0,0 +1,126 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The RadioFoundry Authors
++// The start-up melody D through radio_sm.c (CONFIG_M17LINK_STARTUP_TONE, overlay 1675): once per power-up, silent at beep level 0,
++// stopped by the PTT or a received signal, replaced by any later beep. It reuses the fake board of radioFeaturesTest.c;
++// the melody plays in every start(), so the rest of that suite is built without the switch. SIMULATION: nothing is played
++#define main features_main
++#include "radioFeaturesTest.c"
++#undef main
++
++// ---- the start-up melody (overlay 1675) through radio_sm.c ----
++// start() with the settings edited before the first poll, so the melody sees them
++static void start_edit(void (*edit)(radio_settings_t *))
++{
++	memset(&air, 0, sizeof(air));
++	ambeVoiceStop();
++	memset(&aud, 0, sizeof(aud));
++	sim_reset();
++	memset(&hw, 0, sizeof(hw));
++	hw.battery_mv = 8000;
++	hw.temp_c10 = start_temp;
++	hw.has_tx_tone = true;
++	beep_reset_stats();
++	setup_codeplug();
++	now = 1000;
++	settings_init();
++	radio_sm_init(&sm, now);
++	if (edit != NULL) {
++		settings(edit);
++	}
++}
++static void set_beeps_silent(radio_settings_t *s) { s->beep_level = 0; }
++
++static void test_startup_tone(void)
++{
++	beep_stats_t bs;
++
++	// normal power-up: plays once, at a gentle level, and ends by itself
++	audio_mux_reset();
++	start_edit(NULL);
++	run(100);
++	beep_get_stats(&bs);
++	CHECK(bs.played == 1 && bs.last == BEEP_STARTUP && beep_busy());
++	int peak = 0, blocks = 0;
++	for (int i = 0; i < 400 && beep_busy(); i++) {	// 100 ms steps of the radio, the callback every 20 ms inside run()
++		run(20);
++		blocks++;
++	}
++	CHECK(!beep_busy() && blocks >= 85 && blocks <= 100);
++	run(3000);
++	beep_get_stats(&bs);
++	CHECK(bs.played == 1);		// not again
++	(void)peak;
++
++	// silent: a beep level of 0 plays nothing, now or later
++	start_edit(set_beeps_silent);
++	run(4500);
++	beep_get_stats(&bs);
++	CHECK(bs.played == 0 && !beep_busy());
++
++	// PTT mid-melody stops it; it does not play again
++	start_edit(NULL);
++	run(500);
++	CHECK(beep_busy());
++	req(RREQ_PTT, 1);
++	run(60);
++	CHECK(!beep_busy());
++	req(RREQ_PTT, 0);
++	run(2000);
++	beep_get_stats(&bs);
++	CHECK(bs.played == 1 || bs.played == 2);	// a roger beep may follow the key-up; the melody does not repeat
++	CHECK(bs.last != BEEP_STARTUP || bs.played == 1);
++
++	// a DMR key-up during the melody: the melody does not hold the keying or reach the modulator
++	start_edit(NULL);
++	req(RREQ_ZONE_POS, 5);
++	run(500);
++	CHECK(beep_busy());
++	v_enc_blocks = v_enc_tone = 0;
++	req(RREQ_PTT, 1);
++	run(800);
++	CHECK(sm.view.state == RS_TX && v_enc_blocks > 10 && v_enc_tone == 0);
++	req(RREQ_PTT, 0);
++	run(1500);
++
++	// a received signal mid-melody stops it
++	start_edit(NULL);
++	req(RREQ_ZONE_POS, 4);	// 145.5 MHz FM, where signal_on() puts a carrier
++	run(500);
++	CHECK(beep_busy());
++	signal_on(0, 145500000, 30, no_tone);
++	run(300);
++	CHECK(sm.view.state == RS_RX && !beep_busy());
++	hw.sig[0].hz = 0;
++	run(2000);
++
++	// a signal already present at power-up: the melody may begin in the first poll, before the squelch has opened, but it is
++	// cut as soon as the receiver opens (the audio of the call is not covered by it)
++	start_edit(NULL);
++	req(RREQ_ZONE_POS, 4);
++	signal_on(0, 145500000, 30, no_tone);
++	run(400);
++	CHECK(sm.view.state == RS_RX && !beep_busy());
++	hw.sig[0].hz = 0;
++	run(3000);
++	beep_get_stats(&bs);
++	CHECK(bs.played <= 1);
++
++	// a later beep (an emergency alert, an error tone) replaces it
++	start_edit(NULL);
++	run(500);
++	CHECK(beep_busy());
++	req(RREQ_BEEP, BEEP_ERROR);
++	run(60);
++	beep_get_stats(&bs);
++	CHECK(bs.last == BEEP_ERROR);
++	run(2000);
++	CHECK(!beep_busy());
++}
++
++int main(void)
++{
++	beep_init(&fake_audio);
++	test_startup_tone();
++	printf("# radioStartupToneTest: %d checks, %s\n", checks, failures ? "FAILED" : "PASSED");
++	return failures != 0;
++}
