@@ -1,0 +1,476 @@
+--- a/core/air/air_framer.c
++++ b/core/air/air_framer.c
+@@ -96,6 +96,12 @@
+ 	return (int8_t)(v > 127 ? 127 : v < -127 ? -127 : v);
+ }
+ 
++// What the frame buffer keeps of a soft value
++static int8_t keep_soft(const air_framer_t *fr, int8_t s)
++{
++	return fr->mode->soft_raw ? s : rescale(fr, s);
++}
++
+ // The soft value of the symbol back symbols before the newest (0 = the newest)
+ static int8_t hist_get(const air_framer_t *fr, uint8_t back)
+ {
+@@ -263,6 +269,32 @@
+ 		fr->mode->rx_lost(fr->ctx);
+ }
+ 
++// The levels a replay slices at: those of the last accepted frame while the signal can still be its own (it began at most three frames ago),
++// else the nominal ones the search starts with
++static bool ref_fresh(const air_framer_t *fr, uint32_t t)
++{
++	return fr->ref_lvl && t - fr->ref_t <= syms_us(fr, (uint16_t)(3 * fr->mode->frame_syms));
++}
++
++static void ref_levels(air_framer_t *fr, uint32_t t)
++{
++	if (ref_fresh(fr, t)) {
++		fr->lvl = fr->ref_lvl;
++		fr->off = fr->ref_off;
++	}
++}
++
++// more: another frame of the signal in hand. Its sync is eight noisy symbols, so it moves the levels a quarter of the
++// way, as a tracked sync does
++static void ref_take(air_framer_t *fr, bool more)
++{
++	bool track = more && ref_fresh(fr, fr->t_frame);
++
++	fr->ref_lvl = (int16_t)(track ? fr->ref_lvl + (fr->lvl - fr->ref_lvl) / 4 : fr->lvl);
++	fr->ref_off = (int16_t)(track ? fr->ref_off + (fr->off - fr->ref_off) / 4 : fr->off);
++	fr->ref_t = fr->t_frame;
++}
++
+ static void deliver(air_framer_t *fr, uint8_t flags)
+ {
+ 	air_frame_t f;
+@@ -275,11 +307,14 @@
+ 	f.offset = (uint16_t)(fr->upos - fr->bpos);
+ 	f.rssi_dbm = fr->rssi_dbm;
+ 	f.hard = fr->hard;
+-	f.soft = fr->soft_out ? fr->soft : NULL;
++	f.soft = fr->soft_out && !fr->mode->soft_raw ? fr->soft : NULL;
+ 	if (flags & AIR_FRAME_HEAD) {
+ 		AIR_RX_ADD(heads, 1);
+ 		uint16_t r = fr->mode->head(&f, fr->ctx);
+ 
++		if (r && fr->mode->soft_raw)
++			ref_take(fr, (r & AIR_HEAD_TAKEN) != 0);
++		r &= (uint16_t)~AIR_HEAD_TAKEN;
+ 		if (r & AIR_HEAD_AGAIN) {
+ 			r &= (uint16_t)~AIR_HEAD_AGAIN;
+ 			// Not one it can have: the head must fit the buffer whole
+@@ -306,6 +341,9 @@
+ 	uint16_t n = fr->bpos;
+ 	bool soft_in = fr->soft_in;
+ 	uint32_t t = fr->t_sym;
++	// A chance match can set the levels far off, and what came in behind it was sliced at them. With soft_raw the
++	// buffer still has the values as they came in: slice them again at the last levels a real frame gave
++	bool again = !fr->confirmed && soft_in && fr->soft && fr->mode->soft_raw;
+ 
+ 	fr->stats.rejects++;
+ 	drop(fr);
+@@ -315,14 +353,17 @@
+ 	fr->relock = true;
+ 	fr->soft_in = false;		// the buffer holds symbols as sliced and scaled: no second fit
+ 	fr->run = 0;
++	ref_levels(fr, t);
+ 	for (uint16_t i = 0; i < n; i++) {
+ 		// A lock in here writes the buffer behind the read index only (its frame starts at most i symbols back)
+ 		fr->t_sym = t - syms_us(fr, (uint16_t)(n - 1 - i));
+-		rx_sym(fr, air_sym_get(fr->hard, i), fr->soft ? fr->soft[i] : 0, i >= from);
++		rx_sym(fr, again ? slice(fr, fr->soft[i]) : air_sym_get(fr->hard, i), fr->soft ? fr->soft[i] : 0, i >= from);
+ 	}
+ 	fr->t_sym = t;
+ 	fr->soft_in = soft_in;
+ 	fr->relock = false;
++	if (fr->state == ST_SEARCH)
++		search_start(fr);
+ }
+ 
+ // After a symbol went into the buffer: the head hook, a full buffer, the end of the unit
+@@ -374,7 +415,7 @@
+ 		uint8_t back = (uint8_t)(n - 1 - k);
+ 
+ 		if (fr->soft_in)
+-			buf_put(fr, k, slice(fr, hist_get(fr, back)), rescale(fr, hist_get(fr, back)));
++			buf_put(fr, k, slice(fr, hist_get(fr, back)), keep_soft(fr, hist_get(fr, back)));
+ 		else
+ 			buf_put(fr, k, (uint8_t)((fr->reg >> (2 * back)) & 3), fr->relock ? hist_get(fr, back) : 0);
+ 	}
+@@ -420,7 +461,7 @@
+ 	if (fr->soft_in) {
+ 		d = slice(fr, soft);
+ 		if (fr->state != ST_SEARCH || fr->ring)
+-			keep = rescale(fr, soft);
++			keep = keep_soft(fr, soft);
+ 	}
+ 	fr->reg = ((fr->reg << 2) | d) & REG_MASK;
+ 	if (fr->run < UINT16_MAX)
+@@ -531,6 +572,7 @@
+ void air_framer_rx_reset(air_framer_t *fr)
+ {
+ 	search_start(fr);
++	fr->ref_lvl = 0;
+ 	fr->run = 0;
+ 	fr->reg = 0;
+ 	fr->relock = false;
+@@ -543,6 +585,8 @@
+ 	if (c->flags & (AIR_CHUNK_GAP | AIR_CHUNK_NO_SIGNAL)) {
+ 		// The count from the last sync means nothing across a hole
+ 		drop(fr);
++		if (c->flags & AIR_CHUNK_NO_SIGNAL)
++			fr->ref_lvl = 0;
+ 		fr->run = 0;
+ 		if (fr->mode->rx_discontinuity)
+ 			fr->mode->rx_discontinuity(fr->ctx, c->flags);
+--- a/core/air/air_framer.h
++++ b/core/air/air_framer.h
+@@ -37,6 +37,9 @@
+ // The head hook's answer: the unit's length in symbols; 0 = not a frame of this mode (the framer searches on); or
+ // AIR_HEAD_AGAIN | n = ask again once n symbols are in (a length field deeper in the unit)
+ #define AIR_HEAD_AGAIN		0x8000u
++// DM32-M17-Link (overlay 1702): 0, but the frame was real: the framer searches on and remembers its levels, for what
++// it has to slice without a fit of its own (a replay). Nothing else changes
++#define AIR_HEAD_TAKEN		0x4000u
+ 
+ typedef struct {
+ 	const char *name;
+@@ -57,6 +60,9 @@
+ 	// Optional search filter. By the signs of the newest eight symbols, a mask of patterns whose suffix
+ 	// is within its error allowance. The full sync checks still run for every selected pattern.
+ 	const uint8_t *sync_tail_masks;
++	// DM32-M17-Link (overlay 1702): the hooks read hard only (f->soft is NULL). The soft buffer then keeps the values
++	// as they came in, and after a refused sync the symbols behind it are sliced again from them
++	bool soft_raw;
+ } air_mode_t;
+ 
+ typedef struct {
+@@ -93,6 +99,8 @@
+ 	uint16_t bpos;			// of them, in the buffer (after a piece went out: fewer than upos)
+ 	uint16_t head_at;		// call the head hook when upos reaches this; 0 = done
+ 	int16_t lvl, off;		// the outer symbol's soft level and the zero offset, as measured on syncs
++	int16_t ref_lvl, ref_off;	// ... of the last frame the head hook accepted (ref_lvl 0: none), at ref_t
++	uint32_t ref_t;
+ 	int16_t rssi_dbm;
+ 	uint32_t t_frame;		// time of the unit's first symbol
+ 	uint32_t t_sym;			// time of the symbol in hand
+--- a/core/m17/m17_air.c
++++ b/core/m17/m17_air.c
+@@ -140,6 +140,17 @@
+ 	return d >= M17_PACKET_SLOT_US - M17_PACKET_CLOCK_US && d <= late;
+ }
+ 
++// DM32-M17-Link (overlay 1702): a frame's last symbols, alone or with the start of the next, can read as a sync up
++// to 14 symbols before the real one, inside the slot window. What fails there is refused, but it does not end the
++// packet: the real sync is still to come. At its time or after it, nothing can follow. Half a symbol is for the
++// rounding of t_us
++#define M17_PACKET_HALF_SYM_US	104
++
++static bool packet_early(const m17_rx_t *rx, const air_frame_t *f)
++{
++	return (int32_t)(f->t_us - rx->pkt_t) < M17_PACKET_SLOT_US - M17_PACKET_HALF_SYM_US;
++}
++
+ static bool packet_crc_ok(const m17_rx_t *rx)
+ {
+ 	uint16_t got;
+@@ -201,7 +212,8 @@
+ 	}
+ 	if (errs < 0 || errs > M17_PACKET_FEC_LIMIT) {
+ 		rx->pkt_stats.fec_reject++;
+-		m17_rx_packet_end(rx);
++		if (!packet_early(rx, f))
++			m17_rx_packet_end(rx);
+ 		return 0;
+ 	}
+ 
+@@ -219,11 +231,11 @@
+ 	rx->pkt_next++;
+ 	if (!last) {
+ 		rx->pkt_phase = M17_PKT_MORE;
+-		return 0;
++		return AIR_HEAD_TAKEN;
+ 	}
+ 	if (first) {
+ 		rx->pkt_phase = M17_PKT_ONE;
+-		return 0;
++		return AIR_HEAD_TAKEN;
+ 	}
+ 	return give_packet(rx) ? M17_FRAME_SYMS : 0;
+ }
+@@ -348,6 +360,9 @@
+ 				// closes
+ 				return 0;
+ 			}
++			// Both words, but the packet is not complete: a real marker repeats them past the slot's start
++			if (rx->pkt_phase != M17_PKT_ONE && packet_early(rx, f))
++				return 0;
+ 			if (rx->pkt_phase == M17_PKT_ONE && !give_packet(rx))
+ 				return 0;
+ 		}
+@@ -524,6 +539,7 @@
+ 	.rx_frame = rx_frame,
+ 	.rx_lost = rx_lost,
+ 	.sync_tail_masks = sync_tail_masks,
++	.soft_raw = true,
+ #if CONFIG_M17_PACKET
+ 	.rx_discontinuity = rx_discontinuity,
+ #endif
+--- a/tests/host/m17PacketRxTest.c
++++ b/tests/host/m17PacketRxTest.c
+@@ -482,20 +482,19 @@
+ 	return r->len == len + 1 && r->bytes[0] == type && memcmp(r->bytes + 1, p->data, len) == 0;
+ }
+ 
+-// Random M17Link messages (magic, type, flags 0, id, length, body) and text of the given size. Every loss that is
+-// left must be the other known one: a false PACKET sync near the frame's end, which the FEC limit rejects
+-static void sweep(uint8_t type, int vd, uint16_t len, unsigned n, unsigned want_early, unsigned max_rejected)
++// Random M17Link messages (magic, type, flags 0, id, length, body) and text of the given size. Nothing is impaired, so
++// every one has to arrive (overlay 1702; before it, about 1 in 40 of the longer ones was lost)
++static void sweep(uint8_t type, int vd, uint16_t len, unsigned n, unsigned want_early)
+ {
+ 	receiver_t r;
+ 	packet_t p;
+ 	uint8_t d[M17_PACKET_MAX_BYTES - 3];
+-	unsigned early = 0, rejected = 0;
++	unsigned early = 0;
+ 
+ 	rnd_state = 0x4D313700u + len + (unsigned)(vd + 1) * 4096u;
+ 	begin(&r);
+ 	for (unsigned i = 0; i < n; i++) {
+ 		unsigned before = r.delivered;
+-		uint32_t rej = r.rx.pkt_stats.fec_reject;
+ 
+ 		for (uint16_t k = 0; k < len; k++)
+ 			d[k] = rnd8();
+@@ -508,14 +507,9 @@
+ 		make_typed(&p, type, d, len);
+ 		early += early_end(&p);
+ 		feed(&r, p.air, p.nframes);	// back to back: one receiver for all of them
+-		if (r.delivered == before) {
+-			CHECK(r.rx.pkt_stats.fec_reject > rej);
+-			rejected++;
+-			continue;
+-		}
+ 		CHECK(r.delivered == before + 1 && got(&r, &p, type, len));
+ 	}
+-	CHECK(early >= want_early && rejected <= max_rejected);
++	CHECK(early >= want_early);
+ 	CHECK(r.rx.pkt_stats.crc_fail == 0);
+ }
+ 
+@@ -536,17 +530,19 @@
+ 		feed(&r, p.air, p.nframes);
+ 		CHECK(r.delivered == 1 && got(&r, &p, 0, 20));
+ 	}
+-	sweep(0, 9, 20, 2000, 50, 2);			// DT1
+-	sweep(0, 2, 20, 2000, 0, 2);			// D1
+-	sweep(0, 10, 14, 1000, 0, 0);			// GWS1
+-	sweep(0, 3, 11, 1000, 0, 0);			// a receipt
++	sweep(0, 9, 20, 2000, 50);			// DT1
++	sweep(0, 2, 20, 2000, 0);			// D1
++	sweep(0, 10, 14, 1000, 0);			// GWS1
++	sweep(0, 3, 11, 1000, 0);			// a receipt
+ 	for (uint16_t len = 1; len <= 21; len += 2)
+-		sweep(TYPE_SMS, -1, len, 300, 0, 3);	// short text
+-	sweep(TYPE_SMS, -1, 22, 2000, 50, 20);
+-	sweep(TYPE_SMS, -1, 23, 500, 0, 5);		// two frames
+-	sweep(TYPE_SMS, -1, 47, 500, 0, 5);
+-	sweep(TYPE_SMS, -1, 60, 500, 0, 10);		// three
+-	sweep(TYPE_SMS, -1, 200, 300, 0, 15);		// nine
++		sweep(TYPE_SMS, -1, len, 300, 0);	// short text
++	sweep(TYPE_SMS, -1, 22, 2000, 50);
++	sweep(TYPE_SMS, -1, 23, 500, 0);		// two frames
++	sweep(TYPE_SMS, -1, 47, 500, 0);
++	sweep(TYPE_SMS, -1, 60, 500, 0);		// three
++	sweep(TYPE_SMS, -1, 172, 500, 0);		// seven
++	sweep(TYPE_SMS, -1, 200, 300, 0);		// nine
++	sweep(TYPE_SMS, -1, M17_PACKET_MAX_BYTES - 3, 40, 0);	// 33, the longest
+ }
+ 
+ // Waiting on after the false marker: no delivery without the real one, and the next packet is not lost
+@@ -651,6 +647,170 @@
+ 	CHECK(early > 30 && ok > 920);
+ }
+ 
++// The level and tuning error of a real receiver: gain is an inner symbol's soft value (32 nominal)
++static void feed_syms(receiver_t *r, const uint8_t *syms, unsigned n, int gain, int off)
++{
++	uint8_t hard[CHUNK_SYMS / 4];
++	int8_t soft[CHUNK_SYMS];
++
++	for (unsigned at = 0; at + CHUNK_SYMS <= n; at += CHUNK_SYMS) {
++		air_chunk_t c = { .t_us = r->t_us, .nsyms = CHUNK_SYMS, .hard = hard, .soft = soft, .sync_at = -1 };
++
++		for (uint16_t i = 0; i < CHUNK_SYMS; i++) {
++			int v = air_sym_level(syms[at + i]) * gain + off;
++
++			air_sym_put(hard, i, syms[at + i]);
++			soft[i] = (int8_t)(v > 127 ? 127 : v < -127 ? -127 : v);
++		}
++		air_framer_rx(&r->fr, &c);
++		r->t_us += 10000;
++	}
++}
++
++static unsigned unpack(const packet_t *p, uint8_t *syms)
++{
++	for (uint16_t i = 0; i < p->nframes * M17_FRAME_SYMS; i++)
++		syms[i] = air_sym_get(p->air, i);
++	return p->nframes * M17_FRAME_SYMS;
++}
++
++// DM32-M17-Link (overlay 1702): valid packets that a clean channel lost every time, one or two per cause
++// (docs/rc2-3/FP2_MODEM_REVIEW.md)
++static void test_lost_packets(void)
++{
++	// A sync read a few symbols before the real one, refused by the FEC limit, ended the packet
++	static const uint8_t early_d1[] = {
++		0xd1, 0x02, 0x00, 0xc7, 0x02, 0x0c, 0x28, 0xcd, 0xab, 0x77,
++		0x71, 0x0a, 0xcb, 0x9d, 0x91, 0xc1, 0xbb, 0xb7, 0x76, 0xac,
++	};
++	static const char early_text[] = "HIT{GaoH+8HQj.,&0]Mo%";
++	// A chance sync set the levels far off, and the real frame behind it was sliced at them
++	static const char level_a[] = "';]<,,EI!!\?8G)Qwm^_/\\>)";
++	static const char level_b[] = ":]d)$b]. FF*K[\\F^WU`Eq ";
++	// Sixteen data symbols that read as both words of an end marker, just before the next frame's slot
++	static const char end_words[] =
++		"Fw9'D_0})FdNF!.P4>NoDUe {V_Ru0[|$%{EG\\mm43#@GP36%MZ~MyE'`x7sTW:s!OWLGA\"z }K42\\<,"
++		"Q0W\?3J9%yX4FV)4Q5M_F/VU%Jn4aC,K\"ZJ9H>4u\"FKh'}W<__BzFc=v$=&PoaHa@$_mY'ow .v4u<D,4"
++		"2z0\\D,!z&p;%w /. *RvE@b[a)BPPM!|u7($0F\"q'`7.;Gh_=`y08BR%Co<#B[2Bn9t]pI@-%Q:xIuSh"
++		"B\"=<+eFHQ\\QYq}IdC!47YGLP6@$G624fJTJB7W!NqfgI\?WLq;Jv{#</$Zd\"P]}-(/,LMH\?C;8`\?!Nvmg"
++		".yKwxaaR p<`\?IDIWRfIOH'XOHpv],]Mx UlWFFa&s5/>{.)D\"Ma!&V_e]z+`S@s'67fHMo^_Y:0L-4L";
++	static const struct {
++		uint8_t type;
++		const void *data;
++		uint16_t len;
++	} pins[] = {
++		{ 0, early_d1, sizeof early_d1 },
++		{ TYPE_SMS, early_text, sizeof early_text - 1 },
++		{ TYPE_SMS, level_a, sizeof level_a - 1 },
++		{ TYPE_SMS, level_b, sizeof level_b - 1 },
++		{ TYPE_SMS, end_words, sizeof end_words - 1 },
++	};
++	receiver_t r;
++	packet_t p;
++
++	for (unsigned i = 0; i < sizeof pins / sizeof pins[0]; i++) {
++		begin(&r);
++		make_typed(&p, pins[i].type, pins[i].data, pins[i].len);
++		feed(&r, p.air, p.nframes);
++		CHECK(r.delivered == 1 && got(&r, &p, pins[i].type, pins[i].len));
++	}
++}
++
++// Off the nominal level and frequency, the frames behind a refused sync need the signal's own levels
++static void test_levels(void)
++{
++	static const int8_t at[][2] = { { 32, 24 }, { 32, -30 }, { 32, 40 }, { 24, -15 }, { 24, 20 }, { 38, -20 } };
++	static uint8_t syms[12 * M17_FRAME_SYMS];
++	receiver_t r;
++	packet_t p;
++	uint8_t d[172];
++
++	rnd_state = 1702;
++	for (unsigned c = 0; c < sizeof at / sizeof at[0]; c++) {
++		begin(&r);
++		for (unsigned i = 0; i < 60; i++) {
++			uint16_t len = i & 1 ? 20 : sizeof d;
++
++			for (unsigned k = 0; k < len; k++)
++				d[k] = rnd8();
++			make_typed(&p, TYPE_SMS, d, len);
++			feed_syms(&r, syms, unpack(&p, syms), at[c][0], at[c][1]);
++			CHECK(r.delivered == i + 1 && got(&r, &p, TYPE_SMS, len));
++		}
++	}
++}
++
++// Symbols lost or added between two frames, inside the slot window: the next frame is still found
++static void test_symbol_slip(void)
++{
++	static uint8_t syms[12 * M17_FRAME_SYMS], in[13 * M17_FRAME_SYMS];
++	receiver_t r;
++	packet_t p;
++
++	make_packet(&p, 100, M17_ADDR_AB1CD);
++	unsigned n = unpack(&p, syms), cut = 4 * M17_FRAME_SYMS;
++
++	for (int k = -13; k <= 13; k++) {
++		unsigned m = 0;
++
++		for (unsigned i = 0; i < n; i++) {
++			if (k < 0 && i < cut && i + (unsigned)-k >= cut)
++				continue;
++			for (int j = 0; i == cut && j < k; j++)
++				in[m++] = j & 1 ? 2 : 0;
++			in[m++] = syms[i];
++		}
++		while (m < n + 2 * CHUNK_SYMS)
++			in[m++] = 0;
++		begin(&r);
++		feed_syms(&r, in, m, 32, 0);
++		expect_packet(&r, &p, 100, M17_ADDR_AB1CD, 1);
++	}
++}
++
++// Nothing damaged is delivered, and the packet after it is not lost
++static void test_damaged_multi(void)
++{
++	receiver_t r;
++	packet_t p, bad, next;
++	uint8_t idle[FRAME_BYTES], d[172];
++
++	memset(idle, 0x99, sizeof idle);
++	make_packet(&next, 60, M17_ADDR_AB1CD + 1);
++	rnd_state = 1703;
++	for (unsigned i = 0; i < 100; i++) {
++		for (unsigned k = 0; k < sizeof d; k++)
++			d[k] = rnd8();
++		make_typed(&p, TYPE_SMS, d, sizeof d);
++		for (unsigned c = 0; c < 4; c++) {
++			unsigned at = 2 + i % (p.nframes - 3u);	// one of the packet frames
++
++			bad = p;
++			if (c == 0)
++				for (unsigned k = 2; k < FRAME_BYTES; k++)	// its payload is noise
++					frame(&bad, at)[k] = rnd8();
++			begin(&r);
++			if (c == 0) {
++				feed(&r, bad.air, bad.nframes);
++			} else if (c == 1) {		// cut off after it, then nothing
++				feed(&r, bad.air, at);
++				feed(&r, idle, 1);
++			} else if (c == 2) {		// cut off after it with an end marker
++				feed(&r, bad.air, at);
++				feed(&r, frame(&bad, bad.nframes - 1u), 1);
++				CHECK(r.rx.pkt_phase == M17_PKT_NONE);
++			} else {			// it is missing, the rest follows
++				feed(&r, bad.air, at);
++				feed(&r, frame(&bad, at + 1), bad.nframes - at - 1);
++			}
++			CHECK(r.delivered == 0 && r.rx.pkt_stats.crc_ok == 0);
++			feed(&r, next.air, next.nframes);
++			expect_packet(&r, &next, 60, M17_ADDR_AB1CD + 1, 1);
++			CHECK(r.rx.pkt_phase == M17_PKT_NONE);
++		}
++	}
++}
++
+ static void test_clock_slip(void)
+ {
+ 	static const struct {
+@@ -827,6 +987,10 @@
+ 	test_early_end_word();
+ 	test_early_end_word_recovery();
+ 	test_early_end_word_impaired();
++	test_lost_packets();
++	test_levels();
++	test_symbol_slip();
++	test_damaged_multi();
+ 	test_sequence();
+ 	test_interleave();
+ 	test_fec_limit();

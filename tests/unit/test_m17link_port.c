@@ -288,6 +288,23 @@ static void test_rx_event(void)
     k = drain();
     CHECK(k == 2 && be16(F[0] + L[0] - 4) == 0 && be16(meta_args(1) + 7) == 0);
 
+    /* the longest packet, every byte of it escaped, with the id: whole on port 1 in one record. Its RAW twin on port 0 does
+     * not fit behind it and is left out whole; a cut frame would reach the host as a shorter packet, as port 0 has no CRC */
+    static uint8_t max_td[M17L_PACKET_MAX];
+    for (int c = 0; c < 4; c++) {
+        memset(max_td, c & 1 ? 0xC0 : 0x11, sizeof max_td); max_td[0] = c & 2 ? 0x00 : 0x05;
+        uint32_t left_out = P.c.ring_drops;
+        SMP.at = R.now;
+        m17l_port_rx_packet(&P, lsf, max_td, sizeof max_td);
+        m17l_port_rx_packet(&P, lsf, sms, sizeof sms);        /* what follows is not harmed */
+        k = drain();
+        CHECK(k == (c == 2 ? 5 : 4) && P.c.ring_drops == left_out + (c == 3));
+        CHECK(F[0][0] == 0x10 && L[0] == 1 + 30 + sizeof max_td + 2 + M17L_EVENT_LEN && !memcmp(F[0] + 31, max_td, sizeof max_td));
+        CHECK(be16(F[0] + L[0] - 4) == be16(meta_args(k - 3) + 7) && is_ext(k - 3));
+        if (c == 2) CHECK(F[1][0] == 0x00 && L[1] == sizeof max_td && !memcmp(F[1] + 1, max_td + 1, sizeof max_td - 1));
+        CHECK(L[k - 2] == 1 + 30 + sizeof sms + 2 + M17L_EVENT_LEN && is_ext(k - 1));
+    }
+
     /* an older host takes the cable over inside the session: its GET_INFO turns the ids off */
     ctl(M17L_OP_GET_INFO); (void)drain();
     m17l_port_rx_packet(&P, lsf, sms, sizeof sms);

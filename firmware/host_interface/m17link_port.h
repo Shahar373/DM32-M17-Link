@@ -27,7 +27,7 @@ extern "C" {
 #ifndef M17L_RING_BYTES
 #define M17L_RING_BYTES 2048u          /* holds two maximum-size packets, or ~60 stream frames */
 #endif
-#define M17L_OUT_BYTES 1800u           /* one escaped port-1 frame of the largest packet: 2 * 855 + 3 */
+#define M17L_OUT_BYTES 1800u           /* one escaped port-1 frame of the largest packet: 2 * 861 + 2 with the event id */
 #define M17L_SESSION_MS 30000u         /* RX goes to the host only this long after its last valid KISS frame */
 #define M17L_TRUST_MAX_ERRS 18         /* stream frames with more Viterbi corrections are not forwarded */
 #define M17L_PACKET_MAX 823u           /* type byte + data, CRC excluded (spec 2.2.0: 33 frames x 25 - 2) */
@@ -124,6 +124,7 @@ typedef struct {
     uint8_t ring[M17L_RING_BYTES];
     volatile uint32_t head, tail;  /* free-running byte counters */
     uint8_t out[M17L_OUT_BYTES];
+    bool out_cut;                  /* the frame being written did not fit */
     size_t out_len, out_pos;
     uint32_t last_host_ms, last_frames_in;
     bool session;

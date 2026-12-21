@@ -786,7 +786,9 @@ jobs:
           M17LINK_FW_TREE: ${{ github.workspace }}/firmware/_work/pr
           M17LINK_REQUIRE_FW: "1"
         run: |
-          pip install -r gateway/requirements.txt -r sdr/requirements.txt httpx websockets
+          # gateway/tests is the vehicle gateway's suite (as in gateway-ci.yml): its package and pytest-asyncio too
+          pip install -r gateway/vgw/requirements.txt -r sdr/requirements.txt pytest pytest-asyncio httpx
+          pip install --no-deps -e gateway/vgw
           cmake -S . -B build && cmake --build build --target m17link_core
           python -m pytest -q -p no:cacheprovider -rs gateway/tests/integration/test_rc23_c4b.py -k "firmware or end_marker"
           python -m pytest -q -p no:cacheprovider -rs gateway/tests/integration/test_rc23_c5.py
