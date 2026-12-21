@@ -24,6 +24,14 @@ function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }
 
+/** RC2.2 optional overlays: measured points only (never interpolated) and one labelled line. */
+export interface MapOverlays {
+  points?: { lat: number; lon: number; color: string; title: string }[];
+  line?: { from: [number, number]; to: [number, number]; label: string } | null;
+  /** simulation-only ESTIMATE: drawn hollow and dashed, apart from measured positions; never a track point */
+  predicted?: { from: [number, number]; at: [number, number]; radius_m: number; label: string } | null;
+}
+
 export interface TrackLine { id: string; color: string; points: [number, number][]; byReception?: boolean }
 
 interface Props {
@@ -36,15 +44,18 @@ interface Props {
   autoCenter?: boolean;
   className?: string;
   compact?: boolean;
+  overlays?: MapOverlays;
 }
 
-export function MapView({ stations, gateway, selected, onSelect, tracks = [], replay, autoCenter, className, compact }: Props) {
+export function MapView({ stations, gateway, selected, onSelect, tracks = [], replay, autoCenter, className, compact, overlays }: Props) {
   const t = useT();
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const markers = useRef<L.LayerGroup | null>(null);
   const lines = useRef<L.LayerGroup | null>(null);
   const replayLayer = useRef<L.CircleMarker | null>(null);
+  const extra = useRef<L.LayerGroup | null>(null);
+  const overlayFit = useRef('');
   const fitted = useRef(false);
   const onSel = useRef(onSelect);
   onSel.current = onSelect;
@@ -58,6 +69,7 @@ export function MapView({ stations, gateway, selected, onSelect, tracks = [], re
     m.attributionControl.setPrefix(false);
     markers.current = L.layerGroup().addTo(m);
     lines.current = L.layerGroup().addTo(m);
+    extra.current = L.layerGroup().addTo(m);
     map.current = m;
     const ro = new ResizeObserver(() => m.invalidateSize());
     ro.observe(el.current);
@@ -107,6 +119,41 @@ export function MapView({ stations, gateway, selected, onSelect, tracks = [], re
       g.addLayer(L.polyline(tr.points, { color: tr.color, weight: tr.id === selected ? 3.5 : 2, opacity: tr.id === selected || !selected ? 0.9 : 0.45, dashArray: tr.byReception ? '6 6' : undefined }));
     }
   }, [tracks, selected]);
+
+  // RC2.2 overlays
+  useEffect(() => {
+    const g = extra.current;
+    if (!g) return;
+    g.clearLayers();
+    for (const p of overlays?.points ?? []) {
+      g.addLayer(L.circleMarker([p.lat, p.lon], { radius: 5, color: '#0b0f14', weight: 1, fillColor: p.color, fillOpacity: 0.95,
+        className: 'm17-lq' }).bindTooltip(esc(p.title), { direction: 'top' }));
+    }
+    const ln = overlays?.line;
+    if (ln) {
+      g.addLayer(L.polyline([ln.from, ln.to], { color: '#e2e8f0', weight: 2, dashArray: '2 6', className: 'm17-gwline' }));
+      const mid: [number, number] = [(ln.from[0] + ln.to[0]) / 2, (ln.from[1] + ln.to[1]) / 2];
+      g.addLayer(L.marker(mid, { interactive: false, icon: L.divIcon({ className: 'm17-marker', iconSize: [0, 0],
+        html: `<div class="m17-pin" data-gwline="1"><span class="m17-lbl">${esc(ln.label)}</span></div>` }) }));
+    }
+    const pr = overlays?.predicted;
+    if (pr) {
+      g.addLayer(L.circle(pr.at, { radius: pr.radius_m, color: '#a78bfa', weight: 1, dashArray: '4 4', fillOpacity: 0.06,
+        className: 'm17-pred-area', interactive: false }));
+      g.addLayer(L.polyline([pr.from, pr.at], { color: '#a78bfa', weight: 2, dashArray: '1 5', className: 'm17-pred-line',
+        interactive: false }));
+      g.addLayer(L.circleMarker(pr.at, { radius: 6, color: '#a78bfa', weight: 2, fill: false, className: 'm17-pred' })
+        .bindTooltip(esc(pr.label), { direction: 'top', permanent: true, className: 'm17-pred-tip' }));
+    }
+    // fit once to the overlays when they are switched on (not on every update)
+    const pts: [number, number][] = (overlays?.points ?? []).map((p) => [p.lat, p.lon]);
+    if (ln) pts.push(ln.from, ln.to);
+    const key = `${(overlays?.points ?? []).length > 0}:${!!ln}`;
+    if (pts.length > 1 && key !== overlayFit.current && map.current) {
+      map.current.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 15 });
+    }
+    overlayFit.current = key;
+  }, [overlays]);
 
   // replay marker
   useEffect(() => {
