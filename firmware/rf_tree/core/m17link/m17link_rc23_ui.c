@@ -1209,8 +1209,12 @@ static void st_item(uint16_t i, ui_item_t *it)
 	case S_LAST: sb_str(&b, why_word(d->last_why)); break;
 	case S_NEXT_POS:
 	case S_NEXT_TEL: {
+#if CONFIG_M17LINK_RC23_TX
 		bool on = i == S_NEXT_POS ? c->sharing != M17L_SHARE_OFF && c->mode != M17L_RMODE_MANUAL
-		                           : c->sharing == M17L_SHARE_DIRECTED && c->devtel;
+		                           : c->sharing == M17L_SHARE_DIRECTED && c->devtel;	// DT1: Directed only
+#else
+		bool on = c->sharing != M17L_SHARE_OFF && (i == S_NEXT_POS ? c->mode != M17L_RMODE_MANUAL : c->devtel);
+#endif
 		uint32_t s = i == S_NEXT_POS ? d->next_pos_s : d->next_tel_s;
 		if (!on) {
 			sb_str(&b, TR(M17T_NOT_SCHEDULED, "Not scheduled"));

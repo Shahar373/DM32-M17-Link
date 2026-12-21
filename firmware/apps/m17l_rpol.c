@@ -224,11 +224,16 @@ static bool telemetry(m17l_rpol_t *p, const m17l_rpol_in_t *in, uint8_t *hold)
 {
     const m17l_rcfg_t *c = &p->cfg;
     bool reduce = c->lowbat == M17L_LOWBAT_REDUCE;
-    /* DT1 goes to the configured Gateway only (Phase C2): legacy radios drop it and it names the Gateway's tag */
+#if M17L_RC23_TX
+    /* DT1 goes to the configured Gateway only (Phase C2): legacy radios drop it and it names the Gateway's tag. The
+       dry-run images (no M17L_RC23_TX) keep the Phase B model unchanged */
     if (c->sharing != M17L_SHARE_DIRECTED || m17l_rcfg_dst(c) == 0 || !c->devtel) {
         *hold = M17L_HOLD_OFF;
         return false;
     }
+#else
+    if (m17l_rcfg_dst(c) == 0 || !c->devtel) { *hold = M17L_HOLD_OFF; return false; }
+#endif
     if (p->pend_tel) { *hold = M17L_HOLD_PENDING; return false; }
     if (reduce && in->battery == M17L_BAT_CRITICAL) { *hold = M17L_HOLD_BATTERY; return false; }
     uint32_t k = reduce && in->battery == M17L_BAT_LOW ? 2u : 1u;

@@ -590,6 +590,8 @@ static int endurance(const char *path, unsigned hours, bool quiet)
                 if (stale)
                     R.pos.fix_ms = keep_fix;     /* the receiver stops updating: the fix ages */
                 R.pos.sats = (uint8_t)(5u + rnd() % 8u);
+                if ((R.t / 600000u) % 7u == 3u)
+                    R.pos.gsa_mode = 2;          /* a 2D fix for ten minutes now and then */
                 R.pos.alt_m = 20 + (int32_t)(rnd() % 40u);
                 if (rnd() % 500u == 0u)
                     R.pos.sats = 99;             /* malformed sentence values */
