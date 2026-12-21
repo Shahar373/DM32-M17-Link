@@ -1,0 +1,434 @@
+{
+ "schema": "m17link.rc23.gws1.vectors.v1",
+ "label": "SYNTHETIC",
+ "vd_type_proposed": 10,
+ "len": 6,
+ "valid": [
+  {
+   "name": "healthy",
+   "hex": "155428784980",
+   "fields": {
+    "version": 0,
+    "host": 1,
+    "radio": 1,
+    "service": 1,
+    "internet": 1,
+    "bridge": 1,
+    "pos_src": 2,
+    "status_age": 5,
+    "caps": 15,
+    "sw_major": 0,
+    "sw_minor": 9,
+    "boot_epoch": 3,
+    "reserved": 0
+   },
+   "decoded": {
+    "host": "connected",
+    "radio": "ok",
+    "service": "ok",
+    "internet": "connected",
+    "bridge": "online",
+    "pos_src": "configured",
+    "status_age_s": 10,
+    "status_age_older": false,
+    "caps": [
+     "rx_v1",
+     "rx_d1",
+     "rx_dt1",
+     "chat_bridge"
+    ],
+    "sw_major": 0,
+    "sw_minor": 9,
+    "boot_epoch": 3
+   }
+  },
+  {
+   "name": "host_disconnected",
+   "hex": "3d5410784980",
+   "fields": {
+    "version": 0,
+    "host": 3,
+    "radio": 3,
+    "service": 1,
+    "internet": 1,
+    "bridge": 1,
+    "pos_src": 2,
+    "status_age": 2,
+    "caps": 15,
+    "sw_major": 0,
+    "sw_minor": 9,
+    "boot_epoch": 3,
+    "reserved": 0
+   },
+   "decoded": {
+    "host": "disconnected",
+    "radio": "unavailable",
+    "service": "ok",
+    "internet": "connected",
+    "bridge": "online",
+    "pos_src": "configured",
+    "status_age_s": 4,
+    "status_age_older": false,
+    "caps": [
+     "rx_v1",
+     "rx_d1",
+     "rx_dt1",
+     "chat_bridge"
+    ],
+    "sw_major": 0,
+    "sw_minor": 9,
+    "boot_epoch": 3
+   }
+  },
+  {
+   "name": "radio_unavailable",
+   "hex": "1d5410784980",
+   "fields": {
+    "version": 0,
+    "host": 1,
+    "radio": 3,
+    "service": 1,
+    "internet": 1,
+    "bridge": 1,
+    "pos_src": 2,
+    "status_age": 2,
+    "caps": 15,
+    "sw_major": 0,
+    "sw_minor": 9,
+    "boot_epoch": 3,
+    "reserved": 0
+   },
+   "decoded": {
+    "host": "connected",
+    "radio": "unavailable",
+    "service": "ok",
+    "internet": "connected",
+    "bridge": "online",
+    "pos_src": "configured",
+    "status_age_s": 4,
+    "status_age_older": false,
+    "caps": [
+     "rx_v1",
+     "rx_d1",
+     "rx_dt1",
+     "chat_bridge"
+    ],
+    "sw_major": 0,
+    "sw_minor": 9,
+    "boot_epoch": 3
+   }
+  },
+  {
+   "name": "internet_down",
+   "hex": "15f478784980",
+   "fields": {
+    "version": 0,
+    "host": 1,
+    "radio": 1,
+    "service": 1,
+    "internet": 3,
+    "bridge": 3,
+    "pos_src": 2,
+    "status_age": 15,
+    "caps": 15,
+    "sw_major": 0,
+    "sw_minor": 9,
+    "boot_epoch": 3,
+    "reserved": 0
+   },
+   "decoded": {
+    "host": "connected",
+    "radio": "ok",
+    "service": "ok",
+    "internet": "disconnected",
+    "bridge": "offline",
+    "pos_src": "configured",
+    "status_age_s": 30,
+    "status_age_older": false,
+    "caps": [
+     "rx_v1",
+     "rx_d1",
+     "rx_dt1",
+     "chat_bridge"
+    ],
+    "sw_major": 0,
+    "sw_minor": 9,
+    "boot_epoch": 3
+   }
+  },
+  {
+   "name": "telegram_down",
+   "hex": "157418784980",
+   "fields": {
+    "version": 0,
+    "host": 1,
+    "radio": 1,
+    "service": 1,
+    "internet": 1,
+    "bridge": 3,
+    "pos_src": 2,
+    "status_age": 3,
+    "caps": 15,
+    "sw_major": 0,
+    "sw_minor": 9,
+    "boot_epoch": 3,
+    "reserved": 0
+   },
+   "decoded": {
+    "host": "connected",
+    "radio": "ok",
+    "service": "ok",
+    "internet": "connected",
+    "bridge": "offline",
+    "pos_src": "configured",
+    "status_age_s": 6,
+    "status_age_older": false,
+    "caps": [
+     "rx_v1",
+     "rx_d1",
+     "rx_dt1",
+     "chat_bridge"
+    ],
+    "sw_major": 0,
+    "sw_minor": 9,
+    "boot_epoch": 3
+   }
+  },
+  {
+   "name": "telegram_not_configured",
+   "hex": "150200384980",
+   "fields": {
+    "version": 0,
+    "host": 1,
+    "radio": 1,
+    "service": 1,
+    "internet": 0,
+    "bridge": 0,
+    "pos_src": 1,
+    "status_age": 0,
+    "caps": 7,
+    "sw_major": 0,
+    "sw_minor": 9,
+    "boot_epoch": 3,
+    "reserved": 0
+   },
+   "decoded": {
+    "host": "connected",
+    "radio": "ok",
+    "service": "ok",
+    "internet": null,
+    "bridge": null,
+    "pos_src": "none",
+    "status_age_s": 0,
+    "status_age_older": false,
+    "caps": [
+     "rx_v1",
+     "rx_d1",
+     "rx_dt1"
+    ],
+    "sw_major": 0,
+    "sw_minor": 9,
+    "boot_epoch": 3
+   }
+  },
+  {
+   "name": "degraded_service",
+   "hex": "2aa9e878f780",
+   "fields": {
+    "version": 0,
+    "host": 2,
+    "radio": 2,
+    "service": 2,
+    "internet": 2,
+    "bridge": 2,
+    "pos_src": 4,
+    "status_age": 61,
+    "caps": 15,
+    "sw_major": 1,
+    "sw_minor": 14,
+    "boot_epoch": 15,
+    "reserved": 0
+   },
+   "decoded": {
+    "host": "degraded",
+    "radio": "degraded",
+    "service": "degraded",
+    "internet": "degraded",
+    "bridge": "degraded",
+    "pos_src": "gnss_no_fix",
+    "status_age_s": 122,
+    "status_age_older": false,
+    "caps": [
+     "rx_v1",
+     "rx_d1",
+     "rx_dt1",
+     "chat_bridge"
+    ],
+    "sw_major": 1,
+    "sw_minor": 14,
+    "boot_epoch": 15
+   }
+  },
+  {
+   "name": "status_age_older",
+   "hex": "155bf0784a00",
+   "fields": {
+    "version": 0,
+    "host": 1,
+    "radio": 1,
+    "service": 1,
+    "internet": 1,
+    "bridge": 1,
+    "pos_src": 5,
+    "status_age": 62,
+    "caps": 15,
+    "sw_major": 0,
+    "sw_minor": 9,
+    "boot_epoch": 4,
+    "reserved": 0
+   },
+   "decoded": {
+    "host": "connected",
+    "radio": "ok",
+    "service": "ok",
+    "internet": "connected",
+    "bridge": "online",
+    "pos_src": "simulated",
+    "status_age_s": 124,
+    "status_age_older": true,
+    "caps": [
+     "rx_v1",
+     "rx_d1",
+     "rx_dt1",
+     "chat_bridge"
+    ],
+    "sw_major": 0,
+    "sw_minor": 9,
+    "boot_epoch": 4
+   }
+  },
+  {
+   "name": "all_unknown",
+   "hex": "0001f807f800",
+   "fields": {
+    "version": 0,
+    "host": 0,
+    "radio": 0,
+    "service": 0,
+    "internet": 0,
+    "bridge": 0,
+    "pos_src": 0,
+    "status_age": 63,
+    "caps": 0,
+    "sw_major": 15,
+    "sw_minor": 15,
+    "boot_epoch": 0,
+    "reserved": 0
+   },
+   "decoded": {
+    "host": null,
+    "radio": null,
+    "service": null,
+    "internet": null,
+    "bridge": null,
+    "pos_src": null,
+    "status_age_s": null,
+    "status_age_older": false,
+    "caps": [],
+    "sw_major": null,
+    "sw_minor": null,
+    "boot_epoch": 0
+   }
+  },
+  {
+   "name": "gnss_fix_all_caps",
+   "hex": "15560bff0000",
+   "fields": {
+    "version": 0,
+    "host": 1,
+    "radio": 1,
+    "service": 1,
+    "internet": 1,
+    "bridge": 1,
+    "pos_src": 3,
+    "status_age": 1,
+    "caps": 127,
+    "sw_major": 14,
+    "sw_minor": 0,
+    "boot_epoch": 0,
+    "reserved": 0
+   },
+   "decoded": {
+    "host": "connected",
+    "radio": "ok",
+    "service": "ok",
+    "internet": "connected",
+    "bridge": "online",
+    "pos_src": "gnss_fix",
+    "status_age_s": 2,
+    "status_age_older": false,
+    "caps": [
+     "rx_v1",
+     "rx_d1",
+     "rx_dt1",
+     "chat_bridge",
+     "text_relay",
+     "return_d1",
+     "return_dt1"
+    ],
+    "sw_major": 14,
+    "sw_minor": 0,
+    "boot_epoch": 0
+   }
+  }
+ ],
+ "malformed": [
+  {
+   "name": "version_1",
+   "hex": "555428784980",
+   "reason": "version"
+  },
+  {
+   "name": "version_3",
+   "hex": "d55428784980",
+   "reason": "version"
+  },
+  {
+   "name": "pos_src_6",
+   "hex": "155c28784980",
+   "reason": "range"
+  },
+  {
+   "name": "pos_src_7",
+   "hex": "155e28784980",
+   "reason": "range"
+  },
+  {
+   "name": "telegram_without_cap",
+   "hex": "155428384980",
+   "reason": "range"
+  },
+  {
+   "name": "short_5",
+   "hex": "1554287849",
+   "reason": "length"
+  },
+  {
+   "name": "long_7",
+   "hex": "15542878498000",
+   "reason": "length"
+  }
+ ],
+ "tolerated": [
+  {
+   "name": "reserved_bits_set",
+   "hex": "1554287849ff",
+   "same_as": "healthy"
+  },
+  {
+   "name": "caps_bit7_set",
+   "hex": "15542c784980",
+   "same_as": "healthy"
+  }
+ ]
+}

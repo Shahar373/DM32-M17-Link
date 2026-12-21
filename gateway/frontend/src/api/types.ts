@@ -213,7 +213,7 @@ export interface TelemetryPoint {
   t: number; time_basis: string; rx_time: number; lat: number; lon: number; in_track: boolean;
   distance_m: number | null; cumulative_m: number | null; rssi_dbm: number | null; snr_db: number | null;
   speed_mps: number | null; altitude_m: number | null; position_age_at_rx_s: number | null; battery_pct: number | null;
-  message_id: string | null;
+  message_id: string | null; fix_time_bound?: 'upper' | null; position_age_bound?: 'lower' | null;
 }
 export interface TelemetryHistory {
   schema: string; station_id: string; points: TelemetryPoint[];

@@ -568,8 +568,8 @@ class Dm32SerialBackend(RadioBackend):
         the moment of reception and the Gateway says so (``fix_known`` false). A bad body or a repeat is counted, not stored."""
         from m17link import location as L
         self.role_counters["loc_in"] += 1
-        field = (getattr(getattr(self.cfg, "field", None), "station", "") or "").upper()
-        if not field or str(d["peer"]).upper() != field:
+        from ...rc23 import v1_source_verdict
+        if v1_source_verdict(self.cfg, str(d["peer"]), "dm32_kiss") != "accept":      # the rule shared with the SDR path
             self.role_counters["loc_other"] += 1
             return
         if not (d.get("for_us", True) or d.get("broadcast", True)):
@@ -632,8 +632,8 @@ class Dm32SerialBackend(RadioBackend):
         from. Only the configured field handheld is a source. Fields the radio did not carry stay None (no fix flag, no fix time and
         no accuracy for Location v1) and are never filled in here."""
         self.role_counters["loc_in"] += 1
-        field = (getattr(getattr(self.cfg, "field", None), "station", "") or "").upper()
-        if not field or str(d.get("source", "")).upper() != field:
+        from ...rc23 import v1_source_verdict
+        if v1_source_verdict(self.cfg, str(d.get("source", "")), "dm32_kiss") != "accept":
             self.role_counters["loc_other"] += 1
             return
         if d.get("fix_valid") is False:

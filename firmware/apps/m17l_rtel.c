@@ -37,12 +37,63 @@ static uint32_t fix_back_s(const m17l_d1_rx_t *d, uint32_t rx_ms, uint32_t now_m
     return (now_ms - rx_ms) / 1000u + d->age_s;
 }
 
+#if M17L_RC23_GWS1
+/* GWS1: directed only (the LSF destination must be this station; never broadcast, never F_DST), VD flags 0 (no ACK
+ * request: nothing is ever acknowledged), from the configured Gateway only. A report with a lower VD id than the one
+ * held, from the same Gateway start (boot epoch), is a delayed one: OLDER, the newer report stays. */
+static m17l_rtel_res_t gws1_rx(m17l_rtel_t *r, uint64_t src, uint64_t lsf_dst, uint64_t own, const uint8_t *data,
+                               size_t len, uint32_t now_ms)
+{
+    if (data[2] != 0u)
+        return count(r, M17L_RTEL_MALFORMED);
+    if (len <= 5u)
+        return count(r, M17L_RTEL_TRUNCATED);
+    size_t total = 6u + data[5] + 2u;
+    if (total > len)
+        return count(r, M17L_RTEL_TRUNCATED);
+    if (total != len || data[5] != M17L_GWS1_LEN)
+        return count(r, M17L_RTEL_MALFORMED);
+    uint16_t crc = (uint16_t)((data[total - 2] << 8) | data[total - 1]);
+    if (crc != m17l_vd_crc(data, total - 2u))
+        return count(r, M17L_RTEL_MALFORMED);
+    if (own == 0u || lsf_dst != own)
+        return count(r, M17L_RTEL_NOT_FOR_US);
+    if (r->peer == 0u)
+        return count(r, M17L_RTEL_NO_PEER);
+    if (src != r->peer)
+        return count(r, M17L_RTEL_OTHER_SRC);
+    m17l_gws1_t g;
+    int e = m17l_gws1_decode(data + 6, M17L_GWS1_LEN, &g);
+    if (e == M17L_GWS1_E_VERSION)
+        return count(r, M17L_RTEL_BAD_VERSION);
+    if (e != M17L_GWS1_OK)
+        return count(r, M17L_RTEL_MALFORMED);
+    uint16_t id = (uint16_t)((data[3] << 8) | data[4]);
+    if (r->have_gws1 && r->gws1_id == id && r->gws1_crc == crc && now_ms - r->gws1_seen_ms < M17L_RTEL_DUP_MS)
+        return count(r, M17L_RTEL_DUP);
+    bool restart = r->have_gws1 && g.boot_epoch != r->gws1.boot_epoch;
+    if (r->have_gws1 && !restart && (int16_t)(uint16_t)(id - r->gws1_id) < 0)
+        return count(r, M17L_RTEL_OLDER);
+    r->gws1_restarted = restart;
+    r->gws1 = g;
+    r->gws1_id = id;
+    r->gws1_crc = crc;
+    r->gws1_rx_ms = r->gws1_seen_ms = now_ms;
+    r->have_gws1 = true;
+    return count(r, M17L_RTEL_GWS1);
+}
+#endif
+
 m17l_rtel_res_t m17l_rtel_rx(m17l_rtel_t *r, uint64_t src, uint64_t lsf_dst, uint64_t own, const uint8_t *data,
                              size_t len, uint32_t now_ms)
 {
     if (r == NULL || data == NULL || len < M17L_VD_HDR_MIN || data[0] != M17L_VD_MAGIC)
         return M17L_RTEL_PASS;
     uint8_t type = data[1];
+#if M17L_RC23_GWS1
+    if (type == M17L_GWS1_VD_TYPE_PROPOSED)
+        return gws1_rx(r, src, lsf_dst, own, data, len, now_ms);
+#endif
     if (type != M17L_VD_LOCATION && type != M17L_DT1_VD_TYPE_PROPOSED)
         return M17L_RTEL_PASS;
     bool dstf = (data[2] & M17L_VD_F_DST) != 0;
@@ -134,4 +185,13 @@ void m17l_rtel_snapshot(const m17l_rtel_t *r, uint64_t own, uint32_t now_ms, m17
         o->dt1_stale = o->dt1_rx_age_s > M17L_RTEL_DT1_STALE_S;
         o->rssi_ours = r->dt1.rssi_kind != M17L_DT1_RSSI_NONE && own != 0u && r->dt1.rssi_tag == m17l_dt1_tag(own);
     }
+#if M17L_RC23_GWS1
+    o->gws1_rx_age_s = M17L_RTEL_UNKNOWN;
+    if (r->have_gws1) {
+        o->have_gws1 = true;
+        o->gws1 = r->gws1;
+        o->gws1_rx_age_s = (now_ms - r->gws1_rx_ms) / 1000u;
+        o->gws1_restarted = r->gws1_restarted;
+    }
+#endif
 }

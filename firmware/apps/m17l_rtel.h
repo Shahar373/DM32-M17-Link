@@ -25,6 +25,13 @@
 #include "m17l_d1.h"
 #include "m17l_dt1.h"
 
+#ifndef M17L_RC23_GWS1
+#define M17L_RC23_GWS1 0               /* RC2.3 C4: GWS1 Gateway status receive (profile m17link-rc23-c4 only) */
+#endif
+#if M17L_RC23_GWS1
+#include "m17l_gws1.h"
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -48,6 +55,9 @@ typedef enum {
     M17L_RTEL_BAD_VERSION,
     M17L_RTEL_MALFORMED,       /* bad CRC, flags, codes or body length */
     M17L_RTEL_TRUNCATED,
+#if M17L_RC23_GWS1
+    M17L_RTEL_GWS1,            /* a Gateway status report accepted (directed to us, from the peer, flags 0) */
+#endif
     M17L_RTEL_N
 } m17l_rtel_res_t;
 
@@ -65,6 +75,12 @@ typedef struct {
     uint32_t seen_ms[2];
     bool seen[2];
     m17l_rtel_count_t c;
+#if M17L_RC23_GWS1
+    bool have_gws1, gws1_restarted;
+    m17l_gws1_t gws1;
+    uint32_t gws1_rx_ms, gws1_seen_ms;
+    uint16_t gws1_id, gws1_crc;
+#endif
 } m17l_rtel_t;
 
 typedef struct {               /* a read-only copy for a screen or the debug link */
@@ -79,6 +95,12 @@ typedef struct {               /* a read-only copy for a screen or the debug lin
     uint32_t dt1_rx_age_s;
     bool dt1_stale;
     bool rssi_ours;            /* the DT1 RSSI is the peer's measurement of THIS station */
+#if M17L_RC23_GWS1
+    bool have_gws1;
+    m17l_gws1_t gws1;
+    uint32_t gws1_rx_age_s;    /* since it was received; show health only through m17l_gws1_view() */
+    bool gws1_restarted;       /* the latest report's boot epoch differs from the one before it */
+#endif
 } m17l_rtel_snap_t;
 
 void m17l_rtel_init(m17l_rtel_t *r);

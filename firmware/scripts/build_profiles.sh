@@ -144,6 +144,9 @@ CONFIG_M17LINK_HOST_TX_IDLE=y CONFIG_M17LINK_STARTUP_TONE=${M17LINK_STARTUP_TONE
 	# RC2.3 Phase C2 (overlay 1697, docs/rc2-3/PHASE_C2.md): EXPERIMENTAL, the Phase C1 field image plus automatic D1 / DT1
 	# reports after the operator's confirmation on the radio. Not for release; never flashed by this project
 	m17link-rc23-c2) echo "$(vars m17link-rc23-field | sed 's/M17LINK_PROFILE=m17link-rc23-field/M17LINK_PROFILE=m17link-rc23-c2/') CONFIG_M17LINK_RC23_TX=y" ;;
+	# RC2.3 Phase C4 (overlay 1698, docs/rc2-3/PHASE_C4.md): EXPERIMENTAL, the Phase C2 image plus reception of the
+	# Gateway's GWS1 status report, shown read only on Peer information. Receive only; never flashed by this project
+	m17link-rc23-c4) echo "$(vars m17link-rc23-c2 | sed 's/M17LINK_PROFILE=m17link-rc23-c2/M17LINK_PROFILE=m17link-rc23-c4/') CONFIG_M17LINK_RC23_GWS1=y" ;;
 	m17link-preview-rc21) echo "$(vars m17link-preview-reliable-roles | sed 's/M17LINK_PROFILE=m17link-preview-reliable-roles/M17LINK_PROFILE=m17link-preview-rc21/') CONFIG_M17LINK_DATAONLY=y CONFIG_M17LINK_RC21=y${M17LINK_RC21_EXTRA:+ $M17LINK_RC21_EXTRA}" ;;
 	# The same with the radio's HTTP status server kept over PPP (/status and /api/view, which the gateway, Studio and
 	# the SDK read): no web control (/ws), rigctld, SNMP, TFTP, mDNS or control station, and one TCP connection
@@ -302,6 +305,15 @@ for p in "$@"; do
 			m17l_dt1_encode m17l_rsrc_d1 m17l_rsrc_dt1 m17l_rtel_rx m17t_home_status; do
 			echo "$nm" | grep -qx "$s" || { echo "$p: $s not linked" >&2; exit 1; }
 		done
+		case "$v" in *CONFIG_M17LINK_RC23_GWS1=y*)
+			# Phase C4: the GWS1 decoder and its page are in; there is no GWS1 encoder anywhere (receive only)
+			for s in m17l_gws1_decode m17l_gws1_view; do
+				echo "$nm" | grep -qx "$s" || { echo "$p: $s not linked" >&2; exit 1; }
+			done
+			if echo "$nm" | grep -q "^m17l_gws1_enc"; then echo "$p: a GWS1 encoder is linked: DO NOT USE THIS IMAGE" >&2; exit 1; fi ;;
+		*)
+			if echo "$nm" | grep -q "^m17l_gws1_"; then echo "$p: GWS1 code in an image built without it" >&2; exit 1; fi ;;
+		esac
 		echo "$p: RC2.3 transmit stage linked (experimental, sharing Off after every start): OK" ;;
 	*CONFIG_M17LINK_RC23=y*)
 		# RC2.3 Phase B: the receiver and the dry run linked; no commit (no allowance can be consumed) and no D1 / DT1

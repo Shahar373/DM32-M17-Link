@@ -86,6 +86,11 @@ class Gateway:
         self.sysmon = SystemMonitor(cfg.gateway.data_dir)
         world = getattr(self.backend, "world", None)
         self.network = NetworkMonitor(self.db, self.bus, simulated_world=world)
+        # RC2.3 C4: own position (read-only, provenance explicit) and GWS1 status, offline only: nothing transmits it
+        from ..gwpos import GatewayPositionService, SimulatedGnss
+        from ..gwstatus import GatewayStatusProvider
+        self.gwpos = GatewayPositionService(cfg, SimulatedGnss() if not self.backend.physical else None)
+        self.gwstatus = GatewayStatusProvider(self, self.gwpos)
         self.telegram = None
         self.live = None
         if cfg.telegram.enabled:
@@ -224,6 +229,13 @@ class Gateway:
             elif f.kind == "voice":
                 await asyncio.to_thread(self.voice.inbound, f)     # Codec 2 + ffmpeg off the event loop
             elif f.kind == "location":
+                if (self.backend.kind in ("pluto", "split_sdr")
+                        and (f.location or {}).get("protocol") == "m17-vd-location-v1"):
+                    # RC2.3 C4: the v1 source rule shared with the DM32 path and the rc23 receiver
+                    from ..rc23 import v1_source_verdict
+                    if v1_source_verdict(self.cfg, f.src, "sdr") != "accept":
+                        self.rc23.rejected["not_field_station"] += 1
+                        return
                 self.location.ingest(f)
             elif f.kind == "rc23":
                 self.rc23.ingest(f)          # validated there; never acknowledged

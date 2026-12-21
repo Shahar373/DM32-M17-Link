@@ -101,7 +101,8 @@ class AlertEngine:
         was_lost = ("lost_fix", st) in self._active
         if r.fix_valid is True:
             self._had_fix.add(st)
-        self._set("lost_fix", st, r.fix_valid is False and st in self._had_fix, now)
+        if r.fix_valid is not None:     # a report without fix validity (e.g. device telemetry) changes nothing
+            self._set("lost_fix", st, r.fix_valid is False and st in self._had_fix, now)
         if r.fix_valid is True and was_lost:
             self._active.discard(("lost_fix", st))
             self._emit("fix_restored", st, now)
@@ -127,6 +128,36 @@ class AlertEngine:
             self._set("distance", name, True, now, distance_m=round(d, 1))
         elif d < c.distance_m - c.distance_hysteresis_m:
             self._active.discard(k)
+
+    # ---- persistence (RC2.3 C4): the engine's memory, so a restart neither repeats an active alert nor forgets one
+    _STATE_FIELDS = ("latitude", "longitude", "fix_valid", "battery_pct")
+
+    def to_state(self) -> dict:
+        """JSON-able state: active conditions, last emission per (kind, station), the rate window, the stations that
+        had a fix and each station's latest record (only the fields the conditions read)."""
+        return {"v": 1, "suppressed": self.suppressed,
+                "active": sorted([k, s] for k, s in self._active),
+                "last": sorted([k, s, t] for (k, s), t in self._last.items()),
+                "recent": list(self._recent), "had_fix": sorted(self._had_fix),
+                "latest": {st: {"t": r.received_time, **{f: getattr(r, f) for f in self._STATE_FIELDS
+                                                         if getattr(r, f) is not None}}
+                           for st, r in self._latest.items()}}
+
+    def load_state(self, s: dict) -> None:
+        """Restore :meth:`to_state`. An unknown version is ignored (the engine starts empty, as before)."""
+        from .model import make
+        if not isinstance(s, dict) or s.get("v") != 1:
+            return
+        self.suppressed = int(s.get("suppressed", 0))
+        self._active = {(k, st) for k, st in s.get("active", [])}
+        self._last = {(k, st): float(t) for k, st, t in s.get("last", [])}
+        self._recent = deque(float(t) for t in s.get("recent", []))
+        self._had_fix = set(s.get("had_fix", []))
+        self._latest = {}
+        for st, v in (s.get("latest") or {}).items():
+            v = dict(v)
+            t = v.pop("t")
+            self._latest[st] = make(st, t, **v)
 
     def tick(self, now: float) -> None:
         """Call periodically: checks staleness against the host clock."""

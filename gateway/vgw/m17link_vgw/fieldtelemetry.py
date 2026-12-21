@@ -231,8 +231,12 @@ def history(gw, sid: str, limit: int = 5000) -> dict:
         key = (t, r.latitude, r.longitude)
         cum += steps.get(key, 0.0)
         rel = relative(g, r) if g else None
-        pts.append({"t": t, "time_basis": ("fix_time_upper_bound" if kinds.get(r.message_id) == "d1_upper_bound"
-                                           else "fix_time") if r.fix_time is not None else "received_time",
+        ub = r.fix_time is not None and kinds.get(r.message_id) == "d1_upper_bound"
+        pts.append({"t": t, "time_basis": ("fix_time_upper_bound" if ub else "fix_time") if r.fix_time is not None
+                    else "received_time",
+                    # RC2.3 C4: a D1 fix time is an UPPER bound, so the age derived from it is a LOWER bound
+                    "fix_time_bound": "upper" if ub else None,
+                    "position_age_bound": "lower" if ub else None,
                     "location_kind": "reported",
                     "rx_time": r.received_time, "lat": r.latitude, "lon": r.longitude,
                     "in_track": key in steps,

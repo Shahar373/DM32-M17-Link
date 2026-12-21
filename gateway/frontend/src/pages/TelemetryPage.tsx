@@ -27,6 +27,7 @@ export default function TelemetryPage() {
   const h = useResource<TelemetryHistory>(`/stations/${encodeURIComponent(id)}/telemetry/history`, { events: TM_EVENTS, debounce: 2000 });
   const pts = h.data?.points ?? [];
   const s = h.data?.summary;
+  const nBound = pts.filter((p) => p.fix_time_bound === 'upper').length;
   return (
     <div className="space-y-3">
       <PageHeader title={<span className="inline-flex items-center gap-2"><Link to={`/stations/${encodeURIComponent(id)}`} className="btn btn-ghost btn-sm" aria-label={t('c.back')}><Icon name="back" size={16} flip /></Link>{t('tm.history')}<Ltr className="font-mono">{id}</Ltr></span>}
@@ -37,15 +38,23 @@ export default function TelemetryPage() {
         <div className="lg:col-span-1"><TelemetryCardView id={id} compact /></div>
         <div className="grid gap-3 sm:grid-cols-2 lg:col-span-2" data-testid="telemetry-history">
           {CHARTS.map((c) => {
-            const series: Series[] = [{ name: t(c.k), color: c.color, points: pts.map((p) => ({ x: p.t, y: p[c.f] })) }];
+            // RC2.3 C4: a D1 point's fix time is an upper bound and its age a LOWER bound: drawn as its own series
+            const age = c.f === 'position_age_at_rx_s';
+            const exact = age ? pts.filter((p) => p.position_age_bound !== 'lower') : pts;
+            const series: Series[] = [{ name: t(c.k), color: c.color, points: exact.map((p) => ({ x: p.t, y: p[c.f] })) }];
+            if (age && nBound) series.push({ name: t('tm.h.ageLower'), color: '#94a3b8',
+              points: pts.filter((p) => p.position_age_bound === 'lower').map((p) => ({ x: p.t, y: p[c.f] })) });
             return (
-              <Card key={c.f} title={t(c.k)} bodyClass="px-2 pb-2">
-                <div data-testid={`tm-chart-${c.f}`} data-points={pts.filter((p) => p[c.f] != null).length}>
-                  <TimeChart series={series} height={120} fmtX={(x) => fmtTime(x, locale, false)} fmtY={c.fmt} empty={t('c.noData')} />
+              <Card key={c.f} title={age && nBound ? `${t(c.k)} (${t('tm.h.ageLowerShort')})` : t(c.k)} bodyClass="px-2 pb-2">
+                <div data-testid={`tm-chart-${c.f}`} data-points={pts.filter((p) => p[c.f] != null).length}
+                  data-lower-bound-points={age ? nBound : undefined}>
+                  <TimeChart series={series} height={120} fmtX={(x) => fmtTime(x, locale, false)}
+                    fmtY={age && nBound ? (v) => `≥ ${c.fmt(v)}` : c.fmt} empty={t('c.noData')} />
                 </div>
               </Card>
             );
           })}
+          {nBound > 0 && <p className="text-[11px] text-faint sm:col-span-2" data-testid="tm-h-bound-note">{t('tm.h.boundNote', { n: nBound })}</p>}
           <p className="text-[11px] text-faint sm:col-span-2">{t('tm.h.gaps')}</p>
         </div>
       </div>

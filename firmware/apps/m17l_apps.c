@@ -764,7 +764,11 @@ static M17L_NOINLINE void rc23_view_dry(const m17l_apps_t *a, m17l_kv_fn kv, voi
 static M17L_NOINLINE void rc23_view_rx(const m17l_apps_t *a, m17l_kv_fn kv, void *ctx)
 {
     static const char *const res[] = { "legacy_v1", "d1", "dt1", "dup", "older", "not_for_us", "no_peer",
-                                       "other_src", "bad_version", "malformed", "truncated" };
+                                       "other_src", "bad_version", "malformed", "truncated"
+#if M17L_RC23_GWS1
+                                       , "gws1"
+#endif
+    };
     const m17l_rtel_t *r = &a->rc23.rx;
     char k[24];
     kv(ctx, "rc23.peer_set", r->peer != 0u ? "1" : "0");

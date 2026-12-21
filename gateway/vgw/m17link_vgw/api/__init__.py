@@ -576,6 +576,37 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         return {"schema": "m17link.telemetry.rc23.reports.v1", "station_id": sid.upper(),
                 "reports": gw.rc23.reports(sid, kind, limit)}
 
+    @app.get("/api/v1/gateway/position")
+    async def gateway_position(_=Depends(viewer)):
+        """RC2.3 C4: the Gateway's own position with its provenance; ``source: none`` when there is none."""
+        return {"schema": "m17link.gateway.position.v1", **gw.gwpos.current().to_dict()}
+
+    @app.get("/api/v1/telemetry/gws1/preview")
+    async def telemetry_gws1_preview(_=Depends(viewer)):
+        """RC2.3 C4: the return telemetry the Gateway WOULD send (GWS1, D1, DT1). Offline: never transmitted."""
+        from ..gwstatus import build_return
+        r = build_return(gw, gw.gwstatus, 0)
+        st = r.pop("status", None)
+        return {"schema": "m17link.telemetry.gws1.preview.v1", **r,
+                "status": st.__dict__ | {"caps": list(st.caps)} if st else None,
+                "packets": [p | {"raw": p["raw"].hex()} for p in r["packets"]],
+                "note": "EXPERIMENTAL, not transmitted; not encrypted, not authenticated"}
+
+    @app.post("/api/v1/telemetry/gws1/sim")
+    async def telemetry_gws1_sim(body: dict, u=Depends(admin)):
+        """SIMULATION ONLY: explicit mock status inputs (``mock``) and simulated GNSS fixes (``gnss``)."""
+        if gw.backend.physical or gw.gwpos.gnss is None:
+            raise HTTPException(404, {"error": "not_simulated", "detail": "the radio is not the simulator"})
+        if "mock" in body:
+            gw.gwstatus.mock = dict(body["mock"] or {})
+        g = body.get("gnss")
+        if g is not None:
+            try:
+                gw.gwpos.gnss.feed(g.get("lat"), g.get("lon"), bool(g.get("fix")), g.get("at"))
+            except ValueError as e:
+                raise HTTPException(400, {"error": "invalid", "detail": str(e)}) from None
+        return {"mock": gw.gwstatus.mock, "position": gw.gwpos.current().to_dict()}
+
     @app.post("/api/v1/telemetry/rc23/inject")
     async def telemetry_rc23_inject(body: dict, u=Depends(admin)):
         """SIMULATION ONLY: raw RC2.3 VD packets (hex) received by the simulator as ``rc23`` frames, e.g. the C2

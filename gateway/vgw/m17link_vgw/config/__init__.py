@@ -300,6 +300,11 @@ class TelemetryCfg(_M):
     dead-reckoning overlay is a simulation-only display aid, off in the map unless chosen, and never beyond
     ``prediction_max_s`` (at most 30 s) after the fix."""
     alerts_enabled: bool = False
+    # RC2.3 C4: which stations' Legacy Location v1 reports are accepted, the same on the SDR and the DM32 path.
+    # "field": only the configured [field] station (when one is configured); "legacy": each path as before C3
+    # (SDR: every station; DM32: the field station only). Other stations never feed the field card, field alerts
+    # or Telegram forwarding in either mode.
+    v1_sources: Literal["field", "legacy"] = "field"
     low_battery_pct: float = Field(20.0, ge=1, le=99)
     stale_after_s: float = Field(600.0, ge=30)
     distance_m: float | None = Field(None, gt=0)

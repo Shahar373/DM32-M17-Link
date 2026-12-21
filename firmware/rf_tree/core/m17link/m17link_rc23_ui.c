@@ -10,7 +10,8 @@
 //   4 Location sharing     Off / Directed to the Gateway / Broadcast
 //   5 Reporting policy     format, mode, intervals, device telemetry, low battery
 //   6 Device telemetry     what this radio measures about itself, read only
-//   7 Peer information     the Gateway's latest D1 and DT1, with this radio's own measurement of it
+//   7 Peer information     the Gateway's latest D1 and DT1, with this radio's own measurement of it (and, with
+//                          CONFIG_M17LINK_RC23_GWS1, the Gateway's reported GWS1 status, read only)
 //   8 Reporting statistics the policy's dry run: movement, budgets, last recommendation, next eligible, deferral
 //
 // Nothing here transmits, queues, acknowledges or stores anything. The settings are the Phase B RAM configuration
@@ -856,7 +857,14 @@ const ui_scr_def_t m17t_dev_screen = {
 // ======================= Peer information =======================
 // The Gateway's own reports (D1 position, DT1 device), each with its age, and this radio's measurement of the
 // Gateway's signal. Remote and local are on separate rows and say which they are; a stale report is marked
-enum { R_STATION, R_H_POS, R_POS_AGE, R_FIX_AGE, R_LAT, R_LON, R_ALT, R_SPEED, R_COURSE, R_RANGE, R_H_DEV, R_DEV_AGE,
+// RC2.3 C4 (CONFIG_M17LINK_RC23_GWS1, overlay 1698): the Gateway's GWS1 status report under the callsign. A report is the
+// Gateway's own unauthenticated claim: the header says "reported, unverified"; a value is shown as current only while
+// the report is fresh (m17l_gws1_view), else Stale; never received is Unknown. Nothing here asks for or acknowledges it
+enum { R_STATION,
+#if CONFIG_M17LINK_RC23_GWS1
+       R_H_GWS, R_GWS_AGE, R_GWS_HOST, R_GWS_RADIO, R_GWS_INET, R_GWS_TG, R_GWS_POS,
+#endif
+       R_H_POS, R_POS_AGE, R_FIX_AGE, R_LAT, R_LON, R_ALT, R_SPEED, R_COURSE, R_RANGE, R_H_DEV, R_DEV_AGE,
        R_SATS, R_BAT, R_MV, R_PWR, R_UP, R_H_SIG, R_RSSI_HERE, R_RSSI_THERE, R_N };
 
 static uint16_t r_count(void)
@@ -1001,6 +1009,77 @@ static __attribute__((noinline)) void r_pos(uint16_t i, ui_item_t *it, sbuf_t *b
 		it->flags |= UI_ITEM_DIM;
 }
 
+#if CONFIG_M17LINK_RC23_GWS1
+static __attribute__((noinline)) void r_gws(uint16_t i, ui_item_t *it, sbuf_t *b)
+{
+	const m17l_gws1_t *g = &t.snap.gws1;
+	uint32_t rx = t.snap.have_gws1 ? t.snap.gws1_rx_age_s : UINT32_MAX;
+	if (i == R_H_GWS) {
+		sb_str(b, TR(M17T_GWS_UNVERIFIED, "unverified"));
+		it->flags |= UI_ITEM_INFO | UI_ITEM_DIM;
+		return;
+	}
+	if (!t.snap.have_gws1) {
+		if (i == R_GWS_AGE)
+			sb_str(b, TR(M17T_NONE_RECEIVED, "None received"));
+		else
+			sb_str(b, TR(M17T_UNKNOWN, "Unknown"));
+		it->flags |= UI_ITEM_DIM;
+		return;
+	}
+	if (i == R_GWS_AGE) {
+		// the measurement's age: the time since it arrived plus the age the Gateway reported (a lower bound when that
+		// was "older than 2 min" or unknown)
+		bool exact = g->status_age_s != M17L_GWS1_AGE_UNKNOWN && g->status_age_s != M17L_GWS1_AGE_OLDER_S;
+		if (!exact)
+			sb_str(b, "> ");
+		secs_ago(b, rx + (g->status_age_s == M17L_GWS1_AGE_UNKNOWN ? 0u : g->status_age_s));
+		if (m17l_gws1_view(g, 0, rx) == M17L_GWS1_V_STALE) {
+			sb_str(b, TR(M17T_GWS_STALE_SUFFIX, ", stale"));
+			it->flags |= UI_ITEM_DIM;
+		} else if (t.snap.gws1_restarted) {
+			sb_str(b, TR(M17T_GWS_RESTARTED, ", restarted"));
+		}
+		return;
+	}
+	if (i == R_GWS_POS) {
+		static const tr_id_t pos[] = { TRN(M17T_UNKNOWN, "Unknown"), TRN(M17T_GWS_POS_NONE, "None"),
+			TRN(M17T_GWS_POS_CONF, "Fixed (typed in)"), TRN(M17T_GWS_POS_GNSS, "GNSS fix"),
+			TRN(M17T_GWS_POS_NOFIX, "GNSS, no fix"), TRN(M17T_GWS_POS_SIM, "Simulated") };
+		sb_str(b, tr(pos[g->pos_src <= M17L_GWS1_POS_SIMULATED ? g->pos_src : 0]));
+		if ((g->pos_src != M17L_GWS1_POS_CONFIGURED && g->pos_src != M17L_GWS1_POS_GNSS_FIX) ||
+		    m17l_gws1_view(g, 0, rx) == M17L_GWS1_V_STALE)
+			it->flags |= UI_ITEM_DIM;	// a stale report's source is history, not the Gateway's state now
+		return;
+	}
+	unsigned f = i == R_GWS_HOST ? 0u : i == R_GWS_RADIO ? 1u : i == R_GWS_INET ? 3u : 4u;
+	m17l_gws1_view_t v = m17l_gws1_view(g, f, rx);
+	switch (v) {
+	case M17L_GWS1_V_CONNECTED:
+		sb_str(b, f == 1u ? TR(M17T_GWS_OK, "OK") : f == 4u ? TR(M17T_GWS_ONLINE, "Online") :
+			  TR(M17T_GWS_CONNECTED, "Connected"));
+		return;
+	case M17L_GWS1_V_DEGRADED:
+		sb_str(b, TR(M17T_GWS_DEGRADED, "Degraded"));
+		return;
+	case M17L_GWS1_V_DISCONNECTED:
+		sb_str(b, f == 1u ? TR(M17T_GWS_UNAVAIL, "Unavailable") : f == 4u ? TR(M17T_GWS_OFFLINE, "Offline") :
+			  TR(M17T_GWS_DISCONNECTED, "Disconnected"));
+		return;
+	case M17L_GWS1_V_STALE:
+		sb_str(b, TR(M17T_GWS_STALE, "Stale"));
+		break;
+	case M17L_GWS1_V_NOT_CONFIGURED:
+		sb_str(b, TR(M17T_GWS_NOT_CONF, "Not configured"));
+		break;
+	default:
+		sb_str(b, TR(M17T_UNKNOWN, "Unknown"));
+		break;
+	}
+	it->flags |= UI_ITEM_DIM;
+}
+#endif
+
 static __attribute__((noinline)) void r_dev(uint16_t i, ui_item_t *it, sbuf_t *b)
 {
 	const m17l_dt1_t *d = &t.snap.dt1;
@@ -1071,7 +1150,13 @@ static __attribute__((noinline)) void r_dev(uint16_t i, ui_item_t *it, sbuf_t *b
 
 static void r_item(uint16_t i, ui_item_t *it)
 {
-	static const tr_id_t names[R_N] = { TRN(M17T_ROW_GATEWAY, "Gateway"), TRN(M17T_H_POS, "Position (reported)"),
+	static const tr_id_t names[R_N] = { TRN(M17T_ROW_GATEWAY, "Gateway"),
+#if CONFIG_M17LINK_RC23_GWS1
+		TRN(M17T_H_GWS, "Status (reported)"), TRN(M17T_GWS_AGE, "Status age"), TRN(M17T_GWS_HOST, "Host link"),
+		TRN(M17T_GWS_RADIO, "Gateway radio"), TRN(M17T_GWS_INET, "Internet"), TRN(M17T_GWS_TG, "Telegram"),
+		TRN(M17T_GWS_POS, "GW position"),
+#endif
+		TRN(M17T_H_POS, "Position (reported)"),
 		TRN(M17T_R_RECEIVED, "Received"), TRN(M17T_R_FIX_AGE, "GPS fix age"), TRN(M17T_R_LAT, "Latitude"),
 		TRN(M17T_R_LON, "Longitude"), TRN(M17T_R_ALT, "Altitude"), TRN(M17T_R_SPEED, "Speed"),
 		TRN(M17T_R_COURSE, "Course"), TRN(M17T_R_RANGE, "Distance"), TRN(M17T_H_DEV, "Device (reported)"),
@@ -1099,6 +1184,15 @@ static void r_item(uint16_t i, ui_item_t *it)
 	case R_H_SIG:
 		it->flags |= UI_ITEM_INFO;
 		return;
+#if CONFIG_M17LINK_RC23_GWS1
+	case R_H_GWS:
+	case R_GWS_AGE:
+	case R_GWS_HOST:
+	case R_GWS_RADIO:
+	case R_GWS_INET:
+	case R_GWS_TG:
+	case R_GWS_POS: r_gws(i, it, &b); return;
+#endif
 	case R_RANGE: r_range(it, &b); return;
 	case R_RSSI_HERE:
 	case R_RSSI_THERE: r_rssi(i, it, &b); return;

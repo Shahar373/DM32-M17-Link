@@ -1,0 +1,279 @@
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -839,6 +839,11 @@
+ # m17link-rc23-c2 profile turns it on
+ CONFIG_M17LINK_RC23_TX ?= n
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_RC23_TX)),-DCONFIG_M17LINK_RC23_TX=1 -DM17L_RC23_TX=1)
++# DM32-M17-Link RC2.3 Phase C4 (overlay 1698, docs/rc2-3/PHASE_C4.md): EXPERIMENTAL reception of the Gateway's GWS1
++# status report (proposed VD type 10), shown read only on Location > Peer information. Receive only: nothing here
++# sends, requests or acknowledges a report. Off by default; only the m17link-rc23-c4 profile turns it on
++CONFIG_M17LINK_RC23_GWS1 ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_RC23_GWS1)),-DCONFIG_M17LINK_RC23_GWS1=1 -DM17L_RC23_GWS1=1)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_NOTICES)),-DCONFIG_M17LINK_NOTICES=1)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_LINKQ)),-DCONFIG_M17LINK_LINKQ=1)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_QUICK_EDIT)),-DCONFIG_M17LINK_QUICK_EDIT=1)
+--- a/core/config.h
++++ b/core/config.h
+@@ -482,6 +482,12 @@
+ #if CONFIG_M17LINK_RC23_TX && !CONFIG_M17LINK_RC23
+ #error "CONFIG_M17LINK_RC23_TX sends the RC2.3 reports: it needs CONFIG_M17LINK_RC23"
+ #endif
++#ifndef CONFIG_M17LINK_RC23_GWS1
++#define CONFIG_M17LINK_RC23_GWS1	0
++#endif
++#if CONFIG_M17LINK_RC23_GWS1 && !CONFIG_M17LINK_RC23
++#error "CONFIG_M17LINK_RC23_GWS1 adds the Gateway status to the RC2.3 receiver: it needs CONFIG_M17LINK_RC23"
++#endif
+ #ifndef CONFIG_M17LINK_RELIABLE
+ #define CONFIG_M17LINK_RELIABLE	0
+ #endif
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -10821,3 +10821,123 @@
+ msgctxt "M17T_TX_WAIT_GPS"
+ msgid "Waiting for GPS"
+ msgstr "ממתין ל-GPS"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_H_GWS"
++msgid "Status (reported)"
++msgstr "מצב (מדווח)"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_UNVERIFIED"
++msgid "unverified"
++msgstr "לא מאומת"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_AGE"
++msgid "Status age"
++msgstr "גיל המצב"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_HOST"
++msgid "Host link"
++msgstr "קישור למחשב"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_RADIO"
++msgid "Gateway radio"
++msgstr "מכשיר השער"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_INET"
++msgid "Internet"
++msgstr "אינטרנט"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_TG"
++msgid "Telegram"
++msgstr "טלגרם"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_POS"
++msgid "GW position"
++msgstr "מיקום השער"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_STALE_SUFFIX"
++msgid ", stale"
++msgstr ", לא עדכני"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_RESTARTED"
++msgid ", restarted"
++msgstr ", הופעל מחדש"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_POS_NONE"
++msgid "None"
++msgstr "אין"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_POS_CONF"
++msgid "Fixed (typed in)"
++msgstr "קבוע (הוזן ידנית)"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_POS_GNSS"
++msgid "GNSS fix"
++msgstr "קליטת GNSS"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_POS_NOFIX"
++msgid "GNSS, no fix"
++msgstr "GNSS, ללא קליטה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_POS_SIM"
++msgid "Simulated"
++msgstr "מדומה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_OK"
++msgid "OK"
++msgstr "תקין"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_ONLINE"
++msgid "Online"
++msgstr "מחובר"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_CONNECTED"
++msgid "Connected"
++msgstr "מחובר"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_DEGRADED"
++msgid "Degraded"
++msgstr "פגוע"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_UNAVAIL"
++msgid "Unavailable"
++msgstr "לא זמין"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_OFFLINE"
++msgid "Offline"
++msgstr "מנותק"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_DISCONNECTED"
++msgid "Disconnected"
++msgstr "מנותק"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_STALE"
++msgid "Stale"
++msgstr "לא עדכני"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GWS_NOT_CONF"
++msgid "Not configured"
++msgstr "לא מוגדר"
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -3279,3 +3279,46 @@
+ 	./uiSimRC23TXHe --geom 240x320 --map D --out out/m17t/he_tx_share.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 4 expect:screen=m17t-sharing" > out/m17t/last.txt || { cat out/m17t/last.txt; exit 1; }
+ 	@echo "m17l-rc23tx: 19 checked English scenes and 5 Hebrew renders, all expectations met"
+ .PHONY: run-m17l-rc23tx
++
++# RC2.3 Phase C4 (overlay 1698): the C2 pages plus CONFIG_M17LINK_RC23_GWS1, the Gateway's GWS1 status on Location >
++# Peer information. Reports are injected as the Gateway's simulated return path builds them (m17apps:gws1, golden
++# bodies from docs/rc2-3/golden/gws1_vectors.json). Receive only: every scene checks that nothing is sent. SIMULATION
++RC23GW_FLAGS = $(RC23TX_FLAGS) -DCONFIG_M17LINK_RC23_GWS1=1 -DM17L_RC23_GWS1=1
++uiSimRC23GW uiSimRC23GWHe: M17L_PREVIEW_MENU = 1
++uiSimRC23GW uiSimRC23GWHe: M17L_MSG_V2 = 1
++uiSimRC23GW uiSimRC23GWHe: M17L_SPLASH_MIN = 1
++uiSimRC23GW uiSimRC23GWHe: M17L_BOOT = 1
++uiSimRC23GW uiSimRC23GWHe: ATEST_LEVEL = 3
++uiSimRC23GW uiSimRC23GWHe: M17L_CONTACTS = 1
++uiSimRC23GW: $(RC23_SIM_DEPS)
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
++		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 $(RC21_FLAGS) $(RC23GW_FLAGS) $(DEVDIAG_UI) $(ROLE_SRC) $(RC21_SRC) $(RC23_SRC) -lm
++uiSimRC23GWHe: $(RC23_SIM_DEPS)
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
++		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 $(RC21_FLAGS) $(RC23GW_FLAGS) -DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1 $(DEVDIAG_UI) $(ROLE_SRC) $(RC21_SRC) $(RC23_SRC) -lm
++run-m17l-rc23gw: uiSimRC23GW uiSimRC23GWHe
++	@mkdir -p out/m17g
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_none.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 7 expect:screen=m17t-peer expect:shows=None_received expect:shows=unverified expect:hides=Connected expect:m17a_gws1=0 expect:m17a_sends=0" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_ok.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:gws1,4X1ABC,155428784980,1 ok 4 7 expect:screen=m17t-peer expect:shows=Connected expect:shows=OK expect:shows=Online expect:shows=Fixed_(typed_in) expect:m17a_gws1=1 expect:m17a_sends=0 expect:m17a_tx_sent=0" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_host_down.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:gws1,4X1ABC,3d5410784980,1 ok 4 7 expect:screen=m17t-peer expect:shows=Disconnected expect:shows=Unavailable expect:m17a_sends=0" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_radio_down.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:gws1,4X1ABC,1d5410784980,1 ok 4 7 expect:screen=m17t-peer expect:shows=Unavailable expect:shows=Connected" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_inet_down.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:gws1,4X1ABC,15f478784980,1 ok 4 7 expect:screen=m17t-peer expect:shows=Disconnected expect:shows=Offline" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_tg_down.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:gws1,4X1ABC,157418784980,1 ok 4 7 expect:screen=m17t-peer expect:shows=Offline expect:hides=Online" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_tg_none.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:gws1,4X1ABC,150200384980,1 ok 4 7 expect:screen=m17t-peer expect:shows=Not_configured expect:shows=None" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_stale.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:gws1,4X1ABC,155428784980,1 wait:300000 ok 4 7 expect:screen=m17t-peer expect:shows=Stale expect:shows=stale expect:hides=Online expect:hides=Connected expect:m17a_sends=0" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_older_age.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:gws1,4X1ABC,155bf0784a00,1 ok 4 7 expect:screen=m17t-peer expect:shows=> expect:hides=Connected expect:shows=Unknown" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_wrong_src.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:gws1,4Z5GW,155428784980,1 ok 4 7 expect:screen=m17t-peer expect:shows=None_received expect:m17a_rx_other_src=1 expect:m17a_gws1=0" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_wrong_dst.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:gws1,4X1ABC,155428784980,1,4X9OTH ok 4 7 expect:screen=m17t-peer expect:shows=None_received expect:m17a_rx_not_for_us=1 expect:m17a_gws1=0" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_dup.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:gws1,4X1ABC,155428784980,7 m17apps:gws1,4X1ABC,155428784980,7 ok 4 7 expect:m17a_rx_dup=1 expect:m17a_gws1=1 expect:m17a_sends=0" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_restart.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:gws1,4X1ABC,155428784980,50 m17apps:gws1,4X1ABC,155bf0784a00,1 ok 4 7 expect:screen=m17t-peer expect:shows=restarted expect:m17a_gws1=2" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_reboot.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:gws1,4X1ABC,155428784980,1 m17apps:reboot m17apps:rgw,4X1ABC ok 4 7 expect:screen=m17t-peer expect:shows=None_received expect:m17a_gws1=0" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_peer_range.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:d1,4X1ABC,32.0853,34.7818,35,0,0,3,o m17apps:dt1,4X1ABC,-,-,-,-88,8,own,-,7200 m17apps:gws1,4X1ABC,155428784980,1 ok 4 7 down down down down down down down down down down down down down expect:screen=m17t-peer expect:shows=Distance expect:shows=deg_T" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_peer_sig.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:d1,4X1ABC,32.0853,34.7818,35,0,0,3,o m17apps:dt1,4X1ABC,-,-,-,-88,8,own,-,7200 m17apps:gws1,4X1ABC,155428784980,1 ok 4 7 up expect:screen=m17t-peer expect:shows=-88_dBm expect:shows=Uptime expect:m17a_sends=0" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_home.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:d1,4X1ABC,32.0853,34.7818,35,0,0,3,o m17apps:dt1,4X1ABC,-,-,-,-88,8,own,-,7200 m17apps:gws1,4X1ABC,155428784980,1 dlmode:m17 wait:300 expect:screen=home expect:hides=Telegram expect:hides=Internet" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GWHe --geom 240x320 --map D --out out/m17g/he_gws_ok.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:gws1,4X1ABC,155428784980,1 ok 4 7 expect:screen=m17t-peer" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GWHe --geom 240x320 --map D --out out/m17g/he_gws_host_down.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:gws1,4X1ABC,3d5410784980,1 ok 4 7 expect:screen=m17t-peer" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GWHe --geom 240x320 --map D --out out/m17g/he_gws_stale.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:gws1,4X1ABC,155428784980,1 wait:300000 ok 4 7 expect:screen=m17t-peer" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GWHe --geom 240x320 --map D --out out/m17g/he_gws_none.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 7 expect:screen=m17t-peer" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	./uiSimRC23GWHe --geom 240x320 --map D --out out/m17g/he_gws_peer_sig.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:d1,4X1ABC,32.0853,34.7818,35,0,0,3,o m17apps:dt1,4X1ABC,-,-,-,-88,8,own,-,7200 m17apps:gws1,4X1ABC,155428784980,1 ok 4 7 up expect:screen=m17t-peer" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
++	@echo "m17l-rc23gw: 17 checked English scenes and 5 Hebrew renders, all expectations met"
++.PHONY: run-m17l-rc23gw
+--- a/tests/host/sim/m17l_apps_sim.c
++++ b/tests/host/sim/m17l_apps_sim.c
+@@ -299,6 +299,35 @@
+ 	m17l_rf_apps_poll();
+ }
+ 
++#if CONFIG_M17LINK_RC23_GWS1
++// RC2.3 C4: a GWS1 Gateway status report, as the Gateway's simulated return path builds it (tools/rc23,
++// docs/rc2-3/golden/gws1_vectors.json): "m17apps:gws1,<call>,<12 hex digits>[,<vd id>[,<lsf dst>]]"
++static bool as_gws1_rx(const char *call, const char *hex, const char *idt, const char *dst)
++{
++	uint8_t enc[16];
++	size_t n = 0;
++	unsigned id = idt != NULL ? (unsigned)atoi(idt) : 1u;
++	enc[n++] = M17L_VD_MAGIC;
++	enc[n++] = M17L_GWS1_VD_TYPE_PROPOSED;
++	enc[n++] = 0;
++	enc[n++] = (uint8_t)(id >> 8);
++	enc[n++] = (uint8_t)id;
++	enc[n++] = M17L_GWS1_LEN;
++	for (unsigned i = 0; i < M17L_GWS1_LEN; i++) {
++		unsigned v;
++		if (hex == NULL || sscanf(hex + 2 * i, "%2x", &v) != 1)
++			return false;
++		enc[n++] = (uint8_t)v;
++	}
++	uint16_t crc = m17l_vd_crc(enc, n);
++	enc[n++] = (uint8_t)(crc >> 8);
++	enc[n++] = (uint8_t)crc;
++	m17l_apps_rx_packet(&as_app, as_addr(call), dst != NULL ? as_addr(dst) : as_own(NULL), 0x00, enc, n);
++	m17l_rf_apps_poll();
++	return true;
++}
++#endif
++
+ static bool as_rc23_token(const char *a, char *call, char *rest)
+ {
+ 	char *f[10] = { 0 };
+@@ -369,6 +398,10 @@
+ 		if (m17l_dt1_encode(&d, body) != M17L_DT1_OK)
+ 			return false;
+ 		as_rc23_rx(call, M17L_DT1_VD_TYPE_PROPOSED, body);
++#if CONFIG_M17LINK_RC23_GWS1
++	} else if (strcmp(a, "gws1") == 0 && call != NULL && nf >= 1) {
++		return as_gws1_rx(call, f[0], nf > 1 ? f[1] : NULL, nf > 2 ? f[2] : NULL);
++#endif
+ 	} else if (strcmp(a, "rgw") == 0 && call != NULL) {
+ 		m17l_rcfg_t c = as_app.rc23.dry.pol.cfg;
+ 		c.gateway = as_addr(call);
+@@ -529,7 +562,7 @@
+ #endif
+ #if M17L_RC23
+ 	else if (strcmp(a, "gpsx") == 0 || strcmp(a, "bat") == 0 || strcmp(a, "pwr") == 0 || strcmp(a, "d1") == 0 ||
+-		 strcmp(a, "dt1") == 0 || strcmp(a, "rgw") == 0 || strcmp(a, "reboot") == 0)
++		 strcmp(a, "dt1") == 0 || strcmp(a, "rgw") == 0 || strcmp(a, "reboot") == 0 || strcmp(a, "gws1") == 0)
+ 		return as_rc23_token(a, call, text);
+ #endif
+ 	else if (strcmp(a, "hold") == 0)
+@@ -679,6 +712,16 @@
+ 			 (as_sim.last[1] == M17L_DT1_VD_TYPE_PROPOSED ? "DT1" : as_sim.last[1] == M17L_VD_LOCATION ?
+ 			  (as_sim.last[5] == 12 ? "D1" : "v1") : "other") : "other");
+ #endif
++#if CONFIG_M17LINK_RC23_GWS1
++	else if (strcmp(key, "m17a_gws1") == 0 && a != NULL)	// GWS1 reports the receiver accepted / refused (C4)
++		snprintf(got, cap, "%u", (unsigned)m17l_apps_rc23_rx(a)->c.n[M17L_RTEL_GWS1]);
++	else if (strcmp(key, "m17a_rx_other_src") == 0 && a != NULL)
++		snprintf(got, cap, "%u", (unsigned)m17l_apps_rc23_rx(a)->c.n[M17L_RTEL_OTHER_SRC]);
++	else if (strcmp(key, "m17a_rx_not_for_us") == 0 && a != NULL)
++		snprintf(got, cap, "%u", (unsigned)m17l_apps_rc23_rx(a)->c.n[M17L_RTEL_NOT_FOR_US]);
++	else if (strcmp(key, "m17a_rx_dup") == 0 && a != NULL)
++		snprintf(got, cap, "%u", (unsigned)m17l_apps_rc23_rx(a)->c.n[M17L_RTEL_DUP]);
++#endif
+ 	else if (strcmp(key, "m17a_manual") == 0) {
+ 		snprintf(got, cap, "%s", m17l_apps_posrep_name(a != NULL ? a->pr.man : 0));
+ 		for (char *c = got; *c; c++)

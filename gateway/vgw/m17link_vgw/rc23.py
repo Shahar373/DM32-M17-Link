@@ -39,7 +39,23 @@ from .radio.base import RxFrame
 BROADCAST_NAMES = ("@ALL", "BROADCAST", "ALL")
 PROTO = {rc23rx.V1: "m17-vd-location-v1", rc23rx.D1: "m17-vd-location-d1", rc23rx.DT1: "m17-vd-devtel-dt1"}
 FIX_KIND = locv2d.FIX_NAMES                    # none | gnss | gnss_3d | not_gnss
-GATEWAY_REASONS = ("source_invalid", "destination_unknown", "broadcast_directed", "other_gateway", "duplicate")
+GATEWAY_REASONS = ("source_invalid", "destination_unknown", "broadcast_directed", "other_gateway", "duplicate",
+                   "not_field_station")
+
+
+def v1_source_verdict(cfg, src: str, path: str) -> str:
+    """RC2.3 C4: the single Legacy Location v1 source rule of both receive paths. ``"accept"`` or a reject reason.
+
+    ``[telemetry] v1_sources = "field"`` (default) with a configured field station: that station only
+    (``not_field_station``). ``"legacy"``, or no field station: each path as before C3: the DM32 path takes the field
+    station only (none without one), every other path takes every station."""
+    field = (cfg.field.station or "").upper()
+    src = (src or "").upper()
+    if path == "dm32_kiss" and (not field or src != field):
+        return "not_field_station"            # unchanged legacy DM32 rule (and the "field" rule)
+    if field and cfg.telemetry.v1_sources == "field" and src != field:
+        return "not_field_station"
+    return "accept"
 
 
 def path_of(f: RxFrame) -> str:
@@ -56,6 +72,8 @@ class Rc23Receiver:
         self.latency_ms: deque = deque(maxlen=2000)          # HOST processing time per frame
         self.sink = MockSink()
         self.alerts = AlertEngine(self._alert_config(), sinks=[self.sink])
+        self._saved = None
+        self._load_alerts()
         self._prev_fix: dict[str, bool] = {}
 
     # ---- configuration ------------------------------------------------------------------------------------------
@@ -115,6 +133,10 @@ class Rc23Receiver:
                 return self._reject("other_gateway", f, dst, kind=p.kind)
         elif not broadcast and dst != self.own:
             return self._reject("other_gateway", f, dst, kind=p.kind)
+        else:
+            v = v1_source_verdict(self.gw.cfg, src, path_of(f))
+            if v != "accept":
+                return self._reject(v, f, src, kind=p.kind)
         crc = int.from_bytes(bytes(f.payload)[-2:], "big")
         db = self.gw.db
         if db.one("SELECT id FROM rc23_reports WHERE src=? AND vd_id=? AND crc=? AND rx_time>=?",
@@ -205,10 +227,38 @@ class Rc23Receiver:
                                                  labels={"latitude": "CONFIGURED", "longitude": "CONFIGURED"})
         self.alerts.observe(rec)
         self.alerts.tick(row["rx_time"])
+        self._save_alerts()
+
+    # RC2.3 C4: the alert engine's state and the recent alerts survive a Gateway restart (existing ``meta`` table),
+    # so an active condition is not alerted again and a recovery after the restart is still reported.
+    _META = "rc23_alert_state"
+
+    def _load_alerts(self) -> None:
+        try:
+            r = self.gw.db.one("SELECT value FROM meta WHERE key=?", (self._META,))
+            if not r:
+                return
+            s = json.loads(r["value"])
+            self.alerts.load_state(s.get("engine") or {})
+            from m17link.telemetry.alerts import Alert
+            self.sink.alerts[:] = [Alert(a["kind"], a["station"], a["time"], a["detail"]) for a in s.get("alerts", [])]
+            self._saved = r["value"]
+            self.counters["alert_state_restored"] += 1
+        except Exception:  # noqa: BLE001 - a damaged state starts empty, as before C4
+            self.counters["alert_state_unreadable"] += 1
+
+    def _save_alerts(self) -> None:
+        v = json.dumps({"engine": self.alerts.to_state(),
+                        "alerts": [{"kind": a.kind, "station": a.station, "time": a.time, "detail": a.detail}
+                                   for a in self.sink.alerts[-200:]]}, sort_keys=True)
+        if v != self._saved:
+            self.gw.db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES(?, ?)", (self._META, v))
+            self._saved = v
 
     def tick(self, now: float | None = None) -> None:
         if self.gw.cfg.telemetry.alerts_enabled:
             self.alerts.tick(time.time() if now is None else now)
+            self._save_alerts()
 
     def alert_list(self) -> dict:
         self.tick()
