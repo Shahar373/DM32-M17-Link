@@ -89,7 +89,8 @@ static uint32_t hal_now(void *ctx) { return now((m17l_port_t *)ctx); }
 static void hal_write(void *ctx, const uint8_t *d, size_t n)
 {
     m17l_port_t *p = ctx;
-    if (p->out_len + n > sizeof p->out) n = sizeof p->out - p->out_len;   /* cannot happen with one record */
+    /* Only the port 0 copy of a long RAW packet full of escaped bytes can get here (its port 1 frame always fits) */
+    if (p->out_cut || p->out_len + n > sizeof p->out) { p->out_cut = true; return; }
     memcpy(p->out + p->out_len, d, n);
     p->out_len += n;
 }
@@ -568,6 +569,11 @@ size_t m17l_port_output(m17l_port_t *p, uint8_t *buf, size_t max)
         const uint8_t *r = ring_peek(p, &kind, &len, &adv);
         if (!r) break;
         emit_record(p, kind, r, len);
+        if (p->out_cut) {       /* leave the last frame out whole: the host could not tell a cut one from a shorter packet */
+            while (p->out_len && p->out[--p->out_len] != KISS_FEND) { }
+            p->out_cut = false;
+            p->c.ring_drops++;
+        }
         BARRIER();
         lock(p);
         p->tail += adv;
