@@ -113,6 +113,8 @@ reordered frames, or META for a host that did not declare role 1, break the pair
 a flag (`0x02`), but no other type does. PR #59's `position_rx._meta()` pairs location packets with the next location META
 FIFO-wise, within 0.5 s. **C4 does not use this for D1/DT1.** DM32 D1/DT1 keep `rssi_dbm = null`.
 
+**Implemented in C5** with another layout: [PHASE_C5.md](PHASE_C5.md) says why. The proposal below is kept as it was written.
+
 **Proposal (backward compatible, needs a firmware wire change in a later phase):** a new META flag `0x04 EXT_ID`, and when it is set, 6 bytes appended after
 `flags`: the packet's VD CRC16, the VD id (0xFFFF when not VD) and `src_tag16` (CRC-16/CCITT-FALSE of the 6-byte source
 address, as DT1). `parse_rx_meta` already requires ≥ 6 args and ignores extra bytes, so older hosts are unaffected.

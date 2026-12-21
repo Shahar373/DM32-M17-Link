@@ -120,7 +120,9 @@ class Identity:
 
 @dataclass
 class SignalReport:
-    rssi_dbm: float | None = None    # absolute, only when the device is calibrated (else None)
+    rssi_dbm: float | None = None    # absolute; how far to trust it is in rssi_basis
+    rssi_basis: str | None = None    # "calibrated" | "estimated" (a fixed, uncalibrated conversion) | None: not stated
+    measured_at: float | None = None # when, on this host's clock; None: at the reception time
     level_dbfs: float | None = None  # relative to the converter's full scale
     snr_db: float | None = None
     above_floor_db: float | None = None
@@ -128,6 +130,10 @@ class SignalReport:
 
     def to_dict(self) -> dict:
         return {k: v for k, v in asdict(self).items() if v is not None}
+
+    def station(self) -> dict:
+        """The arguments of ``StationService.touch`` that describe the link."""
+        return {"rssi_dbm": self.rssi_dbm, "snr_db": self.snr_db, "rssi_basis": self.rssi_basis, "signal_at": self.measured_at}
 
 
 @dataclass

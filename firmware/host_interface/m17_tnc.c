@@ -327,7 +327,11 @@ static void on_control(m17_tnc_t *t, const m17l_ctl_t *r)
 {
     if (r->opcode & M17L_CTL_RESPONSE) return;
     if (r->version != M17L_CTL_VERSION) { ctl_error(t, r, M17L_ERR_VERSION); return; }
+#if M17L_RX_EVENT
+    uint8_t a[68];               /* GET_INFO with both names at 24 bytes and the features byte */
+#else
     uint8_t a[64];
+#endif
     switch (r->opcode) {
     case M17L_OP_PING: {
         size_t n = r->args_len > sizeof a ? sizeof a : r->args_len;
@@ -353,9 +357,19 @@ static void on_control(m17_tnc_t *t, const m17l_ctl_t *r)
             /* F3/F5: an optional first argument is the host's role; gw_ext_version and the role as the radio took it
              * follow the own address (hosts ignore trailing bytes they do not know) */
             if (t->cfg.capabilities & M17L_CAP_GATEWAY_META) {
+#if M17L_RX_EVENT
+                /* 2.4.1: a host that does not ask gets the frames of older firmware, also right after one that did */
+                bool ask = (t->cfg.capabilities & M17L_CAP_RX_EVENT) && r->args_len >= 2;
+                t->rx_event = ask && (r->args[1] & M17L_HOST_F_RX_EVENT);
+                if (r->args_len >= 1 && !(ask && r->args[0] == M17L_ROLE_KEEP)) t->host_role = r->args[0];
+#else
                 if (r->args_len >= 1) t->host_role = r->args[0];
+#endif
                 a[k++] = M17L_GW_EXT_VERSION;
                 a[k++] = t->host_role;
+#if M17L_RX_EVENT
+                if (ask) a[k++] = t->rx_event ? M17L_HOST_F_RX_EVENT : 0;
+#endif
             }
 #endif
         }
@@ -559,6 +573,31 @@ void m17_tnc_rx_stream(m17_tnc_t *t, const uint8_t lich6[6], uint16_t fn_raw, co
     out_frame(t, M17KISS_PORT_STREAM, KISS_CMD_DATA, b, sizeof b, NULL, 0);
 }
 
+#if M17L_RX_EVENT
+static void rx_packet(m17_tnc_t *t, const uint8_t lsf[30], const uint8_t *td, size_t len, const uint16_t *event)
+{
+    if (!len) return;
+    uint16_t c = m17kiss_crc16(td, len);
+    uint8_t tail[2 + M17L_EVENT_LEN] = {(uint8_t)(c >> 8), (uint8_t)c};
+    size_t n = 2;
+    if (event) {
+        uint8_t id[7] = {lsf[28], lsf[29], tail[0], tail[1], M17L_EVENT_TAG, (uint8_t)(*event >> 8), (uint8_t)*event};
+        uint16_t k = m17kiss_crc16(id, sizeof id);
+        memcpy(tail + 2, id + 4, 3);
+        tail[5] = (uint8_t)(k >> 8);
+        tail[6] = (uint8_t)k;
+        n = sizeof tail;
+    }
+    out_frame3(t, M17KISS_PORT_PACKET_FULL, KISS_CMD_DATA, lsf, 30, td, len, tail, n);
+    if (td[0] == 0x00)
+        out_frame(t, M17KISS_PORT_PACKET_BASIC, KISS_CMD_DATA, td + 1, len - 1, NULL, 0);
+}
+
+void m17_tnc_rx_packet(m17_tnc_t *t, const uint8_t lsf[30], const uint8_t *td, size_t len)
+{
+    rx_packet(t, lsf, td, len, NULL);
+}
+#else
 void m17_tnc_rx_packet(m17_tnc_t *t, const uint8_t lsf[30], const uint8_t *td, size_t len)
 {
     if (!len) return;
@@ -568,6 +607,7 @@ void m17_tnc_rx_packet(m17_tnc_t *t, const uint8_t lsf[30], const uint8_t *td, s
     if (td[0] == 0x00)
         out_frame(t, M17KISS_PORT_PACKET_BASIC, KISS_CMD_DATA, td + 1, len - 1, NULL, 0);
 }
+#endif
 
 void m17_tnc_rx_lost(m17_tnc_t *t)
 {
@@ -587,4 +627,32 @@ void m17_tnc_rx_meta(m17_tnc_t *t, uint8_t kind, uint8_t ref, int8_t rssi, uint8
     m17l_ctl_build(M17L_OP_RX_META, t->meta_seq++, NULL, 0, hdr, sizeof hdr);
     out_frame(t, 0, KISS_CMD_SETHARDWARE, hdr, sizeof hdr, args, sizeof args);
 }
+
+#if M17L_RX_EVENT
+bool m17_tnc_event_wanted(const m17_tnc_t *t)
+{
+    return (t->cfg.capabilities & M17L_CAP_RX_EVENT) && t->rx_event;
+}
+
+void m17_tnc_rx_packet_ev(m17_tnc_t *t, const uint8_t lsf[30], const uint8_t *td, size_t len, uint16_t event)
+{
+    rx_packet(t, lsf, td, len, m17_tnc_event_wanted(t) ? &event : NULL);
+}
+
+void m17_tnc_rx_meta_ev(m17_tnc_t *t, uint8_t ref, int8_t rssi, uint8_t can, uint8_t flags, const m17_tnc_event_t *e)
+{
+    if (!m17_tnc_event_wanted(t)) return;
+    uint8_t hdr[M17L_CTL_HDR];
+    uint8_t a[6 + M17L_META_EXT_LEN] = {
+        M17L_META_PACKET, ref, (uint8_t)rssi, M17L_META_QUALITY_UNKNOWN, (uint8_t)(can & 0x0F),
+        (uint8_t)(flags | M17L_META_EXT_ID), M17L_META_EXT_VERSION, (uint8_t)(e->event >> 8), (uint8_t)e->event,
+        (uint8_t)(e->pkt_crc >> 8), (uint8_t)e->pkt_crc, (uint8_t)(e->lsf_crc >> 8), (uint8_t)e->lsf_crc, e->basis,
+        (uint8_t)(e->age_ms >> 8), (uint8_t)e->age_ms };
+    uint16_t c = m17kiss_crc16(a, sizeof a - 2);      /* a KISS control frame has no check of its own */
+    a[sizeof a - 2] = (uint8_t)(c >> 8);
+    a[sizeof a - 1] = (uint8_t)c;
+    m17l_ctl_build(M17L_OP_RX_META, t->meta_seq++, NULL, 0, hdr, sizeof hdr);
+    out_frame(t, 0, KISS_CMD_SETHARDWARE, hdr, sizeof hdr, a, sizeof a);
+}
+#endif
 #endif

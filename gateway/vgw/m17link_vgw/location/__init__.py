@@ -65,7 +65,7 @@ class LocationService:
         loc = f.location or {}
         sid = f.src.upper()
         now = time.time()
-        self.stations.touch(sid, kind="location", rssi_dbm=f.signal.rssi_dbm, snr_db=f.signal.snr_db,
+        self.stations.touch(sid, kind="location", **f.signal.station(),
                             battery_pct=f.battery_pct, simulated=f.simulated, at=f.rx_time)
         if loc.get("fix_valid") is False:
             self.counters["no_fix"] += 1
@@ -99,6 +99,7 @@ class LocationService:
                "course_deg": _num(loc.get("course_deg", loc.get("heading_deg"))),
                "accuracy_m": _num(loc.get("accuracy_m")), "fix_time": fix_time, "rx_time": f.rx_time,
                "battery_pct": f.battery_pct, "rssi_dbm": f.signal.rssi_dbm, "snr_db": f.signal.snr_db,
+               "rssi_basis": f.signal.rssi_basis,
                "source": str(loc.get("protocol") or "unknown")[:40], "out_of_order": int(ooo), "dedup_key": key,
                "simulated": int(f.simulated)}
         if extra:

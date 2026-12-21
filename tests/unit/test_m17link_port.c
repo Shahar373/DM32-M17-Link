@@ -195,6 +195,112 @@ static void test_gateway_meta(void)
 }
 #endif
 
+#if M17L_RX_EVENT
+/* RC2.3 C5 (KISS_INTERFACE.md 2.4.1): SYNTHETIC levels; ids, the measurement window, opt-in, drops and wraparound */
+static struct { int8_t rssi; uint8_t basis; uint32_t at; bool ok; } SMP;
+static bool sample_fn(void *c, int8_t *r, uint8_t *b, uint32_t *at) { (void)c; *r = SMP.rssi; *b = SMP.basis; *at = SMP.at; return SMP.ok; }
+static const m17l_ops_t OPS_E = {.lock = lk, .unlock = ul, .now_ms = now_ms, .submit_packet = submit, .station = station,
+                                 .radio_status = rstatus_ch, .rx_rssi = rssi_fn, .rx_sample = sample_fn};
+static uint16_t be16(const uint8_t *b) { return (uint16_t)((b[0] << 8) | b[1]); }
+static bool is_ext(int i) { return F[i][0] == 0x06 && L[i] == 1 + 7 + 18 && F[i][6] == M17L_OP_RX_META && (F[i][13] & M17L_META_EXT_ID); }
+
+static void test_rx_event(void)
+{
+    m17_tnc_config_t cfg = {0, 0, M17L_CAP_RX_STREAM | M17L_CAP_RX_PACKET | M17L_CAP_TX_PACKET, 10, "test", "next"};
+    uint8_t lsf[30], sms[] = {0x05, 'h', 'i', 0}, long_td[200];
+    make_lsf(lsf, 0xFFFFFFFFFFFFull, enc("AB1CD"), 3, 0);
+    m17_tnc_config_t claim = cfg; claim.capabilities |= M17L_CAP_RX_EVENT;
+    m17l_port_init(&P, &OPS_G, &claim);
+    CHECK(!(P.tnc.cfg.capabilities & M17L_CAP_RX_EVENT));                    /* no sample source: never offered */
+    m17l_port_init(&P, &OPS_E, &cfg);
+    CHECK(P.tnc.cfg.capabilities & M17L_CAP_RX_EVENT);
+    SMP.ok = true; SMP.rssi = -88; SMP.basis = M17L_RSSI_ESTIMATED;
+
+    /* an older host: gateway role with one argument. Its frames are the old ones, byte for byte */
+    uint8_t role = M17L_ROLE_GATEWAY;
+    ctl_args(M17L_OP_GET_INFO, &role, 1);
+    int k = drain();
+    CHECK(k == 1 && F[0][L[0] - 2] == M17L_GW_EXT_VERSION && F[0][L[0] - 1] == M17L_ROLE_GATEWAY);
+    SMP.at = R.now;
+    m17l_port_rx_packet(&P, lsf, sms, sizeof sms);
+    k = drain();
+    CHECK(k == 2 && L[0] == 1 + 30 + sizeof sms + 2 && is_meta(1) && (int8_t)meta_args(1)[2] == -93);
+
+    /* features without a role change: the radio goes on acknowledging or not as before */
+    uint8_t ask[2] = {M17L_ROLE_KEEP, M17L_HOST_F_RX_EVENT};
+    ctl_args(M17L_OP_GET_INFO, ask, 2);
+    k = drain();
+    CHECK(k == 1 && F[0][L[0] - 2] == M17L_ROLE_GATEWAY && F[0][L[0] - 1] == M17L_HOST_F_RX_EVENT);
+    uint8_t none[2] = {M17L_ROLE_NONE, M17L_HOST_F_RX_EVENT};
+    ctl_args(M17L_OP_GET_INFO, none, 2); (void)drain();
+    CHECK(m17l_port_host_role(&P) == M17L_ROLE_NONE);
+
+    /* the same id on the packet and its RX_META, without the gateway role */
+    R.now += 1000; SMP.at = R.now - 30;
+    m17l_port_rx_packet(&P, lsf, sms, sizeof sms);
+    R.now += 7; SMP.rssi = -40; SMP.at = R.now;               /* another signal before the host reads: must not leak in */
+    k = drain();
+    CHECK(k == 2 && L[0] == 1 + 30 + sizeof sms + 2 + M17L_EVENT_LEN && is_ext(1));
+    const uint8_t *t = F[0] + 1 + 30 + sizeof sms, *m = meta_args(1);
+    CHECK(t[2] == M17L_EVENT_TAG && be16(t + 3) == 2);        /* the older host's packet was event 1 */
+    uint8_t id[7] = {lsf[28], lsf[29], t[0], t[1], t[2], t[3], t[4]};
+    CHECK(m17kiss_crc16(id, 7) == be16(t + 5));
+    CHECK((int8_t)m[2] == -88 && m[6] == M17L_META_EXT_VERSION && be16(m + 7) == 2 && be16(m + 9) == be16(t));
+    CHECK(be16(m + 11) == be16(lsf + 28) && m[13] == M17L_RSSI_ESTIMATED && be16(m + 14) == 37);
+    CHECK(m17kiss_crc16(m, 18) == 0);
+
+    /* a sample from before the packet, no sample, or an unknown basis: unknown, never the last level heard */
+    for (int c = 0; c < 4; c++) {
+        SMP.rssi = -70; SMP.basis = c == 3 ? 9 : M17L_RSSI_ESTIMATED; SMP.ok = c != 1;
+        SMP.at = c == 0 ? R.now - 56 : c == 2 ? R.now + 5 : R.now;
+        m17l_port_rx_packet(&P, lsf, sms, sizeof sms);
+        k = drain();
+        CHECK(k == 2 && is_ext(1) && meta_args(1)[2] == M17L_META_RSSI_UNKNOWN && meta_args(1)[13] == M17L_RSSI_UNKNOWN);
+        CHECK(be16(meta_args(1) + 14) == M17L_META_AGE_UNKNOWN);
+    }
+    SMP.basis = M17L_RSSI_ESTIMATED; SMP.ok = true; SMP.at = R.now - 55;    /* one frame: 80 ms less the 25 ms refresh */
+    m17l_port_rx_packet(&P, lsf, sms, sizeof sms);
+    k = drain();
+    CHECK(k == 2 && (int8_t)meta_args(1)[2] == -70);
+
+    /* a full ring drops packets, not ids: the survivors keep their own measurement */
+    memset(long_td, 0x11, sizeof long_td); long_td[0] = 0x05;
+    uint16_t first = (uint16_t)(P.rx_event + 1);
+    uint32_t drops = P.c.ring_drops;
+    for (int i = 0; i < 20; i++) { SMP.rssi = (int8_t)(-100 + i); SMP.at = R.now; m17l_port_rx_packet(&P, lsf, long_td, sizeof long_td); }
+    CHECK(P.c.ring_drops > drops);
+    SMP.rssi = -33; m17l_port_rx_packet(&P, lsf, sms, sizeof sms);
+    uint16_t last = P.rx_event;
+    CHECK(last == (uint16_t)(first + 20));
+    k = drain();
+    CHECK(k >= 4 && k % 2 == 0);
+    bool tail_seen = false;
+    for (int i = 0; i + 1 < k; i += 2) {
+        uint16_t e = be16(F[i] + L[i] - 4);
+        CHECK(is_ext(i + 1) && be16(meta_args(i + 1) + 7) == e);
+        CHECK((int8_t)meta_args(i + 1)[2] == (e == last ? -33 : -100 + (int)(e - first)));
+        tail_seen = tail_seen || e == last;
+    }
+    CHECK(tail_seen);
+
+    P.rx_event = 0xFFFF;                                      /* the counter wraps */
+    m17l_port_rx_packet(&P, lsf, sms, sizeof sms);
+    k = drain();
+    CHECK(k == 2 && be16(F[0] + L[0] - 4) == 0 && be16(meta_args(1) + 7) == 0);
+
+    /* an older host takes the cable over inside the session: its GET_INFO turns the ids off */
+    ctl(M17L_OP_GET_INFO); (void)drain();
+    m17l_port_rx_packet(&P, lsf, sms, sizeof sms);
+    k = drain();
+    CHECK(k == 1 && L[0] == 1 + 30 + sizeof sms + 2);
+    /* and so does the end of the session */
+    ctl_args(M17L_OP_GET_INFO, ask, 2); (void)drain();
+    CHECK(P.tnc.rx_event);
+    R.now += M17L_SESSION_MS + 100; m17l_port_poll(&P);
+    CHECK(!P.tnc.rx_event);
+}
+#endif
+
 #if M17L_RX_HOLD
 /* R2: a quiet host keeps its session while it receives a call, without polling; TX rights lapse as before */
 static void stream_frames(int n, const uint8_t chunk[5])
@@ -546,6 +652,9 @@ int main(void)
 
 #if M17L_GW_META
     test_gateway_meta();
+#endif
+#if M17L_RX_EVENT
+    test_rx_event();
 #endif
 #if M17L_RX_HOLD
     test_session_hold();

@@ -145,8 +145,9 @@ CONFIG_M17LINK_HOST_TX_IDLE=y CONFIG_M17LINK_STARTUP_TONE=${M17LINK_STARTUP_TONE
 	# reports after the operator's confirmation on the radio. Not for release; never flashed by this project
 	m17link-rc23-c2) echo "$(vars m17link-rc23-field | sed 's/M17LINK_PROFILE=m17link-rc23-field/M17LINK_PROFILE=m17link-rc23-c2/') CONFIG_M17LINK_RC23_TX=y" ;;
 	# RC2.3 Phase C4 (overlay 1698, docs/rc2-3/PHASE_C4.md): EXPERIMENTAL, the Phase C2 image plus reception of the
-	# Gateway's GWS1 status report, shown read only on Peer information. Receive only; never flashed by this project
-	m17link-rc23-c4) echo "$(vars m17link-rc23-c2 | sed 's/M17LINK_PROFILE=m17link-rc23-c2/M17LINK_PROFILE=m17link-rc23-c4/') CONFIG_M17LINK_RC23_GWS1=y" ;;
+	# Gateway's GWS1 status report, shown read only on Peer information. Receive only; never flashed by this project.
+	# Phase C5 (overlay 1701, docs/rc2-3/PHASE_C5.md): receive event ids in RX_META, for a Gateway host that asks
+	m17link-rc23-c4) echo "$(vars m17link-rc23-c2 | sed 's/M17LINK_PROFILE=m17link-rc23-c2/M17LINK_PROFILE=m17link-rc23-c4/') CONFIG_M17LINK_RC23_GWS1=y CONFIG_M17LINK_RX_EVENT=y" ;;
 	m17link-preview-rc21) echo "$(vars m17link-preview-reliable-roles | sed 's/M17LINK_PROFILE=m17link-preview-reliable-roles/M17LINK_PROFILE=m17link-preview-rc21/') CONFIG_M17LINK_DATAONLY=y CONFIG_M17LINK_RC21=y${M17LINK_RC21_EXTRA:+ $M17LINK_RC21_EXTRA}" ;;
 	# The same with the radio's HTTP status server kept over PPP (/status and /api/view, which the gateway, Studio and
 	# the SDK read): no web control (/ws), rigctld, SNMP, TFTP, mDNS or control station, and one TCP connection

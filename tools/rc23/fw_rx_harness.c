@@ -8,6 +8,9 @@
  *   CRC, CAN filter) -> m17l_rf_apps_rx_packet (taken verbatim from m17l_rf_glue.c) -> m17l_apps.c ring, poll and dispatch
  *   -> m17l_rtel.c -> the snapshot the Peer page draws.
  *
+ * RC2.3 C5, the other way: "field" encodes a handheld's packet (m17_engine.c) into the Gateway radio's own receiver (m17_air.c)
+ * -> m17link_tap_packet -> m17link_port.c with a SYNTHETIC level set by "rssi" -> KISS bytes with RX_META for the Gateway.
+ *
  * What replaces hardware: the symbol pipe instead of two RF front ends, a clock set by the test, an operator who answers
  * "Host TX?" only on "confirm". Line protocol on stdin / stdout, one answer line per command. */
 #include <inttypes.h>
@@ -42,14 +45,22 @@ static struct {
 static m17l_apps_t app;
 static bool started;
 
-/* the host port taps of the handheld's receiver: no host is attached to it */
+/* the host port taps: the handheld's receiver has no host attached, the Gateway radio's has (at_gw, below) */
+static bool at_gw;
+static void gw_tap_packet(const uint8_t lsf[30], const uint8_t *td, uint16_t len);
 bool m17link_tap_wanted(void) { return false; }
 void m17link_tap_lsf(const uint8_t lsf[30]) { (void)lsf; }
 void m17link_tap_stream(uint8_t n, const uint8_t chunk[5], uint16_t fn, const uint8_t pl[16], int errs, bool bad)
 {
     (void)n, (void)chunk, (void)fn, (void)pl, (void)errs, (void)bad;
 }
-void m17link_tap_packet(const uint8_t lsf[30], const uint8_t *td, uint16_t len) { (void)lsf, (void)td, (void)len; hh.dispatched++; }
+void m17link_tap_packet(const uint8_t lsf[30], const uint8_t *td, uint16_t len)
+{
+    if (at_gw)
+        gw_tap_packet(lsf, td, len);
+    else
+        hh.dispatched++;
+}
 void m17link_tap_end(void) { }
 static uint64_t addr48(const uint8_t *b)
 {
@@ -59,7 +70,14 @@ static uint64_t addr48(const uint8_t *b)
     return v;
 }
 #include "m17l_rf_link_stubs.inc"       /* the link quality hooks of this tree, as empty functions (fw_rx.py) */
+#define m17l_rf_apps_rx_packet hh_apps_rx_packet
 #include "m17l_rf_apps_rx_packet.inc"   /* the firmware's own function, copied out of m17l_rf_glue.c by fw_rx.py */
+#undef m17l_rf_apps_rx_packet
+void m17l_rf_apps_rx_packet(const uint8_t lsf[30], const uint8_t *td, uint16_t len)
+{
+    if (!at_gw)
+        hh_apps_rx_packet(lsf, td, len);
+}
 
 static uint32_t h_send(void *c, uint64_t dst, uint8_t t, const uint8_t *d, size_t n)
 {
@@ -99,15 +117,15 @@ static bool hh_start(uint64_t own, uint64_t peer, unsigned can)
 }
 
 /* symbols straight into the framer, as the modem chip's provider hands them over */
-static void hh_symbols(const uint8_t *syms, unsigned nbytes)
+static void symbols(air_framer_t *f, uint32_t *t_us, const uint8_t *syms, unsigned nbytes)
 {
     for (unsigned at = 0; at + 12 <= nbytes; at += 12) {
         int8_t soft[48];
-        air_chunk_t c = { .t_us = hh.t_us, .nsyms = 48, .hard = syms + at, .soft = soft, .sync_at = -1 };
+        air_chunk_t c = { .t_us = *t_us, .nsyms = 48, .hard = syms + at, .soft = soft, .sync_at = -1 };
         for (uint16_t i = 0; i < 48; i++)
             soft[i] = (int8_t)(air_sym_level(air_sym_get(c.hard, i)) * 32);
-        air_framer_rx(&hh.framer, &c);
-        hh.t_us += 10000u;
+        air_framer_rx(f, &c);
+        *t_us += 10000u;
     }
 }
 
@@ -118,27 +136,48 @@ static struct {
     uint8_t can;
     uint32_t packets, busy_until, generation;
     bool ptt, reach;
+    air_framer_t framer;                 /* its receiver */
+    m17_rx_t rx;
+    uint8_t hard[M17_FRAME_SYMS / 4];
+    int8_t soft[M17_FRAME_SYMS];
+    uint32_t t_us;
+    int rssi, basis;                     /* SYNTHETIC level, set by the test */
+    unsigned rssi_age;
 } gw;
+
+static void gw_tap_packet(const uint8_t lsf[30], const uint8_t *td, uint16_t len)
+{
+    if (m17l_port_session(&gw.port))
+        m17l_port_rx_packet(&gw.port, lsf, td, len);
+}
+
+static unsigned encode(uint64_t own, uint64_t dst, unsigned can, uint8_t type, const uint8_t *data, size_t len, uint8_t *air, size_t max)
+{
+    static m17_engine_t tx;
+    m17_engine_cfg_t cfg = { .own = own, .dst = dst, .can = (uint8_t)can, .tx_kind = M17_TX_PACKET };
+    unsigned n = 0, k;
+    m17_engine_init(&tx, &cfg, NULL, NULL);
+    if (!m17_engine_tx_start(&tx, type, data, (uint16_t)len))
+        return 0;
+    while (n < max && (k = m17_engine_tx_read(&tx, air + n, (uint16_t)(max - n))) != 0)
+        n += k;
+    return n;
+}
 
 static uint32_t g_now(void *c) { (void)c; return now; }
 static bool g_submit(void *c, uint64_t dst, uint8_t type, const uint8_t *data, size_t len)
 {
     (void)c;
-    static m17_engine_t tx;
     static uint8_t air[(M17_PACKET_MAX_FRAMES + 3) * M17_FRAME_SYMS / 4];
-    m17_engine_cfg_t cfg = { .own = gw.own, .dst = dst, .can = gw.can, .tx_kind = M17_TX_PACKET };
     if (gw.ptt || (int32_t)(gw.busy_until - now) > 0)
         return false;                    /* the radio's one packet slot is taken, or its operator talks */
-    m17_engine_init(&tx, &cfg, NULL, NULL);
-    if (!m17_engine_tx_start(&tx, type, data, (uint16_t)len))
+    unsigned n = encode(gw.own, dst, gw.can, type, data, len, air, sizeof air);
+    if (!n)
         return false;
-    unsigned n = 0, k;
-    while (n < sizeof air && (k = m17_engine_tx_read(&tx, air + n, (uint16_t)(sizeof air - n))) != 0)
-        n += k;
     gw.packets++;
     gw.busy_until = now + n / 48u * 40u;
     if (gw.reach && started)
-        hh_symbols(air, n);
+        symbols(&hh.framer, &hh.t_us, air, n);
     return true;
 }
 static void g_station(void *c, uint64_t *own, uint8_t *can, uint32_t *gen)
@@ -155,7 +194,17 @@ static void g_status(void *c, m17_tnc_radio_t *r)
     r->busy = gw.ptt || (int32_t)(gw.busy_until - now) > 0;
     r->ended_well = true;
 }
-static int8_t g_rssi(void *c) { (void)c; return (int8_t)M17L_META_RSSI_UNKNOWN; }
+static int8_t g_rssi(void *c) { (void)c; return (int8_t)gw.rssi; }
+#if M17L_RX_EVENT
+static bool g_sample(void *c, int8_t *rssi, uint8_t *basis, uint32_t *at)
+{
+    (void)c;
+    *rssi = (int8_t)gw.rssi;
+    *basis = (uint8_t)gw.basis;
+    *at = now - gw.rssi_age;
+    return gw.rssi != M17L_META_RSSI_UNKNOWN;
+}
+#endif
 
 /* ---- commands ---- */
 static size_t hex(const char *s, uint8_t *b, size_t max)
@@ -183,11 +232,13 @@ static void snap(void)
         printf(",\"%s\":\"%s\"", F[f],
                VIEW[m17l_gws1_view(s.have_gws1 ? &s.gws1 : NULL, f, s.have_gws1 ? s.gws1_rx_age_s : UINT32_MAX)]);
     printf(",\"have_d1\":%d,\"d1_stale\":%d,\"fix\":%d,\"lat_e7\":%" PRId32 ",\"lon_e7\":%" PRId32 ",\"d1_age\":%" PRId32
-           ",\"have_dt1\":%d,\"dt1_stale\":%d,\"dt1_age\":%" PRId32 ",\"uptime\":%" PRId64 ",\"rssi_ours\":%d",
+           ",\"have_dt1\":%d,\"dt1_stale\":%d,\"dt1_age\":%" PRId32 ",\"uptime\":%" PRId64 ",\"rssi_ours\":%d,\"rssi\":%d,\"rssi_age\":%d",
            s.have_d1, s.have_d1 && s.d1_stale, s.have_d1 ? s.d1.fix : -1, s.have_d1 ? s.d1.lat_e7 : 0,
            s.have_d1 ? s.d1.lon_e7 : 0, s.have_d1 ? (int32_t)s.d1_rx_age_s : -1, s.have_dt1, s.have_dt1 && s.dt1_stale,
            s.have_dt1 ? (int32_t)s.dt1_rx_age_s : -1,
-           s.have_dt1 && s.dt1.uptime_s != M17L_DT1_UNKNOWN ? (int64_t)s.dt1.uptime_s : (int64_t)-1, s.rssi_ours);
+           s.have_dt1 && s.dt1.uptime_s != M17L_DT1_UNKNOWN ? (int64_t)s.dt1.uptime_s : (int64_t)-1, s.rssi_ours,
+           s.have_dt1 && s.dt1.rssi_kind != M17L_DT1_RSSI_NONE ? s.dt1.rssi_dbm : 999,
+           s.have_dt1 && s.dt1.rssi_kind != M17L_DT1_RSSI_NONE ? (int)s.dt1.rssi_age_s : -1);
     static const char *const RES[] = { "pass", "d1", "dt1", "dup", "older", "not_for_us", "no_peer", "other_src",
                                        "bad_version", "malformed", "truncated", "gws1" };
     for (unsigned i = 0; i < sizeof RES / sizeof RES[0]; i++)
@@ -204,6 +255,7 @@ int main(void)
     while (fgets(line, sizeof line, stdin)) {
         uint64_t a, b;
         unsigned u, on;
+        int at_hex = 0;
         if (sscanf(line, "now %u", &u) == 1) {
             now = u;
             if (started)
@@ -224,6 +276,14 @@ int main(void)
             o.station = g_station;
             o.radio_status = g_status;
             o.rx_rssi = g_rssi;
+#if M17L_RX_EVENT
+            o.rx_sample = g_sample;
+#endif
+            gw.rssi = M17L_META_RSSI_UNKNOWN;
+            gw.t_us = 1000000u;
+            m17_rx_init(&gw.rx, NULL, NULL);
+            m17_rx_set_can(&gw.rx, gw.can, true);
+            air_framer_init(&gw.framer, &m17_air_mode, &gw.rx, gw.hard, gw.soft, M17_FRAME_SYMS);
             m17_tnc_config_t cfg = { .capabilities = M17L_CAP_RX_STREAM | M17L_CAP_RX_PACKET | M17L_CAP_TX_PACKET,
                                      .max_tx_seconds = 10, .firmware = "RadioFoundry+M17Link", .profile = "m17link" };
             m17l_port_init(&gw.port, &o, &cfg);
@@ -243,6 +303,16 @@ out:
             m17l_port_confirm(&gw.port, true);
             m17l_port_poll(&gw.port);
             puts(m17l_port_armed(&gw.port) ? "ok" : "not_armed");
+        } else if (sscanf(line, "rssi %d %d %u", &gw.rssi, &gw.basis, &gw.rssi_age) == 3) {
+            puts("ok");                                  /* SYNTHETIC: dBm, M17L_RSSI_*, how long ago it was sampled */
+        } else if (sscanf(line, "field %" SCNx64 " %" SCNx64 " %u %n", &a, &b, &u, &at_hex) == 3 && at_hex) {
+            static uint8_t air[(M17_PACKET_MAX_FRAMES + 3) * M17_FRAME_SYMS / 4];
+            uint32_t before = gw.rx.pkt_stats.crc_ok;    /* a handheld sends one RAW packet; the Gateway radio hears it */
+            unsigned n = encode(a, b, u, 0x00, buf, hex(line + at_hex, buf, sizeof buf), air, sizeof air);
+            at_gw = true;
+            symbols(&gw.framer, &gw.t_us, air, n);
+            at_gw = false;
+            puts(gw.rx.pkt_stats.crc_ok == before + 1 ? "ok" : "lost");
         } else if (sscanf(line, "ptt %u", &on) == 1) {
             gw.ptt = on != 0;
             puts("ok");

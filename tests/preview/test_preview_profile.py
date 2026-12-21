@@ -152,15 +152,16 @@ def test_rc23_c2_is_rc23_field_plus_tx_only():
             assert "CONFIG_M17LINK_RC23_TX" not in " ".join(_vars(p)), p
 
 
-def test_rc23_c4_is_rc23_c2_plus_gws1_only():
-    """RC2.3 Phase C4 (overlay 1698): the Phase C2 image plus CONFIG_M17LINK_RC23_GWS1 (receive only) and nothing else;
-    no other profile carries the GWS1 switch"""
+def test_rc23_c4_is_rc23_c2_plus_gws1_and_receive_events_only():
+    """RC2.3 Phase C4 (overlay 1698): the Phase C2 image plus CONFIG_M17LINK_RC23_GWS1 (receive only); Phase C5 (overlay
+    1701) adds CONFIG_M17LINK_RX_EVENT (cable protocol only) and nothing else; no other profile carries either switch"""
     c2, c4 = _vars("m17link-rc23-c2"), _vars("m17link-rc23-c4")
-    assert sorted(set(c4) - set(c2)) == ["CONFIG_M17LINK_RC23_GWS1=y", "M17LINK_PROFILE=m17link-rc23-c4"]
+    assert sorted(set(c4) - set(c2)) == ["CONFIG_M17LINK_RC23_GWS1=y", "CONFIG_M17LINK_RX_EVENT=y", "M17LINK_PROFILE=m17link-rc23-c4"]
     assert sorted(set(c2) - set(c4)) == ["M17LINK_PROFILE=m17link-rc23-c2"]
     for p in _profiles():
         if p != "m17link-rc23-c4":
             assert "CONFIG_M17LINK_RC23_GWS1" not in " ".join(_vars(p)), p
+            assert "CONFIG_M17LINK_RX_EVENT" not in " ".join(_vars(p)), p
 
 
 def test_roles_is_a_separate_experimental_profile():

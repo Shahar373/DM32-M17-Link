@@ -154,7 +154,7 @@ class Rc23Receiver:
         else:
             # the level measured with this packet belongs to this station (C4B: the return DT1 reports it back)
             self.gw.stations.touch(src, kind="telemetry", battery_pct=p.report.battery_pct, simulated=f.simulated,
-                                   rssi_dbm=f.signal.rssi_dbm, snr_db=f.signal.snr_db, at=f.rx_time)
+                                   **f.signal.station(), at=f.rx_time)
         if src == self.field:
             self._observe(src, p, row)
         self.gw.bus.publish("telemetry.rc23", {"accepted": True, "src": src, "kind": p.kind, "id": rid,
@@ -167,6 +167,7 @@ class Rc23Receiver:
                "kind": p.kind, "vd_id": p.vd_id, "crc": crc, "raw": bytes(f.payload).hex(),
                "fix_age_s": None, "fix_age_older": None, "fix_time_latest": None,
                "local_rssi_dbm": f.signal.rssi_dbm, "local_snr_db": f.signal.snr_db,
+               "local_rssi_basis": f.signal.rssi_basis, "local_rssi_at": f.signal.measured_at,
                "local_level_dbfs": f.signal.level_dbfs, "remote_rssi_dbm": None, "remote_rssi_scope": None,
                "remote_rssi_age_s": None, "field_station": int(src == self.field), "simulated": int(f.simulated)}
         if p.kind == rc23rx.D1:

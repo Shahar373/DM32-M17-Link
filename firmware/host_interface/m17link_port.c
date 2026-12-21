@@ -4,6 +4,12 @@
 #include <string.h>
 
 enum { REC_PAD = 0, REC_LSF = 1, REC_STREAM = 2, REC_PACKET = 3, REC_END = 4 };
+#if M17L_RX_EVENT
+#define PKT_HDR 38u     /* LSF 30, event id 2, rssi, basis, sample time 4 */
+#define SAMPLE_LAG_MS 25u   /* the radio core refreshes its level every 25 ms: a sample can be that much older than its time */
+#else
+#define PKT_HDR 30u
+#endif
 #define REC_HDR 3u
 
 #if defined(__GNUC__)
@@ -239,6 +245,10 @@ void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_
     c.capabilities &= ~M17L_CAP_GATEWAY_META;
     if (ops->radio_status && ops->rx_rssi) c.capabilities |= M17L_CAP_GATEWAY_META;
 #endif
+#if M17L_RX_EVENT
+    c.capabilities &= ~M17L_CAP_RX_EVENT;
+    if ((c.capabilities & M17L_CAP_GATEWAY_META) && ops->rx_sample) c.capabilities |= M17L_CAP_RX_EVENT;
+#endif
 #if M17L_RX_HOLD
     c.capabilities |= M17L_CAP_SESSION_HOLD;
 #endif
@@ -381,7 +391,31 @@ void m17l_port_rx_packet(m17l_port_t *p, const uint8_t lsf[30], const uint8_t *t
 #if M17L_RX_HOLD
     p->rx_seen_ms = now(p);     /* not a call, but a quiet host still gets it (M17L_HOLD_DRAIN_MS) */
 #endif
+#if M17L_RX_EVENT
+    /* The event id and the measurement are fixed here, where the packet is: later the radio may already hear another
+     * one. A packet the ring drops still uses its id, so the next one never takes it over */
+    uint8_t h[PKT_HDR];
+    uint32_t at = 0;
+    int8_t rssi = (int8_t)M17L_META_RSSI_UNKNOWN;
+    uint8_t basis = M17L_RSSI_UNKNOWN;
+    uint16_t id = ++p->rx_event;
+    /* LSF and packet frames, 40 ms each: a level sampled before them belongs to something else */
+    uint32_t span = ((uint32_t)(len + 2u + 24u) / 25u + 1u) * M17_TNC_FRAME_MS - SAMPLE_LAG_MS;
+    if (!p->ops.rx_sample || !p->ops.rx_sample(p->ops.ctx, &rssi, &basis, &at) || (uint32_t)(now(p) - at) > span ||
+        rssi == (int8_t)M17L_META_RSSI_UNKNOWN || basis == M17L_RSSI_UNKNOWN || basis > M17L_RSSI_CALIBRATED) {
+        rssi = (int8_t)M17L_META_RSSI_UNKNOWN;
+        basis = M17L_RSSI_UNKNOWN;
+    }
+    memcpy(h, lsf, 30);
+    h[30] = (uint8_t)(id >> 8);
+    h[31] = (uint8_t)id;
+    h[32] = (uint8_t)rssi;
+    h[33] = basis;
+    memcpy(h + 34, &at, 4);
+    if (ring_push(p, REC_PACKET, h, sizeof h, type_and_data, len)) p->c.rx_packets++;
+#else
     if (ring_push(p, REC_PACKET, lsf, 30, type_and_data, len)) p->c.rx_packets++;
+#endif
 }
 
 void m17l_port_rx_end(m17l_port_t *p)
@@ -436,6 +470,9 @@ static void meta_later(m17l_port_t *p, uint8_t kind, uint8_t ref, uint8_t qualit
     uint8_t m[6] = {kind, ref, (uint8_t)rssi, quality, can, flags};
     memcpy(p->meta, m, sizeof m);
     p->meta_pending = true;
+#if M17L_RX_EVENT
+    p->meta_ev = false;
+#endif
 }
 
 /* M17Link VD (docs/protocol/M17LINK_VD.md): a RAW packet whose payload starts with magic 0xD1 and type 2 */
@@ -459,12 +496,29 @@ static void emit_record(m17l_port_t *p, uint8_t kind, const uint8_t *d, size_t n
         break;
     case REC_STREAM: if (n == 24) m17_tnc_rx_stream(&p->tnc, d, (uint16_t)((d[6] << 8) | d[7]), d + 8); break;
     case REC_PACKET:
-        if (n <= 30) break;
-        m17_tnc_rx_packet(&p->tnc, d, d + 30, n - 30);
+        if (n <= PKT_HDR) break;
+#if M17L_RX_EVENT
+        if (m17_tnc_event_wanted(&p->tnc)) {
+            const uint8_t *td = d + PKT_HDR;
+            p->ev.event = (uint16_t)((d[30] << 8) | d[31]);
+            p->ev.pkt_crc = m17kiss_crc16(td, n - PKT_HDR);
+            p->ev.lsf_crc = (uint16_t)((d[28] << 8) | d[29]);
+            p->ev.basis = d[33];
+            memcpy(&p->ev_at, d + 34, 4);
+            m17_tnc_rx_packet_ev(&p->tnc, d, td, n - PKT_HDR, p->ev.event);
+            p->meta[1] = ++p->pkt_ref;
+            p->meta[2] = d[32];
+            p->meta[4] = lsf_can(d);
+            p->meta[5] = (uint8_t)(M17L_META_CRC_OK | (is_location_vd(td, n - PKT_HDR) ? M17L_META_LOCATION_VD : 0));
+            p->meta_ev = p->meta_pending = true;
+            break;
+        }
+#endif
+        m17_tnc_rx_packet(&p->tnc, d, d + PKT_HDR, n - PKT_HDR);
 #if M17L_GW_META
         /* the radio forwards a packet only after its CRC checked (m17_air.c) */
         meta_later(p, M17L_META_PACKET, ++p->pkt_ref, M17L_META_QUALITY_UNKNOWN, lsf_can(d),
-                   (uint8_t)(M17L_META_CRC_OK | (is_location_vd(d + 30, n - 30) ? M17L_META_LOCATION_VD : 0)));
+                   (uint8_t)(M17L_META_CRC_OK | (is_location_vd(d + PKT_HDR, n - PKT_HDR) ? M17L_META_LOCATION_VD : 0)));
 #endif
         break;
     case REC_END:
@@ -498,6 +552,14 @@ size_t m17l_port_output(m17l_port_t *p, uint8_t *buf, size_t max)
 #if M17L_GW_META
         if (p->meta_pending) {
             p->meta_pending = false;
+#if M17L_RX_EVENT
+            if (p->meta_ev) {
+                uint32_t age = now(p) - p->ev_at;
+                p->ev.age_ms = p->ev.basis == M17L_RSSI_UNKNOWN ? M17L_META_AGE_UNKNOWN : age > 0xFFFEu ? 0xFFFEu : (uint16_t)age;
+                m17_tnc_rx_meta_ev(&p->tnc, p->meta[1], (int8_t)p->meta[2], p->meta[4], p->meta[5], &p->ev);
+                continue;
+            }
+#endif
             m17_tnc_rx_meta(&p->tnc, p->meta[0], p->meta[1], (int8_t)p->meta[2], p->meta[3], p->meta[4], p->meta[5]);
             continue;
         }
@@ -570,6 +632,9 @@ void m17l_port_poll(m17l_port_t *p)
         if (p->tnc.host_role != M17L_ROLE_NONE) p->c.host_role_lost++;   /* the radio acknowledges again, at once */
         p->tnc.host_role = M17L_ROLE_NONE;   /* a new host declares itself again */
         p->in_stream = p->meta_pending = false;
+#endif
+#if M17L_RX_EVENT
+        p->tnc.rx_event = false;
 #endif
         m17l_port_disarm(p);
     }

@@ -17,8 +17,11 @@ transmit through an RC1 radio** (G1: unknown is never clear).
 The serial line is also the radio's PTT line. ``line.py`` keeps the gateway silent while the radio sends on its own
 (a forwarded call, an inbound message) and polls slowly otherwise (PR #26 VOICE_OVER_CABLE §5–6).
 
-What this backend still reports as unavailable rather than pretending (DM32_GATEWAY_CONTRACT.md): RSSI/SNR per frame
-(F3 RX_META is not read yet), frequency/channel control. Voice (both ways, off by default) is voice_rx.py / voice_tx.py,
+RSSI (RC2.3 C5): a radio with capability RX_EVENT names the packet each RX_META measured. Only then does a Location v1, D1 or
+DT1 report carry a level, always as an uncalibrated estimate; with any other firmware it stays unknown.
+
+What this backend still reports as unavailable rather than pretending (DM32_GATEWAY_CONTRACT.md): SNR,
+frequency/channel control. Voice (both ways, off by default) is voice_rx.py / voice_tx.py,
 DM32_DIRECT_VOICE.md.
 """
 from __future__ import annotations
@@ -38,6 +41,13 @@ from .session import SessionPolicy, SessionTracker
 from .voice_rx import Dm32VoiceRx
 
 ARM_REQUEST_EVERY_S = 30.0
+
+
+def _signal(d: dict) -> SignalReport:
+    """The level of one report as ``hostmsg`` found it, or nothing."""
+    if d.get("rssi_dbm") is None:
+        return SignalReport()
+    return SignalReport(rssi_dbm=d["rssi_dbm"], rssi_basis=d.get("rssi_basis"), measured_at=d.get("rssi_at"))
 
 
 class Dm32SerialBackend(RadioBackend):
@@ -79,6 +89,7 @@ class Dm32SerialBackend(RadioBackend):
         self._role_task: asyncio.Task | None = None
         self.device = {"rec": None, "wall": 0.0, "error": "", "supported": None, "polls": 0, "errors": 0, "refused": 0, "next": 0.0}
         self.DEVICE_POLL_S = 5.0
+        self._events_next, self._events_on = 0.0, False
         self.role_counters = {"declared": 0, "withdrawn": 0, "errors": 0, "vd_in": 0, "vd_ack": 0, "vd_ack_late": 0,
                               "loc_in": 0, "loc_bad": 0, "loc_dup": 0, "loc_other": 0, "debounced": 0, "dup_route": 0, "receipt_recovered": 0,
                               "loc_other_dst": 0, "rc23_in": 0}
@@ -366,6 +377,26 @@ class Dm32SerialBackend(RadioBackend):
             d["errors"] += 1
             d["error"] = f"{type(e).__name__}: {e}"            # the last record stays but ages: it is shown as STALE, never as live
 
+    RX_EVENTS_EVERY_S = 60.0
+
+    def _events_step(self, now: float, may_write: bool) -> None:
+        """Pump thread: keep the radio naming the packet each RX_META measured. Independent of the gateway role and of messaging:
+        it changes nothing on the air. Asked again every minute, because a radio that restarted or lost its host forgets it."""
+        a = self.adapter
+        from m17link import kiss as K
+        if a is None or not a.connected or not may_write or not a.info.capabilities & K.CAP_RX_EVENT:
+            return
+        lost = self._events_on and not a.info.rx_events      # a new connection, or the radio restarted
+        if now < self._events_next and not lost:
+            return
+        self._events_on = False
+        try:
+            self._events_on = a.request_rx_events()
+        except Exception as e:  # noqa: BLE001
+            a.info.rx_events = False
+            a.state.last_error = f"receive event ids: {type(e).__name__}: {e}"
+        self._events_next = now + (self.RX_EVENTS_EVERY_S if self._events_on else 5.0)
+
     async def _role_watch(self) -> None:
         """Loop side: re-evaluate every 0.5 s whether the Gateway can really be the acknowledger. The pump thread applies it."""
         while True:
@@ -480,9 +511,10 @@ class Dm32SerialBackend(RadioBackend):
                         if nxt is not None and d.interval_s != float("inf") and nxt > time.monotonic() + d.interval_s:
                             a.m._next_status = time.monotonic() + d.interval_s
                         a.process()
-                        getattr(a.m, "flush_positions", lambda: None)()
                     elif a.connected and self.cfg.radio.dm32.voice_rx:
                         a.m.process_rx(0.02)            # the radio is sending: read it (voice), write nothing
+                    a.m.flush_positions()
+                    self._events_step(now, d.may_write)
                     self._role_step(now, d.may_write)
                     self._device_step(now, d.may_write)
             except Exception as e:  # noqa: BLE001
@@ -596,10 +628,10 @@ class Dm32SerialBackend(RadioBackend):
     def _on_rc23_vd(self, d: dict) -> None:
         """RC2.3 C3: a raw Directed Location D1 or Directed Device Telemetry DT1 packet with its LSF source and destination
         (``hostmsg._rc23_packet``). Validated and stored by the Gateway's rc23 receiver (``m17link_vgw.rc23``), from ANY
-        source (each sender is its own identity; only the configured field station becomes the field card). No local RSSI:
-        the radio's RX_META cannot be tied to one packet."""
+        source (each sender is its own identity; only the configured field station becomes the field card). The level is there
+        only when the radio named exactly this packet (``rx_assoc``)."""
         self.role_counters["rc23_in"] += 1
-        f = RxFrame("rc23", d["src"], d["dst"] or "", payload=bytes.fromhex(d["raw"]), signal=SignalReport(),
+        f = RxFrame("rc23", d["src"], d["dst"] or "", payload=bytes.fromhex(d["raw"]), signal=_signal(d),
                     rx_time=d.get("at") or time.time(), raw_id=f"dm32rc23:{d['src']}:{d['raw']}:{time.time_ns()}",
                     simulated=self.device_simulated)
         if self._loop and not self._loop.is_closed():
@@ -644,8 +676,7 @@ class Dm32SerialBackend(RadioBackend):
                    "speed_kmh": d.get("speed_kmh"), "heading_deg": d.get("heading_deg"), "protocol": d.get("protocol"),
                    "fix_valid": True if d.get("fix_valid") else None,
                    "fix_time": None}                                               # a sender-claimed time is not used as a fix time
-        sig = SignalReport(rssi_dbm=d.get("rssi_dbm")) if d.get("radio_meta") else SignalReport()
-        f = RxFrame("location", d["source"], "@ALL", location=loc, signal=sig, rx_time=time.time(),
+        f = RxFrame("location", d["source"], "@ALL", location=loc, signal=_signal(d), rx_time=d.get("at") or time.time(),
                     raw_id=f"dm32pos:{d['source']}:{d.get('vd_id')}:{time.time_ns()}", simulated=self.device_simulated)
         if self._loop and not self._loop.is_closed():
             asyncio.run_coroutine_threadsafe(self.deliver(f), self._loop)

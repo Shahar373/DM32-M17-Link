@@ -239,6 +239,15 @@ CAP_SESSION_HOLD = 1 << 11
 # its own messenger. A packet the host sends is aired once and never repeated by the radio
 CAP_RELIABLE = 1 << 12
 CAP_DEVICE_STATUS = 1 << 13
+# Receive event ids (capability RX_EVENT, bit 14; RC2.3 C5, KISS_INTERFACE.md 2.4.1): a host that sends HOST_F_RX_EVENT as
+# GET_INFO's second argument gets an event id on every port 1 packet and the same id, with checks, in its RX_META.
+# rx_assoc.py pairs the two. ROLE_KEEP as the first argument leaves the declared role as it is
+CAP_RX_EVENT = 1 << 14
+ROLE_KEEP, HOST_F_RX_EVENT = 0xFF, 0x01
+META_EXT_ID, META_EXT_VERSION, META_EXT_LEN, META_AGE_UNKNOWN = 0x04, 1, 12, 0xFFFF
+RSSI_UNKNOWN, RSSI_RAW, RSSI_ESTIMATED, RSSI_CALIBRATED = range(4)
+RSSI_BASIS = {RSSI_RAW: "raw", RSSI_ESTIMATED: "estimated", RSSI_CALIBRATED: "calibrated"}
+EVENT_TAG, EVENT_LEN = 0xE1, 5
 STATUS_V1_LEN = 27
 STATUS_EXT_VERSION = 1             # the oldest extension layout this parser accepts
 STATUS_EXT_LEN = 12                # v1: ext_version, flags, zero_fill u32, tx_completed u32, channel_can, last_refusal
@@ -301,6 +310,7 @@ class TncInfo:
     own_src: int | None = None         # proposed extension only (encoded M17 address)
     gw_ext_version: int | None = None  # GATEWAY_META only: 1; None = not reported
     host_role: int | None = None       # GATEWAY_META only: the role the radio took from this GET_INFO's argument
+    host_features: int | None = None   # RX_EVENT only: the features the radio turned on; None = not asked, or older firmware
 
     def pack(self) -> bytes:
         fw, pr = self.firmware.encode()[:32], self.profile.encode()[:32]
@@ -309,7 +319,8 @@ class TncInfo:
                 + (b"" if self.channel_can is None and self.own_src is None else
                    bytes([1, 0xFF if self.channel_can is None else self.channel_can & 0xF])
                    + (self.own_src or 0).to_bytes(6, "big")
-                   + (b"" if self.gw_ext_version is None else bytes([self.gw_ext_version, self.host_role or 0]))))
+                   + (b"" if self.gw_ext_version is None else bytes([self.gw_ext_version, self.host_role or 0])
+                      + (b"" if self.host_features is None else bytes([self.host_features])))))
 
     @classmethod
     def unpack(cls, b: bytes) -> "TncInfo":
@@ -330,7 +341,35 @@ class TncInfo:
             info.own_src = int.from_bytes(e[2:8], "big") or None
             if len(e) >= 10 and e[8] >= 1:
                 info.gw_ext_version, info.host_role = e[8], e[9]
+                if len(e) >= 11 and caps & CAP_RX_EVENT:
+                    info.host_features = e[10]
         return info
+
+
+def event_tail(lsf: bytes, pkt_crc: int, event_id: int) -> bytes:
+    """What a radio with RX_EVENT appends to a port 1 frame: tag, event id, CRC-16 over both CRCs, the tag and the id."""
+    b = bytes([EVENT_TAG]) + event_id.to_bytes(2, "big")
+    return b + crc16(bytes(lsf[28:30]) + pkt_crc.to_bytes(2, "big") + b).to_bytes(2, "big")
+
+
+def split_event(p: bytes) -> tuple[bytes, int | None]:
+    """A port 1 payload from the radio -> (LSF + data + CRC, event id or None). A tail counts only when its own CRC and the
+    CRC of the packet before it are both right, so an ordinary packet is never cut."""
+    if len(p) >= LSF_LEN + 3 + EVENT_LEN and p[-EVENT_LEN] == EVENT_TAG:
+        body, eid = bytes(p[:-EVENT_LEN]), int.from_bytes(p[-4:-2], "big")
+        if crc16(body[LSF_LEN:]) == 0 and event_tail(body[:LSF_LEN], int.from_bytes(body[-2:], "big"), eid) == p[-EVENT_LEN:]:
+            return body, eid
+    return bytes(p), None
+
+
+@dataclass(frozen=True)
+class MetaId:
+    """RX_META's identity extension: which packet was measured, how, and how long before the frame was sent."""
+    event_id: int
+    pkt_crc: int
+    lsf_crc: int
+    basis: int                 # RSSI_*
+    age_ms: int | None         # None: unknown
 
 
 @dataclass
@@ -345,13 +384,22 @@ class RxMeta:
     can: int
     crc_ok: bool
     location_vd: bool
+    ident: MetaId | None = None        # the identity extension, None: older firmware, or not asked for
+    ident_bad: bool = False            # an extension was announced but is damaged or of an unknown version: never used
+    rx_at: float | None = field(default=None, compare=False)       # host clock when the frame came in
 
     def pack(self) -> bytes:
         rssi = META_RSSI_UNKNOWN if self.rssi_dbm is None else self.rssi_dbm & 0xFF
         q = META_QUALITY_UNKNOWN if self.quality is None else self.quality
         flags = (META_CRC_OK if self.crc_ok else 0) | (META_LOCATION_VD if self.location_vd else 0)
         """the control payload (Control.frame() wraps it in KISS)"""
-        return Control(OP_RX_META, self.seq, bytes([self.kind, self.ref & 0xFF, rssi, q, self.can & 0xF, flags])).payload()
+        a = bytes([self.kind, self.ref & 0xFF, rssi, q, self.can & 0xF, flags | (META_EXT_ID if self.ident else 0)])
+        if self.ident:
+            i = self.ident
+            a += bytes([META_EXT_VERSION]) + b"".join(x.to_bytes(2, "big") for x in (i.event_id, i.pkt_crc, i.lsf_crc))
+            a += bytes([i.basis]) + (META_AGE_UNKNOWN if i.age_ms is None else i.age_ms).to_bytes(2, "big")
+            a += crc16(a).to_bytes(2, "big")
+        return Control(OP_RX_META, self.seq, a).payload()
 
 
 def parse_rx_meta(c: "Control") -> RxMeta | None:
@@ -360,8 +408,17 @@ def parse_rx_meta(c: "Control") -> RxMeta | None:
         return None
     a = c.args
     rssi = None if a[2] == META_RSSI_UNKNOWN else (a[2] - 256 if a[2] >= 128 else a[2])
-    return RxMeta(c.seq, a[0], a[1], rssi, None if a[3] == META_QUALITY_UNKNOWN else a[3], a[4] & 0xF,
-                  bool(a[5] & META_CRC_OK), bool(a[5] & META_LOCATION_VD))
+    m = RxMeta(c.seq, a[0], a[1], rssi, None if a[3] == META_QUALITY_UNKNOWN else a[3], a[4] & 0xF,
+               bool(a[5] & META_CRC_OK), bool(a[5] & META_LOCATION_VD))
+    if a[5] & META_EXT_ID:
+        x = a[6:]
+        if len(x) >= META_EXT_LEN and x[0] == META_EXT_VERSION and crc16(a[:6 + META_EXT_LEN]) == 0:
+            age = int.from_bytes(x[8:10], "big")
+            m.ident = MetaId(int.from_bytes(x[1:3], "big"), int.from_bytes(x[3:5], "big"), int.from_bytes(x[5:7], "big"),
+                             x[7], None if age == META_AGE_UNKNOWN else age)
+        else:
+            m.ident_bad = True
+    return m
 
 
 STATUS_COUNTERS = ("tx_bursts", "tx_refused", "underruns", "dropped_host_frames", "dropped_rx_frames",

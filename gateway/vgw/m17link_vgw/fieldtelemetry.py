@@ -70,6 +70,13 @@ def _v(value, unit=None, provenance=None, reason=None, **extra) -> dict:
     return {"available": True, "value": value, "unit": unit, "provenance": provenance, **extra}
 
 
+def _rssi_basis(gw, r: TelemetryRecord | None) -> str | None:
+    """"estimated" | "calibrated" | None (not stated) for a stored position's level."""
+    if r is None or r.rssi_dbm is None or not (r.message_id or "").startswith("pos:"):
+        return None
+    return (gw.db.one("SELECT rssi_basis FROM positions WHERE id=?", (int(r.message_id[4:]),)) or {}).get("rssi_basis")
+
+
 def _r(x, n=1):
     return None if x is None else round(x, n)
 
@@ -158,7 +165,7 @@ def card(gw, sid: str, now: float | None = None) -> dict:
                               stale_after_s=cfg.stale_after_s, lost_after_s=cfg.lost_after_s),
         "no_fix_since": _v(no_fix_since, "s", "DECLARED", "fix_reported"),
         "rssi_dbm": _v(last.rssi_dbm if last else None, "dBm", "MEASURED", "no_measurement" if last else NO_DATA,
-                       message_id=last.message_id if last else None),
+                       message_id=last.message_id if last else None, basis=_rssi_basis(gw, last)),
         "snr_db": _v(last.snr_db if last else None, "dB", "MEASURED", "no_measurement" if last else NO_DATA),
         "accuracy_m": _v(latest.accuracy_m if latest else None, "m", "DECLARED", NOT_CARRIED if latest else NO_DATA),
         "satellites": _v(None, "count", None, NOT_CARRIED),

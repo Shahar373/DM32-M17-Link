@@ -28,8 +28,9 @@ CORE = ["m17/m17_frame.c", "fec/conv.c", "fec/golay.c", "m17/m17_air.c", "m17/m1
 APP = ["vd", "msgr", "quick", "qsync", "lq", "store", "log", "lt", "scope", "apps", "aplmin", "posrep", "d1", "dt1", "rcfg",
        "rpol", "rsrc", "rtel", "rdry", "rtx", "gws1"]
 DEFS = ["CONFIG_M17=1", "CONFIG_M17_PACKET=1", "CONFIG_M17LINK_KISS=1", "CONFIG_M17LINK_APPS=1", "CONFIG_M17LINK_ROLE=1",
-        "CONFIG_M17LINK_RX_HOLD=1", "M17L_GW_META=1", "M17L_APPS_POSREP=1", "M17L_RELIABLE=1", "M17L_DATAONLY=1", "M17L_RC21=1",
+        "CONFIG_M17LINK_RX_HOLD=1", "CONFIG_M17LINK_GW_META=1", "M17L_APPS_POSREP=1", "M17L_RELIABLE=1", "M17L_DATAONLY=1", "M17L_RC21=1",
         "M17L_RC23=1", "M17L_RC23_TX=1", "M17L_D1=1", "M17L_DT1=1", "M17L_RC23_GWS1=1"]
+EVENTS = "CONFIG_M17LINK_RX_EVENT=1"      # RC2.3 C5; without it the port is the firmware before C5
 HOOKS = re.compile(r"^void (m17l_rf_lq_\w+)\(([^)]*)\)", re.M)
 
 
@@ -46,7 +47,7 @@ def available() -> str:
     return "" if shutil.which("cc") or shutil.which("gcc") else "no host C compiler"
 
 
-def build(out: Path) -> Path:
+def build(out: Path, events: bool = True) -> Path:
     out, glue = Path(out), GLUE.read_text(encoding="utf-8")
     m = re.search(r"^void m17l_rf_apps_rx_packet\(.*?^}\n", glue, re.M | re.S)
     if not m:
@@ -57,7 +58,7 @@ def build(out: Path) -> Path:
     exe, t = out / "fw_rx", tree()
     src = [ROOT / "tools" / "rc23" / "fw_rx_harness.c", *(t / "core" / c for c in CORE), *(APPS / f"m17l_{a}.c" for a in APP),
            HOSTIF / "m17_tnc.c", HOSTIF / "m17link_port.c", ROOT / "host" / "kiss" / "src" / "kiss.c"]
-    r = subprocess.run([shutil.which("cc") or shutil.which("gcc"), "-std=gnu99", "-O1", "-w", *(f"-D{d}" for d in DEFS), f"-I{out}",
+    r = subprocess.run([shutil.which("cc") or shutil.which("gcc"), "-std=gnu99", "-O1", "-w", *(f"-D{d}" for d in DEFS + [EVENTS] * events), f"-I{out}",
                         f"-I{APPS}", f"-I{HOSTIF}", f"-I{ROOT / 'host' / 'kiss' / 'include' / 'm17link'}",
                         f"-I{ROOT / 'host' / 'kiss' / 'include'}", f"-I{t / 'core'}", f"-I{t / 'hal'}", f"-I{t / 'drivers'}",
                         *map(str, src), "-lm", "-o", str(exe)], capture_output=True, text=True)
@@ -111,6 +112,14 @@ class FwLink:
     def now(self, ms: int) -> None:
         self.cmd(f"now {int(ms) & 0xFFFFFFFF}")
 
+    def level(self, dbm: int, basis: int = 2, age_ms: int = 10) -> None:
+        """SYNTHETIC: what the Gateway radio measures from now on (basis: m17link.kiss.RSSI_*)."""
+        self.cmd(f"rssi {dbm} {basis} {age_ms}")
+
+    def from_field(self, src: str, dst: str, raw: bytes, can: int = 0) -> bool:
+        """A handheld sends one VD packet; the Gateway radio's firmware receiver hears it. False: it did not decode."""
+        return self.cmd(f"field {encode_callsign(src):x} {encode_callsign(dst):x} {can} {bytes(raw).hex()}") == "ok"
+
     def snap(self) -> dict:
         return json.loads(self.cmd("snap"))
 
@@ -133,6 +142,7 @@ class FwTransport:
     def __init__(self, link: FwLink):
         self.link = link
         self.written: list[bytes] = []
+        self._rx, self._order = b"", threading.Lock()        # the backend writes and reads from two threads
 
     def open(self) -> None:
         self.is_open = True
@@ -140,18 +150,23 @@ class FwTransport:
     def close(self) -> None:
         self.is_open = False
 
+    def tamper(self, rx: bytes) -> bytes:
+        """A test's faults on the cable, radio -> host."""
+        return rx
+
     def _io(self, cmd: str) -> bytes:
         if not self.is_open or self.link.unplugged:
             raise TransportError("not open")
-        return bytes.fromhex(self.link.cmd(cmd)[4:])
+        return self.tamper(bytes.fromhex(self.link.cmd(cmd)[4:]))
 
     def write(self, data: bytes) -> None:
         self.written.append(bytes(data))
-        self._rx = getattr(self, "_rx", b"") + self._io("feed " + bytes(data).hex())
+        with self._order:
+            self._rx += self._io("feed " + bytes(data).hex())
 
     def read(self, timeout: float) -> bytes:
-        b, self._rx = getattr(self, "_rx", b""), b""
-        b += self._io("read")
+        with self._order:
+            b, self._rx = self._rx + self._io("read"), b""
         if not b and timeout > 0:
             threading.Event().wait(min(timeout, 0.002))
         return b

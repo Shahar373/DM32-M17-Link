@@ -19,7 +19,7 @@ import threading
 import time
 import uuid
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 MIGRATIONS: dict[int, list[str]] = {
     1: [
@@ -163,6 +163,13 @@ MIGRATIONS: dict[int, list[str]] = {
         # 'd1_upper_bound' (reception time minus the D1 fix age: the LATEST possible fix time)
         "ALTER TABLE positions ADD COLUMN fix_time_kind TEXT",
         "ALTER TABLE positions ADD COLUMN rc23_report_id INTEGER",
+    ],
+    7: [
+        # RC2.3 C5: how a stored level was obtained ('estimated', 'calibrated', NULL: not stated) and when it was measured
+        "ALTER TABLE stations ADD COLUMN rssi_basis TEXT",
+        "ALTER TABLE positions ADD COLUMN rssi_basis TEXT",
+        "ALTER TABLE rc23_reports ADD COLUMN local_rssi_basis TEXT",
+        "ALTER TABLE rc23_reports ADD COLUMN local_rssi_at REAL",
     ],
 }
 

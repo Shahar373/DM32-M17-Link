@@ -146,11 +146,27 @@ enum {
 
 /* GET_INFO request, optional first argument: the host's role (M17L_CAP_GATEWAY_META). Older firmware ignores it */
 enum { M17L_ROLE_NONE = 0, M17L_ROLE_GATEWAY = 1 };
+/* GET_INFO request, optional second argument (M17L_CAP_RX_EVENT): host feature bits. The answer then ends with one more
+ * byte, the features the radio turned on. A GET_INFO without it turns them off. With it, a role of M17L_ROLE_KEEP leaves
+ * the declared role as it is */
+#define M17L_ROLE_KEEP       0xFFu
+#define M17L_HOST_F_RX_EVENT 0x01u
 /* RX_META: kind, and flags */
 enum { M17L_META_PACKET = 1, M17L_META_STREAM_START = 2, M17L_META_STREAM_END = 3 };
 #define M17L_META_CRC_OK      0x01u
 #define M17L_META_LOCATION_VD 0x02u
 #define M17L_META_RSSI_UNKNOWN 0x7F
+/* RX_META with M17L_META_EXT_ID: the identity extension follows the flags byte (KISS_INTERFACE.md 2.4.1). Its fields:
+ * ext version, event id u16, packet CRC u16, LSF CRC u16, RSSI basis, age u16 ms, CRC-16 over every argument before it */
+#define M17L_META_EXT_ID      0x04u
+#define M17L_META_EXT_VERSION 1u
+#define M17L_META_EXT_LEN     12u
+#define M17L_META_AGE_UNKNOWN 0xFFFFu
+enum { M17L_RSSI_UNKNOWN = 0, M17L_RSSI_RAW = 1, M17L_RSSI_ESTIMATED = 2, M17L_RSSI_CALIBRATED = 3 };
+/* the same event id on the port 1 frame, after the packet's CRC: tag, event id u16, CRC-16 over LSF CRC, packet CRC,
+ * tag and event id */
+#define M17L_EVENT_TAG        0xE1u
+#define M17L_EVENT_LEN        5u
 #define M17L_META_QUALITY_UNKNOWN 0xFF
 #define M17L_GW_EXT_VERSION 1
 
@@ -176,6 +192,7 @@ enum {
 #define M17L_CAP_GATEWAY_META (1u << 10) /* channel activity, RX_META, host role (KISS_INTERFACE.md 2.4) */
 #define M17L_CAP_SESSION_HOLD (1u << 11) /* a quiet host still gets a reception to its end (KISS_INTERFACE.md 2.5) */
 #define M17L_CAP_DEVICE_STATUS (1u << 13) /* GET_DEVICE answers the device status record (GATEWAY_SESSION_V1.md 3); read only */
+#define M17L_CAP_RX_EVENT    (1u << 14) /* RX_META can name the packet it measured: receive event ids (KISS_INTERFACE.md 2.4.1) */
 #define M17L_CAP_RELIABLE    (1u << 12) /* reliable addressed messages: the radio repeats only its own messenger's (KISS_INTERFACE.md 2.6) */
 #define M17L_CAP_SIMULATION  (1u << 15)  /* the far end is a simulator, not a radio */
 

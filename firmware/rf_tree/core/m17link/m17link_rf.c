@@ -68,6 +68,9 @@ static uint8_t cached_deny;		// M17_TNC_REFUSE_* of a refusal the radio shows no
 // activity for GET_STATUS, and the signal of the reception now or the last one for RX_META
 static bool cached_busy, cached_rx;
 static int8_t cached_rssi = M17L_META_RSSI_UNKNOWN;
+#if M17L_RX_EVENT
+static uint32_t cached_rssi_at;		// when that level was read (both under the critical section: the M17 receiver reads them)
+#endif
 #endif
 
 static void lock(void *ctx)
@@ -115,8 +118,16 @@ static void station(void *ctx, uint64_t *own, uint8_t *can, uint32_t *generation
 	// F1: busy while the squelch is open or the M17 receiver is in a call; receiving while that call lasts
 	cached_rx = (v->m17.flags & RADIO_M17_RX) != 0;
 	cached_busy = cached_rx || v->state == RS_RX;
-	if (cached_busy && v->rssi_dbm != 0)
+	if (cached_busy && v->rssi_dbm != 0) {
+#if M17L_RX_EVENT
+		taskENTER_CRITICAL();
+		cached_rssi_at = hal_millis();
+#endif
 		cached_rssi = (int8_t)(v->rssi_dbm < -127 ? -127 : v->rssi_dbm > 0 ? 0 : v->rssi_dbm);
+#if M17L_RX_EVENT
+		taskEXIT_CRITICAL();
+#endif
+	}
 #endif
 	cached_deny = 0;
 	if (v->state == RS_TX_DENIED) {
@@ -160,6 +171,20 @@ static int8_t rx_rssi(void *ctx)
 	(void)ctx;
 	return cached_rssi;
 }
+#if M17L_RX_EVENT
+// The same level with its time, for the packet being delivered (the M17 receiver's task). ESTIMATED: the DM32 driver
+// turns the receiver chip's reading into dBm with a fixed offset; nobody has calibrated it on this board
+static bool rx_sample(void *ctx, int8_t *rssi, uint8_t *basis, uint32_t *at)
+{
+	(void)ctx;
+	taskENTER_CRITICAL();
+	*rssi = cached_rssi;
+	*at = cached_rssi_at;
+	taskEXIT_CRITICAL();
+	*basis = M17L_RSSI_ESTIMATED;
+	return *rssi != M17L_META_RSSI_UNKNOWN;
+}
+#endif
 #endif
 
 static bool submit_packet(void *ctx, uint64_t dst, uint8_t type, const uint8_t *data, size_t len)
@@ -415,6 +440,9 @@ void m17link_host_start(void)
 #endif
 #if M17L_GW_META
 		.rx_rssi = rx_rssi,
+#endif
+#if M17L_RX_EVENT
+		.rx_sample = rx_sample,
 #endif
 #if CONFIG_M17LINK_ROLE
 		.device_status = device_status,

@@ -60,7 +60,7 @@ error   : 'M' '1' '7' 'L'  version(1)  0xFF       seq    original_opcode  error_
 
 Error codes: 1 unknown opcode, 2 bad length, 3 not allowed, 4 busy, 5 version.
 Capability bits: RX_STREAM 0, RX_PACKET 1, TX_STREAM 2, TX_PACKET 3, BERT 4, VOICE_3200 5, VOICE_1600 6,
-STATUS_EXT 8, QUICK_REPLIES 9, GATEWAY_META 10 (section 2.4), SESSION_HOLD 11 (section 2.5), RELIABLE 12 (section 2.6), **SIMULATION 15**. A simulator always sets bit 15. Tools print a warning when it is set, so that a simulated result is
+STATUS_EXT 8, QUICK_REPLIES 9, GATEWAY_META 10 (section 2.4), SESSION_HOLD 11 (section 2.5), RELIABLE 12 (section 2.6), DEVICE_STATUS 13 (section 2.7), RX_EVENT 14 (section 2.4.1), **SIMULATION 15**. A simulator always sets bit 15. Tools print a warning when it is set, so that a simulated result is
 never reported as a hardware result.
 
 ### 2.1 Status extension (capability STATUS_EXT, bit 8)
@@ -196,6 +196,58 @@ the same jack, traffic in both directions at once latched the line low until a p
 radio forwards a stream is exactly that pattern. Until hardware check H3 of
 `docs/post-rc1/VOICE_OVER_CABLE.md` (PR #26) passes, a host should stop sending when `rx_active` is set or
 port 2 frames arrive, and resume about 100 ms after the loss frame. Section 2.5 (proposal R2 there) keeps the session open for such a host.
+
+### 2.4.1 Receive event ids: RX_META `EXT_ID` (capability RX_EVENT, bit 14; RC2.3 C5)
+
+Section 2.4's RX_META cannot say which packet it measured: `ref` is not in the packet frame. With RX_EVENT the radio gives every
+received packet a number and puts it in both frames. Built only with `CONFIG_M17LINK_RX_EVENT=y` (profile `m17link-rc23-c4`).
+Nothing changes on the air. HOST verified; **HARDWARE_UNVERIFIED**. All multi-byte fields are big-endian. CRC-16 is the M17
+packet CRC (polynomial 0x5935, start 0xFFFF).
+
+**Asking for it.** The host adds a second GET_INFO argument, `[role, features]`. Feature bit 0x01 is RX_EVENT. Role `0xFF` keeps the
+declared role as it is. The answer then ends with one more byte, the features that are on. It is independent of the gateway role.
+The radio turns it off when the host session ends (30 s) and at **any GET_INFO without the features argument**, so an older host
+that takes over the cable gets the frames it knows after its first GET_INFO. A host sends it only to a radio with bit 14. Without
+the gateway role, only packet RX_META is sent, not stream RX_META.
+
+**Port 1 frame.** Five bytes follow the packet's CRC:
+
+```
+LSF(30)  type  data  packet CRC(2)  |  0xE1  event id(2)  CRC-16(2)
+```
+
+The last CRC covers LSF CRC(2), packet CRC(2), `0xE1` and event id(2). A host cuts the tail only when this CRC and the CRC of the
+packet before it are both right.
+
+**RX_META.** `flags` has bit 2 (`0x04`, EXT_ID) and 12 bytes follow `flags`:
+
+| Args byte | Field | Meaning |
+|---|---|---|
+| 0–5 | kind … flags | as in section 2.4 |
+| 6 | ext_version | 1. Another version: the extension is not used |
+| 7–8 | event id | u16, the same as in the port 1 frame |
+| 9–10 | packet CRC | of the packet measured |
+| 11–12 | LSF CRC | of its LSF (destination, source, type) |
+| 13 | RSSI basis | 0 unknown, 1 raw (not dBm), 2 estimated, 3 calibrated |
+| 14–15 | age | ms from the measurement to this frame, `0xFFFF` unknown |
+| 16–17 | CRC-16 | over args 0–15 |
+
+Later bytes are ignored. `rssi_dbm` is `0x7F` and the basis 0 when nothing was measured **during** this packet. The DM32 always says
+*estimated*: its level is a fixed conversion of a chip register that was never calibrated on this board.
+
+**Event id.** The receiver counts it for every packet with a valid CRC, before the queue to the host, so a packet dropped there
+uses up its number. It wraps at 65536 and starts again when the radio restarts.
+
+**Host rule.** Use a level only when event id, packet CRC and LSF CRC all agree, once, within a short time. The CRCs are a check, not
+the identity: identical packets have identical CRCs. Never pair by order. In every other case the level is unknown.
+`m17link/rx_assoc.py` implements this (0.5 s wait, ids known for 2 s, at most 32).
+
+Example, written by the firmware's port code (SYNTHETIC level −87):
+
+```
+port 1:   0000129f4cdf0000a299b2df00000000000000000000000000000000ffa5 00d1090000080c12cd63c66903f7b9003fd004b6bf 807b  e1 0001 9a0f
+RX_META:  4d31374c 01 40 00  01 01 a9 ff 00 05  01 0001 807b ffa5 02 000a 8183
+```
 
 ### 2.5 Session hold (capability SESSION_HOLD, bit 11; post-RC1)
 

@@ -94,6 +94,11 @@ typedef struct {
      * Set together with radio_status (which then reports channel activity), the TNC offers M17L_CAP_GATEWAY_META */
     int8_t (*rx_rssi)(void *ctx);
 #endif
+#if M17L_RX_EVENT
+    /* optional, the receiver's task: the latest signal sample and when it was taken (now_ms clock); false: none. The port
+     * uses it only when it was taken during the packet. Set together with rx_rssi, the TNC offers M17L_CAP_RX_EVENT */
+    bool (*rx_sample)(void *ctx, int8_t *rssi, uint8_t *basis, uint32_t *at_ms);
+#endif
 } m17l_ops_t;
 
 typedef struct {
@@ -131,6 +136,12 @@ typedef struct {
     /* host link task: RX_META waits until the frame it describes has left the staging buffer */
     bool in_stream, meta_pending;
     uint8_t pkt_ref, stream_ref, stream_can, meta[6];
+#endif
+#if M17L_RX_EVENT
+    uint16_t rx_event;             /* producer: the id of the latest packet received (wraps) */
+    bool meta_ev;                  /* host link task: the pending RX_META carries `ev`, measured at ev_at */
+    m17_tnc_event_t ev;
+    uint32_t ev_at;
 #endif
 #if M17L_RX_HOLD
     volatile bool rx_call;         /* producer: a stream is being received (its LSF seen, its end not yet) */

@@ -120,12 +120,14 @@ def d1_body(p: GatewayPosition) -> Optional[bytes]:
 
 
 def dt1_body(gw, field: str, now: float) -> bytes:
+    """The level is the last one measured on a packet FROM ``field``, with the age of that measurement. A DM32's level is an
+    uncalibrated estimate (stations.rssi_basis); DT1 has no field that says so."""
     st = gw.stations.get(field) if field else None
     rssi = (st or {}).get("rssi_dbm")
     at = (st or {}).get("link_at")
     kw = {}
     if rssi is not None and at and now - at <= RSSI_FRESH_S and -254 <= round(rssi) <= 0:
-        kw = dict(rssi_dbm=int(round(rssi)), rssi_kind="last", rssi_age_s=int(now - at),
+        kw = dict(rssi_dbm=int(round(rssi)), rssi_kind="last", rssi_age_s=max(0, int(now - at)),
                   rssi_tag=devtel.addr_tag(field))
     return devtel.encode(devtel.DT1(role="gateway", caps=frozenset({"text", "ack"}),
                                     uptime_s=int(max(0.0, now - gw.started)), **kw))

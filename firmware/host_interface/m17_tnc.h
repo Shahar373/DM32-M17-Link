@@ -40,6 +40,18 @@ extern "C" {
 #endif
 #endif
 
+/* Receive event ids (KISS_INTERFACE.md 2.4.1): RX_META that names the exact packet it measured, for a host that asks. A
+ * RadioFoundry build has them only with CONFIG_M17LINK_RX_EVENT=1; this repository's host builds: on */
+#ifndef M17L_RX_EVENT
+#if defined(CONFIG_M17LINK_RX_EVENT)
+#define M17L_RX_EVENT (CONFIG_M17LINK_RX_EVENT && M17L_GW_META)
+#elif defined(CONFIG_M17LINK_KISS)
+#define M17L_RX_EVENT 0
+#else
+#define M17L_RX_EVENT M17L_GW_META
+#endif
+#endif
+
 #define M17_TNC_STREAM_QUEUE 4      /* frames buffered ahead of the modem (spec: about 2) */
 #define M17_TNC_UNDERRUN_MS 80
 #define M17_TNC_FRAME_MS 40
@@ -172,6 +184,9 @@ typedef struct {
     uint8_t host_role;         /* M17L_ROLE_*, from GET_INFO's argument; the port clears it when the session ends */
     uint8_t meta_seq;          /* RX_META sequence (wraps) */
 #endif
+#if M17L_RX_EVENT
+    bool rx_event;             /* the host asked for receive event ids; the port clears it when the session ends */
+#endif
 } m17_tnc_t;
 
 void m17_tnc_init(m17_tnc_t *t, const m17_tnc_hal_t *hal, const m17_tnc_config_t *cfg);
@@ -197,6 +212,20 @@ void m17_tnc_rx_lost(m17_tnc_t *t);
  * (older hosts never see the unsolicited frame). rssi in dBm (M17L_META_RSSI_UNKNOWN), quality 0..100 or 0xFF */
 void m17_tnc_rx_meta(m17_tnc_t *t, uint8_t kind, uint8_t ref, int8_t rssi, uint8_t quality, uint8_t can, uint8_t flags);
 bool m17_tnc_meta_wanted(const m17_tnc_t *t);
+#if M17L_RX_EVENT
+/* What a receive event id names, and the measurement made during that packet */
+typedef struct {
+    uint16_t event;            /* the producer's counter: moves for every packet received, also one the ring dropped */
+    uint16_t pkt_crc, lsf_crc; /* the packet's and the LSF's own CRC, for the host to compare: a check, not the identity */
+    uint8_t basis;             /* M17L_RSSI_*; UNKNOWN when nothing was measured during the packet */
+    uint16_t age_ms;           /* from the measurement to this frame, M17L_META_AGE_UNKNOWN */
+} m17_tnc_event_t;
+/* the port 1 frame carries the event id when the host asked for it */
+void m17_tnc_rx_packet_ev(m17_tnc_t *t, const uint8_t lsf[30], const uint8_t *type_and_data, size_t len, uint16_t event);
+/* packets only; the host gets it with the gateway role or without */
+void m17_tnc_rx_meta_ev(m17_tnc_t *t, uint8_t ref, int8_t rssi, uint8_t can, uint8_t flags, const m17_tnc_event_t *e);
+bool m17_tnc_event_wanted(const m17_tnc_t *t);
+#endif
 #endif
 
 #ifdef __cplusplus

@@ -15,7 +15,7 @@ import time
 # KISS capability bits (docs/protocol/KISS_INTERFACE.md). Bit 12 (RELIABLE) comes with firmware PR #45; the Gateway names
 # it here so that a radio that reports it is shown correctly even with an older SDK.
 CAP_BITS = {0: "RX_STREAM", 1: "RX_PACKET", 2: "TX_STREAM", 3: "TX_PACKET", 4: "BERT", 5: "VOICE_3200", 6: "VOICE_1600",
-            8: "STATUS_EXT", 9: "QUICK_REPLIES", 10: "GATEWAY_META", 11: "SESSION_HOLD", 12: "RELIABLE", 13: "DEVICE_STATUS", 15: "SIMULATION"}
+            8: "STATUS_EXT", 9: "QUICK_REPLIES", 10: "GATEWAY_META", 11: "SESSION_HOLD", 12: "RELIABLE", 13: "DEVICE_STATUS", 14: "RX_EVENT", 15: "SIMULATION"}
 ALLOWED_BAUD = (115200,)                    # the radio's UART0 (CH340 cable) speed; others are refused by validate()
 
 
@@ -177,7 +177,10 @@ def snapshot(be) -> dict:
                       "last": None if rm is None else {k: rm[k] for k in ("rssi_dbm", "quality", "can", "crc_ok", "location_vd")}
                       | {"age_s": round(max(0.0, now - rm["at"]), 1)},
                       "note": "the radio's measurement of its LAST reception (read-only); not tied to a message; absent unless the "
-                              "gateway role is declared"}
+                              "gateway role is declared or receive event ids are on"}
+    # RC2.3 C5: how many reports got their own level, and why the others did not (m17link.rx_assoc)
+    out["rx_assoc"] = {"supported": bool(caps & (1 << 14)), "active": bool(info and info.rx_events),
+                       "counters": snap.get("rx_assoc") or {}, "rssi_basis": "estimated: not calibrated on this radio"}
     out["state"] = classify(be, caps, connected, bool(snap.get("stale")))
     return out
 

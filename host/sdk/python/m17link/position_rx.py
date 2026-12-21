@@ -110,6 +110,9 @@ class PositionReceiver:
     """Feed it the events of a KissClient (``client.get_event()``) in order; it returns the positions they contain."""
     clock: object = time.time
     accept_v2: bool = True               # VD location format B (host and simulation only today)
+    # Pair a position with the next RX_META by arrival order, as before RC2.3 C5: a guess when frames are lost. False: a
+    # position is returned at once without radio measurements, and the caller attaches exact ones (rx_assoc.py)
+    pair_by_order: bool = True
     stats: PositionStats = field(default_factory=PositionStats)
     _rx: V.SlotReceiver = field(default_factory=V.SlotReceiver)
     _stream_src: int = 0
@@ -130,6 +133,8 @@ class PositionReceiver:
             out.extend(self._meta(ev))
             return out
         pos = self._decode(ev, now)
+        if not self.pair_by_order:
+            return out + self._release(now, force=True) + ([pos] if pos is not None else [])
         if pos is not None:
             self._pending.append([pos, now + META_WAIT_S])
         # a position waits for the RX_META of its reception only if the radio sends them; the next event that is not
@@ -157,7 +162,7 @@ class PositionReceiver:
 
     def _meta(self, m: RxMeta) -> list[InboundPosition]:
         out = []
-        if m.kind == META_PACKET and self._pending and m.location_vd:
+        if self.pair_by_order and m.kind == META_PACKET and self._pending and m.location_vd:
             p, _ = self._pending.pop(0)
             import dataclasses
             p = dataclasses.replace(p, rssi_dbm=m.rssi_dbm, quality=m.quality, radio_ref=m.ref, can=m.can, radio_meta=True)

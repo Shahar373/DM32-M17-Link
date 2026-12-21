@@ -239,7 +239,7 @@ def test_schema_5_database_migrates_without_losing_history(tmp_path):
                             "out_of_order": 0, "dedup_key": "k", "simulated": 1})
     db.conn.close()
     db2 = Database(p)
-    assert db2.version() == 6
+    assert db2.version() == 7
     row = db2.one("SELECT * FROM positions")
     assert row["lat"] == 32.0 and row["fix_time_kind"] is None and row["rc23_report_id"] is None
     assert db2.all("SELECT * FROM rc23_reports") == []

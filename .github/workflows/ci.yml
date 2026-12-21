@@ -789,6 +789,7 @@ jobs:
           pip install -r gateway/requirements.txt -r sdr/requirements.txt httpx websockets
           cmake -S . -B build && cmake --build build --target m17link_core
           python -m pytest -q -p no:cacheprovider -rs gateway/tests/integration/test_rc23_c4b.py -k "firmware or end_marker"
+          python -m pytest -q -p no:cacheprovider -rs gateway/tests/integration/test_rc23_c5.py
       - name: "Combined stability campaign, short (Phase 27A; seeded, ASan + UBSan simulator; the long campaign runs in long.yml)"
         run: |
           make -s -B -C firmware/_work/pr/tests/host SANITIZE=1 uiSimRC1

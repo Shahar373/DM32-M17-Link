@@ -17,7 +17,7 @@ from __future__ import annotations
 import queue
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from . import kiss as K
 from . import quick_replies as QR
@@ -45,6 +45,8 @@ class RxPacket:
     data: bytes              # port 0: application payload; port 1: type specifier + data (CRC checked, removed)
     lsf: bytes | None = None
     crc_ok: bool = True
+    event_id: int | None = None      # RX_EVENT: the radio's receive event id, the same one its RX_META carries
+    rx_at: float | None = field(default=None, compare=False)        # host clock when the frame came in
 
 
 @dataclass
@@ -188,6 +190,7 @@ class KissClient:
         self._subs: list[Subscription] = []
         self._subs_lock = threading.Lock()
         self.tx = TxLease()
+        self._host_features = 0            # what this host asked the radio for (get_info), repeated by every later GET_INFO
 
     # ---- lifecycle ---------------------------------------------------------
     def start(self) -> "KissClient":
@@ -305,6 +308,7 @@ class KissClient:
                 return
             meta = K.parse_rx_meta(ctl) if ctl is not None else None
             if meta is not None:
+                meta.rx_at = time.time()
                 return self._put(meta)
             return self._put(RxRaw(f))
         if f.cmd != K.CMD_DATA:
@@ -327,8 +331,9 @@ class KissClient:
             if len(p) < K.LSF_LEN + 3 or not K.lsf_valid(p[:K.LSF_LEN]):
                 self.stats.rx_malformed += 1
                 return
+            p, event = K.split_event(p)
             body = p[K.LSF_LEN:]
-            return self._put(RxPacket(1, body[:-2], p[:K.LSF_LEN], K.crc16(body) == 0))
+            return self._put(RxPacket(1, body[:-2], p[:K.LSF_LEN], K.crc16(body) == 0, event, time.time()))
         if f.port == K.PORT_BASIC:
             return self._put(RxPacket(0, p))
         self._put(RxRaw(f))
@@ -430,10 +435,22 @@ class KissClient:
     def ping(self, data: bytes = b"m17") -> bool:
         return self.control(K.OP_PING, data) == data
 
-    def get_info(self, role: int | None = None) -> K.TncInfo:
+    def get_info(self, role: int | None = None, features: int | None = None) -> K.TncInfo:
         """GET_INFO. role (K.ROLE_*): declare this host's role; a radio with GATEWAY_META echoes it in host_role and,
-        for ROLE_GATEWAY, sends RX_META until the session ends. Older radios ignore the argument."""
-        return K.TncInfo.unpack(self.control(K.OP_GET_INFO, b"" if role is None else bytes([role])))
+        for ROLE_GATEWAY, sends RX_META until the session ends. Older radios ignore the argument.
+
+        features (K.HOST_F_*): only for a radio with K.CAP_RX_EVENT. The radio drops the features at any GET_INFO without
+        them, so this client repeats what was asked for in every later call; 0 turns them off."""
+        if features is not None:
+            self._host_features = features
+        if features is not None or self._host_features:
+            args = bytes([K.ROLE_KEEP if role is None else role, self._host_features])
+        else:
+            args = b"" if role is None else bytes([role])
+        info = K.TncInfo.unpack(self.control(K.OP_GET_INFO, args))
+        if not info.capabilities & K.CAP_RX_EVENT:
+            self._host_features = 0                       # another radio, or older firmware, on the same line
+        return info
 
     def get_status(self, timeout: float = 1.0) -> dict:
         """GET_STATUS. The 27-byte v1 answer always; the proposed extension (docs/coordination/

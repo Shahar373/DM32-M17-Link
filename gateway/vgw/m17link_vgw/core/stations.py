@@ -23,7 +23,9 @@ class StationService:
         self.db, self.bus = db, bus
 
     def touch(self, callsign: str, *, kind: str = "", rssi_dbm=None, snr_db=None, battery_pct=None,
-              simulated: bool = False, at: float | None = None, message: bool = False) -> dict:
+              simulated: bool = False, at: float | None = None, message: bool = False, rssi_basis: str | None = None,
+              signal_at: float | None = None) -> dict:
+        """``signal_at``: when the level was measured (default: the reception time). ``link_at`` is that time."""
         sid = station_id(callsign)
         now = at or time.time()
         row = self.db.one("SELECT * FROM stations WHERE id=?", (sid,))
@@ -33,7 +35,7 @@ class StationService:
         f = {"last_seen": max(now, (row or {}).get("last_seen") or 0), "last_rx_kind": kind or (row or {}).get(
             "last_rx_kind")}
         if rssi_dbm is not None or snr_db is not None:
-            f.update(rssi_dbm=rssi_dbm, snr_db=snr_db, link_at=now)
+            f.update(rssi_dbm=rssi_dbm, snr_db=snr_db, link_at=signal_at or now, rssi_basis=rssi_basis)
         if battery_pct is not None:
             f.update(battery_pct=battery_pct, battery_at=now)
         if message:

@@ -30,7 +30,7 @@ from m17link.transport import SerialTransport, TcpTransport, Transport, Transpor
 CAP_NAMES = {K.CAP_RX_STREAM: "rx_stream", K.CAP_RX_PACKET: "rx_packet", K.CAP_TX_STREAM: "tx_stream",
              K.CAP_TX_PACKET: "tx_packet", K.CAP_BERT: "bert", K.CAP_VOICE_3200: "voice_3200",
              K.CAP_VOICE_1600: "voice_1600", K.CAP_STATUS_EXT: "status_ext", K.CAP_QUICK_REPLIES: "quick_replies",
-             K.CAP_SIMULATION: "simulation"}
+             K.CAP_RX_EVENT: "rx_event", K.CAP_SIMULATION: "simulation"}
 
 STALE_S = 3.0
 
@@ -108,6 +108,7 @@ class RadioInfo:
     problem: str = ""
     gw_ext_version: int | None = None   # GATEWAY_META: the radio reports its role echo
     host_role: int | None = None        # the role the radio last echoed for this session (None = never declared / not reported)
+    rx_events: bool = False             # the radio said it names the packet each RX_META measured (RC2.3 C5)
 
     def to_dict(self) -> dict:
         d = dict(self.__dict__)
@@ -205,6 +206,7 @@ class RadioAdapter:
             self._emit("connection", conn, detail)
 
     def _on_conn(self, c: Conn) -> None:
+        self.m.assoc.reset()                  # receive event ids are the radio's, per connection
         if c == Conn.CONNECTED:
             self._discover()
         elif c == Conn.RECONNECTING:
@@ -257,6 +259,8 @@ class RadioAdapter:
         prev = self._last_counters
         if prev and st.get("tx_bursts", 0) < prev.get("tx_bursts", 0):
             self.state.restarts_seen += 1     # counters went backwards: the radio restarted (or was power cycled)
+            self.m.assoc.reset()
+            self.info.rx_events = False
             self._emit("restart")
         self._last_counters = {k: st.get(k, 0) for k in ("tx_bursts", "tx_refused", "dropped_rx_frames")}
         self.state.status = st
@@ -346,6 +350,15 @@ class RadioAdapter:
         self.info.gw_ext_version, self.info.host_role = ti.gw_ext_version, ti.host_role
         return ti.host_role
 
+    def request_rx_events(self) -> bool:
+        """Ask a radio with CAP_RX_EVENT to name the packet each RX_META measured. The declared role is not touched, nothing is
+        armed or sent. It lasts until the radio's session ends, so the caller asks again now and then."""
+        if not self.connected or self.client is None or not self.info.capabilities & K.CAP_RX_EVENT:
+            return False
+        ti = self.client.get_info(features=K.HOST_F_RX_EVENT)
+        self.info.rx_events = bool((ti.host_features or 0) & K.HOST_F_RX_EVENT)
+        return self.info.rx_events
+
     def submit_existing(self, local: int) -> None:
         """A message the SDK created itself (a receipt it owes) and the gateway has now authorized."""
         self.m.submit(local)
@@ -391,7 +404,7 @@ class RadioAdapter:
     def snapshot(self) -> dict:
         st = self.state.status
         return {"connection": self.state.connection, "since": self.state.since, "transport": self.describe,
-                "simulated": self.simulated, "callsign": self.callsign, "info": self.info.to_dict(), "host_role": self.info.host_role, "rx_meta": self.m.rx_meta, "last_host_vd": self.m.last_host_vd, "rx_meta_count": self.m.rx_meta_count,
+                "simulated": self.simulated, "callsign": self.callsign, "info": self.info.to_dict(), "host_role": self.info.host_role, "rx_meta": self.m.rx_meta, "rx_assoc": dict(self.m.assoc.counters), "last_host_vd": self.m.last_host_vd, "rx_meta_count": self.m.rx_meta_count,
                 "armed": self.armed, "arm_pending": bool(st.get("arm_pending")), "tx_inhibit": self.tx_inhibit,
                 "on_air": st.get("on_air"), "channel_can": st.get("channel_can", self.info.channel_can),
                 "status_ext": st.get("status_ext", 0), "stale": self.stale,
