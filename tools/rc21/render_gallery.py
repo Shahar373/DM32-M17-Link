@@ -17,6 +17,7 @@ Writes native/*.png, pairs/*.png (before | after), contact_sheet.png, manifest.j
 from __future__ import annotations
 
 import json
+import os
 import re
 import pathlib
 import subprocess
@@ -26,7 +27,7 @@ import zipfile
 from PIL import Image, ImageDraw
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-HOST = ROOT / "firmware" / "_work" / "pr" / "tests" / "host"
+HOST = pathlib.Path(os.environ.get("M17LINK_FW_WORK", ROOT / "firmware" / "_work")) / "pr" / "tests" / "host"
 OUT = ROOT / "docs" / "rc2-1" / "screens"
 
 HH = "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end " \
@@ -65,6 +66,35 @@ SHOTS = [
     ("13_radio_menu", "Radio (zones, channels, recent, DMR, M17)", "m17 ok 1", None),
     ("14_m17_menu", "Radio > M17", "m17 ok 1 5", "m17 ok 8"),
 ]
+# The redesigned home screen (overlay 1691, README "Home screen"): every state the screen draws differently
+B = "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end"
+RXV = "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-78 m17rx:4Z5XYZ,ALL,3,voice wait:3000"
+HOME = [  # id, title, script, Hebrew too
+    ("h01_idle", "Handheld idle", f"{B} wait:9000", True),
+    ("h02_rx_voice", "Incoming voice (RX)", RXV, True),
+    ("h03_tx_voice", "Outgoing voice (TX)", f"{B} wait:9000 m17voicemem:1 pttdown wait:5000", True),
+    ("h04_msg_hebrew", "Incoming Hebrew message", f"{B} m17apps:rssi,-74 m17apps:msg,4X1ABC,שלום_מחיפה,_נפגש_ב-08:30 wait:600", True),
+    ("h05_msg_mixed", "Incoming mixed message", f"{B} m17apps:rssi,-77 m17apps:msg,4Z5XYZ,פגישה_בשער_3_(gate_3)_08:30,_145.500_MHz wait:600", True),
+    ("h06_wait_ack", "Waiting for receipt", f"{B} m17apps:send,4X1ABC,On_my_way wait:1500 wait:9000", True),
+    ("h07_acked", "Receipt received", f"{B} m17apps:send,4X1ABC,On_my_way wait:1800 m17apps:ack,4X1ABC wait:9000", False),
+    ("h08_unknown", "Delivery unknown", f"{B} m17apps:send,4X1ABC,On_my_way wait:200000", False),
+    ("h09_failed", "Send refused", f"{B} m17apps:fail m17apps:send,4X1ABC,On_my_way wait:9000", False),
+    ("h10_no_metadata", "Missing RX level", "m17 dlmode:m17 m17contacts m17apps:rssi,none m17apps:msg,4Z5XYZ,No_level_here wait:9000", False),
+    ("h11_gw_up", "Gateway connected", "m17 dlmode:m17 role:gateway host:up chan:rx heard:4X1AB rssi:-84 m17rx:4X1AB,ALL,0,voice wait:800 m17end wait:300", True),
+    ("h12_gw_down", "Gateway disconnected", "m17 dlmode:m17 role:gateway wait:300", False),
+    ("h13_gw_armed", "Gateway armed", "m17 dlmode:m17 role:gateway host:up host:arm wait:300", False),
+    ("h14_pc", "PC connected", "m17 dlmode:m17 role:pc host:up wait:300", True),
+    ("h15_low_battery", "Low battery, no GPS", f"{B} battery:8 gps:none wait:9000", False),
+    ("h16_gps_fix", "GPS fix (UTC clock)", f"{B} gps:fix wait:9000", False),
+    ("h17_vfo", "VFO", "m17 dlmode:m17 dlvfo:145500000 wait:300", False),
+    ("h18_fm_rx", "FM receiving", "m17 dlmode:fm rssi:-70 fmrx wait:5000", False),
+    ("h19_dmr", "DMR channel", "m17 dlmode:dmr wait:300", False),
+    ("h20_rx_ended", "After RX: last station kept", f"{RXV} m17end rssi:-110 wait:500", False),
+    ("h21_stale", "Last station after 15 min", f"{B} wait:900000", False),
+    ("h22_long_names", "Long channel name", "m17 dlmode:m17 chname:MOUNT_CARMEL_REPEATER_NORTH m17tx:3,4X1ABCDEF wait:300", True),
+]
+RC21_ONLY = re.compile(r"m17apps:(rssi|ack),\S+ ?")
+
 HE = {"01_home_handheld", "02_home_gateway", "04_main_menu", "05_messages", "06_message_details",
       "07_quick_replies", "08b_link_quality_station", "10_diagnostics", "10b_counters", "11_mixed_hebrew"}
 
@@ -81,6 +111,46 @@ def label(img: Image.Image, text: str) -> Image.Image:
     c.paste(img, (0, 22))
     ImageDraw.Draw(c).text((4, 5), text, fill="black")
     return c
+
+
+def sheet_of(tiles: list, title: str, cols: int = 7) -> Image.Image:
+    tw, th = tiles[0].width, tiles[0].height
+    rows = (len(tiles) + cols - 1) // cols
+    sheet = Image.new("RGB", (cols * (tw + 6), rows * (th + 6) + 26), "white")
+    ImageDraw.Draw(sheet).text((6, 6), title, fill="black")
+    for i, t in enumerate(tiles):
+        sheet.paste(t, ((i % cols) * (tw + 6), 26 + (i // cols) * (th + 6)))
+    return sheet
+
+
+def render_home(fails: list, man: list) -> list:
+    home = OUT / "home"
+    (home / "native").mkdir(parents=True, exist_ok=True)
+    (home / "pairs").mkdir(parents=True, exist_ok=True)
+    tiles = []
+    for sid, title, script, he in HOME:
+        after = home / "native" / f"{sid}_en.png"
+        before = home / "native" / f"{sid}_before_en.png"
+        jobs = [("uiSimRC21", script, after), ("uiSimRole", RC21_ONLY.sub("", script), before)]
+        if he:
+            jobs.append(("uiSimRC21He", script, home / "native" / f"{sid}_he.png"))
+        for binary, sc, path in jobs:
+            err = shot(binary, sc, path)
+            if err:
+                fails.append(f"home/{path.name}: {err}")
+        if before.exists() and after.exists():
+            b = label(Image.open(before).convert("RGB"), "before (RC2)")
+            a = label(Image.open(after).convert("RGB"), "after (RC2.1)")
+            p = Image.new("RGB", (b.width + a.width + 8, a.height), "white")
+            p.paste(b, (0, 0))
+            p.paste(a, (b.width + 8, 0))
+            p.save(home / "pairs" / f"{sid}.png")
+        tiles.append(label(Image.open(after).convert("RGB"), title[:34]))
+        if he:
+            tiles.append(label(Image.open(home / "native" / f"{sid}_he.png").convert("RGB"), f"{title[:28]} (he)"))
+        man.append({"id": f"home/{sid}", "title": title, "after": script, "before": RC21_ONLY.sub("", script),
+                    "hebrew": he})
+    return tiles
 
 
 def main() -> int:
@@ -114,6 +184,7 @@ def main() -> int:
             tiles.append(label(Image.open(native / f"{sid}_he.png").convert("RGB"), f"{title[:28]} (he)"))
         man.append({"id": sid, "title": title, "after": after, "before": before, "hebrew": sid in HE})
     _ = he_shot
+    home_tiles = render_home(fails, man)
     cols = 7
     tw, th = tiles[0].width, tiles[0].height
     rows = (len(tiles) + cols - 1) // cols
@@ -123,6 +194,8 @@ def main() -> int:
     for i, t in enumerate(tiles):
         sheet.paste(t, ((i % cols) * (tw + 6), 26 + (i // cols) * (th + 6)))
     sheet.save(OUT / "contact_sheet.png")
+    hsheet = sheet_of(home_tiles, "M17Link RC2.1 home screen: SIMULATION (uiSimRC21), SYNTHETIC data, 240x320")
+    hsheet.save(OUT / "home" / "home_contact_sheet.png")
     (OUT / "manifest.json").write_text(json.dumps({
         "evidence": "SIMULATION (uiSim), SYNTHETIC data", "after": "uiSimRC21 / uiSimRC21He (overlay 1690)",
         "before": "uiSimRole (RC2 reliable-roles UI)", "screens": man, "failures": fails}, indent=1, ensure_ascii=False) + "\n")
@@ -132,7 +205,7 @@ def main() -> int:
             z.writestr(info, f.read_bytes(), zipfile.ZIP_DEFLATED)
     for f in fails:
         print("FAIL", f, file=sys.stderr)
-    print(f"{len(SHOTS)} screens, {len(tiles)} tiles, {len(fails)} failures -> {OUT}")
+    print(f"{len(SHOTS) + len(HOME)} screens, {len(tiles) + len(home_tiles)} tiles, {len(fails)} failures -> {OUT}")
     return 1 if fails else 0
 
 

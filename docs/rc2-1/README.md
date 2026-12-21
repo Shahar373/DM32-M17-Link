@@ -7,7 +7,7 @@ Hardware status: **NOT_VERIFIED**. Every result here is BUILD, HOST or SIMULATIO
 | Item | Where |
 |---|---|
 | Profile | `m17link-preview-rc21` = `m17link-preview-reliable-roles` + `CONFIG_M17LINK_DATAONLY=y` + `CONFIG_M17LINK_RC21=y` |
-| Overlay | `firmware/overlays/1690-m17link-rc21-handheld.patch` (switch, menu wiring, Hebrew catalog, simulator targets) |
+| Overlays | `firmware/overlays/1690-m17link-rc21-handheld.patch` (switch, menu wiring, Hebrew catalog, simulator targets); `1691-m17link-rc21-home.patch` (status strip, hint row and banner colors, new Hebrew strings, `run-m17l-rc21-home`) |
 | New firmware code | `firmware/rf_tree/core/m17link/m17link_rc21.{c,h}`; changes in `m17link_ui.c`, `m17link_chats.h`, `m17link_m17menu.c`, `core/ui/m17l_home_e3.c`, `firmware/apps/m17l_apps.{c,h}`, `m17l_msgr.c` |
 | Menu audit | [MENU_AUDIT.md](MENU_AUDIT.md) |
 | Link Quality | [LINK_QUALITY.md](LINK_QUALITY.md) |
@@ -37,6 +37,55 @@ code and data are those of RC2. The switch needs RELIABLE, ROLE, LINKQ and PREVI
 
 Not changed: on-air protocol, encryption, persistent storage (no new flash writes), gateway, SDR, Telegram,
 calibration and codeplug, and authorization policy. PTT priority, TX inhibit and the emergency paths are untouched.
+
+## Home screen (overlay 1691)
+
+The home screen follows the owner's design direction: a black background, white primary text, grey secondary text,
+dark navy bars and thin separators. The screens are in `screens/home/`: `home_contact_sheet.png`, `native/`
+(240x320, 22 states, 8 of them also in Hebrew) and `pairs/` (RC2 before, RC2.1 after). All of them are SIMULATION.
+
+| Area | What it shows |
+|---|---|
+| Status bar | Navy with white text. It turns green with **RX** while receiving and red with **TX** while transmitting (`RS_TX` only, never for a PTT that is refused or waiting). Existing icons: unread envelope and count, keypad lock, GPS state, signal bars and battery (amber when low) |
+| Channel | Zone, the UTC clock (only with a GPS fix) and `CH 3/16`. The channel name is in the large font when it is Latin and fits; otherwise, as with Hebrew, it uses the medium font. The frequency with MHz follows, and `TX 458.625` on a split channel. The VFO keeps the large frequency first |
+| Parameters | Mode tag, then CAN, voice mode (3200 or V+D 1600), destination and the power level the radio reports (`1W`). DMR shows CC, TS and TG, FM shows the bandwidth and tones |
+| Live RSSI | The receiver's level now, with the 20-segment meter. While receiving it adds "Receiving 0:12": the time since this screen saw the squelch open. While transmitting the row is "On air TX", the TX timer and the time-out left |
+| Last RX | Last station, its age, then **Last** (its own last level: the Link Quality collector, or that message's level at reception) and **Avg**, with a 10-segment meter of the last level. A value never measured shows `--`. A stale entry is dimmed, never called disconnected |
+| TX | "Calling 4X1ABC" in the medium font replaces the last station |
+| Messages | Newest message. A sent message's state is colored: green for a receipt, amber for queued or waiting, red for refused, failed or not sent, grey for delivery unknown. It adds ", attempt N" when it went on air more than once. A receipt never means the message was read |
+| Banner | Navy, with an envelope icon at the end of a message's title. The KI-14 Hebrew text path is unchanged |
+| Gateway | Role, with "not connected" in amber. Host, link state (connected, degraded, held, not connected), Host TX (ARMED in amber), receipts owner, channel, last station, RX/TX |
+| PC | KISS session, Host TX, RX/TX, last activity |
+| Hint row | Navy. The labels are the existing context hints |
+
+Everything sits behind `CONFIG_M17LINK_RC21`. The other profiles compile the same home and banner code as before
+(compared symbol by symbol for `m17link-preview` and `m17link-preview-reliable-roles`). Their images differ only in
+the shared translation tables, which gained the new keys. Display only: the receiver, audio, TX, authorization,
+timing and protocol are unchanged.
+
+| Image | Flash | RAM | ui stack free (floor 608) |
+|---|---|---|---|
+| RC2.1 before the home redesign (e26a830) | 719,420 B | 178,536 B | 620 B |
+| RC2.1 with the home redesign | 721,472 B (+2,052) | 178,544 B (+8) | 640 B (+20) |
+
+The heap is unchanged. The 8 B of RAM are the RX timer and the strip flag. The UI stack gained 20 B because the
+signal rows moved into their own non-inlined functions.
+
+Tests: `make run-m17l-rc21-home` runs 19 checked scenes and 3 Hebrew renders. They cover idle; RX and its end, where
+the last station keeps its own level while the live meter reads another; stale; TX and its end; a refused PTT, which
+shows no TX; a missing level; waiting, receipt, unknown and refused; Gateway up, down and armed; PC; VFO; FM; and DMR.
+
+### Deviations from the reference
+
+- **No reference image** reached this session. The design follows the written brief.
+- **Clock:** a time is shown only with a GPS fix, in UTC, on the zone line. The radio has no other valid time source.
+- **Power:** the power level is the board's own word (`1W`), not H/M/L.
+- **RSSI:** no S units, SNR or BER are shown, because none is measured. The RX time is measured by the screen, since
+  the radio keeps no start time for a reception.
+- **Reused lines:** the strip's icons and the hint labels are RadioFoundry's, recolored. During an M17 call
+  RadioFoundry's own call lines stay at the bottom.
+- **Hebrew channel names** use the medium font, because the large font has no Hebrew glyphs.
+- **Other themes:** Light, Night and High contrast, and any chosen highlight color, keep their own strip colors.
 
 ## Resources (C-SKY, csky-elf-gcc 14.2.0, BUILD)
 

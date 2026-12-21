@@ -22,3 +22,6 @@ or the operator's licensed setup for anything that transmits.
 | 14 | Hebrew | Menus, Link Quality, counters and message details are readable, with no clipped labels |
 | 15 | Stack and heap | Debug-link `m17_stack` view after 30 minutes of mixed use: no task below its floor; record the heap minimum free |
 | 16 | RSSI timing | The level on a message matches the meter during that transmission (±3 dB) |
+| 17 | Home screen in daylight and at night | Navy bars, grey text and the 6x12 rows are readable at arm's length; no clipping |
+| 18 | Status bar during a call | Green RX only while the squelch is open; red TX only while the radio transmits (not on a refused PTT, a busy channel or a queued message) |
+| 19 | Last RX after a call | The last station keeps its own Last level after the call ends; the live meter shows the channel now |
