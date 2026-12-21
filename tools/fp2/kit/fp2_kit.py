@@ -167,8 +167,9 @@ def stage(data, work):
 
 
 def run(args):
-    # the child writes UTF-8 whatever the console code page, so a path with Hebrew letters cannot break it
-    p = subprocess.run([sys.executable, "-I"] + args, capture_output=True, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    # -X utf8: the child writes UTF-8 whatever the console code page, so a path with Hebrew letters cannot stop it. The
+    # PYTHONIOENCODING variable would not do: -I ignores it
+    p = subprocess.run([sys.executable, "-I", "-X", "utf8"] + args, capture_output=True)
     return p.returncode, (p.stdout + p.stderr).decode("utf-8", "replace")
 
 

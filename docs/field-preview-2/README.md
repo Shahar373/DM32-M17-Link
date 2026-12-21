@@ -62,6 +62,7 @@ start, with traffic received and a voice call made, and nothing is sent by itsel
 | Combined-tree system integration (`SI_TREE` = this tree) | 206 | 0 | 2 (older 69 and 74-byte firmware trees are not here), and 1 expected failure, G-5d |
 | Gateway against the firmware code, C4B and C5 round trips | 29, 7 | 0 | 0 |
 | Messenger flows; stability campaign under sanitizers | 133; 5,000 actions | 0 | 0 |
+| Host SDK | 545 | 0 | 0 |
 | Preview, home, messenger UI, device diagnostics, firmware validation, audio lab, data voice, Gateway | all | 0 | 1 (a check for Gateways without the 1600 fix) |
 
 ## Lab kit

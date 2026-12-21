@@ -180,6 +180,14 @@ def test_judge_excuses_only_the_designed_absence(kit):
     assert not k.judge(str(rep), man), "a feature missing beyond Lean's list"
 
 
+def test_child_tools_write_utf8_whatever_the_code_page(kit, tmp_path):
+    """found on Windows CI: -I ignores PYTHONIOENCODING, and a Hebrew path stopped the preflight on a cp1252 console"""
+    k = _runner(kit)
+    t = tmp_path / "t.py"
+    t.write_text("import sys\nprint(sys.flags.utf8_mode, sys.stdout.encoding.lower(), '\\u05e9')\n")
+    assert k.run([str(t)]) == (0, "1 utf-8 \u05e9" + os.linesep)
+
+
 def test_rollback_files(kit, owner):
     t, pm = owner
     args = ["rollback", "--backup", t / "backup", "--restore", t / "app_from_dump.bin"]
