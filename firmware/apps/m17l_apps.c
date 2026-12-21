@@ -36,6 +36,8 @@ static void a_notify(void *c, const m17l_msg_t *m)
 }
 static uint8_t a_why(void *c) { m17l_apps_t *a = c; return a->ops.packet_why != NULL ? a->ops.packet_why(a->ops.ctx) : 0; }
 static bool a_loc(void *c, m17l_vd_location_t *o) { m17l_apps_t *a = c; return a->ops.location != NULL && a->ops.location(a->ops.ctx, o); }
+static uint32_t a_ctx(void *c) { m17l_apps_t *a = c; return a->ops.context != NULL ? a->ops.context(a->ops.ctx) : 0; }
+static uint16_t a_seed(void *c) { m17l_apps_t *a = c; return a->ops.seed != NULL ? a->ops.seed(a->ops.ctx) : 1; }
 static bool a_bat(void *c, m17l_vd_battery_t *o) { m17l_apps_t *a = c; return a->ops.battery != NULL && a->ops.battery(a->ops.ctx, o); }
 
 /* ---- automatic position reports (CONFIG_M17LINK_POSREP) ---- */
@@ -69,7 +71,14 @@ static void pr_forget(m17l_apps_posrep_t *p)
 
 void m17l_apps_posrep_set_acc(m17l_apps_t *a, uint8_t acc) { a->pr.acc = acc < M17L_POSREP_ACC_N ? acc : 0u; }
 
-bool m17l_apps_posrep_sharing(const m17l_apps_t *a) { return a->msgr.set.share_location; }
+#if M17L_RC23_TX
+/* The one sharing state: where the operator confirmed sending the position to, 0 for nowhere */
+static uint64_t share_dst(const m17l_apps_t *a) { return a->rc23.tx.armed_dst; }
+#else
+static uint64_t share_dst(const m17l_apps_t *a) { return a->msgr.set.share_location ? BROADCAST : 0u; }
+#endif
+
+bool m17l_apps_posrep_sharing(const m17l_apps_t *a) { return share_dst(a) != 0u; }
 
 void m17l_apps_posrep_set(m17l_apps_t *a, uint8_t every, uint8_t move)
 {
@@ -106,6 +115,10 @@ static m17l_posrep_cfg_t pr_cfg(const m17l_apps_posrep_t *p)
     return c;
 }
 
+#if M17L_RC23_TX
+static void context_look(m17l_apps_t *a);
+#endif
+
 /* A report to the radio now: the decision d said yes for the fix f. False when the radio has no room */
 static bool pr_send(m17l_apps_t *a, const m17l_posrep_fix_t *f, uint32_t now)
 {
@@ -114,7 +127,7 @@ static bool pr_send(m17l_apps_t *a, const m17l_posrep_fix_t *f, uint32_t now)
     memset(&l, 0, sizeof l);
     l.lat_e7 = f->lat_e7;
     l.lon_e7 = f->lon_e7;
-    uint32_t tok = m17l_msgr_send_location(&a->msgr, &l);
+    uint32_t tok = m17l_msgr_send_location_to(&a->msgr, share_dst(a), &l);
     if (tok == 0u) {
         p->failed++;
         p->hold_until_ms = (now + M17L_POSREP_MIN_S * 1000u) | 1u;
@@ -147,7 +160,10 @@ uint8_t m17l_apps_posrep_manual(m17l_apps_t *a)
     m17l_apps_posrep_t *p = &a->pr;
     uint32_t now = a_now(a);
     m17l_posrep_decision_t d;
-    if (!a->msgr.set.share_location) {
+#if M17L_RC23_TX
+    context_look(a);                            /* confirmed for a channel the radio has left: not confirmed */
+#endif
+    if (share_dst(a) == 0u) {
         d = M17L_POSREP_DISABLED;
     } else if (p->tok != 0u) {
         d = M17L_POSREP_TOO_SOON;               /* the radio still has the last one */
@@ -177,9 +193,8 @@ static M17L_NOINLINE void pr_tick(m17l_apps_t *a, uint32_t now)
     bool share = a->msgr.set.share_location;
     bool on = share && (p->every != 0u || p->move != 0u);
 #if M17L_RC23_TX
-    /* one automatic path at a time: while RC2.3 sharing is chosen, the legacy automatic report stays quiet */
-    if (m17l_rcfg_dst(&a->rc23.dry.pol.cfg) != 0u)
-        on = false;
+    on = false;                 /* automatic reports are RC2.3's alone (m17l_rtx) */
+    share = share_dst(a) != 0u;
 #endif
     if (!on) {
         p->tx_prev = false;
@@ -215,18 +230,41 @@ static M17L_NOINLINE void pr_tick(m17l_apps_t *a, uint32_t now)
 }
 #endif
 
+#if M17L_DATAONLY
+/* A whole message: true, and only then acknowledged COMPLETE, when it is in the inbox */
+static bool do_accept(void *ctx, aplm_rx_t *rx)
+{
+    m17l_apps_t *a = ctx;
+    if (rx->kind != APLM_KIND_TEXT || rx->total >= sizeof rx->buf)
+        return false;
+    rx->buf[rx->total] = 0u;
+    if (!m17l_msgr_rx_app(&a->msgr, a->dataonly.from, a_own(a), (const char *)rx->buf, rx->total))
+        return false;
+    a->dirty = true;
+    return true;
+}
+#endif
+
 void m17l_apps_init(m17l_apps_t *a, const m17l_apps_ops_t *ops)
 {
     memset(a, 0, sizeof *a);
     if (ops != NULL)
         a->ops = *ops;
     m17l_vd_tx_init(&a->vtx);
-    m17l_msgr_ops_t mo = {a_send, a_own, a_now, a_notify, a_loc, a_bat, a, a_why};
+    m17l_msgr_ops_t mo = {a_send, a_own, a_now, a_notify, a_loc, a_bat, a, a_why, NULL, NULL};
+    if (a->ops.context != NULL)
+        mo.context = a_ctx;
+    if (a->ops.seed != NULL)
+        mo.seed = a_seed;
     m17l_msgr_init(&a->msgr, &mo, &a->vtx);
     m17l_lt_ops_t lo = {a_send, a_own, a};
     m17l_lt_init(&a->lt, &lo);
 #if M17L_DATAONLY
-    aplm_rx_init(&a->dataonly.rx, 0, M17L_DATAONLY_PARTIAL_TTL_MS);
+    /* only what this radio can take in: a text its inbox holds. Anything else is answered REJECTED */
+    aplm_rx_init(&a->dataonly.rx, 1u << APLM_KIND_TEXT, M17L_DATAONLY_PARTIAL_TTL_MS);
+    a->dataonly.rx.max_total = M17L_MSGR_TEXT;
+    a->dataonly.rx.accept = do_accept;
+    a->dataonly.rx.accept_ctx = a;
 #endif
 #if M17L_APPS_SCOPE
     m17l_scope_init(&a->scope, &a->ops.scope);
@@ -354,6 +392,12 @@ static void do_rx(m17l_apps_t *a, const m17l_apps_pkt_t *p, uint32_t now)
     uint8_t ack[APLM_ACK_MAX];
     size_t al = 0;
     d->packets++;
+    uint64_t me = a_own(a);
+    if (me == 0u || p->dst != me || p->src == 0u || p->src >= BROADCAST) {
+        d->not_for_us++;                /* another station's, everyone's, or this radio has no address: never answered */
+        return;
+    }
+    d->from = p->src;
 #if M17L_RELIABLE
     /* a gateway host on the cable owns acknowledgements (RELIABLE_MESSAGING.md 8.4): the radio keeps no second APL
      * receiver, so exactly one side answers the sender */
@@ -364,6 +408,10 @@ static void do_rx(m17l_apps_t *a, const m17l_apps_pkt_t *p, uint32_t now)
 #endif
     if (aplm_rx_packet(&d->rx, (uint32_t)p->src ^ (uint32_t)(p->src >> 32), now, p->data, p->len, ack, &al) == APLM_RX_COMPLETE)
         d->delivered++;
+    if (al != 0 && !a->msgr.set.receipts) {
+        d->receipts_off++;              /* the operator's setting holds for every kind of receipt */
+        al = 0;
+    }
     if (al != 0) {
         if (d->ack_len != 0)
             d->acks_dropped++;          /* one waiting at most: the sender asks again (QUERY) */
@@ -405,7 +453,6 @@ static void deliver_pkt(m17l_apps_t *a, const m17l_apps_pkt_t *p, uint32_t now)
 #if M17L_DATAONLY
     if (do_is_apl(p)) {
         do_rx(a, p, now);
-        a->dirty = false;               /* nothing of it is stored */
         return;
     }
 #endif
@@ -509,6 +556,7 @@ static M17L_NOINLINE void rc23_tick(m17l_apps_t *a, uint32_t now)
 #if M17L_RELIABLE
     caps |= M17L_DT1_CAP_ACK;
 #endif
+    m17l_msgr_wire_ready(&a->msgr);
     m17l_rtx_ops_t o = { rc23_send, a, &a->msgr.next_wire, caps };
     m17l_rtx_step(&a->rc23.tx, &a->rc23.dry, &in, able, &pos, &dev, a->rc23.uptime_s, &o);
 #else
@@ -533,6 +581,7 @@ int m17l_apps_rc23_set_cfg(m17l_apps_t *a, const m17l_rcfg_t *cfg)
 #if M17L_RC23_TX
 void m17l_apps_rc23_arm(m17l_apps_t *a, bool on)
 {
+    context_look(a);                            /* the confirmation is for the channel in use now */
     if (on) {
         m17l_rtx_arm(&a->rc23.tx, m17l_rcfg_dst(&a->rc23.dry.pol.cfg));
         return;
@@ -546,9 +595,35 @@ const m17l_rtx_t *m17l_apps_rc23_tx(const m17l_apps_t *a) { return &a->rc23.tx; 
 #endif
 #endif
 
+/* The radio left the channel (or VFO frequency, or CAN) that this service's own waiting transmissions were made for:
+ * they end here. Sharing needs the operator's confirmation again; the messenger ends its own messages itself */
+static void context_look(m17l_apps_t *a)
+{
+    uint32_t cx = a_ctx(a);
+    if (cx == a->cx)
+        return;
+    a->cx = cx;
+#if M17L_RELIABLE
+    m17l_msgr_drop_acks(&a->msgr);
+#endif
+#if M17L_DATAONLY
+    a->dataonly.ack_len = 0;
+    aplm_rx_cancel(&a->dataonly.rx);
+#endif
+#if M17L_RC23_TX
+    m17l_rtx_arm(&a->rc23.tx, 0);
+#endif
+    m17l_lt_stop(&a->lt);
+    (void)m17l_lt_respond(&a->lt, false, false, a_now(a));
+}
+
 void m17l_apps_poll(m17l_apps_t *a)
 {
     uint32_t now = a_now(a);
+#if M17L_RC23_TX
+    a->msgr.set.share_location = false;         /* the RC2.3 sharing state is the only one */
+    m17l_apps_posrep_set(a, 0, 0);
+#endif
 
     while (a->slot_tail != a->slot_head) {
         BARRIER();
@@ -568,6 +643,8 @@ void m17l_apps_poll(m17l_apps_t *a)
         BARRIER();
         a->pkt_tail = (uint8_t)(a->pkt_tail + 1);
     }
+    /* after the packets: one received on the channel just left asks for no answer on this one */
+    context_look(a);
     uint32_t tok;
     bool sent;
     if (a->ops.packet_result != NULL && a->ops.packet_result(a->ops.ctx, &tok, &sent)) {

@@ -110,6 +110,8 @@ typedef struct {
     uint32_t due_ms, first_ms;  /* the next retry or acknowledgement deadline (0: none); when it was first handed over */
 #endif
     char text[M17L_MSGR_TEXT + 1];  /* UTF-8 */
+    uint8_t stale;                  /* sent: the radio left the channel it was sent on while the radio had it (in the
+                                     * struct's end padding with the default text size) */
 } m17l_msg_t;
 
 typedef struct {
@@ -170,6 +172,11 @@ typedef struct {
     bool (*battery)(void *ctx, m17l_vd_battery_t *out);
     void *ctx;
     uint8_t (*why)(void *ctx);  /* why the last send_packet returned 0 (m17l_why_t); may be NULL */
+    /* The radio context (channel, VFO frequency, CAN) a transmission would use now: another value for another one, 0 for
+     * none. What waits to be sent belongs to the context it was made in and is ended when this changes. May be NULL:
+     * no such check */
+    uint32_t (*context)(void *ctx);
+    uint16_t (*seed)(void *ctx);    /* an unpredictable number, asked once, for the first message id; may be NULL */
 } m17l_msgr_ops_t;
 
 typedef struct {
@@ -177,6 +184,7 @@ typedef struct {
     uint32_t tx_packets, tx_refused, tx_voice_queued, tx_voice_sent, tx_acks_queued, reports_queued;
     uint32_t inbox_evicted, sent_evicted;
     uint32_t rx_cut;                    /* received texts stored with M17L_MSG_F_CUT */
+    uint32_t ctx_changes, ctx_ended;    /* the radio left a channel; messages and acknowledgements ended by it */
 } m17l_msgr_counts_t;
 
 #if M17L_RELIABLE
@@ -218,6 +226,8 @@ typedef struct {
     uint8_t vq_head, vq_tail;
     uint32_t next_local;
     uint16_t next_wire;
+    bool wire_ready;                    /* next_wire was seeded, used or loaded (m17l_msgr_wire_ready) */
+    uint32_t cx;                        /* the radio context at the last look (ops.context) */
     m17l_msgr_counts_t c;
 #if M17L_RELIABLE
     m17l_ack_t ackq[M17L_REL_ACKQ];
@@ -269,6 +279,18 @@ void m17l_msgr_voice_tx_start(m17l_msgr_t *m);
  * packet of its own. Not a message of the operator's: nothing is kept in the sent list, and a refusal is not retried
  * here. The token from send_packet (0: refused now, or no own station address) */
 uint32_t m17l_msgr_send_location(m17l_msgr_t *m, const m17l_vd_location_t *l);
+/* The same to one destination: a station or broadcast */
+uint32_t m17l_msgr_send_location_to(m17l_msgr_t *m, uint64_t dst, const m17l_vd_location_t *l);
+#endif
+/* Before a VD id is taken from next_wire: the first one after a start is random (ops.seed), so a restarted radio does
+ * not repeat the ids it used before and an acknowledgement still in flight for one of those matches nothing */
+void m17l_msgr_wire_ready(m17l_msgr_t *m);
+/* The radio's context is looked at (sends and the poll do it themselves). On a change, what was made for the old one
+ * ends: a message not yet on air FAILED and one waiting for its acknowledgement UNKNOWN, both M17L_WHY_CONFIG; pending
+ * acknowledgements and everything queued for a voice transmission are dropped. Resend, by hand, uses the new context */
+void m17l_msgr_context(m17l_msgr_t *m);
+#if M17L_RELIABLE
+void m17l_msgr_drop_acks(m17l_msgr_t *m);
 #endif
 /* Housekeeping (UI task, any rate): voice messages the stream has carried become SENT */
 void m17l_msgr_poll(m17l_msgr_t *m);
@@ -283,6 +305,9 @@ void m17l_msgr_set_host_owner(m17l_msgr_t *m, bool owned);
 
 /* ---- receiving (one task: the binding serialises) ---------------------------------------------------------------- */
 void m17l_msgr_rx_sms(m17l_msgr_t *m, uint64_t src, uint64_t dst, const char *utf8);
+/* A text of n bytes another application layer received for this radio (utf8[n] is NUL). True only when it is in the
+ * inbox: 1..M17L_MSGR_TEXT bytes of valid UTF-8 without a NUL */
+bool m17l_msgr_rx_app(m17l_msgr_t *m, uint64_t src, uint64_t dst, const char *utf8, size_t n);
 /* An M17 packet of type 0x00 whose data may be a VD message (false: not ours) */
 bool m17l_msgr_rx_packet(m17l_msgr_t *m, uint64_t src, uint64_t dst, const uint8_t *data, size_t len);
 /* One stream data slot of a voice+data transmission from src to dst (lost: frame lost) */

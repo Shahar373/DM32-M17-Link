@@ -14,6 +14,7 @@
  */
 #ifndef M17L_APLMIN_H
 #define M17L_APLMIN_H
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -55,7 +56,7 @@ typedef struct {
 	uint32_t malformed, rejected, crc_fail, dup, stray, completed, evicted, id_reused;
 } aplm_stats_t;
 
-typedef struct {
+typedef struct aplm_rx {
 	uint8_t active, confirmed, kind;
 	uint16_t id, count, have, c0, stride;
 	uint32_t src, total, crc, last_ms;
@@ -67,6 +68,14 @@ typedef struct {
 	uint32_t partial_ttl_ms;
 	aplm_stats_t st;
 	uint16_t msg_len;       /* length of the message delivered by the last APLM_RX_COMPLETE */
+	/* The application's decision on a whole, checked message (buf, total, kind), set after aplm_rx_init; NULL: accept.
+	 * COMPLETE is acknowledged and remembered only when it returns true; false answers REJECTED */
+	bool (*accept)(void *ctx, struct aplm_rx *rx);
+	void *accept_ctx;
+	uint32_t rej_src;       /* the message refused last: its other fragments get the same answer */
+	uint16_t rej_id;
+	uint8_t rej;
+	uint32_t max_total;     /* a longer message is REJECTED at its first fragment; 0: APLM_MAX_MSG */
 } aplm_rx_t;
 
 void aplm_rx_init(aplm_rx_t *rx, uint32_t kind_mask, uint32_t partial_ttl_ms);

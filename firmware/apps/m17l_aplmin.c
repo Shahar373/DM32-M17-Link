@@ -142,9 +142,11 @@ int aplm_rx_packet(aplm_rx_t *rx, uint32_t src, uint32_t now_ms, const uint8_t *
 		}
 		chunk = p + 18 + nlen;
 		clen = n - 18 - nlen;
-		if (kind > 31 || !(rx->kind_mask >> kind & 1u) || total > APLM_MAX_MSG || total == 0 || clen > total) {
+		if (kind > 31 || !(rx->kind_mask >> kind & 1u) || total > APLM_MAX_MSG ||
+		    (rx->max_total != 0 && total > rx->max_total) || total == 0 || clen > total) {
 			rx->st.rejected++;
 			rx->active = 0;
+			rx->rej = 1; rx->rej_src = src; rx->rej_id = id;
 			if (confirmed)
 				*ack_len = mk_ack(ack, APLM_F_REJECTED, id, count, NULL, 0);
 			return APLM_RX_REJECTED;
@@ -155,11 +157,18 @@ int aplm_rx_packet(aplm_rx_t *rx, uint32_t src, uint32_t now_ms, const uint8_t *
 			memset(rx->bm, 0, sizeof rx->bm);
 			rx->active = 1; rx->src = src; rx->id = id; rx->count = count; rx->have = 0;
 		}
+		if (rx->rej_src == src && rx->rej_id == id)
+			rx->rej = 0;                    /* the id again, for a message this radio takes */
 		rx->kind = kind; rx->total = total; rx->crc = crc; rx->c0 = (uint16_t)clen;
 		rx->stride = (uint16_t)(clen + APLM_FIRST_EXTRA + nlen);    /* frag_payload of the sender */
 	} else if (!(rx->active && rx->src == src && rx->id == id && rx->count == count && rx->stride)) {
 		/* before fragment 0 (or a stranger): cannot place it; the bitmap tells the sender it is missing */
 		rx->st.stray++;
+		if (rx->rej && rx->rej_src == src && rx->rej_id == id) {
+			if (confirmed && (flags & APLM_F_ACK_REQ))
+				*ack_len = mk_ack(ack, APLM_F_REJECTED, id, count, NULL, 0);
+			return APLM_RX_REJECTED;
+		}
 		if (confirmed && (flags & APLM_F_ACK_REQ)) {
 			uint8_t z[APLM_BM_BYTES] = {0};
 			if (rx->active && rx->src == src && rx->id == id && rx->count == count)
@@ -192,6 +201,12 @@ int aplm_rx_packet(aplm_rx_t *rx, uint32_t src, uint32_t now_ms, const uint8_t *
 				uint8_t z[APLM_BM_BYTES] = {0};
 				*ack_len = mk_ack(ack, 0, id, count, z, (count + 7u) / 8u);
 			}
+			return APLM_RX_REJECTED;
+		}
+		if (rx->accept != NULL && !rx->accept(rx->accept_ctx, rx)) {
+			rx->st.rejected++;              /* not remembered: never confirmed as COMPLETE later */
+			if (rx->confirmed)
+				*ack_len = mk_ack(ack, APLM_F_REJECTED, id, count, NULL, 0);
 			return APLM_RX_REJECTED;
 		}
 		unsigned k = rx->seen_next++ % APLM_DEDUP;

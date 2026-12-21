@@ -53,6 +53,72 @@ void m17l_msgr_init(m17l_msgr_t *m, const m17l_msgr_ops_t *ops, m17l_vd_tx_t *vt
     m17l_msgr_quick_defaults(m);
 }
 
+void m17l_msgr_wire_ready(m17l_msgr_t *m)
+{
+    if (m->wire_ready)
+        return;
+    m->wire_ready = true;
+    if (m->ops.seed != NULL) {
+        m->next_wire = m->ops.seed(m->ops.ctx);
+        if (m->next_wire == 0)
+            m->next_wire = 1;
+    }
+}
+
+#if M17L_RELIABLE
+void m17l_msgr_drop_acks(m17l_msgr_t *m)
+{
+    for (unsigned i = 0; i < M17L_REL_ACKQ; i++)
+        if (m->ackq[i].dst != 0) {
+            m->ackq[i].dst = 0;
+            m->rel.ack_dropped++;
+            m->c.ctx_ended++;
+        }
+    m->ack_tok = 0;                     /* one the radio has now: the radio core ends it; its result is nobody's */
+}
+#endif
+
+void m17l_msgr_context(m17l_msgr_t *m)
+{
+    if (m->ops.context == NULL)
+        return;
+    uint32_t cx = m->ops.context(m->ops.ctx);
+    if (cx == m->cx)
+        return;
+    m->cx = cx;
+    m->c.ctx_changes++;
+#if M17L_RELIABLE
+    m17l_msgr_drop_acks(m);
+#endif
+    if (m->vtx != NULL) {
+        m17l_vd_tx_withdraw(m->vtx);
+        m->vq_tail = m->vq_head;
+        m->vtx_sent_seen = m->vtx->msgs_sent;
+    }
+    for (unsigned i = 0; i < m->n_sent; i++) {
+        m17l_msg_t *e = &m->sent[i];
+        if (e->state == M17L_MSG_SENDING) {
+            e->stale = 1;               /* the radio core has it: its result decides, and nothing is tried again */
+            continue;
+        }
+#if M17L_RELIABLE
+        if (e->state == M17L_MSG_AWAITING) {
+            e->state = M17L_MSG_UNKNOWN;    /* on air before: a late acknowledgement still counts */
+            m->rel.unknown++;
+        } else
+#endif
+        if (e->state == M17L_MSG_QUEUED)
+            e->state = M17L_MSG_FAILED;
+        else
+            continue;
+        e->why = M17L_WHY_CONFIG;
+#if M17L_RELIABLE
+        e->due_ms = 0;
+#endif
+        m->c.ctx_ended++;
+    }
+}
+
 const char *m17l_state_name(uint8_t state)
 {
 #if M17L_RELIABLE
@@ -374,6 +440,7 @@ static void rel_poll(m17l_msgr_t *m)
         uint8_t *buf = m->tx.buf;
         memset(msg, 0, sizeof *msg);
         m17l_vd_set_ack(msg, a->id, a->result);
+        m17l_msgr_wire_ready(m);
         msg->id = m->next_wire++;
         msg->flags = M17L_VD_F_DST;
         msg->dst = a->dst;
@@ -406,6 +473,10 @@ static void rel_ack_result(m17l_msgr_t *m, bool sent, uint8_t why)
     if (sent) {
         m->rel.acks_tx++;
         m->c.tx_acks_queued++;
+        a->dst = 0;
+        return;
+    }
+    if (why == M17L_WHY_NO_RESULT) {        /* it may have gone out: the peer asks again if it did not */
         a->dst = 0;
         return;
     }
@@ -474,6 +545,7 @@ bool m17l_msgr_reliable_busy(const m17l_msgr_t *m)
 
 void m17l_msgr_poll(m17l_msgr_t *m)
 {
+    m17l_msgr_context(m);
 #if M17L_RELIABLE
     rel_poll(m);
 #endif
@@ -616,6 +688,8 @@ static uint32_t send_new(m17l_msgr_t *m, uint64_t dst, const char *utf8, bool st
      * The caller must choose the receipt-less SMS route explicitly (the UI asks the operator first) */
     if (long_text && m->set.ask_receipt && dst != BROADCAST && !(opts & M17L_SEND_NO_RECEIPT_OK))
         return 0;
+    m17l_msgr_context(m);               /* first: what is older belongs to the channel before */
+    m17l_msgr_wire_ready(m);
     m17l_msg_t *e = list_push(m->sent, &m->n_sent, M17L_MSGR_SENT, &m->c.sent_evicted);
     e->local = m->next_local++;
     if (m->next_local == 0)
@@ -674,6 +748,7 @@ uint32_t m17l_msgr_send_status(m17l_msgr_t *m, uint64_t dst, uint8_t code, const
 
 bool m17l_msgr_resend(m17l_msgr_t *m, uint32_t local)
 {
+    m17l_msgr_context(m);
     m17l_msg_t *e = find_in(m->sent, m->n_sent, local);
     if (e == NULL || e->state == M17L_MSG_SENDING || e->state == M17L_MSG_QUEUED || e->state == M17L_MSG_DELIVERED)
         return false;
@@ -685,6 +760,7 @@ bool m17l_msgr_resend(m17l_msgr_t *m, uint32_t local)
     e->due_ms = 0;
     e->first_ms = now(m);
 #endif
+    e->stale = 0;
     return transmit(m, e);   /* the same wire id: the peer's duplicate filter keeps one copy */
 }
 
@@ -705,7 +781,17 @@ void m17l_msgr_tx_result_why(m17l_msgr_t *m, uint32_t token, bool sent, uint8_t 
             if (!sent)
                 m->c.tx_refused++;
 #if M17L_RELIABLE
-            if (sent && rel_msg(e)) {
+            if (rel_msg(e) && (e->stale ? sent || e->tries != 0 : !sent && e->why == M17L_WHY_NO_RESULT)) {
+                /* on air on a channel the radio has left, or an outcome the radio did not report: no retry */
+                e->state = M17L_MSG_UNKNOWN;
+                if (sent) {
+                    e->tries++;
+                    e->why = M17L_WHY_CONFIG;
+                }
+                m->rel.unknown++;
+            } else if (e->stale) {
+                /* never on air: FAILED, with the radio's reason */
+            } else if (sent && rel_msg(e)) {
                 e->tries++;
                 e->state = M17L_MSG_AWAITING;
                 e->due_ms = (now(m) + (uint32_t)e->tries * M17L_REL_ACK_WAIT_MS) | 1u;
@@ -745,6 +831,7 @@ void m17l_msgr_voice_tx_start(m17l_msgr_t *m)
 
     if (m->vtx == NULL || own(m) == 0)
         return;
+    m17l_msgr_wire_ready(m);
     if (m->set.share_location && m->ops.location != NULL) {
         m17l_vd_location_t l;
         memset(&msg, 0, sizeof msg);
@@ -768,12 +855,18 @@ void m17l_msgr_voice_tx_start(m17l_msgr_t *m)
 #if defined(M17L_APPS_POSREP) && M17L_APPS_POSREP
 uint32_t m17l_msgr_send_location(m17l_msgr_t *m, const m17l_vd_location_t *l)
 {
+    return m17l_msgr_send_location_to(m, BROADCAST, l);
+}
+
+uint32_t m17l_msgr_send_location_to(m17l_msgr_t *m, uint64_t dst, const m17l_vd_location_t *l)
+{
     m17l_vd_msg_t msg;
     uint8_t buf[M17L_VD_MSG_MAX];
     size_t n;
 
-    if (own(m) == 0 || m->ops.send_packet == NULL)
+    if (own(m) == 0 || dst == 0 || m->ops.send_packet == NULL)
         return 0;
+    m17l_msgr_wire_ready(m);
     memset(&msg, 0, sizeof msg);
     if (!m17l_vd_set_location(&msg, l))
         return 0;
@@ -781,7 +874,7 @@ uint32_t m17l_msgr_send_location(m17l_msgr_t *m, const m17l_vd_location_t *l)
     n = m17l_vd_encode(&msg, buf);
     if (n == 0)
         return 0;
-    uint32_t tok = m->ops.send_packet(m->ops.ctx, BROADCAST, 0x00, buf, n);
+    uint32_t tok = m->ops.send_packet(m->ops.ctx, dst, 0x00, buf, n);
     if (tok != 0) {
         m->next_wire++;     /* a refused report does not use an id up */
         m->c.tx_packets++;
@@ -870,6 +963,7 @@ static void handle(m17l_msgr_t *m, uint64_t src, uint64_t lsf_dst, const m17l_vd
                 m->rel.rejected++;
             } else {
                 e->state = M17L_MSG_DELIVERED;
+                e->why = M17L_WHY_NONE;
 #if M17L_RC21
                 /* RC2.1: the time from the first hand-over to this acknowledgement, retries included, in the
                  * entry's packet token (ms + 1; tok is free once the message is on air and is never saved) */
@@ -925,6 +1019,7 @@ static void handle(m17l_msgr_t *m, uint64_t src, uint64_t lsf_dst, const m17l_vd
         m17l_vd_msg_t ack;
         memset(&ack, 0, sizeof ack);
         m17l_vd_set_ack(&ack, msg->id, dup ? M17L_VD_ACK_DUP : M17L_VD_ACK_OK);
+        m17l_msgr_wire_ready(m);
         ack.id = m->next_wire++;
         ack.flags = M17L_VD_F_DST;
         ack.dst = src;
@@ -1006,6 +1101,14 @@ void m17l_msgr_rx_sms(m17l_msgr_t *m, uint64_t src, uint64_t dst, const char *ut
     }
     m->c.rx_sms++;
     inbox_add(m, src, dst, utf8, M17L_MSG_F_SMS, 0);
+}
+
+bool m17l_msgr_rx_app(m17l_msgr_t *m, uint64_t src, uint64_t dst, const char *utf8, size_t n)
+{
+    if (src == 0 || own(m) == 0 || !for_us(m, dst) || strlen(utf8) != n || !utf8_text_ok(utf8))
+        return false;
+    inbox_add(m, src, dst, utf8, 0, 0);
+    return true;
 }
 
 bool m17l_msgr_rx_packet(m17l_msgr_t *m, uint64_t src, uint64_t dst, const uint8_t *data, size_t len)
@@ -1222,6 +1325,7 @@ static bool parse(m17l_msgr_t *m, const uint8_t *in, size_t len)
         m->set.ask_receipt = (f & 8) != 0;
         m->set.via = (f & 16) ? M17L_VIA_VOICE : M17L_VIA_PACKET;
         m->next_wire = next_wire;
+        m->wire_ready = true;           /* the ids go on where the image left them */
     }
     unsigned text_limit = V1_TEXT, qn = V1_QUICK, qlen = V1_QUICK_LEN;
     if (ver == IMG_VERSION_SIZES) {

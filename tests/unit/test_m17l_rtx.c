@@ -486,12 +486,12 @@ static void test_legacy_and_messages(void)
 {
     reset_harness(7);
     set_fix(32.0, 34.0, 0, 0xFFFFu);
-    /* the legacy automatic report is on (M17 > Sharing): it runs until RC2.3 sharing is chosen */
+    /* the older automatic report does not exist beside RC2.3 sharing (FP2, F-03): switched on, it sends nothing and
+     * goes off by itself, before RC2.3 sharing is chosen and after */
     A.msgr.set.share_location = true;
     m17l_apps_posrep_set(&A, 3, 0);      /* every 60 s */
     run(200000u, true);
-    unsigned legacy = A.pr.r.sent;
-    CHECK(legacy >= 2);
+    CHECK(A.pr.r.sent == 0 && R.next_tok == 0 && !A.msgr.set.share_location && A.pr.every == 0);
     CHECK(share(M17L_SHARE_BROADCAST, 0, M17L_LOCFMT_V1, false));
     unsigned n0 = R.n_pos, s0 = TX()->c.sent[M17L_RPOL_POS];
     run(1200000u, true);

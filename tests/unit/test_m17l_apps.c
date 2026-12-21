@@ -276,7 +276,7 @@ static void mk(m17l_msgr_t *m, fake_t *f, uint64_t own, m17l_vd_tx_t *vtx)
     memset(f, 0, sizeof *f);
     f->own = own;
     f->now = 1000;
-    m17l_msgr_ops_t ops = {f_send, f_own, f_now, f_notify, f_loc, f_bat, f, f_why};
+    m17l_msgr_ops_t ops = {f_send, f_own, f_now, f_notify, f_loc, f_bat, f, f_why, NULL, NULL};
     if (vtx)
         m17l_vd_tx_init(vtx);
     m17l_msgr_init(m, &ops, vtx);

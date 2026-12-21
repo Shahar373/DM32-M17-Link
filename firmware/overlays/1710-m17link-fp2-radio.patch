@@ -1,0 +1,191 @@
+--- a/core/radio/radio.h
++++ b/core/radio/radio.h
+@@ -773,6 +773,7 @@ uint64_t radio_req_m17_stream_send(uint32_t generation, uint64_t destination, ui
+ #endif
+ // Copies the latest terminal result; false until a request has completed.
+ bool radio_get_m17_msg_tx_result(radio_m17_msg_tx_result_t *out);
++bool radio_get_m17_msg_tx_result_of(uint64_t serial, radio_m17_msg_tx_result_t *out);	// radio_m17_msg_tx.h
+ #endif
+ #if CONFIG_DMR
+ void radio_req_reply_cancel(void);		// BACK on Home: end the DMR reply window
+--- a/core/radio/radio_m17.c
++++ b/core/radio/radio_m17.c
+@@ -762,7 +762,18 @@ static void tx_fill(void *ctx)
+ 	}
+ }
+ 
+-static const air_session_ops_t session_ops = { tx_fill, NULL };
++// Our own transmission is over (sent, stalled or aborted; the session's event context, the receiver's own). The framer
++// starts from nothing after it, so a call that was being received when we keyed gets no loss event of its own: without
++// this it stayed "being received" until some later call ended, and the radio never counted as free (DM32-M17-Link)
++static void tx_ended(void *ctx)
++{
++	m17_block_t *b = ctx;
++
++	if (b->rx.in_call)
++		m17_rx_on_lost(&b->rx);
++}
++
++static const air_session_ops_t session_ops = { tx_fill, tx_ended };
+ 
+ static void count_air(const air_session_stats_t *a)
+ {
+--- a/core/radio/radio_m17_msg_tx.c
++++ b/core/radio/radio_m17_msg_tx.c
+@@ -124,6 +124,7 @@ bool radio_m17_msg_tx_complete(radio_m17_msg_tx_t *s, uint64_t serial, uint8_t r
+ {
+ 	if (!s || !serial || s->state == FREE || s->request.serial != serial)
+ 		return false;
++	s->before = s->result;
+ 	s->result.serial = serial;
+ 	s->result.reason = reason;
+ 	s->state = FREE;
+@@ -134,4 +135,12 @@ radio_m17_msg_tx_result_t radio_m17_msg_tx_result(const radio_m17_msg_tx_t *s)
+ {
+ 	return s ? s->result : (radio_m17_msg_tx_result_t){0};
+ }
++
++bool radio_m17_msg_tx_result_of(const radio_m17_msg_tx_t *s, uint64_t serial, radio_m17_msg_tx_result_t *out)
++{
++	bool before = serial && s->before.serial == serial;
++
++	*out = before ? s->before : s->result;
++	return serial && out->serial == serial;
++}
+ #endif
+--- a/core/radio/radio_m17_msg_tx.h
++++ b/core/radio/radio_m17_msg_tx.h
+@@ -47,6 +47,7 @@ typedef struct {
+ typedef struct {
+ 	radio_m17_msg_tx_request_t request;
+ 	radio_m17_msg_tx_result_t result;
++	radio_m17_msg_tx_result_t before;	// the result before it: two owners share the slot (DM32-M17-Link)
+ 	uint64_t next_serial;
+ 	uint8_t state;
+ } radio_m17_msg_tx_t;
+@@ -82,5 +83,8 @@ const radio_m17_msg_tx_request_t *radio_m17_msg_tx_consume(radio_m17_msg_tx_t *s
+ bool radio_m17_msg_tx_complete(radio_m17_msg_tx_t *store, uint64_t serial, uint8_t reason);
+ // Snapshot is invalid until serial is nonzero; a later completion replaces it.
+ radio_m17_msg_tx_result_t radio_m17_msg_tx_result(const radio_m17_msg_tx_t *store);
++// The result of one request, while it is one of the last two: true with it in *out. False: *out is the newest result
++// (serial 0: none yet), and a newer serial than the one asked for means that request has ended (DM32-M17-Link)
++bool radio_m17_msg_tx_result_of(const radio_m17_msg_tx_t *store, uint64_t serial, radio_m17_msg_tx_result_t *out);
+ #endif
+ #endif
+--- a/core/radio/radio_task.c
++++ b/core/radio/radio_task.c
+@@ -947,6 +947,14 @@ bool radio_get_m17_msg_tx_result(radio_m17_msg_tx_result_t *out)
+ 	(void)xTaskResumeAll();
+ 	return out->serial != 0;
+ }
++
++bool radio_get_m17_msg_tx_result_of(uint64_t serial, radio_m17_msg_tx_result_t *out)
++{
++	vTaskSuspendAll();
++	bool ours = radio_m17_msg_tx_result_of(&m17_msg_tx, serial, out);
++	(void)xTaskResumeAll();
++	return ours;
++}
+ #endif
+ 
+ #if CONFIG_M17
+--- a/tests/host/m17MessageRadioTest.c
++++ b/tests/host/m17MessageRadioTest.c
+@@ -416,8 +416,74 @@ static void test_host_streams(void)
+ }
+ #endif
+ 
++// DM32-M17-Link FP2 (F-13): the operator keys over a call that is being received. The framer starts from nothing after
++// our own transmission, so that call has no loss event of its own: it must not stay "being received", or the radio never
++// counts as free again and no message or report goes out. The fake board's noise is off here: noise that happens to look
++// like a sync word ends the call too, sooner or later, and would hide the fault. The far station's symbols are the M17 engine's own. SIMULATION
++#include "m17/m17_engine.h"
++#include "air/air_syms.h"
++static void rx_call_syms(unsigned seconds10)
++{
++	static m17_engine_t e;
++	static uint8_t a[48 * 20], hard[12];
++	static int8_t soft[48];
++	m17_engine_cfg_t c = { .own = 5, .dst = M17_ADDR_BROADCAST, .tx_kind = M17_TX_VOICE, .can = sm.view.m17_selected.can };
++	m17_engine_init(&e, &c, NULL, NULL);
++	m17_engine_tx_start(&e, 0, NULL, 0);
++	unsigned n = m17_engine_tx_read(&e, a, sizeof a);
++	for (unsigned i = 0; i + 12 <= n && seconds10-- != 0; i += 12) {
++		memcpy(hard, a + i, 12);
++		for (int k = 0; k < 48; k++)
++			soft[k] = (int8_t)(air_sym_level(air_sym_get(hard, k)) * 32);
++		air_chunk_t ch = { .t_us = fair[0].now_us, .nsyms = 48, .hard = hard, .soft = soft, .sync_at = -1 };
++		air_ev(&fair[0], AIR_EV_RX, &ch);
++		fair[0].now_us += 10000;
++	}
++}
++
++static bool receiving(void)
++{
++	static radio_m17_view_t v;
++	radio_m17_poll(&v);
++	return (v.flags & RADIO_M17_RX) != 0;
++}
++
++static void test_ptt_over_call(void)
++{
++	packet_setup();
++	far_hz = 1;		// nothing but the symbols below reaches the receiver
++	rx_call_syms(40);
++	CHECK(receiving());		// the far station's call
++	req(RREQ_PTT, 1);
++	run(200);
++	CHECK(hw.keyed);
++	req(RREQ_PTT, 0);
++	for (unsigned k = 0; k < 200 && hw.keyed; k++) {
++		if (fair[0].on) {
++			fair[0].on = false;
++			fair[0].qn = 0;
++			const air_event_t end = { .kind = AIR_EV_TX_DONE, .arg = AIR_TX_END_DRAINED };
++			fair[0].cb(&end, fair[0].ctx);
++		}
++		run(20);
++	}
++	run(1000);
++	CHECK(!hw.keyed);
++	CHECK(!receiving());
++	packet_submit(m17_destination("INFO"), sm.view.m17_selected.generation);	// and a message goes out again
++	packet_ready();
++	packet_tick(5);
++	CHECK(hw.keyed);
++	packet_provider_done(AIR_TX_END_DRAINED, false);
++	packet_result(RADIO_M17_MSG_TX_SENT);
++	far_hz = 0;
++	rx_call_syms(40);				// the next call is received as ever
++	CHECK(receiving());
++}
++
+ int main(void)
+ {
++	test_ptt_over_call();
+ 	test_packet_poll_jitter_clear();
+ 	test_packet_poll_jitter_busy();
+ 	test_packet_carrier();
+--- a/tests/host/m17MessageTxRequestTest.c
++++ b/tests/host/m17MessageTxRequestTest.c
+@@ -48,6 +48,20 @@ int main(void)
+ 	assert(radio_m17_msg_tx_complete(&s, last, 3));
+ 	assert(!radio_m17_msg_tx_reserve(&s, 4, 1, "", 0));
+ 	assert(radio_m17_msg_tx_result(&s).serial == last && radio_m17_msg_tx_result(&s).reason == 3);
++	{	// DM32-M17-Link FP2 (F-06): two owners share the slot, so each finds its result behind one later one
++		static radio_m17_msg_tx_t r;
++		radio_m17_msg_tx_result_t o;
++		assert(!radio_m17_msg_tx_result_of(&r, 1, &o) && o.serial == 0 && !radio_m17_msg_tx_result_of(&r, 0, &o));
++		uint64_t id[3];
++		for (int i = 0; i < 3; i++) {
++			id[i] = radio_m17_msg_tx_reserve(&r, 1, 1, "x", 1);
++			assert(id[i] && !radio_m17_msg_tx_result_of(&r, id[i], &o));
++			assert(radio_m17_msg_tx_consume(&r, id[i]) && radio_m17_msg_tx_complete(&r, id[i], (uint8_t)(10 + i)));
++		}
++		assert(radio_m17_msg_tx_result_of(&r, id[2], &o) && o.reason == 12);
++		assert(radio_m17_msg_tx_result_of(&r, id[1], &o) && o.serial == id[1] && o.reason == 11);
++		assert(!radio_m17_msg_tx_result_of(&r, id[0], &o) && o.serial == id[2]);	// ended, how is not known
++	}
+ 	memset(&s, 0, sizeof s);
+ 	{
+ 		char disp[] = { 'A', (char)0xE9, (char)0x80, 0 };

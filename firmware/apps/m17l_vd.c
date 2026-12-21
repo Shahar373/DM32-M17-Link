@@ -379,7 +379,14 @@ void m17l_vd_tx_init(m17l_vd_tx_t *t)
 
 unsigned m17l_vd_tx_queued(const m17l_vd_tx_t *t)
 {
-    return (uint8_t)(t->head - t->tail);
+    return (uint8_t)(t->head - (t->cut_set ? t->cut : t->tail));
+}
+
+void m17l_vd_tx_withdraw(m17l_vd_tx_t *t)
+{
+    t->cut = t->head;
+    M17L_BARRIER();
+    t->cut_set = 1;
 }
 
 bool m17l_vd_tx_push(m17l_vd_tx_t *t, const uint8_t *enc, size_t len, uint8_t repeats)
@@ -388,7 +395,7 @@ bool m17l_vd_tx_push(m17l_vd_tx_t *t, const uint8_t *enc, size_t len, uint8_t re
     m17l_vd_msg_t check;
 
     if (enc == NULL || len == 0 || len > M17L_VD_MSG_MAX || repeats == 0 || repeats > 3 ||
-        m17l_vd_decode(enc, len, &check) != (int)len || (uint8_t)(h - t->tail) >= M17L_VD_TXQ) {
+        m17l_vd_decode(enc, len, &check) != (int)len || m17l_vd_tx_queued(t) >= M17L_VD_TXQ) {
         t->refused++;
         return false;
     }
@@ -402,6 +409,12 @@ bool m17l_vd_tx_push(m17l_vd_tx_t *t, const uint8_t *enc, size_t len, uint8_t re
 
 bool m17l_vd_tx_slot(m17l_vd_tx_t *t, uint8_t out[M17L_VD_SLOT])
 {
+    if (t->cut_set) {                   /* withdrawn: also the message under way, whose receiver drops it as cut */
+        t->tail = t->cut;
+        t->off = 0;
+        t->sent_copies = 0;
+        t->cut_set = 0;
+    }
     uint8_t tl = t->tail;
 
     memset(out, 0, M17L_VD_SLOT);

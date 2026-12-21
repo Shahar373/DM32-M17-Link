@@ -126,7 +126,7 @@ static uint8_t f_why(void *c) { (void)c; return 0; }
 
 static void mk(m17l_msgr_t *m)
 {
-    m17l_msgr_ops_t ops = {f_send, f_own, f_now, f_notify, f_loc, f_bat, NULL, f_why};
+    m17l_msgr_ops_t ops = {f_send, f_own, f_now, f_notify, f_loc, f_bat, NULL, f_why, NULL, NULL};
     m17l_msgr_init(m, &ops, NULL);
 }
 

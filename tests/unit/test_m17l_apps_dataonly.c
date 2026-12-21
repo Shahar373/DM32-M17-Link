@@ -74,6 +74,7 @@ static void boot(void)
     o.host_gateway = f_host;
     g_host = false;
     m17l_apps_init(&A, &o);
+    A.msgr.set.receipts = true;             /* off by default: then nothing is answered (test_m17l_fp2.c) */
 }
 
 static void run_ms(uint32_t ms)
@@ -85,11 +86,12 @@ static void run_ms(uint32_t ms)
 }
 
 /* the sender's fragments, each fed as a received RAW packet; returns the fragment count */
-static uint8_t msg[300];
+static uint8_t msg[M17L_MSGR_TEXT];     /* a text the radio's inbox holds: the only kind of message it takes in (FP2, F-04) */
+#define FRAG 30u
 static int feed_message(uint16_t id, uint32_t from_idx, int last_ack_req)
 {
     aplm_tx_t tx;
-    int n = aplm_tx_begin(&tx, id, APLM_KIND_TEXT, msg, sizeof msg, NULL, 0, 100);
+    int n = aplm_tx_begin(&tx, id, APLM_KIND_TEXT, msg, sizeof msg, NULL, 0, FRAG);
     for (int i = (int)from_idx; i < n; i++) {
         uint8_t f[128];
         int fl = aplm_tx_fragment(&tx, (uint16_t)i, APLM_F_ACK_MODE | (last_ack_req && i == n - 1 ? APLM_F_ACK_REQ : 0), f, sizeof f);
@@ -102,7 +104,7 @@ static int feed_message(uint16_t id, uint32_t from_idx, int last_ack_req)
 int main(void)
 {
     for (unsigned i = 0; i < sizeof msg; i++)
-        msg[i] = (uint8_t)(i + 3);
+        msg[i] = (uint8_t)('a' + i % 26u);
 
     /* a message arrives; the radio acknowledges it by packet, to its sender, through the one packet slot */
     boot();
@@ -113,12 +115,12 @@ int main(void)
     CHECK(R.data[1] & APLM_F_COMPLETE);
     R.result_ready = true; R.result_sent = true; run_ms(200);
     CHECK(A.dataonly.acks_sent == 1 && A.dataonly.tok == 0);
-    CHECK(A.dirty == false);                                       /* nothing of it is stored */
+    CHECK(A.msgr.n_inbox == 1 && strlen(A.msgr.inbox[0].text) == sizeof msg && memcmp(A.msgr.inbox[0].text, msg, sizeof msg) == 0);
 
     /* a repeat of the message: confirmed again, never delivered twice */
     feed_message(7, 0, 1);
     run_ms(500);
-    CHECK(A.dataonly.delivered == 1 && R.sends == 2);
+    CHECK(A.dataonly.delivered == 1 && A.msgr.n_inbox == 1 && R.sends == 2);
     R.result_ready = true; R.result_sent = false; run_ms(200);
     CHECK(A.dataonly.ack_failed == 1);                             /* a refused acknowledgement is counted, not retried by itself */
 
@@ -146,7 +148,7 @@ int main(void)
     feed_message(13, 0, 0);                                        /* no ACKREQ: no answer */
     uint8_t half[128];
     aplm_tx_t tx;
-    int n = aplm_tx_begin(&tx, 14, APLM_KIND_TEXT, msg, sizeof msg, NULL, 0, 100);
+    int n = aplm_tx_begin(&tx, 14, APLM_KIND_TEXT, msg, sizeof msg, NULL, 0, FRAG);
     CHECK(n > 2);
     int fl = aplm_tx_fragment(&tx, 0, 0, half, sizeof half);
     m17l_apps_rx_packet(&A, PEER, ME, 0x00, half, (size_t)fl);
@@ -160,10 +162,10 @@ int main(void)
     t.type = M17L_VD_TEXT;
     t.id = 5;
     CHECK(m17l_vd_set_text(&t, "hello") && m17l_vd_encode(&t, b) > 0);
-    unsigned pk = A.dataonly.packets;
+    unsigned pk = A.dataonly.packets, in = A.msgr.n_inbox;
     m17l_apps_rx_packet(&A, PEER, ME, 0x00, b, (size_t)m17l_vd_encode(&t, b));
     run_ms(200);
-    CHECK(A.dataonly.packets == pk && A.msgr.n_inbox == 1);
+    CHECK(A.dataonly.packets == pk && A.msgr.n_inbox == in + 1u);
 
     /* a gateway host on the cable owns acknowledgements: neither an APL ack nor a VD receipt comes from the radio */
     boot();

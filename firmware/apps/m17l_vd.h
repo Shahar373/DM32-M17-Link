@@ -168,12 +168,17 @@ typedef struct {
     /* counters (consumer) */
     uint32_t slots_data, slots_idle, msgs_sent, restarts;
     uint32_t refused;                   /* producer: queue full or bad message */
+    /* producer: everything queued before index `cut` is withdrawn; the consumer applies it at its next slot */
+    volatile uint8_t cut, cut_set;
 } m17l_vd_tx_t;
 
 void m17l_vd_tx_init(m17l_vd_tx_t *t);
 /* Producer: queue an encoded message to be sent `repeats` (1-3) times. False: queue full */
 bool m17l_vd_tx_push(m17l_vd_tx_t *t, const uint8_t *enc, size_t len, uint8_t repeats);
 unsigned m17l_vd_tx_queued(const m17l_vd_tx_t *t);
+/* Producer: withdraw every message queued so far (the radio's channel changed: they were meant for the old one). Safe
+ * against the consumer, which preempts the producer and applies it before it reads the next slot */
+void m17l_vd_tx_withdraw(m17l_vd_tx_t *t);
 /* Consumer (the audio path): the next slot. False: idle (out is zeros). Never blocks */
 bool m17l_vd_tx_slot(m17l_vd_tx_t *t, uint8_t out[M17L_VD_SLOT]);
 /* Consumer: a transmission ended or starts: the message under way starts again from its first slot next time */

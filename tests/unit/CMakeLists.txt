@@ -165,6 +165,13 @@ if(NOT MSVC)
   target_link_libraries(test_m17l_rtx PRIVATE m)
 endif()
 add_test(NAME m17l_rtx_unit COMMAND test_m17l_rtx)
+# Field Preview 2 stabilisation (docs/rc2-3/FP2_FIRMWARE_FIXES.md): the same switches, scenarios of F-01..F-04, F-06, F-11
+add_executable(test_m17l_fp2 test_m17l_fp2.c ${M17L_APPS_SRC_LIB} ${M17L_APPS}/m17l_posrep.c ${M17L_RC23_SRC}
+               ${M17L_APPS}/m17l_rtx.c)
+target_include_directories(test_m17l_fp2 PRIVATE ${M17L_APPS})
+target_compile_definitions(test_m17l_fp2 PRIVATE M17L_RC23=1 M17L_RC23_TX=1 M17L_D1=1 M17L_DT1=1 M17L_APPS_POSREP=1
+                           M17L_RELIABLE=1 M17L_DATAONLY=1 M17L_RC21=1)
+add_test(NAME m17l_fp2_unit COMMAND test_m17l_fp2)
 # RC2.3 Phase C4: GWS1 Gateway status decoder and receive (docs/rc2-3/PHASE_C4.md); with and without the switch
 foreach(gws IN ITEMS 1 0)
   add_executable(test_m17l_gws1_${gws} test_m17l_gws1.c ${M17L_APPS}/m17l_gws1.c ${M17L_APPS}/m17l_rtel.c

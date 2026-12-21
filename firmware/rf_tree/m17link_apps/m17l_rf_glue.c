@@ -9,6 +9,7 @@
 #include <string.h>
 #include "m17l_rf_apps.h"
 #include "m17l_qsync.h"
+#include "m17l_slot.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "hal_time.h"
@@ -42,7 +43,7 @@
 
 static m17l_apps_t app;
 static volatile bool started;	// set once by the UI task after init; read by the receiver and audio tasks
-static uint64_t pending_serial, seen_serial;
+static m17l_slot_t slot;	// our request in the radio core's message slot (shared with the host link)
 static uint8_t last_why;	// m17l_why_t of the last refused send or failed result (Phase 12.2)
 
 static uint64_t addr48(const uint8_t *a)
@@ -64,6 +65,28 @@ static uint64_t g_own(void *ctx)
 
 static uint32_t g_now(void *ctx) { (void)ctx; return hal_millis(); }
 
+// The channel a transmission would use now: the radio core's selection (a new number for every channel, zone, VFO
+// frequency or codeplug change, also when the radio comes back to the same channel) and the CAN. 0: no M17 channel
+static uint32_t g_context(void *ctx)
+{
+	(void)ctx;
+	const radio_m17_selected_t *s = &ui_view()->m17_selected;
+	return s->generation == 0 ? 0 : (s->generation << 4) | (s->can & 15u);
+}
+
+// The start of the message ids after a power-up, taken at the first message: when that is depends on people and on
+// other stations, so the microseconds and the cycle counter then differ from one start to the next. Not a secret, only
+// a number that does not repeat; nothing is written to the flash for it
+static uint16_t g_seed(void *ctx)
+{
+	(void)ctx;
+	uint32_t x = hal_micros() ^ (hal_cycles() * 2654435761u) ^ ((uint32_t)ui_view()->battery_mv << 16);
+	x ^= x >> 15;
+	x *= 0x2C1B3C6Du;
+	x ^= x >> 13;
+	return (uint16_t)(x ^ (x >> 16));
+}
+
 static uint32_t g_send(void *ctx, uint64_t dst, uint8_t type, const uint8_t *data, size_t len)
 {
 	(void)ctx;
@@ -74,7 +97,7 @@ static uint32_t g_send(void *ctx, uint64_t dst, uint8_t type, const uint8_t *dat
 		last_why = M17L_WHY_MODE;	// no M17 channel selected
 		return 0;
 	}
-	if (pending_serial != 0) {
+	if (slot.serial != 0) {
 		last_why = M17L_WHY_SLOT_BUSY;	// the radio core has one message slot: one request at a time
 		return 0;
 	}
@@ -91,8 +114,7 @@ static uint32_t g_send(void *ctx, uint64_t dst, uint8_t type, const uint8_t *dat
 		serial = radio_req_m17_msg_send(gen, dst, (const char *)data, len - 1);
 	else
 		serial = radio_req_m17_packet_send(gen, dst, type, data, len);
-	pending_serial = serial;
-	return (uint32_t)serial;
+	return m17l_slot_taken(&slot, serial, hal_millis());
 #else
 	(void)dst; (void)type; (void)data; (void)len;
 	return 0;
@@ -132,13 +154,14 @@ static bool g_result(void *ctx, uint32_t *token, bool *sent)
 	(void)ctx;
 #if CONFIG_M17_PACKET && !CONFIG_M17LINK_RX_ONLY
 	radio_m17_msg_tx_result_t r;
-	if (pending_serial == 0 || !radio_get_m17_msg_tx_result(&r) || r.serial != pending_serial || r.serial == seen_serial)
+	if (slot.serial == 0)
 		return false;
-	seen_serial = r.serial;
-	pending_serial = 0;
-	*token = (uint32_t)r.serial;
-	*sent = r.reason == RADIO_M17_MSG_TX_SENT;
-	last_why = why_of(r.reason);
+	bool ours = radio_get_m17_msg_tx_result_of(slot.serial, &r);
+	m17l_slot_ev_t ev = m17l_slot_look(&slot, ours, r.serial, hal_millis(), token);
+	if (ev == M17L_SLOT_WAIT)
+		return false;
+	*sent = ev == M17L_SLOT_DONE && r.reason == RADIO_M17_MSG_TX_SENT;
+	last_why = ev == M17L_SLOT_DONE ? why_of(r.reason) : M17L_WHY_NO_RESULT;
 	return true;
 #else
 	(void)token; (void)sent;
@@ -213,7 +236,7 @@ static bool p_tx_ok(void *ctx)
 	const radio_view_t *v = ui_view();
 	return v->ch.mode == RADIO_MODE_M17 && v->state == RS_IDLE && (v->m17.flags & RADIO_M17_RX) == 0 &&
 		   !v->ch.rx_only && v->scan == 0 && !v->hotspot && !m17link_tx_inhibited(v->ch.rx_only) &&
-		   pending_serial == 0 && g_own(NULL) != 0;
+		   slot.serial == 0 && g_own(NULL) != 0;
 }
 
 // The radio's battery: at or under 20 % reports go out half as often, at or under 10 % only the operator's own
@@ -533,6 +556,8 @@ static __attribute__((noinline)) void apps_start(void)
 	o.send_packet = g_send;
 	o.packet_result = g_result;
 	o.packet_why = g_why;
+	o.context = g_context;
+	o.seed = g_seed;
 	o.own = g_own;
 	o.now_ms = g_now;
 	o.location = g_location;

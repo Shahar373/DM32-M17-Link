@@ -88,6 +88,10 @@ typedef struct {
     void (*notify)(void *ctx, const m17l_msg_t *m);     /* a new message for the UI (toast), may be NULL */
     bool (*load)(void *ctx, uint8_t *img, size_t cap, size_t *len);    /* persistent store, may be NULL */
     bool (*save)(void *ctx, const uint8_t *img, size_t len);
+    /* m17l_msgr_ops_t's context and seed: the channel a transmission would use now (0: none), and a random start for the
+     * message ids. May be NULL */
+    uint32_t (*context)(void *ctx);
+    uint16_t (*seed)(void *ctx);
 #if M17L_APPS_SCOPE
     m17l_scope_ops_t scope;
     bool (*scope_busy)(void *ctx);              /* TX, a call, scan or dual watch: the scope must not run */
@@ -204,6 +208,9 @@ typedef struct {
     uint64_t ack_dst;
     uint32_t tok;                       /* the acknowledgement the radio has now, 0: none */
     uint32_t packets, delivered, acks_sent, acks_dropped, ack_failed, host_owned;
+    uint32_t not_for_us;                /* addressed to another station or to everyone, or no own address: no answer */
+    uint32_t receipts_off;              /* an answer was due, but the operator's receipts are off */
+    uint64_t from;                      /* the sender of the packet being handled */
 } m17l_apps_dataonly_t;
 #endif
 
@@ -244,6 +251,7 @@ typedef struct {
     bool in_voice_tx, stream_open;
     uint64_t stream_src;
     uint32_t last_slot_ms;
+    uint32_t cx;                        /* the radio context at the last poll (ops.context) */
     bool dirty;
     uint32_t dirty_ms;
     m17l_apps_counts_t c;
@@ -292,7 +300,9 @@ uint16_t m17l_apps_posrep_acc_m(uint8_t acc);
 /* "Send my location now": needs sharing on, a receiver fix, a free channel. Returns the decision: SEND_MANUAL when the
  * report went to the radio, else why not (DISABLED when sharing is off). Never sends typed coordinates */
 uint8_t m17l_apps_posrep_manual(m17l_apps_t *a);
-/* Location sharing is on (a manual or automatic report may go out): for the on-screen indicator */
+/* Location sharing is on (a manual or automatic report may go out): for the on-screen indicator. With M17L_RC23_TX
+ * there is one sharing state, the RC2.3 one: on means confirmed, for its destination only. The older switch and its
+ * automatic reports do not exist there (kept off on every poll), and a manual report goes to the same destination */
 bool m17l_apps_posrep_sharing(const m17l_apps_t *a);
 uint16_t m17l_apps_posrep_every_s(uint8_t every);
 uint16_t m17l_apps_posrep_move_m(uint8_t move);
