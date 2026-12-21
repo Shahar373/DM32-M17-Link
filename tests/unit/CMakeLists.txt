@@ -161,7 +161,9 @@ add_executable(test_m17l_rtx test_m17l_rtx.c ${M17L_APPS_SRC_LIB} ${M17L_APPS}/m
 target_include_directories(test_m17l_rtx PRIVATE ${M17L_APPS})
 target_compile_definitions(test_m17l_rtx PRIVATE M17L_RC23=1 M17L_RC23_TX=1 M17L_D1=1 M17L_DT1=1 M17L_APPS_POSREP=1
                            M17L_RELIABLE=1 M17L_DATAONLY=1)
-target_link_libraries(test_m17l_rtx PRIVATE m)
+if(NOT MSVC)
+  target_link_libraries(test_m17l_rtx PRIVATE m)
+endif()
 add_test(NAME m17l_rtx_unit COMMAND test_m17l_rtx)
 # RC2.3 Phase C1: integer distance and bearing for the Peer page (docs/rc2-3/PHASE_C1.md)
 add_executable(test_m17l_geo test_m17l_geo.c ${M17L_APPS}/m17l_geo.c)

@@ -30,6 +30,7 @@ static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); } } while (0)
 
 #define BCAST 0xFFFFFFFFFFFFull
+#define PI_D 3.14159265358979323846     /* M_PI is not standard C (MSVC lacks it) */
 static uint64_t ME, GW, GW2;
 
 /* ---------------------------------------------------------------- the simulated radio */
@@ -579,8 +580,8 @@ static int endurance(const char *path, unsigned hours, bool quiet)
                     course = fmod(course + 60.0 + rnd() % 60u, 360.0);
             }
             double m = kmh / 3.6;
-            lat += m * cos(course * M_PI / 180.0) / 111195.0;
-            lon += m * sin(course * M_PI / 180.0) / (111195.0 * cos(lat * M_PI / 180.0));
+            lat += m * cos(course * PI_D / 180.0) / 111195.0;
+            lon += m * sin(course * PI_D / 180.0) / (111195.0 * cos(lat * PI_D / 180.0));
             if (lon > 180.0)
                 lon -= 360.0;
             bool lost = (int32_t)(R.t - gps_loss_until) < 0, stale = (int32_t)(R.t - stale_until) < 0;
