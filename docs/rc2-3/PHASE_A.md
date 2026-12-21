@@ -2,7 +2,8 @@
 
 Status: **EXPERIMENTAL, not in any firmware profile.** The modules are portable C in `firmware/apps/`, compiled only by
 the host unit tests and by a standalone C-SKY cross-compile. No live TX/RX path, startup code, setting, storage,
-release profile or Gateway code calls them. Contract: [../rc2-2/RC23_FIRMWARE_HANDOFF.md](../rc2-2/RC23_FIRMWARE_HANDOFF.md)
+release profile or Gateway code calls them. Contract: `docs/rc2-2/RC23_FIRMWARE_HANDOFF.md` of PR #66
+([at f47b676](https://github.com/Shahar373/DM32-M17-Link/blob/f47b676/docs/rc2-2/RC23_FIRMWARE_HANDOFF.md), not on develop yet)
 (PR #66); its golden vectors are reproduced here byte for byte.
 
 | Module | Role |
