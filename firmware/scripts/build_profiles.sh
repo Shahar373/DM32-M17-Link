@@ -123,7 +123,7 @@ CONFIG_M17LINK_HOST_TX_IDLE=y" ;;
 	# (Handheld, Gateway, PC / Terminal) and the Gateway status screen. A role never authorizes transmission and is not
 	# stored; Handheld after every power-up. Its own profile, so the RC2 candidates stay what they are
 	m17link-preview-reliable-roles) echo "$(vars m17link-preview-reliable | sed 's/M17LINK_PROFILE=m17link-preview-reliable/M17LINK_PROFILE=m17link-preview-reliable-roles/') CONFIG_M17LINK_ROLE=y" ;;
-	# Experimental (overlay 1690, docs/rc2-3/PHASE_B.md): the roles profile plus RC2.3 Phase B, D1 / DT1 reception from one
+	# Experimental (overlay 1695, docs/rc2-3/PHASE_B.md): the roles profile plus RC2.3 Phase B, D1 / DT1 reception from one
 	# configured peer and the reporting policy in DRY RUN on the radio's real inputs (debug link rc23.*). It sends,
 	# queues and stores nothing; the build check below proves no commit and no D1 / DT1 encoder is linked. In no other
 	# profile

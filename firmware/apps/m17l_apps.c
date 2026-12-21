@@ -380,6 +380,15 @@ static void do_poll(m17l_apps_t *a, uint32_t now)
 }
 #endif
 
+#if M17L_RC23
+/* Out of line, three arguments: the receiver's seven would put outgoing arguments in the frame deliver_pkt is
+ * inlined into (m17l_apps_poll, on the UI task's deepest path) */
+static __attribute__((noinline)) bool rc23_rx(m17l_apps_t *a, const m17l_apps_pkt_t *p, uint32_t now)
+{
+    return m17l_rtel_rx(&a->rc23.rx, p->src, p->dst, a_own(a), p->data, p->len, now) != M17L_RTEL_PASS;
+}
+#endif
+
 static void deliver_pkt(m17l_apps_t *a, const m17l_apps_pkt_t *p, uint32_t now)
 {
 #if M17L_DATAONLY
@@ -400,7 +409,7 @@ static void deliver_pkt(m17l_apps_t *a, const m17l_apps_pkt_t *p, uint32_t now)
     }
 #if M17L_RC23
     /* D1 / DT1 only (a 12-byte location, VD type 9); everything else, v1 locations included, goes on as before */
-    if (m17l_rtel_rx(&a->rc23.rx, p->src, p->dst, a_own(a), p->data, p->len, now) != M17L_RTEL_PASS)
+    if (rc23_rx(a, p, now))
         return;
 #endif
     m17l_vd_msg_t m;

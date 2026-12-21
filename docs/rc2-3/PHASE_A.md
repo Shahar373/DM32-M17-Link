@@ -13,7 +13,7 @@ release profile or Gateway code calls them. Contract: [../rc2-2/RC23_FIRMWARE_HA
 | `m17l_rcfg.{h,c}` | RAM-only configuration: sharing OFF / DIRECTED / BROADCAST, Gateway callsign, v1 / D1, manual / fixed / adaptive, intervals, DT1 on/off, low-battery policy |
 | `m17l_rpol.{h,c}` | Reporting policy state machine: recommendations only, explicit commit / cancel |
 
-Build flags `M17L_D1` and `M17L_DT1` default to 0 and gate nothing yet (Phase B). `m17l_vd.c` is unchanged: today's
+Build flags `M17L_D1` and `M17L_DT1` default to 0; Phase B ([PHASE_B.md](PHASE_B.md)) links the decoders, receive only, into the experimental profile `m17link-rc23-telemetry`. `m17l_vd.c` is unchanged: today's
 firmware still refuses 12-byte LOCATION bodies and VD type 9.
 
 ## Behaviour (all HOST-tested)
@@ -35,7 +35,7 @@ firmware still refuses 12-byte LOCATION bodies and VD type 9.
   budgets are outside it.
 - Time: wrapping ms clock; internal monotonic seconds; correct across the 49.7-day rollover (tested).
 
-**Reboot finding (decision needed).** State is RAM only, so the rolling windows restart empty. With the owner's boot
+**Reboot finding (decided in Phase B: the bucket starts empty and a start counts as a DT1, so 120 and 12 hold across reboots; [PHASE_B.md](PHASE_B.md)).** State is RAM only, so the rolling windows restart empty. With the owner's boot
 fill of 20 tokens, a reboot inside an hour allows up to **140** positions in that rolling hour (tested: > 120 and
 ≤ 140); with `boot_tokens = 0` the 120 limit holds across reboots (tested), at the cost of a first report up to 36 s
 after sharing is turned on. Sharing is OFF after a reboot in both cases. DT1 likewise: up to 24 across a reboot.
