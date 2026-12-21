@@ -99,11 +99,10 @@ With the fix, a false marker no longer ends the packet. The time window and the 
 `firmware/overlays/1699-m17link-rc23-packet-end.patch` applies it only with `CONFIG_M17LINK_RC23_GWS1`; without the switch
 the preprocessed `m17_air.c` is identical. Its test fails without the fix, and the existing strict end-marker test still passes.
 
-**Still open:** every other profile, FP1 included, keeps the defect, for text messages too. A retry that repeats the same
-bytes fails the same way. A DM32 used as the Gateway's radio also needs this profile to be free of it. The SDR Gateway's own
-decoder does not accept an end word early (both receivers: 0 of 150
-DT1 lost, SYNTHETIC). Applying the fix elsewhere, and reporting it upstream, is an owner
-decision.
+**Other profiles:** at C4B every other profile, FP1 included, kept the defect, for text messages too; a retry that repeats the
+same bytes failed the same way. [PHASE_C4C.md](PHASE_C4C.md) removes it from every M17 packet profile in the source. FP1's
+published binary is unchanged and still has it. The SDR Gateway's own decoder does not accept an end word early (both
+receivers: 0 of 150 DT1 lost, SYNTHETIC). Reporting it upstream is an owner decision.
 
 ### 3.2 Receiver rules added (`m17l_rtel.c`, no wire change)
 

@@ -3,11 +3,12 @@
 
 The production code runs unchanged: ReturnTelemetry -> RadioScheduler -> TxGate -> backend.transmit. Only physical I/O is
 replaced: a recording backend, a fake pyadi-iio device, a virtual DM32, or (where a RadioFoundry tree and a C compiler
-exist) the radios' own firmware code as a host process (tools/rc23/fw_rx.py). CI has no such tree: those tests are skipped
-there and say so."""
+exist) the radios' own firmware code as a host process (tools/rc23/fw_rx.py). Without the tree those tests are skipped and say so;
+CI runs them in the messenger-ui job, which prepares one."""
 from __future__ import annotations
 
 import asyncio
+import os
 import random
 import sys
 import time
@@ -31,7 +32,8 @@ import gws1_handheld  # noqa: E402
 
 W0 = 1_800_000_000.0
 KIND = {vdata.LOCATION: "d1", devtel.VD_TYPE_PROPOSED: "dt1", gws1.VD_TYPE_PROPOSED: "gws1"}
-needs_tree = pytest.mark.skipif(bool(fw_rx.available()), reason=f"firmware code not run: {fw_rx.available()}")
+# M17LINK_REQUIRE_FW=1 (the CI job that has the tree): a missing tree fails these tests instead of skipping them
+needs_tree = pytest.mark.skipif(bool(fw_rx.available()) and os.environ.get("M17LINK_REQUIRE_FW") != "1", reason=f"firmware code not run: {fw_rx.available()}")
 
 
 class Clock:

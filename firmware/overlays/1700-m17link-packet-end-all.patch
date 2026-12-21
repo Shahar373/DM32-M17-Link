@@ -1,0 +1,288 @@
+--- a/core/m17/m17_air.c
++++ b/core/m17/m17_air.c
+@@ -342,12 +342,10 @@
+ 			if (!packet_slot(rx, f))
+ 				return 0;
+ 			if (!end_word_at(f, M17_SYNC_SYMS)) {
+-#if !M17L_RC23_GWS1
+-				m17_rx_packet_end(rx);
+-#endif
+-				// RC2.3 C4B (overlay 1699): the frame's last symbols and the start of the real marker can read as
+-				// one end word a few symbols early, inside the slot window (two last +3 symbols are enough). Not
+-				// the marker, but no reason to lose the packet: the real one follows, or the window closes
++				// DM32-M17-Link (overlays 1699, 1700): the frame's last symbols and the start of the real marker
++				// can read as one end word a few symbols early, inside the slot window (two last +3 symbols are
++				// enough). Not the marker, but no reason to lose the packet: the real one follows, or the window
++				// closes
+ 				return 0;
+ 			}
+ 			if (rx->pkt_phase == M17_PKT_ONE && !give_packet(rx))
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -3296,12 +3296,7 @@
+ uiSimRC23GWHe: $(RC23_SIM_DEPS)
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
+ 		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 $(RC21_FLAGS) $(RC23GW_FLAGS) -DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1 $(DEVDIAG_UI) $(ROLE_SRC) $(RC21_SRC) $(RC23_SRC) -lm
+-# RC2.3 C4B (overlay 1699): the packet receiver as the m17link-rc23-c4 image builds it
+-m17PacketRxRC23Test: m17PacketRxTest.c $(M17ENG) $(CORE)/air/air_softmodem.c
+-	$(CC) $(CFLAGS) -DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 -DM17L_RC23_GWS1=1 -I$(ROOT)/hal -Wshadow -o $@ $^ -lm
+-
+-run-m17l-rc23gw: uiSimRC23GW uiSimRC23GWHe m17PacketRxRC23Test
+-	./m17PacketRxRC23Test
++run-m17l-rc23gw: uiSimRC23GW uiSimRC23GWHe
+ 	@mkdir -p out/m17g
+ 	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_none.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 7 expect:screen=m17t-peer expect:shows=None_received expect:shows=unverified expect:hides=Connected expect:m17a_gws1=0 expect:m17a_sends=0" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
+ 	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_ok.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:gws1,4X1ABC,155428784980,1 ok 4 7 expect:screen=m17t-peer expect:shows=Connected expect:shows=OK expect:shows=Online expect:shows=Fixed_(typed_in) expect:m17a_gws1=1 expect:m17a_sends=0 expect:m17a_tx_sent=0" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
+--- a/tests/host/m17PacketRxTest.c
++++ b/tests/host/m17PacketRxTest.c
+@@ -273,27 +273,6 @@
+ 	CHECK(r.delivered == 0 && r.rx.pkt_stats.crc_ok == 0 && r.rx.pkt_stats.crc_fail == 0);
+ }
+ 
+-#if M17L_RC23_GWS1
+-// RC2.3 C4B: a one-frame packet whose last two symbols are +3 +3 reads as an end word two symbols early
+-static void test_early_end_word(void)
+-{
+-	receiver_t r;
+-	packet_t p;
+-	unsigned early = 0;
+-
+-	for (unsigned i = 0; i < 400; i++) {
+-		begin(&r);
+-		make_packet(&p, 22, M17_ADDR_AB1CD + i);
+-		const uint8_t *last = frame(&p, 2);
+-
+-		early += air_sym_get(last, M17_FRAME_SYMS - 2) == 1 && air_sym_get(last, M17_FRAME_SYMS - 1) == 1;
+-		feed(&r, p.air, p.nframes);
+-		expect_packet(&r, &p, 22, M17_ADDR_AB1CD + i, 1);
+-	}
+-	CHECK(early > 0);
+-}
+-#endif
+-
+ static void test_sequence(void)
+ {
+ 	receiver_t r;
+@@ -468,6 +447,210 @@
+ }
+ 
+ // 40 ms ± the copy-clock allowance in m17_air.c (M17_PACKET_CLOCK_US).
++// DM32-M17-Link (overlay 1700): a one-frame packet whose last two symbols are +3 +3 reads as an end word two symbols
++// early. That is not the end marker, and no reason to lose the packet: the real one follows
++static uint32_t rnd_state;
++
++static uint8_t rnd8(void)
++{
++	rnd_state ^= rnd_state << 13;
++	rnd_state ^= rnd_state >> 17;
++	rnd_state ^= rnd_state << 5;
++	return (uint8_t)(rnd_state >> 9);
++}
++
++static void make_typed(packet_t *p, uint8_t type, const uint8_t *data, uint16_t len)
++{
++	m17_engine_cfg_t cfg = { .own = M17_ADDR_AB1CD, .dst = M17_ADDR_BROADCAST, .can = 5, .tx_kind = M17_TX_PACKET };
++	m17_engine_t tx;
++
++	memmove(p->data, data, len);
++	m17_engine_init(&tx, &cfg, NULL, NULL);
++	CHECK(m17_engine_tx_start(&tx, type, p->data, len));
++	p->nframes = m17_engine_tx_read(&tx, p->air, sizeof p->air) / FRAME_BYTES;
++}
++
++static bool early_end(packet_t *p)
++{
++	const uint8_t *last = frame(p, p->nframes - 2u);
++
++	return air_sym_get(last, M17_FRAME_SYMS - 2) == 1 && air_sym_get(last, M17_FRAME_SYMS - 1) == 1;
++}
++
++static bool got(const receiver_t *r, const packet_t *p, uint8_t type, uint16_t len)
++{
++	return r->len == len + 1 && r->bytes[0] == type && memcmp(r->bytes + 1, p->data, len) == 0;
++}
++
++// Random M17Link messages (magic, type, flags 0, id, length, body) and text of the given size. Every loss that is
++// left must be the other known one: a false PACKET sync near the frame's end, which the FEC limit rejects
++static void sweep(uint8_t type, int vd, uint16_t len, unsigned n, unsigned want_early, unsigned max_rejected)
++{
++	receiver_t r;
++	packet_t p;
++	uint8_t d[M17_PACKET_MAX_BYTES - 3];
++	unsigned early = 0, rejected = 0;
++
++	rnd_state = 0x4D313700u + len + (unsigned)(vd + 1) * 4096u;
++	begin(&r);
++	for (unsigned i = 0; i < n; i++) {
++		unsigned before = r.delivered;
++		uint32_t rej = r.rx.pkt_stats.fec_reject;
++
++		for (uint16_t k = 0; k < len; k++)
++			d[k] = rnd8();
++		if (vd >= 0) {
++			d[0] = 0xD1;
++			d[1] = (uint8_t)vd;
++			d[2] = 0;
++			d[5] = (uint8_t)(len - 8);
++		}
++		make_typed(&p, type, d, len);
++		early += early_end(&p);
++		feed(&r, p.air, p.nframes);	// back to back: one receiver for all of them
++		if (r.delivered == before) {
++			CHECK(r.rx.pkt_stats.fec_reject > rej);
++			rejected++;
++			continue;
++		}
++		CHECK(r.delivered == before + 1 && got(&r, &p, type, len));
++	}
++	CHECK(early >= want_early && rejected <= max_rejected);
++	CHECK(r.rx.pkt_stats.crc_fail == 0);
++}
++
++static void test_early_end_word(void)
++{
++	// Reports the Gateway really builds, lost before the fix (docs/rc2-3/PHASE_C4B.md)
++	static const uint8_t dt1[][20] = {
++		{ 0xd1, 0x09, 0x00, 0x6b, 0x0e, 0x0c, 0x2f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xc0, 0x00, 0x00, 0x0c, 0x3b, 0xb2, 0xf7, 0xc5 },
++		{ 0xd1, 0x09, 0x00, 0xf9, 0xec, 0x0c, 0x2f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xc0, 0x00, 0x00, 0x0c, 0x38, 0x6c, 0x14, 0xf8 },
++	};
++	receiver_t r;
++	packet_t p;
++
++	for (unsigned i = 0; i < 2; i++) {
++		begin(&r);
++		make_typed(&p, 0, dt1[i], 20);
++		CHECK(early_end(&p));
++		feed(&r, p.air, p.nframes);
++		CHECK(r.delivered == 1 && got(&r, &p, 0, 20));
++	}
++	sweep(0, 9, 20, 2000, 50, 2);			// DT1
++	sweep(0, 2, 20, 2000, 0, 2);			// D1
++	sweep(0, 10, 14, 1000, 0, 0);			// GWS1
++	sweep(0, 3, 11, 1000, 0, 0);			// a receipt
++	for (uint16_t len = 1; len <= 21; len += 2)
++		sweep(TYPE_SMS, -1, len, 300, 0, 3);	// short text
++	sweep(TYPE_SMS, -1, 22, 2000, 50, 20);
++	sweep(TYPE_SMS, -1, 23, 500, 0, 5);		// two frames
++	sweep(TYPE_SMS, -1, 47, 500, 0, 5);
++	sweep(TYPE_SMS, -1, 60, 500, 0, 10);		// three
++	sweep(TYPE_SMS, -1, 200, 300, 0, 15);		// nine
++}
++
++// Waiting on after the false marker: no delivery without the real one, and the next packet is not lost
++static void test_early_end_word_recovery(void)
++{
++	receiver_t r;
++	packet_t bad, next;
++	uint8_t d[20], end[FRAME_BYTES];
++
++	rnd_state = 77;
++	do {
++		for (unsigned k = 0; k < sizeof d; k++)
++			d[k] = rnd8();
++		make_typed(&bad, 0, d, sizeof d);
++	} while (!early_end(&bad));
++	make_packet(&next, 18, M17_ADDR_AB1CD + 1);
++
++	for (unsigned c = 0; c < 6; c++) {
++		begin(&r);
++		feed(&r, bad.air, 3);
++		memcpy(end, frame(&bad, 3), sizeof end);
++		if (c == 1)
++			memset(end + 2, 0x99, sizeof end - 2);	// cut off right after the word that looks early
++		else if (c == 2)
++			end[2] ^= 0xff;				// the real marker's second word is broken
++		else if (c == 3)
++			slip(&r, 3500);				// too late
++		else if (c == 4)
++			slip(&r, -3500);			// early, but the marker repeats its word and a later one is in time
++		if (c != 0)					// 0: no marker at all
++			feed(&r, end, c == 5 ? 0 : 1);
++		if (c == 5)
++			r.t_us += 40000;			// 5: one frame of silence instead of it
++		CHECK(r.delivered == 0 && r.rx.pkt_stats.crc_ok == 0);
++		feed(&r, next.air, next.nframes);
++		expect_packet(&r, &next, 18, M17_ADDR_AB1CD + 1, c == 4 ? 2 : 1);
++		CHECK(r.rx.pkt_phase == M17_PKT_NONE && r.rx.pkt_stats.crc_fail == 0);
++	}
++
++	// Truncated inside the payload frame, then a valid packet
++	for (unsigned cut = 0; cut < FRAME_BYTES; cut += 12) {
++		begin(&r);
++		feed(&r, bad.air, 2);
++		memset(end, 0x99, sizeof end);
++		memcpy(end, frame(&bad, 2), cut);
++		feed(&r, end, 1);
++		CHECK(r.delivered == 0);
++		feed(&r, next.air, next.nframes);
++		expect_packet(&r, &next, 18, M17_ADDR_AB1CD + 1, 1);
++	}
++
++	// A bad packet CRC is refused at the real marker, not delivered at the early one
++	begin(&r);
++	make_typed(&bad, 0, d, sizeof d);
++	uint8_t data[M17_PACKET_FRAME_BYTES], fn, vb;
++	bool last;
++	unsigned checked = 0;
++
++	for (unsigned bit = 0; bit < 160; bit++) {
++		make_typed(&bad, 0, d, sizeof d);
++		CHECK(m17_packet_decode(frame(&bad, 2) + 2, &r.rx.work, data, &fn, &last, &vb) == 0 && last);
++		data[bit / 8] ^= (uint8_t)(1u << (bit % 8));
++		m17_packet_encode(data, fn, last, vb, frame(&bad, 2) + 2);
++		begin(&r);
++		feed(&r, bad.air, bad.nframes);
++		CHECK(r.delivered == 0 && r.rx.pkt_stats.crc_ok == 0);
++		checked += early_end(&bad) && r.rx.pkt_stats.crc_fail == 1;
++	}
++	CHECK(checked > 0);
++}
++
++// Random symbol errors: what is delivered is right, and most of it is
++static void test_early_end_word_impaired(void)
++{
++	receiver_t r;
++	packet_t p;
++	uint8_t d[20], idle[FRAME_BYTES];
++	unsigned ok = 0, early = 0;
++
++	memset(idle, 0x99, sizeof idle);
++
++	rnd_state = 4711;
++	begin(&r);
++	for (unsigned i = 0; i < 1000; i++) {
++		unsigned before = r.delivered;
++
++		for (unsigned k = 0; k < sizeof d; k++)
++			d[k] = rnd8();
++		make_typed(&p, 0, d, sizeof d);
++		early += early_end(&p);
++		for (unsigned at = 0; at < p.nframes * FRAME_BYTES; at++)
++			if (rnd8() < 5)				// about 2 % of the bytes, one symbol each
++				p.air[at] ^= (uint8_t)(1u << (rnd8() & 7));
++		feed(&r, p.air, p.nframes);
++		feed(&r, idle, 1);	// a marker whose first word was hit is confirmed by a later one, some symbols on
++		CHECK(r.delivered <= before + 1);
++		if (r.delivered > before) {
++			CHECK(got(&r, &p, 0, sizeof d));
++			ok++;
++		}
++	}
++	CHECK(early > 30 && ok > 920);
++}
++
+ static void test_clock_slip(void)
+ {
+ 	static const struct {
+@@ -641,9 +824,9 @@
+ 	test_encrypted_discarded();
+ 	test_bad_crc_and_can();
+ 	test_eot_word();
+-#if M17L_RC23_GWS1
+ 	test_early_end_word();
+-#endif
++	test_early_end_word_recovery();
++	test_early_end_word_impaired();
+ 	test_sequence();
+ 	test_interleave();
+ 	test_fec_limit();

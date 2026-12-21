@@ -758,6 +758,10 @@ jobs:
         run: firmware/scripts/fetch_radiofoundry.sh
       - name: Our sources and every overlay into the tree (nothing built)
         run: firmware/scripts/build_profiles.sh --prepare
+      - name: M17 packet receiver regression (RC2.3 C4C, overlay 1700; independent of every feature switch)
+        run: |
+          make -C firmware/_work/pr/tests/host m17PacketRxTest
+          cd firmware/_work/pr/tests/host && ./m17PacketRxTest
       - name: View model tests (ASan + UBSan, long store, -O2) and the 44 simulator flows in English and Hebrew
         env:
           M17LINK_REQUIRE_SIM: "1"
@@ -777,6 +781,14 @@ jobs:
           git fetch -q --depth 1 origin "$(python -c "import json,sys; sys.path.insert(0,'tests/preview'); import rc1_kit_fixtures as f; print(json.load(open(f.evidence_path()))['source']['commit'])")"
           python -m pytest -q -p no:cacheprovider -rs tests/preview
           make -C firmware/_work/pr/tests/host run-m17l-rc1 run-m17l-atest run-m17l-devdiag run-m17l-devdiag-ui run-m17l-next
+      - name: Return telemetry and receive metadata through the firmware's own code (RC2.3 C4B / C5; host process, no radio)
+        env:
+          M17LINK_FW_TREE: ${{ github.workspace }}/firmware/_work/pr
+          M17LINK_REQUIRE_FW: "1"
+        run: |
+          pip install -r gateway/requirements.txt -r sdr/requirements.txt httpx websockets
+          cmake -S . -B build && cmake --build build --target m17link_core
+          python -m pytest -q -p no:cacheprovider -rs gateway/tests/integration/test_rc23_c4b.py -k "firmware or end_marker"
       - name: "Combined stability campaign, short (Phase 27A; seeded, ASan + UBSan simulator; the long campaign runs in long.yml)"
         run: |
           make -s -B -C firmware/_work/pr/tests/host SANITIZE=1 uiSimRC1
