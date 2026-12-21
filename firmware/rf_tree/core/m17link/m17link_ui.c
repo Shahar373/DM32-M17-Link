@@ -27,6 +27,9 @@
 #include "radio/radio_m17.h"
 #endif
 #include "../../m17link_apps/m17l_rf_apps.h"
+#if CONFIG_M17LINK_RC23_TX
+#include "m17link/m17link_rc23_ui.h"
+#endif
 #if CONFIG_M17LINK_HEBREW
 #include "ui/m17h_text.h"
 // Hebrew messages keep their letters on screen (core/ui/m17h_text.h); without it they show as '?'
@@ -188,7 +191,9 @@ static void age_text(sbuf_t *b, uint32_t at_ms)
 }
 
 // ======================= compose state =======================
-static uint64_t c_dst = BCAST;
+static uint64_t c_dst;				// 0: not chosen yet, Send asks for it (FP2, F-07); BCAST only when chosen
+static bool c_private;				// the text was written while one station was the destination
+static bool c_all_ok;				// Send to Everyone was selected once for such a text: a second one sends
 static char c_text[M17L_MSGR_TEXT + 1];		// UTF-8
 static char c_edit[UI_MSG_TEXT_MAX + 1];		// the editor's display text
 static char c_dst_edit[12];
@@ -213,6 +218,7 @@ static void input_open(void);
 // radio turns off: nothing is written to flash
 static uint64_t d_dst;
 static char d_text[M17L_MSGR_TEXT + 1];
+static bool d_private;				// c_private of the draft
 static bool c_discard_ok;			// Discard was selected once: a second Select discards
 static void draft_restore(void);
 #endif
@@ -221,11 +227,13 @@ static void compose_open(uint64_t dst, const char *utf8)
 {
 	m17l_apps_t *a = apps();
 	c_dst = dst;
+	c_private = c_all_ok = false;
 	str_copy(c_text, sizeof c_text, utf8 != NULL ? utf8 : "");
 #if CONFIG_M17LINK_MSG_UX
 	c_discard_ok = false;		// a Discard selected on an earlier visit asks again
 	if (c_text[0] == '\0' && d_text[0] != '\0' && d_dst == dst) {
 		draft_restore();
+		c_private = d_private;
 		ui_toast(TR(M17A_TOAST_DRAFT, "Draft restored"));
 	}
 #endif
@@ -265,6 +273,27 @@ static void text_kept(void)
 	ui_dirty();
 }
 
+// The operator chose another destination in Write. The draft goes with the text, so Write for the old destination
+// does not bring it back there; a text written for one station asks once more before it goes to everyone (co_select)
+static void dst_set(uint64_t d)
+{
+	if (d == c_dst)
+		return;
+#if CONFIG_M17LINK_MSG_UX
+	bool draft = d_text[0] != '\0' && c_text[0] != '\0' && d_dst == c_dst;
+#endif
+	if (c_text[0] != '\0' && c_dst != 0 && c_dst != BCAST)
+		c_private = true;
+	c_dst = d;
+	c_all_ok = c_long_ok = false;
+#if CONFIG_M17LINK_MSG_UX
+	if (draft) {
+		d_dst = d;
+		d_private = c_private;
+	}
+#endif
+}
+
 static void dst_kept(void)
 {
 	uint64_t d;
@@ -275,7 +304,7 @@ static void dst_kept(void)
 	if (to_for == 1)
 		lt_peer = d;
 	else
-		c_dst = d;
+		dst_set(d);
 	ui_pop();	// the picker
 	ui_dirty();
 }
@@ -288,7 +317,7 @@ static void dst_kept(void)
 // one pop-up. Only the UI task touches it (ui_m17a_tick and the screens)
 #define NT_MAX		8
 #define NT_SAME_MS	10000u
-enum { NT_MSG, NT_DELIVERED, NT_FAILED, NT_BATTERY, NT_HOST_ON, NT_HOST_OFF, NT_XFER, NT_XFER_END };
+enum { NT_MSG, NT_DELIVERED, NT_FAILED, NT_UNSURE, NT_BATTERY, NT_HOST_ON, NT_HOST_OFF, NT_XFER, NT_XFER_END };
 typedef struct {
 	uint32_t at_ms;
 	uint64_t peer;		// the station, 0 none
@@ -326,6 +355,7 @@ static const char *nt_word(uint8_t kind)
 	case NT_MSG: return TR(M17A_NT_MSG, "Message from ");
 	case NT_DELIVERED: return TR(M17A_NT_DELIVERED, "Delivered to ");
 	case NT_FAILED: return TR(M17A_NT_FAILED, "Not sent to ");
+	case NT_UNSURE: return TR(M17A_NT_UNSURE, "Delivery not confirmed: ");
 	case NT_BATTERY: return TR(M17A_NT_BATTERY, "Battery low");
 	case NT_HOST_ON: return TR(M17A_NT_HOST_ON, "Computer connected");
 	case NT_HOST_OFF: return TR(M17A_NT_HOST_OFF, "Computer disconnected");
@@ -385,7 +415,7 @@ static void nt_item(uint16_t i, ui_item_t *it)
 	uint32_t s = (hal_millis() - n->at_ms) / 1000u;
 	sb_u32(&b, s < 60 ? s : s < 3600 ? s / 60u : s / 3600u, 1);
 	sb_chr(&b, s < 60 ? 's' : s < 3600 ? 'm' : 'h');
-	if (n->kind == NT_FAILED || n->kind == NT_BATTERY)
+	if (n->kind == NT_FAILED || n->kind == NT_UNSURE || n->kind == NT_BATTERY)
 		it->flags |= UI_ITEM_WARN;
 }
 
@@ -395,7 +425,8 @@ static void nt_select(uint16_t i, bool hold)
 	if (i >= nt_n) {
 		nt_n = nt_new = 0;
 		ui_toast(TR(M17A_NT_CLEARED, "List cleared"));
-	} else if (nt[i].kind == NT_MSG || nt[i].kind == NT_DELIVERED || nt[i].kind == NT_FAILED) {
+	} else if (nt[i].kind == NT_MSG || nt[i].kind == NT_DELIVERED || nt[i].kind == NT_FAILED ||
+		   nt[i].kind == NT_UNSURE) {
 		ui_pop();	// back to the messages, where the inbox and Sent are
 		return;
 	}
@@ -1037,8 +1068,8 @@ static void ms_select(uint16_t i, bool hold)
 	if (a == NULL)
 		return;
 	switch (i) {
-	case MS_WRITE: compose_open(BCAST, ""); return;
-	case MS_QUICK: c_dst = BCAST; c_text[0] = '\0'; QK_FOR_MESSAGE(); ui_push(SCR_M17A_QUICK, 0); return;
+	case MS_WRITE: compose_open(0, ""); return;
+	case MS_QUICK: c_dst = 0; c_text[0] = '\0'; QK_FOR_MESSAGE(); ui_push(SCR_M17A_QUICK, 0); return;
 	case MS_SENT: ui_push(SCR_M17A_SENT, 0); return;
 	case MS_STATIONS: ui_push(SCR_M17A_STATIONS, 0); return;
 	case MS_SETTINGS: ui_push(SCR_M17A_SET, 0); return;
@@ -1711,7 +1742,10 @@ static void co_item(uint16_t i, ui_item_t *it)
 	case CO_TO:
 		str_copy(it->label, sizeof it->label, TR(M17A_ROW_TO, "To"));
 		m17l_addr_text(c_dst, call);
-		str_copy(it->value, sizeof it->value, c_dst == BCAST ? TR(M17A_EVERYONE, "Everyone") : call);
+		str_copy(it->value, sizeof it->value, c_dst == 0 ? TR(M17A_TO_CHOOSE, "Choose") :
+			c_dst == BCAST ? TR(M17A_EVERYONE, "Everyone") : call);
+		if (c_dst == 0)
+			it->flags |= UI_ITEM_WARN;
 		break;
 	case CO_TEXT:
 		str_copy(it->label, sizeof it->label, TR(M17A_ROW_TEXT, "Text"));
@@ -1732,7 +1766,7 @@ static void co_item(uint16_t i, ui_item_t *it)
 		break;
 	case CO_RECEIPT:
 		str_copy(it->label, sizeof it->label, TR(M17A_ROW_RECEIPT, "Ask for a receipt"));
-		str_copy(it->value, sizeof it->value, c_dst == BCAST ? "-" : a != NULL && a->msgr.set.ask_receipt ?
+		str_copy(it->value, sizeof it->value, c_dst == BCAST || c_dst == 0 ? "-" : a != NULL && a->msgr.set.ask_receipt ?
 			TR(M17A_VALUE_YES, "Yes") : TR(M17A_VALUE_NO, "No"));
 		break;
 #if CONFIG_M17LINK_MSG_UX
@@ -1771,6 +1805,8 @@ static void co_select(uint16_t i, bool hold)
 	}
 	c_discard_ok = false;
 #endif
+	if (i != CO_SEND)
+		c_all_ok = false;
 	switch (i) {
 	case CO_TO: to_for = 0; ui_push(SCR_M17A_TO, 0); return;
 	case CO_TEXT:
@@ -1798,6 +1834,17 @@ static void co_select(uint16_t i, bool hold)
 	}
 	if (a->ops.own(a->ops.ctx) == 0) {
 		ui_toast(TR(M17A_TOAST_NOT_M17, "Needs an M17 channel and your callsign"));
+		return;
+	}
+	if (c_dst == 0) {
+		to_for = 0;
+		ui_push(SCR_M17A_TO, 0);
+		ui_toast(TR(M17A_TOAST_NEED_TO, "Choose who gets it first"));
+		return;
+	}
+	if (c_dst == BCAST && c_private && !c_all_ok) {
+		c_all_ok = true;
+		ui_toast(TR(M17A_TOAST_ALL_ASK, "Written for one station. Select Send again to send it to Everyone"));
 		return;
 	}
 	// Over the VD limit (80 bytes; only with the long store): plain M17 SMS, which cannot ask for a receipt. Never
@@ -2064,6 +2111,15 @@ static void in_line(const font_t *f, int x_left, int x_right, int y, uint8_t fro
 		gfx_fill(cx < x_left ? x_left : cx > x_right - 2 ? x_right - 2 : cx, y, 2, f->h, ui_col.focus);
 }
 
+// One part of the counter line: its spaces at the end become the gap, on the right in every language
+static int in_part(const font_t *f, int x, int y, char *t, color_t col)
+{
+	size_t n = strlen(t);
+	while (n > 0 && t[n - 1] == ' ')
+		t[--n] = '\0';
+	return gfx_text(f, x, y, t, col) + gfx_text_width(f, "  ");
+}
+
 static void in_draw(void)
 {
 	const ui_layout_t *L = &ui_layout;
@@ -2087,7 +2143,7 @@ static void in_draw(void)
 	} else {
 		sb_str(&b, TR(M17A_IN_LABEL_TO, "To: "));
 		m17l_addr_text(c_dst, call);
-		sb_str(&b, c_dst == BCAST ? TR(M17A_EVERYONE, "Everyone") : call);
+		sb_str(&b, c_dst == 0 ? TR(M17A_TO_CHOOSE, "Choose") : c_dst == BCAST ? TR(M17A_EVERYONE, "Everyone") : call);
 	}
 	gfx_text(f, 4, y, t, ui_col.dim);
 	y += f->h + 2;
@@ -2143,18 +2199,24 @@ static void in_draw(void)
 		gfx_text(f, 4, y, t, ui_col.dim);
 	}
 	y += f->h + 2;
-	// Bytes used of the budget, bytes left and lines: a Hebrew letter takes two
+	// Bytes used of the budget, bytes left and lines: a Hebrew letter takes two. Each is drawn by itself: in one
+	// string the right-to-left order would put a number beside the wrong word (FP2, F-15)
+	color_t col = in_ed.cap - in_ed.len < 2 ? ui_col.warn : ui_col.dim;
 	sb_init(&b, t, sizeof t);
 	sb_u32(&b, in_ed.len, 1);
 	sb_chr(&b, '/');
 	sb_u32(&b, in_ed.cap, 1);
 	sb_str(&b, TR(M17A_IN_UNIT_BYTES, " B  "));
+	int nx = in_part(f, 4, y, t, col);
+	sb_init(&b, t, sizeof t);
 	sb_u32(&b, (uint32_t)(in_ed.cap - in_ed.len), 1);
 	sb_str(&b, TR(M17A_IN_UNIT_LEFT, " left  "));
+	nx = in_part(f, nx, y, t, col);
+	sb_init(&b, t, sizeof t);
 	uint8_t shown = in_ed.len ? lines : 0;
 	sb_u32(&b, shown, 1);
 	sb_str(&b, shown == 1 ? TR(M17A_IN_UNIT_LINE, " line") : TR(M17A_IN_UNIT_LINES, " lines"));
-	gfx_text(f, 4, y, t, in_ed.cap - in_ed.len < 2 ? ui_col.warn : ui_col.dim);
+	gfx_text(f, nx, y, t, col);
 #if CONFIG_M17LINK_MSG_V2
 	if (IN_SEARCH())
 		ui_draw_hint(TR(M17A_IN_HINT_SEARCH, "OK search  Back del  # lang"), false);
@@ -2227,6 +2289,7 @@ static bool in_key(const input_event_t *ev)
 			str_copy(c_text, sizeof c_text, in_ed.buf);
 #if CONFIG_M17LINK_MSG_UX
 			d_dst = c_dst;
+			d_private = c_private;
 			str_copy(d_text, sizeof d_text, c_text);	// empty: no draft
 #endif
 			ui_pop();
@@ -2249,6 +2312,7 @@ static bool in_key(const input_event_t *ev)
 	// reply being edited is not a draft. An open character is kept as typed; restoring finishes the words
 	if (!IN_QUICK() && !IN_SEARCH() && ui_frame()->scr == SCR_M17A_INPUT) {
 		d_dst = c_dst;
+		d_private = c_private;
 		str_copy(d_text, sizeof d_text, in_ed.buf);
 	}
 #endif
@@ -2291,9 +2355,10 @@ static void to_build(void)
 	}
 }
 
+// The list is made when the picker opens and stays: a message that comes in meanwhile must not move another station
+// under the row the operator is about to select (FP2, F-07)
 static uint16_t to_count(void)
 {
-	to_build();
 	return (uint16_t)(to_n + 1u);
 }
 
@@ -2319,13 +2384,14 @@ static void to_select(uint16_t i, bool hold)
 	if (to_for == 1)
 		lt_peer = to_list[i];
 	else
-		c_dst = to_list[i];
+		dst_set(to_list[i]);
 	ui_pop();
 }
 
 const ui_scr_def_t m17a_to_screen = {
 	.name = "m17a-to", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_TO, "Send to"),
 	.hint = TRN(HINT_BACK, "Back"), .count = to_count, .item = to_item, .select = to_select,
+	.enter = to_build,
 };
 
 // ======================= quick messages =======================
@@ -2593,10 +2659,15 @@ const ui_scr_def_t m17a_stations_screen = {
 // last until power-off.
 // Post-RC1 (CONFIG_M17LINK_POSREP): automatic position reports, right under "Share my position", which they need. Both
 // rows are off at every power-up and never stored (m17l_apps.h)
+// FP2 (F-03, CONFIG_M17LINK_RC23_TX): RC2.3's Location sharing is the only sharing state. The first row shows what it
+// really does and opens its page; the older automatic report's two rows are not there (m17l_apps.c keeps it off)
 enum {
 	SE_LOC,
 #if CONFIG_M17LINK_POSREP
-	SE_AUTO, SE_MOVE, SE_ACC, SE_SEND,
+#if !CONFIG_M17LINK_RC23_TX
+	SE_AUTO, SE_MOVE,
+#endif
+	SE_ACC, SE_SEND,
 #endif
 	SE_BAT, SE_RECEIPTS, SE_ASK, SE_ROUTE,
 #if CONFIG_M17LINK_INPUT
@@ -2615,8 +2686,31 @@ static void set_item(uint16_t i, ui_item_t *it)
 	if (a == NULL)
 		return;
 	switch (i) {
-	case SE_LOC: str_copy(it->label, sizeof it->label, TR(M17A_SET_LOC, "Share my position")); v = a->msgr.set.share_location; break;
+	case SE_LOC:
+		str_copy(it->label, sizeof it->label, TR(M17A_SET_LOC, "Share my position"));
+#if CONFIG_M17LINK_RC23_TX
+		m17t_share_status(it);
+		return;
+#else
+		v = a->msgr.set.share_location;
+		break;
+#endif
 #if CONFIG_M17LINK_POSREP
+#if CONFIG_M17LINK_RC23_TX
+	case SE_ACC: {
+		sbuf_t b;
+		str_copy(it->label, sizeof it->label, TR(M17A_SET_ACC, "Only if accurate to"));
+		sb_init(&b, it->value, sizeof it->value);
+		if (m17l_apps_posrep_acc_m(a->pr.acc) == 0) {
+			sb_str(&b, TR(M17L_VALUE_OFF, "Off"));
+			return;
+		}
+		sb_u32(&b, m17l_apps_posrep_acc_m(a->pr.acc), 1);
+		sb_str(&b, " ");
+		sb_str(&b, TR(M17A_UNIT_M, "m"));
+		return;
+	}
+#else
 	case SE_AUTO:
 	case SE_MOVE:
 	case SE_ACC: {
@@ -2644,6 +2738,7 @@ static void set_item(uint16_t i, ui_item_t *it)
 			it->flags |= UI_ITEM_WARN;
 		return;
 	}
+#endif
 	case SE_SEND: {
 		// The operator's own request, now. The value is the answer to the last press
 		str_copy(it->label, sizeof it->label, TR(M17A_SET_SEND, "Send my location now"));
@@ -2688,18 +2783,50 @@ static void set_item(uint16_t i, ui_item_t *it)
 		it->flags |= UI_ITEM_WARN;
 }
 
+// What makes the radio send by itself is switched on only from its own keys, never by a host's injected key (FP2,
+// F-14). Switching off is always allowed
+static bool own_keys_only(bool turning_on)
+{
+	if (!turning_on || local_keys())
+		return true;
+	ui_toast(TR(M17L_TOAST_REMOTE_KEYS, "Use the radio's own keys"));
+	return false;
+}
+
 static void set_select(uint16_t i, bool hold)
 {
 	(void)hold;
 	m17l_apps_t *a = apps();
 	if (a == NULL)
 		return;
+#if CONFIG_M17LINK_RC23_TX
+	if (i == SE_LOC) {
+		ui_push(SCR_M17T_SHARE, 0);
+		return;
+	}
+#else
+	if (i == SE_LOC && !own_keys_only(!a->msgr.set.share_location))
+		return;
+#endif
+	if ((i == SE_BAT && !own_keys_only(!a->msgr.set.share_battery)) ||
+	    (i == SE_RECEIPTS && !own_keys_only(!a->msgr.set.receipts)))
+		return;
+#if CONFIG_M17LINK_POSREP
+	if (i == SE_SEND && !own_keys_only(true))
+		return;
+#if !CONFIG_M17LINK_RC23_TX
+	if ((i == SE_AUTO || i == SE_MOVE) && !own_keys_only(true))
+		return;
+#endif
+#endif
 	switch (i) {
 	case SE_LOC: a->msgr.set.share_location = !a->msgr.set.share_location; break;
 #if CONFIG_M17LINK_POSREP
+#if !CONFIG_M17LINK_RC23_TX
 	// each press steps to the next choice, back to Off after the last
 	case SE_AUTO: m17l_apps_posrep_set(a, (uint8_t)((a->pr.every + 1u) % M17L_POSREP_EVERY_N), a->pr.move); break;
 	case SE_MOVE: m17l_apps_posrep_set(a, a->pr.every, (uint8_t)((a->pr.move + 1u) % M17L_POSREP_MOVE_N)); break;
+#endif
 	case SE_ACC: m17l_apps_posrep_set_acc(a, (uint8_t)((a->pr.acc + 1u) % M17L_POSREP_ACC_N)); break;
 	case SE_SEND: (void)m17l_apps_posrep_manual(a); break;
 #endif
@@ -2722,7 +2849,10 @@ static void set_select(uint16_t i, bool hold)
 
 static const char *set_body(void)
 {
-#if CONFIG_M17LINK_POSREP
+#if CONFIG_M17LINK_RC23_TX
+	return TR(M17A_SET_BODY_RC23, "Send receipts: the radio answers messages sent to it, by itself. Battery goes with "
+		  "your own 1600 voice transmissions. Both, and location sharing, are off at power-up.");
+#elif CONFIG_M17LINK_POSREP
 	return TR(M17A_SET_BODY_AUTO, "Position, battery and receipts go inside your own 1600 voice transmissions, and "
 		  "only while on. Automatic position and When I move make the radio transmit your GPS position by itself, to "
 		  "everyone, while Share my position is on. All off at power-up.");
@@ -3272,7 +3402,7 @@ __attribute__((noinline)) static void announce(const m17l_msg_t *m, char *t, siz
 // did not already announce (VD messages; standard M17 SMS is announced by RadioFoundry's own inbox)
 void ui_m17a_tick(void)
 {
-	static uint32_t seen_vd;
+	static uint32_t seen;		// the newest received message announced: its local id only grows
 #if CONFIG_M17LINK_INPUT
 	// The open character closes when its tap time passes: draw it closed
 	if (ui_frame()->scr == SCR_M17A_INPUT && m17h_in_tick(&in_ed, hal_millis()))
@@ -3285,13 +3415,10 @@ void ui_m17a_tick(void)
 	m17l_apps_t *a = apps();
 	if (a == NULL)
 		return;
-#if CONFIG_M17LINK_MENU
-	static uint32_t seen_sms;
-	bool new_msg = a->msgr.c.rx_vd != seen_vd || a->msgr.c.rx_sms != seen_sms;
-	seen_sms = a->msgr.c.rx_sms;
-#else
-	bool new_msg = a->msgr.c.rx_vd != seen_vd;
-#endif
+	// A new entry in the inbox, not a new packet: a position, battery or receipt that comes in announces nothing, and
+	// does not announce the last text again (FP2, F-09)
+	const m17l_msg_t *newest = m17l_msgr_inbox_at(&a->msgr, 0);
+	bool new_msg = newest != NULL && (int32_t)(newest->local - seen) > 0;
 #if CONFIG_M17LINK_MSG_UX
 	static char t[72];	// "Not sent to <call>: <reason>", Hebrew two bytes a letter
 #else
@@ -3300,8 +3427,8 @@ void ui_m17a_tick(void)
 	char call[12];
 	sbuf_t b;
 	if (new_msg) {
-		const m17l_msg_t *m = m17l_msgr_inbox_at(&a->msgr, 0);
-		seen_vd = a->msgr.c.rx_vd;
+		const m17l_msg_t *m = newest;
+		seen = m->local;
 #if CONFIG_M17LINK_MENU
 		// A standard M17 SMS is announced too (Session 3, RADIO_NOTIFICATIONS.md): it came in silently, and Home
 		// kept "No new messages" until the next key
@@ -3333,19 +3460,23 @@ void ui_m17a_tick(void)
 		for (uint8_t j = 0; j < was_n; j++) {
 			if (was_local[j] != m->local || was_state[j] == m->state)
 				continue;
-			if (m->state == M17L_MSG_DELIVERED || m->state == M17L_MSG_FAILED) {
+			// Every end is told, also the ones that are not a plain "delivered" or "failed" (FP2, F-08)
+			bool unsure = m->state == M17L_MSG_UNKNOWN || m->state == M17L_MSG_REJECTED;
+			bool failed = m->state == M17L_MSG_FAILED || m->state == M17L_MSG_EXPIRED;
+			if (m->state == M17L_MSG_DELIVERED || failed || unsure) {
 				sb_init(&b, t, sizeof t);
 				m17l_addr_text(m->peer, call);
-				sb_str(&b, m->state == M17L_MSG_DELIVERED ? TR(M17A_TOAST_DELIVERED_TO, "Delivered to ") :
+				sb_str(&b, unsure ? TR(M17A_NT_UNSURE, "Delivery not confirmed: ") :
+					m->state == M17L_MSG_DELIVERED ? TR(M17A_TOAST_DELIVERED_TO, "Delivered to ") :
 					TR(M17A_TOAST_NOT_SENT_TO, "Not sent to "));
 				sb_str(&b, call);
 #if CONFIG_M17LINK_MSG_UX
-				if (m->state == M17L_MSG_FAILED && m->why != M17L_WHY_NONE) {
+				if (failed && m->why != M17L_WHY_NONE) {
 					sb_str(&b, ": ");
 					sb_str(&b, why_word(m->why));
 				}
 #endif
-				if (NOTICE(m->state == M17L_MSG_DELIVERED ? NT_DELIVERED : NT_FAILED, m->peer))
+				if (NOTICE(unsure ? NT_UNSURE : failed ? NT_FAILED : NT_DELIVERED, m->peer))
 					ui_toast(t);
 			}
 		}

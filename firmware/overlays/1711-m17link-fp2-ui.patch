@@ -1,0 +1,230 @@
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -10941,3 +10941,58 @@ msgstr "לא עדכני"
+ msgctxt "M17T_GWS_NOT_CONF"
+ msgid "Not configured"
+ msgstr "לא מוגדר"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_TO_CHOOSE"
++msgid "Choose"
++msgstr "יש לבחור"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_TOAST_NEED_TO"
++msgid "Choose who gets it first"
++msgstr "יש לבחור נמען תחילה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_TOAST_ALL_ASK"
++msgid "Written for one station. Select Send again to send it to Everyone"
++msgstr "נכתב לתחנה אחת. לשליחה לכולם יש לבחור שליחה שוב"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_NT_UNSURE"
++msgid "Delivery not confirmed: "
++msgstr "המסירה לא אושרה: "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_SET_BODY_RC23"
++msgid "Send receipts: the radio answers messages sent to it, by itself. Battery goes with your own 1600 voice transmissions. Both, and location sharing, are off at power-up."
++msgstr "שליחת אישורים: המכשיר עונה מעצמו להודעות שנשלחו אליו. הסוללה נשלחת בשידורי הקול שלך ב-1600. שניהם ושיתוף המיקום כבויים בהדלקה."
++
++#: core/m17link/m17link_m17menu.c
++msgctxt "M17L_ROW_INHIBIT"
++msgid "TX inhibit"
++msgstr "חסימת שידור"
++
++#: core/m17link/m17link_m17menu.c
++msgctxt "M17L_TOAST_INHIBIT_ON"
++msgid "TX inhibit on: no new transmission starts"
++msgstr "חסימת שידור פעילה: שידור חדש לא יתחיל"
++
++#: core/m17link/m17link_m17menu.c
++msgctxt "M17L_TOAST_INHIBIT_OFF"
++msgid "TX inhibit off"
++msgstr "חסימת שידור כבויה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_POLICY_BODY_TX"
++msgid "How often this radio reports by itself while Location sharing is on. At most 120 positions and 12 telemetry reports per hour. Defaults after every restart."
++msgstr "קצב הדיווח העצמי של המכשיר כששיתוף המיקום פועל. לכל היותר 120 מיקומים ו-12 דיווחי טלמטריה בשעה. ברירות המחדל חוזרות אחרי כל הפעלה מחדש."
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_D_LAST"
++msgid "Last report sent"
++msgstr "דיווח אחרון שנשלח"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_DEV_BODY_TX"
++msgid "Measured by this radio. Sent to the Gateway only while Location sharing is Directed and Device telemetry is on."
++msgstr "נמדד על ידי מכשיר זה. נשלח ל-Gateway רק כששיתוף המיקום מכוון אליו וטלמטריית המכשיר פועלת."
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -885,7 +885,18 @@ void ui_draw_hint(const char *text, bool toast)
+ 	}
+ 	if (left[0]) {
+ 		gfx_text_fit(f, left, w - 2 * margin - (right[0] ? rw + f->w : 0), fit, sizeof fit);
+-		gfx_text(f, margin, L->hint_y, fit, fg);
++		// DM32-M17-Link (FP2, F-15): each "key action" group is drawn by itself. In one string the right-to-left order
++		// of Hebrew ran across the groups and put a key beside another key's action
++		int x = margin;
++		for (char *g = fit, *next; g != NULL; g = next) {
++			next = strstr(g, "  ");
++			if (next != NULL)
++				*next = 0;
++			gfx_text(f, x, L->hint_y, g, fg);
++			x += gfx_text_width(f, g) + gfx_text_width(f, "  ");
++			for (next = next != NULL ? next + 2 : NULL; next != NULL && *next == ' '; next++)
++				x += gfx_text_width(f, " ");
++		}
+ 	}
+ }
+ 
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -2894,7 +2894,8 @@ run-m17l-csma-diag: m17lCsmaDiagTest m17MessageRadioDiagTest m17MessageRadioKiss
+ m17lReasonsEn m17lReasonsHe: $(M17L_SIM_DEPS)
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=4 $(M17L_DM32) $(M17R_LANG)
+ m17lReasonsHe: M17R_LANG = $(if $(UI_LANG),,-DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1)
+-M17R_SEND := ok 8 down ok ok down down down down ok
++# FP2 (F-07): Send with no destination chosen opens the picker; OK there takes Everyone, OK on Send again sends
++M17R_SEND := ok 8 down ok ok down down down down ok ok ok
+ M17R_WHY := busy identity destination config inhibit not_now mode prepare tx_failed timeout no_result refused
+ run: run-m17l-reasons
+ run-m17l-reasons: m17lReasonsEn m17lReasonsHe
+@@ -2916,7 +2917,7 @@ run-m17l-reasons: m17lReasonsEn m17lReasonsHe
+ 	UI_LANG=he ./m17lReasonsHe --geom 240x320 --out out/m17r/he_detail_busy.png --script "m17apps:fail,busy $(M17R_SEND) wait:500 down ok ok expect:screen=m17a-read expect:shows=תוצאה:" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
+ 	./m17lReasonsEn --geom 240x320 --out out/m17r/en_detail_broadcast.png --script "$(M17R_SEND) wait:500 down ok ok expect:screen=m17a-read expect:shows=Transmitted._Messages_to expect:hides=Delivered" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
+ 	UI_LANG=he ./m17lReasonsHe --geom 240x320 --out out/m17r/he_detail_broadcast.png --script "$(M17R_SEND) wait:500 down ok ok expect:screen=m17a-read expect:shows=שודרה." > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
+-	./m17lReasonsEn --geom 240x320 --out out/m17r/en_slot.png --script "m17apps:hold $(M17R_SEND) wait:300 ok ok down down down down ok expect:m17a_why=slot_busy expect:toast=Not_sent:_one_at_a_time" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
++	./m17lReasonsEn --geom 240x320 --out out/m17r/en_slot.png --script "m17apps:hold $(M17R_SEND) wait:300 ok ok down down down down ok ok ok expect:m17a_why=slot_busy expect:toast=Not_sent:_one_at_a_time" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
+ 	./m17lReasonsEn --geom 240x320 --out out/m17r/en_no_result.png --script "m17apps:hold $(M17R_SEND) wait:16000 expect:m17a_state=failed expect:m17a_why=no_result expect:toast=Not_sent_to_ALL:_no_result" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
+ .PHONY: run-m17l-reasons
+ 
+@@ -3322,3 +3323,32 @@ run-m17l-rc23gw: uiSimRC23GW uiSimRC23GWHe
+ 	./uiSimRC23GWHe --geom 240x320 --map D --out out/m17g/he_gws_peer_sig.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC m17apps:d1,4X1ABC,32.0853,34.7818,35,0,0,3,o m17apps:dt1,4X1ABC,-,-,-,-88,8,own,-,7200 m17apps:gws1,4X1ABC,155428784980,1 ok 4 7 up expect:screen=m17t-peer" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
+ 	@echo "m17l-rc23gw: 17 checked English scenes and 5 Hebrew renders, all expectations met"
+ .PHONY: run-m17l-rc23gw
++
++# Field Preview 2 (overlay 1710, docs/rc2-3/FP2_FIRMWARE_FIXES.md) on the C4 image's screens: the TX inhibit row, one
++# location sharing state, the operator's own keys, the destination of a message, the notices. SIMULATION, SYNTHETIC
++run-m17l-fp2: uiSimRC23GW uiSimRC23GWHe
++	@mkdir -p out/m17f
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/inhibit_on.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC ok 1 5 6 expect:toast=TX_inhibit_on wait:4000 expect:shows=ON back back back dlmode:m17 wait:300 expect:screen=home expect:shows=TX_inhibit" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/inhibit_paths.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC ok 4 4 down ok ok back back back wait:60000 expect:m17a_tx_sent=1 ok 1 5 6 back back back wait:900000 expect:m17a_tx_sent=1 m17apps:send,4X1ABC,hi expect:m17a_state=failed expect:m17a_why=inhibit ok 1 5 6 expect:toast=TX_inhibit_off" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/inhibit_host.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC ok 1 5 6 m17host:hostkeys 6 expect:toast=Use_the_radio wait:4000 expect:shows=ON" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/set_share.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC ok 1 5 4 down down down down ok ok expect:screen=m17t-sharing down ok ok expect:m17a_tx_armed=1 back expect:screen=m17a-settings expect:focusvalue=Directed,_Deferred:_limit" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/share_off.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC ok 4 4 down ok ok up ok back back back wait:900000 m17apps:ptt wait:3000 m17apps:unptt wait:3000 expect:m17a_locs=0 expect:m17a_tx_armed=0 expect:m17a_tx_sent=0" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/share_host.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC m17host:hostkeys ok 4 4 down ok ok expect:m17a_tx_armed=0 expect:screen=m17t-confirm expect:toast=Use_the_radio" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/receipts_host.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC m17host:hostkeys ok 1 5 4 down down down down ok down down down down ok expect:toast=Use_the_radio wait:4000 expect:focusvalue=Off" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/share_chan.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC ok 4 4 down ok ok back back back dlmode:m17 wait:60000 expect:m17a_tx_sent=1 m17apps:chan wait:900000 expect:m17a_tx_armed=0 expect:m17a_tx_sent=1 expect:shows=Sharing:_confirm" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/write_no_dst.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC ok 1 5 4 ok expect:screen=m17a-input 2 2 wait:1200 ok down down down down ok expect:screen=m17a-to expect:toast=Choose_who expect:m17a_sends=0" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/private_to_all.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC m17apps:msg,N0PEER,hello wait:100 ok 1 5 4 down down down down down ok ok expect:screen=m17a-input 2 2 wait:1200 ok expect:focusvalue=N0PEER ok expect:screen=m17a-to ok expect:focusvalue=Everyone down down down down ok expect:toast=Written_for_one expect:m17a_sends=0 ok expect:m17a_sends=1" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/draft_to_all.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC m17apps:msg,N0PEER,hello wait:100 ok 1 5 4 down down down down down ok ok expect:screen=m17a-input 2 2 wait:1200 ok ok ok expect:focusvalue=Everyone back back ok expect:m17a_sends=0" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/pick_while_rx.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC m17apps:msg,N0PEER,one wait:9000 ok 1 5 4 ok 2 2 wait:1200 ok ok expect:screen=m17a-to down m17apps:msg,4Z9XX,two wait:9000 expect:screen=m17a-to ok expect:screen=m17a-write expect:focusvalue=N0PEER" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/banner_once.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC m17apps:msg,N0PEER,hello wait:100 expect:banner=Message_from_N0PEER back wait:9000 expect:banner=none m17apps:d1,4X9OTH,32.0853,34.7818,35,1200,27000,3,3 wait:200 expect:banner=none m17apps:msg,N0PEER,second wait:100 expect:banner=Message_from_N0PEER" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/unknown_toast.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC m17apps:send,4X1ABC,hi wait:36000 expect:m17a_state=unknown expect:toast=Delivery_not_confirmed:_4X1ABC" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/pending_chan.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC m17apps:send,4X1ABC,hi wait:1000 expect:m17a_state=awaiting m17apps:chan wait:1000 expect:m17a_state=unknown expect:m17a_why=config wait:60000 expect:m17a_sends=1" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/policy.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC ok 4 5 expect:hides=Dry_run expect:shows=How_often" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/device.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC ok 4 6 expect:hides=Nothing_is_sent up expect:shows=Last_report_sent expect:hides=dry_run" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GW --geom 240x320 --map D --out out/m17f/rssi_est.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC m17apps:d1,4X1ABC,32.0853,34.7818,35,0,0,3,o m17apps:dt1,4X1ABC,-,-,-,-88,8,own,-,7200 m17apps:gws1,4X1ABC,155428784980,1 ok 4 7 up expect:shows=~-88_dBm expect:m17a_sends=0" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GWHe --geom 240x320 --map D --out out/m17f/he_editor.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC ok 1 5 4 ok 2 2 3 4 5 wait:1200 expect:screen=m17a-input" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GWHe --geom 240x320 --map D --out out/m17f/he_settings.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC ok 1 5 4 down down down down ok expect:screen=m17a-settings" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GWHe --geom 240x320 --map D --out out/m17f/he_inhibit.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC ok 1 5 6 back back back dlmode:m17 wait:4000 expect:screen=home" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	./uiSimRC23GWHe --geom 240x320 --map D --out out/m17f/he_chat.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC m17apps:msg,N0PEER,שלום_abc_12 wait:9000 ok 2 ok" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
++	@echo "m17l-fp2: 18 checked English scenes and 4 Hebrew renders, all expectations met"
++.PHONY: run-m17l-fp2
+--- a/tests/host/sim/m17l_apps_sim.c
++++ b/tests/host/sim/m17l_apps_sim.c
+@@ -44,6 +44,7 @@
+ //   m17apps:d1,<call>,<lat>,<lon>[,<alt>,<cm/s>,<cdeg>,<age_s>,<fix n|g|3|o>]   a D1 position from call, to this radio
+ //   m17apps:dt1,<call>,<pct>,<mv>,<sats>,<rssi>,<rssi_age_s>,<own|other>,<l|m|h>,<uptime_s>   a DT1 from call
+ //   m17apps:rgw,<call>               the RC2.3 Gateway set directly (the pages set it through the UI)
++//   m17apps:chan                     the radio is on another channel (FP2: the radio core's selection number moves on)
+ //   m17apps:reboot                   the apps service starts again: everything in RAM is gone, as at power-up
+ #include "m17l_rf_apps.h"
+ 
+@@ -71,6 +72,7 @@ static struct {
+ 	int32_t gps_lat, gps_lon;
+ 	uint32_t gps_ms;
+ 	unsigned locs;
++	uint32_t chan;
+ } as_sim;
+ 
+ static uint64_t as_addr(const char *c)
+@@ -85,6 +87,13 @@ static uint64_t as_addr(const char *c)
+ static uint32_t as_send(void *ctx, uint64_t dst, uint8_t type, const uint8_t *data, size_t len)
+ {
+ 	(void)ctx;
++#if CONFIG_M17LINK_RC23_TX
++	if (ml_sim.s.tx_inhibit) {	// as the glue's g_why
++		as_sim.refuse_why = M17L_WHY_INHIBIT;
++		as_sim.refused++;
++		return 0;
++	}
++#endif
+ 	if (as_sim.refuse || as_sim.done != 0) {
+ 		if (!as_sim.refuse)
+ 			as_sim.refuse_why = M17L_WHY_SLOT_BUSY;	// as the binding: one message at a time
+@@ -148,6 +157,7 @@ static bool as_result(void *ctx, uint32_t *token, bool *sent)
+ 
+ static uint64_t as_own(void *ctx) { (void)ctx; return as_sim.nocall ? 0 : as_addr("N0SIM"); }
+ static uint8_t as_why(void *ctx) { (void)ctx; return as_sim.refuse_why; }
++static uint32_t as_context(void *ctx) { (void)ctx; return (as_sim.chan + 1u) << 4; }
+ 
+ static uint8_t as_why_named(const char *name)
+ {
+@@ -228,13 +238,13 @@ static bool as_pfix(void *ctx, m17l_posrep_fix_t *o)
+ 	o->acc_m = as_sim.gps_acc != 0 ? as_sim.gps_acc : M17L_POSREP_ACC_UNKNOWN;
+ 	return true;
+ }
+-static bool as_ptx(void *ctx) { (void)ctx; return !as_sim.nocall && !as_sim.ptt && as_sim.done == 0; }
++static bool as_ptx(void *ctx) { (void)ctx; return !ml_sim.s.tx_inhibit && !as_sim.nocall && !as_sim.ptt && as_sim.done == 0; }
+ #endif
+ 
+ #if M17L_RC23
+ #if CONFIG_M17LINK_RC23_TX
+ // RC2.3 Phase C2: as the glue's rc23_tx_able (an M17 channel and an address; m17apps:nocall takes both away)
+-static bool as_rc23_able(void *ctx) { (void)ctx; return !as_sim.nocall; }
++static bool as_rc23_able(void *ctx) { (void)ctx; return !as_sim.nocall && !ml_sim.s.tx_inhibit; }
+ #endif
+ // RC2.3: the inputs the firmware glue (m17l_rf_glue.c rc23_inputs) reads from the position service, the radio view and
+ // Link Quality, here from the script's fixtures
+@@ -426,6 +436,7 @@ void m17l_rf_apps_poll(void)
+ 		o.packet_why = as_why;
+ 		o.own = as_own;
+ 		o.now_ms = as_now;
++		o.context = as_context;
+ 		o.location = as_location;
+ 		o.battery = as_battery;
+ 		o.voice_tx_1600 = as_voice;
+@@ -565,6 +576,8 @@ static bool m17apps_token(const char *arg)
+ 		 strcmp(a, "dt1") == 0 || strcmp(a, "rgw") == 0 || strcmp(a, "reboot") == 0 || strcmp(a, "gws1") == 0)
+ 		return as_rc23_token(a, call, text);
+ #endif
++	else if (strcmp(a, "chan") == 0)
++		as_sim.chan++;
+ 	else if (strcmp(a, "hold") == 0)
+ 		as_sim.hold = true;
+ 	else if (strcmp(a, "release") == 0)
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -622,6 +622,17 @@ void ui_svc_m17link_answer(bool allow)
+ 	ml_sim.s.pending = false;
+ }
+ void ui_svc_m17link_disarm(void) { ml_sim.s.armed = false; }
++#if CONFIG_M17LINK_RC23_TX
++// FP2 (overlay 1710): the TX inhibit setting, as core/m17link/m17link_rf.c asks the radio core
++bool m17link_inhibit_set(void) { return ml_sim.s.tx_inhibit; }
++bool m17link_inhibit(bool on)
++{
++	if (!on && ml_sim.host_keys)
++		return false;
++	ml_sim.s.tx_inhibit = on;
++	return true;
++}
++#endif
+ #if CONFIG_M17LINK_TX_GUARD
+ // As m17link_remote_tx_grant: refused when the keys came from a host (script "m17host:hostkeys")
+ bool ui_svc_m17link_local(void) { return !ml_sim.host_keys; }

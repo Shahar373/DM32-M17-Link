@@ -35,6 +35,9 @@
 #include "m17/m17_contact.h"
 #endif
 #include "m17link/m17link_rc23_ui.h"
+#if CONFIG_M17LINK_RC23_TX && CONFIG_M17LINK_KISS
+#include "m17link/m17link_rf.h"
+#endif
 
 void item_num_set(ui_item_t *it, uint16_t n);	// core/ui/ui_menus.c
 void ui_menus_m17a_text(char *target, uint8_t max, bool address, void (*done)(void));	// core/ui/ui_menus.c
@@ -216,6 +219,24 @@ static const char *mode_word(uint8_t m)
 	       TR(M17T_MODE_FIXED, "Fixed") : TR(M17T_MODE_ADAPTIVE, "Adaptive");
 }
 
+void m17t_share_status(ui_item_t *it)
+{
+	const m17l_rcfg_t *c = cfg();
+	sbuf_t b;
+	if (c == NULL)
+		return;
+	sb_init(&b, it->value, sizeof it->value);
+	sb_str(&b, share_word(c->sharing));
+#if CONFIG_M17LINK_RC23_TX
+	if (c->sharing != M17L_SHARE_OFF && tx_state() != M17L_RTX_ON) {
+		sb_str(&b, ", ");
+		sb_str(&b, tx_word(tx_state()));
+	}
+#endif
+	if (c->sharing != M17L_SHARE_OFF)
+		it->flags |= UI_ITEM_WARN;
+}
+
 static void l_item(uint16_t i, ui_item_t *it)
 {
 	static const tr_id_t names[L_N] = { TRN(M17T_ROW_MY_POS, "My position"), TRN(M17T_ROW_GPS, "GPS status"),
@@ -241,19 +262,7 @@ static void l_item(uint16_t i, ui_item_t *it)
 		else
 			sb_str(&b, TR(M17T_NOT_SET, "Not set"));
 		break;
-	case L_SHARE:
-		if (c != NULL) {
-			sb_str(&b, share_word(c->sharing));
-#if CONFIG_M17LINK_RC23_TX
-			if (c->sharing != M17L_SHARE_OFF && tx_state() != M17L_RTX_ON) {
-				sb_str(&b, ", ");
-				sb_str(&b, tx_word(tx_state()));
-			}
-#endif
-			if (c->sharing != M17L_SHARE_OFF)
-				it->flags |= UI_ITEM_WARN;
-		}
-		break;
+	case L_SHARE: m17t_share_status(it); break;
 	case L_POLICY:
 		if (c != NULL)
 			sb_str(&b, mode_word(c->mode));
@@ -519,6 +528,13 @@ static void k_item(uint16_t i, ui_item_t *it)
 static void k_select(uint16_t i, bool hold)
 {
 	(void)hold;
+#if CONFIG_M17LINK_RC23_TX && CONFIG_M17LINK_TX_GUARD
+	// Automatic sharing starts only at the radio's own keys, never by a host's injected key (FP2, F-14)
+	if (k_share != 0 && i == K_YES && !ui_svc_m17link_local()) {
+		ui_toast(TR(M17L_TOAST_REMOTE_KEYS, "Use the radio's own keys"));
+		return;
+	}
+#endif
 	ui_pop();	// the confirmation
 	if (i != K_YES)
 		return;
@@ -744,8 +760,13 @@ static void p_select(uint16_t i, bool hold)
 
 static const char *p_body(void)
 {
+#if CONFIG_M17LINK_RC23_TX
+	return TR(M17T_POLICY_BODY_TX, "How often this radio reports by itself while Location sharing is on. At most "
+		  "120 positions and 12 telemetry reports per hour. Defaults after every restart.");
+#else
 	return TR(M17T_POLICY_BODY, "Dry run: automatic telemetry transmission is not available in this build. At most "
 		  "120 positions and 12 telemetry reports per hour. Defaults after every restart.");
+#endif
 }
 
 const ui_scr_def_t m17t_policy_screen = {
@@ -777,7 +798,12 @@ static void d_item(uint16_t i, ui_item_t *it)
 {
 	static const tr_id_t names[D_N] = { TRN(M17T_D_BAT, "Battery"), TRN(M17T_D_MV, "Battery voltage"),
 		TRN(M17T_D_CHG, "Charging"), TRN(M17T_D_PWR, "TX power (set)"), TRN(M17T_D_GPS, "GPS"),
-		TRN(M17T_D_SATS, "Satellites"), TRN(M17T_D_UP, "Uptime"), TRN(M17T_D_SENT, "Reports sent") };
+		TRN(M17T_D_SATS, "Satellites"), TRN(M17T_D_UP, "Uptime"),
+#if CONFIG_M17LINK_RC23_TX
+		TRN(M17T_D_LAST, "Last report sent") };
+#else
+		TRN(M17T_D_SENT, "Reports sent") };
+#endif
 	m17l_apps_t *a = app();
 	sbuf_t b;
 	if (i >= D_N || a == NULL)
@@ -838,15 +864,24 @@ static void d_item(uint16_t i, ui_item_t *it)
 		break;
 	}
 	default:
+#if CONFIG_M17LINK_RC23_TX
+		last_ok(&b);
+#else
 		sb_str(&b, TR(M17T_NONE_DRY, "None (dry run)"));
 		it->flags |= UI_ITEM_DIM;
+#endif
 		break;
 	}
 }
 
 static const char *d_body(void)
 {
+#if CONFIG_M17LINK_RC23_TX
+	return TR(M17T_DEV_BODY_TX, "Measured by this radio. Sent to the Gateway only while Location sharing is Directed and "
+		  "Device telemetry is on.");
+#else
 	return TR(M17T_DEV_BODY, "Measured by this radio. Nothing is sent in this build.");
+#endif
 }
 
 const ui_scr_def_t m17t_dev_screen = {
@@ -915,6 +950,7 @@ static __attribute__((noinline)) void r_rssi(uint16_t i, ui_item_t *it, sbuf_t *
 			it->flags |= UI_ITEM_DIM;
 			return;
 		}
+		sb_chr(b, '~');		// an estimate: the receiver's dBm scale is not calibrated on this radio
 		sb_i32(b, t.lq.last.rssi_last);
 		sb_str(b, " dBm, ");
 		sb_age(b, t.now_ms - t.lq.heard_ms);
@@ -931,6 +967,7 @@ static __attribute__((noinline)) void r_rssi(uint16_t i, ui_item_t *it, sbuf_t *
 		it->flags |= UI_ITEM_DIM;
 		return;
 	}
+	sb_chr(b, '~');		// DT1 does not say how the Gateway measured it: shown as the estimate it is
 	sb_i32(b, d->rssi_dbm);
 	sb_str(b, " dBm");
 	if (d->rssi_age_s != M17L_DT1_UNKNOWN) {
@@ -1376,6 +1413,14 @@ uint8_t m17t_home_status(sbuf_t *b, bool empty)
 	uint8_t col = 0;
 	if (c == NULL)
 		return 0;
+#if CONFIG_M17LINK_RC23_TX && CONFIG_M17LINK_KISS
+	if (m17link_inhibit_set()) {	// FP2 (F-12): nothing goes out, whatever sharing says
+		sb_str(b, empty ? "" : "  ");
+		sb_str(b, TR(M17L_ROW_INHIBIT, "TX inhibit"));
+		empty = false;
+		col = 2;
+	}
+#endif
 	if (c->sharing != M17L_SHARE_OFF) {
 		if (!empty)
 			sb_str(b, "  ");
@@ -1390,7 +1435,7 @@ uint8_t m17t_home_status(sbuf_t *b, bool empty)
 #else
 		sb_str(b, TR(M17T_HOME_DRY, "Telemetry dry run"));
 #endif
-		col = 1;
+		col = col ? col : 1;
 	}
 	if (peer_new()) {
 		if (!empty)

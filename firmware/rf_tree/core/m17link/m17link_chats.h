@@ -1264,7 +1264,7 @@ static void ca_select(uint16_t i, bool hold)
 		return;
 	case CA_NEW:
 		v2_pop_actions();
-		compose_open(BCAST, "");
+		compose_open(0, "");	// the operator chooses who gets it (FP2, F-07)
 		return;
 	case CA_SEARCH:
 		input_open_search();
@@ -1281,7 +1281,7 @@ static void ca_select(uint16_t i, bool hold)
 		ui_push(SCR_M17A_CONFIRM, 0);
 		return;
 	case CA_QR:
-		c_dst = BCAST;
+		c_dst = 0;
 		ui_push(SCR_M17A_QR, 0);
 		return;
 #if M17LINK_V2_VOICE_CONCEPT
@@ -1584,7 +1584,7 @@ static const char *qr_body(void)
 	sb_init(&b, body_text, sizeof body_text);
 	sb_str(&b, TR(M17A_QR_FOR, "For: "));
 	(void)v2_who(c_dst, who, sizeof who);
-	sb_str(&b, who);
+	sb_str(&b, c_dst == 0 ? TR(M17A_TO_CHOOSE, "Choose") : who);
 	if (m17l_conv_quick_free(v2_msgr()) < 0) {
 		sb_chr(&b, '\n');
 		sb_str(&b, TR(M17A_QR_FULL, "Storage full: delete a reply to add another."));
@@ -1594,11 +1594,11 @@ static const char *qr_body(void)
 
 #if CONFIG_M17LINK_PREVIEW_MENU
 // Phase 25B (overlay 1200): the quick reply manager from the M17 screen (core/m17link/m17link_m17menu.c), set up as the
-// Chats menu's "Quick replies" row sets it up: a reply used from it is addressed to everyone, never to the station of
+// Chats menu's "Quick replies" row sets it up: a reply used from it has no destination until the operator chooses one, never the station of
 // an earlier chat, and is sent only from the editor's own confirmation, as every message is
 void m17a_open_quick_replies(void)
 {
-	c_dst = BCAST;
+	c_dst = 0;
 	ui_push(SCR_M17A_QR, 0);
 }
 #endif

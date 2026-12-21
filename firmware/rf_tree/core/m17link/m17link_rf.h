@@ -70,6 +70,10 @@ void m17link_host_cancel(void);
 // The radio refuses every TX now: settings TX inhibit, RX-only build, or channel_rx_only (radio_view_t.ch.rx_only from
 // the caller's own view copy; the UI task has one). Any task
 bool m17link_tx_inhibited(bool channel_rx_only);
+// The TX inhibit setting itself, and a request to change it (FP2, F-12; saved as every radio setting is). false: not
+// done, switching it off needs the radio's own keys
+bool m17link_inhibit_set(void);
+bool m17link_inhibit(bool on);
 bool m17link_host_select(m17link_personality_t p);	// false: not available in this build
 
 // The read-only status as view keys (Debug Link section "m17link", HTTP GET /api/view?section=m17link)

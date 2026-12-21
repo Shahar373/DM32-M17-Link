@@ -18,5 +18,6 @@ void m17t_hub_value(ui_item_t *it);
 // Home's status line: appends the telemetry words (dry run while sharing is chosen, a new peer report). The color:
 // 0 nothing added, 1 plain, 2 warning
 uint8_t m17t_home_status(sbuf_t *b, bool empty);	// empty: nothing in b yet
+void m17t_share_status(ui_item_t *it);	// a row's value: what location sharing really does now (FP2, F-03)
 #endif
 #endif

@@ -13,6 +13,7 @@
 //     7 M17 Apps & Link                   Tools > M17 Apps & Link: host link, link test, health, Remote TX
 //     8 Audio Test                        the local audio self-test (Phase 22C, CONFIG_M17LINK_AUDIO_TEST >= 1)
 //     9 Device info                       the read-only diagnostics snapshot (Phase 26A, CONFIG_M17LINK_DEVDIAG >= 1)
+//       TX inhibit        ON              the radio's TX inhibit setting (FP2, F-12): last, on when nothing may go out
 //
 // It only opens screens that exist and changes one setting the operator already has (Tools > M17 Apps & Link >
 // M17 mode) the same way, from the radio's own keys only. It sends nothing, arms nothing and starts no test. A row
@@ -34,6 +35,9 @@
 #endif
 #include "m17link/m17link_devdiag_ui.h"
 #include "m17link/m17link_role_ui.h"
+#if CONFIG_M17LINK_KISS
+#include "m17link/m17link_rf.h"
+#endif
 
 uint8_t ui_m17a_unread(void);			// core/m17link/m17link_ui.c
 void m17a_open_quick_replies(void);		// core/m17link/m17link_chats.h
@@ -43,7 +47,10 @@ void item_num_set(ui_item_t *it, uint16_t n);	// core/ui/ui_menus.c
 #define CONFIG_M17LINK_AUDIO_TEST	0
 #endif
 
-enum { MM_CHATS, MM_MODE, MM_QUICK, MM_STATIONS, MM_LINKQ, MM_MSGS, MM_APPS, MM_ATEST, MM_DIAG, MM_ROLE, MM_N };
+// The TX inhibit row (FP2, F-12): RC2.3's transmitting builds. A receive-only build transmits nothing anyway
+#define MM_INHIBIT_ROW	(CONFIG_M17LINK_RC23_TX && CONFIG_M17LINK_KISS && !CONFIG_M17LINK_RX_ONLY)
+
+enum { MM_CHATS, MM_MODE, MM_QUICK, MM_STATIONS, MM_LINKQ, MM_MSGS, MM_APPS, MM_ATEST, MM_DIAG, MM_ROLE, MM_INHIBIT, MM_N };
 
 // Whether a row is in this build
 static bool mm_built(uint8_t e)
@@ -61,6 +68,7 @@ static bool mm_built(uint8_t e)
 	case MM_ATEST: return CONFIG_M17LINK_AUDIO_TEST != 0;
 	case MM_DIAG: return M17L_DEVDIAG_MENU_ROW;
 	case MM_ROLE: return M17R_MENU_ROW;
+	case MM_INHIBIT: return MM_INHIBIT_ROW;
 	default: return true;
 	}
 }
@@ -139,6 +147,14 @@ static void mm_item(uint16_t i, ui_item_t *it)
 		break;
 	}
 #endif
+#if CONFIG_M17LINK_RC23_TX && CONFIG_M17LINK_KISS
+	case MM_INHIBIT:	// the setting itself: a receive-only channel has its own notice
+		str_copy(it->label, sizeof it->label, TR(M17L_ROW_INHIBIT, "TX inhibit"));
+		if (m17link_inhibit_set())
+			it->flags |= UI_ITEM_WARN;
+		sb_str(&b, m17link_inhibit_set() ? TR(M17L_VALUE_ON, "ON") : TR(M17L_VALUE_OFF, "Off"));
+		break;
+#endif
 	default: break;
 	}
 }
@@ -181,6 +197,19 @@ static void mm_select(uint16_t i, bool hold)
 #endif
 #if CONFIG_M17LINK_ROLE
 	case MM_ROLE: m17r_open_role(); return;
+#endif
+#if CONFIG_M17LINK_RC23_TX && CONFIG_M17LINK_KISS
+	case MM_INHIBIT: {
+		// On by any key; off only from the radio's own (the radio core refuses a host's too, m17link_tx_guard.c)
+		bool on = !m17link_inhibit_set();
+		if (!m17link_inhibit(on))
+			ui_toast(TR(M17L_TOAST_REMOTE_KEYS, "Use the radio's own keys"));
+		else
+			ui_toast(on ? TR(M17L_TOAST_INHIBIT_ON, "TX inhibit on: no new transmission starts") :
+				TR(M17L_TOAST_INHIBIT_OFF, "TX inhibit off"));
+		ui_dirty();
+		return;
+	}
 #endif
 	default: return;
 	}

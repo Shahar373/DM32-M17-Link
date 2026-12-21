@@ -550,6 +550,24 @@ bool m17link_tx_inhibited(bool channel_rx_only)
 	return CONFIG_M17LINK_RX_ONLY || set.tx_inhibit || channel_rx_only;
 }
 
+#if CONFIG_M17LINK_RC23_TX
+bool m17link_inhibit_set(void)
+{
+	return m17link_tx_inhibited(false);
+}
+
+__attribute__((noinline)) bool m17link_inhibit(bool on)
+{
+	radio_settings_t set;
+	if (!on && !ui_svc_m17link_local())
+		return false;
+	radio_get_settings(&set);
+	set.tx_inhibit = on;
+	radio_set_settings(&set);
+	return true;
+}
+#endif
+
 // Read only: what the Debug Link (view section "m17link") and the HTTP server's /api/view show. Nothing here can arm,
 // key or change the personality; that stays on the radio's keypad
 #if CONFIG_M17LINK_APPS

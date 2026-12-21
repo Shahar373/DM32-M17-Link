@@ -110,7 +110,8 @@ static void mark(void)
 	sent_before = m != NULL ? m->local : 0;
 }
 
-// Type text from Hub > 8 > Write, close it with OK and send it with Send (row 5). Returns the text sent
+// Type text from Hub > 8 > Write, close it with OK and send it with Send (row 5). FP2 (F-07): a new message has no
+// destination, so Send opens the picker; OK takes Everyone, OK on Send again sends
 static void typed_and_sent(const char *text, bool fast)
 {
 	static char script[4096];
@@ -138,7 +139,7 @@ static void typed_and_sent(const char *text, bool fast)
 		sim_save_png(p, 1);
 	}
 	CHECK(last_sent() == NULL, "\"%s\": nothing is sent while typing", text);
-	if (!sim_run("wait:1100 ok down down down down ok wait:500", err, sizeof err)) {
+	if (!sim_run("wait:1100 ok down down down down ok ok ok wait:500", err, sizeof err)) {
 		CHECK(false, "send \"%s\": %s", text, err);
 		return;
 	}
@@ -238,7 +239,7 @@ int main(int argc, char **argv)
 		keys_for("שלום", true, s, sizeof s);
 		strcat(s, " long:back");
 		run_flow("draft typed", s, "home");
-		run_flow("draft sent", "ok 8 ok down down down down ok wait:500", NULL);
+		run_flow("draft sent", "ok 8 ok down down down down ok ok ok wait:500", NULL);
 		CHECK(last_sent() != NULL && strcmp(last_sent()->text, "שלום") == 0, "draft: \"%s\"",
 			last_sent() != NULL ? last_sent()->text : "");
 		run_flow("draft ended", "ok 8 ok", "m17a-input");
@@ -247,7 +248,7 @@ int main(int argc, char **argv)
 	{
 		static char s[600] = "ok 8 ok";
 		keys_for("שלום עולם", true, s, sizeof s);
-		strcat(s, " long:quick ok down down down down ok wait:500");
+		strcat(s, " long:quick ok down down down down ok ok ok wait:500");
 		run_flow("word delete", s, NULL);
 		CHECK(last_sent() != NULL && strcmp(last_sent()->text, "שלום ") == 0, "word delete: \"%s\"",
 			last_sent() != NULL ? last_sent()->text : "");
@@ -260,13 +261,13 @@ int main(int argc, char **argv)
 		keys_for("שלום", true, s, sizeof s);
 		strcat(s, " right right back");		// before ו: Back deletes ל
 		keys_for("ל", true, s, sizeof s);
-		strcat(s, " wait:1100 ok down down down down ok wait:500");
+		strcat(s, " wait:1100 ok down down down down ok ok ok wait:500");
 		run_flow("cursor", s, NULL);
 	}
 	CHECK(last_sent() != NULL && strcmp(last_sent()->text, "שלום") == 0, "cursor edit: \"%s\"",
 		last_sent() != NULL ? last_sent()->text : "");
 	// Hold * clears; * inserts a quick reply at the cursor (the first: התקבל)
-	run_flow("clear and quick", "ok 8 ok 2 2 3 long:quick quick 1 wait:300 ok down down down down ok wait:500", NULL);
+	run_flow("clear and quick", "ok 8 ok 2 2 3 long:quick quick 1 wait:300 ok down down down down ok ok ok wait:500", NULL);
 	CHECK(last_sent() != NULL && strcmp(last_sent()->text, "התקבל") == 0, "quick reply: \"%s\"",
 		last_sent() != NULL ? last_sent()->text : "");
 	// A full buffer: 41 letters, only 40 (80 bytes) are kept and the toast says so
@@ -277,9 +278,9 @@ int main(int argc, char **argv)
 		// the 41st was refused ("The message is full"); its OK keeps the 40
 		run_flow("full", s, "m17a-write");
 #if CONFIG_M17LINK_MSG_UX
-		run_flow("full", "ok 8 ok down down down down ok wait:500", NULL);	// the kept 80 bytes are the draft
+		run_flow("full", "ok 8 ok down down down down ok ok ok wait:500", NULL);	// the kept 80 bytes are the draft
 #else
-		run_flow("full", strcat(s, " down down down down ok wait:500"), NULL);
+		run_flow("full", strcat(s, " down down down down ok ok ok wait:500"), NULL);
 #endif
 		CHECK(last_sent() != NULL && strlen(last_sent()->text) == 80, "full: %zu bytes sent",
 			last_sent() != NULL ? strlen(last_sent()->text) : 0u);
