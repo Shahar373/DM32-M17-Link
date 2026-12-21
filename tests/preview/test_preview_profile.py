@@ -35,7 +35,8 @@ def _profiles():
 
 
 # m17link-preview-next is the RC1 Preview plus post-RC1 fixes (docs/phase27a/HEBREW_NOTIFICATION_BUG.md)
-PREVIEW_FAMILY = ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable", "m17link-preview-reliable-dataonly", "m17link-preview-reliable-roles")
+PREVIEW_FAMILY = ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable", "m17link-preview-reliable-dataonly", "m17link-preview-reliable-roles",
+                  "m17link-preview-rc21")
 NEXT = ["CONFIG_M17LINK_OWN_M17_INBOX=y", "CONFIG_M17LINK_GW_META=y", "CONFIG_M17LINK_POSREP=y",
         "CONFIG_M17LINK_RX_HOLD=y", "CONFIG_M17LINK_HOST_TX_IDLE=y"]
 
@@ -176,3 +177,14 @@ def test_new_screens_never_transmit():
         for bad in ("radio_ptt", "radio_tx", "m17l_apps_send", "m17l_msgr_send", "radio_req_m17_stream_send",
                     "malloc", "calloc", "realloc"):
             assert bad not in src, f"{rel}: {bad}"
+
+
+def test_rc21_is_reliable_roles_plus_dataonly_and_rc21():
+    """RC2.1 (overlay 1690, docs/rc2-1/README.md): the develop equivalent of the RC2 combined candidate (reliable + roles
+    + DATA ONLY) plus the RC2.1 switch, and nothing else; the RC1, RC2-next and RC2 candidate profiles are untouched"""
+    base, rc = _vars("m17link-preview-reliable-roles"), _vars("m17link-preview-rc21")
+    norm = [x.replace("m17link-preview-rc21", "m17link-preview-reliable-roles") for x in rc]
+    assert sorted(set(norm) - set(base)) == ["CONFIG_M17LINK_DATAONLY=y", "CONFIG_M17LINK_RC21=y"]
+    assert sorted(set(base) - set(norm)) == []
+    for p in PREVIEW_FAMILY[:-1]:
+        assert "CONFIG_M17LINK_RC21" not in " ".join(_vars(p)), p

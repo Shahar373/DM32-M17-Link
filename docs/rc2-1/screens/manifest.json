@@ -1,0 +1,134 @@
+{
+ "evidence": "SIMULATION (uiSim), SYNTHETIC data",
+ "after": "uiSimRC21 / uiSimRC21He (overlay 1690)",
+ "before": "uiSimRole (RC2 reliable-roles UI)",
+ "screens": [
+  {
+   "id": "01_home_handheld",
+   "title": "Handheld home",
+   "after": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:rssi,-74 m17apps:msg,4X1ABC,Meeting_at_gate_3 wait:600",
+   "before": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:rssi,-74 m17apps:msg,4X1ABC,Meeting_at_gate_3 wait:600",
+   "hebrew": true
+  },
+  {
+   "id": "02_home_gateway",
+   "title": "Gateway home",
+   "after": "m17 dlmode:m17 role:gateway host:up chan:rx heard:4X1AB rssi:-84 m17rx:4X1AB,ALL,0,voice wait:800 m17end wait:300",
+   "before": "m17 dlmode:m17 role:gateway host:up chan:rx heard:4X1AB rssi:-84 m17rx:4X1AB,ALL,0,voice wait:800 m17end wait:300",
+   "hebrew": true
+  },
+  {
+   "id": "03_home_pc",
+   "title": "PC / Terminal home",
+   "after": "m17 dlmode:m17 role:pc host:up wait:300",
+   "before": "m17 dlmode:m17 role:pc host:up wait:300",
+   "hebrew": false
+  },
+  {
+   "id": "04_main_menu",
+   "title": "Main menu",
+   "after": "m17 ok",
+   "before": "m17 ok",
+   "hebrew": true
+  },
+  {
+   "id": "05_messages",
+   "title": "Messages (Chats)",
+   "after": "m17 m17contacts m17apps:rssi,-71 m17apps:msg,4X1ABC,Hello_from_Haifa m17apps:rssi,-93 m17apps:sms,4Z5XYZ,Copy_all m17apps:send,4X1ABC,On_my_way wait:1800 m17apps:ack,4X1ABC wait:300 m17apps:send,4Z5XYZ,QRV wait:9000 ok 2",
+   "before": "m17 m17contacts m17apps:rssi,-71 m17apps:msg,4X1ABC,Hello_from_Haifa m17apps:rssi,-93 m17apps:sms,4Z5XYZ,Copy_all m17apps:send,4X1ABC,On_my_way wait:1800 m17apps:ack,4X1ABC wait:300 m17apps:send,4Z5XYZ,QRV wait:9000 ok 8 1",
+   "hebrew": true
+  },
+  {
+   "id": "06_message_details",
+   "title": "Message details (incoming)",
+   "after": "m17 m17contacts m17apps:rssi,-71 m17apps:msg,4X1ABC,Hello_from_Haifa m17apps:rssi,-93 m17apps:sms,4Z5XYZ,Copy_all m17apps:send,4X1ABC,On_my_way wait:1800 m17apps:ack,4X1ABC wait:300 m17apps:send,4Z5XYZ,QRV wait:9000 ok 2 down ok ok",
+   "before": "m17 m17contacts m17apps:rssi,-71 m17apps:msg,4X1ABC,Hello_from_Haifa m17apps:rssi,-93 m17apps:sms,4Z5XYZ,Copy_all m17apps:send,4X1ABC,On_my_way wait:1800 m17apps:ack,4X1ABC wait:300 m17apps:send,4Z5XYZ,QRV wait:9000 ok 8 1 down ok ok",
+   "hebrew": true
+  },
+  {
+   "id": "06b_message_details_out",
+   "title": "Message details (outgoing, receipt)",
+   "after": "m17 m17contacts m17apps:rssi,-71 m17apps:msg,4X1ABC,Hello_from_Haifa m17apps:rssi,-93 m17apps:sms,4Z5XYZ,Copy_all m17apps:send,4X1ABC,On_my_way wait:1800 m17apps:ack,4X1ABC wait:300 m17apps:send,4Z5XYZ,QRV wait:9000 ok 2 down ok up ok",
+   "before": "m17 m17contacts m17apps:rssi,-71 m17apps:msg,4X1ABC,Hello_from_Haifa m17apps:rssi,-93 m17apps:sms,4Z5XYZ,Copy_all m17apps:send,4X1ABC,On_my_way wait:1800 m17apps:ack,4X1ABC wait:300 m17apps:send,4Z5XYZ,QRV wait:9000 ok 8 1 down ok up ok",
+   "hebrew": false
+  },
+  {
+   "id": "07_quick_replies",
+   "title": "Quick replies",
+   "after": "m17 m17apps:quick,0,On_my_way m17apps:quick,1,QRV m17apps:quick,2,Copy m17apps:quick,3,Call_me m17apps:quick,4,Wait_5_min ok 1 5 2",
+   "before": "m17 m17apps:quick,0,On_my_way m17apps:quick,1,QRV m17apps:quick,2,Copy m17apps:quick,3,Call_me m17apps:quick,4,Wait_5_min ok 8 3",
+   "hebrew": true
+  },
+  {
+   "id": "08_link_quality",
+   "title": "Link quality (stations)",
+   "after": "m17 dlmode:m17 m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:1800 m17apps:ack,4X1ABC wait:300 m17apps:report,4X1ABC wait:9000 ok 5",
+   "before": "m17 dlmode:m17 m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:1800 m17apps:ack,4X1ABC wait:300 m17apps:report,4X1ABC wait:9000 ok 8 5",
+   "hebrew": false
+  },
+  {
+   "id": "08b_link_quality_station",
+   "title": "Link quality (station page)",
+   "after": "m17 dlmode:m17 m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:1800 m17apps:ack,4X1ABC wait:300 m17apps:report,4X1ABC wait:9000 ok 5 ok",
+   "before": "m17 dlmode:m17 m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:1800 m17apps:ack,4X1ABC wait:300 m17apps:report,4X1ABC wait:9000 ok 8 5 ok",
+   "hebrew": true
+  },
+  {
+   "id": "08c_link_quality_station_more",
+   "title": "Link quality (station page, scrolled)",
+   "after": "m17 dlmode:m17 m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:1800 m17apps:ack,4X1ABC wait:300 m17apps:report,4X1ABC wait:9000 ok 5 ok down down down down down down down down down down down down down down down ",
+   "before": null,
+   "hebrew": false
+  },
+  {
+   "id": "09_gps",
+   "title": "Location (GPS)",
+   "after": "m17 ok 4",
+   "before": "m17 ok 6 2",
+   "hebrew": false
+  },
+  {
+   "id": "10_diagnostics",
+   "title": "Diagnostics",
+   "after": "m17 ok 8",
+   "before": "m17 ok 8 9",
+   "hebrew": true
+  },
+  {
+   "id": "10b_counters",
+   "title": "Radio and link counters",
+   "after": "m17 m17contacts m17apps:rssi,-71 m17apps:msg,4X1ABC,Hello_from_Haifa m17apps:rssi,-93 m17apps:sms,4Z5XYZ,Copy_all m17apps:send,4X1ABC,On_my_way wait:1800 m17apps:ack,4X1ABC wait:300 m17apps:send,4Z5XYZ,QRV wait:9000 ok 8 2",
+   "before": null,
+   "hebrew": true
+  },
+  {
+   "id": "11_mixed_hebrew",
+   "title": "Mixed Hebrew/English message",
+   "after": "m17 m17contacts m17apps:rssi,-77 m17apps:msg,4X1ABC,פגישה_בשער_3_(gate_3)_בשעה_08:30,_תדר_145.500_MHz wait:9000 ok 2 ok ok",
+   "before": "m17 m17contacts m17apps:rssi,-77 m17apps:msg,4X1ABC,פגישה_בשער_3_(gate_3)_בשעה_08:30,_תדר_145.500_MHz wait:9000 ok 8 1 ok ok",
+   "hebrew": true
+  },
+  {
+   "id": "12_settings",
+   "title": "Settings",
+   "after": "m17 ok 7",
+   "before": "m17 ok 7",
+   "hebrew": false
+  },
+  {
+   "id": "13_radio_menu",
+   "title": "Radio (zones, channels, recent, DMR, M17)",
+   "after": "m17 ok 1",
+   "before": null,
+   "hebrew": false
+  },
+  {
+   "id": "14_m17_menu",
+   "title": "Radio > M17",
+   "after": "m17 ok 1 5",
+   "before": "m17 ok 8",
+   "hebrew": false
+  }
+ ],
+ "failures": []
+}

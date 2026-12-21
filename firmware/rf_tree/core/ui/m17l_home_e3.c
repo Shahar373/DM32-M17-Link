@@ -46,6 +46,9 @@
 #endif
 #if CONFIG_M17LINK_APPS
 #include "../../m17link_apps/m17l_rf_apps.h"
+#if CONFIG_M17LINK_RC21 && CONFIG_M17LINK_ROLE
+#include "m17link/m17link_role_ui.h"	// RC2.1: the role panel (Gateway, PC / Terminal) on the home (overlay 1690)
+#endif
 uint8_t ui_m17a_unread(void);				// core/m17link/m17link_ui.c
 const char *ui_m17a_msg_status(const m17l_msg_t *m);	// the words of Sent ("delivered" only on a receipt)
 #endif
@@ -749,6 +752,100 @@ static void draw_messages(const e3_info_t *h, int y, int bottom)
 }
 #endif
 
+#if CONFIG_M17LINK_RC21 && CONFIG_M17LINK_ROLE
+// ------------------------------------------------------------------ role panel (RC2.1, overlay 1690)
+// With the Gateway or PC / Terminal role the home's lower half shows the host link instead of the signal meter, the
+// last station and the newest message: the operator of a gateway radio looks for the session, the authorization and
+// the traffic. Every value from the role module's snapshot (m17r_svc_status); one without its valid bit says UNKNOWN.
+// The Handheld home is unchanged. Read only: drawing it changes nothing
+// What the panel shows, copied out of the role module's snapshot (about 100 bytes) by a helper of its own, so that
+// snapshot never sits on the home's drawing frame: the UI task's free stack keeps its floor (firmware/stack_floors.json)
+typedef struct {
+	uint8_t role, auth;
+	bool sess_valid, session, chan_valid, rx_active, channel_busy, last_valid, cnt_valid;
+	uint32_t rx, tx;
+} role_home_t;
+
+static __attribute__((noinline)) bool role_snapshot(role_home_t *r)
+{
+	m17l_gwstat_t g;
+	if (!m17r_svc_status(&g) || g.role == M17L_DEVROLE_HANDHELD)
+		return false;
+	r->role = g.role;
+	r->auth = g.auth;
+	r->sess_valid = (g.valid & M17L_GWS_V_SESSION) != 0;
+	r->session = g.session;
+	r->chan_valid = (g.valid & M17L_GWS_V_CHANNEL) != 0;
+	r->rx_active = g.rx_active;
+	r->channel_busy = g.channel_busy;
+	r->last_valid = (g.valid & M17L_GWS_V_LAST_RX) != 0;
+	r->cnt_valid = (g.valid & M17L_GWS_V_COUNTERS) != 0;
+	r->rx = g.rx_packets + g.rx_lsf;
+	r->tx = g.tx_packets + g.tx_streams;
+	return true;
+}
+
+static int role_row(const e3_info_t *h, int y, const char *label, const char *value, color_t c)
+{
+	const ui_layout_t *L = &ui_layout;
+	int vw = at_end(h, L->small, y, value, c);
+	at_start(h, L->small, y, label, gfx_width() - vw - L->small->w, ui_col.dim);
+	return y + L->small->h;
+}
+
+static __attribute__((noinline)) void draw_role_panel(const e3_info_t *h, const role_home_t *g, int y, int bottom)
+{
+	const ui_layout_t *L = &ui_layout;
+	const char *unk = TR(M17X_UNKNOWN, "UNKNOWN");
+	char buf[24];
+	sbuf_t b;
+	at_start(h, L->tiny, y, g->role == M17L_DEVROLE_GATEWAY ? TR(M17R_ROLE_GATEWAY, "Gateway") :
+		TR(M17R_ROLE_PC, "PC / Terminal"), gfx_width(), ui_col.rx);
+	y += L->tiny->h + 2;
+	if (y + L->small->h <= bottom)
+		y = role_row(h, y, TR(M17X_H_HOST, "Host"), !g->sess_valid ? unk : g->session ? TR(M17X_C_HOST_ON, "connected") :
+			TR(M17X_H_NO_HOST, "not connected"), g->sess_valid && g->session ? ui_col.rx : ui_col.warn);
+	if (y + L->small->h <= bottom) {
+		const char *a = !g->sess_valid ? unk : g->auth == M17L_AUTH_ARMED ? TR(M17X_H_ARMED, "ARMED") :
+			g->auth == M17L_AUTH_ASKED ? TR(M17X_H_ASKED, "asked") : g->auth == M17L_AUTH_INHIBITED ?
+			TR(M17X_H_INHIBITED, "TX inhibit") : TR(M17X_H_OFF, "off");
+		y = role_row(h, y, TR(M17X_H_HOST_TX, "Host TX"), a, g->auth == M17L_AUTH_ARMED ? ui_col.warn : ui_col.fg);
+	}
+	if (g->role == M17L_DEVROLE_GATEWAY && y + L->small->h <= bottom) {
+		const char *c = !g->chan_valid ? unk : g->rx_active ? TR(M17X_H_RX, "receiving") :
+			g->channel_busy ? TR(M17X_H_BUSY, "busy") : TR(M17X_H_IDLE, "idle");
+		y = role_row(h, y, TR(M17X_H_CHANNEL, "Channel"), c, ui_col.fg);
+	}
+	if (g->role == M17L_DEVROLE_GATEWAY && y + L->small->h <= bottom) {
+		// the station this radio's receiver heard last, as the handheld home names it (gather: the link quality
+		// cache); no second callsign formatting on this frame (its snprintf is the UI task's deepest call)
+		bool known = g->last_valid && h->heard[0] != '\0';
+		y = role_row(h, y, TR(M17X_H_LAST, "Last station"), known ? h->heard : TR(M17X_H_NONE_YET, "none yet"), ui_col.fg);
+	}
+	if (y + L->small->h <= bottom) {
+		sb_init(&b, buf, sizeof buf);
+		if (g->cnt_valid) {
+			sb_u32(&b, g->rx, 1);
+			sb_str(&b, " / ");
+			sb_u32(&b, g->tx, 1);
+		} else {
+			sb_str(&b, unk);
+		}
+		(void)role_row(h, y, TR(M17X_H_RXTX, "RX / TX"), buf, ui_col.fg);
+	}
+}
+
+// false: the Handheld role (or no role module): the usual home. Its own frame, so draw_e3's stays as it was
+static __attribute__((noinline)) bool draw_role_home(const e3_info_t *h, int y, int bottom)
+{
+	role_home_t rh;
+	if (!role_snapshot(&rh))
+		return false;
+	draw_role_panel(h, &rh, y, bottom);
+	return true;
+}
+#endif
+
 // ------------------------------------------------------------------ the screen
 
 // The sections in order down to bottom; a section that does not fit whole is left out with all below it
@@ -767,6 +864,12 @@ static void draw_e3(const radio_view_t *v, const ui_state_t *s, int bottom)
 	y = draw_status_row(v, &h, y);
 	sep(y);
 	y += 3;
+#if CONFIG_M17LINK_RC21 && CONFIG_M17LINK_ROLE
+	if (draw_role_home(&h, y, bottom)) {
+		(void)s;
+		return;
+	}
+#endif
 	int meter_h = L->small->h + 1 + 10 + 1 + 3 + L->tiny->h + 2;
 	if (y + meter_h > bottom)
 		return;

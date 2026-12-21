@@ -124,7 +124,33 @@ typedef struct {
     uint64_t src, dst;
     uint8_t type, len;
     uint8_t data[M17L_APPS_PKT_MAX];
+#if M17L_RC21
+    int16_t rssi;                       /* the receiver's level as this packet was queued (struct padding: no RAM) */
+#endif
 } m17l_apps_pkt_t;
+
+#if M17L_RC21
+/* RC2.1 (docs/rc2-1/RECEPTION_METADATA.md): what this radio measured as one received message arrived. Kept in the
+ * inbox entry's `tok`, which only sent entries use (the radio's packet token), so no RAM is added and the store format
+ * is unchanged (tok is never saved). 0: nothing recorded for this message (a voice+data message, a host-injected one, a
+ * message loaded after a restart). Never filled from a later or an earlier reception */
+#define M17L_RXM_RF 0x80000000u         /* received over the air by this radio, as an M17 packet with a valid CRC */
+#define M17L_RXM_RSSI 0x40000000u       /* the low 16 bits hold the signal level in dBm (int16) */
+#define M17L_RXM_SMS 0x20000000u        /* an M17 SMS packet (type 5), not a VD packet */
+static inline uint32_t m17l_rxm_make(int16_t rssi, bool rssi_ok, bool sms)
+{
+    return M17L_RXM_RF | (rssi_ok ? M17L_RXM_RSSI | (uint16_t)rssi : 0u) | (sms ? M17L_RXM_SMS : 0u);
+}
+static inline int16_t m17l_rxm_rssi(uint32_t m) { return (int16_t)(uint16_t)(m & 0xFFFFu); }
+/* A delivered sent entry's acknowledgement latency, in `tok` as ms + 1 (0: not measured); see m17l_msgr.c */
+static inline bool m17l_txm_latency(const m17l_msg_t *e, uint32_t *ms)
+{
+    if (e->state != M17L_MSG_DELIVERED || e->tok == 0u)
+        return false;
+    *ms = e->tok - 1u;
+    return true;
+}
+#endif
 
 typedef struct {
     uint32_t slots_in, slots_dropped, pkts_in, pkts_dropped, pkts_too_long;   /* too long: an SMS is kept cut */

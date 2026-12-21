@@ -787,14 +787,56 @@ static const char *mi_text(void)
 			sb_str(&b, det);
 			sb_chr(&b, '\n');
 		}
+#if CONFIG_M17LINK_RC21 && M17L_RELIABLE
+		// RC2.1: the on-air attempts and, once the receipt came, how long it took from the first hand-over
+		if (m->tries > 0) {
+			sb_str(&b, TR(M17X_MI_TRIES, "Attempts on air: "));
+			sb_u32(&b, m->tries, 1);
+			sb_chr(&b, '\n');
+		}
+		uint32_t lat;
+		if (m17l_txm_latency(m, &lat)) {
+			sb_str(&b, TR(M17X_MI_ACK_AFTER, "Receipt after: "));
+			sb_u32(&b, lat / 1000u, 1);
+			sb_chr(&b, '.');
+			sb_u32(&b, (lat % 1000u) / 100u, 1);
+			sb_str(&b, "s\n");
+		}
+#endif
 	}
 	mi_field(&b, TR(M17A_MI_ROUTE, "Route: "), m->via == M17L_VIA_VOICE || (m->flags & M17L_MSG_F_VOICE) ?
 		TR(M17A_MI_VOICE, "in a voice transmission") : (m->flags & M17L_MSG_F_SMS) || (m->flags & M17L_MSG_F_LONG) ?
 		TR(M17A_MI_SMS, "M17 SMS") : TR(M17A_MI_PACKET, "M17Link data packet"));
 	mi_field(&b, TR(M17A_MI_TYPE, "Type: "), (m->flags & M17L_MSG_F_STATUS) ? TR(M17A_MI_T_STATUS, "status") :
 		TR(M17A_MI_T_TEXT, "text"));
+#if CONFIG_M17LINK_RC21
+	// RC2.1 (docs/rc2-1/RECEPTION_METADATA.md): what this radio measured as THIS message arrived, kept with the
+	// message (m17l_apps.h, M17L_RXM_*); never the station's latest or average level
+	if (!out) {
+		uint32_t rx = m->tok;
+		sb_str(&b, TR(M17A_MI_RECEPTION, "Reception: "));
+		if (!(rx & M17L_RXM_RF)) {
+			sb_str(&b, (m->flags & M17L_MSG_F_VOICE) ? TR(M17X_MI_RX_VOICE, "in a voice transmission, not measured per message") :
+				TR(M17A_MI_NOT_KEPT, "not recorded"));
+		} else {
+			sb_str(&b, (rx & M17L_RXM_SMS) ? TR(M17X_MI_RX_SMS, "M17 SMS packet, CRC valid") :
+				TR(M17X_MI_RX_PKT, "M17 packet, CRC valid"));
+			sb_chr(&b, '\n');
+			sb_str(&b, TR(M17X_MI_SIGNAL, "Signal at reception: "));
+			if (rx & M17L_RXM_RSSI) {
+				sb_i32(&b, m17l_rxm_rssi(rx));
+				sb_str(&b, " dBm");
+			} else {
+				sb_str(&b, TR(M17X_UNKNOWN, "UNKNOWN"));
+			}
+		}
+		sb_chr(&b, '\n');
+		mi_field(&b, TR(M17X_MI_QUALITY, "SNR, BER: "), TR(M17X_MI_NOT_MEASURED, "not measured for packets"));
+	}
+#else
 	if (!out)
 		mi_field(&b, TR(M17A_MI_RECEPTION, "Reception: "), TR(M17A_MI_NOT_KEPT, "not recorded"));
+#endif
 	mi_field(&b, TR(M17A_MI_CHANNEL, "Channel: "), TR(M17A_MI_NOT_KEPT, "not recorded"));
 	sb_str(&b, TR(M17A_DET_SIZE, "Size: "));
 	sb_u32(&b, (uint32_t)strlen(m->text), 1);
