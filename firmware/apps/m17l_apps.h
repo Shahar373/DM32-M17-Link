@@ -39,6 +39,16 @@
 #include "m17l_posrep.h"
 #endif
 #include "m17l_aplmin.h"           /* M17L_DATAONLY (default 0); the receiver itself only with it */
+/* RC2.3 Phase B (CONFIG_M17LINK_RC23, docs/rc2-3/PHASE_B.md): D1 / DT1 reception from one peer and the reporting
+ * policy in dry run on the radio's real inputs. EXPERIMENTAL; it sends nothing and stores nothing */
+#ifndef M17L_RC23
+#define M17L_RC23 0
+#endif
+#if M17L_RC23
+#include "m17l_rdry.h"
+#include "m17l_rsrc.h"
+#include "m17l_rtel.h"
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -85,6 +95,11 @@ typedef struct {
     /* A host that declared the gateway role is attached (m17l_port_host_role): it acknowledges what is addressed to
      * this station, so the radio does not. May be NULL */
     bool (*host_gateway)(void *ctx);
+#endif
+#if M17L_RC23
+    /* RC2.3 dry run, once a second: the raw position and device values, read only (m17l_rsrc.h), and whether the
+     * radio could start a transmission of its own now (radio_free). May be NULL: no inputs, no fix */
+    void (*rc23_inputs)(void *ctx, m17l_rsrc_pos_t *pos, m17l_rsrc_dev_t *dev, bool *radio_free);
 #endif
     void *ctx;
 } m17l_apps_ops_t;
@@ -189,6 +204,15 @@ typedef struct {
 #if M17L_APPS_POSREP
     m17l_apps_posrep_t pr;
 #endif
+#if M17L_RC23
+    struct {
+        m17l_rdry_t dry;                /* policy in dry run: never commits, never sends */
+        m17l_rtel_t rx;                 /* the peer's latest D1 / DT1 */
+        m17l_rsrc_up_t up;              /* uptime across the 49.7-day wrap */
+        uint32_t uptime_s, next_ms;
+        bool started;
+    } rc23;
+#endif
     m17l_apps_ops_t ops;
     /* receiver task -> UI task */
     m17l_apps_slot_t slot_ring[M17L_APPS_SLOT_RING];
@@ -220,6 +244,14 @@ void m17l_apps_poll(m17l_apps_t *a);
 /* Persist now if there are unsaved changes (power-off hook) */
 void m17l_apps_flush(m17l_apps_t *a);
 
+#if M17L_RC23
+/* RC2.3: read-only views (UI task). The peer is RAM only and 0 (none) after every start; the configuration is the
+ * policy's (sharing OFF after every start). m17l_apps_rc23_set_cfg: a checked configuration, its gateway as the peer */
+const m17l_rdry_t *m17l_apps_rc23_dry(const m17l_apps_t *a);
+const m17l_rtel_t *m17l_apps_rc23_rx(const m17l_apps_t *a);
+int m17l_apps_rc23_set_cfg(m17l_apps_t *a, const m17l_rcfg_t *cfg);
+#endif
+
 /* Station addresses (M17 base-40): text <-> 48-bit. "ALL" / "@ALL" is broadcast */
 bool m17l_addr_parse(const char *text, uint64_t *addr);
 void m17l_addr_text(uint64_t addr, char out[12]);
@@ -245,6 +277,10 @@ const char *m17l_apps_posrep_name(uint8_t decision);
 
 typedef void (*m17l_kv_fn)(void *ctx, const char *key, const char *value);
 void m17l_apps_view(const m17l_apps_t *a, m17l_kv_fn kv, void *ctx);
+#if M17L_RC23
+/* rc23.*: the dry run and the receiver, read only; the debug link's m17link view calls it (not the Health screen) */
+void m17l_apps_rc23_view(const m17l_apps_t *a, m17l_kv_fn kv, void *ctx);
+#endif
 
 #ifdef __cplusplus
 }

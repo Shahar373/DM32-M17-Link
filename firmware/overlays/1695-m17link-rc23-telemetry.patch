@@ -1,0 +1,22 @@
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -829,2 +829,8 @@
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_POSREP)),-DCONFIG_M17LINK_POSREP=1 -DM17L_APPS_POSREP=1)
++# DM32-M17-Link RC2.3 Phase B (overlay 1695, docs/rc2-3/PHASE_B.md): D1 positions and DT1 device telemetry received
++# from one configured peer (RAM only, none after every start), and the adaptive reporting policy in DRY RUN on the
++# radio's real inputs, with read-only diagnostics in the debug link's m17link view (rc23.*). It never transmits,
++# queues, acknowledges or stores anything. Experimental, off by default; only m17link-rc23-telemetry turns it on
++CONFIG_M17LINK_RC23 ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_RC23)),-DCONFIG_M17LINK_RC23=1 -DM17L_RC23=1 -DM17L_D1=1 -DM17L_DT1=1)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_NOTICES)),-DCONFIG_M17LINK_NOTICES=1)
+--- a/core/config.h
++++ b/core/config.h
+@@ -472,2 +472,8 @@
+ #endif
++#ifndef CONFIG_M17LINK_RC23
++#define CONFIG_M17LINK_RC23	0
++#endif
++#if CONFIG_M17LINK_RC23 && !(CONFIG_M17LINK_APPS && CONFIG_M17LINK_POSREP)
++#error "CONFIG_M17LINK_RC23 reads the position reporting inputs: it needs CONFIG_M17LINK_APPS and CONFIG_M17LINK_POSREP"
++#endif
+ #ifndef CONFIG_M17LINK_RELIABLE
