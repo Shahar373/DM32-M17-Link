@@ -127,6 +127,13 @@ def test_recording_upload_requires_consent(srv, tmp_path):
     assert st == 200 and Path(j["saved"]).parent == tmp_path / "recordings"
 
 
+def test_recording_refusal_reaches_a_client_that_is_still_sending(srv):
+    """the refusal used to leave the body unread, and closing then reset the connection (seen on Windows CI)"""
+    for _ in range(5):
+        st, j, _ = req(srv, "POST", "/api/source/recording", bytes(8 * 1024 * 1024))
+        assert st == 403 and j["kind"] == "consent" and not srv.lab_state.sessions
+
+
 def test_session_limit(srv):
     sids = [req(srv, "POST", "/api/source/corpus", {"id": "short"})[1]["sid"] for _ in range(12)]
     assert len(srv.lab_state.sessions) == 8

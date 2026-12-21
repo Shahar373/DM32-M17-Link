@@ -277,6 +277,7 @@ class Handler(BaseHTTPRequestHandler):
                 name = urllib.parse.unquote(self.headers.get("X-File-Name") or "upload.wav")
                 if path.endswith("recording"):
                     if self.headers.get("X-Consent") != "yes":
+                        self._body()       # read and dropped: closing with unread data resets the connection on Windows
                         return self._err(403, "Recording upload without the consent flag", "consent")
                     name = time.strftime("recording-%Y%m%d-%H%M%S.wav")
                 body = self._body()
