@@ -29,6 +29,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from ..core.gateway import Gateway
 from ..core.messages import MessageError
+from .. import fieldtelemetry
 from ..events import TYPES
 from ..location import LocationError
 from ..radio.base import RadioError
@@ -508,6 +509,40 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         ext = {"gpx": "gpx", "geojson": "geojson", "csv": "csv"}[fmt]
         return Response(body, media_type=ctype, headers={
             "Content-Disposition": f'attachment; filename="track-{_safe(sid)}.{ext}"'})
+
+    # ---- RC2.2 telemetry (EXPERIMENTAL, read only; m17link.telemetry over the positions table) -----------------
+    @app.get("/api/v1/stations/{sid}/telemetry")
+    async def telemetry_card(sid: str, _=Depends(viewer)):
+        return fieldtelemetry.card(gw, sid)
+
+    @app.get("/api/v1/stations/{sid}/telemetry/history")
+    async def telemetry_history(sid: str, limit: int = Query(5000, ge=1, le=50000), _=Depends(viewer)):
+        return fieldtelemetry.history(gw, sid, limit)
+
+    @app.get("/api/v1/stations/{sid}/telemetry/linkq")
+    async def telemetry_linkq(sid: str, _=Depends(viewer)):
+        return fieldtelemetry.link_quality(gw, sid)
+
+    @app.get("/api/v1/stations/{sid}/telemetry/export")
+    async def telemetry_export(sid: str, fmt: str = Query("csv", pattern="^(csv|geojson|gpx)$"), _=Depends(viewer)):
+        body, ctype, ext = fieldtelemetry.export(gw, sid, fmt)
+        return Response(body, media_type=ctype, headers={
+            "Content-Disposition": f'attachment; filename="telemetry-{_safe(sid)}.{ext}"'})
+
+    @app.post("/api/v1/telemetry/demo")
+    async def telemetry_demo(u=Depends(admin)):
+        """SIMULATION ONLY: the deterministic synthetic route of one field handheld, received by the simulator."""
+        from ..radio.simulator import SimulatorBackend
+        b = gw.backend
+        if not isinstance(b, SimulatorBackend):
+            raise HTTPException(404, {"error": "not_simulated", "detail": "the radio is not the simulator"})
+        frames = fieldtelemetry.demo_frames(gw)
+        for f in frames:
+            await b.inject(f)
+        gw.bus.publish("sim", {"action": "telemetry_demo", "station": fieldtelemetry.DEMO_STATION,
+                               "value": len(frames)})
+        return {"ok": True, "simulated": True, "label": "SYNTHETIC / SIMULATION", "station": fieldtelemetry.DEMO_STATION,
+                "frames": len(frames)}
 
     # ---- maps (offline MBTiles; reuses the Station Map's reader) ------------------------------------------------
     maps = _maps(cfg)

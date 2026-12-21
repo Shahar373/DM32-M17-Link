@@ -54,9 +54,10 @@ PHASES = (  # (name, seconds, speed m/s, course changes [(at_s, course)])
 )
 
 
-def route(seed: int = 7, jitter_m: float = 4.0, t0: float = 1_798_000_000.0) -> list[TruthPoint]:
+def route(seed: int = 7, jitter_m: float = 4.0, t0: float = 1_798_000_000.0,
+          origin: tuple = ORIGIN) -> list[TruthPoint]:
     rnd = random.Random(seed)
-    lat, lon = ORIGIN
+    lat, lon = origin
     pts, t, course = [], t0, 0.0
     for name, secs, spd, turns in PHASES:
         tmap = dict(turns)

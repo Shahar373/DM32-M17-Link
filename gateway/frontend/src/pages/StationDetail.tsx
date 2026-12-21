@@ -11,6 +11,7 @@ import { PosChip, Battery, Signal } from '../components/station';
 import { StateChip, OriginBadge } from '../components/StateChip';
 import { PermToggles } from './Stations';
 import { Icon } from '../components/Icon';
+import { TelemetryCardView } from '../components/Telemetry';
 import { fmtAgo, fmtBearing, fmtClock, fmtDateTime, fmtDist, fmtSpeed, fmtTime } from '../lib/format';
 
 export default function StationDetail() {
@@ -56,6 +57,7 @@ export default function StationDetail() {
               </dl>
             ) : <p className="text-[13px] text-warn" data-testid="no-fix">{t('map.noFix')}</p>}
           </Card>
+          <TelemetryCardView id={id} />
           <Card title={t('st.settings')}>
             <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); run(() => api.patch<Station>(`/stations/${encodeURIComponent(id)}`, { display_name: name, notes }).then(() => st.reload()), 'st.saved'); }}>
               <label className="block space-y-0.5"><span className="label">{t('st.name')}</span>

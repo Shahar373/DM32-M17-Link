@@ -25,11 +25,11 @@ GATEWAY, FIELD = "N0GATE", "N0FIELD"
 
 
 def _sim_rssi(d_m: float) -> float:
-    return round(-60.0 - 25.0 * math.log10(max(d_m, 10.0) / 10.0), 1)      # SIMULATION model, not a measurement
+    return round(-60.0 - 20.0 * math.log10(max(d_m, 10.0) / 10.0), 1)      # SIMULATION model, not a measurement
 
 
-def build(seed: int = 7):
-    pts = sim.route(seed)
+def build(seed: int = 7, origin: tuple = sim.ORIGIN):
+    pts = sim.route(seed, origin=origin)
     res = sim.simulate(sim.Policy("smart"), pts, budget_per_hour=60)
     times = set(res["report_times"])
     gw = pts[0]

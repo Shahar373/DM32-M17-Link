@@ -320,3 +320,15 @@ def test_package_has_no_transmit_path():
     for forbidden in ("import transport", "from ..transport", "from ..client", "KissClient", "send_", "requests",
                       "urllib", "socket", "telegram"):
         assert forbidden not in src, forbidden
+
+
+def test_61_reports_under_a_60_per_hour_budget_come_from_the_route_length_and_a_half_open_window():
+    """The route lasts 3720 s (62 min). A report leaves the rolling window when it is 3600 s old, so the first report
+    (t0) frees its slot at exactly t0 + 3600 and the 61st goes out then. No half-open hour holds more than 60."""
+    pts = sim.route(7)
+    t0 = pts[0].t
+    assert pts[-1].t - t0 + 1 == 3720
+    ts = sim.simulate(sim.Policy("smart"), pts, budget_per_hour=60)["report_times"]
+    assert len(ts) == 61 and ts[0] == t0 and ts[60] - t0 == 3600
+    assert max(sum(1 for u in ts if t - 3600 < u <= t) for t in ts) == 60
+    assert sum(1 for u in ts if u - t0 < 3600) == 60

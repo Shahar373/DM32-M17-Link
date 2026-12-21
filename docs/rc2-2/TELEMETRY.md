@@ -3,7 +3,9 @@
 Status: **HOST_VERIFIED, SIMULATION_VERIFIED, SYNTHETIC data only. Hardware NOT_VERIFIED.** No firmware, radio UI,
 on-air protocol, persistent storage, Telegram or production default is changed. Nothing in this work transmits.
 
-Code: `host/sdk/python/m17link/telemetry/`. Tests: `tests/sdk/test_telemetry.py` (32). Demo:
+Code: `host/sdk/python/m17link/telemetry/`, Gateway adapter `gateway/vgw/m17link_vgw/fieldtelemetry.py`.
+Tests: `tests/sdk/test_telemetry.py` (33), `gateway/tests/integration/test_api_telemetry.py` (6), 2 browser tests in
+`gateway/tests/browser/tests.mjs`. Demo:
 `cd host/sdk/python && python -m m17link.telemetry.demo --out /tmp/telemetry_demo` (deterministic, seed 7).
 
 ## 1. Audit: what is reused
@@ -48,8 +50,27 @@ preamble, LSF, EOT at 40 ms each), not measured.
 
 Precision: VD positions 1e-7° (~1.1 cm), altitude 1 m; META GNSS ~1.2 m latitude, 0.5 m altitude. C1 and C2 have the
 same length and cannot be told apart on air: only a capability bit could choose (proposal §4.3). A truncated time is
-resolved only with a reference (host receive time) and is otherwise unknown. Finding: an **addressed** v1 report
-already takes 2 frames (28 B payload).
+resolved only with a reference (host receive time) and is otherwise unknown. The "addressed" column is hypothetical
+for location: the current firmware never puts a destination inside a VD location (section 3a).
+
+### 3a. Current firmware addressing of Location v1 (source reading, not HARDWARE)
+
+Read from `firmware/apps/m17l_vd.c`, `m17l_msgr.c`, `m17l_apps.c`, `m17l_posrep.h`, `firmware/scripts/build_profiles.sh`.
+
+| Path | Profiles | LSF destination | VD message | Size | Identity |
+|---|---|---|---|---|---|
+| With a voice transmission (`m17l_msgr_voice_tx_start`), when "share location" is on | every profile with the messenger | the voice call's destination (whatever the operator calls) | v1 body, **no `F_DST`** (no in-message destination), pushed into the stream's data slots once (`repeats = 1`) | 19 B VD | `next_wire++` |
+| Automatic/manual position report (`m17l_msgr_send_location`, `CONFIG_M17LINK_POSREP`) | `m17link-preview-next` and the profiles built on it | **broadcast** (`@ALL`), packet type byte `0x00` (RAW) | v1 body, **no `F_DST`** | 19 B VD, 22 B packet payload, **1 frame** | `next_wire`, advanced only when the radio accepted the packet |
+
+- `m17l_vd_set_location` writes only the 11-byte body; the message is zeroed first, so `F_DST` is never set for a location.
+  Receivers accept it as "for us" because the LSF destination is broadcast (`for_us`).
+- Sharing is off after every power-up and never stored; POSREP sends only a valid fix from the radio's own receiver, at
+  most every 10 s (`M17L_POSREP_MIN_S`), periodic choices off/15/30/60/120/300/600 s, movement choices off/25/50/100/250/500 m,
+  fix older than 10 s never sent, movement confirmed on 2 checks, periodic interval ×2 while stationary
+  (`M17L_POSREP_CFG_HANDHELD`), low battery doubles intervals, critical battery stops automatic reports.
+- Consequence for v2: any one-frame v2 must fit 14 B **with no destination**, which matches today's usage. The firmware
+  already does movement-based reporting (POSREP); the offline study in section 4 is a model of the same idea, not of
+  POSREP's exact rules.
 
 Proposal vs future: fix time, source and 2D/3D are in the proposal. Speed, course, satellites, HDOP and battery are
 **future extensions** (`locv2.FUTURE_FIELDS`); no layout here carries them, and the telemetry record accepts them only
@@ -66,8 +87,32 @@ Route: 10 min stationary, 15 min walking, 20 min vehicle, 2 min GPS loss, 5 min 
 | smart (30–600 s, 150 m, 30°) | 61 | 9.8 s | 49 | 218 / 708 m | 110 s |
 | smart sparse (60–600 s, 400 m, 45°) | 31 | 5.0 s | 25 | 249 / 769 m | 142 s |
 
-\* transmit seconds × an assumed relative power; not a battery measurement. Smart sparse halves the reports of
+\* transmit seconds × an assumed relative power; not a battery measurement.
+
+Why "smart" shows 61 reports under a 60-per-hour budget: the synthetic route lasts 3720 s (62 min), and the budget is a
+rolling, half-open hour (a report stops counting when it is 3600 s old). The first report at t0 frees its slot at
+exactly t0 + 3600 s, and the 61st report goes out then. No 3600-s window holds more than 60 reports, and the first
+3600 s hold exactly 60 (test `test_61_reports_under_a_60_per_hour_budget...`). Fixed 60 s gives 60 because the
+2-minute GPS loss skips two slots. Smart sparse halves the reports of
 fixed 60 s for ~10 % more mean error; the budget caps every policy. No radio setting is involved.
+
+## 4a. Gateway web integration (SIMULATION)
+
+| Where | What | Source |
+|---|---|---|
+| Station details | Telemetry card: distance and bearing from the configured gateway position, movement (current, from the latest declared speed), speed, course, altitude, height above gateway, distance travelled, last reception, report age, GPS fix time, GPS fix age, position status with its basis, RSSI/SNR of the last report, accuracy, satellites, battery. Each value says who produced it (sent by the station / measured by the gateway / computed here); a missing one says "unavailable" and why. | `GET /api/v1/stations/{id}/telemetry` |
+| Map (existing map, existing tracks) | Optional overlays for the selected station, off by default: measured link-quality points (one marker per report that carried its own RSSI), gateway-to-station line with distance and bearing, stale-position badge with its basis | `.../telemetry/linkq`, `.../telemetry` |
+| History | `/stations/{id}/telemetry`: distance, distance travelled, RSSI, speed, altitude and position age at reception, drawn with the existing `TimeChart` (gaps, no interpolation) | `.../telemetry/history` |
+| Export | CSV, GeoJSON, GPX from `m17link.telemetry.export` (the existing `/tracks/{id}/export` is unchanged) | `.../telemetry/export?fmt=` |
+| Demo | `python -m m17link_vgw sim --telemetry-demo` (one field handheld N0FIELD, no automatic traffic) and Simulator > "RC2.2 telemetry demo" or `POST /api/v1/telemetry/demo` (simulator backend only, 404 otherwise) | `fieldtelemetry.demo_frames` |
+
+The positions table already stores the RSSI/SNR of the same frame that carried each position, so only that value is
+used, with the row id as message identity. The Gateway's link-quality counters (`linkq.py`) are not joined to positions.
+No production default changes: the routes are read only, the demo needs the simulator backend.
+
+Screenshots (real Chromium, SIMULATION, Hebrew): `screenshots/he-desktop-map.png`, `he-station-details.png`,
+`he-telemetry-history.png`, `he-mobile-station.png`; contact sheet `screenshots/contact-sheet.png`. Regenerate with
+`node gateway/tests/browser/telemetry_screens.mjs`.
 
 ## 5. Compatibility
 

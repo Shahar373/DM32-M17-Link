@@ -793,6 +793,83 @@ test('reliable messaging UI: a message that cannot be sent in time is shown as E
   } finally { await be.stop(); }
 });
 
+// RC2.2 telemetry (EXPERIMENTAL, SIMULATION, separate backend with --telemetry-demo: one gateway, one field handheld)
+async function tmBackend() {
+  const be = await startBackend({ extra: ['--telemetry-demo'] });
+  const p = await page({ lang: 'en' });
+  await p.goto(be.base + '/simulator');
+  await p.getByTestId('tm-demo-run').click();
+  await until(async () => (await apiCall(be.base, 'GET', '/stations/N0FIELD/telemetry')).reports >= 60, 'demo route ingested');
+  await close(p);
+  return be;
+}
+
+test('telemetry (SIMULATION): station card shows measured/declared values, unknown fields stay unavailable, exports download', async () => {
+  const be = await tmBackend();
+  try {
+    const st = await apiCall(be.base, 'GET', '/stations');
+    assert(st.length === 1 && st[0].id === 'N0FIELD', `one field handheld only: ${st.map((x) => x.id)}`);
+    const p = await page({ lang: 'en' });
+    await p.goto(be.base + '/stations/N0FIELD');
+    await p.getByTestId('telemetry-card').waitFor();
+    for (const k of ['distance', 'bearing', 'movement', 'speed', 'altitude', 'cumulative', 'lastrx', 'fixtime', 'fixage', 'battery']) {
+      assert(await p.getByTestId(`tm-${k}`).getAttribute('data-available') === '1', `${k} available`);
+    }
+    assert(await p.getByTestId('tm-satellites').getAttribute('data-available') === '0', 'satellites unavailable');
+    assert((await p.getByTestId('tm-satellites').innerText()).includes('unavailable'), 'unavailable shown in words');
+    const fix = await p.getByTestId('tm-fixtime').innerText(), rx = await p.getByTestId('tm-lastrx').innerText();
+    assert(fix !== rx, `fix time and reception time are separate rows (${fix} / ${rx})`);
+    for (const f of ['csv', 'geojson', 'gpx']) {
+      const href = await p.getByTestId(`tm-export-${f}`).getAttribute('href');
+      const r = await fetch(be.base + href);
+      assert(r.ok && (await r.text()).length > 500, `${f} export`);
+    }
+    assert(p.errors.length === 0, `page errors: ${p.errors}`);
+    await close(p);
+  } finally { await be.stop(); }
+});
+
+test('telemetry (SIMULATION): history charts, map overlays with measured points only, Hebrew RTL and phone layout', async () => {
+  const be = await tmBackend();
+  try {
+    const h = await apiCall(be.base, 'GET', '/stations/N0FIELD/telemetry/history');
+    const withRssi = h.points.filter((x) => x.rssi_dbm != null).length;
+    assert(withRssi > 0 && withRssi < h.points.length, 'some reports carry no RSSI');
+    const p = await page({ lang: 'en' });
+    await p.goto(be.base + '/stations/N0FIELD/telemetry');
+    await p.getByTestId('telemetry-history').waitFor();
+    await until(async () => Number(await p.getByTestId('tm-chart-distance_m').getAttribute('data-points')) === h.points.length, 'distance chart');
+    const rs = Number(await p.getByTestId('tm-chart-rssi_dbm').getAttribute('data-points'));
+    assert(rs === withRssi, `RSSI chart has the measured points only (${rs} vs ${withRssi})`);
+    await p.goto(be.base + '/map?station=N0FIELD');
+    await p.getByTestId('tm-layers').waitFor();
+    assert(await p.locator('.m17-lq').count() === 0, 'overlays are off by default');
+    await p.locator('#tm-lq').click();
+    await p.locator('#tm-line').click();
+    await p.locator('#tm-stale').click();
+    const lq = await apiCall(be.base, 'GET', '/stations/N0FIELD/telemetry/linkq');
+    assert(lq.coverage_inferred === false, 'no coverage inference');
+    await until(async () => (await p.locator('.m17-lq').count()) === lq.features.length, `one marker per measured point (${lq.features.length})`);
+    await p.locator('[data-gwline="1"]').waitFor({ state: 'attached' });
+    assert(/km|m/.test(await p.locator('[data-gwline="1"]').innerText()), 'gateway line labelled with a distance');
+    await p.getByTestId('tm-stale').waitFor();
+    await close(p);
+    const he = await page({ lang: 'he' });
+    await he.goto(be.base + '/stations/N0FIELD');
+    await he.getByTestId('telemetry-card').waitFor();
+    assert(await he.evaluate(() => document.documentElement.dir) === 'rtl', 'Hebrew is RTL');
+    assert((await he.getByTestId('tm-satellites').innerText()).includes('לא זמין'), 'Hebrew "unavailable"');
+    await close(he);
+    const m = await page({ lang: 'he', ctx: { ...devices['Pixel 7'] } });
+    await m.goto(be.base + '/stations/N0FIELD/telemetry');
+    await m.getByTestId('telemetry-history').waitFor();
+    const over = await m.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert(over <= 1, `no horizontal overflow on a phone (${over}px)`);
+    assert(m.errors.length === 0, `page errors: ${m.errors}`);
+    await close(m);
+  } finally { await be.stop(); }
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 const only = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
 browser = await chromium.launch();
