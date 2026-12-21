@@ -13,15 +13,15 @@
   {
    "id": "02_home_gateway",
    "title": "Gateway home",
-   "after": "m17 dlmode:m17 role:gateway host:up chan:rx heard:4X1AB rssi:-84 m17rx:4X1AB,ALL,0,voice wait:800 m17end wait:300",
-   "before": "m17 dlmode:m17 role:gateway host:up chan:rx heard:4X1AB rssi:-84 m17rx:4X1AB,ALL,0,voice wait:800 m17end wait:300",
+   "after": "m17 dlmode:m17 long:ok wait:4000 role:gateway host:up chan:rx heard:4X1AB rssi:-84 m17rx:4X1AB,ALL,0,voice wait:800 m17end wait:300",
+   "before": "m17 dlmode:m17 long:ok wait:4000 role:gateway host:up chan:rx heard:4X1AB rssi:-84 m17rx:4X1AB,ALL,0,voice wait:800 m17end wait:300",
    "hebrew": true
   },
   {
    "id": "03_home_pc",
    "title": "PC / Terminal home",
-   "after": "m17 dlmode:m17 role:pc host:up wait:300",
-   "before": "m17 dlmode:m17 role:pc host:up wait:300",
+   "after": "m17 dlmode:m17 long:ok wait:4000 role:pc host:up wait:300",
+   "before": "m17 dlmode:m17 long:ok wait:4000 role:pc host:up wait:300",
    "hebrew": false
   },
   {
@@ -132,113 +132,113 @@
   {
    "id": "home/h01_idle",
    "title": "Handheld idle",
-   "after": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end wait:9000",
-   "before": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end wait:9000",
+   "after": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end wait:9000",
+   "before": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end wait:9000",
    "hebrew": true
   },
   {
    "id": "home/h02_rx_voice",
    "title": "Incoming voice (RX)",
-   "after": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-78 m17rx:4Z5XYZ,ALL,3,voice wait:3000",
-   "before": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-78 m17rx:4Z5XYZ,ALL,3,voice wait:3000",
+   "after": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-78 m17rx:4Z5XYZ,ALL,3,voice wait:3000",
+   "before": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-78 m17rx:4Z5XYZ,ALL,3,voice wait:3000",
    "hebrew": true
   },
   {
    "id": "home/h03_tx_voice",
    "title": "Outgoing voice (TX)",
-   "after": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end wait:9000 m17voicemem:1 pttdown wait:5000",
-   "before": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end wait:9000 m17voicemem:1 pttdown wait:5000",
+   "after": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end wait:9000 m17voicemem:1 pttdown wait:5000",
+   "before": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end wait:9000 m17voicemem:1 pttdown wait:5000",
    "hebrew": true
   },
   {
    "id": "home/h04_msg_hebrew",
    "title": "Incoming Hebrew message",
-   "after": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:rssi,-74 m17apps:msg,4X1ABC,שלום_מחיפה,_נפגש_ב-08:30 wait:600",
-   "before": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:msg,4X1ABC,שלום_מחיפה,_נפגש_ב-08:30 wait:600",
+   "after": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:rssi,-74 m17apps:msg,4X1ABC,שלום_מחיפה,_נפגש_ב-08:30 wait:600",
+   "before": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:msg,4X1ABC,שלום_מחיפה,_נפגש_ב-08:30 wait:600",
    "hebrew": true
   },
   {
    "id": "home/h05_msg_mixed",
    "title": "Incoming mixed message",
-   "after": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:rssi,-77 m17apps:msg,4Z5XYZ,פגישה_בשער_3_(gate_3)_08:30,_145.500_MHz wait:600",
-   "before": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:msg,4Z5XYZ,פגישה_בשער_3_(gate_3)_08:30,_145.500_MHz wait:600",
+   "after": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:rssi,-77 m17apps:msg,4Z5XYZ,פגישה_בשער_3_(gate_3)_08:30,_145.500_MHz wait:600",
+   "before": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:msg,4Z5XYZ,פגישה_בשער_3_(gate_3)_08:30,_145.500_MHz wait:600",
    "hebrew": true
   },
   {
    "id": "home/h06_wait_ack",
    "title": "Waiting for receipt",
-   "after": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:1500 wait:9000",
-   "before": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:1500 wait:9000",
+   "after": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:1500 wait:9000",
+   "before": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:1500 wait:9000",
    "hebrew": true
   },
   {
    "id": "home/h07_acked",
    "title": "Receipt received",
-   "after": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:1800 m17apps:ack,4X1ABC wait:9000",
-   "before": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:1800 wait:9000",
+   "after": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:1800 m17apps:ack,4X1ABC wait:9000",
+   "before": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:1800 wait:9000",
    "hebrew": false
   },
   {
    "id": "home/h08_unknown",
    "title": "Delivery unknown",
-   "after": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:200000",
-   "before": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:200000",
+   "after": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:200000",
+   "before": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:200000",
    "hebrew": false
   },
   {
    "id": "home/h09_failed",
    "title": "Send refused",
-   "after": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:fail m17apps:send,4X1ABC,On_my_way wait:9000",
-   "before": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:fail m17apps:send,4X1ABC,On_my_way wait:9000",
+   "after": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:fail m17apps:send,4X1ABC,On_my_way wait:9000",
+   "before": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:fail m17apps:send,4X1ABC,On_my_way wait:9000",
    "hebrew": false
   },
   {
    "id": "home/h10_no_metadata",
    "title": "Missing RX level",
-   "after": "m17 dlmode:m17 m17contacts m17apps:rssi,none m17apps:msg,4Z5XYZ,No_level_here wait:9000",
-   "before": "m17 dlmode:m17 m17contacts m17apps:msg,4Z5XYZ,No_level_here wait:9000",
+   "after": "m17 dlmode:m17 long:ok wait:4000 m17contacts m17apps:rssi,none m17apps:msg,4Z5XYZ,No_level_here wait:9000",
+   "before": "m17 dlmode:m17 long:ok wait:4000 m17contacts m17apps:msg,4Z5XYZ,No_level_here wait:9000",
    "hebrew": false
   },
   {
    "id": "home/h11_gw_up",
    "title": "Gateway connected",
-   "after": "m17 dlmode:m17 role:gateway host:up chan:rx heard:4X1AB rssi:-84 m17rx:4X1AB,ALL,0,voice wait:800 m17end wait:300",
-   "before": "m17 dlmode:m17 role:gateway host:up chan:rx heard:4X1AB rssi:-84 m17rx:4X1AB,ALL,0,voice wait:800 m17end wait:300",
+   "after": "m17 dlmode:m17 long:ok wait:4000 role:gateway host:up chan:rx heard:4X1AB rssi:-84 m17rx:4X1AB,ALL,0,voice wait:800 m17end wait:300",
+   "before": "m17 dlmode:m17 long:ok wait:4000 role:gateway host:up chan:rx heard:4X1AB rssi:-84 m17rx:4X1AB,ALL,0,voice wait:800 m17end wait:300",
    "hebrew": true
   },
   {
    "id": "home/h12_gw_down",
    "title": "Gateway disconnected",
-   "after": "m17 dlmode:m17 role:gateway wait:300",
-   "before": "m17 dlmode:m17 role:gateway wait:300",
+   "after": "m17 dlmode:m17 long:ok wait:4000 role:gateway wait:300",
+   "before": "m17 dlmode:m17 long:ok wait:4000 role:gateway wait:300",
    "hebrew": false
   },
   {
    "id": "home/h13_gw_armed",
    "title": "Gateway armed",
-   "after": "m17 dlmode:m17 role:gateway host:up host:arm wait:300",
-   "before": "m17 dlmode:m17 role:gateway host:up host:arm wait:300",
+   "after": "m17 dlmode:m17 long:ok wait:4000 role:gateway host:up host:arm wait:300",
+   "before": "m17 dlmode:m17 long:ok wait:4000 role:gateway host:up host:arm wait:300",
    "hebrew": false
   },
   {
    "id": "home/h14_pc",
    "title": "PC connected",
-   "after": "m17 dlmode:m17 role:pc host:up wait:300",
-   "before": "m17 dlmode:m17 role:pc host:up wait:300",
+   "after": "m17 dlmode:m17 long:ok wait:4000 role:pc host:up wait:300",
+   "before": "m17 dlmode:m17 long:ok wait:4000 role:pc host:up wait:300",
    "hebrew": true
   },
   {
    "id": "home/h15_low_battery",
    "title": "Low battery, no GPS",
-   "after": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end battery:8 gps:none wait:9000",
-   "before": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end battery:8 gps:none wait:9000",
+   "after": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end battery:8 gps:none wait:9000",
+   "before": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end battery:8 gps:none wait:9000",
    "hebrew": false
   },
   {
    "id": "home/h16_gps_fix",
    "title": "GPS fix (UTC clock)",
-   "after": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end gps:fix wait:9000",
-   "before": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end gps:fix wait:9000",
+   "after": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end gps:fix wait:9000",
+   "before": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end gps:fix wait:9000",
    "hebrew": false
   },
   {
@@ -251,36 +251,36 @@
   {
    "id": "home/h18_fm_rx",
    "title": "FM receiving",
-   "after": "m17 dlmode:fm rssi:-70 fmrx wait:5000",
-   "before": "m17 dlmode:fm rssi:-70 fmrx wait:5000",
+   "after": "m17 dlmode:fm long:ok wait:4000 rssi:-70 fmrx wait:5000",
+   "before": "m17 dlmode:fm long:ok wait:4000 rssi:-70 fmrx wait:5000",
    "hebrew": false
   },
   {
    "id": "home/h19_dmr",
    "title": "DMR channel",
-   "after": "m17 dlmode:dmr wait:300",
-   "before": "m17 dlmode:dmr wait:300",
+   "after": "m17 dlmode:dmr long:ok wait:4000 wait:300",
+   "before": "m17 dlmode:dmr long:ok wait:4000 wait:300",
    "hebrew": false
   },
   {
    "id": "home/h20_rx_ended",
    "title": "After RX: last station kept",
-   "after": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-78 m17rx:4Z5XYZ,ALL,3,voice wait:3000 m17end rssi:-110 wait:500",
-   "before": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-78 m17rx:4Z5XYZ,ALL,3,voice wait:3000 m17end rssi:-110 wait:500",
+   "after": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-78 m17rx:4Z5XYZ,ALL,3,voice wait:3000 m17end rssi:-110 wait:500",
+   "before": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-78 m17rx:4Z5XYZ,ALL,3,voice wait:3000 m17end rssi:-110 wait:500",
    "hebrew": false
   },
   {
    "id": "home/h21_stale",
    "title": "Last station after 15 min",
-   "after": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end wait:900000",
-   "before": "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end wait:900000",
+   "after": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end wait:900000",
+   "before": "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end wait:900000",
    "hebrew": false
   },
   {
    "id": "home/h22_long_names",
    "title": "Long channel name",
-   "after": "m17 dlmode:m17 chname:MOUNT_CARMEL_REPEATER_NORTH m17tx:3,4X1ABCDEF wait:300",
-   "before": "m17 dlmode:m17 chname:MOUNT_CARMEL_REPEATER_NORTH m17tx:3,4X1ABCDEF wait:300",
+   "after": "m17 dlmode:m17 long:ok wait:4000 chname:MOUNT_CARMEL_REPEATER_NORTH m17tx:3,4X1ABCDEF wait:300",
+   "before": "m17 dlmode:m17 long:ok wait:4000 chname:MOUNT_CARMEL_REPEATER_NORTH m17tx:3,4X1ABCDEF wait:300",
    "hebrew": true
   }
  ],

@@ -42,48 +42,55 @@ calibration and codeplug, and authorization policy. PTT priority, TX inhibit and
 
 The home screen follows the owner's design direction: a black background, white primary text, grey secondary text,
 dark navy bars and thin separators. The screens are in `screens/home/`: `home_contact_sheet.png`, `native/`
-(240x320, 22 states, 8 of them also in Hebrew) and `pairs/` (RC2 before, RC2.1 after). All of them are SIMULATION.
+(240x320, 22 states, 8 of them also in Hebrew), `pairs/` (RC2 before, RC2.1 after) and `refine_before_after.png`
+(the eight scenes of the refinement round, before at 595b6a4 and after). All of them are SIMULATION.
 
-| Area | What it shows |
+Each state shows one primary element in the large font. Everything else is in a smaller font, with few labels.
+
+| State | Order, top to bottom |
 |---|---|
-| Status bar | Navy with white text. It turns green with **RX** while receiving and red with **TX** while transmitting (`RS_TX` only, never for a PTT that is refused or waiting). Existing icons: unread envelope and count, keypad lock, GPS state, signal bars and battery (amber when low) |
-| Channel | Zone, the UTC clock (only with a GPS fix) and `CH 3/16`. The channel name is in the large font when it is Latin and fits; otherwise, as with Hebrew, it uses the medium font. The frequency with MHz follows, and `TX 458.625` on a split channel. The VFO keeps the large frequency first |
-| Parameters | Mode tag, then CAN, voice mode (3200 or V+D 1600), destination and the power level the radio reports (`1W`). DMR shows CC, TS and TG, FM shows the bandwidth and tones |
-| Live RSSI | The receiver's level now, with the 20-segment meter. While receiving it adds "Receiving 0:12": the time since this screen saw the squelch open. While transmitting the row is "On air TX", the TX timer and the time-out left |
-| Last RX | Last station, its age, then **Last** (its own last level: the Link Quality collector, or that message's level at reception) and **Avg**, with a 10-segment meter of the last level. A value never measured shows `--`. A stale entry is dimmed, never called disconnected |
-| TX | "Calling 4X1ABC" in the medium font replaces the last station |
-| Messages | Newest message. A sent message's state is colored: green for a receipt, amber for queued or waiting, red for refused, failed or not sent, grey for delivery unknown. It adds ", attempt N" when it went on air more than once. A receipt never means the message was read |
-| Banner | Navy, with an envelope icon at the end of a message's title. The KI-14 Hebrew text path is unchanged |
-| Gateway | Role, with "not connected" in amber. Host, link state (connected, degraded, held, not connected), Host TX (ARMED in amber), receipts owner, channel, last station, RX/TX |
-| PC | KISS session, Host TX, RX/TX, last activity |
-| Hint row | Navy. The labels are the existing context hints |
+| Idle (channel) | Zone and `CH 3/16`; channel name (large when Latin and it fits); frequency (large, with MHz; `TX 458.625` on a split channel); mode row (mode, CAN, voice mode, power); "To" and the destination callsign (medium); Live RSSI with the compact 20-segment meter; last station (medium) with its age, Last and Avg levels and a 10-segment meter; messages |
+| Idle (VFO) | VFO and the large frequency first, then the same rows |
+| RX | Caller (large) and the call time (large, green); the destination and the call type; Live RSSI and the meter; channel and frequency; mode row. RadioFoundry's call lines at the bottom no longer repeat the caller or the destination. An unknown caller reads "Unknown station"; FM reads "Receiving" |
+| TX (`RS_TX` only) | "Calling", the destination (large) and the TX timer (large, red); the actual TX frequency; the time-out left; channel name; mode row with the configured power. A refused or waiting PTT keeps RadioFoundry's own screen |
+| Banner | While a message banner is up, the home shows only the Messages header with the unread count. The sender and text appear once, in the banner |
+| Gateway | CONNECTED, DEGRADED or NOT CONNECTED in large green or amber words, with the role. Then Host, Host TX (ARMED in amber or DISARMED), receipts owner, channel, RX / TX and last station |
+| PC | The same status word, then KISS session, Host TX, RX / TX and last activity |
+| Strip and hint row | Navy with white text. The strip turns green with **RX** while the receiver reports a call and red with **TX** while transmitting |
 
-Everything sits behind `CONFIG_M17LINK_RC21`. The other profiles compile the same home and banner code as before
-(compared symbol by symbol for `m17link-preview` and `m17link-preview-reliable-roles`). Their images differ only in
-the shared translation tables, which gained the new keys. Display only: the receiver, audio, TX, authorization,
-timing and protocol are unchanged.
+**The "Hold OK save / Back undo" hint** is RadioFoundry's hint for a channel with an unsaved temporary change. The
+earlier screenshots showed it because their setup switched the stored DMR channel to M17 without saving it. The
+fixtures now save the channel (`long:ok`) first, so a clean idle home shows "OK Menu  * Quick", the actions that
+are actually available. The hint still appears, correctly, whenever a change is unsaved.
+
+Everything sits behind `CONFIG_M17LINK_RC21`. The other profiles compile the same home, banner and RX-line code as
+before, compared symbol by symbol for `m17link-preview-next` and `m17link-preview-reliable`. Their images differ only
+in the shared translation tables and the few functions that address them (2 to 6 bytes each). Display only: the
+receiver, audio, TX, authorization, timing and protocol are unchanged.
 
 | Image | Flash | RAM | ui stack free (floor 608) |
 |---|---|---|---|
 | RC2.1 before the home redesign (e26a830) | 719,420 B | 178,536 B | 620 B |
-| RC2.1 with the home redesign | 721,472 B (+2,052) | 178,544 B (+8) | 640 B (+20) |
+| RC2.1 home redesign (595b6a4) | 721,472 B | 178,544 B | 640 B |
+| RC2.1 home refinement | 722,368 B (+896) | 178,544 B (+0) | 616 B (-24) |
 
-The heap is unchanged. The 8 B of RAM are the RX timer and the strip flag. The UI stack gained 20 B because the
-signal rows moved into their own non-inlined functions.
+The heap and the task stack sizes are unchanged. The refinement uses no dynamic allocation.
 
-Tests: `make run-m17l-rc21-home` runs 19 checked scenes and 3 Hebrew renders. They cover idle; RX and its end, where
-the last station keeps its own level while the live meter reads another; stale; TX and its end; a refused PTT, which
-shows no TX; a missing level; waiting, receipt, unknown and refused; Gateway up, down and armed; PC; VFO; FM; and DMR.
+Tests: `make run-m17l-rc21-home` runs 19 checked scenes and 4 Hebrew renders. They cover idle (with the clean hint);
+RX and its end, where the last station keeps its own level while the live meter reads another; stale; TX and its end,
+with the actual TX frequency; a refused PTT, which shows no TX; a missing level; waiting, receipt, unknown and
+refused; Gateway up (CONNECTED, DISARMED), down (NOT CONNECTED) and armed; PC; VFO; FM; DMR; and an incoming Hebrew
+message.
 
 ### Deviations from the reference
 
-- **No reference image** reached this session. The design follows the written brief.
+- **No reference image** reached this session, in either design round. The design follows the written briefs.
 - **Clock:** a time is shown only with a GPS fix, in UTC, on the zone line. The radio has no other valid time source.
 - **Power:** the power level is the board's own word (`1W`), not H/M/L.
 - **RSSI:** no S units, SNR or BER are shown, because none is measured. The RX time is measured by the screen, since
   the radio keeps no start time for a reception.
 - **Reused lines:** the strip's icons and the hint labels are RadioFoundry's, recolored. During an M17 call
-  RadioFoundry's own call lines stay at the bottom.
+  RadioFoundry's own lines (CAN, via, metadata) stay at the bottom.
 - **Hebrew channel names** use the medium font, because the large font has no Hebrew glyphs.
 - **Other themes:** Light, Night and High contrast, and any chosen highlight color, keep their own strip colors.
 

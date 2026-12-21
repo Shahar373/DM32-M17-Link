@@ -44,10 +44,10 @@ QHE = " ".join(f"m17apps:quick,{i},{t}" for i, t in enumerate(("בדרך", "מו
 # (id, title, after script, before script or None). Key paths: OK = Menu/OK, numbers open rows, Back = red key
 SHOTS = [
     ("01_home_handheld", "Handheld home", HH, HH),
-    ("02_home_gateway", "Gateway home", "m17 dlmode:m17 role:gateway host:up chan:rx heard:4X1AB rssi:-84 m17rx:4X1AB,ALL,0,voice wait:800 m17end wait:300",
-     "m17 dlmode:m17 role:gateway host:up chan:rx heard:4X1AB rssi:-84 m17rx:4X1AB,ALL,0,voice wait:800 m17end wait:300"),
-    ("03_home_pc", "PC / Terminal home", "m17 dlmode:m17 role:pc host:up wait:300",
-     "m17 dlmode:m17 role:pc host:up wait:300"),
+    ("02_home_gateway", "Gateway home", "m17 dlmode:m17 long:ok wait:4000 role:gateway host:up chan:rx heard:4X1AB rssi:-84 m17rx:4X1AB,ALL,0,voice wait:800 m17end wait:300",
+     "m17 dlmode:m17 long:ok wait:4000 role:gateway host:up chan:rx heard:4X1AB rssi:-84 m17rx:4X1AB,ALL,0,voice wait:800 m17end wait:300"),
+    ("03_home_pc", "PC / Terminal home", "m17 dlmode:m17 long:ok wait:4000 role:pc host:up wait:300",
+     "m17 dlmode:m17 long:ok wait:4000 role:pc host:up wait:300"),
     ("04_main_menu", "Main menu", "m17 ok", "m17 ok"),
     ("05_messages", "Messages (Chats)", f"{MSGS} ok 2", f"{MSGS} ok 8 1"),
     ("06_message_details", "Message details (incoming)", f"{MSGS} ok 2 down ok ok", f"{MSGS} ok 8 1 down ok ok"),
@@ -67,8 +67,8 @@ SHOTS = [
     ("14_m17_menu", "Radio > M17", "m17 ok 1 5", "m17 ok 8"),
 ]
 # The redesigned home screen (overlay 1691, README "Home screen"): every state the screen draws differently
-B = "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end"
-RXV = "m17 dlmode:m17 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-78 m17rx:4Z5XYZ,ALL,3,voice wait:3000"
+B = "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end"
+RXV = "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-78 m17rx:4Z5XYZ,ALL,3,voice wait:3000"
 HOME = [  # id, title, script, Hebrew too
     ("h01_idle", "Handheld idle", f"{B} wait:9000", True),
     ("h02_rx_voice", "Incoming voice (RX)", RXV, True),
@@ -79,19 +79,19 @@ HOME = [  # id, title, script, Hebrew too
     ("h07_acked", "Receipt received", f"{B} m17apps:send,4X1ABC,On_my_way wait:1800 m17apps:ack,4X1ABC wait:9000", False),
     ("h08_unknown", "Delivery unknown", f"{B} m17apps:send,4X1ABC,On_my_way wait:200000", False),
     ("h09_failed", "Send refused", f"{B} m17apps:fail m17apps:send,4X1ABC,On_my_way wait:9000", False),
-    ("h10_no_metadata", "Missing RX level", "m17 dlmode:m17 m17contacts m17apps:rssi,none m17apps:msg,4Z5XYZ,No_level_here wait:9000", False),
-    ("h11_gw_up", "Gateway connected", "m17 dlmode:m17 role:gateway host:up chan:rx heard:4X1AB rssi:-84 m17rx:4X1AB,ALL,0,voice wait:800 m17end wait:300", True),
-    ("h12_gw_down", "Gateway disconnected", "m17 dlmode:m17 role:gateway wait:300", False),
-    ("h13_gw_armed", "Gateway armed", "m17 dlmode:m17 role:gateway host:up host:arm wait:300", False),
-    ("h14_pc", "PC connected", "m17 dlmode:m17 role:pc host:up wait:300", True),
+    ("h10_no_metadata", "Missing RX level", "m17 dlmode:m17 long:ok wait:4000 m17contacts m17apps:rssi,none m17apps:msg,4Z5XYZ,No_level_here wait:9000", False),
+    ("h11_gw_up", "Gateway connected", "m17 dlmode:m17 long:ok wait:4000 role:gateway host:up chan:rx heard:4X1AB rssi:-84 m17rx:4X1AB,ALL,0,voice wait:800 m17end wait:300", True),
+    ("h12_gw_down", "Gateway disconnected", "m17 dlmode:m17 long:ok wait:4000 role:gateway wait:300", False),
+    ("h13_gw_armed", "Gateway armed", "m17 dlmode:m17 long:ok wait:4000 role:gateway host:up host:arm wait:300", False),
+    ("h14_pc", "PC connected", "m17 dlmode:m17 long:ok wait:4000 role:pc host:up wait:300", True),
     ("h15_low_battery", "Low battery, no GPS", f"{B} battery:8 gps:none wait:9000", False),
     ("h16_gps_fix", "GPS fix (UTC clock)", f"{B} gps:fix wait:9000", False),
     ("h17_vfo", "VFO", "m17 dlmode:m17 dlvfo:145500000 wait:300", False),
-    ("h18_fm_rx", "FM receiving", "m17 dlmode:fm rssi:-70 fmrx wait:5000", False),
-    ("h19_dmr", "DMR channel", "m17 dlmode:dmr wait:300", False),
+    ("h18_fm_rx", "FM receiving", "m17 dlmode:fm long:ok wait:4000 rssi:-70 fmrx wait:5000", False),
+    ("h19_dmr", "DMR channel", "m17 dlmode:dmr long:ok wait:4000 wait:300", False),
     ("h20_rx_ended", "After RX: last station kept", f"{RXV} m17end rssi:-110 wait:500", False),
     ("h21_stale", "Last station after 15 min", f"{B} wait:900000", False),
-    ("h22_long_names", "Long channel name", "m17 dlmode:m17 chname:MOUNT_CARMEL_REPEATER_NORTH m17tx:3,4X1ABCDEF wait:300", True),
+    ("h22_long_names", "Long channel name", "m17 dlmode:m17 long:ok wait:4000 chname:MOUNT_CARMEL_REPEATER_NORTH m17tx:3,4X1ABCDEF wait:300", True),
 ]
 RC21_ONLY = re.compile(r"m17apps:(rssi|ack),\S+ ?")
 
@@ -121,6 +121,35 @@ def sheet_of(tiles: list, title: str, cols: int = 7) -> Image.Image:
     for i, t in enumerate(tiles):
         sheet.paste(t, ((i % cols) * (tw + 6), 26 + (i // cols) * (th + 6)))
     return sheet
+
+
+# The eight scenes of the refinement round: (gallery image, title). "Before" is the image of the previous home round
+# as committed (git BEFORE_REF), "after" the one rendered now: both real simulator output
+REFINE = [("h01_idle_en", "Idle"), ("h01_idle_he", "Idle (he)"), ("h02_rx_voice_en", "RX"),
+          ("h03_tx_voice_en", "TX"), ("h04_msg_hebrew_he", "Hebrew message"), ("h11_gw_up_en", "Gateway connected"),
+          ("h12_gw_down_en", "Gateway disconnected"), ("h17_vfo_en", "VFO")]
+BEFORE_REF = "595b6a4"
+
+
+def refine_sheet(fails: list) -> None:
+    import io
+    tiles = []
+    for name, title in REFINE:
+        rel = f"docs/rc2-1/screens/home/native/{name}.png"
+        r = subprocess.run(["git", "show", f"{BEFORE_REF}:{rel}"], cwd=ROOT, capture_output=True)
+        after = OUT / "home" / "native" / f"{name}.png"
+        if r.returncode or not after.exists():
+            fails.append(f"refine/{name}: missing before or after")
+            continue
+        b = label(Image.open(io.BytesIO(r.stdout)).convert("RGB"), f"{title}: before")
+        a = label(Image.open(after).convert("RGB"), f"{title}: after")
+        p = Image.new("RGB", (b.width + a.width + 4, a.height), "white")
+        p.paste(b, (0, 0))
+        p.paste(a, (b.width + 4, 0))
+        tiles.append(p.resize((p.width // 2, p.height // 2), Image.NEAREST))
+    if tiles:
+        sheet_of(tiles, f"Home refinement, before ({BEFORE_REF}) / after: SIMULATION (uiSimRC21), SYNTHETIC data",
+                 cols=4).save(OUT / "home" / "refine_before_after.png")
 
 
 def render_home(fails: list, man: list) -> list:
@@ -196,6 +225,7 @@ def main() -> int:
     sheet.save(OUT / "contact_sheet.png")
     hsheet = sheet_of(home_tiles, "M17Link RC2.1 home screen: SIMULATION (uiSimRC21), SYNTHETIC data, 240x320")
     hsheet.save(OUT / "home" / "home_contact_sheet.png")
+    refine_sheet(fails)
     (OUT / "manifest.json").write_text(json.dumps({
         "evidence": "SIMULATION (uiSim), SYNTHETIC data", "after": "uiSimRC21 / uiSimRC21He (overlay 1690)",
         "before": "uiSimRole (RC2 reliable-roles UI)", "screens": man, "failures": fails}, indent=1, ensure_ascii=False) + "\n")
