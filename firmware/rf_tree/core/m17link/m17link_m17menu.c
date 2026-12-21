@@ -48,6 +48,12 @@ enum { MM_CHATS, MM_MODE, MM_QUICK, MM_STATIONS, MM_LINKQ, MM_MSGS, MM_APPS, MM_
 // Whether a row is in this build
 static bool mm_built(uint8_t e)
 {
+#if CONFIG_M17LINK_RC21
+	// RC2.1 (overlay 1690, docs/rc2-1/MENU_AUDIT.md): these rows are on the main menu (Messages, Link quality, Device
+	// role) or under Diagnostics (Audio Test, Device info); listed here too they were the same screen twice
+	if (e == MM_CHATS || e == MM_LINKQ || e == MM_ROLE || e == MM_ATEST || e == MM_DIAG)
+		return false;
+#endif
 	switch (e) {
 	case MM_MODE: return CONFIG_M17LINK_C2_1600 && CONFIG_M17LINK_KISS;
 	case MM_LINKQ: return CONFIG_M17LINK_LINKQ;

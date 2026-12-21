@@ -1,0 +1,614 @@
+diff --git a/config/features.mk b/config/features.mk
+index a0591a55..eeaf1b28 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -851,6 +851,17 @@ $(error CONFIG_M17LINK_ROLE=y needs CONFIG_M17LINK_KISS=y)
+ endif
+ endif
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_ROLE)),-DCONFIG_M17LINK_ROLE=1)
++# DM32-M17-Link (overlay 1690, docs/rc2-1/README.md), EXPERIMENTAL: RC2.1 handheld experience. The main menu by task
++# (Radio, Messages, Contacts, Location, Link quality, Device role, Settings, Diagnostics, Tools), the per-station Link
++# quality page with delivery statistics, per-message reception details, the radio and link counters page. Read only:
++# no new on-air protocol, no stored setting. Needs reliable messaging, the device roles, Device info and link quality
++CONFIG_M17LINK_RC21 ?= n
++ifeq ($(CONFIG_M17LINK_RC21),y)
++ifneq ($(CONFIG_M17LINK_RELIABLE)$(CONFIG_M17LINK_ROLE)$(CONFIG_M17LINK_LINKQ)$(CONFIG_M17LINK_PREVIEW_MENU),yyyy)
++$(error CONFIG_M17LINK_RC21=y needs CONFIG_M17LINK_RELIABLE, CONFIG_M17LINK_ROLE, CONFIG_M17LINK_LINKQ and CONFIG_M17LINK_PREVIEW_MENU)
++endif
++endif
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_RC21)),-DCONFIG_M17LINK_RC21=1 -DM17L_RC21=1)
+ # DM32-M17-Link (Phase 25B, overlay 1200, docs/phase25b/PREVIEW_PROFILE.md): the M17 screen on the Hub's eighth row
+ # (Chats, M17 mode, quick replies, stations, link quality, the classic lists, M17 Apps & Link). Needs CONFIG_M17LINK_MENU,
+ # CONFIG_M17LINK_APPS and CONFIG_M17LINK_MSG_V2. No new translation key
+diff --git a/core/config.h b/core/config.h
+index 923f4e07..d37b7118 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -511,6 +511,9 @@
+ #ifndef CONFIG_M17LINK_ROLE
+ #define CONFIG_M17LINK_ROLE		0
+ #endif
++#ifndef CONFIG_M17LINK_RC21
++#define CONFIG_M17LINK_RC21		0	// DM32-M17-Link RC2.1 handheld experience (overlay 1690, experimental)
++#endif
+ #if CONFIG_M17LINK_ROLE && !CONFIG_M17LINK_KISS
+ #error "CONFIG_M17LINK_ROLE needs CONFIG_M17LINK_KISS"
+ #endif
+diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
+index cba3b51b..377004bf 100644
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -9641,3 +9641,374 @@ msgstr "נשלחה עד 3 פעמים בלי אישור. ייתכן שהגיעה.
+ msgctxt "M17A_DSD_EXPIRED"
+ msgid "The channel stayed busy, so it was never sent. Send it again when the channel is free."
+ msgstr "הערוץ נשאר תפוס ולכן ההודעה לא נשלחה. שלח שוב כשהערוץ פנוי."
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_HOST_OFF"
++msgid "no host (30 s)"
++msgstr "אין מחשב (30 ש')"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_HOST_ON"
++msgid "connected"
++msgstr "מחובר"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_NOT_ON_RADIO"
++msgid "not measured on this radio"
++msgstr "לא נמדד במכשיר זה"
++
++#: core/ui/m17l_home_e3.c
++msgctxt "M17X_H_ARMED"
++msgid "ARMED"
++msgstr "מאושר לשידור"
++
++#: core/ui/m17l_home_e3.c
++msgctxt "M17X_H_ASKED"
++msgid "asked"
++msgstr "התבקש"
++
++#: core/ui/m17l_home_e3.c
++msgctxt "M17X_H_BUSY"
++msgid "busy"
++msgstr "תפוס"
++
++#: core/ui/m17l_home_e3.c
++msgctxt "M17X_H_CHANNEL"
++msgid "Channel"
++msgstr "ערוץ"
++
++#: core/ui/m17l_home_e3.c
++msgctxt "M17X_H_HOST"
++msgid "Host"
++msgstr "מחשב"
++
++#: core/ui/m17l_home_e3.c
++msgctxt "M17X_H_HOST_TX"
++msgid "Host TX"
++msgstr "שידור מחשב"
++
++#: core/ui/m17l_home_e3.c
++msgctxt "M17X_H_IDLE"
++msgid "idle"
++msgstr "פנוי"
++
++#: core/ui/m17l_home_e3.c
++msgctxt "M17X_H_INHIBITED"
++msgid "TX inhibit"
++msgstr "שידור חסום"
++
++#: core/ui/m17l_home_e3.c
++msgctxt "M17X_H_LAST"
++msgid "Last station"
++msgstr "תחנה אחרונה"
++
++#: core/ui/m17l_home_e3.c
++msgctxt "M17X_H_NONE_YET"
++msgid "none yet"
++msgstr "עדיין אין"
++
++#: core/ui/m17l_home_e3.c
++msgctxt "M17X_H_NO_HOST"
++msgid "not connected"
++msgstr "לא מחובר"
++
++#: core/ui/m17l_home_e3.c
++msgctxt "M17X_H_OFF"
++msgid "off"
++msgstr "כבוי"
++
++#: core/ui/m17l_home_e3.c
++msgctxt "M17X_H_RX"
++msgid "receiving"
++msgstr "קולט"
++
++#: core/ui/m17l_home_e3.c
++msgctxt "M17X_H_RXTX"
++msgid "RX / TX"
++msgstr "קליטה / שידור"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_AVG2"
++msgid ", avg "
++msgstr ", ממוצע "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_BATTERY"
++msgid "battery "
++msgstr "סוללה "
++
++#: core/m17link/m17link_ui.c
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_NONE"
++msgid "none"
++msgstr "אין"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_NOT_IN_PROTOCOL"
++msgid "not in the protocol"
++msgstr "לא קיים בפרוטוקול"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_NO_RECEIPT"
++msgid "no receipt yet"
++msgstr "עדיין אין אישור"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_POSITION"
++msgid "position "
++msgstr "מיקום "
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_STATUS"
++msgid "status"
++msgstr "מצב"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17X_MI_ACK_AFTER"
++msgid "Receipt after: "
++msgstr "אישור לאחר: "
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17X_MI_NOT_MEASURED"
++msgid "not measured for packets"
++msgstr "לא נמדד למנות"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17X_MI_QUALITY"
++msgid "SNR, BER: "
++msgstr "SNR, BER: "
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17X_MI_RX_PKT"
++msgid "M17 packet, CRC valid"
++msgstr "מנת M17, CRC תקין"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17X_MI_RX_SMS"
++msgid "M17 SMS packet, CRC valid"
++msgstr "מנת SMS של M17, CRC תקין"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17X_MI_RX_VOICE"
++msgid "in a voice transmission, not measured per message"
++msgstr "בשידור קולי, לא נמדד להודעה"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17X_MI_SIGNAL"
++msgid "Signal at reception: "
++msgstr "אות בקליטה: "
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17X_MI_TRIES"
++msgid "Attempts on air: "
++msgstr "ניסיונות שידור: "
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_UNKNOWN"
++msgid "UNKNOWN"
++msgstr "לא ידוע"
++
++#: core/ui/ui_menus.c
++msgctxt "HINT_1_9_OPEN_BACK"
++msgid "1-9 open  Back"
++msgstr "1-9 פתיחה  חזרה"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_ACK_IN"
++msgid "Receipts in"
++msgstr "אישורים נכנסים"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_ACK_OUT"
++msgid "Receipts out"
++msgstr "אישורים יוצאים"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_DUPS"
++msgid "Duplicates ignored"
++msgstr "כפולות שנדחו"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_HOST"
++msgid "Host link"
++msgstr "קישור מחשב"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_HOST_DROPS"
++msgid "Host frames dropped"
++msgstr "מסגרות מחשב שאבדו"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_HOST_PKTS"
++msgid "Host RX packets"
++msgstr "מנות שהגיעו למחשב"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_HOST_REFUSED"
++msgid "Host TX refused"
++msgstr "שידורי מחשב שנדחו"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_HOST_RX"
++msgid "Host RX frames"
++msgstr "מסגרות שהגיעו למחשב"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_HOST_TX"
++msgid "Host TX sent"
++msgstr "שידורי מחשב"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_M17_PKTS"
++msgid "M17 packets in"
++msgstr "מנות M17 נכנסות"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_M17_TX"
++msgid "M17 transmissions"
++msgstr "שידורי M17"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_MSG_IN"
++msgid "Messages in"
++msgstr "הודעות נכנסות"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_MSG_OUT"
++msgid "Packets sent"
++msgstr "מנות שנשלחו"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_NOCALL"
++msgid "Without a callsign"
++msgstr "ללא אות קריאה"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_NOT_MEASURED"
++msgid "SNR, BER"
++msgstr "SNR, BER"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_QUEUE_DROPS"
++msgid "Receive queue drops"
++msgstr "אובדן בתור הקליטה"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_REFUSED"
++msgid "Packets refused"
++msgstr "מנות שנדחו"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_RETRIES"
++msgid "Retries"
++msgstr "שידורים חוזרים"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_C_UNKNOWN_DELIVERY"
++msgid "Delivery unknown"
++msgstr "מסירה לא ידועה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_ACK"
++msgid "Receipt time"
++msgstr "זמן אישור"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_AVERAGE"
++msgid "Average"
++msgstr "ממוצע"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_CORRECTED"
++msgid "Bits corrected"
++msgstr "ביטים שתוקנו"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_LOCAL"
++msgid "Measured by this radio"
++msgstr "נמדד במכשיר זה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_LOST"
++msgid "Frames lost"
++msgstr "מסגרות שאבדו"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_OUTCOME"
++msgid "Wait/unknown/failed"
++msgstr "ממתין/לא ידוע/נכשל"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_PACKETS"
++msgid "Packets"
++msgstr "מנות"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_REMOTE_HDR"
++msgid "Reported by the station"
++msgstr "דווח על ידי התחנה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_REMOTE_RX"
++msgid "Its reception of us"
++msgstr "הקליטה שלה אותנו"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_REPORTS"
++msgid "Reports"
++msgstr "דיווחים"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_RETRIES"
++msgid "Retries"
++msgstr "שידורים חוזרים"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_SENT"
++msgid "Delivered/sent"
++msgstr "נמסרו/נשלחו"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_SENT_HDR"
++msgid "Sent from this radio"
++msgstr "נשלח ממכשיר זה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_SIGNAL"
++msgid "Signal"
++msgstr "אות"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_STATION"
++msgid "Station"
++msgstr "תחנה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17X_LQ_TXS"
++msgid "Transmissions"
++msgstr "שידורים"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_ROW_COUNTERS"
++msgid "Radio and link counters"
++msgstr "מוני רדיו וקישור"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_ROW_LOCATION"
++msgid "Location"
++msgstr "מיקום"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_ROW_MESSAGES"
++msgid "Messages"
++msgstr "הודעות"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_ROW_RADIO"
++msgid "Radio"
++msgstr "רדיו"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17X_ROW_RADIO_DIAG"
++msgid "Radio diagnostics"
++msgstr "אבחון רדיו"
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 2325b513..08f9a3a0 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -73,6 +73,9 @@ extern const ui_scr_def_t m17r_role_screen, m17r_status_screen;	// core/m17link/
+ #if CONFIG_M17LINK_DEVDIAG
+ extern const ui_scr_def_t m17l_devdiag_screen;	// core/m17link/m17link_devdiag_ui.c (overlay 1400)
+ #endif
++#if CONFIG_M17LINK_RC21
++#include "m17link/m17link_rc21.h"	// RC2.1 main menu by task and its screens (overlay 1690)
++#endif
+ #if CONFIG_M17LINK_APPS	// core/m17link/m17link_ui.c
+ extern const ui_scr_def_t m17a_msgs_screen, m17a_read_screen, m17a_sent_screen, m17a_compose_screen, m17a_to_screen,
+ 	m17a_quick_screen, m17a_stations_screen, m17a_set_screen, m17a_lt_screen, m17a_lt_ask_screen, m17a_health_screen,
+@@ -130,7 +133,13 @@ static bool hub_has_last(void)
+ 	return !ui_has_action(ACT_CONTEXT);	// few-key boards: "Last caller" stands in for CONTEXT (7.5)
+ }
+ 
++#if CONFIG_M17LINK_RC21
++// RC2.1 (overlay 1690, docs/rc2-1/MENU_AUDIT.md): the menu by task, nine rows, one screen (core/m17link/m17link_rc21.c).
++// The Hub's own rows are each still one or two keys away: Radio holds Zones, Channels, Recent, DMR messages and M17
++static uint16_t hub_count(void) { return m17x_hub_count(); }
++#else
+ static uint16_t hub_count(void) { return (uint16_t)((hub_has_last() ? 8 : 7) + HUB_M17_ROW); }
++#endif
+ 
+ static uint8_t hub_entry(uint16_t i)
+ {
+@@ -139,6 +148,12 @@ static uint8_t hub_entry(uint16_t i)
+ 
+ static void hub_item(uint16_t i, ui_item_t *it)
+ {
++#if CONFIG_M17LINK_RC21
++	if (CONFIG_M17LINK_RC21) {
++		m17x_hub_item(i, it);
++		return;
++	}
++#endif
+ 	static const tr_id_t names[] = { TRN(HUB_ROW_LAST_CALLER, "Last caller"), TRN(TITLE_CONTACTS, "Contacts"),
+ #if HUB_M17_ROW && !CONFIG_APRS
+ 		TRN(HUB_ROW_DMR_MESSAGES, "DMR messages"),	// beside M17 messages: without APRS this inbox is DMR's
+@@ -198,6 +213,11 @@ static void hub_select(uint16_t i, bool hold)
+ #endif
+ 	};
+ 	(void)hold;
++#if CONFIG_M17LINK_RC21
++	if (!m17x_hub_select(i))	// Location: the GPS pages, as Tools > Position opens them
++		ui_push(CONFIG_GPS_SKY ? SCR_GPS : SCR_INFO, 0);	// 0: INFO_POSITION (its enum comes later in this file)
++	return;
++#endif
+ 	uint8_t e = hub_entry(i);
+ 	if (e == HUB_LAST_CALLER) {
+ 		if (ui_recent_count() == 0) {
+@@ -218,7 +238,9 @@ static void hub_select(uint16_t i, bool hold)
+ }
+ 
+ static const ui_scr_def_t hub_screen = {
+-#if HUB_M17_ROW
++#if CONFIG_M17LINK_RC21
++	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(HINT_1_9_OPEN_BACK, "1-9 open  Back"),
++#elif HUB_M17_ROW
+ 	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(HINT_1_8_OPEN_BACK, "1-8 open  Back"),
+ #else
+ 	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(HINT_1_7_OPEN_BACK, "1-7 open  Back"),
+@@ -10325,6 +10347,10 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ #if CONFIG_M17LINK_DEVDIAG
+ 	[SCR_M17L_DEVDIAG] = &m17l_devdiag_screen,	// core/m17link/m17link_devdiag_ui.c (overlay 1400; outside CONFIG_THERMAL)
+ #endif
++#if CONFIG_M17LINK_RC21
++	[SCR_M17X_RADIO] = &m17x_radio_screen, [SCR_M17X_DIAG] = &m17x_diag_screen,	// m17link_rc21.c (overlay 1690)
++	[SCR_M17X_COUNTERS] = &m17x_counters_screen,
++#endif
+ #if CONFIG_THERMAL
+ 	[SCR_OVERHEAT] = &overheat_screen,
+ #endif
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index 8310622d..8b5194c2 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -112,6 +112,11 @@ typedef enum {
+ #endif
+ #if CONFIG_M17LINK_DEVDIAG
+ 	SCR_M17L_DEVDIAG,		// Device info: the device diagnostics snapshot, read only (overlay 1400)
++#endif
++#if CONFIG_M17LINK_RC21
++	SCR_M17X_RADIO,			// RC2.1 main menu's Radio: zones, channels, recent, DMR messages, M17 (overlay 1690)
++	SCR_M17X_DIAG,			// RC2.1 Diagnostics: Device info, counters, Audio Test, M17 Apps & Link (overlay 1690)
++	SCR_M17X_COUNTERS,		// RC2.1 radio and link counters, read only (overlay 1690)
+ #endif
+ 	SCR_COUNT
+ } ui_scr_t;
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 628726db..33a34a33 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -3064,3 +3064,59 @@ run-m17l-role: uiSimRole uiSimRoleHe
+ 	./uiSimRoleHe --geom 240x320 --map D --out out/m17r/he_role.png --script "m17 roles expect:screen=m17r-role" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
+ 	./uiSimRoleHe --geom 240x320 --map D --out out/m17r/he_status.png --script "m17 role:gateway host:up chan:busy heard:4X1AB gw expect:screen=m17r-status" > out/m17r/last.txt || { cat out/m17r/last.txt; exit 1; }
+ .PHONY: run-m17l-role
++
++# DM32-M17-Link RC2.1 (overlay 1690, docs/rc2-1/README.md): the main menu by task, Link quality with delivery lines,
++# per-message reception details and the counters page, on the role simulator with reliable messaging (the
++# m17link-preview-rc21 configuration's UI). SIMULATION, SYNTHETIC data: nothing is transmitted
++RC21_SRC := $(CORE)/m17link/m17link_rc21.c
++RC21_FLAGS = -DCONFIG_M17LINK_RELIABLE=1 -DM17L_RELIABLE=1 -DCONFIG_M17LINK_RC21=1 -DM17L_RC21=1
++uiSimRC21: M17L_PREVIEW_MENU = 1
++uiSimRC21: M17L_MSG_V2 = 1
++uiSimRC21: M17L_SPLASH_MIN = 1
++uiSimRC21: M17L_BOOT = 1
++uiSimRC21: ATEST_LEVEL = 3
++uiSimRC21: $(M17L_SIM_DEPS) $(CORE)/m17link/m17link_m17menu.c $(CORE)/ui/m17l_boot.c $(CORE)/ui/m17l_e3_heard.h \
++		$(ATEST_SIM_SRC) $(ROOT)/m17link_apps/m17l_atest.h $(DEVDIAG_UI) $(CORE)/m17link/m17link_devdiag.h sim/m17l_devdiag_sim.c \
++		$(ROLE_SRC) sim/m17l_role_sim.c $(RC21_SRC) $(CORE)/m17link/m17link_rc21.h
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
++		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 $(RC21_FLAGS) $(DEVDIAG_UI) $(ROLE_SRC) $(RC21_SRC) -lm
++uiSimRC21He: M17L_PREVIEW_MENU = 1
++uiSimRC21He: M17L_MSG_V2 = 1
++uiSimRC21He: M17L_SPLASH_MIN = 1
++uiSimRC21He: M17L_BOOT = 1
++uiSimRC21He: ATEST_LEVEL = 3
++uiSimRC21He: $(M17L_SIM_DEPS) $(CORE)/m17link/m17link_m17menu.c $(CORE)/ui/m17l_boot.c $(CORE)/ui/m17l_e3_heard.h \
++		$(ATEST_SIM_SRC) $(ROOT)/m17link_apps/m17l_atest.h $(DEVDIAG_UI) $(CORE)/m17link/m17link_devdiag.h sim/m17l_devdiag_sim.c \
++		$(ROLE_SRC) sim/m17l_role_sim.c $(RC21_SRC) $(CORE)/m17link/m17link_rc21.h
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
++		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 $(RC21_FLAGS) -DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1 $(DEVDIAG_UI) $(ROLE_SRC) $(RC21_SRC) -lm
++run: run-m17l-rc21
++run-m17l-rc21: uiSimRC21 uiSimRC21He
++	mkdir -p out/m17x
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/menu.png --script "m17 ok expect:screen=hub expect:shows=Radio expect:shows=Link_quality expect:shows=Device_role expect:shows=Diagnostics expect:shows=1-9_open" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/radio.png --script "m17 ok 1 expect:screen=m17x-radio expect:shows=Zones expect:shows=Recent expect:shows=DMR_messages expect:shows=M17" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/m17menu.png --script "m17 ok 1 5 expect:screen=m17p-menu expect:hides=Chats expect:hides=Link_quality expect:hides=Device_role expect:shows=Quick_replies expect:shows=M17_Apps" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/back.png --script "m17 ok 1 5 back expect:screen=m17x-radio back expect:screen=hub back expect:screen=home" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/messages.png --script "m17 ok 2 expect:screen=m17a-chats" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/location.png --script "m17 ok 4 expect:screen=gps" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/linkq.png --script "m17 dlmode:m17 m17lq:full rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end ok 5 expect:screen=m17a-linkq ok expect:screen=m17a-linkq-station expect:shows=Measured_by_this_radio expect:shows=Transmissions" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/role.png --script "m17 ok 6 expect:screen=m17r-role" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/diag.png --script "m17 ok 8 expect:screen=m17x-diag expect:shows=Device_info expect:shows=Audio_Test expect:shows=Radio_and_link_counters" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/counters.png --script "m17 ok 8 2 expect:screen=m17x-counters expect:shows=Host_link expect:shows=no_host_(30_s)" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/tools.png --script "m17 ok 9 expect:screen=tools" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/meta_exact.png --script "m17 m17contacts m17apps:rssi,-71 m17apps:msg,4X1ABC,Hello_from_A m17apps:rssi,-95 m17apps:msg,4Z5XYZ,Hello_from_B m17apps:rssi,-50 ok 2 down ok ok expect:screen=m17a-minfo expect:shows=-71_dBm expect:hides=-95 expect:hides=-50" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/meta_missing.png --script "m17 m17contacts m17apps:rssi,none m17apps:msg,4X1ABC,No_level ok 2 ok ok expect:screen=m17a-minfo expect:shows=Signal_at_reception: expect:shows=UNKNOWN expect:hides=-97" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/meta_restart.png --script "m17 m17contacts m17apps:rssi,-71 m17apps:msg,4X1ABC,Before_restart m17apps:restart ok 2 ok ok expect:screen=m17a-minfo expect:hides=CRC_valid expect:hides=-71" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/meta_sms.png --script "m17 m17contacts m17apps:rssi,-88 m17apps:sms,4Z5XYZ,Plain_SMS ok 2 ok ok expect:screen=m17a-minfo expect:shows=M17_SMS_packet expect:shows=-88_dBm" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/ack.png --script "m17 m17contacts m17apps:send,4X1ABC,On_my_way wait:2000 m17apps:ack,4X1ABC wait:200 ok 5 ok expect:screen=m17a-linkq-station down down down down down down down down down down down expect:shows=Receipt_time" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/ack_info.png --script "m17 m17contacts m17apps:send,4X1ABC,On_my_way wait:2000 m17apps:ack,4X1ABC wait:200 ok 2 ok ok expect:screen=m17a-minfo expect:shows=Receipt_after: expect:shows=Attempts_on_air:" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/noack.png --script "m17 m17contacts m17apps:send,4X1ABC,On_my_way wait:200 ok 2 ok ok expect:screen=m17a-minfo expect:hides=Receipt_after" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/home_gw.png --script "m17 dlmode:m17 role:gateway host:up chan:rx heard:4X1AB wait:300 expect:screen=home expect:shows=Host_TX expect:shows=Last_station expect:hides=RSSI" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/home_pc.png --script "m17 dlmode:m17 role:pc host:up wait:300 expect:screen=home expect:shows=PC_/_Terminal expect:hides=Last_station" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x/home_hh.png --script "m17 dlmode:m17 wait:300 expect:screen=home expect:hides=Host_TX expect:shows=RSSI" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21He --geom 240x320 --map D --out out/m17x/he_menu.png --script "m17 ok expect:screen=hub" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21He --geom 240x320 --map D --out out/m17x/he_lq.png --script "m17 dlmode:m17 m17lq:full rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end ok 5 ok expect:screen=m17a-linkq-station" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21He --geom 240x320 --map D --out out/m17x/he_minfo.png --script "m17 m17contacts m17apps:rssi,-71 m17apps:msg,4X1ABC,שלום_Hello_(4X1ABC)_145.500 ok 2 ok ok expect:screen=m17a-minfo" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21He --geom 240x320 --map D --out out/m17x/he_counters.png --script "m17 ok 8 2 expect:screen=m17x-counters" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++	./uiSimRC21He --geom 240x320 --map D --out out/m17x/he_home_gw.png --script "m17 dlmode:m17 role:gateway host:up chan:rx heard:4X1AB wait:300 expect:screen=home" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
++.PHONY: run-m17l-rc21
+diff --git a/tests/host/sim/m17l_apps_sim.c b/tests/host/sim/m17l_apps_sim.c
+index 5ff89409..4ab5de52 100644
+--- a/tests/host/sim/m17l_apps_sim.c
++++ b/tests/host/sim/m17l_apps_sim.c
+@@ -167,7 +167,14 @@ static bool as_battery(void *ctx, m17l_vd_battery_t *o)
+ }
+ 
+ static bool as_voice(void *ctx) { (void)ctx; return as_sim.ptt; }
++#if CONFIG_M17LINK_RC21
++// RC2.1 (overlay 1690): "m17apps:rssi,-71" sets the level the receiver reports from now on ("m17apps:rssi,none": no
++// level), so a script can give two messages different levels and check each keeps its own. SYNTHETIC
++static int16_t as_rssi_now = -97;
++static int16_t as_rssi(void *ctx) { (void)ctx; return as_rssi_now; }
++#else
+ static int16_t as_rssi(void *ctx) { (void)ctx; return -97; }
++#endif
+ 
+ #if CONFIG_M17LINK_SCOPE
+ static bool as_tune(void *ctx, uint32_t hz) { (void)ctx; as_sim.scope_hz = hz; return true; }
+@@ -412,6 +419,24 @@ static bool m17apps_token(const char *arg)
+ 				return false;
+ 			m17l_apps_rx_packet(&as_app, as_addr(call), to, 0x00, enc, m17l_vd_encode(&m, enc));
+ 		}
++#if CONFIG_M17LINK_RC21
++	} else if (strcmp(a, "rssi") == 0 && call != NULL) {
++		as_rssi_now = strcmp(call, "none") == 0 ? (int16_t)M17L_LT_NO_RSSI : (int16_t)atoi(call);
++	} else if (strcmp(a, "ack") == 0 && call != NULL) {
++		// the station's receipt for the newest message sent to it (a late one counts too), after any wait: in the script
++		m17l_vd_msg_t r;
++		uint8_t enc[M17L_VD_MSG_MAX];
++		const m17l_msg_t *e = NULL;
++		for (unsigned i = 0; i < as_app.msgr.n_sent && e == NULL; i++)
++			if (as_app.msgr.sent[i].peer == as_addr(call))
++				e = &as_app.msgr.sent[i];
++		if (e == NULL)
++			return false;
++		memset(&r, 0, sizeof r);
++		r.id = (uint16_t)(e->wire_id + 2000u);
++		r.type = M17L_VD_ACK, (void)m17l_vd_set_ack(&r, e->wire_id, M17L_VD_ACK_OK);
++		m17l_apps_rx_packet(&as_app, as_addr(call), as_own(NULL), 0x00, enc, m17l_vd_encode(&r, enc));
++#endif
+ 	} else if (strcmp(a, "report") == 0 && call != NULL) {
+ 		static uint16_t id = 500;
+ 		m17l_vd_msg_t m;

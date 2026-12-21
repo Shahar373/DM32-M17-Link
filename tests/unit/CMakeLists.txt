@@ -115,6 +115,12 @@ add_executable(test_m17l_apps_reliable test_m17l_apps_reliable.c ${M17L_APPS_SRC
 target_include_directories(test_m17l_apps_reliable PRIVATE ${M17L_APPS})
 target_compile_definitions(test_m17l_apps_reliable PRIVATE M17L_APPS_POSREP=1 M17L_RELIABLE=1)
 add_test(NAME m17l_apps_reliable_unit COMMAND test_m17l_apps_reliable)
+# RC2.1 (overlay 1690, docs/rc2-1/RECEPTION_METADATA.md): each received message keeps the level measured with its own
+# packet (never a later or earlier one), duplicates and reloads add none, and a receipt records its latency
+add_executable(test_m17l_apps_rc21 test_m17l_apps_rc21.c ${M17L_APPS_SRC_LIB})
+target_include_directories(test_m17l_apps_rc21 PRIVATE ${M17L_APPS})
+target_compile_definitions(test_m17l_apps_rc21 PRIVATE M17L_RELIABLE=1 M17L_RC21=1)
+add_test(NAME m17l_apps_rc21_unit COMMAND test_m17l_apps_rc21)
 
 # The DATA ONLY receiver (CONFIG_M17LINK_DATAONLY, post-RC1, docs/post-rc1/APL_FIRMWARE_POLICY.md): the module alone, with no retention
 # (APP_LAYER.md) and with the experimental 120 s policy, then inside the apps layer next to reliable messaging. SIMULATION

@@ -1,0 +1,269 @@
+diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -10012,3 +10012,57 @@
+ msgctxt "M17X_ROW_RADIO_DIAG"
+ msgid "Radio diagnostics"
+ msgstr "אבחון רדיו"
++
++msgctxt "ZRC21_HOME_LIVE"
++msgid "Live RSSI"
++msgstr "אות עכשיו"
++
++msgctxt "ZRC21_HOME_LAST_RX"
++msgid "Last RX"
++msgstr "קליטה אחרונה"
++
++msgctxt "ZRC21_HOME_LAST"
++msgid "Last"
++msgstr "אחרון"
++
++msgctxt "ZRC21_HOME_AVG"
++msgid "Avg"
++msgstr "ממוצע"
++
++msgctxt "ZRC21_HOME_ATTEMPT"
++msgid ", attempt "
++msgstr ", ניסיון "
++
++msgctxt "ZRC21_HOME_CALLING"
++msgid "Calling"
++msgstr "קורא ל"
++
++
++msgctxt "ZRC21_HOME_DEGRADED"
++msgid "degraded"
++msgstr "לא יציב"
++
++
++msgctxt "ZRC21_HOME_RECEIPTS"
++msgid "Receipts by"
++msgstr "שולח אישורים"
++
++msgctxt "ZRC21_HOME_OWNER_HOST"
++msgid "host"
++msgstr "המחשב"
++
++msgctxt "ZRC21_HOME_OWNER_RADIO"
++msgid "this radio"
++msgstr "רדיו זה"
++
++msgctxt "ZRC21_HOME_KISS"
++msgid "KISS session"
++msgstr "חיבור KISS"
++
++msgctxt "ZRC21_HOME_LAST_ACT"
++msgid "Last activity"
++msgstr "פעילות אחרונה"
++
++msgctxt "ZRC21_HOME_DISARMED"
++msgid "DISARMED"
++msgstr "לא חמוש"
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -40,6 +40,12 @@
+ 
+ static uint8_t ui_accent;	// UI_ACCENT_*
+ static bool ui_strip_fill;
++#if CONFIG_M17LINK_RC21
++// RC2.1 home design (docs/rc2-1/README.md): the dark theme's default filled strip, hint row and banners are dark navy
++// with white text, and the strip turns green while receiving and red while transmitting (draw_top_as)
++#define RC21_NAVY	RGB565(16, 32, 72)
++static bool ui_strip_light;	// the filled strip's text is white (the navy strip), else black
++#endif
+ 
+ // The highlight color over the theme's own (Settings > Display), one shade per color for both the filled status strip
+ // (reverse video: the color as background, text and icons black) and the focus highlight (black text), so the two
+@@ -87,6 +93,13 @@
+ 		c = RGB565(255, 255, 255);	// high contrast has no gray: its default strip is white
+ 	ui_col.strip_bg = c;
+ 	ui_col.strip_warn = warn[a];
++#if CONFIG_M17LINK_RC21
++	ui_strip_light = a == UI_ACCENT_DEFAULT && ui_theme == UI_THEME_DARK;
++	if (ui_strip_light) {
++		ui_col.strip_bg = ui_col.hint_bg = RC21_NAVY;
++		ui_col.strip_warn = ui_col.warn;	// amber reads on navy (at least 6:1)
++	}
++#endif
+ 	if (a != UI_ACCENT_DEFAULT) {
+ 		ui_col.focus = c;
+ 		ui_col.focus_fg = RGB565(0, 0, 0);
+@@ -453,10 +466,24 @@
+ 	bool filled = CONFIG_UI_COLOR && ui_strip_fill && gfx_bpp() != 1;
+ 	color_t sbg = filled ? ui_col.strip_bg : ui_col.bg, sfg = filled ? ui_col.pill_dark_fg : ui_col.fg;
+ 	color_t swarn = filled ? ui_col.strip_warn : ui_col.warn;
++#if CONFIG_M17LINK_RC21
++	if (filled && ui_strip_light)
++		sfg = ui_col.fg;
++#endif
+ 	if (filled && st == RS_IDLE) {
+ 		pbg = sfg;
+ 		pfg = sbg;
+ 	}
++#if CONFIG_M17LINK_RC21
++	// The whole strip in the state's color while the radio receives (RX) or transmits (TX, RS_TX only: never for a
++	// PTT that is refused or still waiting); the pill turns inverse on it and keeps its word
++	if (filled && ui_strip_light && (st == RS_RX || st == RS_TX)) {
++		sbg = pbg;
++		sfg = swarn = pfg;
++		pbg = pfg;
++		pfg = sbg;
++	}
++#endif
+ 	gfx_fill(0, 0, w, L->strip_h, sbg);
+ 	int x = 0;
+ 	if (!merged || st != RS_IDLE) {
+@@ -2340,6 +2367,11 @@
+ }
+ 
+ // A receive block grows upward from the hint. Measure its actual lines before drawing adjacent Home content.
++#if CONFIG_M17LINK_RC21
++// RC2.1: the home's RX block shows the caller and destination (m17l_home_e3_rx_caller), so the lines below leave the
++// caller line out; set only around the home's two calls
++static bool rx_caller_shown;
++#endif
+ static int __attribute__((noinline)) m17_rx_lines(const radio_m17_view_t *m, bool draw)
+ {
+ 	const font_t *f = ui_layout.small;
+@@ -2379,10 +2411,17 @@
+ 	bool split_addr = gfx_text_width(f, target) > w;
+ 	bool split_status = gfx_text_width(f, can) + f->w + gfx_text_width(f, status) > w;
+ 	int lines = 2 + split_addr + split_status + (m->via[0] != '\0') + (m->meta[0] != '\0');
++#if CONFIG_M17LINK_RC21
++	if (rx_caller_shown)
++		lines -= 1 + split_addr;
++#endif
+ 	int top = ui_layout.hint_y - lines * f->h;
+ 	if (!draw)
+ 		return top;
+ 	int y = top;
++#if CONFIG_M17LINK_RC21
++	if (!rx_caller_shown) {
++#endif
+ 	if (split_addr) {
+ 		gfx_text(f, 0, y, src, ui_col.rx);
+ 		gfx_text(f, 0, y += f->h, GLYPH_ARROW, ui_col.rx);
+@@ -2391,6 +2430,9 @@
+ 		gfx_text(f, 0, y, target, ui_col.rx);
+ 	}
+ 	y += f->h;
++#if CONFIG_M17LINK_RC21
++	}
++#endif
+ 	if (m->via[0]) {
+ 		sb_init(&b, via, sizeof via);
+ 		sb_str(&b, TR(M17_BODY_VIA, "via "));
+@@ -2686,6 +2728,9 @@
+ 	ui_draw_top(v, s, NULL, NULL);
+ #if CONFIG_M17
+ 	if (m17_receiving(v)) {
++#if CONFIG_M17LINK_RC21
++		rx_caller_shown = m17l_home_e3_rx_caller(s);
++#endif
+ 		int top = m17_rx_lines(&v->m17, false);
+ 
+ #if CONFIG_M17LINK_HOME == 6
+@@ -2703,6 +2748,9 @@
+ 				gfx_hline(0, ui_layout.sep_y, gfx_width(), ui_col.line);
+ 		}
+ 		m17_rx_lines(&v->m17, true);
++#if CONFIG_M17LINK_RC21
++		rx_caller_shown = false;
++#endif
+ 	} else
+ #endif
+ 	if (s->large_text) {
+@@ -3325,16 +3373,29 @@
+ 	int w = gfx_width();
+ 	char title[2][64], text[2][64];
+ 	int nt;
+-	if (gfx_text_width(f, bn->title) > w - 4 && bn->name_at > 0 && bn->name_at < sizeof title[0]) {
++#if CONFIG_M17LINK_RC21
++	// RC2.1: an envelope at the end of a message's title line (the kinds as for "message" below)
++	bool msg_kind = bn->kind == UI_BANNER_MESSAGE;
++#if CONFIG_M17_PACKET
++	msg_kind = msg_kind || bn->kind == UI_BANNER_M17_MESSAGE;
++#endif
++#if CONFIG_M17LINK_OWN_M17_INBOX
++	msg_kind = msg_kind || bn->kind == UI_BANNER_M17L_MESSAGE;
++#endif
++	int env = msg_kind && gfx_bpp() != 1 ? f->h : 0;
++#else
++	const int env = 0;
++#endif
++	if (gfx_text_width(f, bn->title) > w - 4 - env && bn->name_at > 0 && bn->name_at < sizeof title[0]) {
+ 		// "Call alert from" / "Jodi Ruiz": the station's name together on the second line
+ 		size_t n = bn->name_at;
+ 		while (n > 0 && bn->title[n - 1] == ' ')
+ 			n--;
+ 		memcpy(title[0], bn->title, n);
+ 		title[0][n] = 0;
+-		nt = 1 + wrap_lines(f, bn->title + bn->name_at, w - 4, 1, &title[1], false);
++		nt = 1 + wrap_lines(f, bn->title + bn->name_at, w - 4 - env, 1, &title[1], false);
+ 	} else {
+-		nt = wrap_lines(f, bn->title, w - 4, 2, title, false);
++		nt = wrap_lines(f, bn->title, w - 4 - env, 2, title, false);
+ 	}
+ 	bool message = bn->kind == UI_BANNER_MESSAGE;
+ #if CONFIG_M17_PACKET
+@@ -3358,6 +3419,14 @@
+ 	}
+ 	color_t fg = gfx_bpp() == 1 ? ui_col.bg : ui_col.fg;
+ 	int ty = y + pad;
++	if (env) {
++		int ih = f->h / 2 + 2, ew = ih * 3 / 2, ex = w - 3 - ew, ey = ty + (f->h - ih) / 2;
++		gfx_rect(ex, ey, ew, ih, ui_col.fg);
++		for (int i = 1; i <= ew / 2; i++) {	// the flap, as the status strip's envelope
++			gfx_pixel(ex + i, ey + i * (ih - 2) / (ew / 2), ui_col.fg);
++			gfx_pixel(ex + ew - 1 - i, ey + i * (ih - 2) / (ew / 2), ui_col.fg);
++		}
++	}
+ 	for (int i = 0; i < nt; i++, ty += f->h)
+ 		gfx_text(f, 2, ty, title[i], gfx_bpp() == 1 ? fg : bn->warn ? ui_col.warn : ui_col.fg);
+ 	for (int i = 0; i < nx; i++, ty += f->h)
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -3091,6 +3091,35 @@
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
+ 		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 $(RC21_FLAGS) -DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1 $(DEVDIAG_UI) $(ROLE_SRC) $(RC21_SRC) -lm
+ run: run-m17l-rc21
++# RC2.1 home screen (overlay 1691): idle, RX and TX with their transitions, stale and missing levels, the sent
++# message's states, the role panels, VFO, FM and DMR. SIMULATION; a few Hebrew renders for the gallery
++run-m17l-rc21-home: uiSimRC21 uiSimRC21He
++	mkdir -p out/m17x-home
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x-home/idle.png --script "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end wait:9000 expect:screen=home expect:shows=Live_RSSI expect:shows=-80_dBm expect:shows=Last_RX expect:shows=4X1ABC expect:shows=-83_dBm expect:shows=Avg expect:shows=CH_3/16 expect:shows=COUNTY_DMR expect:shows=1W expect:shows=To expect:shows=OK_Menu expect:hides=Hold_OK expect:hides=Calling" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x-home/rx.png --script "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full rssi:-78 m17rx:4Z5XYZ,ALL,3,voice wait:3000 expect:screen=home expect:shows=4Z5XYZ expect:shows=0:0 expect:shows=Live_RSSI expect:hides=Last_RX expect:hides=Calling" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x-home/rx_end.png --script "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full rssi:-78 m17rx:4Z5XYZ,ALL,3,voice wait:3000 m17end rssi:-110 wait:500 expect:shows=Last_RX expect:shows=4Z5XYZ expect:shows=-77_dBm expect:shows=-110_dBm expect:hides=Receiving" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x-home/stale.png --script "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end wait:900000 expect:shows=Last_RX expect:shows=4X1ABC expect:shows=-83_dBm expect:hides=Receiving" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x-home/tx.png --script "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end wait:9000 m17voicemem:1 pttdown wait:5000 expect:shows=Calling expect:shows=4X1ABC expect:shows=TX_453.625_MHz expect:shows=left_of_3:00 expect:hides=Live_RSSI expect:hides=Last_RX" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x-home/tx_end.png --script "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end wait:9000 m17voicemem:1 pttdown wait:3000 pttup wait:500 expect:hides=Calling expect:shows=Live_RSSI expect:shows=Last_RX" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x-home/tx_refused.png --script "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end wait:9000 pttdown wait:2000 expect:hides=Calling expect:hides=TX_453.625_MHz" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x-home/nometa.png --script "m17 dlmode:m17 long:ok wait:4000 m17contacts m17apps:rssi,none m17apps:msg,4Z5XYZ,No_level_here wait:9000 expect:shows=4Z5XYZ expect:shows=--_dBm expect:shows=No_level_here" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x-home/waiting.png --script "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:1500 wait:9000 expect:shows=On_my_way expect:shows=awaiting_receipt,_attempt_2" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x-home/acked.png --script "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:1800 m17apps:ack,4X1ABC wait:9000 expect:shows=delivered expect:hides=attempt" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x-home/unknown.png --script "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:send,4X1ABC,On_my_way wait:200000 expect:shows=delivery_unknown,_attempt_3" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x-home/failed.png --script "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end m17apps:fail m17apps:send,4X1ABC,On_my_way wait:9000 expect:shows=refused expect:hides=delivered" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x-home/gw_up.png --script "m17 dlmode:m17 long:ok wait:4000 role:gateway host:up chan:rx heard:4X1AB rssi:-84 m17rx:4X1AB,ALL,0,voice wait:800 m17end wait:300 expect:shows=Gateway expect:draws=CONNECTED expect:shows=Receipts_by expect:shows=DISARMED expect:hides=NOT_CONNECTED expect:hides=Live_RSSI" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x-home/gw_down.png --script "m17 dlmode:m17 long:ok wait:4000 role:gateway wait:300 expect:shows=Gateway expect:shows=NOT_CONNECTED expect:shows=DISARMED expect:hides=ARMED_" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x-home/gw_armed.png --script "m17 dlmode:m17 long:ok wait:4000 role:gateway host:up host:arm wait:300 expect:shows=ARMED" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x-home/pc.png --script "m17 dlmode:m17 long:ok wait:4000 role:pc host:up wait:300 expect:shows=PC_/_Terminal expect:shows=KISS_session expect:shows=Last_activity expect:hides=Receipts_by" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x-home/vfo.png --script "m17 dlmode:m17 dlvfo:145500000 wait:300 expect:shows=145.500 expect:shows=VFO_A expect:hides=CH_" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x-home/fm.png --script "m17 dlmode:fm wait:300 expect:shows=25k expect:shows=COUNTY_DMR expect:hides=CAN" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21 --geom 240x320 --map D --out out/m17x-home/dmr.png --script "m17 dlmode:dmr wait:300 expect:shows=CC1 expect:shows=TS1" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21He --geom 240x320 --map D --out out/m17x-home/idle_he.png --script "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full m17contacts rssi:-80 m17rx:4X1ABC,ALL,3,voice wait:800 m17end wait:9000 expect:screen=home" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21He --geom 240x320 --map D --out out/m17x-home/rx_he.png --script "m17 dlmode:m17 long:ok wait:4000 m17tx:3,4X1ABC m17lq:full rssi:-78 m17rx:4Z5XYZ,ALL,3,voice wait:3000 expect:screen=home" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21He --geom 240x320 --map D --out out/m17x-home/msg_he.png --script "m17 dlmode:m17 long:ok wait:4000 m17contacts m17apps:msg,4X1ABC,שלום_מחיפה,_נפגש_ב-08:30 wait:600 expect:screen=home" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	./uiSimRC21He --geom 240x320 --map D --out out/m17x-home/gw_he.png --script "m17 dlmode:m17 long:ok wait:4000 role:gateway host:up wait:300 expect:screen=home" > out/m17x-home/last.txt || { cat out/m17x-home/last.txt; exit 1; }
++	@echo "m17l-rc21-home: 19 checked scenes and 4 Hebrew renders, all expectations met"
++
+ run-m17l-rc21: uiSimRC21 uiSimRC21He
+ 	mkdir -p out/m17x
+ 	./uiSimRC21 --geom 240x320 --map D --out out/m17x/menu.png --script "m17 ok expect:screen=hub expect:shows=Radio expect:shows=Link_quality expect:shows=Device_role expect:shows=Diagnostics expect:shows=1-9_open" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
+@@ -3119,4 +3148,4 @@
+ 	./uiSimRC21He --geom 240x320 --map D --out out/m17x/he_minfo.png --script "m17 m17contacts m17apps:rssi,-71 m17apps:msg,4X1ABC,שלום_Hello_(4X1ABC)_145.500 ok 2 ok ok expect:screen=m17a-minfo" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
+ 	./uiSimRC21He --geom 240x320 --map D --out out/m17x/he_counters.png --script "m17 ok 8 2 expect:screen=m17x-counters" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
+ 	./uiSimRC21He --geom 240x320 --map D --out out/m17x/he_home_gw.png --script "m17 dlmode:m17 role:gateway host:up chan:rx heard:4X1AB wait:300 expect:screen=home" > out/m17x/last.txt || { cat out/m17x/last.txt; exit 1; }
+-.PHONY: run-m17l-rc21
++.PHONY: run-m17l-rc21 run-m17l-rc21-home

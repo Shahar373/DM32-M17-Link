@@ -39,6 +39,7 @@ decision; not active).
 | 25B | Preview 1 UI: `m17link-preview` (Lean + E.3 + Messenger V2 + M17 screen + boot screen A) | BUILD_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED | [docs/phase25b](docs/phase25b/HANDOFF.md) |
 | 26A | Device diagnostics (debug-link sections 50–53, Device info, read-only PC collector) | HOST_VERIFIED, SYNTHETIC; level 2 only in `m17link-preview`; hardware NOT_VERIFIED | [docs/phase26a](docs/phase26a/HANDOFF.md) |
 | 27A | Preview 1 RC1: #16–#18 merged, Audio Test and Device info on the M17 screen, RC1 profile, floors, CI, stability campaigns, evaluation package, Phase 27B plan | BUILD_VERIFIED (reproducible), HOST_VERIFIED, SIMULATION_VERIFIED. Hardware, operator-reported (2026-12-17): install, boot, M17 packet TX/RX, Hebrew inbox, Telegram both ways (proof of concept). Bug KI-14. Kit stage B pending; the rest of the 27B plan NOT_VERIFIED | [docs/phase27a](docs/phase27a/HANDOFF.md) |
+| RC2.1 | Handheld experience and diagnostics: 8-entry main menu, per-station Link Quality, per-message reception metadata, Diagnostics, Gateway/PC homes (profile `m17link-preview-rc21`, overlay 1690) | IMPLEMENTED, BUILD_VERIFIED, HOST_VERIFIED, SIMULATION_VERIFIED; hardware NOT_VERIFIED | [docs/rc2-1](docs/rc2-1/README.md) |
 | 24 | Frequency hopping | **PAUSED**; not designed, not implemented | [ROADMAP.md](ROADMAP.md) |
 
 ## Session 4: DATA ONLY and bidirectional voice (2026-12-18, branch `feature/data-only-voice`)

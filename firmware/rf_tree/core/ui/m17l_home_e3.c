@@ -24,6 +24,14 @@
 // What the radio has not measured is left out or named as missing, never filled in: no S units, no BER, no SNR, no
 // distance, no transmit power, and the signal now is never shown as a station's.
 //
+// RC2.1 (CONFIG_M17LINK_RC21, docs/rc2-1/README.md "Home screen"): on a channel the name comes first in the large font
+// and the frequency under it (the VFO keeps the frequency first), the channel's position reads "CH 3/16" and a split
+// channel names its TX frequency; the mode row adds the power level; the meter is "Live RSSI" with the time since
+// the squelch opened; the last station's own levels ("Last", "Avg") and a short meter of its last level follow it;
+// while transmitting the station called replaces the last station; a sent message's state has its color (green
+// receipt, amber waiting, red failed, grey unknown) and its attempts on air. The strip, hint row and banners are the
+// UI's (ui_screens.c, overlay 1691)
+//
 // It draws the quiet channel, FM and air-band reception, and the transmitting radio (FM, M17); M17 reception above
 // RadioFoundry's own call lines (m17l_home_e3_rx). A DMR call, a refused PTT, the monitor, scan, hotspot, frequency
 // entry, large text and a display under 240x240 keep RadioFoundry's screens.
@@ -46,6 +54,9 @@
 #endif
 #if CONFIG_M17LINK_APPS
 #include "../../m17link_apps/m17l_rf_apps.h"
+#if CONFIG_M17LINK_RC21 && CONFIG_M17LINK_ROLE
+#include "m17link/m17link_role_ui.h"	// RC2.1: the role panel (Gateway, PC / Terminal) on the home (overlay 1690)
+#endif
 uint8_t ui_m17a_unread(void);				// core/m17link/m17link_ui.c
 const char *ui_m17a_msg_status(const m17l_msg_t *m);	// the words of Sent ("delivered" only on a receipt)
 #endif
@@ -55,6 +66,14 @@ const char *ui_m17a_msg_status(const m17l_msg_t *m);	// the words of Sent ("deli
 #define BCAST_ADDR	0xFFFFFFFFFFFFull
 
 // The meter's last lit count, for its hysteresis (m17l_e3_meter.h): one byte, the screen's only state
+// RC2.1: the rows draw_e3 calls in sequence keep their own frames, so draw_e3's frame (on the deepest UI stack path,
+// under the RX and TX blocks) holds only what it needs itself. Other profiles inline them as before
+#if CONFIG_M17LINK_RC21
+#define E3_ROW __attribute__((noinline))
+#else
+#define E3_ROW
+#endif
+
 static int8_t meter_prev = -1;
 
 // What the screen says, gathered once a draw from read-only sources
@@ -161,7 +180,7 @@ static void dbm_text(sbuf_t *b, int dbm, bool valid)
 
 // ------------------------------------------------------------------ data
 
-static void gather(const radio_view_t *v, e3_info_t *h)
+static E3_ROW void gather(const radio_view_t *v, e3_info_t *h)
 {
 	memset(h, 0, sizeof *h);
 	h->rtl = is_rtl(TR(M17H_HOME_LAST, "Last heard"));
@@ -267,6 +286,9 @@ static int draw_place_row(const radio_view_t *v, const e3_info_t *h, int y)
 		}
 		sb_chr(&b, 'k');
 	} else if (v->zone_size) {
+#if CONFIG_M17LINK_RC21
+		sb_str(&b, "CH ");
+#endif
 		sb_u32(&b, v->zone_pos + 1u, 1);
 		sb_chr(&b, '/');
 		sb_u32(&b, v->zone_size, 1);
@@ -286,7 +308,13 @@ static int draw_place_row(const radio_view_t *v, const e3_info_t *h, int y)
 
 // The frequency, large and left-aligned, as precise as the radio formats it (sb_freq); the transmit frequency while
 // transmitting, marked TX. The offset to the transmit side at the end of the line
+#if CONFIG_M17LINK_RC21
+#define FREQ_F	ff	// RC2.1: the caller's font (large on the VFO, medium under a channel's name)
+static int draw_freq_row(const radio_view_t *v, int y, const font_t *ff)
+#else
+#define FREQ_F	(L->large)
 static int draw_freq_row(const radio_view_t *v, int y)
+#endif
 {
 	const ui_layout_t *L = &ui_layout;
 	char buf[24];
@@ -294,19 +322,30 @@ static int draw_freq_row(const radio_view_t *v, int y)
 	bool tx = v->state == RS_TX;
 	sb_init(&b, buf, sizeof buf);
 	sb_freq(&b, tx ? v->ch.tx_hz : v->ch.rx_hz);
-	int x = gfx_text(L->large, 0, y, buf, ui_col.fg);
-	int ty = y + L->large->ascent - L->tiny->ascent;
+	int x = gfx_text(FREQ_F, 0, y, buf, ui_col.fg);
+	int ty = y + FREQ_F->ascent - L->tiny->ascent;
 	x = gfx_text(L->tiny, x + 3, ty, "MHz", ui_col.dim);
 	if (tx)
 		gfx_text(L->tiny, x + L->tiny->w, ty, "TX", ui_col.tx);
 	else if (v->ch.tx_hz != v->ch.rx_hz && !v->ch.rx_only) {
 		sb_init(&b, buf, sizeof buf);
+#if CONFIG_M17LINK_RC21
+		if (!v->vfo) {	// a channel names its transmit frequency (the VFO's name row already does)
+			sb_str(&b, "TX ");
+			sb_freq(&b, v->ch.tx_hz);
+		} else
+#endif
 		sb_split(&b, v->ch.rx_hz, v->ch.tx_hz);
 		int ow = gfx_text_width(L->tiny, buf);
 		if (x + 2 * L->tiny->w + ow <= gfx_width())
+#if CONFIG_M17LINK_RC21
+			gfx_text(L->tiny, gfx_width() - ow, ty, buf, ui_col.dim);
+#else
 			gfx_text(L->tiny, gfx_width() - ow, y + 2, buf, ui_col.dim);
+#endif
 	}
-	return y + L->large->h + 1;
+	return y + FREQ_F->h + 1;
+#undef FREQ_F
 }
 
 // The channel's name; with none stored "Channel N"; on the VFO its transmit side ("TX 147.660" or "Simplex")
@@ -339,6 +378,14 @@ static int draw_name_row(const radio_view_t *v, const e3_info_t *h, int y)
 		sb_u32(&b, v->channel_number, 1);
 		c = ui_col.dim;
 	}
+#if CONFIG_M17LINK_RC21
+	// RC2.1: a channel's name is the largest text when it is Latin and fits whole; else the medium font (Hebrew has no
+	// large glyphs). The row's height follows the font used
+	if (!v->vfo && v->ch.name[0] && !is_rtl(buf) && gfx_text_width(ui_layout.large, buf) <= gfx_width()) {
+		gfx_text(ui_layout.large, 0, y, buf, c);
+		return y + ui_layout.large->h + 1;
+	}
+#endif
 	// A channel's name keeps its own direction (a Hebrew name from the right) and is shortened in the middle
 	char out[64];
 	int tw = disp_fit(f, buf, gfx_width(), out, sizeof out);
@@ -363,13 +410,17 @@ static int tag(int x, int y, const char *word, color_t fg, color_t bg)
 static int item(int x, int y, const char *s, color_t c)
 {
 	const font_t *f = ui_layout.small;
+#if CONFIG_M17LINK_RC21
+	int sx = x + 2 * f->w;	// RC2.1: two full characters between the parameters
+#else
 	int sx = x + f->w + f->w / 2;
+#endif
 	if (sx + gfx_text_width(f, s) > gfx_width())
 		return x;
 	return gfx_text(f, sx, y + 1, s, c);
 }
 
-static int draw_mode_row(const radio_view_t *v, const e3_info_t *h, int y)
+static E3_ROW int draw_mode_row(const radio_view_t *v, const e3_info_t *h, int y)
 {
 	char buf[40];
 	sbuf_t b;
@@ -385,7 +436,7 @@ static int draw_mode_row(const radio_view_t *v, const e3_info_t *h, int y)
 #endif
 		if (h->codec[0])
 			x = item(x, y, h->codec, ui_col.fg);
-#if CONFIG_M17
+#if CONFIG_M17 && !CONFIG_M17LINK_RC21
 		if (v->m17.tx_dst[0]) {
 			sb_init(&b, buf, sizeof buf);
 			sb_str(&b, GLYPH_ARROW);
@@ -448,6 +499,10 @@ static int draw_mode_row(const radio_view_t *v, const e3_info_t *h, int y)
 	}
 	if (v->ch.rx_only && !v->am && !v->bcast)
 		x = item(x, y, TR(WORD_RX_ONLY, "RX only"), ui_col.warn);
+#if CONFIG_M17LINK_RC21
+	else if (!v->am && !v->bcast && !h->rx_only)
+		x = item(x, y, ui_power_name(v->power, v->ch.tx_hz), ui_col.dim);	// the power PTT would use
+#endif
 	(void)x;
 	return y + ui_layout.small->h + 3;
 }
@@ -455,7 +510,7 @@ static int draw_mode_row(const radio_view_t *v, const e3_info_t *h, int y)
 // The status line: what the operator must know before PTT (an RX-only build, host TX armed) and the computer link
 // with its data activity. The M17 KISS host link is a computer's: DATA ONLY is always the host's, never the radio's
 // own, so the line names the host. Empty when there is nothing to say; its place is kept, so nothing below moves
-static int draw_status_row(const radio_view_t *v, const e3_info_t *h, int y)
+static E3_ROW int draw_status_row(const radio_view_t *v, const e3_info_t *h, int y)
 {
 	const font_t *f = ui_layout.tiny;
 	char buf[64];
@@ -497,6 +552,10 @@ static int draw_status_row(const radio_view_t *v, const e3_info_t *h, int y)
 	(void)v;
 	if (buf[0])
 		at_start(h, f, y, buf, gfx_width(), c);
+#if CONFIG_M17LINK_RC21
+	else
+		return y;	// RC2.1: an empty status line takes no room (the screen below moves up)
+#endif
 	return y + f->h + 2;
 }
 
@@ -525,6 +584,13 @@ static int draw_meter(const radio_view_t *v, const e3_info_t *h, int y)
 	case E3M_ASLEEP: word = TR(SET_ROW_POWER_SAVING, "Power saving"); break;
 	default: break;
 	}
+#if CONFIG_M17LINK_RC21
+	// the receiver's level now; the RX block above names the reception and its time, so no state word here (power
+	// saving keeps its word). Not drawn while transmitting: the TX block has the timer
+	if (st == E3M_SIGNAL)
+		word = "";
+	const char *rssi_word = TR(ZRC21_HOME_LIVE, "Live RSSI");
+#endif
 	sb_init(&b, buf, sizeof buf);
 	if (st == E3M_TX) {
 		sb_mmss(&b, v->tx_elapsed_ms / 1000u);	// how long the transmitter has been on, not what it sends
@@ -537,7 +603,11 @@ static int draw_meter(const radio_view_t *v, const e3_info_t *h, int y)
 		sb_str(&b, word);
 		sb_str(&b, "  ");
 	}
+#if CONFIG_M17LINK_RC21
+	sb_str(&b, rssi_word);
+#else
 	sb_str(&b, "RSSI");
+#endif
 	if (!h->rtl && word[0]) {
 		sb_str(&b, "  ");
 		sb_str(&b, word);
@@ -564,6 +634,9 @@ static int draw_meter(const radio_view_t *v, const e3_info_t *h, int y)
 			gfx_rect(x, y, pitch - 2, bh, ui_col.line);
 	}
 	y += bh + 1;
+#if CONFIG_M17LINK_RC21
+	return y + 3;	// RC2.1: the compact meter, no scale row
+#endif
 	// The scale: a tick every 20 dB, labeled in dBm, the bar's own units
 	if (st == E3M_TX) {
 		sb_init(&b, buf, sizeof buf);
@@ -592,12 +665,98 @@ static int draw_meter(const radio_view_t *v, const e3_info_t *h, int y)
 
 // ------------------------------------------------------------------ last heard
 
+#if CONFIG_M17LINK_RC21
+// A label and its value in reading order from the inner edge x (from the left in a left-to-right UI, from the right
+// in a right-to-left one); the value (a level, a count) is drawn left to right as it is. Returns the next inner x
+static int pair(const e3_info_t *h, int x, int y, const char *label, const char *value, color_t lc, color_t vc)
+{
+	const font_t *f = ui_layout.tiny;
+	char out[24];
+	int lw = disp_fit(f, label, gfx_width() / 3, out, sizeof out);
+	int vw = gfx_text_width(f, value);
+	if (h->rtl) {
+		gfx_text(f, gfx_width() - x - lw, y, out, lc);
+		gfx_text(f, gfx_width() - x - lw - f->w - vw, y, value, vc);
+	} else {
+		gfx_text(f, x, y, out, lc);
+		gfx_text(f, x + lw + f->w, y, value, vc);
+	}
+	return x + lw + f->w + vw + 2 * f->w;
+}
+
+// The last station's levels as this radio measured them, never the signal now: "Last" its last transmission's (the
+// link-quality collector) or, for a station heard only by a message, that message's own level at reception
+// (RECEPTION_METADATA.md); "Avg" its recent average. A short meter of the last level at the end side. "--" for a value
+// not measured. Dimmed once stale (the age is on the line above); a silent station is never called disconnected
+static __attribute__((noinline)) int draw_levels(const e3_info_t *h, int y, bool fresh)
+{
+	const font_t *f = ui_layout.tiny;
+	bool has_last = false, has_avg = false;
+	int last = 0, avg = 0;
+#if CONFIG_M17LINK_LINKQ
+	ui_linkq_t q;
+	if (ui_svc_m17_linkq(h->heard_addr, &q)) {
+		has_last = (q.valid & UI_LQ_RSSI) != 0;
+		last = q.rssi_dbm;
+		has_avg = (q.valid & UI_LQ_RSSI_AVG) != 0;
+		avg = q.rssi_avg_dbm;
+	}
+#endif
+#if CONFIG_M17LINK_APPS
+	if (!has_last && h->last != NULL && h->last->peer == h->heard_addr && (h->last->tok & M17L_RXM_RSSI)) {
+		has_last = true;
+		last = m17l_rxm_rssi(h->last->tok);
+	}
+#endif
+	char v1[12], v2[12];
+	sbuf_t b;
+	sb_init(&b, v1, sizeof v1);
+	dbm_text(&b, last, has_last);
+	sb_init(&b, v2, sizeof v2);
+	dbm_text(&b, avg, has_avg);
+	color_t vc = fresh ? ui_col.fg : ui_col.dim;
+	int x = pair(h, 0, y, TR(ZRC21_HOME_LAST, "Last"), v1, ui_col.dim, has_last ? vc : ui_col.dim);
+	x = pair(h, x, y, TR(ZRC21_HOME_AVG, "Avg"), v2, ui_col.dim, has_avg ? vc : ui_col.dim);
+	// ten segments of 6 dB, the big meter's scale (-120 to -60 dBm)
+	int segs = 10, pitch = 6, mw = segs * pitch;
+	if (x + mw <= gfx_width()) {
+		int lit = has_last ? e3m_level(last, -1) / 2 : 0;
+		int mx = h->rtl ? 0 : gfx_width() - mw, my = y + 2, mh = f->h - 5;
+		for (int i = 0; i < segs; i++) {
+			int sx = h->rtl ? mx + (segs - 1 - i) * pitch : mx + i * pitch;
+			if (i < lit)
+				gfx_fill(sx, my, pitch - 1, mh, fresh ? ui_col.rx : ui_col.dim);
+			else
+				gfx_rect(sx, my, pitch - 1, mh, ui_col.line);
+		}
+	}
+	return y + f->h + 2;
+}
+
+// A sent message's state color: green a receipt, amber still waiting, red failed or refused, grey unknown, white sent
+static color_t msg_color(uint8_t st)
+{
+	switch (st) {
+	case M17L_MSG_DELIVERED: return ui_col.rx;
+	case M17L_MSG_QUEUED: case M17L_MSG_SENDING: return ui_col.warn;
+	case M17L_MSG_FAILED: return ui_col.tx;
+#if CONFIG_M17LINK_RELIABLE
+	case M17L_MSG_AWAITING: return ui_col.warn;
+	case M17L_MSG_REJECTED: case M17L_MSG_EXPIRED: return ui_col.tx;
+	case M17L_MSG_UNKNOWN: return ui_col.dim;
+#endif
+	default: return ui_col.fg;
+	}
+}
+#endif
+
+
 // The last station heard, how long ago, and its average signal as this radio measured it over that station's
 // transmissions (the link-quality collector). Only what was measured: no average, no line. Phase 25B: while an M17
 // call is open the row is the call itself ("Receiving", its caller or "Unknown station" before the LSF, and what it
 // carries), with no average beside it: the meter above is the signal now. An average older than E3H_FRESH_MS is left
 // out and the station is dimmed (expired), its age still shown
-static int draw_heard(const e3_info_t *h, int y)
+static E3_ROW int draw_heard(const e3_info_t *h, int y)
 {
 	const ui_layout_t *L = &ui_layout;
 	char buf[48];
@@ -605,6 +764,10 @@ static int draw_heard(const e3_info_t *h, int y)
 	int ty = y + L->small->ascent - L->tiny->ascent;
 	if (h->now) {
 		// the current reception: its type at the end, the caller after the state word
+#if CONFIG_M17LINK_RC21
+		if (h->heard[0])
+			ty = y + L->medium->ascent - L->tiny->ascent;	// the words on the large caller's baseline
+#endif
 		const char *what = "";
 #if CONFIG_M17
 		switch (h->rx_state) {
@@ -617,7 +780,11 @@ static int draw_heard(const e3_info_t *h, int y)
 		int aw = what[0] ? at_end(h, L->tiny, ty, what, ui_col.rx) + L->tiny->w : 0;
 		int lx = at_start(h, L->tiny, ty, TR(STATE_RECEIVING, "Receiving"), gfx_width() - aw, ui_col.rx);
 		const char *who = h->heard[0] ? h->heard : TR(M17A_B_UNKNOWN, "Unknown station");
+#if CONFIG_M17LINK_RC21
+		const font_t *wf = h->heard[0] ? L->medium : L->tiny;	// RC2.1: the caller, prominent
+#else
 		const font_t *wf = h->heard[0] ? L->small : L->tiny;
+#endif
 		int lw = h->rtl ? gfx_width() - lx : lx;
 		int room = gfx_width() - lw - aw - L->tiny->w;
 		char out[24];
@@ -625,9 +792,17 @@ static int draw_heard(const e3_info_t *h, int y)
 		int cx = h->rtl ? lx - L->tiny->w - cw : lw + L->tiny->w;
 		if (cw > 0 && cx >= 0 && cx + cw <= gfx_width())
 			gfx_text(wf, cx, h->heard[0] ? y : ty, out, h->heard[0] ? ui_col.fg : ui_col.dim);
+#if CONFIG_M17LINK_RC21
+		return y + (h->heard[0] ? wf->h : L->small->h) + 2;
+#else
 		return y + L->small->h + 2;
+#endif
 	}
+#if CONFIG_M17LINK_RC21
+	const char *label = TR(ZRC21_HOME_LAST_RX, "Last RX");
+#else
 	const char *label = TR(M17H_HOME_LAST, "Last heard");
+#endif
 	if (!h->heard[0]) {
 		sb_init(&b, buf, sizeof buf);
 		sb_str(&b, label);
@@ -637,17 +812,29 @@ static int draw_heard(const e3_info_t *h, int y)
 		return y + L->small->h + 2;
 	}
 	bool fresh = e3h_fresh(h->heard_age_ms);
+#if CONFIG_M17LINK_RC21
+	ty = y + L->medium->ascent - L->tiny->ascent;
+#endif
 	sb_init(&b, buf, sizeof buf);
 	sb_age_long(&b, h->heard_age_ms);
 	int aw = at_end(h, L->tiny, ty, buf, ui_col.dim);
 	int lx = at_start(h, L->tiny, ty, label, gfx_width() - aw, ui_col.dim);
 	// the callsign left to right, after the label on the inside
 	int lw = h->rtl ? gfx_width() - lx : lx;
-	int cw = gfx_text_width(L->small, h->heard);
+#if CONFIG_M17LINK_RC21
+#define HEARD_F	(L->medium)	// RC2.1: the last station, prominent; the label and age on its baseline
+#else
+#define HEARD_F	(L->small)
+#endif
+	int cw = gfx_text_width(HEARD_F, h->heard);
 	int cx = h->rtl ? lx - L->tiny->w - cw : lw + L->tiny->w;
 	if (cx >= 0 && cx + cw <= gfx_width())
-		gfx_text(L->small, cx, y, h->heard, fresh ? ui_col.fg : ui_col.dim);
-	y += L->small->h + 1;
+		gfx_text(HEARD_F, cx, y, h->heard, fresh ? ui_col.fg : ui_col.dim);
+	y += HEARD_F->h + 1;
+#undef HEARD_F
+#if CONFIG_M17LINK_RC21
+	return draw_levels(h, y, fresh);
+#endif
 #if CONFIG_M17LINK_LINKQ
 	ui_linkq_t q;
 	if (fresh && ui_svc_m17_linkq(h->heard_addr, &q) && (q.valid & UI_LQ_RSSI_AVG)) {
@@ -684,7 +871,7 @@ static int draw_heard(const e3_info_t *h, int y)
 
 #if CONFIG_M17LINK_APPS
 // The newest message either way: who (from or to) and when, the text, and for mine what is known of its delivery
-static void draw_messages(const e3_info_t *h, int y, int bottom)
+static E3_ROW void draw_messages(const e3_info_t *h, int y, int bottom)
 {
 	const ui_layout_t *L = &ui_layout;
 	char buf[48];
@@ -744,13 +931,376 @@ static void draw_messages(const e3_info_t *h, int y, int bottom)
 	y += L->small->h + 1;
 	if (!mine || y + L->tiny->h > bottom)
 		return;
+#if CONFIG_M17LINK_RC21
+	// the state in its color, and the transmissions on air when there were more than one (never a read receipt: a
+	// receipt says the station's radio got it)
+	color_t c = msg_color(m->state);
+	sb_init(&b, buf, sizeof buf);
+	sb_str(&b, ui_m17a_msg_status(m));
+#if CONFIG_M17LINK_RELIABLE
+	if (m->tries > 1) {
+		sb_str(&b, TR(ZRC21_HOME_ATTEMPT, ", attempt "));
+		sb_u32(&b, m->tries, 1);
+	}
+#endif
+	at_start(h, L->tiny, y, buf, gfx_width(), c);
+#else
 	color_t c = m->state == M17L_MSG_DELIVERED ? ui_col.rx : m->state == M17L_MSG_FAILED ? ui_col.warn : ui_col.dim;
 	at_start(h, L->tiny, y, ui_m17a_msg_status(m), gfx_width(), c);
+#endif
+}
+#endif
+
+#if CONFIG_M17LINK_RC21 && CONFIG_M17LINK_ROLE
+// ------------------------------------------------------------------ role panel (RC2.1, overlay 1690)
+// With the Gateway or PC / Terminal role the home's lower half shows the host link instead of the signal meter, the
+// last station and the newest message: the operator of a gateway radio looks for the session, the authorization and
+// the traffic. Every value from the role module's snapshot (m17r_svc_status); one without its valid bit says UNKNOWN.
+// The Handheld home is unchanged. Read only: drawing it changes nothing
+// What the panel shows, copied out of the role module's snapshot (about 100 bytes) by a helper of its own, so that
+// snapshot never sits on the home's drawing frame: the UI task's free stack keeps its floor (firmware/stack_floors.json)
+typedef struct {
+	uint8_t role, auth;
+	bool sess_valid, session, chan_valid, rx_active, channel_busy, last_valid, cnt_valid, own_valid;
+	uint8_t link, ack_owner;
+	uint32_t rx, tx, last_age_ms;
+} role_home_t;
+
+static __attribute__((noinline)) bool role_snapshot(role_home_t *r)
+{
+	m17l_gwstat_t g;
+	if (!m17r_svc_status(&g) || g.role == M17L_DEVROLE_HANDHELD)
+		return false;
+	r->role = g.role;
+	r->auth = g.auth;
+	r->sess_valid = (g.valid & M17L_GWS_V_SESSION) != 0;
+	r->session = g.session;
+	r->chan_valid = (g.valid & M17L_GWS_V_CHANNEL) != 0;
+	r->rx_active = g.rx_active;
+	r->channel_busy = g.channel_busy;
+	r->last_valid = (g.valid & M17L_GWS_V_LAST_RX) != 0;
+	r->cnt_valid = (g.valid & M17L_GWS_V_COUNTERS) != 0;
+	r->own_valid = (g.valid & M17L_GWS_V_OWNER) != 0;
+	r->link = g.link;
+	r->ack_owner = g.ack_owner;
+	r->last_age_ms = g.last_rx_age_ms;
+	r->rx = g.rx_packets + g.rx_lsf;
+	r->tx = g.tx_packets + g.tx_streams;
+	return true;
+}
+
+static int role_row(const e3_info_t *h, int y, const char *label, const char *value, color_t c)
+{
+	const ui_layout_t *L = &ui_layout;
+	int vw = at_end(h, L->small, y, value, c);
+	at_start(h, L->small, y, label, gfx_width() - vw - L->small->w, ui_col.dim);
+	return y + L->small->h;
+}
+
+// The Latin letters of t in capitals (a status word in the large style); other scripts as they are
+static void upper(char *out, size_t cap, const char *t)
+{
+	size_t i = 0;
+	for (; t[i] && i + 1 < cap; i++)
+		out[i] = t[i] >= 'a' && t[i] <= 'z' ? (char)(t[i] - 'a' + 'A') : t[i];
+	out[i] = '\0';
+}
+
+static __attribute__((noinline)) void draw_role_panel(const e3_info_t *h, const role_home_t *g, int y, int bottom)
+{
+	const ui_layout_t *L = &ui_layout;
+	const char *unk = TR(M17X_UNKNOWN, "UNKNOWN");
+	char buf[24];
+	sbuf_t b;
+	bool gw = g->role == M17L_DEVROLE_GATEWAY;
+	bool up = g->sess_valid && g->session;
+	// The state first and large: CONNECTED, DEGRADED (the gateway metadata's degraded or held link) or NOT CONNECTED,
+	// in words as well as in color, the role beside it. A role is never a permission to transmit (Host TX below)
+	bool degraded = gw && up && g->own_valid && g->link != M17L_LINK_CONNECTED;
+	upper(buf, sizeof buf, !g->sess_valid ? unk : !up ? TR(M17X_H_NO_HOST, "not connected") :
+		degraded ? TR(ZRC21_HOME_DEGRADED, "degraded") : TR(M17X_C_HOST_ON, "connected"));
+	int ty = y + L->medium->ascent - L->tiny->ascent;
+	int rw = at_end(h, L->tiny, ty, gw ? TR(M17R_ROLE_GATEWAY, "Gateway") : TR(M17R_ROLE_PC, "PC / Terminal"),
+		ui_col.dim) + L->tiny->w;
+	at_start(h, L->medium, y, buf, gfx_width() - rw, up && !degraded ? ui_col.rx : ui_col.warn);
+	y += L->medium->h + 3;
+	if (y + L->small->h <= bottom)
+		y = role_row(h, y, gw ? TR(M17X_H_HOST, "Host") : TR(ZRC21_HOME_KISS, "KISS session"), !g->sess_valid ? unk :
+			g->session ? TR(M17X_C_HOST_ON, "connected") : TR(M17X_H_NO_HOST, "not connected"),
+			up ? ui_col.rx : ui_col.warn);
+	if (y + L->small->h <= bottom) {
+		const char *a = !g->sess_valid ? unk : g->auth == M17L_AUTH_ARMED ? TR(M17X_H_ARMED, "ARMED") :
+			g->auth == M17L_AUTH_ASKED ? TR(M17X_H_ASKED, "asked") : g->auth == M17L_AUTH_INHIBITED ?
+			TR(M17X_H_INHIBITED, "TX inhibit") : TR(ZRC21_HOME_DISARMED, "DISARMED");
+		y = role_row(h, y, TR(M17X_H_HOST_TX, "Host TX"), a, g->auth == M17L_AUTH_ARMED ? ui_col.warn : ui_col.fg);
+	}
+	if (gw && g->own_valid && y + L->small->h <= bottom)
+		y = role_row(h, y, TR(ZRC21_HOME_RECEIPTS, "Receipts by"), g->ack_owner == M17L_OWNER_HOST ?
+			TR(ZRC21_HOME_OWNER_HOST, "host") : TR(ZRC21_HOME_OWNER_RADIO, "this radio"), ui_col.fg);
+	if (gw && y + L->small->h <= bottom) {
+		const char *c = !g->chan_valid ? unk : g->rx_active ? TR(M17X_H_RX, "receiving") :
+			g->channel_busy ? TR(M17X_H_BUSY, "busy") : TR(M17X_H_IDLE, "idle");
+		y = role_row(h, y, TR(M17X_H_CHANNEL, "Channel"), c, ui_col.fg);
+	}
+	if (y + L->small->h <= bottom) {
+		sb_init(&b, buf, sizeof buf);
+		if (g->cnt_valid) {
+			sb_u32(&b, g->rx, 1);
+			sb_str(&b, " / ");
+			sb_u32(&b, g->tx, 1);
+		} else {
+			sb_str(&b, unk);
+		}
+		y = role_row(h, y, TR(M17X_H_RXTX, "RX / TX"), buf, ui_col.fg);
+	}
+	if (gw && y + L->small->h <= bottom) {
+		// the station this radio's receiver heard last, as the handheld home names it (gather: the link quality
+		// cache); no second callsign formatting on this frame (its snprintf is the UI task's deepest call)
+		bool known = g->last_valid && h->heard[0] != '\0';
+		y = role_row(h, y, TR(M17X_H_LAST, "Last station"), known ? h->heard : TR(M17X_H_NONE_YET, "none yet"), ui_col.fg);
+	}
+	if (!gw && y + L->small->h <= bottom) {
+		// the last reception the role module recorded, as an age; none yet: "none yet"
+		sb_init(&b, buf, sizeof buf);
+		if (g->last_valid)
+			sb_age_long(&b, g->last_age_ms);
+		(void)role_row(h, y, TR(ZRC21_HOME_LAST_ACT, "Last activity"), g->last_valid ? buf : TR(M17X_H_NONE_YET, "none yet"),
+			ui_col.fg);
+	}
+}
+
+// false: the Handheld role (or no role module): the usual home. Its own frame, so draw_e3's stays as it was
+static __attribute__((noinline)) bool draw_role_home(const e3_info_t *h, int y, int bottom)
+{
+	role_home_t rh;
+	if (!role_snapshot(&rh))
+		return false;
+	draw_role_panel(h, &rh, y, bottom);
+	return true;
 }
 #endif
 
 // ------------------------------------------------------------------ the screen
 
+#if CONFIG_M17LINK_RC21
+// ------------------------------------------------------------------ RC2.1 layout
+// Time since this screen saw the receiver open (the radio keeps no start time for a reception); restarts each time
+static uint32_t rx_t0;
+static uint32_t rx_seconds(bool rx)
+{
+	if (!rx) {
+		rx_t0 = 0;
+		return 0;
+	}
+	uint32_t t = hal_millis();
+	if (rx_t0 == 0)
+		rx_t0 = t ? t : 1u;
+	return (t - rx_t0) / 1000u;
+}
+
+// One large line: a name or callsign at the start side (fitted, its own direction) and a value at the end side
+// (a timer, drawn left to right). Returns the line's bottom
+static int big_line(const e3_info_t *h, int y, const char *text, const font_t *tf, color_t tc, const char *val,
+	const font_t *vf, color_t vc)
+{
+	int asc = vf->ascent > tf->ascent ? vf->ascent : tf->ascent;
+	int vd = vf->h - vf->ascent, td = tf->h - tf->ascent;
+	int vw = val[0] ? at_end(h, vf, y + asc - vf->ascent, val, vc) : 0;
+	char out[24];
+	int tw = disp_fit(tf, text, gfx_width() - vw - tf->w, out, sizeof out);
+	gfx_text(tf, h->rtl ? gfx_width() - tw : 0, y + asc - tf->ascent, out, tc);
+	return y + asc + (vd > td ? vd : td) + 1;
+}
+
+// The channel and its frequency on one line (RX, TX): the name at the start, the frequency at the end
+static int chan_line(const radio_view_t *v, const e3_info_t *h, int y, uint32_t hz)
+{
+	const ui_layout_t *L = &ui_layout;
+	char f[16];
+	sbuf_t b;
+	int fw = 0;
+	if (hz) {	// 0: the frequency is on a line of its own (TX)
+		sb_init(&b, f, sizeof f);
+		sb_freq(&b, hz);
+		sb_str(&b, " MHz");
+		fw = at_end(h, L->small, y + L->medium->ascent - L->small->ascent, f, ui_col.fg) + L->small->w;
+	}
+	const char *name = v->vfo ? "VFO" : v->ch.name;
+	if (name[0])
+		at_start(h, L->medium, y, name, gfx_width() - fw, ui_col.fg);
+	return y + L->medium->h + 2;
+}
+
+// Receiving: the caller (large) and how long (large, green); to whom and what it carries; the live level and meter;
+// the channel and frequency. Unknown source: the words say so, the time and level stay
+static __attribute__((noinline)) int rx_block(const radio_view_t *v, const e3_info_t *h, int y)
+{
+	const ui_layout_t *L = &ui_layout;
+	char t[8];
+	sbuf_t b;
+	sb_init(&b, t, sizeof t);
+	sb_mmss(&b, rx_seconds(true));
+	bool known = h->now && h->heard[0];
+	const char *who = known ? h->heard : h->now ? TR(M17A_B_UNKNOWN, "Unknown station") : TR(STATE_RECEIVING, "Receiving");
+	y = big_line(h, y, who, known ? L->large : L->medium, known ? ui_col.fg : ui_col.rx, t, L->large, ui_col.rx);
+#if CONFIG_M17
+	if (h->now) {
+		// "-> All" and the call's type (Voice, Voice + data, Data); RadioFoundry's lines below keep CAN, via and the
+		// metadata, without repeating the caller (ui_screens.c, overlay 1691)
+		const char *what = "";
+		switch (h->rx_state) {
+		case RADIO_M17_RX_VOICE: what = TR(M17_STATE_VOICE, "Voice"); break;
+		case RADIO_M17_RX_VOICE_DATA: what = TR(M17_STATE_VOICE_DATA, "Voice + data"); break;
+		case RADIO_M17_RX_DATA: what = TR(M17_STATE_DATA, "Data"); break;
+		default: break;
+		}
+		(void)(what[0] ? at_end(h, L->small, y, what, ui_col.rx) : 0);
+		if (v->m17.dest[0]) {	// the arrow glyph raw at the start side, the destination through the bidi layer after it
+			const char *dst = strcmp(v->m17.dest, "ALL") == 0 ? TR(QUICK_VALUE_ALL, "All") : v->m17.dest;
+			char out[32];
+			int aw = gfx_text_width(L->small, GLYPH_ARROW);
+			int tw = disp_fit(L->small, dst, gfx_width() / 2, out, sizeof out);
+			int w = gfx_width();
+			gfx_text(L->small, h->rtl ? w - aw : 0, y, GLYPH_ARROW, ui_col.fg);
+			gfx_text(L->small, h->rtl ? w - aw - tw : aw, y, out, ui_col.fg);
+		}
+		y += L->small->h + 2;
+	}
+#endif
+	y = draw_meter(v, h, y);
+	sep(y);
+	return chan_line(v, h, y + 3, v->ch.rx_hz);
+}
+
+// Transmitting (RS_TX only: a refused or waiting PTT keeps RadioFoundry's screen): the station called and the
+// timer, large; the transmit frequency; the time-out left; the channel's name (the mode row has the power). FM has no station: the channel's name
+static __attribute__((noinline)) int tx_block(const radio_view_t *v, const e3_info_t *h, int y)
+{
+	const ui_layout_t *L = &ui_layout;
+	char t[8], f[40];
+	sbuf_t b;
+	sb_init(&b, t, sizeof t);
+	sb_mmss(&b, v->tx_elapsed_ms / 1000u);
+	const char *who = v->ch.name[0] && !v->vfo ? v->ch.name : "TX";
+	bool dst = false;
+#if CONFIG_M17
+	if (v->ch.mode == RADIO_MODE_M17 && v->m17.tx_dst[0]) {
+		who = strcmp(v->m17.tx_dst, "ALL") == 0 ? TR(QUICK_VALUE_ALL, "All") : v->m17.tx_dst;
+		dst = true;
+	}
+#endif
+	if (dst) {
+		at_start(h, L->tiny, y, TR(ZRC21_HOME_CALLING, "Calling"), gfx_width(), ui_col.dim);
+		y += L->tiny->h;
+	}
+	y = big_line(h, y, who, dst ? L->large : L->medium, ui_col.fg, t, L->large, ui_col.tx);
+	sb_init(&b, f, sizeof f);
+	sb_str(&b, "TX ");
+	sb_freq(&b, v->ch.tx_hz);
+	sb_str(&b, " MHz");
+	at_start(h, L->small, y, f, gfx_width(), ui_col.tx);	// the power is in the mode row below
+	y += L->small->h + 1;
+	if (v->tot_s) {
+		uint32_t el = v->tx_elapsed_ms / 1000u;
+		sb_init(&b, f, sizeof f);
+		sb_mmss(&b, el < v->tot_s ? v->tot_s - el : 0);
+		sb_str(&b, TR(ACTIVITY_BODY_LEFT_OF, " left of "));
+		sb_mmss(&b, v->tot_s);
+		at_start(h, L->tiny, y, f, gfx_width(), ui_col.dim);
+		y += L->tiny->h + 1;
+	}
+	if (dst) {
+		sep(y);
+		y = chan_line(v, h, y + 3, 0);
+	}
+	return y;
+}
+
+// Quiet: the channel's name large, the frequency large under it (the VFO: the frequency first); the station PTT
+// calls on its own line
+static __attribute__((noinline)) int idle_block(const radio_view_t *v, const e3_info_t *h, int y)
+{
+	const ui_layout_t *L = &ui_layout;
+	y = draw_place_row(v, h, y);
+	if (!v->vfo) {
+		y = draw_name_row(v, h, y);
+		y = draw_freq_row(v, y, L->large);
+	} else {
+		y = draw_freq_row(v, y, L->large);
+		y = draw_name_row(v, h, y);
+	}
+	return y;
+}
+
+static __attribute__((noinline)) int dest_row(const radio_view_t *v, const e3_info_t *h, int y)
+{
+#if CONFIG_M17
+	const ui_layout_t *L = &ui_layout;
+	if (v->ch.mode != RADIO_MODE_M17 || !v->m17.tx_dst[0])
+		return y;
+	const char *d = strcmp(v->m17.tx_dst, "ALL") == 0 ? TR(QUICK_VALUE_ALL, "All") : v->m17.tx_dst;
+	int ty = y + L->medium->ascent - L->tiny->ascent;
+	int lx = at_start(h, L->tiny, ty, TR(M17A_TO, "To "), gfx_width() / 3, ui_col.dim);
+	int lw = h->rtl ? gfx_width() - lx : lx;
+	int cw = gfx_text_width(L->medium, d);
+	gfx_text(L->medium, h->rtl ? lx - L->tiny->w - cw : lw + L->tiny->w, y, d, ui_col.fg);
+	return y + L->medium->h + 2;
+#else
+	(void)v;
+	(void)h;
+	return y;
+#endif
+}
+
+static void draw_e3(const radio_view_t *v, const ui_state_t *s, int bottom)
+{
+	const ui_layout_t *L = &ui_layout;
+	e3_info_t h;
+	gather(v, &h);
+	int y = L->strip_h + 3;
+	bool rx = v->state == RS_RX, tx = v->state == RS_TX;
+	(void)rx_seconds(rx);
+	y = tx ? tx_block(v, &h, y) : rx ? rx_block(v, &h, y) : idle_block(v, &h, y);
+	sep(y);
+	y += 3;
+	y = draw_mode_row(v, &h, y);
+	if (!rx && !tx)
+		y = dest_row(v, &h, y);
+	y = draw_status_row(v, &h, y);
+	sep(y);
+	y += 3;
+#if CONFIG_M17LINK_ROLE
+	if (draw_role_home(&h, y, bottom))
+		return;
+#endif
+	if (!rx && !tx) {
+		int meter_h = L->small->h + 1 + 10 + 4;
+		if (y + meter_h > bottom)
+			return;
+		y = draw_meter(v, &h, y);
+		sep(y);
+		y += 3;
+		if (y + L->medium->h > bottom)
+			return;
+		y = draw_heard(&h, y);
+	}
+#if CONFIG_M17LINK_APPS
+	// While a banner is up it shows the new message: here only the header with the unread count, never the sender
+	// and the text a second time
+	if (h.unread >= 0 && y + 3 + L->tiny->h <= bottom) {
+		sep(y);
+		draw_messages(&h, y + 3, s->banner.kind != UI_BANNER_NONE ? y + 3 + L->tiny->h + 2 : bottom);
+	}
+#endif
+}
+
+// For ui_screens.c: the home's RX block shows the caller and the destination, so RadioFoundry's receive lines leave
+// that line out (the conditions of m17l_home_e3_rx)
+bool m17l_home_e3_rx_caller(const ui_state_t *s)
+{
+	return gfx_width() >= E3_MIN_W && gfx_height() >= E3_MIN_H && !s->large_text && !s->entry;
+}
+#else
 // The sections in order down to bottom; a section that does not fit whole is left out with all below it
 static void draw_e3(const radio_view_t *v, const ui_state_t *s, int bottom)
 {
@@ -784,6 +1334,7 @@ static void draw_e3(const radio_view_t *v, const ui_state_t *s, int bottom)
 #endif
 	(void)s;
 }
+#endif
 
 static bool fits(void)
 {
