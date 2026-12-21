@@ -74,6 +74,31 @@ def _r(x, n=1):
     return None if x is None else round(x, n)
 
 
+def predicted(gw, sid: str, now: float | None = None) -> dict:
+    """SIMULATION-ONLY display aid: where the station may be now, by dead reckoning from its latest report.
+
+    An ESTIMATE: computed on request, never stored, never added to the position history or exports, never labelled
+    as a GPS measurement. Not available when the latest report has no valid fix, no fix time, no speed or course, is
+    not moving, or is older than the horizon (``m17link.telemetry.predict``)."""
+    from m17link.telemetry import predict as P
+    now = time.time() if now is None else now
+    recs = records(gw, sid)
+    base = {"schema": "m17link.telemetry.predicted.v1", "station_id": sid.upper(), "now": now,
+            "label": "ESTIMATED (simulation)", "measurement": False, "horizon_s": P.HORIZON_S}
+    if not recs:
+        return {**base, "available": False, "reason": NO_DATA, "estimated": True}
+    last = max(recs, key=lambda r: (r.fix_time if r.fix_time is not None else r.received_time))
+    age = None if last.fix_time is None else now - last.fix_time
+    no_fix_since = gw.location.no_fix.get(sid.upper())       # a later report declared no fix: stop predicting
+    if not last.has_position or (no_fix_since is not None and no_fix_since >= last.received_time):
+        return {**base, "available": False, "reason": "fix_invalid", "estimated": True}
+    e = P.estimate(last.latitude, last.longitude, fix_valid=last.fix_valid, fix_age_s=age,
+                   speed_mps=last.speed_mps, course_deg=last.course_deg, accuracy_m=last.accuracy_m)
+    out = {**base, **e, "from": {"lat": last.latitude, "lon": last.longitude, "fix_time": last.fix_time,
+                                 "message_id": last.message_id}}
+    return out
+
+
 def card(gw, sid: str, now: float | None = None) -> dict:
     now = time.time() if now is None else now
     recs = records(gw, sid)
@@ -208,3 +233,15 @@ def demo_frames(gw, seed: int = 7, now: float | None = None, station: str = DEMO
         out.append(RxFrame("location", station, location=loc, battery_pct=r.battery_pct, signal=sig,
                            rx_time=r.received_time + shift, simulated=True, raw_id=f"rc22demo:{r.message_id}"))
     return out
+
+
+def demo_moving_tail(gw, now: float | None = None, station: str = DEMO_STATION) -> RxFrame:
+    """SYNTHETIC: one more report of the demo handheld, moving (8 m/s, 45 deg) with a fix 2 s old, so the
+    simulation-only prediction overlay has something to estimate from."""
+    now = time.time() if now is None else now
+    last = (records(gw, station) or [None])[-1]
+    lat, lon = (last.latitude, last.longitude) if last and last.has_position else (gw.location.gateway_position
+                                                                                  or (31.8969, 35.0095))
+    loc = {"lat": lat + 0.0003, "lon": lon + 0.0003, "speed_mps": 8.0, "course_deg": 45.0, "accuracy_m": 6.0,
+           "fix_valid": True, "fix_time": now - 2, "protocol": DEMO_PROTOCOL}
+    return RxFrame("location", station, location=loc, rx_time=now, simulated=True, raw_id=f"rc22demo:tail:{now:.0f}")

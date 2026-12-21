@@ -523,6 +523,14 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
     async def telemetry_linkq(sid: str, _=Depends(viewer)):
         return fieldtelemetry.link_quality(gw, sid)
 
+    @app.get("/api/v1/stations/{sid}/telemetry/predicted")
+    async def telemetry_predicted(sid: str, _=Depends(viewer)):
+        """SIMULATION ONLY: an estimated (dead-reckoned) position, never a measurement and never stored."""
+        from ..radio.simulator import SimulatorBackend
+        if not isinstance(gw.backend, SimulatorBackend):
+            raise HTTPException(404, {"error": "not_simulated", "detail": "predictions are a simulation-only aid"})
+        return fieldtelemetry.predicted(gw, sid)
+
     @app.get("/api/v1/stations/{sid}/telemetry/export")
     async def telemetry_export(sid: str, fmt: str = Query("csv", pattern="^(csv|geojson|gpx)$"), _=Depends(viewer)):
         body, ctype, ext = fieldtelemetry.export(gw, sid, fmt)
@@ -530,13 +538,14 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
             "Content-Disposition": f'attachment; filename="telemetry-{_safe(sid)}.{ext}"'})
 
     @app.post("/api/v1/telemetry/demo")
-    async def telemetry_demo(u=Depends(admin)):
-        """SIMULATION ONLY: the deterministic synthetic route of one field handheld, received by the simulator."""
+    async def telemetry_demo(moving_tail: bool = False, u=Depends(admin)):
+        """SIMULATION ONLY: the deterministic synthetic route of one field handheld, received by the simulator.
+        ``moving_tail``: instead of the route, one fresh moving report (for the simulation-only prediction overlay)."""
         from ..radio.simulator import SimulatorBackend
         b = gw.backend
         if not isinstance(b, SimulatorBackend):
             raise HTTPException(404, {"error": "not_simulated", "detail": "the radio is not the simulator"})
-        frames = fieldtelemetry.demo_frames(gw)
+        frames = [fieldtelemetry.demo_moving_tail(gw)] if moving_tail else fieldtelemetry.demo_frames(gw)
         for f in frames:
             await b.inject(f)
         gw.bus.publish("sim", {"action": "telemetry_demo", "station": fieldtelemetry.DEMO_STATION,

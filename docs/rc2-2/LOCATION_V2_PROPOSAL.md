@@ -1,6 +1,6 @@
 # Location v2 proposal "D1" (RC2.2 round 3, DESIGN + OFFLINE VALIDATION)
 
-Status: **proposal only.** No firmware change, nothing on air, no default changed. The live protocol stays VD
+Status: **preferred design (owner, round 4), offline validation only.** No firmware change, nothing on air, no default changed. The live protocol stays VD
 location v1. Reference codec: `host/sdk/python/m17link/telemetry/locv2d.py` (not connected to any transmit path).
 Tests: `tests/sdk/test_location_v2_design.py` (golden vectors, malformed input, simulation). Device telemetry:
 [DEVICE_TELEMETRY_PROPOSAL.md](DEVICE_TELEMETRY_PROPOSAL.md). Earlier proposal (B, C1, C2):
@@ -18,8 +18,9 @@ tests, **SIMULATION** = synthetic route and traffic. Nothing here is **HARDWARE*
 | 1 | Location body | **D1, 12 B, 1 frame** (validity, fix age, speed, course, accuracy) | keep v1 (11 B) / B (16 B, 2 frames) | firmware encoder + decoder, Gateway decoder |
 | 2 | Addressing | **LSF DST = configured Gateway, no in-VD destination** | broadcast (today's POSREP) | firmware: POSREP destination setting |
 | 3 | Sending D1 | only to a peer that announced `location_d1` (DT1 caps); v1 otherwise and for broadcast | D1 everywhere | none extra; legacy radios drop D1 |
-| 4 | Report policy | **adaptive with dead reckoning** (needs D1), else today's POSREP rules | fixed 60 s | firmware policy work |
-| 5 | Device telemetry | **DT1, new VD type 9, every 600 s** | existing BATTERY only | firmware: sats, Gateway RSSI selection |
+| 4 | Report policy | **mode-based (300/60/30 s + events), paced inside a 120/h budget** (§6b) | today's POSREP (no budget, up to ~205/h driving) | firmware policy work |
+| 5 | Device telemetry | **DT1, new VD type 9, every 300-600 s, own 12/h budget** (+ TX power, uptime) | existing BATTERY only | firmware: sats, Gateway RSSI selection, TX power level |
+| 7 | Map prediction | **off by default**, simulation-only, 60 s horizon | none | Gateway only (done in simulation) |
 | 6 | Privacy wording | "directed" = **addressed, not private** in UI and docs | — | documentation only |
 
 ## 1. What the firmware does today (SOURCE)
@@ -135,6 +136,72 @@ Findings:
   quantization.
 - Max age 299 s is the stationary cap (POSREP periodic 300 s); fixed 60 s shows 179 s = GPS loss + interval.
 - Not modelled: channel-busy deferrals, retries, key-up/tail time, collisions, real voice/text volumes.
+
+## 6b. Realistic study (SIMULATION, `realsim.study`, seeds 1-3, 3600 s per scenario)
+
+The §6 route made dead reckoning look too good. `realsim` adds urban driving (80-250 m blocks, 90° turns,
+roundabouts at 5 m/s, traffic lights, unexpected stops), walking with heading changes every 8-40 s and pauses,
+stationary correlated GNSS jitter (σ 4 m), GPS outages (20-90 s), 10 % lost reports, 0.3-3 s delays, and channel
+occupancy (handheld 6 + Gateway 3 voice calls of 10 s and 24 text/ACK seconds per hour: a report waits while the
+channel is busy). Positions are evaluated every second against the truth in two **separate** views:
+**reported** = the last report received (a measurement); **estimated** = dead reckoning from it under the
+`predict` rules (≤ 60 s, moving, speed and course known), otherwise the report itself.
+
+Budgets evaluated (not applied to any real mechanism): automatic positions **120 per rolling hour**, periodic DT1
+**12 per rolling hour** (every 300 s here; its 1.92 s/h is included in the airtime column), Gateway unchanged, manual
+PTT never limited. `posrep` runs **without** a budget because the firmware has none. `proposed_paced` = the proposed
+policy behind a bucket of 20 reports refilled at 100/h, so no rolling hour exceeds 120 and the budget never holds a
+report longer than 36 s.
+
+Proposed policy: stationary 300 s, walking 60 s, vehicle 30 s (mode from the 5 s mean GNSS speed: < 0.7 / < 3 m/s);
+events at ≥ 10 s: a turn (course ≥ 30° from the last report on 3 checks), a stop, GPS recovery after ≥ 10 s
+without a fix. Low battery: intervals and event spacing ×2.
+
+| Scenario | Policy | Reports/h | Max/rolling h | Lost/h | Airtime s/h | Reported err mean / median / P95 / max (m) | Estimated err mean / median / P95 / max (m) | Max age s | Truth in radius |
+|---|---|---|---|---|---|---|---|---|---|
+| urban_drive | posrep (no budget) | 190.7 | 205 | 19.3 | 32.43 | 82 / 70 / 195 / 718 | 109 / 42 / 404 / 803 | 145 | 46.9 % |
+| urban_drive | fixed_60s | 58.3 | 59 | 6.7 | 11.25 | 220 / 194 / 553 / 973 | 215 / 174 / 600 / 973 | 222 | 35.0 % |
+| urban_drive | adaptive | 120.0 | 120 | 14.7 | 21.12 | 1204 / 465 / 3943 / 4938 | 1202 / 512 / 3943 / 4938 | 2023 | 62.5 % |
+| urban_drive | adaptive_pred | 120.0 | 120 | 10.0 | 21.12 | 406 / 140 / 1820 / 3304 | 347 / 29 / 1820 / 3304 | 1069 | 74.5 % |
+| urban_drive | proposed | 120.0 | 120 | 14.3 | 21.12 | 468 / 172 / 2180 / 3691 | 432 / 72 / 2180 / 3691 | 1318 | 50.5 % |
+| urban_drive | proposed_paced | 119.0 | 119 | 13.0 | 20.96 | 141 / 121 / 356 / 827 | 115 / 56 / 400 / 880 | 144 | 43.9 % |
+| urban_drive | proposed_lowbat | 120.0 | 120 | 12.3 | 21.12 | 172 / 117 / 526 / 1455 | 119 / 48 / 499 / 1455 | 263 | 46.4 % |
+| walk | posrep (no budget) | 23.3 | 25 | 2.0 | 5.65 | 60 / 57 / 120 / 213 | 60 / 60 / 122 / 213 | 381 | 58.5 % |
+| walk | fixed_60s | 60.0 | 60 | 7.0 | 11.52 | 39 / 34 / 86 / 201 | 38 / 28 / 100 / 201 | 182 | 60.9 % |
+| walk | adaptive | 64.7 | 66 | 7.3 | 12.27 | 32 / 30 / 74 / 141 | 34 / 28 / 88 / 165 | 182 | 62.6 % |
+| walk | adaptive_pred | 72.7 | 76 | 9.0 | 13.55 | 34 / 30 / 78 / 168 | 28 / 22 / 80 / 168 | 169 | 75.9 % |
+| walk | proposed | 120.0 | 120 | 11.3 | 21.12 | 40 / 23 / 174 / 375 | 31 / 10 / 174 / 375 | 608 | 96.0 % |
+| walk | proposed_paced | 119.0 | 119 | 8.7 | 20.96 | 24 / 20 / 55 / 104 | 16 / 10 / 51 / 160 | 109 | 88.4 % |
+| walk | proposed_lowbat | 119.0 | 120 | 10.0 | 20.96 | 25 / 20 / 61 / 113 | 15 / 9 / 48 / 113 | 176 | 93.3 % |
+| stationary | posrep (no budget) | 7.0 | 7 | 0.3 | 3.04 | 5 / 4 / 8 / 8 | 5 / 4 / 8 / 36 | 1199 | 100.0 % |
+| stationary | fixed_60s | 60.0 | 60 | 7.0 | 11.52 | 5 / 4 / 9 / 16 | 7 / 5 / 24 / 37 | 181 | 100.0 % |
+| stationary | adaptive | 19.3 | 20 | 2.7 | 5.01 | 5 / 4 / 10 / 13 | 8 / 5 / 25 / 36 | 685 | 99.9 % |
+| stationary | adaptive_pred | 19.3 | 20 | 0.3 | 5.01 | 5 / 4 / 10 / 13 | 8 / 5 / 25 / 36 | 355 | 99.8 % |
+| stationary | proposed | 13.0 | 13 | 1.7 | 4.0 | 5 / 5 / 12 / 12 | 6 / 5 / 12 / 37 | 602 | 100.0 % |
+| stationary | proposed_paced | 13.0 | 13 | 1.0 | 4.0 | 4 / 4 / 8 / 9 | 5 / 4 / 9 / 37 | 602 | 100.0 % |
+| stationary | proposed_lowbat | 7.0 | 7 | 0.3 | 3.04 | 4 / 4 / 9 / 9 | 5 / 4 / 9 / 31 | 602 | 100.0 % |
+| mixed | posrep (no budget) | 85.0 | 95 | 7.7 | 15.52 | 53 / 36 / 144 / 566 | 70 / 27 / 335 / 793 | 516 | 48.2 % |
+| mixed | fixed_60s | 59.7 | 60 | 7.0 | 11.47 | 104 / 35 / 399 / 1044 | 108 / 24 / 488 / 1044 | 182 | 52.1 % |
+| mixed | adaptive | 119.7 | 120 | 10.0 | 21.07 | 84 / 33 / 418 / 678 | 84 / 18 / 418 / 823 | 859 | 65.4 % |
+| mixed | adaptive_pred | 86.7 | 89 | 6.0 | 15.79 | 68 / 24 / 296 / 884 | 37 / 10 / 173 / 884 | 370 | 81.6 % |
+| mixed | proposed | 114.0 | 115 | 10.7 | 20.16 | 62 / 13 / 272 / 856 | 35 / 8 / 164 / 856 | 302 | 70.7 % |
+| mixed | proposed_paced | 90.0 | 90 | 8.3 | 16.32 | 74 / 26 / 271 / 844 | 62 / 11 / 294 / 844 | 303 | 60.8 % |
+| mixed | proposed_lowbat | 86.0 | 88 | 6.7 | 15.68 | 71 / 14 / 332 / 1024 | 47 / 8 / 232 / 1024 | 623 | 66.5 % |
+
+Findings (SIMULATION):
+- **A hard 120/h cap starves event-driven policies in town**: `proposed` and `adaptive` use the hour's budget early and
+  then report nothing until the window frees (max age 1318 s and 2023 s). **Pacing** fixes it: `proposed_paced` keeps
+  max age at 144 s in urban driving and 109 s walking, with 119 reports/h.
+- Today's POSREP rules send up to **205 reports per rolling hour** in urban driving (min 10 s, 100 m) and give the
+  best urban error (mean 82 m) at 1.6× the reports; they would break a 120/h budget.
+- **Prediction helps the median, not the tail**: urban `proposed_paced` median 121 → 56 m, walking 20 → 10 m, mixed
+  26 → 11 m; but urban P95 gets worse (355 → 400 m; POSREP 195 → 404 m) because estimates run straight past turns.
+  The uncertainty radius contains the truth only 44-76 % of the time while driving (88-96 % walking). Prediction
+  therefore stays an optional, labelled display aid; a vehicle horizon of 30 s or a wider radius is an open decision.
+- Largest errors (700-1000 m) are GPS outages while driving: nothing can be reported without a fix.
+- Lost reports (10 %) cost up to one interval of extra age; a late report never replaces a newer one.
+- Channel: position + DT1 airtime ≤ 32 s/h (0.9 %); voice dominates. Gateway budget unaffected (it sends no
+  automatic positions in this topology).
 
 ## 7. Not verified
 

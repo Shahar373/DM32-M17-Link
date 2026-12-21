@@ -110,3 +110,33 @@ def test_existing_location_endpoints_are_unchanged(client):
     assert client.get("/api/v1/tracks/N0FIELD").json()
     assert client.get("/api/v1/tracks/N0FIELD/export?fmt=gpx").status_code == 200
     assert client.get("/api/v1/stations/N0FIELD").json()["position"]["lat"]
+
+
+def _loc(client, sid, age, **kw):
+    now = time.time()
+    loc = {"lat": 31.9, "lon": 35.02, "fix_time": now - age, "speed_mps": 10.0, "course_deg": 90.0,
+           "fix_valid": True, **kw}
+    client.gw.location.ingest(RxFrame("location", sid, location=loc, rx_time=now, simulated=True))
+
+
+def test_predicted_position_is_a_labelled_bounded_estimate_and_never_stored(client):
+    _loc(client, "4X9PRD", 10)
+    before = client.get("/api/v1/stations/4X9PRD/telemetry/history").json()
+    p = client.get("/api/v1/stations/4X9PRD/telemetry/predicted").json()
+    assert p["available"] and p["estimated"] and p["measurement"] is False and "ESTIMATED" in p["label"]
+    assert p["lon"] > 35.02 and abs(p["lat"] - 31.9) < 1e-4 and 0 < p["dt_s"] <= p["horizon_s"]
+    assert p["radius_m"] > 10 and p["accuracy_assumed"] and p["from"]["lat"] == 31.9
+    after = client.get("/api/v1/stations/4X9PRD/telemetry/history").json()
+    assert after == before                                         # history untouched
+    assert client.get("/api/v1/stations/4X9PRD/telemetry").json()["reports"] == 1
+
+
+def test_no_prediction_when_stale_invalid_or_still(client):
+    _loc(client, "4X9STL", 120)
+    assert client.get("/api/v1/stations/4X9STL/telemetry/predicted").json()["reason"] == "stale"
+    _loc(client, "4X9STP", 5, speed_mps=0.0)
+    assert client.get("/api/v1/stations/4X9STP/telemetry/predicted").json()["reason"] == "not_moving"
+    _loc(client, "4X9INV", 5)
+    _loc(client, "4X9INV", 2, fix_valid=False)
+    assert client.get("/api/v1/stations/4X9INV/telemetry/predicted").json()["available"] is False
+    assert client.get("/api/v1/stations/NOBODY/telemetry/predicted").json()["reason"] == "no_data"

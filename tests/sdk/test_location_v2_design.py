@@ -16,7 +16,11 @@ GOLDEN_D1 = [
 ]
 FULL = T.DT1(role="handheld", battery_mv=7420, battery_pct=63, gps="fix_3d", satellites=9, rssi_dbm=-97,
              rssi_kind="average", rssi_age_s=42, rssi_tag=T.addr_tag("N0GATE"), caps=frozenset(T.CAPS))
-GOLDEN_DT1 = [(T.DT1(), "0fffffffffffc00000000000"), (FULL, "12e67fc96142b183003fc000")]
+GOLDEN_DT1 = [(T.DT1(), "0fffffffffffc00000003ffe"), (FULL, "12e67fc96142b183003ffffe"),
+              (T.DT1(role="handheld", battery_mv=7420, battery_pct=63, gps="fix_3d", satellites=9, rssi_dbm=-97,
+                     rssi_kind="average", rssi_age_s=42, rssi_tag=T.addr_tag("N0GATE"), caps=frozenset(T.CAPS),
+                     tx_power="high", uptime_s=3725), "12e67fc96142b183003fd03e"),
+              (T.DT1(role="gateway", tx_power="low", uptime_s=10**6), "2fffffffffffc000000007fc")]
 
 
 @pytest.mark.parametrize("kw,hexs", GOLDEN_D1)
@@ -101,6 +105,21 @@ def test_dt1_round_trip_and_rssi_source():
     assert T.decode(T.encode(T.DT1(rssi_dbm=-60, rssi_kind="last", rssi_age_s=5000, rssi_tag=1))).rssi_age_older
 
 
+def test_dt1_power_uptime_and_reserved_bit():
+    d = T.decode(bytes.fromhex(GOLDEN_DT1[2][1]))
+    assert (d.tx_power, d.uptime_s, d.uptime_longer) == ("high", 3720, False)      # 2-minute steps, truncated
+    g = T.decode(bytes.fromhex(GOLDEN_DT1[3][1]))
+    assert (g.role, g.tx_power, g.uptime_s, g.uptime_longer) == ("gateway", "low", 1022 * 120, True)
+    assert T.decode(T.encode(T.DT1())).uptime_s is None and T.decode(T.encode(T.DT1())).tx_power is None
+    body = T.encode(FULL)
+    assert T.decode(body[:-1] + bytes([body[-1] | 1])) == T.decode(body)          # reserved bit ignored
+    assert sum(w for _, w in T.FIELDS) == 96 and dict(T.FIELDS)["reserved"] == 1
+
+
+def test_d1_carries_altitude_so_dt1_does_not():
+    assert dict(D.FIELDS)["alt"] == 12 and "alt" not in dict(T.FIELDS)
+
+
 def test_dt1_from_firmware_battery_never_invents():
     assert T.from_firmware_battery(0, 0) == dict(battery_mv=None, battery_pct=None, charging=None)
     assert T.from_firmware_battery(7400, 0)["battery_pct"] is None              # 0 % means "not known" in firmware
@@ -118,7 +137,7 @@ def _patch(body: bytes, name: str, value: int) -> bytes:
 
 @pytest.mark.parametrize("field,value,why", [
     ("version", 2, "version"), ("bat_pct", 101, "%"), ("charging", 2, "charging"), ("rssi_kind", 2, "kind"),
-    ("rssi_tag", 7, "without a measurement"),
+    ("rssi_tag", 7, "without a measurement"), ("tx_power", 3, "tx power"), ("tx_power", 6, "tx power"),
 ])
 def test_dt1_malformed(field, value, why):
     with pytest.raises(T.DT1Error, match=why):
@@ -136,7 +155,7 @@ def test_dt1_malformed_lengths_and_measurement_without_tag():
 @pytest.mark.parametrize("t", [T.DT1(role="boss"), T.DT1(battery_pct=101), T.DT1(satellites=31),
                                T.DT1(rssi_dbm=-90), T.DT1(rssi_kind="last", rssi_dbm=-90),
                                T.DT1(rssi_kind="last", rssi_dbm=5, rssi_tag=1), T.DT1(caps=frozenset({"x"})),
-                               T.DT1(battery_mv=50_000)])
+                               T.DT1(battery_mv=50_000), T.DT1(tx_power="max"), T.DT1(uptime_s=-1)])
 def test_dt1_encoder_refuses(t):
     with pytest.raises(T.DT1Error):
         T.encode(t)
@@ -165,3 +184,51 @@ def test_policy_limits_match_gateway_config_unchanged():
     f = cfg.RadioCfg.model_fields
     assert f["max_tx_per_hour"].default == P.GATEWAY_LIMITS["max_tx_per_hour"]
     assert f["max_airtime_s_per_hour"].default == P.GATEWAY_LIMITS["max_airtime_s_per_hour"]
+
+
+# ---------------------------------------------------------------- round 4: realistic study and prediction rules
+from m17link.telemetry import predict as PRD  # noqa: E402
+from m17link.telemetry import realsim as R  # noqa: E402
+
+
+def test_realsim_is_deterministic_and_scenarios_are_realistic():
+    assert R.run("walk", "proposed", 1) == R.run("walk", "proposed", 1)
+    u = R.scenario("urban_drive", 1)
+    assert len(u) == 3600 and sum(not s.fix for s in u) >= 20                      # outages
+    assert any(s.speed == 0 for s in u) and any(s.speed == 5.0 for s in u)          # stops and roundabouts
+    st = R.scenario("stationary", 1)
+    assert all(s.speed == 0 for s in st) and max(abs(s.mx - s.x) for s in st) > 3   # jitter only
+
+
+def test_realsim_budgets_are_separate_and_respected():
+    for p in ("adaptive", "proposed", "proposed_paced"):
+        r = R.run("urban_drive", p, 1)
+        assert r["max_pos_per_rolling_h"] <= R.POS_BUDGET_H and r["telemetry"] <= R.TEL_BUDGET_H
+    assert R.run("urban_drive", "posrep", 1)["max_pos_per_rolling_h"] > R.POS_BUDGET_H   # firmware: no budget
+
+
+def test_pacing_prevents_budget_starvation():
+    hard, paced = R.run("urban_drive", "proposed", 1), R.run("urban_drive", "proposed_paced", 1)
+    assert paced["max_age_s"] < hard["max_age_s"] and paced["max_age_s"] <= 3600 / (R.POS_BUDGET_H - R.BURST) + 120
+
+
+def test_reported_and_estimated_positions_are_kept_apart():
+    r = R.run("walk", "fixed_60s", 2)
+    assert len(r["e_rep"]) == len(r["e_est"]) and r["e_rep"] != r["e_est"]
+    rep = R.Rep(0, 10.0, 20.0, 2.0, 90.0)
+    assert R.estimate(rep, 30) == (70.0, pytest.approx(20.0), True)
+    assert R.estimate(rep, 61) == (10.0, 20.0, False)                                # beyond the horizon
+    assert R.estimate(R.Rep(0, 1.0, 2.0, 0.0, 90.0), 5) == (1.0, 2.0, False)         # not moving
+
+
+def test_prediction_rules():
+    ok = dict(fix_valid=True, fix_age_s=30.0, speed_mps=10.0, course_deg=0.0, accuracy_m=None)
+    e = PRD.estimate(32.0, 34.0, **ok)
+    assert e["available"] and e["estimated"] and e["accuracy_assumed"] and e["lat"] > 32.0
+    assert e["radius_m"] == pytest.approx(10 + 30 * (0.5 + 1.5))
+    for k, v, why in (("fix_valid", False, "fix_invalid"), ("fix_age_s", None, "fix_time_unknown"),
+                      ("fix_age_s", 61.0, "stale"), ("fix_age_s", -1.0, "fix_time_in_future"),
+                      ("course_deg", None, "no_speed_or_course"), ("speed_mps", 0.2, "not_moving")):
+        r = PRD.estimate(32.0, 34.0, **{**ok, k: v})
+        assert r == {"available": False, "reason": why, "estimated": True}
+    assert PRD.radius_m(5, 10, 20) > PRD.radius_m(5, 10, 10)

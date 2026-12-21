@@ -870,6 +870,32 @@ test('telemetry (SIMULATION): history charts, map overlays with measured points 
   } finally { await be.stop(); }
 });
 
+test('telemetry (SIMULATION): predicted position is off by default, labelled ESTIMATED, bounded, never a track point', async () => {
+  const be = await tmBackend();
+  try {
+    const p = await page({ lang: 'en' });
+    await p.goto(be.base + '/map?station=N0FIELD&tm=1');
+    await p.getByTestId('tm-layers').waitFor();
+    assert(!(await p.locator('#tm-pred').isChecked()), 'prediction stays off with ?tm=1');
+    assert(await p.locator('.m17-pred').count() === 0, 'no estimate drawn by default');
+    const n0 = (await apiCall(be.base, 'GET', '/stations/N0FIELD/telemetry')).reports;
+    await apiCall(be.base, 'POST', '/telemetry/demo?moving_tail=true');
+    await until(async () => (await apiCall(be.base, 'GET', '/stations/N0FIELD/telemetry')).reports > n0, 'moving tail ingested');
+    const n1 = (await apiCall(be.base, 'GET', '/stations/N0FIELD/telemetry/history')).points.length;
+    await p.locator('#tm-pred').click();
+    await p.locator('.m17-pred').waitFor({ state: 'attached' });
+    await p.locator('.m17-pred-area').waitFor({ state: 'attached' });
+    assert((await p.locator('.m17-pred-tip').innerText()).includes('ESTIMATED'), 'labelled ESTIMATED');
+    assert(await p.getByTestId('tm-pred-note').getAttribute('data-available') === '1', 'note says available');
+    const pr = await apiCall(be.base, 'GET', '/stations/N0FIELD/telemetry/predicted');
+    assert(pr.estimated && pr.measurement === false && pr.dt_s <= pr.horizon_s && pr.radius_m > 0, 'bounded estimate');
+    const n2 = (await apiCall(be.base, 'GET', '/stations/N0FIELD/telemetry/history')).points.length;
+    assert(n1 === n2, `history unchanged by the estimate (${n1} / ${n2})`);
+    assert(p.errors.length === 0, `page errors: ${p.errors}`);
+    await close(p);
+  } finally { await be.stop(); }
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 const only = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
 browser = await chromium.launch();

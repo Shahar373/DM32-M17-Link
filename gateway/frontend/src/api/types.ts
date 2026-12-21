@@ -214,6 +214,13 @@ export interface TelemetryHistory {
   schema: string; station_id: string; points: TelemetryPoint[];
   summary: { points_used: number; out_of_order: number; jitter: number; outliers: number; distance_m: number; movement: string };
 }
+/** RC2.2 simulation-only estimate (dead reckoning): never a measurement, never stored */
+export interface PredictedPosition {
+  available: boolean; estimated: true; measurement: false; label: string; reason?: string;
+  lat?: number; lon?: number; dt_s?: number; horizon_s: number; radius_m?: number; accuracy_assumed?: boolean;
+  from?: { lat: number; lon: number; fix_time: number | null; message_id: string | null };
+}
+
 export interface LinkQualityMap {
   type: 'FeatureCollection'; coverage_inferred: false; refused_without_measurement: number;
   features: { geometry: { coordinates: [number, number] }; properties: { message_id: string; time_utc: string; rssi_dbm: number | null; snr_db: number | null; provenance: string } }[];

@@ -1,6 +1,6 @@
 # Device telemetry proposal "DT1" (RC2.2 round 3, DESIGN + OFFLINE VALIDATION)
 
-Status: **proposal only.** No firmware change, nothing on air, no default changed. Reference codec:
+Status: **preferred design (owner, round 4), offline validation only.** No firmware change, nothing on air, no default changed. Reference codec:
 `host/sdk/python/m17link/telemetry/devtel.py` (not connected to any transmit path). Tests:
 `tests/sdk/test_location_v2_design.py`. The owner decision table is in
 [LOCATION_V2_PROPOSAL.md](LOCATION_V2_PROPOSAL.md) (row 5).
@@ -45,16 +45,33 @@ types, so legacy radios drop it cleanly. 96 bits, most significant first:
 | 2 | RSSI kind | 0 last packet, 1 running average | 3 none | 2 |
 | 8 | RSSI age | 4 s steps 0-1012 s; 254 = older | 255 | — |
 | 16 | RSSI source tag | CRC-16/CCITT-FALSE of the measured station's 6-byte M17 address | 0 with kind none | 0 with a measurement |
-| 16 | capabilities | bits: location_v1, location_d1, posrep_auto, devtel_dt1, text, ack, voice, gnss_receiver | — | unknown bits ignored |
-| 14 | reserved | sent 0 | ignored | — |
+| 16 | capabilities | bits 0-7: location_v1, location_d1, posrep_auto, devtel_dt1, text, ack, voice, gnss_receiver; 8-15 reserved | — | unknown bits ignored |
+| 3 | TX power | configured level: 0 low, 1 medium, 2 high (a setting, not measured output) | 7 | 3-6 |
+| 10 | uptime | 2-minute steps 0-1021 (0-34 h); 1022 = longer | 1023 | — |
+| 1 | reserved | sent 0 | ignored | — |
+
+Round 4 finalization (owner request): **altitude stays in D1** (12 bits, 2 m) and is not repeated in DT1. The 14 bits
+that were reserved now carry TX power (3) and uptime (10), leaving 1 reserved bit; the body stays 12 B and one frame.
+Uptime exists in firmware (`hal_millis()`, published as `health.uptime_s`; wraps after ~49.7 days, so a firmware
+encoder must send "longer" rather than a wrapped value). A smaller uptime than the previous report means a restart,
+after which location sharing is off again (firmware rule). The configured TX power level was **not found** in the
+M17Link sources read (RF-tree channel settings, not verified): firmware work, else "unknown". Charging stays
+"unknown" until a charger input is shown to exist; it is never derived from voltage trends.
 
 RSSI source identity: the tag is a **check**, not an identity (1 in 65536 false match). The Gateway shows the RSSI as
 "the handheld's reception of this Gateway" only when the tag equals the tag of its own address; otherwise "measured
 from another station". Age tells how old the measurement is; with kind "none" no value is shown.
 
-Golden vectors (HOST): all unknown `0fffffffffffc00000000000`; handheld, 7.42 V, 63 %, 3D, 9 sats, −97 dBm average,
-42 s (sent as 40 s), tag of N0GATE, all caps `12e67fc96142b183003fc000`. Malformed tests: lengths 0/11/13, version,
-battery % 101, charging 2, RSSI kind 2, tag without a measurement, measurement without a tag.
+Golden vectors (HOST, `test_dt1_golden_vectors`):
+
+| Input | Body (hex) |
+|---|---|
+| all unknown | `0fffffffffffc00000003ffe` |
+| handheld, 7.42 V, 63 %, 3D, 9 sats, −97 dBm average, 42 s (sent as 40 s), tag of N0GATE, caps 0-7 | `12e67fc96142b183003ffffe` |
+| the same + TX power high, uptime 3725 s (sent as 3720 s) | `12e67fc96142b183003fd03e` |
+| gateway, TX power low, uptime 10^6 s (sent as "longer") | `2fffffffffffc000000007fc` | Malformed tests: lengths 0/11/13, version,
+battery % 101, charging 2, RSSI kind 2, TX power 3-6, tag without a measurement, measurement without a tag; the
+reserved bit is ignored.
 
 ## 3. Alternatives
 
@@ -71,6 +88,9 @@ battery % 101, charging 2, RSSI kind 2, tag without a measurement, measurement w
 |---|---|---|---|
 | 5 min | 12 | 1.92 s | 0.053 % |
 | **10 min (recommended)** | 6 | 0.96 s | 0.027 % |
+
+Separate budget (evaluated in `realsim`, not applied anywhere): **12 periodic DT1 per rolling hour**, apart from the
+120/h automatic-position budget. Manual PTT (voice, texts) is never limited by either.
 
 Combined with location policies: [LOCATION_V2_PROPOSAL.md §6](LOCATION_V2_PROPOSAL.md) (SIMULATION). Battery and RSSI
 change slowly; 10 min halves the cost for little loss. A DT1 can also go out once when sharing is turned on.

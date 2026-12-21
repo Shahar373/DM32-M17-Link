@@ -4,6 +4,8 @@
 Not on air and not connected to any transmit path. The live protocol stays VD location v1 (11 bytes). The design and
 its alternatives are in docs/rc2-2/LOCATION_V2_PROPOSAL.md.
 
+Owner decision (round 4): D1 and DT1 are the preferred designs, approved for offline validation only.
+
 D1 is a 12-byte VD LOCATION body (type 2), so the VD message is 20 bytes and the packet payload 23 bytes: one M17
 packet frame. The length (12) tells it apart from v1 (11), C1/C2 (14) and B (16). 96 bits, most significant first:
 

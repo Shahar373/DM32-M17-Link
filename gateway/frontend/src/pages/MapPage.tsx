@@ -8,7 +8,7 @@ import type { Position, Positions, StationPos } from '../api/types';
 import { usePrefs } from '../lib/prefs';
 import { MapView, trackColor, type MapOverlays, type TrackLine } from '../components/MapView';
 import { useTelemetry } from '../components/Telemetry';
-import type { LinkQualityMap } from '../api/types';
+import type { LinkQualityMap, PredictedPosition } from '../api/types';
 import type { Key } from '../i18n/en';
 import { Chip, Ltr, Segmented, Toggle, ErrorNote } from '../components/ui';
 import { PosChip, Battery, Signal } from '../components/station';
@@ -46,6 +46,8 @@ export default function MapPage() {
   const [tmLq, setTmLq] = useState(tmAll);
   const [tmLine, setTmLine] = useState(tmAll);
   const [tmStale, setTmStale] = useState(tmAll);
+  // simulation-only estimate: off by default, NOT turned on by ?tm=1 (only by its own toggle or ?tmpred=1)
+  const [tmPred, setTmPred] = useState(params.get('tmpred') === '1');
   const stations = pos.data?.stations ?? [];
   const visible = stations.filter((s) => !hidden.has(s.station_id));
   const sel = stations.find((s) => s.station_id === selected) ?? null;
@@ -54,6 +56,8 @@ export default function MapPage() {
   const tm = useTelemetry(selected && (tmLine || tmStale) ? selected : null);
   const lq = useResource<LinkQualityMap>(selected && tmLq ? `/stations/${encodeURIComponent(selected)}/telemetry/linkq` : null,
     { events: ['position.new'], debounce: 2000 });
+  const pred = useResource<PredictedPosition>(selected && tmPred ? `/stations/${encodeURIComponent(selected)}/telemetry/predicted` : null,
+    { events: ['position.new'], interval: 5000 });
   const overlays: MapOverlays = useMemo(() => {
     const o: MapOverlays = {};
     if (tmLq && lq.data) {
@@ -69,8 +73,13 @@ export default function MapPage() {
       o.line = { from: [c.gateway.lat, c.gateway.lon], to: [sel.position.lat, sel.position.lon],
         label: `${fmtDist(c.distance_m.value)} · ${fmtBearing(c.bearing_deg.value)}${c.bearing_deg.cardinal ? ` ${c.bearing_deg.cardinal}` : ''}` };
     }
+    const p = tmPred ? pred.data : undefined;
+    if (p?.available && p.from && p.lat != null && p.lon != null && p.radius_m != null) {
+      o.predicted = { from: [p.from.lat, p.from.lon], at: [p.lat, p.lon], radius_m: p.radius_m,
+        label: t('tm.p.label', { s: fmtNum(p.dt_s ?? 0), r: fmtNum(Math.round(p.radius_m)) }) };
+    }
     return o;
-  }, [tmLq, tmLine, lq.data, tm.data, sel?.position?.lat, sel?.position?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tmLq, tmLine, tmPred, pred.data, lq.data, tm.data, sel?.position?.lat, sel?.position?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
   const staleInfo = tmStale && tm.data?.position_status.available ? tm.data.position_status : null;
 
   const window_ = useMemo((): { since: number; until?: number } => {
@@ -193,6 +202,9 @@ export default function MapPage() {
               <Toggle checked={tmLq} onChange={setTmLq} label={t('tm.l.linkq')} id="tm-lq" />
               <Toggle checked={tmLine} onChange={setTmLine} label={t('tm.l.gwLine')} id="tm-line" />
               <Toggle checked={tmStale} onChange={setTmStale} label={t('tm.l.stale')} id="tm-stale" />
+              <Toggle checked={tmPred} onChange={setTmPred} label={t('tm.l.pred')} id="tm-pred" />
+              {tmPred && <p className="text-[11px] text-faint" data-testid="tm-pred-note" data-available={pred.data?.available ? '1' : '0'}>
+                {pred.data?.available ? t('tm.p.note') : t('tm.p.none', { r: pred.error ? t('tm.p.simOnly') : (pred.data?.reason ?? '…') })}</p>}
               {tmLq && <p className="text-[11px] text-faint" data-testid="tm-lq-note">{t('tm.l.points', { n: overlays.points?.length ?? 0 })} · {t('tm.l.note')}</p>}
               <Link className="btn btn-sm" to={`/stations/${encodeURIComponent(sel.station_id)}/telemetry`}><Icon name="map" size={13} />{t('tm.history')}</Link>
             </div>

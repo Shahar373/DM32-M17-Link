@@ -23,7 +23,11 @@ bits  field       encoding
 8     rssi_age    4 s steps 0-253 (0 .. 1012 s), 254 older than 1012 s, 255 unknown
 16    rssi_tag    CRC-16/CCITT-FALSE of the measured station's 6-byte M17 address, 0 with rssi_kind none
 16    caps        capability bits (CAPS), unknown bits ignored by a decoder
-14    reserved    sent as 0, ignored by a decoder
+3     tx_power    the configured power level: 0 low, 1 medium, 2 high, 7 unknown, 3-6 malformed (a level, not
+                  watts: the radio does not measure its output)
+10    uptime      2-minute steps 0-1021 (0 .. 34 h), 1022 longer, 1023 unknown; a smaller value than the last
+                  report's means the device restarted (and, per firmware, location sharing is off again)
+1     reserved    sent as 0, ignored by a decoder
 ====  ==========  ===================================================================================
 
 The RSSI tag is a check, not an identity: the receiver compares it with the tag of its own address (or of the
@@ -42,7 +46,7 @@ VD_TYPE_PROPOSED = 9
 LEN = 12
 VERSION = 0
 FIELDS = (("version", 2), ("role", 2), ("bat_mv", 12), ("bat_pct", 7), ("charging", 2), ("gps", 2), ("sats", 5),
-          ("rssi", 8), ("rssi_kind", 2), ("rssi_age", 8), ("rssi_tag", 16), ("caps", 16), ("reserved", 14))
+          ("rssi", 8), ("rssi_kind", 2), ("rssi_age", 8), ("rssi_tag", 16), ("caps", 16), ("tx_power", 3), ("uptime", 10), ("reserved", 1))
 assert sum(w for _, w in FIELDS) == LEN * 8
 
 ROLES = {0: None, 1: "handheld", 2: "gateway", 3: "other"}
@@ -56,6 +60,9 @@ MV_STEP, MV_UNKNOWN = 10, 0xFFF
 PCT_UNKNOWN, SATS_UNKNOWN, RSSI_UNKNOWN = 127, 31, 255
 AGE_STEP, AGE_OLDER, AGE_UNKNOWN = 4, 254, 255
 CHARGING = {0: False, 1: True, 3: None}
+TX_POWER = {0: "low", 1: "medium", 2: "high", 7: None}
+TX_POWER_CODE = {v: k for k, v in TX_POWER.items()}
+UPTIME_STEP, UPTIME_LONGER, UPTIME_UNKNOWN = 120, 1022, 1023
 
 
 class DT1Error(ValueError):
@@ -80,6 +87,9 @@ class DT1:
     rssi_age_older: bool = False
     rssi_tag: int = 0
     caps: frozenset = field(default_factory=frozenset)
+    tx_power: Optional[str] = None
+    uptime_s: Optional[int] = None            # lower bound when uptime_longer
+    uptime_longer: bool = False
 
     def rssi_from(self, callsign: str) -> bool:
         """True when the RSSI is (very probably) a measurement of ``callsign``'s signal."""
@@ -125,6 +135,13 @@ def encode(t: DT1) -> bytes:
     bad = set(t.caps) - set(CAPS)
     _check(not bad, f"unknown capability {sorted(bad)}")
     v["caps"] = sum(1 << CAPS.index(c) for c in t.caps)
+    _check(t.tx_power in TX_POWER_CODE, "tx power")
+    v["tx_power"] = TX_POWER_CODE[t.tx_power]
+    if t.uptime_s is None:
+        v["uptime"] = UPTIME_UNKNOWN
+    else:
+        _check(t.uptime_s >= 0, "uptime >= 0")
+        v["uptime"] = min(int(t.uptime_s) // UPTIME_STEP, UPTIME_LONGER)
     n = 0
     for name, w in FIELDS:
         n = (n << w) | v[name]
@@ -141,6 +158,7 @@ def decode(body: bytes) -> DT1:
     _check(v["bat_pct"] <= 100 or v["bat_pct"] == PCT_UNKNOWN, "battery % code 101-126")
     _check(v["charging"] in CHARGING, "charging code 2")
     _check(v["rssi_kind"] in RSSI_KIND, "rssi kind code 2")
+    _check(v["tx_power"] in TX_POWER, "tx power code 3-6")
     if RSSI_KIND[v["rssi_kind"]] is None:
         _check(v["rssi"] == RSSI_UNKNOWN and v["rssi_age"] == AGE_UNKNOWN and v["rssi_tag"] == 0,
                "rssi fields without a measurement")
@@ -156,7 +174,10 @@ def decode(body: bytes) -> DT1:
                rssi_kind=RSSI_KIND[v["rssi_kind"]],
                rssi_age_s=None if age == AGE_UNKNOWN else age * AGE_STEP, rssi_age_older=age == AGE_OLDER,
                rssi_tag=v["rssi_tag"],
-               caps=frozenset(c for i, c in enumerate(CAPS) if v["caps"] >> i & 1))
+               caps=frozenset(c for i, c in enumerate(CAPS) if v["caps"] >> i & 1),
+               tx_power=TX_POWER[v["tx_power"]],
+               uptime_s=None if v["uptime"] == UPTIME_UNKNOWN else v["uptime"] * UPTIME_STEP,
+               uptime_longer=v["uptime"] == UPTIME_LONGER)
 
 
 def from_firmware_battery(mv: int, pct: int) -> dict:

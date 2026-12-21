@@ -28,6 +28,8 @@ function esc(s: string): string {
 export interface MapOverlays {
   points?: { lat: number; lon: number; color: string; title: string }[];
   line?: { from: [number, number]; to: [number, number]; label: string } | null;
+  /** simulation-only ESTIMATE: drawn hollow and dashed, apart from measured positions; never a track point */
+  predicted?: { from: [number, number]; at: [number, number]; radius_m: number; label: string } | null;
 }
 
 export interface TrackLine { id: string; color: string; points: [number, number][]; byReception?: boolean }
@@ -133,6 +135,15 @@ export function MapView({ stations, gateway, selected, onSelect, tracks = [], re
       const mid: [number, number] = [(ln.from[0] + ln.to[0]) / 2, (ln.from[1] + ln.to[1]) / 2];
       g.addLayer(L.marker(mid, { interactive: false, icon: L.divIcon({ className: 'm17-marker', iconSize: [0, 0],
         html: `<div class="m17-pin" data-gwline="1"><span class="m17-lbl">${esc(ln.label)}</span></div>` }) }));
+    }
+    const pr = overlays?.predicted;
+    if (pr) {
+      g.addLayer(L.circle(pr.at, { radius: pr.radius_m, color: '#a78bfa', weight: 1, dashArray: '4 4', fillOpacity: 0.06,
+        className: 'm17-pred-area', interactive: false }));
+      g.addLayer(L.polyline([pr.from, pr.at], { color: '#a78bfa', weight: 2, dashArray: '1 5', className: 'm17-pred-line',
+        interactive: false }));
+      g.addLayer(L.circleMarker(pr.at, { radius: 6, color: '#a78bfa', weight: 2, fill: false, className: 'm17-pred' })
+        .bindTooltip(esc(pr.label), { direction: 'top', permanent: true, className: 'm17-pred-tip' }));
     }
     // fit once to the overlays when they are switched on (not on every update)
     const pts: [number, number][] = (overlays?.points ?? []).map((p) => [p.lat, p.lon]);
