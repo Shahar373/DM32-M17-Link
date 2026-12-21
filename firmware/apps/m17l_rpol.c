@@ -42,6 +42,42 @@ static void tick(m17l_rpol_t *p, uint32_t now_ms)
 unsigned m17l_rpol_pos_in_hour(const m17l_rpol_t *p) { return p->pos_n; }
 unsigned m17l_rpol_tel_in_hour(const m17l_rpol_t *p) { return p->tel_n; }
 
+unsigned m17l_rpol_tokens(const m17l_rpol_t *p) { return p->credit_ms / M17L_RPOL_REFILL_MS; }
+
+static uint32_t ring_wait_s(const m17l_rpol_t *p, const uint16_t *t, uint8_t head, uint8_t n, uint8_t cap)
+{
+    if (n < cap)
+        return 0;
+    uint16_t age = (uint16_t)((uint16_t)p->mono_s - t[head]);
+    return age >= HOUR_S ? 0u : HOUR_S - age;
+}
+
+uint32_t m17l_rpol_pos_budget_wait_s(const m17l_rpol_t *p)
+{
+    uint32_t b = p->credit_ms >= M17L_RPOL_REFILL_MS ? 0u
+                 : (M17L_RPOL_REFILL_MS - p->credit_ms + 999u) / 1000u;
+    uint32_t r = ring_wait_s(p, p->pos_t, p->pos_head, p->pos_n, M17L_RPOL_POS_PER_HOUR);
+    return b > r ? b : r;
+}
+
+uint32_t m17l_rpol_tel_budget_wait_s(const m17l_rpol_t *p)
+{
+    return ring_wait_s(p, p->tel_t, p->tel_head, p->tel_n, M17L_RPOL_TEL_PER_HOUR);
+}
+
+uint32_t m17l_rpol_interval_wait_s(const m17l_rpol_t *p, uint8_t battery)
+{
+    const m17l_rcfg_t *c = &p->cfg;
+    if (!p->have_last || c->mode == M17L_RMODE_MANUAL)
+        return 0;
+    uint32_t k = c->lowbat == M17L_LOWBAT_REDUCE && battery == M17L_BAT_LOW ? 2u : 1u;
+    uint32_t every = (c->mode == M17L_RMODE_FIXED ? c->fixed_s
+                      : p->move == M17L_MOVE_STATIONARY ? c->stationary_s
+                      : p->move == M17L_MOVE_WALKING ? c->walking_s : c->vehicle_s) * k;
+    uint32_t el = p->mono_s - p->last_s;
+    return el >= every ? 0u : every - el;
+}
+
 static bool pos_allowed(const m17l_rpol_t *p)
 {
     return p->credit_ms >= M17L_RPOL_REFILL_MS && p->pos_n < M17L_RPOL_POS_PER_HOUR;
@@ -54,7 +90,8 @@ static void forget_reports(m17l_rpol_t *p)
     p->turn_n = 0;
     p->recovery = false;
     p->pend_pos = p->pend_tel = false;
-    p->have_tel = false;
+    /* the DT1 interval is NOT restarted (Phase B): consecutive DT1 reports stay >= devtel_s apart whatever the
+       configuration does, which keeps them within 12 in any rolling hour across reboots too */
 }
 
 int m17l_rpol_init(m17l_rpol_t *p, const m17l_rcfg_t *cfg, uint32_t now_ms, uint8_t boot_tokens)
@@ -73,6 +110,10 @@ int m17l_rpol_init(m17l_rpol_t *p, const m17l_rcfg_t *cfg, uint32_t now_ms, uint
     p->credit_ms = (uint32_t)boot_tokens * M17L_RPOL_REFILL_MS;
     p->move = p->last_move = M17L_MOVE_STATIONARY;
     tick(p, now_ms);
+    /* the start counts as a DT1 just sent: the rolling window is lost with the RAM, so the first DT1 waits one interval
+       and the 12-per-hour limit holds across a reboot (owner decision, Phase B) */
+    p->have_tel = true;
+    p->tel_last_s = p->mono_s;
     return M17L_RPOL_OK;
 }
 
@@ -149,24 +190,24 @@ static uint8_t position(m17l_rpol_t *p, const m17l_rpol_in_t *in, bool fresh, ui
     uint32_t k = reduce && in->battery == M17L_BAT_LOW ? 2u : 1u;
     uint8_t why = 0;
     if (!p->have_last) {
-        why = M17L_WHY_FIRST;
+        why = M17L_RWHY_FIRST;
     } else {
         uint32_t el = p->mono_s - p->last_s;
         if (c->mode == M17L_RMODE_FIXED) {
-            why = el >= c->fixed_s * k ? M17L_WHY_PERIODIC : 0;
+            why = el >= c->fixed_s * k ? M17L_RWHY_PERIODIC : 0;
         } else {
-            uint8_t ev = p->recovery ? M17L_WHY_RECOVERY
-                       : p->turn_n >= M17L_RPOL_TURN_CHECKS ? M17L_WHY_TURN
-                       : p->last_move != M17L_MOVE_STATIONARY && p->move == M17L_MOVE_STATIONARY ? M17L_WHY_STOP
-                       : p->last_move == M17L_MOVE_STATIONARY && p->move != M17L_MOVE_STATIONARY ? M17L_WHY_START
-                       : M17L_WHY_NONE;
+            uint8_t ev = p->recovery ? M17L_RWHY_RECOVERY
+                       : p->turn_n >= M17L_RPOL_TURN_CHECKS ? M17L_RWHY_TURN
+                       : p->last_move != M17L_MOVE_STATIONARY && p->move == M17L_MOVE_STATIONARY ? M17L_RWHY_STOP
+                       : p->last_move == M17L_MOVE_STATIONARY && p->move != M17L_MOVE_STATIONARY ? M17L_RWHY_START
+                       : M17L_RWHY_NONE;
             uint32_t every = (p->move == M17L_MOVE_STATIONARY ? c->stationary_s
                               : p->move == M17L_MOVE_WALKING ? c->walking_s : c->vehicle_s) * k;
-            if (ev != M17L_WHY_NONE && el >= c->event_min_s * k)
+            if (ev != M17L_RWHY_NONE && el >= c->event_min_s * k)
                 why = ev;
             else if (el >= every)
-                why = M17L_WHY_PERIODIC;
-            else if (ev != M17L_WHY_NONE) {
+                why = M17L_RWHY_PERIODIC;
+            else if (ev != M17L_RWHY_NONE) {
                 *hold = M17L_HOLD_SPACING;
                 return 0;
             }

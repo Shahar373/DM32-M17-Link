@@ -8,11 +8,18 @@ into a small line-oriented driver (tests/unit/m17l_rc23_cli.c). Both directions 
   to the same bytes and decodes those bytes to the same values;
 * when the Python reference codecs are importable (``m17link.telemetry.locv2d`` / ``devtel``, PR #66), a seeded
   random cross-check of a few thousand values: Python bytes decode in C, C bytes decode in Python, and both encoders
-  agree byte for byte. Without them that part is skipped (the golden vectors still run).
+  agree byte for byte.
+
+Phase B: no silent skips. A missing C compiler fails. When the reference is not importable, it is loaded from the
+pinned PR #66 commit (REF_COMMIT) in this repository's git objects; only when that commit is absent too (a shallow
+clone) are the two random cross-checks skipped, with a reason naming the commit, and M17L_RC23_REQUIRE_REFERENCE=1
+turns that skip into a failure.
 """
 from __future__ import annotations
 
 import binascii
+import importlib
+import os
 import random
 import shutil
 import subprocess
@@ -22,6 +29,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+REF_COMMIT = "f47b676"     # PR #66 head (feature/rc2-2-telemetry) the RC2.3 Phase B interop was run against
 sys.path.append(str(ROOT / "host/sdk/python"))      # appended: a PYTHONPATH with the PR #66 reference stays first
 APPS = ROOT / "firmware" / "apps"
 SRC = [ROOT / "tests" / "unit" / "m17l_rc23_cli.c", APPS / "m17l_d1.c", APPS / "m17l_dt1.c", APPS / "m17l_rcfg.c"]
@@ -49,7 +57,7 @@ DT1_GOLDEN = [  # role mv pct chg gps sats kind rssi age tag caps pwr uptime
 def cli(tmp_path_factory):
     cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
     if not cc:
-        pytest.skip("no host C compiler")
+        pytest.fail("no host C compiler: the golden vectors must run")
     exe = tmp_path_factory.mktemp("rc23") / "m17l_rc23_cli"
     subprocess.run([cc, "-std=c11", "-O1", "-Wall", "-Wextra", "-Werror", f"-I{APPS}", *map(str, SRC), "-o", str(exe)],
                    check=True, capture_output=True)
@@ -87,16 +95,42 @@ def test_callsign_address_and_rssi_tag_parity(cli, cs):
     assert got == [str(addr), str(binascii.crc_hqx(addr.to_bytes(6, "big"), 0xFFFF))]
 
 
-def _ref():
+def _ref_from_git(tmp: Path) -> bool:
+    """Extract m17link/telemetry of the pinned PR #66 commit and add it to the m17link package's path."""
+    git = shutil.which("git")
+    if not git:
+        return False
+    sub = "host/sdk/python/m17link/telemetry"
+    arch = subprocess.run([git, "-C", str(ROOT), "archive", "--format=tar", REF_COMMIT, sub], capture_output=True)
+    if arch.returncode != 0:
+        return False
+    subprocess.run(["tar", "-x", "-C", str(tmp)], input=arch.stdout, check=True)
+    import m17link
+    m17link.__path__.append(str(tmp / "host/sdk/python/m17link"))
+    return True
+
+
+@pytest.fixture(scope="module")
+def ref(tmp_path_factory):
     try:
         from m17link.telemetry import devtel, locv2d
+        return locv2d, devtel, "importable"
     except ImportError:
-        pytest.skip("Python reference codecs (PR #66) not importable here; golden vectors cover the contract")
-    return locv2d, devtel
+        pass
+    if _ref_from_git(tmp_path_factory.mktemp("ref")):
+        for name in [n for n in sys.modules if n == "m17link.telemetry" or n.startswith("m17link.telemetry.")]:
+            del sys.modules[name]          # a namespace package left by a stray __pycache__ directory
+        importlib.invalidate_caches()
+        from m17link.telemetry import devtel, locv2d
+        return locv2d, devtel, f"git {REF_COMMIT}"
+    msg = f"PR #66 reference neither importable nor in git ({REF_COMMIT} absent: shallow clone?)"
+    if os.environ.get("M17L_RC23_REQUIRE_REFERENCE") == "1":
+        pytest.fail(msg)
+    pytest.skip(msg)
 
 
-def test_d1_random_cross_check_against_the_reference(cli):
-    D, _ = _ref()
+def test_d1_random_cross_check_against_the_reference(cli, ref):
+    D, _, _ = ref
     rnd = random.Random(23)
     cases = []
     for _ in range(3000):
@@ -132,8 +166,9 @@ def test_d1_random_cross_check_against_the_reference(cli):
         assert f[6] == ("u" if p.course_deg is None else str(p.course_deg * 100))
 
 
-def test_dt1_random_cross_check_against_the_reference(cli):
-    _, T = _ref()
+
+def test_dt1_random_cross_check_against_the_reference(cli, ref):
+    _, T, _ = ref
     rnd = random.Random(31)
     roles = {0: None, 1: "handheld", 2: "gateway", 3: "other"}
     gps = {0: "no_fix", 1: "fix", 2: "fix_3d", 3: None}

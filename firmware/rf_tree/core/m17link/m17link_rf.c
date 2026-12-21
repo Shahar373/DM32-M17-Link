@@ -600,8 +600,13 @@ void m17link_view(dl_text_t *t)
 	// Radio health (health.*: one place for the values above and the tasks/watchdog/m17v views; "-" where this radio
 	// has no measurement) and the on-radio applications' counters (apps.*, lt.*, scope.*)
 	m17l_rf_health(view_kv, t);
-	if (m17l_rf_apps() != NULL)
+	if (m17l_rf_apps() != NULL) {
 		m17l_apps_view(m17l_rf_apps(), view_kv, t);
+#if CONFIG_M17LINK_RC23
+		// RC2.3 Phase B (docs/rc2-3/PHASE_B.md): the dry-run policy and the D1 / DT1 receiver, read only
+		m17l_apps_rc23_view(m17l_rf_apps(), view_kv, t);
+#endif
+	}
 #endif
 }
 

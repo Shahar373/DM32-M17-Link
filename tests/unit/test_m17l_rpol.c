@@ -88,14 +88,14 @@ static void test_defaults_and_first_report(void)
     m17l_rcfg_t c = cfg_directed();
     CHECK(m17l_rpol_set_cfg(&p, &c) == 0);
     m17l_rpol_check(&p, &in, &r);
-    CHECK(r.pos == M17L_WHY_FIRST && r.dst == GW && r.loc_format == M17L_LOCFMT_D1);
+    CHECK(r.pos == M17L_RWHY_FIRST && r.dst == GW && r.loc_format == M17L_LOCFMT_D1);
     uint32_t credit = p.credit_ms;
     m17l_rpol_check(&p, &in, &r);
     CHECK(r.pos == 0 && r.pos_hold == M17L_HOLD_PENDING);           /* recommended once, not repeated */
     m17l_rpol_cancel(&p, M17L_RPOL_POS);
     CHECK(p.credit_ms == credit && m17l_rpol_pos_in_hour(&p) == 0);  /* a cancel consumes nothing */
     m17l_rpol_check(&p, &in, &r);
-    CHECK(r.pos == M17L_WHY_FIRST);                                  /* the reason stays */
+    CHECK(r.pos == M17L_RWHY_FIRST);                                  /* the reason stays */
     CHECK(m17l_rpol_commit(&p, M17L_RPOL_POS, in.now_ms) == 0 && m17l_rpol_pos_in_hour(&p) == 1);
     CHECK(m17l_rpol_commit(&p, M17L_RPOL_POS, in.now_ms) == M17L_RPOL_E_STATE);   /* nothing pending */
     CHECK(m17l_rpol_commit(&p, M17L_RPOL_TEL, in.now_ms) == M17L_RPOL_E_STATE);
@@ -121,7 +121,7 @@ static void test_intervals_by_movement(void)
     drive(&p, 600, 140, 9000);             /* walking: a start event (after the 5 s speed mean), then every 60 s */
     unsigned starts = 0;
     for (unsigned i = n0; i < L.npos; i++)
-        if (L.why[i] == M17L_WHY_START) { starts++; CHECK(L.pos[i] - 1200 <= 15); }
+        if (L.why[i] == M17L_RWHY_START) { starts++; CHECK(L.pos[i] - 1200 <= 15); }
     CHECK(starts == 1);
     unsigned walk = L.npos - n0;
     CHECK(walk >= 10 && walk <= 11);
@@ -132,8 +132,8 @@ static void test_intervals_by_movement(void)
     n0 = L.npos;
     drive(&p, 120, 0, U);                  /* a stop: one event, not repeated */
     unsigned stops = 0;
-    for (unsigned i = n0; i < L.npos; i++) stops += L.why[i] == M17L_WHY_STOP;
-    CHECK(stops == 1 && L.why[L.npos - 1] == M17L_WHY_STOP && L.pos[L.npos - 1] - 2400 <= 15);
+    for (unsigned i = n0; i < L.npos; i++) stops += L.why[i] == M17L_RWHY_STOP;
+    CHECK(stops == 1 && L.why[L.npos - 1] == M17L_RWHY_STOP && L.pos[L.npos - 1] - 2400 <= 15);
 }
 
 static void test_turns_spacing_and_duplicates(void)
@@ -147,13 +147,13 @@ static void test_turns_spacing_and_duplicates(void)
     drive(&p, 2, 1200, 9000);              /* two checks east: not yet (3 needed) */
     CHECK(L.npos == n0);
     drive(&p, 1, 1200, 9000);
-    CHECK(L.npos == n0 + 1 && L.why[n0] == M17L_WHY_TURN);
+    CHECK(L.npos == n0 + 1 && L.why[n0] == M17L_RWHY_TURN);
     drive(&p, 5, 1200, 9000);              /* same course: no duplicate turn */
     CHECK(L.npos == n0 + 1);
     drive(&p, 4, 1200, 18000);             /* another turn 6-9 s later: held by event spacing (10 s) */
     CHECK(L.npos == n0 + 1);
     drive(&p, 1, 1200, 18000);
-    CHECK(L.npos == n0 + 2 && L.why[n0 + 1] == M17L_WHY_TURN && L.pos[n0 + 1] - L.pos[n0] == 10);
+    CHECK(L.npos == n0 + 2 && L.why[n0 + 1] == M17L_RWHY_TURN && L.pos[n0 + 1] - L.pos[n0] == 10);
     /* a 20-degree swerve and wrap-around 350 -> 10 degrees are not turns */
     n0 = L.npos;
     drive(&p, 3, 1200, 20000);
@@ -191,7 +191,7 @@ static void test_gps_loss_stale_and_recovery(void)
     CHECK(r.pos_hold == M17L_HOLD_STALE);
     L.sec++;
     drive(&p, 1, 1200, 0);
-    CHECK(L.npos == n0 + 1 && L.why[n0] == M17L_WHY_RECOVERY);
+    CHECK(L.npos == n0 + 1 && L.why[n0] == M17L_RWHY_RECOVERY);
     drive(&p, 9, 1200, 0);
     CHECK(L.npos == n0 + 1);                           /* recovery reported once */
 }
@@ -231,12 +231,22 @@ static void test_busy_channel_and_pending_voice(void)
         m17l_rpol_in_t in = in_at(L.sec, 0, U);
         in.busy = true;
         step(&p, in, &r);
-        CHECK(r.pos == 0 && r.pos_hold == M17L_HOLD_BUSY && !r.tel && r.tel_hold == M17L_HOLD_BUSY);
+        /* DT1 is not due yet: the start counts as one (Phase B), so it waits, and the wait outranks busy */
+        CHECK(r.pos == 0 && r.pos_hold == M17L_HOLD_BUSY && !r.tel && r.tel_hold == M17L_HOLD_WAIT);
     }
     CHECK(p.credit_ms == M17L_RPOL_BUCKET * M17L_RPOL_REFILL_MS && m17l_rpol_pos_in_hour(&p) == 0 &&
           m17l_rpol_tel_in_hour(&p) == 0);
     drive(&p, 1, 0, U);
-    CHECK(L.npos == 1 && L.why[0] == M17L_WHY_FIRST && L.ntel == 1);   /* both go when the channel is free */
+    CHECK(L.npos == 1 && L.why[0] == M17L_RWHY_FIRST && L.ntel == 0);   /* the position goes when the channel is free */
+    while (L.sec <= 300) {                             /* busy when the first DT1 falls due: it waits, nothing consumed */
+        m17l_rpol_in_t in = in_at(L.sec, 0, U);
+        in.busy = true;
+        step(&p, in, &r);
+        L.sec++;
+    }
+    CHECK(L.ntel == 0 && r.tel_hold == M17L_HOLD_BUSY && m17l_rpol_tel_in_hour(&p) == 0);
+    drive(&p, 1, 0, U);
+    CHECK(L.ntel == 1 && L.tel[0] == 301);             /* the second after the channel became free */
 }
 
 static void test_budget_exhaustion_and_recovery(void)
@@ -271,7 +281,7 @@ static void test_telemetry_budget_is_separate(void)
     m17l_rpol_init(&p, &c, L.t0, M17L_RPOL_BUCKET);
     for (uint32_t i = 0; i < 7200; i++, L.sec++)
         step(&p, in_at(L.sec, 1500, (i / 3) % 2 ? 18000u : 0u), NULL);
-    CHECK(L.ntel == 24 && max_rolling(L.tel, L.ntel) <= 12 && L.tel[1] - L.tel[0] == 300);
+    CHECK(L.ntel == 23 && max_rolling(L.tel, L.ntel) <= 12 && L.tel[0] == 300 && L.tel[1] - L.tel[0] == 300);
     CHECK(max_rolling(L.pos, L.npos) <= 120);          /* the position budget is unchanged by DT1 */
     /* DT1 interval 300 s but someone commits more often: the 12/h limit still holds */
     m17l_rpol_t q;
@@ -321,6 +331,52 @@ static void test_reboot(void)
     }
 }
 
+/* Phase B owner decisions: boot fill 0 (M17L_RPOL_BOOT_TOKENS), 120 positions and 12 DT1 in any rolling hour, across
+ * reboots at random moments with sharing turned on again at once, and across configuration changes */
+static void test_reboot_owner_budgets(void)
+{
+    m17l_rpol_t p;
+    m17l_rpol_rec_t r;
+    m17l_rcfg_t c = cfg_directed();
+    c.devtel = true;
+    CHECK(M17L_RPOL_BOOT_TOKENS == 0);
+    reset_log(0);
+    srand(11);
+    unsigned boots = 0;
+    m17l_rpol_init(&p, NULL, L.t0, M17L_RPOL_BOOT_TOKENS);
+    CHECK(m17l_rpol_set_cfg(&p, &c) == 0);
+    for (uint32_t i = 0; i < 6u * 3600u; i++, L.sec++) {
+        if (rand() % 250 == 0) {
+            boots++;
+            m17l_rpol_init(&p, NULL, L.t0 + L.sec * 1000u, M17L_RPOL_BOOT_TOKENS);
+            m17l_rpol_in_t in = in_at(L.sec, 1500, 0);
+            m17l_rpol_check(&p, &in, &r);
+            CHECK(r.pos == 0 && r.pos_hold == M17L_HOLD_OFF && !r.tel && r.tel_hold == M17L_HOLD_OFF);
+            CHECK(m17l_rpol_tokens(&p) == 0 && m17l_rpol_pos_budget_wait_s(&p) == 36);
+            CHECK(m17l_rpol_set_cfg(&p, &c) == 0);
+        }
+        if (rand() % 500 == 0) {                       /* a configuration change: DT1 on and off, a new interval */
+            c.devtel = !c.devtel;
+            CHECK(m17l_rpol_set_cfg(&p, &c) == 0);
+        }
+        step(&p, in_at(L.sec, 1500, (i / 3) % 2 ? 18000u : 0u), NULL);
+    }
+    CHECK(boots >= 50);
+    CHECK(max_rolling(L.pos, L.npos) <= 120);
+    CHECK(max_rolling(L.tel, L.ntel) <= 12);
+    for (unsigned i = 1; i < L.ntel; i++)
+        CHECK(L.tel[i] - L.tel[i - 1] >= 300);       /* across reboots and configuration changes */
+    CHECK(L.npos > 200 && L.ntel > 0);                 /* it still reports */
+    /* the first position after a reboot waits one refill (36 s); the first DT1 one interval (300 s) */
+    reset_log(0);
+    m17l_rpol_init(&p, NULL, L.t0, M17L_RPOL_BOOT_TOKENS);
+    CHECK(m17l_rpol_set_cfg(&p, &c) == 0);
+    c.devtel = true;
+    CHECK(m17l_rpol_set_cfg(&p, &c) == 0);
+    drive(&p, 400, 1500, 0);
+    CHECK(L.npos > 0 && L.pos[0] == 36 && L.ntel == 1 && L.tel[0] == 300);
+}
+
 static void test_config_changes(void)
 {
     m17l_rpol_t p;
@@ -338,7 +394,7 @@ static void test_config_changes(void)
     CHECK(m17l_rpol_set_cfg(&p, &b) == 0);
     m17l_rpol_in_t in = in_at(L.sec, 0, U);
     m17l_rpol_check(&p, &in, &r);
-    CHECK(r.pos == M17L_WHY_FIRST && r.dst == M17L_RCFG_BCAST && m17l_rpol_pos_in_hour(&p) == 1);
+    CHECK(r.pos == M17L_RWHY_FIRST && r.dst == M17L_RCFG_BCAST && m17l_rpol_pos_in_hour(&p) == 1);
     m17l_rcfg_t off = b;
     off.sharing = M17L_SHARE_OFF;                      /* OFF cancels the pending recommendation */
     m17l_rpol_set_cfg(&p, &off);
@@ -386,7 +442,7 @@ static void test_clock_rollover(void)
     m17l_rpol_init(&p, &c, L.t0, M17L_RPOL_BUCKET);
     drive(&p, 1300, 0, U);
     CHECK(L.npos == 5 && L.pos[2] - L.pos[1] == 300 && L.pos[3] - L.pos[2] == 300);
-    CHECK(L.ntel == 5 && L.tel[2] - L.tel[1] == 300);
+    CHECK(L.ntel == 4 && L.tel[0] == 300 && L.tel[2] - L.tel[1] == 300);
     CHECK(m17l_rpol_pos_in_hour(&p) == 5);
 }
 
@@ -401,7 +457,7 @@ static void test_stationary_jitter(void)
         step(&p, in_at(L.sec, (uint32_t)(rand() % 61), (uint32_t)(rand() % 36000)), NULL);
     CHECK(L.npos == 12);                               /* first + every 300 s; no start, turn or stop events */
     for (unsigned i = 0; i < L.npos; i++)
-        CHECK(L.why[i] == M17L_WHY_FIRST || L.why[i] == M17L_WHY_PERIODIC);
+        CHECK(L.why[i] == M17L_RWHY_FIRST || L.why[i] == M17L_RWHY_PERIODIC);
 }
 
 int main(void)
@@ -415,6 +471,7 @@ int main(void)
     test_budget_exhaustion_and_recovery();
     test_telemetry_budget_is_separate();
     test_reboot();
+    test_reboot_owner_budgets();
     test_config_changes();
     test_clock_rollover();
     test_stationary_jitter();

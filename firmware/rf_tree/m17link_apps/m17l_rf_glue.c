@@ -230,6 +230,61 @@ static uint8_t p_battery(void *ctx)
 }
 #endif
 
+#if CONFIG_M17LINK_RC23
+// RC2.3 Phase B (docs/rc2-3/PHASE_B.md section 1): the raw values for the dry-run policy and the DT1 adapter, copied
+// from the services that exist already; read only, no polling of hardware. The UI task, once a second, on a frame of
+// its own (m17l_apps.c rc23_tick calls it)
+static __attribute__((noinline)) void rc23_inputs(void *ctx, m17l_rsrc_pos_t *pos, m17l_rsrc_dev_t *dev, bool *radio_free)
+{
+	(void)ctx;
+	uint32_t now = hal_millis();
+	pos->alt_m = M17L_RSRC_ALT_NONE;
+	pos->speed_kmh = pos->course_deg = pos->hdop10 = M17L_RSRC_U16_NONE;
+#if CONFIG_POSITION
+	{
+		position_fix_t f;
+		uint32_t err;
+		uint8_t src = position_report(&f, &err, now);
+		if (src != POSITION_SRC_NONE) {
+			pos->have = true;
+			pos->receiver = src == POSITION_SRC_GPS;	// typed-in, host NMEA: never a fix of ours
+			pos->lat_e7 = f.lat;
+			pos->lon_e7 = f.lon;
+			pos->alt_m = f.alt_m;
+			pos->speed_kmh = f.speed_kmh;
+			pos->course_deg = f.course;
+			pos->fix_ms = f.ms;
+		}
+	}
+#if CONFIG_GPS
+	{
+		position_gps_t g;
+		if (position_gps(&g, now)) {
+			pos->gps_on = true;
+			pos->sats = g.sats;
+			pos->hdop10 = g.hdop10;
+			pos->gsa_mode = g.mode;
+		}
+	}
+#endif
+#endif
+	const radio_view_t *v = ui_view();
+	dev->bat_mv = v->battery_mv;
+	dev->bat_pct = v->battery_pct;
+	dev->power_idx = v->power;
+	dev->power_count = board.power_count;
+	dev->rssi_last = M17L_RSRC_RSSI_NONE;
+	const m17l_lq_t *q = m17l_rf_lq();
+	m17l_lq_station_t s;
+	if (dev->peer != 0u && q != NULL && m17l_lq_station(q, dev->peer, &s)) {
+		dev->lq_have = true;
+		dev->rssi_last = s.last.rssi_last;
+		dev->heard_ms = s.heard_ms;
+	}
+	*radio_free = p_tx_ok(NULL);
+}
+#endif
+
 static bool g_battery(void *ctx, m17l_vd_battery_t *out)
 {
 	(void)ctx;
@@ -480,6 +535,9 @@ static __attribute__((noinline)) void apps_start(void)
 	o.posrep_fix = p_fix;
 	o.posrep_tx_ok = p_tx_ok;
 	o.battery_level = p_battery;
+#endif
+#if CONFIG_M17LINK_RC23
+	o.rc23_inputs = rc23_inputs;
 #endif
 #if CONFIG_M17LINK_SCOPE
 	o.scope.tune_rx = s_tune;

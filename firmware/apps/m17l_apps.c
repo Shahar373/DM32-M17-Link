@@ -229,6 +229,10 @@ void m17l_apps_init(m17l_apps_t *a, const m17l_apps_ops_t *ops)
 #if M17L_APPS_POSREP
     a->pr.last = M17L_POSREP_DISABLED;
 #endif
+#if M17L_RC23
+    m17l_rdry_init(&a->rc23.dry, a_now(a));      /* sharing OFF, empty bucket, after every start */
+    m17l_rtel_init(&a->rc23.rx);                 /* no peer */
+#endif
 #if !M17L_APPS_NO_PERSIST
     if (a->ops.load != NULL) {
         static uint8_t img[IMG_MAX];
@@ -394,6 +398,11 @@ static void deliver_pkt(m17l_apps_t *a, const m17l_apps_pkt_t *p, uint32_t now)
         a->dirty = true;
         return;
     }
+#if M17L_RC23
+    /* D1 / DT1 only (a 12-byte location, VD type 9); everything else, v1 locations included, goes on as before */
+    if (m17l_rtel_rx(&a->rc23.rx, p->src, p->dst, a_own(a), p->data, p->len, now) != M17L_RTEL_PASS)
+        return;
+#endif
     m17l_vd_msg_t m;
     if (m17l_vd_decode(p->data, p->len, &m) > 0 && (m.type == M17L_VD_LINKTEST || m.type == M17L_VD_ECHO)) {
         int16_t rssi = a->ops.rssi != NULL ? a->ops.rssi(a->ops.ctx) : (int16_t)M17L_LT_NO_RSSI;
@@ -418,6 +427,46 @@ void m17l_apps_flush(m17l_apps_t *a)
 #endif
     a->dirty = false;
 }
+
+#if M17L_RC23
+#define RC23_CHECK_MS 1000u
+/* Once a second, on its own frame (not under the messenger's): read the inputs, run the policy in dry run. Nothing
+ * is built, queued or sent. busy: the radio cannot start a transmission of its own, or a message is pending */
+static __attribute__((noinline)) void rc23_tick(m17l_apps_t *a, uint32_t now)
+{
+    if (a->rc23.started && (uint32_t)(now - a->rc23.next_ms) >= 0x80000000u)
+        return;
+    a->rc23.started = true;
+    a->rc23.next_ms = now + RC23_CHECK_MS;
+    m17l_rsrc_pos_t pos;
+    m17l_rsrc_dev_t dev;
+    bool radio_free = false;
+    memset(&pos, 0, sizeof pos);
+    memset(&dev, 0, sizeof dev);
+    dev.peer = a->rc23.rx.peer;
+    if (a->ops.rc23_inputs != NULL)
+        a->ops.rc23_inputs(a->ops.ctx, &pos, &dev, &radio_free);
+    bool busy = !radio_free || m17l_vd_tx_queued(&a->vtx) != 0;
+#if M17L_RELIABLE
+    busy = busy || m17l_msgr_reliable_busy(&a->msgr);
+#endif
+    a->rc23.uptime_s = m17l_rsrc_uptime_s(&a->rc23.up, now);
+    m17l_rpol_in_t in;
+    m17l_rsrc_rpol_in(&pos, &dev, now, busy, &in);
+    m17l_rdry_step(&a->rc23.dry, &in);
+}
+
+const m17l_rdry_t *m17l_apps_rc23_dry(const m17l_apps_t *a) { return &a->rc23.dry; }
+const m17l_rtel_t *m17l_apps_rc23_rx(const m17l_apps_t *a) { return &a->rc23.rx; }
+
+int m17l_apps_rc23_set_cfg(m17l_apps_t *a, const m17l_rcfg_t *cfg)
+{
+    int e = m17l_rdry_set_cfg(&a->rc23.dry, cfg);
+    if (e == M17L_RPOL_OK)
+        m17l_rtel_set_peer(&a->rc23.rx, cfg->gateway);
+    return e;
+}
+#endif
 
 void m17l_apps_poll(m17l_apps_t *a)
 {
@@ -487,6 +536,9 @@ void m17l_apps_poll(m17l_apps_t *a)
 #endif
 #if M17L_APPS_POSREP
     pr_tick(a, now);
+#endif
+#if M17L_RC23
+    rc23_tick(a, now);
 #endif
     if (a->dirty) {
         if (a->dirty_ms == 0)
@@ -577,6 +629,74 @@ static void kvu(m17l_kv_fn kv, void *ctx, const char *k, uint32_t v)
     snprintf(b, sizeof b, "%lu", (unsigned long)v);
     kv(ctx, k, b);
 }
+
+#if M17L_RC23
+/* rc23.*: read-only, the dry run and the receiver. Two frames of their own, so neither adds to the other */
+static __attribute__((noinline)) void rc23_view_dry(const m17l_apps_t *a, m17l_kv_fn kv, void *ctx)
+{
+    static const char *const why[] = { "none", "first", "periodic", "turn", "stop", "start", "recovery" };
+    static const char *const hold[] = { "none", "off", "manual", "pending", "no_fix", "stale", "battery", "wait",
+                                        "spacing", "busy", "budget" };
+    static const char *const move[] = { "stationary", "walking", "vehicle" };
+    m17l_rdry_diag_t d;
+    m17l_rdry_diag(&a->rc23.dry, &d);
+    kv(ctx, "rc23.mode", "dry_run");
+    kv(ctx, "rc23.sharing", d.sharing ? "1" : "0");
+    kv(ctx, "rc23.rec", d.why < 7u ? why[d.why] : "?");
+    kv(ctx, "rc23.hold", d.pos_hold < 11u ? hold[d.pos_hold] : "?");
+    kv(ctx, "rc23.last_rec", d.last_why < 7u ? why[d.last_why] : "?");
+    kv(ctx, "rc23.move", d.move < 3u ? move[d.move] : "?");
+    kvu(kv, ctx, "rc23.next_pos_s", d.next_pos_s);
+    kvu(kv, ctx, "rc23.pos_tokens", d.tokens);
+    kvu(kv, ctx, "rc23.pos_hour", d.pos_in_hour);
+    kv(ctx, "rc23.tel_rec", d.tel ? "1" : "0");
+    kv(ctx, "rc23.tel_hold", d.tel_hold < 11u ? hold[d.tel_hold] : "?");
+    kvu(kv, ctx, "rc23.next_tel_s", d.next_tel_s);
+    kvu(kv, ctx, "rc23.tel_hour", d.tel_in_hour);
+    kv(ctx, "rc23.gps_valid", d.fix_valid ? "1" : "0");
+    if (d.fix_valid)
+        kvu(kv, ctx, "rc23.fix_age_s", d.fix_age_s);
+    else
+        kv(ctx, "rc23.fix_age_s", "-");
+    kvu(kv, ctx, "rc23.checks", d.checks);
+    kvu(kv, ctx, "rc23.recs_pos", d.recs_pos);
+    kvu(kv, ctx, "rc23.recs_tel", d.recs_tel);
+    kvu(kv, ctx, "rc23.commits_pos", d.commits_pos);   /* 0: a dry run consumes nothing */
+    kvu(kv, ctx, "rc23.commits_tel", d.commits_tel);
+    kvu(kv, ctx, "rc23.uptime_s", a->rc23.uptime_s);
+}
+
+static __attribute__((noinline)) void rc23_view_rx(const m17l_apps_t *a, m17l_kv_fn kv, void *ctx)
+{
+    static const char *const res[] = { "legacy_v1", "d1", "dt1", "dup", "older", "not_for_us", "no_peer",
+                                       "other_src", "bad_version", "malformed", "truncated" };
+    const m17l_rtel_t *r = &a->rc23.rx;
+    char k[24];
+    kv(ctx, "rc23.peer_set", r->peer != 0u ? "1" : "0");
+    for (unsigned i = 0; i < M17L_RTEL_N; i++) {
+        snprintf(k, sizeof k, "rc23.rx_%s", res[i]);
+        kvu(kv, ctx, k, r->c.n[i]);
+    }
+    uint32_t now = a_now((void *)a);
+    if (r->have_d1)
+        kvu(kv, ctx, "rc23.d1_rx_age_s", (now - r->d1_rx_ms) / 1000u);
+    else
+        kv(ctx, "rc23.d1_rx_age_s", "-");
+    if (r->have_dt1)
+        kvu(kv, ctx, "rc23.dt1_rx_age_s", (now - r->dt1_rx_ms) / 1000u);
+    else
+        kv(ctx, "rc23.dt1_rx_age_s", "-");
+}
+#endif
+
+#if M17L_RC23
+/* The debug link's m17link view only (m17link_rf.c), not the Health screen: no UI change */
+void m17l_apps_rc23_view(const m17l_apps_t *a, m17l_kv_fn kv, void *ctx)
+{
+    rc23_view_dry(a, kv, ctx);
+    rc23_view_rx(a, kv, ctx);
+}
+#endif
 
 void m17l_apps_view(const m17l_apps_t *a, m17l_kv_fn kv, void *ctx)
 {

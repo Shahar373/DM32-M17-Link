@@ -15,9 +15,11 @@
  * fresh (<= 10 s) fix from the radio's own receiver is ever recommended.
  *
  * Budgets, kept apart: positions use a bucket of 20 refilled at 100 per hour AND a hard limit of 120 in any rolling
- * hour; DT1 at most 12 in any rolling hour (default every 300 s). State is RAM only: after a reboot the windows are
- * empty and the bucket holds boot_tokens (owner default 20). Across a reboot inside one hour the position count is
- * therefore bounded by 140, not 120, unless boot_tokens is 0 (see docs/rc2-3/PHASE_A.md).
+ * hour; DT1 at most 12 in any rolling hour (default every 300 s): consecutive DT1 reports are always at least devtel_s
+ * (>= 300 s) apart, a start counting as one, so the limit also holds across reboots and configuration changes. State is RAM only: after a reboot the windows are
+ * empty and the bucket holds boot_tokens. The owner chose M17L_RPOL_BOOT_TOKENS = 0 (Phase B): the first report
+ * after a reboot waits for one refill (36 s), and the 120-in-any-rolling-hour limit then holds across reboots too
+ * (docs/rc2-3/PHASE_B.md). A fill of up to 20 is still accepted for tests; it allows up to 140 across a reboot.
  *
  * Time: a wrapping millisecond clock (now_ms); the module keeps its own monotonic seconds, so the 49.7-day rollover is
  * harmless as long as checks are less than 24 days apart.
@@ -39,6 +41,7 @@ extern "C" {
 #define M17L_RPOL_TEL_PER_HOUR 12u
 #define M17L_RPOL_BUCKET 20u
 #define M17L_RPOL_REFILL_MS 36000u       /* 100 per hour */
+#define M17L_RPOL_BOOT_TOKENS 0u         /* owner decision (Phase B): an empty bucket after every reboot */
 #define M17L_RPOL_STALE_S 10u
 #define M17L_RPOL_RECOVERY_S 10u
 #define M17L_RPOL_MANUAL_MIN_S 5u
@@ -52,8 +55,8 @@ typedef enum { M17L_MOVE_STATIONARY = 0, M17L_MOVE_WALKING = 1, M17L_MOVE_VEHICL
 typedef enum { M17L_RPOL_POS = 0, M17L_RPOL_TEL = 1, M17L_RPOL_MANUAL = 2 } m17l_rpol_kind_t;
 
 typedef enum {   /* why a position is recommended */
-    M17L_WHY_NONE = 0, M17L_WHY_FIRST, M17L_WHY_PERIODIC, M17L_WHY_TURN, M17L_WHY_STOP, M17L_WHY_START,
-    M17L_WHY_RECOVERY,
+    M17L_RWHY_NONE = 0, M17L_RWHY_FIRST, M17L_RWHY_PERIODIC, M17L_RWHY_TURN, M17L_RWHY_STOP, M17L_RWHY_START,
+    M17L_RWHY_RECOVERY,
 } m17l_rpol_why_t;
 
 typedef enum {   /* why nothing is recommended */
@@ -127,6 +130,12 @@ bool m17l_rpol_manual_ok(m17l_rpol_t *p, const m17l_rpol_in_t *in);
 /* Positions / DT1 counted in the rolling hour ending at the last check. */
 unsigned m17l_rpol_pos_in_hour(const m17l_rpol_t *p);
 unsigned m17l_rpol_tel_in_hour(const m17l_rpol_t *p);
+/* Read-only diagnostics (as of the last check): whole tokens in the bucket (0..20); seconds until the budgets allow
+ * one more position / DT1; seconds until the interval since the last committed position has passed (0 with none). */
+unsigned m17l_rpol_tokens(const m17l_rpol_t *p);
+uint32_t m17l_rpol_pos_budget_wait_s(const m17l_rpol_t *p);
+uint32_t m17l_rpol_tel_budget_wait_s(const m17l_rpol_t *p);
+uint32_t m17l_rpol_interval_wait_s(const m17l_rpol_t *p, uint8_t battery);
 
 #ifdef __cplusplus
 }
