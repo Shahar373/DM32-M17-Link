@@ -66,6 +66,14 @@ const char *ui_m17a_msg_status(const m17l_msg_t *m);	// the words of Sent ("deli
 #define BCAST_ADDR	0xFFFFFFFFFFFFull
 
 // The meter's last lit count, for its hysteresis (m17l_e3_meter.h): one byte, the screen's only state
+// RC2.1: the rows draw_e3 calls in sequence keep their own frames, so draw_e3's frame (on the deepest UI stack path,
+// under the RX and TX blocks) holds only what it needs itself. Other profiles inline them as before
+#if CONFIG_M17LINK_RC21
+#define E3_ROW __attribute__((noinline))
+#else
+#define E3_ROW
+#endif
+
 static int8_t meter_prev = -1;
 
 // What the screen says, gathered once a draw from read-only sources
@@ -172,7 +180,7 @@ static void dbm_text(sbuf_t *b, int dbm, bool valid)
 
 // ------------------------------------------------------------------ data
 
-static void gather(const radio_view_t *v, e3_info_t *h)
+static E3_ROW void gather(const radio_view_t *v, e3_info_t *h)
 {
 	memset(h, 0, sizeof *h);
 	h->rtl = is_rtl(TR(M17H_HOME_LAST, "Last heard"));
@@ -412,7 +420,7 @@ static int item(int x, int y, const char *s, color_t c)
 	return gfx_text(f, sx, y + 1, s, c);
 }
 
-static int draw_mode_row(const radio_view_t *v, const e3_info_t *h, int y)
+static E3_ROW int draw_mode_row(const radio_view_t *v, const e3_info_t *h, int y)
 {
 	char buf[40];
 	sbuf_t b;
@@ -502,7 +510,7 @@ static int draw_mode_row(const radio_view_t *v, const e3_info_t *h, int y)
 // The status line: what the operator must know before PTT (an RX-only build, host TX armed) and the computer link
 // with its data activity. The M17 KISS host link is a computer's: DATA ONLY is always the host's, never the radio's
 // own, so the line names the host. Empty when there is nothing to say; its place is kept, so nothing below moves
-static int draw_status_row(const radio_view_t *v, const e3_info_t *h, int y)
+static E3_ROW int draw_status_row(const radio_view_t *v, const e3_info_t *h, int y)
 {
 	const font_t *f = ui_layout.tiny;
 	char buf[64];
@@ -748,7 +756,7 @@ static color_t msg_color(uint8_t st)
 // call is open the row is the call itself ("Receiving", its caller or "Unknown station" before the LSF, and what it
 // carries), with no average beside it: the meter above is the signal now. An average older than E3H_FRESH_MS is left
 // out and the station is dimmed (expired), its age still shown
-static int draw_heard(const e3_info_t *h, int y)
+static E3_ROW int draw_heard(const e3_info_t *h, int y)
 {
 	const ui_layout_t *L = &ui_layout;
 	char buf[48];
@@ -863,7 +871,7 @@ static int draw_heard(const e3_info_t *h, int y)
 
 #if CONFIG_M17LINK_APPS
 // The newest message either way: who (from or to) and when, the text, and for mine what is known of its delivery
-static void draw_messages(const e3_info_t *h, int y, int bottom)
+static E3_ROW void draw_messages(const e3_info_t *h, int y, int bottom)
 {
 	const ui_layout_t *L = &ui_layout;
 	char buf[48];

@@ -72,9 +72,13 @@ receiver, audio, TX, authorization, timing and protocol are unchanged.
 |---|---|---|---|
 | RC2.1 before the home redesign (e26a830) | 719,420 B | 178,536 B | 620 B |
 | RC2.1 home redesign (595b6a4) | 721,472 B | 178,544 B | 640 B |
-| RC2.1 home refinement | 722,368 B (+896) | 178,544 B (+0) | 616 B (-24) |
+| RC2.1 home refinement (b89cd82) | 722,368 B (+896) | 178,544 B (+0) | 616 B (-24) |
+| RC2.1 home, rows not inlined | 722,376 B (+904) | 178,544 B (+0) | 640 B (+0) |
 
-The heap and the task stack sizes are unchanged. The refinement uses no dynamic allocation.
+The heap and the task stack sizes are unchanged. The refinement uses no dynamic allocation. The rows `draw_e3`
+calls in turn are not inlined under RC2.1, so `draw_e3`'s frame no longer sits under the RX and TX blocks
+(`ui_draw_home > m17l_home_e3_rx > draw_e3 > rx_block > draw_meter > at_start > gfx_text`, 1,476 B, was the deepest
+path). The deepest UI path is now RadioFoundry's dual-watch screen (1,452 B).
 
 Tests: `make run-m17l-rc21-home` runs 19 checked scenes and 4 Hebrew renders. They cover idle (with the clean hint);
 RX and its end, where the last station keeps its own level while the live meter reads another; stale; TX and its end,
