@@ -1,5 +1,7 @@
 # Component matrix (Phase 16)
 
+> **Historical record.** The current feature list is [FEATURE_MATRIX](../field-preview-2.1/FEATURE_MATRIX.md).
+
 Levels: **HW** = verified on real hardware by the operator; **SIM** = verified in simulation or on synthetic data;
 **HOST** = unit/integration tests on a PC; **BUILD** = compiles and passes static checks only; **—** = not done.
 The authoritative per-item hardware list is [HARDWARE_VALIDATION_MATRIX.md](../release/HARDWARE_VALIDATION_MATRIX.md).

@@ -3,6 +3,17 @@
 All notable changes. Dates are UTC. "Software" means host, simulation or synthetic data; nothing in an entry is
 hardware-validated unless it says so. There are no public releases or tags yet.
 
+## [Unreleased] — Field Preview 2.1, integration (2026-12-22)
+
+Software only. Full list: [release notes](docs/field-preview-2.1/RELEASE_NOTES.md).
+
+- Firmware: profile `m17link-preview-rc2-fp21` with kept preferences and role, guarded channel and zone deletion, live callsign check and report result; one
+  implementation from two branches. FP2 is unchanged.
+- Gateway: readiness, `DELIVERY_UNKNOWN`, new dashboard, optional online streets (`[maps]`, off). `[location] telegram_sources` now restricts every backend.
+- Station Map: live map redesign. Audio research with licences and a listening plan.
+- Fixed: the Phase 10 uninstaller deleted the vehicle gateway's program files; leaving the gateway's page during a map zoom threw an error.
+- One status page, one feature matrix; the older ones are marked as history.
+
 ## [Unreleased] — Phase 16.4: CI consolidation and repository maintenance (2026-12-15)
 
 ### CI

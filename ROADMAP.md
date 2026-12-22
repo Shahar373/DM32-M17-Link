@@ -1,5 +1,8 @@
 # Roadmap
 
+> **Next (2026-12-22):** hardware acceptance of Field Preview 2.1, then the merges into `develop` and `main`:
+> [status](STATUS.md) · [commissioning](docs/field-preview-2.1/HARDWARE_COMMISSIONING.md) · [migration plan](docs/field-preview-2.1/MIGRATION_PLAN.md).
+
 ## Current state (2026-12-17, RC1 on the radio)
 
 The operator installed RC1 and reports the first over-the-air messages in both directions, Hebrew included:

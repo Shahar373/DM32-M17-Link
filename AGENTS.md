@@ -5,8 +5,7 @@ This file is for Claude Code, Codex and any other agent working in this reposito
 
 ## Start of a session
 
-1. Read [STATUS.md](STATUS.md), [ROADMAP.md](ROADMAP.md) (Phases 16–24) and
-   [docs/phase16/HANDOFF.md](docs/phase16/HANDOFF.md).
+1. Read [STATUS.md](STATUS.md), the [feature matrix](docs/field-preview-2.1/FEATURE_MATRIX.md) and [ROADMAP.md](ROADMAP.md).
 2. Branch from `develop` (`claude/<topic>` or `feature/<topic>`), never from a historical session branch.
 3. Fill in the session-start template in [docs/development/PARALLEL_SESSIONS.md](docs/development/PARALLEL_SESSIONS.md)
    if other sessions run at the same time, and stay inside the files your session owns.

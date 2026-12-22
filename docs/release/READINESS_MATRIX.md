@@ -1,5 +1,7 @@
 # Readiness matrix (Alpha 0.2)
 
+> **Historical record.** The current feature list is [FEATURE_MATRIX](../field-preview-2.1/FEATURE_MATRIX.md).
+
 Two separate lists. **A software gate passing never passes a hardware gate.** Host tests, simulations, emulation,
 CI runs and builds are software evidence. A hardware gate passes only when the licensed operator has done the step on
 the real equipment and recorded what was observed.

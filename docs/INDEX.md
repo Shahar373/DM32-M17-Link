@@ -12,9 +12,10 @@ Start here. Newest material first; older phase folders are kept as history.
 | [CHANGELOG](../CHANGELOG.md) | changes |
 | [CONTRIBUTING](../CONTRIBUTING.md) · [SECURITY](../SECURITY.md) · [AGENTS](../AGENTS.md) | how to work here |
 
-## Current state (Phase 16.4)
+## Current state (Field Preview 2.1)
 
-[STATUS](../STATUS.md) (status words, defaults, sizes) ·
+[STATUS](../STATUS.md) · [FP2.1 documents](field-preview-2.1/README.md) · [FEATURE_MATRIX](field-preview-2.1/FEATURE_MATRIX.md) ·
+[status history](development/STATUS_HISTORY.md) ·
 [INTEGRATION_REQUESTS](development/INTEGRATION_REQUESTS.md) (central register of open requests and known issues) ·
 [PROJECT_DASHBOARD.html](development/PROJECT_DASHBOARD.html) (offline overview, EN/HE; regenerate with
 `python tools/repo/make_project_dashboard.py`) · [HARDWARE_VALIDATION_MATRIX](release/HARDWARE_VALIDATION_MATRIX.md)
@@ -43,7 +44,7 @@ Start here. Newest material first; older phase folders are kept as history.
 | **RC2.3 telemetry UI (experimental, dry run)** | [PHASE_C1](rc2-3/PHASE_C1.md) | [PHASE_B](rc2-3/PHASE_B.md) | [Phase A](rc2-3/PHASE_A.md) · [contact sheet](rc2-3/screens/C1_CONTACT_SHEET.png) | profile `m17link-rc23-field` |
 | **RC2.3 D1 / DT1 transmission (experimental, offline only)** | [PHASE_C2](rc2-3/PHASE_C2.md) | [PHASE_C1](rc2-3/PHASE_C1.md) | [contact sheet](rc2-3/screens/C2_CONTACT_SHEET.png) · [golden packets](rc2-3/golden/c2_golden_packets.json) | profile `m17link-rc23-c2` |
 | **RC2 Field Preview 2 (experimental, branch `integration/field-preview-2`)** | [README](field-preview-2/README.md) | [install (HE)](field-preview-2/INSTALL_HE.md) · [rollback (HE)](field-preview-2/ROLLBACK_HE.md) | [physical acceptance (HE)](field-preview-2/ACCEPTANCE_HE.md) · [known issues](field-preview-2/KNOWN_ISSUES.md) · [release notes (HE)](field-preview-2/RELEASE_NOTES_HE.md) | profile `m17link-preview-rc2-fp2` |
-| **FP2.1: firmware operations and kept preferences** | [FP2_1](field-preview-2/FP2_1.md) | | | profile `m17link-preview-rc2-fp21` |
+| **Field Preview 2.1 (release candidate, branch `integration/field-preview-2.1`)** | [README](field-preview-2.1/README.md) | [operator guide (HE)](field-preview-2.1/OPERATOR_GUIDE_HE.md) | [release notes](field-preview-2.1/RELEASE_NOTES.md) · [feature matrix](field-preview-2.1/FEATURE_MATRIX.md) · [commissioning](field-preview-2.1/HARDWARE_COMMISSIONING.md) · [Pi deployment](field-preview-2.1/RASPBERRY_PI_DEPLOYMENT.md) · [firmware](field-preview-2.1/FIRMWARE.md) · [build](field-preview-2.1/BUILD_PREFLIGHT.md) · [audio](field-preview-2.1/AUDIO.md) · [migration](field-preview-2.1/MIGRATION_PLAN.md) |
 | **RC2.1 Field Preview 1 (experimental, branch `integration/rc21-field-preview-1`)** | [README](field-preview-1/README.md) | [install and rollback (HE)](field-preview-1/INSTALL_ROLLBACK_HE.md) | [physical acceptance (HE)](field-preview-1/ACCEPTANCE_HE.md) | profile `m17link-preview-rc21` |
 | **Session 4: DATA ONLY and bidirectional voice (no stored voice on the handheld)** | [HANDOFF](data-only-voice/HANDOFF.md) | [REPORT_HE](data-only-voice/REPORT_HE.md) | [capability matrix](data-only-voice/CAPABILITY_MATRIX.md) · [architecture](data-only-voice/ARCHITECTURE.md) · [measurements](data-only-voice/MEASUREMENTS.md) · [integration contract](data-only-voice/INTEGRATION_CONTRACT.md) · [readiness matrix](data-only-voice/INTEGRATION_READINESS.md) · [Pi validation (HE)](data-only-voice/PI_INSTALL_HE.md) · [hardware checklist (HE)](data-only-voice/HARDWARE_CHECKLIST_HE.md) |
 | **System integration and end-to-end verification (Session 4 follow-up)** | [README](system-integration/README.md) | [ACCEPTANCE_REPORT_HE (round 3, single handheld)](system-integration/ACCEPTANCE_REPORT_HE.md) · [REPORT_HE (rounds 1-2)](system-integration/REPORT_HE.md) | [integration matrix](system-integration/INTEGRATION_MATRIX.md) · [roles](system-integration/ROLES_ROUND3.md) · [requests to components](system-integration/INTEGRATION_REQUESTS_ROUND3.md) |
