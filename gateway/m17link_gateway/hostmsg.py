@@ -19,7 +19,6 @@ from __future__ import annotations
 import inspect
 import time
 
-from m17link import kiss as K
 from m17link import vdata as V
 from m17link.bearer import decode_callsign, encode_callsign, make_lsf, packet_air_time
 from m17link.messenger import OUTBOX_MAX, VD_RAW, Messenger, MessengerError, State

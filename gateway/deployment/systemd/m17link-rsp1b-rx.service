@@ -16,6 +16,7 @@ TimeoutStopSec=20
 Restart=on-failure
 RestartSec=10
 NoNewPrivileges=true
+UMask=0027
 
 [Install]
 WantedBy=default.target

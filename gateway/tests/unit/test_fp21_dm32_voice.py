@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-from test_dm32_voice_link import FIELD, Rig
+from test_dm32_voice_link import Rig
 from test_dm32_voice_tx import field_receiver, send_from_telegram
 from vgw_fakes import wait_for
 

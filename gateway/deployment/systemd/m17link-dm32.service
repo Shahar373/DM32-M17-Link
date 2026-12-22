@@ -20,6 +20,7 @@ Restart=on-failure
 RestartSec=10
 WatchdogSec=60
 NoNewPrivileges=true
+UMask=0027
 
 [Install]
 WantedBy=default.target
