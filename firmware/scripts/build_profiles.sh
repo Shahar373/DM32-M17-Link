@@ -359,10 +359,20 @@ for p in "$@"; do
 	if "${TC}csky-elf-nm" "$elf" | grep -q " m17l_vmsg_"; then
 		echo "$p: voice message prototype in the image: DO NOT USE THIS IMAGE" >&2; exit 1; fi
 	echo "$p: no voice message prototype in the image: OK"
-	# The settings record is a Phase 11.9 prototype for the host tests only (m17l_settings.c builds empty without
-	# M17L_SETTINGS_PROTOTYPE): no symbol of it may reach a radio image, and the radio's flash is never written by it
-	if "${TC}csky-elf-nm" "$elf" | grep -q " m17l_set_"; then
-		echo "$p: settings record prototype in the image: DO NOT USE THIS IMAGE" >&2; exit 1; fi
-	echo "$p: no settings record prototype in the image: OK"
+	# The settings record: only FP2.1 (CONFIG_M17LINK_FP21) keeps M17Link's preferences. Elsewhere m17l_settings.c
+	# builds empty and no symbol of it may reach a radio image
+	case "$v" in *CONFIG_M17LINK_FP21=y*)
+		for s in m17l_set_encode m17l_set_decode m17link_prefstore_write; do
+			"${TC}csky-elf-nm" "$elf" | grep -q " $s\$" || { echo "$p: $s not linked" >&2; exit 1; }
+		done
+		# the tests' RAM flash model is not the radio's store
+		if "${TC}csky-elf-nm" "$elf" | grep -Eq " m17l_set_(save|load)\$"; then
+			echo "$p: the settings record's test store in the image: DO NOT USE THIS IMAGE" >&2; exit 1; fi
+		echo "$p: settings record and its codeplug store linked: OK" ;;
+	*)
+		if "${TC}csky-elf-nm" "$elf" | grep -Eq " m17l_set_| m17link_prefstore_| m17x_prefs_"; then
+			echo "$p: settings record in an image built without it: DO NOT USE THIS IMAGE" >&2; exit 1; fi
+		echo "$p: no settings record in the image: OK" ;;
+	esac
 	sha256sum "build/m17link-$p/rfoundry_dm32.bin" | sed "s|build/m17link-$p/||;s|^|$p: sha256 |"
 done
