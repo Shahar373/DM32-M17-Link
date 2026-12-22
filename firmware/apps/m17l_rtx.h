@@ -78,7 +78,15 @@ typedef struct {
     uint64_t ok_dst[2];
     uint8_t ok_fmt;            /* m17l_locfmt_t of the last position sent */
     m17l_rtx_counts_t c;
+    /* FP2.1: the latest report handed to the radio, or refused by it, for the diagnostics screen. Sent means the
+     * radio put it on air, never that any station received it. */
+    uint8_t try_res;           /* M17L_RTX_TRY_* */
+    uint8_t try_kind;          /* m17l_rpol_kind_t */
+    uint8_t try_fmt;           /* m17l_locfmt_t of a position */
+    uint32_t try_ms;
 } m17l_rtx_t;
+
+enum { M17L_RTX_TRY_NONE, M17L_RTX_TRY_WAITING, M17L_RTX_TRY_SENT, M17L_RTX_TRY_NOT_SENT };
 
 typedef struct {
     /* the radio's packet slot: an M17 packet of type 0x00 to dst; a nonzero token, 0 when refused now */
