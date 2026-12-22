@@ -455,6 +455,9 @@ class VoiceService:
             self._set(v["id"], TRANSMITTED, res.detail, {"transmitted": res.evidence,
                                                         "airtime_s": round(res.airtime_s, 2),
                                                         "simulated": res.simulated})
+        elif res.ambiguous:
+            self._set(v["id"], DELIVERY_UNKNOWN, f"outcome unknown, part or all may have been transmitted: {res.detail}",
+                      {"delivery_unknown": "transmission"})
         else:
             self.counters["failed"] += 1
             self._set(v["id"], FAILED, res.detail)

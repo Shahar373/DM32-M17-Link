@@ -58,7 +58,7 @@ def serve(cfg, *, static_dir: str | None = None, simulated_dm32: bool = False, d
                             proxy_headers=False, server_header=False, ws_ping_interval=20, ws_ping_timeout=20,
                             timeout_graceful_shutdown=5)
     server = uvicorn.Server(config)
-    _notify_systemd_later(server)
+    _notify_systemd_later(server, gw)
     try:
         server.run()
     except KeyboardInterrupt:       # Ctrl+C / SIGTERM: uvicorn re-raises it after its clean shutdown
@@ -66,7 +66,15 @@ def serve(cfg, *, static_dir: str | None = None, simulated_dm32: bool = False, d
     return 0
 
 
-def _notify_systemd_later(server) -> None:
+def status_line(gw) -> str:
+    r = gw.readiness()
+    d = r["receive"]
+    age = "" if d["age_s"] is None else f" ({d['age_s']:.0f} s ago)"
+    return (f"web up; {r['radio']['backend']} {r['radio']['state']}; receive {d['basis']} {'ok' if d['ok'] else 'NO DATA'}{age}; "
+            f"tx {'ready' if r['tx']['ready'] else 'blocked' if r['tx']['enabled'] else 'off'}")
+
+
+def _notify_systemd_later(server, gw=None) -> None:
     """sd_notify READY=1 once listening, and WATCHDOG=1 while the event loop is alive (Type=notify units)."""
     sock_path = os.environ.get("NOTIFY_SOCKET")
     if not sock_path:
@@ -82,18 +90,28 @@ def _notify_systemd_later(server) -> None:
         except OSError:
             pass
 
+    tasks: list = []            # held, so the loop's background tasks are not collected
     wd_us = int(os.environ.get("WATCHDOG_USEC", "0") or 0)
     orig = server.startup
 
     async def startup(*a, **kw):
         await orig(*a, **kw)
         send("READY=1")
+        if gw is not None:          # `systemctl status` shows the radio's state apart from "active (running)"
+            async def report():
+                while True:
+                    try:
+                        send("STATUS=" + status_line(gw))
+                    except Exception:  # noqa: BLE001 - reporting never harms the service
+                        pass
+                    await asyncio.sleep(10.0)
+            tasks.append(asyncio.get_running_loop().create_task(report()))
         if wd_us:
             async def beat():
                 while True:
                     await asyncio.sleep(wd_us / 2e6)
                     send("WATCHDOG=1")
-            asyncio.get_running_loop().create_task(beat())
+            tasks.append(asyncio.get_running_loop().create_task(beat()))
 
     server.startup = startup
 
@@ -132,6 +150,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="with --dm32: which SIMULATED firmware generation the virtual DM32 reports (default plain)")
     c = sub.add_parser("check-config")
     c.add_argument("--config", required=True)
+    pf = sub.add_parser("preflight", help="read-only DM32 hardware preflight (never opens the serial port)")
+    pf.add_argument("--config", required=True)
     t = sub.add_parser("token")
     t.add_argument("action", choices=["create", "list", "revoke"])
     t.add_argument("name", nargs="?")
@@ -210,6 +230,17 @@ def main(argv: list[str] | None = None) -> int:
             print(f"WARNING: {w}", file=sys.stderr)
         print("OK", file=sys.stderr)
         return 0
+    if a.cmd == "preflight":
+        from . import _paths  # noqa: F401 - makes the sibling packages importable
+        from . import preflight
+        try:
+            cfg = load(a.config)
+        except Exception as e:  # noqa: BLE001
+            print(f"INVALID: {e}", file=sys.stderr)
+            return 2
+        text, code = preflight.report(preflight.run(cfg))
+        print(text)
+        return code
     if a.cmd == "token":
         cfg = load(a.config) if a.config else load(None)
         ts = _tokens(cfg)

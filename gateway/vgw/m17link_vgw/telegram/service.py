@@ -507,7 +507,7 @@ class TelegramService:
         words = {"TRANSMITTED": "transmitted on the radio (no delivery receipt) / שודר ברדיו (ללא אישור קבלה)",
                  "ACKNOWLEDGED": "acknowledged by the station / אושר על ידי התחנה",
                  "FAILED": "failed / נכשל", "EXPIRED": "expired / פג תוקף",
-                 "DELIVERY_UNKNOWN": "delivery unknown (gateway restarted) / מצב מסירה לא ידוע"}
+                 "DELIVERY_UNKNOWN": "delivery unknown, it may have gone out; not re-sent / מצב מסירה לא ידוע"}
         w = words.get(m["state"])
         if w:
             self.enqueue(m["tg_chat_id"], "text", f"{m['station_id']}: {w}", reply_to=m.get("tg_message_id"))

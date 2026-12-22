@@ -509,8 +509,23 @@ class MessageService:
                 self._note(mid, "transmission finished after the receipt had arrived", extra)
             else:
                 self._set(mid, TRANSMITTED, res.detail, evidence=ev)
+        elif res.ambiguous:
+            self._unknown(mid, rel, res.detail)
         else:
             self._retry_or_fail(mid, attempts, m["max_attempts"], res.detail)
+
+    def _unknown(self, mid: str, rel: dict | None, why: str) -> None:
+        """The radio had the frame and nobody knows whether it went out: DELIVERY_UNKNOWN, never repeated here. A late
+        receipt still acknowledges it; an operator may retry or confirm it."""
+        cur = self.db.one("SELECT state FROM messages WHERE id=?", (mid,))
+        if not cur or cur["state"] != TRANSMITTING:
+            return
+        evidence: dict = {"delivery_unknown": "transmission"}
+        if rel is not None:
+            rel["tx"], rel["awaiting"] = int(rel["tx"]) + 1, False
+            evidence.update({"reliable": rel, "delivery": "receipt_unknown"})
+        self.db.update("messages", "id", mid, {"error": why})
+        self._set(mid, DELIVERY_UNKNOWN, f"outcome unknown, it may have gone out; not repeated: {why}", evidence=evidence)
 
     def _defer_busy(self, mid: str, attempts: int, why: str) -> None:
         """The channel stayed busy, so NOTHING was transmitted: this is a scheduler deferral, not an on-air attempt. ``attempts``

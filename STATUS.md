@@ -18,6 +18,14 @@ integration tests on a PC) · SIMULATION_VERIFIED (UI or radio simulator, synthe
 the operator on the real equipment) · NOT_VERIFIED · DESIGN_ONLY (documents, no product code) · PAUSED (stopped by
 decision; not active).
 
+## Branch `feature/fp21-dm32-gateway-readiness` (2026-12-22): DM32 gateway readiness (FP2.1)
+
+A transmission with an unknown outcome is now `DELIVERY_UNKNOWN` and never repeated; a message the radio never got no
+longer stays in the SDK to leave later; a radio set to another callsign cannot transmit; `GET /api/v1/readiness`,
+read-only `preflight`, DM32 profile, unit and [bring-up guide](gateway/docs/hardware/DM32_BRINGUP.md). HOST and
+SIMULATION (firmware C harness included); **the DM32 cable path is NOT_VERIFIED on hardware**. Operator-reported
+(2026-12-22, no files): the RSP1B receive gateway runs on the Pi with live SMS, voice, GPS and DT1.
+
 ## Branch `integration/vehicle-gateway-rsp1b` (2026-12-22): receive-only RSP1B gateway
 
 New vehicle-gateway backend `rsp1b` (SMS, voice 3200 / 1600, location, filtered Telegram forwarding) and

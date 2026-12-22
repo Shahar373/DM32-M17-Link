@@ -203,6 +203,7 @@ class TxResult:
     # what the result rests on: "iq_sent" (the SDR accepted all samples), "radio_reported" (the DM32's own TX
     # counters), "simulated"; never "delivered" - delivery needs an acknowledgement from the receiver
     evidence: str = ""
+    ambiguous: bool = False     # the radio had the frame and the outcome is unknown: never repeat it automatically
 
 
 RxHandler = Callable[[RxFrame], Awaitable[None] | None]
@@ -320,6 +321,12 @@ class RadioBackend(abc.ABC):
                 "counters": dict(self.counters), "channel_busy": self.channel_busy(),
                 "channel": _safe_channel(self),
                 "config": dict(self.config_values)}
+
+    def data_path(self) -> dict:
+        """Is data arriving from the radio now? ``basis`` says what was measured: "iq" (SDR samples), "kiss" (the radio
+        answering on the cable) or "none" (this backend has nothing to measure: the link state is all there is).
+        Neither says that a transmitter was heard."""
+        return {"basis": "none", "ok": self.state in ("connected", "rx", "tx"), "age_s": None, "max_age_s": None}
 
     def describe(self) -> dict:
         return {"identity": self.identity().to_dict(), "capabilities": self.capabilities().to_dict(),

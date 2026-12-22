@@ -63,6 +63,8 @@ class Gateway:
         self.backend = backend or make_backend(cfg)
         if self.backend.physical != cfg.physical and backend is None:
             raise RuntimeError("backend / configuration mismatch")
+        if hasattr(self.backend, "wire_start"):
+            self.backend.wire_start = int(self.db.kv_get("dm32.next_wire", 1))
         from ..radio.devlocks import Claim
         self.claim = Claim(cfg)
         self._claim_reported = False
@@ -219,6 +221,9 @@ class Gateway:
             await asyncio.sleep(self.CLAIM_RETRY_S)
 
     def _record_tx(self, frame, res, airtime_s: float) -> None:
+        a = getattr(self.backend, "adapter", None)
+        if a is not None and hasattr(self.backend, "wire_start"):
+            self.db.kv_set("dm32.next_wire", a.next_wire)   # a restart must not reuse ids the peer's duplicate filter knows
         self.db.insert("tx_log", {"at": res.ended_at or time.time(), "airtime_s": round(airtime_s, 3),
                                   "kind": frame.kind, "ref": frame.ref, "ok": int(res.ok),
                                   "simulated": int(res.simulated)})
@@ -379,6 +384,23 @@ class Gateway:
                 "autonomy": self._autonomy_brief(),
                 "stations_active": self.stations.active_count(self.cfg.location.lost_after_s),
                 "alerts": self.alerts(), "at": time.time()}
+
+    def readiness(self) -> dict:
+        """Four separate answers, so that "the web page works" is never read as "the radio works"."""
+        b = self.backend
+        link = b.state in ("connected", "rx", "tx")
+        data = b.data_path()
+        tx_enabled = bool(self.cfg.radio.tx_enabled and not self.cfg.rx_only)
+        if not tx_enabled:
+            tx = {"enabled": False, "ready": False, "why": "receive-only" if self.cfg.rx_only else "radio.tx_enabled is false"}
+        else:
+            d = self.scheduler.check()
+            tx = {"enabled": True, "ready": bool(d.allowed), "why": "" if d.allowed else f"{d.reason}: {d.detail}"}
+        return {"ready": bool(self.running and link and data["ok"]),       # ready to RECEIVE; TX is reported on its own
+                "web": {"ok": bool(self.running), "uptime_s": round(time.time() - self.started)},
+                "radio": {"backend": b.kind, "state": b.state, "link_ok": link, "simulated": not b.physical,
+                          "detail": "" if link else str(b.health().get("last_error") or "")},
+                "receive": data, "tx": tx, "at": time.time()}
 
     def _autonomy_brief(self) -> dict:
         s = self.autonomy.session

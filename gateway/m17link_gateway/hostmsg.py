@@ -129,7 +129,14 @@ class HostMessenger(Messenger):
         return m.local
 
     def _transmit(self, m, now):                        # noqa: ANN001
-        self._transmit_inner(m, now)
+        # ``handed``: the frame reached (or may have reached) the radio, so a failure from here on has an unknown outcome
+        try:
+            self._transmit_inner(m, now)
+        except Exception:
+            m.handed = True
+            raise
+        if m.state == State.SENDING:
+            m.handed = True
         if m.kind == "vd_raw":
             if m.state == State.SENDING:
                 self.last_host_vd = (m.vd_raw[1], int.from_bytes(m.vd_raw[3:5], "big"), time.time())

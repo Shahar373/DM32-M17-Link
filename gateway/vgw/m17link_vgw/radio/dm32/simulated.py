@@ -76,7 +76,9 @@ class Dm32SimBackend(Dm32SerialBackend):
         """The Gateway host restarted: the adapter (and so the session and any declared role) is closed and opened again."""
         with self._lock:
             if self.adapter:
+                self.wire_start = self.adapter.next_wire
                 self.adapter.stop()
             self._reset_device()
             self.adapter = self._make_adapter()
+            self.adapter.next_wire = self.wire_start
             self.adapter.start()

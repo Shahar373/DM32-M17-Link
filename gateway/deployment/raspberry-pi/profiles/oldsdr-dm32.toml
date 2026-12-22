@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: MIT
+# DM32 gateway for the Raspberry Pi 5 "oldsdr": a second DM-32UV on the CH340 programming cable.
+# Copy it to ~/m17link/dm32-gateway.toml, edit the lines marked EDIT, then run the read-only preflight:
+#     python -m m17link_vgw preflight --config ~/m17link/dm32-gateway.toml
+# Procedure: gateway/docs/hardware/DM32_BRINGUP.md. No secret belongs in this file.
+# This profile is chosen by hand. The gateway never switches between the RSP1B and the DM32 by itself.
+
+[gateway]
+callsign = "SHAHARG1"                # the DM32 on the cable must be set to the same callsign, or TX stays blocked
+name = "DM32 vehicle gateway"
+data_dir = "~/m17link/gateway-data"  # EDIT if needed: the SAME directory as the RSP1B profile keeps all history
+# latitude = 31.0
+# longitude = 35.0
+
+[server]
+host = "127.0.0.1"                   # private Tailscale Serve forwards to it; never a public port
+port = 8480
+
+[field]
+station = "SHAHAR-1"
+
+[radio]
+backend = "dm32"
+frequency_hz = 431850000             # EDIT: the channel selected on the radio (the gateway does not tune it)
+can = 0
+tx_enabled = false                   # commissioning stage 1; see the checklist before changing it
+
+[radio.dm32]
+port = "/dev/serial/by-id/EDIT"      # EDIT: ls -l /dev/serial/by-id/
+voice_rx = false                     # commissioning stage 2
+voice_tx = false                     # commissioning stage 4
+
+[messaging.reliable]
+enabled = false
+allow_physical = false
+
+[telegram]
+enabled = true
+mode = "mock"                        # EDIT: copy the [telegram] section of the working RSP1B configuration
+
+[location]
+sharing_enabled = false
+telegram_sources = []
+
+[security]
+auth_required = true

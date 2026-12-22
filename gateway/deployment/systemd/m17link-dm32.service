@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MIT
+# OPTIONAL user unit for the DM32 gateway. Not installed and not enabled by anything.
+# Install by hand: docs/hardware/DM32_BRINGUP.md. Enable EITHER this unit OR the RSP1B one, never both: they use the
+# same web port and database. Conflicts= stops the other when an operator starts this one; nothing here switches
+# between radios by itself.
+[Unit]
+Description=M17Link gateway (DM32 over the CH340 cable)
+After=network.target
+Conflicts=m17link-rsp1b-rx.service
+
+[Service]
+Type=notify
+NotifyAccess=all
+WorkingDirectory=%h/m17link/FP2
+Environment=PYTHONPATH=%h/m17link/FP2/gateway/vgw
+ExecStart=%h/m17link/FP2/.venv/bin/python -m m17link_vgw run --config %h/m17link/dm32-gateway.toml
+KillSignal=SIGINT
+TimeoutStopSec=20
+Restart=on-failure
+RestartSec=10
+WatchdogSec=60
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

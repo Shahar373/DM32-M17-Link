@@ -14,6 +14,11 @@ the same receiver as `m17link_sdr`, with the gateway's storage, web application 
 | Live location from a DM32 through the RSP1B | **Not verified** |
 | The gateway backend, web application, service unit on this Pi | **Not verified** |
 
+**Update 2026-12-22 (operator-reported, no files attached):** this gateway runs on `oldsdr` with the RSP1B as a
+systemd user service behind Tailscale Serve, with live SMS, voice, GPS and DT1. The statements in the section above
+about what had not run were true when it was written. See the
+[validation matrix](HARDWARE_VALIDATION_MATRIX.md). Switching to a DM32: [DM32_BRINGUP](DM32_BRINGUP.md).
+
 ## 1. Update the tree (the SDR drivers stay as they are)
 
 The branch contains the `SoapySDRKwargs` fix, so set your local edit of that file aside first.

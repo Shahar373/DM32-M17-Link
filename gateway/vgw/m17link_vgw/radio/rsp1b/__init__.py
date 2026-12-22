@@ -174,6 +174,11 @@ class Rsp1bRxBackend(RadioBackend):
     async def configure(self, **values) -> dict:
         raise RadioError("the receive-only backend is configured in the configuration file")
 
+    def data_path(self) -> dict:
+        age = None if self._last_iq is None else max(0.0, time.time() - self._last_iq)
+        ok = self.state in ("connected", "rx") and age is not None and age <= 5.0
+        return {"basis": "iq", "ok": ok, "age_s": None if age is None else round(age, 2), "max_age_s": 5.0}
+
     def health(self) -> dict:
         h = super().health()
         h["rx_only"] = True

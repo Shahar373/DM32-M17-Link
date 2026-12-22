@@ -1,8 +1,8 @@
 # Hardware validation matrix: vehicle gateway
 
 This session had **no access** to a Raspberry Pi, a radio, an SDR or Telegram. Every row is therefore one of the
-statuses below. The only hardware evidence so far is the operator's report of 2026-12-17, below: it was produced by the
-operator's **laboratory scripts**, not by this gateway application. A row becomes HARDWARE_VERIFIED or PI_VERIFIED only with the operator's recorded evidence: date,
+statuses below. The hardware evidence so far is two operator reports, below: 2026-12-22 (this gateway with the RSP1B, no files yet)
+and 2026-12-17 (the operator's **laboratory scripts**, not this gateway). A row becomes HARDWARE_VERIFIED or PI_VERIFIED only with the operator's recorded evidence: date,
 unit, setup, log or capture.
 
 **Statuses:**
@@ -15,6 +15,7 @@ unit, setup, log or capture.
 | HOST_VERIFIED | passed on the development machine (x86_64), including SYNTHETIC IQ/audio |
 | PI_VERIFIED | passed on a Raspberry Pi |
 | HARDWARE_VERIFIED | passed with real radio/SDR hardware, by this gateway application |
+| OPERATOR_REPORTED | the operator says it works with real hardware in this gateway application; no evidence file yet |
 | LAB_VERIFIED | passed with real hardware by the operator's laboratory scripts or bridge (not this gateway); operator-reported, files not yet attached. Proves the physical path, not the gateway code. The operator classifies the short half-duplex demonstration (LAB-10…LAB-14) as HARDWARE_VERIFIED for the independent lab bridge; in this matrix it keeps the LAB tag so it is never read as a result of the gateway application |
 | BLOCKED | cannot be done in this session |
 
@@ -25,6 +26,26 @@ unit, setup, log or capture.
 - TX only into a dummy load or a licensed, legal test setup, at the lowest power.
 - Use the operator's own callsign.
 - Nothing is sent automatically after a restart.
+
+## Operator hardware report, 2026-12-22 (RSP1B gateway, operator-reported)
+
+Reported by the operator in the FP2.1 task. No log, capture or screenshot is in the repository and no agent session saw
+the hardware, so these rows are **OPERATOR_REPORTED**, not HARDWARE_VERIFIED. The commit that ran on the Pi was not
+stated. Synthetic-IQ and simulator tests are separate evidence and do not add to these rows.
+
+Setup: Raspberry Pi 5 `oldsdr` (Debian 13 ARM64, Python 3.13), SDRplay RSP1B, receive only; field handheld `SHAHAR-1`,
+gateway callsign `SHAHARG1`; systemd user service; private Tailscale Serve. No Pluto available.
+
+| ID | Check | Status |
+|---|---|---|
+| RSP-1 | the gateway application receives SMS off the air | OPERATOR_REPORTED |
+| RSP-2 | live voice | OPERATOR_REPORTED |
+| RSP-3 | live GPS position | OPERATOR_REPORTED |
+| RSP-4 | DT1 device report | OPERATOR_REPORTED |
+| RSP-5 | runs as a systemd user service, reached through Tailscale Serve | OPERATOR_REPORTED |
+
+To promote a row: attach the service log, `/api/v1/radio` output and the commit (`git rev-parse HEAD`).
+**Still nothing verified for the DM32 cable path** ([DM32_BRINGUP](DM32_BRINGUP.md)); no TX.
 
 ## Operator hardware report, 2026-12-17 (LAB_VERIFIED, not the gateway)
 
