@@ -1,0 +1,472 @@
+# DM32-M17-Link FP2 channel management (CONFIG_M17LINK_CHMGMT): "Delete channel" in the channel editor, after a
+# confirmation; the delete itself is core/m17link/m17link_chdel.c (rf_tree). docs/field-preview-2/CHANNEL_MANAGEMENT.md
+diff --git a/config/features.mk b/config/features.mk
+index c3541272..ea0b4dbc 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -890,6 +890,10 @@ $(error CONFIG_M17LINK_RC21=y needs CONFIG_M17LINK_RELIABLE, CONFIG_M17LINK_ROLE
+ endif
+ endif
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_RC21)),-DCONFIG_M17LINK_RC21=1 -DM17L_RC21=1)
++# DM32-M17-Link FP2 channel management (overlay 1720, docs/field-preview-2/CHANNEL_MANAGEMENT.md): "Delete channel" in
++# the channel editor, after a confirmation, taking the number out of every zone first. Needs the channel and zone editors
++CONFIG_M17LINK_CHMGMT ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_CHMGMT)),-DCONFIG_M17LINK_CHMGMT=1)
+ # DM32-M17-Link (Phase 25B, overlay 1200, docs/phase25b/PREVIEW_PROFILE.md): the M17 screen on the Hub's eighth row
+ # (Chats, M17 mode, quick replies, stations, link quality, the classic lists, M17 Apps & Link). Needs CONFIG_M17LINK_MENU,
+ # CONFIG_M17LINK_APPS and CONFIG_M17LINK_MSG_V2. No new translation key
+diff --git a/core/config.h b/core/config.h
+index da956c26..ed678ed3 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -470,6 +470,12 @@
+ #if CONFIG_M17LINK_POSREP && CONFIG_M17LINK_RX_ONLY
+ #error "CONFIG_M17LINK_POSREP transmits: not in an RX-only image"
+ #endif
++#ifndef CONFIG_M17LINK_CHMGMT
++#define CONFIG_M17LINK_CHMGMT	0
++#endif
++#if CONFIG_M17LINK_CHMGMT && !(CONFIG_CHANNEL_EDIT && CONFIG_ZONE_EDIT)
++#error "CONFIG_M17LINK_CHMGMT needs CONFIG_CHANNEL_EDIT and CONFIG_ZONE_EDIT"
++#endif
+ #ifndef CONFIG_M17LINK_RC23
+ #define CONFIG_M17LINK_RC23	0
+ #endif
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 174329d0..018a0ded 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -28,6 +28,7 @@
+ #endif
+ #include "dmr/dmrDataService.h"
+ #include "config.h"
++#include "m17link/m17link_chdel.h"
+ #include "hal_time.h"
+ #include "radio/tones.h"
+ #include "radio/sigtone.h"
+@@ -3428,7 +3429,7 @@ static const ui_scr_def_t chlist_screen = {
+ 
+ enum { CE_NAME, CE_NUMBER, CE_MODE, CE_CODE, CE_RATE, CE_M17_CAN, CE_M17_SQ, CE_M17_DST, CE_RX, CE_TX, CE_POWER, CE_RX_ONLY, CE_BW, CE_RX_TONE, CE_TX_TONE, CE_VOX,
+        CE_BURST, CE_AES, CE_CC, CE_TS, CE_CONTACT, CE_LIST, CE_ID, CE_DMO, CE_BEEP, CE_ALIAS1, CE_ALIAS2, CE_TOT, CE_SCAN, CE_ECO,
+-       CE_ZONES, CE_GO, CE_SHARE, CE_SAVE, CE_SAVE_NEW, CE_COUNT, CE_NONE = 0xFF };
++       CE_ZONES, CE_GO, CE_SHARE, CE_SAVE, CE_SAVE_NEW, CE_DELETE, CE_COUNT, CE_NONE = 0xFF };
+ 
+ static channel_t ced_ch;		// what the screen shows (the working copy when editing)
+ static uint16_t ced_num;		// its number, 0 = no such channel
+@@ -3845,6 +3846,8 @@ static void ced_build(void)
+ 			continue;
+ 		if ((r == CE_SAVE && !(changed || fresh)) || ((r == CE_SAVE || r == CE_SAVE_NEW) && !edit))
+ 			continue;
++		if (r == CE_DELETE && (!CONFIG_M17LINK_CHMGMT || fresh || !edit))
++			continue;
+ 		ced_rows[ced_n++] = r;
+ 	}
+ }
+@@ -4030,7 +4033,8 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+ 		TRN(CHAN_LABEL_TALKER_ALIAS_TS2, "Talker alias TS2"), TRN(CHAN_LABEL_TX_TIMEOUT, "TX time-out"),
+ 		TRN(WORD_SCAN, "Scan"), TRN(LABEL_BATTERY_SAVER, "Battery saver"), TRN(TITLE_ZONES, "Zones"),
+ 		TRN(CHAN_ROW_TUNE_TO, "Tune to this ch"), TRN(SHARE_ROW_CHANNEL_TO, GLYPH_SHARE " Share channel to..."),
+-		TRN(ROW_SAVE, "Save"), TRN(CHAN_ROW_SAVE_AS_NEW, "Save as new channel") };
++		TRN(ROW_SAVE, "Save"), TRN(CHAN_ROW_SAVE_AS_NEW, "Save as new channel"),
++		TRN(CHAN_ROW_DELETE, "Delete channel") };
+ 	const channel_t *ch = &ced_ch;
+ 	if (i >= ced_n)
+ 		return;
+@@ -4043,6 +4047,8 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+ 	if (ced_changed(r))
+ 		it->flags |= UI_ITEM_TEMP;
+ #endif
++	if (r == CE_DELETE)
++		it->flags |= UI_ITEM_WARN;
+ 	str_copy(it->label, sizeof it->label, r == CE_DMO && ced_is_p25(ch) ? TR(CHAN_LABEL_TALKAROUND, "Talkaround") :
+ 		r == CE_CODE && ced_is_nxdn(ch) ? "RAN" : tr(labels[r]));
+ #if CONFIG_ZONE_SHARE
+@@ -4677,6 +4683,98 @@ static bool chinfo_key(const input_event_t *ev)
+ }
+ #endif
+ 
++#if CONFIG_M17LINK_CHMGMT
++// --- Delete channel (destructive: asks, defaults to No; docs/field-preview-2/CHANNEL_MANAGEMENT.md) ---
++static uint16_t chdel_zones;	// how many zones hold the channel asked about
++static char chdel_msg[96];
++
++static const char *chdel_why(m17l_chdel_t r)
++{
++	switch (r) {
++	case M17L_CHDEL_IN_USE: return TR(CHDEL_IN_USE, "Channel in use: pick another first");
++	case M17L_CHDEL_LAST: return TR(CHDEL_LAST, "Last channel: not deleted");
++	case M17L_CHDEL_BUILTIN: return TR(CHDEL_BUILTIN, "Built-in channels stay");
++	case M17L_CHDEL_GONE: return TR(STORE_ERR_CHANNEL_GONE, "That channel is gone");
++	default: return NULL;
++	}
++}
++
++// May it go now? A toast with the reason when not
++static bool chdel_allowed(uint16_t num)
++{
++	const radio_view_t *v = ui_view();
++	const char *why;
++	if (v->state == RS_TX || v->scan != 0) {
++		why = TR(CHDEL_BUSY, "Stop transmit or scan first");
++	} else {
++		why = chdel_why(m17l_chdel_check(num, v->vfo ? 0 : v->channel_number, &chdel_zones));
++	}
++	if (why != NULL) {
++		ui_toast(why);
++	}
++	return why == NULL;
++}
++
++static void chdel_ask(uint16_t num)
++{
++	if (chdel_allowed(num)) {
++		ui_push(SCR_CHDEL, num);
++	}
++}
++
++static uint16_t chdel_count(void) { return 2; }
++
++static void chdel_item(uint16_t i, ui_item_t *it)
++{
++	str_copy(it->label, sizeof it->label, i == 0 ? TR(ZONE_ROW_KEEP, "No, keep it") :
++		TR(ZONE_ROW_CONFIRM_DELETE, "Yes, delete"));
++	if (i == 1)
++		it->flags |= UI_ITEM_WARN;
++}
++
++static void chdel_select(uint16_t i, bool hold)
++{
++	(void)hold;
++	uint16_t num = ui_frame()->arg;
++	ui_pop();		// this question
++	if (i == 0 || !chdel_allowed(num))
++		return;
++	const radio_view_t *v = ui_view();
++	if (!ui_svc_channel_delete(num, v->vfo ? 0 : v->channel_number)) {
++		ui_toast(TR(TOAST_CANT_SAVE_NOW, "Couldn't save now: try again"));
++		return;
++	}
++	ui_pop();		// the deleted channel's editor
++	sbuf_t b;
++	sb_init(&b, chdel_msg, sizeof chdel_msg);
++	sb_str(&b, TR(ZONE_TOAST_DELETED, "Deleted "));
++	sb_u32(&b, num, 1);
++	ui_toast(chdel_msg);
++}
++
++static const char *chdel_body(void)
++{
++	static char name[CODEPLUG_NAME_LEN + 1];
++	sbuf_t b;
++	codeplug_channel_name(ui_frame()->arg, name);
++	sb_init(&b, chdel_msg, sizeof chdel_msg);
++	sb_str(&b, TR(ZONE_ASK_DELETE, "Delete "));
++	sb_u32(&b, ui_frame()->arg, 1);
++	sb_chr(&b, ' ');
++	sb_str(&b, name);
++	sb_str(&b, TR(CHDEL_ASK_ZONES, "? In zones: "));
++	sb_u32(&b, chdel_zones, 1);
++	sb_str(&b, TR(CHDEL_ASK_NO_UNDO, ". No undo."));
++	return chdel_msg;
++}
++
++static const ui_scr_def_t chdel_screen = {
++	.name = "chandel", .flags = SF_LIST, .prefix = TRN(CHDEL_TITLE, "Delete Channel"),
++	.hint = TRN(HINT_OK_CHOOSE_BACK_CANCELS, "OK choose  Back cancel"),
++	.count = chdel_count, .item = chdel_item, .select = chdel_select, .body = chdel_body,
++};
++#endif
++
+ static void chinfo_select(uint16_t i, bool hold)
+ {
+ #if CONFIG_ZONE_SHARE
+@@ -4813,6 +4911,9 @@ static void chinfo_select(uint16_t i, bool hold)
+ 		break;
+ 	case CE_SAVE: ced_save(false); break;
+ 	case CE_SAVE_NEW: ced_save(true); break;
++#if CONFIG_M17LINK_CHMGMT
++	case CE_DELETE: chdel_ask(ced_num); break;
++#endif
+ 	default: break;
+ 	}
+ 	ui_dirty();
+@@ -10400,6 +10501,10 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ #if CONFIG_ZONE_EDIT
+ 	[SCR_ZCHANNEL] = &zchan_screen, [SCR_ZPICK] = &zpick_screen, [SCR_ZONEEDIT] = &zopt_screen,
+ 	[SCR_ZONEDEL] = &zdel_screen, [SCR_CHZONES] = &chz_screen,
++#if CONFIG_M17LINK_CHMGMT
++	[SCR_CHDEL] = &chdel_screen,
++#endif
++
+ #endif
+ #if CONFIG_DMR
+ 	[SCR_CHPICK] = &chpick_screen,
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index 8cbf04ab..645250d9 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -129,6 +129,7 @@ typedef enum {
+ 	SCR_M17T_PEER,			// RC2.3 the Gateway's latest D1 / DT1, read only
+ 	SCR_M17T_STATS,			// RC2.3 the policy's dry-run statistics, read only
+ #endif
++	SCR_CHDEL,			// FP2: "Delete channel" asks (arg = its number)
+ 	SCR_COUNT
+ } ui_scr_t;
+ 
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index 05c79df8..d0f66cd1 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -136,6 +136,9 @@ bool ui_svc_write_contact(uint16_t index, const contact_t *c);
+ // the queue is full, or no codeplug storage in this build. ui_svc_zone_poll (every UI tick) starts the job when
+ // another write held it back; ui_svc_zone_pending: changes not yet written
+ bool ui_svc_zone_edit(const zone_op_t *op);
++// FP2 (CONFIG_M17LINK_CHMGMT): delete stored channel `number` as a storage job (m17l_chdel_run); current: the channel
++// the radio is on (0: the VFO). A refusal or a failed write raises UI_EV_SAVE_FAILED. false: a write is still going on
++bool ui_svc_channel_delete(uint16_t number, uint16_t current);
+ void ui_svc_zone_poll(void);
+ bool ui_svc_zone_pending(void);
+ // Write the talk target into the channel (UI_TALK_PERMANENT): false if it isn't a stored contact or can't be written
+diff --git a/core/ui/ui_svc_storage.c b/core/ui/ui_svc_storage.c
+index d2920c8a..7b0b93fe 100644
+--- a/core/ui/ui_svc_storage.c
++++ b/core/ui/ui_svc_storage.c
+@@ -26,6 +26,7 @@
+ #include "radio/radio_keys.h"
+ #include "dmr/dmr_emergency.h"	// the emergency tone (Settings > Sound); stubs without CONFIG_DMR_EMERGENCY
+ #include "hal_time.h"
++#include "m17link/m17link_chdel.h"
+ #include "config.h"
+ #if CONFIG_M17
+ #include "m17/m17.h"
+@@ -1439,6 +1440,29 @@ static void zone_drop(void)
+ 	zq_tail = zq_head;
+ }
+ 
++#if CONFIG_M17LINK_CHMGMT
++static uint16_t cd_num, cd_cur;
++
++static void chdel_job(void *ctx)
++{
++	(void)ctx;
++	if (m17l_chdel_run(cd_num, cd_cur) != M17L_CHDEL_OK) {
++		save_failed(TRN(STORE_ERR_CODEPLUG_WRITE, "Couldn't write the codeplug: not saved"));
++	}
++}
++
++// Not while zone edits wait: they were made on the zones as they are now
++bool ui_svc_channel_delete(uint16_t number, uint16_t current)
++{
++	if (job_busy() || zq_tail != zq_head) {
++		return false;
++	}
++	cd_num = number;
++	cd_cur = current;
++	return cp_post(chdel_job);
++}
++#endif
++
+ bool ui_svc_zone_edit(const zone_op_t *op)
+ {
+ 	if ((uint8_t)(zq_head - zq_tail) >= ZONE_QUEUE) {
+diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
+index 230d178b..5dedbd79 100644
+--- a/core/ui/ui_svc_stub.c
++++ b/core/ui/ui_svc_stub.c
+@@ -60,6 +60,7 @@ WEAK bool ui_svc_write_channel_air(uint16_t number, const channel_t *ch, uint16_
+ #if CONFIG_CONTACT_EDIT
+ WEAK bool ui_svc_write_contact(uint16_t index, const contact_t *c) { (void)index; (void)c; return false; }
+ #endif
++WEAK bool ui_svc_channel_delete(uint16_t number, uint16_t current) { (void)number; (void)current; return false; }
+ WEAK bool ui_svc_zone_edit(const zone_op_t *op) { (void)op; return false; }
+ WEAK void ui_svc_zone_poll(void) { }
+ WEAK bool ui_svc_zone_pending(void) { return false; }
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 1c7d3084..cb89306a 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -3357,3 +3357,46 @@ run-m17l-fp2: uiSimRC23GW uiSimRC23GWHe
+ 	./uiSimRC23GWHe --geom 240x320 --map D --out out/m17f/he_banner2.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC m17apps:msg,N0PEER,שלום_ABC_12 wait:300 expect:shows=ABC" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
+ 	@echo "m17l-fp2: 21 checked English scenes and 6 Hebrew renders, all expectations met"
+ .PHONY: run-m17l-fp2
++
++# DM32-M17-Link FP2 channel management (overlay 1720): the FP2 pages plus "Delete channel" (CONFIG_M17LINK_CHMGMT)
++# and the kept preferences (CONFIG_M17LINK_PREFS, overlay 1721). SIMULATION
++FP2CM_SRC := $(CORE)/m17link/m17link_chdel.c
++FP2CM_FLAGS = -DCONFIG_M17LINK_CHMGMT=1
++uiSimFP2CM uiSimFP2CMHe: M17L_PREVIEW_MENU = 1
++uiSimFP2CM uiSimFP2CMHe: M17L_MSG_V2 = 1
++uiSimFP2CM uiSimFP2CMHe: M17L_SPLASH_MIN = 1
++uiSimFP2CM uiSimFP2CMHe: M17L_BOOT = 1
++uiSimFP2CM uiSimFP2CMHe: ATEST_LEVEL = 3
++uiSimFP2CM uiSimFP2CMHe: M17L_CONTACTS = 1
++FP2CM_BUILD = $(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
++	-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 $(RC21_FLAGS) $(RC23GW_FLAGS) \
++	$(FP2CM_FLAGS) $(DEVDIAG_UI) $(ROLE_SRC) $(RC21_SRC) $(RC23_SRC) $(FP2CM_SRC) -lm
++uiSimFP2CM: $(RC23_SIM_DEPS) $(FP2CM_SRC)
++	$(FP2CM_BUILD)
++uiSimFP2CMHe: $(RC23_SIM_DEPS) $(FP2CM_SRC)
++	$(FP2CM_BUILD) -DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1
++
++# FP2 channel management: the guarded delete on the real codeplug over a simulated flash, with a power-cut sweep. HOST
++M17LCHDEL := $(CORE)/m17link/m17link_chdel.c $(ZEDIT)
++TESTS   += m17lChdelTest
++m17lChdelTest: m17lChdelTest.c $(M17LCHDEL) $(wildcard $(CORE)/codeplug/*.h $(CORE)/storage/*.h sim/sim_flash.h)
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_RADIO_DETOUR=1 -DCONFIG_M17LINK_CHMGMT=1 -o $@ m17lChdelTest.c $(M17LCHDEL)
++run-m17l-chdel: m17lChdelTest
++	./m17lChdelTest
++.PHONY: run-m17l-chdel
++
++# The channel management scenes: refusals, the confirmation (No first), delete, and the existing duplicate and zone
++# reorder. SIMULATION
++FP2CM_RUN = { cat out/cm/last.txt; exit 1; }
++run-m17l-chmgmt: uiSimFP2CM uiSimFP2CMHe
++	@mkdir -p out/cm
++	./uiSimFP2CM --geom 240x320 --map D --out out/cm/inuse.png --script "ok 1 2 ok up expect:screen=channel expect:focus=Delete_channel ok expect:toast=Channel_in_use expect:screen=channel expect:writes=0" > out/cm/last.txt || $(FP2CM_RUN)
++	./uiSimFP2CM --geom 240x320 --map D --out out/cm/ask.png --script "ok 1 2 down down ok up ok expect:screen=chandel expect:focus=No,_keep_it expect:shows=No_undo" > out/cm/last.txt || $(FP2CM_RUN)
++	./uiSimFP2CM --geom 240x320 --map D --out out/cm/keep.png --script "ok 1 2 down down ok up ok ok expect:screen=channel expect:writes=0" > out/cm/last.txt || $(FP2CM_RUN)
++	./uiSimFP2CM --geom 240x320 --map D --out out/cm/back.png --script "ok 1 2 down down ok up ok back expect:screen=channel expect:writes=0" > out/cm/last.txt || $(FP2CM_RUN)
++	./uiSimFP2CM --geom 240x320 --map D --out out/cm/deleted.png --script "ok 1 2 down down ok up ok down ok expect:screen=channels expect:toast=Deleted_5 expect:writes=2 expect:hides=Metro_DMR" > out/cm/last.txt || $(FP2CM_RUN)
++	./uiSimFP2CM --geom 240x320 --map D --out out/cm/duplicate.png --script "ok 1 2 ok up up expect:focus=Save_as_new_channel ok expect:toast=Saved_as_channel_41" > out/cm/last.txt || $(FP2CM_RUN)
++	./uiSimFP2CMHe --geom 240x320 --map D --out out/cm/he_ask.png --script "ok 1 2 down down ok up ok expect:screen=chandel" > out/cm/last.txt || $(FP2CM_RUN)
++	./uiSimFP2CMHe --geom 240x320 --map D --out out/cm/he_inuse.png --script "ok 1 2 ok up ok expect:screen=channel" > out/cm/last.txt || $(FP2CM_RUN)
++	@echo "m17l-chmgmt: 6 checked English scenes and 2 Hebrew renders, all expectations met"
++.PHONY: run-m17l-chmgmt
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index fc694d62..af1788db 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -94,6 +94,9 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include "m17link/m17link_chdel.h"
++#include <stddef.h>
++#include "settings/settings.h"
+ #include "ui_sim.h"
+ #if CONFIG_SATELLITE_TLE
+ #include "satellite/store.h"
+@@ -1014,8 +1017,14 @@ uint16_t codeplug_channel_count(void)
+ 	return top;
+ }
+ 
++// Numbers deleted on the radio (FP2 channel management): no channel there until one is written again
++static uint8_t sim_gone[(CODEPLUG_CHANNELS_MAX + 7) / 8];
++static bool sim_is_gone(uint16_t n) { return n >= 1 && n <= CODEPLUG_CHANNELS_MAX && (sim_gone[(n - 1) / 8] >> ((n - 1) % 8) & 1u); }
++
+ bool codeplug_channel(uint16_t number, channel_t *out)
+ {
++	if (sim_is_gone(number) && sim_edit(number) == NULL)
++		return false;
+ 	const channel_t *e = sim_edit(number);
+ 	if (e != NULL) {
+ 		*out = *e;
+@@ -1166,7 +1175,7 @@ static bool sim_zone_builtin(uint16_t index, zone_t *out)
+ 	if (index == 0 && sim_cp_insert)
+ 		out->channels[out->count++] = 40;
+ 	for (uint16_t i = 0; i < n; i++)
+-		if (zones[index].first + i != sim_cp_deleted)
++		if (zones[index].first + i != sim_cp_deleted && !sim_is_gone((uint16_t)(zones[index].first + i)))
+ 			out->channels[out->count++] = (uint16_t)(zones[index].first + i);
+ 	return true;
+ }
+@@ -1216,16 +1225,21 @@ bool codeplug_delete_zone(uint16_t index)
+ }
+ 
+ bool codeplug_set_channel(uint16_t number, const channel_t *ch) { return ui_svc_write_channel(number, ch, 0); }
+-// Only a channel the editor wrote (Copy here's rollback when its zone write fails)
++// A channel the editor wrote goes, and a built-in one is marked gone, as the real codeplug clears its in-use bit
+ bool codeplug_delete_channel(uint16_t number)
+ {
+ 	for (uint8_t i = 0; i < n_edits; i++) {
+ 		if (sim_edits[i].number == number) {
+ 			sim_edits[i] = sim_edits[--n_edits];
+-			return true;
++			break;
+ 		}
+ 	}
+-	return false;
++	if (number < 1 || number > CODEPLUG_CHANNELS_MAX)
++		return false;
++	sim_gone[(number - 1) / 8] |= (uint8_t)(1u << ((number - 1) % 8));
++	sim_cp_serial++;
++	sim_rec.codeplug_writes++;
++	return true;
+ }
+ void storage_lock(void) { }
+ void storage_unlock(void) { }
+@@ -1234,6 +1248,28 @@ static radio_view_t view;
+ static void load_channel(void);
+ static ui_dual_ref_t sim_dual[2];
+ 
++#if CONFIG_M17LINK_CHMGMT
++// The saved channel and dual watch's other one, as the radio core saves them: the channel it is on, none
++uint32_t settings_read_field(size_t offset, size_t size)
++{
++	(void)size;
++	return offset == offsetof(settings_t, channel) && !view.vfo ? view.channel_number : 0u;
++}
++
++// The channel delete job, run at once (ui_svc_storage.c runs it as a storage job)
++bool ui_svc_channel_delete(uint16_t number, uint16_t current)
++{
++	if (m17l_chdel_run(number, current) != M17L_CHDEL_OK) {
++		ui_event_t ev;
++		memset(&ev, 0, sizeof ev);
++		ev.kind = UI_EV_SAVE_FAILED;
++		ev.why = TRN(STORE_ERR_CODEPLUG_WRITE, "Couldn't write the codeplug: not saved");
++		(void)ui_notify(&ev);
++	}
++	return true;
++}
++#endif
++
+ // The zone editor's job, run at once. The radio follows its zone through zone_edit's log as the radio core's reload
+ // does, and stays on its channel (by number); a refusal is the job's failure toast
+ bool ui_svc_zone_edit(const zone_op_t *op)
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -10996,3 +10996,43 @@
+ msgctxt "M17T_DEV_BODY_TX"
+ msgid "Measured by this radio. Sent to the Gateway only while Location sharing is Directed and Device telemetry is on."
+ msgstr "נמדד על ידי מכשיר זה. נשלח ל-Gateway רק כששיתוף המיקום מכוון אליו וטלמטריית המכשיר פועלת."
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_ROW_DELETE"
++msgid "Delete channel"
++msgstr "מחיקת ערוץ"
++
++#: core/ui/ui_menus.c
++msgctxt "CHDEL_TITLE"
++msgid "Delete Channel"
++msgstr "מחיקת ערוץ"
++
++#: core/ui/ui_menus.c
++msgctxt "CHDEL_IN_USE"
++msgid "Channel in use: pick another first"
++msgstr "הערוץ בשימוש: בחרו אחר קודם"
++
++#: core/ui/ui_menus.c
++msgctxt "CHDEL_LAST"
++msgid "Last channel: not deleted"
++msgstr "ערוץ אחרון: לא נמחק"
++
++#: core/ui/ui_menus.c
++msgctxt "CHDEL_BUILTIN"
++msgid "Built-in channels stay"
++msgstr "ערוצים מובנים נשארים"
++
++#: core/ui/ui_menus.c
++msgctxt "CHDEL_BUSY"
++msgid "Stop transmit or scan first"
++msgstr "עצרו שידור או סריקה"
++
++#: core/ui/ui_menus.c
++msgctxt "CHDEL_ASK_ZONES"
++msgid "? In zones: "
++msgstr "? באזורים: "
++
++#: core/ui/ui_menus.c
++msgctxt "CHDEL_ASK_NO_UNDO"
++msgid ". No undo."
++msgstr ". אין ביטול."
