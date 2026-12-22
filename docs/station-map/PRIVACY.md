@@ -74,7 +74,7 @@ is moved aside (`*.corrupt-<time>`), not deleted, so that the operator decides a
 | Source allow-list | even with the token, only sources in `allowed_sources` reach the map; others are counted and listed (with counts) in the sources indicator of the status bar and in `GET /api/v1/sources`, so the operator can decide |
 | Content-Security-Policy | the page loads scripts, styles and tiles only from itself (plus configured online tile hosts, none by default); `frame-ancestors 'self'` |
 | Body limits | 8 KiB per report, 5 000 reports or 1 MiB per HTTP request or WebSocket message, 50 MB per import, 4 KiB per live-feed message |
-| No cloud, no telemetry | the application makes **no** outgoing connection. Online tile sources are off by default and must be added by the operator in `config.json` |
+| No cloud, no telemetry | the application makes **no** outgoing connection. Online tiles are off by default: the operator enables OpenStreetMap on the page or adds a source in `config.json`; the browser then sends tile numbers of the area in view to that provider ([details](../development/STATION_MAP_FP2.md#privacy-of-online-tiles)) |
 
 **Read access on loopback.** Any program running on the same computer under any account can read
 `GET /api/v1/stations` (it cannot change anything without the page token or the ingest token). That is the

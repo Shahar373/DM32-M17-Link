@@ -79,7 +79,8 @@ downloaded.
 
 ## 4. Online tile sources (off by default)
 
-The application ships with **no online tile source**. An operator who has a tile service that allows their
+No online tile source is active by default. OpenStreetMap streets can be enabled on the page
+([FP2 notes](../development/STATION_MAP_FP2.md)). An operator who has a tile service that allows their
 use (for example a self-hosted tile server on the local network, or a commercial key) can add it in
 `config.json`:
 
