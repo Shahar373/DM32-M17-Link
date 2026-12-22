@@ -99,6 +99,8 @@ class LiveLocationManager:
                     if live:
                         await self._stop(e, "position lost")
                     continue
+                if self.cfg.rx_only and pos.get("simulated") and not api.simulated:
+                    continue                       # a replayed / synthetic position never goes to a real bot
                 if pos["status"] != "valid":
                     continue                       # stale: leave the message where it is
                 lat, lon = round(pos["lat"], 6), round(pos["lon"], 6)

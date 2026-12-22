@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, requestId } from '../api/client';
-import { useResource, useTick } from '../api/live';
+import { useResource, useTick , useLive } from '../api/live';
 import type { Conversation, Message, SettingsResp } from '../api/types';
 import { usePrefs } from '../lib/prefs';
 import { useAuth } from '../lib/auth';
@@ -137,6 +137,7 @@ function SearchResults({ items }: { items: Message[] | undefined }) {
 
 function Thread({ station }: { station: string }) {
   const { t, locale } = usePrefs();
+  const rxOnly = !!useLive().status?.radio.rx_only;
   const { isAdmin } = useAuth();
   useTick(15000);
   const thread = useResource<Message[]>(`/messages?station=${encodeURIComponent(station)}&limit=300`, { events: ['message.'], debounce: 150 });
@@ -214,6 +215,7 @@ function Thread({ station }: { station: string }) {
           );
         })}
       </div>
+      {rxOnly ? <p className="border-t border-line p-2 text-xs text-muted" data-testid="composer-rx-only">{t('rxo.banner')}</p> : (
       <form onSubmit={send} className="space-y-1.5 border-t border-line p-2" data-testid="composer">
         {(quick.data?.length ?? 0) > 0 && (
           <div className="flex gap-1.5 overflow-x-auto pb-0.5" aria-label={t('msg.quick')}>
@@ -243,6 +245,7 @@ function Thread({ station }: { station: string }) {
           <span className="ms-auto text-faint">{t('msg.noReceiptNote')}</span>
         </div>
       </form>
+      )}
       <MessageDetail id={detail} onClose={() => setDetail(null)} />
     </>
   );

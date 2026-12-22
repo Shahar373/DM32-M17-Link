@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT
+# OPTIONAL user unit for the receive-only RSP1B gateway run from the checkout ~/m17link/FP2. Not installed and not
+# enabled by anything. Install by hand: docs/hardware/RSP1B_RX_ONLY.md.
+[Unit]
+Description=M17Link receive-only gateway (RSP1B)
+After=network.target
+
+[Service]
+Type=notify
+NotifyAccess=all
+WorkingDirectory=%h/m17link/FP2
+Environment=PYTHONPATH=%h/m17link/FP2/gateway/vgw
+ExecStart=%h/m17link/FP2/.venv/bin/python -m m17link_vgw run --config %h/m17link/rsp1b-gateway.toml
+KillSignal=SIGINT
+TimeoutStopSec=20
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

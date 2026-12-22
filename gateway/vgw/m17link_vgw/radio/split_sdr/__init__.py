@@ -21,9 +21,10 @@ from ..base import Capabilities, ChannelState, Identity, RadioBackend, RadioErro
 from ..pluto import TX_SCALE, PlutoDevice
 
 
-def make_rx_source(cfg: Config):
+def make_rx_source(cfg: Config, s=None):
+    """``s``: the section with the rx_* settings (default [radio.split_sdr]; the rsp1b backend passes its own)."""
     from m17link_sdr import sources
-    s = cfg.radio.split_sdr
+    s = s or cfg.radio.split_sdr
     centre = cfg.radio.frequency_hz - s.rx_lo_offset_hz
     if s.rx_source == "sdrconnect":
         host, port = "127.0.0.1", 5454

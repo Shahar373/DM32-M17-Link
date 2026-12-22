@@ -40,7 +40,7 @@ def _pluto_key(uri: str) -> str:
 
 def _rx_key(cfg: Config) -> str | None:
     from m17link.devlock import key_for
-    s = cfg.radio.split_sdr
+    s = cfg.radio.rsp1b if cfg.radio.backend == "rsp1b" else cfg.radio.split_sdr
     if s.rx_source == "sdrconnect":
         u = urlparse(s.rx_args if "://" in s.rx_args else f"ws://{s.rx_args or '127.0.0.1:5454'}")
         return key_for("sdrconnect", host=u.hostname or "127.0.0.1", port=u.port or 5454)
@@ -62,6 +62,8 @@ def wanted(cfg: Config) -> list[tuple[str, str]]:
         keys = [_pluto_key(r.pluto.uri)]
     elif r.backend == "split_sdr":
         keys = [k for k in (_rx_key(cfg), _pluto_key(r.pluto.uri)) if k]
+    elif r.backend == "rsp1b":
+        keys = [k for k in (_rx_key(cfg),) if k]      # the same key as `m17link_sdr run`: never both at once
     dirs = [shared_dir(cfg)] + [d for d in extra if os.path.realpath(d) != os.path.realpath(shared_dir(cfg))]
     return [(d, k) for d in dirs for k in keys]
 

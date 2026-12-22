@@ -41,6 +41,9 @@ def make_backend(cfg: Config) -> RadioBackend:
     if b == "split_sdr":
         from ..radio.split_sdr import SplitSdrBackend
         return SplitSdrBackend(cfg)
+    if b == "rsp1b":
+        from ..radio.rsp1b import Rsp1bRxBackend
+        return Rsp1bRxBackend(cfg)
     if b == "dm32":
         from ..radio.dm32 import Dm32SerialBackend
         return Dm32SerialBackend(cfg)
@@ -222,7 +225,7 @@ class Gateway:
 
     # ---- radio --------------------------------------------------------------------------------------------------
     async def _dispatch(self, f: RxFrame) -> None:
-        if self.backend.physical and f.src.upper() == self.cfg.gateway.callsign.upper():
+        if self.backend.physical and not self.cfg.rx_only and f.src.upper() == self.cfg.gateway.callsign.upper():
             # the gateway's own transmission decoded by its own receiver (blanking missed a tail): never an input
             self.own_rx += 1
             self.backend.counters["rx_own"] = self.backend.counters.get("rx_own", 0) + 1
@@ -235,7 +238,7 @@ class Gateway:
             elif f.kind == "voice":
                 await asyncio.to_thread(self.voice.inbound, f)     # Codec 2 + ffmpeg off the event loop
             elif f.kind == "location":
-                if (self.backend.kind in ("pluto", "split_sdr")
+                if (self.backend.kind in ("pluto", "split_sdr", "rsp1b")
                         and (f.location or {}).get("protocol") == "m17-vd-location-v1"):
                     # RC2.3 C4: the v1 source rule shared with the DM32 path and the rc23 receiver
                     from ..rc23 import v1_source_verdict
@@ -363,7 +366,7 @@ class Gateway:
         return {"gateway": {"name": self.cfg.gateway.name, "callsign": self.cfg.gateway.callsign,
                             "version": self.version, "started": self.started, "host": self.sysmon.host},
                 "radio": {"backend": b.kind, "state": b.state, "physical": b.physical,
-                          "simulated": not b.physical, "tx": self.gate.to_dict(),
+                          "simulated": not b.physical, "rx_only": self.cfg.rx_only, "tx": self.gate.to_dict(),
                           "tx_check": self.scheduler.check().to_dict(),
                           "on_air": self.scheduler.tx_active.ref if self.scheduler.tx_active else None},
                 "internet": {True: "online", False: "offline", None: "unknown"}[self.network.internet_ok],

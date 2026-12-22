@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: MIT
+# RECEIVE-ONLY gateway for the Raspberry Pi with one SDRplay RSP1B. No Pluto, no DM32, no transmitter.
+# Copy it, edit the values marked EDIT, check it, run it (docs/hardware/RSP1B_RX_ONLY.md). No secret belongs here.
+
+[gateway]
+callsign = "N0CALL"                  # EDIT: the gateway's own callsign; D1 / DT1 reports directed to it are accepted
+name = "RSP1B receive gateway"
+data_dir = "~/m17link/gateway-data"
+# latitude = 31.0                    # optional fixed position (distance / bearing on the map)
+# longitude = 35.0
+
+[server]
+host = "127.0.0.1"                   # reach it through an SSH tunnel or a Tailscale address; never a public port
+port = 8480
+
+[field]
+station = ""                         # EDIT for location: the handheld whose Location v1 reports are accepted
+
+[radio]
+backend = "rsp1b"
+receiver = "modem"                   # the receiver of the verified SMS runs (AFC); falls back to baseline on a failure
+frequency_hz = 431850000             # EDIT: the M17 channel
+tx_enabled = false                   # true is refused for this backend
+
+[radio.rsp1b]
+rx_source = "soapy"
+rx_args = "driver=sdrplay"           # keep it equal to the standalone soapy_args: it is also the device lock key
+rx_sample_rate = 250000
+rx_lo_offset_hz = 50000
+# rx_gain_db = 40.0                  # default: the device's AGC
+# Telegram forwarding and voice recording: only these sources ([] = nothing is forwarded). A callsign is not
+# authentication: anyone can transmit any callsign.
+allowed_sources = []                 # EDIT, e.g. ["4X1ABC"]
+allowed_destinations = []            # [] = any
+allowed_can = []                     # [] = any
+voice_record = false                 # opt-in: store received calls (WAV download in the web application)
+voice_telegram = false               # opt-in: also send them to Telegram as voice messages (needs voice_record)
+max_call_s = 120
+
+[telegram]
+enabled = true
+mode = "mock"                        # "live": set token_file and a route below
+# token_file = "~/.config/m17link/telegram_token.txt"       # the standalone receiver's token file (mode 600)
+# [[telegram.routes]]
+# chat_id_file = "~/.config/m17link/telegram_chat_id.txt"   # or chat_id = 123456789
+# forward_voice = true
+# forward_location = true
+
+[location]
+sharing_enabled = false              # Telegram live location: off
+telegram_sources = []                # EDIT: stations whose position may go to Telegram (private chats only)
+
+[security]
+auth_required = true

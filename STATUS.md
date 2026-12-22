@@ -18,6 +18,13 @@ integration tests on a PC) · SIMULATION_VERIFIED (UI or radio simulator, synthe
 the operator on the real equipment) · NOT_VERIFIED · DESIGN_ONLY (documents, no product code) · PAUSED (stopped by
 decision; not active).
 
+## Branch `integration/vehicle-gateway-rsp1b` (2026-12-22): receive-only RSP1B gateway
+
+New vehicle-gateway backend `rsp1b` (SMS, voice 3200 / 1600, location, filtered Telegram forwarding) and
+`m17link_sdr record-voice`: HOST_VERIFIED with SYNTHETIC IQ and mock Telegram. On this Pi and off the air:
+**NOT_VERIFIED**. HARDWARE_VERIFIED (operator, standalone receiver only, not this backend): DM32 → RSP1B →
+`m17link_sdr` → Telegram SMS. Guide: [RSP1B_RX_ONLY.md](gateway/docs/hardware/RSP1B_RX_ONLY.md).
+
 ## Phases since Phase 16
 
 | Phase | Scope | Status | Report |

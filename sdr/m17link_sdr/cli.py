@@ -673,6 +673,10 @@ def main(argv=None) -> int:
     p.add_argument("--seconds", type=float, default=20.0)
     p.add_argument("--json", action="store_true")
     p.set_defaults(f=cmd_bench)
+    from . import record_voice
+    p = sub.add_parser("record-voice", help="record received voice calls of named callsigns to WAV (receive only)")
+    record_voice.add_arguments(p)
+    p.set_defaults(f=record_voice.run)
     from . import labcli
     labcli.register(sub)
     a = ap.parse_args(argv)

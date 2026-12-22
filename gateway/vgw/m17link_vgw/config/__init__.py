@@ -21,8 +21,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 CALLSIGN_RE = re.compile(r"^[A-Z0-9/\-.]{1,9}$")
-BACKENDS = ("simulator", "pluto", "split_sdr", "dm32")
-PHYSICAL_BACKENDS = ("pluto", "split_sdr", "dm32")
+BACKENDS = ("simulator", "pluto", "split_sdr", "dm32", "rsp1b")
+PHYSICAL_BACKENDS = ("pluto", "split_sdr", "dm32", "rsp1b")
 
 
 def norm_callsign(v: str) -> str:
@@ -105,6 +105,40 @@ class SplitSdrCfg(_M):
     rx_file: str = ""                    # for rx_source = "file" (SigMF/raw cf32), offline replay
 
 
+class Rsp1bCfg(_M):
+    """The RX-only backend (``radio.backend = "rsp1b"``): one receive SDR, no transmitter of any kind. The defaults are
+    the hardware-verified receive settings (250 kS/s, tuned 50 kHz below the channel)."""
+    rx_source: Literal["soapy", "file", "synthetic"] = "soapy"
+    rx_args: str = "driver=sdrplay"
+    rx_sample_rate: int = Field(250_000, ge=48_000, le=10_000_000)
+    rx_lo_offset_hz: int = 50_000
+    rx_gain_db: float | None = None      # None: the device's AGC
+    rx_ppm: float = 0.0
+    rx_file: str = ""                    # for rx_source = "file" (SigMF / raw cf32), offline replay
+    # forwarding filters, the same meaning as m17link_sdr's [filters]: nothing goes to Telegram unless its source is
+    # listed; destinations / CAN are optional further limits. They also limit which calls are recorded (when not empty).
+    # A callsign is NOT authentication: anyone can transmit any callsign.
+    allowed_sources: list[str] = []
+    allowed_destinations: list[str] = []
+    allowed_can: list[int] = []
+    voice_record: bool = False           # store received voice calls (opt-in)
+    voice_telegram: bool = False         # also send them as Telegram voice messages (opt-in, needs voice_record)
+    max_call_s: float = Field(120.0, ge=5, le=125)
+
+    @field_validator("allowed_sources", "allowed_destinations")
+    @classmethod
+    def _calls(cls, v):
+        return [c if c.strip().upper() == "@ALL" else norm_callsign(c) for c in (x.strip().upper() for x in v) if c]
+
+    @model_validator(mode="after")
+    def _check(self):
+        if abs(self.rx_lo_offset_hz) > self.rx_sample_rate / 2 - 7000:
+            raise ValueError("radio.rsp1b.rx_lo_offset_hz puts the channel outside the sampled band")
+        if self.voice_telegram and not self.voice_record:
+            raise ValueError("radio.rsp1b.voice_telegram needs voice_record = true")
+        return self
+
+
 class Dm32Cfg(_M):
     port: str = "/dev/ttyUSB0"
     baudrate: int = 115200
@@ -124,7 +158,7 @@ class Dm32Cfg(_M):
 
 
 class RadioCfg(_M):
-    backend: Literal["simulator", "pluto", "split_sdr", "dm32"] = "simulator"
+    backend: Literal["simulator", "pluto", "split_sdr", "dm32", "rsp1b"] = "simulator"
     # SDR receive path (SDR integration contract v1.1): "baseline" = m17link_sdr Decoder (default); "modem" =
     # ModemReceiver with AFC, opt-in until SDR-PL-01..05 pass on hardware. A modem failure falls back to baseline.
     receiver: Literal["baseline", "modem"] = "baseline"
@@ -153,6 +187,7 @@ class RadioCfg(_M):
     pluto: PlutoCfg = PlutoCfg()
     split_sdr: SplitSdrCfg = SplitSdrCfg()
     dm32: Dm32Cfg = Dm32Cfg()
+    rsp1b: Rsp1bCfg = Rsp1bCfg()
 
 
 class ReliableCfg(_M):
@@ -197,7 +232,8 @@ class MessagingCfg(_M):
 
 
 class TelegramRoute(_M):
-    chat_id: int
+    chat_id: int = 0
+    chat_id_file: str = ""       # alternative to chat_id: a file holding the number (kept out of the configuration)
     station: str = ""            # default destination callsign for text from this chat ("" = ask with /send)
     forward_text: bool = True
     forward_voice: bool = True
@@ -229,6 +265,8 @@ class LocationCfg(_M):
     min_edit_interval_s: int = Field(10, ge=1)
     max_fix_age_s: int = Field(3600, ge=60)                  # older fixes are stored as history, never "current"
     max_future_s: int = Field(300, ge=0)
+    # rsp1b backend: only these stations' positions may ever go to Telegram ([] = none), and only to private chats
+    telegram_sources: list[str] = []
 
     @model_validator(mode="after")
     def _order(self):
@@ -384,6 +422,10 @@ class Config(_M):
         return self.radio.backend == "simulator"
 
     @property
+    def rx_only(self) -> bool:
+        return self.radio.backend == "rsp1b"
+
+    @property
     def physical(self) -> bool:
         return self.radio.backend in PHYSICAL_BACKENDS
 
@@ -393,6 +435,12 @@ class Config(_M):
             raise ValueError("telegram.mode = 'live' needs telegram.token_file")
         if self.server.host not in ("127.0.0.1", "::1", "localhost") and not self.security.auth_required:
             raise ValueError("security.auth_required can be false only when the server listens on loopback")
+        if self.rx_only:
+            if self.radio.tx_enabled:
+                raise ValueError('radio.backend = "rsp1b" is receive-only: radio.tx_enabled must be false')
+            if self.autonomy.enabled or self.telemetry.return_tx.enabled or self.messaging.reliable.enabled:
+                raise ValueError('radio.backend = "rsp1b" is receive-only: autonomy, telemetry.return_tx and '
+                                 "messaging.reliable must be off")
         return self
 
     def public_dict(self) -> dict:
@@ -400,6 +448,8 @@ class Config(_M):
         d = self.model_dump()
         d["telegram"]["token_file"] = bool(self.telegram.token_file)
         d["security"]["token_file"] = bool(self.security.token_file)
+        for r in d["telegram"]["routes"]:
+            r["chat_id_file"] = bool(r["chat_id_file"])
         return d
 
 
@@ -411,7 +461,19 @@ def load(path: str | None, overrides: dict | None = None) -> Config:
     if overrides:
         data = _merge(data, overrides)
     cfg = Config.model_validate(data)
+    for r in cfg.telegram.routes:
+        if r.chat_id_file:
+            p = os.path.expanduser(r.chat_id_file)
+            try:
+                with open(p, encoding="ascii") as fh:
+                    r.chat_id = int(fh.read().strip())
+            except (OSError, ValueError):
+                raise ValueError(f"telegram route: cannot read a chat id (one whole number) from {p}") from None
+        if not r.chat_id:
+            raise ValueError("telegram route: give chat_id or chat_id_file")
     cfg.gateway.data_dir = os.path.abspath(os.path.expanduser(cfg.gateway.data_dir))
+    for sec in (cfg.telegram, cfg.security):
+        sec.token_file = os.path.expanduser(sec.token_file)
     return cfg
 
 

@@ -101,6 +101,19 @@ class VoiceService:
             return wav_bytes(pcm), "audio/wav"
         raise MessageError("gone", "the audio file is no longer stored", 410)
 
+    def wav(self, vid: str) -> bytes:
+        """WAV decoded from the stored Codec 2 frames, at Codec 2's PCM rate (8 kHz mono)."""
+        v = self.db.one("SELECT * FROM voice WHERE id=?", (vid,))
+        if not v:
+            raise MessageError("not_found", "no such voice message", 404)
+        if not (v["c2_path"] and os.path.exists(v["c2_path"])):
+            raise MessageError("gone", "the audio file is no longer stored", 410)
+        if not self.codec.available:
+            raise MessageError("unavailable", f"Codec 2 is not available: {self.codec.problem}", 503)
+        from ..audio import wav_bytes
+        with open(v["c2_path"], "rb") as f:
+            return wav_bytes(self.codec.decode(f.read(), v["codec_mode"]))
+
     def ogg_bytes(self, vid: str) -> bytes | None:
         v = self.db.one("SELECT ogg_path FROM voice WHERE id=?", (vid,))
         if v and v["ogg_path"] and os.path.exists(v["ogg_path"]):
@@ -207,7 +220,7 @@ class VoiceService:
         self._write(c2, f.voice_frames)
         row = {"id": vid, "direction": "in", "station_id": src, "origin": "radio", "state": RECEIVED,
                "created_at": f.rx_time, "updated_at": now, "codec_mode": mode, "c2_path": c2,
-               "evidence": json.dumps({"raw_id": f.raw_id, "rx": f.signal.to_dict(), "dst": f.dst}
+               "evidence": json.dumps({"raw_id": f.raw_id, "rx": f.signal.to_dict(), "dst": f.dst, "can": f.can}
                                   | ({"receiver": f.voice_rx} if f.voice_rx else {})),
                "simulated": int(f.simulated)}
         if self.engine is not None:
@@ -274,6 +287,8 @@ class VoiceService:
     # ---- outbound -------------------------------------------------------------------------------------------
     def create(self, station: str, data: bytes, *, origin: str, author: str = "", tg_chat_id: int | None = None,
                tg_message_id: int | None = None) -> dict:
+        if self.cfg.rx_only:
+            raise MessageError("rx_only", "this gateway is receive-only: nothing can be transmitted", 409)
         try:
             dst = norm_callsign(station) if station.upper() != "@ALL" else "@ALL"
         except ValueError:

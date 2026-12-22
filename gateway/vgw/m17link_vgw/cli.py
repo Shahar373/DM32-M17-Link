@@ -59,7 +59,10 @@ def serve(cfg, *, static_dir: str | None = None, simulated_dm32: bool = False, d
                             timeout_graceful_shutdown=5)
     server = uvicorn.Server(config)
     _notify_systemd_later(server)
-    server.run()
+    try:
+        server.run()
+    except KeyboardInterrupt:       # Ctrl+C / SIGTERM: uvicorn re-raises it after its clean shutdown
+        pass
     return 0
 
 

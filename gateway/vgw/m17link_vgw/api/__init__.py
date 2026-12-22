@@ -279,7 +279,7 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         d["can"] = cfg.radio.can
         d["device_ready"] = list(gw.backend.device_tx_ready())
         d["available_backends"] = [{"kind": k, "physical": k != "simulator"} for k in
-                                   ("simulator", "pluto", "split_sdr", "dm32")]
+                                   ("simulator", "pluto", "split_sdr", "dm32", "rsp1b")]
         return d
 
     @app.post("/api/v1/radio/arm")
@@ -449,7 +449,10 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         return await asyncio.to_thread(gw.voice.create, station, data, origin="web", author=u["name"])
 
     @app.get("/api/v1/voice/{vid}/audio")
-    async def voice_audio(vid: str, _=Depends(viewer)):
+    async def voice_audio(vid: str, format: str = Query("", pattern="^(|wav)$"), _=Depends(viewer)):
+        if format == "wav":
+            return Response(await asyncio.to_thread(gw.voice.wav, vid), media_type="audio/wav",
+                            headers={"Content-Disposition": f'attachment; filename="voice-{_safe(vid)}.wav"'})
         data, ctype = gw.voice.audio(vid)
         return Response(data, media_type=ctype, headers={"Cache-Control": "private, max-age=3600"})
 

@@ -167,7 +167,36 @@ class TelegramService:
         f = self.cfg.field
         return bool(f.station) and station.upper() != f.station and not f.forward_others
 
+    def _rx_blocked(self, row: dict) -> str:
+        """rsp1b backend: the standalone receiver's forwarding rules (m17link_sdr bridge), "" = may be forwarded."""
+        if not self.cfg.rx_only:
+            return ""
+        s = self.cfg.radio.rsp1b
+        ev = row.get("evidence") or {}
+        if isinstance(ev, str):
+            ev = json.loads(ev or "{}")
+        if row.get("simulated") and not self.api.simulated:
+            return "not_from_the_air"
+        if row["station_id"].upper() not in s.allowed_sources:
+            return "source_not_allowed"
+        if s.allowed_destinations and str(ev.get("dst") or "").upper() not in s.allowed_destinations:
+            return "destination_not_allowed"
+        if s.allowed_can and ev.get("can") not in s.allowed_can:
+            return "can_not_allowed"
+        return ""
+
+    def _filtered(self, row: dict) -> bool:
+        why = self._rx_blocked(row)
+        if why:
+            self.counters[f"filtered_{why}"] = self.counters.get(f"filtered_{why}", 0) + 1
+        return bool(why)
+
+    def location_allowed(self, station: str) -> bool:
+        return not self.cfg.rx_only or station.upper() in [s.strip().upper() for s in self.cfg.location.telegram_sources]
+
     def chats_for_station(self, station: str, what: str) -> list[int]:
+        if what == "location" and not self.location_allowed(station):
+            return []
         if self._other_station(station):
             self.counters["other_station_not_forwarded"] += 1
             return []
@@ -178,6 +207,8 @@ class TelegramService:
                 continue
             if r.stations and station.upper() not in [s.upper() for s in r.stations]:
                 continue
+            if what == "location" and self.cfg.rx_only and r.chat_id <= 0:
+                continue                      # rsp1b: positions go to private chats only (a group id is negative)
             out.append(r.chat_id)
         return out
 
@@ -414,7 +445,8 @@ class TelegramService:
             return
         r = rows[0]
         st = self.gw.stations.get(r["station_id"])
-        if not self.cfg.location.sharing_enabled or (st and not st["allow_location"]):
+        if not self.cfg.location.sharing_enabled or (st and not st["allow_location"]) \
+                or not self.location_allowed(r["station_id"]) or (self.cfg.rx_only and chat <= 0):
             self.enqueue(chat, "text", "Location sharing is disabled. / שיתוף מיקום כבוי.")
             return
         p = r["position"]
@@ -437,6 +469,8 @@ class TelegramService:
     def forward_message(self, m: dict) -> None:
         if m["origin"] != "radio":
             return                                     # loop prevention
+        if self._filtered(m):
+            return
         st = self.gw.stations.get(m["station_id"])
         if st and not st["allow_telegram"]:
             return
@@ -446,7 +480,7 @@ class TelegramService:
             self.enqueue(chat, "text", f"📻 {name} ({m['station_id']}){sim}:\n{m['text']}", ref=m["id"])
 
     def forward_voice(self, v: dict) -> None:
-        if v["origin"] != "radio":
+        if v["origin"] != "radio" or (self.cfg.rx_only and not self.cfg.radio.rsp1b.voice_telegram) or self._filtered(v):
             return
         st = self.gw.stations.get(v["station_id"])
         if st and not st["allow_telegram"]:

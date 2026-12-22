@@ -169,10 +169,12 @@ class VoiceAssembler:
     Unlike concatenating every stream event's payload, frames are placed by their frame number, so a lost frame
     keeps its 40 ms slot, a repeated frame is counted once, and an untrusted frame is kept apart."""
 
-    def __init__(self, on_stream=None, gap_s: float = 0.6, clock=None):
+    def __init__(self, on_stream=None, gap_s: float = 0.6, clock=None, *, on_start=None, max_s: float | None = None):
         from .decoder import lsf_fields
         self._lsf_fields = lsf_fields
         self.on_stream = on_stream
+        self.on_start = on_start              # called with the VoiceStream when a call begins (its first CRC-valid LSF)
+        self.max_s = max_s                    # a call is closed at this length ("max_length"): bounded memory
         self.gap_s = gap_s
         # time base: the receiver's own sample clock (signal time, s) unless a wall clock is given; offline
         # replay then behaves exactly like live reception
@@ -207,6 +209,8 @@ class VoiceAssembler:
                 if self.cur is None:
                     self.cur = VoiceStream(f["src"], f["dst"], 3200 if f["data_type"] == DT_VOICE_3200 else 1600,
                                            f["can"], time.time())
+                    if self.on_start:
+                        self.on_start(self.cur)
                 self._last = now
         elif ev == "stream" and self.cur is not None:
             s = self.cur
@@ -230,6 +234,8 @@ class VoiceAssembler:
             if d.get("eos") and d.get("trusted"):
                 s.eos_seen = True
                 self._close("eos")
+            elif self.max_s and s.span * FRAME_S >= self.max_s:
+                self._close("max_length")
         elif ev == "eot" and self.cur is not None:
             self._close("eot")
         elif ev == "lost" and self.cur is not None:

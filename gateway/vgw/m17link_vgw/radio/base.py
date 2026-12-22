@@ -50,6 +50,7 @@ class Capabilities:
     reliable_reason: str = ""        # why it is "none" (shown by GET /api/v1/reliable)
     reconnect: bool = True
     simulated: bool = False
+    rx_only: bool = False            # no transmit path exists at all: the UI and the API refuse composing and arming
 
     def to_dict(self) -> dict:
         d = asdict(self)

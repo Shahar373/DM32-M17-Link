@@ -93,6 +93,7 @@ export const en = {
   'voice.none': 'No voice messages.', 'voice.play': 'Play', 'voice.pause': 'Pause', 'voice.noAudio': 'No audio stored',
   'voice.waveform': 'Waveform', 'voice.noWave': 'no waveform', 'voice.fromTelegram': 'from Telegram', 'voice.queue': 'Outgoing queue',
   'voice.queueEmpty': 'Nothing waiting.', 'voice.conversion': 'Conversion', 'voice.mode': 'Mode', 'voice.maxLen': 'Max length',
+  'rxo.banner': 'Receive only: this gateway has no transmitter. Nothing can be sent over the radio.', 'voice.wav': 'Download WAV',
   'voice.record': 'Record or upload', 'voice.to': 'To station', 'voice.chooseStation': 'Choose a station…',
   'voice.insecure': 'The microphone needs a secure connection (HTTPS or localhost). Upload an audio file instead.',
   'voice.unsupported': 'This browser cannot record audio. Upload an audio file instead.',

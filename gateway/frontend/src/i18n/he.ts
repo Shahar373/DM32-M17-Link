@@ -84,6 +84,7 @@ export const he: Record<Key, string> = {
   'voice.none': 'אין הודעות קוליות.', 'voice.play': 'ניגון', 'voice.pause': 'השהיה', 'voice.noAudio': 'לא נשמר שמע',
   'voice.waveform': 'צורת גל', 'voice.noWave': 'אין צורת גל', 'voice.fromTelegram': 'מטלגרם', 'voice.queue': 'תור יוצא',
   'voice.queueEmpty': 'אין פריטים ממתינים.', 'voice.conversion': 'המרה', 'voice.mode': 'מצב', 'voice.maxLen': 'אורך מרבי',
+  'rxo.banner': 'קליטה בלבד: לשער הזה אין משדר. אי אפשר לשלוח דבר ברדיו.', 'voice.wav': 'הורדת WAV',
   'voice.record': 'הקלטה או העלאה', 'voice.to': 'לתחנה', 'voice.chooseStation': 'בחרו תחנה…',
   'voice.insecure': 'המיקרופון דורש חיבור מאובטח (HTTPS או localhost). אפשר להעלות קובץ שמע במקום.',
   'voice.unsupported': 'הדפדפן אינו תומך בהקלטה. אפשר להעלות קובץ שמע במקום.',

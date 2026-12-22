@@ -89,6 +89,7 @@ export default function Radio() {
                 <dt>{t('radio.txCheck')}</dt><dd>{d.tx_check.allowed ? <Chip tone="ok">{t('tx.allowed')}</Chip> : <Chip tone="bad">{d.tx_check.reason}</Chip>}</dd>
                 {d.tx_check.detail && <><dt>{t('c.detail')}</dt><dd className="text-muted"><bdi>{d.tx_check.detail}</bdi></dd></>}
               </dl>
+              {cap('rx_only') ? <p className="mt-3 text-xs text-warn" data-testid="radio-rx-only">{t('rxo.banner')}</p> : (<>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {gate?.armed ? (
                   <ActionButton className="btn-sm" onClick={() => run(() => api.post('/radio/disarm').then(after), 'radio.disarmed')} data-testid="disarm">{t('radio.disarm')}</ActionButton>
@@ -99,10 +100,11 @@ export default function Radio() {
                   onChange={(on) => run(() => api.post(`/radio/inhibit?on=${on}`).then(after), on ? 'radio.inhibited' : 'radio.uninhibited')} id="inhibit" />
               </div>
               <p className="mt-2 text-[11px] text-faint">{t('radio.inhibitNote')}{cap('tx_inhibit') ? '' : ` ${t('radio.noDeviceInhibit')}`}</p>
+              </>)}
             </Card>
           </div>
 
-          <AutonomyCard />
+          {!cap('rx_only') && <AutonomyCard />}
 
           <div className="grid gap-3 lg:grid-cols-2">
             <Dm32Card />

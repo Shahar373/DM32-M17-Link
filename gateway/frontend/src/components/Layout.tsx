@@ -113,6 +113,8 @@ function BottomNav() {
 }
 
 export function Layout({ children }: { children: ReactNode }) {
+  const rxOnly = !!useLive().status?.radio.rx_only;
+  const { t } = usePrefs();
   const loc = useLocation();
   const full = loc.pathname === '/map';
   return (
@@ -122,6 +124,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <StatusBar />
         <AutonomyBanner />
         <HeldBanner />
+        {rxOnly && <p className="border-b border-warn/40 bg-warn/10 px-3 py-1.5 text-xs text-warn" data-testid="rx-only-banner">{t('rxo.banner')}</p>}
         <main className={cls('min-w-0 flex-1', full ? 'flex flex-col' : 'px-3 pb-24 pt-3 md:px-5 md:pb-8 md:pt-4')} id="main">
           {children}
         </main>

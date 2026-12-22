@@ -236,3 +236,35 @@ def test_decoder_at_pluto_rates():
         d.feed(synth.scene([{"kind": "sms", "text": "בדיקת פלוטו"}], rate, OFF, gap_s=0.2))
         d.flush()
         assert [m.text for m in out] == ["בדיקת פלוטו"], rate
+
+
+class _NoGetKwargs:
+    """Debian 13's SoapySDRKwargs: a mapping (keys, getitem) without ``get``."""
+
+    def __init__(self, d):
+        self._d = d
+
+    def keys(self):
+        return self._d.keys()
+
+    def __getitem__(self, k):
+        return self._d[k]
+
+
+@pytest.mark.parametrize("hardware_info", [False, True])
+def test_enumeration_result_without_get_does_not_break_open(monkeypatch, hardware_info):
+    from m17link_sdr import sources
+    mod = fake_soapy(np.zeros(16, np.complex64))
+    monkeypatch.setitem(sys.modules, "SoapySDR", mod)
+    monkeypatch.setattr(mod.Device, "enumerate",
+                        staticmethod(lambda *a, **k: [_NoGetKwargs({"driver": "sdrplay", "serial": "S123"})]))
+    if hardware_info:
+        monkeypatch.setattr(mod.Device, "getHardwareInfo", lambda self: _NoGetKwargs({"origin": "x"}))
+    else:
+        monkeypatch.delattr(mod.Device, "getHardwareInfo")
+    src = sources.SoapySource("driver=sdrplay", rate=1_000_000, centre_hz=433_425_000)
+    src.open()
+    try:
+        assert src.serial == "S123"
+    finally:
+        src.close()

@@ -524,7 +524,9 @@ class SoapySource(IqSource):
         self.centre_hz = dev.getFrequency(SOAPY_SDR_RX, 0)
         hw = dev.getHardwareInfo() if hasattr(dev, "getHardwareInfo") else {}
         self.device = dev.getHardwareKey() if hasattr(dev, "getHardwareKey") else self.args
-        self.serial = str(dict(hw).get("serial", found[0].get("serial", "")) if hw else found[0].get("serial", ""))
+        # Debian's SoapySDRKwargs is a mapping without get(): copy into a dict first
+        found_serial = dict(found[0]).get("serial", "")
+        self.serial = str(dict(hw).get("serial", found_serial) if hw else found_serial)
         self._buf = np.empty(self.block, dtype=np.complex64)
 
     def read(self, timeout: float = 1.0) -> Block | None:

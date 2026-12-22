@@ -123,6 +123,8 @@ class MessageService:
     # ---- outbound ---------------------------------------------------------------------------------------------
     def create(self, station: str, text: str, *, origin: str, author: str = "", idempotency_key: str | None = None,
                tg_chat_id: int | None = None, tg_message_id: int | None = None, priority: str = "normal") -> dict:
+        if self.cfg.rx_only:
+            raise MessageError("rx_only", "this gateway is receive-only: nothing can be transmitted", 409)
         if priority not in PRIORITIES:
             raise MessageError("bad_priority", f"priority must be one of {', '.join(PRIORITIES)}", 422)
         try:
@@ -238,7 +240,7 @@ class MessageService:
                                     "text": text, "state": RECEIVED, "created_at": f.rx_time, "updated_at": now,
                                     "dedup_key": key, "rssi_dbm": f.signal.rssi_dbm, "snr_db": f.signal.snr_db,
                                     "evidence": json.dumps({"rx": f.signal.to_dict(), "raw_id": f.raw_id,
-                                                            "dst": f.dst}),
+                                                            "dst": f.dst, "can": f.can}),
                                     "simulated": int(f.simulated)})
         self._log(mid, RECEIVED, f.dst)
         self.counters["received"] += 1
@@ -256,7 +258,7 @@ class MessageService:
 
     def _answer(self, f: RxFrame, duplicate: bool) -> None:
         """Receiver role: schedule the receipt for a VD text addressed to the gateway (core/reliable.py)."""
-        if self.reliable is not None and f.ackreq:
+        if self.reliable is not None and f.ackreq and not self.cfg.rx_only:
             try:
                 self.reliable.responder.respond(f, duplicate)
             except Exception as e:  # noqa: BLE001

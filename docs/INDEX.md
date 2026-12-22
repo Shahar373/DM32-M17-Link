@@ -76,6 +76,8 @@ core and Studio: [ARCHITECTURE](architecture/ARCHITECTURE.md) · [TX_AUTHORIZATI
 
 ## Release and hardware
 
+- [Receive-only RSP1B gateway on the Pi](../gateway/docs/hardware/RSP1B_RX_ONLY.md)
+
 [HARDWARE_VALIDATION_MATRIX](release/HARDWARE_VALIDATION_MATRIX.md) · [RELEASE_CHECKLIST](release/RELEASE_CHECKLIST.md) ·
 [READINESS_MATRIX](release/READINESS_MATRIX.md) · [HARDWARE_PROFILE](hardware/HARDWARE_PROFILE.md) ·
 [RECOVERY](hardware/RECOVERY.md)

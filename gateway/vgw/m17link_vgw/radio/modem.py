@@ -320,7 +320,7 @@ class M17Demodulator:
                  label: str = "LIVE", frequency_hz: float | None = None, simulated: bool = False,
                  conceal: str = "repeat_then_mute", receiver: str = "baseline",
                  on_fallback: Callable[[dict], None] | None = None, floor_estimator: str = "default",
-                 vd_repeats: str = "suppress"):
+                 vd_repeats: str = "suppress", max_call_s: float | None = None):
         if receiver not in RECEIVERS:
             raise ValueError(f"receiver must be one of {RECEIVERS}, not {receiver!r}")
         self.on_frame = on_frame
@@ -339,6 +339,9 @@ class M17Demodulator:
         self._lsf: dict | None = None
         self._stream: _Stream | None = None
         self.voice_streams = 0
+        self.max_call_s = max_call_s
+        self.call: dict | None = None                 # the voice call being received now (modem receiver only)
+        self.last_call: dict | None = None
         self.blanked_samples = 0
         self._last_feed: float | None = None          # wall time of the last IQ block (legacy channel age)
         # the received station's carrier offset from the channel, per good frame: with the AFC this is the applied
@@ -375,7 +378,8 @@ class M17Demodulator:
                     extra |= self._reliable_kw(parts["ModemReceiver"])
                     self.rx = parts["ModemReceiver"](rate, offset_hz, **self._kw, **extra)
                     self.voice = parts["VoiceAssembler"](on_stream=self._voice_done,
-                                                         clock=lambda: self.rx.n_out / self.rx.rate)
+                                                         clock=lambda: self.rx.n_out / self.rx.rate,
+                                                         on_start=self._call_start, max_s=max_call_s)
                     self.activity = parts["ActivityDetector"](rate).attach(self.rx)
                     self.dec = self.rx
                 except Exception as e:  # noqa: BLE001 - any failure falls back
@@ -531,9 +535,15 @@ class M17Demodulator:
         self._legacy_voice(d)
 
     # voice, SDR path (G3) -----------------------------------------------------------------------------------------
+    def _call_start(self, s) -> None:
+        self.call = {"src": s.src, "dst": s.dst, "can": s.can, "mode": s.mode, "started": s.started_wall}
+
     def _voice_done(self, s) -> None:
         codec, fill = s.codec_bytes(self.conceal)
         st = s.stats()
+        self.last_call = (self.call or {}) | {"ended": time.time(), "duration_s": st["duration_s"],
+                                              "end_reason": st["end_reason"]}
+        self.call = None
         self.voice_stats.append(st)
         self.voice_streams += 1
         sig = self._sig(None, None)
@@ -566,7 +576,7 @@ class M17Demodulator:
                 s.data += pay[8:16]
             s.count += 1
             s.last = now
-            if d.get("eos"):
+            if d.get("eos") or (self.max_call_s and s.count * 0.04 >= self.max_call_s):
                 self._close_stream()
         elif ev in ("eot", "lost") and self._stream is not None:
             self._close_stream()
@@ -604,6 +614,14 @@ class M17Demodulator:
         s = self._stream
         if s is not None and time.time() - s.last > STREAM_GAP_S:
             self._close_stream()
+
+    def discontinuity(self, why: str = "gap") -> None:
+        """The source lost samples or restarted: never stitch a frame across the hole. A voice call goes on (the
+        missing frame numbers are counted by the assembler), unless it times out."""
+        if self.rx is not None:
+            self.rx.discontinuity(why)
+        else:
+            self.dec.discontinuity(why)
 
     def blank(self, n: int) -> None:
         """Half duplex: while our own transmitter is on, the receiver gets silence instead of our own signal. The

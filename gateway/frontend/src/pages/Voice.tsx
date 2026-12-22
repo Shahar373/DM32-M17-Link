@@ -3,7 +3,7 @@
 // upload to a station, the outgoing queue with cancel/retry, and the conversion chain (ffmpeg, Codec 2) status.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, API } from '../api/client';
-import { useResource, useTick } from '../api/live';
+import { useLive, useResource, useTick } from '../api/live';
 import type { Station, VoiceInfo, VoiceItem } from '../api/types';
 import { usePrefs } from '../lib/prefs';
 import { useAuth } from '../lib/auth';
@@ -18,6 +18,7 @@ type Tab = 'in' | 'out';
 
 export default function Voice() {
   const { t } = usePrefs();
+  const rxOnly = !!useLive().status?.radio.rx_only;
   useTick(15000);
   const v = useResource<{ items: VoiceItem[]; info: VoiceInfo }>('/voice', { events: ['voice.'], debounce: 250 });
   const [tab, setTab] = useState<Tab>('in');
@@ -66,7 +67,7 @@ export default function Voice() {
           </Card>
         </div>
         <div className="space-y-3">
-          <Recorder info={info} onSent={v.reload} />
+          {!rxOnly && <Recorder info={info} onSent={v.reload} />}
           <Card title={t('voice.queue')}>
             {queue.length === 0 ? <Empty>{t('voice.queueEmpty')}</Empty> : (
               <ul className="space-y-1.5 text-[13px]" data-testid="voice-queue">
@@ -124,6 +125,7 @@ function VoiceRow({ item, playing, progress, onPlay, onChanged }: { item: VoiceI
             : <div className="h-8 rounded bg-panel2 text-center text-[11px] leading-8 text-faint">{t('voice.noWave')}</div>}
         </div>
         <span className="num w-10 shrink-0 text-end text-[12px] text-muted" dir="ltr">{fmtClock(item.duration_s)}</span>
+        {item.has_audio && <a className="btn btn-sm shrink-0" href={`${API}/voice/${item.id}/audio?format=wav`} download data-testid="voice-wav">{t('voice.wav')}</a>}
       </div>
       {item.loss && (
         <p className="mt-1 text-[11px] text-muted" data-testid="voice-loss" data-valid={item.loss.metadata_valid ? '1' : '0'}>
