@@ -3,6 +3,7 @@
 import { t, setLang, getLang, fmtAgo, fmtDuration } from "./i18n.js";
 import * as G from "./geo.js";
 import { classify, onMap, ORDER } from "./status.js";
+import { createLayers } from "./layers.js";
 
 const UI_TOKEN = document.querySelector('meta[name="m17map-ui"]').content;
 const $ = (s) => document.querySelector(s);
@@ -56,8 +57,8 @@ const selTrailLayer = L.layerGroup().addTo(map);
 const gridLayer = L.layerGroup();
 const measureLayer = L.layerGroup().addTo(map);
 const refLayer = L.layerGroup().addTo(map);
-let tileLayer = null, baseLayer = null;
-const TRANSPARENT = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+const layers = createLayers(map, () => S.info);
+window.__m17map.layers = layers;
 new ResizeObserver(() => map.invalidateSize({ pan: false })).observe(document.getElementById("map"));
 const markers = new Map(); // id -> { m, key, status, latlng }
 
@@ -152,50 +153,6 @@ function onMarkerClick(id) {
   select(id, false);
 }
 
-// ---- tiles -------------------------------------------------------------------------------------------------
-function setMapSource(id) {
-  const info = S.info;
-  if (tileLayer) map.removeLayer(tileLayer);
-  if (baseLayer) map.removeLayer(baseLayer);
-  tileLayer = baseLayer = null;
-  const src = info.maps.find((m) => m.id === id && m.available);
-  const online = info.online_sources.find((m) => m.id === id);
-  const pill = $("#offline-pill");
-  if (src) {
-    const url = `/tiles/${src.id}/{z}/{x}/{y}.${src.format}`;
-    const partial = src.full_zoom != null && src.full_zoom < src.maxzoom;
-    if (partial) {
-      // whole-world zooms of the same file under the detailed area: outside the detailed coverage the map stays
-      // readable (coarser) instead of blank
-      baseLayer = L.tileLayer(url, { maxZoom: 18, maxNativeZoom: src.full_zoom, minNativeZoom: src.minzoom,
-        errorTileUrl: "/static/missing-tile.svg" }).addTo(map);
-    }
-    tileLayer = L.tileLayer(url, {
-      minZoom: 0, maxZoom: 18, maxNativeZoom: src.maxzoom, minNativeZoom: src.minzoom, attribution: esc(src.attribution),
-      errorTileUrl: partial ? TRANSPARENT : "/static/missing-tile.svg", keepBuffer: 2, updateWhenIdle: false,
-    }).addTo(map);
-    pill.className = "pill ok"; pill.textContent = t("offline_ok"); pill.title = `${src.name} · z${src.minzoom}-${src.maxzoom} · ${src.tile_count} tiles`;
-  } else if (online) {
-    tileLayer = L.tileLayer(online.url, { maxZoom: online.maxzoom || 19, attribution: esc(online.attribution) }).addTo(map);
-    pill.className = "pill warn"; pill.textContent = "ONLINE"; pill.title = online.url;
-  } else {
-    pill.className = "pill bad"; pill.textContent = t("no_map");
-  }
-  tileLayer?.bringToBack(); baseLayer?.bringToBack();
-  localStorage.setItem("m17map.source", id || "");
-}
-function fillSources() {
-  const sel = $("#map-source");
-  const items = S.info.maps.filter((m) => m.available).map((m) => [m.id, m.name || m.id])
-    .concat(S.info.online_sources.map((m) => [m.id, `${m.name || m.id} (online)`]));
-  sel.innerHTML = items.map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join("");
-  const want = params.get("map") || localStorage.getItem("m17map.source") || S.info.default_map;
-  const pick = items.find(([id]) => id === want)?.[0] ?? S.info.default_map ?? items[0]?.[0];
-  if (pick) sel.value = pick;
-  setMapSource(pick);
-}
-$("#map-source").addEventListener("change", (e) => setMapSource(e.target.value));
-
 // ---- live connection ---------------------------------------------------------------------------------------
 let ws = null, wsRetry = 0;
 function connect() {
@@ -261,6 +218,8 @@ function onDelta(m) {
   }
   if (S.mode === "live") flushMarkers();
   S.summary = m.summary;
+  const selT = S.views.get(S.sel)?.position?.time_t;
+  if (S.sel && S.mode === "live" && selT !== S.selTrailT) loadSelTrail(S.sel);
   const acc = m.summary?.counters?.accepted ?? 0;
   if (S.lastAccepted != null && now > S.lastAcceptedAt) S.evRate = 0.7 * S.evRate + 0.3 * ((acc - S.lastAccepted) / (now - S.lastAcceptedAt));
   S.lastAccepted = acc; S.lastAcceptedAt = now;
@@ -307,21 +266,64 @@ function drawTrails() {
   }
 }
 
-async function loadSelTrail(id) {
+// The selected station's track: stored history when the server keeps it, else what this page has seen.
+function selTrack() {
+  if (!S.sel) return { points: [], stored: false };
+  if (S.mode === "live" && S.selTrail?.length) return { points: S.selTrail.map((p) => ({ t: p[1], lat: p[2], lon: p[3] })), stored: true };
+  const src = S.mode === "replay" && S.replay ? S.replay.trails : S.trailPts;
+  return { points: (src.get(S.sel) || []).map((p) => ({ t: p[2], lat: p[0], lon: p[1] })), stored: false };
+}
+const BREADCRUMB_MAX = 500;
+function drawSelTrail() {
   selTrailLayer.clearLayers();
-  S.selTrail = null;
+  if (!S.sel || !S.trails) return;
+  const pts = selTrack().points.slice(-BREADCRUMB_MAX);
+  if (pts.length < 2) return;
+  const ll = G.unwrap(pts.map((p) => [p.lat, p.lon]));
+  L.polyline(ll, { color: "#fff", weight: 7, opacity: 0.8, interactive: false }).addTo(selTrailLayer);
+  L.polyline(ll, { color: "#1d6fd8", weight: 4, opacity: 1, interactive: false, className: "crumb-line" }).addTo(selTrailLayer);
+  ll.forEach((p, i) => {
+    if (i === ll.length - 1) return; // the station's own marker is the newest point
+    L.circleMarker(p, { radius: i === 0 ? 6 : 4, color: "#1d6fd8", weight: 2, fillColor: "#fff", fillOpacity: 1, className: "crumb" })
+      .bindTooltip(iso(new Date(pts[i].t * 1000).toISOString().slice(11, 19) + "Z")).addTo(selTrailLayer);
+  });
+}
+async function loadSelTrail(id) {
+  if (S.selTrailId !== id) { S.selTrail = null; S.selTrailId = id; }
+  S.selTrailT = S.views.get(id)?.position?.time_t;
+  drawSelTrail();
   if (!id || S.mode !== "live") return;
   try {
-    const r = await api(`/api/v1/history?station_id=${encodeURIComponent(id)}&simplify_m=2`);
+    const r = await api(`/api/v1/history?station_id=${encodeURIComponent(id)}`);
     if (S.sel !== id) return;
     S.selTrail = r.points;
-    if (r.points.length >= 2) {
-      L.polyline(G.unwrap(r.points.map((p) => [p[2], p[3]])), { renderer: canvas, color: "#3fb6ff", weight: 4, opacity: 0.45,
-        interactive: false }).addTo(selTrailLayer);
-    }
+    drawSelTrail();
     renderDetails();
   } catch { /* history unavailable */ }
 }
+// real overlays cover the map on narrow screens: keep fitted points out from under them
+function fitPadding() {
+  const d = $("#details");
+  const covers = !d.hidden && getComputedStyle(d).position === "absolute";
+  return { paddingTopLeft: [70, 60], paddingBottomRight: [90, covers ? d.offsetHeight + 20 : 50] };
+}
+function fitTrack() {
+  if (!S.sel) { toast(t("select_first")); return; }
+  const pts = selTrack().points.map((p) => [p.lat, p.lon]);
+  const v = drawView(S.sel);
+  if (v?.position) pts.push([v.position.lat, v.position.lon]);
+  if (!pts.length) return;
+  S.follow = false; $("#t-follow").classList.remove("on");
+  map.fitBounds(G.unwrap(pts), { ...fitPadding(), maxZoom: 17 });
+}
+// What kind of data the operator is looking at. "Recorded": replayed or imported from a file, never live.
+function dataKind(v, st) {
+  if (v.simulation) return "sim";
+  if (S.mode === "replay" || v.last_source === "file-replay") return "recorded";
+  if (st === "no_fix") return "nofix";
+  return st === "current" || st === "recent" ? "live" : "stale";
+}
+const KIND_LABEL = { sim: "mode_sim", recorded: "mode_recorded", live: "mode_live", stale: "mode_stale", nofix: "f_nofix" };
 
 // ---- list --------------------------------------------------------------------------------------------------
 const rows = new Map();
@@ -357,7 +359,7 @@ function rowHtml(e, now) {
   const sig = lq?.rssi_dbm != null ? `<span title="RSSI"><svg><use href="#i-signal"/></svg>${ltr(Math.round(lq.rssi_dbm) + " dBm")}</span>` : "";
   const dist = e.dist != null ? `<span title="${esc(t("distance_ref"))}">${ltr(G.fmtDistance(e.dist, { km: t("km"), m: t("m") }))}</span>` : "";
   return `<span class="sdot ${e.st}" title="${esc(t(e.st))}"></span>` +
-    `<span class="call">${ltr(v.callsign || v.station_id)}${v.favorite ? '<svg class="fav"><use href="#i-star"/></svg>' : ""}${v.simulation ? `<span class="tag">${esc(t("sim_tag"))}</span>` : ""}</span>` +
+    `<span class="call">${ltr(v.callsign || v.station_id)}${v.favorite ? '<svg class="fav"><use href="#i-star"/></svg>' : ""}${v.simulation ? `<span class="tag">${esc(t("sim_tag"))}</span>` : dataKind(v, e.st) === "recorded" ? `<span class="tag rec">${esc(t("rec_tag"))}</span>` : ""}</span>` +
     `<span class="meta">${esc(heard)}</span>` +
     `<span class="name">${esc(v.display_name || t(e.st))}</span>` +
     `<span class="meta2">${dist}${sig}${batt}${gps}</span>`;
@@ -411,62 +413,81 @@ function renderDetails() {
   const NA = `<span style="opacity:.5">${t("unavailable")}</span>`;
   const n = (x, d = 0, u = "") => (x == null ? NA : ltr(`${Number(x).toFixed(d)}${u ? " " + u : ""}`));
   const time = (tt) => (tt == null ? NA : `${ltr(new Date(tt * 1000).toISOString().replace("T", " ").slice(0, 19) + "Z")}<br><small>${esc(fmtAgo(now - tt))}</small>`);
+  const dist = (d) => G.fmtDistance(d, { km: t("km"), m: t("m") });
+  const kind = dataKind(v, st);
   let warn = "";
   if (st === "stale" || st === "old") warn = `<div class="big-warn stale">${esc(t(st))}: ${esc(t("fix_age"))} ${ltr(fmtDuration(age))}</div>`;
   if (st === "no_fix") warn = `<div class="big-warn no_fix">${esc(t("no_fix_d"))}</div>`;
   if (v.simulation) warn += `<div class="big-warn sim">${esc(t("sim_banner"))}</div>`;
+  const tile = (k, val, cls = "") => `<div class="tile ${cls}"><span>${esc(t(k))}</span><b>${val}</b></div>`;
+  // headline figures: only what the station actually reported
+  const tiles = [
+    tile("fix_age", age == null ? NA : ltr(fmtDuration(age)), st === "stale" || st === "old" ? "warn" : ""),
+    p?.speed != null ? tile("speed", n(p.speed, 1, t("kmh"))) : "",
+    p?.heading != null ? tile("heading", ltr(p.heading.toFixed(0) + "°")) : "",
+    p?.alt != null ? tile("altitude", n(p.alt, 0, t("m"))) : "",
+    v.battery_percent != null ? tile("battery", n(v.battery_percent, 0, "%")) : "",
+  ].join("");
   const refInfo = S.ref && p ? (() => {
     const d = G.distance(S.ref.lat, S.ref.lon, p.lat, p.lon), b = G.bearing(S.ref.lat, S.ref.lon, p.lat, p.lon);
-    return kv("distance_ref", ltr(`${G.fmtDistance(d, { km: t("km"), m: t("m") })} · ${b == null ? "—" : b.toFixed(1) + "°"}`));
+    return kv("distance_ref", ltr(`${dist(d)} · ${b == null ? "—" : b.toFixed(1) + "°"}`));
   })() : "";
   const rx = Object.entries(v.receivers || {}).sort((a, b) => b[1] - a[1]).map(([r, tt]) => `${ltr(r)} <small>${esc(fmtAgo(now - tt))}</small>`).join("<br>") || NA;
   const ch = Object.entries(v.channels || {}).sort((a, b) => b[1] - a[1]).map(([c, tt]) => `${ltr(c)} <small>${esc(fmtAgo(now - tt))}</small>`).join("<br>") || NA;
-  const msgs = (v.messages || []).slice().reverse().map((m) => `<div class="msg"><div class="when">${ltr(new Date(m.t * 1000).toISOString().slice(11, 19) + "Z")} · ${ltr(m.receiver_id || "")}</div><div dir="auto">${esc(m.text)}</div></div>`).join("") || `<div class="empty" style="padding:4px">${NA}</div>`;
-  const hist = S.selTrail && S.sel === id ? (() => {
-    const pts = S.selTrail;
-    if (!pts.length) return `<div class="note">${esc(v.simulation ? t("history_points", { n: 0 }) : t("history_off"))}</div>`;
-    let d = 0;
-    for (let i = 1; i < pts.length; i++) d += G.distance(pts[i - 1][2], pts[i - 1][3], pts[i][2], pts[i][3]) || 0;
-    return `<div class="kv">${kv("history", ltr(t("history_points", { n: pts.length })))}${kv("sort_heard", ltr(new Date(pts[0][1] * 1000).toISOString().slice(11, 19) + "–" + new Date(pts[pts.length - 1][1] * 1000).toISOString().slice(11, 19) + "Z"))}${kv("measure_total", ltr(G.fmtDistance(d, { km: t("km"), m: t("m") })))}</div>`;
-  })() : `<div class="note">${esc(v.simulation || S.info?.history?.real_enabled ? "…" : t("history_off"))}</div>`;
-  el.innerHTML = `
+  const msgs = (v.messages || []).slice().reverse().map((m) => `<div class="msg"><div class="when">${ltr(new Date(m.t * 1000).toISOString().slice(11, 19) + "Z")} · ${ltr(m.receiver_id || "")}</div><div dir="auto">${esc(m.text)}</div></div>`).join("");
+  const track = selTrack(), pts = track.points;
+  let total = 0;
+  const steps = pts.map((q, i) => { const d = i ? G.distance(pts[i - 1].lat, pts[i - 1].lon, q.lat, q.lon) || 0 : null; total += d || 0; return d; });
+  const historyOff = !v.simulation && S.info?.history?.real_enabled === false;
+  const rowsHtml = pts.map((q, i) => `<button type="button" class="crumb-row" data-lat="${q.lat}" data-lon="${q.lon}">${ltr(new Date(q.t * 1000).toISOString().slice(11, 19) + "Z")}<span>${ltr(G.fmtCoord(q.lat, q.lon, S.coord, 5))}</span><small>${steps[i] == null ? "" : ltr("+" + dist(steps[i]))}</small></button>`).reverse().slice(0, 50).join("");
+  const hist = (pts.length
+    ? `<div class="kv">${kv("history", ltr(t("history_points", { n: pts.length })))}${kv("measure_total", ltr(dist(total)))}</div><div class="crumbs">${rowsHtml}</div>`
+    : `<div class="note">${esc(t("history_points", { n: 0 }))}</div>`) +
+    `<div class="note">${esc(t(track.stored ? "track_stored" : historyOff ? "history_off" : "track_session"))}</div>`;
+  const linkRows = [
+    lq.rssi_dbm != null ? kv("rssi", n(lq.rssi_dbm, 1, "dBm")) : "", lq.snr_db != null ? kv("snr", n(lq.snr_db, 1, "dB")) : "",
+    lq.ber != null ? kv("ber", n(lq.ber, 4)) : "", lq.quality_percent != null ? kv("lq", n(lq.quality_percent, 0, "%")) : "",
+    v.last_receiver ? kv("receiver", ltr(v.last_receiver)) : "", kv("receivers", rx),
+    v.last_channel ? kv("channel", ltr(v.last_channel)) : "", v.last_frequency_hz ? kv("frequency", ltr((v.last_frequency_hz / 1e6).toFixed(4) + " MHz")) : "",
+    kv("channels", ch), v.last_protocol ? kv("protocol", ltr(v.last_protocol)) : "", v.last_source ? kv("source", ltr(v.last_source)) : "",
+    kv("consent", esc(v.consent_state)),
+  ].join("");
+  const btn = (bid, icon, key, cls = "", dis = false) => `<button type="button" class="text-btn ${cls}" id="${bid}" ${dis ? "disabled" : ""}><svg><use href="#i-${icon}"/></svg>${esc(t(key))}</button>`;
+  const html = `
     <div class="det-head"><span class="sdot ${st}" style="width:14px;height:14px;border-radius:50%;display:inline-block"></span>
       <div class="grow"><div class="call">${ltr(v.callsign || v.station_id)}</div><div class="disp">${esc(v.display_name || "")}</div></div>
       <button class="icon-btn ${v.favorite ? "on" : ""}" id="d-fav" title="${esc(t("favorite"))}" aria-pressed="${v.favorite}"><svg><use href="#i-star"/></svg></button>
       <button class="icon-btn" id="d-close" title="${esc(t("close"))}"><svg><use href="#i-close"/></svg></button></div>
-    <div style="padding:8px 12px 0"><span class="status-chip"><span class="sdot ${st}" style="width:10px;height:10px;border-radius:50%;display:inline-block"></span>${esc(t(st))}${age != null ? " · " + ltr(fmtDuration(age)) : ""}</span></div>
+    <div class="det-badges"><span class="kind ${kind}">${esc(t(KIND_LABEL[kind]))}</span><span class="status-chip"><span class="sdot ${st}" style="width:10px;height:10px;border-radius:50%;display:inline-block"></span>${esc(t(st))}${age != null ? " · " + ltr(fmtDuration(age)) : ""}</span></div>
     ${warn}
+    <div class="tiles">${tiles}</div>
     <div class="det-actions">
-      <button class="text-btn" id="d-center"><svg><use href="#i-fit"/></svg>${esc(t("center"))}</button>
-      <button class="text-btn ${S.follow ? "primary" : ""}" id="d-follow"><svg><use href="#i-follow"/></svg>${esc(t("follow"))}</button>
-      <button class="text-btn" id="d-copy" ${p ? "" : "disabled"}><svg><use href="#i-copy"/></svg>${esc(t("copy"))}</button>
-      <button class="text-btn" id="d-ref" ${p ? "" : "disabled"}><svg><use href="#i-ref"/></svg>${esc(t("set_ref"))}</button>
-      <button class="text-btn" id="d-measure" ${p ? "" : "disabled"}><svg><use href="#i-ruler"/></svg>${esc(t("measure_from"))}</button>
-      <button class="text-btn" id="d-merge"><svg><use href="#i-merge"/></svg>${esc(t("merge"))}</button>
-      <button class="text-btn danger" id="d-delhist"><svg><use href="#i-trash"/></svg>${esc(t("delete_history"))}</button>
+      ${btn("d-center", "fit", "center", "", !p)}${btn("d-track", "track", "fit_track", "", !p)}${btn("d-follow", "follow", "follow", S.follow ? "primary" : "", !p)}${btn("d-copy", "copy", "copy", "", !p)}
+      <details class="more" ${S.moreOpen ? "open" : ""}><summary>${esc(t("more_actions"))}</summary><div>
+        ${btn("d-ref", "ref", "set_ref", "", !p)}${btn("d-measure", "ruler", "measure_from", "", !p)}${btn("d-merge", "merge", "merge")}${btn("d-delhist", "trash", "delete_history", "danger")}
+      </div></details>
     </div>
     <div class="sect"><h3>${esc(t("position"))}</h3><div class="kv">
       ${kv("position", p ? ltr(G.fmtCoord(p.lat, p.lon, S.coord, 6)) + `<br><small>${ltr(G.maidenhead(p.lat, p.lon))}</small>` : NA)}
       ${kv("fix_time", p ? (p.fix_time_t != null ? time(p.fix_time_t) : `<span class="warn">${esc(t("fix_unknown"))}</span>`) : NA, p && p.fix_time_t == null ? "warn" : "")}
-      ${kv("fix_age", age == null ? NA : ltr(fmtDuration(age)), st === "stale" || st === "old" ? "warn" : "")}
       ${kv("pos_received", p ? time(p.received_time_t) : NA)}
       ${kv("last_heard", time(v.last_heard_t))}
-      ${kv("speed", n(p?.speed, 1, t("kmh")))}${kv("altitude", n(p?.alt, 0, t("m")))}
-      ${kv("heading", p?.heading != null ? ltr(p.heading.toFixed(0) + "°") : NA)}${kv("accuracy", n(p?.accuracy, 0, t("m")))}
+      ${p?.accuracy != null ? kv("accuracy", n(p.accuracy, 0, t("m"))) : ""}
       ${refInfo}</div></div>
-    <div class="sect"><h3>${esc(t("lq"))}</h3><div class="kv">
-      ${kv("battery", n(v.battery_percent, 0, "%"))}${kv("rssi", n(lq.rssi_dbm, 1, "dBm"))}${kv("snr", n(lq.snr_db, 1, "dB"))}
-      ${lq.ber != null ? kv("ber", n(lq.ber, 4)) : ""}${lq.quality_percent != null ? kv("lq", n(lq.quality_percent, 0, "%")) : ""}
-      ${kv("receiver", v.last_receiver ? ltr(v.last_receiver) : NA)}${kv("receivers", rx)}
-      ${kv("channel", v.last_channel ? ltr(v.last_channel) : NA)}${kv("frequency", v.last_frequency_hz ? ltr((v.last_frequency_hz / 1e6).toFixed(4) + " MHz") : NA)}
-      ${kv("channels", ch)}${kv("protocol", v.last_protocol ? ltr(v.last_protocol) : NA)}${kv("source", v.last_source ? ltr(v.last_source) : NA)}
-      ${kv("consent", esc(v.consent_state))}</div></div>
-    <div class="sect"><h3>${esc(t("messages"))}</h3>${msgs}</div>
-    <div class="sect"><h3>${esc(t("history"))}</h3>${hist}<div class="kv" style="margin-top:6px">
+    <div class="sect"><h3>${esc(t("history"))}</h3>${hist}</div>
+    ${msgs ? `<div class="sect"><h3>${esc(t("messages"))}</h3>${msgs}</div>` : ""}
+    <div class="sect"><h3>${esc(t("lq"))}</h3><div class="kv">${linkRows}</div></div>
+    <div class="sect"><div class="kv">
       ${kv("reports", ltr(v.counters?.reports ?? 0))}${kv("duplicates", ltr(v.counters?.duplicates ?? 0))}${kv("late", ltr(v.counters?.late ?? 0))}${kv("restarts", ltr(v.counters?.restarts ?? 0))}
       ${kv("station_id", ltr(v.station_id))}${v.callsign_history?.length ? kv("callsign_history", ltr(v.callsign_history.join(", "))) : ""}</div></div>`;
+  if (html === S.detailsHtml) return;
+  S.detailsHtml = html;
+  el.innerHTML = html;
+  el.querySelector("details.more").ontoggle = (e) => (S.moreOpen = e.target.open);
+  el.querySelectorAll(".crumb-row").forEach((b) => (b.onclick = () => { S.follow = false; $("#t-follow").classList.remove("on"); map.panTo([+b.dataset.lat, +b.dataset.lon]); }));
+  $("#d-track").onclick = fitTrack;
   $("#d-close").onclick = closeDetails;
-  $("#d-center").onclick = () => p && map.setView([p.lat, p.lon], Math.max(map.getZoom(), 13));
+  $("#d-center").onclick = () => p && map.setView([p.lat, p.lon], Math.max(map.getZoom(), 15));
   $("#d-follow").onclick = () => { S.follow = !S.follow; $("#t-follow").classList.toggle("on", S.follow); followSel(); renderDetails(); };
   $("#d-copy").onclick = () => p && copy(G.fmtCoord(p.lat, p.lon, S.coord, 6));
   $("#d-ref").onclick = () => p && setRef({ lat: p.lat, lon: p.lon });
@@ -487,10 +508,10 @@ function renderDetails() {
   $("#d-delhist").onclick = async () => {
     if (!confirm(t("s_delete_one", { s: v.callsign || id }))) return;
     await api(`/api/v1/history?station_id=${encodeURIComponent(id)}&confirm=true`, { method: "DELETE" });
-    S.trailPts.delete(id); loadSelTrail(id); drawTrails();
+    S.trailPts.delete(id); S.selTrail = null; loadSelTrail(id); drawTrails(); renderDetails();
   };
 }
-function closeDetails() { S.sel = null; S.follow = false; $("#t-follow").classList.remove("on"); selTrailLayer.clearLayers(); renderDetails(); refreshMarkers(); renderList(); }
+function closeDetails() { S.sel = null; S.detailsHtml = null; S.selTrail = null; S.selTrailId = null; S.follow = false; $("#t-follow").classList.remove("on"); selTrailLayer.clearLayers(); renderDetails(); refreshMarkers(); renderList(); }
 
 function select(id, center) {
   const prev = S.sel;
@@ -519,7 +540,7 @@ function fitAll() {
     if (v?.position && onMap(classify(v, drawNow(), S.thr)[0])) pts.push([v.position.lat, v.position.lon]);
   }
   if (pts.length === 1) map.setView(pts[0], 13);
-  else if (pts.length) map.fitBounds(pts, { padding: [50, 50], maxZoom: 15 });
+  else if (pts.length) map.fitBounds(pts, { ...fitPadding(), maxZoom: 15 });
   else if (S.info?.maps?.length) {
     const m = S.info.maps.find((x) => x.id === $("#map-source").value);
     if (m?.center) map.setView([m.center[1], m.center[0]], m.center[2] || 7);
@@ -529,10 +550,10 @@ function fitAll() {
 // ---- top bar / bottom bar ---------------------------------------------------------------------------------
 function renderBars() {
   const now = nowS();
-  let active = 0, gps = 0;
+  let active = 0, fresh = 0, gps = 0; // fresh: active and not replayed from a file
   for (const v of S.views.values()) {
     const [st] = classify(v, now, S.thr);
-    if (st === "current" || st === "recent") active++;
+    if (st === "current" || st === "recent") { active++; if (v.last_source !== "file-replay") fresh++; }
     if (v.position && onMap(st)) gps++;
   }
   $("#st-active").textContent = active;
@@ -542,8 +563,10 @@ function renderBars() {
   $("#st-last").textContent = S.lastDelta ? fmtAgo(now - S.lastDelta) : t("unavailable");
   const anySim = [...S.views.values()].some((v) => v.simulation) || S.simState === "running" || S.simState === "paused";
   const badge = $("#mode-badge");
-  badge.className = `mode-badge ${S.mode === "replay" ? "replay" : "live"}`;
-  badge.textContent = t(S.mode === "replay" ? "mode_replay" : "mode_live");
+  // "Live" is claimed only while the page is connected and at least one station is fresh.
+  const bm = S.mode === "replay" ? "replay" : !S.connected ? "stale" : !S.views.size ? "idle" : fresh ? "live" : active ? "replay" : "stale";
+  badge.className = `mode-badge ${bm}`;
+  badge.textContent = t({ replay: "mode_recorded", stale: "mode_stale", idle: "mode_waiting", live: "mode_live" }[bm]);
   $("#sim-badge").hidden = !anySim; $("#sim-badge").textContent = t("mode_sim");
   $("#sim-banner").hidden = !anySim;
   if (S.summary) {
@@ -584,10 +607,22 @@ function toggleTool(id, key, fn) {
   $(id).addEventListener("click", () => { S[key] = !S[key]; $(id).classList.toggle("on", S[key]); fn?.(); savePrefs(); });
 }
 toggleTool("#t-labels", "labels", () => $("#map").classList.toggle("labels-off", !S.labels));
-toggleTool("#t-trails", "trails", drawTrails);
+toggleTool("#t-trails", "trails", () => { drawTrails(); drawSelTrail(); });
 toggleTool("#t-cluster", "cluster", rebuildMarkerLayer);
 toggleTool("#t-grid", "grid", () => { if (S.grid) { gridLayer.addTo(map); drawGrid(); } else map.removeLayer(gridLayer); });
 $("#t-fit").addEventListener("click", fitAll);
+$("#t-fit-track").addEventListener("click", fitTrack);
+$("#t-more").addEventListener("click", () => { const m = $("#tools-more"); m.hidden = !m.hidden; $("#t-more").classList.toggle("on", !m.hidden); });
+for (const id of ["#t-layers", "#offline-pill"]) $(id).addEventListener("click", (e) => { e.stopPropagation(); togglePop("#pop-layers", $("#t-layers"), layers.render); });
+$("#online-toggle").addEventListener("click", async () => {
+  const on = !S.info.online_maps;
+  if (on && !confirm(t("online_confirm"))) return;
+  try {
+    await api("/api/v1/settings", { method: "POST", json: { online_maps: on } });
+    if (on) localStorage.setItem("m17map.source", "osm-streets");
+    location.reload(); // the page's content policy names the allowed tile hosts
+  } catch (e) { toast(e.message); }
+});
 $("#t-follow").addEventListener("click", () => { S.follow = !S.follow && !!S.sel; $("#t-follow").classList.toggle("on", S.follow); followSel(); });
 $("#t-full").addEventListener("click", () => (document.fullscreenElement ? document.exitFullscreen() : $("#app").requestFullscreen?.()));
 $("#t-ruler").addEventListener("click", () => (S.measure ? stopMeasure() : startMeasure()));
@@ -752,7 +787,16 @@ $("#filters").addEventListener("click", (e) => {
   document.querySelectorAll("#filters .chip").forEach((x) => x.classList.toggle("on", x === c));
   renderList();
 });
-$("#btn-panel").addEventListener("click", () => $("#side").classList.toggle("open"));
+const narrow = () => window.matchMedia("(max-width: 760px)").matches;
+function panelState() {
+  const open = narrow() ? $("#side").classList.contains("open") : !$("#app").classList.contains("side-collapsed");
+  $("#btn-panel").setAttribute("aria-expanded", String(open));
+}
+$("#btn-panel").addEventListener("click", () => {
+  if (narrow()) $("#side").classList.toggle("open");
+  else localStorage.setItem("m17map.side", $("#app").classList.toggle("side-collapsed") ? "0" : "1");
+  panelState();
+});
 
 // ---- popovers ---------------------------------------------------------------------------------------------
 function togglePop(id, anchor, render) {
@@ -1033,16 +1077,16 @@ async function openSettings() {
   for (const b of document.querySelectorAll("[data-cov]")) {
     b.onclick = () => {
       const m = info.maps[+b.dataset.cov];
-      if ($("#map-source").value !== m.id) { $("#map-source").value = m.id; setMapSource(m.id); }
+      if ($("#map-source").value !== m.id) layers.fill(m.id);
       const [w, so, e, n] = m.bounds;
       closeModal();
       map.fitBounds([[so, w], [n, e]]);
     };
   }
-  $("#s-rescan").onclick = async () => { await api("/api/v1/maps/rescan", { method: "POST" }); const i = await api("/api/v1/info"); applyInfo(i); fillSources(); openSettings(); };
+  $("#s-rescan").onclick = async () => { await api("/api/v1/maps/rescan", { method: "POST" }); const i = await api("/api/v1/info"); applyInfo(i); layers.fill(); openSettings(); };
   $("#s-mapfile").onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
-    try { await api(`/api/v1/maps/import?filename=${encodeURIComponent(f.name)}`, { method: "POST", body: f, headers: { "Content-Type": "application/octet-stream" } }); const i = await api("/api/v1/info"); applyInfo(i); fillSources(); openSettings(); }
+    try { await api(`/api/v1/maps/import?filename=${encodeURIComponent(f.name)}`, { method: "POST", body: f, headers: { "Content-Type": "application/octet-stream" } }); const i = await api("/api/v1/info"); applyInfo(i); layers.fill(); openSettings(); }
     catch (err) { toast(err.message, 5000); }
   };
   $("#s-datafile").onchange = async (e) => {
@@ -1068,10 +1112,14 @@ function openHelp() {
 $("#btn-help").addEventListener("click", openHelp);
 
 // ---- language, theme ---------------------------------------------------------------------------------------
+function placeControls() { map.zoomControl.setPosition(document.documentElement.dir === "rtl" ? "topright" : "topleft"); }
 function applyLang(l) {
   setLang(l);
   localStorage.setItem("m17map.lang", l);
-  // Leaflet controls follow the reading direction
+  placeControls();
+  layers.fill();
+  S.detailsHtml = null;
+  drawSelTrail();
   rows.forEach((r) => (r.html = ""));
   renderAll();
   if (!$("#pop-legend").hidden) renderLegend();
@@ -1149,12 +1197,15 @@ async function start() {
   const lang = params.get("lang") || localStorage.getItem("m17map.lang") || info.settings.language ||
     ((navigator.language || "en").startsWith("he") ? "he" : "en");
   setLang(lang);
+  placeControls();
+  if (localStorage.getItem("m17map.side") === "0") $("#app").classList.add("side-collapsed");
+  panelState();
   applyTheme(params.get("theme") || localStorage.getItem("m17map.theme") || "dark");
   S.coord = localStorage.getItem("m17map.coord") || info.settings.coord_format || "dd";
   if (params.get("embed")) document.querySelector(".brand-name").hidden = true;
   homeLink(params.get("home"));
   loadPrefs();
-  fillSources();
+  layers.fill(params.get("map"));
   const m = info.maps.find((x) => x.id === $("#map-source").value);
   if (m?.center) map.setView([m.center[1], m.center[0]], m.center[2] || 7); else map.setView([30.62, 34.8], 9);
   if (info.settings.reference) setRef(info.settings.reference, false);

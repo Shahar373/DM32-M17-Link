@@ -11,6 +11,12 @@
 The vendored JavaScript files are the unmodified release files (SHA-256 of `leaflet.js` starts `db49d009`,
 of `leaflet.markercluster.js` `1e4e1d22`).
 
+## Online map tiles (opt-in, not bundled)
+
+OpenStreetMap standard tiles, loaded by the browser only after the operator enables them: data
+(c) OpenStreetMap contributors (ODbL), use under <https://operations.osmfoundation.org/policies/tiles/>.
+Other providers configured in `online_tile_sources` are under their own terms.
+
 ## Installed by INSTALL_MAP.bat / start_map.sh (not bundled)
 
 Direct: FastAPI (MIT), uvicorn (BSD 3-Clause), websockets (BSD 3-Clause). Pulled in by them (versions as

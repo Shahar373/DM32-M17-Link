@@ -91,6 +91,9 @@ class Config:
     dedupe_window_s: float = 10.0
     delete_history_on_withdraw: bool = True
     online_tile_sources: list[dict] = field(default_factory=list)  # operator's own, licence is the operator's call
+    # Opt-in for the built-in OpenStreetMap street layer. OFF: the page's CSP allows no external tile host at all
+    # (apart from the operator's own online_tile_sources above).
+    online_maps: bool = False
     ui_token_required: bool | None = None  # None: required automatically when not bound to loopback
     broadcast_interval_s: float = 0.25
     # Extra Host names accepted (e.g. a reverse proxy on the home station that forwards to 127.0.0.1:8417).
