@@ -1,0 +1,589 @@
+{
+ "about": "Record of the reference build (2026-12-22, Linux). The kit itself is private and is not in this repository. Compare image.sha256 with your own build.",
+ "zip": {
+  "file_name": "M17Link-FP2.1-Lab-Kit.zip",
+  "bytes": 1289125,
+  "sha256": "64990041d4d5fb538c74bf5efcabccbb035d698ba1ac60c17af27ef662fa1991",
+  "files": 184
+ },
+ "manifest": {
+  "kit": "M17Link-FP2.1-Lab-Kit",
+  "label": "PRIVATE",
+  "name": "M17Link Field Preview 2.1",
+  "release": {
+   "short": "FP2.1",
+   "tag": "fp21",
+   "image": "M17Link-FP2.1.bin",
+   "radios": {
+    "A": {
+     "what": "the handheld that holds FP2",
+     "root": "C:\\dm32",
+     "previous": "C:\\dm32\\m17link\\M17Link-FP2_codec.bin"
+    },
+    "B": {
+     "what": "the second DM-32UV",
+     "root": "C:\\dm32-b"
+    }
+   },
+   "previous": {
+    "name": "FP2",
+    "commit": "4720bd3b682ed78da441f64ced8ab32f259117d0",
+    "bytes": 753412,
+    "sha256": "c485a56363ced9d5322a00e30c9797e1295632d851570acdd8648fb730e0c34e"
+   },
+   "install_tools": {
+    "stubtool_commit": "a8941a69a2bf0f6846bae4a0739b6e55ff9772f4",
+    "stubtool_sha256": "171f344a7d7ce517290506c7c52c16778b1050c6b269994c2f38582d6da047f7",
+    "front_end_commit": "1d2c4734301b28ebf17802122175fc59b398f8a2",
+    "front_end_sha256": "3c8ea7f630f830144a9bc588d94a7778b7c5bf8d78aba5e8738af607aa5aab6c"
+   }
+  },
+  "evidence": "BUILD; nothing was flashed or transmitted",
+  "source": {
+   "repository": "Shahar373/DM32-M17-Link",
+   "branch": "integration/field-preview-2.1",
+   "commit": "144fffbab745037a05c43aa58412c9f29445d090",
+   "commit_time_unix": 1797976000,
+   "commit_time_utc": "2026-12-22T21:46:40Z"
+  },
+  "packaging": {
+   "commit": "b72c5f5fc00a48a855f7291ae619b14fa6bb7c01",
+   "what": "the last change of the kit's runner and documents"
+  },
+  "radiofoundry": {
+   "url": "https://github.com/RadioFoundry/RadioFoundry",
+   "pull_request": "1593",
+   "commit": "56417e3ea1660122d5911e94bd4f761efbc46b74",
+   "overlays": [
+    "0001-dm32-lab-rx-only.patch",
+    "0002-m17link-kiss-host-data-path.patch",
+    "0003-rx-only-no-host-register-writes.patch",
+    "0004-m17link-rxtx-tx-guard.patch",
+    "0005-m17link-codec2-1600.patch",
+    "0006-m17link-apps.patch",
+    "0007-c1a-scheduler-replay.patch",
+    "0008-c1a-dsp.patch",
+    "0100-c1a-preemption-breakdown.patch",
+    "0101-m17link-host-stream-status.patch",
+    "0102-c1a-fft-ram-ab.patch",
+    "0103-m17link-stream-refusal-releases-queue.patch",
+    "0104-m17link-msg-long.patch",
+    "0200-radio-ui-hebrew-text.patch",
+    "0201-radio-ui-home-layouts.patch",
+    "0202-radio-ui-menus.patch",
+    "0203-radio-ui-boot-splash.patch",
+    "0204-radio-ui-keypad-input.patch",
+    "0205-radio-ui-messages-extras.patch",
+    "0206-radio-ui-hebrew-menus.patch",
+    "0300-m17link-host-tx-state.patch",
+    "0301-m17link-sim-msg-long.patch",
+    "0302-m17link-lq-scaled.patch",
+    "0303-m17link-splash-minimal.patch",
+    "0304-m17link-hebrew-coverage.patch",
+    "0305-m17link-messaging-experience.patch",
+    "0306-m17link-voice-message-sim.patch",
+    "0307-m17link-hebrew-row-fit.patch",
+    "0308-m17link-station-identity-test.patch",
+    "0309-m17link-csma-diagnostics.patch",
+    "0310-m17link-message-reasons.patch",
+    "0500-m17link-lean-guard-includes.patch",
+    "0501-m17link-lean-no-roaming-tool.patch",
+    "0502-m17link-lean-data-core-guard.patch",
+    "0600-m17link-stack-margin.patch",
+    "0601-m17link-stack-diagnostics.patch",
+    "0900-m17link-advanced-messenger.patch",
+    "0910-m17link-messenger-19b.patch",
+    "1100-m17link-home-e3.patch",
+    "1200-m17link-preview-ui.patch",
+    "1300-m17link-audio-test.patch",
+    "1400-m17link-device-diagnostics.patch",
+    "1500-m17link-rc1-integration.patch",
+    "1600-m17link-own-m17-inbox.patch",
+    "1610-m17link-gateway-meta.patch",
+    "1620-m17link-posrep.patch",
+    "1630-m17link-session-hold.patch",
+    "1640-m17link-gps-reporting-v2.patch",
+    "1650-m17link-reliable-messaging.patch",
+    "1670-m17link-dataonly-receiver.patch",
+    "1675-m17link-startup-tone.patch",
+    "1680-m17link-device-roles.patch",
+    "1690-m17link-rc21-handheld.patch",
+    "1691-m17link-rc21-home.patch",
+    "1695-m17link-rc23-telemetry.patch",
+    "1696-m17link-rc23-ui.patch",
+    "1697-m17link-rc23-tx.patch",
+    "1698-m17link-rc23-gws1.patch",
+    "1699-m17link-rc23-packet-end.patch",
+    "1700-m17link-packet-end-all.patch",
+    "1701-m17link-rx-event.patch",
+    "1702-m17link-packet-rx-levels.patch",
+    "1710-m17link-fp2-radio.patch",
+    "1711-m17link-fp2-ui.patch",
+    "1712-m17link-fp2-tests.patch",
+    "1800-m17link-fp21.patch"
+   ]
+  },
+  "toolchain": {
+   "gcc": "csky-elf-gcc (GCC) 14.2.0",
+   "container_image": "ghcr.io/radiofoundry/rfoundry-csky-gcc14:20261011b",
+   "layer_sha256": "1375ddea5d102e07053d7b1989e717e1ad5a6c8889742e5be470f82db4f2c6b0"
+  },
+  "profile": "m17link-preview-rc2-fp21",
+  "build_identity": "56417e3e-dirty 1797976000 fork Shahar373/DM32-M17-Link",
+  "reproducible": "two clean source trees, identical images",
+  "image": {
+   "file_name": "M17Link-FP2.1.bin",
+   "kind": "application only: no bootloader, no codec",
+   "sha256": "2d7c109383e59ff25a43373cbb60ebe346f76e8a66ef2277f8482309ede62549",
+   "bytes": 759684,
+   "load_address": "0x0300C000",
+   "end_address": "0x030C5784",
+   "flash_offset": "0x00C000-0x0C5784"
+  },
+  "memory": {
+   "flash_limit_bytes": 901120,
+   "flash_free_bytes": 141436,
+   "ram_limit_bytes": 211456,
+   "ram_budget_bytes": 179737,
+   "ram_static_bytes": 179152,
+   "ram_free_bytes": 32304,
+   "ram_bss_end": "0x0003382C"
+  },
+  "stack": {
+   "kind": "static analysis, not a measurement",
+   "gate": "PASS",
+   "tasks": {
+    "start": {
+     "free_bytes": 676,
+     "floor_bytes": 664,
+     "margin_bytes": 12
+    },
+    "host": {
+     "free_bytes": 1228,
+     "floor_bytes": 1196,
+     "margin_bytes": 32
+    },
+    "input": {
+     "free_bytes": 396,
+     "floor_bytes": 364,
+     "margin_bytes": 32
+    },
+    "radio": {
+     "free_bytes": 716,
+     "floor_bytes": 704,
+     "margin_bytes": 12
+    },
+    "ui": {
+     "free_bytes": 640,
+     "floor_bytes": 608,
+     "margin_bytes": 32
+    },
+    "audio": {
+     "free_bytes": 1620,
+     "floor_bytes": 1588,
+     "margin_bytes": 32
+    },
+    "dmr": {
+     "free_bytes": 688,
+     "floor_bytes": 676,
+     "margin_bytes": 12
+    },
+    "dmrrf": {
+     "free_bytes": 436,
+     "floor_bytes": 404,
+     "margin_bytes": 32
+    },
+    "gps": {
+     "free_bytes": 988,
+     "floor_bytes": 956,
+     "margin_bytes": 32
+    },
+    "prvTimerTask": {
+     "free_bytes": 532,
+     "floor_bytes": 500,
+     "margin_bytes": 32
+    },
+    "prvIdleTask": {
+     "free_bytes": 120,
+     "floor_bytes": 88,
+     "margin_bytes": 32
+    },
+    "start-up": {
+     "free_bytes": 1544,
+     "floor_bytes": 1512,
+     "margin_bytes": 32
+    },
+    "irq": {
+     "free_bytes": 1496,
+     "floor_bytes": 1464,
+     "margin_bytes": 32
+    }
+   }
+  },
+  "boundaries": {
+   "bootloader": "0x000000-0x00BFFF, never written",
+   "application": "0x00C000-0x0E7FFF",
+   "codec_slot": "0x0E8000-0x0FFFFF, from the owner's stock file",
+   "expected_merged_bytes": 996868,
+   "data_flash": "codeplug, and calibration at 0x0B3000: never written"
+  },
+  "features": {
+   "boot logo (Shahar)": {
+    "flags": {
+     "CONFIG_M17LINK_SPLASH": "1",
+     "CONFIG_M17LINK_SPLASH_LOGO": "84"
+    },
+    "linked": [
+     "m17l_splash_draw"
+    ]
+   },
+   "boot melody D": {
+    "flags": {
+     "CONFIG_M17LINK_STARTUP_TONE": "1"
+    },
+    "linked": []
+   },
+   "RC2 handheld UI": {
+    "flags": {
+     "CONFIG_M17LINK_RC21": "1",
+     "CONFIG_M17LINK_HOME": "6",
+     "CONFIG_M17LINK_MSG_V2": "1",
+     "CONFIG_M17LINK_MENU": "1"
+    },
+    "linked": []
+   },
+   "Hebrew UI and messages": {
+    "flags": {
+     "CONFIG_M17LINK_HEBREW": "1",
+     "CONFIG_M17LINK_INPUT": "1"
+    },
+    "linked": [
+     "m17h_disp_has_rtl"
+    ]
+   },
+   "M17 voice": {
+    "flags": {
+     "CONFIG_M17_VOICE": "1",
+     "CONFIG_M17LINK_C2_1600": "1"
+    },
+    "linked": [
+     "m17VoiceStreaming"
+    ]
+   },
+   "M17 text": {
+    "flags": {
+     "CONFIG_M17_PACKET": "1",
+     "CONFIG_M17LINK_APPS": "1"
+    },
+    "linked": [
+     "m17l_msgr_init"
+    ]
+   },
+   "reliable messaging and ACK": {
+    "flags": {
+     "CONFIG_M17LINK_RELIABLE": "1"
+    },
+    "linked": []
+   },
+   "device roles": {
+    "flags": {
+     "CONFIG_M17LINK_ROLE": "1"
+    },
+    "linked": [
+     "m17l_role_set"
+    ]
+   },
+   "GPS and directed D1": {
+    "flags": {
+     "CONFIG_GPS": "1",
+     "CONFIG_M17LINK_RC23": "1",
+     "CONFIG_M17LINK_RC23_TX": "1"
+    },
+    "linked": [
+     "m17l_d1_encode",
+     "m17l_rtx_step"
+    ]
+   },
+   "DT1": {
+    "flags": {
+     "CONFIG_M17LINK_RC23": "1"
+    },
+    "linked": [
+     "m17l_dt1_encode"
+    ]
+   },
+   "GWS1 reception": {
+    "flags": {
+     "CONFIG_M17LINK_RC23_GWS1": "1"
+    },
+    "linked": [
+     "m17l_gws1_decode"
+    ]
+   },
+   "Peer Information and Link Quality": {
+    "flags": {
+     "CONFIG_M17LINK_LINKQ": "1"
+    },
+    "linked": []
+   },
+   "KISS and RX_META EXT_ID": {
+    "flags": {
+     "CONFIG_M17LINK_KISS": "1",
+     "CONFIG_M17LINK_GW_META": "1",
+     "CONFIG_M17LINK_RX_EVENT": "1"
+    },
+    "linked": []
+   },
+   "TX guard and TX inhibit": {
+    "flags": {
+     "CONFIG_M17LINK_TX_GUARD": "1"
+    },
+    "linked": [
+     "m17link_remote_tx_use",
+     "key_tx"
+    ]
+   },
+   "channel and zone deletion with its guards": {
+    "flags": {
+     "CONFIG_M17LINK_FP21": "1"
+    },
+    "linked": [
+     "m17link_chg_delete",
+     "m17link_chg_zone_delete",
+     "m17link_chg_zone_remove"
+    ]
+   },
+   "kept preferences and role": {
+    "flags": {
+     "CONFIG_M17LINK_FP21": "1"
+    },
+    "linked": [
+     "m17l_set_encode",
+     "m17l_set_decode",
+     "m17l_prefs_poll",
+     "m17r_svc_restore_role"
+    ]
+   }
+  },
+  "intentionally_absent": [
+   "NXDN",
+   "P25",
+   "RAM-stub entry from a running radio (--rfoundry-enter)",
+   "VOX",
+   "band scope",
+   "experimental DATA ONLY (APL) receiver",
+   "hotspot",
+   "raw air capture"
+  ],
+  "effective_config": {
+   "AIR": "1",
+   "AIR_RAW": "0",
+   "AM_RX": "1",
+   "APRS": "0",
+   "APRS_AFSK": "0",
+   "APRS_DMR": "0",
+   "APRS_IGATE": "0",
+   "APRS_RX": "0",
+   "AUDIO_PROBE": "0",
+   "BACKLIGHT_TEST": "0",
+   "BATTERY_SAVE": "1",
+   "BCAST_FM": "1",
+   "BEEP": "1",
+   "BT_PTT": "0",
+   "CHANNEL_EDIT": "1",
+   "CHANNEL_LIST": "1",
+   "CJK_GLYPHS": "0",
+   "CONTACT_EDIT": "1",
+   "CPS_FAST": "1",
+   "CPS_OPENFW": "1",
+   "CRASH_LOG": "1",
+   "CRASH_REPORT": "1",
+   "CRASH_SCREEN": "1",
+   "DEBUGLINK": "1",
+   "DEBUGLINK_DMRIP": "0",
+   "DEBUG_MEM": "1",
+   "DIAG": "1",
+   "DISPLAY_INSET_BOTTOM": "5",
+   "DISPLAY_INSET_LEFT": "10",
+   "DISPLAY_INSET_RIGHT": "10",
+   "DISPLAY_INSET_TOP": "5",
+   "DMR": "1",
+   "DMR_AES": "0",
+   "DMR_AIR_QUEUE_BYTES": "2048",
+   "DMR_ARS": "0",
+   "DMR_CONTROL_STATION": "0",
+   "DMR_DATA_CORE": "1",
+   "DMR_DATA_TX_GUARD_MS": "250",
+   "DMR_EMERGENCY": "1",
+   "DMR_GPS": "0",
+   "DMR_IP_GATEWAY": "0",
+   "DMR_LRRP": "0",
+   "DMR_PRIVACY": "0",
+   "DMR_ROAMING": "0",
+   "DMR_SIGNALING": "0",
+   "DMR_SMS": "0",
+   "DMR_TALKER_ALIAS": "0",
+   "DMR_TMS": "0",
+   "DMR_TRUNK": "0",
+   "DMR_TRUNK_GW": "0",
+   "DMR_TRUNK_SUPL": "0",
+   "DMR_TRUNK_TX": "0",
+   "DMR_UDP_COMPRESS": "0",
+   "DTMF": "1",
+   "DUAL_WATCH": "1",
+   "FAULT_TRACE": "1",
+   "FM": "1",
+   "FM_TX_TONES": "1",
+   "FONT_AA": "1",
+   "FONT_BIG": "1",
+   "FONT_XL": "1",
+   "GPS": "1",
+   "GPS_SKY": "1",
+   "HOSTLINK": "1",
+   "HOTSPOT": "0",
+   "HOTSPOT_SPLIT": "0",
+   "IDDB_COMPACT": "0",
+   "IMBE": "0",
+   "KEY_ASSIGN": "1",
+   "LANG_DEFAULT_ES": "0",
+   "LANG_DEFAULT_FR": "0",
+   "LANG_DEFAULT_HE": "0",
+   "LANG_DEFAULT_IT": "0",
+   "LANG_DEFAULT_ZH": "0",
+   "LANG_ES": "0",
+   "LANG_FR": "0",
+   "LANG_HE": "1",
+   "LANG_IT": "0",
+   "LANG_ZH": "0",
+   "M17": "1",
+   "M17LINK_APPS": "1",
+   "M17LINK_AUDIO_TEST": "3",
+   "M17LINK_C2_1600": "1",
+   "M17LINK_CSMA_DIAG": "1",
+   "M17LINK_DEVDIAG": "2",
+   "M17LINK_FP21": "1",
+   "M17LINK_GW_META": "1",
+   "M17LINK_HEBREW": "1",
+   "M17LINK_HOME": "6",
+   "M17LINK_INPUT": "1",
+   "M17LINK_INPUT_LAYOUT": "0",
+   "M17LINK_KISS": "1",
+   "M17LINK_LINKQ": "1",
+   "M17LINK_MENU": "1",
+   "M17LINK_MSG_UX": "1",
+   "M17LINK_MSG_V2": "1",
+   "M17LINK_NOTICES": "1",
+   "M17LINK_OWN_M17_INBOX": "1",
+   "M17LINK_POSREP": "1",
+   "M17LINK_PREVIEW_MENU": "1",
+   "M17LINK_QUICK_EDIT": "1",
+   "M17LINK_RC21": "1",
+   "M17LINK_RC23": "1",
+   "M17LINK_RC23_GWS1": "1",
+   "M17LINK_RC23_TX": "1",
+   "M17LINK_RELIABLE": "1",
+   "M17LINK_ROLE": "1",
+   "M17LINK_RX_EVENT": "1",
+   "M17LINK_RX_HOLD": "1",
+   "M17LINK_RX_ONLY": "0",
+   "M17LINK_SPLASH": "1",
+   "M17LINK_SPLASH_LOGO": "84",
+   "M17LINK_SPLASH_MIN": "1",
+   "M17LINK_STACK_DIAG": "1",
+   "M17LINK_STARTUP_TONE": "1",
+   "M17LINK_TX_GUARD": "1",
+   "M17_CONTACTS": "1",
+   "M17_PACKET": "1",
+   "M17_STATIC_CODEC": "1",
+   "M17_VOICE": "1",
+   "MBE": "1",
+   "MDNS": "0",
+   "NAND_STORAGE": "0",
+   "NET_APRSIS": "0",
+   "NET_HTTP": "0",
+   "NET_HTTP_GZIP": "0",
+   "NET_KISS": "0",
+   "NET_PPP": "0",
+   "NET_RIGCTL": "0",
+   "NET_TCP": "0",
+   "NET_USRP": "0",
+   "NET_WEBCTL": "0",
+   "NXDN": "0",
+   "NXDN_SCRAMBLER": "0",
+   "P25": "0",
+   "P25_TRUNK": "0",
+   "POSITION": "1",
+   "REF_TRIM": "1",
+   "RX_EXT": "1",
+   "SATELLITE_TLE": "0",
+   "SCAN": "1",
+   "SFR": "0",
+   "SFR_CWID": "0",
+   "SFR_DUALPATH_RX": "0",
+   "SIG_TONES": "1",
+   "SNMP": "0",
+   "STUB_ENTRY": "0",
+   "SUBTONE": "1",
+   "SUPPORT_INFO": "1",
+   "TASK_CPU": "0",
+   "TASK_STACKS": "1",
+   "TFTP": "0",
+   "TFTP_IDDB": "0",
+   "THERMAL": "0",
+   "UI_COLOR": "1",
+   "UI_SETTINGS": "1",
+   "USB": "0",
+   "USB_NETWORK": "0",
+   "USB_SERIAL_REQUEST": "0",
+   "VFO": "1",
+   "VFO_DMR": "1",
+   "VFO_FM": "1",
+   "VIBRATE": "0",
+   "VOICE_CAPTURE": "0",
+   "VOLUME_BAR": "1",
+   "VOX": "0",
+   "WATCHDOG": "1",
+   "ZONE_EDIT": "1",
+   "ZONE_SHARE": "0"
+  },
+  "defaults": {
+   "position_sharing": "Off after every start, RAM only",
+   "battery_sharing": "Off after every start, RAM only",
+   "automatic_receipts": "Off",
+   "host_transmit": "not armed",
+   "kept_after_a_restart": "device role, gateway callsign, report format, mode and intervals, message preferences"
+  },
+  "lean_reference": {
+   "image_sha256": "418e6645c0eb0237a651a1ddcac9a710706148274152855fd7af87d246c1fbf8",
+   "check": "preview preflight: every firmware/profile check passes; misses only Lean's network features (DMR_IP_GATEWAY, MDNS, NET_HTTP, NET_PPP, NET_WEBCTL, SNMP, TFTP)"
+  },
+  "stubtool_sha256": "bc38da9aba8c757a19190f71ac51bbe5e47c473b45f82ebb3427427f93547310",
+  "operator_must_provide": [
+   "DM32_NRF_049_20251017.bin",
+   "for each radio its own backup folder (read1, read2, cal_page.bin, SHA256SUMS.txt)",
+   "for each radio its own app_from_dump.bin and PREP.txt",
+   "radio A: M17Link-FP2_codec.bin, the merged image it holds now",
+   "DM32-Trunking checkout at 1d2c4734",
+   "RadioFoundry checkouts (a8941a69 for the install, 56417e3e for rehearsal and diagnostics)"
+  ],
+  "not_in_kit": [
+   "stock firmware or codec bytes",
+   "backups or calibration",
+   "a merged image",
+   "a flashing or serial tool"
+  ],
+  "licence": "links c2fx (open table licence): private evaluation by the owner only, never redistribute",
+  "public_release": false,
+  "flashed": false
+ },
+ "rehearsal": {
+  "evidence": "SIMULATION; the image, the FP2 image and the install tools are the real ones, the stock file, codec and backups are SYNTHETIC",
+  "command": "tests/preview/fp21_kit_world.py --fp2-image",
+  "steps": 18,
+  "passed": 18,
+  "radios": [
+   "A: from FP2, back to FP2 and to stock",
+   "B: from stock, back to stock"
+  ]
+ }
+}
