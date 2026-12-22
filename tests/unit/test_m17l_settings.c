@@ -18,7 +18,8 @@ static int fails, checks;
 
 static bool same(const m17l_set_t *a, const m17l_set_t *b)
 {
-	return a->ask_receipt == b->ask_receipt && a->via == b->via && a->layout == b->layout &&
+	return a->report.gateway == b->report.gateway && a->report.mode == b->report.mode &&
+	       a->report.fixed_s == b->report.fixed_s && a->ask_receipt == b->ask_receipt && a->via == b->via && a->layout == b->layout &&
 	       a->auto_final == b->auto_final && a->notices_quiet == b->notices_quiet &&
 	       a->receipt_wait_min == b->receipt_wait_min && a->home == b->home;
 }
@@ -56,13 +57,13 @@ static void t_roundtrip(void)
 	m17l_set_t s = changed(), d;
 	uint8_t buf[M17L_SET_MAX_BYTES];
 	size_t n = m17l_set_encode(&s, M17L_SET_VERSION, buf, sizeof buf);
-	CHECK(n == 6 + 21 + 4, "v2 record length %zu", n);
+	CHECK(n == 6 + 21 + 24 + 4, "v3 record length %zu", n);
 	m17l_set_report_t r = m17l_set_decode(buf, n, &d);
-	CHECK(r.result == M17L_SET_OK && r.version == 2, "round trip result %d", r.result);
+	CHECK(r.result == M17L_SET_OK && r.version == 3, "round trip result %d", r.result);
 	CHECK(same(&s, &d), "round trip keeps every field");
 	CHECK(r.clamped == 0 && r.ignored == 0 && r.unknown == 0, "nothing clamped or skipped");
 	CHECK(m17l_set_encode(&s, M17L_SET_VERSION, buf, n - 1) == 0, "too small a buffer: 0");
-	CHECK(m17l_set_encode(&s, 3, buf, sizeof buf) == 0, "an unknown version is not written");
+	CHECK(m17l_set_encode(&s, 4, buf, sizeof buf) == 0, "an unknown version is not written");
 	CHECK(m17l_set_encode(&s, 0, buf, sizeof buf) == 0, "version 0 is not written");
 }
 
@@ -88,19 +89,19 @@ static void t_migrate_v1(void)
 	CHECK(d.ask_receipt == s.ask_receipt && d.via == s.via && d.layout == s.layout &&
 	      d.auto_final == s.auto_final && d.notices_quiet == s.notices_quiet, "v1 fields kept");
 	CHECK(d.receipt_wait_min == 2 && d.home == 0, "v2 fields take their defaults");
-	// And saved again it is a v2 record
+	// And saved again it is a current record
 	n = m17l_set_encode(&d, M17L_SET_VERSION, buf, sizeof buf);
 	m17l_set_t e;
 	r = m17l_set_decode(buf, n, &e);
-	CHECK(r.result == M17L_SET_OK && same(&d, &e), "a migrated record saves as v2");
+	CHECK(r.result == M17L_SET_OK && same(&d, &e), "a migrated record saves as v3");
 }
 
 static void t_newer(void)
 {
-	// A version 3 record with a tag 9 of 3 bytes this code does not know: the known tags still load
+	// A version 4 record with a tag 9 of 3 bytes this code does not know: the known tags still load
 	const uint8_t tlv[] = { M17L_SET_T_VIA, 1, 1, 9, 3, 0xAA, 0xBB, 0xCC, M17L_SET_T_LAYOUT, 1, 1 };
 	uint8_t buf[M17L_SET_MAX_BYTES];
-	size_t n = hand(buf, 3, tlv, sizeof tlv);
+	size_t n = hand(buf, 4, tlv, sizeof tlv);
 	m17l_set_t d;
 	m17l_set_report_t r = m17l_set_decode(buf, n, &d);
 	CHECK(r.result == M17L_SET_NEWER && r.unknown == 1, "newer record: unknown tag skipped (%d, %u)", r.result,
@@ -108,12 +109,52 @@ static void t_newer(void)
 	CHECK(d.via == 1 && d.layout == 1 && d.ask_receipt, "known tags taken, the rest default");
 }
 
+static void t_report(void)
+{
+	m17l_set_t s, d, def;
+	m17l_set_defaults(&def);
+	s = def;
+	s.report.gateway = 123456789u;
+	s.report.loc_format = M17L_LOCFMT_D1;
+	s.report.mode = M17L_RMODE_FIXED;
+	s.report.fixed_s = 120;
+	s.report.devtel = true;
+	s.report.devtel_s = 900;
+	s.report.sharing = M17L_SHARE_BROADCAST;	// never kept: there is no byte for it
+	uint8_t buf[M17L_SET_MAX_BYTES];
+	size_t n = m17l_set_encode(&s, M17L_SET_VERSION, buf, sizeof buf);
+	m17l_set_report_t r = m17l_set_decode(buf, n, &d);
+	CHECK(r.result == M17L_SET_OK && d.report.gateway == 123456789u && d.report.loc_format == M17L_LOCFMT_D1 &&
+	      d.report.mode == M17L_RMODE_FIXED && d.report.fixed_s == 120 && d.report.devtel && d.report.devtel_s == 900,
+	      "the reporting configuration round trips");
+	CHECK(d.report.sharing == M17L_SHARE_OFF, "sharing is Off however the record was made");
+	// A v2 record has none: defaults, and MIGRATED
+	n = m17l_set_encode(&s, 2, buf, sizeof buf);
+	CHECK(n == 6 + 21 + 4, "v2 record length %zu", n);
+	r = m17l_set_decode(buf, n, &d);
+	CHECK(r.result == M17L_SET_MIGRATED && d.report.gateway == 0 && d.report.mode == def.report.mode,
+	      "v2: reporting defaults");
+	// A policy the reporting module would refuse (FIXED every 1 s) is dropped whole
+	uint8_t tlv[24] = { M17L_SET_T_REPORT, 22 };
+	n = m17l_set_encode(&s, M17L_SET_VERSION, buf, sizeof buf);
+	memcpy(tlv, buf + 6 + 21, sizeof tlv);
+	tlv[2 + 8] = 1;
+	tlv[2 + 9] = 0;
+	n = hand(buf, 3, tlv, sizeof tlv);
+	r = m17l_set_decode(buf, n, &d);
+	CHECK(r.result == M17L_SET_OK && r.clamped == 1 && d.report.gateway == 0 && d.report.fixed_s == def.report.fixed_s,
+	      "an invalid report: defaults");
+	tlv[1] = 21;
+	n = hand(buf, 3, tlv, sizeof tlv - 1);
+	CHECK(m17l_set_decode(buf, n, &d).result == M17L_SET_BAD, "a report of the wrong length: the record is bad");
+}
+
 static void t_clamp(void)
 {
 	const uint8_t tlv[] = { M17L_SET_T_VIA, 1, 7, M17L_SET_T_LAYOUT, 1, 200, M17L_SET_T_RECEIPT_WAIT, 1, 0,
 				M17L_SET_T_HOME, 1, 9, M17L_SET_T_FINALS, 1, 0 };
 	uint8_t buf[M17L_SET_MAX_BYTES];
-	size_t n = hand(buf, 2, tlv, sizeof tlv);
+	size_t n = hand(buf, M17L_SET_VERSION, tlv, sizeof tlv);
 	m17l_set_t d;
 	m17l_set_report_t r = m17l_set_decode(buf, n, &d);
 	CHECK(r.result == M17L_SET_OK && r.clamped == 4, "four values out of range (%u)", r.clamped);
@@ -135,7 +176,7 @@ static void t_never_kept(void)
 	const uint8_t tlv[] = { M17L_SET_T_NEVER_SHARE_LOC, 1, 1, M17L_SET_T_NEVER_SHARE_BAT, 1, 1,
 				M17L_SET_T_NEVER_RECEIPTS, 1, 1, M17L_SET_T_NEVER_HOST_TX, 1, 1, M17L_SET_T_ASK, 1, 0 };
 	uint8_t buf[M17L_SET_MAX_BYTES];
-	size_t n = hand(buf, 2, tlv, sizeof tlv);
+	size_t n = hand(buf, M17L_SET_VERSION, tlv, sizeof tlv);
 	m17l_set_t d;
 	m17l_set_report_t r = m17l_set_decode(buf, n, &d);
 	CHECK(r.result == M17L_SET_OK && r.ignored == 4, "four never-kept tags ignored (%u)", r.ignored);
@@ -172,19 +213,19 @@ static void t_corrupt(void)
 	uint8_t big[M17L_SET_MAX_BYTES + 8] = { 0 };
 	CHECK(m17l_set_decode(big, sizeof big, &d).result == M17L_SET_BAD, "longer than any record");
 	const uint8_t over[] = { M17L_SET_T_VIA, 5, 1 };
-	n = hand(b2, 2, over, sizeof over);
+	n = hand(b2, M17L_SET_VERSION, over, sizeof over);
 	CHECK(m17l_set_decode(b2, n, &d).result == M17L_SET_BAD && same(&d, &def), "TLV past the end: defaults");
 	const uint8_t wide[] = { M17L_SET_T_VIA, 2, 1, 1 };
-	n = hand(b2, 2, wide, sizeof wide);
+	n = hand(b2, M17L_SET_VERSION, wide, sizeof wide);
 	CHECK(m17l_set_decode(b2, n, &d).result == M17L_SET_BAD, "known tag of the wrong length");
 	const uint8_t half[] = { M17L_SET_T_VIA, 1, 1, M17L_SET_T_LAYOUT };
-	n = hand(b2, 2, half, sizeof half);
+	n = hand(b2, M17L_SET_VERSION, half, sizeof half);
 	CHECK(m17l_set_decode(b2, n, &d).result == M17L_SET_BAD && same(&d, &def), "a dangling tag: nothing taken");
 	n = hand(b2, 0, NULL, 0);
 	CHECK(m17l_set_decode(b2, n, &d).result == M17L_SET_BAD, "version 0");
-	n = hand(b2, 2, NULL, 0);
+	n = hand(b2, M17L_SET_VERSION, NULL, 0);
 	m17l_set_report_t r = m17l_set_decode(b2, n, &d);
-	CHECK(r.result == M17L_SET_OK && same(&d, &def), "an empty v2 record: defaults");
+	CHECK(r.result == M17L_SET_OK && same(&d, &def), "an empty record: defaults");
 }
 
 static void t_store(void)
@@ -248,6 +289,7 @@ int main(void)
 	t_defaults();
 	t_migrate_v1();
 	t_newer();
+	t_report();
 	t_clamp();
 	t_never_kept();
 	t_corrupt();

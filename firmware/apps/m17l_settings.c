@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: MIT */
-/* M17Link settings record (m17l_settings.h): Phase 11.9 prototype, host tests only. The firmware build compiles every
-   file of m17link_apps/; without M17L_SETTINGS_PROTOTYPE (set only by the unit test) this file is empty, and
-   build_profiles.sh checks that no m17l_set_ symbol reached an image */
-#if defined(M17L_SETTINGS_PROTOTYPE)
+/* M17Link settings record (m17l_settings.h). The firmware build compiles every file of m17link_apps/; this one is
+   empty unless the build keeps preferences (M17L_SETTINGS, from CONFIG_M17LINK_PREFS) or a host test asks for it
+   (M17L_SETTINGS_PROTOTYPE). build_profiles.sh checks that no m17l_set_ symbol reached any other image */
+#if defined(M17L_SETTINGS_PROTOTYPE) || defined(M17L_SETTINGS)
 #include "m17l_settings.h"
 
 #include <string.h>
@@ -21,6 +21,67 @@ void m17l_set_defaults(m17l_set_t *s)
     s->notices_quiet = false;
     s->receipt_wait_min = 2;
     s->home = 0;
+    m17l_rcfg_defaults(&s->report);
+}
+
+#define REPORT_LEN 22u
+
+static uint8_t *put_le(uint8_t *p, uint64_t v, unsigned n)
+{
+    for (unsigned i = 0; i < n; i++)
+        *p++ = (uint8_t)(v >> (8u * i));
+    return p;
+}
+
+static uint64_t get_le(const uint8_t **p, unsigned n)
+{
+    uint64_t v = 0;
+    for (unsigned i = 0; i < n; i++)
+        v |= (uint64_t)(*p)[i] << (8u * i);
+    *p += n;
+    return v;
+}
+
+static void report_put(uint8_t *p, const m17l_rcfg_t *c)
+{
+    m17l_rcfg_t r = *c;
+    r.sharing = M17L_SHARE_OFF;
+    if (m17l_rcfg_check(&r) != M17L_RCFG_OK)
+        m17l_rcfg_defaults(&r);
+    p = put_le(p, r.gateway, 6);
+    *p++ = r.loc_format;
+    *p++ = r.mode;
+    p = put_le(p, r.fixed_s, 2);
+    p = put_le(p, r.stationary_s, 2);
+    p = put_le(p, r.walking_s, 2);
+    p = put_le(p, r.vehicle_s, 2);
+    p = put_le(p, r.event_min_s, 2);
+    *p++ = r.devtel ? 1 : 0;
+    p = put_le(p, r.devtel_s, 2);
+    *p = r.lowbat;
+}
+
+/* False (out as it was): a value the reporting policy would refuse */
+static bool report_get(const uint8_t *p, m17l_rcfg_t *out)
+{
+    m17l_rcfg_t r;
+    m17l_rcfg_defaults(&r);
+    r.gateway = get_le(&p, 6);
+    r.loc_format = *p++;
+    r.mode = *p++;
+    r.fixed_s = (uint16_t)get_le(&p, 2);
+    r.stationary_s = (uint16_t)get_le(&p, 2);
+    r.walking_s = (uint16_t)get_le(&p, 2);
+    r.vehicle_s = (uint16_t)get_le(&p, 2);
+    r.event_min_s = (uint16_t)get_le(&p, 2);
+    uint8_t devtel = *p++;
+    r.devtel = devtel == 1;
+    r.devtel_s = (uint16_t)get_le(&p, 2);
+    r.lowbat = *p;
+    if (devtel > 1 || m17l_rcfg_check(&r) != M17L_RCFG_OK)
+        return false;
+    *out = r;
+    return true;
 }
 
 static void put32(uint8_t *p, uint32_t v)
@@ -84,24 +145,31 @@ size_t m17l_set_encode(const m17l_set_t *s, uint8_t ver, uint8_t *out, size_t ca
 {
     static const uint8_t tags[] = { M17L_SET_T_ASK, M17L_SET_T_VIA, M17L_SET_T_LAYOUT, M17L_SET_T_FINALS,
                                     M17L_SET_T_NOTICES, M17L_SET_T_RECEIPT_WAIT, M17L_SET_T_HOME };
-    unsigned ntags = ver == 1 ? 5u : ver == M17L_SET_VERSION ? 7u : 0u;
-    size_t len = HDR + ntags * 3u + TRAILER;
+    unsigned ntags = ver == 1 ? 5u : ver == 2 || ver == M17L_SET_VERSION ? 7u : 0u;
+    size_t body = ntags * 3u + (ver == M17L_SET_VERSION ? 2u + REPORT_LEN : 0u);
+    size_t len = HDR + body + TRAILER;
     if (s == NULL || out == NULL || ntags == 0 || cap < len)
         return 0;
     m17l_set_t def;
     m17l_set_defaults(&def);
     put32(out, M17L_SET_MAGIC);
     out[4] = ver;
-    out[5] = (uint8_t)(ntags * 3u);
+    out[5] = (uint8_t)body;
     uint8_t *p = out + HDR;
     for (unsigned i = 0; i < ntags; i++) {
-        uint8_t lo, hi, v = value_of(s, tags[i]);
+        uint8_t lo = 0, hi = 0xFF, v = value_of(s, tags[i]);
         (void)range(tags[i], &lo, &hi);
         if (v < lo || v > hi)
             v = value_of(&def, tags[i]);
         *p++ = tags[i];
         *p++ = 1;
         *p++ = v;
+    }
+    if (ver == M17L_SET_VERSION) {
+        *p++ = M17L_SET_T_REPORT;
+        *p++ = REPORT_LEN;
+        report_put(p, &s->report);
+        p += REPORT_LEN;
     }
     put32(p, m17l_crc32(out, (size_t)(p - out)));
     return len;
@@ -126,17 +194,22 @@ m17l_set_report_t m17l_set_decode(const uint8_t *in, size_t len, m17l_set_t *s)
     while (p < end) {
         if (end - p < 2 || end - p - 2 < p[1])
             return r;
-        uint8_t lo, hi;
-        if (range(p[0], &lo, &hi) && p[1] != 1)
+        uint8_t lo = 0, hi = 0;
+        if ((range(p[0], &lo, &hi) && p[1] != 1) || (p[0] == M17L_SET_T_REPORT && p[1] != REPORT_LEN))
             return r;
         p += 2u + p[1];
     }
     m17l_set_t got;
     m17l_set_defaults(&got);
     for (p = in + HDR; p < end; p += 2u + p[1]) {
-        uint8_t lo, hi;
+        uint8_t lo = 0, hi = 0;
         if (p[0] >= 0x80u) {
             r.ignored++;
+            continue;
+        }
+        if (p[0] == M17L_SET_T_REPORT) {
+            if (!report_get(p + 2, &got.report))
+                r.clamped++;
             continue;
         }
         if (!range(p[0], &lo, &hi)) {

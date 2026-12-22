@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "m17l_rf_apps.h"
+#include "m17link/m17link_prefs.h"
 #include "m17l_qsync.h"
 #include "m17l_slot.h"
 #include "FreeRTOS.h"
@@ -596,6 +597,10 @@ void m17l_rf_apps_poll(void)
 	if (!started)
 		apps_start();
 	m17l_apps_poll(&app);
+#if CONFIG_M17LINK_PREFS
+	if (m17l_prefs_poll(&app, hal_millis(), ui_view()->state != RS_TX))
+		m17a_prefs_failed();
+#endif
 	m17l_qsync_service(qs(), &app.msgr);
 }
 

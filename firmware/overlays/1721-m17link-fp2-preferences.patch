@@ -1,0 +1,202 @@
+# DM32-M17-Link overlay: FP2 persistent preferences (docs/field-preview-2/CHANNEL_MANAGEMENT.md)
+# CONFIG_M17LINK_PREFS: the switch, its host tests, simulator scenes and Hebrew toast.
+diff --git a/config/features.mk b/config/features.mk
+index ea0b4dbc..ad0453b9 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -894,6 +894,11 @@ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_RC21)),-DCONFIG_M17LINK_RC21=1
+ # the channel editor, after a confirmation, taking the number out of every zone first. Needs the channel and zone editors
+ CONFIG_M17LINK_CHMGMT ?= n
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_CHMGMT)),-DCONFIG_M17LINK_CHMGMT=1)
++# DM32-M17-Link FP2 persistent preferences (overlay 1721): the Gateway, the reporting configuration without its sharing
++# mode, and the Messages screens' choices are kept in one versioned record of the codeplug settings area
++# (core/m17link/m17link_prefs*.c). Sharing, its confirmation and Remote TX are never kept. Needs CONFIG_M17LINK_RC23
++CONFIG_M17LINK_PREFS ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_PREFS)),-DCONFIG_M17LINK_PREFS=1 -DM17L_SETTINGS=1)
+ # DM32-M17-Link (Phase 25B, overlay 1200, docs/phase25b/PREVIEW_PROFILE.md): the M17 screen on the Hub's eighth row
+ # (Chats, M17 mode, quick replies, stations, link quality, the classic lists, M17 Apps & Link). Needs CONFIG_M17LINK_MENU,
+ # CONFIG_M17LINK_APPS and CONFIG_M17LINK_MSG_V2. No new translation key
+diff --git a/core/config.h b/core/config.h
+index ed678ed3..f2bab55f 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -476,12 +476,18 @@
+ #if CONFIG_M17LINK_CHMGMT && !(CONFIG_CHANNEL_EDIT && CONFIG_ZONE_EDIT)
+ #error "CONFIG_M17LINK_CHMGMT needs CONFIG_CHANNEL_EDIT and CONFIG_ZONE_EDIT"
+ #endif
++#ifndef CONFIG_M17LINK_PREFS
++#define CONFIG_M17LINK_PREFS	0
++#endif
+ #ifndef CONFIG_M17LINK_RC23
+ #define CONFIG_M17LINK_RC23	0
+ #endif
+ #if CONFIG_M17LINK_RC23 && !(CONFIG_M17LINK_APPS && CONFIG_M17LINK_POSREP)
+ #error "CONFIG_M17LINK_RC23 reads the position reporting inputs: it needs CONFIG_M17LINK_APPS and CONFIG_M17LINK_POSREP"
+ #endif
++#if CONFIG_M17LINK_PREFS && !CONFIG_M17LINK_RC23
++#error "CONFIG_M17LINK_PREFS keeps the RC2.3 reporting configuration: it needs CONFIG_M17LINK_RC23"
++#endif
+ #ifndef CONFIG_M17LINK_RC23_TX
+ #define CONFIG_M17LINK_RC23_TX	0
+ #endif
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index cb89306a..37f4689a 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -3360,8 +3360,8 @@ run-m17l-fp2: uiSimRC23GW uiSimRC23GWHe
+ 
+ # DM32-M17-Link FP2 channel management (overlay 1720): the FP2 pages plus "Delete channel" (CONFIG_M17LINK_CHMGMT)
+ # and the kept preferences (CONFIG_M17LINK_PREFS, overlay 1721). SIMULATION
+-FP2CM_SRC := $(CORE)/m17link/m17link_chdel.c
+-FP2CM_FLAGS = -DCONFIG_M17LINK_CHMGMT=1
++FP2CM_SRC := $(CORE)/m17link/m17link_chdel.c $(CORE)/m17link/m17link_prefs.c
++FP2CM_FLAGS = -DCONFIG_M17LINK_CHMGMT=1 -DCONFIG_M17LINK_PREFS=1 -DM17L_SETTINGS=1
+ uiSimFP2CM uiSimFP2CMHe: M17L_PREVIEW_MENU = 1
+ uiSimFP2CM uiSimFP2CMHe: M17L_MSG_V2 = 1
+ uiSimFP2CM uiSimFP2CMHe: M17L_SPLASH_MIN = 1
+@@ -3400,3 +3400,30 @@ run-m17l-chmgmt: uiSimFP2CM uiSimFP2CMHe
+ 	./uiSimFP2CMHe --geom 240x320 --map D --out out/cm/he_inuse.png --script "ok 1 2 ok up ok expect:screen=channel" > out/cm/last.txt || $(FP2CM_RUN)
+ 	@echo "m17l-chmgmt: 6 checked English scenes and 2 Hebrew renders, all expectations met"
+ .PHONY: run-m17l-chmgmt
++
++# The kept preferences (overlay 1721): written after a quiet period, restored after a restart with sharing Off and
++# nothing confirmed, defaults from a damaged record, one attempt after a failed write. SIMULATION
++FP2CM_P = m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC
++FP2CM_PREF = ./uiSimFP2CM --geom 240x320 --map D --out out/cm/prefs.png --script
++run-m17l-prefs: uiSimFP2CM
++	@mkdir -p out/cm
++	$(FP2CM_PREF) "$(FP2CM_P) wait:4000 expect:m17a_prefs_writes=1 ok 4 5 ok wait:4000 expect:m17a_prefs_writes=2 expect:m17a_prefs=1/1/2/0/1/0 m17apps:reboot wait:100 expect:m17a_prefs=1/1/2/0/1/0 expect:m17a_prefs_writes=2" > out/cm/last.txt || $(FP2CM_RUN)
++	$(FP2CM_PREF) "$(FP2CM_P) wait:4000 ok 4 5 ok wait:500 ok wait:4000 expect:m17a_prefs_writes=1" > out/cm/last.txt || $(FP2CM_RUN)
++	$(FP2CM_PREF) "$(FP2CM_P) ok 4 4 down ok ok back back back wait:60000 expect:m17a_tx_armed=1 expect:m17a_prefs=1/0/2/1/1/0 m17apps:reboot wait:900000 expect:m17a_prefs=1/0/2/0/1/0 expect:m17a_tx_armed=0 expect:m17a_tx_sent=0 expect:m17a_locs=0" > out/cm/last.txt || $(FP2CM_RUN)
++	$(FP2CM_PREF) "$(FP2CM_P) ok 1 5 4 down down down down ok down down down down down ok expect:m17a_prefs=1/0/2/0/0/0 wait:4000 m17apps:reboot wait:100 expect:m17a_prefs=1/0/2/0/0/0" > out/cm/last.txt || $(FP2CM_RUN)
++	$(FP2CM_PREF) "$(FP2CM_P) wait:4000 m17apps:prefsbad m17apps:reboot wait:5000 expect:m17a_prefs=0/0/2/0/1/0 expect:m17a_prefs_writes=1" > out/cm/last.txt || $(FP2CM_RUN)
++	$(FP2CM_PREF) "$(FP2CM_P) m17apps:prefsfail wait:3600 expect:toast=Settings_not_saved expect:m17a_prefs_writes=1 wait:20000 expect:m17a_prefs_writes=1" > out/cm/last.txt || $(FP2CM_RUN)
++	@echo "m17l-prefs: 6 checked scenes, all expectations met"
++.PHONY: run-m17l-prefs
++
++M17LPREFSKV := $(CORE)/m17link/m17link_prefs_kv.c $(wildcard $(ROOT)/m17link_apps/m17l_settings.c) \
++           $(ROOT)/m17link_apps/m17l_rcfg.c $(ROOT)/m17link_apps/m17l_store.c $(ROOT)/m17link_apps/m17l_msgr.c \
++           $(ROOT)/m17link_apps/m17l_vd.c $(ROOT)/m17link_apps/m17l_quick.c $(ROOT)/m17link_apps/m17l_lt.c \
++           $(CPEDIT) $(CORE)/settings/settings.c
++TESTS   += m17lPrefsKvTest
++m17lPrefsKvTest: m17lPrefsKvTest.c $(M17LPREFSKV) $(wildcard $(CORE)/codeplug/*.h $(CORE)/storage/*.h sim/sim_flash.h)
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -I$(ROOT)/m17link_apps -DCONFIG_M17LINK_PREFS=1 -DM17L_SETTINGS=1 -DCONFIG_M17LINK_RC23=1 -DCONFIG_M17LINK_APPS=1 -DCONFIG_M17LINK_POSREP=1 -DCONFIG_M17LINK_MENU=1 -DCONFIG_M17LINK=1 -o $@ m17lPrefsKvTest.c $(M17LPREFSKV)
++run-m17l-prefs: run-m17l-prefskv
++run-m17l-prefskv: m17lPrefsKvTest
++	./m17lPrefsKvTest
++.PHONY: run-m17l-prefskv
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -11036,3 +11036,8 @@
+ msgctxt "CHDEL_ASK_NO_UNDO"
+ msgid ". No undo."
+ msgstr ". אין ביטול."
++
++#: core/ui/ui_menus.c
++msgctxt "M17L_TOAST_PREFS_FAILED"
++msgid "Settings not saved"
++msgstr "ההגדרות לא נשמרו"
+--- a/tests/host/sim/m17l_apps_sim.c
++++ b/tests/host/sim/m17l_apps_sim.c
+@@ -47,8 +47,45 @@
+ //   m17apps:chan                     the radio is on another channel (FP2: the radio core's selection number moves on)
+ //   m17apps:reboot                   the apps service starts again: everything in RAM is gone, as at power-up
+ #include "m17l_rf_apps.h"
++#include "m17link/m17link_prefs.h"
+ 
+ static m17l_apps_t as_app;
++#if CONFIG_M17LINK_PREFS
++// The kept record: RAM here (the radio's is a key of the codeplug settings area), so it survives m17apps:reboot
++static struct {
++	uint8_t rec[M17L_SET_MAX_BYTES];
++	int n;
++	unsigned writes;
++	bool fail, failed;
++} as_pf;
++
++int m17l_prefs_port_read(uint8_t *buf, size_t cap, bool *writable)
++{
++	*writable = true;
++	int n = as_pf.n > (int)cap ? (int)cap : as_pf.n;
++	memcpy(buf, as_pf.rec, (size_t)n);
++	return n;
++}
++
++bool m17l_prefs_port_write(const uint8_t *buf, size_t len)
++{
++	as_pf.writes++;
++	if (as_pf.fail) {		// an interrupted write: the journal keeps the old record
++		as_pf.failed = true;
++		return true;
++	}
++	memcpy(as_pf.rec, buf, len);
++	as_pf.n = (int)len;
++	return true;
++}
++
++bool m17l_prefs_port_failed(void)
++{
++	bool f = as_pf.failed;
++	as_pf.failed = false;
++	return f;
++}
++#endif
+ #if M17L_RC23
+ static struct {
+ 	int32_t alt;
+@@ -418,6 +455,15 @@
+ 		return m17l_apps_rc23_set_cfg(&as_app, &c) == M17L_RPOL_OK;
+ 	} else if (strcmp(a, "reboot") == 0) {
+ 		as_sim.started = false;	// the next poll starts the service again from nothing (RAM only)
++#if CONFIG_M17LINK_PREFS
++		{	// power-up: the screens' own choices are back to their defaults too, then the record is read
++			m17l_set_t d;
++			m17l_set_defaults(&d);
++			m17a_prefs_put(&d);
++			m17l_prefs_reset();
++		}
++		m17l_rf_apps_poll();
++#endif
+ 		m17l_rf_apps_poll();
+ 	} else {
+ 		return false;
+@@ -472,6 +518,10 @@
+ 			as_sim.voice_slots++;
+ 	}
+ 	m17l_apps_poll(&as_app);
++#if CONFIG_M17LINK_PREFS
++	if (m17l_prefs_poll(&as_app, as_now(NULL), !as_sim.ptt))
++		m17a_prefs_failed();
++#endif
+ }
+ 
+ void m17l_rf_apps_rx_packet(const uint8_t lsf[30], const uint8_t *td, uint16_t len) { (void)lsf; (void)td; (void)len; }
+@@ -576,6 +626,12 @@
+ 		 strcmp(a, "dt1") == 0 || strcmp(a, "rgw") == 0 || strcmp(a, "reboot") == 0 || strcmp(a, "gws1") == 0)
+ 		return as_rc23_token(a, call, text);
+ #endif
++#if CONFIG_M17LINK_PREFS
++	else if (strcmp(a, "prefsbad") == 0 && as_pf.n > 0)
++		as_pf.rec[as_pf.n - 1] ^= 0x5Au;	// a damaged record: its CRC no longer matches
++	else if (strcmp(a, "prefsfail") == 0)
++		as_pf.fail = true;
++#endif
+ 	else if (strcmp(a, "chan") == 0)
+ 		as_sim.chan++;
+ 	else if (strcmp(a, "hold") == 0)
+@@ -709,6 +765,15 @@
+ 				*c = ' ';
+ 	}
+ #if CONFIG_M17LINK_POSREP
++#if CONFIG_M17LINK_PREFS
++	else if (strcmp(key, "m17a_prefs_writes") == 0)
++		snprintf(got, cap, "%u", as_pf.writes);
++	else if (strcmp(key, "m17a_prefs") == 0 && a != NULL) {	// gateway/format/mode/sharing/ask_receipt/via
++		const m17l_rcfg_t *c = &a->rc23.dry.pol.cfg;
++		snprintf(got, cap, "%u/%u/%u/%u/%u/%u", c->gateway != 0, c->loc_format, c->mode, c->sharing,
++			a->msgr.set.ask_receipt, a->msgr.set.via);
++	}
++#endif
+ 	else if (strcmp(key, "m17a_locs") == 0)
+ 		snprintf(got, cap, "%u", as_sim.locs);
+ #if CONFIG_M17LINK_RC23_TX

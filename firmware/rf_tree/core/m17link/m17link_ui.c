@@ -6,6 +6,7 @@
 // m17link_apps (m17l_rf_apps.h); every transmission goes through the radio core's own checks, and the two that are
 // not a message the operator writes (a link test run, the link test responder) ask first and accept only the radio's
 // own keys.
+#include "m17link/m17link_prefs.h"
 #include "config.h"
 
 #if CONFIG_M17LINK_APPS
@@ -2861,6 +2862,37 @@ static const char *set_body(void)
 		  "Receipts too: the radio never transmits by itself. All off at power-up.");
 #endif
 }
+
+#if CONFIG_M17LINK_PREFS
+// The choices these screens hold, for the kept record (m17link_prefs.c)
+void m17a_prefs_failed(void)
+{
+	ui_toast(TR(M17L_TOAST_PREFS_FAILED, "Settings not saved"));
+}
+
+void m17a_prefs_get(m17l_set_t *s)
+{
+#if CONFIG_M17LINK_INPUT
+	s->layout = in_layout == M17H_LAYOUT_PHONE ? 1u : 0u;
+	s->auto_final = in_auto_final;
+#endif
+#if CONFIG_M17LINK_NOTICES
+	s->notices_quiet = nt_quiet;
+#endif
+}
+
+void m17a_prefs_put(const m17l_set_t *s)
+{
+#if CONFIG_M17LINK_INPUT
+	in_layout = s->layout != 0 ? M17H_LAYOUT_PHONE : M17H_LAYOUT_ALPHA;
+	in_auto_final = s->auto_final;
+#endif
+#if CONFIG_M17LINK_NOTICES
+	nt_quiet = s->notices_quiet;
+#endif
+	(void)s;
+}
+#endif
 
 const ui_scr_def_t m17a_set_screen = {
 	.name = "m17a-settings", .flags = SF_LIST, .prefix = TRN(M17A_TITLE_SET, "Sharing"),
