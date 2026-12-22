@@ -1007,7 +1007,8 @@ test('control center (SIMULATION): empty, DT1 only, populated, offline; HE/EN at
     await p.getByTestId('td-last').locator('[data-station="4X1XYZ"]').waitFor();
     await p.goto(be.base + '/stations/4X1XYZ/telemetry');
     await p.getByTestId('dev-chart-battery_v').waitFor();
-    assert(Number(await p.getByTestId('dev-chart-battery_v').getAttribute('data-points')) >= 1, 'battery history');
+    // the chart is drawn (empty) before its history has arrived
+    await until(async () => Number(await p.getByTestId('dev-chart-battery_v').getAttribute('data-points')) >= 1, 'battery history');
     assert(Number(await p.getByTestId('dev-chart-gw_rssi').getAttribute('data-points')) === 0, 'no local RSSI is invented');
     await sweep(be.base, 'populated');
 

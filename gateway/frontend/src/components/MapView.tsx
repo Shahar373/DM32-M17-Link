@@ -87,7 +87,13 @@ export function MapView({ stations, gateway, selected, onSelect, tracks = [], re
     map.current = m;
     const ro = new ResizeObserver(() => m.invalidateSize());
     ro.observe(el.current);
-    return () => { ro.disconnect(); m.remove(); map.current = null; };
+    return () => {
+      ro.disconnect();
+      // Leaflet ends a zoom animation from a 250 ms timer that remove() leaves running; it then reads the removed panes
+      (m as unknown as { _animatingZoom: boolean })._animatingZoom = false;
+      m.remove();
+      map.current = null;
+    };
   }, [compact]);
 
   useEffect(() => {
