@@ -6,7 +6,7 @@ has its own protocol code. Anything not from a real radio or recording is labell
 
 What these panels never do: transmit by themselves, arm a radio, key PTT, or write a codeplug to hardware. The
 Communication panel's only built-in link is a simulated one; sending over a real TNC is done through the same SDK
-(`m17link send`), where the radio's own arming gate applies.
+(the Messenger tab, or `tools/diagnostics/m17kiss.py`), where the radio's own arming gate applies.
 """
 from __future__ import annotations
 
@@ -115,7 +115,7 @@ class CommView(QtWidgets.QWidget):
         lay = QtWidgets.QVBoxLayout(self)
         lay.addWidget(_banner("SIMULATION — a simulated M17 packet link between two stations in this program. "
                               "No radio, no RF. Over a real TNC the same protocol runs through the SDK "
-                              "(m17link send), and the radio's own arming gate applies."))
+                              "(the Messenger tab, or tools/diagnostics/m17kiss.py), and the radio's own arming gate applies."))
         top = QtWidgets.QHBoxLayout()
         self.own = QtWidgets.QLineEdit("N0CALL")
         self.dst = QtWidgets.QLineEdit("SIM-1")

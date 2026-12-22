@@ -101,7 +101,7 @@ class MessengerView(QtWidgets.QWidget):
         super().__init__(parent)
         lay = QtWidgets.QVBoxLayout(self)
         lay.addWidget(_banner("Builds and decodes messages only. To send, use the radio's Messages screen or the "
-                              "KISS TNC (m17link send), where the radio's TX checks apply.", "#7fb8ff"))
+                              "Messenger tab (KISS TNC), where the radio's TX checks apply.", "#7fb8ff"))
         form = QtWidgets.QFormLayout()
         self.kind = QtWidgets.QComboBox()
         self.kind.addItems(["text", "status", "battery", "location"])
