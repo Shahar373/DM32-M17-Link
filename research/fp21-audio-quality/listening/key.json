@@ -1,0 +1,192 @@
+{
+ "items": [
+  {
+   "id": "en_f_100989",
+   "title": "EN female (en_f_100989)",
+   "text": "Then, Lakkha Singh took the lead in singing the bhajans.",
+   "clips": [
+    {
+     "letter": "A",
+     "file": "audio/e1a85c4bc5e5.wav",
+     "variant": "post_rnnoise"
+    },
+    {
+     "letter": "B",
+     "file": "audio/b3d0e99187b3.wav",
+     "variant": "source"
+    },
+    {
+     "letter": "C",
+     "file": "audio/b860961df66b.wav",
+     "variant": "current"
+    },
+    {
+     "letter": "D",
+     "file": "audio/deeda664e1b5.wav",
+     "variant": "imbe_4400"
+    },
+    {
+     "letter": "E",
+     "file": "audio/150699e530e6.wav",
+     "variant": "mbe_2400"
+    },
+    {
+     "letter": "F",
+     "file": "audio/f227401d766d.wav",
+     "variant": "codec2_1600"
+    },
+    {
+     "letter": "G",
+     "file": "audio/668f48f0e254.wav",
+     "variant": "post_eq_warm"
+    },
+    {
+     "letter": "H",
+     "file": "audio/9ec2832459dc.wav",
+     "variant": "float_encoder"
+    }
+   ]
+  },
+  {
+   "id": "en_m_100101",
+   "title": "EN male (en_m_100101)",
+   "text": "When you call someone who is thousands of miles away, you are using a satellite.",
+   "clips": [
+    {
+     "letter": "A",
+     "file": "audio/00668710f934.wav",
+     "variant": "post_eq_warm"
+    },
+    {
+     "letter": "B",
+     "file": "audio/708768289ed5.wav",
+     "variant": "imbe_4400"
+    },
+    {
+     "letter": "C",
+     "file": "audio/7cfa379889e3.wav",
+     "variant": "float_encoder"
+    },
+    {
+     "letter": "D",
+     "file": "audio/a1e9dedf3c0f.wav",
+     "variant": "post_rnnoise"
+    },
+    {
+     "letter": "E",
+     "file": "audio/a990d4311729.wav",
+     "variant": "codec2_1600"
+    },
+    {
+     "letter": "F",
+     "file": "audio/c78cff819c14.wav",
+     "variant": "current"
+    },
+    {
+     "letter": "G",
+     "file": "audio/3ca69252c46d.wav",
+     "variant": "source"
+    },
+    {
+     "letter": "H",
+     "file": "audio/d740344d1f46.wav",
+     "variant": "mbe_2400"
+    }
+   ]
+  },
+  {
+   "id": "he_m_100687",
+   "title": "HE male (he_m_100687)",
+   "text": "כשהגעת למדינה זרה בהתחלה, כנראה שאנשים היו סבלניים ומבינים, בידיעה שמטיילים במדינות חדשות צריכים להתאקלם.",
+   "clips": [
+    {
+     "letter": "A",
+     "file": "audio/70a3070e5be2.wav",
+     "variant": "float_encoder"
+    },
+    {
+     "letter": "B",
+     "file": "audio/e85a4a538c3e.wav",
+     "variant": "imbe_4400"
+    },
+    {
+     "letter": "C",
+     "file": "audio/f20b9ae25465.wav",
+     "variant": "post_eq_warm"
+    },
+    {
+     "letter": "D",
+     "file": "audio/fa82118ab747.wav",
+     "variant": "post_rnnoise"
+    },
+    {
+     "letter": "E",
+     "file": "audio/f37530a4cb0b.wav",
+     "variant": "mbe_2400"
+    },
+    {
+     "letter": "F",
+     "file": "audio/e7ed8f1a014b.wav",
+     "variant": "current"
+    },
+    {
+     "letter": "G",
+     "file": "audio/54ae15dcdfa2.wav",
+     "variant": "source"
+    },
+    {
+     "letter": "H",
+     "file": "audio/1df2c09672ac.wav",
+     "variant": "codec2_1600"
+    }
+   ]
+  },
+  {
+   "id": "he_m_101969",
+   "title": "HE male (he_m_101969)",
+   "text": "אפשרות שנהיית יותר ויותר פופולרית לאלו שמתכננים שנת חופש היא לטייל וללמוד.",
+   "clips": [
+    {
+     "letter": "A",
+     "file": "audio/9a4f870be8e0.wav",
+     "variant": "float_encoder"
+    },
+    {
+     "letter": "B",
+     "file": "audio/04b5623b3478.wav",
+     "variant": "mbe_2400"
+    },
+    {
+     "letter": "C",
+     "file": "audio/b466bf833533.wav",
+     "variant": "imbe_4400"
+    },
+    {
+     "letter": "D",
+     "file": "audio/17d234254b44.wav",
+     "variant": "source"
+    },
+    {
+     "letter": "E",
+     "file": "audio/13d2c0cc5de7.wav",
+     "variant": "post_rnnoise"
+    },
+    {
+     "letter": "F",
+     "file": "audio/934981899482.wav",
+     "variant": "codec2_1600"
+    },
+    {
+     "letter": "G",
+     "file": "audio/06fd2662baf6.wav",
+     "variant": "current"
+    },
+    {
+     "letter": "H",
+     "file": "audio/059d640cd353.wav",
+     "variant": "post_eq_warm"
+    }
+   ]
+  }
+ ]
+}

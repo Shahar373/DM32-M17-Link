@@ -1,0 +1,1 @@
+Speech: Google FLEURS dev split (he_il, en_us), CC BY 4.0, https://huggingface.co/datasets/google/fleurs. Changed: resampled to 8 kHz, processed by the codecs and filters named in key.json, level matched.
