@@ -95,7 +95,7 @@ core and Studio: [ARCHITECTURE](architecture/ARCHITECTURE.md) · [TX_AUTHORIZATI
 |---|---|
 | Gateway | [phase10/GATEWAY](phase10/GATEWAY.md), [API](phase10/API.md), [RASPBERRY_PI_INSTALLATION](phase10/RASPBERRY_PI_INSTALLATION.md) |
 | SDR receiver | [phase12/SDR_ARCHITECTURE](phase12/SDR_ARCHITECTURE.md), [SDRPLAY_WINDOWS_SETUP](phase12/SDRPLAY_WINDOWS_SETUP.md), [FIELD_TEST_TODAY_HE](phase12/FIELD_TEST_TODAY_HE.md) |
-| Station Map | [station-map/ARCHITECTURE](station-map/ARCHITECTURE.md), [PRIVACY](station-map/PRIVACY.md), [OFFLINE_MAPS](station-map/OFFLINE_MAPS.md) |
+| Station Map | [station-map/ARCHITECTURE](station-map/ARCHITECTURE.md), [PRIVACY](station-map/PRIVACY.md), [OFFLINE_MAPS](station-map/OFFLINE_MAPS.md), [FP2 redesign and online maps](development/STATION_MAP_FP2.md) |
 | Home Station | [home-station/README](home-station/README.md), [RASPBERRY_PI_INSTALL](home-station/RASPBERRY_PI_INSTALL.md), [BACKUP_RESTORE](home-station/BACKUP_RESTORE.md) |
 | Memory (firmware) | [memory/BASELINE](memory/BASELINE.md), [STACK_REPORT](memory/STACK_REPORT.md), [MEMORY_DASHBOARD.html](memory/MEMORY_DASHBOARD.html) |
 

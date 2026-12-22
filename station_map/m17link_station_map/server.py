@@ -41,7 +41,10 @@ WEB_DIR = Path(__file__).resolve().parent / "web"
 SCHEMA_FILE = Path(__file__).resolve().parent / "schema" / "m17link.location.v1.schema.json"
 MAX_INGEST_BODY = 1024 * 1024
 MAX_UPLOAD = 512 * 1024 * 1024
-UI_SETTINGS_KEYS = {"thresholds", "history", "reference", "coord_format", "units", "language", "theme"}
+UI_SETTINGS_KEYS = {"thresholds", "history", "reference", "coord_format", "units", "language", "theme", "online_maps"}
+# https://operations.osmfoundation.org/policies/tiles/ : attribution, a Referer, browser caching, no bulk download.
+OSM_SOURCE = {"id": "osm-streets", "name": "OpenStreetMap", "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+              "attribution": "\u00a9 OpenStreetMap contributors", "maxzoom": 19, "kind": "streets", "builtin": True}
 
 
 def _token_file(path: Path) -> str:
@@ -204,9 +207,7 @@ def create_app(cfg: Config, *, demo: bool = False, demo_scenario: str = "demo") 
                                   ("archive_inactive_days", "delete_inactive_days",
                                    "simulation_delete_inactive_hours")},
             "maps": maps.list(), "default_map": maps.default_id(),
-            "online_sources": [{"id": s.get("id"), "name": s.get("name"), "url": s.get("url"),
-                                "attribution": s.get("attribution", ""), "maxzoom": s.get("maxzoom", 19)}
-                               for s in cfg.online_tile_sources if str(s.get("url", "")).startswith("https://")],
+            "online_sources": _online_sources(cfg), "online_maps": cfg.online_maps,
             "sharing": sharing.to_dict(), "simulation": runner.status(),
             "settings": store.get_setting("ui", {}) or {},
             "allowed_sources": cfg.allowed_sources, "simulation_allowed": engine.allow_simulation,
@@ -497,6 +498,8 @@ def create_app(cfg: Config, *, demo: bool = False, demo_scenario: str = "demo") 
         for k, v in body.items():
             if k in UI_SETTINGS_KEYS:
                 cur[k] = v
+        if "online_maps" in body and not isinstance(body["online_maps"], bool):
+            raise HTTPException(400, "online_maps must be true or false")
         try:
             _apply_settings(cfg, cur)
         except (ValueError, TypeError) as e:
@@ -579,13 +582,23 @@ def create_app(cfg: Config, *, demo: bool = False, demo_scenario: str = "demo") 
     return app
 
 
+def _online_sources(cfg: Config) -> list[dict]:
+    """The online tile layers the page may offer: the operator's own, plus OpenStreetMap after the opt-in."""
+    out = [{"id": s.get("id"), "name": s.get("name"), "url": s.get("url"), "attribution": s.get("attribution", ""),
+            "maxzoom": s.get("maxzoom", 19), "kind": s.get("kind", "streets"), "builtin": False}
+           for s in cfg.online_tile_sources if str(s.get("url", "")).startswith("https://")]
+    if cfg.online_maps and not any(s["id"] == OSM_SOURCE["id"] for s in out):
+        out.insert(0, dict(OSM_SOURCE))
+    return out
+
+
 def _online_img_src(cfg: Config) -> str:
     hosts = []
-    for s in cfg.online_tile_sources:
-        url = str(s.get("url", ""))
-        if url.startswith("https://"):
-            hosts.append("https://" + url[8:].split("/", 1)[0].replace("{s}", "*"))
-    return (" " + " ".join(hosts)) if hosts else ""
+    for s in _online_sources(cfg):
+        host = str(s["url"])[8:].split("/", 1)[0].replace("{s}", "*")
+        if re.fullmatch(r"[A-Za-z0-9*.\-]+(:\d{1,5})?", host):  # nothing else may reach the CSP header
+            hosts.append("https://" + host)
+    return (" " + " ".join(dict.fromkeys(hosts))) if hosts else ""
 
 
 def _apply_settings(cfg: Config, s: dict) -> None:
@@ -595,6 +608,10 @@ def _apply_settings(cfg: Config, s: dict) -> None:
         if not 0 < c < r < st <= 30 * 86400:
             raise ValueError("thresholds must satisfy 0 < current < recent < stale")
         cfg.thresholds.current_s, cfg.thresholds.recent_s, cfg.thresholds.stale_s = c, r, st
+    if "online_maps" in s:
+        if not isinstance(s["online_maps"], bool):
+            raise ValueError("online_maps must be true or false")
+        cfg.online_maps = s["online_maps"]
     h = s.get("history")
     if isinstance(h, dict):
         if "real_enabled" in h:

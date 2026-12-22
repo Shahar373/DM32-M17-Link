@@ -229,3 +229,38 @@ def test_home_station_proxy_host_and_frame_ancestors(tmp_path):
         assert tc.get("/", headers={"Host": "other.local"}).status_code == 421
     with TestClient(create_app(cfgmod.Config(data_dir=str(tmp_path / "b"))), base_url="http://127.0.0.1:8417") as tc:
         assert tc.get("/").headers["content-security-policy"].endswith("frame-ancestors 'self'")
+
+
+def _csp(tc):
+    return tc.get("/").headers["content-security-policy"]
+
+
+def test_online_maps_are_opt_in_and_persist(tmp_path):
+    cfg = cfgmod.Config(data_dir=str(tmp_path))
+    app = create_app(cfg)
+    with TestClient(app, base_url="http://127.0.0.1:8417") as tc:
+        h = {"X-M17Map-UI": app.state.ui_token}
+        i = tc.get("/api/v1/info").json()
+        assert i["online_maps"] is False and i["online_sources"] == [] and "https://" not in _csp(tc)
+        assert tc.get("/").headers["referrer-policy"] == "no-referrer"
+        assert tc.post("/api/v1/settings", json={"online_maps": True}).status_code == 403
+        assert tc.post("/api/v1/settings", json={"online_maps": "yes"}, headers=h).status_code == 400
+        assert tc.get("/api/v1/settings").json() == {}  # the rejected request stored nothing
+        i = tc.post("/api/v1/settings", json={"online_maps": True}, headers=h).json()
+        assert [s["id"] for s in i["online_sources"]] == ["osm-streets"]
+        assert "img-src 'self' data: blob: https://tile.openstreetmap.org;" in _csp(tc)
+        assert "connect-src 'self' ws: wss:;" in _csp(tc)
+    with TestClient(create_app(cfgmod.Config(data_dir=str(tmp_path))), base_url="http://127.0.0.1:8417") as tc:
+        assert tc.get("/api/v1/info").json()["online_maps"] is True
+
+
+def test_operator_tile_sources_stay_and_cannot_break_the_csp(tmp_path):
+    cfg = cfgmod.Config(data_dir=str(tmp_path), online_tile_sources=[
+        {"id": "sat", "url": "https://sat.example/{z}/{x}/{y}.jpg", "kind": "satellite", "attribution": "Example"},
+        {"id": "bad", "url": "https://x.example;script-src *;/{z}/{x}/{y}.png"},
+        {"id": "plain", "url": "http://plain.example/{z}/{x}/{y}.png"}])
+    with TestClient(create_app(cfg), base_url="http://127.0.0.1:8417") as tc:
+        assert [(s["id"], s["kind"]) for s in tc.get("/api/v1/info").json()["online_sources"]] == [
+            ("sat", "satellite"), ("bad", "streets")]
+        csp = _csp(tc)
+        assert "https://sat.example;" in csp and "script-src *" not in csp and "plain.example" not in csp
