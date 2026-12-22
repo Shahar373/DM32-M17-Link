@@ -87,3 +87,17 @@ def test_output_folder_is_never_overwritten(tmp_path):
     (tmp_path / "out" / "keep").write_text("x")
     with pytest.raises(SystemExit):
         cli.process([], tmp_path / "out", "received")
+
+
+def test_no_product_code_uses_the_research_code():
+    root = LAB.parents[1]
+    bad = []
+    for d in ("gateway/vgw", "gateway/m17link_gateway", "gateway/deployment", "sdr/m17link_sdr", "station_map/m17link_station_map",
+              "home_station", "studio", "host", "firmware/scripts", "firmware/rf_tree", "firmware/apps", "firmware/overlays"):
+        assert (root / d).is_dir(), d
+        for f in (root / d).rglob("*"):
+            if f.suffix in (".py", ".sh", ".toml", ".txt", ".mk", ".patch", ".c", ".h") and f.is_file():
+                t = f.read_text(encoding="utf-8", errors="replace")
+                if any(w in t for w in ("audio-lab/fp21", "fp21-audio-quality", "import fp21", "from fp21", "pyrnnoise", "pystoi")):
+                    bad.append(str(f.relative_to(root)))
+    assert not bad

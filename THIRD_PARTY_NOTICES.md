@@ -34,5 +34,9 @@ bitmaps rasterized by `tools/radio_ui/hebfont.py` from Liberation Mono Bold 2.1.
 - SIL Open Font License 1.1. The full license text is in the generated file's header. The bitmap face is a
   derivative and is not called Liberation. The code that draws it is MIT.
 
+## FLEURS speech (CC BY 4.0): audio research only
+`research/fp21-audio-quality/listening/audio/` holds processed speech from Google's FLEURS dataset; source, licence and changes are in
+`research/fp21-audio-quality/listening/ATTRIBUTION.md`. It is in no firmware image, package or release.
+
 ## M17 specification
 The M17 Project's specification, version 2.2.0, was the reference for the implementation.

@@ -12,6 +12,9 @@
 | numpy, Pillow, pyserial (dependencies, not shipped) | BSD-3 / HPND / BSD-3 | |
 | RadioFoundry (fetched at build time, not in this repository) | MIT | Firmware base. Our overlays are MIT |
 | c2fx (fetched as a RadioFoundry submodule) | MIT, with an open question | Its quantizer tables come from Codec 2 (LGPL-2.1); an MIT grant was requested upstream and is unanswered. It is linked into every image with on-radio M17 voice (`CONFIG_M17_VOICE=y`: `daily`, `daily-rx-only`, the `m17-*` profiles); `CONFIG_M17_STATIC_CODEC=n` only drops the encoder. `daily-rx-only-novoice` links no c2fx (the build checks its linker map) |
+| MBE 2400 / IMBE 4400 (`tools/audio-lab/fp21`, research) | MIT, with ISC tables from mbelib, in RadioFoundry | Built on the researcher's computer from the pinned RadioFoundry; nothing is committed. **Not in any firmware image or in the Gateway.** Patents were not reviewed |
+| FLEURS speech (`research/fp21-audio-quality/listening`) | CC BY 4.0 | Processed clips for a listening test; attributed there; in no package |
+| pystoi, pyrnnoise, faster-whisper, pycodec2 (audio research, not shipped) | MIT, not stated on PyPI, MIT, BSD | Optional tools of `tools/audio-lab/fp21` and `research/fp21-audio-quality` only; check the installed version's licence before any other use |
 | FreeRTOS, newlib (in firmware images) | MIT, BSD | |
 | AMBE+2 (DMR vocoder on the DM32) | Proprietary | **Never in this repository.** RadioFoundry merges it from the user's own stock firmware file at install time |
 | C-SKY GCC toolchain | GPL-3 (tool) | Build tool only; outputs are not affected |
