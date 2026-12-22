@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Build M17Link-FP2-Lab-Kit.zip from two finished builds of one commit. Offline; private (the image links c2fx, whose
+"""Build M17Link-FP2-Lab-Kit.zip or M17Link-FP2.1-Lab-Kit.zip from two finished builds of one commit. Offline; private (the image links c2fx, whose
 table licence is open: never publish the zip or put it in the repository).
 
-    python tools/fp2/make_lab_kit.py --build1 DIR --build2 DIR --lean-dir DIR --stack1 FILE --build-log FILE --rf-repo DIR --out OUT.zip
+    python tools/fp2/make_lab_kit.py --build1 DIR --build2 DIR --lean-dir DIR --stack1 FILE --build-log FILE --rf-repo DIR --out OUT.zip [--release fp21 --source DIR]
+
+FP2.1: tools/fp21/make_kit.sh does all of it. --source is a clean checkout of the approved firmware commit; the kit's runner
+and documents come from this repository, whose commit the manifest names separately.
 
 It writes nothing unless:
-  - this repository is clean and at the commit whose time is in the builds' version files;
-  - both builds of m17link-preview-rc2-fp2 are byte-identical, and each map ends where its image ends;
+  - this repository and the source are clean, and the source is at the commit whose time is in the builds' version files
+    (FP2.1: at the one approved commit);
+  - both builds of the release's profile are byte-identical, and each map ends where its image ends;
   - the effective compiler flags have every FP2 capability on and the experimental DATA ONLY receiver off, and the
     linker map agrees;
   - the stack gate passes; the preflight's report misses exactly what the m17link-lean reference misses;
@@ -60,6 +64,40 @@ ABSENT = {"experimental DATA ONLY (APL) receiver": ({"M17LINK_DATAONLY": "1"}, r
           "raw air capture": ({"AIR_RAW": "1"}, None), "hotspot": ({"HOTSPOT": "1"}, None), "VOX": ({"VOX": "1"}, None),
           "band scope": ({"M17LINK_SCOPE": "1"}, None), "P25": ({"P25": "1"}, None), "NXDN": ({"NXDN": "1"}, None)}
 
+FP21_FEATURES = {
+    "channel and zone deletion with its guards": ({"M17LINK_FP21": "1"}, ["m17link_chg_delete", "m17link_chg_zone_delete", "m17link_chg_zone_remove"]),
+    "kept preferences and role": ({"M17LINK_FP21": "1"}, ["m17l_set_encode", "m17l_set_decode", "m17l_prefs_poll", "m17r_svc_restore_role"]),
+}
+DEFAULTS = {"position_sharing": "Off after every start, RAM only", "battery_sharing": "Off after every start, RAM only",
+            "automatic_receipts": "Off", "host_transmit": "not armed"}
+RELEASES = {
+    "fp2": {"name": "M17Link RC2 Field Preview 2", "branch": "integration/field-preview-2", "root": ROOT, "image": IMAGE, "profile": PROFILE,
+            "docs": DOCS, "doc_files": DOC_FILES, "features": FEATURES, "defaults": DEFAULTS, "extra": None, "source_commit": None,
+            "ram_budget": RAM_TOTAL, "runner": {}},
+    "fp21": {"name": "M17Link Field Preview 2.1", "branch": "integration/field-preview-2.1", "root": "M17Link-FP2.1-Lab-Kit",
+             "image": "M17Link-FP2.1.bin", "profile": "m17link-preview-rc2-fp21", "docs": os.path.join(REPO, "docs", "field-preview-2.1"),
+             "doc_files": ("INSTALL_HE.md", "ROLLBACK_HE.md", "ACCEPTANCE_HE.md", "KNOWN_ISSUES.md"),
+             "features": dict(FEATURES, **FP21_FEATURES), "extra": "fp21",
+             "defaults": dict(DEFAULTS, kept_after_a_restart="device role, gateway callsign, report format, mode and intervals, message preferences"),
+             "must_provide": ["DM32_NRF_049_20251017.bin", "for each radio its own backup folder (read1, read2, cal_page.bin, SHA256SUMS.txt)",
+                              "for each radio its own app_from_dump.bin and PREP.txt", "radio A: M17Link-FP2_codec.bin, the merged image it holds now",
+                              "DM32-Trunking checkout at 1d2c4734", "RadioFoundry checkouts (a8941a69 for the install, 56417e3e for rehearsal and diagnostics)"],
+             "source_commit": "144fffbab745037a05c43aa58412c9f29445d090",         # approved by the operator, 2026-12-22
+             "ram_budget": RAM_TOTAL * 85 // 100,                                  # the planning limit (docs/field-preview-2.1/FEATURE_MATRIX.md)
+             "runner": {
+                 "short": "FP2.1", "tag": "fp21", "image": "M17Link-FP2.1.bin",
+                 "radios": {"A": {"what": "the handheld that holds FP2", "root": "C:\\dm32", "previous": "C:\\dm32\\m17link\\M17Link-FP2_codec.bin"},
+                            "B": {"what": "the second DM-32UV", "root": "C:\\dm32-b"}},
+                 # the image on radio A: FP2 at its own commit, built again twice with this result
+                 "previous": {"name": "FP2", "commit": "4720bd3b682ed78da441f64ced8ab32f259117d0", "bytes": 753412,
+                              "sha256": "c485a56363ced9d5322a00e30c9797e1295632d851570acdd8648fb730e0c34e"},
+                 # the tools of the install command, as the rehearsal ran them; hashes with LF line ends
+                 "install_tools": {"stubtool_commit": "a8941a69a2bf0f6846bae4a0739b6e55ff9772f4",
+                                   "stubtool_sha256": "171f344a7d7ce517290506c7c52c16778b1050c6b269994c2f38582d6da047f7",
+                                   "front_end_commit": "1d2c4734301b28ebf17802122175fc59b398f8a2",
+                                   "front_end_sha256": "3c8ea7f630f830144a9bc588d94a7778b7c5bf8d78aba5e8738af607aa5aab6c"}}},
+}
+
 
 def sha(b):
     return hashlib.sha256(b).hexdigest()
@@ -108,9 +146,9 @@ def check_build(d, ident):
     return img, m
 
 
-def features(flags, m):
+def features(flags, m, table=None):
     eff, on, bad = effective(flags), {}, []
-    for name, (want, syms) in FEATURES.items():
+    for name, (want, syms) in (table or FEATURES).items():
         miss = [f"{k}={eff.get(k, 'undefined')}" for k, v in want.items() if eff.get(k) != v] + [s for s in syms if not linked(m, s)]
         on[name] = {"flags": {"CONFIG_" + k: eff.get(k) for k in want}, "linked": syms}
         bad += [f"{name}: {x}" for x in miss]
@@ -119,7 +157,7 @@ def features(flags, m):
         if pat and linked(m, pat):
             bad.append(f"{name}: linked")
     if bad:
-        fail("effective features are not FP2's: " + "; ".join(bad))
+        fail("effective features are not the release's: " + "; ".join(bad))
     return on, eff
 
 
@@ -129,14 +167,21 @@ def main(argv=None):
         ap.add_argument(o, required=True)
     ap.add_argument("--toolchain", default="", help="the compiler's own version line")
     ap.add_argument("--label", default="PRIVATE", choices=("PRIVATE", "SYNTHETIC"))
+    ap.add_argument("--release", default="fp2", choices=sorted(RELEASES))
+    ap.add_argument("--source", default=REPO, help="checkout of the firmware's commit (default: this repository)")
     a = ap.parse_args(argv)
-    if os.path.realpath(a.out).startswith(os.path.realpath(REPO) + os.sep) and \
-            subprocess.run(["git", "-C", REPO, "check-ignore", "-q", a.out]).returncode:
-        fail("--out is inside the repository and not ignored")
-    commit, ctime = git("rev-parse", "HEAD"), git("log", "-1", "--format=%ct")
-    if a.label == "PRIVATE" and git("status", "--porcelain"):
-        fail("the repository has local changes")
-    lock = dict(l.split("#")[0].strip().split("=", 1) for l in rd(REPO, "firmware/upstream.lock").decode().splitlines()
+    rel, src = RELEASES[a.release], os.path.abspath(a.source)
+    root, image, profile = rel["root"], rel["image"], rel["profile"]
+    for tree in {REPO, src}:
+        if os.path.realpath(a.out).startswith(os.path.realpath(tree) + os.sep) and \
+                subprocess.run(["git", "-C", tree, "check-ignore", "-q", a.out]).returncode:
+            fail("--out is inside the repository and not ignored")
+        if a.label == "PRIVATE" and git("status", "--porcelain", cwd=tree):
+            fail(f"{tree} has local changes")
+    commit, ctime = git("rev-parse", "HEAD", cwd=src), git("log", "-1", "--format=%ct", cwd=src)
+    if a.label == "PRIVATE" and rel["source_commit"] not in (None, commit):
+        fail(f"--source is at {commit}, not at the approved commit {rel['source_commit']}")
+    lock = dict(l.split("#")[0].strip().split("=", 1) for l in rd(src, "firmware/upstream.lock").decode().splitlines()
                 if "=" in l and not l.startswith("#"))
     pin = lock["RF_PR_SHA"]
     ident = [pin[:8] + "-dirty", ctime, "fork", "Shahar373/DM32-M17-Link"]
@@ -148,15 +193,15 @@ def main(argv=None):
         fail(f"the two builds differ: {sha(img)} / {sha(img2)}")
     lean, _ = check_build(a.lean_dir, ident)
     flags = rd(a.build1, "flags").decode()
-    if f'M17LINK_PROFILE_NAME=\\"{PROFILE}\\"' not in flags:
-        fail(f"--build1 is not {PROFILE}")
-    feats, eff = features(flags, m)
+    if f'M17LINK_PROFILE_NAME=\\"{profile}\\"' not in flags:
+        fail(f"--build1 is not {profile}")
+    feats, eff = features(flags, m, rel["features"])
     stack = rd(a.stack1).decode("utf-8", "replace")
-    gate = subprocess.run([sys.executable, os.path.join(REPO, "tools/fwmatrix/stack_gate.py"), "--floors",
-                           os.path.join(REPO, "firmware/stack_floors.json"), f"{PROFILE}={a.stack1}"], capture_output=True, text=True)
+    gate = subprocess.run([sys.executable, os.path.join(src, "tools/fwmatrix/stack_gate.py"), "--floors",
+                           os.path.join(src, "firmware/stack_floors.json"), f"{profile}={a.stack1}"], capture_output=True, text=True)
     if gate.returncode:
         fail("stack gate: " + gate.stdout + gate.stderr)
-    floors = json.loads(rd(REPO, "firmware/stack_floors.json"))["floors"][PROFILE]
+    floors = json.loads(rd(src, "firmware/stack_floors.json"))["floors"][profile]
     tasks = {}
     for line in stack.splitlines():
         w = line.split()
@@ -164,10 +209,14 @@ def main(argv=None):
             tasks[w[0]] = {"free_bytes": int(w[7]), "floor_bytes": floors[w[0]], "margin_bytes": int(w[7]) - floors[w[0]]}
 
     files = {n: rd(KITSRC, n) for n in sorted(os.listdir(KITSRC)) if n.endswith((".py", ".bat"))}
-    files.update({n: rd(DOCS, n) for n in DOC_FILES})
-    files[IMAGE] = img
+    if rel["extra"]:
+        files.update({n: rd(KITSRC, rel["extra"], n) for n in sorted(os.listdir(os.path.join(KITSRC, rel["extra"])))})
+        files = {n: d.replace(b"M17Link FP2 offline kit", f"M17Link {rel['runner']['short']} offline kit".encode()) if n.endswith(".bat") else d
+                 for n, d in files.items()}
+    files.update({n: rd(rel["docs"], n) for n in rel["doc_files"]})
+    files[image] = img
     files.update({f"firmware/{n}": rd(a.build1, n) for n in FW_FILES})
-    files.update({f"m17link/{p}": git("show", f"{commit}:{p}", binary=True) for p in M17_FILES})
+    files.update({f"m17link/{p}": git("show", f"{commit}:{p}", cwd=src, binary=True) for p in M17_FILES})
     rf = subprocess.run(["git", "-C", a.rf_repo, "archive", "--format=zip", pin] + list(RF_PATHS), capture_output=True, check=True).stdout
     with zipfile.ZipFile(io.BytesIO(rf)) as z:
         files.update({f"radiofoundry/{i.filename}": z.read(i) for i in z.infolist() if not i.is_dir()})
@@ -181,14 +230,14 @@ def main(argv=None):
             with open(dst, "wb") as f:
                 f.write(d)
         reps = {}
-        for name, d in (("lean", a.lean_dir), ("fp2", a.build1)):
+        for name, d in (("lean", a.lean_dir), ("release", a.build1)):
             os.makedirs(os.path.join(t, "stage", name))
             for n in FW_FILES + ("rfoundry_dm32.bin",):
                 shutil.copyfile(os.path.join(d, n), os.path.join(t, "stage", name, n))
             reps[name] = os.path.join(t, name + ".json")
             subprocess.run([sys.executable, "-I", os.path.join(kit, "m17link/tools/preflight/m17link_preflight.py"), "--rxtx", "--release-only",
                             "--firmware", os.path.join("stage", name), "--json", reps[name]], cwd=t, capture_output=True)
-        chk = subprocess.run([sys.executable, "-I", os.path.join(kit, "m17link/tools/phase27a/check_preview_preflight.py"), reps["lean"], reps["fp2"]],
+        chk = subprocess.run([sys.executable, "-I", os.path.join(kit, "m17link/tools/phase27a/check_preview_preflight.py"), reps["lean"], reps["release"]],
                              capture_output=True, text=True)
         if chk.returncode:
             fail("the preflight reports more than the expected missing features: " + chk.stdout + chk.stderr)
@@ -199,34 +248,38 @@ def main(argv=None):
 
     bss_end = sym(m, "__bss_end")
     images = [p for p in files if p.lower().endswith((".bin", ".elf", ".hex"))]
-    if images != [IMAGE]:
+    if images != [image]:
         fail(f"unexpected image files: {images}")
     size = re.search(r"RAM:\s+(\d+) B\s+(\d+) B", rd(a.build_log).decode("utf-8", "replace"))
     if not size or int(size.group(2)) != RAM_TOTAL:
         fail("--build-log has no RAM line of the linker")
     ram = int(size.group(1))
+    if ram > rel["ram_budget"]:
+        fail(f"static RAM {ram} is over the budget of {rel['ram_budget']}")
     man = {
-        "kit": ROOT, "label": a.label, "name": "M17Link RC2 Field Preview 2", "evidence": "BUILD; nothing was flashed or transmitted",
-        "source": {"repository": "Shahar373/DM32-M17-Link", "branch": "integration/field-preview-2", "commit": commit, "commit_time_unix": int(ctime),
+        "kit": root, "label": a.label, "name": rel["name"], **({"release": rel["runner"]} if rel["runner"] else {}),
+        "evidence": "BUILD; nothing was flashed or transmitted",
+        "source": {"repository": "Shahar373/DM32-M17-Link", "branch": rel["branch"], "commit": commit, "commit_time_unix": int(ctime),
                    "commit_time_utc": datetime.datetime.fromtimestamp(int(ctime), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
+        "packaging": {"commit": git("log", "-1", "--format=%H", "--", "tools/fp2", *(os.path.join(rel["docs"], n) for n in rel["doc_files"])),
+                      "what": "the last change of the kit's runner and documents"},
         "radiofoundry": {"url": lock["RF_URL"], "pull_request": lock["RF_PR"], "commit": pin,
-                         "overlays": sorted(n for n in os.listdir(os.path.join(REPO, "firmware/overlays")) if n.endswith(".patch"))},
+                         "overlays": sorted(n for n in os.listdir(os.path.join(src, "firmware/overlays")) if n.endswith(".patch"))},
         "toolchain": {"gcc": a.toolchain or lock["CSKY_GCC_VERSION"], "container_image": lock["CSKY_IMAGE"], "layer_sha256": lock["CSKY_LAYER_SHA256"]},
-        "profile": PROFILE, "build_identity": " ".join(ident), "reproducible": "two clean source trees, identical images",
-        "image": {"file_name": IMAGE, "kind": "application only: no bootloader, no codec", "sha256": sha(img), "bytes": len(img),
+        "profile": profile, "build_identity": " ".join(ident), "reproducible": "two clean source trees, identical images",
+        "image": {"file_name": image, "kind": "application only: no bootloader, no codec", "sha256": sha(img), "bytes": len(img),
                   "load_address": "0x%08X" % APP_LOAD, "end_address": "0x%08X" % (APP_LOAD + len(img)),
                   "flash_offset": "0x%06X-0x%06X" % (APP_BASE, APP_BASE + len(img))},
         "memory": {"flash_limit_bytes": CODEC_SLOT - APP_BASE, "flash_free_bytes": CODEC_SLOT - APP_BASE - len(img),
-                   "ram_limit_bytes": RAM_TOTAL, "ram_static_bytes": ram, "ram_free_bytes": RAM_TOTAL - ram,
+                   "ram_limit_bytes": RAM_TOTAL, "ram_budget_bytes": rel["ram_budget"], "ram_static_bytes": ram, "ram_free_bytes": RAM_TOTAL - ram,
                    "ram_bss_end": "0x%08X" % bss_end if bss_end else None},
         "stack": {"kind": "static analysis, not a measurement", "gate": "PASS", "tasks": tasks},
         "boundaries": {"bootloader": "0x000000-0x00BFFF, never written", "application": "0x00C000-0x0E7FFF", "codec_slot": "0x0E8000-0x0FFFFF, from the owner's stock file",
                        "expected_merged_bytes": 996868, "data_flash": "codeplug, and calibration at 0x0B3000: never written"},
         "features": feats, "intentionally_absent": sorted(ABSENT), "effective_config": dict(sorted(eff.items())),
-        "defaults": {"position_sharing": "Off after every start, RAM only", "battery_sharing": "Off after every start, RAM only",
-                     "automatic_receipts": "Off", "host_transmit": "not armed"},
+        "defaults": rel["defaults"],
         "lean_reference": {"image_sha256": sha(lean), "check": chk.stdout.strip()}, "stubtool_sha256": sha(stub.replace(b"\r\n", b"\n")),
-        "operator_must_provide": ["DM32_NRF_049_20251017.bin", "backup folder (read1, read2, cal_page.bin, SHA256SUMS.txt)", "app_from_dump.bin and PREP.txt",
+        "operator_must_provide": rel["must_provide"] if "must_provide" in rel else ["DM32_NRF_049_20251017.bin", "backup folder (read1, read2, cal_page.bin, SHA256SUMS.txt)", "app_from_dump.bin and PREP.txt",
                                   "DM32-Trunking checkout", "RadioFoundry checkouts (a8941a69 for the install, 56417e3e for rehearsal and diagnostics)"],
         "not_in_kit": ["stock firmware or codec bytes", "backups or calibration", "a merged image", "a flashing or serial tool"],
         "licence": "links c2fx (open table licence): private evaluation by the owner only, never redistribute", "public_release": False, "flashed": False,
@@ -237,12 +290,12 @@ def main(argv=None):
     when = datetime.datetime.fromtimestamp(int(ctime), datetime.timezone.utc).timetuple()[:6]
     with zipfile.ZipFile(a.out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for p, d in sorted(files.items()):
-            zi = zipfile.ZipInfo(f"{ROOT}/{p}", date_time=when)
+            zi = zipfile.ZipInfo(f"{root}/{p}", date_time=when)
             zi.external_attr = 0o644 << 16
             zi.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(zi, d)
     print(f"{a.out}: {len(files)} files, {os.path.getsize(a.out):,} bytes, SHA-256 {sha(rd(a.out))}")
-    print(f"{IMAGE}: {len(img):,} bytes, SHA-256 {sha(img)}, commit {commit}")
+    print(f"{image}: {len(img):,} bytes, SHA-256 {sha(img)}, commit {commit}")
     return 0
 
 

@@ -573,7 +573,7 @@ jobs:
           Add-Content (Join-Path $k "reference\pf-m17link-lean.json") " "
           $o = Run-Bat "1_VERIFY_KIT.bat"; if ($rc -ne 1 -or $o -notmatch "KIT FAIL") { throw "changed kit file: exit $rc, expected 1" }
           exit 0  # the expected non-zero exits above would otherwise end the step as a failure
-      - name: "FP2 lab kit (SYNTHETIC): checks, refusals, the simulated install and rollback, and the .bat launchers on Windows"
+      - name: "FP2 and FP2.1 lab kits (SYNTHETIC): checks, refusals, the simulated install and rollback, and the .bat launchers on Windows"
         shell: pwsh
         run: |
           $env:PYTHONUTF8 = $null
@@ -582,7 +582,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "RadioFoundry checkout" }
           $env:M17LINK_FW_TREE = $rf
           python -m pip install -q pytest
-          python -m pytest -q -p no:cacheprovider -rs tests/preview/test_fp2_lab_kit.py | Tee-Object -Variable o
+          python -m pytest -q -p no:cacheprovider -rs tests/preview/test_fp2_lab_kit.py tests/preview/test_fp21_lab_kit.py | Tee-Object -Variable o
           if ($LASTEXITCODE -ne 0) { throw "kit tests" }
           if (($o -join " ") -match "skipped") { throw "a kit test was skipped on Windows" }
       - name: Analyzer, capacity model and dashboard tests on Windows (pytest)

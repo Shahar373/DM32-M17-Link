@@ -10,7 +10,7 @@ This is the only current status page. Details per feature: [feature matrix](docs
 
 | | In use today (operator-reported) | FP2.1 |
 |---|---|---|
-| Handheld | DM-32UV with FP2, `m17link-preview-rc2-fp2` at `4720bd3` | `m17link-preview-rc2-fp21`: kept preferences and role, safe channel and zone deletion, live callsign check, report result. Tested on a host and in simulation. No install kit yet |
+| Handheld | DM-32UV with FP2, `m17link-preview-rc2-fp2` at `4720bd3` | `m17link-preview-rc2-fp21`: kept preferences and role, safe channel and zone deletion, live callsign check, report result. Tested on a host and in simulation. Install kit for two radios: rehearsed in simulation, nothing installed |
 | Gateway | Raspberry Pi 5 with RSP1B, receive only: SMS, voice, GPS, DT1; user service, Tailscale | the same, plus readiness card, new dashboard, "delivery unknown", optional streets on the map |
 | Second DM-32UV as gateway radio | not connected | software ready, tested against a simulated radio; every hardware step open |
 
@@ -32,8 +32,8 @@ This is the only current status page. Details per feature: [feature matrix](docs
 
 ## Open before hardware
 
-1. Make and rehearse an install kit for the FP2.1 image. The FP2 kit accepts FP2 only.
-2. Back up the second radio.
+1. Build the [install kit](docs/field-preview-2.1/BUILD_PREFLIGHT.md#lab-kit) on the operator's computer and compare the image hash.
+2. Back up the second radio in its own folder ([how, Hebrew](docs/field-preview-2.1/INSTALL_HE.md)). Then the kit's checks with the real files.
 3. Then [commissioning](docs/field-preview-2.1/HARDWARE_COMMISSIONING.md), in order.
 
 ## Open before a release

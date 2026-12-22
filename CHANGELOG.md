@@ -12,6 +12,8 @@ Software only. Full list: [release notes](docs/field-preview-2.1/RELEASE_NOTES.m
 - Gateway: readiness, `DELIVERY_UNKNOWN`, new dashboard, optional online streets (`[maps]`, off). `[location] telegram_sources` now restricts every backend.
 - Station Map: live map redesign. Audio research with licences and a listening plan.
 - Fixed: the Phase 10 uninstaller deleted the vehicle gateway's program files; leaving the gateway's page during a map zoom threw an error.
+- Install kit for FP2.1 (`tools/fp2`, `tools/fp21/make_kit.sh`): two radios with separate backups, a check of the radio on the cable before the install command
+  is shown, return to FP2 or stock, interrupted installs. Simulation only; private, not published.
 - One status page, one feature matrix; the older ones are marked as history.
 
 ## [Unreleased] — Phase 16.4: CI consolidation and repository maintenance (2026-12-15)

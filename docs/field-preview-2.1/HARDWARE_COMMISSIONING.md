@@ -14,16 +14,16 @@ commit. Transmit only where you are licensed, with your callsign, at the lowest 
 | # | Check | Pass when |
 |---|---|---|
 | 0.1 | FP2 result sheet | what already passed on radio A with FP2 is written down in [ACCEPTANCE_HE](../field-preview-2/ACCEPTANCE_HE.md); the repository has no filled-in sheet |
-| 0.2 | Backup of **each** radio | program memory read twice, equal; calibration page saved. A backup of one radio is not valid for the other **STOP** |
+| 0.2 | Backup of **each** radio, in its own folder ([INSTALL_HE](INSTALL_HE.md), part א) | program memory read twice, equal; calibration page saved. A backup of one radio is not valid for the other **STOP** |
 | 0.3 | FP2.1 image | from [clean_build.sh](BUILD_PREFLIGHT.md), hash equal to the recorded one **STOP** |
-| 0.4 | An FP2.1 lab kit | does not exist yet. The FP2 kit accepts the FP2 image only. Without a kit that checks and rehearses this image, do not install it **STOP** |
+| 0.4 | An FP2.1 lab kit | built on your own computer with [`tools/fp21/make_kit.sh`](BUILD_PREFLIGHT.md#lab-kit); `KIT PASS`, then `OFFLINE GO` for the radio you install **STOP** |
 | 0.5 | Channels | both radios: same M17 frequency and CAN, legal for you |
 
 ## Stage 1: radio B alone, FP2.1, no transmission
 
 | # | Step | Expected | Result |
 |---|---|---|---|
-| 1.1 | Install with the kit, then read back | read-back equal to the merged image **STOP** | |
+| 1.1 | Install as [INSTALL_HE](INSTALL_HE.md) says (`CONNECTED GO` first), then read back | `READBACK PASS`: equal to the merged image **STOP** | |
 | 1.2 | First start | home screen, no restart loop; `flash`, `cal` and `rf` as before **STOP** | |
 | 1.3 | Look at the defaults | location sharing off, Host TX and Remote TX off, no automatic receipts, no gateway callsign **STOP** | |
 | 1.4 | TX inhibit on, press PTT | refused; no power on the meter **STOP** | |

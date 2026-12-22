@@ -25,39 +25,44 @@ HAVE = (RF / ".git").exists() and subprocess.run(["git", "-C", str(RF), "cat-fil
 pytestmark = pytest.mark.skipif(not HAVE, reason="the pinned RadioFoundry tree is not here (firmware/scripts/fetch_radiofoundry.sh)")
 
 
-def _build(d, seed=1):
-    """a stand-in FP2 build: every flag and function the generator looks for"""
+def _build(d, seed=1, rel="fp2"):
+    """a stand-in build of a release: every flag and function the generator looks for"""
     t = subprocess.run(["git", "-C", str(ROOT), "log", "-1", "--format=%ct"], capture_output=True, text=True, check=True).stdout.strip()
     img = fx.build_dir(d, seed, 200_000, f"{PIN[:8]}-dirty  {t} fork Shahar373/DM32-M17-Link")
-    flags = {k: v for want, _ in gen.FEATURES.values() for k, v in want.items()}
-    (d / "flags").write_text((d / "flags").read_text().strip() + f' -DM17LINK_PROFILE_NAME=\\"{gen.PROFILE}\\" '
+    rel = gen.RELEASES[rel]
+    flags = {k: v for want, _ in rel["features"].values() for k, v in want.items()}
+    (d / "flags").write_text((d / "flags").read_text().strip() + f' -DM17LINK_PROFILE_NAME=\\"{rel["profile"]}\\" '
                              + " ".join(f"-DCONFIG_{k}={v}" for k, v in flags.items()) + "\n")
     m = d / "rfoundry_dm32.map"
     m.write_text(m.read_text() + "".join(f" .text.{s}\n                0x03014000       0x40 build/synthetic/x.o\n"
-                                         for _, syms in gen.FEATURES.values() for s in syms))
+                                         for _, syms in rel["features"].values() for s in syms))
     return img
 
 
-def _gen(fix, out):
+def _gen(fix, out, rel="fp2"):
     return subprocess.run([sys.executable, str(ROOT / "tools/fp2/make_lab_kit.py"), "--build1", str(fix / "b1"), "--build2", str(fix / "b2"),
                            "--lean-dir", str(fix / "lean"), "--stack1", str(fix / "stack.txt"), "--build-log", str(fix / "build.log"),
-                           "--rf-repo", str(RF), "--label", "SYNTHETIC", "--out", str(out)], capture_output=True, encoding="utf-8", errors="replace")
+                           "--rf-repo", str(RF), "--label", "SYNTHETIC", "--release", rel, "--out", str(out)], capture_output=True, encoding="utf-8", errors="replace")
+
+
+def make_fixture(t, rel):
+    """(folder, build folders, image, kit zip) of a SYNTHETIC release"""
+    fix = t / "fix"
+    img = _build(fix / "b1", 1, rel)
+    _build(fix / "b2", 1, rel)
+    _build(fix / "lean", 2)
+    floors = json.loads((ROOT / "firmware/stack_floors.json").read_text())["floors"][gen.RELEASES[rel]["profile"]]
+    (fix / "stack.txt").write_text("".join(f"  {k} ok   stack  9000  deepest  100  free  {v + 32}  (synthetic)\n" for k, v in floors.items()) + "stack check dm32: every task fits\n")
+    (fix / "build.log").write_text("             RAM:      170000 B     211456 B     80.4%\n")
+    z = t / "kit.zip"
+    r = _gen(fix, z, rel)
+    assert r.returncode == 0, r.stdout + r.stderr
+    return t, fix, img, z
 
 
 @pytest.fixture(scope="module")
 def made(tmp_path_factory):
-    t = tmp_path_factory.mktemp("fp2")
-    fix = t / "fix"
-    img = _build(fix / "b1")
-    _build(fix / "b2")
-    _build(fix / "lean", 2)
-    floors = json.loads((ROOT / "firmware/stack_floors.json").read_text())["floors"][gen.PROFILE]
-    (fix / "stack.txt").write_text("".join(f"  {k} ok   stack  9000  deepest  100  free  {v + 32}  (synthetic)\n" for k, v in floors.items()) + "stack check dm32: every task fits\n")
-    (fix / "build.log").write_text("             RAM:      170000 B     211456 B     80.4%\n")
-    z = t / "kit.zip"
-    r = _gen(fix, z)
-    assert r.returncode == 0, r.stdout + r.stderr
-    return t, fix, img, z
+    return make_fixture(tmp_path_factory.mktemp("fp2"), "fp2")
 
 
 @pytest.fixture

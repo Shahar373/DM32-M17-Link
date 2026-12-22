@@ -187,7 +187,7 @@ no Pi figure exists for the application.
 | Audio lab · `tools/audio-lab` | local page, port 8765 | none | HOST | microphone needs consent | ready |
 | FP2.1 audio research · `tools/audio-lab/fp21` | script | none | HOST | downloads sources on first run; no blind listening yet | experimental |
 | Data and voice bridge · `datavoice` | `python -m m17link_dv` | none | HOST | in no image | experimental |
-| Firmware preflight, stack gate, build scripts · `tools/preflight`, `tools/fwmatrix`, `tools/fp21` | command line | none | HOST, BUILD | the lab kit is for FP2 only | ready |
+| Firmware preflight, stack gate, build scripts · `tools/preflight`, `tools/fwmatrix`, `tools/fp21` | command line | none | HOST, BUILD | the lab kit ([how](BUILD_PREFLIGHT.md#lab-kit)) is rehearsed in simulation; no install yet | ready |
 | Radio diagnostics collector · `tools/diagnostics` | asks before reading | DM32 | SYNTHETIC | not run on a radio | unverified |
 
 ## Three profiles

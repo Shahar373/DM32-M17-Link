@@ -85,7 +85,7 @@ The browser suite failed once during the work: a real page error (above) and one
 
 - Settings key `0x8D17` is a development key. A release needs one assigned by RadioFoundry.
 - The licence of the c2fx codec tables is open: images are for the owner's own use.
-- There is no install kit for the FP2.1 image.
+- The install kit is checked in simulation only ([its limits](KNOWN_ISSUES.md)). It is built on the operator's computer and not published.
 - Two copies of a text without an ID, received by two routes, are shown twice.
 - A setting changed less than 3 s before power-off can be lost.
 - A gateway older than FP2.1 refuses a configuration with `[maps]`.
