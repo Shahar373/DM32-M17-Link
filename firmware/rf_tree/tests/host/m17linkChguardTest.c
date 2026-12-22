@@ -134,6 +134,66 @@ static void test_fallback(void)
 	CHECK(del(3, 0, 0, 0, NULL) == M17LINK_CHG_OK);
 }
 
+static void save_settings(uint16_t channel, uint16_t dual_b)
+{
+	settings_t *s = settings_begin();
+	s->channel = channel;
+	s->dual_b = dual_b;
+	settings_end(1);
+	CHECK(settings_flush());
+}
+
+// What the radio takes up at its next start is protected too, whatever it shows now
+static void test_stored(void)
+{
+	fresh(4);
+	CHECK(del(3, 0, 0, 0, NULL) == M17LINK_CHG_OK);
+	save_settings(3, 2);
+	uint32_t units = sim_flash_units();
+	CHECK(del(3, 0, 0, 0, NULL) == M17LINK_CHG_ACTIVE);
+	CHECK(del(2, 0, 0, 0, NULL) == M17LINK_CHG_DUAL);	// dual watch is off, its channel is still chosen
+	CHECK(del(4, 0, 0, 0, NULL) == M17LINK_CHG_OK);
+	CHECK(sim_flash_units() == units);			// a check writes nothing
+}
+
+static void test_builtin(void)
+{
+	sim_flash_create(FLASH_SIZE, &map);
+	CHECK(storage_init());
+	settings_init();
+	codeplug_init();
+	CHECK(codeplug_source() == CODEPLUG_BUILTIN);
+	CHECK(del(1, 0, 5, 0, NULL) == M17LINK_CHG_BUILTIN);
+}
+
+// A power cut at any unit of a delete: the channel is there or gone, no other one changes, and no zone ever named it
+static void test_power_cut(void)
+{
+	fresh(5);
+	put_zone(0, "A", (const uint16_t[]){ 1, 2 }, 2);
+	uint32_t units = sim_flash_units();
+	CHECK(codeplug_delete_channel(4));
+	uint32_t total = sim_flash_units() - units;
+	unsigned kept = 0, gone = 0;
+	for (uint32_t cut = 0; cut <= total; cut += cut < 64 || total - cut < 64 ? 1u : 37u) {
+		fresh(5);
+		put_zone(0, "A", (const uint16_t[]){ 1, 2 }, 2);
+		sim_flash_cut_after(cut);
+		(void)codeplug_delete_channel(4);
+		sim_flash_power_on();
+		CHECK(storage_init());
+		settings_init();
+		codeplug_init();
+		if (codeplug_channel_used(4))
+			kept++;
+		else
+			gone++;
+		CHECK(codeplug_channel_used(1) && codeplug_channel_used(2) && codeplug_channel_used(3) && codeplug_channel_used(5));
+		CHECK(codeplug_zone(0, &z) && z.count == 2 && z.channels[0] == 1 && z.channels[1] == 2);
+	}
+	CHECK(kept > 0 && gone > 0);
+}
+
 // The delete itself (RadioFoundry's): gone, its tag too, the rest kept, after a restart as well
 static void test_delete_restart(void)
 {
@@ -154,6 +214,9 @@ int main(void)
 	test_virtual_zone();
 	test_zones();
 	test_fallback();
+	test_stored();
+	test_builtin();
+	test_power_cut();
 	test_delete_restart();
 	if (failures) {
 		printf("m17linkChguardTest: %d failed\n", failures);

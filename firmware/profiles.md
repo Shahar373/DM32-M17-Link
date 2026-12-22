@@ -210,3 +210,9 @@ build switch, no image change) are in every profile's tree. Sizes and hashes: do
 answers by radio, is not in the image. The build refuses an image that links it. Same stack floors as `m17link-rc23-c4`.
 753,412 B flash, 178,584 B RAM. For a supervised bench evaluation only; details in
 [docs/field-preview-2](../docs/field-preview-2/README.md).
+
+## m17link-preview-rc2-fp21 (FP2.1)
+
+`m17link-preview-rc2-fp2` plus `CONFIG_M17LINK_FP21=y`: guarded channel deletion, kept preferences with the device role, live callsign
+validity and the latest report's result. No transmit permission or location consent is kept. The only profile that carries the switch; not
+run on a radio. [docs/field-preview-2.1/FIRMWARE.md](../docs/field-preview-2.1/FIRMWARE.md)

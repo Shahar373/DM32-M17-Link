@@ -9,6 +9,7 @@
 #include "codeplug/codeplug_kv.h"
 #include "codeplug/codeplug_tag.h"
 #include "codeplug/codeplug_records.h"
+#include "settings/settings.h"
 
 static __attribute__((noinline)) bool usable(uint16_t number)
 {
@@ -71,9 +72,12 @@ static bool is_active(uint16_t number, uint16_t active_zone, uint16_t active_pos
 m17link_chg_t m17link_chg_delete(uint16_t number, uint16_t active_zone, uint16_t active_pos, uint16_t dual_b,
 				 zone_t *z, uint16_t *where)
 {
+	if (codeplug_source() != CODEPLUG_OPENFW)
+		return M17LINK_CHG_BUILTIN;
 	if (number < 1 || number > CODEPLUG_CHANNELS_MAX || !codeplug_channel_used(number))
 		return M17LINK_CHG_NO_CHANNEL;
-	if (is_active(number, active_zone, active_pos, z))
+	if (is_active(number, active_zone, active_pos, z) ||
+	    number == settings_read_field(offsetof(settings_t, channel), sizeof(uint16_t)))
 		return M17LINK_CHG_ACTIVE;
 	bool other = false;
 	for (uint16_t n = 1; !other && n <= codeplug_channel_count(); n++)
@@ -93,7 +97,7 @@ m17link_chg_t m17link_chg_delete(uint16_t number, uint16_t active_zone, uint16_t
 			}
 		}
 	}
-	if (dual_b == number)
+	if (dual_b == number || number == settings_read_field(offsetof(settings_t, dual_b), sizeof(uint16_t)))
 		return M17LINK_CHG_DUAL;
 	return falls_back_to(number) ? M17LINK_CHG_FALLBACK : M17LINK_CHG_OK;
 }

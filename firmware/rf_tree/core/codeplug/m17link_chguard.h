@@ -19,10 +19,12 @@ typedef enum {
 	M17LINK_CHG_IN_ZONE,		// a stored zone holds it (*where: the first such zone)
 	M17LINK_CHG_DUAL,		// dual watch is running on it
 	M17LINK_CHG_FALLBACK,		// another channel or a system falls back to it
+	M17LINK_CHG_BUILTIN,		// no stored codeplug: the built-in set, or another firmware's, is never edited here
 } m17link_chg_t;
 
 // z: a scratch zone of the caller's (a zone_t is too large for the UI task's stack). dual_b: the other dual watch
-// channel while the watch runs, else 0
+// channel while the watch runs, else 0. The stored channel and dual watch's stored one are protected as well, whatever
+// runs now: the radio takes them up at the next start
 m17link_chg_t m17link_chg_delete(uint16_t number, uint16_t active_zone, uint16_t active_pos, uint16_t dual_b,
 				 zone_t *z, uint16_t *where);
 m17link_chg_t m17link_chg_zone_remove(uint16_t zone, uint16_t pos, uint16_t active_zone, uint16_t active_pos,

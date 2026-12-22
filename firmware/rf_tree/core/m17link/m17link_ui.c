@@ -29,6 +29,9 @@
 #include "../../m17link_apps/m17l_rf_apps.h"
 #if CONFIG_M17LINK_RC23_TX
 #include "m17link/m17link_rc23_ui.h"
+#if CONFIG_M17LINK_FP21
+#include "m17link/m17link_prefs.h"
+#endif
 #endif
 #if CONFIG_M17LINK_HEBREW
 #include "ui/m17h_text.h"
@@ -2687,7 +2690,11 @@ static void set_item(uint16_t i, ui_item_t *it)
 		return;
 	switch (i) {
 	case SE_LOC:
+#if CONFIG_M17LINK_FP21
+		str_copy(it->label, sizeof it->label, TR(M17A_SET_LOC_ROW, "Share my position"));	// shorter in Hebrew: it fits
+#else
 		str_copy(it->label, sizeof it->label, TR(M17A_SET_LOC, "Share my position"));
+#endif
 #if CONFIG_M17LINK_RC23_TX
 		m17t_share_status(it);
 		return;
@@ -3415,6 +3422,9 @@ void ui_m17a_tick(void)
 	m17l_apps_t *a = apps();
 	if (a == NULL)
 		return;
+#if CONFIG_M17LINK_FP21
+	m17l_prefs_poll(a, hal_millis(), ui_view()->state != RS_TX);	// loads once, then writes what changes
+#endif
 	// A new entry in the inbox, not a new packet: a position, battery or receipt that comes in announces nothing, and
 	// does not announce the last text again (FP2, F-09)
 	const m17l_msg_t *newest = m17l_msgr_inbox_at(&a->msgr, 0);
@@ -3489,5 +3499,37 @@ void ui_m17a_tick(void)
 		a->lt.state = M17L_LT_IDLE;
 		ui_toast(TR(M17A_LT_DONE, "Link test done"));
 	}
+}
+#endif
+
+#if CONFIG_M17LINK_FP21
+// The choices these screens hold, for the kept record (m17link_prefs.c)
+void m17a_prefs_failed(void)
+{
+	ui_toast(TR(M17L_TOAST_PREFS_FAILED, "Settings not saved"));
+}
+
+void m17a_prefs_get(m17l_set_t *s)
+{
+#if CONFIG_M17LINK_INPUT
+	s->layout = in_layout == M17H_LAYOUT_PHONE ? 1u : 0u;
+	s->auto_final = in_auto_final;
+#endif
+#if CONFIG_M17LINK_NOTICES
+	s->notices_quiet = nt_quiet;
+#endif
+	(void)s;
+}
+
+void m17a_prefs_put(const m17l_set_t *s)
+{
+#if CONFIG_M17LINK_INPUT
+	in_layout = s->layout != 0 ? M17H_LAYOUT_PHONE : M17H_LAYOUT_ALPHA;
+	in_auto_final = s->auto_final;
+#endif
+#if CONFIG_M17LINK_NOTICES
+	nt_quiet = s->notices_quiet;
+#endif
+	(void)s;
 }
 #endif

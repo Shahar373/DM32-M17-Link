@@ -1,18 +1,24 @@
+# DM32-M17-Link FP2.1 (CONFIG_M17LINK_FP21, docs/field-preview-2.1/FIRMWARE.md): channel deletion with its guards, the
+# hooks and texts of the kept preferences, live callsign validity, host tests and simulator scenes. Our own sources are
+# in firmware/rf_tree and firmware/apps, never here (build_profiles.sh refuses it). Without the switch: nothing changes
 diff --git a/config/features.mk b/config/features.mk
-index c3541272..903ec342 100644
+index c3541272..7471206d 100644
 --- a/config/features.mk
 +++ b/config/features.mk
-@@ -849,6 +849,15 @@ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_RC23_GWS1)),-DCONFIG_M17LINK_RC
+@@ -849,6 +849,18 @@ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_RC23_GWS1)),-DCONFIG_M17LINK_RC
  # sees what it saw before. Off by default; only the m17link-rc23-c4 profile turns it on
  CONFIG_M17LINK_RX_EVENT ?= n
  FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_RX_EVENT)),-DCONFIG_M17LINK_RX_EVENT=1)
-+# DM32-M17-Link FP2.1 (overlays 1800+): on-device channel deletion behind reference and last-channel protections, and
++# DM32-M17-Link FP2.1 (overlay 1800, docs/field-preview-2.1/FIRMWARE.md): on-device channel deletion behind reference and last-channel protections, and
 +# M17Link preferences kept across restarts (never sharing consent or any transmit permission). Off by default
 +CONFIG_M17LINK_FP21 ?= n
-+FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_FP21)),-DCONFIG_M17LINK_FP21=1)
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_FP21)),-DCONFIG_M17LINK_FP21=1 -DM17L_RTX_DIAG=1)
 +ifeq ($(CONFIG_M17LINK_FP21),y)
 +  ifeq ($(call feature_on,ZONE_EDIT),)
 +    $(error CONFIG_M17LINK_FP21=y needs CONFIG_ZONE_EDIT=y)
++  endif
++  ifneq ($(CONFIG_M17LINK_RC23)$(CONFIG_M17LINK_RC23_TX),yy)
++    $(error CONFIG_M17LINK_FP21=y keeps and shows the RC2.3 reporting: it needs CONFIG_M17LINK_RC23 and CONFIG_M17LINK_RC23_TX)
 +  endif
 +endif
  FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_NOTICES)),-DCONFIG_M17LINK_NOTICES=1)
@@ -33,10 +39,10 @@ index da956c26..35731046 100644
  #define CONFIG_M17LINK_RX_EVENT	0
  #endif
 diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
-index c117fc2c..de42908f 100644
+index c117fc2c..dc1171e3 100644
 --- a/core/ui/lang/he.po
 +++ b/core/ui/lang/he.po
-@@ -10996,3 +10996,63 @@ msgstr "דיווח אחרון שנשלח"
+@@ -10996,3 +10996,138 @@ msgstr "דיווח אחרון שנשלח"
  msgctxt "M17T_DEV_BODY_TX"
  msgid "Measured by this radio. Sent to the Gateway only while Location sharing is Directed and Device telemetry is on."
  msgstr "נמדד על ידי מכשיר זה. נשלח ל-Gateway רק כששיתוף המיקום מכוון אליו וטלמטריית המכשיר פועלת."
@@ -100,49 +106,153 @@ index c117fc2c..de42908f 100644
 +msgctxt "CHAN_TITLE_DELETE"
 +msgid "Delete Channel"
 +msgstr "מחיקת ערוץ"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17L_TOAST_PREFS_FAILED"
++msgid "Settings not saved"
++msgstr "ההגדרות לא נשמרו"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_GW_BODY_KEPT"
++msgid "The station this radio reports to and shows on Peer information. The radio never picks a Gateway by itself. Kept after a restart; location sharing is not."
++msgstr "התחנה שהמכשיר מדווח אליה ומוצגת במידע על העמית. המכשיר לעולם לא בוחר Gateway בעצמו. נשמר אחרי הפעלה מחדש; שיתוף המיקום לא."
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_POLICY_BODY_KEPT"
++msgid "How often this radio reports by itself while Location sharing is on. At most 120 positions and 12 telemetry reports per hour. Kept after a restart."
++msgstr "קצב הדיווח העצמי של המכשיר כששיתוף המיקום פועל. לכל היותר 120 מיקומים ו-12 דיווחי טלמטריה בשעה. נשמר אחרי הפעלה מחדש."
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17R_ROLE_BODY_KEPT"
++msgid "Experimental. A role never allows transmission. Host TX still needs your answer, and changing the role drops it. The role is kept after a restart."
++msgstr "ניסיוני. תפקיד לא מתיר שידור. שידור מהמחשב עדיין דורש את אישורך, ושינוי התפקיד מבטל אותו. התפקיד נשמר אחרי הפעלה מחדש."
++
++#: core/ui/ui_menus.c
++msgctxt "M17_ADDR_VALID"
++msgid "Valid M17 address"
++msgstr "כתובת M17 תקינה"
++
++#: core/ui/ui_menus.c
++msgctxt "M17_ADDR_INVALID"
++msgid "Not valid yet"
++msgstr "עדיין לא תקינה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_TOAST_NOT_STATION"
++msgid "Not a station: a callsign has letters and a digit"
++msgstr "לא תחנה: אות קריאה כולל אותיות וספרה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_S_TRY"
++msgid "Latest report"
++msgstr "הדיווח האחרון"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_TRY_NOT_SENT"
++msgid "Not sent "
++msgstr "לא נשלח "
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_TRY_WAITING"
++msgid "Waiting "
++msgstr "ממתין "
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_TRY_SENT"
++msgid "Sent "
++msgstr "שודר "
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_STATS_BODY_SENT"
++msgid "Experimental. Sent means this radio transmitted the report, not that any station received it. Reports are not encrypted."
++msgstr "ניסיוני. \"שודר\" אומר שהמכשיר שידר את הדיווח, לא שתחנה כלשהי קיבלה אותו. הדיווחים אינם מוצפנים."
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17A_SET_LOC_ROW"
++msgid "Share my position"
++msgstr "שיתוף מיקום"
++
++#: core/ui/ui_menus.c
++msgctxt "CHG_BUILTIN"
++msgid "Built-in channels stay"
++msgstr "ערוצים מובנים נשארים"
++
++#: core/ui/ui_menus.c
++msgctxt "CHG_BUSY"
++msgid "Stop transmit or scan first"
++msgstr "עצור שידור או סריקה"
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 174329d0..5aba7dbc 100644
+index 174329d0..22288135 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -3428,7 +3428,7 @@ static const ui_scr_def_t chlist_screen = {
+@@ -3058,6 +3058,17 @@ static void text_draw(void)
+ 		y += L->small->h;
+ 	} while (start_char < text_len + 1);
+ 
++#if CONFIG_M17LINK_FP21 && CONFIG_M17
++	// An address field says, as it is typed, whether OK will take it (the check OK makes)
++	if (text_profile != TEXT_PROFILE_FREE && text_len > 0) {
++		uint64_t dst;
++		bool good = m17_dst_parse(text_buf, &dst) &&
++			(text_profile != TEXT_PROFILE_M17_CALL || dst != M17_ADDR_BROADCAST);
++		gfx_text(small, 0, bottom, good ? tr(TRN(M17_ADDR_VALID, "Valid M17 address")) :
++			 tr(TRN(M17_ADDR_INVALID, "Not valid yet")), good ? ui_col.fg : ui_col.warn);
++	}
++#endif
++
+ 	// TRN only marks the text for the catalog: tr() translates it where it is shown (list_draw did this before)
+ 	if (text_prefix != TEXT_MESSAGE)
+ 		ui_draw_hint(tr(TRN(TEXT_HINT_KEEP, TEXT_ALT_OPEN "Back delete  # ABC/123/abc  OK keep" TEXT_ALT_NEXT "Back del  # mode  OK" TEXT_ALT_CLOSE)), false);
+@@ -3428,7 +3439,11 @@ static const ui_scr_def_t chlist_screen = {
  
  enum { CE_NAME, CE_NUMBER, CE_MODE, CE_CODE, CE_RATE, CE_M17_CAN, CE_M17_SQ, CE_M17_DST, CE_RX, CE_TX, CE_POWER, CE_RX_ONLY, CE_BW, CE_RX_TONE, CE_TX_TONE, CE_VOX,
         CE_BURST, CE_AES, CE_CC, CE_TS, CE_CONTACT, CE_LIST, CE_ID, CE_DMO, CE_BEEP, CE_ALIAS1, CE_ALIAS2, CE_TOT, CE_SCAN, CE_ECO,
 -       CE_ZONES, CE_GO, CE_SHARE, CE_SAVE, CE_SAVE_NEW, CE_COUNT, CE_NONE = 0xFF };
-+       CE_ZONES, CE_GO, CE_SHARE, CE_SAVE, CE_SAVE_NEW, CE_DELETE, CE_COUNT, CE_NONE = 0xFF };
++       CE_ZONES, CE_GO, CE_SHARE, CE_SAVE, CE_SAVE_NEW,
++#if CONFIG_M17LINK_FP21
++       CE_DELETE,
++#endif
++       CE_COUNT, CE_NONE = 0xFF };
  
  static channel_t ced_ch;		// what the screen shows (the working copy when editing)
  static uint16_t ced_num;		// its number, 0 = no such channel
-@@ -3845,6 +3845,9 @@ static void ced_build(void)
+@@ -3845,6 +3860,11 @@ static void ced_build(void)
  			continue;
  		if ((r == CE_SAVE && !(changed || fresh)) || ((r == CE_SAVE || r == CE_SAVE_NEW) && !edit))
  			continue;
 +		// Delete: a stored channel being looked at, not a new one or a copy being made
-+		if (r == CE_DELETE && (!CONFIG_M17LINK_FP21 || fresh || !edit || into))
++#if CONFIG_M17LINK_FP21
++		if (r == CE_DELETE && (fresh || !edit || into))
 +			continue;
++#endif
  		ced_rows[ced_n++] = r;
  	}
  }
-@@ -4030,7 +4033,8 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+@@ -4030,7 +4050,11 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
  		TRN(CHAN_LABEL_TALKER_ALIAS_TS2, "Talker alias TS2"), TRN(CHAN_LABEL_TX_TIMEOUT, "TX time-out"),
  		TRN(WORD_SCAN, "Scan"), TRN(LABEL_BATTERY_SAVER, "Battery saver"), TRN(TITLE_ZONES, "Zones"),
  		TRN(CHAN_ROW_TUNE_TO, "Tune to this ch"), TRN(SHARE_ROW_CHANNEL_TO, GLYPH_SHARE " Share channel to..."),
 -		TRN(ROW_SAVE, "Save"), TRN(CHAN_ROW_SAVE_AS_NEW, "Save as new channel") };
 +		TRN(ROW_SAVE, "Save"), TRN(CHAN_ROW_SAVE_AS_NEW, "Save as new channel"),
-+		TRN(CHAN_ROW_DELETE, "Delete channel") };
++#if CONFIG_M17LINK_FP21
++		TRN(CHAN_ROW_DELETE, "Delete channel"),
++#endif
++	};
  	const channel_t *ch = &ced_ch;
  	if (i >= ced_n)
  		return;
-@@ -4049,6 +4053,8 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+@@ -4048,6 +4072,10 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+ #if CONFIG_ZONE_SHARE
  	if (r == CE_SHARE && !(feats() & UI_FEAT_ZONE_SHARE))
  		it->flags |= UI_ITEM_DIM;
- #endif
-+	if (CONFIG_M17LINK_FP21 && r == CE_DELETE)
++#endif
++#if CONFIG_M17LINK_FP21
++	if (r == CE_DELETE)
 +		it->flags |= UI_ITEM_WARN;
+ #endif
  	sbuf_t b;
  	sb_init(&b, it->value, sizeof it->value);
- #if CONFIG_CHANNEL_EDIT
-@@ -4677,6 +4683,108 @@ static bool chinfo_key(const input_event_t *ev)
+@@ -4677,6 +4705,114 @@ static bool chinfo_key(const input_event_t *ev)
  }
  #endif
  
@@ -161,6 +271,7 @@ index 174329d0..5aba7dbc 100644
 +		break;
 +	case M17LINK_CHG_LAST: text = TR(CHG_LAST, "Last usable channel"); break;
 +	case M17LINK_CHG_DUAL: text = TR(CHG_DUAL, "Dual watch uses it"); break;
++	case M17LINK_CHG_BUILTIN: text = TR(CHG_BUILTIN, "Built-in channels stay"); break;
 +	case M17LINK_CHG_FALLBACK: text = TR(CHG_FALLBACK, "A fallback uses it"); break;
 +	case M17LINK_CHG_IN_ZONE: {
 +		sbuf_t b;
@@ -179,6 +290,11 @@ index 174329d0..5aba7dbc 100644
 +// The channel list's Delete: every protection first, then the question
 +static bool chdel_allowed(void)
 +{
++	const radio_view_t *v = ui_view();
++	if (v->state == RS_TX || (v->scan != 0 && v->scan != 3)) {	// 3, dual watch, goes on: its channel is protected
++		ui_toast(TR(CHG_BUSY, "Stop transmit or scan first"));
++		return false;
++	}
 +	if (codeplug_foreign()) {
 +		ui_toast(TR(CHG_FOREIGN, "Foreign codeplug: kept"));
 +		return false;
@@ -251,7 +367,7 @@ index 174329d0..5aba7dbc 100644
  static void chinfo_select(uint16_t i, bool hold)
  {
  #if CONFIG_ZONE_SHARE
-@@ -4813,6 +4921,9 @@ static void chinfo_select(uint16_t i, bool hold)
+@@ -4813,6 +4949,9 @@ static void chinfo_select(uint16_t i, bool hold)
  		break;
  	case CE_SAVE: ced_save(false); break;
  	case CE_SAVE_NEW: ced_save(true); break;
@@ -261,7 +377,7 @@ index 174329d0..5aba7dbc 100644
  	default: break;
  	}
  	ui_dirty();
-@@ -5321,6 +5432,15 @@ static void zchan_select(uint16_t i, bool hold)
+@@ -5321,6 +5460,15 @@ static void zchan_select(uint16_t i, bool hold)
  		share_send_to(ze_zone, pos, true, ze_z.name);
  #endif
  	} else if (i == ZC_REMOVE) {
@@ -277,7 +393,7 @@ index 174329d0..5aba7dbc 100644
  		ze_op_new(ZONE_OP_REMOVE, pos);
  		if (ze_post()) {
  			ui_pop();
-@@ -5438,6 +5558,19 @@ static void chz_select(uint16_t i, bool hold)
+@@ -5438,6 +5586,19 @@ static void chz_select(uint16_t i, bool hold)
  		ui_toast("Zone full");
  		return;
  	}
@@ -297,7 +413,7 @@ index 174329d0..5aba7dbc 100644
  	// The zone screens' op, for this zone (ze_zone stays the open zone's: this editor may sit on its list)
  	zone_op_t *op = ze_op_new(at >= 0 ? ZONE_OP_REMOVE : ZONE_OP_INSERT, at >= 0 ? (uint16_t)at : chz_z.count);
  	op->zone = i;
-@@ -5579,6 +5712,14 @@ static void zdel_select(uint16_t i, bool hold)
+@@ -5579,6 +5740,14 @@ static void zdel_select(uint16_t i, bool hold)
  	ui_pop();		// this question
  	if (i == 0)
  		return;
@@ -312,7 +428,7 @@ index 174329d0..5aba7dbc 100644
  	ze_op_new(ZONE_OP_DELETE, 0);
  	if (!ze_post())
  		return;
-@@ -10394,6 +10535,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+@@ -10394,6 +10563,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
  	[SCR_CHANNELS] = &chlist_screen, [SCR_CHANNEL] = &chinfo_screen,
  #if CONFIG_CHANNEL_EDIT
  	[SCR_TEXT] = &text_screen, [SCR_DISCARD] = &discard_screen,
@@ -323,18 +439,19 @@ index 174329d0..5aba7dbc 100644
  	[SCR_CONTACT_EDIT] = &contact_edit_screen,
  #endif
 diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
-index 8cbf04ab..8b77b63e 100644
+index 8cbf04ab..f6907339 100644
 --- a/core/ui/ui_nav.h
 +++ b/core/ui/ui_nav.h
-@@ -28,7 +28,7 @@ typedef enum {
- 	// send them), to whom; an offer, its channels, the zone a channel joins
- 	SCR_SHARE, SCR_SHARE_TO, SCR_OFFER, SCR_OFFER_PREVIEW, SCR_OFFER_ZONE,
- 	SCR_HWOPT,			// the board's hardware options (Settings > Advanced > Hardware; hal_hwopt.h)
--	SCR_ZCHANNEL, SCR_ZPICK, SCR_ZONEEDIT, SCR_ZONEDEL,	// the zone editor (ui.md 2.2): Channel actions, Add
-+	SCR_ZCHANNEL, SCR_ZPICK, SCR_ZONEEDIT, SCR_ZONEDEL, SCR_CHDEL,	// the zone editor (ui.md 2.2): Channel actions, Add
- 								// channel, Zone options, Delete zone
- 	SCR_CHZONES,			// the channel editor's Zones: in which zones the channel is (arg = its number)
- 	SCR_DMR_ID,			// the radio's own DMR ID (Settings > My radio)
+@@ -128,6 +128,9 @@ typedef enum {
+ 	SCR_M17T_DEV,			// RC2.3 this radio's device telemetry, read only
+ 	SCR_M17T_PEER,			// RC2.3 the Gateway's latest D1 / DT1, read only
+ 	SCR_M17T_STATS,			// RC2.3 the policy's dry-run statistics, read only
++#endif
++#if CONFIG_M17LINK_FP21
++	SCR_CHDEL,			// FP2.1: "Delete channel" asks (arg = its number)
+ #endif
+ 	SCR_COUNT
+ } ui_scr_t;
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
 index 05c79df8..bc15fa58 100644
 --- a/core/ui/ui_svc.h
@@ -354,10 +471,10 @@ index 05c79df8..bc15fa58 100644
  bool ui_svc_save_talk_target(uint32_t id, bool private_call);
  
 diff --git a/core/ui/ui_svc_storage.c b/core/ui/ui_svc_storage.c
-index d2920c8a..b64311f7 100644
+index d2920c8a..84d815a8 100644
 --- a/core/ui/ui_svc_storage.c
 +++ b/core/ui/ui_svc_storage.c
-@@ -1357,6 +1357,36 @@ bool ui_svc_write_channel(uint16_t number, const channel_t *ch, uint16_t from)
+@@ -1357,6 +1357,39 @@ bool ui_svc_write_channel(uint16_t number, const channel_t *ch, uint16_t from)
  	return write_channel_post(number, ch, from, NULL);
  }
  
@@ -377,8 +494,11 @@ index d2920c8a..b64311f7 100644
 +{
 +	(void)ctx;
 +	static zone_t z;
-+	if (ui_svc_channel_delete_check(job.channel, &z, NULL) != M17LINK_CHG_OK ||
-+	    !codeplug_delete_channel(job.channel))
++	storage_lock();		// held from the check to the write: nothing refers to it in between
++	bool ok = ui_svc_channel_delete_check(job.channel, &z, NULL) == M17LINK_CHG_OK &&
++		  codeplug_delete_channel(job.channel);
++	storage_unlock();
++	if (!ok)
 +		save_failed(TRN(CHAN_DEL_FAILED, "Channel not deleted"));
 +}
 +
@@ -410,10 +530,10 @@ index 230d178b..b6243848 100644
  WEAK void ui_svc_zone_poll(void) { }
  WEAK bool ui_svc_zone_pending(void) { return false; }
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 1c7d3084..dbaf139b 100644
+index 1c7d3084..a80f4018 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -2502,6 +2502,18 @@ run-zedit: zoneEditTest
+@@ -2502,6 +2502,33 @@ run-zedit: zoneEditTest
  	./zoneEditTest
  .PHONY: run-zedit
  
@@ -429,16 +549,31 @@ index 1c7d3084..dbaf139b 100644
 +	./m17linkChguardTest
 +.PHONY: run-chguard
 +
++# FP2.1: M17Link's settings record in the codeplug settings area (core/m17link/m17link_prefs_kv.c)
++M17LPREFSKV := $(CORE)/m17link/m17link_prefs_kv.c $(ROOT)/m17link_apps/m17l_settings.c \
++           $(ROOT)/m17link_apps/m17l_rcfg.c $(ROOT)/m17link_apps/m17l_store.c $(ROOT)/m17link_apps/m17l_msgr.c \
++           $(ROOT)/m17link_apps/m17l_vd.c $(ROOT)/m17link_apps/m17l_quick.c $(ROOT)/m17link_apps/m17l_lt.c \
++           $(CPEDIT) $(CORE)/settings/settings.c
++TESTS   += m17lPrefsKvTest
++
++m17lPrefsKvTest: m17lPrefsKvTest.c $(M17LPREFSKV) $(wildcard $(CORE)/codeplug/*.h $(CORE)/storage/*.h sim/sim_flash.h)
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -I$(ROOT)/m17link_apps -DCONFIG_M17LINK_FP21=1 -DCONFIG_M17LINK_RC23=1 -DCONFIG_M17LINK_APPS=1 -DCONFIG_M17LINK_POSREP=1 -DCONFIG_M17LINK_MENU=1 -DCONFIG_M17LINK=1 -o $@ m17lPrefsKvTest.c $(M17LPREFSKV)
++
++run: run-prefskv
++run-prefskv: m17lPrefsKvTest
++	./m17lPrefsKvTest
++.PHONY: run-prefskv
++
  # Zone sharing's codeplug side: import (band limits, receive only, contacts by ID, update, undo; new zones through the
  # zone write layer) and export
  ZIMPORT := $(CORE)/codeplug/zone_import.c $(CORE)/codeplug/codeplug_talk.c $(CORE)/dmr/zoneShare.c $(ZEDIT)
-@@ -3297,6 +3309,41 @@ uiSimRC23GW: $(RC23_SIM_DEPS)
+@@ -3297,6 +3324,55 @@ uiSimRC23GW: $(RC23_SIM_DEPS)
  uiSimRC23GWHe: $(RC23_SIM_DEPS)
  	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
  		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 $(RC21_FLAGS) $(RC23GW_FLAGS) -DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1 $(DEVDIAG_UI) $(ROLE_SRC) $(RC21_SRC) $(RC23_SRC) -lm
-+# FP2.1 (overlays 1800+): the FP2 screens plus channel deletion and kept preferences. SIMULATION
-+FP21_FLAGS = -DCONFIG_M17LINK_FP21=1
-+FP21_SRC = $(CORE)/codeplug/m17link_chguard.c
++# FP2.1 (overlay 1800): the FP2 screens plus channel deletion and kept preferences. SIMULATION
++FP21_FLAGS = -DCONFIG_M17LINK_FP21=1 -DM17L_RTX_DIAG=1
++FP21_SRC = $(CORE)/codeplug/m17link_chguard.c $(CORE)/m17link/m17link_prefs.c
 +uiSimFp21 uiSimFp21He: M17L_PREVIEW_MENU = 1
 +uiSimFp21 uiSimFp21He: M17L_MSG_V2 = 1
 +uiSimFp21 uiSimFp21He: M17L_SPLASH_MIN = 1
@@ -469,25 +604,70 @@ index 1c7d3084..dbaf139b 100644
 +	./uiSimFp21He --geom 240x320 --map D --out out/fp21/he_delete_in_zone.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 ok ok down ok down ok expect:screen=channel up ok" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
 +	./uiSimFp21He --geom 240x320 --map D --out out/fp21/he_delete_active.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 ok ok down ok ok expect:screen=channel up ok" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
 +	./uiSimFp21He --geom 240x320 --map D --out out/fp21/he_zone_delete_active.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 ok ok ok ctx up up up up ok down down ok down ok" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
-+	@echo "m17l-fp21 channels: 10 checked English scenes and 4 Hebrew renders, all expectations met"
++	./uiSimFp21 --geom 240x320 --map D --out out/fp21/prefs_boot_no_write.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 wait:60000 expect:prefs_writes=0" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	./uiSimFp21 --geom 240x320 --map D --out out/fp21/prefs_reboot.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:rgw,4X1ABC role:gateway wait:8000 expect:prefs_writes=1 m17apps:reboot wait:8000 expect:gateway=4X1ABC expect:role=1 expect:sharing=0 expect:m17a_tx_armed=0 wait:60000 expect:prefs_writes=1 expect:m17a_tx_sent=0 expect:m17a_locs=0" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	./uiSimFp21 --geom 240x320 --map D --out out/fp21/prefs_sharing_not_kept.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:rgw,4X1ABC ok 4 4 down ok ok back back back wait:60000 expect:m17a_tx_sent=1 expect:sharing=1 m17apps:reboot wait:900000 expect:sharing=0 expect:gateway=4X1ABC expect:m17a_tx_armed=0 expect:m17a_tx_sent=0 expect:m17a_locs=0" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	./uiSimFp21 --geom 240x320 --map D --out out/fp21/prefs_receipts.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 ok 1 5 4 down down down down ok down down down down down ok expect:askreceipt=0 wait:8000 expect:prefs_writes=1 m17apps:reboot wait:2000 expect:askreceipt=0" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	./uiSimFp21 --geom 240x320 --map D --out out/fp21/prefs_debounce.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:rgw,4X1ABC wait:1000 m17apps:rgw,4X9OTH wait:8000 expect:prefs_writes=1 m17apps:reboot wait:2000 expect:gateway=4X9OTH" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	./uiSimFp21 --geom 240x320 --map D --out out/fp21/prefs_corrupt.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:rgw,4X1ABC wait:8000 prefs:corrupt m17apps:reboot wait:30000 expect:gateway=- expect:prefs_writes=1 m17apps:rgw,4X9OTH wait:8000 expect:prefs_writes=2" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	./uiSimFp21 --geom 240x320 --map D --out out/fp21/prefs_newer.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:rgw,4X1ABC wait:8000 prefs:newer m17apps:reboot wait:2000 expect:gateway=4X1ABC m17apps:rgw,4X9OTH wait:60000 expect:prefs_writes=1" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	./uiSimFp21 --geom 240x320 --map D --out out/fp21/prefs_fail.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 prefs:fail m17apps:rgw,4X1ABC wait:4500 expect:toast=Settings_not_saved prefs:ok wait:90000 expect:prefs_writes=1 m17apps:reboot wait:2000 expect:gateway=4X1ABC" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	./uiSimFp21 --geom 240x320 --map D --out out/fp21/diag_none.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:rgw,4X1ABC ok 4 8 expect:screen=m17t-stats expect:shows=Latest_report expect:shows=None_yet expect:shows=4X1ABC" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	./uiSimFp21 --geom 240x320 --map D --out out/fp21/diag_sent.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:rgw,4X1ABC ok 4 4 down ok ok back back back wait:60000 ok 4 8 expect:screen=m17t-stats expect:shows=Latest_report expect:shows=Sent_v1 expect:shows=not_that_any expect:hides=delivered" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	./uiSimFp21 --geom 240x320 --map D --out out/fp21/gw_valid.png --script "m17 ok 4 3 down ok 4 4 4 4 9 9 9 9 5 5 5 5 9 9 wait:1500 expect:shows=Valid_M17_address" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	./uiSimFp21 --geom 240x320 --map D --out out/fp21/gw_not_station.png --script "m17 ok 4 3 down ok 2 5 5 5 5 wait:1500 ok expect:toast=Not_a_station:_a_callsign_has_letters_and_a_digit" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	./uiSimFp21He --geom 240x320 --map D --out out/fp21/he_diag.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:rgw,4X1ABC ok 4 4 down ok ok back back back wait:60000 ok 4 8 expect:screen=m17t-stats" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	./uiSimFp21He --geom 240x320 --map D --out out/fp21/he_gw_valid.png --script "m17 ok 4 3 down ok 4 4 4 4 9 9 9 9 5 5 5 5 9 9 wait:1500" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	@echo "m17l-fp21: 22 checked English scenes and 6 Hebrew renders, all expectations met"
 +.PHONY: run-m17l-fp21
  run-m17l-rc23gw: uiSimRC23GW uiSimRC23GWHe
  	@mkdir -p out/m17g
  	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_none.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 7 expect:screen=m17t-peer expect:shows=None_received expect:shows=unverified expect:hides=Connected expect:m17a_gws1=0 expect:m17a_sends=0" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
+diff --git a/tests/host/sim/m17l_apps_sim.c b/tests/host/sim/m17l_apps_sim.c
+index 57b7a3ad..a7e28ae3 100644
+--- a/tests/host/sim/m17l_apps_sim.c
++++ b/tests/host/sim/m17l_apps_sim.c
+@@ -418,6 +418,14 @@ static bool as_rc23_token(const char *a, char *call, char *rest)
+ 		return m17l_apps_rc23_set_cfg(&as_app, &c) == M17L_RPOL_OK;
+ 	} else if (strcmp(a, "reboot") == 0) {
+ 		as_sim.started = false;	// the next poll starts the service again from nothing (RAM only)
++#if CONFIG_M17LINK_FP21
++		// The preferences' RAM goes too; the record the simulated radio wrote stays (ui_sim.c)
++		m17l_set_t d;
++		m17l_set_defaults(&d);
++		m17a_prefs_put(&d);
++		rs_init = false;	// a role is Handheld at power-up
++		m17l_prefs_reset();
++#endif
+ 		m17l_rf_apps_poll();
+ 	} else {
+ 		return false;
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index fc694d62..5aa8a19f 100644
+index fc694d62..546b345d 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -116,6 +116,8 @@
+@@ -94,6 +94,8 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <stddef.h>
++#include "settings/settings.h"
+ #include "ui_sim.h"
+ #if CONFIG_SATELLITE_TLE
+ #include "satellite/store.h"
+@@ -116,6 +118,11 @@
  #include "stubentry/stub_entry.h"
  #include "ui/ui_svc_aprs.h"
  #include "codeplug/codeplug_tag.h"
++#if CONFIG_M17LINK_FP21
++#include "m17link/m17link_prefs.h"
++#endif
 +#include "codeplug/codeplug_kv.h"
 +#include "codeplug/codeplug_records.h"
  #if CONFIG_P25
  #include "p25/p25_codeplug.h"
  #include "radio/radio_p25.h"
-@@ -933,6 +935,11 @@ static const channel_t *sim_edit(uint16_t number)
+@@ -933,6 +940,11 @@ static const channel_t *sim_edit(uint16_t number)
  	return NULL;
  }
  
@@ -499,7 +679,7 @@ index fc694d62..5aa8a19f 100644
  static int sim_write(uint16_t number, const channel_t *ch)
  {
  	uint8_t i = 0;
-@@ -944,6 +951,10 @@ static int sim_write(uint16_t number, const channel_t *ch)
+@@ -944,6 +956,10 @@ static int sim_write(uint16_t number, const channel_t *ch)
  		n_edits++;
  	sim_edits[i].number = number;
  	sim_edits[i].ch = *ch;
@@ -510,7 +690,7 @@ index fc694d62..5aa8a19f 100644
  #if CONFIG_P25 || CONFIG_NXDN || CONFIG_M17
  	sim_edits[i].air_set = false;
  #endif
-@@ -1016,6 +1027,10 @@ uint16_t codeplug_channel_count(void)
+@@ -1016,6 +1032,10 @@ uint16_t codeplug_channel_count(void)
  
  bool codeplug_channel(uint16_t number, channel_t *out)
  {
@@ -521,7 +701,16 @@ index fc694d62..5aa8a19f 100644
  	const channel_t *e = sim_edit(number);
  	if (e != NULL) {
  		*out = *e;
-@@ -1271,6 +1286,45 @@ bool ui_svc_zone_edit(const zone_op_t *op)
+@@ -1124,7 +1144,7 @@ static uint8_t sim_zone_size[3];	// zonesize:Z,N: zone Z has its first N channel
+ uint32_t codeplug_serial(void) { return sim_cp_serial; }
+ #if CONFIG_M17
+ static char sim_m17_call[10];
+-static char sim_m17_dst[8][10];
++static char sim_m17_dst[64][10];
+ static uint8_t sim_m17_dst_n;
+ static bool sim_m17_fail;
+ static bool sim_m17_model, sim_m17_queue_fail;
+@@ -1271,6 +1291,84 @@ bool ui_svc_zone_edit(const zone_op_t *op)
  	return true;
  }
  
@@ -564,6 +753,103 @@ index fc694d62..5aa8a19f 100644
 +}
 +#endif
 +
++#if CONFIG_M17LINK_FP21
++// The settings record in RAM, kept across m17apps:reboot; tests/host/m17lPrefsKvTest.c covers the real store
++static uint8_t sim_prefs[M17L_SET_MAX_BYTES];
++static size_t sim_prefs_len;
++static unsigned sim_prefs_writes;
++static bool sim_prefs_fail, sim_prefs_failed;
++int m17l_prefs_port_read(uint8_t *buf, size_t cap)
++{
++	if (sim_foreign)
++		return M17L_PREFS_LATER;
++	memcpy(buf, sim_prefs, sim_prefs_len < cap ? sim_prefs_len : cap);
++	return (int)sim_prefs_len;
++}
++bool m17l_prefs_port_write(const uint8_t *buf, size_t len)
++{
++	if (sim_prefs_fail) {
++		sim_prefs_failed = true;
++		return true;
++	}
++	memcpy(sim_prefs, buf, len);
++	sim_prefs_len = len;
++	sim_prefs_writes++;
++	return true;
++}
++bool m17l_prefs_port_failed(void)
++{
++	bool f = sim_prefs_failed;
++	sim_prefs_failed = false;
++	return f;
++}
++
++// The saved channel and dual watch's stored one, as the radio core saves them: the channel it is on, none
++uint32_t settings_read_field(size_t offset, size_t size)
++{
++	(void)size;
++	return offset == offsetof(settings_t, channel) && !view.vfo ? view.channel_number : 0u;
++}
++#endif
++
  uint32_t codeplug_dmr_id(void) { return 9996543; }
  
  // Contacts the contact editor saved (ui_svc_write_contact): at the numbers past the built-in ones
+@@ -2059,7 +2157,7 @@ bool m17_dst_parse(const char *text, uint64_t *dst)
+ 			return true;
+ 		}
+ 	}
+-	if (sim_m17_dst_n >= 8)
++	if (sim_m17_dst_n >= 64)
+ 		return false;
+ 	memcpy(sim_m17_dst[sim_m17_dst_n], clean, n + 1u);
+ 	*dst = (uint64_t)sim_m17_dst_n + 1u;
+@@ -3760,6 +3858,22 @@ static bool check(const char *kv, char *err, size_t len)
+ 	else if (strcmp(key, "ts") == 0) snprintf(got, sizeof got, "%u", view.dmr.ts);
+ 	else if (strcmp(key, "cc") == 0) snprintf(got, sizeof got, "%u", view.dmr.cc);
+ 	else if (strcmp(key, "temporary") == 0) snprintf(got, sizeof got, "%u", view.temporary);
++#if CONFIG_M17LINK_FP21
++	else if (strcmp(key, "prefs_writes") == 0) snprintf(got, sizeof got, "%u", sim_prefs_writes);
++	else if (strcmp(key, "role") == 0) {
++		m17l_gwstat_t st;
++		m17r_svc_status(&st);
++		snprintf(got, sizeof got, "%u", st.role);
++	} else if (strcmp(key, "gateway") == 0 || strcmp(key, "sharing") == 0 || strcmp(key, "askreceipt") == 0) {
++		m17l_apps_t *a = m17l_rf_apps();
++		char c[12] = "";
++		if (key[0] == 'g')
++			m17l_addr_text(a->rc23.dry.pol.cfg.gateway, c);
++		else
++			snprintf(c, sizeof c, "%u", key[0] == 's' ? a->rc23.dry.pol.cfg.sharing : a->msgr.set.ask_receipt);
++		snprintf(got, sizeof got, "%s", c[0] ? c : "none");
++	}
++#endif
+ 	else if (strcmp(key, "writes") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_rec.codeplug_writes);
+ 	else if (strcmp(key, "checks") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_rec.radio_checks);
+ 	else if (strcmp(key, "alerts") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_rec.call_alerts);
+@@ -3935,6 +4049,25 @@ static bool run_token(char *t, char *err, size_t len)
+ 		*arg++ = 0;
+ 	if (strcmp(t, "long") == 0)
+ 		return press(arg, true, err, len);
++#if CONFIG_M17LINK_FP21
++	// prefs:fail (writes fail), prefs:ok, prefs:corrupt / prefs:newer (the stored record)
++	if (strcmp(t, "prefs") == 0 && arg != NULL) {
++		if (strcmp(arg, "fail") == 0 || strcmp(arg, "ok") == 0)
++			sim_prefs_fail = arg[0] == 'f';
++		else if (strcmp(arg, "corrupt") == 0 && sim_prefs_len > 0)
++			sim_prefs[sim_prefs_len - 1u] ^= 0x55u;
++		else if (strcmp(arg, "newer") == 0 && sim_prefs_len > 0) {
++			sim_prefs[4] = 200;	// its version, and the CRC over it again
++			uint32_t c = m17l_crc32(sim_prefs, sim_prefs_len - 4u);
++			for (int i = 0; i < 4; i++)
++				sim_prefs[sim_prefs_len - 4u + (unsigned)i] = (uint8_t)(c >> (8 * i));
++		} else {
++			snprintf(err, len, "no stored preferences");
++			return false;
++		}
++		return true;
++	}
++#endif
+ 	if (strcmp(t, "ptt") == 0) {
+ 		uint32_t ms = arg != NULL ? (uint32_t)atoi(arg) : 1000u;
+ 		if (!on_map(ACT_PTT, false)) {

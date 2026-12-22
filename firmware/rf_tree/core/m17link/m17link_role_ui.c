@@ -70,7 +70,12 @@ static void rr_select(uint16_t i, bool hold)
 
 static const char *rr_body(void)
 {
+#if CONFIG_M17LINK_FP21
+	return TR(M17R_ROLE_BODY_KEPT, "Experimental. A role never allows transmission. Host TX still needs your answer, "
+		  "and changing the role drops it. The role is kept after a restart.");
+#else
 	return TR(M17R_ROLE_BODY, "Experimental. A role never allows transmission. Host TX still needs your answer, and changing the role drops it. Handheld again after every power-up.");
+#endif
 }
 
 const ui_scr_def_t m17r_role_screen = {

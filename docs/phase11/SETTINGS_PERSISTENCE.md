@@ -2,6 +2,9 @@
 
 Status: **HOST_VERIFIED** (prototype). It is not in any firmware image, and the radio's flash is never written.
 
+**Since FP2.1** the record (now version 4) is kept by one profile, `m17link-preview-rc2-fp21`, as a key of RadioFoundry's codeplug
+settings area: [FP2.1 firmware](../field-preview-2.1/FIRMWARE.md). Every other image still has none of it. What follows is the prototype.
+
 ## The problem
 
 M17Link's own choices on the Messages settings screen are lost at power-off. These are the Hebrew keypad layout, final letters, notification style, receipt requests and the route for new messages. The screen's comment already says so ("until the messenger's saved settings hold them, they last until power-off").

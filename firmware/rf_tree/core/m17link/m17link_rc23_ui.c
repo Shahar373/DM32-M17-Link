@@ -200,6 +200,30 @@ static void last_ok(sbuf_t *b)
 	       x->ok_fmt == M17L_LOCFMT_D1 ? "D1 " : "v1 ");
 	sb_age(b, t.now_ms - x->ok_ms[k]);
 }
+#if CONFIG_M17LINK_FP21
+// The latest report handed to the radio, and how old that news is. "sent" is the radio's own report that the packet
+// went on air: nothing says any station received it
+static void last_try(sbuf_t *b, ui_item_t *it)
+{
+	m17l_apps_t *a = app();
+	const m17l_rtx_t *x = a != NULL ? m17l_apps_rc23_tx(a) : NULL;
+	if (x == NULL || x->try_res == M17L_RTX_TRY_NONE) {
+		sb_str(b, TR(M17T_NONE_YET, "None yet"));
+		return;
+	}
+	// the state word first: between the format and the age it would split the age in a right-to-left language
+	if (x->try_res == M17L_RTX_TRY_NOT_SENT) {
+		sb_str(b, TR(M17T_TRY_NOT_SENT, "Not sent "));
+		it->flags |= UI_ITEM_WARN;
+	} else if (x->try_res == M17L_RTX_TRY_WAITING) {
+		sb_str(b, TR(M17T_TRY_WAITING, "Waiting "));
+	} else {
+		sb_str(b, TR(M17T_TRY_SENT, "Sent "));
+	}
+	sb_str(b, x->try_kind == M17L_RPOL_TEL ? "DT1 " : x->try_fmt == M17L_LOCFMT_D1 ? "D1 " : "v1 ");
+	sb_age(b, t.now_ms - x->try_ms);
+}
+#endif
 #endif
 
 // ======================= Location =======================
@@ -361,6 +385,13 @@ static bool call_ok(uint64_t addr)
 static void typed_done(void)
 {
 	uint64_t addr;
+#if CONFIG_M17LINK_FP21
+	// A valid M17 address that is not a station (ALL, @ECHO, no digit) says so, apart from a badly written one
+	if (m17l_addr_parse(g_typed, &addr) && (m17l_rcfg_callsign(g_typed, &addr) != M17L_RCFG_OK || !call_ok(addr))) {
+		ui_toast(TR(M17T_TOAST_NOT_STATION, "Not a station: a callsign has letters and a digit"));
+		return;
+	}
+#endif
 	if (m17l_rcfg_callsign(g_typed, &addr) != M17L_RCFG_OK || !call_ok(addr)) {
 		ui_toast(TR(M17T_TOAST_BAD_CALL, "Not a station callsign"));
 		return;
@@ -398,8 +429,13 @@ static void g_select(uint16_t i, bool hold)
 
 static const char *g_body(void)
 {
+#if CONFIG_M17LINK_FP21
+	return TR(M17T_GW_BODY_KEPT, "The station this radio reports to and shows on Peer information. The radio never "
+		  "picks a Gateway by itself. Kept after a restart; location sharing is not.");
+#else
 	return TR(M17T_GW_BODY, "The station this radio reports to and shows on Peer information. The radio never picks a "
 		  "Gateway by itself. Not kept after a restart.");
+#endif
 }
 
 const ui_scr_def_t m17t_gw_screen = {
@@ -760,12 +796,17 @@ static void p_select(uint16_t i, bool hold)
 
 static const char *p_body(void)
 {
+#if CONFIG_M17LINK_FP21
+	return TR(M17T_POLICY_BODY_KEPT, "How often this radio reports by itself while Location sharing is on. At most "
+		  "120 positions and 12 telemetry reports per hour. Kept after a restart.");
+#else
 #if CONFIG_M17LINK_RC23_TX
 	return TR(M17T_POLICY_BODY_TX, "How often this radio reports by itself while Location sharing is on. At most "
 		  "120 positions and 12 telemetry reports per hour. Defaults after every restart.");
 #else
 	return TR(M17T_POLICY_BODY, "Dry run: automatic telemetry transmission is not available in this build. At most "
 		  "120 positions and 12 telemetry reports per hour. Defaults after every restart.");
+#endif
 #endif
 }
 
@@ -1252,6 +1293,9 @@ enum { S_MODE, S_SHARING,
 #if CONFIG_M17LINK_RC23_TX
        S_LAST_OK,	// Phase C2: near the top, where the operator looks first
 #endif
+#if CONFIG_M17LINK_FP21 && CONFIG_M17LINK_RC23_TX
+       S_TRY, S_GW,	// FP2.1: the latest report's fate, and the Gateway it would go to
+#endif
        S_MOVE, S_GPS, S_TOKENS, S_POS_HOUR, S_TEL_HOUR, S_LAST, S_NEXT_POS, S_NEXT_TEL, S_WHY, S_RECS, S_SENT, S_N };
 
 static const char *why_word(uint8_t w)
@@ -1292,6 +1336,9 @@ static void st_item(uint16_t i, ui_item_t *it)
 #if CONFIG_M17LINK_RC23_TX
 		TRN(M17T_S_LAST_OK, "Last report sent"),
 #endif
+#if CONFIG_M17LINK_FP21 && CONFIG_M17LINK_RC23_TX
+		TRN(M17T_S_TRY, "Latest report"), TRN(M17T_ROW_GATEWAY, "Gateway"),
+#endif
 		TRN(M17T_S_MOVE, "Movement"), TRN(M17T_S_GPS, "GPS for reports"), TRN(M17T_S_TOKENS, "Position tokens"),
 		TRN(M17T_S_POS_HOUR, "Positions, last hour"), TRN(M17T_S_TEL_HOUR, "Telemetry, last hour"),
 		TRN(M17T_S_LAST, "Recommended"), TRN(M17T_S_NEXT_POS, "Next position in"),
@@ -1316,6 +1363,17 @@ static void st_item(uint16_t i, ui_item_t *it)
 #endif
 		break;
 	case S_SHARING: sb_str(&b, share_word(c->sharing)); break;
+#if CONFIG_M17LINK_FP21 && CONFIG_M17LINK_RC23_TX
+	case S_TRY: last_try(&b, it); break;
+	case S_GW:
+		if (c->gateway != 0) {
+			call_text(c->gateway, &b);
+		} else {
+			sb_str(&b, TR(M17T_NOT_SET, "Not set"));
+			it->flags |= UI_ITEM_DIM;
+		}
+		break;
+#endif
 	case S_MOVE:
 		sb_str(&b, d->move == M17L_MOVE_VEHICLE ? TR(M17T_MOVE_VEHICLE, "Vehicle") : d->move == M17L_MOVE_WALKING ?
 		       TR(M17T_MOVE_WALKING, "Walking") : TR(M17T_MOVE_STATIONARY, "Stationary"));
@@ -1385,6 +1443,10 @@ static void st_item(uint16_t i, ui_item_t *it)
 static const char *st_body(void)
 {
 #if CONFIG_M17LINK_RC23_TX
+#if CONFIG_M17LINK_FP21
+	return TR(M17T_STATS_BODY_SENT, "Experimental. Sent means this radio transmitted the report, not that any "
+		  "station received it. Reports are not encrypted.");
+#endif
 	return TR(M17T_STATS_BODY_TX, "Experimental. An allowance is used only when the radio reports a packet sent. "
 		  "Reports are not encrypted.");
 #else

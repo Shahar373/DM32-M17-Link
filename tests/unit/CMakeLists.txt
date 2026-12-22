@@ -56,8 +56,8 @@ add_executable(test_m17l_vmsg test_m17l_vmsg.c ${M17L_APPS}/m17l_vmsg.c)
 target_include_directories(test_m17l_vmsg PRIVATE ${M17L_APPS})
 target_compile_definitions(test_m17l_vmsg PRIVATE M17L_VMSG_PROTOTYPE=1)
 add_test(NAME m17l_vmsg_unit COMMAND test_m17l_vmsg)
-# Settings record (Phase 11.9 prototype, docs/phase11/SETTINGS_PERSISTENCE.md): host only, on the RAM flash model
-add_executable(test_m17l_settings test_m17l_settings.c ${M17L_APPS}/m17l_settings.c ${M17L_APPS}/m17l_store.c
+# Settings record (docs/phase11/SETTINGS_PERSISTENCE.md, kept by FP2.1 images): on the RAM flash model
+add_executable(test_m17l_settings test_m17l_settings.c ${M17L_APPS}/m17l_settings.c ${M17L_APPS}/m17l_store.c ${M17L_APPS}/m17l_rcfg.c
   ${M17L_APPS}/m17l_log.c ${M17L_APPS}/m17l_msgr.c ${M17L_APPS}/m17l_vd.c ${M17L_APPS}/m17l_quick.c ${M17L_APPS}/m17l_lt.c)
 target_include_directories(test_m17l_settings PRIVATE ${M17L_APPS})
 target_compile_definitions(test_m17l_settings PRIVATE M17L_SETTINGS_PROTOTYPE=1)
@@ -159,7 +159,7 @@ add_test(NAME m17l_rc23_unit COMMAND test_m17l_rc23)
 add_executable(test_m17l_rtx test_m17l_rtx.c ${M17L_APPS_SRC_LIB} ${M17L_APPS}/m17l_posrep.c ${M17L_RC23_SRC}
                ${M17L_APPS}/m17l_rtx.c)
 target_include_directories(test_m17l_rtx PRIVATE ${M17L_APPS})
-target_compile_definitions(test_m17l_rtx PRIVATE M17L_RC23=1 M17L_RC23_TX=1 M17L_D1=1 M17L_DT1=1 M17L_APPS_POSREP=1
+target_compile_definitions(test_m17l_rtx PRIVATE M17L_RTX_DIAG=1 M17L_RC23=1 M17L_RC23_TX=1 M17L_D1=1 M17L_DT1=1 M17L_APPS_POSREP=1
                            M17L_RELIABLE=1 M17L_DATAONLY=1)
 if(NOT MSVC)
   target_link_libraries(test_m17l_rtx PRIVATE m)

@@ -151,7 +151,7 @@ CONFIG_M17LINK_HOST_TX_IDLE=y CONFIG_M17LINK_STARTUP_TONE=${M17LINK_STARTUP_TONE
 	# Field Preview 2 (FP2, docs/field-preview-2/README.md): the m17link-rc23-c4 image without the experimental DATA ONLY (APL)
 	# receiver. Lab evaluation on one radio, installed by its owner only. Sharing, receipts and host TX are Off at power-up
 	m17link-preview-rc2-fp2) echo "$(vars m17link-rc23-c4 | sed 's/M17LINK_PROFILE=m17link-rc23-c4/M17LINK_PROFILE=m17link-preview-rc2-fp2/; s/CONFIG_M17LINK_DATAONLY=y/CONFIG_M17LINK_DATAONLY=n/')" ;;
-	# FP2.1 (overlays 1800+, docs/field-preview-2/FP2_1.md): the FP2 image plus channel deletion with its protections and
+	# FP2.1 (overlay 1800, docs/field-preview-2.1/FIRMWARE.md): the FP2 image plus channel deletion with its protections and
 	# the kept M17Link preferences. Nothing that permits a transmission is kept across a restart
 	m17link-preview-rc2-fp21) echo "$(vars m17link-preview-rc2-fp2 | sed 's/M17LINK_PROFILE=m17link-preview-rc2-fp2/M17LINK_PROFILE=m17link-preview-rc2-fp21/') CONFIG_M17LINK_FP21=y" ;;
 	m17link-preview-rc21) echo "$(vars m17link-preview-reliable-roles | sed 's/M17LINK_PROFILE=m17link-preview-reliable-roles/M17LINK_PROFILE=m17link-preview-rc21/') CONFIG_M17LINK_DATAONLY=y CONFIG_M17LINK_RC21=y${M17LINK_RC21_EXTRA:+ $M17LINK_RC21_EXTRA}" ;;
@@ -189,6 +189,13 @@ if [ "${1-}" = "--prepare" ]; then PREPARE=1; shift; fi
 [ $# -gt 0 ] || set -- m17link-daily m17link-integration m17link-experimental m17link-daily-5b m17link-experimental-5b baseline lab-rx-only m17-voice m17-voice-packet m17-full-exp daily-no-kiss daily daily-rx-only daily-aprs \
 	daily-rx-only-novoice
 # DM32-M17-Link's own sources (TNC, port layer, KISS codec, RadioFoundry bindings) into core/m17link
+# An overlay may not change a file sync_tree.sh owns: our sources are copied on every run and the overlays go in once,
+# so the second run on a tree would silently undo such an overlay (FP2.1's CI failure: a feature gone from the image)
+owned=$( (cd "$HERE/rf_tree" && find . -type f | sed 's|^\./||'; cd "$HERE/apps" && ls m17l_*.c m17l_*.h | sed 's|^|m17link_apps/|'
+	cd "$HERE/host_interface" && ls *.c *.h | sed 's|^|core/m17link/|'; echo core/m17link/kiss.c; echo core/m17link/kiss.h
+	echo m17link_apps/m17l_adiag.c; echo m17link_apps/m17l_adiag.h) )
+clash=$(sed -n 's|^+++ b/||p' "$HERE"/overlays/*.patch | sort -u | grep -Fx "$owned" || true)
+[ -z "$clash" ] || { echo "overlays change files that belong in firmware/rf_tree or firmware/apps:" $clash >&2; exit 1; }
 "$HERE/scripts/sync_tree.sh" "$SRC"
 cd "$SRC"
 # overlays (firmware/overlays/*.patch) are applied once. A stamp records which overlay set the tree carries, so a
@@ -362,7 +369,7 @@ for p in "$@"; do
 	# The settings record: only FP2.1 (CONFIG_M17LINK_FP21) keeps M17Link's preferences. Elsewhere m17l_settings.c
 	# builds empty and no symbol of it may reach a radio image
 	case "$v" in *CONFIG_M17LINK_FP21=y*)
-		for s in m17l_set_encode m17l_set_decode m17link_prefstore_write; do
+		for s in m17l_set_encode m17l_set_decode m17l_prefs_poll m17l_prefs_port_write m17link_chg_delete; do
 			"${TC}csky-elf-nm" "$elf" | grep -q " $s\$" || { echo "$p: $s not linked" >&2; exit 1; }
 		done
 		# the tests' RAM flash model is not the radio's store
@@ -370,7 +377,7 @@ for p in "$@"; do
 			echo "$p: the settings record's test store in the image: DO NOT USE THIS IMAGE" >&2; exit 1; fi
 		echo "$p: settings record and its codeplug store linked: OK" ;;
 	*)
-		if "${TC}csky-elf-nm" "$elf" | grep -Eq " m17l_set_| m17link_prefstore_| m17x_prefs_"; then
+		if "${TC}csky-elf-nm" "$elf" | grep -Eq " m17l_set_| m17l_prefs_| m17link_chg_"; then
 			echo "$p: settings record in an image built without it: DO NOT USE THIS IMAGE" >&2; exit 1; fi
 		echo "$p: no settings record in the image: OK" ;;
 	esac

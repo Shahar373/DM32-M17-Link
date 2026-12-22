@@ -101,6 +101,16 @@ bool m17r_svc_set_role(uint8_t r)
 	return m17l_role_set(&rs_role, &rs_port, r);
 }
 
+#if CONFIG_M17LINK_FP21
+void m17r_svc_restore_role(uint8_t r)
+{
+	if (!rs_init)
+		rs_start();
+	if (r != M17L_DEVROLE_HANDHELD && r < M17L_DEVROLE_COUNT)
+		(void)m17l_role_set(&rs_role, &rs_port, r);
+}
+#endif
+
 // returns true if the word was ours
 static bool rs_token(const char *t, const char *arg)
 {

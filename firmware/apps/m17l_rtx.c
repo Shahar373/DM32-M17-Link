@@ -122,6 +122,18 @@ static void keep(m17l_rdry_t *d, const m17l_rpol_in_t *in)
     d->fix_age_s = d->fix_valid ? age / 1000u : M17L_RPOL_UNKNOWN;
 }
 
+#if M17L_RTX_DIAG
+static void note_try(m17l_rtx_t *t, uint8_t res, uint8_t kind, uint8_t fmt, uint32_t now_ms)
+{
+    t->try_res = res;
+    t->try_kind = kind;
+    t->try_fmt = fmt;
+    t->try_ms = now_ms;
+}
+#else
+#define note_try(t, res, kind, fmt, now_ms) ((void)0)
+#endif
+
 void m17l_rtx_step(m17l_rtx_t *t, m17l_rdry_t *d, const m17l_rpol_in_t *in, bool able, const m17l_rsrc_pos_t *pos,
                    const m17l_rsrc_dev_t *dev, uint32_t uptime_s, const m17l_rtx_ops_t *ops)
 {
@@ -160,10 +172,7 @@ void m17l_rtx_step(m17l_rtx_t *t, m17l_rdry_t *d, const m17l_rpol_in_t *in, bool
                 uint32_t tok = ops->send(ops->ctx, dst, buf, n);
                 if (tok == 0u) {
                     t->c.refused[kind]++;
-                    t->try_res = M17L_RTX_TRY_NOT_SENT;
-                    t->try_kind = kind;
-                    t->try_fmt = fmt;
-                    t->try_ms = in->now_ms;
+                    note_try(t, M17L_RTX_TRY_NOT_SENT, kind, fmt, in->now_ms);
                 } else {
                     (*ops->wire_id)++;   /* a refused report does not use an id up (as the messenger) */
                     t->tok = tok;
@@ -171,10 +180,7 @@ void m17l_rtx_step(m17l_rtx_t *t, m17l_rdry_t *d, const m17l_rpol_in_t *in, bool
                     t->tok_dst = dst;
                     t->tok_fmt = fmt;
                     t->c.handed[kind]++;
-                    t->try_res = M17L_RTX_TRY_WAITING;
-                    t->try_kind = kind;
-                    t->try_fmt = fmt;
-                    t->try_ms = in->now_ms;
+                    note_try(t, M17L_RTX_TRY_WAITING, kind, fmt, in->now_ms);
                     sent = true;
                 }
             }
@@ -195,8 +201,7 @@ bool m17l_rtx_result(m17l_rtx_t *t, m17l_rdry_t *d, uint32_t tok, bool sent, uin
     m17l_rpol_t *p = &d->pol;
     uint8_t k = t->kind;
     t->tok = 0;
-    t->try_res = sent ? M17L_RTX_TRY_SENT : M17L_RTX_TRY_NOT_SENT;
-    t->try_ms = now_ms;
+    note_try(t, sent ? M17L_RTX_TRY_SENT : M17L_RTX_TRY_NOT_SENT, k, t->tok_fmt, now_ms);
     if (sent) {
         int e = m17l_rpol_commit(p, k, now_ms);
         if (e == M17L_RPOL_E_STATE) {    /* a configuration change cleared the recommendation: it went all the same */

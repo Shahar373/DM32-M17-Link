@@ -172,13 +172,25 @@ def test_fp2_is_rc23_c4_without_dataonly():
 
 
 def test_fp21_is_fp2_plus_its_switch_only():
-    """FP2.1 (overlays 1800+): channel deletion and kept preferences behind one switch that no other profile carries"""
+    """FP2.1 (overlay 1800): channel deletion and kept preferences behind one switch that no other profile carries"""
     fp, fp21 = _vars("m17link-preview-rc2-fp2"), _vars("m17link-preview-rc2-fp21")
     assert sorted(set(fp21) - set(fp)) == ["CONFIG_M17LINK_FP21=y", "M17LINK_PROFILE=m17link-preview-rc2-fp21"]
     assert sorted(set(fp) - set(fp21)) == ["M17LINK_PROFILE=m17link-preview-rc2-fp2"]
     for p in _profiles():
         if p != "m17link-preview-rc2-fp21":
             assert "CONFIG_M17LINK_FP21" not in " ".join(_vars(p)), p
+
+
+def test_no_overlay_changes_a_file_we_own():
+    """sync_tree.sh copies our sources on every run and the overlays go in once: a second run undid FP2.1's (CI, 1c509b2)"""
+    fw = os.path.join(ROOT, "firmware")
+    owned = {os.path.relpath(os.path.join(d, f), os.path.join(fw, "rf_tree")).replace(os.sep, "/")
+             for d, _, fs in os.walk(os.path.join(fw, "rf_tree")) for f in fs}
+    owned |= {"m17link_apps/" + f for f in os.listdir(os.path.join(fw, "apps"))}
+    owned |= {"core/m17link/" + f for f in os.listdir(os.path.join(fw, "host_interface"))}
+    for name in sorted(os.listdir(os.path.join(fw, "overlays"))):
+        text = open(os.path.join(fw, "overlays", name), encoding="utf-8").read()
+        assert not owned & set(re.findall(r"^\+\+\+ b/(\S+)", text, flags=re.M)), name
 
 
 def test_roles_is_a_separate_experimental_profile():

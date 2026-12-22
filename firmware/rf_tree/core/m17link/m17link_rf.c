@@ -11,6 +11,10 @@
 #include "FreeRTOS.h"
 #include "task.h"
 
+#include "config.h"
+#if CONFIG_M17LINK_FP21
+#include "m17link/m17link_prefs.h"
+#endif
 #include "m17link/m17link_rf.h"
 #include "m17link/m17link_station.h"
 #include "m17/m17_codeplug.h"
@@ -497,6 +501,16 @@ bool m17r_svc_set_role(uint8_t r)
 	ui_role_req = r;
 	return true;
 }
+
+#if CONFIG_M17LINK_FP21
+// The role kept from before the restart, applied as a chosen one is (m17l_role_set drops host TX rights and arms
+// nothing)
+void m17r_svc_restore_role(uint8_t r)
+{
+	if (r != M17L_DEVROLE_HANDHELD && r < M17L_DEVROLE_COUNT)
+		ui_role_req = r;
+}
+#endif
 #endif
 
 // ---- UI -------------------------------------------------------------------------------------------------------------

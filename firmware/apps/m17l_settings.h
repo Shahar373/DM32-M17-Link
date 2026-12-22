@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: MIT */
 /*
- * M17Link's own settings as one small versioned record: serialization, validation and migration
- * (docs/phase11/SETTINGS_PERSISTENCE.md, docs/field-preview-2/FP2_1.md). The host unit tests build all of it; an
- * FP2.1 image (CONFIG_M17LINK_FP21) builds the codec only and keeps the record as one key of the codeplug settings
- * area (rf_tree/core/m17link/m17link_prefs.c). m17l_set_save / load are for the tests' RAM flash model.
+ * M17Link's own settings as one small versioned record: serialization, validation and migration. Started as the
+ * Phase 11.9 prototype (docs/phase11/SETTINGS_PERSISTENCE.md); an FP2.1 image (CONFIG_M17LINK_FP21) keeps the record as
+ * one key of RadioFoundry's codeplug settings area (core/m17link/m17link_prefs_kv.c,
+ * docs/field-preview-2.1/FIRMWARE.md). Nothing in this file writes flash itself: m17l_set_save / _load go
+ * through m17l_flash_ops_t (m17l_store.h), which only the host tests use, on the RAM model m17l_simflash.
  *
  * Record (little endian):
  *   0  u32 magic "M17S"
@@ -13,9 +14,9 @@
  *   6+n u32 CRC-32 (m17l_crc32) of bytes 0..6+n-1
  *
  * What is kept: choices about how the radio shows and takes text (the Hebrew keypad layout, automatic final letters,
- * notification style), whether own messages ask for receipts, where new messages go, and (version 3) the Gateway's
- * callsign, how location and telemetry reports would be made, and the device role. What is never kept: anything
- * that puts more on the air by itself or arms a transmitter. Sharing position, sharing battery and answering receipts
+ * notification style), whether own messages ask for receipts, where new messages go, and (version 3) the reporting
+ * configuration: the Gateway, the location format and the reporting policy, without its sharing mode, and (version 4)
+ * the device role, which permits no transmission. What is never kept: anything that puts more on the air by itself or arms a transmitter. Sharing position, sharing battery and answering receipts
  * are off at every power-up, as the Messages settings screen promises; the Host TX arm, Remote TX and gateway
  * authorization belong to other modules and have no tag here. A record that carries one of the never-kept tags (a
  * corrupted or hand-made one) loads with that tag ignored.
@@ -27,6 +28,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "m17l_rcfg.h"
 #include "m17l_store.h"
 
 #ifdef __cplusplus
@@ -34,10 +36,12 @@ extern "C" {
 #endif
 
 #define M17L_SET_MAGIC 0x5337314Du      /* "M17S" */
-#define M17L_SET_VERSION 3u
-#define M17L_SET_MAX_BYTES 128u          /* the largest record this code writes or reads */
+#define M17L_SET_VERSION 4u
+#define M17L_SET_MAX_BYTES 96u          /* the largest record this code writes or reads */
 
-/* Tags. Version 1: ASK..NOTICES. Version 2 added RECEIPT_WAIT and HOME */
+/* Tags. Version 1: ASK..NOTICES. Version 2 added RECEIPT_WAIT and HOME, version 3 REPORT, version 4 ROLE.
+   Two development branches wrote different version 3 records (REPORT whole, or tags 8 to 18 one per value, with ROLE);
+   both are read and migrated. No released or flashed image wrote either */
 enum {
     M17L_SET_T_ASK = 1,                 /* u8 0/1: own messages ask for a receipt */
     M17L_SET_T_VIA = 2,                 /* u8 m17l_via_t: 0 packet now, 1 with the next PTT */
@@ -46,19 +50,10 @@ enum {
     M17L_SET_T_NOTICES = 5,             /* u8 0 pop-up and list, 1 list only */
     M17L_SET_T_RECEIPT_WAIT = 6,        /* u8 minutes before "delivery unknown", 1..30 (v2) */
     M17L_SET_T_HOME = 7,                /* u8 Home design the build offers: 0 = the build's default (v2) */
-    /* Version 3. The values and ranges are m17l_rcfg_t's (sharing has no tag); u16 and u48 are little endian */
-    M17L_SET_T_GATEWAY = 8,             /* u48 M17 address of the Gateway, 0 none */
-    M17L_SET_T_LOC_FORMAT = 9,          /* u8 */
-    M17L_SET_T_REPORT_MODE = 10,        /* u8 */
-    M17L_SET_T_FIXED_S = 11,            /* u16 seconds, as are the next four and DEVTEL_S */
-    M17L_SET_T_STATIONARY_S = 12,
-    M17L_SET_T_WALKING_S = 13,
-    M17L_SET_T_VEHICLE_S = 14,
-    M17L_SET_T_EVENT_MIN_S = 15,
-    M17L_SET_T_DEVTEL = 16,             /* u8 0/1: periodic device telemetry */
-    M17L_SET_T_DEVTEL_S = 17,
-    M17L_SET_T_LOWBAT = 18,             /* u8 */
-    M17L_SET_T_ROLE = 19,               /* u8 m17l_devrole_t: a role permits no transmission */
+    /* 22 bytes (v3): gateway u48, loc_format u8, mode u8, fixed_s, stationary_s, walking_s, vehicle_s, event_min_s
+       u16, devtel u8, devtel_s u16, lowbat u8. No sharing mode: a record decodes with sharing Off */
+    M17L_SET_T_REPORT = 8,
+    M17L_SET_T_ROLE = 19,               /* u8 m17l_devrole_t (v4); 9 to 18 stay unused: the split version 3 had them */
     /* Never kept: a record that holds one loads with it ignored (m17l_set_decode counts it in ignored) */
     M17L_SET_T_NEVER_SHARE_LOC = 0x80,
     M17L_SET_T_NEVER_SHARE_BAT = 0x81,
@@ -76,14 +71,8 @@ typedef struct {
     bool notices_quiet;                 /* default off: pop-up and list */
     uint8_t receipt_wait_min;           /* default 2 (M17A_RECEIPT_WAIT_MS) */
     uint8_t home;                       /* default 0 */
-    /* version 3; the defaults are m17l_rcfg_defaults' and the handheld role */
-    uint64_t gateway;                   /* default 0, none */
-    uint8_t loc_format, mode;           /* default 0 (v1), 2 (adaptive) */
-    uint16_t fixed_s, stationary_s, walking_s, vehicle_s, event_min_s;
-    bool devtel;                        /* default off */
-    uint16_t devtel_s;
-    uint8_t lowbat;                     /* default 1, reduce */
-    uint8_t role;                       /* default 0, handheld */
+    m17l_rcfg_t report;                 /* default m17l_rcfg_defaults; sharing always Off (v3) */
+    uint8_t role;                       /* default 0, handheld (v4) */
 } m17l_set_t;
 
 typedef enum {
@@ -103,8 +92,8 @@ typedef struct {
 } m17l_set_report_t;
 
 void m17l_set_defaults(m17l_set_t *s);
-/* Encode s as a record of version ver (1 to M17L_SET_VERSION; an older one leaves out the newer tags). Returns its length, 0 if
-   cap is too small or ver unknown. Out-of-range values are written as their defaults */
+/* Encode s as a record of version ver (1..M17L_SET_VERSION; older ones leave out the newer tags). Returns its length,
+   0 if cap is too small or ver unknown. Out-of-range values are written as their defaults (the report as a whole) */
 size_t m17l_set_encode(const m17l_set_t *s, uint8_t ver, uint8_t *out, size_t cap);
 /* Decode a record. s always ends up valid: the defaults, then what the record holds that passes validation */
 m17l_set_report_t m17l_set_decode(const uint8_t *in, size_t len, m17l_set_t *s);
