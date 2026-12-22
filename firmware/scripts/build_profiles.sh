@@ -151,6 +151,9 @@ CONFIG_M17LINK_HOST_TX_IDLE=y CONFIG_M17LINK_STARTUP_TONE=${M17LINK_STARTUP_TONE
 	# Field Preview 2 (FP2, docs/field-preview-2/README.md): the m17link-rc23-c4 image without the experimental DATA ONLY (APL)
 	# receiver. Lab evaluation on one radio, installed by its owner only. Sharing, receipts and host TX are Off at power-up
 	m17link-preview-rc2-fp2) echo "$(vars m17link-rc23-c4 | sed 's/M17LINK_PROFILE=m17link-rc23-c4/M17LINK_PROFILE=m17link-preview-rc2-fp2/; s/CONFIG_M17LINK_DATAONLY=y/CONFIG_M17LINK_DATAONLY=n/')" ;;
+	# FP2.1 (overlays 1800+, docs/field-preview-2/FP2_1.md): the FP2 image plus channel deletion with its protections and
+	# the kept M17Link preferences. Nothing that permits a transmission is kept across a restart
+	m17link-preview-rc2-fp21) echo "$(vars m17link-preview-rc2-fp2 | sed 's/M17LINK_PROFILE=m17link-preview-rc2-fp2/M17LINK_PROFILE=m17link-preview-rc2-fp21/') CONFIG_M17LINK_FP21=y" ;;
 	m17link-preview-rc21) echo "$(vars m17link-preview-reliable-roles | sed 's/M17LINK_PROFILE=m17link-preview-reliable-roles/M17LINK_PROFILE=m17link-preview-rc21/') CONFIG_M17LINK_DATAONLY=y CONFIG_M17LINK_RC21=y${M17LINK_RC21_EXTRA:+ $M17LINK_RC21_EXTRA}" ;;
 	# The same with the radio's HTTP status server kept over PPP (/status and /api/view, which the gateway, Studio and
 	# the SDK read): no web control (/ws), rigctld, SNMP, TFTP, mDNS or control station, and one TCP connection
