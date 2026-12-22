@@ -282,6 +282,9 @@ class AckResponder:
                             tl["tx_s"] = round(res.ended_at - res.started_at, 3)
                             self._record(key, tl, "sent", sent_tries)
                             return
+                        if res.ambiguous:       # it may be on air: the sender's own repeat asks again, we do not
+                            self._record(key, tl, "unknown", sent_tries)
+                            return
                     except (TxRefused, TxRejected):
                         pass
                     if sent_tries >= ACK_TRIES:

@@ -13,3 +13,13 @@
   `telegram.routes.chat_id_file`.
 - Hardware checks: the list at the end of the guide.
 - Next step: the operator runs sections 3 to 6 of the guide on `oldsdr`.
+
+## FP2.1 hand-off (branch `feature/fp21-dm32-gateway-readiness`, from `ee7e340`)
+
+- Done (HOST, SIMULATION): DM32 failure handling, identity check, shared serial lock directory, wire ids kept across
+  restarts, readiness endpoint, preflight, DM32 profile and unit, [bring-up guide](../../gateway/docs/hardware/DM32_BRINGUP.md)
+  (frontend requirements at its end). No firmware or frontend file changed.
+- Not verified: anything with a DM32 on a Pi; any TX.
+- Contracts, additive: `TxResult.ambiguous`, `RadioBackend.data_path()`, `GET /api/v1/readiness`, `preflight` command,
+  `identity_problem` in DM32 health.
+- Next step: the operator follows the bring-up guide when the second DM32 arrives.

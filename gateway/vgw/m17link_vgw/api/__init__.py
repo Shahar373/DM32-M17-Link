@@ -231,6 +231,11 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         """Unauthenticated liveness for systemd / monitoring: no data beyond up/down."""
         return {"ok": gw.running, "version": gw.version, "uptime_s": round(time.time() - gw.started)}
 
+    @app.get("/api/v1/readiness")
+    async def readiness(_=Depends(viewer)):
+        """Web server, radio link, data arriving (IQ / KISS) and TX, each on its own. /health stays process liveness."""
+        return gw.readiness()
+
     @app.get("/api/v1/status")
     async def status(_=Depends(viewer)):
         return gw.status()

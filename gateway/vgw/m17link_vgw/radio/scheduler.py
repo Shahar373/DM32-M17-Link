@@ -306,7 +306,7 @@ class RadioScheduler:
             self._stuck(f, task, t_key)
             res = TxResult(False, t_key, time.time(), 0.0,
                            f"TX watchdog: no return after {f.airtime_s + TX_WATCHDOG_MARGIN_S:.0f} s",
-                           simulated=not self.backend.physical)
+                           simulated=not self.backend.physical, ambiguous=True)
         except Exception as e:  # noqa: BLE001
             res = TxResult(False, time.time(), time.time(), 0.0, f"backend error: {e}",
                            simulated=not self.backend.physical)

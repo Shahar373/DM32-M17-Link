@@ -68,6 +68,7 @@ class Dm32SerialBackend(RadioBackend):
         self._stop = threading.Event()
         self._lock = threading.RLock()
         self._pending: dict[int, asyncio.Future] = {}
+        self.wire_start = 1                      # the SDK's next wire id, restored and saved by the gateway core
         self._refs: dict[int, str] = {}
         self._last_arm_req = 0.0
         self.config_values = {"port": cfg.radio.dm32.port, "baudrate": cfg.radio.dm32.baudrate}
@@ -109,7 +110,8 @@ class Dm32SerialBackend(RadioBackend):
         factory = self._factory
         desc = self._describe or f"serial:{d.port}"
         if factory is None:
-            lock_dir = d.lock_dir or os.environ.get("M17LINK_RUN_DIR") or os.path.join(self.cfg.gateway.data_dir, "run")
+            from ..devlocks import shared_dir
+            lock_dir = d.lock_dir or shared_dir(self.cfg)      # the directory every M17Link program locks in
             os.makedirs(lock_dir, exist_ok=True)
             factory = lambda: ExclusiveSerialTransport(d.port, d.baudrate, lock_dir=lock_dir,  # noqa: E731
                                                        owner="m17link-vgw")
@@ -203,8 +205,8 @@ class Dm32SerialBackend(RadioBackend):
         from . import voice_tx as VT
         t0 = time.time()
 
-        def no(why: str, n: int = 0) -> TxResult:
-            return TxResult(False, t0, time.time(), 0.0, why, simulated=self.device_simulated)
+        def no(why: str, ambiguous: bool = False) -> TxResult:
+            return TxResult(False, t0, time.time(), 0.0, why, simulated=self.device_simulated, ambiguous=ambiguous)
         mode = frame.voice_mode or 3200
         if mode not in self._voice_tx_modes():
             return no(f"voice {mode} is not available on this radio (radio.dm32.voice_tx off, TX disabled, or the firmware does not "
@@ -219,16 +221,22 @@ class Dm32SerialBackend(RadioBackend):
             for seg in segs:
                 ok, why = self.armed_effective()          # strict: not during a received call, not after the rights lapsed
                 if not ok:
-                    return no(f"segment {seg.index + 1}/{seg.count} not sent, {done} sent: {why} (never resent automatically)")
-                n, word = await asyncio.to_thread(self._send_segment, seg)
+                    return no(f"segment {seg.index + 1}/{seg.count} not sent, {done} sent: {why} (never resent automatically)",
+                              ambiguous=bool(done))
+                try:
+                    n, word = await asyncio.to_thread(self._send_segment, seg)
+                except Exception as e:  # noqa: BLE001 - the link died while the stream was being written
+                    return no(f"segment {seg.index + 1}/{seg.count} interrupted ({type(e).__name__}); {done} segment(s) aired; "
+                              f"the message is not resent automatically", ambiguous=True)
                 words.append(word)
                 if n < len(seg.payloads) or not word.startswith("sent"):
                     return no(f"segment {seg.index + 1}/{seg.count} failed ({word}); {done} segment(s) aired; "
-                              f"the message is not resent automatically")
+                              f"the message is not resent automatically", ambiguous=bool(n or done))
                 done += 1
                 aired += seg.seconds
         finally:
-            self.set_state(prev if prev != "tx" else "connected")
+            if self.state == "tx":
+                self.set_state(prev if prev != "tx" else "connected")
         return TxResult(True, t0, time.time(), aired, f"{done} segment(s) aired: " + "; ".join(words), simulated=self.device_simulated,
                         evidence="radio_reported")
 
@@ -459,6 +467,7 @@ class Dm32SerialBackend(RadioBackend):
         self.set_state("connecting")
         with self._lock:
             self.adapter = self._make_adapter()
+            self.adapter.next_wire = self.wire_start
             self.adapter.start()
         self._stop.clear()
         self._pump = threading.Thread(target=self._run, name="dm32-pump", daemon=True)
@@ -475,6 +484,7 @@ class Dm32SerialBackend(RadioBackend):
         self._pump = None
         with self._lock:
             if self.adapter:
+                self.wire_start = self.adapter.next_wire
                 self.adapter.stop()
         for f in self._pending.values():
             if not f.done():
@@ -539,6 +549,16 @@ class Dm32SerialBackend(RadioBackend):
         at = self.adapter.state.last_status_at if self.adapter else 0.0
         return now - max(0.0, time.time() - at) if at else 0.0
 
+    def identity_problem(self) -> str:
+        """The radio on the cable says it transmits under another callsign than the Gateway's (the wrong handheld, or one
+        not yet set up): TX stays blocked. A radio that reports no callsign is not judged."""
+        a = self.adapter
+        own = str(getattr(a.info, "own_src", None) or "").strip().upper() if a is not None and a.connected else ""
+        want = self.cfg.gateway.callsign.strip().upper()
+        if own and own != want:
+            return f"the connected DM32 is set to {own}, not the Gateway's callsign {want}: TX is blocked"
+        return ""
+
     def armed_effective(self, now: float | None = None, *, ignore_call: bool = False) -> tuple[bool, str]:
         """The firmware's arming rules instead of the adapter's 3 s stale test (see session.py).
 
@@ -549,6 +569,9 @@ class Dm32SerialBackend(RadioBackend):
         now = time.monotonic() if now is None else now
         if a is None:
             return False, "the DM32 is not connected"
+        wrong = self.identity_problem()
+        if wrong:
+            return False, wrong
         w = self.watch
         quiet = self.line.cfg.quiet_resume_s + self.line.cfg.guard_s
         in_call = False if ignore_call else self.session.in_call(now, w.last_unsolicited if w else None, quiet)
@@ -564,9 +587,22 @@ class Dm32SerialBackend(RadioBackend):
         if conn != "connected":
             self._reset_device()
             self.voice_rx.abort("disconnect")          # a stream cut by the cable is delivered as incomplete, never resumed
+            self._withdraw_pending()
         m = {"connected": "connected", "connecting": "connecting", "reconnecting": "reconnecting",
              "disconnected": "reconnecting", "unsupported": "unavailable"}
         self._call(self.set_state, m.get(conn, "error"), detail or (self.adapter.info.problem if self.adapter else ""))
+
+    def _withdraw_pending(self) -> None:
+        """Link lost: what the radio never got is taken back now, so a reconnect cannot send it."""
+        with self._lock:
+            a = self.adapter
+            for local, fut in list(self._pending.items()):
+                msg = a.find(local) if a is not None else None
+                if msg is None or getattr(msg, "handed", False):
+                    continue
+                self._pending.pop(local, None)
+                self._withdraw(local, msg)
+                self._call(_resolve, fut, ("failed", "the radio link was lost before the radio got it"))
 
     def _gateway_role(self) -> bool:
         a = self.adapter
@@ -723,7 +759,7 @@ class Dm32SerialBackend(RadioBackend):
     def _on_state(self, hm) -> None:
         st = str(getattr(hm.state, "value", hm.state))
         fut = self._pending.get(hm.local)
-        if st in ("sent", "failed", "cancelled") and fut is not None:
+        if st in ("sent", "delivered", "failed", "cancelled") and fut is not None:
             self._pending.pop(hm.local, None)
             self._call(_resolve, fut, (st, hm.error))
         if st == "delivered":
@@ -738,6 +774,8 @@ class Dm32SerialBackend(RadioBackend):
         a = self.adapter
         if a is None or not a.connected:
             return False, "the DM32 is not connected"
+        if self.identity_problem():
+            return False, self.identity_problem()         # no arm request: nothing is asked of the wrong radio
         ok, why = self.armed_effective()
         if ok:
             return True, ""
@@ -801,9 +839,10 @@ class Dm32SerialBackend(RadioBackend):
                     local = self.adapter.compose_host_and_submit(frame.dst, frame.text or "", bool(frame.ackreq), int(frame.vd_id))
                 else:
                     local = self.adapter.compose_and_submit(frame.dst, frame.text or "", receipt=frame.dst != "@ALL")
+                msg = self.adapter.find(local)
+                self._pending[local] = fut          # under the lock: the pump cannot report before we listen
         except Exception as e:  # noqa: BLE001
             return TxResult(False, t0, time.time(), 0.0, f"refused by the SDK: {e}")
-        self._pending[local] = fut
         if frame.ref:
             self._refs[local] = frame.ref
         prev = self.state
@@ -814,12 +853,31 @@ class Dm32SerialBackend(RadioBackend):
             self._pending.pop(local, None)
             st, err = "failed", "no result from the radio in time (state unknown)"
         finally:
-            self.set_state(prev if prev != "tx" else "connected")
+            if self.state == "tx":                  # a lost link has set its own state: never report "connected" over it
+                self.set_state(prev if prev != "tx" else "connected")
             if frame.kind == "telemetry":
                 self._forget_telemetry(local)
-        ok = st == "sent"
+        ok = st in ("sent", "delivered")
+        ambiguous = False
+        if not ok:
+            if getattr(msg, "handed", False):
+                ambiguous = not err.startswith("refused by the radio")
+            else:
+                self._withdraw(local, msg)          # it must not leave later, behind the Gateway's back
+                err = f"not transmitted: {err or st}"
         return TxResult(ok, t0, time.time(), frame.airtime_s if ok else 0.0, err or st,
-                        simulated=self.device_simulated, evidence="radio_reported" if ok else "")
+                        simulated=self.device_simulated, evidence="radio_reported" if ok else "", ambiguous=ambiguous)
+
+    def _withdraw(self, local: int, msg) -> None:  # noqa: ANN001
+        """Remove a message the radio never got from the SDK's outbox (a queued one would be sent after a reconnect)."""
+        with self._lock:
+            a = self.adapter
+            try:
+                if a is not None and msg is not None and a.find(local) is msg and not getattr(msg, "handed", False):
+                    a.cancel(local)
+                    a.m.delete(local)
+            except Exception:  # noqa: BLE001 - already ended or removed
+                pass
 
     def _forget_telemetry(self, local: int) -> None:
         """A return report never stays in the SDK: one the radio has not taken yet is cancelled (it must not go out late), and a
@@ -838,11 +896,22 @@ class Dm32SerialBackend(RadioBackend):
         a = self.adapter
         return bool(a is not None and a.connected and self.state != "tx" and (a.state.status or {}).get("on_air"))
 
+    def data_path(self) -> dict:
+        a = self.adapter
+        at = a.state.last_status_at if a is not None else None
+        age = max(0.0, time.time() - at) if at else None
+        limit = 2 * self.line.cfg.idle_interval_s + 5.0        # two missed status polls
+        # while a call streams in, the gateway does not poll: the stream itself is the data
+        busy = self.voice_rx.open()
+        ok = bool(a is not None and a.connected and (busy or (age is not None and age <= limit)))
+        return {"basis": "kiss", "ok": ok, "age_s": None if age is None else round(age, 2), "max_age_s": limit}
+
     def health(self) -> dict:
         h = super().health()
         if self.adapter:
             h["radio"] = self.adapter.snapshot()
         h["session"] = self.session.to_dict()
+        h["identity_problem"] = self.identity_problem()
         ok, why = self.voice_rx_ready()
         h["voice"] = {"rx": self.voice_rx.health() | {"ready": ok, "why_not": why, "ignored": dict(self.voice_rx_ignored)},
                       "tx": {"modes": list(self._voice_tx_modes()), "enabled_in_config": bool(self.cfg.radio.dm32.voice_tx)}}
