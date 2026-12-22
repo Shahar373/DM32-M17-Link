@@ -167,7 +167,8 @@ def test_rc23_c4_is_rc23_c2_plus_gws1_and_receive_events_only():
 def test_fp2_is_rc23_c4_without_dataonly():
     """Field Preview 2: the RC2.3 C4 image with the experimental APL receiver off, and no other difference"""
     c4, fp = _vars("m17link-rc23-c4"), _vars("m17link-preview-rc2-fp2")
-    assert sorted(set(fp) - set(c4)) == ["CONFIG_M17LINK_DATAONLY=n", "M17LINK_PROFILE=m17link-preview-rc2-fp2"]
+    assert sorted(set(fp) - set(c4)) == ["CONFIG_M17LINK_CHMGMT=y", "CONFIG_M17LINK_DATAONLY=n", "CONFIG_M17LINK_PREFS=y",
+                                            "M17LINK_PROFILE=m17link-preview-rc2-fp2"]
     assert sorted(set(c4) - set(fp)) == ["CONFIG_M17LINK_DATAONLY=y", "M17LINK_PROFILE=m17link-rc23-c4"]
 
 

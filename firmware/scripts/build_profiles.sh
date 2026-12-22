@@ -149,8 +149,9 @@ CONFIG_M17LINK_HOST_TX_IDLE=y CONFIG_M17LINK_STARTUP_TONE=${M17LINK_STARTUP_TONE
 	# Phase C5 (overlay 1701, docs/rc2-3/PHASE_C5.md): receive event ids in RX_META, for a Gateway host that asks
 	m17link-rc23-c4) echo "$(vars m17link-rc23-c2 | sed 's/M17LINK_PROFILE=m17link-rc23-c2/M17LINK_PROFILE=m17link-rc23-c4/') CONFIG_M17LINK_RC23_GWS1=y CONFIG_M17LINK_RX_EVENT=y" ;;
 	# Field Preview 2 (FP2, docs/field-preview-2/README.md): the m17link-rc23-c4 image without the experimental DATA ONLY (APL)
-	# receiver. Lab evaluation on one radio, installed by its owner only. Sharing, receipts and host TX are Off at power-up
-	m17link-preview-rc2-fp2) echo "$(vars m17link-rc23-c4 | sed 's/M17LINK_PROFILE=m17link-rc23-c4/M17LINK_PROFILE=m17link-preview-rc2-fp2/; s/CONFIG_M17LINK_DATAONLY=y/CONFIG_M17LINK_DATAONLY=n/')" ;;
+	# receiver. Lab evaluation on one radio, installed by its owner only. Sharing and host TX are Off at power-up. With
+	# channel deletion and the kept preferences (docs/field-preview-2/CHANNEL_MANAGEMENT.md): not yet run on a radio
+	m17link-preview-rc2-fp2) echo "$(vars m17link-rc23-c4 | sed 's/M17LINK_PROFILE=m17link-rc23-c4/M17LINK_PROFILE=m17link-preview-rc2-fp2/; s/CONFIG_M17LINK_DATAONLY=y/CONFIG_M17LINK_DATAONLY=n/') CONFIG_M17LINK_CHMGMT=y CONFIG_M17LINK_PREFS=y" ;;
 	m17link-preview-rc21) echo "$(vars m17link-preview-reliable-roles | sed 's/M17LINK_PROFILE=m17link-preview-reliable-roles/M17LINK_PROFILE=m17link-preview-rc21/') CONFIG_M17LINK_DATAONLY=y CONFIG_M17LINK_RC21=y${M17LINK_RC21_EXTRA:+ $M17LINK_RC21_EXTRA}" ;;
 	# The same with the radio's HTTP status server kept over PPP (/status and /api/view, which the gateway, Studio and
 	# the SDK read): no web control (/ws), rigctld, SNMP, TFTP, mDNS or control station, and one TCP connection
@@ -301,6 +302,13 @@ for p in "$@"; do
 		done
 		echo "$p: lean set checked (removed services absent, mandatory functions linked): OK" ;;
 	esac
+	case "$v" in *CONFIG_M17LINK_CHMGMT=y*)
+		"${TC}csky-elf-nm" "$elf" | grep -q " m17l_chdel_run$" || { echo "$p: m17l_chdel_run not linked" >&2; exit 1; }
+		echo "$p: channel deletion linked: OK" ;;
+	*)
+		if "${TC}csky-elf-nm" "$elf" | grep -q " m17l_chdel_"; then
+			echo "$p: channel deletion in an image built without it" >&2; exit 1; fi ;;
+	esac
 	case "$v" in *CONFIG_M17LINK_DATAONLY=n*)
 		# FP2: the experimental APL receiver (it answers by radio) must not be in the image
 		if "${TC}csky-elf-nm" "$elf" | grep -Eq " (aplm_|do_accept$)"; then
@@ -356,10 +364,17 @@ for p in "$@"; do
 	if "${TC}csky-elf-nm" "$elf" | grep -q " m17l_vmsg_"; then
 		echo "$p: voice message prototype in the image: DO NOT USE THIS IMAGE" >&2; exit 1; fi
 	echo "$p: no voice message prototype in the image: OK"
-	# The settings record is a Phase 11.9 prototype for the host tests only (m17l_settings.c builds empty without
-	# M17L_SETTINGS_PROTOTYPE): no symbol of it may reach a radio image, and the radio's flash is never written by it
-	if "${TC}csky-elf-nm" "$elf" | grep -q " m17l_set_"; then
-		echo "$p: settings record prototype in the image: DO NOT USE THIS IMAGE" >&2; exit 1; fi
-	echo "$p: no settings record prototype in the image: OK"
+	# The settings record (Phase 11.9) is for the host tests unless a switch asks for it (m17l_settings.c builds empty without
+	# M17L_SETTINGS_PROTOTYPE or M17L_SETTINGS): only CONFIG_M17LINK_PREFS links it; no other image may carry a symbol
+	case "$v" in *CONFIG_M17LINK_PREFS=y*)
+		for s in m17l_set_decode m17l_prefs_poll m17l_prefs_port_write; do
+			"${TC}csky-elf-nm" "$elf" | grep -q " $s$" || { echo "$p: $s not linked" >&2; exit 1; }
+		done
+		echo "$p: kept preferences (settings record) linked: OK" ;;
+	*)
+		if "${TC}csky-elf-nm" "$elf" | grep -q " m17l_set_"; then
+			echo "$p: settings record in an image built without CONFIG_M17LINK_PREFS: DO NOT USE THIS IMAGE" >&2; exit 1; fi
+		echo "$p: no settings record in the image: OK" ;;
+	esac
 	sha256sum "build/m17link-$p/rfoundry_dm32.bin" | sed "s|build/m17link-$p/||;s|^|$p: sha256 |"
 done

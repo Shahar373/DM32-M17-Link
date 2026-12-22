@@ -1,6 +1,9 @@
 # Settings persistence (Phase 11.9)
 
-Status: **HOST_VERIFIED** (prototype). It is not in any firmware image, and the radio's flash is never written.
+Status: **HOST_VERIFIED** (prototype). This page describes the Phase 11.9 prototype.
+
+The record (version 3) is now used by `CONFIG_M17LINK_PREFS`, stored in RadioFoundry's codeplug settings area instead
+of an M17Link area. See [FP2 channel management and kept preferences](../field-preview-2/CHANNEL_MANAGEMENT.md).
 
 ## The problem
 

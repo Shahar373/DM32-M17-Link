@@ -206,7 +206,8 @@ build switch, no image change) are in every profile's tree. Sizes and hashes: do
 
 ## m17link-preview-rc2-fp2 (Field Preview 2)
 
-`m17link-rc23-c4` with `CONFIG_M17LINK_DATAONLY=n` and no other difference: the experimental DATA ONLY (APL) receiver, which
-answers by radio, is not in the image. The build refuses an image that links it. Same stack floors as `m17link-rc23-c4`.
+`m17link-rc23-c4` with `CONFIG_M17LINK_DATAONLY=n`, so the experimental DATA ONLY (APL) receiver, which
+answers by radio, is not in the image, plus `CONFIG_M17LINK_CHMGMT=y` and `CONFIG_M17LINK_PREFS=y`
+([channel management and kept preferences](../docs/field-preview-2/CHANNEL_MANAGEMENT.md), not yet run on a radio). The build refuses an image that links it. Same stack floors as `m17link-rc23-c4`.
 753,412 B flash, 178,584 B RAM. For a supervised bench evaluation only; details in
 [docs/field-preview-2](../docs/field-preview-2/README.md).
