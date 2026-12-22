@@ -88,6 +88,42 @@ def test_bundled_map_tile(client):
     assert client.get("/tiles/nope/1/1/0.png").status_code == 204
 
 
+def test_online_maps_are_off_by_default(client):
+    r = client.get("/api/v1/maps")
+    assert r.json()["online_sources"] == []
+    assert "img-src 'self' data: blob:;" in r.headers["content-security-policy"]
+    assert "https:" not in r.headers["content-security-policy"]
+
+
+def test_online_maps_allow_only_the_configured_hosts(sim_app):
+    own = {"id": "mine", "name": "Mine", "url": "https://Tiles.example.org:8443/a/{z}/{x}/{y}.png?key=k",
+           "attribution": "(c) Example"}
+    for maps, hosts in (({"online": True}, ["https://tile.openstreetmap.org"]),
+                        ({"online": True, "osm": False, "online_sources": [own]}, ["https://tiles.example.org:8443"]),
+                        ({"online": False, "online_sources": [own]}, [])):
+        _, app = sim_app("maps", maps=maps)
+        with TestClient(app) as c:
+            r = c.get("/api/v1/maps")
+            assert [s["url"].split("/")[2].lower() for s in r.json()["online_sources"]] == [h[8:] for h in hosts]
+            assert all(s["attribution"] for s in r.json()["online_sources"])
+            csp = r.headers["content-security-policy"]
+            img = next(d for d in csp.split("; ") if d.startswith("img-src"))
+            assert img.split()[1:] == ["'self'", "data:", "blob:", *hosts]
+            assert csp.count("https://") == len(hosts)          # images only: no script, no connection
+
+
+def test_unknown_delivery_is_counted_while_it_lasts(client):
+    gw = client.gw
+    client.post("/api/v1/radio/inhibit", params={"on": "true"})
+    m = client.post("/api/v1/messages", json={"station": "4X1ABC", "text": "x"}).json()
+    gw.db.execute("UPDATE messages SET state='DELIVERY_UNKNOWN' WHERE id=?", (m["id"],))
+    d = client.get("/api/v1/dashboard").json()
+    assert d["unknown"] == {"messages": 1, "voice": 0} and d["recovery"]["messages"]["delivery_unknown"] == 0
+    assert "delivery_unknown" in {a["code"] for a in d["status"]["alerts"]}
+    client.post(f"/api/v1/messages/{m['id']}/cancel")
+    assert client.get("/api/v1/dashboard").json()["unknown"]["messages"] == 0
+
+
 def test_settings_location_sharing(client):
     gw = client.gw
     assert client.get("/api/v1/settings").json()["runtime"]["location_sharing"] is False

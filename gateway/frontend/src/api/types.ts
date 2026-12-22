@@ -169,6 +169,17 @@ export interface Dashboard {
   status: Status; metrics: Metrics; last_message: Message | null; last_position: StationPos | null;
   positions: StationPos[]; scheduler: Scheduler; recent: EventRow[];
   network: { internet: boolean | null; latency_ms: number | null; simulated: boolean }; recovery: Recovery;
+  /** outgoing items in DELIVERY_UNKNOWN now (not only since the last start); absent from an older gateway */
+  unknown?: { messages: number; voice: number };
+}
+
+/** GET /readiness: separate answers that are never combined into one "connected". */
+export interface Readiness {
+  ready: boolean; web: { ok: boolean; uptime_s: number }; at: number;
+  radio: { backend: string; state: string; link_ok: boolean; simulated: boolean; detail: string };
+  receive: { basis: 'iq' | 'kiss' | 'none'; ok: boolean; age_s: number | null; max_age_s: number | null };
+  heard?: { station: string; at: number; age_s: number } | null;
+  tx: { enabled: boolean; ready: boolean; why: string };
 }
 
 export interface Diagnostics {
@@ -178,7 +189,7 @@ export interface Diagnostics {
     recovered_from: string | null }; recovery: Recovery;
 }
 
-/** Online tiles offered by the gateway. Not in the current backend: see gateway/docs/CONTROL_CENTER.md. */
+/** Online tiles offered by the gateway ([maps] online = true; off by default): see gateway/docs/CONTROL_CENTER.md. */
 export interface OnlineSource { id: string; name: string; url: string; attribution: string; maxzoom?: number;
   kind?: string; builtin?: boolean }
 export interface Maps { sources: MapSource[]; default: string | null; online_sources?: OnlineSource[] }

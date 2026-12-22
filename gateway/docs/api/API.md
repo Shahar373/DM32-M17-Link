@@ -50,7 +50,7 @@ Generated from `m17link_vgw/api/__init__.py`. "role" is the minimum role.
 | POST | `/api/v1/auth/logout` | none |  |
 | GET | `/api/v1/auth/me` | viewer |  |
 | GET | `/api/v1/health` | none | Unauthenticated liveness for systemd / monitoring: no data beyond up/down. |
-| GET | `/api/v1/readiness` | viewer | Web server, radio link, data arriving (IQ or KISS) and TX, each reported on its own. See [DM32_BRINGUP](../hardware/DM32_BRINGUP.md). |
+| GET | `/api/v1/readiness` | viewer | Web server, radio link, data arriving (IQ or KISS), the last station heard and TX, each reported on its own. See [DM32_BRINGUP](../hardware/DM32_BRINGUP.md). |
 | GET | `/api/v1/status` | viewer |  |
 | GET | `/api/v1/dashboard` | viewer |  |
 | GET | `/api/v1/radio` | viewer |  |
@@ -80,7 +80,7 @@ Generated from `m17link_vgw/api/__init__.py`. "role" is the minimum role.
 | GET | `/api/v1/positions` | viewer |  |
 | GET | `/api/v1/tracks/{sid}` | viewer |  |
 | GET | `/api/v1/tracks/{sid}/export` | viewer |  |
-| GET | `/api/v1/maps` | viewer |  |
+| GET | `/api/v1/maps` | viewer | Offline maps, and `online_sources` when `[maps] online = true`. See [CONTROL_CENTER](../CONTROL_CENTER.md#maps). |
 | GET | `/tiles/{source}/{z}/{x}/{y}` | viewer |  |
 | GET | `/api/v1/telegram` | viewer |  |
 | POST | `/api/v1/telegram/outbox/{oid}/retry` | admin |  |

@@ -102,6 +102,18 @@ queue_limit = 20
 auth_required = true
 token_file = "/var/lib/m17link-gateway/vehicle/tokens.json"   # hashes only; written by the service and `token create`
 
+[maps]
+# Online street maps: OFF. The offline map on this gateway always works. When true, each browser may choose an online map
+# (Map page); that browser then fetches the tiles itself, and the provider learns its address and the area shown.
+online = false
+osm = true                          # OpenStreetMap (its policy: light use, visible attribution, no bulk download)
+# [[maps.online_sources]]           # another provider, under your own agreement with it; only these hosts are allowed
+# id = "my-streets"
+# name = "My streets"
+# url = "https://tiles.example.org/{z}/{x}/{y}.png"
+# attribution = "(c) the provider"
+# maxzoom = 19
+
 [retention]
 messages_days = 90
 positions_days = 30

@@ -53,7 +53,7 @@ the test ran on a development machine, never on the Pi or on hardware.
 - **Cookies.** Sessions are HttpOnly and SameSite=Strict, with a CSRF header for changes.
 - **Limits.** Login and API rate limits; a request body limit (2.5 MB); an upload size limit (2 MB) and a
   duration limit (30 s). Uploads are decoded by ffmpeg into raw PCM with a duration cap.
-- **Headers.** CSP, `X-Content-Type-Options`, `Referrer-Policy` and frame denial.
+- **Headers.** CSP (nothing outside the gateway, except images of the map providers in `[maps]`, none by default), `X-Content-Type-Options`, `Referrer-Policy` and frame denial.
 - **Diagnostics export.** It contains no tokens, no token paths and no Telegram chat secrets. It is redacted
   twice.
 - **Bounded queues everywhere:**

@@ -239,6 +239,11 @@ export function MapView({ stations, gateway, selected, onSelect, tracks = [], re
           {zoomNote}
         </div>
       )}
+      {compact && (tiles === 'failed' || tiles === 'blocked') && !zoomNote && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-7 z-[500] mx-auto w-fit max-w-[80%] rounded border border-warn/50 bg-panel/90 px-2 py-0.5 text-center text-[11px] text-warn" data-testid="map-online-warning">
+          {t(`map.tiles.${tiles}`)}
+        </div>
+      )}
       {maps.data && !compact && (
         <div className="absolute bottom-2 left-2 z-[600] w-60 max-w-[70%] space-y-1 rounded-md border border-line bg-panel/95 p-2 text-[11px] shadow" data-testid="basemap-control">
           <label className="flex items-center gap-1.5">

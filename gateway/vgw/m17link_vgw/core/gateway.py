@@ -334,8 +334,7 @@ class Gateway:
         held = self.messages.held_count()
         if held:
             add("warning", "held", f"{held} message(s) held after restart")
-        unk = int(self.db.scalar("SELECT COUNT(*) FROM messages WHERE state='DELIVERY_UNKNOWN'") or 0) + \
-            int(self.db.scalar("SELECT COUNT(*) FROM voice WHERE state='DELIVERY_UNKNOWN'") or 0)
+        unk = sum(self.unknown_delivery().values())
         if unk:
             add("warning", "delivery_unknown", f"{unk} item(s) with unknown delivery")
         unc = int(self.db.scalar("SELECT COUNT(*) FROM tg_outbox WHERE state='UNCERTAIN'") or 0)
@@ -386,7 +385,8 @@ class Gateway:
                 "alerts": self.alerts(), "at": time.time()}
 
     def readiness(self) -> dict:
-        """Four separate answers, so that "the web page works" is never read as "the radio works"."""
+        """Separate answers, so that "the web page works" is never read as "the radio works", nor data from the radio as
+        a station heard."""
         b = self.backend
         link = b.state in ("connected", "rx", "tx")
         data = b.data_path()
@@ -396,11 +396,23 @@ class Gateway:
         else:
             d = self.scheduler.check()
             tx = {"enabled": True, "ready": bool(d.allowed), "why": "" if d.allowed else f"{d.reason}: {d.detail}"}
+        now = time.time()
+        # the receive-only backend has a test source too: samples from it are not a radio's
+        sim = not b.physical or (self.cfg.rx_only and self.cfg.radio.rsp1b.rx_source == "synthetic")
+        heard = self.db.one("SELECT id, last_seen FROM stations WHERE last_seen IS NOT NULL ORDER BY last_seen DESC LIMIT 1")
         return {"ready": bool(self.running and link and data["ok"]),       # ready to RECEIVE; TX is reported on its own
                 "web": {"ok": bool(self.running), "uptime_s": round(time.time() - self.started)},
-                "radio": {"backend": b.kind, "state": b.state, "link_ok": link, "simulated": not b.physical,
+                "radio": {"backend": b.kind, "state": b.state, "link_ok": link, "simulated": sim,
                           "detail": "" if link else str(b.health().get("last_error") or "")},
-                "receive": data, "tx": tx, "at": time.time()}
+                "receive": data,
+                "heard": {"station": heard["id"], "at": heard["last_seen"],
+                          "age_s": round(max(0.0, now - heard["last_seen"]), 1)} if heard else None,
+                "tx": tx, "at": now}
+
+    def unknown_delivery(self) -> dict:
+        """Outgoing items that may or may not have been transmitted: from a restart, a lost link or a missing receipt."""
+        return {k: int(self.db.scalar(f"SELECT COUNT(*) FROM {k} WHERE state='DELIVERY_UNKNOWN'") or 0)
+                for k in ("messages", "voice")}
 
     def _autonomy_brief(self) -> dict:
         s = self.autonomy.session

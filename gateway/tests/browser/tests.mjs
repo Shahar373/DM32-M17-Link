@@ -1049,14 +1049,14 @@ test('control center (SIMULATION): two-hour-old reports read as silent, lost and
   } finally { await be.stop(); }
 });
 
-test('control center: online streets are opt-in, and a failed or CSP-blocked provider is said so (mocked /maps)', async () => {
+test('control center: online streets are opt-in, and a failed or CSP-blocked provider is said so (provider not in the configuration)', async () => {
   const be = await startBackend({ extra: ['--rc23-demo'] });
   try {
     await inject(be, [{ src: '4X1XYZ', dst: '4X1ABC', hex: golden().d1[0].hex }]);
     await rc23Frames(be, 1);
     const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
     for (const [mode, bypassCSP, want] of [['ok', true, 'ok'], ['fail', true, 'failed'], ['ok', false, 'blocked']]) {
-      // the backend does not offer online sources today (docs/CONTROL_CENTER.md): its answer is mocked here
+      // a source this gateway was not configured with, so its own policy must block it
       const p = await page({ ctx: { bypassCSP } });
       let tiles = 0;
       await p.route('**/api/v1/maps', async (route) => {
@@ -1079,11 +1079,11 @@ test('control center: online streets are opt-in, and a failed or CSP-blocked pro
 });
 
 // The receive-only backend with its synthetic sample source: no SDR is opened, nothing can transmit.
-async function startRxOnly() {
+async function startRxOnly(extraToml = '') {
   const port = await freePort();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'm17gw-rxonly-'));
   const cfg = path.join(dir, 'gateway.toml');
-  fs.writeFileSync(cfg, `[gateway]\ncallsign = "4X1ABC"\ndata_dir = "${dir}/data"\n[server]\nhost = "127.0.0.1"\nport = ${port}\n[security]\nauth_required = false\n[field]\nstation = "4X1XYZ"\n[radio]\nbackend = "rsp1b"\ntx_enabled = false\n[radio.rsp1b]\nrx_source = "synthetic"\n`);
+  fs.writeFileSync(cfg, `[gateway]\ncallsign = "4X1ABC"\ndata_dir = "${dir}/data"\n[server]\nhost = "127.0.0.1"\nport = ${port}\n[security]\nauth_required = false\n[field]\nstation = "4X1XYZ"\n[radio]\nbackend = "rsp1b"\ntx_enabled = false\n[radio.rsp1b]\nrx_source = "synthetic"\n${extraToml}`);
   const env = { ...process.env, PYTHONPATH: [path.join(GATEWAY, 'vgw'), path.join(REPO, 'station_map'), process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) };
   const proc = spawn(process.env.PYTHON || 'python3', ['-m', 'm17link_vgw', 'run', '--config', cfg, '--static', DIST], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
@@ -1099,6 +1099,50 @@ async function startRxOnly() {
   } catch (e) { await stop(); throw new Error(`${e.message}\n${out.slice(-2000)}`); }
   return { base, stop };
 }
+
+test('online maps: [maps] online = true offers OpenStreetMap and allows its host only; the provider is mocked', async () => {
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  const be = await startRxOnly('[maps]\nonline = true\n');
+  try {
+    for (const [status, want] of [[200, 'ok'], [503, 'failed']]) {
+      const p = await page();                                 // the gateway's real policy stays in force
+      const seen = [];
+      await p.route(/^https:\/\//, (route) => { seen.push(route.request()); return route.fulfill({ status, contentType: 'image/png', body: status === 200 ? PNG : '' }); });
+      await p.goto(be.base + '/map');
+      await p.getByTestId('basemap-select').waitFor();
+      await sleep(500);
+      assert(seen.length === 0, 'nothing leaves before the operator chooses an online map');
+      await p.getByTestId('basemap-select').selectOption('osm');
+      await until(async () => await stateOf(p, 'tile-state') === want, `tile state ${want}`, 15000);
+      assert(seen.length > 0 && seen.every((r) => /^https:\/\/tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png$/.test(r.url())), 'only OpenStreetMap tiles');
+      const ref = (await seen[0].allHeaders()).referer;
+      assert(ref === be.base + '/', `the provider gets the origin as referrer, nothing more: ${ref}`);
+      assert((await p.locator('.leaflet-control-attribution').innerText()).includes('OpenStreetMap'), 'attribution');
+      const blocked = await p.evaluate(() => new Promise((res) => { const i = new Image(); i.onload = () => res('loaded'); i.onerror = () => res('blocked'); i.src = 'https://other.example.test/1.png'; }));
+      assert(blocked === 'blocked', 'another host is refused');
+      await close(p);
+    }
+  } finally { await be.stop(); }
+});
+
+test('readiness: gateway, link, data, station heard and transmit permission are five answers', async () => {
+  const be = await startRxOnly();
+  try {
+    for (const lang of ['en', 'he']) {
+      const p = await page({ lang });
+      await p.goto(be.base + '/');
+      await p.getByTestId('readiness').waitFor();
+      await until(async () => await stateOf(p, 'ready-data') === 'ok', 'samples arriving', 20000);
+      assert(await stateOf(p, 'ready-gateway') === 'ok' && await stateOf(p, 'ready-link') === 'ok', 'gateway and link');
+      assert(await stateOf(p, 'ready-tx') === 'off', 'receive-only: no transmit permission');
+      await p.screenshot({ path: path.join(process.env.SHOTS || os.tmpdir(), `m17gw-readiness-${lang}.png`), fullPage: true });
+      await p.route('**/api/v1/readiness', (r) => r.abort());
+      await until(async () => await stateOf(p, 'ready-gateway') === 'unreachable', 'an unreachable gateway is not shown as ready', 25000);
+      assert(await p.getByTestId('ready-tx').count() === 0, 'no old answers are shown');
+      await close(p);
+    }
+  } finally { await be.stop(); }
+});
 
 test('control center, receive-only backend (synthetic source): says RX only, offers no transmit action', async () => {
   const be = await startRxOnly();

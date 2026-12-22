@@ -22,6 +22,13 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 CALLSIGN_RE = re.compile(r"^[A-Z0-9/\-.]{1,9}$")
 BACKENDS = ("simulator", "pluto", "split_sdr", "dm32", "rsp1b")
+# host name [:port] / path. Nothing that could add a source or a directive to the Content-Security-Policy: no wildcard,
+# quote, space, semicolon, comma or user name.
+TILE_URL_RE = re.compile(r"^https://[A-Za-z0-9](?:[A-Za-z0-9\-]*\.)+[A-Za-z][A-Za-z0-9\-]*(?::\d{1,5})?"
+                         r"/[A-Za-z0-9{}/._~?&=%+@:\-]+\Z")
+# https://operations.osmfoundation.org/policies/tiles/ : visible attribution, a Referer, browser caching, no bulk download
+OSM_TILES = {"id": "osm", "name": "OpenStreetMap", "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+             "attribution": "\u00a9 OpenStreetMap contributors", "maxzoom": 19, "kind": "streets", "builtin": True}
 PHYSICAL_BACKENDS = ("pluto", "split_sdr", "dm32", "rsp1b")
 
 
@@ -287,6 +294,51 @@ class VoiceCfg(_M):
     engine: Literal["builtin", "dv"] = "builtin"
 
 
+class OnlineTiles(_M):
+    """One online tile provider of the operator's choice. Its terms and any key in the URL are the operator's: every
+    signed-in browser sees the URL."""
+    id: str = Field(pattern=r"^[a-z0-9-]{1,32}$")
+    name: str = Field(min_length=1, max_length=60)
+    url: str = Field(max_length=300)
+    attribution: str = Field(min_length=1, max_length=200)       # shown on the map
+    maxzoom: int = Field(19, ge=1, le=22)
+    kind: Literal["streets", "satellite"] = "streets"
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, v: str) -> str:
+        if not TILE_URL_RE.match(v):
+            raise ValueError("a tile URL is https://<host name>/... without {s}, user names or spaces")
+        if any(v.count(p) != 1 for p in ("{z}", "{x}", "{y}")):
+            raise ValueError("a tile URL has {z}, {x} and {y} once each")
+        return v
+
+
+class MapsCfg(_M):
+    """Online street maps, off by default. When on, the browser (never the gateway) fetches tiles, and only after its user
+    picks the source: the provider then learns the browser's address and the area shown. The offline map stays underneath."""
+    online: bool = False
+    osm: bool = True                         # offer OpenStreetMap when online
+    online_sources: list[OnlineTiles] = Field([], max_length=8)
+
+    @model_validator(mode="after")
+    def _ids(self):
+        ids = [s.id for s in self.online_sources]
+        if len(set(ids)) != len(ids) or OSM_TILES["id"] in ids:
+            raise ValueError(f"maps.online_sources: ids must differ from each other and from {OSM_TILES['id']!r}")
+        return self
+
+    def offered(self) -> list[dict]:
+        """What GET /api/v1/maps offers; also the only source of the Content-Security-Policy's image hosts."""
+        if not self.online:
+            return []
+        own = [s.model_dump() | {"builtin": False} for s in self.online_sources]
+        return ([dict(OSM_TILES)] if self.osm else []) + own
+
+    def csp_origins(self) -> list[str]:
+        return list(dict.fromkeys("https://" + s["url"][8:].split("/", 1)[0].lower() for s in self.offered()))
+
+
 class SecurityCfg(_M):
     auth_required: bool = True
     token_file: str = ""                     # default <data_dir>/tokens.json (hashes only)
@@ -416,6 +468,7 @@ class Config(_M):
     simulation: SimulationCfg = SimulationCfg()
     autonomy: AutonomyCfg = AutonomyCfg()
     telemetry: TelemetryCfg = TelemetryCfg()
+    maps: MapsCfg = MapsCfg()
 
     @property
     def simulated(self) -> bool:

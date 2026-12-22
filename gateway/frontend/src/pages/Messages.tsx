@@ -205,6 +205,7 @@ function Thread({ station }: { station: string }) {
                   {out && m.attempts > 1 && <span>{t('msg.attempts', { n: m.attempts, max: m.max_attempts })}</span>}
                 </div>
                 <ErrorLine error={m.error} />
+                {m.state === 'DELIVERY_UNKNOWN' && <p className="mt-1 text-[11px] text-warn" data-testid="unknown-note">{t('msg.unknownNote')}</p>}
                 {out && !rxOnly && (RETRYABLE.includes(m.state) || m.state === 'QUEUED' || m.state === 'DELIVERY_UNKNOWN') && (
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {RETRYABLE.includes(m.state) && <ActionButton className="btn-sm" onClick={() => act(m, 'retry')}>{t('msg.retry')}</ActionButton>}

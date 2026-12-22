@@ -124,6 +124,11 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
     app.state.tokens = tokens
     app.state.sessions = sessions
 
+    # the image hosts of the policy: this gateway, and the online tile providers the configuration names (none by default)
+    csp = ("default-src 'self'; img-src " + " ".join(["'self'", "data:", "blob:", *cfg.maps.csp_origins()]) + "; "
+           "media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ws: wss:; "
+           "frame-ancestors 'none'; base-uri 'none'")
+
     # ---- middleware ---------------------------------------------------------------------------------------------
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -136,9 +141,7 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["X-Frame-Options"] = "DENY"
         resp.headers["Referrer-Policy"] = "no-referrer"
-        resp.headers["Content-Security-Policy"] = (
-            "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline';"
-            " script-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'")
+        resp.headers["Content-Security-Policy"] = csp
         resp.headers["Permissions-Policy"] = "microphone=(self), geolocation=()"
         return resp
 
@@ -233,7 +236,7 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
 
     @app.get("/api/v1/readiness")
     async def readiness(_=Depends(viewer)):
-        """Web server, radio link, data arriving (IQ / KISS) and TX, each on its own. /health stays process liveness."""
+        """Web server, radio link, data arriving (IQ / KISS), the last station heard and TX, each on its own. /health stays process liveness."""
         return gw.readiness()
 
     @app.get("/api/v1/status")
@@ -251,7 +254,7 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
                 "positions": positions, "scheduler": gw.scheduler.to_dict(), "recent": events,
                 "network": {"internet": gw.network.internet_ok, "latency_ms": gw.network.latency_ms,
                             "simulated": gw.network.world is not None},
-                "recovery": gw.recovery}
+                "recovery": gw.recovery, "unknown": gw.unknown_delivery()}
 
     # ---- radio -----------------------------------------------------------------------------------------------------
     @app.get("/api/v1/radio/dm32")
@@ -644,7 +647,8 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
 
     @app.get("/api/v1/maps")
     async def map_list(_=Depends(viewer)):
-        return {"sources": maps.list() if maps else [], "default": maps.default_id() if maps else None}
+        return {"sources": maps.list() if maps else [], "default": maps.default_id() if maps else None,
+                "online_sources": cfg.maps.offered()}
 
     @app.get("/tiles/{source}/{z}/{x}/{y}")
     async def tile(source: str, z: int, x: int, y: str, _=Depends(viewer)):

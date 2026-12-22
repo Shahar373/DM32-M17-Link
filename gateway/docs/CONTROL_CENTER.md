@@ -11,7 +11,7 @@ used.
   map beside it, then the gateway's own status, last message, alerts, TX queue, stations, host figures and recent
   events. The full telemetry list is under *All telemetry fields*.
 - **Map**: the offline map is enlarged at most two zoom levels past its data and says so; scale bar; *Fit track*;
-  a basemap choice for online streets when the gateway offers them (not today, see below).
+  a basemap choice for online streets when the gateway offers them (see below).
 - **Telemetry history**: battery voltage and percentage, RSSI / SNR / level measured by this gateway, the RSSI the
   station reports for this gateway, time between reports, GPS fix age; 1 h / 6 h / 24 h / all. Lines break where
   reports are missing. A graph with no values says so.
@@ -44,26 +44,44 @@ Put a street-level raster MBTiles file in `<data_dir>/maps` and restart the gate
 over the bundled demonstration map (Natural Earth, detail to zoom 10), which cannot show streets at any setting.
 Use tiles whose licence allows offline use; the OpenStreetMap tile server's policy forbids bulk download.
 
-### Online streets (needs a backend change)
+### Online streets (off by default)
 
-The application cannot show online tiles yet: `GET /maps` offers none, and the Content-Security-Policy
-(`img-src 'self' data: blob:`) blocks them. The contract the frontend already implements:
+In the gateway's configuration file, then restart the gateway:
 
-1. Configuration, off by default, e.g. `[maps] online = false`.
-2. When on, `GET /api/v1/maps` adds:
+```toml
+[maps]
+online = true
+```
 
-   ```json
-   "online_sources": [{"id": "osm", "name": "OpenStreetMap", "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-                       "attribution": "© OpenStreetMap contributors", "maxzoom": 19, "kind": "streets", "builtin": true}]
-   ```
+- `GET /api/v1/maps` then lists `online_sources`: OpenStreetMap (`osm = true`, the default) and any
+  `[[maps.online_sources]]` of yours, each with `id`, `name`, `url`, `attribution`, `maxzoom` and `kind`.
+- Only the hosts of those sources are added to the Content-Security-Policy, and only for images. A URL must be `https`,
+  name a host (no wildcard, `{s}`, address or user name) and have an attribution; anything else stops the start.
+- Nothing is fetched until the user chooses the online map in the browser. The choice is kept in that browser.
+- The offline map stays underneath. A provider that fails or is blocked is reported and the offline map shows.
+- The browser fetches the tiles, not the gateway. The provider learns the browser's address and the area shown, and gets
+  the page's origin as referrer. No station data is sent.
+- OpenStreetMap's servers are for light use: <https://operations.osmfoundation.org/policies/tiles/>. For regular use, take
+  a provider with an agreement. A key in a URL is visible to every signed-in user.
 
-3. The hosts of those URLs, and only those, are added to the CSP `img-src`. Validate each host.
+A gateway older than FP2.1 refuses a configuration file with a `[maps]` section: remove it before going back.
 
-`feature/fp2-station-map-redesign` (`e23da8c`) has this logic for the standalone station map (`_online_sources`,
-`_online_img_src`). The operator still chooses the source in the browser; the offline map stays underneath; a failed
-or blocked provider is reported. Tile requests send only the origin as referrer. The provider learns the viewer's IP
-address and the viewed area. Follow the provider's usage policy (for OSM:
-<https://operations.osmfoundation.org/policies/tiles/>).
+The standalone Station Map has the same choice as a run-time setting of its own (`online_maps`).
+
+## Readiness and unknown delivery
+
+The dashboard shows `GET /api/v1/readiness` as five answers that are never combined:
+
+| Answer | Means | Does not mean |
+|---|---|---|
+| Gateway service | the service runs | a radio is connected |
+| Radio link | the SDR or the cable is open | data arrives |
+| Data from the radio | SDR samples or KISS answers arrive now | a station was heard |
+| Last station heard | a transmission was decoded, and when | its position or telemetry is fresh (see the four states above) |
+| Transmit permission | off, blocked (why) or allowed now | something was transmitted |
+
+`DELIVERY_UNKNOWN` (message or voice) means that the item may or may not have been transmitted: the gateway stopped, the
+link broke during it, or no receipt came. It is counted while it lasts, never sent again by itself, and says so on its row.
 
 ## Other backend requests (not blocking)
 
@@ -77,10 +95,10 @@ address and the viewed area. Follow the provider's usage policy (for OSM:
 From a checkout (the receive-only RSP1B setup, `docs/hardware/RSP1B_RX_ONLY.md`), with Node 20+:
 
 ```bash
-git fetch origin feature/fp21-gateway-control-center
+git fetch origin integration/field-preview-2.1
 ```
 ```bash
-git switch feature/fp21-gateway-control-center
+git switch integration/field-preview-2.1
 ```
 ```bash
 bash gateway/scripts/build_frontend.sh
@@ -92,8 +110,8 @@ Then restart the gateway: Ctrl+C and the same `run` command, or, with the option
 systemctl --user restart m17link-rsp1b-rx
 ```
 
-Reload the page in the browser. No database, configuration or API change. To go back, switch to the previous branch,
-build again and restart. An installation under `/opt/m17link-gateway` is upgraded from a release built with this
+Reload the page in the browser. No database change; `[maps]` is the only new configuration section and is optional. To go
+back, switch to the previous branch, build again and restart. An installation under `/opt/m17link-gateway` is upgraded from a release built with this
 frontend (`deployment/raspberry-pi/upgrade.sh`).
 
 ## Tests and screenshots

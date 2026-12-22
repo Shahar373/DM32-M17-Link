@@ -12,6 +12,7 @@ import { StateChip, OriginBadge } from '../components/StateChip';
 import { PosChip, Battery, Signal } from '../components/station';
 import { radioTone, svcTone, svcLabel, txView, levelLabel, AlertText } from '../components/StatusBar';
 import { FieldStation } from '../components/FieldStation';
+import { ReadinessCard } from '../components/ReadinessCard';
 import { Icon, type IconName } from '../components/Icon';
 import { cls, fmtAgo, fmtDur, fmtMB, fmtNum, fmtPct, fmtTime, fmtDist, fmtBearing } from '../lib/format';
 import { label } from '../lib/labels';
@@ -58,7 +59,8 @@ export function Dashboard() {
   // the configured field station, otherwise whoever was heard last
   const field: string = (settings.data?.config?.field?.station ?? '').toUpperCase();
   const featured = field || [...positions].sort((a, b) => (b.last_seen ?? 0) - (a.last_seen ?? 0))[0]?.station_id;
-  const recovery = d.data ? d.data.recovery.messages.delivery_unknown + d.data.recovery.voice.delivery_unknown : 0;
+  const unknown = d.data?.unknown ? d.data.unknown.messages + d.data.unknown.voice
+    : d.data ? d.data.recovery.messages.delivery_unknown + d.data.recovery.voice.delivery_unknown : 0;
   const lastCpu = m?.cpu_pct ?? hist[hist.length - 1]?.cpu_pct;
 
   return (
@@ -81,6 +83,8 @@ export function Dashboard() {
             onSelect={(id) => nav(`/map?station=${encodeURIComponent(id)}`)} />}
         </Card>
       </div>
+
+      <ReadinessCard />
 
       <section aria-label={t('cc.health')}>
         <h2 className="mb-1 text-xs font-semibold text-muted">{t('cc.health')}</h2>
@@ -127,7 +131,7 @@ export function Dashboard() {
               ))}
             </ul>
           )}
-          {recovery > 0 && <p className="mt-2 rounded border border-warn/40 bg-warn/10 px-2 py-1 text-xs text-warn">{t('dash.recoveryUnknown', { n: recovery })}</p>}
+          {unknown > 0 && <p data-testid="dash-unknown" className="mt-2 rounded border border-warn/40 bg-warn/10 px-2 py-1 text-xs text-warn">{t('dash.recoveryUnknown', { n: unknown })}</p>}
         </Card>
         {!rxOnly && (
           <div data-testid="dash-txqueue">

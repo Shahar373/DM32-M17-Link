@@ -179,6 +179,15 @@ async def test_readiness_separates_web_link_data_and_tx(make_cfg):
         assert "web up" in status_line(r.gw) and "NO DATA" in status_line(r.gw)
 
 
+async def test_an_answering_radio_is_not_a_station_heard(make_cfg):
+    async with Rig(config(make_cfg, "heard")) as r:
+        await wait_for(lambda: r.gw.readiness()["receive"]["ok"], timeout=15, what="KISS data")
+        assert r.gw.readiness()["heard"] is None            # data on the cable, nobody on the air
+        r.gw.stations.touch(FIELD, kind="text")
+        x = r.gw.readiness()["heard"]
+        assert x["station"] == FIELD and x["age_s"] < 5
+
+
 async def test_readiness_is_authenticated_and_health_is_unchanged(make_cfg):
     cfg = config(make_cfg, "api")
     cfg.security.auth_required = True

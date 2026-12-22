@@ -103,13 +103,8 @@ serial port can move the control lines before the gateway releases them (check 1
 a Telegram item is marked `FAILED` after `telegram.send_attempts` tries; retry it from the Telegram page. A Telegram
 voice note that cannot be downloaded is answered "Voice not queued" and must be sent again.
 
-## For the frontend session (additive; no existing contract changed)
+## In the web application and the API
 
-- `GET /api/v1/readiness` (viewer): `{ready, web{ok,uptime_s}, radio{backend,state,link_ok,simulated,detail},
-  receive{basis: "iq"|"kiss"|"none", ok, age_s, max_age_s}, tx{enabled,ready,why}, at}`. `ready` means ready to
-  receive. Please show the four parts apart; "page loads" is not "radio works". `receive.ok` means data arrives from
-  the device, not that a station was heard.
-- `GET /api/v1/health` is unchanged (process liveness, unauthenticated).
-- `GET /api/v1/radio/dm32` has `identity_problem` (empty, or why TX is blocked): show it prominently.
-- Messages and voice can now reach `DELIVERY_UNKNOWN` during normal running, not only after a restart. The text of
-  the state should not say "gateway restarted"; offer retry / confirm / cancel as today.
+The dashboard's *Readiness* card shows `GET /api/v1/readiness` as separate answers
+([CONTROL_CENTER](../CONTROL_CENTER.md#readiness-and-unknown-delivery)). `GET /api/v1/health` is process liveness only.
+`GET /api/v1/radio/dm32` has `identity_problem`: empty, or why TX is blocked.

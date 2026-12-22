@@ -1,5 +1,12 @@
 # Vehicle gateway changelog
 
+## FP2.1 (unreleased, branch `integration/field-preview-2.1`; SIMULATION)
+
+- Control center web application, DM32 readiness (preflight, reconnect, user units), `GET /api/v1/readiness` on the dashboard.
+- Optional online street maps (`[maps]`, off by default), with a policy limited to the configured hosts.
+- `DELIVERY_UNKNOWN` is counted while it lasts, for messages and voice, and explained on the item.
+- The two user units set `UMask=0027`. No database change; an older gateway refuses a file with `[maps]`.
+
 ## 0.1.0 integration round: G16 and SDR PR #27 (unreleased, branch `feature/gateway`)
 
 - **Round 12 (G-5b/G-5c, inbound GPS):** G-5b root cause was the gateway role flapping on a momentary incoming call (not the poll interval): role by authorization, 3 s debounce of soft reasons, bounded ACK wait with latency ring, one inbound route per wire id ([G5B_EVIDENCE](docs/integration/G5B_EVIDENCE.md)); G-5c receipt evidence recovery and bounded repeat hold, never replaying after restart ([G5C_RECEIPT_RECOVERY](docs/integration/G5C_RECEIPT_RECOVERY.md)); inbound position: receive time vs fix time, continuous dashed track by reception, optional PR #59 `PositionReceiver` path, EN/HE browser test (all HOST/SIMULATION).

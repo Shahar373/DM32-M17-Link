@@ -102,3 +102,22 @@ def test_load_merges_overrides_and_absolutises_data_dir(example_toml, tmp_path):
     assert c.gateway.callsign == "N0CALL"
     assert c.radio.can == 3 and c.radio.tx_enabled is False
     assert c.gateway.data_dir.startswith("/") and c.gateway.data_dir.endswith("rel-dir")
+
+
+@pytest.mark.parametrize("url", [
+    "http://tiles.example.org/{z}/{x}/{y}.png", "https://tiles.example.org/{z}/{x}.png",
+    "https://*.example.org/{z}/{x}/{y}.png", "https://{s}.example.org/{z}/{x}/{y}.png",
+    "https://a.example.org; script-src *//{z}/{x}/{y}.png", "https://a.example.org 'unsafe-inline'/{z}/{x}/{y}.png",
+    "https://user:pw@example.org/{z}/{x}/{y}.png", "https://localhost/{z}/{x}/{y}.png",
+    "https://192.168.1.5/{z}/{x}/{y}.png", "https://a.example.org/{z}/{x}/{y}.png\n"])
+def test_online_map_urls_that_could_widen_the_policy_are_refused(url):
+    from m17link_vgw.config import Config
+    src = {"id": "x", "name": "X", "attribution": "(c) X", "url": url}
+    with pytest.raises(ValueError):
+        Config.model_validate({"maps": {"online": True, "online_sources": [src]}})
+    ok = src | {"url": "https://tiles.example.org/{z}/{x}/{y}.png"}
+    assert Config.model_validate({"maps": {"online_sources": [ok]}}).maps.offered() == []
+    with pytest.raises(ValueError):          # attribution is not optional, and ids are unique
+        Config.model_validate({"maps": {"online_sources": [ok | {"attribution": ""}]}})
+    with pytest.raises(ValueError):
+        Config.model_validate({"maps": {"online_sources": [ok, ok]}})
