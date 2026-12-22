@@ -27,7 +27,9 @@ export default function Voice() {
   const [current, setCurrent] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const items = v.data?.items ?? [];
-  const list = items.filter((i) => i.direction === tab);
+  const [who, setWho] = useState('');
+  const callers = Array.from(new Set(items.map((i) => i.station_id))).sort();
+  const list = items.filter((i) => i.direction === tab && (!who || i.station_id === who));
   const queue = items.filter((i) => i.direction === 'out' && ['CONVERTING', 'QUEUED', 'TRANSMITTING', 'DELIVERY_UNKNOWN'].includes(i.state));
   const info = v.data?.info;
 
@@ -53,22 +55,27 @@ export default function Voice() {
 
       <div className="grid gap-3 lg:grid-cols-3">
         <div className="space-y-3 lg:col-span-2">
-          <Card title={t('voice.messages')} actions={
+          <Card title={t('voice.messages')} actions={<>
+            {callers.length > 1 && (
+              <select className="input w-auto py-0.5 text-xs" value={who} onChange={(e) => setWho(e.target.value)} aria-label={t('st.callsign')} dir="ltr" data-testid="voice-filter">
+                <option value="">{t('c.all')}</option>{callers.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            )}
             <Segmented<Tab> value={tab} onChange={setTab} label={t('voice.messages')}
               options={[{ value: 'in', label: `${t('voice.incoming')} (${items.filter((i) => i.direction === 'in').length})` },
-                { value: 'out', label: `${t('voice.outgoing')} (${items.filter((i) => i.direction === 'out').length})` }]} />} bodyClass="px-0 pb-1">
+                { value: 'out', label: `${t('voice.outgoing')} (${items.filter((i) => i.direction === 'out').length})` }]} /></>} bodyClass="px-0 pb-1">
             {v.data && list.length === 0 && <Empty>{t('voice.none')}</Empty>}
             <ul className="divide-y divide-line/60" data-testid="voice-list">
               {list.map((i) => (
                 <VoiceRow key={i.id} item={i} playing={playing === i.id} progress={current === i.id ? progress : 0}
-                  onPlay={(at) => play(i, at)} onChanged={v.reload} />
+                  onPlay={(at) => play(i, at)} onChanged={v.reload} rxOnly={rxOnly} />
               ))}
             </ul>
           </Card>
         </div>
         <div className="space-y-3">
           {!rxOnly && <Recorder info={info} onSent={v.reload} />}
-          <Card title={t('voice.queue')}>
+          {!rxOnly && <Card title={t('voice.queue')}>
             {queue.length === 0 ? <Empty>{t('voice.queueEmpty')}</Empty> : (
               <ul className="space-y-1.5 text-[13px]" data-testid="voice-queue">
                 {queue.map((i) => (
@@ -80,7 +87,7 @@ export default function Voice() {
                 ))}
               </ul>
             )}
-          </Card>
+          </Card>}
           <Card title={t('voice.conversion')}>
             {info ? (
               <dl className="kv" data-testid="voice-info">
@@ -89,7 +96,7 @@ export default function Voice() {
                 {info.engine && <><dt>{t('voice.engine')}</dt><dd data-testid="voice-engine"><Ltr>{info.engine.active}</Ltr>{info.engine.requested !== info.engine.active && <span className="ms-1 text-warn"><bdi>{info.engine.note}</bdi></span>}</dd></>}
                 <dt>{t('voice.mode')}</dt><dd><Ltr>Codec 2 {info.mode}</Ltr></dd>
                 <dt>{t('voice.maxLen')}</dt><dd><Ltr>{fmtClock(info.max_seconds)}</Ltr></dd>
-                <dt /><dd className="text-[11px] text-faint" data-testid="voice-noplayed">{t('voice.noPlayed')}</dd>
+                <dt className="hidden" /><dd className="col-span-2 text-[11px] text-faint" style={{ whiteSpace: 'normal' }} data-testid="voice-noplayed">{t('voice.noPlayed')}</dd>
                 {info.codec2_problem && <><dt>{t('c.problem')}</dt><dd className="text-bad"><bdi>{info.codec2_problem}</bdi></dd></>}
               </dl>
             ) : null}
@@ -100,8 +107,8 @@ export default function Voice() {
   );
 }
 
-function VoiceRow({ item, playing, progress, onPlay, onChanged }: { item: VoiceItem; playing: boolean; progress: number;
-  onPlay: (at?: number) => void; onChanged: () => void }) {
+function VoiceRow({ item, playing, progress, onPlay, onChanged, rxOnly }: { item: VoiceItem; playing: boolean; progress: number;
+  onPlay: (at?: number) => void; onChanged: () => void; rxOnly: boolean }) {
   const { t, locale } = usePrefs();
   const run = useAction();
   const fromTg = item.origin === 'telegram';
@@ -113,7 +120,7 @@ function VoiceRow({ item, playing, progress, onPlay, onChanged }: { item: VoiceI
         <StateChip state={item.state} held={item.held} />
         {item.simulated && <Chip tone="sim">{t('sim.short')}</Chip>}
         {fromTg && <span className="text-[11px] text-info">{t('voice.fromTelegram')}</span>}
-        <span className="ms-auto text-[11px] text-faint" title={fmtDateTime(item.created_at, locale)}>{fmtAgo(item.created_at, t)}</span>
+        <span className="ms-auto text-[11px] text-faint">{fmtDateTime(item.created_at, locale)} · {fmtAgo(item.created_at, t)}</span>
       </div>
       <div className="mt-1.5 flex items-center gap-2.5">
         <button className={cls('btn h-8 w-8 shrink-0 rounded-full p-0', playing && 'btn-primary')} disabled={!item.has_audio}
@@ -139,7 +146,7 @@ function VoiceRow({ item, playing, progress, onPlay, onChanged }: { item: VoiceI
         </p>
       )}
       <ErrorLine error={item.error} />
-      {item.direction === 'out' && (
+      {item.direction === 'out' && !rxOnly && (
         <div className="mt-1.5 flex gap-1.5">
           {['QUEUED', 'DELIVERY_UNKNOWN'].includes(item.state) && <ActionButton className="btn-sm" onClick={() => run(() => api.post(`/voice/${item.id}/cancel`).then(onChanged), 'msg.cancelled')}>{t('c.cancel')}</ActionButton>}
           {['FAILED', 'EXPIRED', 'CANCELLED', 'DELIVERY_UNKNOWN'].includes(item.state) && <ActionButton className="btn-sm" onClick={() => run(() => api.post(`/voice/${item.id}/retry`).then(onChanged), 'msg.retried')}>{t('msg.retry')}</ActionButton>}

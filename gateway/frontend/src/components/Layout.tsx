@@ -112,6 +112,15 @@ function BottomNav() {
   );
 }
 
+/** The browser lost the gateway: everything on screen is old, and says from when. */
+function OfflineBanner() {
+  const { t, locale } = usePrefs();
+  const lv = useLive();
+  if (lv.conn === 'open' || !lv.lastEventAt) return null;
+  return <p role="alert" className="border-b border-bad/40 bg-bad/10 px-3 py-1.5 text-xs font-medium text-bad" data-testid="offline-banner">
+    {t('cc.offline', { t: new Date(lv.lastEventAt).toLocaleTimeString(locale, { hour12: false }) })}</p>;
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const rxOnly = !!useLive().status?.radio.rx_only;
   const { t } = usePrefs();
@@ -122,6 +131,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <StatusBar />
+        <OfflineBanner />
         <AutonomyBanner />
         <HeldBanner />
         {rxOnly && <p className="border-b border-warn/40 bg-warn/10 px-3 py-1.5 text-xs text-warn" data-testid="rx-only-banner">{t('rxo.banner')}</p>}

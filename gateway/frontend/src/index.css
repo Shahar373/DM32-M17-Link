@@ -87,7 +87,11 @@ button:disabled { cursor: not-allowed; }
 }
 
 /* Leaflet in the app's colours */
-.leaflet-container { background: rgb(var(--panel2)); font: inherit; }
+.leaflet-container { font: inherit; background-color: rgb(var(--panel2));
+  /* a faint grid: where there are no tiles the map still reads as a map, not as a failed picture */
+  background-image: linear-gradient(rgb(var(--line) / .45) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--line) / .45) 1px, transparent 1px);
+  background-size: 64px 64px; }
+.leaflet-control-scale-line { background: rgb(var(--panel) / .85) !important; color: rgb(var(--fg)) !important; border-color: rgb(var(--muted)) !important; text-shadow: none !important; }
 .m17-tiles { filter: var(--map-filter); }
 .leaflet-control-attribution { background: rgb(var(--panel) / .85) !important; color: rgb(var(--muted)) !important; font-size: 10px; }
 .leaflet-control-attribution a { color: rgb(var(--accent)) !important; }

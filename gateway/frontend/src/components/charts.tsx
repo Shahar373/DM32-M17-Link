@@ -19,10 +19,12 @@ import { cls } from '../lib/format';
 
 type Pt = { x: number; y: number | null };
 
-function segments(pts: Pt[], sx: (x: number) => number, sy: (y: number) => number): string {
-  let d = '', pen = false;
+function segments(pts: Pt[], sx: (x: number) => number, sy: (y: number) => number, maxGap?: number): string {
+  let d = '', pen = false, last = 0;
   for (const p of pts) {
     if (p.y === null || !Number.isFinite(p.y)) { pen = false; continue; }
+    if (maxGap != null && pen && p.x - last > maxGap) pen = false; // a long silence is a gap, not a slope
+    last = p.x;
     d += `${pen ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`;
     pen = true;
   }
@@ -47,20 +49,22 @@ export function Sparkline({ values, width = 120, height = 28, className, min, ma
 export interface Series { name: string; color: string; points: Pt[]; unit?: string }
 
 /** Time-series chart; x is a unix time. Shows the latest value of each series in the legend. */
-export function TimeChart({ series, height = 140, yMin, yMax, fmtX, fmtY, empty }: { series: Series[]; height?: number;
-  yMin?: number; yMax?: number; fmtX: (t: number) => string; fmtY: (v: number) => string; empty: ReactNode }) {
+export function TimeChart({ series, height = 140, yMin, yMax, fmtX, fmtY, empty, maxGap, dots }: { series: Series[]; height?: number;
+  yMin?: number; yMax?: number; fmtX: (t: number) => string; fmtY: (v: number) => string; empty: ReactNode;
+  /** break the line when two samples are further apart than this (seconds) */
+  maxGap?: number; /** mark every sample, so a lone value is visible */ dots?: boolean }) {
   const [box, W] = useWidth<HTMLDivElement>();
   const H = height, L = 52, R = 8, T = 8, B = 18;
   const all = series.flatMap((s) => s.points);
   const ys = all.map((p) => p.y).filter((v): v is number => v !== null && Number.isFinite(v));
   const xs = all.map((p) => p.x);
   const geo = useMemo(() => {
-    if (ys.length < 2) return null;
+    if (ys.length < (dots ? 1 : 2)) return null;
     let lo = yMin ?? Math.min(...ys), hi = yMax ?? Math.max(...ys);
     if (hi === lo) { hi += 1; lo = Math.max(0, lo - 1); }
     const x0 = Math.min(...xs), x1 = Math.max(...xs);
     return { lo, hi, x0, x1: x1 === x0 ? x0 + 1 : x1 };
-  }, [ys.join(','), yMin, yMax, xs.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ys.join(','), yMin, yMax, xs.join(','), dots]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!geo) return <div ref={box} className="flex items-center justify-center text-[13px] text-faint" style={{ height }}>{empty}</div>;
   const sx = (x: number) => L + ((x - geo.x0) / (geo.x1 - geo.x0)) * (W - L - R);
   const sy = (y: number) => T + (1 - (y - geo.lo) / (geo.hi - geo.lo)) * (H - T - B);
@@ -78,8 +82,10 @@ export function TimeChart({ series, height = 140, yMin, yMax, fmtX, fmtY, empty 
         <text x={L} y={H - 4} fontSize="10" fill="rgb(var(--faint))">{fmtX(geo.x0)}</text>
         <text x={W - R} y={H - 4} fontSize="10" textAnchor="end" fill="rgb(var(--faint))">{fmtX(geo.x1)}</text>
         {series.map((s) => (
-          <path key={s.name} d={segments(s.points, sx, sy)} fill="none" stroke={s.color} strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+          <path key={s.name} d={segments(s.points, sx, sy, maxGap)} fill="none" stroke={s.color} strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
         ))}
+        {dots && series.map((s) => s.points.length <= 400 && s.points.map((p, i) => p.y === null ? null
+          : <circle key={`${s.name}${i}`} cx={sx(p.x)} cy={sy(p.y)} r="2" fill={s.color} />))}
       </svg>
       <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted">
         {series.map((s) => {

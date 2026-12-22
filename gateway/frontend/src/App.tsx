@@ -19,6 +19,7 @@ const StationDetail = lazy(() => import('./pages/StationDetail'));
 const TelemetryPage = lazy(() => import('./pages/TelemetryPage'));
 const Telegram = lazy(() => import('./pages/Telegram'));
 const Network = lazy(() => import('./pages/Network'));
+const TelemetryDiagnostics = lazy(() => import('./pages/TelemetryDiagnostics'));
 const Diagnostics = lazy(() => import('./pages/Diagnostics'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Simulator = lazy(() => import('./pages/Simulator'));
@@ -46,6 +47,7 @@ export function App() {
       <Suspense fallback={<Loading />}>
         <Routes>
           <Route path="/" element={<Dashboard />} />
+          <Route path="/telemetry" element={<TelemetryDiagnostics />} />
           <Route path="/map" element={<MapPage />} />
           <Route path="/messages" element={<Messages />} />
           <Route path="/messages/:station" element={<Messages />} />

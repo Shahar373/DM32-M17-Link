@@ -37,6 +37,7 @@ export default function MapPage() {
   const [cTo, setCTo] = useState(() => toLocalInput(now));
   const [showTracks, setShowTracks] = useState(true);
   const [auto, setAuto] = useState(false);
+  const [fit, setFit] = useState(0);
   const [tracks, setTracks] = useState<Record<string, Position[]>>({});
   const [replayIdx, setReplayIdx] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -148,12 +149,13 @@ export default function MapPage() {
     <div className="flex min-h-0 flex-1 flex-col md:h-[calc(100dvh-2.75rem)] md:flex-row">
       <div className="relative h-[55dvh] min-h-[280px] md:h-auto md:flex-1">
         <MapView className="absolute inset-0" stations={visible} gateway={pos.data?.gateway ?? null} selected={selected}
-          onSelect={setSelected} tracks={showTracks ? lines : []} autoCenter={auto} overlays={overlays}
+          onSelect={setSelected} tracks={showTracks ? lines : []} autoCenter={auto} overlays={overlays} fitRequest={fit}
           replay={rp ? { lat: rp.lat, lon: rp.lon, color: colorOf[selected!] ?? '#fff' } : null} />
         {/* physical right: the Leaflet map is LTR and its zoom control sits top-left in both languages */}
         <div className="absolute right-2 top-2 z-[600] flex flex-col items-end gap-1.5">
           <div className="card flex items-center gap-2 px-2 py-1 text-xs shadow">
             <Toggle checked={auto} onChange={setAuto} label={t('map.autoCenter')} />
+            <button className="btn btn-sm" onClick={() => setFit((x) => x + 1)} data-testid="map-fit">{t('map.fit')}</button>
           </div>
           {staleInfo && tm.data && (
             <div className={cls('card px-2 py-1 text-[11px] shadow', staleInfo.value === 'valid' ? 'text-ok' : staleInfo.value === 'stale' ? 'text-warn' : 'text-bad')} data-testid="tm-stale" data-status={staleInfo.value ?? ''}>
@@ -244,6 +246,7 @@ export default function MapPage() {
                   <Ltr className="font-mono text-[13px] font-semibold">{s.callsign}</Ltr>
                   {s.display_name && <bdi className="ms-1.5 text-xs text-muted">{s.display_name}</bdi>}
                   <span className="block text-[11px] text-faint">{s.position ? fmtAgo(s.position.time, t) : s.no_fix_since ? t('map.noFixSince', { d: fmtAgo(s.no_fix_since, t) }) : t('map.noFix')}</span>
+                  {!s.position && s.last_seen != null && <span className="block text-[11px] text-muted" data-testid="map-heard">{t('st.lastSeen')}: {fmtAgo(s.last_seen, t)}</span>}
                 </button>
                 <PosChip status={s.status} pos={s.position} />
               </li>

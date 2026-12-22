@@ -8,13 +8,16 @@ import { Card, Chip, Empty, ErrorNote, Ltr, PageHeader } from '../components/ui'
 import { TimeChart } from '../components/charts';
 import { Icon } from '../components/Icon';
 import { cls, fmtDateTime, fmtTime } from '../lib/format';
+import { label } from '../lib/labels';
+import { Link } from 'react-router-dom';
 
 const LEVELS = ['', 'debug', 'info', 'warning', 'error', 'critical'];
 
 function Flat({ obj }: { obj: Record<string, unknown> | null | undefined }) {
+  const { t } = usePrefs();
   const e = Object.entries(obj ?? {}).filter(([, v]) => typeof v !== 'object' || v === null);
   if (!e.length) return <Empty>—</Empty>;
-  return <dl className="kv">{e.map(([k, v]) => <Fragment key={k}><dt><Ltr>{k}</Ltr></dt><dd><Ltr>{v === null ? '—' : String(v)}</Ltr></dd></Fragment>)}</dl>;
+  return <dl className="kv">{e.map(([k, v]) => <Fragment key={k}><dt title={k}>{label(t, 'ct', k)}</dt><dd><Ltr>{v === null ? '—' : String(v)}</Ltr></dd></Fragment>)}</dl>;
 }
 
 export default function Diagnostics() {
@@ -37,7 +40,7 @@ export default function Diagnostics() {
   return (
     <div className="space-y-3">
       <PageHeader title={t('nav.diagnostics')} sub={t('diag.sub')}
-        actions={<a className="btn btn-sm" href={`${API}/diagnostics/export`} download data-testid="diag-export"><Icon name="download" size={14} />{t('diag.export')}</a>} />
+        actions={<><Link className="btn btn-sm" to="/telemetry">{t('td.title')}</Link><a className="btn btn-sm" href={`${API}/diagnostics/export`} download data-testid="diag-export"><Icon name="download" size={14} />{t('diag.export')}</a></>} />
       <ErrorNote error={d.error} />
 
       <div className="grid gap-3 lg:grid-cols-2">
@@ -80,7 +83,7 @@ export default function Diagnostics() {
             <select className="input w-auto py-0.5 text-xs" value={level} onChange={(e) => setLevel(e.target.value)} aria-label={t('diag.level')} data-testid="diag-level">
               {LEVELS.map((l) => <option key={l} value={l}>{l ? t(`level.${l}` as never) : t('diag.allLevels')}</option>)}</select>
             <select className="input w-auto py-0.5 text-xs" value={kind} onChange={(e) => setKind(e.target.value)} aria-label={t('diag.kind')} data-testid="diag-kind">
-              <option value="">{t('diag.allKinds')}</option>{kinds.map((k) => <option key={k} value={k}>{k}</option>)}</select>
+              <option value="">{t('diag.allKinds')}</option>{kinds.map((k) => <option key={k} value={k}>{label(t, 'kind', k)}</option>)}</select>
           </>}>
           {d.data && d.data.events.length === 0 ? <Empty>{t('diag.noEvents')}</Empty> : (
             <div className="max-h-[32rem] overflow-y-auto">
@@ -90,7 +93,7 @@ export default function Diagnostics() {
                   <tr key={e.id ?? i} data-level={e.level}>
                     <td className="num whitespace-nowrap text-faint">{fmtDateTime(e.at, locale)}</td>
                     <td><Chip tone={e.level === 'error' || e.level === 'critical' ? 'bad' : e.level === 'warning' ? 'warn' : e.level === 'debug' ? 'muted' : 'info'}>{t(`level.${e.level}` as never)}</Chip></td>
-                    <td className="text-muted"><Ltr>{e.kind}</Ltr></td>
+                    <td className="text-muted" title={e.kind}>{label(t, 'kind', e.kind)}</td>
                     <td className={cls('bidi', e.level === 'error' && 'text-bad')} dir="auto">{e.message}</td>
                   </tr>
                 ))}</tbody>
@@ -101,7 +104,7 @@ export default function Diagnostics() {
         <Card title={t('diag.reconnects')} bodyClass="px-0 pb-1">
           {reconnects.length === 0 ? <Empty>{t('c.none')}</Empty> : (
             <ul className="max-h-[32rem] divide-y divide-line/60 overflow-y-auto text-[12px]">
-              {reconnects.map((e, i) => <li key={i} className="px-3 py-1"><span className="num text-faint">{fmtDateTime(e.at, locale)}</span> <Ltr className="text-muted">{e.kind}</Ltr><p className="bidi" dir="auto">{e.message}</p></li>)}
+              {reconnects.map((e, i) => <li key={i} className="px-3 py-1"><span className="num text-faint">{fmtDateTime(e.at, locale)}</span> <span className="text-muted">{label(t, 'kind', e.kind)}</span><p className="bidi" dir="auto">{e.message}</p></li>)}
             </ul>
           )}
         </Card>

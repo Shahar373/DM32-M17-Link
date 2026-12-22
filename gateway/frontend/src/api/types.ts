@@ -87,7 +87,7 @@ export interface Positions {
 export interface Station {
   id: string; callsign: string; display_name: string; first_seen: number | null; last_seen: number | null;
   last_rx_kind?: string; battery_pct: number | null; battery_at?: number | null; rssi_dbm: number | null;
-  snr_db: number | null; link_at?: number | null; allow_tx: boolean; allow_telegram: boolean; allow_location: boolean;
+  snr_db: number | null; link_at?: number | null; rssi_basis?: string | null; allow_tx: boolean; allow_telegram: boolean; allow_location: boolean;
   notes: string; simulated: boolean; last_message_at?: number | null; position: Position | null;
   position_status?: PosStatus;
   messages?: Message[]; voice?: VoiceItem[]; activity?: { kind: string; at: number; direction: string; state: string }[];
@@ -178,9 +178,14 @@ export interface Diagnostics {
     recovered_from: string | null }; recovery: Recovery;
 }
 
+/** Online tiles offered by the gateway. Not in the current backend: see gateway/docs/CONTROL_CENTER.md. */
+export interface OnlineSource { id: string; name: string; url: string; attribution: string; maxzoom?: number;
+  kind?: string; builtin?: boolean }
+export interface Maps { sources: MapSource[]; default: string | null; online_sources?: OnlineSource[] }
+
 export interface MapSource { id: string; name: string; format: string; minzoom: number; maxzoom: number;
   bounds: number[] | null; center: number[] | null; attribution?: string; description?: string; available: boolean;
-  reason?: string; full_zoom?: number }
+  reason?: string; full_zoom?: number | null }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Config = Record<string, any>;
@@ -229,4 +234,18 @@ export interface PredictedPosition {
 export interface LinkQualityMap {
   type: 'FeatureCollection'; coverage_inferred: false; refused_without_measurement: number;
   features: { geometry: { coordinates: [number, number] }; properties: { message_id: string; time_utc: string; rssi_dbm: number | null; snr_db: number | null; provenance: string } }[];
+}
+
+/** GET /stations/{id}/telemetry/reports: the accepted Location v1 / D1 / DT1 reports, newest first. */
+export interface Rc23Report {
+  id: number; rx_time: number; src: string; dst: string; path: string; kind: 'v1' | 'd1' | 'dt1'; simulated: number;
+  local_rssi_dbm: number | null; local_snr_db: number | null; local_level_dbfs: number | null;
+  local_rssi_basis?: string | null; remote_rssi_dbm: number | null; remote_rssi_scope: string | null;
+  fix_age_s: number | null; fields: Record<string, unknown>;
+}
+export interface Rc23Reports { station_id: string; reports: Rc23Report[] }
+/** GET /telemetry/rc23: counters since the gateway process started. */
+export interface Rc23Stats {
+  own: string; field_station: string | null; counters: Record<string, number>; rejected: Record<string, number>;
+  recent_rejects: { at: number; src: string; dst: string; path: string; kind: string | null; reason: string; detail: string }[];
 }
