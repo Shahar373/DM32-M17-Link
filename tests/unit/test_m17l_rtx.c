@@ -358,19 +358,24 @@ static void test_accounting(void)
     reset_harness(3);
     set_fix(32.0853, 34.7818, 0, 0xFFFFu);
     CHECK(share(M17L_SHARE_DIRECTED, GW, M17L_LOCFMT_V1, false));
+    CHECK(TX()->try_res == M17L_RTX_TRY_NONE);     /* FP2.1 diagnostics: nothing tried yet */
     /* every packet fails on air (no clear slot): nothing is used, the policy tries again */
     R.fail_pct = 100;
     run(120000u, true);
     CHECK(R.n_pos == 0 && TX()->c.failed[M17L_RPOL_POS] >= 1 && A.rc23.dry.pol.commits_pos == 0);
     CHECK(m17l_rpol_pos_in_hour(&A.rc23.dry.pol) == 0);
+    CHECK(TX()->try_res == M17L_RTX_TRY_NOT_SENT || TX()->try_res == M17L_RTX_TRY_WAITING);
+    CHECK(TX()->try_kind == M17L_RPOL_POS);
     /* the slot refuses: nothing used either */
     R.fail_pct = 0;
     R.refuse = true;
     run(60000u, true);
     CHECK(R.n_pos == 0 && TX()->c.refused[M17L_RPOL_POS] >= 1 && A.rc23.dry.pol.commits_pos == 0);
+    CHECK(TX()->try_res == M17L_RTX_TRY_NOT_SENT); /* refused by the slot: never shown as sent */
     R.refuse = false;
     run(5000u, true);
     CHECK(R.n_pos == 1 && A.rc23.dry.pol.commits_pos == 1 && TX()->c.acct_errors == 0);
+    CHECK(TX()->try_res == M17L_RTX_TRY_SENT && TX()->try_fmt == M17L_LOCFMT_V1);
     /* a configuration change while the report is in the slot: the slot cannot be recalled, so a SENT report is
        still charged (the rolling hour counts it), and nothing is lost from the books */
     m17l_rcfg_t c = A.rc23.dry.pol.cfg;

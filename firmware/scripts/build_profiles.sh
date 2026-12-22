@@ -151,6 +151,9 @@ CONFIG_M17LINK_HOST_TX_IDLE=y CONFIG_M17LINK_STARTUP_TONE=${M17LINK_STARTUP_TONE
 	# Field Preview 2 (FP2, docs/field-preview-2/README.md): the m17link-rc23-c4 image without the experimental DATA ONLY (APL)
 	# receiver. Lab evaluation on one radio, installed by its owner only. Sharing, receipts and host TX are Off at power-up
 	m17link-preview-rc2-fp2) echo "$(vars m17link-rc23-c4 | sed 's/M17LINK_PROFILE=m17link-rc23-c4/M17LINK_PROFILE=m17link-preview-rc2-fp2/; s/CONFIG_M17LINK_DATAONLY=y/CONFIG_M17LINK_DATAONLY=n/')" ;;
+	# FP2.1 (overlays 1800+, docs/field-preview-2/FP2_1.md): the FP2 image plus channel deletion with its protections and
+	# the kept M17Link preferences. Nothing that permits a transmission is kept across a restart
+	m17link-preview-rc2-fp21) echo "$(vars m17link-preview-rc2-fp2 | sed 's/M17LINK_PROFILE=m17link-preview-rc2-fp2/M17LINK_PROFILE=m17link-preview-rc2-fp21/') CONFIG_M17LINK_FP21=y" ;;
 	m17link-preview-rc21) echo "$(vars m17link-preview-reliable-roles | sed 's/M17LINK_PROFILE=m17link-preview-reliable-roles/M17LINK_PROFILE=m17link-preview-rc21/') CONFIG_M17LINK_DATAONLY=y CONFIG_M17LINK_RC21=y${M17LINK_RC21_EXTRA:+ $M17LINK_RC21_EXTRA}" ;;
 	# The same with the radio's HTTP status server kept over PPP (/status and /api/view, which the gateway, Studio and
 	# the SDK read): no web control (/ws), rigctld, SNMP, TFTP, mDNS or control station, and one TCP connection
@@ -356,10 +359,20 @@ for p in "$@"; do
 	if "${TC}csky-elf-nm" "$elf" | grep -q " m17l_vmsg_"; then
 		echo "$p: voice message prototype in the image: DO NOT USE THIS IMAGE" >&2; exit 1; fi
 	echo "$p: no voice message prototype in the image: OK"
-	# The settings record is a Phase 11.9 prototype for the host tests only (m17l_settings.c builds empty without
-	# M17L_SETTINGS_PROTOTYPE): no symbol of it may reach a radio image, and the radio's flash is never written by it
-	if "${TC}csky-elf-nm" "$elf" | grep -q " m17l_set_"; then
-		echo "$p: settings record prototype in the image: DO NOT USE THIS IMAGE" >&2; exit 1; fi
-	echo "$p: no settings record prototype in the image: OK"
+	# The settings record: only FP2.1 (CONFIG_M17LINK_FP21) keeps M17Link's preferences. Elsewhere m17l_settings.c
+	# builds empty and no symbol of it may reach a radio image
+	case "$v" in *CONFIG_M17LINK_FP21=y*)
+		for s in m17l_set_encode m17l_set_decode m17link_prefstore_write; do
+			"${TC}csky-elf-nm" "$elf" | grep -q " $s\$" || { echo "$p: $s not linked" >&2; exit 1; }
+		done
+		# the tests' RAM flash model is not the radio's store
+		if "${TC}csky-elf-nm" "$elf" | grep -Eq " m17l_set_(save|load)\$"; then
+			echo "$p: the settings record's test store in the image: DO NOT USE THIS IMAGE" >&2; exit 1; fi
+		echo "$p: settings record and its codeplug store linked: OK" ;;
+	*)
+		if "${TC}csky-elf-nm" "$elf" | grep -Eq " m17l_set_| m17link_prefstore_| m17x_prefs_"; then
+			echo "$p: settings record in an image built without it: DO NOT USE THIS IMAGE" >&2; exit 1; fi
+		echo "$p: no settings record in the image: OK" ;;
+	esac
 	sha256sum "build/m17link-$p/rfoundry_dm32.bin" | sed "s|build/m17link-$p/||;s|^|$p: sha256 |"
 done

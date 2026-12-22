@@ -160,6 +160,10 @@ void m17l_rtx_step(m17l_rtx_t *t, m17l_rdry_t *d, const m17l_rpol_in_t *in, bool
                 uint32_t tok = ops->send(ops->ctx, dst, buf, n);
                 if (tok == 0u) {
                     t->c.refused[kind]++;
+                    t->try_res = M17L_RTX_TRY_NOT_SENT;
+                    t->try_kind = kind;
+                    t->try_fmt = fmt;
+                    t->try_ms = in->now_ms;
                 } else {
                     (*ops->wire_id)++;   /* a refused report does not use an id up (as the messenger) */
                     t->tok = tok;
@@ -167,6 +171,10 @@ void m17l_rtx_step(m17l_rtx_t *t, m17l_rdry_t *d, const m17l_rpol_in_t *in, bool
                     t->tok_dst = dst;
                     t->tok_fmt = fmt;
                     t->c.handed[kind]++;
+                    t->try_res = M17L_RTX_TRY_WAITING;
+                    t->try_kind = kind;
+                    t->try_fmt = fmt;
+                    t->try_ms = in->now_ms;
                     sent = true;
                 }
             }
@@ -187,6 +195,8 @@ bool m17l_rtx_result(m17l_rtx_t *t, m17l_rdry_t *d, uint32_t tok, bool sent, uin
     m17l_rpol_t *p = &d->pol;
     uint8_t k = t->kind;
     t->tok = 0;
+    t->try_res = sent ? M17L_RTX_TRY_SENT : M17L_RTX_TRY_NOT_SENT;
+    t->try_ms = now_ms;
     if (sent) {
         int e = m17l_rpol_commit(p, k, now_ms);
         if (e == M17L_RPOL_E_STATE) {    /* a configuration change cleared the recommendation: it went all the same */

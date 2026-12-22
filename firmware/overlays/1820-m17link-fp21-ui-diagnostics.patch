@@ -1,0 +1,218 @@
+diff --git a/core/m17link/m17link_rc23_ui.c b/core/m17link/m17link_rc23_ui.c
+index 9f91f528..f9316050 100644
+--- a/core/m17link/m17link_rc23_ui.c
++++ b/core/m17link/m17link_rc23_ui.c
+@@ -200,6 +200,30 @@ static void last_ok(sbuf_t *b)
+ 	       x->ok_fmt == M17L_LOCFMT_D1 ? "D1 " : "v1 ");
+ 	sb_age(b, t.now_ms - x->ok_ms[k]);
+ }
++#if CONFIG_M17LINK_FP21
++// The latest report handed to the radio, and how old that news is. "sent" is the radio's own report that the packet
++// went on air: nothing says any station received it
++static void last_try(sbuf_t *b, ui_item_t *it)
++{
++	m17l_apps_t *a = app();
++	const m17l_rtx_t *x = a != NULL ? m17l_apps_rc23_tx(a) : NULL;
++	if (x == NULL || x->try_res == M17L_RTX_TRY_NONE) {
++		sb_str(b, TR(M17T_NONE_YET, "None yet"));
++		return;
++	}
++	// the state word first: between the format and the age it would split the age in a right-to-left language
++	if (x->try_res == M17L_RTX_TRY_NOT_SENT) {
++		sb_str(b, TR(M17T_TRY_NOT_SENT, "Not sent "));
++		it->flags |= UI_ITEM_WARN;
++	} else if (x->try_res == M17L_RTX_TRY_WAITING) {
++		sb_str(b, TR(M17T_TRY_WAITING, "Waiting "));
++	} else {
++		sb_str(b, TR(M17T_TRY_SENT, "Sent "));
++	}
++	sb_str(b, x->try_kind == M17L_RPOL_TEL ? "DT1 " : x->try_fmt == M17L_LOCFMT_D1 ? "D1 " : "v1 ");
++	sb_age(b, t.now_ms - x->try_ms);
++}
++#endif
+ #endif
+ 
+ // ======================= Location =======================
+@@ -361,6 +385,13 @@ static bool call_ok(uint64_t addr)
+ static void typed_done(void)
+ {
+ 	uint64_t addr;
++#if CONFIG_M17LINK_FP21
++	// A valid M17 address that is not a station (ALL, @ECHO, no digit) says so, apart from a badly written one
++	if (m17l_addr_parse(g_typed, &addr) && (m17l_rcfg_callsign(g_typed, &addr) != M17L_RCFG_OK || !call_ok(addr))) {
++		ui_toast(TR(M17T_TOAST_NOT_STATION, "Not a station: a callsign has letters and a digit"));
++		return;
++	}
++#endif
+ 	if (m17l_rcfg_callsign(g_typed, &addr) != M17L_RCFG_OK || !call_ok(addr)) {
+ 		ui_toast(TR(M17T_TOAST_BAD_CALL, "Not a station callsign"));
+ 		return;
+@@ -1261,6 +1292,9 @@ const ui_scr_def_t m17t_peer_screen = {
+ enum { S_MODE, S_SHARING,
+ #if CONFIG_M17LINK_RC23_TX
+        S_LAST_OK,	// Phase C2: near the top, where the operator looks first
++#endif
++#if CONFIG_M17LINK_FP21 && CONFIG_M17LINK_RC23_TX
++       S_TRY, S_GW,	// FP2.1: the latest report's fate, and the Gateway it would go to
+ #endif
+        S_MOVE, S_GPS, S_TOKENS, S_POS_HOUR, S_TEL_HOUR, S_LAST, S_NEXT_POS, S_NEXT_TEL, S_WHY, S_RECS, S_SENT, S_N };
+ 
+@@ -1301,6 +1335,9 @@ static void st_item(uint16_t i, ui_item_t *it)
+ 	static const tr_id_t names[S_N] = { TRN(M17T_S_MODE, "Transmission"), TRN(M17T_ROW_SHARING, "Location sharing"),
+ #if CONFIG_M17LINK_RC23_TX
+ 		TRN(M17T_S_LAST_OK, "Last report sent"),
++#endif
++#if CONFIG_M17LINK_FP21 && CONFIG_M17LINK_RC23_TX
++		TRN(M17T_S_TRY, "Latest report"), TRN(M17T_ROW_GATEWAY, "Gateway"),
+ #endif
+ 		TRN(M17T_S_MOVE, "Movement"), TRN(M17T_S_GPS, "GPS for reports"), TRN(M17T_S_TOKENS, "Position tokens"),
+ 		TRN(M17T_S_POS_HOUR, "Positions, last hour"), TRN(M17T_S_TEL_HOUR, "Telemetry, last hour"),
+@@ -1326,6 +1363,17 @@ static void st_item(uint16_t i, ui_item_t *it)
+ #endif
+ 		break;
+ 	case S_SHARING: sb_str(&b, share_word(c->sharing)); break;
++#if CONFIG_M17LINK_FP21 && CONFIG_M17LINK_RC23_TX
++	case S_TRY: last_try(&b, it); break;
++	case S_GW:
++		if (c->gateway != 0) {
++			call_text(c->gateway, &b);
++		} else {
++			sb_str(&b, TR(M17T_NOT_SET, "Not set"));
++			it->flags |= UI_ITEM_DIM;
++		}
++		break;
++#endif
+ 	case S_MOVE:
+ 		sb_str(&b, d->move == M17L_MOVE_VEHICLE ? TR(M17T_MOVE_VEHICLE, "Vehicle") : d->move == M17L_MOVE_WALKING ?
+ 		       TR(M17T_MOVE_WALKING, "Walking") : TR(M17T_MOVE_STATIONARY, "Stationary"));
+@@ -1395,6 +1443,10 @@ static void st_item(uint16_t i, ui_item_t *it)
+ static const char *st_body(void)
+ {
+ #if CONFIG_M17LINK_RC23_TX
++#if CONFIG_M17LINK_FP21
++	return TR(M17T_STATS_BODY_SENT, "Experimental. Sent means this radio transmitted the report, not that any "
++		  "station received it. Reports are not encrypted.");
++#endif
+ 	return TR(M17T_STATS_BODY_TX, "Experimental. An allowance is used only when the radio reports a packet sent. "
+ 		  "Reports are not encrypted.");
+ #else
+diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
+index 410a2516..957278c9 100644
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -1062,7 +1062,7 @@ msgstr "תחנות שנשמעו"
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SET_LOC"
+ msgid "Share my position"
+-msgstr "שיתוף המיקום שלי"
++msgstr "שיתוף מיקום"
+ 
+ #: core/m17link/m17link_ui.c
+ msgctxt "M17A_SET_BAT"
+@@ -11076,3 +11076,43 @@ msgstr "קצב הדיווח העצמי של המכשיר כששיתוף המיק
+ msgctxt "M17R_ROLE_BODY_KEPT"
+ msgid "Experimental. A role never allows transmission. Host TX still needs your answer, and changing the role drops it. The role is kept after a restart."
+ msgstr "ניסיוני. תפקיד לא מתיר שידור. שידור מהמחשב עדיין דורש את אישורך, ושינוי התפקיד מבטל אותו. התפקיד נשמר אחרי הפעלה מחדש."
++
++#: core/ui/ui_menus.c
++msgctxt "M17_ADDR_VALID"
++msgid "Valid M17 address"
++msgstr "כתובת M17 תקינה"
++
++#: core/ui/ui_menus.c
++msgctxt "M17_ADDR_INVALID"
++msgid "Not valid yet"
++msgstr "עדיין לא תקינה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_TOAST_NOT_STATION"
++msgid "Not a station: a callsign has letters and a digit"
++msgstr "לא תחנה: אות קריאה כולל אותיות וספרה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_S_TRY"
++msgid "Latest report"
++msgstr "הדיווח האחרון"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_TRY_NOT_SENT"
++msgid "Not sent "
++msgstr "לא נשלח "
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_TRY_WAITING"
++msgid "Waiting "
++msgstr "ממתין "
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_TRY_SENT"
++msgid "Sent "
++msgstr "שודר "
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17T_STATS_BODY_SENT"
++msgid "Experimental. Sent means this radio transmitted the report, not that any station received it. Reports are not encrypted."
++msgstr "ניסיוני. \"שודר\" אומר שהמכשיר שידר את הדיווח, לא שתחנה כלשהי קיבלה אותו. הדיווחים אינם מוצפנים."
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 5aba7dbc..52a82f60 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -3058,6 +3058,17 @@ static void text_draw(void)
+ 		y += L->small->h;
+ 	} while (start_char < text_len + 1);
+ 
++#if CONFIG_M17LINK_FP21 && CONFIG_M17
++	// An address field says, as it is typed, whether OK will take it (the check OK makes)
++	if (text_profile != TEXT_PROFILE_FREE && text_len > 0) {
++		uint64_t dst;
++		bool good = m17_dst_parse(text_buf, &dst) &&
++			(text_profile != TEXT_PROFILE_M17_CALL || dst != M17_ADDR_BROADCAST);
++		gfx_text(small, 0, bottom, good ? tr(TRN(M17_ADDR_VALID, "Valid M17 address")) :
++			 tr(TRN(M17_ADDR_INVALID, "Not valid yet")), good ? ui_col.fg : ui_col.warn);
++	}
++#endif
++
+ 	// TRN only marks the text for the catalog: tr() translates it where it is shown (list_draw did this before)
+ 	if (text_prefix != TEXT_MESSAGE)
+ 		ui_draw_hint(tr(TRN(TEXT_HINT_KEEP, TEXT_ALT_OPEN "Back delete  # ABC/123/abc  OK keep" TEXT_ALT_NEXT "Back del  # mode  OK" TEXT_ALT_CLOSE)), false);
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 54e9ec26..8cd44be7 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -3362,7 +3362,13 @@ run-m17l-fp21: uiSimRC23GW uiSimFp21 uiSimFp21He
+ 	./uiSimFp21 --geom 240x320 --map D --out out/fp21/prefs_corrupt.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:rgw,4X1ABC wait:8000 prefs:corrupt m17apps:reboot wait:30000 expect:gateway=- expect:prefs_writes=1 m17apps:rgw,4X9OTH wait:8000 expect:prefs_writes=2" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
+ 	./uiSimFp21 --geom 240x320 --map D --out out/fp21/prefs_newer.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:rgw,4X1ABC wait:8000 prefs:newer m17apps:reboot wait:2000 expect:gateway=4X1ABC m17apps:rgw,4X9OTH wait:60000 expect:prefs_writes=1" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
+ 	./uiSimFp21 --geom 240x320 --map D --out out/fp21/prefs_fail.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 prefs:fail m17apps:rgw,4X1ABC wait:4500 expect:toast=Settings_not_saved prefs:ok wait:90000 expect:prefs_writes=1 m17apps:reboot wait:2000 expect:gateway=4X1ABC" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
+-	@echo "m17l-fp21: 18 checked English scenes and 4 Hebrew renders, all expectations met"
++	./uiSimFp21 --geom 240x320 --map D --out out/fp21/diag_none.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:rgw,4X1ABC ok 4 8 expect:screen=m17t-stats expect:shows=Latest_report expect:shows=None_yet expect:shows=4X1ABC" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	./uiSimFp21 --geom 240x320 --map D --out out/fp21/diag_sent.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:rgw,4X1ABC ok 4 4 down ok ok back back back wait:60000 ok 4 8 expect:screen=m17t-stats expect:shows=Latest_report expect:shows=Sent_v1 expect:shows=not_that_any expect:hides=delivered" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	./uiSimFp21 --geom 240x320 --map D --out out/fp21/gw_valid.png --script "m17 ok 4 3 down ok 4 4 4 4 9 9 9 9 5 5 5 5 9 9 wait:1500 expect:shows=Valid_M17_address" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	./uiSimFp21 --geom 240x320 --map D --out out/fp21/gw_not_station.png --script "m17 ok 4 3 down ok 2 5 5 5 5 wait:1500 ok expect:toast=Not_a_station:_a_callsign_has_letters_and_a_digit" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	./uiSimFp21He --geom 240x320 --map D --out out/fp21/he_diag.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:rgw,4X1ABC ok 4 4 down ok ok back back back wait:60000 ok 4 8 expect:screen=m17t-stats" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	./uiSimFp21He --geom 240x320 --map D --out out/fp21/he_gw_valid.png --script "m17 ok 4 3 down ok 4 4 4 4 9 9 9 9 5 5 5 5 9 9 wait:1500" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
++	@echo "m17l-fp21: 22 checked English scenes and 6 Hebrew renders, all expectations met"
+ .PHONY: run-m17l-fp21
+ run-m17l-rc23gw: uiSimRC23GW uiSimRC23GWHe
+ 	@mkdir -p out/m17g
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 6019bae5..c5d5d20b 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -1142,7 +1142,7 @@ static uint8_t sim_zone_size[3];	// zonesize:Z,N: zone Z has its first N channel
+ uint32_t codeplug_serial(void) { return sim_cp_serial; }
+ #if CONFIG_M17
+ static char sim_m17_call[10];
+-static char sim_m17_dst[8][10];
++static char sim_m17_dst[64][10];
+ static uint8_t sim_m17_dst_n;
+ static bool sim_m17_fail;
+ static bool sim_m17_model, sim_m17_queue_fail;
+@@ -2150,7 +2150,7 @@ bool m17_dst_parse(const char *text, uint64_t *dst)
+ 			return true;
+ 		}
+ 	}
+-	if (sim_m17_dst_n >= 8)
++	if (sim_m17_dst_n >= 64)
+ 		return false;
+ 	memcpy(sim_m17_dst[sim_m17_dst_n], clean, n + 1u);
+ 	*dst = (uint64_t)sim_m17_dst_n + 1u;

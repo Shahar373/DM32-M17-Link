@@ -628,7 +628,7 @@ jobs:
       - name: Build and check the RX+TX profiles (TX guard proofs; images are not uploaded)
         run: |
           set -o pipefail
-          firmware/scripts/build_profiles.sh m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net m17link-preview m17link-preview-next m17link-preview-rc2-fp2 | tee build-checks-rxtx.txt
+          firmware/scripts/build_profiles.sh m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net m17link-preview m17link-preview-next m17link-preview-rc2-fp2 m17link-preview-rc2-fp21 | tee build-checks-rxtx.txt
           for p in m17link-daily m17link-integration m17link-experimental; do
             python tools/preflight/m17link_preflight.py --rxtx --release-only --firmware firmware/_work/pr/build/m17link-$p --json pf-$p.json
             python tools/preflight/check_fw_report.py pf-$p.json
@@ -649,20 +649,20 @@ jobs:
       - name: Stack check of the RX+TX images (static worst case per task)
         run: |
           set -o pipefail
-          for p in m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net m17link-preview m17link-preview-next m17link-preview-rc2-fp2; do
+          for p in m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net m17link-preview m17link-preview-next m17link-preview-rc2-fp2 m17link-preview-rc2-fp21; do
             (cd firmware/_work/pr && make -s BOARD=dm32 BUILD=build/m17link-$p \
               CSKY_GCC_DIR="$GITHUB_WORKSPACE/firmware/_work/toolchain/opt/csky-elf/bin/" \
               $(../../scripts/build_profiles.sh --vars $p) stack-check) | tee stack-$p.txt
             grep -q "every task fits" stack-$p.txt
           done
           # Phase 11.11: the UI task keeps at least 384 bytes free in the Hebrew UI profiles
-          for p in m17link-integration m17link-experimental m17link-preview m17link-preview-next m17link-preview-rc2-fp2; do
+          for p in m17link-integration m17link-experimental m17link-preview m17link-preview-next m17link-preview-rc2-fp2 m17link-preview-rc2-fp21; do
             free=$(awk '$1 == "ui" {print $8}' stack-$p.txt)
             echo "$p: ui task free $free bytes"; [ "$free" -ge 384 ]
           done
           # Phase 16C: evidence-based floors per task (measured free minus 32 B), on top of "every task fits"
           python tools/fwmatrix/stack_gate.py --floors firmware/stack_floors.json \
-            $(for p in m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net m17link-preview m17link-preview-next m17link-preview-rc2-fp2; do echo "$p=stack-$p.txt"; done)
+            $(for p in m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net m17link-preview m17link-preview-next m17link-preview-rc2-fp2 m17link-preview-rc2-fp21; do echo "$p=stack-$p.txt"; done)
       - name: "Combined evaluation build (Phase 25.1): Lean + Home E.3 + Messenger V2, held to the lean floors and reserves (never a profile default)"
         run: |
           python tools/phase25_1/eval_matrix.py --only D --out "$RUNNER_TEMP/eval25.json"
