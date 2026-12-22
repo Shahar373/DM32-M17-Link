@@ -11,6 +11,7 @@ import { useAuth } from '../lib/auth';
 import { ActionButton, Chip, Empty, ErrorNote, Ltr, Modal, PageHeader, useAction, useToast } from '../components/ui';
 import { StateChip, OriginBadge } from '../components/StateChip';
 import { Icon } from '../components/Icon';
+import { StationContext } from '../components/StationContext';
 import type { Key } from '../i18n/en';
 import { cls, fmtAgo, fmtDateTime, fmtTime, utf8Bytes, fmtDbm, fmtDb } from '../lib/format';
 
@@ -179,11 +180,12 @@ function Thread({ station }: { station: string }) {
 
   return (
     <>
-      <div className="flex items-center gap-2 border-b border-line px-3 py-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line px-3 py-2">
         <Link to="/messages" className="btn btn-ghost btn-sm md:hidden" aria-label={t('c.back')}><Icon name="back" size={16} flip /></Link>
         <Ltr className="font-mono text-[15px] font-semibold">{station}</Ltr>
         <Link to={`/stations/${encodeURIComponent(station)}`} className="text-[11px] text-accent">{t('msg.stationInfo')}</Link>
         <span className="ms-auto text-[11px] text-faint">{t('msg.count', { n: msgs.length })}</span>
+        <StationContext id={station} />
       </div>
       <div ref={scroller} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-3" data-testid="thread">
         <ErrorNote error={thread.error} />
@@ -199,11 +201,11 @@ function Thread({ station }: { station: string }) {
                   <OriginBadge origin={m.origin} />
                   <StateChip state={m.state} held={m.held} />
                   {m.simulated && <Chip tone="sim">{t('sim.short')}</Chip>}
-                  {!out && m.rssi_dbm != null && <Ltr>{fmtDbm(m.rssi_dbm)}</Ltr>}
+                  {!out && m.rssi_dbm != null && <span title={t('msg.byGateway')}><Ltr>RSSI {fmtDbm(m.rssi_dbm)}</Ltr></span>}
                   {out && m.attempts > 1 && <span>{t('msg.attempts', { n: m.attempts, max: m.max_attempts })}</span>}
                 </div>
                 <ErrorLine error={m.error} />
-                {out && (RETRYABLE.includes(m.state) || m.state === 'QUEUED' || m.state === 'DELIVERY_UNKNOWN') && (
+                {out && !rxOnly && (RETRYABLE.includes(m.state) || m.state === 'QUEUED' || m.state === 'DELIVERY_UNKNOWN') && (
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {RETRYABLE.includes(m.state) && <ActionButton className="btn-sm" onClick={() => act(m, 'retry')}>{t('msg.retry')}</ActionButton>}
                     {(m.state === 'QUEUED' || m.state === 'DELIVERY_UNKNOWN') && <ActionButton className="btn-sm" onClick={() => act(m, 'cancel')}>{t('c.cancel')}</ActionButton>}

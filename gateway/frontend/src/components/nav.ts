@@ -14,6 +14,7 @@ export const NAV: NavItem[] = [
   { to: '/stations', icon: 'stations', label: 'nav.stations' },
   { to: '/telegram', icon: 'telegram', label: 'nav.telegram' },
   { to: '/network', icon: 'network', label: 'nav.network' },
+  { to: '/telemetry', icon: 'signal', label: 'nav.telemetry' },
   { to: '/diagnostics', icon: 'diagnostics', label: 'nav.diagnostics' },
   { to: '/settings', icon: 'settings', label: 'nav.settings' },
   { to: '/simulator', icon: 'sim', label: 'nav.simulator', simOnly: true },

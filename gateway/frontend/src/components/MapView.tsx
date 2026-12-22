@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
-// Leaflet map on the gateway's offline MBTiles (/tiles/...). Stations without a position (status "missing") get
+// Leaflet map on the gateway's offline MBTiles (/tiles/...), with online streets only when the gateway offers them and
+// the operator chooses them on this browser. Stations without a position (status "missing") get
 // NO marker: there is no coordinate to show and none is invented. Stale and lost fixes are drawn in amber / red with
 // their age. Tracks are one polyline per station id.
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
-import type { MapSource, StationPos } from '../api/types';
+import type { Maps, StationPos } from '../api/types';
+import { createTileStack, nativeZoom, ENLARGE_ZOOMS, type TileState } from './tileStack';
 import { useResource } from '../api/live';
 import { useT } from '../lib/prefs';
 import { fmtDur } from '../lib/format';
@@ -45,9 +47,13 @@ interface Props {
   className?: string;
   compact?: boolean;
   overlays?: MapOverlays;
+  /** increase to zoom to the tracks and stations again */
+  fitRequest?: number;
 }
 
-export function MapView({ stations, gateway, selected, onSelect, tracks = [], replay, autoCenter, className, compact, overlays }: Props) {
+const BASEMAP_KEY = 'm17gw.basemap';
+
+export function MapView({ stations, gateway, selected, onSelect, tracks = [], replay, autoCenter, className, compact, overlays, fitRequest = 0 }: Props) {
   const t = useT();
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
@@ -59,14 +65,22 @@ export function MapView({ stations, gateway, selected, onSelect, tracks = [], re
   const fitted = useRef(false);
   const onSel = useRef(onSelect);
   onSel.current = onSelect;
-  const maps = useResource<{ sources: MapSource[]; default: string | null }>('/maps');
-  const src = useMemo(() => maps.data?.sources.find((s) => s.id === maps.data?.default && s.available) ?? null, [maps.data]);
+  const maps = useResource<Maps>('/maps');
+  const offline = useMemo(() => maps.data?.sources.find((s) => s.id === maps.data?.default && s.available)
+    ?? maps.data?.sources.find((s) => s.available) ?? null, [maps.data]);
+  // online tiles are opt-in per browser and only what the gateway offers; offline is the default
+  const [choice, setChoice] = useState(() => { try { return localStorage.getItem(BASEMAP_KEY) ?? ''; } catch { return ''; } });
+  const online = useMemo(() => maps.data?.online_sources?.find((s) => s.id === choice && s.url.startsWith('https://')) ?? null, [maps.data, choice]);
+  const [tiles, setTiles] = useState<TileState>('offline');
+  const [beyond, setBeyond] = useState<'' | 'enlarged' | 'hidden'>('');
+  const pickBase = (v: string) => { setChoice(v); try { localStorage.setItem(BASEMAP_KEY, v); } catch { /* private window */ } };
 
   useEffect(() => {
     if (!el.current || map.current) return;
     const m = L.map(el.current, { zoomControl: !compact, attributionControl: true, worldCopyJump: true, minZoom: 2, maxZoom: 18,
       zoomSnap: 0.5 }).setView([20, 0], 2);
     m.attributionControl.setPrefix(false);
+    if (!compact) L.control.scale({ imperial: false, position: 'bottomright' }).addTo(m);
     markers.current = L.layerGroup().addTo(m);
     lines.current = L.layerGroup().addTo(m);
     extra.current = L.layerGroup().addTo(m);
@@ -78,13 +92,23 @@ export function MapView({ stations, gateway, selected, onSelect, tracks = [], re
 
   useEffect(() => {
     const m = map.current;
-    if (!m || !src) return;
-    const layer = L.tileLayer(`/tiles/${encodeURIComponent(src.id)}/{z}/{x}/{y}.png`, {
-      minZoom: 0, maxZoom: 18, maxNativeZoom: src.maxzoom, minNativeZoom: src.minzoom, className: 'm17-tiles',
-      attribution: esc(src.attribution || src.name), noWrap: false,
-    }).addTo(m);
-    return () => { layer.remove(); };
-  }, [src]);
+    if (!m || !maps.data) return;
+    const stack = createTileStack(m, { offline, online, onState: setTiles });
+    return () => stack.remove();
+  }, [maps.data, offline, online]);
+
+  // say when the offline map has no detail at this zoom
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const check = () => {
+      const n = nativeZoom(m, offline);
+      setBeyond(n == null || m.getZoom() <= n + 0.5 ? '' : m.getZoom() > n + ENLARGE_ZOOMS ? 'hidden' : 'enlarged');
+    };
+    m.on('zoomend moveend', check);
+    check();
+    return () => { m.off('zoomend moveend', check); };
+  }, [offline]);
 
   // markers
   useEffect(() => {
@@ -166,12 +190,15 @@ export function MapView({ stations, gateway, selected, onSelect, tracks = [], re
     }
   }, [replay]);
 
-  // initial fit, and auto-centre
+  // initial fit, and auto-centre. A single point on the offline map is not zoomed past the map's own detail.
   const located = stations.filter((s) => s.position && s.status !== 'missing');
   const sig = located.map((s) => `${s.station_id}:${s.position!.lat.toFixed(4)},${s.position!.lon.toFixed(4)}`).join('|');
+  const oneZoom = () => (online || !offline ? 14 : Math.min(14, offline.maxzoom + 1));
+  // the automatic fit of several points stays where the offline map still shows something
+  const fitZoom = () => (online || !offline ? 15 : Math.min(15, offline.maxzoom + ENLARGE_ZOOMS));
   useEffect(() => {
     const m = map.current;
-    if (!m) return;
+    if (!m || !maps.data) return;
     const pts: [number, number][] = located.map((s) => [s.position!.lat, s.position!.lon]);
     if (gateway) pts.push([gateway.lat, gateway.lon]);
     if (autoCenter && selected) {
@@ -179,25 +206,52 @@ export function MapView({ stations, gateway, selected, onSelect, tracks = [], re
       if (s) { m.panTo([s.position!.lat, s.position!.lon], { animate: true }); return; }
     }
     if ((!fitted.current || autoCenter) && pts.length) {
-      if (pts.length === 1) m.setView(pts[0], 14);
-      else m.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 15 });
+      if (pts.length === 1) m.setView(pts[0], oneZoom());
+      else m.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: fitZoom() });
       fitted.current = true;
-    } else if (!fitted.current && src?.center) {
-      m.setView([src.center[1], src.center[0]], src.center[2] ?? 6);
+    } else if (!fitted.current && offline?.center) {
+      m.setView([offline.center[1], offline.center[0]], offline.center[2] ?? 6);
     }
-  }, [sig, autoCenter, selected, gateway, src]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sig, autoCenter, selected, gateway, maps.data]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !fitRequest) return;
+    const pts: [number, number][] = [...located.map((s): [number, number] => [s.position!.lat, s.position!.lon]),
+      ...tracks.filter((tr) => !selected || tr.id === selected).flatMap((tr) => tr.points)];
+    if (pts.length === 1) m.setView(pts[0], oneZoom());
+    else if (pts.length) m.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 16 });
+  }, [fitRequest]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const zoomNote = beyond && (!online || tiles === 'failed' || tiles === 'blocked')
+    ? t(beyond === 'hidden' ? 'map.noDetail' : 'map.enlarged', { n: offline?.maxzoom ?? 0 }) : null;
 
   return (
     <div className={className ?? 'relative'}>
       <div ref={el} dir="ltr" className="absolute inset-0" data-testid="map" role="application" aria-label={t('nav.map')} />
-      {maps.data && !src && (
+      {maps.data && !offline && !online && (
         <div className="pointer-events-none absolute inset-x-0 top-2 z-[500] mx-auto w-fit rounded border border-warn/50 bg-panel/90 px-2 py-1 text-xs text-warn">
           {t('map.noTiles')}
         </div>
       )}
-      {src && !compact && (
-        <div className="pointer-events-none absolute bottom-6 left-2 z-[500] hidden max-w-[60%] truncate sm:block rounded bg-panel/80 px-1.5 py-0.5 text-[10px] text-muted" title={src.description}>
-          {t('map.offline')}: {src.name}
+      {maps.data && compact && zoomNote && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-7 z-[500] mx-auto w-fit max-w-[80%] rounded border border-warn/50 bg-panel/90 px-2 py-0.5 text-center text-[11px] text-warn" data-testid="map-zoom-warning" data-beyond={beyond}>
+          {zoomNote}
+        </div>
+      )}
+      {maps.data && !compact && (
+        <div className="absolute bottom-2 left-2 z-[600] w-60 max-w-[70%] space-y-1 rounded-md border border-line bg-panel/95 p-2 text-[11px] shadow" data-testid="basemap-control">
+          <label className="flex items-center gap-1.5">
+            <span className="shrink-0 text-muted">{t('map.base')}</span>
+            <select className="input min-w-0 py-0.5 text-[11px]" value={online ? online.id : ''} onChange={(e) => pickBase(e.target.value)} data-testid="basemap-select">
+              <option value="">{t('map.offline')}{offline ? ` · ${offline.name}` : ''}</option>
+              {(maps.data.online_sources ?? []).map((s) => <option key={s.id} value={s.id}>{t('map.online')} · {s.name}</option>)}
+            </select>
+          </label>
+          {zoomNote && <p className="text-warn" data-testid="map-zoom-warning" data-beyond={beyond}>{zoomNote}</p>}
+          <p className={tiles === 'failed' || tiles === 'blocked' ? 'text-bad' : tiles === 'partial' ? 'text-warn' : 'text-faint'} data-testid="tile-state" data-state={tiles}>{t(`map.tiles.${tiles}`)}</p>
+          {online ? <p className="text-faint">{t('map.privacy')}</p>
+            : !maps.data.online_sources?.length && <p className="hidden text-faint sm:block" data-testid="online-unavailable">{t('map.onlineUnavailable')}</p>}
         </div>
       )}
     </div>

@@ -2,10 +2,11 @@
 
 The browser UI of the vehicle gateway (`gateway/vgw`, package `m17link_vgw`): React 18 + TypeScript + Vite +
 Tailwind CSS 3, Leaflet for maps. The gateway serves the built files (`dist/`) at `/`; the API is `/api/v1`, the
-WebSocket `/api/v1/ws`, offline map tiles `/tiles/...`.
+WebSocket `/api/v1/ws`, offline map tiles `/tiles/...`. What the pages show and claim:
+[`../docs/CONTROL_CENTER.md`](../docs/CONTROL_CENTER.md).
 
-Everything is bundled: no CDN, no web fonts (system font stack), no online map tiles. The app works in a vehicle
-without Internet.
+Everything is bundled: no CDN, no web fonts (system font stack). Online map tiles are used only if the gateway offers
+a source and the operator picks it (the gateway offers none today). The app works in a vehicle without Internet.
 
 ## Build
 
@@ -50,11 +51,12 @@ src/
   lib/auth.tsx               /auth/me, login, logout, role
   lib/prefs.tsx              language + theme (localStorage), <html lang dir data-theme>, t()
   lib/format.ts              units, ages, times; missing values become "—", never an invented number
+  lib/station.ts             last heard, position, device GPS and telemetry freshness as separate states
   i18n/en.ts, i18n/he.ts     all UI strings (he.ts must have every key of en.ts: enforced by the type checker)
   components/                status bar, layout (sidebar / bottom tabs + "more" sheet), Leaflet map, charts (SVG),
                              state chips, station widgets, UI primitives
-  pages/                     Dashboard, MapPage, Messages, Voice, Radio, Stations, StationDetail, Telegram, Network,
-                             Diagnostics, Settings, Simulator
+  pages/                     Dashboard, MapPage, Messages, Voice, Radio, Stations, StationDetail, TelemetryPage,
+                             TelemetryDiagnostics, Telegram, Network, Diagnostics, Settings, Simulator
 public/                      manifest.webmanifest, sw.js (app shell only), icons
 ```
 

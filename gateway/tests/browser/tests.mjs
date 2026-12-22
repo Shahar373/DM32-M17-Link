@@ -2,8 +2,10 @@
 // Browser tests for the gateway web application (SIMULATION only: the simulated radio, mock Telegram).
 // Run through ./run.sh, which builds the app if needed and starts the backend. BASE = the open (no auth) backend.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { require, startBackend, apiCall, sleep, HERE } from './lib.mjs';
+import { spawn } from 'node:child_process';
+import { require, startBackend, apiCall, sleep, freePort, HERE, GATEWAY, REPO, DIST } from './lib.mjs';
 
 const { chromium, devices } = require('playwright');
 const BASE = process.env.BASE;
@@ -915,6 +917,7 @@ test('RC2.3 C3 (SIMULATION): firmware D1/DT1 fill the field card; wrong destinat
       await p.goto(be.base + '/');
       await p.getByTestId('tm-field-overview').waitFor();
       const card = p.getByTestId('tm-field-overview');
+      await card.getByTestId('cc-all-fields').click();  // the full field list is collapsed by default
       for (const k of ['batteryv', 'txpower', 'uptime', 'telage', 'fixtime', 'fixage']) {
         await card.getByTestId(`tm-${k}`).waitFor();
         assert(await card.getByTestId(`tm-${k}`).getAttribute('data-available') === '1', `${lang}: ${k} available`);
@@ -927,6 +930,200 @@ test('RC2.3 C3 (SIMULATION): firmware D1/DT1 fill the field card; wrong destinat
       if (lang === 'he') assert(await p.evaluate(() => document.documentElement.dir) === 'rtl', 'RTL');
       assert(p.errors.length === 0, `page errors: ${p.errors}`);
       await close(p);
+    }
+  } finally { await be.stop(); }
+});
+
+// ---- control center (SIMULATION) ------------------------------------------------------------------------------------
+const VIEWPORTS = [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 820, height: 1180 }, { width: 390, height: 844 }];
+const CC_ROUTES = ['/', '/telemetry', '/map?station=4X1XYZ', '/messages/4X1XYZ', '/voice', '/stations/4X1XYZ/telemetry'];
+const golden = () => JSON.parse(fs.readFileSync(path.join(HERE, '..', '..', '..', 'docs', 'rc2-3', 'golden', 'c2_golden_packets.json'), 'utf8'));
+const inject = (be, frames) => apiCall(be.base, 'POST', '/telemetry/rc23/inject', { frames });
+const rc23Frames = (be, n) => until(async () => ((await apiCall(be.base, 'GET', '/telemetry/rc23')).counters.frames ?? 0) >= n, 'frames received', 20000);
+const stateOf = (p, id) => p.getByTestId(id).getAttribute('data-state');
+
+async function assertNoOverflow(p, what) {
+  const o = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(o <= 1, `${what}: the page scrolls sideways by ${o}px`);
+}
+
+async function sweep(base, what) {
+  for (const lang of ['he', 'en']) {
+    for (const viewport of VIEWPORTS) {
+      const p = await page({ lang, ctx: { viewport } });
+      // one load per width, then in-app navigation: dozens of full reloads a minute would (rightly) hit the API rate limit
+      await p.goto(base + '/');
+      for (const url of CC_ROUTES) {
+        await p.evaluate((u) => { history.pushState(null, '', u); dispatchEvent(new PopStateEvent('popstate')); }, url);
+        await p.getByTestId('statusbar').waitFor();
+        if (url === '/') await p.getByTestId('field-station').waitFor();
+        if (url === '/telemetry') await p.getByTestId('td-frames').waitFor();
+        await sleep(350);
+        await assertNoOverflow(p, `${what} ${lang} ${viewport.width} ${url}`);
+      }
+      assert(await p.evaluate(() => document.documentElement.dir) === (lang === 'he' ? 'rtl' : 'ltr'), `${lang}: direction`);
+      assert(p.errors.length === 0, `page errors: ${p.errors}`);
+      await close(p);
+    }
+  }
+}
+
+test('control center (SIMULATION): empty, DT1 only, populated, offline; HE/EN at four widths', async () => {
+  const be = await startBackend({ extra: ['--rc23-demo'] });
+  try {
+    // empty: a configured field station that was never heard is not an error, and nothing is invented
+    const p = await page();
+    const external = [];
+    p.on('request', (r) => { if (!r.url().startsWith(be.base) && /^https?:/.test(r.url())) external.push(r.url()); });
+    await p.goto(be.base + '/');
+    await p.getByTestId('field-station').waitFor();
+    assert(await stateOf(p, 'cc-heard') === 'never', 'never heard');
+    assert(await stateOf(p, 'cc-position') === 'missing', 'no position');
+    assert(!/Could not load/i.test(await p.getByTestId('field-station').innerText()), 'no load error for a never-heard station');
+    await sweep(be.base, 'empty');
+
+    // DT1 only: telemetry and device GPS are known, the position is not; the two counters differ
+    await inject(be, [{ src: '4X1XYZ', dst: '4X1ABC', hex: golden().dt1[0].hex }]);
+    await rc23Frames(be, 1);
+    await until(async () => await stateOf(p, 'cc-telemetry') === 'fresh', 'telemetry fresh');
+    assert(await stateOf(p, 'cc-position') === 'missing', 'DT1 gives no position');
+    assert(await stateOf(p, 'cc-heard') === 'recent', 'heard');
+    assert(await p.locator('.leaflet-marker-icon', { hasText: '4X1XYZ' }).count() === 0, 'no marker without coordinates');
+    await p.getByTestId('cc-all-fields').click();
+    await until(async () => await p.getByTestId('tm-dt1-count').getAttribute('data-count') === '1', 'one DT1 report counted');
+    assert(await p.getByTestId('tm-pos-count').getAttribute('data-count') === '0', 'no position reports');
+
+    // populated, with refused frames: the diagnostics view names counters and reasons
+    await inject(be, [{ src: '4X1XYZ', dst: '4Z5GW', hex: golden().d1[0].hex }]);
+    const { feed } = await import('./rc23_feed.mjs');
+    const n = await feed(be.base, { minutes: 20 });
+    await rc23Frames(be, n + 2);
+    await p.goto(be.base + '/telemetry');
+    const num = async (id) => Number((await p.getByTestId(id).innerText()).match(/\d+\s*$/)[0]);
+    const stats = (await apiCall(be.base, 'GET', '/telemetry/rc23')).counters;
+    await until(async () => await num('td-d1') === stats.accepted_d1, 'D1 counter');
+    assert(await num('td-dt1') === stats.accepted_dt1, 'DT1 counter');
+    await p.getByTestId('td-reasons').locator('[data-reason="other_gateway"]').waitFor();
+    await p.getByTestId('td-last').locator('[data-station="4X1XYZ"]').waitFor();
+    await p.goto(be.base + '/stations/4X1XYZ/telemetry');
+    await p.getByTestId('dev-chart-battery_v').waitFor();
+    assert(Number(await p.getByTestId('dev-chart-battery_v').getAttribute('data-points')) >= 1, 'battery history');
+    assert(Number(await p.getByTestId('dev-chart-gw_rssi').getAttribute('data-points')) === 0, 'no local RSSI is invented');
+    await sweep(be.base, 'populated');
+
+    // offline map only: no request leaves the gateway, and the map says why there are no online streets
+    await p.goto(be.base + '/map?station=4X1XYZ');
+    await p.getByTestId('online-unavailable').waitFor();
+    await until(async () => await stateOf(p, 'tile-state') === 'offline', 'offline basemap');
+    await p.getByTestId('map-fit').click();
+    assert(external.length === 0, `external requests: ${external.slice(0, 3)}`);
+
+    // the browser loses the gateway: what stays on screen is marked as old
+    await p.goto(be.base + '/');
+    await p.getByTestId('field-station').waitFor();
+    await sleep(1000);
+    await be.stop();
+    await p.getByTestId('offline-banner').waitFor({ timeout: 20000 });
+    await assertNoOverflow(p, 'offline');
+    assert(p.errors.length === 0, `page errors: ${p.errors}`);
+    await close(p);
+  } finally { await be.stop(); }
+});
+
+test('control center (SIMULATION): two-hour-old reports read as silent, lost and stale, never as current', async () => {
+  const be = await startBackend({ extra: ['--rc23-demo'] });
+  try {
+    const now = Date.now() / 1000;
+    await inject(be, [{ src: '4X1XYZ', dst: '4X1ABC', hex: golden().d1[0].hex, rx_time: now - 7260 },
+      { src: '4X1XYZ', dst: '4X1ABC', hex: golden().dt1[0].hex, rx_time: now - 7200 }]);
+    await rc23Frames(be, 2);
+    for (const lang of ['he', 'en']) {
+      const p = await page({ lang });
+      await p.goto(be.base + '/');
+      await until(async () => await stateOf(p, 'cc-telemetry') === 'stale', 'telemetry stale');
+      assert(await stateOf(p, 'cc-heard') === 'silent', `heard: ${await stateOf(p, 'cc-heard')}`);
+      assert(['lost', 'stale'].includes(await stateOf(p, 'cc-position')), `position: ${await stateOf(p, 'cc-position')}`);
+      assert(p.errors.length === 0, `page errors: ${p.errors}`);
+      await close(p);
+    }
+  } finally { await be.stop(); }
+});
+
+test('control center: online streets are opt-in, and a failed or CSP-blocked provider is said so (mocked /maps)', async () => {
+  const be = await startBackend({ extra: ['--rc23-demo'] });
+  try {
+    await inject(be, [{ src: '4X1XYZ', dst: '4X1ABC', hex: golden().d1[0].hex }]);
+    await rc23Frames(be, 1);
+    const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    for (const [mode, bypassCSP, want] of [['ok', true, 'ok'], ['fail', true, 'failed'], ['ok', false, 'blocked']]) {
+      // the backend does not offer online sources today (docs/CONTROL_CENTER.md): its answer is mocked here
+      const p = await page({ ctx: { bypassCSP } });
+      let tiles = 0;
+      await p.route('**/api/v1/maps', async (route) => {
+        const res = await route.fetch();
+        const json = await res.json();
+        json.online_sources = [{ id: 'test', name: 'Test streets', url: 'https://tiles.example.test/{z}/{x}/{y}.png', attribution: 'TEST', maxzoom: 19, kind: 'streets' }];
+        await route.fulfill({ response: res, json });
+      });
+      await p.route('https://tiles.example.test/**', (route) => { tiles++; return mode === 'ok' ? route.fulfill({ contentType: 'image/png', body: PNG }) : route.fulfill({ status: 503, body: '' }); });
+      await p.goto(be.base + '/map?station=4X1XYZ');
+      await p.getByTestId('basemap-select').waitFor();
+      await sleep(800);
+      assert(tiles === 0, 'no online tile before the operator picks the source');
+      await p.getByTestId('basemap-select').selectOption('test');
+      await until(async () => await stateOf(p, 'tile-state') === want, `tile state ${want} (got ${await stateOf(p, 'tile-state')})`, 15000);
+      if (mode === 'ok' && bypassCSP) assert((await p.locator('.leaflet-control-attribution').innerText()).includes('TEST'), 'attribution');
+      await close(p);
+    }
+  } finally { await be.stop(); }
+});
+
+// The receive-only backend with its synthetic sample source: no SDR is opened, nothing can transmit.
+async function startRxOnly() {
+  const port = await freePort();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'm17gw-rxonly-'));
+  const cfg = path.join(dir, 'gateway.toml');
+  fs.writeFileSync(cfg, `[gateway]\ncallsign = "4X1ABC"\ndata_dir = "${dir}/data"\n[server]\nhost = "127.0.0.1"\nport = ${port}\n[security]\nauth_required = false\n[field]\nstation = "4X1XYZ"\n[radio]\nbackend = "rsp1b"\ntx_enabled = false\n[radio.rsp1b]\nrx_source = "synthetic"\n`);
+  const env = { ...process.env, PYTHONPATH: [path.join(GATEWAY, 'vgw'), path.join(REPO, 'station_map'), process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) };
+  const proc = spawn(process.env.PYTHON || 'python3', ['-m', 'm17link_vgw', 'run', '--config', cfg, '--static', DIST], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '';
+  proc.stdout.on('data', (d) => { out += d; });
+  proc.stderr.on('data', (d) => { out += d; });
+  const base = `http://127.0.0.1:${port}`;
+  const stop = async () => {
+    if (proc.exitCode === null) { proc.kill('SIGTERM'); for (let i = 0; i < 40 && proc.exitCode === null; i++) await sleep(100); if (proc.exitCode === null) proc.kill('SIGKILL'); }
+    fs.rmSync(dir, { recursive: true, force: true });
+  };
+  try {
+    await until(async () => { if (proc.exitCode !== null) throw new Error(out); return (await fetch(`${base}/api/v1/health`)).ok; }, 'rx-only backend', 30000);
+  } catch (e) { await stop(); throw new Error(`${e.message}\n${out.slice(-2000)}`); }
+  return { base, stop };
+}
+
+test('control center, receive-only backend (synthetic source): says RX only, offers no transmit action', async () => {
+  const be = await startRxOnly();
+  try {
+    for (const lang of ['he', 'en']) {
+      for (const viewport of [VIEWPORTS[1], VIEWPORTS[3]]) {
+        const p = await page({ lang, ctx: { viewport } });
+        await p.goto(be.base + '/');
+        await p.getByTestId('field-station').waitFor();
+        await until(async () => /Receive only|קליטה בלבד/.test(await p.getByTestId('tx-state').getAttribute('title')), 'status bar says RX only');
+        assert(await p.getByTestId('dash-txqueue').count() === 0, 'no TX queue');
+        await assertNoOverflow(p, `rx-only ${lang} ${viewport.width} /`);
+        await p.goto(be.base + '/messages/4X1XYZ');
+        await p.getByTestId('statusbar').waitFor();
+        await sleep(600);
+        await p.getByTestId('composer-rx-only').waitFor();
+        assert(await p.getByTestId('composer-send').count() === 0, 'no sending');
+        await assertNoOverflow(p, `rx-only ${lang} ${viewport.width} /messages`);
+        await p.goto(be.base + '/voice');
+        await p.getByTestId('voice-info').waitFor();
+        assert(await p.getByTestId('recorder').count() === 0 && await p.getByTestId('voice-queue').count() === 0, 'no recorder, no outgoing queue');
+        await assertNoOverflow(p, `rx-only ${lang} ${viewport.width} /voice`);
+        assert(p.errors.length === 0, `page errors: ${p.errors}`);
+        await close(p);
+      }
     }
   } finally { await be.stop(); }
 });

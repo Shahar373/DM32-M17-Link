@@ -10,6 +10,7 @@ import { Chip, Dot, Modal, SimBadge, type Tone } from './ui';
 import { Icon } from './Icon';
 import type { Status } from '../api/types';
 import type { Key } from '../i18n/en';
+import { label } from '../lib/labels';
 
 export function txView(s: Status | null, statusAt: number): { tone: Tone; key: Key; remaining: number | null } {
   if (!s) return { tone: 'idle', key: 'tx.unknown', remaining: null };
@@ -18,6 +19,7 @@ export function txView(s: Status | null, statusAt: number): { tone: Tone; key: K
   // "TX armed" is reserved for a physical backend that an administrator really armed.
   const physical = s.radio.physical && tx.physical !== false;
   if (s.radio.on_air) return { tone: physical ? 'bad' : 'sim', key: physical ? 'tx.onAir' : 'tx.simOnAir', remaining: null };
+  if (s.radio.rx_only) return { tone: 'idle', key: 'tx.rxOnly', remaining: null };
   if (tx.inhibited) return { tone: 'bad', key: 'tx.inhibited', remaining: null };
   if (!physical) return { tone: 'sim', key: 'tx.simulated', remaining: null };
   if (!tx.tx_enabled) return { tone: 'idle', key: 'tx.disabled', remaining: null };
@@ -86,7 +88,7 @@ export function StatusBar() {
         <Item title={`${t('sb.radio')}: ${s?.radio.backend ?? '—'} · ${radioState ?? '—'}`} testid="radio-state">
           <Icon name="radio" size={15} className="hidden text-muted sm:block" />
           <Dot tone={radioTone(radioState)} />
-          <span className="hidden lg:inline text-muted"><bdi dir="ltr">{s?.radio.backend ?? '—'}</bdi></span>
+          <span className="hidden xl:inline text-muted"><bdi dir="ltr">{s?.radio.backend ?? '—'}</bdi></span>
           <span className="hidden sm:inline">{t(radioKey) === radioKey ? radioState ?? '—' : t(radioKey)}</span>
           <span className={cls('w-6 rounded px-1 text-center font-mono text-[10px] font-bold', act === 'TX' ? 'bg-bad/25 text-bad' : act === 'RX' ? 'bg-ok/20 text-ok' : 'text-faint')}
             data-testid="activity" aria-live="off">{act || '··'}</span>
@@ -129,7 +131,7 @@ export function StatusBar() {
             {alerts.map((a, i) => (
               <li key={i} className="flex items-start gap-2 text-[13px]">
                 <Chip tone={a.level === 'error' || a.level === 'critical' ? 'bad' : a.level === 'warning' ? 'warn' : 'info'}>{levelLabel(t, a.level)}</Chip>
-                <span className="bidi min-w-0 flex-1" dir="auto">{a.text}</span>
+                <AlertText code={a.code} text={a.text} />
                 <code className="text-[11px] text-faint">{a.code}</code>
               </li>
             ))}
@@ -144,6 +146,18 @@ export function svcLabel(t: ReturnType<typeof useT>, v: string | null | undefine
   if (!v) return '—';
   const k = `svc.${v}` as Key;
   return t(k) === k ? v : t(k);
+}
+
+/** The gateway's alert texts are English; the code gives a translated headline, the text stays as the detail. */
+export function AlertText({ code, text }: { code: string; text: string }) {
+  const t = useT();
+  const known = label(t, 'al', code);
+  return (
+    <span className="min-w-0 flex-1">
+      {known !== code && <span className="block font-medium">{known}</span>}
+      <span className={cls('bidi block', known !== code && 'text-[11px] text-faint')} dir="auto">{text}</span>
+    </span>
+  );
 }
 
 export function levelLabel(t: ReturnType<typeof useT>, v: string): string {
