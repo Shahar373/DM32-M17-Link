@@ -1,0 +1,160 @@
+{
+ "label": "SIMULATION",
+ "need_db_hz": [
+  45.92,
+  47.230000000000004,
+  47.97
+ ],
+ "rows": [
+  {
+   "link": "steady strong",
+   "result": {
+    "fixed MCS 1": {
+     "goodput_bps": 2685,
+     "changes_per_min": 0.0,
+     "unanswered": 0.0
+    },
+    "fixed MCS 2": {
+     "goodput_bps": 3878,
+     "changes_per_min": 0.0,
+     "unanswered": 0.0
+    },
+    "fixed MCS 3": {
+     "goodput_bps": 5071,
+     "changes_per_min": 0.0,
+     "unanswered": 0.0
+    },
+    "adaptive": {
+     "goodput_bps": 5029,
+     "changes_per_min": 0.2,
+     "unanswered": 0.0
+    }
+   }
+  },
+  {
+   "link": "steady weak",
+   "result": {
+    "fixed MCS 1": {
+     "goodput_bps": 2268,
+     "changes_per_min": 0.0,
+     "unanswered": 0.085
+    },
+    "fixed MCS 2": {
+     "goodput_bps": 2479,
+     "changes_per_min": 0.0,
+     "unanswered": 0.085
+    },
+    "fixed MCS 3": {
+     "goodput_bps": 2291,
+     "changes_per_min": 0.0,
+     "unanswered": 0.085
+    },
+    "adaptive": {
+     "goodput_bps": 2261,
+     "changes_per_min": 0.0,
+     "unanswered": 0.087
+    }
+   }
+  },
+  {
+   "link": "walking away",
+   "result": {
+    "fixed MCS 1": {
+     "goodput_bps": 2580,
+     "changes_per_min": 0.0,
+     "unanswered": 0.022
+    },
+    "fixed MCS 2": {
+     "goodput_bps": 3592,
+     "changes_per_min": 0.0,
+     "unanswered": 0.022
+    },
+    "fixed MCS 3": {
+     "goodput_bps": 4541,
+     "changes_per_min": 0.0,
+     "unanswered": 0.022
+    },
+    "adaptive": {
+     "goodput_bps": 4512,
+     "changes_per_min": 0.4,
+     "unanswered": 0.024
+    }
+   }
+  },
+  {
+   "link": "threshold +-2 dB",
+   "result": {
+    "fixed MCS 1": {
+     "goodput_bps": 2125,
+     "changes_per_min": 0.0,
+     "unanswered": 0.143
+    },
+    "fixed MCS 2": {
+     "goodput_bps": 2692,
+     "changes_per_min": 0.0,
+     "unanswered": 0.143
+    },
+    "fixed MCS 3": {
+     "goodput_bps": 3094,
+     "changes_per_min": 0.0,
+     "unanswered": 0.143
+    },
+    "adaptive": {
+     "goodput_bps": 2331,
+     "changes_per_min": 0.23,
+     "unanswered": 0.143
+    }
+   }
+  },
+  {
+   "link": "shadowing 6 dB",
+   "result": {
+    "fixed MCS 1": {
+     "goodput_bps": 2159,
+     "changes_per_min": 0.0,
+     "unanswered": 0.156
+    },
+    "fixed MCS 2": {
+     "goodput_bps": 2996,
+     "changes_per_min": 0.0,
+     "unanswered": 0.156
+    },
+    "fixed MCS 3": {
+     "goodput_bps": 3785,
+     "changes_per_min": 0.0,
+     "unanswered": 0.156
+    },
+    "adaptive": {
+     "goodput_bps": 3271,
+     "changes_per_min": 1.11,
+     "unanswered": 0.154
+    }
+   }
+  },
+  {
+   "link": "interference bursts",
+   "result": {
+    "fixed MCS 1": {
+     "goodput_bps": 2122,
+     "changes_per_min": 0.0,
+     "unanswered": 0.18
+    },
+    "fixed MCS 2": {
+     "goodput_bps": 3065,
+     "changes_per_min": 0.0,
+     "unanswered": 0.18
+    },
+    "fixed MCS 3": {
+     "goodput_bps": 4008,
+     "changes_per_min": 0.0,
+     "unanswered": 0.18
+    },
+    "adaptive": {
+     "goodput_bps": 2352,
+     "changes_per_min": 2.0,
+     "unanswered": 0.18
+    }
+   }
+  }
+ ]
+}
