@@ -435,3 +435,11 @@ def test_redact():
     assert r["nested"][0]["api_key"] == "[redacted]" and r["csrf"] == "[redacted]"
     assert "Bearer [redacted]" in r["header"]
     assert obj["nested"][0]["password"] == "hunter2"                                  # a copy, not in place
+
+
+def test_location_telegram_sources_restrict_every_backend(make_cfg):
+    from types import SimpleNamespace
+    for name, over, allowed in (("none", {}, {"4X1ABC", "4X5DEF"}), ("one", {"telegram_sources": ["4x1abc"]}, {"4X1ABC"})):
+        cfg = make_cfg(name, location={"sharing_enabled": True, **over}, telegram=tg_cfg())
+        fake = SimpleNamespace(cfg=cfg)
+        assert {s for s in ("4X1ABC", "4X5DEF") if TelegramService.location_allowed(fake, s)} == allowed

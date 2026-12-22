@@ -40,7 +40,7 @@ mode = "mock"                        # EDIT: copy the [telegram] section of the 
 
 [location]
 sharing_enabled = false
-telegram_sources = []
+telegram_sources = ["SHAHAR-1"]      # as in the RSP1B configuration. Empty would not mean "nobody" on this backend
 
 [security]
 auth_required = true

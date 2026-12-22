@@ -192,7 +192,9 @@ class TelegramService:
         return bool(why)
 
     def location_allowed(self, station: str) -> bool:
-        return not self.cfg.rx_only or station.upper() in [s.strip().upper() for s in self.cfg.location.telegram_sources]
+        """A list restricts every backend. An empty one allows nobody on rsp1b; elsewhere [field] and the routes decide."""
+        allowed = [s.strip().upper() for s in self.cfg.location.telegram_sources]
+        return station.upper() in allowed if allowed or self.cfg.rx_only else True
 
     def chats_for_station(self, station: str, what: str) -> list[int]:
         if what == "location" and not self.location_allowed(station):

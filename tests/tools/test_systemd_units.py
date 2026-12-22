@@ -6,7 +6,7 @@ import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 UNITS = sorted(p for p in glob.glob(os.path.join(ROOT, "**", "*.service"), recursive=True)
-               if "firmware" not in p.split(os.sep) and "_work" not in p and "station_map/examples" not in p)
+               if not {"firmware", "build"} & set(p.split(os.sep)) and "_work" not in p and "station_map/examples" not in p)
 HARDENING = ["NoNewPrivileges=yes", "ProtectSystem=strict", "ProtectHome=yes", "PrivateTmp=yes", "CapabilityBoundingSet=",
              "RestrictAddressFamilies=", "UMask=0027"]
 
@@ -76,3 +76,11 @@ def test_user_unit_stays_inside_the_operators_account(path):
     for key in ("WorkingDirectory", "ReadWritePaths", "EnvironmentFile"):
         assert all(v.startswith("%h/") for v in k.get(key, [])), key
     check_common(path, k)
+
+
+def test_phase10_uninstaller_checks_for_the_vehicle_gateway_first():
+    """Both install under /opt/m17link-gateway. Read, never run: it works on the real root."""
+    text = open(os.path.join(ROOT, "gateway", "deploy", "uninstall.sh"), encoding="utf-8").read()
+    guard = text.index("exit 1")
+    assert all(text.index(p) < guard for p in ("gateway/releases", "vehicle-gateway.toml", "gateway/vehicle"))
+    assert guard < text.index("systemctl disable --now m17link-gateway 2>") < text.index("rm -rf")

@@ -403,7 +403,7 @@ class Gateway:
         return {"ready": bool(self.running and link and data["ok"]),       # ready to RECEIVE; TX is reported on its own
                 "web": {"ok": bool(self.running), "uptime_s": round(time.time() - self.started)},
                 "radio": {"backend": b.kind, "state": b.state, "link_ok": link, "simulated": sim,
-                          "detail": "" if link else str(b.health().get("last_error") or "")},
+                          "detail": b.identity_problem() if link else str(b.health().get("last_error") or "")},
                 "receive": data,
                 "heard": {"station": heard["id"], "at": heard["last_seen"],
                           "age_s": round(max(0.0, now - heard["last_seen"]), 1)} if heard else None,

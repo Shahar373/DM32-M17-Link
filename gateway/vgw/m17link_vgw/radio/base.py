@@ -322,6 +322,10 @@ class RadioBackend(abc.ABC):
                 "channel": _safe_channel(self),
                 "config": dict(self.config_values)}
 
+    def identity_problem(self) -> str:
+        """Why the connected radio is not the one this gateway expects; empty when nothing speaks against it."""
+        return ""
+
     def data_path(self) -> dict:
         """Is data arriving from the radio now? ``basis`` says what was measured: "iq" (SDR samples), "kiss" (the radio
         answering on the cable) or "none" (this backend has nothing to measure: the link state is all there is).

@@ -272,7 +272,8 @@ class LocationCfg(_M):
     min_edit_interval_s: int = Field(10, ge=1)
     max_fix_age_s: int = Field(3600, ge=60)                  # older fixes are stored as history, never "current"
     max_future_s: int = Field(300, ge=0)
-    # rsp1b backend: only these stations' positions may ever go to Telegram ([] = none), and only to private chats
+    # only these stations' positions may ever go to Telegram. []: none on the rsp1b backend, which also sends them only to
+    # private chats; on the others, whatever [field] and the routes allow
     telegram_sources: list[str] = []
 
     @model_validator(mode="after")
