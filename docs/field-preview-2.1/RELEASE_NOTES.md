@@ -47,11 +47,39 @@ transmitted, no live Telegram account and no Pi was used.** No binary is publish
 
 ## Build
 
-Recorded in the next commit, from a clean build of this one.
+Clean build of commit `57344cb`, two fresh trees per profile, byte-identical (BUILD). Later commits up to the branch head change documents only; to get these hashes,
+check out `57344cb`, because the image carries the commit's time.
+
+| | FP2.1 `m17link-preview-rc2-fp21` | FP2 `m17link-preview-rc2-fp2` | Limit |
+|---|---:|---:|---:|
+| Flash | 759,684 B (84.30 %) | 753,440 B (83.61 %) | 901,120 B |
+| Static RAM | 179,152 B (84.72 %) | 178,584 B (84.45 %) | 211,456 B |
+| Offline preflight, stack gate | pass | pass | |
+| SHA-256, without codec | `5129cbee17a895963e12e532dab284d63ecd4a12491a50c620ce0473047665fc` | `1fba88bf33f9bb485eb279ef81264ea072ac0c85e11117a4a264d8c7523894ee` | |
+
+Free stack per task: [FIRMWARE](FIRMWARE.md#build-build_verified). The image on the radio is FP2 at `4720bd3` (753,412 B), not the FP2 column above.
 
 ## Tests
 
-Recorded in the next commit.
+Run on Linux x86, 2026-12-22, one process per suite. HOST, SYNTHETIC and SIMULATION only.
+
+| Suite | Result |
+|---|---|
+| Vehicle gateway · Phase 10 gateway | 817 passed, 1 skipped · 105 passed |
+| Web application in Chromium | 50 passed |
+| Station Map · Home Station · end-to-end system | 175 · 145 · 50 passed |
+| System integration with the firmware's C code | 206 passed, 2 skipped, 1 expected failure (a text without an ID by two routes) |
+| SDK · SDR | 542 passed, 3 skipped · 118 passed, 1 skipped |
+| Studio and integration · tools | 164 · 155 passed |
+| Audio lab, full mode · data and voice bridge | 241 passed · 162 passed, 1 skipped |
+| Previews · Home E.3 · messenger screens · storage | 168 · 29 · 1 passed, 1 skipped · 40 passed |
+| Device diagnostics · firmware validation · memory | 83 · 28 · 30 passed, 6 skipped |
+| C tests | 33 of 33 |
+| Firmware screens: RC1, Audio Test, diagnostics, next, FP2 (21 + 6 Hebrew), FP2.1 (22 + 6 Hebrew) | all as expected |
+| Settings record · channel guards on the real codeplug | 2,014 checks, 329 power cuts · all passed |
+| Installation scripts, dry run | passed |
+
+The browser suite failed once during the work: a real page error (above) and one check that read a chart too early. Both are corrected; the full run after that passed.
 
 ## Known limits
 
