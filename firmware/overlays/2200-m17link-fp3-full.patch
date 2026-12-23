@@ -1155,10 +1155,10 @@ index b068b4c..61987d3 100644
  	SCR_M17L_DEVDIAG,		// Device info: the device diagnostics snapshot, read only (overlay 1400)
  #endif
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index ff142a8..1cc8bf7 100644
+index ff142a8..885dfe5 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -3442,6 +3442,48 @@ run-m17l-fp3hd: uiSimFp3Hd uiSimFp3HdHe
+@@ -3442,6 +3442,49 @@ run-m17l-fp3hd: uiSimFp3Hd uiSimFp3HdHe
  	./uiSimFp3HdHe --geom 240x320 --map D --out out/fp3hd/he_text_hebrew.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdtext:4X1ABC,שלום_נפגשים_ב-18:30 ok 2 ok" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
  	@echo "m17l-fp3hd: 15 checked English scenes and 6 Hebrew renders, all expectations met"
  .PHONY: run-m17l-fp3hd
@@ -1185,12 +1185,13 @@ index ff142a8..1cc8bf7 100644
 +	./uiSimFp3Full --geom 240x320 --map D --out out/fp3full/codec.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hd down down down ok expect:toast=Codec2_1600+data" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
 +	./uiSimFp3Full --geom 240x320 --map D --out out/fp3full/data.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hd down down ok expect:toast=HD_DATA:_confirmed_HD_messages expect:m17a_sends=0" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
 +	./uiSimFp3Full --geom 240x320 --map D --out out/fp3full/back.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdset:voice hd ok expect:toast=Standard_M17:_voice_and_messages expect:shows=Codec2_3200" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
-+	./uiSimFp3Full --geom 240x320 --map D --out out/fp3full/no_station.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdset:data hd down down down down ok expect:toast=Choose_one_station_first" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
-+	./uiSimFp3Full --geom 240x320 --map D --out out/fp3full/ask.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdst:gateway,4X1ABC hdset:data hd down down down down ok expect:toast=Select_again_to_send_to_4X1ABC" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
-+	./uiSimFp3Full --geom 240x320 --map D --out out/fp3full/ask_moved.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdst:gateway,4X1ABC hdset:data hd down down down down ok down ok expect:toast=Select_again_to_send_to_4X1ABC" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
-+	./uiSimFp3Full --geom 240x320 --map D --out out/fp3full/send.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdst:gateway,4X1ABC hdset:data hd down down down down ok ok expect:toast=Sending_to_4X1ABC" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
-+	./uiSimFp3Full --geom 240x320 --map D --out out/fp3full/inhibit.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdst:gateway,4X1ABC hdst:inhibit hdset:data hd down down down down ok ok expect:toast=TX_inhibit_is_on" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
-+	./uiSimFp3Full --geom 240x320 --map D --out out/fp3full/no_fix.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdst:gateway,4X1ABC hdst:nofix hdset:data hd down down down down ok ok expect:toast=No_GPS_position_now" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
++	./uiSimFp3Full --geom 240x320 --map D --out out/fp3full/hd_receipts.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdset:data hd expect:shows=Send_HD_receipts down down down down ok expect:shows=ON expect:m17a_sends=0" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
++	./uiSimFp3Full --geom 240x320 --map D --out out/fp3full/no_station.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdset:data hd down down down down down ok expect:toast=Choose_one_station_first" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
++	./uiSimFp3Full --geom 240x320 --map D --out out/fp3full/ask.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdst:gateway,4X1ABC hdset:data hd down down down down down ok expect:toast=Select_again_to_send_to_4X1ABC" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
++	./uiSimFp3Full --geom 240x320 --map D --out out/fp3full/ask_moved.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdst:gateway,4X1ABC hdset:data hd down down down down down ok down ok expect:toast=Select_again_to_send_to_4X1ABC" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
++	./uiSimFp3Full --geom 240x320 --map D --out out/fp3full/send.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdst:gateway,4X1ABC hdset:data hd down down down down down ok ok expect:toast=Sending_to_4X1ABC" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
++	./uiSimFp3Full --geom 240x320 --map D --out out/fp3full/inhibit.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdst:gateway,4X1ABC hdst:inhibit hdset:data hd down down down down down ok ok expect:toast=TX_inhibit_is_on" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
++	./uiSimFp3Full --geom 240x320 --map D --out out/fp3full/no_fix.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdst:gateway,4X1ABC hdst:nofix hdset:data hd down down down down down ok ok expect:toast=No_GPS_position_now" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
 +	./uiSimFp3Full --geom 240x320 --map D --out out/fp3full/host_keys.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17host:hostkeys hd down ok expect:shows=Selected expect:hides=HD_IMBE_4400" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
 +	./uiSimFp3Full --geom 240x320 --map D --out out/fp3full/status.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdset:data hdst:link,2,4,9 hdst:counts,12,1,2,3 hdst:tx,7,4200,0 hd up up ok expect:screen=m17hs-status expect:shows=Sending_4/9 expect:hides=Locked" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
 +	./uiSimFp3Full --geom 240x320 --map D --out out/fp3full/status_inhibit.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdset:data hdst:inhibit hd up up ok expect:shows=Inhibited" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
@@ -1199,10 +1200,10 @@ index ff142a8..1cc8bf7 100644
 +	./uiSimFp3FullHe --geom 240x320 --map D --out out/fp3full/he_mode.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hd expect:screen=m17hs-mode" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
 +	./uiSimFp3FullHe --geom 240x320 --map D --out out/fp3full/he_status.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdset:data hdst:link,2,4,9 hd up up ok expect:screen=m17hs-status" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
 +	./uiSimFp3FullHe --geom 240x320 --map D --out out/fp3full/he_apl.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 ok 1 5 8 expect:screen=m17hs-apl" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
-+	./uiSimFp3FullHe --geom 240x320 --map D --out out/fp3full/he_ask.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdst:gateway,4X1ABC hdset:data hd down down down down ok expect:screen=m17hs-mode" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
++	./uiSimFp3FullHe --geom 240x320 --map D --out out/fp3full/he_ask.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdst:gateway,4X1ABC hdset:data hd down down down down down ok expect:screen=m17hs-mode" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
 +	./uiSimFp3FullHe --geom 240x320 --map D --out out/fp3full/he_self.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdself:done,15 hd up ok expect:screen=m17hs-self" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
 +	./uiSimFp3FullHe --geom 240x320 --map D --out out/fp3full/he_write.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdset:data hdtext:4X1ABC,שלום wait:9000 ok 2 ok ctx ok ok down down ok ok expect:screen=m17a-write" > out/fp3full/last.txt || { cat out/fp3full/last.txt; exit 1; }
-+	@echo "m17l-fp3full: 17 checked English scenes and 6 Hebrew renders, all expectations met"
++	@echo "m17l-fp3full: 18 checked English scenes and 6 Hebrew renders, all expectations met"
 +.PHONY: run-m17l-fp3full
  run-m17l-rc23gw: uiSimRC23GW uiSimRC23GWHe
  	@mkdir -p out/m17g

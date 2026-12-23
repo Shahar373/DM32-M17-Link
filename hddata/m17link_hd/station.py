@@ -121,7 +121,7 @@ class Station:
     def _enqueue(self, peer, obj, data, mcs):
         s = self.store.next_session()
         j = Job(self.store.add_outgoing(peer, obj, mcs, s), peer, obj, data, mcs, s, created=self.store.wall())
-        j.since = self.now
+        j.since = self.store.wall()
         self.jobs[j.id] = j
         self._changed(j)
         self.at(0, self._kick)
@@ -129,14 +129,14 @@ class Station:
 
     def release(self, i):
         j = self._need(i, HELD)
-        j.since = self.now
+        j.since = self.store.wall()
         self._to(j, QUEUED)
 
     def resume(self, i):
         """Ask the receiver what it has, then send only that. For INTERRUPTED and UNKNOWN."""
         j = self._need(i, INTERRUPTED, UNKNOWN)
         j.sender.resume()
-        j.due, j.unsent, j.since = True, None, self.now
+        j.due, j.unsent, j.since = True, None, self.store.wall()
         self._to(j, QUEUED)
 
     def send_again(self, i, mcs=None) -> int:
@@ -245,7 +245,7 @@ class Station:
         j = self.active = self.active or next((j for j in self.jobs.values() if j.state == QUEUED), None)
         if not j:
             return
-        if j.tries == 0 and self.now - j.since > self.STALE_S:
+        if j.tries == 0 and not -60 <= self.store.wall() - j.since <= self.STALE_S:   # the operator's time, not a simulated radio's; a clock set back: unknown
             self._stale(j)
             return
         if j.sender is None:
@@ -263,7 +263,7 @@ class Station:
                 self._changed(j)
             self._later(self.BLOCK_RETRY_S)
             return
-        j.blocked, j.since = "", self.now
+        j.blocked, j.since = "", self.store.wall()
         m = j.unsent
         if m is None:
             m = j.sender.next(self.now)

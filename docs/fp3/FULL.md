@@ -67,7 +67,7 @@ messenger. It replaces the RF chip, the microphone and time.
 | **HD LIVE between radio and computer over the cable**, compressed | ✔ | ✔ | SIM with a reference program, no codec there | radio, real cable, Gateway's side |
 | Raw HD frames for a computer (HDRAW) | ✔ | ✔ | SIM | radio, real cable |
 | **DATA ONLY (M17)**, the older APL transfer | from a computer | short texts, with receipts | SIM | radio |
-| Screens in Hebrew and English | | | `run-m17l-fp3full`: 17 checked scenes, 6 Hebrew | radio |
+| Screens in Hebrew and English | | | `run-m17l-fp3full`: 18 checked scenes, 6 Hebrew | radio |
 
 ![HD modes, English](img/full-menu-en.png)
 ![HD modes, Hebrew](img/full-menu-he.png)
