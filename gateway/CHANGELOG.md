@@ -1,5 +1,12 @@
 # Vehicle gateway changelog
 
+## FP3 laboratory: HD DATA (unreleased; SIMULATION)
+
+- Web page *HD DATA*, English and Hebrew: send text, voice (IMBE or Opus), files, position, telemetry; progress, resume and cancel; received objects with playback, download and map link.
+- `[hddata] source = "dm32"`: receive only over the DM32's existing serial connection. It sends nothing, receipts included. Off by default; tried with the simulated DM32 only.
+- Received positions and telemetry go into the normal tables, marked `hd-data`. Telegram gets nothing of HD DATA.
+- HD bursts take turns with M17 transmissions. `sim --hddata` starts the simulator with HD DATA.
+
 ## HD DATA prototype (unreleased, branch `feature/hd-data-prototype`; SIMULATION)
 
 - `/api/v1/hddata`: reliable text, position, telemetry, file and voice transfers over a simulated link. Off by default (`[hddata]`), refused on every physical backend, own database file. No web page yet.
