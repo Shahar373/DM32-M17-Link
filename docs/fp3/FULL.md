@@ -18,12 +18,12 @@ every feature both sends and receives. The radio itself is half-duplex. IMBE's l
 |---|---|---|
 | Purpose | regression, recovery | RC1 evaluation |
 | Transmits | no, locked in the image | yes |
-| Flash | 737,256 B, 81.82 % | **762,608 B, 84.63 %** |
+| Flash | 737,256 B, 81.82 % | **762,612 B, 84.63 %** |
 | RAM | 173,648 B, 82.12 % | **177,232 B, 83.82 %** |
 | Limit, 85 % | 765,952 B / 179,737 B | the same, not raised |
 
 The checkpoint is the **commit** `36e44c3`. The laboratory profile built from this branch is 228 B larger, because a D1 position is now accepted over HD.
-Left in the full image: 3,344 B of flash and 2,505 B of RAM. That is little: a further feature needs a saving first. HD LIVE over the cable costs 3,188 B of flash and 112 B of RAM
+Left in the full image: 3,340 B of flash and 2,505 B of RAM. That is little: a further feature needs a saving first. HD LIVE over the cable costs 3,188 B of flash and 112 B of RAM
 (`CONFIG_M17LINK_HD_SERIAL`) and fits, so there is no separate profile for it. Nothing of FP2.1 was removed.
 
 ## Build
@@ -38,12 +38,13 @@ The commit's time is in the image, so equal commits give equal images and differ
 `--rf-locked` mode, which fails for any image that can transmit.
 The script refuses the image if the transmit guard is missing, and refuses HD transmit code in any other profile.
 
-Checked on commit `705eac8` (BUILD):
+Checked on commit `7c142aa` (BUILD):
 
 | Check | Result |
 |---|---|
-| Two builds, two folders | identical: `2776cb88486c82c300914af357b78c1fb024df47bce7e3a970f0b3a724b796c4` |
+| Two builds, two folders | identical: `fbaa30344d6d3b53bd174ae2a1d7d1740d075cc9f558c39273b8c76bcf4c9e08` |
 | 32 older profiles and `m17link-fp3-base` against the checkpoint | all identical |
+| Receive-only profile, two builds, `--rf-locked` | identical: `41c9ade0093ae0fe641f8f7aeacb078ff1e6fdef2bb4fc2f49257c166ff80a18`; the lock is proved |
 | Every task's stack; stack gate | fits; passes |
 | Buffers in the modem SRAM ([list](data/modem_sram_full.json)) | 0 problems |
 | Preflight, release files only | as `m17link-lean`: only the network services that both leave out are missing |
@@ -121,19 +122,21 @@ FP2.1 has FW-01, FW-02, FW-03 and UI-01 as well and was not changed.
 
 ## Test results
 
-HOST and SIMULATION, firmware commit `705eac8`; nothing here ran on a radio. GitHub's `ci` run 51331780261 is green in all 19 jobs, system integration included.
+HOST and SIMULATION, on the development machine; nothing here ran on a radio. Firmware suites on commit `7c142aa`; the Gateway, SDR and other host suites on `f87f9d1` to `ceab1bd`, whose host code is the same
+or was tested again after its change.
 
-| Run on the development machine | Result |
+| Run | Result |
 |---|---|
-| Two simulated radios, this firmware on both sides, and the HD laboratory (`tests/fp3`) | 126 passed |
-| Core library; with memory-error checks | 36 of 36; 35 of 35 |
-| HD DATA; research codec and framing | 304 passed; 197 passed |
+| Two simulated radios, this firmware on both sides, and the HD laboratory (`tests/fp3`) | 186 passed |
+| Core library; with memory-error checks | 38 of 38; 37 of 37 |
+| HD DATA; research codec and framing | 310 passed; 197 passed |
 | Firmware host tests; menu scenes, English and Hebrew | all pass |
-| Preview, audio laboratory, storage, device diagnostics, data/voice | 191, 242, 40, 83, 162 passed |
-| Integration, SDK and tools | 870 passed |
-| Gateway: unit, integration, host, browser | 554, 292, 105, 50 passed |
-| SDR; SDR package; SDR to the real Gateway code | 165, 425, 71 passed |
+| Preview, audio laboratory, storage, device diagnostics, data/voice | 192, 242, 40, 83, 162 passed |
+| Integration, SDK and tools; whole-system integration | 888 passed; 206 passed |
+| Gateway of this branch: unit, integration, host, browser | 554, 292, 105, 50 passed |
 | Station Map, Home Station, end-to-end scenarios | 175, 145, 50 passed |
+| SDR; SDR package; SDR to the real Gateway code | 165, 425, 71 passed |
+| The independent review's own tests (`4c25fee`) | 145 pass; 14 that marked open findings now show them repaired; 1 measures the FW-03 defect itself and so fails now |
 | Random keys, RC1 image | 5,000 actions, 0 failed |
 | Random keys, this image, seeds 2027 to 2030 | 2 seeds pass; **2028 and 2029 are counted as failed**: an M17 message waiting for its receipt repeats by itself ([K12](RISKS.md)). FP2.1 does the same |
 
