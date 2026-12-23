@@ -91,8 +91,11 @@ static void hal_write(void *ctx, const uint8_t *d, size_t n)
     m17l_port_t *p = ctx;
     /* Only the port 0 copy of a long RAW packet full of escaped bytes can get here (its port 1 frame always fits) */
 #if M17L_TX_WITHDRAW
-    if (!p->out_cut && p->out_len + n > sizeof p->out && !(d[0] == KISS_FEND && n > 1))     /* not a frame's first piece: take the others back */
-        while (p->out_len > p->out_pos && p->out[--p->out_len] != KISS_FEND) { }
+    if (!p->out_cut && p->out_len + n > sizeof p->out) {
+        p->out_cut = true;
+        if (d[0] != KISS_FEND || n == 1)        /* not a frame's first piece: take the others back */
+            while (p->out_len > p->out_pos && p->out[--p->out_len] != KISS_FEND) { }
+    }
 #endif
     if (p->out_cut || p->out_len + n > sizeof p->out) { p->out_cut = true; return; }
     memcpy(p->out + p->out_len, d, n);

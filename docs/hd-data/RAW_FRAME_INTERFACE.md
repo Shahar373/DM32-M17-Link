@@ -25,6 +25,8 @@ message with a wrong CRC is dropped and counted. The laboratory image says so wi
 | 91 RX_FRAME | ← | reception id u16, sequence u8, kind u8, radio ms u32, quality u8, 184 bytes soft values |
 | 92 RX_END | ← | reception id, frames u8, radio ms u32 |
 
+Operations 10–15 and A0–A5 are HD LIVE's ([HD_VOICE_SERIAL](../fp3/HD_VOICE_SERIAL.md)), 07 and 93 are STATUS_GET and STATUS ([HOST_CONTRACT](../fp3/HOST_CONTRACT.md)).
+
 Frame kinds: 1 header, 2 data. TX states: 1 accepted, 2 on air, 3 done, 4 refused, 5 aborted, 6 expired. Reasons: 1 radio busy, 2 channel busy, 3 not armed, 4 burst damaged, 5 too long,
 6 no transmitter in this firmware, 7 the operator took over.
 

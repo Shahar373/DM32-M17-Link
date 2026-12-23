@@ -54,7 +54,7 @@ error   : 'M' '1' '7' 'L'  version(1)  0xFF       seq    original_opcode  error_
 | 0x04 | TX_DISARM | – → –. **Always honoured.** Aborts any queued or active TX. |
 | 0x05 | TX_ARM_REQUEST | – → armed(u8). This only *requests* arming. The radio arms only after the **operator confirms on the radio**. RX-only builds answer `ERR_NOT_ALLOWED`. |
 | 0x06 | SET_POLARITY | rx_invert, tx_invert → – |
-| 0x07 | ABORT | – → –. Cancels TX and flushes queues. Does not change the armed state. |
+| 0x07 | ABORT | – → –. Cancels TX and flushes queues. Does not change the armed state. `m17link-fp3-full` also takes back a packet that already waits in the radio for a clear channel (as TX_DISARM does there); older images send it. |
 | 0x08 | QR_GET | – → version, flags, set_seq, set_status, quick reply record. Only with QUICK_REPLIES (section 2.3). |
 | 0x09 | QR_SET | quick reply record → status, set_seq. Only with QUICK_REPLIES (section 2.3). |
 
