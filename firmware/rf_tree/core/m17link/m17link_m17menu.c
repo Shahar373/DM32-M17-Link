@@ -51,7 +51,13 @@ void item_num_set(ui_item_t *it, uint16_t n);	// core/ui/ui_menus.c
 // The TX inhibit row (FP2, F-12): RC2.3's transmitting builds. A receive-only build transmits nothing anyway
 #define MM_INHIBIT_ROW	(CONFIG_M17LINK_RC23_TX && CONFIG_M17LINK_KISS && !M17LINK_RF_OFF)
 
-enum { MM_CHATS, MM_MODE, MM_QUICK, MM_STATIONS, MM_LINKQ, MM_MSGS, MM_APPS, MM_ATEST, MM_DIAG, MM_ROLE, MM_INHIBIT, MM_HD, MM_N };
+enum {
+	MM_CHATS, MM_MODE, MM_QUICK, MM_STATIONS, MM_LINKQ, MM_MSGS, MM_APPS, MM_ATEST, MM_DIAG, MM_ROLE, MM_INHIBIT,
+#if M17HS_MENU_ROW
+	MM_HD,
+#endif
+	MM_N
+};
 
 // Whether a row is in this build
 static bool mm_built(uint8_t e)
@@ -70,7 +76,9 @@ static bool mm_built(uint8_t e)
 	case MM_DIAG: return M17L_DEVDIAG_MENU_ROW;
 	case MM_ROLE: return M17R_MENU_ROW;
 	case MM_INHIBIT: return MM_INHIBIT_ROW;
-	case MM_HD: return M17HS_MENU_ROW;
+#if M17HS_MENU_ROW
+	case MM_HD: return true;
+#endif
 	default: return true;
 	}
 }

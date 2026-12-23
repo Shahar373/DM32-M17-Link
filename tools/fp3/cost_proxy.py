@@ -50,6 +50,7 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument("--tree", type=Path, default=ROOT / "firmware/_work/pr")
     a.add_argument("--out", required=True)
+    a.add_argument("--only", default="", help="cases whose name contains this")
     a = a.parse_args()
     t, c, n = a.tree, a.tree / "core", ROOT / "research/m17link-hd-voice-data/native"
     with tempfile.TemporaryDirectory() as d:
@@ -75,11 +76,14 @@ def main():
             cnt = subprocess.Popen(f"{d}/count {mark} < {tag}.log", shell=True, stdout=subprocess.PIPE, text=True)
             r = subprocess.run(["qemu-arm", "-one-insn-per-tb", "-d", "exec,nochain", "-D", f"{tag}.log", str(exe), str(mode), str(tag)], capture_output=True)
             assert r.returncode == 0, (name, r)
-            v = [int(q) for q in cnt.communicate()[0].split()][1:]
+            text = cnt.communicate()[0].split()
+            v, top = [int(q) for q in text if "=" not in q][1:], dict(q.split("=") for q in text if "=" in q)
             busy = sorted(v)[len(v) // 4:] if mode != 3 else v
-            row = {"case": name, "steps": len(v), "median": int(np.median(busy)), "mean": int(np.mean(busy)), "most": max(v)}
+            row = {"case": name, "steps": len(v), "median": int(np.median(busy)), "mean": int(np.mean(busy)), "most": max(v), "most_at_step": v.index(max(v)),
+                   "most_functions": {k: int(n) for k, n in top.items()}}
             return {**row, "estimate_ms_median": [round(row["median"] * q * 1e-6, 1) for q in NS], "estimate_ms_most": [round(row["most"] * q * 1e-6, 1) for q in NS]}
         jobs = [*signals().items(), ("offline self-test, one step", (3, np.zeros(1)))]
+        jobs = [j for j in jobs if a.only in j[0]]
         with ThreadPoolExecutor(3) as ex:
             rows = list(ex.map(one, jobs))
     for r in rows:

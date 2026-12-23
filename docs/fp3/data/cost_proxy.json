@@ -1,0 +1,244 @@
+{
+ "label": "PROXY and ESTIMATE, never a DM-32 time",
+ "ns_per_instruction": [
+  15,
+  19
+ ],
+ "step": "20 ms of signal, or one step of the self-test",
+ "rows": [
+  {
+   "case": "noise, standard M17 only",
+   "steps": 40,
+   "median": 211062,
+   "mean": 212624,
+   "most": 225451,
+   "most_at_step": 17,
+   "most_functions": {
+    "air_softmodem_rx": 69018,
+    "filtered": 44988,
+    "gate": 32604,
+    "__udivsi3": 21476,
+    "search": 18308,
+    "rx_sym": 9752,
+    "emit": 6800,
+    "sync_match": 4849
+   },
+   "estimate_ms_median": [
+    3.2,
+    4.0
+   ],
+   "estimate_ms_most": [
+    3.4,
+    4.3
+   ]
+  },
+  {
+   "case": "noise, HD voice and data on",
+   "steps": 40,
+   "median": 273640,
+   "mean": 274238,
+   "most": 280420,
+   "most_at_step": 15,
+   "most_functions": {
+    "air_softmodem_rx": 69018,
+    "filtered": 45532,
+    "search": 45324,
+    "gate": 38682,
+    "__udivsi3": 24878,
+    "rx_sym": 9792,
+    "__divsi3": 9375,
+    "sync_match": 9373
+   },
+   "estimate_ms_median": [
+    4.1,
+    5.2
+   ],
+   "estimate_ms_most": [
+    4.2,
+    5.3
+   ]
+  },
+  {
+   "case": "standard M17 call, M17 only",
+   "steps": 83,
+   "median": 244538,
+   "mean": 260442,
+   "most": 444725,
+   "most_at_step": 11,
+   "most_functions": {
+    "search": 144916,
+    "air_softmodem_rx": 69018,
+    "filtered": 45984,
+    "gate": 39601,
+    "equal_pairs_fit": 28862,
+    "__udivsi3": 28445,
+    "line_back": 23776,
+    "__divsi3": 18760
+   },
+   "estimate_ms_median": [
+    3.7,
+    4.6
+   ],
+   "estimate_ms_most": [
+    6.7,
+    8.4
+   ]
+  },
+  {
+   "case": "standard M17 call, HD on",
+   "steps": 83,
+   "median": 323324,
+   "mean": 290809,
+   "most": 671318,
+   "most_at_step": 79,
+   "most_functions": {
+    "viterbi": 307095,
+    "air_softmodem_rx": 69018,
+    "filtered": 45512,
+    "__udivsi3": 45475,
+    "search": 43248,
+    "rx_sym": 42697,
+    "gate": 37881,
+    "progress": 24586
+   },
+   "estimate_ms_median": [
+    4.8,
+    6.1
+   ],
+   "estimate_ms_most": [
+    10.1,
+    12.8
+   ]
+  },
+  {
+   "case": "HD voice call (with IMBE)",
+   "steps": 82,
+   "median": 363473,
+   "mean": 476957,
+   "most": 1295902,
+   "most_at_step": 68,
+   "most_functions": {
+    "rx_sym": 340642,
+    "progress": 266710,
+    "__udivsi3": 241405,
+    "osc": 76629,
+    "air_softmodem_rx": 66298,
+    "filtered": 48732,
+    "twiddled_butterflies": 40272,
+    "search": 33838
+   },
+   "estimate_ms_median": [
+    5.5,
+    6.9
+   ],
+   "estimate_ms_most": [
+    19.4,
+    24.6
+   ]
+  },
+  {
+   "case": "HD DATA, rate 1",
+   "steps": 71,
+   "median": 175282,
+   "mean": 240762,
+   "most": 978767,
+   "most_at_step": 70,
+   "most_functions": {
+    "viterbi": 539212,
+    "air_softmodem_rx": 66298,
+    "rx_sym": 59332,
+    "filtered": 50296,
+    "__udivsi3": 44422,
+    "search": 41794,
+    "gate": 39416,
+    "progress": 37691
+   },
+   "estimate_ms_median": [
+    2.6,
+    3.3
+   ],
+   "estimate_ms_most": [
+    14.7,
+    18.6
+   ]
+  },
+  {
+   "case": "HD DATA, rate 2",
+   "steps": 71,
+   "median": 175316,
+   "mean": 240774,
+   "most": 978767,
+   "most_at_step": 70,
+   "most_functions": {
+    "viterbi": 539212,
+    "air_softmodem_rx": 66298,
+    "rx_sym": 59332,
+    "filtered": 50296,
+    "__udivsi3": 44422,
+    "search": 41794,
+    "gate": 39416,
+    "progress": 37691
+   },
+   "estimate_ms_median": [
+    2.6,
+    3.3
+   ],
+   "estimate_ms_most": [
+    14.7,
+    18.6
+   ]
+  },
+  {
+   "case": "HD DATA, rate 3",
+   "steps": 71,
+   "median": 175346,
+   "mean": 240795,
+   "most": 978767,
+   "most_at_step": 70,
+   "most_functions": {
+    "viterbi": 539212,
+    "air_softmodem_rx": 66298,
+    "rx_sym": 59332,
+    "filtered": 50296,
+    "__udivsi3": 44422,
+    "search": 41794,
+    "gate": 39416,
+    "progress": 37691
+   },
+   "estimate_ms_median": [
+    2.6,
+    3.3
+   ],
+   "estimate_ms_most": [
+    14.7,
+    18.6
+   ]
+  },
+  {
+   "case": "offline self-test, one step",
+   "steps": 139,
+   "median": 233027,
+   "mean": 219562,
+   "most": 359949,
+   "most_at_step": 101,
+   "most_functions": {
+    "viterbi": 307095,
+    "code.constprop.0": 12060,
+    "m17hd_llr": 10347,
+    "m17hd_crc16": 8541,
+    "m17hd_bit": 4438,
+    "m17hd_conv": 4428,
+    "m17hd_put": 3680,
+    "m17hd_il_next": 3312
+   },
+   "estimate_ms_median": [
+    3.5,
+    4.4
+   ],
+   "estimate_ms_most": [
+    5.4,
+    6.8
+   ]
+  }
+ ]
+}
