@@ -1,27 +1,27 @@
 {
  "_comment": "FP3 RC1: which firmware, Gateway, host interface and kit belong together. The firmware images are in candidate.json, one record for each kind. PENDING: nothing can be packed as a candidate. release_pins.py checks every line against the commits; docs/fp3-kit/PACKAGING.md explains it. The Gateway is pinned beside the firmware: it need not be in the firmware's commit, and never in its image.",
  "release": "FP3 RC1",
- "state": "PENDING",
- "integration": {"branch": "integration/field-preview-3", "commit": null},
- "gateway": {"branch": null, "commit": null, "version": null},
+ "state": "PINNED",
+ "integration": {"branch": "integration/field-preview-3", "commit": "5ea1b0df090e7ae4c049b717ee045ec7cbd926d8"},
+ "gateway": {"branch": "integration/field-preview-3", "commit": "5ea1b0df090e7ae4c049b717ee045ec7cbd926d8", "version": "0.1.0"},
  "host_interface": {
   "contract_file": "docs/fp3/HOST_CONTRACT.md",
-  "contract_revision": null,
-  "contract_sha256": null,
-  "hdraw_version": null,
+  "contract_revision": 4,
+  "contract_sha256": "893282d96897b71f63413c33013303920d899e2c6d91b2ed873b373e05b423ae",
+  "hdraw_version": 1,
   "hd_live_usb": {"state": "DEFINED", "since_revision": 3, "where": "docs/fp3/HD_VOICE_SERIAL.md in the firmware commit; SIMULATION only"}
  },
- "kit": {"content_sha256": null},
+ "kit": {"content_sha256": "6f5e2dda4500022c030c5379340d3c71dad3b370b14354c3e1e6c3e4179dc566"},
  "findings": {
-  "FW-01": {"in": "firmware", "kinds": ["bidirectional"], "what": "a computer's packet that waits for a free channel goes out after Abort, Disarm, a role change or a lost computer", "closed_in": null, "evidence": null},
-  "FW-02": {"in": "firmware", "kinds": ["bidirectional"], "what": "the transmit permission passes to whatever opens the port within 30 s", "closed_in": null, "evidence": null},
-  "GW-01": {"in": "gateway", "kinds": ["bidirectional"], "what": "Telegram commands from an offline time are carried out as new, /arm among them", "closed_in": null, "evidence": null},
-  "HD-02": {"in": "gateway", "kinds": ["bidirectional"], "what": "an HD DATA object goes out long after it was asked for", "closed_in": null, "evidence": null},
-  "CT-02": {"in": "gateway", "kinds": ["bidirectional"], "what": "bursts longer than the radio's limit end the Gateway's HD DATA thread", "closed_in": null, "evidence": null},
-  "GW-13": {"in": "gateway", "kinds": ["bidirectional"], "what": "Disarm, TX inhibit, cancel and stop at the Gateway do not reach the radio: a text or burst that it holds still goes out", "closed_in": null, "evidence": null},
-  "FW-09": {"in": "firmware", "kinds": ["bidirectional"], "what": "a program that never sends GET_INFO, or whose request number follows, inherits the transmit permission for up to 30 s", "closed_in": null, "evidence": null},
-  "INT-03": {"in": "firmware", "kinds": ["bidirectional"], "what": "a text that the radio dropped on a busy channel counts as sent", "closed_in": null, "evidence": null},
-  "INT-03-GW": {"in": "gateway", "kinds": ["bidirectional"], "what": "the Gateway shows such a text as transmitted: its half of INT-03", "closed_in": null, "evidence": null}
+  "FW-01": {"in": "firmware", "kinds": ["bidirectional"], "what": "a computer's packet that waits for a free channel goes out after Abort, Disarm, a role change or a lost computer", "closed_in": "f5e7ef3edc4c48ed9eab8195c0fb4a70343b0c6e", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
+  "FW-02": {"in": "firmware", "kinds": ["bidirectional"], "what": "the transmit permission passes to whatever opens the port within 30 s", "closed_in": "f5e7ef3edc4c48ed9eab8195c0fb4a70343b0c6e", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
+  "GW-01": {"in": "gateway", "kinds": ["bidirectional"], "what": "Telegram commands from an offline time are carried out as new, /arm among them", "closed_in": "fcaf8ac409095a58224530223e5f918305aca286", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
+  "HD-02": {"in": "gateway", "kinds": ["bidirectional"], "what": "an HD DATA object goes out long after it was asked for", "closed_in": "5050cc6af18275c56ef1569268bc68845be7ad11", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
+  "CT-02": {"in": "gateway", "kinds": ["bidirectional"], "what": "bursts longer than the radio's limit end the Gateway's HD DATA thread", "closed_in": "fcaf8ac409095a58224530223e5f918305aca286", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
+  "GW-13": {"in": "gateway", "kinds": ["bidirectional"], "what": "Disarm, TX inhibit, cancel and stop at the Gateway do not reach the radio: a text or burst that it holds still goes out", "closed_in": "d14b5469aa079067c043eda6b107974341768c21", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
+  "FW-09": {"in": "firmware", "kinds": ["bidirectional"], "what": "a program that never sends GET_INFO, or whose request number follows, inherits the transmit permission for up to 30 s", "closed_in": "0ba656008e9afa424c0648b2565cc780dcfacdc4", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
+  "INT-03": {"in": "firmware", "kinds": ["bidirectional"], "what": "a text that the radio dropped on a busy channel counts as sent", "closed_in": "0ba656008e9afa424c0648b2565cc780dcfacdc4", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
+  "INT-03-GW": {"in": "gateway", "kinds": ["bidirectional"], "what": "the Gateway shows such a text as transmitted: its half of INT-03", "closed_in": "699900170b754ffcd172631d36b9fa2b49f03082", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"}
  },
  "findings_source": "review/fp3-release-readiness @ d9ecdff, review/fp3/RELEASE_READINESS.md: all of these are closed according to it at firmware 0ba6560 and Gateway 6999001",
  "claims": "closed_in stays empty until the commits are on the pinned lines and the review has judged the integration commit. Then: FW-01 and FW-02 f5e7ef3, FW-09 and INT-03 on the way to 0ba6560, GW-01 and CT-02 fcaf8ac, HD-02 5050cc6, GW-13 d14b546, INT-03-GW up to 6999001"

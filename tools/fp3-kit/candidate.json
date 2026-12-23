@@ -3,7 +3,7 @@
  "notes": {
   "hd_lab": "integration/fp3-hd-lab as seen on 2026-12-23; replace by its final commit",
   "gateway": "not in must_contain: it is another program, pinned beside the firmware in release_manifest.json",
-  "bidirectional": "integration/fp3-full-duplex-features seen at 0ba6560 (contract revision 4) on 2026-12-23, not reviewed yet; enter its final commit. source_branch must be integration/field-preview-3, which did not exist then"
+  "bidirectional": "BUILT from the commit the independent review accepted (HOST, SIMULATION, BUILD). Not approved: the licence and the transmit entries and approved_by_operator are the owner's"
  },
  "rx-only": {
   "state": "PENDING",
@@ -28,27 +28,27 @@
   "approved_by_operator": null
  },
  "bidirectional": {
-  "state": "PENDING",
-  "source_branch": null,
-  "source_commit": null,
-  "profile": null,
-  "image_sha256": null,
-  "image_bytes": null,
+  "state": "BUILT",
+  "source_branch": "integration/field-preview-3",
+  "source_commit": "5ea1b0df090e7ae4c049b717ee045ec7cbd926d8",
+  "profile": "m17link-fp3-full",
+  "image_sha256": "b880de69ad9a9b1eb62cf09afdf853687028c8a23c3b2dd1771023605e0962be",
+  "image_bytes": 764152,
   "must_contain": {
    "fp21": "7261563899cfa083bc20056a97940a7654f9b032",
    "hd_lab": "36e44c3",
-   "bidirectional": null
+   "bidirectional": "0ba656008e9afa424c0648b2565cc780dcfacdc4"
   },
   "install_on_stock": ["dm32-nrf-049"],
   "verification": {
-   "reproducible_build": {"result": null, "evidence": null},
-   "combined_regression_tests": {"result": null, "evidence": null},
-   "hd_and_standard_m17_tests": {"result": null, "evidence": null},
-   "gateway_with_this_firmware_simulated": {"result": null, "evidence": null},
-   "kit_simulation_with_this_image": {"result": null, "evidence": null},
+   "reproducible_build": {"result": "PASS", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
+   "combined_regression_tests": {"result": "PASS", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
+   "hd_and_standard_m17_tests": {"result": "PASS", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
+   "gateway_with_this_firmware_simulated": {"result": "PASS", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
+   "kit_simulation_with_this_image": {"result": "PASS", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
    "licence_decision_recorded": {"result": null, "evidence": null},
-   "transmit_refusals_and_time_limits": {"result": null, "evidence": null},
-   "silent_after_start_and_receipts_off": {"result": null, "evidence": null},
+   "transmit_refusals_and_time_limits": {"result": "PASS", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
+   "silent_after_start_and_receipts_off": {"result": "PASS", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
    "transmit_permission_and_emission_decision": {"result": null, "evidence": null}
   },
   "approved_by_operator": null
