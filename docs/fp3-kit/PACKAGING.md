@@ -18,19 +18,33 @@ A kit contains the application only: no vendor code, no codec, no flashing tool.
 | Field | Meaning |
 |---|---|
 | `state` | `PENDING`, `BUILT` or `APPROVED` |
-| `source_branch`, `source_commit` | the integration commit, 40 digits |
+| `source_branch`, `source_commit` | `integration/field-preview-3` and a commit on it, 40 digits |
 | `profile` | exactly the one that `fp3_profiles.json` names for the kind: `m17link-fp3-hd-lab` or `m17link-fp3-full` (host contract, revision 2) |
 | `image_sha256`, `image_bytes` | of `rfoundry_dm32.bin` from `build_candidate.sh`. Hashes of older releases are refused |
-| `must_contain` | the final commits of FP2.1, the HD laboratory and the gateway; for `bidirectional` also of `integration/fp3-full-duplex-features`. `source_commit` must contain all of them |
+| `must_contain` | the final commits of FP2.1 and the HD laboratory; for `bidirectional` also of `integration/fp3-full-duplex-features`. `source_commit` must contain all of them. The Gateway is not in this list |
 | `install_on_stock` | stock versions that FP3 was approved for: `dm32-nrf-049`, later perhaps `dm32-nrfb-050` |
 | `verification` | six results, nine for `bidirectional`, each `PASS` with `evidence` (a document or a CI run) |
 | `approved_by_operator` | the date of the owner's approval. Only the owner's word fills this in |
 
-`python tools/fp3-kit/make_fp3_kit.py KIND --state` lists what is missing.
+`python tools/fp3-kit/make_fp3_kit.py KIND --state` lists what is missing, here and in the release manifest.
+
+## release_manifest.json: what belongs together
+
+The Gateway is a program on another computer. It is **not** in the firmware image and need not be in the firmware's commit. `tools/fp3-kit/release_manifest.json` pins it beside the firmware, once for both kinds. `release_pins.py` checks every line against the commits, and each kit gets the result as `RELEASE_MANIFEST.json`, with its own image hash. Without a complete one a kit cannot reach `GO`.
+
+| Pin | Checked |
+|---|---|
+| `integration` | the firmware commit is on `integration/field-preview-3` at this commit |
+| `gateway` | the commit exists and has this version. Its `hddata/m17link_hd` is the very tree that the firmware commit was tested with |
+| `host_interface` | revision and SHA-256 of `docs/fp3/HOST_CONTRACT.md` and the HDRAW version, as in the firmware commit. For `bidirectional`, HD LIVE over USB is `DEFINED` since a revision not later than this one |
+| `kit` | one hash over runner, instructions and workbook: `release_pins.py --kit-revision` |
+| `findings` | for `bidirectional`: FW-01, FW-02, GW-01, HD-02 and CT-02 each have evidence and a closing commit that the pinned firmware or Gateway contains |
+
+`release_pins.py --compatible FW GW` compares two commits or branches at any time. It compares files; it runs no test. The operator compares an installed Gateway with `FP3.bat gateway --file RELEASE`.
 
 ## Steps
 
-1. Merge the lines of work. Fill in `source_*`, `profile` and `must_contain`; commit.
+1. Merge the firmware lines into `integration/field-preview-3`. Fill in `source_*`, `profile` and `must_contain`, and `release_manifest.json` (state `PINNED`); commit.
 2. `tools/fp3-kit/build_candidate.sh KIND OUTPUT_DIR` on the owner's Linux computer or WSL: two fresh trees, equal images, preflight, stack gate. The first run prints the SHA-256 and size and stops. Enter them, set `BUILT`, commit.
 3. Run it again with a new folder. It builds again, compares with the record and packs the UNVERIFIED kit.
 4. Run `simulate.py` with that kit. Fill in `verification`.
@@ -45,7 +59,7 @@ A kit contains the application only: no vendor code, no codec, no flashing tool.
 - The one accepted list, the network services Lean leaves out, is the rule of FP2.1, unchanged.
 - **DATA ONLY** (the older transfer over standard M17) is left out of FP2.1 and of `rx-only`, and is part of `bidirectional`. The rule follows the kind; the FP2.1 packer itself is not changed.
 - **`by_test`** lists behaviour that no linker map shows, such as silence after a start. The preflight says so openly, and `candidate.json` needs the test results: `transmit_refusals_and_time_limits` and `silent_after_start_and_receipts_off`.
-- **`undefined`** lists what no branch has yet. It is empty since `722ce9c`. While it is not empty the packer refuses, even with everything else approved.
+- **`undefined`** lists what no branch has yet: now HD LIVE over USB, for `bidirectional`. When a contract revision defines it, enter its switch under `flags` and its functions under `linked`, and empty the list. While it is not empty the packer refuses, even with everything else approved.
 
 If the laboratory adds an `RF_LOCK` mode to `tools/preflight`, use that and drop the replacement here.
 

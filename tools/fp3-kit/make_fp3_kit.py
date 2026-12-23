@@ -13,7 +13,8 @@ Three states, never mixed up:
   UNVERIFIED  a real build of the commit in candidate.json, state BUILT. Its kit can never say GO on a radio's files
   APPROVED    the same with every line of 'verification' PASS and the operator's approval
 
-This file holds the gates that are FP3's own: the candidate record, and that it is not an older image. The gates of the FP2.1 kit
+This file holds the gates that are FP3's own: the candidate record, the common release manifest (release_pins.py: which Gateway, host
+interface and kit belong to the firmware), and that it is not an older image. The gates of the FP2.1 kit
 (clean trees, two identical builds, feature flags and linker map, stack, RAM, preflight, one image, no codec) are its packer's,
 used as it is: tools/fp2/make_lab_kit.py. That kit and its files are not changed.
 """
@@ -31,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 CANDIDATE = os.path.join(HERE, "candidate.json")
 DOCS = os.path.join(REPO, "docs", "fp3-kit")
-DOC_FILES = ("INSTALL_HE.md", "ROLLBACK_HE.md", "ACCEPTANCE_WORKBOOK_HE.xlsx")
+DOC_FILES = ("INSTALL_HE.md", "ROLLBACK_HE.md", "BACKUP_RADIO_B_HE.md", "ACCEPTANCE_WORKBOOK_EXTENDED_HE.xlsx")
 FIXTURE_PROFILE = "m17link-fp3-FIXTURE"
 with open(os.path.join(HERE, "kit", "fp3_profiles.json"), encoding="utf-8") as _f:
     KINDS = {k: v for k, v in json.load(_f).items() if k != "_comment"}
@@ -44,6 +45,7 @@ def _load(path, name):
     return mod
 
 
+pins = _load(os.path.join(HERE, "release_pins.py"), "release_pins")
 gen = _load(os.path.join(REPO, "tools", "fp2", "make_lab_kit.py"), "make_lab_kit")
 
 FLASH_CHIPS = {     # the IDs that RadioFoundry's DM-32UV board file and hardware spec name
@@ -81,6 +83,8 @@ def missing(c, cap):
     out += [f"fp3_profiles.json does not define yet: {x}" for x in KINDS[cap]["undefined"]]
     if c.get("source_commit") and not re.fullmatch(r"[0-9a-f]{40}", c["source_commit"]):
         out.append("source_commit is not a full commit ID")
+    if c.get("source_branch") and c["source_branch"] != pins.BRANCH:
+        out.append(f"source_branch {c['source_branch']} is not {pins.BRANCH}")
     out += [f"the commit of '{k}' that the candidate must contain is not set" for k, v in c["must_contain"].items() if not v]
     if c.get("profile") and c["profile"] != KINDS[cap]["profile"]:
         out.append(f"profile {c['profile']} is not {KINDS[cap]['profile']}, the {cap} image")
@@ -95,13 +99,16 @@ def unapproved(c):
     return out + ([] if c.get("approved_by_operator") else ["approved_by_operator is not set"])
 
 
-def gate(c, cap):
-    """'APPROVED' or 'UNVERIFIED', or stops"""
+def gate(c, cap, r):
+    """'APPROVED' or 'UNVERIFIED', or stops. r: the common release manifest"""
     if c.get("state") not in ("BUILT", "APPROVED"):
         gen.fail("candidate.json is " + str(c.get("state")) + ": there is no final FP3 firmware yet. Use --fixture for the tooling")
     bad = missing(c, cap) + (unapproved(c) if c["state"] == "APPROVED" else [])
     if bad:
         gen.fail("candidate.json: " + "; ".join(bad))
+    bad = pins.missing(r, cap)
+    if bad:
+        gen.fail("release_manifest.json: " + "; ".join(bad))
     return "APPROVED" if c["state"] == "APPROVED" else "UNVERIFIED"
 
 
@@ -133,7 +140,7 @@ def release(kind, c, cap):
                               "radio A also: stock\\DM32_NRF_049_20251017.bin and m17link\\M17Link-FP2_codec.bin, the image it holds now"])
 
 
-def staging(t, kind, cap):
+def staging(t, kind, c, cap, r):
     """the kit's own files: FP2's runner unchanged, FP3's runner and its launchers"""
     d = os.path.join(t, "files")
     os.makedirs(os.path.join(d, "fp3"))
@@ -142,6 +149,8 @@ def staging(t, kind, cap):
         shutil.copyfile(os.path.join(HERE, "kit", n), os.path.join(d, "fp3", n))
     with open(os.path.join(d, "fp3", "fp3_profiles.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(dict({"intended": cap, "kit": kind}, **KINDS), f, indent=1)
+    with open(os.path.join(d, "fp3", "RELEASE_MANIFEST.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(pins.resolved(r, c, cap, kind), f, indent=1, ensure_ascii=False)
     return d
 
 
@@ -159,14 +168,14 @@ class Runner:
         return subprocess.run(args, **kw)
 
 
-def pack(kind, c, cap, args):
+def pack(kind, c, cap, args, r=None):
     """the FP2.1 packer with FP3's entry, files and preflight; what is changed in it is put back afterwards"""
     folder, gen.subprocess, absent, linked = gen.KITSRC, Runner(), gen.ABSENT, gen.linked
     gen.linked = lambda m, pattern: linked(m, r"(?:hot\.|cold\.)?(?:%s)" % pattern)       # FP3 also places functions in .text.hot (IMBE)
     if KINDS[cap]["flags"].get("M17LINK_DATAONLY") == "1":      # FP2.1 leaves DATA ONLY out; this kind has it, and must have it (features)
         gen.ABSENT = {k: v for k, v in absent.items() if "M17LINK_DATAONLY" not in v[0]}
     with tempfile.TemporaryDirectory() as t:
-        gen.KITSRC, gen.RELEASES["fp3"] = staging(t, kind, cap), dict(release(kind, c, cap), extra="fp3")
+        gen.KITSRC, gen.RELEASES["fp3"] = staging(t, kind, c, cap, r or pins.load()), dict(release(kind, c, cap), extra="fp3")
         try:
             return gen.main(["--release", "fp3", "--label", "SYNTHETIC" if kind == "FIXTURE" else "PRIVATE"] + args)
         finally:
@@ -180,15 +189,19 @@ def main(argv=None):
     ap.add_argument("--state", action="store_true", help="what the candidate still lacks")
     ap.add_argument("--fixture", action="store_true")
     ap.add_argument("--candidate", default=CANDIDATE, help=argparse.SUPPRESS)
+    ap.add_argument("--pins", default=pins.PINS, help=argparse.SUPPRESS)
     ap.add_argument("--rf-repo")
     ap.add_argument("--out")
     a, rest = ap.parse_known_args(argv)
     with open(a.candidate, encoding="utf-8") as f:
         c = json.load(f)[a.kind]
+    r = pins.load(a.pins)
     if a.state:
         todo = missing(c, a.kind) + unapproved(c)
         print(f"candidate.json, {a.kind}: {c['state']}" + "".join("\n  - " + x for x in todo))
-        return 1 if todo or c["state"] != "APPROVED" else 0
+        more = pins.missing(r, a.kind)
+        print(f"release_manifest.json, {a.kind}: {r['state']}" + "".join("\n  - " + x for x in more))
+        return 1 if todo or more or c["state"] != "APPROVED" else 0
     if not a.rf_repo or not a.out:
         ap.error("--rf-repo and --out are required")
     common = ["--rf-repo", a.rf_repo, "--out", a.out]
@@ -197,19 +210,22 @@ def main(argv=None):
             ap.error("a fixture takes no build")
         fixture = _load(os.path.join(HERE, "fixture.py"), "fp3_fixture")
         with tempfile.TemporaryDirectory() as t:
-            return pack("FIXTURE", c, a.kind, common + fixture.build(t, release("FIXTURE", c, a.kind), gen, KINDS[a.kind]))
-    kind = gate(c, a.kind)
+            return pack("FIXTURE", c, a.kind, common + fixture.build(t, release("FIXTURE", c, a.kind), gen, KINDS[a.kind]), r)
+    kind = gate(c, a.kind, r)
     pre = argparse.ArgumentParser(add_help=False)
     pre.add_argument("--source", required=True)
     pre.add_argument("--build1", required=True)
     b, _ = pre.parse_known_args(rest)
     contains(c, b.source)
+    bad = pins.disagree(r, c, a.kind)
+    if bad:
+        gen.fail("release_manifest.json: " + "; ".join(bad))
     img = gen.rd(b.build1, "rfoundry_dm32.bin")
     if gen.sha(img) != c["image_sha256"] or len(img) != c["image_bytes"]:
         gen.fail(f"the build ({gen.sha(img)}, {len(img)} bytes) is not the image in candidate.json")
     if b"SYNTHETIC" in img[:64]:
         gen.fail("the build is a fixture")
-    return pack(kind, c, a.kind, common + rest)
+    return pack(kind, c, a.kind, common + rest, r)
 
 
 if __name__ == "__main__":

@@ -2,8 +2,8 @@
  "_comment": "The FP3 RC1 firmware candidates, one for each firmware kind (fp3_profiles.json). PENDING: nothing can be packed as a candidate. docs/fp3-kit/PACKAGING.md explains each field. Never enter an older image here.",
  "notes": {
   "hd_lab": "integration/fp3-hd-lab as seen on 2026-12-23; replace by its final commit",
-  "gateway": "integration/fp3-gateway seen at dfb0b87 on 2026-12-23, work in progress; enter its final commit",
-  "bidirectional": "integration/fp3-full-duplex-features seen at 722ce9c on 2026-12-23, its regression run not finished; the firmware session asked for no hash before the owner approves a commit"
+  "gateway": "not in must_contain: it is another program, pinned beside the firmware in release_manifest.json",
+  "bidirectional": "integration/fp3-full-duplex-features seen at 97c6836 (CI green, FW-01 and FW-02 open) on 2026-12-23; enter its final commit. source_branch must be integration/field-preview-3, which did not exist then"
  },
  "rx-only": {
   "state": "PENDING",
@@ -14,8 +14,7 @@
   "image_bytes": null,
   "must_contain": {
    "fp21": "7261563899cfa083bc20056a97940a7654f9b032",
-   "hd_lab": "36e44c3",
-   "gateway": null
+   "hd_lab": "36e44c3"
   },
   "install_on_stock": ["dm32-nrf-049"],
   "verification": {
@@ -38,7 +37,6 @@
   "must_contain": {
    "fp21": "7261563899cfa083bc20056a97940a7654f9b032",
    "hd_lab": "36e44c3",
-   "gateway": null,
    "bidirectional": null
   },
   "install_on_stock": ["dm32-nrf-049"],

@@ -34,14 +34,14 @@ jobs:
         include:
           - {os: windows-2022, part: rx-only, tests: "test_procedure.py -k rx_only"}
           - {os: windows-2022, part: bidirectional, tests: "test_procedure.py -k bidirectional-bidirectional-None-nrf-049"}
-          - {os: windows-2022, part: switch, tests: "test_procedure.py -k 'switch or other'"}
+          - {os: windows-2022, part: switch, tests: "test_backup_kit.py test_procedure.py -k 'backup or switch or other'"}
           - {os: windows-2022, part: refusals, tests: "test_refusals.py"}
-          - {os: windows-2022, part: rest, tests: "test_packer.py test_profile.py test_workbook.py"}
+          - {os: windows-2022, part: rest, tests: "test_packer.py test_release.py test_profile.py test_workbook.py"}
           - {os: ubuntu-24.04, part: rx-only, tests: "test_procedure.py -k rx_only"}
           - {os: ubuntu-24.04, part: bidirectional, tests: "test_procedure.py -k bidirectional-bidirectional-None-nrf-049"}
-          - {os: ubuntu-24.04, part: switch, tests: "test_procedure.py -k 'switch or other'"}
+          - {os: ubuntu-24.04, part: switch, tests: "test_backup_kit.py test_procedure.py -k 'backup or switch or other'"}
           - {os: ubuntu-24.04, part: refusals, tests: "test_refusals.py"}
-          - {os: ubuntu-24.04, part: rest, tests: "test_packer.py test_profile.py test_workbook.py"}
+          - {os: ubuntu-24.04, part: rest, tests: "test_packer.py test_release.py test_profile.py test_workbook.py"}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:

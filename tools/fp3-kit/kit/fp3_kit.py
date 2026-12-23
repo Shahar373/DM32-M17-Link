@@ -10,7 +10,9 @@ It has no serial code and no flashing tool. Two commands concern a radio:
   verify                           the kit's own files, and what it holds: a fixture, an unverified build or an approved candidate
   app                              the application-only image
   classify  --file F               what a file is: application-only, merged, stock file, flash read, ... and whether it may be written
+  gateway   --file RELEASE         is that Gateway the one that belongs to this firmware (RELEASE_MANIFEST.json)
   read      --radio B --what W --port COMx [--run] [--data-flash]        W: read1, read2, now, after, restored
+  backup    --radio B [--copy DIR] the two reads are whole and are this radio's; with --copy, so is the second copy in another place
   identify  --radio B              the two reads, both flashes, chips, stock version, codec, calibration, and not the other radio's
   prepare   --radio B              the way back to stock, the codec from this radio's own flash, the list of protected files
   rehearse  --radio B              install, interruptions and rollback on a simulated radio with this radio's flash
@@ -18,6 +20,8 @@ It has no serial code and no flashing tool. Two commands concern a radio:
   connected --radio B [--port COMx]   the radio on the cable, from the newest 'now' read
   readback  --radio B              after the install, from the newest 'after' read
   restored  --radio B [--to stock|previous]   after a rollback, from the newest 'restored' read
+
+The radio backup kit (make_backup_kit.py) is the same runner without any firmware: verify, read, backup, identify and classify only.
 
 Each radio has one folder: A C:\\dm32, B C:\\dm32-b. Every file of a radio is under its folder, and nothing is ever overwritten.
 
@@ -56,6 +60,7 @@ RF_WORD, VENDOR_WORD = bytes.fromhex("80c02070"), bytes.fromhex("2c1101c0")
 BACKUP = ("read1/progmem.bin", "read1/q128.bin", "read2/progmem.bin", "read2/q128.bin", "cal_page.bin")
 SIM_MARK = "SIMULATED_RADIO.txt"                            # written by simulate.py only: this folder is a made-up radio
 MAX_AGE = 12 * 3600                                         # a read of the connected radio older than this says nothing about now
+NO_FIRMWARE = ("verify", "classify", "read", "backup", "identify")     # what the radio backup kit can do
 SAFE_READ = {"--board", "--slow-cable", "--probe", "--progmem", "--q128", "--q128-range"}
 
 
@@ -64,16 +69,33 @@ def approved(man):
     """an approved FP3 candidate: the packer writes this only for a build that passed every gate (candidate.json)"""
     c = REL.get("candidate") or {}
     v = c.get("verification") or {}
-    return man.get("label") == "PRIVATE" and c.get("state") == "APPROVED" and bool(v) and not c.get("undefined") and all(x.get("result") == "PASS" for x in v.values())
+    return pinned_release(man) and man.get("label") == "PRIVATE" and c.get("state") == "APPROVED" and bool(v) and not c.get("undefined") and all(x.get("result") == "PASS" for x in v.values())
+
+
+def pins():
+    p = os.path.join(KIT, "RELEASE_MANIFEST.json")
+    return json.loads(read(p).decode("utf-8")) if os.path.isfile(p) else {}
+
+
+def pinned_release(man):
+    """the common release manifest is complete, and is about the very image in this kit"""
+    p = pins()
+    fw, gw, host = (p.get(k) or {} for k in ("firmware", "gateway", "host_interface"))
+    return bool(p.get("state") == "APPROVED" and fw.get("image_sha256") == man["image"]["sha256"] and fw.get("commit") == man["source"]["commit"] and fw.get("kind") == REL["firmware_kind"]
+                and gw.get("commit") and host.get("contract_revision") and (not REL["can_transmit"] or host["hd_live_usb"]["state"] == "DEFINED") and all(x.get("closed_in") for x in p.get("findings", {}).values()))
 
 
 def holds(man):
+    if REL.get("backup_only"):
+        return "NO firmware: it reads, backs up and identifies"
     if man.get("label") != "PRIVATE":
         return "a FIXTURE: made-up bytes, not firmware"
     return "an APPROVED candidate" if approved(man) else "an UNVERIFIED build: not approved for any radio"
 
 
 def kind():
+    if REL.get("backup_only"):
+        return "nothing in it can be installed"
     return f"{REL['firmware_kind'].upper()} firmware ({REL['kind_title']})"
 
 
@@ -217,17 +239,17 @@ def sums(r, write):
     return check(not bad, "SHA256SUMS.txt matches all five backup files" if not bad else "SHA256SUMS.txt does not match: " + ", ".join(bad))
 
 
-def identify(r, o, write=False):
-    """Everything two reads say about this radio. Returns (sound, device record, program flash, data flash). 'sound' does not mean
-    that FP3 may go on it: that is dev['install']."""
+def whole_backup(r, o, write=False):
+    """The backup itself: two equal reads, this radio's calibration page, and the record of all files. Nothing is said about whose
+    firmware it is, so an unknown radio can be backed up as well. Returns (whole, program flash, data flash, page address)."""
     ok, pm, q = two_reads(r)
     if not ok:
-        return False, None, pm, q
+        return False, pm, q, None
     # the calibration page first: it is what tells two radios apart
     pages = cal_pages(q)
     ok &= check(len(pages) == 1, "exactly one calibration page: " + (", ".join("0x%06X" % x for x in pages) or "none found"))
     if len(pages) != 1:
-        return False, None, pm, q
+        return False, pm, q, None
     at = pages[0]
     page = q[at:at + SECTOR]
     ok &= check(page[:8] == CAL_HEADER, f"calibration page at 0x{at:06X} has the factory header")
@@ -239,6 +261,16 @@ def identify(r, o, write=False):
     ok &= not_the_other(r, o, page)
     if ok:
         ok &= sums(r, write)
+    return ok, pm, q, at
+
+
+def identify(r, o, write=False):
+    """Everything two reads say about this radio. Returns (sound, device record, program flash, data flash). 'sound' does not mean
+    that FP3 may go on it: that is dev['install']."""
+    ok, pm, q, at = whole_backup(r, o, write)
+    if at is None:
+        return False, None, pm, q
+    page = q[at:at + SECTOR]
     # the chips
     recs = [chips(r.p("backup", x))[1] for x in ("read1", "read2")]
     if recs[0]:
@@ -447,12 +479,20 @@ def cmd_verify(a):
     print("Kit integrity (offline)\n")
     ok, man = f2.verify_kit()
     c = REL.get("candidate") or {}
+    if REL.get("backup_only"):
+        return f2.result(ok, "KIT PASS - it holds no firmware and nothing to install", "KIT FAIL - do not use this kit")
     if man:
         print(f"\nThis kit holds {holds(man)}\n  {kind()}\n  firmware {man['source']['commit']}, profile {man['profile']}, RadioFoundry {man['radiofoundry']['commit'][:8]}")
         for x in c.get("undefined") or []:
             print(f"  not defined yet: {x}")
         for k, v in (c.get("verification") or {}).items():
             print(f"  {k}: {v.get('result') or 'NOT DONE'}")
+        p = pins()
+        gw, host = p.get("gateway") or {}, p.get("host_interface") or {}
+        print(f"Belongs together (RELEASE_MANIFEST.json, {p.get('state', 'MISSING')}):\n  Gateway {gw.get('commit') or 'NOT PINNED'}\n  host contract revision {host.get('contract_revision') or 'NOT PINNED'}"
+              f"\n  HD LIVE over USB: {(host.get('hd_live_usb') or {}).get('state', 'NOT DEFINED')}")
+        for k, v in (p.get("findings") or {}).items():
+            print(f"  {k}: " + (f"closed in {v['closed_in'][:7]}" if v.get("closed_in") else "OPEN - " + v["what"]))
     return f2.result(ok, "KIT PASS" + ("" if approved(man) else " - the files are whole. NOT INSTALLATION-READY"), "KIT FAIL - do not use this kit")
 
 
@@ -507,6 +547,36 @@ def cmd_classify(a):
     kind, detail = classify(data, man)
     print(f"\n{a.file}\n  {len(data):,} bytes, SHA-256 {sha(data)}\n  {kind}: {detail}")
     return 0 if kind != "UNKNOWN" else 1
+
+
+def cmd_gateway(a):
+    print("Does this Gateway belong to this firmware? (files only)\n")
+    man = kit_ok()
+    want = (pins().get("gateway") or {}).get("commit")
+    found = re.search(r"^revision=([0-9a-f]{7,40})\s*$", read(need(a.file, "the Gateway's RELEASE file")).decode("utf-8", "replace"), re.M)
+    if not check(bool(want), f"this kit names one Gateway: {want or 'none is pinned yet'}"):
+        return f2.result(False, "", "GATEWAY NOT PINNED - keep its transmit off")
+    ok = check(bool(found) and want.startswith(found.group(1)), f"the Gateway is that one: {found.group(1) if found else 'the file names no revision (or it was built from changed files)'}")
+    return finish(ok, None, man, "GATEWAY PASS - it belongs to this firmware. This is not a transmit approval", "GATEWAY FAIL - another Gateway: keep its transmit off")
+
+
+def cmd_backup(a):
+    print("Is the backup whole, and this radio's? (files only)\n")
+    r, o = radios(a)
+    kit_ok()
+    ok, _, _, _ = whole_backup(r, o, write=True)
+    if not ok:
+        return f2.result(False, "", "BACKUP FAIL - change nothing on this radio. Keep the files and send this output, not the files")
+    if a.copy:
+        c, files = os.path.abspath(a.copy), BACKUP + ("SHA256SUMS.txt",)
+        if f2.inside(c, r.root) or f2.inside(c, o.root):
+            die("the copy must be outside both radios' folders", 1)
+        bad = [n for n in files if not os.path.isfile(os.path.join(c, *n.split("/"))) or sha(read(os.path.join(c, *n.split("/")))) != sha(read(r.p("backup", n)))]
+        if not check(not bad, f"the copy in {c} holds the same {len(files)} files" if not bad else f"the copy in {c} is missing or different: " + ", ".join(bad)):
+            return f2.result(False, "", "BACKUP COPY FAIL - copy the folder again; the backup itself is whole")
+    else:
+        say("WARN", "no second copy was checked: copy the folder to another disk and run this again with --copy")
+    return f2.result(True, f"BACKUP PASS - radio {r.name}" + (", and its copy" if a.copy else "") + ". It says nothing about which firmware may go on it", "")
 
 
 def cmd_identify(a):
@@ -730,17 +800,19 @@ def main(argv=None):
             s.reconfigure(errors="backslashreplace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name, fn in (("verify", cmd_verify), ("app", cmd_app), ("classify", cmd_classify), ("read", cmd_read), ("identify", cmd_identify), ("prepare", cmd_prepare),
+    for name, fn in (("verify", cmd_verify), ("app", cmd_app), ("classify", cmd_classify), ("gateway", cmd_gateway), ("backup", cmd_backup), ("read", cmd_read), ("identify", cmd_identify), ("prepare", cmd_prepare),
                      ("rehearse", cmd_rehearse), ("ready", cmd_ready), ("connected", cmd_connected), ("readback", cmd_readback), ("restored", cmd_restored)):
         p = sub.add_parser(name)
         p.set_defaults(fn=fn)
-        if name == "classify":
+        if name in ("classify", "gateway"):
             p.add_argument("--file", required=True)
-        if name in ("verify", "app", "classify"):
+        if name in ("verify", "app", "classify", "gateway"):
             continue
         p.add_argument("--radio", required=True, help="A or B")
         p.add_argument("--root", help="this radio's folder (Windows default: A C:\\dm32, B C:\\dm32-b)")
         p.add_argument("--other-root", help="the other radio's folder")
+        if name == "backup":
+            p.add_argument("--copy", help="folder of the second copy of <root>\\backup, on another disk")
         if name in ("read", "connected"):
             p.add_argument("--port", help="COM4")
         if name == "read":
@@ -751,6 +823,8 @@ def main(argv=None):
             p.add_argument("--to", choices=("stock", "previous", "fp3"), default="stock", help="stock; previous = FP2; fp3 = the FP3 image it held before, with --file")
             p.add_argument("--file")
     a = ap.parse_args(argv)
+    if REL.get("backup_only") and (a.cmd not in NO_FIRMWARE or a.cmd == "read" and a.what not in ("read1", "read2")):
+        die("this is the radio backup kit: it holds no firmware, so there is nothing to prepare, install or compare", 1)
     return a.fn(a)
 
 

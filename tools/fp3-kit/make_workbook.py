@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Make docs/fp3-kit/ACCEPTANCE_WORKBOOK_HE.xlsx, the hardware acceptance workbook of FP3 RC1 (Hebrew). Needs openpyxl.
+"""Make docs/fp3-kit/ACCEPTANCE_WORKBOOK_EXTENDED_HE.xlsx, the hardware acceptance workbook of FP3 RC1 (Hebrew). Needs openpyxl.
+
+It holds the 98 tests of ACCEPTANCE_WORKBOOK_HE.xlsx (PROCEDURES), unchanged and with the same numbers, and ADDED: the review's findings
+FW-01 and FW-02, and HD LIVE over USB. The file with 98 tests is kept as it is; --first-98 makes it again, for a comparison.
 
 It only lists tests and counts what the operator typed. Every test starts as "not tested" or "blocked"; no result is ever filled in here.
 """
@@ -12,7 +15,8 @@ from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 
-OUT = pathlib.Path(__file__).resolve().parents[2] / "docs" / "fp3-kit" / "ACCEPTANCE_WORKBOOK_HE.xlsx"
+DOCS = pathlib.Path(__file__).resolve().parents[2] / "docs" / "fp3-kit"
+FIRST, OUT = DOCS / "ACCEPTANCE_WORKBOOK_HE.xlsx", DOCS / "ACCEPTANCE_WORKBOOK_EXTENDED_HE.xlsx"
 PASS, FAIL, OPEN, BLOCKED, NA = "עבר", "נכשל", "לא נבדק", "חסום", "לא רלוונטי"
 RESULTS = [PASS, FAIL, OPEN, BLOCKED, NA]
 STOP = "עצירה"
@@ -131,6 +135,48 @@ PROCEDURES = [
         (3, "קליטה עצמאית ב-RSP1B", "להקליט ולפענח את M17 והקול של המכשיר, בנפרד ממנו", "אותם אות קריאה, טקסט וקול; אין שידור נוסף", 1, TRX, "AB", LINK, 0),
         (3, "קליטה עצמאית ב-RSP1B", "רוחב האות והתדר", "במרכז הערוץ, בלי פליטה חריגה", 1, TRX, "AB", LINK, 0),
         (3, "קליטה עצמאית ב-RSP1B", "שיחת HD ונתוני HD מהמכשיר, עם ‎--hd", "אותו תוכן שהמכשיר השני קלט", 0, TRX, "AB", HDTX + "; " + LINK, 1)])]
+FIX = "קושחה שבה FW-01 ו-FW-02 סגורים"
+USB = "חוזה וקושחה שמגדירים HD LIVE ב-USB"
+BUSY = FIX + "; המכשיר השני תופס את הערוץ; " + LINK
+QUIET = "אין שידור, גם 10 שניות אחרי שהערוץ התפנה"
+HOSTTX = "שידור מהמחשב"
+WAIT = "ערוץ תפוס, הודעת M17 מהמחשב ממתינה. "
+ADDED = [
+    (HOSTTX, "F", "ממצאי הבדיקה FW-01 ו-FW-02. לפני כל שורה אחרת שבה המחשב משדר", [
+        (1, "גרסאות תואמות", "‏verify: השורות FW-01 ו-FW-02", "שתיהן closed, עם commit", 1, TRX, "AB", FIX, 1),
+        (1, "גרסאות תואמות", "‏FP3.bat gateway על הקובץ RELEASE של ה-Gateway המותקן", "‏GATEWAY PASS", 1, TRX, "AB", FIX + "; Gateway שנקבע ב-RELEASE_MANIFEST.json", 1),
+        (3, "פתיחת הפורט", "‏TX מהמחשב כבוי. לפתוח ולסגור את הפורט 20 פעם, ב-Gateway ובכלי האבחון. ‏RSP1B צופה", "אין גל נושא, נורת השידור לא נדלקת, אין אתחול", 1, ANY, "AB", LOAD, 0),
+        (3, "FW-01", WAIT + "לא מבטלים, ומפנים את הערוץ תוך 3 שניות", "שידור אחד. כך יודעים שהבדיקות הבאות באמת בודקות הודעה ממתינה", 1, TRX, "AB", BUSY, 1),
+        (3, "FW-01", WAIT + "‏Abort מהמחשב, ואז לפנות. 10 פעמים", QUIET, 1, TRX, "AB", BUSY, 1),
+        (3, "FW-01", WAIT + "‏Disarm מהמחשב, ואז לפנות. 10 פעמים", QUIET + ". המכשיר לא דרוך", 1, TRX, "AB", BUSY, 1),
+        (3, "FW-01", WAIT + "לבטל את האישור במקשי המכשיר, ואז לפנות", QUIET, 1, TRX, "AB", BUSY, 1),
+        (3, "FW-01", WAIT + "לשנות את תפקיד המכשיר, ואז לפנות", QUIET, 1, TRX, "AB", BUSY, 1),
+        (3, "FW-01", WAIT + "לסגור את התוכנה בכוח, ואז לפנות תוך 5 שניות", QUIET, 1, TRX, "AB", BUSY, 1),
+        (3, "FW-01", WAIT + "לנתק את כבל ה-USB, ואז לפנות תוך 5 שניות", QUIET + ". אחרי החיבור: לא דרוך", 1, TRX, "AB", BUSY, 1),
+        (3, "FW-01", WAIT + "להפעיל חסימת שידור, ואז לפנות; ושוב עם מעבר ערוץ", QUIET + ", בשני הערוצים", 1, TRX, "AB", BUSY, 1),
+        (3, "FW-01", "הודעה עם בקשת אישור לנמען כבוי. ‏Abort אחרי הניסיון הראשון", "אין ניסיון שני או שלישי; לא מוצג \"נמסר\"", 1, TRX, "AB", FIX + "; " + LOAD, 1),
+        (3, "FW-02", "לאשר TX, לסגור את התוכנה, ותוך 10 שניות תוכנה אחרת פותחת את הפורט ומבקשת שידור", "נדחה: לא דרוך. אין גל נושא", 1, TRX, "AB", FIX + "; " + LOAD, 1),
+        (3, "FW-02", "לאשר TX, להפעיל מחדש את ה-Gateway תוך 10 שניות, ולבקש שידור", "נדחה עד אישור חדש במקשי המכשיר", 1, TRX, "AB", FIX + "; " + LOAD, 1),
+        (3, "FW-02", "לאשר TX, לנתק את הכבל ולחבר תוך 10 שניות, ולבקש שידור", "נדחה עד אישור חדש במקשי המכשיר", 1, TRX, "AB", FIX + "; " + LOAD, 1)]),
+    ("HD LIVE ב-USB", "U", "קול HD בין המחשב למכשיר. הממשק עוד לא הוגדר, ולכן כל השורות חסומות", [
+        (1, "HD LIVE ב-USB", "לשאול את המכשיר מה הוא תומך, בקושחה החדשה ובישנה", "החדשה מדווחת לפי החוזה; מול הישנה המחשב מציג \"אין\", בלי תקלה", 0, TRX, "AB", USB, 1),
+        (1, "HD LIVE ב-USB", "שיחה לכל כיוון מול מכשיר מדומה", "כל בלוק קול פעם אחת, לפי הסדר; אות הקריאה וסוף השיחה מגיעים", 0, ANY, "PC", USB, 1),
+        (2, "HD LIVE ב-USB", "שיחת HD נקלטת, והמחשב מקבל אותה", "אות קריאה, התחלה וסוף נכונים; הקול כמו ברמקול", 1, ANY, "AB", USB + "; " + GEN, 1),
+        (2, "HD LIVE ב-USB", "אות חלש, עם בלוקים שאבדו", "מסומנים כחסרים. אין רעש חזק ואין חזרה על קול ישן", 0, ANY, "AB", USB + "; " + GEN, 1),
+        (2, "HD LIVE ב-USB", "לנתק את הכבל באמצע קליטה, ולחבר", "הרמקול ממשיך, אין אתחול; השיחה הבאה מגיעה למחשב", 1, ANY, "AB", USB + "; " + GEN, 1),
+        (3, "HD LIVE ב-USB", "המחשב מבקש לשדר קול בלי אישור במקשים, ואז כשהמכשיר לא במצב HD LIVE", "נדחה בשני המקרים עם הסיבה; אין גל נושא", 1, TRX, "AB", USB + "; " + HDTX + "; " + LOAD, 1),
+        (3, "HD LIVE ב-USB", "אחרי אישור: שיחה של 10 שניות מהמחשב", "גל נושא רק בזמן השיחה, אות קריאה לפי החוזה, סיום נקי", 1, TRX, "AB", USB + "; " + HDTX + "; " + LOAD, 1),
+        (3, "HD LIVE ב-USB", "המחשב מפסיק לשלוח קול באמצע שיחה, בלי לסיים אותה", "השידור נפסק לבד בזמן שבחוזה; אין חזרה על הקול האחרון", 1, TRX, "AB", USB + "; " + HDTX + "; " + LOAD, 1),
+        (3, "HD LIVE ב-USB", "לנתק את הכבל באמצע שיחה מהמחשב, ולחבר", "השידור נפסק; לא דרוך; שום קול לא יוצא אחר כך", 1, TRX, "AB", USB + "; " + HDTX + "; " + LOAD, 1),
+        (3, "HD LIVE ב-USB", "תוכנה שנייה פותחת את הפורט באמצע השיחה או מיד אחריה", "היא לא יורשת את האישור", 1, TRX, "AB", USB + "; " + HDTX + "; " + LOAD, 1),
+        (3, "HD LIVE ב-USB", "המחשב שולח שוב את אותה שיחה, עם אותו מזהה", "שידור אחד בלבד; המכשיר חוזר על התוצאה", 1, TRX, "AB", USB + "; " + HDTX + "; " + LOAD, 1),
+        (3, "HD LIVE ב-USB", "המפעיל לוחץ PTT באמצע שיחה מהמחשב", "המפעיל קודם; המחשב מקבל את הסיבה, ולא ממשיך לבד אחר כך", 1, TRX, "AB", USB + "; " + HDTX + "; " + LOAD, 1),
+        (3, "HD LIVE ב-USB", "שיחה מהמחשב מעבר לזמן המותר", "נפסקת לבד, ולא מתחדשת בלי בקשה חדשה", 1, TRX, "AB", USB + "; " + HDTX + "; " + LOAD, 1),
+        (3, "HD LIVE ב-USB", "להפעיל חסימת שידור באמצע שיחה מהמחשב", "מתנהג כמו שכתוב בחוזה, והבקשה הבאה נדחית", 1, TRX, "AB", USB + "; " + HDTX + "; " + LOAD, 1),
+        (3, "HD LIVE ב-USB", "לבקש שיחה כשהערוץ תפוס, ולפנות אותו אחרי 5 שניות", "הבקשה נדחית. קול שנאסף לא משודר באיחור", 1, TRX, "AB", USB + "; " + HDTX + "; " + LINK, 1),
+        (3, "HD LIVE ב-USB", "דקה לכל כיוון: מחשב, מכשיר, מכשיר, מחשב", "דיבור ברור, וההשהיה לא גדלה עם הזמן", 1, TRX, "AB", USB + "; " + HDTX + "; " + LINK, 1),
+        (3, "HD LIVE ב-USB", "מיד אחרי שיחה כזו: PTT, הודעת M17 ואובייקט HD DATA", "כולם עובדים. דבר לא נשאר תקוע", 1, TRX, "AB", USB + "; " + HDTX + "; " + LINK, 1),
+        (3, "HD LIVE ב-USB", "המחשב מחובר כשנקלטת שיחת HD", "הקול שנקלט לא משודר חזרה לבד, ולא עובר ל-Telegram", 1, TRX, "AB", USB + "; " + HDTX + "; " + LINK, 1)])]
 AREAS = list(dict.fromkeys(r[1] for p in PROCEDURES for r in p[3]))
 STAGE = {1: "שלב 1: אופליין. לא משדרים ולא תלויים באות", 2: "שלב 2: קליטה בלבד. אף מכשיר לא משדר",
          3: "שלב 3: שידור, באישור נפרד. לא מתחילים לפני שבגיליון \"סיכום\" כתוב \"מותר להתחיל\""}
@@ -216,7 +262,10 @@ def tests(wb, name, letter, about, rows):
     return r
 
 
-def book():
+def book(procedures=None):
+    """the extended workbook; with PROCEDURES alone, the first one"""
+    procedures = procedures or PROCEDURES + ADDED
+    more = len(procedures) > len(PROCEDURES)
     wb = Workbook()
     wb.remove(wb.active)
     ws = sheet(wb, "הוראות", [30, 92], "8A6D3B")
@@ -239,6 +288,9 @@ def book():
         (NA, "הבדיקה לא שייכת למכשיר הזה. שורות של סוג הקושחה האחר לא נספרות, ואין צורך לסמן אותן."),
         ("עצירה מיידית", "שידור שלא יזמת, אתחול או קריסה, ערכי flash,‏ cal או rf אחרים, חום חריג, או מכשיר שנתקע במצב קליטה."),
         ("פרטיות", "לא מצרפים לחוברת גיבויים, codec, דף כיול או מספר סידורי. אין לשתף קושחה ממוזגת.")]
+    if more:
+        lines[4:4] = [("שורות שנוספו", "98 הבדיקות של החוברת הראשונה כאן בלי שינוי. נוספו הנוהל \"שידור מהמחשב\" (F) והנוהל \"HD LIVE ב-USB\" (U)."),
+                      ("קודם F, ואז המחשב", "בשלב 3, אף שורה בנוהל אחר שבה המחשב או ה-Gateway משדר לא מתחילה לפני ש-F עבר. ב\"סיכום\" יש לזה שורה.")]
     for i, (k, v) in enumerate(lines, 3):
         cell(ws, f"A{i}", k, True, SOFT, box=True)
         cell(ws, f"B{i}", v, fill=EDIT if k == "מה ממלאים" else None, box=True)
@@ -279,7 +331,7 @@ def book():
     pick(dv, f"B{kind}:C{kind}", ["FIXTURE", "UNVERIFIED", "APPROVED"])
     pick(dv, f"B{copy}:C{copy}", ["כן", "לא"])
 
-    lasts = {n: tests(wb, n, k, about, rows_) for n, k, about, rows_ in PROCEDURES}
+    lasts = {n: tests(wb, n, k, about, rows_) for n, k, about, rows_ in procedures}
     names = list(lasts)
 
     sm = sheet(wb, "סיכום", [38, 16, 16, 13, 13, 13, 13, 13, 13], "2E7D5B")
@@ -317,11 +369,15 @@ def book():
                             (13, "מסקנה", f'=IF({d}7>0,"נעצר: ROLLBACK_HE.md",IF({d}5<>"כן","לא מוכן: אין קושחה מאושרת",IF({d}10>0,"לא הושלם","עבר את כל הבדיקות")))')):
             cell(sm, f"A{r}", label, True, SOFT, box=True)
             cell(sm, f"{d}{r}", f, r > 10, box=True, center=True, fmt="0" if 6 < r < 11 else None)
-    for r in range(5, 14):
+        if more:
+            cell(sm, "A14", "שידור מהמחשב, מחוץ לנוהל F", True, SOFT, box=True)
+            cell(sm, f"{d}14", f'=IF({D}{d}{fw}<>"{TRX}","אסור: לא קושחה דו-כיוונית",IF({d}11<>"מותר להתחיל",{d}11,IF({open_stops(d, col, [HOSTTX])}>0,"אסור: נוהל F לא הושלם","מותר להתחיל")))',
+                 True, box=True, center=True)
+    for r in range(5, 15 if more else 14):
         sm.row_dimensions[r].height = 48 if r > 10 else 32 if r < 7 else 24
     good = (("אסור", "F6D1CE"), ("נעצר", "F6D1CE"), ("נכשל", "F6D1CE"), ("לא ", "FBE8C8"), ("מותר", "D5EBDD"), ("עבר", "D5EBDD"))
     for word, back in good:
-        for where, first in (("B11:C13", "B11"), (f"B17:C{16 + len(names)}", "B17")):
+        for where, first in ((f"B11:C{14 if more else 13}", "B11"), (f"B17:C{16 + len(names)}", "B17")):
             sm.conditional_formatting.add(where, FormulaRule(formula=[f'LEFT({first},{len(word)})="{word}"'], fill=PatternFill("solid", bgColor=back)))
     cell(sm, "A15", "לפי נוהל", True, size=13, color=HEAD)
     head(sm, 16, ["נוהל", "מכשיר A", "מכשיר B", PASS + " A", PASS + " B", "פתוח A", "פתוח B", BLOCKED + " A", BLOCKED + " B"])
@@ -344,6 +400,9 @@ def book():
 
 
 if __name__ == "__main__":
-    out = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else OUT
-    book().save(out)
-    print(f"{out}: {sum(len(p[3]) for p in PROCEDURES)} tests in {len(PROCEDURES)} procedures")
+    first, args = "--first-98" in sys.argv, [x for x in sys.argv[1:] if x != "--first-98"]
+    if first and not args:
+        sys.exit("--first-98 needs an output file: the one in docs/ is kept as it is")
+    what, out = PROCEDURES if first else PROCEDURES + ADDED, pathlib.Path(args[0]) if args else OUT
+    book(what).save(out)
+    print(f"{out}: {sum(len(p[3]) for p in what)} tests in {len(what)} procedures")

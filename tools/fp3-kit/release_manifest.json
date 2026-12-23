@@ -1,0 +1,23 @@
+{
+ "_comment": "FP3 RC1: which firmware, Gateway, host interface and kit belong together. The firmware images are in candidate.json, one record for each kind. PENDING: nothing can be packed as a candidate. release_pins.py checks every line against the commits; docs/fp3-kit/PACKAGING.md explains it. The Gateway is pinned beside the firmware: it need not be in the firmware's commit, and never in its image.",
+ "release": "FP3 RC1",
+ "state": "PENDING",
+ "integration": {"branch": "integration/field-preview-3", "commit": null},
+ "gateway": {"branch": null, "commit": null, "version": null},
+ "host_interface": {
+  "contract_file": "docs/fp3/HOST_CONTRACT.md",
+  "contract_revision": null,
+  "contract_sha256": null,
+  "hdraw_version": null,
+  "hd_live_usb": {"state": "NOT DEFINED", "since_revision": null, "note": "the gateway session's PROPOSAL A (3ecf12e, docs/fp3-gateway/HD_VOICE_TRANSPORT.md) is not a contract; the firmware session answers in HOST_CONTRACT.md"}
+ },
+ "kit": {"content_sha256": null},
+ "findings": {
+  "FW-01": {"in": "firmware", "kinds": ["bidirectional"], "what": "a computer's packet that waits for a free channel goes out after Abort, Disarm, a role change or a lost computer", "closed_in": null, "evidence": null},
+  "FW-02": {"in": "firmware", "kinds": ["bidirectional"], "what": "the transmit permission passes to whatever opens the port within 30 s", "closed_in": null, "evidence": null},
+  "GW-01": {"in": "gateway", "kinds": ["bidirectional"], "what": "Telegram commands from an offline time are carried out as new, /arm among them", "closed_in": null, "evidence": null},
+  "HD-02": {"in": "gateway", "kinds": ["bidirectional"], "what": "an HD DATA object goes out long after it was asked for", "closed_in": null, "evidence": null},
+  "CT-02": {"in": "gateway", "kinds": ["bidirectional"], "what": "bursts longer than the radio's limit end the Gateway's HD DATA thread", "closed_in": null, "evidence": null}
+ },
+ "findings_source": "review/fp3-release-readiness @ 4c25fee, review/fp3/RELEASE_READINESS.md. FW-01, GW-01, HD-02 and CT-02 are P1, FW-02 is P2"
+}

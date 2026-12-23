@@ -36,6 +36,6 @@
   },
   "not_linked": ["stub_entry_request"],
   "by_test": ["standard M17, not armed and no receipts after a start", "HD stops for the time-out, TX inhibit, a receive-only or busy channel and the PTT", "nothing is sent by a start, a reconnect, a mode change or a setting"],
-  "undefined": []
+  "undefined": ["HD LIVE over USB: its switch, its functions and its place in the host contract"]
  }
 }

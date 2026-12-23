@@ -281,6 +281,31 @@ def procedure(w, say=print, radios="BA"):
     return bad
 
 
+def backup_only(w, say=print):
+    """The radio backup kit: radio B from the first read to its identity, with no firmware anywhere. Radio A's old backup is there already."""
+    bad = 0
+
+    def step(title, want, rc_out, code=0):
+        nonlocal bad
+        ok = rc_out[0] == code and want in rc_out[1] and "--write-app" not in rc_out[1]
+        bad += not ok
+        say(f"[{'PASS' if ok else 'FAIL'}] {title}: {want}" + ("" if ok else "\n" + rc_out[1]))
+    for what in ("read1", "read2"):
+        assert w.read("A", what)[0] == 0
+    step("kit", "KIT PASS - it holds no firmware", w.run("verify"))
+    for what in ("read1", "read2"):
+        step(f"radio B: {what}", "READ DONE", w.read("B", what))
+    step("radio B: backup", "BACKUP PASS - radio B. It says nothing", w.run("backup", "B"))
+    copy = w.out / "another disk"
+    __import__("shutil").copytree(w.root("B") / "backup", copy)
+    step("radio B: the copy", "BACKUP PASS - radio B, and its copy", w.run("backup", "B", "--copy", copy))
+    step("radio B: identify", {"nrf-049": "DM32.NRF.01.049", "nrfb-050": "NOT ACCEPTED for FP3 yet"}[w.kinds["B"]], w.run("identify", "B"))
+    for cmd in ("prepare", "ready", "connected"):
+        step(f"{cmd} is refused", "it holds no firmware", w.run(cmd, "B"), 1)
+    step("a read for an install is refused", "it holds no firmware", w.read("B", "now"), 1)
+    return bad
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("kit")
@@ -292,6 +317,7 @@ if __name__ == "__main__":
     a = ap.parse_args()
     for s in (sys.stdout, sys.stderr):
         s.reconfigure(errors="backslashreplace")
-    n = procedure(World(a.kit, a.out, a.rf_repo, a.radio_b, a.second), radios=a.radios)
+    w = World(a.kit, a.out, a.rf_repo, a.radio_b, a.second)
+    n = backup_only(w) if (w.kit / "NO_FIRMWARE.txt").exists() else procedure(w, radios=a.radios)
     print(f"\n{'FAILED: %d step(s)' % n if n else 'every step as expected'} (SIMULATION, SYNTHETIC files; no radio)")
     sys.exit(n != 0)

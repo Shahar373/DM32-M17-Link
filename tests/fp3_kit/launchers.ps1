@@ -27,6 +27,16 @@ Expect 'the exit code of a refusal comes through' 1 'KIT FAIL' {
     [IO.File]::AppendAllText("$kit\INSTALL_HE.md", 'x')
     & "$kit\FP3.bat" verify
 }
+
+# the radio backup kit, which the operator can use now
+$zip = Join-Path $env:TEMP 'radio-backup.zip'
+python tools\fp3-kit\make_backup_kit.py --rf-repo firmware\_work\pr --out $zip
+if ($LASTEXITCODE) { exit 1 }
+Expand-Archive -LiteralPath $zip -DestinationPath $dir -Force
+$kit = Join-Path $dir 'M17Link-Radio-Backup-Kit'
+Expect 'backup kit: verify' 0 'it holds no firmware' { & "$kit\FP3.bat" verify }
+Expect 'backup kit: read without --run starts nothing' 0 'Nothing was started' { & "$kit\FP3.bat" read --radio B --root "$dir\dm32-b" --other-root "$dir\dm32" --what read1 --port COM4 }
+Expect 'backup kit: no install' 1 'it holds no firmware' { & "$kit\FP3.bat" connected --radio B --port COM4 }
 if ($script:bad) { exit 1 }
 Write-Host 'all launcher checks passed'
 exit 0

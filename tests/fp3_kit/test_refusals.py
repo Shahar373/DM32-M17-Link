@@ -274,6 +274,8 @@ def test_what_only_an_approved_candidate_may_do(w):
     assert w.read("B", "now")[0] == 0
     mark, man_p = w.root("B") / "SIMULATED_RADIO.txt", w.kit / "BUILD_MANIFEST.json"
     good, dev = man_p.read_text(encoding="utf-8"), w.root("B") / "fp3/device.json"
+    pin_p = w.kit / "RELEASE_MANIFEST.json"
+    pins_were = pin_p.read_text(encoding="utf-8")
     mark.unlink()
     merged = w.merged("B")
     try:
@@ -303,6 +305,21 @@ def test_what_only_an_approved_candidate_may_do(w):
         w.seal()
         fails(w.run("prepare", "B"), "UNVERIFIED")
         as_("APPROVED", ok)
+        fails(w.run("prepare", "B"), "UNVERIFIED")           # the firmware is approved, but nothing says which Gateway and interface belong to it
+        whole = json.loads(pins_were)
+        whole.update(state="APPROVED", gateway={"commit": "a" * 40}, firmware={"kind": "rx-only", "commit": m["source"]["commit"], "image_sha256": m["image"]["sha256"]})
+        whole["host_interface"]["contract_revision"] = 3
+        for bad in ({"firmware": dict(whole["firmware"], image_sha256="0" * 64)}, {"gateway": {"commit": None}}, {"findings": {"FW-01": {"what": "x", "closed_in": None}}}):
+            pin_p.write_text(json.dumps(dict(whole, **bad)), encoding="utf-8")
+            w.seal()
+            fails(w.run("prepare", "B"), "UNVERIFIED")
+        pin_p.write_text(json.dumps(whole), encoding="utf-8")
+        w.seal()
+        rel = w.kit.parent / "RELEASE"
+        for rev, want in (("revision=aaaaaaa", 0), ("revision=aaaaaaa-dirty", 1), ("revision=bbbbbbb", 1), ("", 1)):
+            rel.write_text(f"name=x\n{rev}\nweb=1\n", encoding="utf-8")
+            rc, out = w.run("gateway", None, "--file", rel)
+            assert rc == want and ("GATEWAY PASS" in out) == (not want), out
         rc, out = w.run("prepare", "B")
         assert rc == 0 and "RESULT: PREPARED" in out, out
         rc, out = w.run("connected", "B", "--port", "COM4")
@@ -312,6 +329,7 @@ def test_what_only_an_approved_candidate_may_do(w):
         assert dev.exists()
     finally:
         man_p.write_text(good, encoding="utf-8")
+        pin_p.write_text(pins_were, encoding="utf-8")
         w.seal()
 
 
