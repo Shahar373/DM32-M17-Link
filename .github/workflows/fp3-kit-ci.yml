@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: MIT
+# The FP3 installation kit on made-up radios (SIMULATION, SYNTHETIC): Windows PowerShell 5.1 with Python 3.12 as the operator has, and
+# Linux. Nothing here opens a port. Nothing is uploaded: a kit is private, even one with a fixture (docs/fp3-kit/PACKAGING.md).
+name: fp3-kit
+on:
+  push:
+    paths: &paths
+      - "tools/fp3-kit/**"
+      - "docs/fp3-kit/**"
+      - "tests/fp3_kit/**"
+      - "tools/fp2/**"
+      - "tools/fp21/**"
+      - "tests/preview/rc1_kit_fixtures.py"
+      - ".github/workflows/fp3-kit-ci.yml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+  RF_URL: https://github.com/RadioFoundry/RadioFoundry
+  RF_PR_URL: https://github.com/pskillen/RadioFoundry
+  RF_BUILD: 56417e3ea1660122d5911e94bd4f761efbc46b74
+  RF_STUBTOOL: a8941a69a2bf0f6846bae4a0739b6e55ff9772f4
+
+jobs:
+  kit:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-2022, part: rx-only, tests: "test_procedure.py -k rx_only"}
+          - {os: windows-2022, part: bidirectional, tests: "test_procedure.py -k bidirectional-bidirectional-None-nrf-049"}
+          - {os: windows-2022, part: switch, tests: "test_backup_kit.py test_procedure.py -k 'backup or switch or other'"}
+          - {os: windows-2022, part: refusals, tests: "test_refusals.py"}
+          - {os: windows-2022, part: rest, tests: "test_packer.py test_release.py test_profile.py test_workbook.py test_calibration_driver.py"}
+          - {os: ubuntu-24.04, part: rx-only, tests: "test_procedure.py -k rx_only"}
+          - {os: ubuntu-24.04, part: bidirectional, tests: "test_procedure.py -k bidirectional-bidirectional-None-nrf-049"}
+          - {os: ubuntu-24.04, part: switch, tests: "test_backup_kit.py test_procedure.py -k 'backup or switch or other'"}
+          - {os: ubuntu-24.04, part: refusals, tests: "test_refusals.py"}
+          - {os: ubuntu-24.04, part: rest, tests: "test_packer.py test_release.py test_profile.py test_workbook.py test_calibration_driver.py"}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest openpyxl
+      - name: RadioFoundry at the two pinned revisions
+        shell: bash
+        run: |
+          git init -q firmware/_work/pr && cd firmware/_work/pr
+          git fetch -q --depth 1 "$RF_PR_URL" "$RF_BUILD"
+          git fetch -q --depth 1 "$RF_URL" "$RF_STUBTOOL"
+          git -c core.autocrlf=false checkout -q --detach "$RF_BUILD"
+      - name: Tests
+        shell: bash
+        run: cd tests/fp3_kit && python -m pytest -q -p no:cacheprovider ${{ matrix.tests }}
+      - name: The kits of FP2 and FP2.1 still work
+        if: matrix.part == 'rest'
+        run: python -m pytest -q -p no:cacheprovider tests/preview/test_fp21_lab_kit.py tests/preview/test_fp2_lab_kit.py
+      - name: Launchers in Windows PowerShell 5.1, in a folder with Hebrew letters and a space
+        if: matrix.part == 'rest' && runner.os == 'Windows'
+        shell: powershell
+        run: .\tests\fp3_kit\launchers.ps1

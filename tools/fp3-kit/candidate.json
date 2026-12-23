@@ -1,0 +1,56 @@
+{
+ "_comment": "The FP3 RC1 firmware candidates, one for each firmware kind (fp3_profiles.json). PENDING: nothing can be packed as a candidate. docs/fp3-kit/PACKAGING.md explains each field. Never enter an older image here.",
+ "notes": {
+  "hd_lab": "integration/fp3-hd-lab as seen on 2026-12-23; replace by its final commit",
+  "gateway": "not in must_contain: it is another program, pinned beside the firmware in release_manifest.json",
+  "bidirectional": "integration/fp3-full-duplex-features seen at 0ba6560 (contract revision 4) on 2026-12-23, not reviewed yet; enter its final commit. source_branch must be integration/field-preview-3, which did not exist then"
+ },
+ "rx-only": {
+  "state": "PENDING",
+  "source_branch": null,
+  "source_commit": null,
+  "profile": null,
+  "image_sha256": null,
+  "image_bytes": null,
+  "must_contain": {
+   "fp21": "7261563899cfa083bc20056a97940a7654f9b032",
+   "hd_lab": "36e44c3"
+  },
+  "install_on_stock": ["dm32-nrf-049"],
+  "verification": {
+   "reproducible_build": {"result": null, "evidence": null},
+   "combined_regression_tests": {"result": null, "evidence": null},
+   "hd_and_standard_m17_tests": {"result": null, "evidence": null},
+   "gateway_with_this_firmware_simulated": {"result": null, "evidence": null},
+   "kit_simulation_with_this_image": {"result": null, "evidence": null},
+   "licence_decision_recorded": {"result": null, "evidence": null}
+  },
+  "approved_by_operator": null
+ },
+ "bidirectional": {
+  "state": "PENDING",
+  "source_branch": null,
+  "source_commit": null,
+  "profile": null,
+  "image_sha256": null,
+  "image_bytes": null,
+  "must_contain": {
+   "fp21": "7261563899cfa083bc20056a97940a7654f9b032",
+   "hd_lab": "36e44c3",
+   "bidirectional": null
+  },
+  "install_on_stock": ["dm32-nrf-049"],
+  "verification": {
+   "reproducible_build": {"result": null, "evidence": null},
+   "combined_regression_tests": {"result": null, "evidence": null},
+   "hd_and_standard_m17_tests": {"result": null, "evidence": null},
+   "gateway_with_this_firmware_simulated": {"result": null, "evidence": null},
+   "kit_simulation_with_this_image": {"result": null, "evidence": null},
+   "licence_decision_recorded": {"result": null, "evidence": null},
+   "transmit_refusals_and_time_limits": {"result": null, "evidence": null},
+   "silent_after_start_and_receipts_off": {"result": null, "evidence": null},
+   "transmit_permission_and_emission_decision": {"result": null, "evidence": null}
+  },
+  "approved_by_operator": null
+ }
+}
