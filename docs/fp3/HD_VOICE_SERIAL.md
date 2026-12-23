@@ -91,7 +91,7 @@ The radio writes its own callsign on air. Send zero, or the radio's callsign; an
 | Cable, sending | measured in the simulation: 0.81 kB/s towards the radio, 0.05 to 0.15 kB/s back |
 | The cable carries | 11.5 kB/s each way (115,200 baud, 8N1). The same units as 8 kHz PCM would be 16 kB/s: too much |
 | Delay in the radio | sending: 160 ms before it asks for the channel, then the channel access; receiving: 40 to 80 ms |
-| Radio, `m17link-fp3-full` | 3,188 B of flash and 112 B of RAM (image: 762,608 B, 84.63 %; 177,232 B, 83.82 %); task stacks unchanged. No buffer of its own: received units are read from the speaker's queue, units to send wait in the message slot |
+| Radio, `m17link-fp3-full` | 3,188 B of flash and 112 B of RAM (image when it was added: 762,608 B and 177,232 B; [now](FULL.md#two-images)); task stacks unchanged. No buffer of its own: received units are read from the speaker's queue, units to send wait in the message slot |
 
 ## Code and tests
 

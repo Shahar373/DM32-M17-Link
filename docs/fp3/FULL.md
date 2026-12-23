@@ -38,13 +38,13 @@ The commit's time is in the image, so equal commits give equal images and differ
 `--rf-locked` mode, which fails for any image that can transmit.
 The script refuses the image if the transmit guard is missing, and refuses HD transmit code in any other profile.
 
-Checked on commit `7c142aa` (BUILD):
+Checked on the candidate, commit **`0ba656008e9afa424c0648b2565cc780dcfacdc4`** (BUILD). Check out exactly this commit to get these hashes; later commits of the branch are documents only:
 
 | Check | Result |
 |---|---|
-| Two builds, two folders | identical: `fbaa30344d6d3b53bd174ae2a1d7d1740d075cc9f558c39273b8c76bcf4c9e08` |
+| Two builds, two folders | identical: `220911207756bf1d6d0172b1085e46c4c2705b2b69dfea846179c197310bd7bf` |
 | 32 older profiles and `m17link-fp3-base` against the checkpoint | all identical |
-| Receive-only profile, two builds, `--rf-locked` | identical: `41c9ade0093ae0fe641f8f7aeacb078ff1e6fdef2bb4fc2f49257c166ff80a18`; the lock is proved |
+| Receive-only profile, two builds, `--rf-locked` | identical: `3c534bce5e3273a868938f68bfd2985f36032d1554abd333991534049616b139`; the lock is proved |
 | Every task's stack; stack gate | fits; passes |
 | Buffers in the modem SRAM ([list](data/modem_sram_full.json)) | 0 problems |
 | Preflight, release files only | as `m17link-lean`: only the network services that both leave out are missing |
@@ -121,7 +121,7 @@ Reviews at `4c25fee`, `7459fe2` and `dadb58a`. The review's own tests are unchan
 | **GW-13**, the radio's part | what waited through a reception waits 1.0 s more, so that a Gateway can take it back. The rest is the Gateway's (`d14b546` there) | `11aa03f` |
 | **INT-01** | the radio leaves HD DATA answers to a computer only if that one said that it answers, may send and is there | `3806053` |
 | **INT-03** | a packet counts as sent when it was on air, and its result says how it ended; status bit 0x40 announces that | `3806053`, `11aa03f` |
-| **ST-01** | a write that failed is finished from its journal before the next one, in up to three attempts. A sector that stays unwritable does not block the others ([K16](RISKS.md)) | `3806053` and the candidate |
+| **ST-01** | a write that failed is finished from its journal before the next one, in up to three attempts. A sector that stays unwritable does not block the others ([K16](RISKS.md)) | `3806053`, `0716e5f` |
 | **ST-02** | each sector is compared with what was meant, before and after it is written, byte by byte. A changed buffer is refused, not stored. **Whether anything changes it needs the radio:** [step 1.5](TWO_RADIO_PLAN.md#step-15-is-the-modem-sram-left-alone) | `3806053` |
 | **ST-03** | a factory reset also clears the kept preferences: Gateway, reports, role | `3806053` |
 | **ST-06** | the readiness kit says so when an image is not of its commit | `3806053` |
@@ -133,21 +133,21 @@ FP2.1 was not changed ([K13](RISKS.md)).
 
 ## Test results
 
-HOST and SIMULATION, on the development machine; nothing here ran on a radio. Firmware suites on commit `7c142aa`; the Gateway, SDR and other host suites on `f87f9d1` to `ceab1bd`, whose host code is the same
-or was tested again after its change.
+HOST and SIMULATION, on the development machine; nothing here ran on a radio. All suites on the code of the candidate `0ba6560` (run on `0716e5f`, which differs only in one test
+of RadioFoundry, `cpsTest`; that test and all other firmware host tests were run again).
 
 | Run | Result |
 |---|---|
-| Two simulated radios, this firmware on both sides, and the HD laboratory (`tests/fp3`) | 186 passed |
+| Two simulated radios, this firmware on both sides, and the HD laboratory (`tests/fp3`) | 230 passed |
 | Core library; with memory-error checks | 38 of 38; 37 of 37 |
-| HD DATA; research codec and framing | 310 passed; 197 passed |
+| HD DATA; research codec and framing | 313 passed; 197 passed |
 | Firmware host tests; menu scenes, English and Hebrew | all pass |
 | Preview, audio laboratory, storage, device diagnostics, data/voice | 192, 242, 40, 83, 162 passed |
 | Integration, SDK and tools; whole-system integration | 888 passed; 206 passed |
 | Gateway of this branch: unit, integration, host, browser | 554, 292, 105, 50 passed |
 | Station Map, Home Station, end-to-end scenarios | 175, 145, 50 passed |
 | SDR; SDR package; SDR to the real Gateway code | 165, 425, 71 passed |
-| The independent review's own tests (`4c25fee`) | 145 pass; 14 that marked open findings now show them repaired; 1 measures the FW-03 defect itself and so fails now |
+| The independent review's own tests (`dadb58a`), run here with its Gateway tests on `af5a325` merged | everything passes, or passes although it marks an open finding, now repaired: GW-13, FW-09, INT-01, INT-03, ST-01, ST-02 and older ones. 1 measures the FW-03 defect itself and so fails now. ST-03 is shown by our own test. Its transmit tests need a status request before each packet (contract revision 4) and were run with one |
 | Random keys, RC1 image | 5,000 actions, 0 failed |
 | Random keys, this image, seeds 2027 to 2030 | 2 seeds pass; **2028 and 2029 are counted as failed**: an M17 message waiting for its receipt repeats by itself ([K12](RISKS.md)). FP2.1 does the same |
 

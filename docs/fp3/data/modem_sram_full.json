@@ -122,7 +122,6 @@
    "bytes": 4096,
    "aligned": true,
    "functions": [
-    "storage.c:replay",
     "storage.c:storage_buffer_acquire"
    ],
    "tasks": [
