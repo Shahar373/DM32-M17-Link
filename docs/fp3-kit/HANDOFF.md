@@ -7,7 +7,7 @@
 |---|---|
 | **Usable now** | the radio backup kit: `make_backup_kit.py` and [BACKUP_RADIO_B_HE.md](BACKUP_RADIO_B_HE.md). It reads, backs up and identifies radio B without any FP3 firmware (SIMULATION, with both known kinds of radio B). The FP3 kit accepts its result later |
 | Done (HOST, SIMULATION, SYNTHETIC) | identification, two reads, prepare, rehearse, connected preflight, install, read-back, return to stock, to FP2 and between the two FP3 kinds, for `rx-only` and `bidirectional`; packer; common release manifest; workbooks; Hebrew instructions |
-| Tried once, privately (BUILD, SIMULATION) | `m17link-fp3-full` at `722ce9c` and `m17link-fp3-hd-lab` at `36e44c3`, each built twice with one result and taken through the simulated procedure. The images were not kept. This was before the release manifest; later commits were not tried |
+| Tried privately (BUILD, SIMULATION) | both kinds at `f87f9d1`: `m17link-fp3-full` (762,608 B) and `m17link-fp3-hd-lab` (737,288 B), each built twice with one result, packed as UNVERIFIED past the record and the pins, and taken through the simulated procedure: bidirectional on A and B, rx-only to bidirectional and back on B. The images were deleted and their hashes are not recorded |
 | Not done | anything with a real radio or the real DM32-Trunking front end (private; the simulation uses a stand-in, the owner's own `rehearse` uses the real one) |
 | Files | only `tools/fp3-kit/`, `docs/fp3-kit/`, `tests/fp3_kit/`, `.github/workflows/fp3-kit-ci.yml` |
 | Contracts changed | none. `tools/fp2`, `tools/fp21` and their documents, and the workbook with 98 tests, are unchanged and compared by hash |

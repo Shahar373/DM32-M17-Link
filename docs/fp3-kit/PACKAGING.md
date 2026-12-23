@@ -63,6 +63,6 @@ The Gateway is a program on another computer. It is **not** in the firmware imag
 
 ## To check against the final commits
 
-- `fp3_profiles.json` against the final map files. The names were proven on real builds of `36e44c3` and `722ce9c`, both ways round. The firmware still changes.
+- `fp3_profiles.json` against the final map files. The names were proven on real builds of `36e44c3`, `722ce9c` and `f87f9d1`. The firmware still changes.
 - `firmware/stack_floors.json` has an entry for both profiles. `build_candidate.sh` uses the firmware line's `tools/fp3/clean_build.sh`, which builds both kinds.
 - **`DM32.NRFB.01.050`** has RF section B, another data flash chip and its calibration page at `0xB1000`. Identification and the codec from its own dump work in simulation. Add it to `install_on_stock` only when the firmware was reviewed for that hardware, for each kind separately.
