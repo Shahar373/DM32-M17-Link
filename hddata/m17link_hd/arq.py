@@ -294,6 +294,9 @@ class Receiver:
             if m.size > self.limits.max_object:
                 return self._refuse(m, W.R_TOO_LARGE)
             if p is None:
+                if not self.answer:
+                    p = self._again(key, m, now)
+            if p is None:
                 if len(self.partials) >= self.limits.max_partials:
                     return self._refuse(m, W.R_BUSY, remember=False)   # a newcomer never displaces a running transfer
                 p = self.partials[key] = Partial(key, m.size, m.mcs, now)
@@ -313,6 +316,22 @@ class Receiver:
             return None
         p.t = now
         return self._ack(m, got=frozenset(p.blocks.get(m.block, ())))
+
+    def _again(self, key, m, now):
+        """Receive only: nobody asks for missing frames, so the same object sent again in a new session fills the gaps of the first time (the
+        CRC over the whole object still decides). And a sender that got no answer has long stopped: the oldest partial makes room."""
+        old = next((p for k, p in self.partials.items() if (k[0], k[2], p.size, p.mcs) == (m.src, m.crc, m.size, m.mcs)), None)
+        if old is None:
+            if len(self.partials) >= self.limits.max_partials:
+                self._drop(min(self.partials, key=lambda k: self.partials[k].t))
+            return None
+        self._drop(old.key)
+        p = self.partials[key] = Partial(key, m.size, m.mcs, now)
+        p.blocks, p.held = old.blocks, old.held
+        if self.store:
+            for block, frames in p.blocks.items():
+                self.store.partial_add(p, block, frames)
+        return p
 
     def _finish(self, m, p, now):
         obj = p.join()

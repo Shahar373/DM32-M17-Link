@@ -77,11 +77,12 @@ Generated from `m17link_vgw/api/__init__.py`. "role" is the minimum role.
 | GET | `/api/v1/voice/{vid}/audio` | viewer |  |
 | POST | `/api/v1/voice/{vid}/cancel` | admin |  |
 | POST | `/api/v1/voice/{vid}/retry` | admin |  |
-| GET | `/api/v1/hddata` | viewer | HD DATA prototype, **simulation only**; see below |
+| GET | `/api/v1/hddata` | viewer | HD DATA prototype: state, transfers, received objects; see below |
 | POST | `/api/v1/hddata/text`, `/position`, `/telemetry` | admin | JSON; returns `{id, bytes}` |
 | POST | `/api/v1/hddata/file`, `/voice` | admin | multipart form: `file`, or `audio` (WAV, up to 60 s) and `codec` |
 | POST | `/api/v1/hddata/{id}/{action}` | admin | `cancel`, `resume`, `release`, `send-again` |
-| POST | `/api/v1/hddata/link/{name}` | admin | simulated link: `strong`, `medium`, `weak`, `fading`, `off` |
+| POST | `/api/v1/hddata/link/{name}` | admin | simulated link: `strong`, `medium`, `weak`, `fading`, `off`; `refusing`: the partner takes nothing |
+| POST | `/api/v1/hddata/sim/{kind}` | admin | **simulation**: the partner sends an example (`text`, `position`, `telemetry`, `file`, `voice_imbe`, `voice_opus`); 409 with a real radio |
 | GET | `/api/v1/hddata/received/{id}/content` | viewer | a received file, or a voice message as WAV |
 | DELETE | `/api/v1/hddata/received/{id}` | admin |  |
 | GET | `/api/v1/positions` | viewer |  |
@@ -179,10 +180,13 @@ Generated from `m17link_vgw/api/__init__.py`. "role" is the minimum role.
   frames.
 - After a restart, voice is never sent automatically.
 
-**HD DATA (simulation prototype).**
+**HD DATA (prototype).**
 
-- Off by default. `[hddata] enabled = true` is refused unless `[radio] backend = "simulator"`. While it is off, sending returns 409 `hddata_off`.
-- It has its own simulated air and one simulated partner. It does not use the Gateway's radio or message queue, but every burst asks the transmit gate and counts against its hourly limits.
+- Off by default (`[hddata] enabled`). While it is off, sending returns 409 `hddata_off`.
+- `source = "simulator"` (default) needs `[radio] backend = "simulator"`: own simulated air, one simulated partner. Every burst asks the transmit gate, counts against its hourly limits and waits while an M17 transmission is queued or on air (`blocked: m17_turn`).
+- `source = "dm32"` needs `[radio] backend = "dm32"`: **receive only** over the same serial connection. Everything that sends returns 409 `receive_only`; `receipts` is false. `radio.state`: `waiting`, `listening`, `no_answer`, `lost`, `unsupported`. Tested with the simulated DM32 only.
+- Progress of a transfer: `percent`, `confirmed`/`frames`, `block`/`blocks`, `bytes_confirmed`, `rate_bps`. `receiving` lists objects that are partly here.
+- Received positions and telemetry are also stored as usual, with `source` `hd-data/…` and telemetry path `hd_data`. Nothing of HD DATA goes to Telegram. `info.ingested` counts stored, duplicate and refused reports.
 - Every `POST` that sends takes an optional `mcs` (1 sturdy, 2, 3 fast). States and their meaning: [HD DATA](../../../docs/hd-data/README.md#what-the-operator-sees).
 - `DELIVERED` means that the other station checked and stored the object. `UNKNOWN` is final and nothing is repeated automatically.
 
@@ -225,7 +229,7 @@ counted. The client should then reload state over REST.
 | `position.new` | a new position (current or history) was stored |
 | `voice.new` | a voice message was created or received |
 | `voice.state` | a voice message changed state |
-| `hddata.update` | an HD DATA transfer changed or an object arrived (simulation prototype) |
+| `hddata.update` | an HD DATA transfer changed or an object arrived (prototype) |
 | `telegram.state` | Telegram connectivity changed |
 | `network.state` | Internet / interface state changed |
 | `system.metrics` | periodic CPU / RAM / temperature / disk sample |

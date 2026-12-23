@@ -148,6 +148,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="SIMULATION of the DM32 backend: the real DM32 adapter over the Phase 10 virtual radio (stations 4X1ABC, 4X5DEF)")
     s.add_argument("--dm32-fw", choices=["plain", "reliable", "roles"], default="plain",
                    help="with --dm32: which SIMULATED firmware generation the virtual DM32 reports (default plain)")
+    s.add_argument("--hddata", type=float, nargs="?", const=1.0, metavar="SPEED",
+                   help="HD DATA with a simulated partner, at SPEED times real time (0 = as fast as possible); with --dm32: receive only "
+                        "over the simulated DM32")
     c = sub.add_parser("check-config")
     c.add_argument("--config", required=True)
     pf = sub.add_parser("preflight", help="read-only DM32 hardware preflight (never opens the serial port)")
@@ -185,6 +188,8 @@ def main(argv: list[str] | None = None) -> int:
             over["radio"] = {"backend": "dm32", "tx_enabled": True}
             over["field"] = {"station": "4X1ABC"}
             over["simulation"]["enforce_arming"] = False
+        if a.hddata is not None:
+            over["hddata"] = {"enabled": True, "source": "dm32" if a.dm32 else "simulator", "speed": a.hddata}
         if a.telemetry_demo:
             over["field"] = {"station": "N0FIELD"}
         if a.rc23_demo:

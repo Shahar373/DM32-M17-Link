@@ -16,7 +16,7 @@ import { SimBadge } from './ui';
 function useNavItems() {
   const { status } = useLive();
   const sim = !!status?.radio.simulated;
-  return NAV.filter((n) => !n.simOnly || sim);
+  return NAV.filter((n) => (!n.simOnly || sim) && (!n.hdOnly || !!status?.hddata?.enabled));
 }
 
 function Sidebar() {

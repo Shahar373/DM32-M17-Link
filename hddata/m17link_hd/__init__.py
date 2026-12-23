@@ -7,7 +7,8 @@ objects   what a transfer carries: UTF-8 text, position, telemetry, file, record
 voice     IMBE and Opus containers for recorded messages
 store     journal, partial transfers and inbox (SQLite)
 station   one station: queue + arq + store
-rawif     the raw-frame host interface proposed for the DM32, with a simulated radio
+rawif     the raw-frame host interface of the DM32, with a simulated radio
+rxsession receive only over a radio's raw frames: the host side of the Gateway, Studio and the tests
 sim       channel models and the simulated air between stations
-session   a thread around sim, for Studio and command line use"""
+session   a thread around sim, for the Gateway and Studio"""
 __version__ = "0.1.0"

@@ -13,11 +13,16 @@ import itertools
 import json
 import math
 import random
+import struct
+import time
 from pathlib import Path
 
 import numpy as np
 
-from . import arq, rawif
+from m17link import kiss
+from m17link.telemetry import devtel
+
+from . import arq, objects, rawif, voice
 from . import wire as W
 from .station import Station
 from .store import Store
@@ -191,3 +196,130 @@ class World:
 
 
 HANDHELD = arq.Limits(max_object=1024, max_partials=1, partial_ttl_s=120.0, remember=16)     # what hddata/c/m17l_hdmin.h has room for
+
+
+# ---- a radio that only receives ------------------------------------------------------------------------------------------
+class ListenRadio:
+    """SIMULATION of the laboratory firmware's receiving half on KISS port 3. It has no transmitter and says so.
+
+    write(bytes) goes to the computer. What it "hears" is made here (hear, hear_object), either at once or, with paced=True, in real time as
+    poll() is called. fault(bytes) -> bytes, if set, spoils single messages on the line."""
+    LAPSE_S = 30.0
+
+    def __init__(self, write, clock=time.monotonic, paced=False, simulated=False):
+        self.write, self.clock, self.paced = write, clock, paced
+        self.flags = rawif.CAP_SIMULATED if simulated else 0
+        self.decoder, self.fault, self.silent = kiss.Decoder(), None, False
+        self.session = 0
+        self.stats = {"messages": 0, "tx_refused": 0, "frames_not_sent": 0}
+        self.restart()
+
+    def restart(self):
+        self.t0, self.rid, self.asked, self.on, self.due = self.clock(), 0, -math.inf, False, []
+
+    def feed(self, data: bytes):
+        for f in self.decoder.feed(data):
+            if f.port == rawif.PORT and f.cmd == kiss.CMD_DATA:
+                self.message(f.payload)
+
+    def message(self, payload: bytes):
+        m = rawif.unpack(payload)
+        if m is None or self.silent:
+            return
+        op, b = m
+        self.stats["messages"] += 1
+        if op == rawif.HELLO:
+            self.asked = self.clock()
+            self._say(rawif.HELLO_REPLY, bytes([rawif.VERSION, self.flags, rawif.MAX_FRAMES, 4]))
+        elif op == rawif.RX_ENABLE and len(b) == 1:
+            self.asked, self.on = self.clock(), b[0] == 1
+        elif op in (rawif.TX_BEGIN, rawif.TX_COMMIT) and len(b) >= 2:
+            self.stats["tx_refused"] += 1
+            self._say(rawif.TX_STATE, b[:2] + struct.pack(">BBI", rawif.REFUSED, rawif.R_TX_OFF, self._ms()))
+
+    def _ms(self, ahead=0.0):
+        return int((self.clock() - self.t0 + ahead) * 1000) & 0xFFFFFFFF
+
+    def _say(self, op, body):
+        b = rawif.pack(op, body)
+        if self.fault:
+            b = self.fault(b)
+        if b:
+            self.write(b)
+
+    def poll(self):
+        now = self.clock()
+        while self.due and self.due[0][0] <= now:
+            _, op, body = self.due.pop(0)
+            if self.on and now - self.asked <= self.LAPSE_S:
+                self._say(op, body)
+            else:
+                self.stats["frames_not_sent"] += 1
+
+    def hear(self, frames, lost=(), at=0.0) -> float:
+        """One burst on the air, `at` seconds from now; frames in `lost` arrive as noise -> seconds on air."""
+        self.rid = self.rid + 1 & 0xFFFF
+        t = self.clock()
+        rng = np.random.default_rng(self.rid)
+        for i, f in enumerate(frames):
+            soft = rng.normal(0, 3, W.CODED_BITS) if i in lost else 5 * W.hard_llr(f.coded)
+            when = at + W.FRAME_S * (i + 1)
+            self.due.append((t + when if self.paced else t, rawif.RX_FRAME, struct.pack(">HBBIB", self.rid, i, f.kind, self._ms(when), 200) + rawif.soft_pack(soft)))
+        air = W.air_s(len(frames))
+        self.due.append((t + at + air if self.paced else t, rawif.RX_END, struct.pack(">HBI", self.rid, len(frames), self._ms(at + air))))
+        self.poll()
+        return air
+
+    def hear_object(self, src: int, dst: int, obj, mcs=3, lost=(), policy=arq.Policy()) -> str:
+        """A whole transfer by a real sender machine that never gets an answer -> how it ended THERE."""
+        self.session = self.session + 1 & 0xFFFF
+        s, at = arq.Sender(src, dst, obj.pack(), self.session, mcs, policy), max(0.0, self.due[-1][0] - self.clock() + 1) if self.due else 0.0
+        while (m := s.next(at)) is not None:
+            at += self.hear(W.encode(m), lost if isinstance(m, W.Data) else (), at) + Station.ANSWER_S + s.wait_s()
+        return s.state
+
+
+class ListenLink:
+    """The computer's end of a direct line to a ListenRadio: a transport for rxsession.RxSession."""
+    simulated = True
+
+    def __init__(self, clock=time.monotonic, paced=False):
+        self.on_read, self.broken = lambda b: None, False
+        self.radio = ListenRadio(lambda b: self.on_read(b), clock, paced)
+
+    def write(self, b):
+        if self.broken:
+            raise OSError("simulated cable unplugged")
+        self.radio.feed(b)
+
+
+EXAMPLES = ("text", "position", "telemetry", "file", "voice_imbe", "voice_opus")
+
+
+def example(kind: str, now: float = 0.0):
+    """An object for demonstrations: invented content, marked as an example wherever the kind has room for it."""
+    now = int(now)
+    if kind == "text":
+        return objects.text("שלום! הודעת HD לדוגמה (סימולציה) 73, 14:30. HD example message (simulation).", now)
+    if kind == "position":
+        return objects.position(32.0853, 34.7818, alt_m=21, fix_time=now or None, source="gps", fix_dimension=3, created=now)
+    if kind == "telemetry":
+        return objects.telemetry(devtel.DT1(role="handheld", battery_mv=7820, battery_pct=76, gps="fix_3d", satellites=9, uptime_s=5400), now)
+    if kind == "file":
+        return objects.file("example-simulation.txt", ("HD DATA example file (simulation).\nקובץ לדוגמה (סימולציה).\n" * 12).encode(), now)
+    if kind in ("voice_imbe", "voice_opus"):
+        return objects.voice_message(voice.encode(fake_speech(2.4), "imbe_4400" if kind == "voice_imbe" else "opus_8000", synthetic=True), now)
+    raise ValueError(f"unknown example {kind!r}: {', '.join(EXAMPLES)}")
+
+
+def fake_speech(seconds: float) -> np.ndarray:
+    """Something a speech codec accepts: a gliding buzz through two moving formants, in syllables. SYNTHETIC."""
+    t = np.arange(int(seconds * voice.RATE)) / voice.RATE
+    f0 = 120 + 20 * np.sin(2 * np.pi * .7 * t)
+    phase, x = 2 * np.pi * np.cumsum(f0) / voice.RATE, np.zeros(t.size)
+    f1, f2 = 500 + 200 * np.sin(2 * np.pi * 1.1 * t), 1500 + 400 * np.sin(2 * np.pi * .8 * t)
+    for k in range(1, 25):
+        f = k * f0
+        x += np.sin(k * phase) * (np.exp(-((f - f1) / 180) ** 2) + .5 * np.exp(-((f - f2) / 250) ** 2) + .02)
+    x *= np.clip(np.sin(2 * np.pi * 1.6 * t) + .5, 0, 1)
+    return (9000 * x / np.abs(x).max()).astype(np.int16)

@@ -26,6 +26,9 @@ from ..sim import bearing_deg, haversine_m
 from ..storage import Database
 
 
+HD_SOURCE = "hd-data"                # ``positions.source`` of an HD DATA position starts with this
+
+
 class LocationError(ValueError):
     pass
 
@@ -88,8 +91,9 @@ class LocationService:
         t = fix_time or f.rx_time
         if now - t > self.cfg.location.max_fix_age_s:
             self.counters["too_old"] += 1
-        key = f"{sid}:{round(t, 1)}:{lat:.6f}:{lon:.6f}"
-        last = self.current(sid, raw=True)
+        hd = str(loc.get("protocol") or "").startswith(HD_SOURCE)         # kept apart: it must not hide the same or an older M17 position
+        key = f"{'hd:' if hd else ''}{sid}:{round(t, 1)}:{lat:.6f}:{lon:.6f}"
+        last = self.current(sid, raw=True, hd=hd)
         ooo = bool(last and t < (last["fix_time"] or last["rx_time"]))
         if ooo:
             self.counters["out_of_order"] += 1
@@ -111,7 +115,7 @@ class LocationService:
         self.no_fix.pop(sid, None)
         pos = self.current(sid) if not ooo else None
         self.bus.publish("position.new", {"station_id": sid, "out_of_order": ooo, "position": pos or _pos(row, self)})
-        if pos and not ooo and now - t <= self.cfg.location.max_fix_age_s:
+        if pos and not ooo and now - t <= self.cfg.location.max_fix_age_s and not hd:
             for fn in self.hooks:
                 try:
                     fn(sid, pos)
@@ -120,9 +124,10 @@ class LocationService:
         return pos or _pos(row, self)
 
     # ---- queries --------------------------------------------------------------------------------------------
-    def current(self, sid: str, raw: bool = False) -> dict | None:
+    def current(self, sid: str, raw: bool = False, hd: bool = True) -> dict | None:
+        """``hd=False``: without positions that came by HD DATA (Telegram never gets those)."""
         r = self.db.one("SELECT * FROM positions WHERE station_id=? AND out_of_order=0 "
-                        "ORDER BY COALESCE(fix_time, rx_time) DESC LIMIT 1", (sid.upper(),))
+                        + ("" if hd else f"AND source NOT LIKE '{HD_SOURCE}%' ") + "ORDER BY COALESCE(fix_time, rx_time) DESC LIMIT 1", (sid.upper(),))
         if raw or r is None:
             return r
         return _pos(r, self)
@@ -136,10 +141,10 @@ class LocationService:
             return "stale"
         return "lost"
 
-    def all_current(self) -> list[dict]:
+    def all_current(self, hd: bool = True) -> list[dict]:
         out = []
         for st in self.stations.list():
-            p = self.current(st["id"])
+            p = self.current(st["id"], hd=hd)
             out.append({"station_id": st["id"], "callsign": st["callsign"], "display_name": st["display_name"],
                         "position": p, "status": p["status"] if p else "missing",
                         "no_fix_since": self.no_fix.get(st["id"]), "battery_pct": st.get("battery_pct"),

@@ -41,5 +41,6 @@ set +e
 BASE="http://127.0.0.1:$PORT" node "$HERE/tests.mjs"
 RC=$?
 set -e
+if [ $RC -eq 0 ] && [ -z "${ONLY:-}" ]; then PYTHON="$PY" node "$HERE/hddata.mjs"; RC=$?; fi     # starts its own simulated backends
 if [ $RC -ne 0 ]; then echo "== backend log (tail)"; tail -n 40 "$LOG"; fi
 exit $RC

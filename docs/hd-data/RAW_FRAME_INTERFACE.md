@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
 # HDRAW version 1: raw frames between a computer and a radio
 
-**PROPOSED. No firmware implements it.** Reference: `hddata/m17link_hd/rawif.py` (`RawHost` is the computer, `SimRadio` is the behaviour asked of a radio),
-tested in `tests/hddata/test_rawif.py`. Golden messages are in `hddata/vectors/hddata_v1.json`.
+**The receiving half is for the laboratory firmware; the sending half is PROPOSED and only simulated.** Reference: `hddata/m17link_hd/rawif.py` (`RawReceiver` and `RawHost`
+are the computer, `SimRadio` is the behaviour asked of a full radio) and `sim.ListenRadio` (a radio that only receives), tested in `tests/hddata/test_rawif.py` and `test_rxsession.py`. Golden messages are in `hddata/vectors/hddata_v1.json`.
 
 The radio modulates, demodulates and finds sync words. Coding, repeats and storage stay on the computer, so the protocol can change without new firmware.
 
@@ -27,7 +27,28 @@ message with a wrong CRC is dropped and counted. A firmware that offers this sho
 Frame kinds: 1 header, 2 data. TX states: 1 accepted, 2 on air, 3 done, 4 refused, 5 aborted, 6 expired. Reasons: 1 radio busy, 2 channel busy, 3 not armed, 4 burst damaged, 5 too long,
 6 no transmitter in this firmware, 7 the operator took over.
 
-## Rules for the radio
+## Receive only
+
+The radio has no transmitter for HD frames. It answers HELLO with flags 0, 90 frames and 4 soft bits, and **every TX_BEGIN and TX_COMMIT with TX_STATE *refused*, reason 6**.
+
+- **RX_ENABLE lapses 30 s after the last HELLO or RX_ENABLE.** The computer sends both every 10 s, so a crashed program leaves the serial line quiet.
+- Header frames are handed over even when their CRC would fail: the computer combines the copies.
+- `sequence` counts from the start of a reception, also over frames that got lost on the line. `radio ms` tells a restarted radio, whose reception ids begin again, from the one before.
+
+The computer side (`rxsession.RxSession`) takes any transport with `write` and `on_read`:
+
+| What happens | What it does |
+|---|---|
+| Radio never answers | asks 6 times, then once a minute; shows *no answer* |
+| Radio stops answering | *lost* after 35 s; goes on asking |
+| Other version, other soft format, or a simulated radio on a real line | *unsupported*; takes no frames |
+| RX_END lost | hands over the frames after 1 s of silence |
+| Message lost, repeated or damaged | dropped, counted; the error correction and the whole-object check decide |
+
+In the Gateway a tap takes the port-3 frames out of the byte stream before the M17 SDK sees it. All other bytes pass unchanged. The line rules still count HD frames as "the radio is sending", so the
+Gateway writes nothing during a reception. M17 messages that arrive during an HD reception are handled after it.
+
+## Rules for a radio that transmits
 
 1. **It keys only after COMMIT, and only if every byte arrived** and the CRC-32 fits. A slow or broken serial link can never leave a half burst or a stuck transmitter on air.
 2. A burst that did not start before its time limit is dropped as *expired*. Nothing is sent late.

@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Hand-off: HD DATA prototype
 
+> State of the prototype branch. What FP3 added since is in the [README](README.md) and the [roadmap](INTEGRATION_ROADMAP.md): web page, turn-taking, receive-only session.
+
 - **Branch:** `feature/hd-data-prototype`, from the research commit `95c59d7`. No PR; merging is the owner's decision.
 
 ## Done

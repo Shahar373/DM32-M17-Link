@@ -325,7 +325,7 @@ class TelegramService:
                 lines.append("Alerts: " + "; ".join(a["text"] for a in s["alerts"][:5]))
             self.enqueue(chat, "text", "\n".join(lines))
         elif cmd == "/stations":
-            rows = g.location.all_current()
+            rows = g.location.all_current(hd=False)
             if not rows:
                 self.enqueue(chat, "text", "No stations heard yet.")
                 return
@@ -441,7 +441,7 @@ class TelegramService:
 
     async def _cmd_location(self, chat, arg) -> None:
         loc = self.gw.location
-        rows = [r for r in loc.all_current() if not arg or r["callsign"] == arg.upper()]
+        rows = [r for r in loc.all_current(hd=False) if not arg or r["callsign"] == arg.upper()]
         if not rows:
             self.enqueue(chat, "text", "No such station.")
             return

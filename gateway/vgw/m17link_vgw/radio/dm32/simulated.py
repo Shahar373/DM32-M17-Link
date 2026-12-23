@@ -13,8 +13,11 @@ from . import Dm32SerialBackend
 
 class Dm32SimBackend(Dm32SerialBackend):
     def __init__(self, cfg, *, callsign: str | None = None, stations=("4X1ABC", "4X5DEF"), operator_auto: bool = True,
-                 report_channel: bool = True, seed: int = 7, firmware: dict | None = None):
-        """``firmware``: kwargs of ``simfixture.install`` (SIMULATION of PR #45's bits and the role echo); None = the plain Phase 10 radio."""
+                 report_channel: bool = True, seed: int = 7, firmware: dict | None = None,
+                 hdraw: bool | None = None):
+        """``hdraw``: the virtual radio has the HD DATA raw-frame interface (receive only); None = when ``[hddata] source = "dm32"`` asks for it.
+
+        ``firmware``: kwargs of ``simfixture.install`` (SIMULATION of PR #45's bits and the role echo); None = the plain Phase 10 radio."""
         from m17link.peer_sim import PeerTransport
         from m17link_gateway.simworld import SimWorld
         self.world = SimWorld(callsign or cfg.gateway.callsign, list(stations), seed=seed, gateway_operator_auto=operator_auto,
@@ -22,6 +25,9 @@ class Dm32SimBackend(Dm32SerialBackend):
         if firmware is not None:
             from .simfixture import install
             install(self.world.gateway_radio, **firmware)
+        self.hd_radio = None
+        if hdraw or (hdraw is None and cfg.hddata.enabled and cfg.hddata.source == "dm32"):
+            self.hd_radio = _hdraw(self.world.gateway_radio)
         super().__init__(cfg, transport_factory=lambda: PeerTransport(self.world.gateway_radio),
                          describe="simulation:peer_sim", device_simulated=True)
         self._tick_task: asyncio.Task | None = None
@@ -30,6 +36,9 @@ class Dm32SimBackend(Dm32SerialBackend):
         async def ticker():
             while True:
                 self.world.tick()
+                if self.hd_radio:
+                    with self.world.gateway_radio.medium.lock:
+                        self.hd_radio.poll()
                 await asyncio.sleep(0.02)
         self._tick_task = asyncio.get_running_loop().create_task(ticker())
         await super().start()
@@ -48,6 +57,8 @@ class Dm32SimBackend(Dm32SerialBackend):
         elif action == "radio_restart":
             self.world.restart_gateway_radio()                     # the radio rebooted: role and arming forgotten
             r.host_role = 0
+            if self.hd_radio:
+                self.hd_radio.restart()
         elif action == "role":
             r.device_role = int(value)                             # the operator's key press on the radio (0 handheld, 1 gateway, 2 PC)
         elif action == "device_mode":
@@ -66,6 +77,10 @@ class Dm32SimBackend(Dm32SerialBackend):
             if st is None:
                 raise ValueError("no field handheld is configured")
             st.send_location(float(parts[0]), float(parts[1]), int(float(parts[2])) if len(parts) == 3 else None)
+        elif action == "hd_silent":
+            if self.hd_radio is None:
+                raise ValueError("this simulated firmware has no raw-frame interface")
+            self.hd_radio.silent = bool(value)                     # the interface stops answering
         elif action == "poll_fast":
             self.DEVICE_POLL_S = max(0.2, float(value or 5.0))
         else:
@@ -82,3 +97,26 @@ class Dm32SimBackend(Dm32SerialBackend):
             self.adapter = self._make_adapter()
             self.adapter.next_wire = self.wire_start
             self.adapter.start()
+
+    def hd_receive(self, obj) -> None:
+        """SIMULATION: the configured partner sends this HD DATA object to us; the frames come over the cable at their real pace."""
+        from m17link import bearer
+        c = self.cfg
+        with self.world.gateway_radio.medium.lock:
+            self.hd_radio.hear_object(bearer.encode_callsign(c.hddata.partner), bearer.encode_callsign(c.gateway.callsign), obj)
+
+
+def _hdraw(radio):
+    """Port 3 of the virtual radio: the receive half of the laboratory firmware (no transmitter)."""
+    from m17link import kiss as K
+    from m17link_hd.sim import ListenRadio
+    hd = ListenRadio(lambda b: radio.out.append((radio.medium.clock() + radio.cfg.serial_latency_s, b)), paced=True)
+    base = radio._on_frame
+
+    def on_frame(f, now):  # noqa: ANN001
+        if f.port == 3 and f.cmd == K.CMD_DATA and radio.burst is None:
+            hd.message(f.payload)
+        else:
+            base(f, now)
+    radio._on_frame = on_frame
+    return hd

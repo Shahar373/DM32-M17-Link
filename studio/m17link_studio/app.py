@@ -228,7 +228,7 @@ class MainWindow(QtWidgets.QMainWindow):
         from . import quick_replies_view as QV
         self.quick = QV.QuickRepliesView()
         msg_tabs.addTab(self.quick, "Quick replies")
-        self.hddata = None                      # HD DATA prototype, simulation only; not part of an installed Studio
+        self.hddata = None                      # HD DATA prototype, simulated radios only; not part of an installed Studio
         from . import hddata_view as HD
         if HD.available():
             self.hddata = HD.HdDataView()
@@ -327,6 +327,8 @@ class MainWindow(QtWidgets.QMainWindow):
             self.tabs.setTabText(i, TAB_HE.get(title, title) if he else title)
         if self.hub is not None:
             self.hub.set_language(self.language)
+        if self.hddata is not None:
+            self.hddata.set_language(self.language)
 
     def toggle_theme(self):
         self.t = LIGHT if self.t is DARK else DARK

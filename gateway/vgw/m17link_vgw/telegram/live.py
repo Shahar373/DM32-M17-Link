@@ -83,7 +83,7 @@ class LiveLocationManager:
             return
         for st in self.stations.list():
             sid = st["id"]
-            pos = self.loc.current(sid)
+            pos = self.loc.current(sid, hd=False)               # an HD DATA position is never forwarded
             chats = self.tg.chats_for_station(sid, "location") if st["allow_location"] else []
             for e in self.db.all("SELECT * FROM live_locations WHERE station_id=? AND state='live'", (sid,)):
                 if e["chat_id"] not in chats:

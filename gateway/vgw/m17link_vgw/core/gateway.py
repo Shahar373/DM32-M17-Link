@@ -86,7 +86,7 @@ class Gateway:
         self.messages.reliable = self.reliable
         self.voice = VoiceService(cfg, self.db, self.bus, self.stations, self.scheduler)
         self.dataonly = DataOnlyService(cfg, self.bus)
-        self.hddata = HdDataService(cfg, self.bus, self.gate)     # simulation prototype, off by default
+        self.hddata = HdDataService(cfg, self.bus, self.gate, self)     # prototype, off by default
         self.location = LocationService(cfg, self.db, self.bus, self.stations)
         from ..rc23 import Rc23Receiver
         self.rc23 = Rc23Receiver(self)       # RC2.3 C3: v1 / D1 / DT1 from the SDR and DM32 receive paths
@@ -377,6 +377,7 @@ class Gateway:
                           "simulated": not b.physical, "rx_only": self.cfg.rx_only, "tx": self.gate.to_dict(),
                           "tx_check": self.scheduler.check().to_dict(),
                           "on_air": self.scheduler.tx_active.ref if self.scheduler.tx_active else None},
+                "hddata": {"enabled": self.cfg.hddata.enabled, "receive_only": self.hddata.receive_only},
                 "internet": {True: "online", False: "offline", None: "unknown"}[self.network.internet_ok],
                 "telegram": (self.telegram.state if self.telegram else "disabled"),
                 "telegram_simulated": bool(self.telegram and self.telegram.api.simulated),
