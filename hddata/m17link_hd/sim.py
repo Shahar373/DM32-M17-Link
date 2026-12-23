@@ -273,7 +273,7 @@ class ListenRadio:
     def hear_object(self, src: int, dst: int, obj, mcs=3, lost=(), policy=arq.Policy()) -> str:
         """A whole transfer by a real sender machine that never gets an answer -> how it ended THERE."""
         self.session = self.session + 1 & 0xFFFF
-        s, at = arq.Sender(src, dst, obj.pack(), self.session, mcs, policy), 0.0
+        s, at = arq.Sender(src, dst, obj.pack(), self.session, mcs, policy), max(0.0, self.due[-1][0] - self.clock() + 1) if self.due else 0.0
         while (m := s.next(at)) is not None:
             at += self.hear(W.encode(m), lost if isinstance(m, W.Data) else (), at) + Station.ANSWER_S + s.wait_s()
         return s.state

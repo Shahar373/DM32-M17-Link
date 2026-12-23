@@ -31,6 +31,11 @@ MEANING = {
 }
 
 
+def _title(o):
+    v = o.value()
+    return v["name"] if o.kind == objects.FILE else v["text"][:80] if o.kind == objects.TEXT else ""
+
+
 @dataclass
 class Job:
     id: int
@@ -188,7 +193,7 @@ class Station:
         total = s.total if s else W.frame_count(len(j.data), j.mcs)
         got = s.confirmed_frames if s else 0
         done = min(len(j.data), got * W.MCS[j.mcs])
-        return {"id": j.id, "object_id": j.obj.object_id, "peer": j.peer, "kind": j.obj.kind_name, "bytes": len(j.data), "mcs": j.mcs, "session": j.session,
+        return {"id": j.id, "object_id": j.obj.object_id, "peer": j.peer, "kind": j.obj.kind_name, "title": _title(j.obj), "bytes": len(j.data), "mcs": j.mcs, "session": j.session,
                 "state": j.state, "meaning": MEANING[j.state], "reason": s.reason if s else "", "blocked": j.blocked, "final": j.state in FINAL,
                 "frames": total, "confirmed": got, "bytes_confirmed": done, "percent": 100 * got // total,
                 "block": s.block + 1 if s else 0, "blocks": -(-total // W.WINDOW), "rate_bps": round(8 * done / j.air_s) if j.air_s else 0, "air_s": round(j.air_s, 2), "can_resume": j.state in (INTERRUPTED, UNKNOWN),

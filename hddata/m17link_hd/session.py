@@ -152,9 +152,10 @@ class SimSession(Session):
         return self._do(lambda: self.remote.send(self.station.me, obj))
 
     def set_link(self, name: str | None):
-        """strong, medium, weak or fading; None = nothing gets through."""
+        """strong, medium, weak or fading; None = nothing gets through; "refusing" = a strong path to a partner that takes nothing."""
         def f():
-            self.world.default = sim.Trace(-99.0) if name is None else sim.Trace(*sim.LINKS[name], seed=1)
+            self.remote.rx.accept = (lambda key, data: False) if name == "refusing" else self.remote._accept
+            self.world.default = sim.Trace(-99.0) if name is None else sim.Trace(*sim.LINKS["strong" if name == "refusing" else name], seed=1)
             self.link = name or "off"
         self._do(f)
 

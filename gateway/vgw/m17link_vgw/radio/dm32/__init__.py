@@ -97,6 +97,10 @@ class Dm32SerialBackend(RadioBackend):
         # Path A (docs/post-rc1/DM32_DIRECT_VOICE.md): forwarded M17 voice -> one voice message; read-only, off by default
         self.voice_rx = Dm32VoiceRx(self._voice_rx_deliver, idle_close_s=d.voice_idle_close_s, simulated=device_simulated)
         self.voice_rx_ignored = {"disabled": 0, "unsupported_firmware": 0}
+        self.hdraw = None                        # [hddata] source = "dm32": HD DATA raw frames on the same line, receive only
+        if cfg.hddata.enabled and cfg.hddata.source == "dm32":
+            from .hdraw import HdLink
+            self.hdraw = HdLink(device_simulated)
         self.session = SessionTracker(SessionPolicy(session_s=self.line.cfg.session_s,
                                                     arm_status_max_age_s=max(15.0, min(25.0, 1.5 * d.idle_status_interval_s))))
 
@@ -119,7 +123,7 @@ class Dm32SerialBackend(RadioBackend):
 
         def watched():
             self.watch = LineWatch(inner(), self.line.cfg)
-            return self.watch
+            return self.hdraw.tap(self.watch) if self.hdraw else self.watch
         a = RadioAdapter(self.cfg.gateway.callsign, watched, simulated=self.device_simulated, describe=desc,
                          reconnect_backoff=self.cfg.radio.reconnect_backoff_s,
                          status_interval=self.line.cfg.idle_interval_s)
@@ -527,6 +531,8 @@ class Dm32SerialBackend(RadioBackend):
                     self._events_step(now, d.may_write)
                     self._role_step(now, d.may_write)
                     self._device_step(now, d.may_write)
+                    if self.hdraw and a.connected and d.may_write and self.state != "tx" and not self._pending:
+                        self.hdraw.step(a.client)
             except Exception as e:  # noqa: BLE001
                 self._call(self.set_state, "error", f"{type(e).__name__}: {e}")
             self._stop.wait(0.02)

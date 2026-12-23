@@ -508,7 +508,7 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
     async def dataonly_cancel(ref: str, u=Depends(admin)):
         return gw.dataonly.cancel(ref)
 
-    # ---- HD DATA (simulation prototype, [hddata] enabled = false by default; docs/hd-data/README.md) ---------------------
+    # ---- HD DATA (prototype, [hddata] enabled = false by default; docs/hd-data/README.md) --------------------------------
     @app.get("/api/v1/hddata")
     async def hddata_list(_=Depends(viewer)):
         return await asyncio.to_thread(gw.hddata.snapshot)
@@ -540,6 +540,11 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
     @app.post("/api/v1/hddata/link/{name}")
     async def hddata_link(name: str, u=Depends(admin)):
         return await asyncio.to_thread(gw.hddata.set_link, name)
+
+    @app.post("/api/v1/hddata/sim/{kind}", status_code=201)
+    async def hddata_simulate(kind: Literal["text", "position", "telemetry", "file", "voice_imbe", "voice_opus"], u=Depends(admin)):
+        """SIMULATION: the simulated partner sends one example object to this gateway. 409 with a real radio."""
+        return await asyncio.to_thread(gw.hddata.simulate, kind)
 
     @app.get("/api/v1/hddata/received/{oid}/content")
     async def hddata_content(oid: int, _=Depends(viewer)):
