@@ -766,5 +766,40 @@ def lossy(seed=1):
     return dict(sent=sent) | res
 
 
+def fresh_radio():
+    """K19: nothing saved. A computer arms the radio (the operator accepts it), then tries to send and to switch things with every
+    control command. Then the same radio after its operator has switched TX inhibit off at its keys, as the control."""
+    out = {}
+    for name in ("fresh", "operator_enabled"):
+        x, y = two.Radio(A, fresh=True), two.Radio(B)
+        air = two.Air(x, y)
+        for r in (x, y):
+            r.mode(two.DATA)
+        air.run(2)
+        if name == "operator_enabled":
+            x.key(0)
+            x.inhibit(0)
+        h = Host(x, air)
+        armed = h.arm()
+        packets(h)
+        air.run(3)
+        h.burst(1, frames(2))
+        air.run(10)
+        for op in range(256):
+            h.op(op, b"\0")
+        air.run(2)
+        h.arm()
+        packets(h)
+        h.burst(2, frames(2, 2))
+        air.run(10)
+        x.ptt(1)
+        air.run(.5)
+        x.ptt(0)
+        air.run(1)
+        out[name] = dict(armed=armed, keyed=x.get("tx_calls"), states=[s for _, s, _ in h.states])
+        air.done()
+    return out
+
+
 if __name__ == "__main__":
     print("RESULT " + json.dumps(globals()[sys.argv[2]](*map(int, sys.argv[3:]))))

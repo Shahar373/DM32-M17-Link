@@ -142,3 +142,11 @@ def test_random_operation(go, seed):
     r = go("fuzz", seed)
     assert r["bad"] == [] and r["answered_twice"] == 0 and r["starts"] > 10
     assert r["works"]["burst"] == 1 and r["works"]["text"] == "delivered" and r["works"]["voice"] > 1000
+
+
+def test_a_new_radio_sends_nothing_a_computer_asks(go):
+    """K19, TX inhibit with nothing saved: no packet, burst or control command keys the radio. The same program keys it once the operator
+    has switched the inhibit off at the radio."""
+    r = go("fresh_radio")
+    assert r["fresh"]["keyed"] == 0 and "done" not in r["fresh"]["states"], r
+    assert r["operator_enabled"]["keyed"] > 0 and "done" in r["operator_enabled"]["states"], r
