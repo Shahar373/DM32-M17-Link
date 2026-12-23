@@ -18,8 +18,8 @@ diff --git a/config/features.mk b/config/features.mk
 index 7471206d..fc448b40 100644
 --- a/config/features.mk
 +++ b/config/features.mk
-@@ -861,6 +861,29 @@ ifeq ($(CONFIG_M17LINK_FP21),y)
-     $(error CONFIG_M17LINK_FP21=y keeps and shows the RC2.3 reporting: it needs CONFIG_M17LINK_RC23 and CONFIG_M17LINK_RC23_TX)
+@@ -887,6 +887,29 @@ ifeq ($(CONFIG_M17LINK_HD_BENCH),y)
+     $(error CONFIG_M17LINK_HD_BENCH=y needs CONFIG_M17LINK_HD_RX=y and CONFIG_DEBUGLINK=y)
    endif
  endif
 +# DM32-M17-Link FP3 resource study (overlay 2000, docs/fp3/RESOURCE_STUDY.md). None removes a function; each is off by default, and an image

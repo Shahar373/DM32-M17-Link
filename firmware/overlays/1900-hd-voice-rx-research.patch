@@ -1,6 +1,7 @@
 # DM32-M17-Link research (research/m17link-hd-voice-data/phase2): CONFIG_M17LINK_NO_TX_PATH takes the transmit code out of an
 # RX-only image; CONFIG_M17LINK_HD_RX receives experimental HD voice (firmware/rf_tree/core/m17hd) beside standard M17 in
-# such an image; CONFIG_M17LINK_HD_BENCH times it on the radio. All off by default: without them no image changes
+# such an image; CONFIG_M17LINK_HD_BENCH times it on the radio. All off by default: without them no image changes. The soft
+# modem's stale offset, which this overlay once cleared for HD alone, is overlay 1703's now (docs/fp3/HD_LAB.md)
 --- a/Makefile
 +++ b/Makefile
 @@ -145,6 +145,9 @@
@@ -114,55 +115,6 @@
  } air_mode_t;
  
  typedef struct {
---- a/core/air/air_softmodem.c
-+++ b/core/air/air_softmodem.c
-@@ -472,6 +472,22 @@
- 	}
- }
- 
-+#if CONFIG_M17LINK_HD_RX
-+// DM32-M17-Link research (overlay 1900): a chance sync at a low level and far off the middle is scaled up in commit(), its
-+// offset with it, to several times what search() accepts. The lock runs out and the average follows the input again, but
-+// such an offset stayed: the sign gate then sees one sign only and no sync is found until the signal's level steps. Three
-+// more sync words make that likelier (one M17 call in 400 at 46 dB-Hz was lost whole)
-+static void drop_wild_offset(air_softmodem_t *m)
-+{
-+	if (m->off <= OFF_MAX && m->off >= -OFF_MAX)
-+		return;
-+	m->off = 0;
-+	m->base = 0;
-+	if (m->short_gate)
-+		rebuild_short_signs(m);
-+}
-+#endif
-+
- SM_HOT static void flush(air_softmodem_t *m)
- {
- 	uint8_t hard[AIR_SOFTMODEM_CHUNK / 4];
-@@ -590,8 +606,12 @@
- 	if (m->locked) {
- 		unsigned spacing = sync_spacing(m->p);
- 
--		if (m->since_sync > (spacing ? 2 * spacing : 4800u) + 2 * AIR_SYNC_SYMS_MAX)
-+		if (m->since_sync > (spacing ? 2 * spacing : 4800u) + 2 * AIR_SYNC_SYMS_MAX) {
- 			m->locked = false;	// the syncs stopped coming: the averages follow the input again
-+#if CONFIG_M17LINK_HD_RX
-+			drop_wild_offset(m);
-+#endif
-+		}
- 	}
- 	if (m->n == AIR_SOFTMODEM_CHUNK)
- 		flush(m);
-@@ -1000,6 +1020,9 @@
- 				m->track_shift = m->fast_shift;
- 				m->track_n = 1u << m->fast_shift;
- 				m->locked = false;
-+#if CONFIG_M17LINK_HD_RX
-+				drop_wild_offset(m);
-+#endif
- 				m->gain = (((uint32_t)target << 26) / (uint32_t)m->env) / box;
- 			}
- 		}
 --- a/core/config.h
 +++ b/core/config.h
 @@ -380,6 +380,16 @@
