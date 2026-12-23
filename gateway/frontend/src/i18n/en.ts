@@ -117,6 +117,8 @@ export const en = {
   'radio.uninhibited': 'TX inhibit cleared',
   'radio.inhibitNote': 'Inhibit blocks every transmission in the gateway until cleared.',
   'radio.noDeviceInhibit': 'This radio has no device-level inhibit.', 'radio.armTitle': 'Arm the transmitter?',
+  'radio.freqConfig': 'From the configuration. The radio does not report its channel: check it on the radio.',
+  'radio.armDm32': 'This is a PHYSICAL radio. Arming lets the gateway key its transmitter on the channel that is selected on the radio, whatever the configuration says. Check the channel and the power on the radio, that you are licensed, and that the antenna or a dummy load is connected.',
   'radio.armPhysical': 'This is a PHYSICAL radio. Arming lets the gateway key a real transmitter on the configured frequency. Make sure you are licensed, the antenna is connected and the frequency is correct.',
   'radio.armSim': 'Simulated radio: nothing is transmitted on air.',
   'radio.armBody': 'Arming expires automatically (about {m} min). Queued messages may be transmitted as soon as TX is armed.',

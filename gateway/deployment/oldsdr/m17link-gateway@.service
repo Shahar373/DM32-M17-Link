@@ -15,8 +15,8 @@ NotifyAccess=all
 WorkingDirectory=%h/m17link/gateway-current
 Environment=M17LINK_VGW_VENDOR=%h/m17link/gateway-current/vendor
 Environment=M17LINK_LIB=%h/m17link/gateway-current/lib/libm17link.so
-# optional: M17LINK_HD_MBE=/path/to/the/IMBE/library that you built. No Telegram token belongs here
-EnvironmentFile=-%h/m17link/gateway.env
+# "m17gw activate" makes this file, empty. For example M17LINK_HD_MBE=/path/to/the/IMBE/library that you built. No Telegram token belongs here
+EnvironmentFile=%h/m17link/gateway.env
 ExecStart=%h/m17link/gateway-current/venv/bin/python -m m17link_vgw run --config %h/m17link/%i-gateway.toml --static %h/m17link/gateway-current/web
 KillSignal=SIGINT
 TimeoutStartSec=60
@@ -25,7 +25,7 @@ Restart=on-failure
 RestartSec=10
 WatchdogSec=60
 NoNewPrivileges=true
-UMask=0077
+UMask=0027
 MemoryMax=1500M
 
 [Install]

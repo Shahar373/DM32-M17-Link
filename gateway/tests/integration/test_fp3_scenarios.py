@@ -127,7 +127,7 @@ def test_a_telegram_text_reaches_the_radio_only_when_allowed(dm32):
         assert c.post("/api/v1/radio/arm").status_code == 200
         wait_until(lambda: heard() == ["לפני האישור"], what="the handheld", timeout=30)
         assert other() == [] and len(rows(c, "out")) == 1 and "מאדם זר" not in repr(rows(c, "out"))
-        assert rows(c, "out")[0]["state"] in ("TRANSMITTED", "ACKNOWLEDGED")
+        wait_until(lambda: rows(c, "out")[0]["state"] in ("TRANSMITTED", "ACKNOWLEDGED"), what="the radio's report of the end", timeout=10)
 
 
 def test_position_and_telemetry_are_independent(make_cfg):

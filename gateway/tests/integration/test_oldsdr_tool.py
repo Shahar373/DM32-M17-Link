@@ -79,7 +79,6 @@ class Home:
     def tool(self, *a, code=0, **env):
         e = os.environ | {"HOME": str(self.path), "PATH": f"{self.path}/bin:{os.environ['PATH']}", "M17GW_TEST": "1",
                           "M17GW_SERIAL_GLOB": str(self.path / "serial/*")} | env
-        e.pop("M17GW_HOME", None)
         r = subprocess.run([sys.executable, str(TOOL), *map(str, a)], capture_output=True, text=True, env=e, timeout=300)
         assert code is None or r.returncode == code, r.stdout + r.stderr
         return r.stdout + r.stderr

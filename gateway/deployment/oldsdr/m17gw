@@ -11,7 +11,7 @@
   m17gw status | health | logs | backup | serial
   m17gw sdr release | reclaim        free the RSP1B for another program, and take it back
 
-Everything lives in ~/m17link (M17GW_HOME). The existing service m17link-rsp1b-rx.service, its program, configuration, database, recordings,
+Everything lives in ~/m17link. The existing service m17link-rsp1b-rx.service, its program, configuration, database, recordings,
 Telegram files and Tailscale are never edited. Profiles: rsp1b, dm32, dual, sim -> ~/m17link/PROFILE-gateway.toml."""
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 HOME = Path(os.environ.get("HOME", "~")).expanduser()
-BASE = Path(os.environ.get("M17GW_HOME", HOME / "m17link"))
+BASE = HOME / "m17link"                  # the systemd unit names the same folder
 UNITS = HOME / ".config/systemd/user"
 RELEASES, CURRENT, STATE, BACKUPS = BASE / "releases", BASE / "gateway-current", BASE / "gateway-state.json", BASE / "backups"
 PROFILES = {"rsp1b": "oldsdr-rsp1b-rx", "dm32": "oldsdr-dm32-gateway", "dual": "oldsdr-dual-monitor", "sim": "oldsdr-simulator"}
@@ -188,7 +188,7 @@ def preflight(profile: str | None) -> None:
         f = ctypes.util.find_library(lib)
         out("OK" if f else "WARN", f"{lib}: {f or f'missing: sudo apt install {pkg} (needed for {why})'}")
     mbe = os.environ.get("M17LINK_HD_MBE") or next((x.split("=", 1)[1] for x in read_env() if x.startswith("M17LINK_HD_MBE=")), "")
-    out("OK" if mbe and os.path.exists(mbe) else "WARN", f"IMBE library: {mbe}" if mbe else "IMBE library: none. HD LIVE calls are kept but cannot be played (docs: ADVANCED, IMBE)")
+    out("OK" if mbe and os.path.exists(mbe) else "WARN", f"IMBE library: {mbe}" if mbe else "IMBE library: none. HD LIVE calls are kept but cannot be played (docs/fp3-gateway/INSTALL_HE.md, section 8)")
     soapy = run(sys.executable, "-c", "import SoapySDR; print(SoapySDR.getAPIVersion())")
     out("OK" if soapy.returncode == 0 else "WARN", f"SoapySDR for this Python: {soapy.stdout.strip() or 'missing: needed for the RSP1B (python3-soapysdr)'}")
     free = shutil.disk_usage(BASE if BASE.exists() else HOME).free / 1e9
@@ -434,6 +434,8 @@ def activate(name: str, profile: str, start: bool) -> None:
     if not (state().get("before") and release_name() == name and state()["before"].get("profile") == profile and running == [unit_of(profile)]):
         save_state(before=before)
     UNITS.mkdir(parents=True, exist_ok=True)
+    if not (BASE / "gateway.env").exists():
+        (BASE / "gateway.env").touch(mode=0o600)
     shutil.copy2(rel / "deployment/oldsdr/m17link-gateway@.service", UNITS / "m17link-gateway@.service")
     point(name)
     sd("daemon-reload")

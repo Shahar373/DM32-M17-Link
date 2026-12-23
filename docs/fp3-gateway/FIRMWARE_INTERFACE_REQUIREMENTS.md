@@ -15,6 +15,7 @@ Nothing here was changed in `firmware/`, `host/kiss/` or `hddata/`. Everything b
 | R4 | `GET_STATUS` during an HD burst: `on_air`, and who keyed | firmware | telling the operator's PTT from our own burst | uses TX_STATE for its own bursts and `on_air` for the rest |
 | R5 | Capability bit 16 (`M17L_CAP_HDRAW`) agreed and final | firmware | nothing | does not rely on it; HELLO decides |
 | R6 | A HELLO_REPLY whenever TX or arming flags change | firmware | quicker display | sees a change within 10 s (its next HELLO) |
+| R7 | The selected channel in `GET_STATUS`: RX and TX frequency in Hz, CAN | firmware | noticing that somebody changed the channel, and refusing to transmit then | shows the configured frequency and says that the radio does not report its own |
 
 ## R1: the transmit half, as the gateway uses it
 

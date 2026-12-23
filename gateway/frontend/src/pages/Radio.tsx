@@ -69,7 +69,8 @@ export default function Radio() {
               <div className="mb-2 flex items-center gap-2 text-[15px] font-semibold"><Dot tone={radioTone(d.health.state)} />{t(stateKey) === stateKey ? d.health.state : t(stateKey)}</div>
               <dl className="kv">
                 <dt>{t('radio.since')}</dt><dd>{fmtTime(d.health.since, locale)} <span className="text-faint">({fmtAgo(d.health.since, t)})</span></dd>
-                <dt>{t('radio.frequency')}</dt><dd><Ltr className="font-mono">{fmtFreq(d.health.config?.frequency_hz ?? d.frequency_hz)}</Ltr></dd>
+                <dt>{t('radio.frequency')}</dt><dd><Ltr className="font-mono">{fmtFreq(d.health.config?.frequency_hz ?? d.frequency_hz)}</Ltr>
+                  {d.configured_backend === 'dm32' && <span className="block text-xs text-faint" data-testid="freq-from-config">{t('radio.freqConfig')}</span>}</dd>
                 {d.can != null && <><dt>CAN</dt><dd><Ltr>{d.can}</Ltr></dd></>}
                 {cap('channel_occupancy') && <><dt>{t('radio.channel')}</dt><dd data-cap="channel_occupancy">{d.health.channel_busy == null ? '—' : d.health.channel_busy ? <Chip tone="warn">{t('radio.busy')}</Chip> : <Chip tone="ok">{t('radio.clear')}</Chip>}</dd></>}
                 <dt>{t('radio.lastError')}</dt><dd className={d.health.last_error ? 'text-bad' : 'text-faint'}><bdi>{d.health.last_error || t('c.none')}</bdi></dd>
@@ -171,7 +172,7 @@ export default function Radio() {
         onCancel={() => setConfirmArm(false)}
         onConfirm={() => { setConfirmArm(false); run(() => api.post('/radio/arm').then(after), 'radio.armed'); }}
         body={<>
-          {d?.physical ? <p className="rounded border border-bad/50 bg-bad/10 p-2 font-semibold text-bad" data-testid="arm-physical-warning">{t('radio.armPhysical')}</p>
+          {d?.physical ? <p className="rounded border border-bad/50 bg-bad/10 p-2 font-semibold text-bad" data-testid="arm-physical-warning">{t(d.configured_backend === 'dm32' ? 'radio.armDm32' : 'radio.armPhysical')}</p>
             : <p className="rounded border border-sim/50 bg-sim/10 p-2 text-sim">{t('radio.armSim')}</p>}
           <p>{t('radio.armBody', { m: Math.round(((lv.status?.radio.tx.arm_remaining_s ?? 0) || 600) / 60) })}</p>
         </>} />

@@ -60,6 +60,9 @@ Generated from `m17link_vgw/api/__init__.py`. "role" is the minimum role.
 | POST | `/api/v1/radio/reconnect` | admin |  |
 | POST | `/api/v1/radio/config` | admin |  |
 | POST | `/api/v1/radio/queue/{ref}/cancel` | admin |  |
+| GET | `/api/v1/radio/receivers` | viewer | the main receiver, the RSP1B beside it, and what each of them heard |
+| POST | `/api/v1/radio/rsp1b/{release\|reclaim}` | admin | lend the RSP1B to another program, and take it back. The DM32 goes on |
+| GET | `/api/v1/protocols` | viewer | the five protocols, receive and transmit: `ready`, `simulated`, `off` or `no`, with the reason |
 | GET | `/api/v1/stations` | viewer |  |
 | GET | `/api/v1/stations/{sid}` | viewer |  |
 | PATCH | `/api/v1/stations/{sid}` | admin |  |
@@ -71,11 +74,15 @@ Generated from `m17link_vgw/api/__init__.py`. "role" is the minimum role.
 | POST | `/api/v1/messages/{mid}/cancel` | admin |  |
 | POST | `/api/v1/messages/{mid}/confirm-sent` | admin |  |
 | POST | `/api/v1/messages/release` | admin |  |
+| GET | `/api/v1/messages/export` | viewer | `format=csv`, `json` or `txt`; the same filters as the list; at most 50,000 |
 | GET | `/api/v1/quick-messages` | viewer |  |
 | GET | `/api/v1/voice` | viewer |  |
 | POST | `/api/v1/voice` | admin |  |
 | GET | `/api/v1/voice/{vid}/audio` | viewer |  |
 | POST | `/api/v1/voice/{vid}/cancel` | admin |  |
+| GET | `/api/v1/audio` | viewer | which codecs are here, whether live push-to-talk is possible, and why not |
+| WS | `/api/v1/audio/live` | viewer | calls while they are received: JSON `start`, `problem`, `end`; binary = call id, lost flag, 320 samples (s16le, 8 kHz, 40 ms) |
+| WS | `/api/v1/audio/ptt` | admin | push-to-talk. Simulator only; every real radio refuses it |
 | POST | `/api/v1/voice/{vid}/retry` | admin |  |
 | GET | `/api/v1/hddata` | viewer | HD DATA prototype: state, transfers, received objects; see below |
 | POST | `/api/v1/hddata/text`, `/position`, `/telemetry` | admin | JSON; returns `{id, bytes}` |
@@ -96,7 +103,7 @@ Generated from `m17link_vgw/api/__init__.py`. "role" is the minimum role.
 | GET | `/api/v1/network` | viewer |  |
 | GET | `/api/v1/system` | viewer |  |
 | GET | `/api/v1/diagnostics` | viewer |  |
-| GET | `/api/v1/diagnostics/export` | viewer | A ZIP for support: configuration (no secrets), counters, recent events, metrics. Redacted twice. |
+| GET | `/api/v1/diagnostics/export` | viewer | A ZIP for support: configuration (no secrets), counters, recent events, metrics. Redacted twice. `location=remove` also takes out coordinates |
 | GET | `/api/v1/settings` | viewer |  |
 | POST | `/api/v1/settings` | admin |  |
 | GET | `/api/v1/settings/backup` | admin | Non-secret configuration as TOML-equivalent JSON, plus station names and permissions. |
@@ -229,6 +236,7 @@ counted. The client should then reload state over REST.
 | `position.new` | a new position (current or history) was stored |
 | `voice.new` | a voice message was created or received |
 | `voice.state` | a voice message changed state |
+| `audio.live` | a call that can be heard live started or ended |
 | `hddata.update` | an HD DATA transfer changed or an object arrived (prototype) |
 | `telegram.state` | Telegram connectivity changed |
 | `network.state` | Internet / interface state changed |
