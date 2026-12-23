@@ -223,9 +223,8 @@ static void hal_hdraw(void *ctx, const uint8_t *payload, size_t len)
 {
     m17l_port_t *p = ctx;
 #if M17L_TX_WITHDRAW
-    /* HDRAW has no numbers: its messages keep a permission alive, and never bring one back (M17_TNC_QUIET_HD_MS) */
-    if (m17_tnc_present(&p->tnc, M17_TNC_QUIET_HD_MS)) p->tnc.seen_ms = now(p);
-    else if (len && (payload[0] == M17L_HDRAW_BEGIN || payload[0] == M17L_HDRAW_VOICE)) m17_tnc_disarm(&p->tnc);
+    /* HDRAW has no numbers: its messages say that somebody is there, and prove nothing (m17_tnc_asked) */
+    if (m17_tnc_present(&p->tnc, M17_TNC_PRESENT_MS)) p->tnc.seen_ms = now(p);
 #endif
     p->ops.hdraw_feed(p->ops.ctx, payload, len);
 }
@@ -708,7 +707,7 @@ void m17l_port_poll(m17l_port_t *p)
 #if M17L_TX_WITHDRAW
     /* the computer keeps silent while the radio hands a call over: that silence says nothing about it */
     if (host_must_wait(p)) {
-        if (m17_tnc_present(&p->tnc, M17_TNC_QUIET_HD_MS)) p->tnc.seen_ms = t;
+        if (m17_tnc_present(&p->tnc, M17_TNC_PRESENT_MS)) p->tnc.seen_ms = t;
         p->own_ms = t;
     }
 #endif
@@ -762,6 +761,17 @@ void m17l_port_disarm(m17l_port_t *p)
 
 void m17l_port_abort(m17l_port_t *p) { m17_tnc_abort(&p->tnc); }
 bool m17l_port_armed(const m17l_port_t *p) { return p->tnc.armed; }
+#if M17L_TX_WITHDRAW
+uint32_t m17l_port_given_ms(const m17l_port_t *p)
+{
+#if M17L_RX_HOLD
+    return p->rx_seen_ms;
+#else
+    (void)p;
+    return 0;
+#endif
+}
+#endif
 #if M17L_GW_META
 uint8_t m17l_port_host_role(const m17l_port_t *p) { return p->session ? p->tnc.host_role : M17L_ROLE_NONE; }
 #if M17L_TX_WITHDRAW

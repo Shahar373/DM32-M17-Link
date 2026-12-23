@@ -138,7 +138,7 @@ static void live_begin(const uint8_t *b, uint32_t now)
 	v.end_state = 0;
 	v.tell_accepted = v.tell_air = false;
 	uint8_t why = b[14] != M17HD_CODEC_IMBE ? R_CODEC : !e.live || e.generation == 0 ? R_MODE : !e.armed ? R_NOT_ARMED :
-		      e.inhibit ? R_CHECK : src != 0 && src != e.own ? R_SOURCE : tx.phase != NOTHING ? R_BUSY : R_NONE;
+		      e.inhibit ? R_CHECK : !e.asked ? R_NOT_ASKED : src != 0 && src != e.own ? R_SOURCE : tx.phase != NOTHING ? R_BUSY : R_NONE;
 
 	if (why == R_NONE) {
 		v.serial = radio_req_m17_hd_live(e.generation, be48(b + 2));
@@ -288,7 +288,7 @@ static size_t live_next(uint8_t *m, uint32_t now)
 	size_t k = v.rx ? m17hd_voice_tap_take(m, now) : 0;
 
 	if (k != 0)
-		v.rx_ms = now;
+		given = v.rx_ms = now;
 	return k;
 }
 

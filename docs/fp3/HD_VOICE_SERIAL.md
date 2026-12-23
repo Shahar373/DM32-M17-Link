@@ -62,6 +62,7 @@ Accept longer bodies: later revisions append. Addresses are M17's 48-bit callsig
 | 13 | the audio came too late |
 | 14 | the source is not this radio's callsign |
 | 15 | another codec |
+| 16 | no control request with the next number in the 0.8 s before ([contract](HOST_CONTRACT.md#permission-to-transmit)) |
 
 1. **The permission is the existing one**: armed on the radio's own keys, no TX inhibit, a channel that may transmit. HD LIVE must be the radio's mode, chosen by its operator, else reason 10.
 2. After 4 units the radio asks for the channel, with the same listen-before-talk as a message. Not clear within **0.9 s**: refused, reason 2. Speech is never kept and sent later.

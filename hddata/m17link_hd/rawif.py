@@ -30,9 +30,10 @@ ACCEPTED, ON_AIR, DONE, REFUSED, ABORTED, EXPIRED = range(1, 7)           # TX_S
 TX_NAMES = {ACCEPTED: "accepted", ON_AIR: "on_air", DONE: "done", REFUSED: "refused", ABORTED: "aborted", EXPIRED: "expired"}
 FINAL = {DONE, REFUSED, ABORTED, EXPIRED}
 R_OK, R_BUSY, R_CHANNEL, R_NOT_ARMED, R_DAMAGED, R_TOO_LONG, R_TX_OFF, R_OPERATOR, R_SESSION, R_CHECK, R_MODE, R_TIMEOUT, R_FAILED = range(13)
+R_NOT_ASKED = 16                                                          # 13-15: liveif.py
 REASONS = {R_OK: "", R_BUSY: "radio_busy", R_CHANNEL: "channel_busy", R_NOT_ARMED: "not_armed", R_DAMAGED: "burst_damaged", R_TOO_LONG: "too_long",
            R_TX_OFF: "tx_not_in_this_firmware", R_OPERATOR: "operator_took_over", R_SESSION: "host_session_lost", R_CHECK: "tx_inhibited", R_MODE: "hd_data_off",
-           R_TIMEOUT: "time_out", R_FAILED: "transmitter_failed"}
+           R_TIMEOUT: "time_out", R_FAILED: "transmitter_failed", R_NOT_ASKED: "status_not_asked"}
 MAX_FRAMES = W.WINDOW + 2                                                 # of the protocol. A radio's own limit is in its HELLO: 64 in m17link-fp3-full
 STATUS_FLAGS = ("armed", "inhibit", "running", "channel_busy", "waiting", "on_air")
 MODES = ("standard", "hd_live", "hd_data")
@@ -156,9 +157,17 @@ class RawReceiver:
             self.on_rx([rx[i] for i in sorted(rx)], self._rx_t)
 
 
+def ask_status(transport):
+    ask = getattr(transport, "ask_status", None)
+    if ask:
+        ask()
+
+
 class RawHost(RawReceiver):
     """Both halves. transport also has `simulated` (bool). on_tx(burst id, state, reason, radio seconds); on_status(status_unpack's result).
 
+    transport.ask_status(), if it has one, writes a GET_STATUS control request with the next number and does not wait: a radio takes a burst only
+    within 0.8 s of one (contract revision 4), so it is called right before each. Without it the caller has to have asked.
     ABORTED may have been on air: treat it as sent. A burst without any final state: ask with status(), and if that does not name it, the same.
     first_burst: the first id is the one after it. Random by default: a radio does not send the id it ended last with the same content again."""
 
@@ -190,6 +199,7 @@ class RawHost(RawReceiver):
         out = [pack(TX_BEGIN, b + struct.pack(">BIH", len(frames), zlib.crc32(_frames_bytes(frames)), expires_ms))]
         for i in range(0, len(frames), FRAMES_PER_WRITE):
             out.append(pack(TX_DATA, b + bytes([i]) + _frames_bytes(frames[i:i + FRAMES_PER_WRITE])))
+        ask_status(self.transport)
         self.transport.write(b"".join(out) + pack(TX_COMMIT, b))
         self.stats["tx_bursts"] += 1
         return self.burst

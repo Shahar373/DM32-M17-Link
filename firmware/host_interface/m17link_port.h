@@ -30,8 +30,6 @@ extern "C" {
 #define M17L_OUT_BYTES 1800u           /* one escaped port-1 frame of the largest packet: 2 * 861 + 2 with the event id */
 #define M17L_SESSION_MS 30000u         /* RX goes to the host only this long after its last valid KISS frame */
 #define M17L_OWNER_MS 12000u           /* a gateway host silent for longer does not own the receipts: the radio answers again */
-#define M17L_HDRAW_BEGIN 0x02u         /* HDRAW TX_BEGIN and V_BEGIN: the requests that lead to a transmission */
-#define M17L_HDRAW_VOICE 0x12u
 #define M17L_TRUST_MAX_ERRS 18         /* stream frames with more Viterbi corrections are not forwarded */
 #define M17L_PACKET_MAX 823u           /* type byte + data, CRC excluded (spec 2.2.0: 33 frames x 25 - 2) */
 
@@ -231,6 +229,9 @@ void m17l_port_confirm(m17l_port_t *p, bool allow);
 void m17l_port_disarm(m17l_port_t *p);
 void m17l_port_abort(m17l_port_t *p);          /* m17_tnc_abort: the stream or its drain stops, TX stays armed */
 bool m17l_port_armed(const m17l_port_t *p);
+#if M17L_TX_WITHDRAW
+uint32_t m17l_port_given_ms(const m17l_port_t *p);   /* when a reception was last handed to the host (0: never). Any task */
+#endif
 #if M17L_GW_META
 uint8_t m17l_port_host_role(const m17l_port_t *p);   /* M17L_ROLE_*: what the host declared (UI: "GW") */
 #if M17L_TX_WITHDRAW

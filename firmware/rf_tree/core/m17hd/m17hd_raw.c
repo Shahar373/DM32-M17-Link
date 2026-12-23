@@ -18,7 +18,8 @@ enum { HELLO = 1, TX_BEGIN, TX_DATA, TX_COMMIT, TX_ABORT, RX_ENABLE, HELLO_REPLY
 #if CONFIG_M17LINK_HD_TX
 enum { STATUS_GET = 7, STATUS = 0x93 };
 enum { ACCEPTED = 1, ON_AIR, DONE, REFUSED, ABORTED, EXPIRED };
-enum { R_NONE, R_BUSY, R_CHANNEL, R_NOT_ARMED, R_DAMAGED, R_TOO_LONG, NO_TRANSMITTER, R_OPERATOR, R_SESSION, R_CHECK, R_MODE, R_TIMEOUT, R_FAILED };
+enum { R_NONE, R_BUSY, R_CHANNEL, R_NOT_ARMED, R_DAMAGED, R_TOO_LONG, NO_TRANSMITTER, R_OPERATOR, R_SESSION, R_CHECK, R_MODE, R_TIMEOUT, R_FAILED,
+       R_NOT_ASKED = 16 };	// 13-15: m17hd_live.inc
 #define FRAMES_MAX	M17HD_RAW_BURST
 #define UNIT		(1u + M17HD_PAY_BITS / 8u)	// kind and coded bytes
 #else
@@ -36,6 +37,9 @@ static uint16_t ref[REFUSALS];		// bursts to be refused
 static uint8_t ref_state[REFUSALS], ref_why[REFUSALS];
 #endif
 static uint32_t lease;
+#if CONFIG_M17LINK_HD_TX
+static volatile uint32_t given;	// received frames were last handed to the computer
+#endif
 static m17hd_raw_stats_t st;
 
 static void renew(uint32_t now) { lease = now; }
@@ -192,7 +196,7 @@ static void begin(const uint8_t *b, uint32_t now)
 	tx.crc = crc;
 	tx.until = now + (valid < M17HD_RAW_VALID_MS ? valid : M17HD_RAW_VALID_MS);
 	uint8_t why = tx.n == 0 || tx.n > FRAMES_MAX ? R_TOO_LONG : live_busy() ? R_BUSY : !e.running || e.generation == 0 ? R_MODE :
-		      !e.armed ? R_NOT_ARMED : e.inhibit ? R_CHECK : R_NONE;
+		      !e.armed ? R_NOT_ARMED : e.inhibit ? R_CHECK : !e.asked ? R_NOT_ASKED : R_NONE;
 
 	if (why != R_NONE)
 		end(REFUSED, why);
@@ -470,10 +474,25 @@ size_t m17hd_raw_next(uint8_t *out, size_t max, uint32_t now)
 #endif
 	unsigned n = st.on ? m17hd_data_raw_take(m, M17HD_RAW_BODY) : 0;
 
+#if CONFIG_M17LINK_HD_TX
+	if (n != 0)
+		given = now;
+#endif
 	return n != 0 ? pack(m, n, out, max) : 0;
 }
 
 #if CONFIG_M17LINK_HD_TX
+uint32_t m17hd_raw_given_ms(void) { return given; }
+
+bool m17hd_raw_owns(uint64_t serial)
+{
+#if CONFIG_M17LINK_HD_SERIAL
+	if (v.phase == V_IN_SLOT && (uint32_t)v.serial == (uint32_t)serial)
+		return true;
+#endif
+	return tx.phase == IN_SLOT && (uint32_t)tx.serial == (uint32_t)serial;
+}
+
 void m17hd_raw_abort(void)
 {
 	if (tx.phase != NOTHING)

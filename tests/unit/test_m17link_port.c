@@ -480,9 +480,9 @@ static void test_withdraw(void)
     ctl_seq(M17L_OP_ABORT, 4);
     CHECK(withdraws == 2 && P.tnc.packet_result == M17_TNC_RESULT_PACKET_QUEUED);
     /* the same program: in sequence, also over the wrap and with requests lost */
-    ctl_seq(M17L_OP_GET_INFO, 5); ctl_seq(M17L_OP_GET_INFO, 13);
+    ctl_seq(M17L_OP_GET_INFO, 5); ctl_seq(M17L_OP_GET_STATUS, 13);
     CHECK(m17l_port_armed(&P));
-    ctl_seq(M17L_OP_PING, 254); ctl_seq(M17L_OP_GET_INFO, 1);
+    ctl_seq(M17L_OP_PING, 15); ctl_seq(M17L_OP_PING, 16); P.tnc.ctl_seq = 253; ctl_seq(M17L_OP_PING, 254); ctl_seq(M17L_OP_GET_STATUS, 1);
     CHECK(m17l_port_armed(&P));
     /* another one: from its beginning, the same number again, or a jump. It has to ask, and a question of the first is gone */
     static const uint8_t from[] = {40, 1, 200}, to[] = {1, 1, 220};
@@ -557,18 +557,23 @@ static void test_presence(void)
     make_lsf(sl, 0xFFFFFFFFFFFFull, R.own, 0, 0); sl[13] = (uint8_t)((sl[13] & 0x80) | 0x03);
     { uint16_t c = m17kiss_crc16(sl, 28); sl[28] = (uint8_t)(c >> 8); sl[29] = (uint8_t)c; }
     /* after ms of silence, a request `step` further (0: none), then a packet: does the radio take it? */
-    static const struct { uint32_t ms; uint8_t step; bool sent; } CASES[] = {
-        {M17_TNC_QUIET_MS, 0, true}, {M17_TNC_QUIET_MS + 1, 0, false}, {M17_TNC_QUIET_MS + 1, 1, true}, {M17_TNC_QUIET_MS + 1, 2, false},
-        {M17_TNC_QUIET_MS, 8, true}, {M17_TNC_QUIET_MS + 1, 8, false}, {25000, 1, true},
+    static const struct { uint32_t ms; uint8_t step, op; bool sent, armed; } CASES[] = {
+        {M17_TNC_ASKED_MS, 0, 0, true, true}, {M17_TNC_ASKED_MS + 1, 0, 0, false, true}, {25000, 1, M17L_OP_GET_STATUS, true, true},
+        /* requests were lost: allowed, and no proof */
+        {M17_TNC_QUIET_MS, 8, M17L_OP_GET_STATUS, false, true}, {M17_TNC_QUIET_MS, 9, M17L_OP_GET_STATUS, false, false},
+        {M17_TNC_QUIET_MS + 1, 2, M17L_OP_GET_STATUS, false, false}, {M17_TNC_QUIET_MS + 1, 255, M17L_OP_PING, false, false},
+        /* a program that starts */
+        {1000, 3, M17L_OP_GET_INFO, false, false}, {1000, 1, M17L_OP_GET_INFO, true, true},
     };
     for (size_t i = 0; i < sizeof CASES / sizeof *CASES; i++) {
         m17l_port_init(&P, &OPS_W, &cfg);
         ctl_seq(M17L_OP_GET_INFO, 1); yes();
         R.now += CASES[i].ms; m17l_port_poll(&P);
-        if (CASES[i].step) ctl_seq(M17L_OP_GET_STATUS, (uint8_t)(P.tnc.ctl_seq + CASES[i].step));
+        if (CASES[i].step) ctl_seq(CASES[i].op, (uint8_t)(P.tnc.ctl_seq + CASES[i].step));
         int n = R.submits;
         full_packet(lsf, sms, sizeof sms);
-        CHECK(R.submits - n == CASES[i].sent && m17l_port_armed(&P) == CASES[i].sent);
+        CHECK(R.submits - n == CASES[i].sent && m17l_port_armed(&P) == CASES[i].armed);
+        CHECK(CASES[i].sent || P.tnc.packet_refusal == (CASES[i].armed ? M17_TNC_REFUSE_NOT_ASKED : M17_TNC_REFUSE_NOT_ARMED));
     }
     /* a long stream is a sign of life itself; the silence after it is not */
     m17l_port_init(&P, &OPS_P, &cfg);
@@ -584,7 +589,7 @@ static void test_presence(void)
     R.now += M17_TNC_QUIET_MS + 1; m17l_port_poll(&P);
     CHECK(P.tnc.state == M17_TNC_IDLE);
     host(2, 0, sl, 30);
-    CHECK(P.tnc.state == M17_TNC_IDLE && !m17l_port_armed(&P));
+    CHECK(P.tnc.state == M17_TNC_IDLE && P.tnc.stream_refusal == M17_TNC_REFUSE_NOT_ASKED);
 }
 #endif
 

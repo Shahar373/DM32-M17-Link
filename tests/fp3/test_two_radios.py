@@ -504,6 +504,10 @@ class Port:
         self.seq = self.seq + 1 & 0xFF
         self.write(kiss.Control(op, self.seq, body).frame())
 
+    def ask_status(self):
+        """For the reference host code: what a program that sends has to ask right before (contract revision 4)."""
+        self.control(kiss.OP_GET_STATUS)
+
     def status(self):
         return kiss.parse_status(self.ask(kiss.OP_GET_STATUS)[-1].args)
 
@@ -622,7 +626,7 @@ def test_refusals(pair, why):
         h.info["max_frames"] = 90
         fr = fr[:2] + fr[2:3] * 63
     if why == "burst_damaged":
-        w, p.write = p.write, lambda b: w(b[:200] + bytes([b[200] ^ 1]) + b[201:])
+        w, p.write = p.write, lambda b: w(b[:200] + bytes([b[200] ^ 1]) + b[201:] if len(b) > 200 else b)
     if why == "expired":
         z.ptt(1)
         a.run(.3)
@@ -955,13 +959,13 @@ def test_receipts_for_hd_data_are_their_own_setting(pair):
 
 
 def test_the_same_program_may_ask_again(pair):
-    """GET_INFO as a heartbeat, in sequence, some requests lost: the permission stays."""
+    """GET_INFO as a heartbeat, in sequence: the permission stays, also when status requests get lost. Another number is another program."""
     a, x, y = pair()
     p = Port(a, x)
     p.arm()
     assert p.seq == 7
     for seq in (8, 9, 12, 20, 21):
-        p.write(kiss.Control(kiss.OP_GET_INFO, seq).frame())
+        p.write(kiss.Control(kiss.OP_GET_INFO if seq in (8, 9, 21) else kiss.OP_GET_STATUS, seq).frame())
         a.run(.2)
     p.seq = 21
     assert p.status()["armed"]
@@ -1207,6 +1211,8 @@ def test_both_ends_take_turns_on_the_line(pair, units):
     p.talk(units)
     assert p.states[-1] == ("done", "")
     s = "".join(log)
+    assert s[:2] == "cc"                                                   # the status request and the call's beginning
+    s = s[1:]
     assert "rr" not in s[:s.rindex("c")] and "cc" not in s and s.count("c") >= len(units) // 4
 
 
@@ -1335,6 +1341,7 @@ def test_the_same_call_is_never_sent_twice_and_a_second_waits_its_turn(pair, uni
     p.talk(units[:20])
     assert p.states[-1] == ("done", "") and y.get("tx_calls") == 1
     p.h.begin(b"\xff" * 6)
+    p.ask_status()
     p.write(rawif.pack(liveif.BEGIN, struct.pack(">H6s6sB", 9, b"\xff" * 6, bytes(6), 1)))
     a.run(.3)
     assert (9, "refused", "radio_busy", 0, 0) in p.tx
@@ -1398,37 +1405,118 @@ def test_damaged_live_messages_do_nothing(pair):
 
 # --- the findings of the review at 7c142aa -----------------------------------------------------------------------------------------------------------
 
-def m17_packet(p, text=b"late", dst=B):
-    p.write(kiss.encode(kiss.PORT_FULL, kiss.CMD_DATA, kiss.full_packet(bearer.make_lsf(dst, A, stream=False, data_type=0, can=0), b"\0" + text)))
+def m17_packet(p, text=b"late", dst=B, src=A):
+    p.write(kiss.encode(kiss.PORT_FULL, kiss.CMD_DATA, kiss.full_packet(bearer.make_lsf(dst, src, stream=False, data_type=0, can=0), b"\0" + text)))
 
 
-@pytest.mark.parametrize("who, sent", [("silent", 0), ("a number that follows", 0), ("status without the number", 0), ("the same program", 1), ("soon", 1)])
-def test_a_program_that_does_not_introduce_itself_has_no_permission(pair, who, sent):
-    """FW-09. The program that was armed is gone for 5 s; another one writes. The same program is known by the next number of its sequence."""
+# what the next program on the port says before it sends: its first control request's opcode and how far its number is from the last one, 0.5 s before
+CRASHED = {"nothing": None, "ping 1": (kiss.OP_PING, None), "status 1": (kiss.OP_GET_STATUS, None), "the same number": (kiss.OP_GET_STATUS, 0),
+           "info +3": (kiss.OP_GET_INFO, 3), "status +3": (kiss.OP_GET_STATUS, 3), "info +100": (kiss.OP_GET_INFO, 100)}
+
+
+@pytest.mark.parametrize("gone", [1, 5])
+@pytest.mark.parametrize("says", list(CRASHED))
+def test_the_permission_is_not_inherited_from_a_program_that_crashed(pair, says, gone):
+    """FW-09. The program that was armed is gone; another one writes. Nothing it sends goes out, however soon."""
     a, x, y = pair()
     p = Port(a, x)
     p.arm()
-    a.run(1 if who == "soon" else 5)
-    if who == "a number that follows":
-        p.write(kiss.Control(kiss.OP_GET_INFO, p.seq + 2).frame())
-    elif who == "status without the number":
-        p.write(kiss.Control(kiss.OP_GET_STATUS, 1).frame())
-    elif who == "the same program":
+    p.status()
+    a.run(gone)
+    if CRASHED[says]:
+        op, step = CRASHED[says]
+        p.write(kiss.Control(op, 1 if step is None else p.seq + step & 0xFF).frame())
+        a.run(.5)
+    m17_packet(p)
+    a.run(4)
+    assert x.get("tx_calls") == 0
+
+
+@pytest.mark.parametrize("quiet, asks, sent", [(.5, False, 1), (1, False, 0), (1, True, 1), (20, True, 1)])
+def test_the_armed_program_asks_right_before_it_sends(pair, quiet, asks, sent):
+    a, x, y = pair()
+    p = Port(a, x)
+    p.arm()
+    a.run(quiet)
+    if asks:
         p.ask(kiss.OP_GET_STATUS)
     m17_packet(p)
     a.run(4)
-    assert x.get("tx_calls") == sent and p.status()["armed"] == bool(sent)
+    st = p.status()
+    assert x.get("tx_calls") == sent and st["armed"]                       # a refusal for this costs no permission
+    assert sent or st["last_refusal_code"] == 12
 
 
-@pytest.mark.parametrize("quiet, state", [(9, "done"), (13, "refused")])
-def test_the_permission_for_hd_bursts_needs_a_sign_of_life(pair, quiet, state):
+@pytest.mark.parametrize("asks", [False, True])
+def test_a_burst_needs_a_status_request_right_before(pair, asks):
     a, x, y = pair(DATA)
     p, h, log, _ = host(a, x)
     p.arm()
-    a.run(quiet)
+    a.run(1)
+    if not asks:
+        p.ask_status = None
     h.transmit(burst())
     a.run(4)
-    assert log[-1][1:] == (state, "" if state == "done" else "not_armed") and p.status()["armed"] == (state == "done")
+    assert log[-1][1:] == (("done", "") if asks else ("refused", "status_not_asked")) and p.status()["armed"]
+
+
+@pytest.mark.parametrize("asks", [False, True])
+def test_a_call_needs_a_status_request_right_before(pair, units, asks):
+    a, x, y = pair(LIVE, IMBE)
+    p = LivePort(a, y, arm=True)
+    a.run(1)
+    if not asks:
+        p.ask_status = None
+    p.talk(units[:20])
+    assert p.states[-1] == (("done", "") if asks else ("refused", "status_not_asked")) and p.status()["armed"]
+
+
+def test_the_radio_says_that_a_packets_result_is_its_end(pair):
+    a, x, y = pair()
+    p = Port(a, x)
+    assert p.status()["valid"] & 0x40
+
+
+def stops_after(p, how, n):
+    """A gateway may not write while a reception is handed to it. 0.45 s after the last byte it takes back what waits."""
+    if how == "stops":
+        p.a.run(.45)
+        p.control(kiss.OP_TX_DISARM)
+    p.a.run(6)
+    return p.r.get("tx_calls") - n
+
+
+@pytest.mark.parametrize("how, sent", [("stops", 0), ("does not", 1)])
+@pytest.mark.parametrize("mode", ["standard", "hd_live", "hd_data"])
+def test_what_waits_through_a_reception_can_still_be_taken_back(pair, mode, how, sent):
+    """GW-13: a packet or burst waits behind the call the computer is being given; the operator says stop meanwhile."""
+    a, x, y = pair(*{"standard": (STANDARD,), "hd_live": (LIVE, IMBE), "hd_data": (DATA,)}[mode])
+    if mode == "hd_live":
+        p = LivePort(a, y, arm=True)
+    else:
+        p, h, log, _ = host(a, y)
+        p.arm()
+    n, t = y.get("tx_calls"), [a.t]
+    old = p.on_read
+    p.on_read = lambda b: (t.__setitem__(0, a.t), old and old(b))
+    if mode == "hd_data":
+        q, far, _, _ = host(a, x)
+        q.arm()
+        far.transmit(burst(text=np.random.default_rng(3).bytes(450).hex()))   # 1.5 s
+        a.run(3, lambda: x.get("keyed") == 1)
+    else:
+        x.ptt(1)
+    a.run(.4)
+    if mode == "hd_data":
+        h.transmit(burst(), expires_ms=9000)
+    else:
+        p.ask_status()
+        m17_packet(p, dst=A, src=B)
+    a.run(.8)
+    x.ptt(0)
+    a.run(8, lambda: not x.get("keyed") and a.t - t[0] > .1)
+    assert y.get("tx_calls") == n
+    assert stops_after(p, how, n) == sent
 
 
 def test_a_long_call_costs_the_computer_no_permission(pair, units):

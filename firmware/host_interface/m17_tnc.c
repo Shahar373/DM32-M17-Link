@@ -186,6 +186,8 @@ void m17_tnc_set_station(m17_tnc_t *t, uint64_t own_src, uint8_t can)
 
 #if M17L_TX_WITHDRAW
 bool m17_tnc_present(const m17_tnc_t *t, uint32_t ms) { return (uint32_t)(t->hal.now_ms(t->hal.ctx) - t->seen_ms) <= ms; }
+bool m17_tnc_asked(const m17_tnc_t *t) { return (uint32_t)(t->hal.now_ms(t->hal.ctx) - t->asked_ms) <= M17_TNC_ASKED_MS; }
+static void proved(m17_tnc_t *t) { t->seen_ms = t->asked_ms = t->hal.now_ms(t->hal.ctx); }
 
 /* The same packet's result changes, so its id stays. Another one may have been refused since, and that id has its own */
 static void packet_becomes(m17_tnc_t *t, uint8_t result, uint8_t refusal)
@@ -250,15 +252,15 @@ void m17_tnc_disarm(m17_tnc_t *t)
 static bool tx_allowed(m17_tnc_t *t, tx_kind_t kind, uint32_t cap, uint32_t duration_ms, const uint8_t *lsf)
 {
     m17_tnc_radio_t r;
-#if M17L_TX_WITHDRAW
-    if (t->armed && !m17_tnc_present(t, M17_TNC_QUIET_MS)) m17_tnc_disarm(t);
-#endif
     radio_get(t, &r);
     if (!t->armed || !(t->cfg.capabilities & cap) || t->cfg.own_src == 0) {
         refuse(t, kind, !(t->cfg.capabilities & cap) ? M17_TNC_REFUSE_NO_TX_PROFILE :
                   t->cfg.own_src == 0 ? M17_TNC_REFUSE_NOT_M17 : M17_TNC_REFUSE_NOT_ARMED);
         return false;
     }
+#if M17L_TX_WITHDRAW
+    if (!m17_tnc_asked(t)) { refuse(t, kind, M17_TNC_REFUSE_NOT_ASKED); return false; }
+#endif
     if ((r.valid & M17_TNC_RS_INHIBIT) && r.inhibit) {     /* the radio would refuse it anyway: say why now */
         refuse(t, kind, M17_TNC_REFUSE_INHIBIT);
         return false;
@@ -371,7 +373,7 @@ static void on_stream(m17_tnc_t *t, const uint8_t *p, size_t n)
     }
     t->last_frame_ms = now;
 #if M17L_TX_WITHDRAW
-    t->seen_ms = now;                        /* a stream has no gaps, so this is the program that was allowed to begin it */
+    proved(t);                               /* a stream has no gaps, so this is the program that was allowed to begin it */
 #endif
     if ((t->stream_frames + 2u) * M17_TNC_FRAME_MS > (uint32_t)t->cfg.max_tx_seconds * 1000u) {
         t->c.max_duration_stops++;
@@ -400,10 +402,10 @@ static void on_control(m17_tnc_t *t, const m17l_ctl_t *r)
      * counts from its own beginning. The operator said yes to the one before */
     uint8_t step = (uint8_t)(r->seq - t->ctl_seq);
     t->ctl_seq = r->seq;
-    if (step == 1 || (step != 0 && step <= M17_TNC_SEQ_LOST && m17_tnc_present(t, M17_TNC_QUIET_MS)))
-        t->seen_ms = t->hal.now_ms(t->hal.ctx);
-    else if (r->opcode == M17L_OP_GET_INFO)
-        m17_tnc_disarm(t);
+    if (step == 1)
+        proved(t);
+    else if (r->opcode == M17L_OP_GET_INFO || step > M17_TNC_SEQ_LOST || (step != 0 && !m17_tnc_present(t, M17_TNC_QUIET_MS)))
+        m17_tnc_disarm(t);                   /* step 0, the same number again, proves nothing and costs nothing */
 #endif
 #if M17L_RX_EVENT
     uint8_t a[68];               /* GET_INFO with both names at 24 bytes and the features byte */
@@ -483,6 +485,9 @@ static void on_control(m17_tnc_t *t, const m17l_ctl_t *r)
         e[14] = (rs.valid & M17_TNC_RS_QUEUE) ? rs.queued : 0xFF;
         e[15] = (rs.valid & M17_TNC_RS_QUEUE) ? rs.capacity : 0xFF;
         e[16] = rs.valid;
+#if M17L_TX_WITHDRAW
+        if (t->hal.packet_state) e[16] |= M17_TNC_ST_PACKET_END;
+#endif
         /* v3 (S2-B): per-transaction results */
         e[17] = t->stream_id;
         e[18] = t->stream_result;
@@ -610,7 +615,7 @@ void m17_tnc_poll(m17_tnc_t *t)
         t->arm_pending = false;
         t->armed = tx_capable(t) && t->cfg.own_src != 0;
 #if M17L_TX_WITHDRAW
-        t->seen_ms = t->hal.now_ms(t->hal.ctx);
+        proved(t);
 #endif
     }
 #if M17L_TX_WITHDRAW

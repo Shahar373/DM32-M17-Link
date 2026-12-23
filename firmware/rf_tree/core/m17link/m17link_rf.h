@@ -84,5 +84,6 @@ void m17link_view(dl_text_t *t);
 #if CONFIG_M17LINK_HD_TX
 uint32_t m17link_host_aborts(void);	// counts Abort, disarm and session ends. Any task
 bool m17link_hd_host_answers(void);	// a computer answers HD DATA in the radio's place (UI task)
+bool m17link_host_tx_holds(uint64_t serial, uint32_t since_ms, uint32_t now_ms);	// a computer's request that has to wait on (radio task)
 #endif
 #endif

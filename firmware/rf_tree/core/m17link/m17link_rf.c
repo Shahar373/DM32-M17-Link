@@ -316,7 +316,7 @@ void m17hd_raw_env(m17hd_raw_env_t *e)
 	radio_m17_hd_t h;
 
 	radio_m17_hd_get(&h);
-	*e = (m17hd_raw_env_t){ .armed = m17l_port_armed(&port), .inhibit = cached_inhibit, .mode = h.want,
+	*e = (m17hd_raw_env_t){ .armed = m17l_port_armed(&port), .asked = m17_tnc_asked(&port.tnc), .inhibit = cached_inhibit, .mode = h.want,
 				.running = h.running == RADIO_M17_HD_DATA, .generation = cached_generation };
 	e->live = h.running == RADIO_M17_HD_VOICE;
 	e->own = port.tnc.cfg.own_src;
@@ -328,7 +328,17 @@ void m17hd_raw_env(m17hd_raw_env_t *e)
 // UI task: a computer has said that it answers HD DATA, may send, and is there: the radio leaves it to that one (HOST_CONTRACT.md)
 bool m17link_hd_host_answers(void)
 {
-	return m17l_port_armed(&port) && m17hd_raw_stats()->answers && m17_tnc_present(&port.tnc, M17_TNC_QUIET_HD_MS);
+	return m17l_port_armed(&port) && m17hd_raw_stats()->answers && m17_tnc_present(&port.tnc, M17_TNC_PRESENT_MS);
+}
+
+// Radio task. A computer writes nothing while it is given a reception, so it could not take back what waits here meanwhile (HOST_CONTRACT.md).
+// What waited through one waits another second after it: true
+bool m17link_host_tx_holds(uint64_t serial, uint32_t since_ms, uint32_t now_ms)
+{
+	uint32_t a = m17l_port_given_ms(&port), b = m17hd_raw_given_ms(), last = (int32_t)(a - b) > 0 ? a : b;
+
+	return ((uint32_t)serial == (uint32_t)host_packet || m17hd_raw_owns(serial)) && (int32_t)(last - since_ms) >= 0 &&
+	       (int32_t)(now_ms - last) < 1000;
 }
 #endif
 

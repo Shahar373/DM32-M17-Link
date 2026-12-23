@@ -716,10 +716,20 @@ index a653509..a2179b1 100644
  // Pointer remains valid until completion. Owner must copy payload before completing.
  const radio_m17_msg_tx_request_t *radio_m17_msg_tx_consume(radio_m17_msg_tx_t *store, uint64_t serial);
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index 8d78e96..007088f 100644
+index 8d78e96..9a764a2 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
-@@ -123,6 +123,18 @@ enum { M17_MSG_IDLE, M17_MSG_WAIT, M17_MSG_READY, M17_MSG_SENDING };
+@@ -54,6 +54,9 @@
+ #endif
+ #if CONFIG_M17LINK_HD_RX
+ #include "m17hd/m17hd_voice.h"
++#if CONFIG_M17LINK_HD_TX
++#include "m17link/m17link_rf.h"
++#endif
+ #endif
+ #if CONFIG_P25
+ #include "radio/radio_p25.h"	// P25 conventional (docs/spec/p25.md 7)
+@@ -123,6 +126,18 @@ enum { M17_MSG_IDLE, M17_MSG_WAIT, M17_MSG_READY, M17_MSG_SENDING };
  #define M17_MSG_SAMPLE_GAP_MS	(3u * RADIO_POLL_MS)
  // A maximum packet takes under 1.5 s on air. Allow provider lead, tail and scheduling before closing a stalled session.
  #define M17_MSG_MAX_TX_MS	2500u
@@ -738,7 +748,7 @@ index 8d78e96..007088f 100644
  #if CONFIG_M17LINK_KISS
  // A host stream (DM32-M17-Link): its frames must be queued this soon after the request, and it may not run longer
  // than the host link's 10 s limit plus the key-up and the end marker
-@@ -143,6 +155,10 @@ static void m17_msg_finish(radio_sm_t *sm, uint8_t reason)
+@@ -143,6 +158,10 @@ static void m17_msg_finish(radio_sm_t *sm, uint8_t reason)
  	const radio_m17_msg_tx_request_t *request = sm->m17_msg.request;
  	void (*complete)(uint64_t, uint8_t) = sm->m17_msg.complete;
  
@@ -749,7 +759,7 @@ index 8d78e96..007088f 100644
  	sm->m17_msg.phase = M17_MSG_IDLE;
  	sm->m17_msg.request = NULL;
  	sm->m17_msg.complete = NULL;
-@@ -151,6 +167,9 @@ static void m17_msg_finish(radio_sm_t *sm, uint8_t reason)
+@@ -151,6 +170,9 @@ static void m17_msg_finish(radio_sm_t *sm, uint8_t reason)
  		radio_m17_host_stream_cancel();	// nothing more is taken from the host for this request
  #endif
  	m17l_csma_diag_end(request->serial, reason, sm->led_now);
@@ -759,7 +769,22 @@ index 8d78e96..007088f 100644
  	complete(request->serial, reason);
  }
  #endif
-@@ -7634,7 +7653,7 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
+@@ -7557,6 +7579,14 @@ static void __attribute__((noinline)) m17_msg_sample(radio_sm_t *sm, const radio
+ 	if (sm->m17_msg.request != NULL && sm->m17_msg.request->stream_data != 0)
+ 		return;		// a host stream does not wait for a CSMA slot
+ #endif
++#if CONFIG_M17LINK_HD_TX
++	if (m17link_host_tx_holds(sm->m17_msg.request->serial, sm->m17_msg.start_ms, now_ms)) {
++		sm->m17_msg.phase = M17_MSG_WAIT;
++		m17_csma_init(&sm->m17_msg.csma);
++		sm->m17_msg.sampled = false;
++		return;
++	}
++#endif
+ 
+ #if CONFIG_M17LINK_CSMA_DIAG
+ 	uint16_t diag = 0;	// DM32-M17-Link: what this sample saw, each condition on its own (observation only)
+@@ -7634,7 +7664,7 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
  		reason = RADIO_M17_MSG_TX_BUSY;
  	else if (sending && sm->view.tot_s != 0 && now_ms - sm->tx_start_ms >= (uint32_t)sm->view.tot_s * 1000u)
  		reason = RADIO_M17_MSG_TX_TIMEOUT;
@@ -768,7 +793,7 @@ index 8d78e96..007088f 100644
  		 radio_m17_packet_tx_status() == RADIO_M17_PACKET_TX_PENDING)
  		reason = RADIO_M17_MSG_TX_FAILED;
  #if CONFIG_M17LINK_KISS
-@@ -7647,6 +7666,22 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
+@@ -7647,6 +7677,22 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
  		reason = RADIO_M17_MSG_TX_FAILED;	// the host did not send its first frames in time
  #endif
  
@@ -791,7 +816,7 @@ index 8d78e96..007088f 100644
  	if (reason != 0) {
  		if (sending)
  			m17_msg_stop(sm, reason);
-@@ -7671,7 +7706,11 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
+@@ -7671,7 +7717,11 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
  		return;
  	}
  #if CONFIG_M17LINK_KISS
@@ -804,7 +829,7 @@ index 8d78e96..007088f 100644
  		radio_m17_stream_tx_prepare(request->destination, request->stream_data) :
  		request->type == 0x05 ?
  		radio_m17_packet_tx_prepare(request->destination, (const uint8_t *)request->text,
-@@ -7702,6 +7741,10 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
+@@ -7702,6 +7752,10 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
  			fm_tx_end(sm, true, now_ms);
  		}
  	}
@@ -815,7 +840,7 @@ index 8d78e96..007088f 100644
  }
  #endif
  
-@@ -7934,8 +7977,12 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
+@@ -7934,8 +7988,12 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
  		return;
  	}
  	if (sm->m17_msg.phase != M17_MSG_IDLE)
@@ -828,7 +853,7 @@ index 8d78e96..007088f 100644
  #if CONFIG_DMR_TRUNK
  	if (sm->t3_fb == 2) {
  		t3_to_fallback(sm, now_ms);	// looking for the TSCC from the fallback channel: PTT talks on the fallback
-@@ -9152,6 +9199,16 @@ static void use_settings(radio_sm_t *sm, const radio_settings_t *s, uint32_t now
+@@ -9152,6 +9210,16 @@ static void use_settings(radio_sm_t *sm, const radio_settings_t *s, uint32_t now
  #endif
  	clamp_settings(&sm->set);
  	apply_tot(sm);

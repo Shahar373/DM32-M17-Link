@@ -84,11 +84,11 @@ built before Phase 9 (for example the `fef59f1` diagnostic package) answer versi
 | 2..5 | zero_fill (u32) | stream frames the radio filled with zeros because the host's frame was late (since boot). 0xFFFFFFFF unknown |
 | 6..9 | tx_completed (u32) | host streams the radio aired to their EOS frame |
 | 10 | channel_can | the CAN the radio transmits with (its channel's, not the host's) |
-| 11 | last_refusal | 0 none, 1 not armed, 2 TX inhibit, 3 busy channel, 4 source callsign mismatch, 5 not an M17 channel or no callsign, 6 encryption requested, 7 previous transmission still on air, 8 TX not in this profile, 9 maximum TX time, 10 the radio declined (its own checks), 11 the radio's stream queue was full (frame dropped) |
+| 11 | last_refusal | 0 none, 1 not armed, 2 TX inhibit, 3 busy channel, 4 source callsign mismatch, 5 not an M17 channel or no callsign, 6 encryption requested, 7 previous transmission still on air, 8 TX not in this profile, 9 maximum TX time, 10 the radio declined (its own checks), 11 the radio's stream queue was full (frame dropped), 12 armed, but no control request right before (section 2.9) |
 | 12 | last_result | 0 none, 1 SENT (aired to EOS), 2 SENT with zero-filled frames, 3 aborted (ABORT, disarm, another port), 4 underrun (80 ms watchdog), 5 maximum TX time, 6 refused (see byte 11), 7 the radio ended it before the EOS frame aired, 8 packet handed to the radio's TX pipeline (air time not confirmed), 9 stream handed off (this radio reports no end) |
 | 13 | result_seq | increments with every new result or refusal (wraps): a host sees that something happened even when the code repeats |
 | 14, 15 | queued, capacity | host stream frames waiting in the radio, and its ring size (8). 0xFF unknown |
-| 16 | valid | which radio-side fields the radio filled: 0x01 zero_fill, 0x02 on_air/end, 0x04 queue, 0x08 inhibit, 0x10 refusal, 0x20 channel activity |
+| 16 | valid | which radio-side fields the radio filled: 0x01 zero_fill, 0x02 on_air/end, 0x04 queue, 0x08 inhibit, 0x10 refusal, 0x20 channel activity; **0x40** `packet_result` becomes the packet's real end and `tx_bursts` counts it on air (section 2.9) |
 | 17 | stream_id | v3: moves by one for each stream LSF the TNC handles (accepted or refused; wraps). An LSF refused because the previous stream is still on air does not move it |
 | 18 | stream_result | v3: the outcome of stream `stream_id`, codes as byte 12. 0 (none) while that stream is open or draining |
 | 19 | stream_refusal | v3: the refusal code of stream `stream_id` (byte 11's codes), 0 none |
@@ -313,11 +313,11 @@ Rules: [HOST_CONTRACT](../fp3/HOST_CONTRACT.md). Format: [RAW_FRAME_INTERFACE](.
 
 ### 2.9 Who holds the permission (FP3 full, host contract revision 4)
 
-Count the request number over all control requests, and send GET_INFO first after opening the port. A GET_INFO whose number is not
-1 to 8 above the last request's comes from a new program: the radio takes the computer's TX permission away and drops what waits. Earlier firmware keeps the permission until 30 s of silence.
+Count the request number over all control requests. A packet or the start of a stream is taken only within **0.8 s** of a control request with the very next number; GET_STATUS right before it is the usual
+one. Otherwise: refused with 12 "status not asked", the permission stays. A GET_INFO without the next number, a number more than 8 away, or after 4 s of silence any number but the next comes from a new
+program: the radio takes the computer's TX permission away and drops what waits. On opening the port send TX_DISARM, then GET_INFO. Earlier firmware keeps the permission until 30 s of silence.
 
-The permission also needs signs of life: a packet or the start of a stream is taken only within **4 s** of the last control request that continued the sequence. After a longer pause send one with the
-very next number first (GET_STATUS, PING). Otherwise the radio refuses with "not armed" and disarms. On opening the port send TX_DISARM, then GET_INFO.
+A packet that waits through a reception goes out no earlier than 1.0 s after the last byte of it was handed over, so that the computer can still take it back.
 
 A packet counts in `tx_bursts` when it goes on air, not when it is queued. `packet_result` for the same `packet_id` goes from 8 (queued) to 1 (sent), 7 (ended on air), 3 (taken back) or 6 (never went on air;
 `packet_refusal` says why, 3 = the channel stayed busy; also counted in `tx_refused`). Earlier firmware counts at once and leaves the result at 8.

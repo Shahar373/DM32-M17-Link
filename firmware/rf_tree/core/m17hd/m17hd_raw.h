@@ -34,6 +34,7 @@ void m17hd_raw_stop(void);						// the host session is over
 // What the radio is now, asked in the host link task (m17link_rf.c)
 typedef struct {
 	bool armed;		// the operator allowed host transmissions, and that has not lapsed
+	bool asked;		// that program asked for the status just now, which everything it sends has to follow
 	bool inhibit;		// TX inhibit, or a receive-only channel
 	bool busy;		// something is being received
 	bool running;		// HD DATA is on: there is a burst buffer
@@ -43,6 +44,8 @@ typedef struct {
 	uint32_t generation;	// the selected M17 channel, 0: none
 } m17hd_raw_env_t;
 void m17hd_raw_env(m17hd_raw_env_t *out);
+bool m17hd_raw_owns(uint64_t serial);	// radio task: this request of the message slot is a computer's burst or call
+uint32_t m17hd_raw_given_ms(void);	// any task: when received HD frames were last handed to it
 void m17hd_raw_abort(void);	// host link task: ABORT on the KISS port or on the radio; the burst ends as TX_ABORT ends it
 #endif
 

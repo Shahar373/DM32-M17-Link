@@ -64,6 +64,8 @@ extern "C" {
 #define M17_TNC_RS_INHIBIT    0x08u   /* inhibit */
 #define M17_TNC_RS_DENY       0x10u   /* deny */
 #define M17_TNC_RS_CHANNEL    0x20u   /* channel_busy, rx_active */
+#define M17_TNC_ST_PACKET_END 0x40u   /* in the same byte of GET_STATUS, set by the TNC: packet_result becomes the packet's real
+                                       * end, and tx_bursts counts it when it goes on air (hal packet_state) */
 typedef struct m17_tnc_radio {
     uint8_t valid;
     bool busy;                 /* a host stream is queued in the radio or on air (TX not finished) */
@@ -82,6 +84,7 @@ enum {
     M17_TNC_REFUSE_NO_TX_PROFILE, M17_TNC_REFUSE_MAX_TIME,
     M17_TNC_REFUSE_RADIO,          /* 10: the radio declined for a reason of its own */
     M17_TNC_REFUSE_QUEUE_FULL,     /* 11: a stream frame found the radio's queue full (frame dropped) */
+    M17_TNC_REFUSE_NOT_ASKED,      /* 12: armed, but no request shortly before (M17_TNC_ASKED_MS). TX stays armed */
 };
 /* GET_STATUS extension, last_result: what became of the latest host TX */
 enum {
@@ -115,11 +118,13 @@ enum {
 #endif
 /* requests that may be lost between two that arrive; further apart, or backwards: another program */
 #define M17_TNC_SEQ_LOST 8u
-/* A program that says nothing about itself is known by its silence only. A standard packet or stream needs a control request that
- * continued the sequence this shortly before (GET_STATUS, which a sender asks for anyway), an HD burst or call a word of any kind
- * within the longer time. After the short time only the very next number continues the sequence */
+/* A program that says nothing about itself is known by its silence only. So everything a host sends on air needs a request with the
+ * very next number this shortly before: GET_STATUS, which a sender asks for anyway */
+#define M17_TNC_ASKED_MS 800u
+/* after this much silence no request counts as lost: a number that is not the next one is another program's */
 #define M17_TNC_QUIET_MS 4000u
-#define M17_TNC_QUIET_HD_MS 12000u
+/* the host is taken to be there (who answers HD DATA) */
+#define M17_TNC_PRESENT_MS 12000u
 /* what became of a packet the radio took (m17_tnc_hal_t packet_state) */
 enum { M17_TNC_PKT_WAITS, M17_TNC_PKT_ON_AIR, M17_TNC_PKT_SENT, M17_TNC_PKT_CUT, M17_TNC_PKT_BUSY, M17_TNC_PKT_REFUSED };
 /* The raw frame port of the FP3 laboratory (docs/hd-data/RAW_FRAME_INTERFACE.md): KISS data frames on port 3, handed on
@@ -234,6 +239,7 @@ typedef struct {
 #if M17L_TX_WITHDRAW
     uint8_t ctl_seq;           /* of the last control request */
     uint32_t seen_ms;          /* the program that was given the permission was last known to be there */
+    uint32_t asked_ms;         /* ... and last proved it with the next number */
     uint8_t open_id;           /* the packet_id whose end the radio has not told yet */
     bool pkt_open, pkt_aired;
 #endif
@@ -251,6 +257,8 @@ void m17_tnc_disarm(m17_tnc_t *t);
 #if M17L_TX_WITHDRAW
 /* the program that has the permission gave a sign within the last ms */
 bool m17_tnc_present(const m17_tnc_t *t, uint32_t ms);
+/* ... and proved it just now: it may send */
+bool m17_tnc_asked(const m17_tnc_t *t);
 #endif
 /* What the ABORT opcode does, for a cancel on the radio itself: stops a stream under way, or the radio's drain of one
  * after its EOS frame (result ABORTED). TX stays armed */
