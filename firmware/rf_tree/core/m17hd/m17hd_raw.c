@@ -437,6 +437,14 @@ size_t m17hd_raw_next(uint8_t *out, size_t max, uint32_t now)
 	return n != 0 ? pack(m, n, out, max) : 0;
 }
 
+#if CONFIG_M17LINK_HD_TX
+void m17hd_raw_abort(void)
+{
+	if (tx.phase != NOTHING)
+		cancel(ABORTED, R_NONE);
+}
+#endif
+
 void m17hd_raw_stop(void)
 {
 #if CONFIG_M17LINK_HD_TX

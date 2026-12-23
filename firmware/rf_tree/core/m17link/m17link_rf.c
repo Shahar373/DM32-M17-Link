@@ -194,6 +194,13 @@ static bool rx_sample(void *ctx, int8_t *rssi, uint8_t *basis, uint32_t *at)
 #endif
 #endif
 
+#if CONFIG_M17LINK_HD_TX
+static uint64_t host_packet;	// the request of the last packet a computer handed over, 0: none, or withdrawn
+#define HOST_PACKET(serial)	((host_packet = (serial)) != 0)
+#else
+#define HOST_PACKET(serial)	((serial) != 0)
+#endif
+
 static bool submit_packet(void *ctx, uint64_t dst, uint8_t type, const uint8_t *data, size_t len)
 {
 	(void)ctx;
@@ -203,14 +210,32 @@ static bool submit_packet(void *ctx, uint64_t dst, uint8_t type, const uint8_t *
 	if (type == 0x05) {	// SMS: the radio's own text path (UTF-8 checks, sent history); text ends in one NUL
 		if (len < 2 || data[len - 1] != 0)
 			return false;
-		return radio_req_m17_msg_send(cached_generation, dst, (const char *)data, len - 1) != 0;
+		return HOST_PACKET(radio_req_m17_msg_send(cached_generation, dst, (const char *)data, len - 1));
 	}
-	return radio_req_m17_packet_send(cached_generation, dst, type, data, len) != 0;
+	return HOST_PACKET(radio_req_m17_packet_send(cached_generation, dst, type, data, len));
 #else
 	(void)dst; (void)type; (void)data; (void)len;
 	return false;
 #endif
 }
+
+#if CONFIG_M17LINK_HD_TX
+// Abort, disarm, a change of role, a new program on the port: nothing the computer handed over goes out any more. Only its
+// own request is named: the radio's messages use the same slot
+static bool withdraw(void *ctx)
+{
+	radio_m17_msg_tx_result_t r;
+	uint64_t s = host_packet;
+
+	(void)ctx;
+	m17hd_raw_abort();
+	host_packet = 0;
+	if (s == 0 || radio_get_m17_msg_tx_result_of(s, &r) || r.serial > s)
+		return false;	// it has ended
+	radio_m17_hd_tx_cancel(s);
+	return true;
+}
+#endif
 
 // Host streams (KISS port 2): the radio core keys through its message slot (route, guards, TX gate, TOT, busy channel,
 // 10.5 s limit); the frames wait in radio_m17's host stream queue, which the engine reads in the provider task
@@ -482,6 +507,9 @@ void m17link_host_start(void)
 #endif
 #if CONFIG_M17LINK_HD_DATA
 		.hdraw_feed = hdraw_feed, .hdraw_next = hdraw_next, .hdraw_stop = hdraw_stop,
+#endif
+#if CONFIG_M17LINK_HD_TX
+		.withdraw = withdraw,
 #endif
 	};
 	m17_tnc_config_t cfg = {

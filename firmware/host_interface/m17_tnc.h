@@ -100,6 +100,21 @@ enum {
 #define M17_TNC_STATUS_EXT_VERSION 3
 #define M17_TNC_STATUS_EXT_LEN 24
 #define M17_TNC_STATUS_EXT_V2_LEN 17
+/* A host's rights end with everything it asked for (KISS_INTERFACE.md 2.8): ABORT, disarm and a role change also take back a
+ * packet that waits in the radio for a free channel, and a GET_INFO out of sequence, which is a new program on the port,
+ * disarms. A RadioFoundry build has it only with CONFIG_M17LINK_HD_TX=1, so every other image stays as it was; this
+ * repository's host builds: on */
+#ifndef M17L_TX_WITHDRAW
+#if defined(CONFIG_M17LINK_HD_TX)
+#define M17L_TX_WITHDRAW CONFIG_M17LINK_HD_TX
+#elif defined(CONFIG_M17LINK_KISS)
+#define M17L_TX_WITHDRAW 0
+#else
+#define M17L_TX_WITHDRAW 1
+#endif
+#endif
+/* requests that may be lost between two that arrive; further apart, or backwards: another program */
+#define M17_TNC_SEQ_LOST 8u
 /* The raw frame port of the FP3 laboratory (docs/hd-data/RAW_FRAME_INTERFACE.md): KISS data frames on port 3, handed on
  * unread. Off: port 3 is a protocol violation, as before, and there is no code for it */
 #ifndef M17L_HDRAW
@@ -148,6 +163,10 @@ typedef struct {
 #if M17L_HDRAW
     /* optional (NULL: a violation): the payload of a KISS data frame on port 3 */
     void (*hdraw)(void *ctx, const uint8_t *payload, size_t len);
+#endif
+#if M17L_TX_WITHDRAW
+    /* optional: the radio drops what the host handed over and has not left yet. True: a packet was still there */
+    bool (*tx_withdraw)(void *ctx);
 #endif
 } m17_tnc_hal_t;
 
@@ -202,6 +221,9 @@ typedef struct {
 #endif
 #if M17L_RX_EVENT
     bool rx_event;             /* the host asked for receive event ids; the port clears it when the session ends */
+#endif
+#if M17L_TX_WITHDRAW
+    uint8_t ctl_seq;           /* of the last control request */
 #endif
 } m17_tnc_t;
 

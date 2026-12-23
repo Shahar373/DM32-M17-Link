@@ -543,7 +543,7 @@ index 24f98bd..4bc39c0 100644
  	}
  }
 diff --git a/core/radio/radio_m17.h b/core/radio/radio_m17.h
-index ae94aad..ca2ab04 100644
+index ae94aad..7b52aef 100644
 --- a/core/radio/radio_m17.h
 +++ b/core/radio/radio_m17.h
 @@ -148,6 +148,19 @@ typedef struct {
@@ -558,7 +558,7 @@ index ae94aad..ca2ab04 100644
 +struct radio_m17_msg_tx_request;
 +bool radio_m17_hd_tx_prepare(const struct radio_m17_msg_tx_request *r);	// radio task: the message slot's burst
 +void radio_m17_hd_tx_stop(void);				// radio task: the end word next
-+// Any task: the burst with this serial is not sent, or ends at its next frame. Its result still comes
++// Any task: the burst or packet with this serial is not sent, or ends at once (a burst: at its next frame). Its result still comes
 +void radio_m17_hd_tx_cancel(uint64_t serial);
 +bool radio_m17_hd_tx_cancelled(uint64_t serial);
 +bool radio_m17_hd_tx_started(uint64_t serial);		// any task: this burst was handed to the transmitter
@@ -567,10 +567,20 @@ index ae94aad..ca2ab04 100644
  // Why the last prepare refused: 0, or 1 when a voice or packet transmission has no callsign. Anything else stays 0
  // so the caller keeps the generic refusal. BERT does not set this.
 diff --git a/core/radio/radio_m17_msg_tx.c b/core/radio/radio_m17_msg_tx.c
-index 1fb5849..ec3c7f6 100644
+index 1fb5849..f66fd82 100644
 --- a/core/radio/radio_m17_msg_tx.c
 +++ b/core/radio/radio_m17_msg_tx.c
-@@ -44,6 +44,9 @@ static uint64_t reserve_commit(radio_m17_msg_tx_t *s, uint32_t generation,
+@@ -4,6 +4,9 @@
+ #if CONFIG_M17_PACKET
+ #include "m17/m17.h"
+ #include "m17/m17_text.h"
++#if CONFIG_M17LINK_HD_TX && CONFIG_M17LINK_HEBREW
++#include "ui/m17h_text.h"
++#endif
+ #include <string.h>
+ 
+ enum { FREE, PENDING, IN_FLIGHT };
+@@ -44,6 +47,9 @@ static uint64_t reserve_commit(radio_m17_msg_tx_t *s, uint32_t generation,
  #if CONFIG_M17LINK_KISS
  	s->request.type = 0x05;
  	s->request.stream_data = 0;
@@ -580,7 +590,19 @@ index 1fb5849..ec3c7f6 100644
  #endif
  	s->state = PENDING;
  	return s->request.serial;
-@@ -104,6 +107,21 @@ uint64_t radio_m17_msg_tx_reserve_stream(radio_m17_msg_tx_t *s, uint32_t generat
+@@ -66,7 +72,11 @@ uint64_t radio_m17_msg_tx_reserve_display(radio_m17_msg_tx_t *s, uint32_t genera
+ 	// Handset text lands in the slot this store already owns. A second copy does not fit.
+ 	if (!reserve_slot(s, generation, destination) || text == NULL)
+ 		return 0;
++#if CONFIG_M17LINK_HD_TX && CONFIG_M17LINK_HEBREW
++	n = m17h_display_to_utf8(text, s->request.text, sizeof s->request.text);	// the ready-made replies are Hebrew
++#else
+ 	n = m17_text_from_display(text, s->request.text, sizeof s->request.text);
++#endif
+ 	if (n == 0 || n > RADIO_M17_MSG_TEXT_MAX || !radio_m17_msg_tx_validate(s->request.text, n))
+ 		return 0;
+ 	return reserve_commit(s, generation, destination, n);
+@@ -104,6 +114,21 @@ uint64_t radio_m17_msg_tx_reserve_stream(radio_m17_msg_tx_t *s, uint32_t generat
  }
  #endif
  
@@ -654,7 +676,7 @@ index a653509..4f2d075 100644
  // Pointer remains valid until completion. Owner must copy payload before completing.
  const radio_m17_msg_tx_request_t *radio_m17_msg_tx_consume(radio_m17_msg_tx_t *store, uint64_t serial);
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index 8d78e96..9389ad0 100644
+index 8d78e96..19905c4 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
 @@ -123,6 +123,13 @@ enum { M17_MSG_IDLE, M17_MSG_WAIT, M17_MSG_READY, M17_MSG_SENDING };
@@ -701,11 +723,14 @@ index 8d78e96..9389ad0 100644
  		 radio_m17_packet_tx_status() == RADIO_M17_PACKET_TX_PENDING)
  		reason = RADIO_M17_MSG_TX_FAILED;
  #if CONFIG_M17LINK_KISS
-@@ -7647,6 +7661,19 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
+@@ -7647,6 +7661,22 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
  		reason = RADIO_M17_MSG_TX_FAILED;	// the host did not send its first frames in time
  #endif
  
 +#if CONFIG_M17LINK_HD_TX
++	// A computer's packet it takes back, or whose permission is gone: not sent, or cut off as TX inhibit does it
++	if (reason == 0 && request->hd == 0 && radio_m17_hd_tx_cancelled(request->serial))
++		reason = RADIO_M17_MSG_TX_ABORTED;
 +	// The operator's PTT, and the computer's or the operator's cancel, end a burst at its next frame, with its end word
 +	if (reason == 0 && request->hd != 0 && ((sending && sm->ptt) || radio_m17_hd_tx_cancelled(request->serial))) {
 +		reason = sending && sm->ptt ? RADIO_M17_MSG_TX_PTT : RADIO_M17_MSG_TX_ABORTED;
@@ -721,7 +746,7 @@ index 8d78e96..9389ad0 100644
  	if (reason != 0) {
  		if (sending)
  			m17_msg_stop(sm, reason);
-@@ -7671,7 +7698,11 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
+@@ -7671,7 +7701,11 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
  		return;
  	}
  #if CONFIG_M17LINK_KISS
@@ -734,7 +759,7 @@ index 8d78e96..9389ad0 100644
  		radio_m17_stream_tx_prepare(request->destination, request->stream_data) :
  		request->type == 0x05 ?
  		radio_m17_packet_tx_prepare(request->destination, (const uint8_t *)request->text,
-@@ -7934,8 +7965,12 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
+@@ -7934,8 +7968,12 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
  		return;
  	}
  	if (sm->m17_msg.phase != M17_MSG_IDLE)

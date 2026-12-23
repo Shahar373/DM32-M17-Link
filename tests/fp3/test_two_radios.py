@@ -757,6 +757,106 @@ def stream(a, p, payload, dst=B):
     a.run(1)
 
 
+@pytest.mark.parametrize("how", ["nothing", "abort", "disarm", "cancel", "role", "restart"])
+def test_a_waiting_packet_is_taken_back(pair, how):
+    """A standard M17 packet of the computer waits for the channel. What ends its permission ends it too, before the channel clears."""
+    a, x, y, z = pair(n=3)
+    p = Port(a, x)
+    p.arm()
+    z.ptt(1)
+    a.run(.6)
+    p.write(kiss.encode(kiss.PORT_FULL, kiss.CMD_DATA, kiss.full_packet(bearer.make_lsf(B, A, stream=False, data_type=0, can=0), b"\0late")))
+    a.run(.6)
+    before = kiss.parse_status(p.ask(kiss.OP_GET_STATUS)[0].args)
+    if how in ("abort", "disarm"):
+        p.ask({"abort": kiss.OP_ABORT, "disarm": kiss.OP_TX_DISARM}[how])
+    elif how == "restart":
+        p.write(kiss.Control(kiss.OP_GET_INFO, 1).frame())                 # a new program counts from its own beginning; the last request was 7
+    elif how == "role":
+        x.role(1)
+    elif how == "cancel":
+        x.host_cancel()
+    a.run(.3)
+    s = kiss.parse_status(p.ask(kiss.OP_GET_STATUS)[0].args)
+    z.ptt(0)
+    a.run(7)
+    assert x.get("tx_calls") == (how == "nothing")
+    assert s["armed"] == (how in ("nothing", "abort", "cancel"))
+    if how != "nothing":
+        assert s["packet_id"] == before["packet_id"] and s["packet_result_code"] == 3    # the same packet: aborted
+
+
+def test_a_packet_on_air_is_cut_and_the_next_one_is_sent(pair):
+    a, x, y = pair()
+    p = Port(a, x)
+    p.arm()
+    f = kiss.encode(kiss.PORT_FULL, kiss.CMD_DATA, kiss.full_packet(bearer.make_lsf(B, A, stream=False, data_type=0, can=0), b"\0" + b"x" * 700))
+    p.write(f)
+    a.run(4, lambda: x.get("keyed") == 1)
+    assert x.get("keyed")
+    a.run(.2)
+    p.ask(kiss.OP_ABORT)
+    a.run(.2)
+    assert not x.get("keyed")
+    p.write(f)
+    a.run(5)
+    assert x.get("tx_calls") == 2 and not x.get("keyed")
+
+
+def test_the_computer_takes_back_only_its_own(pair):
+    """The radio's own message waits in the same place."""
+    a, x, y, z = pair(n=3)
+    p = Port(a, x)
+    p.arm()
+    packet(a, p, b"mine")                                                   # sent, and over
+    z.ptt(1)
+    a.run(.6)
+    x.receipts(1, 0)
+    x.send(PACKET, B, "own")
+    a.run(.5)
+    p.ask(kiss.OP_ABORT)
+    p.ask(kiss.OP_TX_DISARM)
+    z.ptt(0)
+    a.run(6)
+    assert [m["text"] for m in y.box(0)] == ["own"]
+
+
+def test_abort_on_the_kiss_port_ends_a_raw_burst(pair):
+    a, x, y, z = pair(DATA, n=3)
+    p, h, log, _ = host(a, x)
+    p.arm()
+    z.ptt(1)
+    a.run(.3)
+    h.transmit(burst(), expires_ms=9000)
+    a.run(.5)
+    p.ask(kiss.OP_ABORT)
+    z.ptt(0)
+    a.run(5)
+    assert log[-1][1] == "aborted" and x.get("tx_calls") == 0
+
+
+def test_the_same_program_may_ask_again(pair):
+    """GET_INFO as a heartbeat, in sequence, some requests lost: the permission stays."""
+    a, x, y = pair()
+    p = Port(a, x)
+    p.arm()
+    for seq in (8, 9, 12, 20, 21):
+        p.write(kiss.Control(kiss.OP_GET_INFO, seq).frame())
+        a.run(.2)
+    assert kiss.parse_status(p.ask(kiss.OP_GET_STATUS)[0].args)["armed"]
+    p.write(kiss.Control(kiss.OP_GET_INFO, 1).frame())
+    a.run(.2)
+    assert not kiss.parse_status(p.ask(kiss.OP_GET_STATUS)[0].args)["armed"]
+
+
+@pytest.mark.parametrize("t", ["\u05d1\u05d3\u05e8\u05da", "\u05d0\u05d9\u05e9\u05d5\u05e8", "On my way", "caf\u00e9"])
+def test_a_ready_made_reply_arrives_as_written(pair, t):
+    a, x, y = pair()
+    assert x.send_display(B, t if t[0] >= "\u05d0" or t.isascii() else t.encode("latin-1"))
+    a.run(5)
+    assert [m["text"] for m in y.box(0)] == [t]
+
+
 def counts(r):
     import ctypes as C
     x = (C.c_uint32 * 7)()

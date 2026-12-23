@@ -107,6 +107,10 @@ typedef struct {
     size_t (*hdraw_next)(void *ctx, uint8_t *out, size_t max);
     void (*hdraw_stop)(void *ctx);
 #endif
+#if M17L_TX_WITHDRAW
+    /* optional: m17_tnc_hal_t tx_withdraw */
+    bool (*withdraw)(void *ctx);
+#endif
 } m17l_ops_t;
 
 typedef struct {

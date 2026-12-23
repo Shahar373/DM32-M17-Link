@@ -184,9 +184,25 @@ void m17_tnc_set_station(m17_tnc_t *t, uint64_t own_src, uint8_t can)
     t->cfg.can = (uint8_t)(can & 0x0F);
 }
 
+/* The same packet's result changes, so its id stays */
+static void withdraw(m17_tnc_t *t)
+{
+#if M17L_TX_WITHDRAW
+    if (t->hal.tx_withdraw && t->hal.tx_withdraw(t->hal.ctx)) {
+        set_result(t, M17_TNC_RESULT_ABORTED, M17_TNC_REFUSE_NONE);
+        t->packet_result = M17_TNC_RESULT_ABORTED;
+        t->packet_refusal = M17_TNC_REFUSE_NONE;
+        t->c.tx_aborted++;
+    }
+#else
+    (void)t;
+#endif
+}
+
 void m17_tnc_abort(m17_tnc_t *t)
 {
     stream_stop(t, true, false);
+    withdraw(t);
 }
 
 void m17_tnc_disarm(m17_tnc_t *t)
@@ -194,6 +210,7 @@ void m17_tnc_disarm(m17_tnc_t *t)
     t->armed = false;
     t->arm_pending = false;
     stream_stop(t, true, false);
+    withdraw(t);
 }
 
 /* every TX passes here */
@@ -327,6 +344,13 @@ static void on_control(m17_tnc_t *t, const m17l_ctl_t *r)
 {
     if (r->opcode & M17L_CTL_RESPONSE) return;
     if (r->version != M17L_CTL_VERSION) { ctl_error(t, r, M17L_ERR_VERSION); return; }
+#if M17L_TX_WITHDRAW
+    /* The serial port says nothing about who holds it. The sequence number does: a program that starts says GET_INFO, and
+     * counts from its own beginning. The operator said yes to the one before */
+    uint8_t step = (uint8_t)(r->seq - t->ctl_seq);
+    t->ctl_seq = r->seq;
+    if (r->opcode == M17L_OP_GET_INFO && (step == 0 || step > M17_TNC_SEQ_LOST)) m17_tnc_disarm(t);
+#endif
 #if M17L_RX_EVENT
     uint8_t a[68];               /* GET_INFO with both names at 24 bytes and the features byte */
 #else
@@ -432,7 +456,7 @@ static void on_control(m17_tnc_t *t, const m17l_ctl_t *r)
         ctl_reply(t, r, NULL, 0);
         return;
     case M17L_OP_ABORT:
-        stream_stop(t, true, false);
+        m17_tnc_abort(t);
         ctl_reply(t, r, NULL, 0);
         return;
     case M17L_OP_QR_GET: {

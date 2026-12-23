@@ -39,6 +39,13 @@ static const m17l_ops_t OPS_X = {.lock = lk, .unlock = ul, .now_ms = now_ms, .su
                                  .stream_begin = sbegin, .stream_frame = sframe, .stream_end = send_,
                                  .radio_status = rstatus};
 
+#if M17L_TX_WITHDRAW
+static int withdraws; static bool waiting;
+static bool take_back(void *c) { (void)c; withdraws++; bool w = waiting; waiting = false; return w; }
+static const m17l_ops_t OPS_W = {.lock = lk, .unlock = ul, .now_ms = now_ms, .submit_packet = submit, .station = station,
+                                 .radio_status = rstatus, .withdraw = take_back};
+#endif
+
 static uint64_t enc(const char *s) { uint64_t v = 0; size_t n = strlen(s);
     for (size_t i = n; i-- > 0;) { char ch = s[i]; int k = ch >= 'A' && ch <= 'Z' ? ch - 'A' + 1 : ch >= '0' && ch <= '9' ? ch - '0' + 27 : 39; v = v * 40 + (uint64_t)k; } return v; }
 
@@ -435,6 +442,62 @@ static void test_session_hold(void)
 }
 #endif
 
+#if M17L_TX_WITHDRAW
+static void ctl_seq(uint8_t op, uint8_t seq)
+{
+    uint8_t b[16]; size_t k = m17l_ctl_build(op, seq, NULL, 0, b, sizeof b); host(0, KISS_CMD_SETHARDWARE, b, k);
+}
+
+static void yes(void)
+{
+    ctl_seq(M17L_OP_TX_ARM_REQUEST, (uint8_t)(P.tnc.ctl_seq + 1)); m17l_port_poll(&P); m17l_port_confirm(&P, true); m17l_port_poll(&P);
+}
+
+/* what a host handed over goes with its permission, and the permission goes with the program */
+static void test_withdraw(void)
+{
+    m17_tnc_config_t cfg = { 0, 0, M17L_CAP_TX_PACKET, 10, "t", "t" };
+    memset(&R, 0, sizeof R); R.own = enc("N0AAA"); R.generation = 1; R.now = 1000;
+    m17l_port_init(&P, &OPS_W, &cfg);
+    ctl_seq(M17L_OP_GET_INFO, 1); yes();
+    CHECK(m17l_port_armed(&P));
+    uint8_t lsf[30];
+    static const uint8_t sms[] = {0x05, 'h', 'i', 0};
+    make_lsf(lsf, enc("N0BBB"), R.own, 0, 0);
+    full_packet(lsf, sms, sizeof sms);
+    CHECK(R.submits == 1 && P.tnc.packet_result == M17_TNC_RESULT_PACKET_QUEUED);
+    uint8_t id = P.tnc.packet_id;
+    /* ABORT: the packet's own result changes, the permission stays */
+    waiting = true; withdraws = 0; ctl_seq(M17L_OP_ABORT, 3);
+    CHECK(withdraws == 1 && P.tnc.packet_result == M17_TNC_RESULT_ABORTED && P.tnc.packet_id == id && m17l_port_armed(&P));
+    /* nothing there any more: the result of what was sent stays */
+    full_packet(lsf, sms, sizeof sms);
+    ctl_seq(M17L_OP_ABORT, 4);
+    CHECK(withdraws == 2 && P.tnc.packet_result == M17_TNC_RESULT_PACKET_QUEUED);
+    /* the same program: in sequence, also over the wrap and with requests lost */
+    ctl_seq(M17L_OP_GET_INFO, 5); ctl_seq(M17L_OP_GET_INFO, 13);
+    CHECK(m17l_port_armed(&P));
+    ctl_seq(M17L_OP_PING, 254); ctl_seq(M17L_OP_GET_INFO, 1);
+    CHECK(m17l_port_armed(&P));
+    /* another one: from its beginning, the same number again, or a jump. It has to ask, and a question of the first is gone */
+    static const uint8_t from[] = {40, 1, 200}, to[] = {1, 1, 220};
+    for (int i = 0; i < 3; i++) {
+        ctl_seq(M17L_OP_PING, (uint8_t)(from[i] - 1)); yes();
+        CHECK(m17l_port_armed(&P));
+        waiting = true;
+        ctl_seq(M17L_OP_GET_INFO, to[i]);
+        CHECK(!m17l_port_armed(&P) && !waiting);
+    }
+    ctl_seq(M17L_OP_TX_ARM_REQUEST, 221); m17l_port_poll(&P);
+    CHECK(m17l_port_confirm_pending(&P));
+    ctl_seq(M17L_OP_GET_INFO, 1); m17l_port_poll(&P); m17l_port_confirm(&P, true); m17l_port_poll(&P);
+    CHECK(!m17l_port_confirm_pending(&P) && !m17l_port_armed(&P));
+    /* the session's end */
+    yes(); waiting = true; R.now += 31000; m17l_port_poll(&P);
+    CHECK(!m17l_port_armed(&P) && !waiting);
+}
+#endif
+
 int main(void)
 {
     srand(1);
@@ -667,6 +730,9 @@ int main(void)
     P.tnc.hal.radio_status(P.tnc.hal.ctx, &rs_got);
     CHECK(rs_got.valid == M17_TNC_RS_ZERO_FILL && rs_got.zero_fill == 41);
 
+#if M17L_TX_WITHDRAW
+    test_withdraw();
+#endif
 #if M17L_GW_META
     test_gateway_meta();
 #endif

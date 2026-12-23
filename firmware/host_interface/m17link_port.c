@@ -219,6 +219,14 @@ static void hal_hdraw(void *ctx, const uint8_t *payload, size_t len)
 }
 #endif
 
+#if M17L_TX_WITHDRAW
+static bool hal_withdraw(void *ctx)
+{
+    m17l_port_t *p = ctx;
+    return p->ops.withdraw(p->ops.ctx);
+}
+#endif
+
 void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_t *cfg)
 {
     memset(p, 0, sizeof *p);
@@ -267,6 +275,9 @@ void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_
         hal.hdraw = hal_hdraw;
         c.capabilities |= M17L_CAP_HDRAW;
     }
+#endif
+#if M17L_TX_WITHDRAW
+    if (ops->withdraw) hal.tx_withdraw = hal_withdraw;
 #endif
 #if defined(M17L_RELIABLE) && M17L_RELIABLE   /* CONFIG_M17LINK_RELIABLE: other images never claim the bit */
     c.capabilities |= M17L_CAP_RELIABLE;

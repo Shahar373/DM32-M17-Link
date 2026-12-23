@@ -4,7 +4,11 @@
 // messenger and its glue, and the host port (KISS). This file is the board, the clock and the radio core's request queue; the board's
 // fakes are RadioFoundry's own radio core test's. tests/fp3/two.py loads the library twice: two radios that hear each other.
 #define main radio_core_common_tests
+#define radio_req_m17_msg_send_display	stub_msg_send_display	// the real ones are below
+#define radio_req_m17_msg_send	stub_msg_send
 #include "radioCoreTest.c"
+#undef radio_req_m17_msg_send_display
+#undef radio_req_m17_msg_send
 #undef main
 
 #include "air/air_syms.h"
@@ -60,7 +64,8 @@ static void slot_run(void)
 		radio_sm_m17_msg_accept(&sm, r, slot_done, now);
 	}
 }
-uint64_t test_real_msg_send(uint32_t g, uint64_t d, const char *t, size_t n) { return slot_submit(radio_m17_msg_tx_reserve(&slot_store, g, d, t, n)); }
+uint64_t radio_req_m17_msg_send(uint32_t g, uint64_t d, const char *t, size_t n) { return slot_submit(radio_m17_msg_tx_reserve(&slot_store, g, d, t, n)); }
+uint64_t radio_req_m17_msg_send_display(uint32_t g, uint64_t d, const char *t) { return slot_submit(radio_m17_msg_tx_reserve_display(&slot_store, g, d, t)); }
 uint64_t radio_req_m17_packet_send(uint32_t g, uint64_t d, uint8_t type, const uint8_t *p, size_t n)
 {
 	return slot_submit(radio_m17_msg_tx_reserve_raw(&slot_store, g, d, type, p, n));
@@ -324,6 +329,12 @@ int rc_station(const char *call, double *lat, double *lon)
 		}
 	}
 	return 0;
+}
+void rc_role(int r) { m17r_svc_restore_role((uint8_t)r); }
+void rc_host_cancel(void) { m17link_host_cancel(); }
+int rc_send_display(const char *dst, const char *text)	// the radio's ready-made replies: display text, as ui_menus.c sends it
+{
+	return radio_req_m17_msg_send_display(sm.view.m17_selected.generation, addr_of(dst), text) != 0;
 }
 void rc_host_accept(int yes) { m17link_host_confirm(yes != 0); }
 void rc_apl(uint32_t o[7])

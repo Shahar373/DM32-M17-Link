@@ -38,6 +38,7 @@ typedef struct {
 	uint32_t generation;	// the selected M17 channel, 0: none
 } m17hd_raw_env_t;
 void m17hd_raw_env(m17hd_raw_env_t *out);
+void m17hd_raw_abort(void);	// host link task: ABORT on the KISS port or on the radio; the burst ends as TX_ABORT ends it
 #endif
 
 typedef struct { uint32_t in, bad, refused, out, bursts; bool on; } m17hd_raw_stats_t;
