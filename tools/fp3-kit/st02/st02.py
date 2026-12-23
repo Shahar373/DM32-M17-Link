@@ -21,6 +21,9 @@ from pathlib import Path
 
 DEBUG_TOOL_SHA256 = "c2bab677cd07274370f7209a083f0123731b9f4fb9599ffe895e273c8a1913f0"     # tools/rfoundry_debug.py at 56417e3e, LF
 APP_BASE = 0x0300C000
+# The two ranges below are right for this application only (the accepted image of 5ea1b0d): no other is run
+APP_BYTES = 764152
+APP_SHA256 = "b880de69ad9a9b1eb62cf09afdf853687028c8a23c3b2dd1771023605e0962be"
 FREE = ((0x18003E38, 0x18004F90), (0x18007B50, 0x18007EF0))     # c: unused by codec, firmware and crash log
 CODEC = (0x18000EA8, 0x18003E38)                                # b: the codec's tables (the vendor's: only their hash is kept)
 SECTOR = (0x180057A8, 0x180067A8)                               # d: the sector buffer of every settings and codeplug write
@@ -104,8 +107,10 @@ def identify(link, merged, say):
     if "DEBUGLINK" not in v.get("features", ""):
         raise Stop("the radio's firmware does not report the debug link")
     image = Path(merged).read_bytes()
-    if "-MERGED-RADIO-" not in Path(merged).name or len(image) < 700000:
+    if "-MERGED-RADIO-" not in Path(merged).name or len(image) < APP_BYTES:
         raise Stop("--merged is the merged file that was flashed (M17Link-FP3-...-MERGED-RADIO-B.bin)")
+    if hashlib.sha256(image[:APP_BYTES]).hexdigest() != APP_SHA256:
+        raise Stop(f"{Path(merged).name} does not hold the application this program was made for ({APP_SHA256[:8]}...). Nothing was written to the radio")
     say(f"Comparing the radio's program flash with {Path(merged).name} (one or two minutes)...")
     for off in range(0, len(image), 1000):
         piece = image[off:off + 1000]
@@ -236,7 +241,7 @@ def run(a, open_link=None, ask=input, say=print, sleep=time.sleep, clock=time.mo
     if open_link is None:
         tool = debug_tool(a.rf)
         open_link = lambda: tool.DebugLink(a.port)
-    say("Radio B, dummy load on, battery full. This writes to the radio's RAM and restarts it once (soft_reset). It asks for no transmission.")
+    say("Radio B, dummy load on, battery full, TX inhibit ON (check it before you go on). This writes to the radio's RAM and restarts it once (soft_reset). It asks for no transmission.")
     say("Change no setting and no channel and write nothing with the CPS during the whole session.")
     if ask("Type ST02 to start: ").strip() != "ST02":
         raise Stop("not confirmed; nothing was done")
@@ -268,6 +273,7 @@ def run(a, open_link=None, ask=input, say=print, sleep=time.sleep, clock=time.mo
             s.link.close()
         except Exception:
             pass
+        say("\nNow switch the radio off and on: the pattern stays in its RAM over a restart.")
     say(f"\nReport: {path}")
     return show(out, say)
 
