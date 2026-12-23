@@ -1,0 +1,9 @@
+# name  ref                                         commit reviewed
+base    integration/field-preview-2.1               7261563899cfa083bc20056a97940a7654f9b032
+live    feature/hd-live-prototype                   b62baa5699d6003f27263c50cef01532ed0603cf
+data    feature/hd-data-prototype                   781f17c9566fba54f19bcb6839e6f3f30a56cec3
+modem   fix/soft-modem-sync-saturation              f3e449e1b61ad4827d8af1adf6b6f2c5a2f400d6
+res     claude/focused-gauss-t9loxu                 1333b33339035543697c667c50278149bd23b748
+hdlab   integration/fp3-hd-lab                      36e44c3a6802c56bc1f2f5c2bd398425e9a44150
+fulldx  integration/fp3-full-duplex-features        bcc06bb238beb46d7c878b916d3a03c7333eb424
+gw      integration/fp3-gateway                      240d6af6ff1a2b68dd63fd3e9aa2a800d3e95f0d
