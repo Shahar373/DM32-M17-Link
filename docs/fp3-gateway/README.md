@@ -12,8 +12,8 @@ Branch `integration/fp3-gateway`, from `integration/fp3-hd-lab` @ `36e44c3a6802c
 | Existing RSP1B receive deployment | **Ready to try beside the present one**, with a one-command way back | tests with synthetic IQ; installation rehearsed off the Pi |
 | DM32 receive over USB | **Ready for the supervised test**, stage B | simulated radio only |
 | Standard M17, both directions | **Ready for the supervised test**, stage C, after B passes | simulated radio only. Voice sending last |
-| HD LIVE, both directions | **Not ready.** Receiving with the RSP1B is ready to try; DM32 and sending need firmware (R3) | synthetic IQ, stand-in codec |
-| HD DATA, both directions | **Not ready.** Receiving is ready to try with the laboratory firmware or the RSP1B; sending needs firmware and a lock to be opened (R1, R2) | simulated firmware |
+| HD LIVE, both directions | **Complete in software, waits for firmware on a radio.** Through the DM32's cable: receive, record, Telegram, push-to-talk, recorded voice. Through the RSP1B: receive. Needs an IMBE library that you supply | simulated radio, synthetic IQ, stand-in codec |
+| HD DATA, both directions | **Complete in software, waits for firmware on a radio.** Sending through a real radio is the operator's setting `real_transmit`, off by default | simulated radio |
 | Telegram bridge | **Ready to try** with the operator's own bot. New forwarding is off by default | mock only |
 | DM32 and RSP1B together | **Ready for the supervised test**, stage D, first without transmitting | simulated radio with synthetic IQ |
 
@@ -21,7 +21,8 @@ Branch `integration/fp3-gateway`, from `integration/fp3-hd-lab` @ `36e44c3a6802c
 
 - [FEATURE_MATRIX.md](FEATURE_MATRIX.md) – every feature, what it rests on, what blocks it
 - [PROTOCOL_COMPATIBILITY.md](PROTOCOL_COMPATIBILITY.md) – protocols, codecs, firmware; what each "sent" state means
-- [FIRMWARE_INTERFACE_REQUIREMENTS.md](FIRMWARE_INTERFACE_REQUIREMENTS.md) – R1 to R7, for the firmware session
+- [FIRMWARE_INTERFACE_REQUIREMENTS.md](FIRMWARE_INTERFACE_REQUIREMENTS.md) – the requests to the firmware and their answers
+- [HD_VOICE_TRANSPORT.md](HD_VOICE_TRANSPORT.md) – how the gateway uses HD LIVE over the cable
 - [UPGRADE_ROLLBACK.md](UPGRADE_ROLLBACK.md), [KNOWN_ISSUES.md](KNOWN_ISSUES.md), [TEST_REPORT.md](TEST_REPORT.md)
 - Pages before and after: [screenshots/before](screenshots/before), [screenshots/after](screenshots/after)
 - Example configurations, unit and tool: [`gateway/deployment/oldsdr`](../../gateway/deployment/oldsdr)
@@ -29,7 +30,7 @@ Branch `integration/fp3-gateway`, from `integration/fp3-hd-lab` @ `36e44c3a6802c
 ## Hand-off
 
 - **Done** (HOST, SIMULATION, SYNTHETIC): see the matrix. **Contracts changed:** none. New endpoints and settings only; earlier configurations load, database schema stays 7.
-- **Not done or blocked:** [KNOWN_ISSUES.md](KNOWN_ISSUES.md), B1 to B6.
-- **Outside the owned folders:** one line in `tests/tools/test_systemd_units.py`.
-- **Needed before anything is called validated:** stages A to D on the real equipment.
+- **Not done or blocked:** [KNOWN_ISSUES.md](KNOWN_ISSUES.md), B1 to B6. The firmware image `m17link-fp3-full` exists in simulation only.
+- **Outside the owned folders:** `host/sdk/python/m17link/transport.py` and `apl.py` with a test ([for their owner to review](KNOWN_ISSUES.md)); a line in `tests/tools/test_systemd_units.py`; copied unchanged from the firmware branch (`493a719`): `hddata/m17link_hd`, its tests and the contract pages.
+- **Needed before anything is called validated:** stages A to E on the real equipment.
 - **Next step:** stage A on the Pi.

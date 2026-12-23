@@ -65,4 +65,21 @@ Firmware `m17link-fp3-hd-lab` on the gateway radio, after the firmware plan [HAR
 | E2 | The same through the DM32 | the same; sending is refused with the reason | |
 | E3 | RSP1B with `hd_live = true`: an HD LIVE call | recorded; playable where the IMBE library is installed | |
 | E4 | CPU with both on | below 60 % of one core, no overflows | |
-| E5 | HD DATA and HD LIVE **sending** | not possible: waits for R1, R2 and R3 | n/a |
+
+### E, sending and calls over the cable
+
+Only with `m17link-fp3-full` on both radios, after stages 0 to 4 of the firmware session's two-radio plan have passed. **Dummy loads, lowest power, a hand on the plug.** These steps are the
+gateway's side of that plan's stage 5 and need the same approval. Start with everything off.
+
+| # | Step | Expected | Result |
+|---|---|---|---|
+| E5 | `[hdlive] enabled = true`, nothing else. Ten calls of 30 s from SHAHAR-1 | ten recordings without a gap; **the radio never keys**; its PTT works after each call | |
+| E6 | The same with the IMBE library: live listening, recording, Telegram | clear speech, once | |
+| E7 | `[hddata] transmit = true`, `real_transmit = false`; send a text | refused, "switched off in the configuration"; no carrier | |
+| E8 | `real_transmit = true`; radio not armed; then in standard M17 mode; then with TX inhibit | three different reasons; no carrier | |
+| E9 | Host TX allowed on the radio, page armed: one HD text, then a 10 kB file | delivered; same file | |
+| E10 | Pull the cable during the file; put it back; Resume | "interrupted" or "unknown"; nothing keys by itself; Resume sends the rest | |
+| E11 | `[hdlive] transmit` and `real_transmit = true`: push-to-talk for 5 s, then 30 s | "asking", then "on air"; heard at SHAHAR-1; it ends with the key | |
+| E12 | During a push-to-talk: the radio's own PTT; in another one TX inhibit; in another one close the browser | ends within 1 s; at once; within 1 s | |
+| E13 | Pull the cable in the middle of a call, each way | carrier ends within 0.7 s; the radio's PTT works; nothing keys after reconnecting | |
+| E14 | Speak while SHAHAR-1 is talking | refused, "channel busy"; nothing is sent later | |

@@ -489,7 +489,7 @@ def activate(name: str, profile: str, start: bool) -> None:
     raise SystemExit(1)
 
 
-def rollback(start: bool, database: bool, old_config: bool) -> None:
+def rollback(start: bool, database: bool, old_config: bool = False) -> None:
     s = state()
     b = s.get("before") or die("there is nothing to go back to")
     now = active_units()

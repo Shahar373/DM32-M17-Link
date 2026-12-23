@@ -5,29 +5,33 @@ For the FP3 firmware session. The gateway (branch `integration/fp3-gateway`) is 
 [RAW_FRAME_INTERFACE.md](../hd-data/RAW_FRAME_INTERFACE.md) and against the KISS control extension in [KISS_INTERFACE.md](../protocol/KISS_INTERFACE.md).
 Nothing here was changed in `firmware/`, `host/kiss/` or `hddata/`. Everything below was exercised in SIMULATION only.
 
-## Answer of the firmware session: host contract, revision 2 (23 December 2026)
+## Where the requests stand: host contract, revision 3 (23 December 2026)
 
-`docs/fp3/HOST_CONTRACT.md` on `integration/fp3-full-duplex-features` (read at `705eac8`). That branch is not merged here. Its transmit half exists in simulation only.
+[HOST_CONTRACT.md](../fp3/HOST_CONTRACT.md) and [HD_VOICE_SERIAL.md](../fp3/HD_VOICE_SERIAL.md) are copied unchanged from `integration/fp3-full-duplex-features`; the shared library
+`hddata/m17link_hd` too, from commit `493a719` (`gateway/HDDATA_PIN`, checked by a test). The firmware is the image `m17link-fp3-full`. **It has run in simulation only.**
 
-| Request | Now |
-|---|---|
-| R1 | specified, and written in the image `m17link-fp3-full`; not run on a radio |
-| R2 | offered as `radio_tx=True`, to be taken from the operator's setting. **The gateway does not pass it**: real sending stays locked until the owner decides |
-| R3 | declined: HD LIVE voice does not cross the cable. The proposal below is history, and its flag 8 and operations 07 and 93 now mean STATUS_GET and STATUS |
-| R4 | STATUS: armed, inhibited, mode, busy, waiting, on air, last burst. The gateway does not ask for it yet |
-| R5 | agreed: bit 16 HDRAW, bit 17 HDRAW_TX |
-| R7 | open: STATUS has no channel or frequency |
+| Request | Now | The gateway |
+|---|---|---|
+| R1 | written in the image; not run on a radio | uses it |
+| R2 | settled by the owner: a written option | `[hddata] real_transmit` and `[hdlive] real_transmit`, off by default, passed as `radio_tx=True` |
+| R3 | accepted in another form: IMBE frames, bits 18 and 19 | uses the reference `liveif.LiveHost`; [how](HD_VOICE_TRANSPORT.md) |
+| R4 | STATUS: armed, inhibited, mode, busy, waiting, on air, last burst | asks STATUS_GET before **each** burst, and when a final report is missing. A radio without it cannot send HD DATA from here |
+| R5 | agreed: bits 16 to 19 | reads them |
+| R6 | STATUS serves this | see R4 |
+| R7 | **open**: no channel, no frequency | shows the configured frequency and says that the radio does not report its own |
 
-The gateway's HD DATA tests pass with this checkout's `hddata/` and with that branch's. `gateway/tests/integration/test_hd_host_contract.py` holds what is new (a radio that takes
-64 frames, a radio's own D1 position) and is skipped until the new `hddata/` is merged. **After the merge, still to do:** ask STATUS_GET before a burst and after a missing
-final state; show "HD DATA mode is off on the radio" (reason 10) and the other new reasons in words; the operator's setting for `radio_tx`, if the owner wants it.
+The gateway's checks before a transmission, in this order: the file allows it (`transmit`, and `real_transmit` for a real radio) → the firmware can → an administrator armed the gateway,
+nothing inhibits it, the hourly limits hold → the radio says it is in the right mode, not inhibited, armed on its own keys and free. Each refusal has a sentence in Hebrew and English
+(`tests/unit/test_reasons.py` compares the list with the code).
 
-## Summary
+**Repeats.** HD DATA repeats only what the other station named as missing. A reliable M17 message goes out at most three times. Nothing is repeated after an unknown result, an abort or a new session.
+
+## The requests as they were made
 
 | # | Request | To | Blocks | Until then the gateway |
 |---|---|---|---|---|
 | R1 | HDRAW transmit half in the radio (`CAP_TX`), with the existing Host TX arming | firmware | HD DATA from the gateway, and receipts for what it receives | says "receive only firmware", refuses to send |
-| R2 | A supervised way to open `HOST_RADIO_TX_ENABLED` | `hddata/` owner | the same, on a real radio | refuses with `host_tx_locked`; no setting can open it |
+| R2 | A supervised way to open `HOST_RADIO_TX_ENABLED` | `hddata/` owner | the same, on a real radio | refused with `host_tx_locked`; settled, see above |
 | R3 | HDRAW kinds and operations for HD LIVE voice (proposal below) | firmware + `hddata/` | HD LIVE through the DM32, both ways | HD LIVE is received by the RSP1B only |
 | R4 | `GET_STATUS` during an HD burst: `on_air`, and who keyed | firmware | telling the operator's PTT from our own burst | uses TX_STATE for its own bursts and `on_air` for the rest |
 | R5 | Capability bit 16 (`M17L_CAP_HDRAW`) agreed and final | firmware | nothing | does not rely on it; HELLO decides |
@@ -81,7 +85,7 @@ rules stay. One voice frame each 40 ms is 200 B at the receiver and 50 B at the 
 
 | File | Owner | Asked change | Why not done here |
 |---|---|---|---|
-| `hddata/m17link_hd/rawif.py` | HD DATA / firmware session | replace the constant by a per-session permission object that only a supervised test can create | a safety lock; not this session's to open |
+| `hddata/m17link_hd/rawif.py` | HD DATA / firmware session | done by its owner: `radio_tx=True` per session | – |
 | `hddata/m17link_hd/session.py` | same | a session class with both halves over a real transport | done as an adapter in the gateway: `radio/dm32/hdtrx.py`; move it if Studio needs it |
 | `sdr/m17link_sdr/hd.py` | SDR | `HdMonitor` drops the voice frames | the gateway feeds `HdReceiver` itself and leaves the monitor alone |
 
@@ -92,5 +96,7 @@ rules stay. One voice frame each 40 ms is 200 B at the receiver and 50 B at the 
 | no answer to HELLO | "no answer: this firmware may not have the raw-frame interface" |
 | flags 0 | "receive only firmware": sending controls off, no receipts |
 | `CAP_TX` without `CAP_ARMED` | "waiting for Host TX on the radio's keypad" |
-| `CAP_TX` and `CAP_ARMED`, real radio | "transmission through a real radio is locked in this software" (R2) |
+| `CAP_TX`, real radio, `real_transmit = false` | "switched off in the configuration" |
+| `CAP_TX` without STATUS_GET | "this firmware cannot say whether it is ready; update it" |
+| STATUS: other mode, inhibited, not armed, busy | that sentence; the transfer waits, and is held after `queue_ttl_s` |
 | other version or soft bits | "unsupported raw-frame interface", no frames taken |
