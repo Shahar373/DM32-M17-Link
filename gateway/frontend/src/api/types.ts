@@ -23,6 +23,27 @@ export interface Status {
   queue: { messages: number; voice: number; radio: number; held: number };
   stations_active: number; alerts: Alert[]; at: number;
   autonomy?: { enabled: boolean; active: boolean; remaining_min: number | null };
+  hddata?: { enabled: boolean; receive_only: boolean };
+}
+
+export interface HdTransfer {
+  id: number; object_id: number; peer: string; kind: string; title?: string; bytes: number; mcs: number; state: string; reason: string; blocked: string; final: boolean;
+  frames: number; confirmed: number; bytes_confirmed: number; percent: number; block: number; blocks: number; rate_bps: number; air_s: number;
+  can_resume: boolean; can_send_again: boolean; created: number; updated: number; bursts?: number; repeats?: number;
+}
+export interface HdReceived {
+  id: number; object_id: number; from: string; kind: string; bytes: number; created: number; received: number; copies: number;
+  value: { text?: string; name?: string; codec?: string; duration_s?: number; latitude?: number; longitude?: number; altitude_m?: number | null;
+    fix_time?: number | null; position_source?: string; battery_pct?: number | null; battery_mv?: number | null; satellites?: number | null;
+    rssi_dbm?: number | null; gps?: string | null; uptime_s?: number | null };
+}
+export interface HdData {
+  info: { stage: string; source: string; simulated: boolean; enabled: boolean; running: boolean; reason: string; max_file_bytes: number;
+    max_voice_s: number; voice_codecs: Record<string, boolean> };
+  me?: string; partner?: string; link?: string; links?: string[]; receive_only?: boolean; receipts?: boolean;
+  transfers: HdTransfer[]; received: HdReceived[];
+  receiving?: { peer: string; bytes: number; held: number; percent: number; age_s: number }[];
+  radio?: { state: string; problem: string; rx_bursts: number; rx_gaps: number; bad_messages: number; radio_restarts: number };
 }
 
 export interface AutonomyTerms {
