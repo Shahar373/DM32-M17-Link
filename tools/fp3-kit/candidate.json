@@ -3,7 +3,7 @@
  "notes": {
   "hd_lab": "integration/fp3-hd-lab as seen on 2026-12-23; replace by its final commit",
   "gateway": "not in must_contain: it is another program, pinned beside the firmware in release_manifest.json",
-  "bidirectional": "BUILT from the commit the independent review accepted (HOST, SIMULATION, BUILD). Not approved: the licence and the transmit entries and approved_by_operator are the owner's"
+  "bidirectional": "BUILT from the commit the independent review accepted (HOST, SIMULATION, BUILD). APPROVED on 2026-12-23 for installation on Radio B only; Radio A and every transmission stage need their own approval. The kit does not enforce that"
  },
  "rx-only": {
   "state": "PENDING",
@@ -28,7 +28,7 @@
   "approved_by_operator": null
  },
  "bidirectional": {
-  "state": "BUILT",
+  "state": "APPROVED",
   "source_branch": "integration/field-preview-3",
   "source_commit": "5ea1b0df090e7ae4c049b717ee045ec7cbd926d8",
   "profile": "m17link-fp3-full",
@@ -46,11 +46,11 @@
    "hd_and_standard_m17_tests": {"result": "PASS", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
    "gateway_with_this_firmware_simulated": {"result": "PASS", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
    "kit_simulation_with_this_image": {"result": "PASS", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
-   "licence_decision_recorded": {"result": null, "evidence": null},
+   "licence_decision_recorded": {"result": "PASS", "evidence": "The owner's decision, 2026-12-23, typed by the owner and confirmed by them to the integration session: \"I have not established the legal position. I knowingly accept that risk and decide to install and use IMBE privately.\""},
    "transmit_refusals_and_time_limits": {"result": "PASS", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
    "silent_after_start_and_receipts_off": {"result": "PASS", "evidence": "review/fp3/RELEASE_READINESS.md on review/fp3-release-readiness @ da2cef9b3b"},
-   "transmit_permission_and_emission_decision": {"result": null, "evidence": null}
+   "transmit_permission_and_emission_decision": {"result": "PASS", "evidence": "The owner's decision, 2026-12-23, typed by the owner and confirmed by them to the integration session: \"I have confirmed that I may transmit both standard M17 and this HD emission where I operate. Each goes on air only after its dummy-load tests pass.\""}
   },
-  "approved_by_operator": null
+  "approved_by_operator": "2026-12-23: \"I approve installing source 5ea1b0d, application SHA-256 b880de69ad9a9b1eb62cf09afdf853687028c8a23c3b2dd1771023605e0962be, on Radio B only. Radio A stays on FP2 until B passes acceptance and I approve A separately.\""
  }
 }
