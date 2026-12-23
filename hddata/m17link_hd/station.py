@@ -69,12 +69,15 @@ class Station:
         self.answers, self.cancels = collections.deque(), collections.deque()
         self.tx = None                                                     # (burst id, message, job or None, tries)
         self.quiet_until = self.heard = -math.inf
-        self.stats = {"tx_air_s": 0.0, "answers_dropped": 0, "store_errors": 0, "duplicates": 0}
+        self.stats = {"tx_air_s": 0.0, "answers_dropped": 0, "store_errors": 0, "duplicates": 0, "unread_bursts": 0}
         self._timer = 0
         self.stopped = False
         self._restore()
-        self.radio = rawif.RawHost(transport, self._on_tx, self._on_rx, self._on_activity)
+        self.radio = self._raw(transport)
         self.radio.open()
+
+    def _raw(self, transport):
+        return rawif.RawHost(transport, self._on_tx, self._on_rx, self._on_activity)
 
     @property
     def now(self):
@@ -183,14 +186,22 @@ class Station:
     def snapshot(self, j) -> dict:
         s = j.sender
         total = s.total if s else W.frame_count(len(j.data), j.mcs)
+        got = s.confirmed_frames if s else 0
+        done = min(len(j.data), got * W.MCS[j.mcs])
         return {"id": j.id, "object_id": j.obj.object_id, "peer": j.peer, "kind": j.obj.kind_name, "bytes": len(j.data), "mcs": j.mcs, "session": j.session,
                 "state": j.state, "meaning": MEANING[j.state], "reason": s.reason if s else "", "blocked": j.blocked, "final": j.state in FINAL,
-                "frames": total, "confirmed": s.confirmed_frames if s else 0, "air_s": round(j.air_s, 2), "can_resume": j.state in (INTERRUPTED, UNKNOWN),
+                "frames": total, "confirmed": got, "bytes_confirmed": done, "percent": 100 * got // total,
+                "block": s.block + 1 if s else 0, "blocks": -(-total // W.WINDOW), "rate_bps": round(8 * done / j.air_s) if j.air_s else 0, "air_s": round(j.air_s, 2), "can_resume": j.state in (INTERRUPTED, UNKNOWN),
                 "can_send_again": j.state in (INTERRUPTED, UNKNOWN, REJECTED, CANCELLED), "created": j.created, "updated": j.updated,
                 **({k: s.stats[k] for k in ("repeats", "queries", "answers", "bursts", "restarts")} if s else {})}
 
     def transfers(self):
         return [self.snapshot(j) for j in self.jobs.values()]
+
+    def receiving(self):
+        """Objects that are only partly here."""
+        return [{"peer": p.key[0], "bytes": p.size, "held": p.held, "percent": 100 * p.held // p.size, "age_s": round(max(0.0, self.now - p.t), 1)}
+                for p in self.rx.partials.values()]
 
     @property
     def idle(self):
@@ -319,13 +330,17 @@ class Station:
                 self._kick()
             return
         self.quiet_until = max(self.quiet_until, self.now + W.air_s(2) + .8 + self.rng.random())   # the other station has the floor
-        if m is not None:
+        if m is None:
+            self.stats["unread_bursts"] += 1                                # damaged, a voice call, or for another station
+        else:
             try:
                 a = self.rx.on(m, self.now)
             except (OSError, sqlite3.Error) as e:
                 self.stats["store_errors"] += 1
                 self.on_event("store_error", {"error": str(e)})
                 a = None                                                    # not stored, so not confirmed
+            if isinstance(m, W.Data):
+                self.on_event("receiving", {"peer": m.src})
             if a:
                 self.answers = collections.deque(x for x in self.answers if (x[0].dst, x[0].session) != (a.dst, a.session))
                 self.answers.append((a, self.now, 0))
@@ -349,3 +364,26 @@ class Station:
 
     def inbox(self):
         return self.store.inbox()
+
+
+class ReceiveOnly(RuntimeError):
+    """This station has no transmitter."""
+
+
+class ListenStation(Station):
+    """A station that can only receive. Its radio side is a RawReceiver, which has no transmit function; answers are never built, so none can
+    wait anywhere; and every action that would lead to a transmission raises ReceiveOnly."""
+
+    def __init__(self, me, transport, store, clock, **kw):
+        super().__init__(me, transport, store, clock, lambda s, call: None, answer=False, **kw)
+
+    def _raw(self, transport):
+        return rawif.RawReceiver(transport, self._on_rx, self._on_activity)
+
+    def _kick(self):
+        pass
+
+    def _no(self, *_a, **_k):
+        raise ReceiveOnly("receive only: this radio cannot send HD DATA")
+
+    send = send_again = resume = release = cancel = _enqueue = _put = _no

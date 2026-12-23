@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
-"""HD DATA for a user interface: this station and one simulated partner, in a thread. SIMULATION; there is no other kind of session yet.
+"""HD DATA for a user interface. Session: what both kinds share. SimSession: this station and one simulated partner, in a thread, SIMULATION.
+The other kind, receive only over a radio's raw frames, is rxsession.RxSession.
 
     s = SimSession("N0CALL", partner="N0CALL-2", link="weak", speed=1)
     s.send_text("hello"); s.snapshot(); s.close()
@@ -16,8 +17,67 @@ from . import objects, sim, voice
 from .store import Store
 
 
-class SimSession:
-    backend = "simulation"
+class Session:
+    """me, station, store, _lock, _events and _listeners come from the subclass."""
+    backend, receive_only = "", False
+
+    @staticmethod
+    def _named(i):
+        return i | ({"peer": bearer.decode_callsign(i["peer"])} if isinstance(i.get("peer"), int) else {})
+
+    def on_event(self, call):
+        """call(kind, info) from the session's thread or the caller's."""
+        self._listeners.append(call)
+
+    def _flush(self):
+        with self._lock:
+            ev, self._events = self._events, []
+        for k, i in ev:
+            for call in self._listeners:
+                call(k, i)
+
+    def _do(self, call):
+        with self._lock:
+            if self._stop:
+                raise RuntimeError("the HD DATA session is closed")
+            r = call()
+        self._flush()
+        with self._wake:
+            self._wake.notify_all()
+        return r
+
+    def delete_received(self, i): return self._do(lambda: self.store.inbox_delete(i))
+
+    def transfers(self):
+        with self._lock:
+            return [self._named(t) for t in self.station.transfers()]
+
+    def received(self):
+        with self._lock:
+            rows = self.station.inbox()
+        out = []
+        for r in rows:
+            o = objects.unpack(r["data"])
+            v = o.value()
+            v.pop("content", None)
+            out.append({"id": r["id"], "object_id": o.object_id, "from": bearer.decode_callsign(r["src"]), "kind": o.kind_name, "bytes": len(r["data"]),
+                        "created": o.created, "received": r["received"], "copies": r["copies"], "value": v})
+        return out
+
+    def received_object(self, i) -> objects.Object:
+        with self._lock:
+            return next((objects.unpack(r["data"]) for r in self.station.inbox() if r["id"] == i), None)
+
+    def snapshot(self) -> dict:
+        with self._lock:
+            rx = self.station.rx
+            return {"backend": self.backend, "label": self.label, "me": self.me, "receive_only": self.receive_only, "receipts": rx.answer,
+                    "transfers": self.transfers(), "receiving": [self._named(p) for p in self.station.receiving()], "received": self.received(),
+                    "stats": self.station.stats | {k: rx.stats[k] for k in ("refused", "bad_objects", "repeated_objects")}}
+
+
+class SimSession(Session):
+    backend, label = "simulation", "SIMULATION"
 
     def __init__(self, me: str, partner: str = "N0CALL-2", link: str = "strong", speed: float | None = 1.0, path=":memory:", permit=None, note_tx=None,
                  on_event=None, answer=True, partner_replies=True, seed=1):
@@ -35,14 +95,6 @@ class SimSession:
         self._t0, self._v0 = time.monotonic(), self.world.now
         self._thread = threading.Thread(target=self._run, name="hddata-sim", daemon=True)
         self._thread.start()
-
-    @staticmethod
-    def _named(i):
-        return i | ({"peer": bearer.decode_callsign(i["peer"])} if isinstance(i.get("peer"), int) else {})
-
-    def on_event(self, call):
-        """call(kind, info) from the session's thread or the caller's."""
-        self._listeners.append(call)
 
     def _remote_event(self, kind, info):
         """The partner answers each text, so that receiving can be seen too."""
@@ -76,23 +128,6 @@ class SimSession:
             self.note_tx(air - self._noted)
             self._noted = air
 
-    def _flush(self):
-        with self._lock:
-            ev, self._events = self._events, []
-        for k, i in ev:
-            for call in self._listeners:
-                call(k, i)
-
-    def _do(self, call):
-        with self._lock:
-            if self._stop:
-                raise RuntimeError("the HD DATA session is closed")
-            r = call()
-        self._flush()
-        with self._wake:
-            self._wake.notify_all()
-        return r
-
     # ---- the operator's actions -----------------------------------------------------------------------------------------
     def send(self, obj: objects.Object, to: str | None = None, mcs: int | None = None) -> int:
         peer = bearer.encode_callsign((to or self.partner).upper())
@@ -111,7 +146,10 @@ class SimSession:
     def resume(self, i): self._do(lambda: self.station.resume(i))
     def release(self, i): self._do(lambda: self.station.release(i))
     def send_again(self, i, mcs=None): return self._do(lambda: self.station.send_again(i, mcs))
-    def delete_received(self, i): return self._do(lambda: self.store.inbox_delete(i))
+
+    def partner_sends(self, obj: objects.Object) -> int:
+        """The simulated partner sends us something."""
+        return self._do(lambda: self.remote.send(self.station.me, obj))
 
     def set_link(self, name: str | None):
         """strong, medium, weak or fading; None = nothing gets through."""
@@ -120,30 +158,9 @@ class SimSession:
             self.link = name or "off"
         self._do(f)
 
-    def transfers(self):
-        with self._lock:
-            return [self._named(t) for t in self.station.transfers()]
-
-    def received(self):
-        with self._lock:
-            rows = self.station.inbox()
-        out = []
-        for r in rows:
-            o = objects.unpack(r["data"])
-            v = o.value()
-            v.pop("content", None)
-            out.append({"id": r["id"], "from": bearer.decode_callsign(r["src"]), "kind": o.kind_name, "created": o.created, "received": r["received"],
-                        "copies": r["copies"], "value": v})
-        return out
-
-    def received_object(self, i) -> objects.Object:
-        with self._lock:
-            return next((objects.unpack(r["data"]) for r in self.station.inbox() if r["id"] == i), None)
-
     def snapshot(self) -> dict:
         with self._lock:
-            return {"backend": self.backend, "label": "SIMULATION", "me": self.me, "partner": self.partner, "link": self.link, "speed": self.speed,
-                    "links": [*sim.LINKS], "transfers": self.transfers(), "received": self.received(), "stats": dict(self.station.stats)}
+            return super().snapshot() | {"partner": self.partner, "link": self.link, "speed": self.speed, "links": [*sim.LINKS]}
 
     def close(self):
         self._stop = True

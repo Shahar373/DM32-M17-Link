@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""HDRAW version 1: the raw-frame interface between a computer and a radio that acts as an HD modem. PROPOSED; no firmware implements it.
+"""HDRAW version 1: the raw-frame interface between a computer and a radio that acts as an HD modem. Firmware: the receiving half, in a laboratory profile.
 Specification: docs/hd-data/RAW_FRAME_INTERFACE.md.
 
 The radio modulates and demodulates; coding, ARQ and storage stay on the computer. What crosses are coded 46-byte frames towards the radio and
@@ -71,21 +71,78 @@ def _frames_bytes(frames):
 
 
 # ---- the computer's side -------------------------------------------------------------------------------------------------
-class RawHost:
-    """transport: write(bytes), on_read (attribute the transport calls with received bytes), simulated (bool).
-    on_tx(burst id, state, reason, radio seconds); on_rx([(kind, soft)], radio seconds of the first frame)."""
+class RawReceiver:
+    """The receiving half, complete in itself: the only messages it can write are HELLO and RX_ENABLE.
+    transport: write(bytes), on_read (attribute the transport calls with received bytes).
+    on_rx([(kind, soft)], radio seconds of the first frame)."""
 
-    def __init__(self, transport, on_tx=None, on_rx=None, on_activity=None):
-        self.transport, self.on_tx, self.on_rx, self.on_activity = transport, on_tx or _ignore, on_rx or _ignore, on_activity or _ignore
+    def __init__(self, transport, on_rx=None, on_activity=None):
+        self.transport, self.on_rx, self.on_activity = transport, on_rx or _ignore, on_activity or _ignore
         self.decoder = kiss.Decoder()
         self.info = None
-        self.burst = 0
-        self.stats = {"bad_messages": 0, "rx_bursts": 0, "rx_gaps": 0, "tx_bursts": 0}
-        self._rx_id, self._rx, self._rx_t = None, {}, 0.0
+        self.stats = {"bad_messages": 0, "hellos": 0, "rx_bursts": 0, "rx_gaps": 0, "radio_restarts": 0}
+        self._rx_id, self._rx, self._rx_t, self._ms, self.frames = None, {}, 0.0, 0, 0
         transport.on_read = self.feed
 
     def open(self):
+        """Also the heartbeat: a radio stops handing over frames 30 s after the last HELLO or RX_ENABLE."""
         self.transport.write(pack(HELLO, bytes([VERSION])) + pack(RX_ENABLE, b"\1"))
+
+    def close(self):
+        self.transport.write(pack(RX_ENABLE, b"\0"))
+
+    def feed(self, data: bytes):
+        for f in self.decoder.feed(data):
+            if f.port != PORT:
+                continue
+            m = unpack(f.payload) if f.cmd == kiss.CMD_DATA else None
+            if m is None or not self._message(*m):
+                self.stats["bad_messages"] += 1
+
+    def _message(self, op, b):
+        if op == HELLO_REPLY and len(b) >= 4:
+            self.info = {"version": b[0], "flags": b[1], "max_frames": b[2], "soft_bits": b[3]}
+            self.stats["hellos"] += 1
+        elif op == RX_FRAME and len(b) == 9 + W.CODED_BITS // 2:
+            rid, seq, kind, ms, _quality = struct.unpack(">HBBIB", b[:9])
+            if 1000 < self._ms - ms < 1 << 31:
+                self.stats["radio_restarts"] += 1
+            self._ms, start = ms, ms / 1000 - seq * W.FRAME_S
+            if rid != self._rx_id or abs(start - self._rx_t) > 1:         # the end of the one before got lost, or the radio restarted
+                self.flush()
+                self._rx_id, self._rx_t = rid, start
+            self.frames += 1
+            self._rx[seq] = (kind, soft_unpack(b[9:]))
+            self.on_activity()
+        elif op == RX_END and len(b) == 7:
+            rid, n, _ms = struct.unpack(">HBI", b)
+            if rid == self._rx_id:
+                self.stats["rx_gaps"] += max(0, n - len(self._rx))
+                self.flush()
+        elif not (op == TX_STATE and len(b) == 8):                        # nobody asked for one; a radio may still report
+            return False
+        return True
+
+    @property
+    def receiving(self):
+        return bool(self._rx)
+
+    def flush(self):
+        """Hand over what is there. The caller does this itself when a reception has gone silent without its RX_END."""
+        rx, self._rx, self._rx_id = self._rx, {}, None
+        if rx:
+            self.stats["rx_bursts"] += 1
+            self.on_rx([rx[i] for i in sorted(rx)], self._rx_t)
+
+
+class RawHost(RawReceiver):
+    """Both halves. transport also has `simulated` (bool). on_tx(burst id, state, reason, radio seconds)."""
+
+    def __init__(self, transport, on_tx=None, on_rx=None, on_activity=None):
+        super().__init__(transport, on_rx, on_activity)
+        self.on_tx = on_tx or _ignore
+        self.burst = 0
+        self.stats["tx_bursts"] = 0
 
     def transmit(self, frames, expires_ms: int = 3000) -> int:
         """Hand a whole burst over. The radio keys only after COMMIT and only if every byte arrived, so USB timing never reaches the air."""
@@ -105,41 +162,12 @@ class RawHost:
     def abort(self):
         self.transport.write(pack(TX_ABORT, struct.pack(">H", self.burst)))
 
-    def feed(self, data: bytes):
-        for f in self.decoder.feed(data):
-            if f.port != PORT:
-                continue
-            m = unpack(f.payload) if f.cmd == kiss.CMD_DATA else None
-            if m is None or not self._message(*m):
-                self.stats["bad_messages"] += 1
-
     def _message(self, op, b):
-        if op == HELLO_REPLY and len(b) >= 4:
-            self.info = {"version": b[0], "flags": b[1], "max_frames": b[2], "soft_bits": b[3]}
-        elif op == TX_STATE and len(b) == 8:
+        if op == TX_STATE and len(b) == 8:
             burst, state, reason, ms = struct.unpack(">HBBI", b)
             self.on_tx(burst, state, REASONS.get(reason, f"reason_{reason}"), ms / 1000)
-        elif op == RX_FRAME and len(b) == 9 + W.CODED_BITS // 2:
-            rid, seq, kind, ms, _quality = struct.unpack(">HBBIB", b[:9])
-            if rid != self._rx_id:
-                self._flush()                                             # the end of the one before got lost
-                self._rx_id, self._rx_t = rid, ms / 1000 - seq * W.FRAME_S
-            self._rx[seq] = (kind, soft_unpack(b[9:]))
-            self.on_activity()
-        elif op == RX_END and len(b) == 7:
-            rid, n, _ms = struct.unpack(">HBI", b)
-            if rid == self._rx_id:
-                self.stats["rx_gaps"] += n - len(self._rx)
-                self._flush()
-        else:
-            return False
-        return True
-
-    def _flush(self):
-        rx, self._rx, self._rx_id = self._rx, {}, None
-        if rx:
-            self.stats["rx_bursts"] += 1
-            self.on_rx([rx[i] for i in sorted(rx)], self._rx_t)
+            return True
+        return super()._message(op, b)
 
 
 def _ignore(*_):
