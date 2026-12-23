@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Which protocol goes over which path
 
-The contract with the firmware is `HOST_CONTRACT.md`, revision 3. R1–R7: [FIRMWARE_INTERFACE_REQUIREMENTS.md](FIRMWARE_INTERFACE_REQUIREMENTS.md).
+The contract with the firmware is `HOST_CONTRACT.md`, revision 4. R1–R7: [FIRMWARE_INTERFACE_REQUIREMENTS.md](FIRMWARE_INTERFACE_REQUIREMENTS.md).
 
 | Protocol | Air format | Codec | RSP1B | DM32, FP2 / FP2.1 firmware | DM32, `m17link-fp3-hd-lab` | DM32, `m17link-fp3-full` (simulation only) | Simulator |
 |---|---|---|---|---|---|---|---|
@@ -10,6 +10,21 @@ The contract with the firmware is `HOST_CONTRACT.md`, revision 3. R1–R7: [FIRM
 | DATA ONLY | M17 stream | – | – | – | – | needs its own interface | both |
 | HD DATA | HD bursts, HDRAW kinds 1 and 2 | IMBE 4400 or Opus 8000 inside voice objects | RX | – | **RX only** | RX + TX | both |
 | HD LIVE | HD stream, sync `F7F5` | IMBE 4400 | RX | – | – | RX + TX | both |
+
+## HD LIVE and HD DATA: supported and unsupported paths
+
+Nothing here has run on a radio or a real RSP1B. "yes" = in the software, tested in SIMULATION or with SYNTHETIC IQ.
+
+| Path | Configuration | HD DATA RX | HD DATA TX | HD LIVE RX | HD LIVE TX |
+|---|---|---|---|---|---|
+| RSP1B alone | `[radio.rsp1b] hd_data` / `hd_live`; `[hddata] source = "rsp1b"` | yes | no, not even a receipt | yes | no |
+| DM32, FP2 / FP2.1 | – | no | no | no | no |
+| DM32, `m17link-fp3-hd-lab` | `[hddata] source = "dm32"` | yes | no | no | no |
+| DM32, `m17link-fp3-full` | `[hddata]`, `[hdlive]` | yes | yes: `transmit`, `real_transmit`, `tx_enabled` | yes | yes: the same three |
+| DM32 and RSP1B (`dual`) | DM32's sections, plus `[radio.rsp1b]` | DM32; the RSP1B's copy fills gaps | DM32 only | DM32 and RSP1B | DM32 only |
+
+Refused by the configuration: `source = "rsp1b"` with the DM32 backend; `[hdlive]` without it. Not built: HD DATA to @ALL; live push-to-talk as standard M17 through a real radio; DATA ONLY over a radio;
+HD over a serial cable in Studio. Not distributed: the IMBE codec, without which calls are kept and cannot be played.
 
 ## Rules that never bend
 
