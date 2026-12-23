@@ -11,6 +11,8 @@ Software only. Full list: [release notes](docs/field-preview-2.1/RELEASE_NOTES.m
   implementation from two branches. FP2 is unchanged.
 - Gateway: readiness, `DELIVERY_UNKNOWN`, new dashboard, optional online streets (`[maps]`, off). `[location] telegram_sources` now restricts every backend.
 - Station Map: live map redesign. Audio research with licences and a listening plan.
+- Fixed (overlay 1703): after a false sync in noise the soft modem could miss the next call, mostly a packet
+  ([evidence](docs/field-preview-2.1/SOFT_MODEM_OFFSET.md)). Every firmware profile, +36 B flash.
 - Fixed: the Phase 10 uninstaller deleted the vehicle gateway's program files; leaving the gateway's page during a map zoom threw an error.
 - Install kit for FP2.1 (`tools/fp2`, `tools/fp21/make_kit.sh`): two radios with separate backups, a check of the radio on the cable before the install command
   is shown, return to FP2 or stock, interrupted installs. Simulation only; private, not published.

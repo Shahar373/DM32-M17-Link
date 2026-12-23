@@ -1,0 +1,276 @@
+# DM32-M17-Link (docs/field-preview-2.1/SOFT_MODEM_OFFSET.md): when the soft modem's lock ends, the offset of its last sync goes
+# with it, so that a chance sync in noise cannot deafen it to the next call. Every image with M17, P25 or NXDN reception; no
+# switch, as 1700 and 1702
+--- a/core/air/air_softmodem.c
++++ b/core/air/air_softmodem.c
+@@ -472,6 +472,18 @@
+ 	}
+ }
+ 
++// The lock is over and the averages follow the input again, so its sync's offset goes too (DM32-M17-Link, overlay 1703).
++// Left in, it came on top of an average that had taken it up, or was a chance sync's: scaled up from a low level, that
++// can be several times OFF_MAX. The sign gates then saw one sign only and missed the next call's sync
++static void unlock(air_softmodem_t *m)
++{
++	m->locked = false;
++	m->off = 0;
++	m->base = 0;
++	if (m->short_gate)
++		rebuild_short_signs(m);
++}
++
+ SM_HOT static void flush(air_softmodem_t *m)
+ {
+ 	uint8_t hard[AIR_SOFTMODEM_CHUNK / 4];
+@@ -591,7 +603,7 @@
+ 		unsigned spacing = sync_spacing(m->p);
+ 
+ 		if (m->since_sync > (spacing ? 2 * spacing : 4800u) + 2 * AIR_SYNC_SYMS_MAX)
+-			m->locked = false;	// the syncs stopped coming: the averages follow the input again
++			unlock(m);	// the syncs stopped coming
+ 	}
+ 	if (m->n == AIR_SOFTMODEM_CHUNK)
+ 		flush(m);
+@@ -999,7 +1011,7 @@
+ 				m->env = m->env_fast < 1024 ? 1024 : m->env_fast;
+ 				m->track_shift = m->fast_shift;
+ 				m->track_n = 1u << m->fast_shift;
+-				m->locked = false;
++				unlock(m);
+ 				m->gain = (((uint32_t)target << 26) / (uint32_t)m->env) / box;
+ 			}
+ 		}
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -172,6 +172,11 @@
+                  $(CORE)/air/air_softmodem.c
+ 	$(CC) $(CFLAGS) -DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 -I$(ROOT)/hal -Wshadow -o $@ m17PacketRxTest.c $(M17ENG) $(CORE)/air/air_softmodem.c -lm
+ 
++TESTS   += m17ModemOffsetTest
++m17ModemOffsetTest: m17ModemOffsetTest.c $(M17ENG) $(wildcard $(CORE)/m17/*.h) $(wildcard $(CORE)/air/*.h) \
++                    $(CORE)/air/air_softmodem.c
++	$(CC) $(CFLAGS) -DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 -I$(ROOT)/hal -Wshadow -o $@ m17ModemOffsetTest.c $(M17ENG) $(CORE)/air/air_softmodem.c -lm
++
+ TESTS   += airRxWorkTest
+ airRxWorkTest: airRxWorkTest.c $(M17ENG) $(wildcard $(CORE)/air/*.h) $(wildcard $(CORE)/m17/*.h) $(CORE)/air/air_softmodem.c
+ 	$(CC) $(CFLAGS) $(if $(filter 1,$(COVERAGE) $(SANITIZE)),,-Os) -U_FORTIFY_SOURCE -DAIR_RX_WORK -DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 \
+@@ -508,6 +513,7 @@
+ 	./m17BertTest
+ 	./m17EngineTest
+ 	./m17PacketRxTest
++	./m17ModemOffsetTest
+ 	./airRxWorkTest
+ 	./m17RadioTest
+ 	./m17MessageDecodeTest
+--- /dev/null
++++ b/tests/host/m17ModemOffsetTest.c
+@@ -0,0 +1,209 @@
++// SPDX-License-Identifier: MIT
++// DM32-M17-Link (overlay 1703): the soft modem's offset after a chance sync. On an open channel, noise passes for a sync
++// now and then. Its level can be a quarter of nominal; scaled up to the nominal level its offset can be far out of the
++// line, and it stayed when the lock had run out. The sync gates that look at signs then saw one sign only, and a
++// perfectly good packet was never found. Seeded noise and the firmware's own encoder,
++// discriminator samples at 8 kHz straight into the modem; no radio.
++#include <math.h>
++#include <stdbool.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++#include "air/air_softmodem.h"
++#include "air/air_syms.h"
++#include "m17/m17_engine.h"
++#include "m17/m17_rx.h"
++
++static int failures, checks;
++#define CHECK(c, ...) do { checks++; if (!(c)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
++
++#define LEVEL	4640		// counts of one symbol level at the DM32's tap (800 Hz)
++
++static uint32_t rng_state;
++static uint32_t rng(void)
++{
++	rng_state ^= rng_state << 13;
++	rng_state ^= rng_state >> 17;
++	rng_state ^= rng_state << 5;
++	return rng_state;
++}
++static double gauss(void)
++{
++	double u = (rng() % 1000000 + 1) / 1000001.0, v = (rng() % 1000000) / 1000000.0;
++
++	return sqrt(-2 * log(u)) * cos(2 * M_PI * v);
++}
++
++static m17_rx_t rx;
++static air_framer_t fr;
++static air_softmodem_t sm;
++static uint8_t hard[M17_FRAME_SYMS / 4], msg[40];
++static int8_t soft[M17_FRAME_SYMS];
++static uint32_t t_us;
++static unsigned got, stale;
++
++static void on_packet(const uint8_t *d, uint16_t n, void *ctx)
++{
++	(void)ctx;
++	got += n == sizeof msg + 1 && !memcmp(d + 1, msg, sizeof msg);
++}
++static void on_chunk(const air_chunk_t *c, void *ctx) { air_framer_rx(ctx, c); }
++
++static void open_rx(void)
++{
++	static const m17_engine_hooks_t hooks = { .rx_packet = on_packet };
++
++	t_us = 1000000;
++	m17_rx_init(&rx, &hooks, NULL);
++	air_framer_init(&fr, &m17_air_mode, &rx, hard, soft, M17_FRAME_SYMS);
++	CHECK(air_softmodem_rx_open(&sm, &m17_air_mode.profile, 8000, 0, 0, on_chunk, &fr), "the modem did not open");
++}
++
++static void feed(const int16_t *x, unsigned n)
++{
++	for (; n >= 80; n -= 80, x += 80, t_us += 10000) {
++		air_softmodem_rx(&sm, x, 80, t_us);
++		stale += !sm.locked && sm.off != 0;
++	}
++}
++
++static int16_t clip(double v)
++{
++	return (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
++}
++
++static void noise(unsigned ms, double sigma)
++{
++	for (; ms >= 10; ms -= 10) {
++		int16_t x[80];
++
++		for (unsigned i = 0; i < 80; i++)
++			x[i] = clip(sigma * gauss());
++		feed(x, 80);
++	}
++}
++
++// A root raised cosine 0.5 pulse, t in symbols, 1 at its peak
++static double pulse(double t)
++{
++	double a = 0.5, d = M_PI * t * (1 - 16 * a * a * t * t), top = 1 - a + 4 * a / M_PI;
++
++	if (fabs(t) < 1e-9)
++		return 1;
++	if (fabs(d) < 1e-6)
++		return a / sqrt(2) * ((1 + 2 / M_PI) * sin(M_PI / (4 * a)) + (1 - 2 / M_PI) * cos(M_PI / (4 * a))) / top;
++	return (sin(M_PI * t * (1 - a)) + 4 * a * t * cos(M_PI * t * (1 + a))) / d / top;
++}
++
++// n symbols as the tap would give them: level counts a symbol level, off counts of tuning error, weak noise
++static void send(const uint8_t *syms, unsigned n, double level, double off)
++{
++	static int16_t x[20000];
++	unsigned len = (n * 5 / 3 + 40) / 80 * 80 + 80;
++
++	for (unsigned i = 0; i < len; i++) {
++		double t = i * 0.6 - 4, v = off + 100 * gauss();
++		int c = (int)floor(t);
++
++		for (int k = c - 4; k <= c + 5; k++)
++			if (k >= 0 && k < (int)n)
++				v += level * air_sym_level(syms[k]) * pulse(t - k);
++		x[i] = clip(v);
++	}
++	feed(x, len);
++}
++
++static unsigned packet(uint8_t *syms, unsigned max)
++{
++	static m17_engine_t tx;
++	m17_engine_cfg_t cfg = { .own = 0x123456, .dst = M17_ADDR_BROADCAST, .tx_kind = M17_TX_PACKET };
++	uint8_t b[48];
++	unsigned n = 0, k;
++
++	for (unsigned i = 0; i < sizeof msg; i++)
++		msg[i] = (uint8_t)(32 + rng() % 95);
++	m17_engine_init(&tx, &cfg, NULL, NULL);
++	CHECK(m17_engine_tx_start(&tx, 5, msg, sizeof msg), "the encoder refused the packet");
++	while ((k = m17_engine_tx_read(&tx, b, sizeof b)) != 0)
++		for (unsigned i = 0; i < 4 * k && n < max; i++)
++			syms[n++] = air_sym_get(b, (uint16_t)i);
++	return n;
++}
++
++// The one event by itself: after noise, every one of M17's sync words at a third of the level and far off the middle
++static void test_one_chance_sync(void)
++{
++	static uint8_t syms[4000];
++
++	for (unsigned s = 0; s < m17_air_mode.profile.nsyncs; s++) {
++		const air_sync_t *y = &m17_air_mode.profile.sync[s];
++
++		for (int sign = -1; sign <= 1; sign += 2) {
++			uint8_t w[24];
++
++			rng_state = 77 + s;
++			got = stale = 0;
++			open_rx();
++			noise(500, 9000);
++			for (unsigned i = 0; i < y->nsyms; i++)
++				w[i] = air_sym_get(y->syms, (uint16_t)i);
++			send(w, y->nsyms, LEVEL * 0.45, sign * LEVEL * 1.2);
++			noise(300, 9000);
++			CHECK(!stale, "sync %u at %+d: its offset left behind in %u blocks of 10 ms", y->id, sign, stale);
++			send(syms, packet(syms, sizeof syms), LEVEL, 0);
++			noise(100, 9000);
++			CHECK(got == 1, "sync %u at %+d: the packet after it was lost", y->id, sign);
++		}
++	}
++}
++
++// As on a channel left open: noise for a second or so, a strong packet, again and again
++static void test_packets_after_noise(void)
++{
++	static uint8_t syms[4000];
++	unsigned sent = 0;
++
++	got = stale = 0;
++	for (unsigned seed = 1; seed <= 20; seed++) {
++		rng_state = seed * 2654435761u;
++		open_rx();
++		for (unsigned i = 0; i < 25; i++, sent++) {
++			noise(500 + rng() % 1500, 9000);
++			send(syms, packet(syms, sizeof syms), LEVEL, 0);
++			noise(50, 9000);
++		}
++	}
++	CHECK(!stale, "an offset left behind in %u blocks of 10 ms", stale);
++	CHECK(got == sent, "%u of %u strong packets lost", sent - got, sent);
++}
++
++// What must stay as it was: a real call off frequency, also at a low level after loud noise
++static void test_real_signals(void)
++{
++	static uint8_t syms[4000];
++	static const double level[] = { 1.5, 1, 0.6, 0.35 }, off[] = { -1.1, -0.75, 0, 0.75, 1.1 };
++
++	for (unsigned l = 0; l < 4; l++)
++		for (unsigned o = 0; o < 5; o++) {
++			rng_state = 1000 + 10 * l + o;
++			got = stale = 0;
++			open_rx();
++			noise(400, 9000);
++			for (unsigned i = 0; i < 4; i++) {
++				send(syms, packet(syms, sizeof syms), LEVEL * level[l], LEVEL * level[l] * off[o]);
++				noise(200, 9000);
++			}
++			// A third of the level at once, and nearly 900 Hz off, can cost the first packet: so it was before
++			CHECK(got >= (level[l] < 0.5 ? 3u : 4u), "level %.2f, %+.0f Hz off: %u of 4 packets", level[l], 800 * off[o], got);
++		}
++}
++
++int main(void)
++{
++	test_one_chance_sync();
++	test_packets_after_noise();
++	test_real_signals();
++	printf("m17ModemOffsetTest: %d checks, %d failed\n", checks, failures);
++	return failures != 0;
++}
