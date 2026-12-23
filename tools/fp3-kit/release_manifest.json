@@ -9,7 +9,7 @@
   "contract_revision": null,
   "contract_sha256": null,
   "hdraw_version": null,
-  "hd_live_usb": {"state": "NOT DEFINED", "since_revision": null, "note": "the gateway session's PROPOSAL A (3ecf12e, docs/fp3-gateway/HD_VOICE_TRANSPORT.md) is not a contract; the firmware session answers in HOST_CONTRACT.md"}
+  "hd_live_usb": {"state": "DEFINED", "since_revision": 3, "where": "docs/fp3/HD_VOICE_SERIAL.md in the firmware commit; SIMULATION only"}
  },
  "kit": {"content_sha256": null},
  "findings": {
@@ -19,5 +19,6 @@
   "HD-02": {"in": "gateway", "kinds": ["bidirectional"], "what": "an HD DATA object goes out long after it was asked for", "closed_in": null, "evidence": null},
   "CT-02": {"in": "gateway", "kinds": ["bidirectional"], "what": "bursts longer than the radio's limit end the Gateway's HD DATA thread", "closed_in": null, "evidence": null}
  },
- "findings_source": "review/fp3-release-readiness @ 4c25fee, review/fp3/RELEASE_READINESS.md. FW-01, GW-01, HD-02 and CT-02 are P1, FW-02 is P2"
+ "findings_source": "review/fp3-release-readiness @ 4c25fee, review/fp3/RELEASE_READINESS.md. FW-01, GW-01, HD-02 and CT-02 are P1, FW-02 is P2",
+ "claims": "not verified here, so nothing is closed yet: f5e7ef3 (firmware) says FW-01 and FW-02 are fixed, fcaf8ac (gateway) says GW-01, HD-02 and CT-02 are. Enter the commits when they are on the pinned lines and the review's tests pass there"
 }

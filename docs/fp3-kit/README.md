@@ -8,7 +8,7 @@
 | [BACKUP_RADIO_B_HE.md](BACKUP_RADIO_B_HE.md) | operator, **usable now**: read, back up and identify radio B, with a kit that holds no firmware (Hebrew) |
 | [INSTALL_HE.md](INSTALL_HE.md) | operator: identify, prepare, install, read back (Hebrew) |
 | [ROLLBACK_HE.md](ROLLBACK_HE.md) | operator: back to stock or to FP2 (Hebrew) |
-| [ACCEPTANCE_WORKBOOK_EXTENDED_HE.xlsx](ACCEPTANCE_WORKBOOK_EXTENDED_HE.xlsx) | operator, in the kit: the 98 tests below, unchanged, and 33 more. Procedure F covers the review's findings FW-01 and FW-02, and comes before anything else that a computer transmits. Procedure U covers HD LIVE over USB; it is blocked until that interface exists |
+| [ACCEPTANCE_WORKBOOK_EXTENDED_HE.xlsx](ACCEPTANCE_WORKBOOK_EXTENDED_HE.xlsx) | operator, in the kit: the 98 tests below, unchanged, and 38 more. Procedure F covers the review's findings FW-01 and FW-02, and comes before anything else that a computer transmits. Procedure U covers HD LIVE over USB (host contract, revision 3). Both wait for a final firmware |
 | [ACCEPTANCE_WORKBOOK_HE.xlsx](ACCEPTANCE_WORKBOOK_HE.xlsx) | the first workbook, 98 tests, kept as it was: eight separate procedures (general, standard M17, HD LIVE, HD DATA, GPS, messaging, Gateway, RSP1B), each split into offline, receive-only and separately approved transmit rows, for both firmware kinds (Hebrew). Made by `tools/fp3-kit/make_workbook.py` |
 | [PACKAGING.md](PACKAGING.md) | maintainer: from the final commit to the kit |
 | [HANDOFF.md](HANDOFF.md) | what is done, what is missing and who has it |

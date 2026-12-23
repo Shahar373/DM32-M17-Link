@@ -3,8 +3,8 @@
 """M17Link's preflight for an FP3 image: every check of m17link_preflight.py, and the proof that the image is the firmware kind this
 kit is meant to hold (fp3_profiles.json, 'intended').
 
-No failed check is turned into a pass. m17link_preflight.py knows one map check for images that can transmit; for a receive-only
-image that is the wrong question, so it is replaced by a stricter one: the transmitter entry must be the 4-byte stub and nothing that
+No failed check is turned into a pass. For a receive-only image the tool's own mode for a locked transmitter is used (--rf-locked, from
+fp3 commit f87f9d1). An older tool has only the map check for images that can transmit, the wrong question here; it is replaced: the transmitter entry must be the 4-byte stub and nothing that
 starts, feeds or drives it may be linked. An image of the other kind fails here, whichever way round.
 """
 import importlib.util
@@ -60,13 +60,15 @@ def main():
     kind = d["intended"]
     want, original = d[kind], pf.check_image
 
-    def check_image(rep, fw, rxtx=False):
-        if not want["can_transmit"]:
+    own_mode = hasattr(pf, "check_rf_locked_map")
+
+    def check_image(rep, fw, *mode):        # the kind decides the mode, not the command line
+        if not own_mode and not want["can_transmit"]:
             def locked_map(rep, mp, t):
                 rep.add("profile", "PASS" if re.search(r"^ \.text\.hostlink_", mp, re.M) else "FAIL", "host link (KISS TNC) code is linked")
                 rep.add("profile", "FAIL" if "core/stubentry/" in mp else "PASS", "no RAM-stub entry from the debug link (CONFIG_STUB_ENTRY off)")
             pf.check_rxtx_map = locked_map
-        original(rep, fw, rxtx)
+        original(rep, fw, *((want["can_transmit"], not want["can_transmit"]) if own_mode else (True,)))
         if os.path.isfile(os.path.join(fw, "flags")) and os.path.isfile(os.path.join(fw, "rfoundry_dm32.map")):
             check_kind(rep, fw, want, kind, d["kit"] == "FIXTURE", pf)
     pf.check_image = check_image

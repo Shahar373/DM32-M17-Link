@@ -6,7 +6,7 @@
   "title": "receive only: the transmitter is locked",
   "can_transmit": false,
   "tx_entry": "stub",
-  "flags": {"M17LINK_RF_LOCK": "1", "M17LINK_TX_GUARD": "1", "M17LINK_HD_RX": "1", "M17LINK_HD_DATA": "1", "M17LINK_HD_TX": null, "M17LINK_DATAONLY": null, "M17LINK_FP21": "1", "M17LINK_RELIABLE": "1", "GPS": "1", "M17LINK_RC23_GWS1": "1", "STUB_ENTRY": "0"},
+  "flags": {"M17LINK_RF_LOCK": "1", "M17LINK_TX_GUARD": "1", "M17LINK_HD_RX": "1", "M17LINK_HD_DATA": "1", "M17LINK_HD_TX": null, "M17LINK_HD_SERIAL": null, "M17LINK_DATAONLY": null, "M17LINK_FP21": "1", "M17LINK_RELIABLE": "1", "GPS": "1", "M17LINK_RC23_GWS1": "1", "STUB_ENTRY": "0"},
   "linked": {
    "transmit inhibit": ["m17link_inhibit_clear_allowed", "m17link_tx_inhibited"],
    "HD LIVE reception": ["m17hd_rx_unit", "m17hd_viterbi", "m17hd_voice_block", "imbe_dec_frame", "m17_rx_on_lost"],
@@ -23,19 +23,20 @@
   "title": "receives and transmits",
   "can_transmit": true,
   "tx_entry": "real",
-  "flags": {"M17LINK_RF_LOCK": null, "M17LINK_RX_ONLY": null, "M17LINK_NO_TX_PATH": null, "M17LINK_TX_GUARD": "1", "M17LINK_HD_RX": "1", "M17LINK_HD_DATA": "1", "M17LINK_HD_TX": "1", "M17LINK_DATAONLY": "1", "M17LINK_FP21": "1", "M17LINK_RELIABLE": "1", "GPS": "1", "M17LINK_RC23_TX": "1", "M17LINK_RC23_GWS1": "1", "STUB_ENTRY": "0"},
+  "flags": {"M17LINK_RF_LOCK": null, "M17LINK_RX_ONLY": null, "M17LINK_NO_TX_PATH": null, "M17LINK_TX_GUARD": "1", "M17LINK_HD_RX": "1", "M17LINK_HD_DATA": "1", "M17LINK_HD_TX": "1", "M17LINK_HD_SERIAL": "1", "M17LINK_DATAONLY": "1", "M17LINK_FP21": "1", "M17LINK_RELIABLE": "1", "GPS": "1", "M17LINK_RC23_TX": "1", "M17LINK_RC23_GWS1": "1", "STUB_ENTRY": "0"},
   "linked": {
    "transmit guard": ["m17link_remote_tx_use", "m17link_remote_tx_grant", "m17link_tx_menu_hold", "m17link_inhibit_clear_allowed", "m17link_tx_injected_hold", "m17link_tx_inhibited"],
    "standard M17 transmission": ["m17_engine_tx_start", "c2fx_encode", "hrc7000_air_tx_begin", "hrc7000_air_tx_queue"],
    "HD LIVE reception": ["m17hd_rx_unit", "m17hd_viterbi", "m17hd_voice_block", "imbe_dec_frame", "m17_rx_on_lost"],
    "HD DATA reception": ["m17hd_self_step", "m17hs_service", "hdm_rx_frame", "hdm_object_ok", "m17hd_raw_next"],
    "HD LIVE transmission": ["m17hd_tx_frame", "m17hd_tx_encode", "imbe_enc_frame"],
+   "HD LIVE over USB": ["m17hd_voice_tap_take", "m17hd_tx_live", "radio_req_m17_hd_live_go", "radio_m17_hd_live_put"],
    "HD DATA transmission": ["m17hd_link_poll", "m17hd_link_send"],
    "HD through the message slot of M17": ["radio_m17_hd_tx_prepare", "radio_m17_hd_tx_cancel"],
    "DATA ONLY (M17) reception": ["aplm_rx_init", "aplm_rx_packet"]
   },
   "not_linked": ["stub_entry_request"],
   "by_test": ["standard M17, not armed and no receipts after a start", "HD stops for the time-out, TX inhibit, a receive-only or busy channel and the PTT", "nothing is sent by a start, a reconnect, a mode change or a setting"],
-  "undefined": ["HD LIVE over USB: its switch, its functions and its place in the host contract"]
+  "undefined": []
  }
 }

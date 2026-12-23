@@ -18,7 +18,7 @@ git -C "$ROOT" cat-file -e "$SRC^{commit}" || { echo "commit $SRC is not in this
 mkdir -p "$1"; OUT=$(cd "$1" && pwd)
 git -C "$ROOT" worktree add -q --detach "$OUT/source" "$SRC"
 trap 'git -C "$ROOT" worktree remove "$OUT/source"' EXIT
-M17LINK_FW_WORK=$W "$OUT/source/tools/fp21/clean_build.sh" "$OUT/fw" "$P"
+M17LINK_FW_WORK=$W "$OUT/source/tools/fp3/clean_build.sh" "$OUT/fw" "$P"         # knows the locked transmitter of rx-only
 B=pr/build/m17link
 IMG=$OUT/fw/1/$B-$P/rfoundry_dm32.bin
 if [ -z "$(field image_sha256)" ]; then

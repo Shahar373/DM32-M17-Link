@@ -54,17 +54,15 @@ The Gateway is a program on another computer. It is **not** in the firmware imag
 
 `tools/fp3-kit/kit/fp3_profiles.json` says what each kind must have, must not have, and what nobody has defined yet. `fp3_preflight.py` runs every check of `m17link_preflight.py` and then proves the kind on the flags and the linker map. The packer, `app`, `ready` and `connected` all use it.
 
-- **No failed check is tolerated.** The shared preflight has one map check for images that can transmit. For `rx-only` that is the wrong question, and it says NO-GO. It is replaced by a stricter one: the board's transmit entry is the 4-byte stub, `RF_LOCK` is on, and none of eleven transmit starts, feeds and drives is linked. These are the laboratory's own build rules.
+- **No failed check is tolerated.** The shared preflight has one map check for images that can transmit. For `rx-only` that is the wrong question. Since `f87f9d1` the shared tool has its own mode for a locked transmitter, and the kit uses it. With an older tool the check is replaced. Either way the kit adds its own proof: the board's transmit entry is the 4-byte stub, `RF_LOCK` is on, and none of eleven transmit starts, feeds and drives is linked. These are the laboratory's own build rules.
 - An image of the other kind fails, in both directions (`tests/fp3_kit/test_profile.py`).
 - The one accepted list, the network services Lean leaves out, is the rule of FP2.1, unchanged.
 - **DATA ONLY** (the older transfer over standard M17) is left out of FP2.1 and of `rx-only`, and is part of `bidirectional`. The rule follows the kind; the FP2.1 packer itself is not changed.
 - **`by_test`** lists behaviour that no linker map shows, such as silence after a start. The preflight says so openly, and `candidate.json` needs the test results: `transmit_refusals_and_time_limits` and `silent_after_start_and_receipts_off`.
-- **`undefined`** lists what no branch has yet: now HD LIVE over USB, for `bidirectional`. When a contract revision defines it, enter its switch under `flags` and its functions under `linked`, and empty the list. While it is not empty the packer refuses, even with everything else approved.
-
-If the laboratory adds an `RF_LOCK` mode to `tools/preflight`, use that and drop the replacement here.
+- **`undefined`** lists what no branch has yet: now nothing. HD LIVE over USB left it with contract revision 3 (`f87f9d1`): switch `M17LINK_HD_SERIAL` and four functions, in `bidirectional` only. While it is not empty the packer refuses, even with everything else approved.
 
 ## To check against the final commits
 
 - `fp3_profiles.json` against the final map files. The names were proven on real builds of `36e44c3` and `722ce9c`, both ways round. The firmware still changes.
-- `firmware/stack_floors.json` has an entry for both profiles. `clean_build.sh` runs the shared preflight, which stops at an `rx-only` image: the laboratory has to settle this in its own tool, or name another build script.
+- `firmware/stack_floors.json` has an entry for both profiles. `build_candidate.sh` uses the firmware line's `tools/fp3/clean_build.sh`, which builds both kinds.
 - **`DM32.NRFB.01.050`** has RF section B, another data flash chip and its calibration page at `0xB1000`. Identification and the codec from its own dump work in simulation. Add it to `install_on_stock` only when the firmware was reviewed for that hardware, for each kind separately.

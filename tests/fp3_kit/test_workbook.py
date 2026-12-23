@@ -53,8 +53,10 @@ def test_the_added_tests_cover_the_findings_and_hd_live_over_usb():
     fw = [r for r in rows[mw.HOSTTX] if r[1] == "FW-01"]
     for way in ("Abort", "Disarm", "במקשי המכשיר", "תפקיד", "בכוח", "כבל ה-USB", "חסימת שידור", "אישור לנמען"):
         assert any(way in r[2] for r in fw), way
-    assert len([r for r in rows[mw.HOSTTX] if r[1] == "FW-02"]) == 3 and all(r[4] and r[8] for r in fw)
-    assert all(r[8] and mw.USB in r[7] for r in rows["HD LIVE ב-USB"]), "nobody has defined this interface yet: every row is blocked"
+    assert len([r for r in rows[mw.HOSTTX] if r[1] == "FW-02"]) == 4 and all(r[4] and r[8] for r in fw)
+    assert all(r[8] and mw.USB in r[7] for r in rows["HD LIVE ב-USB"]), "no final firmware has it yet: every row is blocked"
+    for word in ("לא נתקע", "לא כותב", "GET_INFO", "PTT ומחזיק", "30 שניות", "חסימת שידור", "אותו מזהה", "לנתק את הכבל"):
+        assert any(word in r[2] + r[3] for r in rows["HD LIVE ב-USB"]), word
     for ws in mw.book():
         for row in ws.iter_rows():
             assert all(not isinstance(c.value, str) or len(c.value) < 8192 for c in row), "Excel's limit for a formula"
@@ -73,7 +75,7 @@ def test_the_procedures_and_no_result():
 
 
 # the early rows of the bidirectional firmware: files, or a question over the cable
-ONLY_READS = {"יכולות שהמכשיר מדווח למחשב (GET_INFO)"} | {r[2] for p in mw.ADDED for r in p[3] if r[0] == 1}
+ONLY_READS = {"יכולות שהמכשיר מדווח למחשב (GET_INFO)"} | {r[2] for p in mw.ADDED for r in p[3] if r[0] < 3}
 
 
 def test_what_transmits_is_in_the_third_stage():
@@ -152,7 +154,7 @@ def test_verdicts(tmp_path, dev, stages, blocked, broken, want):
 
 
 def test_an_open_finding_holds_back_every_transmission_of_the_bidirectional_firmware_only(tmp_path):
-    """FW-01 and FW-02 are conditions for stage 3. That nobody has defined HD LIVE over USB is not: its rows wait alone."""
+    """FW-01 and FW-02 are conditions for stage 3. HD LIVE over USB is not: its rows wait alone."""
     for fw, want in ((mw.TRX, NOT_YET), (mw.RX, OPEN3)):
         def fill(wb):
             devices(wb, fw=fw, trans="x")

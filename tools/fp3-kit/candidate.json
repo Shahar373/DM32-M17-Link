@@ -3,7 +3,7 @@
  "notes": {
   "hd_lab": "integration/fp3-hd-lab as seen on 2026-12-23; replace by its final commit",
   "gateway": "not in must_contain: it is another program, pinned beside the firmware in release_manifest.json",
-  "bidirectional": "integration/fp3-full-duplex-features seen at 97c6836 (CI green, FW-01 and FW-02 open) on 2026-12-23; enter its final commit. source_branch must be integration/field-preview-3, which did not exist then"
+  "bidirectional": "integration/fp3-full-duplex-features seen at f87f9d1 (contract revision 3, says that FW-01 and FW-02 are fixed) on 2026-12-23; enter its final commit. source_branch must be integration/field-preview-3, which did not exist then"
  },
  "rx-only": {
   "state": "PENDING",

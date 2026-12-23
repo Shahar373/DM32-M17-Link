@@ -61,6 +61,23 @@ def test_the_shared_preflight_still_says_no_to_a_locked_image(kits, tmp_path):
     assert any(x.startswith("radio TX entry is the real one") for x in bad) and any("TX guard" in x for x in bad)
 
 
+def test_the_newer_shared_preflight_with_its_own_mode_for_a_locked_image(kits, tmp_path):
+    """The firmware line's tool since f87f9d1 has --rf-locked and hands one more argument on. The kind chooses the mode."""
+    r = subprocess.run(["git", "show", "f87f9d1:tools/preflight/m17link_preflight.py"], capture_output=True, cwd=str(__import__("pathlib").Path(__file__).parent.parent.parent))
+    if r.returncode:
+        pytest.skip("commit f87f9d1 is not in this clone")
+    for kind, own in zip(KINDS, ("receive-only, transmitter locked build switches", "RX+TX (TX guard) build switches")):
+        p = kits[kind] / "m17link/tools/preflight/m17link_preflight.py"
+        old = p.read_bytes()
+        p.write_bytes(r.stdout)
+        try:
+            bad, items = run(kits[kind], tmp_path)
+            assert not bad and any(own in i["check"] for i in items)
+            assert run(kits[kind], tmp_path, kits[KINDS[kind == "rx-only"]])[0], "an image of the other kind"
+        finally:
+            p.write_bytes(old)
+
+
 FLAGS, MAP = "flags", "rfoundry_dm32.map"
 EXTRA = "\n .text.hostlink_init\n"
 
@@ -81,6 +98,9 @@ EXTRA = "\n .text.hostlink_init\n"
     ("rx-only", (FLAGS, "-DCONFIG_M17LINK_HD_RX=1", "-DCONFIG_M17LINK_HD_RX=1 -DCONFIG_M17LINK_HD_TX=1"), "M17LINK_HD_TX=1"),
     ("bidirectional", (MAP, ".text.m17hd_tx_frame\n", ".text.gone\n"), "HD LIVE transmission is linked: missing m17hd_tx_frame"),
     ("bidirectional", (MAP, ".text.m17hd_link_send\n", ".text.gone\n"), "HD DATA transmission is linked: missing m17hd_link_send"),
+    ("bidirectional", (MAP, ".text.m17hd_voice_tap_take\n", ".text.gone\n"), "HD LIVE over USB is linked: missing m17hd_voice_tap_take"),
+    ("bidirectional", (FLAGS, "-DCONFIG_M17LINK_HD_SERIAL=1", ""), "M17LINK_HD_SERIAL=not set"),
+    ("rx-only", (FLAGS, "-DCONFIG_M17LINK_HD_RX=1", "-DCONFIG_M17LINK_HD_RX=1 -DCONFIG_M17LINK_HD_SERIAL=1"), "M17LINK_HD_SERIAL=1"),
     ("bidirectional", (MAP, ".text.radio_m17_hd_tx_prepare\n", ".text.gone\n"), "message slot of M17 is linked: missing radio_m17_hd_tx_prepare"),
     ("bidirectional", (FLAGS, "-DCONFIG_M17LINK_HD_TX=1", "-DCONFIG_M17LINK_HD_TX=0"), "M17LINK_HD_TX=0"),
     ("bidirectional", (FLAGS, "-DCONFIG_M17LINK_HD_RX=1", "-DCONFIG_M17LINK_HD_RX=0"), "M17LINK_HD_RX=0"),
