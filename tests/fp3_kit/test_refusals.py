@@ -244,8 +244,10 @@ def test_what_the_tool_loads_is_compared_too(w, folder, name):
     good = p.read_bytes()
     assert w.read("B", "now")[0] == 0
     try:
-        p.write_bytes(good.replace(b"\n", b"\r\n"))              # a Windows checkout is the same revision
-        assert w.run("rehearse", "B")[0] == 0
+        lf = good.replace(b"\r\n", b"\n")                      # git on Windows may have written CRLF already
+        p.write_bytes(lf.replace(b"\n", b"\r\n") if lf == good else lf)       # the other line ends are the same revision
+        rc, out = w.run("rehearse", "B")
+        assert rc == 0, out
         p.write_bytes(good + b"\n")
         for cmd in ("rehearse", "ready", "connected"):
             out = fails(w.run(cmd, "B"), f"{folder}: not the files of revision")
