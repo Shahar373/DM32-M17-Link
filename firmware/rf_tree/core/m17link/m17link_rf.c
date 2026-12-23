@@ -259,6 +259,23 @@ static void stream_end(void *ctx, bool aborted)
 #endif
 }
 
+#if CONFIG_M17LINK_HD_TX
+void m17hd_raw_env(m17hd_raw_env_t *e)
+{
+	radio_m17_hd_t h;
+
+	radio_m17_hd_get(&h);
+	*e = (m17hd_raw_env_t){ .armed = m17l_port_armed(&port), .inhibit = cached_inhibit, .mode = h.want,
+				.running = h.running == RADIO_M17_HD_DATA, .generation = cached_generation };
+#if M17L_GW_META
+	e->busy = cached_busy;
+#endif
+}
+
+// UI task: a computer takes the raw frames and may send, so it answers stations in the radio's place (HOST_CONTRACT.md)
+bool m17link_hd_host_answers(void) { return m17l_port_armed(&port) && m17hd_raw_stats()->on; }
+#endif
+
 #if CONFIG_M17LINK_HD_DATA
 static void hdraw_feed(void *ctx, const uint8_t *p, size_t n) { (void)ctx; m17hd_raw_feed(p, n, hal_millis()); }
 static size_t hdraw_next(void *ctx, uint8_t *out, size_t max) { (void)ctx; return m17hd_raw_next(out, max, hal_millis()); }
@@ -273,6 +290,9 @@ static uint32_t capabilities(void)
 	c |= M17L_CAP_RX_PACKET;
 #if !M17LINK_RF_OFF
 	c |= M17L_CAP_TX_PACKET | M17L_CAP_TX_STREAM;
+#if CONFIG_M17LINK_HD_TX
+	c |= M17L_CAP_HDRAW_TX;
+#endif
 #endif
 #endif
 #if CONFIG_M17_VOICE

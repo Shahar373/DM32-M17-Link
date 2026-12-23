@@ -48,6 +48,9 @@ void m17hd_air_data(m17hd_session_t *s, struct m17hd_data *d);	// after begin, b
 void m17hd_air_end(void);
 const m17hd_rx_t *m17hd_air_rx(void);	// NULL: no session
 const m17hd_air_times_t *m17hd_air_times(void);
+#if CONFIG_M17LINK_HD_TX
+void m17hd_air_tx_ended(void);	// the provider's task: our own transmission ended whatever call was open
+#endif
 void m17hd_air_retuned(void);
 #endif
 #endif

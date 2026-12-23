@@ -805,7 +805,8 @@ static const char *mi_text(void)
 #endif
 	}
 #if M17L_HD
-	if (!out && (m->tok & (M17L_RXM_RF | M17L_RXM_HD)) == (M17L_RXM_RF | M17L_RXM_HD))
+	if ((out && M17L_HD_TX && m->via == M17L_VIA_HD) ||
+	    (!out && (m->tok & (M17L_RXM_RF | M17L_RXM_HD)) == (M17L_RXM_RF | M17L_RXM_HD)))
 		mi_field(&b, TR(M17A_MI_ROUTE, "Route: "), TR(M17HS_MI_ROUTE, "HD data"));
 	else
 #endif

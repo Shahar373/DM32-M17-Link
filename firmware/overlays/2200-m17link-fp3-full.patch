@@ -1,0 +1,1047 @@
+# DM32-M17-Link FP3 full (docs/fp3/FULL.md), behind CONFIG_M17LINK_HD_TX (off by default; needs CONFIG_M17LINK_HD_DATA): HD LIVE voice and HD
+# DATA are sent through M17's own transmit engine and the radio core's own message slot, so the PTT, the TX inhibit, CSMA, the channel's
+# rules and the time-out are the ones standard M17 has. Our own sources are in firmware/rf_tree, firmware/apps and hddata/c, never here.
+# Without the switch: nothing changes
+diff --git a/Makefile b/Makefile
+index ce7cb21..86836fd 100644
+--- a/Makefile
++++ b/Makefile
+@@ -476,7 +476,7 @@ $(shell python3 tools/gen_about.py AUTHORS platform/$(PLATFORM)/THIRD_PARTY $(BU
+ # language tables come after the compile (below)
+ # DM32-M17-Link: a key costs a byte in every table even where nothing uses it. The HD reception pages' keys exist only in a
+ # build that has them, so every other build's tables and key numbers are what they were without the pages
+-I18N_OMIT := $(if $(filter y,$(CONFIG_M17LINK_HD_DATA)),,--omit M17HS_)
++I18N_OMIT := $(if $(filter y,$(CONFIG_M17LINK_HD_DATA)),,--omit M17HS_)$(if $(filter y,$(CONFIG_M17LINK_HD_TX)),, --omit M17HF_)
+ ifneq ($(filter i18n-failed,$(shell python3 tools/i18n.py $(I18N_OMIT) --keys $(BUILD)/gen || echo i18n-failed)),)
+ $(error tools/i18n.py --keys failed (above))
+ endif
+diff --git a/config/features.mk b/config/features.mk
+index 8b83122..c7c710a 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -879,9 +879,9 @@ ifeq ($(CONFIG_M17LINK_NO_TX_PATH),y)
+   endif
+ endif
+ ifeq ($(CONFIG_M17LINK_HD_RX),y)
+-  ifneq ($(CONFIG_M17LINK_RF_LOCK)$(CONFIG_M17_VOICE)$(CONFIG_M17_STATIC_CODEC),yyy)
++  ifneq ($(if $(filter y,$(CONFIG_M17LINK_RF_LOCK) $(CONFIG_M17LINK_HD_TX)),y)$(CONFIG_M17_VOICE)$(CONFIG_M17_STATIC_CODEC),yyy)
+   ifneq ($(CONFIG_M17LINK_NO_TX_PATH)$(CONFIG_M17_VOICE)$(CONFIG_M17_STATIC_CODEC)$(CONFIG_M17LINK_C2_1600),yyyn)
+-    $(error CONFIG_M17LINK_HD_RX=y needs M17_VOICE and M17_STATIC_CODEC on, and RF_LOCK, or NO_TX_PATH with C2_1600 off)
++    $(error CONFIG_M17LINK_HD_RX=y needs M17_VOICE and M17_STATIC_CODEC on, and RF_LOCK or HD_TX, or NO_TX_PATH with C2_1600 off)
+   endif
+   endif
+ endif
+@@ -1000,18 +1000,27 @@ FEATURE_DEFS += $(foreach v,$(VALUES),-DCONFIG_$(v)=$(strip $(CONFIG_$(v))))
+ # complete radio's. HD_DATA: HD DATA reception with the raw interface for a computer. HD_SELF: the HD chain tested in memory
+ CONFIG_M17LINK_HD_DATA ?= n
+ CONFIG_M17LINK_HD_SELF ?= n
+-FEATURE_DEFS += $(foreach f,RF_LOCK HD_DATA HD_SELF,$(if $(filter y,$(CONFIG_M17LINK_$(f))),-DCONFIG_M17LINK_$(f)=1))
++CONFIG_M17LINK_HD_TX ?= n
++FEATURE_DEFS += $(foreach f,RF_LOCK HD_DATA HD_SELF HD_TX,$(if $(filter y,$(CONFIG_M17LINK_$(f))),-DCONFIG_M17LINK_$(f)=1))
+ ifeq ($(CONFIG_M17LINK_RF_LOCK),y)
+   ifneq ($(CONFIG_M17LINK_RX_ONLY)$(CONFIG_M17LINK_NO_TX_PATH)$(CONFIG_M17LINK_TX_GUARD)$(CONFIG_STUB_ENTRY)$(CONFIG_HOTSPOT)$(CONFIG_APRS),nnynnn)
+     $(error CONFIG_M17LINK_RF_LOCK=y needs CONFIG_M17LINK_TX_GUARD=y with RX_ONLY, NO_TX_PATH, STUB_ENTRY, HOTSPOT and APRS off)
+   endif
+ endif
+ ifeq ($(CONFIG_M17LINK_HD_DATA),y)
+-  ifneq ($(CONFIG_M17LINK_HD_RX)$(CONFIG_M17LINK_RF_LOCK)$(CONFIG_M17LINK_KISS)$(CONFIG_M17LINK_APPS)$(CONFIG_M17LINK_SHARED_POOL)$(CONFIG_M17LINK_RC23),yyyyyy)
+-    $(error CONFIG_M17LINK_HD_DATA=y needs HD_RX, RF_LOCK, KISS, APPS, SHARED_POOL and RC23)
++  ifneq ($(CONFIG_M17LINK_HD_RX)$(if $(filter y,$(CONFIG_M17LINK_RF_LOCK) $(CONFIG_M17LINK_HD_TX)),y)$(CONFIG_M17LINK_KISS)$(CONFIG_M17LINK_APPS)$(CONFIG_M17LINK_SHARED_POOL)$(CONFIG_M17LINK_RC23),yyyyyy)
++    $(error CONFIG_M17LINK_HD_DATA=y needs HD_RX, RF_LOCK or HD_TX, KISS, APPS, SHARED_POOL and RC23)
+   endif
+ endif
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_HD_DATA)),-DM17L_HD=1)
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_HD_TX)),-DM17L_HD_TX=1)
++# HD_TX (docs/fp3/FULL.md): the radio sends HD voice from its PTT and HD DATA, through the same transmit slot, channel guard, time-out
++# and permission as M17. It cannot be combined with the lock, whose whole point is the opposite
++ifeq ($(CONFIG_M17LINK_HD_TX),y)
++  ifneq ($(CONFIG_M17LINK_HD_DATA)$(CONFIG_M17LINK_TX_GUARD)$(CONFIG_M17LINK_RF_LOCK)$(CONFIG_M17LINK_RX_ONLY)$(CONFIG_M17LINK_NO_TX_PATH)$(CONFIG_M17LINK_RELIABLE)$(CONFIG_M17LINK_RC23_TX),yynnnyy)
++    $(error CONFIG_M17LINK_HD_TX=y needs HD_DATA, TX_GUARD, RELIABLE and RC23_TX on, and RF_LOCK, RX_ONLY and NO_TX_PATH off)
++  endif
++endif
+ ifeq ($(CONFIG_M17LINK_HD_SELF),y)
+   ifneq ($(CONFIG_M17LINK_HD_DATA)$(CONFIG_DEBUGLINK),yy)
+     $(error CONFIG_M17LINK_HD_SELF=y needs CONFIG_M17LINK_HD_DATA=y and CONFIG_DEBUGLINK=y)
+diff --git a/core/config.h b/core/config.h
+index b815c90..18cd6df 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -401,6 +401,10 @@
+ #ifndef CONFIG_M17LINK_HD_SELF
+ #define CONFIG_M17LINK_HD_SELF		0
+ #endif
++// The complete radio (docs/fp3/FULL.md): HD voice from the PTT and HD DATA bursts through M17's transmit slot
++#ifndef CONFIG_M17LINK_HD_TX
++#define CONFIG_M17LINK_HD_TX		0
++#endif
+ // This image never keys: the state machine refuses and the board's tx() does nothing
+ #define M17LINK_RF_OFF			(CONFIG_M17LINK_RX_ONLY || CONFIG_M17LINK_RF_LOCK)
+ // ... and the modem is never told to transmit
+diff --git a/core/m17/m17Voice.c b/core/m17/m17Voice.c
+index a25d521..9891a39 100644
+--- a/core/m17/m17Voice.c
++++ b/core/m17/m17Voice.c
+@@ -5,6 +5,9 @@
+ // Before the file's guard (the header has its own): a build without M17 voice still lists it, so the stack check
+ // reads the types of the stores below and doesn't take a counter for a callback (docs/dev/stack-check.md)
+ #include "m17Voice.h"
++#if CONFIG_M17LINK_HD_TX
++#include "../m17hd/m17hd_tx.h"
++#endif
+ #if CONFIG_M17 && CONFIG_M17_VOICE	// the whole file
+ 
+ #include <stddef.h>
+@@ -269,6 +272,11 @@ static m17_voice_data_t tx_data;
+ #if CONFIG_M17LINK_APPS
+ static m17_voice_rx_data_t rx_data;	// DM32-M17-Link apps: each received frame's data half (provider task)
+ #endif
++#if CONFIG_M17LINK_HD_TX
++// This transmission's codec is IMBE (m17hd/m17hd_tx.c). The +2 dB over Codec 2's level are P25's figure for the same encoder
++// (p25Voice.h, P25_VOICE_CODEC_DB)
++static bool tx_hd;
++#endif
+ static uint32_t c1600_rx_frames, c1600_rx_lost, c1600_tx_frames, c1600_tx_data;
+ // Diagnostics (m17VoiceGet1600Counts): time of each 20 ms half of the 1600 codec, from hal_micros. The averages are
+ // running ones with a 1/16 weight, kept as 16 times the microseconds; the peaks are since start; late counts halves of
+@@ -492,6 +500,28 @@ static bool tx_voice(uint8_t c2[2][8], void *ctx)
+ 	return true;
+ }
+ 
++#if CONFIG_M17LINK_HD_TX
++bool m17VoiceTxPair(uint8_t *at)
++{
++	m17_voice_queue_t *q = LOAD(qmem);
++	uint8_t t = tx_tail;
++
++	if (q == NULL || LOAD(tx_enc) == NULL || !LOAD(tx_hd))
++		return false;
++	bool drained = LOAD(tx_drained);	// first, as in tx_voice
++
++	if ((uint8_t)(LOAD(tx_head) - t) < 2) {
++		if (LOAD(tx_paired) && !drained)
++			count_add(&q->tx_underruns);
++		return false;
++	}
++	*at = t & TX_MASK;
++	return true;
++}
++
++void m17VoiceTxPairDone(void) { STORE(tx_tail, (uint8_t)(tx_tail + 2)); }
++#endif
++
+ // After the engine's stop: whether another pair follows the next one. Until the flush is in, the release block's
+ // speech is still to come
+ static bool tx_voice_more(void *ctx)
+@@ -598,6 +628,12 @@ static void mic_reset_stats(void)
+ 	STORE(cb_mic_peak, 0);
+ }
+ 
++#if CONFIG_M17LINK_HD_TX
++#define TX_CODEC_DB	(LOAD(tx_hd) ? 11 : M17_VOICE_CODEC_DB)
++#else
++#define TX_CODEC_DB	M17_VOICE_CODEC_DB
++#endif
++
+ static void queued_one(uint8_t h)
+ {
+ 	STORE(tx_head, (uint8_t)(h + 1));
+@@ -675,6 +711,11 @@ static void release_block(m17_voice_queue_t *q, c2fx_enc_t *enc, uint8_t h, bool
+ 		STORE(tx_drained, true);	// no block was encoded, or the queue is whole pairs
+ 		return;
+ 	}
++#if CONFIG_M17LINK_HD_TX
++	if (LOAD(tx_hd))
++		m17hd_tx_encode(spk, h & TX_MASK);
++	else
++#endif
+ 	c2fx_encode(enc, spk, q->tx[h & TX_MASK], scratch);
+ 	count_add(&q->tx_encoded);
+ 	queued_one(h);
+@@ -685,7 +726,7 @@ static void release_block(m17_voice_queue_t *q, c2fx_enc_t *enc, uint8_t h, bool
+ 
+ static void tx_block(m17_voice_queue_t *q, c2fx_enc_t *enc, const int16_t *mic, int16_t *spk)
+ {
+-	uint16_t gain = miclimit_add_db(radio_mic_pcm_q8(), M17_VOICE_CODEC_DB);
++	uint16_t gain = miclimit_add_db(radio_mic_pcm_q8(), TX_CODEC_DB);
+ 	voice_speaker(false);
+ 	if (voice_codec()) {
+ 		uint8_t h = tx_head;
+@@ -716,6 +757,11 @@ static void tx_block(m17_voice_queue_t *q, c2fx_enc_t *enc, const int16_t *mic,
+ 			if (LOAD(tx_c1600))
+ 				c2x1600_enc_init((void *)enc);
+ 			else
++#endif
++#if CONFIG_M17LINK_HD_TX
++			if (LOAD(tx_hd))
++				m17hd_tx_encoder((void *)enc);
++			else
+ #endif
+ 			c2fx_enc_init(enc);
+ 			miclimit_reset(&cb_limit, gain);
+@@ -773,6 +819,11 @@ static void tx_block(m17_voice_queue_t *q, c2fx_enc_t *enc, const int16_t *mic,
+ 		if (LOAD(tx_c1600))
+ 			c1600_encode(enc, spk, full ? discarded : q->tx[h & TX_MASK]);
+ 		else
++#endif
++#if CONFIG_M17LINK_HD_TX
++		if (LOAD(tx_hd))
++			m17hd_tx_encode(spk, full ? M17HD_TX_DISCARD : h & TX_MASK);
++		else
+ #endif
+ 		c2fx_encode(enc, spk, full ? discarded : q->tx[h & TX_MASK], scratch);
+ 		count_add(&q->tx_encoded);
+@@ -1265,6 +1316,19 @@ void m17VoiceRetarget(void)
+ 	STORE(dec_init_due, true);
+ }
+ 
++#if CONFIG_M17LINK_HD_TX
++static bool tx_hd_next;		// radio task
++
++bool m17VoiceTxStartHd(void *encoder)
++{
++	tx_hd_next = true;
++	bool ok = m17VoiceTxStart(encoder);
++
++	tx_hd_next = false;
++	return ok;
++}
++#endif
++
+ bool m17VoiceTxStart(void *encoder)
+ {
+ #if CONFIG_M17_STATIC_CODEC
+@@ -1288,6 +1352,13 @@ bool m17VoiceTxStart(void *encoder)
+ 	cb_tx_ready = false;
+ #if CONFIG_M17LINK_C2_1600
+ 	STORE(tx_c1600, LOAD(tx_c1600_set));
++#endif
++#if CONFIG_M17LINK_HD_TX
++	STORE(tx_hd, tx_hd_next);
++#if CONFIG_M17LINK_C2_1600
++	if (tx_hd_next)
++		STORE(tx_c1600, false);
++#endif
+ #endif
+ 	cb_flushed = false;
+ 	STORE(tx_paired, false);
+@@ -1333,6 +1404,12 @@ void m17VoiceTxStop(void)
+ 	STORE(tx_enc, NULL);
+ 	STORE(tx_release, false);
+ 	STORE(tx_drained, false);
++#if CONFIG_M17LINK_HD_TX
++	if (tx_hd) {
++		STORE(tx_hd, false);
++		STORE(dec_init_due, true);	// the encoder's memory was the decoder's
++	}
++#endif
+ 	codec_release(CODEC_VOICE);
+ #endif
+ }
+diff --git a/core/m17/m17Voice.h b/core/m17/m17Voice.h
+index c86ed51..8f961e6 100644
+--- a/core/m17/m17Voice.h
++++ b/core/m17/m17Voice.h
+@@ -143,6 +143,14 @@ void m17VoiceRetarget(void);
+ void m17VoiceEnd(void);
+ // Radio task. The aligned encoder state must remain valid until TxStop, Halt or End returns.
+ bool m17VoiceTxStart(void *encoder);
++#if CONFIG_M17LINK_HD_TX
++// The same for an HD voice call (m17hd/m17hd_tx.h): microphone, levels, key-up and release are M17's, the encoder is IMBE.
++// It works in Codec 2's decoder memory, which starts afresh afterwards
++bool m17VoiceTxStartHd(void *encoder);
++// Provider task: the queue place (0 or 2) of the next pair of codec frames, then that it has been read. False: none ready
++bool m17VoiceTxPair(uint8_t *at);
++void m17VoiceTxPairDone(void);
++#endif
+ // Radio task, once the board has keyed (hal_radio_t.tx() returned): its mic route is set, so the mic goes live a few
+ // blocks later. Until then the encoder gets silence (m17Voice.c, MICLIMIT_KEYUP_BLOCKS)
+ void m17VoiceTxKeyed(void);
+diff --git a/core/m17/m17_engine.c b/core/m17/m17_engine.c
+index f70de79..b23dc67 100644
+--- a/core/m17/m17_engine.c
++++ b/core/m17/m17_engine.c
+@@ -180,6 +180,18 @@ static bool build_next(m17_engine_t *e)
+ 		e->phase = e->cfg.tx_kind == M17_TX_BERT ? PH_FRAMES : PH_LSF;
+ 		return true;
+ 	}
++#if CONFIG_M17LINK_HD_TX
++	if (e->cfg.hd) {
++		if (!e->hooks.tx_frame(e->chunk, e->stop, e->ctx)) {
++			e->phase = PH_DONE;
++			e->active = false;
++			return false;
++		}
++		e->len = CHUNK_BYTES;
++		e->pos = 0;
++		return true;
++	}
++#endif
+ 	if (e->phase == PH_LSF) {
+ 		build_lsf(e);
+ 		e->phase = PH_FRAMES;
+@@ -248,6 +260,12 @@ bool m17_engine_tx_start(m17_engine_t *e, uint8_t type, const uint8_t *data, uin
+ 	e->fn = 0;
+ 	e->lich = 0;
+ 	m17_prbs9_init(&e->prbs);
++#if CONFIG_M17LINK_HD_TX
++	if (e->cfg.hd) {
++		e->active = e->hooks.tx_frame != NULL && e->cfg.tx_kind != M17_TX_BERT;
++		return e->active;
++	}
++#endif
+ 	if (e->cfg.tx_kind == M17_TX_PACKET) {
+ #if CONFIG_M17_PACKET
+ 		if (!m17_packet_build(type, data, len, e->pkt, &e->pkt_len))
+diff --git a/core/m17/m17_engine.h b/core/m17/m17_engine.h
+index e8089da..0ec08a6 100644
+--- a/core/m17/m17_engine.h
++++ b/core/m17/m17_engine.h
+@@ -46,6 +46,11 @@ typedef struct {
+ 	void (*rx_voice_fec)(const uint8_t *voice, uint16_t frame_num, int errs, bool lich_bad, void *ctx);
+ 	// A link setup frame whose CRC passed, after CAN squelch: its Viterbi corrections. NULL: not called
+ 	void (*rx_lsf_fec)(int errs, void *ctx);
++#if CONFIG_M17LINK_HD_TX
++	// DM32-M17-Link HD (cfg.hd): the next 48 bytes on air after the preamble, headers and end word included. stop: as
++	// m17_engine_tx_stop. False: the transmission's end was handed over already
++	bool (*tx_frame)(uint8_t out[M17_FRAME_SYMS / 4], bool stop, void *ctx);
++#endif
+ } m17_engine_hooks_t;
+ 
+ typedef struct {
+@@ -61,6 +66,9 @@ typedef struct {
+ 	// DM32-M17-Link host stream: the LSF's data type (1 data, 2 voice, 3 voice+data); 0 is the radio's own voice
+ 	uint8_t stream_data;
+ #endif
++#if CONFIG_M17LINK_HD_TX
++	bool hd;			// this transmission's frames come from hooks.tx_frame (tx_kind voice or packet)
++#endif
+ } m17_engine_cfg_t;
+ 
+ typedef enum {
+diff --git a/core/radio/radio.h b/core/radio/radio.h
+index c5182c2..e7b21fc 100644
+--- a/core/radio/radio.h
++++ b/core/radio/radio.h
+@@ -771,6 +771,11 @@ uint64_t radio_req_m17_packet_send(uint32_t generation, uint64_t destination, ui
+ // channel; the frames come through radio_m17_host_stream_push (radio_m17.h). data_type 1 data, 2 voice, 3 voice+data
+ uint64_t radio_req_m17_stream_send(uint32_t generation, uint64_t destination, uint8_t data_type);
+ #endif
++#if CONFIG_M17LINK_HD_TX
++// A burst of HD frames through the same slot, with a packet's checks, CSMA and result (docs/fp3/FULL.md). fill writes the n
++// coded bytes in the caller's task, into the slot itself: no second copy exists. fill NULL: the computer's burst
++uint64_t radio_req_m17_hd_send(uint32_t generation, uint64_t destination, void (*fill)(uint8_t *out, void *ctx), void *ctx, size_t n);
++#endif
+ // Copies the latest terminal result; false until a request has completed.
+ bool radio_get_m17_msg_tx_result(radio_m17_msg_tx_result_t *out);
+ bool radio_get_m17_msg_tx_result_of(uint64_t serial, radio_m17_msg_tx_result_t *out);	// radio_m17_msg_tx.h
+diff --git a/core/radio/radio_m17.c b/core/radio/radio_m17.c
+index 24f98bd..4bc39c0 100644
+--- a/core/radio/radio_m17.c
++++ b/core/radio/radio_m17.c
+@@ -33,6 +33,10 @@
+ #endif
+ #if CONFIG_M17LINK_HD_DATA
+ #include "m17hd/m17hd_data.h"
++#if CONFIG_M17LINK_HD_TX
++#include "m17hd/m17hd_tx.h"
++#include "radio/radio_m17_msg_tx.h"
++#endif
+ #include "../m17link_apps/m17l_pool.h"
+ #endif
+ 
+@@ -122,6 +126,9 @@ typedef struct {
+ static union {
+ 	radio_m17_static_codec_t m17;
+ 	m17hd_codec_mem_t hd;
++#if CONFIG_M17LINK_HD_TX
++	m17hd_enc_mem_t hd_enc;
++#endif
+ #if CONFIG_M17LINK_HD_BENCH
+ 	struct {
+ 		radio_m17_static_codec_t kept;
+@@ -132,6 +139,9 @@ static union {
+ } codec_mem;
+ #define static_codec	(codec_mem.m17)
+ _Static_assert(sizeof(m17hd_codec_mem_t) <= offsetof(radio_m17_static_codec_t, queues), "HD voice reaches M17's queue");
++#if CONFIG_M17LINK_HD_TX
++_Static_assert(sizeof(m17hd_enc_mem_t) <= offsetof(radio_m17_static_codec_t, queues), "the HD encoder reaches M17's queue");
++#endif
+ #else
+ static radio_m17_static_codec_t static_codec;
+ #endif
+@@ -537,6 +547,9 @@ uint64_t radio_m17_packet_tx_source(void)
+ static void packet_tx_restore(m17_block_t *b)
+ {
+ 	b->tx.active = false;
++#if CONFIG_M17LINK_HD_TX
++	b->tx.cfg.hd = false;
++#endif
+ 	b->tx.cfg.dst = applied.dst;
+ 	b->tx.cfg.tx_kind = M17_TX_VOICE;
+ }
+@@ -556,6 +569,9 @@ bool radio_m17_packet_tx_prepare(uint64_t dst, const uint8_t *data, uint16_t len
+ 	    data[len - 1] != 0 || memchr(data, 0, len - 1) != NULL)
+ 		return false;
+ 
++#if CONFIG_M17LINK_HD_TX
++	b->tx.cfg.hd = false;
++#endif
+ 	b->tx.cfg.dst = dst;
+ 	b->tx.cfg.tx_kind = M17_TX_PACKET;
+ 	if (!m17_engine_tx_start(&b->tx, 0x05, data, len)) {
+@@ -580,6 +596,9 @@ bool radio_m17_packet_tx_prepare_raw(uint64_t dst, uint8_t type, const uint8_t *
+ 	    type == 0x05 || data == NULL || len == 0 || len > RADIO_M17_MSG_TEXT_MAX + 1)
+ 		return false;
+ 
++#if CONFIG_M17LINK_HD_TX
++	b->tx.cfg.hd = false;
++#endif
+ 	b->tx.cfg.dst = dst;
+ 	b->tx.cfg.tx_kind = M17_TX_PACKET;
+ 	if (!m17_engine_tx_start(&b->tx, type, data, len)) {
+@@ -719,6 +738,9 @@ bool radio_m17_stream_tx_prepare(uint64_t dst, uint8_t data_type)
+ 	    (dst >= M17_CP_ADDR_RESERVED && dst != M17_ADDR_BROADCAST) ||
+ 	    data_type < 1u || data_type > 3u || !radio_m17_host_stream_ready() || hs_on_air)
+ 		return false;
++#if CONFIG_M17LINK_HD_TX
++	b->tx.cfg.hd = false;
++#endif
+ 	hs_saved = b->tx.hooks;
+ 	b->tx.hooks.tx_voice = hs_tx_voice;
+ 	b->tx.hooks.tx_voice_more = hs_tx_voice_more;
+@@ -818,6 +840,9 @@ static void tx_ended(void *ctx)
+ 
+ 	if (b->rx.in_call)
+ 		m17_rx_on_lost(&b->rx);
++#if CONFIG_M17LINK_HD_TX
++	m17hd_air_tx_ended();
++#endif
+ }
+ 
+ static const air_session_ops_t session_ops = { tx_fill, tx_ended };
+@@ -892,9 +917,63 @@ static void hd_data_release(void)
+ 	m17l_pool_release(M17L_POOL_HD_DATA);
+ }
+ 
++#if CONFIG_M17LINK_HD_TX
++static volatile bool hd_ptt;
++static volatile uint32_t hd_started;	// ... of the last burst handed to the transmitter
++static volatile uint32_t hd_cancel;	// the low half of the serial of a burst that is not wanted any more
++
++void radio_m17_hd_ptt_set(bool on) { hd_ptt = on && hd_want != RADIO_M17_HD_OFF; }
++bool radio_m17_hd_ptt(void) { return hd_ptt; }
++void radio_m17_hd_tx_cancel(uint64_t serial) { hd_cancel = (uint32_t)serial; }
++bool radio_m17_hd_tx_started(uint64_t serial) { return hd_started == (uint32_t)serial; }
++bool radio_m17_hd_tx_cancelled(uint64_t serial) { return hd_cancel != 0 && hd_cancel == (uint32_t)serial; }
++
++void radio_m17_hd_tx_stop(void)
++{
++	if (blk != NULL && blk->tx.cfg.hd)
++		m17_engine_tx_stop(&blk->tx);
++}
++
++bool radio_m17_hd_tx_prepare(const radio_m17_msg_tx_request_t *r)
++{
++	static const uint8_t own_headers[8] = { 0xC0 };	// the header twice, then data
++	m17_block_t *b = blk;
++	const uint8_t *frames = (const uint8_t *)r->text, *headers = own_headers;
++	unsigned n = r->length / M17HD_CODED_BYTES;
++
++	if (b == NULL || hd_run != RADIO_M17_HD_DATA || hd_data == NULL || !air_session_is_open(&b->session) ||
++	    !(b->session.fit & AIR_FIT_TX) || air_session_tx_state(&b->session) != AIR_TX_IDLE ||
++	    b->tx.cfg.tx_kind != M17_TX_VOICE || radio_m17_packet_tx_source() == 0)
++		return false;
++	if (r->hd == RADIO_M17_HD_TX_RAW) {
++		frames = hd_data->burst.frames[0];
++		headers = hd_data->burst.headers;
++		n = hd_data->burst.n;
++	}
++	if (n == 0 || n > M17HD_BURST_MAX)
++		return false;
++	m17hd_tx_burst(frames, headers, (uint8_t)n);
++	hd_started = (uint32_t)r->serial;
++	b->tx.cfg.hd = true;
++	b->tx.cfg.tx_kind = M17_TX_PACKET;	// a burst is ended, failed and reported as a packet is
++	if (!m17_engine_tx_start(&b->tx, 0, NULL, 0)) {
++		packet_tx_restore(b);
++		return false;
++	}
++	b->packet_started_base = b->session.stats.tx_chunks_started;
++	b->packet_underruns_base = b->session.stats.tx_underruns;
++	packet_tx_status = RADIO_M17_PACKET_TX_PENDING;
++	return true;
++}
++#endif
++
+ void radio_m17_hd_set(uint8_t mode)
+ {
+ 	hd_want = mode <= RADIO_M17_HD_DATA ? mode : RADIO_M17_HD_OFF;
++#if CONFIG_M17LINK_HD_TX
++	if (hd_want == RADIO_M17_HD_OFF)
++		hd_ptt = false;
++#endif
+ }
+ 
+ void radio_m17_hd_get(radio_m17_hd_t *out)
+@@ -1053,6 +1132,9 @@ bool radio_m17_begin(const radio_m17_settings_t *base, uint64_t dst)
+ 	params(base, dst, &cfg);
+ #if CONFIG_M17_STATIC_CODEC
+ 	m17_engine_init(&b->tx, &cfg, m17VoiceHooks(), b);
++#if CONFIG_M17LINK_HD_TX
++	b->tx.hooks.tx_frame = m17hd_tx_frame;
++#endif
+ #else
+ 	m17_engine_init(&b->tx, &cfg, NULL, NULL);
+ #endif
+@@ -1438,7 +1520,7 @@ static void hd_view(radio_m17_view_t *n)
+ 	n->rx_can = UINT8_MAX;		// HD frames carry no CAN
+ 	show_addr(id.src, n->caller);
+ 	show_addr(id.dst, n->dest);
+-	strncpy(n->meta, "HD voice (test)", sizeof n->meta - 1);
++	strncpy(n->meta, CONFIG_M17LINK_HD_TX ? "HD LIVE" : "HD voice (test)", sizeof n->meta - 1);
+ }
+ #endif
+ 
+@@ -1558,6 +1640,19 @@ static bool m17_tx_prepare(void)
+ 	}
+ #endif
+ #if CONFIG_M17_STATIC_CODEC
++#if CONFIG_M17LINK_HD_TX
++	bool hd = b->tx.cfg.tx_kind == M17_TX_VOICE && hd_ptt;
++
++	b->tx.cfg.hd = hd;
++	m17hd_voice_halt();		// a received HD call still playing gives the codec's memory and the audio path back
++	if (hd) {
++		if (!m17VoiceTxStartHd(&codec_mem.hd_enc)) {
++			b->tx.cfg.hd = false;
++			return false;
++		}
++		m17hd_tx_voice(b->tx.cfg.own, b->tx.cfg.dst);
++	} else
++#endif
+ 	if (b->tx.cfg.tx_kind == M17_TX_VOICE && !m17VoiceTxStart(STATIC_ENC))
+ 		return false;
+ #endif
+@@ -1575,6 +1670,9 @@ static bool m17_tx_prepare(void)
+ 	if (air_session_tx_prime(&b->session))
+ 		return true;
+ fail_voice:
++#if CONFIG_M17LINK_HD_TX
++	b->tx.cfg.hd = false;
++#endif
+ #if CONFIG_M17_STATIC_CODEC
+ 	m17VoiceTxStop();
+ 	air_session_tx_abort(&b->session);
+@@ -1723,6 +1821,9 @@ static void m17_tx_clear(void)
+ 		}
+ #endif
+ 		air_session_tx_clear(&blk->session);
++#if CONFIG_M17LINK_HD_TX
++		blk->tx.cfg.hd = false;
++#endif
+ 		blk->tx.cfg.tx_kind = M17_TX_VOICE;	// a BERT transmission was selected for this key-up
+ 	}
+ }
+diff --git a/core/radio/radio_m17.h b/core/radio/radio_m17.h
+index ae94aad..ca2ab04 100644
+--- a/core/radio/radio_m17.h
++++ b/core/radio/radio_m17.h
+@@ -148,6 +148,19 @@ typedef struct {
+ void radio_m17_hd_set(uint8_t mode);	// any task: taken when nothing is being received
+ void radio_m17_hd_get(radio_m17_hd_t *out);
+ bool radio_m17_hd_due(void);		// radio task, every tick: the session has to start over
++#if CONFIG_M17LINK_HD_TX
++// The codec of the PTT (docs/fp3/FULL.md): HD voice while on, and only beside a mode that receives it. Standard M17 after
++// every start, and again whenever the mode goes back to standard M17. Any task; taken at the next key-up
++void radio_m17_hd_ptt_set(bool on);
++bool radio_m17_hd_ptt(void);
++struct radio_m17_msg_tx_request;
++bool radio_m17_hd_tx_prepare(const struct radio_m17_msg_tx_request *r);	// radio task: the message slot's burst
++void radio_m17_hd_tx_stop(void);				// radio task: the end word next
++// Any task: the burst with this serial is not sent, or ends at its next frame. Its result still comes
++void radio_m17_hd_tx_cancel(uint64_t serial);
++bool radio_m17_hd_tx_cancelled(uint64_t serial);
++bool radio_m17_hd_tx_started(uint64_t serial);		// any task: this burst was handed to the transmitter
++#endif
+ #endif
+ // Why the last prepare refused: 0, or 1 when a voice or packet transmission has no callsign. Anything else stays 0
+ // so the caller keeps the generic refusal. BERT does not set this.
+diff --git a/core/radio/radio_m17_msg_tx.c b/core/radio/radio_m17_msg_tx.c
+index 1fb5849..ec3c7f6 100644
+--- a/core/radio/radio_m17_msg_tx.c
++++ b/core/radio/radio_m17_msg_tx.c
+@@ -44,6 +44,9 @@ static uint64_t reserve_commit(radio_m17_msg_tx_t *s, uint32_t generation,
+ #if CONFIG_M17LINK_KISS
+ 	s->request.type = 0x05;
+ 	s->request.stream_data = 0;
++#endif
++#if CONFIG_M17LINK_HD_TX
++	s->request.hd = 0;
+ #endif
+ 	s->state = PENDING;
+ 	return s->request.serial;
+@@ -104,6 +107,21 @@ uint64_t radio_m17_msg_tx_reserve_stream(radio_m17_msg_tx_t *s, uint32_t generat
+ }
+ #endif
+ 
++#if CONFIG_M17LINK_HD_TX
++uint64_t radio_m17_msg_tx_reserve_hd(radio_m17_msg_tx_t *s, uint32_t generation, uint64_t destination, uint8_t kind,
++		size_t length)
++{
++	uint64_t serial;
++
++	if (length > RADIO_M17_MSG_TX_RAW_MAX || !reserve_slot(s, generation, destination))
++		return 0;
++	serial = reserve_commit(s, generation, destination, length);
++	if (serial)
++		s->request.hd = kind;
++	return serial;
++}
++#endif
++
+ bool radio_m17_msg_tx_rollback(radio_m17_msg_tx_t *s, uint64_t serial)
+ {
+ 	if (!s || !serial || s->state != PENDING || s->request.serial != serial)
+diff --git a/core/radio/radio_m17_msg_tx.h b/core/radio/radio_m17_msg_tx.h
+index a653509..4f2d075 100644
+--- a/core/radio/radio_m17_msg_tx.h
++++ b/core/radio/radio_m17_msg_tx.h
+@@ -13,7 +13,7 @@
+ 
+ #define RADIO_M17_MSG_TX_TEXT_MAX RADIO_M17_MSG_TEXT_MAX
+ 
+-typedef struct {
++typedef struct radio_m17_msg_tx_request {
+ 	uint64_t serial;
+ 	uint64_t destination;
+ 	uint32_t generation;
+@@ -21,6 +21,9 @@ typedef struct {
+ #if CONFIG_M17LINK_KISS
+ 	uint8_t type;			// M17 packet type specifier: 0x05 SMS (text below), else binary data (DM32-M17-Link)
+ 	uint8_t stream_data;		// non-zero: a host stream of this LSF data type (1..3), no payload here
++#if CONFIG_M17LINK_HD_TX
++	uint8_t hd;			// a burst of HD frames: RADIO_M17_HD_TX_*, 0 none
++#endif
+ 	char text[RADIO_M17_MSG_TX_TEXT_MAX + 2];	// binary: up to 822 bytes, the type byte comes on top
+ #else
+ 	char text[RADIO_M17_MSG_TX_TEXT_MAX + 1];
+@@ -37,6 +40,12 @@ typedef enum {
+ 	RADIO_M17_MSG_TX_REFUSED,	// engine preparation, board key or provider start failed
+ 	RADIO_M17_MSG_TX_FAILED,		// abort, stall, underrun or unconfirmed drain
+ 	RADIO_M17_MSG_TX_TIMEOUT,	// transmit time-out
++#if CONFIG_M17LINK_HD_TX
++	RADIO_M17_MSG_TX_PTT,		// the operator pressed PTT: a burst of HD frames gives way
++	RADIO_M17_MSG_TX_ABORTED,	// radio_m17_hd_tx_cancel
++	// Added to a burst's reason (never to SENT) when some of it may have been on air
++	RADIO_M17_MSG_TX_ON_AIR = 0x80,
++#endif
+ } radio_m17_msg_tx_reason_t;
+ 
+ typedef struct {
+@@ -76,6 +85,14 @@ uint64_t radio_m17_msg_tx_reserve_raw(radio_m17_msg_tx_t *store, uint32_t genera
+ uint64_t radio_m17_msg_tx_reserve_stream(radio_m17_msg_tx_t *store, uint32_t generation,
+ 		uint64_t destination, uint8_t data_type);
+ #endif
++#if CONFIG_M17LINK_HD_TX
++// Same slot, a burst of HD frames (docs/fp3/FULL.md). OWN: length coded bytes that the caller writes to the returned
++// request's text before it submits the serial: two headers, then data frames. RAW: the computer's burst, whose frames
++// stay in the shared memory (radio_m17.c)
++enum { RADIO_M17_HD_TX_OWN = 1, RADIO_M17_HD_TX_RAW };
++uint64_t radio_m17_msg_tx_reserve_hd(radio_m17_msg_tx_t *store, uint32_t generation, uint64_t destination, uint8_t kind,
++		size_t length);
++#endif
+ bool radio_m17_msg_tx_rollback(radio_m17_msg_tx_t *store, uint64_t serial);
+ // Pointer remains valid until completion. Owner must copy payload before completing.
+ const radio_m17_msg_tx_request_t *radio_m17_msg_tx_consume(radio_m17_msg_tx_t *store, uint64_t serial);
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 8d78e96..9389ad0 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -123,6 +123,13 @@ enum { M17_MSG_IDLE, M17_MSG_WAIT, M17_MSG_READY, M17_MSG_SENDING };
+ #define M17_MSG_SAMPLE_GAP_MS	(3u * RADIO_POLL_MS)
+ // A maximum packet takes under 1.5 s on air. Allow provider lead, tail and scheduling before closing a stalled session.
+ #define M17_MSG_MAX_TX_MS	2500u
++#if CONFIG_M17LINK_HD_TX
++// A burst of HD frames: 64 of them and the preamble and end word are 2.64 s
++#define M17_MSG_MAX_HD_MS	4500u
++#define M17_MSG_TX_LIMIT(r)	((r)->hd != 0 ? M17_MSG_MAX_HD_MS : M17_MSG_MAX_TX_MS)
++#else
++#define M17_MSG_TX_LIMIT(r)	M17_MSG_MAX_TX_MS
++#endif
+ #if CONFIG_M17LINK_KISS
+ // A host stream (DM32-M17-Link): its frames must be queued this soon after the request, and it may not run longer
+ // than the host link's 10 s limit plus the key-up and the end marker
+@@ -143,6 +150,10 @@ static void m17_msg_finish(radio_sm_t *sm, uint8_t reason)
+ 	const radio_m17_msg_tx_request_t *request = sm->m17_msg.request;
+ 	void (*complete)(uint64_t, uint8_t) = sm->m17_msg.complete;
+ 
++#if CONFIG_M17LINK_HD_TX
++	uint8_t aired = request->hd != 0 && sm->m17_msg.phase == M17_MSG_SENDING && reason != RADIO_M17_MSG_TX_SENT &&
++			reason != RADIO_M17_MSG_TX_REFUSED ? RADIO_M17_MSG_TX_ON_AIR : 0;
++#endif
+ 	sm->m17_msg.phase = M17_MSG_IDLE;
+ 	sm->m17_msg.request = NULL;
+ 	sm->m17_msg.complete = NULL;
+@@ -151,6 +162,9 @@ static void m17_msg_finish(radio_sm_t *sm, uint8_t reason)
+ 		radio_m17_host_stream_cancel();	// nothing more is taken from the host for this request
+ #endif
+ 	m17l_csma_diag_end(request->serial, reason, sm->led_now);
++#if CONFIG_M17LINK_HD_TX
++	reason |= aired;
++#endif
+ 	complete(request->serial, reason);
+ }
+ #endif
+@@ -7634,7 +7648,7 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
+ 		reason = RADIO_M17_MSG_TX_BUSY;
+ 	else if (sending && sm->view.tot_s != 0 && now_ms - sm->tx_start_ms >= (uint32_t)sm->view.tot_s * 1000u)
+ 		reason = RADIO_M17_MSG_TX_TIMEOUT;
+-	else if (sending && now_ms - sm->tx_start_ms >= M17_MSG_MAX_TX_MS &&
++	else if (sending && now_ms - sm->tx_start_ms >= M17_MSG_TX_LIMIT(request) &&
+ 		 radio_m17_packet_tx_status() == RADIO_M17_PACKET_TX_PENDING)
+ 		reason = RADIO_M17_MSG_TX_FAILED;
+ #if CONFIG_M17LINK_KISS
+@@ -7647,6 +7661,19 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
+ 		reason = RADIO_M17_MSG_TX_FAILED;	// the host did not send its first frames in time
+ #endif
+ 
++#if CONFIG_M17LINK_HD_TX
++	// The operator's PTT, and the computer's or the operator's cancel, end a burst at its next frame, with its end word
++	if (reason == 0 && request->hd != 0 && ((sending && sm->ptt) || radio_m17_hd_tx_cancelled(request->serial))) {
++		reason = sending && sm->ptt ? RADIO_M17_MSG_TX_PTT : RADIO_M17_MSG_TX_ABORTED;
++		if (sending) {
++			if (sm->m17_msg.reason == 0) {
++				sm->m17_msg.reason = reason;
++				radio_m17_hd_tx_stop();
++			}
++			reason = 0;
++		}
++	}
++#endif
+ 	if (reason != 0) {
+ 		if (sending)
+ 			m17_msg_stop(sm, reason);
+@@ -7671,7 +7698,11 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
+ 		return;
+ 	}
+ #if CONFIG_M17LINK_KISS
+-	bool prepared = request->stream_data != 0 ?
++	bool prepared =
++#if CONFIG_M17LINK_HD_TX
++		request->hd != 0 ? radio_m17_hd_tx_prepare(request) :
++#endif
++		request->stream_data != 0 ?
+ 		radio_m17_stream_tx_prepare(request->destination, request->stream_data) :
+ 		request->type == 0x05 ?
+ 		radio_m17_packet_tx_prepare(request->destination, (const uint8_t *)request->text,
+@@ -7934,8 +7965,12 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
+ 		return;
+ 	}
+ 	if (sm->m17_msg.phase != M17_MSG_IDLE)
++#if CONFIG_M17LINK_HD_TX
++		m17_msg_finish(sm, sm->m17_msg.request->hd != 0 ? RADIO_M17_MSG_TX_PTT : RADIO_M17_MSG_TX_GUARD);
++#else
+ 		m17_msg_finish(sm, RADIO_M17_MSG_TX_GUARD);
+ #endif
++#endif
+ #if CONFIG_DMR_TRUNK
+ 	if (sm->t3_fb == 2) {
+ 		t3_to_fallback(sm, now_ms);	// looking for the TSCC from the fallback channel: PTT talks on the fallback
+diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
+index 5b05692..a6ca3e9 100644
+--- a/core/radio/radio_task.c
++++ b/core/radio/radio_task.c
+@@ -928,6 +928,22 @@ uint64_t radio_req_m17_stream_send(uint32_t generation, uint64_t destination, ui
+ }
+ #endif
+ 
++#if CONFIG_M17LINK_HD_TX
++uint64_t radio_req_m17_hd_send(uint32_t generation, uint64_t destination, void (*fill)(uint8_t *out, void *ctx), void *ctx, size_t n)
++{
++	if (requests == NULL)
++		return 0;
++	vTaskSuspendAll();
++	uint64_t serial = radio_m17_msg_tx_reserve_hd(&m17_msg_tx, generation, destination,
++						      fill != NULL ? RADIO_M17_HD_TX_OWN : RADIO_M17_HD_TX_RAW, n);
++	(void)xTaskResumeAll();
++	// Reserved and not submitted: nobody else reads or writes the slot
++	if (serial != 0 && fill != NULL)
++		fill((uint8_t *)m17_msg_tx.request.text, ctx);
++	return m17_msg_submit(serial);
++}
++#endif
++
+ uint64_t radio_req_m17_msg_send_display(uint32_t generation, uint64_t destination, const char *text)
+ {
+ 	if (requests == NULL)
+diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
+index 293f931..dec73a3 100644
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -11331,3 +11331,213 @@ msgstr "קול ונתונים"
+ msgctxt "M17HS_MI_ROUTE"
+ msgid "HD data"
+ msgstr "נתוני HD"
++
++#: core/ui/m17l_home.c
++msgctxt "M17HF_LIVE"
++msgid "HD LIVE"
++msgstr "HD LIVE"
++
++#: core/m17link/m17link_m17menu.c
++msgctxt "M17HF_TITLE"
++msgid "HD modes"
++msgstr "מצבי HD"
++
++#: core/m17link/m17link_m17menu.c
++msgctxt "M17HF_APL"
++msgid "DATA ONLY (M17)"
++msgstr "DATA ONLY (M17)"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17HF_VIA_MARK"
++msgid ", HD DATA"
++msgstr ", HD DATA"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17HF_VIA"
++msgid "HD DATA, confirmed"
++msgstr "HD DATA, באישור"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17HF_ONE"
++msgid "HD DATA goes to one station, not to Everyone"
++msgstr "HD DATA נשלח לתחנה אחת, לא לכולם"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17HF_VIA_BODY"
++msgid "FP3 radios in HD DATA only. Lost parts are sent again until the station confirms all of it."
++msgstr "רק למכשירי FP3 במצב HD DATA. חלקים שאבדו נשלחים שוב עד לאישור מלא."
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_DATA"
++msgid "HD DATA"
++msgstr "HD DATA"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_C_IMBE"
++msgid "HD IMBE 4400"
++msgstr "HD IMBE 4400"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_C_1600"
++msgid "Codec2 1600+data"
++msgstr "Codec2 1600+נתונים"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_C_3200"
++msgid "Codec2 3200"
++msgstr "Codec2 3200"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_ROW_CODEC"
++msgid "PTT voice"
++msgstr "קול ב-PTT"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_ROW_POS"
++msgid "Send my position"
++msgstr "שלח את מיקומי"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_ROW_TEL"
++msgid "Send telemetry"
++msgstr "שלח טלמטריה"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_ROW_CANCEL"
++msgid "Stop sending"
++msgstr "הפסק שליחה"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_ASK"
++msgid "Select again to send to "
++msgstr "בחר שוב לשליחה אל "
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_SENDING"
++msgid "Sending to "
++msgstr "נשלח אל "
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_NO_STATION"
++msgid "Choose one station first: Location > Gateway"
++msgstr "בחר תחנה אחת קודם: מיקום > Gateway"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_NO_FIX"
++msgid "No GPS position now"
++msgstr "אין מיקום GPS כרגע"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_NEED_DATA"
++msgid "Choose HD DATA first"
++msgstr "בחר HD DATA קודם"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_INHIBIT"
++msgid "TX inhibit is on"
++msgstr "חסימת שידור פעילה"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_BUSY"
++msgid "Not now: something is being sent"
++msgstr "לא עכשיו: משהו נשלח"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_TOAST_STD"
++msgid "Standard M17: voice and messages"
++msgstr "M17 רגיל: קול והודעות"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_TOAST_LIVE"
++msgid "HD LIVE: PTT sends HD voice"
++msgstr "HD LIVE: PTT משדר קול HD"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_TOAST_DATA"
++msgid "HD DATA: confirmed HD messages"
++msgstr "HD DATA: הודעות HD מאושרות"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_BODY"
++msgid "Experimental, FP3 radios only. Standard M17 is always received, and is the mode after every restart."
++msgstr "ניסיוני, למכשירי FP3 בלבד. M17 רגיל נקלט תמיד, והוא המצב אחרי כל הפעלה."
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_A_ACKS"
++msgid "Answers sent"
++msgstr "תשובות שנשלחו"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_A_PACKETS"
++msgid "Packets heard"
++msgstr "חבילות שנקלטו"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_A_OTHERS"
++msgid "For others"
++msgstr "לאחרים"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_A_BODY"
++msgid "The older transfer over standard M17, not HD DATA. This radio receives short texts and answers if receipts are on. Sending is from a computer."
++msgstr "ההעברה הישנה מעל M17 רגיל, לא HD DATA. המכשיר קולט טקסט קצר ועונה אם אישורים פעילים. השליחה ממחשב."
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_S_OWN"
++msgid "My transfer"
++msgstr "ההעברה שלי"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_S_ENC"
++msgid "Voice encoder"
++msgstr "מקודד קול"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_S_LATE"
++msgid "Voice late"
++msgstr "קול מאחר"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_INHIBITED"
++msgid "Inhibited"
++msgstr "חסום"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_L_WAIT"
++msgid "Waits for channel"
++msgstr "ממתין לערוץ"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_L_AIR"
++msgid "Sending"
++msgstr "נשלח"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_L_DELIVERED"
++msgid "Delivered"
++msgstr "נמסר"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_L_UNKNOWN"
++msgid "Not confirmed"
++msgstr "לא אושר"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_L_REJECTED"
++msgid "Refused there"
++msgstr "נדחה שם"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_L_NOT_SENT"
++msgid "Not sent"
++msgstr "לא נשלח"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_L_CUT"
++msgid "Incomplete"
++msgstr "לא שלם"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_STATUS_BODY"
++msgid "Delivered means the other station confirmed the whole message. Answers go out only with Send receipts on."
++msgstr "נמסר פירושו שהתחנה אישרה את כל ההודעה. תשובות יוצאות רק כשאישורי קבלה פעילים."
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index b4e0c97..8b83643 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -69,6 +69,9 @@ extern const ui_scr_def_t ui_fixed_pos_screen;	// ui_position.c
+ extern const ui_scr_def_t ui_gps_screen;	// ui_gps.c
+ #if CONFIG_M17LINK_HD_DATA
+ extern const ui_scr_def_t m17hs_mode_screen, m17hs_status_screen, m17hs_self_screen;	// core/m17link/m17link_hd_ui.c (overlay 2100)
++#if CONFIG_M17LINK_HD_TX
++extern const ui_scr_def_t m17hs_apl_screen;
++#endif
+ #endif
+ #if CONFIG_M17LINK_ROLE
+ extern const ui_scr_def_t m17r_role_screen, m17r_status_screen;	// core/m17link/m17link_role_ui.c (overlay 1680)
+@@ -10519,6 +10522,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ #if CONFIG_M17LINK_HD_DATA
+ 	[SCR_M17L_HD] = &m17hs_mode_screen, [SCR_M17L_HDSTAT] = &m17hs_status_screen,	// overlay 2100
+ 	[SCR_M17L_HDSELF] = &m17hs_self_screen,
++#if CONFIG_M17LINK_HD_TX
++	[SCR_M17L_APL] = &m17hs_apl_screen,	// overlay 2200
++#endif
+ #endif
+ #if CONFIG_M17LINK_ROLE
+ 	[SCR_M17L_ROLE] = &m17r_role_screen, [SCR_M17L_GWSTAT] = &m17r_status_screen,	// core/m17link/m17link_role_ui.c (overlay 1680)
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index b068b4c..61987d3 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -115,6 +115,9 @@ typedef enum {
+ 	SCR_M17L_HDSTAT,		// HD status, read only (overlay 2100)
+ 	SCR_M17L_HDSELF,		// HD self-test, in memory only (overlay 2100)
+ #endif
++#if CONFIG_M17LINK_HD_TX
++	SCR_M17L_APL,			// DATA ONLY (M17): the APL receiver's counters, read only (overlay 2200)
++#endif
+ #if CONFIG_M17LINK_DEVDIAG
+ 	SCR_M17L_DEVDIAG,		// Device info: the device diagnostics snapshot, read only (overlay 1400)
+ #endif
+diff --git a/tools/i18n.py b/tools/i18n.py
+index d8cb938..90dfd08 100755
+--- a/tools/i18n.py
++++ b/tools/i18n.py
+@@ -1020,8 +1020,8 @@ def main():
+     args = sys.argv[1:]
+     if args[:1] == ["--compact"] and "--gen" in args[:4]:
+         hebrew_compact, args = True, args[1:]
+-    if args[:1] == ["--omit"]:
+-        omitted, args = (args[1],), args[2:]
++    while args[:1] == ["--omit"]:
++        omitted, args = omitted + (args[1],), args[2:]
+     try:
+         if args[:1] == ["--keys"] and len(args) == 2:
+             source, trx = extract()

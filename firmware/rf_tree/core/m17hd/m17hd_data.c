@@ -156,6 +156,45 @@ unsigned m17hd_data_raw_take(uint8_t *out, unsigned max)
 	return n;
 }
 
+#if CONFIG_M17LINK_HD_TX
+bool m17hd_data_burst_put(unsigned i, const uint8_t *u)
+{
+	LOCK();
+	m17hd_data_t *d = raw_from;
+
+	if (d != NULL) {
+		d->burst.headers[i / 8] = (uint8_t)((d->burst.headers[i / 8] & ~(0x80u >> (i & 7u))) | (u[0] == 1 ? 0x80u >> (i & 7u) : 0));
+		memcpy(d->burst.frames[i], u + 1, sizeof d->burst.frames[i]);
+	}
+	UNLOCK();
+	return d != NULL;
+}
+
+bool m17hd_data_burst_get(unsigned i, uint8_t *u)
+{
+	LOCK();
+	const m17hd_data_t *d = raw_from;
+
+	if (d != NULL) {
+		u[0] = m17hd_bit(d->burst.headers, i) ? 1 : 2;
+		memcpy(u + 1, d->burst.frames[i], sizeof d->burst.frames[i]);
+	}
+	UNLOCK();
+	return d != NULL;
+}
+
+bool m17hd_data_burst_count(uint8_t n)
+{
+	LOCK();
+	m17hd_data_t *d = raw_from;
+
+	if (d != NULL)
+		d->burst.n = n;
+	UNLOCK();
+	return d != NULL;
+}
+#endif
+
 // ---- the radio's own receiver ----
 static bool accept(void *ctx, const uint8_t *obj, unsigned n)
 {
@@ -186,6 +225,37 @@ bool m17hd_data_take(m17hd_mail_t *out)
 	return true;
 }
 
+#if CONFIG_M17LINK_HD_TX
+// One header each way between the receiver's task and the UI task. A second one before the first was taken replaces it
+typedef struct {
+	bool full;
+	hdm_hdr_t h;
+} note_t;
+static note_t owed, heard;
+
+static void leave(note_t *n, const hdm_hdr_t *h)
+{
+	LOCK();
+	n->h = *h;
+	n->full = true;
+	UNLOCK();
+}
+
+static bool pick(note_t *n, hdm_hdr_t *out)
+{
+	if (!LOAD(n->full))
+		return false;
+	LOCK();
+	*out = n->h;
+	n->full = false;
+	UNLOCK();
+	return true;
+}
+
+bool m17hd_data_answer(hdm_hdr_t *out) { return pick(&owed, out); }
+bool m17hd_data_answered(hdm_hdr_t *out) { return pick(&heard, out); }
+#endif
+
 static void progress(const m17hd_data_t *d)
 {
 	stats.want = d->rx.active ? d->rx.frames : 0;
@@ -207,6 +277,11 @@ static unsigned on_header(const uint8_t *b, int8_t L[M17HD_PAY_BITS], void *ctx)
 	}
 	d->read = true;			// the header comes twice: the burst is counted at its end
 	d->data = d->known && hdm_rx_burst(&d->rx, &h, now_s());
+#if CONFIG_M17LINK_HD_TX
+	d->answered = d->known && h.kind == HDM_K_ACK && memcmp(h.dst, d->rx.me, 6) == 0;
+	if (d->answered)
+		d->heard = h;		// it counts when the burst is over: the header comes twice
+#endif
 	progress(d);
 	return h.kind == HDM_K_DATA && h.meta[10] <= 88u ? h.meta[10] : 0;
 }
@@ -236,8 +311,20 @@ static void on_end(bool eot, void *ctx)
 	stats.bursts += d->read;
 	stats.others += d->read && !d->data;
 	d->read = false;
+#if CONFIG_M17LINK_HD_TX
+	if (d->answered)
+		leave(&heard, &d->heard);
+	stats.others -= d->answered;
+	d->answered = false;
+#endif
 	if (d->data) {
-		stats.withheld += hdm_rx_end(&d->rx, now_s(), &answer);
+		if (hdm_rx_end(&d->rx, now_s(), &answer)) {
+#if CONFIG_M17LINK_HD_TX
+			leave(&owed, &answer);	// whether it is sent is the operator's setting (m17hd_link.c)
+#else
+			stats.withheld++;
+#endif
+		}
 		stats.delivered = d->rx.delivered;
 		stats.repeats = d->rx.repeats;
 		stats.damaged = d->rx.damaged;

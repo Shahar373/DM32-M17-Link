@@ -71,7 +71,17 @@ typedef enum {
     M17L_MSG_EXPIRED        /* never got on air within the bounded wait (busy channel) */
 } m17l_msg_state_t;
 
-typedef enum { M17L_VIA_PACKET = 0, M17L_VIA_VOICE = 1 } m17l_via_t;
+/* M17L_VIA_HD: an FP3 HD DATA transfer (M17L_HD_TX, docs/fp3/FULL.md): one station, always confirmed. Not kept in a saved image */
+typedef enum { M17L_VIA_PACKET = 0, M17L_VIA_VOICE = 1, M17L_VIA_HD = 2 } m17l_via_t;
+#ifndef M17L_HD_TX
+#define M17L_HD_TX 0
+#endif
+#if M17L_HD_TX
+/* The type byte that hands send_packet a whole HD DATA object (hddata/m17link_hd/objects.py) and no M17 packet. Its token's
+ * end is reported by m17l_msgr_hd_state, not by m17l_msgr_tx_result */
+#define M17L_SEND_HD_OBJECT 0xD1u
+#define M17L_HD_ENVELOPE 10u
+#endif
 
 #define M17L_MSG_F_UNREAD 0x01u
 #define M17L_MSG_F_ACKREQ 0x02u
@@ -240,7 +250,11 @@ typedef struct {
      * from that one task only */
     struct {
         m17l_vd_msg_t msg;
+#if M17L_HD_TX
+        uint8_t buf[(M17L_HD_ENVELOPE + M17L_MSGR_TEXT > M17L_VD_MSG_MAX ? M17L_HD_ENVELOPE + M17L_MSGR_TEXT : M17L_VD_MSG_MAX) + 1u];
+#else
         uint8_t buf[(M17L_VD_TEXT_MAX > M17L_VD_MSG_MAX ? M17L_VD_TEXT_MAX : M17L_VD_MSG_MAX) + 1u];
+#endif
     } tx;
 #endif
     m17l_msgr_ops_t ops;
@@ -271,6 +285,11 @@ bool m17l_msgr_resend(m17l_msgr_t *m, uint32_t local);
 /* The radio's verdict on a packet token from send_packet */
 void m17l_msgr_tx_result(m17l_msgr_t *m, uint32_t token, bool sent);
 /* The same, with the reason when it was not sent (m17l_why_t; 0 or out of range reads M17L_WHY_REFUSED) */
+#if M17L_HD_TX
+/* An HD DATA transfer of a message moved on: state is AWAITING (on air, not confirmed yet), DELIVERED, UNKNOWN, REJECTED or
+ * FAILED (nothing was on air, why says the reason) */
+void m17l_msgr_hd_state(m17l_msgr_t *m, uint32_t token, uint8_t state, uint8_t why);
+#endif
 void m17l_msgr_tx_result_why(m17l_msgr_t *m, uint32_t token, bool sent, uint8_t why);
 /* A locally initiated 1600 voice+data transmission starts: queue the opt-in reports (location, battery) */
 void m17l_msgr_voice_tx_start(m17l_msgr_t *m);

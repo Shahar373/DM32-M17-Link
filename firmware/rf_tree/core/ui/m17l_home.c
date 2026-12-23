@@ -21,6 +21,7 @@
 // Design E.3 (6) has its own file, core/ui/m17l_home_e3.c (Phase 25A); this one holds A to E
 #if CONFIG_M17LINK_HOME && CONFIG_M17LINK_HOME != 6
 #include <string.h>
+#include "m17link/m17link_hd_ui.h"
 #include "ui_screens.h"
 #include "ui_svc.h"
 #include "gfx.h"
@@ -75,7 +76,11 @@ static void gather(const radio_view_t *v, home_info_t *h)
 #if CONFIG_M17LINK_C2_1600
 		h->vd1600 = l.c1600_built && l.c1600_tx;
 		if (v->ch.mode == RADIO_MODE_M17)
-			str_copy(h->codec, sizeof h->codec, l.c1600_built && l.c1600_tx ?
+			str_copy(h->codec, sizeof h->codec,
+#if CONFIG_M17LINK_HD_TX
+				m17hs_codec() == M17HS_CODEC_IMBE ? TR(M17HF_LIVE, "HD LIVE") :
+#endif
+				l.c1600_built && l.c1600_tx ?
 				TR(M17H_HOME_VD1600, "Voice + Data 1600") : TR(M17H_HOME_V3200, "Voice 3200"));
 #endif
 	}

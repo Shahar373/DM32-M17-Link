@@ -213,6 +213,14 @@ void m17hd_air_end(void)
 	m17hd_voice_end();
 }
 
+#if CONFIG_M17LINK_HD_TX
+void m17hd_air_tx_ended(void)
+{
+	if (hd != NULL && m17hd_rx_open(&hd->rx))
+		m17hd_rx_lost(&hd->rx);
+}
+#endif
+
 void m17hd_air_retuned(void)
 {
 	if (hd != NULL)

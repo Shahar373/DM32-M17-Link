@@ -183,6 +183,9 @@ CONFIG_TFTP=n CONFIG_MDNS=n CONFIG_DMR_CONTROL_STATION=n CONFIG_DMR_UDP_COMPRESS
 	# release. -ref: the same base and lock without HD, to measure what HD costs
 	m17link-fp3-hd-lab-ref) echo "$(vars m17link-fp3-base | sed 's/M17LINK_PROFILE=m17link-fp3-base/M17LINK_PROFILE=m17link-fp3-hd-lab-ref/') CONFIG_M17LINK_RF_LOCK=y" ;;
 	m17link-fp3-hd-lab) echo "$(vars m17link-fp3-hd-lab-ref | sed 's/M17LINK_PROFILE=m17link-fp3-hd-lab-ref/M17LINK_PROFILE=m17link-fp3-hd-lab/') CONFIG_M17LINK_HD_RX=y CONFIG_M17LINK_HD_DATA=y CONFIG_M17LINK_HD_SELF=y" ;;
+	# FP3 full (overlay 2200, docs/fp3/FULL.md): the RC1 evaluation candidate. FP3's base, DATA ONLY's receiver, and HD LIVE and HD DATA
+	# in both directions, the computer's bursts included. It TRANSMITS: the PTT, or a permission given on the radio's own keys. EXPERIMENTAL
+	m17link-fp3-full) echo "$(vars m17link-fp3-base | sed 's/M17LINK_PROFILE=m17link-fp3-base/M17LINK_PROFILE=m17link-fp3-full/; s/CONFIG_M17LINK_DATAONLY=n/CONFIG_M17LINK_DATAONLY=y/') CONFIG_M17LINK_HD_RX=y CONFIG_M17LINK_HD_DATA=y CONFIG_M17LINK_HD_SELF=y CONFIG_M17LINK_HD_TX=y" ;;
 	daily-no-kiss) echo "$DAILY" ;;                                      # the Daily set alone: the KISS path's cost
 	# Daily with APRS kept: keeps KISS over TCP (port 8001) and the APRS-IS gateway, which need the APRS engine
 	daily-aprs)    echo "$(echo "$DAILY" | sed 's/CONFIG_APRS=n/CONFIG_APRS=y/') CONFIG_M17LINK_KISS=y" ;;

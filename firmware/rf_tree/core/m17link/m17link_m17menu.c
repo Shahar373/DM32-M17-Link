@@ -56,6 +56,9 @@ enum {
 #if M17HS_MENU_ROW
 	MM_HD,
 #endif
+#if CONFIG_M17LINK_HD_TX
+	MM_APL,
+#endif
 	MM_N
 };
 
@@ -78,6 +81,9 @@ static bool mm_built(uint8_t e)
 	case MM_INHIBIT: return MM_INHIBIT_ROW;
 #if M17HS_MENU_ROW
 	case MM_HD: return true;
+#endif
+#if CONFIG_M17LINK_HD_TX
+	case MM_APL: return true;
 #endif
 	default: return true;
 	}
@@ -129,6 +135,11 @@ static void mm_item(uint16_t i, ui_item_t *it)
 	case MM_MODE:
 		// the mode by what it carries, the words Tools > M17 Apps & Link uses
 		str_copy(it->label, sizeof it->label, TR(M17L_ROW_COMM_MODE, "M17 mode"));
+#if CONFIG_M17LINK_HD_TX
+		if (m17hs_codec() == M17HS_CODEC_IMBE)
+			sb_str(&b, m17hs_codec_word(M17HS_CODEC_IMBE));
+		else
+#endif
 		sb_str(&b, mm_c1600() ? TR(M17L_VALUE_VOICE_DATA, "Voice + data 1600") : TR(M17L_VALUE_VOICE, "Voice 3200"));
 		break;
 #endif
@@ -169,11 +180,19 @@ static void mm_item(uint16_t i, ui_item_t *it)
 	case MM_HD: {
 		m17hs_status_t s;
 		m17hs_status(&s);
+#if CONFIG_M17LINK_HD_TX
+		str_copy(it->label, sizeof it->label, TR(M17HF_TITLE, "HD modes"));
+		sb_str(&b, m17hs_mode_word(s.want));
+#else
 		str_copy(it->label, sizeof it->label, TR(M17HS_TITLE, "HD reception"));
 		sb_str(&b, s.want == M17HS_STANDARD ? TR(M17L_VALUE_OFF, "Off") : s.want == M17HS_VOICE ? TR(M17HS_SHORT_VOICE, "Voice") :
 			   TR(M17HS_SHORT_DATA, "Voice, data"));
+#endif
 		break;
 	}
+#endif
+#if CONFIG_M17LINK_HD_TX
+	case MM_APL: str_copy(it->label, sizeof it->label, TR(M17HF_APL, "DATA ONLY (M17)")); break;
 #endif
 	default: break;
 	}
@@ -190,6 +209,10 @@ static void mm_select(uint16_t i, bool hold)
 		// a setting of the radio's own transmissions: only from the radio's own keys, never a host's injected key
 		if (!ui_svc_m17link_local())
 			return;
+#endif
+#if CONFIG_M17LINK_HD_TX
+		if (m17hs_codec() == M17HS_CODEC_IMBE)
+			(void)m17hs_codec_set(M17HS_CODEC_1600);	// the toast below then says Voice 3200
 #endif
 		bool c1600 = mm_c1600();
 		ui_svc_m17link_codec(!c1600);
@@ -233,6 +256,9 @@ static void mm_select(uint16_t i, bool hold)
 #endif
 #if CONFIG_M17LINK_HD_DATA
 	case MM_HD: m17hs_open(); return;
+#endif
+#if CONFIG_M17LINK_HD_TX
+	case MM_APL: ui_push(SCR_M17L_APL, 0); return;
 #endif
 	default: return;
 	}

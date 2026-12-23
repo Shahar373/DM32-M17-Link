@@ -197,6 +197,18 @@ void m17hd_voice_end(void)
 	q = NULL;
 }
 
+#if CONFIG_M17LINK_HD_TX
+void m17hd_voice_halt(void)
+{
+	if (q == NULL)
+		return;
+	give_back();
+	cb_live = cb_primed = false;
+	STORE(cb_seq, LOAD(seq));
+	STORE(tail, LOAD(head));
+}
+#endif
+
 bool m17hd_voice_poll(m17hd_codec_mem_t *workspace)
 {
 	if (q == NULL || aud == NULL || aud->start == NULL || aud->stop == NULL)

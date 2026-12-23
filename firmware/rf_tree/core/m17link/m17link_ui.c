@@ -14,6 +14,7 @@
 #include "ui/ui_screens.h"
 #include "ui/ui_svc.h"
 #include "ui/fmt.h"
+#include "m17link/m17link_hd_ui.h"
 #include "ui/i18n.h"
 #include "ui/gfx.h"
 #include "m17/m17_text.h"
@@ -1237,7 +1238,11 @@ static const char *rd_body(void)
 	sb_str(&b, ", ");
 	age_text(&b, m->at_ms);
 	sb_str(&b, TR(M17A_AGO, " ago"));
-	sb_str(&b, m->via == M17L_VIA_VOICE || (m->flags & M17L_MSG_F_VOICE) ? TR(M17A_VIA_VOICE, ", in voice") :
+	sb_str(&b,
+#if CONFIG_M17LINK_HD_TX
+		m->via == M17L_VIA_HD ? TR(M17HF_VIA_MARK, ", HD DATA") :
+#endif
+		m->via == M17L_VIA_VOICE || (m->flags & M17L_MSG_F_VOICE) ? TR(M17A_VIA_VOICE, ", in voice") :
 		(m->flags & M17L_MSG_F_SMS) ? TR(M17A_VIA_SMS, ", M17 SMS") : TR(M17A_VIA_PACKET, ", packet"));
 	if (sent) {
 		sb_str(&b, ", ");
@@ -1759,7 +1764,11 @@ static void co_item(uint16_t i, ui_item_t *it)
 #if CONFIG_M17LINK_MENU
 		// Not "Send": that is the last row's action (Session 3 menu audit)
 		str_copy(it->label, sizeof it->label, TR(M17A_ROW_DELIVERY, "Deliver"));
-		str_copy(it->value, sizeof it->value, c_via == M17L_VIA_VOICE ? TR(M17A_DELIVERY_VOICE, "With my next PTT") :
+		str_copy(it->value, sizeof it->value,
+#if CONFIG_M17LINK_HD_TX
+			c_via == M17L_VIA_HD ? TR(M17HF_VIA, "HD DATA, confirmed") :
+#endif
+			c_via == M17L_VIA_VOICE ? TR(M17A_DELIVERY_VOICE, "With my next PTT") :
 			TR(M17A_DELIVERY_PACKET, "Now, as data"));
 #else
 		str_copy(it->label, sizeof it->label, TR(M17A_ROW_ROUTE, "Send"));
@@ -1827,7 +1836,17 @@ static void co_select(uint16_t i, bool hold)
 #endif
 		ui_menus_m17a_text(c_edit, 60, false, text_kept);
 		return;
+#if CONFIG_M17LINK_HD_TX
+	case CO_ROUTE: {	// packet, voice, and HD DATA while that mode runs
+		m17hs_status_t hs;
+		m17hs_status(&hs);
+		c_via = c_via == M17L_VIA_PACKET ? M17L_VIA_VOICE : c_via == M17L_VIA_VOICE && hs.running == M17HS_DATA ? M17L_VIA_HD : M17L_VIA_PACKET;
+		ui_dirty();
+		return;
+	}
+#else
 	case CO_ROUTE: c_via = c_via == M17L_VIA_VOICE ? M17L_VIA_PACKET : M17L_VIA_VOICE; ui_dirty(); return;
+#endif
 	case CO_RECEIPT: a->msgr.set.ask_receipt = !a->msgr.set.ask_receipt; ui_dirty(); return;
 	default: break;
 	}
@@ -1850,6 +1869,12 @@ static void co_select(uint16_t i, bool hold)
 		ui_toast(TR(M17A_TOAST_ALL_ASK, "Written for one station. Select Send again to send it to Everyone"));
 		return;
 	}
+#if CONFIG_M17LINK_HD_TX
+	if (c_via == M17L_VIA_HD && c_dst == BCAST) {
+		ui_toast(TR(M17HF_ONE, "HD DATA goes to one station, not to Everyone"));
+		return;
+	}
+#endif
 	// Over the VD limit (80 bytes; only with the long store): plain M17 SMS, which cannot ask for a receipt. Never
 	// dropped silently: the operator is told, and a requested receipt needs a second Send to go without one
 	switch (m17l_msgr_route(&a->msgr, c_dst, c_text, (m17l_via_t)c_via)) {
@@ -1904,7 +1929,11 @@ static const char *co_body(void)
 {
 	sbuf_t b;
 	sb_init(&b, body_text, sizeof body_text);
-	sb_str(&b, c_via == M17L_VIA_VOICE ? TR(M17A_BODY_VOICE, "Rides in the data half of your next M17 1600 voice transmission.") :
+	sb_str(&b,
+#if CONFIG_M17LINK_HD_TX
+		c_via == M17L_VIA_HD ? TR(M17HF_VIA_BODY, "FP3 radios in HD DATA only. Lost parts are sent again until the station confirms all of it.") :
+#endif
+		c_via == M17L_VIA_VOICE ? TR(M17A_BODY_VOICE, "Rides in the data half of your next M17 1600 voice transmission.") :
 		TR(M17A_BODY_PACKET, "A packet now, after a clear-channel check. Plain text without receipt is M17 SMS."));
 	// The size, against this build's limits: the VD message (80) and the store (M17L_MSGR_TEXT)
 	size_t n = strlen(c_text);

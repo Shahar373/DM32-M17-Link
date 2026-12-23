@@ -11,6 +11,9 @@
 #if CONFIG_M17LINK_HD_DATA
 #include "m17link/m17link_hd_ui.h"
 #endif
+#if CONFIG_M17LINK_HD_TX
+#include "m17hd/m17hd_link.h"
+#endif
 #include "m17l_qsync.h"
 #include "m17l_slot.h"
 #include "FreeRTOS.h"
@@ -90,9 +93,43 @@ static uint16_t g_seed(void *ctx)
 	return (uint16_t)(x ^ (x >> 16));
 }
 
+#if CONFIG_M17LINK_HD_TX
+// ---- HD DATA's own transfers and answers (m17hd_link.h) ----
+static uint32_t hd_seen;		// token << 3 | state last told to the messenger
+
+static m17hd_link_in_t hd_in(void)
+{
+	const radio_view_t *v = ui_view();
+	radio_m17_hd_t h;
+
+	radio_m17_hd_get(&h);
+	return (m17hd_link_in_t){
+		.own = g_own(NULL), .generation = v->m17_selected.generation, .on = h.running == RADIO_M17_HD_DATA,
+		.free = slot.serial == 0 && v->state == RS_IDLE && (v->m17.flags & RADIO_M17_RX) == 0,
+		.answer = app.msgr.set.receipts && !m17link_hd_host_answers(),
+	};
+}
+
+static uint32_t hd_send(uint64_t dst, const uint8_t *obj, size_t n)
+{
+	m17hd_link_in_t in = hd_in();
+
+	last_why = !in.on ? M17L_WHY_MODE : in.own == 0 ? M17L_WHY_IDENTITY : M17L_WHY_NONE;
+	if (last_why != M17L_WHY_NONE)
+		return 0;
+	last_why = m17hd_link_busy() ? M17L_WHY_SLOT_BUSY : M17L_WHY_DESTINATION;
+	// the session is the object's own number: sent again by the operator it is the same transfer for the receiver
+	return m17hd_link_send(&in, dst, obj, (unsigned)n, (uint16_t)(obj[4] << 8 | obj[5]));
+}
+#endif
+
 static uint32_t g_send(void *ctx, uint64_t dst, uint8_t type, const uint8_t *data, size_t len)
 {
 	(void)ctx;
+#if CONFIG_M17LINK_HD_TX
+	if (type == M17L_SEND_HD_OBJECT)
+		return hd_send(dst, data, len);
+#endif
 #if CONFIG_M17_PACKET && !CONFIG_M17LINK_RX_ONLY
 	uint32_t gen = ui_view()->m17_selected.generation;
 	uint64_t serial;
@@ -100,7 +137,11 @@ static uint32_t g_send(void *ctx, uint64_t dst, uint8_t type, const uint8_t *dat
 		last_why = M17L_WHY_MODE;	// no M17 channel selected
 		return 0;
 	}
-	if (slot.serial != 0) {
+	if (slot.serial != 0
+#if CONFIG_M17LINK_HD_TX
+	    || m17hd_link_busy()	// a transfer: its answer is due on this channel
+#endif
+	    ) {
 		last_why = M17L_WHY_SLOT_BUSY;	// the radio core has one message slot: one request at a time
 		return 0;
 	}
@@ -143,6 +184,55 @@ static uint8_t why_of(uint8_t reason)
 	case RADIO_M17_MSG_TX_TIMEOUT: return M17L_WHY_TIMEOUT;
 	default: return M17L_WHY_REFUSED;
 	}
+}
+#if CONFIG_M17LINK_HD_TX
+static uint8_t hd_why(uint8_t reason)
+{
+	return reason == RADIO_M17_MSG_TX_PTT ? M17L_WHY_NOT_NOW : why_of(reason);
+}
+#endif
+#endif
+
+#if CONFIG_M17LINK_HD_TX
+static __attribute__((noinline)) void hd_poll(void)
+{
+	static const uint8_t states[] = { 0, 0, M17L_MSG_AWAITING, M17L_MSG_DELIVERED, M17L_MSG_UNKNOWN, M17L_MSG_REJECTED,
+					  M17L_MSG_FAILED, M17L_MSG_UNKNOWN };
+	m17hd_link_in_t in = hd_in();
+	m17hd_link_view_t v;
+
+	in.inhibit = m17hd_link_busy() && m17link_tx_inhibited(ui_view()->ch.rx_only);
+
+	m17hd_link_poll(&in);
+	m17hd_link_view(&v);
+	if (hd_seen == (v.token << 3 | v.state))
+		return;
+	hd_seen = v.token << 3 | v.state;
+	if (states[v.state] != 0) {
+		m17l_msgr_hd_state(&app.msgr, v.token, states[v.state], v.state == M17HD_LINK_NOT_SENT ? hd_why(v.why) : 0);
+		app.dirty = true;
+	}
+	ui_dirty();
+}
+
+// The operator's own request on the HD menu: one report, now, to the station chosen for telemetry
+m17l_hd_report_t m17l_rf_hd_report(uint8_t kind, bool ask, uint64_t *to)
+{
+	static uint8_t obj[M17L_HD_ENVELOPE + 16u];
+	uint64_t dst = m17l_rcfg_dst(&m17l_apps_rc23_dry(&app)->pol.cfg);
+	size_t n;
+
+	*to = dst;
+	if (dst == 0 || dst >= M17_ADDR_HASH_BASE)
+		return M17L_HD_REPORT_NO_STATION;
+	if (ask)
+		return M17L_HD_REPORT_OK;
+	n = m17l_apps_hd_report(&app, kind, obj);
+	if (n == 0)
+		return M17L_HD_REPORT_NO_DATA;
+	if (m17link_tx_inhibited(ui_view()->ch.rx_only))
+		return M17L_HD_REPORT_INHIBIT;
+	return hd_send(dst, obj, n) != 0 ? M17L_HD_REPORT_OK : last_why == M17L_WHY_MODE ? M17L_HD_REPORT_MODE : M17L_HD_REPORT_BUSY;
 }
 #endif
 
@@ -239,7 +329,11 @@ static bool p_tx_ok(void *ctx)
 	const radio_view_t *v = ui_view();
 	return v->ch.mode == RADIO_MODE_M17 && v->state == RS_IDLE && (v->m17.flags & RADIO_M17_RX) == 0 &&
 		   !v->ch.rx_only && v->scan == 0 && !v->hotspot && !m17link_tx_inhibited(v->ch.rx_only) &&
-		   slot.serial == 0 && g_own(NULL) != 0;
+		   slot.serial == 0 && g_own(NULL) != 0
+#if CONFIG_M17LINK_HD_TX
+		   && !m17hd_link_busy()
+#endif
+		   ;
 }
 
 // The radio's battery: at or under 20 % reports go out half as often, at or under 10 % only the operator's own
@@ -346,7 +440,11 @@ static bool g_voice_tx(void *ctx)
 {
 	(void)ctx;
 	const radio_view_t *v = ui_view();
-	return v->state == RS_TX && !v->tx_auto && v->ch.mode == RADIO_MODE_M17 && m17VoiceTx1600Setting();
+	return v->state == RS_TX && !v->tx_auto && v->ch.mode == RADIO_MODE_M17 && m17VoiceTx1600Setting()
+#if CONFIG_M17LINK_HD_TX
+		&& !radio_m17_hd_ptt()
+#endif
+		;
 }
 
 static int16_t g_rssi(void *ctx)
@@ -602,6 +700,9 @@ void m17l_rf_apps_poll(void)
 	m17l_qsync_service(qs(), &app.msgr);
 #if CONFIG_M17LINK_HD_DATA
 	m17hs_service();
+#endif
+#if CONFIG_M17LINK_HD_TX
+	hd_poll();
 #endif
 }
 

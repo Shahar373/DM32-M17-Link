@@ -195,7 +195,8 @@ enum {
 #define M17L_CAP_RX_EVENT    (1u << 14) /* RX_META can name the packet it measured: receive event ids (KISS_INTERFACE.md 2.4.1) */
 #define M17L_CAP_RELIABLE    (1u << 12) /* reliable addressed messages: the radio repeats only its own messenger's (KISS_INTERFACE.md 2.6) */
 #define M17L_CAP_SIMULATION  (1u << 15)  /* the far end is a simulator, not a radio */
-#define M17L_CAP_HDRAW       (1u << 16) /* raw HD frames on KISS port 3 (docs/hd-data/RAW_FRAME_INTERFACE.md): the FP3 laboratory only */
+#define M17L_CAP_HDRAW       (1u << 16) /* raw HD frames on KISS port 3 (docs/hd-data/RAW_FRAME_INTERFACE.md): FP3 images only */
+#define M17L_CAP_HDRAW_TX    (1u << 17) /* port 3 also takes bursts to send (docs/fp3/HOST_CONTRACT.md) */
 #define M17L_PORT_HDRAW      3u
 
 typedef struct {

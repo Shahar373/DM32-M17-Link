@@ -13,6 +13,11 @@
 #include "m17hd/m17hd_voice.h"
 #include "m17link/m17link_hd_ui.h"
 #include "radio/radio_m17.h"
+#if CONFIG_M17LINK_HD_TX
+#include "m17hd/m17hd_link.h"
+#include "m17hd/m17hd_tx.h"
+#include "m17link/m17link_rf.h"
+#endif
 #include "ui/ui_nav.h"
 #include "../../m17link_apps/m17l_pool.h"
 #include "../../m17link_apps/m17l_rf_apps.h"
@@ -32,9 +37,66 @@ void m17hs_status(m17hs_status_t *out)
 		.have = d->have, .of = d->want, .objects = d->delivered, .repeats = d->repeats, .damaged = d->damaged,
 		.refused = d->refused, .withheld = d->withheld, .calls = m17hd_voice_stats()->calls,
 	};
+#if CONFIG_M17LINK_HD_TX
+	m17hd_link_view_t l;
+	const m17hd_tx_stats_t *t = m17hd_tx_stats();
+
+	m17hd_link_view(&l);
+	out->inhibit = m17link_tx_inhibited(ui_view()->ch.rx_only);
+	out->link = l.state;
+	out->link_of = l.frames;
+	out->link_have = (uint8_t)(l.frames - l.missing);
+	out->answers = l.answers;
+	out->withheld = l.answers_lost;
+	out->enc_us = t->encode.max;
+	out->late = t->late + t->underruns;
+#endif
 }
 
+#if CONFIG_M17LINK_HD_TX
+void m17hs_set(uint8_t mode)
+{
+	radio_m17_hd_set(mode);
+	if (mode == M17HS_VOICE)
+		radio_m17_hd_ptt_set(true);	// HD LIVE is a way to talk; HD DATA leaves the PTT as it is
+}
+
+uint8_t m17hs_codec(void)
+{
+	return radio_m17_hd_ptt() ? M17HS_CODEC_IMBE : m17VoiceTx1600Setting() ? M17HS_CODEC_1600 : M17HS_CODEC_3200;
+}
+
+bool m17hs_codec_set(uint8_t codec)
+{
+	if (codec == M17HS_CODEC_IMBE) {
+		radio_m17_hd_ptt_set(true);
+		return radio_m17_hd_ptt();
+	}
+	radio_m17_hd_ptt_set(false);
+	m17VoiceSetTx1600(codec == M17HS_CODEC_1600);
+	return true;
+}
+
+uint8_t m17hs_send(uint8_t kind, bool ask, uint64_t *to) { return (uint8_t)m17l_rf_hd_report(kind, ask, to); }
+void m17hs_send_cancel(void) { m17hd_link_cancel(); }
+
+void m17hs_apl(m17hs_apl_t *out)
+{
+	memset(out, 0, sizeof *out);
+#if M17L_DATAONLY
+	const m17l_apps_t *a = m17l_rf_apps();
+
+	if (a == NULL)
+		return;
+	const m17l_apps_dataonly_t *d = &a->dataonly;
+
+	*out = (m17hs_apl_t){ .packets = d->packets, .messages = d->delivered, .acks = d->acks_sent, .receipts_off = d->receipts_off,
+			      .not_for_us = d->not_for_us, .have = d->rx.active ? d->rx.have : 0, .of = d->rx.active ? d->rx.count : 0 };
+#endif
+}
+#else
 void m17hs_set(uint8_t mode) { radio_m17_hd_set(mode); }
+#endif
 
 #if CONFIG_M17LINK_HD_SELF
 static bool test_on;

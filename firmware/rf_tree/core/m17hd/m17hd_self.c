@@ -150,25 +150,6 @@ static void dec_step(m17hd_self_mem_t *m, unsigned i)
 	}
 }
 
-static void voice_header(uint8_t b[30], uint8_t rec[15])
-{
-	memset(b, 0, 30);
-	memcpy(b, me, 6);
-	memcpy(b + 6, peer, 6);
-	b[12] = M17HD_VERSION << 4 | M17HD_KIND_VOICE;
-	b[13] = M17HD_CODEC_IMBE << 4;
-	b[15] = 1;			// session
-	uint16_t c = m17hd_crc16(b, 224);
-
-	b[28] = (uint8_t)(c >> 8);
-	b[29] = (uint8_t)c;
-	memcpy(rec, b, 12);
-	rec[12] = M17HD_VERSION << 4 | M17HD_CODEC_IMBE;
-	c = m17hd_crc16(rec, 104);
-	rec[13] = (uint8_t)(c >> 8);
-	rec[14] = (uint8_t)c;
-}
-
 static void voice_step(m17hd_self_mem_t *m, unsigned i)
 {
 	uint8_t head[30], rec[15];
@@ -181,19 +162,14 @@ static void voice_step(m17hd_self_mem_t *m, unsigned i)
 		m17hd_rx_init(&m->u.air.rx, &voice_hooks, m);
 		m17hd_rx_set_data(&m->u.air.rx, &data_hooks, m);
 	}
-	voice_header(head, rec);
+	m17hd_voice_header(head, rec, me, peer, 1);
 	if (i < 2) {
 		m17hd_frame_header(head, soft);
 		sync = M17HD_SYNC_HEADER;
 	} else {
-		unsigned f = i - 2u, pos = f % M17HD_RECORD_FRAMES, sig = M17HD_POS_LAST << 12 | PAIRS;
+		unsigned f = i - 2u;
 
-		if (f + 1u < PAIRS) {
-			sig = pos << 12;
-			for (unsigned k = 0; k < 12; k++)
-				sig |= (unsigned)m17hd_bit(rec, 12u * pos + k) << (11u - k);
-		}
-		m17hd_frame_voice(&m->bits[2u * f], (uint16_t)sig, soft);
+		m17hd_frame_voice(&m->bits[2u * f], m17hd_voice_sig(rec, f, f + 1u == PAIRS), soft);
 	}
 	uint32_t t = hal_micros();
 

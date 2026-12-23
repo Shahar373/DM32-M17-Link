@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: MIT
-// DM32-M17-Link FP3 laboratory: the radio's side of HDRAW version 1 (docs/hd-data/RAW_FRAME_INTERFACE.md), the receive
-// half. KISS data frames on port 3 of the M17 host link; runs in the host link task only.
+// DM32-M17-Link FP3 laboratory: the radio's side of HDRAW version 1 (docs/hd-data/RAW_FRAME_INTERFACE.md), KISS
+// data frames on port 3 of the M17 host link; runs in the host link task only.
 //
-// There is no transmitter behind it. HELLO says so (no flag set), and every TX_BEGIN and TX_COMMIT is answered with
+// With CONFIG_M17LINK_HD_TX a computer may also hand over a whole burst (docs/fp3/HOST_CONTRACT.md). It is sent only while the
+// operator's permission for host transmissions lasts and HD DATA is chosen on the radio, through the radio core's message
+// slot with a packet's checks; every burst that was accepted ends in exactly one final state.
+//
+// Without it there is no transmitter behind this. HELLO says so (no flag set), and every TX_BEGIN and TX_COMMIT is answered with
 // "refused, no transmitter in this firmware"; TX_DATA is dropped unread: there is nowhere to keep it.
 #ifndef M17HD_RAW_H
 #define M17HD_RAW_H
@@ -21,7 +25,22 @@ void m17hd_raw_feed(const uint8_t *payload, size_t len, uint32_t now_ms);	// one
 size_t m17hd_raw_next(uint8_t *out, size_t max, uint32_t now_ms);		// one whole KISS frame for it, 0: none
 void m17hd_raw_stop(void);						// the host session is over
 
-typedef struct { uint32_t in, bad, refused, out; bool on; } m17hd_raw_stats_t;
+#if CONFIG_M17LINK_HD_TX
+#define M17HD_RAW_VALID_MS	10000u	// the longest a burst may wait
+
+// What the radio is now, asked in the host link task (m17link_rf.c)
+typedef struct {
+	bool armed;		// the operator allowed host transmissions, and that has not lapsed
+	bool inhibit;		// TX inhibit, or a receive-only channel
+	bool busy;		// something is being received
+	bool running;		// HD DATA is on: there is a burst buffer
+	uint8_t mode;		// 0 standard M17, 1 HD LIVE, 2 HD DATA
+	uint32_t generation;	// the selected M17 channel, 0: none
+} m17hd_raw_env_t;
+void m17hd_raw_env(m17hd_raw_env_t *out);
+#endif
+
+typedef struct { uint32_t in, bad, refused, out, bursts; bool on; } m17hd_raw_stats_t;
 const m17hd_raw_stats_t *m17hd_raw_stats(void);
 #endif
 #endif

@@ -492,6 +492,14 @@ static void deliver_pkt(m17l_apps_t *a, const m17l_apps_pkt_t *p, uint32_t now)
 #undef RXM_TAG
 }
 
+#if M17L_HD_TX
+static uint16_t rc23_caps(const m17l_rsrc_pos_t *pos)
+{
+    return M17L_DT1_CAP_LOC_V1 | M17L_DT1_CAP_LOC_D1 | M17L_DT1_CAP_POSREP | M17L_DT1_CAP_DT1 | M17L_DT1_CAP_TEXT |
+           M17L_DT1_CAP_VOICE | M17L_DT1_CAP_ACK | (pos->gps_on ? M17L_DT1_CAP_GNSS : 0u);
+}
+#endif
+
 #if M17L_HD
 #if !M17L_RC21 || !M17L_RC23
 #error "M17L_HD needs M17L_RC21 (where a message came from) and M17L_RC23 (telemetry)"
@@ -542,6 +550,36 @@ M17L_NOINLINE bool m17l_apps_rx_hd(m17l_apps_t *a, uint64_t src, const uint8_t *
         a->dirty = true;
     }
     return true;
+}
+#endif
+
+#if M17L_HD_TX
+M17L_NOINLINE size_t m17l_apps_hd_report(m17l_apps_t *a, uint8_t kind, uint8_t out[M17L_HD_ENVELOPE + 16u])
+{
+    static uint8_t vd[M17L_VD_MSG_MAX];         /* UI task */
+    static m17l_rsrc_pos_t pos;
+    static m17l_rsrc_dev_t dev;
+    bool unused = false;
+    if (a->ops.rc23_inputs == NULL)
+        return 0;
+    memset(&pos, 0, sizeof pos);
+    memset(&dev, 0, sizeof dev);
+    dev.peer = a->rc23.rx.peer;
+    a->ops.rc23_inputs(a->ops.ctx, &pos, &dev, &unused);
+    m17l_msgr_wire_ready(&a->msgr);
+    uint16_t id = a->msgr.next_wire++;
+    size_t n = m17l_rtx_build(kind == 2u ? M17L_RPOL_POS : M17L_RPOL_TEL, M17L_LOCFMT_D1, id, &pos, &dev, rc23_caps(&pos), a->rc23.uptime_s,
+                              a_now(a), vd);
+    if (n <= 8u || n - 8u > 16u)
+        return 0;
+    /* the body between the VD message's six header bytes and its CRC */
+    memset(out, 0, M17L_HD_ENVELOPE);
+    out[0] = 0xD1u;
+    out[1] = kind;
+    out[4] = (uint8_t)(id >> 8);
+    out[5] = (uint8_t)id;
+    memcpy(out + M17L_HD_ENVELOPE, vd + 6, n - 8u);
+    return M17L_HD_ENVELOPE + n - 8u;
 }
 #endif
 

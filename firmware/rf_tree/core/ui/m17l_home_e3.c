@@ -39,6 +39,7 @@
 
 #if CONFIG_M17LINK_HOME == 6
 #include <string.h>
+#include "m17link/m17link_hd_ui.h"
 #include "ui_screens.h"
 #include "ui_svc.h"
 #include "gfx.h"
@@ -204,7 +205,11 @@ static E3_ROW void gather(const radio_view_t *v, e3_info_t *h)
 		h->host_armed = h->link.armed;
 #if CONFIG_M17LINK_C2_1600
 		if (v->ch.mode == RADIO_MODE_M17)
-			str_copy(h->codec, sizeof h->codec, h->link.c1600_built && h->link.c1600_tx ?
+			str_copy(h->codec, sizeof h->codec,
+#if CONFIG_M17LINK_HD_TX
+				m17hs_codec() == M17HS_CODEC_IMBE ? TR(M17HF_LIVE, "HD LIVE") :
+#endif
+				h->link.c1600_built && h->link.c1600_tx ?
 				TR(M17H_HOME_VD1600_SHORT, "V+D 1600") : TR(M17H_HOME_V3200_SHORT, "V 3200"));
 #endif
 	}

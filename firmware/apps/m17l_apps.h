@@ -268,6 +268,11 @@ void m17l_apps_rx_packet(m17l_apps_t *a, uint64_t src, uint64_t dst, uint8_t typ
 bool m17l_apps_tx_data(m17l_apps_t *a, uint8_t out[8], uint32_t now_ms);
 
 /* UI task, every tick */
+#if M17L_HD_TX
+/* This radio's position (kind 2, a D1 record) or telemetry (kind 3, a DT1 record) as an HD DATA object, the inputs and the
+ * checks of RC2.3's reports. 0: no fix of the radio's own receiver, or nothing to say */
+size_t m17l_apps_hd_report(m17l_apps_t *a, uint8_t kind, uint8_t out[M17L_HD_ENVELOPE + 16u]);
+#endif
 #if M17L_HD
 /* FP3 laboratory (docs/fp3/HD_LAB.md): one received and checked HD DATA object, envelope included, addressed to this
  * station; UI task. Text goes to the messenger's inbox, a position and a DT1 record through the paths their M17 packets

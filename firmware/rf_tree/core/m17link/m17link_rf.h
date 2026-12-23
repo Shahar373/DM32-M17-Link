@@ -81,4 +81,7 @@ bool m17link_host_select(m17link_personality_t p);	// false: not available in th
 void m17link_view(dl_text_t *t);
 
 #endif
+#if CONFIG_M17LINK_HD_TX
+bool m17link_hd_host_answers(void);	// a computer answers HD DATA in the radio's place (UI task)
+#endif
 #endif

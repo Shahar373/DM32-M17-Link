@@ -45,6 +45,9 @@ void m17hd_voice_end(void);				// the stream stops, the workspace is Codec 2's a
 // Radio task, every tick. workspace: Codec 2's static memory. True: HD holds the audio path and the workspace, so M17's
 // voice path is not polled
 bool m17hd_voice_poll(m17hd_codec_mem_t *workspace);
+#if CONFIG_M17LINK_HD_TX
+void m17hd_voice_halt(void);		// radio task: we transmit. What is queued is dropped, the workspace is free
+#endif
 bool m17hd_voice_streaming(void);
 void m17hd_voice_set_mixer(bool (*mix)(int16_t *spk));	// beeps, as m17VoiceSetMixer
 void m17hd_voice_set_gain(uint16_t q8);

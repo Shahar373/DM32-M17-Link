@@ -55,4 +55,10 @@ void m17l_rf_lq_end(void);
 // which copy consistently. NULL until the receiver heard anything since power-on
 const m17l_lq_t *m17l_rf_lq(void);
 #endif
+#if CONFIG_M17LINK_HD_TX
+// One position (kind 2) or telemetry (kind 3) report by HD DATA, at the operator's request. ask: only where it would go
+typedef enum { M17L_HD_REPORT_OK, M17L_HD_REPORT_NO_STATION, M17L_HD_REPORT_NO_DATA, M17L_HD_REPORT_MODE, M17L_HD_REPORT_INHIBIT,
+	       M17L_HD_REPORT_BUSY } m17l_hd_report_t;
+m17l_hd_report_t m17l_rf_hd_report(uint8_t kind, bool ask, uint64_t *to);
+#endif
 #endif
