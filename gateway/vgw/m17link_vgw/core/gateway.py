@@ -135,6 +135,8 @@ class Gateway:
             self.messages.outcome_hooks.append(self.telegram.report_outcome)
             self.voice.inbound_hooks.append(self.telegram.forward_voice)
             self.location.hooks.append(self.live.on_position)
+            if cfg.hddata.telegram:
+                self.hddata.inbound_hooks.append(self.telegram.forward_hd)
         from .autonomy import AutonomyManager
         self.autonomy = AutonomyManager(self)
         self.backend.on_rx(self._dispatch)

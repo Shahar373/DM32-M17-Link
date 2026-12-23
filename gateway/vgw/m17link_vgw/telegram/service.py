@@ -68,6 +68,7 @@ class TelegramService:
         self.offset = int(db.kv_get("telegram.offset", 0) or 0)
         self.rate = RateLimiter(self.tcfg.rate_limit_per_min)
         self.counters = collections.Counter()
+        self._summaries: dict[tuple[int, str], float] = {}
         self._autonomy_pending: dict[int, tuple[float, str, float]] = {}   # chat -> (hours, code, asked at)
         self._tasks: list[asyncio.Task] = []
         self._wake = asyncio.Event()
@@ -168,13 +169,14 @@ class TelegramService:
         return bool(f.station) and station.upper() != f.station and not f.forward_others
 
     def _rx_blocked(self, row: dict) -> str:
-        """rsp1b backend: the standalone receiver's forwarding rules (m17link_sdr bridge), "" = may be forwarded."""
-        if not self.cfg.rx_only:
-            return ""
-        s = self.cfg.radio.rsp1b
+        """RSP1B: the standalone receiver's forwarding rules (m17link_sdr bridge), "" = may be forwarded."""
         ev = row.get("evidence") or {}
         if isinstance(ev, str):
             ev = json.loads(ev or "{}")
+        # the RSP1B hears every station on the channel, so its own rules hold for what only it heard beside a DM32, too
+        if not self.cfg.rx_only and ev.get("path") != "rsp1b":
+            return ""
+        s = self.cfg.radio.rsp1b
         if row.get("simulated") and not self.api.simulated:
             return "not_from_the_air"
         if row["station_id"].upper() not in s.allowed_sources:
@@ -196,6 +198,15 @@ class TelegramService:
         allowed = [s.strip().upper() for s in self.cfg.location.telegram_sources]
         return station.upper() in allowed if allowed or self.cfg.rx_only else True
 
+    def _may_write(self, chat: int, station: str) -> bool:
+        """[[telegram.routes]] send_stations: which stations a chat may write to. An unlisted @ALL is refused as well."""
+        r = self.route_for(chat)
+        ok = r is None or not r.send_stations or station.strip().upper() in [s.strip().upper() for s in r.send_stations]
+        if not ok:
+            self.counters["send_not_permitted"] += 1
+            self.enqueue(chat, "text", f"This chat may not write to {station[:12]}. / אין לצ'אט הזה הרשאה לכתוב לתחנה הזו.")
+        return ok
+
     def chats_for_station(self, station: str, what: str) -> list[int]:
         if what == "location" and not self.location_allowed(station):
             return []
@@ -204,6 +215,8 @@ class TelegramService:
             return []
         out = []
         for r in self.tcfg.routes:
+            if what == "file" and not r.forward_files or what == "telemetry" and not r.forward_telemetry:
+                continue
             if what == "text" and not r.forward_text or what == "voice" and not r.forward_voice \
                     or what == "location" and not r.forward_location:
                 continue
@@ -239,6 +252,9 @@ class TelegramService:
         if "voice" in msg or "audio" in msg:
             await self._voice(msg, uid, name, chat, key)
             return
+        if "document" in msg or "photo" in msg or "video" in msg:
+            await self._file(msg, name, chat, key)
+            return
         if text.startswith("/"):
             await self._command(text, uid, name, role, chat, msg, key)
             return
@@ -258,6 +274,8 @@ class TelegramService:
 
     def _to_radio(self, station: str, text: str, name: str, chat: int, msg: dict, key: str) -> None:
         from ..core.messages import MessageError
+        if not self._may_write(chat, station):
+            return
         try:
             m = self.gw.messages.create(station, text, origin="telegram", author=f"tg:{name}", idempotency_key=key,
                                         tg_chat_id=chat, tg_message_id=msg.get("message_id"))
@@ -279,6 +297,8 @@ class TelegramService:
         if r and not r.forward_voice:
             self.enqueue(chat, "text", "Voice is disabled for this chat.")
             return
+        if not self._may_write(chat, station):
+            return
         if (v.get("duration") or 0) > self.cfg.voice.max_seconds:
             self.enqueue(chat, "text", f"Voice longer than {self.cfg.voice.max_seconds:g} s is not sent. / "
                                        f"הקלטה ארוכה מ-{self.cfg.voice.max_seconds:g} שניות לא נשלחת.")
@@ -295,6 +315,38 @@ class TelegramService:
         self.db.kv_set(f"tgvoice:{key}", vm["id"])
         self.counters["voice_to_radio"] += 1
         self.enqueue(chat, "text", f"Voice queued for {station} ({vm['duration_s']} s).", reply_to=msg.get("message_id"))
+
+    async def _file(self, msg, name, chat, key) -> None:
+        """A file from Telegram goes out as one HD DATA object, when the route and the radio allow it. Otherwise the sender is told why."""
+        from ..core.messages import MessageError
+        hd, r, d = self.gw.hddata, self.route_for(chat), msg.get("document")
+        say = lambda t: self.enqueue(chat, "text", t, reply_to=msg.get("message_id"))  # noqa: E731
+        if not (self.cfg.hddata.enabled and self.cfg.hddata.telegram and r and r.forward_files):
+            say("Files are not sent to the radio from this chat. / קבצים אינם נשלחים לרדיו מהצ'אט הזה.")
+            return
+        if d is None:
+            say("Send it as a file (document). / שלחו כקובץ (מסמך).")
+            return
+        station = self.default_station(chat)
+        if not station:
+            say("No default station for this chat. / אין תחנת ברירת מחדל לצ'אט הזה.")
+            return
+        if not self._may_write(chat, station) or self.db.kv_get(f"tgfile:{key}"):
+            return
+        limit = self.cfg.hddata.max_file_bytes
+        if int(d.get("file_size") or 0) > limit:
+            say(f"The file is larger than {limit} bytes. / הקובץ גדול מ-{limit} בתים.")
+            return
+        try:
+            data = await self.api.download_file(d["file_id"], limit)
+            t = await asyncio.to_thread(hd.send, "file", None, station, name=str(d.get("file_name") or "file")[:100], content=data)
+        except (TelegramError, MessageError) as e:
+            say(f"File not queued: {getattr(e, 'detail', None) or e}")
+            return
+        self.db.kv_set(f"tgfile:{key}", t["id"])
+        self.db.kv_set(f"hdtg:{t['id']}", [chat, msg.get("message_id"), station])
+        self.counters["file_to_radio"] += 1
+        say(f"File queued for {station} ({t['bytes']} bytes, HD DATA). / הקובץ בתור ל-{station}.")
 
     def _station_for_reply(self, chat: int, tg_mid: int) -> str | None:
         r = self.db.one("SELECT ref FROM tg_outbox WHERE chat_id=? AND tg_message_id=?", (chat, tg_mid))
@@ -490,6 +542,58 @@ class TelegramService:
         for chat in self.chats_for_station(v["station_id"], "voice"):
             self.enqueue(chat, "voice", v["id"], ref=v["id"])
 
+    # ---- HD DATA and telemetry (each off until configured) ------------------------------------------------------------
+    def _soon(self, fn, *a) -> None:
+        """From the HD DATA session's thread into the event loop."""
+        loop = self.gw.loop
+        if loop is not None and not loop.is_closed():
+            loop.call_soon_threadsafe(fn, *a)
+
+    def forward_hd(self, r: dict, content) -> None:
+        self._soon(self._forward_hd, r)
+
+    def _forward_hd(self, r: dict) -> None:
+        """A received HD DATA text, file or voice message. Positions and telemetry are never given to this function."""
+        row = {"station_id": r["from"], "simulated": r["simulated"], "evidence": {"path": "rsp1b"} if self.cfg.rx_only else {}}
+        st = self.gw.stations.get(r["from"])
+        if self._filtered(row) or (st and not st["allow_telegram"]):
+            return
+        what = {"text": "text", "file": "file", "voice": "voice"}[r["kind"]]
+        head = f"📦 HD DATA {(st or {}).get('display_name') or r['from']} ({r['from']}){' [SIM]' if r['simulated'] else ''}"
+        for chat in self.chats_for_station(r["from"], what):
+            if what == "text":
+                self.enqueue(chat, "text", f"{head}:\n{r['value']['text']}")
+            else:
+                self.enqueue(chat, "hd_file", json.dumps({"id": r["id"], "caption": head}))
+
+    def hd_outcome(self, t: dict) -> None:
+        """What became of a file that somebody sent from Telegram."""
+        words = {"DELIVERED": "the station confirmed the whole file / התחנה אישרה את הקובץ כולו", "REJECTED": "refused by the station / נדחה",
+                 "UNKNOWN": "outcome unknown; not sent again / מצב המסירה לא ידוע", "INTERRUPTED": "interrupted; not sent again / נקטע",
+                 "CANCELLED": "cancelled / בוטל"}
+        w = words.get(t.get("state"))
+        k = f"hdtg:{t.get('id')}"
+        to = self.db.kv_get(k) if w else None
+        if to:
+            self.db.kv_set(k, None)
+            self._soon(lambda: self.enqueue(to[0], "text", f"{to[2]}: {w}", reply_to=to[1]))
+
+    def forward_telemetry(self, src: str, f: dict, simulated: bool, path: str) -> None:
+        """A short summary of a station's own report. No coordinates, ever."""
+        st = self.gw.stations.get(src)
+        if (st and not st["allow_telegram"]) or self._rx_blocked({"station_id": src, "simulated": simulated,
+                                                                  "evidence": {"path": "rsp1b"} if path == "sdr" else {}}):
+            return
+        parts = [f"battery {f['battery_pct']}%" if f.get("battery_pct") is not None else "",
+                 f"{f['battery_mv'] / 1000:.2f} V" if f.get("battery_mv") else "", "charging" if f.get("charging") else "",
+                 f"GPS {f['gps']}" if f.get("gps") else "", f"up {f['uptime_s'] // 3600} h" if f.get("uptime_s") else ""]
+        text = ", ".join(p for p in parts if p)
+        for chat in self.chats_for_station(src, "telemetry") if text else ():
+            now, every = time.monotonic(), (self.route_for(chat) or TelegramRoute()).telemetry_interval_s
+            if now - self._summaries.get((chat, src), -1e9) >= every:
+                self._summaries[chat, src] = now
+                self.enqueue(chat, "text", f"🔋 {(st or {}).get('display_name') or src} ({src}){' [SIM]' if simulated else ''}: {text}", ttl_s=every)
+
     def notify(self, text: str) -> None:
         if not self.tcfg.status_notifications:
             return
@@ -560,21 +664,33 @@ class TelegramService:
         self.db.update("tg_outbox", "id", r["id"], {"state": SENDING, "attempts": r["attempts"] + 1,
                                                     "updated_at": time.time()})
         try:
-            if r["kind"] == "text":
+            if r["kind"] in ("voice", "voice_file"):
+                v = self.gw.voice.get(r["body"])
+                media = await asyncio.to_thread(self.gw.voice.media, r["body"]) if v else None
+                if media is None:
+                    self.db.update("tg_outbox", "id", r["id"], {"state": FAILED, "error": "no playable audio on this computer (ffmpeg or the codec is missing)"})
+                    return True
+                data, mime, ext = media
+                st = self.gw.stations.get(v["station_id"])
+                cap = f"🎙 {(st or {}).get('display_name') or v['station_id']} ({v['station_id']})" + (" [SIM]" if v["simulated"] else "")
+                if r["kind"] == "voice" and ext == "ogg":
+                    res = await self.api.send_voice(r["chat_id"], data, int(round(v["duration_s"] or 0)), cap)
+                else:
+                    res = await self.api.send_document(r["chat_id"], f"voice-{v['station_id']}.{ext}", data, mime, cap)
+            elif r["kind"] == "hd_file":
+                from ..core.messages import MessageError
+                d = json.loads(r["body"])
+                try:
+                    data, mime, name = await asyncio.to_thread(self.gw.hddata.content, d["id"])
+                except MessageError as e:
+                    self.db.update("tg_outbox", "id", r["id"], {"state": FAILED, "error": e.detail[:200]})
+                    return True
+                res = await self.api.send_document(r["chat_id"], name, data, mime, d["caption"])
+            elif r["kind"] == "text":
                 res = await self.api.send_message(r["chat_id"], r["body"])
             elif r["kind"] == "reply":
                 d = json.loads(r["body"])
                 res = await self.api.send_message(r["chat_id"], d["text"], reply_to=d.get("reply_to"))
-            elif r["kind"] == "voice":
-                ogg = self.gw.voice.ogg_bytes(r["body"])
-                v = self.gw.voice.get(r["body"])
-                if ogg is None or v is None:
-                    self.db.update("tg_outbox", "id", r["id"], {"state": FAILED, "error": "no OGG audio (ffmpeg?)"})
-                    return True
-                st = self.gw.stations.get(v["station_id"])
-                cap = f"🎙 {(st or {}).get('display_name') or v['station_id']} ({v['station_id']})" + \
-                      (" [SIM]" if v["simulated"] else "")
-                res = await self.api.send_voice(r["chat_id"], ogg, int(round(v["duration_s"] or 0)), cap)
             elif r["kind"] == "location":
                 d = json.loads(r["body"])
                 res = await self.api.send_location(r["chat_id"], d["lat"], d["lon"])
@@ -597,10 +713,17 @@ class TelegramService:
                                                             "next_attempt_at": time.time() + back})
                 self._set("offline" if e.network else "degraded", e.description)
                 return False
+            if r["kind"] == "voice" and "VOICE_MESSAGES_FORBIDDEN" in e.description:
+                # the recipient's privacy settings refuse voice messages: nothing arrived, so the same recording goes as an ordinary file, once
+                self.counters["voice_as_file"] += 1
+                self.db.update("tg_outbox", "id", r["id"], {"state": QUEUED, "kind": "voice_file", "next_attempt_at": None, "attempts": 0,
+                                                            "error": "voice messages are refused in this chat; sent as a file instead"})
+                self._wake.set()
+                return True
             self.db.update("tg_outbox", "id", r["id"], {"state": FAILED, "error": e.description})
             return True
         self.db.update("tg_outbox", "id", r["id"], {"state": SENT, "tg_message_id": res.get("message_id"),
-                                                    "updated_at": time.time(), "error": ""})
+                                                    "updated_at": time.time(), "error": r["error"] if r["kind"] == "voice_file" else ""})
         self.counters["sent"] += 1
         self.last_ok = time.time()
         self._set("online")

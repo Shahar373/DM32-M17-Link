@@ -599,8 +599,11 @@ class MessageService:
 
     def list(self, *, station: str | None = None, q: str | None = None, direction: str | None = None,
              state: str | None = None, origin: str | None = None, before: float | None = None,
-             limit: int = 100) -> list[dict]:
+             limit: int = 100, since: float | None = None, most: int = 500) -> list[dict]:
         sql, args = ["SELECT * FROM messages WHERE 1=1"], []
+        if since:
+            sql.append("AND created_at >= ?")
+            args.append(since)
         if station:
             sql.append("AND station_id=?")
             args.append(station.upper())
@@ -620,7 +623,7 @@ class MessageService:
             sql.append("AND created_at < ?")
             args.append(before)
         sql.append("ORDER BY created_at DESC LIMIT ?")
-        args.append(max(1, min(limit, 500)))
+        args.append(max(1, min(limit, most)))
         return [_row(r) for r in self.db.all(" ".join(sql), tuple(args))]
 
     def conversations(self) -> list[dict]:

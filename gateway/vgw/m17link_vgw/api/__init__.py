@@ -413,6 +413,33 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         return gw.messages.list(station=station, q=q, direction=direction, state=state, origin=origin, before=before,
                                 limit=limit)
 
+    @app.get("/api/v1/messages/export")
+    async def messages_export(format: Literal["csv", "json", "txt"] = "csv", station: str | None = None, q: str | None = Query(None, max_length=100),
+                              direction: str | None = None, state: str | None = None, origin: str | None = None, since: float | None = None,
+                              before: float | None = None, _=Depends(viewer)):
+        """The history with the same filters as the list, oldest first, at most 50,000 messages."""
+        rows = await asyncio.to_thread(lambda: gw.messages.list(station=station, q=q, direction=direction, state=state, origin=origin, before=before,
+                                                                since=since, limit=50_000, most=50_000))
+        rows.reverse()
+        iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))  # noqa: E731
+        out = [{"time_utc": iso(m["created_at"]), "direction": m["direction"], "station": m["station_id"],
+                "destination": m["evidence"].get("dst") if m["direction"] == "in" else m["station_id"], "text": m["text"], "state": m["state"],
+                "origin": m["origin"], "author": m.get("author") or "", "receiver": m["evidence"].get("path") or "", "simulated": bool(m["simulated"])} for m in rows]
+        if format == "json":
+            body, mime = json.dumps({"schema": "m17link.messages.v1", "gateway": cfg.gateway.callsign, "messages": out}, ensure_ascii=False, indent=1), "application/json"
+        elif format == "txt":
+            body, mime = "".join(f"[{m['time_utc']}] {m['station']} {'->' if m['direction'] == 'out' else '<-'} {m['text']}  ({m['state']})\n" for m in out), "text/plain"
+        else:
+            import csv
+            f = io.StringIO()
+            w = csv.writer(f)
+            w.writerow(["time_utc", "direction", "station", "destination", "text", "state", "origin", "author", "receiver", "simulated"])
+            # a text from the air must not become a formula in a spreadsheet
+            w.writerows([[f"'{v}" if isinstance(v, str) and v[:1] in "=+-@\t\r" and k != "destination" else v for k, v in m.items()] for m in out])
+            body, mime = "\ufeff" + f.getvalue(), "text/csv"
+        return Response(body.encode(), media_type=f"{mime}; charset=utf-8", headers={
+            "Content-Disposition": f'attachment; filename="m17-messages-{int(time.time())}.{format}"'})
+
     @app.get("/api/v1/conversations")
     async def conversations(_=Depends(viewer)):
         return gw.messages.conversations()
@@ -790,6 +817,7 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         events = [redact(_json_fields(dict(e), "data")) for e in gw.db.all(sql, tuple(args))]
         return {"events": events, "radio": gw.backend.health(),
                 "scheduler": gw.scheduler.to_dict(), "return_telemetry": gw.return_telemetry.info(),
+                "receivers": await receivers(), "audio": await audio_info(), "hddata": gw.hddata.diagnostics(), "metrics": gw.last_metrics,
                 "messages": gw.messages.counters, "voice": gw.voice.counters,
                 "location": gw.location.counters, "telegram": gw.telegram.health() if gw.telegram else None,
                 "bus": {"published": gw.bus.published, "subscribers": gw.bus.subscribers},
@@ -797,12 +825,15 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
                              "recovered_from": gw.db.recovered_from}, "recovery": gw.recovery}
 
     @app.get("/api/v1/diagnostics/export")
-    async def diag_export(_=Depends(viewer)):
-        """A ZIP for support: configuration (no secrets), counters, recent events, metrics. Redacted twice."""
+    async def diag_export(location: Literal["remove", "keep"] = "keep", _=Depends(viewer)):
+        """A ZIP for support: configuration (no secrets), counters, recent events, metrics. Redacted twice. ``location=remove`` also takes out
+        coordinates."""
+        from ..security import redact_location
+        clean = (lambda x: redact_location(redact(x))) if location == "remove" else redact
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
             def put(name, obj):
-                z.writestr(name, json.dumps(redact(obj), indent=1, ensure_ascii=False, default=str))
+                z.writestr(name, json.dumps(clean(obj), indent=1, ensure_ascii=False, default=str))
             put("config.json", cfg.public_dict())
             put("status.json", gw.status())
             put("radio.json", gw.backend.describe())
@@ -815,8 +846,13 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
                                   "location": gw.location.counters,
                                   "telegram": gw.telegram.health() if gw.telegram else None})
             put("recovery.json", gw.recovery)
-            z.writestr("README.txt", "M17Link Gateway diagnostic export. Message texts, positions and Telegram ids are "
-                                     "not included. Secrets are redacted.\n")
+            put("receivers.json", await receivers())
+            put("audio.json", await audio_info())
+            put("hddata.json", gw.hddata.diagnostics())
+            put("queues.json", {"queue": gw.messages.queue_stats(), "voice_queue": gw.voice.queue_depth(), "return_telemetry": gw.return_telemetry.info()})
+            z.writestr("README.txt", "M17Link Gateway diagnostic export. Message texts and Telegram ids are not included. "
+                                     "Secrets are redacted. " + ("Coordinates are removed.\n" if location == "remove" else
+                                     "Coordinates of the configuration may be included; location=remove leaves them out.\n"))
         return Response(buf.getvalue(), media_type="application/zip", headers={
             "Content-Disposition": f'attachment; filename="m17gw-diagnostics-{int(time.time())}.zip"'})
 

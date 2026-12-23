@@ -155,6 +155,8 @@ class Rc23Receiver:
             # the level measured with this packet belongs to this station (C4B: the return DT1 reports it back)
             self.gw.stations.touch(src, kind="telemetry", battery_pct=p.report.battery_pct, simulated=f.simulated,
                                    **f.signal.station(), at=f.rx_time)
+            if self.gw.telegram:
+                self.gw.telegram.forward_telemetry(src, json.loads(row["fields"]), f.simulated, f.path or path_of(f))
         if src == self.field:
             self._observe(src, p, row)
         self.gw.bus.publish("telemetry.rc23", {"accepted": True, "src": src, "kind": p.kind, "id": rid,

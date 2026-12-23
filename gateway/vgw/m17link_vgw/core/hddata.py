@@ -212,6 +212,8 @@ class HdDataService:
                 self._ingest(r)
                 self._hooks(r)
             self._limit_store()
+        if kind == "transfer" and info.get("final") and getattr(self.gw, "telegram", None):
+            self.gw.telegram.hd_outcome(info)
         self.bus.publish("hddata.update", {"kind": kind} | info)
 
     def _hooks(self, r: dict) -> None:
@@ -222,6 +224,21 @@ class HdDataService:
                 fn(r | {"simulated": self.simulated}, None if r["kind"] == "text" else self.content)
             except Exception as e:  # noqa: BLE001
                 self.bus.publish("log", {"level": "warning", "kind": "hddata", "message": f"Telegram: {type(e).__name__}"})
+
+    def diagnostics(self) -> dict:
+        """Counters for the diagnostics page and the export: no texts, no file names, no contents."""
+        s = self.session
+        if s is None:
+            return {"running": False, "why": self.why, "source": self.cfg.hddata.source}
+        d = s.snapshot()
+        done = [t for t in d["transfers"] if t["state"] == "DELIVERED" and t["air_s"]]
+        link = getattr(self.gw.backend, "hdraw", None)
+        return {"running": True, "source": self.cfg.hddata.source, "tx": self.tx_state(), "stats": d["stats"], "radio": d.get("radio"),
+                "transfers": {x: sum(t["state"] == x for t in d["transfers"]) for x in sorted({t["state"] for t in d["transfers"]})},
+                "waiting": sum(t["state"] in ("QUEUED", "HELD") for t in d["transfers"]), "repeated_frames": sum(t["repeats"] for t in d["transfers"]),
+                "goodput_bps": round(sum(8 * t["bytes"] for t in done) / sum(t["air_s"] for t in done)) if done else None,
+                "received": len(d["received"]), "stored_bytes": self.used_bytes(), "ingested": dict(self.counters), "line": dict(link.counters) if link else None,
+                "heard_by_sdr": {"objects": self.heard_by_sdr, "duplicates": self.sdr_duplicates, "only_there": self.only_sdr}}
 
     # ---- how much is kept -------------------------------------------------------------------------------------------
     def used_bytes(self) -> int:
@@ -409,6 +426,11 @@ class HdDataService:
             raise MessageError("codec_unavailable", str(e), 503) from None
         if self.cfg.hddata.source == "dm32":
             self.gw.backend.hd_receive(o)
+        elif self.cfg.hddata.source == "rsp1b":
+            import zlib
+
+            from m17link import bearer
+            s.heard((bearer.encode_callsign(self.cfg.hddata.partner), o.object_id & 0xFFFF, zlib.crc32(o.pack())), o.pack())
         else:
             s.partner_sends(o)
         return {"object_id": o.object_id, "kind": o.kind_name, "bytes": len(o.pack()), "simulated": True}

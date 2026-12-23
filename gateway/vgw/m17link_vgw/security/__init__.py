@@ -129,6 +129,19 @@ _BEARER = re.compile(r"(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}", re.I)
 _URL_TOKEN = re.compile(r"(/bot)[^/\s]{10,}")
 
 
+_COORD_KEYS = re.compile(r"^(lat|lon|lng|latitude|longitude|alt|alt_m|altitude_m|route|course_deg|center|centre|home|map_center|distance_m|bearing_deg)$", re.I)
+_COORD_TEXT = re.compile(r"-?\b\d{1,3}\.\d{4,}\b")
+
+
+def redact_location(obj):
+    """Copy of ``obj`` without coordinates: fields that hold them, and numbers with four or more decimals inside texts."""
+    if isinstance(obj, dict):
+        return {k: ("[location removed]" if _COORD_KEYS.match(str(k)) and v is not None else redact_location(v)) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [redact_location(v) for v in obj]
+    return _COORD_TEXT.sub("[number removed]", obj) if isinstance(obj, str) else obj
+
+
 def redact(obj):
     """Copy of ``obj`` with secrets replaced by "[redacted]" (keys named like secrets, bot tokens, bearer tokens)."""
     if isinstance(obj, dict):

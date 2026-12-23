@@ -42,6 +42,12 @@ def read_token(path: str) -> str:
     return tok
 
 
+def header_name(name: str) -> str:
+    """A file name that cannot end the header it stands in. It came over the air, so it is not trusted."""
+    s = "".join("_" if c in '"\\/' or ord(c) < 32 or ord(c) == 127 else c for c in name).strip(". ")
+    return s[:120] or "file"
+
+
 class Transport:
     simulated = True
 
@@ -49,6 +55,7 @@ class Transport:
     async def get_updates(self, offset: int, timeout: int) -> list[dict]: ...
     async def send_message(self, chat_id: int, text: str, reply_to: int | None = None) -> dict: ...
     async def send_voice(self, chat_id: int, ogg: bytes, duration: int | None = None, caption: str = "") -> dict: ...
+    async def send_document(self, chat_id: int, name: str, data: bytes, mime: str = "application/octet-stream", caption: str = "") -> dict: ...
     async def send_location(self, chat_id: int, lat: float, lon: float, live_period: int | None = None,
                             accuracy: float | None = None, heading: int | None = None) -> dict: ...
     async def edit_live_location(self, chat_id: int, message_id: int, lat: float, lon: float,
@@ -67,6 +74,7 @@ class MockTransport(Transport):
         self._updates: list[dict] = []
         self._uid = itertools.count(1)
         self._mid = itertools.count(1000)
+        self.no_voice: set[int] = set()            # chats whose owner does not accept voice messages
         self.sent: list[dict] = []                 # every successful outgoing call, in order
         self.files: dict[str, bytes] = {}
         self.live: dict[tuple[int, int], dict] = {}
@@ -116,6 +124,14 @@ class MockTransport(Transport):
             "voice": {"file_id": fid, "duration": duration, "mime_type": "audio/ogg", "file_size": len(ogg)}}})
         return uid
 
+    def user_file(self, user_id: int, name: str, data: bytes, *, chat_id: int | None = None) -> int:
+        fid, uid = uuid.uuid4().hex, next(self._uid)
+        self.files[fid] = data
+        self._updates.append({"update_id": uid, "message": {
+            "message_id": next(self._mid), "date": int(time.time()), "from": {"id": user_id, "first_name": "Tester", "is_bot": False},
+            "chat": {"id": chat_id or user_id, "type": "private"}, "document": {"file_id": fid, "file_name": name, "file_size": len(data)}}})
+        return uid
+
     def replay(self, update: dict) -> None:
         self._updates.append(update)
 
@@ -148,9 +164,17 @@ class MockTransport(Transport):
 
     async def send_voice(self, chat_id, ogg, duration=None, caption=""):
         self._check()
+        if chat_id in self.no_voice:
+            raise TelegramError("Bad Request: VOICE_MESSAGES_FORBIDDEN", 400)
         if not ogg.startswith(b"OggS"):
             raise TelegramError("Bad Request: wrong file type", 400)
         return self._ok("sendVoice", chat_id, bytes=len(ogg), duration=duration, caption=caption)
+
+    async def send_document(self, chat_id, name, data, mime="application/octet-stream", caption=""):
+        self._check()
+        if not data:
+            raise TelegramError("Bad Request: file must be non-empty", 400)
+        return self._ok("sendDocument", chat_id, name=name, bytes=len(data), mime=mime, caption=caption)
 
     async def send_location(self, chat_id, lat, lon, live_period=None, accuracy=None, heading=None):
         self._check()
@@ -261,6 +285,10 @@ class BotApiTransport(Transport):  # pragma: no cover - needs a real token and t
         if duration:
             p["duration"] = int(duration)
         return await self._call("sendVoice", p, 60.0, files={"voice": ("voice.ogg", ogg, "audio/ogg")})
+
+    async def send_document(self, chat_id, name, data, mime="application/octet-stream", caption=""):
+        return await self._call("sendDocument", {"chat_id": chat_id, "caption": caption, "disable_content_type_detection": True}, 60.0,
+                                files={"document": (header_name(name), data, mime)})
 
     async def send_location(self, chat_id, lat, lon, live_period=None, accuracy=None, heading=None):
         p = {"chat_id": chat_id, "latitude": lat, "longitude": lon}
