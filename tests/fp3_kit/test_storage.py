@@ -212,9 +212,9 @@ def test_the_check_says_what_the_firmware_does(firmware):
 def test_what_the_operator_is_told():
     said = lambda parts: "\n".join(st.report(st.analyse(image(parts))))
     foreign = said({0x711200: b"maker"})
-    assert "STORAGE CLAIM REQUIRED" in foreign and "TX inhibit: OFF at EVERY start" in foreign and "NOT saved" in foreign
+    assert "STORAGE CLAIM REQUIRED" in foreign and "a choice is NOT kept" in foreign and "NOT saved" in foreign
     blank = said({})
-    assert "No storage claim" in blank and "OFF at the first start" in blank and "16-byte ownership mark" in blank
+    assert "No storage claim" in blank and "Check it in the menu after the first start" in blank and "16-byte ownership mark" in blank
     assert "WITHOUT asking" in said({0x700100: b"old"})
     with pytest.raises(ValueError):
         st.analyse(b"\xff" * 100)

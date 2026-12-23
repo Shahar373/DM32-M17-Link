@@ -54,7 +54,7 @@ Reported by the owner; this session saw neither the dumps nor the output. None o
 | 5 | Final regression results, then the owner's approval of each kind | firmware session, owner |
 | 6 | The new shared preflight and `tools/fp3/clean_build.sh` (`f87f9d1`) on the integration branch: `build_candidate.sh` needs them | integration |
 | 7 | IMBE licence decision; permission and emission decision for HD transmission; the rule for HD receipts | owner |
-| 8 | `PREREQUISITES PASS` for both radios (`FP3.bat prereq`, also in the backup kit), (both reported as passed, above), and a second copy of radio B's backup on another disk | owner |
+| 8 | `PREREQUISITES PASS` for both radios (`FP3.bat prereq`, also in the backup kit; both reported as passed, above). A second copy of a backup is optional: nothing in the kit requires it | owner |
 | 9 | A signal generator for the cabled HD reception tests | owner |
 | 10 | ST-02: permission to write a pattern into the modem's RAM through the debug link, step 1.5 of `docs/fp3/TWO_RADIO_PLAN.md`. The workbook asks for it in procedure R, before any setting is changed | owner |
 
