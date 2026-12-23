@@ -2,7 +2,7 @@
 # Test report
 
 23 December 2026, one Linux x86-64 computer with 4 cores, Python 3.13, Node 22.
-**Tested code: commit `a7d1d226`** (`integration/fp3-gateway`). Later commits change only this folder's documents and pictures.
+**Tested code: commit `a7d1d228051c643bf40707d775c21900502c6324`** (`integration/fp3-gateway`). Later commits change only this folder's documents and pictures.
 Labels: HOST, SIMULATION, SYNTHETIC. **No HARDWARE: nothing ran on a radio, an SDR or a Raspberry Pi, no RF was sent, and no real Telegram message.** The IMBE codec was replaced by a labelled
 stand-in; its frames are random bits, not speech.
 
@@ -35,11 +35,11 @@ the pinned one. The contract tests (`test_hd_host_contract.py`), which were skip
 | Installer for a whole system (`test-dry-run.sh`) | passed | systemd itself |
 | Frontend | type check and build pass | – |
 
-GitHub's `gateway-ci` and `hddata` passed on `a7d1d226`.
+GitHub's `gateway-ci` and `hddata` passed on `a7d1d22`.
 
 ## The independent review
 
-Its own tests were run on `a7d1d226`. A repaired finding shows there as an unexpected pass: GW-01 to GW-10, GW-12, HD-02 and CT-02 are repaired. APL-01 has its own test in `tests/sdk`.
+Its own tests were run on `a7d1d22`. A repaired finding shows there as an unexpected pass: GW-01 to GW-10, GW-12, HD-02 and CT-02 are repaired. APL-01 has its own test in `tests/sdk`.
 Three tests needed a change in a copy, and the original files are untouched:
 
 | Test | Why |
@@ -77,7 +77,7 @@ The table from scenario to test is in `gateway/tests/integration/test_fp3_scenar
 
 ## Reproducible release
 
-`make-release.sh` ran twice from `a7d1d226`. The archives are identical: `b34164f9fd540fe32aac0ff950f2d01909901e8fb522aaa0c62aa9f6da1fe731`. They contain no codec library and are not published.
+`make-release.sh` ran twice from `a7d1d22`. The archives are identical: `b34164f9fd540fe32aac0ff950f2d01909901e8fb522aaa0c62aa9f6da1fe731`. They contain no codec library and are not published.
 
 ## Again
 
