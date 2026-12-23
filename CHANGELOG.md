@@ -5,8 +5,10 @@ hardware-validated unless it says so. There are no public releases or tags yet.
 
 ## [Unreleased] — FP3 full, RC1 evaluation candidate (2026-12-23)
 
-Software only, branch `integration/fp3-full-duplex-features`. Start at [FULL](docs/fp3/FULL.md).
+Software only, branch `integration/field-preview-3`. Start at [FULL](docs/fp3/FULL.md) and the [feature matrix](docs/field-preview-3/FEATURE_MATRIX.md).
 
+- `m17link-fp3-full` starts with TX inhibit on when no choice is saved (K19).
+- Gateway, installation kit and their documents are integrated with the firmware.
 - Firmware: profile `m17link-fp3-full` sends and receives HD LIVE (IMBE 4400) and HD DATA (text, D1 positions, telemetry, confirmations), next to everything of FP2.1.
   DATA ONLY's receiver is back. HD uses M17's own transmit engine, so the PTT, TX inhibit, channel rules and time-out are the same. Older profiles do not change.
 - Host interface: raw HD frames can also be sent (KISS port 3, capability bit 17), after the existing permission on the radio's keys. [Contract](docs/fp3/HOST_CONTRACT.md).

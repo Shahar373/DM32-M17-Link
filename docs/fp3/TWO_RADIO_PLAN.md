@@ -17,7 +17,7 @@
 
 - **No setting and no CPS write on either image before step 1.5 passed.** The receive-only image also lacks the storage repairs ([K17](RISKS.md)).
 - **A radio that came with the factory firmware** (radio B): by the owner's dumps its settings region is erased, so the settings should save. The owner reports that both original dumps pass the whole start-up check ([K18](RISKS.md)); radio A has run FP2 since, so check the backup taken before the install.
-  On the radio change a setting and a channel, switch off and on, and see both again. Until then do not count on a saved TX inhibit: use the dummy load.
+  On the radio change a setting and a channel, switch off and on, and see both again. On a first start TX inhibit is on ([K19](RISKS.md)); radio A may keep what FP2 saved. Look at it on both radios. Until it has survived a restart as you set it, use the dummy load.
 
 Record for each step: date, both SHA-256, frequency, attenuation, result, and the numbers from **HD status** or `view m17_rx`. Label: HARDWARE.
 

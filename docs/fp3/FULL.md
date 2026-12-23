@@ -101,6 +101,8 @@ messenger. It replaces the RF chip, the microphone and time.
 | A computer's burst | the operator's **existing** remote permission, HD DATA mode, and all checks below |
 | Start, reconnect, mode change, setting, restart | **never** |
 
+**With nothing saved, this image starts with TX inhibit on** (first start, factory reset, unreadable or foreign settings). A saved choice, on or off, is kept. Only the radio's own keys switch it off ([K19](RISKS.md)).
+
 Everything goes through M17's own engine and message slot. So these hold for HD as for M17: TX inhibit, receive-only channels, band limits, busy channel, time-out timer, battery and temperature.
 
 TX inhibit switched on while the PTT is held ends that call, too (FW-07; FP2.1 blocks only the next one). A computer's transmission is stopped at once.

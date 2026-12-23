@@ -3,8 +3,6 @@
 
 The authoritative list for the integration candidate. Older matrices ([FP2.1](../field-preview-2.1/FEATURE_MATRIX.md), [gateway](../fp3-gateway/FEATURE_MATRIX.md), [firmware](../fp3/FULL.md#features)) are sources, not the list.
 
-**Draft: the regression of this branch is still running, so column S rests on the runs of the source branches until it ends.**
-
 **Nothing in this candidate has run on a radio.** No image of it was flashed or keyed. Where an earlier image had operator reports from hardware (FP2 voice and SMS; the RSP1B gateway), the column still says no: it is not this code on this radio.
 
 ## Columns
@@ -44,7 +42,7 @@ The authoritative list for the integration candidate. Older matrices ([FP2.1](..
 | Persistent preferences and device role | ✔ | ✔ | ✔ | menus; factory reset clears | ✔ | – | development settings key; ST-02 |
 | Hebrew screens and keypad | ✔ | ✔ | ✔ | everywhere | ✔ | – | – |
 | Voice messages stored and played on the radio | – | – | n/a | – | n/a | – | dropped by product decision before FP2.1 |
-| Permission: PTT, *Host TX?*, TX inhibit, receive-only channel, time-out | ✔ | ✔ | ✔ | keys and menu | ✔ | – | the only stop that needs no cable is the radio's TX inhibit |
+| Permission: PTT, *Host TX?*, TX inhibit, receive-only channel, time-out | ✔ | ✔ | ✔ | keys and menu | ✔ | – | with nothing saved the radio starts inhibited ([K19](../fp3/RISKS.md)); the only stop that needs no cable is TX inhibit |
 | Stops: Abort, disarm, session loss, channel change | ✔ | ✔ | ✔ | menu; computer | ✔ | – | a PTT press during a computer's HD call ends it after about 0.7 s |
 | Audio Test, device information, link quality | ✔ | ✔ | ✔ | menus | ✔ | – | – |
 | Band scope | ✔ | – | n/a | – | ✔ | – | not compiled (`M17LINK_SCOPE=n`, as FP2.1) |

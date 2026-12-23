@@ -1,0 +1,75 @@
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -281,6 +281,11 @@
+ 	memset(s, 0, sizeof(*s));
+ 	s->tot_s = RADIO_TOT_DEFAULT_S;
+ 	s->tot_warn_s = 10;
++#if CONFIG_M17LINK_HD_TX
++	// DM32-M17-Link FP3 (K19): with nothing saved, the radio starts refusing to transmit. A saved choice (on or off)
++	// replaces this; only the radio's keys switch it off
++	s->tx_inhibit = true;
++#endif
+ 	s->bcl = RADIO_BCL_OFF;
+ 	s->scan_resume = SCAN_RESUME_CARRIER;
+ 	s->scan_hold_s = RADIO_SCAN_HOLD_S;
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -13377,8 +13377,44 @@
+ #endif
+ #endif
+ 
++#if CONFIG_M17LINK_HD_TX
++bool m17link_prefs_forget(void) { return true; }	// the factory reset's other half (m17lPrefsKvTest): not linked here
++#endif
++// K19: what TX inhibit is when nothing is saved, and that a saved choice still wins at the next start
++static void test_inhibit_default(void)
++{
++	const bool def = CONFIG_M17LINK_HD_TX != 0;
++	radio_settings_t rs;
++	radio_settings_default(&rs);
++	CHECK(rs.tx_inhibit == def);
++	start();	// nothing saved
++	CHECK(sm.set.tx_inhibit == def);
++	settings_t *st = settings_begin();
++	st->rs_stored = 1;
++	st->rs_flags = 0;	// saved: off
++	settings_end(now);
++	boot();
++	CHECK(!sm.set.tx_inhibit);
++	st = settings_begin();
++	st->rs_stored = 1;
++	st->rs_flags = SETTINGS_RS_TX_INHIBIT;
++	settings_end(now);
++	boot();
++	CHECK(sm.set.tx_inhibit);
++	settings_defaults(settings_begin());	// factory reset
++	settings_end(now);
++	boot();
++	CHECK(sm.set.tx_inhibit == def);
++}
++
+ int main(void)
+ {
++#if CONFIG_M17LINK_HD_TX
++	test_inhibit_default();
++	printf("# radioCoreTestFp3Inhibit: %d checks, %s\n", checks, failures ? "FAILED" : "PASSED");
++	return failures != 0;
++#endif
++	test_inhibit_default();
+ #if FAKE_MODEM_VOICE
+ 	test_modem_voice();
+ #if CONFIG_NXDN
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -599,6 +599,11 @@
+ 		-DCONFIG_SATELLITE_TLE=1 -o $@ $(RCORE) -lm
+ 
+ # The same with the DMR VFO off (CONFIG_VFO_DMR=0): the VFO stays analog and nothing about it changes
++TESTS   += radioCoreTestFp3Inhibit
++radioCoreTestFp3Inhibit: $(RCORE) $(wildcard $(CORE)/radio/*.h) $(CORE)/ui/ui_svc.h
++	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
++		-DCONFIG_M17LINK_HD_TX=1 -o $@ $(RCORE) -lm
++
+ TESTS   += radioCoreTestNoVfoDmr
+ radioCoreTestNoVfoDmr: $(RCORE) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h \
+                        $(CORE)/ui/ui_svc.h
