@@ -257,15 +257,11 @@ def procedure(w, say=print, radios="BA"):
     if not ok:
         return bad
     for n in radios:
-        step(f"radio {n}: prepare", sim, w.run("prepare", n))
-        step(f"radio {n}: rehearse", sim, w.run("rehearse", n))
-        step(f"radio {n}: ready", sim, w.run("ready", n))
-        full = ["--data-flash"] if n == "B" else []
-        step(f"radio {n}: read now", "READ DONE", w.read(n, "now", *full))
-        step(f"radio {n}: connected", sim, w.run("connected", n))
+        both = {"stdin": f"READ {n}\n"}
+        step(f"radio {n}: rehearse", sim, (w.run("identify", n), w.run("prepare", n), w.run("rehearse", n))[-1])
+        step(f"radio {n}: before the install", f"ALL STEPS PASSED - radio {n}: a SIMULATED radio", w.run("before", n, "--port", "COM9", **both))
         step(f"radio {n}: SIMULATED install", "verified by CRC", w.write(n, w.merged(n)))
-        step(f"radio {n}: read after", "READ DONE", w.read(n, "after", *full))
-        step(f"radio {n}: read-back check", sim, w.run("readback", n))
+        step(f"radio {n}: after the install", f"ALL STEPS PASSED - radio {n}: a SIMULATED radio", w.run("after", n, "--port", "COM9", **both))
         if len(w.kits) > 1:                 # the other firmware kind over this one, and back to this one
             first = w.merged(n)
             w.use(1)
@@ -284,8 +280,7 @@ def procedure(w, say=print, radios="BA"):
             step("radio A: read", "READ DONE", w.read(n, "restored"))
             step("radio A: FP2 is back", sim, w.run("restored", n, "--to", "previous"))
         step(f"radio {n}: SIMULATED return to stock (R1)", "verified by CRC", w.write(n, w.root(n) / "fw/app_from_dump.bin"))
-        step(f"radio {n}: read", "READ DONE", w.read(n, "restored"))
-        step(f"radio {n}: stock is back", sim, w.run("restored", n))
+        step(f"radio {n}: stock is back", f"ALL STEPS PASSED - radio {n}", w.run("rolledback", n, "--port", "COM9", stdin=f"READ {n}\n"))
     return bad
 
 

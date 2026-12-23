@@ -7,6 +7,11 @@ It has no serial code and no flashing tool. Two commands concern a radio:
   read       prints the operator's READ-ONLY command; with --run, and after a typed confirmation, starts the operator's own pinned tool
   connected  prints the install command, only for an approved candidate and a radio that passed everything. It never runs it
 
+The three commands of INSTALL_HE.md run the single ones below in their order and stop at the first that does not pass:
+  before      --radio B --port COMx   identify, prereq, prepare, ready, read now (the whole of both flashes), connected
+  after       --radio B --port COMx   after the manual install: read after, readback
+  rolledback  --radio B --port COMx   after a manual rollback: read restored, restored (--to, --file as below)
+
   verify                           the kit's own files, and what it holds: a fixture, an unverified build or an approved candidate
   app                              the application-only image
   classify  --file F               what a file is: application-only, merged, stock file, flash read, ... and whether it may be written
@@ -137,7 +142,7 @@ class Radio:
 
     def ns(self, **more):
         """the arguments fp2_kit's functions take, all from this radio's folder"""
-        d = dict(radio=self.name, backup=self.p("backup"), restore=self.restore, merged=self.merged, stock=stock_file(self), previous=self.previous,
+        d = dict(radio=self.name, backup=self.p("backup"), restore=self.restore, merged=None if REL.get("backup_only") else self.merged, stock=stock_file(self), previous=self.previous,
                  trunking_kit=self.p("DM32-Trunking"), upstream=self.p("RadioFoundry-m17"), install_upstream=self.p("RadioFoundry"))
         return argparse.Namespace(**dict(d, **more))
 
@@ -862,6 +867,39 @@ def cmd_restored(a):
     return f2.result(ok, f"RESTORE PASS - radio {r.name} holds {what}", "RESTORE FAIL - follow ROLLBACK_HE.md")
 
 
+def guided(a, todo):
+    """Several commands in their order, up to the first that does not pass. It adds no check and skips none, and it writes no radio."""
+    for i, (title, fn, more) in enumerate(todo, 1):
+        print(f"\n===== step {i} of {len(todo)}: {title} =====", flush=True)
+        try:
+            rc = fn(argparse.Namespace(**dict(vars(a), **more)))
+        except SystemExit as e:
+            print(f"STOPPED at step {i} of {len(todo)}: {title}. Nothing after it was run.", flush=True)
+            raise e
+        if rc:
+            print(f"STOPPED at step {i} of {len(todo)}: {title}. Nothing after it was run.")
+            return rc
+    print(f"\nALL STEPS PASSED - radio {a.radio.upper()}" + (": a SIMULATED radio" if radios(a)[0].simulated else ""))
+    return 0
+
+
+def read_step(what):
+    return (f"read the radio ({what})", cmd_read, {"what": what, "run": True, "data_flash": what != "restored"})
+
+
+def cmd_before(a):
+    return guided(a, [("identity", cmd_identify, {}), ("prerequisites", cmd_prereq, {}), ("merged image for this radio", cmd_prepare, {}),
+                      ("offline preflight and rehearsal", cmd_ready, {}), read_step("now"), ("connected-radio preflight", cmd_connected, {})])
+
+
+def cmd_after(a):
+    return guided(a, [read_step("after"), ("readback", cmd_readback, {})])
+
+
+def cmd_rolledback(a):
+    return guided(a, [read_step("restored"), ("the way back", cmd_restored, {})])
+
+
 def main(argv=None):
     for s in (sys.stdout, sys.stderr):
         if hasattr(s, "reconfigure"):
@@ -869,7 +907,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, fn in (("verify", cmd_verify), ("app", cmd_app), ("classify", cmd_classify), ("gateway", cmd_gateway), ("backup", cmd_backup), ("read", cmd_read), ("identify", cmd_identify), ("prereq", cmd_prereq), ("prepare", cmd_prepare),
-                     ("rehearse", cmd_rehearse), ("ready", cmd_ready), ("connected", cmd_connected), ("readback", cmd_readback), ("restored", cmd_restored)):
+                     ("rehearse", cmd_rehearse), ("ready", cmd_ready), ("connected", cmd_connected), ("readback", cmd_readback), ("restored", cmd_restored),
+                     ("before", cmd_before), ("after", cmd_after), ("rolledback", cmd_rolledback)):
         p = sub.add_parser(name)
         p.set_defaults(fn=fn)
         if name in ("classify", "gateway"):
@@ -881,13 +920,13 @@ def main(argv=None):
         p.add_argument("--other-root", help="the other radio's folder")
         if name == "backup":
             p.add_argument("--copy", help="folder of the second copy of <root>\\backup, on another disk")
-        if name in ("read", "connected"):
-            p.add_argument("--port", help="COM4")
+        if name in ("read", "connected", "before", "after", "rolledback"):
+            p.add_argument("--port", help="COM4", required=name in ("before", "after", "rolledback"))
         if name == "read":
             p.add_argument("--what", required=True, choices=("read1", "read2", "now", "after", "restored"))
             p.add_argument("--run", action="store_true", help="start the read; without it the command is only printed")
             p.add_argument("--data-flash", action="store_true", help="now/after: read the whole data flash, not only the calibration page")
-        if name == "restored":
+        if name in ("restored", "rolledback"):
             p.add_argument("--to", choices=("stock", "previous", "fp3"), default="stock", help="stock; previous = FP2; fp3 = the FP3 image it held before, with --file")
             p.add_argument("--file")
     a = ap.parse_args(argv)

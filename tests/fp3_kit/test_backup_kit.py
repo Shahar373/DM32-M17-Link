@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 """The radio backup kit: complete without any firmware, unable to install, and the FP3 kit accepts what it leaves (SIMULATION, SYNTHETIC)."""
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -59,3 +60,57 @@ def test_backup_that_is_radio_as(backup_zip, rf, tmp_path):
     shutil.copytree(w.root("A") / "backup", w.root("B") / "backup")
     rc, out = w.run("backup", "B")
     assert rc == 1 and "[FAIL] the calibration differs from radio A's backup" in out and "BACKUP PASS" not in out, out
+
+
+def test_every_command_of_the_backup_kit_on_both_radios(backup_zip, rf, tmp_path):
+    """HARDWARE found it: radio A, which already has its rollback file, crashed 'prereq' (KeyError 'merged'). Every command that the backup
+    kit allows, on A and B as the owner's folders are, A's rollback checks included."""
+    w = simulate.World(backup_zip, tmp_path / "רדיו שני", rf)
+    for n in "AB":
+        for what in ("read1", "read2"):
+            assert w.read(n, what)[0] == 0
+    for what in ("read1", "read2"):
+        (w.root("A") / "backup" / what / "read.json").unlink()      # radio A's backup is an old one
+    w.put("A", w.fp2)
+
+    def run(*a, **kw):
+        rc, out = w.run(*a, **kw)
+        assert "Traceback" not in out, f"{a}:\n{out}"
+        return rc, out
+
+    assert run("verify")[0] == 0
+    for n in "AB":
+        assert run("identify", n)[0] == 0
+        rollback = w.root(n) / "fw/app_from_dump.bin"
+        for there in (False, True):
+            if there:
+                rollback.parent.mkdir(exist_ok=True)
+                rollback.write_bytes((w.root(n) / "backup/read1/progmem.bin").read_bytes()[simulate.APP:])
+            rc, out = run("prereq", n)
+            assert rc == 0 and f"PREREQUISITES PASS - radio {n}" in out, out
+            assert ("is this backup's own application area" in out) == there, out
+            if sys.platform == "win32":                                 # as the owner starts it: Windows PowerShell 5.1
+                r = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(w.kit / "FP3.ps1"), "prereq", "--radio", n,
+                                    "--root", str(w.root(n)), "--other-root", str(w.root("B" if n == "A" else "A"))],
+                                   capture_output=True, env=dict(os.environ, FP3_PYTHON=sys.executable))
+                out = (r.stdout + r.stderr).decode("utf-8", "replace")
+                assert r.returncode == 0 and f"PREREQUISITES PASS - radio {n}" in out and "Traceback" not in out, out
+        assert run("backup", n)[0] == 0
+        assert run("read", n, "--what", "read1", "--port", "COM9")[0] == 1      # the backup exists: nothing is overwritten
+    # the rollback checks are as strict as before
+    for path, text in ((w.root("A") / "fw/app_from_dump.bin", "is this backup's own application area"),
+                       (w.root("B") / "fw/app_from_dump.bin", "is this backup's own application area"),
+                       (w.root("A") / "m17link/M17Link-FP2_codec.bin", "is FP2, with radio A's own codec")):
+        n = "B" if "dm32-b" in str(path) else "A"
+        good = path.read_bytes()
+        path.write_bytes(good[:0x2000] + bytes([good[0x2000] ^ 1]) + good[0x2001:])
+        rc, out = run("prereq", n)
+        assert rc == 1 and "[FAIL]" in out and "PREREQUISITES FAIL" in out, out
+        path.write_bytes(good)
+    for f in (w.root("A") / "m17link/M17Link-FP2_codec.bin", w.root("A") / "fw/app_from_dump.bin", w.root("B") / "backup/read1/progmem.bin",
+              w.root("B") / "backup/read1/q128.bin", w.root("B") / "backup/cal_page.bin", w.root("B") / "stock/DM32_NRF_049_20251017.bin",
+              w.kit / "NO_FIRMWARE.txt"):
+        run("classify", None, "--file", f)
+    for cmd in (("gateway", None, "--file", w.kit / "NO_FIRMWARE.txt"), ("app",), ("prepare", "A"), ("ready", "A"), ("before", "A", "--port", "COM9")):
+        rc, out = run(*cmd)
+        assert rc == 1 and "it holds no firmware" in out, out
