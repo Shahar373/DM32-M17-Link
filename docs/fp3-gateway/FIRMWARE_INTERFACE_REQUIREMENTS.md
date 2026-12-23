@@ -8,7 +8,7 @@ Nothing here was changed in `firmware/`, `host/kiss/` or `hddata/`. Everything b
 ## Where the requests stand: host contract, revision 3 (23 December 2026)
 
 [HOST_CONTRACT.md](../fp3/HOST_CONTRACT.md) and [HD_VOICE_SERIAL.md](../fp3/HD_VOICE_SERIAL.md) are copied unchanged from `integration/fp3-full-duplex-features`; the shared library
-`hddata/m17link_hd` too, from commit `493a719` (`gateway/HDDATA_PIN`, checked by a test). The firmware is the image `m17link-fp3-full`. **It has run in simulation only.**
+`hddata/m17link_hd` too, from commit `ceab1bd` (`gateway/HDDATA_PIN`, checked by a test). The firmware is the image `m17link-fp3-full`. **It has run in simulation only.**
 
 | Request | Now | The gateway |
 |---|---|---|

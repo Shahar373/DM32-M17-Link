@@ -31,6 +31,6 @@ Branch `integration/fp3-gateway`, from `integration/fp3-hd-lab` @ `36e44c3a6802c
 
 - **Done** (HOST, SIMULATION, SYNTHETIC): see the matrix. **Contracts changed:** none. New endpoints and settings only; earlier configurations load, database schema stays 7.
 - **Not done or blocked:** [KNOWN_ISSUES.md](KNOWN_ISSUES.md), B1 to B6. The firmware image `m17link-fp3-full` exists in simulation only.
-- **Outside the owned folders:** `host/sdk/python/m17link/transport.py` and `apl.py` with a test ([for their owner to review](KNOWN_ISSUES.md)); a line in `tests/tools/test_systemd_units.py`; copied unchanged from the firmware branch (`493a719`): `hddata/m17link_hd`, its tests and the contract pages.
+- **Outside the owned folders:** `host/sdk/python/m17link/transport.py` and `apl.py` with a test ([for their owner to review](KNOWN_ISSUES.md)); a line in `tests/tools/test_systemd_units.py`; copied unchanged from the firmware branch (`ceab1bd`): `hddata/m17link_hd`, its tests and the contract pages.
 - **Needed before anything is called validated:** stages A to E on the real equipment.
 - **Next step:** stage A on the Pi.

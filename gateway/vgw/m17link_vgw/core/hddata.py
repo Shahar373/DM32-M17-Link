@@ -15,7 +15,6 @@ stations that may go to Telegram. Positions and telemetry never."""
 from __future__ import annotations
 
 import json
-import math
 import os
 import threading
 import time
@@ -93,7 +92,6 @@ class HdDataService:
                 from m17link_hd.session import SimSession
                 self.session = SimSession(me, c.partner, c.link, c.speed or None, path % "", permit=self._permit, note_tx=self._sent, on_event=self._event,
                                           answer=c.receipts)
-                self.session.station.STALE_S = c.queue_ttl_s * c.speed if c.speed else math.inf      # a person's half hour, not the simulated clock's
             self._limit_store()
             self._listen_monitor()
             for r in self.session.received():            # what a crash kept out of the gateway's tables; anything already there is a duplicate

@@ -173,7 +173,7 @@ class World:
         radio = rawif.SimRadio(self, pipe.radio, armed, tx_built_in)
         self.radios.append(radio)
         kw.setdefault("seed", self.rng.randrange(1 << 30))
-        s = Station(me, pipe.host, store or Store(), lambda: self.now, self.at, **kw)
+        s = Station(me, pipe.host, store or Store(wall=lambda: self.now), lambda: self.now, self.at, **kw)
         s.sim_radio, s.pipe = radio, pipe
         self.run(self.now + .01)                                           # the greeting
         return s
