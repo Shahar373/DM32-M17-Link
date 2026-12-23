@@ -314,7 +314,7 @@ Rules: [HOST_CONTRACT](../fp3/HOST_CONTRACT.md). Format: [RAW_FRAME_INTERFACE](.
 ### 2.9 Who holds the permission (FP3 full, host contract revision 4)
 
 Count the request number over all control requests. A packet or the start of a stream is taken only within **0.8 s** of a control request with the very next number; GET_STATUS right before it is the usual
-one. Otherwise: refused with 12 "status not asked", the permission stays. A GET_INFO without the next number, a number more than 8 away, or after 4 s of silence any number but the next comes from a new
+one. Otherwise: refused with 12 "status not asked", the permission stays. A number more than 8 away, the same number again in a GET_INFO, or after 4 s of silence any number but the next comes from a new
 program: the radio takes the computer's TX permission away and drops what waits. On opening the port send TX_DISARM, then GET_INFO. Earlier firmware keeps the permission until 30 s of silence.
 
 A packet that waits through a reception goes out no earlier than 1.0 s after the last byte of it was handed over, so that the computer can still take it back.
