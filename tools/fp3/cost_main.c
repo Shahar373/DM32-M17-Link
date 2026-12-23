@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "m17hd_self.h"
+#include "m17hd_frame.h"
+#include "mbe/imbe.h"
 int hd_pipe_open(int hd, unsigned k);
 void hd_pipe_close(void);
 unsigned hd_pipe_run(const int16_t *x, unsigned n, int16_t *pcm);
@@ -20,6 +22,35 @@ int main(int argc, char **argv)
 		step_mark();
 		do step_mark(); while (m17hd_self_step());
 		return !(m17hd_self()->pass == 0xF);
+	}
+	if (mode >= 4) {		// what is sent. 4: the encoder, a step per 20 ms; 5: a voice frame's channel code; 6: a data frame's
+		const imbe_enc_mem_t e = { .s = &m.u.codec.c.st.q, .est = &m.u.codec.est, .p = &m.u.codec.c.pr, .buf = m.u.codec.c.buf };
+		static uint8_t bits[400][M17HD_IMBE_BYTES], coded[M17HD_PAY_BITS / 8], info[64];
+		FILE *g = fopen(argv[2], "rb");
+		unsigned k = g ? (unsigned)fread(x, 2, sizeof x / 2, g) / 160 : 0;
+		imbe_enc_init(&e);
+		step_mark();
+		for (unsigned i = 0; i < k; i++) {
+			imbe_enc_frame(&e, x + 160 * i, bits[i]);
+			if (mode == 4)
+				step_mark();
+		}
+		if (mode == 5) {
+			step_mark();
+			for (unsigned i = 0; i + 1 < k; i += 2) {
+				const uint8_t *pair[2] = { bits[i], bits[i + 1] };
+				m17hd_code_voice(pair, m17hd_voice_sig(info, i / 2, false), coded);
+				step_mark();
+			}
+		} else if (mode == 6) {
+			step_mark();
+			for (unsigned i = 0; i < 64; i++) {
+				memcpy(info, bits[i], sizeof bits[i]);
+				hdm_encode(info, 288, coded);		// rate 3, the longest: 34 bytes and their CRC
+				step_mark();
+			}
+		}
+		return k == 0;
 	}
 	FILE *f = argc > 2 ? fopen(argv[2], "rb") : NULL;
 	unsigned n = f ? (unsigned)fread(x, 2, sizeof x / 2, f) / 160 : 0;

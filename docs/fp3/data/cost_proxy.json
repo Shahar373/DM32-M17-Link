@@ -239,6 +239,64 @@
     5.4,
     6.8
    ]
+  },
+  {
+   "case": "sending: IMBE encoder, 20 ms",
+   "steps": 120,
+   "median": 241153,
+   "mean": 232943,
+   "most": 297167,
+   "most_at_step": 54,
+   "most_functions": {
+    "harmonic": 92168,
+    "mbe_est_frame": 56624,
+    "__udivsi3": 36282,
+    "mbe_cos_i": 23166,
+    "twiddled_butterflies": 20136,
+    "cfft": 14648,
+    "pack_bits": 9708,
+    "imbe_q_layout": 8425
+   },
+   "estimate_ms_median": [
+    3.6,
+    4.6
+   ],
+   "estimate_ms_most": [
+    4.5,
+    5.6
+   ]
+  },
+  {
+   "case": "sending: a voice frame's channel code, every 40 ms",
+   "steps": 60,
+   "median": 30448,
+   "mean": 30448,
+   "most": 30449,
+   "most_at_step": 0,
+   "estimate_ms_median": [
+    0.5,
+    0.6
+   ],
+   "estimate_ms_most": [
+    0.5,
+    0.6
+   ]
+  },
+  {
+   "case": "sending: a data frame's channel code",
+   "steps": 64,
+   "median": 11741,
+   "mean": 11737,
+   "most": 11929,
+   "most_at_step": 63,
+   "estimate_ms_median": [
+    0.2,
+    0.2
+   ],
+   "estimate_ms_most": [
+    0.2,
+    0.2
+   ]
   }
  ]
 }

@@ -106,5 +106,14 @@ Everything goes through M17's own engine and message slot. So these hold for HD 
 
 Every task fits. Free bytes, worst case, static analysis: ui 636, radio 712, audio 1,620, host 1,252, dmrrf 436; the floors are in `firmware/stack_floors.json`.
 
-**No DM-32 time exists.** Estimated from instruction counts ([method](RESOURCES.md#time)): 20 ms of speech needs 2.5–3.2 ms to encode, plus the channel code. The radio measures it itself: **HD status** shows the longest encoder
-step and the number of late ones; one step of 10 ms or more counts as late. A late frame is sent as silence and never delays the end of a call.
+**No DM-32 time exists.** These are estimates from instruction counts ([method](RESOURCES.md#time), [numbers](data/cost_proxy.json)).
+
+| What HD adds when sending | Has | Estimated need, normal | Longest |
+|---|---:|---:|---:|
+| IMBE encoder, audio task | 20 ms | 3.6–4.6 ms | 4.5–5.6 ms |
+| A voice frame's channel code | 40 ms | 0.5–0.6 ms | 0.5–0.6 ms |
+| A data frame's channel code, before keying | – | 0.2 ms | 0.2 ms |
+
+Receiving is the more expensive direction, and unchanged: up to 19–25 ms in one step just after a call ([K8](RISKS.md)). The radio does not send and receive at once, so the two do not add up.
+
+The radio measures the encoder itself: **HD status** shows its longest step and the number of late ones (10 ms or more). A frame that is late is sent as silence and never delays the end of a call.

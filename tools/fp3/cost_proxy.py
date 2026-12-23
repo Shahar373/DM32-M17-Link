@@ -5,7 +5,7 @@ and an ESTIMATE of the DM-32's time from them, scaled as research/m17link-hd-voi
 time on a radio). It is not a DM-32 time: flash wait states, interrupts and other tasks are not in it.
 
 A step is 20 ms of signal (two 10 ms capture blocks and one audio block), or one step of the offline self-test. Standard M17's own Codec 2 decoder
-is RadioFoundry's and is not in the first rows.
+is RadioFoundry's and is not in the first rows. The rows "sending" are the parts of an HD transmission that M17's does not have.
 
   python tools/fp3/cost_proxy.py --tree firmware/_work/pr --out docs/fp3/data/cost_proxy.json     (needs gcc-arm-linux-gnueabi and qemu-user)"""
 import argparse
@@ -42,6 +42,8 @@ def signals():
     m17 = P.tap(signal((P.m17(5, 9, g.bytes(16 * 25)), M17)))
     out = {"noise, standard M17 only": (0, off), "noise, HD voice and data on": (2, off), "standard M17 call, M17 only": (0, m17), "standard M17 call, HD on": (2, m17),
            "HD voice call (with IMBE)": (2, voice)}
+    pcm = (np.asarray(speech(2.4)) * 1).astype(np.int16)
+    out.update({"sending: IMBE encoder, 20 ms": (4, pcm), "sending: a voice frame's channel code, every 40 ms": (5, pcm), "sending: a data frame's channel code": (6, pcm)})
     out.update({f"HD DATA, rate {m}": (2, P.tap(signal(data(m)))) for m in (1, 2, 3)})
     return out
 
@@ -77,8 +79,8 @@ def main():
             r = subprocess.run(["qemu-arm", "-one-insn-per-tb", "-d", "exec,nochain", "-D", f"{tag}.log", str(exe), str(mode), str(tag)], capture_output=True)
             assert r.returncode == 0, (name, r)
             text = cnt.communicate()[0].split()
-            v, top = [int(q) for q in text if "=" not in q][1:], dict(q.split("=") for q in text if "=" in q)
-            busy = sorted(v)[len(v) // 4:] if mode != 3 else v
+            v, top = [int(q) for q in text if "=" not in q][2 if mode > 4 else 1:], dict(q.split("=") for q in text if "=" in q)
+            busy = sorted(v)[len(v) // 4:] if mode < 3 else v
             row = {"case": name, "steps": len(v), "median": int(np.median(busy)), "mean": int(np.mean(busy)), "most": max(v), "most_at_step": v.index(max(v)),
                    "most_functions": {k: int(n) for k, n in top.items()}}
             return {**row, "estimate_ms_median": [round(row["median"] * q * 1e-6, 1) for q in NS], "estimate_ms_most": [round(row["most"] * q * 1e-6, 1) for q in NS]}
