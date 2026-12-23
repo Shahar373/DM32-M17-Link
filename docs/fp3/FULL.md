@@ -99,6 +99,24 @@ Everything goes through M17's own engine and message slot. So these hold for HD 
 **Two existing behaviours the owner may want to change.** First, the repeats of an M17 message above: they carry the same message number, so the other radio shows it once, but they are transmissions nobody pressed a key for.
 Turning *Ask for a receipt* off avoids them. Second: switching TX inhibit on while the PTT is held does not cut that call. It blocks the next one. FP2.1 does the same. A computer's burst is stopped at once.
 
+## Test results
+
+HOST and SIMULATION, firmware commit `705eac8`; nothing here ran on a radio. GitHub's `ci` run 51331780261 is green in all 19 jobs, system integration included.
+
+| Run on the development machine | Result |
+|---|---|
+| Two simulated radios, this firmware on both sides, and the HD laboratory (`tests/fp3`) | 126 passed |
+| Core library; with memory-error checks | 36 of 36; 35 of 35 |
+| HD DATA; research codec and framing | 304 passed; 197 passed |
+| Firmware host tests; menu scenes, English and Hebrew | all pass |
+| Preview, audio laboratory, storage, device diagnostics, data/voice | 191, 242, 40, 83, 162 passed |
+| Integration, SDK and tools | 870 passed |
+| Gateway: unit, integration, host, browser | 554, 292, 105, 50 passed |
+| SDR; SDR package; SDR to the real Gateway code | 165, 425, 71 passed |
+| Station Map, Home Station, end-to-end scenarios | 175, 145, 50 passed |
+| Random keys, RC1 image | 5,000 actions, 0 failed |
+| Random keys, this image, seeds 2027 to 2030 | 2 seeds pass; **2028 and 2029 are counted as failed**: an M17 message waiting for its receipt repeats by itself ([K12](RISKS.md)). FP2.1 does the same |
+
 ## Not complete
 
 | What | Why | Proposal |
