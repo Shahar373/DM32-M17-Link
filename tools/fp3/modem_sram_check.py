@@ -18,6 +18,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+# Calls the checker resolves by the name of a structure's field alone, which would take a forbidden task to a buffer. Read by hand:
+AUX = "aux->power: the auxiliary speaker of the MD-380 family; no DM-32 board file gives one"
+READ = {**{f"core/radio/spk_aux.c:{n}": AUX for n in (32, 62, 73, 79)},
+        "platform/hrc7000/dmr_rfburst.c:216": "board->off: burst_off in boards/dm32/radio_dm32.c, which touches the RF chips only"}
 FORBIDDEN = {"audio", "dmr", "dmrrf"}                                     # the audio path and the two tasks that serve the modem
 
 
@@ -31,12 +35,24 @@ def reach(tree, build, profile, tc):
     hook = "    label = args.label or"
     assert src.count(hook) == 1
     src = src.replace(hook, '''    import json as _j
-    _o = {}
+    _o, _g = {}, {}
     for _t, _n, *_r in tasks:
-        for _f in an.reachable(_t):
+        an.reachable(_t)
+        _seen, _todo = {_t}, [_t]
+        while _todo:
+            _x = _todo.pop()
+            for _d, _l in an.calls(_x):
+                # Known type of the structure, and nothing of that type stores this function in the field: a guess by the field's name
+                _k = an.model.call_site(_l)[0] if (_x, _l) in an.cache else []
+                if (_x, _l) in an.approx or (_k and all(_q[0] == "m" for _q in _k) and all(_d not in an.model.targets(_q) for _q in _k)):
+                    _g.setdefault(_n, []).append([_l, sorted({str(graph.funcs[_f].file).split("/")[-1] + ":" + graph.funcs[_f].name for _f in an.reachable(_d) if _f in graph.funcs})])
+                elif _d not in _seen:
+                    _seen.add(_d)
+                    _todo.append(_d)
+        for _f in _seen:
             if _f in graph.funcs:
                 _o.setdefault(str(graph.funcs[_f].file).split("/")[-1] + ":" + graph.funcs[_f].name, []).append(_n)
-    print("REACH " + _j.dumps(_o))
+    print("REACH " + _j.dumps([_o, _g]))
 ''' + hook)
     v = run(ROOT / "firmware/scripts/build_profiles.sh", "--vars", profile).split()
     # The build's own time stamp, not HEAD's: with another one even a dry run of make removes the objects that carry it
@@ -67,7 +83,7 @@ def main():
     lo, hi = at["__modem_bss_start"], at["__modem_bss_end"]
     ok = at["__modem_bss_lo"] <= lo and hi <= at["__modem_bss_hi"] and lo >= at["__codec_tab_hi"] and lo >= at["__modem_pcm_end"] and hi <= at["__modem_crash_lo"]
     bufs = [(x[3], int(x[0], 16), int(x[1], 16)) for x in syms if len(x) == 4 and lo <= int(x[0], 16) < hi]
-    tasks = reach(a.tree, a.build, a.profile, tc)
+    tasks, guessed = reach(a.tree, a.build, a.profile, tc)
     # Relocations against .modem_bss, section by section (one function each): the functions that name a buffer
     named = {}
     for line in open(elf.with_suffix(".map")):
@@ -91,13 +107,15 @@ def main():
         fn = sorted(named.get(n, ()))
         who = sorted({t for f in fn for t in tasks.get(f, ())})
         wrong = sorted(set(who) & (FORBIDDEN | {"irq"}))
-        bad += bool(wrong) + addr % 4 + (not fn)
-        rows.append({"buffer": n, "address": hex(addr), "bytes": size, "aligned": addr % 4 == 0, "functions": fn, "tasks": who, "forbidden": wrong})
-        print(f"{n:28} {size:5} B  {'aligned' if addr % 4 == 0 else 'NOT ALIGNED':8} {','.join(who) or 'no task':28} {'FORBIDDEN: ' + ','.join(wrong) if wrong else ''} {'' if fn else 'NOBODY NAMES IT'}")
+        by_name = sorted({t + " at " + ":".join(loc.split(":")[:2]) for t in sorted(FORBIDDEN | {"irq"}) for loc, to in guessed.get(t, ()) if set(to) & set(fn)})
+        unread = [x for x in by_name if x.split(" at ")[1] not in READ]
+        bad += bool(wrong) + bool(unread) + addr % 4 + (not fn)
+        rows.append({"buffer": n, "address": hex(addr), "bytes": size, "aligned": addr % 4 == 0, "functions": fn, "tasks": who, "forbidden": wrong, "by_field_name_only": by_name})
+        print(f"{n:28} {size:5} B  {'aligned' if addr % 4 == 0 else 'NOT ALIGNED':8} {','.join(who) or 'no task':28} {'FORBIDDEN: ' + ','.join(wrong) if wrong else ''} {'' if fn else 'NOBODY NAMES IT'}{'by field name only: ' + '; '.join(by_name) if by_name else ''}{' NOT READ' if unread else ''}")
     used, part = hi - lo, at["__modem_bss_hi"] - at["__modem_bss_lo"]
     print(f"{len(bufs)} buffers, {used} of {part} B ({100 * used / part:.1f} %), place {'right' if ok else 'WRONG'}, {bad} problem(s)")
     if a.json:
-        Path(a.json).write_text(json.dumps({"label": "BUILD", "profile": a.profile, "bytes": used, "of": part, "place_right": ok, "problems": bad, "buffers": rows}, indent=1) + "\n")
+        Path(a.json).write_text(json.dumps({"label": "BUILD", "profile": a.profile, "bytes": used, "of": part, "place_right": ok, "problems": bad, "read_by_hand": READ, "buffers": rows}, indent=1) + "\n")
     return bad != 0
 
 

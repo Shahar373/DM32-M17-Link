@@ -4,7 +4,14 @@
  "bytes": 11200,
  "of": 12128,
  "place_right": true,
- "problems": 2,
+ "problems": 0,
+ "read_by_hand": {
+  "core/radio/spk_aux.c:32": "aux->power: the auxiliary speaker of the MD-380 family; no DM-32 board file gives one",
+  "core/radio/spk_aux.c:62": "aux->power: the auxiliary speaker of the MD-380 family; no DM-32 board file gives one",
+  "core/radio/spk_aux.c:73": "aux->power: the auxiliary speaker of the MD-380 family; no DM-32 board file gives one",
+  "core/radio/spk_aux.c:79": "aux->power: the auxiliary speaker of the MD-380 family; no DM-32 board file gives one",
+  "platform/hrc7000/dmr_rfburst.c:216": "board->off: burst_off in boards/dm32/radio_dm32.c, which touches the RF chips only"
+ },
  "buffers": [
   {
    "buffer": "picks",
@@ -19,16 +26,17 @@
     "ui_menus.c:picker_target"
    ],
    "tasks": [
-    "audio",
-    "dmrrf",
     "host",
-    "radio",
     "start",
     "ui"
    ],
-   "forbidden": [
-    "audio",
-    "dmrrf"
+   "forbidden": [],
+   "by_field_name_only": [
+    "audio at core/radio/spk_aux.c:32",
+    "audio at core/radio/spk_aux.c:62",
+    "audio at core/radio/spk_aux.c:73",
+    "audio at core/radio/spk_aux.c:79",
+    "dmrrf at platform/hrc7000/dmr_rfburst.c:216"
    ]
   },
   {
@@ -44,7 +52,8 @@
    "tasks": [
     "ui"
    ],
-   "forbidden": []
+   "forbidden": [],
+   "by_field_name_only": []
   },
   {
    "buffer": "scan_blk",
@@ -57,16 +66,18 @@
     "codeplug.c:codeplug_contacts_each"
    ],
    "tasks": [
-    "audio",
-    "dmrrf",
     "host",
     "radio",
     "start",
     "ui"
    ],
-   "forbidden": [
-    "audio",
-    "dmrrf"
+   "forbidden": [],
+   "by_field_name_only": [
+    "audio at core/radio/spk_aux.c:32",
+    "audio at core/radio/spk_aux.c:62",
+    "audio at core/radio/spk_aux.c:73",
+    "audio at core/radio/spk_aux.c:79",
+    "dmrrf at platform/hrc7000/dmr_rfburst.c:216"
    ]
   },
   {
@@ -83,7 +94,8 @@
     "host",
     "start"
    ],
-   "forbidden": []
+   "forbidden": [],
+   "by_field_name_only": []
   },
   {
    "buffer": "region_slot",
@@ -97,7 +109,8 @@
    "tasks": [
     "start"
    ],
-   "forbidden": []
+   "forbidden": [],
+   "by_field_name_only": []
   },
   {
    "buffer": "buffer",
@@ -112,7 +125,8 @@
     "host",
     "start"
    ],
-   "forbidden": []
+   "forbidden": [],
+   "by_field_name_only": []
   },
   {
    "buffer": "req",
@@ -130,7 +144,8 @@
     "host",
     "start"
    ],
-   "forbidden": []
+   "forbidden": [],
+   "by_field_name_only": []
   },
   {
    "buffer": "ring",
@@ -147,7 +162,8 @@
     "radio",
     "start"
    ],
-   "forbidden": []
+   "forbidden": [],
+   "by_field_name_only": []
   },
   {
    "buffer": "snap_buf",
@@ -162,7 +178,8 @@
    "tasks": [
     "host"
    ],
-   "forbidden": []
+   "forbidden": [],
+   "by_field_name_only": []
   },
   {
    "buffer": "stk_buf",
@@ -176,7 +193,8 @@
     "host",
     "ui"
    ],
-   "forbidden": []
+   "forbidden": [],
+   "by_field_name_only": []
   },
   {
    "buffer": "dd_snap",
@@ -190,7 +208,8 @@
    "tasks": [
     "ui"
    ],
-   "forbidden": []
+   "forbidden": [],
+   "by_field_name_only": []
   }
  ]
 }

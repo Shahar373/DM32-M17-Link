@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 """SIMULATION. HD DATA, HD voice and standard M17 through the laboratory firmware's own C code, from IQ samples to what the radio's messenger and a
 computer on its serial port get. No radio, no timing, nothing is transmitted."""
+import os
 import zlib
 
 import numpy as np
@@ -14,7 +15,7 @@ from m17link_hd import rawif
 from m17link_hd import wire as W
 from radio import LIB, Radio, signal
 
-if not LIB.exists():
+if not LIB.exists() and not os.environ.get("M17LINK_REQUIRE_FW"):
     pytest.skip("run research/m17link-hd-voice-data/native/build.sh with a prepared RadioFoundry tree", allow_module_level=True)
 ME, PEER, OTHER = 0x00001E8C2D1A, 0x0000012F34AB, 0x000000000777
 
