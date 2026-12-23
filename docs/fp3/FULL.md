@@ -34,6 +34,16 @@ firmware/scripts/build_profiles.sh m17link-fp3-full          # prints the checks
 The commit's time is in the image, so equal commits give equal images and different commits do not. Two clean trees in different folders gave the same file.
 The script refuses the image if the transmit guard is missing, and refuses HD transmit code in any other profile.
 
+Checked on commit `705eac8` (BUILD):
+
+| Check | Result |
+|---|---|
+| Two builds, two folders | identical: `2776cb88486c82c300914af357b78c1fb024df47bce7e3a970f0b3a724b796c4` |
+| 32 older profiles and `m17link-fp3-base` against the checkpoint | all identical |
+| Every task's stack; stack gate | fits; passes |
+| Buffers in the modem SRAM ([list](data/modem_sram_full.json)) | 0 problems |
+| Preflight, release files only | as `m17link-lean`: only the network services that both leave out are missing |
+
 ## Features
 
 ✔ = tested. **SIM** is two complete radio cores of this image in one computer process, talking to each other (`tests/fp3/test_two_radios.py`). It includes RadioFoundry's state machine, message slot, M17 engine and our

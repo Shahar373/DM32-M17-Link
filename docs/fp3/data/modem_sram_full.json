@@ -1,0 +1,219 @@
+{
+ "label": "BUILD",
+ "profile": "m17link-fp3-full",
+ "bytes": 11200,
+ "of": 12128,
+ "place_right": true,
+ "problems": 0,
+ "read_by_hand": {
+  "core/radio/spk_aux.c:32": "aux->power: the auxiliary speaker of the MD-380 family; no DM-32 board file gives one",
+  "core/radio/spk_aux.c:62": "aux->power: the auxiliary speaker of the MD-380 family; no DM-32 board file gives one",
+  "core/radio/spk_aux.c:73": "aux->power: the auxiliary speaker of the MD-380 family; no DM-32 board file gives one",
+  "core/radio/spk_aux.c:79": "aux->power: the auxiliary speaker of the MD-380 family; no DM-32 board file gives one",
+  "platform/hrc7000/dmr_rfburst.c:216": "board->off: burst_off in boards/dm32/radio_dm32.c, which touches the RF chips only",
+  "platform/hrc7000/vocoder.c:168": "enc, dec: the stock AMBE codec's own code, at an address read from its slot (stack_check_edges.txt: file ... @hrc_codec). The checker follows integers of the same name into the menus",
+  "platform/hrc7000/vocoder.c:192": "enc, dec: the stock AMBE codec's own code, at an address read from its slot (stack_check_edges.txt: file ... @hrc_codec). The checker follows integers of the same name into the menus"
+ },
+ "buffers": [
+  {
+   "buffer": "picks",
+   "address": "0x18004f90",
+   "bytes": 432,
+   "aligned": true,
+   "functions": [
+    "ui_menus.c:pick_add",
+    "ui_menus.c:picker_context",
+    "ui_menus.c:picker_item",
+    "ui_menus.c:picker_select",
+    "ui_menus.c:picker_target"
+   ],
+   "tasks": [
+    "host",
+    "start",
+    "ui"
+   ],
+   "forbidden": [],
+   "by_field_name_only": [
+    "audio at core/radio/spk_aux.c:32",
+    "audio at core/radio/spk_aux.c:62",
+    "audio at core/radio/spk_aux.c:73",
+    "audio at core/radio/spk_aux.c:79",
+    "audio at platform/hrc7000/vocoder.c:192",
+    "dmrrf at platform/hrc7000/dmr_rfburst.c:216"
+   ]
+  },
+  {
+   "buffer": "key_label",
+   "address": "0x18005140",
+   "bytes": 360,
+   "aligned": true,
+   "functions": [
+    "ui_menus.c:group_item",
+    "ui_menus.c:set_nth",
+    "ui_menus.c:ui_set_item_name"
+   ],
+   "tasks": [
+    "ui"
+   ],
+   "forbidden": [],
+   "by_field_name_only": []
+  },
+  {
+   "buffer": "scan_blk",
+   "address": "0x180052a8",
+   "bytes": 768,
+   "aligned": true,
+   "functions": [
+    "codeplug.c:codeplug_channel_names_each",
+    "codeplug.c:codeplug_contact_find_index",
+    "codeplug.c:codeplug_contacts_each"
+   ],
+   "tasks": [
+    "host",
+    "radio",
+    "start",
+    "ui"
+   ],
+   "forbidden": [],
+   "by_field_name_only": [
+    "audio at core/radio/spk_aux.c:32",
+    "audio at core/radio/spk_aux.c:62",
+    "audio at core/radio/spk_aux.c:73",
+    "audio at core/radio/spk_aux.c:79",
+    "audio at platform/hrc7000/vocoder.c:192",
+    "dmrrf at platform/hrc7000/dmr_rfburst.c:216"
+   ]
+  },
+  {
+   "buffer": "slot_buf",
+   "address": "0x180055a8",
+   "bytes": 256,
+   "aligned": true,
+   "functions": [
+    "settings.c:get32",
+    "settings.c:read_slot",
+    "settings.c:settings_init"
+   ],
+   "tasks": [
+    "host",
+    "start"
+   ],
+   "forbidden": [],
+   "by_field_name_only": []
+  },
+  {
+   "buffer": "region_slot",
+   "address": "0x180056a8",
+   "bytes": 256,
+   "aligned": true,
+   "functions": [
+    "storage.c:mark",
+    "storage.c:storage_init"
+   ],
+   "tasks": [
+    "start"
+   ],
+   "forbidden": [],
+   "by_field_name_only": []
+  },
+  {
+   "buffer": "buffer",
+   "address": "0x180057a8",
+   "bytes": 4096,
+   "aligned": true,
+   "functions": [
+    "storage.c:replay",
+    "storage.c:storage_buffer_acquire"
+   ],
+   "tasks": [
+    "host",
+    "start"
+   ],
+   "forbidden": [],
+   "by_field_name_only": []
+  },
+  {
+   "buffer": "req",
+   "address": "0x180067a8",
+   "bytes": 2048,
+   "aligned": true,
+   "functions": [
+    "cps_openfw.c:ack",
+    "cps_openfw.c:cps_feed",
+    "cps_openfw.c:cps_init",
+    "cps_openfw.c:handle",
+    "cps_openfw.c:process"
+   ],
+   "tasks": [
+    "host",
+    "start"
+   ],
+   "forbidden": [],
+   "by_field_name_only": []
+  },
+  {
+   "buffer": "ring",
+   "address": "0x18006fa8",
+   "bytes": 2048,
+   "aligned": true,
+   "functions": [
+    "dlog.c:dlog",
+    "dlog.c:dlog_read"
+   ],
+   "tasks": [
+    "host",
+    "input",
+    "radio",
+    "start"
+   ],
+   "forbidden": [],
+   "by_field_name_only": []
+  },
+  {
+   "buffer": "snap_buf",
+   "address": "0x180077a8",
+   "bytes": 308,
+   "aligned": true,
+   "functions": [
+    "m17link_devdiag_rf.c:m17link_devdiag_audio_view",
+    "m17link_devdiag_rf.c:m17link_devdiag_err_view",
+    "m17link_devdiag_rf.c:m17link_devdiag_view"
+   ],
+   "tasks": [
+    "host"
+   ],
+   "forbidden": [],
+   "by_field_name_only": []
+  },
+  {
+   "buffer": "stk_buf",
+   "address": "0x180078dc",
+   "bytes": 320,
+   "aligned": true,
+   "functions": [
+    "m17link_devdiag_rf.c:take"
+   ],
+   "tasks": [
+    "host",
+    "ui"
+   ],
+   "forbidden": [],
+   "by_field_name_only": []
+  },
+  {
+   "buffer": "dd_snap",
+   "address": "0x18007a1c",
+   "bytes": 308,
+   "aligned": true,
+   "functions": [
+    "m17link_devdiag_ui.c:dd_count",
+    "m17link_devdiag_ui.c:dd_item"
+   ],
+   "tasks": [
+    "ui"
+   ],
+   "forbidden": [],
+   "by_field_name_only": []
+  }
+ ]
+}
