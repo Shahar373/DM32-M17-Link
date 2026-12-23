@@ -2,7 +2,7 @@
 # HDRAW version 1: raw frames between a computer and a radio
 
 **The receiving half is implemented in the laboratory image `m17link-fp3-hd-lab` ([HD_LAB](../fp3/HD_LAB.md); SIMULATION, never run on a radio). The sending half is PROPOSED and only simulated.**
-That image answers TX_BEGIN, TX_DATA and TX_COMMIT with state 4 (refused), reason 6 (disabled in this build). Reference: `hddata/m17link_hd/rawif.py` (`RawReceiver` and `RawHost`
+**The sending half as the RC1 candidate `m17link-fp3-full` implements it, and all additions since: [HOST_CONTRACT](../fp3/HOST_CONTRACT.md), which wins where the two pages differ.** The laboratory image answers TX_BEGIN, TX_DATA and TX_COMMIT with state 4 (refused), reason 6 (disabled in this build). Reference: `hddata/m17link_hd/rawif.py` (`RawReceiver` and `RawHost`
 are the computer, `SimRadio` is the behaviour asked of a full radio) and `sim.ListenRadio` (a radio that only receives), tested in `tests/hddata/test_rawif.py` and `test_rxsession.py`. Golden messages are in `hddata/vectors/hddata_v1.json`.
 
 The radio modulates, demodulates and finds sync words. Coding, repeats and storage stay on the computer, so the protocol can change without new firmware.
