@@ -86,6 +86,7 @@ class Dm32SerialBackend(RadioBackend):
         self._role_err = ""
         self._role_soft_since: float | None = None
         self._rx_seen: dict[tuple[str, int], float] = {}      # receipts handed to the message table (live or recovered)
+        self._to_all: dict[tuple[str, int], float] = {}
         self._seen_in: dict[tuple[str, int], float] = {}      # (peer, wire id) of a text already presented: one route only
         self._role_task: asyncio.Task | None = None
         self.device = {"rec": None, "wall": 0.0, "error": "", "supported": None, "polls": 0, "errors": 0, "refused": 0, "next": 0.0}
@@ -623,6 +624,8 @@ class Dm32SerialBackend(RadioBackend):
         if d.get("type") == 2:
             self._on_vd_location(d)                  # a position needs no host role: it is received like any broadcast
             return
+        if d["broadcast"] and not d.get("dup"):                           # the SDK's message object, which follows, does not say whom it was sent to
+            self._to_all[(str(d["peer"]).upper(), int(d["id"] or 0))] = time.monotonic()
         if not self._gateway_role() or d.get("type") != 1 or not d.get("text"):     # V.TEXT == 1 (statuses are not delivered)
             return
         own = self.cfg.gateway.callsign
@@ -758,7 +761,11 @@ class Dm32SerialBackend(RadioBackend):
         if hm.wire_id and hm.via != "sms" and (str(hm.peer).upper(), int(hm.wire_id)) in self._seen_in:
             self.role_counters["dup_route"] += 1     # G-5b: the role changed between the two routes; the text was presented already
             return
-        f = RxFrame("text", hm.peer, self.cfg.gateway.callsign, text=hm.text, vd_id=hm.wire_id or None,
+        now = time.monotonic()
+        self._to_all = {k: t for k, t in self._to_all.items() if now - t < 30.0}
+        to_all = bool(getattr(self.adapter.m, "text_to_all", False)) if hm.via == "sms" else \
+            self._to_all.pop((str(hm.peer).upper(), int(hm.wire_id or 0)), None) is not None
+        f = RxFrame("text", hm.peer, "@ALL" if to_all else self.cfg.gateway.callsign, text=hm.text, vd_id=hm.wire_id or None,
                     signal=SignalReport(), rx_time=hm.created or time.time(), raw_id=f"dm32:{hm.local}",
                     simulated=self.device_simulated)
         if self._loop and not self._loop.is_closed():

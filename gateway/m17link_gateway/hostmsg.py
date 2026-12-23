@@ -213,8 +213,15 @@ class HostMessenger(Messenger):
                 self.last_error = f"position receiver: {type(e).__name__}: {e}"
         if self._rc23_packet(ev, level):
             return
+        # whom a plain M17 text was sent to: the SDK's message object does not keep it, and it is announced during this call
+        if type(ev).__name__ == "RxPacket":
+            try:
+                self.text_to_all = self._lsf_addrs(ev.lsf)[1] == V.BROADCAST
+            except Exception:  # noqa: BLE001 - observation must never break reception
+                self.text_to_all = False
         super()._on_event(ev)
 
+    text_to_all = False
     rc23_count = 0
 
     def _rc23_packet(self, ev, level: dict) -> bool:  # noqa: ANN001
