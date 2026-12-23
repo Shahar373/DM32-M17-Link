@@ -2,15 +2,16 @@
 # SPDX-License-Identifier: MIT
 # Build the FP3 candidate that candidate.json names, twice from fresh trees, and pack it when its hash is recorded. On the owner's
 # own Linux computer or WSL. Files only: nothing here connects to a radio. The result is private (docs/fp3-kit/PACKAGING.md).
-#   tools/fp3-kit/build_candidate.sh OUTPUT_DIR     needs fetch_radiofoundry.sh and fetch_toolchain.sh first; OUTPUT_DIR must not exist
+#   tools/fp3-kit/build_candidate.sh rx-only|bidirectional OUTPUT_DIR     needs fetch_radiofoundry.sh and fetch_toolchain.sh first; OUTPUT_DIR must not exist
 set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 K=$ROOT/tools/fp3-kit
 W=${M17LINK_FW_WORK:-$ROOT/firmware/_work}
-[ $# -eq 1 ] || { echo "usage: $0 OUTPUT_DIR" >&2; exit 2; }
-field() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]] or "")' "$K/candidate.json" "$1"; }
+[ $# -eq 2 ] || { echo "usage: $0 rx-only|bidirectional OUTPUT_DIR" >&2; exit 2; }
+KIND=$1; shift
+field() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]][sys.argv[3]] or "")' "$K/candidate.json" "$KIND" "$1"; }
 SRC=$(field source_commit); P=$(field profile)
-[ -n "$SRC" ] && [ -n "$P" ] || { echo "candidate.json names no commit and profile: there is no FP3 candidate yet" >&2; exit 1; }
+[ -n "$SRC" ] && [ -n "$P" ] || { echo "candidate.json names no commit and profile: there is no $KIND candidate yet" >&2; exit 1; }
 [ ! -e "$1" ] || { echo "$1 exists: give a new folder" >&2; exit 1; }
 [ -z "$(git -C "$ROOT" status --porcelain)" ] || { echo "the repository has local changes" >&2; exit 1; }
 git -C "$ROOT" cat-file -e "$SRC^{commit}" || { echo "commit $SRC is not in this clone: fetch it" >&2; exit 1; }
@@ -25,6 +26,6 @@ if [ -z "$(field image_sha256)" ]; then
 	exit 0
 fi
 grep "RAM:" "$OUT/fw/build1.log" | tail -1 > "$OUT/fw/ram.txt"         # the last profile built is the candidate's
-python3 "$K/make_fp3_kit.py" --source "$OUT/source" --build1 "$OUT/fw/1/$B-$P" --build2 "$OUT/fw/2/$B-$P" \
+python3 "$K/make_fp3_kit.py" "$KIND" --source "$OUT/source" --build1 "$OUT/fw/1/$B-$P" --build2 "$OUT/fw/2/$B-$P" \
 	--lean-dir "$OUT/fw/1/$B-m17link-lean" --stack1 "$OUT/fw/stack.txt" --build-log "$OUT/fw/ram.txt" --rf-repo "$OUT/fw/1/pr" \
-	--toolchain "$("$W/toolchain/opt/csky-elf/bin/csky-elf-gcc" --version | head -1)" --out "$OUT/M17Link-FP3-Kit.zip"
+	--toolchain "$("$W/toolchain/opt/csky-elf/bin/csky-elf-gcc" --version | head -1)" --out "$OUT/M17Link-FP3-$KIND-Kit.zip"

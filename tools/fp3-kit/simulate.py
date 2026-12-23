@@ -66,12 +66,17 @@ def sha(b):
 class World:
     """a copy of the kit, two folders like the owner's, and what each radio's two flashes hold"""
 
-    def __init__(self, kit_zip, out, rf, b="nrf-049"):
+    def __init__(self, kit_zip, out, rf, b="nrf-049", second=None):
+        """second: the kit of the other firmware kind; use() changes between them"""
         self.out = pathlib.Path(out).resolve()
         self.out.mkdir(parents=True)
-        with zipfile.ZipFile(kit_zip) as z:
-            z.extractall(self.out)
-            self.kit = self.out / z.namelist()[0].split("/")[0]
+        self.kits = []
+        for x in (kit_zip, second):
+            if x:
+                with zipfile.ZipFile(x) as z:
+                    z.extractall(self.out)
+                    self.kits.append(self.out / z.namelist()[0].split("/")[0])
+        self.kit = self.kits[0]
         self.r = random.Random(3)
         sys.dont_write_bytecode = True
         path, mods = list(sys.path), {k: v for k, v in sys.modules.items() if k == "codecmap" or k.split(".")[0] in ("rfoundry", "rfoundryboards")}
@@ -99,7 +104,8 @@ class World:
         self.sim_tool = t.replace(a, 'bytes.fromhex(_ids[mem])').replace(main, CABLE + "\n\n" + main).encode()
         self.new[rel["install_tools"]["stubtool_sha256"]], self.new[rel["install_tools"]["front_end_sha256"]] = sha(self.sim_tool), sha(FRONT.encode())
         self.new["TABLES_HEAD_CRC = 0x11475389"] = "TABLES_HEAD_CRC = 0x%08X" % __import__("zlib").crc32(self.tables[:64])
-        self.substitute()
+        for self.kit in reversed(self.kits):
+            self.substitute()
         boot, self.kinds = self.r.randbytes(APP), {"A": "nrf-049", "B": b}
         for name, kind in self.kinds.items():
             self.radio(name, kind, boot, apps[kind], rf)
@@ -152,6 +158,9 @@ class World:
         s.write_text("".join(f"{sha(p.read_bytes())}  {p.relative_to(self.kit).as_posix()}\n" for p in sorted(self.kit.rglob("*"))
                              if p.is_file() and p != s and p.relative_to(self.kit).parts[0] != "work" and "__pycache__" not in p.parts), encoding="utf-8", newline="\n")
 
+    def use(self, n):
+        self.kit = self.kits[n]
+
     def root(self, name):
         return self.out / {"A": "dm32", "B": "dm32-b"}[name]
 
@@ -202,10 +211,11 @@ class World:
         p.write_bytes(b[:APP] + image + b"\xff" * (end - APP - len(image)) + b[end:])
 
     def merged(self, name):
-        return next((self.root(name) / "fp3").glob("*MERGED*.bin"))
+        rel = json.loads((self.kit / "BUILD_MANIFEST.json").read_text(encoding="utf-8"))["release"]
+        return self.root(name) / "fp3" / rel["merged"].replace("{radio}", name)
 
 
-def procedure(w, say=print):
+def procedure(w, say=print, radios="BA"):
     """Both radios from the first read to the way back. Returns the number of steps without the expected result."""
     bad = 0
 
@@ -236,7 +246,9 @@ def procedure(w, say=print):
         step("radio B: rehearse", sim, w.run("rehearse", "B"))
         step("radio B: ready is refused", "FP3 is NOT approved for DM32.NRFB.01.050", w.run("ready", "B"), 1)
         return bad
-    for n in "BA" if ok else "":
+    if not ok:
+        return bad
+    for n in radios:
         step(f"radio {n}: prepare", sim, w.run("prepare", n))
         step(f"radio {n}: rehearse", sim, w.run("rehearse", n))
         step(f"radio {n}: ready", sim, w.run("ready", n))
@@ -246,6 +258,19 @@ def procedure(w, say=print):
         step(f"radio {n}: SIMULATED install", "verified by CRC", w.write(n, w.merged(n)))
         step(f"radio {n}: read after", "READ DONE", w.read(n, "after", *full))
         step(f"radio {n}: read-back check", sim, w.run("readback", n))
+        if len(w.kits) > 1:                 # the other firmware kind over this one, and back to this one
+            first = w.merged(n)
+            w.use(1)
+            step(f"radio {n}, other kind: prepare", sim, w.run("prepare", n))
+            step(f"radio {n}, other kind: read now", "READ DONE", w.read(n, "now"))
+            step(f"radio {n}, other kind: connected knows what it holds", f"exactly {first.name}: the way back to it is ready", w.run("connected", n))
+            step(f"radio {n}, other kind: SIMULATED install", "verified by CRC", w.write(n, w.merged(n)))
+            step(f"radio {n}, other kind: read after", "READ DONE", w.read(n, "after"))
+            step(f"radio {n}, other kind: read-back check", sim, w.run("readback", n))
+            step(f"radio {n}: SIMULATED return to the first kind (R4)", "verified by CRC", w.write(n, first))
+            step(f"radio {n}: read", "READ DONE", w.read(n, "restored"))
+            step(f"radio {n}: the first kind is back", sim, w.run("restored", n, "--to", "fp3", "--file", first))
+            w.use(0)
         if n == "A":
             step("radio A: SIMULATED return to FP2 (R2)", "verified by CRC", w.write(n, w.root(n) / "m17link/M17Link-FP2_codec.bin"))
             step("radio A: read", "READ DONE", w.read(n, "restored"))
@@ -262,9 +287,11 @@ if __name__ == "__main__":
     ap.add_argument("out")
     ap.add_argument("--rf-repo", required=True)
     ap.add_argument("--radio-b", choices=sorted(KINDS), default="nrf-049", help="what the new radio turns out to be")
+    ap.add_argument("--second", help="kit of the other firmware kind: installed over the first one, and back")
+    ap.add_argument("--radios", choices=("BA", "B", "A"), default="BA")
     a = ap.parse_args()
     for s in (sys.stdout, sys.stderr):
         s.reconfigure(errors="backslashreplace")
-    n = procedure(World(a.kit, a.out, a.rf_repo, a.radio_b))
+    n = procedure(World(a.kit, a.out, a.rf_repo, a.radio_b, a.second), radios=a.radios)
     print(f"\n{'FAILED: %d step(s)' % n if n else 'every step as expected'} (SIMULATION, SYNTHETIC files; no radio)")
     sys.exit(n != 0)

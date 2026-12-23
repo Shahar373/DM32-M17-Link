@@ -47,6 +47,7 @@ def _load(path, name):
 
 f2 = _load(os.path.join(KIT, "fp2_kit.py"), "fp2_kit")
 REL, say, check, die, need, read, sha = f2.REL, f2.say, f2.check, f2.die, f2.need, f2.read, f2.sha
+f2.PREFLIGHT = os.path.join(KIT, "fp3_preflight.py")           # all of the preflight's checks, and the firmware kind this kit is meant to hold
 APP_BASE, SLOT_OFF, PROGMEM, SECTOR = f2.APP_BASE, f2.SLOT_OFF, f2.PROGMEM, f2.SECTOR
 DATAFLASH = 16 << 20
 CAL_FIRST, CAL_END, CAL_ID = 0x1000, 0xC9000, 2             # RadioFoundry's rule (drivers/cal/baofeng): the page whose last byte is 2
@@ -63,13 +64,17 @@ def approved(man):
     """an approved FP3 candidate: the packer writes this only for a build that passed every gate (candidate.json)"""
     c = REL.get("candidate") or {}
     v = c.get("verification") or {}
-    return man.get("label") == "PRIVATE" and c.get("state") == "APPROVED" and bool(v) and all(x.get("result") == "PASS" for x in v.values())
+    return man.get("label") == "PRIVATE" and c.get("state") == "APPROVED" and bool(v) and not c.get("undefined") and all(x.get("result") == "PASS" for x in v.values())
 
 
 def holds(man):
     if man.get("label") != "PRIVATE":
         return "a FIXTURE: made-up bytes, not firmware"
     return "an APPROVED candidate" if approved(man) else "an UNVERIFIED build: not approved for any radio"
+
+
+def kind():
+    return f"{REL['firmware_kind'].upper()} firmware ({REL['kind_title']})"
 
 
 def finish(ok, r, man, good, bad):
@@ -434,7 +439,7 @@ def kit_ok(quiet=True):
     ok, man = f2.verify_kit(quiet=quiet)
     if not ok:
         die("the kit failed its own integrity check (run: FP3.bat verify)", 1)
-    say("INFO", "this kit holds " + holds(man))
+    say("INFO", f"this kit holds {holds(man)}; {kind()}")
     return man
 
 
@@ -443,7 +448,9 @@ def cmd_verify(a):
     ok, man = f2.verify_kit()
     c = REL.get("candidate") or {}
     if man:
-        print(f"\nThis kit holds {holds(man)}\n  firmware {man['source']['commit']}, profile {man['profile']}, RadioFoundry {man['radiofoundry']['commit'][:8]}")
+        print(f"\nThis kit holds {holds(man)}\n  {kind()}\n  firmware {man['source']['commit']}, profile {man['profile']}, RadioFoundry {man['radiofoundry']['commit'][:8]}")
+        for x in c.get("undefined") or []:
+            print(f"  not defined yet: {x}")
         for k, v in (c.get("verification") or {}).items():
             print(f"  {k}: {v.get('result') or 'NOT DONE'}")
     return f2.result(ok, "KIT PASS" + ("" if approved(man) else " - the files are whole. NOT INSTALLATION-READY"), "KIT FAIL - do not use this kit")
@@ -542,7 +549,7 @@ def cmd_prepare(a):
     if sf:
         ok &= check(codec_tool().slot_bytes(*codec_tool().extract(read(sf), board="dm32")) == m[SLOT_OFF:], f"{os.path.basename(sf)} gives the same codec")
     if ok and not os.path.isfile(r.merged + ".json"):
-        new_file(r.merged + ".json", dump_json({"kind": "MERGED: the file that is written to this radio, private", "radio": r.name, "sha256": sha(m), "bytes": len(m),
+        new_file(r.merged + ".json", dump_json({"kind": "MERGED: the file that is written to this radio, private", "radio": r.name, "firmware_kind": REL["firmware_kind"], "sha256": sha(m), "bytes": len(m),
                                                 "application_sha256": man["image"]["sha256"], "codec": dev["stock_codec"], "calibration_sha256": dev["calibration_sha256"], "holds": holds(man)}))
     return finish(ok, r, man, "PREPARED - this is not an install approval", "PREPARE FAIL - do not use the file")
 
@@ -551,6 +558,18 @@ def binding(r, dev, m):
     """the merged image was made for this very radio"""
     j = json.loads(read(need(r.merged + ".json", "record of the merged image")).decode("utf-8"))
     return check(j["radio"] == r.name and j["sha256"] == sha(m) and j["calibration_sha256"] == dev["calibration_sha256"], f"the merged image was made for radio {r.name}, and is unchanged")
+
+
+def other_fp3(r):
+    """merged images that another FP3 kit (the other firmware kind, or an earlier one) made for this radio: [(path, bytes, record)]"""
+    cal, out = sha(read(r.p("backup", "cal_page.bin"))), []
+    for p in sorted(glob.glob(os.path.join(glob.escape(r.p("fp3")), "*-MERGED-RADIO-*.bin"))):
+        if os.path.normcase(p) == os.path.normcase(r.merged) or not os.path.isfile(p + ".json"):
+            continue
+        j, m = json.loads(read(p + ".json").decode("utf-8")), read(p)
+        if j["radio"] == r.name and j["sha256"] == sha(m) and j["calibration_sha256"] == cal:
+            out.append((p, m, j))
+    return out
 
 
 def files_ready(r, o, man, now=None):
@@ -614,6 +633,10 @@ def cmd_connected(a):
         p = read(r.previous) if os.path.isfile(r.previous) else None
         if check(p is not None and now[APP_BASE:APP_BASE + len(p)] == p, f"your {prev['name']} merged image is exactly what the radio holds: the way back to it is ready"):
             what = f"{prev['name']}, commit {prev['commit'][:7]}"
+    else:
+        p, _, j = next((x for x in other_fp3(r) if now[APP_BASE:APP_BASE + len(x[1])] == x[1]), (None, None, None))
+        if p:
+            what = f"{j['firmware_kind'].upper()} FP3, exactly {os.path.basename(p)}: the way back to it is ready"
     ok &= check(what is not None, f"the radio holds {what or 'something this kit does not know: stop and ask'}")
     if ok:
         ok, _, _, m = files_ready(r, o, man, now)
@@ -621,7 +644,7 @@ def cmd_connected(a):
         t = r.p("DM32-Trunking", "tools", "dm32-stubtool.py")
         print("\nThe operator's own command, to run by hand after the approval in INSTALL_HE.md (this kit does not run it):\n  "
               + subprocess.list2cmdline(["py", t, "--upstream", r.p("RadioFoundry"), a.port or "COMx", "--board", "dm32", "--slow-cable", "--baud", "off", "--write-app", r.merged])
-              + f"\n  file SHA-256 {sha(m)}")
+              + f"\n  file SHA-256 {sha(m)}\n  {kind()}" + (". It CAN TRANSMIT: the install approval must say so" if REL["can_transmit"] else ""))
     return finish(ok, r, man, f"CONNECTED GO - radio {r.name} and its files pass. The install needs the operator's approval", "NO-GO - do not install")
 
 
@@ -686,6 +709,12 @@ def cmd_restored(a):
         p = read(need(r.previous, f"{prev['name']} merged image"))
         ok &= check(sha(p[:prev["bytes"]]) == prev["sha256"], f"the {prev['name']} image is the one of commit {prev['commit'][:7]}")
         want, what = f2.installed(pm[:APP_BASE] + got[APP_BASE:], p), f"{prev['name']}'s merged image"
+    if a.to == "fp3":
+        j, p = None, os.path.abspath(need(a.file or die("say which one: --file " + r.p("fp3", "...-MERGED-RADIO-" + r.name + ".bin")), "the earlier FP3 merged image"))
+        m, j = next(((m, j) for q, m, j in other_fp3(r) if os.path.normcase(q) == os.path.normcase(p)), (None, None))
+        if not check(m is not None, "it is an FP3 image made for this radio, unchanged"):
+            return f2.result(False, "", "RESTORE FAIL - follow ROLLBACK_HE.md")
+        want, what = f2.installed(pm[:APP_BASE] + got[APP_BASE:], m), f"{os.path.basename(p)} ({j['firmware_kind']})"
     if not check(got == want, f"the whole program flash equals {what}"):
         differ(got, want)
         ok = False
@@ -719,7 +748,8 @@ def main(argv=None):
             p.add_argument("--run", action="store_true", help="start the read; without it the command is only printed")
             p.add_argument("--data-flash", action="store_true", help="now/after: read the whole data flash, not only the calibration page")
         if name == "restored":
-            p.add_argument("--to", choices=("stock", "previous"), default="stock")
+            p.add_argument("--to", choices=("stock", "previous", "fp3"), default="stock", help="stock; previous = FP2; fp3 = the FP3 image it held before, with --file")
+            p.add_argument("--file")
     a = ap.parse_args(argv)
     return a.fn(a)
 

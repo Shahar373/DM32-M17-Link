@@ -237,7 +237,7 @@ def test_read_is_read_only_and_confirmed(w):
 
 def test_classify(w, tmp_path):
     app = next(w.kit.glob("*APP-ONLY.bin"))
-    cases = {app: "APPLICATION-ONLY IMAGE: FP3-FIXTURE", w.merged("A"): "MERGED IMAGE: FP3-FIXTURE", w.root("A") / "m17link/M17Link-FP2_codec.bin": "MERGED IMAGE: FP2,",
+    cases = {app: "APPLICATION-ONLY IMAGE: FP3-RX-FIXTURE", w.merged("A"): "MERGED IMAGE: FP3-RX-FIXTURE", w.root("A") / "m17link/M17Link-FP2_codec.bin": "MERGED IMAGE: FP2,",
              w.flash("A"): "PROGRAM-FLASH READ: of a radio with a RadioFoundry image", w.flash("B", "q128"): "DATA-FLASH READ: calibration page at 0x0B3000",
              w.root("A") / "backup/cal_page.bin": "CALIBRATION PAGE", w.root("A") / "stock/DM32_NRF_049_20251017.bin": "STOCK FILE", w.root("A") / "fw/app_from_dump.bin": "STOCK APPLICATION AREA"}
     for p, text in cases.items():
@@ -247,6 +247,15 @@ def test_classify(w, tmp_path):
     b = w.merged("A").read_bytes()
     bad.write_bytes(b[:0xDC000 + 300] + b"\0" + b[0xDC000 + 301:])
     assert "codec slot is DAMAGED" in w.run("classify", None, "--file", bad)[1]
+
+
+def test_return_to_an_fp3_image_that_is_not_this_radios(w):
+    p = w.root("B") / "fp3/M17Link-FP3-TRX-FIXTURE-MERGED-RADIO-B.bin"
+    p.write_bytes(w.merged("A").read_bytes())       # radio A's file, called B's, with radio A's record
+    rec = json.loads((w.root("A") / "fp3" / (w.merged("A").name + ".json")).read_text(encoding="utf-8"))
+    p.with_name(p.name + ".json").write_text(json.dumps(rec), encoding="utf-8")
+    assert w.read("B", "restored")[0] == 0
+    fails(w.run("restored", "B", "--to", "fp3", "--file", p), "[FAIL] it is an FP3 image made for this radio, unchanged")
 
 
 def test_a_changed_kit_file_stops_everything(w):
@@ -288,6 +297,11 @@ def test_what_only_an_approved_candidate_may_do(w):
         for state, ver in (("UNVERIFIED", ok), ("APPROVED", {}), ("APPROVED", {"a": {"result": None}})):
             as_(state, ver)
             fails(w.run("prepare", "B"), "UNVERIFIED")
+        as_("APPROVED", ok)
+        m["release"]["candidate"]["undefined"] = ["HD LIVE transmission"]       # passed everything, but a part of its kind was never defined
+        man_p.write_text(json.dumps(m), encoding="utf-8")
+        w.seal()
+        fails(w.run("prepare", "B"), "UNVERIFIED")
         as_("APPROVED", ok)
         rc, out = w.run("prepare", "B")
         assert rc == 0 and "RESULT: PREPARED" in out, out

@@ -14,21 +14,37 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 C = json.loads((ROOT / "tools/fp3-kit/candidate.json").read_text(encoding="utf-8"))
 
 
-def full(**change):
+RX, TRX = C["rx-only"], C["bidirectional"]
+
+
+def full(cap="rx-only", **change):
+    C = {"rx-only": RX, "bidirectional": TRX}[cap]
     head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
     c = dict(json.loads(json.dumps(C)), state="APPROVED", source_branch="integration/fp3-x", source_commit=head, profile="m17link-fp3-rc1", image_sha256="1" * 64, image_bytes=1,
-             must_contain={"fp21": head, "hd_lab": head, "gateway": head}, approved_by_operator="2026-12-31",
+             must_contain={k: head for k in C["must_contain"]}, approved_by_operator="2026-12-31",
              verification={k: {"result": "PASS", "evidence": "x"} for k in C["verification"]})
     return dict(c, **change)
 
 
-def test_the_record_in_the_repository_is_honest():
+@pytest.mark.parametrize("cap", ["rx-only", "bidirectional"])
+def test_the_record_in_the_repository_is_honest(cap):
     """While no final firmware exists the record says so. A later candidate must be complete."""
-    if C["state"] == "PENDING":
+    c = C[cap]
+    if c["state"] == "PENDING":
         with pytest.raises(SystemExit, match="no final FP3 firmware"):
-            mk.gate(C)
+            mk.gate(c, cap)
     else:
-        assert not mk.missing(C) and (C["state"] == "BUILT" or not mk.unapproved(C))
+        assert not mk.missing(c, cap) and (c["state"] == "BUILT" or not mk.unapproved(c))
+
+
+def test_a_kind_that_is_not_defined_cannot_be_packed(monkeypatch):
+    """Everything recorded and approved, and still no kit while a part of the intended firmware has no definition to check it by."""
+    monkeypatch.setitem(mk.KINDS, "bidirectional", dict(mk.KINDS["bidirectional"], undefined=["HD LIVE transmission"]))
+    with pytest.raises(SystemExit, match="does not define yet: HD LIVE transmission"):
+        mk.gate(full("bidirectional"), "bidirectional")
+    monkeypatch.setitem(mk.KINDS, "bidirectional", dict(mk.KINDS["bidirectional"], undefined=[]))
+    assert mk.gate(full("bidirectional"), "bidirectional") == "APPROVED"
+    assert "bidirectional" in TRX["must_contain"] and "transmit_permission_and_emission_decision" in TRX["verification"]
 
 
 @pytest.mark.parametrize("change,text", [
@@ -39,12 +55,12 @@ def test_the_record_in_the_repository_is_honest():
     ({"verification": dict(full()["verification"], licence_decision_recorded={"result": "PASS", "evidence": None})}, "names no evidence")])
 def test_gate(change, text, capsys):
     with pytest.raises(SystemExit, match=text):
-        mk.gate(full(**change))
+        mk.gate(full(**change), "rx-only")
 
 
 def test_gate_passes_only_a_complete_record():
-    assert mk.gate(full()) == "APPROVED"
-    assert mk.gate(full(state="BUILT", approved_by_operator=None)) == "UNVERIFIED"
+    assert mk.gate(full(), "rx-only") == "APPROVED"
+    assert mk.gate(full(state="BUILT", approved_by_operator=None), "rx-only") == "UNVERIFIED"
 
 
 def test_a_build_of_one_branch_is_not_fp3():
@@ -56,26 +72,26 @@ def test_a_build_of_one_branch_is_not_fp3():
 
 def test_another_build_than_the_recorded_one(tmp_path):
     (tmp_path / "rfoundry_dm32.bin").write_bytes(b"\x80\xc0\x20\x70 another build")
-    (tmp_path / "c.json").write_text(json.dumps(full()), encoding="utf-8")
+    (tmp_path / "c.json").write_text(json.dumps({"rx-only": full()}), encoding="utf-8")
     with pytest.raises(SystemExit, match="is not the image in candidate.json"):
-        mk.main(["--candidate", str(tmp_path / "c.json"), "--rf-repo", "x", "--out", str(tmp_path / "o.zip"), "--source", str(ROOT), "--build1", str(tmp_path)])
+        mk.main(["rx-only", "--candidate", str(tmp_path / "c.json"), "--rf-repo", "x", "--out", str(tmp_path / "o.zip"), "--source", str(ROOT), "--build1", str(tmp_path)])
     assert not (tmp_path / "o.zip").exists()
 
 
 def test_the_fixture_kit(kit_zip):
     z = zipfile.ZipFile(kit_zip)
     names = [n.split("/", 1)[1] for n in z.namelist()]
-    assert {n.split("/")[0] for n in z.namelist()} == {"M17Link-FP3-FIXTURE-Kit"}
-    assert [n for n in names if n.endswith((".bin", ".elf", ".hex"))] == ["M17Link-FP3-FIXTURE-APP-ONLY.bin"]
-    assert {"FP3.ps1", "FP3.bat", "fp3_kit.py", "fp2_kit.py", "INSTALL_HE.md", "ROLLBACK_HE.md", "ACCEPTANCE_WORKBOOK_HE.xlsx"} <= set(names)
+    assert {n.split("/")[0] for n in z.namelist()} == {"M17Link-FP3-RX-FIXTURE-Kit"}
+    assert [n for n in names if n.endswith((".bin", ".elf", ".hex"))] == ["M17Link-FP3-RX-FIXTURE-APP-ONLY.bin"]
+    assert {"FP3.ps1", "FP3.bat", "fp3_kit.py", "fp2_kit.py", "fp3_preflight.py", "fp3_profiles.json", "INSTALL_HE.md", "ROLLBACK_HE.md", "ACCEPTANCE_WORKBOOK_HE.xlsx"} <= set(names)
     assert not [n for n in names if "stubtool" in n], "no flashing tool in the kit"
-    man = json.loads(z.read("M17Link-FP3-FIXTURE-Kit/BUILD_MANIFEST.json"))
+    man = json.loads(z.read("M17Link-FP3-RX-FIXTURE-Kit/BUILD_MANIFEST.json"))
     assert man["label"] == "SYNTHETIC" and man["release"]["candidate"]["state"] == "FIXTURE" and man["public_release"] is False
-    img = z.read("M17Link-FP3-FIXTURE-Kit/M17Link-FP3-FIXTURE-APP-ONLY.bin")
+    img = z.read("M17Link-FP3-RX-FIXTURE-Kit/M17Link-FP3-RX-FIXTURE-APP-ONLY.bin")
     assert img[4:13] == b"SYNTHETIC" and hashlib.sha256(img).hexdigest() not in {x["sha256"] for x in mk.known_images()}
     for n in ("fp3_kit.py", "fp2_kit.py"):
-        assert b"import serial" not in z.read("M17Link-FP3-FIXTURE-Kit/" + n)
-    ps = z.read("M17Link-FP3-FIXTURE-Kit/FP3.ps1")
+        assert b"import serial" not in z.read("M17Link-FP3-RX-FIXTURE-Kit/" + n)
+    ps = z.read("M17Link-FP3-RX-FIXTURE-Kit/FP3.ps1")
     ps.decode("ascii")                      # PowerShell 5.1 reads a file without a BOM in the ANSI code page
 
 

@@ -33,23 +33,27 @@ def source(t, profile, gen):
     return src, d["floors"][profile]
 
 
-def build(t, rel, gen):
+def build(t, rel, gen, want):
     """the packer's arguments for a made-up pair of builds"""
     sys.path.insert(0, str(ROOT / "tests" / "preview"))
     import rc1_kit_fixtures as fx
+    seed = SEED + (10 if want["can_transmit"] else 0)       # two kinds, two images
     src, floors = source(t, rel["profile"], gen)
     pin = next(x.split("=")[1].split()[0] for x in gen.rd(src, "firmware/upstream.lock").decode().splitlines() if x.startswith("RF_PR_SHA="))
     ident = f"{pin[:8]}-dirty  {gen.git('log', '-1', '--format=%ct', cwd=src)} fork Shahar373/DM32-M17-Link"
-    for n, seed, size in (("b1", SEED, SIZE), ("b2", SEED, SIZE), ("lean", SEED + 1, 180_000)):
+    for n, s, size in (("b1", seed, SIZE), ("b2", seed, SIZE), ("lean", SEED + 1, 180_000)):
         d = pathlib.Path(t) / n
-        fx.build_dir(d, seed, size, ident)
+        fx.build_dir(d, s, size, ident)
         if n == "lean":
             continue
         flags = {k: v for want, _ in rel["features"].values() for k, v in want.items()}
         (d / "flags").write_text((d / "flags").read_text(encoding="utf-8").strip() + f' -DM17LINK_PROFILE_NAME=\\"{rel["profile"]}\\" '
                                  + " ".join(f"-DCONFIG_{k}={v}" for k, v in flags.items()) + "\n", encoding="utf-8")
         m = d / "rfoundry_dm32.map"
-        m.write_text(m.read_text(encoding="utf-8") + "".join(f" .text.{s}\n                0x03014000       0x40 build/synthetic/x.o\n"
+        text = m.read_text(encoding="utf-8")
+        if not want["can_transmit"]:        # the board's transmit entry as the locked image has it, and no guard for a menu that cannot send
+            text = text.replace("0x29c build/synthetic/boards/dm32/radio_dm32.o", "0x4 build/synthetic/boards/dm32/radio_dm32.o").replace(" .text.m17link_tx_menu_hold\n", " .text.synthetic_0\n")
+        m.write_text(text + "".join(f" .text.{s}\n                0x03014000       0x40 build/synthetic/x.o\n"
                                                              for _, syms in rel["features"].values() for s in syms), encoding="utf-8")
     stack, log = os.path.join(t, "stack.txt"), os.path.join(t, "build.log")
     with open(stack, "w", encoding="utf-8") as f:

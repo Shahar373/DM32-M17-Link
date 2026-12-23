@@ -3,9 +3,9 @@
 
 # FP3 RC1: חזרה לאחור
 
-**חשוב לדעת:** הדרכים R1 ו-R2 תורגלו על מכשיר מדומה בלבד. R1 מעולם לא הורצה על מכשיר אמיתי.
+**חשוב לדעת:** הדרכים R1, ‏R2 ו-R4 תורגלו על מכשיר מדומה בלבד. R1 מעולם לא הורצה על מכשיר אמיתי.
 
-ה-boot ROM עונה לפני שהיישום עולה, ולכן גם קושחה פגומה לא אמורה לחסום את הכבל. ‏R1 ו-R2 לא כותבות ל-bootloader, לערוצים ולכיול.
+ה-boot ROM עונה לפני שהיישום עולה, ולכן גם קושחה פגומה לא אמורה לחסום את הכבל. ‏R1, ‏R2 ו-R4 לא כותבות ל-bootloader, לערוצים ולכיול.
 
 ## באיזו דרך לבחור
 
@@ -16,38 +16,31 @@
 | `READBACK FAIL` | לא להדליק רגיל. R1 |
 | `READBACK FAIL` עם המילה `BOOTLOADER` | **לעצור. לא לכתוב שום דבר**, ולשלוח את הפלט |
 | `READBACK FAIL` כי הכבל מחובר למכשיר האחר | לחבר את הנכון ולקרוא שוב |
+| המכשיר משדר בלי שביקשת | לנתק סוללה מיד. ‏R1, ולא מנסים שוב |
 | המכשיר לא עולה או מאתחל שוב ושוב | R1. ב-A אפשר גם R2 |
-| המכשיר עובד, אבל רוצים לחזור | A: ‏R2. ‏B: ‏R1 |
+| המכשיר עובד, אבל רוצים לחזור | A: ‏R2. ‏B: ‏R1. אחרי מעבר בין RX ל-TRX: ‏R4 |
 | ה-boot ROM לא עונה פעמיים ברצף | לעצור ולהחליף כבל |
 
-## R1: חזרה לקושחת המקור
+לכל מכשיר יש פרק משלו. **לא מעתיקים פקודה מהפרק של המכשיר השני.** לפני כל פקודה המכשיר כבוי. אחרי כל חזרה נדרש `RESTORE PASS`.
 
-**לכל מכשיר הקובץ שלו.** `app_from_dump.bin` נחתך מהגיבוי של אותו מכשיר. המכשיר כבוי לפני הפקודה.
+## מכשיר A (`C:\dm32`)
 
-מכשיר A:
+### A-R1: לקושחת המקור
 
 ```bash
 py C:\dm32\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32\fw\app_from_dump.bin
 ```
 
-מכשיר B:
+לכבות, לקרוא ולבדוק שכל זיכרון התוכנית זהה לגיבוי של A:
 
 ```bash
-py C:\dm32-b\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32-b\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32-b\fw\app_from_dump.bin
-```
-
-לכבות, לקרוא ולבדוק (כאן B):
-
-```bash
-.\FP3.bat read --radio B --what restored --port COM4 --run
+.\FP3.bat read --radio A --what restored --port COM4 --run
 ```
 ```bash
-.\FP3.bat restored --radio B
+.\FP3.bat restored --radio A
 ```
 
-נדרש `RESTORE PASS`: כל זיכרון התוכנית זהה לגיבוי, ודף הכיול לא השתנה.
-
-## R2: חזרה ל-FP2, מכשיר A בלבד
+### A-R2: ל-FP2
 
 ```bash
 py C:\dm32\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32\m17link\M17Link-FP2_codec.bin
@@ -59,9 +52,58 @@ py C:\dm32\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32\RadioFoundry 
 .\FP3.bat restored --radio A --to previous
 ```
 
-נדרש `RESTORE PASS`. ערוצים שנמחקו או שונו ב-FP3 **לא** חוזרים: אף כלי כאן לא כותב לזיכרון הנתונים. מחזירים אותם מהקובץ ששמרת ב-CPS.
+הקובץ הזה מכיל את ה-codec של A. **לא צורבים אותו ל-B.**
 
-הקובץ של FP2 מכיל את ה-codec של A. **לא צורבים אותו ל-B.**
+### A-R4: ל-FP3 שהייתה לפני כן
+
+רק אחרי מעבר בין RX ל-TRX. כאן חזרה מ-TRX ל-RX:
+
+```bash
+py C:\dm32\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32\fp3\M17Link-FP3-RX-MERGED-RADIO-A.bin
+```
+```bash
+.\FP3.bat read --radio A --what restored --port COM4 --run
+```
+```bash
+.\FP3.bat restored --radio A --to fp3 --file C:\dm32\fp3\M17Link-FP3-RX-MERGED-RADIO-A.bin
+```
+
+## מכשיר B (`C:\dm32-b`)
+
+ל-B אין FP2, ולכן אין לו R2.
+
+### B-R1: לקושחת המקור
+
+```bash
+py C:\dm32-b\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32-b\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32-b\fw\app_from_dump.bin
+```
+
+לכבות, לקרוא ולבדוק שכל זיכרון התוכנית זהה לגיבוי של B:
+
+```bash
+.\FP3.bat read --radio B --what restored --port COM4 --run
+```
+```bash
+.\FP3.bat restored --radio B
+```
+
+### B-R4: ל-FP3 שהייתה לפני כן
+
+```bash
+py C:\dm32-b\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32-b\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32-b\fp3\M17Link-FP3-RX-MERGED-RADIO-B.bin
+```
+```bash
+.\FP3.bat read --radio B --what restored --port COM4 --run
+```
+```bash
+.\FP3.bat restored --radio B --to fp3 --file C:\dm32-b\fp3\M17Link-FP3-RX-MERGED-RADIO-B.bin
+```
+
+## מה לא חוזר
+
+ערוצים והגדרות שנמחקו או שונו ב-FP3: אף כלי כאן לא כותב לזיכרון הנתונים. מחזירים אותם מהקובץ ששמרת ב-CPS.
+
+אחרי חזרה מ-RX לכל קושחה אחרת, **המכשיר יכול שוב לשדר**. עומס דמה נשאר מחובר.
 
 ## R3: מוצא אחרון
 

@@ -5,10 +5,10 @@ if ($PSVersionTable.PSVersion.Major -ne 5) { Write-Host "this is PowerShell $($P
 $dir = Join-Path $env:TEMP ('fp3 ' + [char]0x05E8 + [char]0x05D3 + [char]0x05D9 + [char]0x05D5)
 New-Item -ItemType Directory -Force $dir | Out-Null
 $zip = Join-Path $env:TEMP 'fp3-fixture.zip'
-python tools\fp3-kit\make_fp3_kit.py --fixture --rf-repo firmware\_work\pr --out $zip
+python tools\fp3-kit\make_fp3_kit.py bidirectional --fixture --rf-repo firmware\_work\pr --out $zip
 if ($LASTEXITCODE) { exit 1 }
 Expand-Archive -LiteralPath $zip -DestinationPath $dir -Force
-$kit = Join-Path $dir 'M17Link-FP3-FIXTURE-Kit'
+$kit = Join-Path $dir 'M17Link-FP3-TRX-FIXTURE-Kit'
 $script:bad = 0
 
 function Expect([string]$name, [int]$code, [string]$text, [scriptblock]$run) {
@@ -20,7 +20,7 @@ function Expect([string]$name, [int]$code, [string]$text, [scriptblock]$run) {
 Expect 'FP3.bat verify' 0 'NOT INSTALLATION-READY' { & "$kit\FP3.bat" verify }
 Expect 'FP3.ps1 verify' 0 'NOT INSTALLATION-READY' { powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$kit\FP3.ps1" verify }
 Expect 'FP3.bat app' 0 'APPLICATION-ONLY' { & "$kit\FP3.bat" app }
-Expect 'classify, a path with a space and Hebrew letters' 0 'APPLICATION-ONLY IMAGE' { & "$kit\FP3.bat" classify --file "$kit\M17Link-FP3-FIXTURE-APP-ONLY.bin" }
+Expect 'classify, a path with a space and Hebrew letters' 0 'APPLICATION-ONLY IMAGE' { & "$kit\FP3.bat" classify --file "$kit\M17Link-FP3-TRX-FIXTURE-APP-ONLY.bin" }
 Expect 'read without --run starts nothing' 0 'Nothing was started' { & "$kit\FP3.bat" read --radio B --root "$dir\dm32-b" --other-root "$dir\dm32" --what read1 --port COM4 }
 Expect 'read with a wrong port' 2 'must look like COM4' { & "$kit\FP3.bat" read --radio B --root "$dir\dm32-b" --other-root "$dir\dm32" --what read1 --port 4 }
 Expect 'the exit code of a refusal comes through' 1 'KIT FAIL' {

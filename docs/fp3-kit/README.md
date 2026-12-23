@@ -1,13 +1,13 @@
 <!-- SPDX-License-Identifier: MIT -->
 # FP3 RC1 installation and acceptance kit
 
-**There is no FP3 RC1 firmware yet.** The tooling is ready and tested on made-up radios (SIMULATION, SYNTHETIC). Nothing here was run on a radio.
+**There is no FP3 RC1 firmware yet, of either kind.** The kit supports two: `rx-only` (transmitter locked) and `bidirectional`. The tooling is ready and tested on made-up radios (SIMULATION, SYNTHETIC). Nothing here was run on a radio.
 
 | File | For |
 |---|---|
 | [INSTALL_HE.md](INSTALL_HE.md) | operator: identify, prepare, install, read back (Hebrew) |
 | [ROLLBACK_HE.md](ROLLBACK_HE.md) | operator: back to stock or to FP2 (Hebrew) |
-| [ACCEPTANCE_WORKBOOK_HE.xlsx](ACCEPTANCE_WORKBOOK_HE.xlsx) | operator: hardware acceptance in three stages (Hebrew). Made by `tools/fp3-kit/make_workbook.py` |
+| [ACCEPTANCE_WORKBOOK_HE.xlsx](ACCEPTANCE_WORKBOOK_HE.xlsx) | operator: eight separate procedures (general, standard M17, HD LIVE, HD DATA, GPS, messaging, Gateway, RSP1B), each split into offline, receive-only and separately approved transmit rows, for both firmware kinds (Hebrew). Made by `tools/fp3-kit/make_workbook.py` |
 | [PACKAGING.md](PACKAGING.md) | maintainer: from the final commit to the kit |
 | [HANDOFF.md](HANDOFF.md) | what is done, what is missing and who has it |
 
@@ -16,6 +16,7 @@
 | Situation | Answer |
 |---|---|
 | Fixture or unverified build | every check runs, the verdict stays `NOT INSTALLATION-READY`, no merged image and no install command on a real radio's folder |
+| Image that is not the firmware kind on the kit: transmit code in an `rx-only` image, or a missing guard or feature in a `bidirectional` one | `APP FAIL` |
 | Backup of the other radio, or one folder for both | stop: the calibration pages must differ |
 | Two reads that differ, one read copied, a half or blank dump | stop |
 | No calibration page, two of them, or one that is damaged | stop |
@@ -32,8 +33,9 @@ The FP2 and FP2.1 kits are not changed (`tests/fp3_kit/test_packer.py` compares 
 ## Try it without a radio
 
 ```bash
-python tools/fp3-kit/make_fp3_kit.py --fixture --rf-repo firmware/_work/pr --out /tmp/fixture.zip
-python tools/fp3-kit/simulate.py /tmp/fixture.zip /tmp/world --rf-repo firmware/_work/pr --radio-b nrf-049
+python tools/fp3-kit/make_fp3_kit.py rx-only --fixture --rf-repo firmware/_work/pr --out /tmp/rx.zip
+python tools/fp3-kit/make_fp3_kit.py bidirectional --fixture --rf-repo firmware/_work/pr --out /tmp/trx.zip
+python tools/fp3-kit/simulate.py /tmp/rx.zip /tmp/world --second /tmp/trx.zip --rf-repo firmware/_work/pr
 python -m pytest -q tests/fp3_kit
 ```
 

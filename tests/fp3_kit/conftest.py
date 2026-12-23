@@ -23,7 +23,16 @@ def rf():
 
 @pytest.fixture(scope="session")
 def kit_zip(rf, tmp_path_factory):
-    z = tmp_path_factory.mktemp("zip") / "fixture.zip"
-    r = subprocess.run([sys.executable, str(KITDIR / "make_fp3_kit.py"), "--fixture", "--rf-repo", str(rf), "--out", str(z)], capture_output=True, encoding="utf-8", errors="replace")
+    return make("rx-only", rf, tmp_path_factory)
+
+
+@pytest.fixture(scope="session")
+def trx_zip(rf, tmp_path_factory):
+    return make("bidirectional", rf, tmp_path_factory)
+
+
+def make(kind, rf, tmp_path_factory):
+    z = tmp_path_factory.mktemp("zip") / f"{kind}.zip"
+    r = subprocess.run([sys.executable, str(KITDIR / "make_fp3_kit.py"), kind, "--fixture", "--rf-repo", str(rf), "--out", str(z)], capture_output=True, encoding="utf-8", errors="replace")
     assert r.returncode == 0, r.stdout + r.stderr
     return z

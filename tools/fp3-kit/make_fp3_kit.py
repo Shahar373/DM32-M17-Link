@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: MIT
 """Pack the FP3 kit. Offline. A real kit is private: it links c2fx and, in FP3, IMBE. Never publish it or put it in the repository.
 
-    python tools/fp3-kit/make_fp3_kit.py --fixture --rf-repo RADIOFOUNDRY --out M17Link-FP3-FIXTURE-Kit.zip
-    python tools/fp3-kit/make_fp3_kit.py --state
-    python tools/fp3-kit/make_fp3_kit.py --source DIR --build1 DIR --build2 DIR --lean-dir DIR --stack1 FILE --build-log FILE
+    python tools/fp3-kit/make_fp3_kit.py rx-only --fixture --rf-repo RADIOFOUNDRY --out M17Link-FP3-RX-FIXTURE-Kit.zip
+    python tools/fp3-kit/make_fp3_kit.py bidirectional --state
+    python tools/fp3-kit/make_fp3_kit.py KIND --source DIR --build1 DIR --build2 DIR --lean-dir DIR --stack1 FILE --build-log FILE
                                          --rf-repo DIR --toolchain TEXT --out OUT.zip
 
-Three kinds, never mixed up:
+KIND is the firmware: rx-only (transmitter locked) or bidirectional. kit/fp3_profiles.json says what each must and must not contain.
+Three states, never mixed up:
   FIXTURE     made-up bytes in place of the firmware. For the tooling; its kit can never say GO
   UNVERIFIED  a real build of the commit in candidate.json, state BUILT. Its kit can never say GO on a radio's files
   APPROVED    the same with every line of 'verification' PASS and the operator's approval
@@ -32,6 +33,8 @@ CANDIDATE = os.path.join(HERE, "candidate.json")
 DOCS = os.path.join(REPO, "docs", "fp3-kit")
 DOC_FILES = ("INSTALL_HE.md", "ROLLBACK_HE.md", "ACCEPTANCE_WORKBOOK_HE.xlsx")
 FIXTURE_PROFILE = "m17link-fp3-FIXTURE"
+with open(os.path.join(HERE, "kit", "fp3_profiles.json"), encoding="utf-8") as _f:
+    KINDS = {k: v for k, v in json.load(_f).items() if k != "_comment"}
 
 
 def _load(path, name):
@@ -43,12 +46,6 @@ def _load(path, name):
 
 gen = _load(os.path.join(REPO, "tools", "fp2", "make_lab_kit.py"), "make_lab_kit")
 
-# What FP3 adds to FP2.1, by the switches and functions of integration/fp3-hd-lab at 36e44c3. To be compared with the final commit.
-FP3_FEATURES = {
-    "HD LIVE (IMBE 4400) reception": ({"M17LINK_HD_RX": "1"}, ["m17hd_rx_unit", "m17hd_voice_block", "imbe_dec_frame"]),
-    "HD DATA reception": ({"M17LINK_HD_DATA": "1"}, ["hdm_rx_frame", "hdm_object_ok", "m17hd_raw_next"]),
-    "FP3 memory layout": ({"M17LINK_SMALL_LIBC": "1", "M17LINK_COLD_RAM": "1", "M17LINK_SHARED_POOL": "1"}, ["m17l_pool_claim"]),
-}
 FLASH_CHIPS = {     # the IDs that RadioFoundry's DM-32UV board file and hardware spec name
     "progmem": {"c84014": "1 MB GigaDevice, as in radio A"},
     "q128": {"852018": "16 MB Puya, as in radio A", "684018": "16 MB Boya, seen in a newer radio", "c84018": "16 MB GigaDevice", "ef4018": "16 MB Winbond"}}
@@ -66,9 +63,22 @@ def known_images():
     return [{"name": n, "bytes": x["bytes"], "sha256": x["sha256"]} for n, x in (("Preview 1 RC1", rc1), ("FP2", fp2), ("FP2.1", fp21))]
 
 
-def missing(c):
-    """what candidate.json still lacks, as readable lines"""
+def features(cap):
+    """FP2.1's features, which every FP3 image keeps, and the kind's own switches and functions"""
+    want = KINDS[cap]
+    out = {k: v for k, v in gen.RELEASES["fp21"]["features"].items() if k != "TX guard and TX inhibit"}     # that one names a transmit function
+    out["switches of the kind"] = ({k: v for k, v in want["flags"].items() if v is not None}, [])
+    out.update({k: ({}, v) for k, v in want["linked"].items()})
+    if want["can_transmit"]:
+        out["TX guard and TX inhibit"] = gen.RELEASES["fp21"]["features"]["TX guard and TX inhibit"]
+    out["FP3 memory layout"] = ({"M17LINK_SMALL_LIBC": "1", "M17LINK_COLD_RAM": "1", "M17LINK_SHARED_POOL": "1"}, ["m17l_pool_claim"])
+    return out
+
+
+def missing(c, cap):
+    """what candidate.json and the kind's definition still lack, as readable lines"""
     out = [f"{k} is not set" for k in ("source_branch", "source_commit", "profile", "image_sha256", "image_bytes") if not c.get(k)]
+    out += [f"fp3_profiles.json does not define yet: {x}" for x in KINDS[cap]["undefined"]]
     if c.get("source_commit") and not re.fullmatch(r"[0-9a-f]{40}", c["source_commit"]):
         out.append("source_commit is not a full commit ID")
     out += [f"the commit of '{k}' that the candidate must contain is not set" for k, v in c["must_contain"].items() if not v]
@@ -87,11 +97,11 @@ def unapproved(c):
     return out + ([] if c.get("approved_by_operator") else ["approved_by_operator is not set"])
 
 
-def gate(c):
+def gate(c, cap):
     """'APPROVED' or 'UNVERIFIED', or stops"""
     if c.get("state") not in ("BUILT", "APPROVED"):
         gen.fail("candidate.json is " + str(c.get("state")) + ": there is no final FP3 firmware yet. Use --fixture for the tooling")
-    bad = missing(c) + (unapproved(c) if c["state"] == "APPROVED" else [])
+    bad = missing(c, cap) + (unapproved(c) if c["state"] == "APPROVED" else [])
     if bad:
         gen.fail("candidate.json: " + "; ".join(bad))
     return "APPROVED" if c["state"] == "APPROVED" else "UNVERIFIED"
@@ -104,51 +114,68 @@ def contains(c, src):
             gen.fail(f"source_commit does not contain {name} ({commit}): not the combined firmware")
 
 
-def release(kind, c):
+def release(kind, c, cap):
     """FP3 as an entry of the FP2.1 packer's table"""
     fixture = kind == "FIXTURE"
-    tag = {"FIXTURE": "-FIXTURE", "UNVERIFIED": "-UNVERIFIED", "APPROVED": ""}[kind]
+    tag = f"-{KINDS[cap]['short']}" + {"FIXTURE": "-FIXTURE", "UNVERIFIED": "-UNVERIFIED", "APPROVED": ""}[kind]
     old = gen.RELEASES["fp21"]["runner"]
     accept = c["install_on_stock"]
     runner = {
-        "short": "FP3" + tag, "tag": "fp3", "image": f"M17Link-FP3{tag}-APP-ONLY.bin", "merged": f"M17Link-FP3{tag}-MERGED-RADIO-{{radio}}.bin",
+        "short": "FP3" + tag, "tag": "fp3", "firmware_kind": cap, "can_transmit": KINDS[cap]["can_transmit"], "kind_title": KINDS[cap]["title"], "image": f"M17Link-FP3{tag}-APP-ONLY.bin", "merged": f"M17Link-FP3{tag}-MERGED-RADIO-{{radio}}.bin",
         "radios": {"A": {"what": "the handheld that holds FP2", "root": "C:\\dm32", "previous": True}, "B": {"what": "the new DM-32UV", "root": "C:\\dm32-b"}},
         "previous": old["previous"], "install_tools": old["install_tools"], "flash_chips": FLASH_CHIPS,
         "stock_versions": {k: dict(v, install=k in accept) for k, v in STOCK.items()}, "known_images": known_images(),
-        "candidate": {"state": kind, "verification": {} if fixture else c["verification"], "approved_by_operator": None if fixture else c["approved_by_operator"]},
+        "candidate": {"state": kind, "undefined": KINDS[cap]["undefined"], "verification": {} if fixture else c["verification"], "approved_by_operator": None if fixture else c["approved_by_operator"]},
         "kit_commit": gen.git("log", "-1", "--format=%H", "--", "tools/fp3-kit", "docs/fp3-kit") or "not committed"}
-    return dict(gen.RELEASES["fp21"], name=f"M17Link Field Preview 3 RC1 ({kind})", branch="none: made-up bytes" if fixture else c["source_branch"],
+    return dict(gen.RELEASES["fp21"], name=f"M17Link Field Preview 3 RC1, {cap} ({kind})", branch="none: made-up bytes" if fixture else c["source_branch"],
                 root=f"M17Link-FP3{tag}-Kit", image=runner["image"], profile=FIXTURE_PROFILE if fixture else c["profile"],
                 docs=DOCS, doc_files=DOC_FILES, extra=None, source_commit=None if fixture else c["source_commit"], runner=runner,
-                features=dict(gen.RELEASES["fp21"]["features"], **FP3_FEATURES),
+                features=features(cap),
                 must_provide=["for each radio its own folder: backup (read1, read2), DM32-Trunking at 1d2c4734, RadioFoundry at a8941a69, RadioFoundry-m17 at 56417e3e",
                               "radio A also: stock\\DM32_NRF_049_20251017.bin and m17link\\M17Link-FP2_codec.bin, the image it holds now"])
 
 
-def staging(t):
+def staging(t, kind, cap):
     """the kit's own files: FP2's runner unchanged, FP3's runner and its launchers"""
     d = os.path.join(t, "files")
     os.makedirs(os.path.join(d, "fp3"))
     shutil.copyfile(os.path.join(REPO, "tools", "fp2", "kit", "fp2_kit.py"), os.path.join(d, "fp2_kit.py"))
-    for n in ("fp3_kit.py", "FP3.ps1", "FP3.bat"):
+    for n in ("fp3_kit.py", "fp3_preflight.py", "FP3.ps1", "FP3.bat"):
         shutil.copyfile(os.path.join(HERE, "kit", n), os.path.join(d, "fp3", n))
+    with open(os.path.join(d, "fp3", "fp3_profiles.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(dict({"intended": cap, "kit": kind}, **KINDS), f, indent=1)
     return d
 
 
-def pack(kind, c, args):
-    """the FP2.1 packer with FP3's entry and files; its table and folder are put back afterwards"""
-    folder = gen.KITSRC
+class Runner:
+    """subprocess for the packer. The release's preflight is FP3's own: all of the packer's checks and the intended kind on top. The
+    reference image (lean) is judged as before."""
+    def __getattr__(self, name):
+        return getattr(subprocess, name)
+
+    def run(self, args, **kw):
+        a = [str(x) for x in args]
+        if any(x.endswith("m17link_preflight.py") for x in a) and os.path.join("stage", "release") in a:
+            i = next(i for i, x in enumerate(a) if x.endswith("m17link_preflight.py"))
+            args = a[:i] + [os.path.join(a[i].split("m17link/tools")[0], "fp3_preflight.py")] + a[i + 1:]
+        return subprocess.run(args, **kw)
+
+
+def pack(kind, c, cap, args):
+    """the FP2.1 packer with FP3's entry, files and preflight; what is changed in it is put back afterwards"""
+    folder, gen.subprocess = gen.KITSRC, Runner()
     with tempfile.TemporaryDirectory() as t:
-        gen.KITSRC, gen.RELEASES["fp3"] = staging(t), dict(release(kind, c), extra="fp3")
+        gen.KITSRC, gen.RELEASES["fp3"] = staging(t, kind, cap), dict(release(kind, c, cap), extra="fp3")
         try:
             return gen.main(["--release", "fp3", "--label", "SYNTHETIC" if kind == "FIXTURE" else "PRIVATE"] + args)
         finally:
-            gen.KITSRC = folder
+            gen.KITSRC, gen.subprocess = folder, subprocess
             del gen.RELEASES["fp3"]
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("kind", choices=sorted(KINDS), help="the firmware kind")
     ap.add_argument("--state", action="store_true", help="what the candidate still lacks")
     ap.add_argument("--fixture", action="store_true")
     ap.add_argument("--candidate", default=CANDIDATE, help=argparse.SUPPRESS)
@@ -156,10 +183,10 @@ def main(argv=None):
     ap.add_argument("--out")
     a, rest = ap.parse_known_args(argv)
     with open(a.candidate, encoding="utf-8") as f:
-        c = json.load(f)
+        c = json.load(f)[a.kind]
     if a.state:
-        todo = missing(c) + unapproved(c)
-        print(f"candidate.json: {c['state']}" + "".join("\n  - " + x for x in todo))
+        todo = missing(c, a.kind) + unapproved(c)
+        print(f"candidate.json, {a.kind}: {c['state']}" + "".join("\n  - " + x for x in todo))
         return 1 if todo or c["state"] != "APPROVED" else 0
     if not a.rf_repo or not a.out:
         ap.error("--rf-repo and --out are required")
@@ -169,8 +196,8 @@ def main(argv=None):
             ap.error("a fixture takes no build")
         fixture = _load(os.path.join(HERE, "fixture.py"), "fp3_fixture")
         with tempfile.TemporaryDirectory() as t:
-            return pack("FIXTURE", c, common + fixture.build(t, release("FIXTURE", c), gen))
-    kind = gate(c)
+            return pack("FIXTURE", c, a.kind, common + fixture.build(t, release("FIXTURE", c, a.kind), gen, KINDS[a.kind]))
+    kind = gate(c, a.kind)
     pre = argparse.ArgumentParser(add_help=False)
     pre.add_argument("--source", required=True)
     pre.add_argument("--build1", required=True)
@@ -181,7 +208,7 @@ def main(argv=None):
         gen.fail(f"the build ({gen.sha(img)}, {len(img)} bytes) is not the image in candidate.json")
     if b"SYNTHETIC" in img[:64]:
         gen.fail("the build is a fixture")
-    return pack(kind, c, common + rest)
+    return pack(kind, c, a.kind, common + rest)
 
 
 if __name__ == "__main__":
