@@ -473,5 +473,5 @@ bool hdm_object_ok(const uint8_t *o, unsigned n)
 {
 	if (n < 11 || o[0] != 0xD1)
 		return false;
-	return o[1] == 1 ? utf8_ok(o + 10, n - 10) : o[1] == 2 ? n == 10 + 11 || n == 10 + 16 : o[1] == 3 && n == 10 + 12;
+	return o[1] == 1 ? utf8_ok(o + 10, n - 10) : o[1] == 2 ? n == 10 + 11 || n == 10 + 12 || n == 10 + 16 : o[1] == 3 && n == 10 + 12;
 }

@@ -139,7 +139,9 @@ static void step(uint32_t now)
 		tx.tell_air = true;
 	}
 	m17hd_raw_env(&e);
-	if (tx.phase >= WAITING && !e.armed)
+	if (tx.phase >= WAITING && e.inhibit)	// also on air: switched on, it ends a computer's burst at once
+		cancel(tx.phase == RUNNING ? ABORTED : REFUSED, R_CHECK);
+	else if (tx.phase >= WAITING && !e.armed)
 		cancel(tx.phase == RUNNING ? ABORTED : REFUSED, R_NOT_ARMED);
 	else if (tx.phase != RUNNING && (int32_t)(now - tx.until) >= 0)
 		cancel(EXPIRED, R_NONE);

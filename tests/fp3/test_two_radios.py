@@ -1,0 +1,845 @@
+# SPDX-License-Identifier: MIT
+"""SIMULATION. Two (or three) whole radios with the full image's own C code on both sides: PTT, CSMA, codecs, framing, messenger, serial port. Only
+the board is a fake, and the air between them carries symbols. No radio, no timing of a real one, nothing is transmitted."""
+import math
+import os
+import struct
+import time
+import zlib
+
+import numpy as np
+import pytest
+import radio as lab
+import two
+from air import HD, M17, air, speech
+from hdlab import pipe as P
+from m17link import apl, bearer, kiss, pacing
+from m17link_hd import objects as O
+from m17link_hd import rawif
+from m17link_hd import wire as W
+from m17link_hd.station import Station
+from m17link_hd.store import Store
+from two import C1600, C3200, DATA, DENIED, IMBE, LEVEL, LIVE, PACKET, STANDARD, TX, Air, Radio
+from two import HD as VIA_HD
+
+if not two.LIB.exists() and not os.environ.get("M17LINK_REQUIRE_FW"):
+    pytest.skip("run tests/fp3/build_radio.sh with a prepared RadioFoundry tree", allow_module_level=True)
+A, B, X = "N0AAA", "N0BBB", "N0CCC"
+ID = {c: bearer.encode_callsign(c) for c in (A, B, X)}
+CODECS = [(STANDARD, C3200), (STANDARD, C1600), (LIVE, IMBE)]
+
+
+@pytest.fixture
+def pair():
+    made = []
+
+    def make(mode=STANDARD, codec=C3200, n=2, both=True, **k):
+        r = [Radio(c) for c in (A, B, X)[:n]]
+        a = Air(*r, **k)
+        made.append(a)
+        for x in r if both else r[:1]:
+            x.mode(mode)
+        for x in r:
+            x.receipts(1, 1)
+        a.run(1)                                                           # the tone of a radio that starts is over
+        assert r[0].codec(codec) and r[0].codec(-1) == codec
+        return (a, *r)
+    yield make
+    for a in made:
+        a.done()
+
+
+def pcm(seconds=2.0):
+    """Syllables: a voiced sound, 100-300 ms loud, 60-200 ms quiet."""
+    g = np.random.default_rng(3)
+    t = np.arange(int(8000 * seconds)) / 8000
+    ph = 2 * np.pi * np.cumsum(120 + 30 * np.sin(4 * t)) / 8000
+    s, e, n = sum(np.sin(k * ph) / k for k in range(1, 20)), np.zeros(t.size), 0
+    while n < t.size:
+        k = int(g.integers(800, 2400))
+        e[n:n + k] = np.hanning(k)[:t.size - n] * g.uniform(.5, 1)
+        n += k + int(g.integers(480, 1600))
+    s = s * (e + .003)
+    return (s / np.abs(s).max() * 8000).astype(np.int16)
+
+
+def heard(r):
+    return np.concatenate(r.spk).astype(float) if r.spk else np.zeros(1)
+
+
+def rms(x):
+    return float(np.sqrt((x ** 2).mean()))
+
+
+def likeness(x, y):
+    """How well the loudness of 20 ms pieces follows the original, at the best delay: 1 is perfect. Codecs keep no waveform."""
+    e = [np.sqrt((np.asarray(z, float)[:len(z) // 160 * 160].reshape(-1, 160) ** 2).mean(1)) for z in (x, y)]
+    n = len(e[0])
+    return max(np.corrcoef(e[0], e[1][d:d + n])[0, 1] for d in range(0, len(e[1]) - n + 1) if e[1][d:d + n].std() > 0)
+
+
+def finish(a, r, limit=60):
+    a.run(limit, lambda: r.link()["state"] not in ("waiting", "on_air"))
+    return r.link()
+
+
+# --- voice ---------------------------------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("mode,codec", CODECS, ids=["codec2_3200", "codec2_1600", "hd_live"])
+def test_voice_is_heard_and_ends(pair, mode, codec):
+    a, x, y = pair(mode, codec)
+    s = pcm()
+    y.spk.clear()
+    a.talk(x, s, tail=0)
+    assert y.text("caller") == A
+    a.run(1)
+    h = heard(y)
+    assert likeness(s, h) > .7
+    y.spk.clear()
+    a.run(1)
+    assert rms(heard(y)) == 0 and x.get("state") != TX and x.get("keyed") == 0
+    assert x.get("underruns") == 0 and x.get("air_underruns") == 0
+    assert len(x.bursts) == 1 and 2.0 <= len(x.bursts[0]) / 4800 < 2.6                # what was spoken, head and tail
+
+
+@pytest.mark.parametrize("mode,codec", CODECS, ids=["codec2_3200", "codec2_1600", "hd_live"])
+def test_late_entry(pair, mode, codec):
+    """The first second is not heard at all."""
+    a, x, y = pair(mode, codec)
+    t = a.t
+    a.lose = lambda r, on, tx: (0, tx) if a.t < t + 1 else (on, tx)
+    y.spk.clear()
+    a.talk(x, pcm(3), tail=0)
+    assert y.text("caller") == A
+    a.run(1)
+    h = heard(y)
+    assert rms(h[:7200]) == 0 and rms(h[16000:22000]) > 1000
+
+
+@pytest.mark.parametrize("codec", [C3200, IMBE])
+def test_voice_through_noise(pair, codec):
+    a, x, y = pair(LIVE if codec == IMBE else STANDARD, codec, noise=.55)
+    y.spk.clear()
+    a.talk(x, pcm(), tail=1)
+    assert likeness(pcm(), heard(y)) > .6
+
+
+def test_turn_taking(pair):
+    a, x, y = pair(LIVE, IMBE)
+    y.codec(IMBE)
+    for r, o in ((x, y), (y, x), (x, y)):
+        o.spk.clear()
+        a.talk(r, pcm(1), tail=0)
+        assert o.text("caller") == r.call
+        a.run(.8)
+        assert rms(heard(o)) > 500
+
+
+def test_hd_and_standard_do_not_disturb_each_other(pair):
+    """HD LIVE is not heard by a radio in standard M17, and the next standard call is. A radio in HD LIVE hears standard M17 too."""
+    a, x, y = pair(LIVE, IMBE, both=False)
+    y.spk.clear()
+    a.talk(x, pcm(), tail=1)
+    assert rms(heard(y)) == 0 and not y.box(0)
+    y.codec(C3200)
+    x.spk.clear()
+    a.talk(y, pcm(), tail=0)
+    assert x.text("caller") == B
+    a.run(1)
+    assert likeness(pcm(), heard(x)) > .7
+    assert x.codec(C3200)
+    y.spk.clear()
+    a.talk(x, pcm(), tail=1)
+    assert likeness(pcm(), heard(y)) > .7
+
+
+def test_the_imbe_codec_needs_an_hd_mode_and_standard_is_the_start(pair):
+    a, x, y = pair()
+    assert x.mode_running() == STANDARD and x.codec(-1) == C3200
+    assert not x.codec(IMBE)
+    x.mode(LIVE)
+    assert x.codec(-1) == IMBE                                             # choosing HD LIVE is choosing its voice
+    x.mode(STANDARD)
+    a.run(.3)
+    assert x.codec(-1) == C3200
+
+
+def test_a_mode_switch_during_a_call_waits_for_its_end(pair):
+    a, x, y = pair(LIVE, IMBE)
+    y.spk.clear()
+    x.ptt(1)
+    s = pcm(2)
+    for i in range(0, len(s), 480):
+        x.mic = np.resize(s[i:i + 480], 480)
+        a.run(.06)
+        if i == 480 * 10:
+            x.mode(STANDARD)
+            y.mode(DATA)
+    x.ptt(0)
+    a.run(1)
+    assert likeness(s, heard(y)) > .7 and x.get("underruns") == 0
+    assert x.mode_running() == STANDARD and x.codec(-1) == C3200 and y.mode_running() == DATA
+
+
+def test_a_channel_change_ends_the_call(pair):
+    a, x, y = pair(LIVE, IMBE)
+    x.ptt(1)
+    a.run(1)
+    x.channel(3)
+    a.run(1)
+    x.ptt(0)
+    a.run(.5)
+    assert x.get("keyed") == 0
+    y.channel(3)
+    a.run(.5)
+    y.spk.clear()
+    a.talk(x, pcm(1), tail=1)
+    assert rms(heard(y)) > 1000
+
+
+# --- when nothing may be sent -------------------------------------------------------------------------------------------------------------------------
+
+def test_nothing_is_sent_at_the_start_or_by_a_setting(pair):
+    a, x, y = pair()
+    for m in (LIVE, DATA, STANDARD, DATA):
+        x.mode(m)
+        a.run(.5)
+        x.codec(IMBE)
+        x.channel(3)
+        a.run(.5)
+        x.channel(2)
+    a.run(20)
+    assert x.get("tx_calls") == 0 and y.get("tx_calls") == 0
+
+
+@pytest.mark.parametrize("how", ["inhibit", "receive_only"])
+@pytest.mark.parametrize("mode,codec", [*CODECS, (DATA, C3200)], ids=["codec2_3200", "codec2_1600", "hd_live", "hd_data"])
+def test_inhibit_and_receive_only_channel(pair, how, mode, codec):
+    a, x, y = pair(mode, codec)
+    if how == "inhibit":
+        x.inhibit(1)
+    else:
+        for r in (x, y):
+            r.channel(4)
+    a.run(.5)
+    x.ptt(1)
+    a.run(.5)
+    assert x.get("state") == DENIED
+    x.ptt(0)
+    x.send(VIA_HD if mode == DATA else PACKET, B, "must not leave")
+    x.gateway(B)
+    x.report(3)
+    a.run(12)
+    assert x.get("tx_calls") == 0 and not y.box(0)
+    assert mode != DATA or x.link()["state"] == "not_sent"
+    x.inhibit(0)
+    x.channel(2)
+    a.run(12)
+    assert x.get("tx_calls") == 0                                          # nothing was kept for later
+
+
+def test_inhibit_during_a_call_holds_from_the_next_key_up(pair):
+    """As in every image before: the operator's own finger ends a running call, and no other follows."""
+    a, x, y = pair(LIVE, IMBE)
+    x.ptt(1)
+    a.run(1)
+    assert x.get("keyed")
+    x.inhibit(1)
+    x.ptt(0)
+    a.run(.5)
+    assert not x.get("keyed")
+    n = x.get("tx_calls")
+    x.ptt(1)
+    a.run(1)
+    assert x.get("state") == DENIED and x.get("tx_calls") == n
+
+
+# --- messages ----------------------------------------------------------------------------------------------------------------------------------------
+
+def test_standard_message_with_a_receipt(pair):
+    a, x, y = pair()
+    assert x.send(PACKET, B, "standard שלום")
+    a.run(8)
+    assert [m["text"] for m in y.box(0)] == ["standard שלום"] and y.box(0)[0]["peer"] == ID[A]
+    assert x.box(1)[0]["state"].lower() in ("delivered", "radio received")
+
+
+@pytest.mark.parametrize("t", ["hi", "Meet at the gate, 18:30", "שלום, נפגשים ב-18:30 ליד השער", "ש" * 40, "x" * 80], ids=["short", "en", "he", "he_max", "max"])
+def test_hd_text(pair, t):
+    a, x, y = pair(DATA)
+    assert x.send(VIA_HD, B, t)
+    v = finish(a, x)
+    assert v["state"] == "delivered" and v["missing"] == 0 and v["bursts"] == 1 and v["queries"] == 0
+    assert [(m["text"], m["peer"]) for m in y.box(0)] == [(t, ID[A])]
+    assert y.link()["answers"] == 1 and not x.box(0)
+
+
+def test_hd_text_over_its_limit_is_refused(pair):
+    a, x, y = pair(DATA)
+    assert not x.send(VIA_HD, B, "x" * 81)
+    a.run(5)
+    assert x.get("tx_calls") == 0
+
+
+def test_lost_frames_are_repeated_alone(pair):
+    a, x, y = pair(DATA)
+    t = [0]
+
+    def lose(r, on, tx):
+        t[0] += r is x
+        return (0, tx) if r is x and t[0] == 5 else (on, tx)
+    a.lose = lose
+    x.send(VIA_HD, B, "y" * 80)
+    v = finish(a, x)
+    assert v["state"] == "delivered" and v["bursts"] == 2
+    assert len(x.bursts[1]) < len(x.bursts[0])
+    assert [m["text"] for m in y.box(0)] == ["y" * 80]
+
+
+def test_a_lost_answer_costs_a_question_and_no_second_message(pair):
+    a, x, y = pair(DATA)
+    n = [0, 0]
+
+    def lose(r, on, tx):
+        n[0] += r is y and not n[1]                                        # the whole first answer of y
+        n[1] = n[1] or (n[0] > 0 and r is y and on == 0)
+        return (0, tx) if r is y and not n[1] else (on, tx)
+    a.lose = lose
+    x.send(VIA_HD, B, "only once")
+    a.run(4)
+    a.lose = None
+    v = finish(a, x)
+    assert v["state"] == "delivered" and v["queries"] >= 1 and v["bursts"] == 1
+    assert [m["text"] for m in y.box(0)] == ["only once"]
+
+
+def test_nobody_there(pair):
+    a, x, y = pair(DATA)
+    x.send(VIA_HD, X, "to a station that is off")
+    v = finish(a, x, 120)
+    assert v["state"] == "unknown" and v["bursts"] == 1 and v["queries"] == 3
+    n = len(x.bursts)
+    a.run(60)
+    assert len(x.bursts) == n == 4 and not y.box(0)                        # never again by itself
+
+
+def test_receipts_off(pair):
+    a, x, y = pair(DATA)
+    y.receipts(0, 0)
+    x.send(VIA_HD, B, "no answer wanted")
+    assert finish(a, x, 120)["state"] == "unknown"
+    assert len(y.box(0)) == 1 and y.get("tx_calls") == 0 and y.link()["answers_lost"] >= 1
+
+
+def test_hd_message_to_a_radio_in_standard_mode(pair):
+    a, x, y = pair(DATA, both=False)
+    x.send(VIA_HD, B, "not understood")
+    assert finish(a, x, 120)["state"] == "unknown" and not y.box(0) and y.get("tx_calls") == 0
+    assert x.send(PACKET, B, "but this is")                                 # and standard messages work beside HD DATA
+    a.run(8)
+    assert [m["text"] for m in y.box(0)] == ["but this is"]
+
+
+def test_cancel(pair):
+    a, x, y = pair(DATA)
+    x.send(VIA_HD, X, "cancelled on air")
+    a.run(4)
+    x.cancel()
+    a.run(1)
+    assert x.link()["state"] == "unknown"
+    n = len(x.bursts)
+    a.run(30)
+    assert len(x.bursts) == n
+    x.send(VIA_HD, B, "the next")
+    assert finish(a, x)["state"] == "delivered"
+
+
+def test_a_busy_channel_is_waited_for(pair):
+    a, x, y, z = pair(DATA, n=3)
+    z.ptt(1)
+    a.run(.5)
+    x.send(VIA_HD, B, "after the call")
+    a.run(6)
+    assert x.get("tx_calls") == 0
+    z.ptt(0)
+    assert finish(a, x)["state"] == "delivered" and len(y.box(0)) == 1
+
+
+def test_ptt_goes_before_data(pair):
+    a, x, y = pair(DATA)
+    x.send(VIA_HD, B, "z" * 80)
+    a.run(5, lambda: x.get("keyed") == 1)
+    y.spk.clear()
+    a.talk(x, pcm(1.5), tail=1)
+    assert rms(heard(y)) > 1000                                            # the operator's voice, in standard M17
+    v = finish(a, x, 120)
+    assert v["state"] in ("delivered", "unknown", "interrupted")
+    assert len(y.box(0)) == (v["state"] == "delivered") and x.get("violations") == 0
+
+
+def test_a_channel_change_ends_a_transfer(pair):
+    a, x, y = pair(DATA)
+    x.send(VIA_HD, X, "left behind")
+    a.run(3)
+    n = len(x.bursts)
+    x.channel(3)
+    a.run(30)
+    assert len(x.bursts) == n and x.link()["state"] == "unknown"
+
+
+def test_a_full_request_queue(pair):
+    a, x, y = pair(DATA)
+    x.queue_full(1)
+    x.send(VIA_HD, B, "patience")
+    a.run(3)
+    x.queue_full(0)
+    assert finish(a, x)["state"] == "delivered" and len(y.box(0)) == 1
+
+
+def test_many_messages_both_ways_through_loss(pair):
+    a, x, y = pair(DATA, noise=.5)
+    g = np.random.default_rng(4)
+    a.lose = lambda r, on, tx: (0, tx) if g.random() < .04 else (on, tx)
+    sent, ok = {x: [], y: []}, {x: [], y: []}
+    for i in range(12):
+        r, o = ((x, y), (y, x))[i % 2]
+        t = f"{r.call} number {i} " + "ab" * int(g.integers(0, 30))
+        assert r.send(VIA_HD, o.call, t)
+        sent[r].append(t)
+        if finish(a, r, 120)["state"] == "delivered":
+            ok[r].append(t)
+        a.run(3)
+    for r, o in ((x, y), (y, x)):
+        got = [m["text"] for m in o.box(0)]
+        assert len(set(got)) == len(got) and set(ok[r]) <= set(got) <= set(sent[r])
+    assert len(ok[x]) + len(ok[y]) >= 9
+
+
+# --- position and telemetry -----------------------------------------------------------------------------------------------------------------------------
+
+def nmea(lat=32.0853, lon=34.7818, t="120000.00"):
+    def f(v, w):
+        return f"{int(v):0{w}d}{(v - int(v)) * 60:08.5f}"
+    out = []
+    for s in (f"GNGGA,{t},{f(lat, 2)},N,{f(lon, 3)},E,1,09,0.9,40.0,M,17.0,M,,", f"GNRMC,{t},A,{f(lat, 2)},N,{f(lon, 3)},E,0.0,0.0,231226,,,A"):
+        c = 0
+        for ch in s:
+            c ^= ord(ch)
+        out.append(f"${s}*{c:02X}\r\n")
+    return out
+
+
+@pytest.mark.parametrize("kind", [2, 3], ids=["position", "telemetry"])
+def test_reports_by_hd_data(pair, kind):
+    import ctypes as C
+    a, x, y = pair(DATA)
+    assert x.gateway(B) == 0
+    if kind == 3:
+        assert y.gateway(A) == 0                                           # telemetry is shown of the chosen station only
+    if kind == 2:
+        assert x.report(2) != 0                                            # no GPS: refused, nothing sent
+        a.run(3)
+        assert x.get("tx_calls") == 0
+        for i in range(8):
+            for s in nmea(t=f"12000{i}.00"):
+                x.nmea(s)
+            a.run(1)
+    assert x.report(kind, ask=True) == 0
+    assert x.report(kind) == 0
+    assert finish(a, x)["state"] == "delivered"
+    if kind == 2:
+        la, lo = C.c_double(), C.c_double()
+        assert y.station(A, C.byref(la), C.byref(lo))
+        assert math.isclose(la.value, 32.0853, abs_tol=2e-4) and math.isclose(lo.value, 34.7818, abs_tol=2e-4)
+
+
+# --- a computer on the serial port ------------------------------------------------------------------------------------------------------------------------
+
+class Port:
+    """The computer's end of one radio's serial line."""
+    simulated = False
+
+    def __init__(self, a, r):
+        self.a, self.r, self.dec, self.on_read, self.ctl, self.up = a, r, kiss.Decoder(), None, [], True
+        old = a.each
+        a.each = lambda: (old and old(), self.pump())
+        self.pump()
+
+    def write(self, b):
+        if self.up:
+            self.r.write(b)
+
+    def pump(self):
+        b = self.r.read()
+        if b and self.up:
+            for f in self.dec.feed(b):
+                c = kiss.Control.parse(f.payload) if f.cmd == kiss.CMD_SETHARDWARE else None
+                if c:
+                    self.ctl.append(c)
+            if self.on_read:
+                self.on_read(b)
+
+    def ask(self, op, body=b""):
+        n = len(self.ctl)
+        self.write(kiss.Control(op, 7, body).frame())
+        self.a.run(.12)
+        return self.ctl[n:]
+
+    def arm(self, accept=1):
+        self.ask(kiss.OP_TX_ARM_REQUEST)
+        self.r.key(0)
+        self.r.host_accept(accept)
+        self.a.run(.12)
+
+    def beat(self, every=5.0):
+        """GET_STATUS as a heartbeat, as the SDK sends it."""
+        last = [self.a.t]
+
+        def tick(old=self.a.each):
+            old()
+            if self.a.t - last[0] >= every:
+                last[0] = self.a.t
+                self.write(kiss.Control(kiss.OP_GET_STATUS, 1, b"").frame())
+        self.a.each = tick
+
+
+def host(a, r, **k):
+    p, log, got = Port(a, r), [], []
+    h = rawif.RawHost(p, lambda b, s, why, t: log.append((b, rawif.TX_NAMES[s], why)), lambda f, t: got.append(f), radio_tx=True, **k)
+    h.open()
+    a.run(.2)
+    return p, h, log, got
+
+
+def burst(n=20, text=None, session=5):
+    o = O.text(text or "q" * n).pack()
+    z = W.MCS[2]
+    f = {i: o[k:k + z] for i, k in enumerate(range(0, len(o), z))}
+    return W.encode(W.Data(ID[A], ID[B], session, 2, 0, len(f), len(o), zlib.crc32(o), f))
+
+
+def test_what_the_radio_says_about_itself(pair):
+    a, x, y = pair(DATA)
+    p, h, log, _ = host(a, x)
+    assert h.info == {"version": 1, "flags": rawif.CAP_TX | rawif.CAP_STATUS, "max_frames": 64, "soft_bits": 4}
+    i = kiss.TncInfo.unpack(p.ask(kiss.OP_GET_INFO)[0].args)
+    assert i.capabilities >> 16 & 3 == 3 and i.capabilities & kiss.CAP_TX_STREAM and i.capabilities & kiss.CAP_TX_PACKET
+    p.arm()
+    h.open()
+    h.status()
+    a.run(.3)
+    assert h.info["flags"] & rawif.CAP_ARMED
+    s = h.last_status
+    assert s["armed"] and s["running"] and s["free"] and s["mode"] == "hd_data" and not s["inhibit"] and s["last"] is None
+
+
+def test_a_computer_sends_a_burst(pair):
+    a, x, y = pair(DATA)
+    p, h, log, _ = host(a, x)
+    p.arm()
+    f = burst(text="from the computer")
+    n = h.transmit(f)
+    a.run(4)
+    assert log == [(n, "accepted", ""), (n, "on_air", ""), (n, "done", "")]
+    assert [m["text"] for m in y.box(0)] == ["from the computer"]
+    h.status()
+    a.run(.2)
+    assert h.last_status["last"] == (n, rawif.DONE, "")
+    h.burst -= 1                                                           # the same request once more: told again, not sent again
+    k = x.get("tx_calls")
+    h.transmit(f)
+    a.run(4)
+    assert log[3:] == [(n, "done", "")] and x.get("tx_calls") == k
+
+
+def test_not_without_the_operator(pair):
+    a, x, y = pair(DATA)
+    p, h, log, _ = host(a, x)
+    h.transmit(burst())
+    a.run(2)
+    assert log[-1][1:] == ("refused", "not_armed")
+    p.arm(accept=0)
+    h.transmit(burst())
+    a.run(2)
+    assert log[-1][1:] == ("refused", "not_armed")
+    p.ask(kiss.OP_TX_ARM_REQUEST)
+    a.run(20)                                                              # nobody pressed a key
+    h.transmit(burst())
+    a.run(2)
+    assert log[-1][1:] == ("refused", "not_armed") and x.get("tx_calls") == 0
+
+
+def test_the_permission_lapses(pair):
+    a, x, y = pair(DATA)
+    p, h, log, _ = host(a, x)
+    p.arm()
+    a.run(35)                                                              # the computer went away without a word
+    h.transmit(burst())
+    a.run(2)
+    assert log[-1][1:] == ("refused", "not_armed")
+    p.arm()
+    x.channel(3)
+    a.run(1)
+    h.transmit(burst())
+    a.run(2)
+    assert log[-1][1] == "refused" and x.get("tx_calls") == 0
+
+
+@pytest.mark.parametrize("why", ["tx_inhibited", "hd_data_off", "too_long", "burst_damaged", "expired"])
+def test_refusals(pair, why):
+    a, x, y, z = pair(DATA, n=3)
+    p, h, log, _ = host(a, x)
+    p.arm()
+    fr = burst()
+    if why == "tx_inhibited":
+        x.inhibit(1)
+    if why == "hd_data_off":
+        x.mode(STANDARD)
+    a.run(.3)
+    if why == "too_long":
+        h.info["max_frames"] = 90
+        fr = fr[:2] + fr[2:3] * 63
+    if why == "burst_damaged":
+        w, p.write = p.write, lambda b: w(b[:200] + bytes([b[200] ^ 1]) + b[201:])
+    if why == "expired":
+        z.ptt(1)
+        a.run(.3)
+    h.transmit(fr)
+    a.run(5)
+    assert log[-1][1:] == (("expired", "") if why == "expired" else ("refused", why))
+    z.ptt(0)
+    a.run(5)
+    assert x.get("tx_calls") == 0 and [s for _, s, _ in log].count(log[-1][1]) == 1
+
+
+@pytest.mark.parametrize("how", ["host", "ptt", "inhibit", "disarm"])
+def test_a_burst_is_stopped_on_air(pair, how):
+    a, x, y = pair(DATA)
+    p, h, log, _ = host(a, x)
+    p.arm()
+    f = burst()
+    n = h.transmit(f[:2] + f[2:3] * 60)
+    a.run(3, lambda: x.get("keyed") == 1)
+    a.run(.5)
+    t = a.t
+    {"host": h.abort, "ptt": lambda: x.ptt(1), "inhibit": lambda: x.inhibit(1), "disarm": lambda: p.ask(kiss.OP_TX_DISARM)}[how]()
+    a.run(3, lambda: log[-1][1] == "aborted")
+    assert log[-1][:2] == (n, "aborted") and a.t - t < 1
+    x.ptt(0)
+    a.run(3)
+    assert [s for _, s, _ in log] == ["accepted", "on_air", "aborted"] and not x.get("keyed")
+
+
+def test_a_second_burst_while_one_waits(pair):
+    a, x, y = pair(DATA)
+    p, h, log, _ = host(a, x)
+    p.arm()
+    h.transmit(burst(session=1, text="one"))
+    n = h.transmit(burst(session=2, text="two"))
+    a.run(4)
+    assert (n, "refused", "radio_busy") in log and log[-1][1] == "done" and [m["text"] for m in y.box(0)] == ["one"]
+
+
+def test_a_lost_session(pair):
+    """The computer vanishes with a burst waiting behind a busy channel: it never leaves, and a new computer starts unarmed."""
+    a, x, y, z = pair(DATA, n=3)
+    p, h, log, _ = host(a, x)
+    p.arm()
+    z.ptt(1)
+    a.run(.3)
+    h.transmit(burst(), expires_ms=9000)
+    a.run(.3)
+    p.up = False
+    a.run(35)
+    z.ptt(0)
+    a.run(10)
+    assert x.get("tx_calls") == 0
+    p.up = True
+    h.open()
+    h.status()
+    a.run(.3)
+    assert not h.info["flags"] & rawif.CAP_ARMED and not h.last_status["armed"]
+
+
+def test_nonsense_from_the_computer(pair):
+    a, x, y = pair(DATA)
+    p, h, log, _ = host(a, x)
+    p.arm()
+    g = np.random.default_rng(2)
+    for i in range(1500):
+        p.write(rawif.pack(int(g.choice([1, 2, 3, 4, 5, 6, 7, 99])), g.bytes(int(g.integers(0, 60)))))
+        if i % 50 == 0:
+            p.write(g.bytes(300))
+            a.run(.06)
+    assert x.get("tx_calls") == 0
+    a.run(1)
+    p.arm()
+    h.open()
+    h.transmit(burst(text="still here"))
+    a.run(4)
+    assert log[-1][1] == "done" and [m["text"] for m in y.box(0)] == ["still here"]
+
+
+def computer(a, r, own, seed):
+    """An hddata station behind this radio's port, in simulated time."""
+    p, ev, due = Port(a, r), [], []
+    s = Station(own, p, Store(), lambda: a.t, lambda d, f: due.append((a.t + max(0, d), f)), seed=seed, radio_tx=True, on_event=lambda k, i: ev.append((k, i)))
+    old, beat = a.each, [a.t]
+
+    def tick():
+        old()
+        for d in [d for d in due if d[0] <= a.t]:
+            due.remove(d)
+            d[1]()
+        if a.t - beat[0] > 5:
+            beat[0] = a.t
+            s.radio.open()
+            p.write(kiss.Control(kiss.OP_GET_STATUS, 1, b"").frame())
+    a.each = tick
+    a.run(.3)
+    p.arm()
+    return s, ev
+
+
+@pytest.mark.parametrize("loss", [0, .03], ids=["clean", "loss"])
+def test_a_file_between_two_computers(pair, loss):
+    """Host-assisted: the computers have the file and the protocol, the radios send and receive its frames."""
+    a, x, y = pair(DATA)
+    s, _ = computer(a, x, ID[A], 1)
+    t, ev = computer(a, y, ID[B], 2)
+    g = np.random.default_rng(5)
+    a.lose = lambda r, on, tx: (0, tx) if g.random() < loss else (on, tx)
+    o = O.file("notes.txt", np.random.default_rng(1).bytes(2500))
+    i = s.send(ID[B], o)
+    a.run(120, lambda: s.jobs[i].state in ("DELIVERED", "UNKNOWN", "INTERRUPTED", "REJECTED"))
+    assert s.jobs[i].state == "DELIVERED", s.snapshot(s.jobs[i])
+    assert O.unpack(t.inbox()[0]["data"]) == o and len(t.inbox()) == 1
+    assert not y.box(0)                                                    # no file for the handheld itself
+
+
+def test_a_computer_and_a_handheld(pair):
+    """The far radio has no computer: it answers for itself."""
+    a, x, y = pair(DATA)
+    s, _ = computer(a, x, ID[A], 1)
+    i = s.send(ID[B], O.text("ממחשב למכשיר"))
+    a.run(30, lambda: s.jobs[i].state == "DELIVERED")
+    assert s.jobs[i].state == "DELIVERED" and [m["text"] for m in y.box(0)] == ["ממחשב למכשיר"]
+    y.send(VIA_HD, A, "and back")
+    assert finish(a, y)["state"] == "delivered"
+    a.run(1)
+    assert [O.unpack(r["data"]).value()["text"] for r in s.inbox()] == ["and back"]
+
+
+# --- DATA ONLY: the standard stream from a computer ---------------------------------------------------------------------------------------------------------
+
+def apl_text(text, mid=0x1234, acks=True):
+    d = text.encode()
+    h = struct.pack(">BBHHH", apl.VERSION << 4 | apl.T_DATA, (apl.F_ACK_MODE | apl.F_ACK_REQ) * acks, mid, 0, 1)
+    return h + struct.pack(">BIIB", apl.KIND_TEXT, len(d), zlib.crc32(d), 0) + d
+
+
+def packet(a, p, payload, dst=B):
+    """The SDK's packet bearer: a whole packet with its LSF on port 1, raw (0x00) as APL's are."""
+    p.write(kiss.encode(kiss.PORT_FULL, kiss.CMD_DATA, kiss.full_packet(bearer.make_lsf(dst, A, stream=False, data_type=0, can=0), b"\0" + payload)))
+    a.run(4)
+
+
+def stream(a, p, payload, dst=B):
+    """An SDK DataOnly transfer: type 1 stream frames written at the pace of the air."""
+    lsf = bearer.make_lsf(dst, A, stream=True, data_type=1, can=0)
+    out = [lsf, *kiss.stream_frames(lsf, bearer.stream_frame_payloads(payload))]
+    t0, n = a.t, 0
+    while n < len(out):
+        while n < len(out) and n < 1 + pacing.DEFAULT_LEAD + (a.t - t0) / .04:
+            p.write(kiss.encode(kiss.PORT_STREAM, kiss.CMD_DATA, out[n]))
+            n += 1
+        a.run(.06)
+    a.run(1)
+
+
+def counts(r):
+    import ctypes as C
+    x = (C.c_uint32 * 7)()
+    r.apl(x)
+    return dict(zip(("packets", "messages", "acks", "receipts_off", "not_for_us", "have", "of"), x, strict=True))
+
+
+def test_data_only_from_a_computer_to_a_handheld(pair):
+    """APL packets through the first radio; the second radio's DATA ONLY receiver takes the text, once, and confirms it. Both radios are in
+    standard M17 all the time: no HD mode, no HDRAW."""
+    a, x, y = pair()
+    p, got, d = Port(a, x), [], kiss.Decoder()
+    p.on_read = lambda b: got.extend(d.feed(b))
+    p.arm()
+    for _ in range(2):
+        packet(a, p, apl_text("data only שלום"))
+        a.run(5)
+    c = counts(y)
+    assert [m["text"] for m in y.box(0)] == ["data only שלום"] and c["messages"] == 1 and c["packets"] == 2
+    acks = [f.payload[31:] for f in got if f.port == kiss.PORT_FULL and f.cmd == kiss.CMD_DATA]
+    assert c["acks"] == 2 and len(acks) == 2 and all(k[0] & 15 == apl.T_ACK and k[1] & apl.F_COMPLETE for k in acks)
+    packet(a, p, apl_text("for another", mid=7), dst=X)
+    assert len(y.box(0)) == 1 and counts(y)["acks"] == 2
+
+
+def test_data_only_without_receipts_stays_silent(pair):
+    a, x, y = pair()
+    y.receipts(0, 0)
+    p = Port(a, x)
+    p.arm()
+    packet(a, p, apl_text("quiet"))
+    a.run(5)
+    assert [m["text"] for m in y.box(0)] == ["quiet"] and y.get("tx_calls") == 0 and counts(y)["receipts_off"] == 1
+
+
+@pytest.mark.parametrize("mode", [STANDARD, LIVE, DATA], ids=["standard", "hd_live", "hd_data"])
+def test_data_only_streams_between_two_computers(pair, mode):
+    """The stream form of DATA ONLY is from computer to computer; the handheld itself does not read it. It works in every mode."""
+    a, x, y = pair(mode)
+    p, q, d, got = Port(a, x), Port(a, y), kiss.Decoder(), []
+    q.on_read = lambda b: got.extend(f for f in d.feed(b) if f.port == kiss.PORT_STREAM and f.cmd == kiss.CMD_DATA)
+    q.ask(kiss.OP_GET_INFO)
+    p.arm()
+    body = bytes(range(200))
+    stream(a, p, body)
+    data = b"".join(kiss.StreamFrame.parse(f.payload).payload for f in got if len(f.payload) == kiss.STREAM_FRAME_LEN)
+    assert x.get("tx_calls") == 1 and bearer.stream_unframe(data) == body and not y.box(0)
+
+
+def test_a_computer_cannot_stream_unarmed(pair):
+    a, x, y = pair()
+    p = Port(a, x)
+    stream(a, p, apl_text("no"))
+    assert x.get("tx_calls") == 0 and not y.box(0)
+
+
+# --- through the whole modem ----------------------------------------------------------------------------------------------------------------------------------
+
+def test_a_transmission_through_samples(pair):
+    """What the radio put on air, modulated, with noise, and received by the firmware's soft modem and the framer: voice and data."""
+    if not lab.LIB.exists():
+        pytest.skip("no libhdlab.so")
+    a, x, y = pair(LIVE, IMBE)
+    a.talk(x, pcm(), tail=1)
+    x.mode(DATA)
+    a.run(.5)
+    x.send(VIA_HD, B, "through the modem")
+    a.run(2)
+    voice, message = (LEVEL[b] for b in x.bursts[:2])
+    r = lab.Radio(ID[B])
+    out = r.play(air([(voice, HD), 9600, (message, HD)], cn0=52))
+    assert rms(out.astype(float)) > 300 and r.heard()["calls"] == 1
+    (src, o), = r.mails()
+    assert src == ID[A] and O.unpack(o).value()["text"] == "through the modem"
+    r.done()
+
+
+def test_the_encoder_is_fast_enough_here(pair):
+    """HOST timing only; the radio's own is on its HD status screen."""
+    a, x, y = pair(LIVE, IMBE)
+    t = time.perf_counter()
+    a.talk(x, pcm(4), tail=0)
+    assert time.perf_counter() - t < 20
+
+
+_ = M17, P

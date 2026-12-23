@@ -63,9 +63,9 @@ def build():
         def write(self, b):
             self.log += b
     tape = Tape()
-    h = rawif.RawHost(tape)
+    h = rawif.RawHost(tape, first_burst=0)
     h.open()
-    h.info = {"flags": rawif.CAP_SIMULATED, "max_frames": 90}
+    h.info = {"flags": rawif.CAP_SIMULATED | rawif.CAP_TX, "max_frames": 90}
     h.transmit(frames)
     v["hdraw"] = {"host_opens_and_sends_a_question": tape.log.hex(),
                   "tx_state_done": rawif.pack(rawif.TX_STATE, bytes.fromhex("0001 03 00 0001e240")).hex(),

@@ -279,7 +279,7 @@ for p in "$@"; do
 		sz=$("${TC}csky-elf-nm" -S "$elf" | awk '$3 == "t" && $4 == "tx" { print $2 }')
 		[ "$sz" = "00000004" ] || { echo "$p: board tx() is not the stub (size '$sz'): DO NOT USE THIS IMAGE" >&2; exit 1; }
 		for s in hrc7000_air_tx_begin hrc7000_air_tx_queue hrc7000_dmr_tx_begin hrc7000_dmr_tx_queue hrc7000_dmr_tx_fill \
-			hrc7000_dmr_tx_listen hrc_audio_pcm_tx_gate hrc7000_tx_dtmf drive_set stub_entry_request 'hd_tx_.*'; do
+			hrc7000_dmr_tx_listen hrc_audio_pcm_tx_gate hrc7000_tx_dtmf drive_set stub_entry_request '(m17|radio_m17_)?hd_tx_.*' 'm17hd_link_.*'; do
 			if has "$s"; then echo "$p: $s linked into an image with the transmitter locked: DO NOT USE THIS IMAGE" >&2; exit 1; fi
 		done
 		# (m17link_tx_menu_hold has nothing to hold here: its call sites are compiled out with the transmit starts)
@@ -295,6 +295,16 @@ for p in "$@"; do
 		done
 		echo "$p: HD DATA receiver, raw interface and self-test linked: OK" ;;
 	*) if has 'hdm_.*|m17hs_.*|m17l_apps_rx_hd|hdraw_.*'; then echo "$p: HD DATA in another profile: DO NOT USE THIS IMAGE" >&2; exit 1; fi ;;
+	esac
+	case "$v" in
+	*CONFIG_M17LINK_HD_TX=y*)
+		# FP3 full (docs/fp3/FULL.md): HD goes out through M17's own engine and the message slot, never by a way of its own
+		for s in m17hd_tx_frame m17hd_tx_encode m17hd_link_step radio_m17_hd_tx_prepare radio_m17_hd_tx_cancel m17_engine_tx_start \
+			m17link_tx_inhibited m17link_inhibit_clear_allowed c2fx_encode; do
+			has "$s" || { echo "$p: $s not linked: DO NOT USE THIS IMAGE" >&2; exit 1; }
+		done
+		echo "$p: HD LIVE and HD DATA transmit through the M17 engine, with the TX guard linked: OK" ;;
+	*) if has '(m17|radio_m17_)hd_tx_.*|m17hd_link_.*'; then echo "$p: HD transmit code in another profile: DO NOT USE THIS IMAGE" >&2; exit 1; fi ;;
 	esac
 	case "$v" in *CONFIG_M17LINK_RF_LOCK=y*) ;; *CONFIG_M17LINK_TX_GUARD=y*)
 		# an RX+TX image: the board can key, and every host TX path must go through the guard

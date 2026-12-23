@@ -34,11 +34,12 @@ def _profiles():
     return sorted(set(re.findall(r"^\t([a-z0-9][a-z0-9-]*)\)\s", body, re.M)))
 
 
+FP3_FULL = "m17link-fp3-full"      # the RC1 evaluation candidate, it transmits (docs/fp3/FULL.md)
 FP3_LAB = ("m17link-fp3-hd-lab-ref", "m17link-fp3-hd-lab")       # research, transmitter locked (docs/fp3/HD_LAB.md)
 # m17link-preview-next is the RC1 Preview plus post-RC1 fixes (docs/phase27a/HEBREW_NOTIFICATION_BUG.md)
 PREVIEW_FAMILY = ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable", "m17link-preview-reliable-dataonly", "m17link-preview-reliable-roles",
                   "m17link-preview-rc21", "m17link-rc23-telemetry", "m17link-rc23-field", "m17link-rc23-c2",
-                  "m17link-rc23-c4", "m17link-preview-rc2-fp2", "m17link-preview-rc2-fp21", "m17link-fp3-base", *FP3_LAB)
+                  "m17link-rc23-c4", "m17link-preview-rc2-fp2", "m17link-preview-rc2-fp21", "m17link-fp3-base", *FP3_LAB, FP3_FULL)
 NEXT = ["CONFIG_M17LINK_OWN_M17_INBOX=y", "CONFIG_M17LINK_GW_META=y", "CONFIG_M17LINK_POSREP=y",
         "CONFIG_M17LINK_RX_HOLD=y", "CONFIG_M17LINK_HOST_TX_IDLE=y", "CONFIG_M17LINK_STARTUP_TONE=y"]
 
@@ -130,7 +131,7 @@ def test_rc23_is_roles_plus_rc23_only():
     assert sorted(set(rc) - set(ro)) == ["CONFIG_M17LINK_RC23=y", "M17LINK_PROFILE=m17link-rc23-telemetry"]
     assert sorted(set(ro) - set(rc)) == ["M17LINK_PROFILE=m17link-preview-reliable-roles"]
     for p in _profiles():
-        if p not in ("m17link-rc23-telemetry", "m17link-rc23-field", "m17link-rc23-c2", "m17link-rc23-c4", "m17link-preview-rc2-fp2", "m17link-preview-rc2-fp21", "m17link-fp3-base", *FP3_LAB):
+        if p not in ("m17link-rc23-telemetry", "m17link-rc23-field", "m17link-rc23-c2", "m17link-rc23-c4", "m17link-preview-rc2-fp2", "m17link-preview-rc2-fp21", "m17link-fp3-base", *FP3_LAB, FP3_FULL):
             assert "CONFIG_M17LINK_RC23" not in " ".join(_vars(p)), p
 
 
@@ -149,7 +150,7 @@ def test_rc23_c2_is_rc23_field_plus_tx_only():
     assert sorted(set(c2) - set(rf)) == ["CONFIG_M17LINK_RC23_TX=y", "M17LINK_PROFILE=m17link-rc23-c2"]
     assert sorted(set(rf) - set(c2)) == ["M17LINK_PROFILE=m17link-rc23-field"]
     for p in _profiles():
-        if p not in ("m17link-rc23-c2", "m17link-rc23-c4", "m17link-preview-rc2-fp2", "m17link-preview-rc2-fp21", "m17link-fp3-base", *FP3_LAB):      # c4 is c2 plus GWS1 receive (below)
+        if p not in ("m17link-rc23-c2", "m17link-rc23-c4", "m17link-preview-rc2-fp2", "m17link-preview-rc2-fp21", "m17link-fp3-base", *FP3_LAB, FP3_FULL):      # c4 is c2 plus GWS1 receive (below)
             assert "CONFIG_M17LINK_RC23_TX" not in " ".join(_vars(p)), p
 
 
@@ -160,7 +161,7 @@ def test_rc23_c4_is_rc23_c2_plus_gws1_and_receive_events_only():
     assert sorted(set(c4) - set(c2)) == ["CONFIG_M17LINK_RC23_GWS1=y", "CONFIG_M17LINK_RX_EVENT=y", "M17LINK_PROFILE=m17link-rc23-c4"]
     assert sorted(set(c2) - set(c4)) == ["M17LINK_PROFILE=m17link-rc23-c2"]
     for p in _profiles():
-        if p not in ("m17link-rc23-c4", "m17link-preview-rc2-fp2", "m17link-preview-rc2-fp21", "m17link-fp3-base", *FP3_LAB):
+        if p not in ("m17link-rc23-c4", "m17link-preview-rc2-fp2", "m17link-preview-rc2-fp21", "m17link-fp3-base", *FP3_LAB, FP3_FULL):
             assert "CONFIG_M17LINK_RC23_GWS1" not in " ".join(_vars(p)), p
             assert "CONFIG_M17LINK_RX_EVENT" not in " ".join(_vars(p)), p
 
@@ -178,7 +179,7 @@ def test_fp21_is_fp2_plus_its_switch_only():
     assert sorted(set(fp21) - set(fp)) == ["CONFIG_M17LINK_FP21=y", "M17LINK_PROFILE=m17link-preview-rc2-fp21"]
     assert sorted(set(fp) - set(fp21)) == ["M17LINK_PROFILE=m17link-preview-rc2-fp2"]
     for p in _profiles():
-        if p not in ("m17link-preview-rc2-fp21", "m17link-fp3-base", *FP3_LAB):       # fp3-base is FP2.1 made smaller (below)
+        if p not in ("m17link-preview-rc2-fp21", "m17link-fp3-base", *FP3_LAB, FP3_FULL):       # fp3-base is FP2.1 made smaller (below)
             assert "CONFIG_M17LINK_FP21" not in " ".join(_vars(p)), p
 
 
@@ -190,7 +191,7 @@ def test_fp3_base_is_fp21_plus_the_savings_only():
     assert sorted(set(fp3) - set(fp21)) == savings + ["M17LINK_PROFILE=m17link-fp3-base"]
     assert sorted(set(fp21) - set(fp3)) == ["M17LINK_PROFILE=m17link-preview-rc2-fp21"]
     for p in _profiles():
-        if p not in ("m17link-fp3-base", *FP3_LAB):
+        if p not in ("m17link-fp3-base", *FP3_LAB, FP3_FULL):
             assert not set(savings) & set(_vars(p)), p
 
 
@@ -205,7 +206,21 @@ def test_fp3_lab_profiles_are_fp3_base_plus_their_switches_only():
     assert sorted(set(ref) - set(lab)) == ["M17LINK_PROFILE=m17link-fp3-hd-lab-ref"]
     for p in _profiles():
         if p not in FP3_LAB:
-            assert not {"CONFIG_M17LINK_RF_LOCK=y", hd[0], hd[2]} & set(_vars(p)), p
+            assert "CONFIG_M17LINK_RF_LOCK=y" not in _vars(p), p
+        if p not in (*FP3_LAB, FP3_FULL):
+            assert not {hd[0], hd[2]} & set(_vars(p)), p
+
+
+def test_fp3_full_is_fp3_base_plus_hd_and_the_data_only_receiver():
+    """FP3 full (overlay 2200, docs/fp3/FULL.md): nothing of FP2.1 is taken out, DATA ONLY comes back, and the switch that lets
+    HD be sent is in no other profile"""
+    base, full = _vars("m17link-fp3-base"), _vars(FP3_FULL)
+    assert sorted(set(full) - set(base)) == ["CONFIG_M17LINK_DATAONLY=y", "CONFIG_M17LINK_HD_DATA=y", "CONFIG_M17LINK_HD_RX=y",
+                                             "CONFIG_M17LINK_HD_SELF=y", "CONFIG_M17LINK_HD_TX=y", "M17LINK_PROFILE=m17link-fp3-full"]
+    assert sorted(set(base) - set(full)) == ["CONFIG_M17LINK_DATAONLY=n", "M17LINK_PROFILE=m17link-fp3-base"]
+    for p in _profiles():
+        if p != FP3_FULL:
+            assert "CONFIG_M17LINK_HD_TX" not in " ".join(_vars(p)), p
 
 
 def test_no_overlay_changes_a_file_we_own():
@@ -298,5 +313,5 @@ def test_rc21_is_reliable_roles_plus_dataonly_and_rc21():
     assert sorted(set(norm) - set(base)) == ["CONFIG_M17LINK_DATAONLY=y", "CONFIG_M17LINK_RC21=y"]
     assert sorted(set(base) - set(norm)) == []
     for p in [p for p in PREVIEW_FAMILY if p not in ("m17link-preview-rc21", "m17link-rc23-field", "m17link-rc23-c2",
-                                                     "m17link-rc23-c4", "m17link-preview-rc2-fp2", "m17link-preview-rc2-fp21", "m17link-fp3-base", *FP3_LAB)]:  # rc23-field: below
+                                                     "m17link-rc23-c4", "m17link-preview-rc2-fp2", "m17link-preview-rc2-fp21", "m17link-fp3-base", *FP3_LAB, FP3_FULL)]:  # rc23-field: below
         assert "CONFIG_M17LINK_RC21" not in " ".join(_vars(p)), p

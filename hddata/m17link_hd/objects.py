@@ -8,7 +8,8 @@
    10  body
 
     text       UTF-8, 1..4000 B, no NUL
-    position   VD location body v1 (11 B) or format B with fix time and source (16 B): m17link.location
+    position   VD location body v1 (11 B) or format B with fix time and source (16 B): m17link.location;
+               or D1 (12 B), what a radio sends of itself: m17link.telemetry.locv2d
     telemetry  DT1 (12 B): m17link.telemetry.devtel
     file       name length u8, name UTF-8, first 8 bytes of SHA-256(content), content
     voice      voice.py
@@ -24,7 +25,7 @@ from dataclasses import dataclass
 
 from m17link import location as LOC
 from m17link.payloads import safe_name
-from m17link.telemetry import devtel
+from m17link.telemetry import devtel, locv2d
 
 from . import voice
 
@@ -115,7 +116,22 @@ def _text(b):
     return {"text": s}
 
 
+def position_d1(body: bytes, created=0, object_id=None) -> Object:
+    """A position with its age and accuracy, as a radio's own report has it: body from locv2d.encode."""
+    return _make(POSITION, body, created, object_id)
+
+
 def _position(b):
+    if len(b) == locv2d.LEN:
+        try:
+            d = locv2d.decode(b)
+        except locv2d.D1Error as e:
+            raise ObjectError(str(e)) from None
+        if d.lat is None:
+            raise ObjectError("a position without a fix")
+        return {"latitude": d.lat, "longitude": d.lon, "altitude_m": None if d.alt_m is None else float(d.alt_m), "fix_time": None,
+                "position_source": "gps" if d.fix_valid else None, "fix_dimension": 3 if d.fix == locv2d.FIX_3D else None, "version": "D1",
+                "age_s": d.age_s, "age_older": d.age_older, "accuracy_m": d.acc_max_m, "speed_mps": d.speed_mps, "course_deg": d.course_deg}
     try:
         return LOC.decode_vd_location(b, accept_v2=True)
     except LOC.LocationError as e:

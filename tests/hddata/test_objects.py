@@ -15,6 +15,15 @@ def test_text(s):
     assert O.unpack(o.pack()) == o and o.value() == {"text": s}
 
 
+def test_position_d1():
+    from m17link.telemetry import locv2d as D
+    v = O.unpack(O.position_d1(D.encode(fix=D.FIX_3D, lat=32.1, lon=34.8, age_s=4, alt_m=50)).pack()).value()
+    assert abs(v["latitude"] - 32.1) < 1e-4 and abs(v["longitude"] - 34.8) < 1e-4 and v["age_s"] == 4 and v["version"] == "D1" and v["fix_time"] is None
+    for b in (D.encode(fix=D.FIX_NONE), b"\xff" * 12):
+        with pytest.raises(O.ObjectError):
+            O.unpack(b"\xd1\2" + bytes(8) + b)
+
+
 def test_position_keeps_its_time_and_source():
     p = O.unpack(O.position(32.1, 34.8, alt_m=50, fix_time=1700000000, source="fixed").pack()).value()
     assert abs(p["latitude"] - 32.1) < 1e-4 and abs(p["longitude"] - 34.8) < 1e-4 and p["position_source"] == "fixed"

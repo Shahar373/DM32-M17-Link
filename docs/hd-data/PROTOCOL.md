@@ -46,7 +46,7 @@ A block has at most 88 frames, an object at most 256 blocks; the computer's rece
 | Kind | Body |
 |---|---|
 | 1 text | UTF-8, 1 to 4,000 bytes, no NUL |
-| 2 position | the existing location body, v1 or format B with fix time and source |
+| 2 position | an existing location body: v1, format B with fix time and source, or D1 (12 bytes: age, accuracy, speed), which a radio sends of itself. The laboratory image does not take D1 and refuses it |
 | 3 telemetry | the existing DT1 record |
 | 4 file | name length, name, 8 bytes of SHA-256, content |
 | 5 voice | 8-byte header (codec, frames, CRC, a *synthetic* mark), codec frames: IMBE 4400, Opus 6/8/12/16 kbit/s |

@@ -504,6 +504,20 @@ static uint16_t rc23_caps(const m17l_rsrc_pos_t *pos)
 #if !M17L_RC21 || !M17L_RC23
 #error "M17L_HD needs M17L_RC21 (where a message came from) and M17L_RC23 (telemetry)"
 #endif
+/* The rest of a VD message around type and body. By hand: m17l_vd_encode leaves out the telemetry type on purpose */
+static size_t hd_vd(uint8_t *vd, const uint8_t *obj, size_t len)
+{
+    vd[0] = M17L_VD_MAGIC;
+    vd[2] = 0;
+    vd[3] = obj[4];             /* the low half of the object's id */
+    vd[4] = obj[5];
+    vd[5] = (uint8_t)len;
+    uint16_t crc = m17l_vd_crc(vd, 6u + len);
+    vd[6u + len] = (uint8_t)(crc >> 8);
+    vd[7u + len] = (uint8_t)crc;
+    return 8u + len;
+}
+
 M17L_NOINLINE bool m17l_apps_rx_hd(m17l_apps_t *a, uint64_t src, const uint8_t *obj, size_t n)
 {
     static union {              /* the UI task's stack has no room for either */
@@ -522,25 +536,33 @@ M17L_NOINLINE bool m17l_apps_rx_hd(m17l_apps_t *a, uint64_t src, const uint8_t *
         u.text[len] = '\0';
         if (!m17l_msgr_rx_app(&a->msgr, src, a_own(a), u.text, len))
             return false;
-    } else if ((obj[1] == 2u && (len == M17L_VD_LOC_V1_LEN || len == M17L_VD_LOC_V2_LEN)) ||
+    } else if ((obj[1] == 2u && (len == M17L_VD_LOC_V1_LEN || len == M17L_D1_LEN || len == M17L_VD_LOC_V2_LEN)) ||
                (obj[1] == 3u && len == M17L_DT1_LEN)) {
-        /* the frame of a data packet, so that both ways in have one set of checks. By hand: m17l_vd_encode leaves out
-         * the telemetry type on purpose */
-        size_t k = 0;
-        u.vd[k++] = M17L_VD_MAGIC;
-        u.vd[k++] = obj[1] == 2u ? (uint8_t)M17L_VD_LOCATION : (uint8_t)M17L_DT1_VD_TYPE_PROPOSED;
-        u.vd[k++] = 0;
-        u.vd[k++] = obj[4];     /* the low half of the object's id */
-        u.vd[k++] = obj[5];
-        u.vd[k++] = (uint8_t)len;
-        memcpy(u.vd + k, obj + 10, len);
-        k += len;
-        uint16_t crc = m17l_vd_crc(u.vd, k);
-        u.vd[k++] = (uint8_t)(crc >> 8);
-        u.vd[k++] = (uint8_t)crc;
+        /* the frame of a data packet, so that both ways in have one set of checks */
+        u.vd[1] = obj[1] == 2u ? (uint8_t)M17L_VD_LOCATION : (uint8_t)M17L_DT1_VD_TYPE_PROPOSED;
+        memcpy(u.vd + 6, obj + 10, len);
+        size_t k = hd_vd(u.vd, obj, len);
         m17l_rtel_res_t r = m17l_rtel_rx(&a->rc23.rx, src, a_own(a), a_own(a), u.vd, k, a->ops.now_ms(a->ops.ctx));
-        if (r == M17L_RTEL_PASS ? !m17l_msgr_rx_packet(&a->msgr, src, a_own(a), u.vd, k) :
-                                  r == M17L_RTEL_MALFORMED || r == M17L_RTEL_BAD_VERSION)
+        if (r == M17L_RTEL_MALFORMED || r == M17L_RTEL_BAD_VERSION)
+            return false;
+        if (r == M17L_RTEL_OLDER || r == M17L_RTEL_DUP)
+            return true;
+        if (r != M17L_RTEL_PASS) {
+            /* D1 and DT1: the telemetry page has them if they are from the station chosen there. A position is kept for any
+             * station, as a v1 position is; a telemetry report nobody will see is counted as refused */
+            static m17l_d1_rx_t d;
+            if (obj[1] != 2u)
+                return r != M17L_RTEL_NO_PEER && r != M17L_RTEL_OTHER_SRC;
+            if (m17l_d1_decode(obj + 10, M17L_D1_LEN, &d) != M17L_D1_OK || d.fix == M17L_D1_FIX_NONE)
+                return false;
+            memset(u.vd + 6, 0, M17L_VD_LOC_V1_LEN);
+            for (unsigned i = 0; i < 4u; i++) {
+                u.vd[6 + i] = (uint8_t)((uint32_t)d.lat_e7 >> (24u - 8u * i));
+                u.vd[10 + i] = (uint8_t)((uint32_t)d.lon_e7 >> (24u - 8u * i));
+            }
+            k = hd_vd(u.vd, obj, M17L_VD_LOC_V1_LEN);
+        }
+        if (!m17l_msgr_rx_packet(&a->msgr, src, a_own(a), u.vd, k))
             return false;
     } else {
         return false;

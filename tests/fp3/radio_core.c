@@ -305,8 +305,9 @@ void rc_link(uint32_t o[8])
 }
 void rc_nmea(const char *t)		// the radio's own GPS receiver says this
 {
+	if (!gps_here)
+		position_gps_enable(true);
 	gps_here = true;
-	position_gps_enable(true);
 	position_nmea(t, strlen(t), true, now);
 }
 int rc_station(const char *call, double *lat, double *lon)

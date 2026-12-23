@@ -10,7 +10,7 @@ import collections
 import math
 import random
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from . import arq, objects, rawif
 from . import wire as W
@@ -61,10 +61,12 @@ class Job:
 class Station:
     # seconds after the end of our burst in which an answer must have ended: both turnarounds, the answer, the host links
     ANSWER_S = .15 + W.air_s(2) + .25
+    RADIO_ANSWER_S = 3.0                     # the same for a real radio: it listens before it answers (CSMA), as the firmware's own sender waits
     BUSY_LIMIT, BLOCK_RETRY_S = 40, 5.0
 
     def __init__(self, me: int, transport, store: Store, clock, at, *, mcs=3, policy=arq.Policy(), limits=COMPUTER, answer=True, permit=None,
-                 on_event=None, seed=None):
+                 on_event=None, seed=None, radio_tx=False):
+        self.radio_tx = radio_tx                                           # rawif.RawHost: a real radio, on its operator's permission
         self.me, self.store, self.clock, self.at, self.mcs, self.policy = me, store, clock, at, mcs, policy
         self.permit = permit or (lambda seconds: "")                       # -> "" or the reason why not
         self.on_event = on_event or (lambda kind, info: None)
@@ -85,7 +87,7 @@ class Station:
         self.radio.open()
 
     def _raw(self, transport):
-        return rawif.RawHost(transport, self._on_tx, self._on_rx, self._on_activity)
+        return rawif.RawHost(transport, self._on_tx, self._on_rx, self._on_activity, radio_tx=self.radio_tx)
 
     @property
     def now(self):
@@ -153,7 +155,12 @@ class Station:
 
     def _leave_room(self):
         """A cancelled burst is still answered: do not talk over the answer."""
-        self.quiet_until = max(self.quiet_until, self.now + self.ANSWER_S)
+        self.quiet_until = max(self.quiet_until, self.now + self.answer_s)
+
+    @property
+    def answer_s(self):
+        i = self.radio.info
+        return self.ANSWER_S if not i or i["flags"] & rawif.CAP_SIMULATED else self.RADIO_ANSWER_S
 
     def _need(self, i, *states):
         j = self.jobs.get(i)
@@ -237,9 +244,11 @@ class Station:
         if j.sender is None:
             j.sender = arq.Sender(self.me, j.peer, j.data, j.session, j.mcs, self.policy)
             j.state = SENDING
+        if self.radio.info:                                                 # a radio may take shorter bursts than the protocol allows
+            j.sender.policy = replace(self.policy, burst_frames=max(1, min(self.policy.burst_frames, self.radio.info["max_frames"] - 2)))
         if j.sender.state == WAITING and not j.due and j.unsent is None:
             return
-        need = W.air_s(2 + min(len(j.sender.missing), self.policy.burst_frames)) if j.sender.state == SENDING else W.air_s(2)
+        need = W.air_s(2 + min(len(j.sender.missing), j.sender.policy.burst_frames)) if j.sender.state == SENDING else W.air_s(2)
         why = self.permit(need)
         if why:
             if why != j.blocked:
@@ -282,7 +291,7 @@ class Station:
             return
         _, m, j, tries = self.tx
         self.tx = None
-        if state == rawif.DONE:
+        if state == rawif.DONE or state == rawif.ABORTED:                   # an aborted burst may have been on air: a question follows, never data
             air = W.air_s(2 + (len(m.frames) if isinstance(m, W.Data) else 0))
             self.stats["tx_air_s"] += air
             if j:
@@ -320,7 +329,7 @@ class Station:
                 return
             j.due = True
             self._kick()
-        self.at(self.ANSWER_S + j.sender.wait_s(), over)
+        self.at(self.answer_s + j.sender.wait_s(), over)
 
     # ---- receive ---------------------------------------------------------------------------------------------------------
     def _on_activity(self):

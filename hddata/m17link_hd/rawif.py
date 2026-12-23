@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: MIT
-"""HDRAW version 1: the raw-frame interface between a computer and a radio that acts as an HD modem. Firmware: the receiving half, in a laboratory profile.
-Specification: docs/hd-data/RAW_FRAME_INTERFACE.md.
+"""HDRAW version 1: the raw-frame interface between a computer and a radio that acts as an HD modem. Firmware: both halves in m17link-fp3-full, the receiving
+half alone in m17link-fp3-hd-lab. Specification: docs/hd-data/RAW_FRAME_INTERFACE.md and docs/fp3/HOST_CONTRACT.md, revision 1.
 
 The radio modulates and demodulates; coding, ARQ and storage stay on the computer. What crosses are coded 46-byte frames towards the radio and
 368 four-bit soft values per frame back. Everything runs in KISS data frames on port 3, which M17 KISS v0.1 does not use.
 
-NO REAL TRANSMISSION: RawHost transmits only when both the transport and the radio's HELLO say "simulated". HOST_RADIO_TX_ENABLED is a constant,
-not a setting, and this package contains no serial or USB transport."""
+TRANSMISSION: RawHost hands bursts to a simulated radio only, unless the program that makes it says radio_tx=True. No setting does that,
+and this package contains no serial or USB transport. Even then nothing is sent unless the operator allowed host transmission on the radio's own keys."""
 from __future__ import annotations
 
+import random
 import struct
 import zlib
 
@@ -18,19 +19,22 @@ from m17link import kiss
 
 from . import wire as W
 
-HOST_RADIO_TX_ENABLED = False
+HOST_RADIO_TX_ENABLED = False                                             # the default of RawHost's radio_tx
 
 PORT, VERSION = 3, 1
-HELLO, TX_BEGIN, TX_DATA, TX_COMMIT, TX_ABORT, RX_ENABLE = 1, 2, 3, 4, 5, 6
-HELLO_REPLY, TX_STATE, RX_FRAME, RX_END = 0x81, 0x90, 0x91, 0x92
-CAP_SIMULATED, CAP_TX, CAP_ARMED = 1, 2, 4                                # flags of HELLO_REPLY
+HELLO, TX_BEGIN, TX_DATA, TX_COMMIT, TX_ABORT, RX_ENABLE, STATUS_GET = 1, 2, 3, 4, 5, 6, 7
+HELLO_REPLY, TX_STATE, RX_FRAME, RX_END, STATUS = 0x81, 0x90, 0x91, 0x92, 0x93
+CAP_SIMULATED, CAP_TX, CAP_ARMED, CAP_STATUS = 1, 2, 4, 8                              # flags of HELLO_REPLY
 ACCEPTED, ON_AIR, DONE, REFUSED, ABORTED, EXPIRED = range(1, 7)           # TX_STATE
 TX_NAMES = {ACCEPTED: "accepted", ON_AIR: "on_air", DONE: "done", REFUSED: "refused", ABORTED: "aborted", EXPIRED: "expired"}
 FINAL = {DONE, REFUSED, ABORTED, EXPIRED}
-R_OK, R_BUSY, R_CHANNEL, R_NOT_ARMED, R_DAMAGED, R_TOO_LONG, R_TX_OFF, R_OPERATOR = range(8)
+R_OK, R_BUSY, R_CHANNEL, R_NOT_ARMED, R_DAMAGED, R_TOO_LONG, R_TX_OFF, R_OPERATOR, R_SESSION, R_CHECK, R_MODE, R_TIMEOUT, R_FAILED = range(13)
 REASONS = {R_OK: "", R_BUSY: "radio_busy", R_CHANNEL: "channel_busy", R_NOT_ARMED: "not_armed", R_DAMAGED: "burst_damaged", R_TOO_LONG: "too_long",
-           R_TX_OFF: "tx_not_in_this_firmware", R_OPERATOR: "operator_took_over"}
-MAX_FRAMES = W.WINDOW + 2
+           R_TX_OFF: "tx_not_in_this_firmware", R_OPERATOR: "operator_took_over", R_SESSION: "host_session_lost", R_CHECK: "tx_inhibited", R_MODE: "hd_data_off",
+           R_TIMEOUT: "time_out", R_FAILED: "transmitter_failed"}
+MAX_FRAMES = W.WINDOW + 2                                                 # of the protocol. A radio's own limit is in its HELLO: 64 in m17link-fp3-full
+STATUS_FLAGS = ("armed", "inhibit", "running", "channel_busy", "waiting", "on_air")
+MODES = ("standard", "hd_live", "hd_data")
 FRAMES_PER_WRITE = 20                                                     # 20 * 47 B stay below KISS's 1,024
 SOFT_MAX = 7
 
@@ -64,6 +68,14 @@ def soft_unpack(b: bytes) -> np.ndarray:
     q[0::2], q[1::2] = x >> 4, x & 15
     q[q > 7] -= 16
     return np.maximum(q, -SOFT_MAX).astype(np.float32)
+
+
+def status_unpack(b: bytes) -> dict:
+    """STATUS. Later revisions may append bytes. last: (burst id, state, reason) of the last burst that ended, None if there was none."""
+    flags, mode, free, _spare, burst, state, reason, ms = struct.unpack(">BBBBHBBI", b[:12])
+    return {k: bool(flags >> i & 1) for i, k in enumerate(STATUS_FLAGS)} | {
+        "mode": MODES[mode] if mode < len(MODES) else "unknown", "free": free, "ms": ms,
+        "last": (burst, state, REASONS.get(reason, f"reason_{reason}")) if state else None}
 
 
 def _frames_bytes(frames):
@@ -136,18 +148,23 @@ class RawReceiver:
 
 
 class RawHost(RawReceiver):
-    """Both halves. transport also has `simulated` (bool). on_tx(burst id, state, reason, radio seconds)."""
+    """Both halves. transport also has `simulated` (bool). on_tx(burst id, state, reason, radio seconds); on_status(status_unpack's result).
 
-    def __init__(self, transport, on_tx=None, on_rx=None, on_activity=None):
+    ABORTED may have been on air: treat it as sent. A burst without any final state: ask with status(), and if that does not name it, the same.
+    first_burst: the first id is the one after it. Random by default: a radio does not send the id it ended last with the same content again."""
+
+    def __init__(self, transport, on_tx=None, on_rx=None, on_activity=None, *, radio_tx=HOST_RADIO_TX_ENABLED, on_status=None, first_burst=None):
         super().__init__(transport, on_rx, on_activity)
-        self.on_tx = on_tx or _ignore
-        self.burst = 0
+        self.on_tx, self.on_status, self.radio_tx, self.last_status = on_tx or _ignore, on_status or _ignore, radio_tx is True, None
+        self.burst = random.randrange(1 << 16) if first_burst is None else first_burst
         self.stats["tx_bursts"] = 0
 
     def transmit(self, frames, expires_ms: int = 3000) -> int:
         """Hand a whole burst over. The radio keys only after COMMIT and only if every byte arrived, so USB timing never reaches the air."""
-        if not HOST_RADIO_TX_ENABLED and not (getattr(self.transport, "simulated", False) is True and self.info and self.info["flags"] & CAP_SIMULATED):
-            raise TransmitDisabled("HD DATA transmits only through a simulated radio; transmission through a real one is disabled in this prototype")
+        if not self.info or not self.info["flags"] & CAP_TX:
+            raise TransmitDisabled("this radio has not said that it can transmit HD DATA")
+        if not self.radio_tx and not (getattr(self.transport, "simulated", False) is True and self.info["flags"] & CAP_SIMULATED):
+            raise TransmitDisabled("HD DATA is sent through a simulated radio only, unless the program was given radio_tx")
         if not 1 <= len(frames) <= self.info["max_frames"]:
             raise ValueError("burst length")
         self.burst = self.burst + 1 & 0xFFFF
@@ -159,6 +176,10 @@ class RawHost(RawReceiver):
         self.stats["tx_bursts"] += 1
         return self.burst
 
+    def status(self):
+        """Ask; on_status and last_status have the answer. A radio without CAP_STATUS says nothing."""
+        self.transport.write(pack(STATUS_GET))
+
     def abort(self):
         self.transport.write(pack(TX_ABORT, struct.pack(">H", self.burst)))
 
@@ -166,6 +187,10 @@ class RawHost(RawReceiver):
         if op == TX_STATE and len(b) == 8:
             burst, state, reason, ms = struct.unpack(">HBBI", b)
             self.on_tx(burst, state, REASONS.get(reason, f"reason_{reason}"), ms / 1000)
+            return True
+        if op == STATUS and len(b) >= 12:
+            self.last_status = status_unpack(b)
+            self.on_status(self.last_status)
             return True
         return super()._message(op, b)
 
@@ -178,14 +203,15 @@ def _ignore(*_):
 class SimRadio:
     """What the firmware would do, on a simulated air. `air` provides now, transmit(radio, frames) -> seconds on air, busy(radio), at(delay, call)."""
 
-    def __init__(self, air, transport, armed=True, tx_built_in=True, key_up_s=.15):
+    def __init__(self, air, transport, armed=True, tx_built_in=True, key_up_s=.15, max_frames=MAX_FRAMES):
+        self.max_frames, self.inhibit, self.running, self.last = max_frames, False, True, None
         self.air, self.transport, self.armed, self.tx_built_in, self.key_up_s = air, transport, armed, tx_built_in, key_up_s
         self.decoder = kiss.Decoder()
         self.load = None                                                  # the one burst buffer
         self.keyed = self.rx_on = False
         self.on_air_until = 0.0
         self.stats = {"refused": 0, "bad_messages": 0, "bursts": 0}
-        self._rx_id = 0
+        self._rx_id, self._ending = 0, None                                 # _ending: id, frames, CRC of the burst whose end is told next
         transport.on_read = self.feed
 
     def _ms(self):
@@ -193,6 +219,8 @@ class SimRadio:
 
     def _state(self, burst, state, reason=R_OK):
         self.stats["refused"] += state == REFUSED
+        if state in FINAL and self._ending:
+            self.last, self._ending = (*self._ending, state, reason), None
         self.transport.write(pack(TX_STATE, struct.pack(">HBBI", burst, state, reason, self._ms())))
 
     def feed(self, data):
@@ -205,16 +233,22 @@ class SimRadio:
 
     def _message(self, op, b):
         if op == HELLO:
-            flags = CAP_SIMULATED | CAP_TX * self.tx_built_in | CAP_ARMED * self.armed
-            self.transport.write(pack(HELLO_REPLY, bytes([VERSION, flags, MAX_FRAMES, 4])))
+            flags = CAP_SIMULATED | CAP_TX * self.tx_built_in | CAP_ARMED * self.armed | CAP_STATUS
+            self.transport.write(pack(HELLO_REPLY, bytes([VERSION, flags, self.max_frames, 4])))
         elif op == RX_ENABLE and len(b) == 1:
             self.rx_on = bool(b[0])
         elif op == TX_BEGIN and len(b) == 9:
             burst, n, crc, exp = struct.unpack(">HBIH", b)
             if self.keyed or self.load and self.load["committed"]:
-                self._state(burst, REFUSED, R_BUSY)
-            elif not 1 <= n <= MAX_FRAMES:
-                self._state(burst, REFUSED, R_TOO_LONG)
+                if (self.load["id"], self.load["n"], self.load["crc"]) != (burst, n, crc):
+                    self._state(burst, REFUSED, R_BUSY)
+                return
+            if self.last and self.last[:3] == (burst, n, crc):
+                return self._state(burst, *self.last[3:])                 # one request is never sent twice
+            self._ending = burst, n, crc
+            why = R_TOO_LONG if not 1 <= n <= self.max_frames else R_MODE if not self.running else R_CHECK if self.inhibit else R_OK
+            if why:
+                self._state(burst, REFUSED, why)
             else:                                                         # an unfinished upload is replaced
                 self.load = {"id": burst, "n": n, "crc": crc, "until": self.air.now + exp / 1000, "f": {}, "committed": False}
         elif op == TX_DATA and len(b) > 3 and not (len(b) - 3) % 47:
@@ -230,6 +264,11 @@ class SimRadio:
                 self.air.stop(self)
                 self.keyed = False
                 self._state(burst, ABORTED)
+        elif op == STATUS_GET and not b:
+            q = self.load
+            flags = self.armed | self.inhibit << 1 | self.running << 2 | self.air.busy(self) << 3 | (q is not None) << 4 | self.keyed << 5
+            last = (self.last[0], *self.last[3:]) if self.last else (0, 0, 0)
+            self.transport.write(pack(STATUS, struct.pack(">BBBBHBBI", flags, 2 * self.running, not (q and q["committed"]), 0, *last, self._ms())))
         else:
             self.stats["bad_messages"] += 1
 
@@ -250,7 +289,7 @@ class SimRadio:
     def _key(self, q):
         if self.load is not q:
             return
-        why = (EXPIRED, R_OK) if self.air.now > q["until"] else (REFUSED, R_NOT_ARMED) if not self.armed else (REFUSED, R_CHANNEL) if self.air.busy(self) else None
+        why = (EXPIRED, R_OK) if self.air.now > q["until"] else (REFUSED, R_NOT_ARMED) if not self.armed else (REFUSED, R_CHECK) if self.inhibit else (REFUSED, R_CHANNEL) if self.air.busy(self) else None
         if why:
             self.load = None
             return self._state(q["id"], *why)
