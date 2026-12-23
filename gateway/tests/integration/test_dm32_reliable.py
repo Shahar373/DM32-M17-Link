@@ -12,6 +12,7 @@ import time
 import pytest
 from vgw_fakes import wait_for
 
+from m17link import kiss as K
 from m17link_vgw.core.gateway import Gateway
 from m17link_vgw.radio.dm32.simulated import Dm32SimBackend
 
@@ -334,3 +335,33 @@ async def test_a_late_receipt_after_a_restart_is_applied_and_nothing_is_sent_aga
         assert be2.world.gateway_radio.role_log[:1] == [1]
     finally:
         await gw2.stop()
+
+
+@pytest.mark.parametrize("lost", [0, 1])
+async def test_one_lost_question_does_not_make_the_radio_acknowledge_for_itself(make_cfg, lost):
+    """Host contract revision 4: after 12 s without a word from the computer that has the role the radio acknowledges for itself. The idle poll stays slow all
+    the same: the channel report is fresh for about a fifth of the time, not for half of it (tests/system_integration/test_g5b.py measures that too)."""
+    gw, be, _ = await build(make_cfg, f"silence{lost}")
+    try:
+        await owner_is(be, "gateway")
+        await asyncio.sleep(3)                                     # what belongs to the start is over
+        radio, words, asked, lose = be.world.gateway_radio, [], [], [0]
+        inner = radio._on_control
+
+        def control(req, now):  # noqa: ANN001
+            if lose[0]:
+                lose[0] -= 1
+                return None
+            words.append(time.monotonic())
+            if req.opcode == K.OP_GET_STATUS:
+                asked.append(time.monotonic())
+            return inner(req, now)
+        radio._on_control = control
+        await wait_for(lambda: asked, timeout=12, what="an idle question")
+        lose[0], n = lost, len(asked)
+        await wait_for(lambda: len(asked) >= n + 2, timeout=30, what="two more")
+        gap = max(y - x for x, y in zip(words, words[1:]))
+        assert gap < 11.8, gap
+        assert lost or min(y - x for x, y in zip(asked, asked[1:])) > 6.0, asked
+    finally:
+        await gw.stop()

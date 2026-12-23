@@ -72,7 +72,7 @@ the reception do not wait. The wait counts towards the limits that exist anyway:
 | goes on air | `tx_bursts` + 1 |
 | completely sent | result 1 (sent) |
 | ended on air | result 7 (the radio ended it), or 3 (aborted) if the computer took it back. Treat both as sent |
-| never went on air | `tx_refused` + 1, result 6 with refusal 3 (busy channel; the radio waits 5 s), its inhibit reason, or 10 (another radio reason); result 3 if the computer took it back |
+| never went on air | `tx_refused` + 1, result 6 with refusal 3 (busy channel; the radio waits 5 s), its inhibit reason, or 10 (another radio reason); result 3, and `tx_refused` + 1 as well, if the computer took it back |
 
 The packet id stays the same through all of that. A second packet offered while one waits is refused with an id of its own, and says nothing about the first. "Sent" is never "received".
 GET_STATUS says that the radio works like this: **bit 0x40 of extension byte 16**. Without it, 8 stays the last word and `tx_bursts` counts at queueing.

@@ -664,7 +664,9 @@ class Dm32SerialBackend(RadioBackend):
         self._pending.clear()
         self.set_state("stopped")
 
-    ROLE_POLL_S = 5.0            # contract revision 4: after 12 s without a word from us the radio acknowledges for itself again
+    # Contract revision 4: after 12 s without a word from us the radio acknowledges for itself again. After one lost question the SDK opens the port anew,
+    # which takes 3 s; that must fit in too.
+    ROLE_POLL_S = 8.0
 
     def line_decision(self, now: float | None = None):
         now = time.monotonic() if now is None else now
