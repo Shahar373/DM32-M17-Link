@@ -1,0 +1,1203 @@
+{
+ "label": "HOST, SYNTHETIC",
+ "seeds": [
+  7000,
+  7099
+ ],
+ "streams": [
+  {
+   "cn0": 46,
+   "cfo": -600,
+   "kind": "m17",
+   "neither": {
+    "sent": 800,
+    "lost": 2,
+    "units_sent": 20000,
+    "units_right": 15804
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 15917
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 15878
+   },
+   "1703_against_workaround": {
+    "units": -39,
+    "units_95": [
+     -62,
+     -18
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 46,
+   "cfo": -600,
+   "kind": "packet",
+   "neither": {
+    "sent": 800,
+    "lost": 562,
+    "units_sent": 800,
+    "units_right": 238
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 563,
+    "units_sent": 800,
+    "units_right": 237
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 562,
+    "units_sent": 800,
+    "units_right": 238
+   },
+   "1703_against_workaround": {
+    "units": 1,
+    "units_95": [
+     -3,
+     6
+    ],
+    "lost_only_with_1703": 2,
+    "lost_only_with_workaround": 3
+   }
+  },
+  {
+   "cn0": 46,
+   "cfo": -600,
+   "kind": "hd",
+   "neither": {
+    "sent": 800,
+    "lost": 27,
+    "units_sent": 20000,
+    "units_right": 13891
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 21,
+    "units_sent": 20000,
+    "units_right": 14158
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 22,
+    "units_sent": 20000,
+    "units_right": 14146
+   },
+   "1703_against_workaround": {
+    "units": -12,
+    "units_95": [
+     -114,
+     89
+    ],
+    "lost_only_with_1703": 4,
+    "lost_only_with_workaround": 3
+   }
+  },
+  {
+   "cn0": 46,
+   "cfo": 0,
+   "kind": "m17",
+   "neither": {
+    "sent": 800,
+    "lost": 2,
+    "units_sent": 20000,
+    "units_right": 15900
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 16004
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 15995
+   },
+   "1703_against_workaround": {
+    "units": -9,
+    "units_95": [
+     -27,
+     8
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 46,
+   "cfo": 0,
+   "kind": "packet",
+   "neither": {
+    "sent": 800,
+    "lost": 531,
+    "units_sent": 800,
+    "units_right": 269
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 531,
+    "units_sent": 800,
+    "units_right": 269
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 527,
+    "units_sent": 800,
+    "units_right": 273
+   },
+   "1703_against_workaround": {
+    "units": 4,
+    "units_95": [
+     -2,
+     11
+    ],
+    "lost_only_with_1703": 2,
+    "lost_only_with_workaround": 6
+   }
+  },
+  {
+   "cn0": 46,
+   "cfo": 0,
+   "kind": "hd",
+   "neither": {
+    "sent": 800,
+    "lost": 24,
+    "units_sent": 20000,
+    "units_right": 13723
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 11,
+    "units_sent": 20000,
+    "units_right": 14139
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 11,
+    "units_sent": 20000,
+    "units_right": 14144
+   },
+   "1703_against_workaround": {
+    "units": 5,
+    "units_95": [
+     -52,
+     64
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 46,
+   "cfo": 600,
+   "kind": "m17",
+   "neither": {
+    "sent": 800,
+    "lost": 2,
+    "units_sent": 20000,
+    "units_right": 15188
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 15285
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 15284
+   },
+   "1703_against_workaround": {
+    "units": -1,
+    "units_95": [
+     -25,
+     24
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 46,
+   "cfo": 600,
+   "kind": "packet",
+   "neither": {
+    "sent": 800,
+    "lost": 597,
+    "units_sent": 800,
+    "units_right": 203
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 599,
+    "units_sent": 800,
+    "units_right": 201
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 600,
+    "units_sent": 800,
+    "units_right": 200
+   },
+   "1703_against_workaround": {
+    "units": -1,
+    "units_95": [
+     -7,
+     5
+    ],
+    "lost_only_with_1703": 5,
+    "lost_only_with_workaround": 4
+   }
+  },
+  {
+   "cn0": 46,
+   "cfo": 600,
+   "kind": "hd",
+   "neither": {
+    "sent": 800,
+    "lost": 23,
+    "units_sent": 20000,
+    "units_right": 13833
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 17,
+    "units_sent": 20000,
+    "units_right": 14001
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 18,
+    "units_sent": 20000,
+    "units_right": 13906
+   },
+   "1703_against_workaround": {
+    "units": -95,
+    "units_95": [
+     -210,
+     33
+    ],
+    "lost_only_with_1703": 2,
+    "lost_only_with_workaround": 1
+   }
+  },
+  {
+   "cn0": 48,
+   "cfo": -600,
+   "kind": "m17",
+   "neither": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19407
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19407
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19407
+   },
+   "1703_against_workaround": {
+    "units": 0,
+    "units_95": [
+     -5,
+     5
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 48,
+   "cfo": -600,
+   "kind": "packet",
+   "neither": {
+    "sent": 800,
+    "lost": 102,
+    "units_sent": 800,
+    "units_right": 698
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 102,
+    "units_sent": 800,
+    "units_right": 698
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 104,
+    "units_sent": 800,
+    "units_right": 696
+   },
+   "1703_against_workaround": {
+    "units": -2,
+    "units_95": [
+     -5,
+     0
+    ],
+    "lost_only_with_1703": 2,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 48,
+   "cfo": -600,
+   "kind": "hd",
+   "neither": {
+    "sent": 800,
+    "lost": 2,
+    "units_sent": 20000,
+    "units_right": 18588
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 18849
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 18906
+   },
+   "1703_against_workaround": {
+    "units": 57,
+    "units_95": [
+     7,
+     115
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 48,
+   "cfo": 0,
+   "kind": "m17",
+   "neither": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19358
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19388
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19392
+   },
+   "1703_against_workaround": {
+    "units": 4,
+    "units_95": [
+     -3,
+     12
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 48,
+   "cfo": 0,
+   "kind": "packet",
+   "neither": {
+    "sent": 800,
+    "lost": 83,
+    "units_sent": 800,
+    "units_right": 717
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 81,
+    "units_sent": 800,
+    "units_right": 719
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 82,
+    "units_sent": 800,
+    "units_right": 718
+   },
+   "1703_against_workaround": {
+    "units": -1,
+    "units_95": [
+     -3,
+     0
+    ],
+    "lost_only_with_1703": 1,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 48,
+   "cfo": 0,
+   "kind": "hd",
+   "neither": {
+    "sent": 800,
+    "lost": 5,
+    "units_sent": 20000,
+    "units_right": 18699
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 1,
+    "units_sent": 20000,
+    "units_right": 19010
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19032
+   },
+   "1703_against_workaround": {
+    "units": 22,
+    "units_95": [
+     -24,
+     78
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 1
+   }
+  },
+  {
+   "cn0": 48,
+   "cfo": 600,
+   "kind": "m17",
+   "neither": {
+    "sent": 800,
+    "lost": 1,
+    "units_sent": 20000,
+    "units_right": 19172
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19200
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19196
+   },
+   "1703_against_workaround": {
+    "units": -4,
+    "units_95": [
+     -19,
+     11
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 48,
+   "cfo": 600,
+   "kind": "packet",
+   "neither": {
+    "sent": 800,
+    "lost": 123,
+    "units_sent": 800,
+    "units_right": 677
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 121,
+    "units_sent": 800,
+    "units_right": 679
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 128,
+    "units_sent": 800,
+    "units_right": 672
+   },
+   "1703_against_workaround": {
+    "units": -7,
+    "units_95": [
+     -15,
+     0
+    ],
+    "lost_only_with_1703": 8,
+    "lost_only_with_workaround": 1
+   }
+  },
+  {
+   "cn0": 48,
+   "cfo": 600,
+   "kind": "hd",
+   "neither": {
+    "sent": 800,
+    "lost": 4,
+    "units_sent": 20000,
+    "units_right": 18210
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 18721
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 18732
+   },
+   "1703_against_workaround": {
+    "units": 11,
+    "units_95": [
+     -22,
+     47
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 50,
+   "cfo": -600,
+   "kind": "m17",
+   "neither": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19962
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19962
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19961
+   },
+   "1703_against_workaround": {
+    "units": -1,
+    "units_95": [
+     -3,
+     0
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 50,
+   "cfo": -600,
+   "kind": "packet",
+   "neither": {
+    "sent": 800,
+    "lost": 8,
+    "units_sent": 800,
+    "units_right": 792
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 8,
+    "units_sent": 800,
+    "units_right": 792
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 9,
+    "units_sent": 800,
+    "units_right": 791
+   },
+   "1703_against_workaround": {
+    "units": -1,
+    "units_95": [
+     -3,
+     0
+    ],
+    "lost_only_with_1703": 1,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 50,
+   "cfo": -600,
+   "kind": "hd",
+   "neither": {
+    "sent": 800,
+    "lost": 3,
+    "units_sent": 20000,
+    "units_right": 19470
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19796
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19815
+   },
+   "1703_against_workaround": {
+    "units": 19,
+    "units_95": [
+     0,
+     47
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 50,
+   "cfo": 0,
+   "kind": "m17",
+   "neither": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19952
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19952
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19952
+   },
+   "1703_against_workaround": {
+    "units": 0,
+    "units_95": [
+     0,
+     0
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 50,
+   "cfo": 0,
+   "kind": "packet",
+   "neither": {
+    "sent": 800,
+    "lost": 5,
+    "units_sent": 800,
+    "units_right": 795
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 5,
+    "units_sent": 800,
+    "units_right": 795
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 5,
+    "units_sent": 800,
+    "units_right": 795
+   },
+   "1703_against_workaround": {
+    "units": 0,
+    "units_95": [
+     0,
+     0
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 50,
+   "cfo": 0,
+   "kind": "hd",
+   "neither": {
+    "sent": 800,
+    "lost": 5,
+    "units_sent": 20000,
+    "units_right": 19368
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19757
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19744
+   },
+   "1703_against_workaround": {
+    "units": -13,
+    "units_95": [
+     -36,
+     0
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 50,
+   "cfo": 600,
+   "kind": "m17",
+   "neither": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19926
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19927
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19927
+   },
+   "1703_against_workaround": {
+    "units": 0,
+    "units_95": [
+     -5,
+     5
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 50,
+   "cfo": 600,
+   "kind": "packet",
+   "neither": {
+    "sent": 800,
+    "lost": 15,
+    "units_sent": 800,
+    "units_right": 785
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 15,
+    "units_sent": 800,
+    "units_right": 785
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 16,
+    "units_sent": 800,
+    "units_right": 784
+   },
+   "1703_against_workaround": {
+    "units": -1,
+    "units_95": [
+     -3,
+     0
+    ],
+    "lost_only_with_1703": 1,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 50,
+   "cfo": 600,
+   "kind": "hd",
+   "neither": {
+    "sent": 800,
+    "lost": 9,
+    "units_sent": 20000,
+    "units_right": 19149
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19739
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19749
+   },
+   "1703_against_workaround": {
+    "units": 10,
+    "units_95": [
+     -31,
+     52
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 52,
+   "cfo": -600,
+   "kind": "m17",
+   "neither": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19997
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19998
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19998
+   },
+   "1703_against_workaround": {
+    "units": 0,
+    "units_95": [
+     0,
+     0
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 52,
+   "cfo": -600,
+   "kind": "packet",
+   "neither": {
+    "sent": 800,
+    "lost": 1,
+    "units_sent": 800,
+    "units_right": 799
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 2,
+    "units_sent": 800,
+    "units_right": 798
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 1,
+    "units_sent": 800,
+    "units_right": 799
+   },
+   "1703_against_workaround": {
+    "units": 1,
+    "units_95": [
+     0,
+     3
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 1
+   }
+  },
+  {
+   "cn0": 52,
+   "cfo": -600,
+   "kind": "hd",
+   "neither": {
+    "sent": 800,
+    "lost": 5,
+    "units_sent": 20000,
+    "units_right": 19622
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19945
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19927
+   },
+   "1703_against_workaround": {
+    "units": -18,
+    "units_95": [
+     -54,
+     18
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 52,
+   "cfo": 0,
+   "kind": "m17",
+   "neither": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 20000
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 20000
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 20000
+   },
+   "1703_against_workaround": {
+    "units": 0,
+    "units_95": [
+     0,
+     0
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 52,
+   "cfo": 0,
+   "kind": "packet",
+   "neither": {
+    "sent": 800,
+    "lost": 2,
+    "units_sent": 800,
+    "units_right": 798
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 2,
+    "units_sent": 800,
+    "units_right": 798
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 1,
+    "units_sent": 800,
+    "units_right": 799
+   },
+   "1703_against_workaround": {
+    "units": 1,
+    "units_95": [
+     0,
+     3
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 1
+   }
+  },
+  {
+   "cn0": 52,
+   "cfo": 0,
+   "kind": "hd",
+   "neither": {
+    "sent": 800,
+    "lost": 11,
+    "units_sent": 20000,
+    "units_right": 19462
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19977
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19977
+   },
+   "1703_against_workaround": {
+    "units": 0,
+    "units_95": [
+     0,
+     0
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 52,
+   "cfo": 600,
+   "kind": "m17",
+   "neither": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19998
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19998
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19998
+   },
+   "1703_against_workaround": {
+    "units": 0,
+    "units_95": [
+     0,
+     0
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 52,
+   "cfo": 600,
+   "kind": "packet",
+   "neither": {
+    "sent": 800,
+    "lost": 1,
+    "units_sent": 800,
+    "units_right": 799
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 1,
+    "units_sent": 800,
+    "units_right": 799
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 1,
+    "units_sent": 800,
+    "units_right": 799
+   },
+   "1703_against_workaround": {
+    "units": 0,
+    "units_95": [
+     0,
+     0
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  },
+  {
+   "cn0": 52,
+   "cfo": 600,
+   "kind": "hd",
+   "neither": {
+    "sent": 800,
+    "lost": 3,
+    "units_sent": 20000,
+    "units_right": 19540
+   },
+   "workaround": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19978
+   },
+   "1703": {
+    "sent": 800,
+    "lost": 0,
+    "units_sent": 20000,
+    "units_right": 19969
+   },
+   "1703_against_workaround": {
+    "units": -9,
+    "units_95": [
+     -42,
+     19
+    ],
+    "lost_only_with_1703": 0,
+    "lost_only_with_workaround": 0
+   }
+  }
+ ],
+ "single_calls": [
+  {
+   "cn0": 46,
+   "calls": 1000,
+   "seeds": [
+    0,
+    999
+   ],
+   "lost_whole": {
+    "neither": 3,
+    "workaround": 0,
+    "1703": 0,
+    "1703, M17-only mode": 0
+   },
+   "frames": {
+    "neither": 34117,
+    "workaround": 34266,
+    "1703": 34268,
+    "1703, M17-only mode": 34353
+   }
+  },
+  {
+   "cn0": 48,
+   "calls": 1000,
+   "seeds": [
+    0,
+    999
+   ],
+   "lost_whole": {
+    "neither": 1,
+    "workaround": 0,
+    "1703": 0,
+    "1703, M17-only mode": 0
+   },
+   "frames": {
+    "neither": 39794,
+    "workaround": 39836,
+    "1703": 39836,
+    "1703, M17-only mode": 39861
+   }
+  }
+ ]
+}

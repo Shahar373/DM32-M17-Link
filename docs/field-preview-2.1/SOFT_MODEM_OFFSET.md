@@ -61,6 +61,8 @@ At 1,000 Hz off, a kept offset helped when the next call was off by the same amo
 missing before and 203 after, and 6 against 36 came with a wrong payload; mostly early in the call. At the same tuning error, 115 of 8,000 packets were lost before
 and 73 after. Up to 600 Hz off there is no difference in voice.
 
+The reason given here is not the main one: see [MODEM_OFFSET_1000HZ](../fp3/MODEM_OFFSET_1000HZ.md).
+
 ### What remains
 
 A chance sync still holds the modem for up to about 90 ms, so a call that starts in that time can still lose its first sync.

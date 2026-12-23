@@ -1,0 +1,2055 @@
+{
+ "label": "HOST, SYNTHETIC",
+ "seeds": [
+  7000,
+  7003
+ ],
+ "groups": {
+  "packets, strong": {
+   "before": {
+    "sent": 1800,
+    "lost": 10,
+    "frames_sent": 1800,
+    "right": 1790,
+    "wrong": 0,
+    "false": 0,
+    "locks": 19023,
+    "seconds": 4609.5,
+    "wild_seconds": 537.9,
+    "against_after": {
+     "right": -9,
+     "right_95": [
+      -18,
+      -2
+     ],
+     "lost": 9,
+     "lost_95": [
+      2,
+      18
+     ]
+    }
+   },
+   "after": {
+    "sent": 1800,
+    "lost": 1,
+    "frames_sent": 1800,
+    "right": 1799,
+    "wrong": 0,
+    "false": 0,
+    "locks": 12068,
+    "seconds": 4609.5,
+    "wild_seconds": 19.2,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "keep to 1.5 levels": {
+    "sent": 1800,
+    "lost": 1,
+    "frames_sent": 1800,
+    "right": 1799,
+    "wrong": 0,
+    "false": 0,
+    "locks": 12385,
+    "seconds": 4609.5,
+    "wild_seconds": 16.8,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "keep to 0.75 level": {
+    "sent": 1800,
+    "lost": 1,
+    "frames_sent": 1800,
+    "right": 1799,
+    "wrong": 0,
+    "false": 0,
+    "locks": 12159,
+    "seconds": 4609.5,
+    "wild_seconds": 19.5,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "halve": {
+    "sent": 1800,
+    "lost": 1,
+    "frames_sent": 1800,
+    "right": 1799,
+    "wrong": 0,
+    "false": 0,
+    "locks": 12128,
+    "seconds": 4609.5,
+    "wild_seconds": 17.6,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "into the average": {
+    "sent": 1800,
+    "lost": 7,
+    "frames_sent": 1800,
+    "right": 1793,
+    "wrong": 0,
+    "false": 0,
+    "locks": 12338,
+    "seconds": 4609.5,
+    "wild_seconds": 18.7,
+    "against_after": {
+     "right": -6,
+     "right_95": [
+      -12,
+      -2
+     ],
+     "lost": 6,
+     "lost_95": [
+      2,
+      12
+     ]
+    }
+   },
+   "last real signal's": {
+    "sent": 1800,
+    "lost": 1,
+    "frames_sent": 1800,
+    "right": 1799,
+    "wrong": 0,
+    "false": 0,
+    "locks": 12239,
+    "seconds": 4609.5,
+    "wild_seconds": 29.8,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "in-call syncs to 2.5 levels": {
+    "sent": 1800,
+    "lost": 1,
+    "frames_sent": 1800,
+    "right": 1799,
+    "wrong": 0,
+    "false": 0,
+    "locks": 12560,
+    "seconds": 4609.5,
+    "wild_seconds": 23.6,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "packets, off frequency": {
+   "before": {
+    "sent": 1200,
+    "lost": 4,
+    "frames_sent": 1200,
+    "right": 1196,
+    "wrong": 0,
+    "false": 0,
+    "locks": 14475,
+    "seconds": 2187.6,
+    "wild_seconds": 162.7,
+    "against_after": {
+     "right": -3,
+     "right_95": [
+      -8,
+      1
+     ],
+     "lost": 3,
+     "lost_95": [
+      -1,
+      8
+     ]
+    }
+   },
+   "after": {
+    "sent": 1200,
+    "lost": 1,
+    "frames_sent": 1200,
+    "right": 1199,
+    "wrong": 0,
+    "false": 0,
+    "locks": 10624,
+    "seconds": 2187.6,
+    "wild_seconds": 18.4,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "keep to 1.5 levels": {
+    "sent": 1200,
+    "lost": 3,
+    "frames_sent": 1200,
+    "right": 1197,
+    "wrong": 0,
+    "false": 0,
+    "locks": 10801,
+    "seconds": 2187.6,
+    "wild_seconds": 15.2,
+    "against_after": {
+     "right": -2,
+     "right_95": [
+      -5,
+      0
+     ],
+     "lost": 2,
+     "lost_95": [
+      0,
+      5
+     ]
+    }
+   },
+   "keep to 0.75 level": {
+    "sent": 1200,
+    "lost": 2,
+    "frames_sent": 1200,
+    "right": 1198,
+    "wrong": 0,
+    "false": 0,
+    "locks": 10705,
+    "seconds": 2187.6,
+    "wild_seconds": 17.4,
+    "against_after": {
+     "right": -1,
+     "right_95": [
+      -3,
+      0
+     ],
+     "lost": 1,
+     "lost_95": [
+      0,
+      3
+     ]
+    }
+   },
+   "halve": {
+    "sent": 1200,
+    "lost": 1,
+    "frames_sent": 1200,
+    "right": 1199,
+    "wrong": 0,
+    "false": 0,
+    "locks": 10692,
+    "seconds": 2187.6,
+    "wild_seconds": 17.6,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      -3,
+      3
+     ],
+     "lost": 0,
+     "lost_95": [
+      -3,
+      3
+     ]
+    }
+   },
+   "into the average": {
+    "sent": 1200,
+    "lost": 21,
+    "frames_sent": 1200,
+    "right": 1179,
+    "wrong": 0,
+    "false": 0,
+    "locks": 11177,
+    "seconds": 2187.6,
+    "wild_seconds": 19.0,
+    "against_after": {
+     "right": -20,
+     "right_95": [
+      -31,
+      -11
+     ],
+     "lost": 20,
+     "lost_95": [
+      11,
+      31
+     ]
+    }
+   },
+   "last real signal's": {
+    "sent": 1200,
+    "lost": 1,
+    "frames_sent": 1200,
+    "right": 1199,
+    "wrong": 0,
+    "false": 0,
+    "locks": 10497,
+    "seconds": 2187.6,
+    "wild_seconds": 15.1,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      -3,
+      3
+     ],
+     "lost": 0,
+     "lost_95": [
+      -3,
+      3
+     ]
+    }
+   },
+   "in-call syncs to 2.5 levels": {
+    "sent": 1200,
+    "lost": 1,
+    "frames_sent": 1200,
+    "right": 1199,
+    "wrong": 0,
+    "false": 0,
+    "locks": 10869,
+    "seconds": 2187.6,
+    "wild_seconds": 23.8,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "packets, weak": {
+   "before": {
+    "sent": 1000,
+    "lost": 560,
+    "frames_sent": 1000,
+    "right": 440,
+    "wrong": 0,
+    "false": 0,
+    "locks": 24228,
+    "seconds": 1823.0,
+    "wild_seconds": 136.9,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      -3,
+      3
+     ],
+     "lost": 0,
+     "lost_95": [
+      -3,
+      3
+     ]
+    }
+   },
+   "after": {
+    "sent": 1000,
+    "lost": 560,
+    "frames_sent": 1000,
+    "right": 440,
+    "wrong": 0,
+    "false": 0,
+    "locks": 22035,
+    "seconds": 1823.0,
+    "wild_seconds": 16.1,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "keep to 1.5 levels": {
+    "sent": 1000,
+    "lost": 559,
+    "frames_sent": 1000,
+    "right": 441,
+    "wrong": 0,
+    "false": 0,
+    "locks": 22179,
+    "seconds": 1823.0,
+    "wild_seconds": 15.1,
+    "against_after": {
+     "right": 1,
+     "right_95": [
+      0,
+      3
+     ],
+     "lost": -1,
+     "lost_95": [
+      -3,
+      0
+     ]
+    }
+   },
+   "keep to 0.75 level": {
+    "sent": 1000,
+    "lost": 560,
+    "frames_sent": 1000,
+    "right": 440,
+    "wrong": 0,
+    "false": 0,
+    "locks": 22043,
+    "seconds": 1823.0,
+    "wild_seconds": 16.1,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "halve": {
+    "sent": 1000,
+    "lost": 559,
+    "frames_sent": 1000,
+    "right": 441,
+    "wrong": 0,
+    "false": 0,
+    "locks": 22119,
+    "seconds": 1823.0,
+    "wild_seconds": 16.5,
+    "against_after": {
+     "right": 1,
+     "right_95": [
+      0,
+      3
+     ],
+     "lost": -1,
+     "lost_95": [
+      -3,
+      0
+     ]
+    }
+   },
+   "into the average": {
+    "sent": 1000,
+    "lost": 566,
+    "frames_sent": 1000,
+    "right": 434,
+    "wrong": 0,
+    "false": 0,
+    "locks": 22125,
+    "seconds": 1823.0,
+    "wild_seconds": 15.9,
+    "against_after": {
+     "right": -6,
+     "right_95": [
+      -13,
+      1
+     ],
+     "lost": 6,
+     "lost_95": [
+      -1,
+      13
+     ]
+    }
+   },
+   "last real signal's": {
+    "sent": 1000,
+    "lost": 560,
+    "frames_sent": 1000,
+    "right": 440,
+    "wrong": 0,
+    "false": 0,
+    "locks": 22083,
+    "seconds": 1823.0,
+    "wild_seconds": 23.6,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "in-call syncs to 2.5 levels": {
+    "sent": 1000,
+    "lost": 560,
+    "frames_sent": 1000,
+    "right": 440,
+    "wrong": 0,
+    "false": 0,
+    "locks": 22248,
+    "seconds": 1823.0,
+    "wild_seconds": 20.9,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "voice, strong": {
+   "before": {
+    "sent": 900,
+    "lost": 0,
+    "frames_sent": 22500,
+    "right": 22500,
+    "wrong": 0,
+    "false": 0,
+    "locks": 7475,
+    "seconds": 3122.7,
+    "wild_seconds": 266.2,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "after": {
+    "sent": 900,
+    "lost": 0,
+    "frames_sent": 22500,
+    "right": 22500,
+    "wrong": 0,
+    "false": 0,
+    "locks": 4024,
+    "seconds": 3122.7,
+    "wild_seconds": 10.8,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "keep to 1.5 levels": {
+    "sent": 900,
+    "lost": 0,
+    "frames_sent": 22500,
+    "right": 22500,
+    "wrong": 0,
+    "false": 0,
+    "locks": 3755,
+    "seconds": 3122.7,
+    "wild_seconds": 9.8,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "keep to 0.75 level": {
+    "sent": 900,
+    "lost": 0,
+    "frames_sent": 22500,
+    "right": 22500,
+    "wrong": 0,
+    "false": 0,
+    "locks": 4026,
+    "seconds": 3122.7,
+    "wild_seconds": 11.1,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "halve": {
+    "sent": 900,
+    "lost": 0,
+    "frames_sent": 22500,
+    "right": 22500,
+    "wrong": 0,
+    "false": 0,
+    "locks": 4077,
+    "seconds": 3122.7,
+    "wild_seconds": 10.1,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "into the average": {
+    "sent": 900,
+    "lost": 0,
+    "frames_sent": 22500,
+    "right": 22498,
+    "wrong": 0,
+    "false": 0,
+    "locks": 4187,
+    "seconds": 3122.7,
+    "wild_seconds": 11.0,
+    "against_after": {
+     "right": -2,
+     "right_95": [
+      -6,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "last real signal's": {
+    "sent": 900,
+    "lost": 0,
+    "frames_sent": 22500,
+    "right": 22500,
+    "wrong": 0,
+    "false": 0,
+    "locks": 3662,
+    "seconds": 3122.7,
+    "wild_seconds": 12.3,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "in-call syncs to 2.5 levels": {
+    "sent": 900,
+    "lost": 0,
+    "frames_sent": 22500,
+    "right": 22500,
+    "wrong": 0,
+    "false": 0,
+    "locks": 4113,
+    "seconds": 3122.7,
+    "wild_seconds": 12.4,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "voice, off frequency": {
+   "before": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 14996,
+    "wrong": 0,
+    "false": 0,
+    "locks": 4097,
+    "seconds": 1626.6,
+    "wild_seconds": 48.0,
+    "against_after": {
+     "right": 2,
+     "right_95": [
+      0,
+      6
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "after": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 14994,
+    "wrong": 0,
+    "false": 0,
+    "locks": 3592,
+    "seconds": 1626.6,
+    "wild_seconds": 8.5,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "keep to 1.5 levels": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 14996,
+    "wrong": 0,
+    "false": 0,
+    "locks": 3730,
+    "seconds": 1626.6,
+    "wild_seconds": 6.5,
+    "against_after": {
+     "right": 2,
+     "right_95": [
+      0,
+      6
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "keep to 0.75 level": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 14994,
+    "wrong": 0,
+    "false": 0,
+    "locks": 3515,
+    "seconds": 1626.6,
+    "wild_seconds": 8.2,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "halve": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 14994,
+    "wrong": 0,
+    "false": 0,
+    "locks": 3630,
+    "seconds": 1626.6,
+    "wild_seconds": 7.5,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "into the average": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 14979,
+    "wrong": 9,
+    "false": 0,
+    "locks": 3744,
+    "seconds": 1626.6,
+    "wild_seconds": 8.5,
+    "against_after": {
+     "right": -15,
+     "right_95": [
+      -28,
+      -4
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "last real signal's": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 14994,
+    "wrong": 0,
+    "false": 0,
+    "locks": 3512,
+    "seconds": 1626.6,
+    "wild_seconds": 6.6,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "in-call syncs to 2.5 levels": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 14998,
+    "wrong": 0,
+    "false": 0,
+    "locks": 3733,
+    "seconds": 1626.6,
+    "wild_seconds": 12.2,
+    "against_after": {
+     "right": 4,
+     "right_95": [
+      0,
+      12
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "voice, weak": {
+   "before": {
+    "sent": 500,
+    "lost": 2,
+    "frames_sent": 12500,
+    "right": 8695,
+    "wrong": 1035,
+    "false": 0,
+    "locks": 7694,
+    "seconds": 1355.5,
+    "wild_seconds": 53.1,
+    "against_after": {
+     "right": -18,
+     "right_95": [
+      -35,
+      -4
+     ],
+     "lost": 1,
+     "lost_95": [
+      0,
+      3
+     ]
+    }
+   },
+   "after": {
+    "sent": 500,
+    "lost": 1,
+    "frames_sent": 12500,
+    "right": 8713,
+    "wrong": 1040,
+    "false": 0,
+    "locks": 7262,
+    "seconds": 1355.5,
+    "wild_seconds": 8.7,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "keep to 1.5 levels": {
+    "sent": 500,
+    "lost": 1,
+    "frames_sent": 12500,
+    "right": 8716,
+    "wrong": 1040,
+    "false": 0,
+    "locks": 7394,
+    "seconds": 1355.5,
+    "wild_seconds": 7.7,
+    "against_after": {
+     "right": 3,
+     "right_95": [
+      -5,
+      12
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "keep to 0.75 level": {
+    "sent": 500,
+    "lost": 1,
+    "frames_sent": 12500,
+    "right": 8711,
+    "wrong": 1039,
+    "false": 0,
+    "locks": 7224,
+    "seconds": 1355.5,
+    "wild_seconds": 8.9,
+    "against_after": {
+     "right": -2,
+     "right_95": [
+      -9,
+      5
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "halve": {
+    "sent": 500,
+    "lost": 1,
+    "frames_sent": 12500,
+    "right": 8723,
+    "wrong": 1034,
+    "false": 0,
+    "locks": 7239,
+    "seconds": 1355.5,
+    "wild_seconds": 8.1,
+    "against_after": {
+     "right": 10,
+     "right_95": [
+      4,
+      17
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "into the average": {
+    "sent": 500,
+    "lost": 0,
+    "frames_sent": 12500,
+    "right": 8734,
+    "wrong": 1033,
+    "false": 0,
+    "locks": 7284,
+    "seconds": 1355.5,
+    "wild_seconds": 8.4,
+    "against_after": {
+     "right": 21,
+     "right_95": [
+      -7,
+      48
+     ],
+     "lost": -1,
+     "lost_95": [
+      -3,
+      0
+     ]
+    }
+   },
+   "last real signal's": {
+    "sent": 500,
+    "lost": 1,
+    "frames_sent": 12500,
+    "right": 8704,
+    "wrong": 1031,
+    "false": 0,
+    "locks": 7337,
+    "seconds": 1355.5,
+    "wild_seconds": 11.1,
+    "against_after": {
+     "right": -9,
+     "right_95": [
+      -29,
+      4
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "in-call syncs to 2.5 levels": {
+    "sent": 500,
+    "lost": 1,
+    "frames_sent": 12500,
+    "right": 8709,
+    "wrong": 1037,
+    "false": 0,
+    "locks": 7365,
+    "seconds": 1355.5,
+    "wild_seconds": 10.3,
+    "against_after": {
+     "right": -4,
+     "right_95": [
+      -9,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "voice, 300 ms gone": {
+   "before": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 9985,
+    "wrong": 6,
+    "false": 0,
+    "locks": 5432,
+    "seconds": 1626.6,
+    "wild_seconds": 54.1,
+    "against_after": {
+     "right": -10,
+     "right_95": [
+      -21,
+      -1
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "after": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 9995,
+    "wrong": 6,
+    "false": 0,
+    "locks": 4860,
+    "seconds": 1626.6,
+    "wild_seconds": 10.0,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "keep to 1.5 levels": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 9990,
+    "wrong": 6,
+    "false": 0,
+    "locks": 5087,
+    "seconds": 1626.6,
+    "wild_seconds": 7.9,
+    "against_after": {
+     "right": -5,
+     "right_95": [
+      -11,
+      1
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "keep to 0.75 level": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 9994,
+    "wrong": 6,
+    "false": 0,
+    "locks": 4924,
+    "seconds": 1626.6,
+    "wild_seconds": 9.5,
+    "against_after": {
+     "right": -1,
+     "right_95": [
+      -5,
+      3
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "halve": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 9990,
+    "wrong": 6,
+    "false": 0,
+    "locks": 5003,
+    "seconds": 1626.6,
+    "wild_seconds": 8.9,
+    "against_after": {
+     "right": -5,
+     "right_95": [
+      -10,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "into the average": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 9969,
+    "wrong": 12,
+    "false": 0,
+    "locks": 5087,
+    "seconds": 1626.6,
+    "wild_seconds": 10.0,
+    "against_after": {
+     "right": -26,
+     "right_95": [
+      -51,
+      -5
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "last real signal's": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 9994,
+    "wrong": 6,
+    "false": 0,
+    "locks": 4773,
+    "seconds": 1626.6,
+    "wild_seconds": 8.3,
+    "against_after": {
+     "right": -1,
+     "right_95": [
+      -5,
+      3
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "in-call syncs to 2.5 levels": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 9988,
+    "wrong": 7,
+    "false": 0,
+    "locks": 5020,
+    "seconds": 1626.6,
+    "wild_seconds": 13.9,
+    "against_after": {
+     "right": -7,
+     "right_95": [
+      -22,
+      2
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "no signal": {
+   "before": {
+    "sent": 0,
+    "lost": 0,
+    "frames_sent": 0,
+    "right": 0,
+    "wrong": 0,
+    "false": 0,
+    "locks": 6312,
+    "seconds": 1522.2,
+    "wild_seconds": 810.4,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "after": {
+    "sent": 0,
+    "lost": 0,
+    "frames_sent": 0,
+    "right": 0,
+    "wrong": 0,
+    "false": 0,
+    "locks": 2038,
+    "seconds": 1522.2,
+    "wild_seconds": 9.2,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "keep to 1.5 levels": {
+    "sent": 0,
+    "lost": 0,
+    "frames_sent": 0,
+    "right": 0,
+    "wrong": 0,
+    "false": 0,
+    "locks": 2072,
+    "seconds": 1522.2,
+    "wild_seconds": 7.1,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "keep to 0.75 level": {
+    "sent": 0,
+    "lost": 0,
+    "frames_sent": 0,
+    "right": 0,
+    "wrong": 0,
+    "false": 0,
+    "locks": 2030,
+    "seconds": 1522.2,
+    "wild_seconds": 9.1,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "halve": {
+    "sent": 0,
+    "lost": 0,
+    "frames_sent": 0,
+    "right": 0,
+    "wrong": 0,
+    "false": 0,
+    "locks": 2052,
+    "seconds": 1522.2,
+    "wild_seconds": 7.9,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "into the average": {
+    "sent": 0,
+    "lost": 0,
+    "frames_sent": 0,
+    "right": 0,
+    "wrong": 0,
+    "false": 0,
+    "locks": 2167,
+    "seconds": 1522.2,
+    "wild_seconds": 9.3,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "last real signal's": {
+    "sent": 0,
+    "lost": 0,
+    "frames_sent": 0,
+    "right": 0,
+    "wrong": 0,
+    "false": 0,
+    "locks": 1986,
+    "seconds": 1522.2,
+    "wild_seconds": 8.7,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "in-call syncs to 2.5 levels": {
+    "sent": 0,
+    "lost": 0,
+    "frames_sent": 0,
+    "right": 0,
+    "wrong": 0,
+    "false": 0,
+    "locks": 2120,
+    "seconds": 1522.2,
+    "wild_seconds": 10.0,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "packets, offset changes sign": {
+   "before": {
+    "sent": 600,
+    "lost": 9,
+    "frames_sent": 600,
+    "right": 591,
+    "wrong": 0,
+    "false": 0,
+    "locks": 7049,
+    "seconds": 1093.8,
+    "wild_seconds": 81.7,
+    "against_after": {
+     "right": -9,
+     "right_95": [
+      -15,
+      -4
+     ],
+     "lost": 9,
+     "lost_95": [
+      4,
+      15
+     ]
+    }
+   },
+   "after": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 600,
+    "right": 600,
+    "wrong": 0,
+    "false": 0,
+    "locks": 5301,
+    "seconds": 1093.8,
+    "wild_seconds": 9.1,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "keep to 1.5 levels": {
+    "sent": 600,
+    "lost": 6,
+    "frames_sent": 600,
+    "right": 594,
+    "wrong": 0,
+    "false": 0,
+    "locks": 5511,
+    "seconds": 1093.8,
+    "wild_seconds": 7.5,
+    "against_after": {
+     "right": -6,
+     "right_95": [
+      -11,
+      -2
+     ],
+     "lost": 6,
+     "lost_95": [
+      2,
+      11
+     ]
+    }
+   },
+   "keep to 0.75 level": {
+    "sent": 600,
+    "lost": 3,
+    "frames_sent": 600,
+    "right": 597,
+    "wrong": 0,
+    "false": 0,
+    "locks": 5371,
+    "seconds": 1093.8,
+    "wild_seconds": 8.4,
+    "against_after": {
+     "right": -3,
+     "right_95": [
+      -6,
+      0
+     ],
+     "lost": 3,
+     "lost_95": [
+      0,
+      6
+     ]
+    }
+   },
+   "halve": {
+    "sent": 600,
+    "lost": 2,
+    "frames_sent": 600,
+    "right": 598,
+    "wrong": 0,
+    "false": 0,
+    "locks": 5362,
+    "seconds": 1093.8,
+    "wild_seconds": 8.6,
+    "against_after": {
+     "right": -2,
+     "right_95": [
+      -6,
+      0
+     ],
+     "lost": 2,
+     "lost_95": [
+      0,
+      6
+     ]
+    }
+   },
+   "into the average": {
+    "sent": 600,
+    "lost": 9,
+    "frames_sent": 600,
+    "right": 591,
+    "wrong": 0,
+    "false": 0,
+    "locks": 5581,
+    "seconds": 1093.8,
+    "wild_seconds": 9.0,
+    "against_after": {
+     "right": -9,
+     "right_95": [
+      -15,
+      -4
+     ],
+     "lost": 9,
+     "lost_95": [
+      4,
+      15
+     ]
+    }
+   },
+   "last real signal's": {
+    "sent": 600,
+    "lost": 7,
+    "frames_sent": 600,
+    "right": 593,
+    "wrong": 0,
+    "false": 0,
+    "locks": 5428,
+    "seconds": 1093.8,
+    "wild_seconds": 7.7,
+    "against_after": {
+     "right": -7,
+     "right_95": [
+      -11,
+      -3
+     ],
+     "lost": 7,
+     "lost_95": [
+      3,
+      11
+     ]
+    }
+   },
+   "in-call syncs to 2.5 levels": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 600,
+    "right": 600,
+    "wrong": 0,
+    "false": 0,
+    "locks": 5378,
+    "seconds": 1093.8,
+    "wild_seconds": 12.0,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "voice, offset changes sign": {
+   "before": {
+    "sent": 300,
+    "lost": 0,
+    "frames_sent": 7500,
+    "right": 7499,
+    "wrong": 0,
+    "false": 0,
+    "locks": 2128,
+    "seconds": 813.3,
+    "wild_seconds": 25.8,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "after": {
+    "sent": 300,
+    "lost": 0,
+    "frames_sent": 7500,
+    "right": 7499,
+    "wrong": 0,
+    "false": 0,
+    "locks": 1762,
+    "seconds": 813.3,
+    "wild_seconds": 4.2,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "keep to 1.5 levels": {
+    "sent": 300,
+    "lost": 0,
+    "frames_sent": 7500,
+    "right": 7499,
+    "wrong": 0,
+    "false": 0,
+    "locks": 1833,
+    "seconds": 813.3,
+    "wild_seconds": 3.4,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "keep to 0.75 level": {
+    "sent": 300,
+    "lost": 0,
+    "frames_sent": 7500,
+    "right": 7499,
+    "wrong": 0,
+    "false": 0,
+    "locks": 1717,
+    "seconds": 813.3,
+    "wild_seconds": 4.0,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "halve": {
+    "sent": 300,
+    "lost": 0,
+    "frames_sent": 7500,
+    "right": 7499,
+    "wrong": 0,
+    "false": 0,
+    "locks": 1763,
+    "seconds": 813.3,
+    "wild_seconds": 3.5,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "into the average": {
+    "sent": 300,
+    "lost": 0,
+    "frames_sent": 7500,
+    "right": 7490,
+    "wrong": 7,
+    "false": 0,
+    "locks": 1810,
+    "seconds": 813.3,
+    "wild_seconds": 4.4,
+    "against_after": {
+     "right": -9,
+     "right_95": [
+      -17,
+      -2
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "last real signal's": {
+    "sent": 300,
+    "lost": 0,
+    "frames_sent": 7500,
+    "right": 7499,
+    "wrong": 0,
+    "false": 0,
+    "locks": 1779,
+    "seconds": 813.3,
+    "wild_seconds": 3.4,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "in-call syncs to 2.5 levels": {
+    "sent": 300,
+    "lost": 0,
+    "frames_sent": 7500,
+    "right": 7499,
+    "wrong": 0,
+    "false": 0,
+    "locks": 1815,
+    "seconds": 813.3,
+    "wild_seconds": 5.4,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "voice, 800 to 1200 Hz off": {
+   "before": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 14991,
+    "wrong": 1,
+    "false": 0,
+    "locks": 4456,
+    "seconds": 1626.6,
+    "wild_seconds": 48.3,
+    "against_after": {
+     "right": 19,
+     "right_95": [
+      3,
+      43
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "after": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 14972,
+    "wrong": 9,
+    "false": 0,
+    "locks": 3777,
+    "seconds": 1626.6,
+    "wild_seconds": 9.5,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "keep to 1.5 levels": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 14986,
+    "wrong": 6,
+    "false": 0,
+    "locks": 3983,
+    "seconds": 1626.6,
+    "wild_seconds": 7.5,
+    "against_after": {
+     "right": 14,
+     "right_95": [
+      0,
+      37
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "keep to 0.75 level": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 14972,
+    "wrong": 9,
+    "false": 0,
+    "locks": 3714,
+    "seconds": 1626.6,
+    "wild_seconds": 9.4,
+    "against_after": {
+     "right": 0,
+     "right_95": [
+      0,
+      0
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "halve": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 14982,
+    "wrong": 8,
+    "false": 0,
+    "locks": 3839,
+    "seconds": 1626.6,
+    "wild_seconds": 8.2,
+    "against_after": {
+     "right": 10,
+     "right_95": [
+      0,
+      30
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "into the average": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 14952,
+    "wrong": 13,
+    "false": 0,
+    "locks": 4031,
+    "seconds": 1626.6,
+    "wild_seconds": 9.8,
+    "against_after": {
+     "right": -20,
+     "right_95": [
+      -41,
+      -2
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "last real signal's": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 14988,
+    "wrong": 2,
+    "false": 0,
+    "locks": 3853,
+    "seconds": 1626.6,
+    "wild_seconds": 8.1,
+    "against_after": {
+     "right": 16,
+     "right_95": [
+      1,
+      40
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   },
+   "in-call syncs to 2.5 levels": {
+    "sent": 600,
+    "lost": 0,
+    "frames_sent": 15000,
+    "right": 14997,
+    "wrong": 0,
+    "false": 0,
+    "locks": 3880,
+    "seconds": 1626.6,
+    "wild_seconds": 21.2,
+    "against_after": {
+     "right": 25,
+     "right_95": [
+      5,
+      54
+     ],
+     "lost": 0,
+     "lost_95": [
+      0,
+      0
+     ]
+    }
+   }
+  }
+ }
+}
