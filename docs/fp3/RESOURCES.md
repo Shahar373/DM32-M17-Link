@@ -10,13 +10,13 @@ The limit is 85 % of flash and RAM, as before. It was not raised. The earlier co
 |---|---:|---:|---:|---:|
 | FP2.1 with the modem fix | 759,720 B | 84.31 % | 179,152 B | 84.72 % |
 | `m17link-fp3-base`: the four savings | 710,828 B | 78.88 % | 173,320 B | 81.96 % |
-| `m17link-fp3-hd-lab-ref`: transmitter locked | @REF_F@ B | @REF_FP@ % | @REF_R@ B | @REF_RP@ % |
-| **`m17link-fp3-hd-lab`** | **@LAB_F@ B** | **@LAB_FP@ %** | **@LAB_R@ B** | **@LAB_RP@ %** |
+| `m17link-fp3-hd-lab-ref`: transmitter locked | 701,884 B | 77.89 % | 172,376 B | 81.52 % |
+| **`m17link-fp3-hd-lab`** | **737,028 B** | **81.79 %** | **173,616 B** | **82.11 %** |
 | Limit | 765,952 B | 85 % | 179,737 B | 85 % |
 
 - The savings reported by the resource study are reproduced exactly: **48,892 B of flash and 5,832 B of RAM**.
-- All of HD (voice, data, raw interface, self-test with encoder, screens in two languages) costs **@HD_F@ B of flash and @HD_R@ B of RAM**.
-- Left under the limit: @FREE_F@ B of flash and @FREE_R@ B of RAM. A complete radio needs its transmit starts back: the lock saves @LOCK_F@ B, so about @FULL_F@ B of flash would remain.
+- All of HD (voice, data, raw interface, self-test with encoder, screens in two languages) costs **35,144 B of flash and 1,240 B of RAM**.
+- Left under the limit: 28,924 B of flash and 6,121 B of RAM. A complete radio needs its transmit starts back: the lock saves 8,944 B, so about 19,980 B of flash would remain.
 
 ## Memory while it runs
 
@@ -34,7 +34,19 @@ Free bytes in the worst case. The floor is what CI accepts.
 
 | Task | Lab | Ref | Floor |
 |---|---:|---:|---:|
-@STACKS@
+| start | 672 | 676 | 664 |
+| host | 1,252 | 1,252 | 1220 |
+| input | 396 | 396 | 364 |
+| radio | 712 | 716 | 704 |
+| ui | 640 | 640 | 608 |
+| audio | 1,620 | 1,620 | 1588 |
+| dmr | 696 | 704 | 676 |
+| dmrrf | 436 | 436 | 404 |
+| gps | 988 | 988 | 956 |
+| prvTimerTask | 532 | 532 | 500 |
+| prvIdleTask | 120 | 120 | 88 |
+| start-up | 1,544 | 1,544 | 1512 |
+| irq | 1,496 | 1,496 | 1464 |
 
 Every task fits. The analysis cannot see real nesting on the radio: step A5.
 
@@ -61,7 +73,13 @@ A step is 20 ms of signal. Tool: `tools/fp3/cost_proxy.py`, [all numbers](data/c
 
 | Case | Average step | Longest step |
 |---|---:|---:|
-@COST@
+| noise, standard M17 only | 3.2–4.0 ms | 3.4–4.3 ms |
+| noise, HD voice and data on | 4.1–5.2 ms | 4.2–5.3 ms |
+| standard M17 call, M17 only | 3.9–4.9 ms | 6.7–8.4 ms |
+| standard M17 call, HD on | 4.4–5.5 ms | 10.1–12.8 ms |
+| HD voice call (with IMBE) | 7.2–9.1 ms | 19.4–24.6 ms |
+| HD DATA, any rate | 3.6–4.6 ms | 14.7–18.6 ms |
+| offline self-test, one step | 3.3–4.2 ms | 5.4–6.8 ms |
 
 | Deadline | Has | Estimated need | |
 |---|---:|---:|---|

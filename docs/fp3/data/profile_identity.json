@@ -1,0 +1,236 @@
+{
+ "label": "BUILD",
+ "what": "SHA-256 (first 16 digits) and size of every image. Left: FP2.1 (7261563) with the modem fix (f3e449e) only. Right: this branch.",
+ "commit_time_in_all_images": 1798000000,
+ "identical": 32,
+ "different": 0,
+ "profiles": [
+  {
+   "profile": "baseline",
+   "sha256": "afe62903dc0d242a",
+   "bytes": 797852,
+   "laboratory_branch": "afe62903dc0d242a"
+  },
+  {
+   "profile": "lab-rx-only",
+   "sha256": "18baa99368cb05c1",
+   "bytes": 799352,
+   "laboratory_branch": "18baa99368cb05c1"
+  },
+  {
+   "profile": "m17-voice",
+   "sha256": "c47eb905b414725c",
+   "bytes": 815388,
+   "laboratory_branch": "c47eb905b414725c"
+  },
+  {
+   "profile": "m17-voice-packet",
+   "sha256": "4264ef44b3ddc8a3",
+   "bytes": 826556,
+   "laboratory_branch": "4264ef44b3ddc8a3"
+  },
+  {
+   "profile": "m17-full-exp",
+   "sha256": "085c5622c7c9ce00",
+   "bytes": 867940,
+   "laboratory_branch": "085c5622c7c9ce00"
+  },
+  {
+   "profile": "daily",
+   "sha256": "8479e8bb051369e1",
+   "bytes": 598284,
+   "laboratory_branch": "8479e8bb051369e1"
+  },
+  {
+   "profile": "m17link-daily",
+   "sha256": "3aedfa57a26187f6",
+   "bytes": 686072,
+   "laboratory_branch": "3aedfa57a26187f6"
+  },
+  {
+   "profile": "m17link-c1a",
+   "sha256": "be1b6eabf476f826",
+   "bytes": 689532,
+   "laboratory_branch": "be1b6eabf476f826"
+  },
+  {
+   "profile": "m17link-c1a-ramfft",
+   "sha256": "9657db97d4802cb6",
+   "bytes": 689528,
+   "laboratory_branch": "9657db97d4802cb6"
+  },
+  {
+   "profile": "m17link-msg-long",
+   "sha256": "454b632eb3fa5a57",
+   "bytes": 686424,
+   "laboratory_branch": "454b632eb3fa5a57"
+  },
+  {
+   "profile": "m17link-experimental",
+   "sha256": "64a48d6c914ed73b",
+   "bytes": 786512,
+   "laboratory_branch": "64a48d6c914ed73b"
+  },
+  {
+   "profile": "m17link-integration",
+   "sha256": "b6a862c809a028a5",
+   "bytes": 763524,
+   "laboratory_branch": "b6a862c809a028a5"
+  },
+  {
+   "profile": "m17link-lean",
+   "sha256": "4bed7adb9f36144a",
+   "bytes": 647348,
+   "laboratory_branch": "4bed7adb9f36144a"
+  },
+  {
+   "profile": "m17link-preview",
+   "sha256": "c14407504adf908e",
+   "bytes": 700688,
+   "laboratory_branch": "c14407504adf908e"
+  },
+  {
+   "profile": "m17link-preview-next",
+   "sha256": "b71f8d8df05d0b99",
+   "bytes": 707960,
+   "laboratory_branch": "b71f8d8df05d0b99"
+  },
+  {
+   "profile": "m17link-preview-reliable",
+   "sha256": "ad425e1d0de709b1",
+   "bytes": 710608,
+   "laboratory_branch": "ad425e1d0de709b1"
+  },
+  {
+   "profile": "m17link-preview-reliable-roles",
+   "sha256": "abbe775bdd0dae74",
+   "bytes": 715852,
+   "laboratory_branch": "abbe775bdd0dae74"
+  },
+  {
+   "profile": "m17link-rc23-telemetry",
+   "sha256": "7e7b7e4c11d6fe37",
+   "bytes": 721976,
+   "laboratory_branch": "7e7b7e4c11d6fe37"
+  },
+  {
+   "profile": "m17link-preview-reliable-dataonly",
+   "sha256": "a87737c272ad87b4",
+   "bytes": 713092,
+   "laboratory_branch": "a87737c272ad87b4"
+  },
+  {
+   "profile": "m17link-rc23-field",
+   "sha256": "05472a60fed686aa",
+   "bytes": 747976,
+   "laboratory_branch": "05472a60fed686aa"
+  },
+  {
+   "profile": "m17link-rc23-c2",
+   "sha256": "e920df5be5b35864",
+   "bytes": 752844,
+   "laboratory_branch": "e920df5be5b35864"
+  },
+  {
+   "profile": "m17link-rc23-c4",
+   "sha256": "d79871c49d1db78f",
+   "bytes": 755976,
+   "laboratory_branch": "d79871c49d1db78f"
+  },
+  {
+   "profile": "m17link-preview-rc2-fp2",
+   "sha256": "eb0c72fb1b6d089a",
+   "bytes": 753476,
+   "laboratory_branch": "eb0c72fb1b6d089a"
+  },
+  {
+   "profile": "m17link-preview-rc2-fp21",
+   "sha256": "c2b64cf6c02936cd",
+   "bytes": 759720,
+   "laboratory_branch": "c2b64cf6c02936cd"
+  },
+  {
+   "profile": "m17link-preview-rc21",
+   "sha256": "0e842a5f45e9cd3f",
+   "bytes": 726788,
+   "laboratory_branch": "0e842a5f45e9cd3f"
+  },
+  {
+   "profile": "m17link-lean-net",
+   "sha256": "4d6fadb86b3e08c9",
+   "bytes": 674908,
+   "laboratory_branch": "4d6fadb86b3e08c9"
+  },
+  {
+   "profile": "m17link-daily-5b",
+   "sha256": "9a64718451104ed4",
+   "bytes": 598508,
+   "laboratory_branch": "9a64718451104ed4"
+  },
+  {
+   "profile": "m17link-experimental-5b",
+   "sha256": "c69f886eb12f585e",
+   "bytes": 649040,
+   "laboratory_branch": "c69f886eb12f585e"
+  },
+  {
+   "profile": "daily-rx-only",
+   "sha256": "5685333d1cc87a52",
+   "bytes": 588232,
+   "laboratory_branch": "5685333d1cc87a52"
+  },
+  {
+   "profile": "daily-rx-only-novoice",
+   "sha256": "2303cbcbf4e89c52",
+   "bytes": 549912,
+   "laboratory_branch": "2303cbcbf4e89c52"
+  },
+  {
+   "profile": "daily-no-kiss",
+   "sha256": "2cc64069af9218af",
+   "bytes": 583312,
+   "laboratory_branch": "2cc64069af9218af"
+  },
+  {
+   "profile": "daily-aprs",
+   "sha256": "7fa8c899a188cf24",
+   "bytes": 635736,
+   "laboratory_branch": "7fa8c899a188cf24"
+  }
+ ],
+ "opt_in_profiles": [
+  {
+   "profile": "m17link-fp3-base",
+   "after_merge": "fd0b59eb",
+   "after_merge_bytes": 710828,
+   "laboratory_branch": "fd0b59eb0fa87d78",
+   "bytes": 710828,
+   "identical": true
+  },
+  {
+   "profile": "m17link-hd-ref",
+   "after_merge": "8f831e8f",
+   "after_merge_bytes": 552276,
+   "laboratory_branch": "8f831e8fde33f088",
+   "bytes": 552276,
+   "identical": true
+  },
+  {
+   "profile": "m17link-hd-rx",
+   "after_merge": "6cbba366",
+   "after_merge_bytes": 569056,
+   "laboratory_branch": "a3e72d81b44b5bc4",
+   "bytes": 569048,
+   "identical": false
+  },
+  {
+   "profile": "m17link-hd-bench",
+   "after_merge": "a2c46fe7",
+   "after_merge_bytes": 574672,
+   "laboratory_branch": "8cc966e3317edc4b",
+   "bytes": 574664,
+   "identical": false
+  }
+ ],
+ "note": "hd-rx and hd-bench differ because HD's own receiver sources were edited to share memory with HD DATA."
+}
