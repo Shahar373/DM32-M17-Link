@@ -61,7 +61,7 @@
  #if CONFIG_NXDN
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -599,6 +599,11 @@
+@@ -599,6 +599,16 @@
  		-DCONFIG_SATELLITE_TLE=1 -o $@ $(RCORE) -lm
  
  # The same with the DMR VFO off (CONFIG_VFO_DMR=0): the VFO stays analog and nothing about it changes
@@ -69,6 +69,11 @@
 +radioCoreTestFp3Inhibit: $(RCORE) $(wildcard $(CORE)/radio/*.h) $(CORE)/ui/ui_svc.h
 +	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
 +		-DCONFIG_M17LINK_HD_TX=1 -o $@ $(RCORE) -lm
++
++run: run-fp3inhibit
++run-fp3inhibit: radioCoreTestFp3Inhibit
++	./radioCoreTestFp3Inhibit
++.PHONY: run-fp3inhibit
 +
  TESTS   += radioCoreTestNoVfoDmr
  radioCoreTestNoVfoDmr: $(RCORE) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h \

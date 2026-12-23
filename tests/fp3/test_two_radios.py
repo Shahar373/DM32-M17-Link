@@ -212,6 +212,27 @@ def test_nothing_is_sent_at_the_start_or_by_a_setting(pair):
     assert x.get("tx_calls") == 0 and y.get("tx_calls") == 0
 
 
+def test_a_new_radio_refuses_to_transmit_until_its_operator_says_so():
+    """K19: nothing saved, so TX inhibit is on. (That only the radio's own keys switch it off is the guard's host test: this harness cannot inject a key.)"""
+    x, y = Radio(A, fresh=True), Radio(B)
+    a = Air(x, y)
+    try:
+        a.run(1)
+        x.ptt(1)
+        a.run(.5)
+        assert x.get("state") == DENIED
+        x.ptt(0)
+        x.key(0)
+        x.inhibit(0)
+        x.ptt(1)
+        a.run(.5)
+        assert x.get("state") == TX
+        x.ptt(0)
+        a.run(1)
+    finally:
+        a.done()
+
+
 @pytest.mark.parametrize("how", ["inhibit", "receive_only"])
 @pytest.mark.parametrize("mode,codec", [*CODECS, (DATA, C3200)], ids=["codec2_3200", "codec2_1600", "hd_live", "hd_data"])
 def test_inhibit_and_receive_only_channel(pair, how, mode, codec):

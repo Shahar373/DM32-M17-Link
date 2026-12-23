@@ -111,8 +111,10 @@ void m17a_prefs_failed(void) { }
 int m17l_prefs_port_read(uint8_t *b, size_t n) { (void)b; (void)n; return 0; }
 bool m17l_prefs_port_write(const uint8_t *b, size_t n) { (void)b; (void)n; return true; }
 bool m17l_prefs_port_failed(void) { return false; }
+#if !CONFIG_M17LINK_HD_TX	// with it, radioCoreTest.c (included above) has the same stand-in
 bool m17link_prefs_forget(void);
 bool m17link_prefs_forget(void) { return true; }
+#endif
 
 // ---- what the image has and this file does not need ----
 uint32_t hal_micros(void) { return now * 1000u; }

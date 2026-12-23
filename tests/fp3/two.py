@@ -20,7 +20,7 @@ _n = 0
 
 
 class Radio:
-    def __init__(self, call, dst="ALL"):
+    def __init__(self, call, dst="ALL", fresh=False):
         global _n
         _n += 1
         self.dir = tempfile.TemporaryDirectory()
@@ -31,6 +31,9 @@ class Radio:
         self.sent, self.spk, self.mic, self.bursts = [], [], np.zeros(PCM, np.int16), []
         self.on, self.hook = 0, None
         assert self.L.rc_open(call.encode(), dst.encode())
+        if not fresh:                       # a new radio of this image starts with TX inhibit on (K19): its operator
+            self.key(0)                     # switches it off at the radio's own keys
+            self.inhibit(0)
 
     def __getattr__(self, k):                                              # r.ptt(1), r.mode(2): the library's rc_ ...
         f = getattr(self.L, "rc_" + k)
