@@ -308,7 +308,7 @@ for p in "$@"; do
 			has "$s" || { echo "$p: $s not linked" >&2; exit 1; }
 		done
 		echo "$p: HD LIVE frames over the serial port linked: OK" ;; esac ;;
-	*) if has '(m17|radio_m17_)hd_tx_.*|m17hd_link_.*'; then echo "$p: HD transmit code in another profile: DO NOT USE THIS IMAGE" >&2; exit 1; fi ;;
+	*) if has '(m17|radio_m17_)hd_tx_.*|m17hd_link_.*|m17hd_voice_tap.*|radio_(req_)?m17_hd_live.*'; then echo "$p: HD transmit code in another profile: DO NOT USE THIS IMAGE" >&2; exit 1; fi ;;
 	esac
 	case "$v" in *CONFIG_M17LINK_RF_LOCK=y*) ;; *CONFIG_M17LINK_TX_GUARD=y*)
 		# an RX+TX image: the board can key, and every host TX path must go through the guard
