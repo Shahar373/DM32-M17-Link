@@ -9,7 +9,7 @@
 |---|---|---|
 | **Installation**, FP2.1 (commit 144fffb, the lab kit's image) | **GO, with conditions** | Two verified backups of *that* radio (codeplug, calibration, whole flash) made before the first write; one radio first; the default tool folders ([ST-05](reports/storage.md)). |
 | **Installation**, FP3 laboratory image (36e44c3) | **NO-GO for now** | CI is red (CI-01 to CI-03), and the project's own hardware plan has not been approved. Nothing found that endangers a radio. |
-| **Installation**, bidirectional FP3 (`m17link-fp3-full`, 9f04b38) | **NO-GO for now** | FW-01 is open and CI has not finished for this commit. The image passes every build check here and did well in simulation: see section 4. The nearest of all to a GO. |
+| **Installation**, bidirectional FP3 (`m17link-fp3-full`, 722ce9c) | **NO-GO for now** | FW-01 is open and CI has not finished for this commit. The image passes every build check here and did well in simulation: see section 4. The nearest of all to a GO. |
 | **RX evaluation**, standard M17 with FP2.1 | **GO, with conditions** | TX inhibit on; Telegram off or without administrators (GW-01). The 144fffb image lacks modem fix 1703 and loses about 0.5 % of strong packets in simulation. |
 | **RX evaluation**, HD with the laboratory image | **CONDITIONAL** | After the installation conditions. First steps A2 (transmitter really silent), A4 (real timing), A6 (modem SRAM) of the hardware plan. There is no HD signal source yet. |
 | **Standard M17 TX**, from the radio's own keys | **GO into a dummy load, with conditions** | Lowest power, time-out timer set, one operator per radio. On air only after that passed. |
@@ -30,7 +30,7 @@
 | modem | `fix/soft-modem-sync-saturation` | `f3e449e1b61ad4827d8af1adf6b6f2c5a2f400d6` |
 | res | `claude/focused-gauss-t9loxu` | `1333b33339035543697c667c50278149bd23b748` |
 | **hdlab** | `integration/fp3-hd-lab` | `36e44c3a6802c56bc1f2f5c2bd398425e9a44150` |
-| **fulldx** | `integration/fp3-full-duplex-features` | `9f04b38efd9419caaca6493bd0771e4275bdf140` |
+| **fulldx** | `integration/fp3-full-duplex-features` | `722ce9c698ca6b31e559b341fbce442d4f701e4d` |
 | **gw** | `integration/fp3-gateway` | `1515bd46bcf10c821dec44da350087dc79cfd462` |
 
 RadioFoundry is pinned at `56417e3e` in all of them. hdlab contains the five inputs; fulldx is hdlab plus the transmitting firmware.
@@ -106,7 +106,7 @@ Sessions: **FW** = bidirectional firmware (`integration/fp3-full-duplex-features
 | FW-08 | The build check looked for a function that does not exist and refused every `m17link-fp3-full` (seen at fb86414) | fulldx 9f04b38; built and checked here |
 | CI-01 (fulldx only) | The unit test assumed that a long and a size_t have one size, which is wrong on 64-bit Windows | fulldx 9f04b38 changes the test for a sound reason (reading); its Windows run was not finished |
 | CT-02 (fulldx only) | The computer ignored the radio's limit of 64 frames | fulldx: `station.py` shortens its bursts. **Still open in gw**, which has the older package and loses its HD DATA thread to it |
-| CT-01 | A restarted program could be told "done" for a burst that never left | fulldx: the radio compares id, length and CRC (`m17hd_raw.c`, `begin`). `HOST_CONTRACT.md` still names the id only: correct the text |
+| CT-01 | A restarted program could be told "done" for a burst that never left | fulldx: the radio compares id, length and CRC (`m17hd_raw.c`, `begin`). `HOST_CONTRACT.md` revision 2 says so too |
 
 **Changed on fulldx, on purpose, and worth the owner's knowledge:** sending HD from a computer to a real radio was impossible by a constant. It is now an argument, `radio_tx=True` (`hddata/m17link_hd/rawif.py`, `station.py`), off by default.
 No program in the repository passes it. The radio still asks for the operator's permission on its own keys. Whoever connects it later should treat that line as the authorization boundary.
@@ -161,7 +161,7 @@ published for commit 9c23021 was reproduced (`c05a104afdea5db258c1a8e8827461f2a3
 
 ## 5. Entry checks for the bidirectional firmware
 
-State at 9f04b38. It should not reach a radio before all of them hold:
+State at 722ce9c. It should not reach a radio before all of them hold:
 
 | # | Check | State |
 |---|---|---|
@@ -171,7 +171,7 @@ State at 9f04b38. It should not reach a radio before all of them hold:
 | 4 | Automatic answers in HD DATA off until the operator allows them | met. A limit for each minute is missing |
 | 5 | Flash and RAM under 85 %, stack gate unchanged, laboratory image still locked | met (BUILD) |
 | 6 | CI green | **open** |
-| 7 | `HOST_CONTRACT.md` revision 2: the same-id rule as built; when a session ends (30 s after the last frame) and that a burst on air may finish (at most 2.6 s); who answers while the computer's permission lapses | **open** |
+| 7 | `HOST_CONTRACT.md` revision 2 | same-id rule, random first id, inhibit and channel change: met. What happens to a waiting *standard* packet on Disarm: **open**, with FW-01 |
 | 8 | HD-02 closed, and CT-02 closed in the gateway's copy too, before a gateway or computer sends HD DATA to a real radio | **open** |
 | 9 | Encoder, decoder and Viterbi times measured on a radio, receive only and then into a dummy load | **open, hardware** |
 
@@ -179,13 +179,13 @@ State at 9f04b38. It should not reach a radio before all of them hold:
 
 - **Everything on hardware:** keying, spectrum, deviation, power; modem SRAM with codec 049; IMBE and Viterbi times; soft values of the real receiver; interrupted flash erases; a pulled cable. A serial adapter may move
   its control lines when the port opens: make the **first connection of every radio with a dummy load** and look at the transmit light.
-- Findings and statements marked "reading" were not run. fulldx's menus and its DATA ONLY part, new on this branch, were not reviewed. Its image was built once here; the hash (`df2df21c…`) has not been compared with another machine.
+- Findings and statements marked "reading" were not run. fulldx's menus and its DATA ONLY part, new on this branch, were not reviewed. Its image was built once here; the hash (`ab30d002…`) has not been compared with another machine.
 - gw's reception with two receivers and its late receipts (`core/diversity.py`); `release/fp3-rc1-preparation`; the image of 144fffb rebuilt from source (7261563 has the same firmware sources).
-- CI at the end of the review: `ci` for 9f04b38 and `ci` and `gateway-ci` for 1515bd4 had not finished.
+- CI at the end of the review: `ci` for 722ce9c (cancelled by a newer push) and `ci` and `gateway-ci` for 1515bd4 had not finished.
 
 ## 7. Order of work
 
-1. **FW:** FW-01 and FW-02 (standard M17), UI-01, contract revision 2.
+1. **FW:** FW-01 and FW-02 (standard M17), UI-01.
 2. **GW:** GW-01 (small), HD-02, then GW-12, GW-02 to GW-05. **GW:** CT-02 by taking fulldx's `hddata`. **LAB:** CI-01, CI-02. **GW:** CI-03. None of these waits for another.
 3. **Radio, receive only:** FP2.1 on one radio, then hardware steps A1 to A6 with the laboratory image once its CI is green.
 4. **Radio, dummy load:** standard M17 from the keys, then from the gateway after steps 1 and 2.
@@ -196,6 +196,9 @@ State at 9f04b38. It should not reach a radio before all of them hold:
 The review's own tests are in `tests/`: 303 cases, 241 pass and 62 are open findings (several tests repeat one finding on several branches). Those marked with a finding are expected to fail and turn the run red when the defect is gone. Existing suites repeated at the reviewed commits, all passed:
 base C tests 33, preview and memory 212, gateway 817; hdlab `tests/fp3` 55, `tests/hddata` 298, HD research 194, system 50, preview, home and messenger 221.
 The gateway branch's own suite passed at 240d6af (861, 12 skipped); fulldx `tests/hddata` at fb86414 (302, 2 skipped). The whole-radio tests of fulldx use the project's simulator (`tests/fp3`): a fault in that simulator would be shared.
+
+At 722ce9c the project's own two-radio suite was repeated: 69 passed, 1 skipped. It tests abort, disarm, PTT and inhibit for HD bursts, not for a standard M17 packet that waits, so it does not see FW-01.
+`setup.sh --build` was run from nothing and reproduced the FP2.1, fp3-base and hdlab images bit for bit.
 
 ## 9. Hand-off
 
