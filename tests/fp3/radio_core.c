@@ -79,6 +79,16 @@ uint64_t radio_req_m17_hd_send(uint32_t g, uint64_t d, void (*fill)(uint8_t *, v
 		fill((uint8_t *)slot_store.request.text, ctx);
 	return slot_submit(s);
 }
+uint64_t radio_req_m17_hd_live(uint32_t g, uint64_t d) { return radio_m17_msg_tx_reserve_hd(&slot_store, g, d, RADIO_M17_HD_TX_LIVE, 1); }
+bool radio_m17_hd_live_put(uint64_t s, unsigned at, const uint8_t *b, unsigned n)
+{
+	if (!radio_m17_msg_tx_holds(&slot_store, s))
+		return false;
+	memcpy(slot_store.request.text + at, b, n);
+	return true;
+}
+bool radio_req_m17_hd_live_go(uint64_t s) { return slot_submit(s) != 0; }
+void radio_m17_hd_live_drop(uint64_t s) { (void)radio_m17_msg_tx_rollback(&slot_store, s); }
 bool radio_get_m17_msg_tx_result_of(uint64_t serial, radio_m17_msg_tx_result_t *out) { return radio_m17_msg_tx_result_of(&slot_store, serial, out); }
 
 // ---- the host link's task ----

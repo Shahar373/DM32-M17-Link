@@ -295,6 +295,8 @@ void m17hd_raw_env(m17hd_raw_env_t *e)
 	radio_m17_hd_get(&h);
 	*e = (m17hd_raw_env_t){ .armed = m17l_port_armed(&port), .inhibit = cached_inhibit, .mode = h.want,
 				.running = h.running == RADIO_M17_HD_DATA, .generation = cached_generation };
+	e->live = h.running == RADIO_M17_HD_VOICE;
+	e->own = port.tnc.cfg.own_src;
 #if M17L_GW_META
 	e->busy = cached_busy;
 #endif
@@ -308,6 +310,9 @@ bool m17link_hd_host_answers(void) { return m17l_port_armed(&port) && m17hd_raw_
 static void hdraw_feed(void *ctx, const uint8_t *p, size_t n) { (void)ctx; m17hd_raw_feed(p, n, hal_millis()); }
 static size_t hdraw_next(void *ctx, uint8_t *out, size_t max) { (void)ctx; return m17hd_raw_next(out, max, hal_millis()); }
 static void hdraw_stop(void *ctx) { (void)ctx; m17hd_raw_stop(); }
+#if CONFIG_M17LINK_HD_SERIAL
+static bool hdraw_held(void *ctx) { (void)ctx; return m17hd_raw_held(hal_millis()); }
+#endif
 #endif
 
 static uint32_t capabilities(void)
@@ -320,6 +325,9 @@ static uint32_t capabilities(void)
 	c |= M17L_CAP_TX_PACKET | M17L_CAP_TX_STREAM;
 #if CONFIG_M17LINK_HD_TX
 	c |= M17L_CAP_HDRAW_TX;
+#if CONFIG_M17LINK_HD_SERIAL
+	c |= M17L_CAP_HDVOICE_RX | M17L_CAP_HDVOICE_TX;
+#endif
 #endif
 #endif
 #endif
@@ -510,6 +518,9 @@ void m17link_host_start(void)
 #endif
 #if CONFIG_M17LINK_HD_DATA
 		.hdraw_feed = hdraw_feed, .hdraw_next = hdraw_next, .hdraw_stop = hdraw_stop,
+#if CONFIG_M17LINK_HD_SERIAL
+		.hdraw_held = hdraw_held,
+#endif
 #endif
 #if CONFIG_M17LINK_HD_TX
 		.withdraw = withdraw,

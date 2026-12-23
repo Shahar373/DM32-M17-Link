@@ -15,7 +15,7 @@ from air import HD, M17, air, speech
 from hdlab import pipe as P
 from m17link import apl, bearer, kiss, pacing
 from m17link_hd import objects as O
-from m17link_hd import rawif
+from m17link_hd import liveif, rawif
 from m17link_hd import wire as W
 from m17link_hd.station import Station
 from m17link_hd.store import Store
@@ -1039,3 +1039,333 @@ def test_the_encoder_is_fast_enough_here(pair):
 
 
 _ = M17, P
+
+
+# --- HD LIVE for a computer: IMBE frames over the serial line (docs/fp3/HD_VOICE_SERIAL.md) -----------------------------------------------------------
+
+def call6(c):
+    return bearer.encode_callsign(c).to_bytes(6, "big")
+
+
+class LivePort(Port):
+    """A computer that listens, and sends when it is told to."""
+    def __init__(self, a, r, arm=False):
+        super().__init__(a, r)
+        self.calls, self.tx = [], []
+        self.h = liveif.LiveHost(self, radio_tx=True, first_call=100, on_start=lambda c: self.calls.append(dict(c, units=[], end=None)),
+                                 on_unit=lambda n, b, e: self.calls[-1]["units"].append((n, b, e)), on_end=lambda w, n: self.calls[-1].update(end=(w, n)),
+                                 on_tx=lambda *s: self.tx.append(s))
+        self.h.tick(a.t)
+        self.say, self.k = [], 0
+        a.run(.3)
+        if arm:
+            self.arm()
+            self.h._beat = -1e9
+            self.h.tick(a.t)
+            a.run(.2)
+
+    def pump(self):
+        super().pump()
+        if hasattr(self, "k"):
+            self.h.tick(self.a.t)
+
+    def talk(self, units, dst="ALL", end=True, tail=2.0, rate=1.0):
+        """Units as a microphone gives them: 40 ms each, in real time."""
+        a = self.a
+        self.h.begin(call6(dst) if dst != "ALL" else b"\xff" * 6)
+        t = a.t
+        for i in range(10000):
+            due = int((a.t - t) / .04 * rate)
+            while self.h.sending and len(self.h.units) < min(due, len(units)):
+                self.h.unit(units[len(self.h.units)])
+            if len(self.h.units) >= len(units) or not self.h.sending:
+                break
+            a.run(.06)
+        if end:
+            self.h.end()
+        a.run(tail, lambda: not self.h.sending)
+        a.run(.6)
+
+    states = property(lambda self: [(s, w) for _, s, w, _, _ in self.tx])
+
+
+SILENCE = bytes.fromhex("0000000000000000000000") * 2
+
+
+@pytest.fixture
+def units(pair):
+    """Speech as the radio's own encoder made it, taken from another radio's serial line."""
+    a, x, y = pair(LIVE, IMBE)
+    p = LivePort(a, y)
+    a.talk(x, pcm(3), tail=1)
+    assert len(p.calls) == 1
+    return [b for _, b, _ in p.calls[0]["units"]]
+
+
+def test_a_computer_hears_a_call_as_frames(pair):
+    a, x, y = pair(LIVE, IMBE)
+    p = LivePort(a, y)
+    assert p.h.info == dict(version=1, flags=liveif.CAN_TX | liveif.LIVE, codec=1, unit=22, per_message=8, first=4, hold=32, longest_s=30)
+    i = kiss.TncInfo.unpack(p.ask(kiss.OP_GET_INFO)[0].args)
+    assert i.capabilities >> 18 & 3 == 3
+    y.spk.clear()
+    for _ in range(2):
+        a.talk(x, pcm(2), tail=1)
+    assert len(p.calls) == 2 and p.calls[0]["id"] != p.calls[1]["id"]
+    for c in p.calls:
+        assert c["src"] == call6(A) and not c["late"] and not c["joined"]
+        n = [u[0] for u in c["units"]]
+        assert n == list(range(len(n))) and c["end"] == ("last_frame", len(n)) and 50 <= len(n) <= 60
+        assert all(b is not None for _, b, _ in c["units"]) and sum(b != SILENCE for _, b, _ in c["units"]) > 40
+    assert p.h.missing == p.h.bad == 0
+    assert likeness(pcm(2), heard(y)) > .7                                      # and the speaker still has it
+
+
+def test_the_computer_joins_late_loses_frames_and_leaves(pair):
+    a, x, y = pair(LIVE, IMBE)
+    p = LivePort(a, y)
+    p.h.close()
+    p.h.BEAT = 1e10                                                        # no heartbeat from here
+    x.ptt(1)
+    a.run(2)
+    assert not p.calls
+    p.h.BEAT, p.h._beat = 1000, -1e9
+    p.h.tick(a.t)
+    a.run(1)
+    t = a.t
+    a.lose = lambda r, on, tx: (0, tx) if r is x and t + .2 < a.t < t + .35 else (on, tx)
+    a.run(1.5)
+    x.ptt(0)
+    a.run(1)
+    c, = p.calls
+    n = [u[0] for u in c["units"]]
+    assert c["joined"] and 40 < n[0] < 60 and n == list(range(n[0], n[0] + len(n))) and c["end"] == ("last_frame", n[-1] + 1)
+    assert 2 <= sum(b is None for _, b, _ in c["units"]) <= 10
+    a.lose = None
+    p.h.close()
+    p.h.BEAT = 1e10
+    a.talk(x, pcm(1), tail=1)
+    assert len(p.calls) == 1
+
+
+def test_a_long_call_needs_no_word_from_the_computer(pair):
+    """The data line is the PTT line: the computer is silent for 40 s, the radio keeps the session, and nothing is lost."""
+    a, x, y = pair(LIVE, IMBE)
+    p = LivePort(a, y)
+    wrote, w = [], p.write
+    p.write = lambda b: (wrote.append((a.t, bool(p.h.rx))), w(b))
+    x.ptt(1)
+    a.run(40)
+    x.ptt(0)
+    a.run(3)
+    c, = p.calls
+    assert not any(r for _, r in wrote) and [u[0] for u in c["units"]] == list(range(len(c["units"]))) and len(c["units"]) > 980
+    assert c["end"][0] == "last_frame"
+    a.run(35)
+    a.talk(x, pcm(1), tail=1)
+    assert len(p.calls) == 2
+
+
+def test_both_ends_take_turns_on_the_line(pair, units):
+    """Two units, an answer, two units ...: the radio says nothing that was not just asked for while the computer sends."""
+    a, x, y = pair(LIVE, IMBE)
+    p = LivePort(a, y, arm=True)
+    log, w, r = [], y.write, y.read
+    y.write = lambda b: (log.append("c"), w(b))
+
+    def rd():
+        b = r()
+        if b:
+            log.append("r")
+        return b
+    y.read = rd
+    p.talk(units)
+    assert p.states[-1] == ("done", "")
+    s = "".join(log)
+    assert "rr" not in s[:s.rindex("c")] and "cc" not in s and s.count("c") >= len(units) // 4
+
+
+def test_a_mode_change_ends_the_call_for_the_computer(pair):
+    a, x, y = pair(LIVE, IMBE)
+    p = LivePort(a, y)
+    x.ptt(1)
+    a.run(1)
+    y.channel(3)
+    a.run(.5)
+    assert p.calls[0]["end"][0] == "reset"
+    y.channel(2)
+    a.run(1)
+    x.ptt(0)
+    a.run(1)
+    *before, last = p.calls                                                # this air has one frequency, so channel 3 heard it for a moment too
+    assert before and all(c["end"][0] == "reset" for c in before) and last["late"] and last["end"][0] == "last_frame"
+
+
+@pytest.mark.parametrize("there", [LIVE, DATA])
+def test_a_computer_speaks_in_hd_live(pair, units, there):
+    """Microphone, radio A, air, radio B, serial line; and back from a computer at B, air, radio A's speaker and its serial line."""
+    a, x, y = pair(LIVE, IMBE)
+    x.mode(there)
+    a.run(1)
+    p, q = LivePort(a, y, arm=True), LivePort(a, x)
+    x.spk.clear()
+    p.talk(units)
+    assert p.states == [("accepted", ""), ("on_air", ""), ("done", "")]
+    _, _, _, n, filled = p.tx[-1]
+    assert n == len(units) and filled == 0 and y.get("air_underruns") == 0
+    c, = q.calls
+    assert c["src"] == call6(B) and [b for _, b, _ in c["units"]] == units and c["end"] == ("last_frame", len(units))
+    assert likeness(pcm(3), heard(x)) > .7
+    p.talk(units)
+    assert p.states[3:] == p.states[:3] and y.get("tx_calls") == 2
+
+
+def test_a_call_of_two_units_and_one_of_none(pair, units):
+    a, x, y = pair(LIVE, IMBE)
+    p, q = LivePort(a, y, arm=True), LivePort(a, x)
+    p.talk(units[20:22])
+    assert p.states[-1] == ("done", "") and [b for _, b, _ in q.calls[0]["units"]] == units[20:22]
+    p.h.begin(b"\xff" * 6)
+    p.h.end()
+    a.run(1)
+    assert p.states[-1] == ("aborted", "") and y.get("tx_calls") == 1
+
+
+@pytest.mark.parametrize("why,how", [("not_armed", "disarmed"), ("tx_inhibited", "inhibit"), ("hd_live_off", "data"), ("hd_live_off", "standard"),
+                                     ("not_this_radios_callsign", "source"), ("codec", "codec"), ("tx_inhibited", "receive_only")])
+def test_when_a_computer_may_not_speak(pair, units, why, how):
+    a, x, y = pair(LIVE, IMBE)
+    p = LivePort(a, y, arm=True)
+    if how == "disarmed":
+        p.ask(kiss.OP_TX_DISARM)
+    elif how == "inhibit":
+        y.inhibit(1)
+    elif how == "receive_only":
+        y.channel(4)
+        p.ask(kiss.OP_TX_ARM_REQUEST)
+        y.host_accept(1)
+    elif how in ("data", "standard"):
+        y.mode(DATA if how == "data" else STANDARD)
+    a.run(.5)
+    if how in ("source", "codec"):
+        p.h.state, p.h.call = 0, 7
+        p.write(rawif.pack(liveif.BEGIN, struct.pack(">H6s6sB", 7, b"\xff" * 6, call6(B if how == "codec" else A), 1 + (how == "codec"))))
+        a.run(1)
+    else:
+        p.talk(units)
+    assert p.states[-1][0] == "refused" and len(p.tx) == 1 and y.get("tx_calls") == 0
+    assert p.states[-1][1] in (why, "not_armed" if how == "receive_only" else why)
+
+
+@pytest.mark.parametrize("how", ["abort", "port_abort", "disarm", "inhibit", "ptt", "operator", "restart", "silence", "silent_cable"])
+def test_what_ends_a_computers_call(pair, units, how):
+    a, x, y = pair(LIVE, IMBE)
+    p, q = LivePort(a, y, arm=True), LivePort(a, x)
+    p.talk(units[:40], end=False, tail=0) if how != "silence" else p.talk(units[:40], end=False, tail=1)
+    if how != "silence":
+        assert p.states[-1] == ("on_air", "") or how == "silent_cable"
+    if how == "ptt":
+        y.ptt(1)
+    elif how == "silent_cable":
+        p.up = False
+    elif how != "silence":
+        {"abort": p.h.abort, "port_abort": lambda: p.ask(kiss.OP_ABORT), "disarm": lambda: p.ask(kiss.OP_TX_DISARM), "inhibit": lambda: y.inhibit(1),
+         "operator": lambda: y.host_cancel(), "restart": lambda: p.write(kiss.Control(kiss.OP_GET_INFO, 1).frame())}[how]()
+    a.run(1.2)
+    y.ptt(0)
+    a.run(1)
+    assert y.get("keyed") == 0
+    assert q.calls[0]["end"][0] in (("signal_lost",) if how == "inhibit" else ("last_frame", "end_words")) and len(q.calls[0]["units"]) < 58          # a proper end, but for TX inhibit: it cuts
+    if how != "silent_cable":
+        want = dict(abort="", port_abort="", disarm="", inhibit="tx_inhibited", ptt="operator_took_over", operator="", restart="", silence="audio_too_late")
+        assert p.states.count(("aborted", want[how])) == 1 and sum(s in ("aborted", "done", "refused", "expired") for s, _ in p.states) == 1
+    n = y.get("tx_calls")
+    p.up = True
+    a.run(5)
+    assert y.get("tx_calls") == n
+
+
+def test_a_gap_is_silence_and_repeated_units_are_sent_once(pair, units):
+    a, x, y = pair(LIVE, IMBE)
+    p, q = LivePort(a, y, arm=True), LivePort(a, x)
+    p.h.begin(b"\xff" * 6)
+    part = lambda i, n: p.write(rawif.pack(liveif.DATA, struct.pack(">HH", p.h.call, i) + b"".join(units[i:i + n])))
+    part(0, 8)
+    part(4, 8)
+    a.run(.9)
+    part(12, 4)
+    part(18, 6)                                                            # 16 and 17 were lost on the cable
+    p.write(rawif.pack(liveif.END, struct.pack(">HH", p.h.call, 24)))
+    a.run(3)
+    assert p.states[-1] == ("done", "")
+    got = [b for _, b, _ in q.calls[0]["units"]]
+    assert got[:12] == units[:12] and got[-6:] == units[18:24] and p.tx[-1][4] >= 2 and p.tx[-1][3] == len(got) == 22 + p.tx[-1][4]
+
+
+def test_the_same_call_is_never_sent_twice_and_a_second_waits_its_turn(pair, units):
+    a, x, y = pair(LIVE, IMBE)
+    p = LivePort(a, y, arm=True)
+    p.talk(units[:20])
+    p.h.call -= 1
+    p.talk(units[:20])
+    assert p.states[-1] == ("done", "") and y.get("tx_calls") == 1
+    p.h.begin(b"\xff" * 6)
+    p.write(rawif.pack(liveif.BEGIN, struct.pack(">H6s6sB", 9, b"\xff" * 6, bytes(6), 1)))
+    a.run(.3)
+    assert (9, "refused", "radio_busy", 0, 0) in p.tx
+    a.run(3)
+    assert p.states[-1] == ("expired", "") and y.get("tx_calls") == 1
+
+
+def test_a_busy_channel_refuses_speech_and_does_not_keep_it(pair, units):
+    a, x, y = pair(LIVE, IMBE)
+    p = LivePort(a, y, arm=True)
+    x.ptt(1)
+    a.run(1)
+    with pytest.raises(RuntimeError):
+        p.h.begin(b"\xff" * 6)                                              # the reference code does not even ask
+    p.h._message = lambda op, b, m=p.h._message: op in (liveif.TX_STATE, liveif.TX_LEVEL) and m(op, b)
+    p.h.rx = None
+    p.talk(units)
+    assert p.states == [("accepted", ""), ("refused", "channel_busy")]
+    x.ptt(0)
+    a.run(5)
+    assert y.get("tx_calls") == 0
+
+
+def test_the_longest_call(pair, units):
+    a, x, y = pair(LIVE, IMBE)
+    p, q = LivePort(a, y, arm=True), LivePort(a, x)
+    p.talk((units * 20)[:800])
+    assert p.states[-1] == ("aborted", "time_out") and 749 <= p.tx[-1][3] <= 751 and p.tx[-1][4] == 0
+    assert q.calls[0]["end"][0] == "last_frame" and len(q.calls[0]["units"]) == p.tx[-1][3] and y.get("air_underruns") == 0
+
+
+def test_own_messages_and_a_computers_call_take_turns(pair, units):
+    a, x, y = pair(LIVE, IMBE)
+    p = LivePort(a, y, arm=True)
+    y.send(PACKET, A, "typed on the radio")
+    p.talk(units[:30])
+    y.send(PACKET, A, "typed during nothing")
+    a.run(12)
+    assert {m["text"] for m in x.box(0)} == {"typed on the radio", "typed during nothing"}
+
+
+def test_damaged_live_messages_do_nothing(pair):
+    a, x, y = pair(LIVE, IMBE)
+    p = LivePort(a, y, arm=True)
+    g = np.random.default_rng(8)
+    for _ in range(400):
+        op = int(g.integers(0x10, 0x18))
+        if op == liveif.BEGIN and g.random() < .5:
+            continue
+        p.write(rawif.pack(op, g.bytes(int(g.integers(0, 40)) if g.random() < .7 else 4 + 22 * int(g.integers(0, 40)))))
+        if g.random() < .2:
+            a.run(.06)
+    a.run(4)
+    assert y.get("tx_calls") == 0
+    p.h._beat = -1e9
+    p.h.tick(a.t)
+    a.run(.3)
+    a.talk(x, pcm(1), tail=1)
+    assert p.calls and p.calls[-1]["end"][0] == "last_frame"

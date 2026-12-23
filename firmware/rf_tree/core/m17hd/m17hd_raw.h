@@ -23,6 +23,9 @@
 
 void m17hd_raw_feed(const uint8_t *payload, size_t len, uint32_t now_ms);	// one port 3 frame from the computer
 size_t m17hd_raw_next(uint8_t *out, size_t max, uint32_t now_ms);		// one whole KISS frame for it, 0: none
+#if CONFIG_M17LINK_HD_SERIAL
+bool m17hd_raw_held(uint32_t now_ms);			// a received HD call goes to a computer that has to stay quiet meanwhile
+#endif
 void m17hd_raw_stop(void);						// the host session is over
 
 #if CONFIG_M17LINK_HD_TX
@@ -34,6 +37,8 @@ typedef struct {
 	bool inhibit;		// TX inhibit, or a receive-only channel
 	bool busy;		// something is being received
 	bool running;		// HD DATA is on: there is a burst buffer
+	bool live;		// HD LIVE is on
+	uint64_t own;		// this radio's address, 0: none
 	uint8_t mode;		// 0 standard M17, 1 HD LIVE, 2 HD DATA
 	uint32_t generation;	// the selected M17 channel, 0: none
 } m17hd_raw_env_t;

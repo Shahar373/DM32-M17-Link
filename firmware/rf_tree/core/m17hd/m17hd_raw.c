@@ -91,15 +91,16 @@ static void end(uint8_t state, uint8_t why)
 	tx.end_state = 0;
 }
 
-// The radio core's result as the contract's final state. reason: with ON_AIR when some of it may have been sent
-static void ended(uint8_t reason)
+// The radio core's result as the contract's final state. reason: with ON_AIR when some of it may have been sent.
+// state, why: what a cancel of ours was for
+static void outcome(uint8_t reason, uint8_t state, uint8_t why, void (*fin)(uint8_t, uint8_t))
 {
-	uint8_t r = reason & (uint8_t)~RADIO_M17_MSG_TX_ON_AIR, why;
+	uint8_t r = reason & (uint8_t)~RADIO_M17_MSG_TX_ON_AIR;
 	bool aired = reason & RADIO_M17_MSG_TX_ON_AIR;
 
 	switch (r) {
-	case RADIO_M17_MSG_TX_SENT: end(DONE, R_NONE); return;
-	case RADIO_M17_MSG_TX_ABORTED: end(aired || tx.end_state == 0 ? ABORTED : tx.end_state, tx.end_why); return;
+	case RADIO_M17_MSG_TX_SENT: fin(DONE, R_NONE); return;
+	case RADIO_M17_MSG_TX_ABORTED: fin(aired || state == 0 ? ABORTED : state, why); return;
 	case RADIO_M17_MSG_TX_BUSY: why = R_CHANNEL; break;
 	case RADIO_M17_MSG_TX_PTT: why = R_OPERATOR; break;
 	case RADIO_M17_MSG_TX_TIMEOUT: why = R_TIMEOUT; break;
@@ -108,7 +109,7 @@ static void ended(uint8_t reason)
 	case RADIO_M17_MSG_TX_FIT: why = R_MODE; break;
 	default: why = R_CHECK; break;
 	}
-	end(aired ? ABORTED : REFUSED, why);
+	fin(aired ? ABORTED : REFUSED, why);
 }
 
 // No more of this burst. In the slot: the radio core ends it, and its result says whether anything was sent
@@ -131,7 +132,7 @@ static void step(uint32_t now)
 	if (tx.phase == NOTHING)
 		return;
 	if (tx.phase >= IN_SLOT && radio_get_m17_msg_tx_result_of(tx.serial, &r)) {
-		ended(r.reason);
+		outcome(r.reason, tx.end_state, tx.end_why, end);
 		return;
 	}
 	if (tx.phase == IN_SLOT && radio_m17_hd_tx_started(tx.serial)) {
@@ -156,6 +157,12 @@ static void step(uint32_t now)
 		tx.phase = IN_SLOT;
 }
 
+#if CONFIG_M17LINK_HD_SERIAL
+#include "m17hd_live.inc"
+#else
+#define live_busy()	false
+#endif
+
 static void begin(const uint8_t *b, uint32_t now)
 {
 	uint16_t id = be16(b), valid = be16(b + 7);
@@ -177,7 +184,7 @@ static void begin(const uint8_t *b, uint32_t now)
 	tx.n = b[2];
 	tx.crc = crc;
 	tx.until = now + (valid < M17HD_RAW_VALID_MS ? valid : M17HD_RAW_VALID_MS);
-	uint8_t why = tx.n == 0 || tx.n > FRAMES_MAX ? R_TOO_LONG : !e.running || e.generation == 0 ? R_MODE :
+	uint8_t why = tx.n == 0 || tx.n > FRAMES_MAX ? R_TOO_LONG : live_busy() ? R_BUSY : !e.running || e.generation == 0 ? R_MODE :
 		      !e.armed ? R_NOT_ARMED : e.inhibit ? R_CHECK : R_NONE;
 
 	if (why != R_NONE)
@@ -307,6 +314,12 @@ void m17hd_raw_feed(const uint8_t *p, size_t len, uint32_t now)
 #if CONFIG_M17LINK_HD_TX
 	step(now);
 #endif
+#if CONFIG_M17LINK_HD_SERIAL
+	if (p[0] >= V_HELLO && p[0] <= V_ABORT) {
+		st.bad += !live_feed(p[0], b, n, now);
+		return;
+	}
+#endif
 	switch (p[0]) {
 	case HELLO:
 		if (n != 1)
@@ -432,6 +445,11 @@ size_t m17hd_raw_next(uint8_t *out, size_t max, uint32_t now)
 	if (k != 0)
 		return pack(m, k, out, max);
 #endif
+#if CONFIG_M17LINK_HD_SERIAL
+	k = live_next(m, now);
+	if (k != 0)
+		return pack(m, k, out, max);
+#endif
 	unsigned n = st.on ? m17hd_data_raw_take(m, M17HD_RAW_BODY) : 0;
 
 	return n != 0 ? pack(m, n, out, max) : 0;
@@ -442,6 +460,9 @@ void m17hd_raw_abort(void)
 {
 	if (tx.phase != NOTHING)
 		cancel(ABORTED, R_NONE);
+#if CONFIG_M17LINK_HD_SERIAL
+	live_cancel(ABORTED, R_NONE);
+#endif
 }
 #endif
 
@@ -450,6 +471,9 @@ void m17hd_raw_stop(void)
 #if CONFIG_M17LINK_HD_TX
 	if (tx.phase != NOTHING)
 		cancel(ABORTED, R_SESSION);
+#if CONFIG_M17LINK_HD_SERIAL
+	live_stop();
+#endif
 	ask_status = false;
 #endif
 	hello = false;

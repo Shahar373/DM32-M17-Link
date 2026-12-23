@@ -49,6 +49,12 @@ bool m17hd_voice_poll(m17hd_codec_mem_t *workspace);
 void m17hd_voice_halt(void);		// radio task: we transmit. What is queued is dropped, the workspace is free
 #endif
 bool m17hd_voice_streaming(void);
+#if CONFIG_M17LINK_HD_SERIAL
+// Host link task: received calls for a computer (docs/fp3/HD_VOICE_SERIAL.md), read from the speaker's own queue without taking anything from it
+#define M17HD_TAP_BODY	30u
+void m17hd_voice_tap(bool on);
+unsigned m17hd_voice_tap_take(uint8_t *out, uint32_t now_ms);	// the next message without its CRC, 0: none
+#endif
 void m17hd_voice_set_mixer(bool (*mix)(int16_t *spk));	// beeps, as m17VoiceSetMixer
 void m17hd_voice_set_gain(uint16_t q8);
 const m17hd_voice_stats_t *m17hd_voice_stats(void);

@@ -22,6 +22,10 @@ static struct {
 	const uint8_t *frames, *headers;
 	uint8_t hdr[30], rec[15];
 	uint32_t count;			// voice frames sent
+#if CONFIG_M17LINK_HD_SERIAL
+	const uint8_t *live;		// voice: a computer's call; NULL: the microphone's
+	uint8_t gap;
+#endif
 } tx;
 static uint8_t queue[M17_VOICE_TX_QUEUE][M17HD_IMBE_BYTES];
 static imbe_enc_mem_t enc;
@@ -48,6 +52,38 @@ void m17hd_tx_voice(uint64_t own, uint64_t dst)
 	stats.calls++;
 }
 
+#if CONFIG_M17LINK_HD_SERIAL
+m17hd_live_t m17hd_live;
+
+void m17hd_tx_live(uint64_t own, uint64_t dst, const uint8_t *ring)
+{
+	m17hd_tx_voice(own, dst);
+	tx.live = ring;
+}
+
+static bool live(const uint8_t *pair[2], bool stop)
+{
+	m17hd_live_t *l = &m17hd_live;
+	uint16_t got = l->got, total = __atomic_load_n(&l->total, __ATOMIC_ACQUIRE);
+	bool have = got != __atomic_load_n(&l->put, __ATOMIC_ACQUIRE);
+
+	if (have) {
+		pair[0] = tx.live + got % M17HD_LIVE_RING * M17HD_LIVE_UNIT;
+		pair[1] = pair[0] + M17HD_IMBE_BYTES;
+		tx.gap = 0;
+		got++;
+	} else if (!stop && got < total) {
+		l->filled += l->filled != 0xFFu;
+		tx.gap++;
+	}
+	l->frames++;
+	if (stop || got >= total)
+		return true;
+	l->why = tx.gap >= M17HD_LIVE_GAP ? M17HD_LIVE_LATE : tx.count + 1u >= M17HD_LIVE_MAX ? M17HD_LIVE_LONG : M17HD_LIVE_OK;
+	return l->why != M17HD_LIVE_OK;
+}
+#endif
+
 void m17hd_tx_burst(const uint8_t *frames, const uint8_t *headers, uint8_t n)
 {
 	memset(&tx, 0, sizeof tx);
@@ -70,6 +106,16 @@ static void voice(uint8_t out[48], bool stop)
 	uint8_t at;
 	bool last = stop;
 
+#if CONFIG_M17LINK_HD_SERIAL
+	if (tx.live != NULL) {
+		last = live(pair, stop);
+		word(out, M17HD_SYNC_VOICE);
+		m17hd_code_voice(pair, m17hd_voice_sig(tx.rec, tx.count, last), out + 2);
+		if (pair[0] != imbe_silence)
+			__atomic_store_n(&m17hd_live.got, (uint16_t)(m17hd_live.got + 1u), __ATOMIC_RELEASE);
+		goto sent;
+	}
+#endif
 	// The engine's rule for M17 (m17_engine.c): speech that was captured before the release still goes out
 	if (last && tx.drain < M17_TX_DRAIN_FRAMES && m17VoiceHooks()->tx_voice_more(NULL)) {
 		last = false;
@@ -87,6 +133,9 @@ static void voice(uint8_t out[48], bool stop)
 	m17hd_code_voice(pair, m17hd_voice_sig(tx.rec, tx.count, last), out + 2);
 	if (got)
 		m17VoiceTxPairDone();
+#if CONFIG_M17LINK_HD_SERIAL
+sent:
+#endif
 	tx.count++;
 	stats.frames++;
 	if (last)

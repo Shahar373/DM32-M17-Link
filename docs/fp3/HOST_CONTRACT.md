@@ -88,7 +88,8 @@ check refused, 10 HD DATA mode is off or no M17 channel, 11 time-out timer, 12 t
   Start each session with a **random** id, so that a restarted program does not meet its old one.
 - **Time limit:** `valid for ms` counts from TX_BEGIN, 10 s at most. Past it: expired.
 - **Disconnect:** when the host session ends, a waiting burst is dropped and one on air is stopped (reason 8). After a reconnect the radio is disarmed, nothing continues by itself.
-- **PTT:** the operator's key wins over a waiting burst (reason 7).
+- **PTT:** the operator's key wins over a waiting burst (reason 7). A press **during** a computer's transmission is not seen on the DM32, whose PTT shares the data line ([why, and what ends it](HD_VOICE_SERIAL.md#sending)).
+- **One direction at a time:** do not write while the radio hands over a reception, and wait for each answer before the next request ([rules](HD_VOICE_SERIAL.md#one-direction-at-a-time)).
 - **TX inhibit** switched on: a waiting burst is dropped and one on air is stopped (reason 9).
 - **Channel change:** a waiting burst is dropped. The radio changes the channel only after a burst that is on air, so that one ends "done".
 

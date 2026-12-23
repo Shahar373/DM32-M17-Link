@@ -648,6 +648,9 @@ bool m17l_port_held(const m17l_port_t *p) { return p->session && p->held; }
 static bool hold_rx(const m17l_port_t *p, uint32_t t)
 {
     if ((uint32_t)(t - p->last_host_ms) > M17L_SESSION_MS + M17L_HOLD_MAX_MS) return false;
+#if M17L_HDRAW_HOLD
+    if (p->ops.hdraw_held && p->ops.hdraw_held(p->ops.ctx)) return true;
+#endif
     int32_t d = (int32_t)(t - p->rx_seen_ms);      /* the receiver task may have stamped it after t was read */
     uint32_t since = d < 0 ? 0u : (uint32_t)d;
     if (p->rx_call && since <= M17L_HOLD_GAP_MS) return true;

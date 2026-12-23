@@ -45,6 +45,16 @@ extern "C" {
 #define M17L_RX_HOLD 1
 #endif
 #endif
+/* HD calls on port 3 (docs/fp3/HD_VOICE_SERIAL.md) hold the session as streams do. Only with CONFIG_M17LINK_HD_SERIAL; host builds: on */
+#ifndef M17L_HDRAW_HOLD
+#if defined(CONFIG_M17LINK_HD_SERIAL)
+#define M17L_HDRAW_HOLD CONFIG_M17LINK_HD_SERIAL
+#elif defined(CONFIG_M17LINK_KISS)
+#define M17L_HDRAW_HOLD 0
+#else
+#define M17L_HDRAW_HOLD 1
+#endif
+#endif
 /* Device roles (docs/post-rc1/DEVICE_ROLES.md): read-only accessors for the Gateway status screen. Off: no code */
 #ifndef M17L_ROLE
 #if defined(CONFIG_M17LINK_ROLE)
@@ -106,6 +116,9 @@ typedef struct {
     void (*hdraw_feed)(void *ctx, const uint8_t *payload, size_t len);
     size_t (*hdraw_next)(void *ctx, uint8_t *out, size_t max);
     void (*hdraw_stop)(void *ctx);
+#endif
+#if M17L_HDRAW_HOLD
+    bool (*hdraw_held)(void *ctx);   /* an HD call is being handed over: the session is held as for an M17 stream */
 #endif
 #if M17L_TX_WITHDRAW
     /* optional: m17_tnc_hal_t tx_withdraw */

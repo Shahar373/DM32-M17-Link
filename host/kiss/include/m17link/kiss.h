@@ -197,6 +197,8 @@ enum {
 #define M17L_CAP_SIMULATION  (1u << 15)  /* the far end is a simulator, not a radio */
 #define M17L_CAP_HDRAW       (1u << 16) /* raw HD frames on KISS port 3 (docs/hd-data/RAW_FRAME_INTERFACE.md): FP3 images only */
 #define M17L_CAP_HDRAW_TX    (1u << 17) /* port 3 also takes bursts to send (docs/fp3/HOST_CONTRACT.md) */
+#define M17L_CAP_HDVOICE_RX  (1u << 18) /* HD LIVE as IMBE frames on port 3 (docs/fp3/HD_VOICE_SERIAL.md) */
+#define M17L_CAP_HDVOICE_TX  (1u << 19)
 #define M17L_PORT_HDRAW      3u
 
 typedef struct {
