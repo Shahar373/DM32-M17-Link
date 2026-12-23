@@ -156,7 +156,7 @@ function VoiceRow({ item, playing, progress, onPlay, onChanged, rxOnly }: { item
       {item.state === 'DELIVERY_UNKNOWN' && <p className="mt-1 text-[11px] text-warn" data-testid="unknown-note">{t('msg.unknownNote')}</p>}
       {item.direction === 'out' && !rxOnly && (
         <div className="mt-1.5 flex gap-1.5">
-          {['QUEUED', 'DELIVERY_UNKNOWN'].includes(item.state) && <ActionButton className="btn-sm" onClick={() => run(() => api.post(`/voice/${item.id}/cancel`).then(onChanged), 'msg.cancelled')}>{t('c.cancel')}</ActionButton>}
+          {['QUEUED', 'TRANSMITTING', 'DELIVERY_UNKNOWN'].includes(item.state) && <ActionButton className="btn-sm" onClick={() => run(() => api.post(`/voice/${item.id}/cancel`).then(onChanged), item.state === 'TRANSMITTING' ? 'msg.stopping' : 'msg.cancelled')}>{t('c.cancel')}</ActionButton>}
           {['FAILED', 'EXPIRED', 'CANCELLED', 'DELIVERY_UNKNOWN'].includes(item.state) && <ActionButton className="btn-sm" onClick={() => run(() => api.post(`/voice/${item.id}/retry`).then(onChanged), 'msg.retried')}>{t('msg.retry')}</ActionButton>}
         </div>
       )}

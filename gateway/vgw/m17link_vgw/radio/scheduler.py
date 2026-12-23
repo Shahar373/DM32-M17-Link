@@ -189,6 +189,15 @@ class RadioScheduler:
         self.stats["cancelled"] += 1
         return True
 
+    def stop_active(self, ref: str, by: str = "") -> bool:
+        """The operator cancels what the backend has now. False: it does not have it, or the backend cannot take anything back."""
+        f = self.tx_active
+        if f is None or not ref or f.ref != ref or self.backend.request_stop("cancelled", kind="abort", by=by) is None:
+            return False
+        f.stopped = True
+        self.stats["cancelled"] += 1
+        return True
+
     def waiting_before(self, prio: int) -> int:
         """Queued jobs that go before ``prio`` (not the one the worker holds now)."""
         return sum(1 for j in self._q._queue if j.prio < prio and not j.cancelled and not j.fut.done())
@@ -320,6 +329,13 @@ class RadioScheduler:
             self._last_tx_end = time.monotonic()
             if tl is not None:
                 tl.mark("returned")
+        if res.withheld and not res.ok:              # certain that nothing went out: neither an attempt nor airtime
+            self.stats["refused"] += 1
+            self.last_result = {"ref": f.ref, "ok": False, "detail": res.detail, "at": res.ended_at, "airtime_s": 0.0, "evidence": ""}
+            self.bus.publish("radio.tx", {"phase": "end", **self.last_result, "kind": f.kind, "dst": f.dst, "simulated": res.simulated})
+            if res.withheld in ("cancelled", "channel_busy"):
+                raise TxRejected(res.withheld, res.detail)
+            raise TxRefused(GateDecision(False, res.withheld, res.detail))
         # what counts against the budgets: the measured airtime, or the estimate when the backend reported none
         # (a failed transmission may still have put RF out, so it counts too)
         if tl is not None:
@@ -347,7 +363,7 @@ class RadioScheduler:
     def _stuck(self, f: TxFrame, task: asyncio.Future, t_key: float) -> None:
         self.stuck = {"ref": f.ref, "kind": f.kind, "since": t_key}
         self.stats["watchdog"] = self.stats.get("watchdog", 0) + 1
-        self.gate.disarm()
+        self.gate.disarm("tx_stuck")
         self.bus.publish("radio.tx", {"phase": "stuck", "ref": f.ref, "kind": f.kind, "since": t_key,
                                       "simulated": not self.backend.physical})
 

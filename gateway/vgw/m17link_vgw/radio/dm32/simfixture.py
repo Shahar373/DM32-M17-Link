@@ -106,3 +106,96 @@ def install(radio, *, reliable: bool = True, gateway_meta: bool = True, role_ech
             rec = b"\x02" + rec[1:]
         return radio._reply(req, rec)
     radio._caps, radio._on_control = caps, control
+
+
+WAIT_S = 5.0                    # M17_MSG_WAIT_MS of the radio core: how long a packet waits for a clear channel
+
+
+def queue(radio, *, withdraw: bool = True, final: bool = False, session_s: float = 30.0) -> None:
+    """The part of the firmware's transmit path that the virtual radio leaves out: a packet from the computer waits INSIDE the radio for a clear
+    channel, up to 5 s, and is then dropped. ``packet_result`` says "queued" (8) at once.
+
+    * ``withdraw``: TX_DISARM, ABORT and a lapsed session take the waiting packet back, result 3 (m17link-fp3-full, host contract revision 3, announced
+      by capability bits 18 and 19). False is every older image: TX_DISARM is answered and the packet still goes out;
+    * ``final``: host contract revision 4 (INT-03) as the firmware session announced it: ``tx_bursts`` counts at key-up, a packet that never got a clear
+      channel counts in ``tx_refused`` (result 6, refusal 3), the end is reported under the same packet_id. Bit 0x40 of GET_STATUS's ``valid`` byte says
+      so; that bit is this side's PROPOSAL;
+    * ``session_s``: the permission lapses after this much silence of the computer.
+
+    ``radio.waiting`` is the packet in the slot, ``radio.keyed`` every packet that went on air (time, body), ``radio.dropped`` those that did not."""
+    radio.waiting, radio.keyed, radio.dropped, radio.host_at = None, [], [], radio.medium.clock()
+    base_ctl, base_frame, base_adv, base_caps, base_reply = radio._on_control, radio._on_frame, radio._advance, radio._caps, radio._reply
+
+    def host_packet(p, now):  # noqa: ANN001
+        lsf, body = p[:K.LSF_LEN], p[K.LSF_LEN:]
+        if len(p) < K.LSF_LEN + 3 or not K.lsf_valid(lsf) or K.lsf_is_stream(lsf) or K.crc16(body) != 0:
+            radio.c.protocol_violations += 1
+            return
+        if radio.waiting is not None:
+            return radio._refuse(7, "packet")
+        busy, radio.refuse_when_busy = radio.refuse_when_busy, False      # the slot takes it; the channel is looked at while it waits
+        try:
+            if not radio._tx_allowed(lsf, "packet"):
+                return
+        finally:
+            radio.refuse_when_busy = busy
+        radio.c.tx_bursts += not final
+        radio._packet_result(8)
+        radio.waiting = {"lsf": radio._air_lsf(lsf), "body": body[:-2], "until": now + WAIT_S}
+        slot(now)
+
+    def end(code: int, refusal: int = 0) -> None:
+        radio.c.packet_result, radio.c.packet_refusal = code, refusal
+        radio._result(code, refusal)
+
+    def slot(now) -> None:  # noqa: ANN001
+        w = radio.waiting
+        if w is None:
+            return
+        if radio.inhibit or now >= w["until"]:
+            radio.waiting = None
+            radio.dropped.append((now, w["body"]))
+            if final:
+                radio.c.tx_refused += 1
+                end(6, 2 if radio.inhibit else 3)
+        elif not radio.medium.busy(exclude=radio):
+            radio.waiting = None
+            radio.keyed.append((now, w["body"]))
+            radio.c.packets_aired += 1
+            radio.medium._air(radio, "packet", now, lsf=w["lsf"], body=w["body"])
+            if final:
+                radio.c.tx_bursts += 1
+                end(1)
+
+    def take_back() -> None:
+        w = radio.waiting
+        if withdraw and w is not None:
+            radio.waiting = None
+            radio.dropped.append((radio.medium.clock(), w["body"]))
+            end(3)
+
+    def control(req, now):  # noqa: ANN001
+        if req.opcode in (K.OP_TX_DISARM, K.OP_ABORT):
+            take_back()
+        return base_ctl(req, now)
+
+    def frame(f, now):  # noqa: ANN001
+        radio.host_at = now
+        return base_frame(f, now)
+
+    def advance(now):  # noqa: ANN001
+        base_adv(now)
+        if radio.armed and now - radio.host_at > session_s:
+            radio.armed = False
+            take_back()
+        slot(now)
+
+    def reply(req, args=b"", error=None):  # noqa: ANN001
+        if final and error is None and req.opcode == K.OP_GET_STATUS and len(args) > K.STATUS_V1_LEN + 16:
+            args = bytearray(args)
+            args[K.STATUS_V1_LEN + 16] |= 0x40
+            args = bytes(args)
+        return base_reply(req, args, error)
+    radio._host_packet, radio._on_control, radio._on_frame, radio._advance, radio._reply = host_packet, control, frame, advance, reply
+    if withdraw:
+        radio._caps = lambda: base_caps() | 1 << 18 | 1 << 19

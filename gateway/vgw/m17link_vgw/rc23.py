@@ -203,7 +203,7 @@ class Rc23Receiver:
             loc = {"fix_valid": False}
         else:
             loc = {"lat": r.lat, "lon": r.lon, "alt_m": r.alt_m, "speed_mps": r.speed_mps,
-                   "course_deg": r.course_deg, "accuracy_m": r.acc_max_m, "fix_valid": True,
+                   "course_deg": r.course_deg, "accuracy_m": r.acc_max_m, "fix_valid": r.fix_valid,
                    "fix_time": row["fix_time_latest"]}
             if row["fix_time_latest"] is not None:
                 extra["fix_time_kind"] = "d1_older" if r.age_older else "d1_upper_bound"
@@ -224,7 +224,7 @@ class Rc23Receiver:
         elif p.kind == rc23rx.D1 and r.fix == locv2d.FIX_NONE:
             rec = make(src, row["rx_time"], fix_valid=False, protocol=PROTO[p.kind])
         else:
-            rec = make(src, row["rx_time"], latitude=r.lat, longitude=r.lon, fix_valid=True, protocol=PROTO[p.kind])
+            rec = make(src, row["rx_time"], latitude=r.lat, longitude=r.lon, fix_valid=p.kind == rc23rx.V1 or r.fix_valid, protocol=PROTO[p.kind])
         gp = self.gw.location.gateway_position
         if gp and self.alerts.config.distance_pair:
             self.alerts._latest[self.own] = make(self.own, row["rx_time"], latitude=gp[0], longitude=gp[1],

@@ -50,6 +50,8 @@ class HdLink:
                 self.counters["refused_writes"] += 1
                 raise RuntimeError("receive only: nothing but HELLO, RX_ENABLE and STATUS_GET goes to the radio")
         self._out.extend(greet)
+        if len(burst) == 1 and rawif.unpack(burst[0])[0] == rawif.TX_ABORT and self.drop(number):
+            return                                          # the radio never got that burst
         if burst:
             self._bursts.append((time.monotonic(), number, burst))
 
@@ -65,8 +67,24 @@ class HdLink:
             m = rawif.unpack(f.payload)
             (self.voice.received if m and m[0] >> 4 == 0xA else self.on_read)(kiss.encode(f.port, f.cmd, f.payload))
 
-    def step(self, client) -> None:
-        """Pump thread: the line is free."""
+    def drop(self, number: int | None = None) -> int:
+        """Bursts that the radio does not have yet are not sent: all, or the one with this number."""
+        n, keep = 0, []
+        while self._bursts:
+            x = self._bursts.popleft()
+            if number in (None, x[1]):
+                n += 1
+                self.counters["bursts_dropped"] += 1
+                self.on_drop(x[1])
+            else:
+                keep.append(x)
+        self._bursts.extendleft(reversed(keep))
+        return n
+
+    def step(self, client, allowed: bool = True) -> None:
+        """Pump thread: the line is free. ``allowed``: the Gateway's gate is still open; it was when the burst was made."""
+        if not allowed:
+            self.drop()
         while self._out:
             client.send_frame(3, self._out.popleft())
             self.counters["written"] += 1

@@ -61,7 +61,7 @@ STATES = [CREATED, QUEUED, TRANSMITTING, TRANSMITTED, ACKNOWLEDGED, FAILED, EXPI
 TRANSITIONS = {
     CREATED: {QUEUED, FAILED, CANCELLED},
     QUEUED: {TRANSMITTING, FAILED, EXPIRED, CANCELLED, QUEUED},
-    TRANSMITTING: {TRANSMITTED, QUEUED, FAILED, DELIVERY_UNKNOWN, ACKNOWLEDGED},
+    TRANSMITTING: {TRANSMITTED, QUEUED, FAILED, DELIVERY_UNKNOWN, ACKNOWLEDGED, CANCELLED},   # CANCELLED: the radio never got it
     TRANSMITTED: {ACKNOWLEDGED, QUEUED, FAILED, DELIVERY_UNKNOWN},  # QUEUED: one repeat; FAILED: rejected; DELIVERY_UNKNOWN: no receipt and no owner to repeat (G-5c)
     FAILED: {QUEUED},
     EXPIRED: {QUEUED},
@@ -199,6 +199,10 @@ class MessageService:
 
     def cancel(self, mid: str, by: str = "") -> dict:
         m = self._need(mid)
+        if m["state"] == TRANSMITTING and (self.sched.cancel(mid) or self.sched.stop_active(mid, by)):
+            # _send ends it by what the radio says: CANCELLED when it certainly did not go out, else DELIVERY_UNKNOWN
+            self._note(mid, f"cancellation asked for by {by}".strip(), {"cancel_asked_by": by})
+            return self.get(mid)
         if m["state"] not in (QUEUED, DELIVERY_UNKNOWN):
             raise MessageError("conflict", f"cannot cancel a message in state {m['state']}", 409)
         self.sched.cancel(mid)
@@ -505,7 +509,10 @@ class MessageService:
             if e.code in ("too_long",):
                 self._fail(mid, f"{e.code}: {e.detail}")
             elif e.code == "cancelled":
-                pass
+                cur = self.db.one("SELECT state FROM messages WHERE id=?", (mid,))
+                if cur and cur["state"] == TRANSMITTING:
+                    self.db.update("messages", "id", mid, {"attempts": attempts - 1})
+                    self._set(mid, CANCELLED, "cancelled before the radio transmitted anything of it")
             elif e.code == "channel_busy":
                 self._defer_busy(mid, attempts, f"{e.code}: {e.detail}")
             else:
@@ -550,6 +557,13 @@ class MessageService:
             evidence.update({"reliable": rel, "delivery": "receipt_unknown"})
         self.db.update("messages", "id", mid, {"error": why})
         self._set(mid, DELIVERY_UNKNOWN, f"outcome unknown, it may have gone out; not repeated: {why}", evidence=evidence)
+
+    def taken_back(self, mid: str, why: str) -> None:
+        """A stop took a message back from the radio that counted as handed over (firmware that does not report a packet's end)."""
+        cur = self.db.one("SELECT state FROM messages WHERE id=?", (mid,))
+        if cur and cur["state"] == TRANSMITTED:
+            self.db.update("messages", "id", mid, {"error": why})
+            self._set(mid, DELIVERY_UNKNOWN, f"stopped: {why}", evidence={"delivery_unknown": "transmission", "taken_back": True})
 
     def _defer_busy(self, mid: str, attempts: int, why: str) -> None:
         """The channel stayed busy, so NOTHING was transmitted: this is a scheduler deferral, not an on-air attempt. ``attempts``

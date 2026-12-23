@@ -36,8 +36,9 @@ from ...config import Config
 from ..base import (Capabilities, ChannelState, Identity, RadioBackend, RadioError, RxFrame, SignalReport, TxFrame,
                     TxResult)
 from . import devstatus
-from .line import HD_CALL, QUIET, LineConfig, LineDecision, LineState, LineWatch, decide
+from .line import HD_CALL, IDLE, QUIET, LineConfig, LineDecision, LineState, LineWatch, decide
 from .session import SessionPolicy, SessionTracker
+from .stop import RadioStop
 from .voice_rx import Dm32VoiceRx
 
 ARM_REQUEST_EVERY_S = 30.0
@@ -112,6 +113,9 @@ class Dm32SerialBackend(RadioBackend):
             self.hdvoice = self.hdlink.voice = HdVoice(self._voice_rx_deliver, lambda kind, **k: self.live_rx(kind, **k), simulated=device_simulated,
                                                        transmit=cfg.hdlive.transmit and cfg.radio.tx_enabled, real=cfg.hdlive.real_transmit,
                                                        max_s=cfg.radio.max_voice_tx_seconds)
+        self.stops = RadioStop()                 # what the radio was told to stop, and whether it said so (stop.py)
+        self._closing = False                    # an orderly stop is under way
+        self.on_taken_back = lambda ref, why: None      # (event loop) a message reported as handed over did not go out after all
         self.hd_sending = lambda: False          # set by core.hddata: one of our HD bursts is at the radio
         self.session = SessionTracker(SessionPolicy(session_s=self.line.cfg.session_s,
                                                     arm_status_max_age_s=max(15.0, min(25.0, 1.5 * d.idle_status_interval_s))))
@@ -206,7 +210,7 @@ class Dm32SerialBackend(RadioBackend):
     async def _hd_open(self, dst: str) -> None:
         """Ask the radio how it is, then begin. Raises CallRefused."""
         from .hdvoice import INFO_S, CallRefused
-        v, why = self.hdvoice, self.hd_live_problem("tx")
+        v, why, stops = self.hdvoice, self.hd_live_problem("tx"), self.stops.count
         if why:
             raise CallRefused(why)
         asked = v.ask()
@@ -214,7 +218,12 @@ class Dm32SerialBackend(RadioBackend):
             if time.monotonic() - asked > INFO_S:
                 raise CallRefused("radio_silent", "the radio did not answer V_HELLO")
             await asyncio.sleep(.01)
+        if self.stops.count != stops:
+            raise CallRefused("radio_not_armed", "TX was stopped")
         ok, why = self.armed_effective()
+        if not ok:
+            raise CallRefused("radio_not_armed", why)
+        ok, why = self.may_go_on()                               # it may have closed while we asked
         if not ok:
             raise CallRefused("radio_not_armed", why)
         v.open(dst)
@@ -315,7 +324,11 @@ class Dm32SerialBackend(RadioBackend):
             c = self.adapter.client
             if c is None or not self.adapter.connected:
                 return 0, "the DM32 is not connected"
+            if self.stops.owed:
+                return 0, "TX was stopped"
             n = c.send_stream(seg.lsf, seg.payloads)
+            if n < len(seg.payloads) and self.stops.owed:
+                self._stop_step(time.monotonic(), force=True)      # our own stream was all that used the line
             # the result stays NONE while the radio drains its ring (up to ~0.4 s after the last frame): ask a few times, slowly
             end, st = time.monotonic() + 3.0, {}
             while time.monotonic() < end:
@@ -346,18 +359,22 @@ class Dm32SerialBackend(RadioBackend):
             segs = VT.plan(frame.voice_frames, mode, self.cfg.gateway.callsign, frame.dst, float(self.adapter.info.max_tx_seconds or 0))
         except (VT.VoiceTxError, Exception) as e:  # noqa: BLE001
             return no(f"voice not sent: {e}")
-        prev, done, aired, words = self.state, 0, 0.0, []
+        prev, done, aired, words, stops = self.state, 0, 0.0, [], self.stops.count
         self.set_state("tx")
         try:
             for seg in segs:
                 ok, why = self.armed_effective()          # strict: not during a received call, not after the rights lapsed
                 if ok and done:                           # between segments: the gateway's own inhibit and disarm stop a long message too
                     ok, why = self.may_go_on()
+                if self.stops.count != stops or frame.stopped:
+                    ok, why = False, "TX was stopped"
                 if not ok:
-                    return no(f"segment {seg.index + 1}/{seg.count} not sent, {done} sent: {why} (never resent automatically)",
-                              ambiguous=bool(done))
+                    r = no(f"segment {seg.index + 1}/{seg.count} not sent, {done} sent: {why} (never resent automatically)",
+                           ambiguous=bool(done))
+                    r.withheld = "" if done or why != "TX was stopped" else "cancelled" if frame.stopped else "not_armed"
+                    return r
                 try:
-                    n, word = await asyncio.to_thread(self._send_segment, seg)
+                    n, word = await self._stoppable(asyncio.to_thread(self._send_segment, seg), stops)
                 except Exception as e:  # noqa: BLE001 - the link died while the stream was being written
                     return no(f"segment {seg.index + 1}/{seg.count} interrupted ({type(e).__name__}); {done} segment(s) aired; "
                               f"the message is not resent automatically", ambiguous=True)
@@ -372,6 +389,14 @@ class Dm32SerialBackend(RadioBackend):
                 self.set_state(prev if prev != "tx" else "connected")
         return TxResult(True, t0, time.time(), aired, f"{done} segment(s) aired: " + "; ".join(words), simulated=self.device_simulated,
                         evidence="radio_reported")
+
+    async def _stoppable(self, work, stops: int):
+        """A stream runs in its own thread and holds the line: a stop asked for meanwhile ends it at its next frame."""
+        t = asyncio.ensure_future(work)
+        while not (await asyncio.wait({t}, timeout=.02))[0]:
+            if self.stops.count != stops and self.adapter and self.adapter.client:
+                self.adapter.client.cancel()
+        return t.result()
 
     def _on_stream_event(self, ev) -> None:
         from m17link import kiss as K
@@ -597,6 +622,7 @@ class Dm32SerialBackend(RadioBackend):
 
     async def start(self) -> None:
         self._loop = asyncio.get_running_loop()
+        self._closing = False
         self.set_state("connecting")
         with self._lock:
             self.adapter = self._make_adapter()
@@ -607,10 +633,19 @@ class Dm32SerialBackend(RadioBackend):
         self._pump.start()
         self._role_task = asyncio.get_running_loop().create_task(self._role_watch(), name="dm32-role")
 
+    STOP_WAIT_S = 4.0            # an orderly stop waits this long for the radio's word; the service has 20 s
+
     async def stop(self) -> None:
         if self._role_task:
             self._role_task.cancel()
             self._role_task = None
+        self._closing = True
+        if self._pump and self._pump.is_alive() and self.adapter:
+            r = self.stop_status()
+            if not (r and r["reason"] == "gateway_stopping" and r["state"] == "confirmed"):
+                self.request_stop("connection_closed")     # the permission and what still waits in the radio end with this connection
+            if self.adapter.connected:
+                await self.stop_settled(self.STOP_WAIT_S, confirmed=True)
         self._stop.set()
         if self._pump:
             await asyncio.to_thread(self._pump.join, 3)
@@ -625,6 +660,8 @@ class Dm32SerialBackend(RadioBackend):
         self._pending.clear()
         self.set_state("stopped")
 
+    ROLE_POLL_S = 5.0            # contract revision 4: after 12 s without a word from us the radio acknowledges for itself again
+
     def line_decision(self, now: float | None = None):
         now = time.monotonic() if now is None else now
         w = self.watch
@@ -633,9 +670,12 @@ class Dm32SerialBackend(RadioBackend):
             return LineDecision(QUIET, False, float("inf"), "an HD LIVE call is being handed over: nothing is written until its end")
         if self.hdvoice and self.hdvoice.sending:
             return LineDecision(HD_CALL, False, float("inf"), "an HD LIVE call is being sent: nothing else is written")
-        return decide(now, self.line.cfg, last_unsolicited=w.last_unsolicited if w else None,
-                      want_fresh_until=self.line.want_fresh_until, rx_active=st.get("rx_active"),
-                      last_write=w.last_write if w else None, keepalive_pending=self.session.keepalive_pending)
+        d = decide(now, self.line.cfg, last_unsolicited=w.last_unsolicited if w else None,
+                   want_fresh_until=self.line.want_fresh_until, rx_active=st.get("rx_active"),
+                   last_write=w.last_write if w else None, keepalive_pending=self.session.keepalive_pending)
+        if d.mode == IDLE and self.adapter and self.adapter.info.host_role == 1:
+            d.interval_s = min(d.interval_s, self.ROLE_POLL_S)
+        return d
 
     def _run(self) -> None:
         while not self._stop.is_set():
@@ -645,6 +685,11 @@ class Dm32SerialBackend(RadioBackend):
                     a = self.adapter
                     self._observe_session(now)
                     self.voice_rx.poll()
+                    self.may_go_on()                        # asked all the time, so that an arming that lapses is noticed at once
+                    if self.stops.owed:
+                        self._stop_step(now)                # before anything else is written
+                    if self._pending:
+                        self.want_channel_report()          # what became of our packet is asked at the faster pace
                     d = self.line_decision(now)
                     self.line.note(d, now)
                     if d.may_write or not a.connected:
@@ -667,10 +712,113 @@ class Dm32SerialBackend(RadioBackend):
                     if self.hdvoice and a.connected:
                         self._hd_live_step(a, d.may_write)
                     if self.hdraw and a.connected and d.may_write and self.state != "tx" and not self._pending:
-                        self.hdraw.step(a.client)
+                        self.hdraw.step(a.client, not self.stops.owed and self.may_go_on()[0])
             except Exception as e:  # noqa: BLE001
                 self._call(self.set_state, "error", f"{type(e).__name__}: {e}")
             self._stop.wait(0.02)
+
+    # ---- telling the radio to stop (stop.py; GW-13) -------------------------------------------------------------------------
+    def request_stop(self, reason: str, *, kind: str = "disarm", by: str = "") -> dict:
+        a = self.adapter
+        r = self.stops.ask(kind, reason, by, connected=bool(a is not None and a.connected))
+        if r["state"] == "not_connected":
+            self._stop_news()
+        return r
+
+    def stop_status(self) -> dict | None:
+        return self.stops.snapshot()
+
+    def _stop_news(self) -> None:
+        self._call(lambda rec: self.on_stop(rec), self.stops.snapshot())
+
+    def _stop_step(self, now: float, force: bool = False) -> None:
+        """Pump thread, adapter lock held. ``force``: the line is ours (our own stream ended, or the connection was opened this moment)."""
+        a, v, s = self.adapter, self.hdvoice, self.stops
+        kind, reason = s.owed, (s.snapshot() or {}).get("reason", "")
+        if self.hdraw and kind == "disarm":
+            self.hdraw.drop()
+        self._withhold_pending("cancelled" if kind == "abort" else "inhibited" if reason == "inhibited" else "not_armed")
+        if v and v.sending:
+            v.close(abort=True)                              # what was spoken and is still here is not sent
+        if a is None or not a.connected:
+            if s.set("not_connected", "not_connected", "the radio is not connected; it is told first, as soon as it is back"):
+                self._stop_news()
+            return
+        if now < s.next and not force:
+            return
+        if not force and not (v and v.sending) and not self.line_decision(now).may_write:
+            r = s.snapshot() or {}
+            if s.set(r.get("state", "pending") if r.get("attempts") else "pending", "receiving",
+                     "the radio is handing a reception to the Gateway; it is told as soon as the line is free"):
+                self._stop_news()
+            return
+        from m17link import kiss as K
+        from m17link.client import ControlError
+        try:
+            if v and v.sending:
+                self._hd_live_step(a, True)                   # its own ABORT, then the one for everything
+            a.client.control(K.OP_TX_DISARM if kind == "disarm" else K.OP_ABORT)
+            st = a.client.get_status()
+        except Exception as e:  # noqa: BLE001 - no answer, a refusal, or the cable went away
+            why = "radio_refused" if isinstance(e, ControlError) else "no_answer"
+            if s.set("unconfirmed", why, f"the radio did not confirm: {type(e).__name__}: {e}"[:200], tried=True):
+                self._stop_news()
+            return
+        a.m.radio = st
+        a._note_status(st)
+        if kind == "disarm" and (st.get("armed") or st.get("arm_pending")):
+            if s.set("unconfirmed", "still_armed", "the radio answered, and still says that it is armed", tried=True):
+                self._stop_news()
+            return
+        if kind == "disarm":
+            self._last_arm_req = -1e9                         # the next arming here asks the radio's operator at once
+        s.confirm(kind, *self._packet_after_stop(a, st))
+        try:
+            a.m._pump(a.m.mono())                             # what the same status says of our packet
+        except Exception as e:  # noqa: BLE001
+            a.state.last_error = f"{type(e).__name__}: {e}"
+        self._stop_news()
+
+    def _packet_after_stop(self, a, st: dict) -> tuple[str, float | None]:
+        """What the stop did to the last packet that the radio had taken over. Only an image that takes packets back says so; from an older one the
+        packet may still leave, up to 5 s later, and nothing on the cable can prevent that."""
+        from m17link_gateway.hostmsg import HostMessenger
+
+        from .stop import WAITS_IN_RADIO_S
+        m, h = a.m, a.m.handed_packet
+        now, inflight = m.mono(), m._inflight
+        if inflight is not None and (h is None or h["t0"] != m._inflight_t0):
+            base = m._inflight_base
+            if st.get("tx_bursts", 0) <= base.get("tx_bursts", 0) and st.get("packet_id") == base.get("packet_id") or st.get("packet_result_code") == 6:
+                return "none", None                           # refused, or never understood
+            h = {"local": inflight.local, "id": st.get("packet_id"), "at": now, "air_s": m._inflight_air, "ended": False}
+        if h is None or h["ended"]:
+            return "none", None
+        left = h["at"] + h["air_s"] + WAITS_IN_RADIO_S - now
+        if left <= 0:
+            return "none", None
+        code, same = st.get("packet_result_code"), st.get("packet_id") == h["id"]
+        if same and code == 3:
+            if inflight is None or inflight.local != h["local"]:       # it counted as handed over already
+                ref = self._refs.get(h["local"])
+                if ref:
+                    self._call(self.on_taken_back, ref, HostMessenger.TAKEN_BACK)
+            h["ended"] = True
+            return "taken_back", None
+        if a.info.capabilities & (1 << 18 | 1 << 19) or same and code not in (None, 8):       # host contract revision 3: it takes back what it still has
+            return "ended", None
+        return "may_still_go", time.time() + left
+
+    def _withhold_pending(self, why: str) -> None:
+        """Messages that the radio does not have yet do not leave any more, and it is certain that they did not."""
+        a = self.adapter
+        for local, fut in list(self._pending.items()):
+            msg = a.find(local) if a is not None else None
+            if msg is None or getattr(msg, "handed", False):
+                continue
+            self._pending.pop(local, None)
+            self._withdraw(local, msg)
+            self._call(_resolve, fut, ("withheld", why))
 
     def _hd_live_step(self, a, may_write: bool) -> None:
         from m17link_hd import liveif
@@ -720,6 +868,8 @@ class Dm32SerialBackend(RadioBackend):
         now = time.monotonic() if now is None else now
         if a is None:
             return False, "the DM32 is not connected"
+        if self.stops.owed == "disarm":
+            return False, "the radio was told to stop and has not confirmed it yet"
         wrong = self.identity_problem()
         if wrong:
             return False, wrong
@@ -739,6 +889,11 @@ class Dm32SerialBackend(RadioBackend):
             self._reset_device()
             self.voice_rx.abort("disconnect")          # a stream cut by the cable is delivered as incomplete, never resumed
             self._withdraw_pending()
+        elif not self._closing and (self.stops.owed or not self.may_go_on()[0]):
+            # the first thing a radio hears on a new connection. Also after a crash: it may still be armed for the program that ended
+            if not self.stops.owed:
+                self.stops.ask("disarm", "connected")
+            self._stop_step(time.monotonic(), force=True)
         m = {"connected": "connected", "connecting": "connecting", "reconnecting": "reconnecting",
              "disconnected": "reconnecting", "unsupported": "unavailable"}
         self._call(self.set_state, m.get(conn, "error"), detail or (self.adapter.info.problem if self.adapter else ""))
@@ -937,6 +1092,8 @@ class Dm32SerialBackend(RadioBackend):
         if ok:
             return True, ""
         now = time.monotonic()
+        if self.stops.owed or not self.may_go_on()[0]:
+            return False, why                              # the operator is asked only for a Gateway that may transmit
         # the arm request is a write like any other: it waits while the radio is sending to us (line rule 1)
         if now - self._last_arm_req > ARM_REQUEST_EVERY_S and self.line_decision(now).may_write:
             self._last_arm_req = now
@@ -981,11 +1138,19 @@ class Dm32SerialBackend(RadioBackend):
             return TxResult(False, time.time(), time.time(), 0.0, f"this backend does not send {frame.kind!r}")
         t0 = time.time()
         fut = self._loop.create_future()
+
+        def withheld(why: str) -> TxResult:
+            return TxResult(False, t0, time.time(), 0.0, "not transmitted: " + ("cancelled" if why == "cancelled" else "TX was stopped before the radio got it"),
+                            simulated=self.device_simulated, withheld=why)
         if (frame.vd_id is not None or frame.kind == "ack") and not self._gateway_role():
             # never put a reliable frame on the air while the radio may still acknowledge by itself (or nobody may)
             return TxResult(False, t0, time.time(), 0.0, "the DM32 gateway role is not active: no reliable frame is sent")
         try:
             with self._lock:
+                if frame.stopped:
+                    return withheld("cancelled")
+                if self.stops.owed == "disarm" or not self.may_go_on()[0]:
+                    return withheld("not_armed")
                 if frame.kind == "telemetry":
                     from ..modem import telemetry_vd
                     local = self.adapter.compose_vd_and_submit(frame.dst, telemetry_vd(frame))
@@ -1014,16 +1179,23 @@ class Dm32SerialBackend(RadioBackend):
                 self.set_state(prev if prev != "tx" else "connected")
             if frame.kind == "telemetry":
                 self._forget_telemetry(local)
+        if st == "withheld":
+            return withheld(err)
         ok = st in ("sent", "delivered")
         ambiguous = False
+        if getattr(msg, "busy", False):               # the radio's final word: it never keyed
+            return TxResult(False, t0, time.time(), 0.0, err, simulated=self.device_simulated, withheld="channel_busy")
+        evidence = "radio_reported" if st == "delivered" else getattr(msg, "evidence", "") or "handed_over"
         if not ok:
             if getattr(msg, "handed", False):
                 ambiguous = not err.startswith("refused by the radio")
             else:
                 self._withdraw(local, msg)          # it must not leave later, behind the Gateway's back
                 err = f"not transmitted: {err or st}"
+        if ok and evidence == "handed_over":
+            err = "the radio took it over on a clear channel; its firmware does not report the end of a packet"
         return TxResult(ok, t0, time.time(), frame.airtime_s if ok else 0.0, err or st,
-                        simulated=self.device_simulated, evidence="radio_reported" if ok else "", ambiguous=ambiguous)
+                        simulated=self.device_simulated, evidence=evidence if ok else "", ambiguous=ambiguous)
 
     def _withdraw(self, local: int, msg) -> None:  # noqa: ANN001
         """Remove a message the radio never got from the SDK's outbox (a queued one would be sent after a reconnect)."""
@@ -1079,6 +1251,7 @@ class Dm32SerialBackend(RadioBackend):
         if self.adapter:
             h["radio"] = self.adapter.snapshot()
         h["session"] = self.session.to_dict()
+        h["stop"] = self.stops.snapshot()
         h["identity_problem"] = self.identity_problem()
         ok, why = self.voice_rx_ready()
         h["voice"] = {"rx": self.voice_rx.health() | {"ready": ok, "why_not": why, "ignored": dict(self.voice_rx_ignored)},

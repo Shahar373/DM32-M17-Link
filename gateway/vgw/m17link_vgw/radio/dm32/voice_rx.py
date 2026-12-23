@@ -79,6 +79,9 @@ class Dm32VoiceRx:
         self._seq = 0
         self.cur = None                       # the open VoiceStream
         self._last = 0.0                      # monotonic time of the last frame of the open stream
+        self._id = b""                        # who, whom and type of the open (or skipped) stream
+        self._again: bytes | None = None      # the same LSF came once more within it
+        self._newest: int | None = None       # its last frame number
         self._skip = False                    # the open stream passed the length bound: ignore the rest of it
         self.session_hold: bool | None = None  # capability SESSION_HOLD (bit 11); None = not read. Set by the backend
         self.session_s = 30.0                  # the radio's host-silence limit
@@ -122,7 +125,16 @@ class Dm32VoiceRx:
 
     # ---- state machine (lock held) -------------------------------------------------------------------------------
     def _lsf(self, lsf: bytes) -> None:
-        self._end("new_lsf", "ended_new_lsf")             # the firmware sends one LSF per stream: a new one is a new stream
+        # The radio repeats the LSF within a stream (at each full LICH cycle, six frames); its META part may change. The next frame's number tells whether
+        # the stream goes on (INT-02).
+        if (self.cur is not None or self._skip) and lsf[:14] == self._id:
+            self._again, self._last = lsf, self.clock()
+            return
+        self._begin(lsf)
+
+    def _begin(self, lsf: bytes) -> None:
+        self._end("new_lsf", "ended_new_lsf")
+        self._id = lsf[:14]
         f = self._lsf_fields(lsf)
         if not f["stream"] or f["data_type"] not in (2, 3) or f["encryption"] != 0:
             self.counters["non_voice_ignored"] += 1       # data-only, packet or encrypted: not voice for Telegram
@@ -142,6 +154,13 @@ class Dm32VoiceRx:
             self.live("frame", data=payload[:16 if s.mode == 3200 else 8])
 
     def _frame(self, sf) -> None:
+        again, self._again = self._again, None
+        if again is not None and (sf.crc_ok or not sf.crc_present):
+            newest = self._newest
+            if newest is not None and (sf.fn - newest) & 0x7FFF > 0x4000:      # it counts from the start again: the end of the first one was lost
+                self._begin(again)
+        if sf.crc_ok or not sf.crc_present:
+            self._newest = sf.fn & 0x7FFF
         if self.cur is None:
             if self._skip:                                # the rest of a stream already closed at the length bound
                 self.counters["frames_beyond_bound"] += 1
@@ -178,6 +197,7 @@ class Dm32VoiceRx:
 
     def _end(self, why: str, counter: str, *, keep_skipping: bool = False) -> None:
         s, self.cur = self.cur, None
+        self._again = self._newest = None
         self._skip = keep_skipping
         if s is None:
             return

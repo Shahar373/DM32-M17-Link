@@ -14,17 +14,23 @@ from . import Dm32SerialBackend
 class Dm32SimBackend(Dm32SerialBackend):
     def __init__(self, cfg, *, callsign: str | None = None, stations=("4X1ABC", "4X5DEF"), operator_auto: bool = True,
                  report_channel: bool = True, seed: int = 7, firmware: dict | None = None,
-                 hdraw: bool | None = None, hd_tx: bool | None = None, hd_live: bool | None = None):
+                 hdraw: bool | None = None, hd_tx: bool | None = None, hd_live: bool | None = None,
+                 packet_queue: dict | None = None):
         """``hdraw``: the virtual radio has the HD DATA raw-frame interface; None = when ``[hddata] source = "dm32"`` asks for it.
         ``hd_tx``: its firmware can also transmit HD bursts (SIMULATION of a firmware that does not exist yet); None = when ``[hddata] transmit``.
 
         ``hd_live``: its firmware hands HD LIVE calls over (capability bits 18 and 19); None = when ``[hdlive]`` is on.
+
+        ``packet_queue``: kwargs of ``simfixture.queue``: packets wait inside the radio for a clear channel, as in the firmware.
 
         ``firmware``: kwargs of ``simfixture.install`` (SIMULATION of PR #45's bits and the role echo); None = the plain Phase 10 radio."""
         from m17link.peer_sim import PeerTransport
         from m17link_gateway.simworld import SimWorld
         self.world = SimWorld(callsign or cfg.gateway.callsign, list(stations), seed=seed, gateway_operator_auto=operator_auto,
                               gateway_radio={"report_channel": report_channel})
+        if packet_queue is not None:
+            from .simfixture import queue
+            queue(self.world.gateway_radio, **packet_queue)
         if firmware is not None:
             from .simfixture import install
             install(self.world.gateway_radio, **firmware)
@@ -53,9 +59,9 @@ class Dm32SimBackend(Dm32SerialBackend):
         await super().start()
 
     async def stop(self) -> None:
+        await super().stop()                                       # the simulated radio is still there to answer the stop
         if self._tick_task:
             self._tick_task.cancel()
-        await super().stop()
         self.world.close()
 
     # ---- SIMULATION controls (the API exposes them only for this class; a real DM32 backend has none) --------------------

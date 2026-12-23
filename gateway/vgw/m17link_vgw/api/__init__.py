@@ -304,7 +304,7 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
     @app.get("/api/v1/radio")
     async def radio(_=Depends(viewer)):
         d = gw.backend.describe()
-        d["gate"] = gw.gate.to_dict()
+        d["gate"], d["stop"] = gw.gate.to_dict(), gw.backend.stop_status()
         d["tx_check"] = gw.scheduler.check().to_dict()
         d["scheduler"] = gw.scheduler.to_dict()
         d["configured_backend"] = cfg.radio.backend
@@ -325,7 +325,7 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
     @app.post("/api/v1/radio/disarm")
     async def disarm(u=Depends(admin)):
         gw.disarm_tx(u["name"])
-        return gw.gate.to_dict()
+        return gw.gate.to_dict() | {"radio_stop": await gw.stop_report()}
 
     @app.post("/api/v1/radio/inhibit")
     async def inhibit(on: bool = Query(...), u=Depends(actor)):
@@ -333,7 +333,7 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         if not on and u["role"] != "admin":
             raise HTTPException(403, {"error": "forbidden", "detail": "only an administrator can clear the inhibit"})
         gw.set_inhibit(on, u["name"])
-        return gw.gate.to_dict()
+        return gw.gate.to_dict() | {"radio_stop": await gw.stop_report() if on else None}
 
     # ---- G16 autonomous session ------------------------------------------------------------------------------------
     @app.get("/api/v1/autonomy")

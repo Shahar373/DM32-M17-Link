@@ -181,7 +181,7 @@ function Thread({ station }: { station: string }) {
   }
 
   const act = (m: Message, what: 'retry' | 'cancel' | 'confirm-sent') =>
-    run(() => api.post(`/messages/${m.id}/${what}`).then(() => thread.reload()), what === 'retry' ? 'msg.retried' : what === 'cancel' ? 'msg.cancelled' : 'msg.confirmed');
+    run(() => api.post(`/messages/${m.id}/${what}`).then(() => thread.reload()), m.state === 'TRANSMITTING' ? 'msg.stopping' : what === 'retry' ? 'msg.retried' : what === 'cancel' ? 'msg.cancelled' : 'msg.confirmed');
 
   return (
     <>
@@ -210,11 +210,12 @@ function Thread({ station }: { station: string }) {
                   {out && m.attempts > 1 && <span>{t('msg.attempts', { n: m.attempts, max: m.max_attempts })}</span>}
                 </div>
                 <ErrorLine error={m.error} />
+                {m.state === 'TRANSMITTED' && m.evidence?.transmitted === 'handed_over' && <p className="mt-1 text-[11px] text-faint" data-testid="handed-note">{t('msg.handedOver')}</p>}
                 {m.state === 'DELIVERY_UNKNOWN' && <p className="mt-1 text-[11px] text-warn" data-testid="unknown-note">{t('msg.unknownNote')}</p>}
-                {out && !rxOnly && (RETRYABLE.includes(m.state) || m.state === 'QUEUED' || m.state === 'DELIVERY_UNKNOWN') && (
+                {out && !rxOnly && (RETRYABLE.includes(m.state) || ['QUEUED', 'TRANSMITTING', 'DELIVERY_UNKNOWN'].includes(m.state)) && (
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {RETRYABLE.includes(m.state) && <ActionButton className="btn-sm" onClick={() => act(m, 'retry')}>{t('msg.retry')}</ActionButton>}
-                    {(m.state === 'QUEUED' || m.state === 'DELIVERY_UNKNOWN') && <ActionButton className="btn-sm" onClick={() => act(m, 'cancel')}>{t('c.cancel')}</ActionButton>}
+                    {['QUEUED', 'TRANSMITTING', 'DELIVERY_UNKNOWN'].includes(m.state) && <ActionButton className="btn-sm" onClick={() => act(m, 'cancel')}>{t('c.cancel')}</ActionButton>}
                     {m.state === 'DELIVERY_UNKNOWN' && <ActionButton className="btn-sm btn-warn" onClick={() => act(m, 'confirm-sent')} title={t('msg.confirmHint')}>{t('msg.confirmSent')}</ActionButton>}
                   </div>
                 )}

@@ -29,6 +29,7 @@ import time
 
 from ..aio import stop_task, wait_event
 from ..config import Config, TelegramRoute
+from ..core.stopwords import stop_words
 from ..events import EventBus
 from ..storage import Database, new_id
 from .transport import TelegramError, Transport
@@ -433,12 +434,12 @@ class TelegramService:
                 self.enqueue(chat, "text", "TX armed." if d.allowed else f"Not armed: {d.detail}")
             else:
                 g.disarm_tx(f"tg:{name}")
-                self.enqueue(chat, "text", "TX disarmed.")
+                self.enqueue(chat, "text", "\n".join(["TX disarmed.", *filter(None, stop_words(await g.stop_report()))]))
         elif cmd == "/inhibit":
             # stopping is always allowed to any allowed user (G16); clearing the inhibit is admin only
             g.autonomy.emergency_stop(f"tg:{name}", source="telegram")
-            self.enqueue(chat, "text", "TX INHIBITED. Nothing is transmitted until an administrator clears it "
-                                       "(/uninhibit). / השידור נחסם.")
+            self.enqueue(chat, "text", "\n".join(["TX INHIBITED. The Gateway transmits nothing until an administrator clears it "
+                                                  "(/uninhibit). / השידור נחסם.", *filter(None, stop_words(await g.stop_report()))]))
         elif cmd == "/uninhibit" and role == "admin":
             if self._too_old(msg, chat, self.COMMAND_S):
                 return
@@ -447,6 +448,8 @@ class TelegramService:
         elif cmd == "/autonomy":
             if arg.split(" ")[0].lower() not in ("start", "confirm") or not self._too_old(msg, chat, self.COMMAND_S):
                 self._cmd_autonomy(arg, name, role, chat)
+                if arg.split(" ")[0].lower() == "stop" and any(w := stop_words(await g.stop_report())):
+                    self.enqueue(chat, "text", "\n".join(w))
         else:
             self.enqueue(chat, "text", "Unknown command. /help")
 
@@ -646,6 +649,8 @@ class TelegramService:
                  "FAILED": "failed / נכשל", "EXPIRED": "expired / פג תוקף",
                  "DELIVERY_UNKNOWN": "delivery unknown, it may have gone out; not re-sent / מצב מסירה לא ידוע"}
         w = words.get(m["state"])
+        if m["state"] == "TRANSMITTED" and (m.get("evidence") or {}).get("transmitted") == "handed_over":
+            w = "handed to the radio, which does not report whether it was transmitted / נמסרה לרדיו, שאינו מדווח אם שודרה"
         if w:
             self.enqueue(m["tg_chat_id"], "text", f"{m['station_id']}: {w}", reply_to=m.get("tg_message_id"))
 

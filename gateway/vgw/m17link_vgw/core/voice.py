@@ -37,7 +37,7 @@ FAILED, EXPIRED, CANCELLED, DELIVERY_UNKNOWN, RECEIVED = "FAILED", "EXPIRED", "C
 TRANSITIONS = {
     CONVERTING: {QUEUED, FAILED},
     QUEUED: {TRANSMITTING, EXPIRED, CANCELLED, FAILED},
-    TRANSMITTING: {TRANSMITTED, FAILED, QUEUED, DELIVERY_UNKNOWN},   # QUEUED: the gate closed before key-up
+    TRANSMITTING: {TRANSMITTED, FAILED, QUEUED, DELIVERY_UNKNOWN, CANCELLED},   # QUEUED: the gate closed before key-up
     TRANSMITTED: set(),
     FAILED: {QUEUED},                 # operator retry
     EXPIRED: {QUEUED},
@@ -476,6 +476,8 @@ class VoiceService:
         v = self.get(vid)
         if not v:
             raise MessageError("not_found", "no such voice message", 404)
+        if v["state"] == TRANSMITTING and (self.sched.cancel(vid) or self.sched.stop_active(vid, by)):
+            return self.get(vid)                             # ends by what the radio says: CANCELLED, or DELIVERY_UNKNOWN when a part was on air
         if v["state"] not in (QUEUED, DELIVERY_UNKNOWN):
             raise MessageError("conflict", f"cannot cancel in state {v['state']}", 409)
         self.sched.cancel(vid)
@@ -565,6 +567,9 @@ class VoiceService:
             return
         except TxRejected as e:
             if e.code == "cancelled":
+                cur = self.get(v["id"])
+                if cur and cur["state"] == TRANSMITTING:
+                    self._set(v["id"], CANCELLED, "cancelled before the radio transmitted anything of it")
                 return
             # voice is not retried automatically (a long transmission; an operator decides)
             self.counters["failed"] += 1

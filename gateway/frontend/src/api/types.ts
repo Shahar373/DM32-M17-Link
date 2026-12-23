@@ -12,13 +12,19 @@ export interface TxGate {
   inhibited: boolean; tx_last_hour?: number; max_tx_per_hour?: number;
   needs_arming?: boolean; autonomous?: boolean; autonomous_remaining_s?: number | null;
 }
+/** What the radio itself said to the last stop request. Only `confirmed` means that the radio answered and is not armed. */
+export interface RadioStop {
+  id: number; kind: 'disarm' | 'abort' | string; reason: string; by: string; state: 'pending' | 'confirmed' | 'unconfirmed' | 'not_connected' | string;
+  why: string; detail: string; asked_at: number; ended_at: number | null; after_s: number | null; attempts: number; link_lost: boolean;
+  packet: 'none' | 'taken_back' | 'ended' | 'may_still_go' | string; packet_until: number | null;
+}
 export interface TxCheck { allowed: boolean; reason: string; detail: string }
 export interface OnAir { ref?: string; kind?: string; dst?: string; airtime_s?: number; started?: number }
 
 export interface Status {
   text_max?: number;
   gateway: { name: string; callsign: string; version: string; started: number; host: string };
-  radio: { backend: string; state: string; physical: boolean; simulated: boolean; rx_only?: boolean; tx: TxGate; tx_check: TxCheck;
+  radio: { backend: string; state: string; physical: boolean; simulated: boolean; rx_only?: boolean; tx: TxGate; tx_check: TxCheck; stop?: RadioStop | null;
     on_air: OnAir | null };
   internet: string; telegram: string; telegram_simulated: boolean; location_sharing: boolean;
   queue: { messages: number; voice: number; radio: number; held: number };
@@ -160,7 +166,7 @@ export interface RadioHealth { state: string; since?: number; last_error?: strin
 export interface Radio {
   identity: { backend: string; physical: boolean; model: string; serial: string; firmware: string; driver: string;
     detail?: Record<string, unknown> };
-  capabilities: Capabilities; health: RadioHealth; physical: boolean; kind: string; gate: TxGate; tx_check: TxCheck;
+  capabilities: Capabilities; health: RadioHealth; physical: boolean; kind: string; gate: TxGate; tx_check: TxCheck; stop?: RadioStop | null;
   scheduler: Scheduler; configured_backend: string; frequency_hz: number | null; can?: number;
   device_ready: [boolean, string]; available_backends: { kind: string; physical: boolean }[];
 }

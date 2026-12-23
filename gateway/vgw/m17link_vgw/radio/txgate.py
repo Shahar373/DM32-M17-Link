@@ -65,6 +65,7 @@ class TxGate:
         self._auto_until: float | None = None        # clock() time the autonomous session ends
         self.autonomous_by = ""
         self._history: collections.deque[tuple[float, float]] = collections.deque()   # (clock, airtime_s)
+        self.on_close = lambda why: None             # every closing of the gate, also one that is only noticed; any thread
 
     # ---- operator actions -------------------------------------------------------------------------------------
     def arm(self, by: str) -> GateDecision:
@@ -80,10 +81,11 @@ class TxGate:
         self.armed_by = by
         return GateDecision(True)
 
-    def disarm(self) -> None:
-        """Back to not transmitting: ends an arming and an autonomous session."""
+    def disarm(self, why: str = "disarmed") -> None:
+        """Back to not transmitting: ends an arming and an autonomous session. Also when nothing was armed, the radio is told again."""
         self._clear_arming()
         self.end_autonomous()
+        self.on_close(why)
 
     def _clear_arming(self) -> None:
         self._armed_at = None
@@ -120,6 +122,7 @@ class TxGate:
             return False
         if self._clock() >= self._auto_until:
             self.end_autonomous()                     # the hard end time, enforced here too
+            self.on_close("autonomy_ended")
             return False
         return True
 
@@ -129,7 +132,7 @@ class TxGate:
     def set_inhibit(self, on: bool) -> None:
         self.inhibited = on
         if on:
-            self.disarm()
+            self.disarm("inhibited")
 
     def note_tx(self, airtime_s: float = 0.0, *, activity: bool = True) -> None:
         """One transmission against the hourly budgets. ``activity=False`` (automatic return telemetry): it counts, but
@@ -156,6 +159,7 @@ class TxGate:
             return False
         if self._clock() - self._last_activity > self.arm_timeout_s:
             self._clear_arming()
+            self.on_close("arm_expired")
             return False
         return True
 

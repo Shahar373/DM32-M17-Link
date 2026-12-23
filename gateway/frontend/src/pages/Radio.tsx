@@ -4,9 +4,9 @@
 import { Fragment, useState } from 'react';
 import { api } from '../api/client';
 import { live, useEvents, useLive, useResource, useTick } from '../api/live';
-import type { Radio as R } from '../api/types';
+import type { Radio as R, RadioStop, TxGate } from '../api/types';
 import { usePrefs } from '../lib/prefs';
-import { ActionButton, Card, Chip, Confirm, Dot, Empty, ErrorNote, Ltr, PageHeader, SimBadge, Stat, Toggle, useAction } from '../components/ui';
+import { ActionButton, Card, Chip, Confirm, Dot, Empty, ErrorNote, Ltr, PageHeader, SimBadge, Stat, Toggle, useAction, useToast } from '../components/ui';
 import { radioTone, txView } from '../components/StatusBar';
 import { Sparkline } from '../components/charts';
 import { Icon } from '../components/Icon';
@@ -16,6 +16,7 @@ import { ReceiversCard } from '../components/Receivers';
 import { ProtocolsCard } from '../components/Protocols';
 import { Dm32Card } from '../components/Dm32Card';
 import { fmtAgo, fmtClock, fmtDbm, fmtFreq, fmtTime, fmtDb, cls } from '../lib/format';
+import { stopText } from '../lib/radioStop';
 import type { Key } from '../i18n/en';
 
 interface Rx { at: number; kind: string; src: string; rssi: number | null; snr: number | null }
@@ -28,6 +29,7 @@ export default function Radio() {
   const [rx, setRx] = useState<Rx[]>([]);
   const [confirmArm, setConfirmArm] = useState(false);
   const run = useAction();
+  const toast = useToast();
   useEvents(['radio.rx'], (e) => setRx((x) => [...x.slice(-59), { at: e.ts, kind: e.data?.kind, src: e.data?.src,
     rssi: e.data?.signal?.rssi_dbm ?? null, snr: e.data?.signal?.snr_db ?? null }]));
   const d = r.data;
@@ -35,6 +37,13 @@ export default function Radio() {
   const tx = txView(lv.status, lv.statusAt);
   const gate = lv.status?.radio.tx ?? d?.gate;
   const after = () => { r.reload(); live.refreshStatus(); };
+  // "disarmed" for the Gateway's own gate; about the radio only what the radio said
+  const stopRadio = async (path: string, ok: Key) => {
+    const g = await run(() => api.post<TxGate & { radio_stop?: RadioStop | null }>(path));
+    if (g) toast(!g.radio_stop || g.radio_stop.state === 'confirmed' ? 'ok' : 'bad', g.radio_stop ? `${t(ok)}. ${stopText(t, g.radio_stop)}` : t(ok));
+    after();
+  };
+  const stop = lv.status?.radio.stop ?? d?.stop;
   const stateKey = `rstate.${d?.health.state}` as Key;
 
   return (
@@ -95,13 +104,15 @@ export default function Radio() {
               {cap('rx_only') ? <p className="mt-3 text-xs text-warn" data-testid="radio-rx-only">{t('rxo.banner')}</p> : (<>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {gate?.armed ? (
-                  <ActionButton className="btn-sm" onClick={() => run(() => api.post('/radio/disarm').then(after), 'radio.disarmed')} data-testid="disarm">{t('radio.disarm')}</ActionButton>
+                  <ActionButton className="btn-sm" onClick={() => stopRadio('/radio/disarm', 'radio.disarmed')} data-testid="disarm">{t('radio.disarm')}</ActionButton>
                 ) : (
                   <ActionButton className="btn-sm btn-warn" onClick={() => setConfirmArm(true)} data-testid="arm">{t('radio.arm')}</ActionButton>
                 )}
                 <Toggle checked={!!gate?.inhibited} label={t('radio.inhibit')} disabled={false}
-                  onChange={(on) => run(() => api.post(`/radio/inhibit?on=${on}`).then(after), on ? 'radio.inhibited' : 'radio.uninhibited')} id="inhibit" />
+                  onChange={(on) => on ? stopRadio('/radio/inhibit?on=true', 'radio.inhibited') : run(() => api.post(`/radio/inhibit?on=${on}`).then(after), 'radio.uninhibited')} id="inhibit" />
               </div>
+              {stop && (stop.state !== 'confirmed' || (stop.reason !== 'connected' && !gate?.armed)) && <p className={cls('mt-2 text-[12px]', stop.state === 'confirmed' ? 'text-muted' : 'font-medium text-bad')} role="status"
+                data-testid="radio-stop" data-state={stop.state}>{stopText(t, stop)}{stop.ended_at && <span className="text-faint"> ({fmtAgo(stop.ended_at, t)})</span>}</p>}
               <p className="mt-2 text-[11px] text-faint">{t('radio.inhibitNote')}{cap('tx_inhibit') ? '' : ` ${t('radio.noDeviceInhibit')}`}</p>
               </>)}
             </Card>
