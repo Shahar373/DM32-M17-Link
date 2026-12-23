@@ -16,8 +16,8 @@
 **Two things to know before the first start**
 
 - **No setting and no CPS write on either image before step 1.5 passed.** The receive-only image also lacks the storage repairs ([K17](RISKS.md)).
-- **A radio that came with the factory firmware** (radio B) may report its settings region as *foreign*: it then runs on defaults and saves nothing, TX inhibit included ([K18](RISKS.md)). Check with
-  `rfoundry_debug.py storage info`. `storage claim` erases that region and needs its own approval. Until then do not count on a saved TX inhibit: use the dummy load.
+- **A radio that came with the factory firmware** (radio B): by the owner's dumps its settings region is erased, so the settings should save. Its codeplug areas and kept preferences are not checked yet ([K18](RISKS.md)).
+  Check the dumps first, and on the radio change a setting and a channel, switch off and on, and see both again. Until then do not count on a saved TX inhibit: use the dummy load.
 
 Record for each step: date, both SHA-256, frequency, attenuation, result, and the numbers from **HD status** or `view m17_rx`. Label: HARDWARE.
 
