@@ -100,7 +100,7 @@ enum {
 #define M17_TNC_STATUS_EXT_VERSION 3
 #define M17_TNC_STATUS_EXT_LEN 24
 #define M17_TNC_STATUS_EXT_V2_LEN 17
-/* A host's rights end with everything it asked for (KISS_INTERFACE.md 2.8): ABORT, disarm and a role change also take back a
+/* A host's rights end with everything it asked for (KISS_INTERFACE.md 2.9): ABORT, disarm and a role change also take back a
  * packet that waits in the radio for a free channel, and a GET_INFO out of sequence, which is a new program on the port,
  * disarms. A RadioFoundry build has it only with CONFIG_M17LINK_HD_TX=1, so every other image stays as it was; this
  * repository's host builds: on */

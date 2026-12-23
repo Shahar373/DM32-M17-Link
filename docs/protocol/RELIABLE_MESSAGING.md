@@ -194,7 +194,7 @@ Evidence: HOST and SIMULATION (`tests/unit/test_m17l_reliable.c`, `test_m17l_set
 
 | Rule | How |
 |---|---|
-| Configurable | *Sharing and receipts* > *Ask for receipts*: off, x1, x2 or x3. Kept over a restart. Older kept settings read as 3 |
+| Configurable | *Sharing and receipts* > *Ask for receipts*: off, ON x1, ON x2 or ON x3. Kept over a restart. Older kept settings read as 3 |
 | At most three transmissions in all | the first one included |
 | Same message | every repeat carries the first one's id, so the receiver shows it once |
 | Ends at once | when the receipt arrives |

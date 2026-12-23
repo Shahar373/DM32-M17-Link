@@ -875,7 +875,7 @@ index 5b05692..7d30017 100644
  {
  	if (requests == NULL)
 diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
-index 293f931..0abc603 100644
+index 293f931..7116816 100644
 --- a/core/ui/lang/he.po
 +++ b/core/ui/lang/he.po
 @@ -11331,3 +11331,237 @@ msgstr "קול ונתונים"
@@ -958,23 +958,23 @@ index 293f931..0abc603 100644
 +msgid "Send HD receipts"
 +msgstr "שלח אישורי HD"
 +
-+msgctxt "M17A_SET_BODY_FP3"
++msgctxt "M17HF_SET_BODY_FP3"
 +msgid "Send receipts: the radio answers messages sent to it, by itself. x3: a message is sent up to 3 times until its receipt comes. Battery goes with your own 1600 voice transmissions. Off at power-up: receipts, battery, location sharing."
 +msgstr "שליחת אישורים: המכשיר עונה מעצמו להודעות שנשלחו אליו. x3: הודעה נשלחת עד 3 פעמים עד שמגיע אישור. הסוללה נשלחת בשידורי הקול שלך ב-1600. כבויים בהדלקה: אישורים, סוללה ושיתוף מיקום."
 +
-+msgctxt "M17A_WHY_STOPPED"
++msgctxt "M17HF_WHY_STOPPED"
 +msgid "stopped"
 +msgstr "נעצרה"
 +
-+msgctxt "M17A_WHYD_STOPPED"
++msgctxt "M17HF_WHYD_STOPPED"
 +msgid "Stopped before it was sent whole."
 +msgstr "נעצרה לפני שנשלחה כולה."
 +
-+msgctxt "M17A_ST_NO_RESULT"
++msgctxt "M17HF_ST_NO_RESULT"
 +msgid "unknown if sent"
 +msgstr "לא ידוע אם נשלחה"
 +
-+msgctxt "M17A_ST_NO_RECEIPT"
++msgctxt "M17HF_ST_NO_RECEIPT"
 +msgid "sent, no receipt"
 +msgstr "נשלחה, אין אישור"
 +

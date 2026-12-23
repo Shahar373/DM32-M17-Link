@@ -126,7 +126,7 @@ static const char *why_word(uint8_t why)
 	case M17L_WHY_QUEUE_FULL: return TR(M17A_WHY_QUEUE, "queue full");
 	case M17L_WHY_NO_RESULT: return TR(M17A_WHY_NO_RESULT, "no result");
 #if M17L_REL_POLICY
-	case M17L_WHY_STOPPED: return TR(M17A_WHY_STOPPED, "stopped");
+	case M17L_WHY_STOPPED: return TR(M17HF_WHY_STOPPED, "stopped");
 #endif
 	default: return TR(M17A_WHY_REFUSED, "refused");
 	}
@@ -151,7 +151,7 @@ static const char *why_detail(uint8_t why)
 	case M17L_WHY_QUEUE_FULL: return TR(M17A_WHYD_QUEUE, "The send queue was full.");
 	case M17L_WHY_NO_RESULT: return TR(M17A_WHYD_NO_RESULT, "No result in 15 s: unknown if it went out.");
 #if M17L_REL_POLICY
-	case M17L_WHY_STOPPED: return TR(M17A_WHYD_STOPPED, "Stopped before it was sent whole.");
+	case M17L_WHY_STOPPED: return TR(M17HF_WHYD_STOPPED, "Stopped before it was sent whole.");
 #endif
 	default: return TR(M17A_WHYD_REFUSED, "The radio refused and gave no reason.");
 	}
@@ -165,7 +165,7 @@ static const char *msg_status(const m17l_msg_t *m)
 	switch (m->state) {
 	case M17L_MSG_AWAITING: return TR(M17A_ST_WAIT_RECEIPT, "awaiting receipt");
 #if M17L_REL_POLICY
-	case M17L_MSG_UNKNOWN: return m->why == M17L_WHY_NO_RESULT ? TR(M17A_ST_NO_RESULT, "unknown if sent") : TR(M17A_ST_NO_RECEIPT, "sent, no receipt");
+	case M17L_MSG_UNKNOWN: return m->why == M17L_WHY_NO_RESULT ? TR(M17HF_ST_NO_RESULT, "unknown if sent") : TR(M17HF_ST_NO_RECEIPT, "sent, no receipt");
 #else
 	case M17L_MSG_UNKNOWN: return TR(M17A_ST_UNKNOWN, "delivery unknown");
 #endif
@@ -2921,7 +2921,7 @@ static void set_select(uint16_t i, bool hold)
 static const char *set_body(void)
 {
 #if M17L_REL_POLICY
-	return TR(M17A_SET_BODY_FP3, "Send receipts: the radio answers messages sent to it, by itself. x3: a message is sent up to 3 times "
+	return TR(M17HF_SET_BODY_FP3, "Send receipts: the radio answers messages sent to it, by itself. x3: a message is sent up to 3 times "
 		  "until its receipt comes. Battery goes with your own 1600 voice transmissions. Off at power-up: receipts, battery, location sharing.");
 #elif CONFIG_M17LINK_RC23_TX
 	return TR(M17A_SET_BODY_RC23, "Send receipts: the radio answers messages sent to it, by itself. Battery goes with "

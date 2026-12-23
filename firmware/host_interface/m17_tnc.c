@@ -456,7 +456,11 @@ static void on_control(m17_tnc_t *t, const m17l_ctl_t *r)
         ctl_reply(t, r, NULL, 0);
         return;
     case M17L_OP_ABORT:
+#if M17L_TX_WITHDRAW
         m17_tnc_abort(t);
+#else
+        stream_stop(t, true, false);
+#endif
         ctl_reply(t, r, NULL, 0);
         return;
     case M17L_OP_QR_GET: {

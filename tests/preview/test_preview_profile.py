@@ -223,6 +223,13 @@ def test_fp3_full_is_fp3_base_plus_hd_and_the_data_only_receiver():
             assert not re.search("CONFIG_M17LINK_HD_(TX|SERIAL)", " ".join(_vars(p))), p
 
 
+def test_fp3_fulls_texts_stay_out_of_every_other_image():
+    """The Hebrew table goes into every image, less the names its Makefile omits (M17HS_, M17HF_): any other name would change them all"""
+    text = open(os.path.join(ROOT, "firmware", "overlays", "2200-m17link-fp3-full.patch"), encoding="utf-8").read()
+    names = re.findall(r'^\+msgctxt "(\w+)"', text, flags=re.M)
+    assert len(names) > 30 and not [n for n in names if not n.startswith("M17HF_")]
+
+
 def test_no_overlay_changes_a_file_we_own():
     """sync_tree.sh copies our sources on every run and the overlays go in once: a second run undid FP2.1's (CI, 1c509b2)"""
     fw = os.path.join(ROOT, "firmware")

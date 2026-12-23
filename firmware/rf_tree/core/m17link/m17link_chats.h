@@ -986,7 +986,11 @@ const ui_scr_def_t m17a_minfo_screen = {
 };
 
 // ---- message actions ----
-enum { MA_REPLY, MA_QUICK, MA_INFO, MA_RESEND, MA_STOP, MA_FAV, MA_READ, MA_SAVEQ, MA_CHAT, MA_DELETE, MA_N };
+enum { MA_REPLY, MA_QUICK, MA_INFO, MA_RESEND, MA_FAV, MA_READ, MA_SAVEQ, MA_CHAT, MA_DELETE,
+#if M17L_REL_POLICY
+	MA_STOP,
+#endif
+	MA_N };
 static uint8_t ma_list[MA_N], ma_n;
 
 static uint16_t ma_count(void)
