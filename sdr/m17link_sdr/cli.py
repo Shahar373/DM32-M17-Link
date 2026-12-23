@@ -13,7 +13,7 @@
   devices        what SDRconnect (or SoapySDR) can see
 
 SDR modem lab commands (SYNTHETIC, file or read-only; labcli.py): doctor, hw-inspect, compat-check, loopback,
-  impairment-test, voice-loopback, analyze, make-fixture, replay, calibration-report, modem-bench, endurance
+  impairment-test, voice-loopback, analyze, make-fixture, replay, calibration-report, modem-bench, endurance, hd-decode
 
 RECEIVE ONLY: no command here transmits, keys a radio or sends an acknowledgement.
 """
@@ -90,6 +90,10 @@ def render(st: dict) -> str:
         lines.append("  Not forwarded     " + "; ".join(f"{k} x{v}" for k, v in t["filter_reasons"].items()))
     if t.get("last_error"):
         lines.append(f"  Last error        {t['last_error']}")
+    if st.get("hd"):
+        c = st["hd"]["counts"]
+        lines.append(f"  HD (EXPERIMENTAL) calls {c.get('HD_CALL_END', 0)}   objects complete {c.get('complete', 0)}   duplicate {c.get('duplicate', 0)}   "
+                     f"damaged {c.get('damaged', 0)}   unfinished {st['hd']['unfinished']}   (session log only, never Telegram)")
     for n in st.get("notes", []):
         lines.append(f"  Note              {n}")
     lines += ["", "  Ctrl+C stops. Hebrew may show reversed in this console; Telegram shows it correctly."]
@@ -430,6 +434,8 @@ def cmd_run(a) -> int:
         cfg.receiver.pluto_uri = a.pluto_uri
     if getattr(a, "repeat", False):
         cfg.receiver.synthetic_repeat = True     # IR-7: a long synthetic run is one session
+    if getattr(a, "hd", False):
+        cfg.hd.enabled = True
     if a.device_name is not None:
         cfg.receiver.device_name = a.device_name
     if a.device_serial is not None:
@@ -644,6 +650,8 @@ def main(argv=None) -> int:
     p.add_argument("--pluto-uri", help="libiio URI of the Pluto for --source pluto_iio (overrides [receiver] pluto_uri)")
     p.add_argument("--receiver", choices=["baseline", "modem"], default="baseline",
                    help="baseline: the existing decoder (default); modem: AFC + 6 kHz channel filter (receive only)")
+    p.add_argument("--hd", action="store_true",
+                   help="also receive HD LIVE voice and HD DATA (EXPERIMENTAL, research only; session log only; as [hd] enabled)")
     p.add_argument("--record", type=float, metavar="SECONDS", default=0,
                    help="also record the first SECONDS of IQ to SigMF ci16 (at most 600; off by default)")
     p.add_argument("--record-dir", help="where to put the recording (default: <config dir>/recordings)")

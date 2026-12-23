@@ -12,6 +12,7 @@ a transmit buffer; hw-inspect reads a device and never calls its TX path.
   analyze             offline TX waveform analysis (generated, or a SigMF/raw file)
   make-fixture        write a SYNTHETIC SigMF IQ fixture for offline lab analysis
   replay              decode a SigMF/raw recording deterministically (realtime / accelerated / fast)
+  hd-decode           HD LIVE voice and HD DATA in a recording (EXPERIMENTAL, research only)
   calibration-report  frequency offset from a recording (M17 sync residual or a CW tone) -> profile JSON
   calibration-aggregate  several recordings of one device -> robust median, spread, outliers -> optional profile
   calibration-sign-check  before/after measurements around a temporary correction -> SIGN_OK / SIGN_INVERTED
@@ -374,6 +375,18 @@ def cmd_replay(a) -> int:
     return EXIT_OK
 
 
+def cmd_hd_decode(a) -> int:
+    from . import hd
+    from .sources import SourceError
+    try:
+        rep = hd.decode_recording(_recording(a.path), a.offset, save_dir=a.save_dir or "",
+                                  on_event=None if a.json else lambda e: print(json.dumps(e, ensure_ascii=False, default=str), flush=True))
+    except (FileNotFoundError, SourceError, ValueError) as e:
+        return _missing(e)
+    _out(a, rep, lambda d: print(f"{sum(v for k, v in d['counts'].items() if k.startswith('HD_'))} HD event(s), label {d['label']}, EXPERIMENTAL"))
+    return EXIT_OK
+
+
 def cmd_calibration_report(a) -> int:
     from . import calibration
     from .sources import SourceError
@@ -575,6 +588,13 @@ def register(sub) -> None:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--json", action="store_true")
     p.set_defaults(f=cmd_replay)
+
+    p = sub.add_parser("hd-decode", help="HD LIVE voice and HD DATA in a recording (EXPERIMENTAL, research only)")
+    p.add_argument("path")
+    p.add_argument("--offset", type=float, help="Hz of the channel in the recording (default: from its metadata, or 0)")
+    p.add_argument("--save-dir", help="write received files and voice recordings here")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(f=cmd_hd_decode)
 
     p = sub.add_parser("calibration-report", help="frequency offset from a recording -> report / profile")
     p.add_argument("path")
