@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import heapq
 import itertools
+import random
 import time
 
 from m17link import bearer
@@ -45,6 +46,7 @@ class RadioStation(Station):
         return ok
 
     def _on_tx(self, burst, state, reason, t):
+        aborted, before = 0.0, self.stats["tx_air_s"]
         if self.tx and self.tx[0] == burst:
             m, j = self.tx[1], self.tx[2]
             if j:
@@ -54,10 +56,12 @@ class RadioStation(Station):
                     self._changed(j)
             if state == rawif.ABORTED:
                 self.stats["aborted"] = self.stats.get("aborted", 0) + 1
-                self.stats["tx_air_s"] += W.air_s(2 + (len(m.frames) if isinstance(m, W.Data) else 0))     # at most this was on air
+                aborted = W.air_s(2 + (len(m.frames) if isinstance(m, W.Data) else 0))     # at most this was on air
                 if reason == "operator_took_over":
                     self.taken_over = self.clock()
         super()._on_tx(burst, state, reason, t)
+        if aborted and self.stats["tx_air_s"] == before:         # host contract revision 1 and later count it themselves
+            self.stats["tx_air_s"] += aborted
 
     def cancel(self, i):
         on_air = self.tx is not None and self.tx[2] is not None and self.tx[2].id == i
@@ -112,6 +116,7 @@ class TrxSession(RxSession):
                                     on_event=lambda k, i: self._events.append((k, self._named(i))))
         self._noted = 0.0
         self.radio, take = self.station.radio, self.station.radio.on_rx
+        self.radio.burst = random.randrange(1 << 16)            # a radio does not send again what it takes for a repeat of its last burst
         self._answers = 0
 
         def burst(frames, started):

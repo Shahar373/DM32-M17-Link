@@ -5,8 +5,8 @@
 
 | # | What does not work | Why | Who |
 |---|---|---|---|
-| B1 | HD DATA sending through a real DM32 | the firmware has no HD transmitter, and `HOST_RADIO_TX_ENABLED` is locked in the shared package | firmware and `hddata/` (R1, R2) |
-| B2 | HD LIVE through the DM32, both ways | HDRAW version 1 has no voice frames | firmware (R3) |
+| B1 | HD DATA sending through a real DM32 | the firmware's HD transmitter is on another branch and untested on a radio, and `HOST_RADIO_TX_ENABLED` is locked in the shared package | firmware and `hddata/` (R1, R2) |
+| B2 | HD LIVE through the DM32, both ways | voice does not cross the cable, by the firmware's decision. The radio speaks and hears it itself; a computer hears it through the RSP1B | not planned (R3) |
 | B3 | Live push-to-talk through a radio | the same, or a paced voice call over KISS. The simulated version is complete | firmware |
 | B4 | Hearing HD LIVE and IMBE messages | the IMBE codec is not distributed. Build it yourself and name it in `gateway.env` | operator |
 | B5 | Noticing a changed channel on the DM32 | the radio does not report it. **When armed, the gateway transmits on whatever channel the radio is set to** | firmware (R7) |

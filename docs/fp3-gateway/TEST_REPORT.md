@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Test report
 
-23 December 2026, one Linux x86-64 computer with 4 cores, Python 3.13, Node 22. Tested code: commit `3cf2a6f51d448d260264bdd9b068c4e65aa06cf5`; the commit after it adds this report only.
+23 December 2026, one Linux x86-64 computer with 4 cores, Python 3.13, Node 22. Tested code: commit `3cf2a6f51d448d260264bdd9b068c4e65aa06cf5`; later commits: see "With the firmware branch's newer `hddata/`".
 Labels: HOST, SIMULATION, SYNTHETIC. **No HARDWARE: nothing ran on a radio, an SDR or a Raspberry Pi, and no real Telegram message was sent.**
 
 ## Results
@@ -24,7 +24,14 @@ Labels: HOST, SIMULATION, SYNTHETIC. **No HARDWARE: nothing ran on a radio, an S
 | Installer for a whole system (`test-dry-run.sh`) | passed | systemd itself |
 | Frontend | type check and build pass | – |
 
-`tests/integration/test_api_hddata_trx.py` and the like run a simulated firmware that can transmit. **That firmware does not exist yet.**
+`tests/integration/test_api_hddata_trx.py` and the like run a simulated firmware that can transmit. The real one is on another branch and has not run on a radio.
+
+## With the firmware branch's newer `hddata/`
+
+After the runs above, the HD DATA tests were repeated with `hddata/` from `integration/fp3-full-duplex-features` (`705eac8`, host contract revision 2) in a separate folder, and the
+changed parts again here. Newer library: 11 + 14 + 48 passed, and 2 new ones for the contract. This checkout: 11 + 14 + 30 + 6 passed, the 2 new ones skipped. The complete suites were not
+repeated after this change (`radio/dm32/hdtrx.py`, `core/hddata.py`). One test now lets the simulated partner run for 4 seconds first: with the newer library a burst that the
+operator stopped is asked about, not repeated, and a partner that has just started cannot prove that it never had the message.
 
 ## Not run
 

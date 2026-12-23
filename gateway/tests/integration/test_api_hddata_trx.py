@@ -135,6 +135,7 @@ def test_the_operator_takes_the_radio(trx):
     gw, app = trx()
     with TestClient(app) as c:
         ready(c)
+        time.sleep(4)       # the partner has been on for a while: from host contract revision 1 on, its "not seen" must prove more than our transfer's age
         i = c.post("/api/v1/hddata/file", files={"file": ("a.bin", b"x" * 2900)}).json()["id"]
         wait_until(lambda: transfer(c, i)["stage"] == "on_air", what="on air", timeout=20)
         sim(c, "ptt", 1)

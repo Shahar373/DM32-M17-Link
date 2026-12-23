@@ -288,9 +288,14 @@ class HdDataService:
         v = r["value"]
         loc = {"lat": v["latitude"], "lon": v["longitude"], "alt_m": v["altitude_m"], "fix_time": v["fix_time"],
                "protocol": f"{HD_SOURCE}/{v['position_source']}"}
+        extra = {}
+        if v.get("version") == "D1":                     # a radio's own report: how old the fix was when it was packed, so at least that old now
+            loc |= {k: v[k] for k in ("accuracy_m", "speed_mps", "course_deg")}
+            if v["age_s"] is not None:
+                loc["fix_time"], extra["fix_time_kind"] = r["received"] - v["age_s"], "d1_upper_bound"
         n = dict(self.gw.location.counters)
         self.gw.location.ingest(RxFrame("location", r["from"], self.cfg.gateway.callsign, location=loc, rx_time=r["received"], simulated=self.simulated,
-                                        raw_id=f"hd:{r['from']}:{r['object_id']}"))
+                                        raw_id=f"hd:{r['from']}:{r['object_id']}"), extra=extra)
         return next((k for k in ("stored", "duplicates", "invalid", "future") if self.gw.location.counters[k] != n[k]), "refused")
 
     def _telemetry(self, r: dict) -> str:

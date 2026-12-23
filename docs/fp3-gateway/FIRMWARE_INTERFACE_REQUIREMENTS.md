@@ -5,6 +5,23 @@ For the FP3 firmware session. The gateway (branch `integration/fp3-gateway`) is 
 [RAW_FRAME_INTERFACE.md](../hd-data/RAW_FRAME_INTERFACE.md) and against the KISS control extension in [KISS_INTERFACE.md](../protocol/KISS_INTERFACE.md).
 Nothing here was changed in `firmware/`, `host/kiss/` or `hddata/`. Everything below was exercised in SIMULATION only.
 
+## Answer of the firmware session: host contract, revision 2 (23 December 2026)
+
+`docs/fp3/HOST_CONTRACT.md` on `integration/fp3-full-duplex-features` (read at `705eac8`). That branch is not merged here. Its transmit half exists in simulation only.
+
+| Request | Now |
+|---|---|
+| R1 | specified, and written in the image `m17link-fp3-full`; not run on a radio |
+| R2 | offered as `radio_tx=True`, to be taken from the operator's setting. **The gateway does not pass it**: real sending stays locked until the owner decides |
+| R3 | declined: HD LIVE voice does not cross the cable. The proposal below is history, and its flag 8 and operations 07 and 93 now mean STATUS_GET and STATUS |
+| R4 | STATUS: armed, inhibited, mode, busy, waiting, on air, last burst. The gateway does not ask for it yet |
+| R5 | agreed: bit 16 HDRAW, bit 17 HDRAW_TX |
+| R7 | open: STATUS has no channel or frequency |
+
+The gateway's HD DATA tests pass with this checkout's `hddata/` and with that branch's. `gateway/tests/integration/test_hd_host_contract.py` holds what is new (a radio that takes
+64 frames, a radio's own D1 position) and is skipped until the new `hddata/` is merged. **After the merge, still to do:** ask STATUS_GET before a burst and after a missing
+final state; show "HD DATA mode is off on the radio" (reason 10) and the other new reasons in words; the operator's setting for `radio_tx`, if the owner wants it.
+
 ## Summary
 
 | # | Request | To | Blocks | Until then the gateway |
@@ -36,7 +53,7 @@ burst; the reason always filled in for *refused* and *aborted*; nothing is keyed
 **Timing.** After a reception the gateway stays silent until the line has been quiet for 0.4 s. An answer therefore leaves about 0.45 s after RX_END. The present ARQ waits
 `0.15 + air(2 frames) + 0.25 + 0.5 s`, so it fits, but with little to spare. Please keep the time from COMMIT to keying below 0.2 s, or tell us the real value.
 
-## R3: HD LIVE is not representable in HDRAW version 1
+## R3: HD LIVE is not representable in HDRAW version 1 (declined, kept for the record)
 
 Version 1 knows frame kinds **1 header** and **2 data**, only whole bursts of at most 90 frames, and frames that are complete before COMMIT. An HD LIVE call has
 voice frames with another sync word (`0xF7F5`), end words that carry meaning, no known length, and must start before it is finished. The gateway **does not** squeeze voice
