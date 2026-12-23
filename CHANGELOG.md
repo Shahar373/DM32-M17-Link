@@ -16,6 +16,9 @@ Software only, branch `integration/fp3-full-duplex-features`. Start at [FULL](do
 - Repaired after the independent review: a packet could leave after Abort or disarm; a new program inherited the transmit permission; a full reply buffer muted the port;
   in the HD DATA library, transfers that waited too long were sent by themselves, silent transfers kept every place, and stray answers kept a sender asking.
 - M17 repeats: the operator chooses one to three transmissions; Abort, disarm, TX inhibit, a channel change and a lost session end them. *Send HD receipts* is its own setting, off.
+- Second round of the review: everything a computer sends needs a status request right before it; what waits through a reception can still be taken back; packets count when they are on air;
+  TX inhibit ends a held call; a failed settings write is finished before the next one and every sector is compared with what was meant; a factory reset clears the kept preferences. [List](docs/fp3/FULL.md#findings-of-the-independent-review),
+  [contract revision 4](docs/fp3/HOST_CONTRACT.md).
 - Tools: the preflight proves a receive-only image (`--rf-locked`); `tools/fp3/clean_build.sh`.
 
 ## [Unreleased] — FP3 HD integration laboratory (2026-12-23)

@@ -23,7 +23,27 @@ Record for each step: date, both SHA-256, frequency, attenuation, result, and th
 | 1.2 | HD self-test three times | passes, encoder and decoder steps under 10 ms |
 | 1.3 | PTT, message, report, computer burst | all refused, no carrier |
 | 1.4 | Change modes 50 times, plug and pull the cable 20 times | no carrier, no reset |
-| 1.5 | Modem SRAM, step A6 of the receive plan | no difference in CPS data. **If it fails, stop:** risk R4 |
+| 1.5 | Modem SRAM ([how](#step-15-is-the-modem-sram-left-alone)), then step A6 of the receive plan | no byte changed; no difference in CPS data. **If it fails, stop:** risk R4 |
+
+### Step 1.5: is the modem SRAM left alone?
+
+Finding ST-02. The buffers in `0x18004F90`–`0x18007B50` are safe only if neither the modem nor the codec writes there. RadioFoundry showed that with codec 047. **These radios have 049, and nobody has measured it.**
+The software now notices a changed sector buffer, but the other ten buffers have no such check. The image itself can do the measurement: the debug link's `mem` command. It writes to RAM only. Do it before any settings are changed
+on the radio, with both backups made.
+
+| # | Do | Pass |
+|---|---|---|
+| a | Write the codec's build down (stub screen or `rfoundry` report): 049 expected | known |
+| b | Read `0x18000EA8`–`0x18003E38`, the codec's tables, with `peek`. Keep the file private: it is the vendor's data | – |
+| c | Fill the two free ranges with a pattern, each word its own address inverted: `0x18003E38`–`0x18004F90` (4,440 B) and `0x18007B50`–`0x18007EF0` (928 B). `rfoundry_debug.py --dangerous mem write`, four bytes at a time, and read all back | equal |
+| d | Read the sector buffer `0x180057A8`–`0x180067A8` and leave settings, contacts and CPS alone from here to step f | – |
+| e | Ten minutes each: idle; FM; DMR reception with voice; M17 reception with 3200 and 1600; HD LIVE; HD DATA; the HD self-test ten times | – |
+| f | Read b, c and d again after each part | **every byte the same** |
+| g | A soft reset, then c again | the same |
+| h | In stage 2 and 3, with their approvals: b to f again after ten minutes of DMR, M17 and HD transmission | the same |
+
+One changed byte in c or d: stop, no more settings or CPS writes on this radio, keep the address and what was running. The image then needs `CONFIG_M17LINK_COLD_RAM=n`, 5,056 B of RAM that have to be saved elsewhere first, and
+RadioFoundry's own two buffers there need the same decision. A change in b alone is the codec's own table and only noted.
 
 ## Stage 2: standard M17, A to B and back (**approval T-A**)
 

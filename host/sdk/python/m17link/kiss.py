@@ -265,7 +265,8 @@ REFUSAL_REASONS = {0: "none", 1: "not armed", 2: "TX inhibit", 3: "busy channel"
                    5: "not an M17 channel", 6: "encryption requested", 7: "previous transmission still on air",
                    8: "TX not supported by this profile", 9: "maximum TX time",
                    10: "the radio declined (its own checks, e.g. a CAN other than the channel's)",
-                   11: "the radio's stream queue was full (frame dropped)"}
+                   11: "the radio's stream queue was full (frame dropped)",
+                   12: "the status was not asked right before (send GET_STATUS, then the packet)"}
 # last_result (v2 byte 12): what became of the latest host TX
 RESULT_NONE, RESULT_SENT, RESULT_SENT_ZERO_FILL, RESULT_ABORTED, RESULT_UNDERRUN, RESULT_MAX_TIME, RESULT_REFUSED, \
     RESULT_RADIO_ENDED, RESULT_PACKET_QUEUED, RESULT_HANDED_OFF = range(10)

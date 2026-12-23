@@ -7,7 +7,7 @@ every feature both sends and receives. The radio itself is half-duplex. IMBE's l
 | Read | For |
 |---|---|
 | [TWO_RADIO_PLAN.md](TWO_RADIO_PLAN.md) | the tests with two DM-32, each transmit stage with its own approval |
-| [HOST_CONTRACT.md](HOST_CONTRACT.md) | what a computer may expect: Gateway, Studio (revision 3) |
+| [HOST_CONTRACT.md](HOST_CONTRACT.md) | what a computer may expect: Gateway, Studio (revision 4) |
 | [HD_VOICE_SERIAL.md](HD_VOICE_SERIAL.md) | HD LIVE over the serial cable, as IMBE frames |
 | [HD_LAB.md](HD_LAB.md) | the receive-only checkpoint, commit `36e44c3`, and the receiver's description |
 | [RISKS.md](RISKS.md) | known issues and risks |
@@ -18,12 +18,12 @@ every feature both sends and receives. The radio itself is half-duplex. IMBE's l
 |---|---|---|
 | Purpose | regression, recovery | RC1 evaluation |
 | Transmits | no, locked in the image | yes |
-| Flash | 737,256 B, 81.82 % | **762,612 B, 84.63 %** |
-| RAM | 173,648 B, 82.12 % | **177,232 B, 83.82 %** |
+| Flash | 737,256 B, 81.82 % | **764,148 B, 84.80 %** |
+| RAM | 173,648 B, 82.12 % | **177,280 B, 83.84 %** |
 | Limit, 85 % | 765,952 B / 179,737 B | the same, not raised |
 
 The checkpoint is the **commit** `36e44c3`. The laboratory profile built from this branch is 228 B larger, because a D1 position is now accepted over HD.
-Left in the full image: 3,340 B of flash and 2,505 B of RAM. That is little: a further feature needs a saving first. HD LIVE over the cable costs 3,188 B of flash and 112 B of RAM
+Left in the full image: 1,804 B of flash and 2,457 B of RAM. That is little: a further feature needs a saving first. HD LIVE over the cable costs 3,188 B of flash and 112 B of RAM
 (`CONFIG_M17LINK_HD_SERIAL`) and fits, so there is no separate profile for it. Nothing of FP2.1 was removed.
 
 ## Build
@@ -103,22 +103,33 @@ messenger. It replaces the RF chip, the microphone and time.
 
 Everything goes through M17's own engine and message slot. So these hold for HD as for M17: TX inhibit, receive-only channels, band limits, busy channel, time-out timer, battery and temperature.
 
-**One existing behaviour the owner may want to change:** switching TX inhibit on while the PTT is held does not cut that call. It blocks the next one. FP2.1 does the same. A computer's transmission is stopped at once.
+TX inhibit switched on while the PTT is held ends that call, too (FW-07; FP2.1 blocks only the next one). A computer's transmission is stopped at once.
 
 ## Findings of the independent review
 
-Review at `4c25fee`. The review's own tests are unchanged.
+Reviews at `4c25fee`, `7459fe2` and `dadb58a`. The review's own tests are unchanged. Each repair has a test that fails with the code before it and passes after it.
 
-| Finding | State here | Shown by |
+| Finding | Repair | In |
 |---|---|---|
-| FW-01: a packet leaves after Abort or disarm | repaired in `f5e7ef3` | new tests fail before, pass after |
-| FW-02: a new program inherits the permission | repaired in `f5e7ef3`, except [K14](RISKS.md) | the same |
-| FW-03: a full reply buffer mutes the port | repaired in `67348b9` | unit test |
-| UI-01 | repaired in `f5e7ef3` | two-radio test |
-| HD-01, HD-02, HD-03: the HD DATA library | repaired; `tests/hddata/test_review_findings.py` | what waited over 30 min is HELD until the operator releases it |
-| FW-04, FW-06, FW-07 | **open** | FW-07 is the behaviour above; the other two cause no transmission |
+| FW-01, FW-02, FW-03, UI-01 | a waiting packet is taken back; a new program has no permission; the port recovers | `f5e7ef3`, `67348b9` |
+| HD-01, HD-02, HD-03 | the HD DATA library; what waited over 30 min is held until the operator releases it | `f87f9d1`, `ceab1bd` |
+| **FW-04** | 12 s after a Gateway went silent the radio acknowledges by itself again; it was 30 s | `3806053` |
+| **FW-06** | the Gateway screen keeps counting without a computer | `3806053` |
+| **FW-07** | TX inhibit ends a call whose PTT is held | `3806053` |
+| **FW-09** | everything a computer sends needs a status request with exactly the next number at most 0.8 s before. A program that starts after a crash sends nothing. What is left: [K14](RISKS.md) | `11aa03f`, `8363e99` |
+| **FW-10** | a refused call or burst no longer makes the radio forget the one before it | `3806053` |
+| **GW-13**, the radio's part | what waited through a reception waits 1.0 s more, so that a Gateway can take it back. The rest is the Gateway's (`d14b546` there) | `11aa03f` |
+| **INT-01** | the radio leaves HD DATA answers to a computer only if that one said that it answers, may send and is there | `3806053` |
+| **INT-03** | a packet counts as sent when it was on air, and its result says how it ended; status bit 0x40 announces that | `3806053`, `11aa03f` |
+| **ST-01** | a write that failed is finished from its journal before the next one, in up to three attempts. A sector that stays unwritable does not block the others ([K16](RISKS.md)) | `3806053` and the candidate |
+| **ST-02** | each sector is compared with what was meant, before and after it is written, byte by byte. A changed buffer is refused, not stored. **Whether anything changes it needs the radio:** [step 1.5](TWO_RADIO_PLAN.md#step-15-is-the-modem-sram-left-alone) | `3806053` |
+| **ST-03** | a factory reset also clears the kept preferences: Gateway, reports, role | `3806053` |
+| **ST-06** | the readiness kit says so when an image is not of its commit | `3806053` |
+| MD-01 | kept on the review's advice: without the fix whole packets are lost ([K1](RISKS.md)) | – |
+| FW-05, INT-02 | the Gateway's | – |
+| ST-04, ST-05 | the installation kit's | – |
 
-FP2.1 has FW-01, FW-02, FW-03 and UI-01 as well and was not changed.
+FP2.1 was not changed ([K13](RISKS.md)).
 
 ## Test results
 

@@ -265,7 +265,7 @@ def test_sanitizers_and_fuzz():
 # FP3 full (docs/fp3/FULL.md, CONFIG_M17LINK_HD_TX) is the only profile that may send HD, and these are the only files that know how
 FIRMWARE_TX = {"firmware/overlays/2200-m17link-fp3-full.patch", "firmware/rf_tree/core/m17hd/m17hd_tx.c", "firmware/rf_tree/core/m17hd/m17hd_tx.h",
                "firmware/rf_tree/core/m17hd/m17hd_link.c", "firmware/rf_tree/core/m17hd/m17hd_raw.c", "firmware/rf_tree/core/m17link/m17link_hd_svc.c",
-               "firmware/rf_tree/core/m17link/m17link_rf.c", "firmware/rf_tree/m17link_apps/m17l_rf_glue.c"}    # these two only take back what waits
+               "firmware/rf_tree/core/m17link/m17link_rf.c", "firmware/rf_tree/m17link_apps/m17l_rf_glue.c"}    # these two take back what waits, and ask
 
 
 def test_only_the_full_profiles_files_can_send_hd():
@@ -297,7 +297,8 @@ def test_the_firmwares_transmit_half_needs_its_own_switch():
                 assert any(on), (rel, n, ln)
     for f in FIRMWARE_TX:
         if f.endswith(("m17link_rf.c", "m17l_rf_glue.c")):
-            assert set(re.findall(r"\w*hd_tx_\w+", (ROOT / f).read_text())) == {"radio_m17_hd_tx_cancel"}, f
+            # m17link_rf.c also asks whether a packet has left: its result is true only then
+            assert set(re.findall(r"\w*hd_tx_\w+", (ROOT / f).read_text())) == {"radio_m17_hd_tx_cancel"} | ({"radio_m17_hd_tx_started"} if f.endswith("m17link_rf.c") else set()), f
 
 
 def test_the_build_refuses_hd_transmit_code_in_every_other_image():

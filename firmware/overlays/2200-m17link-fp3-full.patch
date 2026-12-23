@@ -929,7 +929,7 @@ index 5b05692..7d30017 100644
  {
  	if (requests == NULL)
 diff --git a/core/storage/storage.c b/core/storage/storage.c
-index e40b9fe..9a1a4a5 100644
+index e40b9fe..0235a84 100644
 --- a/core/storage/storage.c
 +++ b/core/storage/storage.c
 @@ -26,6 +26,16 @@
@@ -965,51 +965,52 @@ index e40b9fe..9a1a4a5 100644
  
  static bool target_ok(const hal_flash_map_t *m, uint32_t target)
  {
-@@ -171,6 +183,123 @@ static uint32_t patch_len(const hal_flash_map_t *m, const uint8_t *h)
+@@ -171,6 +183,139 @@ static uint32_t patch_len(const hal_flash_map_t *m, const uint8_t *h)
  	return P_DATA + len;
  }
  
 +#if STORAGE_CHECKED
-+#define HALF	(CHUNK / 2u)
-+// HALF bytes of the sector at src, from at on, with n bytes at off replaced by those at from
++#define PIECE	(CHUNK / 4u)	// small: the host task writes settings from deep in its stack (firmware/stack_floors.json)
++// PIECE bytes of the sector at src, from at on, with n bytes at off replaced by those at from
 +static bool patched_read(uint32_t src, uint32_t at, uint8_t *c, uint32_t off, uint32_t n, uint32_t from)
 +{
-+	uint32_t lo = off > at ? off : at, hi = off + n < at + HALF ? off + n : at + HALF;
-+	return rd(src + at, c, HALF) && (lo >= hi || rd(from + lo - off, c + (lo - at), hi - lo));
++	uint32_t lo = off > at ? off : at, hi = off + n < at + PIECE ? off + n : at + PIECE;
++	return rd(src + at, c, PIECE) && (lo >= hi || rd(from + lo - off, c + (lo - at), hi - lo));
 +}
 +
 +// Whether dst holds that already. Bytes against bytes, not two CRCs: areas that carry a CRC of their own (the settings
 +// area) all have the same one
-+static bool patched_same(uint32_t dst, uint32_t src, uint32_t off, uint32_t n, uint32_t from)
++static bool __attribute__((noinline)) patched_same(uint32_t dst, uint32_t src, uint32_t off, uint32_t n, uint32_t from)
 +{
-+	uint8_t c[HALF], d[HALF];
++	uint8_t c[PIECE], d[PIECE];
 +
-+	for (uint32_t at = 0; at < STORAGE_SECTOR; at += HALF) {
-+		if (!patched_read(src, at, c, off, n, from) || !rd(dst + at, d, HALF) || memcmp(c, d, HALF) != 0) {
++	for (uint32_t at = 0; at < STORAGE_SECTOR; at += PIECE) {
++		if (!patched_read(src, at, c, off, n, from) || !rd(dst + at, d, PIECE) || memcmp(c, d, PIECE) != 0) {
 +			return false;
 +		}
 +	}
 +	return true;
 +}
 +
-+// Copy the sector at src over dst that way, a piece at a time, and check it against the flash it came from. No sector buffer:
-+// a change of that RAM would be written and found good
-+static bool patched_copy(uint32_t dst, uint32_t src, uint32_t off, uint32_t n, uint32_t from)
++// Write that to the erased sector dst, a piece at a time. On its own, so that its buffer and patched_same's never add up
++static bool __attribute__((noinline)) patched_write(uint32_t dst, uint32_t src, uint32_t off, uint32_t n, uint32_t from)
 +{
-+	uint8_t c[HALF];
++	uint8_t c[PIECE];
 +
-+	if (patched_same(dst, src, off, n, from)) {
-+		return true;
-+	}
-+	if (!er(dst)) {
-+		return false;
-+	}
-+	for (uint32_t at = 0; at < STORAGE_SECTOR; at += HALF) {
-+		if (!patched_read(src, at, c, off, n, from) || !wr(dst + at, c, HALF)) {
++	for (uint32_t at = 0; at < STORAGE_SECTOR; at += PIECE) {
++		if (!patched_read(src, at, c, off, n, from) || !wr(dst + at, c, PIECE)) {
 +			return false;
 +		}
 +	}
-+	return patched_same(dst, src, off, n, from);
++	return true;
++}
++
++// Copy the sector at src over dst that way and check it against the flash it came from. No sector buffer: a change of that
++// RAM would be written and found good
++static bool patched_copy(uint32_t dst, uint32_t src, uint32_t off, uint32_t n, uint32_t from)
++{
++	return patched_same(dst, src, off, n, from) ||
++	       (er(dst) && patched_write(dst, src, off, n, from) && patched_same(dst, src, off, n, from));
 +}
 +
 +// Sector k (0, 1) of the patch transaction in J0, at its address and length: staged into J1 unless it was (the
@@ -1050,7 +1051,7 @@ index e40b9fe..9a1a4a5 100644
 +}
 +
 +// A pending journal entry: finish it. False: one is there and could not be finished, so the journal must be left as it is
-+static bool replay(void)
++static bool __attribute__((noinline)) replay(void)
 +{
 +	const hal_flash_map_t *m = storage_map();
 +	uint32_t j1 = m->journal_addr + STORAGE_SECTOR, crc;
@@ -1085,11 +1086,26 @@ index e40b9fe..9a1a4a5 100644
 +	uint8_t done = 0;
 +	return wr(m->journal_addr + J_DONE, &done, 1);
 +}
++
++// Before the journal is used for something else: finish what is in it. A sector that can't be written in three attempts while
++// the journal beside it can is worn out. Its old contents are gone from it and no reader looks here, so its entry ends (the
++// caller was told that the write failed) and the other settings can still be saved
++static bool settle(void)
++{
++	static const uint8_t ended[P_ALL + 1u - J_DONE] = { 0 };	// J_DONE, and every mark of a patch
++
++	for (unsigned i = 0; i < 3u; i++) {
++		if (replay()) {
++			return true;
++		}
++	}
++	return wr(storage_map()->journal_addr + J_DONE, ended, sizeof(ended));
++}
 +#else
  // Sector k (0, 1) of the patch transaction in J0, at its address and length: staged into J1 unless it was (the
  // sector is still intact then), then rewritten from J1. b: a sector buffer
  static bool patch_sector(const hal_flash_map_t *m, uint32_t addr, uint32_t len, unsigned k, uint8_t *b)
-@@ -246,6 +375,7 @@ static void replay(void)
+@@ -246,6 +391,7 @@ static void replay(void)
  	uint8_t done = 0;
  	wr(m->journal_addr + J_DONE, &done, 1);
  }
@@ -1097,12 +1113,12 @@ index e40b9fe..9a1a4a5 100644
  
  storage_slot_t storage_slot_check(const uint8_t r[STORAGE_SLOT_SIZE])
  {
-@@ -500,6 +630,12 @@ bool storage_sector_write(uint32_t addr, const uint8_t *data)
+@@ -500,6 +646,12 @@ bool storage_sector_write(uint32_t addr, const uint8_t *data)
  	}
  	uint32_t crc = storage_crc32(0, data, STORAGE_SECTOR);
  	uint32_t j1 = m->journal_addr + STORAGE_SECTOR;
 +#if STORAGE_CHECKED
-+	if (!replay()) {
++	if (!settle()) {
 +		storage_unlock();
 +		return false;
 +	}
@@ -1110,7 +1126,7 @@ index e40b9fe..9a1a4a5 100644
  	uint8_t h[J_HDR_LEN];
  	put32(&h[0], J_MAGIC);
  	put32(&h[4], addr);
-@@ -509,7 +645,11 @@ bool storage_sector_write(uint32_t addr, const uint8_t *data)
+@@ -509,7 +661,11 @@ bool storage_sector_write(uint32_t addr, const uint8_t *data)
  	uint8_t done = 0;
  	if (er(j1) && wr(j1, data, STORAGE_SECTOR) && flash_crc(j1, STORAGE_SECTOR, 0, &check) && check == crc &&
  	    er(m->journal_addr) && wr(m->journal_addr, h, sizeof(h)) &&
@@ -1122,7 +1138,7 @@ index e40b9fe..9a1a4a5 100644
  	    wr(m->journal_addr + J_DONE, &done, 1)) {
  		stats.sector_writes++;
  		ok = true;
-@@ -568,6 +708,17 @@ bool storage_write(uint32_t addr, const void *buf, uint32_t len)
+@@ -568,6 +724,17 @@ bool storage_write(uint32_t addr, const void *buf, uint32_t len)
  		if (same(addr, p, len)) {
  			stats.sector_skips++;
  		} else {
@@ -1134,13 +1150,13 @@ index e40b9fe..9a1a4a5 100644
 +			put32(&h[8], len);
 +			put32(&h[12], storage_crc32(storage_crc32(0, h, 12), p, len));
 +			// The header last: until it is whole there is no entry, and its CRC covers the data as the caller has it
-+			ok = replay() && er(m->journal_addr) && wr(m->journal_addr + P_DATA, p, len) &&
++			ok = settle() && er(m->journal_addr) && wr(m->journal_addr + P_DATA, p, len) &&
 +			     wr(m->journal_addr, h, sizeof(h)) && patch_len(m, h) != 0 && patch_finish(m, addr, len);
 +#else
  			memset(b, 0xFF, P_DATA);
  			put32(&b[0], P_MAGIC);
  			put32(&b[4], addr);
-@@ -576,6 +727,7 @@ bool storage_write(uint32_t addr, const void *buf, uint32_t len)
+@@ -576,6 +743,7 @@ bool storage_write(uint32_t addr, const void *buf, uint32_t len)
  			memcpy(b + P_DATA, p, len);
  			ok = er(m->journal_addr) && wr(m->journal_addr, b, P_DATA + len) &&
  			     same(m->journal_addr, b, P_DATA + len) && patch_finish(m, addr, len, b);
@@ -1455,10 +1471,20 @@ index 84d815a..4135631 100644
  		save_failed(TRN(STORE_ERR_RESET_SETTINGS, "Reset: the settings couldn't be saved"));
  		return;
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index ff142a8..8d61abf 100644
+index ff142a8..2da932d 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -2556,6 +2556,17 @@ run-prefskv: m17lPrefsKvTest
+@@ -2413,7 +2413,8 @@ TESTS   += nandSectorsTest
+ 
+ nandSectorsTest: nandSectorsTest.c $(NSECT) $(ROOT)/drivers/flash/nand_sectors/nand_sectors.h \
+                  $(wildcard $(CORE)/storage/*.h $(CORE)/settings/*.h $(CORE)/cps/*.h $(CORE)/codeplug/*.h)
+-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ nandSectorsTest.c $(NSECT)
++	# STORAGE_CHECKED=0: the code of every image with a NAND. Part 3 needs a garbage collection at one certain write
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DSTORAGE_CHECKED=0 -o $@ nandSectorsTest.c $(NSECT)
+ 
+ # The block-mapped NAND device (drivers/flash/nand_blocks) on the same simulated NAND: copies in address order, NOR
+ # writes, bad and worn blocks, foreign data, a power cut at every operation of a script (torn pages of several kinds)
+@@ -2556,6 +2557,17 @@ run-prefskv: m17lPrefsKvTest
  	./m17lPrefsKvTest
  .PHONY: run-prefskv
  
@@ -1476,7 +1502,7 @@ index ff142a8..8d61abf 100644
  # Zone sharing's codeplug side: import (band limits, receive only, contacts by ID, update, undo; new zones through the
  # zone write layer) and export
  ZIMPORT := $(CORE)/codeplug/zone_import.c $(CORE)/codeplug/codeplug_talk.c $(CORE)/dmr/zoneShare.c $(ZEDIT)
-@@ -3442,6 +3453,49 @@ run-m17l-fp3hd: uiSimFp3Hd uiSimFp3HdHe
+@@ -3442,6 +3454,49 @@ run-m17l-fp3hd: uiSimFp3Hd uiSimFp3HdHe
  	./uiSimFp3HdHe --geom 240x320 --map D --out out/fp3hd/he_text_hebrew.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdtext:4X1ABC,שלום_נפגשים_ב-18:30 ok 2 ok" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
  	@echo "m17l-fp3hd: 15 checked English scenes and 6 Hebrew renders, all expectations met"
  .PHONY: run-m17l-fp3hd
@@ -1622,10 +1648,10 @@ index dcf1dab..8a97b3e 100644
  		else if (strcmp(arg, "memory") == 0) hd_start = M17HS_MEMORY;
 diff --git a/tests/host/storageGuardTest.c b/tests/host/storageGuardTest.c
 new file mode 100644
-index 0000000..662c26f
+index 0000000..8edeaf2
 --- /dev/null
 +++ b/tests/host/storageGuardTest.c
-@@ -0,0 +1,166 @@
+@@ -0,0 +1,190 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 The DM32-M17-Link Authors
 +// The FP3 review's storage findings (DM32-M17-Link, review/fp3/reports/storage.md) on a simulated NOR flash:
@@ -1745,14 +1771,38 @@ index 0000000..662c26f
 +			}
 +		}
 +	}
-+	// a sector that cannot be repaired is not given up for the next write: that one is refused and the entry stays
++	// a second failure is not the end either: the write after it goes through, and the first one's contents are there
 +	fresh();
 +	bad_erase = DATA;
 +	CHECK(!storage_write(DATA + 100, now + 100, 50));
 +	bad_erase = DATA;
-+	CHECK(!storage_write(OTHER, was, 10) && holds(OTHER, other));
 +	other[8] ^= 0xFF;
 +	CHECK(storage_write(OTHER, other, 11) && holds(OTHER, other) && holds(DATA, now));
++	// a flash that takes nothing at all: refused, and the entry stays until it works again
++	fresh();
++	bad_erase = DATA;
++	CHECK(!storage_write(DATA + 100, now + 100, 50));
++	sim_flash_bad_range(0, 0x200000u);
++	for (unsigned i = 0; i < 5; i++)
++		CHECK(!storage_write(OTHER, was, 10) && !storage_sector_write(OTHER, was));
++	sim_flash_bad_range(0, 0);
++	boot();
++	CHECK(holds(DATA, now) && holds(OTHER, other));
++	// one worn sector: its write fails, and every other setting can still be saved, now and after a start
++	for (unsigned whole = 0; whole < 2; whole++) {
++		fresh();
++		sim_flash_bad_range(DATA, SIM_FLASH_SECTOR);
++		CHECK(!(whole ? storage_sector_write(DATA, now) : storage_write(DATA + 100, now + 100, 50)));
++		for (unsigned i = 0; i < 4; i++) {
++			other[8] ^= 0xFF;
++			CHECK(storage_write(OTHER, other, 11) && holds(OTHER, other));
++			other[9] ^= 0xFF;
++			CHECK(storage_sector_write(OTHER, other) && holds(OTHER, other));
++			if (i == 1)
++				boot();
++		}
++	}
++	sim_flash_bad_range(0, 0);
 +
 +	// ST-02: the buffer changes between the read of the sector and its program. The result is right, or the write says no
 +	static const uint32_t at[] = { 0x19000u, 0x1A000u, DATA };
