@@ -26,14 +26,15 @@ def image(tree, name, profile):
 KEYING = ["hrc7000_air_tx_begin", "hrc7000_air_tx_queue", "hrc7000_dmr_tx_begin", "hrc7000_fm_tx", "hrc_rfburst_arm", "fd6818_fm_tx_prepare", "pa_ramp", "drive_set"]
 
 
-def test_the_laboratory_image_cannot_key(tree):
-    c = image(tree, "hdlab", "m17link-fp3-hd-lab")
+@pytest.mark.parametrize("name", ["hdlab", "fulldx"])
+def test_the_laboratory_image_cannot_key(tree, name):
+    c = image(tree, name, "m17link-fp3-hd-lab")
     assert [re.sub(r"\s+", " ", x) for x in c["tx"]] == ["movi r0, 0", "rts"]
     assert not [f for f in KEYING if f in c]
     assert not [f for f, b in c.items() if any(f"<{k}>" in x for x in b for k in KEYING)]
 
 
-@pytest.mark.parametrize("name,profile", [("base", "m17link-preview-rc2-fp21"), ("hdlab", "m17link-fp3-base")])
+@pytest.mark.parametrize("name,profile", [("base", "m17link-preview-rc2-fp21"), ("hdlab", "m17link-fp3-base"), ("fulldx", "m17link-fp3-full")])
 def test_the_ordinary_images_do_have_a_transmitter(tree, name, profile):
     """The control for the test above: the same names exist where they should."""
     c = image(tree, name, profile)

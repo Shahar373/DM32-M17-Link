@@ -26,12 +26,6 @@ def test_the_integration_contains_every_input(tree):
             assert subprocess.run(["git", "-C", str(t), "merge-base", "--is-ancestor", commit, "HEAD"]).returncode == 0, name
 
 
-def test_the_bidirectional_branch_has_no_firmware_yet(tree):
-    """At the reviewed commit it adds two documents. When this fails, the branch has code: run the whole review on it (README)."""
-    out = subprocess.run(["git", "-C", str(tree("fulldx")), "diff", "--name-only", "36e44c3", "HEAD"], capture_output=True, text=True, check=True).stdout.split()
-    assert out == ["docs/fp3/HOST_CONTRACT.md", "docs/hd-data/RAW_FRAME_INTERFACE.md"]
-
-
 def test_one_fix_for_the_stale_offset_not_two(tree):
     """HD LIVE's overlay 1900 carried its own older fix, which did not apply on top of 1703. The integration must have only the measured one."""
     assert "drop_wild_offset" in (tree("live") / "firmware/overlays/1900-hd-voice-rx-research.patch").read_text()

@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: MIT
 """HOST/SIMULATION. HD DATA's state machines (hddata/m17link_hd) under input that the branch's own tests do not give. Run against both the
-prototype (data) and the integration branch (hdlab), each in its own process because the package has one name."""
+prototype (data) and the integration branches (hdlab, fulldx), each in its own process because the package has one name."""
 import json
 import subprocess
 import sys
 
 import pytest
 
-BOTH = pytest.mark.parametrize("name", ["data", "hdlab"])
+BOTH = pytest.mark.parametrize("name", ["data", "hdlab", "fulldx"])
 PRE = "from m17link_hd import arq as A, objects as O, sim, wire as W\nfrom m17link_hd import station as S\nimport json, random\n"
 
 
