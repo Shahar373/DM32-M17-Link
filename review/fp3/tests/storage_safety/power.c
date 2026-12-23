@@ -484,6 +484,63 @@ static void m_foreign(void)
 	}
 }
 
+// ---- which data-flash sectors decide at a start whether the areas are ours (K18). Blank bitmaps mark every record as used, so
+// the whole set is read; a zone layout byte up to 4 means longer zone records, so both kinds are started ----
+static uint8_t seen_sec[NOR_SIZE / NOR_SEC];
+static void note_read(uint32_t a, uint8_t *b, uint32_t n)
+{
+	(void)b;
+	for (uint32_t s = a / NOR_SEC; n && s <= (a + n - 1u) / NOR_SEC; s++) seen_sec[s] = 1;
+}
+static void m_reads(void)
+{
+	for (unsigned layout = 0; layout < 2; layout++) {
+		nor_create();
+		if (layout == 0) nor[0x70806Fu] = 0;
+		nor_rhook = note_read;
+		boot();
+		(void)pref_get();
+		(void)ars_ok();
+		nor_rhook = NULL;
+	}
+	printf("sectors");
+	for (uint32_t s = FLOOR / NOR_SEC; s < NOR_SIZE / NOR_SEC; s++) if (seen_sec[s]) printf(" 0x%06X", s * NOR_SEC);
+	printf("\n");
+}
+
+// ---- the other direction: all of those sectors erased, everything else above 0x700000 random: the radio must own its areas ----
+static void m_only(const char *list)
+{
+	nor_create();
+	for (uint32_t a = FLOOR; a < NOR_SIZE; a++) nor[a] = (uint8_t)rnd();
+	for (const char *p = list; p && *p; p = strchr(p, ',') ? strchr(p, ',') + 1 : NULL)
+		memset(nor + strtoul(p, NULL, 0), 0xFF, NOR_SEC);
+	boot();
+	bool ready = storage_ready(), saved = set_save(7), pref = pref_put(2);
+	put(3, "NEW", RADIO_MODE_FM);
+	boot();
+	channel_t c;
+	bool kept = codeplug_channel(3, &c) && strcmp(c.name, "NEW") == 0;
+	printf("only: ready %d, settings %d %d, preference %d %d, channel kept %d, foreign codeplug %d\n",
+	       ready, saved, set_get(), pref, pref_get(), kept, codeplug_foreign());
+}
+
+// ---- for tools/q128_startup_check.py: start on the data flash a list of patches makes (address, length, bytes) and print what
+// the firmware decided ----
+static void m_patches(const char *path)
+{
+	nor_create();
+	FILE *f = fopen(path, "rb");
+	uint32_t h[2];
+	while (f && fread(h, 4, 2, f) == 2 && h[0] >= FLOOR && (uint64_t)h[0] + h[1] <= NOR_SIZE && fread(nor + h[0], 1, h[1], f) == h[1]) {}
+	if (f) fclose(f);
+	boot();
+	uint16_t good, bad, len, n;
+	codeplug_evidence(&good, &bad);
+	printf("%d %d %u %u %d\n", storage_region() == STORAGE_REGION_FOREIGN, codeplug_foreign(), good, bad,
+	       codeplug_foreign() ? -1 : (int)codeplug_kv_info(&len, &n));
+}
+
 // ---- factory reset, as ui_svc_storage.c factory_reset_job does it ----
 #if CONFIG_M17LINK_HD_TX
 bool m17link_prefs_forget(void);
@@ -631,6 +688,9 @@ int main(int argc, char **argv)
 	else if (!strcmp(m, "stale1")) m_stale(true);
 	else if (!strcmp(m, "worn")) m_worn();
 	else if (!strcmp(m, "foreign")) m_foreign();
+	else if (!strcmp(m, "reads")) m_reads();
+	else if (!strcmp(m, "patches")) m_patches(argc > 4 ? argv[4] : "");
+	else if (!strcmp(m, "only")) m_only(argc > 4 ? argv[4] : "");
 	else if (!strcmp(m, "reset")) m_reset();
 	else if (!strcmp(m, "cps")) m_cps();
 	else if (!strcmp(m, "cold")) m_cold();
