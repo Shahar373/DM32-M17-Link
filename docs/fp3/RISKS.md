@@ -14,6 +14,7 @@
 | K5 | The mode is not kept over a restart | the operator selects it again | on purpose, for research |
 | K6 | Noise that looks like a header's sync word opens a raw reception with nothing readable in it | a few short messages on the serial line | the computer drops them; counted |
 | K7 | The SDR receiver does not correct the frequency by itself | both sides together may be off by about 600 Hz, 1.4 ppm at 433 MHz | calibrate, `--offset` |
+| K8 | For about 60 ms after an HD call ends, chance matches in the noise make the framer search its 192-symbol buffer again, up to 20 times in 20 ms. It is RadioFoundry's mechanism, busier with HD's extra sync words | the most expensive moment of all: 19 to 25 ms of work in one 20 ms step, **estimated**. The receive ring holds 64 ms, so one such moment fits, a longer one would not | measure in A4 and C1. If it is too much: fewer repeated searches, in the framer |
 
 ## Risks
 

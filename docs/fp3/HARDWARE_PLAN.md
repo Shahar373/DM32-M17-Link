@@ -46,6 +46,7 @@
 | C1 | One 10 s HD call, strong | right callsign, clear speech, `hd.bad=0`, no late frame or underrun |
 | C2 | HD DATA at each rate, strong: text, Hebrew text, position, telemetry | in the messenger once each, correct |
 | C3 | Level down in 1 dB steps; the same cable feeds the RSP1B and `m17link_sdr --hd` | both curves recorded; the radio within 2 dB of [the simulation](data/hd_data_firmware.json). Levels are relative |
+| C1b | End 20 HD calls with the signal removed; read the modem's dropped-block counters before and after | no block dropped (known issue K8) |
 | C4 | M17, HD voice, data, packet, voice in a row; change the channel in the middle | everything received, no noise between |
 | C5 | A file cut off at half, sent again within 120 s | finished by the second attempt on the computer |
 | C6 | Radio A on the Gateway (`source = "dm32"`, Telegram off) while it receives 30 long objects | no gap in the raw numbers; M17 events still arrive |
