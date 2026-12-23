@@ -7,9 +7,14 @@
  *
  * One modem runs through a whole stream of transmissions, as in a radio that stays on a channel.
  *
- *   softmodem_sweep KIND CN0 CFO IDLE_MS IDLE_KIND TRANSMISSIONS SEED [-v]
+ *   softmodem_sweep KIND CN0 CFO IDLE_MS IDLE_KIND TRANSMISSIONS SEED [-v] [-a] [-t]
  *     KIND voice | fade (voice, 300 ms of it gone) | packet | none      CN0 dB-Hz      CFO Hz      IDLE_MS mean, 0.5 to 1.5 times that before each transmission
  *     IDLE_KIND noise | carrier (unmodulated, 200 to 1200 Hz off) | fm (an analog FM voice signal, slightly off)
+ *     -a: the tuning error changes its sign after every transmission      -t: a line for each transmission first (tools/modem/offset_study.py):
+ *       [frames right, frames wrong (bit = frame number), modem locked, its offset, its average (both in Hz) before it starts;
+ *       the sync that found it: ms after the start, id, offset, average;
+ *       the first time after that the lock ended in the call for want of syncs: ms, how often]
+ *     -w FILE: keep the 8 kHz samples      -r FILE: take them from there instead of computing them (the other arguments as they were)
  * One JSON line. A transmission is "lost" when nothing of it arrived. "wild" is the modem's offset beyond what its own search accepts. */
 #include <math.h>
 #include <stdbool.h>
@@ -40,10 +45,10 @@ static uint32_t rnd(void)
 	return (uint32_t)((z ^ (z >> 31)) >> 16);
 }
 static float uni(void) { return ((float)(rnd() >> 8) + 0.5f) / 16777216.0f; }
+static float keep;
+static bool have;
 static float gauss(void)
 {
-	static float keep;
-	static bool have;
 	float u, v, s;
 
 	if (have) {
@@ -76,7 +81,11 @@ static struct {
 
 static uint8_t sent[VOICE_FRAMES + 1][16], pkt[PACKET_BYTES];
 static unsigned got_right, got_wrong, pkt_right, pkt_wrong, false_events;
+static uint32_t mask_right, mask_wrong;	/* of this transmission's voice frames; a wrong frame number is bit 31 */
 static bool on_air;			/* a transmission or its tail is in the chain */
+static unsigned air_ms, found_ms, found_id;	/* its first sync at or after the link setup's */
+static double found_off, found_avg;
+static unsigned end_ms, ends;		/* the lock ran out: no sync was accepted for 90 ms */
 
 static void on_voice(const uint8_t *v, uint16_t fn, int errs, bool lich, void *ctx)
 {
@@ -89,10 +98,13 @@ static void on_voice(const uint8_t *v, uint16_t fn, int errs, bool lich, void *c
 		false_events++;
 	else if (fn == VOICE_FRAMES)
 		return;			/* the closing frame carries no voice */
-	else if (fn < VOICE_FRAMES && !memcmp(v, sent[fn], 16))
+	else if (fn < VOICE_FRAMES && !memcmp(v, sent[fn], 16)) {
 		got_right++;
-	else
+		mask_right |= 1u << fn;
+	} else {
 		got_wrong++;
+		mask_wrong |= 1u << (fn < VOICE_FRAMES ? fn : 31);
+	}
 }
 static void on_packet(const uint8_t *d, uint16_t n, void *ctx)
 {
@@ -106,6 +118,9 @@ static void on_packet(const uint8_t *d, uint16_t n, void *ctx)
 }
 static void chunk(const air_chunk_t *c, void *ctx) { air_framer_rx(ctx, c); }
 
+static double off_hz(void) { return r.modem.off / 4096.0 * DEV; }
+static double avg_hz(void) { return r.modem.dc / 1024 / 5.8; }
+
 static void modem_in(int16_t x)
 {
 	static int16_t buf[80];
@@ -115,7 +130,20 @@ static void modem_in(int16_t x)
 	if (n < 80)
 		return;
 	n = 0;
+
+	uint16_t since = r.modem.since_sync;
+	bool locked = r.modem.locked;
+
 	air_softmodem_rx(&r.modem, buf, 80, r.t_us);	/* 10 ms, as the tap's buffer halves */
+	air_ms += on_air ? 10 : 0;
+	if (on_air && !found_ms && air_ms >= 40 && r.modem.since_sync < since) {
+		found_ms = air_ms;
+		found_id = r.modem.sync_wait_id;
+		found_off = off_hz();
+		found_avg = avg_hz();
+	} else if (on_air && found_ms && locked && !r.modem.locked && r.modem.since_sync > 2 * M17_FRAME_SYMS) {
+		end_ms = ends++ ? end_ms : air_ms;
+	}
 	r.t_us += 10000;
 	bool wild = r.modem.off > OFF_LIMIT || r.modem.off < -OFF_LIMIT;
 
@@ -143,6 +171,16 @@ static void lowpass(float *h, int n, float fc)
 		h[i] /= sum;
 }
 
+/* The samples kept for the next receiver, and with them the random numbers' state behind each stretch */
+static FILE *tap_out, *tap_in;
+static void stretch(void)
+{
+	if (tap_out && fwrite(&rs, sizeof rs, 1, tap_out) + fwrite(&keep, sizeof keep, 1, tap_out) + fwrite(&have, sizeof have, 1, tap_out) != 3)
+		exit(4);
+	if (tap_in && fread(&rs, sizeof rs, 1, tap_in) + fread(&keep, sizeof keep, 1, tap_in) + fread(&have, sizeof have, 1, tap_in) != 3)
+		exit(4);
+}
+
 static float sigma, phase_hz;
 /* One 48 kHz sample: amplitude (0: no signal) and frequency in */
 static void sample(float amp, float hz)
@@ -150,6 +188,17 @@ static void sample(float amp, float hz)
 	static float zi[2 * CH_N], zq[2 * CH_N], f[2 * TAP_N], li, lq;
 	static unsigned at, fat, dec;
 	static double ph;
+	int16_t out;
+
+	if (tap_in) {
+		if (++dec < 6)
+			return;
+		dec = 0;
+		if (fread(&out, sizeof out, 1, tap_in) != 1)
+			exit(4);
+		modem_in(out);
+		return;
+	}
 
 	ph += 2 * M_PI * (double)(hz + phase_hz) / FS;
 	if (ph > M_PI)
@@ -179,7 +228,10 @@ static void sample(float amp, float hz)
 	for (unsigned k = 0; k < TAP_N; k++)
 		y += tap[k] * f[fat + k];
 	y *= 5.8f;			/* counts per Hz */
-	modem_in((int16_t)(y > 32767 ? 32767 : y < -32768 ? -32768 : y));
+	out = (int16_t)(y > 32767 ? 32767 : y < -32768 ? -32768 : y);
+	if (tap_out && fwrite(&out, sizeof out, 1, tap_out) != 1)
+		exit(4);
+	modem_in(out);
 }
 
 /* ---- the transmission ---- */
@@ -276,8 +328,17 @@ int main(int argc, char **argv)
 		return 2;
 	const char *kind = argv[1];
 	unsigned mean = (unsigned)atoi(argv[4]) * (FS / 1000), n = (unsigned)atoi(argv[6]), lost = 0, lost_wild = 0;
-	bool verbose = argc > 8, none = *kind == 'n', packet = *kind == 'p';
+	bool verbose = false, alternate = false, trace = false, none = *kind == 'n', packet = *kind == 'p';
 
+	for (int i = 8; i < argc; i++) {
+		verbose |= !strcmp(argv[i], "-v");
+		alternate |= !strcmp(argv[i], "-a");
+		trace |= !strcmp(argv[i], "-t");
+		if (!strcmp(argv[i], "-w") && i + 1 < argc)
+			tap_out = fopen(argv[++i], "wb");
+		else if (!strcmp(argv[i], "-r") && i + 1 < argc)
+			tap_in = fopen(argv[++i], "rb");
+	}
 	rs = strtoull(argv[7], NULL, 0) * 0x1000003u;
 	sigma = sqrtf(FS / powf(10, (float)atof(argv[2]) / 10) / 2);
 	phase_hz = (float)atof(argv[3]);
@@ -291,16 +352,28 @@ int main(int argc, char **argv)
 		return 3;
 	for (unsigned i = 0; i < n; i++) {
 		idle(argv[5], mean / 2 + (unsigned)((float)mean * uni()));
+		stretch();
 		if (none)
 			continue;
 		unsigned k = encode(packet, syms, sizeof syms), before = got_right + pkt_right;
-		bool wild = r.was_wild;
+		bool wild = r.was_wild, locked = r.modem.locked;
+		double off = off_hz(), avg = avg_hz();
+
+		if (alternate && i)
+			phase_hz = -phase_hz;
+		mask_right = mask_wrong = 0;
+		air_ms = found_ms = found_id = end_ms = ends = 0;
+		found_off = found_avg = 0;
 
 		on_air = true;
 		transmit(syms, k, *kind == 'f');
 		for (unsigned t = 0; t < FS / 20; t++)
 			sample(0, 0);
+		stretch();
 		on_air = false;
+		if (trace)
+			printf("[%u,%u,%d,%.0f,%.0f,%u,%u,%.0f,%.0f,%u,%u]\n", (unsigned)(packet ? got_right + pkt_right - before : mask_right),
+			       (unsigned)mask_wrong, locked, off, avg, found_ms, found_id, found_off, found_avg, end_ms, ends);
 		if (got_right + pkt_right == before) {
 			lost++;
 			lost_wild += wild || r.was_wild;

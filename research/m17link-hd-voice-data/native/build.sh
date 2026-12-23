@@ -1,13 +1,13 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Host builds of the C port (nothing here is flashed or committed): _work/native/
+# Host builds of the C port (nothing here is flashed or committed): _work/native/, or $HD_NATIVE_OUT
 #   libhd.so       the portable HD receiver (firmware/rf_tree/core/m17hd) + the host-only burst builder. Needs only cc
 #   hd_san         the same under ASan and UBSan with a fuzz loop
 #   libhdpipe.so   the radio's own receive chain around it: RadioFoundry's soft modem and framer, M17's receiver, the
 #                  HD glue, the IMBE codec. Needs the prepared tree (firmware/scripts/build_profiles.sh --prepare)
 set -eu
 N=$(cd "$(dirname "$0")" && pwd); H=$(cd "$N/.." && pwd); ROOT=$(cd "$H/../.." && pwd)
-HD=$ROOT/firmware/rf_tree/core/m17hd; T=${M17LINK_FW_TREE:-$ROOT/firmware/_work/pr}; O=$H/_work/native; mkdir -p "$O"
+HD=$ROOT/firmware/rf_tree/core/m17hd; T=${M17LINK_FW_TREE:-$ROOT/firmware/_work/pr}; O=${HD_NATIVE_OUT:-$H/_work/native}; mkdir -p "$O"
 W="-std=gnu11 -Wall -Wextra -Werror"
 cc -O2 $W -shared -fPIC -I"$N/portable" -I"$HD" -o "$O/libhd.so" "$HD/m17hd_code.c" "$HD/m17hd_rx.c" "$N/hd_tx.c" "$N/hd_host.c"
 cc -O1 -g $W -fsanitize=address,undefined -fno-sanitize-recover=all -I"$N/portable" -I"$HD" -o "$O/hd_san" \

@@ -50,14 +50,15 @@ def build(work: pathlib.Path) -> dict[str, pathlib.Path]:
                    env={**os.environ, "GIT_CEILING_DIRECTORIES": str(work.parent)})
     if old.read_text() == new.read_text():
         raise SystemExit("overlay 1703 is not in the prepared tree")
+    return {name: compile_(modem, work / name) for name, modem in (("before", old), ("after", new))}
+
+
+def compile_(modem: pathlib.Path, exe: pathlib.Path) -> pathlib.Path:
     core = TREE / "core"
-    exe = {}
-    for name, modem in (("before", old), ("after", new)):
-        exe[name] = work / name
-        subprocess.run([os.environ.get("CC", "cc"), "-std=gnu11", "-O2", "-Wall", "-Wextra", "-DCONFIG_M17=1",
-                        "-DCONFIG_M17_PACKET=1", "-DCONFIG_M17_VOICE=1", f"-I{core}", f"-I{core}/air", f"-I{TREE}/hal",
-                        f"-I{TREE}/drivers", "-o", str(exe[name]), str(ROOT / "tools/modem/softmodem_sweep.c"), str(modem),
-                        *(str(core / s) for s in SOURCES), "-lm"], check=True)
+    subprocess.run([os.environ.get("CC", "cc"), "-std=gnu11", "-O2", "-Wall", "-Wextra", "-DCONFIG_M17=1",
+                    "-DCONFIG_M17_PACKET=1", "-DCONFIG_M17_VOICE=1", f"-I{core}", f"-I{core}/air", f"-I{TREE}/hal",
+                    f"-I{TREE}/drivers", "-o", str(exe), str(ROOT / "tools/modem/softmodem_sweep.c"), str(modem),
+                    *(str(core / s) for s in SOURCES), "-lm"], check=True)
     return exe
 
 
