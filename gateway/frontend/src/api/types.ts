@@ -30,6 +30,7 @@ export interface HdTransfer {
   id: number; object_id: number; peer: string; kind: string; title?: string; bytes: number; mcs: number; state: string; reason: string; blocked: string; final: boolean;
   frames: number; confirmed: number; bytes_confirmed: number; percent: number; block: number; blocks: number; rate_bps: number; air_s: number;
   can_resume: boolean; can_send_again: boolean; created: number; updated: number; bursts?: number; repeats?: number;
+  stage?: string; missing?: number[]; eta_s?: number | null;
 }
 export interface HdReceived {
   id: number; object_id: number; from: string; kind: string; bytes: number; created: number; received: number; copies: number;
@@ -37,9 +38,22 @@ export interface HdReceived {
     fix_time?: number | null; position_source?: string; battery_pct?: number | null; battery_mv?: number | null; satellites?: number | null;
     rssi_dbm?: number | null; gps?: string | null; uptime_s?: number | null };
 }
+export interface LiveCall { id: number; path: string; src: string; dst: string; codec: string; simulated: boolean; at: number; problem: string; seconds?: number }
+export interface AudioInfo {
+  live: { listeners: number; calls: LiveCall[]; stats: Record<string, number> };
+  ptt: { available: boolean; reason: string; codecs: string[]; max_seconds: number; active: { dst: string; by: string } | null; stats: Record<string, number>; simulated: boolean };
+}
+export interface ProtocolRow { id: string; rx: { state: string; why: string }; tx: { state: string; why: string } }
+interface Path4 { heard: number; delivered: number; duplicates: number; only_here: number }
+export interface Receivers {
+  primary: { path: string; state: string; receive_only: boolean; released: boolean; counters: Record<string, number> };
+  monitor: { state: string; released: boolean; last_error: string; health?: { counters?: Record<string, number> } } | null;
+  diversity: { dm32: Path4; rsp1b: Path4; both: number; voice_choice: Record<string, number>; waiting: number } | null;
+}
 export interface HdData {
   info: { stage: string; source: string; simulated: boolean; enabled: boolean; running: boolean; reason: string; max_file_bytes: number;
-    max_voice_s: number; voice_codecs: Record<string, boolean> };
+    max_voice_s: number; voice_codecs: Record<string, boolean>; tx: { possible: boolean; problem: string; locked: boolean };
+    stored_bytes: number; max_store_bytes: number };
   me?: string; partner?: string; link?: string; links?: string[]; receive_only?: boolean; receipts?: boolean;
   transfers: HdTransfer[]; received: HdReceived[];
   receiving?: { peer: string; bytes: number; held: number; percent: number; age_s: number }[];
@@ -116,6 +130,7 @@ export interface Station {
 
 export interface VoiceItem {
   id: string; direction: 'in' | 'out'; station_id: string; origin: string; state: MsgState; created_at: number;
+  codec?: string | null; protocol?: string; dst?: string | null; receiver?: string | null;
   updated_at: number; expires_at: number | null; duration_s: number | null; codec_mode: number | null;
   frames?: number; peaks: number[]; author: string; held: boolean; error: string; simulated: boolean;
   attempts?: number; has_audio: boolean; tg_chat_id?: number | null;
@@ -127,7 +142,7 @@ export interface DataOnlyItem { ref: string; direction: 'in' | 'out'; peer: stri
   simulated: boolean; ack: 'pending' | 'received' | 'missing' | 'rejected' | 'none'; route: Record<string, unknown> }
 export interface DataOnlyList { info: { stage: string; transport: boolean; note: string; can_simulate: boolean; max_bytes: number;
   states: string[]; levels: string[] }; items: DataOnlyItem[] }
-export interface VoiceInfo { engine?: { requested: string; active: string; note: string }; codec2: boolean; codec2_problem?: string; ffmpeg: boolean; mode: number; max_seconds: number;
+export interface VoiceInfo { imbe?: boolean; imbe_problem?: string; engine?: { requested: string; active: string; note: string }; codec2: boolean; codec2_problem?: string; ffmpeg: boolean; mode: number; max_seconds: number;
   ttl_s?: number }
 
 export interface Capabilities { [k: string]: boolean | number[] | undefined; simulated?: boolean }
@@ -164,7 +179,7 @@ export interface Telegram {
     last_error?: string; bot?: string; outbox?: Record<string, number>; counters?: Record<string, number> };
   config: { enabled: boolean; mode: string; token_configured: boolean; allowed_users: number[]; admin_users: number[];
     routes: { chat_id: number; station: string; forward_text: boolean; forward_voice: boolean;
-      forward_location: boolean; stations: string[] }[]; rate_limit_per_min: number; status_notifications: boolean };
+      forward_location: boolean; forward_files?: boolean; forward_telemetry?: boolean; send_stations?: string[]; stations: string[] }[]; rate_limit_per_min: number; status_notifications: boolean };
   live_location: { enabled: boolean; counters: Record<string, number>; live: number } | null;
   live_entries: LiveEntry[]; outbox: OutboxItem[];
 }
@@ -203,7 +218,7 @@ export interface Readiness {
   tx: { enabled: boolean; ready: boolean; why: string };
 }
 
-export interface Diagnostics {
+export interface Diagnostics { receivers?: Receivers; audio: AudioInfo; hddata?: Record<string, unknown>;
   events: EventRow[]; radio: RadioHealth; scheduler: Scheduler; messages: Record<string, number>;
   voice: Record<string, number>; location: Record<string, number>; telegram: Record<string, unknown> | null;
   bus: { published: number; subscribers: number }; database: { schema: number; size_mb: number;

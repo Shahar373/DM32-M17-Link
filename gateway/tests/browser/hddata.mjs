@@ -54,13 +54,14 @@ try {
   await row(p, 'DELIVERED').waitFor();
   await p.getByTestId('hd-object').first().getByText('שלום').waitFor();                          // the partner's reply
   const codecs = (await apiCall(b.base, 'GET', '/hddata')).info.voice_codecs;
+  let delivered = 1;
   for (const c of ['imbe_4400', 'opus_8000']) {
     if (!codecs[c]) { console.log(`skipped: ${c} is not installed`); continue; }
     await p.getByRole('radio', { name: 'Voice' }).click();
     await p.getByTestId('hd-codec').selectOption(c);
     await p.getByTestId('hd-voice-file').setInputFiles({ name: 'a.wav', mimeType: 'audio/wav', buffer: wav(2) });
     await p.getByTestId('hd-send-voice').click();
-    await p.waitForFunction((n) => document.querySelectorAll('[data-testid="hd-transfer"] [data-state="DELIVERED"]').length === n, c === 'imbe_4400' ? 2 : 3, { timeout: 30000 }).catch((e) => { throw new Error(`${c}: ${e.message}`); });
+    await p.waitForFunction((n) => document.querySelectorAll('[data-testid="hd-transfer"] [data-state="DELIVERED"]').length === n, ++delivered, { timeout: 30000 }).catch((e) => { throw new Error(`${c}: ${e.message}`); });
   }
   for (const k of ['position', 'telemetry', 'file', ...(codecs.imbe_4400 ? ['voice_imbe'] : []), ...(codecs.opus_8000 ? ['voice_opus'] : [])]) {
     const n = await p.getByTestId('hd-object').count();

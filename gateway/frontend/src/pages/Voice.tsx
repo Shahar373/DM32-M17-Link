@@ -11,6 +11,7 @@ import { ActionButton, Card, Chip, Empty, ErrorNote, Ltr, PageHeader, Segmented,
 import { StateChip, OriginBadge } from '../components/StateChip';
 import { Waveform } from '../components/charts';
 import { Icon } from '../components/Icon';
+import { CODEC, ListenCard, PttCard } from '../components/LiveAudio';
 import { ErrorLine } from './Messages';
 import { cls, fmtAgo, fmtClock, fmtDateTime } from '../lib/format';
 
@@ -55,6 +56,7 @@ export default function Voice() {
 
       <div className="grid gap-3 lg:grid-cols-3">
         <div className="space-y-3 lg:col-span-2">
+          <ListenCard />
           <Card title={t('voice.messages')} actions={<>
             {callers.length > 1 && (
               <select className="input w-auto py-0.5 text-xs" value={who} onChange={(e) => setWho(e.target.value)} aria-label={t('st.callsign')} dir="ltr" data-testid="voice-filter">
@@ -74,6 +76,7 @@ export default function Voice() {
           </Card>
         </div>
         <div className="space-y-3">
+          {!rxOnly && <PttCard />}
           {!rxOnly && <Recorder info={info} onSent={v.reload} />}
           {!rxOnly && <Card title={t('voice.queue')}>
             {queue.length === 0 ? <Empty>{t('voice.queueEmpty')}</Empty> : (
@@ -92,6 +95,7 @@ export default function Voice() {
             {info ? (
               <dl className="kv" data-testid="voice-info">
                 <dt>Codec 2</dt><dd>{info.codec2 ? <Chip tone="ok">{t('c.available')}</Chip> : <Chip tone="bad" title={info.codec2_problem}>{t('c.unavailable')}</Chip>}</dd>
+                {info.imbe != null && <><dt>IMBE (HD LIVE)</dt><dd data-testid="voice-imbe">{info.imbe ? <Chip tone="ok">{t('c.available')}</Chip> : <Chip tone="warn" title={info.imbe_problem}>{t('c.unavailable')}</Chip>}</dd></>}
                 <dt>ffmpeg</dt><dd>{info.ffmpeg ? <Chip tone="ok">{t('c.available')}</Chip> : <Chip tone="bad">{t('c.unavailable')}</Chip>}</dd>
                 {info.engine && <><dt>{t('voice.engine')}</dt><dd data-testid="voice-engine"><Ltr>{info.engine.active}</Ltr>{info.engine.requested !== info.engine.active && <span className="ms-1 text-warn"><bdi>{info.engine.note}</bdi></span>}</dd></>}
                 <dt>{t('voice.mode')}</dt><dd><Ltr>Codec 2 {info.mode}</Ltr></dd>
@@ -116,15 +120,18 @@ function VoiceRow({ item, playing, progress, onPlay, onChanged, rxOnly }: { item
     <li className="px-3 py-2" data-testid="voice-item" data-id={item.id} data-state={item.state}>
       <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
         <Ltr className="font-mono text-[13px] font-semibold">{item.station_id}</Ltr>
+        {item.protocol === 'hd_live' && <Chip tone="accent">HD LIVE</Chip>}
         <OriginBadge origin={item.origin} />
         <StateChip state={item.state} held={item.held} />
+        {item.dst && <span className="text-[11px] text-muted"><Ltr>→ {item.dst}</Ltr></span>}
+        {item.codec && <span className="text-[11px] text-faint" data-testid="voice-codec"><Ltr>{CODEC[item.codec] ?? item.codec}</Ltr></span>}
         {item.simulated && <Chip tone="sim">{t('sim.short')}</Chip>}
         {fromTg && <span className="text-[11px] text-info">{t('voice.fromTelegram')}</span>}
         <span className="ms-auto text-[11px] text-faint">{fmtDateTime(item.created_at, locale)} · {fmtAgo(item.created_at, t)}</span>
       </div>
       <div className="mt-1.5 flex items-center gap-2.5">
         <button className={cls('btn h-8 w-8 shrink-0 rounded-full p-0', playing && 'btn-primary')} disabled={!item.has_audio}
-          onClick={() => onPlay()} aria-label={playing ? t('voice.pause') : t('voice.play')} title={item.has_audio ? undefined : t('voice.noAudio')} data-testid="voice-play">
+          onClick={() => onPlay()} aria-label={playing ? t('voice.pause') : t('voice.play')} title={item.has_audio ? undefined : t(item.protocol === 'hd_live' ? 'voice.needImbe' : 'voice.noAudio')} data-testid="voice-play">
           <Icon name={playing ? 'pause' : 'play'} size={14} />
         </button>
         <div className="min-w-0 flex-1">
@@ -237,7 +244,7 @@ function Recorder({ info, onSent }: { info?: VoiceInfo; onSent: () => void }) {
       <div className="space-y-2.5" data-testid="recorder">
         <label className="block space-y-0.5">
           <span className="label">{t('voice.to')}</span>
-          <select className="input font-mono" value={station} onChange={(e) => setStation(e.target.value)} dir="ltr" data-testid="voice-station" disabled={!isAdmin}>
+          <select className={cls('input', station && 'font-mono')} value={station} onChange={(e) => setStation(e.target.value)} dir={station ? 'ltr' : undefined} data-testid="voice-station" disabled={!isAdmin}>
             <option value="">{t('voice.chooseStation')}</option>
             {known.map((s) => <option key={s.id} value={s.id}>{s.callsign}{s.display_name ? ` — ${s.display_name}` : ''}</option>)}
             <option value="@ALL">@ALL</option>

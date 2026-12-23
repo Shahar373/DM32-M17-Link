@@ -129,8 +129,8 @@ class SimulatorBackend(RadioBackend):
 
     async def _play(self, f: RxFrame) -> None:
         """The call as listeners hear it: in real time."""
-        n = 16 if f.voice_mode == 3200 else 8
-        self.live_rx("start", src=f.src, dst=f.dst, codec=f"codec2_{f.voice_mode}", simulated=True)
+        n = {3200: 16, 1600: 8, 4400: 22}[f.voice_mode]
+        self.live_rx("start", src=f.src, dst=f.dst, codec=f.voice_codec if f.voice_mode == 4400 else f"codec2_{f.voice_mode}", simulated=True)
         t = time.monotonic()
         for i in range(0, len(f.voice_frames), n):
             self._busy_until = time.time() + .3
@@ -146,13 +146,13 @@ class SimulatorBackend(RadioBackend):
 
     async def inject(self, f: RxFrame) -> None:
         """Deliver one simulated reception (through the modem when configured)."""
-        if f.kind == "voice" and f.voice_codec == "codec2" and f.voice_frames and self.live_wanted() and self.state != "tx" \
+        if f.kind == "voice" and f.voice_codec and f.voice_frames and self.live_wanted() and self.state != "tx" \
                 and not (self._playing and not self._playing.done()):
             self._playing = asyncio.create_task(self._play(f), name="sim-live")
         if self.state == "tx":
             return                                         # half duplex: our receiver is blanked while we transmit
         self._busy_until = time.time() + 0.2
-        if self._modem and f.kind in ("text", "voice") and (f.text or f.voice_frames):
+        if self._modem and f.kind in ("text", "voice") and f.voice_mode != 4400 and (f.text or f.voice_frames):
             z = (self._mod.text_iq(f.src, f.dst, f.text, 0.3) if f.kind == "text"
                  else self._mod.voice_iq(f.src, f.dst, f.voice_frames, f.voice_mode or 3200, 0.3))
             pad = np.zeros(40000, np.complex64)

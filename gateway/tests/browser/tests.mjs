@@ -1175,10 +1175,15 @@ test('control center, receive-only backend (synthetic source): says RX only, off
 
 // ---------------------------------------------------------------------------------------------------------------
 const only = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
+// SHARD=i/n runs one of n parts that together are the whole suite. Tests on the shared backend keep their order in part 1;
+// the others start a backend of their own and are dealt out to the remaining parts
+const [part, parts] = (process.env.SHARD ?? '1/1').split('/').map(Number);
+let dealt = 0;
+const mine = tests.filter((t) => parts === 1 || (/\bBASE\b/.test(t.fn.toString()) ? 1 : 2 + dealt++ % (parts - 1)) === part);
 browser = await chromium.launch();
 let pass = 0, fail = 0;
 const started = Date.now();
-for (const t of tests) {
+for (const t of mine) {
   if (only && !only.test(t.name)) continue;
   const t0 = Date.now();
   try {

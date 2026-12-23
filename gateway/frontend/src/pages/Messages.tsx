@@ -3,7 +3,7 @@
 // receipt)", never "delivered". Every message text is rendered with dir="auto" and unicode-bidi: plaintext.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, requestId } from '../api/client';
+import { API, api, requestId } from '../api/client';
 import { useResource, useTick , useLive } from '../api/live';
 import type { Conversation, Message, SettingsResp } from '../api/types';
 import { usePrefs } from '../lib/prefs';
@@ -35,12 +35,15 @@ export default function Messages() {
   if (dirF) params.set('direction', dirF);
   if (stateF) params.set('state', stateF);
   if (originF) params.set('origin', originF);
+  const exp = new URLSearchParams(params);
+  if (station && !filtering) exp.set('station', station);
   params.set('limit', '200');
   const search = useResource<Message[]>(filtering ? `/messages?${params}` : null, { events: ['message.'], debounce: 500 });
 
   return (
     <div className="flex h-[calc(100dvh-9.5rem)] min-h-[420px] flex-col md:h-[calc(100dvh-5.75rem)]">
-      <PageHeader title={t('nav.messages')} sub={t('msg.sub')} />
+      <PageHeader title={t('nav.messages')} sub={t('msg.sub')} actions={<span className="flex items-center gap-1.5" title={t('msg.exportHint')}><Icon name="download" size={14} className="text-faint" /><span className="hidden text-xs text-faint sm:inline">{t('msg.export')}</span>
+        {['csv', 'json', 'txt'].map((f) => <a key={f} className="btn btn-sm uppercase" href={`${API}/messages/export?${exp}&format=${f}`} download aria-label={`${t('msg.export')} ${f}`} data-testid={`msg-export-${f}`}><Ltr>{f}</Ltr></a>)}</span>} />
       <div className="flex min-h-0 flex-1 gap-3">
         <aside className={cls('card flex min-h-0 w-full flex-col md:w-80 md:shrink-0', station && 'hidden md:flex')} data-testid="conversations">
           <div className="space-y-2 border-b border-line p-2">

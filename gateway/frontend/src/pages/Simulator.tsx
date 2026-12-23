@@ -68,6 +68,7 @@ export default function Simulator() {
                   <input className="input w-14 py-1 text-xs" dir="ltr" inputMode="decimal" value={secs} onChange={(e) => setSecs(e.target.value)} aria-label={t('sim.seconds')} />
                   <span className="text-[11px] text-faint">s</span>
                 </span>
+                <ActionButton className="btn-sm" onClick={() => act('hd_live', { station: cs, value: Number(secs) || 3 })} data-testid="sim-act-hdlive">{t('sim.aHdLive')}</ActionButton>
                 <ActionButton className="btn-sm" onClick={() => act('position', { station: cs })}>{t('sim.aPosition')}</ActionButton>
                 <ActionButton className="btn-sm" onClick={() => act('duplicate', { station: cs, text: text || undefined })}>{t('sim.aDuplicate')}</ActionButton>
                 <ActionButton className="btn-sm" onClick={() => act('invalid', { station: cs })}>{t('sim.aInvalid')}</ActionButton>

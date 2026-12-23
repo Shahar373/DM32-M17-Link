@@ -12,6 +12,8 @@ import { Sparkline } from '../components/charts';
 import { Icon } from '../components/Icon';
 import { AutonomyCard } from '../components/Autonomy';
 import { ChannelActivityCard, TimingCard } from '../components/RadioDiagnostics';
+import { ReceiversCard } from '../components/Receivers';
+import { ProtocolsCard } from '../components/Protocols';
 import { Dm32Card } from '../components/Dm32Card';
 import { fmtAgo, fmtClock, fmtDbm, fmtFreq, fmtTime, fmtDb, cls } from '../lib/format';
 import type { Key } from '../i18n/en';
@@ -108,6 +110,7 @@ export default function Radio() {
 
           <div className="grid gap-3 lg:grid-cols-2">
             <Dm32Card />
+            <ReceiversCard />
             <ChannelActivityCard d={d} />
             <TimingCard d={d} />
           </div>
@@ -140,6 +143,8 @@ export default function Radio() {
               {d.health.modem && <details className="mt-2 text-xs"><summary className="cursor-pointer text-muted">{t('radio.modem')}</summary><pre className="mt-1 overflow-x-auto text-[11px] text-muted" dir="ltr">{JSON.stringify(d.health.modem, null, 1)}</pre></details>}
             </Card>
           </div>
+
+          <ProtocolsCard />
 
           <Card title={t('radio.scheduler')} bodyClass="space-y-3">
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">

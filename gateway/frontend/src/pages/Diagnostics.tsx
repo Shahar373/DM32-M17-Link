@@ -24,6 +24,7 @@ export default function Diagnostics() {
   const { t, locale } = usePrefs();
   const [level, setLevel] = useState('');
   const [kind, setKind] = useState('');
+  const [noLoc, setNoLoc] = useState(true);
   const qs = new URLSearchParams();
   if (level) qs.set('level', level);
   if (kind) qs.set('kind', kind);
@@ -40,7 +41,8 @@ export default function Diagnostics() {
   return (
     <div className="space-y-3">
       <PageHeader title={t('nav.diagnostics')} sub={t('diag.sub')}
-        actions={<><Link className="btn btn-sm" to="/telemetry">{t('td.title')}</Link><a className="btn btn-sm" href={`${API}/diagnostics/export`} download data-testid="diag-export"><Icon name="download" size={14} />{t('diag.export')}</a></>} />
+        actions={<><Link className="btn btn-sm" to="/telemetry">{t('td.title')}</Link><label className="flex items-center gap-1.5 text-xs text-muted"><input type="checkbox" checked={noLoc} onChange={(e) => setNoLoc(e.target.checked)} data-testid="diag-noloc" />{t('diag.noLocation')}</label>
+          <a className="btn btn-sm" href={`${API}/diagnostics/export?location=${noLoc ? 'remove' : 'keep'}`} download data-testid="diag-export"><Icon name="download" size={14} />{t('diag.export')}</a></>} />
       <ErrorNote error={d.error} />
 
       <div className="grid gap-3 lg:grid-cols-2">
@@ -74,6 +76,16 @@ export default function Diagnostics() {
               db_schema: d.data.database.schema, db_mb: d.data.database.size_mb, db_recovered_from: d.data.database.recovered_from,
               clean_stop: d.data.recovery.previous_clean_stop }} />
           </Card>
+        </div>
+      )}
+
+      {d.data?.receivers && (
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4" data-testid="diag-links">
+          <Card title={<>{t('rcv.primary')} · <Ltr>{d.data.receivers.primary.path}</Ltr></>}><Flat obj={{ state: d.data.receivers.primary.state, ...d.data.receivers.primary.counters }} /></Card>
+          {d.data.receivers.monitor && <Card title={<>{t('rcv.monitor')} · <Ltr>RSP1B</Ltr></>}>
+            <Flat obj={{ state: d.data.receivers.monitor.state, last_error: d.data.receivers.monitor.last_error || null, ...d.data.receivers.monitor.health?.counters }} /></Card>}
+          <Card title={t('nav.hddata')}><Flat obj={d.data.hddata} />{!!d.data.hddata?.transfers && <div className="mt-2 border-t border-line pt-2"><Flat obj={d.data.hddata.transfers as Record<string, unknown>} /></div>}</Card>
+          <Card title={t('la.title')}><Flat obj={{ listeners: d.data.audio.live.listeners, ...d.data.audio.live.stats }} /><div className="mt-2 border-t border-line pt-2"><Flat obj={d.data.audio.ptt.stats} /></div></Card>
         </div>
       )}
 

@@ -846,6 +846,7 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
                                   "location": gw.location.counters,
                                   "telegram": gw.telegram.health() if gw.telegram else None})
             put("recovery.json", gw.recovery)
+            put("protocols.json", await protocols())
             put("receivers.json", await receivers())
             put("audio.json", await audio_info())
             put("hddata.json", gw.hddata.diagnostics())
@@ -1032,6 +1033,12 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
             raise HTTPException(409, {"error": "no_rsp1b", "detail": "this configuration uses no RSP1B"})
         return await (gw.release_sdr if action == "release" else gw.reclaim_sdr)(u["name"])
 
+    @app.get("/api/v1/protocols")
+    async def protocols(u=Depends(viewer)):
+        """What can be received and sent here, for each of the five protocols, and why not."""
+        from ..core.protocols import table
+        return {"items": table(gw), "hd_live_codec": gw.voice.info()["imbe"]}
+
     @app.get("/api/v1/radio/receivers")
     async def receivers(u=Depends(viewer)):
         """Every receiver on its own, and what was heard by both."""
@@ -1164,6 +1171,26 @@ def _maps(cfg):
         return None
 
 
+def _sim_hd_live(cs: str, now: float, seconds: float):
+    """SIMULATION: an HD LIVE call made here from a synthetic tone. Needs the IMBE codec: nothing else is sent in its place."""
+    import numpy as np
+
+    from ..radio.base import RxFrame
+    try:
+        from m17link_hd import voice
+        n = int(seconds * 8000) // 320 * 320
+        t = np.arange(n) / 8000
+        pcm = (6000 * np.sin(2 * np.pi * 180 * t) * (.6 + .4 * np.sin(2 * np.pi * 3 * t))).astype(np.int16)
+        frames = b"".join(voice.encode(pcm, "imbe_4400", synthetic=True).frames)
+    except (ImportError, RuntimeError) as e:                       # CodecUnavailable is a RuntimeError
+        raise HTTPException(503, {"error": "codec_unavailable", "detail": str(e)}) from None
+    frames = frames[:len(frames) // 22 * 22]
+    k = len(frames) // 22
+    return RxFrame("voice", cs, "@ALL", voice_frames=frames, voice_mode=4400, voice_codec="imbe_4400", rx_time=now, simulated=True, raw_id=f"simhd:{time.time_ns()}",
+                   voice_rx={"frames_span": k, "frames_ok": k, "frames_untrusted": 0, "frames_missing": 0, "frames_lead_missing": 0, "duplicates": 0, "out_of_order": 0,
+                             "eos_seen": True, "tail_unknown": False, "end_reason": "eos", "source": "simulator", "lost_at": []})
+
+
 async def _sim(gw, b, body: SimAction) -> dict:
     w = b.world
     now = time.time()
@@ -1176,6 +1203,8 @@ async def _sim(gw, b, body: SimAction) -> dict:
         await b.inject(w.text_frame(cs, now, body.text))
     elif a == "voice":
         await b.inject(w.voice_frame(cs, now, body.value or 3.0))
+    elif a == "hd_live":
+        await b.inject(await asyncio.to_thread(_sim_hd_live, cs, now, min(20.0, body.value or 3.0)))
     elif a == "position":
         await b.inject(w.position_frame(cs, now))
     elif a == "duplicate":
