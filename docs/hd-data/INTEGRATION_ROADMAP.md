@@ -23,7 +23,7 @@ The research's [validation plan](../../research/m17link-hd-voice-data/HARDWARE_V
 | Stage | Work | Gate |
 |---|---|---|
 | H1 | An SDR receives a **cabled**, attenuated HD test signal from a signal generator; decode with `wire.py` | loss within 2 dB of the simulation |
-| H2 | Laboratory firmware (host side ready, SIMULATION) with only HELLO, RX_ENABLE, RX_FRAME, RX_END. **No transmit code in it.** Port 3 and a capability bit agreed first | stack gate and memory budget pass; no lost bytes at 115,200 baud; normal M17 reception unchanged |
+| H2 | Laboratory firmware (**built**, [HD_LAB](../fp3/HD_LAB.md); host side ready; both SIMULATION) with only HELLO, RX_ENABLE, RX_FRAME, RX_END. **No transmit code in it.** Port 3 and a capability bit agreed first | stack gate and memory budget pass; no lost bytes at 115,200 baud; normal M17 reception unchanged |
 | H3 | DM32 soft values against the same signal; measure sync loss, levels, time per frame | frame loss within 2 dB of the SDR |
 
 ## Radio, transmitting

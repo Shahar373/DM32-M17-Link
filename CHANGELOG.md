@@ -3,6 +3,14 @@
 All notable changes. Dates are UTC. "Software" means host, simulation or synthetic data; nothing in an entry is
 hardware-validated unless it says so. There are no public releases or tags yet.
 
+## [Unreleased] — FP3 HD integration laboratory (2026-12-23)
+
+Research, software only, branch `integration/fp3-hd-lab`. Start at [HD_LAB](docs/fp3/HD_LAB.md).
+
+- Firmware: profiles `m17link-fp3-hd-lab` and `-ref`. HD voice (IMBE 4400), HD DATA, raw frames for a computer (KISS port 3), an offline self-test, Hebrew and
+  English screens. The transmitter is locked. Older profiles change by the modem fix only.
+- Gateway: HD DATA web page and receive-only `source = "dm32"` ([details](gateway/CHANGELOG.md)). Studio: receive-only mode. SDR package: independent HD reception, `--hd`, off by default.
+
 ## [Unreleased] — Field Preview 2.1, integration (2026-12-22)
 
 Software only. Full list: [release notes](docs/field-preview-2.1/RELEASE_NOTES.md).

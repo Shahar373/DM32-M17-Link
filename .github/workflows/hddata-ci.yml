@@ -10,6 +10,11 @@ on:
       - "studio/m17link_studio/hddata_view.py"
       - "gateway/vgw/m17link_vgw/core/hddata.py"
       - "gateway/tests/integration/test_api_hddata.py"
+      - "gateway/tests/integration/test_api_hddata_dm32.py"
+      - "gateway/vgw/m17link_vgw/radio/dm32/hdraw.py"
+      - "gateway/vgw/m17link_vgw/radio/dm32/simulated.py"
+      - "gateway/frontend/src/pages/HdData.tsx"
+      - "gateway/tests/browser/hddata.mjs"
       - "docs/hd-data/**"
       - "research/m17link-hd-voice-data/**"
       - "firmware/scripts/build_profiles.sh"
@@ -54,4 +59,4 @@ jobs:
         working-directory: gateway
         env:
           PYTHONPATH: vgw
-        run: python -m pytest -q -rs -p no:cacheprovider tests/integration/test_api_hddata.py
+        run: python -m pytest -q -rs -p no:cacheprovider tests/integration/test_api_hddata.py tests/integration/test_api_hddata_dm32.py

@@ -30,7 +30,8 @@ This is the only current status page. Details per feature: [feature matrix](docs
 | Studio, SDK, CPS files | tested on a host and Windows CI | not used with a radio |
 | Audio research | report and tools only; nothing in production | listening plan ready |
 | HD voice receiver (research, `m17link-hd-*`) | host and simulation only; receive only; not in any production profile | none; [checklist](research/m17link-hd-voice-data/phase2/HARDWARE_VALIDATION.md) awaits approval |
-| HD DATA prototype ([docs](docs/hd-data/README.md)) | HOST and SIMULATION; off by default; real transmission disabled in code | no firmware for it; nothing on air |
+| FP3 HD laboratory, `m17link-fp3-hd-lab` ([docs](docs/fp3/HD_LAB.md)) | research image: M17, HD voice and HD DATA reception, transmitter locked; HOST, SIMULATION and BUILD | none; [plan](docs/fp3/HARDWARE_PLAN.md) awaits approval |
+| HD DATA on the computer ([docs](docs/hd-data/README.md)) | Gateway page, Studio tab, receive-only mode, SDR reception (`--hd`): SIMULATION and SYNTHETIC; off by default; real transmission disabled in code | none; nothing on air |
 | Encryption, frequency hopping | paused, no code in any image | – |
 
 ## Open before hardware

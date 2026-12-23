@@ -1,0 +1,33 @@
+<!-- SPDX-License-Identifier: MIT -->
+# FP3 HD laboratory: known issues and risks
+
+**H** high, **M** medium, **L** low. "Closes with" names the step in [HARDWARE_PLAN.md](HARDWARE_PLAN.md) or the person who decides.
+
+## Known issues
+
+| # | Issue | Effect | What to do |
+|---|---|---|---|
+| K1 | Standard M17 voice loses frames at about ±1000 Hz | see [the study](MODEM_OFFSET_1000HZ.md) | calibrate the reference oscillator; measure in B5 |
+| K2 | Near the threshold the radio's chain loses more HD DATA frames than the HD DATA study's receiver model, most at rates 1 and 2 ([numbers](data/hd_data_firmware.json)) | the model knew where frames start; the radio must find them. Rates 1 and 2 gain little range over rate 3 | use the firmware's numbers, not the model's, for range. A slow rate needs a stronger header or better tracking |
+| K3 | A receiver that never answers takes objects of one block only: 2,992 B, about 5 s of IMBE | longer files and voice messages stay unfinished | needs answers, so a transmitter |
+| K4 | The sender never learns that an object arrived | UNKNOWN although it was delivered | as K3 |
+| K5 | The mode is not kept over a restart | the operator selects it again | on purpose, for research |
+| K6 | Noise that looks like a header's sync word opens a raw reception with nothing readable in it | a few short messages on the serial line | the computer drops them; counted |
+| K7 | The SDR receiver does not correct the frequency by itself | both sides together may be off by about 600 Hz, 1.4 ppm at 433 MHz | calibrate, `--offset` |
+
+## Risks
+
+| # | Risk | | Closes with |
+|---|---|---|---|
+| R1 | The DM-32's receive path does not give usable soft values for HD (filter, discriminator, pulse shape). Everything here rests on a model of that path | **H** | C1, C2 |
+| R2 | IMBE licence and patents | **H** | legal review. Until then no image, WAV or library is given away |
+| R3 | IMBE or the HD frame decoder is too slow on the radio. All times are estimates | M | A3, A4 |
+| R4 | The codec or the modem writes into the modem SRAM where ordinary buffers now lie. RadioFoundry checked this area with one codec version only | M | A6. `CONFIG_M17LINK_COLD_RAM=n` puts them back for 5,056 B of RAM |
+| R5 | A real task uses more stack than the static analysis says | M | A5 |
+| R6 | The serial line at 115,200 baud loses raw frames under load. HD DATA needs about 41 % of it | M | C6 |
+| R7 | The transmitter lock has a hole that the image check does not know | M (a transmission nobody wants) | A2, with a dummy load and the RSP1B watching. The lock is a research aid and not a substitute for the dummy load |
+| R8 | HD frames have a sync word that another M17 receiver could mistake | L | C7. In simulation none of the M17 receivers here did |
+| R9 | HD is not M17, and nobody else can receive it | M | the owner and the M17 community decide whether it should exist |
+| R10 | KISS port 3 and capability bit 16 are used, but nobody has allocated them | L | the owner and RadioFoundry |
+| R11 | RadioFoundry moves on and the overlays no longer apply | M | the pin in `firmware/upstream.lock`; CI applies all overlays on every run |
+| R12 | HD DATA has no protection against a forged sender or a replay, as with M17 text | M | said in the documents; nothing may act on a received object |

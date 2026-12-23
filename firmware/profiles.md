@@ -220,6 +220,12 @@ answers by radio, is not in the image. The build refuses an image that links it.
 validity and the latest report's result. No transmit permission or location consent is kept. The only profile that carries the switch; not
 run on a radio. [docs/field-preview-2.1/FIRMWARE.md](../docs/field-preview-2.1/FIRMWARE.md)
 
+## m17link-fp3-hd-lab and m17link-fp3-hd-lab-ref (FP3 HD laboratory, research)
+
+`m17link-fp3-base` with the transmitter locked (`CONFIG_M17LINK_RF_LOCK=y`; checked in the linked image). `-ref` stops there. The laboratory adds `CONFIG_M17LINK_HD_RX`,
+`HD_DATA` and `HD_SELF` (overlay 2100): HD voice and HD DATA reception beside standard M17. **Never run on a radio, not for release; the IMBE review is open.**
+[HD_LAB](../docs/fp3/HD_LAB.md), sizes in [RESOURCES](../docs/fp3/RESOURCES.md)
+
 ## m17link-fp3-base (FP3 resource study, experimental)
 
 `m17link-preview-rc2-fp21` with four switches that save flash and RAM and take out no function: `CONFIG_M17LINK_SMALL_LIBC`, `HE_COMPACT`, `COLD_RAM`

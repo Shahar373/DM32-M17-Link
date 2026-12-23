@@ -9,7 +9,7 @@ Reliable text, positions, telemetry, small files and recorded voice messages ove
 | Gateway API and web page, Studio tab | SIMULATION, off by default in the Gateway |
 | Receive only from a DM32 (Gateway, Studio) | SIMULATION: tested against a simulated radio, **not verified with a real one** |
 | Raw-frame interface to a radio | receiving half: laboratory firmware; sending half: simulated only |
-| Handheld text and position in C | investigation code: runs on the computer, compiles for the DM32's processor, is in no firmware profile |
+| Handheld text and position in C | investigation code: runs on the computer, compiles for the DM32's processor, is in the laboratory image `m17link-fp3-hd-lab` only ([HD_LAB](../fp3/HD_LAB.md)), where its sender runs in the self-test only |
 | Anything on air | **not verified, and disabled in code** |
 
 HD DATA frames are not M17 packets. An ordinary M17 radio does not decode them.

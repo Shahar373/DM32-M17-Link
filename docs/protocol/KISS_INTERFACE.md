@@ -304,6 +304,11 @@ It says nothing about the far station, and it changes nothing on the air.
 the channel, the last received station, counters and errors. It changes nothing in the radio and a role never authorizes
 TX. Layout, rules and the capability matrix: [GATEWAY_SESSION_V1.md](GATEWAY_SESSION_V1.md).
 
+### 2.8 Raw HD frames (capability HDRAW, bit 16; FP3 laboratory only, experimental)
+
+The research image `m17link-fp3-hd-lab` also uses **port 3** data frames, for frames that are not M17. No other profile accepts or sends them, and neither the port nor
+the bit is agreed outside this project. Format: [RAW_FRAME_INTERFACE](../hd-data/RAW_FRAME_INTERFACE.md).
+
 ## 3. Safety rules the TNC must enforce (firmware requirements)
 
 1. It powers up **disarmed**, and any data frame is dropped and counted as `tx_refused`. Arming cannot be done from

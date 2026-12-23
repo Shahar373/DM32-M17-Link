@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
 # HDRAW version 1: raw frames between a computer and a radio
 
-**The receiving half is for the laboratory firmware; the sending half is PROPOSED and only simulated.** Reference: `hddata/m17link_hd/rawif.py` (`RawReceiver` and `RawHost`
+**The receiving half is implemented in the laboratory image `m17link-fp3-hd-lab` ([HD_LAB](../fp3/HD_LAB.md); SIMULATION, never run on a radio). The sending half is PROPOSED and only simulated.**
+That image answers TX_BEGIN, TX_DATA and TX_COMMIT with state 4 (refused), reason 6 (disabled in this build). Reference: `hddata/m17link_hd/rawif.py` (`RawReceiver` and `RawHost`
 are the computer, `SimRadio` is the behaviour asked of a full radio) and `sim.ListenRadio` (a radio that only receives), tested in `tests/hddata/test_rawif.py` and `test_rxsession.py`. Golden messages are in `hddata/vectors/hddata_v1.json`.
 
 The radio modulates, demodulates and finds sync words. Coding, repeats and storage stay on the computer, so the protocol can change without new firmware.
@@ -9,7 +10,7 @@ The radio modulates, demodulates and finds sync words. Coding, repeats and stora
 ## Transport
 
 Existing KISS framing on the existing serial port, data frames on **port 3**, which M17 KISS v0.1 leaves unused. Each payload is `op, body, CRC-16`: the CRC (as in M17) covers op and body, because KISS has none. A
-message with a wrong CRC is dropped and counted. A firmware that offers this should say so with a new GET_INFO capability bit; bit 16 is suggested, **not allocated**.
+message with a wrong CRC is dropped and counted. The laboratory image says so with GET_INFO capability bit 16 (`M17L_CAP_HDRAW`), which is **not agreed with anybody yet**.
 
 | Op | Direction | Body |
 |---|---|---|

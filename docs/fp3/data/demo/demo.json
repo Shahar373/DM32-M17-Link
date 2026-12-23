@@ -1,0 +1,170 @@
+{
+ "label": "SIMULATION",
+ "all_objects_same": true,
+ "m17_packets": 1,
+ "radio": {
+  "bursts": 9,
+  "header_fail": 7,
+  "others": 1,
+  "frames": 146,
+  "delivered": 4,
+  "repeats": 0,
+  "damaged": 0,
+  "refused": 4,
+  "full": 0,
+  "withheld": 8,
+  "raw_dropped": 0
+ },
+ "steps": [
+  {
+   "on_the_air": "standard M17 packet",
+   "seconds": 0.7,
+   "speaker": false,
+   "radio_messenger": [],
+   "computer": [],
+   "computer_receiving": 0,
+   "sdr": []
+  },
+  {
+   "on_the_air": "HD voice call, 3 s",
+   "seconds": 3.7,
+   "speaker": true,
+   "radio_messenger": [],
+   "computer": [],
+   "computer_receiving": 0,
+   "sdr": [
+    "HD_CALL_START",
+    "HD_CALL_END"
+   ]
+  },
+  {
+   "on_the_air": "HD DATA text",
+   "seconds": 0.7,
+   "speaker": false,
+   "radio_messenger": [
+    "text"
+   ],
+   "computer": [
+    "text from N0HDEM"
+   ],
+   "computer_receiving": 0,
+   "sdr": [
+    "HD_BURST",
+    "HD_OBJECT:complete"
+   ]
+  },
+  {
+   "on_the_air": "HD DATA text_he",
+   "seconds": 0.7,
+   "speaker": false,
+   "radio_messenger": [
+    "text"
+   ],
+   "computer": [
+    "text from N0HDEM"
+   ],
+   "computer_receiving": 0,
+   "sdr": [
+    "HD_BURST",
+    "HD_OBJECT:complete"
+   ]
+  },
+  {
+   "on_the_air": "HD DATA position",
+   "seconds": 0.7,
+   "speaker": false,
+   "radio_messenger": [
+    "position"
+   ],
+   "computer": [
+    "position from N0HDEM"
+   ],
+   "computer_receiving": 0,
+   "sdr": [
+    "HD_BURST",
+    "HD_OBJECT:complete"
+   ]
+  },
+  {
+   "on_the_air": "HD DATA telemetry",
+   "seconds": 0.7,
+   "speaker": false,
+   "radio_messenger": [
+    "telemetry"
+   ],
+   "computer": [
+    "telemetry from N0HDEM"
+   ],
+   "computer_receiving": 0,
+   "sdr": [
+    "HD_BURST",
+    "HD_OBJECT:complete"
+   ]
+  },
+  {
+   "on_the_air": "HD DATA voice_imbe",
+   "seconds": 2.2,
+   "speaker": false,
+   "radio_messenger": [],
+   "computer": [
+    "voice from N0HDEM"
+   ],
+   "computer_receiving": 0,
+   "sdr": [
+    "HD_BURST",
+    "HD_OBJECT:complete"
+   ]
+  },
+  {
+   "on_the_air": "HD DATA voice_opus",
+   "seconds": 3.5,
+   "speaker": false,
+   "radio_messenger": [],
+   "computer": [
+    "voice from N0HDEM"
+   ],
+   "computer_receiving": 0,
+   "sdr": [
+    "HD_BURST",
+    "HD_OBJECT:complete"
+   ]
+  },
+  {
+   "on_the_air": "HD DATA file, first part only",
+   "seconds": 1.2,
+   "speaker": false,
+   "radio_messenger": [],
+   "computer": [],
+   "computer_receiving": 1,
+   "sdr": [
+    "HD_BURST"
+   ]
+  },
+  {
+   "on_the_air": "HD DATA file, the rest",
+   "seconds": 1.3,
+   "speaker": false,
+   "radio_messenger": [],
+   "computer": [
+    "file from N0HDEM"
+   ],
+   "computer_receiving": 0,
+   "sdr": [
+    "HD_BURST",
+    "HD_OBJECT:complete"
+   ]
+  },
+  {
+   "on_the_air": "HD DATA text for another station",
+   "seconds": 0.7,
+   "speaker": false,
+   "radio_messenger": [],
+   "computer": [],
+   "computer_receiving": 0,
+   "sdr": [
+    "HD_BURST",
+    "HD_OBJECT:complete"
+   ]
+  }
+ ]
+}

@@ -3,7 +3,8 @@
 
 An investigation, separate from [stored voice](HANDHELD_VOICE_STORAGE.md). The code is `hddata/c/m17l_hdmin.[ch]`.
 
-**Verdict: the data part fits. Whether the radio can receive HD frames at all is not known.** No firmware profile contains the code.
+**Verdict: the data part fits. Whether the radio can receive HD frames at all is not known.** Since FP3 the receiver is in one research image, [`m17link-fp3-hd-lab`](../fp3/HD_LAB.md),
+with the transmitter locked. This page is the investigation before it; the measured sizes are in [RESOURCES](../fp3/RESOURCES.md).
 
 ## What was built
 
@@ -38,5 +39,5 @@ The decoder workspace could be shared with another buffer that is never used at 
 
 ## The existing DATA ONLY receiver
 
-It stays as it is: off in the current FP2 image, and on only in the two older preview profiles that already had it. `tests/hddata/test_boundaries.py` fails if another profile switches it on or if any firmware file starts to use
-HD DATA.
+It stays as it is: off in the current FP2 image, and on only in the two older preview profiles that already had it. `tests/hddata/test_boundaries.py` fails if another profile switches it on, or if HD DATA
+is used by a firmware file or profile outside the locked laboratory.
