@@ -218,7 +218,7 @@ def report(x):
                 "  - first start: built-in defaults; nothing is erased or written",
                 "  - settings: NOT saved; every change is lost at power-off",
                 "  - channels, contacts, CPS writes: NOT saved (they go through the same journal)",
-                "  - TX inhibit: OFF at EVERY start, whatever was chosen before. Use a dummy load",
+                "  - TX inhibit: a choice is NOT kept; every start takes the firmware's default again. Check it after every start, use a dummy load",
                 "  - a claim erases 0x711000-0x71AFFF and needs the owner's separate approval. This kit does not do it"]
     else:
         out += ["  No storage claim is needed: the firmware takes this region as its own.",
@@ -226,7 +226,7 @@ def report(x):
                 ("FINISHES an unfinished write found in the journal; " if s["replays"] else "") + ("settings from the stored records" if s["valid"] else "built-in defaults"),
                 "  - settings: saved",
                 "  - TX inhibit: " + ("as the newest stored record has it (not read here); check it in the menu before connecting an antenna" if s["valid"] else
-                                      "OFF at the first start (the default). Set it in the menu; it is then saved. Use a dummy load until you have seen it on after a restart")]
+                                      "nothing is stored yet, so the firmware's default. Check it in the menu after the first start; use a dummy load until you have seen it on after a restart")]
         if c["foreign"]:
             out += ["  - channels: the built-in set is shown. The first channel or contact write is held and the radio asks what to do with the other",
                     "    firmware's codeplug. Either answer writes over parts of it ('start new' clears it). Preferences of M17Link are not saved until then"]

@@ -55,9 +55,9 @@ wsl -d Ubuntu-24.04 --cd "$HOME\Downloads" -- bash -c "curl -fsSL https://raw.gi
 .\FP3.bat storage --radio B
 ```
 
-`storage` אומר מתוך הגיבוי אם ההגדרות יישמרו. אם כתוב `a storage claim WOULD BE REQUIRED`: ‏TX inhibit כבוי **בכל הדלקה**, ושום הגדרה או ערוץ לא נשמרים. ההסבר המלא: [BACKUP_RADIO_B_HE.md](BACKUP_RADIO_B_HE.md#מה-הקושחה-תמצא-בזיכרון-הנתונים).
+`storage` אומר מתוך הגיבוי אם ההגדרות יישמרו. אם כתוב `a storage claim WOULD BE REQUIRED`: שום הגדרה או ערוץ לא נשמרים, וגם לא הבחירה ב-TX inhibit. ההסבר המלא: [BACKUP_RADIO_B_HE.md](BACKUP_RADIO_B_HE.md#מה-הקושחה-תמצא-בזיכרון-הנתונים).
 
-נדרש `KIT PASS` ופעמיים `PREREQUISITES PASS`. **הגיבוי של B שכבר עשית תקף. לא קוראים אותו שוב.** ודא שיש ממנו עותק בדיסק אחר:
+נדרש `KIT PASS` ופעמיים `PREREQUISITES PASS`. **הגיבוי של B שכבר עשית תקף. לא קוראים אותו שוב.** עותק שני בדיסק אחר הוא רשות, ושום שלב לא דורש אותו:
 
 ```powershell
 .\FP3.bat backup --radio B --copy E:\radio-b-backup
@@ -87,6 +87,8 @@ wsl -d Ubuntu-24.04 --cd "$HOME\Downloads" -- bash -c "curl -fsSL https://raw.gi
 נדרש `ALL STEPS PASSED`. נבדקים כל זיכרון התוכנית וכל זיכרון הנתונים. אחרת: `ROLLBACK_HE.md`.
 
 **4. הדלקה ראשונה.** ב-`diag` צריך להופיע `cal factory`, ‏`rf A`, ובשבב `EF4018` (ב-A: ‏`852018`). אחרת מכבים ועוצרים.
+
+**5. TX inhibit, לפני אנטנה.** בודקים בתפריט שהוא **דולק**, ומפעילים אם כבוי (במכשיר A ייתכן שנשאר הערך מתקופת FP2). מכבים אותו רק במכשיר עצמו, ורק אחרי שאישרת שידור. את הבדיקה שהוא נשאר אחרי הדלקה מחדש עושים אחרי מדידת ST-02, לפי גיליון הקבלה.
 
 ## מכשיר A (רק אחרי ש-B עבר את בדיקות הקליטה)
 

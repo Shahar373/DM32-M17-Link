@@ -108,7 +108,7 @@ def test_every_command_of_the_backup_kit_on_both_radios(backup_zip, rf, tmp_path
         assert run("identify", n)[0] == 0
         before = {f: simulate.sha(f.read_bytes()) for f in w.root(n).rglob("*") if f.is_file()}
         rc, out = run("storage", n)
-        assert rc == 0 and "a storage claim WOULD BE REQUIRED" in out and "TX inhibit: OFF at EVERY start" in out, out
+        assert rc == 0 and "a storage claim WOULD BE REQUIRED" in out and "TX inhibit: a choice is NOT kept" in out, out
         assert {f: simulate.sha(f.read_bytes()) for f in w.root(n).rglob("*") if f.is_file()} == before
         for f in files:
             f.write_bytes(good)
