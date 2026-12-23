@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MIT
+# Everything simulated: no radio, no receiver, no Telegram. For learning the pages.
+# "m17gw config sim" writes it to ~/m17link/sim-gateway.toml.
+# It has its own data directory. It uses the same port, so it does not run at the same time as the real gateway.
+
+[gateway]
+callsign = "GW0SIM"
+name = "Simulator"
+data_dir = "~/m17link/gateway-data-sim"
+
+[server]
+host = "127.0.0.1"
+port = 8480
+
+[field]
+station = "4X1ABC"
+
+[radio]
+backend = "simulator"
+frequency_hz = 431850000
+
+[hddata]
+enabled = true
+source = "simulator"
+partner = "N0CALL-2"
+
+[telegram]
+enabled = true
+mode = "mock"
+
+[security]
+auth_required = true

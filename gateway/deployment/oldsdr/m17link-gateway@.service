@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MIT
+# User unit, written to ~/.config/systemd/user by "m17gw activate". The part after @ is the profile: rsp1b, dm32, dual or sim.
+# Only one gateway may use the port and the database, so starting one stops the others. The original units are not changed.
+[Unit]
+Description=M17Link gateway (%i)
+After=network.target
+Conflicts=m17link-rsp1b-rx.service m17link-dm32.service
+Conflicts=m17link-gateway@rsp1b.service m17link-gateway@dm32.service m17link-gateway@dual.service m17link-gateway@sim.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=notify
+NotifyAccess=all
+WorkingDirectory=%h/m17link/gateway-current
+Environment=M17LINK_VGW_VENDOR=%h/m17link/gateway-current/vendor
+Environment=M17LINK_LIB=%h/m17link/gateway-current/lib/libm17link.so
+# optional: M17LINK_HD_MBE=/path/to/the/IMBE/library that you built. No Telegram token belongs here
+EnvironmentFile=-%h/m17link/gateway.env
+ExecStart=%h/m17link/gateway-current/venv/bin/python -m m17link_vgw run --config %h/m17link/%i-gateway.toml --static %h/m17link/gateway-current/web
+KillSignal=SIGINT
+TimeoutStartSec=60
+TimeoutStopSec=20
+Restart=on-failure
+RestartSec=10
+WatchdogSec=60
+NoNewPrivileges=true
+UMask=0077
+MemoryMax=1500M
+
+[Install]
+WantedBy=default.target

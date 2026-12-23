@@ -9,7 +9,7 @@
 #
 # Contents: the gateway package, the repository packages it reuses (SDK, Station Map, Phase 10 gateway, SDR decoder),
 # the C sources of the M17 core (built on the Pi: no binaries are shipped), the built web app and these scripts.
-# --wheels also downloads the Python dependencies for linux/aarch64 + CPython 3.11 (Raspberry Pi OS 12) so that the
+# --wheels also downloads the Python dependencies for linux/aarch64 + CPython 3.11 (Raspberry Pi OS 12; --python 3.13 for Debian 13) so that the
 # Pi needs no internet access during install. Nothing secret is packed: configuration examples only.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -17,12 +17,14 @@ REPO=$(cd "$HERE/../../.." && pwd)
 OUT=$REPO/gateway/dist
 WEB=1
 WHEELS=0
+PYVER=3.11
 HEBREW=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --out) OUT=$2; shift 2 ;;
     --no-web) WEB=0; shift ;;
     --wheels) WHEELS=1; shift ;;
+    --python) PYVER=$2; shift 2 ;;          # with --wheels: the Pi's Python (Raspberry Pi OS 12: 3.11, Debian 13: 3.13)
     --hebrew-sim) HEBREW=1; shift ;;      # the oldsdr-sim archive: the web app opens in Hebrew, plus the Hebrew sim guide
     -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
@@ -32,7 +34,7 @@ PY=${PYTHON:-python3}
 VERSION=$("$PY" -c 'import re,sys; print(re.search(r"__version__\s*=\s*\"([^\"]+)\"", open(sys.argv[1]).read()).group(1))' \
   "$REPO/gateway/vgw/m17link_vgw/__init__.py")
 REV=$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo unknown)
-DIRTY=$(git -C "$REPO" status --porcelain -- gateway host/sdk/python sdr station_map core host/kiss 2>/dev/null | head -n 1)
+DIRTY=$(git -C "$REPO" status --porcelain -- gateway host/sdk/python sdr hddata station_map core host/kiss 2>/dev/null | head -n 1)
 [ -n "$DIRTY" ] && REV="$REV-dirty"
 NAME=m17link-vgw-$VERSION-$REV
 [ "$HEBREW" = 1 ] && NAME=m17link-vgw-oldsdr-sim-$VERSION-$REV
@@ -56,6 +58,8 @@ cp "$REPO/gateway/pyproject.toml" "$D/pkgs/m17link-gateway/"
 copy_tree "$REPO/gateway/m17link_gateway" "$D/pkgs/m17link-gateway/m17link_gateway"
 # the SDR decoder has no packaging metadata: it is put on the path through M17LINK_VGW_VENDOR
 copy_tree "$REPO/sdr/m17link_sdr" "$D/vendor/m17link_sdr"
+# HD DATA / HD LIVE host package (Python only; it holds no codec library)
+copy_tree "$REPO/hddata/m17link_hd" "$D/vendor/m17link_hd"
 # M17 core C sources + a minimal top-level CMakeLists (the repository root one also builds tools and tests)
 copy_tree "$REPO/core" "$D/native/core"
 copy_tree "$REPO/host/kiss/src" "$D/native/host/kiss/src"
@@ -138,7 +142,7 @@ if [ "$WHEELS" = 1 ]; then
   mkdir -p "$D/wheels"
   "$PY" -m pip download --quiet --dest "$D/wheels" --only-binary=:all: --platform manylinux2014_aarch64 \
     --platform manylinux_2_17_aarch64 --platform manylinux_2_28_aarch64 --platform linux_aarch64 \
-    --python-version 3.11 --implementation cp \
+    --python-version "$PYVER" --implementation cp \
     "fastapi>=0.110,<1" "uvicorn>=0.29,<1" "pydantic>=2.5,<3" "numpy>=1.24,<3" "pyserial>=3.5,<4" "websockets>=12,<18" "python-multipart>=0.0.9" \
     setuptools wheel
 fi

@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: MIT
+# Receive only, with the SDRplay RSP1B. Nothing can be transmitted.
+# "m17gw config rsp1b" writes it to ~/m17link/rsp1b-gateway.toml. Edit the lines marked EDIT, then: m17gw preflight --profile rsp1b
+# No secret belongs in this file.
+# You already have ~/m17link/rsp1b-gateway.toml: keep it. This example shows the settings that are new.
+
+[gateway]
+callsign = "SHAHARG1"                       # reports addressed to it are accepted
+name = "RSP1B receive gateway"
+data_dir = "~/m17link/gateway-data-rsp1b"
+# latitude = 31.0                           # optional fixed position, for distance and bearing
+# longitude = 35.0
+
+[server]
+host = "127.0.0.1"                          # the private Tailscale Serve forwards to it. Never another address
+port = 8480
+
+[field]
+station = "SHAHAR-1"
+
+[radio]
+backend = "rsp1b"
+receiver = "modem"
+frequency_hz = 431850000
+can = 0
+tx_enabled = false                          # true is refused for this receiver
+
+[radio.rsp1b]
+rx_source = "soapy"
+rx_args = "driver=sdrplay"                  # also the name of the device lock. With several SDRplay receivers: "driver=sdrplay,serial=240404AF60"
+rx_sample_rate = 250000
+rx_lo_offset_hz = 50000
+allowed_sources = ["SHAHAR-1"]              # only these stations may reach Telegram. A callsign is not a proof of identity
+voice_record = true
+voice_telegram = false
+hd_live = true                               # experimental: HD LIVE calls. Playing them needs the IMBE codec here
+hd_data = true                               # experimental: HD DATA objects, receive only
+
+[messaging]
+hold_queued_after_restart = true            # what waited before a restart is not transmitted until somebody releases it
+
+[messaging.reliable]
+enabled = false
+allow_physical = false
+
+[hddata]
+enabled = true
+source = "rsp1b"
+max_file_bytes = 32768
+max_store_mb = 200
+telegram = false                            # true: received HD texts, files and voice go to the routes. Positions never do
+
+[telegram]
+enabled = true
+mode = "mock"                               # EDIT when ready: "live", with the lines below
+# token_file = "~/.config/m17link/telegram.token"
+# [[telegram.routes]]
+# chat_id_file = "~/.config/m17link/telegram.chat_id"
+# station = "SHAHAR-1"
+# send_stations = ["SHAHAR-1"]              # the chat may write only to these
+# forward_files = false
+# forward_telemetry = false                 # a short battery summary, at most every telemetry_interval_s
+# forward_location = false
+
+[location]
+sharing_enabled = false
+telegram_sources = []                       # EDIT only to allow a station's position in Telegram
+
+[security]
+auth_required = true
