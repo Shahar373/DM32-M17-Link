@@ -32,7 +32,10 @@ MEANING = {
 
 
 def _title(o):
-    v = o.value()
+    try:
+        v = o.value()
+    except objects.ObjectError:                                             # the receiver will refuse it; showing it must not fail
+        return ""
     return v["name"] if o.kind == objects.FILE else v["text"][:80] if o.kind == objects.TEXT else ""
 
 
