@@ -34,6 +34,13 @@ TX_WHY = {
 }
 
 
+def call_allowed(rc, src: int, dst: str) -> bool:
+    """The RSP1B's own filters (radio.rsp1b.allowed_*), as for its calls."""
+    from m17link import bearer
+    return (not rc.allowed_sources or bearer.decode_callsign(src).upper() in rc.allowed_sources) and \
+        (not rc.allowed_destinations or dst.upper() in rc.allowed_destinations)
+
+
 class HdDataService:
     CATCH_UP_S = 86400.0
 
@@ -44,6 +51,7 @@ class HdDataService:
         self.counters: Counter = Counter()
         self._db = threading.Lock()                      # one object at a time into the gateway's tables
         self._air_until = 0.0                            # monotonic: an HD burst of ours is on air until then
+        self.heard_by_sdr = self.sdr_duplicates = self.only_sdr = 0
         self.inbound_hooks: list = []                    # fn(received object, content or None): Telegram, when [hddata] telegram
         if gw and cfg.hddata.enabled and (cfg.hddata.source == "simulator" or cfg.hddata.transmit):
             gw.scheduler.hold = self._hold
@@ -55,6 +63,9 @@ class HdDataService:
             return
         link = getattr(self.gw.backend, "hdraw", None) if self.gw else None
         over_radio = c.source == "dm32"
+        if c.source == "rsp1b":
+            self._start_sdr()
+            return
         if over_radio and link is None or not over_radio and not self.cfg.simulated:      # the configuration refuses this already
             self.why = "HD DATA needs the DM32 backend here" if over_radio else "this HD DATA source runs on the simulator backend only"
             return
@@ -81,6 +92,7 @@ class HdDataService:
                 self.session = SimSession(me, c.partner, c.link, c.speed or None, path % "", permit=self._permit, note_tx=self._sent, on_event=self._event,
                                           answer=c.receipts)
             self._limit_store()
+            self._listen_monitor()
             for r in self.session.received():            # what a crash kept out of the gateway's tables; anything already there is a duplicate
                 if r["received"] > time.time() - self.CATCH_UP_S:
                     self._ingest(r)
@@ -106,6 +118,58 @@ class HdDataService:
             self._air_until = 0.0
             return "m17_turn"
         return ""
+
+    # ---- an SDR that listens ----
+    def _start_sdr(self) -> None:
+        if not (_paths.have("m17link_hd") and _paths.have("m17link_sdr")):
+            self.why = "the HD DATA prototype (hddata/) or the SDR receiver (sdr/) is not installed here"
+            return
+        b = self.gw.backend
+        try:
+            from .hdair_store import AirSession
+            self.session = AirSession(self.cfg.gateway.callsign, os.path.join(self.cfg.gateway.data_dir, "hddata-rsp1b.sqlite"), self._event,
+                                      lambda: b.hd, lambda: bool(getattr(b.demod, "simulated", False)))
+            self._limit_store()
+            for r in self.session.received():
+                if time.time() - r["received"] < 86400:
+                    self._ingest(r)
+        except Exception as e:  # noqa: BLE001 - the page says why; the gateway runs without it
+            self.why = f"{type(e).__name__}: {e}"[:200]
+            return
+        b.on_object = self._heard_by_sdr
+
+    def _listen_monitor(self) -> None:
+        m = getattr(self.gw, "monitor", None)
+        if m is not None and self.cfg.radio.rsp1b.hd_data:
+            m.backend.on_object = self._heard_by_monitor
+
+    def _heard_by_sdr(self, key, data: bytes, dst: str) -> None:
+        self.heard_by_sdr += 1
+        s = self.session
+        if s and call_allowed(self.cfg.radio.rsp1b, key[0], dst):
+            s.heard(key, data)
+
+    def _heard_by_monitor(self, key, data: bytes, dst: str) -> None:
+        """The second receiver heard a whole object. The one for us that the DM32 missed is kept once; the store knows it if both heard it.
+        It stays unacknowledged: only the DM32 can answer, so its sender may send it again, and that copy is a known one."""
+        from .hdair_store import keep
+        s = self.session
+        self.heard_by_sdr += 1
+        if s is None or dst.upper() != self.cfg.gateway.callsign.upper():
+            return
+
+        def store():
+            i = keep(s, key, data)
+            if i is None:
+                self.sdr_duplicates += 1
+                return
+            self.only_sdr += 1
+            from m17link import bearer
+            s._events.append(("received", {"id": i, "peer": bearer.decode_callsign(key[0])}))
+        try:
+            s._do(store)
+        except RuntimeError:                             # the session is closing
+            pass
 
     def _radio_permit(self, seconds: float) -> str:
         """The same question for a burst through the DM32. Whether the channel is free is asked of the radio, which looks right before it keys;
@@ -233,7 +297,7 @@ class HdDataService:
     # ---- what the API shows -------------------------------------------------------------------------------------
     @property
     def receive_only(self) -> bool:
-        return self.cfg.hddata.source == "dm32" and not self.cfg.hddata.transmit
+        return self.cfg.hddata.source == "rsp1b" or self.cfg.hddata.source == "dm32" and not self.cfg.hddata.transmit
 
     def tx_state(self) -> dict:
         """May objects be sent now, and if not, why. ``locked``: no setting of the gateway can change the answer."""

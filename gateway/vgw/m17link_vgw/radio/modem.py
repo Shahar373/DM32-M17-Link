@@ -340,6 +340,7 @@ class M17Demodulator:
         self._stream: _Stream | None = None
         self.voice_streams = 0
         self.max_call_s = max_call_s
+        self.on_live = lambda kind, **k: None         # the call's audio while it is received (modem receiver only)
         self.call: dict | None = None                 # the voice call being received now (modem receiver only)
         self.last_call: dict | None = None
         self.blanked_samples = 0
@@ -531,18 +532,36 @@ class M17Demodulator:
             self._offsets.append(float(d.get("offset_total_hz", d["offset"])))
         if self.voice is not None:
             self.voice.event(d)
+            if ev == "stream" and self.call is not None and d.get("payload") and d.get("trusted"):
+                self._live_frame(d)
             return
         self._legacy_voice(d)
 
     # voice, SDR path (G3) -----------------------------------------------------------------------------------------
+    def _live_frame(self, d: dict) -> None:
+        """One 40 ms unit for listeners; up to 5 skipped frame numbers are reported as lost units, so the timing holds."""
+        c, fn = self.call, d.get("fn")
+        if isinstance(fn, int):
+            fn &= 0x7FFF
+            skipped = 0 if c.get("fn") is None else ((fn - c["fn"]) & 0x7FFF) - 1
+            if skipped < 0:
+                return                                   # the same number again
+            for _ in range(min(skipped, 5)):
+                self.on_live("frame", data=None)
+            c["fn"] = fn
+        self.on_live("frame", data=bytes.fromhex(d["payload"])[:16 if c["mode"] == 3200 else 8])
+
     def _call_start(self, s) -> None:
         self.call = {"src": s.src, "dst": s.dst, "can": s.can, "mode": s.mode, "started": s.started_wall}
+        self.on_live("start", src=s.src, dst=s.dst, can=s.can, codec=f"codec2_{s.mode}", simulated=self.simulated)
 
     def _voice_done(self, s) -> None:
         codec, fill = s.codec_bytes(self.conceal)
         st = s.stats()
         self.last_call = (self.call or {}) | {"ended": time.time(), "duration_s": st["duration_s"],
                                               "end_reason": st["end_reason"]}
+        if self.call is not None:
+            self.on_live("end", why=str(st["end_reason"]))
         self.call = None
         self.voice_stats.append(st)
         self.voice_streams += 1
@@ -564,6 +583,7 @@ class M17Demodulator:
                     self._close_stream()
                 self._stream = _Stream(f["src"], f["dst"], 3200 if f["data_type"] == DT_VOICE_3200 else 1600,
                                        f["can"], now, now)
+                self.on_live("start", src=f["src"], dst=f["dst"], can=f["can"], codec=f"codec2_{self._stream.mode}", simulated=self.simulated)
         elif ev == "stream":
             s = self._stream
             if s is None:
@@ -576,6 +596,7 @@ class M17Demodulator:
                 s.data += pay[8:16]
             s.count += 1
             s.last = now
+            self.on_live("frame", data=pay[:16 if s.mode == 3200 else 8] or None)
             if d.get("eos") or (self.max_call_s and s.count * 0.04 >= self.max_call_s):
                 self._close_stream()
         elif ev in ("eot", "lost") and self._stream is not None:
@@ -583,6 +604,8 @@ class M17Demodulator:
 
     def _close_stream(self) -> None:
         s, self._stream = self._stream, None
+        if s is not None:
+            self.on_live("end", why="end")
         if s is None or s.count < 3:       # a fragment shorter than 120 ms is not a voice message
             return
         self.voice_streams += 1

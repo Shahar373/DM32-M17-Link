@@ -131,6 +131,9 @@ class Rsp1bCfg(_M):
     voice_record: bool = False           # store received voice calls (opt-in)
     voice_telegram: bool = False         # also send them as Telegram voice messages (opt-in, needs voice_record)
     max_call_s: float = Field(120.0, ge=5, le=125)
+    # EXPERIMENTAL HD LIVE / HD DATA reception beside standard M17 (sdr/docs/HD_RECEPTION.md). It costs CPU and never answers
+    hd_live: bool = False                # HD LIVE calls, kept like other calls (needs voice_record); playing them needs the IMBE codec here
+    hd_data: bool = False                # HD DATA objects, shown on the HD DATA page (needs [hddata] enabled, source = "rsp1b" or "dm32")
 
     @field_validator("allowed_sources", "allowed_destinations")
     @classmethod
@@ -141,9 +144,17 @@ class Rsp1bCfg(_M):
     def _check(self):
         if abs(self.rx_lo_offset_hz) > self.rx_sample_rate / 2 - 7000:
             raise ValueError("radio.rsp1b.rx_lo_offset_hz puts the channel outside the sampled band")
+        if self.hd_live and not self.voice_record:
+            raise ValueError("radio.rsp1b.hd_live needs voice_record = true")
         if self.voice_telegram and not self.voice_record:
             raise ValueError("radio.rsp1b.voice_telegram needs voice_record = true")
         return self
+
+
+class DualCfg(_M):
+    """DM32 and RSP1B together (radio.rsp1b_monitor, core/diversity.py)."""
+    hold_s: float = Field(2.0, ge=0.2, le=10.0)         # the SDR's copy of a text or report waits this long for the DM32's
+    window_s: float = Field(15.0, ge=3.0, le=120.0)     # two copies this far apart may still be one transmission
 
 
 class Dm32Cfg(_M):
@@ -195,6 +206,8 @@ class RadioCfg(_M):
     split_sdr: SplitSdrCfg = SplitSdrCfg()
     dm32: Dm32Cfg = Dm32Cfg()
     rsp1b: Rsp1bCfg = Rsp1bCfg()
+    rsp1b_monitor: bool = False          # backend = "dm32" only: [radio.rsp1b] listens too, as a second receiver
+    dual: DualCfg = DualCfg()
 
 
 class ReliableCfg(_M):
@@ -246,6 +259,10 @@ class TelegramRoute(_M):
     forward_voice: bool = True
     forward_location: bool = True
     stations: list[str] = []     # radio -> Telegram: only these stations ([] = all)
+    send_stations: list[str] = []   # Telegram -> radio: this chat may write to these stations only ([] = all)
+    forward_files: bool = False     # files, both ways, as HD DATA objects (needs [hddata] telegram = true)
+    forward_telemetry: bool = False # short battery / radio summaries of the stations' own reports
+    telemetry_interval_s: int = Field(900, ge=60, le=86400)       # at most one summary per station in this time
 
 
 class TelegramCfg(_M):
@@ -460,7 +477,7 @@ class HdDataCfg(_M):
     the DM32 that the radio backend already uses. It only receives unless ``transmit`` is on, and then it sends only if the radio's firmware can, is
     armed, and the host package allows it (today: a simulated radio only, docs/fp3-gateway/FIRMWARE_INTERFACE_REQUIREMENTS.md)."""
     enabled: bool = False
-    source: Literal["simulator", "dm32"] = "simulator"
+    source: Literal["simulator", "dm32", "rsp1b"] = "simulator"
     partner: str = "N0CALL-2"                                     # the simulated station at the other end
     link: Literal["strong", "medium", "weak", "fading"] = "strong"
     speed: float = Field(1.0, ge=0, le=1000)                      # simulated seconds per second; 0 = as fast as possible
@@ -513,6 +530,12 @@ class Config(_M):
             raise ValueError('hddata.enabled with source = "simulator" needs radio.backend = "simulator"')
         if self.hddata.enabled and self.hddata.source == "dm32" and self.radio.backend != "dm32":
             raise ValueError('hddata.enabled with source = "dm32" needs radio.backend = "dm32"')
+        if self.hddata.enabled and self.hddata.source == "rsp1b" and not (self.radio.backend == "rsp1b" and self.radio.rsp1b.hd_data):
+            raise ValueError('hddata.enabled with source = "rsp1b" needs radio.backend = "rsp1b" and radio.rsp1b.hd_data = true')
+        if self.radio.rsp1b_monitor and self.radio.backend != "dm32":
+            raise ValueError('radio.rsp1b_monitor needs radio.backend = "dm32" (the RSP1B alone is backend = "rsp1b")')
+        if self.radio.rsp1b.hd_data and not self.hddata.enabled:
+            raise ValueError("radio.rsp1b.hd_data needs hddata.enabled = true")
         if self.hddata.enabled and self.hddata.transmit and not (self.hddata.source == "dm32" and self.radio.tx_enabled):
             raise ValueError('hddata.transmit needs hddata.source = "dm32" and radio.tx_enabled = true')
         if self.rx_only:

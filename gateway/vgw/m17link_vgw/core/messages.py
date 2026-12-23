@@ -240,7 +240,7 @@ class MessageService:
                                     "text": text, "state": RECEIVED, "created_at": f.rx_time, "updated_at": now,
                                     "dedup_key": key, "rssi_dbm": f.signal.rssi_dbm, "snr_db": f.signal.snr_db,
                                     "evidence": json.dumps({"rx": f.signal.to_dict(), "raw_id": f.raw_id,
-                                                            "dst": f.dst, "can": f.can}),
+                                                            "dst": f.dst, "can": f.can} | ({"path": f.path} if f.path else {})),
                                     "simulated": int(f.simulated)})
         self._log(mid, RECEIVED, f.dst)
         self.counters["received"] += 1

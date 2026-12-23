@@ -42,6 +42,7 @@ class SimulatorBackend(RadioBackend):
         # "unknown" | "stale" | "inconsistent" | "busy" | "raise"
         self.channel_fault = ""
         self.fail_next_tx = 0          # SIMULATION: the next N transmissions fail (radio failure injection)
+        self._live = self._echo = self._playing = None
         self._modem = None
         if cfg.simulation.use_modem:
             from ..modem import M17Demodulator, M17Modulator, receiver_fallback
@@ -59,7 +60,7 @@ class SimulatorBackend(RadioBackend):
 
     def capabilities(self) -> Capabilities:
         return Capabilities(rx_packet=True, tx_packet=True, rx_voice=True, tx_voice=True, tx_telemetry=True,
-                            voice_modes=(3200, 1600),
+                            voice_modes=(3200, 1600), live_voice=True, live_voice_reason="",
                             rx_location=True, channel_occupancy=True, signal_quality=True, frequency_control=True,
                             gain_control=True, tx_power_control=True, frequency_correction=True, tx_inhibit=False,
                             simulated=True, reliable_owner=self.cfg.simulation.reliable_owner,
@@ -79,6 +80,8 @@ class SimulatorBackend(RadioBackend):
     async def stop(self) -> None:
         t, self._task = self._task, None
         await stop_task(t)
+        for x in (self._echo, self._playing):
+            await stop_task(x)
         self.set_state("stopped")
 
     async def _run(self) -> None:
@@ -101,8 +104,51 @@ class SimulatorBackend(RadioBackend):
         self.world.pending = [(t, f) for t, f in self.world.pending if t > now]
         return due
 
+    # ---- live voice (SIMULATION) ------------------------------------------------------------------------------------
+    async def live_open(self, src: str, dst: str, codec: str) -> None:
+        if not self.world.connected:
+            from ..base import RadioError
+            raise RadioError("simulated radio link down")
+        self._live = {"src": src, "dst": dst, "mode": int(codec[-4:]), "frames": []}
+        self.set_state("tx")
+
+    async def live_frame(self, unit: bytes) -> None:
+        self._live["frames"].append(unit)
+
+    async def live_close(self, why: str) -> None:
+        """End of the call. The station that was called says the same back, so both directions can be heard and seen."""
+        c, self._live = self._live, None
+        self.set_state("connected")
+        self.world.hear(c["src"], c["dst"], "voice", None)
+        self.tx_log.append({"at": time.time(), "kind": "voice", "dst": c["dst"], "ref": "ptt", "airtime_s": .04 * len(c["frames"]), "text": None})
+        who = c["dst"] if c["dst"] in self.world.stations else next(iter(self.world.stations), None)
+        if who and len(c["frames"]) >= 3:
+            f = RxFrame("voice", who, "@ALL", voice_frames=b"".join(c["frames"]), voice_mode=c["mode"], rx_time=time.time(), simulated=True,
+                        raw_id=f"simptt:{time.time_ns()}")
+            self._echo = asyncio.create_task(self._say(f, 1.0), name="sim-echo")
+
+    async def _play(self, f: RxFrame) -> None:
+        """The call as listeners hear it: in real time."""
+        n = 16 if f.voice_mode == 3200 else 8
+        self.live_rx("start", src=f.src, dst=f.dst, codec=f"codec2_{f.voice_mode}", simulated=True)
+        t = time.monotonic()
+        for i in range(0, len(f.voice_frames), n):
+            self._busy_until = time.time() + .3
+            self.live_rx("frame", data=f.voice_frames[i:i + n])
+            t += .04
+            await asyncio.sleep(max(0.0, t - time.monotonic()))
+        self.live_rx("end", why="eos")
+
+    async def _say(self, f: RxFrame, delay: float) -> None:
+        await asyncio.sleep(delay)
+        await self._play(f)
+        await self.deliver(f)
+
     async def inject(self, f: RxFrame) -> None:
         """Deliver one simulated reception (through the modem when configured)."""
+        if f.kind == "voice" and f.voice_codec == "codec2" and f.voice_frames and self.live_wanted() and self.state != "tx" \
+                and not (self._playing and not self._playing.done()):
+            self._playing = asyncio.create_task(self._play(f), name="sim-live")
         if self.state == "tx":
             return                                         # half duplex: our receiver is blanked while we transmit
         self._busy_until = time.time() + 0.2

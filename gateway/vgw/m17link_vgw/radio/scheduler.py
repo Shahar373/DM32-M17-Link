@@ -96,6 +96,7 @@ class RadioScheduler:
         self.channel_max_age_s = CHANNEL_MAX_AGE_S
         # extra per-frame checks (G16: the autonomous session's limits); each fn(frame) -> GateDecision
         self.frame_checks: list = []
+        self.holds: list = []            # more of the same (live voice from the browser)
         self.hold = lambda: ""           # why the channel is taken by something the backend does not report (an HD DATA burst)
 
     # ---- life cycle -----------------------------------------------------------------------------------------
@@ -223,8 +224,9 @@ class RadioScheduler:
     def channel(self) -> tuple[bool, str, str]:
         """The listen-before-talk verdict now. Any failure to get one is an unknown channel."""
         try:
-            if why := self.hold():
-                return False, "channel_busy", why
+            for h in (self.hold, *self.holds):
+                if why := h():
+                    return False, "channel_busy", why
             return channel_verdict(self.backend.channel_state(), self.channel_max_age_s)
         except Exception as e:  # noqa: BLE001
             return False, "channel_unknown", f"channel report failed: {type(e).__name__}: {e}"

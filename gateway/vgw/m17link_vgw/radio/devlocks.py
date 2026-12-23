@@ -38,9 +38,9 @@ def _pluto_key(uri: str) -> str:
     return key_for("pluto", args=uri or "pluto")
 
 
-def _rx_key(cfg: Config) -> str | None:
+def _rx_key(cfg: Config, monitor: bool = False) -> str | None:
     from m17link.devlock import key_for
-    s = cfg.radio.rsp1b if cfg.radio.backend == "rsp1b" else cfg.radio.split_sdr
+    s = cfg.radio.rsp1b if cfg.radio.backend == "rsp1b" or monitor else cfg.radio.split_sdr
     if s.rx_source == "sdrconnect":
         u = urlparse(s.rx_args if "://" in s.rx_args else f"ws://{s.rx_args or '127.0.0.1:5454'}")
         return key_for("sdrconnect", host=u.hostname or "127.0.0.1", port=u.port or 5454)
@@ -49,12 +49,12 @@ def _rx_key(cfg: Config) -> str | None:
     return None                                       # file / synthetic: no device
 
 
-def wanted(cfg: Config) -> list[tuple[str, str]]:
+def wanted(cfg: Config, monitor: bool = False) -> list[tuple[str, str]]:
     """(directory, key) pairs the configured backend must hold before it opens anything."""
     from m17link.devlock import key_for
     r = cfg.radio
     extra = [d for d in r.extra_lock_dirs if d and os.path.isdir(d)]
-    if r.backend == "dm32":
+    if r.backend == "dm32" and not monitor:
         return [(d, key_for(r.dm32.port)) for d in extra
                 if os.path.realpath(d) != os.path.realpath(r.dm32.lock_dir or shared_dir(cfg))]
     keys: list[str] = []
@@ -62,8 +62,8 @@ def wanted(cfg: Config) -> list[tuple[str, str]]:
         keys = [_pluto_key(r.pluto.uri)]
     elif r.backend == "split_sdr":
         keys = [k for k in (_rx_key(cfg), _pluto_key(r.pluto.uri)) if k]
-    elif r.backend == "rsp1b":
-        keys = [k for k in (_rx_key(cfg),) if k]      # the same key as `m17link_sdr run`: never both at once
+    elif r.backend == "rsp1b" or monitor:
+        keys = [k for k in (_rx_key(cfg, monitor),) if k]      # the same key as `m17link_sdr run`: never both at once
     dirs = [shared_dir(cfg)] + [d for d in extra if os.path.realpath(d) != os.path.realpath(shared_dir(cfg))]
     return [(d, k) for d in dirs for k in keys]
 
@@ -71,15 +71,15 @@ def wanted(cfg: Config) -> list[tuple[str, str]]:
 class Claim:
     """All locks or none: ``take()`` returns "" on success or the reason (the holder) on failure."""
 
-    def __init__(self, cfg: Config, owner: str = "m17link-vgw"):
-        self.cfg, self.owner = cfg, owner
+    def __init__(self, cfg: Config, owner: str = "m17link-vgw", monitor: bool = False):
+        self.cfg, self.owner, self.monitor = cfg, owner, monitor
         self.held: list = []
 
     def take(self) -> str:
         from m17link.devlock import DeviceBusy, DeviceLock
         if self.held:
             return ""
-        for d, k in wanted(self.cfg):
+        for d, k in wanted(self.cfg, self.monitor):
             try:
                 self.held.append(DeviceLock(d, k, self.owner).acquire())
             except (DeviceBusy, OSError) as e:

@@ -66,6 +66,8 @@ class Dm32VoiceRx:
         self.deliver, self.idle_close_s, self.conceal = deliver, idle_close_s, conceal
         self.max_frames = int(max_s / FRAME_S)
         self.clock, self.wall, self.simulated = clock, wall, simulated
+        self.live = lambda kind, **k: None    # each unit while it is received (core/live.py)
+        self._live_fn = None
         self.unavailable = ""
         try:
             self._VS, self._lsf_fields, self._tj, self._uj = _sdr()
@@ -128,6 +130,16 @@ class Dm32VoiceRx:
         self.cur = self._VS(f["src"], f["dst"], 3200 if f["data_type"] == 2 else 1600, f["can"], self.wall())
         self._last = self.clock()
         self._skip = False
+        self._live_fn = None
+        self.live("start", src=f["src"], dst=f["dst"], codec=f"codec2_{self.cur.mode}", simulated=self.simulated)
+
+    def _live_unit(self, s, fn: int, payload: bytes) -> None:
+        ahead = 1 if self._live_fn is None else (fn - self._live_fn) & 0x7FFF
+        if 1 <= ahead <= self._tj:
+            for _ in range(min(ahead - 1, 5)):
+                self.live("frame", data=None)
+            self._live_fn = fn
+            self.live("frame", data=payload[:16 if s.mode == 3200 else 8])
 
     def _frame(self, sf) -> None:
         if self.cur is None:
@@ -153,6 +165,7 @@ class Dm32VoiceRx:
             s.duplicates += 1
         elif trusted:
             s.frames[fn] = bytes(sf.payload)
+            self._live_unit(s, fn, s.frames[fn])
             s.untrusted.pop(fn, None)
         else:
             s.untrusted[fn] = bytes(sf.payload)
@@ -169,6 +182,7 @@ class Dm32VoiceRx:
         if s is None:
             return
         self.counters[counter] += 1
+        self.live("end", why=why)
         s.end_reason = why
         if s.span < 3:                                    # a key click or a fragment: not a message
             self.counters["fragments_dropped"] += 1

@@ -50,6 +50,8 @@ class Capabilities:
     reliable_reason: str = ""        # why it is "none" (shown by GET /api/v1/reliable)
     reconnect: bool = True
     simulated: bool = False
+    live_voice: bool = False         # carries speech while it is spoken (live_open / live_frame / live_close)
+    live_voice_reason: str = "live voice from a computer is not implemented for this radio"
     rx_only: bool = False            # no transmit path exists at all: the UI and the API refuse composing and arming
 
     def to_dict(self) -> dict:
@@ -146,6 +148,7 @@ class RxFrame:
     payload: bytes = b""                     # raw packet payload / VD body
     voice_frames: bytes = b""                # Codec 2 frames, concatenated
     voice_mode: int | None = None
+    voice_codec: str = "codec2"              # "imbe_4400" (HD LIVE): voice_mode is then 4400 and a lost frame is 11 zero bytes, see voice_rx["lost_at"]
     voice_rx: dict | None = None             # what the receiver observed of this stream: frames_ok / missing / untrusted, duplicates ...
     location: dict | None = None             # m17link.location fields (lat, lon, alt_m, ...)
     vd_id: int | None = None
@@ -161,6 +164,7 @@ class RxFrame:
     can: int | None = None
     simulated: bool = False
     raw_id: str = ""                         # backend-level id for duplicate tracking
+    path: str = ""                           # with two receivers: which one this copy came from (core/diversity.py)
 
 
 @dataclass
@@ -233,6 +237,8 @@ class RadioBackend(abc.ABC):
         self._rx_handler: RxHandler | None = None
         self._state_listeners: list[Callable[[str, str], None]] = []
         self.config_values: dict = {}
+        self.live_wanted = lambda: False             # does anybody listen? (only the simulator asks)
+        self.live_rx = lambda kind, **k: None        # audio while it is received (core/live.py): start, frame, end; any thread
 
     # ---- wiring ---------------------------------------------------------------------------------------------
     def on_rx(self, fn: RxHandler) -> None:

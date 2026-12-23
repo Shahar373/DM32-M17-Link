@@ -34,6 +34,9 @@ class Rsp1bRxBackend(RadioBackend):
         self.rx_factory = rx_source_factory or (lambda: make_rx_source(cfg, self.rc))
         self.src = None
         self.demod = None
+        self.hd = None                              # HD LIVE / HD DATA beside M17 (radio/hdair.py)
+        self.hd_problem = ""
+        self.on_object = lambda key, data, dst: None      # set by core.hddata
         self.errors: collections.deque = collections.deque(maxlen=10)
         self.level: dict = {}
         self.finished = False                       # a recording reached its end
@@ -65,6 +68,14 @@ class Rsp1bRxBackend(RadioBackend):
                                     frequency_hz=self.cfg.radio.frequency_hz, receiver=self.cfg.radio.receiver,
                                     on_fallback=receiver_fallback, floor_estimator=self.cfg.radio.floor_estimator,
                                     max_call_s=self.rc.max_call_s)
+        self.demod.on_live = self._live
+        if self.rc.hd_live or self.rc.hd_data:
+            try:
+                from ..hdair import HdAir
+                self.hd = HdAir(self.rc.rx_sample_rate, self.rc.rx_lo_offset_hz, voice=self.rc.hd_live, data=self.rc.hd_data, on_frame=self._emit,
+                                on_object=lambda *a: self.on_object(*a), on_live=self._live, max_call_s=self.rc.max_call_s)
+            except Exception as e:  # noqa: BLE001 - without HD, M17 reception goes on
+                self.hd, self.hd_problem = None, f"{type(e).__name__}: {e}"[:200]
         self._thread = threading.Thread(target=self._run, name="rsp1b-rx", daemon=True)
         self._thread.start()
 
@@ -75,6 +86,9 @@ class Rsp1bRxBackend(RadioBackend):
         self._thread = None
         if self.demod:
             self.demod.close()
+        hd, self.hd = self.hd, None
+        if hd:
+            await asyncio.to_thread(hd.close)
         self.set_state("stopped")
 
     async def reconnect(self) -> None:
@@ -87,6 +101,13 @@ class Rsp1bRxBackend(RadioBackend):
         return ((not r.allowed_sources or f.src.upper() in r.allowed_sources)
                 and (not r.allowed_destinations or f.dst.upper() in r.allowed_destinations)
                 and (not r.allowed_can or f.can in r.allowed_can))
+
+    def _live(self, kind: str, **k) -> None:
+        """Calls that are not kept are not played either."""
+        if kind == "start":
+            self._live_on = self.rc.voice_record and self._allowed(RxFrame("voice", k["src"], k["dst"], can=k.get("can")))
+        if getattr(self, "_live_on", False):
+            self.live_rx(kind, **k)
 
     def _emit(self, f: RxFrame) -> None:
         if f.kind == "voice":
@@ -124,6 +145,8 @@ class Rsp1bRxBackend(RadioBackend):
                 self._read_loop()
             except EOFError:
                 self.demod.flush()
+                if self.hd:
+                    self.hd.flush()
                 self.finished = True
                 self._state("connected", "recording finished")
                 self._close_source()
@@ -133,6 +156,8 @@ class Rsp1bRxBackend(RadioBackend):
                 self._state("reconnecting", self._error(e))
                 if self.demod:
                     self.demod.discontinuity("receiver lost")
+                if self.hd:
+                    self.hd.discontinuity()
             self._close_source()
             if self._stop.wait(backoff):
                 return
@@ -147,8 +172,14 @@ class Rsp1bRxBackend(RadioBackend):
                 continue
             if b.gap or getattr(b, "retuned", False):
                 self.demod.discontinuity("gap" if b.gap else "retuned")
+                if self.hd:
+                    self.hd.discontinuity()
             self._last_iq = time.time()
-            self.demod.feed(np.asarray(b.z, dtype=np.complex64))
+            z = np.asarray(b.z, dtype=np.complex64)
+            self.demod.feed(z)
+            if self.hd:
+                self.hd.simulated = live
+                self.hd.feed(z)
 
     def _close_source(self) -> None:
         try:
@@ -193,6 +224,7 @@ class Rsp1bRxBackend(RadioBackend):
         h["level"] = dict(self.level) | {"rssi_dbm": None,
                                          "basis": "uncalibrated SDR: dBFS of the converter only, no dBm"}
         h["voice"] = {"recording": self.rc.voice_record, "telegram": self.rc.voice_telegram}
+        h["hd"] = self.hd.health() if self.hd else {"live": False, "data": False, "problem": self.hd_problem}
         if self.demod:
             h["modem"] = self.demod.counters()
             h["call"], h["last_call"] = self.demod.call, self.demod.last_call

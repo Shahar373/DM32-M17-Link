@@ -904,6 +904,105 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
             raise HTTPException(422, {"error": "bad_value", "detail": str(e)}) from None
 
     # ---- WebSocket ---------------------------------------------------------------------------------------------------
+    def _ws_user(sock: WebSocket) -> dict | None:
+        """The user of an audio socket. A browser must come from this site: a page elsewhere could otherwise use the cookie."""
+        origin = sock.headers.get("origin")
+        if origin and origin.partition("://")[2] != sock.headers.get("host", ""):
+            return None
+        if not cfg.security.auth_required:
+            return {"name": "local", "role": "admin"}
+        h = sock.headers.get("authorization", "")
+        return sessions.get(sock.cookies.get(COOKIE)) or (tokens.check(h[7:].strip()) if h.lower().startswith("bearer ") else None)
+
+    @app.get("/api/v1/audio")
+    async def audio_info(u=Depends(viewer)):
+        """Live listening and live push-to-talk: what is possible here and why not."""
+        return {"live": gw.live_audio.to_dict(), "ptt": gw.ptt.info()}
+
+    @app.websocket("/api/v1/audio/live")
+    async def audio_live(sock: WebSocket):
+        """Calls while they are received: JSON start / problem / end, and binary units: call id, lost flag, 320 samples s16le at 8 kHz."""
+        if not _ws_user(sock):
+            await sock.close(code=4401)
+            return
+        await sock.accept()
+        li = gw.live_audio.join()
+
+        async def gone():
+            while (await sock.receive())["type"] != "websocket.disconnect":
+                pass
+        end = asyncio.create_task(gone())
+        try:
+            while True:
+                get = asyncio.create_task(li.q.get())
+                await asyncio.wait({get, end}, return_when=asyncio.FIRST_COMPLETED, timeout=20)
+                if end.done():
+                    get.cancel()
+                    break
+                if not get.done():
+                    get.cancel()
+                    await sock.send_json({"type": "ping"})
+                    continue
+                x = get.result()
+                await (sock.send_bytes(x) if isinstance(x, bytes) else sock.send_text(x))
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        finally:
+            end.cancel()
+            gw.live_audio.leave(li)
+
+    @app.websocket("/api/v1/audio/ptt")
+    async def audio_ptt(sock: WebSocket):
+        """Live push-to-talk (core/ptt.py): {"type": "start", "dst", "codec"}, binary units of 320 samples s16le at 8 kHz, {"type": "stop"}."""
+        from ..core.ptt import PttRefused
+        from ..radio.base import RadioError
+        u = _ws_user(sock)
+        if not u or u["role"] != "admin":
+            await sock.close(code=4401 if not u else 4403)
+            return
+        await sock.accept()
+
+        async def receive():
+            m = await sock.receive()
+            if m["type"] == "websocket.disconnect":
+                raise ConnectionError
+            return m["bytes"] if m.get("bytes") is not None else None
+        try:
+            while True:
+                m = await sock.receive()
+                if m["type"] == "websocket.disconnect":
+                    return
+                try:
+                    d = json.loads(m.get("text") or "{}")
+                except ValueError:
+                    d = {}
+                if d.get("type") != "start":
+                    continue                                             # audio behind a stop or a refusal is dropped
+                try:
+                    r = await gw.ptt.run(str(d.get("dst", ""))[:12], str(d.get("codec", "codec2_3200"))[:20], u["name"], receive,
+                                         lambda **k: sock.send_json(k))
+                except PttRefused as e:
+                    r = {"type": "refused", "reason": e.code, "detail": e.detail}
+                except RadioError as e:
+                    r = {"type": "refused", "reason": "radio_error", "detail": str(e)[:200]}
+                await sock.send_json(r)
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+
+    @app.post("/api/v1/radio/rsp1b/{action}")
+    async def rsp1b_action(action: Literal["release", "reclaim"], u=Depends(admin)):
+        """Lend the RSP1B to another program, and take it back. A DM32 is not touched."""
+        if not (gw.monitor or cfg.rx_only):
+            raise HTTPException(409, {"error": "no_rsp1b", "detail": "this configuration uses no RSP1B"})
+        return await (gw.release_sdr if action == "release" else gw.reclaim_sdr)(u["name"])
+
+    @app.get("/api/v1/radio/receivers")
+    async def receivers(u=Depends(viewer)):
+        """Every receiver on its own, and what was heard by both."""
+        p = {"path": gw.backend.kind, "state": gw.backend.state, "receive_only": cfg.rx_only, "released": gw.sdr_released, "counters": dict(gw.backend.counters),
+             "data_path": gw.backend.data_path()}
+        return {"primary": p, "monitor": gw.monitor.health() if gw.monitor else None, "diversity": gw.diversity.to_dict() if gw.diversity else None}
+
     @app.websocket("/api/v1/ws")
     async def ws(sock: WebSocket):
         if cfg.security.auth_required:

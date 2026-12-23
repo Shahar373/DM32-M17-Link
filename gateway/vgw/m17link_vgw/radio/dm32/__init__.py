@@ -96,6 +96,7 @@ class Dm32SerialBackend(RadioBackend):
                               "loc_other_dst": 0, "rc23_in": 0}
         # Path A (docs/post-rc1/DM32_DIRECT_VOICE.md): forwarded M17 voice -> one voice message; read-only, off by default
         self.voice_rx = Dm32VoiceRx(self._voice_rx_deliver, idle_close_s=d.voice_idle_close_s, simulated=device_simulated)
+        self.voice_rx.live = lambda kind, **k: self.live_rx(kind, **k)
         self.voice_rx_ignored = {"disabled": 0, "unsupported_firmware": 0}
         self.hdraw = None                        # [hddata] source = "dm32": HD DATA raw frames on the same line
         if cfg.hddata.enabled and cfg.hddata.source == "dm32":
