@@ -19,7 +19,7 @@ A kit contains the application only: no vendor code, no codec, no flashing tool.
 |---|---|
 | `state` | `PENDING`, `BUILT` or `APPROVED` |
 | `source_branch`, `source_commit` | the integration commit, 40 digits |
-| `profile` | the release profile. Laboratory profiles and those of older releases are refused |
+| `profile` | exactly the one that `fp3_profiles.json` names for the kind: `m17link-fp3-hd-lab` or `m17link-fp3-full` (host contract, revision 1) |
 | `image_sha256`, `image_bytes` | of `rfoundry_dm32.bin` from `build_candidate.sh`. Hashes of older releases are refused |
 | `must_contain` | the final commits of FP2.1, the HD laboratory and the gateway; for `bidirectional` also of `integration/fp3-full-duplex-features`. `source_commit` must contain all of them |
 | `install_on_stock` | stock versions that FP3 was approved for: `dm32-nrf-049`, later perhaps `dm32-nrfb-050` |

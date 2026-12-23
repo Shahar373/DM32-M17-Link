@@ -47,12 +47,15 @@ def test_the_procedures_and_no_result():
         assert not [r for r, *_ in got if wb[name][f"K{r}"].value or wb[name][f"L{r}"].value]
 
 
+ONLY_READS = {"יכולות שהמכשיר מדווח למחשב (GET_INFO)"}      # the one early row of the bidirectional firmware: a question over the cable
+
+
 def test_what_transmits_is_in_the_third_stage():
     for name, _, _, rows in mw.PROCEDURES:
         assert [r[0] for r in rows] == sorted(r[0] for r in rows)
         for stage, area, do, want, stop, fw, who, need, blocked in rows:
             if stage < 3:
-                assert "PTT" not in do and mw.HDTX not in need and fw != mw.TRX, do
+                assert "PTT" not in do and mw.HDTX not in need and (fw != mw.TRX or do in ONLY_READS), do
             assert blocked == int(mw.GEN in need or mw.HDTX in need), do
             assert mw.OLD not in need or (stage == 3 and fw == mw.RX), do
     for name in NAMES:                      # both kinds of firmware have something to show in every procedure

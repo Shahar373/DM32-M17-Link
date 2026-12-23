@@ -14,12 +14,14 @@
 
 | # | Missing | Who |
 |---|---|---|
-| 1 | Final `rx-only` commit, release profile name, image hash, stack floors | HD laboratory |
-| 2 | `integration/fp3-full-duplex-features`: not on the remote yet. The switches and functions of HD transmission, receipts, time-out and refusals, to replace `undefined` in `fp3_profiles.json` | bidirectional firmware session |
-| 3 | `integration/fp3-gateway`: not on the remote yet. Its final commit for `must_contain` | gateway session |
+| 1 | Final `rx-only` commit (`m17link-fp3-hd-lab`), image hash, stack floors | HD laboratory |
+| 2 | `integration/fp3-full-duplex-features`: at `bcc06bb` it holds the host contract, revision 1, and no transmit code. Still needed: the final commit of `m17link-fp3-full`, and the switches and functions of HD transmission, receipts, time-out and refusals, to replace `undefined` in `fp3_profiles.json` | bidirectional firmware session |
+| 3 | `integration/fp3-gateway`: seen at `dfb0b87`, in progress. Its final commit for `must_contain` | gateway session |
 | 4 | `clean_build.sh` runs the shared preflight, which rightly stops at a locked image. An `RF_LOCK` mode in `tools/preflight`, or another build script | HD laboratory |
 | 5 | IMBE licence decision; permission and emission decision for HD transmission; the rule for HD receipts | owner |
 | 6 | What radio B is. The kit can read and identify it now. If it is `DM32.NRFB.01.050`, the firmware must first be reviewed for its RF section B | owner, then HD laboratory |
 | 7 | A signal generator for the cabled HD reception tests of `rx-only` | owner |
+
+The workbook follows revision 1 of the host contract (`docs/fp3/HOST_CONTRACT.md` on that branch); a new revision needs a look at its rows.
 
 Next step when 1 to 3 exist: [PACKAGING.md](PACKAGING.md), "Steps".

@@ -82,10 +82,8 @@ def missing(c, cap):
     if c.get("source_commit") and not re.fullmatch(r"[0-9a-f]{40}", c["source_commit"]):
         out.append("source_commit is not a full commit ID")
     out += [f"the commit of '{k}' that the candidate must contain is not set" for k, v in c["must_contain"].items() if not v]
-    if c.get("profile") in {r["profile"] for r in gen.RELEASES.values()}:
-        out.append(f"profile {c['profile']} is an older release's")
-    if c.get("profile") and "lab" in c["profile"]:
-        out.append(f"profile {c['profile']} is a laboratory image, not the release candidate")
+    if c.get("profile") and c["profile"] != KINDS[cap]["profile"]:
+        out.append(f"profile {c['profile']} is not {KINDS[cap]['profile']}, the {cap} image")
     if c.get("image_sha256") in {x["sha256"] for x in known_images()}:
         out.append("image_sha256 is an older release's image")
     return out

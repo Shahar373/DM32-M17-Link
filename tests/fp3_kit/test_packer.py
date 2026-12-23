@@ -20,7 +20,7 @@ RX, TRX = C["rx-only"], C["bidirectional"]
 def full(cap="rx-only", **change):
     C = {"rx-only": RX, "bidirectional": TRX}[cap]
     head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
-    c = dict(json.loads(json.dumps(C)), state="APPROVED", source_branch="integration/fp3-x", source_commit=head, profile="m17link-fp3-rc1", image_sha256="1" * 64, image_bytes=1,
+    c = dict(json.loads(json.dumps(C)), state="APPROVED", source_branch="integration/fp3-x", source_commit=head, profile=mk.KINDS[cap]["profile"], image_sha256="1" * 64, image_bytes=1,
              must_contain={k: head for k in C["must_contain"]}, approved_by_operator="2026-12-31",
              verification={k: {"result": "PASS", "evidence": "x"} for k in C["verification"]})
     return dict(c, **change)
@@ -50,7 +50,8 @@ def test_a_kind_that_is_not_defined_cannot_be_packed(monkeypatch):
 @pytest.mark.parametrize("change,text", [
     ({"state": "PENDING"}, "no final FP3 firmware"), ({"source_commit": "abc"}, "not a full commit"), ({"image_sha256": None}, "image_sha256 is not set"),
     ({"image_sha256": mk.known_images()[1]["sha256"]}, "older release's image"), ({"image_sha256": mk.known_images()[2]["sha256"]}, "older release's image"),
-    ({"profile": "m17link-preview-rc2-fp21"}, "older release's"), ({"profile": "m17link-fp3-hd-lab"}, "laboratory image"),
+    ({"profile": "m17link-preview-rc2-fp21"}, "is not m17link-fp3-hd-lab"), ({"profile": "m17link-fp3-hd-lab-ref"}, "is not m17link-fp3-hd-lab"),
+    ({"profile": "m17link-fp3-full"}, "the rx-only image"),
     ({"must_contain": {"fp21": "1", "hd_lab": "1", "gateway": None}}, "'gateway'"), ({"approved_by_operator": None}, "approved_by_operator"),
     ({"verification": dict(full()["verification"], licence_decision_recorded={"result": "PASS", "evidence": None})}, "names no evidence")])
 def test_gate(change, text, capsys):

@@ -2,8 +2,8 @@
  "_comment": "The FP3 RC1 firmware candidates, one for each firmware kind (fp3_profiles.json). PENDING: nothing can be packed as a candidate. docs/fp3-kit/PACKAGING.md explains each field. Never enter an older image here.",
  "notes": {
   "hd_lab": "integration/fp3-hd-lab as seen on 2026-12-23; replace by its final commit",
-  "gateway": "integration/fp3-gateway did not exist on the remote on 2026-12-23",
-  "bidirectional": "integration/fp3-full-duplex-features did not exist on the remote on 2026-12-23"
+  "gateway": "integration/fp3-gateway seen at dfb0b87 on 2026-12-23, work in progress; enter its final commit",
+  "bidirectional": "integration/fp3-full-duplex-features seen at bcc06bb on 2026-12-23: the host contract, no transmit code yet; enter its final commit"
  },
  "rx-only": {
   "state": "PENDING",
