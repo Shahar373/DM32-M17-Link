@@ -87,6 +87,7 @@ messenger. It replaces the RF chip, the microphone and time.
 | Cause | Rule |
 |---|---|
 | Operator's PTT, a message, a report | radio keys only. A computer's keys cannot choose a mode or send a report |
+| **A standard M17 message with a receipt** | as in FP2.1: without a receipt it is sent again by itself, at most three attempts in all, then "delivery unknown" and nothing more. Without a receipt request: once |
 | HD DATA repeats | only after the other station named the missing parts; at most 120 s |
 | A question after silence | after 3 s, then 4.5 s and so on; a few, then "not confirmed" |
 | An answer to an HD DATA message | receipts on; dropped if the channel stays busy for 2.5 s |
@@ -95,7 +96,8 @@ messenger. It replaces the RF chip, the microphone and time.
 
 Everything goes through M17's own engine and message slot. So these hold for HD as for M17: TX inhibit, receive-only channels, band limits, busy channel, time-out timer, battery and temperature.
 
-**One existing behaviour to know:** switching TX inhibit on while the PTT is held does not cut that call. It blocks the next one. FP2.1 does the same. A computer's burst is stopped at once.
+**Two existing behaviours the owner may want to change.** First, the repeats of an M17 message above: they carry the same message number, so the other radio shows it once, but they are transmissions nobody pressed a key for.
+Turning *Ask for a receipt* off avoids them. Second: switching TX inhibit on while the PTT is held does not cut that call. It blocks the next one. FP2.1 does the same. A computer's burst is stopped at once.
 
 ## Not complete
 

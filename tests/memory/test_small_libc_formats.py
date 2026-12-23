@@ -52,10 +52,11 @@ def test_our_sources_use_only_known_conversions(folder):
         assert not unsupported(text), path
 
 
-def test_the_linked_radiofoundry_sources_use_only_known_conversions():
-    build = os.path.join(TREE, "build", "m17link-m17link-fp3-base")
+@pytest.mark.parametrize("profile", ["m17link-fp3-base", "m17link-fp3-hd-lab", "m17link-fp3-full"])
+def test_the_linked_radiofoundry_sources_use_only_known_conversions(profile):
+    build = os.path.join(TREE, "build", "m17link-" + profile)
     if not os.path.isdir(build):
-        pytest.skip("m17link-fp3-base is not built here")
+        pytest.skip(f"{profile} is not built here")
     seen = 0
     for path, text in _callers(TREE):
         rel = os.path.relpath(path, TREE)

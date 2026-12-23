@@ -18,6 +18,7 @@
 | K9 | Full image: TX inhibit does not cut a call whose PTT is held | as in FP2.1; the next key-up is refused | release the PTT. A change is the owner's decision |
 | K10 | Full image: 7,796 B of flash and 2,657 B of RAM are left under the limits | no room for another feature | save first |
 | K11 | Full image: telemetry over HD DATA from a station that is not the chosen one is confirmed to the sender, and then not shown | the sender sees "delivered" | documented; choose the station |
+| K12 | An M17 message that waits for its receipt is sent up to three times by itself | as in FP2.1. The RC1 stability campaign counts it as "sent without a key" when a random script makes such a message | none, or the owner decides that repeats need a key |
 
 ## Risks
 
