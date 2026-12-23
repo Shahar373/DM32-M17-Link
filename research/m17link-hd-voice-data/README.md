@@ -8,7 +8,7 @@ Standard M17 stays exactly as it is.
 
 1. **Better voice fits today's signal.** IMBE at 4400 bit/s goes into M17's 4800 symbols/s with the same bandwidth and, with a stronger code, 0.6 dB *better* sensitivity. Late entry and callsigns are kept
    (identity every 400 ms), which the FP2.1 study thought impossible.
-2. **It would cost the radio less than Codec2**: about a quarter of the processor time (estimate) and less memory. Room exists: about 30–35 KB of 141 KB free flash.
+2. **It would cost the radio less than Codec2**: about a quarter of the processor time (estimate) and less memory. Physically about 30–35 KB of 141 KB free flash (but FP2.1's 85 % planning limit leaves only 6,268 B of flash and 585 B of RAM: see [Phase 2](phase2/README.md)).
 3. **More bandwidth is not available on this radio.** It cannot send faster than 4800 symbols/s and cannot receive much above 6000. Every faster waveform is a NO-GO on the DM32.
 4. **Data gains most on weak links.** A CRC per 40 ms frame with selective repeat is 3 to 6 times faster than M17 packets + APL at a weak signal, 1.4 times at a strong one.
 5. **Automatic adaptation is not worth building**: the usable rates lie within 2 dB, and a fixed choice does as well or better.

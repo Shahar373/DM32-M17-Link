@@ -110,6 +110,9 @@ The DM32 application region is 880 KB of flash (0x0300C000) and 211,456 B of RAM
 | **daily-rx-only-novoice** | Daily set with `CONFIG_M17_VOICE=n CONFIG_M17_STATIC_CODEC=n CONFIG_M17LINK_KISS=y CONFIG_M17LINK_RX_ONLY=y` | 547,672 B (60.78 %) | 164,976 B (78.02 %) | every task fits (idle task 120 B free) | **Alpha 0.1 first image.** As daily-rx-only without on-radio M17 voice: links no c2fx (the build checks the map), so no open licence question. M17 voice frames still go to the host, which decodes them |
 | **daily-aprs** | Daily set with `CONFIG_APRS=y`, `CONFIG_M17LINK_KISS=y` | 631,656 B (70.10 %) | 179,432 B (84.86 %) | every task fits | Daily plus APRS, KISS over TCP and APRS-IS (see RESOURCE_REPORT.md) |
 | **daily-no-kiss** | Daily set | 582,744 B (64.67 %) | 166,704 B (78.84 %) | every task fits | Reference: the cost of the M17 KISS path |
+| **m17link-hd-ref** | Daily set `CONFIG_M17LINK_RX_ONLY=y CONFIG_M17LINK_STUB_ENTRY=n CONFIG_M17LINK_NO_TX_PATH=y` | 552,240 B (61.28 %) | 164,504 B (77.80 %) | every task fits (idle task 120 B free) | Research reference: receive only, transmit code not linked |
+| **m17link-hd-rx** | m17link-hd-ref `CONFIG_M17LINK_HD_RX=y` | 569,072 B (63.15 %) | 164,648 B (77.86 %) | every task fits | Research: **receives** experimental HD voice beside standard M17. Not flashed, not verified on a radio. [Evidence](../research/m17link-hd-voice-data/phase2/README.md) |
+| **m17link-hd-bench** | m17link-hd-rx `CONFIG_M17LINK_HD_BENCH=y` | 574,688 B (63.77 %) | 171,760 B (81.23 %) | every task fits | Research: as above, and times the IMBE encoder, decoder and Viterbi on the radio (no RF) |
 
 Daily set: `CONFIG_M17=y CONFIG_M17_PACKET=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_DMR_TRUNK=n CONFIG_P25=n
 CONFIG_P25_TRUNK=n CONFIG_NXDN=n CONFIG_APRS=n CONFIG_SFR=n CONFIG_HOTSPOT=n CONFIG_SATELLITE_TLE=n CONFIG_ZONE_SHARE=n

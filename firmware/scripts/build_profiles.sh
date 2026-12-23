@@ -169,6 +169,12 @@ CONFIG_TFTP=n CONFIG_MDNS=n CONFIG_DMR_CONTROL_STATION=n CONFIG_DMR_UDP_COMPRESS
 	# Daily RX-only without on-radio M17 voice: no c2fx (whose Codec 2 tables' MIT grant is unanswered) is linked.
 	# The radio still receives M17 streams and packets and forwards them to the host, which decodes voice itself
 	daily-rx-only-novoice) echo "$(echo "$DAILY" | sed 's/CONFIG_M17_VOICE=y/CONFIG_M17_VOICE=n/; s/CONFIG_M17_STATIC_CODEC=y/CONFIG_M17_STATIC_CODEC=n/') CONFIG_M17LINK_KISS=y CONFIG_M17LINK_RX_ONLY=y CONFIG_STUB_ENTRY=n" ;;
+	# HD voice research (overlay 1900, research/m17link-hd-voice-data/phase2): EXPERIMENTAL and RX-only, never a base for a
+	# transmitting image. hd-rx receives the experimental IMBE frames beside standard M17; hd-ref is the same image without
+	# HD, to measure what it costs; hd-bench adds the codec timing (it links the IMBE encoder, still no transmit path)
+	m17link-hd-ref) echo "$DAILY CONFIG_M17LINK_RX_ONLY=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_NO_TX_PATH=y" ;;
+	m17link-hd-rx) echo "$(vars m17link-hd-ref) CONFIG_M17LINK_HD_RX=y" ;;
+	m17link-hd-bench) echo "$(vars m17link-hd-rx) CONFIG_M17LINK_HD_BENCH=y" ;;
 	daily-no-kiss) echo "$DAILY" ;;                                      # the Daily set alone: the KISS path's cost
 	# Daily with APRS kept: keeps KISS over TCP (port 8001) and the APRS-IS gateway, which need the APRS engine
 	daily-aprs)    echo "$(echo "$DAILY" | sed 's/CONFIG_APRS=n/CONFIG_APRS=y/') CONFIG_M17LINK_KISS=y" ;;
@@ -233,6 +239,28 @@ for p in "$@"; do
 		echo "$p: no RAM-stub entry (debug-link jump to RAM code) in the image: OK"
 		if "${TC}csky-elf-nm" "$elf" | grep -q " radio_req_m17_packet_send$"; then
 			echo "$p: host packet TX path present in an RX-only image: DO NOT USE THIS IMAGE" >&2; exit 1; fi ;;
+	esac
+	syms=$("${TC}csky-elf-nm" "$elf" | awk '{ print $NF }')
+	has() { echo "$syms" | grep -Eqx "$1"; }
+	case "$v" in *CONFIG_M17LINK_NO_TX_PATH=y*)
+		# no M17 transmit engine, no Codec 2 encoder, none of the modem's starts or feeds, no tone or drive control
+		for s in m17_engine_tx_start m17_engine_tx_read m17_stream_encode m17_lsf_encode m17_packet_encode m17VoiceTxStart \
+			c2fx_encode c2fx_enc_init fec_conv_encode air_session_tx_prime air_session_tx_go air_framer_tx \
+			hrc7000_air_tx_begin hrc7000_air_tx_queue hrc7000_dmr_tx_begin hrc7000_dmr_tx_queue hrc7000_dmr_tx_fill \
+			hrc_audio_pcm_tx_gate hrc7000_tx_dtmf drive_set m17link_host_start 'hd_tx_.*'; do
+			if has "$s"; then echo "$p: $s linked into an image without a transmit path: DO NOT USE THIS IMAGE" >&2; exit 1; fi
+		done
+		echo "$p: no M17 transmit engine, Codec 2 encoder or modem transmit start linked: OK" ;;
+	esac
+	case "$v" in
+	*CONFIG_M17LINK_HD_RX=y*)
+		for s in m17hd_air_mode m17hd_rx_unit m17hd_viterbi m17hd_voice_block imbe_dec_frame m17_rx_on_lost; do
+			has "$s" || { echo "$p: $s not linked" >&2; exit 1; }
+		done
+		case "$v" in *CONFIG_M17LINK_HD_BENCH=y*) has imbe_enc_frame && has m17hd_bench_run || { echo "$p: no HD bench" >&2; exit 1; } ;;
+		*) if has 'imbe_enc_frame|imbe_enc_init|m17hd_bench_run'; then echo "$p: an IMBE encoder in the receive image" >&2; exit 1; fi ;; esac
+		echo "$p: HD voice receiver linked beside standard M17: OK" ;;
+	*) if has 'm17hd_.*'; then echo "$p: HD research code in another profile: DO NOT USE THIS IMAGE" >&2; exit 1; fi ;;
 	esac
 	case "$v" in *CONFIG_M17LINK_TX_GUARD=y*)
 		# an RX+TX image: the board can key, and every host TX path must go through the guard

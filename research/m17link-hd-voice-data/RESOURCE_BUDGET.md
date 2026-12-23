@@ -9,6 +9,10 @@
 
 ## What FP2.1 leaves free (measured by its build)
 
+> **Correction (Phase 2).** "Free" below is physical: up to the chip's limit. The approved planning limit is 85 % of each: 765,952 B of flash and 179,737 B
+> of RAM. Under it FP2.1 has **6,268 B of flash and 585 B of RAM** left, so nothing of any size may be added to it without an approval or a removal. The
+> measured cost of the integrated receiver is in [phase2/README.md](phase2/README.md).
+
 | | Used | Limit | Free |
 |---|---:|---:|---:|
 | Flash | 759,684 | 901,120 | **141,436 B** |

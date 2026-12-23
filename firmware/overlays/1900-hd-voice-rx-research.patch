@@ -1,0 +1,597 @@
+# DM32-M17-Link research (research/m17link-hd-voice-data/phase2): CONFIG_M17LINK_NO_TX_PATH takes the transmit code out of an
+# RX-only image; CONFIG_M17LINK_HD_RX receives experimental HD voice (firmware/rf_tree/core/m17hd) beside standard M17 in
+# such an image; CONFIG_M17LINK_HD_BENCH times it on the radio. All off by default: without them no image changes
+--- a/Makefile
++++ b/Makefile
+@@ -145,6 +145,9 @@
+ endif
+ ifeq ($(CONFIG_M17),y)
+ CORE_DIRS += core/m17
++ifeq ($(CONFIG_M17LINK_HD_RX),y)
++CORE_DIRS += core/m17hd
++endif
+ ifeq ($(CONFIG_M17LINK_KISS),y)
+ CORE_DIRS += core/m17link
+ ifeq ($(CONFIG_M17LINK_APPS),y)
+--- a/boards/dm32/radio_dm32.c
++++ b/boards/dm32/radio_dm32.c
+@@ -1002,12 +1002,12 @@
+ 	.tx = tx,
+ 	.tx_off = tx_off,
+ 	.dmr_tx_end = hrc_dmr_tx_end,
+-	.tx_tone = tx_tone,
+-	.tx_tail = tx_tail,
+-	.tx_tone_key = tx_tone_key,
+-	.tx_tone_side = tx_tone_side,
++	.tx_tone = CONFIG_M17LINK_NO_TX_PATH ? NULL : tx_tone,
++	.tx_tail = CONFIG_M17LINK_NO_TX_PATH ? NULL : tx_tail,
++	.tx_tone_key = CONFIG_M17LINK_NO_TX_PATH ? NULL : tx_tone_key,
++	.tx_tone_side = CONFIG_M17LINK_NO_TX_PATH ? NULL : tx_tone_side,
+ #if CONFIG_DTMF
+-	.tx_dtmf = tx_dtmf,
++	.tx_dtmf = CONFIG_M17LINK_NO_TX_PATH ? NULL : tx_dtmf,
+ #endif
+ 	.rx_sleep = rx_sleep,
+ #if CONFIG_AM_RX
+@@ -1020,7 +1020,7 @@
+ 	.ref_trim = ref_trim,
+ #endif
+ 	.tx_drive_level = drive_level,
+-	.tx_drive = drive_set,
++	.tx_drive = CONFIG_M17LINK_NO_TX_PATH ? NULL : drive_set,
+ };
+ 
+ // The shared PTT line's gate trusts no new press while this is set (drivers/input/sharedptt)
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -367,6 +367,10 @@
+ # decoder's audio on: P25 receives and shows calls there, without the decoder. Unless its DMR modem carries the
+ # microphone and the speaker as PCM (BOARD_MODEM_PCM := y, hal_dmr_modem_t.pcm_start): P25 voice runs on that
+ CONFIG_IMBE := $(if $(filter y,$(BOARD_NO_PCM)),$(if $(filter y,$(BOARD_MODEM_PCM)),$(CONFIG_P25),n),$(CONFIG_P25))
++# DM32-M17-Link research: HD voice is the full-rate decoder without P25
++ifeq ($(CONFIG_M17LINK_HD_RX),y)
++CONFIG_IMBE := y
++endif
+ CONFIG_MBE2400 := n
+ CONFIG_MBE := $(if $(filter y,$(CONFIG_IMBE) $(CONFIG_MBE2400) $(CONFIG_M17_VOICE)),y,n)
+ # diagnostics: debug link commands that open an air interface session and move raw symbols, for bench tests (needs an
+@@ -861,6 +865,28 @@
+     $(error CONFIG_M17LINK_FP21=y keeps and shows the RC2.3 reporting: it needs CONFIG_M17LINK_RC23 and CONFIG_M17LINK_RC23_TX)
+   endif
+ endif
++# DM32-M17-Link research (overlay 1900, research/m17link-hd-voice-data/phase2): NO_TX_PATH leaves the M17 transmit engine,
++# the Codec 2 encoder and the modem's transmit starts out of an RX_ONLY image; HD_RX receives the experimental HD voice
++# frames beside standard M17 and only exists in such an image; HD_BENCH times its codec, encoder included, on the radio
++CONFIG_M17LINK_NO_TX_PATH ?= n
++CONFIG_M17LINK_HD_RX ?= n
++CONFIG_M17LINK_HD_BENCH ?= n
++FEATURE_DEFS += $(foreach f,NO_TX_PATH HD_RX HD_BENCH,$(if $(filter y,$(CONFIG_M17LINK_$(f))),-DCONFIG_M17LINK_$(f)=1))
++ifeq ($(CONFIG_M17LINK_NO_TX_PATH),y)
++  ifneq ($(CONFIG_M17LINK_RX_ONLY)$(CONFIG_M17LINK_KISS)$(CONFIG_STUB_ENTRY)$(CONFIG_HOTSPOT)$(CONFIG_APRS),ynnnn)
++    $(error CONFIG_M17LINK_NO_TX_PATH=y needs CONFIG_M17LINK_RX_ONLY=y with KISS, STUB_ENTRY, HOTSPOT and APRS off)
++  endif
++endif
++ifeq ($(CONFIG_M17LINK_HD_RX),y)
++  ifneq ($(CONFIG_M17LINK_NO_TX_PATH)$(CONFIG_M17_VOICE)$(CONFIG_M17_STATIC_CODEC)$(CONFIG_M17LINK_C2_1600),yyyn)
++    $(error CONFIG_M17LINK_HD_RX=y needs NO_TX_PATH, M17_VOICE and M17_STATIC_CODEC on, and C2_1600 off)
++  endif
++endif
++ifeq ($(CONFIG_M17LINK_HD_BENCH),y)
++  ifneq ($(CONFIG_M17LINK_HD_RX)$(CONFIG_DEBUGLINK),yy)
++    $(error CONFIG_M17LINK_HD_BENCH=y needs CONFIG_M17LINK_HD_RX=y and CONFIG_DEBUGLINK=y)
++  endif
++endif
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_NOTICES)),-DCONFIG_M17LINK_NOTICES=1)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_LINKQ)),-DCONFIG_M17LINK_LINKQ=1)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_QUICK_EDIT)),-DCONFIG_M17LINK_QUICK_EDIT=1)
+--- a/core/air/air_framer.c
++++ b/core/air/air_framer.c
+@@ -532,6 +532,13 @@
+ 
+ 			if (fr->upos == (uint16_t)sync_need(s) || !sync_match(fr, s, false, &errs))
+ 				continue;
++#if CONFIG_M17LINK_HD_RX
++			if (fr->mode->stray && !fr->mode->stray(fr->ctx, s->id, (uint8_t)fr->misses)) {
++				fr->lvl = lvl;
++				fr->off = off;
++				continue;
++			}
++#endif
+ 			if (sync_need(s) <= AIR_SYNC_SYMS_MAX && !fr->ring) {
+ 				if (fr->confirmed && fr->mode->rx_lost)
+ 					fr->mode->rx_lost(fr->ctx);
+--- a/core/air/air_framer.h
++++ b/core/air/air_framer.h
+@@ -63,6 +63,11 @@
+ 	// DM32-M17-Link (overlay 1702): the hooks read hard only (f->soft is NULL). The soft buffer then keeps the values
+ 	// as they came in, and after a refused sync the symbols behind it are sliced again from them
+ 	bool soft_raw;
++#if CONFIG_M17LINK_HD_RX
++	// DM32-M17-Link research (overlay 1900): whether sync `id` counts where none belongs, `misses` frames after the last
++	// sync in its place. NULL: every one does, from the first missed frame on
++	bool (*stray)(void *ctx, uint8_t id, uint8_t misses);
++#endif
+ } air_mode_t;
+ 
+ typedef struct {
+--- a/core/air/air_softmodem.c
++++ b/core/air/air_softmodem.c
+@@ -472,6 +472,22 @@
+ 	}
+ }
+ 
++#if CONFIG_M17LINK_HD_RX
++// DM32-M17-Link research (overlay 1900): a chance sync at a low level and far off the middle is scaled up in commit(), its
++// offset with it, to several times what search() accepts. The lock runs out and the average follows the input again, but
++// such an offset stayed: the sign gate then sees one sign only and no sync is found until the signal's level steps. Three
++// more sync words make that likelier (one M17 call in 400 at 46 dB-Hz was lost whole)
++static void drop_wild_offset(air_softmodem_t *m)
++{
++	if (m->off <= OFF_MAX && m->off >= -OFF_MAX)
++		return;
++	m->off = 0;
++	m->base = 0;
++	if (m->short_gate)
++		rebuild_short_signs(m);
++}
++#endif
++
+ SM_HOT static void flush(air_softmodem_t *m)
+ {
+ 	uint8_t hard[AIR_SOFTMODEM_CHUNK / 4];
+@@ -590,8 +606,12 @@
+ 	if (m->locked) {
+ 		unsigned spacing = sync_spacing(m->p);
+ 
+-		if (m->since_sync > (spacing ? 2 * spacing : 4800u) + 2 * AIR_SYNC_SYMS_MAX)
++		if (m->since_sync > (spacing ? 2 * spacing : 4800u) + 2 * AIR_SYNC_SYMS_MAX) {
+ 			m->locked = false;	// the syncs stopped coming: the averages follow the input again
++#if CONFIG_M17LINK_HD_RX
++			drop_wild_offset(m);
++#endif
++		}
+ 	}
+ 	if (m->n == AIR_SOFTMODEM_CHUNK)
+ 		flush(m);
+@@ -1000,6 +1020,9 @@
+ 				m->track_shift = m->fast_shift;
+ 				m->track_n = 1u << m->fast_shift;
+ 				m->locked = false;
++#if CONFIG_M17LINK_HD_RX
++				drop_wild_offset(m);
++#endif
+ 				m->gain = (((uint32_t)target << 26) / (uint32_t)m->env) / box;
+ 			}
+ 		}
+--- a/core/config.h
++++ b/core/config.h
+@@ -380,6 +380,16 @@
+ #ifndef CONFIG_M17LINK_C2_1600
+ #define CONFIG_M17LINK_C2_1600		0
+ #endif
++// DM32-M17-Link research (overlay 1900): the RX-only image without transmit code, and HD voice reception in it
++#ifndef CONFIG_M17LINK_NO_TX_PATH
++#define CONFIG_M17LINK_NO_TX_PATH	0
++#endif
++#ifndef CONFIG_M17LINK_HD_RX
++#define CONFIG_M17LINK_HD_RX		0
++#endif
++#ifndef CONFIG_M17LINK_HD_BENCH
++#define CONFIG_M17LINK_HD_BENCH		0
++#endif
+ #ifndef CONFIG_M17LINK_FFT_RAM
+ #define CONFIG_M17LINK_FFT_RAM		0
+ #endif
+--- a/core/debuglink/debuglink_view_m17_rx.c
++++ b/core/debuglink/debuglink_view_m17_rx.c
+@@ -5,6 +5,9 @@
+ #include "config.h"
+ #include "debuglink/debuglink.h"
+ #include "debuglink/debuglink_view_m17_rx.h"
++#if CONFIG_M17LINK_HD_RX
++#include "m17hd/m17hd_view.h"
++#endif
+ 
+ #if CONFIG_M17 && CONFIG_M17_VOICE
+ static void fec_lines(dl_text_t *t, const char *pre, const m17_voice_fec_t *f)
+@@ -34,6 +37,9 @@
+ 
+ 	m17VoiceGetFec(&call, &total);
+ 	debuglink_m17_fec_text(t, &call, &total);
++#if CONFIG_M17LINK_HD_RX
++	m17hd_view(t);
++#endif
+ #else
+ 	dl_text(t, "m17_rx.built=0\n");
+ #endif
+--- a/core/m17/m17Voice.c
++++ b/core/m17/m17Voice.c
+@@ -527,8 +527,8 @@
+ 	.rx_voice_fec = rx_voice_fec,
+ 	.rx_lsf_fec = rx_lsf_fec,
+ #if CONFIG_M17_STATIC_CODEC
+-	.tx_voice = tx_voice,
+-	.tx_voice_more = tx_voice_more,
++	.tx_voice = CONFIG_M17LINK_NO_TX_PATH ? NULL : tx_voice,
++	.tx_voice_more = CONFIG_M17LINK_NO_TX_PATH ? NULL : tx_voice_more,
+ #endif
+ };
+ 
+@@ -1040,7 +1040,7 @@
+ 		return;
+ 	}
+ #if CONFIG_M17_STATIC_CODEC
+-	c2fx_enc_t *enc = LOAD(tx_enc);
++	c2fx_enc_t *enc = CONFIG_M17LINK_NO_TX_PATH ? NULL : LOAD(tx_enc);
+ 
+ #if CONFIG_M17LINK_AUDIO_TEST
+ 	if (LOAD(diag_on))
+--- a/core/m17/m17_bench.c
++++ b/core/m17/m17_bench.c
+@@ -281,6 +281,9 @@
+ bool m17_bench_run(c2fx_dec_t *dec, void *encoder, c2fx_scratch_t *scratch, int16_t pcm[C2FX_FRAME_LEN],
+ 		   m17_bench_result_t *result)
+ {
++#if CONFIG_M17LINK_NO_TX_PATH
++	encoder = NULL;		// no encoder in this image: the decoder is timed alone
++#endif
+ 	*result = (m17_bench_result_t){ 0 };
+ 	if (dec == NULL || scratch == NULL)
+ 		return false;
+--- a/core/radio/radio_m17.c
++++ b/core/radio/radio_m17.c
+@@ -25,6 +25,12 @@
+ #include "hal_time.h"
+ #include "debuglink/debuglink_m17_bench.h"
+ #endif
++#if CONFIG_M17LINK_HD_RX
++#include "m17hd/m17hd_air.h"
++#include "m17hd/m17hd_bench.h"
++#include "m17hd/m17hd_voice.h"
++#include "hal_vocoder.h"
++#endif
+ 
+ _Static_assert(RADIO_M17_CALL_LEN == M17_CP_CALL_LEN, "M17 callsign buffers must match");
+ _Static_assert(RADIO_M17_META_LEN == M17_META_TEXT_BYTES + 1, "M17 META buffers must match");
+@@ -91,23 +97,47 @@
+ typedef struct {
+ 	c2fx_scratch_t scratch;
+ 	c2fx_dec_t dec;
++#if !CONFIG_M17LINK_NO_TX_PATH
+ 	uint32_t enc_align;	// decoder size leaves the encoder four bytes short of eight-byte alignment
+ 	c2fx_enc_t enc;		// reserved ahead of the queue for the bench
++#endif
+ 	union {
+ 		uint64_t align;		// keeps the queue 8-aligned where the attribute is stripped
+ 		uint8_t bytes[RADIO_M17_VOICE_QUEUE_BYTES];
+ 	} __attribute__((aligned(8))) queues;
+ } radio_m17_static_codec_t;
++#if CONFIG_M17LINK_NO_TX_PATH
++#define STATIC_ENC	NULL
++#else
+ #define STATIC_ENC	(&static_codec.enc)
+ #endif
++#endif
++#if CONFIG_M17LINK_HD_RX
++// HD voice decodes in Codec 2's scratch and decoder (m17hd/m17hd_voice.h): whoever holds M17's codec claim owns those
++// bytes. M17's voice queue behind them is never shared
++static union {
++	radio_m17_static_codec_t m17;
++	m17hd_codec_mem_t hd;
++#if CONFIG_M17LINK_HD_BENCH
++	struct {
++		radio_m17_static_codec_t kept;
++		m17hd_bench_mem_t mem;	// too large to share: the bench image only
++		m17hd_work_t vit;	// the receiver's own belongs to the modem task
++	} bench;
++#endif
++} codec_mem;
++#define static_codec	(codec_mem.m17)
++_Static_assert(sizeof(m17hd_codec_mem_t) <= offsetof(radio_m17_static_codec_t, queues), "HD voice reaches M17's queue");
++#else
+ static radio_m17_static_codec_t static_codec;
++#endif
+ static const uint8_t tx_silence[8] = { 0x00, 0x00, 0x09, 0x43, 0x9c, 0xe4, 0x21, 0x08 };
+ _Static_assert(_Alignof(radio_m17_static_codec_t) >= 8, "M17 static codec is not 8-aligned");
+ _Static_assert(offsetof(radio_m17_static_codec_t, scratch) % 8 == 0, "M17 scratch is not 8-aligned");
+ _Static_assert(offsetof(radio_m17_static_codec_t, dec) % 8 == 0, "M17 decoder state is not 8-aligned");
+ #if CONFIG_M17LINK_C2_1600
+ _Static_assert(offsetof(radio_m17_static_codec_t, tx) % 8 == 0, "M17 encoder state is not 8-aligned");
+-#else
++#elif !CONFIG_M17LINK_NO_TX_PATH
+ _Static_assert(offsetof(radio_m17_static_codec_t, enc) % 8 == 0, "M17 encoder state is not 8-aligned");
+ #endif
+ _Static_assert(offsetof(radio_m17_static_codec_t, queues) % 8 == 0, "M17 voice queue is not 8-aligned");
+@@ -358,6 +388,10 @@
+ 	applied = defaults;
+ #if CONFIG_M17_VOICE
+ 	m17VoiceInit(board.audio);
++#if CONFIG_M17LINK_HD_RX
++	m17hd_voice_init(board.audio);
++	m17hd_voice_set_gain(radio_voice_gain_q8());
++#endif
+ 	m17VoiceSetSpkGainQ8(radio_voice_gain_q8());
+ #endif
+ }
+@@ -504,6 +538,9 @@
+ {
+ 	m17_block_t *b = blk;
+ 
++#if CONFIG_M17LINK_NO_TX_PATH
++	return false;
++#endif
+ 	if (b == NULL || !air_session_is_open(&b->session) || !(b->session.fit & AIR_FIT_TX) ||
+ 	    air_session_tx_state(&b->session) != AIR_TX_IDLE || b->tx.cfg.tx_kind != M17_TX_VOICE ||
+ 	    radio_m17_packet_tx_source() == 0 || dst == 0 ||
+@@ -743,6 +780,9 @@
+ 	m17_block_t *b = ctx;
+ 	uint8_t buf[M17_FRAME_SYMS / 4];
+ 
++#if CONFIG_M17LINK_NO_TX_PATH
++	return;
++#endif
+ 	for (;;) {
+ 		uint16_t space = air_session_tx_space(&b->session);
+ 		uint16_t room, got;
+@@ -802,6 +842,20 @@
+ }
+ 
+ #if CONFIG_M17_VOICE
++#if CONFIG_M17LINK_HD_RX
++// The HD receiver takes what M17's engine leaves of the vocoder's block
++#define HD_AT	((sizeof(m17_block_t) + 7u) & ~(size_t)7u)
++_Static_assert(HD_AT + sizeof(m17hd_session_t) <= HAL_VOCODER_LEND_BYTES, "the HD receiver does not fit the lend block");
++static m17hd_session_t *place_hd(const radio_lend_t *blocks, uint8_t n, const m17_block_t *b)
++{
++	for (uint8_t i = 0; i < n; i++) {
++		if (blocks[i].p == (const void *)b && blocks[i].len >= HD_AT + sizeof(m17hd_session_t))
++			return (m17hd_session_t *)((uint8_t *)blocks[i].p + HD_AT);
++	}
++	return NULL;
++}
++#endif
++
+ static void *reserve(radio_lend_t blocks[RADIO_LEND_MAX], uint8_t n, size_t bytes)
+ {
+ 	for (uint8_t i = 0; i < n; i++) {
+@@ -879,6 +933,9 @@
+ 	// A live call holds the decoder for the whole call. Retry on the next service if it does
+ 	if (!m17VoiceBenchEnter())
+ 		return;
++#if CONFIG_M17LINK_HD_BENCH
++	m17hd_bench_run(&codec_mem.bench.mem, &codec_mem.bench.vit);
++#endif
+ 	#if CONFIG_M17_STATIC_CODEC
+ 	debuglink_m17_bench_audio(b->voice.state, STATIC_ENC, b->voice.scratch, pcm);
+ #else
+@@ -946,9 +1003,21 @@
+ 	m17_rx_init(&b->rx, NULL, NULL);
+ #endif
+ 	m17_rx_set_can(&b->rx, cfg.rx_can, cfg.can_squelch);
+-	if (!air_session_open(&b->session, board.air, &m17_air_mode, &b->rx, b->hard, b->soft, M17_FRAME_SYMS,
++	const air_mode_t *mode = &m17_air_mode;
++#if CONFIG_M17LINK_HD_RX
++	m17hd_session_t *hd = place_hd(blocks, n, b);
++
++	if (hd != NULL) {		// no room (another board's pool): standard M17 alone
++		m17hd_air_begin(hd, b->soft);
++		mode = &m17hd_air_mode;
++	}
++#endif
++	if (!air_session_open(&b->session, board.air, mode, &b->rx, b->hard, b->soft, M17_FRAME_SYMS,
+ 			      &session_ops, b)) {
+ 		stats.begin_fails++;
++#if CONFIG_M17LINK_HD_RX
++		m17hd_air_end();
++#endif
+ #if CONFIG_M17_VOICE
+ 		m17VoiceEnd();
+ #endif
+@@ -1006,6 +1075,9 @@
+ #endif
+ #if CONFIG_M17_VOICE
+ 	// The provider is closed, so no hook runs. Stop the stream before the pointers go
++#if CONFIG_M17LINK_HD_RX
++	m17hd_air_end();
++#endif
+ 	m17VoiceEnd();
+ 	b->voice = (radio_m17_voice_mem_t){ 0 };
+ #endif
+@@ -1087,6 +1159,9 @@
+ 	packet_capture(&b->rx.pkt_stats);
+ 	memset(&packet_base, 0, sizeof packet_base);
+ 	m17_rx_reset(&b->rx);
++#if CONFIG_M17LINK_HD_RX
++	m17hd_air_retuned();
++#endif
+ 	air_framer_rx_reset(&b->session.fr);
+ 	b->rx_restarting = false;
+ 	inbox_unlock();
+@@ -1251,6 +1326,30 @@
+ 	*out = '\0';
+ }
+ 
++#if CONFIG_M17LINK_HD_RX
++// An HD call on the screen: named only from what passed a CRC, and marked as what it is
++static void hd_view(radio_m17_view_t *n)
++{
++	const m17hd_rx_t *hd = m17hd_air_rx();
++	m17hd_id_t id;
++
++	if (hd == NULL)
++		return;
++	inbox_lock();			// the receiver's task does not run inside
++	bool on = hd->in_call, late = hd->late;
++	id = hd->id;
++	inbox_unlock();
++	if (!on)
++		return;
++	n->flags |= RADIO_M17_RX | (late ? RADIO_M17_LATE : 0);
++	n->rx_state = RADIO_M17_RX_VOICE;
++	n->rx_can = UINT8_MAX;		// HD frames carry no CAN
++	show_addr(id.src, n->caller);
++	show_addr(id.dst, n->dest);
++	strncpy(n->meta, "HD voice (test)", sizeof n->meta - 1);
++}
++#endif
++
+ bool radio_m17_poll(radio_m17_view_t *v)
+ {
+ 	radio_m17_view_t n;
+@@ -1278,6 +1377,9 @@
+ #if CONFIG_M17_VOICE
+ 		// Our own over, repeated back by a hotspot just after we unkey, is not played (m17Voice.h)
+ 		m17VoiceOwnEcho(blk->tx.cfg.own, air_session_tx_state(&blk->session) != AIR_TX_IDLE, hal_millis());
++#if CONFIG_M17LINK_HD_RX
++		if (!m17hd_voice_poll(&codec_mem.hd))
++#endif
+ 		m17VoicePoll();
+ 		if (blk->voice.scratch != NULL && blk->voice.state != NULL && blk->voice.queues != NULL)
+ 			n.flags |= RADIO_M17_VOICE_MEM;
+@@ -1302,6 +1404,9 @@
+ 				}
+ 			}
+ 		}
++#if CONFIG_M17LINK_HD_RX
++		hd_view(&n);
++#endif
+ 	}
+ 	settings_view(&n);
+ 	bool changed = memcmp(&n, v, sizeof n) != 0;
+@@ -1328,6 +1433,9 @@
+ 	m17_block_t *b = blk;
+ 
+ 	prepare_deny = M17_PREPARE_DENY_NONE;
++#if CONFIG_M17LINK_NO_TX_PATH
++	return false;
++#endif
+ 	if (b == NULL || !air_session_is_open(&b->session))
+ 		return false;
+ #if CONFIG_M17_PACKET
+@@ -1384,6 +1492,9 @@
+ 
+ static bool m17_tx_go(void)
+ {
++#if CONFIG_M17LINK_NO_TX_PATH
++	return false;
++#endif
+ #if CONFIG_M17_PACKET
+ 	if (blk != NULL && blk->tx.cfg.tx_kind == M17_TX_PACKET) {
+ 		air_tx_state_t state = air_session_tx_state(&blk->session);
+@@ -1420,6 +1531,9 @@
+ 
+ static void m17_tx_stop(void)
+ {
++#if CONFIG_M17LINK_NO_TX_PATH
++	return;
++#endif
+ #if CONFIG_M17_PACKET
+ 	if (blk != NULL && blk->tx.cfg.tx_kind == M17_TX_PACKET)
+ 		return;	// a PTT release must not truncate a packet
+@@ -1441,6 +1555,9 @@
+ 
+ static void m17_tx_abort(void)
+ {
++#if CONFIG_M17LINK_NO_TX_PATH
++	return;
++#endif
+ 	if (blk == NULL)
+ 		return;
+ #if CONFIG_M17_PACKET
+@@ -1489,6 +1606,9 @@
+ 
+ static void m17_tx_clear(void)
+ {
++#if CONFIG_M17LINK_NO_TX_PATH
++	return;
++#endif
+ 	if (blk != NULL) {
+ #if CONFIG_M17LINK_KISS
+ 		hs_restore(blk);
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -52,6 +52,9 @@
+ #include "m17/m17_codeplug.h"	// M17_CP_ADDR_RESERVED
+ #endif
+ #endif
++#if CONFIG_M17LINK_HD_RX
++#include "m17hd/m17hd_voice.h"
++#endif
+ #if CONFIG_P25
+ #include "radio/radio_p25.h"	// P25 conventional (docs/spec/p25.md 7)
+ #if CONFIG_IMBE
+@@ -307,6 +310,9 @@
+ #if CONFIG_M17 && CONFIG_M17_VOICE
+ 	on = on || m17VoiceStreaming();
+ #endif
++#if CONFIG_M17LINK_HD_RX
++	on = on || m17hd_voice_streaming();
++#endif
+ 	return on;
+ }
+ 
+@@ -9700,6 +9706,9 @@
+ 	radio_m17_init();
+ #if CONFIG_M17_VOICE && CONFIG_BEEP
+ 	m17VoiceSetMixer(beep_mix);
++#if CONFIG_M17LINK_HD_RX
++	m17hd_voice_set_mixer(beep_mix);
++#endif
+ 	m17VoiceSetMicGate(m17_mic_gate);	// ... and kept off the air: the mic hears the speaker
+ #endif
+ #endif
+--- a/platform/hrc7000/dmr_glue.c
++++ b/platform/hrc7000/dmr_glue.c
+@@ -445,6 +445,9 @@
+ // it once the engine has stopped transmitting
+ static bool tx_begin(dmr_timing_t timing, int8_t ts, dmr_access_t access)
+ {
++#if CONFIG_M17LINK_NO_TX_PATH
++	return false;
++#endif
+ 	if (AIR_ON()) {
+ 		return false;
+ 	}
+@@ -452,9 +455,9 @@
+ 	return active && hrc7000_dmr_tx_begin(&eng, timing, ts, access);
+ }
+ 
+-static bool tx_queue(const dmr_tx_burst_t *b) { return !AIR_ON() && hrc7000_dmr_tx_queue(&eng, b); }
++static bool tx_queue(const dmr_tx_burst_t *b) { return !CONFIG_M17LINK_NO_TX_PATH && !AIR_ON() && hrc7000_dmr_tx_queue(&eng, b); }
+ static uint8_t tx_queue_space(void) { return AIR_ON() ? 0 : hrc7000_dmr_tx_queue_space(&eng); }
+-static void tx_listen(void) { if (!AIR_ON()) hrc7000_dmr_tx_listen(&eng); }
++static void tx_listen(void) { if (!CONFIG_M17LINK_NO_TX_PATH && !AIR_ON()) hrc7000_dmr_tx_listen(&eng); }
+ HRC_FLASHFUNC static bool tx_listen_split(void)
+ {
+ 	if (brd == NULL || !brd->listen_split || AIR_ON()) {
+@@ -463,7 +466,7 @@
+ 	tx_listen();
+ 	return true;
+ }
+-static int8_t tx_fill(const dmr_tx_burst_t *b) { return AIR_ON() ? -1 : hrc7000_dmr_tx_fill(&eng, b); }
++static int8_t tx_fill(const dmr_tx_burst_t *b) { return CONFIG_M17LINK_NO_TX_PATH || AIR_ON() ? -1 : hrc7000_dmr_tx_fill(&eng, b); }
+ static void tx_end(void) { if (!AIR_ON()) hrc7000_dmr_tx_end(&eng); }
+ static void tx_abort(void) { if (!AIR_ON()) hrc7000_dmr_tx_abort(&eng); }
+ static void set_embedded_lc(const uint8_t lc[9]) { if (!AIR_ON()) hrc7000_dmr_set_embedded_lc(&eng, lc); }
+@@ -642,6 +645,9 @@
+ 
+ HRC_FLASHFUNC static bool air_tx_begin(void)
+ {
++#if CONFIG_M17LINK_NO_TX_PATH
++	return false;
++#endif
+ 	if (!active || !air_on) {
+ 		return false;
+ 	}
+@@ -649,9 +655,9 @@
+ 	return hrc7000_air_tx_begin(AIR);
+ }
+ 
+-HRC_FLASHFUNC static bool air_tx_queue(const air_tx_chunk_t *c) { return air_on && hrc7000_air_tx_queue(AIR, c); }
++HRC_FLASHFUNC static bool air_tx_queue(const air_tx_chunk_t *c) { return !CONFIG_M17LINK_NO_TX_PATH && air_on && hrc7000_air_tx_queue(AIR, c); }
+ HRC_FLASHFUNC static uint8_t air_tx_space(void) { return air_on ? hrc7000_air_tx_space(AIR) : 0; }
+-HRC_FLASHFUNC static void air_tx_end(void) { if (air_on) hrc7000_air_tx_end(AIR); }
++HRC_FLASHFUNC static void air_tx_end(void) { if (!CONFIG_M17LINK_NO_TX_PATH && air_on) hrc7000_air_tx_end(AIR); }
+ HRC_FLASHFUNC static void air_tx_abort(void) { if (air_on) hrc7000_air_tx_abort(AIR); }
+ static uint32_t air_now_us(void) { return hrc_micros(); }
+ 

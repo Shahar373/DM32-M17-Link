@@ -12,8 +12,10 @@ python3 bench/fetch_corpus.py
 sh bench/build_codecs.sh
 python3 bench/sync_search.py
 python3 bench/make_vectors.py
+sh native/build.sh        # Phase 2: the C port; with firmware/scripts/build_profiles.sh --prepare also the radio's receive chain
 python3 -m pytest -q tests
 python3 bench/voice_fer.py
+python3 bench/hd_live_sweep.py
 python3 bench/data_fer.py
 python3 bench/wave_grid.py
 python3 bench/wave_grid.py --stress

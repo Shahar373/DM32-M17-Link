@@ -28,6 +28,7 @@ This is the only current status page. Details per feature: [feature matrix](docs
 | SDR receiver | in use | operator-reported, 2026-12-14 (RSP1A), later RSP1B |
 | Studio, SDK, CPS files | tested on a host and Windows CI | not used with a radio |
 | Audio research | report and tools only; nothing in production | listening plan ready |
+| HD voice receiver (research, `m17link-hd-*`) | host and simulation only; receive only; not in any production profile | none; [checklist](research/m17link-hd-voice-data/phase2/HARDWARE_VALIDATION.md) awaits approval |
 | Encryption, frequency hopping | paused, no code in any image | – |
 
 ## Open before hardware
