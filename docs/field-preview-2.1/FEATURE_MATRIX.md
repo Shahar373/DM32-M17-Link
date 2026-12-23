@@ -57,7 +57,7 @@ Flags are `CONFIG_…`, `M17LINK_` shortened to `ML_`. "Both" = in `m17link-prev
 
 | Feature · source | Flags (default) | In | Needs · conflicts | Cost | Evidence | Known issue | Acceptance | Class |
 |---|---|---|---|---|---|---|---|---|
-| Packet SMS · 0006, 1699–1702 | `M17_PACKET` | Both | `M17` | – | HARDWARE (op): both ways, H12, RC1; GW22 receive | later fixes are SYNTHETIC only | 2.2 | ready |
+| Packet SMS · 0006, 1699–1703 | `M17_PACKET` | Both | `M17` | – | HARDWARE (op): both ways, H12, RC1; GW22 receive | later fixes are SYNTHETIC only | 2.2 | ready |
 | Chats · 0900, 0910 | `ML_MSG_V2` | Both | quick editor | 22,428 / 736 | SIMULATION; Hebrew list seen on RC1 | in RAM: lost at power-off | 2.2 | unverified |
 | Receipts, retries, no duplicates · 1650 | `ML_RELIABLE`; answering receipts off at every start | Both | not `ML_RX_ONLY` | – | HOST, SIMULATION | a text without an ID that arrives by two routes shows twice | 2.3, 2.4 | experimental |
 | Quick replies, editor · 0205 | `ML_QUICK_EDIT` | Both | keypad | – | HARDWARE (op) H11 | in RAM | 2.2 | ready |
