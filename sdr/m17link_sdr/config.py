@@ -106,25 +106,39 @@ class Location:
 
 
 @dataclasses.dataclass
+class Hd:
+    # HD LIVE voice and HD DATA beside M17 (sdr/docs/HD_RECEPTION.md): EXPERIMENTAL, receive only, research use only.
+    # HD events go to the session log and never to Telegram.
+    enabled: bool = False
+    save_dir: str = ""                  # received files and voice recordings are written here; empty: not kept
+
+
+@dataclasses.dataclass
 class Config:
     receiver: Receiver = dataclasses.field(default_factory=Receiver)
     filters: Filters = dataclasses.field(default_factory=Filters)
     telegram: Telegram = dataclasses.field(default_factory=Telegram)
     logs: Logs = dataclasses.field(default_factory=Logs)
     location: Location = dataclasses.field(default_factory=Location)
+    hd: Hd = dataclasses.field(default_factory=Hd)
     path: str = ""
 
     def log_dir(self) -> pathlib.Path:
         return pathlib.Path(self.logs.dir) if self.logs.dir else config_dir() / "sessions"
 
+    def sections(self) -> tuple:
+        """[hd] shows up, here and in a written file, only when it was used: without it nothing changes."""
+        return ("receiver", "filters", "telegram", "logs", "location") + (("hd",) if self.hd != Hd() else ())
+
     def public(self) -> dict:
         """The configuration without anything secret (for logs, reports and diagnostics)."""
-        d = {k: dataclasses.asdict(getattr(self, k)) for k in ("receiver", "filters", "telegram", "logs", "location")}
+        d = {k: dataclasses.asdict(getattr(self, k)) for k in self.sections()}
         d["telegram"]["token_file"] = "(set)" if self.telegram.token_file else "(not set)"
         return d
 
 
-SECTIONS = {"receiver": Receiver, "filters": Filters, "telegram": Telegram, "logs": Logs, "location": Location}
+SECTIONS = {"receiver": Receiver, "filters": Filters, "telegram": Telegram, "logs": Logs, "location": Location,
+            "hd": Hd}
 
 
 def from_dict(raw: dict, path: str = "") -> Config:
@@ -240,7 +254,7 @@ def _toml_val(v) -> str:
 
 def dumps(cfg: Config) -> str:
     out = ["# M17Link SDR receiver (receive only). No secrets here: the Telegram token is in token_file.", ""]
-    for name in ("receiver", "filters", "telegram", "logs", "location"):
+    for name in cfg.sections():
         out.append(f"[{name}]")
         for f in dataclasses.fields(SECTIONS[name]):
             out.append(f"{f.name} = {_toml_val(getattr(getattr(cfg, name), f.name))}")

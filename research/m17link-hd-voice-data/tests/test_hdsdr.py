@@ -45,8 +45,9 @@ def sent(n, seed=3):
 
 
 def test_it_shares_no_code_with_the_prototype():
-    t = (HERE / "hdsdr/receiver.py").read_text()
-    assert "import hdlab" not in t and "from hdlab" not in t and "ctypes" not in t
+    for f in (HERE / "hdsdr/receiver.py", HERE.parents[1] / "sdr/m17link_sdr/hd_rx.py"):
+        t = f.read_text(encoding="utf-8")
+        assert not any(x in t for x in ("import hdlab", "from hdlab", "import m17link_hd", "from m17link_hd", "ctypes"))
 
 
 def test_constants_against_the_golden_vectors():

@@ -30,7 +30,7 @@
 | Hooks into RadioFoundry, all behind switches that are off by default | `firmware/overlays/1900-hd-voice-rx-research.patch` |
 | Profiles and link checks | `firmware/scripts/build_profiles.sh`: `m17link-hd-ref`, `m17link-hd-rx`, `m17link-hd-bench` |
 | Host builds, test transmitter (host only), fuzzer | `native/` |
-| Independent receiver for IQ samples | `hdsdr/` |
+| Independent receiver for IQ samples | `hdsdr/`; since FP3 its code is `sdr/m17link_sdr/hd_rx.py` |
 
 ## Resources
 

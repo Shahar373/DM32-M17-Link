@@ -31,6 +31,7 @@ Every number here comes with a label:
 | [MULTIPATH_FADING.md](MULTIPATH_FADING.md) | developer | remaining losses in multipath and fading, by failure mode |
 | [RF_BANDWIDTH_REVIEW.md](RF_BANDWIDTH_REVIEW.md) | gateway session, operator | the 400 kHz `rx_rf_bandwidth` proposal (G6): model and measurement plan |
 | [FREQUENCY_CALIBRATION.md](FREQUENCY_CALIBRATION.md) | operator, developer | per-device frequency calibration without touching the device |
+| [HD_RECEPTION.md](HD_RECEPTION.md) | developer, operator | EXPERIMENTAL: HD LIVE voice and HD DATA beside M17, off by default, research only |
 | [../pi/README_HE.md](../pi/README_HE.md) | operator (Hebrew) | Raspberry Pi receive-only validation package, exact commands |
 
 Machine-readable results are in [`../results`](../results), and the stage status is in [`../ROADMAP.md`](../ROADMAP.md).

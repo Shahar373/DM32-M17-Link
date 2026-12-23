@@ -87,6 +87,7 @@ class ReceiverRun:
         self._status_written = 0.0
         self.locations: list = []
         loc = getattr(cfg, "location", None)
+        self.hd = None                    # hd.HdMonitor when [hd] enabled: beside the decoder, never in its way
         self.loc_jsonl = LocationJsonl(loc.jsonl, loc.station_id) if loc is not None and loc.jsonl else None
         self.on_block = on_block          # called with each IQ block after decoding (spectrum displays)
         self.log_root = log_root or cfg.log_dir()
@@ -137,6 +138,8 @@ class ReceiverRun:
         if self.decoder is None:
             self.decoder = Decoder(self.src.rate, offset, **self._rx_kw)
             self.receiver_active = self.receiver_active or "baseline"
+        if getattr(getattr(self.cfg, "hd", None), "enabled", False):
+            self._hd(self._hd_open, offset)
         self.bridge = Bridge(self.cfg, self.api, log=self.log, source_kind=self.src.kind, device=self.src.device)
         self.state = sources.RECEIVING_IQ
         self.log.event("DEVICE", device=self.src.device, serial=self.src.serial, source=self.src.kind,
@@ -149,6 +152,21 @@ class ReceiverRun:
         if getattr(self, "log", None) is not None:
             self.log.event("RECEIVER_FALLBACK", requested=self.receiver_kind, active="baseline", reason=why[:300],
                            offset_hz=offset)
+
+    def _hd_open(self, offset: float) -> None:
+        from .hd import HdMonitor
+
+        def log(e):
+            self.log.event(e["event"], **{k: v for k, v in e.items() if k != "event"})
+        self.hd = HdMonitor(self.src.rate, offset, label=self.src.label, on_event=log, invert=self.cfg.receiver.invert, save_dir=self.cfg.hd.save_dir)
+
+    def _hd(self, call, *a) -> None:
+        """One call of the experimental HD receiver. If it fails, it stops; M17 reception goes on."""
+        try:
+            call(*a)
+        except Exception as e:  # noqa: BLE001
+            self.hd = None
+            self.log.event("HD_ERROR", mode="HD", experimental=True, error=f"{type(e).__name__}: {e}"[:300], receiving=False)
 
     def _dec_event(self, d: dict) -> None:
         """The receiver's stage events, as the session log's RF_DETECTED .. CRC_VALID trail."""
@@ -240,6 +258,8 @@ class ReceiverRun:
             self.state, self.error = "CONFIG_ERROR", f"the reconnected SDR is not on the channel: {e}"
             self.log.event("SOURCE_ERROR", status="CONFIG_ERROR", error=self.error)
             return False
+        if self.hd:
+            self._hd(self.hd.retune, self.src.rate, off)
         self.log.event("DEVICE_RECONNECTED", device=self.src.device, serial=self.src.serial,
                        rate=self.src.rate, centre_hz=self.src.centre_hz, after_s=round(time.time() - self._lost_at, 1))
         self.bridge.device = self.src.device
@@ -259,6 +279,8 @@ class ReceiverRun:
             self.log.event("SOURCE_ERROR", status=e.status, error=str(e))
             if self.reconnect_s > 0 and e.status in (sources.NO_DEVICE, sources.DEVICE_BUSY):
                 self.decoder.discontinuity("receiver lost")
+                if self.hd:
+                    self._hd(self.hd.discontinuity)
                 self.log.event("DEVICE_LOST", device=self.src.device, error=str(e), retry_s=self.reconnect_s)
                 self._lost_at, self._next_try = time.time(), time.time() + self.reconnect_s
                 return True
@@ -287,8 +309,12 @@ class ReceiverRun:
                 self.state, self.error = "CONFIG_ERROR", f"the SDR was retuned away from the channel: {e}"
                 self.log.event("SOURCE_ERROR", status="CONFIG_ERROR", error=self.error)
                 return False
+            if self.hd:
+                self._hd(self.hd.retune, self.src.rate, off)
         elif b.gap:
             self.decoder.discontinuity("gap")
+            if self.hd:
+                self._hd(self.hd.discontinuity)
             self.log.event("DISCONTINUITY", reason="samples lost before this block")
         rf = self.decoder.stages.c["rf_detected"]
         try:
@@ -302,6 +328,8 @@ class ReceiverRun:
             self.decoder = Decoder(self.src.rate, self.channel_hz - (self.src.centre_hz or 0), **self._rx_kw)
             rf = self.decoder.stages.c["rf_detected"]
             self.decoder.feed(b.z, b.wall)
+        if self.hd:
+            self._hd(self.hd.feed, b.z)
         if self.on_block:
             self.on_block(b.z)
         if self.decoder.stages.c["rf_detected"] != rf:
@@ -325,6 +353,8 @@ class ReceiverRun:
     def close(self) -> dict:
         if self.decoder:
             self.decoder.flush()
+        if self.hd:
+            self._hd(self.hd.close)
         left = []
         if self.bridge:
             self.bridge.drain(5.0 if self.bridge.enabled else 0)
@@ -382,4 +412,5 @@ class ReceiverRun:
             "receiver": {"requested": self.receiver_kind, "active": self.receiver_active,
                          "fallbacks": len(self.receiver_fallbacks),
                          "last_fallback": self.receiver_fallbacks[-1]["reason"] if self.receiver_fallbacks else None},
+            **({"hd": self.hd.status()} if self.hd else {}),
         }
