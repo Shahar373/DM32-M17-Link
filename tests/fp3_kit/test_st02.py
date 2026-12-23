@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT
 """The ST-02 program against a made-up radio (SIMULATION): the real RadioFoundry debug tool and its frames, a fake serial port behind it."""
 import argparse
+import hashlib
 import importlib.util
+import json
 import struct
 import subprocess
 
@@ -12,7 +14,9 @@ import conftest
 spec = importlib.util.spec_from_file_location("st02", conftest.ROOT / "tools/fp3-kit/st02/st02.py")
 st = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(st)
-MERGED = bytes(range(256)) * 2900
+MERGED = bytes(range(256)) * 3000
+REAL_APP_SHA256 = st.APP_SHA256
+st.APP_SHA256 = hashlib.sha256(MERGED[:st.APP_BYTES]).hexdigest()      # the made-up radio's application stands for the accepted one
 
 
 @pytest.fixture(scope="module")
@@ -153,6 +157,19 @@ def test_another_firmware_gets_no_write(tool, tmp_path):
     with pytest.raises(st.Stop, match="does not run this file"):
         session(tool, tmp_path, r)
     assert not r.writes
+
+
+def test_another_application_is_refused_even_if_the_radio_runs_it(tool, tmp_path):
+    r = Radio(tool)
+    r.flash = bytes(MERGED[:100]) + b"\x00" + MERGED[101:]
+    with pytest.raises(st.Stop, match="does not hold the application"):
+        session(tool, tmp_path, r, merged=r.flash)
+    assert not r.writes
+
+
+def test_the_pinned_application_is_the_accepted_candidate():
+    c = json.loads((conftest.ROOT / "tools/fp3-kit/candidate.json").read_text(encoding="utf-8"))["bidirectional"]
+    assert c["image_sha256"] in (None, REAL_APP_SHA256)
 
 
 def test_reception_without_a_frame_does_not_count_and_short_runs_do_not_count(tool, tmp_path):

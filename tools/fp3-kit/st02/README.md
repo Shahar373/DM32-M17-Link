@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # ST-02 on Radio B
 
-`st02.py` runs step 1.5 of the [two-radio plan](../../../docs/fp3/TWO_RADIO_PLAN.md#step-15-is-the-modem-sram-left-alone). It is not part of the
+`st02.py` runs step 1.5 of the [two-radio plan](https://github.com/shahar373/DM32-M17-Link/blob/6e6478cea31e070acafa01847e20aed1f1400095/docs/fp3/TWO_RADIO_PLAN.md#step-15-is-the-modem-sram-left-alone). It is not part of the
 installation kit, and the kit's pins do not cover it. It has run only against a made-up radio (SIMULATION).
 
 It writes a pattern into two ranges of the radio's RAM that the firmware does not use, restarts the radio once, and compares. It writes no
@@ -22,6 +22,9 @@ Until every counting part has passed, the verdict is `PARTIAL`, and the plan's r
 them earlier is the owner's decision; the program does not make it.
 
 ## Run
+
+Before: dummy load on, and check that TX inhibit is ON. After every session, also a stopped one: switch the radio off and on.
+The program refuses any application other than `b880de69...` (source `5ea1b0d`): its two ranges are right only for that image.
 
 ```powershell
 py -3.12 st02.py --port COM4 --merged C:\dm32-b\fp3\M17Link-FP3-TRX-5ea1b0d-MERGED-RADIO-B.bin
