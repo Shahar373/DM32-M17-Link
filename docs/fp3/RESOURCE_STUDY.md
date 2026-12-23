@@ -156,6 +156,7 @@ floors. No function has to go for the parts that exist today.
 | Same screens in both encodings | SIMULATION | 196 pictures, 195 identical, 1 better (above) |
 | Audio Test on the shared block, and the block's ownership | HOST, SYNTHETIC | passed, 1,000 cycles and fuzz, with ASan and UBSan |
 | 12 other profiles built at `7261563` and with this change, in separate trees | BUILD | all 12 images byte-identical, FP2.1 is still `3cd0a860…` |
+| `m17link-fp3-base` built twice from clean, in two trees, at `a1820d8` | BUILD | identical, `11a66c38…` (the hash changes with the commit) |
 | Link checks, warnings, `make stack-check`, stack floors for `m17link-fp3-base` | BUILD | passed; the combined image passes the same floors |
 | Offline preflight against Lean's | BUILD | passed, the same network features missing as in Lean and FP2.1 |
 | Unsupported `snprintf` conversions in our sources and in every linked RadioFoundry source | HOST | none |
