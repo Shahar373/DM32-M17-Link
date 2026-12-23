@@ -1,0 +1,84 @@
+{
+ "version": 1,
+ "symbol_map": "dibit 00 +1, 01 +3, 10 -1, 11 -3",
+ "sync": {
+  "header": "57DF",
+  "voice": "F7F5",
+  "data": "DFF7",
+  "eot": "7D55"
+ },
+ "crc16_check": {
+  "input": "123456789 (ASCII)",
+  "crc": 30507
+ },
+ "whitening": "ff83df1732094ed1e7cd8a91c6d5c4c44021184e5586f4dc8a15a7ec92df93533018ca34bfa2c759678fba0d6dd8",
+ "frames": [
+  {
+   "name": "voice header",
+   "info": "00001e8c2d1a0000012f34ab1010beef000000000000000000000000bb58",
+   "symbols": "57dff642371f82114ff9fecec891f6b5fcd046291e520196e0d81415226c92df94c72419eb10bfa0c719e78fdf6c0c99"
+  },
+  {
+   "name": "data header",
+   "info": "00001e8c2d1a0000012f34ab1122beef0102030405060708090a0b0c0104",
+   "symbols": "57dff4c8a50904934b79e95ecc91f113785067a8ba9304f7a0901d9daa24d2a7d4ff0411bb12edaaaf01f591d7661e9d"
+  },
+  {
+   "name": "ack header",
+   "info": "0000012f34ab00001e8c2d1a1220beef05f0f0f0f0f0f0f0f0f0f0f0cc3e",
+   "symbols": "57dff7c79d87c6b3ea7c7f585410d3436ff3cea85cce1414f09d321663c69a87afaef905b35aacfb4f29eb02af046988"
+  },
+  {
+   "name": "voice frame, codec 1, position 3",
+   "voice_bits": "5ad6b5ad6b5ad6b5ad6b5ad6b5ad6b5ad6b5ad6b5ad6",
+   "symbols": "f7f5dabf0da2b9976b5d8579211aa271e456c48c1a9a3936ec7990498b59836a101e248fea8228c3c1e80bbf6b28e7ef"
+  },
+  {
+   "name": "voice frame, codec 2, position 3",
+   "voice_bits": "421084210842108421084210842108421084210842108420",
+   "symbols": "f7f5a5bbbdf85515974d1523ec1e9f68554256af20f9c401aa33fae6261f84bafd32a9b346455bd300e0ffb75cf6aec1"
+  },
+  {
+   "name": "voice frame, codec 3, position 3",
+   "voice_bits": "421084210842108421084210",
+   "symbols": "f7f59f943fb153470e8e8173f74f9f2a3f35d7909f97b21e914ceb85fe7c1f5e3cd44982b7cc41c5b9b2857458938b46"
+  },
+  {
+   "name": "data frame, MCS 1",
+   "session": 48879,
+   "block": 5,
+   "index": 17,
+   "payload": "01080f161d242b323940474e555c636a7178",
+   "symbols": "dff7c10045852cfae7ddaaf6b88a228c3f0d4e9002b38e5b8465a31cf45151daa9fe4cbde10a0229b6daf6904ada17d9"
+  },
+  {
+   "name": "data frame, MCS 2",
+   "session": 48879,
+   "block": 5,
+   "index": 17,
+   "payload": "020910171e252c333a41484f565d646b727980878e959ca3aab1",
+   "symbols": "dff7f5f2a495ebc9c424962f57decd34480fd9ac34ab5d6d73c51966224ef39e04c00f4dbf39967d5aca78c33bb15953"
+  },
+  {
+   "name": "data frame, MCS 3",
+   "session": 48879,
+   "block": 5,
+   "index": 17,
+   "payload": "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3ea",
+   "symbols": "dff7e7125569bcb05b14563ae6d313288ca9f6a80dbd86f4c12ace40d935bc88cc3a4aa63c0074656604302147ebc6e1"
+  }
+ ],
+ "bursts": [
+  {
+   "name": "ack burst",
+   "symbols": 720,
+   "sha256_of_dibits": "812e7a219c5144f417dd4610ee28c23fd9122f954cf392ee57975cde81307edb"
+  },
+  {
+   "name": "voice call, 12 frames",
+   "symbols": 3024,
+   "sha256_of_dibits": "4c8a52a078fe5e9ece82f442c7c4ee41c8d4509e32349caf91f3aaf237206872"
+  }
+ ],
+ "late_entry_record": "00001e8c2d1a0000012f34ab11ff12"
+}

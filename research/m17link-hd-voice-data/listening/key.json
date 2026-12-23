@@ -1,0 +1,240 @@
+{
+ "items": [
+  {
+   "id": "he-female-clean",
+   "title": "Hebrew, female speaker, no channel errors",
+   "text": "",
+   "clips": [
+    {
+     "letter": "A",
+     "file": "audio/192b086497ed.wav",
+     "variant": "mbe_2400"
+    },
+    {
+     "letter": "B",
+     "file": "audio/4884f17ae2ad.wav",
+     "variant": "opus_12000"
+    },
+    {
+     "letter": "C",
+     "file": "audio/543b2b88e227.wav",
+     "variant": "imbe_4400"
+    },
+    {
+     "letter": "D",
+     "file": "audio/738a4e885ec9.wav",
+     "variant": "no codec"
+    },
+    {
+     "letter": "E",
+     "file": "audio/b5f1a31c862f.wav",
+     "variant": "codec2_3200_fx"
+    },
+    {
+     "letter": "F",
+     "file": "audio/f06b50720f8a.wav",
+     "variant": "amr_4750"
+    }
+   ]
+  },
+  {
+   "id": "he-female-weak",
+   "title": "Hebrew, female speaker, weak signal",
+   "text": "",
+   "clips": [
+    {
+     "letter": "A",
+     "file": "audio/a823b76fe714.wav",
+     "variant": "imbe_uep_k7 at C/N0 45.5"
+    },
+    {
+     "letter": "B",
+     "file": "audio/8261cfb1bbe1.wav",
+     "variant": "m17_3200 at C/N0 45.5"
+    },
+    {
+     "letter": "C",
+     "file": "audio/e96eba44a8b7.wav",
+     "variant": "amr475_uep_k7 at C/N0 45.5"
+    }
+   ]
+  },
+  {
+   "id": "he-male-clean",
+   "title": "Hebrew, male speaker, no channel errors",
+   "text": "",
+   "clips": [
+    {
+     "letter": "A",
+     "file": "audio/31f48381ccc3.wav",
+     "variant": "codec2_3200_fx"
+    },
+    {
+     "letter": "B",
+     "file": "audio/ee41e1eb3853.wav",
+     "variant": "imbe_4400"
+    },
+    {
+     "letter": "C",
+     "file": "audio/7df1a8b2973f.wav",
+     "variant": "mbe_2400"
+    },
+    {
+     "letter": "D",
+     "file": "audio/b1d4bb7a6dcf.wav",
+     "variant": "opus_12000"
+    },
+    {
+     "letter": "E",
+     "file": "audio/1d814ea44207.wav",
+     "variant": "amr_4750"
+    },
+    {
+     "letter": "F",
+     "file": "audio/1f859de78989.wav",
+     "variant": "no codec"
+    }
+   ]
+  },
+  {
+   "id": "he-male-weak",
+   "title": "Hebrew, male speaker, weak signal",
+   "text": "",
+   "clips": [
+    {
+     "letter": "A",
+     "file": "audio/d705e7a6f4e7.wav",
+     "variant": "m17_3200 at C/N0 45.5"
+    },
+    {
+     "letter": "B",
+     "file": "audio/e646797ffdb7.wav",
+     "variant": "imbe_uep_k7 at C/N0 45.5"
+    },
+    {
+     "letter": "C",
+     "file": "audio/8784373326a5.wav",
+     "variant": "amr475_uep_k7 at C/N0 45.5"
+    }
+   ]
+  },
+  {
+   "id": "en-female-clean",
+   "title": "English, female speaker, no channel errors",
+   "text": "",
+   "clips": [
+    {
+     "letter": "A",
+     "file": "audio/5505d72874e2.wav",
+     "variant": "codec2_3200_fx"
+    },
+    {
+     "letter": "B",
+     "file": "audio/46f040a2c11b.wav",
+     "variant": "amr_4750"
+    },
+    {
+     "letter": "C",
+     "file": "audio/7484c2ef02ca.wav",
+     "variant": "imbe_4400"
+    },
+    {
+     "letter": "D",
+     "file": "audio/114a8eecb259.wav",
+     "variant": "mbe_2400"
+    },
+    {
+     "letter": "E",
+     "file": "audio/d3c6e881c9ba.wav",
+     "variant": "opus_12000"
+    },
+    {
+     "letter": "F",
+     "file": "audio/5e9133daac93.wav",
+     "variant": "no codec"
+    }
+   ]
+  },
+  {
+   "id": "en-female-weak",
+   "title": "English, female speaker, weak signal",
+   "text": "",
+   "clips": [
+    {
+     "letter": "A",
+     "file": "audio/8f7742d04dd0.wav",
+     "variant": "m17_3200 at C/N0 45.5"
+    },
+    {
+     "letter": "B",
+     "file": "audio/c79f7eee8b31.wav",
+     "variant": "amr475_uep_k7 at C/N0 45.5"
+    },
+    {
+     "letter": "C",
+     "file": "audio/4a7838d3088f.wav",
+     "variant": "imbe_uep_k7 at C/N0 45.5"
+    }
+   ]
+  },
+  {
+   "id": "en-male-clean",
+   "title": "English, male speaker, no channel errors",
+   "text": "",
+   "clips": [
+    {
+     "letter": "A",
+     "file": "audio/7026481c2ebc.wav",
+     "variant": "opus_12000"
+    },
+    {
+     "letter": "B",
+     "file": "audio/143fe2bbdebd.wav",
+     "variant": "imbe_4400"
+    },
+    {
+     "letter": "C",
+     "file": "audio/a017645df025.wav",
+     "variant": "mbe_2400"
+    },
+    {
+     "letter": "D",
+     "file": "audio/4295491970ab.wav",
+     "variant": "no codec"
+    },
+    {
+     "letter": "E",
+     "file": "audio/d0d17f91243d.wav",
+     "variant": "amr_4750"
+    },
+    {
+     "letter": "F",
+     "file": "audio/4bb9ea58ec67.wav",
+     "variant": "codec2_3200_fx"
+    }
+   ]
+  },
+  {
+   "id": "en-male-weak",
+   "title": "English, male speaker, weak signal",
+   "text": "",
+   "clips": [
+    {
+     "letter": "A",
+     "file": "audio/53aa380f74de.wav",
+     "variant": "m17_3200 at C/N0 45.5"
+    },
+    {
+     "letter": "B",
+     "file": "audio/8b695328869c.wav",
+     "variant": "imbe_uep_k7 at C/N0 45.5"
+    },
+    {
+     "letter": "C",
+     "file": "audio/e5d973b55121.wav",
+     "variant": "amr475_uep_k7 at C/N0 45.5"
+    }
+   ]
+  }
+ ]
+}

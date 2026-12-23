@@ -1,0 +1,120 @@
+{
+ "label": "SIMULATION",
+ "cn0": 55,
+ "runs": {
+  "random": {
+   "seconds": 15.7,
+   "m17": {
+    "sync_locks": 15,
+    "lsf_crc_ok": 0,
+    "voice_frames_trusted": 0,
+    "voice_frames_untrusted": 5,
+    "packets_crc_ok": 0,
+    "messages": 0
+   },
+   "hd": {}
+  },
+  "hd_voice_imbe": {
+   "seconds": 15.8,
+   "m17": {
+    "sync_locks": 16,
+    "lsf_crc_ok": 0,
+    "voice_frames_trusted": 0,
+    "voice_frames_untrusted": 4,
+    "packets_crc_ok": 0,
+    "messages": 0
+   },
+   "hd": {
+    "header": 1,
+    "voice": 375,
+    "last": 1
+   }
+  },
+  "hd_voice_amr": {
+   "seconds": 15.8,
+   "m17": {
+    "sync_locks": 10,
+    "lsf_crc_ok": 0,
+    "voice_frames_trusted": 0,
+    "voice_frames_untrusted": 2,
+    "packets_crc_ok": 0,
+    "messages": 0
+   },
+   "hd": {
+    "header": 1,
+    "voice": 375,
+    "last": 1
+   }
+  },
+  "hd_data1": {
+   "seconds": 15.2,
+   "m17": {
+    "sync_locks": 20,
+    "lsf_crc_ok": 0,
+    "voice_frames_trusted": 0,
+    "voice_frames_untrusted": 7,
+    "packets_crc_ok": 0,
+    "messages": 0
+   },
+   "hd": {
+    "header": 4,
+    "data": 352,
+    "eot": 4
+   }
+  },
+  "hd_data3": {
+   "seconds": 15.2,
+   "m17": {
+    "sync_locks": 11,
+    "lsf_crc_ok": 0,
+    "voice_frames_trusted": 0,
+    "voice_frames_untrusted": 3,
+    "packets_crc_ok": 0,
+    "messages": 0
+   },
+   "hd": {
+    "header": 4,
+    "data": 352,
+    "eot": 4
+   }
+  },
+  "hd_acks": {
+   "seconds": 9.7,
+   "m17": {
+    "sync_locks": 1,
+    "lsf_crc_ok": 0,
+    "voice_frames_trusted": 0,
+    "voice_frames_untrusted": 0,
+    "packets_crc_ok": 0,
+    "messages": 0
+   },
+   "hd": {
+    "header": 100
+   }
+  },
+  "m17_stream": {
+   "seconds": 15.8,
+   "m17": {
+    "sync_locks": 1,
+    "lsf_crc_ok": 1,
+    "voice_frames_trusted": 375,
+    "voice_frames_untrusted": 0,
+    "packets_crc_ok": 0,
+    "messages": 0
+   },
+   "hd": {}
+  },
+  "m17_packets": {
+   "seconds": 15.1,
+   "m17": {
+    "sync_locks": 30,
+    "lsf_crc_ok": 30,
+    "voice_frames_trusted": 0,
+    "voice_frames_untrusted": 0,
+    "packets_crc_ok": 30,
+    "messages": 0
+   },
+   "hd": {}
+  }
+ }
+}

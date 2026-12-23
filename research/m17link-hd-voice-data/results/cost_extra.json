@@ -1,0 +1,105 @@
+{
+ "label": "HOST: CK803S link sizes; ARM figures are a PROXY",
+ "rows": [
+  {
+   "name": "AMR-NB 4.75",
+   "op": "encode",
+   "csky_text": 85220,
+   "csky_data": 80,
+   "csky_bss": 16,
+   "heap_state": 3098,
+   "arm_stack_painted": 6244,
+   "arm_insn": 523530
+  },
+  {
+   "name": "AMR-NB 4.75",
+   "op": "decode",
+   "csky_text": 55532,
+   "csky_data": 80,
+   "csky_bss": 16,
+   "heap_state": 1764,
+   "arm_stack_painted": 1544,
+   "arm_insn": 120489
+  },
+  {
+   "name": "AMR-NB 5.90",
+   "op": "encode",
+   "csky_text": 85220,
+   "csky_data": 80,
+   "csky_bss": 16,
+   "heap_state": 3098,
+   "arm_stack_painted": 6276,
+   "arm_insn": 495471
+  },
+  {
+   "name": "AMR-NB 5.90",
+   "op": "decode",
+   "csky_text": 55532,
+   "csky_data": 80,
+   "csky_bss": 16,
+   "heap_state": 1764,
+   "arm_stack_painted": 1544,
+   "arm_insn": 118144
+  },
+  {
+   "name": "Speex NB 5.95",
+   "op": "encode",
+   "csky_text": 67184,
+   "csky_data": 456,
+   "csky_bss": 16,
+   "heap_state": 1676,
+   "arm_stack_painted": 2528,
+   "arm_insn": 473543
+  },
+  {
+   "name": "Speex NB 5.95",
+   "op": "decode",
+   "csky_text": 67184,
+   "csky_data": 456,
+   "csky_bss": 16,
+   "heap_state": 1548,
+   "arm_stack_painted": 1508,
+   "arm_insn": 87456
+  },
+  {
+   "name": "Opus NB 6 kbit/s (SILK, complexity 0, 20 ms)",
+   "op": "encode",
+   "csky_text": 168012,
+   "csky_data": 80,
+   "csky_bss": 16,
+   "heap_state": 24548,
+   "arm_stack_painted": 17424,
+   "arm_insn": 462219
+  },
+  {
+   "name": "Opus NB 6 kbit/s (SILK, complexity 0, 20 ms)",
+   "op": "decode",
+   "csky_text": 96108,
+   "csky_data": 80,
+   "csky_bss": 16,
+   "heap_state": 17800,
+   "arm_stack_painted": 4524,
+   "arm_insn": 71001
+  },
+  {
+   "name": "Viterbi K=5, 184 steps",
+   "op": "decode",
+   "csky_text": 0,
+   "csky_data": 0,
+   "csky_bss": 1184,
+   "heap_state": 0,
+   "arm_stack_painted": 16,
+   "arm_insn": 66550
+  },
+  {
+   "name": "Viterbi K=7, 184 steps",
+   "op": "decode",
+   "csky_text": 0,
+   "csky_data": 0,
+   "csky_bss": 2160,
+   "heap_state": 0,
+   "arm_stack_painted": 16,
+   "arm_insn": 195185
+  }
+ ]
+}

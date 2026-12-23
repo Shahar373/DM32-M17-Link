@@ -1,0 +1,165 @@
+{
+ "label": "SIMULATION",
+ "rows": [
+  {
+   "what": "text 200 B",
+   "cn0": null,
+   "frame_loss": 0.0,
+   "delivered": 1.0,
+   "time_s": 1.23,
+   "m17_packet_apl_s": 0.98
+  },
+  {
+   "what": "text 200 B",
+   "cn0": 50,
+   "frame_loss": 0.013,
+   "delivered": 1.0,
+   "time_s": 1.36,
+   "m17_packet_apl_s": 0.98
+  },
+  {
+   "what": "text 200 B",
+   "cn0": 48,
+   "frame_loss": 0.013,
+   "delivered": 1.0,
+   "time_s": 1.39,
+   "m17_packet_apl_s": 2.21
+  },
+  {
+   "what": "text 200 B",
+   "cn0": 47,
+   "frame_loss": 0.1115,
+   "delivered": 0.8666666666666667,
+   "time_s": 3.63,
+   "m17_packet_apl_s": 8.11
+  },
+  {
+   "what": "text 200 B",
+   "cn0": 46,
+   "frame_loss": 0.21,
+   "delivered": 0.3333333333333333,
+   "time_s": 5.97,
+   "m17_packet_apl_s": 148.27
+  },
+  {
+   "what": "file 1 kB",
+   "cn0": null,
+   "frame_loss": 0.0,
+   "delivered": 1.0,
+   "time_s": 3.66,
+   "m17_packet_apl_s": 2.53
+  },
+  {
+   "what": "file 1 kB",
+   "cn0": 50,
+   "frame_loss": 0.013,
+   "delivered": 1.0,
+   "time_s": 4.15,
+   "m17_packet_apl_s": 2.53
+  },
+  {
+   "what": "file 1 kB",
+   "cn0": 48,
+   "frame_loss": 0.013,
+   "delivered": 1.0,
+   "time_s": 4.22,
+   "m17_packet_apl_s": 6.38
+  },
+  {
+   "what": "file 1 kB",
+   "cn0": 47,
+   "frame_loss": 0.1115,
+   "delivered": 1.0,
+   "time_s": 8.06,
+   "m17_packet_apl_s": 20.39
+  },
+  {
+   "what": "file 1 kB",
+   "cn0": 46,
+   "frame_loss": 0.21,
+   "delivered": 0.26666666666666666,
+   "time_s": 15.97,
+   "m17_packet_apl_s": 341.39
+  },
+  {
+   "what": "IMBE 4400 10 s",
+   "cn0": null,
+   "frame_loss": 0.0,
+   "delivered": 1.0,
+   "time_s": 19.92,
+   "m17_packet_apl_s": 11.16
+  },
+  {
+   "what": "IMBE 4400 10 s",
+   "cn0": 50,
+   "frame_loss": 0.013,
+   "delivered": 1.0,
+   "time_s": 22.25,
+   "m17_packet_apl_s": 11.16
+  },
+  {
+   "what": "IMBE 4400 10 s",
+   "cn0": 48,
+   "frame_loss": 0.013,
+   "delivered": 1.0,
+   "time_s": 23.54,
+   "m17_packet_apl_s": 25.54
+  },
+  {
+   "what": "IMBE 4400 10 s",
+   "cn0": 47,
+   "frame_loss": 0.1115,
+   "delivered": 0.6666666666666666,
+   "time_s": 40.58,
+   "m17_packet_apl_s": 68.17
+  },
+  {
+   "what": "IMBE 4400 10 s",
+   "cn0": 46,
+   "frame_loss": 0.21,
+   "delivered": 0.0,
+   "time_s": null,
+   "m17_packet_apl_s": 763.88
+  },
+  {
+   "what": "Opus 12 10 s",
+   "cn0": null,
+   "frame_loss": 0.0,
+   "delivered": 1.0,
+   "time_s": 54.45,
+   "m17_packet_apl_s": 29.84
+  },
+  {
+   "what": "Opus 12 10 s",
+   "cn0": 50,
+   "frame_loss": 0.013,
+   "delivered": 1.0,
+   "time_s": 60.6,
+   "m17_packet_apl_s": 29.84
+  },
+  {
+   "what": "Opus 12 10 s",
+   "cn0": 48,
+   "frame_loss": 0.013,
+   "delivered": 1.0,
+   "time_s": 64.51,
+   "m17_packet_apl_s": 63.72
+  },
+  {
+   "what": "Opus 12 10 s",
+   "cn0": 47,
+   "frame_loss": 0.1115,
+   "delivered": 0.36666666666666664,
+   "time_s": 109.51,
+   "m17_packet_apl_s": 158.75
+  },
+  {
+   "what": "Opus 12 10 s",
+   "cn0": 46,
+   "frame_loss": 0.21,
+   "delivered": 0.0,
+   "time_s": null,
+   "m17_packet_apl_s": 1378.12
+  }
+ ]
+}
