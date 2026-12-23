@@ -125,6 +125,9 @@ static const char *why_word(uint8_t why)
 	case M17L_WHY_TOO_LONG: return TR(M17A_WHY_TOO_LONG, "too long");
 	case M17L_WHY_QUEUE_FULL: return TR(M17A_WHY_QUEUE, "queue full");
 	case M17L_WHY_NO_RESULT: return TR(M17A_WHY_NO_RESULT, "no result");
+#if M17L_REL_POLICY
+	case M17L_WHY_STOPPED: return TR(M17A_WHY_STOPPED, "stopped");
+#endif
 	default: return TR(M17A_WHY_REFUSED, "refused");
 	}
 }
@@ -147,6 +150,9 @@ static const char *why_detail(uint8_t why)
 	case M17L_WHY_TOO_LONG: return TR(M17A_WHYD_TOO_LONG, "Too long for this route.");
 	case M17L_WHY_QUEUE_FULL: return TR(M17A_WHYD_QUEUE, "The send queue was full.");
 	case M17L_WHY_NO_RESULT: return TR(M17A_WHYD_NO_RESULT, "No result in 15 s: unknown if it went out.");
+#if M17L_REL_POLICY
+	case M17L_WHY_STOPPED: return TR(M17A_WHYD_STOPPED, "Stopped before it was sent whole.");
+#endif
 	default: return TR(M17A_WHYD_REFUSED, "The radio refused and gave no reason.");
 	}
 }
@@ -158,7 +164,11 @@ static const char *msg_status(const m17l_msg_t *m)
 	// Reliable messaging (docs/protocol/RELIABLE_MESSAGING.md): the states the messenger adds
 	switch (m->state) {
 	case M17L_MSG_AWAITING: return TR(M17A_ST_WAIT_RECEIPT, "awaiting receipt");
+#if M17L_REL_POLICY
+	case M17L_MSG_UNKNOWN: return m->why == M17L_WHY_NO_RESULT ? TR(M17A_ST_NO_RESULT, "unknown if sent") : TR(M17A_ST_NO_RECEIPT, "sent, no receipt");
+#else
 	case M17L_MSG_UNKNOWN: return TR(M17A_ST_UNKNOWN, "delivery unknown");
+#endif
 	case M17L_MSG_REJECTED: return TR(M17A_ST_REJECTED, "refused by station");
 	case M17L_MSG_EXPIRED: return TR(M17A_ST_FAILED, "not sent");
 	default: break;
@@ -2792,7 +2802,21 @@ static void set_item(uint16_t i, ui_item_t *it)
 #endif
 	case SE_BAT: str_copy(it->label, sizeof it->label, TR(M17A_SET_BAT, "Share my battery")); v = a->msgr.set.share_battery; break;
 	case SE_RECEIPTS: str_copy(it->label, sizeof it->label, TR(M17A_SET_RECEIPTS, "Send receipts")); v = a->msgr.set.receipts; break;
-	case SE_ASK: str_copy(it->label, sizeof it->label, TR(M17A_SET_ASK, "Ask for receipts")); v = a->msgr.set.ask_receipt; break;
+	case SE_ASK:
+		str_copy(it->label, sizeof it->label, TR(M17A_SET_ASK, "Ask for receipts"));
+		v = a->msgr.set.ask_receipt;
+#if M17L_REL_POLICY
+		if (v) {	// how often a message is sent at most until its receipt comes
+			sbuf_t b;
+
+			sb_init(&b, it->value, sizeof it->value);
+			sb_str(&b, TR(M17L_VALUE_ON, "ON"));
+			sb_str(&b, " x");
+			sb_u32(&b, a->msgr.set.attempts != 0 ? a->msgr.set.attempts : M17L_REL_MAX_TRIES, 1);
+			return;
+		}
+#endif
+		break;
 #if CONFIG_M17LINK_INPUT
 	case SE_KEYPAD:
 		str_copy(it->label, sizeof it->label, TR(M17A_SET_KEYPAD, "Hebrew keypad"));
@@ -2868,7 +2892,18 @@ static void set_select(uint16_t i, bool hold)
 #endif
 	case SE_BAT: a->msgr.set.share_battery = !a->msgr.set.share_battery; break;
 	case SE_RECEIPTS: a->msgr.set.receipts = !a->msgr.set.receipts; break;
-	case SE_ASK: a->msgr.set.ask_receipt = !a->msgr.set.ask_receipt; break;
+	case SE_ASK:
+#if M17L_REL_POLICY
+	{	// Off, x3, x2, x1
+		uint8_t n = !a->msgr.set.ask_receipt ? 4u : a->msgr.set.attempts != 0 ? a->msgr.set.attempts : M17L_REL_MAX_TRIES;
+
+		a->msgr.set.ask_receipt = n > 1u;
+		a->msgr.set.attempts = n > 1u ? (uint8_t)(n - 1u) : M17L_REL_MAX_TRIES;
+		break;
+	}
+#else
+		a->msgr.set.ask_receipt = !a->msgr.set.ask_receipt; break;
+#endif
 #if CONFIG_M17LINK_INPUT
 	case SE_KEYPAD: in_layout = in_layout == M17H_LAYOUT_PHONE ? M17H_LAYOUT_ALPHA : M17H_LAYOUT_PHONE; break;
 	case SE_FINALS: in_auto_final = !in_auto_final; break;
@@ -2885,7 +2920,10 @@ static void set_select(uint16_t i, bool hold)
 
 static const char *set_body(void)
 {
-#if CONFIG_M17LINK_RC23_TX
+#if M17L_REL_POLICY
+	return TR(M17A_SET_BODY_FP3, "Send receipts: the radio answers messages sent to it, by itself. x3: a message is sent up to 3 times "
+		  "until its receipt comes. Battery goes with your own 1600 voice transmissions. Off at power-up: receipts, battery, location sharing.");
+#elif CONFIG_M17LINK_RC23_TX
 	return TR(M17A_SET_BODY_RC23, "Send receipts: the radio answers messages sent to it, by itself. Battery goes with "
 		  "your own 1600 voice transmissions. Both, and location sharing, are off at power-up.");
 #elif CONFIG_M17LINK_POSREP

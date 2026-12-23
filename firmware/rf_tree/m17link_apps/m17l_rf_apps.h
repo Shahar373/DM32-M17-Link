@@ -60,5 +60,8 @@ const m17l_lq_t *m17l_rf_lq(void);
 typedef enum { M17L_HD_REPORT_OK, M17L_HD_REPORT_NO_STATION, M17L_HD_REPORT_NO_DATA, M17L_HD_REPORT_MODE, M17L_HD_REPORT_INHIBIT,
 	       M17L_HD_REPORT_BUSY } m17l_hd_report_t;
 m17l_hd_report_t m17l_rf_hd_report(uint8_t kind, bool ask, uint64_t *to);
+bool m17l_rf_hd_receipts(void);			// this radio answers HD DATA that asks for it
+void m17l_rf_hd_receipts_set(bool on);
+void m17l_rf_msg_stop(uint32_t local, uint8_t why);	// m17l_msgr_stop, and the radio's request with it
 #endif
 #endif

@@ -90,6 +90,10 @@ static void hal_write(void *ctx, const uint8_t *d, size_t n)
 {
     m17l_port_t *p = ctx;
     /* Only the port 0 copy of a long RAW packet full of escaped bytes can get here (its port 1 frame always fits) */
+#if M17L_TX_WITHDRAW
+    if (!p->out_cut && p->out_len + n > sizeof p->out && !(d[0] == KISS_FEND && n > 1))     /* not a frame's first piece: take the others back */
+        while (p->out_len > p->out_pos && p->out[--p->out_len] != KISS_FEND) { }
+#endif
     if (p->out_cut || p->out_len + n > sizeof p->out) { p->out_cut = true; return; }
     memcpy(p->out + p->out_len, d, n);
     p->out_len += n;
@@ -468,9 +472,22 @@ void m17l_port_rx_end(m17l_port_t *p)
 }
 
 /* ---- host link task ---- */
+#if M17L_TX_WITHDRAW
+/* a frame that did not fit has been left out whole (hal_write); the next one may fit again */
+static void uncut(m17l_port_t *p)
+{
+    if (!p->out_cut) return;
+    p->out_cut = false;
+    p->c.ring_drops++;
+}
+#endif
+
 void m17l_port_feed(m17l_port_t *p, const uint8_t *buf, size_t len)
 {
     m17_tnc_host_bytes(&p->tnc, buf, len);
+#if M17L_TX_WITHDRAW
+    uncut(p);
+#endif
     if (p->tnc.c.frames_in != p->last_frames_in) {
         p->last_frames_in = p->tnc.c.frames_in;
         p->last_host_ms = now(p);
@@ -601,11 +618,15 @@ size_t m17l_port_output(m17l_port_t *p, uint8_t *buf, size_t max)
 #endif
         if (!r) break;
         emit_record(p, kind, r, len);
+#if M17L_TX_WITHDRAW
+        uncut(p);
+#else
         if (p->out_cut) {       /* leave the last frame out whole: the host could not tell a cut one from a shorter packet */
             while (p->out_len && p->out[--p->out_len] != KISS_FEND) { }
             p->out_cut = false;
             p->c.ring_drops++;
         }
+#endif
         BARRIER();
         lock(p);
         p->tail += adv;

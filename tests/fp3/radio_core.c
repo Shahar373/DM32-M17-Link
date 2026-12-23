@@ -283,7 +283,11 @@ void rc_receipts(int answer, int ask)
 {
 	m17l_rf_apps()->msgr.set.receipts = answer != 0;
 	m17l_rf_apps()->msgr.set.ask_receipt = ask != 0;
+	m17l_rf_hd_receipts_set(answer != 0);
 }
+void rc_receipts_hd(int answer) { m17l_rf_hd_receipts_set(answer != 0); }
+void rc_attempts(int n) { m17l_rf_apps()->msgr.set.attempts = (uint8_t)n; }
+void rc_stop(unsigned local) { m17l_rf_msg_stop(local, M17L_WHY_STOPPED); }
 void rc_mode(int m) { m17hs_set((uint8_t)m); }
 int rc_codec(int c) { return c < 0 ? m17hs_codec() : m17hs_codec_set((uint8_t)c); }
 int rc_mode_running(void) { m17hs_status_t s; m17hs_status(&s); return s.running; }

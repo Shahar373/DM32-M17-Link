@@ -835,6 +835,102 @@ def test_abort_on_the_kiss_port_ends_a_raw_burst(pair):
     assert log[-1][1] == "aborted" and x.get("tx_calls") == 0
 
 
+@pytest.mark.parametrize("n", [1, 2, 3])
+def test_a_message_is_repeated_at_most_so_often(pair, n):
+    a, x, y = pair()
+    y.receipts(0, 1)
+    x.attempts(n)
+    x.send(PACKET, B, "no answer")
+    a.run(45)
+    m = x.box(1)[0]
+    assert x.get("tx_calls") == n and (m["state"], int(m["why"])) == ("unknown", 0)
+    assert [m["text"] for m in y.box(0)] == ["no answer"]                  # the same id every time: one message
+
+
+@pytest.mark.parametrize("how", ["nothing", "receipt", "stop", "abort", "disarm", "inhibit", "channel", "session", "program"])
+def test_what_ends_the_repeats(pair, how):
+    """The first transmission is over, its receipt has not come."""
+    a, x, y = pair()
+    y.receipts(how == "receipt", 1)
+    p = Port(a, x)
+    p.arm()
+    x.send(PACKET, B, "once")
+    a.run(4)
+    assert x.get("tx_calls") == 1
+    if how in ("abort", "disarm"):
+        p.ask({"abort": kiss.OP_ABORT, "disarm": kiss.OP_TX_DISARM}[how])
+    elif how == "stop":
+        x.stop(1)
+    elif how == "inhibit":
+        x.inhibit(1)
+        a.run(.3)
+        x.inhibit(0)                                                       # off again before the next one is due
+    elif how == "channel":
+        x.channel(2)
+        a.run(.3)
+        x.channel(1)
+    elif how == "program":
+        p.write(kiss.Control(kiss.OP_GET_INFO, 1).frame())
+    elif how != "session":
+        p.beat()
+    a.run(45)
+    n = {"nothing": 3, "session": 3}.get(how, 1)                           # a silent computer loses its session after 30 s: too late here
+    assert x.get("tx_calls") == n and x.box(1)[0]["state"] == ("delivered" if how == "receipt" else "unknown")
+
+
+def test_the_session_ends_between_two_transmissions(pair):
+    a, x, y = pair()
+    y.receipts(0, 1)
+    p = Port(a, x)
+    p.arm()
+    a.run(20)
+    x.send(PACKET, B, "once")
+    a.run(4)
+    assert x.get("tx_calls") == 1
+    a.run(40)                                                              # 30 s after the computer's last word, before the third
+    assert x.get("tx_calls") == 2 and x.box(1)[0]["state"] == "unknown"
+
+
+def test_the_operator_stops_a_message_that_waits(pair):
+    a, x, y, z = pair(n=3)
+    z.ptt(1)
+    a.run(.6)
+    x.send(PACKET, B, "never")
+    a.run(.5)
+    x.stop(1)
+    a.run(.2)
+    z.ptt(0)
+    a.run(20)
+    m = x.box(1)[0]
+    assert x.get("tx_calls") == 0 and not y.box(0) and m["state"] == "failed" and int(m["why"]) == 16
+
+
+def test_the_radio_never_repeats_a_computer_s_packet(pair):
+    """Its repeats are the computer's own decision, each with a new hand-over."""
+    a, x, y = pair()
+    y.receipts(0, 1)
+    p = Port(a, x)
+    p.arm()
+    p.beat()
+    packet(a, p, b"once")
+    a.run(45)
+    assert x.get("tx_calls") == 1
+
+
+def test_receipts_for_hd_data_are_their_own_setting(pair):
+    """Off at every start, and apart from the receipts of standard messages."""
+    a, x, y = pair(DATA)
+    y.receipts(1, 1)
+    y.receipts_hd(0)
+    x.send(VIA_HD, B, "first")
+    v = finish(a, x)
+    assert v["state"] == "unknown" and y.get("tx_calls") == 0 and [m["text"] for m in y.box(0)] == ["first"]
+    y.receipts(0, 1)
+    y.receipts_hd(1)
+    x.send(VIA_HD, B, "second")
+    assert finish(a, x)["state"] == "delivered"
+
+
 def test_the_same_program_may_ask_again(pair):
     """GET_INFO as a heartbeat, in sequence, some requests lost: the permission stays."""
     a, x, y = pair()

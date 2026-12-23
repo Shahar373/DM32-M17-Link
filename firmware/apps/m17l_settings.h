@@ -28,6 +28,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "m17l_msgr.h"
 #include "m17l_rcfg.h"
 #include "m17l_store.h"
 
@@ -73,6 +74,9 @@ typedef struct {
     uint8_t home;                       /* default 0 */
     m17l_rcfg_t report;                 /* default m17l_rcfg_defaults; sharing always Off (v3) */
     uint8_t role;                       /* default 0, handheld (v4) */
+#if M17L_REL_POLICY
+    uint8_t attempts;                   /* default 3; kept in the value of ASK (m17l_msgr_settings_t) */
+#endif
 } m17l_set_t;
 
 typedef enum {

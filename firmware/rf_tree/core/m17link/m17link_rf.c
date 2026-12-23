@@ -195,6 +195,8 @@ static bool rx_sample(void *ctx, int8_t *rssi, uint8_t *basis, uint32_t *at)
 #endif
 
 #if CONFIG_M17LINK_HD_TX
+static volatile uint32_t host_aborts;	// Abort, disarm, the session's end: the messenger's repeats end with them (UI task)
+uint32_t m17link_host_aborts(void) { return host_aborts; }
 static uint64_t host_packet;	// the request of the last packet a computer handed over, 0: none, or withdrawn
 #define HOST_PACKET(serial)	((host_packet = (serial)) != 0)
 #else
@@ -228,6 +230,7 @@ static bool withdraw(void *ctx)
 	uint64_t s = host_packet;
 
 	(void)ctx;
+	host_aborts++;
 	m17hd_raw_abort();
 	host_packet = 0;
 	if (s == 0 || radio_get_m17_msg_tx_result_of(s, &r) || r.serial > s)

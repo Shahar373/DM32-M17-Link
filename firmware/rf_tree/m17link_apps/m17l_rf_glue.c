@@ -96,6 +96,21 @@ static uint16_t g_seed(void *ctx)
 #if CONFIG_M17LINK_HD_TX
 // ---- HD DATA's own transfers and answers (m17hd_link.h) ----
 static uint32_t hd_seen;		// token << 3 | state last told to the messenger
+static bool hd_receipts;		// the operator's own choice for HD DATA. Off at every start
+
+bool m17l_rf_hd_receipts(void) { return hd_receipts; }
+void m17l_rf_hd_receipts_set(bool on) { hd_receipts = on; }
+
+// The end of a message's repeats (m17l_msgr_stop): what the radio core still has of it goes too
+void m17l_rf_msg_stop(uint32_t local, uint8_t why)
+{
+	uint32_t tok = m17l_msgr_stop(&app.msgr, local, why);
+
+	if (tok != 0 && slot.serial != 0 && tok == m17l_slot_token(slot.serial))
+		radio_m17_hd_tx_cancel(slot.serial);
+	app.dirty = true;
+	ui_dirty();
+}
 
 static m17hd_link_in_t hd_in(void)
 {
@@ -106,7 +121,7 @@ static m17hd_link_in_t hd_in(void)
 	return (m17hd_link_in_t){
 		.own = g_own(NULL), .generation = v->m17_selected.generation, .on = h.running == RADIO_M17_HD_DATA,
 		.free = slot.serial == 0 && v->state == RS_IDLE && (v->m17.flags & RADIO_M17_RX) == 0,
-		.answer = app.msgr.set.receipts && !m17link_hd_host_answers(),
+		.answer = hd_receipts && !m17link_hd_host_answers(),
 	};
 }
 
@@ -182,6 +197,9 @@ static uint8_t why_of(uint8_t reason)
 	case RADIO_M17_MSG_TX_REFUSED: return M17L_WHY_PREPARE;
 	case RADIO_M17_MSG_TX_FAILED: return M17L_WHY_TX_FAILED;
 	case RADIO_M17_MSG_TX_TIMEOUT: return M17L_WHY_TIMEOUT;
+#if CONFIG_M17LINK_HD_TX
+	case RADIO_M17_MSG_TX_ABORTED: return M17L_WHY_STOPPED;
+#endif
 	default: return M17L_WHY_REFUSED;
 	}
 }
@@ -201,7 +219,18 @@ static __attribute__((noinline)) void hd_poll(void)
 	m17hd_link_in_t in = hd_in();
 	m17hd_link_view_t v;
 
-	in.inhibit = m17hd_link_busy() && m17link_tx_inhibited(ui_view()->ch.rx_only);
+	static uint32_t aborts;
+	static bool inhibited;
+	bool inhibit = m17link_tx_inhibited(ui_view()->ch.rx_only);
+
+	if (inhibit && !inhibited)
+		m17l_rf_msg_stop(0, M17L_WHY_INHIBIT);
+	inhibited = inhibit;
+	if (m17link_host_aborts() != aborts) {
+		aborts = m17link_host_aborts();
+		m17l_rf_msg_stop(0, M17L_WHY_STOPPED);
+	}
+	in.inhibit = m17hd_link_busy() && inhibit;
 
 	m17hd_link_poll(&in);
 	m17hd_link_view(&v);

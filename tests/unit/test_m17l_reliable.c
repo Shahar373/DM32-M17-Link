@@ -573,6 +573,71 @@ static void test_states_and_image(void)
     CHECK(tx_texts_from_a() == 0);
 }
 
+#if M17L_REL_POLICY
+/* ---- 15. the owner's repeat policy (RELIABLE_MESSAGING.md section 10) ---- */
+static void test_repeat_policy(void)
+{
+    /* 1 to 3 transmissions, the same id, and the wire sees no other bytes */
+    for (unsigned n = 0; n <= 4; n++) {
+        unsigned want = n == 0 || n > 3 ? 3 : n;
+        reset(true);
+        drop_all_acks = true;
+        N[0].m.set.attempts = (uint8_t)n;
+        m17l_msgr_send_text(&N[0].m, B_ADDR, "again", M17L_VIA_PACKET);
+        uint16_t id = sent0()->wire_id;
+        run(90000);
+        CHECK(tx_texts_from_a() == want && sent0()->state == M17L_MSG_UNKNOWN && sent0()->why == M17L_WHY_NONE);
+        CHECK(sent0()->wire_id == id && N[1].m.n_inbox == 1);
+    }
+    /* a stop between two transmissions: no more of them, and a receipt that comes later still counts */
+    for (unsigned who = 0; who < 3; who++) {
+        reset(true);
+        drop_all_acks = true;
+        uint32_t l = m17l_msgr_send_text(&N[0].m, B_ADDR, "stop", M17L_VIA_PACKET);
+        run(3000);
+        CHECK(sent0()->state == M17L_MSG_AWAITING);
+        CHECK(m17l_msgr_stop(&N[0].m, who == 0 ? l : 0, who == 1 ? M17L_WHY_INHIBIT : M17L_WHY_STOPPED) == 0);
+        run(60000);
+        CHECK(tx_texts_from_a() == 1 && sent0()->state == M17L_MSG_UNKNOWN);
+        inject_ack(B_ADDR, A_ADDR, sent0()->wire_id, M17L_VD_ACK_OK);
+        run(1000);
+        CHECK(sent0()->state == M17L_MSG_DELIVERED);
+    }
+    /* not on air yet: the operator and TX inhibit end it, a computer's Abort does not (it is no repeat) */
+    for (unsigned who = 0; who < 3; who++) {
+        reset(true);
+        chan_busy_until = T + 20000;
+        uint32_t l = m17l_msgr_send_text(&N[0].m, B_ADDR, "waits", M17L_VIA_PACKET);
+        run(3000);
+        CHECK(sent0()->state == M17L_MSG_QUEUED);
+        (void)m17l_msgr_stop(&N[0].m, who == 0 ? l : 0, who == 1 ? M17L_WHY_INHIBIT : M17L_WHY_STOPPED);
+        run(60000);
+        CHECK(who == 2 ? sent0()->state == M17L_MSG_DELIVERED
+                       : tx_texts_from_a() == 0 && sent0()->state == M17L_MSG_FAILED && sent0()->why == (who ? M17L_WHY_INHIBIT : M17L_WHY_STOPPED));
+    }
+    /* while the radio has it: its token comes back for the binding, and after "stopped" nothing follows */
+    reset(true);
+    m17l_msgr_send_text(&N[0].m, B_ADDR, "in the slot", M17L_VIA_PACKET);
+    uint32_t tok = sent0()->tok;
+    CHECK(tok != 0 && m17l_msgr_stop(&N[0].m, 0, M17L_WHY_STOPPED) == 0 && m17l_msgr_stop(&N[0].m, sent0()->local, M17L_WHY_STOPPED) == tok);
+    air_clear();
+    m17l_msgr_tx_result_why(&N[0].m, tok, false, M17L_WHY_STOPPED);
+    run(60000);
+    CHECK(tx_texts_from_a() == 1 && sent0()->state == M17L_MSG_FAILED && sent0()->why == M17L_WHY_STOPPED);
+    /* the operator's own "send again" starts afresh, with the same id */
+    uint16_t id = sent0()->wire_id;
+    CHECK(m17l_msgr_resend(&N[0].m, sent0()->local));
+    run(5000);
+    CHECK(sent0()->state == M17L_MSG_DELIVERED && sent0()->wire_id == id);
+    /* the radio never said what became of it: not repeated, and not the same as a station that did not answer */
+    reset(true);
+    m17l_msgr_send_text(&N[0].m, B_ADDR, "lost result", M17L_VIA_PACKET);
+    air_clear();
+    run(90000);
+    CHECK(tx_texts_from_a() == 1 && sent0()->state == M17L_MSG_UNKNOWN && sent0()->why == M17L_WHY_NO_RESULT);
+}
+#endif
+
 int main(void)
 {
     test_delivery();
@@ -590,6 +655,9 @@ int main(void)
     test_policy();
     test_fallbacks();
     test_states_and_image();
+#if M17L_REL_POLICY
+    test_repeat_policy();
+#endif
     printf("m17l_reliable: %d checks, %d failures; sizeof(m17l_msgr_t)=%zu sizeof(m17l_msg_t)=%zu\n", checks, fails,
            sizeof(m17l_msgr_t), sizeof(m17l_msg_t));
     return fails != 0;

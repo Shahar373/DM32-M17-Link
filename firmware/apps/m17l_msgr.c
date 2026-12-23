@@ -368,13 +368,26 @@ static bool rel_msg(const m17l_msg_t *e)
 
 static bool transmit(m17l_msgr_t *m, m17l_msg_t *e);
 
+#if M17L_REL_POLICY
+#define NO_REPEATS 2u                   /* m17l_msg_t.stale: this channel still, but nothing is sent again */
+#define MAX_TRIES(m) ((m)->set.attempts != 0 && (m)->set.attempts < M17L_REL_MAX_TRIES ? (m)->set.attempts : M17L_REL_MAX_TRIES)
+#define LEFT(e) ((e)->stale == 1)
+#else
+#define MAX_TRIES(m) M17L_REL_MAX_TRIES
+#define LEFT(e) ((e)->stale)
+#endif
+
 /* The radio did not take the message (state FAILED just set, e->why its reason): wait and try again, or give up */
 static void rel_after_fail(m17l_msgr_t *m, m17l_msg_t *e)
 {
     if (!rel_msg(e))
         return;
     uint32_t t = now(m);
-    if (deferrable(e->why) && e->defers < M17L_REL_MAX_DEFERS && (uint32_t)(t - e->first_ms) < M17L_REL_EXPIRE_MS) {
+    if (
+#if M17L_REL_POLICY
+        !e->stale &&
+#endif
+        deferrable(e->why) && e->defers < M17L_REL_MAX_DEFERS && (uint32_t)(t - e->first_ms) < M17L_REL_EXPIRE_MS) {
         e->defers++;
         e->due_ms = (t + M17L_REL_DEFER_MS) | 1u;
         e->state = e->tries == 0 ? M17L_MSG_QUEUED : M17L_MSG_AWAITING;
@@ -415,7 +428,11 @@ static void rel_poll(m17l_msgr_t *m)
                 rel_try(m, e);
             }
         } else if (e->state == M17L_MSG_AWAITING) {
-            if (e->tries >= M17L_REL_MAX_TRIES) {
+            if (e->tries >= MAX_TRIES(m)
+#if M17L_REL_POLICY
+                || e->stale
+#endif
+                ) {
                 e->due_ms = 0;
                 e->state = M17L_MSG_UNKNOWN;
                 m->rel.unknown++;
@@ -782,6 +799,31 @@ bool m17l_msgr_resend(m17l_msgr_t *m, uint32_t local)
     return transmit(m, e);   /* the same wire id: the peer's duplicate filter keeps one copy */
 }
 
+#if M17L_REL_POLICY
+uint32_t m17l_msgr_stop(m17l_msgr_t *m, uint32_t local, uint8_t why)
+{
+    uint32_t tok = 0;
+    for (unsigned i = 0; i < m->n_sent; i++) {
+        m17l_msg_t *e = &m->sent[i];
+        bool all = local != 0 || why == M17L_WHY_INHIBIT;       /* else repeats only */
+        if ((local != 0 && e->local != local) || M17L_IS_HD(e->via) || e->stale == 1 || (!all && e->tries == 0))
+            continue;
+        if (e->state == M17L_MSG_SENDING) {
+            tok = e->tok;
+        } else if (e->state == M17L_MSG_QUEUED && e->via == M17L_VIA_PACKET) {
+            e->state = M17L_MSG_FAILED;
+            e->why = why;
+            e->due_ms = 0;
+            continue;
+        } else if (e->state != M17L_MSG_AWAITING) {
+            continue;
+        }
+        e->stale = NO_REPEATS;
+    }
+    return tok;
+}
+#endif
+
 #if M17L_HD_TX
 void m17l_msgr_hd_state(m17l_msgr_t *m, uint32_t token, uint8_t state, uint8_t why)
 {
@@ -817,7 +859,7 @@ void m17l_msgr_tx_result_why(m17l_msgr_t *m, uint32_t token, bool sent, uint8_t 
             if (!sent)
                 m->c.tx_refused++;
 #if M17L_RELIABLE
-            if (rel_msg(e) && (e->stale ? sent || e->tries != 0 : !sent && e->why == M17L_WHY_NO_RESULT)) {
+            if (rel_msg(e) && (LEFT(e) ? sent || e->tries != 0 : !sent && e->why == M17L_WHY_NO_RESULT)) {
                 /* on air on a channel the radio has left, or an outcome the radio did not report: no retry */
                 e->state = M17L_MSG_UNKNOWN;
                 if (sent) {
@@ -825,7 +867,7 @@ void m17l_msgr_tx_result_why(m17l_msgr_t *m, uint32_t token, bool sent, uint8_t 
                     e->why = M17L_WHY_CONFIG;
                 }
                 m->rel.unknown++;
-            } else if (e->stale) {
+            } else if (LEFT(e)) {
                 /* never on air: FAILED, with the radio's reason */
             } else if (sent && rel_msg(e)) {
                 e->tries++;
@@ -857,6 +899,9 @@ const char *m17l_why_name(uint8_t why)
     static const char *const n[M17L_WHY_COUNT] = {
         "none", "busy", "identity", "destination", "config", "inhibit", "not_now", "mode", "prepare", "tx_failed",
         "timeout", "slot_busy", "too_long", "queue_full", "no_result", "refused",
+#if M17L_REL_POLICY
+        "stopped",
+#endif
     };
     return why < M17L_WHY_COUNT ? n[why] : "refused";
 }

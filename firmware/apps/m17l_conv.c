@@ -90,6 +90,10 @@ m17l_ds_info_t m17l_conv_ds(const m17l_msg_t *msg, bool out, uint32_t now_ms, bo
     case M17L_MSG_UNKNOWN:
         r.state = M17L_DS_UNCERTAIN;
         r.why = M17L_DSW_NO_ACK;
+#if M17L_REL_POLICY
+        if (msg->why == M17L_WHY_NO_RESULT)
+            r.why = M17L_DSW_NO_RESULT;     /* the radio did not say, which is not a station that did not answer */
+#endif
         break;
     case M17L_MSG_EXPIRED:
         r.state = M17L_DS_FAILED;

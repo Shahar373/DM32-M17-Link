@@ -76,6 +76,15 @@ typedef enum { M17L_VIA_PACKET = 0, M17L_VIA_VOICE = 1, M17L_VIA_HD = 2 } m17l_v
 #ifndef M17L_HD_TX
 #define M17L_HD_TX 0
 #endif
+/* The owner's repeat policy for FP3 (docs/protocol/RELIABLE_MESSAGING.md section 10): the operator chooses 1 to 3
+ * transmissions, and Abort, disarm, TX inhibit and the end of a computer's session end the repeats. FP3 full only */
+#ifndef M17L_REL_POLICY
+#if M17L_RELIABLE && M17L_HD_TX
+#define M17L_REL_POLICY 1
+#else
+#define M17L_REL_POLICY 0
+#endif
+#endif
 #define M17L_IS_HD(via) (M17L_HD_TX && (via) == M17L_VIA_HD)     /* false at compile time without it: other images do not change */
 #if M17L_HD_TX
 /* The type byte that hands send_packet a whole HD DATA object (hddata/m17link_hd/objects.py) and no M17 packet. Its token's
@@ -143,6 +152,9 @@ typedef struct {
     bool receipts;              /* opt-in: answer receipt requests (rides on the next own transmission). Off */
     bool ask_receipt;           /* request receipts for own messages. Default on */
     uint8_t via;                /* default route for new messages (m17l_via_t) */
+#if M17L_REL_POLICY
+    uint8_t attempts;           /* transmissions of one message until its receipt comes: 1 to M17L_REL_MAX_TRIES; 0: the most */
+#endif
 } m17l_msgr_settings_t;
 
 /* Why a sent message is not on its way (Phase 12.2, docs/phase12/CSMA_DIAGNOSTICS.md). Only what the radio or the
@@ -164,6 +176,9 @@ typedef enum {
     M17L_WHY_QUEUE_FULL,        /* the voice+data queue is full */
     M17L_WHY_NO_RESULT,         /* the radio gave no result in time: the outcome is unknown */
     M17L_WHY_REFUSED,           /* refused, no reason reported */
+#if M17L_REL_POLICY
+    M17L_WHY_STOPPED,           /* the operator, or the computer that may use the radio, stopped it */
+#endif
     M17L_WHY_COUNT
 } m17l_why_t;
 const char *m17l_why_name(uint8_t why);     /* a stable token for logs and the host ("busy", "identity", ...) */
@@ -283,6 +298,12 @@ typedef enum {
 m17l_route_t m17l_msgr_route(const m17l_msgr_t *m, uint64_t dst, const char *utf8, m17l_via_t via);
 uint32_t m17l_msgr_send_status(m17l_msgr_t *m, uint64_t dst, uint8_t code, const char *utf8, m17l_via_t via);
 bool m17l_msgr_resend(m17l_msgr_t *m, uint32_t local);
+#if M17L_REL_POLICY
+/* No repeats any more; a receipt still counts. local: that message, also one that has not been on air (the operator).
+ * local 0: every message; with M17L_WHY_INHIBIT also those not on air yet, else only repeats. Returns the token of a packet
+ * the radio still has and that must not go out, for the binding to cancel; 0: none */
+uint32_t m17l_msgr_stop(m17l_msgr_t *m, uint32_t local, uint8_t why);
+#endif
 /* The radio's verdict on a packet token from send_packet */
 void m17l_msgr_tx_result(m17l_msgr_t *m, uint32_t token, bool sent);
 /* The same, with the reason when it was not sent (m17l_why_t; 0 or out of range reads M17L_WHY_REFUSED) */

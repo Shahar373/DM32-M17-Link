@@ -800,10 +800,10 @@ index 5b05692..a6ca3e9 100644
  {
  	if (requests == NULL)
 diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
-index 293f931..dec73a3 100644
+index 293f931..0abc603 100644
 --- a/core/ui/lang/he.po
 +++ b/core/ui/lang/he.po
-@@ -11331,3 +11331,213 @@ msgstr "קול ונתונים"
+@@ -11331,3 +11331,237 @@ msgstr "קול ונתונים"
  msgctxt "M17HS_MI_ROUTE"
  msgid "HD data"
  msgstr "נתוני HD"
@@ -879,6 +879,30 @@ index 293f931..dec73a3 100644
 +msgstr "שלח טלמטריה"
 +
 +#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HF_ROW_RCPT"
++msgid "Send HD receipts"
++msgstr "שלח אישורי HD"
++
++msgctxt "M17A_SET_BODY_FP3"
++msgid "Send receipts: the radio answers messages sent to it, by itself. x3: a message is sent up to 3 times until its receipt comes. Battery goes with your own 1600 voice transmissions. Off at power-up: receipts, battery, location sharing."
++msgstr "שליחת אישורים: המכשיר עונה מעצמו להודעות שנשלחו אליו. x3: הודעה נשלחת עד 3 פעמים עד שמגיע אישור. הסוללה נשלחת בשידורי הקול שלך ב-1600. כבויים בהדלקה: אישורים, סוללה ושיתוף מיקום."
++
++msgctxt "M17A_WHY_STOPPED"
++msgid "stopped"
++msgstr "נעצרה"
++
++msgctxt "M17A_WHYD_STOPPED"
++msgid "Stopped before it was sent whole."
++msgstr "נעצרה לפני שנשלחה כולה."
++
++msgctxt "M17A_ST_NO_RESULT"
++msgid "unknown if sent"
++msgstr "לא ידוע אם נשלחה"
++
++msgctxt "M17A_ST_NO_RECEIPT"
++msgid "sent, no receipt"
++msgstr "נשלחה, אין אישור"
++
 +msgctxt "M17HF_ROW_CANCEL"
 +msgid "Stop sending"
 +msgstr "הפסק שליחה"
@@ -1015,8 +1039,8 @@ index 293f931..dec73a3 100644
 +
 +#: core/m17link/m17link_hd_ui.c
 +msgctxt "M17HF_STATUS_BODY"
-+msgid "Delivered means the other station confirmed the whole message. Answers go out only with Send receipts on."
-+msgstr "נמסר פירושו שהתחנה אישרה את כל ההודעה. תשובות יוצאות רק כשאישורי קבלה פעילים."
++msgid "Delivered means the other station confirmed the whole message. Answers go out only with Send HD receipts on."
++msgstr "נמסר פירושו שהתחנה אישרה את כל ההודעה. תשובות יוצאות רק כשאישורי HD פעילים."
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
 index b4e0c97..8b83643 100644
 --- a/core/ui/ui_menus.c
@@ -1109,10 +1133,10 @@ index ff142a8..1cc8bf7 100644
  	@mkdir -p out/m17g
  	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_none.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 7 expect:screen=m17t-peer expect:shows=None_received expect:shows=unverified expect:hides=Connected expect:m17a_gws1=0 expect:m17a_sends=0" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
 diff --git a/tests/host/sim/m17l_hd_sim.c b/tests/host/sim/m17l_hd_sim.c
-index dcf1dab..6acefc2 100644
+index dcf1dab..8a97b3e 100644
 --- a/tests/host/sim/m17l_hd_sim.c
 +++ b/tests/host/sim/m17l_hd_sim.c
-@@ -7,20 +7,62 @@
+@@ -7,20 +7,66 @@
  //   hdst:object,HAVE,OF      an object is coming in  hdst:counts,OBJECTS,DAMAGED,WITHHELD,CALLS
  //   hdself:idle|run,N|done,PASSMASK|call|memory      the self-test's state, or why it does not start
  //   hdtext:CALL,TEXT_WITH_UNDERSCORES                a checked text for this radio    hdpos:CALL,LAT,LON   a position
@@ -1169,13 +1193,17 @@ index dcf1dab..6acefc2 100644
 +	hd_st.link_have = 0;
 +	return M17L_HD_REPORT_OK;
 +}
++void m17l_rf_msg_stop(uint32_t local, uint8_t why) { (void)m17l_msgr_stop(&as_app.msgr, local, why); }
++static bool hd_rcpt;
++bool m17hs_receipts(void) { return hd_rcpt; }
++void m17hs_receipts_set(bool on) { hd_rcpt = on; }
 +void m17hs_send_cancel(void) { hd_st.link = M17HD_LINK_UNKNOWN; }
 +void m17hs_apl(m17hs_apl_t *out) { *out = hd_apl; }
 +#endif
  void m17hs_self(m17hs_self_t *out) { *out = hd_self; }
  m17hs_start_t m17hs_self_start(void)
  {
-@@ -65,9 +107,22 @@ static bool hd_token(const char *t, const char *arg)
+@@ -65,9 +111,22 @@ static bool hd_token(const char *t, const char *arg)
  		else if (sscanf(arg, "object,%u,%u", &a[0], &a[1]) == 2) hd_st.have = (uint8_t)a[0], hd_st.of = (uint8_t)a[1];
  		else if (sscanf(arg, "counts,%u,%u,%u,%u", &a[0], &a[1], &a[2], &a[3]) == 4)
  			hd_st.objects = a[0], hd_st.damaged = a[1], hd_st.withheld = a[2], hd_st.calls = a[3];

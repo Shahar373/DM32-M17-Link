@@ -45,7 +45,7 @@ const char *m17hs_codec_word(uint8_t codec)
 }
 
 // ---------------------------------------------------------------------------------------------- the mode and its actions
-enum { HM_CODEC = M17HS_MODES, HM_POS, HM_TEL, HM_CANCEL, HM_STATUS, HM_SELF, HM_N };
+enum { HM_CODEC = M17HS_MODES, HM_RCPT, HM_POS, HM_TEL, HM_CANCEL, HM_STATUS, HM_SELF, HM_N };
 static uint8_t hm_sure;			// the report whose second press sends it
 
 static bool hm_sending(const m17hs_status_t *s) { return s->link == M17HD_LINK_WAITING || s->link == M17HD_LINK_ON_AIR; }
@@ -54,7 +54,8 @@ static uint16_t hm_count(void) { return HM_N; }
 static void hm_item(uint16_t i, ui_item_t *it)
 {
 	static const tr_id_t labels[HM_N - M17HS_MODES] = {
-		TRN(M17HF_ROW_CODEC, "PTT voice"), TRN(M17HF_ROW_POS, "Send my position"), TRN(M17HF_ROW_TEL, "Send telemetry"),
+		TRN(M17HF_ROW_CODEC, "PTT voice"), TRN(M17HF_ROW_RCPT, "Send HD receipts"),
+		TRN(M17HF_ROW_POS, "Send my position"), TRN(M17HF_ROW_TEL, "Send telemetry"),
 		TRN(M17HF_ROW_CANCEL, "Stop sending"), TRN(M17HS_ROW_STATUS, "HD status"), TRN(M17HS_ROW_SELF, "HD self-test"),
 	};
 	m17hs_status_t s;
@@ -66,6 +67,8 @@ static void hm_item(uint16_t i, ui_item_t *it)
 		str_copy(it->label, sizeof it->label, tr(labels[i - M17HS_MODES]));
 		if (i == HM_CODEC)
 			str_copy(it->value, sizeof it->value, m17hs_codec_word(m17hs_codec()));
+		else if (i == HM_RCPT)
+			str_copy(it->value, sizeof it->value, m17hs_receipts() ? TR(M17L_VALUE_ON, "ON") : TR(M17L_VALUE_OFF, "Off"));
 		else if (((i == HM_POS || i == HM_TEL) && (s.running != M17HS_DATA || hm_sending(&s))) || (i == HM_CANCEL && !hm_sending(&s)))
 			it->flags |= UI_ITEM_DIM;
 		return;
@@ -128,6 +131,8 @@ static void hm_select(uint16_t i, bool hold)
 			(void)m17hs_codec_set(c);
 		}
 		ui_toast(m17hs_codec_word(c));
+	} else if (i == HM_RCPT) {
+		m17hs_receipts_set(!m17hs_receipts());
 	} else if (i == HM_CANCEL) {
 		if (hm_sending(&s))
 			m17hs_send_cancel();
@@ -356,7 +361,7 @@ static void hs_item(uint16_t i, ui_item_t *it)
 static const char *hs_body(void)
 {
 #if CONFIG_M17LINK_HD_TX
-	return TR(M17HF_STATUS_BODY, "Delivered means the other station confirmed the whole message. Answers go out only with Send receipts on.");
+	return TR(M17HF_STATUS_BODY, "Delivered means the other station confirmed the whole message. Answers go out only with Send HD receipts on.");
 #else
 	return TR(M17HS_STATUS_BODY, "This radio never answers, so a sender cannot know that its message arrived.");
 #endif

@@ -27,6 +27,9 @@ static __attribute__((noinline)) uint8_t capture(const m17l_apps_t *a, uint8_t o
 	m17l_set_t s;
 	m17l_set_defaults(&s);
 	s.ask_receipt = a->msgr.set.ask_receipt;
+#if M17L_REL_POLICY
+	s.attempts = a->msgr.set.attempts;
+#endif
 	s.via = a->msgr.set.via;
 	m17a_prefs_get(&s);
 	s.report = a->rc23.dry.pol.cfg;		// its sharing mode is not encoded
@@ -42,6 +45,9 @@ static __attribute__((noinline)) uint8_t capture(const m17l_apps_t *a, uint8_t o
 static __attribute__((noinline)) void apply(m17l_apps_t *a, const m17l_set_t *s)
 {
 	a->msgr.set.ask_receipt = s->ask_receipt;
+#if M17L_REL_POLICY
+	a->msgr.set.attempts = s->attempts;
+#endif
 	a->msgr.set.via = s->via;
 	m17a_prefs_put(s);
 	// Through the same call the pages use, with sharing as it is at every start: Off, nothing confirmed

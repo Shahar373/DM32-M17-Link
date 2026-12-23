@@ -110,6 +110,11 @@ add_executable(test_m17l_reliable test_m17l_reliable.c ${M17L_APPS}/m17l_vd.c ${
 target_include_directories(test_m17l_reliable PRIVATE ${M17L_APPS})
 target_compile_definitions(test_m17l_reliable PRIVATE M17L_RELIABLE=1)
 add_test(NAME m17l_reliable_unit COMMAND test_m17l_reliable)
+# The same scenarios and the FP3 repeat policy
+add_executable(test_m17l_reliable_fp3 test_m17l_reliable.c ${M17L_APPS}/m17l_vd.c ${M17L_APPS}/m17l_msgr.c ${M17L_APPS}/m17l_quick.c ${M17L_APPS}/m17l_lq.c)
+target_include_directories(test_m17l_reliable_fp3 PRIVATE ${M17L_APPS})
+target_compile_definitions(test_m17l_reliable_fp3 PRIVATE M17L_RELIABLE=1 M17L_HD_TX=1)
+add_test(NAME m17l_reliable_fp3_unit COMMAND test_m17l_reliable_fp3)
 
 add_executable(test_m17l_apps_reliable test_m17l_apps_reliable.c ${M17L_APPS_SRC_LIB} ${M17L_APPS}/m17l_posrep.c)
 target_include_directories(test_m17l_apps_reliable PRIVATE ${M17L_APPS})

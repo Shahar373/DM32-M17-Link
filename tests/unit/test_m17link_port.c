@@ -492,6 +492,14 @@ static void test_withdraw(void)
     CHECK(m17l_port_confirm_pending(&P));
     ctl_seq(M17L_OP_GET_INFO, 1); m17l_port_poll(&P); m17l_port_confirm(&P, true); m17l_port_poll(&P);
     CHECK(!m17l_port_confirm_pending(&P) && !m17l_port_armed(&P));
+    /* more requests at once than the answers' buffer holds: what fits is whole, and the next one is answered (FW-03) */
+    (void)drain();
+    for (int i = 0; i < 90; i++) ctl_seq(M17L_OP_GET_INFO, (uint8_t)(i + 2));
+    int answered = drain();
+    CHECK(answered > 0 && answered < 90);
+    for (int i = 0; i < answered; i++) CHECK(L[i] == L[0]);
+    ctl_seq(M17L_OP_PING, 92);
+    CHECK(drain() == 1);
     /* the session's end */
     yes(); waiting = true; R.now += 31000; m17l_port_poll(&P);
     CHECK(!m17l_port_armed(&P) && !waiting);

@@ -15,6 +15,9 @@
 void m17l_set_defaults(m17l_set_t *s)
 {
     s->ask_receipt = true;
+#if M17L_REL_POLICY
+    s->attempts = 3;
+#endif
     s->via = 0;
     s->layout = 0;
     s->auto_final = true;
@@ -124,6 +127,10 @@ static bool range(uint8_t tag, uint8_t *lo, uint8_t *hi)
     case M17L_SET_T_NOTICES: case M17L_SET_T_HOME:
         *lo = 0;
         *hi = tag == M17L_SET_T_HOME ? 5 : 1;
+#if M17L_REL_POLICY
+        if (tag == M17L_SET_T_ASK)
+            *hi = 3;                        /* 1: up to 3 transmissions, 2: up to 2, 3: one. Other images read 2 and 3 as 1 */
+#endif
         return true;
     case M17L_SET_T_ROLE:
         *lo = 0;
@@ -141,7 +148,11 @@ static bool range(uint8_t tag, uint8_t *lo, uint8_t *hi)
 static uint8_t value_of(const m17l_set_t *s, uint8_t tag)
 {
     switch (tag) {
+#if M17L_REL_POLICY
+    case M17L_SET_T_ASK: return s->ask_receipt ? (uint8_t)(4u - (s->attempts != 0 ? s->attempts : 3u)) : 0;
+#else
     case M17L_SET_T_ASK: return s->ask_receipt ? 1 : 0;
+#endif
     case M17L_SET_T_VIA: return s->via;
     case M17L_SET_T_LAYOUT: return s->layout;
     case M17L_SET_T_FINALS: return s->auto_final ? 1 : 0;
@@ -155,7 +166,12 @@ static uint8_t value_of(const m17l_set_t *s, uint8_t tag)
 static void set_value(m17l_set_t *s, uint8_t tag, uint8_t v)
 {
     switch (tag) {
-    case M17L_SET_T_ASK: s->ask_receipt = v != 0; break;
+    case M17L_SET_T_ASK:
+        s->ask_receipt = v != 0;
+#if M17L_REL_POLICY
+        s->attempts = v != 0 ? (uint8_t)(4u - v) : 3u;
+#endif
+        break;
     case M17L_SET_T_VIA: s->via = v; break;
     case M17L_SET_T_LAYOUT: s->layout = v; break;
     case M17L_SET_T_FINALS: s->auto_final = v != 0; break;

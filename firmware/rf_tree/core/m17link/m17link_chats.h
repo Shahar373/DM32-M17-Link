@@ -986,7 +986,7 @@ const ui_scr_def_t m17a_minfo_screen = {
 };
 
 // ---- message actions ----
-enum { MA_REPLY, MA_QUICK, MA_INFO, MA_RESEND, MA_FAV, MA_READ, MA_SAVEQ, MA_CHAT, MA_DELETE, MA_N };
+enum { MA_REPLY, MA_QUICK, MA_INFO, MA_RESEND, MA_STOP, MA_FAV, MA_READ, MA_SAVEQ, MA_CHAT, MA_DELETE, MA_N };
 static uint8_t ma_list[MA_N], ma_n;
 
 static uint16_t ma_count(void)
@@ -1006,6 +1006,11 @@ static uint16_t ma_count(void)
 		m17l_ds_info_t d = v2_ds(m, true);
 		if (d.state == M17L_DS_FAILED || d.state == M17L_DS_UNCERTAIN)
 			ma_list[ma_n++] = MA_RESEND;
+#if M17L_REL_POLICY
+		if (!M17L_IS_HD(m->via) && m->via != M17L_VIA_VOICE && m->stale == 0 &&
+		    (m->state == M17L_MSG_SENDING || m->state == M17L_MSG_QUEUED || m->state == M17L_MSG_AWAITING))
+			ma_list[ma_n++] = MA_STOP;
+#endif
 	}
 	ma_list[ma_n++] = MA_FAV;
 	if (!out)
@@ -1031,6 +1036,9 @@ static void ma_item(uint16_t i, ui_item_t *it)
 	case MA_QUICK: str_copy(it->label, sizeof it->label, TR(M17A_ROW_REPLY_QUICK, "Quick reply")); break;
 	case MA_INFO: str_copy(it->label, sizeof it->label, TR(M17A_MA_INFO, "Message information")); break;
 	case MA_RESEND: str_copy(it->label, sizeof it->label, TR(M17A_ROW_RESEND, "Send again")); break;
+#if M17L_REL_POLICY
+	case MA_STOP: str_copy(it->label, sizeof it->label, TR(M17HF_ROW_CANCEL, "Stop sending")); break;
+#endif
 	case MA_FAV:
 		str_copy(it->label, sizeof it->label, m17l_conv_fav_msg(&cs, m->local) ?
 			TR(M17A_MA_UNFAV, "Remove from favorites") : TR(M17A_MA_FAV, "Add to favorites"));
@@ -1075,6 +1083,12 @@ static void ma_select(uint16_t i, bool hold)
 			TR(M17A_TOAST_NO_RESEND, "Not now: it is under way or delivered"));
 		ui_pop();
 		return;
+#if M17L_REL_POLICY
+	case MA_STOP:
+		m17l_rf_msg_stop(m->local, M17L_WHY_STOPPED);
+		ui_pop();
+		return;
+#endif
 	case MA_FAV: {
 		bool on = !m17l_conv_fav_msg(&cs, m->local);
 		if (!m17l_conv_set_fav_msg(&cs, m->local, on))

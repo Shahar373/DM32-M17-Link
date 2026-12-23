@@ -79,6 +79,8 @@ bool m17hs_codec_set(uint8_t codec)
 
 uint8_t m17hs_send(uint8_t kind, bool ask, uint64_t *to) { return (uint8_t)m17l_rf_hd_report(kind, ask, to); }
 void m17hs_send_cancel(void) { m17hd_link_cancel(); }
+bool m17hs_receipts(void) { return m17l_rf_hd_receipts(); }
+void m17hs_receipts_set(bool on) { m17l_rf_hd_receipts_set(on); }
 
 void m17hs_apl(m17hs_apl_t *out)
 {
