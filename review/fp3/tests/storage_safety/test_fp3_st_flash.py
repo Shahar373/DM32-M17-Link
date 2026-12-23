@@ -74,6 +74,28 @@ def test_a_worn_sector_does_not_block_the_others(power):
     assert "8 saved" in ok(power("worn"))
 
 
+def test_another_firmware_s_data_is_left_alone_and_nothing_is_saved(power):
+    """Radio B: a first start where the maker's data lies in RadioFoundry's areas. The foreign region guard: defaults, nothing written,
+    until the owner claims the region over the debug link. Settings and TX inhibit are then lost at every restart (KIT-05)."""
+    assert ok(power("foreign")).count("flash unchanged 1") == 4
+
+
+@pytest.fixture(scope="module")
+def rx_only(tree, tmp_path_factory):
+    """the storage code of the receive-only image: STORAGE_CHECKED is off without CONFIG_M17LINK_HD_TX (a host build turns it on)"""
+    p = tree("fulldx") / "firmware/_work/pr"
+    if not (p / "core/storage/storage.c").exists():
+        pytest.skip(f"{p}: no RadioFoundry tree with the overlays applied")
+    exe = build.build(p, HERE / "power.c", tmp_path_factory.mktemp("rxonly"), ["-DSTORAGE_CHECKED=0"])
+    return lambda *a: subprocess.run([str(exe), *map(str, a)], capture_output=True, text=True, timeout=120)
+
+
+@pytest.mark.finding("FW-11")
+@pytest.mark.parametrize("mode", ["stale1", "stale", "sector"])
+def test_the_receive_only_image_has_the_storage_repairs_too(rx_only, mode):
+    ok(rx_only(mode))
+
+
 def test_a_stored_record_never_makes_the_radio_send(fw, tmp_path):
     exe = build.build_fuzz(fw, HERE / "fuzz.c", tmp_path)
     for seed in (1, 2, 3):

@@ -5,6 +5,6 @@ data    feature/hd-data-prototype                   781f17c9566fba54f19bcb6839e6
 modem   fix/soft-modem-sync-saturation              f3e449e1b61ad4827d8af1adf6b6f2c5a2f400d6
 res     claude/focused-gauss-t9loxu                 1333b33339035543697c667c50278149bd23b748
 hdlab   integration/fp3-hd-lab                      36e44c3a6802c56bc1f2f5c2bd398425e9a44150
-fulldx  integration/fp3-full-duplex-features        0ba656008e9afa424c0648b2565cc780dcfacdc4
-gw      integration/fp3-gateway                      699900170b754ffcd172631d36b9fa2b49f03082
-kit     release/fp3-rc1-preparation                 8da6050e73d78cbf5b54841d11b943f4074e0543
+fulldx  integration/field-preview-3                 a04250e8882b60d250f6bab55ea0c231d0c8fb86
+gw      integration/field-preview-3                 a04250e8882b60d250f6bab55ea0c231d0c8fb86
+kit     release/fp3-rc1-preparation                 e0b309dce8652edf2c923110fbfd6a871c43a776

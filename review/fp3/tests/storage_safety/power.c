@@ -464,6 +464,26 @@ static void m_worn(void)
 	nor_worn = 1;
 }
 
+// ---- a first start on a radio whose data flash above 0x700000 holds somebody else's data (factory firmware: radio B) ----
+static void m_foreign(void)
+{
+	static const char *what[] = { "random", "zeroes", "text", "one sector in three" };
+	for (unsigned k = 0; k < 4; k++) {
+		nor_create();
+		for (uint32_t a = FLOOR; a < NOR_SIZE; a++)
+			nor[a] = k == 0 ? (uint8_t)rnd() : k == 1 ? 0 : k == 2 ? (uint8_t)(a % 64 < 32 ? 'A' + a % 26 : a >> 12)
+				: (a / NOR_SEC % 3 == 0 ? (uint8_t)rnd() : 0xFF);
+		nor_keep();
+		boot();
+		snprintf(where, sizeof where, "foreign %s", what[k]);
+		bool ready = storage_ready(), saved = set_save(7), pref = pref_put(2);
+		put(3, "NEW", RADIO_MODE_FM);
+		bool same = memcmp(nor + FLOOR, nor_snap + FLOOR, NOR_SIZE - FLOOR) == 0;
+		printf("foreign %s: ready %d, settings saved %d, preference saved %d, flash unchanged %d\n", what[k], ready, saved, pref, same);
+		CHECK(!ready && !saved && !pref && same);
+	}
+}
+
 // ---- factory reset, as ui_svc_storage.c factory_reset_job does it ----
 #if CONFIG_M17LINK_HD_TX
 bool m17link_prefs_forget(void);
@@ -610,6 +630,7 @@ int main(int argc, char **argv)
 	else if (!strcmp(m, "stale")) m_stale(false);
 	else if (!strcmp(m, "stale1")) m_stale(true);
 	else if (!strcmp(m, "worn")) m_worn();
+	else if (!strcmp(m, "foreign")) m_foreign();
 	else if (!strcmp(m, "reset")) m_reset();
 	else if (!strcmp(m, "cps")) m_cps();
 	else if (!strcmp(m, "cold")) m_cold();
