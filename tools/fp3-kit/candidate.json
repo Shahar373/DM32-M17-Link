@@ -1,0 +1,28 @@
+{
+ "_comment": "The FP3 RC1 firmware candidate. PENDING: nothing can be packed as a candidate. make_fp3_kit.py reads this file; docs/fp3-kit/PACKAGING.md explains each field. Never enter an older image here.",
+ "state": "PENDING",
+ "source_branch": null,
+ "source_commit": null,
+ "profile": null,
+ "image_sha256": null,
+ "image_bytes": null,
+ "must_contain": {
+  "fp21": "7261563899cfa083bc20056a97940a7654f9b032",
+  "hd_lab": "36e44c3",
+  "gateway": null
+ },
+ "must_contain_notes": {
+  "hd_lab": "integration/fp3-hd-lab as seen on 2026-12-23; replace by its final commit",
+  "gateway": "integration/fp3-gateway did not exist on the remote on 2026-12-23"
+ },
+ "install_on_stock": ["dm32-nrf-049"],
+ "verification": {
+  "reproducible_build": {"result": null, "evidence": null},
+  "combined_regression_tests": {"result": null, "evidence": null},
+  "hd_and_standard_m17_tests": {"result": null, "evidence": null},
+  "gateway_with_this_firmware_simulated": {"result": null, "evidence": null},
+  "kit_simulation_with_this_image": {"result": null, "evidence": null},
+  "licence_decision_recorded": {"result": null, "evidence": null}
+ },
+ "approved_by_operator": null
+}

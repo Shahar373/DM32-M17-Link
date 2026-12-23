@@ -1,0 +1,29 @@
+{
+ "about": "SHA-256 (LF line ends) of the FP2 and FP2.1 kits at integration/field-preview-2.1 7261563. Compared by test_packer.py",
+ "files": {
+  "docs/field-preview-2/ACCEPTANCE_HE.md": "906e43403f24ac8c29e6ac8e7a489611f22fbad54cc19838bde5667fd6217cc0",
+  "docs/field-preview-2/INSTALL_HE.md": "9f603786112c273cdb63b9aa930cfe07e92d3e6d0e26c56d31fd0aff00c224df",
+  "docs/field-preview-2/KNOWN_ISSUES.md": "385d48e5a24edec4e7b956bf1d69b42c7449be24c676628d3ceca041388e6547",
+  "docs/field-preview-2/README.md": "6ff736e41d3e2f1ae32c609d85ff05f3c0f3486ff5b73f9fe8716f4c9d580a81",
+  "docs/field-preview-2/RELEASE_NOTES_HE.md": "aec40d8818b85a5c5c70c61e26b22d55bf97988d99f40b2eb7348a7085341daa",
+  "docs/field-preview-2/ROLLBACK_HE.md": "b50bfb8de64d1b50141662e3bc3321bfae198fa6b30d576b71d3df419a17c2c7",
+  "tools/fp2/kit/1_VERIFY_KIT.bat": "36f618b791f14d400a034eaa44d9ca29693f1bb80739f4554e54062e7db46ec2",
+  "tools/fp2/kit/2_CHECK_APP.bat": "6c975817577c3e569dabe238909223f12ae3a7714357585fbe7b9bd20037c445",
+  "tools/fp2/kit/3_MERGE_CODEC.bat": "29c5c24ad68d4b2dee32a2eeeed3e9112c105dd69d75b07b01b60087c6805cac",
+  "tools/fp2/kit/4_CHECK_MERGED.bat": "98c050e9f755ef9d9b9c75303cabbc108868279f5a46125bac466eaa39a468b8",
+  "tools/fp2/kit/5_CHECK_ROLLBACK.bat": "ab8762584d083b9eabd134950b017b18c9baa31d5bc783222e6522c13cf8f9eb",
+  "tools/fp2/kit/6_REHEARSE.bat": "d9146ad66d91e50dfa5818b6c941c7440ff7fa97f820432b39dc47d41bac06ef",
+  "tools/fp2/kit/7_READY.bat": "46f46a583ef2633371e47e1e47d533345aa169cc560f1acffce5d6f874f88fa7",
+  "tools/fp2/kit/8_CHECK_READBACK.bat": "e5c4b423776680926c9c33957ec5d132987b9e642f550edc716eadd3ed9ce928",
+  "tools/fp2/kit/9_CHECK_RESTORED.bat": "76c486643efe580264a2b19c4ebb59cf8762b1bc718e00a3b93f78b14c7c17f3",
+  "tools/fp2/kit/fp21/7A_CHECK_CONNECTED.bat": "f08d17be5f6b552b93f52c3855cb2db5b887a7c8af3b5e2873cff34bc03841eb",
+  "tools/fp2/kit/fp2_kit.py": "fd97d6d96fff261f765808a8e4cde7dba024892128903dab2c01467569d573d1",
+  "tools/fp2/make_lab_kit.py": "3d7b4a417589990ffe9f8ed20116185c6c7a1bdb847cd742ef6ac8bf45ef3f71",
+  "tools/fp21/clean_build.sh": "d41c1106047b71dd625b231928e457dfebea400cf27db35f73c32f13ea80e7e0",
+  "tools/fp21/make_kit.sh": "2cae790f096cfe75165436209d266cca526ba8af5c485cc644f2c4349753c976",
+  "docs/field-preview-2.1/INSTALL_HE.md": "bd5683c2996d9544d9b56d1a57e8a4aab1688fcae9ffdd7c68019ff828296c05",
+  "docs/field-preview-2.1/ROLLBACK_HE.md": "bd8d09df1465ad789f09f39709f01b9a74ea4d12e71fb05635be4c2a75da53d5",
+  "docs/field-preview-2.1/ACCEPTANCE_HE.md": "9d82264d3f2220a80fb40d44580ff425f5905ca6663a47a9b5e521df3ed03162",
+  "docs/field-preview-2.1/lab_kit_manifest.json": "56336749a37a52083f0f5ca17cd96db5540aa922cfa8fc2433a9e50ffa13f066"
+ }
+}

@@ -1,0 +1,319 @@
+# SPDX-License-Identifier: MIT
+"""What must stop the FP3 kit (SIMULATION, SYNTHETIC): the wrong radio, a copied backup, unknown hardware, an old image, a changed file."""
+import json
+import os
+import re
+import shutil
+
+import pytest
+import simulate
+
+
+@pytest.fixture(scope="module")
+def base(kit_zip, rf, tmp_path_factory):
+    """both radios identified and prepared; A holds FP2, B its stock firmware"""
+    w = simulate.World(kit_zip, tmp_path_factory.mktemp("w") / "w", rf)
+    for n in "AB":
+        for what in ("read1", "read2"):
+            assert w.read(n, what)[0] == 0
+    for cmd in ("identify", "prepare"):
+        for n in "AB":
+            rc, out = w.run(cmd, n)
+            assert rc == 0, out
+    w.put("A", w.fp2)
+    return w
+
+
+@pytest.fixture
+def w(base):
+    """the shared world; what a test changes under the radios' folders is put back"""
+    small = {p: p.read_bytes() for n in "AB" for p in base.root(n).rglob("*") if p.is_file() and "RadioFoundry" not in str(p) and p.stat().st_size <= 1 << 20}
+    dirs = {n: {p for p in base.root(n).rglob("*") if "RadioFoundry" not in str(p)} for n in "AB"}
+    big = {p: p.stat().st_mtime_ns for n in "AB" for p in base.root(n).rglob("q128.bin")}
+    yield base
+    for n in "AB":
+        for p in sorted(set(base.root(n).rglob("*")) - dirs[n], reverse=True):
+            if "RadioFoundry" not in str(p):
+                p.unlink() if p.is_file() else p.rmdir()
+    for p, b in small.items():
+        if not p.is_file() or p.read_bytes() != b:
+            p.write_bytes(b)
+    assert all(p.stat().st_mtime_ns == t for p, t in big.items()), "a test must not change the large files"
+
+
+def fails(res, text):
+    rc, out = res
+    assert rc != 0 and text in out, out
+    assert "--write-app" not in out, "no install command after a refusal"
+    return out
+
+
+def test_wrong_radio_on_the_cable(w):
+    for m in ("progmem", "q128"):           # radio A is on the cable, B is named
+        w.flash("B", m).rename(w.flash("B", m).with_suffix(".aside"))
+        os.link(w.flash("A", m), w.flash("B", m))
+    try:
+        assert w.read("B", "now")[0] == 0
+    finally:
+        for m in ("progmem", "q128"):
+            w.flash("B", m).unlink()
+            w.flash("B", m).with_suffix(".aside").rename(w.flash("B", m))
+    fails(w.run("connected", "B"), "it is radio A: take it off the cable")
+
+
+def test_radio_a_connected_holds_fp2(w):
+    assert w.read("A", "now")[0] == 0
+    rc, out = w.run("connected", "A")
+    assert rc == 0 and "the radio holds FP2, commit 4720bd3" in out and "SIMULATION PASS" in out and "--write-app" not in out, out
+
+
+def test_fp2_file_that_is_not_the_radios(w):
+    p = w.root("A") / "m17link/M17Link-FP2_codec.bin"
+    p.write_bytes(p.read_bytes()[:-1] + b"\x55")
+    assert w.read("A", "now")[0] == 0
+    fails(w.run("connected", "A"), "NO-GO")
+    fails(w.run("ready", "A"), "protected files changed or missing: m17link/M17Link-FP2_codec.bin")
+
+
+def test_unknown_content_and_changed_bootloader(w):
+    p = w.flash("B")
+    good = p.read_bytes()
+    p.write_bytes(good[:0x30000] + bytes(4096) + good[0x31000:])
+    assert w.read("B", "now")[0] == 0
+    fails(w.run("connected", "B"), "something this kit does not know")
+    shutil.rmtree(w.root("B") / "fp3/reads")
+    p.write_bytes(bytes([good[0] ^ 1]) + good[1:])
+    assert w.read("B", "now")[0] == 0
+    fails(w.run("connected", "B"), "[FAIL] the whole program flash was read, and the bootloader")
+
+
+def test_other_chip_and_old_read(w):
+    c = w.root("B") / "on_cable/chips.json"
+    c.write_text(json.dumps({"progmem": "c84014", "q128": "684018"}))
+    assert w.read("B", "now")[0] == 0
+    fails(w.run("connected", "B"), "[FAIL] the same flash chips")
+    rec = next((w.root("B") / "fp3/reads").glob("now-*/read.json"))
+    d = json.loads(rec.read_text(encoding="utf-8"))
+    rec.write_text(json.dumps(dict(d, finished="2026-01-01T00:00:00.000000Z")), encoding="utf-8")
+    fails(w.run("connected", "B"), "[FAIL] it is less than 12 hours old")
+
+
+def test_a_backup_of_the_other_radio(w, tmp_path):
+    fake = tmp_path / "dm32-b"              # radio A's backup copied and called B's
+    fake.mkdir()
+    shutil.copytree(w.root("A") / "backup", fake / "backup")
+    shutil.copy(w.root("A") / "SIMULATED_RADIO.txt", fake)
+    fails(w.run("identify", "B", "--root", fake), "[FAIL] the calibration differs from radio A's backup")
+    fails(w.run("identify", "B", "--root", w.root("A")), "two separate folders")
+    fails(w.run("identify", "B", "--other-root", tmp_path / "none"), "cannot be ruled out")
+    # B's record keeps another backup out, even when radio A's is not at hand to compare with
+    shutil.copytree(w.root("B") / "fp3", fake / "fp3")
+    fails(w.run("prepare", "B", "--root", fake), "FAIL")
+
+
+def _backup(w, t, q=None, pm=None, chip=None, only=None):
+    d = t / "dm32-b"
+    shutil.copytree(w.root("B") / "backup", d / "backup")
+    (d / "backup/SHA256SUMS.txt").unlink()
+    (d / "backup/cal_page.bin").unlink()
+    shutil.copy(w.root("B") / "SIMULATED_RADIO.txt", d)
+    for r in ("read1", "read2"):
+        for name, f in (("q128", q), ("progmem", pm)):
+            if f and only in (None, r):
+                p = d / "backup" / r / (name + ".bin")
+                b = bytearray(p.read_bytes())
+                f(b)
+                p.write_bytes(b)
+        if chip:
+            p = d / "backup" / r / "read.json"
+            p.write_text(p.read_text(encoding="utf-8").replace("JEDEC 852018", "JEDEC " + chip), encoding="utf-8")
+    return d
+
+
+def two_pages(b):
+    b[0x5000:0x6000] = b[0xB3000:0xB4000]
+
+
+def no_page(b):
+    b[0xB3FFF] = 0xFF
+
+
+def bad_header(b):
+    b[0xB3000] ^= 1
+
+
+def mirrored(b):
+    b[len(b) // 2:] = b[:len(b) // 2]
+
+
+def one_byte(b):
+    b[0x20000] ^= 1
+
+
+def not_stock(b):
+    b[0xC000:0xC004] = bytes.fromhex("80c02070")
+
+
+def other_codec(b):
+    b[0xC7914 + 5000] ^= 1
+
+
+@pytest.mark.parametrize("kw,text", [
+    ({"q": one_byte, "only": "read2"}, "[FAIL] data flash: two reads"), ({"pm": one_byte, "only": "read2"}, "[FAIL] program flash: two reads"),
+    ({"q": mirrored}, "[FAIL] data flash: not blank"), ({"q": two_pages}, "[FAIL] exactly one calibration page: 0x005000, 0x0B3000"),
+    ({"q": no_page}, "none found"), ({"q": bad_header}, "[FAIL] calibration page at 0x0B3000"), ({"chip": "0b4018"}, "[FAIL] data flash chip 0b4018"),
+    ({"pm": not_stock}, "not the maker's firmware"), ({"pm": other_codec}, "stock codec NOT recognised")])
+def test_a_backup_that_cannot_be_trusted(w, tmp_path, kw, text):
+    d = _backup(w, tmp_path, **kw)
+    fails(w.run("identify", "B", "--root", d), text)
+    assert not (d / "fp3/device.json").exists(), "nothing is recorded for a radio that was not identified"
+
+
+def test_one_read_copied_is_not_two(w, tmp_path):
+    d = _backup(w, tmp_path)
+    shutil.copy(d / "backup/read1/read.json", d / "backup/read2/read.json")
+    fails(w.run("identify", "B", "--root", d), "[FAIL] read2 was started after read1 had ended")
+    (d / "backup/read2/read.json").unlink()
+    fails(w.run("identify", "B", "--root", d), "a copied file is not a second read")
+
+
+def test_changed_backup_after_identification(w):
+    s = w.root("B") / "backup/SHA256SUMS.txt"
+    s.write_text(s.read_text().replace("  read2/progmem.bin", "  x"))
+    fails(w.run("ready", "B"), "SHA256SUMS.txt does not match: read2/progmem.bin")
+
+
+def test_the_codec_must_be_this_radios(w):
+    m = w.merged("B")
+    b = m.read_bytes()
+    m.write_bytes(b[:-1] + bytes([b[-1] ^ 1]))
+    fails(w.run("ready", "B"), "[FAIL] the codec is radio B's own")
+    m.write_bytes(b)
+    j = m.with_name(m.name + ".json")
+    j.write_text(json.dumps(dict(json.loads(j.read_text(encoding="utf-8")), radio="A")), encoding="utf-8")
+    fails(w.run("ready", "B"), "[FAIL] the merged image was made for radio B")
+
+
+def test_readback_finds_one_wrong_byte(w):
+    assert w.read("B", "now")[0] == 0
+    w.put("B", w.merged("B").read_bytes())
+    p = w.flash("B")
+    b = bytearray(p.read_bytes())
+    b[0xFFFFF] ^= 1                         # after the image, where the older check only reported
+    p.write_bytes(b)
+    assert w.read("B", "after")[0] == 0
+    fails(w.run("readback", "B"), "1 sectors differ, the first at 0x0FF000")
+    fails(w.run("restored", "B"), "no finished 'restored' read")
+
+
+def test_readback_needs_a_read_from_after_the_install(w):
+    assert w.read("B", "after")[0] == 0
+    assert w.read("B", "now")[0] == 0
+    fails(w.run("readback", "B"), "[FAIL] it was made after the 'now' read")
+
+
+def test_nothing_is_overwritten(w):
+    fails(w.read("B", "read1"), "nothing is overwritten")
+    before = w.merged("B").read_bytes()
+    assert w.run("prepare", "B")[0] == 0 and w.merged("B").read_bytes() == before
+
+
+def test_read_is_read_only_and_confirmed(w):
+    rc, out = w.run("read", "B", "--what", "now", "--port", "COM9")
+    assert rc == 0 and "Nothing was started" in out
+    cmd = next(x for x in out.splitlines() if "stubtool.py" in x)
+    assert set(re.findall(r"--[a-z0-9-]+", cmd)) == {"--board", "--slow-cable", "--probe", "--progmem", "--q128", "--q128-range"}
+    fails(w.run("read", "B", "--what", "now", "--port", "COM9", "--run", stdin="READ A\n"), "not confirmed")
+    fails(w.run("read", "B", "--what", "now", "--port", "COM9 --write-app x"), "must look like COM4")
+    t = w.root("B") / "RadioFoundry/stub/stubtool.py"
+    good = t.read_bytes()
+    try:
+        t.write_bytes(b"raise SystemExit('must not run')\n")
+        out = fails(w.read("B", "now"), "not the tool that this kit was checked with")
+        assert "must not run" not in out
+    finally:
+        t.write_bytes(good)
+
+
+def test_classify(w, tmp_path):
+    app = next(w.kit.glob("*APP-ONLY.bin"))
+    cases = {app: "APPLICATION-ONLY IMAGE: FP3-FIXTURE", w.merged("A"): "MERGED IMAGE: FP3-FIXTURE", w.root("A") / "m17link/M17Link-FP2_codec.bin": "MERGED IMAGE: FP2,",
+             w.flash("A"): "PROGRAM-FLASH READ: of a radio with a RadioFoundry image", w.flash("B", "q128"): "DATA-FLASH READ: calibration page at 0x0B3000",
+             w.root("A") / "backup/cal_page.bin": "CALIBRATION PAGE", w.root("A") / "stock/DM32_NRF_049_20251017.bin": "STOCK FILE", w.root("A") / "fw/app_from_dump.bin": "STOCK APPLICATION AREA"}
+    for p, text in cases.items():
+        rc, out = w.run("classify", None, "--file", p)
+        assert rc == 0 and text in out, out
+    bad = tmp_path / "m.bin"
+    b = w.merged("A").read_bytes()
+    bad.write_bytes(b[:0xDC000 + 300] + b"\0" + b[0xDC000 + 301:])
+    assert "codec slot is DAMAGED" in w.run("classify", None, "--file", bad)[1]
+
+
+def test_a_changed_kit_file_stops_everything(w):
+    p = w.kit / "INSTALL_HE.md"
+    good = p.read_bytes()
+    try:
+        p.write_bytes(good + b"x")
+        fails(w.run("verify"), "KIT FAIL")
+        fails(w.run("ready", "B"), "failed its own integrity check")
+    finally:
+        p.write_bytes(good)
+
+
+def test_what_only_an_approved_candidate_may_do(w):
+    """The mark of the made-up radio is taken away: these files then stand for a real radio's (still no port, still SYNTHETIC)."""
+    assert w.read("B", "now")[0] == 0
+    mark, man_p = w.root("B") / "SIMULATED_RADIO.txt", w.kit / "BUILD_MANIFEST.json"
+    good, dev = man_p.read_text(encoding="utf-8"), w.root("B") / "fp3/device.json"
+    mark.unlink()
+    merged = w.merged("B")
+    try:
+        # a fixture: every check passes, and still no GO, no command and no merged image
+        out = fails(w.run("connected", "B"), "NOT INSTALLATION-READY - every file check passed, but this kit holds a FIXTURE")
+        assert not [x for x in out.splitlines() if x.startswith("[FAIL]")], out
+        merged.unlink()
+        fails(w.run("prepare", "B"), "no merged image was made")
+        assert not merged.exists()
+    except BaseException:
+        mark.write_text("SIMULATED\n")
+        raise
+    m = json.loads(good)
+    ok = {"reproducible_build": {"result": "PASS", "evidence": "x"}}
+
+    def as_(state, verification):
+        m["label"], m["release"]["candidate"] = "PRIVATE", {"state": state, "verification": verification}
+        man_p.write_text(json.dumps(m), encoding="utf-8")
+        w.seal()
+    try:
+        for state, ver in (("UNVERIFIED", ok), ("APPROVED", {}), ("APPROVED", {"a": {"result": None}})):
+            as_(state, ver)
+            fails(w.run("prepare", "B"), "UNVERIFIED")
+        as_("APPROVED", ok)
+        rc, out = w.run("prepare", "B")
+        assert rc == 0 and "RESULT: PREPARED" in out, out
+        rc, out = w.run("connected", "B", "--port", "COM4")
+        assert rc == 0 and "CONNECTED GO - radio B" in out, out
+        cmd = [x for x in out.splitlines() if "--write-app" in x]
+        assert len(cmd) == 1 and "COM4 --board dm32 --slow-cable --baud off" in cmd[0] and "MERGED-RADIO-B.bin" in cmd[0] and "--force" not in cmd[0]
+        assert dev.exists()
+    finally:
+        man_p.write_text(good, encoding="utf-8")
+        w.seal()
+
+
+def test_the_real_tool_refuses_the_fixture(w, rf, monkeypatch):
+    """Outside the simulation the made-up image cannot be written, whatever anybody types: it carries no radio's name."""
+    import importlib.util
+    import subprocess
+    import sys
+    p = w.root("B") / "RadioFoundry/stub/real_stubtool.py"
+    p.write_bytes(subprocess.run(["git", "-C", str(rf), "show", "a8941a69a2bf0f6846bae4a0739b6e55ff9772f4:stub/stubtool.py"], capture_output=True, check=True).stdout)
+    try:
+        monkeypatch.syspath_prepend(str(p.parent))
+        spec = importlib.util.spec_from_file_location("real_stubtool", p)
+        t = sys.modules["real_stubtool"] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(t)
+        for f in (next(w.kit.glob("*APP-ONLY.bin")), w.merged("B")):
+            assert "for another radio" in t.image_board_check(f.read_bytes(), "dm32")
+    finally:
+        p.unlink()
