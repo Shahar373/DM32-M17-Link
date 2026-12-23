@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: MIT
+# HD DATA prototype (docs/hd-data/README.md). HOST / SIMULATION only: nothing here transmits or flashes. A file of its own keeps ci.yml untouched.
+name: hddata
+on:
+  push:
+    paths:
+      - "hddata/**"
+      - "tests/hddata/**"
+      - "tests/integration/test_hddata_studio.py"
+      - "studio/m17link_studio/hddata_view.py"
+      - "gateway/vgw/m17link_vgw/core/hddata.py"
+      - "gateway/tests/integration/test_api_hddata.py"
+      - "docs/hd-data/**"
+      - "research/m17link-hd-voice-data/**"
+      - "firmware/scripts/build_profiles.sh"
+      - ".github/workflows/hddata-ci.yml"
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: hddata-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: System packages
+        run: |
+          for i in 1 2 3; do sudo apt-get update -q && break; sleep 10; done
+          sudo apt-get install -y -q --no-install-recommends libopus0 gcc cmake libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1
+      - name: Python packages
+        run: |
+          pip install -e host/sdk/python
+          pip install -r gateway/vgw/requirements.txt numpy scipy pytest pytest-asyncio httpx PySide6
+          pip install --no-deps -e gateway -e station_map -e gateway/vgw
+      - name: Native core library
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+      - name: Transport, golden vectors, handheld code (IMBE tests are skipped, its library is not fetched here)
+        run: python -m pytest -q -rs -p no:cacheprovider tests/hddata
+      - name: Studio tab
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest -q -rs -p no:cacheprovider tests/integration/test_hddata_studio.py
+      - name: Gateway API
+        working-directory: gateway
+        env:
+          PYTHONPATH: vgw
+        run: python -m pytest -q -rs -p no:cacheprovider tests/integration/test_api_hddata.py

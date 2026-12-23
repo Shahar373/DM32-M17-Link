@@ -1,5 +1,9 @@
 # Vehicle gateway changelog
 
+## HD DATA prototype (unreleased, branch `feature/hd-data-prototype`; SIMULATION)
+
+- `/api/v1/hddata`: reliable text, position, telemetry, file and voice transfers over a simulated link. Off by default (`[hddata]`), refused on every physical backend, own database file. No web page yet.
+
 ## FP2.1 (unreleased, branch `integration/field-preview-2.1`; SIMULATION)
 
 - Control center web application, DM32 readiness (preflight, reconnect, user units), `GET /api/v1/readiness` on the dashboard.
