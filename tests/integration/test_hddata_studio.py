@@ -120,3 +120,62 @@ def test_the_tab_is_in_the_main_window(app):
         assert "HD DATA (simulation)" in [t.tabText(k) for k in range(t.count())]
     finally:
         w.close()
+
+
+def test_hebrew(app, view):
+    v = view
+    v.set_language("he")
+    v.toggle()
+    v.link.setCurrentIndex(v.link.findData(None))
+    v.text.setText("Hello מהשטח")
+    v.send_text()
+    assert pump(app, lambda: cell(v.table, 0, 3) == "לא ידוע"), [cell(v.table, 0, i) for i in range(8)]
+    assert "ייתכן שהגיע" in cell(v.table, 0, 7) and "Hello מהשטח" in cell(v.table, 0, 1)
+    v.link.setCurrentIndex(v.link.findData("strong"))
+    v.table.selectRow(0)
+    v.actions["send_again"].click()
+    assert pump(app, lambda: cell(v.table, 1, 3) == "נמסר")
+    assert "סימולציה" in v.banner.text() and v.start_btn.text() == "עצירת סימולציה" and v.sendbox.title() == "שליחה"
+    shown = [w.text() for w in v.findChildren(QtWidgets.QLabel) + v.findChildren(QtWidgets.QPushButton)] + [v.table.horizontalHeaderItem(i).text() for i in range(1, 8)]
+    assert not [x for x in shown if x.strip() and not any("\u05d0" <= c <= "\u05ea" for c in x)], shown      # nothing was left in English
+    v.set_language("en")
+    assert cell(v.table, 1, 3) == "DELIVERED" and v.start_btn.text() == "Stop simulation"
+
+
+def test_the_ends_of_a_transfer_differ(app, view):
+    v = view
+    v.toggle()
+    v.session.set_link("refusing")
+    v.text.setText("no")
+    v.send_text()
+    assert pump(app, lambda: cell(v.table, 0, 3) == "FAILED") and "Solve the reason" in cell(v.table, 0, 7) and "not_accepted" in cell(v.table, 0, 7)
+    assert len({HV.COLOUR[s] for s in ("DELIVERED", "INTERRUPTED", "REJECTED", "UNKNOWN")}) == 4
+
+
+def test_receive_only(app, view, tmp_path):
+    """The Gateway's receive class over a simulated radio that has no transmitter."""
+    from m17link_hd import voice
+    v = view
+    v.mode.setCurrentIndex(v.mode.findData("rx"))
+    v.toggle()
+    assert v.session.receive_only and not v.sendbox.isEnabled() and "RECEIVE ONLY" in v.banner.text()
+    assert pump(app, lambda: v.state.text() == "Listening")
+    for i, (kind, want) in enumerate((("text", "שלום"), ("position", "32.08530, 34.78180"), ("telemetry", "76 %"), ("file", "example-simulation.txt"))):
+        v.partner_sends(kind)
+        assert pump(app, lambda: want in cell(v.inbox, i, 3)), (kind, v.info.text(), cell(v.inbox, i, 3))
+        assert cell(v.inbox, i, 4) == "not sent"
+    v.text.setText("x")
+    v.send_text()
+    assert v.info.text() and v.table.rowCount() == 0                       # there is no way to send
+    if voice.available("imbe_4400"):
+        v.partner_sends("voice_imbe")
+        assert pump(app, lambda: v.inbox.rowCount() == 5)
+        v.inbox.selectRow(4)
+        v.play_received()
+        assert v._player is not None or "WAV" in v.info.text()
+        v.save_received(path=str(tmp_path / "v.wav"))
+        with wave.open(str(tmp_path / "v.wav")) as w:
+            assert w.getframerate() == 8000 and w.getnframes() == 19200
+    d = os.environ.get("M17LINK_SHOT_DIR")
+    if d:
+        v.grab().save(os.path.join(d, "studio_hddata_rx.png"))
