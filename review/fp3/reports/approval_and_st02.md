@@ -36,3 +36,8 @@ unless the file's application is `b880de69...`.
 transmitter nobody has approved (Radio A runs FP2 and has no HD), so the verdict stays `PARTIAL`. By the two-radio plan that means **no setting and no
 CPS write on Radio B yet**. The plan's HD parts and the HD transmit stage wait for each other: the owner has to decide which parts are enough, or
 approve a source for them.
+
+## `1d71e79`: the P3 is closed
+
+`st02.py` (SHA-256 `fd7b9eda...08aa`) refuses a merged file whose first 764,152 bytes are not `b880de69...`, asks for TX inhibit on and says to switch
+the radio off and on afterwards. 12 of 12 tests; kit revision unchanged. Use this version, not `f7185cf`.
