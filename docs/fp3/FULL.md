@@ -1,0 +1,110 @@
+<!-- SPDX-License-Identifier: MIT -->
+# FP3 full: the RC1 evaluation candidate
+
+**Never flashed, never on air. Every result is HOST, SIMULATION or BUILD.** Branch `integration/fp3-full-duplex-features`, profile **`m17link-fp3-full`**. "Full duplex" in the branch name means that
+every feature both sends and receives. The radio itself is half-duplex. IMBE's licence and patent review is open: no image may be given to anybody.
+
+| Read | For |
+|---|---|
+| [TWO_RADIO_PLAN.md](TWO_RADIO_PLAN.md) | the tests with two DM-32, each transmit stage with its own approval |
+| [HOST_CONTRACT.md](HOST_CONTRACT.md) | what a computer may expect: Gateway, Studio |
+| [HD_LAB.md](HD_LAB.md) | the receive-only checkpoint, commit `36e44c3`, and the receiver's description |
+| [RISKS.md](RISKS.md) | known issues and risks |
+
+## Two images
+
+| | `m17link-fp3-hd-lab` | `m17link-fp3-full` |
+|---|---|---|
+| Purpose | regression, recovery | RC1 evaluation |
+| Transmits | no, locked in the image | yes |
+| Flash | 737,256 B, 81.82 % | **758,156 B, 84.13 %** |
+| RAM | 173,648 B, 82.12 % | **177,080 B, 83.74 %** |
+| Limit, 85 % | 765,952 B / 179,737 B | the same, not raised |
+
+The checkpoint is the **commit** `36e44c3`. The laboratory profile built from this branch is 228 B larger, because a D1 position is now accepted over HD.
+Left in the full image: 7,796 B of flash and 2,657 B of RAM. That is little: a further feature needs a saving first. Nothing of FP2.1 was removed.
+
+## Build
+
+```sh
+firmware/scripts/fetch_radiofoundry.sh && firmware/scripts/fetch_toolchain.sh
+firmware/scripts/build_profiles.sh m17link-fp3-full          # prints the checks and the SHA-256; flashes nothing
+```
+
+The commit's time is in the image, so equal commits give equal images and different commits do not. Two clean trees in different folders gave the same file.
+The script refuses the image if the transmit guard is missing, and refuses HD transmit code in any other profile.
+
+## Features
+
+✔ = tested. **SIM** is two complete radio cores of this image in one computer process, talking to each other (`tests/fp3/test_two_radios.py`). It includes RadioFoundry's state machine, message slot, M17 engine and our
+messenger. It replaces the RF chip, the microphone and time.
+
+| Feature | Send | Receive | Evidence | Missing |
+|---|---|---|---|---|
+| M17 voice, Codec 2 3200 | ✔ | ✔ | SIM | radio |
+| M17 voice, Codec 2 1600 and data | ✔ | ✔ | SIM | radio |
+| M17 text, receipts, contacts | ✔ | ✔ | SIM, FP2.1's suites | radio |
+| GPS, D1, DT1; GWS1 (receive) | ✔ | ✔ | SIM, `gateway/tests` RC2.3 | radio |
+| **HD LIVE**, IMBE 4400, PTT, end, late entry, callsign | ✔ | ✔ | SIM, also as IQ samples | radio, listening |
+| **HD DATA** text, Hebrew and English, up to 80 bytes | ✔ | ✔ | SIM with loss | radio |
+| HD DATA position (D1) and telemetry (DT1) | ✔ | ✔ | SIM | radio |
+| HD DATA files and recorded voice | from a computer | on a computer | SIM: two computers, two radios | radio |
+| Selective repeat, confirmation, unknown result, duplicates | ✔ | ✔ | SIM | radio |
+| Raw HD frames for a computer (HDRAW) | ✔ | ✔ | SIM | radio, real cable |
+| **DATA ONLY (M17)**, the older APL transfer | from a computer | short texts, with receipts | SIM | radio |
+| Screens in Hebrew and English | | | `run-m17l-fp3full`: 17 checked scenes, 6 Hebrew | radio |
+
+![HD modes, English](img/full-menu-en.png)
+![HD modes, Hebrew](img/full-menu-he.png)
+
+## Using it
+
+**M17 menu**: M17 mode, Messages, TX inhibit, **HD modes**, **DATA ONLY (M17)**. The Gateway's address, GPS sharing and receipts are where FP2.1 has them.
+
+| Mode | PTT | Messages |
+|---|---|---|
+| Standard M17, after every start | Codec 2 3200 or 1600 | M17 |
+| HD LIVE | IMBE 4400, or Codec 2 on request | M17 |
+| HD DATA | Codec 2, or IMBE on request | M17, or HD DATA: choose it under *Deliver* when writing |
+
+- Standard M17 is received in every mode.
+- "Send my position" and "Send telemetry" go to the station chosen as Gateway and need a second press.
+- **Delivered** means that the other radio confirmed the whole message. **Not confirmed** means that it may have arrived. The radio never sends it again by itself.
+- An answer is a transmission too. It goes out only with *Send receipts* on, as in M17.
+
+## Who may cause a transmission
+
+| Cause | Rule |
+|---|---|
+| Operator's PTT, a message, a report | radio keys only. A computer's keys cannot choose a mode or send a report |
+| HD DATA repeats | only after the other station named the missing parts; at most 120 s |
+| A question after silence | after 3 s, then 4.5 s and so on; a few, then "not confirmed" |
+| An answer to an HD DATA message | receipts on; dropped if the channel stays busy for 2.5 s |
+| A computer's burst | the operator's **existing** remote permission, HD DATA mode, and all checks below |
+| Start, reconnect, mode change, setting, restart | **never** |
+
+Everything goes through M17's own engine and message slot. So these hold for HD as for M17: TX inhibit, receive-only channels, band limits, busy channel, time-out timer, battery and temperature.
+
+**One existing behaviour to know:** switching TX inhibit on while the PTT is held does not cut that call. It blocks the next one. FP2.1 does the same. A computer's burst is stopped at once.
+
+## Not complete
+
+| What | Why | Proposal |
+|---|---|---|
+| Nothing is verified on hardware | not authorised yet | [plan](TWO_RADIO_PLAN.md) |
+| Files and recorded voice on the handheld alone | no storage or memory for them | stays with the computer |
+| HD text over 80 bytes from the keypad | the messenger's limit | send as M17, which splits it |
+| The handheld does not send DATA ONLY | never existed in firmware; HD DATA does this better | none |
+| The handheld reads DATA ONLY packets, not its stream form | streams were always for a computer | none |
+| HD LIVE over the serial cable | the radio offers no such path | SDR receiver on the Gateway side |
+| Automatic reports use standard M17 | an automatic HD DATA report would start answers | owner decides |
+| Telemetry is shown from the chosen station only | as in FP2.1. The sender still sees "delivered" | documented |
+| HD has no encryption and no proof of the sender | as M17 text | do not act on a received object |
+| IMBE in anything given away | licence review open | owner |
+
+## Time and stacks
+
+Every task fits. Free bytes, worst case, static analysis: ui 636, radio 712, audio 1,620, host 1,252, dmrrf 436; the floors are in `firmware/stack_floors.json`.
+
+**No DM-32 time exists.** Estimated from instruction counts ([method](RESOURCES.md#time)): 20 ms of speech needs 2.5–3.2 ms to encode, plus the channel code. The radio measures it itself: **HD status** shows the longest encoder
+step and the number of late ones; one step of 10 ms or more counts as late. A late frame is sent as silence and never delays the end of a call.

@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
 # A later HD transmitter, in stages
 
-**A plan. No code for it exists and none is approved.** In the laboratory image the transmitter is locked, and `HOST_RADIO_TX_ENABLED` is `False` in the host code.
+**Written for the laboratory image, in which the transmitter is locked.** On 23 December 2026 the owner asked for the complete transmitter. Its code exists now, in another image: [FULL.md](FULL.md). T1 is done
+(HOST, SIMULATION, BUILD). **T2 to T6 are not approved**; the steps are in [TWO_RADIO_PLAN.md](TWO_RADIO_PLAN.md). In the host code real transmission stays off unless a program asks for it (`HOST_RADIO_TX_ENABLED = False` is the default).
 
 Rules for all stages: one stage, one approval by the owner; a stage starts only when the one before has passed with its evidence filed as HARDWARE; nothing keys without a person who asked for that
 transmission; the operator can stop it at any time.

@@ -3,6 +3,16 @@
 All notable changes. Dates are UTC. "Software" means host, simulation or synthetic data; nothing in an entry is
 hardware-validated unless it says so. There are no public releases or tags yet.
 
+## [Unreleased] — FP3 full, RC1 evaluation candidate (2026-12-23)
+
+Software only, branch `integration/fp3-full-duplex-features`. Start at [FULL](docs/fp3/FULL.md).
+
+- Firmware: profile `m17link-fp3-full` sends and receives HD LIVE (IMBE 4400) and HD DATA (text, D1 positions, telemetry, confirmations), next to everything of FP2.1.
+  DATA ONLY's receiver is back. HD uses M17's own transmit engine, so the PTT, TX inhibit, channel rules and time-out are the same. Older profiles do not change.
+- Host interface: raw HD frames can also be sent (KISS port 3, capability bit 17), after the existing permission on the radio's keys. [Contract](docs/fp3/HOST_CONTRACT.md).
+- Tests: two complete radios of this image talk to each other in one process (`tests/fp3/test_two_radios.py`).
+- Corrected: over HD a radio's own position record (D1) was refused.
+
 ## [Unreleased] — FP3 HD integration laboratory (2026-12-23)
 
 Research, software only, branch `integration/fp3-hd-lab`. Start at [HD_LAB](docs/fp3/HD_LAB.md).

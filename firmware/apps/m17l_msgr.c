@@ -102,7 +102,7 @@ void m17l_msgr_context(m17l_msgr_t *m)
             continue;
         }
 #if M17L_RELIABLE
-        if (e->state == M17L_MSG_AWAITING && e->via != M17L_VIA_HD) {      /* an HD transfer reports its own end */
+        if (e->state == M17L_MSG_AWAITING && !M17L_IS_HD(e->via)) {      /* an HD transfer reports its own end */
             e->state = M17L_MSG_UNKNOWN;    /* on air before: a late acknowledgement still counts */
             m->rel.unknown++;
         } else
@@ -554,7 +554,7 @@ void m17l_msgr_poll(m17l_msgr_t *m)
     uint32_t t = now(m);
     for (unsigned i = 0; i < m->n_sent; i++) {
         m17l_msg_t *e = &m->sent[i];
-        if (e->state == M17L_MSG_SENDING && e->via != M17L_VIA_HD &&     /* an HD transfer is bounded and always ends */
+        if (e->state == M17L_MSG_SENDING && !M17L_IS_HD(e->via) &&     /* an HD transfer is bounded and always ends */
             (uint32_t)(t - e->at_ms) >= M17L_MSGR_RESULT_WAIT_MS) {
             e->state = M17L_MSG_FAILED;
             e->why = M17L_WHY_NO_RESULT;
@@ -616,7 +616,7 @@ static bool transmit(m17l_msgr_t *m, m17l_msg_t *e)
     size_t n;
 
     e->at_ms = now(m);
-    if (!(e->flags & M17L_MSG_F_SMS) && e->via != M17L_VIA_HD && strlen(e->text) > M17L_VD_TEXT_MAX) {
+    if (!(e->flags & M17L_MSG_F_SMS) && !M17L_IS_HD(e->via) && strlen(e->text) > M17L_VD_TEXT_MAX) {
         e->state = M17L_MSG_FAILED;     /* a VD message (receipt, voice, status) holds 80 bytes: never cut silently */
         e->why = M17L_WHY_TOO_LONG;
         m->c.tx_refused++;
@@ -699,7 +699,7 @@ static uint32_t send_new(m17l_msgr_t *m, uint64_t dst, const char *utf8, bool st
                : !utf8_text_ok(utf8))
         return 0;
     /* longer than a VD message (only with a store limit above 80): standard SMS by packet, never by voice */
-    bool long_text = !status && via != M17L_VIA_HD && strlen(utf8) > M17L_VD_TEXT_MAX;
+    bool long_text = !status && !M17L_IS_HD(via) && strlen(utf8) > M17L_VD_TEXT_MAX;
     if (long_text && via != M17L_VIA_PACKET)
         return 0;
     /* a receipt was asked for, but the VD message that carries the request holds 80 bytes: never drop it silently.
@@ -723,7 +723,7 @@ static uint32_t send_new(m17l_msgr_t *m, uint64_t dst, const char *utf8, bool st
         e->flags |= M17L_MSG_F_STATUS;
     if (long_text)
         e->flags |= M17L_MSG_F_SMS | M17L_MSG_F_LONG;  /* no receipt: the VD message that asks for one is 80 bytes */
-    else if (via == M17L_VIA_HD || (m->set.ask_receipt && dst != BROADCAST))
+    else if (M17L_IS_HD(via) || (m->set.ask_receipt && dst != BROADCAST))
         e->flags |= M17L_MSG_F_ACKREQ;
     else if (!status && via == M17L_VIA_PACKET)
         e->flags |= M17L_MSG_F_SMS;     /* plain text, no receipt: standard M17 SMS, readable by any M17 radio */
@@ -752,7 +752,7 @@ m17l_route_t m17l_msgr_route(const m17l_msgr_t *m, uint64_t dst, const char *utf
     size_t n = utf8 != NULL ? strlen(utf8) : 0;
     if (n == 0 || n > M17L_MSGR_TEXT)
         return M17L_ROUTE_TOO_LONG;
-    if (n <= M17L_VD_TEXT_MAX || via == M17L_VIA_HD)
+    if (n <= M17L_VD_TEXT_MAX || M17L_IS_HD(via))
         return M17L_ROUTE_OK;
     if (via != M17L_VIA_PACKET)
         return M17L_ROUTE_LONG_NO_VOICE;
@@ -787,7 +787,7 @@ void m17l_msgr_hd_state(m17l_msgr_t *m, uint32_t token, uint8_t state, uint8_t w
 {
     for (unsigned i = 0; i < m->n_sent; i++) {
         m17l_msg_t *e = &m->sent[i];
-        if (token == 0 || e->tok != token || e->via != M17L_VIA_HD)
+        if (token == 0 || e->tok != token || !M17L_IS_HD(e->via))
             continue;
         if (state == M17L_MSG_AWAITING && e->state != M17L_MSG_SENDING)
             return;

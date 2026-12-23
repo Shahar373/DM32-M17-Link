@@ -76,6 +76,7 @@ typedef enum { M17L_VIA_PACKET = 0, M17L_VIA_VOICE = 1, M17L_VIA_HD = 2 } m17l_v
 #ifndef M17L_HD_TX
 #define M17L_HD_TX 0
 #endif
+#define M17L_IS_HD(via) (M17L_HD_TX && (via) == M17L_VIA_HD)     /* false at compile time without it: other images do not change */
 #if M17L_HD_TX
 /* The type byte that hands send_packet a whole HD DATA object (hddata/m17link_hd/objects.py) and no M17 packet. Its token's
  * end is reported by m17l_msgr_hd_state, not by m17l_msgr_tx_result */

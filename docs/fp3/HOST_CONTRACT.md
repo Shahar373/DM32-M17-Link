@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: MIT -->
 # FP3 host interface contract
 
-For the Gateway, Studio and kit sessions. **Contract revision 1, 2026-12-23.** Owner: the firmware session (`integration/fp3-full-duplex-features`).
+For the Gateway, Studio and kit sessions. **Contract revision 2, 2026-12-23.** Owner: the firmware session (`integration/fp3-full-duplex-features`).
 A change to anything on this page gets a new revision in the table at the end and is pushed before the firmware uses it.
 
-"Built" means: in the firmware image and tested on a computer. **Nothing here has run on a radio.**
+All of it is in the firmware image and tested with the real firmware code on a computer (`tests/fp3/test_two_radios.py`). **Nothing here has run on a radio.**
 
 ## The two images
 
@@ -73,10 +73,13 @@ Reasons: 0 none, 1 radio busy, 2 channel busy, 3 not armed, 4 burst damaged, 5 t
 check refused, 10 HD DATA mode is off or no M17 channel, 11 time-out timer, 12 the transmitter failed** (8–12 are new).
 
 - **Cancel:** TX_ABORT with the burst id, at any moment. Before keying nothing is sent; on air the radio stops.
-- **Same id again:** a TX_BEGIN with the id of the last ended burst is not sent. The radio repeats that burst's final TX_STATE. So a computer that repeats a request cannot cause a second transmission.
+- **Same id and same content again:** not sent. The radio repeats that burst's final TX_STATE. So a computer that repeats a request cannot cause a second transmission. The same id with other content is a new burst.
+  Start each session with a **random** id, so that a restarted program does not meet its old one.
 - **Time limit:** `valid for ms` counts from TX_BEGIN, 10 s at most. Past it: expired.
 - **Disconnect:** when the host session ends, a waiting burst is dropped and one on air is stopped (reason 8). After a reconnect the radio is disarmed, nothing continues by itself.
 - **PTT:** the operator's key wins over a waiting burst (reason 7).
+- **TX inhibit** switched on: a waiting burst is dropped and one on air is stopped (reason 9).
+- **Channel change:** a waiting burst is dropped. The radio changes the channel only after a burst that is on air, so that one ends "done".
 
 ## What does not cross this link
 
@@ -86,13 +89,25 @@ check refused, 10 HD DATA mode is off or no M17 channel, 11 time-out timer, 12 t
 | Messages of the handheld's own HD DATA | They appear in the radio's messenger. The computer still gets the raw frames of everything received |
 | Two answers to one sender | While a computer is armed and takes raw frames, **it** answers; the radio's own receiver stays silent. Otherwise the radio answers, if its operator allowed receipts |
 
+## Objects
+
+A handheld accepts text up to 80 bytes, a position and telemetry; anything else gets the answer "rejected". A position (kind 2) has 11 or 16 bytes (location versions 1 and 2) or **12: a D1 body, which is what a handheld itself
+sends**. Decode it with `objects.position_d1()`. Telemetry (kind 3) is a DT1 body.
+
+## Python
+
+`m17link_hd.rawif.RawHost` follows this page. It refuses to send through a real radio unless it is made with `radio_tx=True`, a literal that the program must take from its operator's setting; the default is `False`. `RawHost.status()`
+asks STATUS_GET. `station.Station(..., radio_tx=True)` waits for answers as long as a real radio needs.
+
 ## DATA ONLY (APL) is something else
 
-Legacy DATA ONLY is a **standard M17** stream or packet with the M17Link application layer. It uses KISS ports 0 and 2 as before, no HDRAW, and no HD mode. Do not name the two alike in a user interface: "DATA ONLY
+Legacy DATA ONLY is a **standard M17** stream or packet with the M17Link application layer. It uses KISS ports 0 and 2 as before, no HDRAW, and no HD mode. A handheld with `m17link-fp3-full`
+reads the **packet** form only (raw type 0x00) and answers with a receipt if its operator allows that. The stream form is from computer to computer. Do not name the two alike in a user interface: "DATA ONLY
 (M17)" and "HD DATA".
 
 ## Revisions
 
 | Revision | Change |
 |---|---|
+| 2 | nothing changes on the wire. Said clearly: same id *and content*; random first id; TX inhibit and channel change during a burst; D1 positions; DATA ONLY packets and streams; `radio_tx` |
 | 1 | first: bit 17, HELLO flag 8, 64 frames, STATUS_GET/STATUS, reasons 8–12, same-id rule |

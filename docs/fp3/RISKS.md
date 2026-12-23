@@ -15,6 +15,9 @@
 | K6 | Noise that looks like a header's sync word opens a raw reception with nothing readable in it | a few short messages on the serial line | the computer drops them; counted |
 | K7 | The SDR receiver does not correct the frequency by itself | both sides together may be off by about 600 Hz, 1.4 ppm at 433 MHz | calibrate, `--offset` |
 | K8 | For about 60 ms after an HD call ends, chance matches in the noise make the framer search its 192-symbol buffer again, up to 20 times in 20 ms. It is RadioFoundry's mechanism, busier with HD's extra sync words | the most expensive moment of all: 19 to 25 ms of work in one 20 ms step, **estimated**. The receive ring holds 64 ms, so one such moment fits, a longer one would not | measure in A4 and C1. If it is too much: fewer repeated searches, in the framer |
+| K9 | Full image: TX inhibit does not cut a call whose PTT is held | as in FP2.1; the next key-up is refused | release the PTT. A change is the owner's decision |
+| K10 | Full image: 7,796 B of flash and 2,657 B of RAM are left under the limits | no room for another feature | save first |
+| K11 | Full image: telemetry over HD DATA from a station that is not the chosen one is confirmed to the sender, and then not shown | the sender sees "delivered" | documented; choose the station |
 
 ## Risks
 
@@ -32,3 +35,7 @@
 | R10 | KISS port 3 and capability bit 16 are used, but nobody has allocated them | L | the owner and RadioFoundry |
 | R11 | RadioFoundry moves on and the overlays no longer apply | M | the pin in `firmware/upstream.lock`; CI applies all overlays on every run |
 | R12 | HD DATA has no protection against a forged sender or a replay, as with M17 text | M | said in the documents; nothing may act on a received object |
+| R13 | Full image: the encoder is late on the real radio while the engine asks for frames | M | [two radios](TWO_RADIO_PLAN.md) 1.2, 3.2. A late frame becomes silence |
+| R14 | Full image: the real modulator distorts HD's frames, or the emission is wider than M17's | **H** | 3.1 |
+| R15 | Full image: an unwanted transmission. The rules are tested in simulation only | M, with a high cost | stage 1, dummy load, RSP1B |
+| R16 | Full image: the time from receiving to answering is a guess of the simulation | M | 4.2 |

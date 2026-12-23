@@ -37,7 +37,7 @@ Only after H1 to H3, a legal check that the emission is allowed where it is used
 | T3 | Two radios, cabled and attenuated | same delivery states as in simulation; no false DELIVERED |
 | T4 | On air | operator's decision |
 
-`HOST_RADIO_TX_ENABLED` changes in a reviewed commit at T2, not before.
+`HOST_RADIO_TX_ENABLED` stays `False`. A program that may send says `radio_tx=True`, from its operator's setting ([contract](../fp3/HOST_CONTRACT.md)).
 
 ## Handheld without a computer
 

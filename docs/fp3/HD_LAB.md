@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
 # FP3 HD integration laboratory
 
+> The complete radio, which also transmits, is [FULL.md](FULL.md). This page describes the receive-only checkpoint, commit `36e44c3`.
+
 **Research only. Never flashed, never on air. Every result here is HOST, SIMULATION or BUILD.** Branch `integration/fp3-hd-lab`, not merged anywhere. The licence and
 patent review of IMBE is open, so no image may be given to anybody.
 
@@ -45,7 +47,7 @@ for byte** the images that FP2.1 plus the modem fix gives ([list](data/profile_i
 
 **The transmitter is locked** (`CONFIG_M17LINK_RF_LOCK`). The state machine refuses, the M17 engine refuses, the board's `tx()` is a stub that returns false, and the modem's transmit start is not
 linked. Most of the ordinary transmit code stays in the image so that its size is that of a complete radio. `build_profiles.sh` checks all of this in the linked image and refuses it
-otherwise. HD DATA cannot be switched on without the lock.
+otherwise. HD DATA cannot be switched on without either the lock or the complete transmit half (`CONFIG_M17LINK_HD_TX`).
 
 ## What the radio does
 

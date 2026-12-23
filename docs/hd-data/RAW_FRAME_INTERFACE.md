@@ -78,5 +78,5 @@ These are calculated. The DM32's serial line also carries PTT ([hardware profile
 
 ## The transmit lock
 
-`RawHost.transmit` raises `TransmitDisabled` unless the transport object **and** the radio's HELLO both say *simulated*. `HOST_RADIO_TX_ENABLED` is a constant in the source; no
-setting, environment variable or API reaches it. The package contains no serial transport at all.
+`RawHost.transmit` raises `TransmitDisabled` for a real radio unless **both** hold: the program made the host with the literal `radio_tx=True` (the default is `False`, and no environment variable changes it), and the radio's HELLO says that
+it can transmit. The radio decides last: its operator's permission, the TX inhibit and the radio's checks ([contract](../fp3/HOST_CONTRACT.md)). The package contains no serial transport.

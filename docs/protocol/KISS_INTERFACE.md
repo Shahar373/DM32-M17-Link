@@ -304,10 +304,11 @@ It says nothing about the far station, and it changes nothing on the air.
 the channel, the last received station, counters and errors. It changes nothing in the radio and a role never authorizes
 TX. Layout, rules and the capability matrix: [GATEWAY_SESSION_V1.md](GATEWAY_SESSION_V1.md).
 
-### 2.8 Raw HD frames (capability HDRAW, bit 16; FP3 laboratory only, experimental)
+### 2.8 Raw HD frames (capabilities HDRAW, bit 16, and HDRAW_TX, bit 17; FP3 images only, experimental)
 
-The research image `m17link-fp3-hd-lab` also uses **port 3** data frames, for frames that are not M17. No other profile accepts or sends them, and neither the port nor
-the bit is agreed outside this project. Format: [RAW_FRAME_INTERFACE](../hd-data/RAW_FRAME_INTERFACE.md).
+The research images `m17link-fp3-hd-lab` (receive only) and `m17link-fp3-full` also use **port 3** data frames, for frames that are not M17. No other profile accepts or sends them, and neither the port nor
+the bits are agreed outside this project. Bit 17 says that bursts can be sent; they need the same arming as ports 1 and 2.
+Rules: [HOST_CONTRACT](../fp3/HOST_CONTRACT.md). Format: [RAW_FRAME_INTERFACE](../hd-data/RAW_FRAME_INTERFACE.md).
 
 ## 3. Safety rules the TNC must enforce (firmware requirements)
 

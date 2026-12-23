@@ -91,7 +91,8 @@ core and Studio: [ARCHITECTURE](architecture/ARCHITECTURE.md) · [TX_AUTHORIZATI
 [INBOUND_POSITION](protocol/INBOUND_POSITION.md) (experimental read-only inbound position interface) · [LOCATION_V2_PROPOSAL](protocol/LOCATION_V2_PROPOSAL.md) · [SDR interface answers](post-rc1/SDR_INTERFACE_ANSWERS.md) · [APP_LAYER](protocol/APP_LAYER.md) · [SDR_DECODER](protocol/SDR_DECODER.md) · [M17_IP](protocol/M17_IP.md) ·
 [LOCATION_SCHEMA](station-map/LOCATION_SCHEMA.md)
 
-**Research and prototypes:** [FP3 HD laboratory](fp3/HD_LAB.md) (HD voice and HD DATA beside M17, receive only; SIMULATION and BUILD, never on a radio) ·
+**Research and prototypes:** [**FP3 full**](fp3/FULL.md), the RC1 evaluation candidate (sends and receives; SIMULATION and BUILD, never on a radio), its [two-radio plan](fp3/TWO_RADIO_PLAN.md) and
+[host contract](fp3/HOST_CONTRACT.md) · [FP3 HD laboratory](fp3/HD_LAB.md) (HD voice and HD DATA beside M17, receive only; SIMULATION and BUILD, never on a radio) ·
 [HD DATA](hd-data/README.md) with its Gateway page, Studio tab and receive-only mode
 
 ## Applications
