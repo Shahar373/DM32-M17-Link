@@ -13,7 +13,7 @@ import pytest
 HERE = Path(__file__).parent
 ALL = ("negotiation", "texts", "late_packet", "busy_for_long", "gateway_repeats", "radio_inhibit", "hd_to_the_gateway", "hd_cable_cut", "hd_live", "second_program",
        "hd_both_ways", "hd_late_burst", "hd_restart", "live_both_ways", "live_stops",
-       "stop_details", "stop_during_a_call", "crashed_gateway", "truth")
+       "stop_details", "stop_during_a_call", "crashed_gateway", "crashed_gateway_later", "crashed_and_restarted", "truth")
 
 
 @pytest.fixture(scope="module")
@@ -60,7 +60,6 @@ def test_texts_both_ways_once_in_every_mode_of_the_radio(go):
         assert r[m] == {"state": "ACKNOWLEDGED", "at_the_field": 1, "from_the_field": 1, "field_says": "delivered"}, m
 
 
-@pytest.mark.finding("GW-13")
 @pytest.mark.parametrize("how", ["disarm", "stopped"])
 def test_the_operator_s_stop_at_the_gateway_reaches_the_radio(go, how):
     """Disarm and inhibit (or the end of the Gateway) while the text waits in the radio for a clear channel."""
@@ -70,11 +69,10 @@ def test_the_operator_s_stop_at_the_gateway_reaches_the_radio(go, how):
     assert r[how]["sent"] == 0
 
 
-@pytest.mark.finding("INT-03")
 def test_a_text_that_never_went_out_is_not_called_transmitted(go):
     r = go("busy_for_long")
     said, _ = r["12"]["while_busy"]                      # 12 s of busy channel: the radio gave up after 5
-    assert said not in ("TRANSMITTED", "ACKNOWLEDGED") and (r["12"]["state"] == "TRANSMITTED") == (r["12"]["sent"] == 1)
+    assert said not in ("TRANSMITTED", "ACKNOWLEDGED") and (r["12"]["state"] in ("TRANSMITTED", "ACKNOWLEDGED")) == (r["12"]["sent"] == 1)
 
 
 def test_no_text_goes_out_twice_after_a_busy_channel(go):
@@ -97,7 +95,6 @@ def test_an_hd_text_to_the_gateway_s_radio_is_answered(go):
     assert (r["field_says"], r["at_the_gateway"], r["answers"]) == ("delivered", 1, 1)
 
 
-@pytest.mark.finding("INT-01")
 def test_also_while_the_gateway_may_transmit_m17(go):
     r = go("hd_to_the_gateway")["armed"]
     if r["at_the_gateway"] != 1:
@@ -115,7 +112,6 @@ def test_an_hd_live_call_holds_the_gateway_s_text_and_is_no_m17_call(go):
     assert r["during"] == 0 and r["busy"] and r["heard"] > 1000 and r["state"] == "ACKNOWLEDGED" and r["voices_after_hd"] == 0 and r["violations"] == 0
 
 
-@pytest.mark.finding("INT-02")
 def test_one_m17_call_is_one_recording(go):
     """The radio repeats the LSF to the computer with every six frames; the Gateway takes each for a new call."""
     r = go("hd_live")
@@ -128,7 +124,6 @@ def test_the_next_program_asks_the_operator_again(go):
     assert go("second_program")["get_info"] == 0
 
 
-@pytest.mark.finding("GW-13")
 def test_also_one_that_does_not_introduce_itself(go):
     """The Gateway ended in an orderly way and did not give the permission back."""
     assert go("second_program")["silent"] == 0
@@ -148,7 +143,6 @@ def test_a_cancelled_hd_burst_is_taken_back_from_the_radio(go):
     assert (r["before"], r["shown"], r["state"]) == (0, 0, "CANCELLED")
 
 
-@pytest.mark.finding("GW-13")
 @pytest.mark.parametrize("how", ["disarm", "stopped"])
 def test_the_operator_s_stop_also_ends_an_hd_burst(go, how):
     r = go("hd_late_burst")
@@ -187,7 +181,6 @@ def test_what_ends_an_hd_live_call(go, how):
 
 
 # ---- acceptance of GW-13, FW-09 and INT-03: harder than the tests that found them ----
-@pytest.mark.finding("GW-13")
 @pytest.mark.parametrize("how", ["disarm", "inhibit"])
 def test_each_stop_alone_takes_the_text_back_and_it_does_not_come_later(go, how):
     r = go("stop_details")[how]
@@ -203,30 +196,46 @@ def test_after_a_stop_the_gateway_still_hears_and_can_be_armed_again(go, how):
     assert r["hears"] and r["next"] in ("TRANSMITTED", "ACKNOWLEDGED") and r["next_shown"] == 1 and r["old_shown"] <= 1
 
 
-@pytest.mark.finding("GW-13")
 def test_disarm_with_nothing_waiting_takes_the_radio_s_permission(go):
     r = go("stop_details")
     assert r["idle_told"] and r["idle_sent"] == 0
 
 
-@pytest.mark.finding("GW-13")
-def test_disarm_while_an_hd_live_call_comes_in(go):
-    """The Gateway writes nothing to the line during such a call. The stop must not wait for its end."""
-    r = go("stop_during_a_call")
+@pytest.mark.parametrize("call", ["hd_live", "m17"])
+def test_disarm_while_a_call_comes_in(go, call):
+    """The Gateway writes nothing to the line during a call, the text waits for the end of the same call. The radio leaves it a second for the stop (contract revision 4)."""
+    r = go("stop_during_a_call")[call]
     if (r["nothing"]["before"], r["nothing"]["sent"], r["disarm"]["before"]) != (0, 1, 0):
         raise RuntimeError(f"the control failed: {r}")
     assert r["disarm"]["sent"] == 0
+
+
+@pytest.mark.parametrize("call", ["hd_live", "m17"])
+def test_until_then_the_stop_is_not_called_confirmed_and_the_radio_s_own_inhibit_works(go, call):
+    """The text that never went out is not called sent or unknown either: it is still the Gateway's (contract revision 4 says that it was not on air)."""
+    r = go("stop_during_a_call")[call]
+    assert r["disarm"]["told"] == ["pending", "receiving"] and r["disarm"]["state"] == "QUEUED" and r["radio_inhibit"]["sent"] == 0
 
 
 def test_a_new_program_that_says_get_info_asks_the_operator_after_a_crash_too(go):
     assert go("crashed_gateway")["get_info"] == 0
 
 
-@pytest.mark.finding("FW-09")
 @pytest.mark.parametrize("how", ["silent", "ping", "status", "follows"])
 def test_nobody_inherits_the_permission_of_a_crashed_gateway(go, how):
-    """It cannot say goodbye, so GW-13's repair does not help here."""
+    """About a second after the last word of the dead one. It cannot say goodbye, so GW-13's repair does not help here."""
     assert go("crashed_gateway")[how] == 0
+
+
+@pytest.mark.parametrize("how", ["silent", "ping", "status", "follows", "get_info"])
+def test_nobody_inherits_it_after_that(go, how):
+    assert go("crashed_gateway_later")[how] == 0
+
+
+def test_a_crashed_gateway_that_is_started_again_disarms_the_radio_first(go):
+    """What a service manager does. The text that waited in the radio is taken back before it could go."""
+    r = go("crashed_and_restarted")
+    assert r["before"] == 0 and 4 in r["first"][:3] and r["stop"]["state"] == "confirmed" and r["sent"] == 0
 
 
 @pytest.mark.parametrize("how", ["clear", "short"])
@@ -235,7 +244,6 @@ def test_what_went_out_is_called_transmitted(go, how):
     assert (r["state"], r["sent"], r["shown"]) == ("TRANSMITTED", 1, 1)
 
 
-@pytest.mark.finding("INT-03")
 def test_the_gateway_never_says_transmitted_before_it_is_true(go):
     r = go("truth")["long"]
     assert r["false_for_s"] <= .3 and (r["state"] == "TRANSMITTED") == (r["sent"] == 1)

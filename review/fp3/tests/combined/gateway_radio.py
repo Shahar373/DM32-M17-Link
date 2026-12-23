@@ -58,7 +58,7 @@ class World:
         self.on_burst = None
         step = two.Radio.step
         two.Radio.step = lambda r, rx, soft, c: step(r, rx, soft, c or self.carrier)
-        self.auto_accept = False
+        self.auto_accept, self.life = False, 0
         self.th = threading.Thread(target=self._run, daemon=True)
         self.th.start()
 
@@ -102,7 +102,7 @@ class Line:
     """The transport that the SDK opens in place of a serial port."""
 
     def __init__(self, w):
-        self.w, self.is_open = w, False
+        self.w, self.is_open, self.life = w, False, w.life
 
     def open(self):
         if not self.w.plugged:
@@ -119,7 +119,8 @@ class Line:
     def write(self, b):
         if not self.w.plugged:
             raise OSError("unplugged")
-        self.w.write(b)
+        if self.life == self.w.life:
+            self.w.write(b)
 
     def read(self, timeout):
         end = time.monotonic() + timeout
@@ -127,7 +128,7 @@ class Line:
             if not self.w.plugged:
                 raise OSError("unplugged")
             with self.w.lock:
-                b = self.w.a.read()
+                b = self.w.a.read() if self.life == self.w.life else b""
             if b or time.monotonic() >= end:
                 return b
             time.sleep(.005)
@@ -724,12 +725,13 @@ async def stop_details():
 
 
 async def stop_during_a_call():
-    """GW-13 at its hardest: the text waits in the radio because an HD LIVE call comes in, while which the Gateway writes nothing to the line."""
+    """GW-13 at its hardest: the text waits in the radio because a call comes in, while which the Gateway writes nothing to the line."""
     out = {}
-    for how in ("nothing", "disarm"):
-        w = World(two.LIVE)
-        async with Gw(w, gateway={"data_dir": os.path.join(TMP, how)}, hdlive={"enabled": True}) as x:
-            await live_ready(x)
+    for mode, how in ((m, h) for m in ("hd_live", "m17") for h in ("nothing", "disarm", "radio_inhibit")):
+        w = World(two.LIVE if mode == "hd_live" else two.STANDARD)
+        async with Gw(w, gateway={"data_dir": os.path.join(TMP, mode + how)}, **({"hdlive": {"enabled": True}} if mode == "hd_live" else {})) as x:
+            if mode == "hd_live":
+                await live_ready(x)
             await x.arm()
             await asyncio.sleep(1)
             n = w.sent()
@@ -746,18 +748,21 @@ async def stop_during_a_call():
             before, quiet = w.sent() - n, x.be.line_decision().detail if hasattr(x.be.line_decision(), "detail") else str(x.be.line_decision())
             if how == "disarm":
                 x.g.disarm_tx("review")
+            elif how == "radio_inhibit":
+                w.do(lambda: w.a.inhibit(1))
             await asyncio.sleep(1)
+            told = (x.be.stop_status() or {}) if hasattr(x.be, "stop_status") else {}
             w.do(lambda: w.b.ptt(0))
             w.carrier = False
             await asyncio.sleep(9)
-            out[how] = dict(before=before, sent=w.sent() - n, line=quiet, state=x.state(i), calls=[(v["codec"], v["duration_s"]) for v in x.g.voice.list()])
+            out.setdefault(mode, {})[how] = dict(before=before, sent=w.sent() - n, line=quiet, told=[told.get("state"), told.get("why")], state=x.state(i), calls=[(v["codec"], v["duration_s"]) for v in x.g.voice.list()])
         w.stop = True
         w.th.join(2)
     return out
 
 
-async def crashed_gateway():
-    """FW-09: the armed Gateway dies without a word (power, kill -9). A second program opens the port at once and sends a packet."""
+async def crashed_gateway(pause=1):
+    """FW-09: the armed Gateway dies without a word (power, kill -9). A second program opens the port so many seconds later and sends a packet."""
     from m17link import bearer
     out = {}
     for how in ("silent", "ping", "status", "follows", "get_info"):
@@ -770,7 +775,7 @@ async def crashed_gateway():
         last = [p[6] for port, cmd, p in w.ops if cmd == kiss.CMD_SETHARDWARE and p[:4] == b"M17L"][-1]
         real = w.write
         w.write = lambda b: None                         # nothing of the dead one reaches the radio any more
-        await asyncio.sleep(1)
+        await asyncio.sleep(pause)
         n = w.sent()
         op, seq = {"silent": (None, 0), "ping": (kiss.OP_PING, 1), "status": (kiss.OP_GET_STATUS, 1), "follows": (kiss.OP_GET_INFO, last + 3 & 255), "get_info": (kiss.OP_GET_INFO, last + 100 & 255)}[how]
         if op is not None:
@@ -782,6 +787,36 @@ async def crashed_gateway():
         w.stop = True
         w.th.join(2)
     return out
+
+
+async def crashed_gateway_later():
+    """The same after 5 s: past the 4 s that host contract revision 4 allows a program that says nothing about itself."""
+    return await crashed_gateway(5)
+
+
+async def crashed_and_restarted():
+    """The armed Gateway dies while its text waits in the radio; the service manager starts it again a second later on the same port."""
+    w = World()
+    x = Gw(w)
+    await x.__aenter__()
+    await x.arm()
+    await asyncio.sleep(1)
+    n = w.sent()
+    w.on_packet = lambda: setattr(w, "carrier", True)
+    x.text("do not send this")
+    await wait_for(lambda: w.carrier, timeout=20, what="the packet on the cable")
+    w.on_packet, w.life = None, w.life + 1               # the dead one neither writes nor reads any more
+    before = w.sent() - n
+    x.g.claim.release()                                  # the operating system does that for a dead process
+    await asyncio.sleep(1)
+    seen = len(w.ops)
+    async with Gw(w, gateway={"data_dir": os.path.join(TMP, "again")}) as y:
+        await wait_for(lambda: control_ops(w, seen), timeout=15, what="the first words")
+        first = control_ops(w, seen)[:4]
+        await asyncio.sleep(1)
+        w.carrier = False
+        await asyncio.sleep(9)
+        return dict(before=before, sent=w.sent() - n, first=[int(o) for o in first], stop=y.be.stop_status() if hasattr(y.be, "stop_status") else None)
 
 
 async def truth():

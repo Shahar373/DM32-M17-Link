@@ -5,6 +5,7 @@ import ctypes
 import math
 import pathlib
 import random
+import subprocess
 import sys
 import types
 
@@ -171,17 +172,38 @@ def test_gateway_status_reaches_the_handheld(t, py):
     assert t.rx(raw) == 3                                                        # the same packet again
 
 
-@pytest.mark.parametrize("fix,valid", [(1, True), (2, True), pytest.param(3, False, marks=pytest.mark.finding("FW-05"))])
-def test_the_gateway_keeps_not_gnss_apart(t, py, fix, valid):
+GNSS = """
+import sys, types
+root = sys.argv[1]
+sys.path[:0] = [root + "/host/sdk/python", root + "/gateway/vgw", root + "/gateway"]
+from m17link.telemetry import locv2d as d1, rc23rx
+from m17link_vgw import gwstatus, rc23
+from m17link_vgw.radio.base import RxFrame
+assert rc23.__file__.startswith(root)
+got = {}
+me = types.SimpleNamespace(gw=types.SimpleNamespace(location=types.SimpleNamespace(ingest=lambda f, extra: got.update(f.location))))
+raw = gwstatus.envelope(2, d1.encode(fix=int(sys.argv[2]), lat=32.0, lon=34.0, age_s=None), 5)
+p = rc23rx.parse(raw)
+rc23.Rc23Receiver._position(me, RxFrame("rc23", "N0CALL", "N0GWAY", payload=raw), "N0CALL", p, 1, {"fix_time_latest": None})
+print(p.report.fix_valid, got["fix_valid"])
+"""
+
+
+@pytest.mark.parametrize("fix,valid", [(1, True), (2, True)])
+@pytest.mark.parametrize("name", ["base", "gw", "cand"])
+def test_the_gateway_keeps_a_gnss_fix(tree, name, fix, valid):
+    assert gnss(tree(name), fix) == f"{valid} {valid}"
+
+
+@pytest.mark.parametrize("name", ["base", "gw", "cand"])
+@pytest.mark.finding("FW-05", on=("base",))
+def test_the_gateway_keeps_not_gnss_apart(tree, name):
     """D1 fix 3 means 'not from a GNSS receiver: not a valid fix' (m17l_d1.h, locv2d.D1.fix_valid)."""
-    from m17link_vgw import rc23
-    from m17link_vgw.radio.base import RxFrame
-    got = {}
-    me = types.SimpleNamespace(gw=types.SimpleNamespace(location=types.SimpleNamespace(
-        ingest=lambda f, extra: got.update(f.location))))
-    raw = py.gwstatus.envelope(2, py.d1.encode(fix=fix, lat=32.0, lon=34.0, age_s=None), 5)
-    p = py.rx.parse(raw)
-    assert p.report.fix_valid is valid
-    f = RxFrame("rc23", "N0CALL", "N0GWAY", payload=raw)
-    rc23.Rc23Receiver._position(me, f, "N0CALL", p, 1, {"fix_time_latest": None})
-    assert got["fix_valid"] is valid
+    assert gnss(tree(name), 3) == "False False"
+
+
+def gnss(root, fix):
+    r = subprocess.run([sys.executable, "-c", GNSS, str(root), str(fix)], capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        raise RuntimeError(r.stderr[-1500:])
+    return r.stdout.split("\n")[0]

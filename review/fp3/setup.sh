@@ -22,11 +22,14 @@ done
 if [ ! -e "$WT/cand" ]; then
 	git -C "$ROOT" worktree add -q --detach "$WT/cand" "$(rows | awk '$1 == "fulldx" { print $3 }')"
 	git -C "$WT/cand" -c user.name=review -c user.email=review@invalid merge -q --no-edit "$(rows | awk '$1 == "gw" { print $3 }')" || {
-		# a conflict in documents only is settled with the firmware's text; any conflict in code stops here
+		# Settled with the firmware's text: documents, and the shared HD DATA library where the Gateway holds an unchanged copy of an
+		# earlier commit of its owner, the firmware branch (gateway/HDDATA_PIN). Any other conflict in code stops here
 		bad=$(git -C "$WT/cand" diff --name-only --diff-filter=U)
 		echo "cand: the branches conflict in: $bad"
-		[ -n "$bad" ] && [ -z "$(echo "$bad" | grep -v '^docs/')" ] || { echo "cand: not only documents: settle it by hand" >&2; exit 1; }
-		git -C "$WT/cand" checkout -q --ours -- docs && git -C "$WT/cand" add docs
+		[ -n "$bad" ] && [ -z "$(echo "$bad" | grep -v '^docs/' | grep -v '^hddata/m17link_hd/')" ] || { echo "cand: settle it by hand" >&2; exit 1; }
+		pin=$(awk '$1 == "commit" { print $2 }' "$WT/gw/gateway/HDDATA_PIN")
+		git -C "$WT/gw" diff --quiet "$pin" HEAD -- hddata/m17link_hd || { echo "cand: the Gateway's HD DATA library is not its owner's: settle it by hand" >&2; exit 1; }
+		for f in $bad; do git -C "$WT/cand" checkout -q --ours -- "$f" && git -C "$WT/cand" add "$f"; done
 		git -C "$WT/cand" -c user.name=review -c user.email=review@invalid commit -q --no-verify -m "scratch merge, never pushed"
 	}
 fi

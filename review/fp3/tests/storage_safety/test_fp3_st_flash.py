@@ -13,9 +13,9 @@ sys.path.insert(0, str(HERE))
 import build  # noqa: E402
 
 
-@pytest.fixture(scope="module")
-def fw(tree):
-    p = tree("modem") / "firmware/_work/pr"
+@pytest.fixture(scope="module", params=["modem", "fulldx"])
+def fw(tree, request):
+    p = tree(request.param) / "firmware/_work/pr"
     if not (p / "core/storage/storage.c").exists():
         pytest.skip(f"{p}: no RadioFoundry tree with the overlays applied")
     return p
@@ -23,7 +23,7 @@ def fw(tree):
 
 @pytest.fixture(scope="module")
 def power(fw, tmp_path_factory):
-    exe = build.build(fw, HERE / "power.c", tmp_path_factory.mktemp("power"))
+    exe = build.build(fw, HERE / "power.c", tmp_path_factory.mktemp("power"), ["-DCONFIG_M17LINK_HD_TX=1"] if "fulldx" in fw.parts else [])
     return lambda *a: subprocess.run([str(exe), *map(str, a)], capture_output=True, text=True, timeout=120)
 
 
@@ -49,24 +49,29 @@ def test_a_changed_mark_or_slot_buffer_is_caught(power):
     ok(power("cold"))
 
 
-@pytest.mark.finding("ST-01")
+@pytest.mark.finding("ST-01", on=("modem",))
 def test_a_failed_erase_then_another_write_keeps_the_channels(power):
     ok(power("stale1"))
 
 
-@pytest.mark.finding("ST-01")
+@pytest.mark.finding("ST-01", on=("modem",))
 def test_a_failed_erase_then_a_cut_in_another_write_keeps_the_channels(power):
     ok(power("stale"))
 
 
-@pytest.mark.finding("ST-02")
+@pytest.mark.finding("ST-02", on=("modem",))
 def test_a_changed_sector_buffer_is_not_reported_as_written(power):
     ok(power("sector"))
 
 
-@pytest.mark.finding("ST-03")
+@pytest.mark.finding("ST-03", on=("modem",))
 def test_a_factory_reset_clears_the_kept_preferences(power):
     ok(power("reset"))
+
+
+def test_a_worn_sector_does_not_block_the_others(power):
+    """ST-07: the first repair of ST-01 (firmware 3806053 to 8363e99) refused every later write"""
+    assert "8 saved" in ok(power("worn"))
 
 
 def test_a_stored_record_never_makes_the_radio_send(fw, tmp_path):

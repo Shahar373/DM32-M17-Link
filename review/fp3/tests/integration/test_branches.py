@@ -22,7 +22,7 @@ def test_the_worktree_is_the_reviewed_commit(tree, name, ref, commit):
 def test_the_integration_contains_every_input(tree):
     t = tree("hdlab")
     for name, _, commit in rows():
-        if name not in ("fulldx", "gw"):        # they are built on this one
+        if name not in ("fulldx", "gw", "kit"):        # they are built on this one
             assert subprocess.run(["git", "-C", str(t), "merge-base", "--is-ancestor", commit, "HEAD"]).returncode == 0, name
 
 

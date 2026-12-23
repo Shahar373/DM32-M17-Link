@@ -1,6 +1,9 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Storage and flash safety, install kit
 
+> **Status at the end of the review (fulldx 0ba6560): ST-01, ST-03, ST-06 and the software part of ST-02 are repaired in `m17link-fp3-full`. Older images keep them.** ST-04 and ST-05 are gone in the FP3 kit.
+> ST-07 (P3): the first repair of ST-01 refused every write while one sector was worn. Repaired as well. See [RELEASE_READINESS.md](../RELEASE_READINESS.md). What follows describes the older commit.
+
 Reviewed: `7261563` (integration/field-preview-2.1), the overlaid RadioFoundry tree (56417e3e plus overlays, as in
 `firmware/_work/pr`), and overlay 2000 at `1333b33` for the memory move. Paths under `core/`, `platform/`, `boards/` are in the
 overlaid tree. All results are HOST or SIMULATION on SYNTHETIC data. No radio, port or flashing tool was used.

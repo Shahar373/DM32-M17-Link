@@ -22,6 +22,7 @@ static bool nor_armed, nor_off;
 static unsigned nor_torn;		// 0: the cut unit does nothing, 1: partly done, 2: done, then the power goes
 static uint32_t nor_bad, nor_noerase;	// operations outside our areas; bits a program could not set
 static uint32_t nor_fail_erase = 1;	// one shot: this sector's next erase reports failure (1: none)
+static uint32_t nor_worn = 1;		// this sector can never be erased or programmed again (1: none)
 static bool nor_failed_now, nor_fail_partial;	// partial: it had begun, the sector is damaged
 // The memory-corruption tests: after an erase; before a program (its source buffer); after a read (its destination)
 static void (*nor_hook)(uint32_t sector);
@@ -57,6 +58,7 @@ static bool n_write(uint32_t a, const void *b, uint32_t n)
 	if (nor_whook && n > 4) nor_whook(a, (uint8_t *)b, n);	// not the constants
 	if (nor_off || a >= NOR_SIZE || n > NOR_SIZE - a) return false;
 	if (!ours(a, n)) nor_bad++;
+	if (a / NOR_SEC * NOR_SEC == nor_worn) return false;
 	for (uint32_t i = 0; i < n; i++) {
 		dirty_sec[(a + i) / NOR_SEC] = 1;
 		if (!spend()) {
@@ -75,6 +77,7 @@ static bool n_erase(uint32_t a)
 	if (nor_off || a >= NOR_SIZE) return false;
 	if (!ours(a, NOR_SEC)) nor_bad++;
 	dirty_sec[a / NOR_SEC] = 1;
+	if (a == nor_worn) return false;
 	if (a == nor_fail_erase) {
 		nor_fail_erase = 1;
 		nor_failed_now = true;

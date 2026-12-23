@@ -1,6 +1,6 @@
 # Host interface, transmit permission, reliable messaging, position reports
 
-> **Status at the end of the review (fulldx 493a719): FW-01, FW-02 (rest: FW-09) and FW-03 are repaired; the same tests pass there and still fail at `7261563`.** See [RELEASE_READINESS.md](../RELEASE_READINESS.md). What follows describes the older commit.
+> **Status at the end of the review (fulldx 0ba6560): every finding of this page is repaired, FW-05 in the Gateway; the same tests pass there and still fail at `7261563`.** See [RELEASE_READINESS.md](../RELEASE_READINESS.md). What follows describes the older commit.
 
 Reviewed commit `7261563` (integration/field-preview-2.1), profile `m17link-preview-rc2-fp21`. All evidence is HOST or
 SIMULATION: the real C sources compiled with gcc on a PC, real gateway Python. No radio, no RF, no USB.

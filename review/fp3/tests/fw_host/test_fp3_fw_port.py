@@ -208,7 +208,7 @@ def test_the_same_program_may_ask_again(p):
         assert p.g(ARMED) or n == 1, n
 
 
-@pytest.mark.finding("FW-09")
+@pytest.mark.finding("FW-09", on=("base",))
 @pytest.mark.parametrize("hello", ["none", "a number that follows"])
 def test_the_rest_of_FW_02(p, hello):
     """The next program sends a packet and no control request (any plain KISS program), or its GET_INFO happens to continue the count (8 of 256)."""

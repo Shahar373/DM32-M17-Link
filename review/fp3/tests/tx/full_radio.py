@@ -61,7 +61,16 @@ class Host:
         self.air.run(.3)
         return bool(self.hello and self.hello[1] & I.CAP_ARMED)
 
+    ask = True
+
+    def question(self):
+        """Contract revision 4: the radio takes a packet, a burst or a call only right after a status request with the next number (FW-09)."""
+        if self.ask:
+            self.op(kiss.OP_GET_STATUS)
+
     def raw(self, op, body=b""):
+        if op in (I.TX_BEGIN, 0x12):
+            self.question()
         self.r.write(I.pack(op, body))
 
     def burst(self, ident, frames, valid=8000):
@@ -88,6 +97,7 @@ def pair(mode=two.DATA):
 
 def packets(h):
     """A standard M17 packet from the computer (KISS port 1), raw type 0: the simulator does not take SMS packets."""
+    h.question()
     h.r.write(kiss.encode(kiss.PORT_FULL, kiss.CMD_DATA, kiss.full_packet(bearer.make_lsf(B, A, False), b"\x00late packet")))
 
 
@@ -116,6 +126,32 @@ def raw_burst():
     air.run(4)
     air.done()
     return dict(armed=armed, hello=h.hello, first=n1, repeated=n2 - n1, other=a.get("bursts") - n2, states=h.states)
+
+
+def not_asked():
+    """FW-09: an armed computer sends a burst, a call and a packet, 2 s after its last request. First without, then with the question."""
+    out = {}
+    for ask in (False, True):
+        for what in ("burst", "packet", "call"):
+            a, b, air = pair(two.LIVE if what == "call" else two.DATA)
+            h = Host(a, air)
+            armed = h.arm()
+            air.run(2)
+            Host.ask, h.t = ask, air.t               # no PING in between either
+            k = a.get("tx_calls")
+            if what == "burst":
+                h.burst(1, frames(20))
+            elif what == "packet":
+                packets(h)
+            else:
+                v = Live(h)
+                h.raw(0x10, b"\1")
+                v.call(1, 24)
+            air.run(3)
+            Host.ask = True
+            out[f"{what}, {'asked' if ask else 'not asked'}"] = [armed, a.get("tx_calls") - k]
+            air.done()
+    return out
 
 
 def withdrawn():
@@ -273,6 +309,7 @@ def whose_message():
             if who == "operator":
                 a.send(two.PACKET, B, "one text")
             else:
+                h.question()
                 a.write(kiss.encode(kiss.PORT_FULL, kiss.CMD_DATA, kiss.full_packet(bearer.make_lsf(B, A, False), b"\x05one text\0")))
             air.run(.4)
             if what == "new_program":
@@ -295,10 +332,12 @@ def cut_on_air():
     h = Host(a, air)
     h.arm()
     full = lambda t: kiss.encode(kiss.PORT_FULL, kiss.CMD_DATA, kiss.full_packet(bearer.make_lsf(B, A, False), b"\x05" + t + b"\0"))     # noqa: E731
+    h.question()
     a.write(full(b"whole " * 13))
     air.run(4)
     whole = len(a.bursts[-1])
     n = len(a.bursts)
+    h.question()
     a.write(full(b"cuts " * 15))
     for _ in range(60):
         air.run(two.STEP)
@@ -311,6 +350,7 @@ def cut_on_air():
     a.send(two.PACKET, B, "from the operator")
     air.run(4)
     h.arm()
+    h.question()
     a.write(full(b"again"))
     air.run(4)
     return dict(whole=whole, cut=cut, keyed_after=keyed, shown=[m["text"].strip() for m in b.box(0)])

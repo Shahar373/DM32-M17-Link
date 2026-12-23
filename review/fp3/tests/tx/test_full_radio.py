@@ -36,6 +36,12 @@ def test_a_burst_of_the_computer_is_sent_once_for_each_request(go):
     assert [s for _, s, _ in r["states"]].count("done") == 3
 
 
+def test_nothing_is_sent_without_the_question_right_before(go):
+    """FW-09 at the radio's own port: even the armed computer sends only right after a status request. With it, the same three go out."""
+    r = go("not_asked")
+    assert all(armed and (n > 0) == k.endswith(", asked") for k, (armed, n) in r.items()) and len(r) == 6, r
+
+
 def test_a_waiting_burst_is_withdrawn(go):
     r = go("withdrawn")
     assert r["nothing"]["bursts"] == 1

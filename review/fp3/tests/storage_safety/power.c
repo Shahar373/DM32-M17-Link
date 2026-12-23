@@ -442,7 +442,32 @@ static void m_stale(bool partial)
 	CHECK(lost == 0);
 }
 
+// ---- ST-07: the sector of the channels is worn out for good. Its own write fails; everything else can still be saved ----
+static void m_worn(void)
+{
+	base();
+	CHECK(pref_put(1));
+	boot();
+	uint32_t sector = 0;
+	for (uint32_t a = 0x700000u; a < 0x710000u && !sector; a += NOR_SEC)
+		for (uint32_t i = 0; i < NOR_SEC - 4; i++) if (memcmp(nor + a + i, "CH05", 4) == 0) sector = a;
+	CHECK(sector != 0);
+	nor_worn = sector;
+	put(12, "CH12b", RADIO_MODE_FM);
+	unsigned saved = 0;
+	for (uint32_t i = 0; i < 8; i++) {
+		saved += pref_put(2 + i % 2) && pref_get() == (int)(2 + i % 2);
+		if (i % 3 == 2) boot();
+	}
+	printf("worn: 8 preference writes beside the worn sector 0x%06X, %u saved\n", sector, saved);
+	CHECK(saved == 8);
+	nor_worn = 1;
+}
+
 // ---- factory reset, as ui_svc_storage.c factory_reset_job does it ----
+#if CONFIG_M17LINK_HD_TX
+bool m17link_prefs_forget(void);
+#endif
 static void m_reset(void)
 {
 	base();
@@ -451,6 +476,9 @@ static void m_reset(void)
 	settings_defaults(s);
 	settings_end(ms += 5000);
 	CHECK(settings_flush() && storage_native_erase() != STORAGE_NATIVE_FAILED);
+#if CONFIG_M17LINK_HD_TX
+	CHECK(m17link_prefs_forget());
+#endif
 	boot();
 	int g = pref_get();
 	printf("factory reset: kept preferences %s\n", g == 4 ? "still there (gateway and role)" : "gone");
@@ -581,6 +609,7 @@ int main(int argc, char **argv)
 	else if (!strcmp(m, "random")) m_random(rounds);
 	else if (!strcmp(m, "stale")) m_stale(false);
 	else if (!strcmp(m, "stale1")) m_stale(true);
+	else if (!strcmp(m, "worn")) m_worn();
 	else if (!strcmp(m, "reset")) m_reset();
 	else if (!strcmp(m, "cps")) m_cps();
 	else if (!strcmp(m, "cold")) m_cold();

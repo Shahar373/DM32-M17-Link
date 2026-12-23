@@ -97,13 +97,14 @@ def test_the_printed_command_names_the_tools_that_were_checked(w):
     assert rc == 0 and str(w.trunking_dir) in line and str(w.rf) in line, line
 
 
-@pytest.mark.finding("ST-06")
-def test_the_readiness_kit_says_so_when_an_image_is_not_of_this_commit(tree, tmp_path):
+@pytest.mark.parametrize("name", ["base", "fulldx"])
+@pytest.mark.finding("ST-06", on=("base",))
+def test_the_readiness_kit_says_so_when_an_image_is_not_of_this_commit(tree, tmp_path, name):
     """make_readiness_kit.sh on a build folder whose image says another commit, and with a profile missing. Copies files only"""
     b = tmp_path / "tree/build/m17link-old"
     b.mkdir(parents=True)
     (b / "rfoundry_dm32.bin").write_bytes(b"\x80\xc0\x20\x70" + b"0123abcd-dirty 1500000000 fork another/repo\0" * 10)
     env = dict(os.environ, M17LINK_FW_TREE=str(tmp_path / "tree"), OUT_DIR=str(tmp_path / "out/kit"))
-    p = subprocess.run(["sh", str(tree("base") / "firmware/scripts/make_readiness_kit.sh"), "old", "m17-voice"], capture_output=True, text=True, env=env)
+    p = subprocess.run(["sh", str(tree(name) / "firmware/scripts/make_readiness_kit.sh"), "old", "m17-voice"], capture_output=True, text=True, env=env)
     kit = tmp_path / "out/kit.zip"
     assert p.returncode != 0 or not kit.exists(), p.stderr + (tmp_path / "out/kit/REVISIONS.txt").read_text()[:300]
