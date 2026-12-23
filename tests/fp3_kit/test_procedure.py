@@ -6,8 +6,8 @@ import simulate
 
 
 @pytest.mark.parametrize("case,first,second,b,radios,steps", [
-    ("rx_only", "rx-only", None, "nrf-049", "BA", 33), ("bidirectional", "bidirectional", None, "nrf-049", "BA", 33),
-    ("switch_kinds", "rx-only", "bidirectional", "nrf-049", "B", 28), ("other_hardware", "bidirectional", None, "nrfb-050", "BA", 11)])
+    ("rx_only", "rx-only", None, "nrf-049", "BA", 23), ("bidirectional", "bidirectional", None, "nrf-049", "BA", 23),
+    ("switch_kinds", "rx-only", "bidirectional", "nrf-049", "B", 23), ("other_hardware", "bidirectional", None, "nrfb-050", "BA", 11)])
 def test_whole_procedure(request, rf, tmp_path, case, first, second, b, radios, steps):
     kits = {"rx-only": "kit_zip", "bidirectional": "trx_zip"}
     w, lines = simulate.World(request.getfixturevalue(kits[first]), tmp_path / "רדיו שני", rf, b, second and request.getfixturevalue(kits[second])), []

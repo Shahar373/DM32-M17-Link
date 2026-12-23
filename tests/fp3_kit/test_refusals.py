@@ -353,6 +353,19 @@ def test_prerequisites(w, n, path, text):
         p.write_bytes(good)
 
 
+def test_the_guided_command_stops_at_the_first_failure(w):
+    p = w.root("B") / "stock/DM32_NRF_049_20251017.bin"
+    good = p.read_bytes()
+    p.unlink()
+    try:
+        rc, out = w.run("before", "B", "--port", "COM9", stdin="READ B\n")
+    finally:
+        p.write_bytes(good)
+    assert rc == 1 and "STOPPED at step 2 of 6: prerequisites" in out and "===== step 3" not in out and "ALL STEPS PASSED" not in out, out
+    rc, out = w.run("before", "B", "--port", "COM9", stdin="yes\n")      # the read is not confirmed: no preflight against an older read
+    assert rc == 1 and "STOPPED at step 5 of 6" in out and "===== step 6" not in out, out
+
+
 def test_classify(w, tmp_path):
     app = next(w.kit.glob("*APP-ONLY.bin"))
     cases = {app: "APPLICATION-ONLY IMAGE: FP3-RX-FIXTURE", w.merged("A"): "MERGED IMAGE: FP3-RX-FIXTURE", w.root("A") / "m17link/M17Link-FP2_codec.bin": "MERGED IMAGE: FP2,",

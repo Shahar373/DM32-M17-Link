@@ -21,35 +21,29 @@
 | המכשיר עובד, אבל רוצים לחזור | A: ‏R2. ‏B: ‏R1. אחרי מעבר בין RX ל-TRX: ‏R4 |
 | ה-boot ROM לא עונה פעמיים ברצף | לעצור ולהחליף כבל |
 
-לכל מכשיר יש פרק משלו. **לא מעתיקים פקודה מהפרק של המכשיר השני.** לפני כל פקודה המכשיר כבוי. אחרי כל חזרה נדרש `RESTORE PASS`.
+לכל מכשיר יש פרק משלו. **לא מעתיקים פקודה מהפרק של המכשיר השני.** לפני כל פקודה המכשיר כבוי. אחרי כל חזרה מריצים את פקודת `rolledback` שמתחתיה. היא קוראת את המכשיר ומשווה; נדרש `RESTORE PASS` ו-`ALL STEPS PASSED`.
 
 ## מכשיר A (`C:\dm32`)
 
 ### A-R1: לקושחת המקור
 
-```bash
+```powershell
 py -u C:\dm32\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32\fw\app_from_dump.bin
 ```
 
-לכבות, לקרוא ולבדוק שכל זיכרון התוכנית זהה לגיבוי של A:
+לכבות, ולבדוק שכל זיכרון התוכנית זהה לגיבוי של A (מקלידים `READ A` ומדליקים כשהכלי מבקש):
 
-```bash
-.\FP3.bat read --radio A --what restored --port COM4 --run
-```
-```bash
-.\FP3.bat restored --radio A
+```powershell
+.\FP3.bat rolledback --radio A --port COM4
 ```
 
 ### A-R2: ל-FP2
 
-```bash
+```powershell
 py -u C:\dm32\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32\m17link\M17Link-FP2_codec.bin
 ```
-```bash
-.\FP3.bat read --radio A --what restored --port COM4 --run
-```
-```bash
-.\FP3.bat restored --radio A --to previous
+```powershell
+.\FP3.bat rolledback --radio A --port COM4 --to previous
 ```
 
 הקובץ הזה מכיל את ה-codec של A. **לא צורבים אותו ל-B.**
@@ -58,14 +52,11 @@ py -u C:\dm32\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32\RadioFound
 
 אחרי מעבר בין RX ל-TRX, או אחרי קושחה מתוקנת מאותו סוג. `XXXXXXX` הוא ה-commit של הקושחה שחוזרים אליה; השם המדויק נמצא בתיקייה `fp3`. כאן חזרה מ-TRX ל-RX:
 
-```bash
+```powershell
 py -u C:\dm32\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32\fp3\M17Link-FP3-RX-XXXXXXX-MERGED-RADIO-A.bin
 ```
-```bash
-.\FP3.bat read --radio A --what restored --port COM4 --run
-```
-```bash
-.\FP3.bat restored --radio A --to fp3 --file C:\dm32\fp3\M17Link-FP3-RX-XXXXXXX-MERGED-RADIO-A.bin
+```powershell
+.\FP3.bat rolledback --radio A --port COM4 --to fp3 --file C:\dm32\fp3\M17Link-FP3-RX-XXXXXXX-MERGED-RADIO-A.bin
 ```
 
 ## מכשיר B (`C:\dm32-b`)
@@ -74,29 +65,23 @@ py -u C:\dm32\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32\RadioFound
 
 ### B-R1: לקושחת המקור
 
-```bash
+```powershell
 py -u C:\dm32-b\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32-b\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32-b\fw\app_from_dump.bin
 ```
 
-לכבות, לקרוא ולבדוק שכל זיכרון התוכנית זהה לגיבוי של B:
+לכבות, ולבדוק שכל זיכרון התוכנית זהה לגיבוי של B (מקלידים `READ B` ומדליקים כשהכלי מבקש):
 
-```bash
-.\FP3.bat read --radio B --what restored --port COM4 --run
-```
-```bash
-.\FP3.bat restored --radio B
+```powershell
+.\FP3.bat rolledback --radio B --port COM4
 ```
 
 ### B-R4: ל-FP3 שהייתה לפני כן
 
-```bash
+```powershell
 py -u C:\dm32-b\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32-b\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32-b\fp3\M17Link-FP3-RX-XXXXXXX-MERGED-RADIO-B.bin
 ```
-```bash
-.\FP3.bat read --radio B --what restored --port COM4 --run
-```
-```bash
-.\FP3.bat restored --radio B --to fp3 --file C:\dm32-b\fp3\M17Link-FP3-RX-XXXXXXX-MERGED-RADIO-B.bin
+```powershell
+.\FP3.bat rolledback --radio B --port COM4 --to fp3 --file C:\dm32-b\fp3\M17Link-FP3-RX-XXXXXXX-MERGED-RADIO-B.bin
 ```
 
 ## מה לא חוזר
