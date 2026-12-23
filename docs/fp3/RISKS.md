@@ -7,7 +7,7 @@
 
 | # | Issue | Effect | What to do |
 |---|---|---|---|
-| K1 | Standard M17 voice loses frames at about ±1000 Hz | see [the study](MODEM_OFFSET_1000HZ.md) | calibrate the reference oscillator; measure in B5 |
+| K1 | With the modem fix, standard M17 voice loses some frames, and gets some wrong, from about 1000 Hz off frequency | at −1000 Hz 15 frames of 25,000 missing instead of 6, 5 wrong instead of 1; at −1200 Hz 79 instead of 30, 51 instead of 3. Nothing up to ±800 Hz ([study](MODEM_OFFSET_1000HZ.md)) | keep the fix: without it whole packets are lost. Calibrate the reference oscillator; measure in B5. Candidate for a separate change: accept syncs up to 2.5 levels off while locked |
 | K2 | Near the threshold the radio's chain loses more HD DATA frames than the HD DATA study's receiver model, most at rates 1 and 2 ([numbers](data/hd_data_firmware.json)) | the model knew where frames start; the radio must find them. Rates 1 and 2 gain little range over rate 3 | use the firmware's numbers, not the model's, for range. A slow rate needs a stronger header or better tracking |
 | K3 | A receiver that never answers takes objects of one block only: 2,992 B, about 5 s of IMBE | longer files and voice messages stay unfinished | needs answers, so a transmitter |
 | K4 | The sender never learns that an object arrived | UNKNOWN although it was delivered | as K3 |

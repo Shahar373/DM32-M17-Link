@@ -34,7 +34,7 @@ Not run: SDR, Station Map, Home Station, datavoice, `tests/system`, firmware bui
 ## Not done
 
 - No web page in the Gateway, and no turn-taking with its M17 queue (roadmap S2, S3).
-- No firmware. Nothing was flashed, received or transmitted. The raw interface is a proposal.
+- No firmware. Nothing was flashed, received or transmitted. The raw interface is a proposal. (Since then the [FP3 laboratory](../fp3/HD_LAB.md) has a receive-only firmware part and this interface.)
 - Handheld voice storage: [no-go](HANDHELD_VOICE_STORAGE.md), not implemented.
 - Not measured: DM32 processing time, real turnaround, fast fading, Raspberry Pi load, listening quality.
 - The new CI file has not run yet when this was written. IMBE tests are skipped there, because its library is not fetched.

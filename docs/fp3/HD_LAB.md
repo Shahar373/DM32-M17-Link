@@ -25,12 +25,16 @@ Base: `integration/field-preview-2.1` at `7261563899cfa083bc20056a97940a7654f9b0
 | 3 | `feature/hd-live-prototype` | `b62baa5699d6003f27263c50cef01532ed0603cf` |
 | 4 | `feature/hd-data-prototype` | `781f17c9566fba54f19bcb6839e6f3f30a56cec3` |
 
-**Overlapping changes.** Two inputs corrected the same fault in RadioFoundry's soft modem: a sync correlation that overflowed at some offsets. HD LIVE did it only when HD was on; the
-separate fix does it always. Only the separate fix is in the laboratory (overlay 1800). HD's version is gone, and the HD results are the same without it
-([evidence](MODEM_OFFSET_1000HZ.md)). The rest of HD LIVE's overlay is 1900, the resource switches are 2000, and what the integration needed is 2100.
+**Overlapping changes.** Two inputs corrected the same fault in RadioFoundry's soft modem: a false sync in noise left a wrong frequency offset behind, and the next call could be missed. HD LIVE
+cleared the offset only when HD was on and only past a limit; the separate fix does it always. Only the separate fix is in the laboratory (overlay 1703). HD's version is gone, and nothing
+measurable was lost with it ([evidence](MODEM_OFFSET_1000HZ.md)). The rest of HD LIVE's overlay is 1900, the resource switches are 2000, and what the integration needed is 2100.
+
+**The voice loss at ±1000 Hz** is real and small, and comes from the same fix. Up to ±800 Hz nothing was found. The fix stays as it is: every variant that avoids the loss by keeping the offset loses whole
+packets instead. A better remedy is proposed in the study for a separate change.
 
 **Existing profiles.** The modem fix changes every image that contains the soft modem, by 36 B in FP2.1. That is the only difference. All 32 older profiles built from this branch are **byte
-for byte** the images that FP2.1 plus the modem fix gives ([list](data/profile_identity.json)).
+for byte** the images that FP2.1 plus the modem fix gives ([list](data/profile_identity.json)). `m17link-fp3-base` and `m17link-hd-ref` also equal their images from right after the merge. `m17link-hd-rx` and
+`m17link-hd-bench` are 8 B smaller, because HD's own receiver was edited here to share its memory with HD DATA.
 
 ## Two new profiles
 
