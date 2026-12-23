@@ -10,6 +10,10 @@ def _s(state: str, why: str = "") -> dict:
     return {"state": state, "why": why}
 
 
+def _hd(why: str, on: str) -> dict:
+    return _s(on) if not why else _s("no" if why in ("firmware_interface", "firmware_no_hd_live", "firmware_rx_only", "codec") else "off", why)
+
+
 def table(gw) -> list[dict]:
     b, cfg, hd = gw.backend, gw.cfg, gw.hddata
     c = b.capabilities()
@@ -27,14 +31,18 @@ def table(gw) -> list[dict]:
     live_sdr = sdr is not None and cfg.radio.rsp1b.hd_live
     from .voice import _imbe_problem
     imbe = _imbe_problem()
-    if live_sdr:
+    cable = getattr(b, "hd_live_problem", None)
+    on_cable = "simulated" if getattr(b, "device_simulated", False) else "ready"
+    if cable and not cable("rx"):
+        live = _s(on_cable, "codec_missing" if imbe else "")
+    elif live_sdr:
         live = _s("simulated" if sdr.capabilities().simulated else "ready", "codec_missing" if imbe else "")       # frames are kept without the codec
     elif sdr is not None:
         live = _s("off", "hd_live_off")
     elif b.kind == "simulator":
         live = _s("simulated", "codec_missing" if imbe else "")
     else:
-        live = _s("no", "firmware_interface")
+        live = _hd(cable("rx") if cable else "firmware_interface", on)
     return [
         {"id": "m17_packet", "rx": _s(on) if c.rx_packet else _s("no", "not_in_backend"), "tx": tx(c.tx_packet)},
         {"id": "m17_voice", "rx": _s(on) if c.rx_voice else _s("no", "not_in_backend"), "tx": tx(c.tx_voice)},
@@ -42,5 +50,6 @@ def table(gw) -> list[dict]:
          "tx": _s("simulated" if gw.dataonly.info()["can_simulate"] else "no", "no_transport")},
         {"id": "hd_data", "rx": _s(hd_sim) if hd_on else _s("off", "hddata_off"),
          "tx": _s(hd_sim) if t["possible"] else _s("no" if t["locked"] or t["problem"] == "receive_only" else "off", t["problem"])},
-        {"id": "hd_live", "rx": live, "tx": _s("no", "receive_only" if c.rx_only else "firmware_interface")},
+        {"id": "hd_live", "rx": live, "tx": _s("no", "receive_only") if c.rx_only else _hd(
+            cable("tx") or ("codec_missing" if imbe else "") or b.hdvoice.state_problem() if cable else "firmware_interface", on_cable)},
     ]

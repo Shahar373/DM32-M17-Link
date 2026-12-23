@@ -55,6 +55,28 @@ class ImbeStream:
             self.h = None
 
 
+class ImbeEncoder:
+    """Speech -> 22-byte units of 40 ms, one after the other: the codec keeps its state over the call."""
+
+    def __init__(self):
+        from m17link_hd import voice
+        self.L = voice._mbe()                         # raises CodecUnavailable with what is missing
+        self.h = self.L.shim_open(4400)
+
+    def encode(self, pcm: np.ndarray) -> bytes:
+        x, out = np.ascontiguousarray(pcm, np.int16), []
+        for i in (0, 160):
+            b = C.create_string_buffer(11)
+            self.L.shim_encode(self.h, x[i:].ctypes.data_as(C.c_void_p), b)
+            out.append(b.raw)
+        return b"".join(out)
+
+    def close(self) -> None:
+        if self.h:
+            self.L.shim_close(self.h)
+            self.h = None
+
+
 def opener(codec: str):
     if codec == "imbe_4400":
         return ImbeStream()

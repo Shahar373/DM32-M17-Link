@@ -492,6 +492,16 @@ class HdDataCfg(_M):
     _cs = field_validator("partner")(lambda cls, v: norm_callsign(v))
 
 
+class HdLiveCfg(_M):
+    """HD LIVE calls (IMBE 4400) over the DM32's own cable (radio/dm32/hdvoice.py). Off by default. Receiving needs only ``enabled``. Sending needs
+    ``transmit``, radio.tx_enabled, a radio that its operator set to HD LIVE and armed, and the gateway's arming; through a REAL radio also
+    ``real_transmit``, the operator's written decision."""
+    enabled: bool = False
+    transmit: bool = False
+    real_transmit: bool = False
+    outbound: Literal["codec2", "imbe_4400"] = "codec2"          # recorded voice (page, Telegram) goes out as M17 voice or as HD LIVE; never swapped
+
+
 class Config(_M):
     gateway: GatewayCfg = GatewayCfg()
     field: FieldCfg = FieldCfg()
@@ -508,6 +518,7 @@ class Config(_M):
     telemetry: TelemetryCfg = TelemetryCfg()
     maps: MapsCfg = MapsCfg()
     hddata: HdDataCfg = HdDataCfg()
+    hdlive: HdLiveCfg = HdLiveCfg()
 
     @property
     def simulated(self) -> bool:
@@ -541,6 +552,13 @@ class Config(_M):
             raise ValueError('hddata.transmit needs hddata.source = "dm32" and radio.tx_enabled = true')
         if self.hddata.real_transmit and not self.hddata.transmit:
             raise ValueError("hddata.real_transmit needs hddata.transmit = true")
+        h = self.hdlive
+        if h.enabled and self.radio.backend != "dm32":
+            raise ValueError('hdlive.enabled needs radio.backend = "dm32" (the RSP1B has radio.rsp1b.hd_live)')
+        if h.transmit and not (h.enabled and self.radio.tx_enabled):
+            raise ValueError("hdlive.transmit needs hdlive.enabled = true and radio.tx_enabled = true")
+        if (h.real_transmit or h.outbound != "codec2") and not h.transmit:
+            raise ValueError("hdlive.real_transmit and hdlive.outbound need hdlive.transmit = true")
         if self.rx_only:
             if self.radio.tx_enabled:
                 raise ValueError('radio.backend = "rsp1b" is receive-only: radio.tx_enabled must be false')

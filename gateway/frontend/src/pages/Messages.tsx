@@ -12,7 +12,7 @@ import { ActionButton, Chip, Empty, ErrorNote, Ltr, Modal, PageHeader, useAction
 import { StateChip, OriginBadge } from '../components/StateChip';
 import { Icon } from '../components/Icon';
 import { StationContext } from '../components/StationContext';
-import type { Key } from '../i18n/en';
+import { label } from '../lib/labels';
 import { cls, fmtAgo, fmtDateTime, fmtTime, utf8Bytes, fmtDbm, fmtDb } from '../lib/format';
 
 const STATES = ['QUEUED', 'TRANSMITTING', 'TRANSMITTED', 'ACKNOWLEDGED', 'FAILED', 'EXPIRED', 'CANCELLED', 'DELIVERY_UNKNOWN', 'RECEIVED'];
@@ -110,9 +110,10 @@ export function ErrorLine({ error }: { error: string }) {
   if (!error) return null;
   const w = /^waiting:\s*(\S+)/.exec(error);
   if (w) {
-    const k = `wait.${w[1]}` as Key;
-    return <p className="mt-1 text-[11px] text-warn" data-testid="waiting">{t('msg.waiting')}: {t(k) === k ? <bdi>{w[1]}</bdi> : t(k)}</p>;
+    return <p className="mt-1 text-[11px] text-warn" data-testid="waiting">{t('msg.waiting')}: <bdi>{label(t, 'wait', w[1])}</bdi></p>;
   }
+  const code = /^([a-z][a-z_]+):/.exec(error)?.[1];
+  if (code && label(t, 'why', code) !== code) return <p className="mt-1 text-[11px] text-bad" title={error} data-testid="error-reason"><bdi>{label(t, 'why', code)}</bdi></p>;
   return <p className="bidi mt-1 text-[11px] text-bad" dir="auto">{error}</p>;
 }
 

@@ -2,8 +2,11 @@
 // Live listening, push-to-talk (Chromium's fake microphone), the protocol table, exports, the DM32 + RSP1B card. SIMULATION only.
 //   PYTHON=... node gateway/tests/browser/live_audio.mjs
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import { apiCall, require, startBackend } from './lib.mjs';
+import os from 'node:os';
+import path from 'node:path';
+import { GATEWAY, apiCall, require, startBackend } from './lib.mjs';
 
 const { chromium } = require('playwright');
 const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
@@ -88,5 +91,51 @@ try {
     }
   }
   console.log('ok  a DM32: no live key, with the reason; no sideways scrolling');
-} finally { await browser.close(); await b.stop(); }
+} finally { await Promise.all(browser.contexts().map((c) => c.close())); await b.stop(); }
+
+// HD LIVE and HD DATA both ways through a DM32 (simulated radio; the codec is the test stub, not IMBE)
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'm17-stub-'));
+process.env.M17LINK_HD_MBE = execFileSync(process.env.PYTHON || 'python3',
+  ['-c', 'import sys, pathlib; sys.path.insert(0, sys.argv[1]); from hd_stub import build; print(build(pathlib.Path(sys.argv[2])) or "")', path.join(GATEWAY, 'tests/fixtures'), tmp], { encoding: 'utf8' }).trim();
+b = await startBackend({ extra: ['--dm32', '--hdlive', '--hddata', '--hd-tx'] });
+try {
+  const sim = (action, value) => apiCall(b.base, 'POST', '/radio/dm32/sim', { action, value });
+  const p = await open(b, '/voice'), he = await open(b, '/voice', 'he', { viewport: { width: 390, height: 800 } });
+  await p.locator('[data-testid="ptt"][data-available="1"]').waitFor({ timeout: 20000 });
+  await p.getByTestId('ptt-now').waitFor();                         // the radio is not armed yet, and the page says so before a press
+  await he.locator('[data-testid="ptt-now"][data-why="radio_not_armed"]').waitFor();
+  assert(/[א-ת]/.test(await he.getByTestId('ptt-now').innerText()));
+  if (process.env.SHOTS) await he.screenshot({ path: path.join(process.env.SHOTS, 'hd-live-he.png'), fullPage: true });
+  await apiCall(b.base, 'POST', '/radio/arm');
+  await p.getByTestId('ptt-now').waitFor({ state: 'detached', timeout: 60000 });
+  await p.getByTestId('ptt-dst').selectOption('@ALL');
+  await p.getByTestId('ptt-mic').click();
+  await until(p, 'ptt', 'data-phase', 'ready');
+  await p.getByTestId('ptt-key').scrollIntoViewIfNeeded();
+  await p.getByTestId('ptt-key').hover();
+  await p.mouse.down();
+  await until(p, 'ptt', 'data-phase', 'air');
+  await p.waitForTimeout(1500);
+  if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'hd-live-ptt-en.png'), fullPage: true });
+  await p.mouse.up();
+  await until(p, 'ptt', 'data-phase', 'ready');
+  let v = [];
+  for (let i = 0; i < 60 && !v.some((x) => x.direction === 'in' && x.codec === 'imbe_4400'); i++) { await p.waitForTimeout(250); v = (await apiCall(b.base, 'GET', '/voice')).items; }
+  assert(v.some((x) => x.direction === 'out' && x.codec === 'imbe_4400' && x.simulated && x.evidence.radio.state === 'done'), JSON.stringify(v));
+  assert(v.some((x) => x.direction === 'in' && x.codec === 'imbe_4400' && x.simulated), 'the partner\'s answer');
+  console.log('ok  HD LIVE: spoken in the browser, on the (simulated) air as IMBE, and the answer recorded');
+
+  // HD DATA: the reason while the radio is in the other mode, in both languages; then the transfer ends delivered
+  await sim('hd_mode', 'hd_live');
+  await p.goto(`${b.base}/hddata`); await he.goto(`${b.base}/hddata`);
+  const { id } = await apiCall(b.base, 'POST', '/hddata/text', { text: 'בדיקה' });
+  const row = `[data-testid="hd-transfer"][data-id="${id}"]`;
+  await p.locator(row).getByText('not in HD DATA mode').waitFor({ timeout: 20000 });
+  await he.locator(row).getByText('אינו במצב HD DATA').waitFor({ timeout: 20000 });
+  if (process.env.SHOTS) await he.screenshot({ path: path.join(process.env.SHOTS, 'hd-data-refused-he.png'), fullPage: true });
+  await sim('hd_mode', 'hd_data');
+  await p.locator(`${row} [data-state="DELIVERED"]`).waitFor({ timeout: 40000 });
+  for (const q of [p, he]) assert(await q.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+  console.log('ok  HD DATA: a refusal in Hebrew and English, then delivery');
+} finally { await browser.close(); await b.stop(); fs.rmSync(tmp, { recursive: true, force: true }); }
 assert.deepEqual(problems, []);

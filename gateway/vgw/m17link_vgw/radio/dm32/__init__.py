@@ -36,7 +36,7 @@ from ...config import Config
 from ..base import (Capabilities, ChannelState, Identity, RadioBackend, RadioError, RxFrame, SignalReport, TxFrame,
                     TxResult)
 from . import devstatus
-from .line import LineConfig, LineState, LineWatch, decide
+from .line import HD_CALL, QUIET, LineConfig, LineDecision, LineState, LineWatch, decide
 from .session import SessionPolicy, SessionTracker
 from .voice_rx import Dm32VoiceRx
 
@@ -104,6 +104,14 @@ class Dm32SerialBackend(RadioBackend):
         if cfg.hddata.enabled and cfg.hddata.source == "dm32":
             from .hdraw import HdLink
             self.hdraw = HdLink(device_simulated, cfg.hddata.transmit and cfg.radio.tx_enabled, cfg.hddata.real_transmit)
+        self.hdlink, self.hdvoice = self.hdraw, None      # [hdlive]: HD LIVE calls as IMBE frames, on the same port
+        if cfg.hdlive.enabled:
+            from .hdraw import HdLink
+            from .hdvoice import HdVoice
+            self.hdlink = self.hdraw or HdLink(device_simulated)
+            self.hdvoice = self.hdlink.voice = HdVoice(self._voice_rx_deliver, lambda kind, **k: self.live_rx(kind, **k), simulated=device_simulated,
+                                                       transmit=cfg.hdlive.transmit and cfg.radio.tx_enabled, real=cfg.hdlive.real_transmit,
+                                                       max_s=cfg.radio.max_voice_tx_seconds)
         self.hd_sending = lambda: False          # set by core.hddata: one of our HD bursts is at the radio
         self.session = SessionTracker(SessionPolicy(session_s=self.line.cfg.session_s,
                                                     arm_status_max_age_s=max(15.0, min(25.0, 1.5 * d.idle_status_interval_s))))
@@ -127,7 +135,7 @@ class Dm32SerialBackend(RadioBackend):
 
         def watched():
             self.watch = LineWatch(inner(), self.line.cfg)
-            return self.hdraw.tap(self.watch) if self.hdraw else self.watch
+            return self.hdlink.tap(self.watch) if self.hdlink else self.watch
         a = RadioAdapter(self.cfg.gateway.callsign, watched, simulated=self.device_simulated, describe=desc,
                          reconnect_backoff=self.cfg.radio.reconnect_backoff_s,
                          status_interval=self.line.cfg.idle_interval_s)
@@ -153,7 +161,9 @@ class Dm32SerialBackend(RadioBackend):
         from m17link import kiss as K
         from m17link import vdata
         owner, why = self.reliable_owner_now()
-        return Capabilities(rx_packet=bool(caps & K.CAP_RX_PACKET), tx_packet=bool(caps & K.CAP_TX_PACKET),
+        hd = self.hd_live_problem("tx")
+        return Capabilities(live_voice=not hd, live_voice_reason=hd, live_codecs=() if hd else ("imbe_4400",),
+                            rx_packet=bool(caps & K.CAP_RX_PACKET), tx_packet=bool(caps & K.CAP_TX_PACKET),
                             tx_telemetry=bool(caps & K.CAP_TX_PACKET),
                             rx_voice=self.voice_rx_ready()[0], tx_voice=bool(self._voice_tx_modes()),
                             voice_modes=tuple(sorted(set(self._voice_tx_modes()) | ({3200, 1600} if self.voice_rx_ready()[0] else set()),
@@ -179,6 +189,112 @@ class Dm32SerialBackend(RadioBackend):
         if not caps & K.CAP_RX_STREAM:
             return False, "this firmware does not forward received M17 streams (capability RX_STREAM absent)"
         return True, ""
+
+    # ---- HD LIVE ([hdlive]) ------------------------------------------------------------------------------------------------
+    def hd_live_problem(self, way: str) -> str:
+        """Why HD LIVE cannot be received ("rx") or sent ("tx") through this connection; "" when it can. A code, which the pages translate."""
+        from m17link_hd import liveif
+        v, a = self.hdvoice, self.adapter
+        if v is None:
+            return "hd_live_off"
+        if a is None or not a.connected:
+            return "radio_disconnected"
+        if not a.info.capabilities & (liveif.CAP_RX if way == "rx" else liveif.CAP_TX):
+            return "firmware_no_hd_live"
+        return v.tx_problem() if way == "tx" else "" if v.host.info else "radio_not_ready"
+
+    async def _hd_open(self, dst: str) -> None:
+        """Ask the radio how it is, then begin. Raises CallRefused."""
+        from .hdvoice import INFO_S, CallRefused
+        v, why = self.hdvoice, self.hd_live_problem("tx")
+        if why:
+            raise CallRefused(why)
+        asked = v.ask()
+        while v.info_at < asked:
+            if time.monotonic() - asked > INFO_S:
+                raise CallRefused("radio_silent", "the radio did not answer V_HELLO")
+            await asyncio.sleep(.01)
+        ok, why = self.armed_effective()
+        if not ok:
+            raise CallRefused("radio_not_armed", why)
+        v.open(dst)
+
+    async def _hd_close(self, abort: bool) -> dict:
+        v = self.hdvoice
+        v.close(abort)
+        end = time.monotonic() + 4.0
+        while v.sending and time.monotonic() < end:
+            await asyncio.sleep(.02)
+        if v.sending:
+            v.closed("radio_silent")
+        return v.result() or {"state": "refused", "reason": "link_lost", "units": 0, "filled": 0, "given": 0}
+
+    async def live_open(self, src: str, dst: str, codec: str) -> None:
+        from .hdvoice import CallRefused
+        if codec != "imbe_4400":
+            raise CallRefused("codec_not_supported")
+        prev = self.state
+        self.set_state("tx")                                     # nothing else is written from here on
+        try:
+            await self._hd_open(dst)
+        except BaseException:
+            self._tx_over(prev)
+            raise
+
+    async def live_frame(self, unit: bytes) -> None:
+        self.hdvoice.unit(unit)
+
+    async def live_close(self, why: str) -> dict:
+        try:
+            return await self._hd_close(abort=why.startswith("gate:"))
+        finally:
+            self._tx_over("connected")
+
+    def live_status(self) -> dict | None:
+        return self.hdvoice.result() if self.hdvoice else None
+
+    def _tx_over(self, prev: str) -> None:
+        if self.state == "tx":
+            self.set_state(prev if prev != "tx" else "connected")
+
+    async def _transmit_hd_live(self, frame: TxFrame) -> TxResult:
+        """A recorded message as an HD LIVE call, at the pace of speech. Never sent again by itself, and never as another codec."""
+        from .hdvoice import AHEAD, CallRefused
+        t0, v = time.time(), self.hdvoice
+
+        def no(why: str, ambiguous: bool = False, aired: float = 0.0) -> TxResult:
+            return TxResult(False, t0, time.time(), aired, why, simulated=self.device_simulated, ambiguous=ambiguous)
+        units = [frame.voice_frames[i:i + 22] for i in range(0, len(frame.voice_frames), 22)]
+        if not units or len(units[-1]) != 22:
+            return no("the recording is not whole IMBE units")
+        if v is not None and len(units) * .04 > v.longest_s:
+            return no(f"too_long: the radio takes calls of {v.longest_s:g} s")
+        try:
+            await self.live_open(frame.src, frame.dst, "imbe_4400")
+        except CallRefused as e:
+            return no(f"{e.code}: {e}")
+        t, r = time.monotonic(), None
+        why = "error"
+        try:
+            for i, u in enumerate(units):
+                await asyncio.sleep(max(0.0, t + (i - AHEAD) * .04 - time.monotonic()))
+                if not v.sending:
+                    break
+                ok, gate = self.may_go_on() if i % 25 == 24 else (True, "")
+                if not ok:
+                    why = f"gate:{gate}"
+                    break
+                await self.live_frame(u)
+            else:
+                why = "end"
+        finally:
+            r = await self.live_close(why if why == "end" else "gate:" + why)
+        aired = r["units"] * .04
+        if r["state"] == "done":
+            return TxResult(True, t0, time.time(), aired, f"HD LIVE: {r['units']} units on air" + (f", {r['filled']} filled with silence" if r["filled"] else ""),
+                            simulated=self.device_simulated, evidence="radio_reported")
+        return no(f"{r['reason'] or r['state']}: HD LIVE {r['state']} by the radio after {aired:.1f} s" + (f" ({why})" if why.startswith("gate:") else ""),
+                  ambiguous=r["state"] == "aborted" and bool(r.get("on_air") or r["given"]), aired=aired)
 
     def _voice_tx_modes(self) -> tuple[int, ...]:
         """Codec 2 modes this radio may be sent as a host stream: none unless ``radio.dm32.voice_tx`` and ``radio.tx_enabled`` are set
@@ -221,6 +337,8 @@ class Dm32SerialBackend(RadioBackend):
         def no(why: str, ambiguous: bool = False) -> TxResult:
             return TxResult(False, t0, time.time(), 0.0, why, simulated=self.device_simulated, ambiguous=ambiguous)
         mode = frame.voice_mode or 3200
+        if mode == 4400:
+            return await self._transmit_hd_live(frame)
         if mode not in self._voice_tx_modes():
             return no(f"voice {mode} is not available on this radio (radio.dm32.voice_tx off, TX disabled, or the firmware does not "
                       f"advertise TX_STREAM and the mode)")
@@ -511,6 +629,10 @@ class Dm32SerialBackend(RadioBackend):
         now = time.monotonic() if now is None else now
         w = self.watch
         st = self.adapter.state.status if self.adapter else {}
+        if self.hdvoice and self.hdvoice.receiving:
+            return LineDecision(QUIET, False, float("inf"), "an HD LIVE call is being handed over: nothing is written until its end")
+        if self.hdvoice and self.hdvoice.sending:
+            return LineDecision(HD_CALL, False, float("inf"), "an HD LIVE call is being sent: nothing else is written")
         return decide(now, self.line.cfg, last_unsolicited=w.last_unsolicited if w else None,
                       want_fresh_until=self.line.want_fresh_until, rx_active=st.get("rx_active"),
                       last_write=w.last_write if w else None, keepalive_pending=self.session.keepalive_pending)
@@ -536,17 +658,27 @@ class Dm32SerialBackend(RadioBackend):
                         if nxt is not None and d.interval_s != float("inf") and nxt > time.monotonic() + d.interval_s:
                             a.m._next_status = time.monotonic() + d.interval_s
                         a.process()
-                    elif a.connected and self.cfg.radio.dm32.voice_rx:
+                    elif a.connected and (self.cfg.radio.dm32.voice_rx or self.hdvoice):
                         a.m.process_rx(0.02)            # the radio is sending: read it (voice), write nothing
                     a.m.flush_positions()
                     self._events_step(now, d.may_write)
                     self._role_step(now, d.may_write)
                     self._device_step(now, d.may_write)
+                    if self.hdvoice and a.connected:
+                        self._hd_live_step(a, d.may_write)
                     if self.hdraw and a.connected and d.may_write and self.state != "tx" and not self._pending:
                         self.hdraw.step(a.client)
             except Exception as e:  # noqa: BLE001
                 self._call(self.set_state, "error", f"{type(e).__name__}: {e}")
             self._stop.wait(0.02)
+
+    def _hd_live_step(self, a, may_write: bool) -> None:
+        from m17link_hd import liveif
+        try:
+            self.hdvoice.step(a.client, bool(a.info.capabilities & (liveif.CAP_RX | liveif.CAP_TX)), may_write and not self._pending)
+        except Exception as e:  # noqa: BLE001 - the cable went away under our call: the adapter finds out by itself
+            self.hdvoice.closed()
+            a.state.last_error = f"HD LIVE: {type(e).__name__}"
 
     def _observe_session(self, now: float) -> None:
         a, w = self.adapter, self.watch
@@ -564,7 +696,9 @@ class Dm32SerialBackend(RadioBackend):
     def _status_mono(self, now: float) -> float:
         """The adapter stamps statuses with wall time; the tracker works in monotonic seconds."""
         at = self.adapter.state.last_status_at if self.adapter else 0.0
-        return now - max(0.0, time.time() - at) if at else 0.0
+        mono = now - max(0.0, time.time() - at) if at else 0.0
+        # during our own HD LIVE call no status is asked for; each answer to it says that the radio still goes on, which it does only while armed
+        return max(mono, self.hdvoice.alive_at()) if mono and self.hdvoice and self.hdvoice.sending else mono
 
     def identity_problem(self) -> str:
         """The radio on the cable says it transmits under another callsign than the Gateway's (the wrong handheld, or one
@@ -936,7 +1070,7 @@ class Dm32SerialBackend(RadioBackend):
         age = max(0.0, time.time() - at) if at else None
         limit = 2 * self.line.cfg.idle_interval_s + 5.0        # two missed status polls
         # while a call streams in, the gateway does not poll: the stream itself is the data
-        busy = self.voice_rx.open()
+        busy = self.voice_rx.open() or bool(self.hdvoice and (self.hdvoice.receiving or self.hdvoice.sending))
         ok = bool(a is not None and a.connected and (busy or (age is not None and age <= limit)))
         return {"basis": "kiss", "ok": ok, "age_s": None if age is None else round(age, 2), "max_age_s": limit}
 
@@ -949,6 +1083,8 @@ class Dm32SerialBackend(RadioBackend):
         ok, why = self.voice_rx_ready()
         h["voice"] = {"rx": self.voice_rx.health() | {"ready": ok, "why_not": why, "ignored": dict(self.voice_rx_ignored)},
                       "tx": {"modes": list(self._voice_tx_modes()), "enabled_in_config": bool(self.cfg.radio.dm32.voice_tx)}}
+        h["hd_live"] = {"rx": self.hd_live_problem("rx"), "tx": self.hd_live_problem("tx"), "now": self.hdvoice.state_problem() if self.hdvoice else ""} | (
+            self.hdvoice.health() if self.hdvoice else {})
         h["line"] = self.line.to_dict() | ({"wire": self.watch.snapshot()} if self.watch else {})
         return h
 

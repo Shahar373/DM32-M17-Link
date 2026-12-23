@@ -43,7 +43,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 
-QUIET, PRE_TX, RX_ACTIVE, IDLE, POST_CALL = "quiet", "pre_tx", "rx_active", "idle", "post_call"
+QUIET, PRE_TX, RX_ACTIVE, IDLE, POST_CALL, HD_CALL = "quiet", "pre_tx", "rx_active", "idle", "post_call", "hd_call"
 
 
 @dataclass

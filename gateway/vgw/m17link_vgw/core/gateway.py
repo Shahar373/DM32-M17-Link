@@ -103,6 +103,9 @@ class Gateway:
         self.reliable = Reliable(cfg, self.db, self.bus, self.scheduler, self.backend)
         self.messages.reliable = self.reliable
         self.voice = VoiceService(cfg, self.db, self.bus, self.stations, self.scheduler)
+        if getattr(self.backend, "hdvoice", None):
+            self.voice.hd_live = lambda: self.backend.hd_live_problem("tx")
+            self.voice.hd_live_now = self.backend.hdvoice.state_problem
         self.dataonly = DataOnlyService(cfg, self.bus)
         self.hddata = HdDataService(cfg, self.bus, self.gate, self)     # prototype, off by default
         self.location = LocationService(cfg, self.db, self.bus, self.stations)
@@ -450,7 +453,7 @@ class Gateway:
                           "on_air": self.scheduler.tx_active.ref if self.scheduler.tx_active else None},
                 "hddata": {"enabled": self.cfg.hddata.enabled, "receive_only": self.hddata.receive_only},
                 "monitor": {"state": self.monitor.backend.state, "released": self.monitor.released} if self.monitor else None,
-                "live_voice": b.capabilities().live_voice, "text_max": self.messages.text_max(),
+                "live_voice": b.capabilities().live_voice, "live_codecs": list(b.capabilities().live_codecs), "text_max": self.messages.text_max(),
                 "internet": {True: "online", False: "offline", None: "unknown"}[self.network.internet_ok],
                 "telegram": (self.telegram.state if self.telegram else "disabled"),
                 "telegram_simulated": bool(self.telegram and self.telegram.api.simulated),

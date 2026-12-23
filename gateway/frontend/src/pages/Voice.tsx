@@ -181,6 +181,7 @@ function Recorder({ info, onSent }: { info?: VoiceInfo; onSent: () => void }) {
   const [elapsed, setElapsed] = useState(0);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [fileName, setFileName] = useState('');
+  const [as, setAs] = useState('');
   const [busy, setBusy] = useState(false);
   const chunks = useRef<Blob[]>([]);
   const started = useRef(0);
@@ -189,7 +190,9 @@ function Recorder({ info, onSent }: { info?: VoiceInfo; onSent: () => void }) {
   const max = info?.max_seconds ?? 30;
   const secure = window.isSecureContext;
   const canRecord = secure && !!navigator.mediaDevices?.getUserMedia && typeof window.MediaRecorder !== 'undefined';
-  const ready = info ? info.ffmpeg && info.codec2 : false;
+  const hdLive = info?.hd_live === '' && !!info.imbe;                   // this radio connection can send HD LIVE
+  const codec = as || info?.outbound || 'codec2';
+  const ready = info ? info.ffmpeg && (codec === 'imbe_4400' ? !!info.imbe : info.codec2) : false;
 
   useEffect(() => {
     if (!rec) return;
@@ -226,6 +229,7 @@ function Recorder({ info, onSent }: { info?: VoiceInfo; onSent: () => void }) {
     setBusy(true);
     const fd = new FormData();
     fd.append('station', station);
+    if (as) fd.append('codec', as);
     const ext = blob.type.includes('ogg') ? 'ogg' : blob.type.includes('mp4') ? 'm4a' : blob.type.includes('wav') ? 'wav' : 'webm';
     fd.append('audio', blob, fileName || `recording.${ext}`);
     try {
@@ -250,6 +254,10 @@ function Recorder({ info, onSent }: { info?: VoiceInfo; onSent: () => void }) {
             <option value="@ALL">@ALL</option>
           </select>
         </label>
+        {hdLive && (
+          <label className="block space-y-0.5"><span className="label">{t('voice.sendAs')}</span>
+            <select className="input" value={codec} onChange={(e) => setAs(e.target.value)} disabled={!isAdmin} data-testid="voice-as">
+              <option value="codec2">{t('voice.asM17')}</option><option value="imbe_4400">{t('voice.asHd')}</option></select></label>)}
         {!canRecord && (
           <p className="rounded border border-warn/40 bg-warn/10 px-2 py-1.5 text-xs text-warn" data-testid="mic-unsupported">
             {!secure ? t('voice.insecure') : t('voice.unsupported')}

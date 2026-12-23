@@ -52,12 +52,13 @@ class Capabilities:
     reconnect: bool = True
     simulated: bool = False
     live_voice: bool = False         # carries speech while it is spoken (live_open / live_frame / live_close)
+    live_codecs: tuple[str, ...] = ()
     live_voice_reason: str = "live voice from a computer is not implemented for this radio"
     rx_only: bool = False            # no transmit path exists at all: the UI and the API refuse composing and arming
 
     def to_dict(self) -> dict:
         d = asdict(self)
-        d["voice_modes"] = list(self.voice_modes)
+        d["voice_modes"], d["live_codecs"] = list(self.voice_modes), list(self.live_codecs)
         return d
 
 
@@ -300,6 +301,10 @@ class RadioBackend(abc.ABC):
             return not channel_verdict(self.channel_state())[0]
         except Exception:  # noqa: BLE001  - a failing report is an unknown channel, never a clear one
             return True
+
+    def live_status(self) -> dict | None:
+        """What the radio says of the live call that runs: {"state", "reason", "units"}. None: this backend does not know."""
+        return None
 
     def device_tx_ready(self) -> tuple[bool, str]:
         """Whether the device itself will transmit now (DM32: its operator armed Host TX). Default: yes."""

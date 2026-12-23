@@ -117,7 +117,7 @@ class RadioScheduler:
     def estimate(self, frame: TxFrame) -> float:
         if frame.kind == "voice":
             # one M17 stream frame carries 16 bytes of Codec 2 at 3200 (two 20 ms frames), 8 bytes at 1600
-            per = 16 if frame.voice_mode == 3200 else 8
+            per = {3200: 16, 4400: 22}.get(frame.voice_mode, 8)
             return voice_airtime(-(-len(frame.voice_frames) // per))
         n = len((frame.text or "").encode("utf-8")) + 2 if frame.text is not None else len(frame.payload) + 1
         return packet_airtime(n)

@@ -58,7 +58,7 @@ export default function HdData() {
       {d?.info.running && (
         <>
           <p className={cls(note, d.info.simulated ? 'border-sim/40 bg-sim/10 text-sim' : 'border-warn/40 bg-warn/10 text-warn')} data-testid="hd-stage">
-            {d.info.simulated && t('hd.stageSim')} {rxOnly ? t('hd.stageRx') : ''}
+            {d.info.simulated && t('hd.stageSim')} {rxOnly ? t('hd.stageRx') : d.info.real_transmission ? t('hd.stageReal') : ''}
           </p>
           {!rxOnly && !d.info.tx.possible && <p className={cls(note, 'border-warn/40 bg-warn/10 text-warn')} role="status" data-testid="hd-tx-problem" data-problem={d.info.tx.problem}>
             <b>{t(d.info.tx.locked ? 'hd.txLocked' : 'hd.txNow')}</b> {label(t, 'hd.tx', d.info.tx.problem)}</p>}

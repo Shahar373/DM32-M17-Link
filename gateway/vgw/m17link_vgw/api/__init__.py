@@ -500,13 +500,13 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         return {"items": gw.voice.list(station, direction), "info": gw.voice.info()}
 
     @app.post("/api/v1/voice", status_code=201)
-    async def voice_send(station: str = Form(""), audio: UploadFile = File(...), u=Depends(admin)):
+    async def voice_send(station: str = Form(""), codec: Literal["", "codec2", "imbe_4400"] = Form(""), audio: UploadFile = File(...), u=Depends(admin)):
         data = await audio.read(cfg.voice.max_upload_bytes + 1)
         # ffmpeg and Codec 2 run in a worker thread, so the event loop (radio, WebSocket) is not held up
         station = station or cfg.field.station
         if not station:
             raise HTTPException(422, {"error": "no_station", "detail": "no station given and no field handheld configured"})
-        return await asyncio.to_thread(gw.voice.create, station, data, origin="web", author=u["name"])
+        return await asyncio.to_thread(gw.voice.create, station, data, origin="web", author=u["name"], codec=codec)
 
     @app.get("/api/v1/voice/{vid}/audio")
     async def voice_audio(vid: str, format: str = Query("", pattern="^(|wav)$"), _=Depends(viewer)):

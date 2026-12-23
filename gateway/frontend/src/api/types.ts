@@ -42,7 +42,7 @@ export interface HdReceived {
 export interface LiveCall { id: number; path: string; src: string; dst: string; codec: string; simulated: boolean; at: number; problem: string; seconds?: number }
 export interface AudioInfo {
   live: { listeners: number; calls: LiveCall[]; stats: Record<string, number> };
-  ptt: { available: boolean; reason: string; codecs: string[]; max_seconds: number; active: { dst: string; by: string } | null; stats: Record<string, number>; simulated: boolean };
+  ptt: { available: boolean; reason: string; now?: string; codecs: string[]; max_seconds: number; active: { dst: string; by: string } | null; stats: Record<string, number>; simulated: boolean };
 }
 export interface ProtocolRow { id: string; rx: { state: string; why: string }; tx: { state: string; why: string } }
 interface Path4 { heard: number; delivered: number; duplicates: number; only_here: number }
@@ -52,7 +52,7 @@ export interface Receivers {
   diversity: { dm32: Path4; rsp1b: Path4; both: number; voice_choice: Record<string, number>; waiting: number } | null;
 }
 export interface HdData {
-  info: { stage: string; source: string; simulated: boolean; enabled: boolean; running: boolean; reason: string; max_file_bytes: number;
+  info: { stage: string; source: string; simulated: boolean; real_transmission?: boolean; enabled: boolean; running: boolean; reason: string; max_file_bytes: number;
     max_voice_s: number; voice_codecs: Record<string, boolean>; tx: { possible: boolean; problem: string; locked: boolean };
     stored_bytes: number; max_store_bytes: number };
   me?: string; partner?: string; link?: string; links?: string[]; receive_only?: boolean; receipts?: boolean;
@@ -143,7 +143,7 @@ export interface DataOnlyItem { ref: string; direction: 'in' | 'out'; peer: stri
   simulated: boolean; ack: 'pending' | 'received' | 'missing' | 'rejected' | 'none'; route: Record<string, unknown> }
 export interface DataOnlyList { info: { stage: string; transport: boolean; note: string; can_simulate: boolean; max_bytes: number;
   states: string[]; levels: string[] }; items: DataOnlyItem[] }
-export interface VoiceInfo { imbe?: boolean; imbe_problem?: string; engine?: { requested: string; active: string; note: string }; codec2: boolean; codec2_problem?: string; ffmpeg: boolean; mode: number; max_seconds: number;
+export interface VoiceInfo { imbe?: boolean; hd_live?: string; outbound?: string; imbe_problem?: string; engine?: { requested: string; active: string; note: string }; codec2: boolean; codec2_problem?: string; ffmpeg: boolean; mode: number; max_seconds: number;
   ttl_s?: number }
 
 export interface Capabilities { [k: string]: boolean | number[] | undefined; simulated?: boolean }

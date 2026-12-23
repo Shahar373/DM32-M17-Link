@@ -163,11 +163,11 @@ export function PttCard() {
     ws.onclose = () => { if (io.current?.ws === ws) { close(); setNote({ bad: true, text: t('ptt.noLink') }); } };
     ws.onmessage = (m) => {
       const e = JSON.parse(m.data);
-      if (e.type === 'state') { t0.current = Date.now(); setSecs(0); setPhase('air'); }
+      if (e.type === 'state' && e.state === 'on_air') { t0.current = Date.now(); setSecs(0); setPhase('air'); }
       if (e.type === 'refused') { live.current = false; setPhase('ready'); setNote({ bad: true, text: `${t('ptt.refused')}: ${label(t, 'ptt.w', e.reason)}` }); }
       if (e.type === 'end') {
         live.current = false; setPhase('ready');
-        setNote({ bad: e.why !== 'released', text: `${label(t, 'ptt.e', String(e.why).split(':')[0])} · ${fmtClock(e.seconds)}` });
+        setNote({ bad: e.why !== 'released', text: `${e.why.startsWith('gate:') ? `${t('ptt.e.gate')} (${label(t, 'why', e.why.slice(5))})` : label(t, 'ptt.e', e.why)} · ${fmtClock(e.seconds)}` });
       }
     };
     setPhase('ready');
@@ -175,7 +175,7 @@ export function PttCard() {
   const press = () => {
     if (phase !== 'ready' || !dst || live.current) return;
     setNote(null); live.current = true; setPhase('asking');
-    io.current?.ws.send(JSON.stringify({ type: 'start', dst, codec: 'codec2_3200' }));
+    io.current?.ws.send(JSON.stringify({ type: 'start', dst, codec: p?.codecs[0] }));
   };
 
   if (!p) return null;
@@ -184,12 +184,13 @@ export function PttCard() {
       <div className="space-y-2.5" data-testid="ptt" data-phase={phase} data-available={p.available ? '1' : '0'}>
         {!p.available ? (
           <div className="rounded border border-line bg-panel2 px-2.5 py-2 text-[13px]" data-testid="ptt-unavailable">
-            <p className="font-medium text-warn">{t('ptt.unavailable')}</p><p className="mt-0.5 text-xs text-muted">{t('ptt.unavailableWhy')}</p></div>
+            <p className="font-medium text-warn">{t('ptt.unavailable')}</p><p className="mt-0.5 text-xs text-muted">{label(t, 'why', p.reason) !== p.reason && <>{label(t, 'why', p.reason)}. </>}{t('ptt.unavailableWhy')}</p></div>
         ) : !secure ? <p className="text-xs text-warn">{t('voice.insecure')}</p> : <>
           <label className="block"><span className="label">{t('voice.to')}</span>
             <select className={cls('input', dst && 'font-mono')} dir={dst ? 'ltr' : undefined} value={dst} disabled={!isAdmin || phase === 'air' || phase === 'asking'} onChange={(e) => setDst(e.target.value)} data-testid="ptt-dst">
               <option value="">{t('voice.chooseStation')}</option>
               {(stations.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.callsign}</option>)}<option value="@ALL">@ALL</option></select></label>
+          {p.now && phase !== 'air' && phase !== 'asking' && <p className="text-xs text-warn" data-testid="ptt-now" data-why={p.now}>{t('ptt.now')} {label(t, 'why', p.now)}</p>}
           {phase === 'closed' ? <ActionButton onClick={openMic} data-testid="ptt-mic"><Icon name="mic" size={15} />{t('ptt.openMic')}</ActionButton> : <>
             <button className={cls('btn h-16 w-full touch-none select-none justify-center text-base', phase === 'air' ? 'btn-danger' : 'btn-primary')} disabled={!dst}
               data-testid="ptt-key" aria-pressed={phase === 'air'}
@@ -199,7 +200,7 @@ export function PttCard() {
               <Icon name="mic" size={20} />{phase === 'air' ? <>{t('ptt.onAir')} <span className="num font-mono" dir="ltr">{fmtClock(secs)}</span></> : t(phase === 'asking' ? 'ptt.asking' : 'ptt.hold')}</button>
             <div className="h-1.5 overflow-hidden rounded-full bg-raised" role="meter" aria-label={t('ptt.level')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)}>
               <div className="h-full rounded-full bg-ok" style={{ width: `${level * 100}%` }} /></div>
-            <div className="flex items-center justify-between text-[11px] text-faint"><span>{t('ptt.limit', { s: p.max_seconds })}</span>
+            <div className="flex items-center justify-between text-[11px] text-faint"><span>{t('ptt.limit', { s: p.max_seconds })} · {t('ptt.codec')}: <Ltr>{CODEC[p.codecs[0]] ?? p.codecs[0]}</Ltr></span>
               <button className="btn btn-sm btn-ghost" onClick={close}>{t('ptt.closeMic')}</button></div>
           </>}
         </>}

@@ -29,6 +29,8 @@ class HdLink:
         self.on_open = lambda: None
         self.on_close = lambda: None
         self.on_drop = lambda burst: None
+        self.voice = None                                 # HdVoice: HD LIVE shares the port, its messages are 0xA0 to 0xAF
+        self._split = None
         self._bursts: collections.deque[tuple[float, int, list[bytes]]] = collections.deque()
         self._out: collections.deque[bytes] = collections.deque(maxlen=4)       # a stale greeting is worth nothing
         self.counters = {"bytes_in": 0, "written": 0, "refused_writes": 0, "bursts": 0, "bursts_dropped": 0}
@@ -53,7 +55,15 @@ class HdLink:
 
     def received(self, data: bytes) -> None:
         self.counters["bytes_in"] += len(data)
-        self.on_read(data)
+        if self.voice is None:
+            self.on_read(data)
+            return
+        from m17link import kiss
+        from m17link_hd import rawif
+        self._split = self._split or kiss.Decoder()
+        for f in self._split.feed(data):
+            m = rawif.unpack(f.payload)
+            (self.voice.received if m and m[0] >> 4 == 0xA else self.on_read)(kiss.encode(f.port, f.cmd, f.payload))
 
     def step(self, client) -> None:
         """Pump thread: the line is free."""
@@ -97,11 +107,16 @@ class HdTap:
         self.inner.open()
         self.link._bursts.clear()
         self._start = self._hd = False
+        self.link._split = None
         self.link.on_open()
+        if self.link.voice:
+            self.link.voice.opened()
 
     def close(self) -> None:
         self.link._bursts.clear()                           # what the radio never got must not leave on the next connection
         self.link.on_close()
+        if self.link.voice:
+            self.link.voice.closed()
         self.inner.close()
 
     def describe(self) -> str:

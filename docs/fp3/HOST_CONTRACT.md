@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # FP3 host interface contract
 
-For the Gateway, Studio and kit sessions. **Contract revision 2, 2026-12-23.** Owner: the firmware session (`integration/fp3-full-duplex-features`).
+For the Gateway, Studio and kit sessions. **Contract revision 3, 2026-12-23.** Owner: the firmware session (`integration/fp3-full-duplex-features`).
 A change to anything on this page gets a new revision in the table at the end and is pushed before the firmware uses it.
 
 All of it is in the firmware image and tested with the real firmware code on a computer (`tests/fp3/test_two_radios.py`). **Nothing here has run on a radio.**
@@ -23,7 +23,8 @@ Never decide by the image name. Decide by capabilities.
 |---|---|---|
 | existing | `TX_PACKET`, `TX_STREAM` | the image can send standard M17 for a computer. Both clear in the lab image |
 | 16 | `HDRAW` | KISS port 3 is there |
-| 17 | `HDRAW_TX` (new) | port 3 also takes bursts to send. Clear in the lab image |
+| 17 | `HDRAW_TX` | port 3 also takes bursts to send. Clear in the lab image |
+| 18, 19 | `HDVOICE_RX`, `HDVOICE_TX` (revision 3) | HD LIVE as IMBE frames: [HD_VOICE_SERIAL](HD_VOICE_SERIAL.md). Clear in the lab image |
 
 2. **HDRAW HELLO** ([format](../hd-data/RAW_FRAME_INTERFACE.md)). Version stays **1**. Flags: 1 simulated, 2 can transmit, 4 armed, **8 (new) STATUS_GET is answered**.
    **`max frames` is 64, not 90**, header frames included. Read it, never assume it. A longer burst is refused with reason 5.
@@ -40,6 +41,16 @@ On top of it every burst passes the radio's own checks: TX inhibit, receive-only
 operator to have chosen **HD DATA** on the radio. That choice is not stored: after every start the radio is in standard M17.
 
 A computer cannot switch the mode, clear the inhibit or arm itself. It can only ask, and show the operator what to press.
+
+**What ends the permission ends what was handed over** (revision 3): ABORT and TX_DISARM on port 0, the operator's cancel or withdrawal on the radio, a change of the radio's role and the end of the session
+take back a standard packet that still waits for a clear channel, a raw burst and an HD call. ABORT leaves the permission. Its result reads ABORTED (GET_STATUS, same packet id).
+
+**A new program on the port has no permission** (revision 3). The cable does not tell the radio who is writing. So every control request carries a sequence number that counts up by one, and a **GET_INFO whose
+number is not 1 to 8 above the last request's** disarms and drops what waits. Therefore: count the sequence over all control requests, send GET_INFO first after opening the port, and do not send it with a fixed
+number as a heartbeat (use PING or GET_STATUS). What this cannot see: a program that never sends GET_INFO, or whose number happens to follow. For those the 30 s limit remains.
+
+**Repeats.** The radio never repeats a computer's packet, burst or call. A computer that repeats a reliable message by itself: at most 3 transmissions in all, the same message id, none after the receipt, none after
+an unknown result, and none after ABORT, disarm, a channel change, TX inhibit or a new session. ABORT, disarm and the end of a session also end the automatic repeats of the radio's **own** messages.
 
 ## STATUS_GET and STATUS (new in HDRAW 1)
 
@@ -77,7 +88,8 @@ check refused, 10 HD DATA mode is off or no M17 channel, 11 time-out timer, 12 t
   Start each session with a **random** id, so that a restarted program does not meet its old one.
 - **Time limit:** `valid for ms` counts from TX_BEGIN, 10 s at most. Past it: expired.
 - **Disconnect:** when the host session ends, a waiting burst is dropped and one on air is stopped (reason 8). After a reconnect the radio is disarmed, nothing continues by itself.
-- **PTT:** the operator's key wins over a waiting burst (reason 7).
+- **PTT:** the operator's key wins over a waiting burst (reason 7). A press **during** a computer's transmission is not seen on the DM32, whose PTT shares the data line ([why, and what ends it](HD_VOICE_SERIAL.md#sending)).
+- **One direction at a time:** do not write while the radio hands over a reception, and wait for each answer before the next request ([rules](HD_VOICE_SERIAL.md#one-direction-at-a-time)).
 - **TX inhibit** switched on: a waiting burst is dropped and one on air is stopped (reason 9).
 - **Channel change:** a waiting burst is dropped. The radio changes the channel only after a burst that is on air, so that one ends "done".
 
@@ -85,9 +97,9 @@ check refused, 10 HD DATA mode is off or no M17 channel, 11 time-out timer, 12 t
 
 | | |
 |---|---|
-| HD LIVE voice | Neither direction. The radio speaks and hears it itself; the SDR decoder is the only computer-side receiver. Use HD DATA kind 5 for recorded voice |
+| HD LIVE as audio | Never. As IMBE frames, both ways, from revision 3: [HD_VOICE_SERIAL](HD_VOICE_SERIAL.md) |
 | Messages of the handheld's own HD DATA | They appear in the radio's messenger. The computer still gets the raw frames of everything received |
-| Two answers to one sender | While a computer is armed and takes raw frames, **it** answers; the radio's own receiver stays silent. Otherwise the radio answers, if its operator allowed receipts |
+| Two answers to one sender | While a computer is armed and takes raw frames, **it** answers; the radio's own receiver stays silent. Otherwise the radio answers, if its operator allowed receipts for HD DATA. That is a setting of its own ("Send HD receipts"), **off** at every start |
 
 ## Objects
 
@@ -109,5 +121,6 @@ reads the **packet** form only (raw type 0x00) and answers with a receipt if its
 
 | Revision | Change |
 |---|---|
+| 3 | HD LIVE as IMBE frames (new operations 10–15 and A0–A5, bits 18 and 19, reasons 13–15). What ABORT, disarm and the end of a session take back. GET_INFO out of sequence disarms. Rule for repeats. HD receipts are their own setting |
 | 2 | nothing changes on the wire. Said clearly: same id *and content*; random first id; TX inhibit and channel change during a burst; D1 positions; DATA ONLY packets and streams; `radio_tx` |
 | 1 | first: bit 17, HELLO flag 8, 64 frames, STATUS_GET/STATUS, reasons 8–12, same-id rule |

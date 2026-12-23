@@ -60,7 +60,7 @@ class SimulatorBackend(RadioBackend):
 
     def capabilities(self) -> Capabilities:
         return Capabilities(rx_packet=True, tx_packet=True, rx_voice=True, tx_voice=True, tx_telemetry=True,
-                            voice_modes=(3200, 1600), live_voice=True, live_voice_reason="",
+                            voice_modes=(3200, 1600), live_voice=True, live_voice_reason="", live_codecs=("codec2_3200", "codec2_1600"),
                             rx_location=True, channel_occupancy=True, signal_quality=True, frequency_control=True,
                             gain_control=True, tx_power_control=True, frequency_correction=True, tx_inhibit=False,
                             simulated=True, reliable_owner=self.cfg.simulation.reliable_owner,
