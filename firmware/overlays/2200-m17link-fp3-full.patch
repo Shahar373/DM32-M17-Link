@@ -1552,6 +1552,19 @@ index ff142a8..2da932d 100644
  run-m17l-rc23gw: uiSimRC23GW uiSimRC23GWHe
  	@mkdir -p out/m17g
  	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_none.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 7 expect:screen=m17t-peer expect:shows=None_received expect:shows=unverified expect:hides=Connected expect:m17a_gws1=0 expect:m17a_sends=0" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
+diff --git a/tests/host/cpsTest.c b/tests/host/cpsTest.c
+index 86eae40..e536810 100644
+--- a/tests/host/cpsTest.c
++++ b/tests/host/cpsTest.c
+@@ -744,6 +744,8 @@ static void test_bad_requests(void)
+ 	CHECK(!st.pending);
+ 
+ 	// A power cut in the middle of a commit: the next boot finishes it from the journal
++	// (the refused commit above is still in the journal: a boot finishes it, so that the cut below is in this commit)
++	boot();
+ 	memcpy(old, sim_flash_data + 0x8000, sizeof(old));
+ 	CHECK(x_prepare(0x8) && x_data(0x8100, d, 32, 0));
+ 	sim_flash_cut_after(4096 + 50);		// J1 written (1 + 4096 units), J0's header (1 + 16), the target erased
 diff --git a/tests/host/sim/m17l_hd_sim.c b/tests/host/sim/m17l_hd_sim.c
 index dcf1dab..8a97b3e 100644
 --- a/tests/host/sim/m17l_hd_sim.c
