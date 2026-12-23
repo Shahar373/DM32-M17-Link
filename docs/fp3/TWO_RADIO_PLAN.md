@@ -13,6 +13,12 @@
 | G4 | Dummy load on each radio. Between the radios at least 60 dB of attenuation; the RSP1B behind its own attenuator, input level checked first |
 | G5 | Lowest power, time-out timer 60 s, one permitted frequency written on the sheet |
 
+**Two things to know before the first start**
+
+- **No setting and no CPS write on either image before step 1.5 passed.** The receive-only image also lacks the storage repairs ([K17](RISKS.md)).
+- **A radio that came with the factory firmware** (radio B) may report its settings region as *foreign*: it then runs on defaults and saves nothing, TX inhibit included ([K18](RISKS.md)). Check with
+  `rfoundry_debug.py storage info`. `storage claim` erases that region and needs its own approval. Until then do not count on a saved TX inhibit: use the dummy load.
+
 Record for each step: date, both SHA-256, frequency, attenuation, result, and the numbers from **HD status** or `view m17_rx`. Label: HARDWARE.
 
 ## Stage 1: no transmission (radio A, TX inhibit on)

@@ -50,7 +50,7 @@ The authoritative list for the integration candidate. Older matrices ([FP2.1](..
 | Band scope | ✔ | – | n/a | – | ✔ | – | not compiled (`M17LINK_SCOPE=n`, as FP2.1) |
 | DMR, analog FM, broadcast FM, airband (RadioFoundry) | ✔ | ✔ | ✔ | radio menus | – | – | unchanged upstream functions; not retested here |
 
-Older profiles (32) and `m17link-fp3-base` stay byte-identical to their previous builds. `m17link-fp3-hd-lab` is receive-only with the transmitter locked in the image.
+Older profiles (32) and `m17link-fp3-base` stay byte-identical to their previous builds. `m17link-fp3-hd-lab` is receive-only with the transmitter locked in the image. It does not have the ST-01/ST-02 storage repairs ([K17](../fp3/RISKS.md)).
 
 ## Gateway, Raspberry Pi
 
