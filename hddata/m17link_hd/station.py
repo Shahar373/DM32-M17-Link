@@ -20,7 +20,7 @@ from .store import HELD, QUEUED, Store
 COMPUTER = arq.Limits(max_object=65536, max_partials=8, partial_ttl_s=86400.0, remember=1024)
 MEANING = {
     QUEUED: "Waiting to be sent.",
-    HELD: "Was waiting when the program stopped. Nothing is sent until you release it.",
+    HELD: "Was waiting when the program stopped, or waited too long. Nothing is sent until you release it.",
     SENDING: "Being sent. Missing parts are repeated.",
     WAITING: "Sent; waiting for the receiving station's answer.",
     DELIVERED: "The receiving station checked and stored the whole object.",
@@ -56,6 +56,7 @@ class Job:
     tries: int = 0
     due: bool = False                        # the wait for an answer is over
     blocked: str = ""
+    since: float = 0.0                       # asked for, or last allowed to go on air
 
 
 class Station:
@@ -63,6 +64,7 @@ class Station:
     ANSWER_S = .15 + W.air_s(2) + .25
     RADIO_ANSWER_S = 3.0                     # the same for a real radio: it listens before it answers (CSMA), as the firmware's own sender waits
     BUSY_LIMIT, BLOCK_RETRY_S = 40, 5.0
+    STALE_S = 1800.0                         # what waited this long for its turn or the permission is not sent by itself any more
 
     def __init__(self, me: int, transport, store: Store, clock, at, *, mcs=3, policy=arq.Policy(), limits=COMPUTER, answer=True, permit=None,
                  on_event=None, seed=None, radio_tx=False):
@@ -119,20 +121,22 @@ class Station:
     def _enqueue(self, peer, obj, data, mcs):
         s = self.store.next_session()
         j = Job(self.store.add_outgoing(peer, obj, mcs, s), peer, obj, data, mcs, s, created=self.store.wall())
+        j.since = self.now
         self.jobs[j.id] = j
         self._changed(j)
         self.at(0, self._kick)
         return j.id
 
     def release(self, i):
-        self._need(i, HELD)
-        self._to(self.jobs[i], QUEUED)
+        j = self._need(i, HELD)
+        j.since = self.now
+        self._to(j, QUEUED)
 
     def resume(self, i):
         """Ask the receiver what it has, then send only that. For INTERRUPTED and UNKNOWN."""
         j = self._need(i, INTERRUPTED, UNKNOWN)
         j.sender.resume()
-        j.due, j.unsent = True, None
+        j.due, j.unsent, j.since = True, None, self.now
         self._to(j, QUEUED)
 
     def send_again(self, i, mcs=None) -> int:
@@ -241,6 +245,9 @@ class Station:
         j = self.active = self.active or next((j for j in self.jobs.values() if j.state == QUEUED), None)
         if not j:
             return
+        if j.tries == 0 and self.now - j.since > self.STALE_S:
+            self._stale(j)
+            return
         if j.sender is None:
             j.sender = arq.Sender(self.me, j.peer, j.data, j.session, j.mcs, self.policy)
             j.state = SENDING
@@ -256,7 +263,7 @@ class Station:
                 self._changed(j)
             self._later(self.BLOCK_RETRY_S)
             return
-        j.blocked = ""
+        j.blocked, j.since = "", self.now
         m = j.unsent
         if m is None:
             m = j.sender.next(self.now)
@@ -267,6 +274,17 @@ class Station:
                 return
         j.unsent = m
         self._put(m, j, j.tries, asked=True)
+
+    def _stale(self, j):
+        """It was asked for long ago, and only now it could go on air: that is the operator's decision again."""
+        self.active, j.blocked = None, "waited_too_long"
+        if j.sender is None or j.sender.top < 0:
+            j.sender = j.unsent = None
+            self._to(j, HELD)
+        else:
+            j.sender.give_up("waited_too_long")
+            self._sync(j)
+            self.at(0, self._kick)
 
     def _put(self, m, job, tries, asked=False):
         frames = W.encode(m)

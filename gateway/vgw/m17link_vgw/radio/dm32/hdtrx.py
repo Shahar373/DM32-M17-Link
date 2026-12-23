@@ -44,7 +44,6 @@ class RadioStation(Station):
         self.taken_over = -1e9
         self.status_at = self.asked_at = -math.inf  # the radio's last STATUS, and our last question
         self.unanswered = 0
-        self.fresh: dict[int, float] = {}          # job id -> when the operator released it; otherwise its age counts from its making
         super().__init__(*a, **k)
         self.radio.on_status = self._on_status
 
@@ -125,22 +124,6 @@ class RadioStation(Station):
         if on_air:
             self.radio.abort()
 
-    def expire(self, ttl_s: float):
-        """Whatever waited too long and was never on air, the first in the queue too, is not sent any more."""
-        now = self.store.wall()
-        for j in list(self.jobs.values()):
-            if (j.state in (QUEUED, SENDING, WAITING) and not j.air_s and not (self.tx and self.tx[2] is j)
-                    and now - max(j.created, self.fresh.get(j.id, 0)) > ttl_s):
-                if self.active is j:
-                    self.active = None
-                j.sender = j.unsent = None                                 # nobody heard of it: there is nothing to take back
-                j.blocked = "expired"
-                self._to(j, CANCELLED)
-
-    def release(self, i):
-        self.fresh[i] = self.store.wall()
-        super().release(i)
-
     def snapshot(self, j) -> dict:
         d = super().snapshot(j)
         st = self.stage.get(j.id, "queued")
@@ -182,6 +165,7 @@ class TrxSession(RxSession):
         self.store.base = self.store.up                         # the station's uptime goes on where the one before stopped
         self.station = RadioStation(bearer.encode_callsign(self.me), self, self.store, self.clock, self._at, permit=self._permit, answer=self.receipts, radio_tx=self.real_tx,
                                     on_event=lambda k, i: self._events.append((k, self._named(i))))
+        self.station.STALE_S = self.queue_ttl_s                 # what waited longer is HELD until the operator releases it (the library's rule)
         self._noted = 0.0
         self.radio, take = self.station.radio, self.station.radio.on_rx
         self.radio.burst = random.randrange(1 << 16)            # a radio does not send again what it takes for a repeat of its last burst
@@ -266,7 +250,6 @@ class TrxSession(RxSession):
                 if not self._timers or self._timers[0][0] > self.clock():
                     break
                 heapq.heappop(self._timers)[2]()
-            self.station.expire(self.queue_ttl_s)
             air = self.station.stats["tx_air_s"]
             if self.note_tx and air > self._noted:
                 self.note_tx(air - self._noted)

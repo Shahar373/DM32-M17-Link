@@ -202,10 +202,10 @@ def test_the_receiver_can_be_lent(sdr):
 # ---- DM32 + RSP1B ---------------------------------------------------------------------------------------------------------
 @pytest.fixture
 def dual(make_cfg):
-    def make(sub="dual", **k):
+    def make(sub="dual", rsp=None, **k):
         k.setdefault("telegram", TG)
         cfg = make_cfg(sub, radio={"backend": "dm32", "tx_enabled": True, "rsp1b_monitor": True, "dm32": {"voice_rx": True},
-                                   "rsp1b": {"rx_source": "synthetic", "voice_record": True}, "dual": {"hold_s": 1.0}},
+                                   "rsp1b": {"rx_source": "synthetic", "voice_record": True} | (rsp or {}), "dual": {"hold_s": 1.0}},
                        field={"station": "4X1ABC"}, security={"auth_required": False, "api_rate_per_min": 100000}, **k)
         tape = Tape()
         gw = Gateway(cfg, backend=Dm32SimBackend(cfg), monitor_backend=Rsp1bRxBackend(cfg, lambda: tape))
@@ -243,6 +243,33 @@ def test_heard_by_both_is_one_message(dual):
         r = c.get("/api/v1/radio/receivers").json()
         assert r["diversity"]["rsp1b"]["duplicates"] == 1 and r["primary"]["path"] == "dm32" and r["monitor"]["path"] == "rsp1b"
         assert r["monitor"]["health"]["level"]["rssi_dbm"] is None
+
+
+@pytest.mark.skipif(not _paths.have("m17link_hd"), reason="hddata/ is not in this checkout")
+def test_an_hd_live_call_heard_by_both_is_one_recording(dual, tmp_path, monkeypatch):
+    """The DM32's copy came over the cable with gaps, the SDR's is whole: one recording, the better one. Then the SDR alone hears a call."""
+    pytest.importorskip("scipy")
+    lib = build(tmp_path)
+    if lib is None:
+        pytest.skip("no C compiler for the codec stub")
+    import hd_air
+    monkeypatch.setenv("M17LINK_HD_MBE", lib)
+    sym, frames = hd_air.voice(50, src=addr("4X1ABC"), dst=addr("GW1TST"))
+    unit = b"".join(b"".join(f) for f in frames)
+    gw, app, tape = dual("duallive", hdlive={"enabled": True}, rsp={"hd_live": True})
+    with TestClient(app) as c:
+        both_up(gw)
+        wait_until(lambda: not gw.backend.hd_live_problem("rx"), what="V_INFO", timeout=15)
+        gw.backend.live_radio.drop_units = {5, 6, 7}
+        tape.put(hd_iq([sym]))
+        gw.backend.live_radio.hear(unit, src="4X1ABC", dst="GW1TST")
+        wait_until(lambda: calls(c), what="the call", timeout=25)
+        time.sleep(2)
+        v, = calls(c)
+        assert v["codec"] == "imbe_4400" and v["evidence"]["path"] == "rsp1b" and v["evidence"]["receiver"]["also_heard_by"] == "dm32"
+        gw.backend.live_radio.drop_units = set()
+        tape.put(hd_iq([hd_air.voice(50, src=addr("4X1ABC"), dst=addr("GW1TST"), seed=9)[0]]))
+        wait_until(lambda: len(calls(c)) == 2, what="the SDR's own call", timeout=30)
 
 
 def test_the_monitor_cannot_hurt_the_dm32(dual):

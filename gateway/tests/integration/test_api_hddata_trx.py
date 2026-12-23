@@ -239,12 +239,15 @@ def test_what_waited_too_long_is_not_sent_the_first_in_the_queue_too(trx):
         wait_until(lambda: transfer(c, ids[0])["blocked"] == "not_armed", what="the first one waits for arming", timeout=10)
         st = gw.hddata.session.station
         for i in ids:
-            st.jobs[i].created -= 61
-        wait_until(lambda: [transfer(c, i)["state"] for i in ids] == ["CANCELLED"] * 2, what="both expired", timeout=5)
+            st.jobs[i].since -= 61
+        wait_until(lambda: [transfer(c, i)["state"] for i in ids] == ["HELD"] * 2, what="both are held", timeout=15)
+        assert {transfer(c, i)["blocked"] for i in ids} == {"waited_too_long"}
         assert c.post("/api/v1/radio/arm").status_code == 200
         time.sleep(2)
         assert gw.backend.hd_radio.radio.stats["bursts"] == 0 and gw.backend.hd_radio.remote.inbox() == []
         assert final(c, send(c, "three"))["state"] == "DELIVERED"
+        assert c.post(f"/api/v1/hddata/{ids[0]}/release").status_code == 200              # the operator still wants it
+        assert final(c, ids[0])["state"] == "DELIVERED" and transfer(c, ids[1])["state"] == "HELD"
 
 
 def test_one_bad_object_does_not_end_hd_data(trx, monkeypatch):

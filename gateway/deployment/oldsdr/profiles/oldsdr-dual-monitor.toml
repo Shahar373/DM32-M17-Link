@@ -57,10 +57,17 @@ allow_physical = false
 [hddata]
 enabled = false
 source = "dm32"
-transmit = false
+transmit = false                            # true: this gateway may send HD DATA and answer transfers (radio.tx_enabled too)
+real_transmit = false                       # true: also through a real radio. Only after the supervised tests in HARDWARE_ACCEPTANCE.md
 max_file_bytes = 32768
 max_store_mb = 200
 telegram = false                            # true: received HD texts, files and voice go to the routes. Positions never do
+
+[hdlive]                                    # HD LIVE calls over the radio's cable, both ways. Needs FP3 firmware that offers it and an IMBE library
+enabled = false                             # true: receive, record and play them
+transmit = false                            # true: push-to-talk and recorded voice may be sent as HD LIVE (radio.tx_enabled too)
+real_transmit = false                       # true: also through a real radio. Only after the supervised tests in HARDWARE_ACCEPTANCE.md
+outbound = "codec2"                         # recorded voice goes out as "codec2" (M17) or "imbe_4400" (HD LIVE). One never replaces the other
 
 [telegram]
 enabled = true

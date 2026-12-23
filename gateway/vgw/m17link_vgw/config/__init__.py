@@ -484,7 +484,7 @@ class HdDataCfg(_M):
     receipts: bool = True                                         # answer received objects, where sending is possible (each answer is a transmission)
     transmit: bool = False                                        # dm32 only: allow sending; also needs radio.tx_enabled and an armed radio
     real_transmit: bool = False                                   # ... through a REAL radio too. Without it only a simulated one is sent through
-    queue_ttl_s: int = Field(1800, ge=60, le=86400)               # dm32 only: an object still waiting after this long is not sent any more
+    queue_ttl_s: int = Field(1800, ge=60, le=86400)               # dm32 only: an object still waiting after this long is held until the operator releases it
     max_store_mb: int = Field(200, ge=5, le=10000)                # received objects are refused when the store reaches this size
     telegram: bool = False                                        # forward received texts, files and voice to the routes (off: nothing leaves)
     max_file_bytes: int = Field(32768, ge=1, le=65000)

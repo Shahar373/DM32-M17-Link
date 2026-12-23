@@ -263,3 +263,22 @@ def test_gw03_an_automatic_rollback_leaves_a_gateway_that_starts(tmp_path, raise
     assert r.returncode == 0 and os.readlink(opt / "current").endswith(OLD), r.stdout + r.stderr
     r = sh(opt / "releases" / OLD / "deployment/raspberry-pi/rollback.sh", "--restore-db", tmp_path / "none", "--yes")
     assert r.returncode and "not found" in r.stderr
+
+
+def test_rollback_sh_does_not_stop_a_gateway_for_a_release_that_would_not_start(tmp_path):
+    """The older release refuses a section that is newer than it (as FP2.1 does with [hdlive]): said before anything is stopped or changed."""
+    root, src = tmp_path / "root", os.path.join(GATEWAY_DIR, "deployment/raspberry-pi")
+    opt, etc = root / "opt/m17link-gateway", root / "etc/m17link-gateway"
+    for n, code in ((OLD, "echo 'hdlive: Extra inputs are not permitted' >&2; exit 1"), (NEW, "exit 0")):
+        shutil.copytree(src, opt / "releases" / n / "deployment/raspberry-pi")
+        py = opt / "releases" / n / "venv/bin/python"
+        py.parent.mkdir(parents=True)
+        py.write_text(f"#!/bin/sh\n{code}\n")
+        py.chmod(0o755)
+    (opt / "current").symlink_to(f"releases/{NEW}")
+    etc.mkdir(parents=True)
+    (etc / "vehicle-gateway.toml").write_text("[hdlive]\nenabled = true\n")
+    r = subprocess.run(["sh", str(opt / "releases" / NEW / "deployment/raspberry-pi/rollback.sh"), "--to", OLD, "--yes"], capture_output=True, text=True, timeout=60,
+                       env=os.environ | {"M17VGW_ROOT": str(root)})
+    assert r.returncode and "does not accept" in r.stderr and "Extra inputs" in r.stderr, r.stdout + r.stderr
+    assert os.readlink(opt / "current").endswith(NEW) and (etc / "vehicle-gateway.toml").read_text().startswith("[hdlive]")

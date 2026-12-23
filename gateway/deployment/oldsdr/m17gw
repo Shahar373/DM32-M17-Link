@@ -7,7 +7,8 @@
   m17gw install RELEASE.tar.gz       unpack it beside the others, build the native library, test it. Changes nothing that runs
   m17gw config PROFILE               write an example configuration, only where none exists
   m17gw activate NAME [--profile P]  back up, then make NAME the release that the service starts. --start also switches the service over
-  m17gw rollback [--start]           back to what ran before, the original service included. --database also restores its backup
+  m17gw rollback [--start]           back to what ran before, the original service included. --database also restores its backup,
+                                     --config the configuration of that moment
   m17gw status | health | logs | backup | serial
   m17gw sdr release | reclaim        free the RSP1B for another program, and take it back
 
@@ -23,6 +24,7 @@ import json
 import os
 import platform
 import re
+import shlex
 import shutil
 import sqlite3
 import stat
@@ -247,6 +249,9 @@ def check_profile(p: str, run_now: list[str]) -> None:
             out("FAIL", f"database {db}: {e}")
     else:
         out("WARN", f"no database in {d}. If the running gateway has history, data_dir points to the wrong place")
+    for s, what in (("hddata", "HD DATA"), ("hdlive", "HD LIVE")):
+        if cfg.get(s, {}).get("real_transmit"):
+            out("WARN", f"{s}.real_transmit = true: {what} may be sent through a real radio, once it is armed here and on the radio")
     t = cfg.get("telegram", {})
     if t.get("enabled") and t.get("mode") == "live":
         private(Path(os.path.expanduser(t.get("token_file", ""))), "Telegram token")
@@ -414,6 +419,25 @@ def switch(stop: list[str], start: str | None) -> None:
         out("OK" if r.returncode == 0 else "FAIL", f"started {start}" + (f": {r.stderr.strip()[-300:]}" if r.returncode else ""))
 
 
+def refuses(unit: str, release: str | None) -> tuple[str, Path | None]:
+    """(why the program of this service would not start with its configuration as it is now, that file); no reason: it would, or it cannot be asked.
+    An older program refuses a section that it does not know."""
+    if unit not in OLD_UNITS:
+        f = config_of(unit.partition("@")[2].removesuffix(".service"))
+        r = gw(RELEASES / (release or ""), "check-config", "--config", f)
+    else:
+        try:
+            t = (UNITS / unit).read_text().replace("%h", str(HOME))
+            argv = shlex.split(re.search(r"^ExecStart=(.*)$", t, re.M)[1])
+            f = Path(argv[argv.index("--config") + 1])
+            cwd = re.search(r"^WorkingDirectory=(.*)$", t, re.M)
+            env = os.environ | dict(re.findall(r"^Environment=(\w+)=(.*)$", t, re.M))
+            r = run(*argv[:argv.index("run")], "check-config", "--config", f, timeout=60, env=env, **({"cwd": cwd[1]} if cwd and os.path.isdir(cwd[1]) else {}))
+        except (OSError, TypeError, ValueError, IndexError):
+            return "", None
+    return (r.stderr.strip()[-400:] or "refused") if r.returncode == 2 and "INVALID" in r.stderr else "", f
+
+
 def activate(name: str, profile: str, start: bool) -> None:
     rel = RELEASES / name
     if not (rel / "lib/libm17link.so").exists():
@@ -428,6 +452,11 @@ def activate(name: str, profile: str, start: bool) -> None:
         # the release link is what a running service starts from after a crash, so it is not moved under it
         if any(u.startswith("m17link-gateway@") for u in running):
             die(f"{running[0]} is running from the current release. Use --start to switch it over now")
+    for u in running:
+        why, bad = refuses(u, release_name())
+        if why:
+            die(f"the program that runs now ({u}) would not start again with {bad} as it is, so there would be no way back:\n{why}\n"
+                f"Take the new sections out, activate {name}, then add them again. Nothing was changed")
     b = backup(profile, "before-" + name[-20:])
     before = {"release": release_name(), "units": running, "backup": str(b), "profile": profile}
     # the same release activated again keeps the way back to the one before it
@@ -456,11 +485,11 @@ def activate(name: str, profile: str, start: bool) -> None:
         return
     out("FAIL", "the new gateway did not answer. Going back to what ran before")
     print(run("journalctl", "--user", "-u", unit_of(profile), "-n", "25", "--no-pager").stdout)
-    rollback(True, False)
+    rollback(True, False, False)
     raise SystemExit(1)
 
 
-def rollback(start: bool, database: bool) -> None:
+def rollback(start: bool, database: bool, old_config: bool) -> None:
     s = state()
     b = s.get("before") or die("there is nothing to go back to")
     now = active_units()
@@ -471,6 +500,14 @@ def rollback(start: bool, database: bool) -> None:
         saved = Path(b["backup"]) / "gateway.sqlite3"
         if not saved.exists():
             die(f"no database in {b['backup']}")
+    put_back = []
+    for u in b["units"]:
+        why, f = refuses(u, b["release"])
+        kept = Path(b["backup"]) / f.name if f else None
+        if old_config and kept and kept.exists() and f.exists() and kept.read_bytes() != f.read_bytes():
+            put_back.append((kept, f))
+        elif why:
+            die(f"the earlier program would not start with {f} as it is now:\n{why}\nNothing was changed. With the configuration of before the switch: add --config")
     if start:
         # a database is never replaced under a running gateway, also when neither the release nor the unit changes
         switch([u for u in now if database or u not in b["units"] or b["release"] != release_name()], None)
@@ -478,6 +515,11 @@ def rollback(start: bool, database: bool) -> None:
             die(f"{', '.join(active_units())} did not stop. The database was not touched")
     elif any(u.startswith("m17link-gateway@") for u in now):
         die("the gateway is running. Use --start to stop it and start the earlier one")
+    if put_back:
+        keep = backup(profile, "before-old-config")
+        for kept, f in put_back:
+            f.write_bytes(kept.read_bytes())                 # the file, its owner and its mode stay
+            out("OK", f"{f} is as it was before the switch. The newer one is in {keep}")
     if database:
         db = data_dir(read_config(config_of(profile))) / "gateway.sqlite3"
         keep = backup(profile, "before-restore")
@@ -572,6 +614,7 @@ def main() -> int:
     x = s.add_parser("rollback")
     x.add_argument("--start", action="store_true")
     x.add_argument("--database", action="store_true")
+    x.add_argument("--config", action="store_true")
     x = s.add_parser("logs")
     x.add_argument("--lines", type=int, default=2000)
     s.add_parser("backup").add_argument("--profile", choices=PROFILES)
@@ -579,10 +622,12 @@ def main() -> int:
         s.add_parser(n)
     s.add_parser("sdr").add_argument("what", choices=("release", "reclaim"))
     a = p.parse_args()
+    if os.environ.get("M17GW_HOME"):
+        die(f"M17GW_HOME is not used: the systemd service names {BASE}. For a trial, set HOME to an empty folder")
     if os.geteuid() == 0 and not os.environ.get("M17GW_TEST"):
         die("run this as the normal user, without sudo: the services are that user's")
     {"preflight": lambda: preflight(a.profile), "build": lambda: build(a.out), "install": lambda: install(a.archive), "config": lambda: config(a.profile),
-     "activate": lambda: activate(a.name, a.profile, a.start), "rollback": lambda: rollback(a.start, a.database), "status": status, "health": show_health,
+     "activate": lambda: activate(a.name, a.profile, a.start), "rollback": lambda: rollback(a.start, a.database, a.config), "status": status, "health": show_health,
      "serial": serial, "logs": lambda: logs(a.lines), "sdr": lambda: sdr(a.what),
      "backup": lambda: backup(a.profile or state().get("profile") or "rsp1b", "manual")}[a.cmd]()
     if FAILED:

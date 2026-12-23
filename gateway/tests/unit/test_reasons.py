@@ -37,7 +37,8 @@ def codes():
         {"simulator", "dm32", "duplicates", "stored", "refused_mixed"}        # sources, and results of taking an object into the tables
     voice = grab("radio/dm32/hdvoice.py", r'else "(\w+)"', r'return "(\w+)"', r'"(\w+)" if (?:not )?f &', r'"(\w+)" if self\.\w+ else', r'_final\("\w+", "(\w+)"') | \
         grab("radio/dm32/__init__.py", r'CallRefused\("(\w+)"', r'return "(\w+_\w+)"') | grab("core/ptt.py", r'PttRefused\("(\w+)"')
-    arq = {r for r in wire.REASONS.values()}
+    arq = {r for r in wire.REASONS.values()} | {r for f in ("arq", "station") for r in re.findall(
+        r'(?:give_up\(|_end\(\w+, |blocked = None, |reason = )"(\w+)"', Path(liveif.__file__).with_name(f"{f}.py").read_text(encoding="utf-8"))}
     return {"hd.w": gate | radio | arq | trx, "ptt.w": gate | live | voice, "ptt.e": live | voice, "wait": gate | live | {"radio_mode", "radio_not_armed", "tx_inhibited"},
             "pr.w": voice & {"radio_mode", "radio_not_armed", "tx_inhibited"} | {"codec_missing", "firmware_interface", "receive_only", "hd_live_off"} | trx}
 
@@ -46,7 +47,7 @@ def codes():
 def test_every_reason_has_a_sentence(lang):
     t, all_codes = texts(lang), codes()
     assert {"radio_mode", "real_tx_off", "firmware_rx_only", "radio_silent", "imbe_unavailable"} <= all_codes["ptt.w"], "the codes are not found in the code any more"
-    assert {"channel_stale", "firmware_too_old", "hd_data_off", "m17_turn", "expired"} <= all_codes["hd.w"], sorted(all_codes["hd.w"])
+    assert {"channel_stale", "firmware_too_old", "hd_data_off", "m17_turn", "waited_too_long"} <= all_codes["hd.w"], sorted(all_codes["hd.w"])
     missing = {f"{p}.{c}" for p, cs in all_codes.items() for c in cs if not (t.get(f"{p}.{c}") or t.get(f"why.{c}"))}
     assert not missing, sorted(missing)
     if lang == "he":

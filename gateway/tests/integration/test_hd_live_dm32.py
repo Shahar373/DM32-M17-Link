@@ -123,6 +123,26 @@ def test_a_received_call_is_kept_bit_exact_and_nothing_is_written_during_it(rig,
         wait_until(lambda: len(voices(c)) == 2, what="the next call", timeout=15)
 
 
+@pytest.mark.parametrize("have_codec", [True, False])
+def test_a_received_call_goes_to_telegram_as_a_voice_message(rig, codec, monkeypatch, have_codec):
+    """Mock Telegram. Without the codec there is nothing to hear, so nothing is sent in its place."""
+    if not have_codec:
+        monkeypatch.setenv("M17LINK_HD_MBE", "/nonexistent/no-codec.so")
+    gw, app = rig("hdltg", telegram=TG)
+    with TestClient(app) as c:
+        if not gw.voice.conv.available:
+            pytest.skip("ffmpeg is not installed")
+        ready(gw, c, arm=False)
+        gw.backend.live_radio.hear(units(60), src="4X1ABC", dst="@ALL")
+        wait_until(lambda: voices(c), what="the recording", timeout=15)
+        sent = lambda: [x for x in gw.telegram.api.sent if x.get("method", x.get("kind", "")) in ("sendVoice", "voice")]
+        if have_codec:
+            wait_until(sent, what="Telegram", timeout=10)
+        time.sleep(1.5)
+        assert len(sent()) == int(have_codec), gw.telegram.api.sent
+        assert bool(voices(c)[0]["error"]) is not have_codec
+
+
 def test_a_call_whose_end_is_lost(rig):
     gw, app = rig("lost")
     with TestClient(app) as c:

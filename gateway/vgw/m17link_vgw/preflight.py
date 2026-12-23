@@ -58,6 +58,9 @@ def run(cfg: Config, *, is_active=_is_active) -> list[tuple[str, str, str]]:
         if r.tx_enabled else "radio.tx_enabled = false: nothing can be transmitted")
     if d.voice_tx:
         add(WARN, "voice_tx", "radio.dm32.voice_tx = true")
+    for name, c in (("hddata", cfg.hddata), ("hdlive", cfg.hdlive)):
+        if c.real_transmit:
+            add(WARN, name, f"{name}.real_transmit = true: it may be sent through a real radio once it is armed here and on the radio")
     if cfg.messaging.reliable.enabled and cfg.messaging.reliable.allow_physical:
         add(WARN, "reliable", "reliable messaging is allowed on a physical radio")
     add(PASS if cfg.messaging.hold_queued_after_restart else FAIL, "queued_after_restart",

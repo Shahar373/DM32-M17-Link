@@ -108,7 +108,7 @@ def test_the_profiles_are_valid_and_careful():
         f = PROFILES / f"{n}.toml"
         c = load(str(f))
         assert (c.radio.backend, c.radio.rsp1b_monitor) == (backend, monitor)
-        assert not c.radio.tx_enabled and not c.radio.dm32.voice_tx and not c.hddata.transmit and not c.location.sharing_enabled
+        assert not c.radio.tx_enabled and not c.radio.dm32.voice_tx and not c.hddata.transmit and not c.hddata.real_transmit and not (c.hdlive.enabled or c.hdlive.transmit or c.hdlive.real_transmit) and not c.location.sharing_enabled
         assert c.telegram.mode == "mock" and not c.hddata.telegram and c.server.host == "127.0.0.1" and c.server.port == 8480 and c.security.auth_required
         assert c.messaging.hold_queued_after_restart
         if backend != "simulator":
@@ -204,6 +204,27 @@ def test_install_switch_and_roll_back(home, tmp_path):
     assert not any("secret-of-the-user" in p.read_text(errors="ignore") for p in (home.path / "m17link/backups").rglob("*") if p.is_file())
     assert "must" not in home.tool("logs", code=None)
     assert all("AAAAAAAAAA" not in p.read_text() for p in (home.path / "m17link/logs").rglob("journal.txt"))
+
+    # the way back is checked before anything stops: the original program does not know a section that was added since
+    checks = home.path / "old-program.py"
+    checks.write_text("import sys, pathlib\nif 'check-config' in sys.argv and '[hdlive]' in pathlib.Path(sys.argv[-1]).read_text():\n"
+                      "    print('INVALID: hdlive: Extra inputs are not permitted', file=sys.stderr); sys.exit(2)\n"
+                      "import runpy; sys.argv[0] = 'm17link_vgw'; runpy.run_module('m17link_vgw', run_name='__main__')\n")
+    (units / OLD).write_text(unit_text.replace(" -m m17link_vgw run", f" {checks} run"))
+    old_cfg.write_text(old_text + "[hdlive]\nenabled = false\n")
+    t = home.tool("rollback", "--start", code=1)
+    assert "Extra inputs" in t and "add --config" in t and "m17link-gateway@rsp1b.service" in home.tool("status")
+    assert "the earlier gateway answers" in home.tool("rollback", "--start", "--config") and old_cfg.read_text() == old_text
+    assert any("[hdlive]" in p.read_text() for p in (home.path / "m17link/backups").glob("*-before-old-config/rsp1b-gateway.toml"))
+    old_cfg.write_text(old_text + "[hdlive]\nenabled = false\n")
+    t = home.tool("activate", name, "--profile", "rsp1b", "--start", code=1)
+    assert "no way back" in t and OLD in home.tool("status", code=None)
+    old_cfg.write_text(old_text)
+    (units / OLD).write_text(unit_text)
+    assert "the gateway answers" in home.tool("activate", name, "--profile", "rsp1b", "--start")
+    saved = sorted((home.path / "m17link/backups").glob("*-before-*"))[-1] / "gateway.sqlite3"
+    n0 = counts(saved)
+    assert "M17GW_HOME is not used" in home.tool("status", code=1, M17GW_HOME="/nowhere")
 
     # the receiver is lent to another program and comes back
     assert "is free" in home.tool("sdr", "release") and "nothing answers" in home.tool("health", code=1)

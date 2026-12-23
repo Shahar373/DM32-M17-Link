@@ -125,12 +125,13 @@ function SimTools({ d, rxOnly, act }: { d: Hd; rxOnly: boolean; act: (p: string,
 function Transfer({ x, act }: { x: HdTransfer; act: (p: string, ok?: Key) => void }) {
   const { t } = usePrefs();
   const [cancel, setCancel] = useState(false);
-  const known = t(`hd.m.${x.state}` as Key);
+  const state = x.state === 'SENDING' && x.blocked && !x.bursts ? 'QUEUED' : x.state;      // nothing of it was on air yet
+  const known = t(`hd.m.${state}` as Key);
   const tone = x.state === 'DELIVERED' ? 'bg-ok' : x.state === 'REJECTED' ? 'bg-bad' : x.state === 'UNKNOWN' ? 'bg-warn' : 'bg-accent';
   return (
     <li className="space-y-1.5 py-2.5" data-testid="hd-transfer" data-id={x.id}>
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
-        <HdState state={x.state} />
+        <HdState state={state} />
         <span className="font-medium">{label(t, 'hd.k', x.kind)}</span>
         <span className="text-muted">{t('hd.to')} <Ltr className="font-mono">{x.peer}</Ltr></span>
         <span className="ms-auto text-[11px] text-faint">{fmtAgo(x.updated, t)}</span>
