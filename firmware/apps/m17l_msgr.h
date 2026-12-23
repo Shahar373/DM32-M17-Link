@@ -76,7 +76,7 @@ typedef enum { M17L_VIA_PACKET = 0, M17L_VIA_VOICE = 1, M17L_VIA_HD = 2 } m17l_v
 #ifndef M17L_HD_TX
 #define M17L_HD_TX 0
 #endif
-/* The owner's repeat policy for FP3 (docs/protocol/RELIABLE_MESSAGING.md section 10): the operator chooses 1 to 3
+/* The owner's repeat policy for FP3 (docs/protocol/RELIABLE_MESSAGING.md section 11): the operator chooses 1 to 3
  * transmissions, and Abort, disarm, TX inhibit and the end of a computer's session end the repeats. FP3 full only */
 #ifndef M17L_REL_POLICY
 #if M17L_RELIABLE && M17L_HD_TX

@@ -303,7 +303,11 @@ for p in "$@"; do
 			m17link_tx_inhibited m17link_inhibit_clear_allowed c2fx_encode; do
 			has "$s" || { echo "$p: $s not linked: DO NOT USE THIS IMAGE" >&2; exit 1; }
 		done
-		echo "$p: HD LIVE and HD DATA transmit through the M17 engine, with the TX guard linked: OK" ;;
+		echo "$p: HD LIVE and HD DATA transmit through the M17 engine, with the TX guard linked: OK"
+		case "$v" in *CONFIG_M17LINK_HD_SERIAL=y*) for s in m17hd_voice_tap_take m17hd_tx_live radio_req_m17_hd_live_go radio_m17_hd_live_put; do
+			has "$s" || { echo "$p: $s not linked" >&2; exit 1; }
+		done
+		echo "$p: HD LIVE frames over the serial port linked: OK" ;; esac ;;
 	*) if has '(m17|radio_m17_)hd_tx_.*|m17hd_link_.*'; then echo "$p: HD transmit code in another profile: DO NOT USE THIS IMAGE" >&2; exit 1; fi ;;
 	esac
 	case "$v" in *CONFIG_M17LINK_RF_LOCK=y*) ;; *CONFIG_M17LINK_TX_GUARD=y*)

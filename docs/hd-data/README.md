@@ -37,7 +37,7 @@ PYTHONPATH=hddata:host/sdk/python python -m m17link_hd --link weak --mcs 1 --fil
 | State | Meaning |
 |---|---|
 | QUEUED | Waiting. |
-| HELD | Was waiting when the program stopped. Sent only after *Release*. |
+| HELD | Was waiting when the program stopped, or waited more than 30 minutes for its turn or the permission. Sent only after *Release*. |
 | SENDING, WAITING | On its way; waiting for an answer. |
 | **DELIVERED** | The other station checked **and stored** the whole object. |
 | **INTERRUPTED** | Did not arrive whole. *Resume* asks what is there and sends only the rest. |

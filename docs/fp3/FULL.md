@@ -7,7 +7,8 @@ every feature both sends and receives. The radio itself is half-duplex. IMBE's l
 | Read | For |
 |---|---|
 | [TWO_RADIO_PLAN.md](TWO_RADIO_PLAN.md) | the tests with two DM-32, each transmit stage with its own approval |
-| [HOST_CONTRACT.md](HOST_CONTRACT.md) | what a computer may expect: Gateway, Studio |
+| [HOST_CONTRACT.md](HOST_CONTRACT.md) | what a computer may expect: Gateway, Studio (revision 3) |
+| [HD_VOICE_SERIAL.md](HD_VOICE_SERIAL.md) | HD LIVE over the serial cable, as IMBE frames |
 | [HD_LAB.md](HD_LAB.md) | the receive-only checkpoint, commit `36e44c3`, and the receiver's description |
 | [RISKS.md](RISKS.md) | known issues and risks |
 
@@ -17,12 +18,13 @@ every feature both sends and receives. The radio itself is half-duplex. IMBE's l
 |---|---|---|
 | Purpose | regression, recovery | RC1 evaluation |
 | Transmits | no, locked in the image | yes |
-| Flash | 737,256 B, 81.82 % | **758,156 B, 84.13 %** |
-| RAM | 173,648 B, 82.12 % | **177,080 B, 83.74 %** |
+| Flash | 737,256 B, 81.82 % | **762,608 B, 84.63 %** |
+| RAM | 173,648 B, 82.12 % | **177,232 B, 83.82 %** |
 | Limit, 85 % | 765,952 B / 179,737 B | the same, not raised |
 
 The checkpoint is the **commit** `36e44c3`. The laboratory profile built from this branch is 228 B larger, because a D1 position is now accepted over HD.
-Left in the full image: 7,796 B of flash and 2,657 B of RAM. That is little: a further feature needs a saving first. Nothing of FP2.1 was removed.
+Left in the full image: 3,344 B of flash and 2,505 B of RAM. That is little: a further feature needs a saving first. HD LIVE over the cable costs 3,188 B of flash and 112 B of RAM
+(`CONFIG_M17LINK_HD_SERIAL`) and fits, so there is no separate profile for it. Nothing of FP2.1 was removed.
 
 ## Build
 
@@ -32,6 +34,8 @@ firmware/scripts/build_profiles.sh m17link-fp3-full          # prints the checks
 ```
 
 The commit's time is in the image, so equal commits give equal images and different commits do not. Two clean trees in different folders gave the same file.
+`tools/fp3/clean_build.sh OUTPUT_DIR [PROFILE]` does the whole gate: two fresh trees, equal images, preflight, stack gate. For the receive-only profile it uses the preflight's
+`--rf-locked` mode, which fails for any image that can transmit.
 The script refuses the image if the transmit guard is missing, and refuses HD transmit code in any other profile.
 
 Checked on commit `705eac8` (BUILD):
@@ -60,6 +64,7 @@ messenger. It replaces the RF chip, the microphone and time.
 | HD DATA position (D1) and telemetry (DT1) | ✔ | ✔ | SIM | radio |
 | HD DATA files and recorded voice | from a computer | on a computer | SIM: two computers, two radios | radio |
 | Selective repeat, confirmation, unknown result, duplicates | ✔ | ✔ | SIM | radio |
+| **HD LIVE between radio and computer over the cable**, compressed | ✔ | ✔ | SIM with a reference program, no codec there | radio, real cable, Gateway's side |
 | Raw HD frames for a computer (HDRAW) | ✔ | ✔ | SIM | radio, real cable |
 | **DATA ONLY (M17)**, the older APL transfer | from a computer | short texts, with receipts | SIM | radio |
 | Screens in Hebrew and English | | | `run-m17l-fp3full`: 17 checked scenes, 6 Hebrew | radio |
@@ -80,24 +85,39 @@ messenger. It replaces the RF chip, the microphone and time.
 - Standard M17 is received in every mode.
 - "Send my position" and "Send telemetry" go to the station chosen as Gateway and need a second press.
 - **Delivered** means that the other radio confirmed the whole message. **Not confirmed** means that it may have arrived. The radio never sends it again by itself.
-- An answer is a transmission too. It goes out only with *Send receipts* on, as in M17.
+- An answer is a transmission too. For HD DATA it goes out only with *Send HD receipts* on; M17 has its own switch, *Send receipts*.
 
 ## Who may cause a transmission
 
 | Cause | Rule |
 |---|---|
 | Operator's PTT, a message, a report | radio keys only. A computer's keys cannot choose a mode or send a report |
-| **A standard M17 message with a receipt** | as in FP2.1: without a receipt it is sent again by itself, at most three attempts in all, then "delivery unknown" and nothing more. Without a receipt request: once |
+| **A standard M17 message with a receipt** | sent again by itself until the receipt comes, one to three transmissions in all as the operator sets, same number. Abort, disarm, a channel change, TX inhibit, a lost session and *Stop sending* end it. An unknown radio result is never repeated ([policy](../protocol/RELIABLE_MESSAGING.md)) |
 | HD DATA repeats | only after the other station named the missing parts; at most 120 s |
 | A question after silence | after 3 s, then 4.5 s and so on; a few, then "not confirmed" |
-| An answer to an HD DATA message | receipts on; dropped if the channel stays busy for 2.5 s |
+| An answer to an HD DATA message | *Send HD receipts* on (its own setting, off after every start); dropped if the channel stays busy for 2.5 s |
+| A computer's HD LIVE call | the same, 30 s at most; the call ends when its frames stop |
 | A computer's burst | the operator's **existing** remote permission, HD DATA mode, and all checks below |
 | Start, reconnect, mode change, setting, restart | **never** |
 
 Everything goes through M17's own engine and message slot. So these hold for HD as for M17: TX inhibit, receive-only channels, band limits, busy channel, time-out timer, battery and temperature.
 
-**Two existing behaviours the owner may want to change.** First, the repeats of an M17 message above: they carry the same message number, so the other radio shows it once, but they are transmissions nobody pressed a key for.
-Turning *Ask for a receipt* off avoids them. Second: switching TX inhibit on while the PTT is held does not cut that call. It blocks the next one. FP2.1 does the same. A computer's burst is stopped at once.
+**One existing behaviour the owner may want to change:** switching TX inhibit on while the PTT is held does not cut that call. It blocks the next one. FP2.1 does the same. A computer's transmission is stopped at once.
+
+## Findings of the independent review
+
+Review at `4c25fee`. The review's own tests are unchanged.
+
+| Finding | State here | Shown by |
+|---|---|---|
+| FW-01: a packet leaves after Abort or disarm | repaired in `f5e7ef3` | new tests fail before, pass after |
+| FW-02: a new program inherits the permission | repaired in `f5e7ef3`, except [K14](RISKS.md) | the same |
+| FW-03: a full reply buffer mutes the port | repaired in `67348b9` | unit test |
+| UI-01 | repaired in `f5e7ef3` | two-radio test |
+| HD-01, HD-02, HD-03: the HD DATA library | repaired; `tests/hddata/test_review_findings.py` | what waited over 30 min is HELD until the operator releases it |
+| FW-04, FW-06, FW-07 | **open** | FW-07 is the behaviour above; the other two cause no transmission |
+
+FP2.1 has FW-01, FW-02, FW-03 and UI-01 as well and was not changed.
 
 ## Test results
 
@@ -126,7 +146,8 @@ HOST and SIMULATION, firmware commit `705eac8`; nothing here ran on a radio. Git
 | HD text over 80 bytes from the keypad | the messenger's limit | send as M17, which splits it |
 | The handheld does not send DATA ONLY | never existed in firmware; HD DATA does this better | none |
 | The handheld reads DATA ONLY packets, not its stream form | streams were always for a computer | none |
-| HD LIVE over the serial cable | the radio offers no such path | SDR receiver on the Gateway side |
+| HD LIVE over the cable: the codec on the computer | the Gateway session's part | [contract](HD_VOICE_SERIAL.md), `hddata/m17link_hd/liveif.py` |
+| The operator's PTT does not interrupt a computer's transmission at once | data line and PTT line are one wire on the DM-32 | [R18](RISKS.md); TX inhibit works at once |
 | Automatic reports use standard M17 | an automatic HD DATA report would start answers | owner decides |
 | Telemetry is shown from the chosen station only | as in FP2.1. The sender still sees "delivered" | documented |
 | HD has no encryption and no proof of the sender | as M17 text | do not act on a received object |

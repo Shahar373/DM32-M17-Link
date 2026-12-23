@@ -196,3 +196,45 @@ def test_rx_only_image_is_not_an_rxtx_image(tmp_path):
     fw(tmp_path)
     _, r = run(tmp_path, "--rxtx")
     assert "FAIL" in statuses(r, "profile")
+
+
+FLAGS_LOCKED = " ".join(["-DCONFIG_%s=1" % k for k in pf.MUST_BE_ON] + ["-DCONFIG_%s=%s" % kv for kv in pf.RF_LOCKED.items()]) + ' -DRFOUNDRY_BOARD_ID=\\"dm32\\"'
+MAP_LOCKED = ("Discarded input sections\n .text.hrc7000_air_tx_begin 0x0 0x40 x.o\n"
+              "Linker script and memory map\n .text.tx       0x0305c340        0x4 build/x/boards/dm32/radio_dm32.o\n"
+              " .text.hostlink_mode 0x03000000 0x10 h.o\n .text.m17link_inhibit_clear_allowed 0x03000010 0x10 g.o\n"
+              " .text.m17link_tx_inhibited 0x03000020 0x10 g.o\n .text.m17_engine_tx_start 0x03000030 0x10 m.o\n")
+
+
+def locked(tmp_path, *mode, **kw):
+    fw(tmp_path, **(dict(img=IMAGE_RXTX, flags=FLAGS_LOCKED, mp=MAP_LOCKED) | kw))
+    _, r = run(tmp_path, *(mode or ("--rf-locked",)))
+    return statuses(r, "firmware") + statuses(r, "profile")
+
+
+def test_a_locked_receive_only_image_passes_only_in_its_own_mode(tmp_path):
+    assert "FAIL" not in locked(tmp_path / "a")
+    assert "FAIL" in locked(tmp_path / "b", "--rxtx")
+    assert "FAIL" in locked(tmp_path / "c", "--release-only")
+
+
+def test_an_image_that_transmits_is_not_a_locked_one(tmp_path):
+    assert "FAIL" in locked(tmp_path, flags=FLAGS_RXTX, mp=MAP_RXTX)
+    with pytest.raises(SystemExit):
+        pf.main(["--firmware", "x", "--rxtx", "--rf-locked"])
+
+
+@pytest.mark.parametrize("bad", [
+    dict(flags=FLAGS_LOCKED.replace("RF_LOCK=1", "RF_LOCK=0")),
+    dict(flags=FLAGS_LOCKED + " -DCONFIG_M17LINK_HD_TX=1"),
+    dict(flags=FLAGS_LOCKED.replace("TX_GUARD=1", "TX_GUARD=0")),
+    dict(flags=FLAGS_LOCKED.replace("STUB_ENTRY=0", "STUB_ENTRY=1")),
+    dict(mp=MAP_LOCKED.replace("0x4 build", "0x29c build")),
+    dict(mp=MAP_LOCKED.replace(" .text.tx ", " .text.other ")),
+    dict(mp=MAP_LOCKED.replace("m17link_tx_inhibited", "other")),
+    dict(mp=MAP_LOCKED + " .text.stub 0x0 0x1 core/stubentry/stub.o\n"),
+    *[dict(mp=MAP_LOCKED + f" .text.{n} 0x03000040 0x10 x.o\n") for n in ("hrc7000_air_tx_queue", "hrc7000_air_tx_begin.constprop.0", "drive_set", "hrc7000_tx_dtmf.part.1",
+                                                                       "radio_m17_hd_tx_prepare", "m17hd_link_send", "stub_entry_request")],
+    dict(mp=MAP_LOCKED + " .ramfunc.hrc7000_dmr_tx_fill 0x20000000 0x10 x.o\n"),
+])
+def test_each_way_out_of_the_lock_is_found(tmp_path, bad):
+    assert "FAIL" in locked(tmp_path, **bad)

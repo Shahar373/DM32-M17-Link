@@ -79,6 +79,7 @@ def main():
     a.add_argument("--json")
     a = a.parse_args()
     tc = ROOT / "firmware/_work/toolchain/opt/csky-elf/bin"
+    a.tree = a.tree.resolve()
     elf = a.tree / a.build / "rfoundry_dm32.elf"
     syms = [x.split() for x in run(tc / "csky-elf-nm", "-n", "-S", elf).splitlines()]
     at = {x[-1]: int(x[0], 16) for x in syms}

@@ -645,6 +645,9 @@ jobs:
           python tools/phase27a/check_preview_preflight.py pf-m17link-lean.json pf-m17link-preview-rc2-fp21.json
           python tools/phase27a/check_preview_preflight.py pf-m17link-lean.json pf-m17link-fp3-base.json
           python tools/phase27a/check_preview_preflight.py pf-m17link-lean.json pf-m17link-fp3-full.json
+          # Receive only by a locked transmitter: the preflight's own, stricter mode for that
+          python tools/preflight/m17link_preflight.py --rf-locked --release-only --firmware firmware/_work/pr/build/m17link-m17link-fp3-hd-lab --json pf-m17link-fp3-hd-lab.json || true
+          python tools/phase27a/check_preview_preflight.py pf-m17link-lean.json pf-m17link-fp3-hd-lab.json
       - name: RadioFoundry host tests with the overlays
         run: make -C firmware/_work/pr/tests/host -j"$(nproc)"
       - name: UI flows, including the on-radio apps in uiSimApps (Messages, Link test, Health, Band scope)

@@ -12,6 +12,11 @@ Software only, branch `integration/fp3-full-duplex-features`. Start at [FULL](do
 - Host interface: raw HD frames can also be sent (KISS port 3, capability bit 17), after the existing permission on the radio's keys. [Contract](docs/fp3/HOST_CONTRACT.md).
 - Tests: two complete radios of this image talk to each other in one process (`tests/fp3/test_two_radios.py`).
 - Corrected: over HD a radio's own position record (D1) was refused.
+- HD LIVE between radio and computer over the serial cable, as compressed IMBE frames ([details](docs/fp3/HD_VOICE_SERIAL.md), capability bits 18 and 19).
+- Repaired after the independent review: a packet could leave after Abort or disarm; a new program inherited the transmit permission; a full reply buffer muted the port;
+  in the HD DATA library, transfers that waited too long were sent by themselves, silent transfers kept every place, and stray answers kept a sender asking.
+- M17 repeats: the operator chooses one to three transmissions; Abort, disarm, TX inhibit, a channel change and a lost session end them. *Send HD receipts* is its own setting, off.
+- Tools: the preflight proves a receive-only image (`--rf-locked`); `tools/fp3/clean_build.sh`.
 
 ## [Unreleased] — FP3 HD integration laboratory (2026-12-23)
 

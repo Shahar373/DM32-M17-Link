@@ -16,9 +16,11 @@
 | K7 | The SDR receiver does not correct the frequency by itself | both sides together may be off by about 600 Hz, 1.4 ppm at 433 MHz | calibrate, `--offset` |
 | K8 | For about 60 ms after an HD call ends, chance matches in the noise make the framer search its 192-symbol buffer again, up to 20 times in 20 ms. It is RadioFoundry's mechanism, busier with HD's extra sync words | the most expensive moment of all: 19 to 25 ms of work in one 20 ms step, **estimated**. The receive ring holds 64 ms, so one such moment fits, a longer one would not | measure in A4 and C1. If it is too much: fewer repeated searches, in the framer |
 | K9 | Full image: TX inhibit does not cut a call whose PTT is held | as in FP2.1; the next key-up is refused | release the PTT. A change is the owner's decision |
-| K10 | Full image: 7,796 B of flash and 2,657 B of RAM are left under the limits | no room for another feature | save first |
+| K10 | Full image: 3,344 B of flash and 2,505 B of RAM are left under the limits | no room for another feature, and little for repairs | save first |
 | K11 | Full image: telemetry over HD DATA from a station that is not the chosen one is confirmed to the sender, and then not shown | the sender sees "delivered" | documented; choose the station |
-| K12 | An M17 message that waits for its receipt is sent up to three times by itself | as in FP2.1. The RC1 stability campaign counts it as "sent without a key" when a random script makes such a message | none, or the owner decides that repeats need a key |
+| K12 | An M17 message that waits for its receipt is sent up to three times by itself | the owner's decision ([policy](../protocol/RELIABLE_MESSAGING.md#11-the-owners-repeat-policy-2026-12-23-m17link-fp3-full-only)). The RC1 stability campaign counts it as "sent without a key" when a random script makes such a message | none |
+| K13 | FP2.1 has the review's findings FW-01, FW-02, FW-03 and UI-01 too. They are repaired in the full image only | FP2.1: a packet can leave after Abort; a new program inherits the permission for up to 30 s | the owner decides about FP2.1 |
+| K14 | A program that never sends GET_INFO, or whose first number happens to fit, still inherits the permission until 30 s of silence | the rest of FW-02 | our programs send GET_INFO first |
 
 ## Risks
 
@@ -40,3 +42,5 @@
 | R14 | Full image: the real modulator distorts HD's frames, or the emission is wider than M17's | **H** | 3.1 |
 | R15 | Full image: an unwanted transmission. The rules are tested in simulation only | M, with a high cost | stage 1, dummy load, RSP1B |
 | R16 | Full image: the time from receiving to answering is a guess of the simulation | M | 4.2 |
+| R17 | Full image: the DM-32's serial data line is also its PTT line. Writing in both directions at once latched it on a similar radio until power was removed | **H** for HD LIVE over the cable | the rule "one direction at a time" in the [contract](HD_VOICE_SERIAL.md); [two radios](TWO_RADIO_PLAN.md) 5.6 to 5.8 |
+| R18 | Full image: while a computer transmits, the radio does not see its operator's PTT. A held PTT only interrupts the computer's data, and the call ends about 0.7 s later | M | 5.7. TX inhibit works at once |

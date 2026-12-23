@@ -58,9 +58,13 @@ error   : 'M' '1' '7' 'L'  version(1)  0xFF       seq    original_opcode  error_
 | 0x08 | QR_GET | – → version, flags, set_seq, set_status, quick reply record. Only with QUICK_REPLIES (section 2.3). |
 | 0x09 | QR_SET | quick reply record → status, set_seq. Only with QUICK_REPLIES (section 2.3). |
 
+**Sequence numbers and permission (FP3 full, contract revision 3).** Count the request number over all control requests, and send GET_INFO first after opening the port. A GET_INFO whose number is not
+1 to 8 above the last request's comes from a new program: the radio takes the computer's TX permission away and drops what waits. Earlier firmware keeps the permission until 30 s of silence.
+
 Error codes: 1 unknown opcode, 2 bad length, 3 not allowed, 4 busy, 5 version.
 Capability bits: RX_STREAM 0, RX_PACKET 1, TX_STREAM 2, TX_PACKET 3, BERT 4, VOICE_3200 5, VOICE_1600 6,
-STATUS_EXT 8, QUICK_REPLIES 9, GATEWAY_META 10 (section 2.4), SESSION_HOLD 11 (section 2.5), RELIABLE 12 (section 2.6), DEVICE_STATUS 13 (section 2.7), RX_EVENT 14 (section 2.4.1), **SIMULATION 15**. A simulator always sets bit 15. Tools print a warning when it is set, so that a simulated result is
+STATUS_EXT 8, QUICK_REPLIES 9, GATEWAY_META 10 (section 2.4), SESSION_HOLD 11 (section 2.5), RELIABLE 12 (section 2.6), DEVICE_STATUS 13 (section 2.7), RX_EVENT 14 (section 2.4.1), **SIMULATION 15**, HDRAW receive 16 and transmit 17, HD voice receive 18 and transmit 19
+([FP3 host contract](../fp3/HOST_CONTRACT.md)). A simulator always sets bit 15. Tools print a warning when it is set, so that a simulated result is
 never reported as a hardware result.
 
 ### 2.1 Status extension (capability STATUS_EXT, bit 8)

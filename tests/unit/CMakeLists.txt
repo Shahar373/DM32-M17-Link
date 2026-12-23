@@ -62,6 +62,12 @@ add_executable(test_m17l_settings test_m17l_settings.c ${M17L_APPS}/m17l_setting
 target_include_directories(test_m17l_settings PRIVATE ${M17L_APPS})
 target_compile_definitions(test_m17l_settings PRIVATE M17L_SETTINGS_PROTOTYPE=1)
 add_test(NAME m17l_settings_unit COMMAND test_m17l_settings)
+# The same, with the FP3 repeat policy in the record
+add_executable(test_m17l_settings_fp3 test_m17l_settings.c ${M17L_APPS}/m17l_settings.c ${M17L_APPS}/m17l_store.c ${M17L_APPS}/m17l_rcfg.c
+  ${M17L_APPS}/m17l_log.c ${M17L_APPS}/m17l_msgr.c ${M17L_APPS}/m17l_vd.c ${M17L_APPS}/m17l_quick.c ${M17L_APPS}/m17l_lt.c)
+target_include_directories(test_m17l_settings_fp3 PRIVATE ${M17L_APPS})
+target_compile_definitions(test_m17l_settings_fp3 PRIVATE M17L_SETTINGS_PROTOTYPE=1 M17L_RELIABLE=1 M17L_HD_TX=1)
+add_test(NAME m17l_settings_fp3_unit COMMAND test_m17l_settings_fp3)
 add_executable(gen_m17l_vectors gen_m17l_vectors.c ${M17L_APPS}/m17l_vd.c ${M17L_APPS}/m17l_lt.c)
 target_include_directories(gen_m17l_vectors PRIVATE ${M17L_APPS})
 add_test(NAME m17l_vd_vectors COMMAND ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:gen_m17l_vectors>

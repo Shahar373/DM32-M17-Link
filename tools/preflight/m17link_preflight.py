@@ -60,6 +60,14 @@ RX_ONLY = {"M17LINK_RX_ONLY": "1", "M17_VOICE": "0", "M17_STATIC_CODEC": "0", "D
 RXTX = {"M17LINK_TX_GUARD": "1", "STUB_ENTRY": "0", "AIR_RAW": "0", "HOTSPOT": "0"}
 RXTX_GUARD_FUNCS = ("m17link_remote_tx_use", "m17link_remote_tx_grant", "m17link_tx_menu_hold",
                     "m17link_inhibit_clear_allowed", "m17link_input_seen")
+# Receive-only images that keep the transmit code but lock the transmitter (CONFIG_M17LINK_RF_LOCK, m17link-fp3-hd-lab): the
+# board's transmit entry is a stub, and nothing that starts, feeds or drives the transmitter is linked. The same names as in
+# firmware/scripts/build_profiles.sh
+RF_LOCKED = {"M17LINK_RF_LOCK": "1", "M17LINK_TX_GUARD": "1", "STUB_ENTRY": "0", "AIR_RAW": "0", "HOTSPOT": "0"}
+RF_LOCKED_GUARD = ("m17link_inhibit_clear_allowed", "m17link_tx_inhibited")
+RF_LOCKED_NOT_LINKED = ("hrc7000_air_tx_begin", "hrc7000_air_tx_queue", "hrc7000_dmr_tx_begin", "hrc7000_dmr_tx_queue", "hrc7000_dmr_tx_fill",
+                        "hrc7000_dmr_tx_listen", "hrc_audio_pcm_tx_gate", "hrc7000_tx_dtmf", "drive_set", "stub_entry_request",
+                        r"(?:m17|radio_m17_)?hd_tx_\w+", r"m17hd_link_\w+")
 READ_ONLY_COMMANDS = ("ping", "version", "diag")
 
 
@@ -164,7 +172,7 @@ def live_map(text):
     return text[i:] if i >= 0 else ""
 
 
-def check_image(rep, fw, rxtx=False):
+def check_image(rep, fw, rxtx=False, rf_locked=False):
     binp = os.path.join(fw, "rfoundry_dm32.bin")
     img = read(binp)
     rep.add("firmware", "INFO", f"image {binp}: {len(img):,} bytes, SHA-256 {sha(img)}", False)
@@ -183,7 +191,7 @@ def check_image(rep, fw, rxtx=False):
     lists = [x.decode().split(",") for x in re.findall(rb"[A-Z0-9_]{2,}(?:,[A-Z0-9_]{2,}){5,}", img)]
     on = [x for x in lists if x[0] == "FM"]
     off = [x for x in lists if x[0] != "FM"]
-    if rxtx:
+    if rxtx or rf_locked:
         rep.add("firmware", "PASS" if on and off else "FAIL", "the image carries its feature lists (on and off)")
     else:
         ok = (on and off and "M17_VOICE" in off[0] and "M17_STATIC_CODEC" in off[0]
@@ -198,13 +206,19 @@ def check_image(rep, fw, rxtx=False):
             rep.add("profile", "PASS", "board ID is dm32")
         else:
             rep.add("profile", "FAIL", "board ID dm32 not found in the build flags")
-        want, kind = (RXTX, "RX+TX (TX guard)") if rxtx else (RX_ONLY, "RX-only")
+        want, kind = ((RF_LOCKED, "receive-only, transmitter locked") if rf_locked else (RXTX, "RX+TX (TX guard)") if rxtx
+                      else (RX_ONLY, "RX-only"))
         wrong = {k: fl.get(k) for k, v in want.items() if fl.get(k) != v}
         rep.add("profile", "PASS" if not wrong else "FAIL",
                 f"{kind} build switches: " + (", ".join(f"{k}={v}" for k, v in want.items()) if not wrong
                                               else "wrong: " + ", ".join(f"{k}={v}" for k, v in wrong.items())))
         if rxtx and fl.get("M17LINK_RX_ONLY") == "1":
             rep.add("profile", "FAIL", "--rxtx given, but this is an RX-only build (M17LINK_RX_ONLY=1)")
+        if rxtx and fl.get("M17LINK_RF_LOCK") == "1":
+            rep.add("profile", "FAIL", "--rxtx given, but the transmitter of this build is locked (M17LINK_RF_LOCK=1): use --rf-locked")
+        if rf_locked:
+            tx = [k for k in ("M17LINK_HD_TX", "M17LINK_DATAONLY") if fl.get(k, "0") != "0"]
+            rep.add("profile", "FAIL" if tx else "PASS", "no transmit feature is switched on" + (": " + ", ".join(tx) if tx else ""))
         off_needed = [k for k in MUST_BE_ON if fl.get(k) != "1"]
         rep.add("profile", "PASS" if not off_needed else "FAIL",
                 f"required features on ({len(MUST_BE_ON)})" if not off_needed else "required features missing: " + ", ".join(off_needed))
@@ -220,6 +234,9 @@ def check_image(rep, fw, rxtx=False):
         rep.add("profile", "FAIL", "the linker map has no 'Linker script and memory map' part")
         return
     t = re.search(r"^ \.text\.tx\s+0x[0-9a-f]+\s+0x([0-9a-f]+)\s+\S*radio_dm32\.o", mp, re.M)
+    if rf_locked:
+        check_rf_locked_map(rep, mp, t)
+        return
     if rxtx:
         check_rxtx_map(rep, mp, t)
         return
@@ -233,6 +250,30 @@ def check_image(rep, fw, rxtx=False):
             "no RAM-stub entry from the debug link (CONFIG_STUB_ENTRY off)")
     rep.add("profile", "FAIL" if "third_party/c2fx" in mp or "c2fx/" in mp else "PASS",
             "no c2fx object in the image (on-radio Codec 2 port; its table licence is unresolved)")
+
+
+def linked(mp, name):
+    """Functions of the image that match, in whatever section and under whatever suffix the compiler put them."""
+    return sorted(set(re.findall(r"^ \.(?:text|ramfunc|hot|cold)[\w.]*?\.(%s)(?:\.(?:constprop|isra|part|cold)[\w.]*)?(?=\s)" % name, mp, re.M)))
+
+
+def check_rf_locked_map(rep, mp, t):
+    """A receive-only image with its transmitter locked. Transmit code of the protocol layers may be in it; the way to the antenna may not."""
+    size = int(t.group(1), 16) if t else None
+    rep.add("profile", "PASS" if size == 4 else "FAIL", "the board's transmit entry is the 4-byte stub"
+            + ("" if size == 4 else f": .text.tx is {size} bytes, THIS IMAGE MAY TRANSMIT" if size else ": .text.tx not found"))
+    found = [x for n in RF_LOCKED_NOT_LINKED for x in linked(mp, n)]
+    rep.add("profile", "FAIL" if found else "PASS", f"nothing that starts, feeds or drives the transmitter is linked ({len(RF_LOCKED_NOT_LINKED)} names)"
+            + (": found " + ", ".join(found) if found else ""))
+    missing = [n for n in RF_LOCKED_GUARD if not linked(mp, n)]
+    rep.add("profile", "FAIL" if missing else "PASS", "TX inhibit is linked and cannot be cleared from outside" + (": missing " + ", ".join(missing) if missing else ""))
+    rep.add("profile", "PASS" if re.search(r"^ \.text\.hostlink_", mp, re.M) else "FAIL", "host link (KISS TNC) code is linked")
+    rep.add("profile", "FAIL" if "core/stubentry/" in mp else "PASS", "no RAM-stub entry from the debug link (CONFIG_STUB_ENTRY off)")
+    c2 = "third_party/c2fx" in mp or "c2fx/" in mp
+    rep.add("licence", "WARN" if c2 else "PASS", "c2fx (on-radio Codec 2) is linked: its table licence is unresolved, so this image is for the operator's own"
+            " local build only and must not be redistributed" if c2 else "no c2fx object in the image", False)
+    if linked(mp, r"imbe_\w+"):
+        rep.add("licence", "WARN", "IMBE is linked: its licence review is open. Research only; the image must not be redistributed", False)
 
 
 def check_rxtx_map(rep, mp, t):
@@ -456,6 +497,8 @@ def main(argv=None):
     ap.add_argument("--rxtx", action="store_true",
                     help="the image is an RX+TX profile (m17link-daily, m17link-experimental): check the TX guard instead"
                          " of the RX-only proofs")
+    ap.add_argument("--rf-locked", action="store_true",
+                    help="the image is receive-only by a locked transmitter (m17link-fp3-hd-lab): prove the lock on the flags and the map")
     ap.add_argument("--read-only-id", action="store_true", help="optional: ask the radio who it is (read only)")
     ap.add_argument("--approve-read-only-id", action="store_true", help="separate approval for --read-only-id")
     ap.add_argument("--port", default="COM4")
@@ -463,6 +506,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if not a.release and not a.firmware:
         ap.error("give --release or --firmware")
+    if a.rxtx and a.rf_locked:
+        ap.error("--rxtx and --rf-locked: an image is one or the other")
     if a.json and a.backup and os.path.abspath(a.json).startswith(os.path.abspath(a.backup)):
         ap.error("write the report outside the backup folder")
 
@@ -472,7 +517,7 @@ def main(argv=None):
         check_sums(rep, a.release)
         check_manifest(rep, a.release, fw)
     if fw:
-        check_image(rep, fw, a.rxtx)
+        check_image(rep, fw, a.rxtx, a.rf_locked)
     else:
         rep.add("firmware", "FAIL", "no firmware folder (firmware/<profile>/rfoundry_dm32.bin) found")
     pm = None

@@ -86,7 +86,7 @@ class Sender:
     def _end(self, state, reason):
         self.state, self.reason = state, reason
 
-    def _give_up(self, reason):
+    def give_up(self, reason):
         self._end(UNKNOWN if self.sent_all else INTERRUPTED, reason)
 
     def wait_s(self) -> float:
@@ -117,7 +117,7 @@ class Sender:
             m = W.Data(self.src, self.dst, self.session, self.mcs, self.block, self.block_frames(self.block), len(self.data), self.crc, f)
         else:
             if self.queries >= len(self.policy.query_wait_s):
-                self._give_up("no_answer")
+                self.give_up("no_answer")
                 return None
             self.queries += 1
             self.stats["queries"] += 1
@@ -146,10 +146,10 @@ class Sender:
         if a.flags & W.REFUSED:
             self._end(REJECTED, W.REASONS.get(a.reason, "refused"))
             return True
-        self.queries = 0
         if a.flags & W.NOT_SEEN:
+            self.queries = 0
             if self.sent_all and not a.memory_s >= self.asked_at - self.first_air + self.policy.proof_margin_s:
-                self._give_up("receiver_forgot")            # it may have delivered the object and lost its memory since
+                self.give_up("receiver_forgot")            # it may have delivered the object and lost its memory since
             elif self.block == 0:
                 rounds, idle = self.rounds, self.idle                        # still counted: a channel that never delivers ends INTERRUPTED
                 self._restart()                             # nothing of the object ever arrived
@@ -159,7 +159,8 @@ class Sender:
                 self._end(INTERRUPTED, "receiver_lost_partial")
             return True
         if a.block != self.block:
-            return False
+            return False                                    # about another block: it answers nothing, and the questions go on being counted
+        self.queries = 0
         missing = set(range(self.block_frames(self.block))) - a.got
         self.idle = self.idle if len(missing) >= len(self.missing) else 0
         self.missing = missing
@@ -208,7 +209,7 @@ class Sender:
         s.stats |= d["stats"]
         s.first_air, s.last_air_end = -math.inf, -math.inf
         if s.state in (SENDING, WAITING):
-            s._give_up("program_restarted")
+            s.give_up("program_restarted")
         return s
 
 
@@ -234,6 +235,7 @@ class Limits:
     max_partials: int = 1                    # a handheld has room for one; a computer may keep several
     partial_ttl_s: float = 120.0
     remember: int = 16                       # finished objects
+    silent_s: float = 900.0                  # a partial without a word for so long gives its place to a newcomer
 
 
 class Receiver:
@@ -298,7 +300,11 @@ class Receiver:
                     p = self._again(key, m, now)
             if p is None:
                 if len(self.partials) >= self.limits.max_partials:
-                    return self._refuse(m, W.R_BUSY, remember=False)   # a newcomer never displaces a running transfer
+                    # a newcomer never displaces a running transfer, but one that has been silent for long, the emptiest first
+                    idle = [q for q in self.partials.values() if now - q.t >= self.limits.silent_s]
+                    if not idle:
+                        return self._refuse(m, W.R_BUSY, remember=False)
+                    self._drop(min(idle, key=lambda q: (q.held, q.t)).key)
                 p = self.partials[key] = Partial(key, m.size, m.mcs, now)
             elif (p.size, p.mcs) != (m.size, m.mcs):
                 return self._refuse(m, W.R_DAMAGED, remember=False)

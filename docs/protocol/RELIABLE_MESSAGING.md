@@ -186,3 +186,27 @@ firmware/scripts/build_profiles.sh m17link-preview-reliable
 - `stack_gate` passes for `m17link-preview`, `-next` and `-reliable`; preview preflight (against Lean) passes.
 - Host tests: `tests/unit/test_m17l_reliable.c` (86 checks) and `test_m17l_apps_reliable.c` (19 checks, GPS reports against messages
   and acknowledgements in the apps service), both under ASan/UBSan with `-Werror`, plus the whole ctest suite (19/19).
+
+## 11. The owner's repeat policy (2026-12-23, `m17link-fp3-full` only)
+
+Switch: `M17L_REL_POLICY`, on where reliable messaging and HD transmission are both built in. Every other profile keeps sections 2 to 10 as they are.
+Evidence: HOST and SIMULATION (`tests/unit/test_m17l_reliable.c`, `test_m17l_settings.c`, `tests/fp3/test_two_radios.py`).
+
+| Rule | How |
+|---|---|
+| Configurable | *Sharing and receipts* > *Ask for receipts*: off, x1, x2 or x3. Kept over a restart. Older kept settings read as 3 |
+| At most three transmissions in all | the first one included |
+| Same message | every repeat carries the first one's id, so the receiver shows it once |
+| Ends at once | when the receipt arrives |
+| Repeats also end on | Abort or disarm from a computer, the end of its session, a channel change, TX inhibit, *Stop sending* |
+| Unknown radio result | never repeated |
+
+**Two different unknowns.** *No receipt*: the radio reported each transmission as done, and the other station did not answer. *No result from the radio*
+(`NO_RESULT`): the radio did not say whether it transmitted. The screen and the reason token differ, and only the first can come after repeats.
+
+**What we decided where the policy leaves room; the owner may choose otherwise:**
+- A computer's Abort, disarm or lost session ends the *repeats* of the radio's own messages. A message the operator has just written, not on air yet, still goes out.
+  *Stop sending* and TX inhibit end that one too.
+- The radio never repeats a packet that a computer sent. A computer that wants repeats does them itself, within the same rules
+  ([host contract](../fp3/HOST_CONTRACT.md)).
+- HD DATA has its own receipts and repeats, and its own setting *Send HD receipts*, which is off after every start.

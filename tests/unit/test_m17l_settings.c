@@ -323,8 +323,37 @@ static void t_power_cut(void)
 	CHECK(old > 0 && neu > 0, "both outcomes reached (%u old, %u new)", old, neu);
 }
 
+#if M17L_REL_POLICY
+// FP3's repeat policy lives in the value of ASK: 1 (all an older image wrote) means three transmissions
+static void t_attempts(void)
+{
+	m17l_set_t s, d;
+	uint8_t buf[M17L_SET_MAX_BYTES];
+	m17l_set_defaults(&s);
+	CHECK(s.attempts == 3, "default attempts %u", s.attempts);
+	for (uint8_t a = 1; a <= 3; a++) {
+		s.attempts = a;
+		size_t n = m17l_set_encode(&s, M17L_SET_VERSION, buf, sizeof buf);
+		CHECK(m17l_set_decode(buf, n, &d).result == M17L_SET_OK && d.ask_receipt && d.attempts == a, "%u attempts read back as %u", a, d.attempts);
+	}
+	s.ask_receipt = false;
+	size_t n = m17l_set_encode(&s, M17L_SET_VERSION, buf, sizeof buf);
+	m17l_set_decode(buf, n, &d);
+	CHECK(!d.ask_receipt && d.attempts == 3, "receipts off: %u", d.attempts);
+	for (unsigned v = 0; v < 256; v++) {
+		const uint8_t tlv[] = { M17L_SET_T_ASK, 1, (uint8_t)v };
+		n = hand(buf, M17L_SET_VERSION, tlv, sizeof tlv);
+		m17l_set_decode(buf, n, &d);
+		CHECK(d.attempts >= 1 && d.attempts <= 3 && (v != 1 || d.attempts == 3), "kept value %u reads as %u attempts", v, d.attempts);
+	}
+}
+#endif
+
 int main(void)
 {
+#if M17L_REL_POLICY
+	t_attempts();
+#endif
 	t_roundtrip();
 	t_defaults();
 	t_migrate_v1();
