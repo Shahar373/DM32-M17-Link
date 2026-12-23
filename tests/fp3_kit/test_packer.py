@@ -48,6 +48,12 @@ def test_the_record_in_the_repository_is_honest(cap):
         assert not mk.missing(c, cap) and (c["state"] == "BUILT" or not mk.unapproved(c))
 
 
+def test_a_repaired_build_gets_a_file_of_its_own():
+    """KIT-03: 'prepare' overwrites nothing, so the next build's merged image must not have the name of the one before it."""
+    a, b = (mk.release("APPROVED", full(source_commit=x * 40), "rx-only")["runner"]["merged"] for x in "12")
+    assert a != b and "1111111" in a and "2222222" in b and a.endswith("-MERGED-RADIO-{radio}.bin")
+
+
 def test_a_kind_that_is_not_defined_cannot_be_packed(monkeypatch):
     """Everything recorded and approved, and still no kit while a part of the intended firmware has no definition to check it by."""
     monkeypatch.setitem(mk.KINDS, "bidirectional", dict(mk.KINDS["bidirectional"], undefined=["HD LIVE transmission"]))
@@ -81,7 +87,8 @@ def test_data_only_belongs_to_the_bidirectional_kind_alone(monkeypatch):
     before = mk.gen.ABSENT
     for cap in mk.KINDS:
         monkeypatch.setattr(mk.gen, "main", lambda argv, cap=cap: seen.setdefault(cap, set(mk.gen.ABSENT)) and 0)
-        mk.pack("FIXTURE", C[cap], cap, [])
+        monkeypatch.setattr(mk, "tool_files", lambda rf: {})
+        mk.pack("FIXTURE", C[cap], cap, ["--rf-repo", "x"])
         assert mk.gen.ABSENT is before
     assert seen["rx-only"] == set(before) and seen["bidirectional"] == set(before) - {name}
     assert mk.KINDS["bidirectional"]["flags"]["M17LINK_DATAONLY"] == "1" and mk.KINDS["rx-only"]["flags"]["M17LINK_DATAONLY"] is None
@@ -92,7 +99,8 @@ def test_a_function_in_the_hot_section_is_found_and_not_missed_when_it_must_be_a
     got, before = [], mk.gen.linked
     m = "Linker script and memory map\n .text.hot.imbe_dec_frame\n .text.cold.aplm_x\n .rodata.m17hd_data_hooks\n"
     monkeypatch.setattr(mk.gen, "main", lambda argv: got.extend(mk.gen.linked(m, p) for p in ("imbe_dec_frame", r"(aplm_\w+|do_accept)", "m17hd_data_hooks", "dec_frame")) or 0)
-    mk.pack("FIXTURE", RX, "rx-only", [])
+    monkeypatch.setattr(mk, "tool_files", lambda rf: {})
+    mk.pack("FIXTURE", RX, "rx-only", ["--rf-repo", "x"])
     assert got == [True, True, False, False] and mk.gen.linked is before
 
 

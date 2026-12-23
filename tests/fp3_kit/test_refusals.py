@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 """What must stop the FP3 kit (SIMULATION, SYNTHETIC): the wrong radio, a copied backup, unknown hardware, an old image, a changed file."""
+import hashlib
 import json
 import os
 import re
@@ -233,6 +234,51 @@ def test_read_is_read_only_and_confirmed(w):
         assert "must not run" not in out
     finally:
         t.write_bytes(good)
+
+
+@pytest.mark.parametrize("folder,name", [("RadioFoundry", "tools/rfoundry/rfoundry/protect.py"), ("RadioFoundry", "tools/rfoundry/rfoundry/registry.json"),
+                                         ("RadioFoundry", "boards/dm32/board.toml"), ("RadioFoundry-m17", "tools/rfoundry/rfoundry/boards.py")])
+def test_what_the_tool_loads_is_compared_too(w, folder, name):
+    """KIT-02: stubtool.py is pinned, and takes the protected flash regions and the radio's data from files beside it."""
+    p = w.root("B") / folder / name
+    good = p.read_bytes()
+    assert w.read("B", "now")[0] == 0
+    try:
+        p.write_bytes(good.replace(b"\n", b"\r\n"))              # a Windows checkout is the same revision
+        assert w.run("rehearse", "B")[0] == 0
+        p.write_bytes(good + b"\n")
+        for cmd in ("rehearse", "ready", "connected"):
+            out = fails(w.run(cmd, "B"), f"{folder}: not the files of revision")
+            assert name in out and "--write-app" not in out
+        if folder == "RadioFoundry":
+            assert "nothing was started" in fails(w.read("B", "now"), "not the files of revision")
+        p.unlink()
+        fails(w.run("ready", "B"), "not the files of revision")
+    finally:
+        p.write_bytes(good)
+
+
+def test_an_earlier_build_of_the_same_kind_is_known(w):
+    """KIT-03: a repaired build follows. The earlier one stays beside it, is recognised on the radio, and is a way back."""
+    old = w.merged("B")
+    first = old.with_name("M17Link-FP3-RX-1111111-MERGED-RADIO-B.bin")
+    m = bytearray(old.read_bytes())
+    m[200] ^= 1
+    rec = dict(json.loads(old.with_name(old.name + ".json").read_text(encoding="utf-8")), sha256=hashlib.sha256(m).hexdigest())
+    first.write_bytes(m)
+    first.with_name(first.name + ".json").write_text(json.dumps(rec), encoding="utf-8")
+    assert w.run("prepare", "B")[0] == 0 and first.read_bytes() == m
+    was = w.flash("B").read_bytes()
+    try:
+        w.put("B", bytes(m))
+        assert w.read("B", "now")[0] == 0
+        rc, out = w.run("connected", "B")
+        assert rc == 0 and "exactly " + first.name in out, out
+    finally:
+        w.flash("B").write_bytes(was)
+        first.unlink()
+        first.with_name(first.name + ".json").unlink()
+        w.read("B", "now")
 
 
 def test_classify(w, tmp_path):

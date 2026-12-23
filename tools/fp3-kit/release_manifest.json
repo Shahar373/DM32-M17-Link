@@ -17,8 +17,12 @@
   "FW-02": {"in": "firmware", "kinds": ["bidirectional"], "what": "the transmit permission passes to whatever opens the port within 30 s", "closed_in": null, "evidence": null},
   "GW-01": {"in": "gateway", "kinds": ["bidirectional"], "what": "Telegram commands from an offline time are carried out as new, /arm among them", "closed_in": null, "evidence": null},
   "HD-02": {"in": "gateway", "kinds": ["bidirectional"], "what": "an HD DATA object goes out long after it was asked for", "closed_in": null, "evidence": null},
-  "CT-02": {"in": "gateway", "kinds": ["bidirectional"], "what": "bursts longer than the radio's limit end the Gateway's HD DATA thread", "closed_in": null, "evidence": null}
+  "CT-02": {"in": "gateway", "kinds": ["bidirectional"], "what": "bursts longer than the radio's limit end the Gateway's HD DATA thread", "closed_in": null, "evidence": null},
+  "GW-13": {"in": "gateway", "kinds": ["bidirectional"], "what": "Disarm, TX inhibit, cancel and stop at the Gateway do not reach the radio: a text or burst that it holds still goes out", "closed_in": null, "evidence": null},
+  "FW-09": {"in": "firmware", "kinds": ["bidirectional"], "what": "a program that never sends GET_INFO, or whose request number follows, inherits the transmit permission for up to 30 s", "closed_in": null, "evidence": null},
+  "INT-03": {"in": "firmware", "kinds": ["bidirectional"], "what": "a text that the radio dropped on a busy channel counts as sent", "closed_in": null, "evidence": null},
+  "INT-03-GW": {"in": "gateway", "kinds": ["bidirectional"], "what": "the Gateway shows such a text as transmitted: its half of INT-03", "closed_in": null, "evidence": null}
  },
- "findings_source": "review/fp3-release-readiness @ 4c25fee, review/fp3/RELEASE_READINESS.md. FW-01, GW-01, HD-02 and CT-02 are P1, FW-02 is P2",
- "claims": "not verified here, so nothing is closed yet: f5e7ef3 (firmware) says FW-01 and FW-02 are fixed, fcaf8ac (gateway) says GW-01, HD-02 and CT-02 are. Enter the commits when they are on the pinned lines and the review's tests pass there"
+ "findings_source": "review/fp3-release-readiness @ 7459fe2, review/fp3/RELEASE_READINESS.md. GW-13 is P1 and open there; INT-03 is P2, FW-09 P3 and the owner asked for its repair. The other five are closed according to that review",
+ "claims": "closed_in stays empty until the commits are on the pinned lines and the review's tests pass there. Closed according to the review at 7c142aa and a7d1d22: FW-01 and FW-02 in f5e7ef3, GW-01 and CT-02 in fcaf8ac, HD-02 in 5050cc6. Repaired according to the sessions, FW-09 and INT-03 up to 0ba6560 and GW-13 in d14b546; the review tested that pair (31ff61a, with Gateway 6999001) and its report pages call GW-13 closed, but its RELEASE_READINESS.md does not judge the pair yet"
 }

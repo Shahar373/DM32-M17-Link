@@ -17,7 +17,7 @@ CAPS = ("rx-only", "bidirectional")
 
 def test_the_manifest_in_the_repository_is_honest():
     r = pins.load()
-    assert r["integration"]["branch"] == "integration/field-preview-3" and {"FW-01", "FW-02", "GW-01", "HD-02", "CT-02"} == set(r["findings"])
+    assert r["integration"]["branch"] == "integration/field-preview-3" and {"FW-01", "FW-02", "GW-01", "HD-02", "CT-02", "GW-13", "FW-09", "INT-03", "INT-03-GW"} == set(r["findings"])
     assert not any("gateway" in C[cap]["must_contain"] for cap in CAPS)
     for cap in CAPS:
         if r["state"] == "PENDING":
@@ -31,7 +31,8 @@ def test_the_manifest_in_the_repository_is_honest():
     (("state",), "PENDING", "not PINNED"), (("integration", "branch"), "integration/fp3-hd-lab", "not integration/field-preview-3"), (("integration", "commit"), "abc", "integration.commit"),
     (("gateway", "commit"), None, "gateway.commit"), (("host_interface", "contract_revision"), None, "contract_revision"), (("kit", "content_sha256"), None, "kit.content_sha256"),
     (("host_interface", "hd_live_usb", "state"), "NOT DEFINED", "HD LIVE over USB"), (("host_interface", "hd_live_usb", "since_revision"), 4, "HD LIVE over USB"),
-    (("findings", "FW-01", "closed_in"), None, "FW-01 is open"), (("findings", "FW-02", "evidence"), None, "FW-02 is said to be closed"), (("findings", "HD-02", "closed_in"), None, "HD-02 is open")])
+    (("findings", "FW-01", "closed_in"), None, "FW-01 is open"), (("findings", "FW-02", "evidence"), None, "FW-02 is said to be closed"), (("findings", "HD-02", "closed_in"), None, "HD-02 is open"), (("findings", "GW-13", "closed_in"), None, "GW-13 is open"),
+    (("findings", "FW-09", "closed_in"), None, "FW-09 is open"), (("findings", "INT-03", "closed_in"), None, "INT-03 is open")])
 def test_each_pin_is_needed(path, value, text):
     r = pinned()
     assert not pins.missing(r, "bidirectional") and not pins.missing(r, "rx-only")

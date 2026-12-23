@@ -31,7 +31,7 @@
 
 בערכות FIXTURE ו-UNVERIFIED מופיע `NOT INSTALLATION-READY`, והערכה לא מציגה פקודת צריבה. **זו לא תקלה, ואין לעקוף אותה.** גם קובץ של FP2 או FP2.1 אינו תחליף ל-FP3.
 
-הפלט של `verify` מציג גם מה שייך לקושחה הזו: ה-Gateway, גרסת הממשק למחשב, וממצאי הבדיקה (FW-01, ‏FW-02 ואחרים), סגורים או פתוחים. ה-Gateway הוא תוכנה נפרדת ואינו חלק מהקושחה. כשהוא מותקן, משווים את הקובץ `RELEASE` שלו:
+הפלט של `verify` מציג גם מה שייך לקושחה הזו: ה-Gateway, גרסת הממשק למחשב, וממצאי הבדיקה (FW-01, ‏FW-02, ‏GW-13 ואחרים), סגורים או פתוחים. ה-Gateway הוא תוכנה נפרדת ואינו חלק מהקושחה. כשהוא מותקן, משווים את הקובץ `RELEASE` שלו:
 
 ```bash
 .\FP3.bat gateway --file C:\gateway\RELEASE
@@ -147,8 +147,10 @@
 | קובץ | סוג | צורבים? |
 |---|---|---|
 | `M17Link-FP3-RX-APP-ONLY.bin` | יישום בלבד, בלי codec | **לא** |
-| `M17Link-FP3-RX-MERGED-RADIO-B.bin` | ממוזג, עם ה-codec של B | רק ל-B |
-| `M17Link-FP3-RX-MERGED-RADIO-A.bin` | ממוזג, עם ה-codec של A | רק ל-A |
+| `M17Link-FP3-RX-XXXXXXX-MERGED-RADIO-B.bin` | ממוזג, עם ה-codec של B | רק ל-B |
+| `M17Link-FP3-RX-XXXXXXX-MERGED-RADIO-A.bin` | ממוזג, עם ה-codec של A | רק ל-A |
+
+במקום `XXXXXXX` מופיעות שבע הספרות הראשונות של ה-commit. אם יוצאת קושחה מתוקנת, פותחים את הערכה החדשה בתיקייה חדשה ומריצים שוב `prepare`: נוצר קובץ חדש, והקובץ של הקושחה הקודמת נשאר לידו כדרך חזרה (R4).
 
 לא בטוחים מה קובץ מסוים? `.\FP3.bat classify --file "הנתיב"` אומר, בלי לשנות אותו. אף קובץ כאן לא נטען במצב העדכון של היצרן (PTT + SK1).
 
@@ -177,7 +179,7 @@
 מעתיקים את הפקודה ש-`connected` הציגה, בלי לשנות בה דבר. הצורה שלה, ל-B:
 
 ```bash
-py C:\dm32-b\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32-b\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32-b\fp3\M17Link-FP3-RX-MERGED-RADIO-B.bin
+py C:\dm32-b\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32-b\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32-b\fp3\M17Link-FP3-RX-XXXXXXX-MERGED-RADIO-B.bin
 ```
 
 אם לא הוצגה פקודה, לא צורבים. אם הצריבה נעצרה, הולכים ל-`ROLLBACK_HE.md`.

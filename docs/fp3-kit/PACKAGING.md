@@ -38,7 +38,7 @@ The Gateway is a program on another computer. It is **not** in the firmware imag
 | `gateway` | the commit exists and has this version. Its `hddata/m17link_hd` is the very tree that the firmware commit was tested with |
 | `host_interface` | revision and SHA-256 of `docs/fp3/HOST_CONTRACT.md` and the HDRAW version, as in the firmware commit. For `bidirectional`, HD LIVE over USB is `DEFINED` since a revision not later than this one |
 | `kit` | one hash over runner, instructions and workbook: `release_pins.py --kit-revision` |
-| `findings` | for `bidirectional`: FW-01, FW-02, GW-01, HD-02 and CT-02 each have evidence and a closing commit that the pinned firmware or Gateway contains |
+| `findings` | for `bidirectional`: FW-01, FW-02, FW-09, INT-03 (firmware) and GW-01, GW-13, HD-02, CT-02, INT-03-GW (Gateway) each have evidence and a closing commit that the pinned firmware or Gateway contains |
 
 `release_pins.py --compatible FW GW` compares two commits or branches at any time. It compares files; it runs no test. The operator compares an installed Gateway with `FP3.bat gateway --file RELEASE`.
 
@@ -63,6 +63,6 @@ The Gateway is a program on another computer. It is **not** in the firmware imag
 
 ## To check against the final commits
 
-- `fp3_profiles.json` against the final map files. The names were proven on real builds of `36e44c3`, `722ce9c` and `f87f9d1`. The firmware still changes.
+- `fp3_profiles.json` against the final map files. The names were proven on real builds of `36e44c3`, `722ce9c`, `f87f9d1` and `0ba6560`. The firmware still changes.
 - `firmware/stack_floors.json` has an entry for both profiles. `build_candidate.sh` uses the firmware line's `tools/fp3/clean_build.sh`, which builds both kinds.
 - **`DM32.NRFB.01.050`** has RF section B, another data flash chip and its calibration page at `0xB1000`. Identification and the codec from its own dump work in simulation. Add it to `install_on_stock` only when the firmware was reviewed for that hardware, for each kind separately.

@@ -62,6 +62,15 @@ def test_the_added_tests_cover_the_findings_and_hd_live_over_usb():
             assert all(not isinstance(c.value, str) or len(c.value) < 8192 for c in row), "Excel's limit for a formula"
 
 
+def test_the_stop_and_report_findings_have_their_own_procedure():
+    rows = next(p[3] for p in mw.ADDED if p[0] == mw.STOPS)
+    gw = [r for r in rows if r[1] == "GW-13"]
+    for way in ("בלי לעצור", "Disarm", "חסימת השידור", "ביטול", "עצירה מסודרת", "HD DATA", "לנתק את הכבל", "לכבות את המכשיר"):
+        assert any(way in r[2] for r in gw), way
+    assert all(r[4] for r in rows if r[1] in ("GW-13", "FW-09", "INT-03", "ST-02")) and {"GW-13", "FW-09", "INT-03", "INT-01", "ST-02"} <= {r[1] for r in rows}
+    assert all("אישור נפרד" in r[7] for r in rows if r[1] == "ST-02"), "it writes to the radio's RAM"
+
+
 def test_the_procedures_and_no_result():
     assert {"M17 רגיל", "HD LIVE", "HD DATA", "GPS", "הודעות", "Gateway", "RSP1B"} <= set(NAMES)
     wanted = {"הדלקה", "ניהול ערוצים", "העדפות נשמרות", "ממשק עברי", "M17 רגיל", "קול 3200 ו-1600", "IMBE HD LIVE", "HD DATA", "טקסט ואישורי מסירה", "GPS וטלמטריה",
@@ -84,11 +93,11 @@ def test_what_transmits_is_in_the_third_stage():
         for stage, area, do, want, stop, fw, who, need, blocked in rows:
             if stage < 3:
                 assert "PTT" not in do and mw.HDTX not in need and (fw != mw.TRX or do in ONLY_READS), do
-            assert blocked == int(any(x in need for x in (mw.GEN, mw.HDTX, mw.FIX, mw.USB))), do
+            assert blocked == int(any(x in need for x in (mw.GEN, mw.HDTX, mw.FIX, mw.FIX2, mw.USB))), do
             assert mw.OLD not in need or (stage == 3 and fw == mw.RX), do
     for name in NAMES:                      # both kinds of firmware have something to show in every procedure
         rows = next(p[3] for p in EVERY if p[0] == name)
-        assert {mw.ANY, mw.TRX} <= {r[5] for r in rows} and (name in ("RSP1B", mw.HOSTTX, "HD LIVE ב-USB") or mw.RX in {r[5] for r in rows})
+        assert {mw.ANY, mw.TRX} <= {r[5] for r in rows} and (name in ("RSP1B", mw.HOSTTX, mw.STOPS, "HD LIVE ב-USB") or mw.RX in {r[5] for r in rows})
 
 
 def summary(tmp_path, fill):
@@ -117,7 +126,7 @@ def passed(wb, fw, stages, names=NAMES, blocked=False, findings=True):
     """blocked: also the rows that cannot be done yet. findings: the review's findings are closed, which stage 3 waits for"""
     for n in names:
         for r, stage, _, kind, a, _ in lines(wb[n]):
-            if stage <= stages and kind in (mw.ANY, fw) and (blocked or a != mw.BLOCKED or findings and n == mw.HOSTTX and stage == 1):
+            if stage <= stages and kind in (mw.ANY, fw) and (blocked or a != mw.BLOCKED or findings and n in (mw.HOSTTX, mw.STOPS) and stage == 1):
                 wb[n][f"I{r}"] = mw.PASS
 
 
@@ -148,8 +157,8 @@ def test_verdicts(tmp_path, dev, stages, blocked, broken, want):
             wb["GPS"][f"I{r}"] = mw.FAIL
     ws = summary(tmp_path, fill)
     assert (ws["B11"].value, ws["B12"].value, ws["B13"].value) == want
-    open_, all_ = want[0] == OPEN3, stages == 3 and blocked        # the computer transmits only after procedure F
-    assert ws["B14"].value == (NO_TRX if dev.get("fw", mw.TRX) != mw.TRX else want[0] if not open_ else OPEN3 if all_ else "אסור: נוהל F לא הושלם")
+    open_, all_ = want[0] == OPEN3, stages == 3 and blocked        # the computer transmits only after procedures F and R
+    assert ws["B14"].value == (NO_TRX if dev.get("fw", mw.TRX) != mw.TRX else want[0] if not open_ else OPEN3 if all_ else "אסור: נהלים F ו-R לא הושלמו")
     assert ws["C13"].value == NOT_READY, "the other radio is not carried along"
 
 

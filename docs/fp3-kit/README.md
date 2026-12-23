@@ -8,7 +8,7 @@
 | [BACKUP_RADIO_B_HE.md](BACKUP_RADIO_B_HE.md) | operator, **usable now**: read, back up and identify radio B, with a kit that holds no firmware (Hebrew) |
 | [INSTALL_HE.md](INSTALL_HE.md) | operator: identify, prepare, install, read back (Hebrew) |
 | [ROLLBACK_HE.md](ROLLBACK_HE.md) | operator: back to stock or to FP2 (Hebrew) |
-| [ACCEPTANCE_WORKBOOK_EXTENDED_HE.xlsx](ACCEPTANCE_WORKBOOK_EXTENDED_HE.xlsx) | operator, in the kit: the 98 tests below, unchanged, and 38 more. Procedure F covers the review's findings FW-01 and FW-02, and comes before anything else that a computer transmits. Procedure U covers HD LIVE over USB (host contract, revision 3). Both wait for a final firmware |
+| [ACCEPTANCE_WORKBOOK_EXTENDED_HE.xlsx](ACCEPTANCE_WORKBOOK_EXTENDED_HE.xlsx) | operator, in the kit: the 98 tests below, unchanged, and 58 more. Procedures F (FW-01, FW-02) and R (GW-13, FW-09, INT-03, INT-01, ST-02) cover the review's findings and come before anything else that a computer transmits. Procedure U covers HD LIVE over USB. They wait for a final firmware |
 | [ACCEPTANCE_WORKBOOK_HE.xlsx](ACCEPTANCE_WORKBOOK_HE.xlsx) | the first workbook, 98 tests, kept as it was: eight separate procedures (general, standard M17, HD LIVE, HD DATA, GPS, messaging, Gateway, RSP1B), each split into offline, receive-only and separately approved transmit rows, for both firmware kinds (Hebrew). Made by `tools/fp3-kit/make_workbook.py` |
 | [PACKAGING.md](PACKAGING.md) | maintainer: from the final commit to the kit |
 | [HANDOFF.md](HANDOFF.md) | what is done, what is missing and who has it |
@@ -30,7 +30,7 @@
 | Any byte of the program flash wrong after the write, or the data flash changed | `READBACK FAIL` |
 | Changed kit, tool, backup or FP2 file | stop |
 
-The kit never writes a radio. It can start one tool, RadioFoundry's `stubtool.py` at a pinned hash, with read options only and after a typed confirmation.
+The kit never writes a radio. It can start one tool, RadioFoundry's `stubtool.py` at a pinned hash, together with the files that it loads, with read options only and after a typed confirmation.
 The FP2 and FP2.1 kits are not changed (`tests/fp3_kit/test_packer.py` compares their hashes); FP3's runner uses the FP2 one as a library.
 
 ## Try it without a radio

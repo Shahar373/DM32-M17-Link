@@ -119,14 +119,27 @@ def contains(c, src):
             gen.fail(f"source_commit does not contain {name} ({commit}): not the combined firmware")
 
 
+def tool_files(rf_repo):
+    """What RadioFoundry's stubtool loads beside itself, in the two copies that a radio's folder holds. fp3_kit.py compares them before it starts or names the tool."""
+    lock = next(x.split("=")[1].split()[0] for x in gen.rd(REPO, "firmware", "upstream.lock").decode().splitlines() if x.startswith("RF_PR_SHA="))
+    out = {}
+    for folder, commit in (("RadioFoundry", gen.RELEASES["fp21"]["runner"]["install_tools"]["stubtool_commit"]), ("RadioFoundry-m17", lock)):
+        commit = gen.git("rev-parse", commit + "^{commit}", cwd=rf_repo).strip()
+        names = [n for n in gen.git("ls-tree", "-r", "--name-only", commit, "--", "stub", "tools/rfoundry/rfoundry", "boards/dm32/board.toml", cwd=rf_repo).split("\n")
+                 if n.endswith((".py", ".toml", "registry.json")) and n != "stub/stubtool.py"]       # that one has a pin of its own
+        out[folder] = {"commit": commit, "files": {n: gen.sha(gen.git("show", f"{commit}:{n}", cwd=rf_repo, binary=True).replace(b"\r\n", b"\n")) for n in names}}
+    return out
+
+
 def release(kind, c, cap):
     """FP3 as an entry of the FP2.1 packer's table"""
     fixture = kind == "FIXTURE"
     tag = f"-{KINDS[cap]['short']}" + {"FIXTURE": "-FIXTURE", "UNVERIFIED": "-UNVERIFIED", "APPROVED": ""}[kind]
+    build = "" if fixture else "-" + c["source_commit"][:7]        # a repaired build does not meet the file of the one before it
     old = gen.RELEASES["fp21"]["runner"]
     accept = c["install_on_stock"]
     runner = {
-        "short": "FP3" + tag, "tag": "fp3", "firmware_kind": cap, "can_transmit": KINDS[cap]["can_transmit"], "kind_title": KINDS[cap]["title"], "image": f"M17Link-FP3{tag}-APP-ONLY.bin", "merged": f"M17Link-FP3{tag}-MERGED-RADIO-{{radio}}.bin",
+        "short": "FP3" + tag, "tag": "fp3", "firmware_kind": cap, "can_transmit": KINDS[cap]["can_transmit"], "kind_title": KINDS[cap]["title"], "image": f"M17Link-FP3{tag}-APP-ONLY.bin", "merged": f"M17Link-FP3{tag}{build}-MERGED-RADIO-{{radio}}.bin",
         "radios": {"A": {"what": "the handheld that holds FP2", "root": "C:\\dm32", "previous": True}, "B": {"what": "the new DM-32UV", "root": "C:\\dm32-b"}},
         "previous": old["previous"], "install_tools": old["install_tools"], "flash_chips": FLASH_CHIPS,
         "stock_versions": {k: dict(v, install=k in accept) for k, v in STOCK.items()}, "known_images": known_images(),
@@ -176,6 +189,7 @@ def pack(kind, c, cap, args, r=None):
         gen.ABSENT = {k: v for k, v in absent.items() if "M17LINK_DATAONLY" not in v[0]}
     with tempfile.TemporaryDirectory() as t:
         gen.KITSRC, gen.RELEASES["fp3"] = staging(t, kind, c, cap, r or pins.load()), dict(release(kind, c, cap), extra="fp3")
+        gen.RELEASES["fp3"]["runner"]["tool_files"] = tool_files(args[args.index("--rf-repo") + 1])
         try:
             return gen.main(["--release", "fp3", "--label", "SYNTHETIC" if kind == "FIXTURE" else "PRIVATE"] + args)
         finally:

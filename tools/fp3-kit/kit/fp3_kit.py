@@ -376,6 +376,14 @@ def protected(r, write=False):
                  "protected files changed or missing: " + ", ".join(bad))
 
 
+def tool_files(r, folder):
+    """What stubtool.py loads beside itself: the protected flash regions, the boards, the loader for the radio. The same revision, or nothing is started."""
+    want = REL["tool_files"][folder]
+    bad = [n for n, h in want["files"].items() if not os.path.isfile(r.p(folder, n)) or sha(read(r.p(folder, n)).replace(b"\r\n", b"\n")) != h]
+    return check(not bad, f"{folder}: the {len(want['files'])} files that the tool loads are those of revision {want['commit'][:8]}" if not bad else
+                 f"{folder}: not the files of revision {want['commit'][:8]}: " + ", ".join(bad[:4]) + (f" and {len(bad) - 4} more" if len(bad) > 4 else ""))
+
+
 # ---- reading a radio ----------------------------------------------------------------------------------
 def read_command(r, what, port, folder, at=None):
     """The one command shape this kit starts: RadioFoundry's stubtool with read options only."""
@@ -405,7 +413,7 @@ def cmd_read(a):
     if not a.run:
         print("\nNothing was started. Add --run to start it from here.")
         return 0
-    if not f2.pinned(tool, REL["install_tools"]["stubtool_sha256"], f"RadioFoundry stubtool, revision {REL['install_tools']['stubtool_commit'][:8]}"):
+    if not f2.pinned(tool, REL["install_tools"]["stubtool_sha256"], f"RadioFoundry stubtool, revision {REL['install_tools']['stubtool_commit'][:8]}") or not tool_files(r, "RadioFoundry"):
         die("this is not the tool that this kit was checked with; nothing was started", 1)
     print(f"\nRadio {r.name} on {a.port}, radio OFF, dummy load on, nobody touches PTT. Type READ {r.name} to start:")
     sys.stdout.flush()
@@ -659,6 +667,9 @@ def files_ready(r, o, man, now=None):
     print("Ways back:")
     ok &= f2.restore_file(r.ns(), pm)
     ok &= protected(r)
+    print("Tools:")
+    if not (tool_files(r, "RadioFoundry") and tool_files(r, "RadioFoundry-m17")):
+        return False, dev, pm, m                # the rehearsal would run them
     print("Rehearsal on a simulated radio:")
     ok &= f2.rehearsal(r.ns(), man, m, now)
     return ok, dev, pm, m
@@ -669,6 +680,7 @@ def cmd_rehearse(a):
     r, o = radios(a)
     man = kit_ok()
     ok, _, pm, _ = identify(r, o)
+    ok = ok and tool_files(r, "RadioFoundry") and tool_files(r, "RadioFoundry-m17")
     if ok:
         ok, m = merged_ok(r, f2.app_image(man), pm)
         ok = ok and f2.rehearsal(r.ns(), man, m)

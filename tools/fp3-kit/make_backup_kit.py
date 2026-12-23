@@ -23,10 +23,10 @@ NONE = "NO_FIRMWARE.txt"
 SAYS = b"This kit holds no firmware. It reads, backs up and identifies a radio, and has nothing to install.\n"
 
 
-def manifest(files, pin, stub):
+def manifest(files, pin, stub, tools):
     full = mk.release("FIXTURE", json.loads(gen.rd(mk.CANDIDATE))["rx-only"], "rx-only")["runner"]
     keep = ("radios", "previous", "install_tools", "flash_chips", "stock_versions", "known_images", "kit_commit")
-    rel = dict({k: full[k] for k in keep}, short="radio backup", tag="backup", backup_only=True, image=NONE)
+    rel = dict({k: full[k] for k in keep}, short="radio backup", tag="backup", backup_only=True, image=NONE, tool_files=tools)
     return {"kit": ROOT_NAME, "label": "NO FIRMWARE", "name": "M17Link radio backup kit", "release": rel, "image": {"file_name": NONE, "kind": "a note, not firmware", "sha256": gen.sha(SAYS), "bytes": len(SAYS)},
             "radiofoundry": {"commit": pin}, "stubtool_sha256": gen.sha(stub), "not_in_kit": ["firmware", "stock firmware or codec bytes", "backups or calibration", "a flashing or serial tool"],
             "files": [{"path": p, "bytes": len(d), "sha256": gen.sha(d)} for p, d in sorted(files.items())]}
@@ -54,7 +54,7 @@ def main(argv=None):
     bad = [p for p in files if p.lower().endswith((".bin", ".elf", ".hex", ".wav"))]
     if bad:
         gen.fail(f"unexpected binary files: {bad}")
-    files["BUILD_MANIFEST.json"] = (json.dumps(manifest(files, pin, stub), indent=1, ensure_ascii=False) + "\n").encode()
+    files["BUILD_MANIFEST.json"] = (json.dumps(manifest(files, pin, stub, mk.tool_files(a.rf_repo)), indent=1, ensure_ascii=False) + "\n").encode()
     files["SHA256SUMS.txt"] = "".join(f"{gen.sha(d)}  {p}\n" for p, d in sorted(files.items())).encode()
     when = datetime.datetime.fromtimestamp(int(gen.git("log", "-1", "--format=%ct")), datetime.timezone.utc).timetuple()[:6]
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
