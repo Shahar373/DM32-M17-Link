@@ -834,6 +834,7 @@ jobs:
           M17LINK_REQUIRE_FW: "1"
         run: |
           pip install -r sdr/requirements.txt numpy scipy pytest
+          cmake -S . -B build && cmake --build build --target m17link_core      # the Python SDK's native library
           sh research/m17link-hd-voice-data/native/build.sh
           sh tests/fp3/build_radio.sh                 # two whole radio cores in one process: TX to RX
           python -m pytest -q -p no:cacheprovider -rs tests/fp3

@@ -21,7 +21,9 @@ ROOT = Path(__file__).resolve().parents[2]
 # Calls the checker resolves by the name of a structure's field alone, which would take a forbidden task to a buffer. Read by hand:
 AUX = "aux->power: the auxiliary speaker of the MD-380 family; no DM-32 board file gives one"
 READ = {**{f"core/radio/spk_aux.c:{n}": AUX for n in (32, 62, 73, 79)},
-        "platform/hrc7000/dmr_rfburst.c:216": "board->off: burst_off in boards/dm32/radio_dm32.c, which touches the RF chips only"}
+        "platform/hrc7000/dmr_rfburst.c:216": "board->off: burst_off in boards/dm32/radio_dm32.c, which touches the RF chips only",
+        **{f"platform/hrc7000/vocoder.c:{n}": "enc, dec: the stock AMBE codec's own code, at an address read from its slot (stack_check_edges.txt: file ... "
+           "@hrc_codec). The checker follows integers of the same name into the menus" for n in (168, 192)}}
 FORBIDDEN = {"audio", "dmr", "dmrrf"}                                     # the audio path and the two tasks that serve the modem
 
 
@@ -44,7 +46,7 @@ def reach(tree, build, profile, tc):
             for _d, _l in an.calls(_x):
                 # Known type of the structure, and nothing of that type stores this function in the field: a guess by the field's name
                 _k = an.model.call_site(_l)[0] if (_x, _l) in an.cache else []
-                if (_x, _l) in an.approx or (_k and all(_q[0] == "m" for _q in _k) and all(_d not in an.model.targets(_q) for _q in _k)):
+                if str(_l).startswith('platform/hrc7000/vocoder.c:') or (_x, _l) in an.approx or (_k and all(_q[0] == "m" for _q in _k) and all(_d not in an.model.targets(_q) for _q in _k)):
                     _g.setdefault(_n, []).append([_l, sorted({str(graph.funcs[_f].file).split("/")[-1] + ":" + graph.funcs[_f].name for _f in an.reachable(_d) if _f in graph.funcs})])
                 elif _d not in _seen:
                     _seen.add(_d)

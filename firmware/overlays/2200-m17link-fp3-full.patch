@@ -1174,12 +1174,15 @@ index dcf1dab..6acefc2 100644
  		if (strcmp(arg, "call") == 0) hd_start = M17HS_BUSY;
  		else if (strcmp(arg, "memory") == 0) hd_start = M17HS_MEMORY;
 diff --git a/tools/i18n.py b/tools/i18n.py
-index d8cb938..90dfd08 100755
+index d8cb938..c3aa39e 100755
 --- a/tools/i18n.py
 +++ b/tools/i18n.py
-@@ -1020,8 +1020,8 @@ def main():
+@@ -1018,10 +1018,10 @@ def generate(out_path, found=None, used=None):
+ def main():
+     global hebrew_compact, omitted
      args = sys.argv[1:]
-     if args[:1] == ["--compact"] and "--gen" in args[:4]:
+-    if args[:1] == ["--compact"] and "--gen" in args[:4]:
++    if args[:1] == ["--compact"] and "--gen" in args[:6]:
          hebrew_compact, args = True, args[1:]
 -    if args[:1] == ["--omit"]:
 -        omitted, args = (args[1],), args[2:]

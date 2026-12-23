@@ -299,7 +299,7 @@ for p in "$@"; do
 	case "$v" in
 	*CONFIG_M17LINK_HD_TX=y*)
 		# FP3 full (docs/fp3/FULL.md): HD goes out through M17's own engine and the message slot, never by a way of its own
-		for s in m17hd_tx_frame m17hd_tx_encode m17hd_link_step radio_m17_hd_tx_prepare radio_m17_hd_tx_cancel m17_engine_tx_start \
+		for s in m17hd_tx_frame m17hd_tx_encode m17hd_link_poll m17hd_link_send radio_m17_hd_tx_prepare radio_m17_hd_tx_cancel m17_engine_tx_start \
 			m17link_tx_inhibited m17link_inhibit_clear_allowed c2fx_encode; do
 			has "$s" || { echo "$p: $s not linked: DO NOT USE THIS IMAGE" >&2; exit 1; }
 		done

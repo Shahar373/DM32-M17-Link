@@ -30,6 +30,9 @@ static uint32_t rnd(void) { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
 #pragma GCC diagnostic ignored "-Wformat"
 #pragma GCC diagnostic ignored "-Wformat-truncation"
 
+// The radio's code reads a long for %z, which is a size_t there (32 bits each). 64-bit Windows has a 32-bit long: no %z there
+#define LENGTHS (sizeof(long) == sizeof(size_t) ? 5u : 4u)
+
 static void random_formats(void)
 {
 	static const char *const len_i[] = { "", "h", "hh", "l", "z" };
@@ -50,7 +53,7 @@ static void random_formats(void)
 			star = rnd() % 2;
 			n += star ? sprintf(f + n, ".*") : sprintf(f + n, ".%d", prec);
 		}
-		int l = c == 'c' || c == 's' ? 0 : (int)(rnd() % 5u);
+		int l = c == 'c' || c == 's' ? 0 : (int)(rnd() % LENGTHS);
 		n += sprintf(f + n, "%s%c|%%u%%%%>", len_i[l], c);
 		static const uint32_t edge[] = { 0, 1, 9, 10, 255, 32768, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF };
 		uint32_t v = rnd() % 3 == 0 ? edge[rnd() % 9u] : rnd() >> (rnd() % 32u);

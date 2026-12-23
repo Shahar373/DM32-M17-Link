@@ -3,6 +3,7 @@
  * radio that counts every send. Checked: text, position and telemetry land where a standard M17 packet's would, say that
  * they came by HD, never cause a transmission or a receipt, and everything else is refused whole. */
 #include "m17l_apps.h"
+#include "m17l_d1.h"
 #include "m17l_dt1.h"
 #include "m17l_rtel.h"
 #include "m17l_vd.h"
@@ -86,9 +87,26 @@ int main(void)
     for (unsigned i = 0; i < M17L_MSGR_STATIONS; i++)
         if (A.msgr.stations[i].addr == PEER && A.msgr.stations[i].has_loc) seen += A.msgr.stations[i].loc.lat_e7 == 320853000;
     CHECK(seen == 1 && A.msgr.n_inbox == 2);
-    CHECK(!m17l_apps_rx_hd(&A, PEER, b, n - 1) && !m17l_apps_rx_hd(&A, PEER, b, n + 1));
+    CHECK(!m17l_apps_rx_hd(&A, PEER, b, n - 1) && !m17l_apps_rx_hd(&A, PEER, b, n + 2));       /* n + 1 is a D1's length */
 
-    /* telemetry: kept of the chosen Gateway only, as for a packet */
+    /* the position a radio itself sends (D1, 12 bytes), from any station: kept as a v1 position is; without a fix it is refused */
+    m17l_d1_t d1;
+    uint8_t db[M17L_D1_LEN];
+    memset(&d1, 0, sizeof d1);
+    d1.fix = M17L_D1_FIX_3D;
+    d1.lat_e7 = 327940000;
+    d1.lon_e7 = 349890000;
+    d1.alt_m = M17L_D1_ALT_UNKNOWN;
+    d1.age_s = d1.acc_cm = d1.speed_cmps = d1.course_cdeg = M17L_D1_UNKNOWN;
+    CHECK(m17l_d1_encode(&d1, db) == M17L_D1_OK);
+    n = obj(b, 2, 0x00010021u, db, sizeof db);
+    CHECK(m17l_apps_rx_hd(&A, OTHER, b, n));
+    seen = 0;
+    for (unsigned i = 0; i < M17L_MSGR_STATIONS; i++)
+        if (A.msgr.stations[i].addr == OTHER && A.msgr.stations[i].has_loc) seen += A.msgr.stations[i].loc.lat_e7 / 1000 == 327940;
+    CHECK(seen == 1);
+
+    /* telemetry: kept of the chosen Gateway only, as for a packet. From anybody else it is refused, and counted so */
     m17l_dt1_t t;
     uint8_t dt[M17L_DT1_LEN];
     memset(&t, 0, sizeof t);
@@ -103,9 +121,9 @@ int main(void)
     t.tx_power = M17L_DT1_PWR_UNKNOWN;
     CHECK(m17l_dt1_encode(&t, dt) == M17L_DT1_OK);
     n = obj(b, 3, 9, dt, sizeof dt);
-    CHECK(m17l_apps_rx_hd(&A, PEER, b, n) && !A.rc23.rx.have_dt1);
+    CHECK(!m17l_apps_rx_hd(&A, PEER, b, n) && !A.rc23.rx.have_dt1);
     m17l_rtel_set_peer(&A.rc23.rx, PEER);
-    CHECK(m17l_apps_rx_hd(&A, OTHER, b, n) && !A.rc23.rx.have_dt1);
+    CHECK(!m17l_apps_rx_hd(&A, OTHER, b, n) && !A.rc23.rx.have_dt1);
     CHECK(m17l_apps_rx_hd(&A, PEER, b, n) && A.rc23.rx.have_dt1);
     CHECK(A.rc23.rx.dt1.bat_mv == 7400);
     b[10] |= 0xC0;                                          /* a version nobody knows */
