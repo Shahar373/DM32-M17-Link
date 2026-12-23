@@ -22,6 +22,7 @@ This is the only current status page. Details per feature: [feature matrix](docs
 |---|---|---|
 | Firmware FP2 | release candidate; the image on the radio | flashed; no filled-in result sheet in the repository |
 | Firmware FP2.1 | release candidate | none |
+| Firmware FP3 base, `m17link-fp3-base` | experimental: FP2.1 with 48.9 KB less flash and 5.8 KB less RAM ([study](docs/fp3/RESOURCE_STUDY.md)) | none |
 | Vehicle gateway, RSP1B | in use | operator-reported, 2026-12-22 |
 | Vehicle gateway, DM32 · Pluto | tested in simulation | none with the gateway application |
 | Station Map · Home Station | tested on a host | none on a Pi |

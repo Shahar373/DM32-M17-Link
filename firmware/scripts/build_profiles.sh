@@ -154,6 +154,9 @@ CONFIG_M17LINK_HOST_TX_IDLE=y CONFIG_M17LINK_STARTUP_TONE=${M17LINK_STARTUP_TONE
 	# FP2.1 (overlay 1800, docs/field-preview-2.1/FIRMWARE.md): the FP2 image plus channel deletion with its protections and
 	# the kept M17Link preferences. Nothing that permits a transmission is kept across a restart
 	m17link-preview-rc2-fp21) echo "$(vars m17link-preview-rc2-fp2 | sed 's/M17LINK_PROFILE=m17link-preview-rc2-fp2/M17LINK_PROFILE=m17link-preview-rc2-fp21/') CONFIG_M17LINK_FP21=y" ;;
+	# FP3 resource study (overlay 2000, docs/fp3/RESOURCE_STUDY.md): EXPERIMENTAL, FP2.1 with the same functions in less flash and
+	# RAM, the base to add FP3's features to. Never on a radio yet: not for release
+	m17link-fp3-base) echo "$(vars m17link-preview-rc2-fp21 | sed 's/M17LINK_PROFILE=m17link-preview-rc2-fp21/M17LINK_PROFILE=m17link-fp3-base/') CONFIG_M17LINK_SMALL_LIBC=y CONFIG_M17LINK_HE_COMPACT=y CONFIG_M17LINK_COLD_RAM=y CONFIG_M17LINK_SHARED_POOL=y" ;;
 	m17link-preview-rc21) echo "$(vars m17link-preview-reliable-roles | sed 's/M17LINK_PROFILE=m17link-preview-reliable-roles/M17LINK_PROFILE=m17link-preview-rc21/') CONFIG_M17LINK_DATAONLY=y CONFIG_M17LINK_RC21=y${M17LINK_RC21_EXTRA:+ $M17LINK_RC21_EXTRA}" ;;
 	# The same with the radio's HTTP status server kept over PPP (/status and /api/view, which the gateway, Studio and
 	# the SDK read): no web control (/ws), rigctld, SNMP, TFTP, mDNS or control station, and one TCP connection
@@ -380,6 +383,34 @@ for p in "$@"; do
 		if "${TC}csky-elf-nm" "$elf" | grep -Eq " m17l_set_| m17l_prefs_| m17link_chg_"; then
 			echo "$p: settings record in an image built without it: DO NOT USE THIS IMAGE" >&2; exit 1; fi
 		echo "$p: no settings record in the image: OK" ;;
+	esac
+	# FP3 (overlay 2000): each saving is really in the image that asks for it, and in no other
+	nm=$("${TC}csky-elf-nm" "$elf")
+	case "$v" in *CONFIG_M17LINK_SMALL_LIBC=y*)
+		# one call to a newlib function that formats or allocates would bring about 24 KB back
+		if echo "$nm" | grep -Eq " (_svfprintf_r|_vfiprintf_r|_dtoa_r|_malloc_r|_fwrite_r|__sfp|two_way_short_needle)\$"; then
+			echo "$p: newlib's formatter is linked again: DO NOT USE THIS IMAGE" >&2; exit 1; fi
+		for s in snprintf strstr; do
+			# a compiler may turn a loop into a call to the function that holds it
+			if "${TC}csky-elf-objdump" -d --disassemble=$s "$elf" | grep -Eq "(bsr|jsri).*<$s>"; then
+				echo "$p: $s calls itself: DO NOT USE THIS IMAGE" >&2; exit 1; fi
+		done
+		echo "$p: small snprintf and strstr, no newlib formatter: OK" ;;
+	esac
+	case "$v" in *CONFIG_M17LINK_COLD_RAM=y*)
+		# the buffers are in the modem SRAM part (common.ld checks its bounds), and the one an interrupt reads is not
+		for s in ring scan_blk slot_buf region_slot picks key_label snap_buf stk_buf dd_snap; do
+			echo "$nm" | grep -Eq "^18[0-9a-f]{6} b $s\$" || { echo "$p: $s is not in the modem SRAM" >&2; exit 1; }
+		done
+		if echo "$nm" | grep -Eq "^18[0-9a-f]{6} [bB] (reply|rx_buf|port)\$"; then
+			echo "$p: a buffer that an interrupt reads is in the modem SRAM: DO NOT USE THIS IMAGE" >&2; exit 1; fi
+		echo "$p: cold buffers in the modem SRAM: OK" ;;
+	esac
+	case "$v" in *CONFIG_M17LINK_SHARED_POOL=y*)
+		echo "$nm" | grep -q " m17l_pool_claim\$" || { echo "$p: the shared block is not linked" >&2; exit 1; }
+		echo "$p: shared block linked: OK" ;;
+	*)
+		if echo "$nm" | grep -q " m17l_pool_"; then echo "$p: the shared block in an image built without it" >&2; exit 1; fi ;;
 	esac
 	sha256sum "build/m17link-$p/rfoundry_dm32.bin" | sed "s|build/m17link-$p/||;s|^|$p: sha256 |"
 done

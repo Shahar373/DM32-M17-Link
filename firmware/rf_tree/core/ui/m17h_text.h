@@ -57,12 +57,24 @@ uint32_t m17h_utf8_decode(const char *s, size_t avail, int *len);
 // that leaves room for it. Returns the length written
 #define M17H_ELLIPSIS	'\x80'	// GLYPH_ELLIPSIS of RadioFoundry's core/ui/font.h
 size_t m17h_utf8_to_display(const char *utf8, char *out, size_t cap);
+// The same for a line built from both: UTF-8 (a name, a message) after a word of the Hebrew catalog, whose letters may be one
+// byte (CONFIG_M17LINK_HE_COMPACT, below). They become two-byte letters. Without that switch it is m17h_utf8_to_display
+#if CONFIG_M17LINK_HE_COMPACT
+size_t m17h_mixed_to_display(const char *text, char *out, size_t cap);
+#else
+#define m17h_mixed_to_display(text, out, cap)	m17h_utf8_to_display((text), (out), (cap))
+#endif
 // The inverse, for text the operator edited: Latin-1 bytes become their two UTF-8 bytes, Hebrew stays as it is, other
 // glyph codes become '?'. Returns 0 when it does not fit (or for an empty text), as m17_text_from_display does
 size_t m17h_display_to_utf8(const char *disp, char *out, size_t cap);
 // One character of display text: its code point and length in bytes (1..3). Bytes that are not one of the multi-byte
 // characters above are one character each, as in RadioFoundry
 uint32_t m17h_disp_next(const char *s, int *len);
+// CONFIG_M17LINK_HE_COMPACT: 0x89..0x9F, which no glyph and no Latin-1 letter uses, are the 23 commonest Hebrew letters in one
+// byte. Only the Hebrew catalog holds them (tools/i18n.py --compact writes them); names, messages and typed text keep the two-byte
+// letters, and m17h_display_to_utf8 turns either into UTF-8. The display functions read both, mixed in any order
+#define M17H_COMPACT_FIRST	0x89u
+#define M17H_COMPACT_LAST	0x9Fu
 // True when a display text holds a right-to-left character
 bool m17h_disp_has_rtl(const char *s);
 // The display text's paragraph level: 1 when its first strong character is right-to-left, else 0

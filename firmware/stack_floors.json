@@ -284,11 +284,26 @@
    "start": 664,
    "start-up": 1512,
    "ui": 608
+  },
+  "m17link-fp3-base": {
+   "audio": 1588,
+   "dmr": 676,
+   "dmrrf": 404,
+   "gps": 956,
+   "host": 1196,
+   "input": 364,
+   "irq": 1464,
+   "prvIdleTask": 88,
+   "prvTimerTask": 500,
+   "radio": 704,
+   "start": 664,
+   "start-up": 1512,
+   "ui": 608
   }
  },
  "radiofoundry_commit": "56417e3ea1660122d5911e94bd4f761efbc46b74",
  "repository_commit": "c03778250cad5ee5393da27ed971eff38562730b",
- "source": "Phase 16.1 measured free bytes (docs/phase16-1/data/final_matrix.json) minus 32 B; ui never below 384 B. Floors only rise. m17link-preview (Phase 27A, Preview 1 RC1): per task the larger of the m17link-lean floor and the RC1 build's measured free bytes minus 32 B (docs/phase27a/data/rc1_matrix.json, config D); static analysis, not a runtime measurement m17link-preview-next (post-RC1 development image): the m17link-preview floors, unchanged (each post-RC1 switch must keep every task within them). m17link-preview-reliable (experimental, overlay 1650): the same floors, measured with every task's free stack equal to m17link-preview-next m17link-preview-reliable-dataonly (experimental, overlay 1670): the same floors as m17link-preview-reliable m17link-preview-rc21 (experimental, overlay 1690): the same floors as m17link-preview-reliable-roles m17link-rc23-telemetry (experimental, overlay 1695, RC2.3 Phase B): the same floors as m17link-preview-reliable-roles (docs/rc2-3/PHASE_B.md) m17link-rc23-field (experimental, overlay 1696, RC2.3 Phase C1): the same floors as m17link-preview-rc21, Field Preview 1 (docs/rc2-3/PHASE_C1.md) m17link-rc23-c2 (experimental, overlay 1697, RC2.3 Phase C2): the same floors as m17link-rc23-field (docs/rc2-3/PHASE_C2.md) m17link-rc23-c4 (experimental, overlay 1698, RC2.3 Phase C4): the same floors as m17link-rc23-c2 (docs/rc2-3/PHASE_C4.md) m17link-preview-rc2-fp2 (Field Preview 2): the same floors as m17link-rc23-c4 (docs/field-preview-2/README.md) m17link-preview-rc2-fp21 (FP2.1): the same floors as m17link-preview-rc2-fp2 (docs/field-preview-2.1/FIRMWARE.md)",
+ "source": "Phase 16.1 measured free bytes (docs/phase16-1/data/final_matrix.json) minus 32 B; ui never below 384 B. Floors only rise. m17link-preview (Phase 27A, Preview 1 RC1): per task the larger of the m17link-lean floor and the RC1 build's measured free bytes minus 32 B (docs/phase27a/data/rc1_matrix.json, config D); static analysis, not a runtime measurement m17link-preview-next (post-RC1 development image): the m17link-preview floors, unchanged (each post-RC1 switch must keep every task within them). m17link-preview-reliable (experimental, overlay 1650): the same floors, measured with every task's free stack equal to m17link-preview-next m17link-preview-reliable-dataonly (experimental, overlay 1670): the same floors as m17link-preview-reliable m17link-preview-rc21 (experimental, overlay 1690): the same floors as m17link-preview-reliable-roles m17link-rc23-telemetry (experimental, overlay 1695, RC2.3 Phase B): the same floors as m17link-preview-reliable-roles (docs/rc2-3/PHASE_B.md) m17link-rc23-field (experimental, overlay 1696, RC2.3 Phase C1): the same floors as m17link-preview-rc21, Field Preview 1 (docs/rc2-3/PHASE_C1.md) m17link-rc23-c2 (experimental, overlay 1697, RC2.3 Phase C2): the same floors as m17link-rc23-field (docs/rc2-3/PHASE_C2.md) m17link-rc23-c4 (experimental, overlay 1698, RC2.3 Phase C4): the same floors as m17link-rc23-c2 (docs/rc2-3/PHASE_C4.md) m17link-preview-rc2-fp2 (Field Preview 2): the same floors as m17link-rc23-c4 (docs/field-preview-2/README.md) m17link-preview-rc2-fp21 (FP2.1): the same floors as m17link-preview-rc2-fp2 (docs/field-preview-2.1/FIRMWARE.md) m17link-fp3-base (experimental, overlay 2000): the same floors as m17link-preview-rc2-fp21 (docs/fp3/RESOURCE_STUDY.md)",
  "tolerance": 32,
  "ui_min": 384
 }

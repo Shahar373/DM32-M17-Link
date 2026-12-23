@@ -216,3 +216,9 @@ answers by radio, is not in the image. The build refuses an image that links it.
 `m17link-preview-rc2-fp2` plus `CONFIG_M17LINK_FP21=y`: guarded channel deletion, kept preferences with the device role, live callsign
 validity and the latest report's result. No transmit permission or location consent is kept. The only profile that carries the switch; not
 run on a radio. [docs/field-preview-2.1/FIRMWARE.md](../docs/field-preview-2.1/FIRMWARE.md)
+
+## m17link-fp3-base (FP3 resource study, experimental)
+
+`m17link-preview-rc2-fp21` with four switches that save flash and RAM and take out no function: `CONFIG_M17LINK_SMALL_LIBC`, `HE_COMPACT`, `COLD_RAM`
+and `SHARED_POOL` (overlay 2000, all off by default). The base for adding FP3 features. Same stack floors as FP2.1. **Never run on a radio, not for
+release.** Sizes, trade-offs and the recommended FP3 set: [docs/fp3/RESOURCE_STUDY.md](../docs/fp3/RESOURCE_STUDY.md)

@@ -109,7 +109,7 @@ static bool is_rtl(const char *s)
 {
 #if CONFIG_M17LINK_HEBREW
 	char disp[48];
-	m17h_utf8_to_display(s, disp, sizeof disp);
+	m17h_mixed_to_display(s, disp, sizeof disp);
 	return m17h_disp_level(disp) != 0;
 #else
 	(void)s;
@@ -123,7 +123,7 @@ static int disp_fit(const font_t *f, const char *text, int max_w, char *out, siz
 	char d[64];
 #if CONFIG_M17LINK_HEBREW
 	size_t lim = (size_t)(max_w / f->w) * 2u + 1u;	// two bytes a Hebrew letter: no more than fits is converted
-	m17h_utf8_to_display(text, d, lim < sizeof d ? lim : sizeof d);
+	m17h_mixed_to_display(text, d, lim < sizeof d ? lim : sizeof d);
 #elif CONFIG_M17LINK_APPS
 	m17l_utf8_to_display(text, d, sizeof d);
 #else

@@ -187,3 +187,7 @@ if(NOT MSVC)
   target_link_libraries(test_m17l_geo PRIVATE m)
 endif()
 add_test(NAME m17l_geo_unit COMMAND test_m17l_geo)
+# FP3 resource study (overlay 2000, docs/fp3/RESOURCE_STUDY.md): the small snprintf and strstr against the host's own
+add_executable(test_m17link_libc test_m17link_libc.c ${PROJECT_SOURCE_DIR}/firmware/rf_tree/core/m17link/m17link_libc.c)
+target_compile_definitions(test_m17link_libc PRIVATE M17LINK_LIBC_HOST_TEST)
+add_test(NAME m17link_libc_unit COMMAND test_m17link_libc)
