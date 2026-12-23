@@ -492,6 +492,59 @@ static void deliver_pkt(m17l_apps_t *a, const m17l_apps_pkt_t *p, uint32_t now)
 #undef RXM_TAG
 }
 
+#if M17L_HD
+#if !M17L_RC21 || !M17L_RC23
+#error "M17L_HD needs M17L_RC21 (where a message came from) and M17L_RC23 (telemetry)"
+#endif
+M17L_NOINLINE bool m17l_apps_rx_hd(m17l_apps_t *a, uint64_t src, const uint8_t *obj, size_t n)
+{
+    static union {              /* the UI task's stack has no room for either */
+        char text[M17L_MSGR_TEXT + 1];
+        uint8_t vd[M17L_VD_MSG_MAX];
+    } u;
+    uint32_t first_new = a->msgr.next_local;
+
+    if (n <= 10u || obj[0] != 0xD1u)
+        return false;
+    size_t len = n - 10u;
+    if (obj[1] == 1u) {
+        if (len > M17L_MSGR_TEXT)
+            return false;
+        memcpy(u.text, obj + 10, len);
+        u.text[len] = '\0';
+        if (!m17l_msgr_rx_app(&a->msgr, src, a_own(a), u.text, len))
+            return false;
+    } else if ((obj[1] == 2u && (len == M17L_VD_LOC_V1_LEN || len == M17L_VD_LOC_V2_LEN)) ||
+               (obj[1] == 3u && len == M17L_DT1_LEN)) {
+        /* the frame of a data packet, so that both ways in have one set of checks. By hand: m17l_vd_encode leaves out
+         * the telemetry type on purpose */
+        size_t k = 0;
+        u.vd[k++] = M17L_VD_MAGIC;
+        u.vd[k++] = obj[1] == 2u ? (uint8_t)M17L_VD_LOCATION : (uint8_t)M17L_DT1_VD_TYPE_PROPOSED;
+        u.vd[k++] = 0;
+        u.vd[k++] = obj[4];     /* the low half of the object's id */
+        u.vd[k++] = obj[5];
+        u.vd[k++] = (uint8_t)len;
+        memcpy(u.vd + k, obj + 10, len);
+        k += len;
+        uint16_t crc = m17l_vd_crc(u.vd, k);
+        u.vd[k++] = (uint8_t)(crc >> 8);
+        u.vd[k++] = (uint8_t)crc;
+        m17l_rtel_res_t r = m17l_rtel_rx(&a->rc23.rx, src, a_own(a), a_own(a), u.vd, k, a->ops.now_ms(a->ops.ctx));
+        if (r == M17L_RTEL_PASS ? !m17l_msgr_rx_packet(&a->msgr, src, a_own(a), u.vd, k) :
+                                  r == M17L_RTEL_MALFORMED || r == M17L_RTEL_BAD_VERSION)
+            return false;
+    } else {
+        return false;
+    }
+    if (a->msgr.n_inbox > 0 && a->msgr.inbox[0].local == first_new) {
+        a->msgr.inbox[0].tok = M17L_RXM_RF | M17L_RXM_HD;
+        a->dirty = true;
+    }
+    return true;
+}
+#endif
+
 void m17l_apps_flush(m17l_apps_t *a)
 {
 #if !M17L_APPS_NO_PERSIST

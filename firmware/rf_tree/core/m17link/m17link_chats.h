@@ -804,6 +804,11 @@ static const char *mi_text(void)
 		}
 #endif
 	}
+#if M17L_HD
+	if (!out && (m->tok & (M17L_RXM_RF | M17L_RXM_HD)) == (M17L_RXM_RF | M17L_RXM_HD))
+		mi_field(&b, TR(M17A_MI_ROUTE, "Route: "), TR(M17HS_MI_ROUTE, "HD data"));
+	else
+#endif
 	mi_field(&b, TR(M17A_MI_ROUTE, "Route: "), m->via == M17L_VIA_VOICE || (m->flags & M17L_MSG_F_VOICE) ?
 		TR(M17A_MI_VOICE, "in a voice transmission") : (m->flags & M17L_MSG_F_SMS) || (m->flags & M17L_MSG_F_LONG) ?
 		TR(M17A_MI_SMS, "M17 SMS") : TR(M17A_MI_PACKET, "M17Link data packet"));
@@ -819,6 +824,11 @@ static const char *mi_text(void)
 			sb_str(&b, (m->flags & M17L_MSG_F_VOICE) ? TR(M17X_MI_RX_VOICE, "in a voice transmission, not measured per message") :
 				TR(M17A_MI_NOT_KEPT, "not recorded"));
 		} else {
+#if M17L_HD
+			if (rx & M17L_RXM_HD)
+				sb_str(&b, TR(M17HS_MI_RX, "HD data, both checks valid"));
+			else
+#endif
 			sb_str(&b, (rx & M17L_RXM_SMS) ? TR(M17X_MI_RX_SMS, "M17 SMS packet, CRC valid") :
 				TR(M17X_MI_RX_PKT, "M17 packet, CRC valid"));
 			sb_chr(&b, '\n');

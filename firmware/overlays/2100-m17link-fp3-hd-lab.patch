@@ -1,0 +1,725 @@
+# DM32-M17-Link FP3 HD laboratory (docs/fp3/HD_LAB.md), each behind a switch that is off by default: CONFIG_M17LINK_RF_LOCK takes the
+# transmitter out of an image that keeps the transmit code (the board's tx() is a stub, no modem transmit start or feed);
+# CONFIG_M17LINK_HD_DATA receives HD DATA beside HD voice and standard M17 and gives a computer the raw frames;
+# CONFIG_M17LINK_HD_SELF runs the HD chain in memory on the radio. Our own sources are in firmware/rf_tree, firmware/apps,
+# firmware/host_interface and hddata/c, never here. Without the switches: nothing changes
+diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
+index 6615a9e..fdac0f2 100644
+--- a/boards/dm32/radio_dm32.c
++++ b/boards/dm32/radio_dm32.c
+@@ -177,8 +177,8 @@ static void lna(uint32_t hz, bool on)
+ 
+ static void pa_select(void)
+ {
+-#if CONFIG_M17LINK_RX_ONLY
+-	return;		// lab RX-only build: the PA is never selected
++#if M17LINK_RF_OFF
++	return;		// an image that never keys: the PA is never selected
+ #endif
+ 	hrc_pin_write(tx_uhf ? PIN_UHF_PA : PIN_VHF_PA, true);
+ }
+@@ -588,7 +588,7 @@ static void keyup_plan(uint32_t hz)
+ 
+ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
+ {
+-#if CONFIG_M17LINK_RX_ONLY
++#if M17LINK_RF_OFF
+ 	(void)hz; (void)bw; (void)power; (void)tone;
+ 	return false;
+ #endif
+@@ -1002,12 +1002,12 @@ const hal_radio_t dm32_radio = {
+ 	.tx = tx,
+ 	.tx_off = tx_off,
+ 	.dmr_tx_end = hrc_dmr_tx_end,
+-	.tx_tone = CONFIG_M17LINK_NO_TX_PATH ? NULL : tx_tone,
+-	.tx_tail = CONFIG_M17LINK_NO_TX_PATH ? NULL : tx_tail,
+-	.tx_tone_key = CONFIG_M17LINK_NO_TX_PATH ? NULL : tx_tone_key,
+-	.tx_tone_side = CONFIG_M17LINK_NO_TX_PATH ? NULL : tx_tone_side,
++	.tx_tone = M17LINK_MODEM_TX_OFF ? NULL : tx_tone,
++	.tx_tail = M17LINK_MODEM_TX_OFF ? NULL : tx_tail,
++	.tx_tone_key = M17LINK_MODEM_TX_OFF ? NULL : tx_tone_key,
++	.tx_tone_side = M17LINK_MODEM_TX_OFF ? NULL : tx_tone_side,
+ #if CONFIG_DTMF
+-	.tx_dtmf = CONFIG_M17LINK_NO_TX_PATH ? NULL : tx_dtmf,
++	.tx_dtmf = M17LINK_MODEM_TX_OFF ? NULL : tx_dtmf,
+ #endif
+ 	.rx_sleep = rx_sleep,
+ #if CONFIG_AM_RX
+@@ -1020,7 +1020,7 @@ const hal_radio_t dm32_radio = {
+ 	.ref_trim = ref_trim,
+ #endif
+ 	.tx_drive_level = drive_level,
+-	.tx_drive = CONFIG_M17LINK_NO_TX_PATH ? NULL : drive_set,
++	.tx_drive = M17LINK_MODEM_TX_OFF ? NULL : drive_set,
+ };
+ 
+ // The shared PTT line's gate trusts no new press while this is set (drivers/input/sharedptt)
+diff --git a/config/features.mk b/config/features.mk
+index de2e5f9..8b83122 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -871,6 +871,7 @@ endif
+ CONFIG_M17LINK_NO_TX_PATH ?= n
+ CONFIG_M17LINK_HD_RX ?= n
+ CONFIG_M17LINK_HD_BENCH ?= n
++CONFIG_M17LINK_RF_LOCK ?= n
+ FEATURE_DEFS += $(foreach f,NO_TX_PATH HD_RX HD_BENCH,$(if $(filter y,$(CONFIG_M17LINK_$(f))),-DCONFIG_M17LINK_$(f)=1))
+ ifeq ($(CONFIG_M17LINK_NO_TX_PATH),y)
+   ifneq ($(CONFIG_M17LINK_RX_ONLY)$(CONFIG_M17LINK_KISS)$(CONFIG_STUB_ENTRY)$(CONFIG_HOTSPOT)$(CONFIG_APRS),ynnnn)
+@@ -878,8 +879,10 @@ ifeq ($(CONFIG_M17LINK_NO_TX_PATH),y)
+   endif
+ endif
+ ifeq ($(CONFIG_M17LINK_HD_RX),y)
++  ifneq ($(CONFIG_M17LINK_RF_LOCK)$(CONFIG_M17_VOICE)$(CONFIG_M17_STATIC_CODEC),yyy)
+   ifneq ($(CONFIG_M17LINK_NO_TX_PATH)$(CONFIG_M17_VOICE)$(CONFIG_M17_STATIC_CODEC)$(CONFIG_M17LINK_C2_1600),yyyn)
+-    $(error CONFIG_M17LINK_HD_RX=y needs NO_TX_PATH, M17_VOICE and M17_STATIC_CODEC on, and C2_1600 off)
++    $(error CONFIG_M17LINK_HD_RX=y needs M17_VOICE and M17_STATIC_CODEC on, and RF_LOCK, or NO_TX_PATH with C2_1600 off)
++  endif
+   endif
+ endif
+ ifeq ($(CONFIG_M17LINK_HD_BENCH),y)
+@@ -992,3 +995,25 @@ CONFIG_DMR_DATA_TX_GUARD_MS ?= 250
+ VALUES := DISPLAY_INSET_TOP DISPLAY_INSET_BOTTOM DISPLAY_INSET_LEFT DISPLAY_INSET_RIGHT DMR_AIR_QUEUE_BYTES \
+ 	  DMR_DATA_TX_GUARD_MS
+ FEATURE_DEFS += $(foreach v,$(VALUES),-DCONFIG_$(v)=$(strip $(CONFIG_$(v))))
++# DM32-M17-Link FP3 laboratory (overlay 2100, docs/fp3/HD_LAB.md), each off by default. RF_LOCK: the state machine, the M17 engine,
++# the modem's transmit starts and the board's tx() all refuse, while the transmit code itself stays in the image, so its size is a
++# complete radio's. HD_DATA: HD DATA reception with the raw interface for a computer. HD_SELF: the HD chain tested in memory
++CONFIG_M17LINK_HD_DATA ?= n
++CONFIG_M17LINK_HD_SELF ?= n
++FEATURE_DEFS += $(foreach f,RF_LOCK HD_DATA HD_SELF,$(if $(filter y,$(CONFIG_M17LINK_$(f))),-DCONFIG_M17LINK_$(f)=1))
++ifeq ($(CONFIG_M17LINK_RF_LOCK),y)
++  ifneq ($(CONFIG_M17LINK_RX_ONLY)$(CONFIG_M17LINK_NO_TX_PATH)$(CONFIG_M17LINK_TX_GUARD)$(CONFIG_STUB_ENTRY)$(CONFIG_HOTSPOT)$(CONFIG_APRS),nnynnn)
++    $(error CONFIG_M17LINK_RF_LOCK=y needs CONFIG_M17LINK_TX_GUARD=y with RX_ONLY, NO_TX_PATH, STUB_ENTRY, HOTSPOT and APRS off)
++  endif
++endif
++ifeq ($(CONFIG_M17LINK_HD_DATA),y)
++  ifneq ($(CONFIG_M17LINK_HD_RX)$(CONFIG_M17LINK_RF_LOCK)$(CONFIG_M17LINK_KISS)$(CONFIG_M17LINK_APPS)$(CONFIG_M17LINK_SHARED_POOL)$(CONFIG_M17LINK_RC23),yyyyyy)
++    $(error CONFIG_M17LINK_HD_DATA=y needs HD_RX, RF_LOCK, KISS, APPS, SHARED_POOL and RC23)
++  endif
++endif
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_HD_DATA)),-DM17L_HD=1)
++ifeq ($(CONFIG_M17LINK_HD_SELF),y)
++  ifneq ($(CONFIG_M17LINK_HD_DATA)$(CONFIG_DEBUGLINK),yy)
++    $(error CONFIG_M17LINK_HD_SELF=y needs CONFIG_M17LINK_HD_DATA=y and CONFIG_DEBUGLINK=y)
++  endif
++endif
+diff --git a/core/config.h b/core/config.h
+index 6b805d0..b815c90 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -390,6 +390,21 @@
+ #ifndef CONFIG_M17LINK_HD_BENCH
+ #define CONFIG_M17LINK_HD_BENCH		0
+ #endif
++// DM32-M17-Link FP3 laboratory (overlay 2100, docs/fp3/HD_LAB.md): RF_LOCK keeps the transmit code in the image and makes
++// every way to the antenna refuse; HD_DATA receives HD DATA beside HD voice; HD_SELF tests the HD chain in memory
++#ifndef CONFIG_M17LINK_RF_LOCK
++#define CONFIG_M17LINK_RF_LOCK		0
++#endif
++#ifndef CONFIG_M17LINK_HD_DATA
++#define CONFIG_M17LINK_HD_DATA		0
++#endif
++#ifndef CONFIG_M17LINK_HD_SELF
++#define CONFIG_M17LINK_HD_SELF		0
++#endif
++// This image never keys: the state machine refuses and the board's tx() does nothing
++#define M17LINK_RF_OFF			(CONFIG_M17LINK_RX_ONLY || CONFIG_M17LINK_RF_LOCK)
++// ... and the modem is never told to transmit
++#define M17LINK_MODEM_TX_OFF		(CONFIG_M17LINK_NO_TX_PATH || CONFIG_M17LINK_RF_LOCK)
+ #ifndef CONFIG_M17LINK_FFT_RAM
+ #define CONFIG_M17LINK_FFT_RAM		0
+ #endif
+diff --git a/core/radio/radio_m17.c b/core/radio/radio_m17.c
+index 158e44f..24f98bd 100644
+--- a/core/radio/radio_m17.c
++++ b/core/radio/radio_m17.c
+@@ -31,6 +31,10 @@
+ #include "m17hd/m17hd_voice.h"
+ #include "hal_vocoder.h"
+ #endif
++#if CONFIG_M17LINK_HD_DATA
++#include "m17hd/m17hd_data.h"
++#include "../m17link_apps/m17l_pool.h"
++#endif
+ 
+ _Static_assert(RADIO_M17_CALL_LEN == M17_CP_CALL_LEN, "M17 callsign buffers must match");
+ _Static_assert(RADIO_M17_META_LEN == M17_META_TEXT_BYTES + 1, "M17 META buffers must match");
+@@ -497,6 +501,9 @@ static void params(const radio_m17_settings_t *base, uint64_t dst, m17_engine_cf
+ 	c->rx_can = applied.can;
+ 	c->can_squelch = applied.can_squelch;
+ 	c->tx_kind = M17_TX_VOICE;
++#if CONFIG_M17LINK_RF_LOCK
++	c->tx_inhibit = true;	// the engine starts nothing, whoever asks
++#endif
+ #if CONFIG_M17_STATIC_CODEC
+ 	c->silence = tx_silence;
+ #else
+@@ -856,6 +863,66 @@ static m17hd_session_t *place_hd(const radio_lend_t *blocks, uint8_t n, const m1
+ }
+ #endif
+ 
++#if CONFIG_M17LINK_HD_DATA
++// What M17 sessions receive beside standard M17 (docs/fp3/HD_LAB.md). Not stored: standard M17 alone after every start.
++// The UI task asks; the radio task starts the session over when nothing is being received
++static volatile uint8_t hd_want;
++static uint8_t hd_tried, hd_run;	// what the open session was opened for; what it has
++static bool hd_no_mem;			// asked for data, and the shared block is somebody else's
++static m17hd_data_t *hd_data;		// the shared block, ours while data reception is wanted
++
++static bool hd_data_claim(void)
++{
++	if (hd_data == NULL) {
++		hd_data = m17l_pool_claim(M17L_POOL_HD_DATA, sizeof *hd_data);
++		if (hd_data != NULL)
++			m17hd_data_open(hd_data);
++	}
++	hd_no_mem = hd_data == NULL;
++	return hd_data != NULL;
++}
++
++// Only with no session open on it: its receiver writes there
++static void hd_data_release(void)
++{
++	if (hd_data == NULL)
++		return;
++	hd_data = NULL;
++	m17hd_data_close();
++	m17l_pool_release(M17L_POOL_HD_DATA);
++}
++
++void radio_m17_hd_set(uint8_t mode)
++{
++	hd_want = mode <= RADIO_M17_HD_DATA ? mode : RADIO_M17_HD_OFF;
++}
++
++void radio_m17_hd_get(radio_m17_hd_t *out)
++{
++	out->want = hd_want;
++	out->running = blk != NULL ? hd_run : RADIO_M17_HD_OFF;
++	out->session = blk != NULL;
++	out->no_memory = hd_no_mem && hd_want == RADIO_M17_HD_DATA;
++}
++
++bool radio_m17_hd_due(void)
++{
++	uint8_t want = hd_want;
++
++	if (blk == NULL) {
++		hd_run = RADIO_M17_HD_OFF;
++		if (want != RADIO_M17_HD_DATA)
++			hd_data_release();
++		return false;
++	}
++	if (hd_tried == want && !(want == RADIO_M17_HD_DATA && hd_no_mem && m17l_pool_owner() == M17L_POOL_FREE))
++		return false;
++	const m17hd_rx_t *hd = m17hd_air_rx();
++
++	return !blk->rx.in_call && (hd == NULL || !m17hd_rx_open(hd)) && air_session_tx_state(&blk->session) == AIR_TX_IDLE;
++}
++#endif
++
+ static void *reserve(radio_lend_t blocks[RADIO_LEND_MAX], uint8_t n, size_t bytes)
+ {
+ 	for (uint8_t i = 0; i < n; i++) {
+@@ -1007,9 +1074,30 @@ bool radio_m17_begin(const radio_m17_settings_t *base, uint64_t dst)
+ #if CONFIG_M17LINK_HD_RX
+ 	m17hd_session_t *hd = place_hd(blocks, n, b);
+ 
++#if CONFIG_M17LINK_HD_DATA
++	uint8_t want = hd_want;
++
++	hd_tried = want;
++	hd_run = RADIO_M17_HD_OFF;
++	if (want != RADIO_M17_HD_DATA)
++		hd_data_release();
++	if (want == RADIO_M17_HD_OFF)
++		hd = NULL;		// standard M17's own mode, unchanged
++#endif
+ 	if (hd != NULL) {		// no room (another board's pool): standard M17 alone
+ 		m17hd_air_begin(hd, b->soft);
+ 		mode = &m17hd_air_mode;
++#if CONFIG_M17LINK_HD_DATA
++		hd_run = RADIO_M17_HD_VOICE;
++		if (want == RADIO_M17_HD_DATA && hd_data_claim()) {
++			uint64_t own = b->tx.cfg.own;
++
++			m17hd_data_station(hd_data, own < M17_CP_ADDR_RESERVED ? own : 0);
++			m17hd_air_data(hd, hd_data);
++			mode = &m17hd_data_air_mode;
++			hd_run = RADIO_M17_HD_DATA;
++		}
++#endif
+ 	}
+ #endif
+ 	if (!air_session_open(&b->session, board.air, mode, &b->rx, b->hard, b->soft, M17_FRAME_SYMS,
+@@ -1195,6 +1283,10 @@ bool radio_m17_apply(const radio_m17_settings_t *base, uint64_t dst)
+ 	inbox_lock();
+ #endif
+ 	blk->tx.cfg = cfg;
++#if CONFIG_M17LINK_HD_DATA
++	if (hd_run == RADIO_M17_HD_DATA && hd_data != NULL)	// the receiver's task does not run inside
++		m17hd_data_station(hd_data, cfg.own < M17_CP_ADDR_RESERVED ? cfg.own : 0);
++#endif
+ 	m17_rx_set_can(&blk->rx, cfg.rx_can, cfg.can_squelch);
+ #if CONFIG_M17_PACKET
+ 	inbox_unlock();
+diff --git a/core/radio/radio_m17.h b/core/radio/radio_m17.h
+index 65342b8..ae94aad 100644
+--- a/core/radio/radio_m17.h
++++ b/core/radio/radio_m17.h
+@@ -137,6 +137,18 @@ void radio_m17_retuned(void);
+ bool radio_m17_apply(const radio_m17_settings_t *base, uint64_t dst);
+ // Every tick: the view and the counters. True when the view changed
+ bool radio_m17_poll(radio_m17_view_t *v);
++#if CONFIG_M17LINK_HD_DATA
++// DM32-M17-Link FP3 laboratory (docs/fp3/HD_LAB.md): what is received beside standard M17
++enum { RADIO_M17_HD_OFF, RADIO_M17_HD_VOICE, RADIO_M17_HD_DATA };
++typedef struct {
++	uint8_t want, running;		// asked for; what the open session receives
++	bool session;			// an M17 channel is being received
++	bool no_memory;			// data was asked for while another function has the shared memory
++} radio_m17_hd_t;
++void radio_m17_hd_set(uint8_t mode);	// any task: taken when nothing is being received
++void radio_m17_hd_get(radio_m17_hd_t *out);
++bool radio_m17_hd_due(void);		// radio task, every tick: the session has to start over
++#endif
+ // Why the last prepare refused: 0, or 1 when a voice or packet transmission has no callsign. Anything else stays 0
+ // so the caller keeps the generic refusal. BERT does not set this.
+ uint8_t radio_m17_prepare_deny(void);
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index d123680..8d78e96 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -1805,7 +1805,7 @@ static bool tx_held(const radio_sm_t *sm)
+ #if CONFIG_THERMAL
+ 	hot = sm->thermal.level == THERM_HALT;	// for good, until a reset
+ #endif
+-	return CONFIG_M17LINK_RX_ONLY || sm->set.tx_inhibit || (board_hwopt_pending() != NULL) || (sm->batt.level == BATT_CRITICAL) || hot ||
++	return M17LINK_RF_OFF || sm->set.tx_inhibit || (board_hwopt_pending() != NULL) || (sm->batt.level == BATT_CRITICAL) || hot ||
+ 	       m17link_tx_menu_hold(false);	// DM32-M17-Link: a host drove the keys and has no permission
+ }
+ 
+@@ -1826,7 +1826,7 @@ static uint8_t tx_check(const radio_sm_t *sm)
+ 	const channel_t *ch = &sm->view.ch;
+ 	// A trunked channel's frequencies are the system's: checked when it keys (p25t_tick, p25t_burst)
+ 	bool trunk = ch->kind == CODEPLUG_KIND_P25_TRUNK;
+-	if (CONFIG_M17LINK_RX_ONLY || sm->set.tx_inhibit || (!trunk && !tx_limit_allows(ch->tx_hz))) {
++	if (M17LINK_RF_OFF || sm->set.tx_inhibit || (!trunk && !tx_limit_allows(ch->tx_hz))) {
+ 		return TXDENY_INHIBIT;		// the test TX limit denies PTT as the inhibit does
+ 	}
+ #if CONFIG_M17LINK_TX_GUARD
+@@ -11714,6 +11714,14 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
+ 		m17_msg_tick(sm, now_ms);
+ #endif
+ #if CONFIG_AIR
++#if CONFIG_M17LINK_HD_DATA
++	// Another reception mode, and nothing is being received: the session starts over on the same tuning
++	if (radio_m17_hd_due() && !sm->air_tx && sm->m17_msg.phase == M17_MSG_IDLE) {
++		air_stop(sm);
++		air_begin(sm);
++		changed(sm);
++	}
++#endif
+ 	if (air_running()) {
+ 		air_tick(sm, now_ms);
+ 	}
+diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
+index dc1171e..293f931 100644
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -11131,3 +11131,203 @@ msgstr "ערוצים מובנים נשארים"
+ msgctxt "CHG_BUSY"
+ msgid "Stop transmit or scan first"
+ msgstr "עצור שידור או סריקה"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_MODE_VOICE"
++msgid "M17 + HD voice"
++msgstr "M17 + קול HD"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_MODE_DATA"
++msgid "M17 + HD + data"
++msgstr "M17 + HD + נתונים"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_MODE_STD"
++msgid "Standard M17"
++msgstr "M17 רגיל"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_ROW_STATUS"
++msgid "HD status"
++msgstr "מצב HD"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_ROW_SELF"
++msgid "HD self-test"
++msgstr "בדיקה עצמית HD"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_TOAST_STD"
++msgid "Receiving standard M17 only"
++msgstr "נקלט M17 רגיל בלבד"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_TOAST_VOICE"
++msgid "Receiving M17 and HD voice"
++msgstr "נקלטים M17 וקול HD"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_TOAST_DATA"
++msgid "Receiving M17, HD voice and HD data"
++msgstr "נקלטים M17, קול HD ונתוני HD"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_BODY"
++msgid "Laboratory. Reception only: this firmware cannot transmit. Standard M17 is always received, and is the only mode after a restart."
++msgstr "מעבדה. קליטה בלבד: הקושחה הזאת אינה יכולה לשדר. M17 רגיל נקלט תמיד, ורק הוא פעיל אחרי הפעלה מחדש."
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_TITLE"
++msgid "HD reception"
++msgstr "קליטת HD"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_R_NOW"
++msgid "Receiving"
++msgstr "נקלט"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_R_TX"
++msgid "Transmit"
++msgstr "שידור"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_R_OBJECT"
++msgid "Coming in"
++msgstr "מגיע עכשיו"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_R_OBJECTS"
++msgid "Received"
++msgstr "התקבלו"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_R_BAD"
++msgid "Not accepted"
++msgstr "לא התקבלו"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_R_ANSWERS"
++msgid "Answers not sent"
++msgstr "תשובות שלא נשלחו"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_R_CALLS"
++msgid "HD calls heard"
++msgstr "שיחות HD שנשמעו"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_R_PC"
++msgid "Computer"
++msgstr "מחשב"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_NO_CHANNEL"
++msgid "No M17 channel"
++msgstr "אין ערוץ M17"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_NO_MEMORY"
++msgid "Data: memory in use"
++msgstr "נתונים: הזיכרון תפוס"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_LOCKED"
++msgid "Locked"
++msgstr "נעול"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_NOTHING"
++msgid "Nothing"
++msgstr "כלום"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_PC_ON"
++msgid "Takes raw frames"
++msgstr "מקבל מסגרות גולמיות"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_PC_OFF"
++msgid "Not listening"
++msgstr "לא מאזין"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_STATUS_BODY"
++msgid "This radio never answers, so a sender cannot know that its message arrived."
++msgstr "המכשיר הזה אינו עונה לעולם, ולכן השולח אינו יכול לדעת שההודעה הגיעה."
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_T_START"
++msgid "Start"
++msgstr "התחל"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_T_ENC"
++msgid "Encoder"
++msgstr "מקודד"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_T_DEC"
++msgid "Decoder"
++msgstr "מפענח"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_T_VOICE"
++msgid "Voice frames"
++msgstr "מסגרות קול"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_T_DATA"
++msgid "Data and repeat"
++msgstr "נתונים וחזרה"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_T_WRONG"
++msgid "WRONG"
++msgstr "שגוי"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_T_RIGHT"
++msgid "OK"
++msgstr "תקין"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_TOAST_CALL"
++msgid "Not during a call"
++msgstr "לא בזמן שיחה"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_TOAST_MEMORY"
++msgid "Turn off HD data and the Audio Test first"
++msgstr "כבה קודם את נתוני HD ואת בדיקת השמע"
++
++#: core/m17link/m17link_hd_ui.c
++msgctxt "M17HS_SELF_BODY"
++msgid "In memory only: nothing is transmitted or kept. The time is the longest step; the limits are 20 ms, 20 ms, 40 ms, 40 ms."
++msgstr "בזיכרון בלבד: דבר אינו משודר או נשמר. הזמן הוא של הצעד הארוך ביותר; הגבולות הם 20, 20, 40 ו-40 ms."
++
++#: core/m17link/m17link_atest_ui.c
++msgctxt "M17HS_ATEST_MEMORY"
++msgid "HD data reception or its self-test has the memory. Turn it off first."
++msgstr "קליטת נתוני HD או הבדיקה העצמית תופסות את הזיכרון. כבה אותן קודם."
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17HS_MI_RX"
++msgid "HD data, both checks valid"
++msgstr "נתוני HD, שתי הבדיקות תקינות"
++
++#: core/m17link/m17link_m17menu.c
++msgctxt "M17HS_SHORT_VOICE"
++msgid "Voice"
++msgstr "קול"
++
++#: core/m17link/m17link_m17menu.c
++msgctxt "M17HS_SHORT_DATA"
++msgid "Voice, data"
++msgstr "קול ונתונים"
++
++#: core/m17link/m17link_chats.h
++msgctxt "M17HS_MI_ROUTE"
++msgid "HD data"
++msgstr "נתוני HD"
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 8baa7f0..b4e0c97 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -67,6 +67,9 @@ extern const ui_scr_def_t ui_aprs_screen, ui_aprs_heard_screen, ui_aprs_station_
+ extern const ui_scr_def_t ui_fixed_pos_screen;	// ui_position.c
+ #endif
+ extern const ui_scr_def_t ui_gps_screen;	// ui_gps.c
++#if CONFIG_M17LINK_HD_DATA
++extern const ui_scr_def_t m17hs_mode_screen, m17hs_status_screen, m17hs_self_screen;	// core/m17link/m17link_hd_ui.c (overlay 2100)
++#endif
+ #if CONFIG_M17LINK_ROLE
+ extern const ui_scr_def_t m17r_role_screen, m17r_status_screen;	// core/m17link/m17link_role_ui.c (overlay 1680)
+ #endif
+@@ -10513,6 +10516,10 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ 	[SCR_INCOMING_CALL] = &incoming_call_screen,
+ #endif
+ 	[SCR_DIAG] = &diag_screen, [SCR_EMERGENCY] = &emergency_screen, [SCR_SCAN] = &scan_screen,
++#if CONFIG_M17LINK_HD_DATA
++	[SCR_M17L_HD] = &m17hs_mode_screen, [SCR_M17L_HDSTAT] = &m17hs_status_screen,	// overlay 2100
++	[SCR_M17L_HDSELF] = &m17hs_self_screen,
++#endif
+ #if CONFIG_M17LINK_ROLE
+ 	[SCR_M17L_ROLE] = &m17r_role_screen, [SCR_M17L_GWSTAT] = &m17r_status_screen,	// core/m17link/m17link_role_ui.c (overlay 1680)
+ #endif
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index f690733..b068b4c 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -110,6 +110,11 @@ typedef enum {
+ 	SCR_M17L_ROLE,			// Device role: Handheld, Gateway, PC / Terminal (overlay 1680, experimental)
+ 	SCR_M17L_GWSTAT,		// Gateway status: read only (overlay 1680)
+ #endif
++#if CONFIG_M17LINK_HD_DATA
++	SCR_M17L_HD,			// HD reception: what is received beside standard M17 (overlay 2100, laboratory)
++	SCR_M17L_HDSTAT,		// HD status, read only (overlay 2100)
++	SCR_M17L_HDSELF,		// HD self-test, in memory only (overlay 2100)
++#endif
+ #if CONFIG_M17LINK_DEVDIAG
+ 	SCR_M17L_DEVDIAG,		// Device info: the device diagnostics snapshot, read only (overlay 1400)
+ #endif
+diff --git a/platform/hrc7000/dmr_glue.c b/platform/hrc7000/dmr_glue.c
+index a5c7095..c82891c 100644
+--- a/platform/hrc7000/dmr_glue.c
++++ b/platform/hrc7000/dmr_glue.c
+@@ -445,7 +445,7 @@ static void rx_lock_slot(int8_t ts) { if (!AIR_ON()) hrc7000_dmr_rx_lock_slot(&e
+ // it once the engine has stopped transmitting
+ static bool tx_begin(dmr_timing_t timing, int8_t ts, dmr_access_t access)
+ {
+-#if CONFIG_M17LINK_NO_TX_PATH
++#if M17LINK_MODEM_TX_OFF
+ 	return false;
+ #endif
+ 	if (AIR_ON()) {
+@@ -455,9 +455,9 @@ static bool tx_begin(dmr_timing_t timing, int8_t ts, dmr_access_t access)
+ 	return active && hrc7000_dmr_tx_begin(&eng, timing, ts, access);
+ }
+ 
+-static bool tx_queue(const dmr_tx_burst_t *b) { return !CONFIG_M17LINK_NO_TX_PATH && !AIR_ON() && hrc7000_dmr_tx_queue(&eng, b); }
++static bool tx_queue(const dmr_tx_burst_t *b) { return !M17LINK_MODEM_TX_OFF && !AIR_ON() && hrc7000_dmr_tx_queue(&eng, b); }
+ static uint8_t tx_queue_space(void) { return AIR_ON() ? 0 : hrc7000_dmr_tx_queue_space(&eng); }
+-static void tx_listen(void) { if (!CONFIG_M17LINK_NO_TX_PATH && !AIR_ON()) hrc7000_dmr_tx_listen(&eng); }
++static void tx_listen(void) { if (!M17LINK_MODEM_TX_OFF && !AIR_ON()) hrc7000_dmr_tx_listen(&eng); }
+ HRC_FLASHFUNC static bool tx_listen_split(void)
+ {
+ 	if (brd == NULL || !brd->listen_split || AIR_ON()) {
+@@ -466,7 +466,7 @@ HRC_FLASHFUNC static bool tx_listen_split(void)
+ 	tx_listen();
+ 	return true;
+ }
+-static int8_t tx_fill(const dmr_tx_burst_t *b) { return CONFIG_M17LINK_NO_TX_PATH || AIR_ON() ? -1 : hrc7000_dmr_tx_fill(&eng, b); }
++static int8_t tx_fill(const dmr_tx_burst_t *b) { return M17LINK_MODEM_TX_OFF || AIR_ON() ? -1 : hrc7000_dmr_tx_fill(&eng, b); }
+ static void tx_end(void) { if (!AIR_ON()) hrc7000_dmr_tx_end(&eng); }
+ static void tx_abort(void) { if (!AIR_ON()) hrc7000_dmr_tx_abort(&eng); }
+ static void set_embedded_lc(const uint8_t lc[9]) { if (!AIR_ON()) hrc7000_dmr_set_embedded_lc(&eng, lc); }
+@@ -645,7 +645,7 @@ HRC_FLASHFUNC static void air_rx_restart(void)
+ 
+ HRC_FLASHFUNC static bool air_tx_begin(void)
+ {
+-#if CONFIG_M17LINK_NO_TX_PATH
++#if M17LINK_MODEM_TX_OFF
+ 	return false;
+ #endif
+ 	if (!active || !air_on) {
+@@ -655,9 +655,9 @@ HRC_FLASHFUNC static bool air_tx_begin(void)
+ 	return hrc7000_air_tx_begin(AIR);
+ }
+ 
+-HRC_FLASHFUNC static bool air_tx_queue(const air_tx_chunk_t *c) { return !CONFIG_M17LINK_NO_TX_PATH && air_on && hrc7000_air_tx_queue(AIR, c); }
++HRC_FLASHFUNC static bool air_tx_queue(const air_tx_chunk_t *c) { return !M17LINK_MODEM_TX_OFF && air_on && hrc7000_air_tx_queue(AIR, c); }
+ HRC_FLASHFUNC static uint8_t air_tx_space(void) { return air_on ? hrc7000_air_tx_space(AIR) : 0; }
+-HRC_FLASHFUNC static void air_tx_end(void) { if (!CONFIG_M17LINK_NO_TX_PATH && air_on) hrc7000_air_tx_end(AIR); }
++HRC_FLASHFUNC static void air_tx_end(void) { if (!M17LINK_MODEM_TX_OFF && air_on) hrc7000_air_tx_end(AIR); }
+ HRC_FLASHFUNC static void air_tx_abort(void) { if (air_on) hrc7000_air_tx_abort(AIR); }
+ static uint32_t air_now_us(void) { return hrc_micros(); }
+ 
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index b7ac74a..ff142a8 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -3400,6 +3400,48 @@ run-m17l-fp21: uiSimRC23GW uiSimFp21 uiSimFp21He
+ 	./uiSimFp21He --geom 240x320 --map D --out out/fp21/he_gw_valid.png --script "m17 ok 4 3 down ok 4 4 4 4 9 9 9 9 5 5 5 5 9 9 wait:1500" > out/fp21/last.txt || { cat out/fp21/last.txt; exit 1; }
+ 	@echo "m17l-fp21: 22 checked English scenes and 6 Hebrew renders, all expectations met"
+ .PHONY: run-m17l-fp21
++# FP3 laboratory (overlay 2100, docs/fp3/HD_LAB.md): the FP2.1 screens plus HD reception, its status and its self-test, and received
++# HD DATA objects in the messenger. The transmitter is locked, as in the image. SIMULATION, SYNTHETIC
++FP3HD_FLAGS = -DCONFIG_M17LINK_HD_DATA=1 -DM17L_HD=1 -DCONFIG_M17LINK_RF_LOCK=1
++FP3HD_SRC = $(CORE)/m17link/m17link_hd_ui.c
++uiSimFp3Hd uiSimFp3HdHe: M17L_PREVIEW_MENU = 1
++uiSimFp3Hd uiSimFp3HdHe: M17L_MSG_V2 = 1
++uiSimFp3Hd uiSimFp3HdHe: M17L_SPLASH_MIN = 1
++uiSimFp3Hd uiSimFp3HdHe: M17L_BOOT = 1
++uiSimFp3Hd uiSimFp3HdHe: ATEST_LEVEL = 3
++uiSimFp3Hd uiSimFp3HdHe: M17L_CONTACTS = 1
++uiSimFp3Hd uiSimFp3HdHe: $(FP21_SRC)
++uiSimFp3Hd: $(RC23_SIM_DEPS) $(FP3HD_SRC) $(CORE)/m17link/m17link_hd_ui.h sim/m17l_hd_sim.c
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
++		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 $(RC21_FLAGS) $(RC23GW_FLAGS) $(FP21_FLAGS) $(FP3HD_FLAGS) $(DEVDIAG_UI) $(ROLE_SRC) $(RC21_SRC) $(RC23_SRC) $(FP21_SRC) $(FP3HD_SRC) -lm
++uiSimFp3HdHe: $(RC23_SIM_DEPS) $(FP3HD_SRC) $(CORE)/m17link/m17link_hd_ui.h sim/m17l_hd_sim.c
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
++		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 $(RC21_FLAGS) $(RC23GW_FLAGS) $(FP21_FLAGS) $(FP3HD_FLAGS) -DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1 $(DEVDIAG_UI) $(ROLE_SRC) $(RC21_SRC) $(RC23_SRC) $(FP21_SRC) $(FP3HD_SRC) -lm
++run-m17l-fp3hd: uiSimFp3Hd uiSimFp3HdHe
++	@mkdir -p out/fp3hd
++	./uiSimFp3Hd --geom 240x320 --map D --out out/fp3hd/menu.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdset:data ok 1 5 expect:shows=HD_reception expect:shows=Voice,_data" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3Hd --geom 240x320 --map D --out out/fp3hd/standard_first.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hd expect:screen=m17hs-mode expect:shows=Selected expect:shows=this_firmware_cannot" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3Hd --geom 240x320 --map D --out out/fp3hd/mode_data.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hd down down ok expect:toast=Receiving_M17,_HD_voice_and_HD_data" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3Hd --geom 240x320 --map D --out out/fp3hd/back_to_standard.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdset:data hd ok expect:toast=Receiving_standard_M17_only" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3Hd --geom 240x320 --map D --out out/fp3hd/status.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdset:data hdst:object,7,24 hdst:counts,12,1,9,3 hdst:raw hd down down down ok expect:screen=m17hs-status expect:shows=Locked expect:shows=7/24 expect:shows=Takes_raw_frames expect:shows=This_radio_never_answers" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3Hd --geom 240x320 --map D --out out/fp3hd/no_channel.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdset:data hdst:nochan hd down down down ok expect:shows=No_M17_channel" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3Hd --geom 240x320 --map D --out out/fp3hd/no_memory.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdset:data hdst:nomem hd down down down ok expect:shows=Data:_memory_in_use" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3Hd --geom 240x320 --map D --out out/fp3hd/self_run.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hd down down down down ok ok hdself:run,40 expect:screen=m17hs-self expect:shows=40%" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3Hd --geom 240x320 --map D --out out/fp3hd/self_pass.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdself:done,15 hd down down down down ok expect:shows=OK_1.0_ms expect:shows=OK_4.0_ms expect:hides=WRONG" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3Hd --geom 240x320 --map D --out out/fp3hd/self_wrong.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdself:done,13 hd down down down down ok expect:shows=WRONG" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3Hd --geom 240x320 --map D --out out/fp3hd/self_memory.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdself:memory hd down down down down ok ok expect:toast=Turn_off_HD_data_and_the_Audio_Test_first" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3Hd --geom 240x320 --map D --out out/fp3hd/self_call.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdself:call hd down down down down ok ok expect:toast=Not_during_a_call" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3Hd --geom 240x320 --map D --out out/fp3hd/text_info.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdtext:4X1ABC,Meet_at_the_gate ok 2 ok ok expect:screen=m17a-minfo expect:shows=HD_data expect:shows=checks_valid expect:hides=CRC_valid expect:m17a_sends=0" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3Hd --geom 240x320 --map D --out out/fp3hd/text_hebrew.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdtext:4X1ABC,שלום_נפגשים_ב-18:30 ok 2 ok expect:m17a_sends=0" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3Hd --geom 240x320 --map D --out out/fp3hd/position.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdpos:4X9OTH,32.0853,34.7818 ok 1 5 3 ok expect:m17a_sends=0 expect:shows=32.0853" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3HdHe --geom 240x320 --map D --out out/fp3hd/he_menu.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdset:data ok 1 5" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3HdHe --geom 240x320 --map D --out out/fp3hd/he_mode_data.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hd down down ok expect:screen=m17hs-mode" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3HdHe --geom 240x320 --map D --out out/fp3hd/he_status.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdset:data hdst:object,7,24 hdst:counts,12,1,9,3 hd down down down ok expect:screen=m17hs-status" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3HdHe --geom 240x320 --map D --out out/fp3hd/he_self_pass.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdself:done,15 hd down down down down ok expect:screen=m17hs-self" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3HdHe --geom 240x320 --map D --out out/fp3hd/he_text_info.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdtext:4X1ABC,שלום_נפגשים_ב-18:30 ok 2 ok ok expect:screen=m17a-minfo" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	./uiSimFp3HdHe --geom 240x320 --map D --out out/fp3hd/he_text_hebrew.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdtext:4X1ABC,שלום_נפגשים_ב-18:30 ok 2 ok" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
++	@echo "m17l-fp3hd: 15 checked English scenes and 6 Hebrew renders, all expectations met"
++.PHONY: run-m17l-fp3hd
+ run-m17l-rc23gw: uiSimRC23GW uiSimRC23GWHe
+ 	@mkdir -p out/m17g
+ 	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_none.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 7 expect:screen=m17t-peer expect:shows=None_received expect:shows=unverified expect:hides=Connected expect:m17a_gws1=0 expect:m17a_sends=0" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 939582d..fc71f90 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -3798,6 +3798,9 @@ static void sim_lq_end(void)
+ 		m17l_lq_end(&sim_lq, now_ms);
+ }
+ #endif
++#if CONFIG_M17LINK_HD_DATA
++#include "m17l_hd_sim.c"	// DM32-M17-Link FP3 laboratory (overlay 2100): HD reception, synthetic
++#endif
+ 
+ static bool check(const char *kv, char *err, size_t len)
+ {
+@@ -4780,6 +4783,14 @@ static bool run_token(char *t, char *err, size_t len)
+ 		return true;
+ 	}
+ #endif
++#if CONFIG_M17LINK_HD_DATA
++	// DM32-M17-Link FP3 laboratory (overlay 2100, sim/m17l_hd_sim.c): hd, hdset:, hdst:, hdself:, hdtext:, hdpos:
++	if (hd_token(t, arg)) {
++		changed();
++		advance(300);
++		return true;
++	}
++#endif
+ #if CONFIG_M17LINK_ROLE
+ 	// DM32-M17-Link post-RC1 (overlay 1680, sim/m17l_role_sim.c): roles, gw, role:<r>, host:<what>, heard:<call>, flood,
+ 	// chan:<state>, inhibit:on|off, nogw
+diff --git a/tools/stack_check_edges.txt b/tools/stack_check_edges.txt
+index 04ba18d..d7e6320 100644
+--- a/tools/stack_check_edges.txt
++++ b/tools/stack_check_edges.txt
+@@ -19,7 +19,7 @@ task prvIdleTask configMINIMAL_STACK_SIZE
+ 
+ # The audio job callback crosses the board HAL and the deferred dispatcher.
+ ptr defer stm32_i2s_pcm_defer hrc_audio_pcm_defer
+-call audio_job_service core/radio/radio_m17.c:bench_audio
++call audio_job_service core/radio/radio_m17.c:bench_audio core/m17link/m17link_hd_svc.c:step_job
+ 
+ # The stock AMBE+2 codec runs on the calling task's stack. STM32: the largest stock codec's peak, 4046 bytes
+ # measured (docs/spec/codec-md380.md), plus the veneer's 20 bytes of registers, up to 8 stack arguments

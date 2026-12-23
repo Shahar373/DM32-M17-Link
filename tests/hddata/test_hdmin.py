@@ -213,6 +213,13 @@ def test_object_check_agrees_with_python(lib):
             assert lib.hdm_object_ok(o, len(o)) == want, b
 
 
+def test_telemetry_is_taken_by_its_length(lib):
+    """The radio's messenger checks the twelve bytes themselves (m17l_dt1.c)."""
+    for n in range(40):
+        o = b"\xd1\3" + bytes(8 + n)
+        assert lib.hdm_object_ok(o, len(o)) == (n == 12)
+
+
 def test_fuzz(lib):
     """Random headers and frames, under the undefined-behaviour sanitizer."""
     r, rng = random.Random(5), np.random.default_rng(5)

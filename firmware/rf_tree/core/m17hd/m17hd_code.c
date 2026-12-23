@@ -170,12 +170,16 @@ static uint32_t branch_bits(unsigned g)
 	return v;
 }
 
-int m17hd_viterbi(m17hd_work_t *w, const int8_t L[M17HD_PAY_BITS], unsigned info, unsigned keep, uint8_t *bits)
+// Inlined in an image with one user; one copy for both where data uses it too
+#if CONFIG_M17LINK_HD_DATA
+__attribute__((noinline))
+#endif
+static int viterbi(uint32_t (*dec)[2], uint16_t tmp[2][64], const int8_t L[M17HD_PAY_BITS], unsigned info, unsigned keep, uint8_t *bits)
 {
 	const uint32_t c0 = branch_bits(G0), c1 = branch_bits(G1);
 	const unsigned coded = 2u * info;
 	unsigned acc = 0, k = 0, at = 0;
-	uint16_t *m = w->m[0], *n = w->m[1];
+	uint16_t *m = tmp[0], *n = tmp[1];
 
 	// State: the last six inputs, the newest on top. The start is state 0: six steps later every state has a path
 	// from it, of cost 6 x 254 at most, so this start value keeps the others out for good
@@ -218,8 +222,8 @@ int m17hd_viterbi(m17hd_work_t *w, const int8_t L[M17HD_PAY_BITS], unsigned info
 			n[j] = (uint16_t)p0;
 			n[j + 32] = (uint16_t)p1;
 		}
-		w->dec[t][0] = d0;
-		w->dec[t][1] = d1;
+		dec[t][0] = d0;
+		dec[t][1] = d1;
 		uint16_t *x = m;
 		m = n;
 		n = x;
@@ -229,7 +233,7 @@ int m17hd_viterbi(m17hd_work_t *w, const int8_t L[M17HD_PAY_BITS], unsigned info
 	memset(bits, 0, (info + 7u) / 8u);
 	for (unsigned t = info; t-- > 0;) {
 		m17hd_put(bits, t, s >> 5);
-		s = ((s << 1) & 63u) | ((w->dec[t][s >> 5] >> (s & 31u)) & 1u);
+		s = ((s << 1) & 63u) | ((dec[t][s >> 5] >> (s & 31u)) & 1u);
 	}
 	int errs = 0;
 	unsigned reg = 0;
@@ -249,6 +253,18 @@ int m17hd_viterbi(m17hd_work_t *w, const int8_t L[M17HD_PAY_BITS], unsigned info
 	}
 	return errs;
 }
+
+int m17hd_viterbi(m17hd_work_t *w, const int8_t L[M17HD_PAY_BITS], unsigned info, unsigned keep, uint8_t *bits)
+{
+	return viterbi(w->dec, w->m, L, info, keep, bits);
+}
+
+#if CONFIG_M17LINK_HD_DATA
+int m17hd_data_viterbi(m17hd_data_work_t *w, const int8_t L[M17HD_PAY_BITS], unsigned info, uint8_t *bits)
+{
+	return viterbi(w->dec, w->m, L, info, M17HD_PAY_BITS, bits);
+}
+#endif
 
 int m17hd_voice_decode(m17hd_work_t *w, const int8_t L[M17HD_PAY_BITS], uint16_t *sig, uint8_t imbe[2][M17HD_IMBE_BYTES])
 {

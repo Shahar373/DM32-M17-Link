@@ -21,6 +21,9 @@
 #include "hostlink/hostlink_view.h"	// the host link task's one copy of the radio view
 #include "ui/ui_nav.h"
 #include "m17link/m17link_port.h"
+#if CONFIG_M17LINK_HD_DATA
+#include "m17hd/m17hd_raw.h"
+#endif
 #if CONFIG_M17LINK_ROLE
 #include "m17link/m17link_role_ui.h"
 #endif
@@ -117,7 +120,7 @@ static void station(void *ctx, uint64_t *own, uint8_t *can, uint32_t *generation
 	radio_settings_t set;
 
 	radio_get_settings(&set);
-	cached_inhibit = CONFIG_M17LINK_RX_ONLY || set.tx_inhibit || v->ch.rx_only;
+	cached_inhibit = M17LINK_RF_OFF || set.tx_inhibit || v->ch.rx_only;
 #if M17L_GW_META
 	// F1: busy while the squelch is open or the M17 receiver is in a call; receiving while that call lasts
 	cached_rx = (v->m17.flags & RADIO_M17_RX) != 0;
@@ -256,13 +259,19 @@ static void stream_end(void *ctx, bool aborted)
 #endif
 }
 
+#if CONFIG_M17LINK_HD_DATA
+static void hdraw_feed(void *ctx, const uint8_t *p, size_t n) { (void)ctx; m17hd_raw_feed(p, n, hal_millis()); }
+static size_t hdraw_next(void *ctx, uint8_t *out, size_t max) { (void)ctx; return m17hd_raw_next(out, max, hal_millis()); }
+static void hdraw_stop(void *ctx) { (void)ctx; m17hd_raw_stop(); }
+#endif
+
 static uint32_t capabilities(void)
 {
 	uint32_t c = M17L_CAP_RX_STREAM;
 
 #if CONFIG_M17_PACKET
 	c |= M17L_CAP_RX_PACKET;
-#if !CONFIG_M17LINK_RX_ONLY
+#if !M17LINK_RF_OFF
 	c |= M17L_CAP_TX_PACKET | M17L_CAP_TX_STREAM;
 #endif
 #endif
@@ -451,12 +460,17 @@ void m17link_host_start(void)
 #if CONFIG_M17LINK_ROLE
 		.device_status = device_status,
 #endif
+#if CONFIG_M17LINK_HD_DATA
+		.hdraw_feed = hdraw_feed, .hdraw_next = hdraw_next, .hdraw_stop = hdraw_stop,
+#endif
 	};
 	m17_tnc_config_t cfg = {
 		.own_src = 0, .can = 0, .capabilities = capabilities(), .max_tx_seconds = 10,
 		.firmware = "RadioFoundry+M17Link",
 #if CONFIG_M17LINK_RX_ONLY
 		.profile = "lab-rx-only",
+#elif CONFIG_M17LINK_RF_LOCK
+		.profile = "fp3-lab-rf-locked",
 #else
 		.profile = "m17link",
 #endif
@@ -561,7 +575,7 @@ bool m17link_tx_inhibited(bool channel_rx_only)
 	radio_settings_t set;
 
 	radio_get_settings(&set);
-	return CONFIG_M17LINK_RX_ONLY || set.tx_inhibit || channel_rx_only;
+	return M17LINK_RF_OFF || set.tx_inhibit || channel_rx_only;
 }
 
 #if CONFIG_M17LINK_RC23_TX
@@ -598,7 +612,7 @@ void m17link_view(dl_text_t *t)
 
 	m17link_host_status(&s);
 	dl_text(t, "m17link.built=1\nm17link.rx_only=%u\nm17link.tx_capable=%u\nm17link.personality=%s\n",
-		CONFIG_M17LINK_RX_ONLY ? 1u : 0u, s.tx_capable ? 1u : 0u, names[s.personality & 1u]);
+		M17LINK_RF_OFF ? 1u : 0u, s.tx_capable ? 1u : 0u, names[s.personality & 1u]);
 	dl_text(t, "m17link.session=%u\nm17link.armed=%u\nm17link.confirm_pending=%u\nm17link.hostlink_mode=%u\n",
 		s.session ? 1u : 0u, s.armed ? 1u : 0u, s.confirm_pending ? 1u : 0u, (unsigned)hostlink_mode());
 	// Station identity (Phase 12.1): the session override, the stored record, the callsign in force, and what the

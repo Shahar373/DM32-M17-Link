@@ -178,6 +178,11 @@ CONFIG_TFTP=n CONFIG_MDNS=n CONFIG_DMR_CONTROL_STATION=n CONFIG_DMR_UDP_COMPRESS
 	m17link-hd-ref) echo "$DAILY CONFIG_M17LINK_RX_ONLY=y CONFIG_STUB_ENTRY=n CONFIG_M17LINK_NO_TX_PATH=y" ;;
 	m17link-hd-rx) echo "$(vars m17link-hd-ref) CONFIG_M17LINK_HD_RX=y" ;;
 	m17link-hd-bench) echo "$(vars m17link-hd-rx) CONFIG_M17LINK_HD_BENCH=y" ;;
+	# FP3 laboratory (overlay 2100, docs/fp3/HD_LAB.md): the functions of FP3's base beside HD voice and HD DATA reception, the raw frame
+	# interface for a computer and the offline self-test, with the transmitter locked. EXPERIMENTAL: never on a radio, not for
+	# release. -ref: the same base and lock without HD, to measure what HD costs
+	m17link-fp3-hd-lab-ref) echo "$(vars m17link-fp3-base | sed 's/M17LINK_PROFILE=m17link-fp3-base/M17LINK_PROFILE=m17link-fp3-hd-lab-ref/') CONFIG_M17LINK_RF_LOCK=y" ;;
+	m17link-fp3-hd-lab) echo "$(vars m17link-fp3-hd-lab-ref | sed 's/M17LINK_PROFILE=m17link-fp3-hd-lab-ref/M17LINK_PROFILE=m17link-fp3-hd-lab/') CONFIG_M17LINK_HD_RX=y CONFIG_M17LINK_HD_DATA=y CONFIG_M17LINK_HD_SELF=y" ;;
 	daily-no-kiss) echo "$DAILY" ;;                                      # the Daily set alone: the KISS path's cost
 	# Daily with APRS kept: keeps KISS over TCP (port 8001) and the APRS-IS gateway, which need the APRS engine
 	daily-aprs)    echo "$(echo "$DAILY" | sed 's/CONFIG_APRS=n/CONFIG_APRS=y/') CONFIG_M17LINK_KISS=y" ;;
@@ -202,7 +207,7 @@ if [ "${1-}" = "--prepare" ]; then PREPARE=1; shift; fi
 # so the second run on a tree would silently undo such an overlay (FP2.1's CI failure: a feature gone from the image)
 owned=$( (cd "$HERE/rf_tree" && find . -type f | sed 's|^\./||'; cd "$HERE/apps" && ls m17l_*.c m17l_*.h | sed 's|^|m17link_apps/|'
 	cd "$HERE/host_interface" && ls *.c *.h | sed 's|^|core/m17link/|'; echo core/m17link/kiss.c; echo core/m17link/kiss.h
-	echo m17link_apps/m17l_adiag.c; echo m17link_apps/m17l_adiag.h) )
+	echo m17link_apps/m17l_adiag.c; echo m17link_apps/m17l_adiag.h; echo core/m17hd/hdmin/m17l_hdmin.c; echo core/m17hd/hdmin/m17l_hdmin.h) )
 clash=$(sed -n 's|^+++ b/||p' "$HERE"/overlays/*.patch | sort -u | grep -Fx "$owned" || true)
 [ -z "$clash" ] || { echo "overlays change files that belong in firmware/rf_tree or firmware/apps:" $clash >&2; exit 1; }
 "$HERE/scripts/sync_tree.sh" "$SRC"
@@ -260,12 +265,35 @@ for p in "$@"; do
 		for s in m17hd_air_mode m17hd_rx_unit m17hd_viterbi m17hd_voice_block imbe_dec_frame m17_rx_on_lost; do
 			has "$s" || { echo "$p: $s not linked" >&2; exit 1; }
 		done
-		case "$v" in *CONFIG_M17LINK_HD_BENCH=y*) has imbe_enc_frame && has m17hd_bench_run || { echo "$p: no HD bench" >&2; exit 1; } ;;
+		case "$v" in *CONFIG_M17LINK_HD_SELF=y*) ;; *CONFIG_M17LINK_HD_BENCH=y*) has imbe_enc_frame && has m17hd_bench_run || { echo "$p: no HD bench" >&2; exit 1; } ;;
 		*) if has 'imbe_enc_frame|imbe_enc_init|m17hd_bench_run'; then echo "$p: an IMBE encoder in the receive image" >&2; exit 1; fi ;; esac
 		echo "$p: HD voice receiver linked beside standard M17: OK" ;;
 	*) if has 'm17hd_.*'; then echo "$p: HD research code in another profile: DO NOT USE THIS IMAGE" >&2; exit 1; fi ;;
 	esac
-	case "$v" in *CONFIG_M17LINK_TX_GUARD=y*)
+	case "$v" in *CONFIG_M17LINK_RF_LOCK=y*)
+		# FP3 laboratory: the transmit code may be in the image, but nothing in it reaches the antenna. The board's tx() is
+		# 'return false'; the modem's starts and feeds, the PA and the drive control have no caller and are not linked
+		sz=$("${TC}csky-elf-nm" -S "$elf" | awk '$3 == "t" && $4 == "tx" { print $2 }')
+		[ "$sz" = "00000004" ] || { echo "$p: board tx() is not the stub (size '$sz'): DO NOT USE THIS IMAGE" >&2; exit 1; }
+		for s in hrc7000_air_tx_begin hrc7000_air_tx_queue hrc7000_dmr_tx_begin hrc7000_dmr_tx_queue hrc7000_dmr_tx_fill \
+			hrc7000_dmr_tx_listen hrc_audio_pcm_tx_gate hrc7000_tx_dtmf drive_set stub_entry_request 'hd_tx_.*'; do
+			if has "$s"; then echo "$p: $s linked into an image with the transmitter locked: DO NOT USE THIS IMAGE" >&2; exit 1; fi
+		done
+		# (m17link_tx_menu_hold has nothing to hold here: its call sites are compiled out with the transmit starts)
+		for s in m17link_inhibit_clear_allowed m17link_tx_inhibited; do
+			has "$s" || { echo "$p: TX guard $s not linked: DO NOT USE THIS IMAGE" >&2; exit 1; }
+		done
+		echo "$p: transmitter locked (board tx() is a stub; no modem transmit start, feed or drive control linked): OK" ;;
+	esac
+	case "$v" in
+	*CONFIG_M17LINK_HD_DATA=y*)
+		for s in m17hd_data_air_mode m17hd_data_hooks hdm_rx_frame hdm_object_ok m17hd_raw_next m17hd_self_step imbe_enc_frame m17hs_service; do
+			has "$s" || { echo "$p: $s not linked" >&2; exit 1; }
+		done
+		echo "$p: HD DATA receiver, raw interface and self-test linked: OK" ;;
+	*) if has 'hdm_.*|m17hs_.*|m17l_apps_rx_hd|hdraw_.*'; then echo "$p: HD DATA in another profile: DO NOT USE THIS IMAGE" >&2; exit 1; fi ;;
+	esac
+	case "$v" in *CONFIG_M17LINK_RF_LOCK=y*) ;; *CONFIG_M17LINK_TX_GUARD=y*)
 		# an RX+TX image: the board can key, and every host TX path must go through the guard
 		sz=$("${TC}csky-elf-nm" -S "$elf" | awk '$3 == "t" && $4 == "tx" { print $2 }')
 		[ "$sz" != "00000004" ] || { echo "$p: board tx() is the RX-only stub in an RX+TX profile" >&2; exit 1; }

@@ -8,6 +8,9 @@
 #include <stdio.h>
 #include <string.h>
 #include "m17l_rf_apps.h"
+#if CONFIG_M17LINK_HD_DATA
+#include "m17link/m17link_hd_ui.h"
+#endif
 #include "m17l_qsync.h"
 #include "m17l_slot.h"
 #include "FreeRTOS.h"
@@ -597,7 +600,14 @@ void m17l_rf_apps_poll(void)
 		apps_start();
 	m17l_apps_poll(&app);
 	m17l_qsync_service(qs(), &app.msgr);
+#if CONFIG_M17LINK_HD_DATA
+	m17hs_service();
+#endif
 }
+
+#if CONFIG_M17LINK_HD_DATA
+bool m17l_rf_apps_rx_hd(uint64_t src, const uint8_t *obj, uint16_t n) { return started && m17l_apps_rx_hd(&app, src, obj, n); }
+#endif
 
 // ---- health ----
 static void kvf(m17l_kv_fn kv, void *ctx, const char *k, const char *fmt, unsigned long v)

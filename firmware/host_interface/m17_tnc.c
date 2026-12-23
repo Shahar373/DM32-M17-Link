@@ -500,6 +500,12 @@ static void on_frame(m17_tnc_t *t, const uint8_t *f, size_t n)
     case M17KISS_PORT_PACKET_BASIC: on_basic(t, p, pl); break;
     case M17KISS_PORT_PACKET_FULL: on_full(t, p, pl); break;
     case M17KISS_PORT_STREAM: on_stream(t, p, pl); break;
+#if M17L_HDRAW
+    case M17L_PORT_HDRAW:
+        if (t->hal.hdraw) t->hal.hdraw(t->hal.ctx, p, pl);
+        else t->c.protocol_violations++;
+        break;
+#endif
     default: t->c.protocol_violations++;
     }
 }

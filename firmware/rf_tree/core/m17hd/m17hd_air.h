@@ -36,8 +36,15 @@ typedef struct {
 } m17hd_air_times_t;
 
 extern const air_mode_t m17hd_air_mode;
+#if CONFIG_M17LINK_HD_DATA
+extern const air_mode_t m17hd_data_air_mode;	// the same with the HD DATA word: every place of the framer's sync table
+#endif
 // Radio task, before the air session opens and after it closed. soft: the framer's soft buffer (the mode keeps it raw)
 void m17hd_air_begin(m17hd_session_t *s, const int8_t *soft);
+#if CONFIG_M17LINK_HD_DATA
+struct m17hd_data;
+void m17hd_air_data(m17hd_session_t *s, struct m17hd_data *d);	// after begin, before the air session opens: HD DATA too
+#endif
 void m17hd_air_end(void);
 const m17hd_rx_t *m17hd_air_rx(void);	// NULL: no session
 const m17hd_air_times_t *m17hd_air_times(void);

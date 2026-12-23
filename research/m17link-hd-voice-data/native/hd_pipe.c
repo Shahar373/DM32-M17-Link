@@ -13,11 +13,17 @@
 #include "m17hd_air.h"
 #include "m17hd_bench.h"
 #include "m17hd_voice.h"
+#if CONFIG_M17LINK_HD_DATA
+#include "m17hd_data.h"
+#include "m17hd_raw.h"
+#include "m17hd_self.h"
+#endif
 
 // --- the fakes ---
 static uint32_t now_us;
 uint32_t hal_micros(void) { return now_us; }
 uint32_t hal_cycles(void) { return now_us; }
+uint32_t hal_millis(void) { return now_us / 1000u; }
 static bool m17_playing, codec_taken;
 static unsigned enters, leaves, both;
 bool m17VoiceStreaming(void) { return m17_playing; }
@@ -90,6 +96,16 @@ static struct {
 	} ws;
 } s;
 static bool combined, was_call;
+#if CONFIG_M17LINK_HD_DATA
+// What the shared block lends (guarded): kept over close and open, as in the radio, until hd_pipe_data(0)
+static struct {
+	uint32_t before[8];
+	m17hd_data_t d;
+	uint32_t after[8];
+} lent;
+static bool data_on;
+static uint64_t own;
+#endif
 
 static void track(void)
 {
@@ -111,6 +127,10 @@ static void chunk(const air_chunk_t *c, void *ctx)
 int hd_pipe_open(int with_hd, unsigned counts_per_khz)
 {
 	const air_mode_t *mode = with_hd ? &m17hd_air_mode : &m17_air_mode;
+#if CONFIG_M17LINK_HD_DATA
+	if (with_hd && data_on)
+		mode = &m17hd_data_air_mode;
+#endif
 
 	memset(&s, 0, sizeof s);
 	memset(s.ws.before, 0xA5, sizeof s.ws.before);
@@ -119,11 +139,17 @@ int hd_pipe_open(int with_hd, unsigned counts_per_khz)
 	was_call = m17_playing = codec_taken = false;
 	cb = NULL;
 	combined = with_hd;
-	now_us = 1000000;
+	now_us = now_us < 1000000 ? 1000000 : now_us;
 	m17_rx_init(&s.rx, &m17_hooks, NULL);
 	if (with_hd) {
 		m17hd_voice_init(&audio);
 		m17hd_air_begin(&s.hd, s.soft);
+#if CONFIG_M17LINK_HD_DATA
+		if (data_on) {
+			m17hd_data_station(&lent.d, own);
+			m17hd_air_data(&s.hd, &lent.d);
+		}
+#endif
 	}
 	air_framer_init(&s.fr, mode, &s.rx, s.hard, s.soft, M17_FRAME_SYMS);
 	return air_softmodem_rx_open(&s.modem, &mode->profile, 8000, (uint16_t)counts_per_khz, 0, chunk, &s.fr);
@@ -251,3 +277,62 @@ unsigned hd_pipe_m17(uint64_t dst, uint64_t src, int packet, const uint8_t *data
 			syms[at++] = (b[i / 4] >> (6 - 2 * (i & 3))) & 3;
 	return at;
 }
+
+#if CONFIG_M17LINK_HD_DATA
+// HD DATA on (this station's address) or off; between hd_pipe_close and hd_pipe_open only
+void hd_pipe_data(int on, uint64_t me)
+{
+	own = me;
+	if (on && !data_on) {
+		memset(&lent, 0, sizeof lent);
+		memset(lent.before, 0xA5, sizeof lent.before);
+		memset(lent.after, 0xA5, sizeof lent.after);
+		m17hd_data_open(&lent.d);
+	} else if (!on && data_on) {
+		m17hd_data_close();
+	}
+	data_on = on != 0;
+}
+int hd_pipe_mail(uint8_t src[6], uint8_t *obj)
+{
+	m17hd_mail_t m;
+
+	if (!m17hd_data_take(&m))
+		return 0;
+	memcpy(src, m.src, 6);
+	memcpy(obj, m.obj, m.n);
+	return m.n;
+}
+const m17hd_data_stats_t *hd_pipe_data_stats(void) { return m17hd_data_stats(); }
+void hd_pipe_raw_feed(const uint8_t *p, unsigned n) { m17hd_raw_feed(p, n, now_us / 1000u); }
+unsigned hd_pipe_raw_next(uint8_t *out, unsigned max) { return (unsigned)m17hd_raw_next(out, max, now_us / 1000u); }
+void hd_pipe_raw_stop(void) { m17hd_raw_stop(); }
+void hd_pipe_wait(unsigned ms) { now_us += ms * 1000u; }
+// 0 the self-test's memory, 1 HD DATA's, 2 guard words intact, 3 the mailbox
+unsigned hd_pipe_lab(int which)
+{
+	bool ok = true;
+
+	for (unsigned i = 0; i < 8; i++)
+		ok = ok && lent.before[i] == 0xA5A5A5A5u && lent.after[i] == 0xA5A5A5A5u;
+	return which == 0 ? (unsigned)sizeof(m17hd_self_mem_t) : which == 1 ? (unsigned)sizeof(m17hd_data_t) :
+	       which == 2 ? ok : (unsigned)(M17HD_MAIL * sizeof(m17hd_mail_t));
+}
+unsigned hd_pipe_self(uint32_t out[4])
+{
+	static m17hd_self_mem_t m;
+	unsigned n = 1;
+
+	memset(&m, 0, sizeof m);
+	m17hd_self_start(&m);
+	while (m17hd_self_step())
+		n++;
+	const m17hd_self_t *r = m17hd_self();
+
+	out[0] = r->pass;
+	out[1] = r->bits_crc;
+	out[2] = r->pcm_crc;
+	out[3] = r->done && !r->running && r->percent == 100;
+	return n;
+}
+#endif

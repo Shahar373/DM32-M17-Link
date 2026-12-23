@@ -172,6 +172,7 @@ typedef struct {
 #define M17L_RXM_RF 0x80000000u         /* received over the air by this radio, as an M17 packet with a valid CRC */
 #define M17L_RXM_RSSI 0x40000000u       /* the low 16 bits hold the signal level in dBm (int16) */
 #define M17L_RXM_SMS 0x20000000u        /* an M17 SMS packet (type 5), not a VD packet */
+#define M17L_RXM_HD 0x10000000u         /* an HD DATA object: both of its checks held; no M17 packet, no level of its own */
 static inline uint32_t m17l_rxm_make(int16_t rssi, bool rssi_ok, bool sms)
 {
     return M17L_RXM_RF | (rssi_ok ? M17L_RXM_RSSI | (uint16_t)rssi : 0u) | (sms ? M17L_RXM_SMS : 0u);
@@ -267,6 +268,12 @@ void m17l_apps_rx_packet(m17l_apps_t *a, uint64_t src, uint64_t dst, uint8_t typ
 bool m17l_apps_tx_data(m17l_apps_t *a, uint8_t out[8], uint32_t now_ms);
 
 /* UI task, every tick */
+#if M17L_HD
+/* FP3 laboratory (docs/fp3/HD_LAB.md): one received and checked HD DATA object, envelope included, addressed to this
+ * station; UI task. Text goes to the messenger's inbox, a position and a DT1 record through the paths their M17 packets
+ * take, so one rule decides what is shown. True: taken. Nothing is answered or confirmed */
+bool m17l_apps_rx_hd(m17l_apps_t *a, uint64_t src, const uint8_t *obj, size_t n);
+#endif
 void m17l_apps_poll(m17l_apps_t *a);
 /* Persist now if there are unsaved changes (power-off hook) */
 void m17l_apps_flush(m17l_apps_t *a);

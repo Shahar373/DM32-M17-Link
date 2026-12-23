@@ -211,6 +211,14 @@ static bool hal_confirmed(void *ctx)
     return c;
 }
 
+#if M17L_HDRAW
+static void hal_hdraw(void *ctx, const uint8_t *payload, size_t len)
+{
+    m17l_port_t *p = ctx;
+    p->ops.hdraw_feed(p->ops.ctx, payload, len);
+}
+#endif
+
 void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_t *cfg)
 {
     memset(p, 0, sizeof *p);
@@ -252,6 +260,13 @@ void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_
 #endif
 #if M17L_RX_HOLD
     c.capabilities |= M17L_CAP_SESSION_HOLD;
+#endif
+#if M17L_HDRAW
+    c.capabilities &= ~M17L_CAP_HDRAW;
+    if (ops->hdraw_feed && ops->hdraw_next && ops->hdraw_stop) {
+        hal.hdraw = hal_hdraw;
+        c.capabilities |= M17L_CAP_HDRAW;
+    }
 #endif
 #if defined(M17L_RELIABLE) && M17L_RELIABLE   /* CONFIG_M17LINK_RELIABLE: other images never claim the bit */
     c.capabilities |= M17L_CAP_RELIABLE;
@@ -567,6 +582,12 @@ size_t m17l_port_output(m17l_port_t *p, uint8_t *buf, size_t max)
 #endif
         uint8_t kind; size_t len; uint32_t adv;
         const uint8_t *r = ring_peek(p, &kind, &len, &adv);
+#if M17L_HDRAW
+        if (!r && p->ops.hdraw_next) {
+            p->out_len = p->ops.hdraw_next(p->ops.ctx, p->out, sizeof p->out);
+            if (p->out_len) continue;
+        }
+#endif
         if (!r) break;
         emit_record(p, kind, r, len);
         if (p->out_cut) {       /* leave the last frame out whole: the host could not tell a cut one from a shorter packet */
@@ -633,6 +654,9 @@ void m17l_port_poll(m17l_port_t *p)
         p->rx_call = false;
 #endif
         p->session = false;                  /* host gone: stop queueing RX, and drop TX rights */
+#if M17L_HDRAW
+        if (p->ops.hdraw_stop) p->ops.hdraw_stop(p->ops.ctx);
+#endif
         ring_clear(p);
 #if M17L_GW_META
         if (p->tnc.host_role != M17L_ROLE_NONE) p->c.host_role_lost++;   /* the radio acknowledges again, at once */

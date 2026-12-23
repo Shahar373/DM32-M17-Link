@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""HOST. What this prototype must not touch: firmware profiles, the DATA ONLY receiver, real radios, and its own documents' numbers."""
+"""HOST. What HD DATA must not touch: firmware profiles outside the locked laboratory, the DATA ONLY receiver, real radios, and its own documents' numbers."""
 import re
 import subprocess
 import sys
@@ -18,11 +18,41 @@ def test_the_data_only_receiver_is_enabled_nowhere_new():
     assert "#define M17L_DATAONLY 0" in (ROOT / "firmware/apps/m17l_aplmin.h").read_text()
 
 
-def test_no_firmware_file_knows_hd_data():
-    for f in (ROOT / "firmware").rglob("*"):
-        if "_work" in f.parts or not f.is_file() or f.suffix not in (".c", ".h", ".sh", ".py", ".patch", ".mk", ".txt", ".json", ""):
-            continue
-        assert not re.search(rb"hdmin|HD_RAW|HDRAW|m17link_hd", f.read_bytes()), f
+OURS = {"rf_tree/core/m17hd": None, "rf_tree/core/m17link": {"m17link_hd_svc.c", "m17link_hd_ui.c", "m17link_hd_ui.h", "m17link_m17menu.c", "m17link_rf.c", "m17link_atest_ui.c"},
+        "rf_tree/m17link_apps": {"m17l_rf_apps.h", "m17l_rf_glue.c"}, "apps": {"m17l_pool.h"}, "host_interface": {"m17link_port.c", "m17link_port.h", "m17_tnc.c", "m17_tnc.h"},
+        "scripts": {"build_profiles.sh", "sync_tree.sh"}, "overlays": {"2100-m17link-fp3-hd-lab.patch"}}
+
+
+def firmware_files():
+    fw = ROOT / "firmware"
+    for f in fw.rglob("*"):
+        if "_work" not in f.parts and f.is_file() and f.suffix in (".c", ".h", ".sh", ".py", ".patch", ".mk", ".txt", ".json", ""):
+            yield f.relative_to(fw), f.read_text(errors="replace")
+
+
+def test_only_the_laboratory_knows_hd_data():
+    """Since FP3's laboratory the radio's C code has a receiver. Where it is, is a closed list; everything outside is as before."""
+    for f, t in firmware_files():
+        if re.search(r"hdmin|HD_RAW|HDRAW|m17link_hd|HD_DATA", t):
+            names = OURS.get(str(f.parent), set())
+            assert names is None or f.name in names, f
+
+
+def test_only_the_locked_laboratory_profile_switches_it_on():
+    """HD_DATA without RF_LOCK is no build at all, and one profile has it."""
+    on = re.findall(r"^\t([\w-]+)\)[^\n]*CONFIG_M17LINK_HD_DATA=y", BUILD, re.M)
+    assert on == ["m17link-fp3-hd-lab"]
+    out = subprocess.run([str(ROOT / "firmware/scripts/build_profiles.sh"), "--vars", on[0]], capture_output=True, text=True).stdout.split()
+    assert {"CONFIG_M17LINK_RF_LOCK=y", "CONFIG_M17LINK_TX_GUARD=y", "CONFIG_STUB_ENTRY=n"} <= set(out)
+    rules = (ROOT / "firmware/overlays/2100-m17link-fp3-hd-lab.patch").read_text()
+    assert re.search(r"HD_DATA=y needs[^\n]*\bRF_LOCK\b", rules)
+    assert all(re.search(rf"#define CONFIG_M17LINK_{n}\s+0\n", rules) for n in ("HD_DATA", "HD_SELF", "RF_LOCK"))
+
+
+def test_its_sending_half_runs_in_the_self_test_only():
+    for f, t in firmware_files():
+        if re.search(r"\bhdm_tx_\w+\(|\bm17hd_frame_\w+\(", t):
+            assert f.name in ("m17hd_self.c", "m17hd_frame.c", "m17hd_frame.h"), f
 
 
 def test_real_transmission_needs_a_code_change():

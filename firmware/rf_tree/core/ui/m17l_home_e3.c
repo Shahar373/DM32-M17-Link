@@ -187,7 +187,7 @@ static E3_ROW void gather(const radio_view_t *v, e3_info_t *h)
 {
 	memset(h, 0, sizeof *h);
 	h->rtl = is_rtl(TR(M17H_HOME_LAST, "Last heard"));
-	h->rx_only = CONFIG_M17LINK_RX_ONLY;
+	h->rx_only = M17LINK_RF_OFF;
 	h->unread = -1;
 #if CONFIG_M17
 	// The call being received now (Phase 25B): its caller as the radio decoded it, never a station from before

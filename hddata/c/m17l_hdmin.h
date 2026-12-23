@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT
  * m17l_hdmin: HD DATA for a handheld without a computer: short text and positions, sent and received, nothing else.
- * INVESTIGATION CODE. It is in no firmware profile, was never on a radio, and contains no way to key one: it turns bytes into
- * coded frames and soft values into bytes. The caller owns the modem, the transmit permission, storage and the clock.
+ * LABORATORY CODE. In one firmware profile only (m17link-fp3-hd-lab: the receiver, and the sender in its offline self-test); it was
+ * never on a radio and contains no way to key one: it turns bytes into coded frames and soft values into bytes. The caller owns the modem, the transmit permission, storage and the clock.
  *
  * Bounded on purpose: no heap, no recursion, one object in each direction, HDM_MAX_OBJECT bytes (always one block of 88 frames), all large
  * buffers given by the caller. Wire format version 1 and the ARQ rules are those of hddata/m17link_hd (tests/hddata/test_hdmin.py runs
@@ -36,12 +36,21 @@ typedef struct {
 	uint16_t session;
 } hdm_hdr_t;
 
-/* working memory of the decoder, 2,9xx bytes; may be shared with any other code that does not run at the same time */
+/* working memory of the decoder, 2,9xx bytes; may be shared with any other code that does not run at the same time.
+ * HDM_EXTERN_DECODE: the caller has a decoder for the same code (the radio's HD voice receiver). It supplies hdm_decode, and what
+ * `soft` means is between it and that function */
+#ifdef HDM_EXTERN_DECODE
+typedef struct {
+	void *work;
+	uint8_t info[41];
+} hdm_scratch_t;
+#else
 typedef struct {
 	uint8_t dec[326][8];
 	int16_t m[2][64];
 	uint8_t info[41];
 } hdm_scratch_t;
+#endif
 
 typedef struct hdm_rx {
 	uint8_t me[6], active, mcs, frames, busy;       /* busy: a burst is being received */
@@ -68,6 +77,8 @@ typedef struct {
 /* ---- coding ---- */
 void hdm_encode(const uint8_t *info, unsigned bits, uint8_t out[HDM_FRAME_BYTES]);
 void hdm_decode(const int8_t *soft, unsigned bits, hdm_scratch_t *s);           /* -> s->info */
+/* 30 decoded bytes; false: wrong CRC or another version */
+bool hdm_header_read(const uint8_t b[30], hdm_hdr_t *h);
 void hdm_header_build(const hdm_hdr_t *h, uint8_t out[HDM_FRAME_BYTES]);        /* send it twice */
 /* a and b: the two copies, b may be NULL; the sum is made in a */
 bool hdm_header_parse(int8_t *a, const int8_t *b, hdm_hdr_t *h, hdm_scratch_t *s);
@@ -85,7 +96,7 @@ bool hdm_tx_next(hdm_tx_t *tx, uint32_t now_s, hdm_hdr_t *h, unsigned *n);
 void hdm_tx_frame(const hdm_tx_t *tx, unsigned k, uint8_t out[HDM_FRAME_BYTES]);
 void hdm_tx_answer(hdm_tx_t *tx, const hdm_hdr_t *h);
 
-/* ---- objects: text (kind 1) and position (kind 2) ---- */
+/* ---- objects: text (kind 1), position (kind 2) and telemetry (kind 3, a DT1 record: its reader checks the fields) ---- */
 bool hdm_object_ok(const uint8_t *obj, unsigned n);
 uint32_t hdm_crc32(const uint8_t *p, unsigned n);
 #endif

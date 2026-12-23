@@ -56,6 +56,32 @@ static bool header_decode(m17hd_rx_t *rx, const int8_t *L, uint8_t b[31])
 	return m17hd_crc16(b, M17HD_HEADER_BITS) == 0;
 }
 
+#if CONFIG_M17LINK_HD_DATA
+static void data_end(m17hd_rx_t *rx, bool eot)
+{
+	if (!rx->data_open)
+		return;
+	rx->data_open = false;
+	rx->lvl = 0;
+	rx->data->end(eot, rx->data_ctx);
+}
+
+// A header that is no voice call's. b NULL: its CRC failed. True: this unit belongs to HD
+static bool data_header(m17hd_rx_t *rx, const uint8_t *b)
+{
+	if (rx->data == NULL)
+		return false;
+	unsigned n = rx->data->header(b, rx->L, rx->data_ctx);
+
+	if (b == NULL)
+		return rx->data_open;	// the second copy of a header that is known: its burst goes on
+	// Which of the two copies this is, nobody says: one unit more than the header promises
+	rx->data_left = (uint8_t)(n + 1u);
+	rx->data_open = true;
+	return true;
+}
+#endif
+
 static bool header(m17hd_rx_t *rx, uint32_t t_us)
 {
 	uint8_t b[(M17HD_INFO_MAX + 7) / 8];
@@ -77,7 +103,11 @@ static bool header(m17hd_rx_t *rx, uint32_t t_us)
 	}
 	if (!ok) {
 		rx->stats.header_fail++;
+#if CONFIG_M17LINK_HD_DATA
+		return data_header(rx, NULL);
+#else
 		return false;
+#endif
 	}
 	rx->hdr_have = false;
 	rx->stats.headers++;
@@ -87,6 +117,13 @@ static bool header(m17hd_rx_t *rx, uint32_t t_us)
 	memcpy(id.dst, b, sizeof id.dst);
 	memcpy(id.src, b + 6, sizeof id.src);
 	id.codec = (uint8_t)field(b, 104, 4);
+#if CONFIG_M17LINK_HD_DATA
+	if (rx->data != NULL && field(b, 96, 4) == M17HD_VERSION && field(b, 100, 4) != M17HD_KIND_VOICE) {
+		finish(rx, M17HD_END_IDENTITY);		// a voice call it interrupts
+		return data_header(rx, b);
+	}
+	data_end(rx, false);		// a voice call after a burst whose end was missed
+#endif
 	if (field(b, 96, 4) != M17HD_VERSION || field(b, 100, 4) != M17HD_KIND_VOICE || id.codec != M17HD_CODEC_IMBE) {
 		rx->stats.unsupported++;
 		finish(rx, M17HD_END_IDENTITY);
@@ -220,13 +257,33 @@ void m17hd_rx_init(m17hd_rx_t *rx, const m17hd_hooks_t *hooks, void *ctx)
 
 bool m17hd_rx_unit(m17hd_rx_t *rx, uint16_t sync, const int8_t soft[M17HD_FRAME_SYMS], uint32_t t_us)
 {
+#if CONFIG_M17LINK_HD_DATA
+	if (rx->data_open && sync != M17HD_SYNC_HEADER) {
+		if (sync == M17HD_SYNC_EOT && end_word(rx, soft + M17HD_SYNC_SYMS)) {
+			data_end(rx, true);
+			return true;
+		}
+		if (sync != M17HD_SYNC_VOICE) {
+			// A data frame is due, whatever its eight sync symbols look like: its own CRC decides
+			bool ok = m17hd_llr(soft, sync == M17HD_SYNC_DATA ? sync : 0, &rx->lvl, &rx->off, rx->L);
+
+			rx->data->frame(ok ? rx->L : NULL, rx->data_ctx);
+			if (--rx->data_left == 0)
+				data_end(rx, false);
+			return true;
+		}
+		data_end(rx, false);
+	}
+	if (sync == M17HD_SYNC_DATA)
+		return false;		// no header before it: nobody knows whose it is or how to decode it
+#endif
 	if (sync == M17HD_SYNC_EOT) {
 		if (!rx->open || !end_word(rx, soft + M17HD_SYNC_SYMS))
 			return false;
 		finish(rx, M17HD_END_EOT);
 		return true;
 	}
-	if (!rx->open)
+	if (!m17hd_rx_open(rx))
 		rx->lvl = 0;		// nothing known of this signal's level yet
 	if (sync == M17HD_SYNC_HEADER)
 		return m17hd_llr(soft, sync, &rx->lvl, &rx->off, rx->L) && header(rx, t_us);
@@ -243,13 +300,27 @@ bool m17hd_rx_unit(m17hd_rx_t *rx, uint16_t sync, const int8_t soft[M17HD_FRAME_
 	return voice(rx, sync != 0);
 }
 
+#if CONFIG_M17LINK_HD_DATA
+void m17hd_rx_set_data(m17hd_rx_t *rx, const m17hd_data_hooks_t *hooks, void *ctx)
+{
+	rx->data = hooks;
+	rx->data_ctx = ctx;
+}
+#endif
+
 void m17hd_rx_lost(m17hd_rx_t *rx)
 {
+#if CONFIG_M17LINK_HD_DATA
+	data_end(rx, false);
+#endif
 	finish(rx, M17HD_END_LOST);
 }
 
 void m17hd_rx_reset(m17hd_rx_t *rx)
 {
+#if CONFIG_M17LINK_HD_DATA
+	data_end(rx, false);
+#endif
 	finish(rx, M17HD_END_RESET);
 	rx->hdr_have = false;
 }

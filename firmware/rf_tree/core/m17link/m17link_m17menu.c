@@ -35,6 +35,7 @@
 #endif
 #include "m17link/m17link_devdiag_ui.h"
 #include "m17link/m17link_role_ui.h"
+#include "m17link/m17link_hd_ui.h"
 #if CONFIG_M17LINK_KISS
 #include "m17link/m17link_rf.h"
 #endif
@@ -48,9 +49,9 @@ void item_num_set(ui_item_t *it, uint16_t n);	// core/ui/ui_menus.c
 #endif
 
 // The TX inhibit row (FP2, F-12): RC2.3's transmitting builds. A receive-only build transmits nothing anyway
-#define MM_INHIBIT_ROW	(CONFIG_M17LINK_RC23_TX && CONFIG_M17LINK_KISS && !CONFIG_M17LINK_RX_ONLY)
+#define MM_INHIBIT_ROW	(CONFIG_M17LINK_RC23_TX && CONFIG_M17LINK_KISS && !M17LINK_RF_OFF)
 
-enum { MM_CHATS, MM_MODE, MM_QUICK, MM_STATIONS, MM_LINKQ, MM_MSGS, MM_APPS, MM_ATEST, MM_DIAG, MM_ROLE, MM_INHIBIT, MM_N };
+enum { MM_CHATS, MM_MODE, MM_QUICK, MM_STATIONS, MM_LINKQ, MM_MSGS, MM_APPS, MM_ATEST, MM_DIAG, MM_ROLE, MM_INHIBIT, MM_HD, MM_N };
 
 // Whether a row is in this build
 static bool mm_built(uint8_t e)
@@ -69,6 +70,7 @@ static bool mm_built(uint8_t e)
 	case MM_DIAG: return M17L_DEVDIAG_MENU_ROW;
 	case MM_ROLE: return M17R_MENU_ROW;
 	case MM_INHIBIT: return MM_INHIBIT_ROW;
+	case MM_HD: return M17HS_MENU_ROW;
 	default: return true;
 	}
 }
@@ -155,6 +157,16 @@ static void mm_item(uint16_t i, ui_item_t *it)
 		sb_str(&b, m17link_inhibit_set() ? TR(M17L_VALUE_ON, "ON") : TR(M17L_VALUE_OFF, "Off"));
 		break;
 #endif
+#if CONFIG_M17LINK_HD_DATA
+	case MM_HD: {
+		m17hs_status_t s;
+		m17hs_status(&s);
+		str_copy(it->label, sizeof it->label, TR(M17HS_TITLE, "HD reception"));
+		sb_str(&b, s.want == M17HS_STANDARD ? TR(M17L_VALUE_OFF, "Off") : s.want == M17HS_VOICE ? TR(M17HS_SHORT_VOICE, "Voice") :
+			   TR(M17HS_SHORT_DATA, "Voice, data"));
+		break;
+	}
+#endif
 	default: break;
 	}
 }
@@ -210,6 +222,9 @@ static void mm_select(uint16_t i, bool hold)
 		ui_dirty();
 		return;
 	}
+#endif
+#if CONFIG_M17LINK_HD_DATA
+	case MM_HD: m17hs_open(); return;
 #endif
 	default: return;
 	}

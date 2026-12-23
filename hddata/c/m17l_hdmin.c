@@ -87,6 +87,7 @@ void hdm_encode(const uint8_t *info, unsigned bits, uint8_t out[46])
 	}
 }
 
+#ifndef HDM_EXTERN_DECODE
 void hdm_decode(const int8_t *soft, unsigned bits, hdm_scratch_t *s)
 {
 	unsigned n = bits + 6u;
@@ -127,6 +128,8 @@ void hdm_decode(const int8_t *soft, unsigned bits, hdm_scratch_t *s)
 	}
 }
 
+#endif
+
 /* ---- headers ---- */
 void hdm_header_build(const hdm_hdr_t *h, uint8_t out[46])
 {
@@ -141,10 +144,8 @@ void hdm_header_build(const hdm_hdr_t *h, uint8_t out[46])
 	hdm_encode(b, 240, out);
 }
 
-static bool header_try(const int8_t *x, hdm_hdr_t *h, hdm_scratch_t *s)
+bool hdm_header_read(const uint8_t b[30], hdm_hdr_t *h)
 {
-	hdm_decode(x, 240, s);
-	const uint8_t *b = s->info;
 	if (crc16(b, 224) != be(b + 28, 2) || b[12] >> 4 != 1)
 		return false;
 	memcpy(h->dst, b, 6);
@@ -155,6 +156,13 @@ static bool header_try(const int8_t *x, hdm_hdr_t *h, hdm_scratch_t *s)
 	h->session = (uint16_t)be(b + 14, 2);
 	memcpy(h->meta, b + 16, 12);
 	return true;
+}
+
+#ifndef HDM_EXTERN_DECODE
+static bool header_try(const int8_t *x, hdm_hdr_t *h, hdm_scratch_t *s)
+{
+	hdm_decode(x, 240, s);
+	return hdm_header_read(s->info, h);
 }
 
 bool hdm_header_parse(int8_t *a, const int8_t *b, hdm_hdr_t *h, hdm_scratch_t *s)
@@ -169,6 +177,8 @@ bool hdm_header_parse(int8_t *a, const int8_t *b, hdm_hdr_t *h, hdm_scratch_t *s
 		a[i] = (int8_t)(a[i] + b[i]);
 	return header_try(a, h, s);
 }
+
+#endif
 
 static unsigned payload(uint8_t mcs) { return mcs == 1 ? 18u : mcs == 2 ? 26u : mcs == 3 ? 34u : 0; }
 static unsigned info_bits(uint8_t mcs) { return 32u + 8u * payload(mcs) + (mcs == 1 ? 2u : 0); }
@@ -463,5 +473,5 @@ bool hdm_object_ok(const uint8_t *o, unsigned n)
 {
 	if (n < 11 || o[0] != 0xD1)
 		return false;
-	return o[1] == 1 ? utf8_ok(o + 10, n - 10) : o[1] == 2 && (n == 10 + 11 || n == 10 + 16);
+	return o[1] == 1 ? utf8_ok(o + 10, n - 10) : o[1] == 2 ? n == 10 + 11 || n == 10 + 16 : o[1] == 3 && n == 10 + 12;
 }

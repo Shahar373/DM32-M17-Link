@@ -1,0 +1,356 @@
+{
+ "label": "SIMULATION",
+ "what": "HD DATA through the FP3 laboratory firmware's own receive chain (libhdlab.so) against carrier-to-noise and carrier offset. SIMULATION: samples, no\nradio. One burst of 88 frames per point and seed; counted are bursts with a readable header and frames whose own CRC is right, as the computer on the\nserial port gets them. The model column is the HD DATA study's receiver (hddata/bench/iqmodel.py), which knows timing and frame borders.",
+ "rows": [
+  {
+   "rate": 1,
+   "cn0_dbhz": 45,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 11,
+   "frames_right_of_all": 0.3106,
+   "frames_right_when_header_read": 0.3388,
+   "model_frames_right": 0.9896
+  },
+  {
+   "rate": 1,
+   "cn0_dbhz": 46,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 11,
+   "frames_right_of_all": 0.6657,
+   "frames_right_when_header_read": 0.7262,
+   "model_frames_right": 1.0
+  },
+  {
+   "rate": 1,
+   "cn0_dbhz": 47,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 0.8883,
+   "frames_right_when_header_read": 0.8883,
+   "model_frames_right": 1.0
+  },
+  {
+   "rate": 1,
+   "cn0_dbhz": 48,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 0.9962,
+   "frames_right_when_header_read": 0.9962,
+   "model_frames_right": 1.0
+  },
+  {
+   "rate": 1,
+   "cn0_dbhz": 49,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 0.9962,
+   "frames_right_when_header_read": 0.9962,
+   "model_frames_right": 1.0
+  },
+  {
+   "rate": 1,
+   "cn0_dbhz": 50,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 0.9991,
+   "frames_right_when_header_read": 0.9991,
+   "model_frames_right": 1.0
+  },
+  {
+   "rate": 1,
+   "cn0_dbhz": 52,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 1.0,
+   "frames_right_when_header_read": 1.0,
+   "model_frames_right": 1.0
+  },
+  {
+   "rate": 1,
+   "cn0_dbhz": 55,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 1.0,
+   "frames_right_when_header_read": 1.0,
+   "model_frames_right": 1.0
+  },
+  {
+   "rate": 1,
+   "cn0_dbhz": 60,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 1.0,
+   "frames_right_when_header_read": 1.0,
+   "model_frames_right": 1.0
+  },
+  {
+   "rate": 2,
+   "cn0_dbhz": 45,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 10,
+   "frames_right_of_all": 0.2131,
+   "frames_right_when_header_read": 0.2557,
+   "model_frames_right": 0.8097
+  },
+  {
+   "rate": 2,
+   "cn0_dbhz": 46,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 0.4697,
+   "frames_right_when_header_read": 0.4697,
+   "model_frames_right": 0.9697
+  },
+  {
+   "rate": 2,
+   "cn0_dbhz": 47,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 0.8144,
+   "frames_right_when_header_read": 0.8144,
+   "model_frames_right": 0.9991
+  },
+  {
+   "rate": 2,
+   "cn0_dbhz": 48,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 0.9148,
+   "frames_right_when_header_read": 0.9148,
+   "model_frames_right": 1.0
+  },
+  {
+   "rate": 2,
+   "cn0_dbhz": 49,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 0.8949,
+   "frames_right_when_header_read": 0.8949,
+   "model_frames_right": 1.0
+  },
+  {
+   "rate": 2,
+   "cn0_dbhz": 50,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 0.9953,
+   "frames_right_when_header_read": 0.9953,
+   "model_frames_right": 1.0
+  },
+  {
+   "rate": 2,
+   "cn0_dbhz": 52,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 1.0,
+   "frames_right_when_header_read": 1.0,
+   "model_frames_right": 1.0
+  },
+  {
+   "rate": 2,
+   "cn0_dbhz": 55,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 1.0,
+   "frames_right_when_header_read": 1.0,
+   "model_frames_right": 1.0
+  },
+  {
+   "rate": 2,
+   "cn0_dbhz": 60,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 1.0,
+   "frames_right_when_header_read": 1.0,
+   "model_frames_right": 1.0
+  },
+  {
+   "rate": 3,
+   "cn0_dbhz": 45,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 8,
+   "frames_right_of_all": 0.0369,
+   "frames_right_when_header_read": 0.0554,
+   "model_frames_right": 0.1894
+  },
+  {
+   "rate": 3,
+   "cn0_dbhz": 46,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 0.3324,
+   "frames_right_when_header_read": 0.3324,
+   "model_frames_right": 0.5805
+  },
+  {
+   "rate": 3,
+   "cn0_dbhz": 47,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 0.6619,
+   "frames_right_when_header_read": 0.6619,
+   "model_frames_right": 0.8826
+  },
+  {
+   "rate": 3,
+   "cn0_dbhz": 48,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 0.9479,
+   "frames_right_when_header_read": 0.9479,
+   "model_frames_right": 0.9773
+  },
+  {
+   "rate": 3,
+   "cn0_dbhz": 49,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 0.9744,
+   "frames_right_when_header_read": 0.9744,
+   "model_frames_right": 0.9953
+  },
+  {
+   "rate": 3,
+   "cn0_dbhz": 50,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 0.9924,
+   "frames_right_when_header_read": 0.9924,
+   "model_frames_right": 1.0
+  },
+  {
+   "rate": 3,
+   "cn0_dbhz": 52,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 1.0,
+   "frames_right_when_header_read": 1.0,
+   "model_frames_right": 1.0
+  },
+  {
+   "rate": 3,
+   "cn0_dbhz": 55,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 1.0,
+   "frames_right_when_header_read": 1.0,
+   "model_frames_right": 1.0
+  },
+  {
+   "rate": 3,
+   "cn0_dbhz": 60,
+   "offset_hz": 0,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 1.0,
+   "frames_right_when_header_read": 1.0,
+   "model_frames_right": 1.0
+  },
+  {
+   "rate": 2,
+   "cn0_dbhz": 55,
+   "offset_hz": -1200,
+   "bursts": 12,
+   "header_read": 10,
+   "frames_right_of_all": 0.8267,
+   "frames_right_when_header_read": 0.992,
+   "model_frames_right": null
+  },
+  {
+   "rate": 2,
+   "cn0_dbhz": 55,
+   "offset_hz": -1000,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 0.9943,
+   "frames_right_when_header_read": 0.9943,
+   "model_frames_right": null
+  },
+  {
+   "rate": 2,
+   "cn0_dbhz": 55,
+   "offset_hz": -800,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 0.9981,
+   "frames_right_when_header_read": 0.9981,
+   "model_frames_right": null
+  },
+  {
+   "rate": 2,
+   "cn0_dbhz": 55,
+   "offset_hz": -600,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 0.9991,
+   "frames_right_when_header_read": 0.9991,
+   "model_frames_right": null
+  },
+  {
+   "rate": 2,
+   "cn0_dbhz": 55,
+   "offset_hz": 600,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 1.0,
+   "frames_right_when_header_read": 1.0,
+   "model_frames_right": null
+  },
+  {
+   "rate": 2,
+   "cn0_dbhz": 55,
+   "offset_hz": 800,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 1.0,
+   "frames_right_when_header_read": 1.0,
+   "model_frames_right": null
+  },
+  {
+   "rate": 2,
+   "cn0_dbhz": 55,
+   "offset_hz": 1000,
+   "bursts": 12,
+   "header_read": 12,
+   "frames_right_of_all": 1.0,
+   "frames_right_when_header_read": 1.0,
+   "model_frames_right": null
+  },
+  {
+   "rate": 2,
+   "cn0_dbhz": 55,
+   "offset_hz": 1200,
+   "bursts": 12,
+   "header_read": 11,
+   "frames_right_of_all": 0.9129,
+   "frames_right_when_header_read": 0.9959,
+   "model_frames_right": null
+  }
+ ]
+}

@@ -100,6 +100,18 @@ enum {
 #define M17_TNC_STATUS_EXT_VERSION 3
 #define M17_TNC_STATUS_EXT_LEN 24
 #define M17_TNC_STATUS_EXT_V2_LEN 17
+/* The raw frame port of the FP3 laboratory (docs/hd-data/RAW_FRAME_INTERFACE.md): KISS data frames on port 3, handed on
+ * unread. Off: port 3 is a protocol violation, as before, and there is no code for it */
+#ifndef M17L_HDRAW
+#if defined(CONFIG_M17LINK_HD_DATA)
+#define M17L_HDRAW CONFIG_M17LINK_HD_DATA
+#elif defined(CONFIG_M17LINK_KISS)
+#define M17L_HDRAW 0
+#else
+#define M17L_HDRAW 1
+#endif
+#endif
+
 /* extension flag bits (byte 1) */
 #define M17_TNC_ST_ON_AIR       0x01u
 #define M17_TNC_ST_TX_INHIBIT   0x02u
@@ -133,6 +145,10 @@ typedef struct {
     /* optional (NULL: GET_DEVICE answers ERR_UNKNOWN_OPCODE, as older firmware): the device status record v1
      * (GATEWAY_SESSION_V1.md 3) in a buffer the binding owns until the next call; its length, 0 if there is none */
     size_t (*device_status)(void *ctx, const uint8_t **out);
+#if M17L_HDRAW
+    /* optional (NULL: a violation): the payload of a KISS data frame on port 3 */
+    void (*hdraw)(void *ctx, const uint8_t *payload, size_t len);
+#endif
 } m17_tnc_hal_t;
 
 #define M17_TNC_QR_BUSY 0xFEu

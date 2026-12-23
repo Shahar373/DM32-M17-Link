@@ -145,7 +145,11 @@ static const char *err_text(unsigned e)
 	case M17L_AT_E_BUSY: return TR(M17AT_ERR_BUSY, "The audio is busy. Try again when the radio is idle.");
 	case M17L_AT_E_NO_SESSION: return TR(M17AT_ERR_SESSION, "Select an M17 channel first.");
 	case M17L_AT_E_NO_MIC: return TR(M17AT_ERR_MIC, "No local microphone route. Use the test signal.");
+#if CONFIG_M17LINK_HD_DATA
+	case M17L_AT_E_NO_MEMORY: return TR(M17HS_ATEST_MEMORY, "HD data reception or its self-test has the memory. Turn it off first.");
+#else
 	case M17L_AT_E_NO_MEMORY: return TR(M17AT_ERR_MEMORY, "Not enough memory for this mode.");
+#endif
 	case M17L_AT_E_CODEC: return TR(M17AT_ERR_CODEC, "The codec is not available.");
 	case M17L_AT_E_EMPTY: return TR(M17AT_ERR_EMPTY, "The recording was too short.");
 	case M17L_AT_E_TIMEOUT: return TR(M17AT_ERR_TIMEOUT, "No audio arrived. The test stopped.");

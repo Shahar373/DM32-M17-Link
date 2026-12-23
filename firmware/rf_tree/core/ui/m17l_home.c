@@ -62,7 +62,7 @@ static void gather(const radio_view_t *v, home_info_t *h)
 	memset(h, 0, sizeof *h);
 	h->mode = v->ch.mode == RADIO_MODE_M17 ? "M17" : v->ch.mode == RADIO_MODE_DMR ? "DMR" :
 		  v->ch.mode == RADIO_MODE_P25 ? "P25" : v->ch.mode == RADIO_MODE_NXDN ? "NXDN" : v->am ? "AM" : "FM";
-	h->rx_only = CONFIG_M17LINK_RX_ONLY;
+	h->rx_only = M17LINK_RF_OFF;
 	h->unread = -1;
 #if CONFIG_M17LINK_KISS
 	ui_m17link_t l;

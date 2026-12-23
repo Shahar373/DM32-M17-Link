@@ -191,3 +191,13 @@ add_test(NAME m17l_geo_unit COMMAND test_m17l_geo)
 add_executable(test_m17link_libc test_m17link_libc.c ${PROJECT_SOURCE_DIR}/firmware/rf_tree/core/m17link/m17link_libc.c)
 target_compile_definitions(test_m17link_libc PRIVATE M17LINK_LIBC_HOST_TEST)
 add_test(NAME m17link_libc_unit COMMAND test_m17link_libc)
+# FP3 HD laboratory (docs/fp3/HD_LAB.md): KISS port 3 in the firmware's host port, and HD DATA objects in the messenger
+add_executable(test_m17link_hdraw test_m17link_hdraw.c ${PROJECT_SOURCE_DIR}/firmware/host_interface/m17link_port.c
+  ${PROJECT_SOURCE_DIR}/firmware/host_interface/m17_tnc.c)
+target_include_directories(test_m17link_hdraw PRIVATE ${PROJECT_SOURCE_DIR}/firmware/host_interface)
+target_link_libraries(test_m17link_hdraw PRIVATE m17link_kiss)
+add_test(NAME m17link_hdraw_unit COMMAND test_m17link_hdraw)
+add_executable(test_m17l_apps_hd test_m17l_apps_hd.c ${M17L_APPS_SRC_LIB} ${M17L_APPS}/m17l_posrep.c ${M17L_RC23_SRC})
+target_include_directories(test_m17l_apps_hd PRIVATE ${M17L_APPS})
+target_compile_definitions(test_m17l_apps_hd PRIVATE M17L_HD=1 M17L_RC21=1 M17L_RC23=1 M17L_D1=1 M17L_DT1=1 M17L_APPS_POSREP=1 M17L_RELIABLE=1)
+add_test(NAME m17l_apps_hd_unit COMMAND test_m17l_apps_hd)

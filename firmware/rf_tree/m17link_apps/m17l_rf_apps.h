@@ -22,6 +22,10 @@
 m17l_apps_t *m17l_rf_apps(void);
 // UI task, every tick
 void m17l_rf_apps_poll(void);
+#if CONFIG_M17LINK_HD_DATA
+// UI task: a received HD DATA object, checked, for this station (m17l_apps_rx_hd)
+bool m17l_rf_apps_rx_hd(uint64_t src, const uint8_t *obj, uint16_t n);
+#endif
 // Quick reply sync for the TNC (host task; m17_tnc_hal_t quick_get / quick_set, m17l_qsync.h). Volatile: a SET lasts
 // until power-off. quick_set returns 0xFE (M17_TNC_QR_BUSY) while an earlier SET waits for the UI task
 size_t m17l_rf_quick_get(const uint8_t **out);

@@ -99,6 +99,14 @@ typedef struct {
      * uses it only when it was taken during the packet. Set together with rx_rssi, the TNC offers M17L_CAP_RX_EVENT */
     bool (*rx_sample)(void *ctx, int8_t *rssi, uint8_t *basis, uint32_t *at_ms);
 #endif
+#if M17L_HDRAW
+    /* optional, all or none, host link task: raw HD frames. hdraw_feed: the payload of a port 3 data frame. hdraw_next:
+     * one whole KISS frame for the host (max is M17L_OUT_BYTES), 0: none; asked only when nothing of M17 is waiting.
+     * hdraw_stop: the host session is over. Set, the TNC offers M17L_CAP_HDRAW */
+    void (*hdraw_feed)(void *ctx, const uint8_t *payload, size_t len);
+    size_t (*hdraw_next)(void *ctx, uint8_t *out, size_t max);
+    void (*hdraw_stop)(void *ctx);
+#endif
 } m17l_ops_t;
 
 typedef struct {

@@ -10,6 +10,13 @@
 #include "m17hd_air.h"
 #include "m17hd_bench.h"
 #include "m17hd_voice.h"
+#if CONFIG_M17LINK_HD_DATA
+#include "m17hd_data.h"
+#include "m17hd_raw.h"
+#endif
+#if CONFIG_M17LINK_HD_SELF
+#include "m17hd_self.h"
+#endif
 
 static void time_line(dl_text_t *t, const char *name, const m17hd_time_t *v)
 {
@@ -53,6 +60,25 @@ void m17hd_view(dl_text_t *t)
 		(unsigned)b->enc_mean, (unsigned)b->enc_max, (unsigned)b->dec_mean, (unsigned)b->dec_max,
 		(unsigned)b->vit_mean, (unsigned)b->vit_max, b->vit_ok, (unsigned)b->bits_crc, (unsigned)b->pcm_crc,
 		(unsigned)b->stack_free);
+#endif
+#if CONFIG_M17LINK_HD_DATA
+	const m17hd_data_stats_t *d = m17hd_data_stats();
+	const m17hd_raw_stats_t *r = m17hd_raw_stats();
+
+	dl_text(t, "hdd.bursts=%u\nhdd.others=%u\nhdd.hdr_bad=%u\nhdd.frames=%u\nhdd.objects=%u,%u,%u,%u\nhdd.full=%u\n"
+		"hdd.withheld=%u\n", (unsigned)d->bursts, (unsigned)d->others, (unsigned)d->header_fail, (unsigned)d->frames,
+		(unsigned)d->delivered, (unsigned)d->repeats, (unsigned)d->damaged, (unsigned)d->refused, (unsigned)d->full,
+		(unsigned)d->withheld);
+	dl_text(t, "hdraw.on=%u\nhdraw.in=%u,%u\nhdraw.tx_refused=%u\nhdraw.out=%u\nhdraw.dropped=%u\n", r->on, (unsigned)r->in,
+		(unsigned)r->bad, (unsigned)r->refused, (unsigned)r->out, (unsigned)d->raw_dropped);
+#endif
+#if CONFIG_M17LINK_HD_SELF
+	const m17hd_self_t *s = m17hd_self();
+
+	dl_text(t, "hdt.done=%u\nhdt.pass=%u\nhdt.enc_us=%u,%u\nhdt.dec_us=%u,%u\nhdt.voice_us=%u,%u\nhdt.data_us=%u,%u\n"
+		"hdt.crc=%08x,%08x\nhdt.stack=%u\n", s->done, s->pass, (unsigned)s->enc_mean_us, (unsigned)s->enc_us,
+		(unsigned)s->dec_mean_us, (unsigned)s->dec_us, (unsigned)s->voice_mean_us, (unsigned)s->voice_us,
+		(unsigned)s->data_mean_us, (unsigned)s->data_us, (unsigned)s->bits_crc, (unsigned)s->pcm_crc, (unsigned)s->stack_free);
 #endif
 }
 #endif

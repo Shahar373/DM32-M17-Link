@@ -14,7 +14,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-typedef enum { M17L_POOL_FREE = 0, M17L_POOL_AUDIO_TEST = 1, M17L_POOL_HD_DATA = 2 } m17l_pool_owner_t;
+typedef enum { M17L_POOL_FREE = 0, M17L_POOL_AUDIO_TEST = 1, M17L_POOL_HD_DATA = 2,
+               M17L_POOL_HD_TEST = 3 } m17l_pool_owner_t;
 
 /* need: the bytes the owner will use; more than the block holds is refused. 8-byte aligned */
 void *m17l_pool_claim(m17l_pool_owner_t who, size_t need);
