@@ -19,7 +19,7 @@
 | 1 | `integration/field-preview-3`, with both firmware kinds. It does not exist yet | integration |
 | 2 | FW-01 and FW-02 confirmed closed. The firmware session says so for `f5e7ef3`; the review has not confirmed it, so `release_manifest.json` keeps them open. **A gap stays by design:** a program that never sends GET_INFO still inherits the permission for up to 30 s | firmware session, review |
 | 3 | HD LIVE over USB is in contract revision 3 and in the bidirectional image (`f87f9d1`), SIMULATION only. The DM32's data line is also its PTT line, and both directions at once were never tried on one: procedure U begins on a dummy load for that reason | firmware session, then the operator |
-| 4 | A final Gateway commit with the firmware's interface library. The gateway session says that GW-01, HD-02 and CT-02 are repaired in `fcaf8ac` (not confirmed here). **At `1847905` its `hddata/m17link_hd` is the one of `97c6836`, not of `f87f9d1`**: `release_pins.py --compatible` says NOT COMPATIBLE | gateway session |
+| 4 | The final Gateway commit. The gateway session says that GW-01, HD-02 and CT-02 are repaired in `fcaf8ac` (not confirmed here). At `2fc0afe` it carries the same `hddata/m17link_hd` as the firmware session's candidate `7c142aa` (`release_pins.py --compatible`; files compared, no test run) | gateway session |
 | 5 | Final regression results, then the owner's approval of each kind | firmware session, owner |
 | 6 | The new shared preflight and `tools/fp3/clean_build.sh` (`f87f9d1`) on the integration branch: `build_candidate.sh` needs them | integration |
 | 7 | IMBE licence decision; permission and emission decision for HD transmission; the rule for HD receipts | owner |
