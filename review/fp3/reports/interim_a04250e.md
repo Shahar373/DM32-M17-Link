@@ -12,3 +12,12 @@ one is written against the frozen candidate.
   * `m17link-fp3-full`  `60a7f89787035922ddeb091de8da7e46a187ce27c77222a0cdf5bde96ba6c1fd` (RAM 83.84%)
   * `m17link-fp3-hd-lab` `4faff7e48bd5c12ba3c5eca6dab7020ab764efe6b157735a29409a1b0a7d60f4` (RAM 82.12%)
 * Not run: the kit simulation on these images (they are not the final ones).
+
+## Frozen candidate `b5daad2` / `bf63011`, `2c76e4e` (withdrawn: the source changes once more)
+
+* `tests/fp3` did not compile with overlay 2210 (reported; fixed by the integration session). With the two-line fix in a scratch copy: 173
+  passed, 3 skipped. A second failure in `tests/host check-run`, found by the integration session, changes the overlay again.
+* `owner_build.sh` on `2c76e4e` with a local trial pin (never pushed): two equal builds (`aec85bf3…685c`, the integration session's hash),
+  packing, simulated install and rollback, unpack. It needs `source_branch`, `must_contain.bidirectional` and a `PINNED` release manifest.
+* A `BUILT` pin gives an `UNVERIFIED` kit, which makes no merged image for a real radio. Installing needs `APPROVED`: every
+  verification entry `PASS` with evidence and the owner's own approval (`docs/fp3-kit/PACKAGING.md` step 5).
