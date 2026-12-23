@@ -45,6 +45,16 @@ int m17l_prefs_port_read(uint8_t *buf, size_t cap)
 	return n < 0 ? 0 : n > (int)cap ? M17L_PREFS_LOCKED : n;
 }
 
+#if CONFIG_M17LINK_HD_TX
+// Factory reset, in the storage task: both records go. True also when there is no area of ours that could hold them
+bool m17link_prefs_forget(void)
+{
+	static const codeplug_kv_op_t gone[] = { { KEY_PREFS, CODEPLUG_KV_REMOVE, NULL }, { KEY_PREFS_OLD, CODEPLUG_KV_REMOVE, NULL } };
+
+	return codeplug_foreign() || !area_ok() || codeplug_kv_write(gone, 2);
+}
+#endif
+
 static void write_job(void *ctx)
 {
 	(void)ctx;

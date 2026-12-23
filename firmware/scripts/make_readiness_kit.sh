@@ -17,12 +17,25 @@ TC=$W/toolchain/opt/csky-elf/bin/
 OUT=${OUT_DIR:-$ROOT/build/readiness-kit}
 . "$HERE/upstream.lock"
 
+asked=$#
+want="$(echo "$RF_PR_SHA" | cut -c1-8)-dirty $(git -C "$ROOT" log -1 --format=%ct HEAD) fork Shahar373/DM32-M17-Link"
 profiles=${*:-"baseline lab-rx-only m17-voice m17-voice-packet m17-full-exp daily-no-kiss daily daily-rx-only daily-aprs daily-rx-only-novoice"}
 rm -rf "$OUT"
 mkdir -p "$OUT/images" "$OUT/docs"
 for p in $profiles; do
 	b="$SRC/build/m17link-$p"
-	[ -f "$b/rfoundry_dm32.bin" ] || { echo "skip $p: not built (run build_profiles.sh $p)" >&2; continue; }
+	if [ ! -f "$b/rfoundry_dm32.bin" ]; then
+		[ "$asked" -eq 0 ] || { echo "error: $p was asked for and is not built (run build_profiles.sh $p)" >&2; exit 1; }
+		echo "skip $p: not built (run build_profiles.sh $p)" >&2
+		continue
+	fi
+	# REVISIONS.txt below names HEAD, so the image must be HEAD's: RadioFoundry's pin, this commit's time and this repository are in the
+	# build's identity, and the pin and the repository in the image itself
+	is=$(tr -s ' ' < "$b/version" 2>/dev/null | head -1 | cut -d' ' -f1-4 || true)
+	if [ "$is" != "$want" ] || ! grep -aq "${want%% *}" "$b/rfoundry_dm32.bin" || ! grep -aq "${want##* }" "$b/rfoundry_dm32.bin"; then
+		echo "error: the image of $p was not built from this commit (its identity: ${is:-none}; wanted: $want)" >&2
+		exit 1
+	fi
 	mkdir -p "$OUT/images/$p"
 	cp "$b/rfoundry_dm32.bin" "$OUT/images/$p/"
 	[ -f "$b/rfoundry_dm32.map" ] && cp "$b/rfoundry_dm32.map" "$OUT/images/$p/"

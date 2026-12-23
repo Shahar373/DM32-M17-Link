@@ -115,6 +115,13 @@ enum {
 #endif
 /* requests that may be lost between two that arrive; further apart, or backwards: another program */
 #define M17_TNC_SEQ_LOST 8u
+/* A program that says nothing about itself is known by its silence only. A standard packet or stream needs a control request that
+ * continued the sequence this shortly before (GET_STATUS, which a sender asks for anyway), an HD burst or call a word of any kind
+ * within the longer time. After the short time only the very next number continues the sequence */
+#define M17_TNC_QUIET_MS 4000u
+#define M17_TNC_QUIET_HD_MS 12000u
+/* what became of a packet the radio took (m17_tnc_hal_t packet_state) */
+enum { M17_TNC_PKT_WAITS, M17_TNC_PKT_ON_AIR, M17_TNC_PKT_SENT, M17_TNC_PKT_CUT, M17_TNC_PKT_BUSY, M17_TNC_PKT_REFUSED };
 /* The raw frame port of the FP3 laboratory (docs/hd-data/RAW_FRAME_INTERFACE.md): KISS data frames on port 3, handed on
  * unread. Off: port 3 is a protocol violation, as before, and there is no code for it */
 #ifndef M17L_HDRAW
@@ -167,6 +174,8 @@ typedef struct {
 #if M17L_TX_WITHDRAW
     /* optional: the radio drops what the host handed over and has not left yet. True: a packet was still there */
     bool (*tx_withdraw)(void *ctx);
+    /* optional: M17_TNC_PKT_* of the last packet tx_packet took. Without it a packet counts as sent when it is handed over */
+    uint8_t (*packet_state)(void *ctx);
 #endif
 } m17_tnc_hal_t;
 
@@ -224,6 +233,9 @@ typedef struct {
 #endif
 #if M17L_TX_WITHDRAW
     uint8_t ctl_seq;           /* of the last control request */
+    uint32_t seen_ms;          /* the program that was given the permission was last known to be there */
+    uint8_t open_id;           /* the packet_id whose end the radio has not told yet */
+    bool pkt_open, pkt_aired;
 #endif
 } m17_tnc_t;
 
@@ -236,6 +248,10 @@ void m17_tnc_poll(m17_tnc_t *t);
 void m17_tnc_set_station(m17_tnc_t *t, uint64_t own_src, uint8_t can);
 /* operator or UI: immediate disarm (also on channel change, menu exit, low battery...) */
 void m17_tnc_disarm(m17_tnc_t *t);
+#if M17L_TX_WITHDRAW
+/* the program that has the permission gave a sign within the last ms */
+bool m17_tnc_present(const m17_tnc_t *t, uint32_t ms);
+#endif
 /* What the ABORT opcode does, for a cancel on the radio itself: stops a stream under way, or the radio's drain of one
  * after its EOS frame (result ABORTED). TX stays armed */
 void m17_tnc_abort(m17_tnc_t *t);

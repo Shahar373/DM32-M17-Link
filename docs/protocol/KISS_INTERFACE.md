@@ -311,10 +311,16 @@ The research images `m17link-fp3-hd-lab` (receive only) and `m17link-fp3-full` a
 the bits are agreed outside this project. Bit 17 says that bursts can be sent; they need the same arming as ports 1 and 2.
 Rules: [HOST_CONTRACT](../fp3/HOST_CONTRACT.md). Format: [RAW_FRAME_INTERFACE](../hd-data/RAW_FRAME_INTERFACE.md).
 
-### 2.9 Who holds the permission (FP3 full, host contract revision 3)
+### 2.9 Who holds the permission (FP3 full, host contract revision 4)
 
 Count the request number over all control requests, and send GET_INFO first after opening the port. A GET_INFO whose number is not
 1 to 8 above the last request's comes from a new program: the radio takes the computer's TX permission away and drops what waits. Earlier firmware keeps the permission until 30 s of silence.
+
+The permission also needs signs of life: a packet or the start of a stream is taken only within **4 s** of the last control request that continued the sequence. After a longer pause send one with the
+very next number first (GET_STATUS, PING). Otherwise the radio refuses with "not armed" and disarms. On opening the port send TX_DISARM, then GET_INFO.
+
+A packet counts in `tx_bursts` when it goes on air, not when it is queued. `packet_result` for the same `packet_id` goes from 8 (queued) to 1 (sent), 7 (ended on air), 3 (taken back) or 6 (never went on air;
+`packet_refusal` says why, 3 = the channel stayed busy; also counted in `tx_refused`). Earlier firmware counts at once and leaves the result at 8.
 
 ABORT, disarm and a role change also take back a packet that waits in the radio for a free channel. Its result reads "aborted".
 

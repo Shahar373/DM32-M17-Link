@@ -15,13 +15,13 @@ message with a wrong CRC is dropped and counted. The laboratory image says so wi
 | Op | Direction | Body |
 |---|---|---|
 | 01 HELLO | → radio | version |
-| 81 HELLO_REPLY | ← | version, flags (1 simulated, 2 can transmit, 4 armed), most frames per burst (90), soft bits (4) |
+| 81 HELLO_REPLY | ← | version, flags (1 simulated, 2 can transmit, 4 armed, 8 STATUS_GET, 16 RX_ENABLE 2), most frames per burst (90), soft bits (4) |
 | 02 TX_BEGIN | → | burst id u16, frames u8, CRC-32 over all frame bytes, valid for ms u16 |
 | 03 TX_DATA | → | burst id, first index u8, then n × (kind u8, 46 coded bytes), n ≤ 20 |
 | 04 TX_COMMIT | → | burst id |
 | 05 TX_ABORT | → | burst id |
 | 90 TX_STATE | ← | burst id, state, reason, radio ms u32 |
-| 06 RX_ENABLE | → | 0 or 1 |
+| 06 RX_ENABLE | → | 0 off, 1 hand over received frames, 2 the same **and this computer answers HD DATA** (only with flag 16; an older radio drops the message as damaged) |
 | 91 RX_FRAME | ← | reception id u16, sequence u8, kind u8, radio ms u32, quality u8, 184 bytes soft values |
 | 92 RX_END | ← | reception id, frames u8, radio ms u32 |
 

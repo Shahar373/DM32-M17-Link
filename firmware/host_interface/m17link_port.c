@@ -222,6 +222,11 @@ static bool hal_confirmed(void *ctx)
 static void hal_hdraw(void *ctx, const uint8_t *payload, size_t len)
 {
     m17l_port_t *p = ctx;
+#if M17L_TX_WITHDRAW
+    /* HDRAW has no numbers: its messages keep a permission alive, and never bring one back (M17_TNC_QUIET_HD_MS) */
+    if (m17_tnc_present(&p->tnc, M17_TNC_QUIET_HD_MS)) p->tnc.seen_ms = now(p);
+    else if (len && (payload[0] == M17L_HDRAW_BEGIN || payload[0] == M17L_HDRAW_VOICE)) m17_tnc_disarm(&p->tnc);
+#endif
     p->ops.hdraw_feed(p->ops.ctx, payload, len);
 }
 #endif
@@ -231,6 +236,12 @@ static bool hal_withdraw(void *ctx)
 {
     m17l_port_t *p = ctx;
     return p->ops.withdraw(p->ops.ctx);
+}
+
+static uint8_t hal_packet_state(void *ctx)
+{
+    m17l_port_t *p = ctx;
+    return p->ops.packet_state(p->ops.ctx);
 }
 #endif
 
@@ -285,6 +296,7 @@ void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_
 #endif
 #if M17L_TX_WITHDRAW
     if (ops->withdraw) hal.tx_withdraw = hal_withdraw;
+    if (ops->packet_state) hal.packet_state = hal_packet_state;
 #endif
 #if defined(M17L_RELIABLE) && M17L_RELIABLE   /* CONFIG_M17LINK_RELIABLE: other images never claim the bit */
     c.capabilities |= M17L_CAP_RELIABLE;
@@ -494,6 +506,9 @@ void m17l_port_feed(m17l_port_t *p, const uint8_t *buf, size_t len)
     if (p->tnc.c.frames_in != p->last_frames_in) {
         p->last_frames_in = p->tnc.c.frames_in;
         p->last_host_ms = now(p);
+#if M17L_TX_WITHDRAW
+        p->own_ms = p->last_host_ms;
+#endif
         p->session = true;
 #if M17L_RX_HOLD
         p->held = false;
@@ -663,6 +678,20 @@ static bool hold_rx(const m17l_port_t *p, uint32_t t)
 }
 #endif
 
+#if M17L_TX_WITHDRAW
+static bool host_must_wait(m17l_port_t *p)
+{
+#if M17L_HDRAW_HOLD
+    if (p->ops.hdraw_held && p->ops.hdraw_held(p->ops.ctx)) return true;
+#endif
+#if M17L_RX_HOLD
+    return p->rx_call && (uint32_t)(now(p) - p->rx_seen_ms) <= M17L_HOLD_GAP_MS;
+#else
+    return false;
+#endif
+}
+#endif
+
 void m17l_port_poll(m17l_port_t *p)
 {
     uint32_t t = now(p);
@@ -676,6 +705,13 @@ void m17l_port_poll(m17l_port_t *p)
         m17_tnc_set_station(&p->tnc, own, can);
     }
     m17_tnc_poll(&p->tnc);
+#if M17L_TX_WITHDRAW
+    /* the computer keeps silent while the radio hands a call over: that silence says nothing about it */
+    if (host_must_wait(p)) {
+        if (m17_tnc_present(&p->tnc, M17_TNC_QUIET_HD_MS)) p->tnc.seen_ms = t;
+        p->own_ms = t;
+    }
+#endif
     p->confirm_request = p->tnc.arm_pending;
     if (!p->confirm_request) p->confirmed = false;
     if (p->session && (uint32_t)(t - p->last_host_ms) > M17L_SESSION_MS) {
@@ -728,4 +764,10 @@ void m17l_port_abort(m17l_port_t *p) { m17_tnc_abort(&p->tnc); }
 bool m17l_port_armed(const m17l_port_t *p) { return p->tnc.armed; }
 #if M17L_GW_META
 uint8_t m17l_port_host_role(const m17l_port_t *p) { return p->session ? p->tnc.host_role : M17L_ROLE_NONE; }
+#if M17L_TX_WITHDRAW
+bool m17l_port_host_acks(const m17l_port_t *p)
+{
+    return m17l_port_host_role(p) == M17L_ROLE_GATEWAY && (uint32_t)(p->ops.now_ms(p->ops.ctx) - p->own_ms) <= M17L_OWNER_MS;
+}
+#endif
 #endif

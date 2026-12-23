@@ -34,7 +34,7 @@ def firmware_files():
 def test_only_fp3_knows_hd_data():
     """Where HD DATA is in the radio's C code, is a closed list; everything outside is as before."""
     for f, t in firmware_files():
-        if re.search(r"hdmin|HD_RAW|HDRAW|m17link_hd|HD_DATA", t):
+        if re.search(r"hdmin|HD_RAW|(?<!WIT)HDRAW|m17link_hd|HD_DATA", t):
             names = OURS.get(str(f.parent), set())
             assert names is None or f.name in names, f
 

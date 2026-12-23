@@ -350,7 +350,7 @@ index c5182c2..dbeff8e 100644
  bool radio_get_m17_msg_tx_result(radio_m17_msg_tx_result_t *out);
  bool radio_get_m17_msg_tx_result_of(uint64_t serial, radio_m17_msg_tx_result_t *out);	// radio_m17_msg_tx.h
 diff --git a/core/radio/radio_m17.c b/core/radio/radio_m17.c
-index 24f98bd..a96a87c 100644
+index 24f98bd..e08dba1 100644
 --- a/core/radio/radio_m17.c
 +++ b/core/radio/radio_m17.c
 @@ -33,6 +33,10 @@
@@ -446,6 +446,7 @@ index 24f98bd..a96a87c 100644
 +void radio_m17_hd_ptt_set(bool on) { hd_ptt = on && hd_want != RADIO_M17_HD_OFF; }
 +bool radio_m17_hd_ptt(void) { return hd_ptt; }
 +void radio_m17_hd_tx_cancel(uint64_t serial) { hd_cancel = (uint32_t)serial; }
++void radio_m17_hd_tx_keyed(uint64_t serial) { hd_started = (uint32_t)serial; }
 +bool radio_m17_hd_tx_started(uint64_t serial) { return hd_started == (uint32_t)serial; }
 +bool radio_m17_hd_tx_cancelled(uint64_t serial) { return hd_cancel != 0 && hd_cancel == (uint32_t)serial; }
 +
@@ -487,7 +488,6 @@ index 24f98bd..a96a87c 100644
 +			return false;
 +		m17hd_tx_burst(frames, headers, (uint8_t)n);
 +	}
-+	hd_started = (uint32_t)r->serial;
 +	b->tx.cfg.hd = true;
 +	b->tx.cfg.tx_kind = M17_TX_PACKET;	// a burst is ended, failed and reported as a packet is
 +	if (!m17_engine_tx_start(&b->tx, 0, NULL, 0)) {
@@ -571,10 +571,10 @@ index 24f98bd..a96a87c 100644
  	}
  }
 diff --git a/core/radio/radio_m17.h b/core/radio/radio_m17.h
-index ae94aad..7b52aef 100644
+index ae94aad..38e3a2a 100644
 --- a/core/radio/radio_m17.h
 +++ b/core/radio/radio_m17.h
-@@ -148,6 +148,19 @@ typedef struct {
+@@ -148,6 +148,20 @@ typedef struct {
  void radio_m17_hd_set(uint8_t mode);	// any task: taken when nothing is being received
  void radio_m17_hd_get(radio_m17_hd_t *out);
  bool radio_m17_hd_due(void);		// radio task, every tick: the session has to start over
@@ -589,7 +589,8 @@ index ae94aad..7b52aef 100644
 +// Any task: the burst or packet with this serial is not sent, or ends at once (a burst: at its next frame). Its result still comes
 +void radio_m17_hd_tx_cancel(uint64_t serial);
 +bool radio_m17_hd_tx_cancelled(uint64_t serial);
-+bool radio_m17_hd_tx_started(uint64_t serial);		// any task: this burst was handed to the transmitter
++bool radio_m17_hd_tx_started(uint64_t serial);		// any task: this request (a packet's too) was handed to the transmitter
++void radio_m17_hd_tx_keyed(uint64_t serial);		// radio core: it is now
 +#endif
  #endif
  // Why the last prepare refused: 0, or 1 when a voice or packet transmission has no callsign. Anything else stays 0
@@ -715,7 +716,7 @@ index a653509..a2179b1 100644
  // Pointer remains valid until completion. Owner must copy payload before completing.
  const radio_m17_msg_tx_request_t *radio_m17_msg_tx_consume(radio_m17_msg_tx_t *store, uint64_t serial);
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index 8d78e96..9d05599 100644
+index 8d78e96..007088f 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
 @@ -123,6 +123,18 @@ enum { M17_MSG_IDLE, M17_MSG_WAIT, M17_MSG_READY, M17_MSG_SENDING };
@@ -803,7 +804,18 @@ index 8d78e96..9d05599 100644
  		radio_m17_stream_tx_prepare(request->destination, request->stream_data) :
  		request->type == 0x05 ?
  		radio_m17_packet_tx_prepare(request->destination, (const uint8_t *)request->text,
-@@ -7934,8 +7973,12 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
+@@ -7702,6 +7741,10 @@ static void __attribute__((noinline)) m17_msg_tick(radio_sm_t *sm, uint32_t now_
+ 			fm_tx_end(sm, true, now_ms);
+ 		}
+ 	}
++#if CONFIG_M17LINK_HD_TX
++	else
++		radio_m17_hd_tx_keyed(request->serial);
++#endif
+ }
+ #endif
+ 
+@@ -7934,8 +7977,12 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
  		return;
  	}
  	if (sm->m17_msg.phase != M17_MSG_IDLE)
@@ -816,6 +828,23 @@ index 8d78e96..9d05599 100644
  #if CONFIG_DMR_TRUNK
  	if (sm->t3_fb == 2) {
  		t3_to_fallback(sm, now_ms);	// looking for the TSCC from the fallback channel: PTT talks on the fallback
+@@ -9152,6 +9199,16 @@ static void use_settings(radio_sm_t *sm, const radio_settings_t *s, uint32_t now
+ #endif
+ 	clamp_settings(&sm->set);
+ 	apply_tot(sm);
++#if CONFIG_M17LINK_HD_TX
++	// Switched on with the PTT held: that call ends too, as if the PTT were released. The next press is refused
++	if (sm->set.tx_inhibit && sm->ptt) {
++#if CONFIG_VOX
++		sm->vox_keyed = false;
++		sm->view.vox_keyed = false;
++#endif
++		ptt_release(sm, false, now_ms);
++	}
++#endif
+ #if CONFIG_DMR_ROAMING
+ 	roam_cfg_t rc;
+ 	roam_cfg_of(&sm->set, &rc);
 diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
 index 5b05692..7d30017 100644
 --- a/core/radio/radio_task.c
@@ -874,6 +903,226 @@ index 5b05692..7d30017 100644
  uint64_t radio_req_m17_msg_send_display(uint32_t generation, uint64_t destination, const char *text)
  {
  	if (requests == NULL)
+diff --git a/core/storage/storage.c b/core/storage/storage.c
+index e40b9fe..9a1a4a5 100644
+--- a/core/storage/storage.c
++++ b/core/storage/storage.c
+@@ -26,6 +26,16 @@
+ #define P_DATA		24u
+ #define P_MAX		(STORAGE_SECTOR - P_DATA)
+ #define CHUNK		256u
++// Every sector is checked against the flash it came from, never against the RAM it went through, and nothing is written over an
++// unfinished journal entry (DM32-M17-Link: docs/fp3/RISKS.md). In a firmware image only with CONFIG_M17LINK_HD_TX, so that the
++// others stay as they were; host builds have it
++#ifndef STORAGE_CHECKED
++#if CONFIG_M17LINK_HD_TX || !defined(__csky__)
++#define STORAGE_CHECKED	1
++#else
++#define STORAGE_CHECKED	0
++#endif
++#endif
+ 
+ static bool ready;			// usable flash (the region may still be foreign)
+ static storage_region_t region;
+@@ -136,6 +146,7 @@ static bool same(uint32_t addr, const uint8_t *data, uint32_t len)
+ 	return true;
+ }
+ 
++#if !STORAGE_CHECKED
+ // Erase dst and copy the sector at src into it, a chunk at a time
+ static bool copy_sector(uint32_t dst, uint32_t src)
+ {
+@@ -151,6 +162,7 @@ static bool copy_sector(uint32_t dst, uint32_t src)
+ 	}
+ 	return true;
+ }
++#endif
+ 
+ static bool target_ok(const hal_flash_map_t *m, uint32_t target)
+ {
+@@ -171,6 +183,123 @@ static uint32_t patch_len(const hal_flash_map_t *m, const uint8_t *h)
+ 	return P_DATA + len;
+ }
+ 
++#if STORAGE_CHECKED
++#define HALF	(CHUNK / 2u)
++// HALF bytes of the sector at src, from at on, with n bytes at off replaced by those at from
++static bool patched_read(uint32_t src, uint32_t at, uint8_t *c, uint32_t off, uint32_t n, uint32_t from)
++{
++	uint32_t lo = off > at ? off : at, hi = off + n < at + HALF ? off + n : at + HALF;
++	return rd(src + at, c, HALF) && (lo >= hi || rd(from + lo - off, c + (lo - at), hi - lo));
++}
++
++// Whether dst holds that already. Bytes against bytes, not two CRCs: areas that carry a CRC of their own (the settings
++// area) all have the same one
++static bool patched_same(uint32_t dst, uint32_t src, uint32_t off, uint32_t n, uint32_t from)
++{
++	uint8_t c[HALF], d[HALF];
++
++	for (uint32_t at = 0; at < STORAGE_SECTOR; at += HALF) {
++		if (!patched_read(src, at, c, off, n, from) || !rd(dst + at, d, HALF) || memcmp(c, d, HALF) != 0) {
++			return false;
++		}
++	}
++	return true;
++}
++
++// Copy the sector at src over dst that way, a piece at a time, and check it against the flash it came from. No sector buffer:
++// a change of that RAM would be written and found good
++static bool patched_copy(uint32_t dst, uint32_t src, uint32_t off, uint32_t n, uint32_t from)
++{
++	uint8_t c[HALF];
++
++	if (patched_same(dst, src, off, n, from)) {
++		return true;
++	}
++	if (!er(dst)) {
++		return false;
++	}
++	for (uint32_t at = 0; at < STORAGE_SECTOR; at += HALF) {
++		if (!patched_read(src, at, c, off, n, from) || !wr(dst + at, c, HALF)) {
++			return false;
++		}
++	}
++	return patched_same(dst, src, off, n, from);
++}
++
++// Sector k (0, 1) of the patch transaction in J0, at its address and length: staged into J1 unless it was (the
++// sector is still intact then), then rewritten from J1
++static bool patch_sector(const hal_flash_map_t *m, uint32_t addr, uint32_t len, unsigned k)
++{
++	static const uint8_t zero = 0;
++	uint32_t j0 = m->journal_addr, j1 = j0 + STORAGE_SECTOR;
++	uint32_t base = (addr & ~(STORAGE_SECTOR - 1u)) + k * STORAGE_SECTOR;
++	uint32_t lo = addr > base ? addr : base;
++	uint32_t hi = addr + len < base + STORAGE_SECTOR ? addr + len : base + STORAGE_SECTOR;
++	uint8_t mk[2];
++
++	if (!target_ok(m, base) || !rd(j0 + P_MARK + 2u * k, mk, 2)) {
++		return false;
++	}
++	if (mk[1] == 0) {
++		return true;
++	}
++	if (mk[0] != 0 && (!patched_copy(j1, base, lo - base, hi - lo, j0 + P_DATA + (lo - addr)) ||
++			   !wr(j0 + P_MARK + 2u * k, &zero, 1))) {
++		return false;
++	}
++	if (!patched_copy(base, j1, 0, 0, j1)) {
++		return false;
++	}
++	stats.sector_writes++;
++	return wr(j0 + P_MARK + 2u * k + 1u, &zero, 1);
++}
++
++// Every sector of the patch transaction in J0, then the all done mark
++static bool patch_finish(const hal_flash_map_t *m, uint32_t addr, uint32_t len)
++{
++	static const uint8_t zero = 0;
++	bool two = (addr & (STORAGE_SECTOR - 1u)) + len > STORAGE_SECTOR;
++	return patch_sector(m, addr, len, 0) && (!two || patch_sector(m, addr, len, 1)) &&
++	       wr(m->journal_addr + P_ALL, &zero, 1);
++}
++
++// A pending journal entry: finish it. False: one is there and could not be finished, so the journal must be left as it is
++static bool replay(void)
++{
++	const hal_flash_map_t *m = storage_map();
++	uint32_t j1 = m->journal_addr + STORAGE_SECTOR, crc;
++	uint8_t h[P_DATA];
++
++	if (!rd(m->journal_addr, h, sizeof(h))) {
++		return false;
++	}
++	if (get32(&h[0]) == P_MAGIC) {
++		if (h[P_ALL] != 0xFF || patch_len(m, h) == 0) {
++			return true;
++		}
++		if (!patch_finish(m, get32(&h[4]), get32(&h[8]))) {
++			return false;
++		}
++		stats.replays++;
++		return true;
++	}
++	if (get32(&h[0]) != J_MAGIC || h[J_DONE] != 0xFF ||
++	    get32(&h[12]) != storage_crc32(0, h, 12) || !target_ok(m, get32(&h[4]))) {
++		return true;
++	}
++	if (!flash_crc(j1, STORAGE_SECTOR, 0, &crc)) {
++		return false;
++	}
++	if (crc == get32(&h[8])) {
++		if (!patched_copy(get32(&h[4]), j1, 0, 0, j1)) {
++			return false;		// try again at the next write, or boot
++		}
++		stats.replays++;
++	}
++	uint8_t done = 0;
++	return wr(m->journal_addr + J_DONE, &done, 1);
++}
++#else
+ // Sector k (0, 1) of the patch transaction in J0, at its address and length: staged into J1 unless it was (the
+ // sector is still intact then), then rewritten from J1. b: a sector buffer
+ static bool patch_sector(const hal_flash_map_t *m, uint32_t addr, uint32_t len, unsigned k, uint8_t *b)
+@@ -246,6 +375,7 @@ static void replay(void)
+ 	uint8_t done = 0;
+ 	wr(m->journal_addr + J_DONE, &done, 1);
+ }
++#endif
+ 
+ storage_slot_t storage_slot_check(const uint8_t r[STORAGE_SLOT_SIZE])
+ {
+@@ -500,6 +630,12 @@ bool storage_sector_write(uint32_t addr, const uint8_t *data)
+ 	}
+ 	uint32_t crc = storage_crc32(0, data, STORAGE_SECTOR);
+ 	uint32_t j1 = m->journal_addr + STORAGE_SECTOR;
++#if STORAGE_CHECKED
++	if (!replay()) {
++		storage_unlock();
++		return false;
++	}
++#endif
+ 	uint8_t h[J_HDR_LEN];
+ 	put32(&h[0], J_MAGIC);
+ 	put32(&h[4], addr);
+@@ -509,7 +645,11 @@ bool storage_sector_write(uint32_t addr, const uint8_t *data)
+ 	uint8_t done = 0;
+ 	if (er(j1) && wr(j1, data, STORAGE_SECTOR) && flash_crc(j1, STORAGE_SECTOR, 0, &check) && check == crc &&
+ 	    er(m->journal_addr) && wr(m->journal_addr, h, sizeof(h)) &&
++#if STORAGE_CHECKED
++	    patched_copy(addr, j1, 0, 0, j1) &&
++#else
+ 	    er(addr) && wr(addr, data, STORAGE_SECTOR) && same(addr, data, STORAGE_SECTOR) &&
++#endif
+ 	    wr(m->journal_addr + J_DONE, &done, 1)) {
+ 		stats.sector_writes++;
+ 		ok = true;
+@@ -568,6 +708,17 @@ bool storage_write(uint32_t addr, const void *buf, uint32_t len)
+ 		if (same(addr, p, len)) {
+ 			stats.sector_skips++;
+ 		} else {
++#if STORAGE_CHECKED
++			uint8_t h[P_DATA];
++			memset(h, 0xFF, sizeof(h));
++			put32(&h[0], P_MAGIC);
++			put32(&h[4], addr);
++			put32(&h[8], len);
++			put32(&h[12], storage_crc32(storage_crc32(0, h, 12), p, len));
++			// The header last: until it is whole there is no entry, and its CRC covers the data as the caller has it
++			ok = replay() && er(m->journal_addr) && wr(m->journal_addr + P_DATA, p, len) &&
++			     wr(m->journal_addr, h, sizeof(h)) && patch_len(m, h) != 0 && patch_finish(m, addr, len);
++#else
+ 			memset(b, 0xFF, P_DATA);
+ 			put32(&b[0], P_MAGIC);
+ 			put32(&b[4], addr);
+@@ -576,6 +727,7 @@ bool storage_write(uint32_t addr, const void *buf, uint32_t len)
+ 			memcpy(b + P_DATA, p, len);
+ 			ok = er(m->journal_addr) && wr(m->journal_addr, b, P_DATA + len) &&
+ 			     same(m->journal_addr, b, P_DATA + len) && patch_finish(m, addr, len, b);
++#endif
+ 		}
+ 		len = 0;
+ 	}
 diff --git a/core/ui/lang/he.po b/core/ui/lang/he.po
 index 293f931..7116816 100644
 --- a/core/ui/lang/he.po
@@ -1154,11 +1403,55 @@ index b068b4c..61987d3 100644
  #if CONFIG_M17LINK_DEVDIAG
  	SCR_M17L_DEVDIAG,		// Device info: the device diagnostics snapshot, read only (overlay 1400)
  #endif
+diff --git a/core/ui/ui_svc_storage.c b/core/ui/ui_svc_storage.c
+index 84d815a..4135631 100644
+--- a/core/ui/ui_svc_storage.c
++++ b/core/ui/ui_svc_storage.c
+@@ -1544,6 +1544,9 @@ bool ui_svc_save_talk_target(uint32_t id, bool private_call)
+ // or nothing (storage_native_erase leaves another firmware's data alone), then a restart so every task starts from
+ // the defaults. Never the open-firmware codeplug, the calibration, or the settings ring and journal as raw flash (the
+ // defaults go in as a new record, through the foreign region guard)
++#if CONFIG_M17LINK_HD_TX
++bool m17link_prefs_forget(void);	// m17link/m17link_prefs_kv.c
++#endif
+ static void factory_reset_job(void *ctx)
+ {
+ 	(void)ctx;
+@@ -1555,6 +1558,11 @@ static void factory_reset_job(void *ctx)
+ 	bool saved = settings_flush();
+ 	// A detour's hold saves nothing (settings_flush false): no erase then, never half a reset
+ 	storage_native_t n = settings_held() ? STORAGE_NATIVE_FAILED : storage_native_erase();
++#if CONFIG_M17LINK_HD_TX
++	// DM32-M17-Link: the Gateway, the reporting settings and the role are kept with the codeplug's settings, not in the ring
++	if (saved && !settings_held() && !m17link_prefs_forget())
++		saved = false;
++#endif
+ 	if (!saved && storage_ready()) {
+ 		save_failed(TRN(STORE_ERR_RESET_SETTINGS, "Reset: the settings couldn't be saved"));
+ 		return;
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index ff142a8..885dfe5 100644
+index ff142a8..8d61abf 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -3442,6 +3442,49 @@ run-m17l-fp3hd: uiSimFp3Hd uiSimFp3HdHe
+@@ -2556,6 +2556,17 @@ run-prefskv: m17lPrefsKvTest
+ 	./m17lPrefsKvTest
+ .PHONY: run-prefskv
+ 
++# FP3: the review's storage findings (ST-01, ST-02, ST-03)
++TESTS   += storageGuardTest
++
++storageGuardTest: storageGuardTest.c $(M17LPREFSKV) $(wildcard $(CORE)/codeplug/*.h $(CORE)/storage/*.h sim/sim_flash.h)
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -I$(ROOT)/m17link_apps -DCONFIG_M17LINK_HD_TX=1 -DCONFIG_M17LINK_FP21=1 -DCONFIG_M17LINK_RC23=1 -DCONFIG_M17LINK_APPS=1 -DCONFIG_M17LINK_POSREP=1 -DCONFIG_M17LINK_MENU=1 -DCONFIG_M17LINK=1 $(STORAGE_OLD) -o $@ storageGuardTest.c $(M17LPREFSKV)
++
++run: run-storageguard
++run-storageguard: storageGuardTest
++	./storageGuardTest
++.PHONY: run-storageguard
++
+ # Zone sharing's codeplug side: import (band limits, receive only, contacts by ID, update, undo; new zones through the
+ # zone write layer) and export
+ ZIMPORT := $(CORE)/codeplug/zone_import.c $(CORE)/codeplug/codeplug_talk.c $(CORE)/dmr/zoneShare.c $(ZEDIT)
+@@ -3442,6 +3453,49 @@ run-m17l-fp3hd: uiSimFp3Hd uiSimFp3HdHe
  	./uiSimFp3HdHe --geom 240x320 --map D --out out/fp3hd/he_text_hebrew.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 hdtext:4X1ABC,שלום_נפגשים_ב-18:30 ok 2 ok" > out/fp3hd/last.txt || { cat out/fp3hd/last.txt; exit 1; }
  	@echo "m17l-fp3hd: 15 checked English scenes and 6 Hebrew renders, all expectations met"
  .PHONY: run-m17l-fp3hd
@@ -1302,6 +1595,178 @@ index dcf1dab..8a97b3e 100644
  	if (strcmp(t, "hdself") == 0) {
  		if (strcmp(arg, "call") == 0) hd_start = M17HS_BUSY;
  		else if (strcmp(arg, "memory") == 0) hd_start = M17HS_MEMORY;
+diff --git a/tests/host/storageGuardTest.c b/tests/host/storageGuardTest.c
+new file mode 100644
+index 0000000..662c26f
+--- /dev/null
++++ b/tests/host/storageGuardTest.c
+@@ -0,0 +1,166 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The DM32-M17-Link Authors
++// The FP3 review's storage findings (DM32-M17-Link, review/fp3/reports/storage.md) on a simulated NOR flash:
++// ST-01 a write after one that failed with the power on, ST-02 a sector buffer that something else changes, ST-03 a factory
++// reset and the kept preferences. With STORAGE_CHECKED=0 (the code of the older images) ST-01 and ST-02 fail here. HOST
++#include <stdio.h>
++#include <string.h>
++#include "codeplug/codeplug.h"
++#include "codeplug/codeplug_kv.h"
++#include "m17link/m17link_prefs.h"
++#include "settings/settings.h"
++#include "storage/storage.h"
++#include "sim/sim_flash.h"
++
++static int failures, checks;
++#define CHECK(cond) do { checks++; if (!(cond)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); failures++; } } while (0)
++
++void storage_lock(void) {}
++void storage_unlock(void) {}
++void storage_quick_lock(void) {}
++void storage_quick_unlock(void) {}
++bool m17link_prefs_forget(void);
++
++static const hal_flash_map_t map = {
++	.settings_addr = 0x11000u, .settings_size = 0x8000u, .journal_addr = 0x19000u,
++	.openfw_eeprom = 0x000000u, .openfw_flash = 0x020000u, .openfw_end = 0x200000u,
++	.calibration_addr = 0x10000u, .calibration_size = 0x200u,
++};
++static band_t bands[] = { { 136000000, 174000000, true }, { 400000000, 480000000, true } };
++
++// The simulated flash, with one erase that fails half way and a byte of the sector buffer that changes at an erase
++static uint32_t bad_erase, flip_at_erase;
++static unsigned flips;
++static uint8_t *sector_buf;
++static bool erase(uint32_t a)
++{
++	if (a == bad_erase) {
++		bad_erase = 1;
++		memset(sim_flash_data + a, 0xFF, SIM_FLASH_SECTOR / 2);
++		return false;
++	}
++	if (a == flip_at_erase) {
++		flip_at_erase = 1;
++		sector_buf[2048] ^= 0x10;
++		flips++;
++	}
++	return sim_flash.erase(a);
++}
++static bool rd(uint32_t a, void *b, uint32_t n) { return sim_flash.read(a, b, n); }
++static bool wr(uint32_t a, const void *b, uint32_t n) { return sim_flash.write(a, b, n); }
++static hal_flash_t flash;
++const board_t board = { .name = "test", .bands = bands, .band_count = 2, .power_count = 9, .flash = &flash };
++
++static void boot(void)
++{
++	sim_flash_power_on();
++	flash = sim_flash;
++	flash.read = rd;
++	flash.write = wr;
++	flash.erase = erase;
++	bad_erase = flip_at_erase = 1;		// no sector starts there
++	CHECK(storage_init());
++	settings_init();
++	codeplug_init();
++}
++
++#define DATA	0x100000u			// a sector of the codeplug's flash image that nothing else here uses
++#define OTHER	0x101000u
++static uint8_t was[SIM_FLASH_SECTOR], now[SIM_FLASH_SECTOR], other[SIM_FLASH_SECTOR];
++
++static void fresh(void)
++{
++	sim_flash_create(0x200000u, &map);
++	boot();
++	sector_buf = storage_buffer_acquire();
++	storage_buffer_release();
++	for (unsigned i = 0; i < sizeof was; i++) {
++		was[i] = (uint8_t)(i * 7u + (i >> 8));
++		other[i] = (uint8_t)(i * 5u + 1u);
++	}
++	CHECK(storage_write(DATA, was, 2000) && storage_write(DATA + 2000, was + 2000, sizeof was - 2000));
++	CHECK(storage_sector_write(OTHER, other));
++}
++
++static bool holds(uint32_t a, const uint8_t *d) { return memcmp(sim_flash_data + a, d, SIM_FLASH_SECTOR) == 0; }
++
++int main(void)
++{
++	// ST-01: the erase of a sector fails, the radio stays on, and then something else is written. Nothing of the first sector is
++	// lost, whichever write comes next and wherever the power is cut in it
++	for (unsigned kind = 0; kind < 4; kind++) {
++		uint32_t cost = 0;
++		for (uint32_t cut = 0; cut <= cost + 1; cut += cut < 80 || cost - cut < 80 ? 1u : 131u) {
++			fresh();
++			memcpy(now, was, sizeof now);
++			memset(now + 100, 0xA5, 50);
++			bad_erase = DATA;
++			if (kind & 1)
++				CHECK(!storage_sector_write(DATA, now));
++			else
++				CHECK(!storage_write(DATA + 100, now + 100, 50));
++			CHECK(bad_erase == 1);
++			uint32_t u = sim_flash_units();
++			if (cut)
++				sim_flash_cut_after(cut - 1);
++			memset(other + 8, (int)cut, 3);
++			bool ok = kind & 2 ? storage_sector_write(OTHER, other) : storage_write(OTHER + 8, other + 8, 3);
++			if (!cut) {
++				cost = sim_flash_units() - u;
++				CHECK(ok && holds(OTHER, other));
++			}
++			boot();
++			if (!holds(DATA, now)) {
++				printf("kind %u cut %u of %u: ", kind, (unsigned)cut, (unsigned)cost);
++				CHECK(!"the sector is whole after the next start");
++				break;
++			}
++		}
++	}
++	// a sector that cannot be repaired is not given up for the next write: that one is refused and the entry stays
++	fresh();
++	bad_erase = DATA;
++	CHECK(!storage_write(DATA + 100, now + 100, 50));
++	bad_erase = DATA;
++	CHECK(!storage_write(OTHER, was, 10) && holds(OTHER, other));
++	other[8] ^= 0xFF;
++	CHECK(storage_write(OTHER, other, 11) && holds(OTHER, other) && holds(DATA, now));
++
++	// ST-02: the buffer changes between the read of the sector and its program. The result is right, or the write says no
++	static const uint32_t at[] = { 0x19000u, 0x1A000u, DATA };
++	for (unsigned i = 0; i < 3; i++)
++		for (unsigned whole = 0; whole < 2; whole++) {
++			fresh();
++			memcpy(now, was, sizeof now);
++			memset(now + 100, 0x5A, 50);
++			flips = 0;
++			flip_at_erase = at[i];
++			memcpy(sector_buf, now, sizeof now);
++			bool ok = whole ? storage_sector_write(DATA, sector_buf) : storage_write(DATA + 100, now + 100, 50);
++			CHECK(flips == 1);
++			CHECK(ok ? holds(DATA, now) : holds(DATA, was));
++			boot();
++			CHECK(holds(DATA, now) || (!ok && holds(DATA, was)));
++		}
++
++	// ST-03: a factory reset takes the Gateway, the reporting settings and the role with it, and nothing else
++	fresh();
++	uint8_t a[M17L_SET_MAX_BYTES], b[M17L_SET_MAX_BYTES];
++	m17l_set_t s;
++	m17l_set_defaults(&s);
++	s.report.gateway = 4711u;
++	uint8_t n = (uint8_t)m17l_set_encode(&s, M17L_SET_VERSION, a, sizeof a);
++	CHECK(codeplug_kv_set(0x7D17u, a, n) && codeplug_kv_set(0x8D17u, a, n) && codeplug_kv_set_u32(CODEPLUG_KEY_ARS_SERVER, 12345u));
++	CHECK(m17l_prefs_port_read(b, sizeof b) == n);
++	CHECK(m17link_prefs_forget());
++	boot();
++	uint32_t v = 0;
++	CHECK(m17l_prefs_port_read(b, sizeof b) == 0);
++	CHECK(codeplug_kv_get_id(CODEPLUG_KEY_ARS_SERVER, &v) && v == 12345u);
++	uint32_t u = sim_flash_units();
++	CHECK(m17link_prefs_forget() && sim_flash_units() == u);	// nothing there: nothing written
++
++	CHECK(sim_flash_violations() == 0);
++	printf("storageGuardTest: %d checks, %d failures\n", checks, failures);
++	return failures != 0;
++}
 diff --git a/tools/i18n.py b/tools/i18n.py
 index d8cb938..c3aa39e 100755
 --- a/tools/i18n.py

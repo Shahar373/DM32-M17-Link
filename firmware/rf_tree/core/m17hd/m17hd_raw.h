@@ -46,7 +46,13 @@ void m17hd_raw_env(m17hd_raw_env_t *out);
 void m17hd_raw_abort(void);	// host link task: ABORT on the KISS port or on the radio; the burst ends as TX_ABORT ends it
 #endif
 
-typedef struct { uint32_t in, bad, refused, out, bursts; bool on; } m17hd_raw_stats_t;
+typedef struct {
+	uint32_t in, bad, refused, out, bursts;
+	bool on;
+#if CONFIG_M17LINK_HD_TX
+	bool answers;		// the computer said that it answers HD DATA
+#endif
+} m17hd_raw_stats_t;
 const m17hd_raw_stats_t *m17hd_raw_stats(void);
 #endif
 #endif

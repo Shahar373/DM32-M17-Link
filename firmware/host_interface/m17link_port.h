@@ -29,6 +29,9 @@ extern "C" {
 #endif
 #define M17L_OUT_BYTES 1800u           /* one escaped port-1 frame of the largest packet: 2 * 861 + 2 with the event id */
 #define M17L_SESSION_MS 30000u         /* RX goes to the host only this long after its last valid KISS frame */
+#define M17L_OWNER_MS 12000u           /* a gateway host silent for longer does not own the receipts: the radio answers again */
+#define M17L_HDRAW_BEGIN 0x02u         /* HDRAW TX_BEGIN and V_BEGIN: the requests that lead to a transmission */
+#define M17L_HDRAW_VOICE 0x12u
 #define M17L_TRUST_MAX_ERRS 18         /* stream frames with more Viterbi corrections are not forwarded */
 #define M17L_PACKET_MAX 823u           /* type byte + data, CRC excluded (spec 2.2.0: 33 frames x 25 - 2) */
 
@@ -121,8 +124,9 @@ typedef struct {
     bool (*hdraw_held)(void *ctx);   /* an HD call is being handed over: the session is held as for an M17 stream */
 #endif
 #if M17L_TX_WITHDRAW
-    /* optional: m17_tnc_hal_t tx_withdraw */
+    /* optional: m17_tnc_hal_t tx_withdraw, packet_state */
     bool (*withdraw)(void *ctx);
+    uint8_t (*packet_state)(void *ctx);
 #endif
 } m17l_ops_t;
 
@@ -152,6 +156,9 @@ typedef struct {
     bool out_cut;                  /* the frame being written did not fit */
     size_t out_len, out_pos;
     uint32_t last_host_ms, last_frames_in;
+#if M17L_TX_WITHDRAW
+    uint32_t own_ms;            /* the host was last heard, or had to be silent for a call it was given */
+#endif
     bool session;
     uint32_t generation;
     bool confirm_request, confirmed;
@@ -226,6 +233,9 @@ void m17l_port_abort(m17l_port_t *p);          /* m17_tnc_abort: the stream or i
 bool m17l_port_armed(const m17l_port_t *p);
 #if M17L_GW_META
 uint8_t m17l_port_host_role(const m17l_port_t *p);   /* M17L_ROLE_*: what the host declared (UI: "GW") */
+#if M17L_TX_WITHDRAW
+bool m17l_port_host_acks(const m17l_port_t *p);           /* that host acknowledges in the radio's place: any task */
+#endif
 #endif
 
 #ifdef __cplusplus

@@ -73,7 +73,7 @@ static struct {
 	bool tell;
 	uint16_t id;
 	uint32_t crc;
-} last;				// the last burst that ended, whatever the session
+} last, sent;			// the last burst that ended, whatever the session, and the last one of which anything was sent
 
 static uint32_t be32(const uint8_t *b) { return (uint32_t)be16(b) << 16 | be16(b + 2); }
 
@@ -86,6 +86,8 @@ static void end(uint8_t state, uint8_t why)
 	last.n = tx.n;
 	last.crc = tx.crc;
 	last.tell = true;
+	if (state == DONE || (tx.phase >= IN_SLOT && radio_m17_hd_tx_started(tx.serial)))
+		sent = last;
 	tx.phase = NOTHING;
 	tx.serial = 0;
 	tx.end_state = 0;
@@ -174,8 +176,13 @@ static void begin(const uint8_t *b, uint32_t now)
 			refuse(id, REFUSED, R_BUSY);
 		return;			// the same one again: its state comes anyway
 	}
+	// Never a second transmission of one request, also with a refused one in between
 	if (last.state != 0 && last.id == id && last.crc == crc && last.n == b[2]) {
-		refuse(id, last.state, last.why);	// never a second transmission of one request
+		refuse(id, last.state, last.why);
+		return;
+	}
+	if (sent.state != 0 && sent.id == id && sent.crc == crc && sent.n == b[2]) {
+		refuse(id, sent.state, sent.why);
 		return;
 	}
 	m17hd_raw_env(&e);
@@ -298,6 +305,9 @@ static bool ask_status;
 static void rx(bool on)
 {
 	st.on = on;
+#if CONFIG_M17LINK_HD_TX
+	st.answers = false;
+#endif
 	m17hd_data_raw(on);
 }
 
@@ -328,10 +338,18 @@ void m17hd_raw_feed(const uint8_t *p, size_t len, uint32_t now)
 		renew(now);
 		return;
 	case RX_ENABLE:
+#if CONFIG_M17LINK_HD_TX
+		if (n != 1 || b[0] > 2)
+			break;
+		renew(now);
+		rx(b[0] != 0);
+		st.answers = b[0] == 2;	// it answers the other stations' HD DATA itself
+#else
 		if (n != 1 || b[0] > 1)
 			break;
 		renew(now);
 		rx(b[0] == 1);
+#endif
 		return;
 #if CONFIG_M17LINK_HD_TX
 	case STATUS_GET:
@@ -408,7 +426,7 @@ size_t m17hd_raw_next(uint8_t *out, size_t max, uint32_t now)
 		m17hd_raw_env_t e;
 
 		m17hd_raw_env(&e);
-		m[2] = (uint8_t)(2u | (e.armed ? 4u : 0) | 8u);	// can transmit, armed, answers STATUS_GET
+		m[2] = (uint8_t)(2u | (e.armed ? 4u : 0) | 8u | 16u);	// can transmit, armed, answers STATUS_GET, takes RX_ENABLE 2
 #else
 		m[2] = 0;		// not simulated, cannot transmit, not armed
 #endif

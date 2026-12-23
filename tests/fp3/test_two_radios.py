@@ -13,7 +13,7 @@ import radio as lab
 import two
 from air import HD, M17, air, speech
 from hdlab import pipe as P
-from m17link import apl, bearer, kiss, pacing
+from m17link import apl, bearer, gwsession, kiss, pacing
 from m17link_hd import objects as O
 from m17link_hd import liveif, rawif
 from m17link_hd import wire as W
@@ -238,20 +238,34 @@ def test_inhibit_and_receive_only_channel(pair, how, mode, codec):
     assert x.get("tx_calls") == 0                                          # nothing was kept for later
 
 
-def test_inhibit_during_a_call_holds_from_the_next_key_up(pair):
-    """As in every image before: the operator's own finger ends a running call, and no other follows."""
-    a, x, y = pair(LIVE, IMBE)
+@pytest.mark.parametrize("mode,codec", CODECS, ids=["codec2_3200", "codec2_1600", "hd_live"])
+def test_inhibit_during_a_call_ends_it(pair, mode, codec):
+    """FW-07: the PTT stays pressed, the transmitter does not, and the same press never brings it back."""
+    a, x, y = pair(mode, codec)
     x.ptt(1)
     a.run(1)
     assert x.get("keyed")
     x.inhibit(1)
-    x.ptt(0)
     a.run(.5)
     assert not x.get("keyed")
     n = x.get("tx_calls")
+    x.key(0)                                                               # only the radio's own keys switch it off
+    x.inhibit(0)
+    a.run(1)
+    assert not x.get("keyed") and x.get("tx_calls") == n
+    x.ptt(0)
+    x.inhibit(1)
+    a.run(.3)
     x.ptt(1)
     a.run(1)
     assert x.get("state") == DENIED and x.get("tx_calls") == n
+    x.ptt(0)
+    x.key(0)
+    x.inhibit(0)
+    a.run(.3)
+    x.ptt(1)
+    a.run(1)
+    assert x.get("keyed") and x.get("tx_calls") == n + 1
 
 
 # --- messages ----------------------------------------------------------------------------------------------------------------------------------------
@@ -460,7 +474,7 @@ class Port:
     simulated = False
 
     def __init__(self, a, r):
-        self.a, self.r, self.dec, self.on_read, self.ctl, self.up = a, r, kiss.Decoder(), None, [], True
+        self.a, self.r, self.dec, self.on_read, self.ctl, self.up, self.seq = a, r, kiss.Decoder(), None, [], True, 6
         old = a.each
         a.each = lambda: (old and old(), self.pump())
         self.pump()
@@ -481,9 +495,17 @@ class Port:
 
     def ask(self, op, body=b""):
         n = len(self.ctl)
-        self.write(kiss.Control(op, 7, body).frame())
+        self.control(op, body)
         self.a.run(.12)
         return self.ctl[n:]
+
+    def control(self, op, body=b""):
+        """The sequence number counts over all control requests, as in the SDK."""
+        self.seq = self.seq + 1 & 0xFF
+        self.write(kiss.Control(op, self.seq, body).frame())
+
+    def status(self):
+        return kiss.parse_status(self.ask(kiss.OP_GET_STATUS)[-1].args)
 
     def arm(self, accept=1):
         self.ask(kiss.OP_TX_ARM_REQUEST)
@@ -499,7 +521,7 @@ class Port:
             old()
             if self.a.t - last[0] >= every:
                 last[0] = self.a.t
-                self.write(kiss.Control(kiss.OP_GET_STATUS, 1, b"").frame())
+                self.control(kiss.OP_GET_STATUS)
         self.a.each = tick
 
 
@@ -521,7 +543,7 @@ def burst(n=20, text=None, session=5):
 def test_what_the_radio_says_about_itself(pair):
     a, x, y = pair(DATA)
     p, h, log, _ = host(a, x)
-    assert h.info == {"version": 1, "flags": rawif.CAP_TX | rawif.CAP_STATUS, "max_frames": 64, "soft_bits": 4}
+    assert h.info == {"version": 1, "flags": rawif.CAP_TX | rawif.CAP_STATUS | rawif.CAP_ANSWERS, "max_frames": 64, "soft_bits": 4}
     i = kiss.TncInfo.unpack(p.ask(kiss.OP_GET_INFO)[0].args)
     assert i.capabilities >> 16 & 3 == 3 and i.capabilities & kiss.CAP_TX_STREAM and i.capabilities & kiss.CAP_TX_PACKET
     p.arm()
@@ -694,7 +716,7 @@ def computer(a, r, own, seed):
         if a.t - beat[0] > 5:
             beat[0] = a.t
             s.radio.open()
-            p.write(kiss.Control(kiss.OP_GET_STATUS, 1, b"").frame())
+            p.control(kiss.OP_GET_STATUS)
     a.each = tick
     a.run(.3)
     p.arm()
@@ -739,7 +761,8 @@ def apl_text(text, mid=0x1234, acks=True):
 
 
 def packet(a, p, payload, dst=B):
-    """The SDK's packet bearer: a whole packet with its LSF on port 1, raw (0x00) as APL's are."""
+    """The SDK's packet bearer: a whole packet with its LSF on port 1, raw (0x00) as APL's are. A sender asks for the radio's status first."""
+    p.ask(kiss.OP_GET_STATUS)
     p.write(kiss.encode(kiss.PORT_FULL, kiss.CMD_DATA, kiss.full_packet(bearer.make_lsf(dst, A, stream=False, data_type=0, can=0), b"\0" + payload)))
     a.run(4)
 
@@ -936,10 +959,12 @@ def test_the_same_program_may_ask_again(pair):
     a, x, y = pair()
     p = Port(a, x)
     p.arm()
+    assert p.seq == 7
     for seq in (8, 9, 12, 20, 21):
         p.write(kiss.Control(kiss.OP_GET_INFO, seq).frame())
         a.run(.2)
-    assert kiss.parse_status(p.ask(kiss.OP_GET_STATUS)[0].args)["armed"]
+    p.seq = 21
+    assert p.status()["armed"]
     p.write(kiss.Control(kiss.OP_GET_INFO, 1).frame())
     a.run(.2)
     assert not kiss.parse_status(p.ask(kiss.OP_GET_STATUS)[0].args)["armed"]
@@ -1369,3 +1394,187 @@ def test_damaged_live_messages_do_nothing(pair):
     a.run(.3)
     a.talk(x, pcm(1), tail=1)
     assert p.calls and p.calls[-1]["end"][0] == "last_frame"
+
+
+# --- the findings of the review at 7c142aa -----------------------------------------------------------------------------------------------------------
+
+def m17_packet(p, text=b"late", dst=B):
+    p.write(kiss.encode(kiss.PORT_FULL, kiss.CMD_DATA, kiss.full_packet(bearer.make_lsf(dst, A, stream=False, data_type=0, can=0), b"\0" + text)))
+
+
+@pytest.mark.parametrize("who, sent", [("silent", 0), ("a number that follows", 0), ("status without the number", 0), ("the same program", 1), ("soon", 1)])
+def test_a_program_that_does_not_introduce_itself_has_no_permission(pair, who, sent):
+    """FW-09. The program that was armed is gone for 5 s; another one writes. The same program is known by the next number of its sequence."""
+    a, x, y = pair()
+    p = Port(a, x)
+    p.arm()
+    a.run(1 if who == "soon" else 5)
+    if who == "a number that follows":
+        p.write(kiss.Control(kiss.OP_GET_INFO, p.seq + 2).frame())
+    elif who == "status without the number":
+        p.write(kiss.Control(kiss.OP_GET_STATUS, 1).frame())
+    elif who == "the same program":
+        p.ask(kiss.OP_GET_STATUS)
+    m17_packet(p)
+    a.run(4)
+    assert x.get("tx_calls") == sent and p.status()["armed"] == bool(sent)
+
+
+@pytest.mark.parametrize("quiet, state", [(9, "done"), (13, "refused")])
+def test_the_permission_for_hd_bursts_needs_a_sign_of_life(pair, quiet, state):
+    a, x, y = pair(DATA)
+    p, h, log, _ = host(a, x)
+    p.arm()
+    a.run(quiet)
+    h.transmit(burst())
+    a.run(4)
+    assert log[-1][1:] == (state, "" if state == "done" else "not_armed") and p.status()["armed"] == (state == "done")
+
+
+def test_a_long_call_costs_the_computer_no_permission(pair, units):
+    """It has to keep quiet while the radio hands the call over (20 s here), and may answer at once."""
+    a, x, y = pair(LIVE, IMBE)
+    p = LivePort(a, y, arm=True)
+    a.talk(x, pcm(20), tail=.6)
+    p.talk(units[:20])
+    assert p.states[-1] == ("done", "") and y.get("tx_calls") == 1
+
+
+def test_a_refused_call_does_not_make_the_one_before_it_new(pair, units):
+    """FW-10: call 101 was sent, 102 is refused, and 101 comes again."""
+    a, x, y = pair(LIVE, IMBE)
+    p = LivePort(a, y, arm=True)
+    p.talk(units[:20])
+    n = p.h.call
+    p.write(rawif.pack(liveif.BEGIN, struct.pack(">H6s6sB", n + 1, b"\xff" * 6, bytes(6), 9)))
+    a.run(.5)
+    assert p.tx[-1][:3] == (n + 1, "refused", "codec")
+    p.h.call -= 1
+    p.talk(units[:20])
+    assert p.h.call == n and p.tx[-1][:2] == (n, "done") and y.get("tx_calls") == 1
+
+
+def test_a_refused_burst_does_not_make_the_one_before_it_new(pair):
+    a, x, y = pair(DATA)
+    p, h, log, _ = host(a, x)
+    p.arm()
+    b = burst(text="once")
+    n = h.transmit(b)
+    a.run(4)
+    p.write(rawif.pack(rawif.TX_BEGIN, struct.pack(">HBIH", n + 1 & 0xFFFF, 65, 0, 3000)))
+    a.run(.3)
+    assert log[-1] == (n + 1 & 0xFFFF, "refused", "too_long")
+    h.burst -= 1
+    assert h.transmit(b) == n
+    a.run(4)
+    assert log[-1] == (n, "done", "") and x.get("tx_calls") == 1 and len(y.box(0)) == 1
+
+
+@pytest.mark.parametrize("computer_says", ["nothing", "it answers", "it answers no more", "it answers and hangs"])
+def test_who_answers_hd_data(pair, computer_says):
+    """INT-01: a computer that may send but has not said that it answers leaves the answer to the radio. So does one that has gone."""
+    a, x, y = pair(DATA)
+    y.receipts_hd(1)
+    p, h, _, got = host(a, y)
+    h.answers(computer_says != "nothing")
+    p.arm()
+    if computer_says == "it answers no more":
+        h.answers(False)
+    if computer_says.endswith("hangs"):
+        a.run(13)
+    else:
+        p.beat()
+        a.run(.3)
+    x.send(VIA_HD, B, "who answers?")
+    s = finish(a, x)["state"]
+    assert got and y.box(0)
+    if computer_says == "it answers":                                      # and this one never does
+        assert s == "unknown" and y.get("tx_calls") == 0
+    else:
+        assert s == "delivered" and y.get("tx_calls") == 1
+
+
+def test_a_packet_is_counted_when_it_goes_on_air(pair):
+    """INT-03, first half: queued, on air, sent."""
+    a, x, y, z = pair(n=3)
+    p = Port(a, x)
+    p.arm()
+    z.ptt(1)
+    a.run(.6)
+    s0 = p.status()
+    m17_packet(p)
+    a.run(1)
+    s = p.status()
+    assert (s["tx_bursts"], s["packet_result_code"], s["packet_id"]) == (s0["tx_bursts"], 8, s0["packet_id"] + 1)
+    z.ptt(0)
+    a.run(3)
+    e = p.status()
+    assert (e["tx_bursts"], e["tx_refused"], e["packet_result_code"], e["packet_id"]) == (s0["tx_bursts"] + 1, s0["tx_refused"], 1, s["packet_id"])
+    assert x.get("tx_calls") == 1
+
+
+def test_a_packet_that_never_found_a_clear_channel_is_not_sent(pair):
+    """INT-03: the radio gives up after 5 s and says so."""
+    a, x, y, z = pair(n=3)
+    p = Port(a, x)
+    p.arm()
+    z.ptt(1)
+    a.run(.6)
+    s0 = p.status()
+    m17_packet(p)
+    a.run(6)
+    s = p.status()
+    assert (s["tx_bursts"], s["tx_refused"]) == (s0["tx_bursts"], s0["tx_refused"] + 1)
+    assert (s["packet_id"], s["packet_result_code"], s["packet_refusal_code"]) == (s0["packet_id"] + 1, 6, 3)
+    z.ptt(0)
+    a.run(8)
+    assert x.get("tx_calls") == 0
+
+
+def test_a_second_packet_does_not_hide_the_first(pair):
+    """While one waits the next is refused. ABORT still takes back the one that waits, and the refused one keeps its own result."""
+    a, x, y, z = pair(n=3)
+    p = Port(a, x)
+    p.arm()
+    z.ptt(1)
+    a.run(.6)
+    m17_packet(p, b"first")
+    a.run(.3)
+    m17_packet(p, b"second")
+    a.run(.3)
+    s0 = p.status()
+    assert s0["packet_result_code"] == 6
+    p.ask(kiss.OP_ABORT)
+    a.run(.3)
+    s = p.status()
+    z.ptt(0)
+    a.run(7)
+    assert x.get("tx_calls") == 0 and (s["packet_id"], s["packet_result_code"]) == (s0["packet_id"], 6) and s["tx_refused"] == s0["tx_refused"] + 1
+
+
+@pytest.mark.parametrize("quiet, answers", [(5, 0), (13, 1)])
+def test_a_silent_gateway_gives_the_receipts_back(pair, quiet, answers):
+    """FW-04: the Gateway's program hangs or dies. After 12 s the radio acknowledges again; its session lasts 30 s."""
+    a, x, y = pair()
+    y.receipts(1, 1)
+    p = Port(a, y)
+    p.ask(kiss.OP_GET_INFO, bytes([kiss.ROLE_GATEWAY]))
+    assert gwsession.parse_record(p.ask(kiss.OP_GET_DEVICE)[-1].args).ack_owner == 1
+    a.run(quiet)
+    x.attempts(1)
+    x.receipts(0, 1)
+    x.send(PACKET, B, "still there?")
+    a.run(4)
+    assert y.get("tx_calls") == answers and len(y.box(0)) == 1
+    p.ask(kiss.OP_GET_STATUS)                                              # its next word takes them again
+    assert gwsession.parse_record(p.ask(kiss.OP_GET_DEVICE)[-1].args).ack_owner == 1
+
+
+def test_what_was_heard_is_shown_without_a_computer(pair):
+    """FW-06: the Gateway screen's "last heard"."""
+    a, x, y = pair()
+    a.run(1)
+    x.send(PACKET, B, "nobody on the cable")
+    a.run(4)
+    d = gwsession.parse_record(Port(a, y).ask(kiss.OP_GET_DEVICE)[-1].args)
+    assert d.last_rx_src == ID[A] and d.last_rx_age_ms < 6000

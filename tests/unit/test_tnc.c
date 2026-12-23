@@ -678,7 +678,8 @@ int main(void)
     int pk = R.packets; send(&T2, 0, 0, big, sizeof big);
     CHECK(R.packets == pk && T2.c.max_duration_stops == 1);
 
-    /* 8. modem queue full -> host frame dropped and counted */
+    /* 8. modem queue full -> host frame dropped and counted. The refused frames of 7 took 6 s: the host says that it is there */
+    { uint8_t b[16]; size_t k = m17l_ctl_build(M17L_OP_PING, (uint8_t)(T.ctl_seq + 1), NULL, 0, b, sizeof b); send(&T, 0, KISS_CMD_SETHARDWARE, b, k); }
     send(&T, 2, 0, lsf, 30);
     R.modem_full = true; R.now += 40; send(&T, 2, 0, fb, 26); R.modem_full = false;
     CHECK(T.c.dropped_host_frames == 1);

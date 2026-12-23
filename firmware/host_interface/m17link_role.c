@@ -80,7 +80,11 @@ void m17l_role_status(const m17l_role_t *r, const m17l_port_t *port, const m17l_
     /* ownership and link: one rule for the receipts (the host's declaration while its session lives), and the screen's
      * reading of it. A session that ends returns the receipts to the radio on the same poll (m17l_port_poll) */
     o->valid |= M17L_GWS_V_OWNER;
+#if M17L_TX_WITHDRAW
+    o->ack_owner = m17l_port_host_acks(port) ? M17L_OWNER_HOST : M17L_OWNER_RADIO;
+#else
     o->ack_owner = (o->session && o->host_role == M17L_ROLE_GATEWAY) ? M17L_OWNER_HOST : M17L_OWNER_RADIO;
+#endif
     o->host_role_lost = port->c.host_role_lost;
     if (!o->session) o->link = M17L_LINK_DISCONNECTED;
     else {

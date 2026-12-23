@@ -133,7 +133,7 @@ One owner per message, always. The firmware's rule, in terms of what the radio s
 | A message composed in the radio's own messenger (Messages screen) | The radio: retries and delivery states of §3/§5 | It is in the messenger's sent table |
 | A packet the host sends over KISS (a Gateway message, VD text or ack) | The host | The radio airs it **once**, through the same TX gate, and never repeats it: it is not in the sent table, so no timer exists for it. The host reads the result (`last_result`) as for any packet |
 | A receipt for a text addressed to the radio's own station, no host attached or a host without the gateway role | The radio | §4 and §5 as before |
-| The same text, a host that declared the gateway role (GET_INFO argument, KISS_INTERFACE 2.4) is attached | The host | The radio shows the text (inbox, banner) but sends **no** receipt (`rel.ack_host_owned` counts them); the Gateway acknowledges it and forwards it once |
+| The same text, a host that declared the gateway role (GET_INFO argument, KISS_INTERFACE 2.4) is attached | The host | The radio shows the text (inbox, banner) but sends **no** receipt (`rel.ack_host_owned` counts them); the Gateway acknowledges it and forwards it once. In `m17link-fp3-full` only while the host is heard: after 12 s without a valid frame from it the radio acknowledges again |
 
 The Gateway therefore sets `reliable_owner = "gateway"` for a DM32 path whose GET_INFO shows capability **RELIABLE** (bit 12,
 KISS_INTERFACE 2.6) and the radio will not repeat what the Gateway sends. Without the bit the radio has no reliable

@@ -44,6 +44,11 @@ static int withdraws; static bool waiting;
 static bool take_back(void *c) { (void)c; withdraws++; bool w = waiting; waiting = false; return w; }
 static const m17l_ops_t OPS_W = {.lock = lk, .unlock = ul, .now_ms = now_ms, .submit_packet = submit, .station = station,
                                  .radio_status = rstatus, .withdraw = take_back};
+static uint8_t pkt;                      /* M17_TNC_PKT_* of the packet the radio took last */
+static uint8_t pkt_state(void *c) { (void)c; return pkt; }
+static const m17l_ops_t OPS_P = {.lock = lk, .unlock = ul, .now_ms = now_ms, .submit_packet = submit, .station = station,
+                                 .stream_begin = sbegin, .stream_frame = sframe, .stream_end = send_,
+                                 .radio_status = rstatus, .withdraw = take_back, .packet_state = pkt_state};
 #endif
 
 static uint64_t enc(const char *s) { uint64_t v = 0; size_t n = strlen(s);
@@ -504,6 +509,83 @@ static void test_withdraw(void)
     yes(); waiting = true; R.now += 31000; m17l_port_poll(&P);
     CHECK(!m17l_port_armed(&P) && !waiting);
 }
+
+static uint8_t next_seq(void) { return (uint8_t)(P.tnc.ctl_seq + 1); }
+
+/* a packet's end, as the radio tells it (INT-03) */
+static void test_packet_state(void)
+{
+    static const struct { uint8_t states[3], bursts, refused, result, refusal; } CASES[] = {
+        {{M17_TNC_PKT_WAITS, M17_TNC_PKT_ON_AIR, M17_TNC_PKT_SENT}, 1, 0, M17_TNC_RESULT_SENT, M17_TNC_REFUSE_NONE},
+        {{M17_TNC_PKT_WAITS, M17_TNC_PKT_SENT, M17_TNC_PKT_SENT}, 1, 0, M17_TNC_RESULT_SENT, M17_TNC_REFUSE_NONE},
+        {{M17_TNC_PKT_WAITS, M17_TNC_PKT_ON_AIR, M17_TNC_PKT_CUT}, 1, 0, M17_TNC_RESULT_RADIO_ENDED, M17_TNC_REFUSE_NONE},
+        {{M17_TNC_PKT_WAITS, M17_TNC_PKT_WAITS, M17_TNC_PKT_BUSY}, 0, 1, M17_TNC_RESULT_REFUSED, M17_TNC_REFUSE_BUSY_CHANNEL},
+        {{M17_TNC_PKT_WAITS, M17_TNC_PKT_WAITS, M17_TNC_PKT_REFUSED}, 0, 1, M17_TNC_RESULT_REFUSED, M17_TNC_REFUSE_RADIO},
+        {{M17_TNC_PKT_WAITS, M17_TNC_PKT_WAITS, M17_TNC_PKT_WAITS}, 0, 0, M17_TNC_RESULT_PACKET_QUEUED, M17_TNC_REFUSE_NONE},
+    };
+    m17_tnc_config_t cfg = { 0, 0, M17L_CAP_TX_PACKET, 10, "t", "t" };
+    uint8_t lsf[30];
+    static const uint8_t sms[] = {0x05, 'h', 'i', 0};
+    make_lsf(lsf, enc("N0BBB"), R.own, 0, 0);
+    for (size_t i = 0; i < sizeof CASES / sizeof *CASES; i++) {
+        m17l_port_init(&P, &OPS_P, &cfg);
+        ctl_seq(M17L_OP_GET_INFO, 1); yes();
+        pkt = M17_TNC_PKT_WAITS;
+        full_packet(lsf, sms, sizeof sms);
+        CHECK(P.tnc.c.tx_bursts == 0 && P.tnc.packet_result == M17_TNC_RESULT_PACKET_QUEUED);
+        uint8_t id = P.tnc.packet_id;
+        for (int k = 0; k < 3; k++) { pkt = CASES[i].states[k]; m17l_port_poll(&P); m17l_port_poll(&P); }
+        CHECK(P.tnc.c.tx_bursts == CASES[i].bursts && P.tnc.c.tx_refused == CASES[i].refused && P.tnc.packet_id == id);
+        CHECK(P.tnc.packet_result == CASES[i].result && P.tnc.packet_refusal == CASES[i].refusal);
+    }
+    /* taken back while it waits: aborted, and never counted as sent */
+    m17l_port_init(&P, &OPS_P, &cfg);
+    ctl_seq(M17L_OP_GET_INFO, 1); yes();
+    pkt = M17_TNC_PKT_WAITS; full_packet(lsf, sms, sizeof sms);
+    waiting = true; ctl_seq(M17L_OP_ABORT, next_seq());
+    pkt = M17_TNC_PKT_REFUSED; m17l_port_poll(&P);
+    CHECK(P.tnc.packet_result == M17_TNC_RESULT_ABORTED && P.tnc.c.tx_bursts == 0 && P.tnc.c.tx_refused == 1);
+}
+
+/* a permission belongs to a program that keeps giving signs of life (FW-09) */
+static void test_presence(void)
+{
+    m17_tnc_config_t cfg = { 0, 0, M17L_CAP_TX_PACKET | M17L_CAP_TX_STREAM, 10, "t", "t" };
+    uint8_t lsf[30], sl[30];
+    static const uint8_t sms[] = {0x05, 'h', 'i', 0};
+    make_lsf(lsf, enc("N0BBB"), R.own, 0, 0);
+    make_lsf(sl, 0xFFFFFFFFFFFFull, R.own, 0, 0); sl[13] = (uint8_t)((sl[13] & 0x80) | 0x03);
+    { uint16_t c = m17kiss_crc16(sl, 28); sl[28] = (uint8_t)(c >> 8); sl[29] = (uint8_t)c; }
+    /* after ms of silence, a request `step` further (0: none), then a packet: does the radio take it? */
+    static const struct { uint32_t ms; uint8_t step; bool sent; } CASES[] = {
+        {M17_TNC_QUIET_MS, 0, true}, {M17_TNC_QUIET_MS + 1, 0, false}, {M17_TNC_QUIET_MS + 1, 1, true}, {M17_TNC_QUIET_MS + 1, 2, false},
+        {M17_TNC_QUIET_MS, 8, true}, {M17_TNC_QUIET_MS + 1, 8, false}, {25000, 1, true},
+    };
+    for (size_t i = 0; i < sizeof CASES / sizeof *CASES; i++) {
+        m17l_port_init(&P, &OPS_W, &cfg);
+        ctl_seq(M17L_OP_GET_INFO, 1); yes();
+        R.now += CASES[i].ms; m17l_port_poll(&P);
+        if (CASES[i].step) ctl_seq(M17L_OP_GET_STATUS, (uint8_t)(P.tnc.ctl_seq + CASES[i].step));
+        int n = R.submits;
+        full_packet(lsf, sms, sizeof sms);
+        CHECK(R.submits - n == CASES[i].sent && m17l_port_armed(&P) == CASES[i].sent);
+    }
+    /* a long stream is a sign of life itself; the silence after it is not */
+    m17l_port_init(&P, &OPS_P, &cfg);
+    ctl_seq(M17L_OP_GET_INFO, 1); yes();
+    host(2, 0, sl, 30);
+    for (int i = 0; i < 200; i++) {
+        m17kiss_stream_frame_t f; memset(&f, 0, sizeof f); f.fn = (uint16_t)i; f.eos = i == 199; uint8_t b[M17KISS_STREAM_FRAME_LEN];
+        m17kiss_stream_frame_pack(&f, b); R.now += 40; host(2, 0, b, sizeof b); m17l_port_poll(&P);
+    }
+    CHECK(P.tnc.state == M17_TNC_IDLE);
+    host(2, 0, sl, 30);
+    CHECK(P.tnc.state == M17_TNC_STREAM);
+    R.now += M17_TNC_QUIET_MS + 1; m17l_port_poll(&P);
+    CHECK(P.tnc.state == M17_TNC_IDLE);
+    host(2, 0, sl, 30);
+    CHECK(P.tnc.state == M17_TNC_IDLE && !m17l_port_armed(&P));
+}
 #endif
 
 int main(void)
@@ -740,6 +822,8 @@ int main(void)
 
 #if M17L_TX_WITHDRAW
     test_withdraw();
+    test_packet_state();
+    test_presence();
 #endif
 #if M17L_GW_META
     test_gateway_meta();

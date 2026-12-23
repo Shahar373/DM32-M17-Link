@@ -22,8 +22,9 @@ static struct {
 	uint32_t until, heard, lease, rx_ms;
 	uint64_t serial;
 } v;
-// Final states that wait to be told. [0] is the last call's and stays for a repeated V_BEGIN; [1] a refusal beside a running call
-static struct { uint16_t id, units; uint8_t state, why, filled; bool tell; } vend[2];
+// Final states that wait to be told. [0] is the last call's and stays for a repeated V_BEGIN; [1] a refusal beside a running call;
+// [2] the last call of which anything was sent, also after refused ones
+static struct { uint16_t id, units; uint8_t state, why, filled; bool tell; } vend[3];
 
 static bool live_busy(void) { return v.phase != V_NONE; }
 
@@ -44,6 +45,10 @@ static void live_end(uint8_t state, uint8_t why)
 		why = m17hd_live.why == M17HD_LIVE_LATE ? R_LATE : R_TIMEOUT;
 	}
 	vfinal(0, v.id, state, why);
+	if (v.phase >= V_IN_SLOT && radio_m17_hd_tx_started(v.serial)) {
+		vend[2] = vend[0];
+		vend[2].tell = false;
+	}
 	v.phase = V_NONE;
 }
 
@@ -119,10 +124,11 @@ static void live_begin(const uint8_t *b, uint32_t now)
 			vfinal(1, id, REFUSED, R_BUSY);
 		return;
 	}
-	if (vend[0].state != 0 && vend[0].id == id) {
-		vend[0].tell = true;		// never a second transmission of one call
-		return;
-	}
+	for (unsigned i = 0; i < 3; i += 2)
+		if (vend[i].state != 0 && vend[i].id == id) {
+			vend[i].tell = true;	// never a second transmission of one call
+			return;
+		}
 	if (vend[0].tell)
 		vend[1] = vend[0];		// two calls in one breath: the end of the first is still told
 	m17hd_raw_env(&e);
@@ -266,7 +272,7 @@ static size_t live_next(uint8_t *m, uint32_t now)
 		v.tell_air = false;
 		return live_state(m, v.id, ON_AIR, R_NONE, 0, 0, now);
 	}
-	for (unsigned i = 2; i-- > 0;)
+	for (unsigned i = 3; i-- > 0;)
 		if (vend[i].tell) {
 			vend[i].tell = false;
 			return live_state(m, vend[i].id, vend[i].state, vend[i].why, vend[i].units, vend[i].filled, now);

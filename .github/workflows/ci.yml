@@ -830,7 +830,7 @@ jobs:
           # the RC1 source commit, for the offline preflight kit tests (the checkout is shallow)
           git fetch -q --depth 1 origin "$(python -c "import json,sys; sys.path.insert(0,'tests/preview'); import rc1_kit_fixtures as f; print(json.load(open(f.evidence_path()))['source']['commit'])")"
           python -m pytest -q -p no:cacheprovider -rs tests/preview
-          make -C firmware/_work/pr/tests/host run-m17l-rc1 run-m17l-atest run-m17l-devdiag run-m17l-devdiag-ui run-m17l-next run-m17l-fp2 run-m17l-fp21 run-m17l-he-compact run-m17l-fp3hd run-m17l-fp3full
+          make -C firmware/_work/pr/tests/host run-m17l-rc1 run-m17l-atest run-m17l-devdiag run-m17l-devdiag-ui run-m17l-next run-m17l-fp2 run-m17l-fp21 run-m17l-he-compact run-m17l-fp3hd run-m17l-fp3full run-flash run-prefskv run-storageguard
       - name: "FP3 HD: the firmware's own HD chain from samples to the messenger, and two complete radios talking to each other (host process, no radio)"
         env:
           M17LINK_FW_TREE: ${{ github.workspace }}/firmware/_work/pr

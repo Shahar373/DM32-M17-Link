@@ -197,8 +197,17 @@ static bool rx_sample(void *ctx, int8_t *rssi, uint8_t *basis, uint32_t *at)
 #if CONFIG_M17LINK_HD_TX
 static volatile uint32_t host_aborts;	// Abort, disarm, the session's end: the messenger's repeats end with them (UI task)
 uint32_t m17link_host_aborts(void) { return host_aborts; }
-static uint64_t host_packet;	// the request of the last packet a computer handed over, 0: none, or withdrawn
-#define HOST_PACKET(serial)	((host_packet = (serial)) != 0)
+static uint64_t host_packet;	// the request of the last packet a computer handed over, 0: none
+static bool host_taken;		// ... and it took that one back
+static bool host_packet_is(uint64_t serial)
+{
+	if (serial == 0)
+		return false;	// refused, perhaps because of the one that waits: that stays the one Abort takes back
+	host_packet = serial;
+	host_taken = false;
+	return true;
+}
+#define HOST_PACKET(serial)	host_packet_is(serial)
 #else
 #define HOST_PACKET(serial)	((serial) != 0)
 #endif
@@ -232,11 +241,25 @@ static bool withdraw(void *ctx)
 	(void)ctx;
 	host_aborts++;
 	m17hd_raw_abort();
-	host_packet = 0;
-	if (s == 0 || radio_get_m17_msg_tx_result_of(s, &r) || r.serial > s)
+	if (s == 0 || host_taken || radio_get_m17_msg_tx_result_of(s, &r) || r.serial > s)
 		return false;	// it has ended
+	host_taken = true;
 	radio_m17_hd_tx_cancel(s);
 	return true;
+}
+
+static uint8_t packet_state(void *ctx)
+{
+	radio_m17_msg_tx_result_t r;
+	bool aired = radio_m17_hd_tx_started(host_packet);
+
+	(void)ctx;
+	if (!radio_get_m17_msg_tx_result_of(host_packet, &r) && r.serial <= host_packet)
+		return aired ? M17_TNC_PKT_ON_AIR : M17_TNC_PKT_WAITS;
+	if (r.serial != host_packet)
+		return M17_TNC_PKT_CUT;		// two results later: nobody knows any more
+	return r.reason == RADIO_M17_MSG_TX_SENT ? M17_TNC_PKT_SENT : aired ? M17_TNC_PKT_CUT :
+	       r.reason == RADIO_M17_MSG_TX_BUSY ? M17_TNC_PKT_BUSY : M17_TNC_PKT_REFUSED;
 }
 #endif
 
@@ -302,8 +325,11 @@ void m17hd_raw_env(m17hd_raw_env_t *e)
 #endif
 }
 
-// UI task: a computer takes the raw frames and may send, so it answers stations in the radio's place (HOST_CONTRACT.md)
-bool m17link_hd_host_answers(void) { return m17l_port_armed(&port) && m17hd_raw_stats()->on; }
+// UI task: a computer has said that it answers HD DATA, may send, and is there: the radio leaves it to that one (HOST_CONTRACT.md)
+bool m17link_hd_host_answers(void)
+{
+	return m17l_port_armed(&port) && m17hd_raw_stats()->answers && m17_tnc_present(&port.tnc, M17_TNC_QUIET_HD_MS);
+}
 #endif
 
 #if CONFIG_M17LINK_HD_DATA
@@ -344,6 +370,16 @@ static bool host_wants(void)
 	return personality == M17LINK_PERSONALITY_M17 && m17l_port_session(&port);
 }
 
+// What was heard is noted also with no computer on the cable; the port hands on nothing without a session
+static bool host_or_screen(void)
+{
+#if CONFIG_M17LINK_HD_TX
+	return personality == M17LINK_PERSONALITY_M17;
+#else
+	return host_wants();
+#endif
+}
+
 // The stream decode for the taps: for the host, and (with the apps) for link quality on every M17 reception. A build
 // with the apps decodes each frame for 1600 voice anyway, so this adds a call, not a decode
 bool m17link_tap_wanted(void)
@@ -356,7 +392,7 @@ void m17link_tap_lsf(const uint8_t lsf[30])
 #if CONFIG_M17LINK_APPS
 	m17l_rf_lq_lsf(lsf);
 #endif
-	if (host_wants())
+	if (host_or_screen())
 		m17l_port_rx_lsf(&port, lsf);
 }
 
@@ -375,7 +411,7 @@ void m17link_tap_packet(const uint8_t lsf[30], const uint8_t *type_and_data, uin
 #if CONFIG_M17LINK_APPS
 	m17l_rf_lq_packet(lsf);
 #endif
-	if (host_wants())
+	if (host_or_screen())
 		m17l_port_rx_packet(&port, lsf, type_and_data, len);
 }
 
@@ -523,7 +559,7 @@ void m17link_host_start(void)
 #endif
 #endif
 #if CONFIG_M17LINK_HD_TX
-		.withdraw = withdraw,
+		.withdraw = withdraw, .packet_state = packet_state,
 #endif
 	};
 	m17_tnc_config_t cfg = {
@@ -549,7 +585,11 @@ void m17link_host_start(void)
 bool m17link_host_gateway(void)
 {
 #if M17L_GW_META	// the role exists only with the gateway metadata (CONFIG_M17LINK_GW_META)
+#if CONFIG_M17LINK_HD_TX
+	return m17l_port_host_acks(&port);
+#else
 	return m17l_port_host_role(&port) == M17L_ROLE_GATEWAY;
+#endif
 #else
 	return false;
 #endif
