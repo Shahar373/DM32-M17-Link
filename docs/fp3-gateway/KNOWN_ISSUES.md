@@ -10,6 +10,9 @@
 | B3 | Live push-to-talk as standard M17 through a radio | the KISS voice stream takes finished recordings only. As HD LIVE it is complete, see B2 | firmware |
 | B4 | Hearing and speaking HD LIVE, IMBE messages | the IMBE codec is not distributed. Build it yourself and name it in `gateway.env` | operator |
 | B5 | Noticing a changed channel on the DM32 | the radio does not report it. **When armed, the gateway transmits on whatever channel the radio is set to** | firmware (R7) |
+| B7 | **Stopping a text that already waits in the radio while a call comes in.** The stop is sent after the call; the text may leave in between | writing during a reception can latch the PTT line ([RADIO_STOP.md](RADIO_STOP.md)). Until the firmware waits after a reception (S3): TX inhibit on the radio | firmware |
+| B8 | HD DATA to a gateway that is armed for M17 but may not send HD DATA gets no answer (INT-01): the file arrives, its sender sees "unknown" | the radio leaves the answer to an armed computer. Contract revision 4 (S6) | firmware, then the shared library here |
+| B9 | "Transmitted" for M17 texts means "the radio has it" (INT-03) | firmware up to revision 3 does not report the end of a packet (S1, S2) | firmware |
 | B6 | DATA ONLY over a radio | there is no interface to the radio for it | firmware |
 
 ## Limits of this branch
@@ -19,7 +22,8 @@
 - The RSP1B beside a transmitting DM32 has not been measured: overload, recovery time, and whether the input survives. See the acceptance list, D4.
 - While the gateway's HD LIVE call or HD DATA burst is on air, a press of the radio's PTT is noticed only when the audio runs out: about 0.7 s for a call, up to 2.6 s for a burst. TX inhibit and
   Disarm in the radio's menu work at once.
-- During a call that the radio hands over, the gateway writes nothing. Messages wait for its end.
+- During a call that the radio hands over, the gateway writes nothing. Messages wait for its end, and so does a stop.
+- FP2.1 and `m17link-fp3-base` are disarmed by the gateway but do not take back a text that they already have. The page warns for as long as it may still leave.
 - An FP2.1 program does not start with a configuration that has `[hddata]` or `[hdlive]`. `m17gw` checks this before it stops anything; `systemctl` does not.
 - The CPU cost of HD LIVE and HD DATA reception on the Pi 5 is not measured. Both are off by default.
 - Signal levels from the RSP1B are not calibrated in dBm, and the pages say so. In dual mode the better copy of a call is the one with fewer missing frames.

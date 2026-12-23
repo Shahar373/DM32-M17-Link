@@ -89,6 +89,17 @@ rules stay. One voice frame each 40 ms is 200 B at the receiver and 50 B at the 
 | `hddata/m17link_hd/session.py` | same | a session class with both halves over a real transport | done as an adapter in the gateway: `radio/dm32/hdtrx.py`; move it if Studio needs it |
 | `sdr/m17link_sdr/hd.py` | SDR | `HdMonitor` drops the voice frames | the gateway feeds `HdReceiver` itself and leaves the monitor alone |
 
+## Stops and final results (GW-13, INT-01, INT-03, FW-09), agreed with the firmware session for contract revision 4
+
+| # | Asked or announced | Gateway's side |
+|---|---|---|
+| S1 | Asked: bit 0x40 of GET_STATUS's `valid` byte = `packet_result` is the packet's end and `tx_bursts` counts at key-up. Without a sign the two meanings of result 8 cannot be told apart | reads it already; without it, "handed over" only |
+| S2 | Announced: result 8 → 1 (sent), 3 (taken back), 6 (never on air) or 7 (ended on air), same `packet_id` | done, simulated |
+| S3 | Asked: after a reception that was handed to the computer, packets, bursts and calls from the computer wait at least 1 s of clear channel, or are given back. A stop cannot be written during the reception | sends the stop about 0.4 s after the last byte |
+| S4 | Announced (FW-09): a packet is taken only when the last control request is at most 4 s old, a burst or call 12 s | GET_STATUS is read directly before each |
+| S5 | Announced (FW-04): after 12 s of silence the radio acknowledges for itself again | polls every 5 s while it holds that role |
+| S6 | Announced (INT-01): RX_ENABLE value 2 = "this computer answers HD DATA" | needs the new shared library; it is taken with the firmware's commit |
+
 ## What the gateway shows for each firmware
 
 | Radio says | Page shows |

@@ -24,7 +24,7 @@ The contract with the firmware is `HOST_CONTRACT.md`, revision 3. R1–R7: [FIRM
 |---|---|
 | Accepted, in the queue | the gateway has it. Nothing was transmitted |
 | Given to the radio | written to the cable. **Not** a transmission |
-| Accepted by the radio, on air, transmitted | the radio's own report (M17: its counters; HD DATA: TX_STATE) |
+| Accepted by the radio, on air, transmitted | the radio's own report (M17: its counters; HD DATA: TX_STATE). For an M17 text up to host contract revision 3 that is only "the radio has it", and the page says so ([RADIO_STOP.md](RADIO_STOP.md)) |
 | Delivered, acknowledged | an answer from the other station |
 | Unknown | it may have been on air and no answer came. It is **never** sent again by itself |
 | Held | it waited during a restart or a lost cable. Somebody has to release it |

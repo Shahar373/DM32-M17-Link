@@ -29,6 +29,7 @@ simulator · HOST = ordinary software test. **Nothing in this branch has run on 
 | PTT on the radio stops our burst | `radio/dm32/hdtrx.py` | FIRMWARE_REQUIRED | – | ✓ | ✓ | ✓ | – | – | HD DATA, Voice | during our own transmission the radio cannot see its PTT: the call ends about 0.7 s later | TX_STATE | SIMULATION | firmware on a radio |
 | Change of channel on the radio | – | FIRMWARE_REQUIRED | – | – | – | – | – | – | shows the configured frequency only | the radio does not report its channel | R7 | – | R7 |
 | One transmit gate, one queue, restart holds everything | `radio/scheduler.py`, `radio/txgate.py` | IMPLEMENTED | – | ✓ | ✓ | ✓ | refuses | asks before | Radio, Messages | none | none | SIMULATION | – |
+| Disarm, inhibit, cancel and shutdown stop the radio itself, and say whether it confirmed | `radio/dm32/stop.py`, `core/stopwords.py` | HARDWARE_REQUIRED | – | ✓ | ✓ | ✓ | – | says what the radio said | Radio | [RADIO_STOP.md](RADIO_STOP.md) | takes a waiting packet back only with `m17link-fp3-full` | SIMULATION | stage F |
 | Message search and export (CSV, JSON, text) | `core/messages.py` | IMPLEMENTED | ✓ | – | ✓ | ✓ | ✓ | – | Messages | none | none | HOST | – |
 | Telegram: allow-list, per-chat stations, limits, no repeats | `telegram/` | IMPLEMENTED | ✓ | ✓ | ✓ | ✓ | ✓ RX | – | Telegram | none | none | mock only | the operator's own test |
 | Diagnostics archive without secrets, and without coordinates | `api/`, `security/` | IMPLEMENTED | – | – | ✓ | ✓ | ✓ | – | Diagnostics | none | none | HOST | – |

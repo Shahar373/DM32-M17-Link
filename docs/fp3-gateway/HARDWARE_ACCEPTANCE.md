@@ -83,3 +83,19 @@ gateway's side of that plan's stage 5 and need the same approval. Start with eve
 | E12 | During a push-to-talk: the radio's own PTT; in another one TX inhibit; in another one close the browser | ends within 1 s; at once; within 1 s | |
 | E13 | Pull the cable in the middle of a call, each way | carrier ends within 0.7 s; the radio's PTT works; nothing keys after reconnecting | |
 | E14 | Speak while SHAHAR-1 is talking | refused, "channel busy"; nothing is sent later | |
+
+## F. Stopping the radio from the gateway
+
+**Dummy load, lowest power.** `m17link-fp3-full`, one text at a time. "Busy" is a second radio that transmits on the channel. Until F1 to F6 have passed, TX inhibit on the radio is the only stop to rely on.
+
+| # | Step | Expected | Result |
+|---|---|---|---|
+| F1 | Arm both sides, then Disarm on the page | "The radio confirmed"; the radio's screen shows Host TX off | |
+| F2 | Channel busy, send a text, Disarm while it waits, clear the channel | confirmed, "it took back the message"; no carrier within 30 s | |
+| F3 | The same with TX inhibit, with Cancel, and with `systemctl stop` | the same; after Cancel the radio stays armed | |
+| F4 | Disarm during a 30 s recording, an HD DATA file, an HD LIVE push-to-talk | carrier ends within 1 s | |
+| F5 | Pull the cable, then Disarm; put it back after 5 s | "NOT confirmed: no connection"; then "confirmed, only after the connection came back" | |
+| F6 | Switch the radio off, then Disarm | never "confirmed" | |
+| F7 | Disarm while the radio hands a call over (`voice_rx` or `[hdlive]` on) | "it is receiving"; confirmed within 1 s after the call; **the radio's PTT works, nothing keys** | |
+| F8 | Kill the service with `kill -9` while armed; start it again within 30 s | the radio is disarmed at the first contact | |
+| F9 | The first step with FP2.1 instead: F2 | "it may still be transmitted", and it is | |

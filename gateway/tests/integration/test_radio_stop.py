@@ -96,7 +96,7 @@ async def channel_clears(r, busy=2.0):
 
 # ---- a standard M17 packet that waits inside the radio -----------------------------------------------------------------------------
 STOPS = {"disarm": lambda gw: gw.disarm_tx("test"), "inhibit": lambda gw: gw.set_inhibit(True, "test"), "emergency": lambda gw: gw.autonomy.emergency_stop("test"),
-         "watchdog": lambda gw: gw.gate.disarm("tx_stuck")}
+         "watchdog": lambda gw: gw.gate.disarm("tx_stuck"), "autonomy": lambda gw: gw.gate.disarm("autonomy_ended")}
 
 
 @pytest.mark.parametrize("how", [*STOPS, "lapsed"])
@@ -110,7 +110,7 @@ async def test_a_waiting_packet_does_not_leave_after_the_gate_closed(make_cfg, h
         await wait_for(lambda: r.be.stop_status()["reason"] != "connected", timeout=2, what="the request")
         rec = await r.stopped()
         assert rec["packet"] == "taken_back", rec
-        assert rec["reason"] == {"disarm": "disarmed", "inhibit": "inhibited", "emergency": "inhibited", "watchdog": "tx_stuck",
+        assert rec["reason"] == {"disarm": "disarmed", "inhibit": "inhibited", "emergency": "inhibited", "watchdog": "tx_stuck", "autonomy": "autonomy_ended",
                                                                     "lapsed": "arm_expired"}[how]
         assert r.radio.armed is False and r.radio.waiting is None
         await wait_for(lambda: r.msg(mid)["state"] == "DELIVERY_UNKNOWN", timeout=5, what="the message's end")
@@ -576,3 +576,16 @@ async def test_telegram_says_what_the_radio_said_and_follows_up(make_cfg):
         await r.stopped(12)
         await asyncio.sleep(.1)
         assert "The radio confirmed" in await said()
+
+
+def test_the_end_of_an_autonomous_session_closes_the_gate_and_says_why(make_cfg):
+    """Both ways to its end, the manager's and the gate's own hard end time (test_autonomy.py covers when they come)."""
+    from m17link_vgw.radio.txgate import TxGate
+    now = [0.0]
+    g = TxGate(False, True, 900, 100, clock=lambda: now[0], enforce_arming=True)
+    why = []
+    g.on_close = why.append
+    g._auto_until = 5.0
+    now[0] = 6.0
+    g.check()
+    assert why == ["autonomy_ended"]
