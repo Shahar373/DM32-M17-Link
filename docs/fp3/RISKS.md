@@ -21,7 +21,7 @@
 | # | Risk | | Closes with |
 |---|---|---|---|
 | R1 | The DM-32's receive path does not give usable soft values for HD (filter, discriminator, pulse shape). Everything here rests on a model of that path | **H** | C1, C2 |
-| R2 | IMBE licence and patents | **H** | legal review. Until then no image, WAV or library is given away |
+| R2 | IMBE licence and patents | **H** | legal review. Until then no image or built library is given away, and no new recordings are added |
 | R3 | IMBE or the HD frame decoder is too slow on the radio. All times are estimates | M | A3, A4 |
 | R4 | The codec or the modem writes into the modem SRAM where ordinary buffers now lie. RadioFoundry checked this area with one codec version only | M | A6. `CONFIG_M17LINK_COLD_RAM=n` puts them back for 5,056 B of RAM |
 | R5 | A real task uses more stack than the static analysis says | M | A5 |
