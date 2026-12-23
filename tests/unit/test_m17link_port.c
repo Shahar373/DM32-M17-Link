@@ -480,9 +480,9 @@ static void test_withdraw(void)
     ctl_seq(M17L_OP_ABORT, 4);
     CHECK(withdraws == 2 && P.tnc.packet_result == M17_TNC_RESULT_PACKET_QUEUED);
     /* the same program: in sequence, also over the wrap and with requests lost */
-    ctl_seq(M17L_OP_GET_INFO, 5); ctl_seq(M17L_OP_GET_STATUS, 13);
+    ctl_seq(M17L_OP_GET_INFO, 5); ctl_seq(M17L_OP_GET_INFO, 13);
     CHECK(m17l_port_armed(&P));
-    ctl_seq(M17L_OP_PING, 15); ctl_seq(M17L_OP_PING, 16); P.tnc.ctl_seq = 253; ctl_seq(M17L_OP_PING, 254); ctl_seq(M17L_OP_GET_STATUS, 1);
+    P.tnc.ctl_seq = 253; ctl_seq(M17L_OP_PING, 254); ctl_seq(M17L_OP_GET_INFO, 1);
     CHECK(m17l_port_armed(&P));
     /* another one: from its beginning, the same number again, or a jump. It has to ask, and a question of the first is gone */
     static const uint8_t from[] = {40, 1, 200}, to[] = {1, 1, 220};
@@ -563,7 +563,7 @@ static void test_presence(void)
         {M17_TNC_QUIET_MS, 8, M17L_OP_GET_STATUS, false, true}, {M17_TNC_QUIET_MS, 9, M17L_OP_GET_STATUS, false, false},
         {M17_TNC_QUIET_MS + 1, 2, M17L_OP_GET_STATUS, false, false}, {M17_TNC_QUIET_MS + 1, 255, M17L_OP_PING, false, false},
         /* a program that starts */
-        {1000, 3, M17L_OP_GET_INFO, false, false}, {1000, 1, M17L_OP_GET_INFO, true, true},
+        {1000, 9, M17L_OP_GET_INFO, false, false}, {1000, 3, M17L_OP_GET_INFO, false, true}, {1000, 1, M17L_OP_GET_INFO, true, true},
     };
     for (size_t i = 0; i < sizeof CASES / sizeof *CASES; i++) {
         m17l_port_init(&P, &OPS_W, &cfg);

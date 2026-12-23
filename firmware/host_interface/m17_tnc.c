@@ -404,8 +404,8 @@ static void on_control(m17_tnc_t *t, const m17l_ctl_t *r)
     t->ctl_seq = r->seq;
     if (step == 1)
         proved(t);
-    else if (r->opcode == M17L_OP_GET_INFO || step > M17_TNC_SEQ_LOST || (step != 0 && !m17_tnc_present(t, M17_TNC_QUIET_MS)))
-        m17_tnc_disarm(t);                   /* step 0, the same number again, proves nothing and costs nothing */
+    else if (step > M17_TNC_SEQ_LOST || (step == 0 ? r->opcode == M17L_OP_GET_INFO : !m17_tnc_present(t, M17_TNC_QUIET_MS)))
+        m17_tnc_disarm(t);                   /* 2 to 8 further: some were lost. That costs nothing, and proves nothing */
 #endif
 #if M17L_RX_EVENT
     uint8_t a[68];               /* GET_INFO with both names at 24 bytes and the features byte */

@@ -959,13 +959,13 @@ def test_receipts_for_hd_data_are_their_own_setting(pair):
 
 
 def test_the_same_program_may_ask_again(pair):
-    """GET_INFO as a heartbeat, in sequence: the permission stays, also when status requests get lost. Another number is another program."""
+    """GET_INFO as a heartbeat, in sequence, some requests lost: the permission stays."""
     a, x, y = pair()
     p = Port(a, x)
     p.arm()
     assert p.seq == 7
     for seq in (8, 9, 12, 20, 21):
-        p.write(kiss.Control(kiss.OP_GET_INFO if seq in (8, 9, 21) else kiss.OP_GET_STATUS, seq).frame())
+        p.write(kiss.Control(kiss.OP_GET_INFO, seq).frame())
         a.run(.2)
     p.seq = 21
     assert p.status()["armed"]
