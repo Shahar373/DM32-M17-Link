@@ -37,7 +37,8 @@ It is on the page **Radio**, in the answer of `/disarm`, `/inhibit` and `/autono
   leave within about 6 s. The Gateway shows that as a warning. TX inhibit on the radio itself stops it.
 - **A stop during a reception waits for its end**, plus about 0.4 s. The cable's data line is also the PTT line. Writing while the radio is sending latched that line on a similar radio
   until it was switched off, and a latched line is a held PTT ([R17](../fp3/RISKS.md)). A stop that may key the transmitter is not a stop, so this rule was **not** relaxed. A packet that already
-  waits in the radio could leave in that gap; the firmware session was asked to close it ([S3](FIRMWARE_INTERFACE_REQUIREMENTS.md)). Until then: TX inhibit on the radio.
+  waits in the radio could leave in that gap. Firmware of contract revision 4 waits 1 s after a reception, so the stop comes first ([S3](FIRMWARE_INTERFACE_REQUIREMENTS.md)).
+  With older firmware: TX inhibit on the radio.
 - **A Gateway that dies** (power, `kill -9`) cannot send anything. The radio's permission ends 30 s after the last word it heard, or when the Gateway is back.
 
 ## The message's own state
@@ -45,7 +46,8 @@ It is on the page **Radio**, in the answer of `/disarm`, `/inhibit` and `/autono
 | What happened | State |
 |---|---|
 | Still in the Gateway | Disarm: back in the queue, no attempt used. Cancel: CANCELLED |
-| In the radio, taken back | DELIVERY_UNKNOWN, "the radio took it back": a part may have been on air, and the radio does not say |
+| In the radio, taken back, revision 4 says that it was never on air | as above |
+| In the radio, taken back, older firmware | DELIVERY_UNKNOWN, "the radio took it back": a part may have been on air, and the radio does not say |
 | In the radio when the cable went away | DELIVERY_UNKNOWN |
 
 Nothing is sent again by itself.
@@ -59,5 +61,5 @@ Up to contract revision 3 the radio counts a packet when it takes it over. It ma
 |---|---|
 | taken over, channel clear | TRANSMITTED with the note "the radio has it; this firmware does not report whether it was transmitted" |
 | taken over, channel busy | DELIVERY_UNKNOWN |
-| final result, revision 4 (sign S1): sent | TRANSMITTED, reported by the radio |
+| final result, revision 4: sent | TRANSMITTED, reported by the radio |
 | final result: never got a clear channel | back in the queue, no attempt used |

@@ -104,6 +104,8 @@ class HdVoice:
                 self.host.abort()
                 self.host.state = self.L.rawif.ABORTED
         for p in out:
+            if self.L.rawif.unpack(p)[0] == self.L.BEGIN:
+                client.get_status()                           # contract revision 4: a call is taken only right after a request with the next number
             client.send_frame(self.L.PORT, p)
 
     # ---- readiness ----

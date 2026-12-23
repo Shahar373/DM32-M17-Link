@@ -94,6 +94,12 @@ class HdLink:
                 self.counters["bursts_dropped"] += 1
                 self.on_drop(number)
                 continue
+            try:
+                client.get_status()                         # contract revision 4: a burst is taken only right after a request with the next number
+            except Exception:
+                self.counters["bursts_dropped"] += 1
+                self.on_drop(number)
+                raise
             for p in parts:                                 # as one block: the radio keys only after the last of them
                 client.send_frame(3, p)
             self.counters["bursts"] += 1

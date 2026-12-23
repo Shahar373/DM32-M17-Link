@@ -724,6 +724,7 @@ export const en = {
   'rcv.both': 'Heard by both and stored once: {n}',
   'rcv.note': 'The RSP1B only receives. If it fails, the main radio goes on, and it never lets anything be sent.',
   // why something was not sent: one list for every page (lib/labels.ts); tests/unit/test_reasons.py checks that it is complete
+  'why.status_not_asked': 'the radio was not asked for its status right before; it is tried again',
   'why.radio_busy': 'the radio is busy with another transmission',
   'why.channel_busy': 'the channel is busy',
   'why.not_armed': 'transmission is not armed',

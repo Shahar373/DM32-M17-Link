@@ -34,6 +34,8 @@ class Dm32SimBackend(Dm32SerialBackend):
         if firmware is not None:
             from .simfixture import install
             install(self.world.gateway_radio, **firmware)
+        from .simfixture import asks
+        asks(self.world.gateway_radio)                       # last: it has to see every control request
         self.hd_radio = None
         if hdraw or (hdraw is None and cfg.hddata.enabled and cfg.hddata.source == "dm32"):
             self.hd_radio = _hdraw(self.world.gateway_radio, cfg if (cfg.hddata.transmit if hd_tx is None else hd_tx) else None)

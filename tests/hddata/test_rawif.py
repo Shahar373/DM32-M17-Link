@@ -244,3 +244,31 @@ def test_garbage_on_the_line():
     assert b.host.info["flags"] & I.CAP_SIMULATED
     b.host.transmit(FR)
     assert b.run()[-1] == "done"
+
+
+# ---- who answers HD DATA (contract revision 4) ----
+@pytest.mark.parametrize("knows", [True, False])
+def test_a_computer_says_whether_it_answers(knows):
+    b = Bench()
+    b.radio.knows_answers = knows
+    h = I.RawHost(b.pipe.host, radio_tx=True)
+    h.open()
+    b.w.run()
+    assert b.radio.rx_on and b.radio.host_answers == knows and b.radio.stats["bad_messages"] == 0
+    for on in (False, True):
+        h.answers(on)
+        b.w.run()
+        assert b.radio.rx_on and b.radio.host_answers == (on and knows)
+    h.open()                                                               # the heartbeat repeats it
+    b.w.run()
+    assert b.radio.host_answers == knows and b.radio.stats["bad_messages"] == 0
+
+
+def test_a_listening_computer_never_says_that_it_answers():
+    b = Bench()
+    h = I.RawHost(b.pipe.host)
+    h.open()
+    h.answers(True)
+    h.open()
+    b.w.run()
+    assert b.radio.rx_on and not b.radio.host_answers

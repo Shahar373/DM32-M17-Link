@@ -141,9 +141,18 @@ async def test_with_contract_revision_4_a_waiting_packet_is_taken_back_and_was_n
         mid = await r.waiting()
         r.gw.disarm_tx("test")
         assert (await r.stopped())["packet"] == "taken_back"
-        await wait_for(lambda: r.msg(mid)["state"] == "DELIVERY_UNKNOWN", timeout=5, what="its end")
+        await wait_for(lambda: r.msg(mid)["state"] == "QUEUED", timeout=5, what="back in the queue: certain that it never left")
         await channel_clears(r)
-        assert r.radio.keyed == [] and r.radio.c.tx_bursts == 0 and "took it back" in r.msg(mid)["error"]
+        assert r.radio.keyed == [] and r.radio.c.tx_bursts == 0 and r.msg(mid)["attempts"] == 0
+
+
+async def test_with_contract_revision_4_a_cancelled_waiting_packet_is_cancelled_and_not_unknown(make_cfg):
+    async with Rig(make_cfg, "rev4c", final=True) as r:
+        mid = await r.waiting()
+        r.gw.messages.cancel(mid, "test")
+        await wait_for(lambda: r.msg(mid)["state"] == "CANCELLED", timeout=5, what="cancelled")
+        await channel_clears(r)
+        assert r.radio.keyed == [] and r.radio.armed
 
 
 async def test_an_older_firmware_is_never_said_to_have_stopped_the_packet(make_cfg):
@@ -589,3 +598,51 @@ def test_the_end_of_an_autonomous_session_closes_the_gate_and_says_why(make_cfg)
     now[0] = 6.0
     g.check()
     assert why == ["autonomy_ended"]
+
+
+# ---- host contract revision 4: ask right before you send; who answers HD DATA -------------------------------------------------------
+async def test_everything_that_is_sent_follows_a_status_request(make_cfg):
+    """The simulated radio refuses what comes more than 0.8 s after a request with the next number. Nothing of ours may be refused for that."""
+    async with Rig(make_cfg, "asked", hd=True, final=True) as r:
+        r.be.adapter.info.capabilities |= K.CAP_VOICE_3200
+        await wait_for(lambda: r.gw.hddata.session and r.gw.hddata.session.radio_state() == "listening", timeout=15, what="HELLO")
+        res = await r.be.transmit(TxFrame("voice", "GW1TST", FIELD, voice_frames=bytes(16 * 50), voice_mode=3200))
+        assert res.ok, res
+        r.gw.hddata.send("text", text="by HD DATA")
+        await wait_for(lambda: r.be.hd_radio.radio.stats["bursts"] > 0, timeout=20, what="a burst on air")
+        mid = r.gw.messages.create(FIELD, "a text", origin="web")["id"]
+        await wait_for(lambda: r.msg(mid)["state"] in ("TRANSMITTED", "ACKNOWLEDGED"), timeout=20, what="the text")
+        assert r.radio.not_asked == 0
+
+
+async def test_a_packet_that_was_refused_because_the_question_got_lost_is_tried_again(make_cfg):
+    async with Rig(make_cfg, "lostask", final=True) as r:
+        real, r.radio.status_asked = r.radio._tx_allowed, None
+
+        def once(lsf, kind=""):  # noqa: ANN001
+            r.radio._tx_allowed = real
+            r.radio._refuse(12, kind)
+            return False
+        r.radio._tx_allowed = once
+        mid = r.gw.messages.create(FIELD, "again", origin="web")["id"]
+        await wait_for(lambda: r.msg(mid)["state"] in ("TRANSMITTED", "ACKNOWLEDGED"), timeout=20, what="sent")
+        assert len(r.radio.keyed) == 1 and r.msg(mid)["attempts"] == 1
+
+
+@hd_here
+async def test_the_gateway_answers_hd_data_only_while_its_gate_is_open(make_cfg):
+    """INT-01: it says so with RX_ENABLE 2, and takes it back when the gate closes; the radio then answers by itself."""
+    k = {"hd": True}
+    r = Rig(make_cfg, "int01", arm=False, **k)
+    r.cfg.hddata.real_transmit = True
+    sim = r.be.hd_radio.radio
+    async with r:
+        await wait_for(lambda: r.gw.hddata.session and r.gw.hddata.session.radio_state() == "listening", timeout=15, what="HELLO")
+        await asyncio.sleep(.6)
+        assert sim.rx_on and not sim.host_answers and not r.gw.hddata.session.station.rx.answer
+        await r.armed()
+        await wait_for(lambda: sim.host_answers, timeout=5, what="the gateway answers")
+        assert r.gw.hddata.session.station.rx.answer
+        r.gw.disarm_tx("test")
+        await wait_for(lambda: not sim.host_answers, timeout=5, what="the radio answers again")
+        assert sim.rx_on and not r.gw.hddata.session.station.rx.answer

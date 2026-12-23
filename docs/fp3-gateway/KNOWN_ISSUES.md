@@ -10,9 +10,9 @@
 | B3 | Live push-to-talk as standard M17 through a radio | the KISS voice stream takes finished recordings only. As HD LIVE it is complete, see B2 | firmware |
 | B4 | Hearing and speaking HD LIVE, IMBE messages | the IMBE codec is not distributed. Build it yourself and name it in `gateway.env` | operator |
 | B5 | Noticing a changed channel on the DM32 | the radio does not report it. **When armed, the gateway transmits on whatever channel the radio is set to** | firmware (R7) |
-| B7 | **Stopping a text that already waits in the radio while a call comes in.** The stop is sent after the call; the text may leave in between | writing during a reception can latch the PTT line ([RADIO_STOP.md](RADIO_STOP.md)). Until the firmware waits after a reception (S3): TX inhibit on the radio | firmware |
-| B8 | HD DATA to a gateway that is armed for M17 but may not send HD DATA gets no answer (INT-01): the file arrives, its sender sees "unknown" | the radio leaves the answer to an armed computer. Contract revision 4 (S6) | firmware, then the shared library here |
-| B9 | "Transmitted" for M17 texts means "the radio has it" (INT-03) | firmware up to revision 3 does not report the end of a packet (S1, S2) | firmware |
+| B7 | Firmware before contract revision 4: **stopping a text that already waits in the radio while a call comes in.** The stop is sent after the call; the text may leave in between | writing during a reception can latch the PTT line ([RADIO_STOP.md](RADIO_STOP.md)). Revision 4 waits 1 s after a reception (S3). Older: TX inhibit on the radio | update the firmware |
+| B8 | Firmware before revision 4: HD DATA to a gateway that is armed for M17 but may not send HD DATA gets no answer (INT-01): the file arrives, its sender sees "unknown" | the radio leaves the answer to an armed computer. Solved with revision 4 (S6) | update the firmware |
+| B9 | Firmware before revision 4: "transmitted" for M17 texts means "the radio has it" (INT-03) | firmware up to revision 3 does not report the end of a packet (S1, S2) | update the firmware |
 | B6 | DATA ONLY over a radio | there is no interface to the radio for it | firmware |
 
 ## Limits of this branch

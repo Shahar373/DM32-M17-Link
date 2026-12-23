@@ -146,8 +146,8 @@ class TrxSession(RxSession):
     backend, receive_only = "raw frames", False
 
     def __init__(self, me: str, transport, path=":memory:", on_event=None, clock=time.monotonic, thread=True, *, permit=None, note_tx=None,
-                 receipts=True, queue_ttl_s=1800.0, real_tx=False):
-        self.real_tx = real_tx is True
+                 receipts=True, queue_ttl_s=1800.0, real_tx=False, gate_open=None):
+        self.real_tx, self._gate_open = real_tx is True, gate_open or (lambda: True)
         self._timers, self._n = [], itertools.count()
         self._ask, self.note_tx, self._noted, self.receipts, self.queue_ttl_s = permit, note_tx, 0.0, receipts, queue_ttl_s
         self._rebuild, self._why, self.resets, self.errors, self.last_error = "", "", 0, 0, ""
@@ -245,7 +245,13 @@ class TrxSession(RxSession):
             if self._stop:
                 return
             flags = (self.radio.info or {}).get("flags", 0)
-            self.station.rx.answer = bool(self.receipts and flags & rawif.CAP_TX)     # a receive-only radio: no answers are prepared
+            # A receive-only radio: no answers are prepared. A real one of contract revision 4 is told who answers other stations: this program only while its
+            # own gate is open; otherwise the radio does, if its operator allowed that (INT-01). Never both.
+            may = bool(self.receipts and flags & rawif.CAP_TX)
+            if self.real_tx:
+                may = may and (bool(self._gate_open()) or not flags & rawif.CAP_ANSWERS)
+                self.radio.answers(may)
+            self.station.rx.answer = may
             for _ in range(200):
                 if not self._timers or self._timers[0][0] > self.clock():
                     break

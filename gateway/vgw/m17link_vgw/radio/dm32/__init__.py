@@ -38,7 +38,7 @@ from ..base import (Capabilities, ChannelState, Identity, RadioBackend, RadioErr
 from . import devstatus
 from .line import HD_CALL, IDLE, QUIET, LineConfig, LineDecision, LineState, LineWatch, decide
 from .session import SessionPolicy, SessionTracker
-from .stop import RadioStop
+from .stop import MAY_STILL_GO, TAKEN_BACK, RadioStop
 from .voice_rx import Dm32VoiceRx
 
 ARM_REQUEST_EVERY_S = 30.0
@@ -326,6 +326,10 @@ class Dm32SerialBackend(RadioBackend):
                 return 0, "the DM32 is not connected"
             if self.stops.owed:
                 return 0, "TX was stopped"
+            try:
+                c.get_status()                                # contract revision 4: a stream is taken only right after a request with the next number
+            except Exception as e:  # noqa: BLE001
+                return 0, f"the radio did not answer before the stream ({type(e).__name__})"
             n = c.send_stream(seg.lsf, seg.payloads)
             if n < len(seg.payloads) and self.stops.owed:
                 self._stop_step(time.monotonic(), force=True)      # our own stream was all that used the line
@@ -804,10 +808,10 @@ class Dm32SerialBackend(RadioBackend):
                 if ref:
                     self._call(self.on_taken_back, ref, HostMessenger.TAKEN_BACK)
             h["ended"] = True
-            return "taken_back", None
+            return TAKEN_BACK, None
         if a.info.capabilities & (1 << 18 | 1 << 19) or same and code not in (None, 8):       # host contract revision 3: it takes back what it still has
             return "ended", None
-        return "may_still_go", time.time() + left
+        return MAY_STILL_GO, time.time() + left
 
     def _withhold_pending(self, why: str) -> None:
         """Messages that the radio does not have yet do not leave any more, and it is certain that they did not."""
@@ -1183,8 +1187,10 @@ class Dm32SerialBackend(RadioBackend):
             return withheld(err)
         ok = st in ("sent", "delivered")
         ambiguous = False
-        if getattr(msg, "busy", False):               # the radio's final word: it never keyed
-            return TxResult(False, t0, time.time(), 0.0, err, simulated=self.device_simulated, withheld="channel_busy")
+        never = getattr(msg, "never_aired", "")       # the radio's final word: it never keyed
+        if never:
+            why = "channel_busy" if never == "busy" else "cancelled" if frame.stopped else "not_armed"
+            return TxResult(False, t0, time.time(), 0.0, err, simulated=self.device_simulated, withheld=why)
         evidence = "radio_reported" if st == "delivered" else getattr(msg, "evidence", "") or "handed_over"
         if not ok:
             if getattr(msg, "handed", False):

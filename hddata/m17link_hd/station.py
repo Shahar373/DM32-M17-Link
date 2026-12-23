@@ -89,7 +89,9 @@ class Station:
         self.radio.open()
 
     def _raw(self, transport):
-        return rawif.RawHost(transport, self._on_tx, self._on_rx, self._on_activity, radio_tx=self.radio_tx)
+        h = rawif.RawHost(transport, self._on_tx, self._on_rx, self._on_activity, radio_tx=self.radio_tx)
+        h.answering = self.radio_tx and self.rx.answer
+        return h
 
     @property
     def now(self):

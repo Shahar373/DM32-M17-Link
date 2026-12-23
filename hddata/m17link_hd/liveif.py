@@ -11,7 +11,7 @@ import struct
 from m17link import kiss
 
 from . import rawif
-from .rawif import ACCEPTED, FINAL, ON_AIR, PORT, REASONS, TX_NAMES, TransmitDisabled, pack, unpack
+from .rawif import ACCEPTED, FINAL, ON_AIR, PORT, REASONS, TX_NAMES, TransmitDisabled, ask_status, pack, unpack
 
 HELLO, RX_ENABLE, BEGIN, DATA, END, ABORT = range(0x10, 0x16)
 INFO, RX_START, RX_DATA, RX_END, TX_STATE, TX_LEVEL = range(0xA0, 0xA6)
@@ -77,6 +77,7 @@ class LiveHost:
         self.call = self.call + 1 & 0xFFFF
         self.state, self.sent, self.want, self.waiting, self.total, self.units = 0, 0, 0, 0, None, []
         self._asked, self._ended = self._now, False
+        ask_status(self.transport)                                         # as rawif.RawHost does
         self.transport.write(pack(BEGIN, struct.pack(">H6s6sB", self.call, dst, src, IMBE)))
         return self.call
 

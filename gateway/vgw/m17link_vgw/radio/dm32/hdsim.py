@@ -95,7 +95,8 @@ class LivePeer:
             self._state(*self.last)
             return
         src = int.from_bytes(src, "big")
-        why = (rawif.R_BUSY if self.call else liveif.R_CODEC if codec != liveif.IMBE else rawif.R_MODE if self.mode() != "hd_live" else rawif.R_NOT_ARMED
+        asked = getattr(self.vr, "status_asked", lambda: True)()
+        why = (rawif.R_NOT_ASKED if not asked else rawif.R_BUSY if self.call else liveif.R_CODEC if codec != liveif.IMBE else rawif.R_MODE if self.mode() != "hd_live" else rawif.R_NOT_ARMED
                if not self.vr.armed else rawif.R_CHECK if self.vr.inhibit else liveif.R_SOURCE if src not in (0, self.own) else 0)
         if why:
             self.stats["refused"] += 1
@@ -228,6 +229,8 @@ class HdPeer:
         n = self.radio.stats["refused"]
         if m is None:
             self.radio.stats["bad_messages"] += 1
+        elif m[0] == rawif.TX_BEGIN and self.radio.tx_built_in and not getattr(self.vr, "status_asked", lambda: True)():
+            self.radio._state(int.from_bytes(m[1][:2], "big"), rawif.REFUSED, rawif.R_NOT_ASKED)
         else:
             self.radio._message(*m)
         self.stats["tx_refused"] += self.radio.stats["refused"] - n

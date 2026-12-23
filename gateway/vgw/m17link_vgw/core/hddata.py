@@ -80,7 +80,8 @@ class HdDataService:
                 if c.transmit:
                     from ..radio.dm32.hdtrx import TrxSession
                     s = TrxSession(me, link, file, on_event=self._event, permit=self._radio_permit, note_tx=self._sent, receipts=c.receipts,
-                                   queue_ttl_s=c.queue_ttl_s, real_tx=c.real_transmit)
+                                   queue_ttl_s=c.queue_ttl_s, real_tx=c.real_transmit,
+                                   gate_open=lambda: self.gw.backend.may_go_on()[0])
                     link.on_close, link.on_drop = s.lost, s.not_sent
                     self.gw.backend.hd_sending = lambda: s.sending
                 else:

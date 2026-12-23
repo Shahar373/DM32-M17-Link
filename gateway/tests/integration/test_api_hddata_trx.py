@@ -353,6 +353,8 @@ def test_a_real_radio_needs_the_written_decision(real):
     s = TrxSession("GW1TST", Line(), clock=lambda: w.world.now, thread=False, permit=lambda t: asked.append(t) or "", real_tx=real)
 
     class Client:
+        get_status = staticmethod(lambda: {})                # asked right before each burst (host contract revision 4)
+
         @staticmethod
         def send_frame(port, payload):
             from m17link import kiss

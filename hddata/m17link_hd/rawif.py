@@ -24,14 +24,16 @@ HOST_RADIO_TX_ENABLED = False                                             # the 
 PORT, VERSION = 3, 1
 HELLO, TX_BEGIN, TX_DATA, TX_COMMIT, TX_ABORT, RX_ENABLE, STATUS_GET = 1, 2, 3, 4, 5, 6, 7
 HELLO_REPLY, TX_STATE, RX_FRAME, RX_END, STATUS = 0x81, 0x90, 0x91, 0x92, 0x93
-CAP_SIMULATED, CAP_TX, CAP_ARMED, CAP_STATUS = 1, 2, 4, 8                              # flags of HELLO_REPLY
+CAP_SIMULATED, CAP_TX, CAP_ARMED, CAP_STATUS, CAP_ANSWERS = 1, 2, 4, 8, 16             # flags of HELLO_REPLY
+RX_OFF, RX_ON, RX_AND_ANSWER = b"\0", b"\1", b"\2"                                   # RX_ENABLE; the last only for a radio with CAP_ANSWERS
 ACCEPTED, ON_AIR, DONE, REFUSED, ABORTED, EXPIRED = range(1, 7)           # TX_STATE
 TX_NAMES = {ACCEPTED: "accepted", ON_AIR: "on_air", DONE: "done", REFUSED: "refused", ABORTED: "aborted", EXPIRED: "expired"}
 FINAL = {DONE, REFUSED, ABORTED, EXPIRED}
 R_OK, R_BUSY, R_CHANNEL, R_NOT_ARMED, R_DAMAGED, R_TOO_LONG, R_TX_OFF, R_OPERATOR, R_SESSION, R_CHECK, R_MODE, R_TIMEOUT, R_FAILED = range(13)
+R_NOT_ASKED = 16                                                          # 13-15: liveif.py
 REASONS = {R_OK: "", R_BUSY: "radio_busy", R_CHANNEL: "channel_busy", R_NOT_ARMED: "not_armed", R_DAMAGED: "burst_damaged", R_TOO_LONG: "too_long",
            R_TX_OFF: "tx_not_in_this_firmware", R_OPERATOR: "operator_took_over", R_SESSION: "host_session_lost", R_CHECK: "tx_inhibited", R_MODE: "hd_data_off",
-           R_TIMEOUT: "time_out", R_FAILED: "transmitter_failed"}
+           R_TIMEOUT: "time_out", R_FAILED: "transmitter_failed", R_NOT_ASKED: "status_not_asked"}
 MAX_FRAMES = W.WINDOW + 2                                                 # of the protocol. A radio's own limit is in its HELLO: 64 in m17link-fp3-full
 STATUS_FLAGS = ("armed", "inhibit", "running", "channel_busy", "waiting", "on_air")
 MODES = ("standard", "hd_live", "hd_data")
@@ -91,17 +93,23 @@ class RawReceiver:
     def __init__(self, transport, on_rx=None, on_activity=None):
         self.transport, self.on_rx, self.on_activity = transport, on_rx or _ignore, on_activity or _ignore
         self.decoder = kiss.Decoder()
-        self.info = None
+        self.info, self.answering = None, False
         self.stats = {"bad_messages": 0, "hellos": 0, "rx_bursts": 0, "rx_gaps": 0, "radio_restarts": 0}
+        self._said = False
         self._rx_id, self._rx, self._rx_t, self._ms, self.frames = None, {}, 0.0, 0, 0
         transport.on_read = self.feed
 
     def open(self):
         """Also the heartbeat: a radio stops handing over frames 30 s after the last HELLO or RX_ENABLE."""
-        self.transport.write(pack(HELLO, bytes([VERSION])) + pack(RX_ENABLE, b"\1"))
+        self.transport.write(pack(HELLO, bytes([VERSION])) + self._enable())
+
+    def _enable(self):
+        """A radio leaves the answers to HD DATA to a computer only when that says so. An older one does not know the word, and takes it for damage."""
+        self._said = self.answering and bool(self.info and self.info["flags"] & CAP_ANSWERS)
+        return pack(RX_ENABLE, RX_AND_ANSWER if self._said else RX_ON)
 
     def close(self):
-        self.transport.write(pack(RX_ENABLE, b"\0"))
+        self.transport.write(pack(RX_ENABLE, RX_OFF))
 
     def feed(self, data: bytes):
         for f in self.decoder.feed(data):
@@ -115,6 +123,8 @@ class RawReceiver:
         if op == HELLO_REPLY and len(b) >= 4:
             self.info = {"version": b[0], "flags": b[1], "max_frames": b[2], "soft_bits": b[3]}
             self.stats["hellos"] += 1
+            if self._said != (self.answering and bool(b[1] & CAP_ANSWERS)):   # another radio than the last HELLO's, or the first one
+                self.transport.write(self._enable())
         elif op == RX_FRAME and len(b) == 9 + W.CODED_BITS // 2:
             rid, seq, kind, ms, _quality = struct.unpack(">HBBIB", b[:9])
             if 1000 < self._ms - ms < 1 << 31:
@@ -147,9 +157,17 @@ class RawReceiver:
             self.on_rx([rx[i] for i in sorted(rx)], self._rx_t)
 
 
+def ask_status(transport):
+    ask = getattr(transport, "ask_status", None)
+    if ask:
+        ask()
+
+
 class RawHost(RawReceiver):
     """Both halves. transport also has `simulated` (bool). on_tx(burst id, state, reason, radio seconds); on_status(status_unpack's result).
 
+    transport.ask_status(), if it has one, writes a GET_STATUS control request with the next number and does not wait: a radio takes a burst only
+    within 0.8 s of one (contract revision 4), so it is called right before each. Without it the caller has to have asked.
     ABORTED may have been on air: treat it as sent. A burst without any final state: ask with status(), and if that does not name it, the same.
     first_burst: the first id is the one after it. Random by default: a radio does not send the id it ended last with the same content again."""
 
@@ -158,6 +176,15 @@ class RawHost(RawReceiver):
         self.on_tx, self.on_status, self.radio_tx, self.last_status = on_tx or _ignore, on_status or _ignore, radio_tx is True, None
         self.burst = random.randrange(1 << 16) if first_burst is None else first_burst
         self.stats["tx_bursts"] = 0
+        self.answering = self.radio_tx
+
+    def answers(self, on: bool):
+        """Whether this program answers other stations' HD DATA now. While it may not send, say False: the radio then answers by itself, if its operator
+        allowed that. Without radio_tx it stays False."""
+        on = bool(on and self.radio_tx)
+        if on != self.answering:
+            self.answering = on
+            self.transport.write(self._enable())
 
     def transmit(self, frames, expires_ms: int = 3000) -> int:
         """Hand a whole burst over. The radio keys only after COMMIT and only if every byte arrived, so USB timing never reaches the air."""
@@ -172,6 +199,7 @@ class RawHost(RawReceiver):
         out = [pack(TX_BEGIN, b + struct.pack(">BIH", len(frames), zlib.crc32(_frames_bytes(frames)), expires_ms))]
         for i in range(0, len(frames), FRAMES_PER_WRITE):
             out.append(pack(TX_DATA, b + bytes([i]) + _frames_bytes(frames[i:i + FRAMES_PER_WRITE])))
+        ask_status(self.transport)
         self.transport.write(b"".join(out) + pack(TX_COMMIT, b))
         self.stats["tx_bursts"] += 1
         return self.burst
@@ -208,7 +236,8 @@ class SimRadio:
         self.air, self.transport, self.armed, self.tx_built_in, self.key_up_s = air, transport, armed, tx_built_in, key_up_s
         self.decoder = kiss.Decoder()
         self.load = None                                                  # the one burst buffer
-        self.keyed = self.rx_on = False
+        self.keyed = self.rx_on = self.host_answers = False
+        self.knows_answers = True                                          # False: a radio of contract revision 3
         self.on_air_until = 0.0
         self.stats = {"refused": 0, "bad_messages": 0, "bursts": 0}
         self._rx_id, self._ending = 0, None                                 # _ending: id, frames, CRC of the burst whose end is told next
@@ -233,10 +262,10 @@ class SimRadio:
 
     def _message(self, op, b):
         if op == HELLO:
-            flags = CAP_SIMULATED | CAP_TX * self.tx_built_in | CAP_ARMED * self.armed | CAP_STATUS
+            flags = CAP_SIMULATED | CAP_TX * self.tx_built_in | CAP_ARMED * self.armed | CAP_STATUS | CAP_ANSWERS * self.knows_answers
             self.transport.write(pack(HELLO_REPLY, bytes([VERSION, flags, self.max_frames, 4])))
-        elif op == RX_ENABLE and len(b) == 1:
-            self.rx_on = bool(b[0])
+        elif op == RX_ENABLE and len(b) == 1 and b[0] < 2 + self.knows_answers:
+            self.rx_on, self.host_answers = bool(b[0]), b[0] == 2
         elif op == TX_BEGIN and len(b) == 9:
             burst, n, crc, exp = struct.unpack(">HBIH", b)
             if self.keyed or self.load and self.load["committed"]:

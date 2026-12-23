@@ -22,6 +22,7 @@ import time
 
 PENDING, CONFIRMED, UNCONFIRMED, NOT_CONNECTED = "pending", "confirmed", "unconfirmed", "not_connected"
 RETRY_S = (0.3, 1.0, 2.0, 5.0)
+TAKEN_BACK, MAY_STILL_GO = "taken_back", "may_still_go"      # what became of a packet that the radio already had
 WAITS_IN_RADIO_S = 6.0           # a packet waits at most 5 s for a clear channel inside the radio
 
 

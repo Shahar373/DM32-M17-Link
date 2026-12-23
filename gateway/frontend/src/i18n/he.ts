@@ -709,6 +709,7 @@ export const he: Record<Key, string> = {
   'rcv.both': 'נקלטו בשניהם ונשמרו פעם אחת: {n}',
   'rcv.note': 'ה־RSP1B קולט בלבד. אם הוא נכשל הרדיו הראשי ממשיך, והוא לעולם אינו מאפשר שידור.',
   // why something was not sent: one list for every page (lib/labels.ts); tests/unit/test_reasons.py checks that it is complete
+  'why.status_not_asked': 'הרדיו לא נשאל על מצבו רגע לפני השידור; יהיה ניסיון נוסף',
   'why.radio_busy': 'הרדיו עסוק בשידור אחר',
   'why.channel_busy': 'הערוץ תפוס',
   'why.not_armed': 'השידור אינו דרוך',

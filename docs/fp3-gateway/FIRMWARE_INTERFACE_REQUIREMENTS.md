@@ -89,16 +89,18 @@ rules stay. One voice frame each 40 ms is 200 B at the receiver and 50 B at the 
 | `hddata/m17link_hd/session.py` | same | a session class with both halves over a real transport | done as an adapter in the gateway: `radio/dm32/hdtrx.py`; move it if Studio needs it |
 | `sdr/m17link_sdr/hd.py` | SDR | `HdMonitor` drops the voice frames | the gateway feeds `HdReceiver` itself and leaves the monitor alone |
 
-## Stops and final results (GW-13, INT-01, INT-03, FW-09), agreed with the firmware session for contract revision 4
+## Stops and final results (GW-13, INT-01, INT-03, FW-09): host contract revision 4
+
+Published by the firmware session in `11aa03f` ([HOST_CONTRACT](../fp3/HOST_CONTRACT.md)). SIMULATION on both sides.
 
 | # | Asked or announced | Gateway's side |
 |---|---|---|
-| S1 | Asked: bit 0x40 of GET_STATUS's `valid` byte = `packet_result` is the packet's end and `tx_bursts` counts at key-up. Without a sign the two meanings of result 8 cannot be told apart | reads it already; without it, "handed over" only |
-| S2 | Announced: result 8 → 1 (sent), 3 (taken back), 6 (never on air) or 7 (ended on air), same `packet_id` | done, simulated |
-| S3 | Asked: after a reception that was handed to the computer, packets, bursts and calls from the computer wait at least 1 s of clear channel, or are given back. A stop cannot be written during the reception | sends the stop about 0.4 s after the last byte |
-| S4 | Announced (FW-09): a packet is taken only when the last control request is at most 4 s old, a burst or call 12 s | GET_STATUS is read directly before each |
-| S5 | Announced (FW-04): after 12 s of silence the radio acknowledges for itself again | polls every 5 s while it holds that role |
-| S6 | Announced (INT-01): RX_ENABLE value 2 = "this computer answers HD DATA" | needs the new shared library; it is taken with the firmware's commit |
+| S1 | Bit 0x40 of GET_STATUS's `valid` byte = `packet_result` is the packet's end and `tx_bursts` counts at key-up. Without a sign the two meanings of result 8 cannot be told apart | done; without it, "handed over" only |
+| S2 | Result 8 → 1 (sent), 3 (taken back), 6 (never on air) or 7 (ended on air), same `packet_id` | done |
+| S3 | After a reception that was handed to the computer, packets, bursts and calls from the computer wait 1.0 s more. A stop cannot be written during the reception | sends the stop about 0.4 s after the last byte |
+| S4 | FW-09: a packet, stream, burst or call is taken only within 0.8 s of a control request with the very next number (else refusal 12 / reason 16) | GET_STATUS is read directly before each. The simulated radio always refuses without it |
+| S5 | FW-04: after 12 s of silence the radio acknowledges for itself again | polls every 5 s while it holds that role |
+| S6 | INT-01: RX_ENABLE value 2 = "this computer answers HD DATA" | said only while the gate is open and `real_transmit` is on; taken back when it closes, and the radio answers again |
 
 ## What the gateway shows for each firmware
 

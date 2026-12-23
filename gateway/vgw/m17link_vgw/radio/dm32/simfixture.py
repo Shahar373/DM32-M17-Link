@@ -108,6 +108,36 @@ def install(radio, *, reliable: bool = True, gateway_meta: bool = True, role_ech
     radio._caps, radio._on_control = caps, control
 
 
+ASKED_S = 0.8                   # M17L_ASKED_MS: how long a control request with the next number allows a packet, stream, burst or call
+
+
+def asks(radio) -> None:
+    """Host contract revision 4: whatever is sent needs a control request with the very next number at most 0.8 s before it, else refusal 12 (bursts and calls:
+    reason 16, hdsim.py). Always on in the simulated DM32: older firmware does not ask for it and loses nothing by it."""
+    radio.asked_at, radio.asked_seq, radio.not_asked = -1e9, None, 0
+    base_ctl, base_allowed = radio._on_control, radio._tx_allowed
+
+    def control(req, now):  # noqa: ANN001
+        if radio.asked_seq is None or req.seq == (radio.asked_seq + 1) & 0xFF:
+            radio.asked_at = now
+        radio.asked_seq = req.seq
+        return base_ctl(req, now)
+
+    def fresh() -> bool:
+        ok = radio.medium.clock() - radio.asked_at <= ASKED_S
+        radio.not_asked += not ok
+        return ok
+
+    def allowed(lsf, kind=""):  # noqa: ANN001
+        if not base_allowed(lsf, kind):
+            return False
+        if not fresh():
+            radio._refuse(12, kind)
+            return False
+        return True
+    radio._on_control, radio._tx_allowed, radio.status_asked = control, allowed, fresh
+
+
 WAIT_S = 5.0                    # M17_MSG_WAIT_MS of the radio core: how long a packet waits for a clear channel
 
 
@@ -117,9 +147,9 @@ def queue(radio, *, withdraw: bool = True, final: bool = False, session_s: float
 
     * ``withdraw``: TX_DISARM, ABORT and a lapsed session take the waiting packet back, result 3 (m17link-fp3-full, host contract revision 3, announced
       by capability bits 18 and 19). False is every older image: TX_DISARM is answered and the packet still goes out;
-    * ``final``: host contract revision 4 (INT-03) as the firmware session announced it: ``tx_bursts`` counts at key-up, a packet that never got a clear
+    * ``final``: host contract revision 4 (INT-03) ``tx_bursts`` counts at key-up, a packet that never got a clear
       channel counts in ``tx_refused`` (result 6, refusal 3), the end is reported under the same packet_id. Bit 0x40 of GET_STATUS's ``valid`` byte says
-      so; that bit is this side's PROPOSAL;
+      so;
     * ``session_s``: the permission lapses after this much silence of the computer.
 
     ``radio.waiting`` is the packet in the slot, ``radio.keyed`` every packet that went on air (time, body), ``radio.dropped`` those that did not."""

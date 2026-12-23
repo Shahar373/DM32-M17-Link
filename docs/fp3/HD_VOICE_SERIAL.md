@@ -62,6 +62,7 @@ Accept longer bodies: later revisions append. Addresses are M17's 48-bit callsig
 | 13 | the audio came too late |
 | 14 | the source is not this radio's callsign |
 | 15 | another codec |
+| 16 | no control request with the next number in the 0.8 s before ([contract](HOST_CONTRACT.md#permission-to-transmit)) |
 
 1. **The permission is the existing one**: armed on the radio's own keys, no TX inhibit, a channel that may transmit. HD LIVE must be the radio's mode, chosen by its operator, else reason 10.
 2. After 4 units the radio asks for the channel, with the same listen-before-talk as a message. Not clear within **0.9 s**: refused, reason 2. Speech is never kept and sent later.
@@ -71,7 +72,7 @@ Accept longer bodies: later revisions append. Addresses are M17's 48-bit callsig
 6. V_DATA may repeat units: those already taken are ignored. Units that do not fit in the 32 are not taken; V_TX_LEVEL names the next one wanted. A number that is skipped is filled with silence.
 7. V_ABORT, ABORT, disarm, the end of a permission, a new program on the port and a lost session end the call at the next 40 ms frame, with its end words. TX inhibit cuts at once. Before the first frame: nothing is sent.
    A V_END with 0 units is a V_ABORT.
-8. **The same call id as the last call: never sent again**, its final state is repeated. Begin a session with a random id.
+8. **The same call id as the last call: never sent again**, its final state is repeated. From contract revision 4 also with refused calls in between: the last call of which anything was sent is remembered too. Begin a session with a random id.
 9. One call or one HDRAW burst at a time. The other is refused, reason 1.
 
 **The operator's PTT during a computer's call.** The radio does not read a new press on this line while it transmits (its own transmission can look like one). But a held PTT grounds the line, so no V_DATA
