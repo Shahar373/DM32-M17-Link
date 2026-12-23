@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: MIT
-"""HD DATA in both directions over the DM32's raw frames (HDRAW version 1). SIMULATION ONLY today: ``m17link_hd.rawif.RawHost`` refuses to
-transmit unless both the line and the radio say "simulated" (``HOST_RADIO_TX_ENABLED``), and nothing here can change that.
+"""HD DATA in both directions over the DM32's raw frames (HDRAW version 1). A real radio is sent through only with
+``real_tx``, which the gateway takes from ``[hddata] real_transmit`` and nothing else sets; without it both the line and the radio must say
+"simulated". It has run against simulated radios only.
 
 Nothing of the protocol is implemented here. ``TrxSession`` is ``RxSession`` (the line, the greetings, the receiving half) with the package's full
 ``Station`` (queue, ARQ, store) in place of its listener. What this file adds is what a real cable and a real operator need:
 
-* a burst leaves only when the radio said that it has a transmitter and is armed, and the gateway's gate agrees (``permit``);
+* a burst leaves only when the gateway's gate agrees (``permit``) and the radio has just said, for this burst (STATUS_GET), that it is armed, not
+  inhibited, in HD DATA mode and free;
 * what is known about a burst comes from the radio's TX_STATE only. ``stage`` keeps the steps apart:
   queued -> submitted (written to the cable) -> radio_accepted -> on_air -> transmitted -> delivered;
 * a lost cable or a restarted radio is treated exactly like a restart of this program: what was running becomes INTERRUPTED or UNKNOWN, what was
@@ -16,6 +18,7 @@ from __future__ import annotations
 import heapq
 import itertools
 import logging
+import math
 import random
 import time
 
@@ -29,6 +32,7 @@ from m17link_hd.store import HELD, QUEUED
 
 log = logging.getLogger("m17link_vgw.hddata")
 PTT_QUIET_S = 10.0                 # after the operator took the radio
+STATUS_FRESH_S, STATUS_WAIT_S, STATUS_TRIES = 1.0, 1.0, 3
 STAGES = ("queued", "submitted", "radio_accepted", "on_air", "transmitted")
 
 
@@ -38,11 +42,60 @@ class RadioStation(Station):
     def __init__(self, *a, **k):
         self.stage: dict[int, str] = {}            # job id -> how far its present burst got, as the radio reports it
         self.taken_over = -1e9
+        self.status_at = self.asked_at = -math.inf  # the radio's last STATUS, and our last question
+        self.unanswered = 0
         self.fresh: dict[int, float] = {}          # job id -> when the operator released it; otherwise its age counts from its making
         super().__init__(*a, **k)
+        self.radio.on_status = self._on_status
+
+    # ---- STATUS_GET (host contract): before every burst, once a second while something waits, and when the end of a burst was not reported ----
+    def _status_known(self) -> bool:
+        """Asks when the last answer is old. False: wait for the answer, which calls ``_kick`` again."""
+        i, now = self.radio.info, self.clock()
+        if not i or not i["flags"] & rawif.CAP_TX or not i["flags"] & rawif.CAP_STATUS or now - self.status_at < STATUS_FRESH_S:
+            return True                                                    # nothing to ask, or it was: ``permit`` judges
+        if now - self.asked_at >= STATUS_WAIT_S:
+            if self.asked_at > self.status_at:
+                self.unanswered += 1
+            self.asked_at = now
+            self.radio.status()
+        self._later(STATUS_WAIT_S)
+        return self.unanswered >= STATUS_TRIES
+
+    def _on_status(self, s):
+        self.status_at, self.unanswered = self.clock(), 0
+        if self.tx and s["last"] and s["last"][0] == self.tx[0] and s["last"][1] in rawif.FINAL:
+            self._on_tx(*s["last"], -math.inf)                             # its TX_STATE got lost on the cable
+        self.at(0, self._kick)
+
+    def _kick(self):
+        if (not self.tx and not self.stopped and (self.answers or self.cancels or self.active or any(j.state == QUEUED for j in self.jobs.values()))
+                and not self._status_known()):
+            return
+        super()._kick()
+
+    def _lost(self, burst):
+        if self.tx and self.tx[0] == burst:
+            self.asked_at = self.clock()
+            self.radio.status()
+            self.at(STATUS_WAIT_S, lambda: super(RadioStation, self)._lost(burst))
+
+    def status_problem(self) -> str:
+        """What the radio's STATUS has against a burst now."""
+        if not self.radio.info["flags"] & rawif.CAP_STATUS:
+            return "firmware_too_old"
+        if self.clock() - self.status_at > STATUS_FRESH_S + .5:
+            return "radio_silent" if self.unanswered >= STATUS_TRIES else "asking_radio"
+        s = self.radio.last_status
+        return ("hd_data_off" if not s["running"] else "tx_inhibited" if s["inhibit"] else "radio_not_armed" if not s["armed"] else
+                "radio_busy" if s["waiting"] or s["on_air"] or not s["free"] else "channel_busy" if s["channel_busy"] else "")
 
     def _put(self, m, job, tries, asked=False):
         ok = super()._put(m, job, tries, asked)
+        if ok:
+            self.status_at = -math.inf                                     # the next burst needs its own answer
+            n = self.tx[0]                                                 # no final report by then: the radio knows the end of its last burst
+            self.at(W.air_s(2 + (len(m.frames) if isinstance(m, W.Data) else 0)) + 2.5, lambda: self.tx and self.tx[0] == n and self.radio.status())
         if ok and job:
             self.stage[job.id] = "submitted"
             self._changed(job)
@@ -99,6 +152,8 @@ class RadioStation(Station):
             st = "waiting_for_answer"
         left = max(0, d["bytes"] - d["bytes_confirmed"])
         d["stage"] = st
+        if d["blocked"] == "asking_radio":
+            d["blocked"] = ""                                              # for some milliseconds before each burst: nothing to tell
         d["missing"] = sorted(j.sender.missing)[:88] if j.sender and not d["final"] else []
         d["eta_s"] = round(8 * left / d["rate_bps"], 1) if d["rate_bps"] and not d["final"] else None
         return d
@@ -108,7 +163,8 @@ class TrxSession(RxSession):
     backend, receive_only = "raw frames", False
 
     def __init__(self, me: str, transport, path=":memory:", on_event=None, clock=time.monotonic, thread=True, *, permit=None, note_tx=None,
-                 receipts=True, queue_ttl_s=1800.0):
+                 receipts=True, queue_ttl_s=1800.0, real_tx=False):
+        self.real_tx = real_tx is True
         self._timers, self._n = [], itertools.count()
         self._ask, self.note_tx, self._noted, self.receipts, self.queue_ttl_s = permit, note_tx, 0.0, receipts, queue_ttl_s
         self._rebuild, self._why, self.resets, self.errors, self.last_error = "", "", 0, 0, ""
@@ -124,7 +180,7 @@ class TrxSession(RxSession):
     def _build(self):
         self._timers.clear()
         self.store.base = self.store.up                         # the station's uptime goes on where the one before stopped
-        self.station = RadioStation(bearer.encode_callsign(self.me), self, self.store, self.clock, self._at, permit=self._permit, answer=self.receipts,
+        self.station = RadioStation(bearer.encode_callsign(self.me), self, self.store, self.clock, self._at, permit=self._permit, answer=self.receipts, radio_tx=self.real_tx,
                                     on_event=lambda k, i: self._events.append((k, self._named(i))))
         self._noted = 0.0
         self.radio, take = self.station.radio, self.station.radio.on_rx
@@ -165,14 +221,16 @@ class TrxSession(RxSession):
             return "radio_not_ready"
         if not i["flags"] & rawif.CAP_TX:
             return "tx_not_in_this_firmware"
-        if not rawif.HOST_RADIO_TX_ENABLED and not (self.simulated and i["flags"] & rawif.CAP_SIMULATED):
-            return "host_tx_locked"
+        if not self.real_tx and not (self.simulated and i["flags"] & rawif.CAP_SIMULATED):
+            return "real_tx_off"
+        if not i["flags"] & rawif.CAP_STATUS:
+            return "firmware_too_old"
         if self.clock() - self.station.taken_over < PTT_QUIET_S:
             return "operator_took_over"
         return ""
 
     def _permit(self, seconds: float) -> str:
-        return self.tx_problem() or (self._ask(seconds) if self._ask else "")
+        return self.tx_problem() or (self._ask(seconds) if self._ask else "") or self.station.status_problem()
 
     @property
     def can_send(self) -> bool:
@@ -243,8 +301,13 @@ class TrxSession(RxSession):
     def release(self, i): self._do(lambda: self.station.release(i))
     def send_again(self, i, mcs=None): return self._do(lambda: self.station.send_again(i, mcs))
 
+    def _status_view(self) -> dict | None:
+        s, at = self.radio.last_status, self.station.status_at
+        return s and {k: s[k] for k in ("mode", "armed", "inhibit", "running", "channel_busy", "free")} | {
+            "age_s": round(self.clock() - at, 1) if at > -math.inf else None}
+
     def snapshot(self) -> dict:
         with self._lock:
             why = self.tx_problem()
-            return super().snapshot() | {"tx": {"can_send": self.can_send, "problem": why, "sending": self.sending, "resets": self.resets, "errors": self.errors,
+            return super().snapshot() | {"tx": {"can_send": self.can_send, "problem": why, "sending": self.sending, "status": self._status_view(), "resets": self.resets, "errors": self.errors,
                                                 "last_error": self.last_error}}

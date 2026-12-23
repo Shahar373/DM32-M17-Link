@@ -5,8 +5,8 @@
   it "sends", answers included, asks the TX gate, is counted against its budgets and takes turns with the M17 queue (``_permit``, ``_hold``),
   as it would have to be with a real radio.
 * ``dm32``: over the raw frames (KISS port 3) of the DM32 that the gateway already uses. RECEIVE ONLY, so without receipts, unless
-  ``[hddata] transmit`` is on. Then it sends when the radio's firmware has a transmitter and is armed, and the gateway's gate agrees. Today that is
-  possible on a SIMULATED radio only: the package itself is locked for a real one (``hdtrx.py``).
+  ``[hddata] transmit`` is on. Then it sends when the radio's firmware has a transmitter and is armed, and the gateway's gate agrees. Through a
+  real radio only with ``real_transmit = true`` as well (``hdtrx.py``).
 
 The package is optional: a gateway without it says so and nothing else changes. Transfers and received objects are kept in
 ``<data_dir>/hddata*.sqlite``, one file per source, apart from the gateway's database. Received positions and telemetry are also put into the
@@ -27,7 +27,8 @@ from .messages import MessageError
 
 
 TX_WHY = {
-    "host_tx_locked": "sending HD DATA through a real radio is locked in this software until the supervised transmitter stage",
+    "real_tx_off": "sending HD DATA through a real radio is off (hddata.real_transmit = false)",
+    "firmware_too_old": "this radio's firmware does not answer STATUS_GET, so its readiness cannot be checked before a transmission",
     "tx_not_in_this_firmware": "this radio's firmware can only receive HD DATA",
     "radio_not_ready": "the radio has not answered on its raw-frame interface",
     "radio_disconnected": "the radio is not connected",
@@ -79,7 +80,7 @@ class HdDataService:
                 if c.transmit:
                     from ..radio.dm32.hdtrx import TrxSession
                     s = TrxSession(me, link, file, on_event=self._event, permit=self._radio_permit, note_tx=self._sent, receipts=c.receipts,
-                                   queue_ttl_s=c.queue_ttl_s)
+                                   queue_ttl_s=c.queue_ttl_s, real_tx=c.real_transmit)
                     link.on_close, link.on_drop = s.lost, s.not_sent
                     self.gw.backend.hd_sending = lambda: s.sending
                 else:
@@ -331,20 +332,22 @@ class HdDataService:
         if not hasattr(s, "tx_problem"):
             return {"possible": True, "problem": "", "locked": False}
         why = s.tx_problem()
-        return {"possible": s.can_send, "problem": why, "locked": why in ("host_tx_locked", "tx_not_in_this_firmware")}
+        return {"possible": s.can_send, "problem": why, "locked": why in ("tx_not_in_this_firmware", "firmware_too_old")}
 
     def info(self) -> dict:
         codecs, c, longest = {}, self.cfg.hddata, 0
         if self.session:
             from m17link_hd import voice
             codecs, longest = {n: voice.available(n) for n in voice.CODECS}, voice.MAX_SECONDS
-        return {"stage": "receive_only" if self.receive_only else "simulation", "source": c.source, "simulated": self.simulated,
-                "enabled": c.enabled, "running": self.session is not None, "real_transmission": False, "tx": self.tx_state(),
+        real = c.source == "dm32" and c.transmit and c.real_transmit and not self.simulated
+        return {"stage": "receive_only" if self.receive_only else "radio" if real else "simulation", "source": c.source, "simulated": self.simulated,
+                "enabled": c.enabled, "running": self.session is not None, "real_transmission": real, "tx": self.tx_state(),
                 "stored_bytes": self.used_bytes(), "max_store_bytes": c.max_store_mb * 1_000_000, "partner": c.partner, "reason": self.why, "voice_codecs": codecs,
                 "max_file_bytes": c.max_file_bytes, "max_voice_s": longest, "telegram": bool(c.telegram), "ingested": dict(self.counters),
                 "note": "Receive only, over the raw frames of the DM32. Nothing is sent, so the other station gets no receipt." if self.receive_only else
-                        "Both directions over the raw frames of a simulated DM32. Real transmission is disabled in code." if c.source == "dm32" else
-                        "Prototype over a simulated radio with one simulated partner. Real transmission is disabled in code."}
+                        "Both directions over the raw frames of a REAL DM32. Every burst is a radio transmission." if real else
+                        "Both directions over the raw frames of the DM32. Only a simulated radio is sent through (hddata.real_transmit is off)." if c.source == "dm32"
+                        else "Prototype over a simulated radio with one simulated partner. Nothing is transmitted."}
 
     def snapshot(self) -> dict:
         return {"info": self.info()} | (self.session.snapshot() if self.session else {"transfers": [], "received": []})

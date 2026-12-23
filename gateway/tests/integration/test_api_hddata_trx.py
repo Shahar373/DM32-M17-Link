@@ -78,6 +78,7 @@ def test_both_directions_and_the_steps_in_between(trx):
         assert "שלום מהשער" in hd(c)["received"][0]["value"]["text"]
         peer = gw.backend.hd_radio.remote
         wait_until(lambda: [x["state"] for x in peer.transfers()] == ["DELIVERED"], what="our receipt at the partner", timeout=20)
+        wait_until(lambda: gw.gate.tx_last_hour() >= 2, what="both counted", timeout=9)
         assert gw.gate.tx_last_hour() >= 2 and gw.db.scalar("SELECT COUNT(*) FROM tx_log WHERE kind='hddata'") >= 2
         assert gw.backend.world.gateway_radio.c.protocol_violations == 0 and gw.backend.watch.counters["writes_while_radio_sending"] == 0
         assert hd(c)["info"]["real_transmission"] is False
@@ -182,7 +183,7 @@ def test_a_real_radio_stays_locked(trx):
         gw.backend.hdraw.simulated = False                                                          # as if the cable led to a real radio
         try:
             r = c.post("/api/v1/hddata/text", json={"text": "x"})
-            assert r.status_code == 409 and r.json()["error"] in ("host_tx_locked", "radio_not_ready")
+            assert r.status_code == 409 and r.json()["error"] in ("real_tx_off", "radio_not_ready")
         finally:
             gw.backend.hdraw.simulated = True
 
@@ -258,3 +259,122 @@ def test_one_bad_object_does_not_end_hd_data(trx, monkeypatch):
         assert final(c, i, 10)["state"] in ("INTERRUPTED", "UNKNOWN") and hit and real
         wait_until(lambda: hd(c)["radio"]["state"] == "listening", what="listening again", timeout=15)
         assert final(c, send(c, "goes"))["state"] == "DELIVERED" and ss.errors == 1
+
+
+def test_the_radio_is_asked_before_every_burst(trx):
+    gw, app = trx("ask")
+    with TestClient(app) as c:
+        ready(c)
+        r, seen = gw.backend.hd_radio.radio, []
+        take = r._message
+        r._message = lambda op, b: (seen.append(op), take(op, b))[1]
+        i = c.post("/api/v1/hddata/file", files={"file": ("a.bin", b"x" * 3500)}).json()["id"]
+        assert final(c, i, 60)["state"] == "DELIVERED"
+        from m17link_hd import rawif
+        ops = [o for o in seen if o in (rawif.STATUS_GET, rawif.TX_BEGIN)]
+        assert ops.count(rawif.TX_BEGIN) >= 2
+        assert all(ops[i - 1] == rawif.STATUS_GET for i, o in enumerate(ops) if o == rawif.TX_BEGIN)
+        assert hd(c)["tx"]["status"]["mode"] == "hd_data"
+
+
+def test_the_mode_of_the_radio_is_its_operators(trx):
+    gw, app = trx("mode")
+    with TestClient(app) as c:
+        ready(c)
+        sim(c, "hd_mode", "standard")
+        i = send(c, "waits")
+        wait_until(lambda: transfer(c, i)["blocked"] == "hd_data_off", what="the radio's reason", timeout=10)
+        assert gw.backend.hd_radio.radio.stats["bursts"] == 0 and gw.backend.hd_radio.radio.stats["refused"] == 0      # it was not even offered
+        sim(c, "hd_mode", "hd_data")
+        assert final(c, i)["state"] == "DELIVERED"
+
+
+def test_a_lost_final_report_is_asked_for(trx):
+    gw, app = trx("lost")
+    with TestClient(app) as c:
+        ready(c)
+        from m17link_hd import rawif
+        r, dropped = gw.backend.hd_radio.radio, []
+        gw.backend.hd_radio.replies = False
+        say = r.transport.write
+
+        def write(b):
+            if len(b) > 5 and b[2] == rawif.TX_STATE and rawif.DONE == b[5] and not dropped:
+                dropped.append(b)
+                return
+            say(b)
+        r.transport.write = write
+        i = send(c, "one burst")
+        t = final(c, i, 25)
+        assert dropped and t["state"] == "DELIVERED" and t["stage"] == "delivered" and t["repeats"] == 0 and t["bursts"] == 1       # a question may follow, the data is not sent again
+
+
+class RealWire:
+    """A line that is not marked as simulated, with the package's radio model behind it that does not say so either. No port is opened."""
+    simulated = False
+
+    def __init__(self):
+        from m17link_hd import rawif, sim
+        self.world = sim.World("strong", 3)
+        self.on_read = None
+        outer = self
+
+        class Radio:
+            on_read = None
+
+            def write(self, b):
+                from m17link import kiss
+                f = kiss.Decoder().feed(b)[0]
+                op, body = rawif.unpack(f.payload)
+                if op == rawif.HELLO_REPLY:
+                    b = rawif.pack(op, bytes([body[0], body[1] & ~rawif.CAP_SIMULATED, 64, 4]))
+                outer.on_read(b)
+        self.radio = rawif.SimRadio(self.world, Radio())
+        self.write = self.radio.feed
+
+
+@pytest.mark.parametrize("real", [False, True])
+def test_a_real_radio_needs_the_written_decision(real):
+    from m17link_hd import objects
+
+    from m17link_vgw.radio.dm32.hdtrx import TrxSession
+    w = RealWire()
+    link = HdLink(False, True, real)
+    asked = []
+
+    class Line:                                              # what the pump thread does
+        simulated = False
+        on_read = property(lambda self: link.on_read, lambda self, f: setattr(link, "on_read", f))
+        write = staticmethod(link.write)
+    w.on_read = link.received
+    s = TrxSession("GW1TST", Line(), clock=lambda: w.world.now, thread=False, permit=lambda t: asked.append(t) or "", real_tx=real)
+
+    class Client:
+        @staticmethod
+        def send_frame(port, payload):
+            from m17link import kiss
+            w.write(kiss.encode(port, kiss.CMD_DATA, payload))
+
+    def run(t):
+        end = w.world.now + t
+        while w.world.now < end:
+            w.world.run(w.world.now + .05)
+            link.step(Client)
+            s.tick()
+    run(5)
+    assert s.tx_problem() == ("" if real else "real_tx_off")
+    i = s.send(objects.text("hello", 1), "N0HD")
+    run(5)
+    t = next(t for t in s.transfers() if t["id"] == i)
+    assert (w.radio.stats["bursts"] > 0) == real and (t["blocked"] == "real_tx_off") != real
+    assert not real or asked                                 # the gateway's gate was asked as well
+    s.close()
+
+
+def test_the_written_decision_is_off_and_needs_the_others(make_cfg):
+    dm = {"backend": "dm32", "tx_enabled": True}
+    assert make_cfg("d1", radio=dm, hddata=HD).hddata.real_transmit is False
+    assert make_cfg("d2", radio=dm, hddata=HD | {"real_transmit": True}).hddata.real_transmit
+    for radio, h in ((dm, HD | {"transmit": False, "real_transmit": True}), (dm | {"tx_enabled": False}, HD | {"real_transmit": True})):
+        with pytest.raises(ValueError):
+            make_cfg("d3", radio=radio, hddata=h)

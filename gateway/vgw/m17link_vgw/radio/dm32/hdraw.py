@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: MIT
 """HD DATA raw frames (KISS port 3) on the DM32's one serial connection, used only with ``[hddata] source = "dm32"``. RECEIVE ONLY unless
-``[hddata] transmit = true`` and the line is a simulated one.
+``[hddata] transmit = true``, and for a real radio also ``real_transmit = true``.
 
 ``HdLink`` is what ``m17link_hd.rxsession.RxSession`` gets as its transport. ``HdTap`` sits between the SDK and the ``LineWatch``: complete
 port-3 data frames leave the byte stream there, everything else goes to the SDK unchanged and at once. So a 3.6 s HD reception (90 messages)
 cannot push M17 events out of the SDK's queue, while the line discipline still sees every byte and stays quiet during it.
 
-HELLO and RX_ENABLE, and with ``transmit`` whole bursts, are written by the pump thread, when the line rules allow a write and nothing else is being
+HELLO, RX_ENABLE and STATUS_GET, and with ``transmit`` whole bursts, are written by the pump thread, when the line rules allow a write and nothing else is being
 sent. A burst that finds no free line within ``BURST_WAIT_S`` is dropped and reported; it is never written later."""
 from __future__ import annotations
 
@@ -22,9 +22,9 @@ BURST_WAIT_S = 3.0
 class HdLink:
     """write() is called by the HD session, take() by the pump thread, received() by the serial reader thread."""
 
-    def __init__(self, simulated: bool, transmit: bool = False):
+    def __init__(self, simulated: bool, transmit: bool = False, real: bool = False):
         self.simulated = simulated
-        self.transmit = bool(transmit and simulated)     # the package's own lock (HOST_RADIO_TX_ENABLED) says the same; this is a second one
+        self.transmit = bool(transmit and (simulated or real is True))    # rawif.RawHost asks the same of its radio_tx; this is a second lock
         self.on_read = lambda b: None
         self.on_open = lambda: None
         self.on_close = lambda: None
@@ -39,14 +39,14 @@ class HdLink:
         greet, burst, number = [], [], 0
         for f in kiss.Decoder().feed(data):
             m = rawif.unpack(f.payload) if f.port == rawif.PORT and f.cmd == kiss.CMD_DATA else None
-            if m is not None and m[0] in (rawif.HELLO, rawif.RX_ENABLE):
+            if m is not None and m[0] in (rawif.HELLO, rawif.RX_ENABLE, rawif.STATUS_GET):
                 greet.append(f.payload)
             elif m is not None and self.transmit and m[0] in (rawif.TX_BEGIN, rawif.TX_DATA, rawif.TX_COMMIT, rawif.TX_ABORT):
                 burst.append(f.payload)
                 number = int.from_bytes(m[1][:2], "big")
             else:
                 self.counters["refused_writes"] += 1
-                raise RuntimeError("receive only: nothing but HELLO and RX_ENABLE goes to the radio")
+                raise RuntimeError("receive only: nothing but HELLO, RX_ENABLE and STATUS_GET goes to the radio")
         self._out.extend(greet)
         if burst:
             self._bursts.append((time.monotonic(), number, burst))

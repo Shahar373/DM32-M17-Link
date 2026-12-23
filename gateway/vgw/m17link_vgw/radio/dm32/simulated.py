@@ -82,6 +82,10 @@ class Dm32SimBackend(Dm32SerialBackend):
             if self.hd_radio is None:
                 raise ValueError("this simulated firmware has no raw-frame interface")
             self.hd_radio.silent = bool(value)                     # the interface stops answering
+        elif action == "hd_mode":
+            if value not in ("standard", "hd_live", "hd_data") or not hasattr(self.hd_radio, "set_mode"):
+                raise ValueError("hd_mode is standard, hd_live or hd_data, on a radio with HD")
+            self.hd_radio.set_mode(value)                          # the operator chooses the mode on the radio's keys
         elif action == "ptt":
             # the operator presses PTT on the radio: a burst of ours ends, and the channel is taken for that many seconds
             if self.hd_radio is not None and hasattr(self.hd_radio, "ptt"):

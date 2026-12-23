@@ -474,8 +474,8 @@ class AutonomyCfg(_M):
 
 class HdDataCfg(_M):
     """HD DATA prototype (docs/hd-data/README.md), off by default. ``simulator``: a simulated radio and partner. ``dm32``: over the raw frames of
-    the DM32 that the radio backend already uses. It only receives unless ``transmit`` is on, and then it sends only if the radio's firmware can, is
-    armed, and the host package allows it (today: a simulated radio only, docs/fp3-gateway/FIRMWARE_INTERFACE_REQUIREMENTS.md)."""
+    the DM32 that the radio backend already uses. It only receives unless ``transmit`` is on, and then it sends only if the radio's firmware can and is
+    armed on its own keys, and an administrator armed the gateway. A real radio also needs ``real_transmit``, the operator's written decision."""
     enabled: bool = False
     source: Literal["simulator", "dm32", "rsp1b"] = "simulator"
     partner: str = "N0CALL-2"                                     # the simulated station at the other end
@@ -483,6 +483,7 @@ class HdDataCfg(_M):
     speed: float = Field(1.0, ge=0, le=1000)                      # simulated seconds per second; 0 = as fast as possible
     receipts: bool = True                                         # answer received objects, where sending is possible (each answer is a transmission)
     transmit: bool = False                                        # dm32 only: allow sending; also needs radio.tx_enabled and an armed radio
+    real_transmit: bool = False                                   # ... through a REAL radio too. Without it only a simulated one is sent through
     queue_ttl_s: int = Field(1800, ge=60, le=86400)               # dm32 only: an object still waiting after this long is not sent any more
     max_store_mb: int = Field(200, ge=5, le=10000)                # received objects are refused when the store reaches this size
     telegram: bool = False                                        # forward received texts, files and voice to the routes (off: nothing leaves)
@@ -538,6 +539,8 @@ class Config(_M):
             raise ValueError("radio.rsp1b.hd_data needs hddata.enabled = true")
         if self.hddata.enabled and self.hddata.transmit and not (self.hddata.source == "dm32" and self.radio.tx_enabled):
             raise ValueError('hddata.transmit needs hddata.source = "dm32" and radio.tx_enabled = true')
+        if self.hddata.real_transmit and not self.hddata.transmit:
+            raise ValueError("hddata.real_transmit needs hddata.transmit = true")
         if self.rx_only:
             if self.radio.tx_enabled:
                 raise ValueError('radio.backend = "rsp1b" is receive-only: radio.tx_enabled must be false')

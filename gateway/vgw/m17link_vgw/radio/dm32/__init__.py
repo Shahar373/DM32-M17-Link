@@ -103,7 +103,7 @@ class Dm32SerialBackend(RadioBackend):
         self.hdraw = None                        # [hddata] source = "dm32": HD DATA raw frames on the same line
         if cfg.hddata.enabled and cfg.hddata.source == "dm32":
             from .hdraw import HdLink
-            self.hdraw = HdLink(device_simulated, cfg.hddata.transmit and cfg.radio.tx_enabled)
+            self.hdraw = HdLink(device_simulated, cfg.hddata.transmit and cfg.radio.tx_enabled, cfg.hddata.real_transmit)
         self.hd_sending = lambda: False          # set by core.hddata: one of our HD bursts is at the radio
         self.session = SessionTracker(SessionPolicy(session_s=self.line.cfg.session_s,
                                                     arm_status_max_age_s=max(15.0, min(25.0, 1.5 * d.idle_status_interval_s))))

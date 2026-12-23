@@ -25,6 +25,11 @@ fi
 [ -x "$RELEASES/$TO/venv/bin/python" ] || die "release $TO is not installed in $RELEASES"
 NOW=$(current_release)
 [ "$NOW" = "$TO" ] && [ -z "$RESTORE" ] && die "$TO is already the current release"
+C=$CONFIG; [ "$CONF" = 1 ] && [ -f "$RESTORE/vehicle-gateway.toml" ] && C=$RESTORE/vehicle-gateway.toml
+if [ -f "$C" ] && ! WHY=$("$RELEASES/$TO/venv/bin/python" -c 'import sys; from m17link_vgw.config import load; load(sys.argv[1])' "$C" 2>&1); then
+  printf '%s\n' "$WHY" | tail -n 5 >&2
+  die "$TO does not accept $C, so it would not start (a section that is newer than it?). Nothing was changed. With a backup of that release: --restore-db DIR --restore-config"
+fi
 [ -z "$RESTORE" ] || confirm "put back the database of $RESTORE (the current one is kept as .before-rollback)?" || die "cancelled"
 if have_systemd; then systemctl stop "$UNIT" || true; fi
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)

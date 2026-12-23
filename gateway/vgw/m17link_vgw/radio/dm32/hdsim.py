@@ -43,9 +43,10 @@ class HdPeer:
         self.me = bearer.encode_callsign(me)
         self.remote = self.world.station(bearer.encode_callsign(partner), Store(":memory:", time.time), on_event=self._partner)
         self.wire = _Wire(self._say)
-        self.radio = rawif.SimRadio(self.world, self.wire, armed=False, tx_built_in=tx_built_in)
+        self.radio = rawif.SimRadio(self.world, self.wire, armed=False, tx_built_in=tx_built_in, max_frames=64)       # as m17link-fp3-full
         self.world.radios.append(self.radio)
         self.t0, self.v0 = time.monotonic(), self.world.now
+        self.mode = "hd_data"
         self.lapse, self.stats = 0.0, {"messages": 0, "tx_refused": 0}
 
     def _say(self, b):
@@ -90,6 +91,9 @@ class HdPeer:
         """The radio rebooted: its burst buffer is gone."""
         self.world.stop(self.radio)
         self.radio.load, self.radio.keyed, self.radio.rx_on = None, False, False
+
+    def set_mode(self, mode: str):
+        self.mode, self.radio.running = mode, mode == "hd_data"
 
     def ptt(self):
         """The operator presses PTT: a burst of ours ends."""
