@@ -14,8 +14,9 @@ from . import Dm32SerialBackend
 class Dm32SimBackend(Dm32SerialBackend):
     def __init__(self, cfg, *, callsign: str | None = None, stations=("4X1ABC", "4X5DEF"), operator_auto: bool = True,
                  report_channel: bool = True, seed: int = 7, firmware: dict | None = None,
-                 hdraw: bool | None = None):
-        """``hdraw``: the virtual radio has the HD DATA raw-frame interface (receive only); None = when ``[hddata] source = "dm32"`` asks for it.
+                 hdraw: bool | None = None, hd_tx: bool | None = None):
+        """``hdraw``: the virtual radio has the HD DATA raw-frame interface; None = when ``[hddata] source = "dm32"`` asks for it.
+        ``hd_tx``: its firmware can also transmit HD bursts (SIMULATION of a firmware that does not exist yet); None = when ``[hddata] transmit``.
 
         ``firmware``: kwargs of ``simfixture.install`` (SIMULATION of PR #45's bits and the role echo); None = the plain Phase 10 radio."""
         from m17link.peer_sim import PeerTransport
@@ -27,7 +28,7 @@ class Dm32SimBackend(Dm32SerialBackend):
             install(self.world.gateway_radio, **firmware)
         self.hd_radio = None
         if hdraw or (hdraw is None and cfg.hddata.enabled and cfg.hddata.source == "dm32"):
-            self.hd_radio = _hdraw(self.world.gateway_radio)
+            self.hd_radio = _hdraw(self.world.gateway_radio, cfg if (cfg.hddata.transmit if hd_tx is None else hd_tx) else None)
         super().__init__(cfg, transport_factory=lambda: PeerTransport(self.world.gateway_radio),
                          describe="simulation:peer_sim", device_simulated=True)
         self._tick_task: asyncio.Task | None = None
@@ -81,6 +82,13 @@ class Dm32SimBackend(Dm32SerialBackend):
             if self.hd_radio is None:
                 raise ValueError("this simulated firmware has no raw-frame interface")
             self.hd_radio.silent = bool(value)                     # the interface stops answering
+        elif action == "ptt":
+            # the operator presses PTT on the radio: a burst of ours ends, and the channel is taken for that many seconds
+            if self.hd_radio is not None and hasattr(self.hd_radio, "ptt"):
+                self.hd_radio.ptt()
+            r.medium.occupy(float(value or 3.0))
+        elif action == "disarm":
+            r.armed = False                                        # the operator takes Host TX back
         elif action == "poll_fast":
             self.DEVICE_POLL_S = max(0.2, float(value or 5.0))
         else:
@@ -106,11 +114,15 @@ class Dm32SimBackend(Dm32SerialBackend):
             self.hd_radio.hear_object(bearer.encode_callsign(c.hddata.partner), bearer.encode_callsign(c.gateway.callsign), obj)
 
 
-def _hdraw(radio):
-    """Port 3 of the virtual radio: the receive half of the laboratory firmware (no transmitter)."""
+def _hdraw(radio, tx_cfg=None):
+    """Port 3 of the virtual radio: the receive half of the laboratory firmware (no transmitter), or with ``tx_cfg`` both halves of the contract."""
     from m17link import kiss as K
-    from m17link_hd.sim import ListenRadio
-    hd = ListenRadio(lambda b: radio.out.append((radio.medium.clock() + radio.cfg.serial_latency_s, b)), paced=True)
+    if tx_cfg is not None:
+        from .hdsim import HdPeer
+        hd = HdPeer(radio, radio.cfg.callsign, tx_cfg.hddata.partner, tx_cfg.hddata.link)
+    else:
+        from m17link_hd.sim import ListenRadio
+        hd = ListenRadio(lambda b: radio.out.append((radio.medium.clock() + radio.cfg.serial_latency_s, b)), paced=True)
     base = radio._on_frame
 
     def on_frame(f, now):  # noqa: ANN001

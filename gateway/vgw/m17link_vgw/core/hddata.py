@@ -4,11 +4,14 @@
 * ``simulator``: SIMULATION. A real ARQ, store and frame coding over a simulated radio and air, with one simulated partner station. Every burst
   it "sends", answers included, asks the TX gate, is counted against its budgets and takes turns with the M17 queue (``_permit``, ``_hold``),
   as it would have to be with a real radio.
-* ``dm32``: RECEIVE ONLY over the raw frames (KISS port 3) of the DM32 that the gateway already uses. It cannot send, so there are no receipts.
+* ``dm32``: over the raw frames (KISS port 3) of the DM32 that the gateway already uses. RECEIVE ONLY, so without receipts, unless
+  ``[hddata] transmit`` is on. Then it sends when the radio's firmware has a transmitter and is armed, and the gateway's gate agrees. Today that is
+  possible on a SIMULATED radio only: the package itself is locked for a real one (``hdtrx.py``).
 
-The package is optional: a deployed gateway does not ship it, and then the service says so and nothing else changes. Transfers and received
-objects are kept in ``<data_dir>/hddata*.sqlite``, one file per source, apart from the gateway's database. Received positions and telemetry are
-also put into the gateway's own tables, marked ``hd-data``. Nothing of HD DATA is ever given to Telegram."""
+The package is optional: a gateway without it says so and nothing else changes. Transfers and received objects are kept in
+``<data_dir>/hddata*.sqlite``, one file per source, apart from the gateway's database. Received positions and telemetry are also put into the
+gateway's own tables, marked ``hd-data``. Telegram gets nothing of HD DATA unless ``[hddata] telegram = true``: then texts, files and voice from
+stations that may go to Telegram. Positions and telemetry never."""
 from __future__ import annotations
 
 import json
@@ -23,6 +26,14 @@ from ..events import EventBus
 from .messages import MessageError
 
 
+TX_WHY = {
+    "host_tx_locked": "sending HD DATA through a real radio is locked in this software until the supervised transmitter stage",
+    "tx_not_in_this_firmware": "this radio's firmware can only receive HD DATA",
+    "radio_not_ready": "the radio has not answered on its raw-frame interface",
+    "radio_disconnected": "the radio is not connected",
+}
+
+
 class HdDataService:
     CATCH_UP_S = 86400.0
 
@@ -33,7 +44,8 @@ class HdDataService:
         self.counters: Counter = Counter()
         self._db = threading.Lock()                      # one object at a time into the gateway's tables
         self._air_until = 0.0                            # monotonic: an HD burst of ours is on air until then
-        if gw and cfg.hddata.enabled and cfg.hddata.source == "simulator":
+        self.inbound_hooks: list = []                    # fn(received object, content or None): Telegram, when [hddata] telegram
+        if gw and cfg.hddata.enabled and (cfg.hddata.source == "simulator" or cfg.hddata.transmit):
             gw.scheduler.hold = self._hold
 
     # ---- life cycle ---------------------------------------------------------------------------------------------
@@ -42,22 +54,33 @@ class HdDataService:
         if not c.enabled or self.session:
             return
         link = getattr(self.gw.backend, "hdraw", None) if self.gw else None
-        if self.receive_only and link is None or not self.receive_only and not self.cfg.simulated:      # the configuration refuses this already
-            self.why = "HD DATA needs the DM32 backend here" if self.receive_only else "this HD DATA source runs on the simulator backend only"
+        over_radio = c.source == "dm32"
+        if over_radio and link is None or not over_radio and not self.cfg.simulated:      # the configuration refuses this already
+            self.why = "HD DATA needs the DM32 backend here" if over_radio else "this HD DATA source runs on the simulator backend only"
             return
         if not _paths.have("m17link_hd"):
             self.why = "the HD DATA prototype (hddata/) is not installed here"
             return
         try:
             me, path = self.cfg.gateway.callsign, os.path.join(self.cfg.gateway.data_dir, "hddata%s.sqlite")
-            if self.receive_only:
-                from m17link_hd.rxsession import RxSession
-                self.session = RxSession(me, link, path % ("-dm32-sim" if link.simulated else "-dm32"), on_event=self._event)
-                link.on_open = self.session.reopened
+            if over_radio:
+                file = path % ("-dm32-sim" if link.simulated else "-dm32")
+                if c.transmit:
+                    from ..radio.dm32.hdtrx import TrxSession
+                    s = TrxSession(me, link, file, on_event=self._event, permit=self._radio_permit, note_tx=self._sent, receipts=c.receipts,
+                                   queue_ttl_s=c.queue_ttl_s)
+                    link.on_close, link.on_drop = s.lost, s.not_sent
+                    self.gw.backend.hd_sending = lambda: s.sending
+                else:
+                    from m17link_hd.rxsession import RxSession
+                    s = RxSession(me, link, file, on_event=self._event)
+                self.session = s
+                link.on_open = s.reopened
             else:
                 from m17link_hd.session import SimSession
                 self.session = SimSession(me, c.partner, c.link, c.speed or None, path % "", permit=self._permit, note_tx=self._sent, on_event=self._event,
                                           answer=c.receipts)
+            self._limit_store()
             for r in self.session.received():            # what a crash kept out of the gateway's tables; anything already there is a duplicate
                 if r["received"] > time.time() - self.CATCH_UP_S:
                     self._ingest(r)
@@ -84,11 +107,38 @@ class HdDataService:
             return "m17_turn"
         return ""
 
+    def _radio_permit(self, seconds: float) -> str:
+        """The same question for a burst through the DM32. Whether the channel is free is asked of the radio, which looks right before it keys;
+        a channel that it reports as busy is respected here already."""
+        gw, b = self.gw, self.gw.backend
+        if gw.scheduler.stuck is not None:
+            return "tx_stuck"
+        try:
+            d = self.gate.check(b.device_inhibited(), b.hd_tx_ready())
+        except IndexError:
+            return "gate_busy"
+        if not d.allowed:
+            return d.reason
+        if gw.scheduler.tx_active or gw.scheduler.depth:
+            return "m17_turn"
+        b.want_channel_report()
+        if b.local_tx_active() or b.channel_state().busy:
+            return "channel_busy"
+        return ""
+
     def _sent(self, seconds: float) -> None:
         self._air_until = 0.0
         self.gate.note_tx(seconds, activity=False)
+        try:                                             # so that a restart does not forget what the hourly budgets already spent
+            if self.gw:
+                self.gw.db.insert("tx_log", {"at": time.time(), "airtime_s": round(seconds, 3), "kind": "hddata", "ref": None, "ok": 1,
+                                             "simulated": int(self.simulated)})
+        except Exception:  # noqa: BLE001 - the gateway is closing its database
+            pass
 
     def _hold(self) -> str:
+        if getattr(self.session, "sending", False):
+            return "an HD DATA burst is on air"
         return "an HD DATA burst is on air" if self.session and time.monotonic() < self._air_until else ""
 
     def _event(self, kind: str, info: dict) -> None:
@@ -96,7 +146,37 @@ class HdDataService:
             r = next((r for r in self.session.received() if r["id"] == info["id"]), None)
             if r:
                 self._ingest(r)
+                self._hooks(r)
+            self._limit_store()
         self.bus.publish("hddata.update", {"kind": kind} | info)
+
+    def _hooks(self, r: dict) -> None:
+        if r["kind"] not in ("text", "file", "voice") or not self.inbound_hooks:
+            return
+        for fn in self.inbound_hooks:
+            try:
+                fn(r | {"simulated": self.simulated}, None if r["kind"] == "text" else self.content)
+            except Exception as e:  # noqa: BLE001
+                self.bus.publish("log", {"level": "warning", "kind": "hddata", "message": f"Telegram: {type(e).__name__}"})
+
+    # ---- how much is kept -------------------------------------------------------------------------------------------
+    def used_bytes(self) -> int:
+        s = self.session
+        if not s:
+            return 0
+        with s._lock:
+            return int(s.store.db.execute("SELECT COALESCE(SUM(LENGTH(data)),0) FROM inbox").fetchone()[0])
+
+    def _limit_store(self) -> None:
+        """Past ``max_store_mb`` nothing more is taken: the other station is told so. Nothing is deleted here."""
+        s = self.session
+        full = self.used_bytes() >= self.cfg.hddata.max_store_mb * 1_000_000
+        if full and not getattr(s, "_full", False):
+            s.station.rx.accept = lambda key, data: False
+            self.bus.publish("log", {"level": "warning", "kind": "hddata", "message": "the HD DATA store is full: received objects are refused"})
+        elif not full and getattr(s, "_full", False):
+            s.station.rx.accept = s.station._accept
+        s._full = full
 
     # ---- positions and telemetry into the gateway's own tables ----------------------------------------------------
     @property
@@ -153,7 +233,19 @@ class HdDataService:
     # ---- what the API shows -------------------------------------------------------------------------------------
     @property
     def receive_only(self) -> bool:
-        return self.cfg.hddata.source == "dm32"
+        return self.cfg.hddata.source == "dm32" and not self.cfg.hddata.transmit
+
+    def tx_state(self) -> dict:
+        """May objects be sent now, and if not, why. ``locked``: no setting of the gateway can change the answer."""
+        if self.receive_only:
+            return {"possible": False, "problem": "receive_only", "locked": False}
+        s = self.session
+        if s is None:
+            return {"possible": False, "problem": "off", "locked": False}
+        if not hasattr(s, "tx_problem"):
+            return {"possible": True, "problem": "", "locked": False}
+        why = s.tx_problem()
+        return {"possible": s.can_send, "problem": why, "locked": why in ("host_tx_locked", "tx_not_in_this_firmware")}
 
     def info(self) -> dict:
         codecs, c, longest = {}, self.cfg.hddata, 0
@@ -161,9 +253,11 @@ class HdDataService:
             from m17link_hd import voice
             codecs, longest = {n: voice.available(n) for n in voice.CODECS}, voice.MAX_SECONDS
         return {"stage": "receive_only" if self.receive_only else "simulation", "source": c.source, "simulated": self.simulated,
-                "enabled": c.enabled, "running": self.session is not None, "real_transmission": False, "reason": self.why, "voice_codecs": codecs,
-                "max_file_bytes": c.max_file_bytes, "max_voice_s": longest, "telegram": False, "ingested": dict(self.counters),
+                "enabled": c.enabled, "running": self.session is not None, "real_transmission": False, "tx": self.tx_state(),
+                "stored_bytes": self.used_bytes(), "max_store_bytes": c.max_store_mb * 1_000_000, "partner": c.partner, "reason": self.why, "voice_codecs": codecs,
+                "max_file_bytes": c.max_file_bytes, "max_voice_s": longest, "telegram": bool(c.telegram), "ingested": dict(self.counters),
                 "note": "Receive only, over the raw frames of the DM32. Nothing is sent, so the other station gets no receipt." if self.receive_only else
+                        "Both directions over the raw frames of a simulated DM32. Real transmission is disabled in code." if c.source == "dm32" else
                         "Prototype over a simulated radio with one simulated partner. Real transmission is disabled in code."}
 
     def snapshot(self) -> dict:
@@ -177,10 +271,14 @@ class HdDataService:
     def _tx(self):
         if self.receive_only:
             raise MessageError("receive_only", "HD DATA is receive only on this radio: nothing can be sent", 409)
-        return self._s()
+        s = self._s()
+        t = self.tx_state()
+        if not t["possible"]:
+            raise MessageError(t["problem"] or "tx_unavailable", TX_WHY.get(t["problem"], "HD DATA cannot be sent now"), 409)
+        return s
 
     # ---- sending ------------------------------------------------------------------------------------------------
-    def send(self, kind: str, mcs: int | None = None, **v) -> dict:
+    def send(self, kind: str, mcs: int | None = None, to: str | None = None, **v) -> dict:
         s = self._tx()
         from m17link.telemetry import devtel
         from m17link.voice_msg import VoiceError as WavError
@@ -200,14 +298,19 @@ class HdDataService:
                 o = objects.file(v["name"], v["content"], now)
             else:
                 o = objects.voice_message(voice.encode(read_wav(v["content"], voice.MAX_SECONDS), v["codec"]), now)
-            return {"id": s.send(o, mcs=mcs), "bytes": len(o.pack())}
+            to = (to or self.cfg.hddata.partner).upper()
+            if to == "@ALL" or to == self.cfg.gateway.callsign.upper():
+                raise MessageError("bad_destination", "HD DATA goes to one other station; there is no broadcast", 422)
+            if self.cfg.hddata.source == "simulator" and to != self.cfg.hddata.partner.upper():
+                raise MessageError("bad_destination", f"the simulation has one partner, {self.cfg.hddata.partner}", 422)
+            return {"id": s.send(o, to, mcs=mcs), "bytes": len(o.pack()), "to": to}
         except voice.CodecUnavailable as e:
             raise MessageError("codec_unavailable", str(e), 503) from None
         except (ValueError, KeyError, WavError) as e:
             raise MessageError("bad_request", str(e), 422) from None
 
     def action(self, i: int, what: str, mcs: int | None = None) -> dict:
-        s = self._tx()
+        s = self._s() if what == "cancel" and not self.receive_only else self._tx()      # stopping is always allowed
         try:
             n = s.send_again(i, mcs) if what == "send-again" else getattr(s, what)(i)
         except KeyError:
@@ -218,7 +321,14 @@ class HdDataService:
 
     def set_link(self, name: str) -> dict:
         try:
-            self._tx().set_link(None if name == "off" else name)
+            s = self._tx()
+            if hasattr(s, "set_link"):
+                s.set_link(None if name == "off" else name)
+            elif self.simulated:
+                with self.gw.backend.world.gateway_radio.medium.lock:
+                    self.gw.backend.hd_radio.set_link(name)
+            else:
+                raise MessageError("not_simulated", "a real radio's link cannot be set", 409)
         except KeyError:
             raise MessageError("bad_request", "link: strong, medium, weak, fading, off or refusing", 422) from None
         return {"link": name}
@@ -233,7 +343,7 @@ class HdDataService:
             o = sim.example(kind, time.time())
         except voice.CodecUnavailable as e:
             raise MessageError("codec_unavailable", str(e), 503) from None
-        if self.receive_only:
+        if self.cfg.hddata.source == "dm32":
             self.gw.backend.hd_receive(o)
         else:
             s.partner_sends(o)

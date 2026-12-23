@@ -85,6 +85,7 @@ class ReliablePeer(BaseModel):
 
 class HdText(BaseModel):
     text: str = Field(..., min_length=1, max_length=4000)
+    to: str | None = Field(None, max_length=12)
     mcs: int | None = Field(None, ge=1, le=3)
 
 
@@ -94,6 +95,7 @@ class HdPosition(BaseModel):
     alt_m: float | None = Field(None, ge=-500, le=20000)
     fix_time: int | None = Field(None, gt=0)
     source: Literal["gps", "fixed", "dmr", "other", "host"] = "fixed"
+    to: str | None = Field(None, max_length=12)
     mcs: int | None = Field(None, ge=1, le=3)
 
 
@@ -101,6 +103,7 @@ class HdTelemetry(BaseModel):
     battery_pct: int | None = Field(None, ge=0, le=100)
     battery_mv: int | None = Field(None, ge=0, le=65000)
     uptime_s: int | None = Field(None, ge=0)
+    to: str | None = Field(None, max_length=12)
     mcs: int | None = Field(None, ge=1, le=3)
 
 
@@ -515,27 +518,29 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
 
     @app.post("/api/v1/hddata/text", status_code=201)
     async def hddata_text(body: HdText, u=Depends(admin)):
-        return await asyncio.to_thread(gw.hddata.send, "text", body.mcs, text=body.text)
+        return await asyncio.to_thread(gw.hddata.send, "text", body.mcs, body.to, text=body.text)
 
     @app.post("/api/v1/hddata/position", status_code=201)
     async def hddata_position(body: HdPosition, u=Depends(admin)):
-        return await asyncio.to_thread(gw.hddata.send, "position", body.mcs, **body.model_dump(exclude={"mcs"}))
+        return await asyncio.to_thread(gw.hddata.send, "position", body.mcs, body.to, **body.model_dump(exclude={"mcs", "to"}))
 
     @app.post("/api/v1/hddata/telemetry", status_code=201)
     async def hddata_telemetry(body: HdTelemetry, u=Depends(admin)):
-        return await asyncio.to_thread(gw.hddata.send, "telemetry", body.mcs, **body.model_dump(exclude={"mcs"}))
+        return await asyncio.to_thread(gw.hddata.send, "telemetry", body.mcs, body.to, **body.model_dump(exclude={"mcs", "to"}))
 
     @app.post("/api/v1/hddata/file", status_code=201)
-    async def hddata_file(file: UploadFile = File(...), mcs: int | None = Form(None, ge=1, le=3), u=Depends(admin)):
+    async def hddata_file(file: UploadFile = File(...), mcs: int | None = Form(None, ge=1, le=3), to: str | None = Form(None, max_length=12),
+                          u=Depends(admin)):
         data = await file.read(cfg.hddata.max_file_bytes + 1)
-        return await asyncio.to_thread(gw.hddata.send, "file", mcs, name=file.filename or "file.bin", content=data)
+        return await asyncio.to_thread(gw.hddata.send, "file", mcs, to, name=file.filename or "file.bin", content=data)
 
     @app.post("/api/v1/hddata/voice", status_code=201)
-    async def hddata_voice(audio: UploadFile = File(...), codec: str = Form("imbe_4400"), mcs: int | None = Form(None, ge=1, le=3), u=Depends(admin)):
+    async def hddata_voice(audio: UploadFile = File(...), codec: str = Form("imbe_4400"), mcs: int | None = Form(None, ge=1, le=3),
+                           to: str | None = Form(None, max_length=12), u=Depends(admin)):
         data = await audio.read(cfg.voice.max_upload_bytes + 1)
         if len(data) > cfg.voice.max_upload_bytes:
             raise MessageError("too_large", f"{cfg.voice.max_upload_bytes} bytes at most", 413)
-        return await asyncio.to_thread(gw.hddata.send, "voice", mcs, content=data, codec=codec)
+        return await asyncio.to_thread(gw.hddata.send, "voice", mcs, to, content=data, codec=codec)
 
     @app.post("/api/v1/hddata/link/{name}")
     async def hddata_link(name: str, u=Depends(admin)):

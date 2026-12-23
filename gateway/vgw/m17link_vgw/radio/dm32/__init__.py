@@ -97,10 +97,11 @@ class Dm32SerialBackend(RadioBackend):
         # Path A (docs/post-rc1/DM32_DIRECT_VOICE.md): forwarded M17 voice -> one voice message; read-only, off by default
         self.voice_rx = Dm32VoiceRx(self._voice_rx_deliver, idle_close_s=d.voice_idle_close_s, simulated=device_simulated)
         self.voice_rx_ignored = {"disabled": 0, "unsupported_firmware": 0}
-        self.hdraw = None                        # [hddata] source = "dm32": HD DATA raw frames on the same line, receive only
+        self.hdraw = None                        # [hddata] source = "dm32": HD DATA raw frames on the same line
         if cfg.hddata.enabled and cfg.hddata.source == "dm32":
             from .hdraw import HdLink
-            self.hdraw = HdLink(device_simulated)
+            self.hdraw = HdLink(device_simulated, cfg.hddata.transmit and cfg.radio.tx_enabled)
+        self.hd_sending = lambda: False          # set by core.hddata: one of our HD bursts is at the radio
         self.session = SessionTracker(SessionPolicy(session_s=self.line.cfg.session_s,
                                                     arm_status_max_age_s=max(15.0, min(25.0, 1.5 * d.idle_status_interval_s))))
 
@@ -900,7 +901,18 @@ class Dm32SerialBackend(RadioBackend):
     def local_tx_active(self) -> bool:
         """The radio says it is on air while the Gateway sends nothing: its operator holds PTT."""
         a = self.adapter
-        return bool(a is not None and a.connected and self.state != "tx" and (a.state.status or {}).get("on_air"))
+        return bool(a is not None and a.connected and self.state != "tx" and not self.hd_sending() and (a.state.status or {}).get("on_air"))
+
+    def hd_tx_ready(self) -> tuple[bool, str]:
+        """Is the radio authorized for host TX, for an HD burst? Being received a moment ago does not matter here: an answer follows a reception at
+        once, the pump writes only on a free line, and the radio looks at the channel itself before it keys (HDRAW, rule 3)."""
+        a = self.adapter
+        if a is None or not a.connected:
+            return False, "the DM32 is not connected"
+        if self.identity_problem():
+            return False, self.identity_problem()
+        ok, why = self.armed_effective(ignore_call=True)
+        return (True, "") if ok else self.device_tx_ready()          # also asks the operator, as for M17
 
     def data_path(self) -> dict:
         a = self.adapter
