@@ -19,6 +19,7 @@ The three commands of INSTALL_HE.md run the single ones below in their order and
   read      --radio B --what W --port COMx [--run] [--data-flash]        W: read1, read2, now, after, restored
   backup    --radio B [--copy DIR] the two reads are whole and are this radio's; with --copy, so is the second copy in another place
   identify  --radio B              the two reads, both flashes, chips, stock version, codec, calibration, and not the other radio's
+  storage   --radio B              what the firmware will find in the data flash: blank, ours, foreign, unclear; whether a claim would be needed
   prereq    --radio B              is everything here that a supervised install needs before a firmware exists: backup, tools, stock file, ways back
   prepare   --radio B              the way back to stock, the codec from this radio's own flash, the list of protected files
   rehearse  --radio B              install, interruptions and rollback on a simulated radio with this radio's flash
@@ -27,7 +28,7 @@ The three commands of INSTALL_HE.md run the single ones below in their order and
   readback  --radio B              after the install, from the newest 'after' read
   restored  --radio B [--to stock|previous]   after a rollback, from the newest 'restored' read
 
-The radio backup kit (make_backup_kit.py) is the same runner without any firmware: verify, read, backup, identify, prereq and classify only.
+The radio backup kit (make_backup_kit.py) is the same runner without any firmware: verify, read, backup, identify, prereq, storage and classify only.
 
 Each radio has one folder: A C:\\dm32, B C:\\dm32-b. Every file of a radio is under its folder, and nothing is ever overwritten.
 
@@ -66,7 +67,7 @@ RF_WORD, VENDOR_WORD = bytes.fromhex("80c02070"), bytes.fromhex("2c1101c0")
 BACKUP = ("read1/progmem.bin", "read1/q128.bin", "read2/progmem.bin", "read2/q128.bin", "cal_page.bin")
 SIM_MARK = "SIMULATED_RADIO.txt"                            # written by simulate.py only: this folder is a made-up radio
 MAX_AGE = 12 * 3600                                         # a read of the connected radio older than this says nothing about now
-NO_FIRMWARE = ("verify", "classify", "read", "backup", "identify", "prereq")     # what the radio backup kit can do
+NO_FIRMWARE = ("verify", "classify", "read", "backup", "identify", "prereq", "storage")     # what the radio backup kit can do
 SAFE_READ = {"--board", "--slow-cable", "--probe", "--progmem", "--q128", "--q128-range"}
 
 
@@ -659,6 +660,24 @@ def cmd_prereq(a):
                      "PREREQUISITES FAIL - put right what is marked, then run this again")
 
 
+def cmd_storage(a):
+    print("What will the firmware find in this radio's data flash? (the backup only; nothing is written anywhere)\n")
+    r, o = radios(a)
+    kit_ok()
+    ok, _, _, _ = identify(r, o)
+    if not ok:
+        return f2.result(False, "", "STORAGE CHECK FAIL - the backup and the identity come first")
+    st = _load(os.path.join(KIT, "fp3_storage.py"), "fp3_storage")
+    x = st.analyse(read(r.p("backup", "read1", "q128.bin")))          # identify has shown that both reads are the same
+    print("\n" + "\n".join(st.report(x)) + "\n")
+    rec, _ = chips(r.p("backup", "read1"))
+    say("INFO", "this is the flash as it was when the backup was read" + (f" ({rec['finished']})" if rec else " (no reading log: the date is not recorded)"))
+    if r.previous:
+        say("WARN", f"radio {r.name} runs {REL['previous']['name']} now. If that was installed after this backup, the radio's data flash has changed since")
+    return f2.result(True, f"STORAGE CHECK DONE - radio {r.name}: " + ("a storage claim WOULD BE REQUIRED" if x["claim_required"] else "no storage claim needed")
+                     + ". It approves nothing", "")
+
+
 def cmd_prepare(a):
     print("Prepare this radio's files (on this computer)\n")
     r, o = radios(a)
@@ -908,7 +927,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, fn in (("verify", cmd_verify), ("app", cmd_app), ("classify", cmd_classify), ("gateway", cmd_gateway), ("backup", cmd_backup), ("read", cmd_read), ("identify", cmd_identify), ("prereq", cmd_prereq), ("prepare", cmd_prepare),
                      ("rehearse", cmd_rehearse), ("ready", cmd_ready), ("connected", cmd_connected), ("readback", cmd_readback), ("restored", cmd_restored),
-                     ("before", cmd_before), ("after", cmd_after), ("rolledback", cmd_rolledback)):
+                     ("storage", cmd_storage), ("before", cmd_before), ("after", cmd_after), ("rolledback", cmd_rolledback)):
         p = sub.add_parser(name)
         p.set_defaults(fn=fn)
         if name in ("classify", "gateway"):

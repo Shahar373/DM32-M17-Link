@@ -42,7 +42,7 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     pin = next(x.split("=")[1].split()[0] for x in text(mk.REPO, "firmware", "upstream.lock").decode().splitlines() if x.startswith("RF_PR_SHA="))
-    files = {n: text(mk.HERE, "kit", n) for n in ("fp3_kit.py", "FP3.ps1", "FP3.bat")}
+    files = {n: text(mk.HERE, "kit", n) for n in ("fp3_kit.py", "fp3_storage.py", "FP3.ps1", "FP3.bat")}
     files.update({"fp2_kit.py": text(mk.REPO, "tools", "fp2", "kit", "fp2_kit.py"), NONE: SAYS, "BACKUP_RADIO_B_HE.md": text(mk.DOCS, "BACKUP_RADIO_B_HE.md"),
                   "m17link/LICENSE": text(mk.REPO, "LICENSE"), "m17link/docs/hardware/dm32_identity.json": text(mk.REPO, "docs", "hardware", "dm32_identity.json")})
     rf = subprocess.run(["git", "-C", a.rf_repo, "archive", "--format=zip", pin] + list(gen.RF_PATHS), capture_output=True)

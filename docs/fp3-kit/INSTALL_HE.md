@@ -48,6 +48,14 @@ wsl -d Ubuntu-24.04 --cd "$HOME\Downloads" -- bash -c "curl -fsSL https://raw.gi
 ```powershell
 .\FP3.bat prereq --radio B
 ```
+```powershell
+.\FP3.bat storage --radio A
+```
+```powershell
+.\FP3.bat storage --radio B
+```
+
+`storage` אומר מתוך הגיבוי אם ההגדרות יישמרו. אם כתוב `a storage claim WOULD BE REQUIRED`: ‏TX inhibit כבוי **בכל הדלקה**, ושום הגדרה או ערוץ לא נשמרים. ההסבר המלא: [BACKUP_RADIO_B_HE.md](BACKUP_RADIO_B_HE.md#מה-הקושחה-תמצא-בזיכרון-הנתונים).
 
 נדרש `KIT PASS` ופעמיים `PREREQUISITES PASS`. **הגיבוי של B שכבר עשית תקף. לא קוראים אותו שוב.** ודא שיש ממנו עותק בדיסק אחר:
 

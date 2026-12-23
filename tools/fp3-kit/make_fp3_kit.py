@@ -158,7 +158,7 @@ def staging(t, kind, c, cap, r):
     d = os.path.join(t, "files")
     os.makedirs(os.path.join(d, "fp3"))
     shutil.copyfile(os.path.join(REPO, "tools", "fp2", "kit", "fp2_kit.py"), os.path.join(d, "fp2_kit.py"))
-    for n in ("fp3_kit.py", "fp3_preflight.py", "FP3.ps1", "FP3.bat"):
+    for n in ("fp3_kit.py", "fp3_storage.py", "fp3_preflight.py", "FP3.ps1", "FP3.bat"):
         shutil.copyfile(os.path.join(HERE, "kit", n), os.path.join(d, "fp3", n))
     with open(os.path.join(d, "fp3", "fp3_profiles.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(dict({"intended": cap, "kit": kind}, **KINDS), f, indent=1)
