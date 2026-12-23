@@ -43,13 +43,58 @@ def test_a_waiting_burst_is_withdrawn(go):
     assert r["ptt"]["bursts"] == 0 and r["ptt"]["states"][-1][1:] == ["refused", 7]
 
 
-@pytest.mark.finding("FW-01")
 def test_a_waiting_m17_packet_is_withdrawn(go):
     """The same for a standard M17 packet, which the control sends: Disarm or Abort, then the channel clears."""
     r = go("m17_packet_withdrawn")
     if r["nothing"] != 1:
         raise RuntimeError("the control did not send")
     assert (r["disarm"], r["abort"]) == (0, 0), r
+
+
+def test_only_the_computer_s_own_packet_is_taken_back(go):
+    """FW-01's fix and the operator's own message, which uses the same slot. A new program (GET_INFO out of sequence) ends the old one's packet too."""
+    r = go("whose_message")
+    assert all(v["sent"] == 1 and v["state"] == "sent" for k, v in r.items() if k.startswith("operator")), r
+    assert r["computer, nothing"]["sent"] == 1 and all(r[f"computer, {k}"]["sent"] == 0 for k in ("new_program", "disarm", "abort")), r
+
+
+def test_disarm_cuts_a_packet_on_the_air_and_the_radio_goes_on(go):
+    r = go("cut_on_air")
+    assert r["cut"] < r["whole"] / 3 and not r["keyed_after"], r
+    assert sorted(x.split()[0] for x in r["shown"]) == ["again", "from", "whole"], r
+
+
+def test_repeats_without_a_key_are_three_at_most_and_end(go):
+    """K12. Nobody answers: three transmissions in all. TX inhibit and a channel change end the rest for good; the other radio shows the text once."""
+    r = go("repeats")
+    assert all(v["first"] + v["later"] - (k == "ptt") <= 3 and v["shown"] == 1 and v["state"] == "unknown" for k, v in r.items()), r
+    assert all(r[k]["later"] == 0 for k in ("inhibit", "inhibit_then_off", "channel")) and r["nothing"]["later"] == 2, r
+
+
+def test_ready_made_hebrew_replies_arrive_as_hebrew(go):
+    """UI-01, closed on this branch. The letters are in the catalog's one-byte encoding, as the image has them."""
+    r = go("ready_made_replies")
+    assert len(r["sent"]) == 4 and r["got"] == r["sent"]
+
+
+def test_hd_live_from_a_computer(go):
+    """Contract revision 3: each call sent at most once, exactly one final state, the frames unchanged, and every way to take the permission back ends it."""
+    r = go("hd_live_usb")
+    assert all(v["armed"] and v["info"][:3] == [1, 14, 1] and not v["keyed"] for v in r.values())
+    want = dict(whole=(1, [[3, 0]]), disarm=(1, [[5, 0]]), abort_kiss=(1, [[5, 0]]), v_abort=(1, [[5, 0]]), new_program=(1, [[5, 0]]), inhibit=(1, [[5, 9]]),
+                silence=(1, [[5, 13]]), carrier=(0, [[4, 2]]), mode_off=(0, [[4, 10]]), unarmed=(0, [[4, 3]]), again=(1, [[3, 0], [3, 0]]),
+                m17_text_meanwhile=(1, [[3, 0]]), burst_meanwhile=(1, [[3, 0]]))
+    assert {k: (r[k]["sent"], r[k]["last"]) for k in want} == want
+    assert r["cable"]["sent"] == 1 and r["ptt_before"]["sent"] == 0 and r["burst_meanwhile"]["refused"] == ["refused", 1] and r["m17_text_meanwhile"]["texts"] == 0
+    assert all(r[k]["exact"] and r[k]["there"] == 60 for k in ("whole", "again", "m17_text_meanwhile", "burst_meanwhile"))
+    assert all(r[k]["exact"] and r[k]["there"] < 60 and r[k]["tail"] < .5 for k in ("disarm", "abort_kiss", "v_abort", "new_program", "inhibit"))
+    assert r["cable"]["tail"] < 1.5 and r["silence"]["tail"] < 1.5
+
+
+@pytest.mark.parametrize("seed", range(1, SEEDS + 1))
+def test_random_live_messages(go, seed):
+    r = go("fuzz_live", seed)
+    assert not r["bad"] and r["works"] == [1, [[3, 0]]] and r["calls"] > 5 and not r["keyed"], r
 
 
 def test_ptt_wins_against_a_burst(go):

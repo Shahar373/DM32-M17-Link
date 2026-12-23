@@ -24,12 +24,21 @@ static int8_t rssi(void *c) { (void)c; return -90; }
 static size_t dev(void *c, const uint8_t **o)
 { (void)c; m17l_gwstat_t s; m17l_role_status(&RO, &P, NULL, T, &s); *o = rec; return m17l_gwstat_encode(&s, rec, sizeof rec); }
 
+static int withdrawn;
+#if defined(M17L_TX_WITHDRAW) && M17L_TX_WITHDRAW
+static bool wd(void *c) { (void)c; bool any = submits > withdrawn; withdrawn = submits; return any; }
+#endif
+
 void fx_init(uint64_t own, uint32_t t)
 {
     static const m17l_ops_t ops = {.now_ms = now_ms, .submit_packet = submit, .stream_begin = sb, .stream_frame = sf,
-        .stream_end = se, .station = station, .radio_status = rs, .rx_rssi = rssi, .device_status = dev};
+        .stream_end = se, .station = station, .radio_status = rs, .rx_rssi = rssi, .device_status = dev,
+#if defined(M17L_TX_WITHDRAW) && M17L_TX_WITHDRAW
+        .withdraw = wd,
+#endif
+    };
     m17_tnc_config_t cfg = {0, 0, M17L_CAP_RX_STREAM | M17L_CAP_RX_PACKET | M17L_CAP_TX_PACKET | M17L_CAP_TX_STREAM, 10, "fw", "p"};
-    submits = begins = frames = ends = aborts = refuse = 0;
+    submits = begins = frames = ends = aborts = refuse = withdrawn = 0;
     OWN = own; T = t; GEN = 1;
     m17l_port_init(&P, &ops, &cfg);
     m17l_role_init(&RO);
@@ -51,6 +60,5 @@ uint32_t fx_get(int k)
         (uint32_t)submits, (uint32_t)begins, (uint32_t)frames, (uint32_t)ends, (uint32_t)aborts, P.c.ring_drops, P.tnc.c.tx_refused};
     return v[k];
 }
-/* what the radio side was told after a packet was handed over: m17l_ops_t has only stream_end. A fix that adds a packet cancel
- * must count it here */
-int fx_radio_calls_after_submit(void) { return ends; }
+/* what the radio side was told after a packet was handed over: stream_end, and withdraw where the port has it */
+int fx_radio_calls_after_submit(void) { return ends + withdrawn; }

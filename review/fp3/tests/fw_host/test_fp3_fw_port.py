@@ -93,12 +93,14 @@ class Port:
         self.raw(kiss(2, b + crc(b[6:])))
 
 
-@pytest.fixture(scope="session")
-def portlib(tree, cc):
-    src, inc = sources(tree("base"))
-    lib = cc("port", [*src, HERE / "port_shim.c"], inc)
+@pytest.fixture(scope="session", params=["base", "fulldx"])
+def portlib(tree, cc, request):
+    """The port of FP2.1 (and of the hdlab image, which has the same files), and of the branch that transmits HD."""
+    src, inc = sources(tree(request.param))
+    lib = cc("port_" + request.param, [*src, HERE / "port_shim.c"], inc)
     lib.fx_get.restype = ctypes.c_uint32
     lib.fx_out.restype = ctypes.c_size_t
+    lib.name = request.param
     return lib
 
 
@@ -167,7 +169,7 @@ def test_a_live_host_cannot_stream_past_ten_seconds(p):
 
 
 @pytest.mark.parametrize("how", ["abort", "disarm", "ui", "role"])
-@pytest.mark.finding("FW-01")
+@pytest.mark.finding("FW-01", on=("base",))
 def test_a_waiting_packet_is_taken_back(p, how):
     """KISS_INTERFACE.md: ABORT 'cancels TX and flushes queues'. The radio keeps a packet up to 5 s for a clear channel."""
     p.arm()
@@ -182,13 +184,40 @@ def test_a_waiting_packet_is_taken_back(p, how):
     assert p.l.fx_radio_calls_after_submit() > 0, "the radio was never told to drop the packet"
 
 
-@pytest.mark.finding("FW-02")
+@pytest.mark.finding("FW-02", on=("base",))
 def test_a_new_program_on_the_port_does_not_inherit_the_permission(p):
     """Cable pulled or program killed, another program opens the port within 30 s and says hello."""
     p.arm()
     p.run(20000, 50)
     p.ctl(INFO)             # what every host sends first
     p.run(20)
+    p.packet()
+    assert p.g(SUBMITS) == 0
+
+
+def test_the_same_program_may_ask_again(p):
+    """The control for the test above: a Gateway that counts its requests keeps its permission, also when a few of them are lost."""
+    n = 0
+    for op, lost in ((INFO, 0), (ARM, 0), (STATUS, 0), (INFO, 0), (STATUS, 5), (INFO, 2)) * 60:
+        n += 1 + lost
+        p.ctl(op, seq=n & 255)
+        p.run(20)
+        if op == ARM and p.g(PENDING):
+            p.l.fx_confirm(1)
+            p.run(10)
+        assert p.g(ARMED) or n == 1, n
+
+
+@pytest.mark.finding("FW-09")
+@pytest.mark.parametrize("hello", ["none", "a number that follows"])
+def test_the_rest_of_FW_02(p, hello):
+    """The next program sends a packet and no control request (any plain KISS program), or its GET_INFO happens to continue the count (8 of 256)."""
+    p.ctl(INFO, seq=254)
+    p.ctl(ARM, seq=255); p.l.fx_poll(); p.l.fx_confirm(1); p.l.fx_poll()
+    assert p.g(ARMED)
+    p.run(5000, 50)
+    if hello != "none":
+        p.ctl(INFO, seq=1)
     p.packet()
     assert p.g(SUBMITS) == 0
 
@@ -234,7 +263,7 @@ def test_a_reasonable_burst_is_answered_in_full(p):
     assert len(unkiss(burst(p, 15))) == 15
 
 
-@pytest.mark.finding("FW-03")
+@pytest.mark.finding("FW-03", on=("base",))
 def test_the_control_link_recovers_after_a_burst(p):
     burst(p, 25)            # 250 bytes in, more than 1800 out
     p.run(100)
@@ -243,7 +272,9 @@ def test_the_control_link_recovers_after_a_burst(p):
 
 
 def test_burst_latch_persists_until_a_reception_and_eats_it(p):
-    """Measures FW-03: how long the link stays mute, and what ends it."""
+    """Measures FW-03 where it exists: how long the link stays mute, and what ends it."""
+    if p.l.name != "base":
+        pytest.skip("FW-03 is fixed here")
     burst(p, 25)
     for _ in range(20):
         p.run(31000, 500)       # even a new session does not help
@@ -268,10 +299,11 @@ def test_ack_ownership_after_a_dead_gateway(p):
 
 
 # ---- fuzz ----
+@pytest.mark.parametrize("name", ["base", "fulldx"])
 @pytest.mark.parametrize("seed", [1, 2, 3])
-def test_port_fuzz_asan_ubsan(tree, cc, seed):
-    src, inc = sources(tree("base"))
-    exe = cc("port_fuzz", [*src, HERE / "port_fuzz.c"], inc, shared=False, sanitize=True)
+def test_port_fuzz_asan_ubsan(tree, cc, seed, name):
+    src, inc = sources(tree(name))
+    exe = cc("port_fuzz_" + name, [*src, HERE / "port_fuzz.c"], inc, shared=False, sanitize=True)
     r = subprocess.run([str(exe), "250000", str(seed)], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, (r.stdout + r.stderr)[-3000:]
     v = dict(kv.split("=") for kv in r.stdout.split())

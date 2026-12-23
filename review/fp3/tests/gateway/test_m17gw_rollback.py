@@ -15,8 +15,9 @@ def world(tree, tmp_path, monkeypatch):
     src = tree("gw") / "gateway/deployment/oldsdr/m17gw"
     if not src.exists():
         pytest.skip("no m17gw at this commit")
-    monkeypatch.setenv("M17GW_HOME", str(tmp_path))
-    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("HOME", str(tmp_path))            # the tool keeps everything in ~/m17link
+    tmp_path = tmp_path / "m17link"
+    tmp_path.mkdir()
     monkeypatch.setattr("sys.dont_write_bytecode", True)
     ld = importlib.machinery.SourceFileLoader("m17gw_under_test", str(src))
     m = importlib.util.module_from_spec(importlib.util.spec_from_loader("m17gw_under_test", ld))
@@ -35,6 +36,8 @@ def world(tree, tmp_path, monkeypatch):
         if str(b).endswith(".restoring"):
             replaced.append(sorted(running))
         return copy(a, b, **k)
+    if hasattr(m, "refuses"):
+        monkeypatch.setattr(m, "refuses", lambda *a: ("", None))       # there is no earlier program here that could be asked
     monkeypatch.setattr(m, "sd", sd)
     monkeypatch.setattr(m.shutil, "copy2", copy2)
     monkeypatch.setattr(m, "health", lambda *a: {"ok": True, "version": "x"})
@@ -54,7 +57,7 @@ def world(tree, tmp_path, monkeypatch):
         m.point("m17link-vgw-two")
         m.STATE.write_text(json.dumps({"profile": "dm32", "release": "m17link-vgw-two",
                                        "before": {"release": before, "units": [UNIT], "backup": str(saved), "profile": "dm32"}}))
-        m.rollback(True, True)
+        m.rollback(*(True, True, False)[:m.rollback.__code__.co_argcount])
         return replaced
     return go
 
@@ -64,7 +67,6 @@ def test_the_database_is_restored_with_the_service_stopped(world):
     assert world("m17link-vgw-one") == [[]]
 
 
-@pytest.mark.finding("GW-12")
 def test_the_database_is_restored_with_the_service_stopped_when_the_release_stays(world):
-    """The same release was activated again (after a rollback, or as the first `activate --start` over it), then `rollback --start --database`."""
+    """The same release was activated again (after a rollback, or as the first `activate --start` over it), then `rollback --start --database`. GW-12."""
     assert world("m17link-vgw-two") == [[]]

@@ -1,5 +1,7 @@
 # FP3 review: vehicle gateway (Field Preview 2.1)
 
+> **Status at the end of the review (gw 5050cc6): GW-01 to GW-10 are repaired; the same tests pass there and still fail at `7261563`.** The open Gateway finding is GW-13, in [RELEASE_READINESS.md](../RELEASE_READINESS.md). What follows describes the older commit.
+
 Reviewed: `7261563` (`integration/field-preview-2.1`, tree `base`) and the gateway part of `781f17c`
 (`feature/hd-data-prototype`, tree `data`). All results are HOST or SIMULATION: no radio, no SDR, no real Telegram.
 

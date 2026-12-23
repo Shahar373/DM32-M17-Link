@@ -21,63 +21,63 @@ def test_scenario_ran(run, name):
 
 
 # ---- findings -----------------------------------------------------------------------------------------------------------
-@pytest.mark.finding("GW-01")
+@pytest.mark.finding("GW-01", on=("base",))
 def test_an_old_telegram_arm_command_does_not_arm_the_transmitter(run):
     assert run("stale_telegram")["armed"] is False
 
 
-@pytest.mark.finding("GW-01")
+@pytest.mark.finding("GW-01", on=("base",))
 def test_an_old_telegram_text_is_not_transmitted_hours_later(run):
     assert run("stale_telegram")["transmitted"] == []
 
 
-@pytest.mark.finding("GW-02")
+@pytest.mark.finding("GW-02", on=("base",))
 def test_a_text_the_dm32_cannot_send_is_refused_at_once(run):
     r = run("dm32_text_limit")
     assert r["fits"] in ("TRANSMITTED", "ACKNOWLEDGED")
     assert r["long"].startswith("refused") or r["long"] in ("TRANSMITTED", "ACKNOWLEDGED")
 
 
-@pytest.mark.finding("GW-04")
+@pytest.mark.finding("GW-04", on=("base",))
 def test_a_d1_fix_of_unknown_greater_age_is_not_called_valid(run):
     r = run("d1_saturated_age")
     assert r["report_older"] is True
     assert r["status"] != "valid" or r["says_older"]
 
 
-@pytest.mark.finding("GW-05")
+@pytest.mark.finding("GW-05", on=("base",))
 def test_after_a_clock_step_back_the_new_position_is_the_current_one(run):
     assert run("clock_stepped_back")["current_lat"] == 32.0
 
 
-@pytest.mark.finding("GW-06")
+@pytest.mark.finding("GW-06", on=("base",))
 def test_the_field_card_follows_the_newest_position(run):
     r = run("many_positions")
     assert r["newest_status"] == "valid"
     assert r["card_status"] == "valid" and r["history_newest_age_s"] < 120
 
 
-@pytest.mark.finding("GW-07")
+@pytest.mark.finding("GW-07", on=("base",))
 def test_stations_command_gives_no_position_data_when_sharing_is_off(run):
     r = run("stations_when_sharing_is_off")
     assert "disabled" in r["location"]
     assert "km" not in r["stations"]
 
 
-@pytest.mark.finding("GW-08")
+@pytest.mark.finding("GW-08", on=("base",))
 def test_a_locked_database_is_not_replaced_by_an_empty_one(run):
     r = run("locked_database")
     assert not r["recovered_from"]
 
 
-@pytest.mark.finding("GW-09")
+@pytest.mark.finding("GW-09", on=("base",))
 def test_the_same_text_and_id_outside_the_window_is_a_new_message(run):
     r = run("inbound_dedup")
     assert r["first"] and not r["retry_10s"]
     assert r["five_days_later"]
 
 
-@pytest.mark.finding("GW-10")
+@pytest.mark.finding("GW-10", on=("base",))
 def test_the_size_cap_does_not_erase_the_whole_position_history(run):
     r = run("size_cap")
     assert r["left"] > 0
@@ -124,10 +124,11 @@ def test_the_location_command_refuses_when_sharing_is_off(run):
 
 
 # ---- HD DATA in both directions: only the FP3 gateway branch has it, and only with a simulated radio --------------------------------
-@pytest.fixture
-def hd(tree):
+@pytest.fixture(params=["gw", "cand"])
+def hd(tree, request):
+    """gw alone has the older hddata package; cand (gw with the firmware branch) has the one that keeps to the radio's limit."""
     def go(name):
-        r = scenario(str(tree("gw")), name)
+        r = scenario(str(tree(request.param)), name)
         if not r["ok"]:
             raise RuntimeError(r["log"])          # a broken harness is not a finding
         return r
@@ -138,14 +139,13 @@ def test_nothing_of_hd_data_leaves_before_a_person_armed_the_transmitter(hd):
     assert hd("hd_waiting_too_long")["bursts_before"] == 0
 
 
-@pytest.mark.finding("HD-02")
 def test_an_object_that_waited_past_its_limit_is_not_sent(hd):
-    """hddata.queue_ttl_s: "an object still waiting after this long is not sent any more". It holds for the second in the queue, not for the first."""
+    """hddata.queue_ttl_s: "an object still waiting after this long is not sent any more". HD-02: at first it did not hold for the first in the queue."""
     r = hd("hd_waiting_too_long")
-    assert r["after_the_limit"] == ["CANCELLED", "CANCELLED"] and r["at_the_partner"] == 0, r
+    assert set(r["after_the_limit"]) <= {"CANCELLED", "HELD"} and r["at_the_partner"] == 0, r      # HELD: only the operator releases it
 
 
-@pytest.mark.finding("CT-02")
 def test_a_radio_with_a_smaller_burst_limit_does_not_stop_hd_data(hd):
+    """CT-02: a radio that takes 64 frames in one burst ended the thread."""
     r = hd("hd_radio_of_64_frames")
     assert r["thread_alive"] and r["short"] == "DELIVERED", r

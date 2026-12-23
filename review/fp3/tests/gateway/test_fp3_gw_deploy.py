@@ -30,17 +30,16 @@ class Box:
     """An installed OLD release whose gateway is the reviewed one, and an extracted NEW release that migrates the database to
     a newer schema and then does not become healthy."""
 
-    def __init__(self, tree, tmp):
-        self.tree, self.root = tree, tmp / "root"
+    def __init__(self, old, new, tmp):
+        self.fixed, self.root = new != old, tmp / "root"
         self.opt = self.root / "opt/m17link-gateway"
         self.data = self.root / "var/lib/m17link-gateway/vehicle"
         self.backups = self.root / "var/lib/m17link-gateway/vehicle-backups"
-        self.env = {**os.environ, "M17VGW_ROOT": str(self.root), "M17LINK_LIB": native_lib(str(tree)),
+        self.env = {**os.environ, "M17VGW_ROOT": str(self.root), "M17LINK_LIB": native_lib(str(old)),
                     "PYTHONDONTWRITEBYTECODE": "1"}
-        src = tree / "gateway/deployment/raspberry-pi"
         self.new = tmp / NEW
-        for d in (self.opt / "releases" / OLD, self.opt / "releases" / NEW, self.new):
-            shutil.copytree(src, d / "deployment/raspberry-pi")
+        for d, tree in ((self.opt / "releases" / OLD, old), (self.opt / "releases" / NEW, new), (self.new, new)):
+            shutil.copytree(tree / "gateway/deployment/raspberry-pi", d / "deployment/raspberry-pi")
             py = d / "venv/bin/python"
             py.parent.mkdir(parents=True)
             py.write_text(f'#!/bin/sh\nPYTHONPATH="{tree}/gateway/vgw" exec "{sys.executable}" "$@"\n')
@@ -76,12 +75,14 @@ class Box:
         return sh(self.new / "deployment/raspberry-pi/upgrade.sh", "--yes", env=self.env)
 
     def script(self, name, *a):
-        return sh(self.opt / "releases" / OLD / "deployment/raspberry-pi" / name, *a, env=self.env)
+        """With the fix: the newer release's script, as the upgrade itself uses it. The installed older one cannot be repaired."""
+        return sh(self.opt / "releases" / (NEW if self.fixed else OLD) / "deployment/raspberry-pi" / name, *a, env=self.env)
 
 
-@pytest.fixture
-def box(tree, tmp_path):
-    return Box(tree("base"), tmp_path)
+@pytest.fixture(params=["base", "gw"])
+def box(tree, tmp_path, request):
+    """From the installed base release to a newer one with the scripts of: base, the Gateway branch."""
+    return Box(tree("base"), tree(request.param), tmp_path)
 
 
 def test_failed_upgrade_backs_up_first_and_switches_the_program_back(box):
@@ -92,14 +93,14 @@ def test_failed_upgrade_backs_up_first_and_switches_the_program_back(box):
     assert schema(b / "gateway.sqlite3") == box.v and (b / "vehicle-gateway.toml").exists()
 
 
-@pytest.mark.finding("GW-03")
+@pytest.mark.finding("GW-03", on=("base",))
 def test_after_an_automatic_rollback_the_old_release_can_open_its_database(box):
     box.upgrade()
     ok, err = box.old_release_opens_the_database()
     assert ok, err
 
 
-@pytest.mark.finding("GW-03")
+@pytest.mark.finding("GW-03", on=("base",))
 def test_the_documented_restore_recovers_after_an_automatic_rollback(box):
     """`rollback.sh --restore-db DIR` is what the script's own note tells the operator to use."""
     box.upgrade()
@@ -108,7 +109,7 @@ def test_the_documented_restore_recovers_after_an_automatic_rollback(box):
     assert box.current() == OLD and box.old_release_opens_the_database()[0], r.stdout + r.stderr
 
 
-@pytest.mark.finding("GW-03")
+@pytest.mark.finding("GW-03", on=("base",))
 def test_restore_without_a_release_name_does_not_go_back_to_the_failed_release(box):
     box.upgrade()
     b, = box.backups.iterdir()
@@ -145,10 +146,22 @@ def test_hddata_section_is_known_to_the_hd_data_branch_and_off(tree):
     assert r["ok"] and r["loaded"] and not r["enabled"], r
 
 
-@pytest.mark.finding("GW-03")
-def test_a_configuration_with_hddata_does_not_stop_the_fp21_gateway(tree):
-    r = scenario(str(tree("base")), "data_section", CONFIG)
-    assert not r["ok"] or r["loaded"], r
+@pytest.mark.finding("GW-03", on=("base",))
+def test_a_rollback_notices_that_the_older_release_refuses_the_configuration(box):
+    """[hddata] stops the FP2.1 gateway. The rollback must say so before it changes anything, and must have a way out."""
+    box.script("backup.sh")
+    b, = box.backups.iterdir()
+    cur = box.opt / "current"
+    cur.unlink()
+    cur.symlink_to(f"releases/{NEW}")
+    box.cfg.write_text(box.cfg.read_text() + "\n[hddata]\nenabled = false\n")
+    check = "import sys; from m17link_vgw.config import load; load(sys.argv[1])"
+    if box.gateway(check, box.cfg).returncode == 0:
+        raise RuntimeError("the older release takes this configuration")
+    r = box.script("rollback.sh", "--to", OLD, "--yes")
+    assert r.returncode != 0 and box.current() == NEW, r.stdout + r.stderr
+    r = box.script("rollback.sh", "--to", OLD, "--restore-db", b, "--restore-config", "--yes")
+    assert r.returncode == 0 and box.current() == OLD and box.gateway(check, box.cfg).returncode == 0, r.stdout + r.stderr
 
 
 def test_hddata_probe_ran_on_base(tree):

@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-BOTH = pytest.mark.parametrize("name", ["data", "hdlab", "fulldx"])
+BOTH = pytest.mark.parametrize("name", ["data", "hdlab", "fulldx", "cand"])
 PRE = "from m17link_hd import arq as A, objects as O, sim, wire as W\nfrom m17link_hd import station as S\nimport json, random\n"
 
 
@@ -38,7 +38,7 @@ print(json.dumps(dict(held=held, slots=len(r.partials), after_1h=show(offer(3600
 
 
 @BOTH
-@pytest.mark.finding("HD-01")
+@pytest.mark.finding("HD-01", on=("data", "hdlab"))
 def test_transfers_that_brought_nothing_do_not_shut_out_a_real_one(tree, name):
     """Eight bursts with a readable header and no readable frame fill all eight places of a computer station for 24 h."""
     v = run(tree, name, SLOTS)
@@ -60,7 +60,7 @@ print(json.dumps(dict(before=before, state=state, after=len(b.inbox()), final=a.
 
 
 @BOTH
-@pytest.mark.finding("HD-02")
+@pytest.mark.finding("HD-02", on=("data", "hdlab"))
 def test_a_position_that_waited_six_hours_for_the_permit_is_not_sent_by_itself(tree, name):
     """The gate opens after six hours; the old position goes on air at once, without the operator. (After a program restart the same job is HELD.)"""
     v = run(tree, name, STALE)
@@ -81,7 +81,7 @@ print(json.dumps(dict(bursts=n, state=s.state)))
 
 
 @BOTH
-@pytest.mark.finding("HD-03")
+@pytest.mark.finding("HD-03", on=("data", "hdlab"))
 def test_answers_for_another_block_do_not_keep_a_sender_transmitting(tree, name):
     """on_ack() clears the question counter before it looks at the block number."""
     v = run(tree, name, WRONG)

@@ -536,7 +536,7 @@ async def _hd(body, before=lambda b: None, **hd):
 async def hd_waiting_too_long():
     """Two positions wait because nobody armed TX. The limit for waiting (here 2 s) passes; then a person arms TX for something else."""
     async def body(g, b, s, send, job):
-        s.queue_ttl_s = 2.0
+        s.queue_ttl_s = s.station.STALE_S = 2.0            # the second: from 5050cc6 on, the library's own rule
         i = (await send("position", lat=31.9, lon=35.0))["id"]
         j = (await send("position", lat=31.8, lon=35.1))["id"]
         await asyncio.sleep(5)
@@ -558,7 +558,7 @@ async def hd_radio_of_64_frames():
         def message(op, x):
             if op == rawif.HELLO:
                 r = b.hd_radio.radio
-                flags = rawif.CAP_SIMULATED | rawif.CAP_TX | rawif.CAP_ARMED * r.armed
+                flags = rawif.CAP_SIMULATED | rawif.CAP_TX | rawif.CAP_ARMED * r.armed | getattr(rawif, "CAP_STATUS", 0)
                 return say(rawif.pack(rawif.HELLO_REPLY, bytes([1, flags, 64, 4])))
             return real(op, x)
         b.hd_radio.radio._message, b.hd_radio.wire.write = message, say

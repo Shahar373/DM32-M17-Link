@@ -19,4 +19,9 @@ says so when its tree or image is missing. `FP3_MODEM_SEEDS`, `FP3_PTT_SEEDS`, `
 
 **A test with `finding("ID")` describes the right behaviour and is expected to fail.** When the defect is repaired it reports XPASS and the run turns red: then close the finding.
 
+`finding("ID", on=("base",))`: only the named commits still have the defect. On every other one the same test must pass, so a repaired finding stays guarded.
+
+`tests/combined` runs the production Gateway on the simulated serial line of the real radio code. Its tree `cand` is a merge of `fulldx` and `gw` that `setup.sh` makes in `_wt/` only; it stops at any conflict outside `docs/`. When an official candidate exists, use its commit
+for both lines. One scenario alone: `python tests/combined/gateway_radio.py _wt/cand <empty folder> live_stops`. These runs are in real time and take about three minutes.
+
 **To run the review on a later commit**: put it into its line of `REVISIONS`, run `setup.sh --clean`, then `setup.sh --build`. Findings that were repaired report XPASS. Any other failure is news.

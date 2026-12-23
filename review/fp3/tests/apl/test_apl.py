@@ -11,11 +11,16 @@ import pytest
 HERE = __file__.rsplit("/", 1)[0]
 
 
-@pytest.fixture(scope="module")
-def sdk(tree):
-    sys.path.insert(0, str(tree("hdlab") / "host/sdk/python"))
+@pytest.fixture(scope="module", params=["hdlab", "cand"])
+def sdk(tree, request):
+    p = str(tree(request.param) / "host/sdk/python")
+    for m in [m for m in sys.modules if m.split(".")[0] == "m17link"]:
+        del sys.modules[m]
+    sys.path.insert(0, p)
     from m17link import apl, bearer
-    return apl, bearer
+    sys.path.remove(p)
+    assert apl.__file__.startswith(p)
+    yield apl, bearer
 
 
 @pytest.fixture
@@ -61,7 +66,7 @@ def test_both_ways_at_once_through_a_bad_channel(pair, seed):
     assert sum(m.state.value == "delivered" for _, m in want.values()) >= 22
 
 
-@pytest.mark.finding("APL-01")
+@pytest.mark.finding("APL-01", on=("hdlab",))
 def test_a_restarted_sender_is_never_told_delivered_for_a_lost_message(sdk):
     """A program that starts again draws a new first id (16 bits). If it falls among the last 256 ids of that peer, the receiver takes the new
     messages for repeats: it drops them and answers COMPLETE. The handheld's version compares the CRC-32 and does not (next test)."""
@@ -109,7 +114,7 @@ def test_receive_only_and_never_do_not_transmit(pair):
 @pytest.fixture(scope="module")
 def c(tree, tmp_path_factory):
     out = tmp_path_factory.mktemp("apl") / "apl.so"
-    f = tree("hdlab") / "firmware/apps"
+    f = tree("fulldx") / "firmware/apps"
     subprocess.run(["gcc", "-O1", "-g", "-shared", "-fPIC", "-Wall", "-Werror", "-DM17L_DATAONLY=1", f"-I{f}", f"{HERE}/apl_shim.c", str(f / "m17l_aplmin.c"), "-o", str(out)], check=True)
     return ctypes.CDLL(str(out))
 
