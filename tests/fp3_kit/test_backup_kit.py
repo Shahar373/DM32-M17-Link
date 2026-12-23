@@ -96,7 +96,24 @@ def test_every_command_of_the_backup_kit_on_both_radios(backup_zip, rf, tmp_path
                 out = (r.stdout + r.stderr).decode("utf-8", "replace")
                 assert r.returncode == 0 and f"PREREQUISITES PASS - radio {n}" in out and "Traceback" not in out, out
         assert run("backup", n)[0] == 0
+        rc, out = run("storage", n)     # the made-up radio has bytes of its own where the codeplug goes, and nothing where the settings go
+        assert rc == 0 and f"STORAGE CHECK DONE - radio {n}: no storage claim needed" in out and "0x720000: AMBIGUOUS" in out, out
         assert run("read", n, "--what", "read1", "--port", "COM9")[0] == 1      # the backup exists: nothing is overwritten
+    for n in "AB":                       # a factory radio's data where the settings go: said, and nothing is changed
+        files = [w.root(n) / "backup" / x / "q128.bin" for x in ("read1", "read2")]
+        good = files[0].read_bytes()
+        for f in files:
+            f.write_bytes(good[:0x711200] + b"maker" + good[0x711205:])
+        (w.root(n) / "backup/SHA256SUMS.txt").unlink()
+        assert run("identify", n)[0] == 0
+        before = {f: simulate.sha(f.read_bytes()) for f in w.root(n).rglob("*") if f.is_file()}
+        rc, out = run("storage", n)
+        assert rc == 0 and "a storage claim WOULD BE REQUIRED" in out and "TX inhibit: OFF at EVERY start" in out, out
+        assert {f: simulate.sha(f.read_bytes()) for f in w.root(n).rglob("*") if f.is_file()} == before
+        for f in files:
+            f.write_bytes(good)
+        (w.root(n) / "backup/SHA256SUMS.txt").unlink()
+        assert run("backup", n)[0] == 0
     # the rollback checks are as strict as before
     for path, text in ((w.root("A") / "fw/app_from_dump.bin", "is this backup's own application area"),
                        (w.root("B") / "fw/app_from_dump.bin", "is this backup's own application area"),
