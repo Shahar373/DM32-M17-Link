@@ -386,7 +386,7 @@ static void line_at(const font_t *f, const char *text, int y, color_t c)
 	int w = gfx_width();
 	char fit[48], line[48];
 #if CONFIG_M17LINK_HEBREW
-	m17h_utf8_to_display(text, fit, (size_t)(w / f->w) * 2u + 1u < sizeof fit ? (size_t)(w / f->w) * 2u + 1u : sizeof fit);
+	m17h_mixed_to_display(text, fit, (size_t)(w / f->w) * 2u + 1u < sizeof fit ? (size_t)(w / f->w) * 2u + 1u : sizeof fit);
 #else
 	m17l_utf8_to_display(text, fit, sizeof fit);
 #endif
@@ -406,7 +406,7 @@ static void value_line(const font_t *f, const char *label, const char *value, in
 {
 #if CONFIG_M17LINK_HEBREW
 	char disp[48];
-	m17h_utf8_to_display(label, disp, sizeof disp);
+	m17h_mixed_to_display(label, disp, sizeof disp);
 	if (m17h_disp_level(disp)) {
 		int w = gfx_width(), lw = gfx_text_width(f, disp), vw = gfx_text_width(f, value);
 		if (lw + f->w + vw <= w) {

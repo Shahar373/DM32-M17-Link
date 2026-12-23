@@ -14,7 +14,13 @@ _Static_assert(sizeof(m17l_atest_tlm_t) == 64, "the telemetry layout is fixed (v
 
 #if M17L_ATEST_LEVEL >= 2
 /* RAM only. Lent to the engine at enter, wiped at leave, clear and every new recording. Never written to flash. */
+#ifdef M17L_SHARED_POOL
+#include "m17l_pool.h"
+_Static_assert(M17L_ATEST_POOL <= M17L_SHARED_POOL, "the shared block holds the recording pool");
+static uint8_t *at_pool;	/* the shared block between enter and leave, else NULL */
+#else
 static uint8_t at_pool[M17L_ATEST_POOL] __attribute__((aligned(8)));
+#endif
 #endif
 
 /* The built-in test signal (tools/audio-lab/scripts/make_atest_signal.py --check keeps these equal to the
@@ -154,6 +160,11 @@ int m17l_atest_enter(m17l_atest_t *t, const m17l_atest_ops_t *ops)
 		return -(int)M17L_AT_E_ARG;
 	if (t->state != M17L_AT_DISABLED)
 		m17l_atest_leave(t);
+#if M17L_ATEST_LEVEL >= 2 && defined(M17L_SHARED_POOL)
+	at_pool = m17l_pool_claim(M17L_POOL_AUDIO_TEST, M17L_ATEST_POOL);
+	if (at_pool == NULL)
+		return -(int)M17L_AT_E_NO_MEMORY;	/* HD DATA has it: the state stays DISABLED */
+#endif
 	t->ops = ops;
 	t->err = M17L_AT_E_NONE;
 	t->action = M17L_AT_ACT_NONE;
@@ -204,6 +215,12 @@ void m17l_atest_leave(m17l_atest_t *t)
 	}
 #if M17L_ATEST_LEVEL >= 2
 	m17l_adiag_exit(&t->eng);            /* wipes the pool */
+#ifdef M17L_SHARED_POOL
+	if (at_pool != NULL) {
+		at_pool = NULL;
+		m17l_pool_release(M17L_POOL_AUDIO_TEST);
+	}
+#endif
 #endif
 	t->ops = NULL;
 	t->has_take = 0;

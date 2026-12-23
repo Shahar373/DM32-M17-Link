@@ -21,6 +21,14 @@ INC="-I$A -I$ROOT/firmware/apps -I$C2/include -I$C2/src -I$C2/src/tables -I$C2/s
 # the module and the test strictly; the codecs (upstream) with their own defaults
 ${CC:-cc} -std=c11 -O1 -g -Wall -Wextra -Werror -DM17L_ATEST_LEVEL="$LEVEL" "$@" $INC -c "$ROOT/firmware/apps/m17l_atest.c" -o "$OUT/m17l_atest.o"
 ${CC:-cc} -std=c11 -O1 -g -Wall -Wextra -Werror -DM17L_AUDIO_DIAG=1 "$@" $INC -c "$A/m17l_adiag.c" -o "$OUT/m17l_adiag.o"
+# with -DM17L_SHARED_POOL=8192u among the extra flags: the recording pool is the shared block (m17l_pool.h), and its own test
+POOL=
+case " $* " in *" -DM17L_SHARED_POOL="*)
+	${CC:-cc} -std=c11 -O1 -g -Wall -Wextra -Werror -DM17L_POOL_HOST "$@" $INC -c "$ROOT/firmware/apps/m17l_pool.c" -o "$OUT/m17l_pool.o"
+	POOL="$OUT/m17l_pool.o"
+	${CC:-cc} -std=gnu11 -O1 -g -Wall -Wextra -Werror -DM17L_ATEST_LEVEL="$LEVEL" "$@" $INC "$HERE/pool_test.c" "$OUT/m17l_atest.o" \
+		"$OUT/m17l_adiag.o" $POOL $CS "$X/c2x1600.c" "$X/c2x1600_env.c" -lm -o "$OUT/pool_test" ;;
+esac
 ${CC:-cc} -std=gnu11 -O1 -g -Wall -Wextra -DM17L_ATEST_LEVEL="$LEVEL" "$@" $INC "$HERE/atest_host_test.c" "$OUT/m17l_atest.o" \
-	"$OUT/m17l_adiag.o" $CS "$X/c2x1600.c" "$X/c2x1600_env.c" -lm -o "$OUT/atest_test_l$LEVEL"
+	"$OUT/m17l_adiag.o" $POOL $CS "$X/c2x1600.c" "$X/c2x1600_env.c" -lm -o "$OUT/atest_test_l$LEVEL"
 echo "$OUT/atest_test_l$LEVEL"

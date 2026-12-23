@@ -16,6 +16,11 @@ done
 exe=$(sh "$B" "$OUT/asan" 3 -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
 "$exe" 1000 | tail -1
 "$exe" fuzz 11 100 | tail -1
+# FP3: the same checks with the recording pool in the shared block, and the block's own test
+exe=$(sh "$B" "$OUT/shared" 3 -DM17L_SHARED_POOL=8192u -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
+"$OUT/shared/pool_test"
+"$exe" 1000 | tail -1
+"$exe" fuzz 13 100 | tail -1
 if command -v valgrind >/dev/null; then
 	exe=$(sh "$B" "$OUT/vg" 3)
 	valgrind -q --error-exitcode=9 --leak-check=full "$exe" 200 | tail -1

@@ -1,0 +1,472 @@
+# DM32-M17-Link FP3 resource study (docs/fp3/RESOURCE_STUDY.md): the same functions in less flash and RAM, each behind a switch that is
+# off by default (CONFIG_M17LINK_SMALL_LIBC, HE_COMPACT, COLD_RAM, SHARED_POOL), with the host tests. Our own sources are in
+# firmware/rf_tree and firmware/apps, never here (build_profiles.sh refuses it). Without the switches: nothing changes
+diff --git a/Makefile b/Makefile
+index 8aebc278..02c4084f 100644
+--- a/Makefile
++++ b/Makefile
+@@ -556,7 +556,7 @@ $(TR_USED): $(BUILD)/%.tr: %.c
+ # The language tables (core/ui/lang/*.po) with the strings of the keys this build compiles. Written every time a source
+ # changed, so i18n.o, which includes them, follows. A failure stops the build
+ $(BUILD)/gen/lang_tables.h: $(TR_USED) $(wildcard core/ui/lang/*.po) tools/i18n.py
+-	@python3 tools/i18n.py --gen $@ --used $(TR_USED) > /dev/null && touch $@
++	@python3 tools/i18n.py $(if $(filter y,$(CONFIG_M17LINK_HE_COMPACT)),--compact) --gen $@ --used $(TR_USED) > /dev/null && touch $@
+ $(BUILD)/core/ui/i18n.o: $(BUILD)/gen/lang_tables.h
+ # A third-party source missing here comes from RFOUNDRY_THIRD_PARTY through vpath (platform/third_party.mk)
+ $(BUILD)/third_party/%.o: third_party/%.c
+diff --git a/config/features.mk b/config/features.mk
+index 7471206d..fc448b40 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -861,6 +861,29 @@ ifeq ($(CONFIG_M17LINK_FP21),y)
+     $(error CONFIG_M17LINK_FP21=y keeps and shows the RC2.3 reporting: it needs CONFIG_M17LINK_RC23 and CONFIG_M17LINK_RC23_TX)
+   endif
+ endif
++# DM32-M17-Link FP3 resource study (overlay 2000, docs/fp3/RESOURCE_STUDY.md). None removes a function; each is off by default, and an image
++# without them is unchanged. SMALL_LIBC: integer snprintf and a short strstr instead of newlib's (core/m17link/m17link_libc.c).
++# HE_COMPACT: the Hebrew catalog keeps its 23 commonest letters in one byte instead of two (core/ui/m17h_text.h). COLD_RAM:
++# task-side buffers in the modem SRAM part that the board already gives RFOUNDRY_COLD_RAM. SHARED_POOL: the Audio Test's
++# recording pool becomes a block that one owner at a time holds (m17link_apps/m17l_pool.h), for HD DATA later
++CONFIG_M17LINK_SMALL_LIBC ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_SMALL_LIBC)),-DCONFIG_M17LINK_SMALL_LIBC=1)
++CONFIG_M17LINK_HE_COMPACT ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_HE_COMPACT)),-DCONFIG_M17LINK_HE_COMPACT=1)
++ifeq ($(CONFIG_M17LINK_HE_COMPACT),y)
++  ifneq ($(CONFIG_M17LINK_HEBREW)$(CONFIG_LANG_HE),yy)
++    $(error CONFIG_M17LINK_HE_COMPACT=y needs CONFIG_M17LINK_HEBREW=y and CONFIG_LANG_HE=y)
++  endif
++endif
++CONFIG_M17LINK_COLD_RAM ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_COLD_RAM)),-DCONFIG_M17LINK_COLD_RAM=1)
++CONFIG_M17LINK_SHARED_POOL ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_SHARED_POOL)),-DM17L_SHARED_POOL=$(CONFIG_M17LINK_AUDIO_TEST_POOL)u)
++ifeq ($(CONFIG_M17LINK_SHARED_POOL),y)
++  ifeq ($(filter y2 y3,$(CONFIG_M17LINK_APPS)$(CONFIG_M17LINK_AUDIO_TEST)),)
++    $(error CONFIG_M17LINK_SHARED_POOL=y needs CONFIG_M17LINK_APPS=y and CONFIG_M17LINK_AUDIO_TEST=2 or 3)
++  endif
++endif
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_NOTICES)),-DCONFIG_M17LINK_NOTICES=1)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_LINKQ)),-DCONFIG_M17LINK_LINKQ=1)
+ FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_QUICK_EDIT)),-DCONFIG_M17LINK_QUICK_EDIT=1)
+diff --git a/core/codeplug/codeplug.c b/core/codeplug/codeplug.c
+index 405a4b2b..c21f4866 100644
+--- a/core/codeplug/codeplug.c
++++ b/core/codeplug/codeplug.c
+@@ -831,7 +831,7 @@ bool codeplug_channel(uint16_t number, channel_t *out)
+ // lock is recursive) reads record by record instead of reusing it
+ #define CONTACTS_PER_READ	32u	// records per flash read in a scan: 768 bytes
+ #define CHANNELS_PER_READ	13u	// 728 bytes
+-static uint8_t scan_blk[CONTACTS_PER_READ * CONTACT_SIZE];
++static uint8_t scan_blk[CONTACTS_PER_READ * CONTACT_SIZE] M17LINK_COLD;
+ static bool in_scan;
+ _Static_assert(CHANNELS_PER_READ * CH_SIZE <= sizeof scan_blk, "channel block");
+ 
+diff --git a/core/config.h b/core/config.h
+index 35731046..80098f4e 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -491,6 +491,15 @@
+ #ifndef CONFIG_M17LINK_FP21
+ #define CONFIG_M17LINK_FP21	0
+ #endif
++#ifndef CONFIG_M17LINK_SMALL_LIBC
++#define CONFIG_M17LINK_SMALL_LIBC	0
++#endif
++#ifndef CONFIG_M17LINK_HE_COMPACT
++#define CONFIG_M17LINK_HE_COMPACT	0
++#endif
++#ifndef CONFIG_M17LINK_COLD_RAM
++#define CONFIG_M17LINK_COLD_RAM	0
++#endif
+ #ifndef CONFIG_M17LINK_RX_EVENT
+ #define CONFIG_M17LINK_RX_EVENT	0
+ #endif
+@@ -724,6 +733,14 @@
+ #define RFOUNDRY_COLD_RAM
+ #endif
+ 
++// The task-side buffers CONFIG_M17LINK_COLD_RAM adds to the cold state; ordinary RAM without the switch. The rule above
++// holds for each: debuglink.c's reply buffer is not one, the UART's transmit interrupt reads it
++#if CONFIG_M17LINK_COLD_RAM
++#define M17LINK_COLD		RFOUNDRY_COLD_RAM
++#else
++#define M17LINK_COLD
++#endif
++
+ // Derived: the shared packet data / CSBK code
+ // Any of the radio's own services on the USB network link (core/net/net.c starts and polls them)
+ #define CONFIG_NET_LOCAL		(CONFIG_NET_TCP || CONFIG_MDNS || CONFIG_TFTP || CONFIG_NET_USRP)
+diff --git a/core/debuglink/dlog.c b/core/debuglink/dlog.c
+index fc8d7af7..1570685f 100644
+--- a/core/debuglink/dlog.c
++++ b/core/debuglink/dlog.c
+@@ -20,7 +20,7 @@
+ #define UNLOCK()	taskEXIT_CRITICAL()
+ #endif
+ 
+-static char ring[DLOG_RING_BYTES];
++static char ring[DLOG_RING_BYTES] M17LINK_COLD;	// tasks only: a line is a call or a command, never a sample
+ static uint16_t head, tail, used;	// write at head, read at tail
+ static uint32_t dropped_lines;
+ 
+diff --git a/core/settings/settings.c b/core/settings/settings.c
+index 69186692..c0099d46 100644
+--- a/core/settings/settings.c
++++ b/core/settings/settings.c
+@@ -140,7 +140,7 @@ static uint32_t next_seq;		// the next record's sequence number: past every reco
+ // The slot buffer, used only under the storage lock (kept off the small housekeeping and start-up task stacks). One is
+ // enough: next_slot's scan is over before put_record reads its record back, and settings_init calls neither. The
+ // record put_record builds has its own
+-static uint8_t slot_buf[SLOT_SIZE];
++static uint8_t slot_buf[SLOT_SIZE] M17LINK_COLD;
+ 
+ static uint16_t rec_page(const uint8_t *r) { return (uint16_t)((r[8] | (r[9] << 8)) >> SETTINGS_PAGE_SHIFT); }
+ static uint16_t rec_layout(const uint8_t *r) { return (uint16_t)((r[8] | (r[9] << 8)) & 0x0FFFu); }
+diff --git a/core/storage/storage.c b/core/storage/storage.c
+index e355669c..e40b9fec 100644
+--- a/core/storage/storage.c
++++ b/core/storage/storage.c
+@@ -306,7 +306,7 @@ static bool blank(uint32_t addr, uint32_t len)
+ // of a journal rewrite (J0 erased, J1 full) can't make the region look foreign at the next boot
+ // One slot's buffer for scan_region and the mark it may write after its scan, under the storage lock (off the start-up
+ // task's stack)
+-static uint8_t region_slot[STORAGE_SLOT_SIZE];
++static uint8_t region_slot[STORAGE_SLOT_SIZE] M17LINK_COLD;
+ 
+ static void mark(const hal_flash_map_t *m)
+ {
+diff --git a/core/ui/gfx.c b/core/ui/gfx.c
+index 66477552..395c98c0 100644
+--- a/core/ui/gfx.c
++++ b/core/ui/gfx.c
+@@ -581,6 +581,10 @@ uint32_t gfx_utf8_next(const char *s, int *len)
+ #if CONFIG_M17LINK_HEBREW
+ 	// The Hebrew letters (two bytes) and the sheqel sign (three) of the display encoding (m17h_text.h)
+ 	uint32_t h = m17h_disp_next(s, len);
++#if CONFIG_M17LINK_HE_COMPACT
++	if (h > 0xFFu)
++		return h;
++#endif
+ 	if (*len > 1)
+ 		return h;
+ #endif
+@@ -855,9 +859,13 @@ static void fit_cjk(const font_t *f, const char *s, int max_w, char *out, size_t
+ 	size_t cap = out_len - 1;
+ 	if (text_w(f, s) <= max_w) {
+ 		if (n > cap) {			// a buffer too small for the whole text: cut whole characters
++#if CONFIG_M17LINK_HE_COMPACT
++			n = m17h_disp_cut(s, cap);	// a one-byte Hebrew letter looks like the end of a longer character
++#else
+ 			n = cap;
+ 			while (n > 0 && ((uint8_t)s[n] & 0xC0u) == 0x80u)
+ 				n--;
++#endif
+ 		}
+ 		memcpy(out, s, n);
+ 		out[n] = 0;
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 22288135..8baa7f09 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -8688,7 +8688,7 @@ static const set_item_t s_power[] = {
+ #if CONFIG_KEY_ASSIGN
+ // Settings > Keys: a row pair per key the board lets the user reassign, named as on the radio ("SK1", "SK1 hold")
+ _Static_assert(UI_KEY_ROLES == 9, "KEY_ROWS below");
+-static char key_label[2 * UI_KEY_ROLES][20];
++static char key_label[2 * UI_KEY_ROLES][20] M17LINK_COLD;
+ static uint8_t key_label_lang = 0xFF;	// the language they were built in: rebuilt when the user picks another
+ 
+ static void key_labels(void)
+@@ -9695,7 +9695,7 @@ typedef struct {
+ 	ui_target_t t;
+ 	tr_id_t tag;
+ } pick_t;
+-static pick_t picks[PICK_MAX];
++static pick_t picks[PICK_MAX] M17LINK_COLD;
+ static uint8_t n_picks;
+ 
+ #if CONFIG_DMR
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index a80f4018..76d06c05 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1123,7 +1123,12 @@ run-subaudio: subaudioTest subaudioDspTest
+ 
+ # The language tables and the text keys (tr_keys.h), as the firmware build makes them (tools/i18n.py)
+ LANG_H := out/gen/lang_tables.h
+-ifneq ($(filter i18n-failed,$(shell python3 $(ROOT)/tools/i18n.py --gen $(LANG_H) || echo i18n-failed)),)
++# HE_COMPACT=1: every test with the firmware's one-byte Hebrew letters (CONFIG_M17LINK_HE_COMPACT). From clean (make clean): the
++# binaries don't depend on it. The screens must come out the same, pixel for pixel, as without it
++ifeq ($(HE_COMPACT),1)
++CFLAGS += -DCONFIG_M17LINK_HE_COMPACT=1
++endif
++ifneq ($(filter i18n-failed,$(shell python3 $(ROOT)/tools/i18n.py $(if $(filter 1,$(HE_COMPACT)),--compact) --gen $(LANG_H) || echo i18n-failed)),)
+ $(error tools/i18n.py --gen failed (above))
+ endif
+ # UI drawing: text helpers, changed-row flushing, Home and quick settings at each display class (out/*.ppm to look at)
+@@ -1174,7 +1179,8 @@ UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_find.c
+ ABOUT_H := out/gen/rfoundry_about.h
+ $(shell python3 $(ROOT)/tools/gen_about.py $(ROOT)/AUTHORS $(ROOT)/platform/stm32f4/THIRD_PARTY $(ABOUT_H) >/dev/null)
+ UIFLAGS := -std=gnu99 -Wall -Wextra -Wno-unused-parameter -Wshadow -g $(COVFLAGS) $(SANFLAGS) -I$(CORE) -I$(ROOT)/hal -I. -Iout/gen \
+-           '-DGFX_FB_BYTES=(320u*320u*2u)' -DGFX_MAX_ROWS=320 -DCONFIG_FONT_XL=1 -DFONT_BOTH -DGFX_INDEXED=1 -DGFX_FIT_TRACE
++           '-DGFX_FB_BYTES=(320u*320u*2u)' -DGFX_MAX_ROWS=320 -DCONFIG_FONT_XL=1 -DFONT_BOTH -DGFX_INDEXED=1 -DGFX_FIT_TRACE \
++           $(if $(filter 1,$(HE_COMPACT)),-DCONFIG_M17LINK_HE_COMPACT=1)
+ UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/fonts/*.inc sim/ui_sim.h)
+ TESTS   += uiFlowTest uiFlowTestNoColor uiSim
+ TESTS   += uiFlowTestSatellite
+@@ -1215,6 +1221,21 @@ uiSimApps: uiSim.c $(UIDEPS) $(CJK) $(M17APPS_SRC) $(wildcard $(ROOT)/m17link_ap
+ 		-DM17L_APPS_SCOPE=1 -DM17L_APPS_NO_PERSIST=1 -I$(ROOT)/m17link_apps -Isim -o $@ uiSim.c $(UIAPP) \
+ 		$(filter-out %/m17l_rf_glue.c,$(M17APPS_SRC)) $(CJK) -lz
+ 
++# DM32-M17-Link FP3 resource study (overlay 2000): the Hebrew catalog's one-byte letters against the two-byte ones, every string
++# of it. Its own tables (out/he-compact), so the other tests keep theirs
++TESTS   += m17lHeCompactTest
++m17lHeCompactTest: m17lHeCompactTest.c $(LANG_H) $(CORE)/ui/gfx.c $(CORE)/ui/fonts.c $(CORE)/ui/i18n.c $(wildcard $(CORE)/ui/m17h_*.[ch]) \
++		$(CORE)/ui/m17h_font_data.inc $(ROOT)/tools/i18n.py $(CORE)/ui/lang/he.po
++	python3 $(ROOT)/tools/i18n.py --compact --gen out/he-compact/lang_tables.h
++	$(CC) -std=gnu99 -Wall -Wextra -Wno-unused-parameter -Wshadow -O1 -g $(SANFLAGS) -I$(CORE) -I$(ROOT)/hal -I. -Iout/he-compact \
++		-DGFX_INDEXED=1 -DGFX_MAX_ROWS=320 '-DGFX_FB_BYTES=(320u*320u*2u)' -DCONFIG_FONT_XL=1 -DFONT_BOTH -DCONFIG_LANG_HE=1 \
++		-DCONFIG_M17LINK_HEBREW=1 -DCONFIG_M17LINK_HE_COMPACT=1 -o $@ m17lHeCompactTest.c $(CORE)/ui/gfx.c $(CORE)/ui/fonts.c \
++		$(CORE)/ui/i18n.c $(CORE)/ui/m17h_text.c $(CORE)/ui/m17h_font.c $(CJK)
++run: run-m17l-he-compact
++run-m17l-he-compact: m17lHeCompactTest
++	./m17lHeCompactTest
++.PHONY: run-m17l-he-compact
++
+ # DM32-M17-Link Session 3 (overlay 0200): uiSimApps with the radio UI work on top: Hebrew text (CONFIG_M17LINK_HEBREW,
+ # core/ui/m17h_*.c). uiSimApps stays the "before" build for screenshots
+ M17H_SRC := $(CORE)/ui/m17h_text.c $(CORE)/ui/m17h_font.c $(CORE)/ui/m17l_home.c $(CORE)/ui/m17l_splash.c \
+diff --git a/tests/host/m17lHeCompactTest.c b/tests/host/m17lHeCompactTest.c
+new file mode 100644
+index 00000000..602073da
+--- /dev/null
++++ b/tests/host/m17lHeCompactTest.c
+@@ -0,0 +1,106 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The DM32-M17-Link Authors
++// The Hebrew catalog's one-byte letters (CONFIG_M17LINK_HE_COMPACT, core/ui/m17h_text.h): every string of the catalog draws, measures,
++// fits, cuts and converts as the same string with two-byte letters does. Built with HE_COMPACT's tables (tests/host/Makefile)
++#include <stdio.h>
++#include <string.h>
++#include "ui/gfx.h"
++#include "ui/font.h"
++#include "ui/i18n.h"
++#include "ui/m17h_text.h"
++
++static int fails;
++#define CHECK(c) do { if (!(c)) { if (fails++ < 20) printf("FAIL %s:%d: %s (string %u)\n", __FILE__, __LINE__, #c, id); } } while (0)
++
++static void d_init(void) {}
++static void d_backlight(uint8_t p) { (void)p; }
++static void d_flush_indexed(const void *fb, const uint16_t *pal, uint16_t y0, uint16_t y1)
++{
++	(void)fb; (void)pal; (void)y0; (void)y1;
++}
++static const hal_display_t disp = { .width = 240, .height = 320, .bpp = 4, .init = d_init, .flush_indexed = d_flush_indexed,
++	.set_backlight = d_backlight };
++
++// The same display text with two-byte letters
++static void expand(const char *s, char *o)
++{
++	while (*s) {
++		int k;
++		uint32_t cp = m17h_disp_next(s, &k);
++		if (k == 1 && cp > 0xFFu) {
++			*o++ = (char)(0xC0u | (cp >> 6));
++			*o++ = (char)(0x80u | (cp & 0x3Fu));
++		} else {
++			memcpy(o, s, (size_t)k);
++			o += k;
++		}
++		s += k;
++	}
++	*o = 0;
++}
++
++static color_t shot[2][32 * 240];
++static void draw(int n, const font_t *f, const char *s, int base)
++{
++	gfx_clear(RGB565(0, 0, 0));
++	gfx_text_base(base);
++	gfx_text(f, 0, 0, s, RGB565(255, 255, 255));
++	gfx_text_base(-1);
++	for (int y = 0; y < 32; y++)
++		for (int x = 0; x < 240; x++)
++			shot[n][y * 240 + x] = gfx_get_pixel(x, y);
++}
++
++int main(void)
++{
++	unsigned id = 0, hebrew = 0, letters = 0, one = 0, drawn = 0;
++	CHECK(gfx_init(&disp));
++	uint8_t he = lang_find('h' << 8 | 'e');
++	CHECK(he != LANG_ENGLISH && lang_built(he) && lang_set(he));
++	const font_t *const fonts[] = { &font_6x12, &font_8x16, &font_aa_9x18, &font_12x24, &font_16x32 };
++	for (id = 1; id < TR_KEYS; id++) {
++		static char two[2048], a[2048], b[2048], ea[2048];
++		const char *s = tr((tr_id_t)id);
++		CHECK(s != NULL && strlen(s) < 1000);
++		if (s == NULL || !m17h_disp_has_rtl(s))
++			continue;
++		hebrew++;
++		expand(s, two);
++		one += (unsigned)strlen(s);
++		letters += (unsigned)strlen(two);
++		CHECK(m17h_disp_has_rtl(two) && m17h_disp_level(s) == m17h_disp_level(two));
++		CHECK(m17h_display_to_utf8(s, a, sizeof a) == m17h_display_to_utf8(two, b, sizeof b) && strcmp(a, b) == 0);
++		if (strchr(s, '\n') == NULL && strpbrk(s, "\x80\x81\x82\x83\x84\x85\x86\x87\x88") == NULL)	// glyph codes are not UTF-8
++			CHECK(m17h_mixed_to_display(s, a, sizeof a) == m17h_mixed_to_display(two, b, sizeof b) && strcmp(a, b) == 0);
++		drawn += strlen(two) < 160;
++		for (unsigned k = 0; k < sizeof fonts / sizeof fonts[0]; k++) {
++			const font_t *f = fonts[k];
++			CHECK(gfx_text_width(f, s) == gfx_text_width(f, two));
++			// gfx_text reorders one line of up to 159 bytes; longer texts are wrapped into lines first
++			for (int base = -1; base <= 1 && strlen(two) < 160; base++) {
++				draw(0, f, s, base);
++				draw(1, f, two, base);
++				CHECK(memcmp(shot[0], shot[1], sizeof shot[0]) == 0);
++			}
++			for (int w = 0; w <= 240; w += k == 0 ? 3 : 24) {
++				gfx_text_fit(f, s, w, a, sizeof a);
++				gfx_text_fit(f, two, w, b, sizeof b);
++				expand(a, ea);
++				CHECK(strcmp(ea, b) == 0);
++				gfx_text_fit_end(f, s, w, a, sizeof a);
++				gfx_text_fit_end(f, two, w, b, sizeof b);
++				expand(a, ea);
++				CHECK(strcmp(ea, b) == 0);
++			}
++		}
++	}
++	// A Hebrew name next to a catalog word: both kinds of letter in one line, and a raw one-byte letter in received UTF-8 stays '?'
++	char d[32];
++	m17h_mixed_to_display("\x89\x8A \xD7\x90", d, sizeof d);
++	CHECK(strcmp(d, "\xD7\x90\xD7\x91 \xD7\x90") == 0);
++	m17h_utf8_to_display("\x89", d, sizeof d);
++	CHECK(strcmp(d, "?") == 0);
++	CHECK(hebrew > 1000 && one < letters);
++	printf("m17l-he-compact: %u Hebrew strings (%u drawn), %u bytes instead of %u, %d failed\n", hebrew, drawn, one, letters, fails);
++	return fails != 0;
++}
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 546b345d..939582d1 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -112,6 +112,9 @@
+ #include "ui/ui_app.h"
+ #include "ui/ui_svc.h"
+ #include "ui/ui_nav.h"
++#if CONFIG_M17LINK_HEBREW
++#include "ui/m17h_text.h"
++#endif
+ #include "input/input.h"
+ #include "hostlink/hostlink.h"
+ #include "hotspot/hotspot.h"
+@@ -152,6 +155,35 @@ void gfx_fit_trace(const char *src, const char *out)
+ 		fit_hook(src, out);
+ }
+ 
++// Drawn or shown text as the checks compare it: with CONFIG_M17LINK_HE_COMPACT a catalog's one-byte Hebrew letters become the
++// two-byte ones the scripts are written in
++static void two_byte_letters(char *s, size_t cap)
++{
++#if CONFIG_M17LINK_HE_COMPACT && CONFIG_M17LINK_HEBREW
++	char o[160];
++	size_t n = 0;
++	for (const char *p = s; *p; ) {
++		int k;
++		uint32_t cp = m17h_disp_next(p, &k);
++		size_t need = k == 1 && cp > 0xFFu ? 2u : (size_t)k;
++		if (n + need + 1 > sizeof o || n + need + 1 > cap)
++			break;
++		if (k == 1 && cp > 0xFFu) {
++			o[n++] = (char)(0xC0u | (cp >> 6));
++			o[n++] = (char)(0x80u | (cp & 0x3Fu));
++		} else {
++			memcpy(o + n, p, (size_t)k);
++			n += (size_t)k;
++		}
++		p += k;
++	}
++	o[n] = 0;
++	memcpy(s, o, n + 1);
++#else
++	(void)s; (void)cap;
++#endif
++}
++
+ // ---------------- the layout check (gfx_draw_trace) ----------------
+ // Each frame starts with a clear. Texts drawn since then are "live" until a box (a fill at least 2 px each way) is
+ // drawn over them: a box as wide as the screen is an overlay (banner, toast, hint row) and may hide whole texts, but
+@@ -347,6 +379,7 @@ void gfx_draw_trace(gfx_trace_kind_t kind, int x, int y, int w, int h, const int
+ 		live[live_n].x1 = x1;
+ 		live[live_n].y1 = y1;
+ 		snprintf(live[live_n].s, sizeof live[0].s, "%.*s", (int)(e - a), s + a);
++		two_byte_letters(live[live_n].s, sizeof live[0].s);
+ 		live_n++;
+ 	}
+ }
+@@ -4036,6 +4069,7 @@ static bool check(const char *kv, char *err, size_t len)
+ 		snprintf(err, len, "unknown expect key %s", key);
+ 		return false;
+ 	}
++	two_byte_letters(got, sizeof got);
+ 	bool ok = strcmp(want, "*") == 0 || (prefix ? strncmp(got, want, strlen(want)) == 0 : strcmp(got, want) == 0);
+ 	if (!ok)
+ 		snprintf(err, len, "expected %s=%s, got %s (screen %s)", key, want, got, s.screen);
+diff --git a/tools/i18n.py b/tools/i18n.py
+index 43d406d8..e7e1733e 100755
+--- a/tools/i18n.py
++++ b/tools/i18n.py
+@@ -179,6 +179,31 @@ def text_to_bytes_hebrew(text, where):
+     return bytes(out)
+ 
+ 
++# DM32-M17-Link (overlay 2000, CONFIG_M17LINK_HE_COMPACT): the catalog's 23 commonest letters in one byte, 0x89..0x9F, which are
++# neither a glyph of font.h nor Latin-1; gimel and final kaf, pe and tsadi keep their two bytes (core/ui/m17h_text.c)
++COMPACT_LETTERS = [cp for cp in range(0x05D0, 0x05EB) if cp not in (0x05D2, 0x05DA, 0x05E3, 0x05E5)]
++COMPACT = {chr(cp).encode("utf-8"): 0x89 + i for i, cp in enumerate(COMPACT_LETTERS)}
++hebrew_compact = False
++
++
++def hebrew_units(data):
++    """A display string cut where the radio cuts it: a two-byte Hebrew letter, or one byte"""
++    i = 0
++    while i < len(data):
++        n = 2 if data[i] == 0xD7 and i + 1 < len(data) and (0x90 <= data[i + 1] <= 0xAA or data[i + 1] in (0xB3, 0xB4)) else 1
++        yield data[i:i + n]
++        i += n
++
++
++def compact_hebrew(data, where):
++    """The display bytes of a Hebrew string with one-byte letters; checked by reading them back as the radio does"""
++    out = b"".join(bytes([COMPACT[u]]) if u in COMPACT else u for u in hebrew_units(data))
++    back = {bytes([v]): k for k, v in COMPACT.items()}
++    if b"".join(back.get(u, u) for u in hebrew_units(out)) != data:
++        raise I18nError("%s: does not survive the compact Hebrew encoding" % where)
++    return out
++
++
+ def glyph_bytes(text, where, kind):
+     """A catalog string's bytes for its catalog's X-Glyphs kind (None, "utf8" or "hebrew")"""
+     if kind == "utf8":
+@@ -839,6 +864,8 @@ def tables(found=None, used=None):
+             tr = glyph_bytes(msgstr, where, kind)
+             if tr == en_bytes[ids[key]]:
+                 continue    # the English is shown anyway
++            if hebrew_compact and kind == HEBREW_GLYPHS:
++                tr = compact_hebrew(tr, where)
+             pairs[ids[key]] = tr
+         blob, offs = string_table([pairs.get(i, b"") for i in range(translated)])
+         if len(blob) > 0xFFFF:
+@@ -986,7 +1013,10 @@ def generate(out_path, found=None, used=None):
+ # ---------------------------------------------------------------------------------------------------------------
+ 
+ def main():
++    global hebrew_compact
+     args = sys.argv[1:]
++    if args[:2] == ["--compact", "--gen"]:
++        hebrew_compact, args = True, args[1:]
+     try:
+         if args[:1] == ["--keys"] and len(args) == 2:
+             source, trx = extract()

@@ -184,7 +184,14 @@ static int disp_bytes(uint32_t cp, char *o)
 	return 0;
 }
 
+#if CONFIG_M17LINK_HE_COMPACT
+static size_t to_display(const char *utf8, char *out, size_t cap, bool mixed);
+size_t m17h_utf8_to_display(const char *utf8, char *out, size_t cap) { return to_display(utf8, out, cap, false); }
+size_t m17h_mixed_to_display(const char *text, char *out, size_t cap) { return to_display(text, out, cap, true); }
+static size_t to_display(const char *utf8, char *out, size_t cap, bool mixed)
+#else
 size_t m17h_utf8_to_display(const char *utf8, char *out, size_t cap)
+#endif
 {
 	size_t n = 0, prev = 0, left = strlen(utf8);
 	bool cut = false;
@@ -193,6 +200,10 @@ size_t m17h_utf8_to_display(const char *utf8, char *out, size_t cap)
 	while (left > 0) {
 		int k;
 		uint32_t cp = m17h_utf8_decode(utf8, left, &k);
+#if CONFIG_M17LINK_HE_COMPACT
+		if (mixed && (uint8_t)*utf8 >= M17H_COMPACT_FIRST && (uint8_t)*utf8 <= M17H_COMPACT_LAST)
+			cp = m17h_disp_next(utf8, &k);
+#endif
 		utf8 += k;
 		left -= (size_t)k;
 		char o[3];
@@ -267,6 +278,17 @@ uint32_t m17h_disp_next(const char *s, int *len)
 {
 	const uint8_t *b = (const uint8_t *)s;
 	*len = 1;
+#if CONFIG_M17LINK_HE_COMPACT
+	if (b[0] >= M17H_COMPACT_FIRST && b[0] <= M17H_COMPACT_LAST) {
+		// The letters in Unicode order without the four that keep two bytes: gimel, final kaf, final pe, final tsadi
+		uint32_t cp = 0x05D0u + (b[0] - M17H_COMPACT_FIRST);
+		cp += cp >= 0x05D2u;
+		cp += cp >= 0x05DAu;
+		cp += cp >= 0x05E3u;
+		cp += cp >= 0x05E5u;
+		return cp;
+	}
+#endif
 	if ((b[0] == 0xD7u && ((b[1] >= 0x90u && b[1] <= 0xAAu) || b[1] == 0xB3u || b[1] == 0xB4u)) ||
 	    (b[0] == 0xD6u && b[1] == 0xBEu)) {
 		*len = 2;
@@ -282,12 +304,17 @@ uint32_t m17h_disp_next(const char *s, int *len)
 bool m17h_disp_has_rtl(const char *s)
 {
 	// Only the two-byte Hebrew characters are right-to-left in the display encoding
-	for (; *s; s++)
+	for (; *s; s++) {
+#if CONFIG_M17LINK_HE_COMPACT
+		if ((uint8_t)s[0] >= M17H_COMPACT_FIRST && (uint8_t)s[0] <= M17H_COMPACT_LAST)
+			return true;
+#endif
 		if (((uint8_t)s[0] == 0xD7u || (uint8_t)s[0] == 0xD6u) && s[1] != 0) {
 			int k;
 			if (m17h_disp_next(s, &k) > 0xFFu && k == 2)
 				return true;
 		}
+	}
 	return false;
 }
 

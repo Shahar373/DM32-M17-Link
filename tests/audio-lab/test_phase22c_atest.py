@@ -152,6 +152,16 @@ def test_glue_under_asan_and_ubsan(tmp_path):
     _run(exe, "fuzz", 5, 60, timeout=1200)
 
 
+@needs_c
+def test_glue_in_the_shared_block(tmp_path):
+    """FP3 (CONFIG_M17LINK_SHARED_POOL): the recording pool is a block that one owner at a time holds"""
+    exe = _build(tmp_path, 3, "-DM17L_SHARED_POOL=8192u")
+    _run(exe, 300)
+    _run(exe, "fuzz", 31, 60)
+    r = subprocess.run([str(exe.parent / "pool_test")], capture_output=True, text=True)
+    assert r.returncode == 0 and "m17l_pool: ok" in r.stdout, r.stdout
+
+
 def _compile(tmp_path, src, defs):
     obj = tmp_path / (Path(src).stem + "".join(d.replace("=", "_").strip("-") for d in defs) + ".o")
     inc = [f"-I{ADIAG_SRC}", f"-I{APPS}", f"-I{C2 / 'include'}", f"-I{X1600}"]
@@ -208,7 +218,7 @@ def test_overlay_defaults_off_and_no_profile_turns_it_on():
         # m17link-preview-next is the RC1 Preview plus post-RC1 fixes (tests/preview checks it adds only those)
         # m17link-preview-rc21 is m17link-preview-reliable-roles plus RC2.1 (tests/preview checks it adds only that)
         assert ("CONFIG_M17LINK_AUDIO_TEST=3" in v) == (name in ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable", "m17link-preview-reliable-dataonly", "m17link-preview-reliable-roles", "m17link-preview-rc21", "m17link-rc23-telemetry", "m17link-rc23-field", "m17link-rc23-c2",
-                                                  "m17link-rc23-c4", "m17link-preview-rc2-fp2", "m17link-preview-rc2-fp21")), name
+                                                  "m17link-rc23-c4", "m17link-preview-rc2-fp2", "m17link-preview-rc2-fp21", "m17link-fp3-base")), name
     files = set(re.findall(r"^diff --git a/(\S+)", ov, re.M))
     # the overlay touches only what the Audio Test needs: no profile, no codec or limiter default, no upstream pin
     assert not {f for f in files if "miclimit" in f or "c2fx" in f or f.startswith("config/profiles")}

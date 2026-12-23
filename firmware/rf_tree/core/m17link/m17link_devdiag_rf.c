@@ -122,7 +122,7 @@ static void p_heap(m17l_diag_snap_t *s)
 }
 
 #if CONFIG_TASK_STACKS
-static task_stack_t stk_buf[TASK_STACK_MAX];	// static, not on the UI task's small stack; used under snap_busy only
+static task_stack_t stk_buf[TASK_STACK_MAX] M17LINK_COLD;	// static, not on the UI task's small stack; used under snap_busy only
 
 static void p_stacks(m17l_diag_snap_t *s)
 {
@@ -230,7 +230,7 @@ static void p_audio_builtin(m17l_diag_audio_t *a)
 
 static m17l_errlog_t err_log;		// RAM only, zero at start (no init needed)
 static m17l_diag_state_t diag_state;
-static m17l_diag_snap_t snap_buf;	// the debug link's snapshot (not on the host task's stack)
+static m17l_diag_snap_t snap_buf M17LINK_COLD;	// the debug link's snapshot (not on the host task's stack)
 #if CONFIG_M17LINK_DEVDIAG >= 2
 static m17l_errlog_t log_copy;		// the error log as section 52 formats it
 #endif

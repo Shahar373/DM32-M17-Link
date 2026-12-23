@@ -51,7 +51,7 @@ static const struct {
 };
 #define DD_ROWS (sizeof dd_rows / sizeof dd_rows[0])
 
-static m17l_diag_snap_t dd_snap;	// static: the UI task's stack is small
+static m17l_diag_snap_t dd_snap M17LINK_COLD;	// static: the UI task's stack is small
 static uint32_t dd_at;
 static bool dd_have;
 
