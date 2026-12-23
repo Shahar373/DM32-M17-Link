@@ -47,6 +47,10 @@ Nothing is enabled for the next boot until you do it: after a reboot the origina
 `--database` puts back the copy made just before the switch. What came in after the switch is kept in a second backup and is not merged. It is normally not needed: FP2.1 and
 this version use the same schema 7. An older program (schema 6 or lower) refuses a database that the new one has opened, so it does need it.
 
+`rollback` goes back one `activate` only. To return to the original service from any state: stop `m17link-gateway@*` and start `m17link-rsp1b-rx.service`.
+**Known defect:** after a rollback between profiles, `status` (and the default of `backup`) may still name the profile that was left: `activate` records the new name as the earlier one. The
+service and release that are restored are right. Reported to the integration owner; not changed while the gateway is frozen.
+
 `rollback` asks the older program whether it accepts its configuration, before it stops anything. `--config` puts back the file of the moment of the switch; the newer one is kept in a backup.
 `activate` asks the same of the program that runs, so that there is always a way back.
 

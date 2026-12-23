@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Read-only picture of the Pi before and after moving to FP3. Standard library only, no sudo.
+
+    python3 ~/m17link/src-fp3/docs/fp3-gateway/deploy/m17diag            (add > ~/m17link/diag.txt to keep it)
+
+The present checkout is ~/m17link/vehicle-gateway, the FP3 one ~/m17link/src-fp3 (M17_OLD_CHECKOUT, M17_NEW_CHECKOUT say otherwise).
+
+It changes nothing: no service is started or stopped, Tailscale is only asked for its status, no serial port, radio or SDR is opened, nothing is sent.
+Of a configuration it prints the settings named below and never the content of a token or chat file. It ends with "m17gw preflight", which is read-only too.
+Read the output before you share it: it holds callsigns, paths and your Tailscale name."""
+import glob
+import json
+import os
+import re
+import shutil
+import sqlite3
+import stat
+import subprocess
+import sys
+import tomllib
+import urllib.request
+from pathlib import Path
+
+HOME = Path(os.path.expanduser("~"))
+BASE = HOME / "m17link"
+NEW = Path(os.environ.get("M17_NEW_CHECKOUT", BASE / "src-fp3"))
+OLD = Path(os.environ.get("M17_OLD_CHECKOUT", BASE / "vehicle-gateway"))
+ENV = os.environ | {"PYTHONDONTWRITEBYTECODE": "1", "GIT_OPTIONAL_LOCKS": "0"}
+SECRET = re.compile(r"\d{6,12}:[A-Za-z0-9_-]{30,}|(?i:(token|password|secret|authkey)\w*\s*=\s*)(?!\S*file)\S+")
+
+
+def say(text: str = "") -> None:
+    print(SECRET.sub("[removed]", text), flush=True)
+
+
+def run(*a, timeout=20):
+    try:
+        r = subprocess.run([str(x) for x in a], capture_output=True, text=True, timeout=timeout, env=ENV)
+        return r.returncode, (r.stdout or r.stderr).strip()
+    except (OSError, subprocess.SubprocessError) as e:
+        return 127, type(e).__name__
+
+
+def first(*a) -> str:
+    code, out = run(*a)
+    return out.splitlines()[0] if code == 0 and out else "not available"
+
+
+def checkout(name: str, p: Path) -> None:
+    say(f"{name}: {p}")
+    if not (p / ".git").exists():
+        say("  not a git checkout (or missing)")
+        return
+    say(f"  commit {first('git', '-C', p, 'log', '-1', '--format=%h %cs %s')}")
+    say(f"  branch {first('git', '-C', p, 'rev-parse', '--abbrev-ref', 'HEAD')}")
+    code, out = run("git", "-C", p, "status", "--porcelain", "--untracked-files=no")
+    say(f"  changed tracked files: {len(out.splitlines()) if code == 0 and out else 0 if code == 0 else 'unknown'}")
+    py = p / ".venv/bin/python"
+    say(f"  .venv: {first(py, '--version') if py.exists() else 'none'}")
+    if py.exists():
+        say(f"  SoapySDR in that .venv: {first(py, '-c', 'import SoapySDR; print(SoapySDR.getAPIVersion())')}")
+
+
+def units() -> None:
+    say("\n== services (user)")
+    files = sorted((HOME / ".config/systemd/user").glob("m17link*.service"))
+    if not files:
+        say("no m17link unit file in ~/.config/systemd/user")
+    for f in files:
+        say(f"{f.name}" + ("" if "@" in f.name else f": {run('systemctl', '--user', 'is-active', f.name)[1]}, {run('systemctl', '--user', 'is-enabled', f.name)[1]} at boot"))
+        for ln in f.read_text().splitlines():
+            if ln.startswith(("WorkingDirectory=", "ExecStart=")):
+                say(f"    {ln}")
+    for p in ("rsp1b", "dm32", "dual", "sim"):
+        u = f"m17link-gateway@{p}.service"
+        a, e = run("systemctl", "--user", "is-active", u)[1], run("systemctl", "--user", "is-enabled", u)[1]
+        if a == "active" or e == "enabled":
+            say(f"{u}: {a}, {e} at boot")
+
+
+def configs() -> None:
+    say("\n== configurations")
+    for f in sorted(BASE.glob("*gateway*.toml")):
+        say(f"{f} (mode {stat.S_IMODE(f.stat().st_mode):o})")
+        try:
+            with open(f, "rb") as h:
+                c = tomllib.load(h)
+        except (OSError, tomllib.TOMLDecodeError) as e:
+            say(f"  cannot read: {e}")
+            continue
+        g, r = c.get("gateway", {}), c.get("radio", {})
+        say(f"  callsign {g.get('callsign')}, field station {c.get('field', {}).get('station')}, backend {r.get('backend')}, second receiver {r.get('rsp1b_monitor', False)}")
+        say(f"  {r.get('frequency_hz')} Hz, tx_enabled {r.get('tx_enabled', False)}, data_dir {g.get('data_dir')}, port {c.get('server', {}).get('port', 8480)}")
+        say("  HD: " + ", ".join(f"{s}.{k}={c.get(s, {}).get(k, False)}" for s in ("hddata", "hdlive") for k in ("enabled", "transmit", "real_transmit")))
+        t = c.get("telegram", {})
+        tok = Path(os.path.expanduser(t.get("token_file", ""))) if t.get("token_file") else None
+        say(f"  telegram enabled {t.get('enabled', False)}, mode {t.get('mode', 'mock')}, token file " +
+            ("not set" if tok is None else "missing" if not tok.exists() else f"there, mode {stat.S_IMODE(tok.stat().st_mode):o}") + f", routes {len(t.get('routes', []))}")
+        d = Path(os.path.expanduser(g.get("data_dir", "")))
+        db = d / "gateway.sqlite3"
+        if not db.exists():
+            say(f"  database: none in {d}")
+            continue
+        try:
+            con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
+            v = con.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+            say(f"  database: {con.execute('PRAGMA quick_check').fetchone()[0]}, schema {v[0] if v else '?'}, "
+                f"{con.execute('SELECT COUNT(*) FROM messages').fetchone()[0]} messages, {db.stat().st_size // 1024} kB")
+            con.close()
+        except sqlite3.Error as e:
+            say(f"  database: {e}")
+        files = [x for x in (d / "voice").rglob("*") if x.is_file()]
+        say(f"  recordings: {len(files)} files, {sum(x.stat().st_size for x in files) // 1024} kB")
+
+
+def web() -> None:
+    say("\n== web and Tailscale")
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open("http://127.0.0.1:8480/api/v1/health", timeout=3) as r:
+            d = json.load(r)
+        say(f"127.0.0.1:8480 answers: version {d.get('version')}, up {d.get('uptime_s')} s")
+    except (OSError, ValueError):
+        say("nothing answers on 127.0.0.1:8480")
+    if shutil.which("tailscale"):
+        code, out = run("tailscale", "serve", "status")
+        say("tailscale serve status:" if code == 0 else "tailscale serve status failed:")
+        for ln in out.splitlines():
+            say(f"    {ln}")
+    else:
+        say("tailscale: not installed")
+
+
+def main() -> int:
+    if os.geteuid() == 0 and not os.environ.get("M17GW_TEST"):
+        say("run this as the normal user, without sudo")
+        return 2
+    say("== system")
+    say(f"{os.uname().nodename}, {os.uname().machine}, Python {sys.version.split()[0]}, node {first('node', '-v')}, npm {first('npm', '-v')}")
+    say("\n== checkouts")
+    checkout("present", OLD)
+    checkout("FP3", NEW)
+    cur = BASE / "gateway-current"
+    say(f"installed release in use: {cur.resolve().name if cur.is_symlink() else 'none'}")
+    units()
+    configs()
+    web()
+    ser = glob.glob("/dev/serial/by-id/*")
+    say(f"\n== serial adapters (not opened): {', '.join(ser) if ser else 'none'}")
+    say(f"ModemManager (it probes serial ports; the DM32 cable's data line is also PTT): {run('systemctl', 'is-active', 'ModemManager')[1] or 'unknown'}")
+    say("\n== m17gw preflight")
+    sys.stdout.flush()
+    tool = NEW / "gateway/deployment/oldsdr/m17gw"
+    code, out = run(sys.executable, tool, "preflight", timeout=120)
+    say(out)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -3,7 +3,8 @@
 
 Branch `integration/fp3-gateway`, from `integration/fp3-hd-lab` @ `36e44c3a6802c56bc1f2f5c2bd398425e9a44150`. The commit that was tested is in the [test report](TEST_REPORT.md).
 
-**For the operator (Hebrew):** [INSTALL_HE.md](INSTALL_HE.md), then [HARDWARE_ACCEPTANCE.md](HARDWARE_ACCEPTANCE.md).
+**For the operator (Hebrew):** [INSTALL_HE.md](INSTALL_HE.md) (Raspberry Pi 5 deployment and migration), then [HARDWARE_ACCEPTANCE.md](HARDWARE_ACCEPTANCE.md).
+One read-only diagnostic of the Pi: [`deploy/m17diag`](deploy/m17diag).
 
 ## Verdicts
 
