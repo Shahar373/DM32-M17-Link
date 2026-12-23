@@ -38,8 +38,9 @@ NO_DATA = "no_data"
 
 
 def _rows(gw, sid: str, limit: int = 5000) -> list[dict]:
-    return gw.db.all("SELECT * FROM positions WHERE station_id=? ORDER BY rx_time, id LIMIT ?",
-                     (sid.upper(), max(1, min(limit, 50000))))
+    """The newest ``limit`` rows, oldest first."""
+    return gw.db.all("SELECT * FROM positions WHERE station_id=? ORDER BY rx_time DESC, id DESC LIMIT ?",
+                     (sid.upper(), max(1, min(limit, 50000))))[::-1]
 
 
 def record(r: dict) -> TelemetryRecord:
@@ -238,7 +239,7 @@ def history(gw, sid: str, limit: int = 5000) -> dict:
         key = (t, r.latitude, r.longitude)
         cum += steps.get(key, 0.0)
         rel = relative(g, r) if g else None
-        ub = r.fix_time is not None and kinds.get(r.message_id) == "d1_upper_bound"
+        ub = r.fix_time is not None and kinds.get(r.message_id) in ("d1_upper_bound", "d1_older")
         pts.append({"t": t, "time_basis": ("fix_time_upper_bound" if ub else "fix_time") if r.fix_time is not None
                     else "received_time",
                     # RC2.3 C4: a D1 fix time is an UPPER bound, so the age derived from it is a LOWER bound

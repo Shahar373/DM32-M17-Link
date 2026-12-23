@@ -228,6 +228,26 @@ class TelegramService:
         return out
 
     # ---- inbound ----------------------------------------------------------------------------------------------
+    COMMAND_S, CONTENT_S = 60.0, 300.0
+
+    @staticmethod
+    def _age(msg: dict) -> float:
+        """Seconds since the user sent it. Telegram keeps updates for a day, so after an outage old ones arrive as if new. A date in the future
+        means that this computer's clock is not set yet: then the age is unknown, and unknown counts as old."""
+        try:
+            age = time.time() - float(msg["date"])
+        except (KeyError, TypeError, ValueError):
+            return float("inf")
+        return float("inf") if age < -60 else max(0.0, age)
+
+    def _too_old(self, msg: dict, chat: int, limit: float) -> bool:
+        if self._age(msg) <= limit:
+            return False
+        self.counters["too_old"] += 1
+        self.enqueue(chat, "text", "Not done: this waited while the gateway was away. Send it again if it still holds. / "
+                                   "לא בוצע: ההודעה חיכתה בזמן שהשער לא היה זמין. אם היא עדיין רלוונטית, שלחו שוב.", reply_to=msg.get("message_id"))
+        return True
+
     async def handle_update(self, u: dict) -> None:
         self.counters["updates"] += 1
         msg = u.get("message") or {}
@@ -274,10 +294,10 @@ class TelegramService:
 
     def _to_radio(self, station: str, text: str, name: str, chat: int, msg: dict, key: str) -> None:
         from ..core.messages import MessageError
-        if not self._may_write(chat, station):
+        if not self._may_write(chat, station) or self._too_old(msg, chat, self.CONTENT_S):
             return
         try:
-            m = self.gw.messages.create(station, text, origin="telegram", author=f"tg:{name}", idempotency_key=key,
+            m = self.gw.messages.create(station, text, origin="telegram", author=f"tg:{name}", idempotency_key=key, asked_at=msg.get("date"),
                                         tg_chat_id=chat, tg_message_id=msg.get("message_id"))
         except MessageError as e:
             self.enqueue(chat, "text", f"Not queued: {e.detail}")
@@ -303,7 +323,7 @@ class TelegramService:
             self.enqueue(chat, "text", f"Voice longer than {self.cfg.voice.max_seconds:g} s is not sent. / "
                                        f"הקלטה ארוכה מ-{self.cfg.voice.max_seconds:g} שניות לא נשלחת.")
             return
-        if self.db.kv_get(f"tgvoice:{key}"):
+        if self.db.kv_get(f"tgvoice:{key}") or self._too_old(msg, chat, self.CONTENT_S):
             return
         try:
             data = await self.api.download_file(v["file_id"], self.cfg.voice.max_upload_bytes)
@@ -331,7 +351,7 @@ class TelegramService:
         if not station:
             say("No default station for this chat. / אין תחנת ברירת מחדל לצ'אט הזה.")
             return
-        if not self._may_write(chat, station) or self.db.kv_get(f"tgfile:{key}"):
+        if not self._may_write(chat, station) or self.db.kv_get(f"tgfile:{key}") or self._too_old(msg, chat, self.CONTENT_S):
             return
         limit = self.cfg.hddata.max_file_bytes
         if int(d.get("file_size") or 0) > limit:
@@ -385,7 +405,8 @@ class TelegramService:
             for r in rows[:20]:
                 p = r["position"]
                 age = f"{int(time.time() - r['last_seen'])} s ago" if r["last_seen"] else "never"
-                pos = f"{r['status']}" + (f", {p['distance_m'] / 1000:.1f} km" if p and p.get("distance_m") else "")
+                shared = self._shares_location(r["station_id"], chat)
+                pos = "not shared" if not shared else f"{r['status']}" + (f", {p['distance_m'] / 1000:.1f} km" if p and p.get("distance_m") else "")
                 out.append(f"{r['callsign']}: heard {age}; position {pos}")
             self.enqueue(chat, "text", "\n".join(out))
         elif cmd == "/location":
@@ -405,6 +426,8 @@ class TelegramService:
                 return
             self._to_radio(call, body, name, chat, msg, key)
         elif cmd in ("/arm", "/disarm") and role == "admin":
+            if cmd == "/arm" and self._too_old(msg, chat, self.COMMAND_S):
+                return
             if cmd == "/arm":
                 d = g.arm_tx(f"tg:{name}")
                 self.enqueue(chat, "text", "TX armed." if d.allowed else f"Not armed: {d.detail}")
@@ -417,10 +440,13 @@ class TelegramService:
             self.enqueue(chat, "text", "TX INHIBITED. Nothing is transmitted until an administrator clears it "
                                        "(/uninhibit). / השידור נחסם.")
         elif cmd == "/uninhibit" and role == "admin":
+            if self._too_old(msg, chat, self.COMMAND_S):
+                return
             g.set_inhibit(False, f"tg:{name}")
             self.enqueue(chat, "text", "TX inhibit cleared. TX is still disarmed. / חסימת השידור הוסרה.")
         elif cmd == "/autonomy":
-            self._cmd_autonomy(arg, name, role, chat)
+            if arg.split(" ")[0].lower() not in ("start", "confirm") or not self._too_old(msg, chat, self.COMMAND_S):
+                self._cmd_autonomy(arg, name, role, chat)
         else:
             self.enqueue(chat, "text", "Unknown command. /help")
 
@@ -491,6 +517,12 @@ class TelegramService:
             self.enqueue(chat, "text", "Usage: /autonomy status | stop" + (" | start HOURS" if role == "admin"
                                                                          else ""))
 
+    def _shares_location(self, sid: str, chat: int) -> bool:
+        """May this chat be told anything about where the station is? One answer for every command."""
+        st = self.gw.stations.get(sid)
+        return bool(self.cfg.location.sharing_enabled and not (st and not st["allow_location"]) and self.location_allowed(sid)
+                    and not (self.cfg.rx_only and chat <= 0))
+
     async def _cmd_location(self, chat, arg) -> None:
         loc = self.gw.location
         rows = [r for r in loc.all_current(hd=False) if not arg or r["callsign"] == arg.upper()]
@@ -498,9 +530,7 @@ class TelegramService:
             self.enqueue(chat, "text", "No such station.")
             return
         r = rows[0]
-        st = self.gw.stations.get(r["station_id"])
-        if not self.cfg.location.sharing_enabled or (st and not st["allow_location"]) \
-                or not self.location_allowed(r["station_id"]) or (self.cfg.rx_only and chat <= 0):
+        if not self._shares_location(r["station_id"], chat):
             self.enqueue(chat, "text", "Location sharing is disabled. / שיתוף מיקום כבוי.")
             return
         p = r["position"]
@@ -513,7 +543,8 @@ class TelegramService:
         self.db.execute("UPDATE tg_outbox SET state=?, updated_at=?, error='superseded by a newer position' "
                         "WHERE chat_id=? AND kind='location' AND ref=? AND state=?",
                         (EXPIRED, time.time(), chat, r["station_id"], QUEUED))
-        self.enqueue(chat, "text", f"{r['callsign']}: {p['status'].upper()}, fix {int(p['age_s'])} s old"
+        self.enqueue(chat, "text", f"{r['callsign']}: {p['status'].upper()}, " + ("fix age unknown" if p["age_s"] is None else
+                                                                                 f"fix {'at least ' if p['age_at_least'] else ''}{int(p['age_s'])} s old")
                                    + (" (fix time not sent by the radio; age from reception)" if not p["fix_known"]
                                       else ""), ttl_s=ttl)
         self.enqueue(chat, "location", json.dumps({"lat": p["lat"], "lon": p["lon"]}), ref=r["station_id"],

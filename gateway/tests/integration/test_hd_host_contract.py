@@ -40,5 +40,6 @@ def test_a_radios_own_position_keeps_its_age(trx):  # noqa: F811
         ready(c)
         gw.backend.hd_receive(objects.position_d1(locv2d.encode(fix=locv2d.FIX_3D, lat=32.08, lon=34.78, age_s=40, alt_m=30), int(time.time())))
         wait_until(lambda: hd(c)["received"], what="the position", timeout=20)
+        wait_until(lambda: gw.db.one("SELECT * FROM positions WHERE station_id='N0HD'"), what="its row", timeout=5)
         row = gw.db.one("SELECT * FROM positions WHERE station_id='N0HD'")
         assert row["fix_time_kind"] == "d1_upper_bound" and 39 <= hd(c)["received"][0]["received"] - row["fix_time"] <= 41

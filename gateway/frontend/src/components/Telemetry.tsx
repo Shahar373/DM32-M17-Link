@@ -64,7 +64,7 @@ export function TelemetryCardView({ id, compact, title, bare }: { id: string; co
   const c = r.data;
   const exp = (f: string) => `${API}/stations/${encodeURIComponent(id)}/telemetry/export?fmt=${f}`;
   const dur = (s: number) => fmtDur(s, t);
-  const ub = c?.fix_time_kind === 'd1_upper_bound';
+  const ub = !!c?.fix_time_kind;
   const inner = (<>
       <ErrorNote error={r.error} />
       {c && (

@@ -42,6 +42,7 @@ class Capabilities:
     tx_inhibit: bool = False         # the device has its own TX inhibit that the gateway can read
     device_arming: bool = False      # the device needs its own operator arming (DM32 "Host TX?")
     pcm_audio: bool = False
+    text_max: int | None = None      # bytes of UTF-8 in one text; None: only the configured limit
     # who may repeat an addressed text that got no acknowledgement (docs/protocol RELIABLE_MESSAGING.md, section 8):
     # "gateway" = this backend sends a VD text with a wire id the gateway chooses and the gateway owns the retries;
     # "radio" = the radio's firmware owns them (the gateway never repeats); "none" = no acknowledged exchange here

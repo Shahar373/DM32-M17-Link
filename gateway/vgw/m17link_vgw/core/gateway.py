@@ -87,6 +87,9 @@ class Gateway:
                            cfg.radio.max_tx_per_hour, inhibited=bool(self.db.kv_get("tx.inhibited", False)),
                            max_airtime_s_per_hour=cfg.radio.max_airtime_s_per_hour,
                            enforce_arming=cfg.simulation.enforce_arming and not self.backend.physical)
+        if hasattr(self.backend, "go_on"):
+            self.backend.go_on = lambda: (False, "TX inhibit was switched on") if self.gate.inhibited else \
+                (self.gate.armed or self.gate.autonomous, "TX was disarmed")
         self.scheduler = RadioScheduler(self.backend, self.gate, self.bus, max_tx_seconds=cfg.radio.max_tx_seconds,
                                         max_voice_seconds=cfg.radio.max_voice_tx_seconds,
                                         min_gap_s=cfg.radio.min_tx_gap_s,
@@ -447,7 +450,7 @@ class Gateway:
                           "on_air": self.scheduler.tx_active.ref if self.scheduler.tx_active else None},
                 "hddata": {"enabled": self.cfg.hddata.enabled, "receive_only": self.hddata.receive_only},
                 "monitor": {"state": self.monitor.backend.state, "released": self.monitor.released} if self.monitor else None,
-                "live_voice": b.capabilities().live_voice,
+                "live_voice": b.capabilities().live_voice, "text_max": self.messages.text_max(),
                 "internet": {True: "online", False: "offline", None: "unknown"}[self.network.internet_ok],
                 "telegram": (self.telegram.state if self.telegram else "disabled"),
                 "telegram_simulated": bool(self.telegram and self.telegram.api.simulated),
@@ -566,9 +569,11 @@ class Gateway:
         out["voice"] = len(old)
         # size cap: the oldest positions go first (the bulk of the data)
         trimmed = 0
-        while self.db.size_mb() > r.max_db_mb and trimmed < 20:
-            n = self.db.execute("DELETE FROM positions WHERE id IN (SELECT id FROM positions ORDER BY rx_time "
-                                "LIMIT 5000)").rowcount
+        while self.db.used_mb() > r.max_db_mb and trimmed < 20:
+            # never the last day's, and never all: a history that ends today is worth more than a file below its cap
+            left = self.db.scalar("SELECT COUNT(*) FROM positions") or 0
+            n = self.db.execute("DELETE FROM positions WHERE id IN (SELECT id FROM positions WHERE rx_time < ? ORDER BY rx_time LIMIT ?)",
+                                (now - day, min(5000, max(0, left - 1000)))).rowcount
             self.db.checkpoint()
             trimmed += 1
             if not n:

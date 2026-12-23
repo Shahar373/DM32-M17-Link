@@ -15,17 +15,19 @@ from __future__ import annotations
 
 import heapq
 import itertools
+import logging
 import random
 import time
 
 from m17link import bearer
 from m17link_hd import rawif
 from m17link_hd import wire as W
-from m17link_hd.arq import CANCELLED, WAITING
+from m17link_hd.arq import CANCELLED, SENDING, WAITING
 from m17link_hd.rxsession import RxSession
 from m17link_hd.station import Station
 from m17link_hd.store import HELD, QUEUED
 
+log = logging.getLogger("m17link_vgw.hddata")
 PTT_QUIET_S = 10.0                 # after the operator took the radio
 STAGES = ("queued", "submitted", "radio_accepted", "on_air", "transmitted")
 
@@ -36,6 +38,7 @@ class RadioStation(Station):
     def __init__(self, *a, **k):
         self.stage: dict[int, str] = {}            # job id -> how far its present burst got, as the radio reports it
         self.taken_over = -1e9
+        self.fresh: dict[int, float] = {}          # job id -> when the operator released it; otherwise its age counts from its making
         super().__init__(*a, **k)
 
     def _put(self, m, job, tries, asked=False):
@@ -70,11 +73,20 @@ class RadioStation(Station):
             self.radio.abort()
 
     def expire(self, ttl_s: float):
+        """Whatever waited too long and was never on air, the first in the queue too, is not sent any more."""
         now = self.store.wall()
         for j in list(self.jobs.values()):
-            if j.state == QUEUED and j.sender is None and now - j.created > ttl_s and not (self.active is j):
+            if (j.state in (QUEUED, SENDING, WAITING) and not j.air_s and not (self.tx and self.tx[2] is j)
+                    and now - max(j.created, self.fresh.get(j.id, 0)) > ttl_s):
+                if self.active is j:
+                    self.active = None
+                j.sender = j.unsent = None                                 # nobody heard of it: there is nothing to take back
                 j.blocked = "expired"
                 self._to(j, CANCELLED)
+
+    def release(self, i):
+        self.fresh[i] = self.store.wall()
+        super().release(i)
 
     def snapshot(self, j) -> dict:
         d = super().snapshot(j)
@@ -99,7 +111,7 @@ class TrxSession(RxSession):
                  receipts=True, queue_ttl_s=1800.0):
         self._timers, self._n = [], itertools.count()
         self._ask, self.note_tx, self._noted, self.receipts, self.queue_ttl_s = permit, note_tx, 0.0, receipts, queue_ttl_s
-        self._rebuild, self._why, self.resets = "", "", 0
+        self._rebuild, self._why, self.resets, self.errors, self.last_error = "", "", 0, 0, ""
         super().__init__(me, transport, path, on_event, clock, thread=False)
         self.station.stop()
         self._build()
@@ -209,7 +221,14 @@ class TrxSession(RxSession):
 
     def _run(self):
         while not self._stop:
-            self.tick()
+            try:
+                self.tick()
+            except Exception as e:  # noqa: BLE001 - one object must not end HD DATA until the next restart
+                self.errors += 1
+                self.last_error = f"{type(e).__name__}: {e}"[:200]
+                log.exception("HD DATA")
+                with self._lock:
+                    self._rebuild = "internal_error"                       # as after a lost cable: what ran is INTERRUPTED or UNKNOWN, the rest HELD
             with self._wake:
                 wait = min(.25, max(.005, self._timers[0][0] - self.clock())) if self._timers else .25
                 if not self._in and not self._stop and not self._rebuild:
@@ -227,4 +246,5 @@ class TrxSession(RxSession):
     def snapshot(self) -> dict:
         with self._lock:
             why = self.tx_problem()
-            return super().snapshot() | {"tx": {"can_send": self.can_send, "problem": why, "sending": self.sending, "resets": self.resets}}
+            return super().snapshot() | {"tx": {"can_send": self.can_send, "problem": why, "sending": self.sending, "resets": self.resets, "errors": self.errors,
+                                                "last_error": self.last_error}}

@@ -472,7 +472,10 @@ def rollback(start: bool, database: bool) -> None:
         if not saved.exists():
             die(f"no database in {b['backup']}")
     if start:
-        switch([u for u in now if u not in b["units"] or b["release"] != release_name()], None)
+        # a database is never replaced under a running gateway, also when neither the release nor the unit changes
+        switch([u for u in now if database or u not in b["units"] or b["release"] != release_name()], None)
+        if database and active_units():
+            die(f"{', '.join(active_units())} did not stop. The database was not touched")
     elif any(u.startswith("m17link-gateway@") for u in now):
         die("the gateway is running. Use --start to stop it and start the earlier one")
     if database:

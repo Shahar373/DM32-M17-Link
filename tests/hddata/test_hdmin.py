@@ -203,7 +203,7 @@ def test_object_check_agrees_with_python(lib):
     cases = [bytes(x) for x in (b"\xc0\x80", b"\xed\xa0\x80", b"\xf4\x90\x80\x80", b"\xe0\x80\x80", b"ok\0", b"\xf0\x9f\x91\x8d", b"\xc3", "é€".encode())]
     cases += [r.randbytes(r.randrange(1, 5)) for _ in range(3000)] + ["".join(chr(r.choice([65, 0x5d0, 0x20ac, 0x1f600])) for _ in range(9)).encode() for _ in range(50)]
     for b in cases:
-        for kind in (1, 2):
+        for kind in (1, 2)[:1 if len(b) == 12 else 2]:                     # twelve bytes: D1, below
             o = b"\xd1" + bytes([kind]) + bytes(8) + b
             try:
                 O.unpack(o)
@@ -213,8 +213,9 @@ def test_object_check_agrees_with_python(lib):
             assert lib.hdm_object_ok(o, len(o)) == want, b
 
 
-def test_telemetry_is_taken_by_its_length(lib):
-    """The radio's messenger checks the twelve bytes themselves (m17l_dt1.c)."""
+def test_telemetry_and_d1_are_taken_by_their_length(lib):
+    """The radio's messenger checks the twelve bytes themselves (m17l_dt1.c, m17l_d1.c)."""
+    assert lib.hdm_object_ok(b"\xd1\2" + bytes(20), 22)
     for n in range(40):
         o = b"\xd1\3" + bytes(8 + n)
         assert lib.hdm_object_ok(o, len(o)) == (n == 12)

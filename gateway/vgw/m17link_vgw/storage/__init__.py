@@ -201,6 +201,10 @@ class Database:
             try:
                 ok = conn.execute("PRAGMA quick_check").fetchone()[0]
             except sqlite3.DatabaseError as e:
+                # only a damaged file is set aside. One that is locked or cannot be read now is not: with it would go the stored TX inhibit
+                if (getattr(e, "sqlite_errorcode", None) or 0) & 0xFF not in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB):
+                    conn.close()
+                    raise
                 ok = str(e)
             if ok != "ok":
                 conn.close()
@@ -320,6 +324,12 @@ class Database:
             except OSError:
                 pass
         return tot / 1e6
+
+    def used_mb(self) -> float:
+        """What the rows need. Deleting makes free pages, not a smaller file; SQLite uses them again."""
+        with self.lock:
+            page, n, free = (self.conn.execute(f"PRAGMA {p}").fetchone()[0] for p in ("page_size", "page_count", "freelist_count"))
+        return page * (n - free) / 1e6
 
     def backup(self, dest: str) -> str:
         with self.lock:

@@ -227,3 +227,34 @@ def test_a_full_store_refuses(trx):
         peer = gw.backend.hd_radio.remote
         wait_until(lambda: [x["state"] for x in peer.transfers()] == ["REJECTED"], what="the refusal at the partner", timeout=20)
         assert hd(c)["received"] == []
+
+
+def test_what_waited_too_long_is_not_sent_the_first_in_the_queue_too(trx):
+    """Finding HD-02 of the review."""
+    gw, app = trx("ttl", hddata={"queue_ttl_s": 60})
+    with TestClient(app) as c:
+        wait_until(lambda: hd(c)["radio"]["state"] == "listening", what="HELLO", timeout=15)
+        ids = [send(c, "one"), send(c, "two")]
+        wait_until(lambda: transfer(c, ids[0])["blocked"] == "not_armed", what="the first one waits for arming", timeout=10)
+        st = gw.hddata.session.station
+        for i in ids:
+            st.jobs[i].created -= 61
+        wait_until(lambda: [transfer(c, i)["state"] for i in ids] == ["CANCELLED"] * 2, what="both expired", timeout=5)
+        assert c.post("/api/v1/radio/arm").status_code == 200
+        time.sleep(2)
+        assert gw.backend.hd_radio.radio.stats["bursts"] == 0 and gw.backend.hd_radio.remote.inbox() == []
+        assert final(c, send(c, "three"))["state"] == "DELIVERED"
+
+
+def test_one_bad_object_does_not_end_hd_data(trx, monkeypatch):
+    """Finding CT-02 of the review: an error in the HD DATA thread used to stop it until the next restart of the gateway."""
+    gw, app = trx("bad")
+    with TestClient(app) as c:
+        ready(c)
+        ss = gw.hddata.session
+        real, hit = ss.station.radio.transmit, []
+        monkeypatch.setattr(ss.station.radio, "transmit", lambda *a, **k: hit.append(1) or (_ for _ in ()).throw(ValueError("burst length")))
+        i = send(c, "breaks")
+        assert final(c, i, 10)["state"] in ("INTERRUPTED", "UNKNOWN") and hit and real
+        wait_until(lambda: hd(c)["radio"]["state"] == "listening", what="listening again", timeout=15)
+        assert final(c, send(c, "goes"))["state"] == "DELIVERED" and ss.errors == 1

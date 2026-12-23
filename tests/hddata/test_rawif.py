@@ -26,7 +26,7 @@ class Bench:
         other = sim.Pipe(self.w)
         self.ears = I.SimRadio(self.w, other.radio)
         self.w.radios += [self.radio, self.ears]
-        self.host = I.RawHost(pipe.host, lambda b, s, r, t: self.tx.append((b, I.TX_NAMES[s], r)))
+        self.host = I.RawHost(pipe.host, lambda b, s, r, t: self.tx.append((b, I.TX_NAMES[s], r)), first_burst=0)
         self.far = I.RawHost(other.host, None, lambda f, t: self.rx.append((f, t)))
         self.host.open()
         self.far.open()
@@ -53,6 +53,61 @@ def test_real_transmission_is_off():
     h = I.RawHost(type("T", (), {"write": lambda s, x: None})())
     with pytest.raises(I.TransmitDisabled):
         h.transmit(FR)
+
+
+def test_a_real_radio_only_when_the_program_says_so():
+    log = []
+    port = type("Port", (), {"write": lambda s, x: log.append(x)})()       # no `simulated`: a real line
+    real = {"version": 1, "flags": I.CAP_TX | I.CAP_ARMED | I.CAP_STATUS, "max_frames": 64, "soft_bits": 4}
+    for allow in (False, 1, "yes"):                                        # nothing but True itself
+        h = I.RawHost(port, radio_tx=allow)
+        h.info = dict(real)
+        with pytest.raises(I.TransmitDisabled):
+            h.transmit(FR)
+    h = I.RawHost(port, radio_tx=True)
+    with pytest.raises(I.TransmitDisabled):                                # before its HELLO
+        h.transmit(FR)
+    h.info = real | {"flags": 0}
+    with pytest.raises(I.TransmitDisabled):                                # the receive-only laboratory image
+        h.transmit(FR)
+    h.info = dict(real)
+    with pytest.raises(ValueError):                                        # its limit is 64
+        h.transmit(FR + FR[2:6])
+    assert not log
+    h.transmit(FR)
+    assert log
+
+
+def test_one_request_is_sent_once():
+    b = Bench()
+    n = b.host.transmit(FR)
+    b.run()
+    b.host.burst -= 1
+    assert b.host.transmit(FR) == n                                        # a program that lost the answer asks again
+    b.run()
+    assert b.tx[-1] == (n, "done", "") and b.radio.stats["bursts"] == 1
+    b.host.burst -= 1
+    b.host.transmit(FR[:-1])                                               # another content is another burst
+    b.run()
+    assert b.radio.stats["bursts"] == 2
+
+
+def test_status():
+    b = Bench()
+    b.host.transmit(FR)
+    b.w.run(1)
+    b.host.status()
+    b.w.run(1.1)
+    s = b.host.last_status
+    assert s["on_air"] and s["armed"] and not s["free"] and s["last"] is None and s["mode"] == "hd_data"
+    b.run()
+    b.host.status()
+    b.run()
+    assert b.host.last_status["free"] and b.host.last_status["last"] == (1, I.DONE, "")
+    b.radio.inhibit = True
+    b.host.transmit(FR)
+    b.run()
+    assert b.tx[-1] == (2, "refused", "tx_inhibited")
 
 
 def test_nothing_in_the_package_can_open_a_port():
@@ -99,6 +154,7 @@ def test_a_burst_crosses():
 @pytest.mark.parametrize("k,why", [({"armed": False}, "not_armed"), ({"tx_built_in": False}, "tx_not_in_this_firmware")])
 def test_refusals(k, why):
     b = Bench(**k)
+    b.host.info["flags"] |= I.CAP_TX                                       # a program that did not look: the radio decides
     b.host.transmit(FR)
     b.run()
     assert b.tx == [(1, "refused", why)] and b.radio.stats["bursts"] == 0 and b.rx == []

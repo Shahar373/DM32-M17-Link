@@ -1,0 +1,113 @@
+<!-- SPDX-License-Identifier: MIT -->
+# FP3 host interface contract
+
+For the Gateway, Studio and kit sessions. **Contract revision 2, 2026-12-23.** Owner: the firmware session (`integration/fp3-full-duplex-features`).
+A change to anything on this page gets a new revision in the table at the end and is pushed before the firmware uses it.
+
+All of it is in the firmware image and tested with the real firmware code on a computer (`tests/fp3/test_two_radios.py`). **Nothing here has run on a radio.**
+
+## The two images
+
+| Image | HD reception | Any transmission | Use |
+|---|---|---|---|
+| `m17link-fp3-hd-lab` (commit 36e44c3) | yes | refused by the image itself | regression, recovery |
+| `m17link-fp3-full` | yes | yes, by the rules below | RC1 evaluation candidate |
+
+Never decide by the image name. Decide by capabilities.
+
+## What a computer looks at, in this order
+
+1. **GET_INFO capabilities** (KISS, [KISS_INTERFACE](../protocol/KISS_INTERFACE.md)):
+
+| Bit | Name | Meaning |
+|---|---|---|
+| existing | `TX_PACKET`, `TX_STREAM` | the image can send standard M17 for a computer. Both clear in the lab image |
+| 16 | `HDRAW` | KISS port 3 is there |
+| 17 | `HDRAW_TX` (new) | port 3 also takes bursts to send. Clear in the lab image |
+
+2. **HDRAW HELLO** ([format](../hd-data/RAW_FRAME_INTERFACE.md)). Version stays **1**. Flags: 1 simulated, 2 can transmit, 4 armed, **8 (new) STATUS_GET is answered**.
+   **`max frames` is 64, not 90**, header frames included. Read it, never assume it. A longer burst is refused with reason 5.
+3. **STATUS_GET** (new, below) before every burst and about once a second while something is waiting.
+
+Unknown capability bits, flags, operations, states and reasons must be ignored or shown as "unknown", never treated as success.
+
+## Permission to transmit
+
+There is one permission for all host transmissions, the existing one: the computer sends the KISS TX_ARM request, **the operator accepts it on the radio's own keys**, and it lapses 30 s after the
+last valid host frame, when the channel changes, when the operator takes it back, or when the radio restarts. HDRAW adds no second way in.
+
+On top of it every burst passes the radio's own checks: TX inhibit, receive-only channel, band, busy channel (CSMA), battery, temperature, time-out timer. HD bursts also need the
+operator to have chosen **HD DATA** on the radio. That choice is not stored: after every start the radio is in standard M17.
+
+A computer cannot switch the mode, clear the inhibit or arm itself. It can only ask, and show the operator what to press.
+
+## STATUS_GET and STATUS (new in HDRAW 1)
+
+`07 STATUS_GET`, no body. Answer `93 STATUS`, 12 bytes. Later revisions may append bytes; accept a longer body.
+
+| Byte | Field |
+|---|---|
+| 0 | flags: 1 armed, 2 TX inhibit or receive-only channel, 4 HD DATA mode running, 8 channel busy, 16 a burst is loaded or waits, 32 a burst is on air |
+| 1 | radio mode: 0 standard M17, 1 HD LIVE, 2 HD DATA |
+| 2 | bursts that can be taken now (0 or 1) |
+| 3 | spare, 0 |
+| 4–5 | id of the last burst that ended (0 with state 0: none since the session began) |
+| 6, 7 | its final state and reason |
+| 8–11 | radio milliseconds |
+
+## A burst's life
+
+`TX_BEGIN → TX_DATA… → TX_COMMIT`, then `TX_STATE` accepted (1), on air (2) and **exactly one** final state:
+
+| Final state | Was any of it on air? | What a sender may do |
+|---|---|---|
+| 3 done | yes, all of it | wait for the other station's answer |
+| 4 refused | no | may offer it again later |
+| 5 aborted | **perhaps** | treat it as sent: ask the other station (QUERY), do not repeat data |
+| 6 expired | no | may offer it again later |
+| none arrived, connection lost, radio restarted | **unknown** | ask STATUS_GET; if that does not name the burst: as *aborted* |
+
+"Done" is never "delivered". Delivery exists only as the other station's COMPLETE answer.
+
+Reasons: 0 none, 1 radio busy, 2 channel busy, 3 not armed, 4 burst damaged, 5 too long, 6 no transmitter in this image, 7 the operator took over, **8 host session lost, 9 TX inhibit or a radio
+check refused, 10 HD DATA mode is off or no M17 channel, 11 time-out timer, 12 the transmitter failed** (8–12 are new).
+
+- **Cancel:** TX_ABORT with the burst id, at any moment. Before keying nothing is sent; on air the radio stops.
+- **Same id and same content again:** not sent. The radio repeats that burst's final TX_STATE. So a computer that repeats a request cannot cause a second transmission. The same id with other content is a new burst.
+  Start each session with a **random** id, so that a restarted program does not meet its old one.
+- **Time limit:** `valid for ms` counts from TX_BEGIN, 10 s at most. Past it: expired.
+- **Disconnect:** when the host session ends, a waiting burst is dropped and one on air is stopped (reason 8). After a reconnect the radio is disarmed, nothing continues by itself.
+- **PTT:** the operator's key wins over a waiting burst (reason 7).
+- **TX inhibit** switched on: a waiting burst is dropped and one on air is stopped (reason 9).
+- **Channel change:** a waiting burst is dropped. The radio changes the channel only after a burst that is on air, so that one ends "done".
+
+## What does not cross this link
+
+| | |
+|---|---|
+| HD LIVE voice | Neither direction. The radio speaks and hears it itself; the SDR decoder is the only computer-side receiver. Use HD DATA kind 5 for recorded voice |
+| Messages of the handheld's own HD DATA | They appear in the radio's messenger. The computer still gets the raw frames of everything received |
+| Two answers to one sender | While a computer is armed and takes raw frames, **it** answers; the radio's own receiver stays silent. Otherwise the radio answers, if its operator allowed receipts |
+
+## Objects
+
+A handheld accepts text up to 80 bytes, a position and telemetry; anything else gets the answer "rejected". A position (kind 2) has 11 or 16 bytes (location versions 1 and 2) or **12: a D1 body, which is what a handheld itself
+sends**. Decode it with `objects.position_d1()`. Telemetry (kind 3) is a DT1 body.
+
+## Python
+
+`m17link_hd.rawif.RawHost` follows this page. It refuses to send through a real radio unless it is made with `radio_tx=True`, a literal that the program must take from its operator's setting; the default is `False`. `RawHost.status()`
+asks STATUS_GET. `station.Station(..., radio_tx=True)` waits for answers as long as a real radio needs.
+
+## DATA ONLY (APL) is something else
+
+Legacy DATA ONLY is a **standard M17** stream or packet with the M17Link application layer. It uses KISS ports 0 and 2 as before, no HDRAW, and no HD mode. A handheld with `m17link-fp3-full`
+reads the **packet** form only (raw type 0x00) and answers with a receipt if its operator allows that. The stream form is from computer to computer. Do not name the two alike in a user interface: "DATA ONLY
+(M17)" and "HD DATA".
+
+## Revisions
+
+| Revision | Change |
+|---|---|
+| 2 | nothing changes on the wire. Said clearly: same id *and content*; random first id; TX inhibit and channel change during a burst; D1 positions; DATA ONLY packets and streams; `radio_tx` |
+| 1 | first: bit 17, HELLO flag 8, 64 frames, STATUS_GET/STATUS, reasons 8–12, same-id rule |

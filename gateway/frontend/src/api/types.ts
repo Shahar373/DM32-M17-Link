@@ -16,6 +16,7 @@ export interface TxCheck { allowed: boolean; reason: string; detail: string }
 export interface OnAir { ref?: string; kind?: string; dst?: string; airtime_s?: number; started?: number }
 
 export interface Status {
+  text_max?: number;
   gateway: { name: string; callsign: string; version: string; started: number; host: string };
   radio: { backend: string; state: string; physical: boolean; simulated: boolean; rx_only?: boolean; tx: TxGate; tx_check: TxCheck;
     on_air: OnAir | null };
@@ -104,7 +105,7 @@ export interface Position {
   lat: number; lon: number; alt_m: number | null; speed_mps: number | null; course_deg: number | null;
   accuracy_m: number | null; time: number; time_iso: string; rx_time?: number; fix_time?: number; fix_known: boolean;
   battery_pct?: number | null; rssi_dbm?: number | null; snr_db?: number | null; source?: string; simulated?: boolean;
-  out_of_order?: boolean; age_s?: number; status?: PosStatus; distance_m?: number | null; bearing_deg?: number | null;
+  out_of_order?: boolean; age_s?: number | null; age_at_least?: boolean; clock_ahead?: boolean; status?: PosStatus; distance_m?: number | null; bearing_deg?: number | null;
 }
 export type PosStatus = 'valid' | 'stale' | 'lost' | 'missing';
 

@@ -17,7 +17,7 @@ Rules (docs/rc2-3/PHASE_C3.md, "Receive rules"):
 * each sender is its own identity; only the configured field station feeds the field card and its alerts;
 * D1 fix time: the fix age is measured when the packet is BUILT. The transmission delay is unknown, so the Gateway
   keeps only an upper bound: ``fix_time <= rx_time - age`` (``fix_time_kind = d1_upper_bound``); "62" means 62 s
-  or older and the bound is still ``rx_time - 62``; an unknown age gives no fix time at all;
+  or older: the bound is still ``rx_time - 62``, but how much older is not known (``d1_older``), so it is never "valid"; an unknown age gives no fix time at all;
 * DT1 remote RSSI is the field radio's measurement of a station identified by a 16-bit tag. It is a measurement of
   THIS Gateway only when the tag equals ``crc_hqx(own address)``; any other tag is kept as "other or unknown". The
   tag is NOT authentication and can collide (1 in 65536 for an arbitrary station);
@@ -206,7 +206,7 @@ class Rc23Receiver:
                    "course_deg": r.course_deg, "accuracy_m": r.acc_max_m, "fix_valid": True,
                    "fix_time": row["fix_time_latest"]}
             if row["fix_time_latest"] is not None:
-                extra["fix_time_kind"] = "d1_upper_bound"
+                extra["fix_time_kind"] = "d1_older" if r.age_older else "d1_upper_bound"
         loc["protocol"] = PROTO[p.kind]
         lf = RxFrame("location", src, f.dst, location=loc, vd_id=p.vd_id, signal=f.signal, rx_time=f.rx_time,
                      simulated=f.simulated, raw_id=f.raw_id)

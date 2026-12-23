@@ -94,7 +94,8 @@ class LocationService:
         hd = str(loc.get("protocol") or "").startswith(HD_SOURCE)         # kept apart: it must not hide the same or an older M17 position
         key = f"{'hd:' if hd else ''}{sid}:{round(t, 1)}:{lat:.6f}:{lon:.6f}"
         last = self.current(sid, raw=True, hd=hd)
-        ooo = bool(last and t < (last["fix_time"] or last["rx_time"]))
+        # a stored time after now was written while the clock was wrong: it proves nothing about the order
+        ooo = bool(last and t < (last["fix_time"] or last["rx_time"]) <= now + self.cfg.location.max_future_s)
         if ooo:
             self.counters["out_of_order"] += 1
         row = {"station_id": sid, "lat": lat, "lon": lon, "alt_m": _num(loc.get("alt_m", loc.get("altitude_m"))),
@@ -127,7 +128,8 @@ class LocationService:
     def current(self, sid: str, raw: bool = False, hd: bool = True) -> dict | None:
         """``hd=False``: without positions that came by HD DATA (Telegram never gets those)."""
         r = self.db.one("SELECT * FROM positions WHERE station_id=? AND out_of_order=0 "
-                        + ("" if hd else f"AND source NOT LIKE '{HD_SOURCE}%' ") + "ORDER BY COALESCE(fix_time, rx_time) DESC LIMIT 1", (sid.upper(),))
+                        + ("" if hd else f"AND source NOT LIKE '{HD_SOURCE}%' ") + "ORDER BY COALESCE(fix_time, rx_time) > ?, COALESCE(fix_time, rx_time) DESC LIMIT 1",
+                        (sid.upper(), time.time() + self.cfg.location.max_future_s))
         if raw or r is None:
             return r
         return _pos(r, self)
@@ -162,9 +164,9 @@ class LocationService:
         if until:
             sql += " AND COALESCE(fix_time, rx_time) <= ?"
             args.append(until)
-        sql += " ORDER BY COALESCE(fix_time, rx_time) LIMIT ?"
+        sql += " ORDER BY COALESCE(fix_time, rx_time) DESC LIMIT ?"         # the newest ones, when there are more
         args.append(max(1, min(limit, 50000)))
-        return [_pos(r, self, track=True) for r in self.db.all(sql, tuple(args))]
+        return [_pos(r, self, track=True) for r in reversed(self.db.all(sql, tuple(args)))]
 
     def export(self, sid: str, fmt: str, since=None, until=None) -> tuple[str, str]:
         pts = self.track(sid, since, until, 50000)
@@ -227,15 +229,19 @@ def _parse_iso(s: str) -> float | None:
 
 def _pos(r: dict, svc: LocationService, track: bool = False) -> dict:
     t = r["fix_time"] or r["rx_time"]
-    age = max(0.0, time.time() - t)
+    age, ahead = max(0.0, time.time() - t), t > time.time() + svc.cfg.location.max_future_s
     d = {"lat": r["lat"], "lon": r["lon"], "alt_m": r["alt_m"], "speed_mps": r["speed_mps"],
          "course_deg": r["course_deg"], "accuracy_m": r["accuracy_m"], "fix_time": r["fix_time"],
          "rx_time": r["rx_time"], "time": t, "time_iso": _iso(t), "fix_known": r["fix_time"] is not None,
          "battery_pct": r["battery_pct"], "rssi_dbm": r["rssi_dbm"], "snr_db": r["snr_db"], "source": r["source"],
          "simulated": bool(r["simulated"]), "out_of_order": bool(r["out_of_order"])}
     if not track:
-        d["age_s"] = round(age, 1)
-        d["status"] = svc.status(age)
+        older = r.get("fix_time_kind") == "d1_older"
+        d["age_s"] = None if ahead else round(age, 1)                      # stored while the clock was ahead: how old it is, nobody knows
+        d["age_at_least"], d["clock_ahead"] = older, ahead
+        d["status"] = "lost" if ahead else svc.status(age)
+        if older and d["status"] == "valid":
+            d["status"] = "stale"                                          # "at least so old" is not fresh
         gw = svc.gateway_position
         if gw:
             d["distance_m"] = round(haversine_m(gw[0], gw[1], r["lat"], r["lon"]), 1)

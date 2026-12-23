@@ -141,13 +141,14 @@ function SearchResults({ items }: { items: Message[] | undefined }) {
 
 function Thread({ station }: { station: string }) {
   const { t, locale } = usePrefs();
-  const rxOnly = !!useLive().status?.radio.rx_only;
+  const live = useLive().status;
+  const rxOnly = !!live?.radio.rx_only;
   const { isAdmin } = useAuth();
   useTick(15000);
   const thread = useResource<Message[]>(`/messages?station=${encodeURIComponent(station)}&limit=300`, { events: ['message.'], debounce: 150 });
   const quick = useResource<string[]>('/quick-messages');
   const settings = useResource<SettingsResp>('/settings');
-  const maxBytes: number = settings.data?.config?.messaging?.max_text_bytes ?? 800;
+  const maxBytes: number = live?.text_max ?? settings.data?.config?.messaging?.max_text_bytes ?? 800;        // a DM32 carries 80
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);

@@ -292,7 +292,7 @@ class HdDataService:
         if v.get("version") == "D1":                     # a radio's own report: how old the fix was when it was packed, so at least that old now
             loc |= {k: v[k] for k in ("accuracy_m", "speed_mps", "course_deg")}
             if v["age_s"] is not None:
-                loc["fix_time"], extra["fix_time_kind"] = r["received"] - v["age_s"], "d1_upper_bound"
+                loc["fix_time"], extra["fix_time_kind"] = r["received"] - v["age_s"], "d1_older" if v["age_older"] else "d1_upper_bound"
         n = dict(self.gw.location.counters)
         self.gw.location.ingest(RxFrame("location", r["from"], self.cfg.gateway.callsign, location=loc, rx_time=r["received"], simulated=self.simulated,
                                         raw_id=f"hd:{r['from']}:{r['object_id']}"), extra=extra)

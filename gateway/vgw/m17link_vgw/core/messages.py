@@ -66,7 +66,7 @@ TRANSITIONS = {
     FAILED: {QUEUED},
     EXPIRED: {QUEUED},
     CANCELLED: {QUEUED},
-    DELIVERY_UNKNOWN: {QUEUED, TRANSMITTED, CANCELLED, ACKNOWLEDGED},
+    DELIVERY_UNKNOWN: {QUEUED, TRANSMITTED, CANCELLED, ACKNOWLEDGED, FAILED},  # FAILED: a late receipt says that the station refused it
     ACKNOWLEDGED: set(),
     RECEIVED: set(),
 }
@@ -122,7 +122,9 @@ class MessageService:
 
     # ---- outbound ---------------------------------------------------------------------------------------------
     def create(self, station: str, text: str, *, origin: str, author: str = "", idempotency_key: str | None = None,
-               tg_chat_id: int | None = None, tg_message_id: int | None = None, priority: str = "normal") -> dict:
+               tg_chat_id: int | None = None, tg_message_id: int | None = None, priority: str = "normal",
+               asked_at: float | None = None) -> dict:
+        """``asked_at``: when the user wrote it, if that was earlier: the time to live counts from there."""
         if self.cfg.rx_only:
             raise MessageError("rx_only", "this gateway is receive-only: nothing can be transmitted", 409)
         if priority not in PRIORITIES:
@@ -136,9 +138,7 @@ class MessageService:
             raise MessageError("empty", "empty message", 422)
         if "\x00" in text or any(ord(c) < 0x20 and c not in "\n\t" for c in text):
             raise MessageError("invalid_text", "control characters are not allowed", 422)
-        nb = len(text.encode("utf-8"))
-        if nb > self.cfg.messaging.max_text_bytes:
-            raise MessageError("too_long", f"{nb} bytes, at most {self.cfg.messaging.max_text_bytes}", 422)
+        self._fits(text)
         if idempotency_key:
             key = f"out:{idempotency_key}"
             ex = self.db.one("SELECT * FROM messages WHERE dedup_key=?", (key,))
@@ -156,7 +156,7 @@ class MessageService:
         now = _now()
         mid = new_id()
         row = {"id": mid, "direction": "out", "station_id": dst, "origin": origin, "text": text, "state": CREATED,
-               "created_at": now, "updated_at": now, "expires_at": now + self.cfg.messaging.ttl_s,
+               "created_at": now, "updated_at": now, "expires_at": min(now, asked_at or now) + self.cfg.messaging.ttl_s,
                "max_attempts": self.cfg.messaging.max_attempts, "dedup_key": key, "author": author[:80],
                "tg_chat_id": tg_chat_id, "tg_message_id": tg_message_id, "simulated": int(self.cfg.simulated),
                "priority": PRIORITIES[priority]}
@@ -171,10 +171,24 @@ class MessageService:
         self._wake.set()
         return m
 
+    def text_max(self) -> int:
+        """Bytes of UTF-8 that one text may have on this radio: the smaller of the setting and what the radio's own format carries."""
+        try:
+            n = self.sched.backend.capabilities().text_max
+        except Exception:  # noqa: BLE001 - a radio that cannot be asked now has no limit of its own to tell
+            n = None
+        return min(n or self.cfg.messaging.max_text_bytes, self.cfg.messaging.max_text_bytes)
+
+    def _fits(self, text: str) -> None:
+        nb, most = len(text.encode("utf-8")), self.text_max()
+        if nb > most:
+            raise MessageError("too_long", f"{nb} bytes, at most {most} (a Hebrew letter is 2 bytes)", 422)
+
     def retry(self, mid: str, by: str = "") -> dict:
         m = self._need(mid)
         if m["direction"] != "out" or m["state"] not in RETRYABLE:
             raise MessageError("conflict", f"cannot retry a message in state {m['state']}", 409)
+        self._fits(m["text"])
         now = _now()
         self.db.update("messages", "id", mid, {"attempts": 0, "expires_at": now + self.cfg.messaging.ttl_s,
                                                "next_attempt_at": None, "held": 0, "error": ""})
@@ -223,7 +237,15 @@ class MessageService:
             bucket = int(f.rx_time // self.cfg.messaging.dedup_window_s)
             h = hashlib.sha256(f"{src}|{f.dst}|{text}".encode()).hexdigest()[:20]
             key = f"in:{src}:{h}:{bucket}"
-        if self.db.one("SELECT id FROM messages WHERE dedup_key=?", (key,)):
+        dup = self.db.one("SELECT id FROM messages WHERE dedup_key=?", (key,))
+        if f.vd_id is not None:
+            # ids are 16 bits and start at random: the same id and text much later is a new message. Its key gets the time of its reception
+            r = self.db.one("SELECT created_at FROM messages WHERE dedup_key=? OR (dedup_key > ? AND dedup_key < ?) ORDER BY rowid DESC LIMIT 1",
+                            (key, key + "@", key + "A"))
+            dup = r is not None and abs(f.rx_time - r["created_at"]) < max(self.cfg.messaging.dedup_window_s, 86400.0)  # a restarted radio repeats the same for hours
+            if r is not None and not dup:
+                key = f"{key}@{f.rx_time:.3f}"
+        if dup:
             self.counters["duplicates"] += 1
             self._answer(f, duplicate=True)      # shown once, but acknowledged again: the first receipt may have been lost
             return None
@@ -277,6 +299,8 @@ class MessageService:
             rel = _ev(r).get("reliable")
             if not isinstance(rel, dict) or rel.get("wire_id") != wire_id:
                 continue
+            if not int(rel.get("tx", 0)) and r["state"] == QUEUED:
+                return self._ignored("not_sent_yet")          # nothing of it was on air: this answers something else with the same number
             mid = r["id"]
             rel["awaiting"] = False
             if rel_svc is not None:

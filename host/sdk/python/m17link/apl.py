@@ -228,7 +228,8 @@ class Endpoint:
         self._order: collections.deque[int] = collections.deque()
         self._partials: collections.OrderedDict = collections.OrderedDict()
         self._partial_bytes = 0
-        self._seen: collections.OrderedDict = collections.OrderedDict()   # (src, id) -> crc of completed messages
+        self._seen: collections.OrderedDict = collections.OrderedDict()   # (src, id) -> (crc, count, proved until, asked for its first fragment, completed at) of completed messages
+        self.recent = 60.0                                  # seconds in which a question about a completed message is answered at once
         self._inbox: collections.deque[Message] = collections.deque(maxlen=1024)
         self._cv = threading.Condition(self._lock)
         self._listeners: list = []
@@ -497,10 +498,26 @@ class Endpoint:
                 elif typ == T_QUERY:
                     key = (d.src, mid)
                     part = self._partials.get(key)
-                    if key in self._seen:
-                        self._ack(None, d.src, mid, self._seen[key][1], F_COMPLETE)
-                    elif part is not None:
+                    if part is not None:
                         self._ack(part, d.src, mid, part.count, 0)
+                    elif key in self._seen:
+                        crc, count, until, asked, at = self._seen[key]
+                        # just completed and nothing heard since: our confirmation was lost. (A sender that started again within this time, chose
+                        # this number and was not heard at all looks the same. QUERY has no checksum; the wire format would have to change)
+                        if time.monotonic() < max(until, at + self.recent):
+                            self._ack(None, d.src, mid, count, F_COMPLETE)
+                        else:
+                            # is it that message, or a new one with its number of which nothing arrived? Its first fragment tells, so it is
+                            # asked for alone; when that brings nothing (a message of another length), for all of it
+                            self._seen[key] = (crc, count, until, not asked, at)
+                            if count == 1 or asked:
+                                self._ack(None, d.src, mid, 0, F_UNKNOWN)
+                            else:
+                                all_but_first = bytearray(b"\xff" * ((count + 7) // 8))
+                                all_but_first[0] = 0xFE
+                                if count % 8:
+                                    all_but_first[-1] &= (1 << count % 8) - 1
+                                self._ack(None, d.src, mid, count, 0, bytes(all_but_first))
                     else:
                         self._ack(None, d.src, mid, 0, F_UNKNOWN)
                 elif typ == T_CANCEL:
@@ -521,11 +538,19 @@ class Endpoint:
             raise ValueError("index")
         key = (src, mid)
         confirmed = bool(flags & F_ACK_MODE)
-        if key in self._seen:                       # already delivered: do not deliver twice, say so again
+        seen = self._seen.get(key)
+        if seen and (seen[1] != count or idx == 0 and struct.unpack(">I", p[13:17])[0] != seen[0]):
+            del self._seen[key]                     # the number of an old message, but not that message: its sender started again
+            seen = None
+        if seen and (idx == 0 or time.monotonic() < seen[2]):      # already delivered: do not deliver twice, say so again
+            self._seen[key] = (*seen[:2], time.monotonic() + 30, False, seen[4])    # proved by its first fragment: the rest of the burst belongs to it
             self.stats.duplicates_dropped += 1
+            self._drop_partial(key)
             if confirmed and flags & F_ACK_REQ:
                 self._ack(None, src, mid, count, F_COMPLETE)
             return
+        # another fragment of a number that was seen: only the first one tells whether it is the same message. So it is kept like any other, and
+        # a confirmation is given when the first fragment has proved it
         part = self._partials.get(key)
         if part is None:
             if len(self._partials) >= self.max_partials:
@@ -576,7 +601,8 @@ class Endpoint:
                 if part.confirmed:
                     self._ack(None, src, mid, count, 0, bytes((count + 7) // 8))   # nothing held: send it all again
                 return
-            self._seen[key] = (part.crc, count)
+            self._seen.pop(key, None)
+            self._seen[key] = (part.crc, count, 0.0, False, time.monotonic())
             while len(self._seen) > self.dedup_window:
                 self._seen.popitem(last=False)
             msg = Message(src, part.kind, data, part.name, mid, count, time.time())

@@ -79,6 +79,7 @@ class Dm32SerialBackend(RadioBackend):
                                          quiet_resume_s=d.quiet_resume_s, guard_s=d.guard_s))
         self.watch: LineWatch | None = None
         # ---- G-5: the reliable path (docs/integration/DM32_HOST_PATH.md) ----------------------------------------------
+        self.go_on = None                       # () -> (ok, why): is the gateway still armed and not inhibited
         self.ack_gate = None                    # set by core.reliable.Reliable: () -> (ok, why) from the scheduler / TX gate
         self._role_want = False                 # the loop side's verdict: may the Gateway be the acknowledger now?
         self._role_why = "not evaluated yet"
@@ -150,6 +151,7 @@ class Dm32SerialBackend(RadioBackend):
     def capabilities(self) -> Capabilities:
         caps = self.adapter.info.capabilities if self.adapter else 0
         from m17link import kiss as K
+        from m17link import vdata
         owner, why = self.reliable_owner_now()
         return Capabilities(rx_packet=bool(caps & K.CAP_RX_PACKET), tx_packet=bool(caps & K.CAP_TX_PACKET),
                             tx_telemetry=bool(caps & K.CAP_TX_PACKET),
@@ -159,7 +161,11 @@ class Dm32SerialBackend(RadioBackend):
                             channel_occupancy=self._reports_channel(), signal_quality=False, frequency_control=False,
                             gain_control=False, tx_power_control=False, frequency_correction=False,
                             tx_inhibit=bool(caps & K.CAP_STATUS_EXT), device_arming=True,
-                            reliable_owner=owner, reliable_reason=why)
+                            reliable_owner=owner, reliable_reason=why, text_max=vdata.TEXT_MAX)
+
+    def may_go_on(self) -> tuple[bool, str]:
+        """The gateway's own gate, asked in the middle of a long transmission. Set by the gateway (``go_on``)."""
+        return self.go_on() if self.go_on else (True, "")
 
     def voice_rx_ready(self) -> tuple[bool, str]:
         """May received voice streams become voice messages? Off unless configured; needs the radio to forward streams (capability
@@ -227,6 +233,8 @@ class Dm32SerialBackend(RadioBackend):
         try:
             for seg in segs:
                 ok, why = self.armed_effective()          # strict: not during a received call, not after the rights lapsed
+                if ok and done:                           # between segments: the gateway's own inhibit and disarm stop a long message too
+                    ok, why = self.may_go_on()
                 if not ok:
                     return no(f"segment {seg.index + 1}/{seg.count} not sent, {done} sent: {why} (never resent automatically)",
                               ambiguous=bool(done))
