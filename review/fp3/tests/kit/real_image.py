@@ -46,5 +46,6 @@ if p.returncode:
     sys.exit("PACK FAILED")
 p = subprocess.run([sys.executable, T / "simulate.py", z, out / "world", "--rf-repo", rf], capture_output=True, text=True)
 print(p.stdout[-6000:], p.stderr[-1500:])
+print("images:", sorted(x.name for x in (out / "world").rglob("*MERGED*.bin")))
 z.unlink()
 sys.exit(p.returncode)

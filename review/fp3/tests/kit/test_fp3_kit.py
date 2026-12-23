@@ -88,31 +88,36 @@ def test_a_damaged_merged_image_is_refused(w, change):
     assert rc != 0 and "--write-app" not in out, out[-1500:]
 
 
-@pytest.mark.finding("KIT-02")
 @pytest.mark.parametrize("name", ["tools/rfoundry/rfoundry/protect.py", "tools/rfoundry/rfoundry/boards.py", "boards/dm32/board.toml"])
 def test_the_files_that_the_write_tool_loads_are_checked_too(w, name):
-    """stubtool.py itself is pinned; it takes the protected flash regions and the radio's data from these files beside it."""
+    """KIT-02. stubtool.py itself is pinned; it takes the protected flash regions and the radio's data from these files beside it."""
     p = w.root("B") / "RadioFoundry" / name
     p.write_bytes(p.read_bytes() + b"\n# not the pinned revision\n")
     rc, out = w.run("connected", "B", "--port", "COM4")
     assert rc != 0 and "--write-app" not in out
 
 
-@pytest.mark.finding("KIT-03")
 def test_a_repaired_build_of_the_same_kind_can_follow(w):
-    """B holds an earlier FP3 TRX image, made and recorded by an earlier kit. This kit's image has the same file name."""
-    import hashlib
-    old, j = bytearray(w.merged("B").read_bytes()), w.merged("B").with_name(w.merged("B").name + ".json")
-    old[200] ^= 1
-    w.merged("B").write_bytes(old)
-    j.write_text(json.dumps(dict(json.loads(j.read_text(encoding="utf-8")), sha256=hashlib.sha256(old).hexdigest())), encoding="utf-8")
-    rc, out = w.run("prepare", "B")
-    assert rc == 0, out[-1500:]
+    """KIT-03. B holds the image of an earlier FP3 kit. A real kit has its commit in the image's name (a fixture kit has not: it gets one here);
+    real_image.py prints the name that a real one gets."""
+    man = w.kit / "BUILD_MANIFEST.json"
+    was = man.read_bytes()
+    m = json.loads(was)
+    name = m["release"]["merged"]
+    m["release"]["merged"] = name.replace("-MERGED", "-1234567-MERGED")
+    assert m["release"]["merged"] != name and w.merged("B").is_file()
+    man.write_text(json.dumps(m), encoding="utf-8")
+    w.seal()
+    try:
+        rc, out = w.run("prepare", "B")
+        assert rc == 0 and list(w.root("B").rglob("*-1234567-MERGED-RADIO-B.bin")), out[-1500:]
+    finally:
+        man.write_bytes(was)
+        w.seal()
 
 
-@pytest.mark.finding("KIT-01")
-@pytest.mark.parametrize("finding", ["GW-13"])
+@pytest.mark.parametrize("finding", ["GW-13", "FW-09", "INT-03"])
 def test_the_release_manifest_asks_for_every_p1_of_the_review(tree, finding):
-    """An APPROVED bidirectional kit can be packed while a P1 that the manifest does not list is open."""
+    """KIT-01, for GW-13 and the two that the owner asked for. An APPROVED bidirectional kit can be packed while a P1 that the manifest does not list is open."""
     r = json.loads((tree("kit") / "tools/fp3-kit/release_manifest.json").read_text(encoding="utf-8"))
     assert finding in r["findings"]
