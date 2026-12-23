@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
-"""tools/q128_startup_check.py, the offline prediction of the start-up checks from a data flash dump, against the firmware's own
+"""tools/q128_startup_check.py, the offline prediction of the start-up checks from a data flash dump, and the kit's fp3_storage.py, against the firmware's own
 C on seeded synthetic images. HOST, SYNTHETIC; no device and nobody's dump."""
 import collections
+import importlib.util
 import pathlib
 import random
 import struct
@@ -96,7 +97,19 @@ def patches(rng):
     return out
 
 
-def test_the_script_decides_as_the_firmware(firmware, tmp_path):
+@pytest.fixture(scope="module")
+def kit_check(tree):
+    """the kit's own offline check (tools/fp3-kit/kit/fp3_storage.py, kit 3f973c6 on), held to the same C code"""
+    p = tree("kit") / "tools/fp3-kit/kit/fp3_storage.py"
+    if not p.exists():
+        pytest.skip(f"{p}: this kit has no storage check")
+    spec = importlib.util.spec_from_file_location("fp3_storage", p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_the_script_and_the_kit_decide_as_the_firmware(firmware, kit_check, tmp_path):
     rng, seen = random.Random(32), collections.Counter()
     for case in range(400):
         p = patches(rng)
@@ -112,5 +125,8 @@ def test_the_script_decides_as_the_firmware(firmware, tmp_path):
         got = [int(x) for x in r.stdout.splitlines()[0].split()]
         assert got[:4] == [c["region_foreign"], c["codeplug_foreign"], c["good"], c["bad"]], (case, got, c)
         assert got[4] in kv if isinstance(kv, tuple) else got[4] == kv, (case, got, c["keys"])
+        k = kit_check.analyse(bytes(image))
+        assert got[:4] == [k["claim_required"], k["codeplug"]["foreign"], k["codeplug"]["good"], k["codeplug"]["bad"]], (case, got, k)
+        assert got[4] < 0 or got[4] == {"EMPTY": 0, "VALID": 1, "BAD": 2, "NEWER": 3}[k["preferences"]["state"]], (case, got, k)
         seen.update([("region", c["region_foreign"]), ("codeplug", c["codeplug_foreign"]), ("keys", kv if not isinstance(kv, tuple) else "other")])
     assert min(seen[(k, v)] for k in ("region", "codeplug") for v in (True, False)) > 15 and len([k for k in seen if k[0] == "keys"]) >= 4, seen
