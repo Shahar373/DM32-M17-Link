@@ -28,7 +28,7 @@ try {
     try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
     $a = @($args)
     if ($a.Count -eq 0) { $a = @('--help') }
-    & $python @pre -X utf8 $script @a
+    & $python @pre -u -X utf8 $script @a
     $code = $LASTEXITCODE
 } finally {
     try { [Console]::OutputEncoding = $old } catch { }

@@ -50,9 +50,9 @@ gen = _load(os.path.join(REPO, "tools", "fp2", "make_lab_kit.py"), "make_lab_kit
 
 FLASH_CHIPS = {     # the IDs that RadioFoundry's DM-32UV board file and hardware spec name
     "progmem": {"c84014": "1 MB GigaDevice, as in radio A"},
-    "q128": {"852018": "16 MB Puya, as in radio A", "684018": "16 MB Boya, seen in a newer radio", "c84018": "16 MB GigaDevice", "ef4018": "16 MB Winbond"}}
+    "q128": {"852018": "16 MB Puya, as in radio A", "684018": "16 MB Boya, seen in a newer radio", "c84018": "16 MB GigaDevice", "ef4018": "16 MB Winbond, as in radio B"}}
 STOCK = {
-    "dm32-nrf-049": {"version": "DM32.NRF.01.049", "rf_section": "A", "state": "the version of radio A, which already runs FP2"},
+    "dm32-nrf-049": {"version": "DM32.NRF.01.049", "rf_section": "A", "state": "the version of radio A, which already runs FP2, and of radio B"},
     "dm32-nrfb-050": {"version": "DM32.NRFB.01.050", "rf_section": "B (expected)", "state":
                       "a newer radio with another RF section. RadioFoundry supports it, but M17Link was never tested on one: receive, transmit frequency and modem need their own plan"}}
 
@@ -150,7 +150,7 @@ def release(kind, c, cap):
                 docs=DOCS, doc_files=DOC_FILES, extra=None, source_commit=None if fixture else c["source_commit"], runner=runner,
                 features=features(cap),
                 must_provide=["for each radio its own folder: backup (read1, read2), DM32-Trunking at 1d2c4734, RadioFoundry at a8941a69, RadioFoundry-m17 at 56417e3e",
-                              "radio A also: stock\\DM32_NRF_049_20251017.bin and m17link\\M17Link-FP2_codec.bin, the image it holds now"])
+                              "for each radio also: stock\\DM32_NRF_049_20251017.bin; radio A also: m17link\\M17Link-FP2_codec.bin, the image it holds now"])
 
 
 def staging(t, kind, c, cap, r):

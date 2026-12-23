@@ -21,6 +21,7 @@ Expect 'FP3.bat verify' 0 'NOT INSTALLATION-READY' { & "$kit\FP3.bat" verify }
 Expect 'FP3.ps1 verify' 0 'NOT INSTALLATION-READY' { powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$kit\FP3.ps1" verify }
 Expect 'FP3.bat app' 0 'APPLICATION-ONLY' { & "$kit\FP3.bat" app }
 Expect 'classify, a path with a space and Hebrew letters' 0 'APPLICATION-ONLY IMAGE' { & "$kit\FP3.bat" classify --file "$kit\M17Link-FP3-TRX-FIXTURE-APP-ONLY.bin" }
+if (-not (Get-Content "$kit\FP3.ps1" -Raw).Contains('@pre -u -X utf8')) { $script:bad++; Write-Host '[FAIL] the launcher starts Python without -u: a piped output is held back' }
 Expect 'read without --run starts nothing' 0 'Nothing was started' { & "$kit\FP3.bat" read --radio B --root "$dir\dm32-b" --other-root "$dir\dm32" --what read1 --port COM4 }
 Expect 'read with a wrong port' 2 'must look like COM4' { & "$kit\FP3.bat" read --radio B --root "$dir\dm32-b" --other-root "$dir\dm32" --what read1 --port 4 }
 Expect 'the exit code of a refusal comes through' 1 'KIT FAIL' {

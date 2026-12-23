@@ -14,6 +14,7 @@ It has no serial code and no flashing tool. Two commands concern a radio:
   read      --radio B --what W --port COMx [--run] [--data-flash]        W: read1, read2, now, after, restored
   backup    --radio B [--copy DIR] the two reads are whole and are this radio's; with --copy, so is the second copy in another place
   identify  --radio B              the two reads, both flashes, chips, stock version, codec, calibration, and not the other radio's
+  prereq    --radio B              is everything here that a supervised install needs before a firmware exists: backup, tools, stock file, ways back
   prepare   --radio B              the way back to stock, the codec from this radio's own flash, the list of protected files
   rehearse  --radio B              install, interruptions and rollback on a simulated radio with this radio's flash
   ready     --radio B              everything that files can show
@@ -21,7 +22,7 @@ It has no serial code and no flashing tool. Two commands concern a radio:
   readback  --radio B              after the install, from the newest 'after' read
   restored  --radio B [--to stock|previous]   after a rollback, from the newest 'restored' read
 
-The radio backup kit (make_backup_kit.py) is the same runner without any firmware: verify, read, backup, identify and classify only.
+The radio backup kit (make_backup_kit.py) is the same runner without any firmware: verify, read, backup, identify, prereq and classify only.
 
 Each radio has one folder: A C:\\dm32, B C:\\dm32-b. Every file of a radio is under its folder, and nothing is ever overwritten.
 
@@ -60,7 +61,7 @@ RF_WORD, VENDOR_WORD = bytes.fromhex("80c02070"), bytes.fromhex("2c1101c0")
 BACKUP = ("read1/progmem.bin", "read1/q128.bin", "read2/progmem.bin", "read2/q128.bin", "cal_page.bin")
 SIM_MARK = "SIMULATED_RADIO.txt"                            # written by simulate.py only: this folder is a made-up radio
 MAX_AGE = 12 * 3600                                         # a read of the connected radio older than this says nothing about now
-NO_FIRMWARE = ("verify", "classify", "read", "backup", "identify")     # what the radio backup kit can do
+NO_FIRMWARE = ("verify", "classify", "read", "backup", "identify", "prereq")     # what the radio backup kit can do
 SAFE_READ = {"--board", "--slow-cable", "--probe", "--progmem", "--q128", "--q128-range"}
 
 
@@ -167,7 +168,7 @@ def dump_json(d):
 
 
 def stock_file(r):
-    """the maker's file for this radio, if the owner put one in <root>\\stock (radio A has it)"""
+    """the maker's file for this radio, if the owner put one in <root>\\stock (the same file for both, if both hold DM32.NRF.01.049)"""
     p = r.p("stock", f2.STOCK_NAME)
     if os.path.isfile(p):
         return p
@@ -394,6 +395,16 @@ def read_command(r, what, port, folder, at=None):
     return tool, args
 
 
+def start_tool(tool, args):
+    """Starts the tool and yields what it says, as it says it. Into a pipe Python keeps 8 KB back: the tool then asks for the radio and nobody
+    sees it, which on Windows looked like a kit that hangs. -u and the variable stop that; the variable also reaches what the tool starts."""
+    p = subprocess.Popen([sys.executable, "-u", "-X", "utf8", tool] + args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                         env=dict(os.environ, PYTHONUNBUFFERED="1"))
+    for raw in iter(lambda: p.stdout.read1(4096), b""):
+        yield raw.decode("utf-8", "replace")
+    yield p.wait()
+
+
 def cmd_read(a):
     print("Read one radio (READ ONLY: the tool gets no write option)\n")
     r, _ = radios(a)
@@ -423,13 +434,14 @@ def cmd_read(a):
         os.replace(part, part + "-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
     os.makedirs(part)
     started, lines = stamp(), []
-    p = subprocess.Popen([sys.executable, "-X", "utf8", tool] + args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
-    for raw in iter(lambda: p.stdout.read1(4096), b""):
-        t = raw.decode("utf-8", "replace")
+    print("Started. The tool says when to switch the radio on.", flush=True)
+    for t in start_tool(tool, args):
+        if isinstance(t, int):
+            rc = t
+            break
         lines.append(t)
         sys.stdout.write(t)
         sys.stdout.flush()
-    rc = p.wait()
     text = re.sub(r"[^\n]*\r(?!\n)", "", "".join(lines)).replace("\r\n", "\n")      # without the progress lines
     if rc:
         die(f"the read stopped (code {rc}); what arrived is in {part} and is not used", 1)
@@ -464,11 +476,20 @@ def newest(r, what, after=None):
     return ok, rec, ids, read(os.path.join(d, "progmem.bin")), cal, q
 
 
+def is_the_other(o, at, ids, cal):
+    """The radio on the cable is the other one. Only this radio's address was read, and the other one's page may be elsewhere: then the same place in
+    its backup and its chips tell."""
+    page, q, rec = o.p("backup", "cal_page.bin"), o.p("backup", "read1/q128.bin"), o.p("fp3", "device.json")
+    if os.path.isfile(page) and cal == read(page):
+        return True
+    return os.path.isfile(q) and os.path.isfile(rec) and cal == read(q)[at:at + SECTOR] and json.loads(read(rec).decode("utf-8"))["chips"] == ids
+
+
 def on_the_cable(r, o, dev, ids, pmn, cal, pm):
     """the radio that was read is the named one: chips, calibration page and bootloader"""
     want = read(r.p("backup", "cal_page.bin"))
     ok = check(cal == want, f"the radio on the cable is radio {r.name}: its calibration page equals its backup")
-    if not ok and os.path.isfile(o.p("backup", "cal_page.bin")) and cal == read(o.p("backup", "cal_page.bin")):
+    if not ok and is_the_other(o, int(dev["calibration_address"], 16), ids, cal):
         say("FAIL", f"it is radio {o.name}: take it off the cable")
     ok &= check(ids == dev["chips"], f"the same flash chips: {ids}")
     return check(len(pmn) == PROGMEM and pmn[:APP_BASE] == pm[:APP_BASE], "the whole program flash was read, and the bootloader is the backup's") and ok
@@ -600,6 +621,39 @@ def cmd_identify(a):
                      + ("stock version accepted" if dev["install"] else "NOT ACCEPTED for FP3 yet") + ". This is not an install approval", "")
 
 
+def cmd_prereq(a):
+    print("Is everything here that an install needs, apart from the firmware? (files only)\n")
+    r, o = radios(a)
+    man = kit_ok()
+    print("Backup and identity:")
+    ok, dev, pm, _ = identify(r, o)
+    if not ok:
+        return f2.result(False, "", "PREREQUISITES FAIL - the backup and the identity come first")
+    print("Tools:")
+    t = REL["install_tools"]
+    for n, want, what in (("RadioFoundry/stub/stubtool.py", t["stubtool_sha256"], f"RadioFoundry {t['stubtool_commit'][:8]}: reads and writes the radio"),
+                          ("RadioFoundry-m17/stub/stubtool.py", man["stubtool_sha256"], f"RadioFoundry {man['radiofoundry']['commit'][:8]}: rehearsal and diagnosis"),
+                          ("DM32-Trunking/tools/dm32-stubtool.py", t["front_end_sha256"], f"DM32-Trunking {t['front_end_commit'][:8]}: the front end of the install")):
+        there = os.path.isfile(r.p(n))
+        ok &= check(there and sha(read(r.p(n)).replace(b"\r\n", b"\n")) == want, f"{r.p(n)} is {what}" if there else f"missing: {r.p(n)} ({what})")
+    ok &= tool_files(r, "RadioFoundry")
+    ok &= tool_files(r, "RadioFoundry-m17")
+    print("Stock file and ways back:")
+    if dev["stock_codec"] == "dm32-nrf-049":
+        ok &= check(stock_file(r) is not None, "the maker's file is in " + r.p("stock"))
+    if os.path.isfile(r.restore):
+        ok &= f2.restore_file(r.ns(), pm)
+    else:
+        say("INFO", f"{r.restore} is not there yet: 'prepare' makes it from the backup")
+    if r.previous:
+        prev, p = REL["previous"], read(r.previous) if os.path.isfile(r.previous) else b""
+        ok &= check(sha(p[:prev["bytes"]]) == prev["sha256"] and p[SLOT_OFF:] == own_slot(pm), f"{r.previous} is {prev['name']}, with radio {r.name}'s own codec" if p else f"missing: {r.previous}, the way back to {prev['name']}")
+    if not dev["install"]:
+        ok = check(False, f"FP3 is not approved for {dev['stock_version'] or dev['stock_codec']}")
+    return f2.result(ok, f"PREREQUISITES PASS - radio {r.name}, {dev['stock_version']}, calibration at {dev['calibration_address']}. It waits for an approved firmware; this is not an install approval",
+                     "PREREQUISITES FAIL - put right what is marked, then run this again")
+
+
 def cmd_prepare(a):
     print("Prepare this radio's files (on this computer)\n")
     r, o = radios(a)
@@ -660,10 +714,12 @@ def files_ready(r, o, man, now=None):
     good, m = merged_ok(r, data, pm)
     ok &= good and binding(r, dev, m)
     ok &= check(dev["install"], "FP3 is approved for this stock version" if dev["install"] else f"FP3 is NOT approved for {dev['stock_version'] or dev['stock_codec']}")
-    if dev["stock_codec"] == "dm32-nrf-049" and dev["calibration_address"] == "0x0B3000" and stock_file(r):
-        ns = r.ns()                             # the preflight of FP2.1 knows only this kind of radio
-        rep = f2.preflight(f2.stage(data, workdir()), workdir(), f2.full_args(ns, r.merged), "pf-fp3-merged")
+    if dev["stock_codec"] == "dm32-nrf-049" and check(stock_file(r) is not None, "the maker's file is in " + r.p("stock") + ": the second, independent check needs it"):
+        # M17Link's own preflight knows this stock version. Its calibration page is looked for where this radio's backup has it
+        rep = f2.preflight(f2.stage(data, workdir()), workdir(), f2.full_args(r.ns(), r.merged) + ["--calibration-page", dev["calibration_address"]], "pf-fp3-merged")
         ok &= f2.judge(rep, man, ("codec", "backup", "stock", "calibration", "recovery"))
+    elif dev["stock_codec"] == "dm32-nrf-049":
+        ok = False
     print("Ways back:")
     ok &= f2.restore_file(r.ns(), pm)
     ok &= protected(r)
@@ -725,7 +781,7 @@ def cmd_connected(a):
     if ok and approved(man) and not r.simulated:
         t = r.p("DM32-Trunking", "tools", "dm32-stubtool.py")
         print("\nThe operator's own command, to run by hand after the approval in INSTALL_HE.md (this kit does not run it):\n  "
-              + subprocess.list2cmdline(["py", t, "--upstream", r.p("RadioFoundry"), a.port or "COMx", "--board", "dm32", "--slow-cable", "--baud", "off", "--write-app", r.merged])
+              + subprocess.list2cmdline(["py", "-u", t, "--upstream", r.p("RadioFoundry"), a.port or "COMx", "--board", "dm32", "--slow-cable", "--baud", "off", "--write-app", r.merged])
               + f"\n  file SHA-256 {sha(m)}\n  {kind()}" + (". It CAN TRANSMIT: the install approval must say so" if REL["can_transmit"] else ""))
     return finish(ok, r, man, f"CONNECTED GO - radio {r.name} and its files pass. The install needs the operator's approval", "NO-GO - do not install")
 
@@ -812,7 +868,7 @@ def main(argv=None):
             s.reconfigure(errors="backslashreplace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name, fn in (("verify", cmd_verify), ("app", cmd_app), ("classify", cmd_classify), ("gateway", cmd_gateway), ("backup", cmd_backup), ("read", cmd_read), ("identify", cmd_identify), ("prepare", cmd_prepare),
+    for name, fn in (("verify", cmd_verify), ("app", cmd_app), ("classify", cmd_classify), ("gateway", cmd_gateway), ("backup", cmd_backup), ("read", cmd_read), ("identify", cmd_identify), ("prereq", cmd_prereq), ("prepare", cmd_prepare),
                      ("rehearse", cmd_rehearse), ("ready", cmd_ready), ("connected", cmd_connected), ("readback", cmd_readback), ("restored", cmd_restored)):
         p = sub.add_parser(name)
         p.set_defaults(fn=fn)

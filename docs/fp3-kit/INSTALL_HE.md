@@ -44,7 +44,9 @@
 | | מכשיר A | מכשיר B |
 |---|---|---|
 | איזה מכשיר | הקיים, מותקנת בו FP2 | החדש מהמפעל |
-| קושחת המקור | `DM32.NRF.01.049` | **לא ידועה** עד שלב 3 |
+| קושחת המקור | `DM32.NRF.01.049` | `DM32.NRF.01.049` |
+| שבב הנתונים | Puya `852018` | Winbond `ef4018` |
+| דף הכיול | `0x0B3000` | `0x0A7000` |
 | התיקייה שלו | `C:\dm32` | `C:\dm32-b` |
 | לאן אפשר לחזור | FP2 או קושחת המקור | קושחת המקור |
 
@@ -61,13 +63,13 @@
 | RadioFoundry, גרסה `a8941a69` (קריאה וצריבה) | `RadioFoundry` |
 | RadioFoundry, גרסה `56417e3e` (תרגול ואבחון) | `RadioFoundry-m17` |
 | DM32-Trunking, גרסה `1d2c4734` | `DM32-Trunking` |
-| `DM32_NRF_049_20251017.bin` | `stock`, מכשיר A בלבד |
+| `DM32_NRF_049_20251017.bin` | `stock`, בשני המכשירים |
 | `M17Link-FP2_codec.bin` | `m17link`, מכשיר A בלבד |
 
-הכלים כבר נמצאים אצל A. מעתיקים אותם ל-B, **בלי** הגיבוי, הקושחה וה-codec:
+הכלים כבר נמצאים אצל A. מעתיקים אותם ל-B, יחד עם קובץ היצרן (אותה גרסה בשניהם), **בלי** הגיבוי וקושחת FP2:
 
 ```bash
-'RadioFoundry','RadioFoundry-m17','DM32-Trunking' | % { robocopy "C:\dm32\$_" "C:\dm32-b\$_" /E /NFL /NDL /NJH }
+'RadioFoundry','RadioFoundry-m17','DM32-Trunking','stock' | % { robocopy "C:\dm32\$_" "C:\dm32-b\$_" /E /NFL /NDL /NJH }
 ```
 
 פורקים את ערכת FP3 לתיקייה חדשה, לא על ערכה קודמת, ופותחים בה PowerShell.
@@ -76,6 +78,18 @@
 |---|---|
 | `.\FP3.bat verify` | `KIT PASS` |
 | `.\FP3.bat app` | `APP PASS`. זה הקובץ בלי codec, ולא צורבים אותו |
+
+את הכול אפשר לבדוק כבר עכשיו, גם מתוך `M17Link-Radio-Backup-Kit`. נדרש `PREREQUISITES PASS` לכל מכשיר:
+
+```bash
+.\FP3.bat identify --radio A
+```
+```bash
+.\FP3.bat prereq --radio A
+```
+```bash
+.\FP3.bat prereq --radio B
+```
 
 ## שלב 2: גיבוי מכשיר B, קריאה בלבד
 
@@ -179,7 +193,7 @@
 מעתיקים את הפקודה ש-`connected` הציגה, בלי לשנות בה דבר. הצורה שלה, ל-B:
 
 ```bash
-py C:\dm32-b\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32-b\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32-b\fp3\M17Link-FP3-RX-XXXXXXX-MERGED-RADIO-B.bin
+py -u C:\dm32-b\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32-b\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32-b\fp3\M17Link-FP3-RX-XXXXXXX-MERGED-RADIO-B.bin
 ```
 
 אם לא הוצגה פקודה, לא צורבים. אם הצריבה נעצרה, הולכים ל-`ROLLBACK_HE.md`.
@@ -195,7 +209,7 @@ py C:\dm32-b\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32-b\RadioFoun
 .\FP3.bat readback --radio B
 ```
 
-נדרש `READBACK PASS`: כל זיכרון התוכנית הוא בדיוק מה שהיה אמור להיכתב, וזיכרון הנתונים לא השתנה. רק עכשיו מדליקים, וממשיכים ב-`ACCEPTANCE_WORKBOOK_EXTENDED_HE.xlsx`.
+נדרש `READBACK PASS`: כל זיכרון התוכנית הוא בדיוק מה שהיה אמור להיכתב, וזיכרון הנתונים לא השתנה. בהדלקה הראשונה `diag` צריך להראות `cal factory`, ‏`rf A` ואת השבב של המכשיר הזה: `852018` ב-A, ‏`EF4018` ב-B. אחרת עוצרים. רק עכשיו מדליקים, וממשיכים ב-`ACCEPTANCE_WORKBOOK_EXTENDED_HE.xlsx`.
 
 ## מכשיר A
 

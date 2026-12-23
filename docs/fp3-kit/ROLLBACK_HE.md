@@ -28,7 +28,7 @@
 ### A-R1: לקושחת המקור
 
 ```bash
-py C:\dm32\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32\fw\app_from_dump.bin
+py -u C:\dm32\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32\fw\app_from_dump.bin
 ```
 
 לכבות, לקרוא ולבדוק שכל זיכרון התוכנית זהה לגיבוי של A:
@@ -43,7 +43,7 @@ py C:\dm32\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32\RadioFoundry 
 ### A-R2: ל-FP2
 
 ```bash
-py C:\dm32\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32\m17link\M17Link-FP2_codec.bin
+py -u C:\dm32\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32\m17link\M17Link-FP2_codec.bin
 ```
 ```bash
 .\FP3.bat read --radio A --what restored --port COM4 --run
@@ -59,7 +59,7 @@ py C:\dm32\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32\RadioFoundry 
 אחרי מעבר בין RX ל-TRX, או אחרי קושחה מתוקנת מאותו סוג. `XXXXXXX` הוא ה-commit של הקושחה שחוזרים אליה; השם המדויק נמצא בתיקייה `fp3`. כאן חזרה מ-TRX ל-RX:
 
 ```bash
-py C:\dm32\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32\fp3\M17Link-FP3-RX-XXXXXXX-MERGED-RADIO-A.bin
+py -u C:\dm32\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32\fp3\M17Link-FP3-RX-XXXXXXX-MERGED-RADIO-A.bin
 ```
 ```bash
 .\FP3.bat read --radio A --what restored --port COM4 --run
@@ -75,7 +75,7 @@ py C:\dm32\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32\RadioFoundry 
 ### B-R1: לקושחת המקור
 
 ```bash
-py C:\dm32-b\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32-b\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32-b\fw\app_from_dump.bin
+py -u C:\dm32-b\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32-b\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32-b\fw\app_from_dump.bin
 ```
 
 לכבות, לקרוא ולבדוק שכל זיכרון התוכנית זהה לגיבוי של B:
@@ -90,7 +90,7 @@ py C:\dm32-b\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32-b\RadioFoun
 ### B-R4: ל-FP3 שהייתה לפני כן
 
 ```bash
-py C:\dm32-b\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32-b\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32-b\fp3\M17Link-FP3-RX-XXXXXXX-MERGED-RADIO-B.bin
+py -u C:\dm32-b\DM32-Trunking\tools\dm32-stubtool.py --upstream C:\dm32-b\RadioFoundry COM4 --board dm32 --slow-cable --baud off --write-app C:\dm32-b\fp3\M17Link-FP3-RX-XXXXXXX-MERGED-RADIO-B.bin
 ```
 ```bash
 .\FP3.bat read --radio B --what restored --port COM4 --run

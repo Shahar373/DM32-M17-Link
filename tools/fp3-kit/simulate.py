@@ -23,6 +23,7 @@ import zipfile
 APP, SLOT, PROGMEM, DATA = 0xC000, 0xE8000, 1 << 20, 16 << 20
 CODEC_SIG = (0x152514D8, 0x74C776CD)
 KINDS = {"nrf-049": {"cal": 0x0B3000, "chip": "852018", "text": b"DM32.NRF.01.049"}, "nrfb-050": {"cal": 0x0B1000, "chip": "684018", "text": b"DM32.NRFB.01.050"}}
+RADIO_B = {"cal": 0x0A7000, "chip": "ef4018"}      # HARDWARE, 2026-12-23: the owner's radio B has DM32.NRF.01.049 too, with this chip and this page
 FRONT = '''"""STAND-IN for DM32-Trunking's front end (SIMULATION): it allows the first write over the maker's firmware"""
 import importlib.util, sys
 def install(st, out=print):
@@ -45,6 +46,11 @@ _ids = _json.load(open(os.path.join(_cable, "chips.json")))
 sys.modules["serial"] = _types.ModuleType("serial")
 C7_BOARDS["dm32"]["names"] += ("SYNTHETIC RadioFoundry 56417e3e",)      # a real tool refuses the fixture: it carries no radio's name
 def open_port(serial, path):
+    print("SIMULATED: switch the radio on")         # not flushed, as in the real tool. 'wait' holds the tool here until somebody has seen it
+    for _ in range(300):
+        if not os.path.exists(os.path.join(_cable, "wait")):
+            break
+        time.sleep(0.1)
     images = {m: open(os.path.join(_cable, m + ".bin"), "rb").read() for m in ("progmem", "q128")}
     univ = stub_univ_image()
     fake = FakeRadio(dict(images), stub_len=(len(univ) + BLOCK - 1) // BLOCK * BLOCK)
@@ -109,8 +115,10 @@ class World:
         boot, self.kinds = self.r.randbytes(APP), {"A": "nrf-049", "B": b}
         for name, kind in self.kinds.items():
             self.radio(name, kind, boot, apps[kind], rf)
-        (self.root("A") / "stock").mkdir()
-        (self.root("A") / "stock/DM32_NRF_049_20251017.bin").write_bytes(stock)
+        for name, kind in self.kinds.items():
+            if kind == "nrf-049":
+                (self.root(name) / "stock").mkdir()
+                (self.root(name) / "stock/DM32_NRF_049_20251017.bin").write_bytes(stock)
         # radio A holds FP2 now: that release's application with radio A's own codec
         p = next(p for p in self.tool.PROFILES.values() if p["name"] == "DM32.01.01.049 NRF build")
         code = apps["nrf-049"][p["code"][0] - 0x0300C000:][:p["code"][1]]
@@ -165,7 +173,7 @@ class World:
         return self.out / {"A": "dm32", "B": "dm32-b"}[name]
 
     def radio(self, name, kind, boot, app, rf):
-        d, k = self.root(name), KINDS[kind]
+        d, k = self.root(name), dict(KINDS[kind], **RADIO_B if (name, kind) == ("B", "nrf-049") else {})
         page = bytes.fromhex("00400047FFFFFFFF") + self.r.randbytes(0xFF7) + b"\x02"
         q = b"\xff" * k["cal"] + page + b"\xff" * (DATA - k["cal"] - 4096)
         q = q[:0x700000] + self.r.randbytes(0x2000) + q[0x702000:]      # something of the owner's
@@ -300,6 +308,8 @@ def backup_only(w, say=print):
     __import__("shutil").copytree(w.root("B") / "backup", copy)
     step("radio B: the copy", "BACKUP PASS - radio B, and its copy", w.run("backup", "B", "--copy", copy))
     step("radio B: identify", {"nrf-049": "DM32.NRF.01.049", "nrfb-050": "NOT ACCEPTED for FP3 yet"}[w.kinds["B"]], w.run("identify", "B"))
+    if w.kinds["B"] == "nrf-049":
+        step("radio B: prerequisites", "PREREQUISITES PASS - radio B, DM32.NRF.01.049, calibration at 0x0A7000", w.run("prereq", "B"))
     for cmd in ("prepare", "ready", "connected"):
         step(f"{cmd} is refused", "it holds no firmware", w.run(cmd, "B"), 1)
     step("a read for an install is refused", "it holds no firmware", w.read("B", "now"), 1)

@@ -49,17 +49,20 @@ def fails(res, text):
     return out
 
 
-def test_wrong_radio_on_the_cable(w):
-    for m in ("progmem", "q128"):           # radio A is on the cable, B is named
-        w.flash("B", m).rename(w.flash("B", m).with_suffix(".aside"))
-        os.link(w.flash("A", m), w.flash("B", m))
+@pytest.mark.parametrize("named,there", ["BA", "AB"])
+def test_wrong_radio_on_the_cable(w, named, there):
+    """The two have different chips and calibration addresses: at the named radio's address the other one has no page at all."""
+    mine, other = w.root(named) / "on_cable", w.root(there) / "on_cable"
+    for m in ("progmem.bin", "q128.bin", "chips.json"):
+        (mine / m).rename(mine / (m + ".aside"))
+        os.link(other / m, mine / m)
     try:
-        assert w.read("B", "now")[0] == 0
+        assert w.read(named, "now")[0] == 0
     finally:
-        for m in ("progmem", "q128"):
-            w.flash("B", m).unlink()
-            w.flash("B", m).with_suffix(".aside").rename(w.flash("B", m))
-    fails(w.run("connected", "B"), "it is radio A: take it off the cable")
+        for m in ("progmem.bin", "q128.bin", "chips.json"):
+            (mine / m).unlink()
+            (mine / (m + ".aside")).rename(mine / m)
+    fails(w.run("connected", named), f"it is radio {there}: take it off the cable")
 
 
 def test_radio_a_connected_holds_fp2(w):
@@ -127,20 +130,20 @@ def _backup(w, t, q=None, pm=None, chip=None, only=None):
                 p.write_bytes(b)
         if chip:
             p = d / "backup" / r / "read.json"
-            p.write_text(p.read_text(encoding="utf-8").replace("JEDEC 852018", "JEDEC " + chip), encoding="utf-8")
+            p.write_text(p.read_text(encoding="utf-8").replace("JEDEC ef4018", "JEDEC " + chip), encoding="utf-8")
     return d
 
 
 def two_pages(b):
-    b[0x5000:0x6000] = b[0xB3000:0xB4000]
+    b[0x5000:0x6000] = b[0xA7000:0xA8000]
 
 
 def no_page(b):
-    b[0xB3FFF] = 0xFF
+    b[0xA7FFF] = 0xFF
 
 
 def bad_header(b):
-    b[0xB3000] ^= 1
+    b[0xA7000] ^= 1
 
 
 def mirrored(b):
@@ -161,8 +164,8 @@ def other_codec(b):
 
 @pytest.mark.parametrize("kw,text", [
     ({"q": one_byte, "only": "read2"}, "[FAIL] data flash: two reads"), ({"pm": one_byte, "only": "read2"}, "[FAIL] program flash: two reads"),
-    ({"q": mirrored}, "[FAIL] data flash: not blank"), ({"q": two_pages}, "[FAIL] exactly one calibration page: 0x005000, 0x0B3000"),
-    ({"q": no_page}, "none found"), ({"q": bad_header}, "[FAIL] calibration page at 0x0B3000"), ({"chip": "0b4018"}, "[FAIL] data flash chip 0b4018"),
+    ({"q": mirrored}, "[FAIL] data flash: not blank"), ({"q": two_pages}, "[FAIL] exactly one calibration page: 0x005000, 0x0A7000"),
+    ({"q": no_page}, "none found"), ({"q": bad_header}, "[FAIL] calibration page at 0x0A7000"), ({"chip": "0b4018"}, "[FAIL] data flash chip 0b4018"),
     ({"pm": not_stock}, "not the maker's firmware"), ({"pm": other_codec}, "stock codec NOT recognised")])
 def test_a_backup_that_cannot_be_trusted(w, tmp_path, kw, text):
     d = _backup(w, tmp_path, **kw)
@@ -283,10 +286,77 @@ def test_an_earlier_build_of_the_same_kind_is_known(w):
         w.read("B", "now")
 
 
+def test_what_the_tool_asks_is_seen_at_once(w):
+    """Radio B's first read looked like a hang on Windows: the tool's words stayed in its buffer. Here the tool waits until its request was read."""
+    import subprocess
+    import sys
+    import threading
+    wait = w.root("B") / "on_cable/wait"
+    wait.write_bytes(b"")
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONUNBUFFERED"}      # what the operator had to set by hand
+    p = subprocess.Popen([sys.executable, "-u", "-X", "utf8", str(w.kit / "fp3_kit.py"), "read", "--radio", "B", "--root", str(w.root("B")), "--other-root", str(w.root("A")),
+                          "--what", "now", "--port", "COM9", "--run"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+    p.stdin.write(b"READ B\n")
+    p.stdin.close()
+    seen, got = threading.Event(), []
+
+    def follow():
+        for line in p.stdout:
+            got.append(line)
+            if b"SIMULATED: switch the radio on" in line:
+                seen.set()
+    t = threading.Thread(target=follow)
+    t.start()
+    in_time = seen.wait(20)
+    wait.unlink()                           # the tool goes on, also when the test has failed
+    assert p.wait(60) == 0
+    t.join()
+    assert in_time, "the request came only after the tool had ended"
+    assert b"READ DONE" in b"".join(got)
+
+
+def test_each_radio_is_checked_at_its_own_calibration_address(w):
+    """HARDWARE: A has its page at 0x0B3000, B at 0x0A7000. Both get M17Link's preflight as well, each with its own address."""
+    for n, at in (("A", "0x0B3000"), ("B", "0x0A7000")):
+        rc, out = w.run("ready", n)
+        assert rc == 0 and f"exactly one calibration page, at {at}" in out and "calibration pages found at" not in out, out
+    assert "--q128-range 0xA7000:0xA8000" in w.run("read", "B", "--what", "now", "--port", "COM9")[1]
+    assert "--q128-range 0xB3000:0xB4000" in w.run("read", "A", "--what", "now", "--port", "COM9")[1]
+    rec = w.root("B") / "fp3/device.json"   # the other radio's address in B's record
+    rec.write_text(rec.read_text(encoding="utf-8").replace("0x0A7000", "0x0B3000"), encoding="utf-8")
+    fails(w.run("ready", "B"), "FAIL")
+
+
+def test_radio_b_needs_the_makers_file_too(w):
+    p = w.root("B") / "stock/DM32_NRF_049_20251017.bin"
+    good = p.read_bytes()
+    p.unlink()
+    try:
+        fails(w.run("ready", "B"), "[FAIL] the maker's file is in")
+        fails(w.run("prereq", "B"), "[FAIL] the maker's file is in")
+    finally:
+        p.write_bytes(good)
+
+
+@pytest.mark.parametrize("n,path,text", [
+    ("B", "DM32-Trunking/tools/dm32-stubtool.py", "missing: "), ("B", "RadioFoundry-m17/tools/rfoundry/rfoundry/protect.py", "RadioFoundry-m17: not the files"),
+    ("A", "m17link/M17Link-FP2_codec.bin", "the way back to FP2"), ("A", "RadioFoundry/stub/stubtool.py", "missing: ")])
+def test_prerequisites(w, n, path, text):
+    rc, out = w.run("prereq", n)
+    assert rc == 0 and f"PREREQUISITES PASS - radio {n}" in out and "not an install approval" in out, out
+    p = w.root(n) / path
+    good = p.read_bytes()
+    p.unlink()
+    try:
+        fails(w.run("prereq", n), text)
+    finally:
+        p.write_bytes(good)
+
+
 def test_classify(w, tmp_path):
     app = next(w.kit.glob("*APP-ONLY.bin"))
     cases = {app: "APPLICATION-ONLY IMAGE: FP3-RX-FIXTURE", w.merged("A"): "MERGED IMAGE: FP3-RX-FIXTURE", w.root("A") / "m17link/M17Link-FP2_codec.bin": "MERGED IMAGE: FP2,",
-             w.flash("A"): "PROGRAM-FLASH READ: of a radio with a RadioFoundry image", w.flash("B", "q128"): "DATA-FLASH READ: calibration page at 0x0B3000",
+             w.flash("A"): "PROGRAM-FLASH READ: of a radio with a RadioFoundry image", w.flash("B", "q128"): "DATA-FLASH READ: calibration page at 0x0A7000",
              w.root("A") / "backup/cal_page.bin": "CALIBRATION PAGE", w.root("A") / "stock/DM32_NRF_049_20251017.bin": "STOCK FILE", w.root("A") / "fw/app_from_dump.bin": "STOCK APPLICATION AREA"}
     for p, text in cases.items():
         rc, out = w.run("classify", None, "--file", p)

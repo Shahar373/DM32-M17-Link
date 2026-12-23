@@ -55,6 +55,10 @@ def check_kind(rep, fw, want, kind, fixture, pf):
 
 def main():
     pf = base()
+    if "--calibration-page" in sys.argv:        # where the kit found this radio's one page. The tool still searches the whole area and wants exactly this one
+        i = sys.argv.index("--calibration-page")
+        pf.CAL_EXPECTED = int(sys.argv[i + 1], 16)
+        del sys.argv[i:i + 2]
     with open(os.path.join(HERE, "fp3_profiles.json"), encoding="utf-8") as f:
         d = json.load(f)
     kind = d["intended"]

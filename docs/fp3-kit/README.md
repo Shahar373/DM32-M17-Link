@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # FP3 RC1 installation and acceptance kit
 
-**There is no FP3 RC1 firmware yet, of either kind.** The kit supports two: `rx-only` (transmitter locked) and `bidirectional`. The tooling is ready and tested on made-up radios (SIMULATION), with made-up images in CI and once with private builds of the work in progress ([HANDOFF.md](HANDOFF.md)). Nothing here was run on a radio.
+**There is no FP3 RC1 firmware yet, of either kind.** The kit supports two: `rx-only` (transmitter locked) and `bidirectional`. The tooling is ready and tested on made-up radios (SIMULATION), with made-up images in CI and once with private builds of the work in progress ([HANDOFF.md](HANDOFF.md)). The backup kit was run by the owner on radio B: read, backed up and identified (HARDWARE, read only; [HANDOFF.md](HANDOFF.md)). Nothing was written to a radio.
 
 | File | For |
 |---|---|

@@ -23,6 +23,6 @@
   "INT-03": {"in": "firmware", "kinds": ["bidirectional"], "what": "a text that the radio dropped on a busy channel counts as sent", "closed_in": null, "evidence": null},
   "INT-03-GW": {"in": "gateway", "kinds": ["bidirectional"], "what": "the Gateway shows such a text as transmitted: its half of INT-03", "closed_in": null, "evidence": null}
  },
- "findings_source": "review/fp3-release-readiness @ 7459fe2, review/fp3/RELEASE_READINESS.md. GW-13 is P1 and open there; INT-03 is P2, FW-09 P3 and the owner asked for its repair. The other five are closed according to that review",
- "claims": "closed_in stays empty until the commits are on the pinned lines and the review's tests pass there. Closed according to the review at 7c142aa and a7d1d22: FW-01 and FW-02 in f5e7ef3, GW-01 and CT-02 in fcaf8ac, HD-02 in 5050cc6. Repaired according to the sessions, FW-09 and INT-03 up to 0ba6560 and GW-13 in d14b546; the review tested that pair (31ff61a, with Gateway 6999001) and its report pages call GW-13 closed, but its RELEASE_READINESS.md does not judge the pair yet"
+ "findings_source": "review/fp3-release-readiness @ d9ecdff, review/fp3/RELEASE_READINESS.md: all of these are closed according to it at firmware 0ba6560 and Gateway 6999001",
+ "claims": "closed_in stays empty until the commits are on the pinned lines and the review has judged the integration commit. Then: FW-01 and FW-02 f5e7ef3, FW-09 and INT-03 on the way to 0ba6560, GW-01 and CT-02 fcaf8ac, HD-02 5050cc6, GW-13 d14b546, INT-03-GW up to 6999001"
 }
