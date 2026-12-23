@@ -142,7 +142,7 @@ class Radio:
 
     def ns(self, **more):
         """the arguments fp2_kit's functions take, all from this radio's folder"""
-        d = dict(radio=self.name, backup=self.p("backup"), restore=self.restore, merged=self.merged, stock=stock_file(self), previous=self.previous,
+        d = dict(radio=self.name, backup=self.p("backup"), restore=self.restore, merged=None if REL.get("backup_only") else self.merged, stock=stock_file(self), previous=self.previous,
                  trunking_kit=self.p("DM32-Trunking"), upstream=self.p("RadioFoundry-m17"), install_upstream=self.p("RadioFoundry"))
         return argparse.Namespace(**dict(d, **more))
 
