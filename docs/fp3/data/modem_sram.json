@@ -1,0 +1,196 @@
+{
+ "label": "BUILD",
+ "profile": "m17link-fp3-hd-lab",
+ "bytes": 11200,
+ "of": 12128,
+ "place_right": true,
+ "problems": 2,
+ "buffers": [
+  {
+   "buffer": "picks",
+   "address": "0x18004f90",
+   "bytes": 432,
+   "aligned": true,
+   "functions": [
+    "ui_menus.c:pick_add",
+    "ui_menus.c:picker_context",
+    "ui_menus.c:picker_item",
+    "ui_menus.c:picker_select",
+    "ui_menus.c:picker_target"
+   ],
+   "tasks": [
+    "audio",
+    "dmrrf",
+    "host",
+    "radio",
+    "start",
+    "ui"
+   ],
+   "forbidden": [
+    "audio",
+    "dmrrf"
+   ]
+  },
+  {
+   "buffer": "key_label",
+   "address": "0x18005140",
+   "bytes": 360,
+   "aligned": true,
+   "functions": [
+    "ui_menus.c:group_item",
+    "ui_menus.c:set_nth",
+    "ui_menus.c:ui_set_item_name"
+   ],
+   "tasks": [
+    "ui"
+   ],
+   "forbidden": []
+  },
+  {
+   "buffer": "scan_blk",
+   "address": "0x180052a8",
+   "bytes": 768,
+   "aligned": true,
+   "functions": [
+    "codeplug.c:codeplug_channel_names_each",
+    "codeplug.c:codeplug_contact_find_index",
+    "codeplug.c:codeplug_contacts_each"
+   ],
+   "tasks": [
+    "audio",
+    "dmrrf",
+    "host",
+    "radio",
+    "start",
+    "ui"
+   ],
+   "forbidden": [
+    "audio",
+    "dmrrf"
+   ]
+  },
+  {
+   "buffer": "slot_buf",
+   "address": "0x180055a8",
+   "bytes": 256,
+   "aligned": true,
+   "functions": [
+    "settings.c:get32",
+    "settings.c:read_slot",
+    "settings.c:settings_init"
+   ],
+   "tasks": [
+    "host",
+    "start"
+   ],
+   "forbidden": []
+  },
+  {
+   "buffer": "region_slot",
+   "address": "0x180056a8",
+   "bytes": 256,
+   "aligned": true,
+   "functions": [
+    "storage.c:mark",
+    "storage.c:storage_init"
+   ],
+   "tasks": [
+    "start"
+   ],
+   "forbidden": []
+  },
+  {
+   "buffer": "buffer",
+   "address": "0x180057a8",
+   "bytes": 4096,
+   "aligned": true,
+   "functions": [
+    "storage.c:replay",
+    "storage.c:storage_buffer_acquire"
+   ],
+   "tasks": [
+    "host",
+    "start"
+   ],
+   "forbidden": []
+  },
+  {
+   "buffer": "req",
+   "address": "0x180067a8",
+   "bytes": 2048,
+   "aligned": true,
+   "functions": [
+    "cps_openfw.c:ack",
+    "cps_openfw.c:cps_feed",
+    "cps_openfw.c:cps_init",
+    "cps_openfw.c:handle",
+    "cps_openfw.c:process"
+   ],
+   "tasks": [
+    "host",
+    "start"
+   ],
+   "forbidden": []
+  },
+  {
+   "buffer": "ring",
+   "address": "0x18006fa8",
+   "bytes": 2048,
+   "aligned": true,
+   "functions": [
+    "dlog.c:dlog",
+    "dlog.c:dlog_read"
+   ],
+   "tasks": [
+    "host",
+    "input",
+    "radio",
+    "start"
+   ],
+   "forbidden": []
+  },
+  {
+   "buffer": "snap_buf",
+   "address": "0x180077a8",
+   "bytes": 308,
+   "aligned": true,
+   "functions": [
+    "m17link_devdiag_rf.c:m17link_devdiag_audio_view",
+    "m17link_devdiag_rf.c:m17link_devdiag_err_view",
+    "m17link_devdiag_rf.c:m17link_devdiag_view"
+   ],
+   "tasks": [
+    "host"
+   ],
+   "forbidden": []
+  },
+  {
+   "buffer": "stk_buf",
+   "address": "0x180078dc",
+   "bytes": 320,
+   "aligned": true,
+   "functions": [
+    "m17link_devdiag_rf.c:take"
+   ],
+   "tasks": [
+    "host",
+    "ui"
+   ],
+   "forbidden": []
+  },
+  {
+   "buffer": "dd_snap",
+   "address": "0x18007a1c",
+   "bytes": 308,
+   "aligned": true,
+   "functions": [
+    "m17link_devdiag_ui.c:dd_count",
+    "m17link_devdiag_ui.c:dd_item"
+   ],
+   "tasks": [
+    "ui"
+   ],
+   "forbidden": []
+  }
+ ]
+}

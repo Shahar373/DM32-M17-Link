@@ -3,6 +3,31 @@
 # CONFIG_M17LINK_HD_DATA receives HD DATA beside HD voice and standard M17 and gives a computer the raw frames;
 # CONFIG_M17LINK_HD_SELF runs the HD chain in memory on the radio. Our own sources are in firmware/rf_tree, firmware/apps,
 # firmware/host_interface and hddata/c, never here. Without the switches: nothing changes
+diff --git a/Makefile b/Makefile
+index 9625cfe..ce7cb21 100644
+--- a/Makefile
++++ b/Makefile
+@@ -474,7 +474,10 @@ $(shell python3 tools/gen_about.py AUTHORS platform/$(PLATFORM)/THIRD_PARTY $(BU
+ # The text keys every file that includes i18n.h needs (tools/i18n.py, tr_keys.h, rewritten only when a key changed:
+ # the dependency files rebuild those). A failure stops the build: the old keys would compile without a word. The
+ # language tables come after the compile (below)
+-ifneq ($(filter i18n-failed,$(shell python3 tools/i18n.py --keys $(BUILD)/gen || echo i18n-failed)),)
++# DM32-M17-Link: a key costs a byte in every table even where nothing uses it. The HD reception pages' keys exist only in a
++# build that has them, so every other build's tables and key numbers are what they were without the pages
++I18N_OMIT := $(if $(filter y,$(CONFIG_M17LINK_HD_DATA)),,--omit M17HS_)
++ifneq ($(filter i18n-failed,$(shell python3 tools/i18n.py $(I18N_OMIT) --keys $(BUILD)/gen || echo i18n-failed)),)
+ $(error tools/i18n.py --keys failed (above))
+ endif
+ # The HTTP status server's static files (core/net/http_assets/*, tools/gen_http_assets.py): a table in the gen
+@@ -559,7 +562,7 @@ $(TR_USED): $(BUILD)/%.tr: %.c
+ # The language tables (core/ui/lang/*.po) with the strings of the keys this build compiles. Written every time a source
+ # changed, so i18n.o, which includes them, follows. A failure stops the build
+ $(BUILD)/gen/lang_tables.h: $(TR_USED) $(wildcard core/ui/lang/*.po) tools/i18n.py
+-	@python3 tools/i18n.py $(if $(filter y,$(CONFIG_M17LINK_HE_COMPACT)),--compact) --gen $@ --used $(TR_USED) > /dev/null && touch $@
++	@python3 tools/i18n.py $(if $(filter y,$(CONFIG_M17LINK_HE_COMPACT)),--compact) $(I18N_OMIT) --gen $@ --used $(TR_USED) > /dev/null && touch $@
+ $(BUILD)/core/ui/i18n.o: $(BUILD)/gen/lang_tables.h
+ # A third-party source missing here comes from RFOUNDRY_THIRD_PARTY through vpath (platform/third_party.mk)
+ $(BUILD)/third_party/%.o: third_party/%.c
 diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
 index 6615a9e..fdac0f2 100644
 --- a/boards/dm32/radio_dm32.c
@@ -681,6 +706,109 @@ index b7ac74a..ff142a8 100644
  run-m17l-rc23gw: uiSimRC23GW uiSimRC23GWHe
  	@mkdir -p out/m17g
  	./uiSimRC23GW --geom 240x320 --map D --out out/m17g/gws_none.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:pwr,2,3 m17apps:rgw,4X1ABC ok 4 7 expect:screen=m17t-peer expect:shows=None_received expect:shows=unverified expect:hides=Connected expect:m17a_gws1=0 expect:m17a_sends=0" > out/m17g/last.txt || { cat out/m17g/last.txt; exit 1; }
+diff --git a/tests/host/sim/m17l_hd_sim.c b/tests/host/sim/m17l_hd_sim.c
+new file mode 100644
+index 0000000..dcf1dab
+--- /dev/null
++++ b/tests/host/sim/m17l_hd_sim.c
+@@ -0,0 +1,97 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The DM32-M17-Link Authors
++// uiSim's HD reception (overlay 2100): a SYNTHETIC service behind the REAL screens, and received objects given to the REAL
++// messenger. Included by sim/ui_sim.c after m17l_apps_sim.c. Script words (ui_sim.c):
++//   hd                       open HD reception       hdset:standard|voice|data   the radio's choice, without a key
++//   hdst:session|nochan|nomem|raw                    what the status says of the channel, the memory and the computer
++//   hdst:object,HAVE,OF      an object is coming in  hdst:counts,OBJECTS,DAMAGED,WITHHELD,CALLS
++//   hdself:idle|run,N|done,PASSMASK|call|memory      the self-test's state, or why it does not start
++//   hdtext:CALL,TEXT_WITH_UNDERSCORES                a checked text for this radio    hdpos:CALL,LAT,LON   a position
++#if CONFIG_M17LINK_HD_DATA
++#include <math.h>
++#include "m17link/m17link_hd_ui.h"
++
++static m17hs_status_t hd_st = { .session = true };
++static m17hs_self_t hd_self;
++static m17hs_start_t hd_start;
++
++void m17hs_status(m17hs_status_t *out) { *out = hd_st; }
++void m17hs_set(uint8_t mode)
++{
++	hd_st.want = mode;
++	hd_st.running = hd_st.no_memory && mode == M17HS_DATA ? M17HS_VOICE : mode;
++}
++void m17hs_self(m17hs_self_t *out) { *out = hd_self; }
++m17hs_start_t m17hs_self_start(void)
++{
++	if (hd_start == M17HS_OK)
++		hd_self = (m17hs_self_t){ .running = true };
++	return hd_start;
++}
++void m17hs_service(void) { }
++
++static bool hd_object(uint64_t src, uint8_t kind, const uint8_t *body, size_t n)
++{
++	static uint32_t id;
++	uint8_t obj[10 + 160] = { 0xD1, kind };
++
++	if (n > sizeof obj - 10)
++		return false;
++	id++;
++	for (int i = 0; i < 4; i++)
++		obj[2 + i] = (uint8_t)(id >> (24 - 8 * i));
++	memcpy(obj + 10, body, n);
++	hd_st.objects++;
++	return m17l_apps_rx_hd(&as_app, src, obj, 10 + n);
++}
++
++// returns true if the word was ours
++static bool hd_token(const char *t, const char *arg)
++{
++	unsigned a[4] = { 0 };
++
++	if (strcmp(t, "hd") == 0) { m17hs_open(); return true; }
++	if (arg == NULL)
++		return false;
++	if (strcmp(t, "hdset") == 0) {
++		m17hs_set(strcmp(arg, "data") == 0 ? M17HS_DATA : strcmp(arg, "voice") == 0 ? M17HS_VOICE : M17HS_STANDARD);
++		return true;
++	}
++	if (strcmp(t, "hdst") == 0) {
++		if (strcmp(arg, "session") == 0) hd_st.session = true;
++		else if (strcmp(arg, "nochan") == 0) hd_st.session = false;
++		else if (strcmp(arg, "nomem") == 0) hd_st.no_memory = true, m17hs_set(hd_st.want);
++		else if (strcmp(arg, "raw") == 0) hd_st.raw = true;
++		else if (sscanf(arg, "object,%u,%u", &a[0], &a[1]) == 2) hd_st.have = (uint8_t)a[0], hd_st.of = (uint8_t)a[1];
++		else if (sscanf(arg, "counts,%u,%u,%u,%u", &a[0], &a[1], &a[2], &a[3]) == 4)
++			hd_st.objects = a[0], hd_st.damaged = a[1], hd_st.withheld = a[2], hd_st.calls = a[3];
++		else return false;
++		return true;
++	}
++	if (strcmp(t, "hdself") == 0) {
++		if (strcmp(arg, "call") == 0) hd_start = M17HS_BUSY;
++		else if (strcmp(arg, "memory") == 0) hd_start = M17HS_MEMORY;
++		else if (strcmp(arg, "idle") == 0) hd_self = (m17hs_self_t){ 0 };
++		else if (sscanf(arg, "run,%u", &a[0]) == 1) hd_self = (m17hs_self_t){ .running = true, .percent = (uint8_t)a[0] };
++		// the times are not measured ones: placeholders that show the page's layout
++		else if (sscanf(arg, "done,%u", &a[0]) == 1)
++			hd_self = (m17hs_self_t){ .done = true, .percent = 100, .pass = (uint8_t)a[0], .us = { 1000, 2000, 3000, 4000 } };
++		else return false;
++		return true;
++	}
++	char call[12], text[161];
++	double lat, lon;
++	if (strcmp(t, "hdtext") == 0 && sscanf(arg, "%11[^,],%160s", call, text) == 2) {
++		for (char *p = text; *p; p++)
++			if (*p == '_') *p = ' ';
++		return hd_object(as_addr(call), 1, (const uint8_t *)text, strlen(text));
++	}
++	if (strcmp(t, "hdpos") == 0 && sscanf(arg, "%11[^,],%lf,%lf", call, &lat, &lon) == 3) {
++		m17l_vd_msg_t m;
++		m17l_vd_location_t l = { (int32_t)lround(lat * 1e7), (int32_t)lround(lon * 1e7), 0, 0 };
++		memset(&m, 0, sizeof m);
++		return m17l_vd_set_location(&m, &l) && hd_object(as_addr(call), 2, m.body, m.len);
++	}
++	return false;
++}
++#endif
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
 index 939582d..fc71f90 100644
 --- a/tests/host/sim/ui_sim.c
@@ -710,6 +838,42 @@ index 939582d..fc71f90 100644
  #if CONFIG_M17LINK_ROLE
  	// DM32-M17-Link post-RC1 (overlay 1680, sim/m17l_role_sim.c): roles, gw, role:<r>, host:<what>, heard:<call>, flood,
  	// chan:<state>, inhibit:on|off, nogw
+diff --git a/tools/i18n.py b/tools/i18n.py
+index e7e1733..d8cb938 100755
+--- a/tools/i18n.py
++++ b/tools/i18n.py
+@@ -184,6 +184,7 @@ def text_to_bytes_hebrew(text, where):
+ COMPACT_LETTERS = [cp for cp in range(0x05D0, 0x05EB) if cp not in (0x05D2, 0x05DA, 0x05E3, 0x05E5)]
+ COMPACT = {chr(cp).encode("utf-8"): 0x89 + i for i, cp in enumerate(COMPACT_LETTERS)}
+ hebrew_compact = False
++omitted = ()     # DM32-M17-Link, --omit PREFIX: keys this build is made without
+ 
+ 
+ def hebrew_units(data):
+@@ -376,6 +377,8 @@ def extract(found=None):
+     check_keys(found)
+     src, trx, seen = {}, {}, set()
+     for mk in found:
++        if omitted and mk.key is not None and mk.key.startswith(omitted):
++            continue    # DM32-M17-Link: --omit
+         if mk.kind == "TRX":
+             trx.setdefault(mk.key, mk.text)
+             continue
+@@ -1013,10 +1016,12 @@ def generate(out_path, found=None, used=None):
+ # ---------------------------------------------------------------------------------------------------------------
+ 
+ def main():
+-    global hebrew_compact
++    global hebrew_compact, omitted
+     args = sys.argv[1:]
+-    if args[:2] == ["--compact", "--gen"]:
++    if args[:1] == ["--compact"] and "--gen" in args[:4]:
+         hebrew_compact, args = True, args[1:]
++    if args[:1] == ["--omit"]:
++        omitted, args = (args[1],), args[2:]
+     try:
+         if args[:1] == ["--keys"] and len(args) == 2:
+             source, trx = extract()
 diff --git a/tools/stack_check_edges.txt b/tools/stack_check_edges.txt
 index 04ba18d..d7e6320 100644
 --- a/tools/stack_check_edges.txt
