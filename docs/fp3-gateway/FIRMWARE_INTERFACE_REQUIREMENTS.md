@@ -8,7 +8,7 @@ Nothing here was changed in `firmware/`, `host/kiss/` or `hddata/`. Everything b
 ## Where the requests stand: host contract, revision 3 (23 December 2026)
 
 [HOST_CONTRACT.md](../fp3/HOST_CONTRACT.md) and [HD_VOICE_SERIAL.md](../fp3/HD_VOICE_SERIAL.md) are copied unchanged from `integration/fp3-full-duplex-features`; the shared library
-`hddata/m17link_hd` too, from commit `ceab1bd` (`gateway/HDDATA_PIN`, checked by a test). The firmware is the image `m17link-fp3-full`. **It has run in simulation only.**
+`hddata/m17link_hd` too, from commit `11aa03f` (`gateway/HDDATA_PIN`, checked by a test). The firmware is the image `m17link-fp3-full`. **It has run in simulation only.**
 
 | Request | Now | The gateway |
 |---|---|---|
@@ -99,7 +99,7 @@ Published by the firmware session in `11aa03f` ([HOST_CONTRACT](../fp3/HOST_CONT
 | S2 | Result 8 → 1 (sent), 3 (taken back), 6 (never on air) or 7 (ended on air), same `packet_id` | done |
 | S3 | After a reception that was handed to the computer, packets, bursts and calls from the computer wait 1.0 s more. A stop cannot be written during the reception | sends the stop about 0.4 s after the last byte |
 | S4 | FW-09: a packet, stream, burst or call is taken only within 0.8 s of a control request with the very next number (else refusal 12 / reason 16) | GET_STATUS is read directly before each. The simulated radio always refuses without it |
-| S5 | FW-04: after 12 s of silence the radio acknowledges for itself again | polls every 5 s while it holds that role |
+| S5 | FW-04: after 12 s of silence the radio acknowledges for itself again | polls every 8 s while it holds that role, so that one lost question fits in |
 | S6 | INT-01: RX_ENABLE value 2 = "this computer answers HD DATA" | said only while the gate is open and `real_transmit` is on; taken back when it closes, and the radio answers again |
 
 ## What the gateway shows for each firmware

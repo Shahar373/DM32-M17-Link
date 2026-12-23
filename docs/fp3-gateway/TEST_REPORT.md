@@ -2,7 +2,7 @@
 # Test report
 
 23 December 2026, one Linux x86-64 computer with 4 cores, Python 3.13, Node 22.
-**Tested code: commit `a7d1d228051c643bf40707d775c21900502c6324`** (`integration/fp3-gateway`). Later commits change only this folder's documents and pictures.
+**Tested code: commit `699900170b754ffcd172631d36b9fa2b49f03082`** (`integration/fp3-gateway`). Later commits change only this folder's documents and pictures.
 Labels: HOST, SIMULATION, SYNTHETIC. **No HARDWARE: nothing ran on a radio, an SDR or a Raspberry Pi, no RF was sent, and no real Telegram message.** The IMBE codec was replaced by a labelled
 stand-in; its frames are random bits, not speech.
 
@@ -10,21 +10,21 @@ stand-in; its frames are random bits, not speech.
 
 | Tree | Tests |
 |---|---|
-| A. this branch | **3,628 passed, 0 failed**, 366 skipped |
-| B. this branch merged with the firmware branch `integration/fp3-full-duplex-features` @ `ceab1bd`, in a separate folder, not pushed | **3,647 passed, 0 failed**, 369 skipped |
+| A. this branch | **3,689 passed, 0 failed**, 366 skipped |
+| B. this branch merged with the firmware branch `integration/fp3-full-duplex-features` @ `0716e5f` (host contract revision 4), in a separate folder, not pushed | **3,677 passed, 0 failed**, 407 skipped |
 
 Every pytest process printed where `m17link_vgw` and `m17link_hd` were imported from; all came from the tree under test. `tests/unit/test_hddata_pin.py` checks the same, and that the library is
 the pinned one. The contract tests (`test_hd_host_contract.py`), which were skipped before, **ran and passed in both**. The merge had no conflicts.
 
 | Suite | A | Skipped, and why |
 |---|---|---|
-| Gateway unit | 560 passed | – |
-| Gateway integration, 40 files | 376 passed | 11: the firmware's own C code needs the RadioFoundry tree, which this session may not fetch. 1: covered by another test |
-| Browser, desktop and phone, Hebrew and English | 50 passed, and the HD DATA and live-audio runs | – |
+| Gateway unit | 568 passed | – |
+| Gateway integration, 41 files | 426 passed | 11: the firmware's own C code needs the RadioFoundry tree, which this session may not fetch. 1: covered by another test |
+| Browser, desktop and phone, Hebrew and English | 51 passed, and the HD DATA and live-audio runs | – |
 | `tests/gateway` | 105 passed | – |
-| SDR: `sdr/tests`, `tests/sdr` | 424 + 165 passed | 5 were run separately and passed (Matplotlib; the real gateway folder). 1: Windows |
-| HD DATA | 308 passed | 2: an IMBE library |
-| SDK | 550 passed | 3 were run separately with `python-bidi` and passed |
+| SDR: `sdr/tests`, `tests/sdr` | 424 + 165 passed | 5: Matplotlib, or the real gateway folder; they passed separately on `a7d1d22`. 1: Windows |
+| HD DATA | 311 passed | 2: an IMBE library |
+| SDK | 550 passed | 3: `python-bidi`; they passed separately on `a7d1d22` |
 | Studio and host integration | 168 passed | 3: the reference Codec 2 build |
 | System scenarios; Station Map; Home Station | 50; 175; 145 passed | – |
 | Voice/data, storage, device diagnostics | 161; 40; 83 passed | 2: one obsolete, one optional codec build |
@@ -35,11 +35,25 @@ the pinned one. The contract tests (`test_hd_host_contract.py`), which were skip
 | Installer for a whole system (`test-dry-run.sh`) | passed | systemd itself |
 | Frontend | type check and build pass | – |
 
-GitHub's `gateway-ci` and `hddata` passed on `a7d1d22`.
+CI on GitHub: `system-integration` failed on `d14b546` and was right: the idle status question had been made twice as frequent. The code was corrected in `6999001`
+(8 s instead of 5 s; the test is unchanged). `windows-msvc` and `messenger-ui` are red here and fixed on the firmware branch (CI-01, CI-02 of the review).
+
+## Stopping the radio (GW-13)
+
+| What | Where | Result |
+|---|---|---|
+| The old behaviour: the gate closes, the packet in the radio is still sent, the radio stays armed | `test_what_the_gateway_did_before_the_gate_alone_stops_nothing` in `test_radio_stop.py` | shown |
+| Queued M17 packets, Codec 2 streams, HD DATA bursts, HD LIVE calls, shutdown, reconnect, cancel, no answer, refused, lost cable, lapsed arming | `gateway/tests/integration/test_radio_stop.py`, 48 tests | passed |
+| "Confirmed" on the page only when the radio confirmed it | browser test "radio: a stop is called confirmed only…" | passed |
+| INT-01, INT-03, FW-09: who answers HD DATA; the packet's real end; everything sent follows a status request | the same file | passed |
+| INT-02 (a call cut into pieces), FW-05 (a position not from GNSS) | `gateway/tests/unit/test_qa_int02_fw05.py`, 8 tests | passed |
+
+The reviewer's own combined tests (`tests/combined` @ `dadb58a`, the Gateway on the real radio code) need RadioFoundry and **were not run in this session**. The firmware session ran them with
+`005bcd9`, contract revision 4 and two lines that are in this branch since `af5a325`, and reported every case of GW-13, FW-09, INT-01, INT-02 and INT-03 as fixed. They should be repeated on the final commit.
 
 ## The independent review
 
-Its own tests were run on `a7d1d22`. A repaired finding shows there as an unexpected pass: GW-01 to GW-10, GW-12, HD-02 and CT-02 are repaired. APL-01 has its own test in `tests/sdk`.
+Its Gateway and HD DATA tests (review commit `dadb58a`) were run on `6999001`: **84 passed, 0 failed**, 10 skipped (older branches that were not set up); 14 expected failures, all of them on FP2.1, the old base. Earlier, on `a7d1d22`: GW-01 to GW-10, GW-12, HD-02 and CT-02 are repaired. APL-01 has its own test in `tests/sdk`.
 Three tests needed a change in a copy, and the original files are untouched:
 
 | Test | Why |
@@ -77,7 +91,7 @@ The table from scenario to test is in `gateway/tests/integration/test_fp3_scenar
 
 ## Reproducible release
 
-`make-release.sh` ran twice from `a7d1d22`. The archives are identical: `b34164f9fd540fe32aac0ff950f2d01909901e8fb522aaa0c62aa9f6da1fe731`. They contain no codec library and are not published.
+`make-release.sh` ran twice from `6999001`. The archives are identical. They contain no codec library and are not published.
 
 ## Again
 

@@ -30,7 +30,7 @@ Branch `integration/fp3-gateway`, from `integration/fp3-hd-lab` @ `36e44c3a6802c
 
 ## Hand-off
 
-- **Done** (HOST, SIMULATION, SYNTHETIC): see the matrix. **Contracts changed:** none. New endpoints and settings only; earlier configurations load, database schema stays 7.
+- **Done** (HOST, SIMULATION, SYNTHETIC): see the matrix. **Contracts changed:** none by this branch; it follows host contract revision 4 of the firmware (`0716e5f`), and still works with older firmware, which cannot take a packet back ([RADIO_STOP.md](RADIO_STOP.md)). New endpoints and settings only; earlier configurations load, database schema stays 7.
 - **Not done or blocked:** [KNOWN_ISSUES.md](KNOWN_ISSUES.md), B1 to B9. The firmware image `m17link-fp3-full` exists in simulation only.
 - **Outside the owned folders:** `host/sdk/python/m17link/transport.py` and `apl.py` with a test ([for their owner to review](KNOWN_ISSUES.md)); a line in `tests/tools/test_systemd_units.py`; copied unchanged from the firmware branch (`11aa03f`): `hddata/m17link_hd`, its tests and the contract pages.
 - **Needed before anything is called validated:** stages A to F on the real equipment.
