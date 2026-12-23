@@ -4,16 +4,19 @@
 import { Fragment, useState } from 'react';
 import { api } from '../api/client';
 import { live, useEvents, useLive, useResource, useTick } from '../api/live';
-import type { Radio as R } from '../api/types';
+import type { Radio as R, RadioStop, TxGate } from '../api/types';
 import { usePrefs } from '../lib/prefs';
-import { ActionButton, Card, Chip, Confirm, Dot, Empty, ErrorNote, Ltr, PageHeader, SimBadge, Stat, Toggle, useAction } from '../components/ui';
+import { ActionButton, Card, Chip, Confirm, Dot, Empty, ErrorNote, Ltr, PageHeader, SimBadge, Stat, Toggle, useAction, useToast } from '../components/ui';
 import { radioTone, txView } from '../components/StatusBar';
 import { Sparkline } from '../components/charts';
 import { Icon } from '../components/Icon';
 import { AutonomyCard } from '../components/Autonomy';
 import { ChannelActivityCard, TimingCard } from '../components/RadioDiagnostics';
+import { ReceiversCard } from '../components/Receivers';
+import { ProtocolsCard } from '../components/Protocols';
 import { Dm32Card } from '../components/Dm32Card';
 import { fmtAgo, fmtClock, fmtDbm, fmtFreq, fmtTime, fmtDb, cls } from '../lib/format';
+import { stopText } from '../lib/radioStop';
 import type { Key } from '../i18n/en';
 
 interface Rx { at: number; kind: string; src: string; rssi: number | null; snr: number | null }
@@ -26,6 +29,7 @@ export default function Radio() {
   const [rx, setRx] = useState<Rx[]>([]);
   const [confirmArm, setConfirmArm] = useState(false);
   const run = useAction();
+  const toast = useToast();
   useEvents(['radio.rx'], (e) => setRx((x) => [...x.slice(-59), { at: e.ts, kind: e.data?.kind, src: e.data?.src,
     rssi: e.data?.signal?.rssi_dbm ?? null, snr: e.data?.signal?.snr_db ?? null }]));
   const d = r.data;
@@ -33,6 +37,13 @@ export default function Radio() {
   const tx = txView(lv.status, lv.statusAt);
   const gate = lv.status?.radio.tx ?? d?.gate;
   const after = () => { r.reload(); live.refreshStatus(); };
+  // "disarmed" for the Gateway's own gate; about the radio only what the radio said
+  const stopRadio = async (path: string, ok: Key) => {
+    const g = await run(() => api.post<TxGate & { radio_stop?: RadioStop | null }>(path));
+    if (g) toast(!g.radio_stop || g.radio_stop.state === 'confirmed' ? 'ok' : 'bad', g.radio_stop ? `${t(ok)}. ${stopText(t, g.radio_stop)}` : t(ok));
+    after();
+  };
+  const stop = lv.status?.radio.stop ?? d?.stop;
   const stateKey = `rstate.${d?.health.state}` as Key;
 
   return (
@@ -67,7 +78,8 @@ export default function Radio() {
               <div className="mb-2 flex items-center gap-2 text-[15px] font-semibold"><Dot tone={radioTone(d.health.state)} />{t(stateKey) === stateKey ? d.health.state : t(stateKey)}</div>
               <dl className="kv">
                 <dt>{t('radio.since')}</dt><dd>{fmtTime(d.health.since, locale)} <span className="text-faint">({fmtAgo(d.health.since, t)})</span></dd>
-                <dt>{t('radio.frequency')}</dt><dd><Ltr className="font-mono">{fmtFreq(d.health.config?.frequency_hz ?? d.frequency_hz)}</Ltr></dd>
+                <dt>{t('radio.frequency')}</dt><dd><Ltr className="font-mono">{fmtFreq(d.health.config?.frequency_hz ?? d.frequency_hz)}</Ltr>
+                  {d.configured_backend === 'dm32' && <span className="block text-xs text-faint" data-testid="freq-from-config">{t('radio.freqConfig')}</span>}</dd>
                 {d.can != null && <><dt>CAN</dt><dd><Ltr>{d.can}</Ltr></dd></>}
                 {cap('channel_occupancy') && <><dt>{t('radio.channel')}</dt><dd data-cap="channel_occupancy">{d.health.channel_busy == null ? '—' : d.health.channel_busy ? <Chip tone="warn">{t('radio.busy')}</Chip> : <Chip tone="ok">{t('radio.clear')}</Chip>}</dd></>}
                 <dt>{t('radio.lastError')}</dt><dd className={d.health.last_error ? 'text-bad' : 'text-faint'}><bdi>{d.health.last_error || t('c.none')}</bdi></dd>
@@ -92,13 +104,15 @@ export default function Radio() {
               {cap('rx_only') ? <p className="mt-3 text-xs text-warn" data-testid="radio-rx-only">{t('rxo.banner')}</p> : (<>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {gate?.armed ? (
-                  <ActionButton className="btn-sm" onClick={() => run(() => api.post('/radio/disarm').then(after), 'radio.disarmed')} data-testid="disarm">{t('radio.disarm')}</ActionButton>
+                  <ActionButton className="btn-sm" onClick={() => stopRadio('/radio/disarm', 'radio.disarmed')} data-testid="disarm">{t('radio.disarm')}</ActionButton>
                 ) : (
                   <ActionButton className="btn-sm btn-warn" onClick={() => setConfirmArm(true)} data-testid="arm">{t('radio.arm')}</ActionButton>
                 )}
                 <Toggle checked={!!gate?.inhibited} label={t('radio.inhibit')} disabled={false}
-                  onChange={(on) => run(() => api.post(`/radio/inhibit?on=${on}`).then(after), on ? 'radio.inhibited' : 'radio.uninhibited')} id="inhibit" />
+                  onChange={(on) => on ? stopRadio('/radio/inhibit?on=true', 'radio.inhibited') : run(() => api.post(`/radio/inhibit?on=${on}`).then(after), 'radio.uninhibited')} id="inhibit" />
               </div>
+              {stop && (stop.state !== 'confirmed' || (stop.reason !== 'connected' && !gate?.armed)) && <p className={cls('mt-2 text-[12px]', stop.state === 'confirmed' ? 'text-muted' : 'font-medium text-bad')} role="status"
+                data-testid="radio-stop" data-state={stop.state}>{stopText(t, stop)}{stop.ended_at && <span className="text-faint"> ({fmtAgo(stop.ended_at, t)})</span>}</p>}
               <p className="mt-2 text-[11px] text-faint">{t('radio.inhibitNote')}{cap('tx_inhibit') ? '' : ` ${t('radio.noDeviceInhibit')}`}</p>
               </>)}
             </Card>
@@ -108,6 +122,7 @@ export default function Radio() {
 
           <div className="grid gap-3 lg:grid-cols-2">
             <Dm32Card />
+            <ReceiversCard />
             <ChannelActivityCard d={d} />
             <TimingCard d={d} />
           </div>
@@ -141,6 +156,8 @@ export default function Radio() {
             </Card>
           </div>
 
+          <ProtocolsCard />
+
           <Card title={t('radio.scheduler')} bodyClass="space-y-3">
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
               {Object.entries(d.scheduler.stats).map(([k, v]) => <Stat key={k} label={<Ltr>{k}</Ltr>} value={typeof v === 'number' && !Number.isInteger(v) ? v.toFixed(1) : v} />)}
@@ -166,7 +183,7 @@ export default function Radio() {
         onCancel={() => setConfirmArm(false)}
         onConfirm={() => { setConfirmArm(false); run(() => api.post('/radio/arm').then(after), 'radio.armed'); }}
         body={<>
-          {d?.physical ? <p className="rounded border border-bad/50 bg-bad/10 p-2 font-semibold text-bad" data-testid="arm-physical-warning">{t('radio.armPhysical')}</p>
+          {d?.physical ? <p className="rounded border border-bad/50 bg-bad/10 p-2 font-semibold text-bad" data-testid="arm-physical-warning">{t(d.configured_backend === 'dm32' ? 'radio.armDm32' : 'radio.armPhysical')}</p>
             : <p className="rounded border border-sim/50 bg-sim/10 p-2 text-sim">{t('radio.armSim')}</p>}
           <p>{t('radio.armBody', { m: Math.round(((lv.status?.radio.tx.arm_remaining_s ?? 0) || 600) / 60) })}</p>
         </>} />

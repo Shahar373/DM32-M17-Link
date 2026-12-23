@@ -17,7 +17,7 @@ Rules (docs/rc2-3/PHASE_C3.md, "Receive rules"):
 * each sender is its own identity; only the configured field station feeds the field card and its alerts;
 * D1 fix time: the fix age is measured when the packet is BUILT. The transmission delay is unknown, so the Gateway
   keeps only an upper bound: ``fix_time <= rx_time - age`` (``fix_time_kind = d1_upper_bound``); "62" means 62 s
-  or older and the bound is still ``rx_time - 62``; an unknown age gives no fix time at all;
+  or older: the bound is still ``rx_time - 62``, but how much older is not known (``d1_older``), so it is never "valid"; an unknown age gives no fix time at all;
 * DT1 remote RSSI is the field radio's measurement of a station identified by a 16-bit tag. It is a measurement of
   THIS Gateway only when the tag equals ``crc_hqx(own address)``; any other tag is kept as "other or unknown". The
   tag is NOT authentication and can collide (1 in 65536 for an arbitrary station);
@@ -155,6 +155,8 @@ class Rc23Receiver:
             # the level measured with this packet belongs to this station (C4B: the return DT1 reports it back)
             self.gw.stations.touch(src, kind="telemetry", battery_pct=p.report.battery_pct, simulated=f.simulated,
                                    **f.signal.station(), at=f.rx_time)
+            if self.gw.telegram:
+                self.gw.telegram.forward_telemetry(src, json.loads(row["fields"]), f.simulated, f.path or path_of(f))
         if src == self.field:
             self._observe(src, p, row)
         self.gw.bus.publish("telemetry.rc23", {"accepted": True, "src": src, "kind": p.kind, "id": rid,
@@ -201,10 +203,10 @@ class Rc23Receiver:
             loc = {"fix_valid": False}
         else:
             loc = {"lat": r.lat, "lon": r.lon, "alt_m": r.alt_m, "speed_mps": r.speed_mps,
-                   "course_deg": r.course_deg, "accuracy_m": r.acc_max_m, "fix_valid": True,
+                   "course_deg": r.course_deg, "accuracy_m": r.acc_max_m, "fix_valid": r.fix_valid,
                    "fix_time": row["fix_time_latest"]}
             if row["fix_time_latest"] is not None:
-                extra["fix_time_kind"] = "d1_upper_bound"
+                extra["fix_time_kind"] = "d1_older" if r.age_older else "d1_upper_bound"
         loc["protocol"] = PROTO[p.kind]
         lf = RxFrame("location", src, f.dst, location=loc, vd_id=p.vd_id, signal=f.signal, rx_time=f.rx_time,
                      simulated=f.simulated, raw_id=f.raw_id)
@@ -222,7 +224,7 @@ class Rc23Receiver:
         elif p.kind == rc23rx.D1 and r.fix == locv2d.FIX_NONE:
             rec = make(src, row["rx_time"], fix_valid=False, protocol=PROTO[p.kind])
         else:
-            rec = make(src, row["rx_time"], latitude=r.lat, longitude=r.lon, fix_valid=True, protocol=PROTO[p.kind])
+            rec = make(src, row["rx_time"], latitude=r.lat, longitude=r.lon, fix_valid=p.kind == rc23rx.V1 or r.fix_valid, protocol=PROTO[p.kind])
         gp = self.gw.location.gateway_position
         if gp and self.alerts.config.distance_pair:
             self.alerts._latest[self.own] = make(self.own, row["rx_time"], latitude=gp[0], longitude=gp[1],

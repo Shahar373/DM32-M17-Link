@@ -14,7 +14,8 @@ HARDENING = ["NoNewPrivileges=yes", "ProtectSystem=strict", "ProtectHome=yes", "
 # Units for a user's own systemd manager (~/.config/systemd/user). Such a unit already runs as the operator and must not
 # name a User=; the manager cannot apply the mount sandbox of HARDENING. It is listed here by hand: any other unit is a
 # system unit and has to name an unprivileged service user.
-USER_UNITS = {"gateway/deployment/systemd/m17link-dm32.service", "gateway/deployment/systemd/m17link-rsp1b-rx.service"}
+USER_UNITS = {"gateway/deployment/systemd/m17link-dm32.service", "gateway/deployment/systemd/m17link-rsp1b-rx.service",
+              "gateway/deployment/oldsdr/m17link-gateway@.service"}
 
 
 def rel(path):

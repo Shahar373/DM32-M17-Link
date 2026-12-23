@@ -70,10 +70,11 @@ export default function Telegram() {
           <Card title={t('tg.routes')} bodyClass="px-0 pb-1">
             {d.config.routes.length === 0 ? <Empty>{t('tg.noRoutes')}</Empty> : (
               <div className="overflow-x-auto"><table className="tbl">
-                <thead><tr><th>{t('tg.chat')}</th><th>{t('st.callsign')}</th><th>{t('tg.fwdText')}</th><th>{t('tg.fwdVoice')}</th><th>{t('tg.fwdLoc')}</th><th>{t('tg.alsoStations')}</th></tr></thead>
+                <thead><tr><th>{t('tg.chat')}</th><th>{t('st.callsign')}</th><th>{t('tg.fwdText')}</th><th>{t('tg.fwdVoice')}</th><th>{t('tg.fwdLoc')}</th><th>{t('tg.fwdFiles')}</th><th>{t('tg.fwdTele')}</th><th>{t('tg.mayWrite')}</th><th>{t('tg.alsoStations')}</th></tr></thead>
                 <tbody>{d.config.routes.map((r, i) => (
                   <tr key={i}><td><Ltr className="font-mono">{r.chat_id}</Ltr></td><td><Ltr className="font-mono">{r.station}</Ltr></td>
-                    <td>{yes(r.forward_text, t)}</td><td>{yes(r.forward_voice, t)}</td><td>{yes(r.forward_location, t)}</td>
+                    <td>{yes(r.forward_text, t)}</td><td>{yes(r.forward_voice, t)}</td><td>{yes(r.forward_location, t)}</td><td>{yes(!!r.forward_files, t)}</td><td>{yes(!!r.forward_telemetry, t)}</td>
+                    <td>{r.send_stations?.length ? <Ltr className="font-mono">{r.send_stations.join(', ')}</Ltr> : t('c.all')}</td>
                     <td><Ltr className="font-mono">{r.stations.join(', ') || '—'}</Ltr></td></tr>
                 ))}</tbody>
               </table></div>

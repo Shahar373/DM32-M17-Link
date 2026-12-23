@@ -43,11 +43,14 @@ class SerialTransport(Transport):
         except ImportError as e:  # pragma: no cover - depends on the environment
             raise TransportError("pyserial is not installed (pip install pyserial)") from e
         try:
-            self._s = serial.Serial(self.port, self.baudrate, timeout=0, write_timeout=self.write_timeout,
-                                    rtscts=False, dsrdtr=False)
-            # keep modem-control lines in a defined, inactive state
-            self._s.dtr = False
-            self._s.rts = False
+            # the modem-control lines are inactive before the port opens, not a moment after: on the DM32's cable they are next to the PTT line.
+            # (Linux itself may still raise them for an instant while it opens the port)
+            s = serial.Serial(None, self.baudrate, timeout=0, write_timeout=self.write_timeout, rtscts=False, dsrdtr=False)
+            s.dtr = False
+            s.rts = False
+            s.port = self.port
+            s.open()
+            self._s = s
         except Exception as e:
             raise TransportError(f"cannot open {self.port}: {e}") from e
         self.is_open = True

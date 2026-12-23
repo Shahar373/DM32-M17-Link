@@ -350,6 +350,33 @@ test('radio page shows only the controls whose capability is true', async () => 
   await close(p);
 });
 
+test('radio: a stop is called confirmed only when the radio confirmed it', async () => {
+  const at = Date.now() / 1000;
+  const base = { id: 3, kind: 'disarm', reason: 'disarmed', by: 'x', why: '', detail: '', asked_at: at, ended_at: null, after_s: null, attempts: 1, link_lost: false, packet: 'none', packet_until: null };
+  const cases = [
+    [{ state: 'unconfirmed', why: 'no_answer' }, 'NOT confirmed by the radio: it did not answer', 'הרדיו לא אישר: הוא לא ענה'],
+    [{ state: 'not_connected', why: 'not_connected', link_lost: true }, 'there is no connection to it', 'אין חיבור אליו'],
+    [{ state: 'pending', why: 'receiving' }, 'it is receiving', 'הוא באמצע קליטה'],
+    [{ state: 'confirmed', ended_at: at }, 'The radio confirmed that it is disarmed.', 'הרדיו אישר שהוא לא דרוך.'],
+    [{ state: 'confirmed', ended_at: at, packet: 'may_still_go', packet_until: at + 60 }, 'may still be transmitted', 'ייתכן שהיא עוד תשודר'],
+  ];
+  for (const [i, lang] of ['en', 'he'].entries()) {
+    for (const [over, ...words] of cases) {
+      const p = await page({ lang });
+      const stop = { ...base, ...over };
+      await p.route('**/api/v1/radio', async (route) => { const r = await route.fetch(); const j = await r.json(); await route.fulfill({ response: r, json: { ...j, stop, gate: { ...j.gate, armed: false } } }); });
+      await p.route('**/api/v1/status', async (route) => { const r = await route.fetch(); const j = await r.json(); j.radio.stop = stop; j.radio.tx.armed = false; await route.fulfill({ response: r, json: j }); });
+      await p.goto(BASE + '/radio');
+      const box = p.getByTestId('radio-stop');
+      await box.waitFor();
+      const text = await box.innerText();
+      assert(text.includes(words[i]), `${lang} ${over.state}: ${text}`);
+      assert((over.state === 'confirmed') === !/NOT confirmed|לא אישר/.test(text), `${lang}: ${text}`);
+      await close(p);
+    }
+  }
+});
+
 test('stations: permission toggle PATCHes and persists', async () => {
   const p = await page();
   await p.goto(BASE + '/stations');
@@ -1175,10 +1202,15 @@ test('control center, receive-only backend (synthetic source): says RX only, off
 
 // ---------------------------------------------------------------------------------------------------------------
 const only = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
+// SHARD=i/n runs one of n parts that together are the whole suite. Tests on the shared backend keep their order in part 1;
+// the others start a backend of their own and are dealt out to the remaining parts
+const [part, parts] = (process.env.SHARD ?? '1/1').split('/').map(Number);
+let dealt = 0;
+const mine = tests.filter((t) => parts === 1 || (/\bBASE\b/.test(t.fn.toString()) ? 1 : 2 + dealt++ % (parts - 1)) === part);
 browser = await chromium.launch();
 let pass = 0, fail = 0;
 const started = Date.now();
-for (const t of tests) {
+for (const t of mine) {
   if (only && !only.test(t.name)) continue;
   const t0 = Date.now();
   try {

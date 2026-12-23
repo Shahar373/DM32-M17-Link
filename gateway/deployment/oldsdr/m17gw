@@ -1,0 +1,639 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""M17Link gateway on the Raspberry Pi "oldsdr": check, install beside the running version, switch, roll back. Standard library only, no root.
+
+  m17gw preflight [--profile P]      read only: what is here and what is missing. Opens no radio, sends nothing
+  m17gw build [--out DIR]            make a release archive from this checkout (needs Node 20 once, for the web pages)
+  m17gw install RELEASE.tar.gz       unpack it beside the others, build the native library, test it. Changes nothing that runs
+  m17gw config PROFILE               write an example configuration, only where none exists
+  m17gw activate NAME [--profile P]  back up, then make NAME the release that the service starts. --start also switches the service over
+  m17gw rollback [--start]           back to what ran before, the original service included. --database also restores its backup,
+                                     --config the configuration of that moment
+  m17gw status | health | logs | backup | serial
+  m17gw sdr release | reclaim        free the RSP1B for another program, and take it back
+
+Everything lives in ~/m17link. The existing service m17link-rsp1b-rx.service, its program, configuration, database, recordings,
+Telegram files and Tailscale are never edited. Profiles: rsp1b, dm32, dual, sim -> ~/m17link/PROFILE-gateway.toml."""
+from __future__ import annotations
+
+import argparse
+import datetime
+import glob
+import hashlib
+import json
+import os
+import platform
+import re
+import shlex
+import shutil
+import sqlite3
+import stat
+import subprocess
+import sys
+import tarfile
+import time
+import tomllib
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+HOME = Path(os.environ.get("HOME", "~")).expanduser()
+BASE = HOME / "m17link"                  # the systemd unit names the same folder
+UNITS = HOME / ".config/systemd/user"
+RELEASES, CURRENT, STATE, BACKUPS = BASE / "releases", BASE / "gateway-current", BASE / "gateway-state.json", BASE / "backups"
+PROFILES = {"rsp1b": "oldsdr-rsp1b-rx", "dm32": "oldsdr-dm32-gateway", "dual": "oldsdr-dual-monitor", "sim": "oldsdr-simulator"}
+OLD_UNITS = ("m17link-rsp1b-rx.service", "m17link-dm32.service")
+FAILED = 0
+
+
+def out(level: str, text: str) -> None:
+    global FAILED
+    FAILED += level == "FAIL"
+    print(f"{level:4}  {text}", flush=True)
+
+
+def die(text: str) -> None:
+    print(f"STOP  {text}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def run(*a, timeout=30, **k) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run([str(x) for x in a], capture_output=True, text=True, timeout=timeout, **k)
+    except (OSError, subprocess.SubprocessError) as e:
+        return subprocess.CompletedProcess(a, 127, "", str(e))
+
+
+def sd(*a, timeout=60):
+    return run("systemctl", "--user", *a, timeout=timeout)
+
+
+def config_of(profile: str) -> Path:
+    return BASE / f"{profile}-gateway.toml"
+
+
+def unit_of(profile: str) -> str:
+    return f"m17link-gateway@{profile}.service"
+
+
+def state() -> dict:
+    try:
+        return json.loads(STATE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(**k) -> None:
+    d = state() | k
+    tmp = STATE.with_suffix(".new")
+    tmp.write_text(json.dumps(d, indent=1))
+    tmp.replace(STATE)
+
+
+def read_config(p: Path) -> dict:
+    try:
+        with open(p, "rb") as f:
+            return tomllib.load(f)
+    except OSError as e:
+        die(f"{p}: {e.strerror}")
+    except tomllib.TOMLDecodeError as e:
+        die(f"{p} is not valid TOML: {e}")
+
+
+def data_dir(cfg: dict) -> Path:
+    return Path(os.path.expanduser(cfg.get("gateway", {}).get("data_dir", "")))
+
+
+def port_of(cfg: dict) -> int:
+    return int(cfg.get("server", {}).get("port", 8480))
+
+
+def active_units() -> list[str]:
+    return [u for u in (*OLD_UNITS, *(unit_of(p) for p in PROFILES)) if sd("is-active", u).stdout.strip() in ("active", "activating")]
+
+
+# ---- what is here ----
+def serial_ports() -> list[dict]:
+    """Serial adapters by their fixed name. Nothing is opened: opening can move the line that keys the radio."""
+    r = []
+    for p in sorted(glob.glob(os.environ.get("M17GW_SERIAL_GLOB", "/dev/serial/by-id/*"))):
+        real = os.path.realpath(p)
+        info = run("udevadm", "info", "-q", "property", "-n", real).stdout if shutil.which("udevadm") else ""
+        usb = dict(x.split("=", 1) for x in info.splitlines() if "=" in x)
+        ident = f"{usb.get('ID_VENDOR_ID', '')}:{usb.get('ID_MODEL_ID', '')}"
+        r.append({"path": p, "device": real, "usb": ident if len(ident) > 1 else "", "ch340": ident == "1a86:7523" or "1a86" in p.lower() or "ch340" in p.lower(),
+                  "access": os.access(p, os.R_OK | os.W_OK)})
+    return r
+
+
+def serial() -> None:
+    ports = serial_ports()
+    if not ports:
+        out("WARN", "no serial adapter found (is the cable plugged in, and the radio's side connected?)")
+    for p in ports:
+        out("OK" if p["access"] else "WARN", f"{p['path']} -> {p['device']} {p['usb']}{'  (CH340: the kind the DM32 cable uses)' if p['ch340'] else ''}"
+            f"{'' if p['access'] else '  no permission: sudo usermod -aG dialout $USER, then log in again'}")
+    if len([p for p in ports if p["ch340"]]) == 1:
+        print(f'\n[radio.dm32]\nport = "{next(p["path"] for p in ports if p["ch340"])}"')
+    elif ports:
+        print("\nMore than one or no CH340: unplug the radio cable, run this again, and use the name that disappeared.")
+
+
+def db_check(path: Path) -> str:
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
+    try:
+        ok = con.execute("PRAGMA quick_check").fetchone()[0]
+        n = con.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
+        v = con.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+        return f"{ok}, {n} messages, schema {v[0] if v else '?'}"
+    finally:
+        con.close()
+
+
+def health(port: int, wait: float = 0) -> dict | None:
+    end = time.monotonic() + wait
+    while True:
+        try:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://127.0.0.1:{port}/api/v1/health", timeout=3) as r:
+                d = json.load(r)
+                if d.get("ok"):
+                    return d
+        except (OSError, ValueError):
+            pass
+        if time.monotonic() >= end:
+            return None
+        time.sleep(.5)
+
+
+def private(p: Path, what: str) -> None:
+    try:
+        mode = stat.S_IMODE(p.stat().st_mode)
+    except OSError:
+        out("FAIL", f"{what}: {p} is missing")
+        return
+    out("OK" if not mode & 0o077 else "WARN", f"{what}: {p} is there" + ("" if not mode & 0o077 else f", but others can read it: chmod 600 {p}"))
+
+
+def preflight(profile: str | None) -> None:
+    print("Read only. No radio, SDR or Telegram is contacted.\n")
+    v = sys.version_info
+    out("OK" if v >= (3, 11) else "FAIL", f"Python {platform.python_version()} on {platform.machine()}")
+    osr = {k: x.strip('"') for k, _, x in (ln.strip().partition("=") for ln in open("/etc/os-release"))} if os.path.exists("/etc/os-release") else {}
+    out("OK", osr.get("PRETTY_NAME", "unknown system"))
+    for exe, pkg, need in (("cmake", "cmake", 1), ("cc", "build-essential", 1), ("ffmpeg", "ffmpeg", 0), ("node", "nodejs", 0)):
+        here = shutil.which(exe)
+        why = {"ffmpeg": "Telegram voice and browser recordings", "node": "only to build a release here"}.get(exe, "")
+        out("OK" if here else "FAIL" if need else "WARN", f"{exe}{'' if here else f' is missing: sudo apt install {pkg}'}{f' ({why})' if why and not here else ''}")
+    out("OK" if run(sys.executable, "-c", "import venv, ensurepip").returncode == 0 else "FAIL", "Python venv (python3-venv)")
+    import ctypes.util
+    for lib, pkg, why in (("codec2", "libcodec2-1.2", "M17 voice"), ("opus", "libopus0", "HD DATA voice (Opus)")):
+        f = ctypes.util.find_library(lib)
+        out("OK" if f else "WARN", f"{lib}: {f or f'missing: sudo apt install {pkg} (needed for {why})'}")
+    mbe = os.environ.get("M17LINK_HD_MBE") or next((x.split("=", 1)[1] for x in read_env() if x.startswith("M17LINK_HD_MBE=")), "")
+    out("OK" if mbe and os.path.exists(mbe) else "WARN", f"IMBE library: {mbe}" if mbe else "IMBE library: none. HD LIVE calls are kept but cannot be played (docs/fp3-gateway/INSTALL_HE.md, section 8)")
+    soapy = run(sys.executable, "-c", "import SoapySDR; print(SoapySDR.getAPIVersion())")
+    out("OK" if soapy.returncode == 0 else "WARN", f"SoapySDR for this Python: {soapy.stdout.strip() or 'missing: needed for the RSP1B (python3-soapysdr)'}")
+    free = shutil.disk_usage(BASE if BASE.exists() else HOME).free / 1e9
+    out("OK" if free > 2 else "WARN" if free > .7 else "FAIL", f"{free:.1f} GB free")
+    try:
+        mem = int(re.search(r"MemAvailable:\s+(\d+)", open("/proc/meminfo").read())[1]) / 1e6
+        out("OK" if mem > .7 else "WARN", f"{mem:.1f} GB memory available")
+        temp = int(open("/sys/class/thermal/thermal_zone0/temp").read()) / 1000
+        out("OK" if temp < 75 else "WARN", f"{temp:.0f} °C")
+    except (OSError, TypeError, ValueError):
+        pass
+    if shutil.which("vcgencmd"):
+        t = run("vcgencmd", "get_throttled").stdout.strip()
+        out("OK" if t.endswith("=0x0") else "WARN", f"power and throttling: {t}{'' if t.endswith('=0x0') else ' (use the 27 W supply; the SDR and the radio cable need steady power)'}")
+    if shutil.which("lsusb"):
+        usb = run("lsusb").stdout
+        out("OK" if "1df7:" in usb else "WARN", "RSP1B on USB" + ("" if "1df7:" in usb else ": not seen"))
+    for p in serial_ports():
+        out("OK" if p["access"] else "WARN", f"serial: {p['path']}{' (CH340)' if p['ch340'] else ''}{'' if p['access'] else ': no permission'}")
+    out("OK", f"Tailscale is {'installed' if shutil.which('tailscale') else 'not installed'}. This tool never changes it")
+    if sd("show-environment").returncode:
+        out("WARN", "systemd user services do not answer (log in as the normal user, not with sudo)")
+    linger = HOME.name and os.path.exists(f"/var/lib/systemd/linger/{HOME.name}")
+    out("OK" if linger else "WARN", "the service survives a logout" if linger else "the service stops at logout: sudo loginctl enable-linger $USER")
+    run_now = active_units()
+    out("OK", f"running now: {', '.join(run_now) or 'no gateway'}")
+    print()
+    chosen = [profile] if profile else [p for p in PROFILES if config_of(p).exists()]
+    if not chosen:
+        out("WARN", f"no configuration in {BASE} yet: m17gw config dual")
+    for p in chosen:
+        check_profile(p, run_now)
+
+
+def check_profile(p: str, run_now: list[str]) -> None:
+    f = config_of(p)
+    if not f.exists():
+        out("FAIL", f"{f} does not exist: m17gw config {p}")
+        return
+    print(f"-- {f}")
+    cfg = read_config(f)
+    left = [n for n, ln in enumerate(f.read_text().splitlines(), 1) if re.search(r'=\s*"[^"]*EDIT', ln)]
+    if left:
+        out("FAIL", f"line {', '.join(map(str, left))}: still says EDIT")
+    r = cfg.get("radio", {})
+    out("WARN" if r.get("tx_enabled") else "OK", "radio.tx_enabled = true: an administrator can allow transmitting" if r.get("tx_enabled") else "transmitting is off")
+    host = cfg.get("server", {}).get("host", "127.0.0.1")
+    out("OK" if host in ("127.0.0.1", "::1", "localhost") else "FAIL", f"web page on {host}:{port_of(cfg)}" + ("" if host.startswith(("127.", "::1", "local")) else ": must be 127.0.0.1"))
+    d = data_dir(cfg)
+    db = d / "gateway.sqlite3"
+    if db.exists():
+        try:
+            c = db_check(db)
+            out("OK" if c.startswith("ok") else "FAIL", f"database {db}: {c}")
+        except sqlite3.Error as e:
+            out("FAIL", f"database {db}: {e}")
+    else:
+        out("WARN", f"no database in {d}. If the running gateway has history, data_dir points to the wrong place")
+    for s, what in (("hddata", "HD DATA"), ("hdlive", "HD LIVE")):
+        if cfg.get(s, {}).get("real_transmit"):
+            out("WARN", f"{s}.real_transmit = true: {what} may be sent through a real radio, once it is armed here and on the radio")
+    t = cfg.get("telegram", {})
+    if t.get("enabled") and t.get("mode") == "live":
+        private(Path(os.path.expanduser(t.get("token_file", ""))), "Telegram token")
+        for x in t.get("routes", []):
+            if x.get("chat_id_file"):
+                private(Path(os.path.expanduser(x["chat_id_file"])), "Telegram chat")
+    if r.get("backend") == "dm32":
+        port = r.get("dm32", {}).get("port", "")
+        if "EDIT" not in port:
+            out("OK" if os.path.exists(port) else "FAIL", f"radio cable {port}" + ("" if os.path.exists(port) else ": not there"))
+    h = health(port_of(cfg))
+    if h and not run_now:
+        out("WARN", f"port {port_of(cfg)} already answers, from a gateway that no known service started")
+    if CURRENT.exists():
+        c = gw(CURRENT, "check-config", "--config", f)
+        out("OK" if c.returncode == 0 else "FAIL", "the installed release accepts it" if c.returncode == 0 else f"the installed release refuses it: {c.stderr.strip()[-400:]}")
+
+
+# ---- releases ----
+def read_env() -> list[str]:
+    try:
+        return [x.strip() for x in (BASE / "gateway.env").read_text().splitlines() if x.strip() and not x.startswith("#")]
+    except OSError:
+        return []
+
+
+def gw(rel: Path, *a, timeout=60):
+    env = os.environ | {"M17LINK_VGW_VENDOR": str(rel / "vendor"), "M17LINK_LIB": str(rel / "lib/libm17link.so")}
+    env.pop("PYTHONPATH", None)
+    return run(rel / "venv/bin/python", "-m", "m17link_vgw", *a, timeout=timeout, env=env)
+
+
+def build(dest: str | None) -> None:
+    script = HERE.parent / "raspberry-pi/make-release.sh"
+    r = subprocess.run(["sh", str(script), *(["--out", dest] if dest else [])])
+    raise SystemExit(r.returncode)
+
+
+def verify(root: Path) -> None:
+    listed = {}
+    for ln in (root / "SHA256SUMS").read_text().splitlines():
+        h, _, name = ln.partition("  ")
+        listed[name.removeprefix("./")] = h
+    have = {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()} - {"SHA256SUMS"}
+    if have != set(listed):
+        die(f"the archive is not complete or has extra files: {sorted(have ^ set(listed))[:5]}")
+    for name, h in listed.items():
+        if hashlib.sha256((root / name).read_bytes()).hexdigest() != h:
+            die(f"{name} was changed after the release was made")
+
+
+def install(archive: str) -> None:
+    a = Path(archive)
+    if not a.is_file():
+        die(f"{a} is not a file")
+    RELEASES.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(a) as t:
+        names = {m.name.split("/")[0] for m in t.getmembers()}
+        if len(names) != 1 or not re.fullmatch(r"m17link-vgw-[\w.-]+", name := next(iter(names))):
+            die("this is not a gateway release")
+        dest, tmp = RELEASES / name, RELEASES / f".{name}.part"
+        if dest.exists():
+            die(f"{name} is already installed. Next: m17gw activate {name}")
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir()
+        t.extractall(tmp, filter="data")
+    root = tmp / name
+    verify(root)
+    out("OK", "all files match the release's checksums")
+    root.rename(dest)                                     # the venv holds absolute paths, so it is made at the final place
+    shutil.rmtree(tmp)
+    try:
+        prepare(dest)
+    except SystemExit:
+        shutil.rmtree(dest, ignore_errors=True)
+        raise
+    out("OK", f"installed {name}. The running gateway was not touched")
+    print(f"\nNext: m17gw preflight, then m17gw activate {name} --profile rsp1b")
+
+
+def prepare(dest: Path) -> None:
+    def step(what, r):
+        if r.returncode:
+            die(f"{what}: {(r.stderr or r.stdout).strip()[-1500:]}")
+        out("OK", what)
+    # system packages stay visible: SoapySDR comes from the system, not from pip
+    step("Python environment", run(sys.executable, "-m", "venv", "--system-site-packages", dest / "venv", timeout=180))
+    pip = [dest / "venv/bin/python", "-m", "pip", "--disable-pip-version-check", "--quiet", "install"]
+    offline = ["--no-index", "--find-links", dest / "wheels"] if (dest / "wheels").is_dir() else []
+    step("Python packages", run(*pip, *offline, *(dest / "pkgs" / x for x in ("m17link-sdk", "m17link-station-map", "m17link-gateway", "m17link-vgw")), timeout=900))
+    b = dest / "build-native"
+    step("native library: configure", run("cmake", "-S", dest / "native", "-B", b, "-DCMAKE_BUILD_TYPE=Release", timeout=120))
+    step("native library: build", run("cmake", "--build", b, "--target", "m17link_core", "-j", "3", timeout=600))
+    lib = next(b.rglob("libm17link.so"), None) or die("libm17link.so was not built")
+    (dest / "lib").mkdir(exist_ok=True)
+    shutil.copy2(lib, dest / "lib/libm17link.so", follow_symlinks=True)
+    shutil.rmtree(b)
+    test = ("import m17link_vgw, m17link_sdr, m17link_hd, m17link_station_map; from m17link import core; assert core.lib is not None;"
+            "from m17link_vgw import _paths; c = _paths.copies('m17link_sdr'); assert len(c) == 1, c; print(m17link_vgw.__file__)")
+    env = os.environ | {"M17LINK_VGW_VENDOR": str(dest / "vendor"), "M17LINK_LIB": str(dest / "lib/libm17link.so")}
+    env.pop("PYTHONPATH", None)
+    r = run(dest / "venv/bin/python", "-c", "import m17link_vgw; " + test, env=env, cwd="/")
+    if r.returncode == 0 and str(dest) not in r.stdout:
+        die(f"another copy of the gateway is in the way: {r.stdout.strip()}")
+    step("the release starts and finds its parts", r)
+    if not (dest / "web/index.html").exists():
+        out("WARN", "this release has no web pages (made with --no-web)")
+
+
+def config(profile: str) -> None:
+    f = config_of(profile)
+    if f.exists():
+        die(f"{f} exists and is never overwritten. The example is {HERE / 'profiles' / (PROFILES[profile] + '.toml')}")
+    BASE.mkdir(parents=True, exist_ok=True)
+    f.write_text((HERE / "profiles" / f"{PROFILES[profile]}.toml").read_text())
+    f.chmod(0o600)
+    out("OK", f"wrote {f}. Edit the lines marked EDIT, then: m17gw preflight --profile {profile}")
+
+
+# ---- backup, switch, roll back ----
+def backup(profile: str, reason: str) -> Path:
+    """A consistent copy of the database (while it is in use, read only), the configurations and the units. No recordings and no secrets."""
+    cfg = read_config(config_of(profile))
+    d = BACKUPS / f"{datetime.datetime.now():%Y%m%d-%H%M%S}-{reason}"
+    d.mkdir(parents=True, mode=0o700)
+    db = data_dir(cfg) / "gateway.sqlite3"
+    if db.exists():
+        a, b = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=10), sqlite3.connect(d / "gateway.sqlite3")
+        try:
+            a.backup(b)
+        finally:
+            a.close()
+            b.close()
+        if not db_check(d / "gateway.sqlite3").startswith("ok"):
+            die("the backup of the database is not readable. Nothing was changed")
+    for f in [*BASE.glob("*-gateway.toml"), *(UNITS.glob("m17link-*.service") if UNITS.exists() else [])]:
+        shutil.copy2(f, d / f.name)
+    (d / "ABOUT.json").write_text(json.dumps({"profile": profile, "database": str(db) if db.exists() else None, "release": release_name(), "units": active_units()}, indent=1))
+    for f in d.iterdir():
+        f.chmod(0o600)
+    out("OK", f"backup in {d}")
+    return d
+
+
+def release_name() -> str | None:
+    return CURRENT.resolve().name if CURRENT.is_symlink() else None
+
+
+def point(name: str | None) -> None:
+    if name is None:
+        CURRENT.unlink(missing_ok=True)
+        return
+    new = BASE / ".gateway-current.new"
+    new.unlink(missing_ok=True)
+    new.symlink_to(Path("releases") / name)
+    new.replace(CURRENT)
+
+
+def switch(stop: list[str], start: str | None) -> None:
+    for u in stop:
+        r = sd("stop", u)
+        out("OK" if r.returncode == 0 else "FAIL", f"stopped {u}")
+    if start:
+        r = sd("start", start, timeout=90)
+        out("OK" if r.returncode == 0 else "FAIL", f"started {start}" + (f": {r.stderr.strip()[-300:]}" if r.returncode else ""))
+
+
+def refuses(unit: str, release: str | None) -> tuple[str, Path | None]:
+    """(why the program of this service would not start with its configuration as it is now, that file); no reason: it would, or it cannot be asked.
+    An older program refuses a section that it does not know."""
+    if unit not in OLD_UNITS:
+        f = config_of(unit.partition("@")[2].removesuffix(".service"))
+        r = gw(RELEASES / (release or ""), "check-config", "--config", f)
+    else:
+        try:
+            t = (UNITS / unit).read_text().replace("%h", str(HOME))
+            argv = shlex.split(re.search(r"^ExecStart=(.*)$", t, re.M)[1])
+            f = Path(argv[argv.index("--config") + 1])
+            cwd = re.search(r"^WorkingDirectory=(.*)$", t, re.M)
+            env = os.environ | dict(re.findall(r"^Environment=(\w+)=(.*)$", t, re.M))
+            r = run(*argv[:argv.index("run")], "check-config", "--config", f, timeout=60, env=env, **({"cwd": cwd[1]} if cwd and os.path.isdir(cwd[1]) else {}))
+        except (OSError, TypeError, ValueError, IndexError):
+            return "", None
+    return (r.stderr.strip()[-400:] or "refused") if r.returncode == 2 and "INVALID" in r.stderr else "", f
+
+
+def activate(name: str, profile: str, start: bool) -> None:
+    rel = RELEASES / name
+    if not (rel / "lib/libm17link.so").exists():
+        die(f"{name} is not installed. Installed: {', '.join(p.name for p in RELEASES.glob('m17link-vgw-*')) or 'none'}")
+    f = config_of(profile)
+    cfg = read_config(f) if f.exists() else die(f"{f} does not exist: m17gw config {profile}")
+    r = gw(rel, "check-config", "--config", f)
+    if r.returncode:
+        die(f"{name} refuses {f}: {r.stderr.strip()[-600:]}\nNothing was changed")
+    running = active_units()
+    if running and not start:
+        # the release link is what a running service starts from after a crash, so it is not moved under it
+        if any(u.startswith("m17link-gateway@") for u in running):
+            die(f"{running[0]} is running from the current release. Use --start to switch it over now")
+    for u in running:
+        why, bad = refuses(u, release_name())
+        if why:
+            die(f"the program that runs now ({u}) would not start again with {bad} as it is, so there would be no way back:\n{why}\n"
+                f"Take the new sections out, activate {name}, then add them again. Nothing was changed")
+    b = backup(profile, "before-" + name[-20:])
+    before = {"release": release_name(), "units": running, "backup": str(b), "profile": profile}
+    # the same release activated again keeps the way back to the one before it
+    if not (state().get("before") and release_name() == name and state()["before"].get("profile") == profile and running == [unit_of(profile)]):
+        save_state(before=before)
+    UNITS.mkdir(parents=True, exist_ok=True)
+    if not (BASE / "gateway.env").exists():
+        (BASE / "gateway.env").touch(mode=0o600)
+    shutil.copy2(rel / "deployment/oldsdr/m17link-gateway@.service", UNITS / "m17link-gateway@.service")
+    point(name)
+    sd("daemon-reload")
+    save_state(profile=profile, release=name)
+    out("OK", f"current release: {name}, profile {profile}")
+    if not start:
+        print(f"\nNothing was started. To switch over: m17gw activate {name} --profile {profile} --start")
+        return
+    switch([u for u in running if u != unit_of(profile)], None)
+    sd("reset-failed", unit_of(profile))
+    r = sd("restart", unit_of(profile), timeout=90)
+    h = health(port_of(cfg), 40) if r.returncode == 0 else None
+    if h:
+        out("OK", f"the gateway answers on port {port_of(cfg)}: version {h.get('version')}")
+        for u in running:
+            if u in OLD_UNITS:
+                print(f"\nAfter a reboot the old service would start again. When you are satisfied:\n  systemctl --user disable {u} && systemctl --user enable {unit_of(profile)}")
+        return
+    out("FAIL", "the new gateway did not answer. Going back to what ran before")
+    print(run("journalctl", "--user", "-u", unit_of(profile), "-n", "25", "--no-pager").stdout)
+    rollback(True, False, False)
+    raise SystemExit(1)
+
+
+def rollback(start: bool, database: bool, old_config: bool = False) -> None:
+    s = state()
+    b = s.get("before") or die("there is nothing to go back to")
+    now = active_units()
+    profile = s.get("profile") or b["profile"]
+    if database:
+        if not start and now:
+            die("the database can be restored only while the gateway is stopped: add --start, which stops it and starts the earlier one")
+        saved = Path(b["backup"]) / "gateway.sqlite3"
+        if not saved.exists():
+            die(f"no database in {b['backup']}")
+    put_back = []
+    for u in b["units"]:
+        why, f = refuses(u, b["release"])
+        kept = Path(b["backup"]) / f.name if f else None
+        if old_config and kept and kept.exists() and f.exists() and kept.read_bytes() != f.read_bytes():
+            put_back.append((kept, f))
+        elif why:
+            die(f"the earlier program would not start with {f} as it is now:\n{why}\nNothing was changed. With the configuration of before the switch: add --config")
+    if start:
+        # a database is never replaced under a running gateway, also when neither the release nor the unit changes
+        switch([u for u in now if database or u not in b["units"] or b["release"] != release_name()], None)
+        if database and active_units():
+            die(f"{', '.join(active_units())} did not stop. The database was not touched")
+    elif any(u.startswith("m17link-gateway@") for u in now):
+        die("the gateway is running. Use --start to stop it and start the earlier one")
+    if put_back:
+        keep = backup(profile, "before-old-config")
+        for kept, f in put_back:
+            f.write_bytes(kept.read_bytes())                 # the file, its owner and its mode stay
+            out("OK", f"{f} is as it was before the switch. The newer one is in {keep}")
+    if database:
+        db = data_dir(read_config(config_of(profile))) / "gateway.sqlite3"
+        keep = backup(profile, "before-restore")
+        for x in ("-wal", "-shm"):
+            Path(f"{db}{x}").unlink(missing_ok=True)      # their content is in the copy that was just made
+        tmp = db.with_suffix(".restoring")
+        shutil.copy2(saved, tmp)
+        tmp.replace(db)
+        out("OK", f"the database is as it was at {b['backup']}. What came after it is in {keep}")
+    if b["release"] is None or (RELEASES / b["release"]).exists():
+        point(b["release"])
+    out("OK", f"release: {b['release'] or 'none: the original program'}")
+    if start:
+        for u in b["units"]:
+            switch([], u)
+        cfg = read_config(config_of(b["profile"]))
+        if b["units"]:
+            h = health(port_of(cfg), 40)
+            out("OK" if h else "FAIL", "the earlier gateway answers" if h else "the earlier gateway does not answer yet: m17gw logs")
+    save_state(before=None, release=b["release"], profile=b["profile"])
+
+
+def status() -> None:
+    s = state()
+    out("OK", f"release {release_name() or 'none'}; profile {s.get('profile', 'none')}; running: {', '.join(active_units()) or 'nothing'}")
+    b = s.get("before")
+    out("OK", f"rollback goes to: {(b['release'] or 'the original program') + ', ' + (', '.join(b['units']) or 'nothing running')}" if b else "rollback: nothing to go back to")
+    for p in sorted(RELEASES.glob("m17link-vgw-*")):
+        print(f"      installed: {p.name}")
+    show_health()
+
+
+def show_health() -> None:
+    p = state().get("profile")
+    cfg = read_config(config_of(p)) if p and config_of(p).exists() else {}
+    h = health(port_of(cfg))
+    out("OK" if h else "FAIL", f"answers on port {port_of(cfg)}: version {h['version']}, up {h['uptime_s']} s" if h else f"nothing answers on port {port_of(cfg)}")
+
+
+def logs(lines: int) -> None:
+    """The service log and the preflight in one folder. Tokens are not written to the log; the text is searched for them all the same."""
+    d = BASE / "logs" / f"{datetime.datetime.now():%Y%m%d-%H%M%S}"
+    d.mkdir(parents=True, mode=0o700)
+    units = active_units() or [*OLD_UNITS, *(unit_of(p) for p in PROFILES)]
+    t = run("journalctl", "--user", *(x for u in units for x in ("-u", u)), "-n", lines, "--no-pager", timeout=60).stdout
+    t = re.sub(r"\d{8,12}:[A-Za-z0-9_-]{30,}", "[token removed]", t)
+    (d / "journal.txt").write_text(t)
+    r = run(sys.executable, __file__, "preflight", timeout=120)
+    (d / "preflight.txt").write_text(r.stdout + r.stderr)
+    out("OK", f"{d}  (it holds callsigns and file names; read it before sharing)")
+    print("The dashboard's Diagnostics page exports the counters, with or without coordinates.")
+
+
+def sdr(what: str) -> None:
+    """Frees the receiver by stopping whichever service holds it. A DM32 gateway keeps running: there it is done on the Radio page."""
+    now = active_units()
+    if what == "release":
+        if unit_of("dual") in now or unit_of("dm32") in now:
+            die("the DM32 gateway keeps running. Use the dashboard: Radio, Receivers, 'Lend the RSP1B'")
+        held = [u for u in now if u in (OLD_UNITS[0], unit_of("rsp1b"))]
+        if not held:
+            out("OK", "no gateway uses the RSP1B")
+            return
+        save_state(lent=held)
+        switch(held, None)
+        print("The RSP1B is free. When the other program is closed: m17gw sdr reclaim")
+        return
+    lent = state().get("lent") or []
+    if not lent:
+        die("the RSP1B was not lent by this tool")
+    others = run("pgrep", "-a", "-i", "sdrconnect|sdruno|gqrx|sdrpp|cubicsdr").stdout.strip()
+    if others:
+        die(f"another SDR program is still open:\n{others}")
+    for u in lent:
+        switch([], u)
+    save_state(lent=None)
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(prog="m17gw", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    s = p.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
+    x = s.add_parser("preflight")
+    x.add_argument("--profile", choices=PROFILES)
+    x = s.add_parser("build")
+    x.add_argument("--out")
+    s.add_parser("install").add_argument("archive")
+    s.add_parser("config").add_argument("profile", choices=PROFILES)
+    x = s.add_parser("activate")
+    x.add_argument("name")
+    x.add_argument("--profile", choices=PROFILES, default="rsp1b")
+    x.add_argument("--start", action="store_true")
+    x = s.add_parser("rollback")
+    x.add_argument("--start", action="store_true")
+    x.add_argument("--database", action="store_true")
+    x.add_argument("--config", action="store_true")
+    x = s.add_parser("logs")
+    x.add_argument("--lines", type=int, default=2000)
+    s.add_parser("backup").add_argument("--profile", choices=PROFILES)
+    for n in ("status", "health", "serial"):
+        s.add_parser(n)
+    s.add_parser("sdr").add_argument("what", choices=("release", "reclaim"))
+    a = p.parse_args()
+    if os.environ.get("M17GW_HOME"):
+        die(f"M17GW_HOME is not used: the systemd service names {BASE}. For a trial, set HOME to an empty folder")
+    if os.geteuid() == 0 and not os.environ.get("M17GW_TEST"):
+        die("run this as the normal user, without sudo: the services are that user's")
+    {"preflight": lambda: preflight(a.profile), "build": lambda: build(a.out), "install": lambda: install(a.archive), "config": lambda: config(a.profile),
+     "activate": lambda: activate(a.name, a.profile, a.start), "rollback": lambda: rollback(a.start, a.database, a.config), "status": status, "health": show_health,
+     "serial": serial, "logs": lambda: logs(a.lines), "sdr": lambda: sdr(a.what),
+     "backup": lambda: backup(a.profile or state().get("profile") or "rsp1b", "manual")}[a.cmd]()
+    if FAILED:
+        print(f"\n{FAILED} problem(s) to solve first.")
+    return 1 if FAILED else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -37,7 +37,7 @@ FAILED, EXPIRED, CANCELLED, DELIVERY_UNKNOWN, RECEIVED = "FAILED", "EXPIRED", "C
 TRANSITIONS = {
     CONVERTING: {QUEUED, FAILED},
     QUEUED: {TRANSMITTING, EXPIRED, CANCELLED, FAILED},
-    TRANSMITTING: {TRANSMITTED, FAILED, QUEUED, DELIVERY_UNKNOWN},   # QUEUED: the gate closed before key-up
+    TRANSMITTING: {TRANSMITTED, FAILED, QUEUED, DELIVERY_UNKNOWN, CANCELLED},   # QUEUED: the gate closed before key-up
     TRANSMITTED: set(),
     FAILED: {QUEUED},                 # operator retry
     EXPIRED: {QUEUED},
@@ -45,6 +45,10 @@ TRANSITIONS = {
     DELIVERY_UNKNOWN: {QUEUED, CANCELLED},
     RECEIVED: set(),
 }
+
+
+HD_WAIT = ("radio_disconnected", "radio_not_ready")          # a queued HD LIVE message waits for these to pass
+IMBE_MODE = 4400                      # voice.codec_mode of an HD LIVE call; Codec 2 has 3200 and 1600
 
 
 class VoiceService:
@@ -56,14 +60,17 @@ class VoiceService:
         os.makedirs(self.dir, mode=0o750, exist_ok=True)
         self.engine, self.engine_note = load_engine(cfg.voice.engine)
         self.inbound_hooks: list = []
+        self.hd_live = lambda: "firmware_interface"         # set by the gateway: why this radio connection cannot send HD LIVE; "" when it can
+        self.hd_live_now = lambda: ""                       # ... and what the radio's operator would have to change
         self._task: asyncio.Task | None = None
         self._wake = asyncio.Event()
         self.counters = {"received": 0, "sent": 0, "failed": 0, "conversion_errors": 0, "expired": 0}
 
     def info(self) -> dict:
-        return {"codec2": self.codec.available, "codec2_problem": self.codec.problem, "ffmpeg": self.conv.available,
+        return {"codec2": self.codec.available, "codec2_problem": self.codec.problem, "imbe": _imbe_problem() == "", "imbe_problem": _imbe_problem(), "ffmpeg": self.conv.available,
                 "engine": {"requested": self.cfg.voice.engine, "active": self.engine.name if self.engine else "builtin",
                            "note": self.engine_note},
+                "hd_live": self.hd_live(), "outbound": self.cfg.hdlive.outbound,
                 "mode": self.cfg.voice.codec_mode, "max_seconds": self.cfg.voice.max_seconds,
                 "max_voice_tx_seconds": self.cfg.radio.max_voice_tx_seconds,        # the scheduler refuses a longer transmission
                 "ttl_s": self.cfg.voice.ttl_s}
@@ -95,24 +102,117 @@ class VoiceService:
             with open(v["ogg_path"], "rb") as f:
                 return f.read(), "audio/ogg"
         if v["c2_path"] and os.path.exists(v["c2_path"]):
-            from ..audio import wav_bytes
-            with open(v["c2_path"], "rb") as f:
-                pcm = self.codec.decode(f.read(), v["codec_mode"])
-            return wav_bytes(pcm), "audio/wav"
+            return self.wav(vid), "audio/wav"
         raise MessageError("gone", "the audio file is no longer stored", 410)
 
     def wav(self, vid: str) -> bytes:
-        """WAV decoded from the stored Codec 2 frames, at Codec 2's PCM rate (8 kHz mono)."""
+        """WAV decoded from the stored codec frames (Codec 2, or IMBE for an HD LIVE call), 8 kHz mono."""
         v = self.db.one("SELECT * FROM voice WHERE id=?", (vid,))
         if not v:
             raise MessageError("not_found", "no such voice message", 404)
         if not (v["c2_path"] and os.path.exists(v["c2_path"])):
             raise MessageError("gone", "the audio file is no longer stored", 410)
+        from ..audio import wav_bytes
+        if v["codec_mode"] == IMBE_MODE:
+            with open(v["c2_path"], "rb") as f:
+                return wav_bytes(self._imbe(f.read(), json.loads(v["evidence"] or "{}").get("receiver") or {}))
         if not self.codec.available:
             raise MessageError("unavailable", f"Codec 2 is not available: {self.codec.problem}", 503)
-        from ..audio import wav_bytes
         with open(v["c2_path"], "rb") as f:
             return wav_bytes(self.codec.decode(f.read(), v["codec_mode"]))
+
+    @staticmethod
+    def _imbe(frames: bytes, rx: dict):
+        """HD LIVE speech. Never played with another codec: without the IMBE library the frames stay stored and the answer says why."""
+        from .live import imbe_pcm
+        try:
+            return imbe_pcm(frames, {int(i) for i in rx.get("lost_at") or ()})
+        except (ImportError, RuntimeError) as e:
+            raise MessageError("codec_unavailable", f"the IMBE codec is not installed on this computer: {e}"[:300], 503) from None
+
+    HD_MAX_S = 29.9                                          # the radio ends a call at 30 s
+
+    @staticmethod
+    def _imbe_encode(pcm) -> bytes:
+        import numpy as np
+
+        from .live import UNIT, ImbeEncoder
+        e = ImbeEncoder()
+        try:
+            pcm = np.concatenate([pcm, np.zeros(-len(pcm) % UNIT, np.int16)]).astype(np.int16)
+            return b"".join(e.encode(pcm[i:i + UNIT]) for i in range(0, len(pcm), UNIT))
+        finally:
+            e.close()
+
+    def media(self, vid: str) -> tuple[bytes, str, str] | None:
+        """(audio, mime type, file ending) to give to Telegram, or None when this computer cannot make any."""
+        ogg = self.ogg_bytes(vid)
+        if ogg is not None:
+            return ogg, "audio/ogg", "ogg"
+        try:
+            return self.wav(vid), "audio/wav", "wav"
+        except (MessageError, AudioError):
+            return None
+
+    def record_live(self, dst: str, frames: bytes, mode: int, by: str, why: str, simulated: bool | None = None, radio: dict | None = None) -> dict:
+        """What was spoken live from the browser, for the history. It went out already; nothing here can send it again."""
+        vid, now = new_id(), time.time()
+        sim = self.cfg.simulated if simulated is None else simulated
+        path = self._path(vid, "imbe" if mode == IMBE_MODE else "c2")
+        self._write(path, frames)
+        row = {"id": vid, "direction": "out", "station_id": dst, "origin": "ptt", "state": TRANSMITTED, "created_at": now, "updated_at": now,
+               "codec_mode": mode, "c2_path": path, "author": by[:80], "simulated": int(sim),
+               "evidence": json.dumps({"live": True, "end_reason": why, "transmitted": "radio_reported" if radio else "simulated" if sim else "unknown"}
+                                      | ({"radio": radio} if radio else {}))}
+        try:
+            if mode == IMBE_MODE:
+                row.update(duration_s=round(len(frames) // 22 * self.FRAME_S, 2), frames=len(frames) // 11)
+                pcm = self._imbe(frames, {})
+            else:
+                pcm = self.codec.decode(frames, mode)
+                row.update(duration_s=round(len(pcm) / 8000, 2), frames=len(frames) // self.codec.geometry(mode)[1])
+            row["peaks"] = json.dumps(peaks(pcm))
+        except (AudioError, MessageError) as e:
+            row["error"] = str(e)
+        self.db.insert("voice", row)
+        v = self.get(vid)
+        self.bus.publish("voice.new", v)
+        return v
+
+    def _inbound_imbe(self, f: RxFrame) -> dict | None:
+        """A received HD LIVE call: its IMBE frames are kept as they came."""
+        n = min(len(f.voice_frames) // 22, int(self.RX_MAX_S / self.FRAME_S))
+        frames, vid, now = f.voice_frames[:n * 22], new_id(), time.time()
+        path = self._path(vid, "imbe")
+        self._write(path, frames)
+        ev = {"raw_id": f.raw_id, "rx": f.signal.to_dict(), "dst": f.dst, "can": f.can, "path": f.path, "receiver": f.voice_rx or {},
+              "engine": {"name": "imbe", "stats": self._with_rx_loss({"lost": 0}, f, n)}}
+        row = {"id": vid, "direction": "in", "station_id": f.src.upper(), "origin": "radio", "state": RECEIVED, "created_at": f.rx_time, "updated_at": now,
+               "codec_mode": IMBE_MODE, "c2_path": path, "duration_s": round(n * self.FRAME_S, 2), "frames": 2 * n, "simulated": int(f.simulated)}
+        try:
+            pcm = self._imbe(frames, f.voice_rx or {})
+            row["peaks"] = json.dumps(peaks(pcm))
+            if self.conv.available:
+                self._write(self._path(vid, "ogg"), self.conv.to_ogg_opus(pcm))
+                row["ogg_path"] = self._path(vid, "ogg")
+        except MessageError as e:
+            self.counters["imbe_not_playable"] = self.counters.get("imbe_not_playable", 0) + 1
+            row["error"] = e.detail
+        except AudioError as e:
+            self.counters["conversion_errors"] += 1
+            row["error"] = str(e)
+        row["evidence"] = json.dumps(ev)
+        self.db.insert("voice", row)
+        self.counters["received"] += 1
+        self.stations.touch(row["station_id"], kind="voice", simulated=f.simulated, message=True)
+        v = self.get(vid)
+        self.bus.publish("voice.new", v)
+        for fn in self.inbound_hooks:
+            try:
+                fn(v)
+            except Exception:  # noqa: BLE001
+                pass
+        return v
 
     def ogg_bytes(self, vid: str) -> bytes | None:
         v = self.db.one("SELECT ogg_path FROM voice WHERE id=?", (vid,))
@@ -203,10 +303,12 @@ class VoiceService:
         if not f.voice_frames:
             return None
         frames = f.voice_frames
+        if f.voice_codec == "codec2" and mode not in (3200, 1600):
+            raise ValueError(f"Codec 2 mode {mode} is not supported: the call was not stored")
         clamp = 0
         fbytes = 16 if mode == 3200 else 8                 # codec bytes in one 40 ms M17 stream frame (3200: two 20 ms frames)
         max_bytes = int(self.RX_MAX_S / self.FRAME_S) * fbytes
-        if len(frames) > max_bytes:                       # a stream longer than any real call: bounded, never converted whole
+        if len(frames) > max_bytes and f.voice_codec == "codec2":                       # a stream longer than any real call: bounded, never converted whole
             clamp = (len(frames) - max_bytes) // fbytes     # stream frames cut off
             frames = frames[:max_bytes]
             f = dataclasses.replace(f, voice_frames=frames,
@@ -214,13 +316,18 @@ class VoiceService:
             self.counters["rx_clamped"] = self.counters.get("rx_clamped", 0) + 1
         if self.db.one("SELECT id FROM voice WHERE evidence LIKE ?", (f'%"raw_id": "{f.raw_id}"%',)) and f.raw_id:
             return None
+        if f.voice_codec == "imbe_4400":
+            return self._inbound_imbe(f)
+        if f.voice_codec != "codec2":
+            self.counters["codec_not_supported"] = self.counters.get("codec_not_supported", 0) + 1
+            raise ValueError(f"voice codec {f.voice_codec!r} is not supported: the call was not stored")
         vid = new_id()
         now = time.time()
         c2 = self._path(vid, "c2")
         self._write(c2, f.voice_frames)
         row = {"id": vid, "direction": "in", "station_id": src, "origin": "radio", "state": RECEIVED,
                "created_at": f.rx_time, "updated_at": now, "codec_mode": mode, "c2_path": c2,
-               "evidence": json.dumps({"raw_id": f.raw_id, "rx": f.signal.to_dict(), "dst": f.dst, "can": f.can}
+               "evidence": json.dumps({"raw_id": f.raw_id, "rx": f.signal.to_dict(), "dst": f.dst, "can": f.can} | ({"path": f.path} if f.path else {})
                                   | ({"receiver": f.voice_rx} if f.voice_rx else {})),
                "simulated": int(f.simulated)}
         if self.engine is not None:
@@ -286,7 +393,8 @@ class VoiceService:
 
     # ---- outbound -------------------------------------------------------------------------------------------
     def create(self, station: str, data: bytes, *, origin: str, author: str = "", tg_chat_id: int | None = None,
-               tg_message_id: int | None = None) -> dict:
+               tg_message_id: int | None = None, codec: str = "") -> dict:
+        """``codec``: "codec2" or "imbe_4400", else ``hdlive.outbound``. What cannot be sent with it is refused, not sent with the other."""
         if self.cfg.rx_only:
             raise MessageError("rx_only", "this gateway is receive-only: nothing can be transmitted", 409)
         try:
@@ -297,7 +405,10 @@ class VoiceService:
             raise MessageError("too_large", "audio file too large", 413)
         if not data:
             raise MessageError("empty", "no audio", 422)
-        if self.engine is None and not self.codec.available:
+        imbe = (codec or self.cfg.hdlive.outbound) == "imbe_4400"
+        if imbe and (why := next((w for w in (self.hd_live(), _imbe_problem()) if w and w not in HD_WAIT), "")):
+            raise MessageError("hd_live_unavailable", f"HD LIVE cannot be sent here: {why}", 409)
+        if not imbe and self.engine is None and not self.codec.available:
             raise MessageError("unavailable", f"Codec 2 is not available: {self.codec.problem}", 503)
         try:
             free_mb = shutil.disk_usage(self.cfg.gateway.data_dir).free / 1e6
@@ -310,9 +421,10 @@ class VoiceService:
                                (QUEUED, CONVERTING))
         if depth >= self.cfg.voice.queue_limit:
             raise MessageError("queue_full", f"{depth} voice messages are already queued", 429)
-        mode = self.cfg.voice.codec_mode
+        mode = IMBE_MODE if imbe else self.cfg.voice.codec_mode
+        engine = None if imbe else self.engine
         plan_report = None
-        if self.engine is not None:
+        if engine is not None:
             try:
                 o = self.engine.to_radio(data, mode, self.cfg.voice.max_seconds)
             except EngineRejected as e:
@@ -320,36 +432,36 @@ class VoiceService:
                 raise MessageError(e.reason, str(e), 422) from None
             pcm, frames, plan_report = o.pcm, o.frames, o.report
         try:
-            if self.engine is None:
-                pcm = self.conv.to_pcm(data, self.cfg.voice.max_seconds)
+            if engine is None:
+                pcm = self.conv.to_pcm(data, min(self.cfg.voice.max_seconds, self.HD_MAX_S) if imbe else self.cfg.voice.max_seconds)
         except AudioError as e:
             self.counters["conversion_errors"] += 1
             raise MessageError("bad_audio", str(e), 422) from None
         if len(pcm) < 0.3 * 8000:
             raise MessageError("too_short", "shorter than 0.3 s", 422)
-        if self.engine is None:
+        if engine is None:
             pcm = normalize(pcm)
-            frames = self.codec.encode(pcm, mode)
+            frames = self._imbe_encode(pcm) if imbe else self.codec.encode(pcm, mode)
         vid = new_id()
         now = time.time()
-        c2 = self._path(vid, "c2")
+        c2 = self._path(vid, "imbe" if imbe else "c2")
         self._write(c2, frames)
         ogg_path = None
-        if self.engine is not None:
+        if engine is not None:
             if o.ogg:
                 self._write(self._path(vid, "ogg"), o.ogg)
                 ogg_path = self._path(vid, "ogg")
         elif self.conv.available:
             # what the radio will play: the Codec 2 version, decoded (so the operator hears the real quality)
             try:
-                self._write(self._path(vid, "ogg"), self.conv.to_ogg_opus(self.codec.decode(frames, mode)))
+                self._write(self._path(vid, "ogg"), self.conv.to_ogg_opus(self._imbe(frames, {}) if imbe else self.codec.decode(frames, mode)))
                 ogg_path = self._path(vid, "ogg")
             except AudioError:
                 pass
         self.db.insert("voice", {"id": vid, "direction": "out", "station_id": dst, "origin": origin, "state": QUEUED,
                                  "created_at": now, "updated_at": now, "expires_at": now + self.cfg.voice.ttl_s,
                                  "duration_s": round(len(pcm) / 8000, 2), "codec_mode": mode,
-                                 "frames": len(frames) // self.codec.geometry(mode)[1], "c2_path": c2,
+                                 "frames": len(frames) // (11 if imbe else self.codec.geometry(mode)[1]), "c2_path": c2,
                                  "ogg_path": ogg_path, "peaks": json.dumps(peaks(pcm)), "author": author[:80],
                                  "tg_chat_id": tg_chat_id, "tg_message_id": tg_message_id,
                                  "simulated": int(self.cfg.simulated),
@@ -364,6 +476,8 @@ class VoiceService:
         v = self.get(vid)
         if not v:
             raise MessageError("not_found", "no such voice message", 404)
+        if v["state"] == TRANSMITTING and (self.sched.cancel(vid) or self.sched.stop_active(vid, by)):
+            return self.get(vid)                             # ends by what the radio says: CANCELLED, or DELIVERY_UNKNOWN when a part was on air
         if v["state"] not in (QUEUED, DELIVERY_UNKNOWN):
             raise MessageError("conflict", f"cannot cancel in state {v['state']}", 409)
         self.sched.cancel(vid)
@@ -419,6 +533,14 @@ class VoiceService:
                         (QUEUED,))
         if not v:
             return
+        if v["codec_mode"] == IMBE_MODE:                          # never sent as something else
+            why = self.hd_live()
+            if why in HD_WAIT or not why and (why := self.hd_live_now()):
+                self.db.update("voice", "id", v["id"], {"error": f"waiting: {why}"})
+                return
+            if why:
+                self._set(v["id"], FAILED, f"codec_not_supported: HD LIVE cannot be sent here ({why})")
+                return
         d = self.sched.check(channel=True)
         if d.allowed:
             # voice is never urgent: it leaves the reserved share of the budgets to urgent text messages
@@ -445,6 +567,9 @@ class VoiceService:
             return
         except TxRejected as e:
             if e.code == "cancelled":
+                cur = self.get(v["id"])
+                if cur and cur["state"] == TRANSMITTING:
+                    self._set(v["id"], CANCELLED, "cancelled before the radio transmitted anything of it")
                 return
             # voice is not retried automatically (a long transmission; an operator decides)
             self.counters["failed"] += 1
@@ -500,6 +625,17 @@ class VoiceService:
                                   (QUEUED, TRANSMITTING)))
 
 
+def _imbe_problem() -> str:
+    try:
+        from m17link_hd import voice
+        voice._mbe()
+        return ""
+    except ImportError:
+        return "the HD package (hddata/) is not installed here"
+    except (RuntimeError, AttributeError) as e:
+        return str(e)[:200]
+
+
 def _loss_view(ev: dict) -> dict | None:
     """One consistent loss summary for the API and the page (``None`` for a stream with no receiver metadata, e.g. our own TX).
 
@@ -522,6 +658,10 @@ def _row(r: dict) -> dict:
     d["evidence"] = json.loads(d.get("evidence") or "{}")
     d["held"] = bool(d["held"])
     d["simulated"] = bool(d["simulated"])
+    m = d.get("codec_mode")
+    d["codec"] = "imbe_4400" if m == IMBE_MODE else f"codec2_{m}" if m else None
+    d["protocol"] = "hd_live" if m == IMBE_MODE else "m17_voice"
+    d["dst"] = d["evidence"].get("dst") if d["direction"] == "in" else d["station_id"]
     d["loss"] = _loss_view(d["evidence"])
     d["has_audio"] = bool((d.get("ogg_path") and os.path.exists(d["ogg_path"])) or
                           (d.get("c2_path") and os.path.exists(d["c2_path"])))

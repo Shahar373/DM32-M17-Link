@@ -627,7 +627,7 @@ async def test_dm32_production_handoff_through_the_virtual_radio(make_cfg):
         assert rt.counters["handed_off"] == 0 and rt.last_deferral["reason"] == "device_not_ready"
         await wait_for(lambda: w.gateway_radio.arm_pending and w.confirm_gateway_tx(), timeout=15, what="Host TX? on the radio")
         await pump(rt, skew, 40)
-        assert {v["evidence"] for v in rt.last.values()} == {"radio_reported"} and rt.counters["backend_failure"] == 0
+        assert {v["evidence"] for v in rt.last.values()} == {"handed_over"} and rt.counters["backend_failure"] == 0
         assert g.backend.adapter.m._outbox_count() == 0 and not [m for m in g.backend.adapter.m.messages if m.kind == "vd_raw"]
     finally:
         tick.cancel()

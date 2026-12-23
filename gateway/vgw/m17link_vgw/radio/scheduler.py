@@ -96,6 +96,7 @@ class RadioScheduler:
         self.channel_max_age_s = CHANNEL_MAX_AGE_S
         # extra per-frame checks (G16: the autonomous session's limits); each fn(frame) -> GateDecision
         self.frame_checks: list = []
+        self.holds: list = []            # more of the same (live voice from the browser)
         self.hold = lambda: ""           # why the channel is taken by something the backend does not report (an HD DATA burst)
 
     # ---- life cycle -----------------------------------------------------------------------------------------
@@ -116,7 +117,7 @@ class RadioScheduler:
     def estimate(self, frame: TxFrame) -> float:
         if frame.kind == "voice":
             # one M17 stream frame carries 16 bytes of Codec 2 at 3200 (two 20 ms frames), 8 bytes at 1600
-            per = 16 if frame.voice_mode == 3200 else 8
+            per = {3200: 16, 4400: 22}.get(frame.voice_mode, 8)
             return voice_airtime(-(-len(frame.voice_frames) // per))
         n = len((frame.text or "").encode("utf-8")) + 2 if frame.text is not None else len(frame.payload) + 1
         return packet_airtime(n)
@@ -188,6 +189,15 @@ class RadioScheduler:
         self.stats["cancelled"] += 1
         return True
 
+    def stop_active(self, ref: str, by: str = "") -> bool:
+        """The operator cancels what the backend has now. False: it does not have it, or the backend cannot take anything back."""
+        f = self.tx_active
+        if f is None or not ref or f.ref != ref or self.backend.request_stop("cancelled", kind="abort", by=by) is None:
+            return False
+        f.stopped = True
+        self.stats["cancelled"] += 1
+        return True
+
     def waiting_before(self, prio: int) -> int:
         """Queued jobs that go before ``prio`` (not the one the worker holds now)."""
         return sum(1 for j in self._q._queue if j.prio < prio and not j.cancelled and not j.fut.done())
@@ -223,8 +233,9 @@ class RadioScheduler:
     def channel(self) -> tuple[bool, str, str]:
         """The listen-before-talk verdict now. Any failure to get one is an unknown channel."""
         try:
-            if why := self.hold():
-                return False, "channel_busy", why
+            for h in (self.hold, *self.holds):
+                if why := h():
+                    return False, "channel_busy", why
             return channel_verdict(self.backend.channel_state(), self.channel_max_age_s)
         except Exception as e:  # noqa: BLE001
             return False, "channel_unknown", f"channel report failed: {type(e).__name__}: {e}"
@@ -318,6 +329,13 @@ class RadioScheduler:
             self._last_tx_end = time.monotonic()
             if tl is not None:
                 tl.mark("returned")
+        if res.withheld and not res.ok:              # certain that nothing went out: neither an attempt nor airtime
+            self.stats["refused"] += 1
+            self.last_result = {"ref": f.ref, "ok": False, "detail": res.detail, "at": res.ended_at, "airtime_s": 0.0, "evidence": ""}
+            self.bus.publish("radio.tx", {"phase": "end", **self.last_result, "kind": f.kind, "dst": f.dst, "simulated": res.simulated})
+            if res.withheld in ("cancelled", "channel_busy"):
+                raise TxRejected(res.withheld, res.detail)
+            raise TxRefused(GateDecision(False, res.withheld, res.detail))
         # what counts against the budgets: the measured airtime, or the estimate when the backend reported none
         # (a failed transmission may still have put RF out, so it counts too)
         if tl is not None:
@@ -345,7 +363,7 @@ class RadioScheduler:
     def _stuck(self, f: TxFrame, task: asyncio.Future, t_key: float) -> None:
         self.stuck = {"ref": f.ref, "kind": f.kind, "since": t_key}
         self.stats["watchdog"] = self.stats.get("watchdog", 0) + 1
-        self.gate.disarm()
+        self.gate.disarm("tx_stuck")
         self.bus.publish("radio.tx", {"phase": "stuck", "ref": f.ref, "kind": f.kind, "since": t_key,
                                       "simulated": not self.backend.physical})
 

@@ -175,6 +175,68 @@ class HostMessenger(Messenger):
         m.progress = 0.0
         self._changed(m)
 
+    # ---- what became of a packet (INT-03) ----------------------------------------------------------------------------
+    # The SDK takes a higher ``tx_bursts`` for "sent". The radio counts a packet there when it takes it over (packet_result 8, PACKET_QUEUED). It may
+    # then wait up to 5 s for a clear channel and drop it, and says nothing about that. So: "the radio has it" is not "it was on air".
+    # Host contract revision 4 counts at key-up instead and reports the end (1 sent, 3 aborted, 6 never on air, 7 ended on air) under the same packet_id.
+    V_PACKET_END = 0x40          # GET_STATUS ``valid``: packet_result becomes the packet's END under the same packet_id (host contract revision 4)
+    WAITS_S = 5.0                # M17_MSG_WAIT_MS
+    NOT_AIRED = "the radio took it back; nothing of it was transmitted"
+    TAKEN_BACK = "the radio took it back before it reported a transmission; at most a part of it was on air"
+    handed_packet: dict | None = None        # the last packet the radio took over: its packet_id, our message, when
+
+    def _pump(self, now: float) -> None:
+        m, st, base = self._inflight, self.radio, self._inflight_base if self._inflight is not None else {}
+        if m is None:
+            return super()._pump(now)
+        pid, code = st.get("packet_id"), st.get("packet_result_code")
+        aired = st.get("tx_bursts", 0) > base.get("tx_bursts", 0)
+        own = pid is not None and pid != base.get("packet_id")
+        final = bool(int(st.get("valid") or 0) & self.V_PACKET_END)
+        if own and code == 3 and final and not aired:
+            m.never_aired = "taken_back"
+            if self.handed_packet and self.handed_packet["t0"] == self._inflight_t0:
+                self.handed_packet["ended"] = True
+            return self._fail(m, self.NOT_AIRED)
+        if st.get("tx_refused", 0) > base.get("tx_refused", 0):
+            if own and code == 6 and st.get("packet_refusal_code") in (3, 12):      # it waited in vain, or our question before it got lost
+                m.never_aired = "busy"
+            if self.handed_packet and self.handed_packet["t0"] == self._inflight_t0:
+                self.handed_packet["ended"] = True
+            return super()._pump(now)
+        if not aired and not own:
+            return super()._pump(now)                       # the radio has not looked at it yet
+        if self.handed_packet is None or self.handed_packet["local"] != m.local or self.handed_packet["t0"] != self._inflight_t0:
+            self.handed_packet = {"local": m.local, "t0": self._inflight_t0, "id": pid, "at": self.mono(), "air_s": self._inflight_air, "ended": False}
+        if code is None:                                    # status before version 3: a counter is all there is
+            m.evidence = "handed_over"
+        elif code == 3:
+            self.handed_packet["ended"] = True
+            return self._fail(m, self.TAKEN_BACK)
+        elif code == 7:
+            self.handed_packet["ended"] = True
+            return self._fail(m, "the radio ended it on air; a part of it was transmitted")
+        elif not aired and code == 8:                       # revision 4: taken over, waiting for a clear channel, not on air
+            m.progress = 0.0
+            if now - self._inflight_t0 > self._inflight_air + self.WAITS_S + 3.0:
+                self._fail(m, "the radio did not report the end of the packet")
+            return
+        elif final:
+            if code == 8:                                   # it waits for the channel, or is on air
+                m.progress = min(0.99, (now - self._inflight_t0) / max(self._inflight_air, 0.05))
+                if now - self._inflight_t0 > self._inflight_air + self.WAITS_S + 3.0:
+                    self._fail(m, "the radio did not report the end of the packet")
+                return
+            self.handed_packet["ended"] = True
+            if code not in (1, 2):
+                return self._fail(m, f"the radio ended it: {st.get('packet_result')}; a part of it may have been on air")
+            m.evidence = "radio_reported"
+        elif st.get("channel_busy"):
+            return self._fail(m, "the radio took it over while the channel was busy; this firmware does not report whether it went out or was dropped")
+        else:
+            m.evidence = "handed_over"
+        super()._pump(now)
+
     # ---- observation -----------------------------------------------------------------------------------------------
     rx_meta: dict | None = None
     last_host_vd: tuple | None = None
@@ -213,8 +275,15 @@ class HostMessenger(Messenger):
                 self.last_error = f"position receiver: {type(e).__name__}: {e}"
         if self._rc23_packet(ev, level):
             return
+        # whom a plain M17 text was sent to: the SDK's message object does not keep it, and it is announced during this call
+        if type(ev).__name__ == "RxPacket":
+            try:
+                self.text_to_all = self._lsf_addrs(ev.lsf)[1] == V.BROADCAST
+            except Exception:  # noqa: BLE001 - observation must never break reception
+                self.text_to_all = False
         super()._on_event(ev)
 
+    text_to_all = False
     rc23_count = 0
 
     def _rc23_packet(self, ev, level: dict) -> bool:  # noqa: ANN001

@@ -47,8 +47,21 @@ export async function request<T = unknown>(method: string, path: string, body?: 
   return parse(r) as Promise<T>;
 }
 
+// Several cards of one page ask for the same thing in the same moment: they share one request. Only within one task of the browser, so a
+// reload after a change or an event never gets an answer that was asked for before it.
+const asking = new Map<string, Promise<unknown>>();
+function get<T>(p: string): Promise<T> {
+  let r = asking.get(p);
+  if (!r) {
+    r = request<T>('GET', p);
+    asking.set(p, r);
+    window.setTimeout(() => asking.delete(p), 0);
+  }
+  return r as Promise<T>;
+}
+
 export const api = {
-  get: <T,>(p: string) => request<T>('GET', p),
+  get,
   post: <T,>(p: string, b?: unknown) => request<T>('POST', p, b),
   del: <T,>(p: string) => request<T>('DELETE', p),
   patch: <T,>(p: string, b?: unknown) => request<T>('PATCH', p, b),

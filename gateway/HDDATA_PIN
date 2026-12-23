@@ -1,0 +1,5 @@
+# The shared HD DATA library (hddata/m17link_hd) as this gateway was tested with it. It is taken unchanged from its owner's branch;
+# tests/unit/test_hddata_pin.py checks the content, and that this copy is the one that is imported.
+branch  integration/fp3-full-duplex-features
+commit  11aa03f
+sha256  6aff5526fa97267ddf382a63fea0e74d82ae19e6dbe05d52d4920feeb8e77207

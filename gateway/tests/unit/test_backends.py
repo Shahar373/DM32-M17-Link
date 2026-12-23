@@ -292,7 +292,7 @@ async def test_dm32_armed_text_transmitted_then_acknowledged(make_cfg):
         m = gw.messages.create("4X1ABC", "שלום", origin="web")
         done = await wait_for(lambda: (gw.messages.get(m["id"]) or {}).get("state") == "ACKNOWLEDGED"
                               and gw.messages.get(m["id"]), timeout=15, what="ACKNOWLEDGED")
-        assert done["evidence"]["transmitted"] == "radio_reported"
+        assert done["evidence"]["transmitted"] == "handed_over"
         assert done["evidence"]["ack_from"] == "4X1ABC"
         assert done["evidence"]["simulated"] is True
         assert r.states[:3] == ["QUEUED", "TRANSMITTING", "TRANSMITTED"] and r.states[-1] == "ACKNOWLEDGED"
@@ -315,7 +315,7 @@ async def test_dm32_waits_for_radio_operator(make_cfg):
         r.world.confirm_gateway_tx()                                # the operator answers "Host TX?" on the keypad
         done = await wait_for(lambda: gw.messages.get(m["id"])["state"] in ("TRANSMITTED", "ACKNOWLEDGED")
                               and gw.messages.get(m["id"]), timeout=15, what="transmitted after confirmation")
-        assert done["evidence"]["transmitted"] == "radio_reported"
+        assert done["evidence"]["transmitted"] == "handed_over"
 
 
 async def test_dm32_receives_text(make_cfg):

@@ -28,8 +28,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => onUnauthorized(() => { setMe(null); setCsrf(null); setState('out'); }), []);
   useEffect(() => {
     if (state !== 'error') return;
-    const t = window.setTimeout(refresh, 4000); // gateway not reachable yet: keep trying
-    return () => window.clearTimeout(t);
+    const t = window.setInterval(refresh, 4000); // gateway not reachable yet: keep trying
+    return () => window.clearInterval(t);
   }, [state, refresh]);
 
   const login = useCallback(async (token: string) => {

@@ -26,6 +26,7 @@ from ..services.system import NetworkMonitor, SystemMonitor
 from ..storage import Database
 from .messages import MessageService
 from .stations import StationService
+from .stopwords import stop_words
 from .dataonly import DataOnlyService
 from .hddata import HdDataService
 from .voice import VoiceService
@@ -54,7 +55,7 @@ def make_backend(cfg: Config) -> RadioBackend:
 class Gateway:
     CLAIM_RETRY_S = 15.0                 # retry interval while another program holds the radio (K17)
 
-    def __init__(self, cfg: Config, *, backend: RadioBackend | None = None, telegram_transport=None):
+    def __init__(self, cfg: Config, *, backend: RadioBackend | None = None, telegram_transport=None, monitor_backend=None):
         self.cfg = cfg
         self.version = __version__
         self.started = time.time()
@@ -62,6 +63,19 @@ class Gateway:
         self.db = Database(os.path.join(cfg.gateway.data_dir, "gateway.sqlite3"))
         self.bus = EventBus()
         self.backend = backend or make_backend(cfg)
+        self.loop: asyncio.AbstractEventLoop | None = None
+        self.sdr_released = False
+        from .live import LiveAudio
+        self.live_audio = LiveAudio(self.bus)
+        self.backend.live_rx = self.live_audio.feed(self.backend.kind)
+        self.backend.live_wanted = lambda: bool(self.live_audio.listeners)
+        self.diversity = self.monitor = None
+        if cfg.radio.rsp1b_monitor:
+            from .diversity import Diversity, Monitor
+            self.diversity = Diversity(cfg, self._handle, late_primary=self._late_primary, monitor_ok=lambda: self.monitor.ok)
+            self.monitor = Monitor(cfg, self.diversity.on, monitor_backend)
+            self.monitor.backend.live_rx = self.live_audio.feed("rsp1b")
+            self.monitor.backend.on_state(lambda s, d: self.bus.publish("radio.state", {"state": s, "detail": d, "backend": "rsp1b", "secondary": True}))
         if self.backend.physical != cfg.physical and backend is None:
             raise RuntimeError("backend / configuration mismatch")
         if hasattr(self.backend, "wire_start"):
@@ -74,17 +88,30 @@ class Gateway:
                            cfg.radio.max_tx_per_hour, inhibited=bool(self.db.kv_get("tx.inhibited", False)),
                            max_airtime_s_per_hour=cfg.radio.max_airtime_s_per_hour,
                            enforce_arming=cfg.simulation.enforce_arming and not self.backend.physical)
+        if hasattr(self.backend, "go_on"):
+            self.backend.go_on = lambda: (False, "TX inhibit was switched on") if self.gate.inhibited else \
+                (self.gate.armed or self.gate.autonomous, "TX was disarmed")
+        self.gate.on_close = self.backend.request_stop       # closing the gate is not enough: the radio itself has to be told (GW-13)
+        self.backend.on_stop = self._radio_stop
+        self._stop_told = 0                                  # the request whose missing confirmation Telegram was told of
         self.scheduler = RadioScheduler(self.backend, self.gate, self.bus, max_tx_seconds=cfg.radio.max_tx_seconds,
                                         max_voice_seconds=cfg.radio.max_voice_tx_seconds,
                                         min_gap_s=cfg.radio.min_tx_gap_s,
                                         channel_clear_timeout_s=cfg.radio.channel_clear_timeout_s)
         self.scheduler.tx_hooks.append(self._record_tx)
+        from .ptt import PttService
+        self.ptt = PttService(self)
         self.stations = StationService(self.db, self.bus)
         self.messages = MessageService(cfg, self.db, self.bus, self.stations, self.scheduler)
         from .reliable import Reliable
+        if hasattr(self.backend, "on_taken_back"):
+            self.backend.on_taken_back = self.messages.taken_back
         self.reliable = Reliable(cfg, self.db, self.bus, self.scheduler, self.backend)
         self.messages.reliable = self.reliable
         self.voice = VoiceService(cfg, self.db, self.bus, self.stations, self.scheduler)
+        if getattr(self.backend, "hdvoice", None):
+            self.voice.hd_live = lambda: self.backend.hd_live_problem("tx")
+            self.voice.hd_live_now = self.backend.hdvoice.state_problem
         self.dataonly = DataOnlyService(cfg, self.bus)
         self.hddata = HdDataService(cfg, self.bus, self.gate, self)     # prototype, off by default
         self.location = LocationService(cfg, self.db, self.bus, self.stations)
@@ -120,6 +147,8 @@ class Gateway:
             self.messages.outcome_hooks.append(self.telegram.report_outcome)
             self.voice.inbound_hooks.append(self.telegram.forward_voice)
             self.location.hooks.append(self.live.on_position)
+            if cfg.hddata.telegram:
+                self.hddata.inbound_hooks.append(self.telegram.forward_hd)
         from .autonomy import AutonomyManager
         self.autonomy = AutonomyManager(self)
         self.backend.on_rx(self._dispatch)
@@ -137,7 +166,8 @@ class Gateway:
         if self.running:
             raise RuntimeError("the gateway is already running")
         self.db.reopen()                 # a no-op unless this object was started and stopped before
-        self.bus.bind_loop(asyncio.get_running_loop())
+        self.loop = asyncio.get_running_loop()
+        self.bus.bind_loop(self.loop)
         # transmissions of the last hour (also from before a restart) count against the hourly budgets
         now = time.time()
         rows = self.db.all("SELECT at, airtime_s FROM tx_log WHERE at > ?", (now - 3600,))
@@ -156,6 +186,8 @@ class Gateway:
         self._claim_task = None
         if not await self._start_radio():
             self._claim_task = asyncio.create_task(self._claim_loop(), name="radio-claim")
+        if self.monitor:
+            self.monitor.start()
         self.messages.start()
         self.voice.start()
         await asyncio.to_thread(self.hddata.start)
@@ -175,6 +207,10 @@ class Gateway:
         if self.db.closed:
             return                       # stopped already
         self.running = False
+        self.gate.disarm("gateway_stopping")     # first of all, while everything still works
+        if self.monitor:
+            await self.monitor.stop()
+            await self.diversity.stop()
         await self.autonomy.stop_loop()          # a session never outlives the service
         await self.return_telemetry.stop()
         for t in self._tasks:
@@ -196,6 +232,9 @@ class Gateway:
         except Exception:  # noqa: BLE001
             pass
         self.claim.release()
+        r = self.backend.stop_status()
+        if r and r["state"] != "confirmed":
+            self.log("error", "tx", f"the gateway stopped. {stop_words(r)[0]}", r)
         self.db.kv_set("clean_stop", True)
         self.log("info", "gateway", "stopped")
         self.db.close()
@@ -232,8 +271,48 @@ class Gateway:
                                   "kind": frame.kind, "ref": frame.ref, "ok": int(res.ok),
                                   "simulated": int(res.simulated)})
 
+    # ---- the RSP1B, lent to another program -----------------------------------------------------------------------
+    def _sdr_mode(self) -> str:
+        return "monitor" if self.monitor else "primary" if self.cfg.rx_only else ""
+
+    async def release_sdr(self, by: str) -> dict:
+        """Close the RSP1B and give up its lock, so that another program can use it. The gateway goes on without it."""
+        mode = self._sdr_mode()
+        if mode == "monitor":
+            await self.monitor.release()
+        elif mode == "primary" and not self.sdr_released:
+            self.sdr_released = True
+            if self._claim_task:
+                self._claim_task.cancel()
+            await self.backend.stop()
+            self.claim.release()
+            self.backend.set_state("stopped", "released for another program")
+        self.log("info", "radio", f"RSP1B released by {by}")
+        return {"mode": mode, "released": True}
+
+    async def reclaim_sdr(self, by: str) -> dict:
+        mode = self._sdr_mode()
+        if mode == "monitor":
+            self.monitor.reclaim()
+        elif mode == "primary" and self.sdr_released:
+            self.sdr_released = False
+            if not await self._start_radio():
+                self._claim_task = asyncio.create_task(self._claim_loop(), name="radio-claim")
+        self.log("info", "radio", f"RSP1B taken back by {by}")
+        return {"mode": mode, "released": False}
+
     # ---- radio --------------------------------------------------------------------------------------------------
     async def _dispatch(self, f: RxFrame) -> None:
+        if self.diversity is not None:
+            await self.diversity.on(f, "dm32")
+        else:
+            await self._handle(f)
+
+    def _late_primary(self, f: RxFrame) -> None:
+        """The DM32's copy of a text that the SDR delivered first: known already, but its receipt is still owed."""
+        self.messages._answer(f, duplicate=False)
+
+    async def _handle(self, f: RxFrame) -> None:
         if self.backend.physical and not self.cfg.rx_only and f.src.upper() == self.cfg.gateway.callsign.upper():
             # the gateway's own transmission decoded by its own receiver (blanking missed a tail): never an input
             self.own_rx += 1
@@ -247,7 +326,7 @@ class Gateway:
             elif f.kind == "voice":
                 await asyncio.to_thread(self.voice.inbound, f)     # Codec 2 + ffmpeg off the event loop
             elif f.kind == "location":
-                if (self.backend.kind in ("pluto", "split_sdr", "rsp1b")
+                if ((self.backend.kind in ("pluto", "split_sdr", "rsp1b") or f.path == "rsp1b")
                         and (f.location or {}).get("protocol") == "m17-vd-location-v1"):
                     # RC2.3 C4: the v1 source rule shared with the DM32 path and the rc23 receiver
                     from ..rc23 import v1_source_verdict
@@ -297,6 +376,23 @@ class Gateway:
             self.messages.kick()
         return d
 
+    def _radio_stop(self, r: dict) -> None:
+        """What the radio said to a stop request, or that it said nothing."""
+        self.bus.publish("radio.stop", r)
+        ok, words = r["state"] == "confirmed", stop_words(r)
+        if self.db.closed or r["reason"] == "connected" and ok:
+            return                                           # every new connection of a disarmed gateway begins with one
+        if r["state"] != "pending":
+            self.log("info" if ok else "error", "tx", f"stop ({r['reason']}): {words[0]}", r)
+        if ok and self._stop_told == r["id"] and self.telegram:
+            self.telegram.notify(" / ".join(words))          # the good news after "not confirmed"
+        if not ok:
+            self._stop_told = r["id"]
+
+    async def stop_report(self, timeout: float = 2.0) -> dict | None:
+        """The radio's word on the stop that was just asked for. ``state`` is "confirmed" only when the radio said so."""
+        return await self.backend.stop_settled(timeout)
+
     def disarm_tx(self, by: str) -> None:
         self.gate.disarm()
         self.autonomy.stop("disarmed", by=by)
@@ -320,11 +416,20 @@ class Gateway:
             a.append({"level": level, "code": code, "text": text})
 
         st = self.backend.state
-        if st not in ("connected", "rx", "tx"):
+        if self.sdr_released:
+            add("warning", "radio", "The RSP1B is released for another program; take it back on the Radio page")
+        elif st not in ("connected", "rx", "tx"):
             add("error" if st in ("unavailable", "error") else "warning", "radio",
                 f"Radio {st}" + (f": {self.backend.last_error}" if self.backend.last_error else ""))
+        if self.monitor and not self.monitor.ok:
+            add("warning", "monitor", "Second receiver (RSP1B) " + ("released for another program" if self.monitor.released else self.monitor.backend.state)
+                + "; the DM32 is not affected")
         if self.gate.inhibited:
             add("warning", "tx_inhibited", "TX inhibited")
+        rs = self.backend.stop_status()
+        if rs and (rs["state"] in ("unconfirmed", "not_connected") or rs["state"] == "pending" and time.time() - rs["asked_at"] > 2
+                   or rs["state"] == "confirmed" and (rs["packet_until"] or 0) > time.time()):
+            add("error" if rs["state"] != "confirmed" else "warning", "radio_stop", stop_words(rs)[0])
         if self.scheduler.stuck:
             add("error", "tx_stuck", f"A transmission ({self.scheduler.stuck['kind']}) did not return; TX is "
                 "disarmed and blocked until it does. Check the radio; restart the service if it stays.")
@@ -375,9 +480,11 @@ class Gateway:
                             "version": self.version, "started": self.started, "host": self.sysmon.host},
                 "radio": {"backend": b.kind, "state": b.state, "physical": b.physical,
                           "simulated": not b.physical, "rx_only": self.cfg.rx_only, "tx": self.gate.to_dict(),
-                          "tx_check": self.scheduler.check().to_dict(),
+                          "tx_check": self.scheduler.check().to_dict(), "stop": b.stop_status(),
                           "on_air": self.scheduler.tx_active.ref if self.scheduler.tx_active else None},
                 "hddata": {"enabled": self.cfg.hddata.enabled, "receive_only": self.hddata.receive_only},
+                "monitor": {"state": self.monitor.backend.state, "released": self.monitor.released} if self.monitor else None,
+                "live_voice": b.capabilities().live_voice, "live_codecs": list(b.capabilities().live_codecs), "text_max": self.messages.text_max(),
                 "internet": {True: "online", False: "offline", None: "unknown"}[self.network.internet_ok],
                 "telegram": (self.telegram.state if self.telegram else "disabled"),
                 "telegram_simulated": bool(self.telegram and self.telegram.api.simulated),
@@ -434,7 +541,7 @@ class Gateway:
             cmp["queue"] = {**s["queue"], "detail": {**s["queue"]["detail"],
                                                      "oldest_wait_s": int(s["queue"]["detail"]["oldest_wait_s"] // 60)}}
             cmp["radio"] = {k: v for k, v in s["radio"]["tx"].items() if k != "arm_remaining_s"} | \
-                {"state": s["radio"]["state"], "on_air": s["radio"]["on_air"]}
+                {"state": s["radio"]["state"], "stop": s["radio"]["stop"], "on_air": s["radio"]["on_air"]}
             if cmp != self._last_status:
                 self._last_status = cmp
                 self.bus.publish("status", s)
@@ -496,9 +603,11 @@ class Gateway:
         out["voice"] = len(old)
         # size cap: the oldest positions go first (the bulk of the data)
         trimmed = 0
-        while self.db.size_mb() > r.max_db_mb and trimmed < 20:
-            n = self.db.execute("DELETE FROM positions WHERE id IN (SELECT id FROM positions ORDER BY rx_time "
-                                "LIMIT 5000)").rowcount
+        while self.db.used_mb() > r.max_db_mb and trimmed < 20:
+            # never the last day's, and never all: a history that ends today is worth more than a file below its cap
+            left = self.db.scalar("SELECT COUNT(*) FROM positions") or 0
+            n = self.db.execute("DELETE FROM positions WHERE id IN (SELECT id FROM positions WHERE rx_time < ? ORDER BY rx_time LIMIT ?)",
+                                (now - day, min(5000, max(0, left - 1000)))).rowcount
             self.db.checkpoint()
             trimmed += 1
             if not n:

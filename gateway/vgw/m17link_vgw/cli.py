@@ -148,6 +148,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="SIMULATION of the DM32 backend: the real DM32 adapter over the Phase 10 virtual radio (stations 4X1ABC, 4X5DEF)")
     s.add_argument("--dm32-fw", choices=["plain", "reliable", "roles"], default="plain",
                    help="with --dm32: which SIMULATED firmware generation the virtual DM32 reports (default plain)")
+    s.add_argument("--hdlive", action="store_true", help="with --dm32: a SIMULATED firmware that carries HD LIVE calls both ways (needs an IMBE library)")
+    s.add_argument("--hd-tx", action="store_true", help="with --dm32 --hddata: the SIMULATED firmware also sends")
     s.add_argument("--hddata", type=float, nargs="?", const=1.0, metavar="SPEED",
                    help="HD DATA with a simulated partner, at SPEED times real time (0 = as fast as possible); with --dm32: receive only "
                         "over the simulated DM32")
@@ -189,7 +191,9 @@ def main(argv: list[str] | None = None) -> int:
             over["field"] = {"station": "4X1ABC"}
             over["simulation"]["enforce_arming"] = False
         if a.hddata is not None:
-            over["hddata"] = {"enabled": True, "source": "dm32" if a.dm32 else "simulator", "speed": a.hddata}
+            over["hddata"] = {"enabled": True, "source": "dm32" if a.dm32 else "simulator", "speed": a.hddata} | ({"transmit": True} if a.dm32 and a.hd_tx else {})
+        if a.hdlive and a.dm32:
+            over["hdlive"] = {"enabled": True, "transmit": True}
         if a.telemetry_demo:
             over["field"] = {"station": "N0FIELD"}
         if a.rc23_demo:

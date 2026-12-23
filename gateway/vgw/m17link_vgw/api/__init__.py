@@ -85,6 +85,7 @@ class ReliablePeer(BaseModel):
 
 class HdText(BaseModel):
     text: str = Field(..., min_length=1, max_length=4000)
+    to: str | None = Field(None, max_length=12)
     mcs: int | None = Field(None, ge=1, le=3)
 
 
@@ -94,6 +95,7 @@ class HdPosition(BaseModel):
     alt_m: float | None = Field(None, ge=-500, le=20000)
     fix_time: int | None = Field(None, gt=0)
     source: Literal["gps", "fixed", "dmr", "other", "host"] = "fixed"
+    to: str | None = Field(None, max_length=12)
     mcs: int | None = Field(None, ge=1, le=3)
 
 
@@ -101,6 +103,7 @@ class HdTelemetry(BaseModel):
     battery_pct: int | None = Field(None, ge=0, le=100)
     battery_mv: int | None = Field(None, ge=0, le=65000)
     uptime_s: int | None = Field(None, ge=0)
+    to: str | None = Field(None, max_length=12)
     mcs: int | None = Field(None, ge=1, le=3)
 
 
@@ -301,7 +304,7 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
     @app.get("/api/v1/radio")
     async def radio(_=Depends(viewer)):
         d = gw.backend.describe()
-        d["gate"] = gw.gate.to_dict()
+        d["gate"], d["stop"] = gw.gate.to_dict(), gw.backend.stop_status()
         d["tx_check"] = gw.scheduler.check().to_dict()
         d["scheduler"] = gw.scheduler.to_dict()
         d["configured_backend"] = cfg.radio.backend
@@ -322,7 +325,7 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
     @app.post("/api/v1/radio/disarm")
     async def disarm(u=Depends(admin)):
         gw.disarm_tx(u["name"])
-        return gw.gate.to_dict()
+        return gw.gate.to_dict() | {"radio_stop": await gw.stop_report()}
 
     @app.post("/api/v1/radio/inhibit")
     async def inhibit(on: bool = Query(...), u=Depends(actor)):
@@ -330,7 +333,7 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         if not on and u["role"] != "admin":
             raise HTTPException(403, {"error": "forbidden", "detail": "only an administrator can clear the inhibit"})
         gw.set_inhibit(on, u["name"])
-        return gw.gate.to_dict()
+        return gw.gate.to_dict() | {"radio_stop": await gw.stop_report() if on else None}
 
     # ---- G16 autonomous session ------------------------------------------------------------------------------------
     @app.get("/api/v1/autonomy")
@@ -410,6 +413,33 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         return gw.messages.list(station=station, q=q, direction=direction, state=state, origin=origin, before=before,
                                 limit=limit)
 
+    @app.get("/api/v1/messages/export")
+    async def messages_export(format: Literal["csv", "json", "txt"] = "csv", station: str | None = None, q: str | None = Query(None, max_length=100),
+                              direction: str | None = None, state: str | None = None, origin: str | None = None, since: float | None = None,
+                              before: float | None = None, _=Depends(viewer)):
+        """The history with the same filters as the list, oldest first, at most 50,000 messages."""
+        rows = await asyncio.to_thread(lambda: gw.messages.list(station=station, q=q, direction=direction, state=state, origin=origin, before=before,
+                                                                since=since, limit=50_000, most=50_000))
+        rows.reverse()
+        iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))  # noqa: E731
+        out = [{"time_utc": iso(m["created_at"]), "direction": m["direction"], "station": m["station_id"],
+                "destination": m["evidence"].get("dst") if m["direction"] == "in" else m["station_id"], "text": m["text"], "state": m["state"],
+                "origin": m["origin"], "author": m.get("author") or "", "receiver": m["evidence"].get("path") or "", "simulated": bool(m["simulated"])} for m in rows]
+        if format == "json":
+            body, mime = json.dumps({"schema": "m17link.messages.v1", "gateway": cfg.gateway.callsign, "messages": out}, ensure_ascii=False, indent=1), "application/json"
+        elif format == "txt":
+            body, mime = "".join(f"[{m['time_utc']}] {m['station']} {'->' if m['direction'] == 'out' else '<-'} {m['text']}  ({m['state']})\n" for m in out), "text/plain"
+        else:
+            import csv
+            f = io.StringIO()
+            w = csv.writer(f)
+            w.writerow(["time_utc", "direction", "station", "destination", "text", "state", "origin", "author", "receiver", "simulated"])
+            # a text from the air must not become a formula in a spreadsheet
+            w.writerows([[f"'{v}" if isinstance(v, str) and v[:1] in "=+-@\t\r" and k != "destination" else v for k, v in m.items()] for m in out])
+            body, mime = "\ufeff" + f.getvalue(), "text/csv"
+        return Response(body.encode(), media_type=f"{mime}; charset=utf-8", headers={
+            "Content-Disposition": f'attachment; filename="m17-messages-{int(time.time())}.{format}"'})
+
     @app.get("/api/v1/conversations")
     async def conversations(_=Depends(viewer)):
         return gw.messages.conversations()
@@ -470,13 +500,13 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         return {"items": gw.voice.list(station, direction), "info": gw.voice.info()}
 
     @app.post("/api/v1/voice", status_code=201)
-    async def voice_send(station: str = Form(""), audio: UploadFile = File(...), u=Depends(admin)):
+    async def voice_send(station: str = Form(""), codec: Literal["", "codec2", "imbe_4400"] = Form(""), audio: UploadFile = File(...), u=Depends(admin)):
         data = await audio.read(cfg.voice.max_upload_bytes + 1)
         # ffmpeg and Codec 2 run in a worker thread, so the event loop (radio, WebSocket) is not held up
         station = station or cfg.field.station
         if not station:
             raise HTTPException(422, {"error": "no_station", "detail": "no station given and no field handheld configured"})
-        return await asyncio.to_thread(gw.voice.create, station, data, origin="web", author=u["name"])
+        return await asyncio.to_thread(gw.voice.create, station, data, origin="web", author=u["name"], codec=codec)
 
     @app.get("/api/v1/voice/{vid}/audio")
     async def voice_audio(vid: str, format: str = Query("", pattern="^(|wav)$"), _=Depends(viewer)):
@@ -515,27 +545,29 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
 
     @app.post("/api/v1/hddata/text", status_code=201)
     async def hddata_text(body: HdText, u=Depends(admin)):
-        return await asyncio.to_thread(gw.hddata.send, "text", body.mcs, text=body.text)
+        return await asyncio.to_thread(gw.hddata.send, "text", body.mcs, body.to, text=body.text)
 
     @app.post("/api/v1/hddata/position", status_code=201)
     async def hddata_position(body: HdPosition, u=Depends(admin)):
-        return await asyncio.to_thread(gw.hddata.send, "position", body.mcs, **body.model_dump(exclude={"mcs"}))
+        return await asyncio.to_thread(gw.hddata.send, "position", body.mcs, body.to, **body.model_dump(exclude={"mcs", "to"}))
 
     @app.post("/api/v1/hddata/telemetry", status_code=201)
     async def hddata_telemetry(body: HdTelemetry, u=Depends(admin)):
-        return await asyncio.to_thread(gw.hddata.send, "telemetry", body.mcs, **body.model_dump(exclude={"mcs"}))
+        return await asyncio.to_thread(gw.hddata.send, "telemetry", body.mcs, body.to, **body.model_dump(exclude={"mcs", "to"}))
 
     @app.post("/api/v1/hddata/file", status_code=201)
-    async def hddata_file(file: UploadFile = File(...), mcs: int | None = Form(None, ge=1, le=3), u=Depends(admin)):
+    async def hddata_file(file: UploadFile = File(...), mcs: int | None = Form(None, ge=1, le=3), to: str | None = Form(None, max_length=12),
+                          u=Depends(admin)):
         data = await file.read(cfg.hddata.max_file_bytes + 1)
-        return await asyncio.to_thread(gw.hddata.send, "file", mcs, name=file.filename or "file.bin", content=data)
+        return await asyncio.to_thread(gw.hddata.send, "file", mcs, to, name=file.filename or "file.bin", content=data)
 
     @app.post("/api/v1/hddata/voice", status_code=201)
-    async def hddata_voice(audio: UploadFile = File(...), codec: str = Form("imbe_4400"), mcs: int | None = Form(None, ge=1, le=3), u=Depends(admin)):
+    async def hddata_voice(audio: UploadFile = File(...), codec: str = Form("imbe_4400"), mcs: int | None = Form(None, ge=1, le=3),
+                           to: str | None = Form(None, max_length=12), u=Depends(admin)):
         data = await audio.read(cfg.voice.max_upload_bytes + 1)
         if len(data) > cfg.voice.max_upload_bytes:
             raise MessageError("too_large", f"{cfg.voice.max_upload_bytes} bytes at most", 413)
-        return await asyncio.to_thread(gw.hddata.send, "voice", mcs, content=data, codec=codec)
+        return await asyncio.to_thread(gw.hddata.send, "voice", mcs, to, content=data, codec=codec)
 
     @app.post("/api/v1/hddata/link/{name}")
     async def hddata_link(name: str, u=Depends(admin)):
@@ -785,6 +817,7 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         events = [redact(_json_fields(dict(e), "data")) for e in gw.db.all(sql, tuple(args))]
         return {"events": events, "radio": gw.backend.health(),
                 "scheduler": gw.scheduler.to_dict(), "return_telemetry": gw.return_telemetry.info(),
+                "receivers": await receivers(), "audio": await audio_info(), "hddata": gw.hddata.diagnostics(), "metrics": gw.last_metrics,
                 "messages": gw.messages.counters, "voice": gw.voice.counters,
                 "location": gw.location.counters, "telegram": gw.telegram.health() if gw.telegram else None,
                 "bus": {"published": gw.bus.published, "subscribers": gw.bus.subscribers},
@@ -792,12 +825,15 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
                              "recovered_from": gw.db.recovered_from}, "recovery": gw.recovery}
 
     @app.get("/api/v1/diagnostics/export")
-    async def diag_export(_=Depends(viewer)):
-        """A ZIP for support: configuration (no secrets), counters, recent events, metrics. Redacted twice."""
+    async def diag_export(location: Literal["remove", "keep"] = "keep", _=Depends(viewer)):
+        """A ZIP for support: configuration (no secrets), counters, recent events, metrics. Redacted twice. ``location=remove`` also takes out
+        coordinates."""
+        from ..security import redact_location
+        clean = (lambda x: redact_location(redact(x))) if location == "remove" else redact
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
             def put(name, obj):
-                z.writestr(name, json.dumps(redact(obj), indent=1, ensure_ascii=False, default=str))
+                z.writestr(name, json.dumps(clean(obj), indent=1, ensure_ascii=False, default=str))
             put("config.json", cfg.public_dict())
             put("status.json", gw.status())
             put("radio.json", gw.backend.describe())
@@ -810,8 +846,14 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
                                   "location": gw.location.counters,
                                   "telegram": gw.telegram.health() if gw.telegram else None})
             put("recovery.json", gw.recovery)
-            z.writestr("README.txt", "M17Link Gateway diagnostic export. Message texts, positions and Telegram ids are "
-                                     "not included. Secrets are redacted.\n")
+            put("protocols.json", await protocols())
+            put("receivers.json", await receivers())
+            put("audio.json", await audio_info())
+            put("hddata.json", gw.hddata.diagnostics())
+            put("queues.json", {"queue": gw.messages.queue_stats(), "voice_queue": gw.voice.queue_depth(), "return_telemetry": gw.return_telemetry.info()})
+            z.writestr("README.txt", "M17Link Gateway diagnostic export. Message texts and Telegram ids are not included. "
+                                     "Secrets are redacted. " + ("Coordinates are removed.\n" if location == "remove" else
+                                     "Coordinates of the configuration may be included; location=remove leaves them out.\n"))
         return Response(buf.getvalue(), media_type="application/zip", headers={
             "Content-Disposition": f'attachment; filename="m17gw-diagnostics-{int(time.time())}.zip"'})
 
@@ -899,6 +941,111 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
             raise HTTPException(422, {"error": "bad_value", "detail": str(e)}) from None
 
     # ---- WebSocket ---------------------------------------------------------------------------------------------------
+    def _ws_user(sock: WebSocket) -> dict | None:
+        """The user of an audio socket. A browser must come from this site: a page elsewhere could otherwise use the cookie."""
+        origin = sock.headers.get("origin")
+        if origin and origin.partition("://")[2] != sock.headers.get("host", ""):
+            return None
+        if not cfg.security.auth_required:
+            return {"name": "local", "role": "admin"}
+        h = sock.headers.get("authorization", "")
+        return sessions.get(sock.cookies.get(COOKIE)) or (tokens.check(h[7:].strip()) if h.lower().startswith("bearer ") else None)
+
+    @app.get("/api/v1/audio")
+    async def audio_info(u=Depends(viewer)):
+        """Live listening and live push-to-talk: what is possible here and why not."""
+        return {"live": gw.live_audio.to_dict(), "ptt": gw.ptt.info()}
+
+    @app.websocket("/api/v1/audio/live")
+    async def audio_live(sock: WebSocket):
+        """Calls while they are received: JSON start / problem / end, and binary units: call id, lost flag, 320 samples s16le at 8 kHz."""
+        if not _ws_user(sock):
+            await sock.close(code=4401)
+            return
+        await sock.accept()
+        li = gw.live_audio.join()
+
+        async def gone():
+            while (await sock.receive())["type"] != "websocket.disconnect":
+                pass
+        end = asyncio.create_task(gone())
+        try:
+            while True:
+                get = asyncio.create_task(li.q.get())
+                await asyncio.wait({get, end}, return_when=asyncio.FIRST_COMPLETED, timeout=20)
+                if end.done():
+                    get.cancel()
+                    break
+                if not get.done():
+                    get.cancel()
+                    await sock.send_json({"type": "ping"})
+                    continue
+                x = get.result()
+                await (sock.send_bytes(x) if isinstance(x, bytes) else sock.send_text(x))
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        finally:
+            end.cancel()
+            gw.live_audio.leave(li)
+
+    @app.websocket("/api/v1/audio/ptt")
+    async def audio_ptt(sock: WebSocket):
+        """Live push-to-talk (core/ptt.py): {"type": "start", "dst", "codec"}, binary units of 320 samples s16le at 8 kHz, {"type": "stop"}."""
+        from ..core.ptt import PttRefused
+        from ..radio.base import RadioError
+        u = _ws_user(sock)
+        if not u or u["role"] != "admin":
+            await sock.close(code=4401 if not u else 4403)
+            return
+        await sock.accept()
+
+        async def receive():
+            m = await sock.receive()
+            if m["type"] == "websocket.disconnect":
+                raise ConnectionError
+            return m["bytes"] if m.get("bytes") is not None else None
+        try:
+            while True:
+                m = await sock.receive()
+                if m["type"] == "websocket.disconnect":
+                    return
+                try:
+                    d = json.loads(m.get("text") or "{}")
+                except ValueError:
+                    d = {}
+                if d.get("type") != "start":
+                    continue                                             # audio behind a stop or a refusal is dropped
+                try:
+                    r = await gw.ptt.run(str(d.get("dst", ""))[:12], str(d.get("codec", "codec2_3200"))[:20], u["name"], receive,
+                                         lambda **k: sock.send_json(k))
+                except PttRefused as e:
+                    r = {"type": "refused", "reason": e.code, "detail": e.detail}
+                except RadioError as e:
+                    r = {"type": "refused", "reason": "radio_error", "detail": str(e)[:200]}
+                await sock.send_json(r)
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+
+    @app.post("/api/v1/radio/rsp1b/{action}")
+    async def rsp1b_action(action: Literal["release", "reclaim"], u=Depends(admin)):
+        """Lend the RSP1B to another program, and take it back. A DM32 is not touched."""
+        if not (gw.monitor or cfg.rx_only):
+            raise HTTPException(409, {"error": "no_rsp1b", "detail": "this configuration uses no RSP1B"})
+        return await (gw.release_sdr if action == "release" else gw.reclaim_sdr)(u["name"])
+
+    @app.get("/api/v1/protocols")
+    async def protocols(u=Depends(viewer)):
+        """What can be received and sent here, for each of the five protocols, and why not."""
+        from ..core.protocols import table
+        return {"items": table(gw), "hd_live_codec": gw.voice.info()["imbe"]}
+
+    @app.get("/api/v1/radio/receivers")
+    async def receivers(u=Depends(viewer)):
+        """Every receiver on its own, and what was heard by both."""
+        p = {"path": gw.backend.kind, "state": gw.backend.state, "receive_only": cfg.rx_only, "released": gw.sdr_released, "counters": dict(gw.backend.counters),
+             "data_path": gw.backend.data_path()}
+        return {"primary": p, "monitor": gw.monitor.health() if gw.monitor else None, "diversity": gw.diversity.to_dict() if gw.diversity else None}
+
     @app.websocket("/api/v1/ws")
     async def ws(sock: WebSocket):
         if cfg.security.auth_required:
@@ -1024,6 +1171,26 @@ def _maps(cfg):
         return None
 
 
+def _sim_hd_live(cs: str, now: float, seconds: float):
+    """SIMULATION: an HD LIVE call made here from a synthetic tone. Needs the IMBE codec: nothing else is sent in its place."""
+    import numpy as np
+
+    from ..radio.base import RxFrame
+    try:
+        from m17link_hd import voice
+        n = int(seconds * 8000) // 320 * 320
+        t = np.arange(n) / 8000
+        pcm = (6000 * np.sin(2 * np.pi * 180 * t) * (.6 + .4 * np.sin(2 * np.pi * 3 * t))).astype(np.int16)
+        frames = b"".join(voice.encode(pcm, "imbe_4400", synthetic=True).frames)
+    except (ImportError, RuntimeError) as e:                       # CodecUnavailable is a RuntimeError
+        raise HTTPException(503, {"error": "codec_unavailable", "detail": str(e)}) from None
+    frames = frames[:len(frames) // 22 * 22]
+    k = len(frames) // 22
+    return RxFrame("voice", cs, "@ALL", voice_frames=frames, voice_mode=4400, voice_codec="imbe_4400", rx_time=now, simulated=True, raw_id=f"simhd:{time.time_ns()}",
+                   voice_rx={"frames_span": k, "frames_ok": k, "frames_untrusted": 0, "frames_missing": 0, "frames_lead_missing": 0, "duplicates": 0, "out_of_order": 0,
+                             "eos_seen": True, "tail_unknown": False, "end_reason": "eos", "source": "simulator", "lost_at": []})
+
+
 async def _sim(gw, b, body: SimAction) -> dict:
     w = b.world
     now = time.time()
@@ -1036,6 +1203,8 @@ async def _sim(gw, b, body: SimAction) -> dict:
         await b.inject(w.text_frame(cs, now, body.text))
     elif a == "voice":
         await b.inject(w.voice_frame(cs, now, body.value or 3.0))
+    elif a == "hd_live":
+        await b.inject(await asyncio.to_thread(_sim_hd_live, cs, now, min(20.0, body.value or 3.0)))
     elif a == "position":
         await b.inject(w.position_frame(cs, now))
     elif a == "duplicate":

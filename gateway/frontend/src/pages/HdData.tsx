@@ -12,6 +12,7 @@ import { label } from '../lib/labels';
 import { toWav8k } from '../lib/wav';
 import { ActionButton, Card, Chip, Confirm, Empty, ErrorNote, Ltr, PageHeader, Segmented, SimBadge, useAction, useToast, type Tone } from '../components/ui';
 import { Icon } from '../components/Icon';
+import { ProtocolsCard } from '../components/Protocols';
 import type { Key } from '../i18n/en';
 
 const LOOK: Record<string, [Tone, string, string?]> = {
@@ -57,8 +58,10 @@ export default function HdData() {
       {d?.info.running && (
         <>
           <p className={cls(note, d.info.simulated ? 'border-sim/40 bg-sim/10 text-sim' : 'border-warn/40 bg-warn/10 text-warn')} data-testid="hd-stage">
-            {d.info.simulated && t('hd.stageSim')} {rxOnly ? t('hd.stageRx') : ''}
+            {d.info.simulated && t('hd.stageSim')} {rxOnly ? t('hd.stageRx') : d.info.real_transmission ? t('hd.stageReal') : ''}
           </p>
+          {!rxOnly && !d.info.tx.possible && <p className={cls(note, 'border-warn/40 bg-warn/10 text-warn')} role="status" data-testid="hd-tx-problem" data-problem={d.info.tx.problem}>
+            <b>{t(d.info.tx.locked ? 'hd.txLocked' : 'hd.txNow')}</b> {label(t, 'hd.tx', d.info.tx.problem)}</p>}
           {rxOnly && d.radio && (
             <p className="flex flex-wrap items-center gap-2 text-[13px]" data-testid="hd-radio">
               <Chip tone={d.radio.state === 'listening' ? 'ok' : d.radio.state === 'waiting' ? 'info' : 'warn'} dot>{label(t, 'hd.r', d.radio.state)}</Chip>
@@ -78,6 +81,8 @@ export default function HdData() {
               <Received d={d} rxOnly={rxOnly} reload={r.reload} />
             </div>
           </div>
+          <ProtocolsCard />
+          <p className="text-xs text-faint" data-testid="hd-store">{t('hd.stored')} <Ltr>{fmtBytes(d.info.stored_bytes)} / {fmtBytes(d.info.max_store_bytes)}</Ltr></p>
           {!rxOnly && <Legend />}
           {d.info.simulated && <SimTools d={d} rxOnly={rxOnly} act={act} />}
         </>
@@ -120,12 +125,13 @@ function SimTools({ d, rxOnly, act }: { d: Hd; rxOnly: boolean; act: (p: string,
 function Transfer({ x, act }: { x: HdTransfer; act: (p: string, ok?: Key) => void }) {
   const { t } = usePrefs();
   const [cancel, setCancel] = useState(false);
-  const known = t(`hd.m.${x.state}` as Key);
+  const state = x.state === 'SENDING' && x.blocked && !x.bursts ? 'QUEUED' : x.state;      // nothing of it was on air yet
+  const known = t(`hd.m.${state}` as Key);
   const tone = x.state === 'DELIVERED' ? 'bg-ok' : x.state === 'REJECTED' ? 'bg-bad' : x.state === 'UNKNOWN' ? 'bg-warn' : 'bg-accent';
   return (
     <li className="space-y-1.5 py-2.5" data-testid="hd-transfer" data-id={x.id}>
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
-        <HdState state={x.state} />
+        <HdState state={state} />
         <span className="font-medium">{label(t, 'hd.k', x.kind)}</span>
         <span className="text-muted">{t('hd.to')} <Ltr className="font-mono">{x.peer}</Ltr></span>
         <span className="ms-auto text-[11px] text-faint">{fmtAgo(x.updated, t)}</span>
@@ -140,6 +146,9 @@ function Transfer({ x, act }: { x: HdTransfer; act: (p: string, ok?: Key) => voi
         {x.rate_bps > 0 && <span><Ltr>{(x.rate_bps / 1000).toFixed(1)} kbit/s</Ltr></span>}
         {!!x.bursts && <span>{t('hd.bursts')} <Ltr>{x.bursts}</Ltr></span>}
         {!!x.repeats && <span>{t('hd.repeats')} <Ltr>{x.repeats}</Ltr></span>}
+        {!x.final && !!x.missing?.length && <span>{t('hd.missing')} <Ltr>{x.missing.length}{x.missing.length <= 6 ? ` (${x.missing.map((n) => n + 1).join(', ')})` : ''}</Ltr></span>}
+        {!x.final && x.eta_s != null && <span>{t('hd.eta')} {fmtDur(Math.ceil(x.eta_s), t)}</span>}
+        {x.stage && !x.final && <span data-testid="hd-stage-of" data-stage={x.stage}>{label(t, 'hd.st', x.stage)}</span>}
       </p>
       <p className="text-[13px]" data-testid="hd-meaning">{known}{' '}
         {x.reason && <span className="text-muted">({label(t, 'hd.w', x.reason)})</span>}
@@ -231,12 +240,17 @@ function Compose({ d, onSent }: { d: Hd; onSent: () => void }) {
   const { t } = usePrefs();
   const run = useAction();
   const [kind, setKind] = useState<Kind>('text');
+  const [to, setTo] = useState('');
+  const fixed = d.info.source === 'simulator', dest = fixed ? '' : to.trim().toUpperCase();
+  const allowed = d.info.tx.possible && (fixed || !dest || /^[A-Z0-9/.-]{3,9}$/.test(dest));
   const [text, setText] = useState('');
   const [lat, setLat] = useState(''), [lon, setLon] = useState('');
   const [bat, setBat] = useState('');
   const [file, setFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
-  const send = async (path: string, body: unknown, done: () => void) => {
+  const [working, setBusy] = useState(false);
+  const busy = working || !allowed;
+  const send = async (path: string, body: FormData | Record<string, unknown>, done: () => void) => {
+    if (dest) { if (body instanceof FormData) body.append('to', dest); else body = { ...body, to: dest }; }
     setBusy(true);
     const ok = await run(() => api.post(`/hddata/${path}`, body), 'hd.queued');
     setBusy(false);
@@ -251,8 +265,10 @@ function Compose({ d, onSent }: { d: Hd; onSent: () => void }) {
   const num = (s: string, max: number) => s.trim() !== '' && Number.isFinite(+s) && Math.abs(+s) <= max;
   const go = 'btn-primary', icon = <Icon name="send" size={14} flip />;
   return (
-    <Card title={<>{t('hd.send')} {t('hd.to')} <Ltr className="font-mono normal-case">{d.partner}</Ltr></>}>
+    <Card title={<>{t('hd.send')} {t('hd.to')} <Ltr className="font-mono normal-case">{dest || d.partner}</Ltr></>}>
       <div className="space-y-2.5" data-testid="hd-compose">
+        {!fixed && <label className="block"><span className="label">{t('hd.dest')}</span><input className="input font-mono" dir="ltr" maxLength={9} value={to} placeholder={d.partner}
+          onChange={(e) => setTo(e.target.value)} data-testid="hd-to" /></label>}
         <div className="overflow-x-auto"><Segmented<Kind> value={kind} onChange={setKind} label={t('hd.what')}
           options={(['text', 'voice', 'file', 'position', 'telemetry'] as Kind[]).map((k) => ({ value: k, label: t(`hd.k.${k}` as Key) }))} /></div>
         {kind === 'text' && <>

@@ -26,7 +26,8 @@ CAP_DEVICE_STATUS = 1 << 13
 REC_CORE, REC_OWNER, REC_LEN = 69, 74, 93
 V_SESSION, V_CHANNEL, V_LAST_RX, V_COUNTERS, V_INHIBIT, V_HOSTROLE, V_OWNER, V_HOSTTX, V_RXACK = 1, 2, 4, 8, 16, 32, 64, 128, 256
 KNOWN_VALID = 0x1FF
-PKT_RESULT = {8: "queued in the radio's TX pipeline (not aired, not delivered)", 6: "refused by the radio"}
+PKT_RESULT = {8: "queued in the radio's TX pipeline (not aired, not delivered)", 6: "refused by the radio",
+              1: "sent", 3: "taken back before its end", 7: "ended by the radio on air"}      # 1, 3 and 7: later firmware (contract revisions 3 and 4)
 PKT_REFUSAL = {0: None}
 RX_RESULT = {0: "ok", 1: "duplicate", 2: "rejected"}
 B40 = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-/."
@@ -108,7 +109,7 @@ class Device:
         pid, res, ref, vt, vid = self.host_pkt
         return {"packet_id": pid, "result_code": res, "result": PKT_RESULT.get(res), "refusal_code": ref if res == 6 else None,
                 "vd_type": vt or None, "vd_id": vid if vt else None,
-                "queued": res == 8, "aired": None, "delivered": None,                      # the record never says aired or delivered
+                "queued": res == 8, "aired": True if res == 1 else None, "delivered": None,       # never "delivered"
                 "note": "evidence of what the radio was handed, not of transmission or delivery"}
 
     def _receipt(self) -> dict | None:

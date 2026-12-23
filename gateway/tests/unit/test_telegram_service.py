@@ -331,7 +331,7 @@ async def test_commands_reply(gw):
     r = replies(gw, CHAT2)
     r = [x for x in r if not x.startswith("📻")]                       # forwarded radio traffic
     assert r[0].startswith("M17Link Gateway (GW1TST)") and "Radio: simulator" in r[0] and "[SIMULATED]" in r[0]
-    assert "4X5DEF: heard" in r[1] and "km" in r[1]
+    assert "4X5DEF: heard" in r[1] and "position not shared" in r[1] and "km" not in r[1]     # sharing is off (review finding GW-07)
     assert r[2] == "4X5DEF: 42%"
     assert "/send CALL text" in r[3]
     assert "/map" in r[4]
@@ -350,9 +350,10 @@ async def test_location_command_when_sharing_enabled(make_cfg):
     g = Gateway(make_cfg("loc", telegram=tg_cfg(), location={"sharing_enabled": True}), telegram_transport=api)
     g.location.ingest(location_rx_frame("4X5DEF", 31.95, 35.05))
     api.user_says(USER, "/location 4x5def", chat_id=CHAT2)
+    api.user_says(USER, "/stations", chat_id=CHAT2)
     await pump(g)
     await flush_all(g)
-    assert "4X5DEF: VALID" in replies(g, CHAT2)[0]
+    assert "4X5DEF: VALID" in replies(g, CHAT2)[0] and "position valid" in replies(g, CHAT2)[-1] and "km" in replies(g, CHAT2)[-1]
     locs = api.to(CHAT2, "sendLocation")
     assert len(locs) == 1 and (locs[0]["lat"], locs[0]["lon"]) == (31.95, 35.05) and not locs[0]["live_period"]
     g.db.close()

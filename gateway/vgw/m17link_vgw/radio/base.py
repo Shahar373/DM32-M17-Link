@@ -16,6 +16,7 @@ else is its own business.
 from __future__ import annotations
 
 import abc
+import asyncio
 import time
 from dataclasses import asdict, dataclass, field
 from typing import Awaitable, Callable, Literal
@@ -42,6 +43,7 @@ class Capabilities:
     tx_inhibit: bool = False         # the device has its own TX inhibit that the gateway can read
     device_arming: bool = False      # the device needs its own operator arming (DM32 "Host TX?")
     pcm_audio: bool = False
+    text_max: int | None = None      # bytes of UTF-8 in one text; None: only the configured limit
     # who may repeat an addressed text that got no acknowledgement (docs/protocol RELIABLE_MESSAGING.md, section 8):
     # "gateway" = this backend sends a VD text with a wire id the gateway chooses and the gateway owns the retries;
     # "radio" = the radio's firmware owns them (the gateway never repeats); "none" = no acknowledged exchange here
@@ -50,11 +52,14 @@ class Capabilities:
     reliable_reason: str = ""        # why it is "none" (shown by GET /api/v1/reliable)
     reconnect: bool = True
     simulated: bool = False
+    live_voice: bool = False         # carries speech while it is spoken (live_open / live_frame / live_close)
+    live_codecs: tuple[str, ...] = ()
+    live_voice_reason: str = "live voice from a computer is not implemented for this radio"
     rx_only: bool = False            # no transmit path exists at all: the UI and the API refuse composing and arming
 
     def to_dict(self) -> dict:
         d = asdict(self)
-        d["voice_modes"] = list(self.voice_modes)
+        d["voice_modes"], d["live_codecs"] = list(self.voice_modes), list(self.live_codecs)
         return d
 
 
@@ -146,6 +151,7 @@ class RxFrame:
     payload: bytes = b""                     # raw packet payload / VD body
     voice_frames: bytes = b""                # Codec 2 frames, concatenated
     voice_mode: int | None = None
+    voice_codec: str = "codec2"              # "imbe_4400" (HD LIVE): voice_mode is then 4400 and a lost frame is 11 zero bytes, see voice_rx["lost_at"]
     voice_rx: dict | None = None             # what the receiver observed of this stream: frames_ok / missing / untrusted, duplicates ...
     location: dict | None = None             # m17link.location fields (lat, lon, alt_m, ...)
     vd_id: int | None = None
@@ -161,6 +167,7 @@ class RxFrame:
     can: int | None = None
     simulated: bool = False
     raw_id: str = ""                         # backend-level id for duplicate tracking
+    path: str = ""                           # with two receivers: which one this copy came from (core/diversity.py)
 
 
 @dataclass
@@ -179,6 +186,7 @@ class TxFrame:
     airtime_s: float = 0.0                   # estimated by the scheduler before it keys up
     accepted_at: float = 0.0                 # wall time the message was accepted (timing only; 0 = unknown)
     timeline: object | None = field(default=None, compare=False, repr=False)   # radio.timing.TxTimeline
+    stopped: bool = False                    # its cancellation was asked for while the backend had it
     # called by the scheduler right before the backend: fn(frame) -> GateDecision (may replace ``payload``)
     prepare: Callable | None = field(default=None, compare=False, repr=False)
 
@@ -204,6 +212,8 @@ class TxResult:
     # counters), "simulated"; never "delivered" - delivery needs an acknowledgement from the receiver
     evidence: str = ""
     ambiguous: bool = False     # the radio had the frame and the outcome is unknown: never repeat it automatically
+    # the radio never put anything of it on air, and that is certain: "cancelled", "channel_busy", or why the gate was closed. Not an attempt
+    withheld: str = ""
 
 
 RxHandler = Callable[[RxFrame], Awaitable[None] | None]
@@ -233,6 +243,9 @@ class RadioBackend(abc.ABC):
         self._rx_handler: RxHandler | None = None
         self._state_listeners: list[Callable[[str, str], None]] = []
         self.config_values: dict = {}
+        self.on_stop = lambda rec: None              # what the radio said to a stop request (event loop)
+        self.live_wanted = lambda: False             # does anybody listen? (only the simulator asks)
+        self.live_rx = lambda kind, **k: None        # audio while it is received (core/live.py): start, frame, end; any thread
 
     # ---- wiring ---------------------------------------------------------------------------------------------
     def on_rx(self, fn: RxHandler) -> None:
@@ -294,12 +307,31 @@ class RadioBackend(abc.ABC):
         except Exception:  # noqa: BLE001  - a failing report is an unknown channel, never a clear one
             return True
 
+    def live_status(self) -> dict | None:
+        """What the radio says of the live call that runs: {"state", "reason", "units"}. None: this backend does not know."""
+        return None
+
     def device_tx_ready(self) -> tuple[bool, str]:
         """Whether the device itself will transmit now (DM32: its operator armed Host TX). Default: yes."""
         return True, ""
 
     def device_inhibited(self) -> bool | None:
         return None
+
+    # A radio that keeps a permission or a queue of its own must be told to stop; closing the gate is not enough (DM32, radio/dm32/stop.py).
+    def request_stop(self, reason: str, *, kind: str = "disarm", by: str = "") -> dict | None:
+        """Any thread; never blocks. None: this radio holds nothing that outlives the Gateway's gate."""
+        return None
+
+    def stop_status(self) -> dict | None:
+        return None
+
+    async def stop_settled(self, timeout: float = 2.0, *, confirmed: bool = False) -> dict | None:
+        """The record of the last stop request, as soon as it says more than "pending" (with ``confirmed``: as soon as it is confirmed)."""
+        end = time.monotonic() + timeout
+        while (r := self.stop_status()) is not None and time.monotonic() < end and (r["state"] != "confirmed" if confirmed else r["state"] == "pending"):
+            await asyncio.sleep(.02)
+        return self.stop_status()
 
     def local_tx_active(self) -> bool:
         """The device is transmitting by itself (DM32: its operator holds PTT)."""

@@ -3,7 +3,7 @@
 // receipt)", never "delivered". Every message text is rendered with dir="auto" and unicode-bidi: plaintext.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, requestId } from '../api/client';
+import { API, api, requestId } from '../api/client';
 import { useResource, useTick , useLive } from '../api/live';
 import type { Conversation, Message, SettingsResp } from '../api/types';
 import { usePrefs } from '../lib/prefs';
@@ -12,7 +12,7 @@ import { ActionButton, Chip, Empty, ErrorNote, Ltr, Modal, PageHeader, useAction
 import { StateChip, OriginBadge } from '../components/StateChip';
 import { Icon } from '../components/Icon';
 import { StationContext } from '../components/StationContext';
-import type { Key } from '../i18n/en';
+import { label } from '../lib/labels';
 import { cls, fmtAgo, fmtDateTime, fmtTime, utf8Bytes, fmtDbm, fmtDb } from '../lib/format';
 
 const STATES = ['QUEUED', 'TRANSMITTING', 'TRANSMITTED', 'ACKNOWLEDGED', 'FAILED', 'EXPIRED', 'CANCELLED', 'DELIVERY_UNKNOWN', 'RECEIVED'];
@@ -35,12 +35,15 @@ export default function Messages() {
   if (dirF) params.set('direction', dirF);
   if (stateF) params.set('state', stateF);
   if (originF) params.set('origin', originF);
+  const exp = new URLSearchParams(params);
+  if (station && !filtering) exp.set('station', station);
   params.set('limit', '200');
   const search = useResource<Message[]>(filtering ? `/messages?${params}` : null, { events: ['message.'], debounce: 500 });
 
   return (
     <div className="flex h-[calc(100dvh-9.5rem)] min-h-[420px] flex-col md:h-[calc(100dvh-5.75rem)]">
-      <PageHeader title={t('nav.messages')} sub={t('msg.sub')} />
+      <PageHeader title={t('nav.messages')} sub={t('msg.sub')} actions={<span className="flex items-center gap-1.5" title={t('msg.exportHint')}><Icon name="download" size={14} className="text-faint" /><span className="hidden text-xs text-faint sm:inline">{t('msg.export')}</span>
+        {['csv', 'json', 'txt'].map((f) => <a key={f} className="btn btn-sm uppercase" href={`${API}/messages/export?${exp}&format=${f}`} download aria-label={`${t('msg.export')} ${f}`} data-testid={`msg-export-${f}`}><Ltr>{f}</Ltr></a>)}</span>} />
       <div className="flex min-h-0 flex-1 gap-3">
         <aside className={cls('card flex min-h-0 w-full flex-col md:w-80 md:shrink-0', station && 'hidden md:flex')} data-testid="conversations">
           <div className="space-y-2 border-b border-line p-2">
@@ -107,9 +110,10 @@ export function ErrorLine({ error }: { error: string }) {
   if (!error) return null;
   const w = /^waiting:\s*(\S+)/.exec(error);
   if (w) {
-    const k = `wait.${w[1]}` as Key;
-    return <p className="mt-1 text-[11px] text-warn" data-testid="waiting">{t('msg.waiting')}: {t(k) === k ? <bdi>{w[1]}</bdi> : t(k)}</p>;
+    return <p className="mt-1 text-[11px] text-warn" data-testid="waiting">{t('msg.waiting')}: <bdi>{label(t, 'wait', w[1])}</bdi></p>;
   }
+  const code = /^([a-z][a-z_]+):/.exec(error)?.[1];
+  if (code && label(t, 'why', code) !== code) return <p className="mt-1 text-[11px] text-bad" title={error} data-testid="error-reason"><bdi>{label(t, 'why', code)}</bdi></p>;
   return <p className="bidi mt-1 text-[11px] text-bad" dir="auto">{error}</p>;
 }
 
@@ -138,13 +142,14 @@ function SearchResults({ items }: { items: Message[] | undefined }) {
 
 function Thread({ station }: { station: string }) {
   const { t, locale } = usePrefs();
-  const rxOnly = !!useLive().status?.radio.rx_only;
+  const live = useLive().status;
+  const rxOnly = !!live?.radio.rx_only;
   const { isAdmin } = useAuth();
   useTick(15000);
   const thread = useResource<Message[]>(`/messages?station=${encodeURIComponent(station)}&limit=300`, { events: ['message.'], debounce: 150 });
   const quick = useResource<string[]>('/quick-messages');
   const settings = useResource<SettingsResp>('/settings');
-  const maxBytes: number = settings.data?.config?.messaging?.max_text_bytes ?? 800;
+  const maxBytes: number = live?.text_max ?? settings.data?.config?.messaging?.max_text_bytes ?? 800;        // a DM32 carries 80
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
@@ -176,7 +181,7 @@ function Thread({ station }: { station: string }) {
   }
 
   const act = (m: Message, what: 'retry' | 'cancel' | 'confirm-sent') =>
-    run(() => api.post(`/messages/${m.id}/${what}`).then(() => thread.reload()), what === 'retry' ? 'msg.retried' : what === 'cancel' ? 'msg.cancelled' : 'msg.confirmed');
+    run(() => api.post(`/messages/${m.id}/${what}`).then(() => thread.reload()), m.state === 'TRANSMITTING' ? 'msg.stopping' : what === 'retry' ? 'msg.retried' : what === 'cancel' ? 'msg.cancelled' : 'msg.confirmed');
 
   return (
     <>
@@ -205,11 +210,12 @@ function Thread({ station }: { station: string }) {
                   {out && m.attempts > 1 && <span>{t('msg.attempts', { n: m.attempts, max: m.max_attempts })}</span>}
                 </div>
                 <ErrorLine error={m.error} />
+                {m.state === 'TRANSMITTED' && m.evidence?.transmitted === 'handed_over' && <p className="mt-1 text-[11px] text-faint" data-testid="handed-note">{t('msg.handedOver')}</p>}
                 {m.state === 'DELIVERY_UNKNOWN' && <p className="mt-1 text-[11px] text-warn" data-testid="unknown-note">{t('msg.unknownNote')}</p>}
-                {out && !rxOnly && (RETRYABLE.includes(m.state) || m.state === 'QUEUED' || m.state === 'DELIVERY_UNKNOWN') && (
+                {out && !rxOnly && (RETRYABLE.includes(m.state) || ['QUEUED', 'TRANSMITTING', 'DELIVERY_UNKNOWN'].includes(m.state)) && (
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {RETRYABLE.includes(m.state) && <ActionButton className="btn-sm" onClick={() => act(m, 'retry')}>{t('msg.retry')}</ActionButton>}
-                    {(m.state === 'QUEUED' || m.state === 'DELIVERY_UNKNOWN') && <ActionButton className="btn-sm" onClick={() => act(m, 'cancel')}>{t('c.cancel')}</ActionButton>}
+                    {['QUEUED', 'TRANSMITTING', 'DELIVERY_UNKNOWN'].includes(m.state) && <ActionButton className="btn-sm" onClick={() => act(m, 'cancel')}>{t('c.cancel')}</ActionButton>}
                     {m.state === 'DELIVERY_UNKNOWN' && <ActionButton className="btn-sm btn-warn" onClick={() => act(m, 'confirm-sent')} title={t('msg.confirmHint')}>{t('msg.confirmSent')}</ActionButton>}
                   </div>
                 )}

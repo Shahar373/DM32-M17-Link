@@ -7,6 +7,7 @@ import type { DataOnlyList, DataOnlyItem } from '../api/types';
 import { usePrefs } from '../lib/prefs';
 import { ActionButton, Card, Chip, Empty, ErrorNote, Ltr, PageHeader, SimBadge, useAction, type Tone } from '../components/ui';
 import { fmtAgo } from '../lib/format';
+import { ProtocolsCard } from '../components/Protocols';
 import type { Key } from '../i18n/en';
 
 const TONE: Record<string, Tone> = { queued: 'idle', sending: 'info', waiting_ack: 'warn', delivered: 'ok', sent_unconfirmed: 'muted',
@@ -52,6 +53,7 @@ export default function DataOnly() {
               </table></div>
             )}
           </Card>
+          <ProtocolsCard />
           <p className="text-[12px] text-faint">{t('do.noPlayed')}</p>
         </>
       )}

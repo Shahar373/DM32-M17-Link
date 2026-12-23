@@ -162,7 +162,7 @@ class AutonomyManager:
         s = self.session
         self.session = None
         try:
-            self.gate.disarm()                       # arming and session both: back to not transmitting
+            self.gate.disarm("autonomy_ended" if s else "disarmed")      # arming and session both: back to not transmitting
         except Exception:  # noqa: BLE001
             log.exception("disarm")
         if s is None:
