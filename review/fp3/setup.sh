@@ -32,4 +32,4 @@ for n in base hdlab fulldx; do sh "$WT/$n/firmware/scripts/fetch_toolchain.sh"; 
 "$WT/base/firmware/scripts/build_profiles.sh" m17link-preview-rc2-fp21
 "$WT/hdlab/firmware/scripts/build_profiles.sh" m17link-fp3-base m17link-fp3-hd-lab
 "$WT/fulldx/firmware/scripts/build_profiles.sh" m17link-fp3-hd-lab
-"$WT/fulldx/firmware/scripts/build_profiles.sh" m17link-fp3-full || echo "the project's own check refused this image (FW-08 in RELEASE_READINESS.md); it was linked"
+"$WT/fulldx/firmware/scripts/build_profiles.sh" m17link-fp3-full
