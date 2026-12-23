@@ -7,3 +7,4 @@ res     claude/focused-gauss-t9loxu                 1333b33339035543697c667c5027
 hdlab   integration/fp3-hd-lab                      36e44c3a6802c56bc1f2f5c2bd398425e9a44150
 fulldx  integration/fp3-full-duplex-features        7c142aa4d6a22ab20351377e2893ac6dc9436939
 gw      integration/fp3-gateway                      a7d1d228051c643bf40707d775c21900502c6324
+kit     release/fp3-rc1-preparation                 1adae421e52ed3c2f3c65471f4613a54239ae582

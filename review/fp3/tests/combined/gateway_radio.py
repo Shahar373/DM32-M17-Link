@@ -667,6 +667,155 @@ async def live_stops():
     return out
 
 
+def control_ops(w, seen=0):
+    """Control requests that the Gateway wrote to the radio since then."""
+    return [p[5] for port, cmd, p in w.ops[seen:] if cmd == kiss.CMD_SETHARDWARE and p[:4] == b"M17L"]
+
+
+async def stop_details():
+    """GW-13, more closely. Each stop alone; with nothing waiting; the way on afterwards; reception goes on."""
+    out = {}
+    for how in ("disarm", "inhibit"):
+        w = World()
+        async with Gw(w, gateway={"data_dir": os.path.join(TMP, how)}) as x:
+            await x.arm()
+            await asyncio.sleep(1)
+            n = w.sent()
+            w.on_packet = lambda w=w: setattr(w, "carrier", True)
+            i = x.text("do not send this")
+            await wait_for(lambda: w.carrier, timeout=20, what="the packet on the cable")
+            await asyncio.sleep(.4)
+            w.on_packet, before = None, w.sent() - n
+            {"disarm": lambda: x.g.disarm_tx("review"), "inhibit": lambda: x.g.set_inhibit(True, "review")}[how]()
+            await asyncio.sleep(.6)
+            w.carrier = False
+            await asyncio.sleep(8)
+            r = out[how] = dict(before=before, sent=w.sent() - n, state=x.state(i))
+            w.do(lambda: w.b.send(two.PACKET, A, "still heard?"))
+            try:
+                await wait_for(lambda: any(m["text"] == "still heard?" for m in x.g.messages.list(direction="in")), timeout=15, what="inbound")
+                r["hears"] = True
+            except Exception:  # noqa: BLE001
+                r["hears"] = False
+            if how == "inhibit":
+                x.g.set_inhibit(False, "review")
+            await x.arm()                                # the operator allows it again: later texts go, each once
+            j, n = x.text("after it"), w.sent()
+            await wait_for(lambda: x.state(j) in FINAL, timeout=40, what="after it")
+            await asyncio.sleep(3)
+            got = [m["text"] for m in w.do(lambda: w.b.box(0))]
+            r |= dict(next=x.state(j), next_shown=got.count("after it"), old_shown=got.count("do not send this"), old_state=x.state(i))
+        w.stop = True
+        w.th.join(2)
+    w = World()
+    async with Gw(w, gateway={"data_dir": os.path.join(TMP, "idle")}) as x:
+        await x.arm()
+        await asyncio.sleep(1)
+        seen = len(w.ops)
+        x.g.disarm_tx("review")
+        await asyncio.sleep(1.5)
+        out["idle_told"] = bool({kiss.OP_TX_DISARM, kiss.OP_ABORT} & set(control_ops(w, seen)))
+        w.auto_accept, n = False, w.sent()               # is the permission really gone at the radio: a plain KISS packet on the same line
+        from m17link import bearer
+        w.write(kiss.encode(kiss.PORT_FULL, kiss.CMD_DATA, kiss.full_packet(bearer.make_lsf(B, A, False), b"\x05not allowed\0")))
+        await asyncio.sleep(4)
+        out["idle_sent"] = w.sent() - n
+    return out
+
+
+async def stop_during_a_call():
+    """GW-13 at its hardest: the text waits in the radio because an HD LIVE call comes in, while which the Gateway writes nothing to the line."""
+    out = {}
+    for how in ("nothing", "disarm"):
+        w = World(two.LIVE)
+        async with Gw(w, gateway={"data_dir": os.path.join(TMP, how)}, hdlive={"enabled": True}) as x:
+            await live_ready(x)
+            await x.arm()
+            await asyncio.sleep(1)
+            n = w.sent()
+            w.do(lambda: setattr(w.b, "mic", tone(480)))
+
+            def call(w=w):
+                w.carrier = True
+                w.b.ptt(1)
+            w.on_packet = lambda w=w, call=call: w.do(call)
+            i = x.text("do not send this")
+            await wait_for(lambda: w.carrier, timeout=20, what="the packet on the cable")
+            w.on_packet = None
+            await asyncio.sleep(1.2)
+            before, quiet = w.sent() - n, x.be.line_decision().detail if hasattr(x.be.line_decision(), "detail") else str(x.be.line_decision())
+            if how == "disarm":
+                x.g.disarm_tx("review")
+            await asyncio.sleep(1)
+            w.do(lambda: w.b.ptt(0))
+            w.carrier = False
+            await asyncio.sleep(9)
+            out[how] = dict(before=before, sent=w.sent() - n, line=quiet, state=x.state(i), calls=[(v["codec"], v["duration_s"]) for v in x.g.voice.list()])
+        w.stop = True
+        w.th.join(2)
+    return out
+
+
+async def crashed_gateway():
+    """FW-09: the armed Gateway dies without a word (power, kill -9). A second program opens the port at once and sends a packet."""
+    from m17link import bearer
+    out = {}
+    for how in ("silent", "ping", "status", "follows", "get_info"):
+        w = World()
+        x = Gw(w, gateway={"data_dir": os.path.join(TMP, how)})
+        await x.__aenter__()
+        await x.arm()
+        await asyncio.sleep(1)
+        w.auto_accept = False
+        last = [p[6] for port, cmd, p in w.ops if cmd == kiss.CMD_SETHARDWARE and p[:4] == b"M17L"][-1]
+        real = w.write
+        w.write = lambda b: None                         # nothing of the dead one reaches the radio any more
+        await asyncio.sleep(1)
+        n = w.sent()
+        op, seq = {"silent": (None, 0), "ping": (kiss.OP_PING, 1), "status": (kiss.OP_GET_STATUS, 1), "follows": (kiss.OP_GET_INFO, last + 3 & 255), "get_info": (kiss.OP_GET_INFO, last + 100 & 255)}[how]
+        if op is not None:
+            real(kiss.Control(op, seq, b"").frame())
+            await asyncio.sleep(.5)
+        real(kiss.encode(kiss.PORT_FULL, kiss.CMD_DATA, kiss.full_packet(bearer.make_lsf(B, A, False), b"\x05not allowed\0")))
+        await asyncio.sleep(5)
+        out[how] = w.sent() - n
+        w.stop = True
+        w.th.join(2)
+    return out
+
+
+async def truth():
+    """INT-03: what the Gateway says of a text against what was on the air: a clear channel; busy past the radio's patience; busy for a while; unplugged."""
+    out = {}
+    for how in ("clear", "short", "long", "cable"):
+        w = World(receipts=0)                            # nobody answers: only the radio's own word counts
+        async with Gw(w, gateway={"data_dir": os.path.join(TMP, how)}, messaging={"retry_backoff_s": 1.0}) as x:
+            await x.arm()
+            await asyncio.sleep(1)
+            n, said = w.sent(), []
+            if how != "clear":
+                w.on_packet = lambda w=w: setattr(w, "carrier", True)
+            i = x.text("say the truth")
+            if how != "clear":
+                await wait_for(lambda: w.carrier, timeout=20, what="the packet on the cable")
+                w.on_packet = None
+            if how == "cable":
+                await asyncio.sleep(.3)
+                w.plugged = False
+            t0, hold = time.monotonic(), {"clear": 0, "short": 2, "long": 11, "cable": 11}[how]
+            while time.monotonic() - t0 < hold + 14:
+                if time.monotonic() - t0 >= hold and w.carrier:
+                    w.carrier, w.plugged = False, True
+                s = x.state(i)
+                if s in ("TRANSMITTED", "ACKNOWLEDGED") and w.sent() == n:
+                    said.append(s)                       # said before anything was on the air
+                await asyncio.sleep(.1)
+            out[how] = dict(state=x.state(i), error=x.g.messages.get(i)["error"], sent=w.sent() - n, shown=[m["text"] for m in w.do(lambda: w.b.box(0))].count("say the truth"), false_for_s=round(len(said) * .1, 1))
+        w.stop = True
+        w.th.join(2)
+    return out
+
+
 res = asyncio.run(globals()[NAME]())
 print("RESULT " + json.dumps(res, default=str))
 os._exit(0)

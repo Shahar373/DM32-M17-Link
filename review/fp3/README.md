@@ -25,3 +25,5 @@ says so when its tree or image is missing. `FP3_MODEM_SEEDS`, `FP3_PTT_SEEDS`, `
 for both lines. One scenario alone: `python tests/combined/gateway_radio.py _wt/cand <empty folder> live_stops`. These runs are in real time and take about three minutes.
 
 **To run the review on a later commit**: put it into its line of `REVISIONS`, run `setup.sh --clean`, then `setup.sh --build`. Findings that were repaired report XPASS. Any other failure is news.
+
+`tests/kit` needs RadioFoundry with commit `a8941a69` as well: fetch it into any clone and name that in `FP3_RF`. `tests/kit/real_image.py` is run by hand on a clean double build.
