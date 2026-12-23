@@ -47,6 +47,8 @@ def check_kind(rep, fw, want, kind, fixture, pf):
         say(not miss, f"{what} is linked" + (": missing " + ", ".join(miss) if miss else ""))
     there = [x for n in want["not_linked"] for x in linked(mp, n)]
     say(not there, "nothing linked that this kind must not have" + (": found " + ", ".join(there) if there else ""))
+    for x in want["by_test"]:               # said openly: this tool cannot prove it
+        rep.add("profile", "INFO", f"{kind}: a map cannot show this, see the test results in candidate.json: {x}")
     for x in want["undefined"]:             # nobody has written it yet: it cannot be proven, and only a fixture may go on without it
         rep.add("profile", "INFO" if fixture else "FAIL", f"{kind}: NOT DEFINED YET, not checked: {x}", not fixture)
 

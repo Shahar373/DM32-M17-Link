@@ -1,19 +1,20 @@
 {
- "_comment": "What each FP3 firmware kind is meant to be. fp3_preflight.py proves it on the build's flags and linker map. Names from integration/fp3-hd-lab 36e44c3 (build_profiles.sh, RF_LOCK and HD checks); 'profile' from the host contract, revision 1 (integration/fp3-full-duplex-features bcc06bb). 'undefined' lists what no branch has yet: while it is not empty, no real kit of that kind can be packed.",
+ "_comment": "What each FP3 firmware kind is meant to be. fp3_preflight.py proves it on the build's flags and linker map. Names from build_profiles.sh of integration/fp3-hd-lab 36e44c3 (rx-only) and integration/fp3-full-duplex-features 722ce9c (bidirectional). 'by_test' lists what no map can show: it needs a test result in candidate.json. 'undefined' lists what no branch has yet: while it is not empty, no real kit of that kind can be packed.",
  "rx-only": {
   "short": "RX",
   "profile": "m17link-fp3-hd-lab",
   "title": "receive only: the transmitter is locked",
   "can_transmit": false,
   "tx_entry": "stub",
-  "flags": {"M17LINK_RF_LOCK": "1", "M17LINK_TX_GUARD": "1", "M17LINK_HD_RX": "1", "M17LINK_HD_DATA": "1", "M17LINK_FP21": "1", "M17LINK_RELIABLE": "1", "GPS": "1", "M17LINK_RC23_GWS1": "1", "STUB_ENTRY": "0"},
+  "flags": {"M17LINK_RF_LOCK": "1", "M17LINK_TX_GUARD": "1", "M17LINK_HD_RX": "1", "M17LINK_HD_DATA": "1", "M17LINK_HD_TX": null, "M17LINK_DATAONLY": null, "M17LINK_FP21": "1", "M17LINK_RELIABLE": "1", "GPS": "1", "M17LINK_RC23_GWS1": "1", "STUB_ENTRY": "0"},
   "linked": {
    "transmit inhibit": ["m17link_inhibit_clear_allowed", "m17link_tx_inhibited"],
    "HD LIVE reception": ["m17hd_rx_unit", "m17hd_viterbi", "m17hd_voice_block", "imbe_dec_frame", "m17_rx_on_lost"],
-   "HD DATA reception": ["m17hd_data_hooks", "hdm_rx_frame", "hdm_object_ok", "m17hd_raw_next"]
+   "HD DATA reception": ["m17hd_self_step", "m17hs_service", "hdm_rx_frame", "hdm_object_ok", "m17hd_raw_next"]
   },
   "not_linked": ["hrc7000_air_tx_begin", "hrc7000_air_tx_queue", "hrc7000_dmr_tx_begin", "hrc7000_dmr_tx_queue", "hrc7000_dmr_tx_fill", "hrc7000_dmr_tx_listen",
-                 "hrc_audio_pcm_tx_gate", "hrc7000_tx_dtmf", "drive_set", "stub_entry_request", "hd_tx_\\w+"],
+                 "hrc_audio_pcm_tx_gate", "hrc7000_tx_dtmf", "drive_set", "stub_entry_request", "(?:m17|radio_m17_)?hd_tx_\\w+", "m17hd_link_\\w+", "aplm_\\w+"],
+  "by_test": [],
   "undefined": []
  },
  "bidirectional": {
@@ -22,15 +23,19 @@
   "title": "receives and transmits",
   "can_transmit": true,
   "tx_entry": "real",
-  "flags": {"M17LINK_RF_LOCK": null, "M17LINK_RX_ONLY": null, "M17LINK_NO_TX_PATH": null, "M17LINK_TX_GUARD": "1", "M17LINK_HD_RX": "1", "M17LINK_HD_DATA": "1", "M17LINK_FP21": "1", "M17LINK_RELIABLE": "1", "GPS": "1", "M17LINK_RC23_TX": "1", "M17LINK_RC23_GWS1": "1", "STUB_ENTRY": "0"},
+  "flags": {"M17LINK_RF_LOCK": null, "M17LINK_RX_ONLY": null, "M17LINK_NO_TX_PATH": null, "M17LINK_TX_GUARD": "1", "M17LINK_HD_RX": "1", "M17LINK_HD_DATA": "1", "M17LINK_HD_TX": "1", "M17LINK_DATAONLY": "1", "M17LINK_FP21": "1", "M17LINK_RELIABLE": "1", "GPS": "1", "M17LINK_RC23_TX": "1", "M17LINK_RC23_GWS1": "1", "STUB_ENTRY": "0"},
   "linked": {
    "transmit guard": ["m17link_remote_tx_use", "m17link_remote_tx_grant", "m17link_tx_menu_hold", "m17link_inhibit_clear_allowed", "m17link_tx_injected_hold", "m17link_tx_inhibited"],
-   "standard M17 transmission": ["m17_engine_tx_start", "hrc7000_air_tx_begin", "hrc7000_air_tx_queue"],
+   "standard M17 transmission": ["m17_engine_tx_start", "c2fx_encode", "hrc7000_air_tx_begin", "hrc7000_air_tx_queue"],
    "HD LIVE reception": ["m17hd_rx_unit", "m17hd_viterbi", "m17hd_voice_block", "imbe_dec_frame", "m17_rx_on_lost"],
-   "HD DATA reception": ["m17hd_data_hooks", "hdm_rx_frame", "hdm_object_ok", "m17hd_raw_next"]
+   "HD DATA reception": ["m17hd_self_step", "m17hs_service", "hdm_rx_frame", "hdm_object_ok", "m17hd_raw_next"],
+   "HD LIVE transmission": ["m17hd_tx_frame", "m17hd_tx_encode", "imbe_enc_frame"],
+   "HD DATA transmission": ["m17hd_link_poll", "m17hd_link_send"],
+   "HD through the message slot of M17": ["radio_m17_hd_tx_prepare", "radio_m17_hd_tx_cancel"],
+   "DATA ONLY (M17) reception": ["aplm_rx_init", "aplm_rx_packet"]
   },
   "not_linked": ["stub_entry_request"],
-  "undefined": ["HD LIVE transmission: its switch and functions", "HD DATA transmission: its switch and functions", "HD DATA receipts: their switch, and that they are off after a start",
-                "the transmit time-out and refusals of HD: their functions"]
+  "by_test": ["standard M17, not armed and no receipts after a start", "HD stops for the time-out, TX inhibit, a receive-only or busy channel and the PTT", "nothing is sent by a start, a reconnect, a mode change or a setting"],
+  "undefined": []
  }
 }

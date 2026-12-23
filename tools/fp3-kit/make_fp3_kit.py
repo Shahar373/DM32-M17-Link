@@ -71,7 +71,7 @@ def features(cap):
     out.update({k: ({}, v) for k, v in want["linked"].items()})
     if want["can_transmit"]:
         out["TX guard and TX inhibit"] = gen.RELEASES["fp21"]["features"]["TX guard and TX inhibit"]
-    out["FP3 memory layout"] = ({"M17LINK_SMALL_LIBC": "1", "M17LINK_COLD_RAM": "1", "M17LINK_SHARED_POOL": "1"}, ["m17l_pool_claim"])
+    out["FP3 memory layout"] = ({"M17LINK_SMALL_LIBC": "1", "M17LINK_COLD_RAM": "1"}, ["m17l_pool_claim"])
     return out
 
 
@@ -161,13 +161,16 @@ class Runner:
 
 def pack(kind, c, cap, args):
     """the FP2.1 packer with FP3's entry, files and preflight; what is changed in it is put back afterwards"""
-    folder, gen.subprocess = gen.KITSRC, Runner()
+    folder, gen.subprocess, absent, linked = gen.KITSRC, Runner(), gen.ABSENT, gen.linked
+    gen.linked = lambda m, pattern: linked(m, r"(?:hot\.|cold\.)?(?:%s)" % pattern)       # FP3 also places functions in .text.hot (IMBE)
+    if KINDS[cap]["flags"].get("M17LINK_DATAONLY") == "1":      # FP2.1 leaves DATA ONLY out; this kind has it, and must have it (features)
+        gen.ABSENT = {k: v for k, v in absent.items() if "M17LINK_DATAONLY" not in v[0]}
     with tempfile.TemporaryDirectory() as t:
         gen.KITSRC, gen.RELEASES["fp3"] = staging(t, kind, cap), dict(release(kind, c, cap), extra="fp3")
         try:
             return gen.main(["--release", "fp3", "--label", "SYNTHETIC" if kind == "FIXTURE" else "PRIVATE"] + args)
         finally:
-            gen.KITSRC, gen.subprocess = folder, subprocess
+            gen.KITSRC, gen.subprocess, gen.ABSENT, gen.linked = folder, subprocess, absent, linked
             del gen.RELEASES["fp3"]
 
 

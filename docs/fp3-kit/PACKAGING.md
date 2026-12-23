@@ -19,11 +19,11 @@ A kit contains the application only: no vendor code, no codec, no flashing tool.
 |---|---|
 | `state` | `PENDING`, `BUILT` or `APPROVED` |
 | `source_branch`, `source_commit` | the integration commit, 40 digits |
-| `profile` | exactly the one that `fp3_profiles.json` names for the kind: `m17link-fp3-hd-lab` or `m17link-fp3-full` (host contract, revision 1) |
+| `profile` | exactly the one that `fp3_profiles.json` names for the kind: `m17link-fp3-hd-lab` or `m17link-fp3-full` (host contract, revision 2) |
 | `image_sha256`, `image_bytes` | of `rfoundry_dm32.bin` from `build_candidate.sh`. Hashes of older releases are refused |
 | `must_contain` | the final commits of FP2.1, the HD laboratory and the gateway; for `bidirectional` also of `integration/fp3-full-duplex-features`. `source_commit` must contain all of them |
 | `install_on_stock` | stock versions that FP3 was approved for: `dm32-nrf-049`, later perhaps `dm32-nrfb-050` |
-| `verification` | six results, eight for `bidirectional`, each `PASS` with `evidence` (a document or a CI run) |
+| `verification` | six results, nine for `bidirectional`, each `PASS` with `evidence` (a document or a CI run) |
 | `approved_by_operator` | the date of the owner's approval. Only the owner's word fills this in |
 
 `python tools/fp3-kit/make_fp3_kit.py KIND --state` lists what is missing.
@@ -43,12 +43,14 @@ A kit contains the application only: no vendor code, no codec, no flashing tool.
 - **No failed check is tolerated.** The shared preflight has one map check for images that can transmit. For `rx-only` that is the wrong question, and it says NO-GO. It is replaced by a stricter one: the board's transmit entry is the 4-byte stub, `RF_LOCK` is on, and none of eleven transmit starts, feeds and drives is linked. These are the laboratory's own build rules.
 - An image of the other kind fails, in both directions (`tests/fp3_kit/test_profile.py`).
 - The one accepted list, the network services Lean leaves out, is the rule of FP2.1, unchanged.
-- **`undefined`** lists what no branch has yet. For `bidirectional`: the switches and functions of HD LIVE and HD DATA transmission, of HD receipts, and of the HD time-out and refusals. While it is not empty the packer refuses, even with everything else approved. Move each entry to `flags` or `linked` when the code exists. Do not just delete it.
+- **DATA ONLY** (the older transfer over standard M17) is left out of FP2.1 and of `rx-only`, and is part of `bidirectional`. The rule follows the kind; the FP2.1 packer itself is not changed.
+- **`by_test`** lists behaviour that no linker map shows, such as silence after a start. The preflight says so openly, and `candidate.json` needs the test results: `transmit_refusals_and_time_limits` and `silent_after_start_and_receipts_off`.
+- **`undefined`** lists what no branch has yet. It is empty since `722ce9c`. While it is not empty the packer refuses, even with everything else approved.
 
 If the laboratory adds an `RF_LOCK` mode to `tools/preflight`, use that and drop the replacement here.
 
 ## To check against the final commits
 
-- `fp3_profiles.json` against the final map files. The names are those of `36e44c3`; they were tested on made-up maps only.
-- `firmware/stack_floors.json` needs an entry for each release profile, and `clean_build.sh` must accept them. It runs the shared preflight, which stops at an `rx-only` image: the laboratory has to settle this in its own tool, or name another build script.
+- `fp3_profiles.json` against the final map files. The names were proven on real builds of `36e44c3` and `722ce9c`, both ways round. The firmware still changes.
+- `firmware/stack_floors.json` has an entry for both profiles. `clean_build.sh` runs the shared preflight, which stops at an `rx-only` image: the laboratory has to settle this in its own tool, or name another build script.
 - **`DM32.NRFB.01.050`** has RF section B, another data flash chip and its calibration page at `0xB1000`. Identification and the codec from its own dump work in simulation. Add it to `install_on_stock` only when the firmware was reviewed for that hardware, for each kind separately.

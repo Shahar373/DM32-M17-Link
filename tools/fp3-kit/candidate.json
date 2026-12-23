@@ -3,7 +3,7 @@
  "notes": {
   "hd_lab": "integration/fp3-hd-lab as seen on 2026-12-23; replace by its final commit",
   "gateway": "integration/fp3-gateway seen at dfb0b87 on 2026-12-23, work in progress; enter its final commit",
-  "bidirectional": "integration/fp3-full-duplex-features seen at bcc06bb on 2026-12-23: the host contract, no transmit code yet; enter its final commit"
+  "bidirectional": "integration/fp3-full-duplex-features seen at 722ce9c on 2026-12-23, its regression run not finished; the firmware session asked for no hash before the owner approves a commit"
  },
  "rx-only": {
   "state": "PENDING",
@@ -50,6 +50,7 @@
    "kit_simulation_with_this_image": {"result": null, "evidence": null},
    "licence_decision_recorded": {"result": null, "evidence": null},
    "transmit_refusals_and_time_limits": {"result": null, "evidence": null},
+   "silent_after_start_and_receipts_off": {"result": null, "evidence": null},
    "transmit_permission_and_emission_decision": {"result": null, "evidence": null}
   },
   "approved_by_operator": null

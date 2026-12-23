@@ -25,7 +25,7 @@ if [ -z "$(field image_sha256)" ]; then
 	echo "Enter in candidate.json, set BUILT and commit: image_sha256 $(sha256sum "$IMG" | cut -d' ' -f1), image_bytes $(wc -c < "$IMG")"
 	exit 0
 fi
-grep "RAM:" "$OUT/fw/build1.log" | tail -1 > "$OUT/fw/ram.txt"         # the last profile built is the candidate's
+grep -E '^ *RAM:' "$OUT/fw/build1.log" | tail -1 > "$OUT/fw/ram.txt"         # the last profile built is the candidate's
 python3 "$K/make_fp3_kit.py" "$KIND" --source "$OUT/source" --build1 "$OUT/fw/1/$B-$P" --build2 "$OUT/fw/2/$B-$P" \
 	--lean-dir "$OUT/fw/1/$B-m17link-lean" --stack1 "$OUT/fw/stack.txt" --build-log "$OUT/fw/ram.txt" --rf-repo "$OUT/fw/1/pr" \
 	--toolchain "$("$W/toolchain/opt/csky-elf/bin/csky-elf-gcc" --version | head -1)" --out "$OUT/M17Link-FP3-$KIND-Kit.zip"

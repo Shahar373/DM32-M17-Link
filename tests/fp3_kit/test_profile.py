@@ -76,6 +76,13 @@ EXTRA = "\n .text.hostlink_init\n"
     ("bidirectional", (MAP, "0x29c build/synthetic/boards", "0x4 build/synthetic/boards"), "locked stub"),
     ("bidirectional", (MAP, ".text.m17link_remote_tx_grant\n", ".text.gone\n"), "missing m17link_remote_tx_grant"),
     ("bidirectional", (MAP, ".text.hdm_rx_frame\n", ".text.gone\n"), "HD DATA reception is linked: missing hdm_rx_frame"),
+    ("rx-only", (MAP, EXTRA, "\n .text.m17hd_tx_frame\n                0x03012000       0x40 x.o" + EXTRA), "found m17hd_tx_frame"),
+    ("rx-only", (MAP, EXTRA, "\n .text.m17hd_link_poll\n                0x03012000       0x40 x.o" + EXTRA), "found m17hd_link_poll"),
+    ("rx-only", (FLAGS, "-DCONFIG_M17LINK_HD_RX=1", "-DCONFIG_M17LINK_HD_RX=1 -DCONFIG_M17LINK_HD_TX=1"), "M17LINK_HD_TX=1"),
+    ("bidirectional", (MAP, ".text.m17hd_tx_frame\n", ".text.gone\n"), "HD LIVE transmission is linked: missing m17hd_tx_frame"),
+    ("bidirectional", (MAP, ".text.m17hd_link_send\n", ".text.gone\n"), "HD DATA transmission is linked: missing m17hd_link_send"),
+    ("bidirectional", (MAP, ".text.radio_m17_hd_tx_prepare\n", ".text.gone\n"), "message slot of M17 is linked: missing radio_m17_hd_tx_prepare"),
+    ("bidirectional", (FLAGS, "-DCONFIG_M17LINK_HD_TX=1", "-DCONFIG_M17LINK_HD_TX=0"), "M17LINK_HD_TX=0"),
     ("bidirectional", (FLAGS, "-DCONFIG_M17LINK_HD_RX=1", "-DCONFIG_M17LINK_HD_RX=0"), "M17LINK_HD_RX=0"),
     ("bidirectional", (FLAGS, "-DCONFIG_M17LINK_TX_GUARD=1", "-DCONFIG_M17LINK_TX_GUARD=0"), "M17LINK_TX_GUARD=0")])
 def test_one_wrong_thing_fails(kits, tmp_path, kind, change, text):

@@ -64,6 +64,27 @@ def test_gate_passes_only_a_complete_record():
     assert mk.gate(full(state="BUILT", approved_by_operator=None), "rx-only") == "UNVERIFIED"
 
 
+def test_data_only_belongs_to_the_bidirectional_kind_alone(monkeypatch):
+    """FP2.1 leaves DATA ONLY out. The bidirectional image has it, so its absence is not asked there; for the rest the rule stays."""
+    name, seen = next(k for k in mk.gen.ABSENT if "DATA ONLY" in k), {}
+    before = mk.gen.ABSENT
+    for cap in mk.KINDS:
+        monkeypatch.setattr(mk.gen, "main", lambda argv, cap=cap: seen.setdefault(cap, set(mk.gen.ABSENT)) and 0)
+        mk.pack("FIXTURE", C[cap], cap, [])
+        assert mk.gen.ABSENT is before
+    assert seen["rx-only"] == set(before) and seen["bidirectional"] == set(before) - {name}
+    assert mk.KINDS["bidirectional"]["flags"]["M17LINK_DATAONLY"] == "1" and mk.KINDS["rx-only"]["flags"]["M17LINK_DATAONLY"] is None
+
+
+def test_a_function_in_the_hot_section_is_found_and_not_missed_when_it_must_be_absent(monkeypatch):
+    """The real images have IMBE in .text.hot (seen on builds of 36e44c3 and 722ce9c)."""
+    got, before = [], mk.gen.linked
+    m = "Linker script and memory map\n .text.hot.imbe_dec_frame\n .text.cold.aplm_x\n .rodata.m17hd_data_hooks\n"
+    monkeypatch.setattr(mk.gen, "main", lambda argv: got.extend(mk.gen.linked(m, p) for p in ("imbe_dec_frame", r"(aplm_\w+|do_accept)", "m17hd_data_hooks", "dec_frame")) or 0)
+    mk.pack("FIXTURE", RX, "rx-only", [])
+    assert got == [True, True, False, False] and mk.gen.linked is before
+
+
 def test_a_build_of_one_branch_is_not_fp3():
     c = full()
     mk.contains(c, str(ROOT))
