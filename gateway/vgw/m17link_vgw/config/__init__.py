@@ -455,6 +455,18 @@ class AutonomyCfg(_M):
         return self
 
 
+class HdDataCfg(_M):
+    """HD DATA prototype (docs/hd-data/README.md): SIMULATION only, off by default, refused on a physical backend."""
+    enabled: bool = False
+    partner: str = "N0CALL-2"                                     # the simulated station at the other end
+    link: Literal["strong", "medium", "weak", "fading"] = "strong"
+    speed: float = Field(1.0, ge=0, le=1000)                      # simulated seconds per second; 0 = as fast as possible
+    receipts: bool = True                                         # answer received objects (each answer is a transmission)
+    max_file_bytes: int = Field(32768, ge=1, le=65000)
+
+    _cs = field_validator("partner")(lambda cls, v: norm_callsign(v))
+
+
 class Config(_M):
     gateway: GatewayCfg = GatewayCfg()
     field: FieldCfg = FieldCfg()
@@ -470,6 +482,7 @@ class Config(_M):
     autonomy: AutonomyCfg = AutonomyCfg()
     telemetry: TelemetryCfg = TelemetryCfg()
     maps: MapsCfg = MapsCfg()
+    hddata: HdDataCfg = HdDataCfg()
 
     @property
     def simulated(self) -> bool:
@@ -489,6 +502,8 @@ class Config(_M):
             raise ValueError("telegram.mode = 'live' needs telegram.token_file")
         if self.server.host not in ("127.0.0.1", "::1", "localhost") and not self.security.auth_required:
             raise ValueError("security.auth_required can be false only when the server listens on loopback")
+        if self.hddata.enabled and not self.simulated:
+            raise ValueError('hddata.enabled needs radio.backend = "simulator": no radio carries HD DATA')
         if self.rx_only:
             if self.radio.tx_enabled:
                 raise ValueError('radio.backend = "rsp1b" is receive-only: radio.tx_enabled must be false')

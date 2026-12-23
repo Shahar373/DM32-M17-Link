@@ -28,6 +28,7 @@ TYPES = {
     "position.new": "a new position (current or history) was stored",
     "telemetry.rc23": "an RC2.3 v1 / D1 / DT1 report was accepted or rejected (kind, source, reason)",
     "dataonly.update": "a DATA ONLY transfer was created or changed state (simulation stage)",
+    "hddata.update": "an HD DATA transfer changed or an object arrived (simulation prototype)",
     "voice.new": "a voice message was created or received",
     "voice.state": "a voice message changed state",
     "telegram.state": "Telegram connectivity changed",

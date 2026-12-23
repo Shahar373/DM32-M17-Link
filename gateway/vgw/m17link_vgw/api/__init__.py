@@ -18,6 +18,7 @@ import os
 import time
 import zipfile
 from typing import Literal
+from urllib.parse import quote
 
 from ..config import norm_callsign
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile, WebSocket
@@ -80,6 +81,27 @@ class AutonomyStart(BaseModel):
 
 class ReliablePeer(BaseModel):
     acks: str = "unknown"            # yes | no | unknown
+
+
+class HdText(BaseModel):
+    text: str = Field(..., min_length=1, max_length=4000)
+    mcs: int | None = Field(None, ge=1, le=3)
+
+
+class HdPosition(BaseModel):
+    lat: float = Field(..., ge=-90, le=90)
+    lon: float = Field(..., ge=-180, le=180)
+    alt_m: float | None = Field(None, ge=-500, le=20000)
+    fix_time: int | None = Field(None, gt=0)
+    source: Literal["gps", "fixed", "dmr", "other", "host"] = "fixed"
+    mcs: int | None = Field(None, ge=1, le=3)
+
+
+class HdTelemetry(BaseModel):
+    battery_pct: int | None = Field(None, ge=0, le=100)
+    battery_mv: int | None = Field(None, ge=0, le=65000)
+    uptime_s: int | None = Field(None, ge=0)
+    mcs: int | None = Field(None, ge=1, le=3)
 
 
 class DataOnlySim(BaseModel):
@@ -485,6 +507,52 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
     @app.post("/api/v1/dataonly/{ref}/cancel")
     async def dataonly_cancel(ref: str, u=Depends(admin)):
         return gw.dataonly.cancel(ref)
+
+    # ---- HD DATA (simulation prototype, [hddata] enabled = false by default; docs/hd-data/README.md) ---------------------
+    @app.get("/api/v1/hddata")
+    async def hddata_list(_=Depends(viewer)):
+        return await asyncio.to_thread(gw.hddata.snapshot)
+
+    @app.post("/api/v1/hddata/text", status_code=201)
+    async def hddata_text(body: HdText, u=Depends(admin)):
+        return await asyncio.to_thread(gw.hddata.send, "text", body.mcs, text=body.text)
+
+    @app.post("/api/v1/hddata/position", status_code=201)
+    async def hddata_position(body: HdPosition, u=Depends(admin)):
+        return await asyncio.to_thread(gw.hddata.send, "position", body.mcs, **body.model_dump(exclude={"mcs"}))
+
+    @app.post("/api/v1/hddata/telemetry", status_code=201)
+    async def hddata_telemetry(body: HdTelemetry, u=Depends(admin)):
+        return await asyncio.to_thread(gw.hddata.send, "telemetry", body.mcs, **body.model_dump(exclude={"mcs"}))
+
+    @app.post("/api/v1/hddata/file", status_code=201)
+    async def hddata_file(file: UploadFile = File(...), mcs: int | None = Form(None, ge=1, le=3), u=Depends(admin)):
+        data = await file.read(cfg.hddata.max_file_bytes + 1)
+        return await asyncio.to_thread(gw.hddata.send, "file", mcs, name=file.filename or "file.bin", content=data)
+
+    @app.post("/api/v1/hddata/voice", status_code=201)
+    async def hddata_voice(audio: UploadFile = File(...), codec: str = Form("imbe_4400"), mcs: int | None = Form(None, ge=1, le=3), u=Depends(admin)):
+        data = await audio.read(cfg.voice.max_upload_bytes + 1)
+        if len(data) > cfg.voice.max_upload_bytes:
+            raise MessageError("too_large", f"{cfg.voice.max_upload_bytes} bytes at most", 413)
+        return await asyncio.to_thread(gw.hddata.send, "voice", mcs, content=data, codec=codec)
+
+    @app.post("/api/v1/hddata/link/{name}")
+    async def hddata_link(name: str, u=Depends(admin)):
+        return await asyncio.to_thread(gw.hddata.set_link, name)
+
+    @app.get("/api/v1/hddata/received/{oid}/content")
+    async def hddata_content(oid: int, _=Depends(viewer)):
+        data, ctype, name = await asyncio.to_thread(gw.hddata.content, oid)
+        return Response(data, media_type=ctype, headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name, safe='')}", "Cache-Control": "private"})
+
+    @app.delete("/api/v1/hddata/received/{oid}")
+    async def hddata_delete(oid: int, u=Depends(admin)):
+        return await asyncio.to_thread(gw.hddata.delete, oid)
+
+    @app.post("/api/v1/hddata/{tid}/{action}")
+    async def hddata_action(tid: int, action: Literal["cancel", "resume", "release", "send-again"], mcs: int | None = Query(None, ge=1, le=3), u=Depends(admin)):
+        return await asyncio.to_thread(gw.hddata.action, tid, action, mcs)
 
     # ---- reliable messaging (simulation only; contract docs/protocol/RELIABLE_MESSAGING.md) --------------------------
     @app.get("/api/v1/reliable")

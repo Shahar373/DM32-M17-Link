@@ -228,6 +228,11 @@ class MainWindow(QtWidgets.QMainWindow):
         from . import quick_replies_view as QV
         self.quick = QV.QuickRepliesView()
         msg_tabs.addTab(self.quick, "Quick replies")
+        self.hddata = None                      # HD DATA prototype, simulation only; not part of an installed Studio
+        from . import hddata_view as HD
+        if HD.available():
+            self.hddata = HD.HdDataView()
+            msg_tabs.addTab(self.hddata, "HD DATA (simulation)")
         self.tabs.addTab(msg_tabs, "Messenger")
         self.linktest = AP.LinkTestView()
         self.tabs.addTab(self.linktest, "Link test")
@@ -434,6 +439,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.comm.close_link()
         self.data_only.shutdown()
         self.files.shutdown()
+        if self.hddata is not None:
+            self.hddata.shutdown()
         if self.messenger_client.m is not None:
             self.messenger_client.m.disconnect()
             self.messenger_client.release_port()

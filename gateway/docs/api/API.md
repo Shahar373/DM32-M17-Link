@@ -77,6 +77,13 @@ Generated from `m17link_vgw/api/__init__.py`. "role" is the minimum role.
 | GET | `/api/v1/voice/{vid}/audio` | viewer |  |
 | POST | `/api/v1/voice/{vid}/cancel` | admin |  |
 | POST | `/api/v1/voice/{vid}/retry` | admin |  |
+| GET | `/api/v1/hddata` | viewer | HD DATA prototype, **simulation only**; see below |
+| POST | `/api/v1/hddata/text`, `/position`, `/telemetry` | admin | JSON; returns `{id, bytes}` |
+| POST | `/api/v1/hddata/file`, `/voice` | admin | multipart form: `file`, or `audio` (WAV, up to 60 s) and `codec` |
+| POST | `/api/v1/hddata/{id}/{action}` | admin | `cancel`, `resume`, `release`, `send-again` |
+| POST | `/api/v1/hddata/link/{name}` | admin | simulated link: `strong`, `medium`, `weak`, `fading`, `off` |
+| GET | `/api/v1/hddata/received/{id}/content` | viewer | a received file, or a voice message as WAV |
+| DELETE | `/api/v1/hddata/received/{id}` | admin |  |
 | GET | `/api/v1/positions` | viewer |  |
 | GET | `/api/v1/tracks/{sid}` | viewer |  |
 | GET | `/api/v1/tracks/{sid}/export` | viewer |  |
@@ -172,6 +179,13 @@ Generated from `m17link_vgw/api/__init__.py`. "role" is the minimum role.
   frames.
 - After a restart, voice is never sent automatically.
 
+**HD DATA (simulation prototype).**
+
+- Off by default. `[hddata] enabled = true` is refused unless `[radio] backend = "simulator"`. While it is off, sending returns 409 `hddata_off`.
+- It has its own simulated air and one simulated partner. It does not use the Gateway's radio or message queue, but every burst asks the transmit gate and counts against its hourly limits.
+- Every `POST` that sends takes an optional `mcs` (1 sturdy, 2, 3 fast). States and their meaning: [HD DATA](../../../docs/hd-data/README.md#what-the-operator-sees).
+- `DELIVERED` means that the other station checked and stored the object. `UNKNOWN` is final and nothing is repeated automatically.
+
 **Positions.**
 
 - Each position has a `status`: `valid` (age < 90 s), `stale` (< 180 s), `lost` or `missing`.
@@ -211,6 +225,7 @@ counted. The client should then reload state over REST.
 | `position.new` | a new position (current or history) was stored |
 | `voice.new` | a voice message was created or received |
 | `voice.state` | a voice message changed state |
+| `hddata.update` | an HD DATA transfer changed or an object arrived (simulation prototype) |
 | `telegram.state` | Telegram connectivity changed |
 | `network.state` | Internet / interface state changed |
 | `system.metrics` | periodic CPU / RAM / temperature / disk sample |

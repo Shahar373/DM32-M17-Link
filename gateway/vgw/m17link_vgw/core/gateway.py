@@ -27,6 +27,7 @@ from ..storage import Database
 from .messages import MessageService
 from .stations import StationService
 from .dataonly import DataOnlyService
+from .hddata import HdDataService
 from .voice import VoiceService
 
 
@@ -85,6 +86,7 @@ class Gateway:
         self.messages.reliable = self.reliable
         self.voice = VoiceService(cfg, self.db, self.bus, self.stations, self.scheduler)
         self.dataonly = DataOnlyService(cfg, self.bus)
+        self.hddata = HdDataService(cfg, self.bus, self.gate)     # simulation prototype, off by default
         self.location = LocationService(cfg, self.db, self.bus, self.stations)
         from ..rc23 import Rc23Receiver
         self.rc23 = Rc23Receiver(self)       # RC2.3 C3: v1 / D1 / DT1 from the SDR and DM32 receive paths
@@ -156,6 +158,7 @@ class Gateway:
             self._claim_task = asyncio.create_task(self._claim_loop(), name="radio-claim")
         self.messages.start()
         self.voice.start()
+        await asyncio.to_thread(self.hddata.start)
         self.network.start()
         if self.telegram:
             self.telegram.start()
@@ -182,6 +185,7 @@ class Gateway:
         await self.messages.stop()
         await self.voice.stop()
         await self.dataonly.stop()
+        await asyncio.to_thread(self.hddata.stop)
         await self.reliable.stop()
         await self.network.stop()
         await self.scheduler.stop()

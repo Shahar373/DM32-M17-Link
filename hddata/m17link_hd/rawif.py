@@ -1,0 +1,259 @@
+# SPDX-License-Identifier: MIT
+"""HDRAW version 1: the raw-frame interface between a computer and a radio that acts as an HD modem. PROPOSED; no firmware implements it.
+Specification: docs/hd-data/RAW_FRAME_INTERFACE.md.
+
+The radio modulates and demodulates; coding, ARQ and storage stay on the computer. What crosses are coded 46-byte frames towards the radio and
+368 four-bit soft values per frame back. Everything runs in KISS data frames on port 3, which M17 KISS v0.1 does not use.
+
+NO REAL TRANSMISSION: RawHost transmits only when both the transport and the radio's HELLO say "simulated". HOST_RADIO_TX_ENABLED is a constant,
+not a setting, and this package contains no serial or USB transport."""
+from __future__ import annotations
+
+import struct
+import zlib
+
+import numpy as np
+
+from m17link import kiss
+
+from . import wire as W
+
+HOST_RADIO_TX_ENABLED = False
+
+PORT, VERSION = 3, 1
+HELLO, TX_BEGIN, TX_DATA, TX_COMMIT, TX_ABORT, RX_ENABLE = 1, 2, 3, 4, 5, 6
+HELLO_REPLY, TX_STATE, RX_FRAME, RX_END = 0x81, 0x90, 0x91, 0x92
+CAP_SIMULATED, CAP_TX, CAP_ARMED = 1, 2, 4                                # flags of HELLO_REPLY
+ACCEPTED, ON_AIR, DONE, REFUSED, ABORTED, EXPIRED = range(1, 7)           # TX_STATE
+TX_NAMES = {ACCEPTED: "accepted", ON_AIR: "on_air", DONE: "done", REFUSED: "refused", ABORTED: "aborted", EXPIRED: "expired"}
+FINAL = {DONE, REFUSED, ABORTED, EXPIRED}
+R_OK, R_BUSY, R_CHANNEL, R_NOT_ARMED, R_DAMAGED, R_TOO_LONG, R_TX_OFF, R_OPERATOR = range(8)
+REASONS = {R_OK: "", R_BUSY: "radio_busy", R_CHANNEL: "channel_busy", R_NOT_ARMED: "not_armed", R_DAMAGED: "burst_damaged", R_TOO_LONG: "too_long",
+           R_TX_OFF: "tx_not_in_this_firmware", R_OPERATOR: "operator_took_over"}
+MAX_FRAMES = W.WINDOW + 2
+FRAMES_PER_WRITE = 20                                                     # 20 * 47 B stay below KISS's 1,024
+SOFT_MAX = 7
+
+
+class TransmitDisabled(RuntimeError):
+    """Transmitting through a real radio is switched off in this prototype."""
+
+
+# ---- messages ----------------------------------------------------------------------------------------------------------
+def pack(op: int, body: bytes = b"") -> bytes:
+    b = bytes([op]) + body
+    return kiss.encode(PORT, kiss.CMD_DATA, b + kiss.crc16(b).to_bytes(2, "big"))
+
+
+def unpack(payload: bytes):
+    """-> (op, body), or None if the CRC is wrong. KISS itself has no check."""
+    if len(payload) < 3 or kiss.crc16(payload[:-2]) != int.from_bytes(payload[-2:], "big"):
+        return None
+    return payload[0], payload[1:-2]
+
+
+def soft_pack(llr) -> bytes:
+    """368 soft values -> 184 bytes; each is a 4-bit two's complement number from -7 to 7, the first in the high half. 0 = erasure."""
+    q = np.clip(np.rint(np.asarray(llr)), -SOFT_MAX, SOFT_MAX).astype(np.int8).view(np.uint8) & 15
+    return (q[0::2] << 4 | q[1::2]).tobytes()
+
+
+def soft_unpack(b: bytes) -> np.ndarray:
+    x = np.frombuffer(b, np.uint8)
+    q = np.empty(2 * len(x), np.int8)
+    q[0::2], q[1::2] = x >> 4, x & 15
+    q[q > 7] -= 16
+    return np.maximum(q, -SOFT_MAX).astype(np.float32)
+
+
+def _frames_bytes(frames):
+    return b"".join(bytes([f.kind]) + f.coded for f in frames)
+
+
+# ---- the computer's side -------------------------------------------------------------------------------------------------
+class RawHost:
+    """transport: write(bytes), on_read (attribute the transport calls with received bytes), simulated (bool).
+    on_tx(burst id, state, reason, radio seconds); on_rx([(kind, soft)], radio seconds of the first frame)."""
+
+    def __init__(self, transport, on_tx=None, on_rx=None, on_activity=None):
+        self.transport, self.on_tx, self.on_rx, self.on_activity = transport, on_tx or _ignore, on_rx or _ignore, on_activity or _ignore
+        self.decoder = kiss.Decoder()
+        self.info = None
+        self.burst = 0
+        self.stats = {"bad_messages": 0, "rx_bursts": 0, "rx_gaps": 0, "tx_bursts": 0}
+        self._rx_id, self._rx, self._rx_t = None, {}, 0.0
+        transport.on_read = self.feed
+
+    def open(self):
+        self.transport.write(pack(HELLO, bytes([VERSION])) + pack(RX_ENABLE, b"\1"))
+
+    def transmit(self, frames, expires_ms: int = 3000) -> int:
+        """Hand a whole burst over. The radio keys only after COMMIT and only if every byte arrived, so USB timing never reaches the air."""
+        if not HOST_RADIO_TX_ENABLED and not (getattr(self.transport, "simulated", False) is True and self.info and self.info["flags"] & CAP_SIMULATED):
+            raise TransmitDisabled("HD DATA transmits only through a simulated radio; transmission through a real one is disabled in this prototype")
+        if not 1 <= len(frames) <= self.info["max_frames"]:
+            raise ValueError("burst length")
+        self.burst = self.burst + 1 & 0xFFFF
+        b = struct.pack(">H", self.burst)
+        out = [pack(TX_BEGIN, b + struct.pack(">BIH", len(frames), zlib.crc32(_frames_bytes(frames)), expires_ms))]
+        for i in range(0, len(frames), FRAMES_PER_WRITE):
+            out.append(pack(TX_DATA, b + bytes([i]) + _frames_bytes(frames[i:i + FRAMES_PER_WRITE])))
+        self.transport.write(b"".join(out) + pack(TX_COMMIT, b))
+        self.stats["tx_bursts"] += 1
+        return self.burst
+
+    def abort(self):
+        self.transport.write(pack(TX_ABORT, struct.pack(">H", self.burst)))
+
+    def feed(self, data: bytes):
+        for f in self.decoder.feed(data):
+            if f.port != PORT:
+                continue
+            m = unpack(f.payload) if f.cmd == kiss.CMD_DATA else None
+            if m is None or not self._message(*m):
+                self.stats["bad_messages"] += 1
+
+    def _message(self, op, b):
+        if op == HELLO_REPLY and len(b) >= 4:
+            self.info = {"version": b[0], "flags": b[1], "max_frames": b[2], "soft_bits": b[3]}
+        elif op == TX_STATE and len(b) == 8:
+            burst, state, reason, ms = struct.unpack(">HBBI", b)
+            self.on_tx(burst, state, REASONS.get(reason, f"reason_{reason}"), ms / 1000)
+        elif op == RX_FRAME and len(b) == 9 + W.CODED_BITS // 2:
+            rid, seq, kind, ms, _quality = struct.unpack(">HBBIB", b[:9])
+            if rid != self._rx_id:
+                self._flush()                                             # the end of the one before got lost
+                self._rx_id, self._rx_t = rid, ms / 1000 - seq * W.FRAME_S
+            self._rx[seq] = (kind, soft_unpack(b[9:]))
+            self.on_activity()
+        elif op == RX_END and len(b) == 7:
+            rid, n, _ms = struct.unpack(">HBI", b)
+            if rid == self._rx_id:
+                self.stats["rx_gaps"] += n - len(self._rx)
+                self._flush()
+        else:
+            return False
+        return True
+
+    def _flush(self):
+        rx, self._rx, self._rx_id = self._rx, {}, None
+        if rx:
+            self.stats["rx_bursts"] += 1
+            self.on_rx([rx[i] for i in sorted(rx)], self._rx_t)
+
+
+def _ignore(*_):
+    pass
+
+
+# ---- the radio's side, simulated ----------------------------------------------------------------------------------------
+class SimRadio:
+    """What the firmware would do, on a simulated air. `air` provides now, transmit(radio, frames) -> seconds on air, busy(radio), at(delay, call)."""
+
+    def __init__(self, air, transport, armed=True, tx_built_in=True, key_up_s=.15):
+        self.air, self.transport, self.armed, self.tx_built_in, self.key_up_s = air, transport, armed, tx_built_in, key_up_s
+        self.decoder = kiss.Decoder()
+        self.load = None                                                  # the one burst buffer
+        self.keyed = self.rx_on = False
+        self.on_air_until = 0.0
+        self.stats = {"refused": 0, "bad_messages": 0, "bursts": 0}
+        self._rx_id = 0
+        transport.on_read = self.feed
+
+    def _ms(self):
+        return int(self.air.now * 1000) & 0xFFFFFFFF
+
+    def _state(self, burst, state, reason=R_OK):
+        self.stats["refused"] += state == REFUSED
+        self.transport.write(pack(TX_STATE, struct.pack(">HBBI", burst, state, reason, self._ms())))
+
+    def feed(self, data):
+        for f in self.decoder.feed(data):
+            m = unpack(f.payload) if f.port == PORT and f.cmd == kiss.CMD_DATA else None
+            if m is None:
+                self.stats["bad_messages"] += 1
+            else:
+                self._message(*m)
+
+    def _message(self, op, b):
+        if op == HELLO:
+            flags = CAP_SIMULATED | CAP_TX * self.tx_built_in | CAP_ARMED * self.armed
+            self.transport.write(pack(HELLO_REPLY, bytes([VERSION, flags, MAX_FRAMES, 4])))
+        elif op == RX_ENABLE and len(b) == 1:
+            self.rx_on = bool(b[0])
+        elif op == TX_BEGIN and len(b) == 9:
+            burst, n, crc, exp = struct.unpack(">HBIH", b)
+            if self.keyed or self.load and self.load["committed"]:
+                self._state(burst, REFUSED, R_BUSY)
+            elif not 1 <= n <= MAX_FRAMES:
+                self._state(burst, REFUSED, R_TOO_LONG)
+            else:                                                         # an unfinished upload is replaced
+                self.load = {"id": burst, "n": n, "crc": crc, "until": self.air.now + exp / 1000, "f": {}, "committed": False}
+        elif op == TX_DATA and len(b) > 3 and not (len(b) - 3) % 47:
+            burst, first = struct.unpack(">HB", b[:3])
+            if self.load and self.load["id"] == burst and not self.load["committed"]:
+                for i in range((len(b) - 3) // 47):
+                    self.load["f"][first + i] = b[3 + 47 * i:50 + 47 * i]
+        elif op == TX_COMMIT and len(b) == 2:
+            self._commit(struct.unpack(">H", b)[0])
+        elif op == TX_ABORT and len(b) == 2:
+            if self.load and self.load["id"] == struct.unpack(">H", b)[0]:
+                burst, self.load = self.load["id"], None
+                self.air.stop(self)
+                self.keyed = False
+                self._state(burst, ABORTED)
+        else:
+            self.stats["bad_messages"] += 1
+
+    def _commit(self, burst):
+        q = self.load
+        if not q or q["id"] != burst or q["committed"]:
+            return
+        raw = b"".join(q["f"].get(i, b"") for i in range(q["n"]))
+        why = (R_DAMAGED if len(raw) != 47 * q["n"] or zlib.crc32(raw) != q["crc"] else R_TX_OFF if not self.tx_built_in else
+               R_NOT_ARMED if not self.armed else R_OK)
+        if why:
+            self.load = None
+            return self._state(burst, REFUSED, why)
+        q["committed"], q["raw"] = True, raw
+        self._state(burst, ACCEPTED)
+        self.air.at(self.key_up_s, lambda: self._key(q))
+
+    def _key(self, q):
+        if self.load is not q:
+            return
+        why = (EXPIRED, R_OK) if self.air.now > q["until"] else (REFUSED, R_NOT_ARMED) if not self.armed else (REFUSED, R_CHANNEL) if self.air.busy(self) else None
+        if why:
+            self.load = None
+            return self._state(q["id"], *why)
+        frames = [W.AirFrame(q["raw"][i], q["raw"][i + 1:i + 47]) for i in range(0, len(q["raw"]), 47)]
+        self.keyed = True
+        self.stats["bursts"] += 1
+        self._state(q["id"], ON_AIR)
+
+        def done():
+            if self.load is q:
+                self.load, self.keyed = None, False
+                self._state(q["id"], DONE)
+        self.air.at(self.air.transmit(self, frames), done)
+
+    def disarm(self):
+        """The operator's hand on the radio: ends everything at once."""
+        self.armed = False
+        if self.load:
+            burst, self.load, self.keyed = self.load["id"], None, False
+            self.air.stop(self)
+            self._state(burst, ABORTED, R_OPERATOR)
+
+    # called by the air
+    def rx_start(self):
+        self._rx_id = self._rx_id + 1 & 0xFFFF
+        return self._rx_id
+
+    def rx_frame(self, rid, seq, kind, llr, quality=0):
+        if self.rx_on:
+            self.transport.write(pack(RX_FRAME, struct.pack(">HBBIB", rid, seq, kind, self._ms(), quality) + soft_pack(llr)))
+
+    def rx_end(self, rid, n):
+        if self.rx_on:
+            self.transport.write(pack(RX_END, struct.pack(">HBI", rid, n, self._ms())))

@@ -22,6 +22,8 @@ _CANDIDATES = {
     "m17link_gateway": [os.path.join(REPO, "gateway")],
     # Session 4 voice / DATA ONLY modules (PR #39): present in a checkout once merged; the engine stays optional
     "m17link_dv": [os.path.join(REPO, "datavoice")],
+    # HD DATA prototype (simulation only, optional, not shipped in a deployment)
+    "m17link_hd": [os.path.join(REPO, "hddata")],
 }
 
 

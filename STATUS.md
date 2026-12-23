@@ -28,6 +28,7 @@ This is the only current status page. Details per feature: [feature matrix](docs
 | SDR receiver | in use | operator-reported, 2026-12-14 (RSP1A), later RSP1B |
 | Studio, SDK, CPS files | tested on a host and Windows CI | not used with a radio |
 | Audio research | report and tools only; nothing in production | listening plan ready |
+| HD DATA prototype ([docs](docs/hd-data/README.md)) | HOST and SIMULATION; off by default; real transmission disabled in code | no firmware for it; nothing on air |
 | Encryption, frequency hopping | paused, no code in any image | – |
 
 ## Open before hardware
