@@ -1,0 +1,219 @@
+# SPDX-License-Identifier: MIT
+"""The Windows update window (Hebrew, right to left). UpdatePanel is a plain QWidget over the Controller, so Studio can
+embed it (docs/fp31/s1/requests). It chooses no sentence itself: they come from view.py and texts_he.py."""
+import sys
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QInputDialog,
+                               QLabel, QLineEdit, QMessageBox, QProgressBar, QPushButton, QVBoxLayout, QWidget)
+
+from . import texts_he as he
+from .errors import UpdateError
+from .service import Controller
+
+
+def ltr(text):
+    """A callsign, hash or port name inside a Hebrew line."""
+    return "\u2066%s\u2069" % text
+
+
+class UpdatePanel(QWidget):
+    def __init__(self, controller, parent=None):
+        super().__init__(parent)
+        self.ctl = controller
+        self.view = None
+        self.setLayoutDirection(Qt.RightToLeft)
+        root = QVBoxLayout(self)
+
+        def group(title):
+            g = QGroupBox(title)
+            f = QFormLayout(g)
+            root.addWidget(g)
+            return f
+
+        def label():
+            x = QLabel()
+            x.setWordWrap(True)
+            x.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            return x
+
+        f = group("המכשיר")
+        self.radio = QComboBox()
+        self.port = QLineEdit(controller.port or "")
+        self.port.setPlaceholderText("COM4")
+        self.port.setLayoutDirection(Qt.LeftToRight)
+        self.current, self.backup = label(), label()
+        f.addRow("מכשיר", self.radio)
+        f.addRow("יציאה טורית", self.port)
+        f.addRow("גרסה נוכחית", self.current)
+        f.addRow("גיבוי", self.backup)
+
+        f = group("גרסת יעד")
+        self.target = QComboBox()
+        self.compat, self.approval = label(), label()
+        f.addRow("גרסה", self.target)
+        f.addRow("תאימות", self.compat)
+        f.addRow("אישור", self.approval)
+        row = QHBoxLayout()
+        self.add = QPushButton("הוספת חבילה…")
+        self.approve = QPushButton("אישור הגרסה…")
+        self.start = QPushButton("עדכון")
+        for b in (self.add, self.approve, self.start):
+            row.addWidget(b)
+        f.addRow(row)
+
+        f = group("התקדמות")
+        self.state, self.action, self.error, self.final = label(), label(), label(), label()
+        self.action.setStyleSheet("font-weight: bold; padding: 8px; border: 2px solid #c60;")
+        self.bar = QProgressBar()
+        f.addRow(self.state)
+        f.addRow(self.bar)
+        f.addRow(self.action)
+        row = QHBoxLayout()
+        self.restarted = QPushButton("הדלקתי")
+        self.cancel = QPushButton("ביטול")
+        row.addWidget(self.restarted)
+        row.addWidget(self.cancel)
+        f.addRow(row)
+        f.addRow(self.error)
+        f.addRow(self.final)
+
+        f = group("שחזור וגיבוי")
+        self.recovery = label()
+        f.addRow(self.recovery)
+        row = QHBoxLayout()
+        self.identify = QPushButton("זיהוי המכשיר")
+        self.recover = QPushButton("שחזור לגרסה שנבחרה")
+        self.previous = QPushButton("שחזור למה שהיה לפני כן")
+        self.stock = QPushButton("חזרה לקושחת היצרן")
+        self.save_data = QPushButton("גיבוי זיכרון הנתונים (ארוך)")
+        for b in (self.identify, self.recover, self.previous, self.stock, self.save_data):
+            row.addWidget(b)
+        f.addRow(row)
+        root.addStretch(1)
+
+        self.radio.currentIndexChanged.connect(lambda _: self.refresh())
+        self.target.currentIndexChanged.connect(lambda _: self._target_changed())
+        self.add.clicked.connect(self._add)
+        self.approve.clicked.connect(self._approve)
+        self.start.clicked.connect(lambda: self._start("update"))
+        self.recover.clicked.connect(lambda: self._start("recover"))
+        self.previous.clicked.connect(lambda: self._start("recover", saved=True))
+        self.stock.clicked.connect(lambda: self._start("restore_stock"))
+        self.identify.clicked.connect(lambda: self._start("identify"))
+        self.save_data.clicked.connect(lambda: self._start("config_backup"))
+        self.cancel.clicked.connect(lambda: self._guard(lambda: self.ctl.cancel(self.view["job"]["job_id"])))
+        self.restarted.clicked.connect(lambda: self._guard(lambda: self.ctl.restarted(self.view["job"]["job_id"])))
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.refresh)
+        self.timer.start(400)
+        self.refresh()
+
+    # ---- display ---------------------------------------------------------------------------------------
+    def _fill(self, box, items):
+        """(data, text) pairs, keeping the selection; no signal storm while polling."""
+        if [(box.itemData(i), box.itemText(i)) for i in range(box.count())] == items:
+            return
+        keep = box.currentData()
+        box.blockSignals(True)
+        box.clear()
+        for data, text in items:
+            box.addItem(text, data)
+        box.setCurrentIndex(max(0, box.findData(keep)))
+        box.blockSignals(False)
+
+    def refresh(self):
+        v = self.view = self.ctl.status(self.radio.currentData())
+        self._fill(self.radio, [(d["device_id"], f"{d['label']} · {ltr(d['callsign'])}") for d in v["devices"]])
+        d = v["device"]
+        self.current.setText("" if not d else ltr(d["current_he"]) if d["current"]["name"] else d["current_he"])
+        if d and d["current"]["commit"]:
+            # U+200F: the line starts with a Latin name, and must still read right to left
+            self.current.setText(f"\u200f{ltr(d['current']['name'])} · קומיט {ltr(d['current']['commit'][:8])} · נקרא בתאריך {ltr(d['current']['seen'])}")
+        self.backup.setText(d["backup_he"] if d else "לא רשום מכשיר במחשב הזה.")
+        self._fill(self.target, [(a["sha256"], f"{ltr(a['name'])} · {a['label_he']}" + (" · הותקנה בעבר" if a["previous"] else ""))
+                                 for a in v["artifacts"]])
+        self._target_changed()
+        job = v["job"]
+        self.state.setText("" if not job else f"{job['kind_he']}: {job['state_he']}" + (f" · {job['step_he']}" if job["step_he"] else ""))
+        self.bar.setVisible(bool(job and job["running"] and job["percent"] is not None))
+        self.bar.setValue((job or {}).get("percent") or 0)
+        action = (job or {}).get("action_he") or ""
+        self.action.setText(action)
+        self.action.setVisible(bool(action))
+        self.restarted.setVisible(bool(job and job["waiting_restart"]))
+        self.cancel.setVisible(bool(job and job["running"]))
+        self.cancel.setEnabled(bool(job and job["can_cancel"]))
+        self.error.setText(f"{job['error_he']}  ({ltr(job['error_code'])})" if job and job["error_code"] else "")
+        self.final.setText("" if not job else "\n".join(x for x in (job["verification_he"], job["post_check_he"]) if x))
+        tool = v["tool"]["problem_he"]
+        self.recovery.setText("\n".join(x for x in (tool, v["needs_recovery_he"], (job or {}).get("recovery_he")) if x))
+        idle = not v["busy"] and bool(d)
+        ready = idle and v["tool"]["available"]
+        a = self._artifact()
+        self.start.setEnabled(bool(ready and a and a["compatible"] and a["authorized"] and not v["needs_recovery"]))
+        self.approve.setEnabled(bool(idle and a and a["compatible"] and not a["authorized"]))
+        self.recover.setEnabled(bool(ready and a and a["compatible"] and a["authorized"]))
+        for b in (self.previous, self.identify, self.save_data):
+            b.setEnabled(ready)
+        self.stock.setEnabled(bool(ready and d["stock_confirm"]))
+
+    def _artifact(self):
+        return next((a for a in (self.view or {}).get("artifacts", []) if a["sha256"] == self.target.currentData()), None)
+
+    def _target_changed(self):
+        a = self._artifact()
+        self.compat.setText(a["compatibility_he"] if a else "")
+        self.approval.setText("" if not a else (f"אושרה להתקנה · {ltr(a['confirm'])}" if a["authorized"] else "עדיין לא אושרה"))
+
+    # ---- actions ---------------------------------------------------------------------------------------
+    def _guard(self, fn):
+        try:
+            fn()
+        except UpdateError as e:
+            QMessageBox.warning(self, "לא בוצע", f"{he.error(e.code)}\n\n{ltr(e.code)}: {ltr(e.detail)}")
+        self.refresh()
+
+    def ask_digits(self, title, text):
+        """The second confirmation: the radio and the digest are on the screen, the digits are typed."""
+        value, ok = QInputDialog.getText(self, title, text)
+        return value if ok else None
+
+    def _add(self):
+        path, _ = QFileDialog.getOpenFileName(self, "חבילת קושחה", "", "ZIP (*.zip)")
+        if path:
+            self._guard(lambda: self.ctl.add_package(path))
+
+    def _approve(self):
+        a, d = self._artifact(), self.view["device"]
+        typed = self.ask_digits("אישור להתקנה", f"אתה מאשר להתקין את {ltr(a['name'])} במכשיר {d['label']} ({ltr(d['callsign'])})?\n"
+                                f"SHA-256:\n{ltr(a['sha256'])}\n\nהקלד את 8 הספרות האחרונות:")
+        if typed is not None:
+            self._guard(lambda: self.ctl.authorize(a["sha256"], d["device_id"], typed))
+
+    def _start(self, kind, saved=False):
+        d, a = self.view["device"], self._artifact()
+        sha, confirm = None, None
+        if kind in ("update", "recover") and not saved:
+            sha = a["sha256"]
+        if kind in ("update", "recover", "restore_stock"):
+            what = ltr(a["name"]) if sha else "קושחת היצרן" if kind == "restore_stock" else "מה שהיה לפני העדכון"
+            digits = d["stock_confirm"] if kind == "restore_stock" else sha[-8:] if sha else None
+            if saved:
+                rec = self.ctl.registry.get(d["device_id"])
+                digits = (rec.get("previous_app") or {}).get("sha256", "")[-8:]
+            confirm = self.ask_digits(he.KINDS[kind], f"{he.KINDS[kind]}: {what}\nמכשיר {d['label']} ({ltr(d['callsign'])})\n"
+                                      f"סוף ה־SHA-256: {ltr(digits)}\n\nהקלד אותו כדי להמשיך:")
+            if confirm is None:
+                return
+        self._guard(lambda: self.ctl.start(kind, d["device_id"], sha, confirm, port=self.port.text().strip() or None))
+
+
+def run(data=None, tool=None, port=None):
+    app = QApplication.instance() or QApplication(sys.argv)
+    app.setLayoutDirection(Qt.RightToLeft)
+    panel = UpdatePanel(Controller(data, tool, port=port))
+    panel.setWindowTitle("M17Link · עדכון קושחה")
+    panel.resize(760, 680)
+    panel.show()
+    return app.exec()

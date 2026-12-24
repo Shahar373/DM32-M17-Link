@@ -1,0 +1,27 @@
+<!-- SPDX-License-Identifier: MIT -->
+# FP3.1 S1: firmware updater and recovery
+
+2026-12-24. Evidence level of everything here: **HOST / SIMULATED**. No radio, cable, Raspberry Pi or Windows PC was
+used. Nothing was flashed.
+
+| Document | What |
+|---|---|
+| [TOOL_AUDIT.md](TOOL_AUDIT.md) | the external flashing tool |
+| [UPDATE_PATHS.md](UPDATE_PATHS.md) | first install, routine update, recovery, configuration backup |
+| [FAILURE_MATRIX.md](FAILURE_MATRIX.md) | what can and cannot be recovered; fault injection coverage |
+| [TIMING.md](TIMING.md) | simulated phase times and what is not known |
+| [ACCEPTANCE.md](ACCEPTANCE.md) | physical acceptance procedure (**not run**) |
+| [WIRELESS_FEASIBILITY.md](WIRELESS_FEASIBILITY.md) | wireless update: study only, nothing implemented |
+| [HANDOFF.md](HANDOFF.md) | session hand-off |
+| `requests/` | changes needed in files other sessions own |
+
+## Code
+
+| Path | What |
+|---|---|
+| `updater/m17link_updater/` | engine, tool adapter, store, journal, lease, simulator, Hebrew view, Windows window, Pi agent, CLI |
+| `gateway/vgw/m17link_vgw/update/`, `.../api/routers/update.py` | web API (not mounted yet) |
+| `gateway/frontend/src/features/update/` | Hebrew web page (not mounted yet) |
+| `gateway/deployment/updater/` | Pi service and installer ([Hebrew](../../../gateway/deployment/updater/README_HE.md)) |
+| `windows/FP31_UPDATE.bat` | starts the Windows window |
+| `tests/fp31_updater/` | tests and the timing script |
