@@ -3,7 +3,9 @@
 import { lazy, type ComponentType } from 'react';
 import type { FeatureModule } from '../types';
 
-const load = Object.values(import.meta.glob<{ default: ComponentType }>('../cps/GatewayCpsPage.tsx'))[0];
+// The folder may bring its own module (features/cps/index); then that one is used and this entry stands back.
+const own = Object.keys(import.meta.glob('../cps/index.{ts,tsx}')).length > 0;
+const load = own ? undefined : Object.values(import.meta.glob<{ default: ComponentType }>('../cps/GatewayCpsPage.tsx'))[0];
 
 const feature: FeatureModule | null = load ? {
   id: 'cps',

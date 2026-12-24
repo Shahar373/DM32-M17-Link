@@ -3,7 +3,6 @@
 simulated DM32 and real DeviceLocks on a port that does not exist. Skipped where S1 or S2 is not in the build."""
 from __future__ import annotations
 
-import json
 
 import pytest
 from fastapi.testclient import TestClient
@@ -36,27 +35,22 @@ def release(c, owner):
 
 
 def test_neither_program_takes_a_port_the_gateway_uses(tmp_path):
-    """The simulated radio has no port, so this is the gateway's real serial transport, on a pseudo terminal."""
-    pytest.importorskip("serial")
-    import os
-
+    """The simulated radio has no port. This takes the lock exactly as the gateway's real serial transport does before it
+    opens the cable (a pseudo terminal has no modem lines, so the transport cannot be opened on one)."""
     from m17link_gateway.radio import ExclusiveSerialTransport
 
-    main, far = os.openpty()
-    port, run_dir = os.ttyname(far), str(tmp_path / "locks")
-    gateway = ExclusiveSerialTransport(port, lock_dir=run_dir)
-    gateway.open()
+    run_dir = str(tmp_path / "locks")
+    gateway = ExclusiveSerialTransport(PORT, lock_dir=run_dir)
+    gateway._take_lock()
     try:
         with pytest.raises(UpdateError, match="port_busy"):
-            updater.LocalLease(run_dir).acquire(port, "update")
+            updater.LocalLease(run_dir).acquire(PORT, "update")
         with pytest.raises(cps.LeaseError) as e:
-            cps.SerialLease(port, "read", run_dir=run_dir).acquire()
+            cps.SerialLease(PORT, "read", run_dir=run_dir).acquire()
         assert e.value.code == "lease_busy"
     finally:
-        gateway.close()
-        os.close(main)
-        os.close(far)
-    updater.LocalLease(run_dir).acquire(port, "update")()
+        gateway._drop_lock()
+    updater.LocalLease(run_dir).acquire(PORT, "update")()
 
 
 @pytest.mark.parametrize("first", ["updater", "cps"])
@@ -107,17 +101,16 @@ def test_the_updaters_own_client_gets_the_cable_and_returns_it(make_cfg, tmp_pat
         assert c.get("/api/v1/radio/lease").json()["state"] == "gateway"
 
 
-@pytest.mark.xfail(reason="outstanding (S2): no owner on release, no generation on resume", strict=False)
+@pytest.mark.skipif(not hasattr(cps, "gateway_port"), reason="this CPS predates the gateway's lease wire form")
 def test_the_cps_own_client_hands_over_and_back(make_cfg, tmp_path):
     r = Rig(make_cfg, tmp_path, "s2client")
     with client(r) as c:
         connected(r)
 
-        def post(path, body):
-            res = c.post(path, json=body)
-            return res.status_code, json.loads(res.text)
+        def request(method, path, body=None):
+            res = c.request(method, path, json=body)
+            return res.status_code, res.json()
 
-        h = cps.GatewayHandover(post)
-        h.release("read")
-        h.resume()
+        with cps.gateway_port(cps.GatewayHandover(request), "cps", "read", state_dir=str(tmp_path / "state")) as held:
+            assert held.port == PORT and c.get("/api/v1/radio/lease").json()["owner"] == "cps"
         assert c.get("/api/v1/radio/lease").json()["state"] == "gateway"
