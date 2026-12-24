@@ -118,7 +118,7 @@ class Store:
         seen, out = set(), []
         for r in reversed(self.history(device_id)):
             sha = r.get("sha256")
-            ran = r.get("reboot") == "confirmed" and r.get("identity") not in ("mismatch", "no_answer")
+            ran = r.get("boot") == "confirmed" and r.get("identity") in ("verified", "not_applicable")
             if ran and sha not in seen and self.authorized(sha, device_id):
                 seen.add(sha)
                 out.append(sha)

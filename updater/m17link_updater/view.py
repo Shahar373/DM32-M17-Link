@@ -30,12 +30,10 @@ def artifact(man, record, store):
 
 
 def recovery(job):
-    """job: a journal summary or Job.data()"""
+    """job: a journal summary or Job.data(). Which piece of advice fits what the facts say."""
     state, code = job.get("state"), (job.get("error") or {}).get("code")
-    if state in ("FAILED", "UNKNOWN"):
-        if job.get("verified"):
-            return "unconfirmed" if state == "UNKNOWN" else "post_check"
-        return "recover" if job.get("touched") else "untouched"
+    if job.get("next") in ("recover", "check", "operator"):
+        return job["next"]
     if state == "ABORTED":
         return "no_answer" if code == "radio_no_answer" else "untouched"
     return "none"
@@ -46,12 +44,16 @@ def job(summary):
         return None
     state, err = summary.get("state"), summary.get("error")
     done, total = summary.get("done_bytes"), summary.get("total_bytes")
-    result = summary.get("result") or {}
-    seen, gw = result.get("confirmation") or {}, result.get("gateway")
+    result, f = summary.get("result") or {}, summary.get("facts") or {}
     running = state not in ("DONE", "ABORTED", "FAILED", "UNKNOWN")
+    firmware = summary.get("kind") in ("update", "recover", "restore_stock", "check")
+    pending = bool(summary.get("busy")) and not running          # the gateway is still being asked
+    gw = None if running or pending else f.get("gateway")
     return {"job_id": summary["job_id"], "kind": summary.get("kind"), "kind_he": he.KINDS.get(summary.get("kind"), ""),
             "state": state,
-            "state_he": he.VERIFIED_UNCONFIRMED if state == "UNKNOWN" and summary.get("verified") else he.STATES.get(state, state), "step_he": he.STEPS.get(summary.get("step")) if running else None,
+            "state_he": he.VERIFIED_UNCONFIRMED if state == "UNKNOWN" and f.get("flash") == "verified"
+            else he.STATES.get(state, state),
+            "step_he": he.STEPS.get(summary.get("step")) if running else None,
             "percent": int(100 * done / total) if running and total else None,
             "action": summary.get("user_action") if running else None,
             "action_he": he.ACTIONS.get(summary.get("user_action")) if running else None,
@@ -59,9 +61,11 @@ def job(summary):
             "waiting_restart": state == "WAIT_RESTART",
             "error_code": err and err["code"], "error_he": err and he.error(err["code"]), "error_detail": err and err["detail"],
             "recovery": recovery(summary), "recovery_he": he.RECOVERY[recovery(summary)],
-            "verification_he": he.VERIFY[bool(summary.get("verified"))] if not running and summary.get("kind") in ("update", "recover", "restore_stock") else None,
-            "confirmation": seen or None,
-            "confirmation_he": [he.CONFIRM[k][v] for k, v in seen.items() if v in he.CONFIRM.get(k, {})],
+            "facts": f or None, "next": summary.get("next", "none"),
+            "success": bool(summary.get("success")),
+            "success_he": he.SUCCESS if summary.get("success") and firmware else None,
+            "facts_he": [he.CONFIRM[k][f[k]] for k in ("flash", "boot", "identity") if f.get(k) in he.CONFIRM[k]]
+            if firmware and not running else [],
             "gateway": gw, "gateway_he": he.GATEWAY.get(gw),
             "sectors_written": result.get("sectors_written")}
 
@@ -81,7 +85,7 @@ def device(record):
             "recovery_confirm": (library.recovery_image(record) or "")[-8:] or None,
             "before_confirm": ((record.get("previous_app") or {}).get("sha256") or "")[-8:] or None,
             "working_he": _entry(lib["confirmed"], he.NEVER_CONFIRMED),
-            "unconfirmed_he": _entry(lib["installed"], None) if lib["installed"] and lib["installed"]["reboot"] != "confirmed" else None}
+            "unconfirmed_he": _entry(lib["installed"], None) if lib["installed"] and not library.works(lib["installed"]) else None}
 
 
 def _entry(entry, otherwise):
@@ -92,4 +96,4 @@ def _entry(entry, otherwise):
 
 def gateway(leases):
     held = leases.holds_gateway()
-    return {"managed": leases.managed, "held": held, "text_he": he.GATEWAY["held"] if held else None}
+    return {"managed": leases.managed, "held": held, "text_he": he.GATEWAY_HELD if held else None}

@@ -64,7 +64,7 @@ class Controller:
         rec = next((r for r in records if r["device_id"] == device_id), records[0] if records else None)
         jobs = [j for j in self.journal.jobs() if rec and j.get("device_id") == rec["device_id"]]
         if self.busy():
-            latest = dict(self.current_job.data(), job_id=self.current_job.id)
+            latest = dict(self.current_job.data(), job_id=self.current_job.id, busy=True)
         else:
             latest = jobs[-1] if jobs else None
         stuck = rec and self.journal.unresolved(rec["device_id"])
@@ -75,7 +75,8 @@ class Controller:
                          "problem_he": None if tool["available"] else he.error("tool_unavailable")},
                 "artifacts": [view.artifact(m, rec, self.store) for m in self.store.list()],
                 "job": view.job(latest), "needs_recovery": bool(stuck), "gateway": view.gateway(self.engine.leases),
-                "needs_recovery_he": he.error("unresolved_job") if stuck else None}
+                "needs_recovery_he": he.error("unresolved_job") if stuck else None,
+                "can_check": bool(stuck and (stuck.get("facts") or {}).get("flash") == "verified")}
 
     def authorize(self, sha, device_id, confirm):
         self._record(device_id)
@@ -93,22 +94,17 @@ class Controller:
             except UpdateError:
                 raise e from None
 
-    def settle(self, device_id, works):
-        """The operator says, after a job, whether the radio is on and normal. It records that, and only if it is, gives a
-        held cable back to the gateway. Nothing is written to the radio."""
+    def give_back(self, device_id):
+        """The operator returns a cable that a job kept. It confirms nothing about the radio (that is a ``check``), and is
+        refused while the flash is not verified."""
         with self.lock:
             if self.busy():
                 raise UpdateError("updater_busy", "a job is running")
-            record = self._record(device_id)
-            entry = library.of(record)["installed"]
-            if entry and entry["reboot"] == "unconfirmed":
-                identity = "not_checked" if works and entry["identity"] == "no_answer" else entry["identity"]
-                library.observed(record, reboot="confirmed" if works else "failed", identity=identity)
-                self.registry.save(record)
-                if entry["artifact"]:
-                    self.store.record_install(entry["artifact"], device_id, entry["job_id"], bytes="verified",
-                                              reboot=entry["reboot"], identity=identity, by="operator, later")
-            return {"gateway": self.engine.leases.restore() if works else "held" if self.engine.leases.holds_gateway() else "not_managed"}
+            self._record(device_id)
+            stuck = self.journal.unresolved(device_id)
+            if stuck and (stuck.get("facts") or {}).get("recovery_required", True):
+                raise UpdateError("recovery_required", "the radio may be half written: recover it first")
+            return {"gateway": self.engine.leases.restore()}
 
     def start(self, kind, device_id, sha=None, confirm=None, port=None):
         """Returns the job id. The job runs on; status() and the events tell the rest."""

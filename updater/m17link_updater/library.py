@@ -5,7 +5,7 @@ overwritten and nothing of one radio is offered to another. Everything stays on 
 
 record["library"] = {"installed": entry, "previous": entry, "confirmed": entry}
 entry = {image (SHA-256 of the whole application area), artifact (package SHA-256 or None), commit, profile, name, at,
-         job_id, reboot: confirmed|failed|unconfirmed, identity: confirmed|mismatch|no_answer|unavailable|not_checked}"""
+         job_id, boot: confirmed|failed|unconfirmed, identity: verified|mismatch|unknown|not_applicable}  (C7)"""
 import os
 import time
 
@@ -45,20 +45,24 @@ def installed(record, image, *, man, artifact, job_id):
     """Written and read back. Says nothing about whether it works."""
     lib = of(record)
     new = {"image": image, "artifact": artifact, "commit": man and man["commit"], "profile": man and man["profile"],
-           "name": man and man["name"], "at": time.time(), "job_id": job_id, "reboot": "unconfirmed", "identity": "not_checked"}
+           "name": man and man["name"], "at": time.time(), "job_id": job_id, "boot": "unconfirmed", "identity": "unknown"}
     if lib["installed"] and lib["installed"]["image"] != image:
         lib["previous"] = lib["installed"]
     lib["installed"] = new
 
 
-def observed(record, **confirmation):
+def observed(record, boot, identity):
     """What became of the installed one after the restart."""
     entry = of(record)["installed"]
     if not entry:
         return
-    entry.update(confirmation)
-    if entry["reboot"] == "confirmed" and entry["identity"] not in ("mismatch", "no_answer"):
+    entry.update(boot=boot, identity=identity)
+    if works(entry):
         of(record)["confirmed"] = dict(entry)
+
+
+def works(entry):
+    return entry.get("boot") == "confirmed" and entry.get("identity") in ("verified", "not_applicable")
 
 
 def recovery_image(record):

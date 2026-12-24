@@ -12,8 +12,8 @@ from .errors import UpdateError
 
 MAX_AGE = 30.0
 ACTIONS = {"start": ("kind", "device_id", "sha256", "confirm"), "authorize": ("sha256", "device_id", "confirm"),
-           "cancel": ("job_id",), "restarted": ("job_id", "ok"), "settle": ("device_id", "ok")}
-WEB_KINDS = ("update", "recover", "identify", "config_backup")      # restoring the maker's firmware stays on the PC
+           "cancel": ("job_id",), "restarted": ("job_id", "ok"), "give_back": ("device_id",)}
+WEB_KINDS = ("update", "recover", "check", "identify", "config_backup")      # restoring the maker's firmware stays on the PC
 
 
 def _write(path, obj):
@@ -78,8 +78,8 @@ class Server:
             self.ctl.cancel(req["job_id"])
         elif a == "restarted":
             self.ctl.restarted(req["job_id"], req["ok"] is True)
-        elif a == "settle":
-            return self.ctl.settle(req["device_id"], req["ok"] is True)
+        elif a == "give_back":
+            return self.ctl.give_back(req["device_id"])
         return {}
 
     def step(self):

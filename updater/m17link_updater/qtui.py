@@ -80,8 +80,12 @@ class UpdatePanel(QWidget):
         f.addRow(row)
         f.addRow(self.error)
         f.addRow(self.final)
-        self.settle = QPushButton("המכשיר דולק ועובד")
-        f.addRow(self.settle)
+        row = QHBoxLayout()
+        self.check = QPushButton("בדיקת ההתקנה")
+        self.give_back = QPushButton("החזרת הכבל ל־Gateway")
+        row.addWidget(self.check)
+        row.addWidget(self.give_back)
+        f.addRow(row)
 
         f = group("שחזור וגיבוי")
         self.recovery = label()
@@ -112,7 +116,8 @@ class UpdatePanel(QWidget):
         self.cancel.clicked.connect(lambda: self._guard(lambda: self.ctl.cancel(self.view["job"]["job_id"])))
         self.restarted.clicked.connect(lambda: self._guard(lambda: self.ctl.restarted(self.view["job"]["job_id"])))
         self.not_started.clicked.connect(lambda: self._guard(lambda: self.ctl.restarted(self.view["job"]["job_id"], False)))
-        self.settle.clicked.connect(lambda: self._guard(lambda: self.ctl.settle(self.view["device"]["device_id"], True)))
+        self.check.clicked.connect(lambda: self._start("check"))
+        self.give_back.clicked.connect(lambda: self._guard(lambda: self.ctl.give_back(self.view["device"]["device_id"])))
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
         self.timer.start(400)
@@ -153,11 +158,12 @@ class UpdatePanel(QWidget):
         self.restarted.setVisible(bool(job and job["waiting_restart"]))
         self.not_started.setVisible(bool(job and job["waiting_restart"]))
         self.working.setText("" if not d else d["working_he"])
-        self.settle.setVisible(bool(d and not v["busy"] and (v["gateway"]["held"] or d["unconfirmed_he"])))
+        self.check.setVisible(bool(d and not v["busy"] and v["can_check"]))
+        self.give_back.setVisible(bool(d and not v["busy"] and v["gateway"]["held"]))
         self.cancel.setVisible(bool(job and job["running"]))
         self.cancel.setEnabled(bool(job and job["can_cancel"]))
         self.error.setText(f"{job['error_he']}  ({ltr(job['error_code'])})" if job and job["error_code"] else "")
-        self.final.setText("" if not job else "\n".join(x for x in (job["verification_he"], *job["confirmation_he"], job["gateway_he"]) if x))
+        self.final.setText("" if not job else "\n".join(x for x in (job["success_he"], *job["facts_he"], job["gateway_he"]) if x))
         tool = v["tool"]["problem_he"]
         self.recovery.setText("\n".join(x for x in (tool, v["needs_recovery_he"], (job or {}).get("recovery_he")) if x))
         idle = not v["busy"] and bool(d)
@@ -193,6 +199,14 @@ class UpdatePanel(QWidget):
         value, ok = QInputDialog.getText(self, title, text)
         return value if ok else None
 
+    def confirm_start(self, title, text, button):
+        """An approved update: its own screen, and a button that names the radio. The digits were typed at approval."""
+        box = QMessageBox(QMessageBox.Question, title, text, parent=self)
+        yes = box.addButton(button, QMessageBox.AcceptRole)
+        box.setDefaultButton(box.addButton("ביטול", QMessageBox.RejectRole))
+        box.exec()
+        return box.clickedButton() is yes
+
     def _add(self):
         path, _ = QFileDialog.getOpenFileName(self, "חבילת קושחה", "", "ZIP (*.zip)")
         if path:
@@ -210,7 +224,13 @@ class UpdatePanel(QWidget):
         sha, confirm = None, None
         if kind in ("update", "recover") and not saved:
             sha = a["sha256"]
-        if kind in ("update", "recover", "restore_stock"):
+        if kind == "update":
+            name = f"מכשיר {d['label']} · {ltr(d['callsign'])}"
+            if not self.confirm_start("התחלת עדכון", f"{name}\nגרסה מותקנת: {ltr(d['current_he'])}\nגרסה חדשה: {ltr(a['name'])}\n"
+                                      f"SHA-256:\n{ltr(sha)}\n\nהמכשיר לא יעבוד בזמן העדכון.", f"עדכן את {name}"):
+                return
+            confirm = a["confirm"]
+        elif kind in ("recover", "restore_stock"):
             what = ltr(a["name"]) if sha else "קושחת היצרן" if kind == "restore_stock" else "מה שהיה לפני העדכון"
             digits = d["stock_confirm"] if kind == "restore_stock" else sha[-8:] if sha else None
             if saved == "before":

@@ -53,12 +53,14 @@ class Journal:
         return sorted((s for s in found if "state" in s), key=lambda s: s["ts"])
 
     def unresolved(self, device_id):
-        """The newest job of this radio that may have left it half written, unless a later job verified the flash."""
+        """The job that says the newest thing about an installation of this radio, unless that is DONE: a write that
+        reached the radio, or a check that settled one. Until then no other update starts (UPDATER_REVIEW S1-9)."""
         for s in reversed(self.jobs()):
             if s.get("device_id") != device_id:
                 continue
-            if s.get("verified"):
-                return None
-            if s["state"] in ("FAILED", "UNKNOWN") and s.get("touched"):
-                return s
+            flash = (s.get("facts") or {}).get("flash", "not_written")
+            if s.get("kind") == "check" and s["state"] in ("ABORTED", "CREATED", "LEASED", "WAIT_RESTART", "CHECKING"):
+                continue                        # it settled nothing
+            if s.get("kind") not in ("identify", "config_backup") and (flash != "not_written" or s.get("touched")):
+                return None if s["state"] == "DONE" else s
         return None
