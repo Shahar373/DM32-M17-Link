@@ -110,7 +110,7 @@ fingerprint of contract C1, and must not permit a write by itself until the hard
 
 ## 4. CPS limits for S2
 
-The table is [cps_limits.json](data/cps_limits.json). Three results change plans:
+The table is [cps_limits.json](data/cps_limits.json). These results change plans:
 
 1. **No scan lists.** The firmware scans zones; a channel can be left out. A scan list has no place in the radio.
 2. **No Hebrew in stored names.** Half the letters fail the radio's name check. Enough of them and the radio treats the
@@ -118,7 +118,11 @@ The table is [cps_limits.json](data/cps_limits.json). Three results change plans
 3. **An M17 channel is two records.** The base record says "DMR, receive only"; the M17 part is a tag in the settings area.
    Writing only the base records loses the M17 channels.
 
-Writing a radio stays refused as contract C8 says.
+4. **At most 255 M17 channels**, because the tags share a 4 KB area.
+
+**Correction.** An earlier version of this page said the firmware had no codeplug protocol. The installed FP3 has one that reads, and it also writes
+without asking on the radio. [CPS_AUDIT.md](CPS_AUDIT.md) has the interface, the measurements and the proposal; a one-byte Hebrew name format is
+part of it. Writing a radio stays refused by our programs, as contract C8 says.
 
 ## 5. Tools
 
