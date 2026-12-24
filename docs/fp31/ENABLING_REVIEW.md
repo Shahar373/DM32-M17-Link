@@ -8,7 +8,7 @@ the integration branch with green CI. A review starts when the coordinator gives
 
 1. The SHA is on the session's branch and descends from `d3c3c17`. If more commits lie before it than the enabling work, the session splits them first.
 2. `python tools/fp31/check_ownership.py --session S<N> --base <merge base>` returns 0.
-3. Read the whole diff. Contracts keep `fp31-contracts 1`, or S7 raises the revision first.
+3. Read the whole diff. Contracts keep the current revision, or S7 raises the revision first.
 4. CI is green **on that SHA**; name the workflows that did not start because of their paths, and start them. Compare the skip counts with [CI_COVERAGE.md](CI_COVERAGE.md).
 5. `git merge --no-ff <SHA>` into the integration branch, alone. Run the suites below on the merged tree, push, wait for CI.
 6. Record SHA, result and what was not verified in [the log](#log). The other sessions merge the integration branch into theirs.
@@ -60,6 +60,24 @@ Suites: `tests/{sdk,integration,system}`, `gateway/tests`, `tests/fp31_studio`. 
 
 | # | Session | SHA | Result |
 |---|---|---|---|
-| 1 | S4 | not supplied; branch still at `d3c3c17` | waiting |
-| 2 | S3 | not supplied; branch still at `d3c3c17` | waiting for 1 |
+| 1 | S4 | `8dfc8063` | **merged** alone as `29f77959`; [review](#review-of-s4-8dfc8063) |
+| 2 | S3 | not supplied | may be sent |
 | 3 | S2 | not supplied. `87011072` seen on the branch: ownership check only, **not reviewed** | waiting for 2 |
+
+### Review of S4 `8dfc8063`
+
+One commit on `d3c3c17`; 25 files, all S4's. The six later commits on its branch are not part of it. HOST / SIMULATION.
+
+| Gate | Result |
+|---|---|
+| Behaviour kept | 98 routes before, 103 after: the lease (4) and `/api/v1/features`. No existing route changed its role. No existing test was edited |
+| Extension without editing S4's files | made-up modules are mounted; a module without a role, with a raw WebSocket, or on a taken path is refused and named |
+| Lease C3 | S4's tests hold the lock inside the gateway's process, so S7 added [a test with a second process](../../gateway/tests/integration/test_fp31_s7_lease_process.py): killed holder, stale sidecar, gateway restart: pass |
+| Order, `unconfirmed` refuses, held queue, TX not armed | pass. After `resume`, GET_INFO and GET_STATUS come **before** TX_DISARM. They only read; C3 revision 2 says so |
+| Role, CSRF, audit | pass |
+| `Origin` on `/api/v1/ws` | foreign: refused. Missing: login still needed |
+| Database | stays at schema 7; the lease is one key in the existing table |
+| CI on `8dfc8063` | one failure, `sdr-modem`: `test_a_lost_final_report_is_asked_for`, the [known test defect](CI_COVERAGE.md) that the integration branch had already fixed |
+| Suites on the merged tree, local | `gateway/tests` 1014 passed, 12 skipped; `sdk` 556; `datavoice` 161, 2 skipped; `gateway` 105; `fp31` 36; front end typechecks and builds. The rest in CI |
+
+Four [open findings for S4](UPDATER_REVIEW.md#s4). They fail safe and block the updater, not this merge.

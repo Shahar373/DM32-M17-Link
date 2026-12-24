@@ -109,6 +109,7 @@ Given by the coordinator with Phase 1, 2026-12-24. They hold until replaced; the
 | ID-1 | Firmware publication through GitHub Releases stays **disabled pending distribution review**. | The provider may exist as an interface; it cannot be switched on by a setting. No session uploads an image, also not as a workflow artifact. Answers C-1 for now. |
 | ID-2 | S1 **may integrate the existing external flashing utility through a verified adapter**. | Conditions in [UPDATE_ARCHITECTURE](UPDATE_ARCHITECTURE.md#adapter-for-the-external-write-tool). It permits writing and simulating the code. It is **not** an approval to flash. Answers X-6. |
 | ID-3 | Local PTT has priority **wherever it can be physically detected**. Immediate interruption **during active host transmission stays hardware-dependent**. | Contract C6 already says this and does not change. UIs promise priority only for the states where the radio sees its PTT; during host transmission they say that it may take effect late. Answers C-4 for the design; the hardware gates HW-G* stay open. |
+| ID-4 | **Deliberate physical interruption during firmware writing is deferred.** | Simulated only. S1's step U-8 is not run. A hardware approval, when there is one, does not include it. |
 
 ## Conflicts and open questions
 
