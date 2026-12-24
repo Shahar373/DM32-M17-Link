@@ -24,6 +24,7 @@ pytestmark = pytest.mark.integration
 
 HAS_UPDATE = importlib.util.find_spec("m17link_vgw.api.routers.update") is not None
 HAS_LAB = importlib.util.find_spec("m17link_vgw.api.routers.lab") is not None
+HAS_CPS = importlib.util.find_spec("m17link_vgw.api.routers.cps") is not None
 
 FACTORY = '''
 from fastapi import APIRouter, Depends
@@ -63,15 +64,36 @@ def test_a_router_factory_module_is_wired_with_the_gateways_roles(sim_app, tmp_p
         assert c.post("/api/v1/update/jobs").json()["error"] == "csrf"
 
 
-@pytest.mark.skipif(HAS_UPDATE or HAS_LAB, reason="this build has the optional features")
-def test_without_the_optional_features(sim_app):
-    _gw, app, _ts, head = secured(sim_app, "absent")
+def test_the_gateway_starts_with_whatever_features_the_build_has(sim_app):
+    """Each optional module is offered exactly when its files are there; the rest of the gateway does not care."""
+    _gw, app, _ts, head = secured(sim_app, "startup")
+    probes = {"update": (HAS_UPDATE, "/api/v1/update/status"), "cps": (HAS_CPS, "/api/v1/cps/targets"),
+              "lab": (HAS_LAB, "/api/v1/lab/experiments"), "maps": (HAS_LAB, "/api/v1/maps/offline")}
     with TestClient(app) as c:
-        f = c.get("/api/v1/features", headers=head["viewer"]).json()
-        assert not {"update", "lab", "maps"} & {m["name"] for m in f["modules"]}
-        for path in ("/api/v1/update/status", "/api/v1/lab/experiments", "/api/v1/maps/offline"):
-            assert c.get(path, headers=head["admin"]).status_code == 404
+        modules = {m["name"]: m for m in c.get("/api/v1/features", headers=head["viewer"]).json()["modules"]}
+        for name, (present, path) in probes.items():
+            assert (name in modules) is present, (name, modules)
+            assert not present or modules[name]["available"], modules[name]
+            assert c.get(path, headers=head["viewer"]).status_code == (200 if present else 404), path
         assert c.get("/api/v1/status", headers=head["viewer"]).status_code == 200
+
+
+@pytest.mark.skipif(not HAS_CPS, reason="the S2 CPS is not in this build")
+def test_cps_in_the_gateway(sim_app):
+    _gw, app, ts, head = secured(sim_app, "cps")
+    with TestClient(app) as c:
+        assert c.get("/api/v1/cps/targets").status_code == 401
+        d = c.get("/api/v1/cps/targets/a/draft", headers=head["viewer"]).json()
+        body = {"version": d["version"], "op": "add_channel",
+                "args": {"channel": {"name": "בית", "rx_hz": 433_500_000}}}
+        assert c.post("/api/v1/cps/targets/a/ops", json=body, headers=head["viewer"]).status_code == 403
+        csrf = c.post("/api/v1/auth/login", json={"token": ts.create("web", "admin")}).json()["csrf"]
+        assert c.post("/api/v1/cps/targets/a/ops", json=body).json()["error"] == "csrf"
+        assert c.post("/api/v1/cps/targets/a/ops", json=body, headers={"X-CSRF-Token": csrf}).status_code == 200
+        dev = c.get("/api/v1/cps/targets").json()[0]["device"]
+        assert not dev["can_read"] and not dev["can_write"] and not dev["simulated"]        # capability states
+        events = c.get("/api/v1/diagnostics").json()["events"]
+        assert any(e["kind"] == "audit" and "config.edit" in e["message"] for e in events)
 
 
 @pytest.mark.skipif(not HAS_UPDATE, reason="the S1 updater is not in this build")

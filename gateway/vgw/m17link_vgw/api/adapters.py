@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 """Wiring for feature modules that export a router factory instead of ``build(ctx)`` (see ext.py): the firmware updater
-(S1) and the RF laboratory with its offline-map status (S6). An adapter runs only when its module is part of the
+(S1), the CPS (S2) and the RF laboratory with its offline-map status (S6). An adapter runs only when its module is part of the
 build, and imports the feature's own packages only then."""
 from __future__ import annotations
 
@@ -61,4 +61,13 @@ def maps(mod):
     return SimpleNamespace(NAME="maps", build=build)
 
 
-ADAPTERS = {"update": update, "lab": lab, "maps": maps}
+def cps(mod):
+    """Files under ``<data>/cps``. The gateway's radio is never read or written: no ``simulated`` in production."""
+    def build(ctx):
+        return mod.create(ctx.cfg.gateway.data_dir, viewer=ctx.viewer, admin=ctx.admin,
+                          audit=lambda who, action, detail: ctx.audit({"name": who}, action, {"detail": detail}))
+
+    return SimpleNamespace(NAME="cps", build=build)
+
+
+ADAPTERS = {"update": update, "lab": lab, "maps": maps, "cps": cps}
