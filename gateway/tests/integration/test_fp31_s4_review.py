@@ -201,3 +201,29 @@ def test_the_operating_system_is_asked_whether_the_port_is_open(tmp_path):
     with open(port, "rb"):
         assert open_in_this_process(str(port)) is True
     assert open_in_this_process(str(port)) is False and open_in_this_process(str(tmp_path / "gone")) is None
+
+
+# ---- S4-4 and the requester's view ------------------------------------------------------------------------------------
+async def test_resume_with_the_radio_missing_is_accepted_but_not_connected(make_cfg, tmp_path):
+    async with Rig(make_cfg, tmp_path, "s44") as r:
+        await r.gw.lease.release("updater", "u", by="a")
+        r.be.sim_action("unplug", True)
+        s = await r.gw.lease.resume(1, by="a")
+        assert s["state"] == "gateway"                                             # the request was accepted ...
+        await wait_for(lambda: r.be.state != "connecting", timeout=10, what="tried")
+        assert r.gw.status()["radio"]["state"] != "connected" and not r.gw.gate.armed   # ... which proves nothing else
+        r.be.sim_action("unplug", False)
+        await wait_for(lambda: r.be.state == "connected", timeout=30, what="back")
+        assert not r.gw.gate.armed
+
+
+async def test_a_stale_generation_changes_nothing(make_cfg, tmp_path):
+    async with Rig(make_cfg, tmp_path, "gen") as r:
+        await r.gw.lease.release("updater", "u", by="a")
+        await r.gw.lease.resume(1, by="a")
+        await r.gw.lease.release("cps", "c", by="a")
+        for call in (r.gw.lease.resume, r.gw.lease.cancel):
+            with pytest.raises(LeaseError) as e:
+                await call(1, by="a")
+            assert e.value.code == "stale_lease"
+        assert r.gw.lease.state == "released" and r.gw.lease.generation == 2 and r.be.state == "stopped"
