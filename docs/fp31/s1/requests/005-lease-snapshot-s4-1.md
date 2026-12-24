@@ -9,3 +9,5 @@ existing `hold_port`; an extra argument of `hold_port` is welcome but not needed
 
 Smaller: `features/update/` needs no `index.tsx` (yours registers it); `api/adapters.py`'s `update` entry is now unused
 and can be removed.
+
+**Settled** by S4 `aa29b92` (in `0c8fda0`), tested. Open until it is in the integration branch.

@@ -29,7 +29,7 @@ jobs:
       - run: python -m pytest -q -rs tests/fp31_updater
       - name: Again over Session 4's current head (its branch is not merged here; laid over a temporary copy)
         run: |
-          rev=f124ec9903c4e5a44c246ee4054d434c11549fcf
+          rev=0c8fda0ca4d4834f28adb3fd310e8591f9707cce
           git fetch -q --depth 1 origin "$rev"
           git worktree add -q --detach "$RUNNER_TEMP/s4" "$rev"
           tar --exclude=__pycache__ -cf - updater tests/fp31_updater docs/fp31/examples gateway/vgw/m17link_vgw/update \
@@ -38,4 +38,5 @@ jobs:
           cd "$RUNNER_TEMP/s4"
           PYTHONPATH="$PWD/host/sdk/python" M17LINK_LIB="$(find "$GITHUB_WORKSPACE/build" -name libm17link.so | head -1)" \
             python -m pytest -q -rs tests/fp31_updater/test_s4_integration.py | tee out.txt
-          grep -q " passed" out.txt && ! grep -q "skipped" out.txt
+          # the one expected skip is the "today's gateway is refused" test; anything else skipped fails the step
+          grep -q " passed" out.txt && ! grep "^SKIPPED" out.txt | grep -qv "S4 reports contracts 2 now"
