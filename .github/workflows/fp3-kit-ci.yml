@@ -36,12 +36,12 @@ jobs:
           - {os: windows-2022, part: bidirectional, tests: "test_procedure.py -k bidirectional-bidirectional-None-nrf-049"}
           - {os: windows-2022, part: switch, tests: "test_backup_kit.py test_procedure.py -k 'backup or switch or other'"}
           - {os: windows-2022, part: refusals, tests: "test_refusals.py"}
-          - {os: windows-2022, part: rest, tests: "test_packer.py test_release.py test_profile.py test_workbook.py test_calibration_driver.py test_storage.py"}
+          - {os: windows-2022, part: rest, tests: "test_packer.py test_release.py test_profile.py test_workbook.py test_calibration_driver.py test_storage.py test_st02.py"}
           - {os: ubuntu-24.04, part: rx-only, tests: "test_procedure.py -k rx_only"}
           - {os: ubuntu-24.04, part: bidirectional, tests: "test_procedure.py -k bidirectional-bidirectional-None-nrf-049"}
           - {os: ubuntu-24.04, part: switch, tests: "test_backup_kit.py test_procedure.py -k 'backup or switch or other'"}
           - {os: ubuntu-24.04, part: refusals, tests: "test_refusals.py"}
-          - {os: ubuntu-24.04, part: rest, tests: "test_packer.py test_release.py test_profile.py test_workbook.py test_calibration_driver.py test_storage.py"}
+          - {os: ubuntu-24.04, part: rest, tests: "test_packer.py test_release.py test_profile.py test_workbook.py test_calibration_driver.py test_storage.py test_st02.py"}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -59,9 +59,15 @@ jobs:
           git fetch -q --depth 1 "$RF_PR_URL" "$RF_BUILD"
           git fetch -q --depth 1 "$RF_URL" "$RF_STUBTOOL"
           git -c core.autocrlf=false checkout -q --detach "$RF_BUILD"
-      - name: Tests
+      - name: LibreOffice (the workbook's verdicts are calculated by it)
+        if: matrix.part == 'rest' && runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libreoffice-calc
+      - name: Tests (on Linux everything is here, so a skipped test is a failure)
         shell: bash
-        run: cd tests/fp3_kit && python -m pytest -q -p no:cacheprovider ${{ matrix.tests }}
+        run: |
+          set -o pipefail
+          cd tests/fp3_kit && python -m pytest -q -rs -p no:cacheprovider ${{ matrix.tests }} | tee "$RUNNER_TEMP/kit.txt"
+          if [ "$RUNNER_OS" = Linux ] && grep -q "^SKIPPED" "$RUNNER_TEMP/kit.txt"; then echo "::error::a kit test was skipped"; exit 1; fi
       - name: The kits of FP2 and FP2.1 still work
         if: matrix.part == 'rest'
         run: python -m pytest -q -p no:cacheprovider tests/preview/test_fp21_lab_kit.py tests/preview/test_fp2_lab_kit.py

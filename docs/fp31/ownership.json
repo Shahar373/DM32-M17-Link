@@ -53,6 +53,10 @@
    "glob": "gateway/tests/**/test_fp31_s4_*"
   },
   {
+   "owner": "S7",
+   "glob": "gateway/tests/**/test_fp31_s7_*"
+  },
+  {
    "owner": "S4",
    "glob": ".github/workflows/fp31-s4-*"
   },

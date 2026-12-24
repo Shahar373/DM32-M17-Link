@@ -22,6 +22,7 @@ TYPES = {
     "radio.tx": "a transmission started or ended (kind, airtime, result)",
     "radio.rx": "a frame was received (kind, src, signal)",
     "radio.arm": "TX armed, disarmed or inhibited",
+    "lease.state": "the radio's serial port was released to another program, is held by it, or was taken back",
     "message.new": "a message was created or received",
     "message.state": "a message changed state",
     "station.update": "a station was created or its data changed",

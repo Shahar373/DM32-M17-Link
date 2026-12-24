@@ -2,4 +2,6 @@
  "data": {"source": "updater", "job_id": "00000000-0000-4000-8000-000000000001", "state": "VERIFYING", "step": "read_back",
           "done_bytes": 382076, "total_bytes": 764152, "user_action": null,
           "artifact_sha256": "b880de69ad9a9b1eb62cf09afdf853687028c8a23c3b2dd1771023605e0962be",
+          "facts": {"flash": "unknown", "boot": "unconfirmed", "boot_evidence": null, "identity": "unknown", "gateway": "not_restored",
+                    "recovery_required": true},
           "error": null}}

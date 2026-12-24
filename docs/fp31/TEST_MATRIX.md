@@ -44,7 +44,7 @@ plus this package (documents, `tests/fp31`, `tools/fp31`, one CI step; no produc
 | links, case collisions, dashboard | pass |
 
 - **FAILED once:** `gateway/tests/integration/test_api_hddata_trx.py::test_a_lost_final_report_is_asked_for` in the parallel run;
-  passed 3 of 3 alone. A timing-sensitive test; the cause was not investigated.
+  passed 3 of 3 alone. Found in Phase 1: a defect of the test, fixed ([CI_COVERAGE](CI_COVERAGE.md#intermittent-failure-test_a_lost_final_report_is_asked_for)).
 - **Skipped, and why:** everything that needs the pinned RadioFoundry tree or a built profile (`tests/fp3`, most of `fp3_kit`,
   9 in `gateway/tests`): that upstream repository is outside this session's access. Windows-only checks; unmeasured
   memory-matrix builds; optional audio backend.
@@ -62,7 +62,7 @@ plus this package (documents, `tests/fp31`, `tools/fp31`, one CI step; no produc
 | web change | `typecheck`, `build`, `gateway/tests/browser/run.sh` with screenshots |
 | map, SDR change | `tests/{station_map,sdr,home_station}` |
 | firmware change | `tests/unit` (ctest), `tests/{fp3,fp3_kit,firmware_validation,device_diagnostics}` with RadioFoundry trees, UI simulator, stack gate |
-| integration head | all of the above in CI, plus `long.yml` started by hand |
+| integration head | all of the above in CI, plus what `long.yml` does, by hand on a computer: the workflow cannot start today ([G-3](CI_COVERAGE.md#gaps)) |
 
 ## Reproducible build (firmware)
 

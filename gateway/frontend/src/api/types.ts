@@ -25,7 +25,7 @@ export interface Status {
   text_max?: number;
   gateway: { name: string; callsign: string; version: string; started: number; host: string };
   radio: { backend: string; state: string; physical: boolean; simulated: boolean; rx_only?: boolean; tx: TxGate; tx_check: TxCheck; stop?: RadioStop | null;
-    on_air: OnAir | null };
+    on_air: OnAir | null; lease?: { state: string; owner: string | null; generation: number } };
   internet: string; telegram: string; telegram_simulated: boolean; location_sharing: boolean;
   queue: { messages: number; voice: number; radio: number; held: number };
   stations_active: number; alerts: Alert[]; at: number;

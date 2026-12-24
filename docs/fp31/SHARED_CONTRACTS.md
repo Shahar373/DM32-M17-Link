@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: MIT -->
 # FP3.1 shared interface contracts
 
-**Revision `fp31-contracts 1`**, 2026-12-24. Owner: the integration session (S7). Examples: [examples/](examples/), checked by
+**Revision `fp31-contracts 2`**, 2026-12-24. Owner: the integration session (S7). Examples: [examples/](examples/), checked by
 [`tests/fp31`](../../tests/fp31/test_contracts.py).
 
-Nothing here is implemented by this revision. Each contract says what **exists** (with its path) and what FP3.1 **adds**.
+Implemented so far: C3 on the gateway side. Each contract says what **exists** (with its path) and what FP3.1 **adds**.
 
 ## Rules for every contract
 
@@ -68,6 +68,29 @@ tools, `tools/diagnostics`, or the external flash tools.
 - **Return:** the updater releases the lock; the gateway takes it again only after an explicit `lease/resume` or its
   configured reconnect, then runs the start sequence (TX_DISARM, GET_INFO). Nothing that was queued for TX before the hand-over is sent.
 - Without a gateway, the requester takes the lock directly. A `DeviceBusy` result names the holder.
+
+**Revision 2, the wire form** (S4 `8dfc8063`, [EXTENSION_POINTS](s4/EXTENSION_POINTS.md)). These endpoints did not exist before, so nothing changes meaning.
+
+- `POST …/release` needs `owner` (one of the sidecar owners except `gateway`). Without it: 422. `purpose`, `claim_within_s`, `resume_if_unclaimed` are optional.
+- Every answer is a snapshot: `state`, `generation`, `owner`, `port`, `key`, `lock_dir`, `held_by`, … States: `gateway`, `releasing`, `released`,
+  `held`, `returned`, `expired`, `resuming`; any other is unknown. `resume` and `cancel` need the `generation`; another number is `stale_lease`.
+- **To add (S4):** `extra_lock_dirs` in the snapshot: the directories a Phase 10 gateway locks in. A gateway that has it, and the
+  fixes in [UPDATER_REVIEW](UPDATER_REVIEW.md#s4), reports `contracts.fp31 = 2`.
+- After `resume`, reads (PING, GET_INFO, GET_STATUS) may come before TX_DISARM. Nothing else may.
+
+**Rules for a requester that a gateway manages (fail closed):**
+
+1. The mode, `gateway_managed` or `direct`, is chosen before the job and stays. No failure turns the first into the second.
+2. Only a 2xx answer with `state: released`, `generation`, `port`, `key` and `lock_dir` gives the cable. Everything else ends the job
+   before a lock is taken or a port opened: no connection, a timeout, 401, 403, 404, 409, 422, 5xx, unreadable JSON, `contracts.fp31` below 2.
+   After a timeout the hand-over may have happened: read `GET …/lease`, report it, never claim it.
+3. Lock in the **returned** `lock_dir` (and each `extra_lock_dirs`) for the **returned** `port`, with the `generation` in the sidecar. Never in a default of one's own.
+4. After locking and **again before the first write**, `GET …/lease` must say `held`, the same `generation`, and `held_by` = this
+   process. Not within 10 s, or no answer: unlock and abort; the radio is unchanged.
+5. Once writing has begun, a lost gateway does **not** stop the job: half an image is worse. The lock still protects the port. Finish the
+   read-back; the gateway fact is `unknown`.
+6. `resume` only after the port is closed and the locks released, with one's own `generation`, and only when C7 allows it.
+7. `direct` is for a computer without a gateway. The lock decides; a held lock is `port_busy`.
 
 Example: [lease.json](examples/lease.json).
 
@@ -135,7 +158,44 @@ any ─cable lost, silence, restart, sequence break─▶ UNKNOWN            (pe
 
 ## C7. Update progress, verification and rollback — `fp31.update` v1
 
-States and fields: [UPDATE_ARCHITECTURE.md](UPDATE_ARCHITECTURE.md). Example: [update_event.json](examples/update_event.json).
+States: [UPDATE_ARCHITECTURE.md](UPDATE_ARCHITECTURE.md#job-states). Example: [update_event.json](examples/update_event.json).
+
+**Revision 2: what an update may claim.** `data.facts` is added to the update events; `verified` and `result.post_check` stay. A reader that
+finds no `facts` shows them as unknown. The facts are independent, each with its own evidence: none is inferred from another, from an
+exit code, from elapsed time or from a job state. While a job runs they are provisional: what would be true if it stopped now.
+
+| Fact | Value | Means exactly |
+|---|---|---|
+| **Flash verified** `flash` | `verified` | the **whole program flash** was read back from the radio in the power-on session that wrote it: the application range equals the approved image, and the bootloader and codec slot are unchanged |
+| | `mismatch` · `unknown` · `not_written` | read back and different · read-back missing or cut off · the first byte was never sent. Flash verified says **nothing** about starting |
+| **Boot confirmed** `boot` | `confirmed` | positive evidence **after** the restart: an answer to GET_INFO on the held port (`get_info`). A person's word (`operator`) is enough only for an image without a host interface (stock) |
+| | `failed` | the operator reports that the radio did not start |
+| **Boot unconfirmed** `boot` | `unconfirmed` | everything else after a write: time ran out, no answer, nobody answered, the program stopped. Silence is not evidence, for or against |
+| **Operational identity verified** `identity` | `verified` | that GET_INFO has every capability bit of the manifest **and** the callsign of the authorised radio; `expected_info` (firmware, profile) equals too, if the manifest has it |
+| | `mismatch` · `unknown` | a value differs · no GET_INFO, or no callsign reported. A missing callsign is not a match |
+| | `not_applicable` | the image has no host interface. This is **not** the physical identity, which the chips, calibration page and bootloader gave before the write (C1) |
+| **Gateway successfully restored** `gateway` | `restored` | `resume` was accepted with this job's `generation`, **and then** within 60 s `GET …/lease` says `gateway` with that generation and `GET /status` says the radio is `connected` (or `rx`) and TX is **not armed** |
+| | `not_restored` · `unknown` · `not_applicable` | left with the operator on purpose, refused or not connected in time · the gateway does not answer · `direct` mode. The answer to `resume` alone is no proof: it says `gateway` also when the radio is missing |
+| **Recovery required** `recovery_required` | `true` | the radio was written and (`flash` is not `verified`, or `boot` is `failed`). Until a `recover` job verifies the flash, no other update of this radio starts and the gateway is not resumed automatically |
+
+| Facts, first match | Final state | Next | Automatic `resume` |
+|---|---|---|---|
+| `not_written` | ABORTED | none | yes |
+| flash `mismatch` | FAILED | recover | no |
+| flash `unknown` | UNKNOWN | recover | no |
+| boot `failed` | FAILED | recover | no |
+| boot `unconfirmed` | **UNKNOWN**, error `boot_unconfirmed` | check | no |
+| identity `mismatch` | FAILED | operator | no |
+| identity `unknown` | UNKNOWN, error `identity_unconfirmed` | check | no |
+| identity `verified` | DONE | none | yes |
+| identity `not_applicable` | DONE | none | no: such a radio has nothing to say to a gateway |
+
+- **DONE never comes from a timeout.** `check` is a job that only reads (restart prompt, TX_DISARM, GET_INFO) and can settle an `unconfirmed` or `unknown`. Until
+  then another update is refused; `recover` is allowed.
+- The gateway is taken back after the final state, so its fact comes in a later `update.gateway` event of the same `job_id`. It never changes the
+  firmware result. A UI says "success" only for DONE with gateway `restored` or `not_applicable`; otherwise it shows both facts.
+- Every row is in [update_outcomes.json](examples/update_outcomes.json). S1's tests run that file against the updater; S7's check it against this rule.
+- These are statements about evidence. In a simulation they are SIMULATED, whatever their value.
 
 ## C8. Configuration revisions and channel diffs — `fp31.config` v1
 
@@ -212,8 +272,8 @@ limits, CSP, loopback behind Tailscale Serve, port 8480.
 
 **Adds:** every new route declares its role; every state-changing route needs `admin`, CSRF and an audit event; a route that can
 lead to RF also needs the arm and TX gate; firmware install and configuration write need a second explicit confirmation naming
-`device_id` and the digest. Every WebSocket checks the `Origin` header: today the two audio sockets do (`_ws_user`), the event
-socket `/api/v1/ws` **does not** (it checks the session only). S4 closes this.
+`device_id` and the digest (form: [UPDATE_ARCHITECTURE](UPDATE_ARCHITECTURE.md#confirmation)). Every WebSocket checks the `Origin` header: today the two audio sockets do (`_ws_user`), the event
+socket `/api/v1/ws` did not; since S4's `8dfc8063` it does. A client without `Origin` (not a browser) still needs a login.
 No new web server or port. `m17link/webstatus.py` defaults to 8017, which collides with the Phase 10 gateway.
 
 ## C16. Events and diagnostics — `fp31.event` v1
@@ -236,3 +296,4 @@ A new TOML section is refused by older programs: state it in the upgrade notes.
 | Revision | Date | Change |
 |---|---|---|
 | 1 | 2026-12-24 | first |
+| 2 | 2026-12-24 | C3: wire form of the lease, `extra_lock_dirs`, fail-closed rules for a requester. C7: `facts`, final states, `check` job, `update.gateway`. C15: form of the confirmation. All additions |

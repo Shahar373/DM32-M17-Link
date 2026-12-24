@@ -4,6 +4,7 @@ radio, no Telegram."""
 from __future__ import annotations
 
 import time
+from types import SimpleNamespace
 
 import pytest
 from conftest import TG
@@ -292,7 +293,11 @@ def test_the_mode_of_the_radio_is_its_operators(trx):
         assert final(c, i)["state"] == "DELIVERED"
 
 
-def test_a_lost_final_report_is_asked_for(trx):
+def test_a_lost_final_report_is_asked_for(trx, monkeypatch):
+    from m17link import kiss
+    from m17link_vgw.radio.dm32 import hdtrx
+    # the burst id is random; 0x00C0 is one that KISS escapes on the wire, so the report has to be decoded, not read by its offsets
+    monkeypatch.setattr(hdtrx, "random", SimpleNamespace(randrange=lambda n: 0x00BF))
     gw, app = trx("lost")
     with TestClient(app) as c:
         ready(c)
@@ -302,14 +307,15 @@ def test_a_lost_final_report_is_asked_for(trx):
         say = r.transport.write
 
         def write(b):
-            if len(b) > 5 and b[2] == rawif.TX_STATE and rawif.DONE == b[5] and not dropped:
-                dropped.append(b)
+            op, body = rawif.unpack(kiss.Decoder().feed(b)[0].payload)
+            if op == rawif.TX_STATE and body[2] == rawif.DONE and not dropped:
+                dropped.append(body[:2])
                 return
             say(b)
         r.transport.write = write
         i = send(c, "one burst")
         t = final(c, i, 25)
-        assert dropped and t["state"] == "DELIVERED" and t["stage"] == "delivered" and t["repeats"] == 0 and t["bursts"] == 1       # a question may follow, the data is not sent again
+        assert dropped == [b"\x00\xc0"] and t["state"] == "DELIVERED" and t["stage"] == "delivered" and t["repeats"] == 0 and t["bursts"] == 1       # a question may follow, the data is not sent again
 
 
 class RealWire:

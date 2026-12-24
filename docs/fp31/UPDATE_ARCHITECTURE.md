@@ -7,7 +7,7 @@
 
 - Writing: the boot-ROM stub loader over UART0 (CH340), 115200 8N1, run by **external** tools (`dm32-stubtool.py` from the
   owner's private repository, RadioFoundry's `stubtool.py`), `--write-app`, program flash `0x0300C000` upward. **This repository
-  contains no write tool.** S1 depends on those tools or must be told otherwise by the owner.
+  contains no write tool.** S1 may use the existing one through [a verified adapter](#adapter-for-the-external-write-tool) (ID-2).
 - Around the write: `tools/fp3-kit/kit/fp3_kit.py` (identify, two-read backup, storage check, merge, preflight, rehearsal,
   read-back and rollback verification). It prints the write command; the operator runs it.
 - Pins: `tools/fp3-kit/candidate.json`, `release_manifest.json`. Builds: `firmware/scripts/build_profiles.sh`, `tools/fp3/clean_build.sh`.
@@ -42,22 +42,81 @@ S1 keeps its working directory outside the repository.
 | local package | first to implement |
 | previous verified version | a local store of artifacts that have an approval and a successful install |
 | branch / experimental build | build on demand on a PC (WSL) first; labelled EXPERIMENTAL; needs its own approval |
-| GitHub Releases | provider interface only, **disabled** ([C-1](PRODUCT_DECISIONS.md#conflicts-and-open-questions)) |
+| GitHub Releases | provider interface only, **disabled pending distribution review** ([ID-1](PRODUCT_DECISIONS.md#interim-architecture-decisions)) |
+
+## Adapter for the external write tool
+
+The decision is ID-2; the conditions that make an adapter "verified" are S7's acceptance criteria for S1's merge:
+
+1. **Pinned.** The tool is named by path and SHA-256, checked before every use. Another file is refused. The tool itself is not committed here.
+2. **Narrow.** The adapter knows only: identify, read, write the application range `0x0300C000` up to the codec slot, read back. It has no free arguments. Any other
+   range, the data flash and the calibration pages are refused before the tool starts.
+3. **Behind the states below.** No write without `AUTHORIZED` (SHA-256 and `device_id`), a held lease, `IDENTIFIED` = `verified` and a verified backup.
+4. **Result from the read-back**, never from the tool's exit code or text alone. Cut off or unreadable means `UNKNOWN`; no automatic repeat.
+5. **Tested against a simulated tool and boot loader:** wrong hash, wrong radio, cut cable, killed process, short read-back, output that is not understood.
+6. **Simulation is the default.** The first run on a radio is a hardware stage with the owner's own approval.
 
 ## Job states
 
 ```
-CREATED → FETCHED → VALIDATED → AUTHORIZED → LEASED → IDENTIFIED → BACKED_UP → WAIT_USER(power on for ROM)
-        → WRITING → VERIFYING(full read-back) → WAIT_USER(restart) → CHECKING(GET_INFO, capabilities) → DONE
+CREATED → FETCHED → VALIDATED → AUTHORIZED → LEASED → WAIT_POWER(power on for ROM) → IDENTIFIED → BACKED_UP
+        → WRITING → VERIFYING(full read-back) → WAIT_RESTART → CHECKING(GET_INFO, capabilities, callsign) → DONE
 any step before WRITING → ABORTED (radio unchanged)
-WRITING or VERIFYING → FAILED (recoverable through the boot ROM) | UNKNOWN (cable or process lost)
-UNKNOWN | FAILED → ROLLBACK_OFFERED → the same states with the previous artifact
+WRITING or later → DONE | FAILED | UNKNOWN by the facts, see C7
+UNKNOWN | FAILED → a new job: check (reads only) or recover (the same states with the previous artifact)
 ```
+
+**The power-on comes before the identification** (contracts revision 2, asked for by S1). Identification, backup, write and read-back are **one loader
+session in one power-on**, so the radio that was identified is the radio that is written: exchanging it on the cable means losing power,
+which ends the session. The old order identified first and then asked for the power switch, which left a gap for the wrong radio. Conditions:
+
+- The lease is held and confirmed before the operator is asked to touch the power switch.
+- A lost session before `WRITING` starts again at `WAIT_POWER` with a new identification, or aborts. Nothing is carried over.
+- `WRITING` is on disk in the journal before the first byte is sent.
+- The final states follow the [facts of C7](SHARED_CONTRACTS.md#c7-update-progress-verification-and-rollback--fp31update-v1). `DONE` with `post_check: not_checked` is no longer possible.
 
 - `IDENTIFIED` must yield binding `verified` and a data-flash JEDEC matching the authorization, else stop.
 - `UNKNOWN` is never shown as success or failure and is never retried by itself.
 - Cancel is allowed up to `WRITING`; during the write it is refused with the reason.
 - Events: `update.*` (C16), with `user_action` naming the physical step in Hebrew.
+
+## Confirmation
+
+Two acts by an administrator stay required, and the server checks both: `device_id` and the last 8 digits of the SHA-256 (C15).
+
+| Act | On the screen |
+|---|---|
+| Approve a version for a radio | type the last 8 digits. This is the owner's decision and is made once for each SHA-256 and radio |
+| Start an approved update | no second typing of the same digits: typed twice in a row they are copied, not read. A separate screen shows the radio (name and callsign), the installed version, the new version, the digest and "the radio will not work during the update"; the button names the radio. The page sends `device_id` and `confirm` from that screen |
+| `recover`, `restore_stock` | type the digits: no approval came before |
+| `check`, `identify`, `config_backup` | none; they write nothing |
+
+The API does not change. The wrong radio is stopped by `IDENTIFIED`, not by typing. S1's present form (typing twice) is safe and does not block the merge.
+
+## Integration test before the updater is merged
+
+Owner S7, in `tests/fp31_integration/`, HOST / SIMULATION. **The updater is not merged without it**, and a skip counts as a failure. No part may be a stand-in for the
+other session's code: the real `m17link_vgw` application behind a real loopback HTTP port, and the real `m17link_updater` in **another process**, with real `DeviceLock`
+files on both sides (the gateway holds its lock too). Only the radio is simulated.
+
+| ID | Scenario | Pass |
+|---|---|---|
+| I-1 | whole update | release with `owner` → `held` by the updater's pid → written → `resume` → all facts positive, TX not armed |
+| I-2 | gateway unreachable, timeout, 401, 403, 404, 409, 422, 500, broken JSON | ABORTED; no lock taken, no port opened |
+| I-3 | `unconfirmed` radio stop | refused; the gateway keeps the port |
+| I-4 | the updater's default lock directory differs from the gateway's | locks in the returned directory; the gateway says `held` |
+| I-5 | `resume` by an administrator during the write | `port_busy`; the write is not disturbed |
+| I-6 | the generation changes, or another program holds the lock, before `WRITING` | ABORTED, radio unchanged |
+| I-7 | the gateway is killed during the write, and restarted | the write and read-back finish; the gateway does not open the port |
+| I-8 | the updater is killed before, during and after the write | lease `returned`; no automatic resume; after a restart the job is ABORTED, UNKNOWN, UNKNOWN |
+| I-9 | nobody confirms the restart; GET_INFO is not answered | UNKNOWN, `boot_unconfirmed`, no resume; `check` settles it |
+| I-10 | missing capability; other callsign; no callsign | as in `update_outcomes.json` |
+| I-11 | `resume` accepted, the radio stays away | firmware DONE, gateway `not_restored`, no "success" |
+| I-12 | a message is queued before the update | held afterwards, not sent |
+| I-13 | a Phase 10 gateway's lock directory exists | locked during the whole job |
+| I-14 | the update router | mounted by `build(ctx)`, `GET /features` says available; viewer refused; CSRF; audit |
+
+**Deliberate physical interruption while firmware is written stays deferred** (coordinator). The cut cable and the killed process are simulated only. S1's physical step U-8 is not to be run.
 
 ## Time budget (PD-24: under 180 s)
 
