@@ -50,7 +50,7 @@ def link_mode(gw, now: float | None = None) -> dict:
     linked = b.state in LINKED and not gw.lease.active
     caps = b.capabilities()
     codecs = tuple(caps.live_codecs) if caps.live_voice else ()
-    requested = "hd_live" if "imbe_4400" in codecs else "m17_3200" if caps.tx_voice else "text_only" if caps.tx_text else "unknown"
+    requested = "hd_live" if "imbe_4400" in codecs else "m17_3200" if caps.tx_voice else "text_only" if caps.tx_packet else "unknown"
     if gw.ptt.active:
         effective, reason = requested, "live_voice"
     elif gw.scheduler.tx_active:

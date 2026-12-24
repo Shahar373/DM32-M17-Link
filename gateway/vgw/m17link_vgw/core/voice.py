@@ -401,6 +401,8 @@ class VoiceService:
             dst = norm_callsign(station) if station.upper() != "@ALL" else "@ALL"
         except ValueError:
             raise MessageError("bad_callsign", f"not a valid callsign: {station!r}", 422) from None
+        if not self.stations.tx_allowed(dst):
+            raise MessageError("station_blocked", f"transmission to {dst} is disabled for this station", 403)
         if len(data) > self.cfg.voice.max_upload_bytes:
             raise MessageError("too_large", "audio file too large", 413)
         if not data:
@@ -532,6 +534,9 @@ class VoiceService:
         v = self.db.one("SELECT * FROM voice WHERE direction='out' AND state=? AND held=0 ORDER BY created_at LIMIT 1",
                         (QUEUED,))
         if not v:
+            return
+        if not self.stations.tx_allowed(v["station_id"]):
+            self._set(v["id"], FAILED, f"station_blocked: transmission to {v['station_id']} was disabled while this waited")
             return
         if v["codec_mode"] == IMBE_MODE:                          # never sent as something else
             why = self.hd_live()

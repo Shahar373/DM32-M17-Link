@@ -47,7 +47,8 @@ export function OperationsCard() {
           </div>
           <dl className="kv">
             <dt>{t('ops.mode')}</dt>
-            <dd>{t('ops.requested')}: <bdi>{word('ops.mode', o.link_mode.requested)}</bdi> · {t('ops.effective')}: <bdi>{word('ops.mode', o.link_mode.effective)}</bdi></dd>
+            <dd><span className="block">{t('ops.requested')}: <bdi>{word('ops.mode', o.link_mode.requested)}</bdi></span>
+              <span className="block">{t('ops.effective')}: <bdi>{word('ops.mode', o.link_mode.effective)}</bdi></span></dd>
             <dt>{t('ops.data')}</dt><dd>{word('ops.data', o.link_mode.data)}</dd>
             {(['messages', 'voice'] as const).map((k) => (
               <PendingRow key={k} name={t(k === 'messages' ? 'nav.messages' : 'ops.voice')} to={k === 'messages' ? '/messages' : '/voice'} p={o.pending[k]} />

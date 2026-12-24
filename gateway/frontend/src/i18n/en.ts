@@ -867,6 +867,7 @@ export const en = {
   'ops.held': 'held for release',
   'ops.unknownDelivery': 'delivery unknown (never resent automatically)',
   'ops.voice': 'Voice and recordings',
+  'why.station_blocked': 'transmission to this station is disabled',
 } as const;
 
 export type Key = keyof typeof en;
