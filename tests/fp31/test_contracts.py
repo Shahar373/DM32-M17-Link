@@ -53,6 +53,35 @@ def test_link_metrics_never_report_a_value_that_is_unavailable():
         assert (m["value"] is None) == (m["kind"] == "unavailable"), m
 
 
+def outcome(f):
+    """C7, written out: (state, next, automatic resume). First match wins, as in the table."""
+    if f["flash"] == "not_written":
+        return "ABORTED", "none", True
+    if f["flash"] != "verified":
+        return "FAILED" if f["flash"] == "mismatch" else "UNKNOWN", "recover", False
+    if f["boot"] == "failed":
+        return "FAILED", "recover", False
+    if f["boot"] != "confirmed":
+        return "UNKNOWN", "check", False
+    return {"mismatch": ("FAILED", "operator", False), "verified": ("DONE", "none", True),
+            "not_applicable": ("DONE", "none", False)}.get(f["identity"], ("UNKNOWN", "check", False))
+
+
+def test_update_outcomes_follow_the_contract():
+    cases = json.loads((DOCS / "examples/update_outcomes.json").read_text(encoding="utf-8"))["cases"]
+    section = CONTRACTS.split("## C7.")[1].split("## C8.")[0]
+    for c in cases:
+        f = c["facts"]
+        assert (c["state"], c["next"], c["auto_resume"]) == outcome(f), c["case"]
+        assert f["recovery_required"] == (c["next"] == "recover"), c["case"]
+        assert c["success"] == (c["state"] == "DONE" and f["gateway"] in ("restored", "not_applicable")), c["case"]
+        assert f["boot"] != "confirmed" or f["boot_evidence"] == ("operator" if f["identity"] == "not_applicable" else "get_info"), c["case"]
+        assert c["state"] != "DONE" or (f["flash"], f["boot"]) == ("verified", "confirmed"), c["case"]
+        assert all(f"`{f[k]}`" in section for k in ("flash", "boot", "identity", "gateway")), c["case"]
+    for key, values in {"flash": 4, "boot": 4, "identity": 4, "gateway": 4}.items():
+        assert len({c["facts"][key] for c in cases}) == values, key          # every value has a case
+
+
 def test_every_tracked_file_has_one_owner():
     data, rules = ownership.load()
     for p in ownership.git("ls-files"):
@@ -70,6 +99,7 @@ def test_every_tracked_file_has_one_owner():
     ("gateway/tests/unit/test_fp31_s6_lab.py", "S6"),
     ("gateway/frontend/src/App.tsx", "S4"),
     ("gateway/frontend/src/pages/MapPage.tsx", "S6"),
+    ("gateway/tests/integration/test_fp31_s7_lease_process.py", "S7"),
     ("windows/FP31_UPDATE.bat", "S1"),
     ("windows/STUDIO.bat", "S2"),
     ("research/fp31-adaptive-link/sim.py", "S5"),

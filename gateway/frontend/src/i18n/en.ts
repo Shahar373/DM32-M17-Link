@@ -11,6 +11,7 @@ export const en = {
   'c.notReady': 'Not ready', 'c.simulated': 'Simulated', 'c.source': 'Source', 'c.problem': 'Problem', 'c.noData': 'No data yet',
   // errors
   'err.load': 'Could not load', 'err.action': 'Action failed', 'err.notFound': 'Page not found.',
+  'feat.unavailable': 'This function is not available on this gateway.', 'feat.failed': 'This page failed to load. The rest of the gateway is not affected.',
   'err.unreachable': 'The gateway is not reachable. Retrying…',
   // auth
   'auth.subtitle': 'Sign in to the vehicle gateway', 'auth.token': 'Access token', 'auth.login': 'Sign in', 'auth.logout': 'Sign out',
@@ -761,6 +762,7 @@ export const en = {
   'why.firmware_rx_only': "this radio's firmware can only receive HD LIVE from here",
   'why.firmware_interface': 'this radio connection does not offer it to a computer',
   'why.real_tx_off': 'sending through a real radio is switched off in the configuration (real_transmit)',
+  'why.radio_leased': 'The radio cable is lent to another program (update or CPS). Nothing is transmitted until it is taken back.',
   'why.tx_disabled': 'transmission is switched off in the configuration',
   'why.receive_only': 'this configuration only receives',
   'why.rx_only': 'this configuration only receives',

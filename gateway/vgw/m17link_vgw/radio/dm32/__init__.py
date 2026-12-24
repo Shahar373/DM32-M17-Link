@@ -902,7 +902,8 @@ class Dm32SerialBackend(RadioBackend):
             self._stop_step(time.monotonic(), force=True)
         m = {"connected": "connected", "connecting": "connecting", "reconnecting": "reconnecting",
              "disconnected": "reconnecting", "unsupported": "unavailable"}
-        self._call(self.set_state, m.get(conn, "error"), detail or (self.adapter.info.problem if self.adapter else ""))
+        if not self._closing:                          # what a closing connection says must not overwrite "stopped"
+            self._call(self.set_state, m.get(conn, "error"), detail or (self.adapter.info.problem if self.adapter else ""))
 
     def _withdraw_pending(self) -> None:
         """Link lost: what the radio never got is taken back now, so a reconnect cannot send it."""

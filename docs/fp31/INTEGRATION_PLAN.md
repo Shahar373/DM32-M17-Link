@@ -29,10 +29,10 @@ Not from `develop`, not from a later head unless the coordinator says so. Then: 
 
 | Wave | What |
 |---|---|
-| 0 | this package; then `st02` from `release/fp3-rc1-preparation` @ `1d71e79` (S7, on the coordinator's word) |
-| 1 | enabling commits: S4 (split, lease API), S3 (bit assignments, CPS limits), S2 (codeplug revisions). Each merged alone |
+| 0 | this package; then `st02` from `release/fp3-rc1-preparation` @ `1d71e79` (**done** in Phase 1) |
+| 1 | enabling commits: S4 (split, lease API), S3 (bit assignments, CPS limits), S2 (codeplug revisions). In this order, each merged alone: [ENABLING_REVIEW](ENABLING_REVIEW.md) |
 | 2 | S1, S2, S4, S6 features; S3 firmware; S5 research in parallel throughout |
-| 3 | merge order: **S4 → S2 → S6 → S1 → S3 → S5** (S5 adds only its research directory) |
+| 3 | merge order: **S4 → S2 → S6 → S1 → S3 → S5** (S5 adds only its research directory). S1 needs the [S1/S4 host integration test](UPDATE_ARCHITECTURE.md#integration-test-before-the-updater-is-merged) |
 | 4 | full regression on the merged head, two clean firmware builds, review, then hardware stages with the owner |
 
 After each merge of an enabling commit the other sessions **merge** the integration branch into theirs. No rebase of pushed

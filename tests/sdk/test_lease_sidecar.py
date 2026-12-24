@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MIT
+"""m17link.lease (fp31.lease v1): the sidecar describes, the lock decides."""
+import json
+
+import pytest
+
+from m17link import lease
+from m17link.devlock import DeviceBusy, DeviceLock, key_for
+
+
+def test_hold_port_locks_describes_and_cleans_up(tmp_path):
+    d, port = str(tmp_path), "/dev/ttyFAKE1"
+    with lease.hold_port(port, "updater", "firmware update", run_dir=d, generation=7):
+        info = lease.read_sidecar(d, key_for(port))
+        assert info["owner"] == "updater" and info["generation"] == 7 and info["schema"] == "fp31.lease"
+        with pytest.raises(DeviceBusy, match="m17link-updater"):
+            DeviceLock(d, key_for(port), "other").acquire()
+    assert lease.read_sidecar(d, key_for(port)) is None
+    DeviceLock(d, key_for(port), "other").acquire().release()
+
+
+def test_a_busy_port_is_not_described_by_the_loser(tmp_path):
+    d, port = str(tmp_path), "/dev/ttyFAKE1"
+    with lease.hold_port(port, "cps", "read", run_dir=d):
+        with pytest.raises(DeviceBusy):
+            with lease.hold_port(port, "studio", "x", run_dir=d, wait_s=0):
+                pass
+        assert lease.read_sidecar(d, key_for(port))["owner"] == "cps"
+
+
+def test_unknown_owner_and_newer_sidecar_are_refused(tmp_path):
+    with pytest.raises(ValueError):
+        with lease.hold_port("/dev/x", "somebody", "", run_dir=str(tmp_path)):
+            pass
+    (tmp_path / "m17link-k.lease.json").write_text(json.dumps({"schema": "fp31.lease", "version": 2}))
+    assert lease.read_sidecar(str(tmp_path), "k") is None
