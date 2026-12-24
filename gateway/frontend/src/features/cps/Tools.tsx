@@ -119,7 +119,7 @@ export function Backups({ client, draft, call, fail }: { client: CpsClient; draf
       </Card>
       <Card title={he.history}>
         <ul className="divide-y divide-line/60 text-sm">{revs.map((r) => (
-          <li key={r.revision_id} className="flex items-center gap-2 py-1"><Ltr>{r.created}</Ltr><Ltr>{r.origin}</Ltr><bdi className="text-muted">{r.note}</bdi><span className="flex-1" />
+          <li key={r.revision_id} className="flex items-center gap-2 py-1"><Ltr>{r.created}</Ltr><span>{he.origins[r.origin] ?? r.origin}</span><bdi className="text-muted">{r.note}</bdi><span className="flex-1" />
             <button className="btn btn-sm" disabled={!client.canEdit} onClick={() => restore(`revision:${r.revision_id}`)}>{he.restore}</button></li>))}</ul>
       </Card>
     </div>
